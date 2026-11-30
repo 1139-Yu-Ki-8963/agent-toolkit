@@ -44,8 +44,8 @@ test('画面の切り替えは、テスト仕様書、網羅表、テストベ�
 
 if (fs.existsSync(EXAMPLE)) test('見本の md から、今回の状態、カード、網羅表の 3 つのカード、ファイルごとのトレーサビリティを出す', () => {
   const h = html(ex);
-  for (const s of ['前の回の md はない。調べた候補は、ユーザーが選んだ。', '<article id="単体-tc-001"', 'この手順では見ない', '<span class="off">画面の外</span>',
-    'この工程で見るのは 4 マス(機能性の行)。確かめた 2、仕様に決まりがない 2(指摘-5、指摘-6)', 'この工程では見ない(結合と総合で見る)', '<tr class="file"><th colspan="7">docs/会員登録の仕様.md</th></tr>',
+  for (const s of ['前の回の md はない。調べた候補は、ユーザーが選んだ。', '<details id="単体-tc-001" class="card"', 'この手順では見ない', '<span class="off">画面の外</span>',
+    'この工程で見るのは 4 マス(機能性の行)。確かめた 2、仕様に決まりがない 2(指摘-5、指摘-6)', 'この工程では見ない(結合と総合で見る)', '<details class="tfile" id="tr-単体-0"', '<h3>ファイルごとの要約</h3>',
     'id="spec-結合"', 'id="coverage-総合"', 'id="findings"']) assert.ok(h.includes(s), s);
 });
 
@@ -60,7 +60,7 @@ test('指摘のデータを入れ替え、番号の対応と前の回との差�
   const o = JSON.parse(r1.stdout);
   assert.deepStrictEqual(o.numbers, { '新-1': '指摘-1', '新-2': '指摘-2', '新-3': '指摘-3' });
   assert.deepStrictEqual(o.diff, { removed: [], added: ['指摘-1', '指摘-2', '指摘-3'], kept: [] });
-  const order = (html(ex).match(/<tr id="指摘-(\d+)">/g) || []).map(x => +x.match(/\d+/)[0]);
+  const order = (html(ex).match(/<details class="frow" id="指摘-(\d+)">/g) || []).map(x => +x.match(/\d+/)[0]);
   assert.deepStrictEqual(order, [1, 2, 3]);
 });
 
@@ -113,11 +113,100 @@ const sets = fixtures.write(path.join(root, 'wc'));
 for (const [name, set] of Object.entries(sets)) {
   test('最悪の値の入力「' + name + '」で、HTML が崩れない(リンクの先、件数、幅 375px と 1280px)', () => {
     for (const j of set.jsons) { const r = run(RENDER, set.dir, '--findings', j); assert.strictEqual(r.status, 0, r.stderr); }
-    const c = run(CHECK, set.dir);
+    const c = run(CHECK, set.dir, '--screens', path.join(set.dir, 'shots'));
     if (c.status === 3) { console.log('  (Playwright がないので、幅の確かめを飛ばした)'); return; }
     assert.strictEqual(c.status, 0, c.stdout + c.stderr);
   });
 }
+
+test('高さが 20,000px を超える画面は、終了コード 1 で「高さ:」を出し、先頭の 1 画面だけを撮る', () => {
+  const d = path.join(root, 'too-tall');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(sets.one.dir, 'テストケース-単体.md'), path.join(d, 'テストケース-単体.md'));
+  assert.strictEqual(run(RENDER, d).status, 0);
+  // 高さ 30,000px の要素を、指摘の画面に差し込む(畳みの作りによらず、高すぎる画面を作る)
+  const hp = path.join(d, 'テスト仕様書.html');
+  fs.writeFileSync(hp, fs.readFileSync(hp, 'utf8').replace('<div class="view" id="findings" hidden>', '<div class="view" id="findings" hidden><div style="height:30000px"></div>'));
+  const shots = path.join(d, 'shots');
+  const c = run(CHECK, d, '--screens', shots);
+  if (c.status === 3) return;
+  assert.strictEqual(c.status, 1, c.stdout + c.stderr);
+  assert.ok(/高さ: 1280px の findings で/.test(c.stdout), c.stdout);
+  const png = fs.readFileSync(path.join(shots, 'findings-1280.png'));
+  assert.strictEqual(png.readUInt32BE(20), 900, '先頭の 1 画面(高さ 900px)だけを撮る');
+  const full = fs.readFileSync(path.join(shots, 'coverage-単体-375.png'));
+  assert.ok(full.readUInt32BE(20) > 900, '20,000px 以下の画面は、ページ全体を撮る(' + full.readUInt32BE(20) + 'px)');
+});
+
+test('check-html.js は、1 回の上限を超えると、終了コード 6 と止まった所を返す', () => {
+  const r = spawnSync(process.execPath, [CHECK, sets.one.dir], { encoding: 'utf8', env: Object.assign({}, process.env, { CHECK_HTML_STEP_MS: '1' }) });
+  if (r.status === 3) return;
+  assert.strictEqual(r.status, 6, r.stdout + r.stderr);
+  assert.ok(/^失敗: .*時間切れ/.test(r.stderr), r.stderr);
+});
+
+test('check-html.js は、移るところの行の数が md と網羅表の画面で違うと見つける', () => {
+  const d = path.join(root, 'moves-mismatch');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+  for (const n of fs.readdirSync(sets['many-moves'].dir)) if (/\.(md|html)$/.test(n)) fs.copyFileSync(path.join(sets['many-moves'].dir, n), path.join(d, n));
+  const hp = path.join(d, 'テスト仕様書.html');
+  fs.writeFileSync(hp, fs.readFileSync(hp, 'utf8').replace('<tr class="move">', '<tr class="gone">'));
+  const c = run(CHECK, d);
+  if (c.status === 3) return;
+  assert.strictEqual(c.status, 1, c.stdout + c.stderr);
+  assert.ok(c.stdout.includes('件数: 結合 の移るところは md 300 行、網羅表の画面 299 行'), c.stdout);
+});
+
+test('check-html.js は、HTML のデータの欄が壊れていると終了コード 4 を返す', () => {
+  const d = path.join(root, 'broken');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(sets.one.dir, 'テストケース-単体.md'), path.join(d, 'テストケース-単体.md'));
+  fs.writeFileSync(path.join(d, 'テスト仕様書.html'), fs.readFileSync(path.join(sets.one.dir, 'テスト仕様書.html'), 'utf8').replace('<script id="summary" type="application/json">{', '<script id="summary" type="application/json">{{'));
+  const c = run(CHECK, d);
+  assert.strictEqual(c.status, 4, c.stdout + c.stderr);
+  assert.ok(c.stderr.startsWith('失敗:'));
+});
+
+test('移るところの行は、網羅表の画面に、md と同じ数だけ出る', () => {
+  const h = html(sets['many-moves'].dir);
+  const part = h.split('id="coverage-結合"')[1].split('<div class="view"')[0];
+  assert.strictEqual((part.match(/<tr class="move">/g) || []).length, 300);
+  assert.ok(part.includes('<h2>業務の流れと移るところ</h2>'));
+  assert.ok(part.includes('業務の流れ 3 本'));
+});
+
+test('テストケースは、対象ごとに、200 件までの畳みに分かれ、先頭の畳みだけが開く', () => {
+  const h = html(sets['report-4058'].dir);
+  const part = h.split('id="spec-単体"')[1].split('<div class="view"')[0];
+  assert.strictEqual((part.match(/<details class="tgroup"/g) || []).length, 5);
+  assert.strictEqual((part.match(/<details class="tgroup" open>/g) || []).length, 1);
+  assert.ok(part.includes('TC-001〜TC-200(200 件)'), 'ID の続く畳み');
+});
+
+test('行の多いテストベースでも、トレーサビリティの表の行は、md の決まりの行と範囲の行の数だけになる', () => {
+  const set = sets['long-1500'];
+  const md = fs.readFileSync(path.join(set.dir, 'テストケース-単体.md'), 'utf8');
+  const sec = md.split('## 仕様のトレーサビリティ')[1].split('\n## ')[0];
+  const mdRows = sec.split('\n').filter(l => /^\| docs/.test(l)).length;
+  const h = html(set.dir);
+  const part = h.split('id="coverage-単体"')[1].split('<h2>2. テスト観点表')[0].split('ファイルごとの決まりと範囲')[1];
+  const htmlRows = (part.match(/<tr><td class="ln"/g) || []).length;
+  assert.ok(mdRows < 100, 'md の行が ' + mdRows);
+  assert.strictEqual(htmlRows, mdRows);
+  assert.ok(h.includes('>1500 <span>行を全部見た'), '範囲の行も数えて 1,500 行');
+});
+
+test('トレーサビリティの範囲の行に、欠け、重なり、逆順、行の数の食い違いがあると、終了コード 1 と「失敗:」を返す', () => {
+  const base = fs.readFileSync(path.join(sets['long-1500'].dir, 'テストケース-単体.md'), 'utf8');
+  const bad = [['gap', base.replace(/:2-49 \|/, ':3-49 |')], ['overlap', base.replace(/:2-49 \|/, ':1-49 |')], ['reverse', base.replace(/:2-49 \|/, ':49-2 |')], ['count', base.replace('| 1500 | 1〜1500 行 |', '| 1600 | 1〜1600 行 |')]];
+  for (const [name, text] of bad) {
+    assert.notStrictEqual(text, base, name);
+    const d = path.join(root, 'bad-' + name); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'テストケース-単体.md'), text);
+    const r = run(RENDER, d);
+    assert.strictEqual(r.status, 1, name + ' ' + r.stdout); assert.ok(r.stderr.startsWith('失敗:'), name);
+  }
+});
 
 test('check-html.js は、件数の食い違いと、ないリンクの先を見つける', () => {
   const d = sets.one.dir;

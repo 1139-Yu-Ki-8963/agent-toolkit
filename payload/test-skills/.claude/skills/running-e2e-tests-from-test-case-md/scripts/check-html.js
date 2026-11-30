@@ -2,10 +2,14 @@
 // render-html.js が書いた「テスト仕様書.html」を確かめる。
 // 1. md と HTML の件数が同じか(工程ごとのテストケース、網羅の行、指摘の件数)
 // 2. ページの中のリンク(#...)の先が、すべてあるか
-// 3. 幅 375px と 1280px で、どの画面(工程ごとのテスト仕様書と網羅表、テストベースへの指摘)も、
+// 3. 幅 375px と 1280px で、どの画面も、開いたときのままの高さが 20,000px を超えないか
+// 4. 幅 375px と 1280px で、どの画面(工程ごとのテスト仕様書と網羅表、テストベースへの指摘)も、
 //    ページが画面の幅を超えず、横に動く枠(.scroll など)の外の要素が、枠をはみ出さないか(Playwright で測る)
 // 使い方: node check-html.js <出力先のフォルダ> [--screens <画像を書くフォルダ>]
-// 終了コード: 0 は問題なし、1 は問題あり(標準出力に 1 行 1 件)、2 は呼び出しの誤り、3 は Playwright がない、4 は HTML を読めないかブラウザで開けない(標準エラーに「失敗:」)。
+//   --screens では、高さが 20,000px 以下の画面はページ全体を、超える画面は先頭の 1 画面(幅 × 900px)だけを撮る。
+// 終了コード: 0 は問題なし、1 は問題あり(標準出力に 1 行 1 件)、2 は呼び出しの誤り、3 は Playwright がない、
+//   4 は HTML か md を読めないか形が違う、または画像を書けない、5 はブラウザを起動できない、
+//   6 は起動、開く、切り替える、測る、撮るのどれかが時間切れか、ブラウザが途中で落ちた(4〜6 は標準エラーに「失敗:」)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +17,9 @@ const { execSync } = require('child_process');
 
 const STAGES = ['単体', '結合', '総合'];
 const WIDTHS = [375, 1280];
+const MAX_HEIGHT = 20000; // 開いたときのままの画面の高さの上限(1 画面 900px の約 22 枚分)
+const STEP_MS = +process.env.CHECK_HTML_STEP_MS || 60000; // 開く、切り替える、測る、撮るの 1 回ごとの時間の上限(テストでは環境変数で小さくする)
+const PW_MS = STEP_MS + 5000; // Playwright の上限は、within より後に切れるようにする(止まった画面と幅を、within の文で返すため)
 const args = process.argv.slice(2);
 if (!(args.length === 1 || (args.length === 3 && args[1] === '--screens'))) {
   process.stderr.write('使い方: node check-html.js <出力先のフォルダ> [--screens <画像を書くフォルダ>]\n');
@@ -21,15 +28,19 @@ if (!(args.length === 1 || (args.length === 3 && args[1] === '--screens'))) {
 const dir = args[0];
 const shots = args[2] || null;
 const htmlPath = path.join(dir, 'テスト仕様書.html');
-function fail(msg) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(4); }
+function fail(msg, code) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(code || 4); }
+class Timeout extends Error {}
+// 1 回の処理に上限を付ける(page.evaluate には Playwright の時間の上限がかからないため)
+const within = (what, pr) => { let t; return Promise.race([pr, new Promise((_, rej) => { t = setTimeout(() => rej(new Timeout(what)), STEP_MS); })]).finally(() => clearTimeout(t)); };
 let html;
 try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')'); }
 const problems = [];
 
 // ---------- 1. md と HTML の件数 ----------
-const pick = id => { const m = html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>')); if (!m) fail(htmlPath + ' に ' + id + ' の欄がない'); return JSON.parse(m[1]); };
+const pick = id => { const m = html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>')); if (!m) fail(htmlPath + ' に ' + id + ' の欄がない'); try { return JSON.parse(m[1]); } catch (e) { fail(htmlPath + ' の ' + id + ' の欄を JSON として読めない'); } };
 const summary = pick('summary');
 const store = pick('data');
+if (!summary || typeof summary.stages !== 'object' || !store || !Array.isArray(store.findings)) fail(htmlPath + ' の summary か data の欄の形が違う');
 const best = {};
 for (const n of fs.readdirSync(dir)) {
   const m = n.match(/^テストケース-(単体|結合|総合)(?:-(\d+))?\.md$/);
@@ -42,18 +53,24 @@ for (const st of STAGES) {
   if (!want) { problems.push('件数: HTML は ' + st + ' を持つが、フォルダに ' + st + ' の md がない'); continue; }
   if (!got) { problems.push('件数: フォルダに ' + want.file + ' があるが、HTML は ' + st + ' を持たない'); continue; }
   if (got.file !== want.file) problems.push('件数: ' + st + ' の HTML は ' + got.file + ' から作られ、最新の ' + want.file + ' でない');
-  const lines = fs.readFileSync(path.join(dir, want.file), 'utf8').split(/\r?\n/);
+  let lines;
+  try { lines = fs.readFileSync(path.join(dir, want.file), 'utf8').split(/\r?\n/); } catch (e) { fail(path.join(dir, want.file) + ' を読めない(' + e.code + ')'); }
   const cases = tableRows(lines, 0);
   const covAt = lines.findIndex(l => l.trim() === '## 網羅');
   const cov = covAt < 0 ? 0 : tableRows(lines, covAt);
   if (cases !== got.cases) problems.push('件数: ' + st + ' のテストケースは md ' + cases + ' 件、HTML ' + got.cases + ' 件');
   if (cov !== got.coverage) problems.push('件数: ' + st + ' の網羅の行は md ' + cov + ' 件、HTML ' + got.coverage + ' 件');
-  const cards = (html.match(new RegExp('<article id="' + st + '-tc-[^"]+"', 'g')) || []).length;
+  const covEnd = covAt < 0 ? -1 : lines.findIndex((l, k) => k > covAt && /^## /.test(l));
+  const covLines = covAt < 0 ? [] : lines.slice(covAt, covEnd < 0 ? lines.length : covEnd);
+  const moves = covLines.filter(l => /^\|/.test(l) && (l.split('|')[2] || '').trim() === '移るところ').length;
+  const movesHtml = (html.match(new RegExp('<div class="view" id="coverage-' + st + '"[\\s\\S]*?(?=<div class="view"|<script id="summary")')) || [''])[0].split('<tr class="move">').length - 1;
+  if (moves !== movesHtml) problems.push('件数: ' + st + ' の移るところは md ' + moves + ' 行、網羅表の画面 ' + movesHtml + ' 行');
+  const cards = (html.match(new RegExp('<details id="' + st + '-tc-[^"]+" class="card"', 'g')) || []).length;
   if (cards !== got.cases) problems.push('件数: ' + st + ' のテストケースのカードが ' + cards + ' 枚で、' + got.cases + ' 件でない');
 }
-const rowsOfFindings = (html.match(/<tr id="指摘-\d+">/g) || []).length;
+const rowsOfFindings = (html.match(/<details class="frow" id="指摘-\d+">/g) || []).length;
 if (rowsOfFindings !== store.findings.length) problems.push('件数: 指摘の表の行が ' + rowsOfFindings + ' 行で、データの ' + store.findings.length + ' 件でない');
-const order = (html.match(/<tr id="指摘-(\d+)">/g) || []).map(x => +x.match(/\d+/)[0]);
+const order = (html.match(/<details class="frow" id="指摘-(\d+)">/g) || []).map(x => +x.match(/\d+/)[0]);
 if (order.some((n, i) => i > 0 && n < order[i - 1])) problems.push('並び: 指摘の表が、番号の順に並んでいない');
 
 // ---------- 2. リンクの先 ----------
@@ -76,16 +93,21 @@ if (!pw) {
   process.exit(3);
 }
 (async () => {
-  const browser = await pw.chromium.launch();
+  let browser;
+  try { browser = await within('ブラウザの起動', pw.chromium.launch({ timeout: PW_MS })); } catch (e) {
+    if (e instanceof Timeout || e.name === 'TimeoutError') fail('ブラウザの起動が時間切れ(1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
+    fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')。npx playwright install chromium で入れる', 5);
+  }
   const targets = [...Object.keys(summary.stages).flatMap(s => ['spec-' + s, 'coverage-' + s]), 'findings'];
   if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const w of WIDTHS) {
-    const page = await browser.newPage({ viewport: { width: w, height: 900 } });
-    await page.goto('file://' + path.resolve(htmlPath));
+    const page = await within(w + 'px の画面を作る', browser.newPage({ viewport: { width: w, height: 900 } }));
+    page.setDefaultTimeout(PW_MS);
+    await within(w + 'px で開く', page.goto('file://' + path.resolve(htmlPath)));
     for (const t of targets) {
-      await page.evaluate(h => { location.hash = h; document.getElementById('bases').open = true; }, t);
+      await within(w + 'px で ' + t + ' に切り替える', page.evaluate(h => { location.hash = h; document.getElementById('bases').open = true; }, t));
       await page.waitForTimeout(50);
-      const r = await page.evaluate(() => {
+      const r = await within(w + 'px の ' + t + ' を測る', page.evaluate(() => {
         const bad = [];
         // 横に動く枠は、overflow が auto か scroll の要素だけとする(hidden は中身を切り取るので、枠に数えずに測る)
         const scrollable = e => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
@@ -93,18 +115,27 @@ if (!pw) {
           if (!e.getClientRects().length) return;
           for (let p = e.parentElement; p; p = p.parentElement) if (scrollable(p)) return;
           if (scrollable(e)) return;
+          if (getComputedStyle(e).textOverflow === 'ellipsis') return; // 末尾を「…」で切る作りは、はみ出しに数えない
           if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) bad.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ')[0] : '')) + ' ' + e.scrollWidth + 'px>' + e.clientWidth + 'px');
         });
-        return { page: document.documentElement.scrollWidth, view: innerWidth, bad: bad.slice(0, 5), more: Math.max(0, bad.length - 5) };
-      });
+        return { page: document.documentElement.scrollWidth, view: innerWidth, height: document.documentElement.scrollHeight, bad: bad.slice(0, 5), more: Math.max(0, bad.length - 5) };
+      }));
+      if (r.height > MAX_HEIGHT) problems.push('高さ: ' + w + 'px の ' + t + ' で、画面の高さが ' + r.height + 'px あり、' + MAX_HEIGHT + 'px を超える');
       if (r.page > r.view) problems.push('幅: ' + w + 'px の ' + t + ' で、ページの幅が ' + r.page + 'px あり、画面の幅 ' + r.view + 'px を超える');
       r.bad.forEach(b => problems.push('幅: ' + w + 'px の ' + t + ' で、' + b + ' がはみ出す'));
       if (r.more) problems.push('幅: ' + w + 'px の ' + t + ' で、ほかに ' + r.more + ' 個がはみ出す');
-      if (shots) await page.screenshot({ path: path.join(shots, t + '-' + w + '.png'), fullPage: true });
+      // 高さが上限を超える画面は、ページ全体を撮らずに、先頭の 1 画面だけを撮る(撮る時間が長くなりすぎないように)
+      if (shots) await within(w + 'px の ' + t + ' を撮る', page.screenshot({ path: path.join(shots, t + '-' + w + '.png'), fullPage: r.height <= MAX_HEIGHT, timeout: PW_MS }));
     }
     await page.close();
   }
   await browser.close();
   if (problems.length) { problems.forEach(p => process.stdout.write(p + '\n')); process.exit(1); }
   process.stdout.write('問題なし: ' + htmlPath + '(工程 ' + (Object.keys(summary.stages).join('、') || 'なし') + '、指摘 ' + store.findings.length + ' 件、幅 ' + WIDTHS.join('px と ') + 'px)\n');
-})().catch(e => fail('ブラウザで開けない(' + e.message.split('\n')[0] + ')'));
+})().catch(e => {
+  const msg = String(e.message).split('\n')[0];
+  if (e instanceof Timeout || e.name === 'TimeoutError') fail('時間切れ(' + msg + '。1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
+  if (/Target (crashed|closed)|Page crashed/.test(msg)) fail('ブラウザが途中で落ちた(' + msg + '。画面が重すぎるときに起こる)', 6);
+  if (e.code) fail('画像のフォルダか画像のファイルを書けない(' + e.code + ')', 4);
+  fail('ブラウザで開けない(' + msg + ')', 4);
+});

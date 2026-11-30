@@ -10,13 +10,13 @@ const LONG_PATH = i => 'docs/specifications/northwind-industries-holdings/member
 const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、bartholomew.fitzgerald@northwind-industries-holdings.example.com を入れて登録のボタンを押す';
 const TECH6 = ['境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'];
 
-function md({ stage, bases, cases, worst }) {
+function md({ stage, bases, cases, worst, lines = 2, ruleEvery = 0, covRows = 0, techRows = 0, moves = 0 }) {
   const tc = n => 'TC-' + String(n).padStart(3, '0');
   const rows = [];
   for (let i = 1; i <= cases; i++) {
     const w = worst && i % 3 === 1;
     rows.push('| ' + [worst && i === 2 ? 'TC-002_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final' : tc(i),
-      w ? 'Benachrichtigungseinstellungen/' + 'IMG_20250914_183022_HDR_portrait_edited_edited.HEIC' : '会員登録の入力画面/年齢欄',
+      w ? '画面：Benachrichtigungseinstellungen の IMG_20250914_183022_HDR_portrait_edited_edited.HEIC→処理：Datenschutzrichtlinien の更新→データ：申請テーブル' : '画面：会員登録の入力画面の年齢欄',
       w ? '🦊 Fox の <script>alert(1)</script> と &amp; の扱い(機能性 × データ)' : '年齢の上限と下限(機能性 × データ)',
       w ? LONG_JA + 'と、Aleksandra Wiśniewska-Kowalczyk の名前で登録が終わる' : '年齢 ' + (16 + i) + ' を確かめる',
       '境界値分析(' + (16 + i) + ')',
@@ -27,11 +27,29 @@ function md({ stage, bases, cases, worst }) {
       worst && i === 2 ? '合格(Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_bestätigt)' : i % 5 === 0 ? '不合格' : i % 2 === 0 ? '合格' : '', i % 2 === 0 ? 'bartholomew.fitzgerald@northwind-industries-holdings.example.com で受け付けた' : '', i % 2 === 0 ? '2026-11-30' : '', i % 2 === 0 ? 'Jo' : '', i % 5 === 0 ? 'BUG-1284' : ''].join(' | ') + ' |');
   }
   const trace = [];
+  let ruleNo = 0;
   bases.forEach((b, bi) => {
     trace.push('| ' + b + ':1 | # 仕様 ' + bi + ' | 見出し | | | | |');
+    if (lines > 2) {
+      // 行の多いテストベース: ruleEvery 行ごとに決まりの行、その間は決まりを含まない範囲の行
+      let from = 2;
+      for (let n = 2; n <= lines; n++) {
+        if (n % ruleEvery !== 0) continue;
+        if (from < n) trace.push('| ' + b + ':' + from + (n - 1 > from ? '-' + (n - 1) : '') + ' | | 決まりを含まない | | | | |');
+        ruleNo++;
+        trace.push('| ' + b + ':' + n + ' | 項目 ' + n + ' は必須 | 決まりを挙げた | 決-' + ruleNo + ' 項目 ' + n + ' は必須 | 2 人 | ' + (cases && ruleNo % 2 ? tc(1) : 'なし') + ' | 「必須」→ 空ではエラー |');
+        from = n + 1;
+      }
+      if (from <= lines) trace.push('| ' + b + ':' + from + (lines > from ? '-' + lines : '') + ' | | 決まりを含まない | | | | |');
+      return;
+    }
     trace.push('| ' + b + ':2 | ' + (worst ? 'Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_sind_Pflichtfelder_und_dürfen_nicht_leer_sein' : '年齢は 18 以上') + ' | 決まりを挙げた | 決-' + (bi + 1) + ' ' + (worst ? 'Benachrichtigungseinstellungen は必須' : '年齢は 18 以上') + ' | ' + (bi % 2 ? '1 人' : '2 人') + ' | ' + (cases ? tc(1) : 'なし') + ' | 「必須」→ 空ではエラー |');
   });
-  const tech = '| テスト条件 | ' + TECH6.join(' | ') + ' |\n|' + '---|'.repeat(7) + '\n| ' + (worst ? 'Benachrichtigungseinstellungen の上限と下限(Senior Product Design Engineer, Platform Infrastructure)' : '年齢の上限と下限') + ' | 使った: 端がある | 見送った: 境界で足りる | 見送った: 独立 | 使えなかった: 状態が読めない(指摘-1) | 見送った: 1 つ | 見送った: シナリオテストは総合で使う |';
+  const tech = '| テスト条件 | ' + TECH6.join(' | ') + ' |\n|' + '---|'.repeat(7) + '\n| ' + (worst ? 'Benachrichtigungseinstellungen の上限と下限(Senior Product Design Engineer, Platform Infrastructure)' : '年齢の上限と下限') + ' | 使った: 端がある | 見送った: 境界で足りる | 見送った: 独立 | 使えなかった: 状態が読めない(指摘-1) | 見送った: 1 つ | 見送った: シナリオテストは総合で使う |'
+    + Array.from({ length: techRows }, (_, k) => '\n| 項目 ' + (k + 1) + ' の上限と下限 | 使った: 端がある | 見送った: 境界で足りる | 見送った: 独立 | 見送った: 状態がない | 見送った: 1 つ | 見送った: シナリオテストは総合で使う |').join('');
+  // 網羅の行: 技法の値の行と、業務の流れの中で移るところの行を足す
+  const extraCov = Array.from({ length: covRows }, (_, k) => '| 項目 ' + (k + 1) + ' の下限 | 境界の値 | ' + (cases ? tc(1 + (k % cases)) : 'なし') + ' | ' + (cases ? '○' : '×') + ' | ' + (cases ? '' : 'テストケースがない') + ' |')
+    .concat(Array.from({ length: moves }, (_, k) => '| ' + (worst && k % 4 === 0 ? '画面：Benachrichtigungseinstellungen の IMG_20250914_183022_HDR_portrait_edited_edited.HEIC の Speichern のボタン→API：Datenschutzrichtlinien-Aktualisierung ' + k : '画面：申請 ' + k + ' の画面の承認のボタン→処理：承認時の更新処理 ' + k) + '(業務：' + (worst ? 'Benachrichtigungseinstellungen und Datenschutzrichtlinien ' : '申請の承認の流れ ') + (k % 3 + 1) + ') | 移るところ | ' + (cases && k % 5 ? tc(1 + (k % cases)) : 'なし') + ' | ' + (cases && k % 5 ? '○' : '×') + ' | ' + (cases && k % 5 ? '' : '移る先の決まりがない(足りない箇所、指摘-1)') + ' |'));
   const tmp = '| 仮-1 | ' + (worst ? 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved のパスがない' : '画面のパスがない') + ' | 名前で指す | ' + (worst ? 'Senior Product Design Engineer, Platform Infrastructure' : '画面定義書の作成者') + ' | 指摘-1 |';
   return `# ${stage}のテストケース
 
@@ -62,7 +80,7 @@ ${rows.join('\n')}
 | 17(下限の外) | 境界の値 | ${cases ? tc(1) + '〜' + tc(cases) : 'なし'} | ${cases ? '○' : '×'} | ${cases ? '' : 'テストケースがない'} |
 | ${worst ? 'Benachrichtigungseinstellungen_und_Datenschutzrichtlinien' : '年齢の上限と下限'}(機能性 × データ) | テスト観点 | ${cases ? tc(1) : 'なし'} | ${cases ? '○' : '×'} | ${cases ? '' : '決まりがない(指摘-1)'} |
 | 年齢欄の状態(機能性 × 状態) | テスト観点 | なし | × | 決まりがない(足りない箇所、指摘-1) |
-
+${extraCov.map(x => x + '\n').join('')}
 ## 仕様のトレーサビリティ
 
 | 行 | 原文 | 扱い | 決まり | 挙げた人 | テストケース | 期待結果の導き方か理由 |
@@ -96,7 +114,7 @@ ${tmp}
 
 | テストベースのファイル | 行の数 | 読んだ行の範囲 |
 |---|---|---|
-${bases.map(b => '| ' + b + ' | 2 | 1〜2 行 |').join('\n')}
+${bases.map(b => '| ' + b + ' | ' + lines + ' | 1〜' + lines + ' 行 |').join('\n')}
 
 | 候補 | 出典(ファイル、見出し、行の範囲) | 中身の濃さ | 扱い |
 |---|---|---|---|
@@ -126,6 +144,15 @@ const SETS = {
   'one': { stages: [['単体', 1]], findings: 1, bases: 1 },
   'worst-50-bases': { stages: [['単体', 6], ['結合', 0], ['総合', 4]], findings: 12, bases: 50, worst: true },
   'huge': { stages: [['単体', 300], ['結合', 120], ['総合', 60]], findings: 300, bases: 10, worst: true },
+  // 行の多いテストベース: 1,500 行のファイル 1 本、300 行のファイル 50 本、決まりの行が多いファイル
+  'long-1500': { stages: [['単体', 6]], findings: 3, bases: 1, lines: 1500, ruleEvery: 50 },
+  'long-50x300': { stages: [['総合', 6]], findings: 3, bases: 50, lines: 300, ruleEvery: 100 },
+  'many-rules-1500': { stages: [['単体', 6]], findings: 3, bases: 1, lines: 1500, ruleEvery: 2 },
+  'many-rules': { stages: [['結合', 6]], findings: 3, bases: 1, lines: 300, ruleEvery: 2 },
+  // 報告と同じ規模: 4,058 行で決まりが 2 行ごと、テストケース 1,000 件、網羅の行 1,000 行、テスト技法の選定の行 100 行
+  'report-4058': { stages: [['単体', 1000]], findings: 3, bases: 1, lines: 4058, ruleEvery: 2, covRows: 1000, techRows: 100 },
+  // 業務の流れ 3 本の中の、移るところ 300 か所(長い名前を含む)
+  'many-moves': { stages: [['結合', 30]], findings: 3, bases: 3, worst: true, moves: 300 },
 };
 
 function write(root) {
@@ -134,7 +161,7 @@ function write(root) {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const bases = Array.from({ length: set.bases }, (_, i) => set.worst ? LONG_PATH(i) : 'docs/会員登録の仕様' + (i ? '-' + i : '') + '.md');
-    for (const [stage, cases] of set.stages) fs.writeFileSync(path.join(dir, 'テストケース-' + stage + '.md'), md({ stage, bases, cases, worst: set.worst }));
+    for (const [stage, cases] of set.stages) fs.writeFileSync(path.join(dir, 'テストケース-' + stage + '.md'), md({ stage, bases, cases, worst: set.worst, lines: set.lines, ruleEvery: set.ruleEvery, covRows: set.covRows, techRows: set.techRows, moves: set.moves }));
     const stages = set.stages.length ? set.stages.map(s => s[0]) : ['単体'];
     const jsons = stages.map((stage, k) => { const p = path.join(dir, '指摘-' + stage + '.json'); fs.writeFileSync(p, JSON.stringify(findings({ stage, bases, n: set.findings, worst: set.worst, startSame: k ? set.findings : 0 }))); return p; });
     SETS[name].dir = dir; SETS[name].jsons = jsons;
