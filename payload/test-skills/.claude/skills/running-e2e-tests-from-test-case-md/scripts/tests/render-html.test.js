@@ -249,4 +249,30 @@ test('check-html.js は、件数の食い違いと、ないリンクの先を見
   assert.ok(c.stdout.includes('件数: 単体 のテストケースは md 1 件、HTML 2 件'), c.stdout);
 });
 
+test("行が 40 を超える表は、先頭の 40 行を見せ、後ろの行だけを隠す(仮に決めた点の画面が空に見えない)", () => {
+  const d = path.join(root, "many-tmp");
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
+  const lines = fs.readFileSync(path.join(sets.one.dir, "テストケース-単体.md"), "utf8").split("\n");
+  const last = lines.findIndex(l => /^\| 仮-1 \|/.test(l));
+  assert.ok(last > 0, "テスト用の md に仮-1 の行がある");
+  lines.splice(last + 1, 0, ...Array.from({ length: 49 }, (_, k) => "| 仮-" + (k + 2) + " | 仕様の節 " + (k + 2) + " に書かれていない | 仮の値 | テストを行う人 | なし |"));
+  fs.writeFileSync(path.join(d, "テストケース-単体.md"), lines.join("\n"));
+  assert.strictEqual(run(RENDER, d, "--findings", sets.one.jsons[0]).status, 0);
+  const h = html(d);
+  const part = h.slice(h.indexOf("id=\"tmp-単体\""));
+  assert.ok(/<details class="tmore"><summary>仮に決めた点の表は 50 行。先頭の 40 行を出している/.test(part), "畳みの見出しが、行の数と出している行の数を言う");
+  assert.ok(part.indexOf("<details class=\"tmore\">") < part.indexOf("<table"), "表は畳みの中に入らず、畳みの後ろに置く");
+  assert.ok(!/<details class="tfold"/.test(h), "表の全体を畳む作りは残っていない");
+  assert.ok(h.includes("details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}"), "41 行目から後ろだけを隠す");
+  const c = run(CHECK, d, "--screens", path.join(d, "shots"));
+  if (c.status !== 3) assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+});
+
+test("目次の確かめる相手の名前は、「…」で切らずに折り返す", () => {
+  const h = html(ex);
+  assert.ok(h.includes(".item .ask{min-width:0;overflow-wrap:anywhere}"));
+  assert.ok(!/\.item \.ask\{[^}]*ellipsis/.test(h));
+  assert.ok(fs.readFileSync(CHECK, "utf8").includes("!e.closest('.side')"), "check-html.js は、目次の「…」の切れをはみ出しに数える");
+});
+
 console.log(n + ' 件が成功');

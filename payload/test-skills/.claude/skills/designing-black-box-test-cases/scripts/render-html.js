@@ -28,12 +28,13 @@ const AREA_LABEL = { 機能: '機能(働き)', データ: 'データ(値)', 状�
 const TECHS = HEADS['テスト技法の選定'].slice(1);
 const VALUE_KIND = { '境界の値': '境界値分析', '値のグループ(正しい値)': '同値分割法', '値のグループ(誤った値)': '同値分割法', '条件の組み合わせ': 'デシジョンテーブルテスト', '状態の移り変わり': '状態遷移テスト', '値の組(2 つの因子)': '直交表', '業務の流れ(主要業務)': 'シナリオテスト', '業務の流れ(例外業務)': 'シナリオテスト' };
 const TESTER = 'テストを行う人';
-const FOLD_ROWS = 40; // 表の行がこの数を超えたら、表を畳む
+const FOLD_ROWS = 40; // 表の行がこの数を超えたら、この数より後ろの行を隠す
 const GROUP_CARDS = 200; // テストケースのカードを、対象ごとに、この数までの畳みに分ける
 const MOVE_KIND = '移るところ';
 const FIND_GROUP = 100; // 指摘の一覧を、この件数ずつの畳みに分ける
-// 行が FOLD_ROWS を超える表を、畳みに入れる(画面が伸びすぎないように)
-const foldTable = (n, label, html) => n > FOLD_ROWS ? '<details class="tfold"><summary>' + label + '(' + n + ' 行。押すと開く)</summary>' + html + '</details>' : html;
+// 行が FOLD_ROWS を超える表は、先頭の FOLD_ROWS 行を見せ、後ろの行を隠す(画面が空に見えず、伸びすぎもしないように)。
+// 表を 2 つに割らないのは、行をまたぐセル(rowspan)を崩さないため。押すと全行を出す
+const foldTable = (n, label, html) => n > FOLD_ROWS ? '<details class="tmore"><summary>' + label + 'は ' + n + ' 行。先頭の ' + FOLD_ROWS + ' 行を出している(押すと全行を出す)</summary></details><div class="tclip">' + html + '</div>' : html;
 // 網羅の行「<移るところ>(業務：<流れ>)」を、流れと移るところに分ける
 const splitMove = s => { const m = String(s).match(/^(.*)\((業務：[^()]+)\)$/); return m ? { flow: m[2].trim(), move: m[1].trim() } : { flow: '(流れの名前なし)', move: String(s) }; };
 const HTML_NAME = 'テスト仕様書.html';
@@ -564,7 +565,7 @@ const CSS_EXTRA = `
 .swrow{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 4px 12px}.sw{flex:1;text-align:center;padding:6px 0;font-size:14px;color:var(--muted);text-decoration:none}.sw.on{background:var(--accent);color:#fff;font-weight:700}.sw.none{color:var(--faint)}
 .grp{font-size:12px;color:var(--muted);letter-spacing:.04em;padding:14px 8px 4px;font-weight:500}
 .item{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:6px 10px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px}.item:hover{background:var(--head)}.item.on{background:var(--accent-bg);color:var(--accent);font-weight:700}
-.item .cnt{font-size:12px;color:var(--muted);white-space:nowrap}.item.sub2{padding-left:22px;font-size:13px}.item .ask{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .cnt{font-size:12px;color:var(--muted);white-space:nowrap}.item.sub2{padding-left:22px;font-size:13px}.item .ask{min-width:0;overflow-wrap:anywhere}
 .page{max-width:1120px;width:100%;margin:0;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px 28px}
 .view{gap:12px}.view>p{margin:0}.crumb{font-size:12px;color:var(--muted)}.view>h1{margin:0}.lead{color:var(--fg);font-size:15px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.kpi.warn{border-color:var(--ng)}.kpi.warn .num{color:var(--ng)}
@@ -593,7 +594,7 @@ details.card:target,details.frow:target{outline:2px solid var(--accent)}
 .mx td.nw,.mx td.nw *{white-space:nowrap;overflow-wrap:normal}
 .path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}.pdir{flex:0 100 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbase{flex:0 1 auto;min-width:0}
 details.tgroup{margin-top:8px}details.tgroup>summary{padding:8px 4px;cursor:pointer;font-size:14px}details.tgroup>summary .gt{font-weight:700}
-details.tfold>summary{padding:6px 4px;cursor:pointer;color:var(--accent);font-size:14px}
+details.tmore>summary{padding:6px 4px;cursor:pointer;color:var(--accent);font-size:14px}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}
 .mono-w{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
 .cards-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.cards-head h2{margin:0}
 details.tfile{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-top:8px}details.tfile>summary{padding:8px 14px;cursor:pointer}
@@ -675,7 +676,7 @@ function show(){
   if(cur.v==='findings'){var w=filt.ask!=null&&document.querySelector('.side[data-side="'+s+'"] [data-v="who-'+s+'-'+filt.ask+'"]');a.href=w?'#who-'+s+'-'+filt.ask:'#findings-'+s;return;}
   a.href='#'+(document.getElementById(cur.v+'-'+s)?cur.v:'state')+'-'+s;});
  if(cur.v==='findings')filterFindings(filt,target);
- if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;}t2.scrollIntoView();}}else{window.scrollTo(0,0);}
+ if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;if(p.classList&&p.classList.contains('tclip')&&p.previousElementSibling)p.previousElementSibling.open=true;}t2.scrollIntoView();}}else{window.scrollTo(0,0);}
 }
 function filterFindings(f,target){
  var any=0;

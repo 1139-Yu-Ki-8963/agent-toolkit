@@ -131,7 +131,7 @@ if (!pw) {
           if (!e.getClientRects().length) return;
           for (let p = e.parentElement; p; p = p.parentElement) if (scrollable(p)) return;
           if (scrollable(e)) return;
-          if (getComputedStyle(e).textOverflow === 'ellipsis') return; // 末尾を「…」で切る作りは、はみ出しに数えない
+          if (getComputedStyle(e).textOverflow === 'ellipsis' && !e.closest('.side')) return; // 末尾を「…」で切る作りは、開くと全文が出るので、はみ出しに数えない。目次は開く手段がないので数える
           if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) bad.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ')[0] : '')) + ' ' + e.scrollWidth + 'px>' + e.clientWidth + 'px');
         });
         return { page: document.documentElement.scrollWidth, view: innerWidth, height: document.documentElement.scrollHeight, bad: bad.slice(0, 5), more: Math.max(0, bad.length - 5) };
