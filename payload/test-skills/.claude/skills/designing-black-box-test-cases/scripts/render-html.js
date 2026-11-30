@@ -43,7 +43,7 @@ const TEXT_KEYS = ['kind', 'place', 'problem', 'fix', 'ask', 'impact'];
 const STAGE_ROWS = { 単体: ['機能性'], 結合: ['機能性', '相互運用性'], 総合: QUALITIES.filter(q => q !== '保守性') };
 const STAGE_NOTE = {
   単体: '単体テストでは、1 つの画面が仕様どおりに動くかを見るので、機能性の行だけを見る。ほかの行は灰色にした。',
-  結合: '結合テストでは、業務の流れの中で、画面から画面、機能から機能へ移るところが正しく受け渡すかを見るので、機能性と相互運用性の行を見る。ほかの行は灰色にした。',
+  結合: '結合テストでは、業務の流れの中で、画面から画面、機能から機能へ移るところが正しく受け渡すかと、流れを通したときに値が引き継がれるかを見るので、機能性と相互運用性の行を見る。入力チェックと値の端は単体で見る。ほかの行は灰色にした。',
   総合: '総合テストでは、システム全体を見るので、保守性を除く 7 つの行を見る。',
 };
 const TECH_NOTE = { 境界値分析: '境界値分析(境界の両側の 2 値)', 同値分割法: '同値分割法(値のまとまりごとに 1 つ)', デシジョンテーブルテスト: 'デシジョンテーブルテスト(条件の組み合わせの列ごとに 1 つ)', 状態遷移テスト: '状態遷移テスト(決まった移り変わりごとに 1 つ)', 直交表: '直交表(2 つの因子の値の組ごとに、どれかの行で 1 回)', シナリオテスト: 'シナリオテスト(業務の流れごとに 1 つ)' };
@@ -396,8 +396,11 @@ ${tmpHtml}
     moveRows.forEach(r => { const x = splitMove(r[0]); if (!byFlow[x.flow]) { byFlow[x.flow] = []; flows.push(x.flow); } byFlow[x.flow].push({ move: x.move, r }); });
     const ok = moveRows.filter(r => r[3] === '○').length;
     const table = flows.map(f => byFlow[f].map((x, j) => '<tr class="move">' + (j === 0 ? '<td rowspan="' + byFlow[f].length + '">' + esc(f) + '</td>' : '') + '<td class="mono-w">' + esc(x.move) + '</td><td class="' + (x.r[3] === '○' ? 'covered' : 'nospec') + '">' + (x.r[3] === '○' ? L(x.r[2]) : '<span class="miss">なし</span> ' + R(x.r[4])) + '</td></tr>').join('')).join('');
-    movesSub = '業務の流れ ' + flows.length + ' 本の中で、画面から画面、機能から機能へ移るところ ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていない所は、移る先か移る先へつなぐ機能が書かれていない所で、理由と指摘を書く。';
-    return foldTable(moveRows.length, '移るところの表', '<div class="scroll"><table class="mx"><thead><tr><th style="width:22%">業務の流れ</th><th>移るところ</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + table + '</tbody></table></div>');
+    const flowRows = doc.coverage.filter(r => /^業務の流れ/.test(r[1]));
+    const flowOk = flowRows.filter(r => r[3] === '○').length;
+    movesSub = '業務の流れ ' + flows.length + ' 本の中で、画面から画面、機能から機能へ移るところ ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていない所は、移る先か移る先へつなぐ機能が書かれていない所で、理由と指摘を書く。' + (flowRows.length ? '流れを通すシナリオは ' + flowRows.length + ' 本で、テストケースで確かめたのは ' + flowOk + ' 本。' : '流れを通すシナリオはない。');
+    const flowTable = flowRows.length ? '<h3>流れを通すシナリオ</h3><div class="scroll"><table class="mx"><thead><tr><th style="width:22%">種類</th><th>通る並び</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + flowRows.map(r => '<tr class="flow"><td>' + esc(r[1].replace(/^業務の流れ/, '').replace(/^\(|\)$/g, '')) + '</td><td class="mono-w">' + esc(r[0]) + '</td><td class="' + (r[3] === '○' ? 'covered' : 'nospec') + '">' + (r[3] === '○' ? L(r[2]) : '<span class="miss">なし</span> ' + R(r[4])) + '</td></tr>').join('') + '</tbody></table></div>' : '';
+    return foldTable(moveRows.length, '移るところの表', '<div class="scroll"><table class="mx"><thead><tr><th style="width:22%">業務の流れ</th><th>移るところ</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + table + '</tbody></table></div>') + flowTable;
   })();
   const candT = doc.read[1];
   const cands = candT ? { head: ['候補', '書かれている所', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
@@ -725,6 +728,7 @@ const store = loadStore(dir);
 let result = null;
 if (args.length === 3) result = applyFindings(store, readInput(args[2]), args[2]);
 const docs = findMds(dir).map(parseMd);
+if (!result && !docs.length) fail(dir + ' に、名前が テストケース-<工程>.md の形の md が 1 つもない(経験ベースの md は、designing-experience-based-test-cases の render-html.js で HTML にする)');
 const out = writeHtml(dir, docs, store);
 if (result) process.stdout.write(JSON.stringify(Object.assign({ html: out }, result)) + '\n');
 else process.stdout.write('書いた: ' + out + '(工程 ' + docs.map(d => d.stage + ' ' + d.cases.length + ' 件').join('、') + '。指摘 ' + store.findings.length + ' 件)\n');

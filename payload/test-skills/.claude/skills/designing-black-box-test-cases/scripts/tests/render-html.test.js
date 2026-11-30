@@ -115,10 +115,11 @@ test('セルの中の < はエスケープし、データの中の < は \\u003c
 // 最悪の値の入力(break-ui の CATALOG.md から選んだ値)ごとに、HTML を作って check-html.js で確かめる
 const sets = fixtures.write(path.join(root, 'wc'));
 for (const [name, set] of Object.entries(sets)) {
-  test('最悪の値の入力「' + name + '」で、HTML が崩れない(リンクの先、件数、幅 375px と 1280px)', () => {
+  test('最悪の値の入力「' + name + '」で、HTML が崩れない(リンクの先、件数、幅 375px と 1280px)。md が 0 件のフォルダは、render-html.js も check-html.js も失敗を返す', () => {
     for (const j of set.jsons) { const r = run(RENDER, set.dir, '--findings', j); assert.strictEqual(r.status, 0, r.stderr); }
     const c = run(CHECK, set.dir, '--screens', path.join(set.dir, 'shots'));
     if (c.status === 3) { console.log('  (Playwright がないので、幅の確かめを飛ばした)'); return; }
+    if (!set.stages.length) { assert.strictEqual(c.status, 4, c.stdout + c.stderr); assert.ok(c.stderr.includes('md が 1 つもない'), c.stderr); const r = run(RENDER, set.dir); assert.strictEqual(r.status, 1); assert.ok(r.stderr.includes('md が 1 つもない'), r.stderr); return; }
     assert.strictEqual(c.status, 0, c.stdout + c.stderr);
     if (/^many-asks$/.test(name)) assert.ok(fs.existsSync(path.join(set.dir, 'shots', 'state-単体-目次-375.png')), '幅 375px では、目次を開いた形も測る');
   });

@@ -153,7 +153,7 @@ function renderPage(doc) {
   const summary = { stage: doc.stage, file: doc.file, cases: doc.cases.length, coverage: doc.tables['網羅'].rows.length, ids: doc.cases.map(c => c.id) };
   const json = v => JSON.stringify(v).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(doc.stage) + 'の経験ベースのテスト仕様書</title>\n<style>\n' + STYLE + CSS_EXTRA + '\n</style></head><body>\n<div class="page">'
-    + '\n<div class="topnav"><nav aria-label="画面"><a href="#spec-' + esc(doc.stage) + '" data-v="spec">テスト仕様書</a><a href="#coverage-' + esc(doc.stage) + '" data-v="coverage">網羅表</a></nav></div>'
+    + '\n<div class="topnav"><nav aria-label="画面"><a href="#spec-' + esc(doc.stage) + '" data-v="spec">経験ベースのテスト仕様書</a><a href="#coverage-' + esc(doc.stage) + '" data-v="coverage">網羅表</a></nav></div>'
     + '\n<details class="bases box" id="bases"><summary><b>テストベース ' + bases.length + ' ファイル</b> <span class="sub">(押すと一覧を開く)</span></summary><ul>' + bases.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></details>'
     + '\n' + renderSpec(doc) + '\n' + renderCoverage(doc) + '\n</div>\n<script id="summary" type="application/json">' + json(summary) + '</script>\n<script>' + CLIENT.replace('%STAGE%', json(doc.stage)) + '</script></body></html>\n';
 }

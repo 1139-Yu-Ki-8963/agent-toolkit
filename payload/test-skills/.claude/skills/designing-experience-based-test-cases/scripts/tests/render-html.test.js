@@ -49,7 +49,7 @@ test('テストケースが 0 行の md から、カードのない HTML を書�
   assert.ok(!h.includes('<article '));
 });
 
-test('HTML は、テスト仕様書と網羅表の 2 つの画面だけを持つ', () => {
+test('HTML は、経験ベースのテスト仕様書と網羅表の 2 つの画面だけを持つ', () => {
   const h = htmlOf(sets.one.md);
   assert.deepStrictEqual([...h.matchAll(/<div class="view" id="([^"]+)"/g)].map(m => m[1]), ['spec-結合', 'coverage-結合']);
   assert.ok(!h.includes('テストベースへの指摘'));

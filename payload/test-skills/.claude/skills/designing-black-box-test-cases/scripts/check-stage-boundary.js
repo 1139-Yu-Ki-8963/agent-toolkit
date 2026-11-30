@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+// テストケースの md が、references/工程ごとの責務の境界.md の、機械で見分けられる工程の範囲の決まりに合うかを確かめる。
+// 使い方: node check-stage-boundary.js <テストケースの md のパス>
+// md の名前は テストケース-<工程>.md か テストケース-<工程>-<番号>.md(ブラックボックス)、
+// テストケース-<工程>-経験ベース.md か テストケース-<工程>-経験ベース-<番号>.md(経験ベース)。
+// 終了コード: 0 は問題なし(標準出力に「問題なし:」で始まる 1 行)。1 は違反あり(標準出力に 1 行 1 件)。
+//             2 は呼び出しの誤りか、md を読めないか、名前の形が違う(標準エラーに「失敗:」で始まる理由)。
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+function fail(msg) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(2); }
+
+const args = process.argv.slice(2);
+if (args.length !== 1) { process.stderr.write('使い方: node check-stage-boundary.js <テストケースの md のパス>\n'); process.exit(2); }
+const mdPath = args[0];
+const name = path.basename(mdPath);
+const m = name.match(/^テストケース-(単体|結合|総合)(-経験ベース)?(?:-(\d+))?\.md$/);
+if (!m) fail(name + ' の名前が、テストケース-<工程>.md か テストケース-<工程>-経験ベース.md の形でない');
+const stage = m[1];
+const experience = !!m[2];
+let text;
+try { text = fs.readFileSync(mdPath, 'utf8'); } catch (e) { fail(mdPath + ' を読めない(' + e.code + ')'); }
+const lines = text.split(/\r?\n/);
+
+// 表の行を、セルの配列にする(見出しの行と区切りの行を除く)
+const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim());
+function tableAfter(at) {
+  let i = at;
+  while (i < lines.length && !(/^\|/.test(lines[i]) && /^\|\s*:?-/.test(lines[i + 1] || ''))) {
+    if (i > at && /^## /.test(lines[i])) return null;
+    i++;
+  }
+  if (i >= lines.length) return null;
+  const head = cells(lines[i]);
+  const rows = [];
+  for (i += 2; i < lines.length && /^\|/.test(lines[i]); i++) rows.push(cells(lines[i]));
+  return { head, rows };
+}
+const section = title => { const at = lines.findIndex(l => l.trim() === '## ' + title); return at < 0 ? null : tableAfter(at); };
+
+const cases = tableAfter(0);
+if (!cases || cases.head[0] !== 'ID' || cases.head[1] !== '対象') fail(name + ' の最初の表が、列「ID」「対象」で始まるテストケースの表でない');
+const problems = [];
+const where = (id, what) => problems.push(stage + ' の ' + id + ': ' + what);
+
+// どの md にも: 対象の書き方
+for (const r of cases.rows) {
+  const id = r[0], target = r[1] || '';
+  if (stage === '単体' && target.includes('→')) where(id, '単体のテストケースの対象「' + target + '」が「→」を持つ(移るところの受け渡しは結合で確かめる)');
+  if (stage === '結合' && !target.includes('→')) where(id, '結合のテストケースの対象「' + target + '」が「→」を持たない(1 つの機能の中のことは単体で確かめる)');
+}
+
+if (!experience && cases.rows.length) {
+  const tech = section('テスト技法の選定');
+  if (!tech) fail(name + ' に節「テスト技法の選定」の表がない');
+  const col = t => tech.head.indexOf(t);
+  const used = (r, t) => col(t) >= 0 && /^使った/.test(r[col(t)] || '');
+  for (const t of ['境界値分析', '同値分割法', 'シナリオテスト']) if (col(t) < 0) fail(name + ' の節「テスト技法の選定」に列「' + t + '」がない');
+  const cov = section('網羅');
+  const kinds = cov ? cov.rows.map(r => r[1]) : [];
+  if (stage === '単体') {
+    for (const r of tech.rows) if (used(r, 'シナリオテスト')) where('テスト技法の選定「' + r[0] + '」', 'シナリオテストを「使った」にしている(シナリオテストは結合と総合で使う)');
+  }
+  if (stage === '結合') {
+    for (const r of tech.rows) for (const t of ['境界値分析', '同値分割法']) if (used(r, t)) where('テスト技法の選定「' + r[0] + '」', t + 'を「使った」にしている(値の範囲と端は単体で確かめる)');
+    if (!tech.rows.some(r => used(r, 'シナリオテスト'))) where('テスト技法の選定', 'シナリオテストを「使った」のテスト条件がない(流れを通すテスト条件を 1 件作る)');
+    const flows = new Set((cov ? cov.rows : []).filter(r => r[1] === '移るところ').map(r => ((r[0] || '').match(/\((業務：[^()]*)\)\s*$/) || [])[1]).filter(Boolean));
+    const main = kinds.filter(k => k === '業務の流れ(主要業務)').length;
+    if (main < Math.max(1, flows.size)) where('網羅', '種類「業務の流れ(主要業務)」の行が ' + main + ' 行で、業務の流れ ' + Math.max(1, flows.size) + ' 本より少ない');
+  }
+  if (stage === '総合') {
+    for (const r of tech.rows) if (used(r, '境界値分析')) where('テスト技法の選定「' + r[0] + '」', '境界値分析を「使った」にしている(値の範囲と端は単体で確かめる)');
+    if (!tech.rows.some(r => used(r, 'シナリオテスト'))) where('テスト技法の選定', 'シナリオテストを「使った」のテスト条件がない');
+    if (!kinds.some(k => /^業務の流れ\((主要|例外)業務\)$/.test(k))) where('網羅', '種類「業務の流れ(主要業務)」か「業務の流れ(例外業務)」の行がない');
+  }
+}
+
+if (problems.length) {
+  for (const p of problems) process.stdout.write('違反: ' + p + '\n');
+  process.exit(1);
+}
+process.stdout.write('問題なし: ' + mdPath + '(' + stage + (experience ? '、経験ベース' : '') + '、テストケース ' + cases.rows.length + ' 件)\n');

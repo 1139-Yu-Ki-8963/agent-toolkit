@@ -46,6 +46,7 @@ for (const n of fs.readdirSync(dir)) {
   const m = n.match(/^テストケース-(単体|結合|総合)(?:-(\d+))?\.md$/);
   if (m && (!best[m[1]] || (m[2] ? +m[2] : 1) > best[m[1]].no)) best[m[1]] = { no: m[2] ? +m[2] : 1, file: n };
 }
+if (!Object.keys(best).length) fail(dir + ' に、名前が テストケース-<工程>.md の形の md が 1 つもない');
 const tableRows = (lines, from) => { let i = from; while (i < lines.length && !(/^\|/.test(lines[i]) && /^\|\s*-/.test(lines[i + 1] || ''))) i++; let n = 0; i += 2; while (i < lines.length && /^\|/.test(lines[i])) { n++; i++; } return n; };
 for (const st of STAGES) {
   const want = best[st], got = summary.stages[st];
