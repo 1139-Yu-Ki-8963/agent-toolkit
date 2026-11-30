@@ -47,7 +47,7 @@ test('サイドバーは、今回の状態、テスト仕様書、網羅表、�
 
 if (fs.existsSync(EXAMPLE)) test('見本の md から、今回の状態、カード、網羅表の 3 つのカード、ファイルごとのトレーサビリティを出す', () => {
   const h = html(ex);
-  for (const s of ['前の回の md はない。調べた候補は、ユーザーが選んだ。', '<details id="単体-tc-001" class="card"', 'この手順では見ない', '<span class="off">画面の外</span>',
+  for (const s of ['前の回の md はない。調べた候補は、依頼の文面で指定した。', '<details id="単体-tc-001" class="card"', 'この手順では見ない', '<span class="off">画面の外</span>',
     'この工程で見るのは 4 マス(機能性の行)。確かめた 2、仕様に決まりがない 2(指摘-5、指摘-6)', 'この工程では見ない(結合と総合で見る)', '<details class="tfile" id="tr-単体-0"', '<h3>ファイルごとの要約</h3>',
     'id="cases-結合"', 'id="trace-総合"', 'id="findings"', 'id="tmp-単体"', 'id="gaps-単体"', 'id="record-単体"', 'id="guide"']) assert.ok(h.includes(s), s);
 });
