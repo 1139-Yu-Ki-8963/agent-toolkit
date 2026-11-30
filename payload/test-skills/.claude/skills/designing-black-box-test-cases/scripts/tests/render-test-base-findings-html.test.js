@@ -42,6 +42,14 @@ test('同じ工程を流し直すと、その工程だけの指摘で見つか�
   assert.ok(!d.findings.some(x => x.no === '指摘-2'), '単体だけの指摘-2 は消える');
 });
 
+test('前の回との差(消えた、増えた、残った指摘)を返す', () => {
+  const p = path.join(dir, 'diff.html');
+  const r1 = run(p, writeInput('d1.json', '単体', [f('新-1'), f('新-2', { problem: '別の欠け' })]));
+  assert.deepStrictEqual(JSON.parse(r1.stdout).diff, { removed: [], added: ['指摘-1', '指摘-2'], kept: [] });
+  const r2 = run(p, writeInput('d2.json', '単体', [f('新-1', { same: '指摘-2' }), f('新-2', { problem: '新しい欠け' })]));
+  assert.deepStrictEqual(JSON.parse(r2.stdout).diff, { removed: ['指摘-1'], added: ['指摘-3'], kept: ['指摘-2'] });
+});
+
 test('--list は、既にある指摘の番号と工程を返す。HTML がないときは空の配列を返す', () => {
   const r = run('--list', html);
   assert.strictEqual(r.status, 0, r.stderr);
@@ -105,12 +113,20 @@ test('file が base にないか、line が 1 以上の整数でないと、終�
   assert.strictEqual(r2.status, 1); assert.ok(r2.stderr.startsWith('失敗:'), r2.stderr);
 });
 
-test('HTML は、検索窓と、種類、見つけた工程、まとめて見るの選択欄を持たず、確かめる相手の選択欄を持つ', () => {
+test('HTML は、選択欄を持たず、工程ごとの欄、確かめる相手ごとの件数、レポートの単位とテストベースの説明を持つ', () => {
   const p = path.join(dir, 'ui.html');
   assert.strictEqual(run(p, writeInput('ui.json', '単体', [f('新-1')])).status, 0);
   const h = fs.readFileSync(p, 'utf8');
-  for (const id of ['f-text', 'f-kind', 'f-stage', 'f-group']) assert.ok(!h.includes('id="' + id + '"'), id);
-  assert.ok(h.includes('id="f-ask"'));
+  for (const id of ['f-text', 'f-kind', 'f-stage', 'f-group', 'f-ask']) assert.ok(!h.includes('id="' + id + '"'), id);
+  for (const s of ['id="単体"', 'id="結合"', 'id="総合"', '確かめる相手ごとの件数', '出力先のフォルダ 1 つに 1 つ', 'テストのために集めた情報']) assert.ok(h.includes(s), s);
+});
+
+test('影響の TC-番号は、その工程のテストケースの HTML のカードへのリンクになる', () => {
+  const p = path.join(dir, 'link.html');
+  assert.strictEqual(run(p, writeInput('ln.json', '結合', [f('新-1', { impact: '3 件で書いた(仮-1、TC-001〜TC-003)' })])).status, 0);
+  const h = fs.readFileSync(p, 'utf8');
+  assert.ok(h.includes('href="テストケース-結合.html#tc-001"'));
+  assert.ok(h.includes('href="テストケース-結合.html#tc-003"'));
 });
 
 test('このスクリプトで書いていない HTML は、終了コード 1 を返す', () => {
