@@ -152,11 +152,11 @@
     <li><a href="#p2"><span class="count">0</span>基本設計</a></li>
     <li><a href="#p3"><span class="count">0</span>詳細設計</a></li>
     <li><a class="has" href="#p4"><span class="count">3</span>製造</a></li>
-    <li><a class="has" href="#p5"><span class="count">4</span>単体テスト</a></li>
-    <li><a class="has" href="#p6"><span class="count">4</span>結合テスト</a></li>
-    <li><a class="has" href="#p7"><span class="count">5</span>総合テスト</a></li>
+    <li><a class="has" href="#p5"><span class="count">5</span>単体テスト</a></li>
+    <li><a class="has" href="#p6"><span class="count">5</span>結合テスト</a></li>
+    <li><a class="has" href="#p7"><span class="count">6</span>総合テスト</a></li>
     <li><a class="has" href="#p8"><span class="count">1</span>受け入れテスト</a></li>
-    <li><a class="has" href="#p9"><span class="count">3</span>運用・保守</a></li>
+    <li><a class="has" href="#p9"><span class="count">4</span>運用・保守</a></li>
   </ol>
 
   <div class="legend">
@@ -194,7 +194,7 @@
     </div>
     <div class="skill">
       <div class="head"><h3>gstack-design-review(--build)</h3><span class="tag t-ui">7 UI/UX</span></div>
-      <p>画面がデザインシステムに沿っているかを調べて修正するskill</p>
+      <p>作っている途中の UI を、節ごとに画像で確かめるskill</p>
       <p class="when">使う場面: <code>--build</code> を付けて、作っている途中の UI を確かめるとき</p>
     </div>
   </section>
@@ -213,7 +213,7 @@
     </div>
     <div class="skill">
       <div class="head"><h3>designing-black-box-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>テストベースから、単体、結合、総合のうち選んだ 1 つの工程のブラックボックステストのテストケースを、テスト対象とテスト観点とテスト技法の掛け合わせで作り、足りない箇所と仮に決めた点を持つ md に書くskill</p>
+      <p>テストベースから、単体、結合、総合のうち選んだ 1 つの工程のブラックボックステストのテストケースを、テスト対象とテスト観点とテスト技法の掛け合わせで作り、足りない箇所と仮に決めた点を持つ md と、テスト仕様書と網羅表の 2 つの画面で見られる HTML に書き、テストベースの直す箇所を挙げた HTML も書くskill</p>
       <p class="when">使う場面: 単体テストの前に、テストベースから単体テストのテストケースを作るとき</p>
     </div>
     <div class="skill">
@@ -221,13 +221,18 @@
       <p>仕様からテスト技法を選んで、テストケースの一覧を作るskill</p>
       <p class="when">使う場面: 単体テストの前に、単体テストのテストケースを作るとき</p>
     </div>
+    <div class="skill">
+      <div class="head"><h3>running-e2e-tests-from-test-case-md</h3><span class="tag t-spec">6 仕様のテスト</span></div>
+      <p>テストケースの md を、どこまで実行するか(計画まで、コードまで、実行まで、修復まで)を選んで、Playwright の planner で計画を、generator でコードを書いて画面で流し、結果の 5 列とテスト環境の行を md に書き、失敗したテストを healer で直して流し直し、md から HTML を作り直すskill</p>
+      <p class="when">使う場面: designing-black-box-test-cases が書いた単体テストのテストケースの md を、動いているアプリで実行するとき。API だけの行は未実施になる</p>
+    </div>
   </section>
 
   <section id="p6">
     <h2><span class="no">工程 6</span>結合テスト</h2>
     <div class="skill">
       <div class="head"><h3>designing-black-box-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>テストベースから、単体、結合、総合のうち選んだ 1 つの工程のブラックボックステストのテストケースを、テスト対象とテスト観点とテスト技法の掛け合わせで作り、足りない箇所と仮に決めた点を持つ md に書くskill</p>
+      <p>テストベースから、単体、結合、総合のうち選んだ 1 つの工程のブラックボックステストのテストケースを、テスト対象とテスト観点とテスト技法の掛け合わせで作り、足りない箇所と仮に決めた点を持つ md と、テスト仕様書と網羅表の 2 つの画面で見られる HTML に書き、テストベースの直す箇所を挙げた HTML も書くskill</p>
       <p class="when">使う場面: 結合テストの前に、テストベースから結合テストのテストケースを作るとき</p>
     </div>
     <div class="skill">
@@ -237,7 +242,7 @@
     </div>
     <div class="skill">
       <div class="head"><h3>gstack-design-review</h3><span class="tag t-ui">7 UI/UX</span></div>
-      <p>画面がデザインシステムに沿っているかを調べて修正するskill</p>
+      <p>デザイナーの目で画面を調べ、見た目の不揃い、余白、階層、AI が作ったような型、遅い操作を見つけてコードで直し、画像で確かめ直すskill</p>
       <p class="when">使う場面: 画面がつながって動く段階で、見た目を調べるとき</p>
     </div>
     <div class="skill">
@@ -245,13 +250,18 @@
       <p>サイト、API、CLI をテストし、見つけたバグを直して、直ったことを確かめるskill</p>
       <p class="when">使う場面: 差分で範囲を絞って確かめるとき</p>
     </div>
+    <div class="skill">
+      <div class="head"><h3>running-e2e-tests-from-test-case-md</h3><span class="tag t-spec">6 仕様のテスト</span></div>
+      <p>テストケースの md を、どこまで実行するか(計画まで、コードまで、実行まで、修復まで)を選んで、Playwright の planner で計画を、generator でコードを書いて画面で流し、結果の 5 列とテスト環境の行を md に書き、失敗したテストを healer で直して流し直し、md から HTML を作り直すskill</p>
+      <p class="when">使う場面: designing-black-box-test-cases が書いた結合テストのテストケースの md を、動いているアプリで実行するとき</p>
+    </div>
   </section>
 
   <section id="p7">
     <h2><span class="no">工程 7</span>総合テスト</h2>
     <div class="skill">
       <div class="head"><h3>designing-black-box-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>テストベースから、単体、結合、総合のうち選んだ 1 つの工程のブラックボックステストのテストケースを、テスト対象とテスト観点とテスト技法の掛け合わせで作り、足りない箇所と仮に決めた点を持つ md に書くskill</p>
+      <p>テストベースから、単体、結合、総合のうち選んだ 1 つの工程のブラックボックステストのテストケースを、テスト対象とテスト観点とテスト技法の掛け合わせで作り、足りない箇所と仮に決めた点を持つ md と、テスト仕様書と網羅表の 2 つの画面で見られる HTML に書き、テストベースの直す箇所を挙げた HTML も書くskill</p>
       <p class="when">使う場面: 総合テストの前に、テストベースから総合テストのテストケースを作るとき</p>
     </div>
     <div class="skill">
@@ -268,6 +278,11 @@
       <div class="head"><h3>gstack-qa</h3><span class="tag t-spec">6 仕様のテスト</span></div>
       <p>サイト、API、CLI をテストし、見つけたバグを直して、直ったことを確かめるskill</p>
       <p class="when">使う場面: サイト、API、CLI の全体を確かめるとき</p>
+    </div>
+    <div class="skill">
+      <div class="head"><h3>running-e2e-tests-from-test-case-md</h3><span class="tag t-spec">6 仕様のテスト</span></div>
+      <p>テストケースの md を、どこまで実行するか(計画まで、コードまで、実行まで、修復まで)を選んで、Playwright の planner で計画を、generator でコードを書いて画面で流し、結果の 5 列とテスト環境の行を md に書き、失敗したテストを healer で直して流し直し、md から HTML を作り直すskill</p>
+      <p class="when">使う場面: designing-black-box-test-cases が書いた総合テストのテストケースの md を、動いているアプリで実行するとき</p>
     </div>
     <div class="skill">
       <div class="head"><h3>performance</h3><span class="tag t-perf">9 性能</span></div>
@@ -291,6 +306,11 @@
       <div class="head"><h3>blast-radius</h3><span class="tag t-compat">10 互換性</span></div>
       <p>変更が差分の外で何を壊しうるかを見つけ、安全である理由を、コードを走らせて証明するskill</p>
       <p class="when">使う場面: 改修の変更を出す前に、差分の外への影響を確かめるとき</p>
+    </div>
+    <div class="skill">
+      <div class="head"><h3>gstack-benchmark</h3><span class="tag t-perf">9 性能</span></div>
+      <p>Web のページの読み込みの時間、Core Web Vitals、資源の大きさを測り、基準値と比べて悪くなったところを見つけるskill</p>
+      <p class="when">使う場面: 改修の前に基準値を取り、改修のあとのページの性能と比べるとき</p>
     </div>
     <div class="skill">
       <div class="head"><h3>maintain-formal-verification-skill</h3><span class="tag t-formal">2 形式検証</span></div>

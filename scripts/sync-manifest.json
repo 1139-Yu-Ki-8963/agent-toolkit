@@ -450,6 +450,11 @@
       "mode": "file",
       "src": "~/Projects/test-skills/.gitignore",
       "dst": "payload/test-skills/.gitignore"
+    },
+    {
+      "mode": "file",
+      "src": "~/Projects/test-skills/スキルの一覧.html",
+      "dst": "payload/test-skills/スキルの一覧.html"
     }
   ]
 }

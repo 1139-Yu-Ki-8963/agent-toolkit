@@ -539,3 +539,12 @@ test-skills の 10 本の skill を、ウォーターフォールの 9 つの工
 | 資産 | 承認状況 | 承認根拠 | 備考 |
 |---|---|---|---|
 | payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | ユーザーの指示(2026-11-27「payload に置いて公開して」)。上記の検査 | 指す先は output-slides の同じ名前のフォルダの `スキルの一覧.html`。slide-creator-studio の payload の mirror で写す |
+
+## test-skills の工程ごとのスキルの一覧の更新と、test-skills の配布物への追加(2026-11-30)
+
+工程ごとのスキルの一覧の HTML `スキルの一覧.html` を、test-skills の 11 本の skill に合わせて直した。running-e2e-tests-from-test-case-md を単体テスト、結合テスト、総合テストの工程に足し、gstack-benchmark を運用・保守の工程に足し、gstack-design-review と designing-black-box-test-cases の説明を今の SKILL.md に合わせた。直した HTML は、slide-creator-studio の `output-slides/2026-11-25_品質保証のテストの2つの軸/` に写して(中身は cmp で同じ。slide-creator-studio のコミット d5c6a52)、`--only payload/slide-creator-studio/slides` で同期した。あわせて、test-skills の直下の HTML を `payload/test-skills/スキルの一覧.html` に写す file の mapping を足し、`--only payload/test-skills` で同期した。同期の前の `--check --only` の乖離は、2 つの配布物とも 0 件だった。公開前の検査(2026-11-30): HTML の中で `/Users/`、`MacPro`、`agent-home`、メールアドレスの照合で 0 件。禁止の一覧の forbiddenContent は、`sync-payload.mjs --check-artifacts` で該当なし。外から読むものはなく、外へのリンクは資料のスライドの URL の 1 つだけ。
+
+| 資産 | 承認状況 | 承認根拠 | 備考 |
+|---|---|---|---|
+| payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | ユーザーの指示(2026-11-30「A: 足して公開」と、公開する場所の候補を見せたうえでの「B: test-skills にも」)。上記の検査 | 中身の更新だけ。指す先は変えない |
+| ~/Projects/test-skills/スキルの一覧.html(file) | 承認済み | 同上 | 新しい mapping。正本は test-skills の直下の HTML で、slide-creator-studio の写しと中身が同じ |
