@@ -155,7 +155,7 @@
     <li><a class="has" href="#p5"><span class="count">5</span>単体テスト</a></li>
     <li><a class="has" href="#p6"><span class="count">5</span>結合テスト</a></li>
     <li><a class="has" href="#p7"><span class="count">6</span>総合テスト</a></li>
-    <li><a class="has" href="#p8"><span class="count">1</span>受け入れテスト</a></li>
+    <li><a href="#p8"><span class="count">0</span>受け入れテスト</a></li>
     <li><a class="has" href="#p9"><span class="count">4</span>運用・保守</a></li>
   </ol>
 
@@ -217,14 +217,14 @@
       <p class="when">使う場面: 単体テストの前に、テストベースから単体テストのテストケースを作るとき</p>
     </div>
     <div class="skill">
-      <div class="head"><h3>designing-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>仕様からテスト技法を選んで、テストケースの一覧を作るskill</p>
-      <p class="when">使う場面: 単体テストの前に、単体テストのテストケースを作るとき</p>
+      <div class="head"><h3>designing-experience-based-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
+      <p>ブラックボックスの技法で拾えない誤りを、経験ベースの技法(エラー推測、チェックリストベースのテスト、探索的テスト)でテストケースにし、ブラックボックスの md と同じ形の md と、その md から作る HTML に書くskill</p>
+      <p class="when">使う場面: designing-black-box-test-cases で単体テストのテストケースを作ったあとに、重ならない経験ベースのテストケースを足すとき</p>
     </div>
     <div class="skill">
       <div class="head"><h3>running-e2e-tests-from-test-case-md</h3><span class="tag t-spec">6 仕様のテスト</span></div>
       <p>テストケースの md を、どこまで実行するか(計画まで、コードまで、実行まで、修復まで)を選んで、Playwright の planner で計画を、generator でコードを書いて画面で流し、結果の 5 列とテスト環境の行を md に書き、失敗したテストを healer で直して流し直し、md から HTML を作り直すskill</p>
-      <p class="when">使う場面: designing-black-box-test-cases が書いた単体テストのテストケースの md を、動いているアプリで実行するとき。API だけの行は未実施になる</p>
+      <p class="when">使う場面: designing-black-box-test-cases か designing-experience-based-test-cases が書いた単体テストのテストケースの md を、動いているアプリで実行するとき。API だけの行は未実施になる</p>
     </div>
   </section>
 
@@ -236,9 +236,9 @@
       <p class="when">使う場面: 結合テストの前に、テストベースから結合テストのテストケースを作るとき</p>
     </div>
     <div class="skill">
-      <div class="head"><h3>designing-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>仕様からテスト技法を選んで、テストケースの一覧を作るskill</p>
-      <p class="when">使う場面: 結合テストの前に、結合テストのテストケースを作るとき</p>
+      <div class="head"><h3>designing-experience-based-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
+      <p>ブラックボックスの技法で拾えない誤りを、経験ベースの技法(エラー推測、チェックリストベースのテスト、探索的テスト)でテストケースにし、ブラックボックスの md と同じ形の md と、その md から作る HTML に書くskill</p>
+      <p class="when">使う場面: designing-black-box-test-cases で結合テストのテストケースを作ったあとに、重ならない経験ベースのテストケースを足すとき</p>
     </div>
     <div class="skill">
       <div class="head"><h3>gstack-design-review</h3><span class="tag t-ui">7 UI/UX</span></div>
@@ -253,7 +253,7 @@
     <div class="skill">
       <div class="head"><h3>running-e2e-tests-from-test-case-md</h3><span class="tag t-spec">6 仕様のテスト</span></div>
       <p>テストケースの md を、どこまで実行するか(計画まで、コードまで、実行まで、修復まで)を選んで、Playwright の planner で計画を、generator でコードを書いて画面で流し、結果の 5 列とテスト環境の行を md に書き、失敗したテストを healer で直して流し直し、md から HTML を作り直すskill</p>
-      <p class="when">使う場面: designing-black-box-test-cases が書いた結合テストのテストケースの md を、動いているアプリで実行するとき</p>
+      <p class="when">使う場面: designing-black-box-test-cases か designing-experience-based-test-cases が書いた結合テストのテストケースの md を、動いているアプリで実行するとき</p>
     </div>
   </section>
 
@@ -265,9 +265,9 @@
       <p class="when">使う場面: 総合テストの前に、テストベースから総合テストのテストケースを作るとき</p>
     </div>
     <div class="skill">
-      <div class="head"><h3>designing-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>仕様からテスト技法を選んで、テストケースの一覧を作るskill</p>
-      <p class="when">使う場面: 総合テストの前に、総合テストのテストケースを作るとき</p>
+      <div class="head"><h3>designing-experience-based-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
+      <p>ブラックボックスの技法で拾えない誤りを、経験ベースの技法(エラー推測、チェックリストベースのテスト、探索的テスト)でテストケースにし、ブラックボックスの md と同じ形の md と、その md から作る HTML に書くskill</p>
+      <p class="when">使う場面: designing-black-box-test-cases で総合テストのテストケースを作ったあとに、重ならない経験ベースのテストケースを足すとき</p>
     </div>
     <div class="skill">
       <div class="head"><h3>gstack-benchmark</h3><span class="tag t-perf">9 性能</span></div>
@@ -282,7 +282,7 @@
     <div class="skill">
       <div class="head"><h3>running-e2e-tests-from-test-case-md</h3><span class="tag t-spec">6 仕様のテスト</span></div>
       <p>テストケースの md を、どこまで実行するか(計画まで、コードまで、実行まで、修復まで)を選んで、Playwright の planner で計画を、generator でコードを書いて画面で流し、結果の 5 列とテスト環境の行を md に書き、失敗したテストを healer で直して流し直し、md から HTML を作り直すskill</p>
-      <p class="when">使う場面: designing-black-box-test-cases が書いた総合テストのテストケースの md を、動いているアプリで実行するとき</p>
+      <p class="when">使う場面: designing-black-box-test-cases か designing-experience-based-test-cases が書いた総合テストのテストケースの md を、動いているアプリで実行するとき</p>
     </div>
     <div class="skill">
       <div class="head"><h3>performance</h3><span class="tag t-perf">9 性能</span></div>
@@ -293,11 +293,7 @@
 
   <section id="p8">
     <h2><span class="no">工程 8</span>受け入れテスト</h2>
-    <div class="skill">
-      <div class="head"><h3>designing-test-cases</h3><span class="tag t-spec">6 仕様のテスト</span></div>
-      <p>仕様からテスト技法を選んで、テストケースの一覧を作るskill</p>
-      <p class="when">使う場面: 受け入れテストの前に、受け入れテストのテストケースを作るとき</p>
-    </div>
+    <p class="empty">このフォルダのスキルはありません。</p>
   </section>
 
   <section id="p9">

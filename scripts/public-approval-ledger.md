@@ -548,3 +548,13 @@ test-skills の 10 本の skill を、ウォーターフォールの 9 つの工
 |---|---|---|---|
 | payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | ユーザーの指示(2026-11-30「A: 足して公開」と、公開する場所の候補を見せたうえでの「B: test-skills にも」)。上記の検査 | 中身の更新だけ。指す先は変えない |
 | ~/Projects/test-skills/スキルの一覧.html(file) | 承認済み | 同上 | 新しい mapping。正本は test-skills の直下の HTML で、slide-creator-studio の写しと中身が同じ |
+
+## test-skills への skill designing-experience-based-test-cases の追加と、designing-test-cases の削除(2026-11-30)
+
+ブラックボックスの技法で拾えない誤りを、経験ベースの技法(エラー推測、チェックリストベースのテスト、探索的テスト)でテストケースにする skill `designing-experience-based-test-cases` を、skill-factory の 8 段階で作り、test-skills の `.claude/skills/` に置いた(SKILL.md、references/ の 4 本、scripts/ の 4 本の 9 ファイル)。これに伴い、経験ベースの技法と直交表を受けていた `designing-test-cases` を test-skills から外し(3 ファイルを消す)、その名前を指していた running-e2e-tests-from-test-case-md の SKILL.md、README.md、NOTICE.md、setup.sh(Python の確かめをやめ、node と npm の確かめにした)、.gitignore、スキルの一覧.html を直した。スキルの一覧.html は、slide-creator-studio の `output-slides/2026-11-25_品質保証のテストの2つの軸/` にも写した(中身は cmp で同じ。slide-creator-studio のコミット bfa9500)。同期の前の `--check --only` の乖離は、payload/test-skills が上の 18 件、payload/slide-creator-studio/slides がスキルの一覧.html の 1 件だけだった。公開前の検査(2026-11-30): 変える全ファイルで `/Users/`、`MacPro`、`agent-home`、メールアドレスの照合で 0 件。禁止の一覧の forbiddenContent は、`sync-payload.mjs --check-artifacts` で該当なし。新しい skill は一般のテスト技法(ISTQB CTFL v4.0)から書いたもので、ほかの作品から作ったものではない。
+
+| 資産 | 承認状況 | 承認根拠 | 備考 |
+|---|---|---|---|
+| ~/Projects/test-skills/.claude/skills(mirror) | 承認済み | ユーザーの指示(2026-11-30「新規skillを作り、designing-test-casesの代わりの受け皿を分けるべきでは？？」への案に「はい、作って」、公開する中身を見せたうえでの「はい、公開して」)。上記の検査 | designing-experience-based-test-cases の追加、designing-test-cases の削除、running-e2e-tests-from-test-case-md の SKILL.md の直し |
+| ~/Projects/test-skills の README.md、NOTICE.md、setup.sh、.gitignore、スキルの一覧.html(file) | 承認済み | 同上 | 中身の更新だけ。mapping は変えない |
+| payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | 同上 | 中身の更新だけ。指す先は変えない |

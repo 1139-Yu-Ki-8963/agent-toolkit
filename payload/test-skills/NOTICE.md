@@ -1,6 +1,6 @@
 # NOTICE
 
-このフォルダの skill のうち 8 は、ほかの作品をもとに作っています。pstack から作ったものが 4 つ(そのうち performance は、engineering-handbook を経たもの)、break-ui から作ったものが 1 つ、gstack から作ったものが 3 つです。designing-test-cases は、一般のテスト技法から書いたもので、ほかの作品から作ったものではありません。
+このフォルダの skill のうち 8 は、ほかの作品をもとに作っています。pstack から作ったものが 4 つ(そのうち performance は、engineering-handbook を経たもの)、break-ui から作ったものが 1 つ、gstack から作ったものが 3 つです。designing-black-box-test-cases と designing-experience-based-test-cases は、一般のテスト技法から書いたもので、ほかの作品から作ったものではありません。
 
 engineering-handbook は、このフォルダと同じ作者(1139-Yu-Ki-8963)の、pstack をもとに日本語で作り直した規約と skill の集まりです。ライセンスは MIT License で、pstack の部分の著作権表示と許諾表示を持ちます。
 

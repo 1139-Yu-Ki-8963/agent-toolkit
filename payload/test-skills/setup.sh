@@ -2,7 +2,7 @@
 # test-skills の準備のスクリプト。
 # このフォルダの直下で走らせる。
 #
-#   ./setup.sh   designing-test-cases が使う Python のパッケージを確かめる
+#   ./setup.sh   skill のスクリプトが使う node と npm があるかを確かめる
 
 set -euo pipefail
 
@@ -15,18 +15,14 @@ for arg in "$@"; do
   esac
 done
 
-# designing-test-cases のペアワイズの表に要る Python のパッケージ
-if command -v python3 >/dev/null 2>&1; then
-  if python3 -c 'import allpairspy' 2>/dev/null; then
-    echo "python3 と allpairspy があります。"
+# skill のスクリプト(HTML を書く、組み合わせの表を作る)が使う node と npm
+for tool in node npm; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    echo "$tool があります。"
   else
-    echo "注意: allpairspy がありません。designing-test-cases でペアワイズの表を作るときは、次を走らせてください。"
-    echo "  python3 -m pip install allpairspy"
-    echo "  (システムの Python に入れられないときの例: python3 -m venv .venv && source .venv/bin/activate && python3 -m pip install allpairspy)"
+    echo "注意: $tool がありません。designing-black-box-test-cases と designing-experience-based-test-cases のスクリプトを使うときは、$tool を入れてください。"
   fi
-else
-  echo "注意: python3 がありません。designing-test-cases のペアワイズの表は作れません。"
-fi
+done
 
 echo
 echo "準備が終わりました。このフォルダで Claude Code を開くと、.claude/skills/ の skill が読み込まれます。"

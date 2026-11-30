@@ -4,14 +4,14 @@
 
 ## 使い方
 
-1. このフォルダの直下で、準備のスクリプトを 1 回走らせます。designing-test-cases が使う Python のパッケージがあるかを確かめます。
+1. このフォルダの直下で、準備のスクリプトを 1 回走らせます。skill のスクリプトが使う node と npm があるかを確かめます。
 
    ```bash
    ./setup.sh
    ```
 
 2. このフォルダで Claude Code を開きます。`.claude/skills/` の skill が読み込まれます。
-3. skill は、`/名前` で呼びます。break-ui、performance、designing-test-cases と、gstack から作った skill は、依頼の文からも自動で呼ばれます。
+3. skill は、`/名前` で呼びます。break-ui、performance、designing-black-box-test-cases、designing-experience-based-test-cases と、gstack から作った skill は、依頼の文からも自動で呼ばれます。
 
 ほかのプロジェクトでも使うときは、`.claude/skills/` の下の skill のフォルダを、そのプロジェクトの `.claude/skills/` か、`~/.claude/skills/` に写します。gstack から作った 3 つの skill が要るものは、下の「gstack から作った skill について」にあります。
 
@@ -29,15 +29,15 @@
 
 ### 6 仕様のテスト
 
-- designing-test-cases: 仕様から、ISTQB CTFL v4.0 のテスト技法(同値分割、境界値分析、デシジョンテーブル、状態遷移テスト、エラー推測、探索的テスト、チェックリストベースのテストなど)と、それに加えて使う技法(ペアワイズ、ユースケースやシナリオからのテスト)で、テストケースの一覧を作る。
+- designing-experience-based-test-cases: designing-black-box-test-cases が書いた同じ工程のテストケースの md を読み、ブラックボックスの技法で拾えない誤りを、経験ベースの技法(エラー推測、チェックリストベースのテスト、探索的テスト)でテストケースにする。ブラックボックスの md と重なる行と、技法の間で重なる行は、判定者 2 体の判定で除く。出力は、ブラックボックスの md と同じ形の `テストケース-<工程>-経験ベース.md` と、同じ名前の HTML。
   - 使える状態: このフォルダを開けば使える。
-  - 要るもの: ペアワイズの表を作るときは、`python3` と、パッケージ `allpairspy`。足りないときは、`./setup.sh` が入れ方を出す。
+  - 要るもの: node と npm。HTML を確かめるときは、skill のフォルダの `.tools/` に playwright を入れる(skill が入れてよいかを聞く)。
   - 資料が挙げた test-case-designer は、本家にライセンスのファイルがなく、日本語にして公開できないので、同じ技法を使う skill を、test-case-designer を写さずに書いた。
 - designing-black-box-test-cases: テストベース(仕様書など)から、選んだ工程(単体、結合、総合)のブラックボックステストのテストケースを、テスト条件 = テスト対象 × テスト観点と、テストケース = テスト条件 × テスト技法の 2 つの公式で作り、仮に決めた点と足りない箇所を持つ md に書く。根拠は、IPA の高信頼化ソフトウェアのための開発手法ガイドブック第 6 章と、JSTQB の Foundation Level シラバス。
   - 使える状態: このフォルダを開けば使える。
   - md の見本: `.claude/skills/designing-black-box-test-cases/references/テストケースの例.md`(工程別のタブで見る HTML 版: `.claude/skills/designing-black-box-test-cases/references/テストケースの例.html`)
   - skill の構成の図: `.claude/skills/designing-black-box-test-cases/references/テストケースを作るskillの構成.html`
-- running-e2e-tests-from-test-case-md: designing-black-box-test-cases が書いたテストケースの md から、Playwright のテストのエージェント(planner、generator、healer)で E2E のテストのコードを書いて流し、md の結果の 5 列を埋める。どこまで進めるか(計画まで、コードまで、実行まで、修復まで)を選べる。
+- running-e2e-tests-from-test-case-md: designing-black-box-test-cases か designing-experience-based-test-cases が書いたテストケースの md から、Playwright のテストのエージェント(planner、generator、healer)で E2E のテストのコードを書いて流し、md の結果の 5 列を埋める。どこまで進めるか(計画まで、コードまで、実行まで、修復まで)を選べる。
   - 要るもの: 動いているアプリ、Playwright 1.56 以上(`npx playwright init-agents --loop=claude` を済ませる)、seed のテスト `tests/seed.spec.ts`、node。
 - gstack-qa: 下の「gstack から作った skill について」。
 
@@ -94,4 +94,4 @@ gstack の元の skill から、なくなった機能は次のとおりです。
 
 - このフォルダのライセンスは、MIT License です([LICENSE](./LICENSE))。
 - pstack、break-ui、gstack から作った skill の出典は、[NOTICE.md](./NOTICE.md) にあります。
-- designing-test-cases は、一般のテスト技法(ISTQB CTFL v4.0)から書いた skill で、ほかの作品から作ったものではありません。
+- designing-black-box-test-cases と designing-experience-based-test-cases は、一般のテスト技法(IPA のガイドブック、ISTQB CTFL v4.0)から書いた skill で、ほかの作品から作ったものではありません。
