@@ -19,7 +19,7 @@ const TECH = '## テスト技法の選定\n\n| テスト条件 | 境界値分析
 const TMP = '## 仮に決めた点\n\n| 番号 | テストベースのどこが読めなかったか | 仮に決めた中身 | 確かめる相手 | 指摘の番号 |\n|---|---|---|---|---|\n| 仮-1 | 画面のパスがない | 名前で指す | 画面定義書の作成者 | 指摘-1 |\n';
 const md = (parts = {}) => {
   const p = Object.assign({ head: HEAD14, sep: SEP14, row: ROW14, state: STATE, cov: COV, trace: TRACE, tech: TECH, tmp: TMP }, parts);
-  return `# 単体のテストケース\n\n- テストベース: docs/a.md\n- テスト環境:\n\n${p.head}\n${p.sep}\n${p.row}\n\n${p.state}\n${p.cov}\n${p.trace}\n${p.tech}\n${p.tmp}`;
+  return `# 単体のテストケース\n\n- テストベース: docs/a.md\n- 確かめる範囲: 年齢欄を確かめる。\n- テスト環境:\n\n${p.head}\n${p.sep}\n${p.row}\n\n${p.state}\n${p.cov}\n${p.trace}\n${p.tech}\n${p.tmp}`;
 };
 const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
 const write = (name, text) => { const p = path.join(dir, name); fs.writeFileSync(p, text); return p; };
@@ -41,6 +41,8 @@ test('仕様書の画面は、今回の状態に前の回との差と 2 つの�
   assert.ok(/終わりの条件 1[\s\S]*?<div class="num">2 <small>件<\/small>/.test(h), '影響のある指摘を、範囲を広げて 2 件と数える');
   assert.ok(/<div class="num">1 <small>件がテストを行う人以外<\/small>/.test(h));
   assert.ok(h.includes('確定してよいかを判定しない'));
+  assert.ok(h.includes('前の回の md は docs/テストケース-単体.md。調べた候補は、前の回の選択を引き継いだ。'));
+  assert.ok(h.includes('年齢欄を確かめる。'), '副題に確かめる範囲を出す');
 });
 
 test('テストケースのカードは、手順と期待結果を番号で対にし、仮に決めた点と画面の外に印を付ける', () => {
@@ -55,7 +57,10 @@ test('テストケースのカードは、手順と期待結果を番号で対�
 test('網羅表の画面は、トレーサビリティ、32 マスの観点表、5 つの技法を出す', () => {
   const h = fs.readFileSync(out, 'utf8');
   assert.ok(h.includes('rowspan="2" title="docs/a.md:2"'), '同じ行の 2 つの決まりを 1 つの行にまとめる');
-  assert.ok(h.includes('この工程で見るのは 2 マス。確かめた 1、仕様に決まりがない 1。見ない 30'));
+  assert.ok(h.includes('この工程で見るのは 2 マス(機能性の行)。確かめた 1、仕様に決まりがない 1(指摘-2)。見ない 30'));
+  assert.ok(h.includes('この工程では見ない(結合と総合で見る)'), '灰色の行に、見る工程を書く');
+  assert.ok(h.includes('見送った 3 技法と、使えなかった 1 技法は、理由つき'));
+  assert.ok(h.includes('決まりを挙げた行 1、決まりを含まない行 1'));
   assert.ok(h.includes('どの工程でも見ない(保守性は'), '保守性の行');
   assert.ok(h.includes('<b>使えなかった</b>'));
   assert.ok(h.includes('<b>技法を掛けない</b>'));

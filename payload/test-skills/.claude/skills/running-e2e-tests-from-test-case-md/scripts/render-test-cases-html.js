@@ -23,6 +23,20 @@ const AREA_LABEL = { 機能: '機能(働き)', データ: 'データ(値)', 状�
 const TECHS = HEADS['テスト技法の選定'].slice(1);
 const VALUE_KIND = { '境界の値': '境界値分析', '値のグループ(正しい値)': '同値分割法', '値のグループ(誤った値)': '同値分割法', '条件の組み合わせ': 'デシジョンテーブルテスト', '状態の移り変わり': '状態遷移テスト' };
 const TESTER = 'テストを行う人';
+const STAGE_ROWS = { 単体: ['機能性'], 結合: ['機能性', '相互運用性'], 総合: QUALITIES.filter(q => q !== '保守性') };
+const STAGE_NOTE = {
+  単体: '単体テストでは、1 つの画面が仕様どおりに動くかを見るので、機能性の行だけを見る。ほかの行は灰色にした。',
+  結合: '結合テストでは、つながった画面と API が正しくやり取りするかを見るので、機能性と相互運用性の行を見る。ほかの行は灰色にした。',
+  総合: '総合テストでは、システム全体を見るので、保守性を除く 7 つの行を見る。',
+};
+const TECH_NOTE = { 境界値分析: '境界値分析(境界の両側の 2 値)', 同値分割法: '同値分割法(値のまとまりごとに 1 つ)', デシジョンテーブルテスト: 'デシジョンテーブルテスト(条件の組み合わせの列ごとに 1 つ)', 状態遷移テスト: '状態遷移テスト(決まった移り変わりごとに 1 つ)' };
+// 指摘の番号の一覧を、続く番号をまとめて書く(指摘-13〜16)
+function joinFindings(list) {
+  const ns = [...new Set(list)].map(x => +x.replace('指摘-', '')).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < ns.length;) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j - i >= 2 ? '指摘-' + ns[i] + '〜' + ns[j] : ns.slice(i, j + 1).map(n => '指摘-' + n).join('、')); i = j + 1; }
+  return out.join('、');
+}
 
 function fail(msg) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(1); }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,7 +63,7 @@ function parseMd(file) {
   const stage = titleLine.slice(2).trim().replace(/のテストケース$/, '');
   const meta = {};
   for (const l of lines) {
-    const m = l.match(/^- (テストベース|テスト環境):\s*(.*)$/);
+    const m = l.match(/^- (テストベース|確かめる範囲|テスト環境):\s*(.*)$/);
     if (m && !(m[1] in meta)) meta[m[1]] = m[2];
   }
   const sections = [{ heading: null, tables: [] }];
@@ -87,7 +101,7 @@ function parseMd(file) {
   };
   const otherTables = name => (sec(name) || { tables: [] }).tables;
   return {
-    stage, base: meta['テストベース'] || '', env: meta['テスト環境'] || '', cases,
+    stage, base: meta['テストベース'] || '', range: meta['確かめる範囲'] || '', env: meta['テスト環境'] || '', cases,
     state: table('今回の状態'), coverage: table('網羅'), trace: table('仕様のトレーサビリティ'), techs: table('テスト技法の選定'),
     tmp: table('仮に決めた点'), missing: otherTables('足りない箇所')[0], outScope: otherTables('テストしない範囲')[0], read: otherTables('読んだ範囲'),
   };
@@ -145,7 +159,7 @@ function render(doc, out) {
       + '<div><span class="num new">' + list('増えた指摘').length + '</span> 件 増えた' + (list('増えた指摘').length ? '(' + esc(st['増えた指摘']) + ')' : '') + ' ・ <b>' + list('残った指摘').length + '</b> 件 残った</div>'
       + '<div>仮に決めた点 ' + esc(st['仮に決めた点の件数'] || '') + '</div>';
     statePanel = `<section class="st" aria-label="今回の状態">
-<div class="st-head"><h2>今回の状態</h2><span>${esc(st['回'] || '')}</span><span class="sub">前の回の md: ${esc(st['前の回の md'] || '')}。調べた候補: ${esc(st['調べた候補'] || '')}</span></div>
+<div class="st-head"><h2>今回の状態</h2><span>${esc(st['回'] || '')}</span><span class="sub">${(st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。'}調べた候補は、${esc(st['調べた候補'] || '')}。</span></div>
 <div class="st-row">
 <div class="st-cell"><div class="lbl">前の回との差</div>${diff}</div>
 <div class="st-cell"><div class="lbl">終わりの条件 1: この工程に影響のある指摘</div><div class="num">${affected ? affected.length : 0} <small>件</small></div>
@@ -183,7 +197,7 @@ ${tmpHtml}
   }).join('\n');
 
   const spec = `<div class="view" id="v-spec">
-<div><h1>${esc(doc.stage)}テスト仕様書</h1><p class="sub">テストベース: ${esc(doc.base)}</p></div>
+<div><h1>${esc(doc.stage)}テスト仕様書</h1><p class="sub">${doc.range ? esc(doc.range) : 'テストベース: ' + esc(doc.base)}</p></div>
 ${statePanel}
 <div class="box grid3 read">
 <div><div class="b">読み方 <span class="role">確認する人(くり返しの間)</span></div><ol>
@@ -220,6 +234,18 @@ ${cards}
   const seen = Object.keys(cells).length;
   const okCells = Object.values(cells).filter(v => v.some(x => x.mark === '○')).length;
   const usedTechs = TECHS.filter((t, j) => (doc.techs || []).some(r => /^使った/.test(r[j + 1])));
+  // 仕様のカード: 見出しと空の行は、決まりを含まない行に入れる
+  const specGroups = {};
+  Object.values(kindOfLine).forEach(k => { const g = (k === '見出し' || k === '空の行' || k === '決まりを含まない') ? '決まりを含まない' : k.replace(/^別の工程で扱う.*$/, '別の工程で扱う'); specGroups[g] = (specGroups[g] || 0) + 1; });
+  const specOrder = Object.keys(specGroups).sort((a, b) => (a === '決まりを挙げた' ? -1 : b === '決まりを挙げた' ? 1 : a === '決まりを含まない' ? 1 : b === '決まりを含まない' ? -1 : 0));
+  const specText = specOrder.map(k => esc(k) + (/候補$/.test(k) ? 'の行 ' : '行 ') + specGroups[k]).join('、');
+  const seenRows = QUALITIES.filter(q => AREAS.some(a => cells[q + '|' + a]));
+  const rowsText = seenRows.length === 7 && !seenRows.includes('保守性') ? '保守性を除く 7 行' : seenRows.join('と') + 'の行';
+  const gapFindings = joinFindings(Object.values(cells).filter(v => !v.some(x => x.mark === '○')).flatMap(v => v.flatMap(x => (x.reason.match(/指摘-\d+/g) || []))));
+  const notUsed = TECHS.filter(t => !usedTechs.includes(t) && (doc.techs || []).some(rw => !/^掛けない/.test(rw[TECHS.indexOf(t) + 1])));
+  const cantUse = notUsed.filter(t => (doc.techs || []).some(rw => /^使えなかった/.test(rw[TECHS.indexOf(t) + 1])));
+  const skipped = notUsed.length - cantUse.length;
+  const techRest = [skipped ? '見送った ' + skipped + ' 技法' : '', cantUse.length ? '使えなかった ' + cantUse.length + ' 技法' : ''].filter(Boolean).join('と、');
   const card = (label, big, unit, text) => '<div class="box"><div class="lbl">' + label + '</div><div class="big">' + big + ' <span>' + unit + '</span></div><div>' + text + '</div></div>';
   const traceHtml = (() => {
     if (!doc.trace) return '<p class="sub">この md は節「仕様のトレーサビリティ」を持たない(古い形の md)。</p>';
@@ -230,7 +256,7 @@ ${cards}
       const grp = trace.slice(k, k + n);
       const [line, src, kind] = grp[0];
       const ln = line.replace(/^.*:(\d+)$/, '$1');
-      const cls = kind === '決まりを挙げた' ? 'k-rule' : (kind === '見出し' || kind === '空の行' || kind === '決まりを含まない') ? 'k-none' : 'k-other';
+      const cls = kind === '決まりを挙げた' ? 'k-rule' : (kind === '見出し' || kind === '空の行' || kind === '決まりを含まない' || kind === '候補の外') ? 'k-none' : 'k-other';
       grp.forEach((r, j) => {
         const head = j === 0 ? '<td class="ln" rowspan="' + n + '" title="' + esc(line) + '">' + esc(ln) + '</td><td class="src" rowspan="' + n + '">' + esc(src) + '</td><td class="' + cls + '" rowspan="' + n + '">' + esc(kind) + '</td>' : '';
         if (kind === '決まりを挙げた') out.push('<tr>' + head + '<td>' + esc(r[3]) + '</td><td>' + esc(r[4]) + '</td><td>' + (r[5] === 'なし' ? '<span class="miss">なし</span>' : tcLinks(r[5])) + '</td><td>' + rich(r[6]) + '</td></tr>');
@@ -242,19 +268,27 @@ ${cards}
   })();
   const qualityRows = QUALITIES.map(q => {
     const has = AREAS.some(a => cells[q + '|' + a]);
-    if (!has) return '<tr><th class="offc">' + q + '</th><td class="offc" colspan="4">' + (q === '保守性' ? 'どの工程でも見ない(保守性は、このスキルのブラックボックステストの外)' : 'この工程では見ない') + '</td></tr>';
+    const later = STAGES.filter(x => x !== doc.stage && STAGE_ROWS[x].includes(q));
+    if (!has) return '<tr><th class="offc">' + q + '</th><td class="offc" colspan="4">' + (q === '保守性' ? 'どの工程でも見ない(保守性は、このスキルのブラックボックステストの外)' : 'この工程では見ない' + (later.length ? '(' + later.join('と') + 'で見る)' : '')) + '</td></tr>';
+    let prev = null;
     return '<tr><th>' + q + '</th>' + AREAS.map(a => {
       const v = cells[q + '|' + a];
-      if (!v) return '<td class="offc">この工程では見ない</td>';
+      if (!v) { prev = null; return '<td class="offc">この工程では見ない</td>'; }
       const ok = v.some(x => x.mark === '○');
+      const key = ok ? null : v.map(x => x.name + '|' + x.reason).join('/');
+      const same = key && key === prev;
+      prev = key;
+      if (same) return '<td class="nospec">同上(' + joinFindings(v.flatMap(x => x.reason.match(/指摘-\d+/g) || [])) + ')</td>';
       return '<td class="' + (ok ? 'covered' : 'nospec') + '">' + v.map(x => ok ? '<div class="sub">' + esc(x.name) + '</div>' + tcLinks(x.cases) : '<div class="small">' + esc(x.name) + '</div>' + rich(x.reason)).join('') + '</td>';
     }).join('') + '</tr>';
   }).join('');
   const techHtml = (() => {
     if (!doc.techs) return '<p class="sub">この md は節「テスト技法の選定」を持たない(古い形の md)。</p>';
-    const rows = doc.techs.map(r => {
+    const rows = doc.techs.map((r, ri) => {
       if (r.slice(1).every(c => /^掛けない/.test(c))) return '<tr><th>' + esc(r[0]) + '</th><td class="skip" colspan="5"><b>技法を掛けない</b>: ' + rich(r[1].replace(/^掛けない:\s*/, '')) + '</td></tr>';
-      return '<tr><th>' + esc(r[0]) + '</th>' + r.slice(1).map(c => {
+      return '<tr><th>' + esc(r[0]) + '</th>' + r.slice(1).map((c, ci) => {
+        const above = ri > 0 ? doc.techs[ri - 1][ci + 1] : null;
+        if (above && above === c && !/^(使った|掛けない)/.test(c)) c = c.replace(/^(見送った|使えなかった):.*$/, '$1: 同上');
         const m = c.match(/^(使った|見送った|使えなかった|掛けない):\s*(.*)$/);
         const k = m ? m[1] : '';
         const cls = k === '使った' ? 'use' : k === '使えなかった' ? 'nospec' : 'skip';
@@ -265,23 +299,23 @@ ${cards}
   })();
   const values = {};
   doc.coverage.filter(r => VALUE_KIND[r[1]]).forEach(r => { (values[VALUE_KIND[r[1]]] = values[VALUE_KIND[r[1]]] || []).push(r); });
-  const valuesHtml = Object.keys(values).length ? '<div class="scroll"><table class="mx"><thead><tr><th>技法</th><th>技法が求める値</th><th>テストケース</th></tr></thead><tbody>' + Object.entries(values).map(([t, rs]) => rs.map((r, j) => '<tr>' + (j === 0 ? '<td rowspan="' + rs.length + '">' + t + '</td>' : '') + '<td>' + esc(r[0]) + (r[1].startsWith('値のグループ') ? '<span class="sub">' + esc(r[1].replace('値のグループ', '')) + '</span>' : '') + '</td><td>' + (r[3] === '○' ? tcLinks(r[2]) : '<span class="miss">なし</span> ' + rich(r[4])) + '</td></tr>').join('')).join('') + '</tbody></table></div>' : '<p class="sub">技法が求める値はない(技法を掛けていない)。</p>';
+  const valuesHtml = Object.keys(values).length ? '<div class="scroll"><table class="mx"><thead><tr><th>技法</th><th>技法が求める値</th><th>テストケース</th></tr></thead><tbody>' + Object.entries(values).map(([t, rs]) => rs.map((r, j) => '<tr>' + (j === 0 ? '<td rowspan="' + rs.length + '">' + (TECH_NOTE[t] || t) + '</td>' : '') + '<td>' + esc(r[0]) + (r[1].startsWith('値のグループ') ? '<span class="sub">' + esc(r[1].replace('値のグループ', '')) + '</span>' : '') + '</td><td>' + (r[3] === '○' ? tcLinks(r[2]) : '<span class="miss">なし</span> ' + rich(r[4])) + '</td></tr>').join('')).join('') + '</tbody></table></div>' : '<p class="sub">技法が求める値はない(技法を掛けていない)。</p>';
   const simple = (t, empty) => t && t.rows.length ? '<div class="scroll"><table class="mx"><thead><tr>' + t.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map(r => '<tr>' + r.map(x => '<td>' + rich(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<p class="sub">' + empty + '</p>';
-  const units = doc.missing ? { head: ['単位', 'テストベースのどこに書かれていなかったか', '指摘の番号'], rows: doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1], r[3]]) } : null;
+  const units = doc.missing ? { head: ['単位', '理由'], rows: doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) } : null;
   const candT = doc.read[1];
-  const cands = candT ? { head: ['候補', '出典(ファイル、見出し、行の範囲)', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
+  const cands = candT ? { head: ['候補', '書かれている所', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
 
   const coverage = `<div class="view" id="v-coverage" hidden>
 <div><h1>${esc(doc.stage)}テストの網羅表</h1><p class="sub">人が確かめるのは、仕様、テスト観点、テスト技法の 3 つ。どれも全部を並べ、テストケースにしたもの、見送ったものと理由を示す。</p></div>
 <div class="grid3">
-${card('1. 仕様', lineKeys.length, '行を全部見た', Object.entries(kindCount).map(([k, v]) => esc(k) + ' ' + v).join('、') || '—')}
-${card('2. テスト観点', 32, 'マス(品質特性 8 × 領域 4)', 'この工程で見るのは ' + seen + ' マス。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + '。見ない ' + (32 - seen))}
-${card('3. テスト技法', usedTechs.length, '/ 5 技法を使った', usedTechs.join('、') || 'なし')}
+${card('1. 仕様', lineKeys.length, '行を全部見た', specText || '—')}
+${card('2. テスト観点', 32, 'マス(品質特性 8 × 領域 4)', 'この工程で見るのは ' + seen + ' マス(' + rowsText + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (32 - seen))}
+${card('3. テスト技法', usedTechs.length, '/ 5 技法を使った', (usedTechs.join('、') || 'なし') + (techRest ? '。' + techRest + 'は、理由つき' : ''))}
 </div>
 <section><h2>1. 仕様のトレーサビリティ</h2><p class="sub">テストベース ${esc(doc.base)} の全行を、1 行ずつ並べる。行ごとに、挙げた決まり、確かめるテストケース、期待結果の導き方を書く。決まりは 2 人の突き合わせ役がそれぞれ挙げ、2 人とも挙げた決まりに「2 人」と書く。人は、左の原文と見比べて、拾い漏れがないかを確かめる。</p>${traceHtml}</section>
-<section><h2>2. テスト観点表(全量)</h2><p class="sub">縦が品質特性の 8 つ、横が領域の 4 つ。マスごとに、観点と、テストケースを書く。緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p>
+<section><h2>2. テスト観点表(全量)</h2><p class="sub">縦が品質特性の 8 つ、横が領域の 4 つ。マスごとに、観点と、テストケースを書く。${esc(STAGE_NOTE[doc.stage] || '')}緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p>
 <div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">品質特性 \\ 領域</th>${AREAS.map(a => '<th style="width:22%">' + AREA_LABEL[a] + '</th>').join('')}</tr></thead><tbody>${qualityRows}</tbody></table></div></section>
-<section><h2>3. テスト技法の選定</h2><p class="sub">テスト条件ごとに、このスキルが使う 5 つの技法の全部を並べ、使ったか、見送ったか、使えなかったかと、理由を書く。経験ベースの技法(エラー推測など)は、このスキルのテストしない範囲。</p>${techHtml}
+<section><h2>3. テスト技法の選定</h2><p class="sub">テスト条件ごとに、このスキルが使う 5 つの技法の全部を並べ、使ったか、見送ったか、使えなかったかと、理由を書く。技法の全量は、スキルの章「テスト技法の選び方」が決める。経験ベースの技法(エラー推測など)は、このスキルのテストしない範囲。</p>${techHtml}
 <h3>使った技法が求める値と、テストケース</h3>${valuesHtml}</section>
 <section><h2>4. テストしない範囲と、テストケースにしていないもの</h2>${simple(doc.outScope, 'なし')}
 <h3>テストできなかった単位</h3>${simple(units, 'なし')}
