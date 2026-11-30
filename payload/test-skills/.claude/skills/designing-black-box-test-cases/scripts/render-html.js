@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 出力先のフォルダの、工程ごとのテストケースの md(番号の最も大きいもの)と、テストベースへの指摘のデータから、
-// テスト仕様書、網羅表、テストベースへの指摘の 3 つの画面を持つ 1 ファイルの HTML「テスト仕様書.html」を書く。
+// テスト仕様書、網羅表、テストベースへの指摘を、左のサイドバーの項目ごとに出す 1 ファイルの HTML「テスト仕様書.html」を書く。
 // 指摘のデータは、この HTML の中に持ち、同じ工程の指摘だけを入れ替える。
 // 使い方:
 //   node render-html.js <出力先のフォルダ>                              md と指摘のデータから HTML を書き直す
@@ -191,8 +191,10 @@ function numbered(s) {
 }
 const resultOf = c => c.result || '未実施';
 
-function renderStage(doc, bases) {
+function renderStage(doc, bases, store) {
   const S = doc.stage;
+  // 項目 1 つの画面。題名と 1 文の説明と本文だけを持つ
+  const page = (v, title, lead, body) => '<section class="view" id="' + v + '-' + esc(S) + '" hidden><div class="crumb">' + esc(S) + '</div><h1>' + title + '</h1><p class="lead">' + lead + '</p>' + body + '</section>';
   CUR_IDS = new Set(doc.cases.map(c => c.id));
   const R = t => rich(t, S);
   const L = t => tcLinks(S, t);
@@ -208,30 +210,33 @@ function renderStage(doc, bases) {
   doc.cases.forEach(c => { resultCounts[resultOf(c)] = (resultCounts[resultOf(c)] || 0) + 1; });
 
   // ---------- 今回の状態 ----------
-  let statePanel;
-  if (!doc.state) {
-    statePanel = '<section class="st"><div class="st-head"><h2>今回の状態</h2><span class="sub">この md は節「今回の状態」を持たない(古い形の md)</span></div></section>';
-  } else {
-    const first = /^1 回目/.test(st['回'] || '');
-    const list = k => (st[k] && st[k] !== 'なし') ? expand(st[k], '指摘-') : [];
-    const diff = first ? '<div class="sub">なし(この工程の 1 回目)</div>'
-      : '<div><span class="num gone">' + list('消えた指摘').length + '</span> 件 消えた' + (list('消えた指摘').length ? '(' + esc(st['消えた指摘']) + ')' : '') + '</div>'
-      + '<div><span class="num new">' + list('増えた指摘').length + '</span> 件 増えた' + (list('増えた指摘').length ? '(' + esc(st['増えた指摘']) + ')' : '') + ' ・ <b>' + list('残った指摘').length + '</b> 件 残った</div>'
-      + '<div>仮に決めた点 ' + esc(st['仮に決めた点の件数'] || '') + '</div>';
-    statePanel = `<section class="st" aria-label="今回の状態">
-<div class="st-head"><h2>今回の状態</h2><span>${esc(st['回'] || '')}</span><span class="sub">${(st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。'}調べた候補は、${esc(st['調べた候補'] || '')}。</span></div>
-<div class="st-row">
-<div class="st-cell"><div class="lbl">前の回との差</div>${diff}</div>
-<div class="st-cell"><div class="lbl">終わりの条件 1: この工程に影響のある指摘</div><div class="num">${affected ? affected.length : 0} <small>件</small></div>
-<div><a href="#findings-${esc(S)}">${esc(S)}に影響のある指摘を見る</a></div>
-<div class="note">0 件か、残りのすべてを「今回は直さない」と決めたら満たす。「今回は直さない」と決めた分は、スキルが記録しないので、この件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、この件数に入る。</div></div>
-<div class="st-cell"><div class="lbl">終わりの条件 2: 残った仮に決めた点の確かめる相手</div><div class="num">${others.length} <small>件がテストを行う人以外</small></div>
-<table class="who"><tbody>${Object.entries(byAsk).map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + v + ' 件</td></tr>').join('')}<tr><td>${TESTER}</td><td>${tester} 件</td></tr></tbody></table>
-<div class="note">テストを行う人以外が 0 件になったら満たす。</div></div>
-</div>
-<div class="st-foot">この画面は、確定してよいかを判定しない。2 つの条件を見て、確定とチャットで伝えるかは、確認する人が決める。</div>
-</section>`;
-  }
+  const first = /^1 回目/.test(st['回'] || '');
+  const list = k => (st[k] && st[k] !== 'なし') ? expand(st[k], '指摘-') : [];
+  const stageFindings = store.findings.filter(x => x.impacts[S]);
+  const kindN = k => stageFindings.filter(x => x.kind === k).length;
+  const aff = stageFindings.length;
+  const moveRowsAll = doc.coverage.filter(r => r[1] === MOVE_KIND);
+  const flowCount = new Set(moveRowsAll.map(r => splitMove(r[0]).flow)).size;
+  const targetCount = new Set(doc.cases.map(c => c.target)).size;
+  let nextText;
+  if (!doc.state) nextText = 'この md は節「今回の状態」を持たない(古い形の md)。前の回との差と終わりの条件は出せない。';
+  else if (aff && others.length) nextText = 'この工程に影響のある指摘が ' + aff + ' 件、テストを行う人以外に確かめる仮に決めた点が ' + others.length + ' 件残っている。テストベースを直して、もう一度流す。';
+  else if (aff) nextText = 'この工程に影響のある指摘が ' + aff + ' 件残っている。テストベースを直すか、今回は直さないと決めて、もう一度流す。';
+  else if (others.length) nextText = 'テストを行う人以外に確かめる仮に決めた点が ' + others.length + ' 件残っている。確かめる相手に聞いてテストベースを直し、もう一度流す。';
+  else nextText = 'この工程に影響のある指摘は 0 件で、テストを行う人以外に確かめる仮に決めた点も 0 件。確定してよいかを、確認する人が決める。';
+  const kpi = (label, n, sub, warn) => '<div class="kpi' + (warn ? ' warn' : '') + '"><div class="lbl">' + label + '</div><div class="num">' + n + ' <small>件</small></div><div class="sub">' + sub + '</div></div>';
+  const resultText = ['合格', '不合格', '未実施'].map(k => k + ' ' + (resultCounts[k] || 0)).join('・');
+  const diffKeys = [['消えた指摘', 'gone'], ['増えた指摘', 'new'], ['残った指摘', '']];
+  const diffHtml = !doc.state ? '' : first ? '<p class="sub">前の回との差: なし(この工程の 1 回目)</p>'
+    : '<div class="diff"><span class="lbl">前の回との差</span>' + diffKeys.map(([k, c]) => '<span class="dchip ' + c + '">' + k + ' <b>' + list(k).length + '</b></span>').join('') + '<span class="dchip">仮に決めた点 <b>' + esc(st['仮に決めた点の件数'] || '') + '</b></span></div>'
+      + (diffKeys.some(([k]) => list(k).length) ? '<p class="small">' + diffKeys.filter(([k]) => list(k).length).map(([k]) => esc(k.replace('指摘', '')) + ': ' + (k === '消えた指摘' ? esc(st[k]) : fLinks(st[k]))).join('。') + '。消えた指摘は、テストベースが直ったもの。増えた指摘は、新しく見つかったもの。</p>' : '');
+  const statePage = page('state', '今回の状態', esc(nextText),
+    '<div class="kpis">' + kpi('テストケース', doc.cases.length, S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
+    + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
+    + kpi('仮に決めた点', tmpRows.length, Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
+    + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml
+    + (doc.state ? '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。</p>' : '')
+    + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>');
 
   // ---------- テストケースのカード ----------
   const cards = doc.cases.map(c => {
@@ -255,7 +260,7 @@ ${tmpHtml}
 <dl class="grid4 res"><div><dt>実際の結果</dt><dd>${dash(c.actual)}</dd></div><div><dt>実施日</dt><dd>${dash(c.date)}</dd></div><div><dt>実施者</dt><dd>${dash(c.tester)}</dd></div><div><dt>証跡と不具合の番号</dt><dd>${dash(c.evidence)}</dd></div></dl>
 </details>`;
   });
-  // 対象ごとに(初めて出た順に)まとめ、GROUP_CARDS 件までの畳みに分ける。開いたときは、先頭の畳みだけを開く
+  // 対象ごとに(初めて出た順に)まとめ、GROUP_CARDS 件までの畳みに分ける。テストケースが GROUP_CARDS 件を超えるときは、先頭の畳みだけを開く
   const groups = [];
   const lastOf = {};
   doc.cases.forEach((c, i) => {
@@ -264,26 +269,18 @@ ${tmpHtml}
     g.idx.push(i);
   });
   const ids = g => g.idx.length === 1 ? esc(doc.cases[g.idx[0]].id) : g.idx[g.idx.length - 1] - g.idx[0] === g.idx.length - 1 ? esc(doc.cases[g.idx[0]].id) + '〜' + esc(doc.cases[g.idx[g.idx.length - 1]].id) : esc(doc.cases[g.idx[0]].id) + ' から';
-  const groupsHtml = groups.map((g, k) => '<details class="tgroup"' + (k === 0 ? ' open' : '') + '><summary><span class="gt">' + esc(g.target) + '</span> <span class="sub">' + ids(g) + '(' + g.idx.length + ' 件)</span></summary><div class="cardlist">' + g.idx.map(i => cards[i]).join('\n') + '</div></details>').join('\n');
+  const groupsHtml = groups.map((g, k) => '<details class="tgroup"' + (k === 0 || doc.cases.length <= GROUP_CARDS ? ' open' : '') + '><summary><span class="gt">' + esc(g.target) + '</span> <span class="sub">' + ids(g) + '(' + g.idx.length + ' 件)</span></summary><div class="cardlist">' + g.idx.map(i => cards[i]).join('\n') + '</div></details>').join('\n');
 
-  const spec = `<div class="view" id="spec-${esc(S)}" hidden>
-<div><h1>${esc(S)}テスト仕様書</h1>${doc.range ? '<p class="sub">' + esc(doc.range) + '</p>' : ''}<p class="sub">md: ${esc(doc.file)}</p></div>
-${statePanel}
-<div class="box grid3 read">
-<div><div class="b">読み方 <span class="role">確認する人(くり返しの間)</span></div><ol>
-<li>上の「今回の状態」で、前の回との差を見る。</li>
-<li><a href="#findings">テストベースへの指摘</a>で直し方の案を、<a href="#coverage-${esc(S)}">網羅表</a>で見送った所と仕様にない所を見る。</li>
-<li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li>
-<li>見つけた誤りを分ける。テストベースの誤りは、テストベースを直す。AI の作り方の誤りは、チャットで伝える。今回は直さないものは、そのままにする。</li>
-<li>テストベースを直したら、スキルを流し直す。この md は次の回に作り直すので、手で直さない。</li></ol></div>
-<div><div class="b">読み方 <span class="role">テストを行う人(確定のあと)</span></div><ol>
-<li>「前提条件」の状態にする。</li><li>「準備」のものを用意する。</li><li>手順を 1 から順に行い、同じ番号の期待結果と合うかを見る。</li><li>結果を、テストケースの md の結果の列に書く。</li></ol></div>
-<div class="sub legend"><div><span class="tmp">仮-1</span> 仕様に書かれていないので、仮に決めた点。中身と確かめる相手は、各テストケースの下にある。</div><div><span class="off">画面の外</span> 受信箱、API の応答、会員の状態のような、画面でない所で確かめる結果。</div><div>指摘-番号は、<a href="#findings">テストベースへの指摘</a>の番号。直し方の案は、そちらにある。</div></div>
-</div>
-<dl class="facts"><div><dt>テストベース</dt><dd>${baseCount(doc.base)} ファイル(<a href="#bases">一覧</a>)</dd></div><div><dt>テスト環境</dt><dd>${doc.env ? esc(doc.env) : '<span class="sub">実施するときに書く</span>'}</dd></div><div><dt>テストケース</dt><dd>${doc.cases.length} 件</dd></div><div><dt>結果</dt><dd>${Object.entries(resultCounts).map(([k, v]) => '<span class="pill r-' + esc(k) + '">' + esc(k) + ' ' + v + '</span>').join(' ') || '—'}</dd></div></dl>
-<div class="cards-head"><h2>テストケース(${doc.cases.length} 件)</h2><span class="sub">対象ごとにまとめた。対象の行を押すとテストケースの一覧が開き、1 行を押すと、前提条件、準備、手順と期待結果が開く。</span></div>
-${doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありません</p>'}
-</div>`;
+  const casesPage = page('cases', 'テストケース', '対象ごとにまとめた。1 行を押すと、前提条件、準備、手順と期待結果が開く。',
+    doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありません</p>');
+  const usedBy = {};
+  doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });
+  const tmpTable = tmpRows.length ? foldTable(tmpRows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>'
+    + tmpRows.map(r => '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(r[1]) + '</td><td>' + R(r[2]) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td><td>' + ((usedBy[r[0]] || []).map(id => tcA(S, id)).join(' ') || 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">仮に決めた点はない</p>';
+  const tmpPage = page('tmp', '仮に決めた点', 'テストベースに書かれていないので、テストケースを作るために仮に決めた点。確かめる相手がテストを行う人以外の ' + others.length + ' 件は、テストベースを直す相手に確かめる。', tmpTable);
+  const gapRows = doc.missing ? doc.missing.rows : [];
+  const gapsPage = page('gaps', '足りない箇所', 'テストベースに決まりがなく、テストケースを作れなかった所(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位)。',
+    gapRows.length ? foldTable(gapRows.length, '足りない箇所の表', '<div class="scroll"><table class="mx"><thead><tr><th>観点表のマスか単位</th><th>テストベースのどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>' + gapRows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + R(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="nw">' + (r[3] && r[3] !== 'なし' ? fLinks(r[3]) : 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">足りない箇所はない</p>');
 
   // ---------- 網羅表 ----------
   const trace = doc.trace || [];
@@ -314,7 +311,6 @@ ${doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありま
   const cantUse = notUsed.filter(t => (doc.techs || []).some(rw => /^使えなかった/.test(rw[TECHS.indexOf(t) + 1])));
   const skipped = notUsed.length - cantUse.length;
   const techRest = [skipped ? '見送った ' + skipped + ' 技法' : '', cantUse.length ? '使えなかった ' + cantUse.length + ' 技法' : ''].filter(Boolean).join('と、');
-  const card = (label, big, unit, text) => '<div class="box"><div class="lbl">' + label + '</div><div class="big">' + big + ' <span>' + unit + '</span></div><div>' + text + '</div></div>';
   const traceHtml = (() => {
     if (!doc.trace) return '<p class="sub">この md は節「仕様のトレーサビリティ」を持たない(古い形の md)。</p>';
     const files = [];
@@ -352,7 +348,7 @@ ${doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありま
       return '<details class="tfile" id="' + id(x.f) + '"' + (openSet.has(x.f) ? ' open' : '') + '><summary>' + pathHtml(x.f) + ' <span class="sub">' + x.lines + ' 行、決まり ' + x.rules + (x.noTc ? '、テストケースのない決まり ' + x.noTc : '') + '</span></summary>'
         + '<div class="scroll"><table class="mx wide"><thead><tr><th>行</th><th style="width:30%">原文</th><th style="width:13%">扱い</th><th style="width:20%">決まり</th><th>挙げた人</th><th>テストケース</th><th style="width:20%">期待結果の導き方</th></tr></thead><tbody>' + out.join('') + '</tbody></table></div></details>';
     }).join('');
-    return '<h3>ファイルごとの要約</h3>' + summary + '<h3>ファイルごとの決まりと範囲</h3><p class="sub">ファイルの名前を押すと開く。テストケースのない決まりを持ち、行が 40 行までのファイルは、先の 3 つまでを開いた状態で出す(ほかは、上の要約の表の赤い数で分かる)。</p>' + body;
+    return '<h3>ファイルごとの要約</h3>' + summary + '<h3>ファイルごとの決まりと範囲</h3><p class="small">ファイルの名前を押すと開く。赤い数は、テストケースのない決まり。</p>' + body;
   })();
   const qualityRows = QUALITIES.map(q => {
     const has = AREAS.some(a => cells[q + '|' + a]);
@@ -392,6 +388,7 @@ ${doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありま
   const simple = (t, empty) => t && t.rows.length ? '<div class="scroll"><table class="mx"><thead><tr>' + t.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map(r => '<tr>' + r.map(x => '<td>' + R(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<p class="sub">' + empty + '</p>';
   const units = doc.missing ? { head: ['単位', '理由'], rows: doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) } : null;
   const moveRows = doc.coverage.filter(r => r[1] === MOVE_KIND);
+  let movesSub = '';
   const movesHtml = (() => {
     if (!moveRows.length) return '';
     const flows = [];
@@ -399,31 +396,33 @@ ${doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありま
     moveRows.forEach(r => { const x = splitMove(r[0]); if (!byFlow[x.flow]) { byFlow[x.flow] = []; flows.push(x.flow); } byFlow[x.flow].push({ move: x.move, r }); });
     const ok = moveRows.filter(r => r[3] === '○').length;
     const table = flows.map(f => byFlow[f].map((x, j) => '<tr class="move">' + (j === 0 ? '<td rowspan="' + byFlow[f].length + '">' + esc(f) + '</td>' : '') + '<td class="mono-w">' + esc(x.move) + '</td><td class="' + (x.r[3] === '○' ? 'covered' : 'nospec') + '">' + (x.r[3] === '○' ? L(x.r[2]) : '<span class="miss">なし</span> ' + R(x.r[4])) + '</td></tr>').join('')).join('');
-    return '<section><h2>業務の流れと移るところ</h2><p class="sub">業務の流れ ' + flows.length + ' 本の中で、画面から画面、機能から機能へ移るところ ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていない所は、仕様に移る先か受け渡しの決まりがない所で、理由と指摘を書く。</p>'
-      + foldTable(moveRows.length, '移るところの表', '<div class="scroll"><table class="mx"><thead><tr><th style="width:22%">業務の流れ</th><th>移るところ</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + table + '</tbody></table></div>') + '</section>';
+    movesSub = '業務の流れ ' + flows.length + ' 本の中で、画面から画面、機能から機能へ移るところ ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていない所は、移る先か移る先へつなぐ機能が書かれていない所で、理由と指摘を書く。';
+    return foldTable(moveRows.length, '移るところの表', '<div class="scroll"><table class="mx"><thead><tr><th style="width:22%">業務の流れ</th><th>移るところ</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + table + '</tbody></table></div>');
   })();
   const candT = doc.read[1];
   const cands = candT ? { head: ['候補', '書かれている所', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
 
-  const coverage = `<div class="view" id="coverage-${esc(S)}" hidden>
-<div><h1>${esc(S)}テストの網羅表</h1><p class="sub">人が確かめるのは、仕様、テスト観点、テスト技法の 3 つ。どれも全部を並べ、テストケースにしたもの、見送ったものと理由を示す。</p></div>
-<div class="grid3">
-${card('1. 仕様', lineCount, '行を全部見た', specText || '—')}
-${card('2. テスト観点', 32, 'マス(品質特性 8 × 領域 4)', 'この工程で見るのは ' + seen + ' マス(' + rowsText + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (32 - seen))}
-${card('3. テスト技法', usedTechs.length, '/ ' + TECHS.length + ' 技法を使った', (usedTechs.join('、') || 'なし') + (techRest ? '。' + techRest + 'は、理由つき' : ''))}
-</div>
-${movesHtml}
-<section><h2>1. 仕様のトレーサビリティ</h2><p class="sub">テストベース(${baseCount(doc.base)} ファイル)の全行を、決まりの行(1 行ずつ)と、扱いが同じで続く行をまとめた範囲の行で、ファイルごとに覆う。行ごとに、挙げた決まり、確かめるテストケース、期待結果の導き方を書く。決まりは 2 人の突き合わせ役がそれぞれ挙げ、2 人とも挙げた決まりに「2 人」と書く。決まりの拾い漏れは、2 人の突き合わせ役が確かめる。範囲の行の原文は、テストベースのファイルで見る。</p>${traceHtml}</section>
-<section><h2>2. テスト観点表(全量)</h2><p class="sub">縦が品質特性の 8 つ、横が領域の 4 つ。マスごとに、観点と、テストケースを書く。${esc(STAGE_NOTE[doc.stage] || '')}緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p>
-<div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">品質特性 \\ 領域</th>${AREAS.map(a => '<th style="width:22%">' + AREA_LABEL[a] + '</th>').join('')}</tr></thead><tbody>${qualityRows}</tbody></table></div></section>
-<section><h2>3. テスト技法の選定</h2><p class="sub">テスト条件ごとに、このスキルが使う ${TECHS.length} つの技法の全部を並べ、使ったか、見送ったか、使えなかったかと、理由を書く。技法の全量は、スキルの章「テスト技法の選び方」が決める。経験ベースの技法(エラー推測など)は、このスキルのテストしない範囲。</p>${techHtml}
-<h3>使った技法が求める値と、テストケース</h3>${valuesHtml}</section>
-<section><h2>4. テストしない範囲と、テストケースにしていないもの</h2>${simple(doc.outScope, 'なし')}
-<h3>テストできなかった単位</h3>${simple(units, 'なし')}
-<h3>読んだが、今回テストケースにしていない候補</h3>${simple(cands, 'なし(読んだ候補は、すべてテストケースにした)')}</section>
-</div>`;
+  const movesPage = moveRows.length ? page('moves', '業務の流れと移るところ', movesSub, movesHtml) : '';
+  const tracePage = page('trace', '仕様のトレーサビリティ', !doc.trace ? 'この md は節「仕様のトレーサビリティ」を持たない(古い形の md)。' : 'テストベースの全 ' + lineCount + ' 行を、決まりの行(1 行ずつ)と、扱いが同じで続く行をまとめた範囲の行で覆う(' + (specText || '—') + ')。決まりは 2 人の突き合わせ役が挙げる。', traceHtml);
+  const matrixPage = page('matrix', 'テスト観点表', '32 マス(品質特性 8 × 領域 4)のうち、この工程で見るのは ' + seen + ' マス(' + rowsText + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (32 - seen) + '。',
+    '<p class="small">' + esc(STAGE_NOTE[doc.stage] || '') + '緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p><div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">品質特性 \\ 領域</th>' + AREAS.map(a => '<th style="width:22%">' + AREA_LABEL[a] + '</th>').join('') + '</tr></thead><tbody>' + qualityRows + '</tbody></table></div>');
+  const techPage = page('tech', 'テスト技法の選定', TECHS.length + ' 技法のうち ' + usedTechs.length + ' 技法を使った(' + (usedTechs.join('、') || 'なし') + ')' + (techRest ? '。' + techRest + 'は、理由つき' : '') + '。',
+    techHtml + '<h3>使った技法が求める値と、テストケース</h3>' + valuesHtml);
+  const outCount = (doc.outScope ? doc.outScope.rows.length : 0) + (units ? units.rows.length : 0) + (cands ? cands.rows.length : 0);
+  const outPage = page('out', 'テストしない範囲', 'このスキルの範囲の外と決めたもの、テストできなかった単位、読んだが今回テストケースにしていない候補。',
+    simple(doc.outScope, 'なし') + '<h3>テストできなかった単位</h3>' + simple(units, 'なし') + '<h3>読んだが、今回テストケースにしていない候補</h3>' + simple(cands, 'なし(読んだ候補は、すべてテストケースにした)'));
+  const recordPage = page('record', '記録', 'この画面の元にした md と、テストベースの一覧。',
+    '<dl class="rec"><div><dt>md</dt><dd class="mono-w">' + esc(doc.file) + '</dd></div><div><dt>確かめる範囲</dt><dd>' + (doc.range ? esc(doc.range) : '—') + '</dd></div><div><dt>テスト環境</dt><dd>' + (doc.env ? esc(doc.env) : '<span class="sub">実施するときに書く</span>') + '</dd></div>'
+    + '<div><dt>回</dt><dd>' + esc(st['回'] || '—') + '</dd></div><div><dt>指摘を更新した工程</dt><dd>' + esc(STAGES.filter(s => store.updated[s]).map(s => s + '(' + store.updated[s] + ')').join('、') || 'なし') + '</dd></div>'
+    + '<div><dt>テストベース(この工程の md は ' + baseCount(doc.base) + ' ファイル。全工程で ' + bases.length + ' ファイル)</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></dd></div></dl>');
 
-  return { spec, coverage };
+  const pages = [statePage, casesPage, tmpPage, gapsPage, movesPage, tracePage, matrixPage, techPage, outPage, recordPage].join('\n');
+  const pageIds = ['state', 'cases', 'tmp', 'gaps'].concat(moveRows.length ? ['moves'] : [], ['trace', 'matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);
+  const counts = { cases: doc.cases.length, tmp: tmpRows.length, gaps: gapRows.length, moves: moveRows.length, trace: trace.filter(r => r[2] === '決まりを挙げた').length, matrix: seen, tech: usedTechs.length, out: outCount, findings: stageFindings.length };
+  const asks = {};
+  stageFindings.forEach(x => { asks[x.ask] = (asks[x.ask] || 0) + 1; });
+  const sub = !doc.state ? '回の記録なし(古い形の md)' : first ? '1 回目' : (st['回'] || '') + '(前の回から 指摘 ' + ((d => (d > 0 ? '+' : '') + d)(list('増えた指摘').length - list('消えた指摘').length)) + ' 件)';
+  return { pages, ids: pageIds, counts, asks, sub, hasMoves: moveRows.length > 0 };
 }
 
 
@@ -526,42 +525,50 @@ function applyFindings(store, input, inputPath) {
 }
 
 // テストベースへの指摘の画面
-function renderFindings(store, stagesWithMd, tcIds) {
+function renderFindings(store, stagesWithMd, tcIds, askList) {
   const F = store.findings.slice().sort((a, b) => a.n - b.n);
-  const by = Object.fromEntries(STAGES.map(s => [s, F.filter(x => x.impacts[s])]));
-  const kinds = k => F.filter(x => x.kind === k).length;
-  const asks = [...new Set(F.map(x => x.ask))].map(a => '<tr><td>' + esc(a) + '</td><td class="num-r">' + F.filter(x => x.ask === a).length + ' 件</td></tr>').join('');
   const caseLink = (stage, t) => esc(t).replace(/TC-\d+/g, id => (tcIds[stage] || new Set()).has(id) ? '<a class="mono" href="#' + tcId(stage, id) + '">' + id + '</a>' : id);
-  const summary = STAGES.map(s => `<div id="fs-${s}" class="box col"><div class="row"><span class="lbl">${s}に影響のある指摘</span>${stagesWithMd.includes(s) ? '<a href="#spec-' + s + '" class="small">' + s + 'の仕様書へ</a>' : ''}</div>
-<div class="num">${by[s].length} <small>件</small></div><div class="chips">${by[s].length > 24 ? '<span class="small">' + esc(joinFindings(by[s].map(x => x.no))) + '(<a href="#flist">下の一覧</a>)</span>' : by[s].map(x => '<a class="chip" href="#' + esc(x.no) + '">' + esc(x.no) + '</a>').join('') || '<span class="sub">なし</span>'}</div></div>`).join('\n');
-  const rows = F.map(x => `<details class="frow" id="${esc(x.no)}"><summary><span class="mono">${esc(x.no)}</span><span class="kind k-${esc(x.kind)}">${esc(x.kind)}</span><span class="fplace">${esc(x.place)}</span><span class="fprob">${esc(x.problem)}</span><span class="fask">${esc(x.ask)}</span></summary>
-<dl class="fbody"><div><dt>場所</dt><dd>${esc(x.place)}</dd></div><div><dt>確かめる相手</dt><dd>${esc(x.ask)}</dd></div><div><dt>何が問題か</dt><dd>${esc(x.problem)}</dd></div><div><dt>直し方の案</dt><dd>${esc(x.fix)}</dd></div><div><dt>影響(工程ごと)</dt><dd>${STAGES.filter(st => x.impacts[st]).map(st => '<div class="imp"><span class="stg">' + st + '</span> ' + caseLink(st, x.impacts[st]) + '</div>').join('')}</dd></div></dl></details>`);
-  // 指摘が多いときは、番号の順に FIND_GROUP 件ずつの畳みに分け、先頭だけを開く
+  const rows = F.map(x => '<details class="frow" id="' + esc(x.no) + '" data-st="' + STAGES.filter(st => x.impacts[st]).join(' ') + '" data-ask="' + askList.indexOf(x.ask) + '"><summary><span class="mono">' + esc(x.no) + '</span><span class="kind k-' + esc(x.kind) + '">' + esc(x.kind) + '</span><span class="fplace">' + esc(x.place) + '</span><span class="fprob">' + esc(x.problem) + '</span><span class="fask">' + esc(x.ask) + '</span></summary>'
+    + '<dl class="fbody"><div><dt>場所</dt><dd>' + esc(x.place) + '</dd></div><div><dt>確かめる相手</dt><dd>' + esc(x.ask) + '</dd></div><div><dt>何が問題か</dt><dd>' + esc(x.problem) + '</dd></div><div><dt>直し方の案</dt><dd>' + esc(x.fix) + '</dd></div><div><dt>影響(工程ごと)</dt><dd>' + STAGES.filter(st => x.impacts[st]).map(st => '<div class="imp"><span class="stg">' + st + '</span> ' + caseLink(st, x.impacts[st]) + '</div>').join('') + '</dd></div></dl></details>');
+  // 番号の順に FIND_GROUP 件ずつの畳みに分ける。絞ったあとに、行の残る最初の畳みだけを開く
   const chunks = Array.from({ length: Math.ceil(F.length / FIND_GROUP) }, (_, k) => '<details class="fgroup"' + (k === 0 ? ' open' : '') + '><summary>' + esc(F[k * FIND_GROUP].no) + '〜' + esc(F[Math.min(F.length, (k + 1) * FIND_GROUP) - 1].no) + '</summary>' + rows.slice(k * FIND_GROUP, (k + 1) * FIND_GROUP).join('\n') + '</details>').join('\n');
-  return `<div class="view" id="findings" hidden>
-<div><h1>テストベースへの指摘</h1>
-<p class="sub">確認する人が、テストベースをどこからどう直すかを決めるための一覧。工程をまたいで 1 つの一覧で、1 行が 1 件の指摘(場所 1 つと問題 1 つ)。番号の順に並ぶ。どこを直すかは、列「場所」で見る。各行の「影響」に、どの工程のどのテストケースと仮に決めた点に効くかを書く。</p>
-<p class="small"><b>テストベース</b>: テストのために集めた情報で、仕様書、画面定義書、要件定義書、API の仕様のような、文字で書かれたインプット資料。ソースコード、テストケース、テスト計画書は含まない。</p>
-<p class="sub">指摘を更新した工程: ${esc(STAGES.filter(s => store.updated[s]).map(s => s + '(' + store.updated[s] + ')').join('、') || 'なし')}</p></div>
-<div class="grid3">
-${summary}
-</div>
-<div class="grid21">
-<div class="box"><div class="lbl">直し方の選び方(確認する人)</div><ul>
-<li>テストベースの誤りなら、「直し方の案」を見て、テストベースを直す。自分で直せないときは、「確かめる相手」に渡す。</li>
-<li>指摘そのものが誤り(AI の作り方の誤り)なら、チャットで伝える。</li>
-<li>今回は直さないと決めたものは、そのままにする。スキルは、この決定を記録しない。</li>
-<li>直したら、スキルを流し直す。直った指摘は、次の回に、その工程の一覧から消える。</li></ul></div>
-<div class="box"><div class="lbl">確かめる相手ごとの件数(全 ${F.length} 件。欠落 ${kinds('欠落')}、矛盾 ${kinds('矛盾')}、曖昧 ${kinds('曖昧')})</div><table class="who"><tbody>${asks || '<tr><td class="sub">なし</td></tr>'}</tbody></table></div>
-</div>
-<section class="flist" id="flist"><div class="fhead"><span>番号</span><span>種類</span><span>場所</span><span>何が問題か</span><span>確かめる相手</span></div>
-${F.length > FIND_GROUP ? chunks : rows.join('\n') || '<p class="sub">指摘はありません</p>'}
-<p class="sub">1 行を押すと、直し方の案と、工程ごとの影響が開く。</p></section>
-<p class="sub">欠落: テストベースに書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</p>
-</div>`;
+  const kinds = KINDS.map(k => k + ' ' + F.filter(x => x.kind === k).length).join('・');
+  const askN = askList.map(a => esc(a) + ' ' + F.filter(x => x.ask === a).length).join('、');
+  return '<section class="view" id="findings" hidden><div class="crumb" id="fcrumb">テストベースへの指摘</div><h1 id="ftitle">全工程の指摘</h1><p class="lead" id="flead">工程をまたいで 1 つの一覧。1 行が 1 件の指摘で、押すと直し方の案と工程ごとの影響が開く。</p>'
+    + '<p class="small" id="fall">全 ' + F.length + ' 件(' + kinds + ')。確かめる相手ごと: ' + (askN || 'なし') + '</p>'
+    + '<section class="flist" id="flist"><div class="fhead"><span>番号</span><span>種類</span><span>場所</span><span>何が問題か</span><span>確かめる相手</span></div>'
+    + (F.length ? chunks : '<p class="sub empty-f">指摘はありません</p>') + '<p class="sub" id="fnone" hidden>この絞り込みに当たる指摘はありません</p></section></section>';
+}
+
+// 読み方の画面(工程によらず 1 つ)
+function renderGuide() {
+  return '<section class="view" id="guide" hidden><div class="crumb">読み方</div><h1>読み方</h1><p class="lead">確認する人とテストを行う人の読み方と、画面の印と語の意味。</p>'
+    + '<div class="grid2"><div class="box"><div class="b">確認する人(くり返しの間)</div><ol>'
+    + '<li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「テストベースへの指摘」で直し方の案を、網羅表の項目で見送った所と仕様にない所を見る。</li><li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li>'
+    + '<li>見つけた誤りを分ける。テストベースの誤りは、テストベースを直す。AI の作り方の誤りは、チャットで伝える。今回は直さないものは、そのままにする。</li><li>テストベースを直したら、スキルを流し直す。md は次の回に作り直すので、手で直さない。</li></ol></div>'
+    + '<div class="box"><div class="b">テストを行う人(確定のあと)</div><ol><li>「前提条件」の状態にする。</li><li>「準備」のものを用意する。</li><li>手順を 1 から順に行い、同じ番号の期待結果と合うかを見る。</li><li>結果を、テストケースの md の結果の列に書く。</li></ol></div></div>'
+    + '<div class="box"><div class="b">指摘の直し方の選び方(確認する人)</div><ul><li>テストベースの誤りなら、「直し方の案」を見て、テストベースを直す。自分で直せないときは、「確かめる相手」に渡す。</li><li>指摘そのものが誤り(AI の作り方の誤り)なら、チャットで伝える。</li><li>今回は直さないと決めたものは、そのままにする。スキルは、この決定を記録しない。</li><li>直したら、スキルを流し直す。直った指摘は、次の回に、その工程の一覧から消える。</li></ul></div>'
+    + '<dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>仕様に書かれていないので、仮に決めた点。中身と確かめる相手は、各テストケースの中と「仮に決めた点」にある。</dd></div><div><dt><span class="off">画面の外</span></dt><dd>受信箱、API の応答、会員の状態のような、画面でない所で確かめる結果。</dd></div>'
+    + '<div><dt>テストベース</dt><dd>テストのために集めた情報で、仕様書、画面定義書、要件定義書、API の仕様のような、文字で書かれたインプット資料。ソースコード、テストケース、テスト計画書は含まない。</dd></div>'
+    + '<div><dt>欠落・矛盾・曖昧</dt><dd>欠落: テストベースに書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div></dl></section>';
 }
 
 const CSS_EXTRA = `
+.layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--card);border-right:1px solid var(--line);padding:18px 12px 24px max(12px,env(safe-area-inset-left,0px))}
+.side[hidden]{display:none}.tocbtn{display:none}
+.stitle{font-size:18px;font-weight:700;padding:0 8px}.ssub{font-size:12px;color:var(--muted);padding:2px 8px 10px}
+.swrow{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 4px 12px}.sw{flex:1;text-align:center;padding:6px 0;font-size:14px;color:var(--muted);text-decoration:none}.sw.on{background:var(--accent);color:#fff;font-weight:700}.sw.none{color:var(--faint)}
+.grp{font-size:12px;color:var(--muted);letter-spacing:.04em;padding:14px 8px 4px;font-weight:500}
+.item{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:6px 10px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px}.item:hover{background:var(--head)}.item.on{background:var(--accent-bg);color:var(--accent);font-weight:700}
+.item .cnt{font-size:12px;color:var(--muted);white-space:nowrap}.item.sub2{padding-left:22px;font-size:13px}.item .ask{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page{max-width:1120px;width:100%;margin:0;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px 28px}
+.view{gap:12px}.view>p{margin:0}.crumb{font-size:12px;color:var(--muted)}.view>h1{margin:0}.lead{color:var(--fg);font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.kpi.warn{border-color:var(--ng)}.kpi.warn .num{color:var(--ng)}
+.diff{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.dchip{background:var(--head);border-radius:6px;padding:4px 10px;font-size:13px}.dchip.gone b{color:var(--ok)}.dchip.new b{color:var(--ng)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}.grid2 ol{margin:4px 0 0;padding-left:1.4em;font-size:14px}
+.rec{display:grid;gap:10px;margin:12px 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:12px}.baselist{margin:0;padding-left:1.2em;max-height:24em;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font-size:14px}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:8px}.page{padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}.kpis,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.rec>div{grid-template-columns:1fr;gap:2px}}
 .page,.page *{overflow-wrap:anywhere}
 .pill,.mono,.tmp,.off,.role,.chip,.kind{white-space:normal}
 .topnav nav{flex-wrap:wrap}.topnav nav[hidden]{display:none}.topnav a,.topnav span{white-space:nowrap}.topnav span.none{padding:6px 16px;color:var(--faint)}
@@ -580,6 +587,7 @@ details.card>summary .ck{flex:1;min-width:0;overflow:hidden;text-overflow:ellips
 details.card:target,details.frow:target{outline:2px solid var(--accent)}
 .cardlist{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}.cardlist>details.card{border:0;border-radius:0;border-top:1px solid var(--line)}.cardlist>details.card:first-child{border-top:0}.cardlist>details.card[open]{box-shadow:inset 3px 0 0 var(--accent)}
 .full{grid-column:1/-1}
+.mx td.nw,.mx td.nw *{white-space:nowrap;overflow-wrap:normal}
 .path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}.pdir{flex:0 100 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbase{flex:0 1 auto;min-width:0}
 details.tgroup{margin-top:8px}details.tgroup>summary{padding:8px 4px;cursor:pointer;font-size:14px}details.tgroup>summary .gt{font-weight:700}
 details.tfold>summary{padding:6px 4px;cursor:pointer;color:var(--accent);font-size:14px}
@@ -599,49 +607,88 @@ details.fgroup{border-top:1px solid var(--line)}details.fgroup>summary{padding:8
 function renderPage(docs, store, dir) {
   const stagesWithMd = docs.map(d => d.stage);
   const bases = [...new Set([...docs.flatMap(d => splitBases(d.base)), ...store.bases])];
-  const parts = docs.map(d => renderStage(d, bases));
-  const first = stagesWithMd[0] || null;
-  const stageNav = STAGES.map(s => stagesWithMd.includes(s) ? '<a href="#spec-' + s + '" data-s="' + s + '">' + s + '</a>' : '<span class="none" title="この工程の md はまだない">' + s + '(まだない)</span>').join('');
-  const summary = { stages: Object.fromEntries(docs.map(d => [d.stage, { file: d.file, cases: d.cases.length, coverage: d.coverage.length, moves: d.coverage.filter(r => r[1] === MOVE_KIND).length, ids: d.cases.map(c => c.id) }])), findings: store.findings.length, bases: bases.length };
+  const askList = [...new Set(store.findings.slice().sort((a, b) => a.n - b.n).map(x => x.ask))];
+  const parts = docs.map(d => renderStage(d, bases, store));
+  // 工程ごとのサイドバー。件数は、その工程の md と指摘のデータから数える
+  const item = (S, v, label, n, unit) => '<a class="item" href="#' + v + '-' + esc(S) + '" data-v="' + v + '" data-n="' + n + '"><span>' + label + '</span><span class="cnt">' + (unit === '' ? n : n + ' ' + unit) + '</span></a>';
+  const sides = docs.map((d, i) => {
+    const S = d.stage, c = parts[i].counts;
+    const stageSw = STAGES.map(x => stagesWithMd.includes(x) ? '<a class="sw" data-s="' + x + '" href="#state-' + x + '">' + x + '</a>' : '<span class="sw none" title="この工程の md はまだない">' + x + '</span>').join('');
+    return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
+      + '<div class="stitle">テスト仕様書</div><div class="ssub">' + esc(parts[i].sub) + '・テストベース ' + bases.length + ' ファイル</div><div class="swrow">' + stageSw + '</div>'
+      + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"><span>今回の状態</span></a>'
+      + '<div class="grp">テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件') + item(S, 'tmp', '仮に決めた点', c.tmp, '件') + item(S, 'gaps', '足りない箇所', c.gaps, '件')
+      + '<div class="grp">網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法') + item(S, 'out', 'テストしない範囲', c.out, '件')
+      + '<div class="grp">テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"><span>この工程の指摘</span><span class="cnt">' + c.findings + ' 件</span></a>'
+      + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + ' 件</span></a>').join('')
+      + '<a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a>'
+      + '<div class="grp"></div><a class="item" href="#record-' + esc(S) + '" data-v="record"><span>記録</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>';
+  }).join('\n');
+  const summary = { stages: Object.fromEntries(docs.map((d, i) => [d.stage, { file: d.file, cases: d.cases.length, coverage: d.coverage.length, moves: d.coverage.filter(r => r[1] === MOVE_KIND).length, ids: d.cases.map(c => c.id), pages: parts[i].ids }])), findings: store.findings.length, bases: bases.length };
   const data = JSON.stringify(store).replace(/</g, '\\u003c');
-  // 仕様書の CSS を、前のスクリプトの style から取り出して使う
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>テスト仕様書</title>
 <style>
 ${STYLE}${CSS_EXTRA}
 </style></head><body>
-<div class="page">
-<div class="topnav"><nav aria-label="画面"><a href="#spec" data-v="spec">テスト仕様書</a><a href="#coverage" data-v="coverage">網羅表</a><a href="#findings" data-v="findings">テストベースへの指摘</a></nav>
-<nav aria-label="工程" id="stagenav">${stageNav}</nav></div>
-<details class="bases box" id="bases"><summary><b>テストベース ${bases.length} ファイル</b> <span class="sub">(押すと一覧を開く)</span></summary><ul>${bases.map(b => '<li>' + esc(b) + '</li>').join('')}</ul></details>
-${parts.map(p => p.spec + '\n' + p.coverage).join('\n')}
-${first ? '' : '<div class="view box empty" id="spec-none" hidden><p>テストケースの md が、まだ 1 つもない。</p></div>'}
-${renderFindings(store, stagesWithMd, Object.fromEntries(docs.map(d => [d.stage, new Set(d.cases.map(c => c.id))])))}
-</div>
+<div class="layout">
+${sides || '<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">テスト仕様書</div><div class="ssub">テストケースの md がまだない</div><a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>'}
+<main class="page">
+${parts.map(p => p.pages).join('\n')}
+${stagesWithMd.length ? '' : '<section class="view box empty" id="none" hidden><p>テストケースの md が、まだ 1 つもない。</p></section>'}
+${renderFindings(store, stagesWithMd, Object.fromEntries(docs.map(d => [d.stage, new Set(d.cases.map(c => c.id))])), askList)}
+${renderGuide()}
+</main></div>
 <script id="summary" type="application/json">${JSON.stringify(summary).replace(/</g, '\\u003c')}</script>
 <script id="data" type="application/json">${data}</script>
 <script>
-var STAGES=${JSON.stringify(stagesWithMd)};var cur={stage:STAGES[0]||null,view:'spec'};
+var STAGES=${JSON.stringify(stagesWithMd)};var ASKS=${JSON.stringify(askList).replace(/</g, '\\u003c')};var cur={stage:STAGES[0]||null,v:'state'};
+var PAGE=/^(state|cases|tmp|gaps|moves|trace|matrix|tech|out|record)-(.+)$/;
+function has(s){return STAGES.indexOf(s)>=0;}
 function show(){
- var h=decodeURIComponent(location.hash.slice(1));var target=null;
- var m=h.match(/^(spec|coverage)-(.+)$/);
- if(m&&STAGES.indexOf(m[2])>=0){cur.view=m[1];cur.stage=m[2];}
- else if(h==='spec'||h==='coverage'){cur.view=h;}
- else if(h==='findings'||/^findings-/.test(h)){cur.view='findings';if(/^findings-/.test(h))target='fs-'+h.slice(9);}
- else if(/^指摘-\\d+$/.test(h)){cur.view='findings';target=h;}
- else if(/^tr-/.test(h)){var tm=h.match(/^tr-(.+)-\\d+$/);if(tm&&STAGES.indexOf(tm[1])>=0){cur.view='coverage';cur.stage=tm[1];target=h;}}
- else if(h==='flist'){cur.view='findings';target='flist';}
- else if(h==='bases'){var d=document.getElementById('bases');d.open=true;target='bases';}
- else{var t=h.match(/^(.+?)-tc-.+$/);if(t&&STAGES.indexOf(t[1])>=0){cur.view='spec';cur.stage=t[1];target=h;}}
+ var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m;
+ if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
+ else if((m=h.match(/^(spec|coverage)-(.+)$/))&&has(m[2])){cur.v=m[1]==='spec'?'cases':'trace';cur.stage=m[2];}
+ else if(h==='spec'||h==='coverage'){cur.v=h==='spec'?'cases':'trace';}
+ else if((m=h.match(/^(findings|fs)-(.+)$/))&&has(m[2])){cur.v='findings';cur.stage=m[2];filt={st:m[2],key:'findings-'+m[2]};}
+ else if((m=h.match(/^who-(.+)-(\\d+)$/))&&has(m[1])){cur.v='findings';cur.stage=m[1];filt={st:m[1],ask:m[2],key:h};}
+ else if(h==='findings'||h==='flist'){cur.v='findings';filt={key:'findings'};}
+ else if(/^指摘-\\d+$/.test(h)){cur.v='findings';filt={key:'findings'};target=h;}
+ else if((m=h.match(/^tr-(.+)-\\d+$/))&&has(m[1])){cur.v='trace';cur.stage=m[1];target=h;}
+ else if(h==='bases'){cur.v='record';}
+ else if(h==='guide'){cur.v='guide';}
+ else if((m=h.match(/^(.+?)-tc-.+$/))&&has(m[1])){cur.v='cases';cur.stage=m[1];target=h;}
+ if(cur.v==='findings'&&!filt)filt={key:'findings'};
+ var id=cur.v==='findings'?'findings':cur.v==='guide'?'guide':(cur.stage?cur.v+'-'+cur.stage:'none');
+ if(!document.getElementById(id)){cur.v='state';id=cur.stage?'state-'+cur.stage:'none';}
  document.querySelectorAll('.view').forEach(function(v){v.hidden=true;});
- var id=cur.view==='findings'?'findings':(cur.stage?cur.view+'-'+cur.stage:'spec-none');
  var el=document.getElementById(id);if(el)el.hidden=false;
- document.querySelectorAll('[data-v]').forEach(function(a){a.classList.toggle('on',a.dataset.v===cur.view);a.href='#'+(a.dataset.v==='findings'?'findings':(cur.stage?a.dataset.v+'-'+cur.stage:a.dataset.v));});
- document.getElementById('stagenav').hidden=cur.view==='findings';
- document.querySelectorAll('[data-s]').forEach(function(a){a.classList.toggle('on',a.dataset.s===cur.stage);a.href='#'+cur.view+'-'+a.dataset.s;});
+ document.querySelectorAll('.side[data-side]').forEach(function(n){n.hidden=n.dataset.side!==cur.stage;n.classList.remove('open');var b=n.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');});
+ var key=cur.v==='findings'?filt.key:cur.v;
+ document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===key);});
+ document.querySelectorAll('.side .sw[data-s]').forEach(function(a){var s=a.dataset.s;a.classList.toggle('on',s===cur.stage);a.dataset.keep='';
+  if(cur.v==='guide'||(cur.v==='findings'&&!filt.st)){a.href=location.hash||'#';a.dataset.keep='1';return;}
+  if(cur.v==='findings'){var w=filt.ask!=null&&document.querySelector('.side[data-side="'+s+'"] [data-v="who-'+s+'-'+filt.ask+'"]');a.href=w?'#who-'+s+'-'+filt.ask:'#findings-'+s;return;}
+  a.href='#'+(document.getElementById(cur.v+'-'+s)?cur.v:'state')+'-'+s;});
+ if(cur.v==='findings')filterFindings(filt,target);
  if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;}t2.scrollIntoView();}}else{window.scrollTo(0,0);}
 }
+function filterFindings(f,target){
+ var any=0;
+ document.querySelectorAll('details.frow').forEach(function(r){var ok=(!f.st||(' '+r.dataset.st+' ').indexOf(' '+f.st+' ')>=0)&&(f.ask==null||r.dataset.ask===f.ask);r.hidden=!ok;if(ok)any++;});
+ var first=true;
+ document.querySelectorAll('details.fgroup').forEach(function(g){var vis=g.querySelectorAll('details.frow:not([hidden])').length;g.hidden=!vis;if(!target){g.open=vis>0&&first;if(vis)first=false;}});
+ document.getElementById('fnone').hidden=any>0||!document.querySelector('details.frow');
+ document.getElementById('fall').hidden=!!(f.st||f.ask!=null);
+ document.getElementById('fcrumb').textContent=f.st?f.st+' ・ テストベースへの指摘':'テストベースへの指摘';
+ document.getElementById('ftitle').textContent=f.ask!=null?ASKS[+f.ask]+'に確かめる指摘':f.st?f.st+'に影響のある指摘':'全工程の指摘';
+ document.getElementById('flead').textContent=(f.st?'この工程に影響のある指摘 ':'工程をまたいだ指摘の全件 ')+any+' 件。1 行を押すと、直し方の案と工程ごとの影響が開く。';
+}
+document.addEventListener('click',function(e){if(!e.target.closest)return;var b=e.target.closest('.tocbtn');if(b){var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');return;}
+ var a=e.target.closest('.side a');if(!a)return;
+ if(a.dataset.keep==='1'){e.preventDefault();cur.stage=a.dataset.s;show();return;}
+ var sd=a.closest('.side');sd.classList.remove('open');var tb=sd.querySelector('.tocbtn');if(tb)tb.setAttribute('aria-expanded','false');});
 window.addEventListener('hashchange',show);show();
 </script></body></html>
 `;

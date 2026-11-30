@@ -123,7 +123,7 @@ ${bases.map(b => '| ' + b + ' | ' + lines + ' | 1〜' + lines + ' 行 |').join('
 `;
 }
 
-function findings({ stage, bases, n, worst, startSame }) {
+function findings({ stage, bases, n, worst, startSame, askKinds = 0 }) {
   const list = [];
   for (let i = 1; i <= n; i++) {
     const w = worst && i % 4 === 1;
@@ -131,7 +131,7 @@ function findings({ stage, bases, n, worst, startSame }) {
       place: (w ? bases[i % bases.length] : bases[0]) + ' の節 ' + i + '(' + i + ' 行)',
       problem: w ? '「' + LONG_JA + '」は、bartholomew.fitzgerald@northwind-industries-holdings.example.com の扱いが 2 通りに読める。<script>alert(1)</script>' : '値の範囲がない。',
       fix: w ? '節 ' + i + ' に「Paramètres de confidentialité et de sécurité」を書き足す。' + 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved' : '範囲を書き足す。',
-      ask: w ? 'Christopher Alexander Montgomery III(Senior Product Design Engineer, Platform Infrastructure)' : ['画面定義書の作成者', '要件定義書の作成者', 'Jo'][i % 3],
+      ask: askKinds ? 'Aleksandra Wiśniewska-Kowalczyk の部署の担当者 ' + (i % askKinds + 1) : w ? 'Christopher Alexander Montgomery III(Senior Product Design Engineer, Platform Infrastructure)' : ['画面定義書の作成者', '要件定義書の作成者', 'Jo'][i % 3],
       impact: w ? '6 件のテストケースで、9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f が分からず、仮に決めた(仮-1、TC-001〜TC-006)' : 'テストケースを作れなかった(機能性 × 状態)',
       file: w ? bases[i % bases.length] : bases[0], line: i });
   }
@@ -151,6 +151,8 @@ const SETS = {
   'many-rules': { stages: [['結合', 6]], findings: 3, bases: 1, lines: 300, ruleEvery: 2 },
   // 報告と同じ規模: 4,058 行で決まりが 2 行ごと、テストケース 1,000 件、網羅の行 1,000 行、テスト技法の選定の行 100 行
   'report-4058': { stages: [['単体', 1000]], findings: 3, bases: 1, lines: 4058, ruleEvery: 2, covRows: 1000, techRows: 100 },
+  // 確かめる相手が 100 種類(サイドバーの行が増える)
+  'many-asks': { stages: [['単体', 6]], findings: 150, bases: 1, askKinds: 100 },
   // 業務の流れ 3 本の中の、移るところ 300 か所(長い名前を含む)
   'many-moves': { stages: [['結合', 30]], findings: 3, bases: 3, worst: true, moves: 300 },
 };
@@ -163,7 +165,7 @@ function write(root) {
     const bases = Array.from({ length: set.bases }, (_, i) => set.worst ? LONG_PATH(i) : 'docs/会員登録の仕様' + (i ? '-' + i : '') + '.md');
     for (const [stage, cases] of set.stages) fs.writeFileSync(path.join(dir, 'テストケース-' + stage + '.md'), md({ stage, bases, cases, worst: set.worst, lines: set.lines, ruleEvery: set.ruleEvery, covRows: set.covRows, techRows: set.techRows, moves: set.moves }));
     const stages = set.stages.length ? set.stages.map(s => s[0]) : ['単体'];
-    const jsons = stages.map((stage, k) => { const p = path.join(dir, '指摘-' + stage + '.json'); fs.writeFileSync(p, JSON.stringify(findings({ stage, bases, n: set.findings, worst: set.worst, startSame: k ? set.findings : 0 }))); return p; });
+    const jsons = stages.map((stage, k) => { const p = path.join(dir, '指摘-' + stage + '.json'); fs.writeFileSync(p, JSON.stringify(findings({ stage, bases, n: set.findings, worst: set.worst, startSame: k ? set.findings : 0, askKinds: set.askKinds }))); return p; });
     SETS[name].dir = dir; SETS[name].jsons = jsons;
   }
   return SETS;

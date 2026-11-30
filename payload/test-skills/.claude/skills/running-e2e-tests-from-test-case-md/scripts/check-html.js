@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // render-html.js が書いた「テスト仕様書.html」を確かめる。
-// 1. md と HTML の件数が同じか(工程ごとのテストケース、網羅の行、指摘の件数)
+// 1. md と HTML の件数が同じか(工程ごとのテストケース、網羅の行、移るところ、指摘の件数、サイドバーの件数)
 // 2. ページの中のリンク(#...)の先が、すべてあるか
 // 3. 幅 375px と 1280px で、どの画面も、開いたときのままの高さが 20,000px を超えないか
-// 4. 幅 375px と 1280px で、どの画面(工程ごとのテスト仕様書と網羅表、テストベースへの指摘)も、
+// 4. 幅 375px と 1280px で、どの画面(サイドバーの工程ごとの項目、工程ごとと全工程の指摘、読み方)も、
 //    ページが画面の幅を超えず、横に動く枠(.scroll など)の外の要素が、枠をはみ出さないか(Playwright で測る)
 // 使い方: node check-html.js <出力先のフォルダ> [--screens <画像を書くフォルダ>]
 //   --screens では、高さが 20,000px 以下の画面はページ全体を、超える画面は先頭の 1 画面(幅 × 900px)だけを撮る。
@@ -63,22 +63,35 @@ for (const st of STAGES) {
   const covEnd = covAt < 0 ? -1 : lines.findIndex((l, k) => k > covAt && /^## /.test(l));
   const covLines = covAt < 0 ? [] : lines.slice(covAt, covEnd < 0 ? lines.length : covEnd);
   const moves = covLines.filter(l => /^\|/.test(l) && (l.split('|')[2] || '').trim() === '移るところ').length;
-  const movesHtml = (html.match(new RegExp('<div class="view" id="coverage-' + st + '"[\\s\\S]*?(?=<div class="view"|<script id="summary")')) || [''])[0].split('<tr class="move">').length - 1;
+  const movesHtml = (html.match(new RegExp('<section class="view" id="moves-' + st + '"[\\s\\S]*?(?=<section class="view"|<script id="summary")')) || [''])[0].split('<tr class="move">').length - 1;
+  // サイドバーの件数が、md の行の数と同じか
+  const side = (html.match(new RegExp('<nav class="side" data-side="' + st + '"[\\s\\S]*?</nav>')) || [''])[0];
+  const sideN = v => { const m = side.match(new RegExp('data-v="' + v + '" data-n="(\\d+)"')); return m ? +m[1] : null; };
+  const secRows = name => { const at = lines.findIndex(l => l.trim() === '## ' + name); if (at < 0) return 0; const end = lines.findIndex((l, k) => k > at && /^## /.test(l)); return tableRows(lines.slice(0, end < 0 ? lines.length : end), at); };
+  const traceAt = lines.findIndex(l => l.trim() === '## 仕様のトレーサビリティ');
+  const traceEnd = traceAt < 0 ? -1 : lines.findIndex((l, k) => k > traceAt && /^## /.test(l));
+  const rules = traceAt < 0 ? 0 : lines.slice(traceAt, traceEnd < 0 ? lines.length : traceEnd).filter(l => /^\|/.test(l) && (l.split('|')[3] || '').trim() === '決まりを挙げた').length;
+  const stageFindings = store.findings.filter(x => x.impacts && x.impacts[st]).length;
+  for (const [v, label, want] of [['cases', 'テストケース', cases], ['tmp', '仮に決めた点', secRows('仮に決めた点')], ['gaps', '足りない箇所', secRows('足りない箇所')], ['trace', '決まり', rules], ['findings-' + st, 'この工程の指摘', stageFindings]].concat(moves ? [['moves', '移るところ', moves]] : [])) {
+    if (sideN(v) !== want) problems.push('件数: ' + st + ' のサイドバーの' + label + 'は ' + sideN(v) + ' 件で、md の ' + want + ' 件でない');
+  }
   if (moves !== movesHtml) problems.push('件数: ' + st + ' の移るところは md ' + moves + ' 行、網羅表の画面 ' + movesHtml + ' 行');
   const cards = (html.match(new RegExp('<details id="' + st + '-tc-[^"]+" class="card"', 'g')) || []).length;
   if (cards !== got.cases) problems.push('件数: ' + st + ' のテストケースのカードが ' + cards + ' 枚で、' + got.cases + ' 件でない');
 }
-const rowsOfFindings = (html.match(/<details class="frow" id="指摘-\d+">/g) || []).length;
+const rowsOfFindings = (html.match(/<details class="frow" id="指摘-\d+"[ >]/g) || []).length;
 if (rowsOfFindings !== store.findings.length) problems.push('件数: 指摘の表の行が ' + rowsOfFindings + ' 行で、データの ' + store.findings.length + ' 件でない');
-const order = (html.match(/<details class="frow" id="指摘-(\d+)">/g) || []).map(x => +x.match(/\d+/)[0]);
+const order = (html.match(/<details class="frow" id="指摘-(\d+)"[ >]/g) || []).map(x => +x.match(/\d+/)[0]);
 if (order.some((n, i) => i > 0 && n < order[i - 1])) problems.push('並び: 指摘の表が、番号の順に並んでいない');
 
 // ---------- 2. リンクの先 ----------
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
-const views = new Set(['spec', 'coverage', 'findings', ...Object.keys(summary.stages).flatMap(s => ['spec-' + s, 'coverage-' + s, 'findings-' + s])]);
+const views = new Set(['spec', 'coverage', 'findings', 'flist', 'bases', 'guide', ...Object.keys(summary.stages).flatMap(s => ['spec-' + s, 'coverage-' + s, 'findings-' + s, 'fs-' + s])]);
 for (const m of html.matchAll(/href="#([^"]*)"/g)) {
   const t = m[1];
   if (!t || views.has(t) || ids.has(t)) continue;
+  const w = t.match(/^who-(.+)-(\d+)$/);
+  if (w && summary.stages[w[1]] && [...html.matchAll(new RegExp('<details class="frow" id="指摘-\\d+" data-st="([^"]*)" data-ask="' + w[2] + '"', 'g'))].some(m => m[1].split(' ').includes(w[1]))) continue;
   problems.push('リンク: #' + t + ' の先がない');
 }
 
@@ -98,20 +111,22 @@ if (!pw) {
     if (e instanceof Timeout || e.name === 'TimeoutError') fail('ブラウザの起動が時間切れ(1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
     fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')。npx playwright install chromium で入れる', 5);
   }
-  const targets = [...Object.keys(summary.stages).flatMap(s => ['spec-' + s, 'coverage-' + s]), 'findings'];
+  const targets = [...Object.entries(summary.stages).flatMap(([s, x]) => (x.pages || []).concat('findings-' + s)), 'findings', 'guide'];
   if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const w of WIDTHS) {
     const page = await within(w + 'px の画面を作る', browser.newPage({ viewport: { width: w, height: 900 } }));
     page.setDefaultTimeout(PW_MS);
     await within(w + 'px で開く', page.goto('file://' + path.resolve(htmlPath)));
-    for (const t of targets) {
-      await within(w + 'px で ' + t + ' に切り替える', page.evaluate(h => { location.hash = h; document.getElementById('bases').open = true; }, t));
+    for (const t0 of targets.flatMap(x => w <= 760 ? [x, x + '(目次を開いた形)'] : [x])) {
+      const t = t0;
+      const toc = t0.endsWith('(目次を開いた形)');
+      await within(w + 'px で ' + t + ' に切り替える', page.evaluate(([h, open]) => { if (location.hash.slice(1) !== h) location.hash = h; document.querySelectorAll('.side:not([hidden])').forEach(n => n.classList.toggle('open', open)); }, [t0.replace('(目次を開いた形)', ''), toc]));
       await page.waitForTimeout(50);
       const r = await within(w + 'px の ' + t + ' を測る', page.evaluate(() => {
         const bad = [];
         // 横に動く枠は、overflow が auto か scroll の要素だけとする(hidden は中身を切り取るので、枠に数えずに測る)
         const scrollable = e => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
-        document.querySelectorAll('.view:not([hidden]) *, .topnav *, #bases *').forEach(e => {
+        document.querySelectorAll('.view:not([hidden]) *, .side:not([hidden]) *').forEach(e => {
           if (!e.getClientRects().length) return;
           for (let p = e.parentElement; p; p = p.parentElement) if (scrollable(p)) return;
           if (scrollable(e)) return;
@@ -125,7 +140,7 @@ if (!pw) {
       r.bad.forEach(b => problems.push('幅: ' + w + 'px の ' + t + ' で、' + b + ' がはみ出す'));
       if (r.more) problems.push('幅: ' + w + 'px の ' + t + ' で、ほかに ' + r.more + ' 個がはみ出す');
       // 高さが上限を超える画面は、ページ全体を撮らずに、先頭の 1 画面だけを撮る(撮る時間が長くなりすぎないように)
-      if (shots) await within(w + 'px の ' + t + ' を撮る', page.screenshot({ path: path.join(shots, t + '-' + w + '.png'), fullPage: r.height <= MAX_HEIGHT, timeout: PW_MS }));
+      if (shots) await within(w + 'px の ' + t + ' を撮る', page.screenshot({ path: path.join(shots, t.replace('(目次を開いた形)', '-目次') + '-' + w + '.png'), fullPage: r.height <= MAX_HEIGHT, timeout: PW_MS }));
     }
     await page.close();
   }
