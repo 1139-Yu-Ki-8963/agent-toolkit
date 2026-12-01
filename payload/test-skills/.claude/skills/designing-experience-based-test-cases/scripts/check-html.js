@@ -4,11 +4,13 @@
 // 2. ページの中のリンク(#...)の先が、すべてあるか
 // 1 と 2 に問題があれば、Playwright を読まずに終了コード 1 で終える。
 // 3. 幅 375px と 1280px で、テスト仕様書と網羅表の画面が、画面の幅を超えず、横に動く枠の外の要素が枠をはみ出さないか(Playwright で測る)
+//    Playwright は、ツールのフォルダの node_modules/playwright から読み、そこになければ、グローバル(npm root -g)の playwright から読む。
 // 使い方: node check-html.js <テストケースの md のパス> <ツールのフォルダ>
-// 終了コード: 0 は問題なし、1 は問題あり(標準出力に 1 行 1 件)、2 は呼び出しの誤り、3 は Playwright がない、4 は md か HTML を読めないかブラウザで開けない(標準エラーに「失敗:」)。
+// 終了コード: 0 は問題なし、1 は問題あり(標準出力に 1 行 1 件)、2 は呼び出しの誤り、3 は Playwright がツールのフォルダにもグローバルにもない、4 は md か HTML を読めないかブラウザで開けない(標準エラーに「失敗:」)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 
 const WIDTHS = [375, 1280];
 const args = process.argv.slice(2);
@@ -42,8 +44,14 @@ for (const m of html.matchAll(/href="#([^"]*)"/g)) if (m[1] && !views.has(m[1]) 
 if (problems.length) { problems.forEach(p => process.stdout.write(p + '\n')); process.exit(1); }
 
 // ---------- 3. 画面の幅 ----------
-let pw;
-try { pw = require(path.resolve(toolDir, 'node_modules', 'playwright')); } catch (e) { process.stderr.write('失敗: Playwright が ' + toolDir + ' にない(スキルをもう一度頼み、step 1-4 で、ツールのフォルダに playwright を入れる)\n'); process.exit(3); }
+function loadPlaywright() {
+  const local = path.resolve(toolDir, 'node_modules', 'playwright');
+  try { return { pw: require(local), dir: local }; } catch (e) { /* 次を試す */ }
+  try { const g = path.join(execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), 'playwright'); return { pw: require(g), dir: g }; } catch (e) { return null; }
+}
+const loaded = loadPlaywright();
+if (!loaded) { process.stderr.write('失敗: Playwright が ' + toolDir + ' にも、グローバル(npm root -g)にもない(スキルをもう一度頼み、step 1-4 で、ツールのフォルダに playwright を入れる)\n'); process.exit(3); }
+const pw = loaded.pw;
 (async () => {
   const browser = await pw.chromium.launch();
   for (const w of WIDTHS) {
@@ -73,4 +81,4 @@ try { pw = require(path.resolve(toolDir, 'node_modules', 'playwright')); } catch
   await browser.close();
   if (problems.length) { problems.forEach(p => process.stdout.write(p + '\n')); process.exit(1); }
   process.stdout.write('問題なし: ' + htmlPath + '(テストケース ' + summary.cases + ' 件、網羅 ' + summary.coverage + ' 行、幅 ' + WIDTHS.join('px と ') + 'px)\n');
-})().catch(e => fail('ブラウザで開けない(' + String(e.message).split('\n')[0] + ')。node "' + toolDir + '/node_modules/playwright/cli.js" install chromium を実行してから、もう一度頼む'));
+})().catch(e => fail('ブラウザで開けない(' + String(e.message).split('\n')[0] + ')。node "' + path.join(loaded.dir, 'cli.js') + '" install chromium を実行してから、もう一度頼む'));

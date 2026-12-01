@@ -15,6 +15,8 @@ const TOOLS = path.join(fs.realpathSync(path.join(__dirname, '..', '..')), '.too
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'render-html-test-'));
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
 const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+// グローバル(npm root -g)の先を、ない一時フォルダに向けて動かす。ツールのフォルダにもグローバルにも Playwright がない環境を作るため。
+const runNoGlobal = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: Object.assign({}, process.env, { npm_config_prefix: path.join(root, 'no-global') }) });
 const htmlOf = mdPath => fs.readFileSync(mdPath.replace(/\.md$/, '.html'), 'utf8');
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -37,7 +39,7 @@ for (const [name, set] of Object.entries(sets)) {
     assert.ok(r.stdout.startsWith('書いた: '), r.stdout);
     assert.deepStrictEqual(fs.readdirSync(set.dir).filter(x => x.endsWith('.html')), [set.file.replace(/\.md$/, '.html')]);
     const c = run(CHECK, set.md, TOOLS);
-    if (c.status === 3) { console.log('  (ツールのフォルダに Playwright がないので、幅の確かめを飛ばした)'); return; }
+    if (c.status === 3) { console.log('  (ツールのフォルダにもグローバルにも Playwright がないので、幅の確かめを飛ばした)'); return; }
     assert.strictEqual(c.status, 0, c.stdout + c.stderr);
     assert.ok(c.stdout.startsWith('問題なし:'), c.stdout);
   });
@@ -91,9 +93,17 @@ test('check-html.js は、件数の食い違いと、ないリンクの先を、
   assert.ok(c.stdout.includes('件数: テストケースは md 1 件、HTML 2 件'), c.stdout);
 });
 
-test('check-html.js は、ツールのフォルダに Playwright がないとき、終了コード 3 を返す', () => {
+test('check-html.js は、ツールのフォルダにもグローバルにも Playwright がないとき、終了コード 3 を返す', () => {
   assert.strictEqual(run(RENDER, sets.empty.md).status, 0);
-  assert.strictEqual(run(CHECK, sets.empty.md, path.join(root, 'no-tools')).status, 3);
+  assert.strictEqual(runNoGlobal(CHECK, sets.empty.md, path.join(root, 'no-tools')).status, 3);
+});
+
+test('check-html.js は、ツールのフォルダに Playwright がないとき、グローバルの Playwright で幅を確かめる', () => {
+  assert.strictEqual(run(RENDER, sets.empty.md).status, 0);
+  const c = run(CHECK, sets.empty.md, path.join(root, 'no-tools'));
+  if (c.status === 3) { console.log('  (グローバルに Playwright がないので、幅の確かめを飛ばした)'); return; }
+  assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+  assert.ok(c.stdout.startsWith('問題なし:'), c.stdout);
 });
 
 test('check-html.js は、テストケースが 0 行の md から書いた HTML を問題なしとする(HTML を書くところは、カードのない HTML を書くテストと一部重なる)', () => {
@@ -101,7 +111,7 @@ test('check-html.js は、テストケースが 0 行の md から書いた HTML
   assert.strictEqual(r.status, 0, r.stderr);
   assert.ok(!htmlOf(sets.empty.md).includes('<article '));
   const c = run(CHECK, sets.empty.md, TOOLS);
-  if (c.status === 3) { console.log('  (ツールのフォルダに Playwright がないので、幅の確かめを飛ばした)'); return; }
+  if (c.status === 3) { console.log('  (ツールのフォルダにもグローバルにも Playwright がないので、幅の確かめを飛ばした)'); return; }
   assert.strictEqual(c.status, 0, c.stdout + c.stderr);
   assert.ok(c.stdout.startsWith('問題なし:'), c.stdout);
 });
