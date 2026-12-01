@@ -268,6 +268,22 @@ test("行が 40 を超える表は、先頭の 40 行を見せ、後ろの行だ
   if (c.status !== 3) assert.strictEqual(c.status, 0, c.stdout + c.stderr);
 });
 
+test("check-html.js は、セルの中の「\\|」を列の区切りに数えない(原文に「|」を持つ決まりの行)", () => {
+  const d = path.join(root, "pipe");
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
+  const md = fs.readFileSync(path.join(sets.one.dir, "テストケース-単体.md"), "utf8").split("\n");
+  const at = md.findIndex(l => /^\| [^|]+:\d+ \| .* \| 決まりを挙げた \|/.test(l));
+  assert.ok(at > 0, "テスト用の md に、扱いが「決まりを挙げた」の行がある");
+  const c0 = md[at].split(" | ");
+  c0[1] = c0[1] + "(A \\| B のどちらか)";
+  md[at] = c0.join(" | ");
+  fs.writeFileSync(path.join(d, "テストケース-単体.md"), md.join("\n"));
+  assert.strictEqual(run(RENDER, d, "--findings", sets.one.jsons[0]).status, 0);
+  const c = run(CHECK, d, "--screens", path.join(d, "shots"));
+  if (c.status === 3) return;
+  assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+});
+
 test("目次の確かめる相手の名前は、「…」で切らずに折り返す", () => {
   const h = html(ex);
   assert.ok(h.includes(".item .ask{min-width:0;overflow-wrap:anywhere}"));

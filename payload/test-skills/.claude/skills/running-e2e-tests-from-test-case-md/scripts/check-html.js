@@ -47,6 +47,8 @@ for (const n of fs.readdirSync(dir)) {
   if (m && (!best[m[1]] || (m[2] ? +m[2] : 1) > best[m[1]].no)) best[m[1]] = { no: m[2] ? +m[2] : 1, file: n };
 }
 if (!Object.keys(best).length) fail(dir + ' に、名前が テストケース-<工程>.md の形の md が 1 つもない');
+// 表の 1 行を列に分ける。セルの中の「\\|」は列の区切りに数えない(md の雛形は、セルの中の「|」を「\\|」と書く)
+const cols = l => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(c => c.trim());
 const tableRows = (lines, from) => { let i = from; while (i < lines.length && !(/^\|/.test(lines[i]) && /^\|\s*-/.test(lines[i + 1] || ''))) i++; let n = 0; i += 2; while (i < lines.length && /^\|/.test(lines[i])) { n++; i++; } return n; };
 for (const st of STAGES) {
   const want = best[st], got = summary.stages[st];
@@ -63,7 +65,7 @@ for (const st of STAGES) {
   if (cov !== got.coverage) problems.push('件数: ' + st + ' の網羅の行は md ' + cov + ' 件、HTML ' + got.coverage + ' 件');
   const covEnd = covAt < 0 ? -1 : lines.findIndex((l, k) => k > covAt && /^## /.test(l));
   const covLines = covAt < 0 ? [] : lines.slice(covAt, covEnd < 0 ? lines.length : covEnd);
-  const moves = covLines.filter(l => /^\|/.test(l) && (l.split('|')[2] || '').trim() === '移るところ').length;
+  const moves = covLines.filter(l => /^\|/.test(l) && (cols(l)[1] || '') === '移るところ').length;
   const movesHtml = (html.match(new RegExp('<section class="view" id="moves-' + st + '"[\\s\\S]*?(?=<section class="view"|<script id="summary")')) || [''])[0].split('<tr class="move">').length - 1;
   // サイドバーの件数が、md の行の数と同じか
   const side = (html.match(new RegExp('<nav class="side" data-side="' + st + '"[\\s\\S]*?</nav>')) || [''])[0];
@@ -71,7 +73,7 @@ for (const st of STAGES) {
   const secRows = name => { const at = lines.findIndex(l => l.trim() === '## ' + name); if (at < 0) return 0; const end = lines.findIndex((l, k) => k > at && /^## /.test(l)); return tableRows(lines.slice(0, end < 0 ? lines.length : end), at); };
   const traceAt = lines.findIndex(l => l.trim() === '## 仕様のトレーサビリティ');
   const traceEnd = traceAt < 0 ? -1 : lines.findIndex((l, k) => k > traceAt && /^## /.test(l));
-  const rules = traceAt < 0 ? 0 : lines.slice(traceAt, traceEnd < 0 ? lines.length : traceEnd).filter(l => /^\|/.test(l) && (l.split('|')[3] || '').trim() === '決まりを挙げた').length;
+  const rules = traceAt < 0 ? 0 : lines.slice(traceAt, traceEnd < 0 ? lines.length : traceEnd).filter(l => /^\|/.test(l) && (cols(l)[2] || '') === '決まりを挙げた').length;
   const stageFindings = store.findings.filter(x => x.impacts && x.impacts[st]).length;
   for (const [v, label, want] of [['cases', 'テストケース', cases], ['tmp', '仮に決めた点', secRows('仮に決めた点')], ['gaps', '足りない箇所', secRows('足りない箇所')], ['trace', '決まり', rules], ['findings-' + st, 'この工程の指摘', stageFindings]].concat(moves ? [['moves', '移るところ', moves]] : [])) {
     if (sideN(v) !== want) problems.push('件数: ' + st + ' のサイドバーの' + label + 'は ' + sideN(v) + ' 件で、md の ' + want + ' 件でない');
