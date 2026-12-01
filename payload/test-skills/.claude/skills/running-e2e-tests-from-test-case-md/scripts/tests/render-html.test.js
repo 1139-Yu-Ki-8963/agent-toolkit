@@ -125,6 +125,69 @@ for (const [name, set] of Object.entries(sets)) {
   });
 }
 
+// 節「見出しの分け方」のテストは、見本の md によらず、テスト用の md(worst-case-fixtures.js の one)を使う
+const headsDir = name => {
+  const d = path.join(root, name);
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(sets.one.dir, 'テストケース-単体.md'), path.join(d, 'テストケース-単体.md'));
+  return d;
+};
+const hd = headsDir('heads');
+assert.strictEqual(run(RENDER, hd, '--findings', sets.one.jsons[0]).status, 0);
+
+test('節「見出しの分け方」を持つ md のサイドバーは、網羅表の組の、仕様のトレーサビリティとテスト観点表の間に、見出しの分け方を表の行の数で持つ', () => {
+  const nav = html(hd).match(/<nav class="side" data-side="単体"[\s\S]*?<\/nav>/)[0];
+  const at = ['網羅表', '仕様のトレーサビリティ', '見出しの分け方', 'テスト観点表', 'テストベースへの指摘'].map(x => nav.indexOf(x));
+  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), JSON.stringify(at));
+  assert.ok(nav.includes('href="#heads-単体" data-v="heads" data-n="3"'), '行の数 3');
+});
+
+test('節「見出しの分け方」の画面は id が heads-<工程>で、範囲と参照の件数を頭に出し、分け方を見分けられ、指摘の番号は指摘へのリンクになる', () => {
+  const h = html(hd);
+  const sum = JSON.parse(h.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  assert.ok(sum.stages['単体'].pages.includes('heads-単体'), JSON.stringify(sum.stages['単体'].pages));
+  assert.ok(/var PAGE=\/\^\([^)]*\|heads\|/.test(h), 'PAGE の正規表現が heads を持つ');
+  const part = h.split('id="heads-単体"')[1].split('<section class="view"')[0];
+  assert.ok(part.includes('見出し 3 個のうち、範囲 2 個、参照 1 個'), '頭の件数');
+  assert.strictEqual(part.split('<span class="hk hk-range">範囲</span>').length - 1, 2);
+  assert.strictEqual(part.split('<span class="hk hk-ref">参照</span>').length - 1, 1);
+  assert.ok(part.includes('<a href="#指摘-1">指摘-1</a>'), '指摘へのリンク');
+  assert.ok(part.includes('年齢 | 生年月日'), 'セルの中の「\\|」は「|」として出す');
+  assert.ok(part.includes('<td rowspan="3"><span class="path"'), 'ファイルごとにまとめる');
+  const many = html(sets['many-heads'].dir).split('id="heads-単体"')[1].split('<section class="view"')[0];
+  assert.ok(many.includes('見出しの分け方の表は 150 行。先頭の 40 行を出している'), '行が多いときは畳む');
+  assert.strictEqual((many.match(/<td rowspan="50">/g) || []).length, 3, '入り混じったファイルを、ファイルごとにまとめる');
+});
+
+test('check-html.js は、見出しの分け方のサイドバーの件数と、範囲と参照の行の数の食い違いを見つける', () => {
+  const d = headsDir('heads-mismatch');
+  fs.copyFileSync(path.join(hd, 'テスト仕様書.html'), path.join(d, 'テスト仕様書.html'));
+  const p = path.join(d, 'テスト仕様書.html');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('data-v="heads" data-n="3"', 'data-v="heads" data-n="99"').replace('<span class="hk hk-ref">', '<span class="hk hk-range">'));
+  const c = run(CHECK, d);
+  if (c.status === 3) return;
+  assert.strictEqual(c.status, 1, c.stdout + c.stderr);
+  assert.ok(c.stdout.includes('件数: 単体 のサイドバーの見出しの分け方は 99 件で、md の 3 件でない'), c.stdout);
+  assert.ok(c.stdout.includes('件数: 単体 の見出しの分け方の範囲は md 2 行、画面 3 行'), c.stdout);
+  assert.ok(c.stdout.includes('件数: 単体 の見出しの分け方の参照は md 1 行、画面 0 行'), c.stdout);
+});
+
+test('節「見出しの分け方」を持たない前の形の md も HTML にでき、その画面とサイドバーの項目を出さない', () => {
+  const d = headsDir('heads-old');
+  const mp = path.join(d, 'テストケース-単体.md');
+  const md = fs.readFileSync(mp, 'utf8');
+  const old = md.replace(/\n## 見出しの分け方\n[\s\S]*$/, '\n');
+  assert.notStrictEqual(old, md);
+  fs.writeFileSync(mp, old);
+  const r = run(RENDER, d, '--findings', sets.one.jsons[0]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  const h = html(d);
+  assert.ok(!h.includes('id="heads-単体"') && !h.includes('data-v="heads"'));
+  const c = run(CHECK, d);
+  if (c.status === 3) return;
+  assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+});
+
 test('高さが 20,000px を超える画面は、終了コード 1 で「高さ:」を出し、先頭の 1 画面だけを撮る', () => {
   const d = path.join(root, 'too-tall');
   fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });

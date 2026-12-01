@@ -19,6 +19,8 @@ const HEADS = {
   '仕様のトレーサビリティ': ['行', '原文', '扱い', '決まり', '挙げた人', 'テストケース', '期待結果の導き方か理由'],
   'テスト技法の選定': ['テスト条件', '境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'],
   '仮に決めた点': ['番号', 'テストベースのどこが読めなかったか', '仮に決めた中身', '確かめる相手', '指摘の番号'],
+  // 節「読んだ範囲」の直後に置く節。前の形の md は持たないので、REQUIRED に入れない
+  '見出しの分け方': ['テストベースのファイル', '見出し', '分け方', '決め手になった文', '指摘の番号'],
 };
 const REQUIRED = ['網羅', '仮に決めた点'];
 const STAGES = ['単体', '結合', '総合'];
@@ -153,7 +155,7 @@ function parseMd(file) {
   return {
     stage, file: path.basename(file), base: meta['テストベース'] || '', range: meta['確かめる範囲'] || '', env: meta['テスト環境'] || '', cases,
     state: table('今回の状態'), coverage: table('網羅'), trace, techs: table('テスト技法の選定'),
-    tmp: table('仮に決めた点'), missing: otherTables('足りない箇所')[0], outScope: otherTables('テストしない範囲')[0], read: otherTables('読んだ範囲'),
+    tmp: table('仮に決めた点'), heads: table('見出しの分け方'), missing: otherTables('足りない箇所')[0], outScope: otherTables('テストしない範囲')[0], read: otherTables('読んだ範囲'),
   };
 }
 
@@ -406,6 +408,32 @@ ${tmpHtml}
   const candT = doc.read[1];
   const cands = candT ? { head: ['候補', '書かれている所', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
 
+  // ---------- 見出しの分け方 ----------
+  // doc.heads が null のときは、節「見出しの分け方」を持たない前の形の md で、画面もサイドバーの項目も出さない
+  const heads = doc.heads;
+  const headsPage = (() => {
+    if (!heads) return '';
+    const kindN = (rs, k) => rs.filter(r => r[2] === k).length;
+    const withF = heads.filter(r => r[4] && r[4] !== 'なし').length;
+    const top = '<div class="kpis">' + kpi('見出し', heads.length, 'テストベースのファイル ' + new Set(heads.map(r => r[0])).size + ' 本')
+      + kpi('範囲', kindN(heads, '範囲'), '分け方が範囲の見出し') + kpi('参照', kindN(heads, '参照'), '分け方が参照の見出し')
+      + kpi('指摘のある見出し', withF, '指摘の番号を持つ見出し', withF > 0) + '</div>';
+    const lead = '見出し ' + heads.length + ' 個のうち、範囲 ' + kindN(heads, '範囲') + ' 個、参照 ' + kindN(heads, '参照') + ' 個。テストベースのファイルごとにまとめ、見出しごとの分け方と、決め手になった文を出す。';
+    if (!heads.length) return page('heads', '見出しの分け方', lead, top + '<p class="sub">見出しの行はない</p>');
+    // ファイルごとに、初めて出た順にまとめる
+    const files = [];
+    const byFile = {};
+    heads.forEach(r => { if (!byFile[r[0]]) { byFile[r[0]] = []; files.push(r[0]); } byFile[r[0]].push(r); });
+    const kindCell = k => '<td class="nw"><span class="hk hk-' + (k === '範囲' ? 'range' : k === '参照' ? 'ref' : 'other') + '">' + esc(k) + '</span></td>';
+    const sumTable = '<h3>ファイルごとの件数</h3>' + foldTable(files.length, 'ファイルごとの件数の表', '<div class="scroll"><table class="mx"><thead><tr><th>テストベースのファイル</th><th>見出し</th><th>範囲</th><th>参照</th></tr></thead><tbody>'
+      + files.map(f => '<tr><td>' + pathHtml(f) + '</td><td class="num-r">' + byFile[f].length + '</td><td class="num-r">' + kindN(byFile[f], '範囲') + '</td><td class="num-r">' + kindN(byFile[f], '参照') + '</td></tr>').join('') + '</tbody></table></div>');
+    const rows = files.map(f => byFile[f].map((r, j) => '<tr>' + (j === 0 ? '<td rowspan="' + byFile[f].length + '">' + pathHtml(f) + '<div class="sub">範囲 ' + kindN(byFile[f], '範囲') + '・参照 ' + kindN(byFile[f], '参照') + '</div></td>' : '')
+      + '<td>' + esc(r[1]) + '</td>' + kindCell(r[2]) + '<td>' + R(r[3]) + '</td><td>' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td></tr>').join('')).join('');
+    const table = '<h3>見出しごとの分け方</h3><p class="small">緑の「範囲」と黄色の「参照」で分け方を見分ける。指摘の番号を押すと、その指摘を開く。</p>'
+      + foldTable(heads.length, '見出しの分け方の表', '<div class="scroll"><table class="mx wide" style="table-layout:fixed"><thead><tr><th style="width:22%">テストベースのファイル</th><th style="width:24%">見出し</th><th style="width:7em">分け方</th><th>決め手になった文</th><th style="width:9.5em">指摘の番号</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
+    return page('heads', '見出しの分け方', lead, top + sumTable + table);
+  })();
+
   const movesPage = moveRows.length ? page('moves', '業務の流れと移るところ', movesSub, movesHtml) : '';
   const tracePage = page('trace', '仕様のトレーサビリティ', !doc.trace ? 'この md は節「仕様のトレーサビリティ」を持たない(古い形の md)。' : 'テストベースの全 ' + lineCount + ' 行を、決まりの行(1 行ずつ)と、扱いが同じで続く行をまとめた範囲の行で覆う(' + (specText || '—') + ')。決まりは 2 人の突き合わせ役が挙げる。', traceHtml);
   const matrixPage = page('matrix', 'テスト観点表', '32 マス(品質特性 8 × 領域 4)のうち、この工程で見るのは ' + seen + ' マス(' + rowsText + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (32 - seen) + '。',
@@ -420,13 +448,13 @@ ${tmpHtml}
     + '<div><dt>回</dt><dd>' + esc(st['回'] || '—') + '</dd></div><div><dt>指摘を更新した工程</dt><dd>' + esc(STAGES.filter(s => store.updated[s]).map(s => s + '(' + store.updated[s] + ')').join('、') || 'なし') + '</dd></div>'
     + '<div><dt>テストベース(この工程の md は ' + baseCount(doc.base) + ' ファイル。全工程で ' + bases.length + ' ファイル)</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></dd></div></dl>');
 
-  const pages = [statePage, casesPage, tmpPage, gapsPage, movesPage, tracePage, matrixPage, techPage, outPage, recordPage].join('\n');
-  const pageIds = ['state', 'cases', 'tmp', 'gaps'].concat(moveRows.length ? ['moves'] : [], ['trace', 'matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);
-  const counts = { cases: doc.cases.length, tmp: tmpRows.length, gaps: gapRows.length, moves: moveRows.length, trace: trace.filter(r => r[2] === '決まりを挙げた').length, matrix: seen, tech: usedTechs.length, out: outCount, findings: stageFindings.length };
+  const pages = [statePage, casesPage, tmpPage, gapsPage, movesPage, tracePage, headsPage, matrixPage, techPage, outPage, recordPage].join('\n');
+  const pageIds = ['state', 'cases', 'tmp', 'gaps'].concat(moveRows.length ? ['moves'] : [], ['trace'], heads ? ['heads'] : [], ['matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);
+  const counts = { cases: doc.cases.length, tmp: tmpRows.length, gaps: gapRows.length, moves: moveRows.length, trace: trace.filter(r => r[2] === '決まりを挙げた').length, heads: heads ? heads.length : 0, matrix: seen, tech: usedTechs.length, out: outCount, findings: stageFindings.length };
   const asks = {};
   stageFindings.forEach(x => { asks[x.ask] = (asks[x.ask] || 0) + 1; });
   const sub = !doc.state ? '回の記録なし(古い形の md)' : first ? '1 回目' : (st['回'] || '') + '(前の回から 指摘 ' + ((d => (d > 0 ? '+' : '') + d)(list('増えた指摘').length - list('消えた指摘').length)) + ' 件)';
-  return { pages, ids: pageIds, counts, asks, sub, hasMoves: moveRows.length > 0 };
+  return { pages, ids: pageIds, counts, asks, sub, hasMoves: moveRows.length > 0, hasHeads: !!heads };
 }
 
 
@@ -606,6 +634,7 @@ details.tfile{background:var(--card);border:1px solid var(--line);border-radius:
 @media (max-width:760px){.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}}
 details.fgroup{border-top:1px solid var(--line)}details.fgroup>summary{padding:8px 14px;cursor:pointer;color:var(--accent);font-size:14px;background:var(--head)}
 .empty{padding:24px;text-align:center}
+.hk{font-size:12px;font-weight:500;border-radius:4px;padding:1px 8px}.hk-range{background:var(--ok-bg);color:var(--ok)}.hk-ref{background:var(--warn-bg);color:var(--warn)}.hk-other{background:var(--head);color:var(--muted)}
 @media (max-width:760px){.grid21{grid-template-columns:1fr}.topnav{flex-direction:column}.topnav nav{flex-wrap:nowrap}.topnav a,.topnav span.none{flex:1 1 auto;text-align:center;padding:6px 8px;font-size:13px}h1{font-size:24px}}`;
 
 function renderPage(docs, store, dir) {
@@ -622,7 +651,7 @@ function renderPage(docs, store, dir) {
       + '<div class="stitle">テスト仕様書</div><div class="ssub">' + esc(parts[i].sub) + '・テストベース ' + bases.length + ' ファイル</div><div class="swrow">' + stageSw + '</div>'
       + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"><span>今回の状態</span></a>'
       + '<div class="grp">テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件') + item(S, 'tmp', '仮に決めた点', c.tmp, '件') + item(S, 'gaps', '足りない箇所', c.gaps, '件')
-      + '<div class="grp">網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法') + item(S, 'out', 'テストしない範囲', c.out, '件')
+      + '<div class="grp">網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, '見出し') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法') + item(S, 'out', 'テストしない範囲', c.out, '件')
       + '<div class="grp">テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"><span>この工程の指摘</span><span class="cnt">' + c.findings + ' 件</span></a>'
       + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + ' 件</span></a>').join('')
       + '<a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a>'
@@ -648,7 +677,7 @@ ${renderGuide()}
 <script id="data" type="application/json">${data}</script>
 <script>
 var STAGES=${JSON.stringify(stagesWithMd)};var ASKS=${JSON.stringify(askList).replace(/</g, '\\u003c')};var cur={stage:STAGES[0]||null,v:'state'};
-var PAGE=/^(state|cases|tmp|gaps|moves|trace|matrix|tech|out|record)-(.+)$/;
+var PAGE=/^(state|cases|tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
 function has(s){return STAGES.indexOf(s)>=0;}
 function show(){
  var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m;

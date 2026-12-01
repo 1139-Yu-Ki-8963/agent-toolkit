@@ -10,7 +10,18 @@ const LONG_PATH = i => 'docs/specifications/northwind-industries-holdings/member
 const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、bartholomew.fitzgerald@northwind-industries-holdings.example.com を入れて登録のボタンを押す';
 const TECH6 = ['境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'];
 
-function md({ stage, bases, cases, worst, lines = 2, ruleEvery = 0, covRows = 0, techRows = 0, moves = 0 }) {
+// 節「見出しの分け方」の行。見出しを、ファイルを順に回して配る(md の中ではファイルが入り混じる)。
+// 3 行に 1 行を参照とし、決め手の文はセルの中の「\|」を持つ
+function headRows(bases, n, worst) {
+  return Array.from({ length: n }, (_, k) => {
+    const ref = k % 3 === 2;
+    const head = (k + 1) + '. ' + (worst ? 'Benachrichtigungseinstellungen und Datenschutzrichtlinien の入力画面の項目「メールアドレス」と「Paramètres de confidentialité et de sécurité」' : '会員登録の入力画面');
+    const why = ref ? '対象の名前も、リンクのつながりもない' : (worst ? '「会員登録の入力画面の項目「年齢 \\| 生年月日」は、bartholomew.fitzgerald@northwind-industries-holdings.example.com の会員だけが入れる」(本文に対象の名前がある)' : '「会員登録の入力画面の項目「年齢 \\| 生年月日」は…」(本文に対象の名前がある)');
+    return '| ' + [bases[k % bases.length], head, ref ? '参照' : '範囲', why, ref ? (worst ? '指摘-1、指摘-2' : '指摘-1') : 'なし'].join(' | ') + ' |';
+  });
+}
+
+function md({ stage, bases, cases, worst, lines = 2, ruleEvery = 0, covRows = 0, techRows = 0, moves = 0, heads }) {
   const tc = n => 'TC-' + String(n).padStart(3, '0');
   const rows = [];
   for (let i = 1; i <= cases; i++) {
@@ -120,6 +131,12 @@ ${bases.map(b => '| ' + b + ' | ' + lines + ' | 1〜' + lines + ' 行 |').join('
 |---|---|---|---|
 | 候補-1 入力画面 | ${bases[0]}、節 1、1〜2 行 | 決まりまで書かれている | テストケースにした |
 | 候補-2 ${worst ? 'Benachrichtigungseinstellungen' : '登録 API'} | ${bases[bases.length - 1]}、節 2、1〜2 行 | 名前だけ | 読んだが、テストケースにしていない |
+
+## 見出しの分け方
+
+| テストベースのファイル | 見出し | 分け方 | 決め手になった文 | 指摘の番号 |
+|---|---|---|---|---|
+${headRows(bases, heads == null ? Math.max(3, bases.length) : heads, worst).join('\n')}
 `;
 }
 
@@ -155,6 +172,8 @@ const SETS = {
   'many-asks': { stages: [['単体', 6]], findings: 150, bases: 1, askKinds: 100 },
   // 業務の流れ 3 本の中の、移るところ 300 か所(長い名前を含む)
   'many-moves': { stages: [['結合', 30]], findings: 3, bases: 3, worst: true, moves: 300 },
+  // 節「見出しの分け方」の行が 150 行(長いパスのファイル 3 本に入り混じる、長い見出し、決め手の文の「\|」)
+  'many-heads': { stages: [['単体', 6]], findings: 3, bases: 3, worst: true, heads: 150 },
 };
 
 function write(root) {
@@ -163,7 +182,7 @@ function write(root) {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const bases = Array.from({ length: set.bases }, (_, i) => set.worst ? LONG_PATH(i) : 'docs/会員登録の仕様' + (i ? '-' + i : '') + '.md');
-    for (const [stage, cases] of set.stages) fs.writeFileSync(path.join(dir, 'テストケース-' + stage + '.md'), md({ stage, bases, cases, worst: set.worst, lines: set.lines, ruleEvery: set.ruleEvery, covRows: set.covRows, techRows: set.techRows, moves: set.moves }));
+    for (const [stage, cases] of set.stages) fs.writeFileSync(path.join(dir, 'テストケース-' + stage + '.md'), md({ stage, bases, cases, worst: set.worst, lines: set.lines, ruleEvery: set.ruleEvery, covRows: set.covRows, techRows: set.techRows, moves: set.moves, heads: set.heads }));
     const stages = set.stages.length ? set.stages.map(s => s[0]) : ['単体'];
     const jsons = stages.map((stage, k) => { const p = path.join(dir, '指摘-' + stage + '.json'); fs.writeFileSync(p, JSON.stringify(findings({ stage, bases, n: set.findings, worst: set.worst, startSame: k ? set.findings : 0, askKinds: set.askKinds }))); return p; });
     SETS[name].dir = dir; SETS[name].jsons = jsons;

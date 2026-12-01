@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // render-html.js が書いた「テスト仕様書.html」を確かめる。
-// 1. md と HTML の件数が同じか(工程ごとのテストケース、網羅の行、移るところ、指摘の件数、サイドバーの件数)
+// 1. md と HTML の件数が同じか(工程ごとのテストケース、網羅の行、移るところ、見出しの分け方の範囲と参照、指摘の件数、サイドバーの件数)
 // 2. ページの中のリンク(#...)の先が、すべてあるか
 // 3. 幅 375px と 1280px で、どの画面も、開いたときのままの高さが 20,000px を超えないか
 // 4. 幅 375px と 1280px で、どの画面(サイドバーの工程ごとの項目、工程ごとと全工程の指摘、読み方)も、
@@ -75,8 +75,24 @@ for (const st of STAGES) {
   const traceEnd = traceAt < 0 ? -1 : lines.findIndex((l, k) => k > traceAt && /^## /.test(l));
   const rules = traceAt < 0 ? 0 : lines.slice(traceAt, traceEnd < 0 ? lines.length : traceEnd).filter(l => /^\|/.test(l) && (cols(l)[2] || '') === '決まりを挙げた').length;
   const stageFindings = store.findings.filter(x => x.impacts && x.impacts[st]).length;
-  for (const [v, label, want] of [['cases', 'テストケース', cases], ['tmp', '仮に決めた点', secRows('仮に決めた点')], ['gaps', '足りない箇所', secRows('足りない箇所')], ['trace', '決まり', rules], ['findings-' + st, 'この工程の指摘', stageFindings]].concat(moves ? [['moves', '移るところ', moves]] : [])) {
+  // 節「見出しの分け方」は、前の形の md にはない。ないときは、サイドバーの項目もないことを確かめる
+  const headsAt = lines.findIndex(l => l.trim() === '## 見出しの分け方');
+  for (const [v, label, want] of [['cases', 'テストケース', cases], ['tmp', '仮に決めた点', secRows('仮に決めた点')], ['gaps', '足りない箇所', secRows('足りない箇所')], ['trace', '決まり', rules], ['findings-' + st, 'この工程の指摘', stageFindings]].concat(moves ? [['moves', '移るところ', moves]] : [], headsAt >= 0 ? [['heads', '見出しの分け方', secRows('見出しの分け方')]] : [])) {
     if (sideN(v) !== want) problems.push('件数: ' + st + ' のサイドバーの' + label + 'は ' + sideN(v) + ' 件で、md の ' + want + ' 件でない');
+  }
+  if (headsAt < 0 && sideN('heads') !== null) problems.push('件数: ' + st + ' の md は節「見出しの分け方」を持たないが、サイドバーは見出しの分け方の項目を持つ');
+  if (headsAt >= 0) {
+    // 分け方の列(3 列目)の範囲と参照の行の数が、md と画面で同じか
+    const end = lines.findIndex((l, k) => k > headsAt && /^## /.test(l));
+    const sec = lines.slice(headsAt, end < 0 ? lines.length : end);
+    const t = sec.findIndex((l, k) => /^\|/.test(l) && /^\|\s*-/.test(sec[k + 1] || ''));
+    const rows = [];
+    for (let k = t < 0 ? sec.length : t + 2; k < sec.length && /^\|/.test(sec[k]); k++) rows.push(cols(sec[k]));
+    const page = (html.match(new RegExp('<section class="view" id="heads-' + st + '"[\\s\\S]*?(?=<section class="view"|<script id="summary")')) || [''])[0];
+    for (const [k, cls] of [['範囲', 'range'], ['参照', 'ref']]) {
+      const mdN = rows.filter(r => r[2] === k).length, htmlN = page.split('<span class="hk hk-' + cls + '">').length - 1;
+      if (mdN !== htmlN) problems.push('件数: ' + st + ' の見出しの分け方の' + k + 'は md ' + mdN + ' 行、画面 ' + htmlN + ' 行');
+    }
   }
   if (moves !== movesHtml) problems.push('件数: ' + st + ' の移るところは md ' + moves + ' 行、網羅表の画面 ' + movesHtml + ' 行');
   const cards = (html.match(new RegExp('<details id="' + st + '-tc-[^"]+" class="card"', 'g')) || []).length;
