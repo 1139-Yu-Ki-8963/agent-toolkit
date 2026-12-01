@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// test-case-md.js を、一時フォルダに置いた見本の md で流し、終了コードと書いた中身を確かめる。
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const script = path.join(__dirname, '..', 'test-case-md.js');
+const base = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-case-md-'));
+let failed = 0;
+
+function check(name, ok) {
+  process.stdout.write((ok ? '成功: ' : '失敗: ') + name + '\n');
+  if (!ok) failed += 1;
+}
+
+const run = args => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+
+const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、未実施) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |';
+const SEP = '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
+const ROW1 = '| TC-001 | 送る | 観点 | 送ると受け付ける | 同値分割法 | 画面(仮-1)が開いている | なし | 1. 「名前」に「a\\|b」を入れる。 | 2. 出る。 | | | | | |';
+const ROW2 = '|  TC-002  | 会員 | 観点 | 会員として受け付ける | 同値分割法 | 会員が 1 人いる | 会員を用意する(仮-3)。 | 1. 送る。 | 1. 出る。 | | | | | |';
+const TAIL = [
+  '',
+  '## 網羅',
+  '',
+  '| 確かめるべきもの | 種類 | テストケース | 網羅 | 確かめていない理由 |',
+  '|---|---|---|---|---|',
+  '| 送る | 仕様の決まり | TC-001 | ○ | |',
+  '',
+  '## 仮に決めた点',
+  '',
+  '| 番号 | テストベースのどこが読めなかったか | 仮に決めた中身 | 確かめる相手 | 指摘の番号 |',
+  '|---|---|---|---|---|',
+  '| 仮-3 | 節 2 | 役割で呼ぶ | テストを行う人 | なし |',
+  '',
+  '## テストしない範囲',
+  '',
+  '| 範囲の外と決めたもの | 理由 |',
+  '|---|---|',
+  '| 受け入れテスト | 範囲の外 |',
+  '',
+];
+const TOP = ['# 総合のテストケース', '', '- テストベース: docs/仕様.md', '- テスト環境:', '', HEAD, SEP];
+const SAMPLE = [...TOP, ROW1, ROW2, ...TAIL].join('\n');
+
+let n = 0;
+function sample(text) {
+  const file = path.join(base, 'md-' + (++n) + '.md');
+  fs.writeFileSync(file, text === undefined ? SAMPLE : text);
+  return file;
+}
+const work = () => path.join(base, 'work-' + (++n));
+
+function result(ids, values) {
+  const file = path.join(base, 'result-' + (++n) + '.json');
+  const r = {};
+  ids.forEach(id => { r[id] = values || ['未実施', 'テストデータがない', '2026-12-01', 'AI(Playwright)', 'なし']; });
+  fs.writeFileSync(file, JSON.stringify({ 'テスト環境': 'http://localhost:3000/、chromium', '結果': r }));
+  return file;
+}
+
+// 差し替えた範囲(結果の 5 列のセルと「- テスト環境:」の行の値)の外が、1 バイトも変わらないか
+function onlyResultsChanged(before, after) {
+  const strip = t => t
+    .replace(/^- テスト環境:.*$/m, '- テスト環境:')
+    .split(/(\r?\n)/)
+    .map(l => /^\s*\|\s*TC-/.test(l) ? l.replace(/^((?:[^|\\]|\\.)*\|(?:(?:[^|\\]|\\.)*\|){9})(?:.*)\|(\s*)$/, '$1<結果>|$2').replace(/^((?:[^|\\]|\\.)*\|(?:(?:[^|\\]|\\.)*\|){9})(?:[^|].*)$/, '$1<結果>') : l)
+    .join('');
+  return strip(before) === strip(after);
+}
+
+try {
+  check('引数がないときは終了コードが 2', run([]).status === 2);
+
+  // extract
+  const md = sample();
+  const w = work();
+  const ex = run(['extract', md, w]);
+  const jsonl = fs.readFileSync(path.join(w, '仕分けの材料.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  check('extract は終了コード 0 で、行の数を出す', ex.status === 0 && ex.stdout.includes('行の数: 2'));
+  check('extract は、行ごとに ID と 4 列を書き、`\\|` を縦棒に戻す', jsonl.length === 2 && jsonl[0].ID === 'TC-001' && jsonl[0]['手順'] === '1. 「名前」に「a|b」を入れる。' && jsonl[1].ID === 'TC-002' && jsonl[1]['準備'] === '会員を用意する(仮-3)。');
+  const tentative = fs.readFileSync(path.join(w, '仮に決めた点.md'), 'utf8');
+  check('extract は、節「仮に決めた点」だけを書く', tentative.startsWith('## 仮に決めた点') && tentative.includes('仮-3') && !tentative.includes('テストしない範囲'));
+  check('extract は、md の SHA-256 を書く', /^[0-9a-f]{64}\n$/.test(fs.readFileSync(path.join(w, '元の md の SHA-256.txt'), 'utf8')));
+
+  // excerpt
+  const idFile = path.join(base, 'ids.txt');
+  fs.writeFileSync(idFile, 'TC-002\n');
+  const exFile = path.join(w, '抜粋.md');
+  const exr = run(['excerpt', md, exFile, idFile]);
+  const exText = fs.readFileSync(exFile, 'utf8');
+  check('excerpt は、ID のファイルの行と節「仮に決めた点」だけを書く', exr.status === 0 && exText.includes('TC-002') && !exText.includes('TC-001') && exText.includes('## 仮に決めた点') && exText.startsWith(HEAD));
+  fs.writeFileSync(idFile, 'TC-009\n');
+  check('excerpt は、md にない ID で終了コード 1', run(['excerpt', md, exFile, idFile]).status === 1);
+
+  // check
+  check('check は、変わっていない md で終了コード 0', run(['check', md, w]).status === 0);
+
+  // write
+  const res = result(['TC-001', 'TC-002']);
+  fs.writeFileSync(res, JSON.stringify({ 'テスト環境': 'http://localhost:3000/、chromium', '結果': {
+    'TC-001': ['合格', '期待結果のとおり。ボタンは「送る|送信」', '2026-12-01', 'AI(Playwright)', 'e2e-results/x/report/index.html'],
+    'TC-002': ['未実施', 'テストデータがない', '2026-12-01', 'AI(Playwright)', 'なし'],
+  } }));
+  const before = fs.readFileSync(md, 'utf8');
+  const wr = run(['write', md, res, w]);
+  const after = fs.readFileSync(md, 'utf8');
+  check('write は終了コード 0 で、件数を出す', wr.status === 0 && wr.stdout.includes('件数: 合格 1 件、不合格 0 件、未実施 1 件'));
+  check('write は「- テスト環境:」の行を差し替える', after.split('\n')[3] === '- テスト環境: http://localhost:3000/、chromium');
+  check('write は、値の中の縦棒を `\\|` にする', after.includes('「送る\\|送信」'));
+  check('write は、結果の 5 列と「- テスト環境:」の行の値のほかを 1 バイトも変えない', onlyResultsChanged(before, after) && after.split('\n')[8].startsWith('|  TC-002  | 会員 |'));
+  check('write のあとの check は、書いた md を変わっていないとする', run(['check', md, w]).status === 0);
+
+  // extract のあとで md が変わったとき
+  fs.appendFileSync(md, '追記\n');
+  check('check は、extract のあとで変わった md で終了コード 1', run(['check', md, w]).status === 1);
+  const changed = fs.readFileSync(md, 'utf8');
+  check('write は、extract のあとで変わった md で終了コード 1 にし、md を変えない', run(['write', md, res, w]).status === 1 && fs.readFileSync(md, 'utf8') === changed);
+
+  // 改行の混ざり、行の頭の空白、行の末尾の空白、末尾の縦棒がない行、表が md の末尾で終わる場合
+  const odd = TOP.join('\r\n') + '\r\n'
+    + '  ' + ROW1 + '   \n'
+    + ROW2.replace(/ \| \| \| \| \| \|$/, ' | | | | | x') + '\r\n'
+    + TAIL.join('\n').replace(/\n$/, '') ;
+  const oddMd = sample(odd);
+  const ow = work();
+  check('extract は、改行の混ざった md と末尾の縦棒がない行を読む', run(['extract', oddMd, ow]).status === 0);
+  const owr = run(['write', oddMd, result(['TC-001', 'TC-002']), ow]);
+  const oddAfter = fs.readFileSync(oddMd, 'utf8');
+  check('write は、改行の種類を行ごとに残す', owr.status === 0 && oddAfter.split('\r\n').length === odd.split('\r\n').length && oddAfter.split('\n').length === odd.split('\n').length);
+  check('write は、行の頭の空白と行の末尾の空白を残す', oddAfter.includes('\n  | TC-001 |') && /\|   \n/.test(oddAfter));
+  check('write は、末尾の縦棒がない行の最後のセルも差し替える', /TC-002 .*\| なし \r\n/.test(oddAfter) && !oddAfter.includes('| x\r\n'));
+  const endMd = sample([...TOP, ROW1].join('\n'));
+  check('extract は、節「網羅」がなく表が md の末尾で終わる md で終了コード 1', run(['extract', endMd, work()]).status === 1);
+
+  // 誤った結果の JSON
+  const md2 = sample();
+  const w2 = work();
+  run(['extract', md2, w2]);
+  check('write は、ID が欠けた結果で終了コード 1 にし、md を変えない', run(['write', md2, result(['TC-001']), w2]).status === 1 && fs.readFileSync(md2, 'utf8') === SAMPLE);
+  check('write は、文字列でない値で終了コード 1', run(['write', md2, result(['TC-001', 'TC-002'], ['合格', null, '2026-12-01', 'AI(Playwright)', 'なし']), w2]).status === 1);
+  check('write は、合格、不合格、未実施のどれでもない結果で終了コード 1', run(['write', md2, result(['TC-001', 'TC-002'], ['OK', 'a', 'b', 'c', 'd']), w2]).status === 1);
+
+  // 形が違う md
+  check('extract は、14 列の見出しの行がない md で終了コード 1', run(['extract', sample(SAMPLE.replace('| 期待結果 |', '| 期待 |')), work()]).status === 1);
+  check('extract は、節「網羅」の表がない md で終了コード 1', run(['extract', sample(SAMPLE.replace('## 網羅', '## 網羅しない')), work()]).status === 1);
+  check('extract は、ID が 2 行ある md で終了コード 1', run(['extract', sample(SAMPLE.replace('|  TC-002  |', '| TC-001 |')), work()]).status === 1);
+
+  // 大きい md: 2 万行の表を扱える
+  const big = [TOP.join('\n')];
+  for (let i = 1; i <= 20000; i++) big.push('| TC-' + i + ' | 対象 | 観点 | 確かめる | 技法 | 前提 | なし | 1. 押す。' + 'あ'.repeat(20) + ' | 1. 出る。 | | | | | |');
+  const bigMd = sample(big.join('\n') + '\n' + TAIL.join('\n'));
+  const bw = work();
+  const t0 = Date.now();
+  const bigRun = run(['extract', bigMd, bw]);
+  const ids = Array.from({ length: 20000 }, (_, i) => 'TC-' + (i + 1));
+  const bigWrite = run(['write', bigMd, result(ids), bw]);
+  check('extract と write は、2 万行の md を 20 秒以内に扱う', bigRun.status === 0 && bigRun.stdout.includes('行の数: 20000') && bigWrite.status === 0 && bigWrite.stdout.includes('未実施 20000 件') && Date.now() - t0 < 20000);
+} finally {
+  fs.rmSync(base, { recursive: true, force: true });
+}
+
+process.exit(failed === 0 ? 0 : 1);
