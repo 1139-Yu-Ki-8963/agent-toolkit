@@ -567,3 +567,11 @@ test-skills の 10 本の skill を、ウォーターフォールの 9 つの工
 |---|---|---|---|
 | ~/Projects/test-skills/スキルの一覧.html(file) | 承認済み | ユーザーの指示(2026-12-01「これで公開までして」と、公開先を payload の 2 か所に絞った案への「勧めた案で進めて」)。上記の検査 | 中身の更新だけ。mapping は変えない |
 | payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | 同上 | 中身の更新だけ。指す先は変えない |
+
+## test-skills のブラックボックステストの skill の構成のマインドマップの更新(2026-12-01)
+
+designing-black-box-test-cases の references/ の `テストケースを作るskillの構成.html`(skill の構成のマインドマップ)を直した。根の枠を skill の名前にし、元にした資料(IPA のガイドブックと JSTQB のシラバス)の枠と、その下の具体の中身の枠を足した。テスト観点 1〜4 に IPA の本文の語の名前(機能、バリエーション、関係・組み合わせ、期待結果)を付けた。入力を必須(テストベース、工程の選択)と任意(候補の指定、候補の選び直し、出力先のフォルダ)に分け、出力をチャット、md、HTML の 3 つにした。同期は `--only payload/test-skills` で行い、同期の前の `--check --only` の乖離は、この HTML の 1 件だけだった。コミットは 001d1129。公開前の検査は push のあとに行った(2026-12-01): HTML の中で `/Users/`、`MacPro`、`agent-home`、メールアドレスの照合で 0 件。禁止の一覧の forbiddenContent は、`sync-payload.mjs --check-artifacts` で該当なし。外から読むものはない。
+
+| 資産 | 承認状況 | 承認根拠 | 備考 |
+|---|---|---|---|
+| ~/Projects/test-skills/.claude/skills(mirror) | 承認済み | ユーザーの指示(2026-12-01「いますぐ最新ばんにして！！」と、この記録を足すことへの「はい、足して」)。上記の検査 | designing-black-box-test-cases の テストケースを作るskillの構成.html の中身の更新だけ。mapping は変えない |
