@@ -22,11 +22,13 @@ engineering-handbook は、このフォルダと同じ作者(1139-Yu-Ki-8963)の
 
 pstack の skill の Codex 向けの設定のファイル(`agents/openai.yaml`)は、写していません。
 
-## break-ui
+## break-ui から作った skill
 
-- 元の作品: break-ui(作者 Emil Kowalski、MIT License)
-- 出どころと、元から変えたことは、`.claude/skills/break-ui/SOURCE.md` にあります。
-- 元のライセンスの全文は、`.claude/skills/break-ui/LICENSE` にあります。
+- 元の作品: break-ui(https://github.com/emilkowalski/skills のフォルダ `skills/break-ui`)
+- 元の作者: Emil Kowalski
+- 元のライセンス: MIT License(下に全文を掲載)
+- このフォルダの skill: `.claude/skills/testing-ui-with-worst-case-data/`
+- 元から変えたこと: 日本語で、skill-factory の雛形(phase と step)の形に作り直した。元の文のうち、AI の動作を変えない文(人物を演じる設定、挨拶、語り口、理由だけの文)を入れなかった。最悪のデータの値を、日本の値だけにした。部品を直す作業を外した。名前を testing-ui-with-worst-case-data に変えた。
 
 ## gstack から作った skill
 
@@ -48,6 +50,32 @@ pstack の skill の Codex 向けの設定のファイル(`agents/openai.yaml`)�
 - gstack の道具(`bin/` のスクリプト、ブラウザの道具 `browse`、`design`)を使わず、Claude Code の道具と Playwright の MCP だけで動く手順に書き直した。gstack の学び、質問、判断、テレメトリの記録と、共有の前置き(`preamble.md`)は消し、要る決まりだけを各 `SKILL.md` に入れた。報告の置き場は、調べるリポジトリの `test-reports/` にした。
 - 外の AI(Codex)の意見を、互いの結果を知らない 2 つのサブエージェントの意見に置き換えた。
 - frontmatter の `name` を、元の名前の前に `gstack-` を付けた名前にした。雛形(`*.tmpl`)と、節の登録簿(`sections/manifest.json`)は、写していない。
+
+## break-ui の元のライセンス
+
+```
+MIT License
+
+Copyright (c) 2026 Emil Kowalski
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## pstack の元のライセンス
 

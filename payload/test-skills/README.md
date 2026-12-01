@@ -11,7 +11,7 @@
    ```
 
 2. このフォルダで Claude Code を開きます。`.claude/skills/` の skill が読み込まれます。
-3. skill は、`/名前` で呼びます。break-ui、performance、designing-black-box-test-cases、designing-experience-based-test-cases と、gstack から作った skill は、依頼の文からも自動で呼ばれます。
+3. skill は、`/名前` で呼びます。testing-ui-with-worst-case-data、performance、designing-black-box-test-cases、designing-experience-based-test-cases と、gstack から作った skill は、依頼の文からも自動で呼ばれます。
 
 ほかのプロジェクトでも使うときは、`.claude/skills/` の下の skill のフォルダを、そのプロジェクトの `.claude/skills/` か、`~/.claude/skills/` に写します。gstack から作った 3 つの skill が要るものは、下の「gstack から作った skill について」にあります。
 
@@ -43,9 +43,9 @@
 
 ### 7 UI/UX
 
-- break-ui: 長い名前、空の値、絵文字のような最悪の場合のデータで画面を壊し、壊れた所と直し方を報告する。
+- testing-ui-with-worst-case-data: 日本の値の最悪のデータ(全角の空白を持つ長い氏名、異体字、半角カナ、和暦、円の金額など)を見本のデータと同じ形で作り、見本、最悪、0 件、1 件、1,000 件の切り替えを組み込んで画面の崩れを確かめ、崩れの一覧を表示する。break-ui を作り直した skill。
   - 使える状態: このフォルダを開けば使える。
-  - 文の中で名前を出す emil-design-eng、review-animations、prototype は、このフォルダに入っていない。
+  - 説明文で名前を出す emil-design-eng は、このフォルダに入っていない。
 - gstack-design-review: 下の「gstack から作った skill について」。
 
 ### 8 セキュリティ

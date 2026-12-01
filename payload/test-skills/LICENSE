@@ -5,9 +5,9 @@ Copyright (c) 2026 1139-Yu-Ki-8963
 Portions of this work are derived from pstack (https://github.com/cursor/plugins/tree/main/pstack),
 Copyright (c) 2026 Lauren Tan, licensed under the MIT License. See NOTICE.md.
 
-The files in .claude/skills/break-ui/ are derived from break-ui,
+The files in .claude/skills/testing-ui-with-worst-case-data/ are derived from break-ui,
 Copyright (c) 2026 Emil Kowalski, licensed under the MIT License.
-See .claude/skills/break-ui/LICENSE.
+See NOTICE.md.
 
 The files in .claude/skills/gstack-*/ are derived from gstack (https://github.com/garrytan/gstack),
 Copyright (c) 2026 Garry Tan, licensed under the MIT License.

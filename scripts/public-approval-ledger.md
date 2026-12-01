@@ -575,3 +575,12 @@ designing-black-box-test-cases の references/ の `テストケースを作るs
 | 資産 | 承認状況 | 承認根拠 | 備考 |
 |---|---|---|---|
 | ~/Projects/test-skills/.claude/skills(mirror) | 承認済み | ユーザーの指示(2026-12-01「いますぐ最新ばんにして！！」と、この記録を足すことへの「はい、足して」)。上記の検査 | designing-black-box-test-cases の テストケースを作るskillの構成.html の中身の更新だけ。mapping は変えない |
+
+## test-skills の break-ui の testing-ui-with-worst-case-data への置き換え(2026-12-01)
+
+break-ui の日本語版を、skill-factory の 8 段階で `testing-ui-with-worst-case-data` に作り直し、test-skills の `.claude/skills/` で置き換えた。新しい skill は SKILL.md と references/ の 4 本の 5 ファイルで、break-ui の 4 ファイル(CATALOG.md、LICENSE、SKILL.md、SOURCE.md)は消した。元の文のうち、AI の動作を変えない文(人物を演じる設定、挨拶、語り口、理由だけの文)は入れず、最悪のデータの値は日本の値だけにした。break-ui の MIT License の全文は、消した LICENSE から NOTICE.md の節「break-ui の元のライセンス」に移し、LICENSE の break-ui の段落の対象のパスと参照先を直した。README.md とスキルの一覧.html は、break-ui の行を新しい skill の行に書き換えた。同期は `--only payload/test-skills` で行い、同期の前の `--check --only` の乖離は、新しい skill の 5 件、break-ui の 4 件、README.md、LICENSE、NOTICE.md、スキルの一覧.html の 4 件の 13 件だった。同期で入った running-e2e-tests-from-test-case-md の変更は、別の作業のもので、この節のコミットには入れない。公開前の検査(2026-12-01): 変える全ファイルで `/Users/`、`MacPro`、`agent-home`、メールアドレスの照合で 0 件。禁止の一覧の forbiddenContent は、`sync-payload.mjs --check-artifacts` で該当なし。
+
+| 資産 | 承認状況 | 承認根拠 | 備考 |
+|---|---|---|---|
+| ~/Projects/test-skills/.claude/skills(mirror) | 承認済み | ユーザーの指示(2026-12-01「置き換えて」と、公開する中身を見せたうえでの「公開して」)。上記の検査 | testing-ui-with-worst-case-data の追加と break-ui の削除。mapping は変えない |
+| ~/Projects/test-skills の README.md、LICENSE、NOTICE.md、スキルの一覧.html(file) | 承認済み | 同上 | 中身の更新だけ。mapping は変えない |
