@@ -558,3 +558,12 @@ test-skills の 10 本の skill を、ウォーターフォールの 9 つの工
 | ~/Projects/test-skills/.claude/skills(mirror) | 承認済み | ユーザーの指示(2026-11-30「新規skillを作り、designing-test-casesの代わりの受け皿を分けるべきでは？？」への案に「はい、作って」、公開する中身を見せたうえでの「はい、公開して」)。上記の検査 | designing-experience-based-test-cases の追加、designing-test-cases の削除、running-e2e-tests-from-test-case-md の SKILL.md の直し |
 | ~/Projects/test-skills の README.md、NOTICE.md、setup.sh、.gitignore、スキルの一覧.html(file) | 承認済み | 同上 | 中身の更新だけ。mapping は変えない |
 | payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | 同上 | 中身の更新だけ。指す先は変えない |
+
+## test-skills の工程ごとのスキルの一覧のデザインの作り直し(2026-12-01)
+
+工程ごとのスキルの一覧の HTML `スキルの一覧.html` を、デザインから作り直した。工程のボタンで、その工程で使うスキルだけに絞れる。スキルごとに 1 枚のカードを置き、説明、インプット、アウトプット、使う場面の 4 つの項目に分けた。インプットとアウトプットは、各 skill の SKILL.md(gstack-design-review の `--build` は sections/build-loop.md)から取った。直した HTML は、slide-creator-studio の `output-slides/2026-11-25_品質保証のテストの2つの軸/` にも写した(中身は cmp で同じ。slide-creator-studio ではコミットしていない)。同期は、`--only payload/test-skills/スキルの一覧.html` と `--only payload/slide-creator-studio/slides` で行い、同期の前の `--check --only` の乖離は、どちらもスキルの一覧.html の 1 件だけだった。この節のコミットは、payload/test-skills の写しだけを持つ。payload/slide-creator-studio/slides の写しは、payload/slide-creator-studio のほかの乖離(design-systems の 3 つと README.md の 106 件)が残っていて、commit の前の検査が止めるので、そのほかの乖離の同期と同じコミットで入る(正本の output-slides は直してある)。公開前の検査(2026-12-01): HTML の中で `/Users/`、`MacPro`、`agent-home`、メールアドレスの照合で 0 件。禁止の一覧の forbiddenContent は、`sync-payload.mjs --check-artifacts` で該当なし。外から読むもの(フォントを含む)はなく、外へのリンクは資料のスライドの URL の 1 つだけ。
+
+| 資産 | 承認状況 | 承認根拠 | 備考 |
+|---|---|---|---|
+| ~/Projects/test-skills/スキルの一覧.html(file) | 承認済み | ユーザーの指示(2026-12-01「これで公開までして」と、公開先を payload の 2 か所に絞った案への「勧めた案で進めて」)。上記の検査 | 中身の更新だけ。mapping は変えない |
+| payload/2026-11-25_品質保証のテストの2つの軸/スキルの一覧.html(symlink) | 承認済み | 同上 | 中身の更新だけ。指す先は変えない |
