@@ -1,0 +1,102 @@
+// check-findings.js のテスト。流し方: node scripts/tests/check-findings.test.js
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const SCRIPT = path.join(__dirname, '..', 'check-findings.js');
+const run = p => spawnSync(process.execPath, [SCRIPT, p], { encoding: 'utf8' });
+let n = 0;
+function test(name, fn) { fn(); n++; console.log('成功: ' + name); }
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-findings-'));
+let count = 0;
+const writeRaw = text => { const p = path.join(tmp, 'findings-' + (++count) + '.json'); fs.writeFileSync(p, text); return p; };
+const finding = over => Object.assign({
+  key: '新-1', same: '', kind: '欠落', place: 'docs/会員登録の仕様.md の節 1 画面定義書(3〜6 行)',
+  problem: '「会員登録の入力画面」と画面の名前だけを書き、画面のパスがない。',
+  fix: '節 1 に、画面のパス(例: /members/new)を書き足す。',
+  ask: '画面定義書の作成者',
+  impact: '年齢の入力チェックを確かめる 6 件のテストケースで、画面のパスが分からず、画面の名前で書いた(仮-1、TC-001〜TC-006)。',
+  file: 'docs/会員登録の仕様.md', line: 3,
+}, over);
+const write = (...findings) => writeRaw(JSON.stringify({ stage: '単体', base: ['docs/会員登録の仕様.md'], findings }));
+
+test('3 つの欄が 3 つの条件を満たす材料は、問題なしで、終了コード 0 を返す', () => {
+  const r = run(write(finding(), finding({ key: '新-2' })));
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.strictEqual(r.stdout, '問題なし: 指摘 2 件の問題、直し方の案、影響が、3 つの条件を満たす\n');
+});
+
+test('指摘が 0 件の材料は、問題なしとする', () => {
+  const r = run(write());
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.ok(r.stdout.startsWith('問題なし: 指摘 0 件'), r.stdout);
+});
+
+test('末尾の空白は除いて、「。」で終わるかを見る', () => {
+  assert.strictEqual(run(write(finding({ fix: '節 1 に、画面のパスを書き足す。  \n' }))).status, 0);
+});
+
+test('末尾が「。」で終わらない欄を、違反とする', () => {
+  const r = run(write(finding({ impact: '年齢の入力チェックを確かめる 6 件のテストケースで、画面のパスが分からず、画面の名前で書いた(仮-1、TC-001〜TC-006)' })));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 新-1 の 影響: 末尾が「。」で終わらない: 「年齢の入力チェックを確かめる 6 件のテストケースで、画面のパスが分からず、画面」'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, r.stdout);
+});
+
+test('「<テストケースの ID>」と「<見出しの名前>」の空欄を、違反とする', () => {
+  const r = run(write(finding({ problem: '前の文。「<見出しの名前>」の節に、値がない。', fix: '<テストケースの ID>の手順を書き足す。' })));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 新-1 の 問題: 空欄 <見出しの名前> が残っている: 「「<見出しの名前>」の節に、値がない」'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 新-1 の 直し方の案: 空欄 <テストケースの ID> が残っている'), r.stdout);
+});
+
+test('英字で始まる「<SKILL.md があるフォルダ>」と「<TC-番号>」の空欄を、違反とする', () => {
+  const r = run(write(finding({ fix: '<SKILL.md があるフォルダ> に書く。', impact: '<TC-番号> を確かめられない。' })));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('空欄 <SKILL.md があるフォルダ> が残っている'), r.stdout);
+  assert.ok(r.stdout.includes('空欄 <TC-番号> が残っている'), r.stdout);
+});
+
+test('数字で始まる値の引用「<8 文字以上>」と、HTML のタグ「<script>」は、空欄としない', () => {
+  const r = run(write(finding({ problem: '「パスワードは <8 文字以上> とする」とある。', impact: '<script> を入れたときの表示を確かめていない。' })));
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
+test('不等号、「 か 」の書き方、</script> は、空欄としない', () => {
+  const r = run(write(finding({
+    problem: '「年齢 < 18 のときは登録できない」と「年齢 > 120」の扱いがない。',
+    fix: '節 1 に「入力チェックは、<項目を離れたとき か 登録のボタンを押したとき> に動く」と書き足す。',
+    impact: '入力欄に <script>alert(1)</script> を入れたときの表示を確かめていない(TC-010)。',
+  })));
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
+test('「。」で区切った隣り合う 2 文が、空白を除いて同じ欄を、違反とする', () => {
+  const r = run(write(finding({ fix: '節 1 に画面のパスを書き足す。節 1 に 画面のパスを 書き足す。' })));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 新-1 の 直し方の案: 隣り合う 2 文が同じ: 「節1に画面のパスを書き足す」'), r.stdout);
+});
+
+test('離れた 2 文が同じでも、隣り合わなければ違反としない', () => {
+  assert.strictEqual(run(write(finding({ fix: '節 1 に書き足す。節 2 も直す。節 1 に書き足す。' }))).status, 0);
+});
+
+test('引数なし、壊れた JSON、読めないパス、形の違う JSON は、終了コード 2 を返す', () => {
+  const none = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
+  assert.strictEqual(none.status, 2);
+  const broken = run(writeRaw('{"findings": ['));
+  assert.strictEqual(broken.status, 2);
+  assert.ok(broken.stderr.startsWith('失敗:'), broken.stderr);
+  assert.strictEqual(run(path.join(tmp, 'ない.json')).status, 2);
+  assert.strictEqual(run(writeRaw('[]')).status, 2);
+  assert.strictEqual(run(writeRaw('{"findings": {}}')).status, 2);
+  const noText = run(write(finding({ impact: 3 })));
+  assert.strictEqual(noText.status, 2);
+  assert.ok(noText.stderr.includes('impact が文字でない'), noText.stderr);
+});
+
+console.log(n + ' 件が成功');

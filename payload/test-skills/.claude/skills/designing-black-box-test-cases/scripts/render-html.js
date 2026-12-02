@@ -140,7 +140,7 @@ function parseMd(file) {
       if (a < 1 || b < a) fail(file + ' の節「仕様のトレーサビリティ」の行「' + row[0] + '」の範囲が、1 以上で始まりから終わりの順でない');
       const list = (byFile[m[1]] = byFile[m[1]] || []);
       const last = list[list.length - 1];
-      if (last && last.a === a && last.b === b && row[2] === '決まりを挙げた') continue; // 同じ行の 2 つ目からの決まり
+      if (last && last.a === a && last.b === b && (row[2] === '決まりを挙げた' || row[2] === '参照の見出しの決まり(候補の外)')) continue; // 同じ行の 2 つ目からの決まり
       list.push({ a, b, line: row[0] });
     }
     for (const [f, list] of Object.entries(byFile)) {
@@ -340,10 +340,10 @@ ${tmpHtml}
         const [line, src, kind] = grp[0];
         const sp = spanOf(line);
         const ln = sp.b > sp.a ? sp.a + '〜' + sp.b : String(sp.a);
-        const cls = kind === '決まりを挙げた' ? 'k-rule' : (kind === '見出し' || kind === '空の行' || kind === '決まりを含まない' || kind === '候補の外') ? 'k-none' : 'k-other';
+        const cls = kind === '決まりを挙げた' ? 'k-rule' : (kind === '見出し' || kind === '空の行' || kind === '決まりを含まない' || kind === '候補の外' || kind === '参照の見出しの決まり(候補の外)') ? 'k-none' : 'k-other';
         grp.forEach((row, j) => {
           const head = j === 0 ? '<td class="ln" rowspan="' + n + '">' + esc(ln) + '</td><td class="src" rowspan="' + n + '">' + esc(src) + '</td><td class="' + cls + '" rowspan="' + n + '">' + esc(kind) + '</td>' : '';
-          if (kind === '決まりを挙げた') out.push('<tr>' + head + '<td>' + esc(row[3]) + '</td><td>' + esc(row[4]) + '</td><td>' + (row[5] === 'なし' ? '<span class="miss">なし</span>' : L(row[5])) + '</td><td>' + R(row[6]) + '</td></tr>');
+          if (kind === '決まりを挙げた' || kind === '参照の見出しの決まり(候補の外)') out.push('<tr>' + head + '<td>' + esc(row[3]) + '</td><td>' + esc(row[4]) + '</td><td>' + (row[5] === 'なし' ? '<span class="miss">なし</span>' : L(row[5])) + '</td><td>' + R(row[6]) + '</td></tr>');
           else out.push('<tr>' + head + '<td colspan="4" class="sub">' + R(row[6]) + '</td></tr>');
         });
         k += n;
@@ -537,7 +537,7 @@ function applyFindings(store, input, inputPath) {
       byNo.set(target.no, target);
     }
     for (const k of ['kind', 'place', 'problem', 'fix', 'ask', 'file', 'line']) target[k] = x[k];
-    target.impacts[input.stage] = target.impacts[input.stage] ? target.impacts[input.stage] + '。' + x.impact : x.impact;
+    target.impacts[input.stage] = target.impacts[input.stage] ? target.impacts[input.stage] + (/。$/.test(target.impacts[input.stage]) ? '' : '。') + x.impact : x.impact;
     numbers[x.key] = target.no;
   }
   store.bases = [...new Set([...store.bases, ...input.base])];
