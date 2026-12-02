@@ -475,8 +475,10 @@ ${tmpHtml}
 
   const movesPage = moveRows.length ? page('moves', '業務の流れと移るところ', movesSub, movesHtml) : '';
   const tracePage = page('trace', '仕様のトレーサビリティ', 'テストベースの全 ' + lineCount + ' 行を、決まりの行(1 行ずつ)と、扱いが同じで続く行をまとめた範囲の行で覆う(' + (specText || '—') + ')。決まりは 2 人の突き合わせ役が挙げる。', traceHtml);
+  // 横軸の列の幅は、縦軸の列(11%)を除いた残りの幅を、横軸の列の数で割った幅とする
+  const areaWidth = +((100 - 11) / AREAS.length).toFixed(4) + '%';
   const matrixPage = page('matrix', 'テスト観点表', TOTAL_CELLS + ' マス(' + esc(QUALITY_HEAD) + ' ' + QUALITIES.length + ' × ' + esc(AREA_HEAD) + ' ' + AREAS.length + ')のうち、この工程で見るのは ' + seen + ' マス(' + esc(rowsText) + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (TOTAL_CELLS - seen) + '。',
-    '<p class="small">' + esc(STAGE_NOTE[doc.stage] || '') + '緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p><div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">' + esc(QUALITY_HEAD + ' \\ ' + AREA_HEAD) + '</th>' + AREAS.map(a => '<th style="width:22%">' + esc(AREA_LABEL[a]) + '</th>').join('') + '</tr></thead><tbody>' + qualityRows + '</tbody></table></div>');
+    '<p class="small">' + esc(STAGE_NOTE[doc.stage] || '') + '緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p><div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">' + esc(QUALITY_HEAD + ' \\ ' + AREA_HEAD) + '</th>' + AREAS.map(a => '<th style="width:' + areaWidth + '">' + esc(AREA_LABEL[a]) + '</th>').join('') + '</tr></thead><tbody>' + qualityRows + '</tbody></table></div>');
   const techPage = page('tech', 'テスト技法の選定', TECHS.length + ' 技法のうち ' + usedTechs.length + ' 技法を使った(' + (usedTechs.join('、') || 'なし') + ')' + (techRest ? '。' + techRest + 'は、理由つき' : '') + '。',
     techHtml + '<h3>使った技法が求める値と、テストケース</h3>' + valuesHtml);
   const outCount = (doc.outScope ? doc.outScope.rows.length : 0) + (units ? units.rows.length : 0) + (cands ? cands.rows.length : 0);

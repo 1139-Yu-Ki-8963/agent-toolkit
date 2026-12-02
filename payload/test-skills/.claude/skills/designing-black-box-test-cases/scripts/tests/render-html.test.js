@@ -439,4 +439,38 @@ test('テスト観点表.md の写しの縦軸の行と見出しの名前を差�
   assert.ok(h.includes('data-v="matrix" data-n="8"'), 'サイドバーの見るマスの数は 8');
 });
 
+test('テスト観点表.md の写しの横軸を 6 列にすると、観点表の横軸の列はどれも同じ幅で、6 列とも出る', () => {
+  // スキルの references/テスト観点表.md は変えず、render-html.js の写しと、テスト観点表.md の写しを、スキルと同じ並びのフォルダに置いて流す
+  const VIEW = path.join(__dirname, '..', '..', 'references', 'テスト観点表.md');
+  const orig = fs.readFileSync(VIEW, 'utf8');
+  const view = orig.replace(/(\| ハイレベルなテスト観点 \| 説明 \|\n\|---\|---\|\n)(\|[^\n]*\|\n)+/, '$1| 甲 | 一 |\n| 乙 | 二 |\n| 丙 | 三 |\n| 丁 | 四 |\n| 戊 | 五 |\n| 己 | 六 |\n');
+  assert.notStrictEqual(view, orig, '横軸の表を差し替えた');
+  const skill = path.join(root, 'view6-skill');
+  fs.rmSync(skill, { recursive: true, force: true });
+  fs.mkdirSync(path.join(skill, 'scripts'), { recursive: true }); fs.mkdirSync(path.join(skill, 'references'));
+  fs.copyFileSync(RENDER, path.join(skill, 'scripts', 'render-html.js'));
+  fs.writeFileSync(path.join(skill, 'references', 'テスト観点表.md'), view);
+  const d = path.join(root, 'view6-table');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(sets.one.dir, 'テストケース-単体.md'), path.join(d, 'テストケース-単体.md'));
+  const r = run(path.join(skill, 'scripts', 'render-html.js'), d);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.strictEqual(fs.readFileSync(VIEW, 'utf8'), orig, 'スキルの references/テスト観点表.md は変わらない');
+  const part = html(d).split('id="matrix-単体"')[1].split('<section class="view"')[0];
+  const heads = [...part.split('</thead>')[0].matchAll(/<th style="width:([^"]+)">([^<]+)<\/th>/g)].slice(1);
+  assert.deepStrictEqual(heads.map(m => m[2]), ['甲(一)', '乙(二)', '丙(三)', '丁(四)', '戊(五)', '己(六)'], '横軸の 6 列が見出しに出る');
+  assert.deepStrictEqual(heads.map(m => m[1]), Array(6).fill(+((100 - 11) / 6).toFixed(4) + '%'), '横軸の列の幅は、縦軸の列を除いた残りを 6 で割った幅');
+  // ブラウザで開き、横軸の 6 列の幅が同じで、どの列も文字が縦に並ばない幅を持つことを測る
+  const probe = "const path=require('path');let pw;try{pw=require('playwright')}catch(e){try{pw=require(path.join(require('child_process').execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright'))}catch(e){process.exit(3)}}"
+    + "(async()=>{const b=await pw.chromium.launch();const p=await b.newPage({viewport:{width:1280,height:900}});await p.goto('file://'+process.argv[1]+'#matrix-単体');"
+    + "const w=await p.evaluate(()=>[...document.querySelectorAll('#matrix-単体 table.mx thead th')].map(x=>x.getBoundingClientRect().width));await b.close();console.log(JSON.stringify(w))})().catch(e=>{console.error(e.message);process.exit(1)})";
+  const m = spawnSync(process.execPath, ['-e', probe, path.join(d, 'テスト仕様書.html')], { encoding: 'utf8' });
+  if (m.status === 3) { console.log('  (Playwright がないので、ブラウザでの幅の確かめを飛ばした)'); return; }
+  assert.strictEqual(m.status, 0, m.stderr);
+  const widths = JSON.parse(m.stdout).slice(1);
+  assert.strictEqual(widths.length, 6, '横軸の列は 6 つ');
+  assert.ok(Math.max(...widths) - Math.min(...widths) < 1, '横軸の 6 列は同じ幅(' + widths.join('、') + 'px)');
+  assert.ok(widths.every(x => x >= 100), '横軸のどの列も 100px 以上の幅を持つ(' + widths.join('、') + 'px)');
+});
+
 console.log(n + ' 件が成功');
