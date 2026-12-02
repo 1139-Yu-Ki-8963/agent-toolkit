@@ -14,6 +14,12 @@ const SORT_KEYS = ['前提条件', '準備', '手順', '期待結果'];
 const RESULT_FROM = 9; // 結果の 5 列は、10 列目から 14 列目
 const RESULT_KINDS = ['合格', '不合格', '未実施'];
 const HASH_FILE = '元の md の SHA-256.txt';
+// md の名前の形。経験ベースでない形は scripts/render-html.js の findMds と、経験ベースの形は
+// designing-experience-based-test-cases の scripts/render-html.js の NAME_RE と、同じ正規表現にする
+const NAME_RE = /^テストケース-(単体|結合|総合)(?:-(\d+))?\.md$/;
+const EXP_NAME_RE = /^テストケース-(単体|結合|総合)-経験ベース(?:-\d+)?\.md$/;
+// md の 1 行目の形
+const TITLE_RE = /^# (単体|結合|総合)のテストケース$/;
 
 function fail(message, code) {
   process.stderr.write('失敗: ' + message + '\n');
@@ -98,9 +104,32 @@ function tentativeSection(md) {
   return md.bodies.slice(start, end).join('\n').replace(/\n+$/, '') + '\n';
 }
 
+// md の名前、1 行目の見出し、名前と 1 行目の工程、同じフォルダのもっと新しい md を確かめる
+function checkNameAndTitle(mdFile, md) {
+  const name = path.basename(mdFile);
+  const plain = name.match(NAME_RE);
+  const exp = name.match(EXP_NAME_RE);
+  if (!plain && !exp) fail(mdFile + ' の名前が テストケース-<工程>.md、テストケース-<工程>-<番号>.md、テストケース-<工程>-経験ベース.md、テストケース-<工程>-経験ベース-<番号>.md のどれでもない', 1);
+  const nameStage = (plain || exp)[1];
+  const first = (md.bodies[0] || '').replace(/^﻿/, '').trim();
+  const title = first.match(TITLE_RE);
+  if (!title) fail(mdFile + ' の 1 行目が「# <工程>のテストケース」でない', 1);
+  if (title[1] !== nameStage) fail(mdFile + ' の 1 行目の工程「' + title[1] + '」が、名前の工程「' + nameStage + '」と違う', 1);
+  if (!plain) return;
+  const no = plain[2] ? +plain[2] : 1;
+  const dir = path.dirname(mdFile);
+  let names;
+  try { names = fs.readdirSync(dir); } catch (e) { return fail(dir + ' を読めない(' + e.code + ')', 1); }
+  for (const n of names) {
+    const m = n.match(NAME_RE);
+    if (m && m[1] === nameStage && (m[2] ? +m[2] : 1) > no) fail(mdFile + ' より新しい ' + n + ' が同じフォルダにあり、テスト仕様書.html には ' + n + ' が入る', 1);
+  }
+}
+
 function extract(mdFile, outDir) {
   const text = readMd(mdFile);
   const md = parse(text, mdFile);
+  checkNameAndTitle(mdFile, md);
   const cell = (r, k) => cellText(md.bodies[r.index].slice(...r.spans[HEADER.indexOf(k)]));
   const jsonl = md.rows.map(r => {
     const o = { ID: r.id };
@@ -197,10 +226,16 @@ function write(mdFile, resultFile, workDir) {
   process.stdout.write('件数: 合格 ' + count('合格') + ' 件、不合格 ' + count('不合格') + ' 件、未実施 ' + count('未実施') + ' 件\n');
 }
 
-const [command, a, b, c, ...rest] = process.argv.slice(2);
-if (rest.length) fail('引数が多い', 2);
-if (command === 'extract' && a && b && !c) extract(a, b);
-else if (command === 'excerpt' && a && b && c) excerpt(a, b, c);
-else if (command === 'check' && a && b && !c) check(a, b);
-else if (command === 'write' && a && b && c) write(a, b, c);
-else fail('呼び方: test-case-md.js extract <md> <一時フォルダ> | excerpt <md> <抜粋のファイル> <ID のファイル> | check <md> <一時フォルダ> | write <md> <結果の JSON> <一時フォルダ>', 2);
+module.exports = { NAME_RE, EXP_NAME_RE, TITLE_RE };
+
+function main() {
+  const [command, a, b, c, ...rest] = process.argv.slice(2);
+  if (rest.length) fail('引数が多い', 2);
+  if (command === 'extract' && a && b && !c) extract(a, b);
+  else if (command === 'excerpt' && a && b && c) excerpt(a, b, c);
+  else if (command === 'check' && a && b && !c) check(a, b);
+  else if (command === 'write' && a && b && c) write(a, b, c);
+  else fail('呼び方: test-case-md.js extract <md> <一時フォルダ> | excerpt <md> <抜粋のファイル> <ID のファイル> | check <md> <一時フォルダ> | write <md> <結果の JSON> <一時フォルダ>', 2);
+}
+
+if (require.main === module) main();

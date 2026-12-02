@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 出力先のフォルダの Playwright でテストのファイルを流し、報告とトレースを e2e-results/<実行日時>/ に書き、テストごとの状態を標準出力に書く。
+// 出力先のフォルダの Playwright でテストのファイルを流し、報告とトレースを e2e-results/<実行日時>/ に書き、テストごとの状態と、最後に件数の 1 行を標準出力に書く。
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -39,6 +39,7 @@ function walk(suite) {
   for (const child of suite.suites || []) walk(child);
 }
 for (const suite of report.suites || []) walk(suite);
+const count = (status) => lines.filter((line) => line.split('\t')[2] === status).length;
 process.stdout.write(lines.join('\n') + (lines.length ? '\n' : ''));
-const allPassed = lines.every((line) => ['expected', 'flaky'].includes(line.split('\t')[2]));
-process.exit(allPassed ? 0 : 1);
+process.stdout.write('件数: 成功 ' + count('expected') + ' 件、失敗 ' + count('unexpected') + ' 件、flaky ' + count('flaky') + ' 件、skip ' + count('skipped') + ' 件\n');
+process.exit(count('unexpected') > 0 ? 1 : 0);

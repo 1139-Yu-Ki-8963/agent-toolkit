@@ -54,7 +54,7 @@ try {
   const mixedRun = run([mixed, '2026-11-27-1700', 'tests/a.spec.ts', 'tests/b.spec.ts']);
   const lines = mixedRun.stdout.trim().split('\n');
   check('失敗を含むときは終了コードが 1 で、標準エラーに「失敗:」の行がない', mixedRun.status === 1 && !mixedRun.stderr.includes('失敗:'));
-  check('テストごとに 1 行を書く', lines.length === 2 && lines[1] === 'テストケース-総合/TC-002.spec.ts\tchromium\tunexpected\tTC-002 送る');
+  check('テストごとに 1 行を書き、最後に件数の 1 行を書く', lines.length === 3 && lines[1] === 'テストケース-総合/TC-002.spec.ts\tchromium\tunexpected\tTC-002 送る' && lines[2] === '件数: 成功 1 件、失敗 1 件、flaky 0 件、skip 0 件');
   check('results.json と report/ が実行日時のフォルダにある', fs.existsSync(path.join(mixed, 'e2e-results', '2026-11-27-1700', 'results.json')) && fs.existsSync(path.join(mixed, 'e2e-results', '2026-11-27-1700', 'report')));
   const runDir = path.join(mixed, 'e2e-results', '2026-11-27-1700');
   const recorded = JSON.parse(fs.readFileSync(path.join(runDir, 'args.json'), 'utf8'));
@@ -63,6 +63,11 @@ try {
 
   const passed = makeProject('passed', ['expected', 'flaky']);
   check('すべて expected か flaky のときは終了コードが 0', run([passed, '2026-11-27-1701', 'tests/a.spec.ts']).status === 0);
+
+  const skipped = makeProject('skipped', ['expected', 'skipped', 'flaky']);
+  const skippedRun = run([skipped, '2026-11-27-1702', 'tests/a.spec.ts']);
+  const skippedLines = skippedRun.stdout.trim().split('\n');
+  check('skipped を含み unexpected がないときは終了コードが 0 で、件数の行が skip を数える', skippedRun.status === 0 && skippedLines.length === 4 && skippedLines[3] === '件数: 成功 1 件、失敗 0 件、flaky 1 件、skip 1 件');
 } finally {
   fs.rmSync(base, { recursive: true, force: true });
 }

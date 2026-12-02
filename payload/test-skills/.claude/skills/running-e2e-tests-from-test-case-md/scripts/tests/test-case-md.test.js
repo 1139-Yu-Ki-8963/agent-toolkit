@@ -44,11 +44,15 @@ const TOP = ['# 総合のテストケース', '', '- テストベース: docs/�
 const SAMPLE = [...TOP, ROW1, ROW2, ...TAIL].join('\n');
 
 let n = 0;
-function sample(text) {
-  const file = path.join(base, 'md-' + (++n) + '.md');
+// md を書く。dir を渡さないときは、毎回新しいフォルダを作り、その中に置く。名前の既定は テストケース-総合.md
+function sample(text, name, dir) {
+  const d = dir || path.join(base, 'dir-' + (++n));
+  fs.mkdirSync(d, { recursive: true });
+  const file = path.join(d, name || 'テストケース-総合.md');
   fs.writeFileSync(file, text === undefined ? SAMPLE : text);
   return file;
 }
+const newDir = () => path.join(base, 'dir-' + (++n));
 const work = () => path.join(base, 'work-' + (++n));
 
 function result(ids, values) {
@@ -145,6 +149,37 @@ try {
   check('extract は、14 列の見出しの行がない md で終了コード 1', run(['extract', sample(SAMPLE.replace('| 期待結果 |', '| 期待 |')), work()]).status === 1);
   check('extract は、節「網羅」の表がない md で終了コード 1', run(['extract', sample(SAMPLE.replace('## 網羅', '## 網羅しない')), work()]).status === 1);
   check('extract は、ID が 2 行ある md で終了コード 1', run(['extract', sample(SAMPLE.replace('|  TC-002  |', '| TC-001 |')), work()]).status === 1);
+
+  // md の名前と 1 行目の見出し
+  const badName = work();
+  check('extract は、名前が md-1.md の md で終了コード 1 にし、一時フォルダに 仕分けの材料.jsonl を書かない', run(['extract', sample(undefined, 'md-1.md'), badName]).status === 1 && !fs.existsSync(path.join(badName, '仕分けの材料.jsonl')));
+  check('extract は、名前が テストケース-総合-2.md の md で終了コード 0', run(['extract', sample(undefined, 'テストケース-総合-2.md'), work()]).status === 0);
+  const d1 = newDir();
+  const no2 = sample(undefined, 'テストケース-総合-2.md', d1);
+  const no3 = sample(undefined, 'テストケース-総合-3.md', d1);
+  const no2Run = run(['extract', no2, work()]);
+  check('extract は、同じフォルダに テストケース-総合-3.md があるとき、テストケース-総合-2.md で終了コード 1', no2Run.status === 1 && no2Run.stderr.includes('テストケース-総合-3.md が同じフォルダにあり'));
+  check('extract は、同じフォルダの番号の最も大きい テストケース-総合-3.md で終了コード 0', run(['extract', no3, work()]).status === 0);
+  const d2 = newDir();
+  const noNum = sample(undefined, 'テストケース-総合.md', d2);
+  sample(undefined, 'テストケース-総合-2.md', d2);
+  check('extract は、同じフォルダに テストケース-総合-2.md があるとき、番号のない テストケース-総合.md で終了コード 1', run(['extract', noNum, work()]).status === 1);
+  const d3 = newDir();
+  const expMd = sample(undefined, 'テストケース-総合-経験ベース.md', d3);
+  sample(undefined, 'テストケース-総合-経験ベース-2.md', d3);
+  check('extract は、同じフォルダに テストケース-総合-経験ベース-2.md があっても、テストケース-総合-経験ベース.md で終了コード 0', run(['extract', expMd, work()]).status === 0);
+  check('extract は、1 行目が「# 総合テストのテストケース」の md で終了コード 1', run(['extract', sample(SAMPLE.replace('# 総合のテストケース', '# 総合テストのテストケース')), work()]).status === 1);
+  check('extract は、1 行目が空で 2 行目が見出しの md で終了コード 1', run(['extract', sample('\n' + SAMPLE), work()]).status === 1);
+  const stageRun = run(['extract', sample(undefined, 'テストケース-結合.md'), work()]);
+  check('extract は、名前が テストケース-結合.md で 1 行目が「# 総合のテストケース」の md で終了コード 1', stageRun.status === 1 && stageRun.stderr.includes('名前の工程「結合」と違う'));
+  check('extract は、1 行目に BOM が付いた md で終了コード 0', run(['extract', sample('﻿' + SAMPLE), work()]).status === 0);
+
+  // 写した正規表現が、写し元と同じか
+  const { NAME_RE, EXP_NAME_RE } = require(script);
+  const ownRender = fs.readFileSync(path.join(__dirname, '..', 'render-html.js'), 'utf8');
+  const expRender = fs.readFileSync('/Users/MacPro/Projects/test-skills/.claude/skills/designing-experience-based-test-cases/scripts/render-html.js', 'utf8');
+  check('NAME_RE の正規表現は、このスキルの scripts/render-html.js にある', ownRender.includes('/' + NAME_RE.source + '/'));
+  check('EXP_NAME_RE の正規表現は、designing-experience-based-test-cases の scripts/render-html.js にある', expRender.includes('/' + EXP_NAME_RE.source + '/'));
 
   // 大きい md: 2 万行の表を扱える
   const big = [TOP.join('\n')];
