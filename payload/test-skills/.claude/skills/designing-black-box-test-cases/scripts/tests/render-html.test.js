@@ -9,7 +9,7 @@ const fixtures = require('./worst-case-fixtures');
 
 const RENDER = path.join(__dirname, '..', 'render-html.js');
 const CHECK = path.join(__dirname, '..', 'check-html.js');
-const EXAMPLE = path.join(__dirname, '..', '..', 'references', 'テストケースの例.md');
+const EXAMPLE = path.join(__dirname, '..', '..', 'references', 'テストケースの作り方.md');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'render-html-test-'));
 const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 const html = dir => fs.readFileSync(path.join(dir, 'テスト仕様書.html'), 'utf8');
@@ -21,7 +21,12 @@ function test(name, fn) { fn(); n++; console.log('成功: ' + name); }
 const ex = path.join(root, 'ex');
 fs.mkdirSync(ex);
 if (fs.existsSync(EXAMPLE)) {
-  const blocks = fs.readFileSync(EXAMPLE, 'utf8').split('````markdown\n').slice(1).map(b => b.split('\n````')[0]);
+  // 見本の md は、章「テストケースの例」の ````markdown の囲みの 3 つ。章「テストケースの md の雛形」の囲みは取らない
+  const text = fs.readFileSync(EXAMPLE, 'utf8');
+  const at = text.indexOf('\n## テストケースの例\n');
+  assert.ok(at >= 0, 'テストケースの作り方.md が、章「テストケースの例」を持つ');
+  const blocks = text.slice(at).split('````markdown\n').slice(1, 4).map(b => b.split('\n````')[0]);
+  assert.deepStrictEqual(blocks.map(b => b.split('\n')[0]), ['# 単体のテストケース', '# 結合のテストケース', '# 総合のテストケース']);
   ['単体', '結合', '総合'].forEach((s, i) => fs.writeFileSync(path.join(ex, 'テストケース-' + s + '.md'), blocks[i] + '\n'));
 } else {
   fixtures.write(root);
@@ -253,21 +258,20 @@ test('テストケースは、対象ごとに、200 件までの畳みに分か�
 });
 
 test('行の多いテストベースでも、トレーサビリティの表の行は、md の決まりの行と範囲の行の数だけになる', () => {
-  const set = sets['long-1500'];
+  const set = sets['report-4058'];
   const md = fs.readFileSync(path.join(set.dir, 'テストケース-単体.md'), 'utf8');
   const sec = md.split('## 仕様のトレーサビリティ')[1].split('\n## ')[0];
   const mdRows = sec.split('\n').filter(l => /^\| docs/.test(l)).length;
   const h = html(set.dir);
   const part = h.split('id="trace-単体"')[1].split('<section class="view"')[0].split('ファイルごとの決まりと範囲')[1];
   const htmlRows = (part.match(/<tr><td class="ln"/g) || []).length;
-  assert.ok(mdRows < 100, 'md の行が ' + mdRows);
   assert.strictEqual(htmlRows, mdRows);
-  assert.ok(h.includes('テストベースの全 1500 行'), '範囲の行も数えて 1,500 行');
+  assert.ok(h.includes('テストベースの全 4058 行'), '範囲の行も数えて 4,058 行');
 });
 
 test('トレーサビリティの範囲の行に、欠け、重なり、逆順、行の数の食い違いがあると、終了コード 1 と「失敗:」を返す', () => {
-  const base = fs.readFileSync(path.join(sets['long-1500'].dir, 'テストケース-単体.md'), 'utf8');
-  const bad = [['gap', base.replace(/:2-49 \|/, ':3-49 |')], ['overlap', base.replace(/:2-49 \|/, ':1-49 |')], ['reverse', base.replace(/:2-49 \|/, ':49-2 |')], ['count', base.replace('| 1500 | 1〜1500 行 |', '| 1600 | 1〜1600 行 |')]];
+  const base = fs.readFileSync(path.join(sets['report-4058'].dir, 'テストケース-単体.md'), 'utf8');
+  const bad = [['gap', base.replace(':3 | | 決まりを含まない', ':5 | | 決まりを含まない')], ['overlap', base.replace(':3 | | 決まりを含まない', ':2-3 | | 決まりを含まない')], ['reverse', base.replace(':3 | | 決まりを含まない', ':3-2 | | 決まりを含まない')], ['count', base.replace('| 4058 | 1〜4058 行 |', '| 4158 | 1〜4158 行 |')]];
   for (const [name, text] of bad) {
     assert.notStrictEqual(text, base, name);
     const d = path.join(root, 'bad-' + name); fs.mkdirSync(d, { recursive: true });

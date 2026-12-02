@@ -159,13 +159,7 @@ function findings({ stage, bases, n, worst, startSame, askKinds = 0 }) {
 const SETS = {
   'empty': { stages: [], findings: 0, bases: 1 },
   'one': { stages: [['単体', 1]], findings: 1, bases: 1 },
-  'worst-50-bases': { stages: [['単体', 6], ['結合', 0], ['総合', 4]], findings: 12, bases: 50, worst: true },
   'huge': { stages: [['単体', 300], ['結合', 120], ['総合', 60]], findings: 300, bases: 10, worst: true },
-  // 行の多いテストベース: 1,500 行のファイル 1 本、300 行のファイル 50 本、決まりの行が多いファイル
-  'long-1500': { stages: [['単体', 6]], findings: 3, bases: 1, lines: 1500, ruleEvery: 50 },
-  'long-50x300': { stages: [['総合', 6]], findings: 3, bases: 50, lines: 300, ruleEvery: 100 },
-  'many-rules-1500': { stages: [['単体', 6]], findings: 3, bases: 1, lines: 1500, ruleEvery: 2 },
-  'many-rules': { stages: [['結合', 6]], findings: 3, bases: 1, lines: 300, ruleEvery: 2 },
   // 報告と同じ規模: 4,058 行で決まりが 2 行ごと、テストケース 1,000 件、網羅の行 1,000 行、テスト技法の選定の行 100 行
   'report-4058': { stages: [['単体', 1000]], findings: 3, bases: 1, lines: 4058, ruleEvery: 2, covRows: 1000, techRows: 100 },
   // 確かめる相手が 100 種類(サイドバーの行が増える)

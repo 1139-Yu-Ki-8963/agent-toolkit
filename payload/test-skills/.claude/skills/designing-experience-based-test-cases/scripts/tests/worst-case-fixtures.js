@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 // render-html.js に渡す、見本の値と最悪の値の経験ベースのテストケースの md を作る。
 // 値は break-ui の最悪の値の一覧から選んだ、実際にありうる値とする。
-// 使い方: node worst-case-fixtures.js [<書くフォルダ>]
-// 書くフォルダを渡さないときは、一時フォルダに書いて、すべての md を書けたかを確かめ、一時フォルダを消す。
-// 終了コード: 0 はすべての md を書けた、1 は書けない md がある(標準出力に「失敗:」)、2 は呼び出しの誤り。
+// 使い方: render-html.test.js が require し、write(<書くフォルダ>) で、そのフォルダに入力の md を書く。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -119,16 +117,3 @@ function write(root) {
 }
 
 module.exports = { write, SETS };
-if (require.main === module) {
-  if (process.argv.length > 3) { process.stderr.write('使い方: node worst-case-fixtures.js [<書くフォルダ>]\n'); process.exit(2); }
-  const keep = process.argv[2];
-  const root = keep || fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'worst-case-fixtures-'));
-  try {
-    const missing = Object.values(write(root)).filter(s => !fs.existsSync(s.md));
-    missing.forEach(s => console.log('失敗: ' + s.md + ' を書けなかった'));
-    if (missing.length) process.exitCode = 1;
-    else console.log('成功: ' + Object.keys(SETS).length + ' つの入力の md を書いた' + (keep ? '(' + root + ')' : ''));
-  } finally {
-    if (!keep) fs.rmSync(root, { recursive: true, force: true });
-  }
-}

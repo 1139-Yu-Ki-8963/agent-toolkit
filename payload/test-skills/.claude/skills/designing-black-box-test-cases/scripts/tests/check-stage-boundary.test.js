@@ -7,13 +7,18 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const SCRIPT = path.join(__dirname, '..', 'check-stage-boundary.js');
-const EXAMPLE = path.join(__dirname, '..', '..', 'references', 'テストケースの例.md');
+const EXAMPLE = path.join(__dirname, '..', '..', 'references', 'テストケースの作り方.md');
 const run = p => spawnSync(process.execPath, [SCRIPT, p], { encoding: 'utf8' });
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('成功: ' + name); }
 
 const STAGES = ['単体', '結合', '総合'];
-const blocks = fs.readFileSync(EXAMPLE, 'utf8').split('````markdown\n').slice(1).map(b => b.split('\n````')[0] + '\n');
+// 見本の md は、章「テストケースの例」の ````markdown の囲みの 3 つ。章「テストケースの md の雛形」の囲みは取らない
+const exampleText = fs.readFileSync(EXAMPLE, 'utf8');
+const exampleAt = exampleText.indexOf('\n## テストケースの例\n');
+assert.ok(exampleAt >= 0, 'テストケースの作り方.md が、章「テストケースの例」を持つ');
+const blocks = exampleText.slice(exampleAt).split('````markdown\n').slice(1, 4).map(b => b.split('\n````')[0] + '\n');
+assert.deepStrictEqual(blocks.map(b => b.split('\n')[0]), ['# 単体のテストケース', '# 結合のテストケース', '# 総合のテストケース']);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-boundary-'));
 const write = (name, text) => { const p = path.join(tmp, name); fs.writeFileSync(p, text); return p; };
 const sample = st => blocks[STAGES.indexOf(st)];

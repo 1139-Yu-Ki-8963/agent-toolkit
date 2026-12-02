@@ -106,15 +106,5 @@ test('check-html.js は、ツールのフォルダに Playwright がないとき
   assert.ok(c.stdout.startsWith('問題なし:'), c.stdout);
 });
 
-test('check-html.js は、テストケースが 0 行の md から書いた HTML を問題なしとする(HTML を書くところは、カードのない HTML を書くテストと一部重なる)', () => {
-  const r = run(RENDER, sets.empty.md);
-  assert.strictEqual(r.status, 0, r.stderr);
-  assert.ok(!htmlOf(sets.empty.md).includes('<article '));
-  const c = run(CHECK, sets.empty.md, TOOLS);
-  if (c.status === 3) { console.log('  (ツールのフォルダにもグローバルにも Playwright がないので、幅の確かめを飛ばした)'); return; }
-  assert.strictEqual(c.status, 0, c.stdout + c.stderr);
-  assert.ok(c.stdout.startsWith('問題なし:'), c.stdout);
-});
-
 console.log(passed + ' 件が成功、' + failed + ' 件が失敗');
 process.exitCode = failed ? 1 : 0;

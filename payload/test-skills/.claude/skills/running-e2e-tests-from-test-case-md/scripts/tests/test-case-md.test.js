@@ -177,7 +177,7 @@ try {
   // 写した正規表現が、写し元と同じか
   const { NAME_RE, EXP_NAME_RE } = require(script);
   const ownRender = fs.readFileSync(path.join(__dirname, '..', 'render-html.js'), 'utf8');
-  const expRender = fs.readFileSync('/Users/MacPro/Projects/test-skills/.claude/skills/designing-experience-based-test-cases/scripts/render-html.js', 'utf8');
+  const expRender = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'designing-experience-based-test-cases', 'scripts', 'render-html.js'), 'utf8');
   check('NAME_RE の正規表現は、このスキルの scripts/render-html.js にある', ownRender.includes('/' + NAME_RE.source + '/'));
   check('EXP_NAME_RE の正規表現は、designing-experience-based-test-cases の scripts/render-html.js にある', expRender.includes('/' + EXP_NAME_RE.source + '/'));
 
