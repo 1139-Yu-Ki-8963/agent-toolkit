@@ -2,7 +2,6 @@
 "use strict";
 const crypto = require("crypto");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
@@ -11,7 +10,7 @@ const TARGETS = ["ui/server.mjs", "ui/index.html", "ui/段階ごとのスキル�
 const REASON_FILE = "ui/tests/テストを足さない理由.md";
 
 function findFactory(input) {
-  const candidates = [process.env.CLAUDE_PROJECT_DIR, path.join(os.homedir(), "Projects", "skill-factory")].filter(Boolean);
+  const candidates = [process.env.CLAUDE_PROJECT_DIR, input.cwd].filter(Boolean);
   const dir = candidates.find((d) => fs.existsSync(path.join(d, "ui", "tests", "run-auto.sh")));
   if (!dir) return null;
   let transcript = "";
