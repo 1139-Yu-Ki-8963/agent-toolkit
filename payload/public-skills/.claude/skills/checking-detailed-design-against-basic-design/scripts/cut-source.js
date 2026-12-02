@@ -51,9 +51,9 @@ let places;
 try {
   places = JSON.parse(fs.readFileSync(args.in, 'utf8'));
 } catch (error) {
-  fail('記載の場所の JSON を読めない: ' + args.in);
+  fail('場所の JSON を読めない: ' + args.in);
 }
-if (!Array.isArray(places)) fail('記載の場所の JSON が配列でない: ' + args.in);
+if (!Array.isArray(places)) fail('場所の JSON が配列でない: ' + args.in);
 const results = places.map((place) => cut(args.base, place));
 try {
   fs.writeFileSync(args.out, JSON.stringify(results, null, 2) + '\n');
