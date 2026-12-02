@@ -1,0 +1,199 @@
+{
+  "phases": [
+    "要件定義",
+    "基本設計",
+    "詳細設計",
+    "製造",
+    "単体テスト",
+    "結合テスト",
+    "総合テスト",
+    "受け入れテスト",
+    "運用・保守"
+  ],
+  "folders": {
+    "skills": "単体で動くスキル",
+    "skill-factory": "スキルを作る流れ",
+    "slide-creator-studio": "スライドを作る",
+    "ai-consulting-toolkit": "AI 推進コンサル",
+    "隔離/engineering-handbook": "手直しが要る",
+    "隔離/test-skills": "手直しが要る"
+  },
+  "categories": {
+    "web": "Web 開発の工程",
+    "meta-make": "メタ: スキルを作る",
+    "meta-check": "メタ: スキルを点検",
+    "meta-rule": "メタ: 規約を照合",
+    "doc": "道具: 文書",
+    "slide": "道具: 資料作り",
+    "biz": "業務: AI 推進コンサル",
+    "iso": "隔離"
+  },
+  "skills": {
+    "checking-design-document-for-ai-input": {
+      "category": "web",
+      "phases": [
+        2,
+        3
+      ]
+    },
+    "checking-detailed-design-against-basic-design": {
+      "category": "web",
+      "phases": [
+        3
+      ]
+    },
+    "checking-ui-with-rules": {
+      "category": "web",
+      "phases": [
+        4
+      ]
+    },
+    "fixing-ui-with-rules": {
+      "category": "web",
+      "phases": [
+        4
+      ]
+    },
+    "designing-black-box-test-cases": {
+      "category": "web",
+      "phases": [
+        5,
+        6,
+        7
+      ]
+    },
+    "designing-experience-based-test-cases": {
+      "category": "web",
+      "phases": [
+        5,
+        6,
+        7
+      ]
+    },
+    "running-e2e-tests-from-test-case-md": {
+      "category": "web",
+      "phases": [
+        5,
+        6,
+        7
+      ]
+    },
+    "testing-ui-with-worst-case-data": {
+      "category": "web",
+      "phases": [
+        5
+      ]
+    },
+    "scoring-skill-structure-and-danger": {
+      "category": "meta-check"
+    },
+    "checking-skill-duplication": {
+      "category": "meta-check"
+    },
+    "reporting-textlint-findings": {
+      "category": "doc"
+    },
+    "managing-textlint-banned-words": {
+      "category": "doc"
+    },
+    "converting-mermaid-md-to-html": {
+      "category": "doc"
+    },
+    "reporting-daily-results": {
+      "category": "doc"
+    },
+    "checking-markdown-document-with-rules": {
+      "category": "meta-rule"
+    },
+    "fixing-markdown-document": {
+      "category": "meta-rule"
+    },
+    "rewrite-pink-elephants": {
+      "category": "meta-rule"
+    },
+    "drawing-skill-mindmap": {
+      "category": "doc"
+    }
+  },
+  "folderDefaults": {
+    "skill-factory": "meta-make",
+    "slide-creator-studio": "slide",
+    "ai-consulting-toolkit": "biz",
+    "隔離/engineering-handbook": "iso",
+    "隔離/test-skills": "iso"
+  },
+  "flows": [
+    [
+      "designing-black-box-test-cases",
+      "designing-experience-based-test-cases"
+    ],
+    [
+      "designing-experience-based-test-cases",
+      "running-e2e-tests-from-test-case-md"
+    ],
+    [
+      "designing-black-box-test-cases",
+      "running-e2e-tests-from-test-case-md"
+    ],
+    [
+      "checking-ui-with-rules",
+      "fixing-ui-with-rules"
+    ],
+    [
+      "checking-markdown-document-with-rules",
+      "fixing-markdown-document"
+    ],
+    [
+      "managing-textlint-banned-words",
+      "reporting-textlint-findings"
+    ],
+    [
+      "checking-design-document-for-ai-input",
+      "checking-detailed-design-against-basic-design"
+    ],
+    [
+      "defining-skill-requirements",
+      "designing-skill-structure"
+    ],
+    [
+      "designing-skill-structure",
+      "designing-skill-phases"
+    ],
+    [
+      "designing-skill-phases",
+      "drafting-skill-with-template"
+    ],
+    [
+      "drafting-skill-with-template",
+      "checking-skill-with-template"
+    ],
+    [
+      "checking-skill-with-template",
+      "fixing-skill"
+    ],
+    [
+      "drafting-skill-with-template",
+      "designing-skill-test-cases"
+    ],
+    [
+      "designing-skill-test-cases",
+      "designing-skill-test-scenarios"
+    ],
+    [
+      "designing-skill-test-scenarios",
+      "testing-skill-with-template"
+    ],
+    [
+      "testing-skill-with-template",
+      "fixing-test-plan"
+    ],
+    [
+      "creating-claude-design-slides",
+      "exporting-slides-to-html"
+    ],
+    [
+      "create-formal-verification-skill",
+      "maintain-formal-verification-skill"
+    ]
+  ]
+}

@@ -13,6 +13,8 @@ allowed-tools: Read, Write, Edit, Bash, AskUserQuestion
 
 `CLAUDE_CONFIG_DIR` 環境変数によるディレクトリ分離で、Claude Code の複数アカウント・Bedrock 環境を切り替える仕組みを対話形式で構築する。根拠文書は `references/multi-account-guide.md`。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## 対話原則
 
 - 全ての質問は AskUserQuestion ツールで選択肢付きに提示する。テキストで番号列挙して手入力させない

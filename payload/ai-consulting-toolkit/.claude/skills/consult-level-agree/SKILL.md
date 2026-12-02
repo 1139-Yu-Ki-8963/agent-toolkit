@@ -12,6 +12,8 @@ allowed-tools: Read, Write, Edit, Glob, AskUserQuestion, Skill
 
 各PhaseのStep単位の詳細手順（本文・入力・完了条件・テンプレート）は `references/goal-agreement-procedure.md` に分離済み。本体には目次と骨子のみを記す。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Phase 1: 入力確認
 
 `clients/<案件名>/業務棚卸し表_*.md` を探す。存在する場合は「判定レベル」列が保留を除く全行で埋まっているか確認し、未判定行が残る場合は判定完了を促し処理を停止する（この停止条件は棚卸し表がある場合に限る）。

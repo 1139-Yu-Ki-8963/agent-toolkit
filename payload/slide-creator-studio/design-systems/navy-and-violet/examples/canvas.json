@@ -1,0 +1,170 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-24T08:41:29Z"
+  },
+  "title": "会員サイトの申込の画面の作り直しの提案",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "contents.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "1 目次"
+    },
+    "chapter-opener.dc.html": {
+      "x": 2000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "2 課題"
+    },
+    "voices.dc.html": {
+      "x": 4000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "3 利用者の声"
+    },
+    "funnel.dc.html": {
+      "x": 6000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "4 画面ごとの残った人数"
+    },
+    "share-two.dc.html": {
+      "x": 8000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "5 申込に使われる端末"
+    },
+    "chapter-opener-2.dc.html": {
+      "x": 10000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "6 提案"
+    },
+    "one-sentence.dc.html": {
+      "x": 12000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "7 見直しの方針"
+    },
+    "steps-illustrated.dc.html": {
+      "x": 14000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "8 作り直したあとの操作"
+    },
+    "state-transition.dc.html": {
+      "x": 16000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "9 画面の遷移"
+    },
+    "system-context-illustrated.dc.html": {
+      "x": 18000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "10 申込システムの範囲"
+    },
+    "before-after.dc.html": {
+      "x": 20000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "11 申込の完了までの時間"
+    },
+    "chapter-opener-3.dc.html": {
+      "x": 22000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "12 進め方"
+    },
+    "swimlane.dc.html": {
+      "x": 24000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "13 体制"
+    },
+    "compare-two.dc.html": {
+      "x": 26000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "14 2つの案の工数"
+    },
+    "quadrant.dc.html": {
+      "x": 28000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "15 先に作る機能"
+    },
+    "timeline-steps.dc.html": {
+      "x": 30000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "16 日程"
+    },
+    "summary.dc.html": {
+      "x": 32000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "17 まとめ"
+    },
+    "next-actions.dc.html": {
+      "x": 34000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "18 次のアクション"
+    },
+    "source-table.dc.html": {
+      "x": 36000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "付録1 数字の出どころ"
+    }
+  },
+  "order": [
+    "contents.dc.html",
+    "chapter-opener.dc.html",
+    "voices.dc.html",
+    "funnel.dc.html",
+    "share-two.dc.html",
+    "chapter-opener-2.dc.html",
+    "one-sentence.dc.html",
+    "steps-illustrated.dc.html",
+    "state-transition.dc.html",
+    "system-context-illustrated.dc.html",
+    "before-after.dc.html",
+    "chapter-opener-3.dc.html",
+    "swimlane.dc.html",
+    "compare-two.dc.html",
+    "quadrant.dc.html",
+    "timeline-steps.dc.html",
+    "summary.dc.html",
+    "next-actions.dc.html",
+    "source-table.dc.html"
+  ],
+  "notes": {},
+  "designSystems": []
+}

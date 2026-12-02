@@ -12,6 +12,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, AskUserQuestion, Skill
 
 各PhaseのStep単位の詳細手順（本文・入力・完了条件）は `references/repo-analysis-review-procedure.md` に分離済み。本体には目次と骨子のみを記す。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Phase 1: リポジトリ解析
 
 対象リポジトリ（以下 `<repo>`）で次を調査する。

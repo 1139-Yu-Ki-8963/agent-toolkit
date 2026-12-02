@@ -1,0 +1,146 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-24T03:02:18Z"
+  },
+  "title": "業務システム刷新の提案",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "share-bar.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "1 現状"
+    },
+    "share-with-timeline.dc.html": {
+      "x": 2000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "2 原因"
+    },
+    "before-after.dc.html": {
+      "x": 4000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "3 変更の内容"
+    },
+    "compare-two.dc.html": {
+      "x": 6000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "4 試行の結果"
+    },
+    "timeline-steps.dc.html": {
+      "x": 8000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "5 進め方"
+    },
+    "compare-two-with-formula.dc.html": {
+      "x": 10000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "6 手間と効果"
+    },
+    "summary.dc.html": {
+      "x": 12000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "7 まとめ"
+    },
+    "next-actions.dc.html": {
+      "x": 14000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "8 次のアクション"
+    },
+    "source-table.dc.html": {
+      "x": 16000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "付録1 数字と、式か数え方"
+    },
+    "share-two.dc.html": {
+      "x": 18000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "付録2 数字と、式か数え方"
+    },
+    "base-and-swap.dc.html": {
+      "x": 20000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "1 責務の分担"
+    },
+    "trend-bars.dc.html": {
+      "x": 22000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "1 月ごとの会議の時間"
+    },
+    "share-two-level.dc.html": {
+      "x": 24000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "2 9月の内訳"
+    },
+    "quadrant.dc.html": {
+      "x": 26000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "2 部署ごとの受講率と残業の時間"
+    },
+    "image-and-points.dc.html": {
+      "x": 28000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "14 設計の前提を先に配る進め方"
+    },
+    "funnel.dc.html": {
+      "x": 30000,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "1 選考の段階ごとの人数"
+    }
+  },
+  "order": [
+    "share-bar.dc.html",
+    "share-with-timeline.dc.html",
+    "before-after.dc.html",
+    "compare-two.dc.html",
+    "timeline-steps.dc.html",
+    "compare-two-with-formula.dc.html",
+    "summary.dc.html",
+    "next-actions.dc.html",
+    "source-table.dc.html",
+    "share-two.dc.html",
+    "base-and-swap.dc.html",
+    "trend-bars.dc.html",
+    "share-two-level.dc.html",
+    "quadrant.dc.html",
+    "image-and-points.dc.html",
+    "funnel.dc.html"
+  ],
+  "notes": {},
+  "designSystems": []
+}

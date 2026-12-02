@@ -94,6 +94,8 @@ description: 依頼にある作業を、雛形「スキルの雛形(phase と st
 | `references/phase と step の切り方とインストールの方法.md` | インストールの方法 | 対応表 | OS の見分け方と、OS ごとの node の入れ方 | 1-5 |
 | `references/phase と step の切り方とインストールの方法.md` | phase と step の切り方 | 判定の基準 | phase を切る目安と、step を切る目安と、流れのパターンごとに step が持つ項目 | 3-1、3-2 |
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 
 - phase の入力: なし

@@ -71,6 +71,8 @@ description: skill-factory の確認と承認の画面が読む画面の状態�
 | `references/画面の状態のファイルの形.md` | state.json の雛形 | 雛形 | state.json の JSON の形 | 3-2 |
 | `references/段階のスキルの表示と state.json の値の対応表.md` | 段階のスキルの表示と state.json の値の対応表 | 対応表 | 段階のスキルがチャットに出す表示の行の形ごとの、state.json のキーと値の作り方 | 2-1 |
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## phase 1 全スキル共通の決まりの読み込み
 
 - phase の入力: なし

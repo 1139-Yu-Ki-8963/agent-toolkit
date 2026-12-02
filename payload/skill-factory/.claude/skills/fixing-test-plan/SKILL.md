@@ -86,6 +86,8 @@ description: 判定の記録と、fixing-skill の修正の結果が出した直
 | `../designing-skill-test-cases/references/テスト計画書の書き方.md` | テストケースごとの項目の決め方 | 判定の基準 | 期待する結果の作り方の決まり | 3-1 |
 | `../testing-skill-with-template/references/テストの実行の仕方.md` | 判定の記録の雛形 | 雛形 | 判定の記録の章と表の列 | 2-3 |
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## phase 1 全スキル共通の決まりの読み込み
 
 - phase の入力: なし

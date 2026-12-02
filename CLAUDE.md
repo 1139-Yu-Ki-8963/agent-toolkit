@@ -1,6 +1,6 @@
 # agent-toolkit / CLAUDE.md(リポジトリ作業手順書)
 
-このファイルは、agent-toolkit リポジトリを clone して Claude Code を起動した AI 向けの手順書である。配布物は `payload/` の下のスキル集で、利用者はフォルダを `~/.claude/skills/` へ複製するだけで使う。インストーラはない(2026-09-29 に bundle `claudecode-global-setup` とともに閉じた)。
+このファイルは、agent-toolkit リポジトリを clone して Claude Code を起動した AI 向けの手順書である。配布物は `payload/` の下のスキルで、利用者はスキルのフォルダを、使うプロジェクトの `.claude/skills/` へ複製するだけで使う。インストーラはない(2026-09-29 に bundle `claudecode-global-setup` とともに閉じた)。
 
 ## このリポジトリで開発する人向け
 
@@ -24,8 +24,12 @@ node scripts/sync-payload.mjs --list             # manifest の全マッピン�
 node scripts/sync-payload.mjs --check            # 乖離検知(書き込みなし)。乖離があれば exit 1
 node scripts/sync-payload.mjs --check-artifacts  # payload/ 配下の禁止アーティファクトの残存を検知
 node scripts/sync-payload.mjs --apply            # 乖離を正本の内容で payload に反映(manual は書かない)
-node scripts/sync-payload.mjs --check --only payload/public-skills   # 1 つの配布物だけを対象にする
+node scripts/sync-payload.mjs --check --only payload/skills   # 1 つの配布物だけを対象にする
+node scripts/build-skill-catalog.mjs             # payload/スキルの一覧.html を作り直す(同期のあとに流す)
+node scripts/build-skill-catalog.mjs --check     # 一覧が payload の SKILL.md と scripts/skill-catalog.json に合っているかを確かめる
 ```
+
+`payload/スキルの一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が payload の SKILL.md と `scripts/skill-catalog.json`(工程、種類、連携の値)から作る。スキルを足すか移したら、`skill-catalog.json` を直してから作り直す。各スキルの説明の図は、スキルのフォルダに `references/スキルの構成.html` があれば、一覧が自動で埋め込む。図は正本の側で、スキル drawing-skill-mindmap で作る。
 
 ### manifest のモード
 

@@ -10,6 +10,8 @@ allowed-tools: Read, Write, Bash, Glob, AskUserQuestion
 
 コンサル業務フロー（docs/01_コンサル業務フロー/コンサル業務フロー.md）の段階5（施策設計・WBS化）を担う。WBSはWork Breakdown Structureの略で、作業を階層分解した一覧表を指す。判定レベル付き業務棚卸し表を入力に、タスクテンプレートを展開してWBSを生成する。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Phase 1: 入力確認
 
 `clients/` 配下を Glob で `業務棚卸し表_*.md` を探す。複数見つかった場合は AskUserQuestion で対象案件を選ばせる。見つけた棚卸し表を Read し、判定レベル列が全行埋まっているか確認する。未判定行が残っている場合は、consult-hearing または consult-level-agree での判定・合意完了を促して処理を停止する。

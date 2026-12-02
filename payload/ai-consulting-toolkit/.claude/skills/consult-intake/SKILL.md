@@ -12,6 +12,8 @@ allowed-tools: Read, Write, Edit, Bash, AskUserQuestion, Skill
 
 各PhaseのStep単位の詳細手順（本文・入力・完了条件・テンプレート）は `references/issue-intake-triage-procedure.md` に分離済み。本体には目次と骨子のみを記す。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Phase 1: 受付
 
 課題を自由文のまま受け取る。要約や解釈を加えず、受け取った文をそのまま次工程に渡す。

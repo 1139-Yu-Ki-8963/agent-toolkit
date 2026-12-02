@@ -87,5 +87,6 @@ Claude Code に、次の形で依頼する。
 1. `payload/` の下に、選んだファイルへの相対パスの symlink を置く。
 2. 公開の側の承認の記録に、そのファイルの行を足す。
 3. 公開の側で同期のスクリプトを走らせ、写したものをコミットして push する。
+4. 一覧のサイト(https://1139-yu-ki-8963.github.io/slide-creator-studio-slides/)のリポジトリ `slide-creator-studio-slides` で、`CHROME_PATH=<ヘッドレスのブラウザのパス> node scripts/build-site.mjs` を走らせ、差分を確かめてコミットして push する。一覧、スライドの写し、サムネイルが作り直される。
 
 公開の側は、資料のほかに、一式の `.claude/skills/`、`.claude/rules/`、`design-systems/` の下のデザインシステムごとのフォルダ、`tools/`、この `README.md`、`CLAUDE.md` を、コミットした状態で写す。`ng-examples/` と、`.gitignore` にある見本の描いたファイル(`.dc.html`、`canvas.json`、`確認用の画像/`、`測った値.json`)は、写さない。

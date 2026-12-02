@@ -1,79 +1,40 @@
 # agent-toolkit
 
-Claude Code で使うスキル集を、公開できると判断した範囲だけ選んで配布するリポジトリ。各スキル集は `payload/` の下に 1 フォルダずつ置き、正本(private な作業環境)から `scripts/sync-payload.mjs` で写す。
+Claude Code で使うスキル集を、公開できると判断した範囲だけ選んで配布するリポジトリ。スキルは `payload/` の下に置き、正本(private な作業環境)から `scripts/sync-payload.mjs` で写す。
 
 2026-09-29 に、PC 全体の環境をセットアップする bundle `claudecode-global-setup`(スキル、規約、hook、サブエージェント、インストーラ)を閉じた。正本の側が 2026-09-20 に全面解体され、配布物だけが残っていたため。いまの配布物は、フォルダを置くだけで動くスキル集だけである。
 
 ## 導入
 
-`payload/public-skills/.claude/` の中身を、使うプロジェクトの直下の `.claude/` に置く。settings.json への追加は要らない。
+スキルのフォルダを、使うプロジェクトの直下の `.claude/skills/` に写す。settings.json への追加は要らない。
 
 ```bash
 git clone https://github.com/1139-Yu-Ki-8963/agent-toolkit.git
-cp -R agent-toolkit/payload/public-skills/.claude/rules/<規約のフォルダ> <プロジェクト>/.claude/rules/
-cp -R agent-toolkit/payload/public-skills/.claude/skills/<スキル名> <プロジェクト>/.claude/skills/
+cp -R agent-toolkit/payload/skills/.claude/skills/<スキル名> <プロジェクト>/.claude/skills/
 ```
 
-`~/.claude/skills/` や `~/.claude/rules/` には置かない。規約は作業中のプロジェクトの中のファイルにしか効かないため、`~/.claude/` の下に置いたスキルを読んでも規約が読み込まれず、スキルが最初の step で中止する。
+どのスキルがどの工程で使えるかは、[`payload/スキルの一覧.html`](payload/スキルの一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルの一覧.html)で見る。スキル名を押すと、説明、置き場、連携するスキル、マインドマップが出る。
 
 ## payload 構成
 
+フォルダに分けるのは、スキルが同じフォルダのほかのファイル(規約、デザインシステム、雛形)を使うときだけである。単体で動くスキルは `skills/` にまとめ、手直しが要るスキルは `隔離/` に置く。すべて公開している。
+
 ```
 payload/
-├── public-skills/                        プロジェクトの .claude/ に置いて動く公開スキル集
-│   ├── README.md
-│   └── .claude/
-│       ├── rules/                        規約 3 つ(rule-writing、hook-writing、behavior)
-│       └── skills/
-│           ├── revising-skill-writing-rule/
-│           ├── checking-ui-with-rules/
-│           ├── fixing-ui-with-rules/
-│           ├── managing-textlint-banned-words/
-│           ├── converting-mermaid-md-to-html/
-│           └── reporting-textlint-findings/
-├── ai-consulting-toolkit/                AI 推進コンサルタントの道具箱
-│   ├── README.md                         業務フロー・ドキュメント一覧・スキル一覧の入口
-│   ├── .claude/skills/                   consult-* スキル
-│   ├── docs/                             業務フロー、判定基準、テンプレート、案件フォルダ設計(14)
-│   ├── templates/案件雛形/               新しい案件を始めるとき複製するフォルダ一式
-│   └── portal/                           業務管理ポータル(データは架空のプロトタイプ)
-├── slide-creator-studio/                 Claude デザインの上にスライドを作るスキルと規約
-│   ├── README.md
-│   ├── .claude/
-│   │   ├── rules/slide-writing/  スライドの書き方の規約、デザインシステム「墨と赤」、見本
-│   │   └── skills/
-│   │       ├── creating-claude-design-slide/
-│   │       ├── checking-one-slide-one-message/
-│   │       ├── checking-slide-story/
-│   │       └── assembling-claude-design-slides/
-│   ├── slides/2026-11-14_理想のAI駆動開発フロー/理想のAI駆動開発フロースライド.html   スキルで作った資料 11 枚
-│   ├── slides/2026-11-14_AI駆動開発フローの資料マップ/AI駆動開発フローの資料マップ.html   工程ごとに作る資料の図
-│   ├── slides/2026-11-16_AIエージェントの誤りを止める層の形/AIエージェントの誤りを止める層の形の活用例.md   スライド 2 枚の資料の、見せる場面と目的
-│   ├── slides/2026-11-16_AIエージェントの誤りを止める層の形/AIエージェントの誤りを止める層の形スライド.html   良い例と失敗例のスライド 2 枚
-│   ├── slides/2026-11-19_PoCを前提にした基本設計書の管理/PoCを前提にした基本設計書の管理スライド.html   画面の図と番号で設計書を管理する仕組みのスライド 18 枚
-│   └── slides/2026-11-19_PoCを前提にした基本設計書の管理/画面基本設計書のサンプル.html   その仕組みで作った設計書のサンプル 1 本
-├── engineering-handbook/                 ベテランエンジニアのように振る舞わせる規約 2 本とスキル 9 本
-│   ├── README.md
-│   ├── LICENSE                           MIT(pstack 由来の部分を含む)
-│   ├── NOTICE.md                         もとにした pstack の著作権表示と、ファイルの対応
-│   ├── rules/                            .claude/rules/ に置く規約(veteran-engineer、agent-behavior)
-│   └── skills/                           .claude/skills/ に置くスキル(investigate、bug-fix など 9 本)
-├── skill-static-checker/                 スキルの構造と危険の静的チェックと、重複の検査を行うスキル 2 本
-│   ├── README.md
-│   ├── スキルとツールの責務.html          step ごとのツールと AI の受け持ちの一覧
-│   ├── SkillEvaluator との対応.md         SkillEvaluator のどの検査を写したかの記録
-│   ├── .claude/skills/                   スキル 2 本と、テスト計画書と判定の記録
-│   └── sample-reports/                   報告の HTML の見本 4 本
-├── test-skills/                          資料「品質保証のテストの 2 つの軸」のテストの道具の skill 11 本
-│   ├── README.md
-│   ├── LICENSE                           MIT(pstack、break-ui、gstack 由来の部分を含む)
-│   ├── NOTICE.md                         もとにした作品と、ファイルの対応
-│   ├── setup.sh                          designing-test-cases が使う Python のパッケージを確かめる
-│   ├── .claude/skills/                   skill 11 本(gstack から作った gstack-qa など 3 本を含む)
-│   └── third-party/gstack/               gstack のライセンスと、gstack がもとにした作品の表示
+├── スキルの一覧.html          全 64 本を、Web 開発の工程と種類で並べた一覧(scripts/build-skill-catalog.mjs が作る)
+├── skills/                    単体で動くスキル 14 本
+│   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
+│   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
+│   └── .claude/skills/
+├── skill-factory/             スキルを作る流れのスキル 17 本と、その規約と hook
+├── slide-creator-studio/      スライドを作るスキル 2 本と、デザインシステム、tools、資料
+├── ai-consulting-toolkit/     AI 推進コンサルのスキル 15 本と、docs、templates、portal
+└── 隔離/                      手直しが要るスキル 16 本(公開のまま)
+    ├── engineering-handbook/  pstack を訳したスキル 9 本と規約 2 本
+    └── test-skills/           pstack と gstack を訳したまま、雛形で作り直していないスキル 7 本
 ```
 
-2026-09-29 に、reverse-docs-skills、claude-code-template、explanation-slides-kit、ai-driven-development-setup、ai-consulting-toolkit の公開をやめた。2026-10-05 に、`.claude/` 配下の構成に改め、規約を 1 ファイル版に一本化し、reviewing-agent-skills(checking-skill-with-template に置き換え)の公開をやめた。同日、ai-consulting-toolkit の公開を再開した(skills、docs、portal に加え、templates と README.md を同期)。
+2026-12-03 に、public-skills、test-skills、engineering-handbook、skill-static-checker の 4 つのスキル集をやめ、上の形に移した。revising-skill-writing-rule は skill-factory に移した。public-skills の規約と docs と README、skill-static-checker の README と報告の見本と説明の文書とテストは `skills/docs/` に、test-skills の setup.sh は `隔離/test-skills/` に置いた。test-skills の工程の一覧の HTML は、`スキルの一覧.html` に置き換えた。
 
 ## ai-consulting-toolkit(AI 推進コンサルタントの道具箱)
 
@@ -101,41 +62,13 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 資料「会員サイトの申込の画面の作り直しの提案」は、デザインシステム「紺と紫」で作った、Web 開発の提案の見本 19 枚(課題、提案、進め方の 3 つの章と、数字の出どころの付録)を、1 つの HTML にまとめたもの([`payload/slide-creator-studio/slides/2026-11-24_会員サイトの申込の画面の作り直しの提案/会員サイトの申込の画面の作り直しの提案スライド.html`](payload/slide-creator-studio/slides/2026-11-24_会員サイトの申込の画面の作り直しの提案/会員サイトの申込の画面の作り直しの提案スライド.html))。中身は架空。ファイルを落としてブラウザで開き、← → かスペースでページを送る。2026-11-25 に公開を始めた。
 
-## engineering-handbook(ベテランエンジニアのように振る舞わせる規約とスキル)
+## skills と 隔離
 
-Claude Code に、ベテランエンジニアの判断と作業の進め方をさせるための一式。規約 2 本(ベテランエンジニアの振る舞い、エージェントの振る舞い)と、作業ごとのスキル 9 本(調査、試作、計画、機能追加、バグ修正、リファクタ、性能改善、PR 作成、PR 対応)からなる。スキルは規約がなくても単体で動く。`rules/` を `.claude/rules/` に、`skills/` を `.claude/skills/` に、必要なものだけ写して使う。使い方は [`payload/engineering-handbook/README.md`](payload/engineering-handbook/README.md) にある。
+`skills/` の 14 本は、それぞれ単体で動く。正本は、~/Projects/public-skills、~/Projects/test-skills、~/Projects/skill-static-checker、~/Projects/skill-factory(drawing-skill-mindmap)の 4 つで、同期の対応表はスキル 1 本ずつの対応にしている。
 
-Cursor の公式プラグインリポジトリにある pstack(作者 Lauren Tan、MIT License)を、日本語に訳し、要約し、Claude Code で単体で動くように作り直したもの。ライセンスは [`payload/engineering-handbook/LICENSE`](payload/engineering-handbook/LICENSE)、もとにしたファイルの対応は [`payload/engineering-handbook/NOTICE.md`](payload/engineering-handbook/NOTICE.md) にある。2026-11-17 に公開を始めた。
+隔離のほかの 48 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。図は、スキル drawing-skill-mindmap が、SKILL.md とフォルダのファイルから作る。`スキルの一覧.html` は、この図があるスキルで、図を埋め込んで見せる。
 
-## skill-static-checker(スキルの構造と危険の静的チェックと、重複の検査)
-
-2 本のスキルを持つ。NVIDIA の SkillEvaluator の Tier 1 と Tier 2 に当たる検査を、日本語のスキルと skill-factory の規約に合わせて行う。
-
-- scoring-skill-structure-and-danger: スキルのフォルダを動かさずに調べ、構造の点数(100 点から減点し、70 点が合格ライン)と、危険の合否を出し、報告の HTML を書く。Tier 1 に当たる。
-- checking-skill-duplication: スキルの中で同じ指示を繰り返す節と、役目が重なるほかのスキルを、判定者 2 人(サブエージェント)に仕分けさせ、重複の検査の合否と報告の HTML を出す。Tier 2 に当たり、節の本文を埋め込みの提供元に送らない。
-
-どちらも、スキルのフォルダを `.claude/skills/` に写して使う。node が要る。step ごとのツールと AI の受け持ちは [`payload/skill-static-checker/スキルとツールの責務.html`](payload/skill-static-checker/スキルとツールの責務.html)、SkillEvaluator のどの検査を写したかは [`payload/skill-static-checker/SkillEvaluator との対応.md`](<payload/skill-static-checker/SkillEvaluator との対応.md>) にある。スキルが名前で挙げる規約は、[`payload/skill-factory/.claude/rules/`](payload/skill-factory/.claude/rules/) にある。報告の見本は [`payload/skill-static-checker/sample-reports/`](payload/skill-static-checker/sample-reports/) にあり、ファイルを落としてブラウザで開く。使い方は [`payload/skill-static-checker/README.md`](payload/skill-static-checker/README.md) にある。2026-11-19 に公開を始めた。
-
-## test-skills(品質保証のテストの道具)
-
-slide-creator-studio の資料「品質保証のテストの 2 つの軸」で挙げたテストの道具を、Claude Code の skill として集めた 11 本。形式検証、仕様のテスト、UI/UX、セキュリティ、性能、互換性、信頼性の項目ごとに、skill を当てている。このフォルダで Claude Code を開くか、skill のフォルダを `.claude/skills/` に写して使う。使い方は [`payload/test-skills/README.md`](payload/test-skills/README.md) にある。
-
-gstack(作者 Garry Tan、MIT License)の qa、design-review、benchmark を日本語に訳し、gstack を入れなくても Claude Code だけで動くように書き直して、名前の前に `gstack-` を付けた 3 本を含む。3 本とも Playwright の MCP を使う(2026-11-27 に書き直した)。ほかの 8 本のうち 5 本は、pstack と break-ui をもとにした。2026-11-27 に、テストベースから選んだ工程のブラックボックステストのテストケースを作る designing-black-box-test-cases を足し、gstack-ios-design-review、gstack-cso、gstack-canary の公開をやめた。同じ日に、テストケースの md から Playwright で E2E のテストを書いて流す running-e2e-tests-from-test-case-md を足した。ライセンスは [`payload/test-skills/LICENSE`](payload/test-skills/LICENSE)、もとにした作品は [`payload/test-skills/NOTICE.md`](payload/test-skills/NOTICE.md) にある。2026-11-27 に公開を始めた。
-
-## public-skills(プロジェクトに置いて動く公開スキル集)
-
-各スキルは、他のスキルを参照せず単体で動く。導入手順と一覧は [`payload/public-skills/README.md`](payload/public-skills/README.md) にある。
-
-| スキル | 何をするか | 前提 |
-|---|---|---|
-| [`revising-skill-writing-rule`](payload/public-skills/.claude/skills/revising-skill-writing-rule/SKILL.md) | スキル作成の規約の一式(規約、雛形、完成例)に決まりを足す、直す、消す依頼を、既にある決まりと突き合わせて、置く位置を決め、承認を得て反映する | 規約の一式(skill-factory の `.claude/rules/skill-writing`)。パスで渡す |
-| [`checking-ui-with-rules`](payload/public-skills/.claude/skills/checking-ui-with-rules/SKILL.md) | ルールの文書を規約にし、画面のファイルと画面を照合者 2 人に見比べさせ、指摘の一覧を結果のフォルダに書く。直したあとの調べ直しも受け持つ | node、npm、git。画面の URL を渡すときは Playwright と Chromium(スキルが入れる) |
-| [`fixing-ui-with-rules`](payload/public-skills/.claude/skills/fixing-ui-with-rules/SKILL.md) | checking-ui-with-rules の指摘の一覧のうち、頼まれた番号の指摘だけを画面のファイルに直し、調べ直しの頼み方を出す | node、npm |
-| [`managing-textlint-banned-words`](payload/public-skills/.claude/skills/managing-textlint-banned-words/SKILL.md) | textlint の禁止語の辞書と設定と hooks を依頼どおりの状態にし、辞書を一覧で表示する | node、npm。textlint のパッケージはスキルが入れる |
-| [`converting-mermaid-md-to-html`](payload/public-skills/.claude/skills/converting-mermaid-md-to-html/SKILL.md) | Mermaid の図を含む md 1 本を、図を描画した 1 ページの HTML に変換する | hugo(extended)。無ければスキルが入れ方を案内する |
-| [`reporting-textlint-findings`](payload/public-skills/.claude/skills/reporting-textlint-findings/SKILL.md) | md を textlint で検査し、指摘箇所に波線を引いた HTML を書き出す | node と textlint のパッケージ(一覧はスキルの SKILL.md) |
-
-スキルを作る流れのスキルと規約 skill-writing は、[`payload/skill-factory/`](payload/skill-factory/) にある。規約は、プロジェクトの `.claude/skills/` の下のファイルを読むか書くときに自動で読み込まれる。
+`隔離/` の 16 本は、ほかの作品(pstack、gstack)を訳した形のままで、スキルの雛形(phase と step、全スキル共通の決まり.md)で作り直していないものである。作り直したら、`skills/` に移す。もとにした作品のライセンスは、`隔離/engineering-handbook/LICENSE`、`隔離/test-skills/LICENSE`、`隔離/test-skills/NOTICE.md`、`隔離/test-skills/third-party/` にある。`隔離/engineering-handbook/` の README と NOTICE は、2026-12-03 の時点の公開の版のまま止めている(対応表の manual)。
 
 ## 更新(payload の同期)
 
@@ -151,6 +84,8 @@ agent-toolkit/
 ├── payload/                         配布物(上の「payload 構成」)
 └── scripts/
     ├── sync-payload.mjs             乖離検知と同期(--list / --check / --check-artifacts / --apply)
+    ├── build-skill-catalog.mjs      payload/スキルの一覧.html を作る(--check で古いかを確かめる)
+    ├── skill-catalog.json           一覧の工程、種類、連携の値
     ├── check-payload-sync.sh        commit 時に乖離を検知して止める hook
     ├── check-payload-artifacts.sh   commit 時に配布禁止の生成物を検知して止める hook
     └── payload-artifacts.json       配布禁止パターン(公開側は枠だけ)

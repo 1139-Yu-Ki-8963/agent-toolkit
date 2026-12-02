@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>数字と、式か数え方</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--design-system:ink-and-red;--ink:#16202B;--sub:#5B6672;--line:#C9CFD6;--tint:#F1F3F5;--red:#B3261E;--bg:#FFFFFF}
+.t-資料の名前{font-size:24px;font-weight:400;line-height:32px;color:var(--sub)}
+.t-タイトル{font-size:24px;font-weight:400;line-height:32px;color:var(--sub)}
+.t-結論の一文{font-size:56px;font-weight:700;line-height:78px;color:var(--ink)}
+.t-ページ番号{font-size:24px;font-weight:400;line-height:32px;color:var(--sub)}
+.t-付録の出典{font-size:24px;font-weight:400;line-height:32px;color:var(--sub)}
+.t-ラベル{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-列の上のラベル{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-行の見出し{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-表の見出し{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-表の行の名前{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-表のセル{font-size:32px;font-weight:400;line-height:44px;color:var(--ink)}
+.t-カードの見出し{font-size:44px;font-weight:700;line-height:62px;color:var(--ink)}
+.t-点の見出し{font-size:44px;font-weight:700;line-height:62px;color:var(--ink)}
+.t-まとめの原因と提案{font-size:44px;font-weight:700;line-height:62px;color:var(--ink)}
+.t-言葉の説明{font-size:24px;font-weight:400;line-height:34px;color:var(--ink)}
+.t-図の中の説明{font-size:32px;font-weight:400;line-height:44px;color:var(--ink)}
+.t-補う説明{font-size:32px;font-weight:400;line-height:32px;color:var(--ink)}
+.t-値の説明{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-時点の名前{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-見てほしい点のラベル{font-size:32px;font-weight:400;line-height:44px;color:var(--sub)}
+.t-図の中のカードの名前{font-size:44px;font-weight:700;line-height:44px;color:var(--ink)}
+.t-矢印に添える名前{font-size:32px;font-weight:400;line-height:44px;color:var(--ink)}
+.t-項目の名前{font-size:32px;font-weight:400;line-height:44px;color:var(--ink)}
+.t-棒の値{font-size:44px;font-weight:700;line-height:62px;color:var(--ink)}
+.t-図に添える値{font-size:56px;font-weight:700;line-height:78px;color:var(--ink)}
+.t-主な数字{font-size:88px;font-weight:700;line-height:96px;color:var(--ink)}
+.t-次のアクションの期日{font-size:56px;font-weight:700;line-height:78px;color:var(--ink)}
+.t-次のアクションの読者の期日{font-size:88px;font-weight:700;line-height:96px;color:var(--ink)}
+.t-次のアクションの文{font-size:56px;font-weight:400;line-height:78px;color:var(--ink)}
+.t-グラフの軸の名前{font-size:24px;font-weight:400;line-height:34px;color:var(--sub)}
+.t-グラフの軸の値{font-size:24px;font-weight:400;line-height:34px;color:var(--sub)}
+body{margin:0}
+svg{display:block}
+.s{position:relative;width:1920px/*スライドの幅*/;height:1080px/*スライドの高さ*/;background:var(--bg);color:var(--ink);font-family:'Inter','Zen Kaku Gothic New',sans-serif;line-height:1.4/*文字の行の高さの既定の倍率*/;font-feature-settings:'palt'/*字詰めの指定*/;word-break:auto-phrase/*折り返しの指定*/}
+.hd{position:absolute;left:80px/*本文領域の左端*/;top:64px/*資料の名前とタイトルの行の上端*/;height:32px/*文字の行の高さ.資料の名前*/;display:flex;align-items:baseline;white-space:nowrap/*1 行に置く字の折り返しの指定*/}
+.hd i{font-style:normal;margin:0 16px/*区切りの記号の左右の間*/;font-size:24px/*文字の大きさ.資料の名前*/;line-height:32px/*文字の行の高さ.資料の名前*/;color:var(--sub)}
+.cc{position:absolute;left:80px/*本文領域の左端*/;top:112px/*結論の一文の上端*/;width:1760px/*本文領域の幅*/;margin:0}
+.bd{position:absolute;left:80px/*本文領域の左端*/;top:310px/*本文領域の上端*/;width:1760px/*本文領域の幅*/;height:650px/*本文領域の高さ*/;display:flex;flex-direction:column;justify-content:center}
+.ft{position:absolute;left:1648px/*スライドの幅 - ページ番号の右端の余白 - ページ番号の欄の幅*/;width:192px/*ページ番号の欄の幅*/;text-align:right;top:988px/*ページ番号の上端*/;height:32px/*文字の行の高さ.ページ番号*/}
+[data-role]{white-space:nowrap/*1 行に置く字の折り返しの指定*/}
+.cc[data-role]{white-space:normal;display:block}
+.ft[data-role]{display:block}
+.lb{display:block}
+.rf{display:inline-block}
+.it{display:flex;align-items:baseline}
+.k{display:flex;align-items:baseline;gap:8px/*間隔.項目の名前と値*/;white-space:nowrap/*1 行に置く字の折り返しの指定*/}
+.k .n{margin-left:24px/*間隔.値と値の説明 - 間隔.項目の名前と値*/}
+.br{display:flex}
+.rl{position:relative}
+.rl>i{position:absolute;top:0}
+.fg{position:relative}
+.fg>*{position:absolute;white-space:nowrap/*1 行に置く字の折り返しの指定*/}
+.fg [data-role],.pt [data-role]{display:block}
+.pt [data-role]{width:max-content}
+.av{display:flex;justify-content:space-between;margin-top:8px/*間隔.軸と軸の値*/}
+.ax{margin-top:8px/*間隔.棒と軸*/}
+.tl{display:block}
+.pt{display:grid;column-gap:64px/*間隔.まとまりとまとまり*/}
+.pt .t-時点の名前{margin-top:16px/*間隔.時間の線と点の文字*/}
+.pt .t-点の見出し{margin-top:8px/*間隔.名前と、その中身*/}
+.pt .t-言葉の説明{margin-top:16px/*間隔.点の見出しと言葉の説明*/}
+.tb{display:grid;column-gap:32px/*表の列と列の間*/;align-content:center}
+.tb .gp{grid-column:1/-1;height:16px/*表の出どころのまとまりの間*/}
+.so{box-sizing:border-box;padding:0 32px/*出どころの面の余白(左右)*/;background:var(--ink);display:flex;flex-direction:column;justify-content:center}
+.so [data-role]{color:var(--bg);display:block}
+.so .sn{font-weight:700}
+.bs{box-sizing:border-box;height:120px/*土台の帯の高さ*/;padding:0 32px/*つながりの帯とカードの内側の余白*/;background:var(--ink);display:flex;align-items:center;white-space:nowrap/*1 行に置く字の折り返しの指定*/}
+.bs>div{display:flex;align-items:baseline;gap:32px/*間隔.土台の帯の名前と補う説明*/}
+.bs [data-role]{color:var(--bg)}
+.cs{display:grid;column-gap:32px/*つながりの差し替えるカードの間*/;margin:8px/*間隔.名前と、その中身*/ 0 8px/*間隔.差し替えるカードと土台の帯*/}
+.bx{box-sizing:border-box;height:200px/*つながりの差し替えるカードの高さ*/;padding:0 31px/*カードの余白 - カードの枠線の太さ*/;background:var(--bg);border:1px/*カードの枠線の太さ*/ solid var(--line);border-radius:8px/*カードの角丸*/;display:flex;flex-direction:column;justify-content:center;white-space:nowrap/*1 行に置く字の折り返しの指定*/}
+.bx .t-補う説明{margin-top:8px/*間隔.カードの名前と補う説明*/}
+.bx.mn{background:var(--red);border-color:var(--red)}
+.bx.mn [data-role]{color:var(--bg)}
+
+.tb .v{text-align:right}
+.tb .r{text-align:right}
+</style>
+</helmet>
+<div class="s">
+<div class="hd" data-part="資料の名前とタイトル"><span class="t-資料の名前" data-role="資料の名前">業務システム刷新の提案</span><i>|</i><span class="t-タイトル" data-role="タイトル">数字と、式か数え方</span></div>
+<p class="t-結論の一文 cc" data-role="結論の一文" data-part="結論の一文">資料の数字は、<span style="white-space:nowrap">3</span> つの記録の値と、値からの計算で出している</p>
+<div class="bd" data-part="本文領域">
+<div class="tb" data-part="表" data-full-width style="grid-template-columns:464px auto auto auto;width:1760px;height:650px">
+<div class="t-表の見出し" data-role="表の見出し" style="margin-bottom:8px">出どころ(3 つの記録と、計算)</div>
+<div class="t-表の見出し" data-role="表の見出し" style="margin-bottom:8px">数字</div>
+<div class="t-表の見出し r" data-role="表の見出し" style="margin-bottom:8px">値</div>
+<div class="t-表の見出し" data-role="表の見出し" style="margin-bottom:8px">式か数え方</div>
+<div class="so" data-part="出どころの面" style="grid-row:span 4"><span class="t-表のセル sn" data-role="表のセル">記録1 課題管理表</span><span class="t-表のセル" data-role="表のセル">2026年4〜9月</span></div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">手戻り</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">120件</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">種別が手戻りの課題の数</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">レビュー後の仕様変更</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">96件</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">原因がレビュー後の仕様変更の課題の数</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">基本設計と、詳細設計</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">58件、38件</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">96件のうち、変更が出た設計書ごとの数</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">設計の前提が文書になかった</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">81件</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">96件の原因の欄と議事録から数えた数</div>
+<div class="gp"></div>
+<div class="so" data-part="出どころの面" style="grid-row:span 1"><span class="t-表のセル sn" data-role="表のセル">記録2 工数管理表</span><span class="t-表のセル" data-role="表のセル">2026年4〜9月</span></div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:104px;line-height:104px">96件の対応</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:104px;line-height:104px">240人日</div>
+<div class="t-値の説明" data-role="値の説明" style="height:104px;line-height:104px">課題ごとの対応の工数の合計</div>
+<div class="gp"></div>
+<div class="so" data-part="出どころの面" style="grid-row:span 3"><span class="t-表のセル sn" data-role="表のセル">記録3 試行の記録(3案件)</span><span class="t-表のセル" data-role="表のセル">2026年10月</span></div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">先に配った後の手戻り</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">約30件</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">3案件の平均、範囲 25〜35件</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">中身の確認</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">20分、55分</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">60分 −説明40分、60分 −説明5分</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">1案件あたりの追加の手間</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">4時間</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">3案件の平均</div>
+<div class="gp"></div>
+<div class="so" data-part="出どころの面" style="grid-row:span 3"><span class="t-表のセル sn" data-role="表のセル">記録1〜3の値からの計算</span></div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">1件あたりの対応</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">2.5人日</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">240人日 ÷ 96件</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">半年の追加の手間</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">6人日</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">4時間 × 12案件÷1日8時間</div>
+<div class="t-表の行の名前" data-role="表の行の名前" style="height:44px;line-height:44px">対応の減少</div>
+<div class="t-表のセル v" data-role="表のセル" style="height:44px;line-height:44px">約165人日</div>
+<div class="t-値の説明" data-role="値の説明" style="height:44px;line-height:44px">(96件 − 30件)× 2.5人日</div>
+</div>
+</div>
+<div class="t-ページ番号 ft" data-role="ページ番号" data-part="ページ番号">付録1</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+<script type="application/json" data-slide-data>{
+  "template": "source-table",
+  "section": "数字と、式か数え方",
+  "page": "付録1",
+  "conclusion": "資料の数字は、3 つの記録の値と、値からの計算で出している",
+  "from": [
+    "数字と、式か数え方"
+  ],
+  "content": {
+    "headers": [
+      "出どころ(3 つの記録と、計算)",
+      "数字",
+      "値",
+      "式か数え方"
+    ],
+    "groups": [
+      {
+        "source": "記録1 課題管理表",
+        "period": "2026年4〜9月",
+        "rows": [
+          {
+            "name": "手戻り",
+            "value": [
+              {
+                "n": 120,
+                "unit": "件"
+              }
+            ],
+            "how": "種別が手戻りの課題の数"
+          },
+          {
+            "name": "レビュー後の仕様変更",
+            "value": [
+              {
+                "n": 96,
+                "unit": "件"
+              }
+            ],
+            "how": "原因がレビュー後の仕様変更の課題の数"
+          },
+          {
+            "name": "基本設計と、詳細設計",
+            "value": [
+              {
+                "n": 58,
+                "unit": "件"
+              },
+              {
+                "n": 38,
+                "unit": "件"
+              }
+            ],
+            "how": "96件のうち、変更が出た設計書ごとの数"
+          },
+          {
+            "name": "設計の前提が文書になかった",
+            "value": [
+              {
+                "n": 81,
+                "unit": "件"
+              }
+            ],
+            "how": "96件の原因の欄と議事録から数えた数"
+          }
+        ]
+      },
+      {
+        "source": "記録2 工数管理表",
+        "period": "2026年4〜9月",
+        "rows": [
+          {
+            "name": "96件の対応",
+            "value": [
+              {
+                "n": 240,
+                "unit": "人日"
+              }
+            ],
+            "how": "課題ごとの対応の工数の合計"
+          }
+        ]
+      },
+      {
+        "source": "記録3 試行の記録(3案件)",
+        "period": "2026年10月",
+        "rows": [
+          {
+            "name": "先に配った後の手戻り",
+            "value": [
+              {
+                "n": 30,
+                "unit": "件",
+                "approx": true
+              }
+            ],
+            "how": "3案件の平均、範囲 25〜35件"
+          },
+          {
+            "name": "中身の確認",
+            "value": [
+              {
+                "n": 20,
+                "unit": "分"
+              },
+              {
+                "n": 55,
+                "unit": "分"
+              }
+            ],
+            "how": "60分 −説明40分、60分 −説明5分"
+          },
+          {
+            "name": "1案件あたりの追加の手間",
+            "value": [
+              {
+                "n": 4,
+                "unit": "時間"
+              }
+            ],
+            "how": "3案件の平均"
+          }
+        ]
+      },
+      {
+        "source": "記録1〜3の値からの計算",
+        "rows": [
+          {
+            "name": "1件あたりの対応",
+            "value": [
+              {
+                "n": 2.5,
+                "unit": "人日"
+              }
+            ],
+            "how": "240人日 ÷ 96件"
+          },
+          {
+            "name": "半年の追加の手間",
+            "value": [
+              {
+                "n": 6,
+                "unit": "人日"
+              }
+            ],
+            "how": "4時間 × 12案件÷1日8時間"
+          },
+          {
+            "name": "対応の減少",
+            "value": [
+              {
+                "n": 165,
+                "unit": "人日",
+                "approx": true
+              }
+            ],
+            "how": "(96件 − 30件)× 2.5人日"
+          }
+        ]
+      }
+    ]
+  }
+}</script>
+</body>
+</html>

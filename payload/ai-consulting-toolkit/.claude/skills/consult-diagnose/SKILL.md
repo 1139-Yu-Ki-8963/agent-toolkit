@@ -10,6 +10,8 @@ allowed-tools: Read, Write, Bash, Glob
 
 顧客プロジェクトに存在する Claude Code 設定（CLAUDE.md・`.claude/rules/`・`.claude/skills/`・`settings.json` の hooks）を診断し、「何が設定されていて、何が足りないか」を HTML レポートにまとめる実行スキル。consult-repo-rules（規約整備）・consult-lint-setup（lint 導入）の前段に置き、提案の根拠を現状診断として提供する。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Phase 1: 設定資産の検出
 
 対象リポジトリ（以下 `<repo>`）で次を検出する。

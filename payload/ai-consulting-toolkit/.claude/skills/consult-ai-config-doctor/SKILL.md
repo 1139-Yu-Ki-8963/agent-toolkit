@@ -10,6 +10,8 @@ allowed-tools: [Agent, Read, Grep, Bash, Write, AskUserQuestion]
 
 本スキルは **Claude Code 設定の運用実態に特化した診断ツール** であり、汎用のコード品質診断ではない。対象プロジェクトの `.claude/` 配下（CLAUDE.md・Rules・Skills・Hooks・Subagents）と、それらを支える自動化・運用衛生の計 6 ドメインを読み取り専用で並列診断し、D〜S の 5 段階（星 1〜5）で採点したうえで AI 駆動レベル 1〜5 と連動させ、ユーザー承認済みの処方箋（fix）適用まで一気通貫で担う。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Iron rules（最上位契約。本文の他の記述より優先する）
 
 1. 診断フェーズ（Phase 1〜3）は読み取り専用。Write は報告物と診断 JSON の保存のみに使う。設定ファイル本体・アセットの変更は一切行わない

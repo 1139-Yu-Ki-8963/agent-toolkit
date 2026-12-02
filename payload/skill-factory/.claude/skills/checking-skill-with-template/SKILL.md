@@ -82,6 +82,8 @@ description: 雛形「スキルの雛形(phase と step)」で作った既存の
 | `references/検証の指示文.md` | check-intermediate-names.mjs の説明書 | スクリプトの説明書 | `scripts/check-intermediate-names.mjs` の 1 行ごとの処理と理由 | 3-5 |
 | `references/検証の指示文.md` | check-heading-order.mjs の説明書 | スクリプトの説明書 | `scripts/check-heading-order.mjs` の 1 行ごとの処理と理由 | 3-5 |
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 
 - phase の入力: なし

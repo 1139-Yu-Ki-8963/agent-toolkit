@@ -10,6 +10,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, AskUserQuestion
 
 解決事例「prd長文-学術調」の解決策を顧客環境で再現する実行スキル。読み物の手順書ではなく、解析から検証までを本スキルが実行する。
 
+このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+
 ## Phase 1: プロジェクト解析
 
 対象リポジトリ（以下 `<repo>`）で次を調査する。
