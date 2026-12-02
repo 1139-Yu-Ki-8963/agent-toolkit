@@ -140,7 +140,7 @@ function parseMd(file) {
       if (a < 1 || b < a) fail(file + ' の節「仕様のトレーサビリティ」の行「' + row[0] + '」の範囲が、1 以上で始まりから終わりの順でない');
       const list = (byFile[m[1]] = byFile[m[1]] || []);
       const last = list[list.length - 1];
-      if (last && last.a === a && last.b === b && row[2] === '決まりを挙げた') continue; // 同じ行の 2 つ目からの決まり
+      if (last && last.a === a && last.b === b && (row[2] === '決まりを挙げた' || row[2] === '参照の見出しの決まり(候補の外)')) continue; // 同じ行の 2 つ目からの決まり
       list.push({ a, b, line: row[0] });
     }
     for (const [f, list] of Object.entries(byFile)) {
@@ -340,10 +340,10 @@ ${tmpHtml}
         const [line, src, kind] = grp[0];
         const sp = spanOf(line);
         const ln = sp.b > sp.a ? sp.a + '〜' + sp.b : String(sp.a);
-        const cls = kind === '決まりを挙げた' ? 'k-rule' : (kind === '見出し' || kind === '空の行' || kind === '決まりを含まない' || kind === '候補の外') ? 'k-none' : 'k-other';
+        const cls = kind === '決まりを挙げた' ? 'k-rule' : (kind === '見出し' || kind === '空の行' || kind === '決まりを含まない' || kind === '候補の外' || kind === '参照の見出しの決まり(候補の外)') ? 'k-none' : 'k-other';
         grp.forEach((row, j) => {
           const head = j === 0 ? '<td class="ln" rowspan="' + n + '">' + esc(ln) + '</td><td class="src" rowspan="' + n + '">' + esc(src) + '</td><td class="' + cls + '" rowspan="' + n + '">' + esc(kind) + '</td>' : '';
-          if (kind === '決まりを挙げた') out.push('<tr>' + head + '<td>' + esc(row[3]) + '</td><td>' + esc(row[4]) + '</td><td>' + (row[5] === 'なし' ? '<span class="miss">なし</span>' : L(row[5])) + '</td><td>' + R(row[6]) + '</td></tr>');
+          if (kind === '決まりを挙げた' || kind === '参照の見出しの決まり(候補の外)') out.push('<tr>' + head + '<td>' + esc(row[3]) + '</td><td>' + esc(row[4]) + '</td><td>' + (row[5] === 'なし' ? '<span class="miss">なし</span>' : L(row[5])) + '</td><td>' + R(row[6]) + '</td></tr>');
           else out.push('<tr>' + head + '<td colspan="4" class="sub">' + R(row[6]) + '</td></tr>');
         });
         k += n;
@@ -389,7 +389,10 @@ ${tmpHtml}
   const valueRows = Object.values(values).reduce((a, x) => a + x.length, 0);
   const valuesHtml = Object.keys(values).length ? foldTable(valueRows, '技法が求める値の表', '<div class="scroll"><table class="mx"><thead><tr><th>技法</th><th>技法が求める値</th><th>テストケース</th></tr></thead><tbody>' + Object.entries(values).map(([t, rs]) => rs.map((r, j) => '<tr>' + (j === 0 ? '<td rowspan="' + rs.length + '">' + (TECH_NOTE[t] || t) + '</td>' : '') + '<td>' + esc(r[0]) + (/^(値のグループ|業務の流れ)/.test(r[1]) ? '<span class="sub">' + esc(r[1].replace(/^(値のグループ|業務の流れ)/, '')) + '</span>' : '') + '</td><td>' + (r[3] === '○' ? L(r[2]) : '<span class="miss">なし</span> ' + R(r[4])) + '</td></tr>').join('')).join('') + '</tbody></table></div>') : '<p class="sub">技法が求める値はない(技法を掛けていない)。</p>';
   const simple = (t, empty) => t && t.rows.length ? '<div class="scroll"><table class="mx"><thead><tr>' + t.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map(r => '<tr>' + r.map(x => '<td>' + R(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<p class="sub">' + empty + '</p>';
-  const units = doc.missing ? { head: ['単位', '理由'], rows: doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) } : null;
+  // テストできなかった単位は、「足りない箇所」の工程の単位の行と、網羅の工程の単位の行のうち、理由が「どの候補の流れにも入らなかった」で始まる行
+  const unitRows = (doc.missing ? doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) : [])
+    .concat(doc.coverage.filter(r => r[1] === '工程の単位' && /^どの候補の流れにも入らなかった/.test(r[4] || '')).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[4]]));
+  const units = doc.missing || unitRows.length ? { head: ['単位', '理由'], rows: unitRows } : null;
   const moveRows = doc.coverage.filter(r => r[1] === MOVE_KIND);
   let movesSub = '';
   const movesHtml = (() => {

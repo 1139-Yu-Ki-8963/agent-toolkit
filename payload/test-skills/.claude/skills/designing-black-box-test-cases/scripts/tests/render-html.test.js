@@ -358,4 +358,44 @@ test("目次の確かめる相手の名前は、「…」で切らずに折り�
   assert.ok(fs.readFileSync(CHECK, "utf8").includes("!e.closest('.side')"), "check-html.js は、目次の「…」の切れをはみ出しに数える");
 });
 
+// 見本の md(なければテスト用の md)の写しを 1 つ選ぶ。結合があれば結合を使う
+const pickMd = () => { const names = fs.readdirSync(ex).filter(x => /^テストケース-.+\.md$/.test(x)).sort(); const name = names.includes('テストケース-結合.md') ? 'テストケース-結合.md' : names[0]; return { name, stage: name.match(/^テストケース-(.+)\.md$/)[1], text: fs.readFileSync(path.join(ex, name), 'utf8') }; };
+const outN = (h, stage) => +h.match(new RegExp('<nav class="side" data-side="' + stage + '"[\\s\\S]*?data-v="out" data-n="(\\d+)"'))[1];
+
+test('網羅の工程の単位の行のうち、理由が「どの候補の流れにも入らなかった」で始まる行は、テストしない範囲の「テストできなかった単位」に出て、件数が 1 増える', () => {
+  const m = pickMd();
+  const reason = 'どの候補の流れにも入らなかった(docs/会員登録の仕様.md:16、docs/会員登録の仕様.md:17)';
+  const text = m.text.replace(/(## 網羅\n\n\|[^\n]*\n\|[-| ]+\|\n)/, '$1| 工程の単位: 3 登録のあと | 工程の単位 | なし | × | ' + reason + ' |\n');
+  assert.notStrictEqual(text, m.text, '網羅の表に行を足せた');
+  const d = path.join(root, 'unit-out'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, m.name), text);
+  const base = path.join(root, 'unit-out-base'); fs.mkdirSync(base, { recursive: true });
+  fs.writeFileSync(path.join(base, m.name), m.text);
+  for (const x of [d, base]) { const r = run(RENDER, x); assert.strictEqual(r.status, 0, r.stderr); }
+  const part = html(d).split('id="out-' + m.stage + '"')[1].split('<section class="view"')[0].split('<h3>テストできなかった単位</h3>')[1].split('<h3>')[0];
+  assert.ok(part.includes('<td>3 登録のあと</td>'), part);
+  assert.ok(part.includes('どの候補の流れにも入らなかった'), part);
+  assert.strictEqual(outN(html(d), m.stage), outN(html(base), m.stage) + 1);
+});
+
+test('仕様のトレーサビリティの扱い「参照の見出しの決まり(候補の外)」の決まりが同じ行に 2 つあっても HTML にでき、色はテストケースのない扱いと同じで、決まりの列を出す', () => {
+  const m = pickMd();
+  const lines = m.text.split('\n');
+  const at = lines.findIndex(l => /^\| [^|]+:\d+ \| .* \| 決まりを挙げた \|/.test(l));
+  assert.ok(at > 0, 'md に、扱いが「決まりを挙げた」の行がある');
+  const c = lines[at].split(' | ');
+  c[2] = '参照の見出しの決まり(候補の外)'; c[5] = 'なし'; c[6] = '参照の見出しの決まり(候補の外) |';
+  const c2 = c.slice(); c2[3] = '決-901 参照の見出しだけの 2 つ目の決まり';
+  c[3] = '決-900 参照の見出しだけの 1 つ目の決まり';
+  lines.splice(at, 1, c.join(' | '), c2.join(' | '));
+  while (lines[at + 2] && lines[at + 2].startsWith(lines[at].split(' | ')[0] + ' | ')) lines.splice(at + 2, 1); // 同じ行の残りの決まりは外す
+  const d = path.join(root, 'ref-rule'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, m.name), lines.join('\n'));
+  const r = run(RENDER, d);
+  assert.strictEqual(r.status, 0, r.stderr);
+  const h = html(d);
+  assert.ok(h.includes('<td class="k-none" rowspan="2">参照の見出しの決まり(候補の外)</td>'), '扱いの色は k-none で、2 つの決まりを 1 つに束ねる');
+  assert.ok(h.includes('<td>決-900 参照の見出しだけの 1 つ目の決まり</td>') && h.includes('<td>決-901 参照の見出しだけの 2 つ目の決まり</td>'), '決まりの列を出す');
+});
+
 console.log(n + ' 件が成功');

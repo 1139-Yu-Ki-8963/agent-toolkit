@@ -415,7 +415,10 @@ ${tmpHtml}
   const valueRows = Object.values(values).reduce((a, x) => a + x.length, 0);
   const valuesHtml = Object.keys(values).length ? foldTable(valueRows, '技法が求める値の表', '<div class="scroll"><table class="mx"><thead><tr><th>技法</th><th>技法が求める値</th><th>テストケース</th></tr></thead><tbody>' + Object.entries(values).map(([t, rs]) => rs.map((r, j) => '<tr>' + (j === 0 ? '<td rowspan="' + rs.length + '">' + (TECH_NOTE[t] || t) + '</td>' : '') + '<td>' + esc(r[0]) + (/^(値のグループ|業務の流れ)/.test(r[1]) ? '<span class="sub">' + esc(r[1].replace(/^(値のグループ|業務の流れ)/, '')) + '</span>' : '') + '</td><td>' + (r[3] === '○' ? L(r[2]) : '<span class="miss">なし</span> ' + R(r[4])) + '</td></tr>').join('')).join('') + '</tbody></table></div>') : '<p class="sub">技法が求める値はない(技法を掛けていない)。</p>';
   const simple = (t, empty) => t && t.rows.length ? '<div class="scroll"><table class="mx"><thead><tr>' + t.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map(r => '<tr>' + r.map(x => '<td>' + R(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<p class="sub">' + empty + '</p>';
-  const units = doc.missing ? { head: ['単位', '理由'], rows: doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) } : null;
+  // テストできなかった単位は、「足りない箇所」の工程の単位の行と、網羅の工程の単位の行のうち、理由が「どの候補の流れにも入らなかった」で始まる行
+  const unitRows = (doc.missing ? doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) : [])
+    .concat(doc.coverage.filter(r => r[1] === '工程の単位' && /^どの候補の流れにも入らなかった/.test(r[4] || '')).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[4]]));
+  const units = doc.missing || unitRows.length ? { head: ['単位', '理由'], rows: unitRows } : null;
   const moveRows = doc.coverage.filter(r => r[1] === MOVE_KIND);
   let movesSub = '';
   const movesHtml = (() => {
