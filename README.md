@@ -139,7 +139,7 @@ gstack(作者 Garry Tan、MIT License)の qa、design-review、benchmark を日�
 
 ## 更新(payload の同期)
 
-`payload/` の中身は、private な正本のコピーである。`scripts/sync-manifest.json` の対応表に基づき、`scripts/sync-payload.mjs --check` で乖離を検知し、`--apply` で同期する。`git commit` 時には `scripts/check-payload-sync.sh` が乖離を検知して止める。公開の可否は `scripts/public-approval-ledger.md` に記録する。詳細は `CLAUDE.md` を参照。
+`payload/` の中身は、private な正本のコピーである。公開しないフォルダ `.private/` の対応表に基づき、`scripts/sync-payload.mjs --check` で乖離を検知し、`--apply` で同期する。`git commit` 時には `scripts/check-payload-sync.sh` が乖離を検知して止める。公開の可否は `.private/` の公開承認台帳に記録する。詳細は `CLAUDE.md` を参照。
 
 ## ディレクトリ構成
 
@@ -150,13 +150,13 @@ agent-toolkit/
 ├── .claude/settings.json            commit 時の同期検査 hook 2 本
 ├── payload/                         配布物(上の「payload 構成」)
 └── scripts/
-    ├── sync-manifest.json           正本 → payload の対応表
     ├── sync-payload.mjs             乖離検知と同期(--list / --check / --check-artifacts / --apply)
     ├── check-payload-sync.sh        commit 時に乖離を検知して止める hook
     ├── check-payload-artifacts.sh   commit 時に配布禁止の生成物を検知して止める hook
-    ├── payload-artifacts.json       配布禁止パターン(公開側は枠だけ)
-    └── public-approval-ledger.md    公開承認台帳
+    └── payload-artifacts.json       配布禁止パターン(公開側は枠だけ)
 ```
+
+正本 → payload の対応表と公開承認台帳は、公開しないフォルダ `.private/`(git の対象外)に置く。
 
 ## 要件
 

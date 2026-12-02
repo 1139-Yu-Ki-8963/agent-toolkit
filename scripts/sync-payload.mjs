@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 正本（~/agent-home・~/.claude）→ payload/ の乖離検知・同期スクリプト。
+// 正本(このリポジトリの外の作業環境)→ payload/ の乖離検知・同期スクリプト。
 // ゼロ依存。node:fs/path/os/process のみ使用。
 // 使い方: node scripts/sync-payload.mjs [--list|--check|--check-artifacts|--apply] [--only <dst-prefix>]
 //   --only <dst-prefix>: dst が指定 prefix で始まる mapping だけを対象に絞り込む
@@ -13,7 +13,8 @@ import { spawnSync } from "node:child_process";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const MANIFEST_PATH = path.join(__dirname, "sync-manifest.json");
+const PRIVATE_DIR = path.join(REPO_ROOT, ".private");
+const MANIFEST_PATH = path.join(PRIVATE_DIR, "sync-manifest.json");
 const ARTIFACTS_PATH = path.join(__dirname, "payload-artifacts.json");
 
 const args = process.argv.slice(2);
@@ -45,6 +46,10 @@ function resolveBuilder(m) {
 }
 
 function loadManifest() {
+  if (!fs.existsSync(MANIFEST_PATH)) {
+    console.error("写しの対応 .private/sync-manifest.json がない。正本のある PC でだけ使える。");
+    process.exit(1);
+  }
   const text = fs.readFileSync(MANIFEST_PATH, "utf8");
   const json = JSON.parse(text);
   let mappings = json.mappings;
@@ -81,8 +86,8 @@ function isExcluded(name) {
 function loadForbiddenPatterns() {
   const json = JSON.parse(fs.readFileSync(ARTIFACTS_PATH, "utf8"));
   // ローカルオーバーライド（リポジトリ外・非公開）: 固有プロジェクト名などの
-  // 検査文字列は公開リポジトリに置かず、~/agent-home/state/ 側で管理する。
-  const localPath = path.join(os.homedir(), "agent-home", "state", "payload-forbidden-content.json");
+  // 検査文字列は公開リポジトリに置かず、.private/ 側(git の対象外)で管理する。
+  const localPath = path.join(PRIVATE_DIR, "payload-forbidden-content.json");
   let local = {};
   if (fs.existsSync(localPath)) {
     local = JSON.parse(fs.readFileSync(localPath, "utf8"));
@@ -341,7 +346,7 @@ function cmdCheckArtifacts() {
     console.log("─".repeat(70));
     console.log(
       `禁止アーティファクトが ${hits.length} 件見つかりました。該当ファイルを payload/ から削除して` +
-      `ください。除外パターンの追加先は ~/agent-home/state/payload-forbidden-content.json です` +
+      `ください。除外パターンの追加先は .private/payload-forbidden-content.json です` +
       `（正本側の除外が漏れている場合は sync-manifest.json の mapping 見直しも検討する）。`
     );
     hasViolation = true;

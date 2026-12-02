@@ -35,7 +35,7 @@ Phase 1（並列診断）・Phase 6（再診断）で `investigator` に委任�
 ### rules
 
 - **検査対象パス**: 対象プロジェクトの `.claude/rules/`（グローバル `~/.claude/rules/` は対象外。本スキルはプロジェクト診断のため対象プロジェクト配下のみを見る）
-- **基準の正本参照**: `~/agent-home/skills/managing-agent-configs/references/rules/reviewing.md`
+- **基準の正本参照**: スキル managing-agent-configs の `references/rules/reviewing.md`
 - **代表チェック観点**:
   - フォルダ構造-深さ3準拠: `<scope>/<topic>/<name>/rule.md` の深さ 3 構造を満たすか
   - hook連携-スクリプト実在: rule.md が参照する hook script が実在し実行ビットを持つか
@@ -52,7 +52,7 @@ Phase 1（並列診断）・Phase 6（再診断）で `investigator` に委任�
 ### skills
 
 - **検査対象パス**: 対象プロジェクトの `.claude/skills/`（プロジェクトローカルスキルが存在する場合のみ。存在しなければ `present: false` で D）
-- **基準の正本参照**: `~/agent-home/skills/managing-agent-configs/references/skills/reviewing.md`
+- **基準の正本参照**: スキル managing-agent-configs の `references/skills/reviewing.md`
 - **代表チェック観点**:
   - frontmatter-3項目必須: `name` / `description`（TRIGGER when・SKIP） / `type` の 3 項目が揃っているか
   - Type判定-決定木整合: frontmatter の `type` が実際の挙動と一致しているか
@@ -65,7 +65,7 @@ Phase 1（並列診断）・Phase 6（再診断）で `investigator` に委任�
 ### hooks
 
 - **検査対象パス**: 対象プロジェクトの `.claude/settings.json` / `.claude/settings.local.json`
-- **基準の正本参照**: `~/agent-home/skills/managing-agent-configs/references/hooks/reviewing.md`
+- **基準の正本参照**: スキル managing-agent-configs の `references/hooks/reviewing.md`
 - **代表チェック観点**:
   - JSONスキーマ-type固定: `.type` が `"command"` で統一されているか
   - matcher-正規表現禁止: matcher に正規表現メタ文字を使わずリテラルかパイプ区切りか
@@ -78,7 +78,7 @@ Phase 1（並列診断）・Phase 6（再診断）で `investigator` に委任�
 ### subagents
 
 - **検査対象パス**: 対象プロジェクトの `.claude/agents/`
-- **基準の正本参照**: `~/agent-home/skills/managing-agent-configs/references/subagents/reviewing.md`
+- **基準の正本参照**: スキル managing-agent-configs の `references/subagents/reviewing.md`
 - **代表チェック観点**:
   - frontmatter-name一致: `name` が kebab-case かつディレクトリ名・ファイル名と一致しているか
   - description-TRIGGER/SKIP必須: description に TRIGGER when と SKIP が存在するか
@@ -91,7 +91,7 @@ Phase 1（並列診断）・Phase 6（再診断）で `investigator` に委任�
 ### hygiene（自動化・運用衛生）
 
 - **検査対象パス**: 対象プロジェクトの `routines/`（存在する場合）+ プロジェクト全体の命名・配置慣行（ファイル名・ディレクトリ配置）
-- **基準の正本参照**: `~/agent-home/skills/managing-agent-configs/references/routines/reviewing.md`（ルーティンが存在する場合の主正本） + `~/.claude/rules/always/naming/common-principles/rule.md`（命名） + `~/.claude/rules/always/placement/file-guard/rule.md`（配置）
+- **基準の正本参照**: スキル managing-agent-configs の `references/routines/reviewing.md`（ルーティンが存在する場合の主正本） + `~/.claude/rules/always/naming/common-principles/rule.md`（命名） + `~/.claude/rules/always/placement/file-guard/rule.md`（配置）
 - **代表チェック観点**:
   - Phase完了条件-網羅性: ルーティンの全 Phase に完了条件が定義されているか
   - ログ追跡性-JSONL出力: 実行結果が JSONL 形式で共通エンベロープに準拠して出力されるか

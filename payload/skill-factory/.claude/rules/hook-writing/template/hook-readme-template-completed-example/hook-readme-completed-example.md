@@ -12,7 +12,7 @@ paths:
 |---|---|
 | 発火点 | PostToolUse |
 | matcher | `Edit\|Write` |
-| command | `node ~/agent-home/hooks/post-tool-use-write-file.js` |
+| command | `node .claude/hooks/post-tool-use-write-file.js` |
 | timeout | 60 |
 
 ## スクリプトがする検査

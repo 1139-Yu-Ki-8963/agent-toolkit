@@ -15,7 +15,7 @@ payload を直接編集してはならない。正本(private な作業環境)�
 
 ## payload 同期機構(正本 → payload)
 
-`payload/` の中身は private 環境の正本(`~/agent-home/`、`~/Projects/` の各リポジトリ)のコピーである。手動コピーによる二重管理を避けるため、`scripts/sync-manifest.json` に対応表を持ち、`scripts/sync-payload.mjs` が乖離検知と同期を行う。
+`payload/` の中身は private 環境の正本(このリポジトリの外の作業環境の各リポジトリ)のコピーである。手動コピーによる二重管理を避けるため、`.private/sync-manifest.json` に対応表を持ち、`scripts/sync-payload.mjs` が乖離検知と同期を行う。`.private/` は git の対象外で公開しないフォルダで、対応表、公開承認台帳 `.private/public-approval-ledger.md`、禁止の値 `.private/payload-forbidden-content.json` を持つ。
 
 ### インターフェース
 
@@ -37,7 +37,7 @@ node scripts/sync-payload.mjs --check --only payload/public-skills   # 1 つの�
 
 ### 運用ルール
 
-`sync-manifest.json` の mapping 追加(`mirror` / `file`)は、public リポジトリへの公開判断である。追加する前に、対象に環境固有のパス、秘密情報、プロジェクト固有の名前が含まれないことを確かめ、`scripts/public-approval-ledger.md` に承認の記録を足すこと。承認なしの mapping 追加を禁止する。除外と判断した資産は manifest から mapping を削除し、payload からも除く。
+`sync-manifest.json` の mapping 追加(`mirror` / `file`)は、public リポジトリへの公開判断である。追加する前に、対象に環境固有のパス、秘密情報、プロジェクト固有の名前が含まれないことを確かめ、`.private/public-approval-ledger.md` に承認の記録を足すこと。承認なしの mapping 追加を禁止する。除外と判断した資産は manifest から mapping を削除し、payload からも除く。
 
 ### commit 時 block(`[PAYLOAD-SYNC-BLOCK]`)
 
@@ -48,7 +48,7 @@ node scripts/sync-payload.mjs --check --only payload/public-skills   # 1 つの�
 3. 差分を `git add` してから、もう一度 `git commit` する。
 4. 緊急口(常用禁止): `CLAUDE_PAYLOAD_SYNC_SKIP=1 git commit ...` で、そのコマンドだけ検査を飛ばせる。
 
-正本(`~/agent-home/`)が存在しない環境(clone 直後の別の PC など)では、hook もスクリプトも fail-safe で素通りする。
+`.private/sync-manifest.json` が存在しない環境(clone 直後の別の PC など)では、hook は fail-safe で素通りし、スクリプトは対応表がないと伝えて終わる。
 
 ### 正本がなくなった mapping
 
@@ -65,7 +65,7 @@ node scripts/sync-payload.mjs --check --only payload/public-skills   # 1 つの�
 | ファイル | 役割 |
 |---|---|
 | `scripts/payload-artifacts.json` | 公開側。キーの枠だけを持ち、値は空 |
-| `~/agent-home/state/payload-forbidden-content.json` | 非公開側(リポジトリ外)。実際の値を持つ |
+| `.private/payload-forbidden-content.json` | 非公開側(git の対象外)。実際の値を持つ |
 
 合成の対象は 3 キー。`names` はパスの各セグメントとの完全一致、`pathSuffixes` は相対パスの末尾一致、`forbiddenContent` はファイル内容の部分一致で判定する。新しい除外対象は非公開側へ追加し、公開側へ値を書き戻さない。
 

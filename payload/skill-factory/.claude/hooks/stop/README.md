@@ -13,7 +13,7 @@
 
 | 検査の名前 | 確かめること | 対象のファイルの条件 | 根拠の規約と規則の観点 | 使うコマンドとファイル | 返す結果の種類(`kind`) | テスト |
 |---|---|---|---|---|---|---|
-| checkTestsRun | skill-factory の画面と中継サーバーの 5 つのファイル(`ui/server.mjs`、`ui/index.html`、`ui/段階ごとのスキルと規約.json`、`ui/はじめに.md`、`ui/デザイントークン.css`)の SHA-256 が、最新の判定の記録 `ui/tests/<実行日時>/判定の記録.md` の値と同じで、その記録の合否が「新しい不合格なし」である | skill-factory のフォルダの下の `ui/` のフォルダ。skill-factory のフォルダは、環境変数 `CLAUDE_PROJECT_DIR` のフォルダと `~/Projects/skill-factory` のうち、`ui/tests/run-auto.sh` を持つ最初のフォルダとする | なし | なし | `violation` | 「checkTestsRun: 結果を返す」と「checkTestsRun: 結果を返さない」 |
+| checkTestsRun | skill-factory の画面と中継サーバーの 5 つのファイル(`ui/server.mjs`、`ui/index.html`、`ui/段階ごとのスキルと規約.json`、`ui/はじめに.md`、`ui/デザイントークン.css`)の SHA-256 が、最新の判定の記録 `ui/tests/<実行日時>/判定の記録.md` の値と同じで、その記録の合否が「新しい不合格なし」である | skill-factory のフォルダの下の `ui/` のフォルダ。skill-factory のフォルダは、環境変数 `CLAUDE_PROJECT_DIR` のフォルダと ホームの下の skill-factory のフォルダのうち、`ui/tests/run-auto.sh` を持つ最初のフォルダとする | なし | なし | `violation` | 「checkTestsRun: 結果を返す」と「checkTestsRun: 結果を返さない」 |
 | checkTestsChanged | checkTestsRun の 5 つのファイルが直前のコミットと違うときに、`ui/tests/` のテストのプログラムも直前のコミットと違うか、`ui/tests/テストを足さない理由.md` が今の 5 つのファイルの SHA-256 を持つ | skill-factory のフォルダの下の `ui/` のフォルダ | なし | `/usr/bin/git` | `violation` | 「checkTestsChanged: 結果を返す」と「checkTestsChanged: 結果を返さない」 |
 
 ## 入力

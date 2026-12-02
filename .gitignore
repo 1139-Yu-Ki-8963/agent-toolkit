@@ -9,3 +9,6 @@
 credentials*.json
 auth.json
 secrets/
+
+# 写しの対応、承認の記録、禁止の値(公開しない)
+.private/

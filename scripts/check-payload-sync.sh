@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse(Bash) — payload/ が正本（~/agent-home・~/.claude）と乖離した状態での
+# PreToolUse(Bash) — payload/ が正本(このリポジトリの外の作業環境)と乖離した状態での
 # git commit を block する。乖離検知は scripts/sync-payload.mjs --check に委譲する。
 # staged に payload/<name> 配下のファイルがある場合は、その prefix の mapping だけを --only で検査し、
 # staged に payload/ 配下がなければ全 mapping を検査する。
@@ -23,7 +23,7 @@ cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null || true)
 [ "${CLAUDE_PAYLOAD_SYNC_SKIP:-}" = "1" ] && exit 0
 
 # 新PC・clone直後の fail-safe（正本が存在しない環境では検査不能）
-[ -d "$HOME/agent-home" ] || exit 0
+[ -f "$cwd/.private/sync-manifest.json" ] || exit 0
 
 # node が使えない場合は fail-safe で block しない
 command -v node >/dev/null 2>&1 || exit 0
