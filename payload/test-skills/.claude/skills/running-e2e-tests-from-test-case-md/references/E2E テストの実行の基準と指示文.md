@@ -138,8 +138,8 @@ planner は、1 行目の「計画を書いた: <計画の md のパス>」と�
 ### 呼び方と終了コード
 
 - 呼び方: `node "<SKILL.md があるフォルダ>/scripts/run-playwright-tests.js" "<出力先のフォルダ>" "<実行日時>" "<テストのファイルのパス>" ...`
-- 標準出力: テストごとに「<テストのファイルのパス>(タブ)<プロジェクトの名前>(タブ)<状態>(タブ)<テストの名前>」の 1 行。状態は expected、unexpected、flaky、skipped のどれか。最後の 1 行は、件数の行「件数: 成功 <件数> 件、失敗 <件数> 件、flaky <件数> 件、skip <件数> 件」で、テストの行ではない
-- 終了コード: 0 は unexpected のテストがない(flaky と skipped は 0 に含む)、1 は unexpected のテストがあるか、cli.js がないか、`results.json` ができない(cli.js がないときと `results.json` ができないときは、標準エラーに「失敗: <起きたこと>」の行)、2 は呼び出しの誤り(引数が足りないか、実行日時のフォルダが既にある。標準エラーに「失敗: <起きたこと>」の行)
+- 標準出力: テストごとに「<テストのファイルのパス>(タブ)<プロジェクトの名前>(タブ)<状態>(タブ)<テストの名前>」の 1 行。状態は expected、unexpected、flaky、skipped のどれか。最後の 1 行は、件数の行「件数: 成功 <件数> 件、失敗 <件数> 件、flaky <件数> 件、skip <件数> 件」で、テストの行ではない。テストが 0 件のときは、標準出力に何も書かない
+- 終了コード: 0 は unexpected のテストがない(flaky と skipped は 0 に含む)、1 は unexpected のテストがあるか、cli.js がないか、`results.json` ができないか、`results.json` のテストが 0 件(cli.js がないときと、`results.json` ができないときと、テストが 0 件のときは、標準エラーに「失敗: <起きたこと>」の行。テストが 0 件のときは、Playwright が報告した誤りの文の 1 行目を括弧に入れる)、2 は呼び出しの誤り(引数が足りないか、実行日時のフォルダが既にある。標準エラーに「失敗: <起きたこと>」の行)
 - テスト: `scripts/tests/run-playwright-tests.test.js`(一時フォルダに偽の `cli.js` を置いて流し、終了コードと標準出力を確かめ、終わるときに一時フォルダを消す)
 
 ### 1 行ごとの処理と理由
@@ -182,6 +182,10 @@ planner は、1 行目の「計画を書いた: <計画の md のパス>」と�
 | `for (const child of suite.suites \|\| []) walk(child);` | 子の集まりを同じ関数でたどる | 入れ子の深さによらずすべてのテストを集めるため |
 | `}` | 関数を閉じる | 構文のため |
 | `for (const suite of report.suites \|\| []) walk(suite);` | 一番上の集まりから順にたどる | 報告のすべてのテストを集めるため |
+| `if (lines.length === 0) {` | テストが 0 件のときの処理を始める | globalSetup の誤りや testDir、testMatch の食い違いで 1 件も流れなかった実行を、unexpected が 0 件の成功として渡さないため |
+| `const errors = (report.errors \|\| []).map((error) => String(error.message \|\| '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0]).filter((message) => message !== '');` | 報告の誤りの文ごとに、色の符号を除いた 1 行目を集める | 中止の理由に、テストが流れなかった原因を 1 行で写すため |
+| `fail(jsonFile + ' のテストが 0 件(' + (errors.length ? errors.join('、') : 'Playwright の誤りの記録なし') + ')', 1);` | 標準エラーに「失敗:」の行を書き、終了コード 1 で終わる | 呼んだ step が、件数の行を読まずに中止するため |
+| `}` | 条件の処理を閉じる | 構文のため |
 | `const count = (status) => lines.filter((line) => line.split('\t')[2] === status).length;` | 状態ごとにテストの行を数える関数を作る | 件数の行と終了コードを、同じ数え方で決めるため |
 | `process.stdout.write(lines.join('\n') + (lines.length ? '\n' : ''));` | 集めた行を標準出力に書く | 呼んだ step が実行の結果として読むため |
 | `process.stdout.write('件数: 成功 ' + count('expected') + ' 件、失敗 ' + count('unexpected') + ' 件、flaky ' + count('flaky') + ' 件、skip ' + count('skipped') + ' 件\n');` | 状態ごとの件数の 1 行を、標準出力の最後に書く | skip と flaky の件数を、終了コードと別に伝えるため |

@@ -121,9 +121,9 @@ try {
   const changed = fs.readFileSync(md, 'utf8');
   check('write は、extract のあとで変わった md で終了コード 1 にし、md を変えない', run(['write', md, res, w]).status === 1 && fs.readFileSync(md, 'utf8') === changed);
 
-  // 改行の混ざり、行の頭の空白、行の末尾の空白、末尾の縦棒がない行、表が md の末尾で終わる場合
+  // 改行の混ざり、行の末尾の空白、末尾の縦棒がない行、表が md の末尾で終わる場合
   const odd = TOP.join('\r\n') + '\r\n'
-    + '  ' + ROW1 + '   \n'
+    + ROW1 + '   \n'
     + ROW2.replace(/ \| \| \| \| \| \|$/, ' | | | | | x') + '\r\n'
     + TAIL.join('\n').replace(/\n$/, '') ;
   const oddMd = sample(odd);
@@ -132,7 +132,7 @@ try {
   const owr = run(['write', oddMd, result(['TC-001', 'TC-002']), ow]);
   const oddAfter = fs.readFileSync(oddMd, 'utf8');
   check('write は、改行の種類を行ごとに残す', owr.status === 0 && oddAfter.split('\r\n').length === odd.split('\r\n').length && oddAfter.split('\n').length === odd.split('\n').length);
-  check('write は、行の頭の空白と行の末尾の空白を残す', oddAfter.includes('\n  | TC-001 |') && /\|   \n/.test(oddAfter));
+  check('write は、行の末尾の空白を残す', oddAfter.includes('\n| TC-001 |') && /\|   \n/.test(oddAfter));
   check('write は、末尾の縦棒がない行の最後のセルも差し替える', /TC-002 .*\| なし \r\n/.test(oddAfter) && !oddAfter.includes('| x\r\n'));
   const endMd = sample([...TOP, ROW1].join('\n'));
   check('extract は、節「網羅」がなく表が md の末尾で終わる md で終了コード 1', run(['extract', endMd, work()]).status === 1);
@@ -172,14 +172,90 @@ try {
   check('extract は、1 行目が空で 2 行目が見出しの md で終了コード 1', run(['extract', sample('\n' + SAMPLE), work()]).status === 1);
   const stageRun = run(['extract', sample(undefined, 'テストケース-結合.md'), work()]);
   check('extract は、名前が テストケース-結合.md で 1 行目が「# 総合のテストケース」の md で終了コード 1', stageRun.status === 1 && stageRun.stderr.includes('名前の工程「結合」と違う'));
-  check('extract は、1 行目に BOM が付いた md で終了コード 0', run(['extract', sample('﻿' + SAMPLE), work()]).status === 0);
+  const bomRun = run(['extract', sample('﻿' + SAMPLE), work()]);
+  check('extract は、1 行目に BOM が付いた md で終了コード 1', bomRun.status === 1 && bomRun.stderr.includes('BOM'));
 
   // 写した正規表現が、写し元と同じか
   const { NAME_RE, EXP_NAME_RE } = require(script);
   const ownRender = fs.readFileSync(path.join(__dirname, '..', 'render-html.js'), 'utf8');
-  const expRender = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'designing-experience-based-test-cases', 'scripts', 'render-html.js'), 'utf8');
+  const expRender = fs.readFileSync('/Users/MacPro/Projects/test-skills/.claude/skills/designing-experience-based-test-cases/scripts/render-html.js', 'utf8');
   check('NAME_RE の正規表現は、このスキルの scripts/render-html.js にある', ownRender.includes('/' + NAME_RE.source + '/'));
   check('EXP_NAME_RE の正規表現は、designing-experience-based-test-cases の scripts/render-html.js にある', expRender.includes('/' + EXP_NAME_RE.source + '/'));
+  const { RENDER_ROW_RE, RENDER_SEP_RE, REQUIRED, TENTATIVE_HEADER } = require(script);
+  for (const [label, text] of [['このスキルの', ownRender], ['designing-experience-based-test-cases の', expRender]]) {
+    check('表の行と区切りの行の正規表現は、' + label + ' scripts/render-html.js にある', text.includes('/' + RENDER_ROW_RE.source + '/.test(') && text.includes('/' + RENDER_SEP_RE.source + '/.test('));
+    check('REQUIRED は、' + label + ' scripts/render-html.js と同じ', text.includes('const REQUIRED = [' + REQUIRED.map(x => "'" + x + "'").join(', ') + '];'));
+    check('節「仮に決めた点」の見出しは、' + label + ' scripts/render-html.js と同じ', text.includes("'仮に決めた点': [" + TENTATIVE_HEADER.map(x => "'" + x + "'").join(', ') + ']'));
+  }
+
+  // HTML を作るスクリプトが読めない形の md
+  const failsWith = (text, words, name) => { const r = run(['extract', sample(text, name), work()]); return r.status === 1 && words.every(w => r.stderr.includes(w)); };
+  check('extract は、表の行の頭に空白がある md で終了コード 1 にし、行の番号を挙げる', failsWith(SAMPLE.replace(ROW2, '  ' + ROW2), ['9 行目', '行の頭の「|」から始まらない']));
+  check('extract は、網羅の表の行の頭に空白がある md でも終了コード 1', failsWith(SAMPLE.replace('| 送る | 仕様の決まり |', ' | 送る | 仕様の決まり |'), ['行の頭の「|」から始まらない']));
+  check('extract は、コードのブロックの中の、行の頭に空白がある縦棒の行を表の行に数えない', run(['extract', sample(SAMPLE.replace('## テストしない範囲', '## メモ\n\n```text\n  | 例 |\n```\n\n## テストしない範囲')), work()]).status === 0);
+  check('extract は、テストケースの表の区切りの行が「|:---」の md で終了コード 1', failsWith(SAMPLE.replace(SEP, '|:---|---|---|---|---|---|---|---|---|---|---|---|---|---|'), ['7 行目', '区切りの行']));
+  check('extract は、テストケースの表の前に別の表がある md で終了コード 1', failsWith(SAMPLE.replace('- テスト環境:\n', '- テスト環境:\n\n| 項目 | 値 |\n|---|---|\n| a | b |\n'), ['最初の表でない']));
+  check('extract は、節「網羅」の最初の表が網羅の 5 列の表でない md で終了コード 1', failsWith(SAMPLE.replace('## 網羅\n', '## 網羅\n\n| 項目 | 値 |\n|---|---|\n| a | b |\n'), ['節「網羅」の最初の表の見出しの行']));
+  check('extract は、節「網羅」の表の行のセルが 5 個でない md で終了コード 1 にし、行の番号を挙げる', failsWith(SAMPLE.replace('| 送る | 仕様の決まり | TC-001 | ○ | |', '| 送る | 仕様の決まり | TC-001 | ○ |'), ['15 行目', '5 個でない']));
+  check('extract は、節「仮に決めた点」がない md で終了コード 1', failsWith(SAMPLE.replace('## 仮に決めた点', '## 仮に決めたこと'), ['節「## 仮に決めた点」を持たない']));
+  check('extract は、節「仮に決めた点」が表を持たない md で終了コード 1', failsWith(SAMPLE.replace(/## 仮に決めた点\n\n[\s\S]*?\n\n## テストしない範囲/, '## 仮に決めた点\n\nなし\n\n## テストしない範囲'), ['表がない']));
+  check('extract は、節「仮に決めた点」の表の見出しが 5 列の決まった形でない md で終了コード 1', failsWith(SAMPLE.replace('| 番号 | テストベースのどこが読めなかったか | 仮に決めた中身 | 確かめる相手 | 指摘の番号 |', '| 番号 | 仮に決めた中身 | 確かめる相手 | 指摘の番号 |'), ['節「仮に決めた点」の最初の表の見出しの行']));
+  check('extract は、節「仮に決めた点」の表の行のセルが 5 個でない md で終了コード 1', failsWith(SAMPLE.replace('| 仮-3 | 節 2 | 役割で呼ぶ | テストを行う人 | なし |', '| 仮-3 | 節 2 | 役割で呼ぶ | テストを行う人 |'), ['21 行目', '5 個でない']));
+  check('extract は、節「仮に決めた点」の表が見出しの行だけの md で終了コード 0', run(['extract', sample(SAMPLE.replace('| 仮-3 | 節 2 | 役割で呼ぶ | テストを行う人 | なし |\n', '')), work()]).status === 0);
+
+  // 正規表現の確かめでは見つからず、HTML を作るスクリプトを流して見つけるもの
+  const badState = SAMPLE.replace('## 網羅', '## 今回の状態\n\n| 項目 | 値 | 備考 |\n|---|---|---|\n| a | b | c |\n\n## 網羅');
+  check('extract は、無くてもよい節「今回の状態」の表の見出しが違う md で終了コード 1 にし、render-html.js の「失敗:」の中身を写す', failsWith(badState, ['HTML を作れない', '節「今回の状態」の表の見出し']));
+  const d4 = newDir();
+  const good = sample(undefined, 'テストケース-総合.md', d4);
+  sample(SAMPLE.replace('# 総合のテストケース', '# 結合のテストケース').replace('| 確かめるべきもの | 種類 | テストケース | 網羅 | 確かめていない理由 |', '| 確かめるべきもの | 種類 | テストケース | 網羅 |'), 'テストケース-結合.md', d4);
+  const otherRun = run(['extract', good, work()]);
+  check('extract は、同じフォルダのほかの工程の md を HTML にできないとき終了コード 1 にし、一時フォルダでなく元のフォルダのパスを挙げる', otherRun.status === 1 && otherRun.stderr.includes(path.join(d4, 'テストケース-結合.md')) && !otherRun.stderr.includes('e2e-html-check-'));
+  const d5 = newDir();
+  const withStore = sample(undefined, 'テストケース-総合.md', d5);
+  fs.writeFileSync(path.join(d5, 'テスト仕様書.html'), '<html>データの欄がない</html>');
+  const storeRun = run(['extract', withStore, work()]);
+  check('extract は、同じフォルダのテスト仕様書.html の指摘のデータを読めないとき終了コード 1', storeRun.status === 1 && storeRun.stderr.includes('テスト仕様書.html'));
+  const tmpRoot = path.join(base, 'tmp-root');
+  fs.mkdirSync(tmpRoot);
+  const envRun = spawnSync(process.execPath, [script, 'extract', sample(), work()], { encoding: 'utf8', env: Object.assign({}, process.env, { TMPDIR: tmpRoot }) });
+  check('extract は、HTML を確かめた一時フォルダを消す', envRun.status === 0 && fs.readdirSync(tmpRoot).length === 0);
+  const renderOk = newDir();
+  sample(undefined, 'テストケース-総合.md', renderOk);
+  check('extract を通る見本の md で、scripts/render-html.js は終了コード 0', spawnSync(process.execPath, [path.join(__dirname, '..', 'render-html.js'), renderOk], { encoding: 'utf8' }).status === 0);
+
+  // 経験ベースの md は、同じ skills のフォルダの designing-experience-based-test-cases の render-html.js で確かめる。ないときは飛ばす
+  const layout = (name, withExp) => {
+    const skills = path.join(base, name, 'skills');
+    const own = path.join(skills, 'running-e2e-tests-from-test-case-md', 'scripts');
+    fs.mkdirSync(own, { recursive: true });
+    for (const f of ['test-case-md.js', 'render-html.js']) fs.copyFileSync(path.join(__dirname, '..', f), path.join(own, f));
+    if (withExp) {
+      fs.mkdirSync(path.join(skills, 'designing-experience-based-test-cases', 'scripts'), { recursive: true });
+      fs.writeFileSync(path.join(skills, 'designing-experience-based-test-cases', 'scripts', 'render-html.js'), expRender);
+    }
+    return path.join(own, 'test-case-md.js');
+  };
+  const withExp = layout('layout-exp', true);
+  const noExp = layout('layout-no-exp', false);
+  const runWith = (s, md) => spawnSync(process.execPath, [s, 'extract', md, work()], { encoding: 'utf8' });
+  const expName = 'テストケース-総合-経験ベース.md';
+  check('extract は、経験ベースの md を、経験ベースの render-html.js で確かめて終了コード 0', (r => r.status === 0 && !r.stdout.includes('飛ばした'))(runWith(withExp, sample(undefined, expName))));
+  const noGaps = SAMPLE.replace('## テストしない範囲', '## 足りない箇所\n\nなし\n\n## テストしない範囲');
+  const expBad = runWith(withExp, sample(noGaps, expName));
+  check('extract は、経験ベースの render-html.js が読めない経験ベースの md(節「足りない箇所」が表を持たない)で終了コード 1', expBad.status === 1 && expBad.stderr.includes('節「足りない箇所」'));
+  check('経験ベースでない md は、節「足りない箇所」が表を持たなくても終了コード 0', runWith(withExp, sample(noGaps)).status === 0);
+  const skipped = runWith(noExp, sample(noGaps, expName));
+  check('extract は、経験ベースの render-html.js がないとき、HTML の確かめを飛ばしたと標準出力に書いて終了コード 0', skipped.status === 0 && skipped.stdout.includes('HTML の確かめを飛ばした'));
+
+  // 正規表現の確かめが、HTML を作るスクリプトより厳しくないか(render-html.js のテストの md を通すか)。
+  // テストケースの表の行が 0 件の md は、流す行がないので、HTML の確かめの前に止める(この確かめの外)
+  const fixtures = require('./worst-case-fixtures');
+  const sets = fixtures.write(path.join(base, 'fixtures'));
+  const fixtureMds = Object.values(sets).filter(s => s.stages.length).flatMap(s => fs.readdirSync(s.dir).filter(n => NAME_RE.test(n)).map(n => path.join(s.dir, n)));
+  const fixtureBad = fixtureMds.map(f => [f, run(['extract', f, work()])]).filter(([, r]) => r.status !== 0 && !r.stderr.includes('テストケースの表の行が 0 件'));
+  check('extract は、render-html.js のテストの md(' + fixtureMds.length + ' 本)をすべて通す', fixtureMds.length > 0 && fixtureBad.length === 0);
+  fixtureBad.forEach(([f, r]) => process.stdout.write('  ' + f + ': ' + r.stderr));
 
   // 大きい md: 2 万行の表を扱える
   const big = [TOP.join('\n')];

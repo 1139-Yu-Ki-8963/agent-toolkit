@@ -39,6 +39,10 @@ function walk(suite) {
   for (const child of suite.suites || []) walk(child);
 }
 for (const suite of report.suites || []) walk(suite);
+if (lines.length === 0) {
+  const errors = (report.errors || []).map((error) => String(error.message || '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0]).filter((message) => message !== '');
+  fail(jsonFile + ' のテストが 0 件(' + (errors.length ? errors.join('、') : 'Playwright の誤りの記録なし') + ')', 1);
+}
 const count = (status) => lines.filter((line) => line.split('\t')[2] === status).length;
 process.stdout.write(lines.join('\n') + (lines.length ? '\n' : ''));
 process.stdout.write('件数: 成功 ' + count('expected') + ' 件、失敗 ' + count('unexpected') + ' 件、flaky ' + count('flaky') + ' 件、skip ' + count('skipped') + ' 件\n');

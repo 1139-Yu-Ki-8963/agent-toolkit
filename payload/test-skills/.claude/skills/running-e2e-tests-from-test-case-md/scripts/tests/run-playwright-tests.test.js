@@ -17,7 +17,7 @@ function run(args) {
   return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 }
 
-function makeProject(name, statuses) {
+function makeProject(name, statuses, errors) {
   const dir = path.join(base, name);
   const cliDir = path.join(dir, 'node_modules', '@playwright', 'test');
   fs.mkdirSync(cliDir, { recursive: true });
@@ -29,7 +29,7 @@ function makeProject(name, statuses) {
     'fs.mkdirSync(path.dirname(out), { recursive: true });',
     "fs.mkdirSync(process.env.PLAYWRIGHT_HTML_OUTPUT_DIR, { recursive: true });",
     "fs.writeFileSync(path.join(path.dirname(out), 'args.json'), JSON.stringify({ args: process.argv.slice(2), html: process.env.PLAYWRIGHT_HTML_OUTPUT_DIR }));",
-    'fs.writeFileSync(out, ' + JSON.stringify(JSON.stringify({ suites: [{ specs: [], suites: [{ specs }] }] })) + ');',
+    'fs.writeFileSync(out, ' + JSON.stringify(JSON.stringify(Object.assign({ suites: [{ specs: [], suites: [{ specs }] }] }, errors ? { errors } : {}))) + ');',
   ].join('\n');
   fs.writeFileSync(path.join(cliDir, 'cli.js'), fake);
   return dir;
@@ -68,6 +68,14 @@ try {
   const skippedRun = run([skipped, '2026-11-27-1702', 'tests/a.spec.ts']);
   const skippedLines = skippedRun.stdout.trim().split('\n');
   check('skipped を含み unexpected がないときは終了コードが 0 で、件数の行が skip を数える', skippedRun.status === 0 && skippedLines.length === 4 && skippedLines[3] === '件数: 成功 1 件、失敗 0 件、flaky 1 件、skip 1 件');
+
+  const empty = makeProject('empty', []);
+  const emptyRun = run([empty, '2026-11-27-1703', 'tests/a.spec.ts']);
+  check('テストが 0 件で errors がないときは終了コードが 1 で、標準エラーに「失敗:」と「Playwright の誤りの記録なし」があり、標準出力に「件数:」がない', emptyRun.status === 1 && emptyRun.stderr.includes('失敗:') && emptyRun.stderr.includes('Playwright の誤りの記録なし') && !emptyRun.stdout.includes('件数:'));
+
+  const broken = makeProject('broken', [], [{ message: '\u001b[31mError: globalSetup で落ちた\u001b[39m\n    at setup.ts:3' }]);
+  const brokenRun = run([broken, '2026-11-27-1704', 'tests/a.spec.ts']);
+  check('テストが 0 件で errors があるときは、標準エラーが誤りの文の 1 行目を持ち、2 行目と色の符号を持たない', brokenRun.status === 1 && brokenRun.stderr.includes('Error: globalSetup で落ちた') && !brokenRun.stderr.includes('setup.ts:3') && !brokenRun.stderr.includes('\u001b') && !brokenRun.stdout.includes('件数:'));
 } finally {
   fs.rmSync(base, { recursive: true, force: true });
 }
