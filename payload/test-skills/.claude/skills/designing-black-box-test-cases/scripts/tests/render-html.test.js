@@ -398,4 +398,45 @@ test('仕様のトレーサビリティの扱い「参照の見出しの決ま�
   assert.ok(h.includes('<td>決-900 参照の見出しだけの 1 つ目の決まり</td>') && h.includes('<td>決-901 参照の見出しだけの 2 つ目の決まり</td>'), '決まりの列を出す');
 });
 
+test('テスト観点表.md の写しの縦軸の行と見出しの名前を差し替えると、観点表はその値で出て、md にマスが 1 つもない使う行も見る行になり、空のマスは足りない箇所と同じ黄色と言葉で出る', () => {
+  // スキルの references/テスト観点表.md は変えず、render-html.js の写しと、テスト観点表.md の写しを、スキルと同じ並びのフォルダに置いて流す
+  const VIEW = path.join(__dirname, '..', '..', 'references', 'テスト観点表.md');
+  const orig = fs.readFileSync(VIEW, 'utf8');
+  let view = orig;
+  const rep = (re, to) => { const next = view.replace(re, to); assert.notStrictEqual(next, view, String(re)); view = next; };
+  rep(/^\| 品質特性 \|$/m, '| 見る軸 |');
+  rep(/(\| 見る軸 \|\n\|---\|\n)(\|[^\n]*\|\n)+/, '$1| 甲 |\n| 乙 |\n| 丙 |\n| 丁 |\n| 戊 |\n');
+  rep(/^\| ハイレベルなテスト観点 \| 説明 \|$/m, '| 見る向き | 説明 |');
+  rep(/^\| 単体 \|.*$/m, '| 単体 | 甲、乙 | 単体では甲と乙を見る。 |');
+  rep(/^\| 結合 \|.*$/m, '| 結合 | 甲、丙 | 結合では甲と丙を見る。 |');
+  rep(/^\| 総合 \|.*$/m, '| 総合 | 甲、乙、丙、丁 | 総合では戊を除く 4 つを見る。 |');
+  const skill = path.join(root, 'view-skill');
+  fs.rmSync(skill, { recursive: true, force: true });
+  fs.mkdirSync(path.join(skill, 'scripts'), { recursive: true }); fs.mkdirSync(path.join(skill, 'references'));
+  fs.copyFileSync(RENDER, path.join(skill, 'scripts', 'render-html.js'));
+  fs.writeFileSync(path.join(skill, 'references', 'テスト観点表.md'), view);
+  const d = path.join(root, 'view-table');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+  // テストケースの md は、マスを甲の行だけに持つ(乙の行のマスは 1 つもない)
+  const md = fs.readFileSync(path.join(sets.one.dir, 'テストケース-単体.md'), 'utf8').replace(/機能性/g, '甲');
+  assert.ok(md.includes('(甲 × データ)') && !md.includes('乙'), 'md のマスは甲の行だけ');
+  fs.writeFileSync(path.join(d, 'テストケース-単体.md'), md);
+  const r = run(path.join(skill, 'scripts', 'render-html.js'), d);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.strictEqual(fs.readFileSync(VIEW, 'utf8'), orig, 'スキルの references/テスト観点表.md は変わらない');
+  const h = html(d);
+  const part = h.split('id="matrix-単体"')[1].split('<section class="view"')[0];
+  assert.ok(part.includes('<th style="width:11%">見る軸 \\ 見る向き</th>'), '表の見出しは md の見出しの名前');
+  assert.ok(part.includes('20 マス(見る軸 5 × 見る向き 4)のうち、この工程で見るのは 8 マス(甲と乙の行)'), part);
+  assert.ok(!/品質特性|領域/.test(part), '固定の「品質特性」「領域」を出さない');
+  assert.deepStrictEqual((part.split('<tbody>')[1].match(/<tr><th[^>]*>([^<]+)<\/th>/g) || []).map(x => x.replace(/<[^>]+>/g, '')), ['甲', '乙', '丙', '丁', '戊'], '行は写しの縦軸の値');
+  const row = q => part.split('<tr><th>' + q + '</th>')[1].split('</tr>')[0];
+  assert.ok(!row('乙').includes('見ない'), '使う行の乙は「見ない」と出ない');
+  assert.strictEqual(row('乙').split('<td class="nospec">仕様に決まりがなく作れなかったマス</td>').length - 1, 4, '乙の空のマスは黄色の「仕様に決まりがなく作れなかったマス」');
+  assert.ok(!row('甲').includes('この工程では見ない'), '甲の空のマスも「見ない」と出ない');
+  assert.ok(h.includes('<th class="offc">丙</th><td class="offc" colspan="4">この工程では見ない(結合と総合で見る)</td>'), '使わない行の丙は、使う工程の名前を出す');
+  assert.ok(h.includes('<th class="offc">戊</th><td class="offc" colspan="4">どの工程でも見ない'), '戊はどの工程でも見ない');
+  assert.ok(h.includes('data-v="matrix" data-n="8"'), 'サイドバーの見るマスの数は 8');
+});
+
 console.log(n + ' 件が成功');

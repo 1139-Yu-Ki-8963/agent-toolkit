@@ -26,7 +26,8 @@ const REQUIRED = ['網羅', '仮に決めた点', '今回の状態', '仕様の�
 const STAGES = ['単体', '結合', '総合'];
 // テスト観点表の縦軸、横軸、工程ごとに使う行は、スキルの references/テスト観点表.md の 3 つの表から読む(loadViewTable)
 const VIEW_TABLE = path.join(__dirname, '..', 'references', 'テスト観点表.md');
-let QUALITIES, AREAS, AREA_LABEL, STAGE_ROWS, STAGE_NOTE, NEVER_ROWS, TOTAL_CELLS;
+// QUALITY_HEAD と AREA_HEAD は、章「縦軸」の表の見出しの名前と、章「横軸」の表の 1 列目の見出しの名前
+let QUALITIES, AREAS, AREA_LABEL, STAGE_ROWS, STAGE_NOTE, NEVER_ROWS, TOTAL_CELLS, QUALITY_HEAD, AREA_HEAD;
 const TECHS = HEADS['テスト技法の選定'].slice(1);
 const VALUE_KIND = { '境界の値': '境界値分析', '値のグループ(正しい値)': '同値分割法', '値のグループ(誤った値)': '同値分割法', '条件の組み合わせ': 'デシジョンテーブルテスト', '状態の移り変わり': '状態遷移テスト', '値の組(2 つの因子)': '直交表', '業務の流れ(主要業務)': 'シナリオテスト', '業務の流れ(例外業務)': 'シナリオテスト' };
 const TESTER = 'テストを行う人';
@@ -72,13 +73,16 @@ function loadViewTable() {
   let text;
   try { text = fs.readFileSync(VIEW_TABLE, 'utf8'); } catch (e) { fail(VIEW_TABLE + ' を読めない(' + e.code + ')'); }
   const lines = text.split(/\r?\n/);
-  // 章の見出しの次の行から、次の章の前までにある最初の表の行(見出しの行と区切りの行を除く)を返す
-  const tableOf = (name, head) => {
+  // 章の見出しの次の行から、次の章の前までにある最初の表の見出しの名前と行(見出しの行と区切りの行を除く)を返す。
+  // 差し替えてよい見出しの名前(縦軸の表と横軸の表の 1 列目)は列の数だけを確かめ、ほかの見出しの名前は fixed の名前と同じかを確かめる
+  const tableOf = (name, cols, fixed = []) => {
     const at = lines.findIndex(l => l.trim() === '## ' + name);
     if (at < 0) fail(VIEW_TABLE + ' が、章「' + name + '」を持たない');
     let i = at + 1;
     while (i < lines.length && !/^## /.test(lines[i]) && !(/^\|/.test(lines[i]) && /^\|\s*-/.test(lines[i + 1] || ''))) i++;
-    if (i >= lines.length || /^## /.test(lines[i]) || splitRow(lines[i]).join('|') !== head.join('|')) fail(VIEW_TABLE + ' の章「' + name + '」の表の見出しが「' + head.join('、') + '」でない');
+    const head = i < lines.length && !/^## /.test(lines[i]) ? splitRow(lines[i]) : [];
+    if (head.length !== cols || head.some(c => !c)) fail(VIEW_TABLE + ' の章「' + name + '」の表の見出しが、名前のある ' + cols + ' 列でない');
+    fixed.forEach((f, k) => { if (f && head[k] !== f) fail(VIEW_TABLE + ' の章「' + name + '」の表の ' + (k + 1) + ' 列目の見出しが「' + f + '」でない'); });
     const rows = [];
     for (i += 2; i < lines.length && /^\|/.test(lines[i]); i++) {
       const r = splitRow(lines[i]);
@@ -87,19 +91,24 @@ function loadViewTable() {
     }
     if (!rows.length) fail(VIEW_TABLE + ' の章「' + name + '」の表が、行を持たない');
     if (new Set(rows.map(r => r[0])).size !== rows.length) fail(VIEW_TABLE + ' の章「' + name + '」の表の列「' + head[0] + '」に、同じ値の行がある');
-    return rows;
+    return { head, rows };
   };
-  QUALITIES = tableOf('縦軸', ['品質特性']).map(r => r[0]);
-  const areas = tableOf('横軸', ['ハイレベルなテスト観点', '説明']);
+  const quals = tableOf('縦軸', 1);
+  QUALITY_HEAD = quals.head[0];
+  QUALITIES = quals.rows.map(r => r[0]);
+  const areaT = tableOf('横軸', 2, [null, '説明']);
+  AREA_HEAD = areaT.head[0];
+  const areas = areaT.rows;
   AREAS = areas.map(r => r[0]);
   AREA_LABEL = Object.fromEntries(areas.map(r => [r[0], r[0] + '(' + r[1] + ')']));
-  const stages = tableOf('工程ごとに使う行', ['工程', '使う行', '説明']);
-  if (stages.map(r => r[0]).join('|') !== STAGES.join('|')) fail(VIEW_TABLE + ' の章「工程ごとに使う行」の列「工程」が、単体、結合、総合の 3 行でない');
+  const stageT = tableOf('工程ごとに使う行', 3, ['工程', '使う行', '説明']);
+  const stages = stageT.rows;
+  if (stages.map(r => r[0]).join('|') !== STAGES.join('|')) fail(VIEW_TABLE + ' の章「工程ごとに使う行」の列「' + stageT.head[0] + '」が、単体、結合、総合の 3 行でない');
   STAGE_ROWS = {};
   for (const [s, use] of stages) {
     STAGE_ROWS[s] = use.split('、').map(x => x.trim());
     const bad = STAGE_ROWS[s].filter(q => !QUALITIES.includes(q));
-    if (bad.length) fail(VIEW_TABLE + ' の章「工程ごとに使う行」の' + s + 'の使う行「' + bad.join('、') + '」が、章「縦軸」の品質特性にない');
+    if (bad.length) fail(VIEW_TABLE + ' の章「工程ごとに使う行」の' + s + 'の' + stageT.head[1] + '「' + bad.join('、') + '」が、章「縦軸」の' + QUALITY_HEAD + 'にない');
   }
   // どの工程でも見ない行
   NEVER_ROWS = QUALITIES.filter(q => !STAGES.some(s => STAGE_ROWS[s].includes(q)));
@@ -325,7 +334,9 @@ ${tmpHtml}
     const key = m[2].trim() + '|' + m[3].trim();
     (cells[key] = cells[key] || []).push({ name: m[1].trim(), cases: r[2], mark: r[3], reason: r[4] });
   });
-  const seen = Object.keys(cells).length;
+  // 見る行は、この工程で使う行(STAGE_ROWS)と、md がマスを持つ行。見る行のマスは、md にマスがなくても見るマスに数える
+  const seenRows = QUALITIES.filter(q => STAGE_ROWS[S].includes(q) || AREAS.some(a => cells[q + '|' + a]));
+  const seen = seenRows.length * AREAS.length;
   const okCells = Object.values(cells).filter(v => v.some(x => x.mark === '○')).length;
   const usedTechs = TECHS.filter((t, j) => (doc.techs || []).some(r => /^使った/.test(r[j + 1])));
   // 仕様のカード: 見出しと空の行は、決まりを含まない行に入れる
@@ -333,7 +344,6 @@ ${tmpHtml}
   Object.values(kindOfLine).forEach(k => { const g = (k === '見出し' || k === '空の行' || k === '決まりを含まない') ? '決まりを含まない' : k.replace(/^別の工程で扱う.*$/, '別の工程で扱う'); specGroups[g] = (specGroups[g] || 0) + 1; });
   const specOrder = Object.keys(specGroups).sort((a, b) => (a === '決まりを挙げた' ? -1 : b === '決まりを挙げた' ? 1 : a === '決まりを含まない' ? 1 : b === '決まりを含まない' ? -1 : 0));
   const specText = specOrder.map(k => esc(k) + (/候補$/.test(k) ? 'の行 ' : '行 ') + specGroups[k]).join('、');
-  const seenRows = QUALITIES.filter(q => AREAS.some(a => cells[q + '|' + a]));
   // 見ない行が 1 行だけのときは「<見ない行>を除く <見る行の数> 行」、ほかは見る行を「と」でつなぐ
   const leftRows = QUALITIES.filter(q => !seenRows.includes(q));
   const rowsText = leftRows.length === 1 && seenRows.length >= 2 ? leftRows[0] + 'を除く ' + seenRows.length + ' 行' : seenRows.join('と') + 'の行';
@@ -381,13 +391,13 @@ ${tmpHtml}
     return '<h3>ファイルごとの要約</h3>' + summary + '<h3>ファイルごとの決まりと範囲</h3><p class="small">ファイルの名前を押すと開く。赤い数は、テストケースのない決まり。</p>' + body;
   })();
   const qualityRows = QUALITIES.map(q => {
-    const has = AREAS.some(a => cells[q + '|' + a]);
     const later = STAGES.filter(x => x !== doc.stage && STAGE_ROWS[x].includes(q));
-    if (!has) return '<tr><th class="offc">' + esc(q) + '</th><td class="offc" colspan="' + AREAS.length + '">' + (NEVER_ROWS.includes(q) ? 'どの工程でも見ない(' + esc(q) + 'は、このスキルのブラックボックステストの外)' : 'この工程では見ない' + (later.length ? '(' + later.join('と') + 'で見る)' : '')) + '</td></tr>';
+    if (!seenRows.includes(q)) return '<tr><th class="offc">' + esc(q) + '</th><td class="offc" colspan="' + AREAS.length + '">' + (NEVER_ROWS.includes(q) ? 'どの工程でも見ない(' + esc(q) + 'は、このスキルのブラックボックステストの外)' : 'この工程では見ない' + (later.length ? '(' + later.join('と') + 'で見る)' : '')) + '</td></tr>';
     let prev = null;
     return '<tr><th>' + esc(q) + '</th>' + AREAS.map(a => {
       const v = cells[q + '|' + a];
-      if (!v) { prev = null; return '<td class="offc">この工程では見ない</td>'; }
+      // 見る行の、md にないマスは、足りない箇所と同じ黄色と言葉で出す
+      if (!v) { prev = null; return '<td class="nospec">仕様に決まりがなく作れなかったマス</td>'; }
       const ok = v.some(x => x.mark === '○');
       const key = ok ? null : v.map(x => x.name + '|' + x.reason).join('/');
       const same = key && key === prev;
@@ -465,8 +475,8 @@ ${tmpHtml}
 
   const movesPage = moveRows.length ? page('moves', '業務の流れと移るところ', movesSub, movesHtml) : '';
   const tracePage = page('trace', '仕様のトレーサビリティ', 'テストベースの全 ' + lineCount + ' 行を、決まりの行(1 行ずつ)と、扱いが同じで続く行をまとめた範囲の行で覆う(' + (specText || '—') + ')。決まりは 2 人の突き合わせ役が挙げる。', traceHtml);
-  const matrixPage = page('matrix', 'テスト観点表', TOTAL_CELLS + ' マス(品質特性 ' + QUALITIES.length + ' × 領域 ' + AREAS.length + ')のうち、この工程で見るのは ' + seen + ' マス(' + esc(rowsText) + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (TOTAL_CELLS - seen) + '。',
-    '<p class="small">' + esc(STAGE_NOTE[doc.stage] || '') + '緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p><div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">品質特性 \\ 領域</th>' + AREAS.map(a => '<th style="width:22%">' + esc(AREA_LABEL[a]) + '</th>').join('') + '</tr></thead><tbody>' + qualityRows + '</tbody></table></div>');
+  const matrixPage = page('matrix', 'テスト観点表', TOTAL_CELLS + ' マス(' + esc(QUALITY_HEAD) + ' ' + QUALITIES.length + ' × ' + esc(AREA_HEAD) + ' ' + AREAS.length + ')のうち、この工程で見るのは ' + seen + ' マス(' + esc(rowsText) + ')。確かめた ' + okCells + '、仕様に決まりがない ' + (seen - okCells) + (gapFindings ? '(' + gapFindings + ')' : '') + '。見ない ' + (TOTAL_CELLS - seen) + '。',
+    '<p class="small">' + esc(STAGE_NOTE[doc.stage] || '') + '緑は確かめたマス、黄色は仕様に決まりがなく作れなかったマス、灰色はこの工程で見ないマス。</p><div class="scroll"><table class="mx wide"><thead><tr><th style="width:11%">' + esc(QUALITY_HEAD + ' \\ ' + AREA_HEAD) + '</th>' + AREAS.map(a => '<th style="width:22%">' + esc(AREA_LABEL[a]) + '</th>').join('') + '</tr></thead><tbody>' + qualityRows + '</tbody></table></div>');
   const techPage = page('tech', 'テスト技法の選定', TECHS.length + ' 技法のうち ' + usedTechs.length + ' 技法を使った(' + (usedTechs.join('、') || 'なし') + ')' + (techRest ? '。' + techRest + 'は、理由つき' : '') + '。',
     techHtml + '<h3>使った技法が求める値と、テストケース</h3>' + valuesHtml);
   const outCount = (doc.outScope ? doc.outScope.rows.length : 0) + (units ? units.rows.length : 0) + (cands ? cands.rows.length : 0);
