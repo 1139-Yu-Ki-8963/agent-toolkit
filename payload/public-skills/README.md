@@ -22,7 +22,6 @@ cp -R public-skills/.claude/skills/<スキル名> <プロジェクト>/.claude/s
 - `managing-textlint-banned-words`: textlint の禁止語の辞書と設定と hooks を依頼どおりの状態にし、辞書を一覧で表示する。
 - `checking-ui-with-rules`: 画面の決まりを書いたルールの文書(例: デジタル庁デザインシステムの Markdown)を規約の形に直し、プロジェクトの画面のファイルを照合者 2 人に照合させ、画面の URL があるときは 3 つの幅(1440、768、375)で写真を撮って文字の色の濃さの差と押す場所の大きさを測り、指摘の一覧をプロジェクトの `ui-check-results/<日時>/` に書く。直したあとの調べ直しも受け持つ。結果のフォルダ `ui-check-results/` は照合するプロジェクトの中にできるので、git で追わないときは、そのプロジェクトの `.gitignore` に `ui-check-results/` を足す。
 - `fixing-ui-with-rules`: checking-ui-with-rules の指摘の一覧のうち、返事で頼まれた番号の指摘を、書き換えてよいかを確かめてから画面のファイルに直し、調べ直しを頼む文を出す。直さないと決めた箇所の一覧は、照合するプロジェクトの中の `ui-check-results/直さないと決めた箇所の一覧.md` に書くので、`.gitignore` の扱いは checking-ui-with-rules と同じとする。
-
 - `checking-detailed-design-against-basic-design`: 機能の基本設計書と詳細設計書を突き合わせ、基本設計で決めた仕様が詳細設計に引き継がれているかを判定し、結果を HTML 1 つに書く。観点は IPA「機能要件の合意形成ガイド」の 6 領域の構成要素から作った観点表に固定し、資料は観点ごとにリポジトリから中身で探す。基本設計の記載の原文はスクリプトで機械的に切り出し、記載の 1 件ごとに判定者 3 人の多数で「引き継がれている」「引き継がれていない」「判定できない」を決める。資料は書き換えない。node だけで動く。
 
 checking-ui-with-rules は、画面の URL を渡したときだけ、Playwright と Chromium を使う。スキルは、初めて使うときに、確かめてからスキルのフォルダの `.tools/` に入れる(node と npm が要る)。手で入れるときは、次のコマンドを使う。
