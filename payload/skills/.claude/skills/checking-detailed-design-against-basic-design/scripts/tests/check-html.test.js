@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-html.js のテスト。架空のリポジトリから cut-source.js と render-html.js で書いた HTML を確かめ、章の見出し、列、件数、基本設計の仕様の件数の範囲と和、枠、差分、差分の並び、資料の一覧、AI に渡す材料、原文を変えた HTML と、元のファイルが変わったときが指摘になるかと、読めなかった資料の一覧の絞り込み(観点に振り分けた資料、NFD の名前で機能の名前を持つ資料、依頼で指定した資料)と、読めない基本設計の資料がある詳細設計にだけある仕様の振り分け(viewpoints の 2 つ以上の観点と、別の観点に振り分けた指定の資料と、どの観点にも振り分けなかった指定の資料を含む)と理由の資料の名前と件数の式と、読めない資料の行の side と owner と id と、引用の場所.json の id の重なりと、引数の誤りを見る。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// check-html.js のテスト。架空のリポジトリから cut-source.js と render-html.js で書いた HTML を確かめ、章の見出し、列、件数、基本設計の仕様の合計と記載の数、和、枠、差分、差分の並び、資料の一覧、AI に渡す材料、原文を変えた HTML と、元のファイルが変わったときが指摘になるかと、読めなかった資料の一覧の絞り込み(観点に振り分けた資料、NFD の名前で機能の名前を持つ資料、依頼で指定した資料)と、読めない基本設計の資料がある詳細設計にだけある仕様の振り分け(すべての観点に読めない資料が当たるときだけ確かめられないにすることと、一部の観点の添え書きと、別の観点に振り分けた指定の資料と、どの観点にも振り分けなかった指定の資料を含む)と理由の資料の名前と件数の式と、読めない資料の行の side と owner と id と、引用の場所.json の id の重なりと、記載の 2 つ目の詳細設計の場所が落ちたことと、同じ場所の原文の枠が 2 つあることと、決定の記録を指定しないときの一覧と、引数の誤りを見る。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,8 +30,7 @@ try {
     { id: 'v3', area: '帳票', deliverable: '帳票一覧', element: '帳票名: 帳票の名前', target: '帳票の出力の処理', scope: '対象外', scopeReason: '基本設計の資料に帳票がない', basic: [], detailed: [] }
   ]);
   write('記載の場所.json', [
-    { id: 'i1', viewpoint: 'v1', file: 'docs/基本設計.md', start: 2, end: 2, phrase: '氏名' },
-    { id: 'i2', viewpoint: 'v2', file: 'docs/基本設計.md', start: 2, end: 2, phrase: '20 桁' },
+    { id: 'i1', viewpoint: 'v1', viewpoints: ['v1', 'v2'], file: 'docs/基本設計.md', start: 2, end: 2, phrase: '氏名' },
     { id: 'i3', viewpoint: 'v1', file: 'docs/基本設計.md', start: 3, end: 3, phrase: 'メール' },
     { id: 'i4', viewpoint: 'v1', file: 'docs/基本設計.md', start: 4, end: 4, phrase: '住所' },
     { id: 'i5', viewpoint: 'v1', file: 'docs/基本設計.md', start: 9, end: 9, phrase: '年齢' },
@@ -41,7 +40,6 @@ try {
   check(cutItems.status === 0, '記載の原文を切り出せない(' + cutItems.stderr + ')');
   write('判定の結果.json', [
     { id: 'i1', verdict: '不一致', severity: '中', reason: '詳細設計では氏名の桁数の決まりが違う' },
-    { id: 'i2', verdict: '不一致', severity: '軽', reason: '詳細設計では氏名が 30 桁まで' },
     { id: 'i3', verdict: '不一致', severity: '重大', reason: '詳細設計にメールの必須の決まりがない' },
     { id: 'i4', verdict: '不一致', severity: '軽', reason: '詳細設計に住所の任意の決まりがない' },
     { id: 'i5', verdict: '判定できない', severity: 'なし', reason: '照合する語句「年齢」が 9〜9 行目にない' },
@@ -49,21 +47,20 @@ try {
   ]);
   write('基本設計に無い仕様.json', [{ id: 'e1', viewpoint: 'v1', searched: '基本設計の入力項目の見出しを探し、なかった。' }]);
   write('引用の場所.json', [
-    { id: 'i1/詳細設計', owner: 'i1', kind: '詳細設計', file: 'docs/詳細設計.md', start: 2, end: 2, phrase: '30 桁' },
-    { id: 'i2/詳細設計', owner: 'i2', kind: '詳細設計', file: 'docs/詳細設計.md', start: 2, end: 2, phrase: '30 桁' },
-    { id: 'i3/決定の記録', owner: 'i3', kind: '決定の記録', file: 'docs/議事録.md', start: 3, end: 3, phrase: 'メールの必須' },
-    { id: 'i4/決定の記録', owner: 'i4', kind: '決定の記録', file: 'docs/議事録.md', start: 2, end: 2, phrase: '暫定' },
-    { id: 'i6/詳細設計', owner: 'i6', kind: '詳細設計', file: 'docs/詳細設計.md', start: 4, end: 4, phrase: '電話' },
-    { id: 'e1/基本設計に無い仕様', owner: 'e1', kind: '基本設計に無い仕様', file: 'docs/詳細設計.md', start: 3, end: 3, phrase: '確認の画面' },
+    { id: 'i1/詳細設計/1', owner: 'i1', kind: '詳細設計', file: 'docs/詳細設計.md', start: 2, end: 2, phrase: '30 桁' },
+    { id: 'i3/決定の記録/1', owner: 'i3', kind: '決定の記録', file: 'docs/議事録.md', start: 3, end: 3, phrase: 'メールの必須' },
+    { id: 'i4/決定の記録/1', owner: 'i4', kind: '決定の記録', file: 'docs/議事録.md', start: 2, end: 2, phrase: '暫定' },
+    { id: 'i6/詳細設計/1', owner: 'i6', kind: '詳細設計', file: 'docs/詳細設計.md', start: 4, end: 4, phrase: '電話' },
+    { id: 'e1/基本設計に無い仕様/1', owner: 'e1', kind: '基本設計に無い仕様', file: 'docs/詳細設計.md', start: 3, end: 3, phrase: '確認の画面' },
     { id: 'docs/会員登録レイアウト.pptx' + '/読めない資料', owner: 'docs/会員登録レイアウト.pptx', kind: '読めない資料', file: 'docs/会員登録レイアウト.pptx', side: '詳細設計' }
   ]);
   const rendered = node([render, '--dir', dir, '--feature', '会員登録', '--request', '会員登録の基本設計と詳細設計を突き合わせて', '--repo', repo, '--started', '2026-01-02-0304', '--out', html]);
   check(rendered.status === 0, 'テストの HTML を書けない(' + rendered.stderr + ')');
   const original = rendered.status === 0 ? fs.readFileSync(html, 'utf8') : '';
-  check(original.includes('<article class="diff" data-id="i1" data-items="i1,i2" data-kind="内容が違う" data-severity="中">'), 'テストの HTML で、基本設計の同じ行の 2 件が 1 件にまとまっていない');
+  check(original.includes('<article class="diff" data-id="i1" data-items="i1" data-kind="内容が違う" data-severity="中">'), 'テストの HTML で、2 つの観点を持つ記載が 1 件の差分になっていない');
   check(original.includes('<tr class="total" data-values="5,1,4,1">'), 'テストの HTML の合計の行が、基本設計の仕様 5、一致 1、不一致 4、確かめられない 1 でない');
   const ok = runCheck();
-  check(ok.status === 0 && ok.stdout.includes('記載 6 件') && ok.stdout.includes('差分 4 件') && ok.stdout.includes('原文の欄 7 個'), '一致する HTML の終了コードが 0 でないか、記載 6 件、差分 4 件と原文の欄 7 個を比べていない(' + ok.stdout + ok.stderr + ')');
+  check(ok.status === 0 && ok.stdout.includes('記載 5 件') && ok.stdout.includes('差分 4 件') && ok.stdout.includes('原文の欄 7 個'), '一致する HTML の終了コードが 0 でないか、記載 6 件、差分 4 件と原文の欄 7 個を比べていない(' + ok.stdout + ok.stderr + ')');
   const variant = (changed) => {
     check(changed !== original, '変えたはずの HTML が元の HTML と同じ');
     fs.writeFileSync(html, changed);
@@ -80,8 +77,7 @@ try {
   expect(original.replace('<th>不一致</th>', '<th>差分</th>'), 'の列が', '件数の表の列の名前を変えた HTML で列の指摘にならない');
   expect(original.replace('<th>基本設計の仕様</th>', '<th>基本設計の仕様</th><th>詳細設計の仕様</th>'), 'の列が', '旧の列を足した HTML で列の指摘にならない');
   expect(original.replace(/<tr class="total" data-values="(\d+),/, (found, value) => '<tr class="total" data-values="' + (Number(value) + 1) + ','), '合計の行', '合計の行の件数を変えた HTML で合計の指摘にならない');
-  expect(original.replace(/data-values="5,1,4,1"/g, 'data-values="4,1,4,1"'), '記載の一覧.json の基本設計の行の数 5 から記載の数 6 の間にない', '基本設計の仕様の合計を基本設計の行の数より少なくした HTML で範囲の指摘にならない');
-  expect(original.replace(/data-values="5,1,4,1"/g, 'data-values="7,1,4,1"'), '記載の一覧.json の基本設計の行の数 5 から記載の数 6 の間にない', '基本設計の仕様の合計を記載の数より多くした HTML で範囲の指摘にならない');
+  expect(original.replace(/data-values="5,1,4,1"/g, 'data-values="4,1,4,1"'), '記載の一覧.json の記載の数 5 と違う', '基本設計の仕様の合計を記載の数と違えた HTML で件数の指摘にならない');
   expect(original.replace(/data-values="5,1,4,1"/g, 'data-values="6,1,4,1"'), '和と違う', '基本設計の仕様の合計を一致、不一致、確かめられないの和と違えた HTML で和の指摘にならない');
   expect(original.replace(/data-kind="一致" data-value="(\d+)"/, (found, value) => 'data-kind="一致" data-value="' + (Number(value) + 1) + '"'), '一致の枠', '一致の枠の件数を変えた HTML で指摘にならない');
   expect(original.replace(/data-kind="不一致" data-value="(\d+)"/, (found, value) => 'data-kind="不一致" data-value="' + (Number(value) + 1) + '"'), '不一致の枠', '不一致の枠の件数を変えた HTML で指摘にならない');
@@ -130,7 +126,7 @@ try {
   fs.writeFileSync(path.join(blocked.work, '観点と資料の場所.json'), JSON.stringify(viewpointsBase));
   fs.writeFileSync(path.join(blocked.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([{ id: 'docs/画面.png' + '/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png', side: '詳細設計', specified: true }])));
   const unblocked = blocked.run();
-  check(unblocked.status === 1 && unblocked.stdout.includes('詳細設計にだけある仕様 e1 は、読めない基本設計の資料がないので基本設計に無い差分に入るはずが、入っていない'), '読めない基本設計の資料がないのに確かめられないに入れた HTML で指摘にならない(' + unblocked.stdout + unblocked.stderr + ')');
+  check(unblocked.status === 1 && unblocked.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点には読めない基本設計の資料が当たらないので基本設計に無い差分に入るはずが、入っていない'), '読めない基本設計の資料がないのに確かめられないに入れた HTML で指摘にならない(' + unblocked.stdout + unblocked.stderr + ')');
   fs.writeFileSync(path.join(blocked.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([{ id: 'docs/画面.png' + '/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png' }])));
   const noSide = blocked.run();
   check(noSide.status === 1 && noSide.stdout.includes('の side が「undefined」で、基本設計、詳細設計、共通のどれでもない'), '読めない資料の行が side を持たないときに指摘にならない(' + noSide.stdout + noSide.stderr + ')');
@@ -142,7 +138,7 @@ try {
   check(byNameOk.status === 0, 'NFD の名前で機能の名前を持つ読めない資料を並べ、詳細設計にだけある仕様を確かめられないにした HTML で指摘が出る(' + byNameOk.stdout + byNameOk.stderr + ')');
   fs.writeFileSync(byName.page, byName.text.replace(/<article class="unknown" data-id="e1"[\s\S]*?<\/article>/, ''));
   const byNameMissing = byName.run();
-  check(byNameMissing.status === 1 && byNameMissing.stdout.includes('詳細設計にだけある仕様 e1 は、読めない基本設計の資料 ' + nfdSheet + ' があるので確かめられなかった仕様に入るはずが、入っていない'), '確かめられないはずの詳細設計にだけある仕様を消した HTML で指摘にならない(' + byNameMissing.stdout + ')');
+  check(byNameMissing.status === 1 && byNameMissing.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 ' + nfdSheet + ' が当たるので確かめられなかった仕様に入るはずが、入っていない'), '確かめられないはずの詳細設計にだけある仕様を消した HTML で指摘にならない(' + byNameMissing.stdout + ')');
 
   const bySpecified = fixture('specified', viewpointsBase, quotesBase.concat([{ id: 'docs/指定/図.png' + '/読めない資料', owner: 'docs/指定/図.png', kind: '読めない資料', file: 'docs/指定/図.png', side: '詳細設計', specified: true }]), ['--specified-detailed', 'docs/指定']);
   const bySpecifiedOk = bySpecified.run();
@@ -152,14 +148,26 @@ try {
   check(notSpecified.status === 1 && notSpecified.stdout.includes('読めなかった資料 docs/指定/図.png が、観点に振り分けた資料でも'), '指定していない読めない資料を並べた HTML で指摘にならない(' + notSpecified.stdout + ')');
   check(node([script, '--dir', dir, '--repo', repo, '--html', html]).status === 2, '--feature がないときの終了コードが 2 でない');
 
-  const specifiedRow = { id: 'docs/基本設計/入力項目定義.xlsx/読めない資料', owner: 'docs/基本設計/入力項目定義.xlsx', kind: '読めない資料', file: 'docs/基本設計/入力項目定義.xlsx', side: '基本設計', specified: true };
+  const mergedQuotes = quotesBase.filter((entry) => entry.kind !== '決定の記録').concat([{ id: 'i1/詳細設計/2', owner: 'i1', kind: '詳細設計', file: 'docs/詳細設計.md', start: 3, end: 3, phrase: '確認の画面' }, { id: 'i1/詳細設計/3', owner: 'i1', kind: '詳細設計', file: 'docs/詳細設計.md', start: 2, end: 2, phrase: '氏名' }]);
+  const merged = fixture('merged', viewpointsBase, mergedQuotes, ['--specified-basic', 'docs/基本設計.md', '--specified-detailed', 'docs/詳細設計.md']);
+  const mergedOk = merged.run();
+  check(merged.made.status === 0 && merged.text.includes('<ul class="files" data-kind="決定の記録" data-count="0"><li>依頼で指定していないので、読んでいない</li></ul>') && /data-id="i1" data-items="i1"[\s\S]*?data-start="2"[\s\S]*?data-start="3"/.test(merged.text) && mergedOk.status === 0, '記載が 2 つの詳細設計の場所を持たないか、決定の記録を指定しない一覧で指摘が出る(' + merged.made.stderr + mergedOk.stdout + ')');
+  check(((merged.text.match(/<article class="diff" data-id="i1"[\s\S]*?<\/article>/) || [''])[0].match(/data-start="2" data-end="2">/g) || []).length === 2, '同じ詳細設計の行を 2 組持つ記載の詳細設計の原文の枠が 1 つにならない(基本設計と詳細設計の 2 行目の枠の 2 つでない)');
+  fs.writeFileSync(merged.page, merged.text.replace(/(<div class="side"><span class="where">詳細設計 docs\/詳細設計\.md の 3〜3 行目<\/span><pre[^>]*>[^<]*<\/pre><\/div>)/, '$1$1'));
+  const twiceShown = merged.run();
+  check(twiceShown.status === 1 && twiceShown.stdout.includes('差分 i1 が、同じ場所の原文の枠を 2 つ以上持つ(詳細設計 docs/詳細設計.md 3 3)'), '同じ場所の原文の枠を 2 つ持つ HTML で指摘にならない(' + twiceShown.stdout + ')');
+  fs.writeFileSync(merged.page, merged.text.replace(/<div class="side"><span class="where">詳細設計 docs\/詳細設計\.md の 3〜3 行目<\/span><pre[^>]*>[^<]*<\/pre><\/div>/, ''));
+  const droppedPlace = merged.run();
+  check(droppedPlace.status === 1 && droppedPlace.stdout.includes('差分 i1 が、記載 i1 の詳細設計の場所 docs/詳細設計.md の 3〜3 行目 を持たない'), '記載の 2 つ目の詳細設計の場所を落とした HTML で指摘にならない(' + droppedPlace.stdout + ')');
+
+  const specifiedRow ={ id: 'docs/基本設計/入力項目定義.xlsx/読めない資料', owner: 'docs/基本設計/入力項目定義.xlsx', kind: '読めない資料', file: 'docs/基本設計/入力項目定義.xlsx', side: '基本設計', specified: true };
   const v2Specified = viewpointsBase.map((viewpoint) => viewpoint.id === 'v2' ? Object.assign({}, viewpoint, { basic: viewpoint.basic.concat([{ file: specifiedRow.file, heading: '', readable: false }]) }) : viewpoint);
   const assignedSpecified = fixture('assigned-specified', v2Specified, quotesBase.concat([specifiedRow]), ['--specified-basic', 'docs/基本設計']);
   const assignedOk = assignedSpecified.run();
   check(assignedSpecified.made.status === 0 && assignedSpecified.text.includes('<article class="diff" data-id="e1"') && assignedOk.status === 0, '別の観点に振り分けた指定の読めない資料があるとき、詳細設計にだけある仕様が基本設計に無い差分にならないか、指摘が出る(' + assignedSpecified.made.stderr + assignedOk.stdout + ')');
   fs.writeFileSync(path.join(assignedSpecified.work, '観点と資料の場所.json'), JSON.stringify(viewpointsBase));
   const unassigned = assignedSpecified.run();
-  check(unassigned.status === 1 && unassigned.stdout.includes('詳細設計にだけある仕様 e1 は、読めない基本設計の資料 docs/基本設計/入力項目定義.xlsx があるので確かめられなかった仕様に入るはずが'), 'どの観点にも振り分けなかった指定の読めない資料があるのに、基本設計に無い差分に入れた HTML で指摘にならない(' + unassigned.stdout + ')');
+  check(unassigned.status === 1 && unassigned.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 docs/基本設計/入力項目定義.xlsx が当たるので確かめられなかった仕様に入るはずが'), 'どの観点にも振り分けなかった指定の読めない資料があるのに、基本設計に無い差分に入れた HTML で指摘にならない(' + unassigned.stdout + ')');
 
   const sheetRow ={ id: 'docs/画面.png/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png', side: '基本設計' };
   const v2Blocked = viewpointsBase.map((viewpoint) => viewpoint.id === 'v2' ? Object.assign({}, viewpoint, { basic: viewpoint.basic.concat([{ file: 'docs/画面.png', heading: '', readable: false }]) }) : viewpoint);
@@ -169,10 +177,15 @@ try {
   const remade = node([render, '--dir', multi.work, '--feature', '会員登録', '--request', '会員登録の基本設計と詳細設計を突き合わせて', '--repo', repo, '--started', '2026-01-02-0304', '--out', multi.page]);
   const multiText = remade.status === 0 ? fs.readFileSync(multi.page, 'utf8') : '';
   const multiOk = multi.run();
-  check(remade.status === 0 && multiText.includes('<article class="unknown" data-id="e1" data-items="e1" data-kind="詳細設計にだけある仕様">') && multiOk.status === 0, 'viewpoints の 2 つ目の観点が読めない基本設計の資料を持つ詳細設計にだけある仕様が、確かめられないに入らないか、指摘が出る(' + remade.stderr + multiOk.stdout + multiOk.stderr + ')');
-  fs.writeFileSync(extrasPath, JSON.stringify([{ id: 'e1', viewpoint: 'v1', searched: '基本設計の入力項目の見出しを探し、なかった。' }]));
-  const singleView = multi.run();
-  check(singleView.status === 1 && singleView.stdout.includes('詳細設計にだけある仕様 e1 は、読めない基本設計の資料がないので基本設計に無い差分に入るはずが'), 'viewpoints を持たない JSON で、確かめられないに入れた HTML が指摘にならない(' + singleView.stdout + ')');
+  const partialNote = '(観点 画面 / 画面入出力項目一覧 / 入力桁数 の基本設計の資料 docs/画面.png を読めないので、その観点では基本設計に元の記載があるかを確かめられない)';
+  check(remade.status === 0 && multiText.includes('<article class="diff" data-id="e1" data-items="e1" data-kind="基本設計に無い"') && multiText.includes(partialNote) && multiOk.status === 0, '一部の観点だけが読めない基本設計の資料を持つ詳細設計にだけある仕様が、添え書きを持つ基本設計に無い差分にならないか、指摘が出る(' + remade.stderr + multiOk.stdout + multiOk.stderr + ')');
+  fs.writeFileSync(multi.page, multiText.replace(partialNote, ''));
+  const noNote = multi.run();
+  fs.writeFileSync(multi.page, multiText);
+  check(noNote.status === 1 && noNote.stdout.includes('基本設計に無い差分 e1 の理由に、観点 画面 / 画面入出力項目一覧 / 入力桁数 の読めなかった資料の添え書きがない'), '一部の観点の読めない資料の添え書きを消した HTML で指摘にならない(' + noNote.stdout + ')');
+  fs.writeFileSync(extrasPath, JSON.stringify([{ id: 'e1', viewpoint: 'v2', viewpoints: ['v2'], searched: '基本設計の入力項目の見出しを探し、なかった。' }]));
+  const allBlocked = multi.run();
+  check(allBlocked.status === 1 && allBlocked.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 docs/画面.png が当たるので確かめられなかった仕様に入るはずが'), 'すべての観点に読めない資料が当たる JSON で、基本設計に無い差分に入れた HTML が指摘にならない(' + allBlocked.stdout + ')');
   fs.writeFileSync(path.join(multi.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([sheetRow, sheetRow])));
   const repeatedId = multi.run();
   check(repeatedId.status === 1 && repeatedId.stdout.includes('引用の場所.json の id docs/画面.png/読めない資料 が 2 つ以上の行で重なる'), '引用の場所.json の id が重なるときに指摘にならない(' + repeatedId.stdout + ')');
