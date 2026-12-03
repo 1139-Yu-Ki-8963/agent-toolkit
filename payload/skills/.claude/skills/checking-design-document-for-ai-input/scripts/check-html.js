@@ -12,12 +12,30 @@ const NO_TEXT = 'なし(書かれていない)';
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const escRe = s => s.replace(/[.*+?^(){}$|[\]\\]/g, '\\$&');
 
-const SECTION_SYMBOL = /[§#]\s*[0-9０-９]+(?:\.[0-9]+)*/g;
+const SECTION_SYMBOL = /§\s*[0-9０-９]+(?:\.[0-9]+)*/g;
+const HASH_SYMBOL = /#[0-9０-９]+/g;
 const LETTER_SYMBOL = /(?<![A-Za-z0-9_./-])[A-Za-z]{1,4}-?[0-9]+(?:\.[0-9]+)*(?![A-Za-z0-9_])/g;
 
-function symbolRefs(text, docSymbols) {
-  const s = String(text || '');
+function hashLabels(text) {
+  const set = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    const heading = line.match(/^\s*#+\s+(.*)$/);
+    const label = heading ? heading[1] : (line.match(/^\s*\|\s*(#[0-9０-９]+)\s*\|/) || line.match(/^\s*(?:[-*+]|\d+\.)\s+(#[0-9０-９]+)(?![0-9０-９])/) || [])[1];
+    if (label) for (const m of label.matchAll(HASH_SYMBOL)) set.add(m[0]);
+  }
+  return set;
+}
+
+function withoutHeadings(text, paths) {
+  let s = String(text || '');
+  for (const p of paths) s = s.replace(new RegExp('((?:\\./)?' + escRe(p.replace(/^\.\//, '')) + '\\s*の\\s*)「(?:[^「」]|「[^「」]*」)*」', 'g'), '$1「」');
+  return s;
+}
+
+function symbolRefs(text, docSymbols, paths) {
+  const s = withoutHeadings(text, paths);
   const found = [...s.matchAll(SECTION_SYMBOL)].map(m => m[0]);
+  for (const m of s.matchAll(HASH_SYMBOL)) if (docSymbols.has(m[0])) found.push(m[0]);
   for (const m of s.matchAll(LETTER_SYMBOL)) if (docSymbols.has(m[0])) found.push(m[0]);
   return found;
 }
@@ -43,7 +61,7 @@ function check(html) {
   const docs = {};
   const paths = (data.targets || []).concat(data.upstreams || []);
   const docSymbols = new Set();
-  paths.forEach(file => { try { for (const m of fs.readFileSync(path.resolve(file), 'utf8').matchAll(LETTER_SYMBOL)) docSymbols.add(m[0]); } catch (e) { /* 読めない設計書は、ほかの確かめが問題にする */ } });
+  paths.forEach(file => { try { const t = fs.readFileSync(path.resolve(file), 'utf8'); for (const m of t.matchAll(LETTER_SYMBOL)) docSymbols.add(m[0]); hashLabels(t).forEach(h => docSymbols.add(h)); } catch (e) { /* 読めない設計書は、ほかの確かめが問題にする */ } });
   data.findings.forEach((f, i) => {
     const n = '指摘 ' + (i + 1);
     let want = NO_TEXT;
@@ -58,10 +76,10 @@ function check(html) {
     if (!p) problems.push(n + ': AI が読むときの問題が空');
     else if (sentences.length !== 2 || !/^そのため、/.test(sentences[1]) || !/が ?1 ?通りに決まらない。$/.test(sentences[1])) problems.push(n + ': AI が読むときの問題が、2 文目を「そのため、〜が 1 通りに決まらない。」とした 2 文でない');
     [['場所', f.place], ['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => bareLineRefs(text, paths).forEach(w => problems.push(n + ' の「' + name + '」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
-    [['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => symbolRefs(text, docSymbols).forEach(w => problems.push(n + ' の「' + name + '」に、記号で場所を指す参照がある(「' + w + '」)')));
+    [['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => symbolRefs(text, docSymbols, paths).forEach(w => problems.push(n + ' の「' + name + '」に、記号で場所を指す参照がある(「' + w + '」)')));
   });
   (data.items || []).forEach(it => bareLineRefs(it.places, paths).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
-  (data.items || []).forEach(it => symbolRefs(it.places, docSymbols).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、記号で場所を指す参照がある(「' + w + '」)')));
+  (data.items || []).forEach(it => symbolRefs(it.places, docSymbols, paths).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、記号で場所を指す参照がある(「' + w + '」)')));
   (data.targets || []).forEach(file => {
     const entry = (data.checked || []).find(c => c.file === file);
     const got = entry ? parseLines(entry.lines) : null;
