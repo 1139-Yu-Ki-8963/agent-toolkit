@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりに合うかを確かめる。
+// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まりに合うかを確かめる。
 // 使い方: node check-stage-boundary.js <テストケースの md のパス>
 // md の名前は テストケース-<工程>.md か テストケース-<工程>-<番号>.md(ブラックボックス)、
 // テストケース-<工程>-経験ベース.md か テストケース-<工程>-経験ベース-<番号>.md(経験ベース)。
@@ -73,6 +73,43 @@ if (!experience && cases.rows.length) {
     for (const r of tech.rows) if (used(r, '境界値分析')) where('テスト技法の選定「' + r[0] + '」', '境界値分析を「使った」にしている(値の範囲と端は単体で確かめる)');
     if (!tech.rows.some(r => used(r, 'シナリオテスト'))) where('テスト技法の選定', 'シナリオテストを「使った」のテスト条件がない');
     if (!kinds.some(k => /^業務の流れ\((主要|例外)業務\)$/.test(k))) where('網羅', '種類「業務の流れ(主要業務)」か「業務の流れ(例外業務)」の行がない');
+  }
+}
+
+// ブラックボックスの md: 範囲の見出しの行の扱いと、網羅の × の行。節「仕様のトレーサビリティ」か節「見出しの分け方」がないときは、違反とする
+const trace = experience ? null : section('仕様のトレーサビリティ');
+const heads = experience ? null : section('見出しの分け方');
+for (const [t, s] of [['仕様のトレーサビリティ', trace], ['見出しの分け方', heads]]) if (!experience && !s) where(t, '節「' + t + '」の表がない(雛形の節は、行が 0 件のときも表の見出しの行を持つ)');
+if (trace && heads) {
+  const files = new Map();
+  const fileOf = f => { if (!files.has(f)) files.set(f, { pre: null, list: [], n: 0, seen: 0 }); return files.get(f); };
+  for (const r of heads.rows) {
+    const h = { name: r[1] || '', kind: r[2] || '', out: [] };
+    if (h.name === '(見出しの前)') fileOf(r[0]).pre = h; else fileOf(r[0]).list.push(h);
+  }
+  const at = r => { const x = (r[0] || '').match(/^(.*):(\d+)(?:-(\d+))?$/); return x ? { f: x[1], n: +(x[3] || x[2]) - +x[2] + 1 } : null; };
+  const listed = new Set(heads.rows.map(r => r[0]));
+  const unlisted = new Set(trace.rows.map(at).filter(p => p && !listed.has(p.f)).map(p => p.f));
+  for (const f of unlisted) where('見出しの分け方', f + ' の行が節「仕様のトレーサビリティ」にあるのに、節「見出しの分け方」にこのファイルの行が 1 行もない');
+  for (const r of trace.rows) { const p = at(r); if (p && r[2] === '見出し') fileOf(p.f).n += p.n; }
+  for (const [f, v] of files) if (!unlisted.has(f) && v.n !== v.list.length) where('見出しの分け方', f + ' の見出しの行が ' + v.list.length + ' 行で、節「仕様のトレーサビリティ」の扱い「見出し」の行 ' + v.n + ' 行と数が合わない');
+  for (const r of trace.rows) {
+    const p = at(r);
+    const v = p && files.get(p.f);
+    if (!v || v.n !== v.list.length) continue;
+    if (r[2] === '見出し') { v.seen += p.n; continue; }
+    const h = v.seen ? v.list[v.seen - 1] : v.pre;
+    if (!h || h.kind !== '範囲') continue;
+    if (r[2] === '参照の見出しの決まり(候補の外)') where('仕様のトレーサビリティ「' + r[0] + '」', '範囲の見出し「' + h.name + '」の行の扱いが「参照の見出しの決まり(候補の外)」である(この扱いは参照の見出しの行だけに使い、範囲の見出しの行は「候補の外」とする)');
+    if (r[2] === '候補の外') h.out.push(r[0]);
+  }
+  const cov = section('網羅');
+  const has = (reason, loc) => (reason || '').replace(/^[^(]*\(/, '').replace(/\)[^)]*$/, '').split('、').map(t => t.trim()).includes(loc);
+  for (const v of files.values()) for (const h of [v.pre].concat(v.list)) {
+    if (!h || !h.out.length) continue;
+    const rows = (cov ? cov.rows : []).filter(r => r[0] === '工程の単位: ' + h.name && r[1] === '工程の単位' && r[3] === '×');
+    if (!rows.length) where('網羅', '範囲の見出し「' + h.name + '」が扱い「候補の外」の行(' + h.out.join('、') + ')を持つのに、「工程の単位: ' + h.name + '」の × の行がない');
+    else if (!rows.some(r => h.out.every(loc => has(r[4], loc)))) where('網羅「工程の単位: ' + h.name + '」', '確かめていない理由の括弧が、扱い「候補の外」の行(' + h.out.join('、') + ')のすべてを持たない');
   }
 }
 

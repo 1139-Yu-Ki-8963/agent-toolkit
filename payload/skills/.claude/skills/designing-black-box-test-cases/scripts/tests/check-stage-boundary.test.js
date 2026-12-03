@@ -79,7 +79,7 @@ test('経験ベースの結合の md は、技法の列を見ずに、対象の�
 });
 
 test('テストケースが 0 件の md は、問題なしとする', () => {
-  const r = run(write('テストケース-結合-3.md', '# 結合のテストケース\n\n| ID | 対象 | テスト観点 |\n|---|---|---|\n'));
+  const r = run(write('テストケース-結合-3.md', '# 結合のテストケース\n\n| ID | 対象 | テスト観点 |\n|---|---|---|\n\n## 仕様のトレーサビリティ\n\n| 行 | 原文 | 扱い |\n|---|---|---|\n\n## 見出しの分け方\n\n| テストベースのファイル | 見出し | 分け方 |\n|---|---|---|\n'));
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
 
@@ -87,6 +87,73 @@ test('名前の形が違う md と、読めない md と、引数の誤りは、
   assert.strictEqual(run(write('cases.md', sample('結合'))).status, 2);
   assert.strictEqual(run(path.join(tmp, 'テストケース-結合-9.md')).status, 2);
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
+});
+
+// 範囲の見出しの行の扱いと、網羅の × の行の確かめに使う、テストケースが 0 件の結合の md を作る
+const BASE = 'docs/会員の解約の仕様.md';
+const OUT = '| 工程の単位: 4 解約日のあと | 工程の単位 | なし | × | どの候補の流れにも入らなかった(' + BASE + ':6、' + BASE + ':7) |\n';
+const scopeMd = (cov, kind6, kind7, heads) => '# 結合のテストケース\n\n| ID | 対象 | テスト観点 |\n|---|---|---|\n\n## 網羅\n\n| 確かめるべきもの | 種類 | テストケース | 網羅 | 確かめていない理由 |\n|---|---|---|---|---|\n' + cov
+  + '\n## 仕様のトレーサビリティ\n\n| 行 | 原文 | 扱い | 決まり | 挙げた人 | テストケース | 期待結果の導き方か理由 |\n|---|---|---|---|---|---|---|\n'
+  + [[1, '見出し'], ['2-3', '決まりを含まない'], [4, '空の行'], [5, '見出し'], [6, kind6], [7, kind7], [8, '空の行'], [9, '見出し'], [10, '参照の見出しの決まり(候補の外)']].map(([l, k]) => '| ' + BASE + ':' + l + ' |  | ' + k + ' |  |  |  |  |\n').join('')
+  + '\n## 見出しの分け方\n\n| テストベースのファイル | 見出し | 分け方 | 決め手になった文 | 指摘の番号 |\n|---|---|---|---|---|\n'
+  + (heads || [['3 解約の申請', '範囲'], ['4 解約日のあと', '範囲'], ['5 入力欄の共通の決まり', '参照']]).map(([h, k]) => '| ' + BASE + ' | ' + h + ' | ' + k + ' | 決め手 | なし |\n').join('');
+const runScope = (...a) => run(write('テストケース-結合-4.md', scopeMd(...a)));
+
+test('範囲の見出しの「候補の外」の行のすべてを理由に持つ「工程の単位」の × の行があり、「参照の見出しの決まり(候補の外)」が参照の見出しの行だけにある md は、問題なしとする', () => {
+  const r = runScope(OUT, '候補の外', '候補の外');
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
+test('範囲の見出しの行の扱いが「参照の見出しの決まり(候補の外)」の md を、違反とする', () => {
+  const r = runScope(OUT, '候補の外', '参照の見出しの決まり(候補の外)');
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の 仕様のトレーサビリティ「' + BASE + ':7」: 範囲の見出し「4 解約日のあと」'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, '参照の見出しの 10 行は違反にしない');
+});
+
+test('範囲の見出しが「候補の外」の行を持つのに、「工程の単位」の × の行がない md を、違反とする', () => {
+  const r = runScope('', '候補の外', '候補の外');
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('「工程の単位: 4 解約日のあと」の × の行がない'), r.stdout);
+});
+
+test('「工程の単位」の × の行の理由が、「候補の外」の行の一部しか持たない md を、違反とする', () => {
+  const r = runScope(OUT.replace('、' + BASE + ':7', ''), '候補の外', '候補の外');
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の 網羅「工程の単位: 4 解約日のあと」: 確かめていない理由の括弧が'), r.stdout);
+});
+
+test('参照の見出しの「候補の外」の行には、「工程の単位」の × の行を求めない', () => {
+  const r = runScope('', '候補の外', '候補の外', [['3 解約の申請', '範囲'], ['4 解約日のあと', '参照'], ['5 入力欄の共通の決まり', '参照']]);
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
+test('節「見出しの分け方」の行の数が、節「仕様のトレーサビリティ」の扱い「見出し」の行の数と合わない md を、違反とする', () => {
+  const r = runScope(OUT, '候補の外', '候補の外', [['3 解約の申請', '範囲'], ['4 解約日のあと', '範囲']]);
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の 見出しの分け方: ' + BASE + ' の見出しの行が 2 行'), r.stdout);
+});
+
+test('節「仕様のトレーサビリティ」の行のファイルが、節「見出しの分け方」に 1 行もない md を、違反とする', () => {
+  const t = scopeMd(OUT, '候補の外', '候補の外').replace(/\n## 仕様のトレーサビリティ\n\n([^\n]*\n[^\n]*\n)/, '\n## 仕様のトレーサビリティ\n\n$1| docs/見出しのない仕様.md:1-3 |  | 決まりを含まない |  |  |  |  |\n');
+  assert.notStrictEqual(t, scopeMd(OUT, '候補の外', '候補の外'));
+  const r = run(write('テストケース-結合-5.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の 見出しの分け方: docs/見出しのない仕様.md の行が節「仕様のトレーサビリティ」にあるのに'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, '同じファイルの見出しの行の数の違反を、重ねて出さない');
+});
+
+test('ブラックボックスの md で、節「仕様のトレーサビリティ」か節「見出しの分け方」がないと、違反とする', () => {
+  const md = scopeMd(OUT, '候補の外', '候補の外');
+  const noTrace = md.replace(/\n## 仕様のトレーサビリティ\n[\s\S]*?(?=\n## 見出しの分け方\n)/, '');
+  const noHeads = md.replace(/\n## 見出しの分け方\n[\s\S]*$/, '\n');
+  assert.ok(noTrace !== md && noHeads !== md);
+  const r1 = run(write('テストケース-結合-6.md', noTrace));
+  assert.strictEqual(r1.status, 1);
+  assert.ok(r1.stdout.includes('違反: 結合 の 仕様のトレーサビリティ: 節「仕様のトレーサビリティ」の表がない'), r1.stdout);
+  const r2 = run(write('テストケース-結合-7.md', noHeads));
+  assert.strictEqual(r2.status, 1);
+  assert.ok(r2.stdout.includes('違反: 結合 の 見出しの分け方: 節「見出しの分け方」の表がない'), r2.stdout);
 });
 
 console.log(n + ' 件が成功');
