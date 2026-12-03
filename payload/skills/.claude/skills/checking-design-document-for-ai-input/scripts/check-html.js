@@ -41,6 +41,7 @@ function check(html) {
     let text;
     try { text = fs.readFileSync(path.resolve(file), 'utf8'); } catch (e) { problems.push(file + ' を読めない'); return; }
     const want = statementLines(text);
+    if (entry.count !== want.size) problems.push(file + ': 点検した記載の件数が ' + entry.count + ' 件で、元のファイルの記載の行の ' + want.size + ' 件と合わない');
     const missing = [...want].filter(n => !got.has(n));
     if (missing.length) problems.push(file + ': 記載の行 ' + want.size + ' 行のうち、点検していない行が ' + missing.length + ' 行ある(' + missing.slice(0, 20).join('、') + (missing.length > 20 ? '、…' : '') + ')');
   });

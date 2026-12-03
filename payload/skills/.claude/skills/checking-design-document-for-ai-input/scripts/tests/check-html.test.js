@@ -20,7 +20,7 @@ const check = file => spawnSync(process.execPath, [CHECK, file], { cwd: tmp, enc
 try {
   fs.writeFileSync(path.join(tmp, 'doc.md'), ['# 架空の設計書', '', '## 3. 処理', '返却が大きく遅れたときは、次の貸出を止める。'].join('\n'));
   const PROBLEM = '「大きく遅れた」が 1 通りに読めない(7 日以上か、14 日以上か)。そのため、次の貸出を止める分かれ目の実装と、境目の日数のテストの期待結果が 1 通りに決まらない。';
-  const data = { stage: '基本設計', targets: ['doc.md'], upstreams: ['req.md'], checked: [{ file: 'doc.md', lines: '4' }], items: [{ name: '機能', mark: '○', missing: 'なし', places: 'doc.md の「3. 処理」の 4 行目' }],
+  const data = { stage: '基本設計', targets: ['doc.md'], upstreams: ['req.md'], checked: [{ file: 'doc.md', count: 1, lines: '4' }], items: [{ name: '機能', mark: '○', missing: 'なし', places: 'doc.md の「3. 処理」の 4 行目' }],
     findings: [{ file: 'doc.md', heading: '3. 処理', line: 4, sentence: 1, category: '曖昧', viewpoint: '境界値', problem: PROBLEM, guess: '日数を AI が決める。', fix: '日数を書く。' }] };
   fs.writeFileSync(path.join(tmp, 'r.json'), JSON.stringify(data));
   const r = spawnSync(process.execPath, [RENDER, 'r.json', '.'], { cwd: tmp, encoding: 'utf8' });
@@ -33,7 +33,7 @@ try {
   t('まとめの件数が指摘の一覧と違うと、問題とする', () => { const c = check(variant('n.html', '<td class="n" data-c="曖昧">1</td>', '<td class="n" data-c="曖昧">2</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /まとめの「曖昧」/); });
   t('AI が読むときの問題が空だと、問題とする', () => { const c = check(variant('p.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0"></td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /AI が読むときの問題が空/); });
   t('AI が読むときの問題が 2 文の形でないと、問題とする', () => { const c = check(variant('p2.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0">日数が分からない。</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /2 文でない/); });
-  t('点検していない記載の行があると、問題とする', () => { const c = check(variant('k.html', '"checked":[{"file":"doc.md","lines":"4"}]', '"checked":[{"file":"doc.md","lines":""}]')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /点検していない行が 1 行ある/); });
+  t('点検していない記載の行があると、問題とする', () => { const c = check(variant('k.html', '"checked":[{"file":"doc.md","count":1,"lines":"4"}]', '"checked":[{"file":"doc.md","count":0,"lines":""}]')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /点検していない行が 1 行ある/); assert.match(c.stdout, /点検した記載の件数が 0 件で、元のファイルの記載の行の 1 件と合わない/); });
   t('問題の欄の括弧の中に句点がある 2 文は、問題としない', () => { const c = check(variant('p3.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0">「大きく遅れた」が、1 通りに読めない(7 日以上か。14 日以上か)。そのため、境目の日数の実装と、テストの期待結果が 1 通りに決まらない。</td>')); assert.strictEqual(c.status, 0, c.stdout); });
   t('外の URL を読むと、問題とする', () => { const c = check(variant('u.html', '</head>', '<script src="https://example.com/a.js"></script></head>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /外のファイルか URL/); });
   t('引数がないときは、終了コード 2', () => assert.strictEqual(spawnSync(process.execPath, [CHECK], { encoding: 'utf8' }).status, 2));
