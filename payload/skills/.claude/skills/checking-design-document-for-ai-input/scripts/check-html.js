@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// render-html.js が書いた HTML 1 本を確かめる。原文が元の設計書と一致する、件数が合う、まとめの「このまま AI に渡せるか」と「渡す前に決めること」が指摘から決まる値と合う、点検した行が対象の設計書のファイルごとに記載の行のすべてを持つ、AI が読むときの問題が 2 文の形で空でない、ほかの場所を指す行の番号がすぐ前にファイルのパスを持つ、外の URL を読まない、の 7 つを見る。
+// render-html.js が書いた HTML 1 本を確かめる。原文が元の設計書と一致する、件数が合う、まとめの「このまま AI に渡せるか」と「渡す前に決めること」が指摘から決まる値と合う、点検した行が対象の設計書のファイルごとに記載の行のすべてを持つ、AI が読むときの問題が 2 文の形で空でない、ほかの場所を指す行の番号がすぐ前にファイルのパスを持つ、ほかの場所を記号で指さない、外の URL を読まない、の 8 つを見る。
 // 使い方: node check-html.js <点検の結果の HTML のパス>
 // 終了コード: 0 は正常(標準出力に「問題なし:」)、1 は指摘あり(標準出力に「問題:」の行)、2 は呼び出しの誤り(HTML を読めないことを含む)。
 'use strict';
@@ -11,6 +11,16 @@ const CATEGORIES = ['不足', '曖昧', '矛盾', '推測依存'];
 const NO_TEXT = 'なし(書かれていない)';
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const escRe = s => s.replace(/[.*+?^(){}$|[\]\\]/g, '\\$&');
+
+const SECTION_SYMBOL = /[§#]\s*[0-9０-９]+(?:\.[0-9]+)*/g;
+const LETTER_SYMBOL = /(?<![A-Za-z0-9_./-])[A-Za-z]{1,4}-?[0-9]+(?:\.[0-9]+)*(?![A-Za-z0-9_])/g;
+
+function symbolRefs(text, docSymbols) {
+  const s = String(text || '');
+  const found = [...s.matchAll(SECTION_SYMBOL)].map(m => m[0]);
+  for (const m of s.matchAll(LETTER_SYMBOL)) if (docSymbols.has(m[0])) found.push(m[0]);
+  return found;
+}
 
 function bareLineRefs(text, paths) {
   const s = String(text || '');
@@ -32,6 +42,8 @@ function check(html) {
   const texts = cells('p');
   const docs = {};
   const paths = (data.targets || []).concat(data.upstreams || []);
+  const docSymbols = new Set();
+  paths.forEach(file => { try { for (const m of fs.readFileSync(path.resolve(file), 'utf8').matchAll(LETTER_SYMBOL)) docSymbols.add(m[0]); } catch (e) { /* 読めない設計書は、ほかの確かめが問題にする */ } });
   data.findings.forEach((f, i) => {
     const n = '指摘 ' + (i + 1);
     let want = NO_TEXT;
@@ -46,8 +58,10 @@ function check(html) {
     if (!p) problems.push(n + ': AI が読むときの問題が空');
     else if (sentences.length !== 2 || !/^そのため、/.test(sentences[1]) || !/が ?1 ?通りに決まらない。$/.test(sentences[1])) problems.push(n + ': AI が読むときの問題が、2 文目を「そのため、〜が 1 通りに決まらない。」とした 2 文でない');
     [['場所', f.place], ['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => bareLineRefs(text, paths).forEach(w => problems.push(n + ' の「' + name + '」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
+    [['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => symbolRefs(text, docSymbols).forEach(w => problems.push(n + ' の「' + name + '」に、記号で場所を指す参照がある(「' + w + '」)')));
   });
   (data.items || []).forEach(it => bareLineRefs(it.places, paths).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
+  (data.items || []).forEach(it => symbolRefs(it.places, docSymbols).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、記号で場所を指す参照がある(「' + w + '」)')));
   (data.targets || []).forEach(file => {
     const entry = (data.checked || []).find(c => c.file === file);
     const got = entry ? parseLines(entry.lines) : null;
