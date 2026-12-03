@@ -94,40 +94,62 @@ function stamp(d) {
   return { name: d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()), text: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) };
 }
 
-const table = (head, rows, cls) => '<div class="wrap"><table' + (cls ? ' class="' + cls + '"' : '') + '><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+const VIEWPOINTS = [['不足', '完全性'], ['不足', '条件の網羅性'], ['不足', 'データ定義'], ['不足', 'エラー仕様'], ['不足', '状態遷移'], ['不足', '処理順序'], ['不足', '追跡可能性'], ['曖昧', '一意性'], ['曖昧', '具体性'], ['曖昧', '条件と結果の対応'], ['曖昧', '境界値'], ['曖昧', '参照先'], ['曖昧', '用語統一'], ['矛盾', '整合性'], ['推測依存', '前提・制約'], ['推測依存', '知識依存性'], ['推測依存', '実装決定性'], ['推測依存', 'テスト決定性']];
+const MARK_CLASS = { '○': 'ok', '△': 'part', '×': 'no', '判定できない': 'na' };
+const CAT_CLASS = { '不足': 'k1', '曖昧': 'k2', '矛盾': 'k3', '推測依存': 'k4' };
+
+const table = (head, rows, cls) => '<div class="wrap"><table class="' + cls + '"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
 const tr = cells => '<tr>' + cells.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>';
 
 function renderPage(data, when) {
   const list = a => a.length ? a.join('、') : 'なし';
   const cond = [['工程', data.stage], ['対象の設計書', list(data.targets)], ['上流の設計書と要件', list(data.upstreams)], ['点検した日時', when]];
-  if (!data.upstreams.length) cond.push(['判定できない観点', '矛盾(設計書の間)、追跡可能性(上流の設計書と要件がないため)']);
   const counts = CATEGORIES.map(c => data.findings.filter(f => f.category === c).length);
-  const sum = CATEGORIES.map((c, i) => '<tr><td>' + esc(c) + '</td><td class="n" data-c="' + esc(c) + '">' + counts[i] + '</td></tr>').concat('<tr><td>合計</td><td class="n" data-c="合計">' + data.findings.length + '</td></tr>');
-  const items = data.items.map(it => tr([it.name, it.mark, it.missing || 'なし', it.places || 'なし']));
-  const finds = data.findings.map((f, i) => '<tr class="f" tabindex="0" data-i="' + i + '"><td>' + esc(f.place) + '</td><td class="q" data-i="' + i + '">' + esc(f.quote) + '</td><td class="c">' + esc(f.category + '(' + f.viewpoint + ')') + '</td><td class="p" data-i="' + i + '">' + esc(f.problem) + '</td></tr>');
+  const sum = CATEGORIES.map((c, i) => '<tr><td>' + esc(c) + '</td><td class="n" data-c="' + esc(c) + '">' + counts[i] + '</td></tr>').concat('<tr class="total"><td>合計</td><td class="n" data-c="合計">' + data.findings.length + '</td></tr>');
+  const items = data.items.map(it => '<tr><td>' + esc(it.name) + '</td><td><span class="mark ' + (MARK_CLASS[it.mark] || 'na') + '">' + esc(it.mark) + '</span></td><td>' + esc(it.missing || 'なし') + '</td><td class="sub">' + esc(it.places || 'なし') + '</td></tr>');
+  const finds = data.findings.map((f, i) => '<tr class="f" tabindex="0" data-i="' + i + '" data-vp="' + esc(f.viewpoint) + '"><td class="sub">' + esc(f.place) + '</td><td class="q" data-i="' + i + '">' + esc(f.quote) + '</td><td class="c"><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td class="p" data-i="' + i + '">' + esc(f.problem) + '</td></tr>');
   if (!finds.length) finds.push('<tr><td colspan="4">AI が推測せずに実装とテストまで進められない箇所は、見つかりませんでした。</td></tr>');
+  const notJudged = name => name === '追跡可能性' && !data.upstreams.length;
+  const vps = VIEWPOINTS.map(([c, v]) => { const n = data.findings.filter(f => f.viewpoint === v).length; return '<button type="button" class="vp" data-vp="' + esc(v) + '" data-label="' + esc(c + '(' + v + ')') + '" data-count="' + (notJudged(v) ? '判定できない' : n + ' 件') + '"><span>' + esc(c + '(' + v + ')') + '</span><span class="cnt' + (n > 0 ? ' hit' : '') + '">' + (notJudged(v) ? '判定できない' : n + ' 件') + '</span></button>'; });
   const views = [
-    ['cond', '1. 点検の条件', table(['項目', '値'], cond.map(tr))],
-    ['sum', '2. まとめ', table(['分類', '件数'], sum)],
-    ['items', '3. 工程の項目の有無', table(['項目', '有無', '足りない要素', '書かれている箇所'], items)],
-    ['finds', '4. 指摘の一覧', table(['場所', '原文', '分類', 'AI が読むときの問題'], finds, 'click')],
+    ['cond', '1. 点検の条件', table(['項目', '値'], cond.map(tr), 't-cond')],
+    ['sum', '2. まとめ', table(['分類', '件数'], sum, 't-sum')],
+    ['items', '3. 工程の項目の有無', table(['項目', '有無', '足りない要素', '書かれている箇所'], items, 't-items')],
+    ['finds', '4. 指摘の一覧', table(['場所', '原文', '分類', 'AI が読むときの問題'], finds, 't-finds click')],
   ];
-  const json = JSON.stringify({ stage: data.stage, targets: data.targets, checked: data.checked, total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place })) }).replace(/</g, '\\u003c');
-  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="page"><nav aria-label="画面">'
-    + views.map(([id, t], i) => '<button type="button" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>').join('') + '</nav><main>'
+  const json = JSON.stringify({ stage: data.stage, targets: data.targets, checked: data.checked, total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place, label: f.category + '(' + f.viewpoint + ')' })) }).replace(/</g, '\\u003c');
+  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="layout"><nav aria-label="画面">'
+    + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>').join('') + '<div class="vps">' + vps.join('') + '</div></nav><main>'
     + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + '</section>').join('')
-    + '</main></div>\n<dialog id="dlg"><h3 id="dlg-t"></h3><dl><dt>原文</dt><dd id="dlg-q"></dd><dt>AI が読むときの問題</dt><dd id="dlg-p"></dd><dt>AI が推測すること</dt><dd id="dlg-g"></dd><dt>直し方の案</dt><dd id="dlg-f"></dd></dl><form method="dialog"><button>閉じる</button></form></dialog>\n'
+    + '</main></div>\n<dialog id="dlg" aria-label="指摘の詳細"><div class="dh"><div><div class="sub" id="dlg-place"></div><div class="dl" id="dlg-label"></div></div><form method="dialog"><button class="close">閉じる</button></form></div><div class="blk"><div class="bt">AI が推測すること</div><div id="dlg-g"></div></div><div class="blk"><div class="bt fixc">直し方の案</div><div id="dlg-f"></div></div></dialog>\n'
     + '<script id="data" type="application/json">' + json + '</script>\n<script>' + CLIENT + '</script></body></html>\n';
 }
 
-const STYLE = ':root{--bg:#f5f6f8;--card:#fff;--fg:#1c2430;--muted:#566273;--line:#d9dee6;--head:#eef1f5;--accent:#2f5d8a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,sans-serif}'
-  + '.page{display:flex;gap:16px;max-width:1280px;margin:0 auto;padding:16px}nav{flex:0 0 200px;display:flex;flex-direction:column;gap:4px}nav button{text-align:left;padding:8px 10px;border:1px solid var(--line);background:var(--card);border-radius:6px;font:inherit;cursor:pointer}nav button[aria-current]{background:var(--accent);color:#fff;border-color:var(--accent)}'
-  + 'main{flex:1 1 auto;min-width:0}h2{margin:0 0 12px;font-size:18px}.wrap{max-width:100%}table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card)}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}th{background:var(--head)}td.n{text-align:right}'
-  + 'table.click tbody tr.f{cursor:pointer}table.click tbody tr.f:hover,table.click tbody tr.f:focus{background:#e3ecf6;outline:none}dialog{width:min(640px,calc(100vw - 32px));max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}dialog dt{font-weight:bold;margin-top:8px}dialog dd{margin:0}'
-  + '@media (max-width:720px){.page{flex-direction:column;padding:12px}nav{flex:none;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 45%}th,td{padding:4px 5px;font-size:13px}}';
+const STYLE = '*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#17191C;font:15px/1.7 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif}'
+  + '.layout{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:24px;max-width:1360px;margin:0 auto;padding:24px}'
+  + 'nav{background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}'
+  + 'nav button{font:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:8px;text-align:left;cursor:pointer;background:transparent;color:#17191C}'
+  + 'button.scr{min-height:44px;padding:8px 12px;font-size:15px;font-weight:500}button.scr[aria-current]{background:#1F3A8A;color:#fff;font-weight:700}'
+  + '.vps{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 14px;padding-left:10px;border-left:2px solid #E1E3E7}'
+  + 'button.vp{min-height:36px;padding:4px 10px;font-size:13px;color:#2B3038}button.vp[aria-current]{background:#E4E9F5;color:#152A66;font-weight:700}button.vp span:first-child{min-width:0;overflow-wrap:anywhere}'
+  + '.cnt{flex:none;padding:0 8px;border-radius:999px;font-size:12px;background:#ECEEF1;color:#3D434D}.cnt.hit{background:#17191C;color:#fff;font-weight:700}'
+  + 'main{min-width:0;background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:28px}h2{margin:0 0 16px;font-size:20px;line-height:1.5;overflow-wrap:anywhere}'
+  + '.wrap{overflow-x:auto}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}th{background:#F4F5F7;font-size:13px;font-weight:700;color:#3D434D;text-align:left;padding:10px 14px;border-top:1px solid #D5D8DD;border-bottom:1px solid #D5D8DD}'
+  + 'td{padding:12px 14px;border-bottom:1px solid #E8EAED;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}td.sub,.sub{font-size:13px;color:#3D434D}'
+  + '.t-cond{min-width:480px}.t-cond th:first-child{width:220px}.t-sum{min-width:360px;max-width:560px}.t-sum th:last-child,.t-sum td.n{width:120px;text-align:right}.t-sum tr.total td{font-weight:700;background:#F9F9F7}'
+  + '.t-items{min-width:860px}.t-items th:nth-child(1){width:140px}.t-items th:nth-child(2){width:120px}'
+  + '.t-finds{min-width:900px}.t-finds th:nth-child(1){width:210px}.t-finds th:nth-child(3){width:160px}.click tr.f{cursor:pointer}.click tr.f:hover,.click tr.f:focus{background:#F2F5FB;outline:none}'
+  + '.mark,.cat{display:inline-block;padding:2px 10px;border-radius:6px;font-size:13px;font-weight:700}.mark.ok{background:#E3F3EA;color:#155C39}.mark.part{background:#FFF1DE;color:#7A3E00}.mark.no{background:#F7DDE3;color:#8E1F3A}.mark.na{background:#ECEEF1;color:#3D434D}'
+  + '.cat{border-radius:999px;font-size:12px}.k1{background:#FCEBD9;color:#7A3300}.k2{background:#DDE8FB;color:#1C4593}.k3{background:#F7DDE3;color:#8E1F3A}.k4{background:#E7E2F7;color:#4B2F8F}'
+  + 'dialog{width:min(720px,calc(100vw - 32px));max-width:calc(100vw - 32px);border:0;border-radius:14px;padding:28px;box-shadow:0 12px 40px rgba(23,25,28,.25);overflow-wrap:anywhere}dialog::backdrop{background:rgba(23,25,28,.45)}'
+  + '.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.dh>div{min-width:0}.dl{font-size:16px;font-weight:700}.close{font:inherit;min-width:88px;min-height:44px;padding:8px 16px;border:1px solid #C9CDD3;border-radius:8px;background:#fff;cursor:pointer}'
+  + '.blk{margin-top:18px;padding-top:14px;border-top:1px solid #E1E3E7}.bt{font-size:13px;font-weight:700;color:#3D434D;margin-bottom:6px}.bt.fixc{color:#1F3A8A}'
+  + '@media (max-width:719px){.layout{grid-template-columns:minmax(0,1fr);padding:16px}main{padding:16px}}';
 
-const CLIENT = "var D=JSON.parse(document.getElementById('data').textContent);document.querySelectorAll('nav button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('nav button').forEach(function(x){x.removeAttribute('aria-current')});b.setAttribute('aria-current','true');document.querySelectorAll('main section').forEach(function(s){s.hidden=s.id!==b.dataset.v})})});"
-  + "function op(i){var f=D.findings[i];document.getElementById('dlg-t').textContent='指摘 '+(+i+1)+': '+f.place;document.getElementById('dlg-q').textContent=f.quote;document.getElementById('dlg-p').textContent=f.problem;document.getElementById('dlg-g').textContent=f.guess;document.getElementById('dlg-f').textContent=f.fix;document.getElementById('dlg').showModal()}"
+const CLIENT = "var D=JSON.parse(document.getElementById('data').textContent);var H=document.querySelector('#finds h2');var H0=H.textContent;"
+  + "function show(id,vp){document.querySelectorAll('button.scr').forEach(function(b){if(b.dataset.v===id&&!vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('button.vp').forEach(function(b){if(vp&&b.dataset.vp===vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('main section').forEach(function(s){s.hidden=s.id!==id});document.querySelectorAll('tr.f').forEach(function(r){r.hidden=!!vp&&r.dataset.vp!==vp});var b=vp&&document.querySelector('button.vp[data-vp=\"'+vp+'\"]');H.textContent=b?H0+'('+b.dataset.label+' '+b.dataset.count+')':H0}"
+  + "document.querySelectorAll('button.scr').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.v,'')})});document.querySelectorAll('button.vp').forEach(function(b){b.addEventListener('click',function(){show('finds',b.dataset.vp)})});"
+  + "function op(i){var f=D.findings[i];document.getElementById('dlg-place').textContent=f.place;document.getElementById('dlg-label').textContent=f.label;document.getElementById('dlg-g').textContent=f.guess;document.getElementById('dlg-f').textContent=f.fix;document.getElementById('dlg').showModal()}"
   + "document.querySelectorAll('tr.f').forEach(function(r){r.addEventListener('click',function(){op(r.dataset.i)});r.addEventListener('keydown',function(e){if(e.key==='Enter')op(r.dataset.i)})});";
 
 module.exports = { extractQuote, splitSentences, statementLines, parseLines };

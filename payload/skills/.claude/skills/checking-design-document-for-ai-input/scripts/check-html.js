@@ -49,7 +49,7 @@ function check(html) {
   if (rows !== data.findings.length) problems.push('指摘の一覧の行が ' + rows + ' 行で、指摘の ' + data.findings.length + ' 件と合わない');
   const n = c => { const x = html.match(new RegExp('<td class="n" data-c="' + c + '">(\\d+)</td>')); return x ? +x[1] : null; };
   const byCat = CATEGORIES.map(c => n(c));
-  const actual = CATEGORIES.map(c => (html.match(new RegExp('<td class="c">' + c + '\\(', 'g')) || []).length);
+  const actual = CATEGORIES.map(c => (html.match(new RegExp('<td class="c"><span class="cat [^"]*">' + c + '\\(', 'g')) || []).length);
   CATEGORIES.forEach((c, i) => { if (byCat[i] !== actual[i]) problems.push('まとめの「' + c + '」が ' + byCat[i] + ' 件で、指摘の一覧の ' + actual[i] + ' 件と合わない'); });
   if (n('合計') !== rows || byCat.reduce((a, b) => a + (b || 0), 0) !== rows) problems.push('まとめの合計が ' + n('合計') + ' 件で、指摘の一覧の ' + rows + ' 行と合わない');
   if (/<(?:script|img|iframe|link)[^>]+(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html) || /@import|url\(\s*["']?(?:https?:)?\/\//i.test(html) || /<link\b/i.test(html)) problems.push('HTML が、外のファイルか URL を読む');

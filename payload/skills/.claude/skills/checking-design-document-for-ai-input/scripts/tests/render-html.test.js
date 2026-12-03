@@ -50,7 +50,7 @@ try {
     assert.ok(html.includes('<td class="q" data-i="0">金額が大きいときは、部長も承認する。</td>'));
     assert.ok(html.includes('<td class="q" data-i="1">なし(書かれていない)</td>'));
   });
-  t('上流がないときは、判定できない観点の行を持つ', () => assert.ok(html.includes('矛盾(設計書の間)、追跡可能性')));
+  t('上流がないときは、観点「追跡可能性」の件数を「判定できない」と出す', () => assert.ok(html.includes('data-vp="追跡可能性" data-label="不足(追跡可能性)" data-count="判定できない"')));
   t('まとめの件数と合計を持つ', () => { assert.ok(html.includes('<td class="n" data-c="曖昧">1</td>')); assert.ok(html.includes('<td class="n" data-c="合計">2</td>')); });
 
   fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify(Object.assign({}, data, { findings: [Object.assign({}, data.findings[0], { line: 99, endLine: null })] })));
