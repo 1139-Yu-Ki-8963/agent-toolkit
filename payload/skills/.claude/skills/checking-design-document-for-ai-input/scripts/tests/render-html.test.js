@@ -35,7 +35,7 @@ try {
 
   const data = {
     stage: '基本設計', targets: ['doc.md'], upstreams: [], checked: [{ file: 'doc.md', count: 5, lines: '4-7,9' }],
-    items: [{ name: '機能', mark: '△', missing: '画面の操作', places: 'doc.md の「3. 処理」の 4 行目' }],
+    items: [{ name: '機能', mark: '△', missing: '画面の操作(入るはずの章は、' + path.join(tmp, 'doc.md') + ' の「3. 処理」)', places: 'doc.md の「3. 処理」の 4 行目' }],
     findings: [
       { file: 'doc.md', heading: '3. 処理', line: 5, endLine: 6, sentence: 1, otherLines: [9], category: '曖昧', viewpoint: '境界値', problem: '「大きい」が 1 通りに読めない(10 万円以上か、より多いか)。そのため、承認の分かれ目の実装と、境目の金額のテストの期待結果が 1 通りに決まらない。', guess: '金額の境目を AI が決める。', fix: '金額と「以上」かを書く。' },
       { file: 'doc.md', heading: '設計書の全体', line: null, category: '不足', viewpoint: '条件の網羅性', problem: '異常とする条件がどこにも書かれていない。そのため、異常のときの処理の実装と、異常のテストの期待結果が 1 通りに決まらない。', guess: '異常の条件を AI が決める。', fix: '章「例外・異常系」を足す。' },
@@ -50,10 +50,12 @@ try {
   const out = fs.readdirSync(path.join(tmp, 'out')).find(f => /\.html$/.test(f));
   const html = out ? fs.readFileSync(path.join(tmp, 'out', out), 'utf8') : '';
   t('4 つの画面の題を、まとめ、工程の項目の有無、指摘の一覧、点検の条件の順に持つ', () => { const at = ['1. まとめ', '2. 工程の項目の有無', '3. 指摘の一覧', '4. 点検の条件'].map(s => html.indexOf('<h2>' + s + '</h2>')); assert.ok(at.every(n => n >= 0), String(at)); assert.deepStrictEqual([...at].sort((a, b) => a - b), at); });
-  t('観点のボタンを、「3. 指摘の一覧」のボタンのすぐ下に置く', () => assert.ok(html.includes('3. 指摘の一覧</button><div class="vps">')));
+  t('観点のボタンを、「3. 指摘の一覧」のボタンのすぐ下に置く', () => assert.ok(html.includes('3. 指摘の一覧</button><button type="button" class="vpt" aria-expanded="false" aria-controls="vps">観点で絞る(18)</button><div class="vps" id="vps">')));
   t('まとめに、「渡せない」と、重い順の上位(不足、曖昧の順)を置く', () => { assert.ok(html.includes('<strong id="verdict">渡せない(指摘が 2 件ある)</strong>(上流の設計書と要件がないので、設計書の間の矛盾と追跡可能性は判定できない)')); assert.deepStrictEqual([...html.matchAll(/<tr class="top" [^>]*data-i="(\d+)"/g)].map(x => x[1]), ['1', '0']); });
   t('同じ文のほかの行の場所に、ファイルのパスを付ける', () => assert.ok(html.includes('doc.md の「3. 処理」の 5 行目(同じ文: doc.md の 9 行目)')));
+  t('工程の項目の「足りない要素」の欄も、フルパスでなくファイル名で出す', () => assert.ok(html.includes('<td>画面の操作(入るはずの章は、doc.md の「3. 処理」)</td>')));
   t('分類のラベルと「<数> 行目」を折り返さず、表に最小の幅を持たせない', () => { assert.ok(html.includes('.cat,.nw{white-space:nowrap}')); assert.ok(html.includes('<span class="nw">5 行目</span>')); assert.doesNotMatch(html, /\.t-(finds|items|top|cond|sum)\{min-width/); });
+  t('幅 719px 以下では、観点のメニューを畳み、押すと開く', () => { assert.ok(html.includes('.vps{display:none}.vps.open{display:flex}')); assert.ok(html.includes("V.classList.toggle('open',o)")); });
   t('幅 719px 以下では、表の行をカードにし、セルの前に列の名前を出す', () => assert.ok(html.includes('.t-finds td:nth-child(4)::before{content:"AI が読むときの問題"}')));
   t('まとめに、点検した設計書の本数と、ファイル名ごとの指摘の件数を出す', () => { assert.ok(html.includes('<h3>点検した設計書(1 本)</h3>')); assert.ok(html.includes('<td>doc.md</td><td class="n">2</td>')); });
   t('0 件の観点を押したときの案内の要素を持つ', () => assert.ok(html.includes('<p class="empty" id="empty" hidden></p>')));

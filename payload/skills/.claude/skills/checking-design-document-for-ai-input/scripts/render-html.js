@@ -103,9 +103,17 @@ const MARK_CLASS = { '○': 'ok', '△': 'part', '×': 'no', '判定できない
 const CAT_CLASS = { '不足': 'k1', '曖昧': 'k2', '矛盾': 'k3', '推測依存': 'k4' };
 
 // 画面に出す文では、対象の設計書と上流の設計書と要件のフルパスを、ファイル名に置き換える。ファイル名が同じ 2 つ以上のファイルは、フルパスのままにする
+function pathForms(p) {
+  const abs = path.resolve(p);
+  let real = abs;
+  try { real = fs.realpathSync(abs); } catch (e) { real = abs; }
+  return [p, abs, real, abs.replace(/^\/private(?=\/)/, ''), real.replace(/^\/private(?=\/)/, '')];
+}
+
 function shortPaths(text, paths) {
-  const names = paths.map(p => path.basename(p));
-  return paths.map((p, i) => [p, names[i]]).filter(([, n]) => names.filter(m => m === n).length === 1).sort((a, b) => b[0].length - a[0].length).reduce((s, [p, n]) => s.split(p).join(n), String(text == null ? '' : text));
+  const names = [...new Map(paths.map(p => [pathForms(p)[2], path.basename(p)])).values()];
+  const unique = p => names.filter(n => n === path.basename(p)).length === 1;
+  return [...new Set(paths.flatMap(pathForms))].filter(unique).sort((a, b) => b.length - a.length).reduce((s, p) => s.split(p).join(path.basename(p)), String(text == null ? '' : text));
 }
 
 // 表の行から切り出した原文は、表の区切りの「|」を区切りの記号として出し、「`」は出さない
@@ -125,7 +133,7 @@ function renderPage(data, when) {
   const cond = [['工程', data.stage], ['対象の設計書', list(data.targets)], ['上流の設計書と要件', list(data.upstreams)], ['点検した日時', when]];
   const counts = CATEGORIES.map(c => data.findings.filter(f => f.category === c).length);
   const sum = CATEGORIES.map((c, i) => '<tr><td>' + esc(c) + '</td><td class="n" data-c="' + esc(c) + '">' + counts[i] + '</td></tr>').concat('<tr class="total"><td>合計</td><td class="n" data-c="合計">' + data.findings.length + '</td></tr>');
-  const items = data.items.map(it => '<tr><td>' + esc(it.name) + '</td><td><span class="mark ' + (MARK_CLASS[it.mark] || 'na') + '">' + esc(it.mark) + '</span></td><td>' + esc(it.missing || 'なし') + '</td><td class="sub">' + disp(it.places || 'なし') + '</td></tr>');
+  const items = data.items.map(it => '<tr><td>' + esc(it.name) + '</td><td><span class="mark ' + (MARK_CLASS[it.mark] || 'na') + '">' + esc(it.mark) + '</span></td><td>' + disp(it.missing || 'なし') + '</td><td class="sub">' + disp(it.places || 'なし') + '</td></tr>');
   const finds = data.findings.map((f, i) => '<tr class="f" tabindex="0" data-i="' + i + '" data-vp="' + esc(f.viewpoint) + '"><td class="sub">' + disp(f.place) + '</td><td class="q" data-i="' + i + '">' + quoteHtml(f.quote) + '</td><td class="c"><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td class="p" data-i="' + i + '">' + disp(f.problem) + '</td></tr>');
   if (!finds.length) finds.push('<tr><td colspan="4">AI が推測せずに実装とテストまで進められない箇所は、見つかりませんでした。</td></tr>');
   const notJudged = name => name === '追跡可能性' && !data.upstreams.length;
@@ -145,7 +153,7 @@ function renderPage(data, when) {
   ];
   const json = JSON.stringify({ stage: data.stage, targets: data.targets, upstreams: data.upstreams, checked: data.checked, items: data.items.map(it => ({ name: it.name, places: it.places || 'なし' })), total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place, category: f.category, label: f.category + '(' + f.viewpoint + ')' })) }).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="layout"><nav aria-label="画面">'
-    + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>' + (id === 'finds' ? '<div class="vps">' + vps.join('') + '</div>' : '')).join('') + '</nav><main>'
+    + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>' + (id === 'finds' ? '<button type="button" class="vpt" aria-expanded="false" aria-controls="vps">観点で絞る(' + VIEWPOINTS.length + ')</button><div class="vps" id="vps">' + vps.join('') + '</div>' : '')).join('') + '</nav><main>'
     + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + (id === 'finds' ? '<p class="empty" id="empty" hidden></p>' : '') + '</section>').join('')
     + '</main></div>\n<dialog id="dlg" aria-label="指摘の詳細"><div class="dh"><div><div class="sub" id="dlg-place"></div><div class="dl" id="dlg-label"></div></div><form method="dialog"><button class="close">閉じる</button></form></div><div class="blk"><div class="bt">AI が推測すること</div><div id="dlg-g"></div></div><div class="blk"><div class="bt fixc">直し方の案</div><div id="dlg-f"></div></div></dialog>\n'
     + '<script id="data" type="application/json">' + json + '</script>\n<script>' + CLIENT + '</script></body></html>\n';
@@ -161,7 +169,8 @@ const STYLE = '*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#1
   + 'nav{background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}'
   + 'nav button{font:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:8px;text-align:left;cursor:pointer;background:transparent;color:#17191C}'
   + 'button.scr{min-height:44px;padding:8px 12px;font-size:15px;font-weight:500}button.scr[aria-current]{background:#1F3A8A;color:#fff;font-weight:700}'
-  + '.vps{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 14px;padding-left:10px;border-left:2px solid #E1E3E7}'
+  + '.vps{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 14px;padding-left:10px;border-left:2px solid #E1E3E7}button.vpt{display:none}'
+  + '@media (max-width:719px){button.vpt{display:flex;min-height:40px;margin:2px 0 2px 14px;width:calc(100% - 14px);padding:6px 10px;font-size:13px;font-weight:700;color:#2B3038;border:1px solid #D5D8DD}button.vpt::after{content:"開く";font-weight:400;color:#3D434D}button.vpt[aria-expanded="true"]::after{content:"閉じる"}.vps{display:none}.vps.open{display:flex}}'
   + 'button.vp{min-height:36px;padding:4px 10px;font-size:13px;color:#2B3038}button.vp[aria-current]{background:#E4E9F5;color:#152A66;font-weight:700}button.vp span:first-child{min-width:0;overflow-wrap:anywhere}'
   + '.cnt{flex:none;padding:0 8px;border-radius:999px;font-size:12px;background:#ECEEF1;color:#3D434D}.cnt.hit{background:#17191C;color:#fff;font-weight:700}'
   + 'main{min-width:0;background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:28px}h2{margin:0 0 16px;font-size:20px;line-height:1.5;overflow-wrap:anywhere}'
@@ -182,6 +191,7 @@ const STYLE = '*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#1
 
 const CLIENT = "var D=JSON.parse(document.getElementById('data').textContent);var H=document.querySelector('#finds h2');var H0=H.textContent;"
   + "function show(id,vp){document.querySelectorAll('button.scr').forEach(function(b){if(b.dataset.v===id&&!vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('button.vp').forEach(function(b){if(vp&&b.dataset.vp===vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('main section').forEach(function(s){s.hidden=s.id!==id});document.querySelectorAll('tr.f').forEach(function(r){r.hidden=!!vp&&r.dataset.vp!==vp});var b=vp&&document.querySelector('button.vp[data-vp=\"'+vp+'\"]');H.textContent=b?H0+'('+b.dataset.label+' '+b.dataset.count+')':H0;var E=document.getElementById('empty'),W=document.querySelector('#finds .wrap'),n=document.querySelectorAll('tr.f:not([hidden])').length;E.hidden=!vp||n>0;W.hidden=!!vp&&n===0;E.textContent=b&&b.dataset.count==='判定できない'?'この観点は、上流の設計書と要件がないので、判定できません。':'この観点の指摘は 0 件です。'}"
+  + "var T=document.querySelector('button.vpt'),V=document.getElementById('vps');T.addEventListener('click',function(){var o=!V.classList.contains('open');V.classList.toggle('open',o);T.setAttribute('aria-expanded',String(o))});"
   + "document.querySelectorAll('button.scr').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.v,'')})});document.querySelectorAll('button.vp').forEach(function(b){b.addEventListener('click',function(){show('finds',b.dataset.vp)})});"
   + "function op(i){var f=D.findings[i];document.getElementById('dlg-place').textContent=f.place;document.getElementById('dlg-label').textContent=f.label;document.getElementById('dlg-g').textContent=f.guess;document.getElementById('dlg-f').textContent=f.fix;document.getElementById('dlg').showModal()}"
   + "document.querySelectorAll('tr.f,tr.top').forEach(function(r){r.addEventListener('click',function(){op(r.dataset.i)});r.addEventListener('keydown',function(e){if(e.key==='Enter')op(r.dataset.i)})});";
