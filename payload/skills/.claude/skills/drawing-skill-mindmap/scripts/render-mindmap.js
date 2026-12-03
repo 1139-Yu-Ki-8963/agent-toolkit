@@ -60,6 +60,7 @@ function check(data, skillDir) {
   if (names.join("|") !== want.join("|")) errors.push("根の枝が「" + want.join("、") + "」の順でない(今は「" + names.join("、") + "」)");
   if (errors.length) return errors;
   const b = Object.fromEntries(data.root.k.map((k) => [k.n, k]));
+  if (!b["一言で"].k.some((k) => k.n === "何をするか" && k.k.length > 0)) errors.push("一言で の枝: 「何をするか」の枠が、文の中の語の子の枠を持たない");
   checkFolder(b["リファレンス"], listFiles(path.join(skillDir, "references"), ""), "リファレンス", "スキルの構成.html", errors);
   checkFolder(b["スクリプト"], listFiles(path.join(skillDir, "scripts"), ""), "スクリプト", null, errors);
   if (others.length) checkFolder(b[OTHER], others, OTHER, null, errors);

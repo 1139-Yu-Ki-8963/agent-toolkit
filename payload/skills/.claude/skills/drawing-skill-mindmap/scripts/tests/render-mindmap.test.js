@@ -35,7 +35,7 @@ function makeSkill(files) {
 
 function data(refKids, scriptKids, other) {
   const k = [
-    leaf("一言で", "branch"),
+    { n: "一言で", t: "branch", k: [{ n: "何をするか", t: "", k: [leaf("語")] }] },
     leaf("入力", "branch"),
     leaf("出力", "branch"),
     leaf("フロー", "branch"),
@@ -82,6 +82,13 @@ try {
     const dir = makeSkill(["assets/x.md"]);
     assert.match(check(data([leaf("なし")], [leaf("なし")]), dir)[0], /ほかのファイル/);
     assert.deepStrictEqual(check(data([leaf("なし")], [leaf("なし")], [leaf("assets/x.md", "file")]), dir), []);
+  });
+
+  t("「何をするか」の枠が子を持たないと NG", () => {
+    const dir = makeSkill([]);
+    const d = data([leaf("なし", "none")], [leaf("なし", "none")]);
+    d.root.k[0].k[0].k = [];
+    assert.match(check(d, dir)[0], /何をするか/);
   });
 
   t("決まった値でない種類を NG にする", () => {
