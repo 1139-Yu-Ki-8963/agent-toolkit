@@ -1,0 +1,18 @@
+{
+  "template": "numbered-flow",
+  "section": "受け入れの手順",
+  "page": "付録2",
+  "conclusion": "貴社の担当者は、4つの手順で受け入れを終える",
+  "from": [
+    "受け入れの手順"
+  ],
+  "content": {
+    "steps": [
+      { "picture": { "kind": "illustration", "image": { "src": "ds:illustration/m_10_white.png", "alt": "ノート PC で作業する人" } }, "name": "試す環境を開く" },
+      { "picture": { "kind": "illustration", "image": { "src": "ds:illustration/s_hand02.png", "alt": "スマホを持つ手" } }, "name": "申込を\n最後まで行う" },
+      { "picture": { "kind": "findings" }, "name": "気づいた点を\n記録する" },
+      { "picture": { "kind": "illustration", "image": { "src": "ds:illustration/m_02_white.png", "alt": "スマホに完了の表示" } }, "name": "受け入れを\n伝える" }
+    ],
+    "focus": "受け入れを\n伝える"
+  }
+}
