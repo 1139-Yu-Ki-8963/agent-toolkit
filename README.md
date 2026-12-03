@@ -64,7 +64,7 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 ## skills と 隔離
 
-`skills/` の 14 本は、それぞれ単体で動く。正本は、~/Projects/public-skills、~/Projects/test-skills、~/Projects/skill-static-checker、~/Projects/skill-factory(drawing-skill-mindmap)の 4 つで、同期の対応表はスキル 1 本ずつの対応にしている。
+`skills/` の 14 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
 
 隔離のほかの 48 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。図は、スキル drawing-skill-mindmap が、SKILL.md とフォルダのファイルから作る。`スキルの一覧.html` は、この図があるスキルで、図を埋め込んで見せる。
 

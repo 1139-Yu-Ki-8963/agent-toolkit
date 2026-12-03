@@ -11,6 +11,7 @@ const RENDER = path.join(__dirname, '..', 'render-html.js');
 const CHECK = path.join(__dirname, '..', 'check-html.js');
 const EXAMPLE = path.join(__dirname, '..', '..', 'references', 'テストケースの例.md');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'render-html-test-'));
+process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
 const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 const html = dir => fs.readFileSync(path.join(dir, 'テスト仕様書.html'), 'utf8');
 const dataOf = dir => JSON.parse(html(dir).match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
