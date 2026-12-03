@@ -240,11 +240,25 @@ function checkByRenderScript(mdFile, md) {
   if (count !== md.rows.length) fail(mdFile + ' のテストケースの表の行が ' + md.rows.length + ' 件で、HTML を作るスクリプトが数えた ' + count + ' 件と違う', 1);
 }
 
+// 経験ベースでない md の同じフォルダに、テストベースへの指摘のデータの欄を持つ HTML があるかを確かめる
+// (ないまま流すと、結果を書いたあとの step 7-4 が、指摘のない テスト仕様書.html を書くため)
+function checkFindingsData(mdFile) {
+  if (EXP_NAME_RE.test(path.basename(mdFile))) return;
+  const dir = path.dirname(mdFile);
+  const found = STORE_HTML.map(n => path.join(dir, n)).find(p => fs.existsSync(p));
+  const where = 'テストケースの md と同じフォルダ ' + dir + ' に置く、名前が ' + STORE_HTML[0] + ' の HTML(designing-black-box-test-cases が書く)';
+  if (!found) fail('テストベースへの指摘のデータがない。' + where + ' がない', 1);
+  let html;
+  try { html = fs.readFileSync(found, 'utf8'); } catch (e) { return fail(found + ' を読めない(' + e.code + ')', 1); }
+  if (!/<script id="data" type="application\/json">[\s\S]*?<\/script>/.test(html)) fail('テストベースへの指摘のデータがない。' + found + ' が、指摘のデータの欄(<script id="data">)を持たない。指摘のデータは、' + where + ' に入る', 1);
+}
+
 function extract(mdFile, outDir) {
   const text = readMd(mdFile);
   const md = parse(text, mdFile);
   checkNameAndTitle(mdFile, md);
   checkRenderable(mdFile, md);
+  checkFindingsData(mdFile);
   checkByRenderScript(mdFile, md);
   const cell = (r, k) => cellText(md.bodies[r.index].slice(...r.spans[HEADER.indexOf(k)]));
   const jsonl = md.rows.map(r => {
