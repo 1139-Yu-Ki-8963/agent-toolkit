@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { extractQuote } = require('../render-html.js');
+const { extractQuote, statementLines, parseLines } = require('../render-html.js');
 
 const SCRIPT = path.join(__dirname, '..', 'render-html.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'render-html-test-'));
@@ -24,10 +24,13 @@ try {
   t('箇条書きの記号を除き、2 つ目の文を切り出す', () => assert.strictEqual(extractQuote(DOC, 4, null, 2), '上長が承認する。'));
   t('2 行にわたる文を、改行を除いてつなぐ', () => assert.strictEqual(extractQuote(DOC, 5, 6, 1), '金額が大きいときは、部長も承認する。'));
   t('表の行は、行の全体を切り出す', () => assert.strictEqual(extractQuote(DOC, 9, null, 1), '| 1 | 東 | 申請の年度とする。 |'));
+  t('括弧とかぎ括弧の中の句点で、文を区切らない', () => assert.strictEqual(extractQuote('上限は 20 件とする(暫定。別の検討を待つ)。「締め日。」を守る。', 1, null, 2), '「締め日。」を守る。'));
+  t('記載の行は、空の行、見出し、表の区切りの行を除いた行とする', () => assert.deepStrictEqual([...statementLines(DOC)], [4, 5, 6, 7, 9]));
+  t('行の番号の範囲を、番号の集まりにする', () => { assert.deepStrictEqual([...parseLines('3-5,8')], [3, 4, 5, 8]); assert.strictEqual(parseLines('3 から 5'), null); });
   t('ない行と、ない文は、null を返す', () => { assert.strictEqual(extractQuote(DOC, 99, null, 1), null); assert.strictEqual(extractQuote(DOC, 4, null, 3), null); });
 
   const data = {
-    stage: '基本設計', targets: ['doc.md'], upstreams: [],
+    stage: '基本設計', targets: ['doc.md'], upstreams: [], checked: [{ file: 'doc.md', lines: '4-7,9' }],
     items: [{ name: '機能', mark: '△', missing: '画面の操作', places: 'doc.md の「3. 処理」の 4 行目' }],
     findings: [
       { file: 'doc.md', heading: '3. 処理', line: 5, endLine: 6, sentence: 1, otherLines: [], category: '曖昧', viewpoint: '境界値', problem: '「大きい」が 1 通りに読めない(10 万円以上か、より多いか)。そのため、承認の分かれ目の実装と、境目の金額のテストの期待結果が 1 通りに決まらない。', guess: '金額の境目を AI が決める。', fix: '金額と「以上」かを書く。' },

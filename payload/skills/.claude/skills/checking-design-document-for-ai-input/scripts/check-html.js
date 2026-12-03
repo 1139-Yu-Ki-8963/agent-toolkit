@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// render-html.js が書いた HTML 1 本を確かめる。原文が元の設計書と一致する、件数が合う、AI が読むときの問題が 2 文の形で空でない、外の URL を読まない、の 4 つを見る。
+// render-html.js が書いた HTML 1 本を確かめる。原文が元の設計書と一致する、件数が合う、点検した行が対象の設計書のファイルごとに記載の行のすべてを持つ、AI が読むときの問題が 2 文の形で空でない、外の URL を読まない、の 5 つを見る。
 // 使い方: node check-html.js <点検の結果の HTML のパス>
 // 終了コード: 0 は正常(標準出力に「問題なし:」)、1 は指摘あり(標準出力に「問題:」の行)、2 は呼び出しの誤り(HTML を読めないことを含む)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { extractQuote } = require('./render-html.js');
+const { extractQuote, statementLines, parseLines } = require('./render-html.js');
 
 const CATEGORIES = ['不足', '曖昧', '矛盾', '推測依存'];
 const NO_TEXT = 'なし(書かれていない)';
@@ -33,6 +33,16 @@ function check(html) {
     const sentences = p.match(/[^。]+。/g) || [];
     if (!p) problems.push(n + ': AI が読むときの問題が空');
     else if (sentences.length !== 2 || !/^そのため、/.test(sentences[1]) || !/が ?1 ?通りに決まらない。$/.test(sentences[1])) problems.push(n + ': AI が読むときの問題が、2 文目を「そのため、〜が 1 通りに決まらない。」とした 2 文でない');
+  });
+  (data.targets || []).forEach(file => {
+    const entry = (data.checked || []).find(c => c.file === file);
+    const got = entry ? parseLines(entry.lines) : null;
+    if (!entry || !got) { problems.push(file + ': 点検した行の番号の記録がないか、形が「3-5,8」の形でない'); return; }
+    let text;
+    try { text = fs.readFileSync(path.resolve(file), 'utf8'); } catch (e) { problems.push(file + ' を読めない'); return; }
+    const want = statementLines(text);
+    const missing = [...want].filter(n => !got.has(n));
+    if (missing.length) problems.push(file + ': 記載の行 ' + want.size + ' 行のうち、点検していない行が ' + missing.length + ' 行ある(' + missing.slice(0, 20).join('、') + (missing.length > 20 ? '、…' : '') + ')');
   });
   const rows = (html.match(/<tr class="f" /g) || []).length;
   if (rows !== data.findings.length) problems.push('指摘の一覧の行が ' + rows + ' 行で、指摘の ' + data.findings.length + ' 件と合わない');

@@ -13,13 +13,51 @@ const NO_TEXT = 'なし(書かれていない)';
 function fail(msg) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(2); }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const OPEN = '（(「『【［[';
+const CLOSE = '）)」』】］]';
+
+function splitSentences(s) {
+  const parts = [];
+  let cur = '';
+  let depth = 0;
+  for (const c of s) {
+    cur += c;
+    if (OPEN.includes(c)) depth++;
+    else if (CLOSE.includes(c) && depth > 0) depth--;
+    else if (c === '。' && depth === 0) { parts.push(cur); cur = ''; }
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
+function statementLines(text) {
+  const set = new Set();
+  let fence = false;
+  text.split(/\r?\n/).forEach((l, i) => {
+    if (/^\s*```/.test(l)) { fence = !fence; return; }
+    if (fence || !l.trim() || /^\s*#/.test(l) || /^\s*\|[\s:|-]+\|\s*$/.test(l)) return;
+    set.add(i + 1);
+  });
+  return set;
+}
+
+function parseLines(spec) {
+  const set = new Set();
+  for (const p of String(spec || '').split(',').map(x => x.trim()).filter(Boolean)) {
+    const m = p.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) return null;
+    for (let n = +m[1]; n <= +(m[2] || m[1]); n++) set.add(n);
+  }
+  return set;
+}
+
 function extractQuote(text, line, endLine, sentence) {
   const lines = text.split(/\r?\n/);
   const last = endLine || line;
   if (!Number.isInteger(line) || line < 1 || last < line || last > lines.length) return null;
   if (/^\s*\|/.test(lines[line - 1])) return lines[line - 1].trim();
   const joined = lines.slice(line - 1, last).map(l => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim()).join('');
-  const parts = joined.match(/[^。]+。?/g) || [];
+  const parts = splitSentences(joined);
   const s = parts[(sentence || 1) - 1];
   return s ? s.trim() : null;
 }
@@ -33,7 +71,7 @@ function placeOf(f) {
 function build(jsonPath) {
   let data;
   try { data = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を JSON として読めない(' + (e.code || e.message) + ')'); }
-  for (const k of ['stage', 'targets', 'upstreams', 'items', 'findings']) if (!(k in data)) fail(jsonPath + ' が、キー「' + k + '」を持たない');
+  for (const k of ['stage', 'targets', 'upstreams', 'items', 'findings', 'checked']) if (!(k in data)) fail(jsonPath + ' が、キー「' + k + '」を持たない');
   const cache = {};
   const readDoc = file => {
     if (!(file in cache)) { try { cache[file] = fs.readFileSync(path.resolve(file), 'utf8'); } catch (e) { fail(file + ' を読めない(' + e.code + ')'); } }
@@ -74,7 +112,7 @@ function renderPage(data, when) {
     ['items', '3. 工程の項目の有無', table(['項目', '有無', '足りない要素', '書かれている箇所'], items)],
     ['finds', '4. 指摘の一覧', table(['場所', '原文', '分類', 'AI が読むときの問題'], finds, 'click')],
   ];
-  const json = JSON.stringify({ stage: data.stage, total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place })) }).replace(/</g, '\\u003c');
+  const json = JSON.stringify({ stage: data.stage, targets: data.targets, checked: data.checked, total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place })) }).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="page"><nav aria-label="画面">'
     + views.map(([id, t], i) => '<button type="button" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>').join('') + '</nav><main>'
     + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + '</section>').join('')
@@ -92,7 +130,7 @@ const CLIENT = "var D=JSON.parse(document.getElementById('data').textContent);do
   + "function op(i){var f=D.findings[i];document.getElementById('dlg-t').textContent='指摘 '+(+i+1)+': '+f.place;document.getElementById('dlg-q').textContent=f.quote;document.getElementById('dlg-p').textContent=f.problem;document.getElementById('dlg-g').textContent=f.guess;document.getElementById('dlg-f').textContent=f.fix;document.getElementById('dlg').showModal()}"
   + "document.querySelectorAll('tr.f').forEach(function(r){r.addEventListener('click',function(){op(r.dataset.i)});r.addEventListener('keydown',function(e){if(e.key==='Enter')op(r.dataset.i)})});";
 
-module.exports = { extractQuote };
+module.exports = { extractQuote, splitSentences, statementLines, parseLines };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
