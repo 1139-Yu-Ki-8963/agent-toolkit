@@ -34,6 +34,7 @@ try {
   t('AI が読むときの問題が空だと、問題とする', () => { const c = check(variant('p.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0"></td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /AI が読むときの問題が空/); });
   t('AI が読むときの問題が 2 文の形でないと、問題とする', () => { const c = check(variant('p2.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0">日数が分からない。</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /2 文でない/); });
   t('点検していない記載の行があると、問題とする', () => { const c = check(variant('k.html', '"checked":[{"file":"doc.md","lines":"4"}]', '"checked":[{"file":"doc.md","lines":""}]')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /点検していない行が 1 行ある/); });
+  t('問題の欄の括弧の中に句点がある 2 文は、問題としない', () => { const c = check(variant('p3.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0">「大きく遅れた」が、1 通りに読めない(7 日以上か。14 日以上か)。そのため、境目の日数の実装と、テストの期待結果が 1 通りに決まらない。</td>')); assert.strictEqual(c.status, 0, c.stdout); });
   t('外の URL を読むと、問題とする', () => { const c = check(variant('u.html', '</head>', '<script src="https://example.com/a.js"></script></head>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /外のファイルか URL/); });
   t('引数がないときは、終了コード 2', () => assert.strictEqual(spawnSync(process.execPath, [CHECK], { encoding: 'utf8' }).status, 2));
 } finally {

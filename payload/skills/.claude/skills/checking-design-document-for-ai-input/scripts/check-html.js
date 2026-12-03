@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { extractQuote, statementLines, parseLines } = require('./render-html.js');
+const { extractQuote, splitSentences, statementLines, parseLines } = require('./render-html.js');
 
 const CATEGORIES = ['不足', '曖昧', '矛盾', '推測依存'];
 const NO_TEXT = 'なし(書かれていない)';
@@ -30,7 +30,7 @@ function check(html) {
     }
     if (want != null && quotes[i] !== want) problems.push(n + ': 原文が、元のファイルの文と一致しない(HTML「' + quotes[i] + '」、元「' + want + '」)');
     const p = (texts[i] || '').trim();
-    const sentences = p.match(/[^。]+。/g) || [];
+    const sentences = splitSentences(p).filter(x => /。$/.test(x));
     if (!p) problems.push(n + ': AI が読むときの問題が空');
     else if (sentences.length !== 2 || !/^そのため、/.test(sentences[1]) || !/が ?1 ?通りに決まらない。$/.test(sentences[1])) problems.push(n + ': AI が読むときの問題が、2 文目を「そのため、〜が 1 通りに決まらない。」とした 2 文でない');
   });
