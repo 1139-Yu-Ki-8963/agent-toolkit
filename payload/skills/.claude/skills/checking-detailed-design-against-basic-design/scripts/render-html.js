@@ -225,7 +225,7 @@ const html = [
   '<p class="meta" style="margin:12px 0 0"><span>観点の出どころ: IPA「機能要件の合意形成ガイド」(2010 年)の構成要素。詳細設計で引き継ぐ先は、ガイドに元がないので、基本設計の構成要素から組み立てた値。</span></p></section>',
   '<section><h2>ひと目で分かる結果</h2><div class="cards">' + cards + '</div></section>',
   '<section><h2>仕様の件数と差分の件数</h2>' + countTable + '</section>',
-  '<section><h2>差分の一覧</h2>' + (diffs.length ? SEVERITIES.map((value, index) => group(value, value, bySeverity(value), index === 0)).join('') + group('基本設計に無い', '基本設計に無い', extraDiffs, false) : '<p>差分はない。</p>') + '</section>',
+  '<section><h2>差分の一覧</h2>' + (diffs.length ? SEVERITIES.map((value) => group(value, value, bySeverity(value), value === SEVERITIES.find((name) => bySeverity(name).length))).join('') + group('基本設計に無い', '基本設計に無い', extraDiffs, !itemDiffs.length) : '<p>差分はない。</p>') + '</section>',
   '<section><h2>人の決定で違っている仕様</h2>' + (humans.length ? '<details class="group" data-group="人の決定"><summary>' + humans.length + ' 件(不一致には数えない)</summary>' + humanRows + '</details>' : '<p>なし</p>') + '</section>',
   '<section><h2>確かめられなかった仕様</h2>' + (unknowns.length ? '<details class="group" data-group="確かめられない"><summary>' + unknowns.length + ' 件</summary>' + unknownRows + '</details>' : '<p>なし</p>') + '</section>',
   '<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(\'material\').textContent)">材料をコピーする</button><pre id="material">' + esc(materialText) + '</pre></section>',
