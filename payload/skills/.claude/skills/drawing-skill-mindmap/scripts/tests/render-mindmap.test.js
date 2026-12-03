@@ -101,6 +101,7 @@ try {
     assert.ok(html.startsWith("<!doctype html>"));
     assert.ok(html.includes("\\u003cb>"));
     assert.ok(!html.includes('"n":"<b>"'));
+    assert.ok(html.includes("#map{padding:24px 24px 40px;display:inline-block;width:max-content}"));
   });
 
   t("main は、通ったときに HTML を書いて 0 を返し、NG のときは書かずに 1 を返す", () => {
