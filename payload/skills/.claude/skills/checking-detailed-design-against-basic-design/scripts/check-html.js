@@ -6,8 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const CHAPTERS = ['突き合わせの条件とインプット', 'ひと目で分かる結果', '仕様の件数と差分の件数', '差分の一覧', '人の決定で違っている仕様', '確かめられなかった仕様', 'AI に渡す材料'];
-const COLUMNS = ['工程成果物', '基本設計の仕様', '詳細設計の仕様', '一致', '不一致', '人の決定', '確かめられない'];
+const CHAPTERS = ['突き合わせの条件とインプット', 'ひと目で分かる結果', '仕様の件数と差分の件数', '差分の一覧', '確かめられなかった仕様', 'AI に渡す材料'];
+const COLUMNS = ['工程成果物', '基本設計の仕様', '一致', '不一致', '確かめられない'];
 const GROUPS = ['重大', '中', '軽', '基本設計に無い'];
 
 function readArgs(argv) {
@@ -73,18 +73,17 @@ if (columns.join('|') !== COLUMNS.join('|')) findings.push('合わない: 仕様
 const countRows = tags(html, 'tr', 'count').map((attrs) => String(attr(attrs, 'data-values')).split(',').map(Number));
 const totalFound = html.match(/<tr class="total" data-values="([^"]*)"/);
 const total = totalFound ? totalFound[1].split(',').map(Number) : [];
-const sums = [0, 1, 2, 3, 4, 5].map((index) => countRows.reduce((sum, values) => sum + values[index], 0));
+const sums = [0, 1, 2, 3].map((index) => countRows.reduce((sum, values) => sum + values[index], 0));
 if (total.join(',') !== sums.join(',')) findings.push('合わない: 合計の行が「' + total.join('、') + '」で、工程成果物の行を足した値は「' + sums.join('、') + '」');
 const diffs = tags(html, 'article', 'diff');
 const extraDiffs = diffs.filter((attrs) => attr(attrs, 'data-kind') === '基本設計に無い');
-const humans = tags(html, 'article', 'human');
+const lines = new Set(items.map((item) => [item.file, item.start, item.end].join('|'))).size;
 const unknowns = tags(html, 'article', 'unknown');
-if (total[0] !== items.length) findings.push('合わない: 基本設計の仕様の合計が ' + total[0] + ' 件で、記載の一覧.json は ' + items.length + ' 件');
+if (!(total[0] >= lines && total[0] <= items.length)) findings.push('合わない: 基本設計の仕様の合計が ' + total[0] + ' 件で、記載の一覧.json の基本設計の行の数 ' + lines + ' から記載の数 ' + items.length + ' の間にない');
 if (extraDiffs.length !== extras.length) findings.push('合わない: 基本設計に無い差分が ' + extraDiffs.length + ' 件で、基本設計に無い仕様.json は ' + extras.length + ' 件');
-if (total[3] !== diffs.length) findings.push('合わない: 不一致の合計が ' + total[3] + ' 件で、差分の一覧は ' + diffs.length + ' 件');
-if (total[4] !== humans.length) findings.push('合わない: 人の決定の合計が ' + total[4] + ' 件で、人の決定で違っている仕様は ' + humans.length + ' 件');
-if (total[5] !== unknowns.length) findings.push('合わない: 確かめられないの合計が ' + total[5] + ' 件で、確かめられなかった仕様は ' + unknowns.length + ' 件');
-if (total[0] !== total[2] + (total[3] - extras.length) + total[4] + total[5]) findings.push('合わない: 基本設計の仕様 ' + total[0] + ' 件が、一致、基本設計の側の不一致、人の決定、確かめられないの和と違う');
+if (total[2] !== diffs.length) findings.push('合わない: 不一致の合計が ' + total[2] + ' 件で、差分の一覧は ' + diffs.length + ' 件');
+if (total[3] !== unknowns.length) findings.push('合わない: 確かめられないの合計が ' + total[3] + ' 件で、確かめられなかった仕様は ' + unknowns.length + ' 件');
+if (total[0] !== total[1] + (total[2] - extras.length) + total[3]) findings.push('合わない: 基本設計の仕様 ' + total[0] + ' 件が、一致、基本設計の側の不一致、確かめられないの和と違う');
 const cardValue = (kind) => {
   const found = html.match(new RegExp('class="value" data-kind="' + kind + '" data-value="([^"]*)">([^<]*)<'));
   return found ? { value: Number(found[1]), text: unescape(found[2]) } : null;
@@ -92,7 +91,7 @@ const cardValue = (kind) => {
 const matchedCard = cardValue('一致');
 const diffCard = cardValue('不一致');
 const resultCard = cardValue('結果');
-if (!matchedCard || matchedCard.value !== total[2]) findings.push('合わない: 一致の枠の件数が、合計の行の一致 ' + total[2] + ' 件と違う');
+if (!matchedCard || matchedCard.value !== total[1]) findings.push('合わない: 一致の枠の件数が、合計の行の一致 ' + total[1] + ' 件と違う');
 if (!diffCard || diffCard.value !== diffs.length) findings.push('合わない: 不一致の枠の件数が、差分の一覧の ' + diffs.length + ' 件と違う');
 const expectedResult = diffs.length === 0 && unknowns.length === 0 ? '完全一致' : '不一致 ' + diffs.length + ' 件' + (diffs.length === 0 ? '(確かめられない ' + unknowns.length + ' 件)' : '');
 if (!resultCard || resultCard.text !== expectedResult) findings.push('合わない: 結果の枠が「' + (resultCard ? resultCard.text : 'なし') + '」で、差分から決まる値は「' + expectedResult + '」');
