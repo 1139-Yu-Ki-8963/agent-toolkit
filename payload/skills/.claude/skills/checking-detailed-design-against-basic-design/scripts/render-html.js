@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 一時フォルダの 5 つの JSON から、詳細設計と決定の記録の原文を切り出し、突き合わせのレポートの HTML を書く。
 // 章は、突き合わせの条件とインプット、ひと目で分かる結果、仕様の件数と差分の件数、差分の一覧、確かめられなかった仕様、AI に渡す材料の 6 つ。
-// 使い方: node render-html.js --dir <一時フォルダ> --feature <機能の名前> --request <依頼の文> --repo <リポジトリのフォルダ> --started <開始日時> --out <書く HTML>
+// 使い方: node render-html.js --dir <一時フォルダ> --feature <機能の名前> --request <依頼の文> --repo <リポジトリのフォルダ> --started <開始日時> --out <書く HTML> [--specified-basic <指定した基本設計の資料>] [--specified-detailed <指定した詳細設計の資料>] [--specified-decision <指定した決定の記録>]
 // 終了コード: 0 正常、2 呼び出しの誤り
 'use strict';
 const fs = require('fs');
@@ -11,6 +11,8 @@ const RANK = ['不一致', '判定できない', '一致'];
 const SEVERITIES = ['重大', '中', '軽'];
 const CUT = '切り出せた';
 const KINDS = ['詳細設計に無い', '内容が違う', '基本設計に無い'];
+const SIDES = ['基本設計', '詳細設計', '共通'];
+const UNKNOWN_KINDS = ['基本設計', '詳細設計にだけある仕様'];
 
 function readArgs(argv) {
   const args = {};
@@ -32,6 +34,14 @@ function readJson(dir, name) {
   }
   if (!Array.isArray(value)) fail(name + ' が配列でない');
   return value;
+}
+
+function nfc(text) {
+  return String(text == null ? '' : text).normalize('NFC');
+}
+
+function named(file, feature) {
+  return path.parse(nfc(file)).name.includes(nfc(feature));
 }
 
 function squash(text) {
@@ -163,11 +173,18 @@ const viewpoints = readJson(args.dir, '観点と資料の場所.json');
 const items = readJson(args.dir, '記載の一覧.json');
 const verdicts = new Map(readJson(args.dir, '判定の結果.json').map((entry) => [String(entry.id), entry]));
 const extras = readJson(args.dir, '基本設計に無い仕様.json');
-const unreadableQuotes = [], quotes = new Map(readJson(args.dir, '引用の場所.json').filter((entry) => entry.kind !== '読めない資料' || !unreadableQuotes.push(entry.file)).map((entry) => [String(entry.owner) + '/' + entry.kind, cut(args.repo, entry)]));
+const unreadables = [], quotes = new Map(readJson(args.dir, '引用の場所.json').filter((entry) => entry.kind !== '読めない資料' || !unreadables.push(entry)).map((entry) => [String(entry.owner) + '/' + entry.kind, cut(args.repo, entry)]));
+const wrongSide = unreadables.find((entry) => !SIDES.includes(entry.side));
+if (wrongSide) fail('引用の場所.json の読めない資料 ' + wrongSide.file + ' の side が基本設計、詳細設計、共通のどれでもない: ' + wrongSide.side);
+const unreadableQuotes = unreadables.map((entry) => entry.file);
+const assigned = new Set(viewpoints.flatMap((viewpoint) => [].concat(viewpoint.basic || [], viewpoint.detailed || [])).filter((entry) => entry.readable === false).map((entry) => nfc(entry.file)));
+const sharedBlockers = unreadables.filter((entry) => !assigned.has(nfc(entry.file)) && ((entry.side !== SIDES[1] && named(entry.file, args.feature)) || (entry.specified === true && entry.side === SIDES[0]))).map((entry) => entry.file);
 const byId = new Map(viewpoints.map((viewpoint) => [String(viewpoint.id), viewpoint]));
 const viewpointOf = (id) => byId.get(String(id)) || { area: '', deliverable: '', element: String(id) };
 const label = (id) => { const viewpoint = viewpointOf(id); return viewpoint.area + ' / ' + viewpoint.deliverable + ' / ' + String(viewpoint.element).split(': ')[0]; };
 const deliverable = (id) => { const viewpoint = viewpointOf(id); return viewpoint.area + ' / ' + viewpoint.deliverable; };
+const blockersOf = (ids) => [...new Set(ids.flatMap((id) => (viewpointOf(id).basic || []).filter((entry) => entry.readable === false).map((entry) => entry.file)).concat(sharedBlockers))];
+const extraViewpoints = (extra) => Array.isArray(extra.viewpoints) && extra.viewpoints.length ? extra.viewpoints.map(String) : [String(extra.viewpoint)];
 const decided = items.map((item) => {
   const detailed = quotes.get(String(item.id) + '/詳細設計');
   const result = decide(item, verdicts.get(String(item.id)), detailed, quotes.get(String(item.id) + '/決定の記録'));
@@ -175,34 +192,41 @@ const decided = items.map((item) => {
 });
 const groups = new Map();
 for (const entry of decided) {
-  const key = [entry.item.file, entry.item.start, entry.item.end, entry.verdict].join('|');
+  const kind = entry.verdict !== RANK[0] ? '' : entry.detailed && entry.detailed.state === CUT ? KINDS[1] : KINDS[0];
+  const key = [entry.item.file, entry.item.start, entry.item.end, deliverable(entry.item.viewpoint), entry.verdict, kind, entry.decision ? '決定の記録あり' : ''].join('|');
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push(entry);
 }
 const specs = [...groups.values()].map(merge).map((spec) => Object.assign(spec, { labels: spec.viewpoints.map(label), deliverable: deliverable(spec.viewpoints[0]) }));
 const itemDiffs = specs.filter((spec) => spec.verdict === RANK[0]).map((spec) => Object.assign(spec, { kind: spec.detailed ? KINDS[1] : KINDS[0] }));
-const extraDiffs = extras.map((extra) => {
+const extraSpecs = extras.map((extra) => {
   const quote = quotes.get(String(extra.id) + '/基本設計に無い仕様');
   const note = !quote ? '(詳細設計の場所がない)' : quote.state !== CUT ? '(詳細設計の原文を切り出せない: ' + quote.reason + ')' : '';
-  return { id: extra.id, items: [extra.id], viewpoints: [extra.viewpoint], labels: [label(extra.viewpoint)], deliverable: deliverable(extra.viewpoint), kind: KINDS[2], severity: 'なし', basic: null, detailed: quote && quote.state === CUT ? quote : null, decision: (quotes.get(String(extra.id) + '/決定の記録') || {}).state === CUT ? quotes.get(String(extra.id) + '/決定の記録') : null, reason: extra.searched + note };
+  const ids = extraViewpoints(extra);
+  const blockers = blockersOf(ids);
+  const lead = blockers.length ? '基本設計の資料 ' + blockers.join('、') + ' を読めないので、基本設計に元の記載があるかを確かめられない。' : '';
+  return { id: extra.id, items: [extra.id], viewpoints: ids, labels: ids.map(label), deliverable: deliverable(ids[0]), kind: KINDS[2], severity: 'なし', basic: null, detailed: quote && quote.state === CUT ? quote : null, decision: (quotes.get(String(extra.id) + '/決定の記録') || {}).state === CUT ? quotes.get(String(extra.id) + '/決定の記録') : null, reason: lead + extra.searched + note, blocked: blockers.length > 0 };
 });
+const extraDiffs = extraSpecs.filter((spec) => !spec.blocked);
+const extraUnknowns = extraSpecs.filter((spec) => spec.blocked);
 const bySeverity = (value) => itemDiffs.filter((diff) => diff.severity === value);
 const diffs = SEVERITIES.flatMap(bySeverity).concat(extraDiffs);
 const matched = specs.filter((spec) => spec.verdict === RANK[2]);
 const unknowns = specs.filter((spec) => spec.verdict === RANK[1]);
+const allUnknowns = unknowns.concat(extraUnknowns);
 const kindCount = (kind) => diffs.filter((diff) => diff.kind === kind).length;
 const recorded = diffs.filter((diff) => diff.decision).length;
-const verdictText = diffs.length === 0 && unknowns.length === 0 ? '完全一致' : '不一致 ' + diffs.length + ' 件' + (diffs.length === 0 ? '(確かめられない ' + unknowns.length + ' 件)' : '');
-const verdictNote = '基本設計の仕様 ' + specs.length + ' 件: 一致 ' + matched.length + ' 件、不一致 ' + itemDiffs.length + ' 件、確かめられない ' + unknowns.length + ' 件。ほかに、詳細設計にだけある仕様 ' + extraDiffs.length + ' 件';
+const verdictText = diffs.length === 0 && allUnknowns.length === 0 ? '完全一致' : '不一致 ' + diffs.length + ' 件' + (diffs.length === 0 ? '(確かめられない ' + allUnknowns.length + ' 件)' : '');
+const verdictNote = '基本設計の仕様 ' + specs.length + ' 件: 一致 ' + matched.length + ' 件、不一致 ' + itemDiffs.length + ' 件、確かめられない ' + unknowns.length + ' 件。ほかに、詳細設計にだけある仕様 ' + extraSpecs.length + ' 件: 基本設計に無い ' + extraDiffs.length + ' 件、確かめられない ' + extraUnknowns.length + ' 件';
 const cards = [
-  card('結果', diffs.length + unknowns.length, verdictText, verdictNote, diffs.length || unknowns.length ? 'ng' : 'ok'),
-  card('一致', matched.length, matched.length + ' 件', '確かめられない ' + unknowns.length + ' 件は別に数える', 'ok'),
-  card('不一致', diffs.length, diffs.length + ' 件', KINDS.map((kind) => kind + ' ' + kindCount(kind) + ' 件').join('、') + '(うち決定の記録あり ' + recorded + ' 件)', diffs.length ? 'ng' : 'ok')
+  card('結果', diffs.length + allUnknowns.length, verdictText, verdictNote, diffs.length || allUnknowns.length ? 'ng' : 'ok'),
+  card('一致', matched.length, matched.length + ' 件', '確かめられない ' + allUnknowns.length + ' 件は別に数える', 'ok'),
+  card('不一致', diffs.length, diffs.length + ' 件', KINDS.map((kind) => kind + ' ' + kindCount(kind) + ' 件').join('、') + '。決定の記録あり ' + recorded + ' 件(種類を問わない)', diffs.length ? 'ng' : 'ok')
 ].join('');
-const names = [...new Set(specs.map((spec) => spec.deliverable).concat(extraDiffs.map((diff) => diff.deliverable)))];
+const names = [...new Set(specs.map((spec) => spec.deliverable).concat(extraSpecs.map((spec) => spec.deliverable)))];
 const countRow = (name, rows) => {
   const own = (list) => list.filter((entry) => entry.deliverable === name);
-  const values = [own(specs).length, own(matched).length, own(itemDiffs).length + own(extraDiffs).length, own(unknowns).length];
+  const values = [own(specs).length, own(matched).length, own(itemDiffs).length + own(extraDiffs).length, own(unknowns).length + own(extraUnknowns).length];
   rows.push(values);
   return '<tr class="count" data-name="' + esc(name) + '" data-values="' + values.join(',') + '">' + cell(name) + values.map(cell).join('') + '</tr>';
 };
@@ -218,7 +242,10 @@ const decisionFiles = unique(diffs.filter((diff) => diff.decision).map((diff) =>
 const unreadableFiles = unique(viewpoints.flatMap((viewpoint) => [].concat(viewpoint.basic || [], viewpoint.detailed || []).filter((entry) => entry.readable === false).map((entry) => entry.file)).concat(unreadableQuotes));
 const started = String(args.started).replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})$/, '$1 $2:$3');
 const meta = (name, value) => '<div class="meta"><span>' + esc(name) + '</span><span>' + esc(value) + '</span></div>';
-const unknownRows = unknowns.map((spec) => '<article class="unknown" data-id="' + esc(spec.id) + '" data-items="' + esc(spec.items.join(',')) + '"><div class="tags"><span class="viewpoint">' + esc(spec.labels.join('、')) + '</span></div><span class="where">基本設計 ' + esc(place(spec.basic)) + '</span>' + source('基本設計', spec.basic) + '<p class="reason">理由: ' + esc(spec.reason) + '</p></article>').join('');
+const specifiedParts = [['基本設計', args['specified-basic']], ['詳細設計', args['specified-detailed']], ['決定の記録', args['specified-decision']]];
+const specifiedText = specifiedParts.some((part) => part[1]) ? specifiedParts.map((part) => part[0] + ': ' + (part[1] || 'なし(リポジトリから探した)')).join(' / ') : 'なし(リポジトリから資料を探した)';
+const unknownSide = (spec) => spec.basic ? '<span class="where">基本設計 ' + esc(place(spec.basic)) + '</span>' + source('基本設計', spec.basic) : '<span class="where">詳細設計 ' + esc(place(spec.detailed)) + '</span>' + source('詳細設計', spec.detailed);
+const unknownRows = allUnknowns.map((spec) => '<article class="unknown" data-id="' + esc(spec.id) + '" data-items="' + esc(spec.items.join(',')) + '" data-kind="' + (spec.basic ? UNKNOWN_KINDS[0] : UNKNOWN_KINDS[1]) + '"><div class="tags"><span class="viewpoint">' + esc(spec.labels.join('、')) + '</span></div>' + unknownSide(spec) + '<p class="reason">理由: ' + esc(spec.reason) + '</p></article>').join('');
 const header = ['機能: ' + args.feature, '基本設計の資料: ' + (basicFiles.join('、') || 'なし'), '詳細設計の資料: ' + (detailedFiles.join('、') || 'なし'), ''];
 const materialText = header.concat(diffs.length ? diffs.map(material) : ['差分はない']).join('\n');
 const html = [
@@ -228,14 +255,14 @@ const html = [
   '<style>' + CSS + '</style>',
   '</head><body><main>',
   '<h1>' + esc(args.feature) + 'の基本設計と詳細設計の突き合わせレポート</h1>',
-  '<section><h2>突き合わせの条件とインプット</h2><div class="grid">' + meta('ユーザーが指定した機能', args.feature) + meta('調べたリポジトリ', args.repo) + meta('突き合わせた日時', started) + '</div>',
+  '<section><h2>突き合わせの条件とインプット</h2><div class="grid">' + meta('ユーザーが指定した機能', args.feature) + meta('調べたリポジトリ', args.repo) + meta('突き合わせた日時', started) + meta('依頼で指定した資料', specifiedText) + '</div>',
   '<div class="meta" style="margin-top:12px"><span>依頼の文</span><p class="request">' + esc(args.request) + '</p><details class="full"><summary>依頼の文の全文を見る</summary><pre>' + esc(args.request) + '</pre></details></div>',
   '<div class="grid" style="margin-top:12px">' + list('基本設計としてインプットした資料', '基本設計', basicFiles) + list('詳細設計としてインプットした資料', '詳細設計', detailedFiles) + list('決定の記録', '決定の記録', decisionFiles) + list('読めなかった資料', '読めない', unreadableFiles) + '</div>',
-  '<p class="meta" style="margin:12px 0 0"><span>観点の出どころ: IPA「機能要件の合意形成ガイド」(2010 年)の構成要素。詳細設計で引き継ぐ先は、ガイドに元がないので、基本設計の構成要素から組み立てた値。基本設計の同じ行で同じ判定の記載は、1 件にまとめて数える。</span></p></section>',
+  '<p class="meta" style="margin:12px 0 0"><span>観点の出どころ: IPA「機能要件の合意形成ガイド」(2010 年)の構成要素。詳細設計で引き継ぐ先は、ガイドに元がないので、基本設計の構成要素から組み立てた値。基本設計の同じ行で、同じ工程成果物、同じ判定、同じ種類、同じ決定の記録の有無の記載は、1 件にまとめて数える。</span></p></section>',
   '<section><h2>ひと目で分かる結果</h2><div class="cards">' + cards + '</div></section>',
   '<section><h2>仕様の件数と差分の件数</h2>' + countTable + '</section>',
   '<section><h2>差分の一覧</h2>' + (diffs.length ? SEVERITIES.map((value) => group(value, value, bySeverity(value), value === SEVERITIES.find((name) => bySeverity(name).length))).join('') + group('基本設計に無い', '基本設計に無い', extraDiffs, !itemDiffs.length) : '<p>差分はない。</p>') + '</section>',
-  '<section><h2>確かめられなかった仕様</h2>' + (unknowns.length ? '<details class="group" data-group="確かめられない"><summary>' + unknowns.length + ' 件</summary>' + unknownRows + '</details>' : '<p>なし</p>') + '</section>',
+  '<section><h2>確かめられなかった仕様</h2>' + (allUnknowns.length ? '<details class="group" data-group="確かめられない"><summary>' + allUnknowns.length + ' 件</summary>' + unknownRows + '</details>' : '<p>なし</p>') + '</section>',
   '<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(\'material\').textContent)">材料をコピーする</button><pre id="material">' + esc(materialText) + '</pre></section>',
   '</main></body></html>',
   ''

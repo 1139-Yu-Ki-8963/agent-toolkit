@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// render-html.js のテスト。6 つの章、依頼の文、引用の場所の切り出し、3 つの区分、重さ、差分の並びと種類、決定の記録がある不一致、基本設計の同じ行の記載のまとめ方、件数の表、読めない資料、基本設計に無い仕様、原文の逃がし、完全一致、差分なし、旧の区分の値と引数の誤りを確かめる。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// render-html.js のテスト。6 つの章、依頼の文、引用の場所の切り出し、3 つの区分、重さ、差分の並びと種類、決定の記録がある不一致、基本設計の同じ行の記載のまとめ方(工程成果物、種類、決定の記録の有無が違う記載を別の件にすること)、件数の表、読めない資料、基本設計に無い仕様、原文の逃がし、完全一致、差分なし、依頼で指定した資料、読めない基本設計の資料がある詳細設計にだけある仕様の確かめられない(観点に振り分けた資料、振り分けなかった名前に機能の名前を持つ NFD の名前の資料、振り分けなかった指定した資料、viewpoints の 2 つ目の観点の資料。振り分けた指定の資料と名前に機能の名前を持つ資料は、その観点にだけ当たること)と理由の資料の名前と件数、読めない資料の行の side の誤り、旧の区分の値と引数の誤りを確かめる。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +28,7 @@ try {
   fs.writeFileSync(path.join(repo, 'docs', '詳細設計.md'), lines({ 10: '氏名 必須 20 桁', 12: 'メール 半角 100 桁まで', 14: '電話 必須', 20: '確認の画面へ進む' }));
   fs.writeFileSync(path.join(repo, 'docs', '議事録.md'), lines({ 3: '電話は必須にすると決めた', 5: '住所は暫定' }));
   write('観点と資料の場所.json', [
-    { id: 'v1', area: '画面', deliverable: '画面入出力項目一覧', element: '必須: 入力が必須かどうか', target: '入力チェックの処理', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: '入力項目', readable: true }, { file: 'docs/画面.png', heading: '', readable: false }], detailed: [{ file: 'docs/詳細設計.md', heading: '入力チェック', readable: true }] },
+    { id: 'v1', area: '画面', deliverable: '画面入出力項目一覧', element: '必須: 入力が必須かどうか', target: '入力チェックの処理', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: '入力項目', readable: true }], detailed: [{ file: 'docs/詳細設計.md', heading: '入力チェック', readable: true }, { file: 'docs/画面.png', heading: '', readable: false }] },
     { id: 'v2', area: '画面', deliverable: '画面入出力項目一覧', element: '入力桁数: 入力できる文字の数', target: '入力チェックの処理', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: '入力項目', readable: true }], detailed: [{ file: 'docs/詳細設計.md', heading: '入力チェック', readable: true }] },
     { id: 'v3', area: '画面', deliverable: '画面遷移', element: '遷移: 画面の移り方', target: '画面の遷移の制御', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: '画面の流れ', readable: true }], detailed: [{ file: 'docs/詳細設計.md', heading: '遷移', readable: true }] },
     { id: 'v4', area: '帳票', deliverable: '帳票一覧', element: '帳票ID／名称: 帳票を見分ける名前', target: '帳票の出力の処理', scope: '対象外', scopeReason: '会員登録の基本設計の資料に帳票がない', basic: [], detailed: [] }
@@ -62,6 +62,7 @@ try {
   write('基本設計に無い仕様.json', [{ id: 'e1', viewpoint: 'v3', searched: '基本設計の画面の流れの見出しを探し、なかった。' }, { id: 'e2', viewpoint: 'v1', searched: '基本設計のメッセージの見出しを探し、なかった。' }]);
   write('引用の場所.json', [
     quote('i1', '詳細設計', 'docs/詳細設計.md', 10, '氏名 必須'),
+    quote('i3', '詳細設計', 'docs/詳細設計.md', 12, 'メール'),
     quote('i4', '詳細設計', 'docs/詳細設計.md', 12, '100 桁'),
     quote('i6', '詳細設計', 'docs/詳細設計.md', 14, '電話'),
     quote('i6', '決定の記録', 'docs/議事録.md', 3, '電話は必須'),
@@ -70,8 +71,8 @@ try {
     quote('i11', '詳細設計', 'docs/詳細設計.md', 99, '職業'),
     quote('e1', '基本設計に無い仕様', 'docs/詳細設計.md', 20, '確認の画面へ進む'),
     quote('e2', '基本設計に無い仕様', 'docs/詳細設計.md', 10, 'メール'),
-    { id: '/読めない資料/1', owner: '', kind: '読めない資料', file: 'docs/画面.png' },
-    { id: '/読めない資料/2', owner: '', kind: '読めない資料', file: 'docs/レイアウト.xlsx' }
+    { id: 'docs/画面.png' + '/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png', side: '詳細設計' },
+    { id: 'docs/レイアウト.xlsx' + '/読めない資料', owner: 'docs/レイアウト.xlsx', kind: '読めない資料', file: 'docs/レイアウト.xlsx', side: '詳細設計' }
   ]);
   const ok = run();
   check(ok.status === 0, '正しい呼び出しの終了コードが 0 でない(' + ok.status + ' ' + ok.stderr + ')');
@@ -87,13 +88,14 @@ try {
   check(html.includes('<ul class="files" data-kind="基本設計" data-count="1"><li>docs/基本設計.md</li></ul>'), '基本設計としてインプットした資料の一覧が読める資料だけを持たない');
   check(html.includes('<ul class="files" data-kind="詳細設計" data-count="1"><li>docs/詳細設計.md</li></ul>'), '詳細設計としてインプットした資料の一覧が合わない');
   check(html.includes('<ul class="files" data-kind="決定の記録" data-count="1"><li>docs/議事録.md</li></ul>'), '決定の記録の一覧が合わない');
-  check(html.includes('<ul class="files" data-kind="読めない" data-count="2"><li>docs/画面.png</li><li>docs/レイアウト.xlsx</li></ul>'), '読めなかった資料の一覧に、どの観点にも振り分けなかった読めない資料が出ない');
-  check(html.includes('基本設計の同じ行で同じ判定の記載は、1 件にまとめて数える。'), '同じ行の記載をまとめて数えることの文がない');
+  check(html.includes('<ul class="files" data-kind="読めない" data-count="2"><li>docs/画面.png</li><li>docs/レイアウト.xlsx</li></ul>'), '読めなかった資料の一覧に、観点に振り分けた読めない資料と、引用の場所.json の読めない資料の行が出ない');
+  check(html.includes('<div class="meta"><span>依頼で指定した資料</span><span>なし(リポジトリから資料を探した)</span></div>'), '資料を指定しないときの「依頼で指定した資料」が「なし(リポジトリから資料を探した)」にならない');
+  check(html.includes('基本設計の同じ行で、同じ工程成果物、同じ判定、同じ種類、同じ決定の記録の有無の記載は、1 件にまとめて数える。'), '同じ行の記載をまとめて数えることの文がない');
 
   check(html.includes('data-kind="結果" data-value="10">不一致 6 件<'), '結果の枠が「不一致 6 件」でないか、件数が不一致と確かめられないの和 10 でない');
-  check(html.includes('基本設計の仕様 10 件: 一致 2 件、不一致 4 件、確かめられない 4 件。ほかに、詳細設計にだけある仕様 2 件'), '結果の枠の添え書きの件数が、まとめた件数でない');
+  check(html.includes('基本設計の仕様 10 件: 一致 2 件、不一致 4 件、確かめられない 4 件。ほかに、詳細設計にだけある仕様 2 件: 基本設計に無い 2 件、確かめられない 0 件'), '結果の枠の添え書きの件数が、まとめた件数でないか、詳細設計にだけある仕様の基本設計に無いと確かめられないに分かれない');
   check(html.includes('data-kind="一致" data-value="2">2 件<'), '一致の枠の件数が、まとめた件数の 2 件でない');
-  check(html.includes('data-kind="不一致" data-value="6">6 件<') && html.includes('詳細設計に無い 2 件、内容が違う 2 件、基本設計に無い 2 件(うち決定の記録あり 1 件)'), '不一致の枠の件数か、内訳か、決定の記録ありの件数が合わない');
+  check(html.includes('data-kind="不一致" data-value="6">6 件<') && html.includes('詳細設計に無い 2 件、内容が違う 2 件、基本設計に無い 2 件。決定の記録あり 1 件(種類を問わない)'), '不一致の枠の件数か、内訳か、決定の記録ありの件数が合わない');
   check(html.includes('<thead><tr><th>工程成果物</th><th>基本設計の仕様</th><th>一致</th><th>不一致</th><th>確かめられない</th></tr></thead>'), '件数の表の列が 5 つの列とその順でない');
   check(html.includes('<tr class="count" data-name="画面 / 画面入出力項目一覧" data-values="9,2,4,4">'), '画面入出力項目一覧の件数の行が合わない');
   check(html.includes('<tr class="count" data-name="画面 / 画面遷移" data-values="1,0,2,0">'), '画面遷移の件数の行が合わない');
@@ -107,7 +109,7 @@ try {
   check(html.includes('<span class="viewpoint">' + required + '、' + length + '</span>'), 'まとめた件の観点が「、」で並ばない');
   check(/data-id="i3"[\s\S]*?<p class="reason">理由: 詳細設計にメールの必須の決まりがない \/ 詳細設計ではメールが 100 桁まで<\/p>/.test(html), 'まとめた件の理由が「 / 」でつながらない');
   check(html.includes('<pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="12" data-end="12">メール 半角 100 桁まで</pre>'), 'まとめた件の詳細設計の原文が切り出されていない');
-  check(html.includes('<article class="unknown" data-id="i5" data-items="i5">'), '同じ行でも判定が違う記載が、別の件にならない');
+  check(html.includes('<article class="unknown" data-id="i5" data-items="i5" data-kind="基本設計">'),'同じ行でも判定が違う記載が、別の件にならない');
   check(html.includes('<article class="diff" data-id="i6" data-items="i6" data-kind="内容が違う" data-severity="中">'), '決定の記録がある不一致が、不一致の差分にならない');
   check(html.includes('<span class="tag sev">中</span><span class="tag kind">内容が違う</span><span class="tag note">決定の記録あり</span><span class="viewpoint">' + required + '</span>'), '決定の記録がある不一致に「決定の記録あり」の札が付かない');
   check(html.includes('<div class="side"><span class="where">決定の記録 docs/議事録.md の 3〜3 行目</span><pre class="source" data-kind="決定の記録" data-file="docs/議事録.md" data-start="3" data-end="3">電話は必須にすると決めた</pre></div></div><p class="reason">理由: 詳細設計では電話が必須</p>'), '決定の記録がある不一致に、決定の記録の場所と原文の枠が付かない');
@@ -160,6 +162,83 @@ try {
   check(unknownOnly.status === 0, '確かめられないだけの呼び出しの終了コードが 0 でない(' + unknownOnly.stderr + ')');
   check(unknownOnly.html.includes('<div class="card ng"><span class="label">結果</span><span class="value" data-kind="結果" data-value="1">不一致 0 件(確かめられない 1 件)<'), '不一致が 0 件で確かめられないがある結果が「不一致 0 件(確かめられない 1 件)」にならない');
   check(unknownOnly.html.includes('<p>差分はない。</p>'), '確かめられないだけのときの差分の一覧が「差分はない。」にならない');
+
+  const flowViewpoint = { id: 'v3', area: '画面', deliverable: '画面遷移', element: '遷移: 画面の移り方', target: '画面の遷移の制御', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: '画面の流れ', readable: true }], detailed: [{ file: 'docs/詳細設計.md', heading: '遷移', readable: true }] };
+  const itemViewpoint = (basic) => ({ id: 'v1', area: '画面', deliverable: '画面入出力項目一覧', element: '必須: 入力が必須かどうか', target: '入力チェックの処理', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: '入力項目', readable: true }].concat(basic), detailed: [{ file: 'docs/詳細設計.md', heading: '入力チェック', readable: true }] });
+  const extraQuotes = [quote('e1', '基本設計に無い仕様', 'docs/詳細設計.md', 20, '確認の画面へ進む'), quote('e2', '基本設計に無い仕様', 'docs/詳細設計.md', 10, '氏名')];
+  const unreadable = (number, file, side, specified) => Object.assign({ id: file + '/読めない資料', owner: file, kind: '読めない資料', file: file, side: side }, specified ? { specified: true } : {});
+  const scenario = (name, viewpointsValue, quotesValue, extra, extrasValue) => {
+    const dir = path.join(tmp, name);
+    fs.mkdirSync(dir);
+    const files = { '観点と資料の場所.json': viewpointsValue, '記載の一覧.json': [cut('i1', 'v1', 1, '氏名 必須 20 桁')], '判定の結果.json': [{ id: 'i1', verdict: '一致', severity: 'なし', reason: '同じ決まりがある' }], '基本設計に無い仕様.json': extrasValue || [{ id: 'e1', viewpoint: 'v3', searched: '基本設計の画面の流れの見出しを探し、なかった。' }, { id: 'e2', viewpoint: 'v1', searched: '基本設計のメッセージの見出しを探し、なかった。' }], '引用の場所.json': extraQuotes.concat(quotesValue) };
+    for (const file of Object.keys(files)) fs.writeFileSync(path.join(dir, file), JSON.stringify(files[file]));
+    const file = path.join(dir, '結果.html');
+    const result = spawnSync(process.execPath, [script, '--dir', dir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', file].concat(extra || []), { encoding: 'utf8' });
+    return { status: result.status, stderr: result.stderr, html: result.status === 0 ? fs.readFileSync(file, 'utf8') : '' };
+  };
+  const lead = (files) => '理由: 基本設計の資料 ' + files + ' を読めないので、基本設計に元の記載があるかを確かめられない。';
+
+  const byViewpoint = scenario('blocked-viewpoint', [itemViewpoint([{ file: 'docs/画面.png', heading: '', readable: false }]), flowViewpoint], [unreadable(1, 'docs/画面.png', '基本設計')]);
+  check(byViewpoint.status === 0, '観点に読めない基本設計の資料がある呼び出しの終了コードが 0 でない(' + byViewpoint.stderr + ')');
+  check(ids(byViewpoint.html, 'diff') === 'e1', '読めない基本設計の資料を持たない観点の詳細設計にだけある仕様だけが、基本設計に無い差分にならない(' + ids(byViewpoint.html, 'diff') + ')');
+  check(byViewpoint.html.includes('<article class="unknown" data-id="e2" data-items="e2" data-kind="詳細設計にだけある仕様">'), '読めない基本設計の資料を振り分けた観点の詳細設計にだけある仕様が、確かめられなかった仕様にならない');
+  check(byViewpoint.html.includes('<span class="where">詳細設計 docs/詳細設計.md の 10〜10 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁</pre><p class="reason">' + lead('docs/画面.png') + '基本設計のメッセージの見出しを探し、なかった。</p>'), '確かめられない詳細設計にだけある仕様が、詳細設計の場所と原文と、読めなかった資料の名前で始まる理由を持たない');
+  check(byViewpoint.html.includes('<tr class="count" data-name="画面 / 画面入出力項目一覧" data-values="1,1,0,1">') && byViewpoint.html.includes('<tr class="count" data-name="画面 / 画面遷移" data-values="0,0,1,0">') && byViewpoint.html.includes('<tr class="total" data-values="1,1,1,1">'), '確かめられない詳細設計にだけある仕様が、件数の表で不一致でなく確かめられないに数えられない');
+  check(byViewpoint.html.includes('data-kind="結果" data-value="2">不一致 1 件<') && byViewpoint.html.includes('ほかに、詳細設計にだけある仕様 2 件: 基本設計に無い 1 件、確かめられない 1 件'), '結果の枠の件数か、詳細設計にだけある仕様の添え書きの件数が合わない');
+  check(byViewpoint.html.includes('<details class="group" data-group="確かめられない"><summary>1 件</summary>'), '確かめられなかった仕様の件数の見出しが 1 件でない');
+
+  const nfdSheet = 'docs/会員登録_基本設計.xlsx'.normalize('NFD');
+  const nfdDetailed = 'docs/会員登録_詳細設計.xlsx'.normalize('NFD');
+  const byName = scenario('blocked-name', [itemViewpoint([]), flowViewpoint], [unreadable(1, nfdSheet, '共通'), unreadable(2, nfdDetailed, '詳細設計')]);
+  check(byName.status === 0, '名前に機能の名前を持つ読めない資料がある呼び出しの終了コードが 0 でない(' + byName.stderr + ')');
+  check(ids(byName.html, 'diff') === '' && ids(byName.html, 'unknown') === 'e1,e2', 'NFD の名前で機能の名前を持つ共通の置き場の読めない資料があるのに、詳細設計にだけある仕様のすべてが確かめられなかった仕様にならない(' + ids(byName.html, 'unknown') + ')');
+  check(byName.html.includes(lead(nfdSheet) + '基本設計の画面の流れの見出しを探し、なかった。</p>'), '理由に、名前に機能の名前を持つ読めない資料の名前がない');
+  check(!/<article class="unknown"[^>]*>[\s\S]*?会員登録_詳細設計/.test(byName.html.normalize('NFC')), '詳細設計の置き場の読めない資料が、確かめられない理由に入っている');
+  check(byName.html.includes('data-kind="結果" data-value="2">不一致 0 件(確かめられない 2 件)<'), '詳細設計にだけある仕様がすべて確かめられないときの結果の枠が合わない');
+
+  const bySpecified = scenario('blocked-specified', [itemViewpoint([]), flowViewpoint], [unreadable(1, 'docs/基本設計/図.png', '基本設計', true), unreadable(2, 'docs/詳細設計/図.png', '詳細設計', true)], ['--specified-basic', 'docs/基本設計', '--specified-detailed', 'docs/詳細設計.md、docs/詳細設計']);
+  check(bySpecified.status === 0, '資料を指定した呼び出しの終了コードが 0 でない(' + bySpecified.stderr + ')');
+  check(bySpecified.html.includes('<div class="meta"><span>依頼で指定した資料</span><span>基本設計: docs/基本設計 / 詳細設計: docs/詳細設計.md、docs/詳細設計 / 決定の記録: なし(リポジトリから探した)</span></div>'), '依頼で指定した資料の行が、指定した資料と、指定しなかった決定の記録を持たない');
+  check(ids(bySpecified.html, 'unknown') === 'e1,e2' && bySpecified.html.includes(lead('docs/基本設計/図.png') + '基本設計の画面の流れの見出しを探し、なかった。</p>'), '指定した基本設計の読めない資料があるのに、詳細設計にだけある仕様が確かめられなかった仕様にならないか、理由に資料の名前がない');
+  check(!/理由: [^<]*docs\/詳細設計\/図\.png/.test(bySpecified.html), '指定した詳細設計の読めない資料が、確かめられない理由に入っている');
+  check(bySpecified.html.includes('<ul class="files" data-kind="読めない" data-count="2">'), '指定した読めない資料がすべて読めなかった資料の一覧に並ばない');
+
+  const noBlocker = scenario('not-blocked', [itemViewpoint([]), flowViewpoint], [unreadable(1, 'docs/詳細設計/会員登録.png', '詳細設計', true), unreadable(2, 'docs/共通/画面.png', '共通')]);
+  check(noBlocker.status === 0 && ids(noBlocker.html, 'diff') === 'e1,e2' && ids(noBlocker.html, 'unknown') === '', '詳細設計の置き場の資料と、名前に機能の名前を持たない共通の資料だけのときに、詳細設計にだけある仕様が基本設計に無い差分にならない(' + noBlocker.stderr + ids(noBlocker.html, 'unknown') + ')');
+
+  const multiExtras = [{ id: 'e1', viewpoint: 'v3', viewpoints: ['v3', 'v1'], searched: '基本設計の画面の流れと入力項目の見出しを探し、なかった。' }, { id: 'e2', viewpoint: 'v3', searched: '基本設計のメッセージの見出しを探し、なかった。' }];
+  const byViewpoints = scenario('blocked-viewpoints', [itemViewpoint([{ file: 'docs/画面.png', heading: '', readable: false }]), flowViewpoint], [unreadable(1, 'docs/画面.png', '基本設計')], [], multiExtras);
+  check(byViewpoints.status === 0, '2 つの観点に当たる詳細設計にだけある仕様の呼び出しの終了コードが 0 でない(' + byViewpoints.stderr + ')');
+  check(ids(byViewpoints.html, 'unknown') === 'e1' && ids(byViewpoints.html, 'diff') === 'e2', 'viewpoints の 2 つ目の観点だけが読めない基本設計の資料を持つ詳細設計にだけある仕様が、確かめられなかった仕様にならない(' + ids(byViewpoints.html, 'unknown') + ')');
+  check(byViewpoints.html.includes('<span class="viewpoint">画面 / 画面遷移 / 遷移、画面 / 画面入出力項目一覧 / 必須</span>'), '2 つの観点に当たる詳細設計にだけある仕様の観点が「、」で並ばない');
+  check(byViewpoints.html.includes('<tr class="count" data-name="画面 / 画面遷移" data-values="0,0,1,1">'), '2 つの観点に当たる詳細設計にだけある仕様が、viewpoints の先頭の観点の工程成果物の行で数えられない');
+
+  const assignedSpecified = scenario('assigned-specified', [itemViewpoint([{ file: 'docs/基本設計/入力項目定義.xlsx', heading: '', readable: false }]), flowViewpoint], [unreadable(1, 'docs/基本設計/入力項目定義.xlsx', '基本設計', true)], ['--specified-basic', 'docs/基本設計']);
+  check(assignedSpecified.status === 0 && ids(assignedSpecified.html, 'unknown') === 'e2' && ids(assignedSpecified.html, 'diff') === 'e1', '観点に振り分けた指定の読めない資料が、その観点の詳細設計にだけある仕様だけを確かめられないにしない(' + assignedSpecified.stderr + ids(assignedSpecified.html, 'unknown') + ')');
+  const assignedNamed = scenario('assigned-named', [itemViewpoint([{ file: 'docs/会員登録_入力.xlsx', heading: '', readable: false }]), flowViewpoint], [unreadable(1, 'docs/会員登録_入力.xlsx', '共通')]);
+  check(assignedNamed.status === 0 && ids(assignedNamed.html, 'unknown') === 'e2' && ids(assignedNamed.html, 'diff') === 'e1', '観点に振り分けた、名前に機能の名前を持つ読めない資料が、その観点の詳細設計にだけある仕様だけを確かめられないにしない(' + assignedNamed.stderr + ids(assignedNamed.html, 'unknown') + ')');
+
+  const splitDir = path.join(tmp, 'split');
+  fs.mkdirSync(splitDir);
+  const ruleViewpoint = (id, area, deliverableName, element) => ({ id: id, area: area, deliverable: deliverableName, element: element, target: 'x', scope: '対象', scopeReason: '', basic: [{ file: 'docs/基本設計.md', heading: 'x', readable: true }], detailed: [{ file: 'docs/詳細設計.md', heading: 'x', readable: true }] });
+  const splitFiles = {
+    '観点と資料の場所.json': [itemViewpoint([]), Object.assign(itemViewpoint([]), { id: 'v2', element: '入力桁数: 入力できる文字の数' }), ruleViewpoint('v4', 'システム振舞い', 'システム振舞い共通ルール', 'メッセージ: 表記に使うメッセージ'), ruleViewpoint('v5', '画面', '画面遷移・レイアウト共通ルール', 'エラー表示方法、エラーメッセージ: エラーの出し方')],
+    '記載の一覧.json': [cut('a1', 'v1', 1, '氏名 必須 20 桁'), cut('a2', 'v2', 1, '氏名 必須 20 桁'), cut('a3', 'v1', 2, '行 2'), cut('a4', 'v2', 2, '行 2'), cut('a5', 'v4', 5, '行 5'), cut('a6', 'v5', 5, '行 5')],
+    '判定の結果.json': [{ id: 'a1', verdict: '不一致', severity: '中', reason: '部品の種類の決まりがない' }, { id: 'a2', verdict: '不一致', severity: '重大', reason: '桁数が違う' }, { id: 'a3', verdict: '不一致', severity: '中', reason: '必須が違う' }, { id: 'a4', verdict: '不一致', severity: '軽', reason: '桁数が違う' }, { id: 'a5', verdict: '一致', severity: 'なし', reason: '同じメッセージがある' }, { id: 'a6', verdict: '一致', severity: 'なし', reason: '同じエラーメッセージがある' }],
+    '基本設計に無い仕様.json': [],
+    '引用の場所.json': [quote('a2', '詳細設計', 'docs/詳細設計.md', 12, 'メール'), quote('a2', '決定の記録', 'docs/議事録.md', 3, '電話は必須'), quote('a3', '詳細設計', 'docs/詳細設計.md', 10, '氏名'), quote('a3', '決定の記録', 'docs/議事録.md', 3, '電話は必須'), quote('a4', '詳細設計', 'docs/詳細設計.md', 10, '氏名')]
+  };
+  for (const file of Object.keys(splitFiles)) fs.writeFileSync(path.join(splitDir, file), JSON.stringify(splitFiles[file]));
+  const splitOut = path.join(splitDir, '結果.html');
+  const split = spawnSync(process.execPath, [script, '--dir', splitDir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', splitOut], { encoding: 'utf8' });
+  const splitHtml = split.status === 0 ? fs.readFileSync(splitOut, 'utf8') : '';
+  check(split.status === 0 && ids(splitHtml, 'diff') === 'a2,a1,a3,a4', '同じ行で種類か決定の記録の有無が違う不一致が、別の件にならない(' + split.stderr + ids(splitHtml, 'diff') + ')');
+  check(splitHtml.includes('<article class="diff" data-id="a1" data-items="a1" data-kind="詳細設計に無い" data-severity="中">') && splitHtml.includes('<article class="diff" data-id="a2" data-items="a2" data-kind="内容が違う" data-severity="重大">'), '同じ行の「詳細設計に無い」と「内容が違う」が、それぞれの種類と重さを持たない');
+  check(splitHtml.includes('<article class="diff" data-id="a3" data-items="a3" data-kind="内容が違う" data-severity="中">') && splitHtml.includes('<article class="diff" data-id="a4" data-items="a4" data-kind="内容が違う" data-severity="軽">') && (splitHtml.match(/決定の記録あり<\/span>/g) || []).length === 2, '同じ行で決定の記録の有無が違う「内容が違う」が、別の件にならないか、決定の記録ありの札が 2 件でない');
+  check(splitHtml.includes('<tr class="count" data-name="システム振舞い / システム振舞い共通ルール" data-values="1,1,0,0">') && splitHtml.includes('<tr class="count" data-name="画面 / 画面遷移・レイアウト共通ルール" data-values="1,1,0,0">') && splitHtml.includes('<tr class="total" data-values="6,2,4,0">'), '同じ行で工程成果物が違う一致が、別の件になって、それぞれの工程成果物の行で数えられない');
+
+  check(scenario('no-side',[itemViewpoint([]), flowViewpoint], [{ id: 'docs/画面.png' + '/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png' }]).status === 2, '読めない資料の行が side を持たないときの終了コードが 2 でない');
+  check(scenario('wrong-side', [itemViewpoint([]), flowViewpoint], [unreadable(1, 'docs/画面.png', '画面')]).status === 2, '読めない資料の行の side が基本設計、詳細設計、共通のどれでもないときの終了コードが 2 でない');
 
   const noArgs = spawnSync(process.execPath, [script], { encoding: 'utf8' });
   check(noArgs.status === 2, '引数がないときの終了コードが 2 でない');

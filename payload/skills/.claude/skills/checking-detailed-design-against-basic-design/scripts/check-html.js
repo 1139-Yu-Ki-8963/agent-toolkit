@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 突き合わせのレポートの HTML の章の順、件数の食い違い、差分の並び、原文の欄が元のファイルの行と合うかを確かめる。
-// 使い方: node check-html.js --dir <一時フォルダ> --repo <リポジトリのフォルダ> --html <結果の HTML>
+// 突き合わせのレポートの HTML の章の順、件数の食い違い、差分の並び、読めなかった資料の一覧、詳細設計にだけある仕様の振り分け、原文の欄が元のファイルの行と合うかを確かめる。
+// 使い方: node check-html.js --dir <一時フォルダ> --repo <リポジトリのフォルダ> --html <結果の HTML> --feature <機能の名前>
 // 終了コード: 0 正常、1 指摘あり、2 呼び出しの誤り
 'use strict';
 const fs = require('fs');
@@ -9,6 +9,8 @@ const path = require('path');
 const CHAPTERS = ['突き合わせの条件とインプット', 'ひと目で分かる結果', '仕様の件数と差分の件数', '差分の一覧', '確かめられなかった仕様', 'AI に渡す材料'];
 const COLUMNS = ['工程成果物', '基本設計の仕様', '一致', '不一致', '確かめられない'];
 const GROUPS = ['重大', '中', '軽', '基本設計に無い'];
+const SIDES = ['基本設計', '詳細設計', '共通'];
+const EXTRA_UNKNOWN = '詳細設計にだけある仕様';
 
 function readArgs(argv) {
   const args = {};
@@ -44,6 +46,14 @@ function unescape(text) {
   return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 }
 
+function nfc(text) {
+  return String(text == null ? '' : text).normalize('NFC');
+}
+
+function named(file, feature) {
+  return path.parse(nfc(file)).name.includes(nfc(feature));
+}
+
 function attr(attrs, name) {
   const found = attrs.match(new RegExp(name + '="([^"]*)"'));
   return found ? unescape(found[1]) : null;
@@ -60,11 +70,25 @@ function sourceLines(repo, file, start, end) {
 }
 
 const args = readArgs(process.argv.slice(2));
-if (!args.dir || !args.repo || !args.html) fail('使い方: node check-html.js --dir <一時フォルダ> --repo <リポジトリのフォルダ> --html <結果の HTML>');
+if (!args.dir || !args.repo || !args.html || !args.feature) fail('使い方: node check-html.js --dir <一時フォルダ> --repo <リポジトリのフォルダ> --html <結果の HTML> --feature <機能の名前>');
 const html = readText(args.html);
 const items = readJson(args.dir, '記載の一覧.json');
 const extras = readJson(args.dir, '基本設計に無い仕様.json');
+const viewpoints = readJson(args.dir, '観点と資料の場所.json');
+const quotes = readJson(args.dir, '引用の場所.json');
+const unreadables = quotes.filter((entry) => entry.kind === '読めない資料');
+const byId = new Map(viewpoints.map((viewpoint) => [String(viewpoint.id), viewpoint]));
+const assigned = new Set(viewpoints.flatMap((viewpoint) => [].concat(viewpoint.basic || [], viewpoint.detailed || [])).filter((entry) => entry.readable === false).map((entry) => nfc(entry.file)));
+const specified = new Set(unreadables.filter((entry) => entry.specified === true).map((entry) => nfc(entry.file)));
+const sharedBlockers = unreadables.filter((entry) => !assigned.has(nfc(entry.file)) && ((entry.side !== SIDES[1] && named(entry.file, args.feature)) || (entry.specified === true && entry.side === SIDES[0]))).map((entry) => entry.file);
+const blockersOf = (ids) => [...new Set(ids.flatMap((id) => ((byId.get(String(id)) || {}).basic || []).filter((entry) => entry.readable === false).map((entry) => entry.file)).concat(sharedBlockers))];
+const extraViewpoints = (extra) => Array.isArray(extra.viewpoints) && extra.viewpoints.length ? extra.viewpoints.map(String) : [String(extra.viewpoint)];
 const findings = [];
+const quoteIds = quotes.map((entry) => String(entry.id));
+const repeated = [...new Set(quoteIds.filter((id, index) => quoteIds.indexOf(id) !== index))];
+if (repeated.length) findings.push('合わない: 引用の場所.json の id ' + repeated.join('、') + ' が 2 つ以上の行で重なる');
+for (const entry of unreadables) if (entry.owner !== entry.file || entry.id !== entry.file + '/読めない資料') findings.push('合わない: 引用の場所.json の読めない資料 ' + entry.file + ' の owner か id が、ファイルの相対パスと「<ファイルの相対パス>/読めない資料」でない');
+for (const entry of unreadables) if (!SIDES.includes(entry.side)) findings.push('合わない: 引用の場所.json の読めない資料 ' + entry.file + ' の side が「' + entry.side + '」で、基本設計、詳細設計、共通のどれでもない');
 const chapters = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((found) => unescape(found[1]));
 if (chapters.join('|') !== CHAPTERS.join('|')) findings.push('合わない: 章の見出しが「' + chapters.join('、') + '」で、決めた順は「' + CHAPTERS.join('、') + '」');
 const head = html.match(/<thead>([\s\S]*?)<\/thead>/);
@@ -79,11 +103,26 @@ const diffs = tags(html, 'article', 'diff');
 const extraDiffs = diffs.filter((attrs) => attr(attrs, 'data-kind') === '基本設計に無い');
 const lines = new Set(items.map((item) => [item.file, item.start, item.end].join('|'))).size;
 const unknowns = tags(html, 'article', 'unknown');
+const unknownBlocks = [...html.matchAll(/<article class="unknown"([^>]*)>([\s\S]*?)<\/article>/g)].map((found) => ({ attrs: found[1], reason: unescape((found[2].match(/<p class="reason">理由: ([\s\S]*?)<\/p>/) || ['', ''])[1]) }));
+const extraUnknowns = unknownBlocks.filter((block) => attr(block.attrs, 'data-kind') === EXTRA_UNKNOWN);
+const diffIds = new Set(extraDiffs.map((attrs) => attr(attrs, 'data-id')));
+const unknownById = new Map(extraUnknowns.map((block) => [attr(block.attrs, 'data-id'), block]));
+let blocked = 0;
+for (const extra of extras) {
+  const id = String(extra.id);
+  const blockers = blockersOf(extraViewpoints(extra));
+  if (blockers.length) blocked += 1;
+  if (blockers.length && (!unknownById.has(id) || diffIds.has(id))) findings.push('合わない: 詳細設計にだけある仕様 ' + id + ' は、読めない基本設計の資料 ' + blockers.join('、') + ' があるので確かめられなかった仕様に入るはずが、入っていない');
+  const missing = blockers.length && unknownById.has(id) ? blockers.filter((file) => !unknownById.get(id).reason.includes(file)) : [];
+  if (missing.length) findings.push('合わない: 確かめられなかった仕様 ' + id + ' の理由に、読めなかった資料 ' + missing.join('、') + ' の名前がない');
+  if (!blockers.length && (!diffIds.has(id) || unknownById.has(id))) findings.push('合わない: 詳細設計にだけある仕様 ' + id + ' は、読めない基本設計の資料がないので基本設計に無い差分に入るはずが、入っていない');
+}
 if (!(total[0] >= lines && total[0] <= items.length)) findings.push('合わない: 基本設計の仕様の合計が ' + total[0] + ' 件で、記載の一覧.json の基本設計の行の数 ' + lines + ' から記載の数 ' + items.length + ' の間にない');
-if (extraDiffs.length !== extras.length) findings.push('合わない: 基本設計に無い差分が ' + extraDiffs.length + ' 件で、基本設計に無い仕様.json は ' + extras.length + ' 件');
+if (extraDiffs.length !== extras.length - blocked) findings.push('合わない: 基本設計に無い差分が ' + extraDiffs.length + ' 件で、読めない基本設計の資料を持たない詳細設計にだけある仕様は ' + (extras.length - blocked) + ' 件');
+if (extraUnknowns.length !== blocked) findings.push('合わない: 確かめられなかった仕様のうち詳細設計にだけある仕様が ' + extraUnknowns.length + ' 件で、読めない基本設計の資料を持つ詳細設計にだけある仕様は ' + blocked + ' 件');
 if (total[2] !== diffs.length) findings.push('合わない: 不一致の合計が ' + total[2] + ' 件で、差分の一覧は ' + diffs.length + ' 件');
 if (total[3] !== unknowns.length) findings.push('合わない: 確かめられないの合計が ' + total[3] + ' 件で、確かめられなかった仕様は ' + unknowns.length + ' 件');
-if (total[0] !== total[1] + (total[2] - extras.length) + total[3]) findings.push('合わない: 基本設計の仕様 ' + total[0] + ' 件が、一致、基本設計の側の不一致、確かめられないの和と違う');
+if (total[0] !== total[1] + (total[2] - (extras.length - blocked)) + (total[3] - blocked)) findings.push('合わない: 基本設計の仕様 ' + total[0] + ' 件が、一致、基本設計の側の不一致、基本設計の側の確かめられないの和と違う');
 const cardValue = (kind) => {
   const found = html.match(new RegExp('class="value" data-kind="' + kind + '" data-value="([^"]*)">([^<]*)<'));
   return found ? { value: Number(found[1]), text: unescape(found[2]) } : null;
@@ -105,6 +144,10 @@ for (const found of html.matchAll(/<ul class="files"([^>]*)>([\s\S]*?)<\/ul>/g))
   const empty = expected === 0 && found[2] === '<li>なし</li>';
   if (!empty && count !== expected) findings.push('合わない: インプットの資料の一覧「' + kind + '」の行の数 ' + count + ' が、見出しの件数 ' + expected + ' と違う');
 }
+const unreadableList = html.match(/<ul class="files" data-kind="読めない" data-count="(\d+)">([\s\S]*?)<\/ul>/);
+const listed = unreadableList && unreadableList[1] !== '0' ? [...unreadableList[2].matchAll(/<li>([^<]*)<\/li>/g)].map((found) => unescape(found[1])) : [];
+const strays = listed.filter((file) => !assigned.has(nfc(file)) && !named(file, args.feature) && !specified.has(nfc(file)));
+if (strays.length) findings.push('合わない: 読めなかった資料 ' + strays.join('、') + ' が、観点に振り分けた資料でも、ファイルの名前に機能の名前を持つ資料でも、依頼で指定した資料でもない');
 const material = html.match(/<pre id="material">([\s\S]*?)<\/pre>/);
 const materialCount = material ? (unescape(material[1]).match(/^- 番号: /gm) || []).length : -1;
 if (materialCount !== diffs.length) findings.push('合わない: AI に渡す材料の差分が ' + materialCount + ' 件で、差分の一覧は ' + diffs.length + ' 件');
@@ -125,4 +168,4 @@ if (findings.length) {
   process.stdout.write(findings.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('合う: 章 ' + chapters.length + ' 個、記載 ' + items.length + ' 件、差分 ' + diffs.length + ' 件、元のファイルと比べた原文の欄 ' + sources + ' 個\n');
+process.stdout.write('合う: 章 ' + chapters.length + ' 個、記載 ' + items.length + ' 件、差分 ' + diffs.length + ' 件、確かめられなかった仕様 ' + unknowns.length + ' 件、読めなかった資料 ' + listed.length + ' 件、元のファイルと比べた原文の欄 ' + sources + ' 個\n');
