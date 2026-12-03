@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// render-html.js のテスト。原文の切り出し、4 つの画面とその順、まとめの結論と重い順の上位、同じ文の場所のファイルのパス、ファイルの名前、形が違う JSON での失敗を確かめる。
+// render-html.js のテスト。原文の切り出しと見せ方、4 つの画面とその順、まとめの結論と重い順の上位と点検した設計書、同じ文の場所のファイルのパス、画面の文のファイル名、折り返しとカードの形、0 件の観点の案内、ファイルの名前、形が違う JSON での失敗を確かめる。
 // 使い方: node render-html.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { extractQuote, statementLines, parseLines, topOf, verdictOf } = require('../render-html.js');
+const { extractQuote, statementLines, parseLines, topOf, verdictOf, shortPaths, quoteHtml } = require('../render-html.js');
 
 const SCRIPT = path.join(__dirname, '..', 'render-html.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'render-html-test-'));
@@ -29,6 +29,8 @@ try {
   t('行の番号の範囲を、番号の集まりにする', () => { assert.deepStrictEqual([...parseLines('3-5,8')], [3, 4, 5, 8]); assert.strictEqual(parseLines('3 から 5'), null); });
   t('ない行と、ない文は、null を返す', () => { assert.strictEqual(extractQuote(DOC, 99, null, 1), null); assert.strictEqual(extractQuote(DOC, 4, null, 3), null); });
   t('重い順は、矛盾、不足、曖昧、推測依存の順で、上から 5 件とする', () => assert.deepStrictEqual(topOf(['推測依存', '曖昧', '不足', '矛盾', '曖昧', '不足', '矛盾'].map(c => ({ category: c }))), [3, 6, 2, 5, 1]));
+  t('画面の文では、フルパスをファイル名にし、ファイル名が同じファイルはフルパスのままにする', () => { assert.strictEqual(shortPaths('/w/docs/部品A.md の 57 行目と /w/docs/部品B.md の 3 行目', ['/w/docs/部品A.md', '/w/docs/部品B.md']), '部品A.md の 57 行目と 部品B.md の 3 行目'); assert.strictEqual(shortPaths('/w/a/x.md と /w/b/x.md', ['/w/a/x.md', '/w/b/x.md']), '/w/a/x.md と /w/b/x.md'); });
+  t('表の行の原文は、「|」を区切りの記号にし、「`」を出さない', () => { assert.strictEqual(quoteHtml('| 1 | `東` | 年度 |'), '1<span class="sep">｜</span>東<span class="sep">｜</span>年度'); assert.strictEqual(quoteHtml('`ok` を返す。'), 'ok を返す。'); });
   t('指摘が 0 件のときだけ「渡せる」とする', () => { assert.strictEqual(verdictOf(0), '渡せる'); assert.strictEqual(verdictOf(3), '渡せない(指摘が 3 件ある)'); });
 
   const data = {
@@ -51,6 +53,10 @@ try {
   t('観点のボタンを、「3. 指摘の一覧」のボタンのすぐ下に置く', () => assert.ok(html.includes('3. 指摘の一覧</button><div class="vps">')));
   t('まとめに、「渡せない」と、重い順の上位(不足、曖昧の順)を置く', () => { assert.ok(html.includes('<strong id="verdict">渡せない(指摘が 2 件ある)</strong>(上流の設計書と要件がないので、設計書の間の矛盾と追跡可能性は判定できない)')); assert.deepStrictEqual([...html.matchAll(/<tr class="top" [^>]*data-i="(\d+)"/g)].map(x => x[1]), ['1', '0']); });
   t('同じ文のほかの行の場所に、ファイルのパスを付ける', () => assert.ok(html.includes('doc.md の「3. 処理」の 5 行目(同じ文: doc.md の 9 行目)')));
+  t('分類のラベルと「<数> 行目」を折り返さず、表に最小の幅を持たせない', () => { assert.ok(html.includes('.cat,.nw{white-space:nowrap}')); assert.ok(html.includes('<span class="nw">5 行目</span>')); assert.doesNotMatch(html, /\.t-(finds|items|top|cond|sum)\{min-width/); });
+  t('幅 719px 以下では、表の行をカードにし、セルの前に列の名前を出す', () => assert.ok(html.includes('.t-finds td:nth-child(4)::before{content:"AI が読むときの問題"}')));
+  t('まとめに、点検した設計書の本数と、ファイル名ごとの指摘の件数を出す', () => { assert.ok(html.includes('<h3>点検した設計書(1 本)</h3>')); assert.ok(html.includes('<td>doc.md</td><td class="n">2</td>')); });
+  t('0 件の観点を押したときの案内の要素を持つ', () => assert.ok(html.includes('<p class="empty" id="empty" hidden></p>')));
   t('原文の欄に、切り出した文と「なし(書かれていない)」を置く', () => {
     assert.ok(html.includes('<td class="q" data-i="0">金額が大きいときは、部長も承認する。</td>'));
     assert.ok(html.includes('<td class="q" data-i="1">なし(書かれていない)</td>'));

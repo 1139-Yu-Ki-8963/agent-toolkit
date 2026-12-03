@@ -29,7 +29,7 @@ try {
   const variant = (name, from, to) => { const f = path.join(tmp, name); fs.writeFileSync(f, html.replace(from, to)); return f; };
 
   t('render-html.js が書いた HTML は、終了コード 0 で「問題なし:」', () => { const c = check(out); assert.strictEqual(c.status, 0, c.stdout); assert.match(c.stdout, /^問題なし: /); });
-  t('原文が元のファイルと違うと、問題とする', () => { const c = check(variant('q.html', '<td class="q" data-i="0">返却が大きく', '<td class="q" data-i="0">返却が少し')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /原文が、元のファイルの文と一致しない/); });
+  t('原文が元のファイルと違うと、問題とする', () => { const c = check(variant('q.html', '"quote":"返却が大きく', '"quote":"返却が少し')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /原文が、元のファイルの文と一致しない/); });
   t('まとめの件数が指摘の一覧と違うと、問題とする', () => { const c = check(variant('n.html', '<td class="n" data-c="曖昧">1</td>', '<td class="n" data-c="曖昧">2</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /まとめの「曖昧」/); });
   t('AI が読むときの問題が空だと、問題とする', () => { const c = check(variant('p.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0"></td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /AI が読むときの問題が空/); });
   t('AI が読むときの問題が 2 文の形でないと、問題とする', () => { const c = check(variant('p2.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0">日数が分からない。</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /2 文でない/); });

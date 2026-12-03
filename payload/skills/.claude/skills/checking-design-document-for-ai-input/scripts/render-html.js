@@ -102,23 +102,40 @@ const verdictOf = n => n ? '渡せない(指摘が ' + n + ' 件ある)' : '渡�
 const MARK_CLASS = { '○': 'ok', '△': 'part', '×': 'no', '判定できない': 'na' };
 const CAT_CLASS = { '不足': 'k1', '曖昧': 'k2', '矛盾': 'k3', '推測依存': 'k4' };
 
+// 画面に出す文では、対象の設計書と上流の設計書と要件のフルパスを、ファイル名に置き換える。ファイル名が同じ 2 つ以上のファイルは、フルパスのままにする
+function shortPaths(text, paths) {
+  const names = paths.map(p => path.basename(p));
+  return paths.map((p, i) => [p, names[i]]).filter(([, n]) => names.filter(m => m === n).length === 1).sort((a, b) => b[0].length - a[0].length).reduce((s, [p, n]) => s.split(p).join(n), String(text == null ? '' : text));
+}
+
+// 表の行から切り出した原文は、表の区切りの「|」を区切りの記号として出し、「`」は出さない
+function quoteHtml(q) {
+  const t = String(q == null ? '' : q).replace(/`/g, '');
+  if (!/^\|/.test(t)) return esc(t);
+  return t.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => esc(c.trim())).join('<span class="sep">｜</span>');
+}
+
 const table = (head, rows, cls) => '<div class="wrap"><table class="' + cls + '"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
 const tr = cells => '<tr>' + cells.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>';
 
 function renderPage(data, when) {
   const list = a => a.length ? a.join('、') : 'なし';
+  const allPaths = data.targets.concat(data.upstreams);
+  const disp = s => esc(shortPaths(s, allPaths)).replace(/([0-9０-９]+(?:[-〜～][0-9０-９]+)?\s*行目)/g, '<span class="nw">$1</span>');
   const cond = [['工程', data.stage], ['対象の設計書', list(data.targets)], ['上流の設計書と要件', list(data.upstreams)], ['点検した日時', when]];
   const counts = CATEGORIES.map(c => data.findings.filter(f => f.category === c).length);
   const sum = CATEGORIES.map((c, i) => '<tr><td>' + esc(c) + '</td><td class="n" data-c="' + esc(c) + '">' + counts[i] + '</td></tr>').concat('<tr class="total"><td>合計</td><td class="n" data-c="合計">' + data.findings.length + '</td></tr>');
-  const items = data.items.map(it => '<tr><td>' + esc(it.name) + '</td><td><span class="mark ' + (MARK_CLASS[it.mark] || 'na') + '">' + esc(it.mark) + '</span></td><td>' + esc(it.missing || 'なし') + '</td><td class="sub">' + esc(it.places || 'なし') + '</td></tr>');
-  const finds = data.findings.map((f, i) => '<tr class="f" tabindex="0" data-i="' + i + '" data-vp="' + esc(f.viewpoint) + '"><td class="sub">' + esc(f.place) + '</td><td class="q" data-i="' + i + '">' + esc(f.quote) + '</td><td class="c"><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td class="p" data-i="' + i + '">' + esc(f.problem) + '</td></tr>');
+  const items = data.items.map(it => '<tr><td>' + esc(it.name) + '</td><td><span class="mark ' + (MARK_CLASS[it.mark] || 'na') + '">' + esc(it.mark) + '</span></td><td>' + esc(it.missing || 'なし') + '</td><td class="sub">' + disp(it.places || 'なし') + '</td></tr>');
+  const finds = data.findings.map((f, i) => '<tr class="f" tabindex="0" data-i="' + i + '" data-vp="' + esc(f.viewpoint) + '"><td class="sub">' + disp(f.place) + '</td><td class="q" data-i="' + i + '">' + quoteHtml(f.quote) + '</td><td class="c"><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td class="p" data-i="' + i + '">' + disp(f.problem) + '</td></tr>');
   if (!finds.length) finds.push('<tr><td colspan="4">AI が推測せずに実装とテストまで進められない箇所は、見つかりませんでした。</td></tr>');
   const notJudged = name => name === '追跡可能性' && !data.upstreams.length;
   const vps = VIEWPOINTS.map(([c, v]) => { const n = data.findings.filter(f => f.viewpoint === v).length; return '<button type="button" class="vp" data-vp="' + esc(v) + '" data-label="' + esc(c + '(' + v + ')') + '" data-count="' + (notJudged(v) ? '判定できない' : n + ' 件') + '"><span>' + esc(c + '(' + v + ')') + '</span><span class="cnt' + (n > 0 ? ' hit' : '') + '">' + (notJudged(v) ? '判定できない' : n + ' 件') + '</span></button>'; });
-  const tops = topOf(data.findings).map((i, r) => { const f = data.findings[i]; return '<tr class="top" tabindex="0" data-i="' + i + '"><td class="r">' + (r + 1) + '</td><td class="sub">' + esc(f.place) + '</td><td><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td>' + esc(f.problem) + '</td></tr>'; });
+  const tops = topOf(data.findings).map((i, r) => { const f = data.findings[i]; return '<tr class="top" tabindex="0" data-i="' + i + '"><td class="r">' + (r + 1) + '</td><td class="sub">' + disp(f.place) + '</td><td><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td>' + disp(f.problem) + '</td></tr>'; });
   if (!tops.length) tops.push('<tr><td colspan="4">なし</td></tr>');
   const rest = Math.max(0, data.findings.length - TOP_N);
+  const files = data.targets.map(t => '<tr><td>' + disp(t) + '</td><td class="n">' + data.findings.filter(f => f.file === t).length + '</td></tr>');
   const summary = '<p class="verdict" data-ok="' + (data.findings.length ? 'no' : 'yes') + '">このまま AI に渡せるか: <strong id="verdict">' + esc(verdictOf(data.findings.length)) + '</strong>' + (data.upstreams.length ? '' : '(上流の設計書と要件がないので、設計書の間の矛盾と追跡可能性は判定できない)') + '</p>'
+    + '<h3>点検した設計書(' + data.targets.length + ' 本)</h3>' + table(['ファイル名', '指摘の件数'], files, 't-files')
     + '<h3>渡す前に決めること(重い順の上から ' + TOP_N + ' 件)</h3>' + table(['順位', '場所', '分類', 'AI が読むときの問題'], tops, 't-top click') + (rest ? '<p class="sub">ほかに ' + rest + ' 件あります。すべての指摘は「3. 指摘の一覧」にあります。</p>' : '') + '<h3>分類ごとの件数</h3>' + table(['分類', '件数'], sum, 't-sum');
   const views = [
     ['sum', '1. まとめ', summary],
@@ -129,10 +146,15 @@ function renderPage(data, when) {
   const json = JSON.stringify({ stage: data.stage, targets: data.targets, upstreams: data.upstreams, checked: data.checked, items: data.items.map(it => ({ name: it.name, places: it.places || 'なし' })), total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place, category: f.category, label: f.category + '(' + f.viewpoint + ')' })) }).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="layout"><nav aria-label="画面">'
     + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>' + (id === 'finds' ? '<div class="vps">' + vps.join('') + '</div>' : '')).join('') + '</nav><main>'
-    + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + '</section>').join('')
+    + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + (id === 'finds' ? '<p class="empty" id="empty" hidden></p>' : '') + '</section>').join('')
     + '</main></div>\n<dialog id="dlg" aria-label="指摘の詳細"><div class="dh"><div><div class="sub" id="dlg-place"></div><div class="dl" id="dlg-label"></div></div><form method="dialog"><button class="close">閉じる</button></form></div><div class="blk"><div class="bt">AI が推測すること</div><div id="dlg-g"></div></div><div class="blk"><div class="bt fixc">直し方の案</div><div id="dlg-f"></div></div></dialog>\n'
     + '<script id="data" type="application/json">' + json + '</script>\n<script>' + CLIENT + '</script></body></html>\n';
 }
+
+// 幅 719px 以下では、表の 1 行を 1 枚のカードにし、セルの前に列の名前を出す。横に動かさずに、すべての列を読めるようにするため
+const CARD_LABELS = { 't-files': ['ファイル名', '指摘の件数'], 't-top': ['順位', '場所', '分類', 'AI が読むときの問題'], 't-sum': ['分類', '件数'], 't-items': ['項目', '有無', '足りない要素', '書かれている箇所'], 't-finds': ['場所', '原文', '分類', 'AI が読むときの問題'], 't-cond': ['項目', '値'] };
+const CARD_STYLE = '@media (max-width:719px){table,thead,tbody,tr,td{display:block;width:100%}.wrap{overflow:visible}thead{display:none}tr{border:1px solid #E1E3E7;border-radius:10px;margin:0 0 12px;padding:8px 12px}td{border:0;padding:4px 0;text-align:left!important}td::before{display:block;font-size:12px;font-weight:700;color:#3D434D}td[colspan]::before{content:none}'
+  + Object.entries(CARD_LABELS).map(([c, labels]) => labels.map((l, i) => '.' + c + ' td:nth-child(' + (i + 1) + ')::before{content:"' + l + '"}').join('')).join('') + '}';
 
 const STYLE = '*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#17191C;font:15px/1.7 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif}'
   + '.layout{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:24px;max-width:1360px;margin:0 auto;padding:24px}'
@@ -145,24 +167,26 @@ const STYLE = '*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#1
   + 'main{min-width:0;background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:28px}h2{margin:0 0 16px;font-size:20px;line-height:1.5;overflow-wrap:anywhere}'
   + '.wrap{overflow-x:auto}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}th{background:#F4F5F7;font-size:13px;font-weight:700;color:#3D434D;text-align:left;padding:10px 14px;border-top:1px solid #D5D8DD;border-bottom:1px solid #D5D8DD}'
   + 'td{padding:12px 14px;border-bottom:1px solid #E8EAED;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}td.sub,.sub{font-size:13px;color:#3D434D}'
-  + '.t-cond{min-width:480px}.t-cond th:first-child{width:220px}.t-sum{min-width:360px;max-width:560px}.t-sum th:last-child,.t-sum td.n{width:120px;text-align:right}.t-sum tr.total td{font-weight:700;background:#F9F9F7}'
-  + '.t-items{min-width:860px}.t-items th:nth-child(1){width:140px}.t-items th:nth-child(2){width:120px}'
-  + '.t-finds{min-width:900px}.t-finds th:nth-child(1){width:210px}.t-finds th:nth-child(3){width:160px}.click tr.f,.click tr.top{cursor:pointer}.click tr.f:hover,.click tr.f:focus,.click tr.top:hover,.click tr.top:focus{background:#F2F5FB;outline:none}'
-  + '.verdict{margin:0 0 20px;padding:14px 18px;border-radius:10px;font-size:16px;background:#F7DDE3;color:#8E1F3A}.verdict[data-ok="yes"]{background:#E3F3EA;color:#155C39}h3{margin:20px 0 10px;font-size:16px}.t-top{min-width:760px}.t-top th:nth-child(1){width:64px}.t-top th:nth-child(2){width:210px}.t-top th:nth-child(3){width:160px}'
+  + '.t-cond th:first-child{width:220px}.t-sum,.t-files{max-width:560px}.t-files th:last-child,.t-files td.n{width:120px;text-align:right}.t-sum{max-width:560px}.t-sum th:last-child,.t-sum td.n{width:120px;text-align:right}.t-sum tr.total td{font-weight:700;background:#F9F9F7}'
+  + '.t-items th:nth-child(1){width:140px}.t-items th:nth-child(2){width:120px}'
+  + '.t-finds th:nth-child(1){width:190px}.t-finds th:nth-child(3){width:210px}.click tr.f,.click tr.top{cursor:pointer}.click tr.f:hover,.click tr.f:focus,.click tr.top:hover,.click tr.top:focus{background:#F2F5FB;outline:none}'
+  + '.verdict{margin:0 0 20px;padding:14px 18px;border-radius:10px;font-size:16px;background:#F7DDE3;color:#8E1F3A}.verdict[data-ok="yes"]{background:#E3F3EA;color:#155C39}h3{margin:20px 0 10px;font-size:16px}.t-top th:nth-child(1){width:64px}.t-top th:nth-child(2){width:190px}.t-top th:nth-child(3){width:210px}'
+  + '.cat,.nw{white-space:nowrap}.sep{color:#8A919C;margin:0 6px}.empty{margin:8px 0 0;padding:14px 16px;border-radius:10px;background:#F4F5F7;color:#3D434D}'
   + '.mark,.cat{display:inline-block;padding:2px 10px;border-radius:6px;font-size:13px;font-weight:700}.mark.ok{background:#E3F3EA;color:#155C39}.mark.part{background:#FFF1DE;color:#7A3E00}.mark.no{background:#F7DDE3;color:#8E1F3A}.mark.na{background:#ECEEF1;color:#3D434D}'
   + '.cat{border-radius:999px;font-size:12px}.k1{background:#FCEBD9;color:#7A3300}.k2{background:#DDE8FB;color:#1C4593}.k3{background:#F7DDE3;color:#8E1F3A}.k4{background:#E7E2F7;color:#4B2F8F}'
   + 'dialog{width:min(720px,calc(100vw - 32px));max-width:calc(100vw - 32px);border:0;border-radius:14px;padding:28px;box-shadow:0 12px 40px rgba(23,25,28,.25);overflow-wrap:anywhere}dialog::backdrop{background:rgba(23,25,28,.45)}'
   + '.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.dh>div{min-width:0}.dl{font-size:16px;font-weight:700}.close{font:inherit;min-width:88px;min-height:44px;padding:8px 16px;border:1px solid #C9CDD3;border-radius:8px;background:#fff;cursor:pointer}'
   + '.blk{margin-top:18px;padding-top:14px;border-top:1px solid #E1E3E7}.bt{font-size:13px;font-weight:700;color:#3D434D;margin-bottom:6px}.bt.fixc{color:#1F3A8A}'
-  + '@media (max-width:719px){.layout{grid-template-columns:minmax(0,1fr);padding:16px}main{padding:16px}}';
+  + '@media (max-width:719px){.layout{grid-template-columns:minmax(0,1fr);padding:16px}main{padding:16px}}'
+  + CARD_STYLE;
 
 const CLIENT = "var D=JSON.parse(document.getElementById('data').textContent);var H=document.querySelector('#finds h2');var H0=H.textContent;"
-  + "function show(id,vp){document.querySelectorAll('button.scr').forEach(function(b){if(b.dataset.v===id&&!vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('button.vp').forEach(function(b){if(vp&&b.dataset.vp===vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('main section').forEach(function(s){s.hidden=s.id!==id});document.querySelectorAll('tr.f').forEach(function(r){r.hidden=!!vp&&r.dataset.vp!==vp});var b=vp&&document.querySelector('button.vp[data-vp=\"'+vp+'\"]');H.textContent=b?H0+'('+b.dataset.label+' '+b.dataset.count+')':H0}"
+  + "function show(id,vp){document.querySelectorAll('button.scr').forEach(function(b){if(b.dataset.v===id&&!vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('button.vp').forEach(function(b){if(vp&&b.dataset.vp===vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('main section').forEach(function(s){s.hidden=s.id!==id});document.querySelectorAll('tr.f').forEach(function(r){r.hidden=!!vp&&r.dataset.vp!==vp});var b=vp&&document.querySelector('button.vp[data-vp=\"'+vp+'\"]');H.textContent=b?H0+'('+b.dataset.label+' '+b.dataset.count+')':H0;var E=document.getElementById('empty'),W=document.querySelector('#finds .wrap'),n=document.querySelectorAll('tr.f:not([hidden])').length;E.hidden=!vp||n>0;W.hidden=!!vp&&n===0;E.textContent=b&&b.dataset.count==='判定できない'?'この観点は、上流の設計書と要件がないので、判定できません。':'この観点の指摘は 0 件です。'}"
   + "document.querySelectorAll('button.scr').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.v,'')})});document.querySelectorAll('button.vp').forEach(function(b){b.addEventListener('click',function(){show('finds',b.dataset.vp)})});"
   + "function op(i){var f=D.findings[i];document.getElementById('dlg-place').textContent=f.place;document.getElementById('dlg-label').textContent=f.label;document.getElementById('dlg-g').textContent=f.guess;document.getElementById('dlg-f').textContent=f.fix;document.getElementById('dlg').showModal()}"
   + "document.querySelectorAll('tr.f,tr.top').forEach(function(r){r.addEventListener('click',function(){op(r.dataset.i)});r.addEventListener('keydown',function(e){if(e.key==='Enter')op(r.dataset.i)})});";
 
-module.exports = { extractQuote, splitSentences, statementLines, parseLines, topOf, verdictOf };
+module.exports = { extractQuote, splitSentences, statementLines, parseLines, topOf, verdictOf, shortPaths, quoteHtml };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

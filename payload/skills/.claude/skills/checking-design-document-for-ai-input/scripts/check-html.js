@@ -55,7 +55,7 @@ function check(html) {
   const m = html.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/);
   if (!m) return ['HTML が、点検の結果のデータ(script id="data")を持たない'];
   const data = JSON.parse(m[1]);
-  const cells = cls => Object.fromEntries([...html.matchAll(new RegExp('<td class="' + cls + '" data-i="(\\d+)">([\\s\\S]*?)</td>', 'g'))].map(x => [x[1], unesc(x[2])]));
+  const cells = cls => Object.fromEntries([...html.matchAll(new RegExp('<td class="' + cls + '" data-i="(\\d+)">([\\s\\S]*?)</td>', 'g'))].map(x => [x[1], unesc(x[2].replace(/<[^>]*>/g, ''))]));
   const quotes = cells('q');
   const texts = cells('p');
   const docs = {};
@@ -70,13 +70,14 @@ function check(html) {
       want = docs[f.file] == null ? null : extractQuote(docs[f.file], f.line, f.endLine, f.sentence);
       if (want == null) problems.push(n + ': ' + f.file + ' の ' + f.line + ' 行目を読めない');
     }
-    if (want != null && quotes[i] !== want) problems.push(n + ': 原文が、元のファイルの文と一致しない(HTML「' + quotes[i] + '」、元「' + want + '」)');
+    if (!(String(i) in quotes)) problems.push(n + ': 指摘の一覧に、原文の欄がない');
+    if (want != null && f.quote !== want) problems.push(n + ': 原文が、元のファイルの文と一致しない(HTML「' + f.quote + '」、元「' + want + '」)');
     const p = (texts[i] || '').trim();
     const sentences = splitSentences(p).filter(x => /。$/.test(x));
     if (!p) problems.push(n + ': AI が読むときの問題が空');
     else if (sentences.length !== 2 || !/^そのため、/.test(sentences[1]) || !/が ?1 ?通りに決まらない。$/.test(sentences[1])) problems.push(n + ': AI が読むときの問題が、2 文目を「そのため、〜が 1 通りに決まらない。」とした 2 文でない');
-    [['場所', f.place], ['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => bareLineRefs(text, paths).forEach(w => problems.push(n + ' の「' + name + '」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
-    [['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => symbolRefs(text, docSymbols, paths).forEach(w => problems.push(n + ' の「' + name + '」に、記号で場所を指す参照がある(「' + w + '」)')));
+    [['場所', f.place], ['AI が読むときの問題', f.problem], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => bareLineRefs(text, paths).forEach(w => problems.push(n + ' の「' + name + '」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
+    [['AI が読むときの問題', f.problem], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => symbolRefs(text, docSymbols, paths).forEach(w => problems.push(n + ' の「' + name + '」に、記号で場所を指す参照がある(「' + w + '」)')));
   });
   (data.items || []).forEach(it => bareLineRefs(it.places, paths).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
   (data.items || []).forEach(it => symbolRefs(it.places, docSymbols, paths).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、記号で場所を指す参照がある(「' + w + '」)')));
