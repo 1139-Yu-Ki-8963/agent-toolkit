@@ -3,7 +3,8 @@
 // ゼロ依存。node:fs/path/os/process のみ使用。
 // 使い方: node scripts/sync-payload.mjs [--list|--check|--check-artifacts|--apply] [--only <dst-prefix>]
 //   --only <dst-prefix>: dst が指定 prefix で始まる mapping だけを対象に絞り込む
-//   （例: --only payload/skills）
+//   （例: --only payload/skills）。mirror の dst より深い prefix(例: 1 つのスキルのフォルダ
+//   payload/skills/.claude/skills/<スキルの名前>)を渡すと、その mirror をそのフォルダの下だけに絞る
 
 import fs from "node:fs";
 import path from "node:path";
@@ -54,7 +55,18 @@ function loadManifest() {
   const json = JSON.parse(text);
   let mappings = json.mappings;
   if (onlyPrefix !== null) {
-    mappings = mappings.filter((m) => m.dst.startsWith(onlyPrefix));
+    const only = onlyPrefix.replace(/\/+$/, "");
+    mappings = mappings.flatMap((m) => {
+      if (m.dst.startsWith(only)) return [m];
+      // 1 つのスキルのフォルダのように、mirror の dst より深い prefix は、その mirror をそのフォルダの下だけに絞る。
+      // 直したスキルだけを、ほかのスキルの乖離を写さずに公開できるようにするため。
+      const dst = m.dst.replace(/\/+$/, "");
+      if (m.mode === "mirror" && only.startsWith(dst + "/")) {
+        const sub = only.slice(dst.length + 1);
+        return [{ ...m, src: path.join(m.src, sub), dst: only }];
+      }
+      return [];
+    });
     if (mappings.length === 0) {
       console.error(`--only ${onlyPrefix} に一致する mapping がありません`);
     }

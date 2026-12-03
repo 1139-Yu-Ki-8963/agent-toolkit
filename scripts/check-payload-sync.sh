@@ -31,7 +31,10 @@ command -v node >/dev/null 2>&1 || exit 0
 # 検査スコープの決定: staged の payload/<name> prefix ごとに --only 検査。
 # staged に payload/ 配下がなければ空 prefix 1 件（= 全 mapping 検査）とする。
 staged=$(git -C "$cwd" diff --cached --name-only 2>/dev/null || true)
-prefixes=$(printf '%s\n' "$staged" | grep '^payload/' | awk -F/ '{ print $1"/"$2 }' | sort -u || true)
+# スキルのフォルダ(.claude/skills/<スキルの名前>)の下のファイルは、そのスキルのフォルダを prefix にし、
+# 直したスキルだけを公開するコミットを、ほかのスキルの乖離で止めない。payload/ の直下のファイル(スキルの一覧)は prefix にしない。
+payload_staged=$(printf '%s\n' "$staged" | grep '^payload/' || true)
+prefixes=$(printf '%s\n' "$payload_staged" | awk -F/ 'NF > 2 { for (i = 1; i < NF - 1; i++) if ($i == ".claude" && $(i + 1) == "skills") { p = $1; for (j = 2; j <= i + 2; j++) p = p "/" $j; print p; next } print $1 "/" $2 }' | sort -u || true)
 
 run_check() {
   # $1: --only に渡す prefix（空なら全体検査）
@@ -53,13 +56,24 @@ run_check() {
   return 0
 }
 
+# スキルの一覧をコミットに入れるときは、一覧がスキルの今の中身から作り直したものと同じかを確かめる
+if printf '%s\n' "$payload_staged" | grep -qx 'payload/スキルの一覧.html'; then
+  if ! catalog_output=$(cd "$cwd" && node scripts/build-skill-catalog.mjs --check 2>&1); then
+    {
+      echo "[PAYLOAD-SYNC-BLOCK] payload/スキルの一覧.html が、今のスキルから作った一覧と違います。node scripts/build-skill-catalog.mjs で作り直してから commit してください。"
+      echo "$catalog_output"
+    } >&2
+    exit 2
+  fi
+fi
+
 if [ -n "$prefixes" ]; then
   while IFS= read -r p; do
     [ -n "$p" ] && run_check "$p"
   done <<EOF
 $prefixes
 EOF
-else
+elif [ -z "$payload_staged" ]; then
   run_check ""
 fi
 
