@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+// check-html.js のテスト。正しい HTML を通し、原文の食い違い、件数の食い違い、空か形の違う問題の欄、外の URL を見つけることを確かめる。
+// 使い方: node check-html.test.js(終了コード 0 はすべて合格、1 は不合格あり)
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const RENDER = path.join(__dirname, '..', 'render-html.js');
+const CHECK = path.join(__dirname, '..', 'check-html.js');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'check-html-test-'));
+let failed = 0;
+function t(name, fn) {
+  try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); }
+}
+const check = file => spawnSync(process.execPath, [CHECK, file], { cwd: tmp, encoding: 'utf8' });
+
+try {
+  fs.writeFileSync(path.join(tmp, 'doc.md'), ['# 架空の設計書', '', '## 3. 処理', '返却が大きく遅れたときは、次の貸出を止める。'].join('\n'));
+  const PROBLEM = '「大きく遅れた」が 1 通りに読めない(7 日以上か、14 日以上か)。そのため、次の貸出を止める分かれ目の実装と、境目の日数のテストの期待結果が 1 通りに決まらない。';
+  const data = { stage: '基本設計', targets: ['doc.md'], upstreams: ['req.md'], items: [{ name: '機能', mark: '○', missing: 'なし', places: 'doc.md の「3. 処理」の 4 行目' }],
+    findings: [{ file: 'doc.md', heading: '3. 処理', line: 4, sentence: 1, category: '曖昧', viewpoint: '境界値', problem: PROBLEM, guess: '日数を AI が決める。', fix: '日数を書く。' }] };
+  fs.writeFileSync(path.join(tmp, 'r.json'), JSON.stringify(data));
+  const r = spawnSync(process.execPath, [RENDER, 'r.json', '.'], { cwd: tmp, encoding: 'utf8' });
+  const out = path.join(tmp, r.stdout.match(/^書いた: (.+?\.html)/)[1]);
+  const html = fs.readFileSync(out, 'utf8');
+  const variant = (name, from, to) => { const f = path.join(tmp, name); fs.writeFileSync(f, html.replace(from, to)); return f; };
+
+  t('render-html.js が書いた HTML は、終了コード 0 で「問題なし:」', () => { const c = check(out); assert.strictEqual(c.status, 0, c.stdout); assert.match(c.stdout, /^問題なし: /); });
+  t('原文が元のファイルと違うと、問題とする', () => { const c = check(variant('q.html', '<td class="q" data-i="0">返却が大きく', '<td class="q" data-i="0">返却が少し')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /原文が、元のファイルの文と一致しない/); });
+  t('まとめの件数が指摘の一覧と違うと、問題とする', () => { const c = check(variant('n.html', '<td class="n" data-c="曖昧">1</td>', '<td class="n" data-c="曖昧">2</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /まとめの「曖昧」/); });
+  t('AI が読むときの問題が空だと、問題とする', () => { const c = check(variant('p.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0"></td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /AI が読むときの問題が空/); });
+  t('AI が読むときの問題が 2 文の形でないと、問題とする', () => { const c = check(variant('p2.html', '<td class="p" data-i="0">' + PROBLEM + '</td>', '<td class="p" data-i="0">日数が分からない。</td>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /2 文でない/); });
+  t('外の URL を読むと、問題とする', () => { const c = check(variant('u.html', '</head>', '<script src="https://example.com/a.js"></script></head>')); assert.strictEqual(c.status, 1); assert.match(c.stdout, /外のファイルか URL/); });
+  t('引数がないときは、終了コード 2', () => assert.strictEqual(spawnSync(process.execPath, [CHECK], { encoding: 'utf8' }).status, 2));
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

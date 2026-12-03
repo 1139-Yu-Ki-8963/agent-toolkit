@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// render-html.js のテスト。原文の切り出し、4 つの画面、ファイルの名前、形が違う JSON での失敗を確かめる。
+// 使い方: node render-html.test.js(終了コード 0 はすべて合格、1 は不合格あり)
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { extractQuote } = require('../render-html.js');
+
+const SCRIPT = path.join(__dirname, '..', 'render-html.js');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'render-html-test-'));
+let failed = 0;
+function t(name, fn) {
+  try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); }
+}
+const run = (json, cwd) => spawnSync(process.execPath, [SCRIPT, json, 'out'], { cwd, encoding: 'utf8' });
+
+const DOC = ['# 架空の設計書', '', '## 3. 処理', '- 社員が申請する。上長が承認する。', '金額が大きいときは、', '部長も承認する。', '| No. | 区画 | 年度 |', '|---|---|---|', '| 1 | 東 | 申請の年度とする。 |'].join('\n');
+fs.writeFileSync(path.join(tmp, 'doc.md'), DOC); fs.mkdirSync(path.join(tmp, 'out'));
+
+try {
+  t('箇条書きの記号を除き、2 つ目の文を切り出す', () => assert.strictEqual(extractQuote(DOC, 4, null, 2), '上長が承認する。'));
+  t('2 行にわたる文を、改行を除いてつなぐ', () => assert.strictEqual(extractQuote(DOC, 5, 6, 1), '金額が大きいときは、部長も承認する。'));
+  t('表の行は、行の全体を切り出す', () => assert.strictEqual(extractQuote(DOC, 9, null, 1), '| 1 | 東 | 申請の年度とする。 |'));
+  t('ない行と、ない文は、null を返す', () => { assert.strictEqual(extractQuote(DOC, 99, null, 1), null); assert.strictEqual(extractQuote(DOC, 4, null, 3), null); });
+
+  const data = {
+    stage: '基本設計', targets: ['doc.md'], upstreams: [],
+    items: [{ name: '機能', mark: '△', missing: '画面の操作', places: 'doc.md の「3. 処理」の 4 行目' }],
+    findings: [
+      { file: 'doc.md', heading: '3. 処理', line: 5, endLine: 6, sentence: 1, otherLines: [], category: '曖昧', viewpoint: '境界値', problem: '「大きい」が 1 通りに読めない(10 万円以上か、より多いか)。そのため、承認の分かれ目の実装と、境目の金額のテストの期待結果が 1 通りに決まらない。', guess: '金額の境目を AI が決める。', fix: '金額と「以上」かを書く。' },
+      { file: 'doc.md', heading: '設計書の全体', line: null, category: '不足', viewpoint: '条件の網羅性', problem: '異常とする条件がどこにも書かれていない。そのため、異常のときの処理の実装と、異常のテストの期待結果が 1 通りに決まらない。', guess: '異常の条件を AI が決める。', fix: '章「例外・異常系」を足す。' },
+    ],
+  };
+  fs.writeFileSync(path.join(tmp, 'r.json'), JSON.stringify(data));
+  const r = run('r.json', tmp);
+  t('終了コード 0 で、出力先のフォルダに、日時を付けた名前の HTML を書く', () => {
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^書いた: out[\/\\]AIへの入力の点検の結果-\d{8}-\d{6}\.html\(指摘 2 件\)/);
+  });
+  const out = fs.readdirSync(path.join(tmp, 'out')).find(f => /\.html$/.test(f));
+  const html = out ? fs.readFileSync(path.join(tmp, 'out', out), 'utf8') : '';
+  t('4 つの画面の題を持つ', () => ['1. 点検の条件', '2. まとめ', '3. 工程の項目の有無', '4. 指摘の一覧'].forEach(s => assert.ok(html.includes('<h2>' + s + '</h2>'), s)));
+  t('原文の欄に、切り出した文と「なし(書かれていない)」を置く', () => {
+    assert.ok(html.includes('<td class="q" data-i="0">金額が大きいときは、部長も承認する。</td>'));
+    assert.ok(html.includes('<td class="q" data-i="1">なし(書かれていない)</td>'));
+  });
+  t('上流がないときは、判定できない観点の行を持つ', () => assert.ok(html.includes('矛盾(設計書の間)、追跡可能性')));
+  t('まとめの件数と合計を持つ', () => { assert.ok(html.includes('<td class="n" data-c="曖昧">1</td>')); assert.ok(html.includes('<td class="n" data-c="合計">2</td>')); });
+
+  fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify(Object.assign({}, data, { findings: [Object.assign({}, data.findings[0], { line: 99, endLine: null })] })));
+  t('原文を切り出せないときは、終了コード 2 で「失敗:」を出す', () => { const b = run('bad.json', tmp); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^失敗: /); });
+  t('引数がないときは、終了コード 2', () => assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2));
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);
