@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 点検の結果の JSON 1 本から、出力先のフォルダに、4 つの画面を持つ 1 ファイルの HTML を書く。原文は、元の設計書から切り出す。
+// 点検の結果の JSON 1 本から、出力先のフォルダに、まとめ、工程の項目の有無、指摘の一覧、点検の条件の 4 つの画面を持つ 1 ファイルの HTML を書く。原文は、元の設計書から切り出す。
 // 使い方: node render-html.js <点検の結果の JSON のパス> <出力先のフォルダ>
 // 終了コード: 0 は正常(書けた)、2 は呼び出しの誤り(引数の数の誤りと、渡した JSON か設計書を読めないか形が違うか HTML を書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
@@ -64,7 +64,7 @@ function extractQuote(text, line, endLine, sentence) {
 
 function placeOf(f) {
   if (f.line == null) return f.file + (f.heading === '設計書の全体' ? ' の設計書の全体' : ' の「' + f.heading + '」');
-  const more = (f.otherLines || []).map(n => n + ' 行目').join('、');
+  const more = (f.otherLines || []).map(n => f.file + ' の ' + n + ' 行目').join('、');
   return f.file + ' の「' + f.heading + '」の ' + f.line + ' 行目' + (more ? '(同じ文: ' + more + ')' : '');
 }
 
@@ -95,6 +95,10 @@ function stamp(d) {
 }
 
 const VIEWPOINTS = [['不足', '完全性'], ['不足', '条件の網羅性'], ['不足', 'データ定義'], ['不足', 'エラー仕様'], ['不足', '状態遷移'], ['不足', '処理順序'], ['不足', '追跡可能性'], ['曖昧', '一意性'], ['曖昧', '具体性'], ['曖昧', '条件と結果の対応'], ['曖昧', '境界値'], ['曖昧', '参照先'], ['曖昧', '用語統一'], ['矛盾', '整合性'], ['推測依存', '前提・制約'], ['推測依存', '知識依存性'], ['推測依存', '実装決定性'], ['推測依存', 'テスト決定性']];
+const WEIGHT = ['矛盾', '不足', '曖昧', '推測依存'];
+const TOP_N = 5;
+const topOf = findings => findings.map((f, i) => i).sort((a, b) => (WEIGHT.indexOf(findings[a].category) - WEIGHT.indexOf(findings[b].category)) || a - b).slice(0, TOP_N);
+const verdictOf = n => n ? '渡せない(指摘が ' + n + ' 件ある)' : '渡せる';
 const MARK_CLASS = { '○': 'ok', '△': 'part', '×': 'no', '判定できない': 'na' };
 const CAT_CLASS = { '不足': 'k1', '曖昧': 'k2', '矛盾': 'k3', '推測依存': 'k4' };
 
@@ -111,15 +115,20 @@ function renderPage(data, when) {
   if (!finds.length) finds.push('<tr><td colspan="4">AI が推測せずに実装とテストまで進められない箇所は、見つかりませんでした。</td></tr>');
   const notJudged = name => name === '追跡可能性' && !data.upstreams.length;
   const vps = VIEWPOINTS.map(([c, v]) => { const n = data.findings.filter(f => f.viewpoint === v).length; return '<button type="button" class="vp" data-vp="' + esc(v) + '" data-label="' + esc(c + '(' + v + ')') + '" data-count="' + (notJudged(v) ? '判定できない' : n + ' 件') + '"><span>' + esc(c + '(' + v + ')') + '</span><span class="cnt' + (n > 0 ? ' hit' : '') + '">' + (notJudged(v) ? '判定できない' : n + ' 件') + '</span></button>'; });
+  const tops = topOf(data.findings).map((i, r) => { const f = data.findings[i]; return '<tr class="top" tabindex="0" data-i="' + i + '"><td class="r">' + (r + 1) + '</td><td class="sub">' + esc(f.place) + '</td><td><span class="cat ' + (CAT_CLASS[f.category] || '') + '">' + esc(f.category + '(' + f.viewpoint + ')') + '</span></td><td>' + esc(f.problem) + '</td></tr>'; });
+  if (!tops.length) tops.push('<tr><td colspan="4">なし</td></tr>');
+  const rest = Math.max(0, data.findings.length - TOP_N);
+  const summary = '<p class="verdict" data-ok="' + (data.findings.length ? 'no' : 'yes') + '">このまま AI に渡せるか: <strong id="verdict">' + esc(verdictOf(data.findings.length)) + '</strong>' + (data.upstreams.length ? '' : '(上流の設計書と要件がないので、設計書の間の矛盾と追跡可能性は判定できない)') + '</p>'
+    + '<h3>渡す前に決めること(重い順の上から ' + TOP_N + ' 件)</h3>' + table(['順位', '場所', '分類', 'AI が読むときの問題'], tops, 't-top click') + (rest ? '<p class="sub">ほかに ' + rest + ' 件あります。すべての指摘は「3. 指摘の一覧」にあります。</p>' : '') + '<h3>分類ごとの件数</h3>' + table(['分類', '件数'], sum, 't-sum');
   const views = [
-    ['cond', '1. 点検の条件', table(['項目', '値'], cond.map(tr), 't-cond')],
-    ['sum', '2. まとめ', table(['分類', '件数'], sum, 't-sum')],
-    ['items', '3. 工程の項目の有無', table(['項目', '有無', '足りない要素', '書かれている箇所'], items, 't-items')],
-    ['finds', '4. 指摘の一覧', table(['場所', '原文', '分類', 'AI が読むときの問題'], finds, 't-finds click')],
+    ['sum', '1. まとめ', summary],
+    ['items', '2. 工程の項目の有無', table(['項目', '有無', '足りない要素', '書かれている箇所'], items, 't-items')],
+    ['finds', '3. 指摘の一覧', table(['場所', '原文', '分類', 'AI が読むときの問題'], finds, 't-finds click')],
+    ['cond', '4. 点検の条件', table(['項目', '値'], cond.map(tr), 't-cond')],
   ];
-  const json = JSON.stringify({ stage: data.stage, targets: data.targets, checked: data.checked, total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place, label: f.category + '(' + f.viewpoint + ')' })) }).replace(/</g, '\\u003c');
+  const json = JSON.stringify({ stage: data.stage, targets: data.targets, upstreams: data.upstreams, checked: data.checked, items: data.items.map(it => ({ name: it.name, places: it.places || 'なし' })), total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place, category: f.category, label: f.category + '(' + f.viewpoint + ')' })) }).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="layout"><nav aria-label="画面">'
-    + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>').join('') + '<div class="vps">' + vps.join('') + '</div></nav><main>'
+    + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>' + (id === 'finds' ? '<div class="vps">' + vps.join('') + '</div>' : '')).join('') + '</nav><main>'
     + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + '</section>').join('')
     + '</main></div>\n<dialog id="dlg" aria-label="指摘の詳細"><div class="dh"><div><div class="sub" id="dlg-place"></div><div class="dl" id="dlg-label"></div></div><form method="dialog"><button class="close">閉じる</button></form></div><div class="blk"><div class="bt">AI が推測すること</div><div id="dlg-g"></div></div><div class="blk"><div class="bt fixc">直し方の案</div><div id="dlg-f"></div></div></dialog>\n'
     + '<script id="data" type="application/json">' + json + '</script>\n<script>' + CLIENT + '</script></body></html>\n';
@@ -138,7 +147,8 @@ const STYLE = '*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#1
   + 'td{padding:12px 14px;border-bottom:1px solid #E8EAED;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}td.sub,.sub{font-size:13px;color:#3D434D}'
   + '.t-cond{min-width:480px}.t-cond th:first-child{width:220px}.t-sum{min-width:360px;max-width:560px}.t-sum th:last-child,.t-sum td.n{width:120px;text-align:right}.t-sum tr.total td{font-weight:700;background:#F9F9F7}'
   + '.t-items{min-width:860px}.t-items th:nth-child(1){width:140px}.t-items th:nth-child(2){width:120px}'
-  + '.t-finds{min-width:900px}.t-finds th:nth-child(1){width:210px}.t-finds th:nth-child(3){width:160px}.click tr.f{cursor:pointer}.click tr.f:hover,.click tr.f:focus{background:#F2F5FB;outline:none}'
+  + '.t-finds{min-width:900px}.t-finds th:nth-child(1){width:210px}.t-finds th:nth-child(3){width:160px}.click tr.f,.click tr.top{cursor:pointer}.click tr.f:hover,.click tr.f:focus,.click tr.top:hover,.click tr.top:focus{background:#F2F5FB;outline:none}'
+  + '.verdict{margin:0 0 20px;padding:14px 18px;border-radius:10px;font-size:16px;background:#F7DDE3;color:#8E1F3A}.verdict[data-ok="yes"]{background:#E3F3EA;color:#155C39}h3{margin:20px 0 10px;font-size:16px}.t-top{min-width:760px}.t-top th:nth-child(1){width:64px}.t-top th:nth-child(2){width:210px}.t-top th:nth-child(3){width:160px}'
   + '.mark,.cat{display:inline-block;padding:2px 10px;border-radius:6px;font-size:13px;font-weight:700}.mark.ok{background:#E3F3EA;color:#155C39}.mark.part{background:#FFF1DE;color:#7A3E00}.mark.no{background:#F7DDE3;color:#8E1F3A}.mark.na{background:#ECEEF1;color:#3D434D}'
   + '.cat{border-radius:999px;font-size:12px}.k1{background:#FCEBD9;color:#7A3300}.k2{background:#DDE8FB;color:#1C4593}.k3{background:#F7DDE3;color:#8E1F3A}.k4{background:#E7E2F7;color:#4B2F8F}'
   + 'dialog{width:min(720px,calc(100vw - 32px));max-width:calc(100vw - 32px);border:0;border-radius:14px;padding:28px;box-shadow:0 12px 40px rgba(23,25,28,.25);overflow-wrap:anywhere}dialog::backdrop{background:rgba(23,25,28,.45)}'
@@ -150,9 +160,9 @@ const CLIENT = "var D=JSON.parse(document.getElementById('data').textContent);va
   + "function show(id,vp){document.querySelectorAll('button.scr').forEach(function(b){if(b.dataset.v===id&&!vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('button.vp').forEach(function(b){if(vp&&b.dataset.vp===vp)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('main section').forEach(function(s){s.hidden=s.id!==id});document.querySelectorAll('tr.f').forEach(function(r){r.hidden=!!vp&&r.dataset.vp!==vp});var b=vp&&document.querySelector('button.vp[data-vp=\"'+vp+'\"]');H.textContent=b?H0+'('+b.dataset.label+' '+b.dataset.count+')':H0}"
   + "document.querySelectorAll('button.scr').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.v,'')})});document.querySelectorAll('button.vp').forEach(function(b){b.addEventListener('click',function(){show('finds',b.dataset.vp)})});"
   + "function op(i){var f=D.findings[i];document.getElementById('dlg-place').textContent=f.place;document.getElementById('dlg-label').textContent=f.label;document.getElementById('dlg-g').textContent=f.guess;document.getElementById('dlg-f').textContent=f.fix;document.getElementById('dlg').showModal()}"
-  + "document.querySelectorAll('tr.f').forEach(function(r){r.addEventListener('click',function(){op(r.dataset.i)});r.addEventListener('keydown',function(e){if(e.key==='Enter')op(r.dataset.i)})});";
+  + "document.querySelectorAll('tr.f,tr.top').forEach(function(r){r.addEventListener('click',function(){op(r.dataset.i)});r.addEventListener('keydown',function(e){if(e.key==='Enter')op(r.dataset.i)})});";
 
-module.exports = { extractQuote, splitSentences, statementLines, parseLines };
+module.exports = { extractQuote, splitSentences, statementLines, parseLines, topOf, verdictOf };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

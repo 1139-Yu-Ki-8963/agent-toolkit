@@ -1,15 +1,26 @@
 #!/usr/bin/env node
-// render-html.js が書いた HTML 1 本を確かめる。原文が元の設計書と一致する、件数が合う、点検した行が対象の設計書のファイルごとに記載の行のすべてを持つ、AI が読むときの問題が 2 文の形で空でない、外の URL を読まない、の 5 つを見る。
+// render-html.js が書いた HTML 1 本を確かめる。原文が元の設計書と一致する、件数が合う、まとめの「このまま AI に渡せるか」と「渡す前に決めること」が指摘から決まる値と合う、点検した行が対象の設計書のファイルごとに記載の行のすべてを持つ、AI が読むときの問題が 2 文の形で空でない、ほかの場所を指す行の番号がすぐ前にファイルのパスを持つ、外の URL を読まない、の 7 つを見る。
 // 使い方: node check-html.js <点検の結果の HTML のパス>
 // 終了コード: 0 は正常(標準出力に「問題なし:」)、1 は指摘あり(標準出力に「問題:」の行)、2 は呼び出しの誤り(HTML を読めないことを含む)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { extractQuote, splitSentences, statementLines, parseLines } = require('./render-html.js');
+const { extractQuote, splitSentences, statementLines, parseLines, topOf, verdictOf } = require('./render-html.js');
 
 const CATEGORIES = ['不足', '曖昧', '矛盾', '推測依存'];
 const NO_TEXT = 'なし(書かれていない)';
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const escRe = s => s.replace(/[.*+?^(){}$|[\]\\]/g, '\\$&');
+
+function bareLineRefs(text, paths) {
+  const s = String(text || '');
+  const found = [];
+  for (const m of s.matchAll(/[0-9０-９]+(?:[-〜～][0-9０-９]+)?\s*行目/g)) {
+    const before = s.slice(0, m.index);
+    if (!paths.some(p => new RegExp('(?:^|[^\\w./-])(?:\\./)?' + escRe(p.replace(/^\.\//, '')) + '\\s*の\\s*(?:「(?:[^「」]|「[^「」]*」)*」\\s*の\\s*)?$').test(before))) found.push(s.slice(Math.max(0, m.index - 6), m.index + m[0].length));
+  }
+  return found;
+}
 
 function check(html) {
   const problems = [];
@@ -20,6 +31,7 @@ function check(html) {
   const quotes = cells('q');
   const texts = cells('p');
   const docs = {};
+  const paths = (data.targets || []).concat(data.upstreams || []);
   data.findings.forEach((f, i) => {
     const n = '指摘 ' + (i + 1);
     let want = NO_TEXT;
@@ -33,7 +45,9 @@ function check(html) {
     const sentences = splitSentences(p).filter(x => /。$/.test(x));
     if (!p) problems.push(n + ': AI が読むときの問題が空');
     else if (sentences.length !== 2 || !/^そのため、/.test(sentences[1]) || !/が ?1 ?通りに決まらない。$/.test(sentences[1])) problems.push(n + ': AI が読むときの問題が、2 文目を「そのため、〜が 1 通りに決まらない。」とした 2 文でない');
+    [['場所', f.place], ['AI が読むときの問題', p], ['AI が推測すること', f.guess], ['直し方の案', f.fix]].forEach(([name, text]) => bareLineRefs(text, paths).forEach(w => problems.push(n + ' の「' + name + '」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
   });
+  (data.items || []).forEach(it => bareLineRefs(it.places, paths).forEach(w => problems.push('項目「' + it.name + '」の「書かれている箇所」に、ファイルのパスのない行の番号がある(「' + w + '」)')));
   (data.targets || []).forEach(file => {
     const entry = (data.checked || []).find(c => c.file === file);
     const got = entry ? parseLines(entry.lines) : null;
@@ -52,6 +66,12 @@ function check(html) {
   const actual = CATEGORIES.map(c => (html.match(new RegExp('<td class="c"><span class="cat [^"]*">' + c + '\\(', 'g')) || []).length);
   CATEGORIES.forEach((c, i) => { if (byCat[i] !== actual[i]) problems.push('まとめの「' + c + '」が ' + byCat[i] + ' 件で、指摘の一覧の ' + actual[i] + ' 件と合わない'); });
   if (n('合計') !== rows || byCat.reduce((a, b) => a + (b || 0), 0) !== rows) problems.push('まとめの合計が ' + n('合計') + ' 件で、指摘の一覧の ' + rows + ' 行と合わない');
+  const v = html.match(/<strong id="verdict">([\s\S]*?)<\/strong>/);
+  const wantV = verdictOf(data.findings.length);
+  if (!v || unesc(v[1]) !== wantV) problems.push('まとめの「このまま AI に渡せるか」が「' + (v ? unesc(v[1]) : 'なし') + '」で、指摘の ' + data.findings.length + ' 件から決まる「' + wantV + '」と合わない');
+  const gotTop = [...html.matchAll(/<tr class="top" [^>]*data-i="(\d+)"/g)].map(x => +x[1] + 1);
+  const wantTop = topOf(data.findings).map(i => i + 1);
+  if (gotTop.join(',') !== wantTop.join(',')) problems.push('まとめの「渡す前に決めること」が指摘 ' + (gotTop.join('、') || 'なし') + ' で、重い順の上から決まる指摘 ' + (wantTop.join('、') || 'なし') + ' と合わない');
   if (/<(?:script|img|iframe|link)[^>]+(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html) || /@import|url\(\s*["']?(?:https?:)?\/\//i.test(html) || /<link\b/i.test(html)) problems.push('HTML が、外のファイルか URL を読む');
   return problems;
 }

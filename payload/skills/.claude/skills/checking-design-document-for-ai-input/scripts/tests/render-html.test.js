@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// render-html.js のテスト。原文の切り出し、4 つの画面、ファイルの名前、形が違う JSON での失敗を確かめる。
+// render-html.js のテスト。原文の切り出し、4 つの画面とその順、まとめの結論と重い順の上位、同じ文の場所のファイルのパス、ファイルの名前、形が違う JSON での失敗を確かめる。
 // 使い方: node render-html.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { extractQuote, statementLines, parseLines } = require('../render-html.js');
+const { extractQuote, statementLines, parseLines, topOf, verdictOf } = require('../render-html.js');
 
 const SCRIPT = path.join(__dirname, '..', 'render-html.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'render-html-test-'));
@@ -28,12 +28,14 @@ try {
   t('記載の行は、空の行、見出し、表の区切りの行を除いた行とする', () => assert.deepStrictEqual([...statementLines(DOC)], [4, 5, 6, 7, 9]));
   t('行の番号の範囲を、番号の集まりにする', () => { assert.deepStrictEqual([...parseLines('3-5,8')], [3, 4, 5, 8]); assert.strictEqual(parseLines('3 から 5'), null); });
   t('ない行と、ない文は、null を返す', () => { assert.strictEqual(extractQuote(DOC, 99, null, 1), null); assert.strictEqual(extractQuote(DOC, 4, null, 3), null); });
+  t('重い順は、矛盾、不足、曖昧、推測依存の順で、上から 5 件とする', () => assert.deepStrictEqual(topOf(['推測依存', '曖昧', '不足', '矛盾', '曖昧', '不足', '矛盾'].map(c => ({ category: c }))), [3, 6, 2, 5, 1]));
+  t('指摘が 0 件のときだけ「渡せる」とする', () => { assert.strictEqual(verdictOf(0), '渡せる'); assert.strictEqual(verdictOf(3), '渡せない(指摘が 3 件ある)'); });
 
   const data = {
     stage: '基本設計', targets: ['doc.md'], upstreams: [], checked: [{ file: 'doc.md', count: 5, lines: '4-7,9' }],
     items: [{ name: '機能', mark: '△', missing: '画面の操作', places: 'doc.md の「3. 処理」の 4 行目' }],
     findings: [
-      { file: 'doc.md', heading: '3. 処理', line: 5, endLine: 6, sentence: 1, otherLines: [], category: '曖昧', viewpoint: '境界値', problem: '「大きい」が 1 通りに読めない(10 万円以上か、より多いか)。そのため、承認の分かれ目の実装と、境目の金額のテストの期待結果が 1 通りに決まらない。', guess: '金額の境目を AI が決める。', fix: '金額と「以上」かを書く。' },
+      { file: 'doc.md', heading: '3. 処理', line: 5, endLine: 6, sentence: 1, otherLines: [9], category: '曖昧', viewpoint: '境界値', problem: '「大きい」が 1 通りに読めない(10 万円以上か、より多いか)。そのため、承認の分かれ目の実装と、境目の金額のテストの期待結果が 1 通りに決まらない。', guess: '金額の境目を AI が決める。', fix: '金額と「以上」かを書く。' },
       { file: 'doc.md', heading: '設計書の全体', line: null, category: '不足', viewpoint: '条件の網羅性', problem: '異常とする条件がどこにも書かれていない。そのため、異常のときの処理の実装と、異常のテストの期待結果が 1 通りに決まらない。', guess: '異常の条件を AI が決める。', fix: '章「例外・異常系」を足す。' },
     ],
   };
@@ -45,7 +47,10 @@ try {
   });
   const out = fs.readdirSync(path.join(tmp, 'out')).find(f => /\.html$/.test(f));
   const html = out ? fs.readFileSync(path.join(tmp, 'out', out), 'utf8') : '';
-  t('4 つの画面の題を持つ', () => ['1. 点検の条件', '2. まとめ', '3. 工程の項目の有無', '4. 指摘の一覧'].forEach(s => assert.ok(html.includes('<h2>' + s + '</h2>'), s)));
+  t('4 つの画面の題を、まとめ、工程の項目の有無、指摘の一覧、点検の条件の順に持つ', () => { const at = ['1. まとめ', '2. 工程の項目の有無', '3. 指摘の一覧', '4. 点検の条件'].map(s => html.indexOf('<h2>' + s + '</h2>')); assert.ok(at.every(n => n >= 0), String(at)); assert.deepStrictEqual([...at].sort((a, b) => a - b), at); });
+  t('観点のボタンを、「3. 指摘の一覧」のボタンのすぐ下に置く', () => assert.ok(html.includes('3. 指摘の一覧</button><div class="vps">')));
+  t('まとめに、「渡せない」と、重い順の上位(不足、曖昧の順)を置く', () => { assert.ok(html.includes('<strong id="verdict">渡せない(指摘が 2 件ある)</strong>(上流の設計書と要件がないので、設計書の間の矛盾と追跡可能性は判定できない)')); assert.deepStrictEqual([...html.matchAll(/<tr class="top" [^>]*data-i="(\d+)"/g)].map(x => x[1]), ['1', '0']); });
+  t('同じ文のほかの行の場所に、ファイルのパスを付ける', () => assert.ok(html.includes('doc.md の「3. 処理」の 5 行目(同じ文: doc.md の 9 行目)')));
   t('原文の欄に、切り出した文と「なし(書かれていない)」を置く', () => {
     assert.ok(html.includes('<td class="q" data-i="0">金額が大きいときは、部長も承認する。</td>'));
     assert.ok(html.includes('<td class="q" data-i="1">なし(書かれていない)</td>'));
