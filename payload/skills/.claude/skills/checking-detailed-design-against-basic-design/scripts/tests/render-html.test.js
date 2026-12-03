@@ -59,7 +59,9 @@ try {
     quote('i7', '詳細設計', 'docs/詳細設計.md', 99, '職業'),
     quote('i8', '詳細設計', 'docs/詳細設計.md', 12, '30 桁'),
     quote('e1', '基本設計に無い仕様', 'docs/詳細設計.md', 20, '確認の画面へ進む'),
-    quote('e2', '基本設計に無い仕様', 'docs/詳細設計.md', 10, 'メール')
+    quote('e2', '基本設計に無い仕様', 'docs/詳細設計.md', 10, 'メール'),
+    { id: '/読めない資料/1', owner: '', kind: '読めない資料', file: 'docs/画面.png' },
+    { id: '/読めない資料/2', owner: '', kind: '読めない資料', file: 'docs/レイアウト.xlsx' }
   ]);
   const ok = run();
   check(ok.status === 0, '正しい呼び出しの終了コードが 0 でない(' + ok.status + ' ' + ok.stderr + ')');
@@ -75,7 +77,7 @@ try {
   check(html.includes('<ul class="files" data-kind="基本設計" data-count="1"><li>docs/基本設計.md</li></ul>'), '基本設計としてインプットした資料の一覧が読める資料だけを持たない');
   check(html.includes('<ul class="files" data-kind="詳細設計" data-count="1"><li>docs/詳細設計.md</li></ul>'), '詳細設計としてインプットした資料の一覧が合わない');
   check(html.includes('<ul class="files" data-kind="決定の記録" data-count="1"><li>docs/議事録.md</li></ul>'), '決定の記録の一覧が合わない');
-  check(html.includes('<ul class="files" data-kind="読めない" data-count="1"><li>docs/画面.png</li></ul>'), '読めなかった資料の一覧に読めない資料が出ない');
+  check(html.includes('<ul class="files" data-kind="読めない" data-count="2"><li>docs/画面.png</li><li>docs/レイアウト.xlsx</li></ul>'), '読めなかった資料の一覧に読めない資料が出ない');
   check(html.includes('data-kind="結果" data-value="9">不一致 5 件<'), '結果の枠が「不一致 5 件」でないか、件数が不一致と確かめられないの和でない');
   check(html.includes('data-kind="一致" data-value="1">1 件<'), '一致の枠の件数が合わない');
   check(html.includes('data-kind="不一致" data-value="5">5 件<') && html.includes('詳細設計に無い 2 件、内容が違う 1 件、基本設計に無い 2 件'), '不一致の枠の件数か内訳が合わない');

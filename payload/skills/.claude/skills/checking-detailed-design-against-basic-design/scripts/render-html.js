@@ -153,7 +153,7 @@ const viewpoints = readJson(args.dir, '観点と資料の場所.json');
 const items = readJson(args.dir, '記載の一覧.json');
 const verdicts = new Map(readJson(args.dir, '判定の結果.json').map((entry) => [String(entry.id), entry]));
 const extras = readJson(args.dir, '基本設計に無い仕様.json');
-const quotes = new Map(readJson(args.dir, '引用の場所.json').map((entry) => [String(entry.owner) + '/' + entry.kind, cut(args.repo, entry)]));
+const unreadableQuotes = [], quotes = new Map(readJson(args.dir, '引用の場所.json').filter((entry) => entry.kind !== '読めない資料' || !unreadableQuotes.push(entry.file)).map((entry) => [String(entry.owner) + '/' + entry.kind, cut(args.repo, entry)]));
 const byId = new Map(viewpoints.map((viewpoint) => [String(viewpoint.id), viewpoint]));
 const viewpointOf = (id) => byId.get(String(id)) || { area: '', deliverable: '', element: String(id) };
 const label = (id) => { const viewpoint = viewpointOf(id); return viewpoint.area + ' / ' + viewpoint.deliverable + ' / ' + String(viewpoint.element).split(': ')[0]; };
@@ -203,7 +203,7 @@ const unique = (list) => [...new Set(list)];
 const basicFiles = unique(viewpoints.flatMap((viewpoint) => (viewpoint.basic || []).filter((entry) => entry.readable !== false).map((entry) => entry.file)));
 const detailedFiles = unique(viewpoints.flatMap((viewpoint) => (viewpoint.detailed || []).filter((entry) => entry.readable !== false).map((entry) => entry.file)));
 const decisionFiles = unique([...quotes.values()].filter((entry) => entry.kind === '決定の記録').map((entry) => entry.file));
-const unreadableFiles = unique(viewpoints.flatMap((viewpoint) => [].concat(viewpoint.basic || [], viewpoint.detailed || []).filter((entry) => entry.readable === false).map((entry) => entry.file)));
+const unreadableFiles = unique(viewpoints.flatMap((viewpoint) => [].concat(viewpoint.basic || [], viewpoint.detailed || []).filter((entry) => entry.readable === false).map((entry) => entry.file)).concat(unreadableQuotes));
 const started = String(args.started).replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})$/, '$1 $2:$3');
 const meta = (name, value) => '<div class="meta"><span>' + esc(name) + '</span><span>' + esc(value) + '</span></div>';
 const humanRows = humans.map((entry) => '<article class="human" data-id="' + esc(entry.item.id) + '" data-verdict="' + esc(entry.verdict) + '"><div class="tags"><span class="tag kind">' + esc(entry.verdict) + '</span><span class="viewpoint">' + esc(label(entry.item.viewpoint)) + '</span></div>'
