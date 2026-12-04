@@ -156,4 +156,17 @@ test('ブラックボックスの md で、節「仕様のトレーサビリテ�
   assert.ok(r2.stdout.includes('違反: 結合 の 見出しの分け方: 節「見出しの分け方」の表がない'), r2.stdout);
 });
 
+test('節の案内の文だけを持つ範囲の見出しは、行を「決まりを含まない」とし、「工程の単位」の × の行を求めない', () => {
+  const r = runScope('', '決まりを含まない', '決まりを含まない');
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
+test('外部へ渡す行を持つ範囲の見出しは、その行を理由に持つ「工程の単位」の × の行を求める', () => {
+  const r1 = runScope('', '決まりを含まない', '候補の外');
+  assert.strictEqual(r1.status, 1);
+  assert.ok(r1.stdout.includes('「工程の単位: 4 解約日のあと」の × の行がない'), r1.stdout);
+  const r2 = runScope(OUT.replace(BASE + ':6、', ''), '決まりを含まない', '候補の外');
+  assert.strictEqual(r2.status, 0, r2.stdout + r2.stderr);
+});
+
 console.log(n + ' 件が成功');
