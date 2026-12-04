@@ -42,7 +42,13 @@
         3
       ]
     },
-    "checking-ui-with-rules": {
+    "generating-design-md-from-rules": {
+      "category": "web",
+      "phases": [
+        4
+      ]
+    },
+    "checking-ui-against-design-md": {
       "category": "web",
       "phases": [
         4
@@ -139,7 +145,11 @@
       "running-e2e-tests-from-test-case-md"
     ],
     [
-      "checking-ui-with-rules",
+      "generating-design-md-from-rules",
+      "checking-ui-against-design-md"
+    ],
+    [
+      "checking-ui-against-design-md",
       "fixing-ui-with-rules"
     ],
     [

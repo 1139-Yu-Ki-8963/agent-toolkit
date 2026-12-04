@@ -20,12 +20,13 @@ cp -R public-skills/.claude/skills/<スキル名> <プロジェクト>/.claude/s
 - `converting-mermaid-md-to-html`: Mermaid の図を含む md ファイル 1 本を、md の中身を変えずに、図をホイールで拡大、ドラッグで移動、右上のボタンで元に戻せて、上のバーに目次ボタンを持ち、ブラウザで直接開ける 1 ページの HTML に変換する。
 - `reporting-textlint-findings`: md を textlint で機械検査し、指摘箇所に波線を引いた HTML を出す。
 - `managing-textlint-banned-words`: textlint の禁止語の辞書と設定と hooks を依頼どおりの状態にし、辞書を一覧で表示する。
-- `checking-ui-with-rules`: 画面の決まりを書いたルールの文書(例: デジタル庁デザインシステムの Markdown)を規約の形に直し、プロジェクトの画面のファイルを照合者 2 人に照合させ、画面の URL があるときは 3 つの幅(1440、768、375)で写真を撮って文字の色の濃さの差と押す場所の大きさを測り、指摘の一覧をプロジェクトの `ui-check-results/<日時>/` に書く。直したあとの調べ直しも受け持つ。結果のフォルダ `ui-check-results/` は照合するプロジェクトの中にできるので、git で追わないときは、そのプロジェクトの `.gitignore` に `ui-check-results/` を足す。
-- `fixing-ui-with-rules`: checking-ui-with-rules の指摘の一覧のうち、返事で頼まれた番号の指摘を、書き換えてよいかを確かめてから画面のファイルに直し、調べ直しを頼む文を出す。直さないと決めた箇所の一覧は、照合するプロジェクトの中の `ui-check-results/直さないと決めた箇所の一覧.md` に書くので、`.gitignore` の扱いは checking-ui-with-rules と同じとする。
+- `generating-design-md-from-rules`: 画面の決まりを書いたルールの文書(例: デジタル庁デザインシステムの Markdown か URL)を読み、色、文字組み、余白とレイアウト、動き、部品、アクセシビリティの規則を出典と一緒に持つ `DESIGN.md` を、照合者 2 人に照合させて直し、ユーザーの承認を得てから、プロジェクトの直下に書く。既にある `DESIGN.md` は形を保って足し、食い違う値は既にある値を採る。下書きと、DESIGN.md に入れなかった決まりは、プロジェクトの `design-md-results/<日時>/` に書く。
+- `checking-ui-against-design-md`: プロジェクトの `DESIGN.md` の規則だけを基準に、画面のファイルを照合者 2 人に照合させ、画面の URL があるときは 3 つの幅(1440、768、375)で写真を撮って測り、照合者に写真も見て判断させ、指摘の一覧をプロジェクトの `ui-check-results/<日時>/` に書く。指摘は、外れた DESIGN.md の規則の番号と行を持つ。開始時に「報告まで」か「修正まで」を選び、「修正まで」のときは続けて fixing-ui-with-rules を呼ぶ。直したあとの調べ直しも受け持つ。結果のフォルダ `ui-check-results/` は照合するプロジェクトの中にできるので、git で追わないときは、そのプロジェクトの `.gitignore` に `ui-check-results/` を足す。
+- `fixing-ui-with-rules`: checking-ui-against-design-md の指摘の一覧のうち、返事で頼まれた番号の指摘を、書き換えてよいかを確かめてから画面のファイルに直し、調べ直しを頼む文を出す。直さないと決めた箇所の一覧は、照合するプロジェクトの中の `ui-check-results/直さないと決めた箇所の一覧.md` に書くので、`.gitignore` の扱いは checking-ui-against-design-md と同じとする。
 - `checking-detailed-design-against-basic-design`: 機能の基本設計書と詳細設計書を突き合わせ、基本設計で決めた仕様が詳細設計に引き継がれているかを判定し、結果を HTML 1 つに書く。観点は IPA「機能要件の合意形成ガイド」の 6 領域の構成要素から作った観点表に固定し、資料は、依頼で指定した資料だけを使い、指定がないときは観点ごとにリポジトリから探す(表計算や画像のような読めない資料も、網羅に出す)。基本設計の記載の 1 件ごとに、「一致」「不一致」(重さ付き。決定の記録があれば添える)「判定できない」の 3 つの区分で判定し、詳細設計にだけある利用者に見える仕様も出す。「原文」の欄は、基本設計、詳細設計、決定の記録のどれもスクリプトで機械的に切り出す。資料は書き換えない。node だけで動く。
 - `checking-design-document-for-ai-input`: 設計書を AI に渡したとき、AI が推測も独自の判断もせずに、実装とテストまで 1 通りに進められるかを点検し、進められない箇所を指摘の一覧としてチャットに出す。工程(基本設計か詳細設計)ごとの項目の有無を ○△× で見て、記載を不足、曖昧、矛盾、推測依存の観点で点検する。上流の設計書と要件を渡さないときは、設計書の間の矛盾と追跡可能性を「判定できない」と出す。設計書は書き換えない。
 
-checking-ui-with-rules は、画面の URL を渡したときだけ、Playwright と Chromium を使う。スキルは、初めて使うときに、確かめてからスキルのフォルダの `.tools/` に入れる(node と npm が要る)。手で入れるときは、次のコマンドを使う。
+checking-ui-against-design-md は、画面の URL を渡したときだけ、Playwright と Chromium を使う。スキルは、初めて使うときに、確かめてからスキルのフォルダの `.tools/` に入れる(node と npm が要る)。手で入れるときは、次のコマンドを使う。
 
 ```bash
 npm install --prefix "<スキルのフォルダ>/.tools" playwright@1.65.1
