@@ -1,5 +1,5 @@
 ---
-name: fixing-ui-with-rules
+name: fixing-ui-against-design-md
 description: DESIGN.md との画面の照合の指摘の一覧から、ユーザーが番号で頼んだ指摘だけを、プロジェクトの今の書き方に合わせて小さく直し、直さないとした指摘を直さないと決めた箇所の一覧に残し、直しの報告と調べ直しの頼み方を出す。発動する場面は、checking-ui-against-design-md の指摘の一覧か調べ直しの結果に、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」と返事をしたときと、checking-ui-against-design-md の終わり方「修正まで」から、結果のフォルダの指摘を直す依頼で呼ばれたとき。発動しない場面は、画面を DESIGN.md と照合する依頼と調べ直す依頼(checking-ui-against-design-md)、ルールの文書から DESIGN.md を作る依頼(generating-design-md-from-rules)、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
 ---
 

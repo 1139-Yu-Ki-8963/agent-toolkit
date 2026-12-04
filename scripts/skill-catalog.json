@@ -54,7 +54,7 @@
         4
       ]
     },
-    "fixing-ui-with-rules": {
+    "fixing-ui-against-design-md": {
       "category": "web",
       "phases": [
         4
@@ -150,7 +150,7 @@
     ],
     [
       "checking-ui-against-design-md",
-      "fixing-ui-with-rules"
+      "fixing-ui-against-design-md"
     ],
     [
       "checking-markdown-document-with-rules",
