@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// リポジトリのフォルダの一覧か、資料の置き場の資料の一覧を、全文を読まずに 1 回で読める大きさのファイルに書く。資料の一覧では、別の機能の文書を文字で見分けて除く。
+// リポジトリのフォルダの一覧か、資料の置き場の資料の一覧を、全文を読まずに 1 回で読める大きさのファイルに書く。資料の一覧では、別が基本設計か詳細設計の読める文字のファイルで、名指しの指定でなく、パスと最初の見出しと概要のどれも機能の名前を持たないファイルを、別の機能の文書として除く。
 // 使い方: node list-headings.js --folders --repo <リポジトリのフォルダ> --out-dir <一時フォルダ>
 // 使い方: node list-headings.js --files --repo <リポジトリのフォルダ> --form <形のファイル> --feature <機能の名前> --out-dir <一時フォルダ>
 // 終了コード: 0 正常、2 呼び出しの誤り
@@ -10,8 +10,6 @@ const path = require('path');
 const TEXT = ['.md', '.txt', '.html', '.csv', '.tsv', '.adoc', '.rst', '.xml', '.json', '.yaml', '.yml'];
 const SIDES = ['基本設計', '詳細設計', '共通'];
 const ROWS = 100;
-const FEATURE_DOC = /(画面|機能|処理|帳票|バッチ|API|基本設計|詳細設計|外部設計|内部設計|設計書|仕様書|仕様)$/;
-const COMMON = /(共通|一覧|ルール|規約|標準|定義|用語|全体|索引|目次)/;
 const OTHER = '別の機能の文書';
 
 function fail(message) {
@@ -71,7 +69,7 @@ function summary(lines) {
 }
 
 function otherFeature(entry) {
-  return !entry.named && entry.readable && entry.side !== '共通' && !entry.feature && FEATURE_DOC.test(nfc(entry.heading)) && !COMMON.test(nfc(entry.heading));
+  return !entry.named && entry.readable && entry.side !== '共通' && !entry.feature;
 }
 
 function cell(text) {

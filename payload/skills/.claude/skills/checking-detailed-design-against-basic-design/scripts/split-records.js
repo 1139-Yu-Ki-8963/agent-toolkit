@@ -53,31 +53,59 @@ function normalize(heading) {
   return nfc(String(heading == null ? '' : heading).replace(/^#{1,6}\s*/, '').trim());
 }
 
-const SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 const ITEM = /^\s*([-*+]|\d+[.)])\s+/;
+const FENCE = /^\s*(```|~~~)/;
+const PIPE = /(^|[^\\])\|/;
+
+function cellsOf(line) {
+  return line.trim().replace(/^\|/, '').replace(/([^\\])\|$/, '$1').split(/(?<!\\)\|/);
+}
+
+function isSeparator(line) {
+  return line !== undefined && PIPE.test(line) && cellsOf(line).every((cell) => /^\s*:?-+:?\s*$/.test(cell));
+}
 
 function lineKind(lines, index) {
   const line = lines[index];
   if (line.trim() === '') return 'blank';
   if (headingOf(line) || /^={1,6}\s+\S/.test(line)) return 'heading';
-  if (/^\s*(```|~~~)/.test(line)) return 'fence';
+  if (FENCE.test(line)) return 'fence';
   if (line.trim().startsWith('|')) {
-    if (SEPARATOR.test(line) || (index + 1 < lines.length && SEPARATOR.test(lines[index + 1]))) return 'skip';
+    if (isSeparator(line) || isSeparator(lines[index + 1])) return 'skip';
     return 'row';
   }
   if (ITEM.test(line)) return 'item';
   return 'text';
 }
 
+function lineKinds(lines) {
+  const kinds = lines.map((line, index) => lineKind(lines, index));
+  for (let i = 0; i < lines.length; i += 1) {
+    if (kinds[i] === 'fence') {
+      i += 1;
+      while (i < lines.length && kinds[i] !== 'fence') i += 1;
+      continue;
+    }
+    if (kinds[i] !== 'text' || !isSeparator(lines[i + 1]) || cellsOf(lines[i]).length !== cellsOf(lines[i + 1]).length) continue;
+    kinds[i] = 'skip';
+    kinds[i + 1] = 'skip';
+    let j = i + 2;
+    while (j < lines.length && kinds[j] === 'text' && PIPE.test(lines[j])) { kinds[j] = 'row'; j += 1; }
+    i = j - 1;
+  }
+  return kinds;
+}
+
 function splitMarkdown(lines) {
+  const kinds = lineKinds(lines);
   const records = [];
   let i = 0;
   while (i < lines.length) {
-    const kind = lineKind(lines, i);
+    const kind = kinds[i];
     if (kind === 'blank' || kind === 'heading' || kind === 'skip') { i += 1; continue; }
     if (kind === 'fence') {
       let end = i + 1;
-      while (end < lines.length && !/^\s*(```|~~~)/.test(lines[end])) end += 1;
+      while (end < lines.length && !FENCE.test(lines[end])) end += 1;
       end = Math.min(end, lines.length - 1);
       records.push([i + 1, end + 1]);
       i = end + 1;
@@ -86,9 +114,9 @@ function splitMarkdown(lines) {
     if (kind === 'row') { records.push([i + 1, i + 1]); i += 1; continue; }
     let end = i;
     if (kind === 'item') {
-      while (end + 1 < lines.length && lineKind(lines, end + 1) === 'text' && /^\s/.test(lines[end + 1])) end += 1;
+      while (end + 1 < lines.length && kinds[end + 1] === 'text' && /^\s/.test(lines[end + 1])) end += 1;
     } else {
-      while (end + 1 < lines.length && lineKind(lines, end + 1) === 'text') end += 1;
+      while (end + 1 < lines.length && kinds[end + 1] === 'text') end += 1;
     }
     records.push([i + 1, end + 1]);
     i = end + 1;

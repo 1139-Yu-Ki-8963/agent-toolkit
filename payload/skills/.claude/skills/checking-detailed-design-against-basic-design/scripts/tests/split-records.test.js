@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// split-records.js のテスト。区切り(表の 1 行、表の区切りの行と見出しの行を除くこと、箇条書きの 1 項目と続きの行、入れ子の項目、番号の箇条書き、段落、コードの囲み、CSV の 1 行、JSON の括弧だけの行)、見出しの範囲での観点の付け方(2 つの観点、観点なし、次の同じ深さの見出しまで、NFD の見出し)、資料を指定したときと指定しないときの対象のファイル、除いた資料、同じ入力で同じ結果になること、cut-source.js が切り出せること、--check、見出しの誤りと引数の誤りを確かめる。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// split-records.js のテスト。区切り(表の 1 行、表の区切りの行と見出しの行を除くこと、行頭に「|」の無い表のデータの行の 1 行ずつと表の終わり、箇条書きの 1 項目と続きの行、入れ子の項目、番号の箇条書き、段落、コードの囲み、CSV の 1 行、JSON の括弧だけの行)、見出しの範囲での観点の付け方(2 つの観点、観点なし、次の同じ深さの見出しまで、NFD の見出し)、資料を指定したときと指定しないときの対象のファイル、除いた資料、同じ入力で同じ結果になること、cut-source.js が切り出せること、--check、見出しの誤りと引数の誤りを確かめる。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -94,6 +94,35 @@ try {
   write('形のファイル.md', '# 形のファイル\n\n## 資料の置き場\n');
   check(run().status === 2, '置き場の決め方がない形のファイルのときの終了コードが 2 でない');
   check(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status === 2, '引数がないときの終了コードが 2 でない');
+
+  put('docs/項目定義.md', [
+    '# 項目定義',
+    '説明の段落',
+    '項目 | 型 | 桁',
+    '--- | :---: | ---:',
+    '氏名 | 文字 | 20',
+    'メール | 文字 | 256',
+    '表のあとの文',
+    '',
+    '| 列 | 値 |',
+    '|-|-|',
+    '| a | 1 |',
+    '',
+    'x | y',
+    '--- | --- | ---',
+    '',
+    'a | b',
+    '---'
+  ].join('\n') + '\n');
+  write('資料の一覧.json', [entry('docs/項目定義.md', '基本設計')]);
+  write('観点と資料の場所.json', [viewpoint('v1', [{ file: 'docs/項目定義.md', heading: '項目定義', readable: true }])]);
+  write('除いた資料.json', []);
+  write('形のファイル.md', form('依頼で指定した資料'));
+  const pipeless = run();
+  const pipelessRecords = pipeless.status === 0 ? read() : [];
+  const pipelessRanges = pipelessRecords.map((record) => record.start + '-' + record.end).join(',');
+  check(pipelessRanges === '2-2,5-5,6-6,7-7,11-11,13-14,16-17', '行頭に「|」の無い表で、見出しの行と区切りの行を除き、データの行が 1 行ずつ記載にならない(表の区切りの行の - が 1 個の表、列の数が合わない区切りの行、「|」の無い --- の行を含む)(' + pipelessRanges + ' ' + pipeless.stderr + ')');
+  check((pipelessRecords.find((record) => record.start === 5) || {}).phrase === '氏名 | 文字 | 20', '行頭に「|」の無い表のデータの行の照合する語句が、その行にならない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
