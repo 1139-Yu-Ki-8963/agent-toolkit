@@ -118,7 +118,7 @@ test('セルの中の < はエスケープし、データの中の < は \\u003c
   assert.ok(h.includes('\\u003c/script>が出る'));
 });
 
-// 最悪の値の入力(break-ui の CATALOG.md から選んだ値)ごとに、HTML を作って check-html.js で確かめる
+// 最悪の値の入力(testing-ui-with-worst-case-data の `references/最悪のデータの一覧.md` から選んだ値)ごとに、HTML を作って check-html.js で確かめる
 const sets = fixtures.write(path.join(root, 'wc'));
 for (const [name, set] of Object.entries(sets)) {
   test('最悪の値の入力「' + name + '」で、HTML が崩れない(リンクの先、件数、幅 375px と 1280px)。md が 0 件のフォルダは、render-html.js も check-html.js も失敗を返す', () => {
