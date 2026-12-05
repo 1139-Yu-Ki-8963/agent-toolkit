@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+// check-existing-lines-kept.js のテスト。
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const { spawnSync } = require("child_process");
+const S = path.join(__dirname, "..", "check-existing-lines-kept.js");
+const { missingLines } = require(S);
+const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-existing-lines-"));
+process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
+
+test("既にある行が同じ順で残り、間に行を足しただけなら 0 行", () => {
+  assert.deepStrictEqual(missingLines(["---", "a: 1", "---", "## Colors"], ["---", "version: alpha", "a: 1", "b: 2", "---", "## Colors", "### Colors-01: x"]), []);
+});
+
+test("変えた行と消した行を、既にある DESIGN.md の行の番号で出す", () => {
+  assert.deepStrictEqual(missingLines(["a", "b", "c"], ["a", "B", "c"]), [{ line: 2, text: "b" }]);
+  assert.deepStrictEqual(missingLines(["a", "b", "c"], ["a", "c"]), [{ line: 2, text: "b" }]);
+});
+
+test("同じ行が何度も出ても、数と順で比べる", () => {
+  assert.deepStrictEqual(missingLines(["p: 1", "", "p: 1"], ["p: 1", ""]), [{ line: 3, text: "p: 1" }]);
+});
+
+test("順を入れ替えた行は、消えた行として出す", () => {
+  assert.strictEqual(missingLines(["## Overview", "## Colors"], ["## Colors", "## Overview"]).length, 1);
+});
+
+test("すべて残れば終了コード 0、残らなければ 1、引数が足りなければ 2", () => {
+  const e = path.join(D, "e.md");
+  const ok = path.join(D, "ok.md");
+  const ng = path.join(D, "ng.md");
+  fs.writeFileSync(e, "a\nb\n");
+  fs.writeFileSync(ok, "a\nx\nb\n");
+  fs.writeFileSync(ng, "a\n");
+  const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
+  assert.strictEqual(run([e, ok]).status, 0);
+  assert.strictEqual(run([e, ng]).status, 1);
+  assert.strictEqual(run([e]).status, 2);
+});

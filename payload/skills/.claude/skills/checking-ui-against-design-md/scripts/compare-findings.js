@@ -3,7 +3,7 @@
 // 終了コード 0 正常、2 呼び出しの誤り。
 const fs = require("fs");
 const path = require("path");
-const { keyOf, readDesign } = require("./merge-findings.js");
+const { keyOf, readDesign, toRel } = require("./merge-findings.js");
 
 function readArray(file) {
   const data = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -43,40 +43,56 @@ function maxNumber(resultsDir, previous) {
   return max;
 }
 
+function keysOf(f) {
+  return Array.isArray(f.match_keys) && f.match_keys.length > 0 ? f.match_keys : [keyOf(f)];
+}
+
+function rulesOf(f) {
+  return [{ id: f.rule_id, viewpoint: f.rule_viewpoint }, ...(f.related_rules || []).map((r) => ({ id: r.rule_id, viewpoint: r.rule_viewpoint }))];
+}
+
 function reasonGone(f, scope) {
-  if (!scope.ruleIds.has(f.rule_id)) return "rule_removed";
+  const rules = rulesOf(f);
+  if (!rules.some((r) => scope.ruleIds.has(r.id))) return "rule_removed";
   const inRange = "url" in f ? scope.urls.includes(f.url) : scope.checked.some((c) => samePath(c, f.file));
   if (!inRange) return "out_of_range";
   const photoQuote = "url" in f && f.photo_area ? squash(`${f.url} の ${f.photo_area}`) : null;
   const hit = (r) => (photoQuote ? r.quote === photoQuote : r.quote !== "" && squash(f.quote).includes(r.quote));
-  if (scope.notFix.some((r) => hit(r) && (r.viewpoint === f.rule_viewpoint || r.viewpoint.startsWith(`${f.rule_id}:`)))) return "not_fix";
+  const sameRule = (row) => rules.some((x) => row.viewpoint === x.viewpoint || row.viewpoint.startsWith(`${x.id}:`));
+  if (scope.notFix.some((row) => hit(row) && sameRule(row))) return "not_fix";
   return "fixed";
 }
 
 function compare(previous, current, startNumber, scope) {
-  const prevByKey = new Map(previous.map((f) => [keyOf(f), f]));
-  const curKeys = new Set(current.map(keyOf));
+  const used = new Set();
+  const matched = current.map((g) => {
+    const gk = new Set(keysOf(g));
+    const p = previous.find((f) => !used.has(f) && keysOf(f).some((k) => gk.has(k)));
+    if (p) used.add(p);
+    return p || null;
+  });
   const gone = { fixed: [], out_of_range: [], not_fix: [], rule_removed: [] };
-  for (const f of previous) if (!curKeys.has(keyOf(f))) gone[reasonGone(f, scope)].push(f);
+  for (const f of previous) if (!used.has(f)) gone[reasonGone(f, scope)].push(f);
   let next = startNumber;
   const remaining = [];
   const added = [];
-  for (const f of current) {
-    const old = prevByKey.get(keyOf(f));
+  current.forEach((f, i) => {
+    const old = matched[i];
     if (old) remaining.push({ ...f, number: old.number, status: "残っている" });
     else added.push({ ...f, number: ++next, status: "新しく出た" });
-  }
+  });
   return { ...gone, remaining, new: added };
 }
 
 function parseArgs(argv) {
-  const a = { previous: null, results: null, out: null, current: null, design: null, notFix: null, checked: [], urls: [] };
+  const a = { previous: null, results: null, out: null, current: null, design: null, notFix: null, root: null, checked: [], urls: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--previous") a.previous = argv[++i];
     else if (argv[i] === "--results") a.results = argv[++i];
     else if (argv[i] === "--out") a.out = argv[++i];
     else if (argv[i] === "--design") a.design = argv[++i];
     else if (argv[i] === "--not-fix") a.notFix = argv[++i];
+    else if (argv[i] === "--root") a.root = argv[++i];
     else if (argv[i] === "--checked") a.checked.push(argv[++i]);
     else if (argv[i] === "--url") a.urls.push(argv[++i]);
     else a.current = argv[i];
@@ -88,8 +104,10 @@ function parseArgs(argv) {
 function main() {
   try {
     const a = parseArgs(process.argv.slice(2));
-    const previous = readArray(a.previous);
-    const current = readArray(a.current);
+    const root = a.root ? path.resolve(a.root) : null;
+    const rel = (list) => list.map((f) => ({ ...f, file: toRel(f.file, root) }));
+    const previous = rel(readArray(a.previous));
+    const current = rel(readArray(a.current));
     const scope = { ruleIds: new Set(readDesign(a.design).map((r) => r.id)), checked: a.checked, urls: a.urls, notFix: readNotFix(a.notFix) };
     const r = compare(previous, current, maxNumber(a.results, previous), scope);
     fs.writeFileSync(a.out, JSON.stringify(r, null, 2));

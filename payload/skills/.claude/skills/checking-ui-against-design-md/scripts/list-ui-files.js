@@ -93,4 +93,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { isUiFile, isSecret };
+module.exports = { isUiFile, isSecret, SKIP_DIRS };

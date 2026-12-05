@@ -24,7 +24,7 @@ const designLines = [
 ];
 const lineOf = (id) => designLines.findIndex((l) => l.startsWith(`### ${id}:`)) + 1;
 const design = w("DESIGN.md", designLines.join("\r\n"));
-const base = { rule_file: design, file: "index.html", occurrence: 1, rule_line: 99, rule_quote: "q", problem: "p", fix_before: "b", fix_after: "a", fix_reason: "r", decision_needed: false };
+const base = { rule_file: design, file: "index.html", occurrence: 1, rule_line: 99, rule_quote: "q", problem: "p", fix_before: "b", fix_after: "a", fix_reason: "r", decision_needed: false, checked_by: ["code"], kind: "replace" };
 const color = { ...base, rule_id: "Colors-01", rule_viewpoint: "Colors-01", line: 12, quote: "color: #999;" };
 const prim = { ...base, rule_id: "Colors-02", rule_viewpoint: "Colors-02", line: 20, quote: "<button class=p>" };
 const shadow = { ...base, rule_id: "Elevation-01", rule_viewpoint: "Elevation-01", line: 30, quote: "box-shadow: 0 8px 24px;" };
@@ -64,4 +64,88 @@ const so = path.join(D, "s.json");
 const sr = run(["--design", design, "--out", so, sa, sb]);
 const sm = sr.status === 0 ? JSON.parse(fs.readFileSync(so, "utf8")) : [];
 t("quote の空白の並び(半角の空白、タブ、改行)だけが違う 2 件は 1 件にまとめ、quote は 1 人目の文字列のまま残す", sm.length === 1 && sm[0].single === false && sm[0].quote === "color:  red;\n  margin: 0;");
+const src = path.join(D, "src");
+fs.mkdirSync(src, { recursive: true });
+fs.writeFileSync(path.join(src, "Card.tsx"), ["const box = {", "  padding: '10px 12px',", "  border: '1px solid var(--line)',", "}", "const button = {", "  background: 'var(--old-bg)',", "  color: 'var(--old-text)',", "}", "const note = {", "  color: '#123456',", "}"].join("\n"));
+const vars = w("vars.json", { root: D, vars: { "--line": [], "--gold": [], "--ink": [], "--text-warn": [], "--text-sub": [] } });
+const cfile = path.join(src, "Card.tsx");
+const k = { ...base, rule_file: design, file: cfile, rule_id: "Colors-01", rule_viewpoint: "Colors-01", occurrence: 1 };
+const g1 = w("2-1.json", [
+  { ...k, line: 6, quote: "  background: 'var(--old-bg)',", fix_before: "  background: 'var(--old-bg)',\n  color: 'var(--old-text)',", fix_after: "  background: 'var(--gold)',\n  color: 'var(--ink)'," },
+  { ...k, line: 2, quote: "  padding: '10px 12px',", fix_before: "  padding: '10px 12px',\n  border: '1px solid var(--line)',", fix_after: "  padding: '10px 12px',\n  background: 'transparent',\n  border: '1px solid var(--line)'," },
+  { ...k, line: 10, quote: "  color: '#123456',", fix_before: "  color: '#123456',", decision_needed: true, fix_after: ["  color: 'var(--neutral)',", "  color: 'var(--warning)',"] },
+  { ...k, rule_id: "Colors-02", line: 10, quote: "  color: '#123456',", fix_before: "  color: '#123456',", decision_needed: true, fix_after: ["  color: 'var(--neutral)',", "  color: 'var(--warning)',"] },
+]);
+const g2 = w("2-2.json", [
+  { ...k, line: 6, quote: "  background: 'var(--old-bg)',", fix_before: "  background: 'var(--old-bg)',", fix_after: "  background: 'var(--gold)'," },
+  { ...k, line: 7, quote: "  color: 'var(--old-text)',", fix_before: "  color: 'var(--old-text)',", fix_after: "  color: 'var(--ink)'," },
+  { ...k, line: 1, quote: "const box = {", fix_before: "const box = {\n  padding: '10px 12px',", fix_after: "const box = {\n  padding: '10px 12px',\n  background: 'transparent'," },
+  { ...k, line: 10, quote: "  color: '#123456',", fix_before: "  color: '#123456',", decision_needed: true, fix_after: ["  color: 'var(--text-warn)',", "  color: 'var(--text-sub)',"] },
+  { ...k, rule_id: "Colors-02", line: 10, quote: "  color: '#123456',", fix_before: "  color: '#123456',", decision_needed: true, fix_after: ["  color: 'var(--text-warn)',", "  color: 'var(--text-sub)',"] },
+  { ...k, rule_id: "Elevation-01", line: 9, quote: "const note = {", fix_before: "const note = {", fix_after: "const note = { color: var(--nothing)," },
+]);
+const g3 = w("1-1.json", [{ ...k, line: 6, quote: "  background: 'var(--old-bg)',", fix_before: "  background: 'var(--old-bg)',", fix_after: "  background: 'var(--gold)'," }]);
+const go = path.join(D, "g.json");
+const gd = path.join(D, "gd.json");
+const gr = run(["--design", design, "--root", D, "--css-vars", vars, "--out", go, "--dropped", gd, g1, g2, g3]);
+t("新しい引数で終了コード 0", gr.status === 0);
+const gm = gr.status === 0 ? JSON.parse(fs.readFileSync(go, "utf8")) : [];
+const at = (line) => gm.filter((x) => x.line <= line && line <= x.line_end);
+t("file をプロジェクトのフォルダからの相対パスにそろえる", gm.length > 0 && gm.every((x) => x.file === "src/Card.tsx"));
+t("同じ規則で fix_before の行の範囲が重なる指摘(6 行と 6〜7 行と 7 行)を 1 件にまとめ、2 人の指摘にする", at(6).length === 1 && at(6)[0].line_end === 7 && at(6)[0].single === false && at(7).length === 1);
+t("代表は、行の範囲が最も広い指摘の fix_before と案を持つ", at(6)[0].fix_before.includes("color: 'var(--old-text)'") && at(6)[0].fix_after.includes("var(--ink)"));
+t("引用の行が違っても(1 行と 2 行)、fix_before の範囲が重なれば 1 件にまとめる", gm.filter((x) => x.line <= 2 && 1 <= x.line_end).length === 1);
+const c10 = at(10);
+t("定義のない変数の案を外してから案を合わせ、2 人目の案と decision_needed を残す", c10.length === 1 && c10[0].decision_needed === true && JSON.stringify(c10[0].fix_after) === JSON.stringify(["  color: 'var(--text-warn)',", "  color: 'var(--text-sub)',"]));
+t("同じ行の同じ直しを持つ違う規則(Colors-01 と Colors-02)を 1 件にまとめ、related_rules に入れる", c10[0].rule_id === "Colors-01" && c10[0].related_rules.length === 1 && c10[0].related_rules[0].rule_id === "Colors-02" && c10[0].related_rules[0].weight === "できれば直す");
+t("まとめた指摘は match_keys に、まとめたすべての鍵を持つ", c10[0].match_keys.length === 2);
+const gc = gr.status === 0 ? JSON.parse(gr.stdout) : {};
+const dropped = fs.existsSync(gd) ? JSON.parse(fs.readFileSync(gd, "utf8")) : [];
+t("案がすべて定義のない変数の指摘を外し、外した指摘.json と dropped に出す", dropped.length === 1 && dropped[0].rule_id === "Elevation-01" && dropped[0].undefined_vars.includes("--nothing") && gc.dropped === 1 && !gm.some((x) => x.rule_id === "Elevation-01"));
+t("案が 1 つに減った指摘は decision_needed を false にし、fix_after を文字列にする", (() => { const o = path.join(D, "one.json"); run(["--design", design, "--css-vars", vars, "--out", o, w("3-1.json", [{ ...k, file: "x.css", line: 3, quote: "c", decision_needed: true, fix_after: ["color: var(--gold);", "color: var(--neutral);"] }])]); const x = JSON.parse(fs.readFileSync(o, "utf8"))[0]; return x.decision_needed === false && x.fix_after === "color: var(--gold);"; })());
+t("束 1 と束 2 の同じ照合者の指摘を、2 人の指摘にしない", (() => { const o = path.join(D, "who.json"); run(["--design", design, "--out", o, w("1-2.json", [{ ...k, file: "x.css", line: 3, quote: "c" }]), w("2-2b-2.json", [{ ...k, file: "x.css", line: 3, quote: "c" }])]); return JSON.parse(fs.readFileSync(o, "utf8"))[0].single === true; })());
+t("まとめたあとの指摘に、同じファイルの重なる行の同じ直しが 2 件ない", (() => { const { duplicates } = require(path.join(__dirname, "..", "check-findings.js")); return duplicates(gm).length === 0; })());
+fs.writeFileSync(path.join(src, "Form.tsx"), ["const inputStyle = {", "  padding: '10px 12px',", "  border: '1px solid var(--line)',", "  borderRadius: 8,", "}", "export default function Form() {", "  return (", "    <div>", "      <p style={{ fontWeight: 700 }}>a</p>", "      <p style={{ fontWeight: 700 }}>b</p>", "      <h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", "    </div>", "  )", "}"].join("\n"));
+const ff = path.join(src, "Form.tsx");
+const h1 = w("5-1.json", [
+  { ...k, file: ff, rule_id: "Colors-01", line: 1, quote: "const inputStyle = {", fix_before: "const inputStyle = {", fix_after: "const inputStyle = {\n  background: 'transparent',", fix_reason: "背景を透明にする。" },
+  { ...k, file: ff, rule_id: "Colors-01", line: 9, quote: "      <p style={{ fontWeight: 700 }}>a</p>", fix_before: "<p style={{ fontWeight: 700 }}>a</p>", fix_after: "<p style={{ fontWeight: 400 }}>a</p>" },
+  { ...k, file: ff, rule_id: "Colors-01", line: 11, quote: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_before: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_after: "<h1 style={{ fontWeight: 800, fontSize: 20 }}>t</h1>" },
+  { ...size, file: ff, rule_id: "Accessibility-01", line: 0, quote: "", fix_before: "", selector: "#name", width: [1440, 375], photo: ["写真/1-1440.png"], fix_after: "input::placeholder { color: var(--line); }", checked_by: ["measure"], fix_reason: "比を上げる。" },
+]);
+const h2 = w("5-2.json", [
+  { ...k, file: ff, rule_id: "Colors-01", line: 3, quote: "  border: '1px solid var(--line)',", fix_before: "  border: '1px solid var(--line)',", fix_after: "  border: '1px solid var(--line)',\n  background: 'transparent',", fix_reason: "背景を足す。" },
+  { ...k, file: ff, rule_id: "Colors-01", line: 10, quote: "      <p style={{ fontWeight: 700 }}>b</p>", fix_before: "<p style={{ fontWeight: 700 }}>b</p>", fix_after: "<p style={{ fontWeight: 400 }}>b</p>" },
+  { ...k, file: ff, rule_id: "Colors-02", line: 11, quote: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_before: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_after: "<h1 style={{ fontWeight: 400, fontSize: 14 }}>t</h1>" },
+  { ...k, file: ff, rule_id: "Elevation-01", line: 11, quote: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_before: "fontSize: 18", fix_after: "fontSize: 18, boxShadow: 'none'" },
+  { ...size, file: ff, rule_id: "Accessibility-01", line: 0, quote: "", fix_before: "", selector: "#pass", width: 375, photo: "写真/1-375.png", fix_after: "#pass::placeholder { color: var(--line); }", checked_by: ["measure", "photo"], fix_reason: "比を上げる。" },
+  { ...size, file: ff, rule_id: "Accessibility-01", line: 0, quote: "", fix_before: "", selector: "#name, #pass", width: [375], photo: "写真/1-375.png", fix_after: "#name::placeholder, #pass::placeholder { color: var(--gold); }", checked_by: ["photo"], fix_reason: "比を上げる。" },
+]);
+const ho = path.join(D, "h.json");
+const hr = run(["--design", design, "--root", D, "--css-vars", vars, "--out", ho, h1, h2]);
+const hm = hr.status === 0 ? JSON.parse(fs.readFileSync(ho, "utf8")) : [];
+t("同じ規則で、行の範囲は重ならないが同じオブジェクトの中の指摘(1 行と 3 行)を 1 件にまとめる", hr.status === 0 && hm.filter((x) => x.rule_id === "Colors-01" && x.line <= 3 && x.line_end >= 1).length === 1);
+t("1 行で開いて閉じる style の別々の要素(9 行と 10 行)はまとめない", hm.filter((x) => x.rule_id === "Colors-01" && (x.line === 9 || x.line === 10)).length === 2);
+const scr = hm.filter((x) => x.url);
+t("画面の指摘で、セレクタが違うだけで同じ要素を指す 3 件を 1 件にまとめ、セレクタと幅と写真を合わせる", scr.length === 1 && scr[0].selector === "#name, #pass" && JSON.stringify(scr[0].width) === "[375,1440]" && scr[0].single === false);
+t("値の組(color: var(--line))が同じ案を 1 つにし、違う案は残す", scr.length === 1 && Array.isArray(scr[0].fix_after) && scr[0].fix_after.length === 2);
+t("案を合わせたときは、理由の文が案の数を持つ", scr.length === 1 && scr[0].fix_reason.startsWith("直し方の案は 2 つとする"));
+t("checked_by を、まとめた指摘のすべての材料にする", scr.length === 1 && ["measure", "photo"].every((x) => scr[0].checked_by.includes(x)));
+const l11 = hm.filter((x) => x.line === 11);
+const c11 = l11.find((x) => x.rule_id === "Colors-01");
+t("同じ箇所の違う規則で fix_before が同じ 2 件は、案の集まりが違っても 1 件にまとめ、案を合わせ、related_rules に入れる", !!c11 && c11.related_rules && c11.related_rules[0].rule_id === "Colors-02" && Array.isArray(c11.fix_after) && c11.fix_after.length === 2 && c11.fix_reason.startsWith("直し方の案は 2 つとする"));
+const e11 = l11.find((x) => x.rule_id === "Elevation-01");
+t("同じ行の違う規則で fix_before が違う 2 件は、互いの番号を same_place_numbers に持つ", l11.length === 2 && !!e11 && c11.same_place_numbers.includes(e11.number) && e11.same_place_numbers.includes(c11.number));
+const { reindent } = require(path.join(__dirname, "..", "merge-findings.js"));
+t("案の各行の字下げを、fix_before の 1 行目の字下げにそろえる", reindent("      border: 0,\n        color: red,", "    border: 1px,") === "    border: 0,\n      color: red,");
+const io = path.join(D, "indent.json");
+run(["--design", design, "--out", io, w("6-1.json", [{ ...k, file: "x.css", line: 3, quote: "  a: 1,", fix_before: "  a: 1,", decision_needed: true, fix_after: ["a: 2,", "            a: 2,"] }]), w("6-2.json", [{ ...k, file: "x.css", line: 3, quote: "  a: 1,", fix_before: "  a: 1,", fix_after: "      a: 2," }])]);
+const ix = JSON.parse(fs.readFileSync(io, "utf8"));
+t("字下げの違いだけの案を 1 つにし、fix_before の字下げで書く", ix.length === 1 && ix[0].decision_needed === false && ix[0].fix_after === "  a: 2,");
+fs.writeFileSync(path.join(D, "src", "app.css"), [":root {", "  --line: #cccccc;", "}", ".card { color: red; }"].join("\n"));
+const ins = (o) => ({ ...size, file: "src/app.css", file_guessed: false, rule_id: "Accessibility-01", line: 0, quote: "", fix_before: "", kind: "insert", insert_after: "}", fix_after: "#name::placeholder { color: var(--line); }", checked_by: ["measure"], selector: "#name", ...o });
+const ino = path.join(D, "ins.json");
+const inr = run(["--design", design, "--root", D, "--css-vars", vars, "--out", ino, w("7-1.json", [ins({})]), w("7-2.json", [ins({ fix_after: "  #name::placeholder {\n    color: var(--line);\n  }" })])]);
+const inx = inr.status === 0 ? JSON.parse(fs.readFileSync(ino, "utf8")) : [];
+t("kind が insert の画面の指摘をまとめ、kind、file、insert_after を残す", inx.length === 1 && inx[0].kind === "insert" && inx[0].file === "src/app.css" && inx[0].insert_after === "}" && inx[0].single === false);
 process.exit(failed);

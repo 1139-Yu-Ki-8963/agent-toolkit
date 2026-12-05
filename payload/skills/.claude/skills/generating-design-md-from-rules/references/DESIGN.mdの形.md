@@ -71,8 +71,9 @@ components:
 ### front matter
 
 - front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`omitted`)だけとする。`version` は `alpha` とする。
-- 色の値は `#RRGGBB` で書く。`colors` は、少なくとも `primary` を持つ。
-- `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight` を持つ。ルールの文書にあれば、`letterSpacing` も持つ。
+- 色の値は、ルールの文書か既にある `DESIGN.md` が書いた形のまま、Google の仕様が認める CSS の色(`#RRGGBB`、`#RRGGBBAA`、`rgba()`、`transparent` など)で書く。ルールの文書が色を言葉だけで書いたとき(例: 「4% white」)は、`#RRGGBB` か `rgba()` に書き直す。`colors` は、少なくとも `primary` を持つ。
+- グラデーション(`linear-gradient()`、`radial-gradient()`)は、色ではないので `colors` に置かない。部品の `backgroundColor` に置くときは、ルールの文書の文字の並びのまま書く。道具は、グラデーションの背景の比を出さない。
+- `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight`、`letterSpacing` のうち、ルールの文書か既にある `DESIGN.md` に値があるキーを持つ。値がないキーは書かない。
 - 大きさの値は、`px`、`em`、`rem` のどれかの単位を付けた文字列で書く(例: `16px`)。`lineHeight` は、単位のない倍率(例: `1.7`)でもよい。
 - `components` の値は、ほかのトークンを `{colors.primary}` の形で指すか、値をそのまま書く。部品のトークンの名前は、`backgroundColor`、`textColor`、`typography`、`rounded`、`padding`、`size`、`height`、`width` とする。
 - トークンの名前は、Google の仕様の勧める名前(色は `primary`、`secondary`、`tertiary`、`neutral`、`surface`、`on-surface`、`error`、文字は `headline-lg`、`body-md`、`label-md` のような名前、角の丸みは `none`、`sm`、`md`、`lg`、`xl`、`full`)を先に使う。勧める名前に当たらない値は、ルールの文書の名前を英小文字とハイフンにした名前で書く。
@@ -80,7 +81,7 @@ components:
 
 ### 本文の節
 
-- 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。前の 7 個は Google の仕様の節で、後ろの 3 個は、この形が足した、仕様にない節である。Google の仕様の節 `## Do's and Don'ts` は置かない。
+- 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。前の 7 個は Google の仕様の節で、後ろの 3 個は、この形が足した、仕様にない節である。Google の仕様の節 `## Do's and Don'ts` は、新しく置かない。既にある `DESIGN.md` が `## Do's and Don'ts` を持つときは、下の既にある `DESIGN.md` から残す見出しの決まりのとおりに、その節を中身ごと、既にある位置のまま残す。そのときは、足す `## Motion` と `## Accessibility` を `## Components` の後ろで `## Do's and Don'ts` の前に置き、`## Sources` を最後に置く。
 - `## Overview` は、プロジェクトの画面がどう見えるべきかの説明を、ルールの文書の言葉から 1〜3 文で書く。規則の塊は置かない。この 1〜3 文のほかに、ルールの文書の使う条件が求める出典の行と加工した旨の行、雛形が置いた仮の値の説明の行を置いてよい。
 - `## Colors` から `## Accessibility` までの 8 個の節は、規則の塊を置く節である。当たる規則がない節は、見出しの下に「規則なし」とだけ書く。
 - 規則の番号の頭の語は、節ごとに次のとおりとする。
@@ -99,7 +100,7 @@ components:
 - S1: <ルールの文書の題名>(場所: <ルールの文書のパスか URL>、version: <ルールの文書の中身の sha256>)
 ```
 
-- 既にある `DESIGN.md` から残したキー、見出し、文には、この節の決まりを当てない。文章の形で書かれた既にある `DESIGN.md` に規則を足すときは、本文の既にある文をそのまま残し、front matter を先頭に足し、足す規則を上の節に書く。既にある見出しが上の見出しと同じ語か、Google の仕様の別名(`Brand & Style` は `Overview`、`Layout & Spacing` は `Layout`、`Elevation` は `Elevation & Depth`)のときは、その節に足す。
+- 既にある `DESIGN.md` から残したキー、見出し、文には、この節の決まりを当てない。文章の形で書かれた既にある `DESIGN.md` に規則を足すときは、本文の既にある文をそのまま残し、front matter を先頭に足し、足す規則を上の節に書く。既にある見出しが上の見出しと同じ語か、Google の仕様の別名(`Brand & Style` は `Overview`、`Layout & Spacing` は `Layout`、`Elevation` は `Elevation & Depth`)のときは、その節に足す。既に文がある節に足す規則の塊は、その節の既にある文の後ろ(次の `## ` の見出しの前)に、空行を 1 行あけて置く。上の 10 個の見出しのうち既にある `DESIGN.md` にない見出しは、この順の位置に足し、既にある見出しの順は変えない。
 
 ## 規則の書き方
 
@@ -127,7 +128,7 @@ components:
 
 ## 食い違う規則の書き残し
 
-2 つ以上のルールの文書が食い違うとき、採らなかった側の規則は、採った規則の塊の最後に、次の行を足して書き残す。
+2 つ以上のルールの文書が食い違うときと、1 つのルールの文書の中の 2 つの決まりが食い違うとき、採らなかった側の決まりは、採った規則の塊の最後に、次の行を足して書き残す。ルールの文書がフォルダか ZIP のときは、番号と引用の間に、その中のファイルの相対パスを置く。
 
 ```markdown
 - 採らなかった決まり: S2 「<採らなかった文の引用>」(採らなかった理由: <理由>)
@@ -136,7 +137,13 @@ components:
 ## Google の検査の道具での検査
 
 - `DESIGN.md` は、`design.md lint --format json <DESIGN.md のパス>` の結果の `summary.errors` が 0 の状態とする。この道具は、`summary.errors` が 0 のときは終了コード 0 を、1 以上のときは終了コード 1 を返す。合否は `summary.errors` で決め、終了コードが 0 と 1 のどちらでもないときと、出力が JSON でないときは、検査ができなかったものとする。
-- `error` の指摘(例: 指したトークンがない `broken-ref`)は、すべて直す。`warning` の指摘のうち、`contrast-ratio`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は直す。そのほかの `warning`(例: どの部品も使わないトークンの `orphaned-tokens`)は、ルールの文書の値のとおりなら残す。
+- `error` の指摘(例: 指したトークンがない `broken-ref`)は、すべて直す。
+- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-from-rules は、スクリプト `scripts/classify-contrast-findings.js` でこの 4 つに分ける。
+  - `translucent`: 背景か文字の色が半透明で、`colors.surface`(`#RRGGBB` でないときは `#FFFFFF`)に重ねた比が 4.5:1 以上の warning。道具は半透明の色を下の色に重ねずに比を出すので、この warning は道具の誤りである。
+  - `existing`: 既にある `DESIGN.md` を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。
+  - `rule-document`: ルールの文書を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。
+  - `new`: 上の 3 つのどれでもない warning。
+- そのほかの `warning`(例: どの部品も使わないトークンの `orphaned-tokens`)は、ルールの文書の値のとおりなら残す。
 
 ## DESIGN.md に入れない決まり
 
