@@ -39,7 +39,7 @@ description: プロジェクトの DESIGN.md の規則を基準に、範囲の�
 | 確定した入力 | 2-2 | 3-1、4-1、4-2、5-1、5-2、5-4、6-1、6-2、6-4、6-9、7-1、7-2、8-1 から 8-4、9-1、9-2、10-1 | DESIGN.md のパス、調べる範囲、入口のファイルか、画面の URL の一覧、終わり方、プロジェクトのフォルダ、開始日時、結果のフォルダ、書く先のフォルダ、直さないと決めた箇所の一覧、直した画面のファイルの一覧、調べ直しか、調べ直しの回、前の回の一覧の json と前の回の DESIGN.md の版と前の回の照合した画面のファイルの一覧(調べ直しのときだけ) |
 | 一時フォルダのパス | 3-1 | 6-2、6-4、6-6、6-8、6-9、7-2、8-5 | `<OS の一時フォルダ>/checking-ui-against-design-md-<YYYY-MM-DD-HHMM>` の絶対パス 1 つ |
 | DESIGN.md の版 | 4-1 | 8-2 | DESIGN.md の中身の sha256 |
-| DESIGN.md の規則の一覧 | 4-2 | 5-2、5-3、5-4、6-4、8-2 | 規則ごとの、規則の番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter のトークンの値(colors、typography の font-family と sizes、spacing、radii。値が空のキーは「空」) |
+| DESIGN.md の規則の一覧 | 4-2 | 5-2、5-3、5-4、6-4、8-2 | 規則ごとの、規則の番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter のトークンの値(colors、typography の名前付きのトークンごとの fontFamily、fontSize、fontWeight、lineHeight、letterSpacing、rounded、spacing、components。front matter にないキーと `omitted` にあるキーは「なし」) |
 | 画面のファイルの一覧 | 5-1 | 5-2 | 列挙した画面のファイルの絶対パスの一覧 |
 | 画面のファイルと当てる節の組 | 5-2 | 5-3、5-4、7-2、8-2 | 画面のファイルのパスと、当てる DESIGN.md の節の一覧の組の一覧と、規則ごとの検索の文字の並び |
 | 下調べで当たった箇所 | 5-3 | 5-4 | 規則の番号、ファイル、行、行の文の組の一覧 |
@@ -133,12 +133,12 @@ ui-check-results/2026-12-04-1030/
 
 - 直す: 1 件
 - できれば直す: 0 件
-- DESIGN.md の節 色: 1 件
+- DESIGN.md の節 Colors: 1 件
 
 ## 指摘
 
 **1. 直す**
-- DESIGN.md の規則: 色-01(DESIGN.md の 34 行目)「本文の文字と背景の色の比は 4.5:1 以上とする」
+- DESIGN.md の規則: Colors-01(DESIGN.md の 34 行目)「本文の文字と背景の色の比は 4.5:1 以上とする」
 - 場所: `src/pages/login.tsx:42`
 - 違反しているコードの引用: `color: #999999;`
 - 何が合わないか: 白の背景に #999999 の本文で、比が 2.85:1 である。
@@ -149,7 +149,7 @@ ui-check-results/2026-12-04-1030/
 指摘の一覧.json の例:
 
 ```text
-[{"number": 1, "weight": "直す", "single": false, "rule_file": "DESIGN.md", "rule_id": "色-01", "rule_line": 34, "rule_viewpoint": "色-01: 本文の文字と背景の色の比は 4.5:1 以上とする", "rule_quote": "本文の文字と背景の色の比は 4.5:1 以上とする", "file": "src/pages/login.tsx", "line": 42, "quote": "color: #999999;", "occurrence": 1, "problem": "白の背景に #999999 の本文で、比が 2.85:1 である。", "fix_before": "color: #999999;", "fix_after": "color: #1A1A1C;", "fix_reason": "DESIGN.md の colors.text の値にそろえるため。", "decision_needed": false}]
+[{"number": 1, "weight": "直す", "single": false, "rule_file": "DESIGN.md", "rule_id": "Colors-01", "rule_line": 34, "rule_viewpoint": "Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする", "rule_quote": "本文の文字と背景の色の比は 4.5:1 以上とする", "file": "src/pages/login.tsx", "line": 42, "quote": "color: #999999;", "occurrence": 1, "problem": "白の背景に #999999 の本文で、比が 2.85:1 である。", "fix_before": "color: #999999;", "fix_after": "color: #1A1A1C;", "fix_reason": "DESIGN.md の colors.text の値にそろえるため。", "decision_needed": false}]
 ```
 
 写真の例:
@@ -211,8 +211,8 @@ skills/checking-ui-against-design-md/.tools/(直下に .gitignore、package.json
 |---|---|---|---|---|
 | `references/全スキル共通の決まり.md` | なし(ファイル全体) | 全スキル共通の決まり | どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順 | すべて |
 | `references/前提ツールのインストール.md` | インストールの方法 | 対応表 | OS の見分け方と、OS ごとの前提ツールのインストールのコマンド | 1-5 |
-| `references/DESIGN.mdの形.md` | 全体の形 | 判定の基準 | DESIGN.md の front matter のキーと本文の 6 つの節 | 4-2 |
-| `references/DESIGN.mdの形.md` | 規則の書き方 | 判定の基準 | 規則の見出し「### <節>-<番号>: <規則の文>」と、出典、重さ、確かめる場所、合格の例、違反の例の行 | 4-2 |
+| `references/DESIGN.mdの形.md` | 全体の形 | 判定の基準 | DESIGN.md の front matter のキーと本文の 10 個の節と、節ごとの規則の番号の頭の語 | 4-2 |
+| `references/DESIGN.mdの形.md` | 規則の書き方 | 判定の基準 | 規則の見出し「### <番号の頭の語>-<番号>: <規則の文>」と、出典、重さ、確かめる場所、合格の例、違反の例の行 | 4-2 |
 | `references/画面のファイルの選び方.md` | 当てる節の選び方 | 判定の基準 | 画面のファイルの選び方と、当てる DESIGN.md の節と検索の文字の並びの決め方 | 5-2 |
 | `references/照合の委任.md` | 照合の委任の指示文 | 委任の指示文 | 照合者に渡す指示文と、空欄 8 つ | 6-4 |
 | `references/照合の委任.md` | 照合者が返す書式 | 委任の指示文 | 照合者が返す 1 行と、返り値のファイルの指摘の項目 | 6-4 |
@@ -554,13 +554,13 @@ step 4-1 で読んだ DESIGN.md の本文の、「### <語>-<数字>: 」で始�
 ほかの規則の見出しの 1 つを規則の 1 件とし、規則ごとに、規則の番号、節、見出しの行の番号(ファイルの 1 行目から数える)、規則の文、重さ、確かめる場所、合格の例、違反の例を読む。
 重さの行がない規則の重さは「直す」とし、確かめる場所の行がない規則の確かめる場所は「コードと画面」とする。
 
-DESIGN.md の front matter から、colors、typography の font-family と sizes、spacing、radii の値を読み、値が空(`{}` か `[]`)のキーを「空」とする。
+DESIGN.md の front matter から、colors、typography の名前付きのトークンごとの fontFamily、fontSize、fontWeight、lineHeight、letterSpacing、rounded、spacing、components の値を読み、front matter にないキーと、`omitted` にあるキーを「なし」とする。
 
 次のどれかに当たるときは、中止する。
 - DESIGN.md が front matter を持たない。
 - 「(消した規則)」でない規則が 0 件である。
-- 規則の見出しが「### <6 つの節の名前(色、文字組み、余白とレイアウト、動き、部品、アクセシビリティ)のどれか>-<2 桁以上の番号>: 」の形でない。
-- 規則の番号の節の名前が、その規則がある「## 」の節の見出しと違う。
+- 規則の見出しが「### <8 つの番号の頭の語(Colors、Typography、Layout、Elevation、Shapes、Components、Motion、Accessibility)のどれか>-<2 桁以上の番号>: 」の形でない。
+- 規則の番号の頭の語が、その規則がある「## 」の節の見出しの最初の語と違う(`## Elevation & Depth` の節の頭の語は `Elevation`)。`## Overview` と `## Sources` の節にある規則の見出しも、この違いに当たる。
 理由: DESIGN.md の形と違う(<違う点>)。
 ユーザーが次にすること: generating-design-md-from-rules で DESIGN.md を作り直してから、もう一度依頼する。
 中止までの成果物: <結果のフォルダ>/
@@ -659,7 +659,7 @@ DESIGN.md の front matter から、colors、typography の font-family と size
 
 #### 手順
 
-「画面のファイルと当てる節の組」を、DESIGN.md の節の順(色、文字組み、余白とレイアウト、動き、部品、アクセシビリティ)に並べ、節ごとに、その節を当てたファイルをパスの名前の順に並べて、20 本ずつに区切る。
+「画面のファイルと当てる節の組」を、DESIGN.md の規則を置く 8 つの節の順(`## Colors`、`## Typography`、`## Layout`、`## Elevation & Depth`、`## Shapes`、`## Components`、`## Motion`、`## Accessibility`)に並べ、節ごとに、その節を当てたファイルをパスの名前の順に並べて、20 本ずつに区切る。
 1 つの節と、その節を当てたファイルの 20 本までを、照合の束の 1 件とする。
 「確定した入力」の画面の URL が 1 件以上で、確かめる場所が「画面」か「コードと画面」の規則を持つ節が、当てたファイルを 0 本持つときは、その節に、ファイルのない束を 1 件作る。
 束は、step 5-2 が画面のファイルが 0 件のときに中止するので、0 件にならない。

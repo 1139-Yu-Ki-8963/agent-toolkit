@@ -4,7 +4,7 @@
 const fs = require("fs");
 
 const WEIGHT_ORDER = ["直す", "できれば直す"];
-const SECTIONS = ["色", "文字組み", "余白とレイアウト", "動き", "部品", "アクセシビリティ"];
+const SECTIONS = ["Colors", "Typography", "Layout", "Elevation", "Shapes", "Components", "Motion", "Accessibility"];
 
 function squash(text) {
   return String(text ?? "").replace(/[ \t\r\n]+/g, " ").trim();
@@ -26,7 +26,7 @@ function readDesign(designPath) {
     const line = raw.trim();
     const sec = line.match(/^##\s+(.+)$/);
     if (sec) {
-      section = sec[1].trim();
+      section = sec[1].trim().split(/\s+/)[0];
       current = null;
     }
     const rule = line.match(/^###\s+(\S+-\d+):\s*(.+)$/);

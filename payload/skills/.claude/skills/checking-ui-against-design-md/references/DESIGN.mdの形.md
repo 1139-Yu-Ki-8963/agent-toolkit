@@ -2,67 +2,123 @@
 
 このファイルは、generating-design-md-from-rules が書き、checking-ui-against-design-md が読む `DESIGN.md` の形を決めます。2 本のスキルは、同じ中身のこのファイルを、それぞれの `references/` に持ちます。片方を直したときは、もう片方も同じに直します。
 
+この形は、Google の DESIGN.md の仕様に従い、規則を番号で指すための規則の塊と、出典の一覧を、仕様が認める「仕様にない節」として足した形です。
+
+## 元にした Google の仕様の版
+
+- 検査の道具: npm の `@google/design.md` の `0.4.0`
+- 仕様の版: `version: alpha`
+- 仕様の中身の sha256: `761c136e1fb4851a37cb23ad5cce54927bad8b97e9398350e02f8076e9e31524`(`design.md spec` が出す文の sha256)
+
+generating-design-md-from-rules は、最初の phase で、上の版の `@google/design.md` をスキルのフォルダの `.tools/` に入れて使う。npm の最新版が上の版と違うときは、最新版を一時フォルダに入れ、`design.md spec` が出す文の sha256 を、上の値と比べる。値が違うときは、Google の仕様がこの形を作った版から変わったので、スキルを中止する。この形のファイルを新しい仕様に合わせて直し、上の 3 つの値を書き換えてから、スキルを使う。値が同じときは、上の版のまま進める。
+
 ## ファイルの置き場と名前
 
 - `DESIGN.md` は、プロジェクトの直下に置く。
-- ファイルの名前は `DESIGN.md` とする。gstack-design-review のような、ほかのデザインの点検のスキルも、この名前を探す。
+- ファイルの名前は `DESIGN.md` とする。Google Stitch や gstack-design-review のような、ほかのデザインの道具も、この名前を探す。
 
 ## 全体の形
 
-`DESIGN.md` は、頭の front matter と、本文の 6 つの節を、この順に持つ。
+`DESIGN.md` は、頭の front matter と、本文の節を、この順に持つ。
 
 ```markdown
 ---
+version: alpha
 name: <プロジェクトの名前>
-sources:
-  - id: S1
-    title: <ルールの文書の題名>
-    location: <ルールの文書のパスか URL>
-    version: <ルールの文書の中身の sha256>
+description: <プロジェクトの画面の一言の説明>
 colors:
   primary: "#0017C1"
+  on-primary: "#FFFFFF"
   text: "#1A1A1C"
 typography:
-  font-family: "Noto Sans JP, sans-serif"
-  sizes: [14, 16, 20, 24, 32]
-spacing: [4, 8, 16, 24, 40, 64]
-radii: [4, 8, 16]
+  headline-lg:
+    fontFamily: Noto Sans JP
+    fontSize: 32px
+    fontWeight: 700
+    lineHeight: 1.5
+  body-md:
+    fontFamily: Noto Sans JP
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.7
+rounded:
+  sm: 4px
+  md: 8px
+spacing:
+  sm: 8px
+  md: 16px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.sm}"
 ---
 
 # <プロジェクトの名前> のデザインの決まり
 
-## 色
-## 文字組み
-## 余白とレイアウト
-## 動き
-## 部品
-## アクセシビリティ
+## Overview
+## Colors
+## Typography
+## Layout
+## Elevation & Depth
+## Shapes
+## Components
+## Motion
+## Accessibility
+## Sources
 ```
 
-- front matter のキーは、`name`、`sources`、`colors`、`typography`、`spacing`、`radii` の 6 つとする。ルールの文書に値がないキーは、空の値(`colors: {}`、`spacing: []`)で書く。
-- `sources` は、読んだすべてのルールの文書の一覧である。規則が 0 件のルールの文書も入れる。`id` は `S1`、`S2` のように、読んだ順に番号を付ける。`version` は、読んだルールの文書の中身の sha256 とし、同じ版かどうかはこの値で比べる。
-- 本文の節の見出しは、上の 6 つで固定する。当たる規則がない節は、見出しの下に「規則なし」とだけ書く。
-- 6 つのキー、6 つの節の見出し、規則の塊の 5 つの行の決まりは、既にある `DESIGN.md` から残したキー、見出し、文には当てない。
-- 文章の形で書かれた既にある `DESIGN.md` に規則を足すときは、本文の既にある文をそのまま残し、6 つのキーの front matter を先頭に足し、足す規則を上の 6 つの節に書く。本文の値は、トークンに移さない。
+### front matter
+
+- front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`omitted`)だけとする。`version` は `alpha` とする。
+- 色の値は `#RRGGBB` で書く。`colors` は、少なくとも `primary` を持つ。
+- `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight` を持つ。ルールの文書にあれば、`letterSpacing` も持つ。
+- 大きさの値は、`px`、`em`、`rem` のどれかの単位を付けた文字列で書く(例: `16px`)。`lineHeight` は、単位のない倍率(例: `1.7`)でもよい。
+- `components` の値は、ほかのトークンを `{colors.primary}` の形で指すか、値をそのまま書く。部品のトークンの名前は、`backgroundColor`、`textColor`、`typography`、`rounded`、`padding`、`size`、`height`、`width` とする。
+- トークンの名前は、Google の仕様の勧める名前(色は `primary`、`secondary`、`tertiary`、`neutral`、`surface`、`on-surface`、`error`、文字は `headline-lg`、`body-md`、`label-md` のような名前、角の丸みは `none`、`sm`、`md`、`lg`、`xl`、`full`)を先に使う。勧める名前に当たらない値は、ルールの文書の名前を英小文字とハイフンにした名前で書く。
+- ルールの文書に値がないキー(`colors` を除く)は、キーを書かず、`omitted` に `section` と `reason: ルールの文書に値がない` の組で書く。
+
+### 本文の節
+
+- 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。前の 7 個は Google の仕様の節で、後ろの 3 個は、この形が足した、仕様にない節である。Google の仕様の節 `## Do's and Don'ts` は置かない。
+- `## Overview` は、プロジェクトの画面がどう見えるべきかの説明を、ルールの文書の言葉から 1〜3 文で書く。規則の塊は置かない。この 1〜3 文のほかに、ルールの文書の使う条件が求める出典の行と加工した旨の行、雛形が置いた仮の値の説明の行を置いてよい。
+- `## Colors` から `## Accessibility` までの 8 個の節は、規則の塊を置く節である。当たる規則がない節は、見出しの下に「規則なし」とだけ書く。
+- 規則の番号の頭の語は、節ごとに次のとおりとする。
+  - `## Colors`: `Colors`
+  - `## Typography`: `Typography`
+  - `## Layout`: `Layout`(余白とレイアウトの規則)
+  - `## Elevation & Depth`: `Elevation`(影と重なりの規則)
+  - `## Shapes`: `Shapes`(角の丸みと形の規則)
+  - `## Components`: `Components`(部品の規則)
+  - `## Motion`: `Motion`(動きの規則)
+  - `## Accessibility`: `Accessibility`(使いやすさの規則)
+- 1 つの決まりが 2 つ以上の節に当たるとき(例: 文字と背景の色の比は、`## Colors` にも `## Accessibility` にも当たる)は、ルールの文書がその決まりを書いた章に当たる節に置く。ルールの文書の色の章の決まりは `## Colors`、アクセシビリティの章の決まりは `## Accessibility` とする。
+- `## Sources` は、読んだすべてのルールの文書の一覧である。規則が 0 件のルールの文書も入れる。1 つの文書を、次の形の 1 行で書く。`S1`、`S2` の番号は、読んだ順に付ける。`version` は、読んだルールの文書の中身の sha256 とし、同じ版かどうかはこの値で比べる。
+
+```markdown
+- S1: <ルールの文書の題名>(場所: <ルールの文書のパスか URL>、version: <ルールの文書の中身の sha256>)
+```
+
+- 既にある `DESIGN.md` から残したキー、見出し、文には、この節の決まりを当てない。文章の形で書かれた既にある `DESIGN.md` に規則を足すときは、本文の既にある文をそのまま残し、front matter を先頭に足し、足す規則を上の節に書く。既にある見出しが上の見出しと同じ語か、Google の仕様の別名(`Brand & Style` は `Overview`、`Layout & Spacing` は `Layout`、`Elevation` は `Elevation & Depth`)のときは、その節に足す。
 
 ## 規則の書き方
 
-本文の節の中の規則は、1 つずつ、次の形の塊で書く。
+規則を置く 8 個の節の中の規則は、1 つずつ、次の形の塊で書く。
 
 ```markdown
-### 色-01: 本文の文字と背景の色の比は 4.5:1 以上とする
+### Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする
 - 出典: S1 「<ルールの文書の文の引用>」
 - 重さ: 直す
 - 確かめる場所: 画面
 - 合格の例: 白の背景に `#1A1A1C` の本文(比 17.4:1)
-- 違反の例: 白の背景に `#999999` の本文(比 2.8:1)
+- 違反の例: 白の背景に `#999999` の本文(比 2.9:1)
 ```
 
-- 規則の見出しは、`### <節の名前>-<2 桁の番号>: <規則の文>` とする。節の名前は、本文の 6 つの節の見出しの語とする。番号は、節ごとに 01 から振る。
-- 規則の番号は、一度付けたら変えない。規則を消したときは、塊を消し、見出しだけを `### <節の名前>-<2 桁の番号>: (消した規則)` の形で残し、その番号を次の規則に使わない。節の最も大きい番号を決めるときは、この見出しも数える。checking-ui-against-design-md の指摘は、この番号で規則を指す。
+- 規則の見出しは、`### <番号の頭の語>-<2 桁の番号>: <規則の文>` とする。番号の頭の語は、上の「本文の節」の対応のとおりとする。番号は、節ごとに 01 から振る。
+- 規則の番号は、一度付けたら変えない。規則を消したときは、塊を消し、見出しだけを `### <番号の頭の語>-<2 桁の番号>: (消した規則)` の形で残し、その番号を次の規則に使わない。節の最も大きい番号を決めるときは、この見出しも数える。checking-ui-against-design-md の指摘は、この番号で規則を指す。
 - 規則の文は、合否が 1 つに決まる文で書く。数値の基準があるときは、数値と単位を書く。
 - 塊は、次の 5 つの行を、この順に持つ。
-  - 出典: `sources` の `id` と、ルールの文書の文の引用。ルールの文書がなく、既にあった `DESIGN.md` から引き継いだ規則は、「既存の DESIGN.md」と書く。
+  - 出典: `## Sources` の番号と、ルールの文書の文の引用。ルールの文書がフォルダか ZIP のときは、番号と引用の間に、その中のファイルの相対パスを置く(例: `S1 foundations/color/index.md 「…」`)。ルールの文書がなく、既にあった `DESIGN.md` から引き継いだ規則は、「既存の DESIGN.md」と書く。
   - 重さ: 「直す」か「できれば直す」。ルールの文書が「しなければならない」の強さで書いた規則は「直す」、「望ましい」の強さで書いた規則は「できれば直す」とする。
   - 確かめる場所: 「コード」「画面」「コードと画面」のどれか。「画面」は、画面の写真か、画面で測った値で確かめる規則である。
   - 合格の例: 規則に合う値か書き方の例を 1 つ。
@@ -77,10 +133,15 @@ radii: [4, 8, 16]
 - 採らなかった決まり: S2 「<採らなかった文の引用>」(採らなかった理由: <理由>)
 ```
 
+## Google の検査の道具での検査
+
+- `DESIGN.md` は、`design.md lint --format json <DESIGN.md のパス>` の結果の `summary.errors` が 0 の状態とする。この道具は、`summary.errors` が 0 のときは終了コード 0 を、1 以上のときは終了コード 1 を返す。合否は `summary.errors` で決め、終了コードが 0 と 1 のどちらでもないときと、出力が JSON でないときは、検査ができなかったものとする。
+- `error` の指摘(例: 指したトークンがない `broken-ref`)は、すべて直す。`warning` の指摘のうち、`contrast-ratio`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は直す。そのほかの `warning`(例: どの部品も使わないトークンの `orphaned-tokens`)は、ルールの文書の値のとおりなら残す。
+
 ## DESIGN.md に入れない決まり
 
 次の 3 種類の決まりは、`DESIGN.md` に入れない。generating-design-md-from-rules は、その決まりを、結果のフォルダの `DESIGN.mdに入れなかった決まり.md` に、出典と、入れなかった理由と一緒に書く。
 
 - 図や画像だけで書かれていて、文で書き直せない決まり
-- 本文の 6 つの節のどれにも当たらない決まり(例: 開発の体制、文書の更新の手順)
+- 規則を置く 8 個の節のどれにも当たらない決まり(例: 開発の体制、文書の更新の手順)
 - 画面のファイルでも画面でも、合否が 1 つに決まらない決まり

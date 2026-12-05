@@ -13,14 +13,14 @@ const w = (rel, body) => { const p = path.join(D, rel); fs.mkdirSync(path.dirnam
 const f = (n, id, quote, file = "a.css") => ({ number: n, weight: "直す", single: false, rule_file: "DESIGN.md", rule_id: id, rule_line: 10, rule_viewpoint: `${id}: 規則の文`, file, line: n, quote, occurrence: 1,
   rule_quote: "q", problem: "p", fix_before: "b", fix_after: "a", fix_reason: "r", decision_needed: false });
 const block = (id) => [`### ${id}: 規則の文`, "- 出典: S1 「x」", "- 重さ: 直す", "- 確かめる場所: コード", "- 合格の例: a", "- 違反の例: b", ""];
-const design = w("DESIGN.md", ["---", "name: t", "---", "", "## 色", "", ...block("色-01"), "## 余白とレイアウト", "", ...block("余白とレイアウト-01"), "## 動き", "", ...block("動き-01"), ...block("動き-02"),
-  "## 部品", "", ...block("部品-01"), ...block("部品-02"), "### 部品-03: (消した規則)", ""].join("\n"));
-const notFix = w("直さないと決めた箇所の一覧.md", ["# 直さないと決めた箇所の一覧", "", "| 引用 | 規則の観点 | 理由 |", "|---|---|---|", "| `margin:  0;` | 余白とレイアウト-01: 規則の文 | 決まりの外の画面 |"].join("\n"));
+const design = w("DESIGN.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#0017C1\"", "---", "", "## Overview", "", "## Colors", "", ...block("Colors-01"), "## Layout", "", ...block("Layout-01"),
+  "## Components", "", ...block("Components-01"), ...block("Components-02"), "### Components-03: (消した規則)", "", "## Motion", "", ...block("Motion-01"), ...block("Motion-02"), "## Sources", "", "- S1: t の決まり(場所: rules.md、version: 0000)"].join("\n"));
+const notFix = w("直さないと決めた箇所の一覧.md", ["# 直さないと決めた箇所の一覧", "", "| 引用 | 規則の観点 | 理由 |", "|---|---|---|", "| `margin:  0;` | Layout-01: 規則の文 | 決まりの外の画面 |"].join("\n"));
 const R = path.join(D, "results");
-const prev = w("results/指摘の一覧.json", [f(1, "部品-01", "outline: none;"), f(2, "色-01", "color: #999;"), f(3, "余白とレイアウト-01", "height: 32px;"),
-  f(4, "色-01", "color: #888;", "other.css"), f(5, "余白とレイアウト-01", "margin: 0;"), f(6, "部品-03", "border: 0;"), f(10, "動き-01", "transition: all;", "b.css")]);
-w("results/調べ直し-2/調べ直しの結果.json", [f(7, "動き-01", "x")]);
-const cur = w("cur.json", [{ ...f(1, "色-01", "color: #999;"), line: 30, rule_line: 12 }, f(2, "動き-02", "transition: all;"), f(3, "部品-02", "outline: 0;")]);
+const prev = w("results/指摘の一覧.json", [f(1, "Components-01", "outline: none;"), f(2, "Colors-01", "color: #999;"), f(3, "Layout-01", "height: 32px;"),
+  f(4, "Colors-01", "color: #888;", "other.css"), f(5, "Layout-01", "margin: 0;"), f(6, "Components-03", "border: 0;"), f(10, "Motion-01", "transition: all;", "b.css")]);
+w("results/調べ直し-2/調べ直しの結果.json", [f(7, "Motion-01", "x")]);
+const cur = w("cur.json", [{ ...f(1, "Colors-01", "color: #999;"), line: 30, rule_line: 12 }, f(2, "Motion-02", "transition: all;"), f(3, "Components-02", "outline: 0;")]);
 const out = path.join(D, "突き合わせた結果.json");
 const args = ["--previous", prev, "--results", R, "--out", out, "--design", design, "--not-fix", notFix, "--checked", path.join(D, "src", "a.css"), "--checked", "b.css", cur];
 const r = run(args);
@@ -34,12 +34,12 @@ t("両方にある指摘は残っているで、番号を前のまま変えな�
 t("前になくて今ある指摘は新しく出たで、すべての回の最も大きい番号の続きを付ける", x.new.map((v) => v.number).join() === "11,12" && x.new.every((v) => v.status === "新しく出た"));
 const s = r.status === 0 ? JSON.parse(r.stdout) : {};
 t("4 つに分けた番号と残りの件数を標準出力に出す", s.fixed.join() === "1,3,10" && s.out_of_range.join() === "4" && s.not_fix.join() === "5" && s.rule_removed.join() === "6" && s.remaining_count === 3);
-const scr = { ...f(8, "色-01", ""), url: "http://localhost/a", width: 375, selector: ".x", photo: "p.png", file_guessed: true };
+const scr = { ...f(8, "Colors-01", ""), url: "http://localhost/a", width: 375, selector: ".x", photo: "p.png", file_guessed: true };
 const sp = w("s/p.json", [scr]);
 const so = (u) => { const o = path.join(D, `s-${u.length}.json`); run(["--previous", sp, "--results", path.join(D, "s"), "--out", o, "--design", design, ...u, w("s/c.json", [])]); return JSON.parse(fs.readFileSync(o, "utf8")); };
 t("画面の指摘は、URL が今回の画面の URL にあれば直った、なければ範囲の外", so(["--url", "http://localhost/a"]).fixed.length === 1 && so([]).out_of_range.length === 1);
 const ph = { ...scr, selector: "", photo_area: "右上の閉じるボタン" };
-const pnf = w("ph/nf.md", "| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| `http://localhost/a の 右上の閉じるボタン` | 色-01: 規則の文 | 飾り |\n");
+const pnf = w("ph/nf.md", "| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| `http://localhost/a の 右上の閉じるボタン` | Colors-01: 規則の文 | 飾り |\n");
 const po = path.join(D, "ph.json");
 run(["--previous", w("ph/p.json", [ph]), "--results", path.join(D, "ph"), "--out", po, "--design", design, "--not-fix", pnf, "--url", "http://localhost/a", w("ph/c.json", [])]);
 t("写真の指摘は、引用が「<url> の <写真の中の場所>」の行で直さないと決めたに入る", JSON.parse(fs.readFileSync(po, "utf8")).not_fix.length === 1);

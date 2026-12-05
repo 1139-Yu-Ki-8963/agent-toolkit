@@ -4,12 +4,12 @@
 const fs = require("fs");
 
 const STRINGS = ["rule_file", "rule_id", "rule_viewpoint", "file", "quote", "rule_quote", "problem", "fix_before", "fix_reason"];
-const RULE_ID = /^(色|文字組み|余白とレイアウト|動き|部品|アクセシビリティ)-\d{2,}$/;
+const RULE_ID = /^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-\d{2,}$/;
 
 function problemOf(item) {
   if (item === null || typeof item !== "object" || Array.isArray(item)) return "指摘がオブジェクトでない";
   for (const k of STRINGS) if (typeof item[k] !== "string") return `${k} が文字列でない`;
-  if (!RULE_ID.test(item.rule_id)) return "rule_id が「<節>-<2 桁以上の番号>」の形でない";
+  if (!RULE_ID.test(item.rule_id)) return "rule_id が「<番号の頭の語>-<2 桁以上の番号>」の形でない";
   if (!Number.isInteger(item.rule_line) || item.rule_line < 1) return "rule_line が 1 以上の整数でない";
   if (!Number.isInteger(item.line) || item.line < 0) return "line が 0 以上の整数でない";
   if (!Number.isInteger(item.occurrence) || item.occurrence < 1) return "occurrence が 1 以上の整数でない";
