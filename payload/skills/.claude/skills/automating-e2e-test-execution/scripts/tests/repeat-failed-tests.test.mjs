@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// repeat-failed-tests.mjs のテスト。npm は、PATH の先頭に置いた偽の npm で置き換える。一時ファイルは TMPDIR の下に作り、終わりに消す。
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'repeat-failed-tests.mjs');
+// 偽の npm: 引数を記録し、秘密の行と普通の行を出し、--output のフォルダに report.json を書く。
+// --repeat-each のときは回数だけ結果を作り、repeatPass の回数だけ合格にする。--retries のときは flaky のファイルを flaky にする。
+const FAKE_NPM = `#!/usr/bin/env node
+const fs = require('fs');
+const path = require('path');
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.FAKE_NPM_LOG, JSON.stringify(args) + '\\n');
+const mode = JSON.parse(process.env.FAKE_NPM_MODE || '{}');
+console.log('普通の行');
+console.log('DB_SECRET=abc');
+console.error('値 eyJ' + 'b'.repeat(30));
+console.error('sk_live_abc');
+console.error('標準エラーの普通の行');
+const at = args.indexOf('--output');
+const output = at >= 0 ? args[at + 1] : null;
+if (!output || (mode.noReport || []).includes(output)) process.exit(1);
+const pick = args.find((a) => /^tests\\/.+\\.e2e\\.ts$/.test(a));
+const ri = args.indexOf('--repeat-each');
+const rep = ri >= 0 ? Number(args[ri + 1]) : 1;
+const files = pick ? [pick] : fs.readdirSync('tests').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'tests/' + f);
+const st = (f, i) => {
+  if (args.includes('--retries') && (mode.flaky || []).includes(f)) return 'flaky';
+  if (rep > 1 && mode.repeatPass && f in mode.repeatPass) return i < mode.repeatPass[f] ? 'passed' : 'failed';
+  return 'passed';
+};
+const results = files.flatMap((f) => Array.from({ length: rep }, (_, i) => ({ kind: 'test', selected: true, file: f, titlePath: [f], status: st(f, i) })));
+const n = (s) => results.filter((x) => x.status === s).length;
+const ok = results.length > 0 && n('passed') === results.length;
+fs.mkdirSync(output, { recursive: true });
+fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ run: { status: ok ? 'passed' : 'failed', summary: { selected: results.length, passed: n('passed'), failed: n('failed'), flaky: n('flaky'), interrupted: 0, skipped: 0 }, errors: [], results } }));
+process.exit(ok ? 0 : 1);
+`;
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'repeat-failed-tests-'));
+let failures = 0;
+const check = (name, ok, diff) => { console.log(ok ? `合格: ${name}` : `失敗: ${name}: ${diff}`); if (!ok) failures++; };
+let count = 0;
+// e2e のフォルダを作る。files は、パスと中身の組(null はそのパスを作らない)。
+function setup(files = {}) {
+  const dir = path.join(root, `e2e-${++count}`);
+  const base = {
+    'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run' } }),
+    'tests/結合-TC-001.e2e.ts': 'expect(1);\n',
+    'tests/結合-TC-002.e2e.ts': 'expect(1);\n',
+    ...files,
+  };
+  for (const [p, s] of Object.entries(base)) {
+    if (s === null) continue;
+    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+    fs.writeFileSync(path.join(dir, p), s);
+  }
+  return dir;
+}
+function run(dir, args, mode = {}) {
+  const log = path.join(dir, 'npm-args.log');
+  const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
+  r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+  r.first = r.stdout.split('\n')[0];
+  return r;
+}
+const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
+const F2 = 'tests/結合-TC-002.e2e.ts';
+
+try {
+  fs.mkdirSync(path.join(root, 'bin'));
+  fs.writeFileSync(path.join(root, 'bin', 'npm'), FAKE_NPM);
+  fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
+
+  let dir = setup();
+  let r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { repeatPass: { [F2]: 3 }, flaky: [F2] });
+  const want = [
+    ['run', 'test:e2e', '--', F2, '--repeat-each', '5', '--output', 'results/repeat/結合-TC-002'],
+    ['run', 'test:e2e', '--', '--retries', '2', '--output', 'results/retry'],
+  ];
+  check('流せたら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
+  check('npm を repeat-each 5 と retries 2 の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify(want), JSON.stringify(r.calls));
+  let j = last(r);
+  check('最後の行の JSON が 5 回のうち合格した回数と retries の status を持つ', j && j.tests.length === 1 && j.tests[0].passed === 3 && j.tests[0].total === 5 && j.tests[0].retryStatus === 'flaky' && j.retryOutput === 'results/retry', r.stdout);
+  const log = fs.readFileSync(path.join(dir, 'logs', 'repeat-結合-TC-002.txt'), 'utf8');
+  check('ログは普通の行を標準出力と標準エラーから残す', log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
+  check('ログは秘密の語と鍵の形の文字列の行を除く', !/DB_SECRET|eyJ|sk_live_/.test(log), log);
+  check('retries の流しのログを書く', fs.existsSync(path.join(dir, 'logs', 'retry.txt')), fs.readdirSync(path.join(dir, 'logs')).join(','));
+
+  dir = setup();
+  r = run(dir, ['結合', '--ids', 'TC-001,TC-002'], { repeatPass: { [F2]: 0 } });
+  j = last(r);
+  check('--retries がなければ retries を流さない', r.status === 0 && r.calls.length === 2 && r.calls.every((c) => !c.includes('--retries')) && j && j.retryOutput === null, JSON.stringify(r.calls));
+  check('ID ごとに合格した回数を数える', j && j.tests.map((t) => `${t.id}:${t.passed}/${t.total}`).join(',') === 'TC-001:5/5,TC-002:0/5', r.stdout);
+
+  r = run(setup(), ['結合']);
+  check('--ids がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
+  r = run(setup(), ['結合', '--ids', 'TC-001', '--all']);
+  check('知らない引数は終了コード 2', r.status === 2 && /--all/.test(r.first), `${r.status} ${r.first}`);
+  r = run(setup(), ['結合', '--ids', 'TC-003']);
+  check('テストのファイルがなければ終了コード 2', r.status === 2 && /結合-TC-003/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  dir = setup({ 'results/repeat/結合-TC-001/report.json': JSON.stringify({ run: { status: 'passed', summary: {}, errors: [], results: [] } }) });
+  r = run(dir, ['結合', '--ids', 'TC-001'], { noReport: ['results/repeat/結合-TC-001'] });
+  check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+console.log(failures > 0 ? `失敗の数: ${failures}` : 'すべて合格');
+process.exit(failures > 0 ? 1 : 0);

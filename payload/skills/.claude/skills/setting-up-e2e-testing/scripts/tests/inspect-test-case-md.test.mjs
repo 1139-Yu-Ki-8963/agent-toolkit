@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// inspect-test-case-md.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'inspect-test-case-md.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'inspect-test-'));
+const failures = [];
+const check = (name, ok) => { if (!ok) failures.push(name); };
+const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+try {
+  const app = path.join(tmp, 'app');
+  fs.mkdirSync(app);
+  spawnSync('git', ['init', '-q', app]);
+  const head = '| ID | 対象 | 前提条件 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、未実施) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
+  const row = '| TC-001 | 画面 | ログインしていない | なし | 1. 押す | 2. 出る | | | | | |\n';
+  const kari = '\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n';
+  const md = path.join(tmp, 'ok.md');
+  fs.writeFileSync(md, `# 結合のテストケース\n\n- テストベース: a.md、b.md\n- テスト環境:\n\n${head}${row}${kari}`);
+  let r = run(md, app);
+  const j = JSON.parse(r.stdout);
+  check('正しい md は終了コード 0', r.status === 0);
+  check('工程を読む', j.工程 === '結合');
+  check('14 列の形を見分ける', j.形 === '14 列');
+  check('テストベースを読む', j.テストベース.join(',') === 'a.md,b.md');
+  const bad = path.join(tmp, 'bad.md');
+  fs.writeFileSync(bad, `# 結合のテストケース\n\n${head.replace('| 前提条件 ', '')}${row}`);
+  r = run(bad, app);
+  check('足りない列があると終了コード 1', r.status === 1 && /前提条件/.test(r.stdout) && /仮に決めた点/.test(r.stdout));
+  fs.mkdirSync(path.join(app, 'e2e', 'テストケース'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'e2e', 'テストケース', 'テストケース-結合.md'), `${head}${row.replace('| | | | | |', '| 合格 | | | | |')}`);
+  r = run(md, app);
+  check('結果の値を持つ写しがあると終了コード 1', r.status === 1 && JSON.parse(r.stdout).写しが結果の値を持つ === true);
+  r = run(path.join(tmp, 'none.md'), app);
+  check('ない md は終了コード 2', r.status === 2);
+  r = run(md, tmp);
+  check('git のリポジトリでないと終了コード 2', r.status === 2 || spawnSync('git', ['-C', tmp, 'rev-parse']).status === 0);
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+for (const f of failures) console.log(`失敗: ${f}`);
+console.log(failures.length > 0 ? `失敗の数: ${failures.length}` : '成功');
+process.exit(failures.length > 0 ? 1 : 0);

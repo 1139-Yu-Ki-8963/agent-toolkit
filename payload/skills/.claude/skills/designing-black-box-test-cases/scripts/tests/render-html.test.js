@@ -474,4 +474,22 @@ test('テスト観点表.md の写しの横軸を 6 列にすると、観点表�
   assert.ok(widths.every(x => x >= 100), '横軸のどの列も 100px 以上の幅を持つ(' + widths.join('、') + 'px)');
 });
 
+if (fs.existsSync(EXAMPLE)) test('15 列の md のカードは、列「つながる前の行」の ID をカードへのリンクで出し、古い 14 列の md もカードにでき、列の名前が違う md は失敗を返す', () => {
+  const card = html(ex).split('<details id="結合-tc-004" class="card">')[1].split('</details>')[0];
+  assert.ok(card.includes('<dt>つながる前の行</dt><dd><a class="mono" href="#結合-tc-001">TC-001</a>、<a class="mono" href="#結合-tc-003">TC-003</a></dd>'), card);
+  const d = path.join(root, 'old14');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
+  const md15 = fs.readFileSync(path.join(ex, 'テストケース-結合.md'), 'utf8');
+  const drop = md => md.split('\n').map(l => /^\| (ID|-|TC-)/.test(l) ? l.split('|').filter((_, k) => k !== 7).join('|') : l).join('\n');
+  fs.writeFileSync(path.join(d, 'テストケース-結合.md'), drop(md15));
+  const r = run(RENDER, d);
+  assert.strictEqual(r.status, 0, r.stderr);
+  const old = html(d).split('<details id="結合-tc-004" class="card">')[1].split('</details>')[0];
+  assert.ok(old.includes('<dt>1. 前提条件</dt>') && !old.includes('つながる前の行'), '14 列の md のカードは、つながる前の行の欄を持たない');
+  fs.writeFileSync(path.join(d, 'テストケース-結合.md'), md15.replace('| 前提条件 | つながる前の行 |', '| 前提条件 | 前の行 |'));
+  const bad = run(RENDER, d);
+  assert.strictEqual(bad.status, 1);
+  assert.ok(bad.stderr.includes('15 列(古い md は、列「つながる前の行」のない 14 列)の決まった形でない'), bad.stderr);
+});
+
 console.log(n + ' 件が成功');

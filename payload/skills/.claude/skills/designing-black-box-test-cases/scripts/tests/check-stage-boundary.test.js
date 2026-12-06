@@ -169,4 +169,33 @@ test('外部へ渡す行を持つ範囲の見出しは、その行を理由に�
   assert.strictEqual(r2.status, 0, r2.stdout + r2.stderr);
 });
 
+// 見本の md の、最初の表(テストケースの表)の行のセルを書き換える。k は列の番号(0 から)
+const setCell = (md, id, k, v) => md.replace(new RegExp('^\\| ' + id + ' \\|.*$', 'm'), l => { const c = l.split('|'); c[k + 1] = ' ' + v + ' '; return c.join('|'); });
+
+test('列「つながる前の行」のない 14 列のテストケースの表の md を、違反とする', () => {
+  const t = sample('結合').split('\n').map(l => /^\| (ID|-|TC-)/.test(l) ? l.split('|').filter((_, k) => k !== 7).join('|') : l).join('\n');
+  const r = run(write('テストケース-結合-8.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の テストケースの表: 列が「ID、対象'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, '14 列の md には、行ごとの書き方の違反を重ねて出さない');
+});
+
+test('前の行の ID を指す前提条件と、「だれ、画面、データ」の形でない前提条件を、違反とする', () => {
+  const t = setCell(setCell(sample('結合'), 'TC-004', 5, 'だれ: ログインしていない。画面: なし(外部: 確認メール)。データ: TC-001 で登録した会員がいる。'), 'TC-005', 5, '会員登録の入力画面(URL は仮-1)が開いていて、登録 API が動いている');
+  const r = run(write('テストケース-結合-9.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「前提条件」が、表の行の ID'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-005: 列「前提条件」が「だれ:'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 2, r.stdout);
+});
+
+test('表にない行か自分の行を指す「つながる前の行」と、空の準備を、違反とする', () => {
+  const t = setCell(setCell(setCell(sample('結合'), 'TC-004', 6, 'TC-001、TC-099'), 'TC-005', 6, 'TC-005'), 'TC-006', 7, '');
+  const r = run(write('テストケース-結合-10.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「つながる前の行」'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-005: 列「つながる前の行」'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-006: 列「準備」が空である'), r.stdout);
+});
+
 console.log(n + ' 件が成功');

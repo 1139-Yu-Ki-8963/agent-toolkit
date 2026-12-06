@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+// run-e2e-tests.mjs のテスト。npm は、PATH の先頭に置いた偽の npm で置き換える。一時ファイルは TMPDIR の下に作り、終わりに消す。
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-e2e-tests.mjs');
+// 偽の npm: 引数を記録し、秘密の行と普通の行を出し、--output のフォルダに report.json を書く。
+const FAKE_NPM = `#!/usr/bin/env node
+const fs = require('fs');
+const path = require('path');
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.FAKE_NPM_LOG, JSON.stringify(args) + '\\n');
+const mode = JSON.parse(process.env.FAKE_NPM_MODE || '{}');
+console.log('普通の行');
+console.log('API_KEY=abc');
+console.error('値 eyJ' + 'a'.repeat(30));
+console.error('sk_test_abc');
+console.error('標準エラーの普通の行');
+const at = args.indexOf('--output');
+const output = at >= 0 ? args[at + 1] : null;
+if (!output || (mode.noReport || []).includes(output)) process.exit(1);
+const pick = args.find((a) => /^tests\\/.+\\.e2e\\.ts$/.test(a));
+const files = pick ? [pick] : fs.readdirSync('tests').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'tests/' + f);
+const results = files.map((f) => ({ kind: 'test', selected: true, file: f, titlePath: [f], status: (mode.fail || []).includes(f) ? 'failed' : 'passed' }));
+const n = (s) => results.filter((x) => x.status === s).length;
+const errors = (mode.runErrors || []).includes(output) ? [{ message: '誤り' }] : [];
+const ok = results.length > 0 && n('passed') === results.length && errors.length === 0;
+fs.mkdirSync(output, { recursive: true });
+fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ run: { status: ok ? 'passed' : 'failed', startedAt: '2026-12-05T00:00:00.000Z', summary: { selected: results.length, passed: n('passed'), failed: n('failed'), flaky: 0, interrupted: 0, skipped: 0 }, errors, results } }));
+process.exit(ok ? 0 : 1);
+`;
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'run-e2e-tests-'));
+let failures = 0;
+const check = (name, ok, diff) => { console.log(ok ? `合格: ${name}` : `失敗: ${name}: ${diff}`); if (!ok) failures++; };
+let count = 0;
+// e2e のフォルダを作る。files は、パスと中身の組。
+function setup(files = {}) {
+  const dir = path.join(root, `e2e-${++count}`);
+  const base = {
+    'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run' } }),
+    'テストケース/テストケース-結合.md': '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
+    'tests/結合-TC-001.e2e.ts': 'expect(1);\n',
+    'tests/結合-TC-002.e2e.ts': 'expect(1);\n',
+    ...files,
+  };
+  for (const [p, s] of Object.entries(base)) {
+    if (s === null) continue;
+    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+    fs.writeFileSync(path.join(dir, p), s);
+  }
+  return dir;
+}
+function run(dir, args, mode = {}) {
+  const log = path.join(dir, 'npm-args.log');
+  const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
+  r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+  r.first = r.stdout.split('\n')[0];
+  return r;
+}
+const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
+const MD = 'テストケース/テストケース-結合.md';
+
+try {
+  fs.mkdirSync(path.join(root, 'bin'));
+  fs.writeFileSync(path.join(root, 'bin', 'npm'), FAKE_NPM);
+  fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
+
+  let dir = setup();
+  let r = run(dir, ['結合', MD]);
+  const want = [
+    ['run', 'test:e2e', '--', '--output', 'results/all-1'],
+    ['run', 'test:e2e', '--', '--output', 'results/all-2'],
+    ['run', 'test:e2e', '--', 'tests/結合-TC-001.e2e.ts', '--output', 'results/single/結合-TC-001'],
+    ['run', 'test:e2e', '--', 'tests/結合-TC-002.e2e.ts', '--output', 'results/single/結合-TC-002'],
+  ];
+  check('すべて合格なら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
+  check('npm を all-1、all-2、行ごとの single の順の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify(want), JSON.stringify(r.calls));
+  let j = last(r);
+  check('最後の行の JSON が 4 つの流しの名前、output、合否を持つ', j && j.runs.map((x) => `${x.name}|${x.output}|${x.passed}`).join(',') === 'all-1|results/all-1|true,all-2|results/all-2|true,single-結合-TC-001|results/single/結合-TC-001|true,single-結合-TC-002|results/single/結合-TC-002|true', r.stdout);
+  const log = fs.readFileSync(path.join(dir, 'logs', 'all-1.txt'), 'utf8');
+  check('ログは普通の行を標準出力と標準エラーから残す', log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
+  check('ログは秘密の語と鍵の形の文字列の行を除く', !/API_KEY|eyJ|sk_test_/.test(log), log);
+  check('流しごとのログを書く', ['all-2', 'single-結合-TC-001', 'single-結合-TC-002'].every((n) => fs.existsSync(path.join(dir, 'logs', `${n}.txt`))), fs.readdirSync(path.join(dir, 'logs')).join(','));
+
+  dir = setup();
+  r = run(dir, ['結合', MD], { fail: ['tests/結合-TC-002.e2e.ts'] });
+  j = last(r);
+  check('落ちたテストがあれば終了コード 1', r.status === 1, `終了コード ${r.status}`);
+  check('落ちた流しで止める', r.calls.length === 1 && j && j.runs.length === 1, `呼び出し ${r.calls.length} 回`);
+  check('落ちたテストの ID、ファイル、status を出す', j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'tests/結合-TC-002.e2e.ts', status: 'failed' }]), r.stdout);
+
+  dir = setup({ 'tests/結合-TC-009.e2e.ts': 'expect(1);\n' });
+  r = run(dir, ['結合', MD]);
+  j = last(r);
+  check('MD にない行のファイルがあれば終了コード 1', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-009' && f.status === 'MD にない行'), r.stdout);
+
+  dir = setup({ 'tests/結合-TC-002.e2e.ts': null });
+  r = run(dir, ['結合', MD]);
+  j = last(r);
+  check('行のテストのファイルがなければ終了コード 1', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-002' && f.status === 'ファイルがない'), r.stdout);
+
+  r = run(setup(), []);
+  check('引数がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
+  r = run(setup({ [MD]: '| 番号 | 確かめること |\n|---|---|\n| 1 | a |\n' }), ['結合', MD]);
+  check('列「ID」がなければ終了コード 2', r.status === 2 && /ID/.test(r.first), `${r.status} ${r.first}`);
+  r = run(setup({ 'package.json': '{"scripts":{}}' }), ['結合', MD]);
+  check('scripts に test:e2e がなければ終了コード 2', r.status === 2 && /test:e2e/.test(r.first), `${r.status} ${r.first}`);
+  dir = setup({ 'results/all-1/report.json': JSON.stringify({ run: { status: 'passed', summary: { selected: 2, passed: 2, failed: 0, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } }) });
+  r = run(dir, ['結合', MD], { noReport: ['results/all-1'] });
+  check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
+  r = run(setup(), ['結合', MD], { runErrors: ['results/all-1'] });
+  check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+console.log(failures > 0 ? `失敗の数: ${failures}` : 'すべて合格');
+process.exit(failures > 0 ? 1 : 0);

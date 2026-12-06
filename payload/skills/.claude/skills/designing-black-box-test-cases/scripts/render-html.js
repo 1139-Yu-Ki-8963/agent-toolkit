@@ -11,8 +11,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', '準備', '手順', '期待結果', '結果(合格、不合格、未実施)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
-const KEYS = ['id', 'target', 'viewpoint', 'check', 'technique', 'precondition', 'preparation', 'steps', 'expected', 'result', 'actual', 'date', 'tester', 'evidence'];
+const HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', '結果(合格、不合格、未実施)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'], OLD_HEADER = HEADER.filter(h => h !== 'つながる前の行');
+const KEYS = ['id', 'target', 'viewpoint', 'check', 'technique', 'precondition', 'prev', 'preparation', 'steps', 'expected', 'result', 'actual', 'date', 'tester', 'evidence'];
 const HEADS = {
   '網羅': ['確かめるべきもの', '種類', 'テストケース', '網羅', '確かめていない理由'],
   '今回の状態': ['項目', '値'],
@@ -145,11 +145,11 @@ function parseMd(file) {
     i++;
   }
   const main = sections[0].tables[0];
-  if (!main || main.head.join('|') !== HEADER.join('|')) fail(file + ' のテストケースの表の見出しの行が 14 列の決まった形でない');
+  if (!main || ![HEADER, OLD_HEADER].some(h => main.head.join('|') === h.join('|'))) fail(file + ' のテストケースの表の見出しの行が 15 列(古い md は、列「つながる前の行」のない 14 列)の決まった形でない');
   const cases = main.rows.map(r => {
-    if (r.length !== HEADER.length) fail(file + ' の行「' + (r[0] || '') + '」のセルが ' + r.length + ' 個で、14 個でない');
+    if (r.length !== main.head.length) fail(file + ' の行「' + (r[0] || '') + '」のセルが ' + r.length + ' 個で、' + main.head.length + ' 個でない');
     const o = {};
-    KEYS.forEach((k, j) => { o[k] = r[j]; });
+    main.head.forEach((h, j) => { o[KEYS[HEADER.indexOf(h)]] = r[j]; });
     return o;
   });
   const sec = name => sections.find(s => s.heading === name);
@@ -291,7 +291,7 @@ function renderStage(doc, bases, store) {
     return `<details id="${esc(tcId(S, c.id))}" class="card">
 <summary><span class="mono">${esc(c.id)}</span><span class="ck">${esc(c.check)}</span><span class="pill r-${esc(resultOf(c))}">${esc(resultOf(c))}</span></summary>
 <dl class="grid3"><div><dt>対象</dt><dd>${esc(c.target)}</dd></div><div><dt>テスト観点</dt><dd>${esc(c.viewpoint)}</dd></div><div><dt>テスト技法</dt><dd>${esc(c.technique)}</dd></div>
-<div class="full"><dt>1. 前提条件</dt><dd>${R(c.precondition)}</dd></div><div class="full"><dt>2. 準備</dt><dd>${R(c.preparation)}</dd></div></dl>
+<div class="full"><dt>1. 前提条件</dt><dd>${R(c.precondition)}</dd></div>${c.prev === undefined ? '' : '<div class="full"><dt>つながる前の行</dt><dd>' + (c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')) + '</dd></div>'}<div class="full"><dt>2. 準備</dt><dd>${R(c.preparation)}</dd></div></dl>
 <table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody>${rows}</tbody></table>
 ${tmpHtml}
 <dl class="grid4 res"><div><dt>実際の結果</dt><dd>${dash(c.actual)}</dd></div><div><dt>実施日</dt><dd>${dash(c.date)}</dd></div><div><dt>実施者</dt><dd>${dash(c.tester)}</dd></div><div><dt>証跡と不具合の番号</dt><dd>${dash(c.evidence)}</dd></div></dl>
@@ -308,7 +308,7 @@ ${tmpHtml}
   const ids = g => g.idx.length === 1 ? esc(doc.cases[g.idx[0]].id) : g.idx[g.idx.length - 1] - g.idx[0] === g.idx.length - 1 ? esc(doc.cases[g.idx[0]].id) + '〜' + esc(doc.cases[g.idx[g.idx.length - 1]].id) : esc(doc.cases[g.idx[0]].id) + ' から';
   const groupsHtml = groups.map((g, k) => '<details class="tgroup"' + (k === 0 || doc.cases.length <= GROUP_CARDS ? ' open' : '') + '><summary><span class="gt">' + esc(g.target) + '</span> <span class="sub">' + ids(g) + '(' + g.idx.length + ' 件)</span></summary><div class="cardlist">' + g.idx.map(i => cards[i]).join('\n') + '</div></details>').join('\n');
 
-  const casesPage = page('cases', 'テストケース', '対象ごとにまとめた。1 行を押すと、前提条件、準備、手順と期待結果が開く。',
+  const casesPage = page('cases', 'テストケース', '対象ごとにまとめた。1 行を押すと、前提条件、つながる前の行、準備、手順と期待結果が開く。',
     doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありません</p>');
   const usedBy = {};
   doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });

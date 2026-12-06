@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// check-end-conditions.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-end-conditions.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-end-'));
+let failed = 0;
+const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
+const w = (dir, p, s) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), s); };
+const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
+const SECRET = 'secret-value-123';
+const IDS = ['TC-001', 'TC-002'];
+
+// report.json を書く。status を渡すと、1 件目のテストとその流しを落ちた形にする。
+function report(dir, out, ids, status = 'passed') {
+  const results = ids.map((id, i) => ({ kind: 'test', selected: true, file: `tests/結合-${id}.e2e.ts`, status: i === 0 ? status : 'passed' }));
+  const bad = status === 'passed' ? 0 : 1;
+  w(dir, `${out}/report.json`, JSON.stringify({ run: { status: bad ? 'failed' : 'passed', startedAt: '2026-12-05T00:00:00Z', summary: { selected: ids.length, passed: ids.length - bad, failed: bad, interrupted: 0, flaky: 0, skipped: 0 }, errors: [], results } }));
+}
+// 終わりの条件がすべて合格する e2e のフォルダを作る。
+function makeOk(dir) {
+  w(dir, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-001 | a |\n| TC-002 | b |\n');
+  for (const id of IDS) w(dir, `tests/結合-${id}.e2e.ts`, "import { expect } from 'e2e';\nexpect(1).toBe(1);\n");
+  w(dir, 'e2e.config.ts', "export default { cache: 'off' };\n");
+  report(dir, 'results/all-1', IDS);
+  report(dir, 'results/all-2', IDS);
+  for (const id of IDS) report(dir, `results/single/結合-${id}`, [id]);
+  w(dir, '仕分け-結合.md', '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n| TC-001 | results/all-1 | コードの誤り | 部品の取り方 | tests/結合-TC-001.e2e.ts | はい |\n');
+  w(dir, '.env.local', `E2E_USER_ADMIN_PASSWORD=${SECRET}\n`);
+}
+const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '試しのファイル'];
+
+try {
+  // 正常: 10 本の条件がすべて 0。
+  const ok = path.join(tmp, 'ok');
+  makeOk(ok);
+  const r0 = run(ok, '結合');
+  check('すべて合格なら 0', r0.status === 0, `終了コード ${r0.status}、出力 ${r0.stdout.trim()}`);
+  check('条件ごとに終了コード 0 を出す', NAMES.every((n) => code(r0.stdout, n) === '0'), r0.stdout.trim());
+
+  // 正常: 仕分けが 0 行の表でも合格する。
+  w(ok, '仕分け-結合.md', '| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n');
+  const r1 = run(ok, '結合');
+  check('0 行の仕分けは合格', code(r1.stdout, '仕分け') === '0', r1.stdout.trim());
+
+  // 指摘あり: all-2 が落ち、仕分けが直していない行を持ち、expect がなく、秘密の値があり、試しのファイルの置き場が残る。
+  const ng = path.join(tmp, 'ng');
+  makeOk(ng);
+  report(ng, 'results/all-2', IDS, 'failed');
+  w(ng, '仕分け-結合.md', '| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n| TC-001 | results/all-2 | わからない | a | なし | いいえ |\n');
+  w(ng, 'tests/結合-TC-002.e2e.ts', `const p = '${SECRET}';\n`);
+  w(ng, 'tests/結合-TC-009.e2e.ts', "expect(1);\n");
+  fs.mkdirSync(path.join(ng, '.e2e/try-files'), { recursive: true });
+  const r2 = run(ng, '結合');
+  check('不合格があれば 1', r2.status === 1, `終了コード ${r2.status}`);
+  check('all-2 の report と rows は 1', code(r2.stdout, 'all-2 の report') === '1' && code(r2.stdout, 'all-2 の rows') === '1', r2.stdout.trim());
+  check('all-1 の report は 0', code(r2.stdout, 'all-1 の report') === '0', r2.stdout.trim());
+  check('表にない行のファイルを出す', /結合-TC-009\.e2e\.ts: テストケースの md にない行のファイル/.test(r2.stdout), r2.stdout.trim());
+  check('仕分けは 1', code(r2.stdout, '仕分け') === '1', r2.stdout.trim());
+  check('静的な確かめは 1 で、違反の行を出す', code(r2.stdout, '静的な確かめ') === '1' && /結合-TC-002\.e2e\.ts: expect がない/.test(r2.stdout), r2.stdout.trim());
+  check('秘密の値は 1 で、値を出さない', code(r2.stdout, '秘密の値') === '1' && !r2.stdout.includes(SECRET), r2.stdout.trim());
+  check('試しのファイルは 1', code(r2.stdout, '試しのファイル') === '1', r2.stdout.trim());
+
+  // 呼び出しの誤り: 工程がない。
+  const r3 = run(ok);
+  check('工程がないと 2', r3.status === 2 && r3.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r3.status}`);
+
+  // 読むファイルがない: all-1 の report.json と、1 ファイルずつ流した結果。
+  const miss = path.join(tmp, 'miss');
+  makeOk(miss);
+  fs.rmSync(path.join(miss, 'results/all-1'), { recursive: true });
+  fs.rmSync(path.join(miss, 'results/single'), { recursive: true });
+  fs.mkdirSync(path.join(miss, 'results/single'));
+  const r4 = run(miss, '結合');
+  const first = r4.stdout.split('\n')[0];
+  check('report.json がないと 2 で、1 行目に理由', r4.status === 2 && first.includes('all-1 の report') && first.includes('results/all-1/report.json'), `終了コード ${r4.status}、1 行目 ${first}`);
+  check('1 ファイルずつの結果が 0 件なら 2', code(r4.stdout, 'single の report') === '2' && code(r4.stdout, 'single の rows') === '2', r4.stdout.trim());
+  check('ほかの条件は 0', code(r4.stdout, 'all-2 の report') === '0' && code(r4.stdout, '仕分け') === '0', r4.stdout.trim());
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(failed > 0 ? 1 : 0);
