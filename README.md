@@ -19,7 +19,7 @@ cp -R agent-toolkit/payload/skills/.claude/skills/<スキル名> <プロジェ�
 cp -R agent-toolkit/payload/skills/.claude/rules/<規約のフォルダ> <プロジェクト>/.claude/rules/
 ```
 
-どのスキルがどの工程で使えるかは、[`payload/スキルの一覧.html`](payload/スキルの一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルの一覧.html)で見る。スキル名を押すと、説明、置き場、連携するスキル、マインドマップが出る。
+Web 開発のどの工程で何を使えるかは、[`payload/Web開発の工程とスキル.html`](payload/Web開発の工程とスキル.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/Web開発の工程とスキル.html)で見る。項目を押すと、説明、使う工程、場所か入れ方、注意が出る。配布フォルダに何が入っていて、規約が何を決めているかは、[`payload/スキルと規約の一覧.html`](payload/スキルと規約の一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html)で見る。規約を開くと、中の規則の見出しと本文が出る。
 
 ## payload 構成
 
@@ -27,8 +27,9 @@ cp -R agent-toolkit/payload/skills/.claude/rules/<規約のフォルダ> <プロ
 
 ```
 payload/
-├── スキルの一覧.html          全 64 本を、Web 開発の工程と種類で並べた一覧(scripts/build-skill-catalog.mjs が作る)
-├── skills/                    単体で動くスキル 14 本
+├── Web開発の工程とスキル.html  Web 開発の 9 工程ごとの規約とスキルと未作成の物(scripts/build-skill-catalog.mjs が作る)
+├── スキルと規約の一覧.html    配布フォルダごとの規約(規則の本文つき)とスキル(scripts/build-skill-catalog.mjs が作る)
+├── skills/                    単体で動くスキル 18 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
 │   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
 │   └── .claude/
@@ -72,9 +73,9 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 ## skills と 隔離
 
-`skills/` の 14 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
+`skills/` の 18 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
 
-隔離のほかの 48 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。図は、スキル drawing-skill-mindmap が、SKILL.md とフォルダのファイルから作る。`スキルの一覧.html` は、この図があるスキルで、図を埋め込んで見せる。
+隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。図は、スキル drawing-skill-mindmap が、SKILL.md とフォルダのファイルから作る。`Web開発の工程とスキル.html` と `スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
 
 `隔離/` の 16 本は、ほかの作品(pstack、gstack)を訳した形のままで、スキルの雛形(phase と step、全スキル共通の決まり.md)で作り直していないものである。作り直したら、`skills/` に移す。もとにした作品のライセンスは、`隔離/engineering-handbook/LICENSE`、`隔離/test-skills/LICENSE`、`隔離/test-skills/NOTICE.md`、`隔離/test-skills/third-party/` にある。`隔離/engineering-handbook/` の README と NOTICE は、2026-12-03 の時点の公開の版のまま止めている(対応表の manual)。
 
@@ -92,8 +93,8 @@ agent-toolkit/
 ├── payload/                         配布物(上の「payload 構成」)
 └── scripts/
     ├── sync-payload.mjs             乖離検知と同期(--list / --check / --check-artifacts / --apply)
-    ├── build-skill-catalog.mjs      payload/スキルの一覧.html を作る(--check で古いかを確かめる)
-    ├── skill-catalog.json           一覧の工程、種類、連携の値
+    ├── build-skill-catalog.mjs      payload の 2 つの一覧の HTML を作る(--check で古いかと、データの抜けを確かめる)
+    ├── skill-catalog.json           一覧の工程の行、日本語の一言、出どころ、配布フォルダごとの規約とスキル
     ├── check-payload-sync.sh        commit 時に乖離を検知して止める hook
     ├── check-payload-artifacts.sh   commit 時に配布禁止の生成物を検知して止める hook
     └── payload-artifacts.json       配布禁止パターン(公開側は枠だけ)
