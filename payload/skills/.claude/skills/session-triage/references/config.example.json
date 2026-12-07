@@ -1,17 +1,16 @@
 {
-  "owner": "あなた",
-  "language": "ja",
-  "data_dir": "~/.claude/session-triage",
-  "report_path": "~/.claude/session-triage/latest.md",
+  "data_dir": ".claude/session-triage",
+  "report_path": ".claude/session-triage/latest.md",
   "timezone": "Asia/Tokyo",
   "max_sessions": 100,
 
   "emoji": {
-    "working": "🤖作業中",
-    "needs_reply": "🙋💬返信待ち",
-    "needs_review": "🙋👀レビュー待ち",
-    "done": "✅完了"
+    "working": "🤖 作業中",
+    "needs_reply": "🙋💬 返信待ち",
+    "needs_review": "🙋👀 レビュー待ち",
+    "done": "✅ 完了"
   },
+  "legacy_status_prefixes": ["🤖作業中", "🙋💬返信待ち", "🙋👀レビュー待ち", "✅完了"],
   "legacy_emoji": ["⏳", "👀", "📤", "🔴", "✅", "🟡", "🔄", "🔵", "🔍", "🟢"],
 
   "skip_title_prefixes": ["【毎日】", "【平日】", "【毎週】", "【30分ごと】"],
@@ -22,6 +21,12 @@
     "start": "23:30",
     "end": "23:59",
     "min_idle_minutes": 60
+  },
+
+  "quiet_hours": {
+    "enabled": false,
+    "start": "00:00",
+    "end": "06:59"
   },
 
   "notify": true
