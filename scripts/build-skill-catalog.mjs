@@ -8,6 +8,7 @@
 //     2. 配布フォルダの SKILL.md を持つスキルと、skill-catalog.json の folders の skills が 1 対 1 で合わない
 //     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
 //     4. web の band と rows が指す項目が items にない。rows の数が phases の数と違う。src が 5 つの出どころのどれでもない。または、出どころが「自作」の項目が payload にない
+//     5. web の band と rows が指す項目の view(観点)が、空か、web の views にない語を持つ。または、items にあるのに band にも rows にも置いていない項目がある
 //   folders にない配布フォルダが payload に増えても、検知しない。
 import fs from "node:fs";
 import path from "node:path";
@@ -186,6 +187,11 @@ Object.entries(W.items).forEach(([id, it]) => {
 });
 
 W.rows.flat().forEach((id) => { if (W.items[id] && !W.cats.includes(W.items[id].cat)) errors.push(`web の items の ${id} の cat「${W.items[id].cat}」は、web の cats のどれでもありません。`); });
+useIds.forEach((id) => { const it = W.items[id]; if (it && (!Array.isArray(it.view) || !it.view.length || it.view.some((v) => !W.views.includes(v)))) errors.push(`web の items の ${id} の view は、${W.views.join("、")} から 1 つ以上を持つ配列にしてください。`); });
+Object.keys(W.items).filter((id) => !useIds.includes(id)).forEach((id) => errors.push(`web の items の ${id} が、band にも rows にも置かれていません。`));
+const viewOf = (id) => W.views.filter((v) => (W.items[id].view || []).includes(v));
+// 段の説明は、段の中の項目の観点から作る。観点ごとに、使える物の数と、未作成を含む全体の数を出す。
+const viewNote = (m) => W.views.map((v) => { const h = m.filter((id) => viewOf(id).includes(v)); return h.length ? `${v} ${h.filter((id) => W.items[id].src !== "未作成").length}/${h.length}` : ""; }).filter(Boolean).join("、");
 const where = {};
 W.band.forEach((id) => { where[id] = ["全工程"]; });
 W.rows.forEach((ids, i) => ids.forEach((id) => { (where[id] = where[id] || []).push(conf.phases[i]); }));
@@ -198,32 +204,31 @@ Object.entries(W.items).forEach(([id, it]) => {
     kind: it.kind, src: it.src, ja: it.ja || id, en: it.src === "未作成" ? "" : id,
     desc: short, full: short === full ? "" : full,
     where: (where[id] || []).join("、"),
+    view: viewOf(id).join("、"),
     locLabel: it.src === "自作" || it.src === "未作成" ? "場所" : "入れ方",
     loc: mine ? mine.loc : it.src === "本体" ? "最初から入っている" : it.src === "未作成" ? "" : `/plugin install ${id}@claude-plugins-official`,
     note: it.note || "",
     fig: mine && mine.fig ? mine.fig : "",
   };
 });
-const sortItems = (ids) => [...new Set(ids)].filter((id) => W.items[id]).sort((a, b) => ORDER.indexOf(W.items[a].src) - ORDER.indexOf(W.items[b].src));
+const sortItems = (ids) => [...new Set(ids)].filter((id) => W.items[id]).sort((a, b) => W.views.indexOf(viewOf(a)[0]) - W.views.indexOf(viewOf(b)[0]) || ORDER.indexOf(W.items[a].src) - ORDER.indexOf(W.items[b].src));
 const count = (ids) => { const u = [...new Set(ids)].filter((id) => W.items[id]); const miss = u.filter((id) => W.items[id].src === "未作成").length; return { use: u.length - miss, miss }; };
 const FIRST = "designing-black-box-test-cases";
 const card = (id) => {
   const it = W.items[id], d = detail[id];
   const kd = `<span class="mk ${it.kind === "規約" ? (it.src === "未作成" ? "mk-rm" : "mk-r") : "mk-sk"}">${esc(it.kind)}</span>`;
   const sr = it.src === "自作" ? "" : `<span class="mk mk-${SRC[it.src]}">${esc(it.src)}</span>`;
-  return `<button type="button" class="card s-${SRC[it.src]}" data-id="${esc(id)}" aria-pressed="${id === FIRST}"><span class="tg">${kd}${sr}</span><span class="ja">${esc(d.ja)}</span>${d.en ? `<span class="en">${esc(d.en)}</span>` : ""}</button>`;
+  return `<button type="button" class="card s-${SRC[it.src]}" data-id="${esc(id)}" aria-pressed="${id === FIRST}"><span class="tg">${kd}${sr}<span class="vw">${esc(viewOf(id).join("・"))}</span></span><span class="ja">${esc(d.ja)}</span>${d.en ? `<span class="en">${esc(d.en)}</span>` : ""}</button>`;
 };
-// 規約を先に、スキルを後に、1 つの格子に続けて並べる。それぞれの中では出どころの順(未作成が最後)。
-const cards = (ids) => { const u = [...new Set(ids)]; const by = (k) => sortItems(u.filter((id) => W.items[id] && W.items[id].kind === k)); return `<div class="cards">${[...by("規約"), ...by("スキル")].map(card).join("")}</div>`; };
+// 規約の行とスキルの行。それぞれの中では、観点の順、同じ観点の中では出どころの順(未作成が最後)。
+const line = (m, kind) => { const ids = sortItems(m.filter((id) => W.items[id].kind === kind)); return ids.length ? `<div class="ln${kind === "規約" ? " r" : ""}"><span class="lh">${kind}</span><div class="cards">${ids.map(card).join("")}</div></div>` : ""; };
 const total = count(useIds);
 const rowsHtml = W.rows.map((ids, i) => {
   const c = count(ids);
   // どの行も、カテゴリーの段に分ける。段の順は web の cats の順。段の中は、規約の行とスキルの行に分ける。
   const u = [...new Set(ids)].filter((id) => W.items[id]);
   const cs = W.cats.filter((k) => u.some((id) => W.items[id].cat === k));
-  const note = W.segs[conf.phases[i]] || {};
-  const line = (m, kind) => { const ids = sortItems(m.filter((id) => W.items[id].kind === kind)); return ids.length ? `<div class="ln${kind === "規約" ? " r" : ""}"><span class="lh">${kind}</span><div class="cards">${ids.map(card).join("")}</div></div>` : ""; };
-  const body = `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${note[k] ? esc(note[k]) + " ・ " : ""}${m.length}</span></div>${line(m, "規約")}${line(m, "スキル")}</div>`; }).join("")}</div>`;
+  const body = `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${esc(viewNote(m))} ・ ${m.length}</span></div>${line(m, "規約")}${line(m, "スキル")}</div>`; }).join("")}</div>`;
   return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${body}</li>`;
 }).join("\n");
 const emptyPhases = W.rows.filter((ids) => count(ids).use === 0).length;
@@ -259,7 +264,7 @@ ${BASE_CSS}
 .stats div.miss{border:1.5px dashed var(--mb)}
 .stats dt{font-size:12px;color:var(--sub)}.stats dd{margin:0;font-size:22px;font-weight:700}
 .legend{padding:12px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:12px;color:var(--sub)}
-.legend b{color:var(--ink)}.legend>span{display:flex;align-items:center;gap:6px}
+.legend b{color:var(--ink)}.legend .vdef{flex:1 1 100%;flex-wrap:wrap;gap:4px 16px}.vdef>span{display:inline-flex;gap:6px}.legend>span{display:flex;align-items:center;gap:6px}
 .mk{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;line-height:18px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
 .mk-r{background:var(--dk);border-color:var(--dk);color:#FFFFFF}
 .mk-sk{border-color:var(--ink);color:var(--ink)}
@@ -295,7 +300,7 @@ ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .s-h,.s-k{background:var(--xf);border-color:var(--xb)}
 .s-m{border:1.5px dashed var(--mb);background:transparent}
 .card[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ac)}
-.tg{display:flex;gap:6px}
+.tg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.vw{margin-left:auto;font-size:11px;color:var(--sub)}
 .card .ja{font-size:14px;font-weight:700;line-height:1.45;word-break:auto-phrase;line-break:strict}.card .en{font-size:11.5px}
 aside{flex:1 1 380px;min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
 @media (min-width:1000px){aside{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto}}
@@ -312,22 +317,24 @@ aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhe
 </head>
 <body>
 <header>
-<div class="ttl"><span class="lbl">配布フォルダ payload の案内 ①</span><h1>Web 開発の工程とスキル</h1><p>工程ごとに、使える規約とスキルと、まだない物を並べています。項目を選ぶと、横に詳細が出ます(狭い画面では、詳細の欄へ移ります)。</p></div>
-<dl class="stats"><div><dt>使える道具</dt><dd>${total.use}</dd></div><div class="miss"><dt>未作成</dt><dd>${total.miss}</dd></div><div><dt>使える物が 0 の工程</dt><dd>${emptyPhases}</dd></div></dl>
+<div class="ttl"><span class="lbl">配布フォルダ payload の案内 ①</span><h1>Web 開発の工程とスキル</h1><p>工程ごとに、カテゴリーと観点で分けて、使える規約とスキルと、まだない物を並べています。項目を選ぶと、横に詳細が出ます(狭い画面では、詳細の欄へ移ります)。</p></div>
+<dl class="stats"><div><dt>使える物</dt><dd>${total.use}</dd></div><div class="miss"><dt>未作成</dt><dd>${total.miss}</dd></div><div><dt>使える物が 0 の工程</dt><dd>${emptyPhases}</dd></div></dl>
 </header>
 <section class="legend" aria-label="見分け方"><b>見分け方</b>
 <span><span class="mk mk-r">規約</span>規約</span>
 <span><span class="mk mk-rm">規約</span>未作成の規約</span>
-<span><span class="mk mk-sk">スキル</span>スキル</span>
+<span><span class="mk mk-sk">スキル</span>スキル(プラグインのコマンド、エージェント、hook、MCP を含む)</span>
 <span><span class="mk mk-h">本体</span>Claude Code 本体</span>
 <span><span class="mk mk-k">公式</span>公式のプラグイン</span>
 <span><span class="mk mk-s">補助</span>補助に使える物</span>
 <span><span class="mk mk-m">未作成</span>まだない物</span>
 <span>印のないものは自作</span>
+<span>カードの右上の語と、段の名前の横の語は、観点。段の横の「2/3」は、その観点の 3 つの物のうち 2 つが使えること。並んでいない観点は、その段では要らないと見た観点</span>
+<span class="vdef">${W.views.map((v) => `<span><b>${esc(v)}</b> ${esc(W.viewNotes[v] || "")}</span>`).join("")}</span>
 </section>
 <div class="wrap">
 <main>
-<section class="box band row" aria-labelledby="band-h"><div class="ph"><div class="pt"><h2 id="band-h">全工程に効く規約</h2><span class="cnt">使える ${bandCount.use}・未作成 ${bandCount.miss}</span></div></div><div class="segs"><div class="ln r"><span class="lh">規約</span>${cards(W.band)}</div></div></section>
+<section class="box band row" aria-labelledby="band-h"><div class="ph"><div class="pt"><h2 id="band-h">全工程で使う物</h2><span class="cnt">使える ${bandCount.use}・未作成 ${bandCount.miss}</span></div></div><div class="segs"><div class="seg">${line(W.band.filter((id) => W.items[id]), "規約")}${line(W.band.filter((id) => W.items[id]), "スキル")}</div></div></section>
 <ol class="rows" id="rows">
 ${rowsHtml}
 </ol>
@@ -357,7 +364,7 @@ function show(id, move) {
   $("dt-desc").textContent = d.desc; $("dt-desc").hidden = !d.desc;
   $("dt-fulltext").textContent = d.full; $("dt-full").hidden = !d.full; $("dt-full").open = false;
   const dl = $("dt-dl"); dl.textContent = "";
-  [["使う工程", d.where], [d.locLabel, d.loc, "mono"], ["注意", d.note]].forEach(([k, v, c]) => { if (!v) return; const t = document.createElement("dt"); t.textContent = k; const e = document.createElement("dd"); e.textContent = v; if (c) { e.className = c; e.style.fontSize = "12px"; } dl.append(t, e); });
+  [["使う工程", d.where], ["観点", d.view], [d.locLabel, d.loc, "mono"], ["注意", d.note]].forEach(([k, v, c]) => { if (!v) return; const t = document.createElement("dt"); t.textContent = k; const e = document.createElement("dd"); e.textContent = v; if (c) { e.className = c; e.style.fontSize = "12px"; } dl.append(t, e); });
   dl.hidden = !dl.children.length;
   const f = $("dt-fig"); f.hidden = !d.fig; f.href = d.fig || "#";
   if (move && window.innerWidth < 1000) { $("dt-h").scrollIntoView(); $("dt-h").focus(); }
