@@ -122,6 +122,9 @@
     },
     "managing-session-tasks": {
       "category": "doc"
+    },
+    "session-triage": {
+      "category": "doc"
     }
   },
   "folderDefaults": {
