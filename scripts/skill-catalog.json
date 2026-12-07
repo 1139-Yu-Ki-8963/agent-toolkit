@@ -1,10 +1,17 @@
 {
   "phases": ["要件定義", "基本設計", "詳細設計", "製造", "単体テスト", "結合テスト", "総合テスト", "受け入れテスト", "運用・保守"],
   "web": {
-    "cats": ["仕様", "UI", "コード", "テスト", "運用"],
+    "cats": ["仕様", "UI", "データ", "コード", "テスト", "運用"],
     "segs": {
+      "要件定義": { "仕様": "要件定義書を書いて点検する" },
+      "基本設計": { "仕様": "基本設計書を書いて点検する", "UI": "画面の設計", "データ": "データベースの設計" },
+      "詳細設計": { "仕様": "詳細設計書を書いて突き合わせる", "UI": "画面の詳細", "データ": "テーブルの定義" },
       "製造": { "仕様": "設計書と突き合わせる", "UI": "画面の値と、DESIGN.md との照合", "コード": "書き方、実装、レビュー、コミット" },
-      "単体テスト": { "UI": "画面の崩れを見る", "コード": "コードのレビュー", "テスト": "テストケースとテストのコード" }
+      "単体テスト": { "UI": "画面の崩れを見る", "コード": "コードのレビュー", "テスト": "テストケースとテストのコード" },
+      "結合テスト": { "テスト": "テストケースと結合テスト" },
+      "総合テスト": { "テスト": "テストケース、E2E テスト、性能" },
+      "受け入れテスト": { "テスト": "受け入れの確かめ" },
+      "運用・保守": { "運用": "運用の手順と障害" }
     },
     "items": {
       "behavior-rule": { "src": "自作", "kind": "規約", "ja": "回答とファイルが持つものを決める", "desc": "根拠、変える範囲、見せる件数など 10 個の規則" },
@@ -19,6 +26,9 @@
       "基本設計書を書く": { "src": "未作成", "kind": "スキル", "desc": "要件定義書から基本設計書を書くスキル。", "cat": "仕様" },
       "詳細設計書の書き方": { "src": "未作成", "kind": "規約", "desc": "詳細設計書が持つ章と項目を決める規約。", "cat": "仕様" },
       "checking-detailed-design-against-basic-design": { "src": "自作", "kind": "スキル", "ja": "基本設計と詳細設計を突き合わせる", "cat": "仕様" },
+      "データベースの設計書の書き方": { "src": "未作成", "kind": "規約", "desc": "データベースの表と項目と関係の決め方と、設計書の書き方を決める規約。", "cat": "データ" },
+      "画面の詳細設計を書く": { "src": "未作成", "kind": "スキル", "desc": "基本設計の画面から、画面ごとの項目と動きと入力の決まりを書くスキル。", "cat": "UI" },
+      "テーブル定義書を書く": { "src": "未作成", "kind": "スキル", "desc": "データベースの設計から、テーブルごとの列と型と制約を書くスキル。", "cat": "データ" },
       "詳細設計書を書く": { "src": "未作成", "kind": "スキル", "desc": "基本設計書から詳細設計書を書くスキル。", "cat": "仕様" },
       "ui-design-rule": { "src": "自作", "kind": "規約", "ja": "画面を作るときの値と部品", "cat": "UI" },
       "commit-and-pr-writing-rule": { "src": "自作", "kind": "規約", "ja": "コミットと PR の書き方", "cat": "コード" },
@@ -49,8 +59,8 @@
     "band": ["behavior-rule", "text-writing-rule", "thinking-rule", "テストの書き方の規約"],
     "rows": [
       ["要件定義書の書き方", "要件定義書を書く", "要件の曖昧さを点検する"],
-      ["基本設計書の書き方", "checking-design-document-for-ai-input", "基本設計書を書く"],
-      ["詳細設計書の書き方", "checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design", "詳細設計書を書く"],
+      ["基本設計書の書き方", "checking-design-document-for-ai-input", "基本設計書を書く", "ui-design-rule", "generating-design-md-from-rules", "データベースの設計書の書き方"],
+      ["詳細設計書の書き方", "checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design", "詳細設計書を書く", "画面の詳細設計を書く", "テーブル定義書を書く"],
       ["ui-design-rule", "commit-and-pr-writing-rule", "コーディング規約", "generating-design-md-from-rules", "checking-ui-against-design-md", "fixing-ui-against-design-md", "/code-review", "feature-dev", "commit-commands", "security-guidance", "pr-review-toolkit", "実装を詳細設計書と突き合わせる"],
       ["designing-black-box-test-cases", "designing-experience-based-test-cases", "testing-ui-with-worst-case-data", "pr-review-toolkit", "単体テストのコードを書いて流す"],
       ["designing-black-box-test-cases", "designing-experience-based-test-cases", "結合テストを流す"],

@@ -218,11 +218,12 @@ const cards = (ids) => { const u = [...new Set(ids)]; const by = (k) => sortItem
 const total = count(useIds);
 const rowsHtml = W.rows.map((ids, i) => {
   const c = count(ids);
-  // カテゴリーが 2 つ以上ある行だけ、カテゴリーの段に分ける。段の順は web の cats の順。
+  // どの行も、カテゴリーの段に分ける。段の順は web の cats の順。段の中は、規約の行とスキルの行に分ける。
   const u = [...new Set(ids)].filter((id) => W.items[id]);
   const cs = W.cats.filter((k) => u.some((id) => W.items[id].cat === k));
   const note = W.segs[conf.phases[i]] || {};
-  const body = cs.length < 2 ? cards(u) : `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${note[k] ? esc(note[k]) + " ・ " : ""}${m.length}</span></div>${cards(m)}</div>`; }).join("")}</div>`;
+  const line = (m, kind) => { const ids = sortItems(m.filter((id) => W.items[id].kind === kind)); return ids.length ? `<div class="ln${kind === "規約" ? " r" : ""}"><span class="lh">${kind}</span><div class="cards">${ids.map(card).join("")}</div></div>` : ""; };
+  const body = `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${note[k] ? esc(note[k]) + " ・ " : ""}${m.length}</span></div>${line(m, "規約")}${line(m, "スキル")}</div>`; }).join("")}</div>`;
   return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${body}</li>`;
 }).join("\n");
 const emptyPhases = W.rows.filter((ids) => count(ids).use === 0).length;
@@ -281,7 +282,11 @@ ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .cnt{font-size:12px;color:var(--sub)}
 .none{margin-top:4px;font-size:13px;font-weight:700}
 .row>.cards,.segs{flex:999 1 380px;min-width:0}
-.seg{display:flex;flex-direction:column;gap:8px;padding:14px 0}.seg:first-child{padding-top:0}.seg:last-child{padding-bottom:0}.seg+.seg{border-top:1px solid var(--line)}
+.seg{display:flex;flex-direction:column;gap:10px;padding:14px 0}
+.ln{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}.ln>.cards{flex:1 1 220px;min-width:0}
+.lh{flex:0 0 52px;box-sizing:border-box;text-align:center;font-size:12px;font-weight:700;line-height:28px;border-radius:4px;border:1px solid var(--ink);color:var(--ink)}
+.ln.r .lh{background:var(--dk);border-color:var(--dk);color:#FFFFFF}
+.ln.r>.cards{background:var(--soft);border-radius:8px;padding:8px}.seg:first-child{padding-top:0}.seg:last-child{padding-bottom:0}.seg+.seg{border-top:1px solid var(--line)}
 .sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.sh b{font-size:13px}.sh span{font-size:12px;color:var(--sub)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .card{display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:64px;cursor:pointer}
