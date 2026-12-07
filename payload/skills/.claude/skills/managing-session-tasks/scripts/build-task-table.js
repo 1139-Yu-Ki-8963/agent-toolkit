@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// タスクと状態の JSON から、見出しとユーザー確認待ちとカテゴリごとの 5 列の表と閉じたものの 1 行の Markdown を作る(step 7-1)。
+// タスクと状態の JSON から、見出しと返信待ちとカテゴリごとの 5 列の表と閉じたものの 1 行の Markdown を作る(step 7-1)。
 // 使い方: build-task-table.js <タスクと状態の JSON のパス>
 // 終了コード: 0 は作れた、1 は JSON を読めないか形が違う、2 は引数の数の誤り。
 'use strict';
 const fs = require('fs');
 
-const ORDER = ['ユーザーレビュー待ち', '検証中', '作成待ち/直し待ち', '途中', '継続'];
-const ICONS = { 'ユーザーレビュー待ち': '👀', '検証中': '🧪', '作成待ち/直し待ち': '🛠️', '途中': '🔄', '継続': '📅' };
+const ORDER = ['レビュー待ち', '検証中', '作成待ち/直し待ち', '途中', '継続'];
+const ICONS = { 'レビュー待ち': '🙋👀', '検証中': '🧪', '作成待ち/直し待ち': '🛠️', '途中': '🔄', '継続': '📅' };
 
 function fail(message) {
   process.stderr.write('失敗: ' + message + '\n');
@@ -78,10 +78,10 @@ function sortCategory(tasks) {
 function label(t) {
   let text;
   if (t.unreadable) text = '記録を読めなかった';
-  else if (t.state === null) text = '⏳ ユーザー確認待ち';
+  else if (t.state === null) text = '🙋💬 返信待ち';
   else {
     text = ICONS[t.state] + ' ' + t.state;
-    if (t.waitingForUser) text += '(⏳ ユーザー確認待ち)';
+    if (t.waitingForUser) text += '(🙋💬 返信待ち)';
   }
   return t.priority ? '⭐ 最優先 ' + text : text;
 }
@@ -126,9 +126,9 @@ function main() {
   });
   const lines = ['## タスクの一覧', ''];
   if (data.waiting.length === 0) {
-    lines.push('⏳ ユーザー確認待ち:なし');
+    lines.push('🙋💬 返信待ち:なし');
   } else {
-    lines.push('⏳ ユーザー確認待ち:');
+    lines.push('🙋💬 返信待ち:');
     for (const w of data.waiting) {
       lines.push('- ' + oneLine(w.session) + ': ' + oneLine(w.question) + '(ユーザーがすること: ' + oneLine(w.action) + ')');
     }

@@ -16,7 +16,7 @@ const WAITING = [{ session: '会員登録の skill の検証', question: '確か
 const TASKS = [
   { category: SKILL, target: '会員登録の skill', task: '検証する', state: '検証中', waitingForUser: true, unreadable: false, priority: false, progress: { percent: 50, stage: 'PoC 検証' }, lastActivityAt: '2026-01-05T10:00:00Z', next: 'ユーザーが、確かめ方の 2 つの案から 1 つを選ぶ。' },
   { category: SKILL, target: '会員登録の skill', task: '直す', state: '作成待ち/直し待ち', waitingForUser: false, unreadable: false, priority: false, progress: { percent: 50, stage: 'PoC 検証' }, lastActivityAt: '2026-01-04T10:00:00Z', next: 'AI が、直すプロンプトを流す。' },
-  { category: SKILL, target: '請求書の skill', task: '作る', state: 'ユーザーレビュー待ち', waitingForUser: false, unreadable: false, priority: false, progress: { percent: 60, stage: 'PoC 合格' }, lastActivityAt: '2026-01-03T10:00:00Z', next: 'ユーザーが、出力の HTML を見て直す点があるかを言う。' },
+  { category: SKILL, target: '請求書の skill', task: '作る', state: 'レビュー待ち', waitingForUser: false, unreadable: false, priority: false, progress: { percent: 60, stage: 'PoC 合格' }, lastActivityAt: '2026-01-03T10:00:00Z', next: 'ユーザーが、出力の HTML を見て直す点があるかを言う。' },
   { category: SKILL, target: '在庫の skill', task: '直す', state: '途中', waitingForUser: false, unreadable: false, priority: true, progress: { percent: 40, stage: '作成' }, lastActivityAt: '2026-01-01T10:00:00Z', next: 'AI が、直した skill を流して確かめる。' },
   { category: SKILL, target: '出張の申請の skill', task: '作る', state: null, waitingForUser: false, unreadable: true, priority: false, progress: null, lastActivityAt: '2026-01-02T10:00:00Z', next: 'ユーザーが、このタスクの今の状況を教える。' },
   { category: '調査', target: '帳票の書式', task: '調べる', state: '途中', waitingForUser: false, unreadable: false, priority: false, progress: { percent: 45, stage: '調査中' }, lastActivityAt: '2026-01-02T10:00:00Z', next: 'AI が、残りの書式を調べる。' },
@@ -28,7 +28,7 @@ const HEADER = ['| 状態 | 進捗 | 対象 | タスク | 次にやること |',
 const EXPECTED = [
   '## タスクの一覧',
   '',
-  '⏳ ユーザー確認待ち:',
+  '🙋💬 返信待ち:',
   '- 会員登録の skill の検証: 確かめ方の 2 つの案のどちらにするか(ユーザーがすること: 案を 1 つ選ぶ)',
   '',
   '### skill の作成・改善',
@@ -36,9 +36,9 @@ const EXPECTED = [
   ...HEADER,
   '| ⭐ 最優先 🔄 途中 | ■■■■□□□□□□ 40%(作成) | 在庫の skill | 直す | AI が、直した skill を流して確かめる。 |',
   '| 記録を読めなかった | — | 出張の申請の skill | 作る | ユーザーが、このタスクの今の状況を教える。 |',
-  '| 🧪 検証中(⏳ ユーザー確認待ち) | ■■■■■□□□□□ 50%(PoC 検証) | 会員登録の skill | 検証する | ユーザーが、確かめ方の 2 つの案から 1 つを選ぶ。 |',
+  '| 🧪 検証中(🙋💬 返信待ち) | ■■■■■□□□□□ 50%(PoC 検証) | 会員登録の skill | 検証する | ユーザーが、確かめ方の 2 つの案から 1 つを選ぶ。 |',
   '| 🛠️ 作成待ち/直し待ち | ■■■■■□□□□□ 50%(PoC 検証) | 会員登録の skill | 直す | AI が、直すプロンプトを流す。 |',
-  '| 👀 ユーザーレビュー待ち | ■■■■■■□□□□ 60%(PoC 合格) | 請求書の skill | 作る | ユーザーが、出力の HTML を見て直す点があるかを言う。 |',
+  '| 🙋👀 レビュー待ち | ■■■■■■□□□□ 60%(PoC 合格) | 請求書の skill | 作る | ユーザーが、出力の HTML を見て直す点があるかを言う。 |',
   '',
   '### 調査',
   '',
@@ -88,8 +88,8 @@ try {
   check('順を入れ替えた JSON の表が 1 回目と同じ', second.status === 0 && second.stdout === first.stdout, JSON.stringify(second.stdout));
 
   const empty = run([writeJson('empty.json', { categories: CATEGORIES, waiting: [], tasks: [], closed: [] })]);
-  const emptyExpected = '## タスクの一覧\n\n⏳ ユーザー確認待ち:なし\n\n閉じたもの(アーカイブ済み):なし\n';
-  check('タスクが 0 件で確認待ちが 0 件の出力が、見出しと「なし」の 2 行だけ', empty.status === 0 && empty.stdout === emptyExpected, JSON.stringify(empty.stdout));
+  const emptyExpected = '## タスクの一覧\n\n🙋💬 返信待ち:なし\n\n閉じたもの(アーカイブ済み):なし\n';
+  check('タスクが 0 件で返信待ちが 0 件の出力が、見出しと「なし」の 2 行だけ', empty.status === 0 && empty.stdout === emptyExpected, JSON.stringify(empty.stdout));
 
   const pipe = run([writeJson('pipe.json', withTask({ target: '週報 | 月報', next: '1 行目\n2 行目' }))]);
   check('| を含むセルと改行を含むセルが崩れない',
