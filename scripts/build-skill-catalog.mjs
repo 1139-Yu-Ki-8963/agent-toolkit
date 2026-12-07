@@ -136,6 +136,7 @@ const folders = conf.folders.map((f) => {
   const listed = f.skills.map((s) => s.name);
   onDisk.filter((n) => !listed.includes(n)).forEach((n) => errors.push(`payload/${f.dir} のスキル ${n} が、skill-catalog.json の folders にありません。`));
   listed.filter((n) => !onDisk.includes(n)).forEach((n) => errors.push(`skill-catalog.json の folders のスキル ${n} が、payload/${f.dir}/.claude/skills/ にありません。`));
+  if (f.groups) f.skills.filter((s) => !f.groups.some((g) => g.name === s.cat)).forEach((s) => errors.push(`skill-catalog.json の folders のスキル ${s.name} の cat「${s.cat}」が、${f.dir} の groups にありません。`));
   const skills = f.skills.filter((s) => onDisk.includes(s.name)).map((s) => {
     const dir = path.join(skillsDir, s.name);
     const fig = fs.existsSync(path.join(dir, MINDMAP)) ? `${f.dir}/.claude/skills/${s.name}/${MINDMAP}` : "";
@@ -184,6 +185,7 @@ Object.entries(W.items).forEach(([id, it]) => {
   if (it.src === "自作" && !(it.kind === "規約" ? ruleInfo[id] : skillInfo[id])) errors.push(`web の items の ${id} は「自作」ですが、payload の${it.kind}にありません。`);
 });
 
+W.rows.flat().forEach((id) => { if (W.items[id] && !W.cats.includes(W.items[id].cat)) errors.push(`web の items の ${id} の cat「${W.items[id].cat}」は、web の cats のどれでもありません。`); });
 const where = {};
 W.band.forEach((id) => { where[id] = ["全工程"]; });
 W.rows.forEach((ids, i) => ids.forEach((id) => { (where[id] = where[id] || []).push(conf.phases[i]); }));
@@ -216,7 +218,12 @@ const cards = (ids) => { const u = [...new Set(ids)]; const by = (k) => sortItem
 const total = count(useIds);
 const rowsHtml = W.rows.map((ids, i) => {
   const c = count(ids);
-  return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${cards(ids)}</li>`;
+  // カテゴリーが 2 つ以上ある行だけ、カテゴリーの段に分ける。段の順は web の cats の順。
+  const u = [...new Set(ids)].filter((id) => W.items[id]);
+  const cs = W.cats.filter((k) => u.some((id) => W.items[id].cat === k));
+  const note = W.segs[conf.phases[i]] || {};
+  const body = cs.length < 2 ? cards(u) : `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${note[k] ? esc(note[k]) + " ・ " : ""}${m.length}</span></div>${cards(m)}</div>`; }).join("")}</div>`;
+  return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${body}</li>`;
 }).join("\n");
 const emptyPhases = W.rows.filter((ids) => count(ids).use === 0).length;
 const bandCount = count(W.band);
@@ -273,7 +280,9 @@ ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .ph h3{margin:0;font-size:15px;font-weight:700;line-height:28px}
 .cnt{font-size:12px;color:var(--sub)}
 .none{margin-top:4px;font-size:13px;font-weight:700}
-.row>.cards{flex:999 1 380px;min-width:0}
+.row>.cards,.segs{flex:999 1 380px;min-width:0}
+.seg{display:flex;flex-direction:column;gap:8px;padding:14px 0}.seg:first-child{padding-top:0}.seg:last-child{padding-bottom:0}.seg+.seg{border-top:1px solid var(--line)}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.sh b{font-size:13px}.sh span{font-size:12px;color:var(--sub)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .card{display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:64px;cursor:pointer}
 .s-s{color:var(--sub)}
@@ -358,14 +367,15 @@ show(${JSON.stringify(FIRST)}, false);
 
 // ---- ② スキルと規約の一覧 ----
 const lower = (s) => s.toLowerCase();
-const ruleHtml = (r) => `<details class="rule" data-text="${esc(lower(r.ja + " " + r.name))}"><summary><span class="pill sq">規約</span><span class="ja">${esc(r.ja)}</span><span class="en">${esc(r.name)}</span><span class="pill sq">${r.load === "常に" ? "常に読み込む" : "条件付きで読み込む"}</span><span class="lbl">${r.unit} ${r.count}</span></summary>
+const ruleHtml = (r) => `<details class="rule" data-text="${esc(lower(r.ja + " " + r.name))}"><summary><span class="pill sq">規約</span><span class="ja">${esc(r.ja)}</span><span class="en">${esc(r.name)}</span><span class="lbl">${r.unit} ${r.count}</span></summary>
 <div class="in">${r.extra ? `<p class="lbl">${esc(r.extra)}</p>` : ""}${r.groups.map((g) => `<div class="grp" data-text="${esc(lower(g.label))}">${g.label ? `<p class="lbl">${esc(g.label)}</p>` : ""}<ol>${g.items.map((it) => `<li data-text="${esc(lower(it.title))}"><details><summary>${it.no ? `<span class="no">${esc(it.no)}</span>` : ""}<span>${esc(it.title)}</span></summary><div class="body">${bodyHtml(it.body)}</div></details></li>`).join("")}</ol></div>`).join("")}</div></details>`;
 const skillHtml = (s) => `<details class="skill" data-text="${esc(lower(s.ja + " " + s.name))}"><summary><span class="stg">${esc(s.stage || "")}</span><span class="ja">${esc(s.ja)}</span><span class="en">${esc(s.name)}</span><span class="pm" aria-hidden="true"></span></summary><div class="in"><p>${esc(s.desc)}</p><p class="en">${esc(s.loc)}</p>${s.fig ? `<a href="${esc(s.fig)}">スキルの構成の図を開く</a>` : ""}</div></details>`;
 const nRules = folders.reduce((a, f) => a + f.rules.length, 0), nSkills = folders.reduce((a, f) => a + f.skills.length, 0);
+const catHtml = (name, note, n, inner) => `<div class="cat"><div class="sh"><b>${esc(name)}</b><span>${note ? esc(note) + " ・ " : ""}${n}</span></div>${inner}</div>`;
 const sectionsHtml = folders.map((f) => `<section id="f-${f.dir}" class="folder" aria-labelledby="f-${f.dir}-h">
 <div class="fh"><h2 id="f-${f.dir}-h">${esc(f.title)}</h2><span class="en">payload/${f.dir}/</span></div>
-<div class="blk"><h3>規約 ${f.rules.length}</h3>${f.rules.length ? f.rules.map(ruleHtml).join("\n") : `<p class="empty">このフォルダには規約はありません。</p>`}</div>
-<div class="blk"><h3>スキル ${f.skills.length}</h3><div class="list">${f.skills.map(skillHtml).join("\n")}</div></div>
+<div class="blk"><h3>規約 ${f.rules.length}</h3>${f.rules.length ? ["常に", "条件付き"].map((k) => { const m = f.rules.filter((r) => r.load === k); return m.length ? catHtml(k === "常に" ? "常に読み込む" : "条件付きで読み込む", k === "常に" ? "" : "決まったファイルを触るとき", m.length, `<div class="rules">${m.map(ruleHtml).join("\n")}</div>`) : ""; }).join("\n") : `<p class="empty">このフォルダには規約はありません。</p>`}</div>
+<div class="blk"><h3>スキル ${f.skills.length}</h3>${f.groups ? f.groups.map((g) => { const m = f.skills.filter((s) => s.cat === g.name); return catHtml(g.name, g.note, m.length, `<div class="list">${m.map(skillHtml).join("\n")}</div>`); }).join("\n") : `<div class="list">${f.skills.map(skillHtml).join("\n")}</div>`}</div>
 </section>`).join("\n");
 
 const htmlList = `<!doctype html>
@@ -391,7 +401,9 @@ main{flex:999 1 760px;min-width:0;display:flex;flex-direction:column;gap:28px}
 .folder{display:flex;flex-direction:column;gap:14px}
 .fh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;border-bottom:2px solid var(--ink);padding-bottom:8px}
 .fh h2{margin:0;font-size:20px}
-.blk{display:flex;flex-direction:column;gap:8px}.blk h3{margin:0;font-size:14px;color:var(--sub)}
+.blk{display:flex;flex-direction:column;gap:14px}
+.cat{display:flex;flex-direction:column;gap:6px}.rules{display:flex;flex-direction:column;gap:8px}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.sh b{font-size:13px}.sh span{font-size:12px;color:var(--sub)}.blk h3{margin:0;font-size:14px;color:var(--sub)}
 summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px;min-height:44px}
 summary::-webkit-details-marker{display:none}
 summary::before{content:"＋";font-weight:700;color:var(--sub);width:1em;flex:0 0 1em}
@@ -462,6 +474,7 @@ q.addEventListener("input", () => {
       if (v) r.open = ok;
     });
     f.querySelectorAll(".skill").forEach((s) => { const ok = !v || s.dataset.text.includes(v); s.hidden = !ok; if (ok) ns++; });
+    f.querySelectorAll(".cat").forEach((c) => { c.hidden = !!v && !c.querySelector(".rule:not([hidden]), .skill:not([hidden])"); });
     f.querySelectorAll(".blk").forEach((b) => { b.hidden = !!v && !b.querySelector(".rule:not([hidden]), .skill:not([hidden])"); });
     f.hidden = !!v && nr + ns === 0; n += nr + ns;
     const a = document.querySelector('nav a[data-f="' + f.id + '"]'); a.hidden = f.hidden;
