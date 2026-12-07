@@ -56,7 +56,7 @@ node scripts/build-skill-catalog.mjs --check     # 一覧が payload の SKILL.m
 
 ### commit 時 block(`[PAYLOAD-SYNC-BLOCK]`)
 
-`scripts/check-payload-sync.sh`(PreToolUse(Bash))が `git commit` の前に `sync-payload.mjs --check` を走らせ、乖離があれば exit 2 で止める。staged に `payload/<name>/` 配下のファイルがあるときは、その `<name>` の mapping だけを検査する。staged のファイルが `.claude/skills/<スキルの名前>/` の下にあるときは、そのスキルのフォルダだけを検査する。staged に `payload/スキルの一覧.html` があるときは、`build-skill-catalog.mjs --check` で一覧を確かめる。受けたときの対応は次のとおり。
+`scripts/check-payload-sync.sh`(PreToolUse(Bash))が `git commit` の前に `sync-payload.mjs --check` を走らせ、乖離があれば exit 2 で止める。staged に `payload/<name>/` 配下のファイルがあるときは、その `<name>` の mapping だけを検査する。staged のファイルが `.claude/skills/<スキルの名前>/` の下にあるときは、そのスキルのフォルダだけを検査し、`.claude/rules/<規約のフォルダ>/` の下にあるときは、その規約のフォルダだけを検査する。staged に `payload/スキルの一覧.html` があるときは、`build-skill-catalog.mjs --check` で一覧を確かめる。受けたときの対応は次のとおり。
 
 1. stderr に出た DRIFT の一覧を確かめる。
 2. `node scripts/sync-payload.mjs --apply` で乖離を解消する。

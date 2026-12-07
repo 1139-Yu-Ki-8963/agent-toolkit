@@ -31,10 +31,11 @@ command -v node >/dev/null 2>&1 || exit 0
 # 検査スコープの決定: staged の payload/<name> prefix ごとに --only 検査。
 # staged に payload/ 配下がなければ空 prefix 1 件（= 全 mapping 検査）とする。
 staged=$(git -C "$cwd" diff --cached --name-only 2>/dev/null || true)
-# スキルのフォルダ(.claude/skills/<スキルの名前>)の下のファイルは、そのスキルのフォルダを prefix にし、
-# 直したスキルだけを公開するコミットを、ほかのスキルの乖離で止めない。payload/ の直下のファイル(スキルの一覧)は prefix にしない。
+# スキルのフォルダ(.claude/skills/<スキルの名前>)と規約のフォルダ(.claude/rules/<規約のフォルダ>)の下のファイルは、
+# そのフォルダを prefix にし、直したスキルか規約だけを公開するコミットを、ほかのスキルの乖離で止めない。
+# payload/ の直下のファイル(スキルの一覧)は prefix にしない。
 payload_staged=$(printf '%s\n' "$staged" | grep '^payload/' || true)
-prefixes=$(printf '%s\n' "$payload_staged" | awk -F/ 'NF > 2 { for (i = 1; i < NF - 1; i++) if ($i == ".claude" && $(i + 1) == "skills") { p = $1; for (j = 2; j <= i + 2; j++) p = p "/" $j; print p; next } print $1 "/" $2 }' | sort -u || true)
+prefixes=$(printf '%s\n' "$payload_staged" | awk -F/ 'NF > 2 { for (i = 1; i < NF - 1; i++) if ($i == ".claude" && ($(i + 1) == "skills" || $(i + 1) == "rules")) { p = $1; for (j = 2; j <= i + 2; j++) p = p "/" $j; print p; next } print $1 "/" $2 }' | sort -u || true)
 
 run_check() {
   # $1: --only に渡す prefix（空なら全体検査）

@@ -13,6 +13,12 @@ git clone https://github.com/1139-Yu-Ki-8963/agent-toolkit.git
 cp -R agent-toolkit/payload/skills/.claude/skills/<スキル名> <プロジェクト>/.claude/skills/
 ```
 
+規約は、規約のフォルダを、使うプロジェクトの直下の `.claude/rules/` に写す。
+
+```bash
+cp -R agent-toolkit/payload/skills/.claude/rules/<規約のフォルダ> <プロジェクト>/.claude/rules/
+```
+
 どのスキルがどの工程で使えるかは、[`payload/スキルの一覧.html`](payload/スキルの一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルの一覧.html)で見る。スキル名を押すと、説明、置き場、連携するスキル、マインドマップが出る。
 
 ## payload 構成
@@ -25,7 +31,9 @@ payload/
 ├── skills/                    単体で動くスキル 14 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
 │   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
-│   └── .claude/skills/
+│   └── .claude/
+│       ├── skills/
+│       └── rules/             単体で使う規約(commit-and-pr-writing: コミットと PR の書き方の規約)
 ├── skill-factory/             スキルを作る流れのスキル 17 本と、その規約と hook
 ├── slide-creator-studio/      スライドを作るスキル 2 本と、デザインシステム、tools、資料
 ├── ai-consulting-toolkit/     AI 推進コンサルのスキル 15 本と、docs、templates、portal
