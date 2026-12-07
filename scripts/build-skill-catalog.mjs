@@ -271,7 +271,8 @@ main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .box{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
 .band{background:var(--soft);display:flex;flex-direction:column;gap:10px}
 .band .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
-.band h2{margin:0;font-size:15px}
+.band h2{margin:0;font-size:15px;line-height:28px}
+.band.row{flex-direction:row;flex-wrap:wrap;gap:12px 20px}
 ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .row{display:flex;flex-wrap:wrap;gap:12px 20px}
 .row.empty{border:1.5px dashed var(--mb);background:transparent}
@@ -326,7 +327,7 @@ aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhe
 </section>
 <div class="wrap">
 <main>
-<section class="box band" aria-labelledby="band-h"><div class="hd"><h2 id="band-h">全工程に効く規約</h2><span class="lbl">使える ${bandCount.use} ・ 未作成 ${bandCount.miss}</span></div>${cards(W.band)}</section>
+<section class="box band row" aria-labelledby="band-h"><div class="ph"><div class="pt"><h2 id="band-h">全工程に効く規約</h2><span class="cnt">使える ${bandCount.use}・未作成 ${bandCount.miss}</span></div></div><div class="segs"><div class="ln r"><span class="lh">規約</span>${cards(W.band)}</div></div></section>
 <ol class="rows" id="rows">
 ${rowsHtml}
 </ol>
