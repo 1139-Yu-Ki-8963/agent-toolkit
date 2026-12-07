@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// タスクと状態の JSON から、見出しと返信待ちとカテゴリごとの 5 列の表と閉じたものの 1 行の Markdown を作る(step 7-1)。
+// タスクと状態の JSON から、見出しと返信待ちとカテゴリごとの 5 列の表と閉じたタスクの 1 行の Markdown を作る(step 7-1)。
 // 使い方: build-task-table.js <タスクと状態の JSON のパス>
 // 終了コード: 0 は作れた、1 は JSON を読めないか形が違う、2 は引数の数の誤り。
 'use strict';
@@ -142,7 +142,7 @@ function main() {
     }
   }
   const closed = data.closed.length > 0 ? data.closed.map(oneLine).join('、') : 'なし';
-  lines.push('', '閉じたもの(アーカイブ済み):' + closed);
+  lines.push('', '閉じたタスク(アーカイブ済み):' + closed);
   process.stdout.write(lines.join('\n') + '\n');
 }
 

@@ -51,7 +51,7 @@ const EXPECTED = [
   ...HEADER,
   '| 📅 継続 | — | 週報 | 書く | ユーザーが、毎週の終わりに書く。 |',
   '',
-  '閉じたもの(アーカイブ済み):経費の skill',
+  '閉じたタスク(アーカイブ済み):経費の skill',
   '',
 ].join('\n');
 
@@ -88,7 +88,7 @@ try {
   check('順を入れ替えた JSON の表が 1 回目と同じ', second.status === 0 && second.stdout === first.stdout, JSON.stringify(second.stdout));
 
   const empty = run([writeJson('empty.json', { categories: CATEGORIES, waiting: [], tasks: [], closed: [] })]);
-  const emptyExpected = '## タスクの一覧\n\n🙋💬 返信待ち:なし\n\n閉じたもの(アーカイブ済み):なし\n';
+  const emptyExpected = '## タスクの一覧\n\n🙋💬 返信待ち:なし\n\n閉じたタスク(アーカイブ済み):なし\n';
   check('タスクが 0 件で返信待ちが 0 件の出力が、見出しと「なし」の 2 行だけ', empty.status === 0 && empty.stdout === emptyExpected, JSON.stringify(empty.stdout));
 
   const pipe = run([writeJson('pipe.json', withTask({ target: '週報 | 月報', next: '1 行目\n2 行目' }))]);
