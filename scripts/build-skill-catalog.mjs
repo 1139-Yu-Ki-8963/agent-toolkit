@@ -41,6 +41,8 @@ function description(md) {
   for (let j = i + 1; j < lines.length && /^\s/.test(lines[j]); j++) d += " " + lines[j].trim();
   return d.replace(/^"|"$/g, "").replace(/\s+/g, " ").trim();
 }
+// 説明のうち、AI 向けの起動条件(「発動する場面」から後ろ)を除いた部分。
+const shortDesc = (d) => { const i = d.indexOf("発動する場面"); return i > 0 ? d.slice(0, i).trim() : d; };
 
 // 規約の md から、規則を取り出す。型は次の 3 つ。
 //   節あり: 「## 守ること」の下に「### 節」があり、その下に「規則 N: 題」が並ぶ
@@ -188,15 +190,16 @@ W.rows.forEach((ids, i) => ids.forEach((id) => { (where[id] = where[id] || []).p
 const detail = {};
 Object.entries(W.items).forEach(([id, it]) => {
   const mine = it.src === "自作" ? (it.kind === "規約" ? ruleInfo[id] : skillInfo[id]) : null;
-  const en = it.src === "未作成" ? "" : id;
+  const full = it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "");
+  const short = shortDesc(full);
   detail[id] = {
-    kind: it.kind, src: it.src, ja: it.ja || id, en: en || "まだない",
-    desc: it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "") || "[ ]",
+    kind: it.kind, src: it.src, ja: it.ja || id, en: it.src === "未作成" ? "" : id,
+    desc: short, full: short === full ? "" : full,
     where: (where[id] || []).join("、"),
     locLabel: it.src === "自作" || it.src === "未作成" ? "場所" : "入れ方",
-    loc: mine ? mine.loc : it.src === "本体" ? "最初から入っている" : it.src === "未作成" ? "まだない" : `/plugin install ${id}@claude-plugins-official`,
-    note: it.note || "[ ]",
-    fig: mine && mine.fig ? encodeURI(mine.fig) : "",
+    loc: mine ? mine.loc : it.src === "本体" ? "最初から入っている" : it.src === "未作成" ? "" : `/plugin install ${id}@claude-plugins-official`,
+    note: it.note || "",
+    fig: mine && mine.fig ? mine.fig : "",
   };
 });
 const sortItems = (ids) => [...new Set(ids)].filter((id) => W.items[id]).sort((a, b) => ORDER.indexOf(W.items[a].src) - ORDER.indexOf(W.items[b].src));
@@ -204,22 +207,24 @@ const count = (ids) => { const u = [...new Set(ids)].filter((id) => W.items[id])
 const FIRST = "designing-black-box-test-cases";
 const card = (id) => {
   const it = W.items[id], d = detail[id];
-  return `<button type="button" class="card k-${it.kind === "規約" ? "r" : "s"} s-${SRC[it.src]}" data-id="${esc(id)}" aria-pressed="${id === FIRST}"><span class="tg"><span class="kd">${esc(it.kind)}</span><span>${esc(it.src)}</span></span><span class="ja">${esc(d.ja)}</span><span class="en">${esc(d.en)}</span></button>`;
+  const kd = `<span class="mk ${it.kind === "規約" ? (it.src === "未作成" ? "mk-rm" : "mk-r") : "mk-sk"}">${esc(it.kind)}</span>`;
+  const sr = it.src === "自作" ? "" : `<span class="mk mk-${SRC[it.src]}">${esc(it.src)}</span>`;
+  return `<button type="button" class="card s-${SRC[it.src]}" data-id="${esc(id)}" aria-pressed="${id === FIRST}"><span class="tg">${kd}${sr}</span><span class="ja">${esc(d.ja)}</span>${d.en ? `<span class="en">${esc(d.en)}</span>` : ""}</button>`;
 };
-const cards = (ids) => `<div class="cards">${sortItems(ids).map(card).join("")}</div>`;
+// 規約を先に、スキルを後に、1 つの格子に続けて並べる。それぞれの中では出どころの順(未作成が最後)。
+const cards = (ids) => { const u = [...new Set(ids)]; const by = (k) => sortItems(u.filter((id) => W.items[id] && W.items[id].kind === k)); return `<div class="cards">${[...by("規約"), ...by("スキル")].map(card).join("")}</div>`; };
 const total = count(useIds);
 const rowsHtml = W.rows.map((ids, i) => {
   const c = count(ids);
-  const rules = ids.filter((id) => W.items[id] && W.items[id].kind === "規約");
-  const skills = ids.filter((id) => W.items[id] && W.items[id].kind === "スキル");
-  return `<li class="row"><div class="ph"><span class="lbl">工程 ${i + 1}</span><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える <b>${c.use}</b><br>未作成 <b>${c.miss}</b></span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div><div class="grp">${rules.length ? `<div class="sub"><span class="lbl">規約</span>${cards(rules)}</div>` : ""}${skills.length ? `<div class="sub"><span class="lbl">スキル</span>${cards(skills)}</div>` : ""}</div></li>`;
+  return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${cards(ids)}</li>`;
 }).join("\n");
 const emptyPhases = W.rows.filter((ids) => count(ids).use === 0).length;
 const bandCount = count(W.band);
 
-const BASE_CSS = `:root{--bg:#F4F6F9;--sf:#FFFFFF;--ink:#1B2A41;--sub:#4A5466;--line:#C3CCD9;--soft:#E8EDF5;--ac:#1F4E8C}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#10151D;--sf:#171E29;--ink:#E6EAF0;--sub:#A4AFBF;--line:#3A475A;--soft:#223047;--ac:#8DB2F0}}
-:root[data-theme="dark"]{--bg:#10151D;--sf:#171E29;--ink:#E6EAF0;--sub:#A4AFBF;--line:#3A475A;--soft:#223047;--ac:#8DB2F0}
+const DARK = "--bg:#10151D;--sf:#171E29;--ink:#E6EAF0;--sub:#A4AFBF;--line:#2E3948;--soft:#223047;--ac:#8DB2F0;--dk:#2A3A55;--xf:#1D2940;--xb:#3A4C68;--xmb:#2A3A55;--xmf:#C9D8F0;--amb:#222A36;--amf:#A4AFBF;--mb:#6B7688";
+const BASE_CSS = `:root{--bg:#F4F6F9;--sf:#FFFFFF;--ink:#1B2A41;--sub:#4A5466;--line:#CDD4DF;--soft:#E8EDF5;--ac:#1F4E8C;--dk:#1B2A41;--xf:#EEF3FA;--xb:#B9C7DC;--xmb:#DCE6F4;--xmf:#163A69;--amb:#EEF0F3;--amf:#4A5466;--mb:#8A95A8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${DARK}}}
+:root[data-theme="dark"]{${DARK}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
@@ -243,43 +248,51 @@ const htmlWeb = `<!doctype html>
 ${BASE_CSS}
 .stats{margin:0;display:flex;flex-wrap:wrap;gap:8px}
 .stats div{padding:8px 14px;border:1px solid var(--sub);border-radius:8px;min-width:96px}
-.stats div.miss{border:1.5px dashed var(--sub)}
+.stats div.miss{border:1.5px dashed var(--mb)}
 .stats dt{font-size:12px;color:var(--sub)}.stats dd{margin:0;font-size:22px;font-weight:700}
 .legend{padding:12px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:12px;color:var(--sub)}
-.legend b{color:var(--ink)}.legend span{display:flex;align-items:center;gap:6px}.legend i{width:22px;height:14px;display:inline-block}
+.legend b{color:var(--ink)}.legend>span{display:flex;align-items:center;gap:6px}
+.mk{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;line-height:18px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
+.mk-r{background:var(--dk);border-color:var(--dk);color:#FFFFFF}
+.mk-sk{border-color:var(--ink);color:var(--ink)}
+.mk-rm,.mk-m{border:1px dotted var(--ink);color:var(--ink)}
+.mk-h,.mk-k{background:var(--xmb);color:var(--xmf)}
+.mk-s,.mk-j{background:var(--amb);color:var(--amf)}
 .wrap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px;max-width:1440px;margin:0 auto}
 main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .box{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.band{display:flex;flex-direction:column;gap:10px}
+.band{background:var(--soft);display:flex;flex-direction:column;gap:10px}
 .band .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
 .band h2{margin:0;font-size:15px}
 ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .row{display:flex;flex-wrap:wrap;gap:12px 20px}
-.ph{flex:0 0 150px;display:flex;flex-direction:column;gap:6px}
-.ph h3{margin:0;font-size:17px;line-height:1.3}
-.cnt{font-size:12px;line-height:1.7;color:var(--sub)}.cnt b{color:var(--ink);font-size:14px}
-.none{align-self:flex-start;font-size:11px;font-weight:700;padding:2px 8px;border:1.5px dashed var(--sub);border-radius:4px}
-.grp{flex:999 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px}
-.sub{display:flex;flex-direction:column;gap:6px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,208px),1fr));gap:8px}
-.card{display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);padding:10px 12px;min-height:64px;cursor:pointer}
-.k-r{border-radius:2px}.k-s{border-radius:12px}
-.s-j{border:1px solid var(--sub)}.s-h{border:2px solid var(--ink)}.s-k{border:3px double var(--ink)}.s-s{border:2px dotted var(--sub);background:var(--soft)}
-.s-m{border:1.5px dashed var(--sub);background:transparent;color:var(--sub)}
+.row.empty{border:1.5px dashed var(--mb);background:transparent}
+.ph{flex:0 0 170px;display:flex;gap:10px;align-items:flex-start}
+.num{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--dk);color:#FFFFFF;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.pt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ph h3{margin:0;font-size:15px;font-weight:700;line-height:28px}
+.cnt{font-size:12px;color:var(--sub)}
+.none{margin-top:4px;font-size:13px;font-weight:700}
+.row>.cards{flex:999 1 380px;min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.card{display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:64px;cursor:pointer}
+.s-s{color:var(--sub)}
+.s-h,.s-k{background:var(--xf);border-color:var(--xb)}
+.s-m{border:1.5px dashed var(--mb);background:transparent}
 .card[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ac)}
-.tg{display:flex;gap:6px;font-size:11px;font-weight:700;color:var(--sub)}
-.tg span{border:1px solid currentColor;padding:0 6px;line-height:18px}
-.k-r .tg .kd{border-radius:0}.k-s .tg .kd{border-radius:9px}
-.card .ja{font-size:14px;font-weight:700;line-height:1.45}.card .en{font-size:11.5px}
-aside{flex:1 1 320px;min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.tg{display:flex;gap:6px}
+.card .ja{font-size:14px;font-weight:700;line-height:1.45;word-break:auto-phrase;line-break:strict}.card .en{font-size:11.5px}
+aside{flex:1 1 380px;min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
 @media (min-width:1000px){aside{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto}}
-aside .tags{display:flex;gap:6px;font-size:12px;font-weight:700}.tags span{border:1px solid var(--ink);padding:1px 8px}
-aside h2{margin:0;font-size:20px;line-height:1.4}
+aside .tags{display:flex;gap:6px}
+aside h2{margin:0;font-size:20px;line-height:1.4;word-break:auto-phrase;line-break:strict}
 aside .en{font-size:13px;margin:0}
-aside dl{margin:0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px 12px;font-size:13px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
+.desc{margin:0;font-size:14px;line-height:1.75}
+.full{font-size:13px;line-height:1.75}.full summary{cursor:pointer;color:var(--ac);font-weight:700;min-height:32px;display:flex;align-items:center}.full p{margin:6px 0 0}
+aside dl{margin:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px 12px;font-size:13px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
 aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhere}
 .fig{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--ac);border-radius:8px;font-size:13px;font-weight:700;text-decoration:none}
-@media print{.card,.legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{.card,.mk,.num,.band{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -288,19 +301,20 @@ aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhe
 <dl class="stats"><div><dt>使える道具</dt><dd>${total.use}</dd></div><div class="miss"><dt>未作成</dt><dd>${total.miss}</dd></div><div><dt>使える物が 0 の工程</dt><dd>${emptyPhases}</dd></div></dl>
 </header>
 <section class="legend" aria-label="見分け方"><b>見分け方</b>
-<span><i style="border:1px solid var(--ink);border-radius:0"></i>角が四角 = 規約</span>
-<span><i style="border:1px solid var(--ink);border-radius:7px"></i>角が丸 = スキル</span>
-<span><i style="border:1px solid var(--sub)"></i>細線 = 自作</span>
-<span><i style="border:2px solid var(--ink)"></i>太線 = 本体</span>
-<span><i style="border:3px double var(--ink)"></i>二重線 = 公式</span>
-<span><i style="border:2px dotted var(--sub);background:var(--soft)"></i>丸い点の線 = 補助</span>
-<span><i style="border:1.5px dashed var(--sub)"></i>破線で地なし = 未作成</span>
+<span><span class="mk mk-r">規約</span>規約</span>
+<span><span class="mk mk-rm">規約</span>未作成の規約</span>
+<span><span class="mk mk-sk">スキル</span>スキル</span>
+<span><span class="mk mk-h">本体</span>Claude Code 本体</span>
+<span><span class="mk mk-k">公式</span>公式のプラグイン</span>
+<span><span class="mk mk-s">補助</span>補助に使える物</span>
+<span><span class="mk mk-m">未作成</span>まだない物</span>
+<span>印のないものは自作</span>
 </section>
 <div class="wrap">
 <main>
 <section class="box band" aria-labelledby="band-h"><div class="hd"><h2 id="band-h">全工程に効く規約</h2><span class="lbl">使える ${bandCount.use} ・ 未作成 ${bandCount.miss}</span></div>${cards(W.band)}</section>
 <ol class="rows" id="rows">
-${rowsHtml.replace(/<li class="row">/g, '<li class="row box">')}
+${rowsHtml}
 </ol>
 </main>
 <aside aria-labelledby="dt-h">
@@ -308,9 +322,11 @@ ${rowsHtml.replace(/<li class="row">/g, '<li class="row box">')}
 <div class="tags"><span id="dt-kind"></span><span id="dt-src"></span></div>
 <h2 id="dt-h" tabindex="-1"></h2>
 <p class="en" id="dt-en"></p>
-<dl><dt>説明</dt><dd id="dt-desc"></dd><dt>使う工程</dt><dd id="dt-where"></dd><dt id="dt-locl"></dt><dd class="mono" id="dt-loc" style="font-size:12px"></dd><dt>注意</dt><dd id="dt-note"></dd></dl>
-<a class="fig" id="dt-fig" href="#">スキルの構成の図を開く</a>
+<p class="desc" id="dt-desc"></p>
+<details class="full" id="dt-full"><summary>全文を見る</summary><p id="dt-fulltext"></p></details>
+<dl id="dt-dl"></dl>
 <a href="#rows" id="dt-back" style="align-self:flex-start;font-size:13px">選んだ項目へ戻る</a>
+<a class="fig" id="dt-fig" href="#" target="_blank" rel="noopener">構成の図を開く</a>
 </aside>
 </div>
 <script>
@@ -319,8 +335,15 @@ const $ = (id) => document.getElementById(id);
 function show(id, move) {
   const d = D[id]; if (!d) return;
   document.querySelectorAll(".card").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
-  $("dt-kind").textContent = d.kind; $("dt-src").textContent = d.src; $("dt-h").textContent = d.ja; $("dt-en").textContent = d.en;
-  $("dt-desc").textContent = d.desc; $("dt-where").textContent = d.where; $("dt-locl").textContent = d.locLabel; $("dt-loc").textContent = d.loc; $("dt-note").textContent = d.note;
+  const sc = { 自作: "j", 本体: "h", 公式: "k", 補助: "s", 未作成: "m" }[d.src];
+  $("dt-kind").className = "mk " + (d.kind === "規約" ? (d.src === "未作成" ? "mk-rm" : "mk-r") : "mk-sk"); $("dt-kind").textContent = d.kind;
+  $("dt-src").className = "mk mk-" + sc; $("dt-src").textContent = d.src;
+  $("dt-h").textContent = d.ja; $("dt-en").textContent = d.en; $("dt-en").hidden = !d.en;
+  $("dt-desc").textContent = d.desc; $("dt-desc").hidden = !d.desc;
+  $("dt-fulltext").textContent = d.full; $("dt-full").hidden = !d.full; $("dt-full").open = false;
+  const dl = $("dt-dl"); dl.textContent = "";
+  [["使う工程", d.where], [d.locLabel, d.loc, "mono"], ["注意", d.note]].forEach(([k, v, c]) => { if (!v) return; const t = document.createElement("dt"); t.textContent = k; const e = document.createElement("dd"); e.textContent = v; if (c) { e.className = c; e.style.fontSize = "12px"; } dl.append(t, e); });
+  dl.hidden = !dl.children.length;
   const f = $("dt-fig"); f.hidden = !d.fig; f.href = d.fig || "#";
   if (move && window.innerWidth < 1000) { $("dt-h").scrollIntoView(); $("dt-h").focus(); }
 }
@@ -337,7 +360,7 @@ show(${JSON.stringify(FIRST)}, false);
 const lower = (s) => s.toLowerCase();
 const ruleHtml = (r) => `<details class="rule" data-text="${esc(lower(r.ja + " " + r.name))}"><summary><span class="pill sq">規約</span><span class="ja">${esc(r.ja)}</span><span class="en">${esc(r.name)}</span><span class="pill sq">${r.load === "常に" ? "常に読み込む" : "条件付きで読み込む"}</span><span class="lbl">${r.unit} ${r.count}</span></summary>
 <div class="in">${r.extra ? `<p class="lbl">${esc(r.extra)}</p>` : ""}${r.groups.map((g) => `<div class="grp" data-text="${esc(lower(g.label))}">${g.label ? `<p class="lbl">${esc(g.label)}</p>` : ""}<ol>${g.items.map((it) => `<li data-text="${esc(lower(it.title))}"><details><summary>${it.no ? `<span class="no">${esc(it.no)}</span>` : ""}<span>${esc(it.title)}</span></summary><div class="body">${bodyHtml(it.body)}</div></details></li>`).join("")}</ol></div>`).join("")}</div></details>`;
-const skillHtml = (s) => `<details class="skill" data-text="${esc(lower(s.ja + " " + s.name))}"><summary><span class="st"><span class="top"><span class="pill rd">スキル</span>${s.stage ? `<span class="lbl">${esc(s.stage)}</span>` : ""}</span><span class="ja">${esc(s.ja)}</span><span class="en">${esc(s.name)}</span></span></summary><div class="in"><p>${esc(s.desc)}</p><p class="en">${esc(s.loc)}</p>${s.fig ? `<a href="${encodeURI(s.fig)}">スキルの構成の図を開く</a>` : ""}</div></details>`;
+const skillHtml = (s) => `<details class="skill" data-text="${esc(lower(s.ja + " " + s.name))}"><summary><span class="stg">${esc(s.stage || "")}</span><span class="ja">${esc(s.ja)}</span><span class="en">${esc(s.name)}</span><span class="pm" aria-hidden="true"></span></summary><div class="in"><p>${esc(s.desc)}</p><p class="en">${esc(s.loc)}</p>${s.fig ? `<a href="${esc(s.fig)}">スキルの構成の図を開く</a>` : ""}</div></details>`;
 const nRules = folders.reduce((a, f) => a + f.rules.length, 0), nSkills = folders.reduce((a, f) => a + f.skills.length, 0);
 const sectionsHtml = folders.map((f) => `<section id="f-${f.dir}" class="folder" aria-labelledby="f-${f.dir}-h">
 <div class="fh"><h2 id="f-${f.dir}-h">${esc(f.title)}</h2><span class="en">payload/${f.dir}/</span></div>
@@ -358,11 +381,13 @@ header{flex-direction:column;align-items:stretch}
 .top-row .ttl{flex:1 1 420px}
 .search{display:flex;flex-direction:column;gap:4px;flex:0 1 360px;min-width:0}
 .search input{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
-nav{display:flex;flex-wrap:wrap;gap:8px}
-nav a{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;text-decoration:none;color:var(--ink)}
-nav a span{color:var(--sub)}
 #status{margin:0;font-size:12px;color:var(--sub)}
-main{max-width:1200px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:28px}
+.body-wrap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px}
+nav{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:8px}
+nav a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--sf);border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
+nav a .en{font-size:13px;color:var(--ink)}
+nav a .nc{font-size:12px;color:var(--sub)}
+main{flex:999 1 760px;min-width:0;display:flex;flex-direction:column;gap:28px}
 .folder{display:flex;flex-direction:column;gap:14px}
 .fh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;border-bottom:2px solid var(--ink);padding-bottom:8px}
 .fh h2{margin:0;font-size:20px}
@@ -388,11 +413,16 @@ details[open]>summary::before{content:"−"}
 .body li.lv1{margin-left:1.2em}.body li.lv2{margin-left:2.4em}.body li.lv3{margin-left:3.6em}
 .tbl{overflow-x:auto}.tbl table{border-collapse:collapse;font-size:12px}.tbl th,.tbl td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
 code{font-size:.92em;overflow-wrap:anywhere}
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;align-items:start}
-.skill{background:var(--sf);border:1px solid var(--sub);border-radius:12px}
-.skill .st{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-width:0}
-.skill .top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.skill .ja{font-size:14px}
+.list{background:var(--sf);border:1px solid var(--line);border-radius:6px}
+.skill:not([hidden])~.skill:not([hidden]){border-top:1px solid var(--line)}
+.skill>summary{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}
+.skill>summary::before{content:none}
+.skill .stg{font-size:12px;color:var(--sub)}
+.skill .ja{font-size:14px;font-weight:700;word-break:auto-phrase;line-break:strict}
+.skill .en{font-size:12.5px;overflow-wrap:anywhere}
+.skill .pm::before{content:"＋";font-weight:700;color:var(--sub)}
+.skill[open] .pm::before{content:"−"}
+@media (max-width:560px){.skill>summary{grid-template-columns:minmax(0,1fr) auto}.skill .stg,.skill .ja,.skill .en{grid-column:1}.skill .pm{grid-column:2;grid-row:1}.skill .stg:empty{display:none}}
 .empty,#none{margin:0;padding:12px 14px;border:1px dashed var(--sub);border-radius:2px;font-size:13px;color:var(--sub)}
 #none{padding:24px;text-align:center;border-radius:8px}
 </style>
@@ -403,29 +433,33 @@ code{font-size:.92em;overflow-wrap:anywhere}
 <div class="ttl"><span class="lbl">配布フォルダ payload の案内 ②</span><h1>スキルと規約の一覧</h1><p>スキルは、呼ぶと決まった手順で作業する道具です。規約は、呼ばなくても読み込まれて守られる決まりで、常に読み込まれるものと、決まったファイルを触るときに読み込まれるものがあります。規約を開くと、中の規則が出ます。</p></div>
 <div class="search"><label class="lbl" for="q">名前、一言、規則の見出しで探す</label><input id="q" type="search" autocomplete="off" placeholder="例: コミット、テスト、design"></div>
 </div>
-<nav aria-label="配布フォルダ">${folders.map((f) => `<a href="#f-${f.dir}" data-f="f-${f.dir}"><b>${f.dir}</b><span>規約 <span class="nr">${f.rules.length}</span> ・ スキル <span class="ns">${f.skills.length}</span></span></a>`).join("")}</nav>
 <p id="status" aria-live="polite">${folders.length} つの配布フォルダに、規約 ${nRules} 本とスキル ${nSkills} 本があります。</p>
 </header>
+<div class="body-wrap">
+<nav aria-label="配布フォルダ">${folders.map((f) => `<a href="#f-${f.dir}" data-f="f-${f.dir}"><span class="en">${f.dir}/</span><span class="nc">規約 <span class="nr">${f.rules.length}</span>・スキル <span class="ns">${f.skills.length}</span></span></a>`).join("")}</nav>
 <main>
 ${sectionsHtml}
 <p id="none" hidden></p>
 </main>
+</div>
 <script>
 const INIT = document.getElementById("status").textContent;
 const q = document.getElementById("q");
+let saved = null; // 検索の前の開閉
 q.addEventListener("input", () => {
   const v = q.value.trim().toLowerCase(); let n = 0;
+  if (v && !saved) saved = new Map([...document.querySelectorAll("details")].map((d) => [d, d.open]));
   document.querySelectorAll(".folder").forEach((f) => {
     let nr = 0, ns = 0;
     f.querySelectorAll(".rule").forEach((r) => {
       const self = !v || r.dataset.text.includes(v); let hit = 0;
       r.querySelectorAll(".grp").forEach((g) => {
         let gh = 0; const gl = v && g.dataset.text.includes(v);
-        g.querySelectorAll(":scope > ol > li").forEach((li) => { const ok = self || gl || li.dataset.text.includes(v); li.hidden = !ok; if (ok) gh++; });
+        g.querySelectorAll(":scope > ol > li").forEach((li) => { const own = v && li.dataset.text.includes(v); const ok = self || gl || own; li.hidden = !ok; if (ok) gh++; if (v) li.firstElementChild.open = saved.get(li.firstElementChild) || own; });
         g.hidden = !gh; hit += gh;
       });
       const ok = self || hit > 0; r.hidden = !ok; if (ok) nr++;
-      if (v && ok && !self) { r.open = true; r.dataset.auto = "1"; } else if (r.dataset.auto) { r.open = false; delete r.dataset.auto; }
+      if (v) r.open = ok;
     });
     f.querySelectorAll(".skill").forEach((s) => { const ok = !v || s.dataset.text.includes(v); s.hidden = !ok; if (ok) ns++; });
     f.querySelectorAll(".blk").forEach((b) => { b.hidden = !!v && !b.querySelector(".rule:not([hidden]), .skill:not([hidden])"); });
@@ -433,6 +467,7 @@ q.addEventListener("input", () => {
     const a = document.querySelector('nav a[data-f="' + f.id + '"]'); a.hidden = f.hidden;
     a.querySelector(".nr").textContent = nr; a.querySelector(".ns").textContent = ns;
   });
+  if (!v && saved) { saved.forEach((o, d) => { d.open = o; }); saved = null; }
   document.getElementById("status").textContent = v ? "「" + q.value.trim() + "」に当たる規約とスキル: " + n + " 件" : INIT;
   const none = document.getElementById("none"); none.hidden = !v || n > 0; none.textContent = "「" + q.value.trim() + "」に当たる規約とスキルはありません。";
 });
