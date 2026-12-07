@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// capture-screens.js のテスト。撮影の設定の形の確かめ、撮る条件と状態の組、URL の data の付け方、その場で配るサーバー、--check と引数の数の誤りと形が違う JSON での失敗を確かめ、ツールのフォルダがあるときは、実際のブラウザで切り替えを隠した画面写真を撮れることを確かめる。
+// capture-screens.js のテスト。撮影の設定の形の確かめ(ファイルのパスと JSON の文字列の両方)、撮る条件と状態の組、URL の data の付け方、その場で配るサーバー、--check と引数の数の誤りと形が違う JSON での失敗を確かめ、ツールのフォルダがあるときは、実際のブラウザで切り替えを隠した画面写真を撮れることを確かめる。
 // 使い方: node capture-screens.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -73,15 +73,15 @@ fs.writeFileSync(path.join(tmp, '見本', '一覧.html'), '<!doctype html><meta 
     } else {
       const out = path.join(tmp, '写真');
       fs.mkdirSync(out);
-      fs.writeFileSync(path.join(tmp, 'c.json'), JSON.stringify(config({ outDir: out, stop: true })));
-      const r = run(['c.json']);
+      const cfg = JSON.stringify(config({ outDir: out, stop: true }));
+      const r = run([cfg]);
       await t('実際のブラウザで 16 枚を撮り、撮った画面写真の一覧を shots.json に書く', () => {
         assert.strictEqual(r.status, 0, r.stderr);
         assert.match(r.stdout, /^撮った: 16 枚\(.*shots\.json\)\n$/);
         const shots = JSON.parse(fs.readFileSync(path.join(out, 'shots.json'), 'utf8'));
         assert.strictEqual(shots.length, 16);
         assert.ok(shots.every(s => fs.statSync(s.file).size > 0 && Array.isArray(s.errors)));
-        assert.ok(fs.existsSync(path.join(out, '拡大 200%(ブラウザ)-最悪.png')));
+        assert.ok(fs.existsSync(path.join(out, '拡大 200%(ブラウザ)-最悪.png')) && JSON.parse(fs.readFileSync(path.join(out, 'capture.json'), 'utf8')).stop === true);
       });
       await t('fetch で / で始まるパスを読む画面も描かれ、切り替えの要素は隠れて文字に数えない', () => {
         const shots = JSON.parse(fs.readFileSync(path.join(out, 'shots.json'), 'utf8'));

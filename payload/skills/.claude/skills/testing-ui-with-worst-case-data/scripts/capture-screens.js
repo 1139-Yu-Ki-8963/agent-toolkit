@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 撮影の設定の JSON 1 本から、6 つの設定ごとの見本と最悪と、実際の幅での 0 件、1 件、1,000 件、止まる値の画面写真を撮り、撮った画面写真の一覧を shots.json に書く。
-// 使い方: node capture-screens.js <撮影の設定の JSON のパス> か、node capture-screens.js --check <ツールのフォルダ> <playwright か chromium>
+// 使い方: node capture-screens.js <撮影の設定の JSON の文字列か、そのファイルのパス> か、node capture-screens.js --check <ツールのフォルダ> <playwright か chromium>
 // 終了コード: 0 は正常(標準出力に「撮った:」で始まる 1 行。--check ではツールがある)、1 は --check でツールがないか版が違う、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
@@ -12,7 +12,7 @@ const STATES = [['見本', 'sample'], ['最悪', 'worst'], ['0 件', 'empty'], [
 const MIME = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2' };
 const HIDE = '[data-worst-case-switch]{display:none!important}';
 const MAX_HEIGHT = 2400;
-const USAGE = '使い方: node capture-screens.js <撮影の設定の JSON のパス> か、node capture-screens.js --check <ツールのフォルダ> <playwright か chromium>\n';
+const USAGE = '使い方: node capture-screens.js <撮影の設定の JSON の文字列か、そのファイルのパス> か、node capture-screens.js --check <ツールのフォルダ> <playwright か chromium>\n';
 
 const str = v => typeof v === 'string' && v.trim() !== '';
 const width = (v, min) => Number.isInteger(v) && v >= min;
@@ -120,8 +120,9 @@ async function main(argv) {
   }
   if (argv.length !== 1) { process.stderr.write(USAGE); return 2; }
   try {
-    const c = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
+    const c = JSON.parse(argv[0].trim().startsWith('{') ? argv[0] : fs.readFileSync(argv[0], 'utf8'));
     check(c);
+    fs.writeFileSync(path.join(c.outDir, 'capture.json'), JSON.stringify(c, null, 2) + '\n');
     const shots = await capture(c, require(path.join(c.tools, 'node_modules', 'playwright')).chromium);
     const list = path.join(c.outDir, 'shots.json');
     fs.writeFileSync(list, JSON.stringify(shots, null, 2) + '\n');
