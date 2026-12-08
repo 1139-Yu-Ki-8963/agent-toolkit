@@ -227,10 +227,19 @@ const card = (id) => {
 // 規約の行とスキルの行。それぞれの中では、観点の順、同じ観点の中では出どころの順(未作成が最後)。
 const line = (m, kind) => { const ids = sortItems(m.filter((id) => W.items[id].kind === kind)); return ids.length ? `<div class="ln${kind === "規約" ? " r" : ""}"><span class="lh">${kind}</span><div class="cards">${ids.map(card).join("")}</div></div>` : ""; };
 // feature-dev の縦軸の 1 区間。広い画面では、受け持つ工程の行と同じ高さに並ぶ。狭い画面では、工程の表の下に積む。
-const axisHtml = (a) => {
+// feature-dev が受け持つ区間は、1 本の帯(axf)にまとめ、帯の中を Phase の区間に分ける。受け持たない区間は、帯の外の点線の箱にする。
+const span = (a) => `grid-row:${a.phases[0] + 1}/${a.phases[a.phases.length - 1] + 2}`;
+const segHtml = (a) => {
   const ks = [...new Set(a.add.map((x) => x.k))];
   const val = (x) => x.r ? `<button type="button" class="axr" data-id="${esc(x.r)}">${esc(detail[x.r].ja)}</button>` : esc(x.t);
-  return `<li class="ax${a.out ? " out" : ""}" style="grid-row:${a.phases[0] + 1}/${a.phases[a.phases.length - 1] + 2}"><span class="axp">${esc(a.label)}</span><span class="axw">${esc(a.phases.map((p) => conf.phases[p]).join("・"))}</span><p class="axd">${esc(a.does)}</p><dl>${ks.map((k) => `<dt>${esc(a.out ? "進む先" : k === "承認" ? "承認の場面" : "足す" + k)}</dt><dd>${a.add.filter((x) => x.k === k).map(val).join("")}</dd>`).join("")}</dl></li>`;
+  return `<span class="axp">${esc(a.label)}</span><span class="axw">${esc(a.phases.map((p) => conf.phases[p]).join("・"))}</span><p class="axd">${esc(a.does)}</p><dl>${ks.map((k) => `<dt>${esc(a.out ? "進む先" : k === "承認" ? "承認の場面" : "足す" + k)}</dt><dd>${a.add.filter((x) => x.k === k).map(val).join("")}</dd>`).join("")}</dl>`;
+};
+const inAx = W.axis.filter((a) => !a.out);
+const axisHtml = (a) => {
+  if (a.out) return `<li class="ax out" style="${span(a)}">${segHtml(a)}</li>`;
+  if (a !== inAx[0]) return "";
+  const first = inAx[0].phases[0], last = inAx[inAx.length - 1].phases.slice(-1)[0];
+  return `<li class="ax axf" style="grid-row:${first + 1}/${last + 2}"><span class="axt">feature-dev が受け持つ範囲<br>${esc(conf.phases[first])}〜${esc(conf.phases[last])}</span>${inAx.map((s) => `<div class="axs" style="grid-row:${s.phases[0] - first + 1}/${s.phases[s.phases.length - 1] - first + 2}">${segHtml(s)}</div>`).join("")}</li>`;
 };
 const total = count(useIds);
 const rowsHtml = W.rows.map((ids, i) => {
@@ -300,11 +309,14 @@ main{container-type:inline-size}
 .axh{font-size:15px;font-weight:700;line-height:28px;margin-top:8px}
 .ax{background:var(--xf);border:1px solid var(--xb);border-left:6px solid var(--ac);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.6}
 .ax.out{background:transparent;border:1.5px dashed var(--mb);border-left:6px dashed var(--mb)}
+.axf{padding:0;gap:0}.axt{font-size:12px;line-height:1.6;font-weight:700;color:#FFFFFF;background:var(--ac);padding:6px 14px;border-radius:4px 8px 0 0}
+:root[data-theme="dark"] .axt{color:#10151D}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .axt{color:#10151D}}
+.axs{display:flex;flex-direction:column;gap:4px;padding:12px 14px}.axs+.axs{border-top:2px dashed var(--xb)}
 .axp{font-size:15px;font-weight:700}.axw{font-size:12px;font-weight:700;color:var(--sub)}
 .axd{margin:0}
 .ax dl{margin:4px 0 0;display:flex;flex-direction:column;gap:2px}.ax dt{font-size:12px;font-weight:700;color:var(--sub);margin-top:4px}.ax dd{margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .axr{font:inherit;font-size:13px;text-align:left;color:var(--ac);background:none;border:0;padding:2px 0;min-height:24px;cursor:pointer;text-decoration:underline}
-@container (min-width:700px){ol.rows{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:stretch}.rows>.row{grid-column:1}.ax{grid-column:2}.axh{display:none}}
+@container (min-width:700px){ol.rows{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:stretch}.rows>.row{grid-column:1}.ax{grid-column:2}.axh{display:none}.axf{display:grid;grid-template-rows:subgrid;row-gap:12px}.axt{position:absolute;top:0;left:0;right:0}.axf{position:relative}.axs{padding-top:12px}.axs:first-of-type{padding-top:66px}}
 .row{display:flex;flex-wrap:wrap;gap:12px 20px}
 .row.empty{border:1.5px dashed var(--mb);background:transparent}
 .ph{flex:0 0 170px;display:flex;gap:10px;align-items:flex-start}
