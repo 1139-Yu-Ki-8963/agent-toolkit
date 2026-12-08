@@ -32,7 +32,7 @@ try {
   });
   t('短い文字、特殊な文字、日付と金額、折り返す位置、大きな数の行は、表の値を 1 行に 1 組ずつ持つ', () => {
     assert.deepStrictEqual([row(3).name, row(3).note], ['乙', '乙']);
-    assert.deepStrictEqual([row(4).name, row(4).note], ['\u{20BB7}田　花子', 'ＡＢＣ１２３４５']);
+    assert.deepStrictEqual([row(4).name, row(4).note], ['吉田　花子', 'ＡＢＣ１２３４５']);
     assert.deepStrictEqual([row(5).name, row(5).note], ['髙橋　一郎', 'ｶﾌﾞｼｷｶﾞｲｼｬﾔﾏﾀﾞｼｮｳｼﾞ']);
     assert.deepStrictEqual([row(6).name, row(6).note], ['\u{1F98A}きつね', '\u{1F469}\u{1F3FD}\u200D\u{1F4BB}']);
     assert.strictEqual(row(7).name, '山田　　太郎');

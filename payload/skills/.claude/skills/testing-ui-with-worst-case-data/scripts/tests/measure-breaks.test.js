@@ -148,11 +148,11 @@ const LONG = '小笠原　左近衛門之丞';
       assert.deepStrictEqual(d.fixes[0].values, [{ item: 'name', label: LONG, sameRow: true }, { item: 'note', label: '一般社団法人全国中小企業情報化推進協議会東日本地域本部', sameRow: true }].slice(0, d.fixes[0].values.length));
     });
     await t('値の文字を持たない誤った文字の崩れには、同じ行の、文字の見え方を問う観点の値を付け、その観点を問題なしにしない', () => {
-      const sp = doc.values.find(v => v.viewpoint === '特殊な文字' && v.item === 'name');
+      const sp = doc.values.find(v => v.viewpoint === '特殊な文字' && v.item === 'name' && v.label.codePointAt(0) === 0x1F98A);
       const d = M.decide(facts([['normal', 'worst', { hits: [H('誤った文字', 'body > ul > li > i.av', ['\uFFFD'], { rows: [sp.label + ' ' + 'ＡＢＣ１２３４５'] })] }]]), doc, cfg);
       assert.strictEqual(d.fixes[0].viewpoint, '特殊な文字');
       assert.ok(d.fixes[0].values.every(v => v.sameRow) && d.fixes[0].values.some(v => v.label === sp.label));
-      const e = M.decide(facts([['normal', 'worst', { hits: [H('誤った文字', 'body > ul > li > i.av', ['\uD842'])] }]]), doc, cfg);
+      const e = M.decide(facts([['normal', 'worst', { hits: [H('誤った文字', 'body > ul > li > i.av', ['\uD83E'])] }]]), doc, cfg);
       assert.deepStrictEqual(e.fixes[0].values, [{ item: 'name', label: sp.label, sameRow: true }], '頭文字のように先頭だけが合う値も、同じ行に入れた値として出す');
       assert.strictEqual(d.viewpoints.find(v => v.id === '特殊な文字').result.kind, '直す');
     });
