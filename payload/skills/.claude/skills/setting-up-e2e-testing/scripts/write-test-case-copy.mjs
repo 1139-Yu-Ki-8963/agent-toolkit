@@ -2,7 +2,7 @@
 // 元のテストケースの md から写しを書き、元との違いと、写しの表の形を確かめる(step 4-3)。
 // 使い方: node write-test-case-copy.mjs <元の md のパス> <写しのパス> <部品のフォルダ>
 // 部品のフォルダは、テストケースの表.md(見出しの行と区切りの行を含む 15 列の表)と、仮に決めた点の足し.md(足す行だけ)を持つ。
-// 前提条件の形と、準備と、15 列の元の列「つながる前の行」の形は、元の文なので違反にせず、「提案: 」で始まる行で出す。
+// 前提条件の形と、準備と、元の列「つながる前の行」の形は、元の文なので違反にせず、「提案: 」で始まる行で出す。元が 14 列の古い形のときは、写しを書かずに止める。
 // 終了コード: 0 は違反なし、1 は違反あり、2 は呼び出しの誤りか、読めないか書けない。部品のフォルダは、終わるときに消す。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,6 +44,7 @@ const ranges = tableRanges(src);
 const main = ranges[0];
 const kari = ranges.find((r) => r.head === '仮に決めた点');
 if (!main || !kari) stop('元の md に、テストケースの表か節「仮に決めた点」の表がない');
+if (!cells(src[main.start]).includes('つながる前の行')) stop('元の md が、列「つながる前の行」を持たない 14 列の古い形である');
 const envAt = src.findIndex((l) => l.startsWith('- テスト環境:'));
 const fromLine = `- 写しの元: ${srcPath}`;
 const out = [];
@@ -79,7 +80,6 @@ const ids = rows.map((r) => r[0]);
 const srcHead = cells(src[main.start]).map((n) => (n === OLD_RESULT ? RESULT : n));
 const srcRows = src.slice(main.start + 2, main.end + 1).map(cells);
 const srcIds = srcRows.map((r) => r[0]);
-const added = !srcHead.includes('つながる前の行');
 for (const id of srcIds) { const n = ids.filter((x) => x === id).length; if (n !== 1) errors.push(`${id}: 行が ${n} 行ある(1 行のはず)`); }
 for (const id of new Set(ids)) if (!srcIds.includes(id)) errors.push(`${id}: 元の md にない行`);
 for (const r of rows) {
@@ -89,10 +89,8 @@ for (const r of rows) {
   const prev = r[col('つながる前の行')] ?? '';
   if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) notes.push(`提案: ${r[0]}: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でない`);
   if (/([A-Za-z]+-[0-9]+|前の行)/u.test(pre)) notes.push(`提案: ${r[0]}: 前提条件が前の行を指している`);
-  const prevBad = [];
-  if (!/^(なし|[A-Za-z]+-[0-9]+(、[A-Za-z]+-[0-9]+)*)$/u.test(prev)) prevBad.push(`${r[0]}: つながる前の行が「なし」か「、」で並べた ID でない`);
-  for (const x of prev.match(/[A-Za-z]+-\d+/g) ?? []) if (!ids.includes(x)) prevBad.push(`${r[0]}: つながる前の行の ${x} が、この表の ID にない`);
-  if (added) errors.push(...prevBad); else notes.push(...prevBad.map((e) => `提案: ${e}`));
+  if (!/^(なし|[A-Za-z]+-[0-9]+(、[A-Za-z]+-[0-9]+)*)$/u.test(prev)) notes.push(`提案: ${r[0]}: つながる前の行が「なし」か「、」で並べた ID でない`);
+  for (const x of prev.match(/[A-Za-z]+-\d+/g) ?? []) if (!ids.includes(x)) notes.push(`提案: ${r[0]}: つながる前の行の ${x} が、この表の ID にない`);
   if ((r[col('準備')] ?? '') === '') notes.push(`提案: ${r[0]}: 準備が空`);
 }
 if (ck) {

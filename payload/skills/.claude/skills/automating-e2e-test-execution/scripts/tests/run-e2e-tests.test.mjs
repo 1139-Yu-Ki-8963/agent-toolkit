@@ -111,6 +111,26 @@ try {
   j = last(r);
   check('役割ごとのテストの 1 つが落ちたら、その ID を落ちたとし、落ちた役割のテストの題名を出す', r.status === 1 && j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'tests/結合-TC-002.e2e.ts', status: 'failed(tests/結合-TC-002.e2e.ts(司書))' }]), r.stdout);
 
+  // 流さない行: 例 1(注文の保存。承認が空の、2 つのブラウザの手順の提案)は、TC-002 を流さない。
+  const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+  const prop = (rows) => `# 結合の突き合わせ\n\n## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n${rows.map((x) => `| ${x.join(' | ')} |`).join('\n')}\n`;
+  dir = setup({ 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-002', '1. 別のブラウザで保存する。', '<決める値: 1 つのブラウザで確かめる手順>', `${NR}(別のブラウザを 2 つ持つ機能がない)`, '']]) });
+  r = run(dir, ['結合', MD]);
+  j = last(r);
+  check('流さない行は、全行の流しと 1 ファイルずつの流しから除き、ファイルがなくても合格で、要約に流さない行を出す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want.slice(0, 3)) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
+  // 例 2(図書の返却。承認が「しない」の、同時に送る手順の提案)は、流さない行のファイルが残っていれば、落ちた行として出す。根拠がほかの提案の行は、流さない行にしない。
+  dir = setup({ '突き合わせ-結合.md': prop([['TC-001', 'データ: 本が 1 冊ある。', 'データ: 本が 2 冊ある。', 'docs/設計.md:3', ''], ['TC-002', '2. 2 人が同時に返却を押す。', '2. 1 人が返却を押す。', `${NR}(2 つのブラウザから同時に送れない)`, 'しない']]) });
+  r = run(dir, ['結合', MD]);
+  j = last(r);
+  check('流さない行のファイルがあれば、終了コード 1 で「流さない行のファイル」と出し、ほかの根拠の提案の行は流す', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-002' && f.status === '流さない行のファイル') && r.calls.some((c) => c.includes('tests/結合-TC-001.e2e.ts')) && !r.calls.some((c) => c.includes('tests/結合-TC-002.e2e.ts')), r.stdout);
+  // 承認が「する」で写しに反映した提案は、流さない行にしない。
+  dir = setup({ [MD]: '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 1 人が返却を押す |\n', '突き合わせ-結合.md': prop([['TC-002', '2 人が同時に返却を押す', '1 人が返却を押す', NR, 'する']]) });
+  r = run(dir, ['結合', MD]);
+  check('承認が「する」で反映した提案の行は流す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want), r.stdout);
+  dir = setup({ 'tests/結合-TC-001.e2e.ts': null, 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-001', 'a', 'b', NR, ''], ['TC-002', 'c', 'd', NR, '']]) });
+  r = run(dir, ['結合', MD]);
+  check('すべての行が流さない行なら終了コード 2', r.status === 2 && /流す行が 0 行/.test(r.first), `${r.status} ${r.first}`);
+
   r = run(setup(), []);
   check('引数がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
   r = run(setup({ [MD]: '| 番号 | 確かめること |\n|---|---|\n| 1 | a |\n' }), ['結合', MD]);

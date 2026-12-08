@@ -14,6 +14,7 @@ const MD = `テストケース/テストケース-${stage}.md`;
 const SORT = `仕分け-${stage}.md`;
 const MATCH = `突き合わせ-${stage}.md`;
 const PROPOSAL = 'テストケースの修正の提案';
+const NOT_RUN = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
 let errors = [];
@@ -126,13 +127,17 @@ function checkReport(files) {
 }
 // テストケースの表の行ごとに、テストのファイルが 1 つあり、report の中のそのファイルのテストが 1 件以上(「A か B」の行は役割ごと)で、
 // すべてが合格するか、落ちたテストを持つ行が仕分けでアプリの不具合か保留に分かれ、表にない行のファイルがない。
+// 流さない行(step 3-4 でテストのファイルを書かなかった行)は、ファイルを持たず、流した結果を見ない。
 function checkRows(reports) {
   const ok = allowed();
-  const want = values(firstTable(MD), 'ID');
+  const md = firstTable(MD);
+  const want = values(md, 'ID');
+  const skip = notRunIds(md);
   const files = list('tests').filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
   const rs = results(reports).filter((x) => x.kind === 'test');
   for (const id of want) {
     const f = `tests/${stage}-${id}.e2e.ts`;
+    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 流さない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN}」で始まる提案を持つ行)なのに、${f} がある`); continue; }
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
     const bad = mine.filter((x) => x.status !== 'passed');
@@ -140,6 +145,24 @@ function checkRows(reports) {
     else if (bad.length > 0 && !ok.has(id)) fail(`${id}: ${bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、')}(仕分けで、アプリの不具合か保留に分かれていない)`);
   }
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
+}
+// 流さない行の ID を返す。流さない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN で始まり、写しに反映していない提案の行を持つ行とする。
+// 反映した提案は、承認が「する」で、直す案が <決める値: …> を持たず、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)提案とする。
+// 突き合わせか提案の表がないときは、空を返す(仕分けの条件が 2 を出す)。
+function notRunIds(md) {
+  let p;
+  try { p = tables(fs.readFileSync(MATCH, 'utf8')).find((x) => x.head === PROPOSAL); } catch { return new Set(); }
+  if (!p) return new Set();
+  const rows = objs(md);
+  const lineOf = (id) => Object.values(rows.find((r) => r.ID === id) ?? {}).join(' | ');
+  const out = new Set();
+  for (const x of objs(p)) {
+    if (!String(x['根拠'] ?? '').startsWith(NOT_RUN)) continue;
+    const line = lineOf(x.ID);
+    const applied = x['承認'] === 'する' && !x['直す案'].includes('<決める値:') && line.includes(x['直す案']) && (!line.includes(x['元の文']) || x['直す案'].includes(x['元の文']));
+    if (!applied) out.add(x.ID);
+  }
+  return out;
 }
 // 1 ファイルずつ流した結果の report.json(results/single/<工程>-*/report.json)を集める。
 function singleReports() {

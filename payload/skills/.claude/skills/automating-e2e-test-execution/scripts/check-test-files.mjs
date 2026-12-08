@@ -457,8 +457,9 @@ checkOpenUrls({ stage, cases, screens, files: opens, loginUrl, roots: ROOTS }).f
 for (const f of opens) if (!/\.e2e\.[a-z]+$/.test(f.path) && new RegExp(EXPECT.source).test(blankCode(f.text, true))) fail(`${f.path}: テストのファイルでない部品が expect を持つ(確かめはテストのファイルの中に書く)`);
 
 // テストのファイルの確かめる文が、テストケースの期待結果のままかを確かめる。
-// 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値と、その行に当たる手引きの「終わったことが分かる値」(列「データの種類」がその行の字にある行)とし、
+// 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値とし、
 // 期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を足す。テストケースが決めていない値は許さない。値は一字一句同じでなければ違反にする。
+// 手引きの「終わったことが分かる値」(列「データの種類」がその行の字にある行)は、アプリのコードから探した値なので、許す値に入れず、違反の行で、待つ処理にだけ使うことを示す。
 const waitRows = guideTs.flatMap((t) => objs(t)).filter((r) => (r['終わったことが分かる値'] ?? '') !== '' && r['終わったことが分かる値'] !== 'なし');
 const { urls: starts } = startUrls(cases, screens);
 const STOP = /^\s*\/\/\s*(?:期待結果 \d+\.|\d+\.|外した項目)/;
@@ -480,7 +481,7 @@ for (const f of files) {
   const all = Object.values(row).join('\n');
   const prepVals = (row['準備'] ?? '').split('。').map((x) => x.split(': ').slice(1).join(': ').trim()).filter(Boolean);
   const waits = waitRows.filter((r) => r['データの種類'] && all.includes(r['データの種類'])).map((r) => r['終わったことが分かる値']);
-  const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals, ...waits];
+  const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals];
   // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
   // 「A か B」の行は、役割ごとのテストが同じ注記を持つので、注記のすべての出現を範囲にする。
   const regions = items.flatMap((it) => {
@@ -520,7 +521,7 @@ for (const f of files) {
       for (const v of c.partial) fail(`${where} 確かめる文の ${c.kind} の正規表現「${v}」が錨(^ と $)を持たず、部分の一致にしている`);
       for (const v of c.vals) {
         const ok = c.kind === 'toHaveURL' ? urlsOk.some((u) => urlMatches(u, v)) : allowed.has(v);
-        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない`);
+        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない${waits.includes(v) ? '(手引きの「終わったことが分かる値」は、期待結果を確かめる前の待つ処理(ロケーターの waitFor か、待つための部品の関数)にだけ使い、expect の照合値にしない)' : ''}`);
         if (region) region.got.push(v);
       }
       if (c.kind === 'toHaveCount') for (const n of c.nums) if (!(region && (new RegExp(`(?<!\\d)${n}(?!\\d)`).test(region.text) || (n === 0 && negativeText(region.text))))) fail(`${where} toHaveCount(${n}) の数が、${id} のその番号の期待結果の文にない`);

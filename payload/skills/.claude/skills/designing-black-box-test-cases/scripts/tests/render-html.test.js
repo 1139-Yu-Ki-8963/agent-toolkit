@@ -131,6 +131,21 @@ for (const [name, set] of Object.entries(sets)) {
   });
 }
 
+test('2 回目の今回の状態は、足した、消した、中身が変わったテストケースの件数と ID を出し、消したテストケースはリンクにしない。1 回目の md と、3 行を持たない古い md では出さない', () => {
+  const d = path.join(root, 'tcdiff');
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
+  const src = fs.readFileSync(path.join(sets.huge.dir, 'テストケース-単体.md'), 'utf8');
+  fs.writeFileSync(path.join(d, 'テストケース-単体.md'), src);
+  assert.strictEqual(run(RENDER, d).status, 0);
+  const h = html(d);
+  for (const s of ['テストケースの前の回との差', '足した <b>150</b>', '消した <b>300</b>', '中身が変わった <b>150</b>', '<a class="mono" href="#単体-tc-001">TC-001</a>、', '<a class="mono" href="#単体-tc-004">TC-004</a>(前提条件、準備、手順、期待結果)', '消したテストケース: TC-301、TC-302、']) assert.ok(h.includes(s), s);
+  assert.ok(!h.includes('href="#単体-tc-301"'), '消したテストケースは、リンクにしない');
+  fs.writeFileSync(path.join(d, 'テストケース-単体.md'), src.replace(/\n\| (足した|消した|中身が変わった)テストケース \|[^\n]*/g, ''));
+  assert.strictEqual(run(RENDER, d).status, 0);
+  assert.ok(!html(d).includes('テストケースの前の回との差'), '3 行を持たない古い md では出さない');
+  assert.ok(!html(ex).includes('テストケースの前の回との差'), '1 回目の md では出さない');
+});
+
 // 節「見出しの分け方」のテストは、見本の md によらず、テスト用の md(worst-case-fixtures.js の one)を使う
 const headsDir = name => {
   const d = path.join(root, name);

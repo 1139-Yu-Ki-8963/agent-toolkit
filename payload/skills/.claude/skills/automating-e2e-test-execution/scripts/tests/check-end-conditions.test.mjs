@@ -76,6 +76,21 @@ try {
   check('試しのファイルは 1', code(r2.stdout, '試しのファイル') === '1', r2.stdout.trim());
   check('4 点の点検と判定の形が違えば出す', /TC-001: 4 点の点検が「操作する人 通る」/.test(r2.stdout) && /TC-001: 判定が「3」/.test(r2.stdout), r2.stdout.trim());
 
+  // 正常(流さない行。例 1: 注文の合計の、2 つのブラウザの手順。承認が空): TC-002 はテストのファイルと流した結果を持たないが、根拠の決まった提案の行を持つ。
+  const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+  const skip = path.join(tmp, 'skip');
+  makeOk(skip);
+  fs.rmSync(path.join(skip, 'tests/結合-TC-002.e2e.ts'));
+  fs.rmSync(path.join(skip, 'results/single/結合-TC-002'), { recursive: true });
+  for (const out of ['results/all-1', 'results/all-2']) report(skip, out, ['TC-001']);
+  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | |\n`);
+  const rs = run(skip, '結合');
+  check('流さない行はファイルと流した結果がなくても、すべて 0', rs.status === 0 && NAMES.every((n) => code(rs.stdout, n) === '0'), rs.stdout.trim());
+  // 指摘あり(例 2: 返却の、同時に送る手順。承認が「しない」): 流さない行のファイルが残っていれば、rows は 1。
+  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 「注文の行」に「受付」と出る。 | 1. 2 人が同時に返却を押す。 | ${NR}(2 つのブラウザから同時に送れない) | しない |\n| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR} | |\n`);
+  const rs2 = run(skip, '結合');
+  check('流さない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 流さない行\([^\n]*\)なのに、tests\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
+
   // 正常(例 1: 注文の一覧と詳細): TC-001 は、どの流しでも落ちるが、仕分けの最後の行がアプリの不具合。
   const bug = path.join(tmp, 'bug');
   makeOk(bug);

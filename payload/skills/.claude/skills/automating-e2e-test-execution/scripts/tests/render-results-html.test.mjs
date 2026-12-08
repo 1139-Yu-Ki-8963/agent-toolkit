@@ -58,6 +58,7 @@ try {
   check('承認が「しない」の提案の行は、アプリの担当者に確かめる文で、アプリの不具合の候補が「はい」', holdRow('TC-111').includes('提案を採らないと決めた。テストケースの期待結果を正とし') && holdRow('TC-111').includes('はい(判定 2 対 1)'), holdRow('TC-111'));
   check('提案の行がない行は、提案の行を足す文', holdRow('TC-112').includes('この ID の承認を待つ行がない') && holdRow('TC-112').includes('<td class="w">いいえ</td>'), holdRow('TC-112'));
   check('承認が「する」で写しに入っていない行は、元の文を合わせる文', holdRow('TC-113').includes('承認した提案の元の文が写しにない'), holdRow('TC-113'));
+  check('流さない行は保留の画面に出て、カードの証跡が突き合わせへのリンクになる', holdRow('TC-114') !== '' && /TC-114[\s\S]*?流していない[\s\S]*?<a href="[^"]*%E7%AA%81%E3%81%8D%E5%90%88%E3%82%8F%E3%81%9B-%E7%B5%90%E5%90%88\.md">/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), holdRow('TC-114'));
   check('設計書への質問の行は、指摘の番号を確かめる文', holdRow('TC-107').includes('指摘-3 を設計書の作成者に確かめる'), holdRow('TC-107'));
   check('保留のカードに、アプリの不具合の候補の判定と根拠を出す', /TC-111[\s\S]*?<dt>アプリの不具合の候補<\/dt><dd>判定 2 対 1。根拠: docs\/設計\.md:95<\/dd>/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), 'カードにない');
   check('今回の結果の文に、アプリの不具合の候補でもある保留の数を出す', a.includes('1 件は、アプリの不具合の候補でもある'), '今回の結果の文にない');

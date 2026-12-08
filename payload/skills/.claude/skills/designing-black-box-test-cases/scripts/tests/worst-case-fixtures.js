@@ -83,6 +83,9 @@ ${rows.join('\n')}
 | 残った指摘 | 指摘-1 |
 | 仮に決めた点の件数 | 2 件 → 1 件 |
 | この工程に影響のある指摘 | 指摘-1 |
+| 足したテストケース | ${cases ? Array.from({ length: Math.ceil(cases / 2) }, (_, k) => tc(2 * k + 1)).join('、') : 'なし'} |
+| 消したテストケース | ${cases ? Array.from({ length: cases }, (_, k) => tc(cases + 1 + k)).join('、') : 'なし'} |
+| 中身が変わったテストケース | ${cases > 1 ? Array.from({ length: Math.floor(cases / 2) }, (_, k) => tc(2 * k + 2) + '(前提条件、準備、手順、期待結果)').join('、') : 'なし'} |
 
 ## 網羅
 

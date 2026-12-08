@@ -84,9 +84,15 @@ function sameRound(id) {
   for (let k = last - 1; k >= 0 && s.rows[k][sIdx.ID] === id && role(s.rows[k]) && !group.some((g) => role(g) === role(s.rows[k])); k--) group.unshift(s.rows[k]);
   return group;
 }
-const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']] }));
+const why = p.cols.indexOf('根拠');
+const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']], why: why < 0 ? '' : r[why] ?? '' }));
 // 承認が「する」の提案は、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)ときに、反映した提案とする。
 const applied = (line, x) => line.includes(x.to) && (!line.includes(x.from) || x.to.includes(x.from));
+// 流さない行は、根拠が NOT_RUN で始まり、写しに反映していない(承認が「する」でないか、直す案が <決める値: …> を持つか、反映していない)提案の行を持つ行とする。
+// この行は、step 3-4 でテストのファイルを書かず、流さないので、流した結果を読まずに保留にする。
+const NOT_RUN = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+const notRunOf = (id, line) => proposals.some((x) => x.id === id && x.why.startsWith(NOT_RUN) && !(x.ok === 'する' && !x.to.includes('<決める値:') && applied(line, x)));
+const notRunIds = new Set();
 
 // テストの結果を、all-1、all-2、1 ファイルずつの流しの順に見て、最初に落ちた流しの report.json のパスと、落ちた役割の一覧を返す。すべて合格なら null を返す。
 // 「A か B」の行は、1 つのファイルが役割ごとのテスト(題名の末尾が「(<役割>)」)を持ち、すべてが合格のときだけ合格とする。
@@ -115,6 +121,10 @@ function fill(id, line, expected) {
   const open = mine.filter((x) => x.to.includes('<決める値:'));
   const ask = classes.includes('保留(テストケースの修正の提案)') || open.length > 0 || mine.some((x) => x.ok !== 'する' || !applied(line, x));
   const doubt = classes.includes('保留(設計書への質問)') || OMITTED.test(expected);
+  if (notRunOf(id, line)) {
+    notRunIds.add(id);
+    return [`保留(${['テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, `流していない(${NOT_RUN})`, `テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)。\`${matchPath}\``];
+  }
   const before = errors.length;
   const hit = failedIn(id);
   if (errors.length > before) return null;
@@ -164,7 +174,9 @@ for (let i = 0; i < Math.min(got.length, src.length); i++) {
   if (cells(got[i])[idx.ID] !== id) errors.push(`${i + 1} 行目: ID が元の ${id} と違う`);
   const five = new Set(FIVE.map((x) => idx[x] + 1));
   if (a.length !== b.length || a.some((x, k) => !five.has(k) && x !== b[k])) errors.push(`${id}: 結果の 5 列のほかの列が、元と違う`);
-  for (const x of FIVE) if (!checks[x].test(cells(got[i])[idx[x]] ?? '')) errors.push(`${id}: 列「${x === OLD_RESULT ? RESULT : x}」が /${checks[x].source}/ に合わない`);
+  // 流さない行の証跡は、流した結果でなく、突き合わせの提案の表を指す。
+  const ck = notRunIds.has(id) ? { ...checks, '証跡と不具合の番号': new RegExp(`\`${matchPath}\``, 'u') } : checks;
+  for (const x of FIVE) if (!ck[x].test(cells(got[i])[idx[x]] ?? '')) errors.push(`${id}: 列「${x === OLD_RESULT ? RESULT : x}」が /${ck[x].source}/ に合わない`);
 }
 finish(outPath);
 

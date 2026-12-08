@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 全行を 2 回続けて流し、1 ファイルずつ流して、流しごとに report と rows を確かめる(step 4-1)。落ちた流しがあっても、すべての流しを最後まで流す。
+// 流さない行を除く全行を 2 回続けて流し、1 ファイルずつ流して、流しごとに report と rows を確かめる(step 4-1)。落ちた流しがあっても、すべての流しを最後まで流す。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程> <テストケースの md>
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
 // 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/<流しの名前>.txt に書く。標準出力の最後の行は、流しの結果の要約の JSON とする。
@@ -13,10 +13,10 @@ if (!stage || !mdPath || extra.length > 0) stop('run-e2e-tests.mjs <工程> <テ
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
 
-// md の最初の表(コードの囲みの外)の、列「ID」の値を上から順に取り出す。
-function firstTableIds(text) {
+const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+// md の最初の表(コードの囲みの外)の、列「ID」の値と行の字の組を上から順に取り出す。
+function firstTableRows(text) {
   const lines = text.split(/\r?\n/);
-  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
@@ -24,14 +24,40 @@ function firstTableIds(text) {
     const c = cells(lines[i]).indexOf('ID');
     if (c < 0) stop(`${mdPath} の最初の表に、列「ID」がない`);
     const out = [];
-    for (let k = i + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) out.push(cells(lines[k])[c]);
+    for (let k = i + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) out.push({ id: cells(lines[k])[c], line: lines[k] });
     return out;
   }
   return stop(`${mdPath} に表がない`);
 }
+// 流さない行の ID を返す。流さない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN で始まり、写しに反映していない提案の行を持つ行とする。
+// 反映した提案は、承認が「する」で、直す案が <決める値: …> を持たず、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)提案とする。
+// 突き合わせがないか、表がないときは、空を返す。
+const NOT_RUN = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+function notRunIds(rows, matchPath) {
+  if (!fs.existsSync(matchPath)) return new Set();
+  const lines = read(matchPath).split(/\r?\n/);
+  const at = lines.findIndex((l) => /^#{1,6}\s+テストケースの修正の提案\s*$/.test(l));
+  if (at < 0) return new Set();
+  const h = lines.findIndex((l, k) => k > at && l.trim().startsWith('|'));
+  if (h < 0) return new Set();
+  const cols = cells(lines[h]);
+  const out = new Set();
+  for (let k = h + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) {
+    const p = Object.fromEntries(cols.map((c, n) => [c, cells(lines[k])[n] ?? '']));
+    if (!String(p['根拠'] ?? '').startsWith(NOT_RUN)) continue;
+    const line = rows.find((r) => r.id === p.ID)?.line ?? '';
+    const applied = p['承認'] === 'する' && !p['直す案'].includes('<決める値:') && line.includes(p['直す案']) && (!line.includes(p['元の文']) || p['直す案'].includes(p['元の文']));
+    if (!applied) out.add(p.ID);
+  }
+  return out;
+}
 
-const ids = firstTableIds(read(mdPath));
+const mdRows = firstTableRows(read(mdPath));
+const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
+const notRun = notRunIds(mdRows, `突き合わせ-${stage}.md`);
+const runIds = ids.filter((id) => !notRun.has(id));
+if (runIds.length === 0) stop(`${mdPath} の行がすべて流さない行で、流す行が 0 行`);
 let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
@@ -80,14 +106,14 @@ function check(name, output, rep, want, all) {
       if (bad.length > 0) failed.push({ id, file, status: bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、') });
     }
   }
-  if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `tests/${f}`, status: 'MD にない行' }); }
+  if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `tests/${f}`, status: 'MD にない行' }); else if (notRun.has(id)) failed.push({ id, file: `tests/${f}`, status: '流さない行のファイル' }); }
   return { name, output, passed: violations.length === 0 && failed.length === 0, failed, violations };
 }
 
 const plan = [
-  ['all-1', 'results/all-1', [], ids, true],
-  ['all-2', 'results/all-2', [], ids, true],
-  ...ids.map((id) => [`single-${stage}-${id}`, `results/single/${stage}-${id}`, [`tests/${stage}-${id}.e2e.ts`], [id], false]),
+  ['all-1', 'results/all-1', [], runIds, true],
+  ['all-2', 'results/all-2', [], runIds, true],
+  ...runIds.map((id) => [`single-${stage}-${id}`, `results/single/${stage}-${id}`, [`tests/${stage}-${id}.e2e.ts`], [id], false]),
 ];
 const runs = [];
 for (const [name, output, args, want, all] of plan) {
@@ -100,5 +126,6 @@ for (const r of runs) {
   for (const v of r.violations) console.log(`${r.name}: ${v}`);
   for (const f of r.failed) console.log(`${r.name}: ${f.id} ${f.file} ${f.status}`);
 }
-console.log(JSON.stringify({ runs }));
+if (notRun.size > 0) console.log(`流さない行: ${[...notRun].join('、')}`);
+console.log(JSON.stringify({ runs, notRun: [...notRun] }));
 process.exit(runs.every((r) => r.passed) ? 0 : 1);

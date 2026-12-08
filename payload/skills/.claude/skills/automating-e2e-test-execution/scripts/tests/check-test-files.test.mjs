@@ -58,7 +58,7 @@ const TC2 = L(
   '  // 1. 「確定する」を押す。',
   "  await screen.getByRole('button', '確定する').tap();",
   '  // 手引きの遅れて終わる処理: 確定のタイマー。終わったことが分かる値「確定済み」が出るまで、待ちの上限の 5 秒まで待つ。',
-  "  await expect(screen.getByText('確定済み')).toBeVisible({ timeout: 5000 });",
+  "  await screen.getByText('確定済み').waitFor({ timeout: 5000 });",
   '  // 期待結果 2. 「R-100」の行に「確定」と出る。',
   "  const row = screen.getByRole('row', { name: 'R-100' });",
   '  await expect.soft(',
@@ -95,25 +95,53 @@ try {
   const ok2 = path.join(tmp, 'ok2');
   w(ok2, 'e2e.config.ts', 'export default {};\n');
   w(ok2, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の詳細 | /orders/:id | 一覧で番号を押す |\n\n## データの作り方\n\n| データの種類 | 遅れて終わる処理 | 終わったことが分かる値 | 待ちの上限 |\n|---|---|---|---|\n| 在庫 | 引き当てのキュー | 引き当て済み | 10 秒 |\n');
-  w(ok2, 'テストケース/テストケース-結合.md', `${HEAD}| ST-01 | だれ: 店員。画面: 注文の詳細(/orders/:id)。データ: 在庫が 3 個ある。 | なし | 1. 「在庫の数」が「2」になる。 2. 画面の保存の応答が 200、API の保存の応答が 409 になる。 |\n`);
+  w(ok2, 'テストケース/テストケース-結合.md', `${HEAD}| ST-01 | だれ: 店員。画面: 注文の詳細(/orders/:id)。データ: 在庫が 3 個ある。 | なし | 1. 「在庫の数」が「2」になる。 2. 片方の画面に「保存しました」、もう片方の画面に「ほかの人が先に保存しました」と出る。 |\n`);
+  w(ok2, 'tests/結合-ST-01.e2e.ts', L(
+    "import { expect } from 'e2e';",
+    "import { test, waitForValue } from './fixtures.ts';",
+    "test('結合-ST-01 決済', { session: 'clerk' }, async ({ app, screen, second, services, order }) => {",
+    '  await app.open(`/orders/${order.id}`);',
+    "  await screen.getByRole('button', '決済する').tap();",
+    '  // 手引きの遅れて終わる処理: 引き当てのキュー。終わったことが分かる値「引き当て済み」を、待ちの上限の 10 秒まで繰り返し読んで待つ。',
+    "  await waitForValue(() => services.stock.readAllocation(order.id), '引き当て済み', 10000);",
+    '  // 期待結果 1. 「在庫の数」が「2」になる。',
+    "  await expect(screen.getByLabel('在庫の数')).toHaveText('2');",
+    '  // 2. 2 つのブラウザで「保存」を同時に押す。',
+    "  await Promise.all([screen.getByRole('button', '保存').tap(), second.screen.getByRole('button', '保存').tap()]);",
+    '  // 期待結果 2. 片方の画面に「保存しました」、もう片方の画面に「ほかの人が先に保存しました」と出る。',
+    "  await expect(screen.getByText('保存しました')).toBeVisible();",
+    "  await expect(second.screen.getByText('ほかの人が先に保存しました')).toBeVisible();",
+    '});',
+  ));
+  w(ok2, 'tests/fixtures.ts', L(
+    "import { test as base } from '@e2e-dev/web';",
+    'export const test = base;',
+    '// 読む関数の値が want になるまで、limit ミリ秒まで繰り返して読む。確かめではないので expect を使わない。',
+    'export async function waitForValue(read, want, limit) {',
+    '  for (const end = Date.now() + limit; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) if ((await read()) === want) return;',
+    "  throw new Error(`待ちの上限まで ${want} にならない`);",
+    '}',
+  ));
+  const r9 = run(ok2, '結合');
+  check('テストの書き方の (7) と (11) の例のとおりのテストは違反にならず 0', r9.status === 0, r9.stdout.trim());
+
+  // 指摘あり: 手引きの「終わったことが分かる値」を、待つ処理でなく expect の照合値に書くと、違反にし、待つ処理にだけ使うことを示す。
   w(ok2, 'tests/結合-ST-01.e2e.ts', L(
     "import { expect } from 'e2e';",
     "import { test } from './fixtures.ts';",
-    "test('結合-ST-01 決済', { session: 'clerk' }, async ({ app, screen, browser, services, order }) => {",
+    "test('結合-ST-01 決済', { session: 'clerk' }, async ({ app, screen, order }) => {",
     '  await app.open(`/orders/${order.id}`);',
     "  await screen.getByRole('button', '決済する').tap();",
     "  await expect(screen.getByText('引き当て済み')).toBeVisible({ timeout: 10000 });",
     '  // 期待結果 1. 「在庫の数」が「2」になる。',
     "  await expect(screen.getByLabel('在庫の数')).toHaveText('2');",
-    '  // 2. 保存と、API の保存を同時に送る(もう片方のブラウザの保存の代わりに、アプリの API を同時に呼ぶ)。',
-    "  const [res, , other] = await Promise.all([browser.waitForResponse({ method: 'POST', url: '**/orders' }), screen.getByRole('button', '保存').tap(), services.order.postOrder(order)]);",
-    '  // 期待結果 2. 画面の保存の応答が 200、API の保存の応答が 409 になる。',
-    '  await expect([res.status, other.status]).toEqual([200, 409]);',
+    '  // 期待結果 2. 片方の画面に「保存しました」、もう片方の画面に「ほかの人が先に保存しました」と出る。',
+    "  await expect(screen.getByText('保存しました')).toBeVisible();",
+    "  await expect(screen.getByText('ほかの人が先に保存しました')).toBeVisible();",
     '});',
   ));
-  w(ok2, 'tests/fixtures.ts', "import { test as base } from '@e2e-dev/web';\nexport const test = base;\n");
-  const r9 = run(ok2, '結合');
-  check('テストの書き方の (7) と (11) の例のとおりのテストは違反にならず 0', r9.status === 0, r9.stdout.trim());
+  const r9b = run(ok2, '結合');
+  check('終わったことが分かる値を expect の照合値に書くと 1 で、待つ処理にだけ使うことを示す', r9b.status === 1 && has(r9b.stdout, 'tests/結合-ST-01.e2e.ts:6', '「引き当て済み」') && /待つ処理\(ロケーターの waitFor か、待つための部品の関数\)にだけ使い、expect の照合値にしない/.test(r9b.stdout), r9b.stdout.trim());
 
   // 指摘あり: expect がない、agent を使う、パスワードを文字列で書く、agents を持つ。
   const ng = path.join(tmp, 'ng');

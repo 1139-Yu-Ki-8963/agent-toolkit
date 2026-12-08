@@ -267,11 +267,15 @@ function renderStage(doc, bases, store) {
   const diffHtml = first ?'<p class="sub">前の回との差: なし(この工程の 1 回目)</p>'
     : '<div class="diff"><span class="lbl">前の回との差</span>' + diffKeys.map(([k, c]) => '<span class="dchip ' + c + '">' + k + ' <b>' + list(k).length + '</b></span>').join('') + '<span class="dchip">仮に決めた点 <b>' + esc(st['仮に決めた点の件数'] || '') + '</b></span></div>'
       + (diffKeys.some(([k]) => list(k).length) ? '<p class="small">' + diffKeys.filter(([k]) => list(k).length).map(([k]) => esc(k.replace('指摘', '')) + ': ' + (k === '消えた指摘' ? esc(st[k]) : fLinks(st[k]))).join('。') + '。消えた指摘は、テストベースが直ったもの。増えた指摘は、新しく見つかったもの。</p>' : '');
+  const tcDiffKeys = [['足したテストケース', 'new'], ['消したテストケース', 'gone'], ['中身が変わったテストケース', 'new']];
+  const tcDiffIds = k => (st[k] && st[k] !== 'なし') ? (String(st[k]).match(/TC-\d+/g) || []) : [];
+  const tcDiffHtml = (first || !tcDiffKeys.some(([k]) => st[k])) ? '' : '<div class="diff"><span class="lbl">テストケースの前の回との差</span>' + tcDiffKeys.map(([k, c]) => '<span class="dchip ' + c + '">' + k.replace('テストケース', '') + ' <b>' + tcDiffIds(k).length + '</b></span>').join('') + '</div>'
+    + (tcDiffKeys.some(([k]) => tcDiffIds(k).length) ? '<p class="small">' + tcDiffKeys.filter(([k]) => tcDiffIds(k).length).map(([k]) => esc(k) + ': ' + (k === '消したテストケース' ? esc(st[k]) : esc(st[k]).replace(/TC-\d+/g, id => tcA(S, id)))).join('。') + '。足したテストケースと中身が変わったテストケースは、承認し直す。中身が変わったテストケースの括弧は、作り直した列。消したテストケースは、この md にないので、リンクにしない。</p>' : '');
   const statePage = page('state', '今回の状態', esc(nextText),
     '<div class="kpis">' + kpi('テストケース', doc.cases.length, S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
     + kpi('仮に決めた点', tmpRows.length, Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
-    + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml
+    + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml + tcDiffHtml
     + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。' + (st['これまでに振った最大の番号'] ? 'これまでに振った最大の番号は、' + esc(st['これまでに振った最大の番号']) + '(次の回の新しいテストケースと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。' : '') + '</p>'
     + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>');
 
