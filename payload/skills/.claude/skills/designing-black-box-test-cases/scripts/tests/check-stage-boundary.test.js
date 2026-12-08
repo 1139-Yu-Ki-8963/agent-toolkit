@@ -198,4 +198,25 @@ test('表にない行か自分の行を指す「つながる前の行」と、�
   assert.ok(r.stdout.includes('違反: 結合 の TC-006: 列「準備」が空である'), r.stdout);
 });
 
+// 見本の md の TC-番号と仮-番号を、f と g で付け替える。前の回から引き継いだ番号と欠番を持つ md を作るため
+const renum = (md, f, g) => md.replace(/TC-(\d+)/g, (_, d) => 'TC-' + String(f(+d)).padStart(3, '0')).replace(/仮-(\d+)/g, (_, d) => '仮-' + g(+d));
+
+test('真ん中に欠番を持つ単体の md は、範囲が欠番をまたぐときだけ違反とし、欠番の前と後に分けた範囲は問題なしとする', () => {
+  const t = renum(sample('単体'), k => k >= 4 ? k + 1 : k, k => k);
+  assert.ok(t.includes('| TC-001〜TC-005 |') && !t.includes('| TC-004 |'));
+  const r1 = run(write('テストケース-単体-2.md', t));
+  assert.strictEqual(r1.status, 1);
+  assert.ok(r1.stdout.includes('違反: 単体 の 範囲「TC-001〜TC-005」: テストケースの表にない TC-004 をまたぐ'), r1.stdout);
+  assert.strictEqual(r1.stdout.trim().split('\n').length, 1, r1.stdout);
+  const r2 = run(write('テストケース-単体-3.md', t.split('TC-001〜TC-005').join('TC-001〜TC-003、TC-005')));
+  assert.strictEqual(r2.status, 0, r2.stdout + r2.stderr);
+});
+
+test('先頭に欠番を持ち、仮-番号にも欠番を持つ結合の md は、つながる前の行が表の ID を指せば、問題なしとする', () => {
+  const t = renum(sample('結合'), k => k + 2, k => k + 1);
+  assert.ok(!t.includes('| TC-001 |') && t.includes('| TC-003 |') && !/仮-1\b/.test(t));
+  const r = run(write('テストケース-結合-11.md', t));
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
 console.log(n + ' 件が成功');

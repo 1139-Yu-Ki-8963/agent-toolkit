@@ -272,7 +272,7 @@ function renderStage(doc, bases, store) {
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
     + kpi('仮に決めた点', tmpRows.length, Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
     + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml
-    + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。</p>'
+    + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。' + (st['これまでに振った最大の番号'] ? 'これまでに振った最大の番号は、' + esc(st['これまでに振った最大の番号']) + '(次の回の新しいテストケースと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。' : '') + '</p>'
     + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>');
 
   // ---------- テストケースのカード ----------
@@ -305,7 +305,7 @@ ${tmpHtml}
     if (!g || g.idx.length >= GROUP_CARDS) { g = { target: c.target, idx: [] }; groups.push(g); lastOf[c.target] = g; }
     g.idx.push(i);
   });
-  const ids = g => g.idx.length === 1 ? esc(doc.cases[g.idx[0]].id) : g.idx[g.idx.length - 1] - g.idx[0] === g.idx.length - 1 ? esc(doc.cases[g.idx[0]].id) + '〜' + esc(doc.cases[g.idx[g.idx.length - 1]].id) : esc(doc.cases[g.idx[0]].id) + ' から';
+  const ids = g => g.idx.length === 1 ? esc(doc.cases[g.idx[0]].id) : g.idx.every((x, k) => !k || +(doc.cases[x].id.match(/\d+$/) || [])[0] === +(doc.cases[g.idx[k - 1]].id.match(/\d+$/) || [])[0] + 1) ? esc(doc.cases[g.idx[0]].id) + '〜' + esc(doc.cases[g.idx[g.idx.length - 1]].id) : esc(doc.cases[g.idx[0]].id) + ' から';
   const groupsHtml = groups.map((g, k) => '<details class="tgroup"' + (k === 0 || doc.cases.length <= GROUP_CARDS ? ' open' : '') + '><summary><span class="gt">' + esc(g.target) + '</span> <span class="sub">' + ids(g) + '(' + g.idx.length + ' 件)</span></summary><div class="cardlist">' + g.idx.map(i => cards[i]).join('\n') + '</div></details>').join('\n');
 
   const casesPage = page('cases', 'テストケース', '対象ごとにまとめた。1 行を押すと、前提条件、つながる前の行、準備、手順と期待結果が開く。',

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まり、テストケースの表の 15 列と、列「前提条件」「つながる前の行」「準備」の書き方の決まりに合うかを確かめる。
+// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まり、テストケースの表の 15 列と、列「前提条件」「つながる前の行」「準備」の書き方の決まりに合うかを確かめる。テストケースの ID は欠番を持ってよく、「TC-<番号>〜TC-<番号>」の範囲が欠番をまたがないかを確かめる。
 // 使い方: node check-stage-boundary.js <テストケースの md のパス>
 // md の名前は テストケース-<工程>.md か テストケース-<工程>-<番号>.md(ブラックボックス)、
 // テストケース-<工程>-経験ベース.md か テストケース-<工程>-経験ベース-<番号>.md(経験ベース)。
@@ -121,6 +121,14 @@ else if (!experience && cases.rows.length) for (const r of cases.rows) {
   if (pre.includes('前の行') || cases.rows.some(x => x[0] && pre.includes(x[0]))) where(id, '列「前提条件」が、表の行の ID か「前の行」の語を持つ(前提条件は、前の行を指さずに、その行だけで分かる状態で書く)');
   if (prev !== 'なし' && !prev.split('、').every(x => x !== id && cases.rows.some(y => y[0] === x))) where(id, '列「つながる前の行」が、「なし」か、この行でない表の行の ID を「、」で並べたものでない(「' + prev + '」)');
   if (!prep.trim()) where(id, '列「準備」が空である(テストで使う値か「なし」を書く)');
+}
+// どの md にも: 「TC-<番号>〜TC-<番号>」の範囲は、テストケースの表にない ID をまたがない(ID は流し直しても振り直さず、消したテストケースの ID は欠番になるため)
+const have = new Set(cases.rows.map(r => r[0]));
+for (const span of new Set(text.match(/TC-\d+〜TC-\d+/g) || [])) {
+  const [a, b] = span.match(/\d+/g);
+  const miss = [];
+  for (let k = +a; k <= Math.min(+b, +a + 9999) && miss.length < 5; k++) { const id = 'TC-' + String(k).padStart(a.length, '0'); if (!have.has(id)) miss.push(id); }
+  if (miss.length) where('範囲「' + span + '」', 'テストケースの表にない ' + miss.join('、') + ' をまたぐ(欠番をまたぐ範囲は、欠番の前と後に分けて書く)');
 }
 
 if (problems.length) {
