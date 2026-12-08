@@ -75,6 +75,7 @@ const LONG = '勘解由小路　左近衛門之丞輔';
       assert.deepStrictEqual(d.fixes.map(f => f.kind + '/' + f.place), ['切れる/body > div.c', '重なる/body > ul']);
       assert.deepStrictEqual(d.fixes[1].photo.frames, [[0]]);
     });
+    await t('1 件の状態で表やリストが分からない要素も、ほかの状態で決まった表やリストにまとめる', () => { const k = 'body > ul > li > b'; const d = M.decide(facts([['text', 'worst', { hits: [H('重なる', k, [], { container: 'body > ul', containerLoc: [0] })] }], ['text', 'one', { hits: [H('枠の外に出る', k)] }]]), doc, cfg); assert.deepStrictEqual(d.fixes.map(f => f.kind + '/' + f.place), ['重なる/body > ul']); });
     await t('条件によって外側の要素のクラスが変わるだけの同じ要素は 1 件にまとめ、同じ条件に並ぶ別の要素は分ける', () => {
       const d = M.decide(facts([['normal', 'worst', { hits: [H('重なる', 'body > div.wide > span.a', [LONG])] }], ['narrow', 'worst', { hits: [H('重なる', 'body > div.thin > span.a', [LONG])] }]]), doc, cfg);
       assert.strictEqual(d.fixes.length, 1); assert.deepStrictEqual(d.fixes[0].conditions, ['ふだんの幅', '狭い画面(幅 320px)']);

@@ -278,6 +278,9 @@ function decide(facts, doc, c) {
     if (!base.size) continue;
     for (const o of occs) if (o.cond === cond && o.kind === '画面の外に出る' && base.has(o.key)) Object.assign(o, { key: 'ページ', locs: [[]], texts: [] });
   }
+  const boxOf = new Map();
+  for (const o of occs) if (o.container && !boxOf.has(o.key)) boxOf.set(o.key, [o.container, o.containerLoc]);
+  for (const o of occs) if (!o.container && boxOf.has(o.key)) [o.container, o.containerLoc] = boxOf.get(o.key);
   const condsOf = new Map();
   for (const o of occs) { const k = o.kind + '\n' + o.key; if (!condsOf.has(k)) condsOf.set(k, new Set()); condsOf.get(k).add(o.cond); }
   const onlyText = occs.filter(o => o.key !== 'ページ' && o.container && [...condsOf.get(o.kind + '\n' + o.key)].every(x => x === 'text'));
