@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { check, withPages } = require('./measure-breaks.js');
+const { check, withPages, clean } = require('./measure-breaks.js');
 
 const MAX_HEIGHT = 2400;
 const PAD = 80;
@@ -17,10 +17,11 @@ function frames(o) {
   const root = (o.scope && document.querySelector(o.scope)) || document.body;
   const rects = [];
   for (const l of o.locs.slice(0, 3)) {
-    const e = l.reduce((x, i) => x && x.children[i], root);
+    let e = l.reduce((x, i) => x && x.children[i], root);
+    while (e && e.parentElement && e.getBoundingClientRect().width < 2) e = e.parentElement;
     if (!e) continue;
     const r = e.getBoundingClientRect();
-    let L = r.left, T = r.top, R = r.right, B = r.bottom;
+    let L = r.left, T = r.top, R = r.right, B = Math.max(r.bottom, r.top + 40);
     for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       const s = getComputedStyle(p), q = p.getBoundingClientRect();
       if (s.overflowX !== 'visible') { L = Math.max(L, q.left); R = Math.min(R, q.right); }
@@ -36,7 +37,7 @@ function frames(o) {
     }
     rects.push(box);
   }
-  return { rects, width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
+  return { rects, width: document.documentElement.clientWidth, pageWidth: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
 }
 
 // ブラウザの中で動く。渡した範囲に、文字か、画像か、地の色を持つ要素が見えるかを返す。
@@ -50,11 +51,12 @@ function regions(f) {
   if (!f.rects.length) return { full: { x: 0, y: 0, width: f.width, height: H }, crop: { x: 0, y: 0, width: f.width, height: Math.min(f.height, 600) } };
   const L = Math.min(...f.rects.map(r => r.x)), T = Math.min(...f.rects.map(r => r.y)), R = Math.max(...f.rects.map(r => r.x + r.w)), B = Math.max(...f.rects.map(r => r.y + r.h));
   const y0 = Math.max(0, Math.min(f.height - H, Math.round((T + B) / 2 - H / 2)));
-  let x0 = Math.max(0, Math.floor(L - PAD)), x1 = Math.min(f.width, Math.ceil(R + PAD));
-  if (x1 - x0 < MIN_WIDTH) { x0 = Math.max(0, Math.round((x0 + x1) / 2 - MIN_WIDTH / 2)); x1 = Math.min(f.width, x0 + MIN_WIDTH); x0 = Math.max(0, x1 - MIN_WIDTH); }
+  const MW = Math.min(MIN_WIDTH, f.width), CAP = L < f.width ? f.width : Math.max(f.width, f.pageWidth || f.width);
+  let x0 = Math.max(0, Math.floor(L - PAD)), x1 = Math.min(CAP, Math.ceil(R + PAD), x0 + f.width);
+  if (x1 - x0 < MW) { x0 = Math.max(0, Math.round((x0 + x1) / 2 - MW / 2)); x1 = Math.min(CAP, x0 + MW); x0 = Math.max(0, x1 - MW); }
   let c0 = Math.max(0, Math.floor(T - PAD)), c1 = Math.min(f.height, Math.ceil(B + PAD));
   if (c1 - c0 < 200) { c0 = Math.max(0, c0 - (200 - (c1 - c0)) / 2); c1 = Math.min(f.height, c0 + 200); }
-  return { full: { x: 0, y: y0, width: f.width, height: H }, crop: { x: x0, y: Math.round(c0), width: Math.max(1, x1 - x0), height: Math.max(1, Math.round(c1 - c0)) } };
+  return { full: { x: Math.max(0, x1 - f.width), y: y0, width: f.width, height: H }, crop: { x: x0, y: Math.round(c0), width: Math.max(1, x1 - x0), height: Math.max(1, Math.round(c1 - c0)) } };
 }
 
 async function shoot(page, file, clip) {
@@ -67,7 +69,7 @@ async function photosWith(c, draft, visit, only) {
   const dir = path.join(c.outDir, 'photos');
   fs.mkdirSync(dir, { recursive: true });
   const out = { overview: {}, fixes: {} };
-  const look = (cond, state, locs, draw, fn) => visit(cond, state, async page => fn(page, await page.evaluate(frames, { scope: c.scope, locs, draw })));
+  const look = (cond, state, locs, draw, fn) => visit(cond, state, async page => fn(page, await page.evaluate(frames, clean({ scope: c.scope, locs, draw }))));
   for (const state of only && !only.includes('normal') ? [] : ['sample', 'worst']) {
     out.overview[state] = await look('normal', state, [], false, (page, f) => shoot(page, path.join(dir, 'まとめ-' + state + '.png'), { x: 0, y: 0, width: f.width, height: Math.min(f.height, 1600) }));
   }
@@ -80,13 +82,32 @@ async function photosWith(c, draft, visit, only) {
       return { full: await shoot(page, path.join(dir, fix.no + '-点検用-全体.png'), area.full), crop: await shoot(page, path.join(dir, fix.no + '-点検用.png'), area.crop) };
     });
     const sample = await look(p.condition, 'sample', p.sampleFrames || [], false, async (page, f) => {
-      const fit = r => { const y = Math.max(0, Math.min(r.y, f.height - 1)); return { x: r.x, y, width: Math.min(r.width, f.width - r.x), height: Math.max(1, Math.min(r.height, f.height - y)) }; };
+      const fit = r => { const y = Math.max(0, Math.min(r.y, f.height - 1)); return { x: r.x, y, width: Math.max(1, Math.min(r.width, Math.max(f.width, f.pageWidth || f.width) - r.x)), height: Math.max(1, Math.min(r.height, f.height - y)) }; };
       if (f.rects.length && !(await page.evaluate(filled, fit(area.crop)))) { const own = regions(f); return { full: await shoot(page, path.join(dir, fix.no + '-ふだん-全体.png'), own.full), crop: await shoot(page, path.join(dir, fix.no + '-ふだん.png'), own.crop) }; }
       return { full: await shoot(page, path.join(dir, fix.no + '-ふだん-全体.png'), fit(area.full)), crop: await shoot(page, path.join(dir, fix.no + '-ふだん.png'), fit(area.crop)) };
     });
     out.fixes[fix.no] = { sample, worst };
   }
   return out;
+}
+
+// 撮った画面の全体の写真から、CSS の px の範囲を切り出す道具を、スキルのツールのフォルダのブラウザで作る。scale は、写真の画素と CSS の px の比。
+async function cropper(tools) {
+  const browser = await require(path.join(tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
+  return {
+    async crop(src, dst, clip, scale) {
+      const png = fs.readFileSync(src), w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      try {
+        await page.setContent('<body style="margin:0"><img style="display:block" src="data:image/png;base64,' + png.toString('base64') + '"></body>');
+        const r = { x: Math.round(clip.x * scale), y: Math.round(clip.y * scale), width: Math.round(clip.width * scale), height: Math.round(clip.height * scale) };
+        r.width = Math.max(1, Math.min(r.width, w - r.x)); r.height = Math.max(1, Math.min(r.height, h - r.y));
+        await page.screenshot({ path: dst, clip: r });
+      } finally { await page.close(); }
+      return dst.split(path.sep).join('/');
+    },
+    close: () => browser.close(),
+  };
 }
 
 // 一時フォルダの、画面を開く設定ごとの photos-<設定の名前>.json を、photos.json にまとめる。
@@ -118,4 +139,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { frames, filled, regions, shoot, photosWith, mergePhotos, MAX_HEIGHT };
+module.exports = { frames, filled, cropper, regions, shoot, photosWith, mergePhotos, MAX_HEIGHT };

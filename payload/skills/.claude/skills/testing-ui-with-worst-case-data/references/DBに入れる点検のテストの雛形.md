@@ -8,7 +8,7 @@
 |---|---|
 | 設定のファイル | `e2e.config.ts`。`defineConfig` を呼び、画面を開く設定の一覧 `targets` を持つ |
 | テストの道具 | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち、`node_modules/e2e/package.json` がある |
-| 手引き | 節「画面のたどり方」「データの作り方」「テスト用のアカウント」を持つ文書 |
+| 手引き | 節「画面のたどり方」「データの作り方」「テスト用のアカウント」(または、その語を含む名前の節。例: 「画面の一覧とたどり方」「テスト用アカウント」)を持つ文書 |
 | ログインの状態を保存する setup | `test.setup` の中で `session.save` を呼ぶテスト |
 | データを作る関数 | サービス(`services/` の `defineService`)か、サービスが呼ぶファイル(`prep/` の下)の、テスト用の DB に行を入れる関数 |
 | データを消す関数 | 同じ場所の、データを作る関数が入れた行を消す関数 |
@@ -20,13 +20,15 @@
 
 実行者は、一式に次の 4 つを足す。一式が既に持つ関数で足りるものは、足さない。
 
-- 拡大 200% の画面を開く設定: `e2e.config.ts` の `targets` に、ふだんの設定(`name: 'web'`)と同じ `app` で、`name: 'worst-case-zoom'`、`engine: web({ browser: 'chromium', viewport: { width: 640, height: 450 }, deviceScaleFactor: 2 })` の設定を足す。足したときは、一式の `package.json` の、ふだんのテストを流す scripts(`test:e2e`、`prep:check`)の `run` のあとに、元の設定だけで流す指定 `--target web` を足す。
+- 拡大 200% の画面を開く設定: `e2e.config.ts` の `targets` に、ふだんの設定(`name: 'web'`)と同じ `app` で、`name: 'worst-case-zoom'`、`engine: web({ browser: 'chromium', viewport: { width: 640, height: 450 }, deviceScaleFactor: 2 })` の設定を足す。足したときは、一式の `package.json` の、ふだんのテストを流す scripts(`test:e2e`、`prep:check`)の `run` のあとに、元の設定だけで流す指定 `--target web` と、点検のテストを外す指定 `--exclude-tag worst-case` を足す。点検のテストは、スキルの実行の間だけ流し、一時フォルダがないときは飛ばす。
 - 点検の前の目印を返す関数 `worstCaseMark()`: `WCK-` と乱数の 6 桁の 16 進をつないだ文字列を返す。目印の頭の文字は、一式がふだんのテストで使う目印(`E2E-`)と変える。
-- 行を入れる関数 `insertWorstCaseRows(rows, mark)`: 点検用の行を、アプリの入力の検査を通さずに、テスト用の DB へ直接 1 行ずつ入れ、`{ inserted, rejected: [{ index, reason }] }` を返す。入らない行は止まらずに、行の番号と DB の理由の文を `rejected` に入れる。画面が描く値が、結合した親の表にあるときは、親の行と子の行を、親から順に入れる。一意の列には、行ごとに、`<目印>-<連番>` を入れる。行の 1 つの列に目印を入れる。
+- 行を入れる関数 `insertWorstCaseRows(rows, mark)`: 点検用の行を、アプリの入力の検査を通さずに、テスト用の DB へ直接 1 行ずつ入れ、`{ inserted, rejected: [{ index, reason }] }` を返す。DB へのつなぎは 1 回だけ開き、1,000 行でも行ごとにつなぎ直さない。行ごとに誤りを捕まえ、入らない行は止まらずに、行の番号と DB の理由の文を `rejected` に入れる。画面が描く値が、結合した親の表にあるときは、親の行と子の行を、親から順に入れる。一意の列には、行ごとに、`<目印>-<連番>` を入れる。行の 1 つの列に目印を入れる。
 - 目印よりあとの行を消す関数 `removeWorstCaseRows(mark)`: 目印を持つ行を、子から親の順に消し、消した行の数を返す。
 - 入れる表ごとの件数を返す関数 `countWorstCaseTables()`: 行を入れる表ごとの件数を、`{ <表の名前>: <件数> }` で返す。
 
-4 つの関数は、データを作る関数と同じ場所(`prep/data.ts`)に書き、サービスが、接続の値を渡して yield する。ID を DB の採番から取る表に入れるときは、行を入れる前の確認の文面に、「採番が、入れた行の数だけ進む」と書く。
+4 つの関数は、データを作る関数と同じ場所(`prep/data.ts`)に書き、サービスが、接続の値を渡して yield する。ID を DB の採番から取る表に入れるときは、入れる前に、採番の次の値から、入れる行の数の範囲の ID が、表に既にある ID とぶつからないかを確かめる。ぶつからないときは、行を入れる前の確認の文面に「採番が、入れた行の数だけ進む」と書く。ぶつかるときは、採番を使わず、表の最大の ID の次から振り、確認の文面の採番の行には「進まない」と書く。
+
+`narrow` は、画面を開いたあとに行が出るまでの操作(検索の欄に目印を入れて検索する、など)を、どの状態でも同じに行う。操作のあとの待ちは、画面の状態(読み込み中の表示が消える、ボタンが押せるようになる、通信が終わる)で待ち、画面の部品が出すイベントでは待たない。
 
 ## 測るテストの雛形
 
@@ -36,7 +38,7 @@
 // 点検用の行をテスト用の DB に入れ、6 つの条件と 6 つのデータの状態で、画面の要素ごとの数を測る。スキル testing-ui-with-worst-case-data が足したテスト。
 import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SKILL = '<SKILL.md があるフォルダ>'; // 【書き換える】スキルのフォルダの絶対パス
@@ -46,17 +48,19 @@ const SESSION = '<ログインの状態の名前>'; // 【書き換える】setu
 const SERVICE = '<サービスの名前>'; // 【書き換える】4 つの関数を yield するサービスの名前
 
 const M = createRequire(import.meta.url)(join(SKILL, 'scripts', 'measure-breaks.js'));
-const VALUES = JSON.parse(readFileSync(join(OUT, 'values.json'), 'utf8'));
-const CONFIG = JSON.parse(readFileSync(join(OUT, 'measure.json'), 'utf8'));
+const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
 
-// 【書き換える】画面を開いたあとに、目印 mark の行だけに絞り込む操作(検索の欄に目印を入れる、など)。絞り込めないときは false を返す。
-async function narrow(screen: any, mark: string): Promise<boolean> {
+// 【書き換える】画面を開いたあとに、目印 mark の行だけに絞り込んで行を出す操作(検索の欄に目印を入れて検索する、など)。どの状態でも同じに行う。通信が終わるのを待つときは browser を使う。待ちは画面の状態(読み込み中の表示が消える、ボタンが押せるようになる、通信が終わる)で待つ。絞り込めないときは false を返す。
+async function narrow(screen: any, browser: any, mark: string): Promise<boolean> {
   return false;
 }
 
 test('点検用の行を入れて画面を測る', { session: SESSION, tags: ['worst-case'] }, async ({ app, browser, screen, services }) => {
+  test.skip(!existsSync(join(OUT, 'measure.json')), '点検の一時フォルダがない(スキルの実行の間だけ流す)');
   test.setTimeout(3_600_000);
+  const VALUES = read('values.json'), CONFIG = read('measure.json');
   const svc = (services as any)[SERVICE];
+  await app.open(PAGE);
   const zoom = (await browser.evaluate(() => window.devicePixelRatio)) === 2;
   const only = zoom ? ['zoom'] : ['normal', 'narrow', 'wide', 'text', 'dark'];
   const mark: string = await svc.worstCaseMark();
@@ -68,11 +72,11 @@ test('点検用の行を入れて画面を測る', { session: SESSION, tags: ['w
     addEventListener('error', e => (window as any).__worstCaseErrors.push(String(e.message)));
     addEventListener('unhandledrejection', e => (window as any).__worstCaseErrors.push(String(e.reason)));
   });
-  const page = { evaluate: (fn: any, arg?: any) => browser.evaluate(fn, arg) };
+  const page = { evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)) };
   const visit = async (cond: string, state: string, fn: any) => {
     if (state !== current) {
       await svc.removeWorstCaseRows(mark);
-      const r = await svc.insertWorstCaseRows(state === 'sample' ? [] : VALUES.sets[state], mark);
+      const r = await svc.insertWorstCaseRows(VALUES.sets[state], mark);
       for (const x of r.rejected) rejected.push(...M.rejectedFor(VALUES, state, x.index, x.reason));
       current = state;
     }
@@ -80,7 +84,7 @@ test('点検用の行を入れて画面を測る', { session: SESSION, tags: ['w
     if (cond !== 'zoom') await browser.setViewport(o.viewport);
     await browser.emulateMedia({ colorScheme: o.colorScheme, reducedMotion: 'reduce' });
     await app.open(PAGE);
-    if (state !== 'sample' && !(await narrow(screen, mark))) narrowed = false;
+    if (!(await narrow(screen, browser, mark))) narrowed = false;
     await M.prepare(page, cond);
     return fn(page, await browser.evaluate(() => (window as any).__worstCaseErrors || []));
   };
@@ -98,13 +102,13 @@ test('点検用の行を入れて画面を測る', { session: SESSION, tags: ['w
 
 ## 赤い枠を撮るテストの雛形
 
-実行者は、次のコードブロックの全文を、一式のテストのフォルダに `<部品の名前>.worst-case.photos.e2e.ts` の名前で書く。「【書き換える】」の印を付けた所は、測るテストと同じ値と操作にする。テストは、レポートの下書き `draft.json` の直すところごとに、その状態の行を入れ、測った条件のまま赤い枠を重ねて撮り、最後に入れた行を消し、件数を確かめる。画面写真は、e2e の `app.screenshot` で、画面に見えている範囲を撮る。そのため、DB に入れる道の写真は、切り出しも全体も、画面の幅と高さの 1 枚になる。
+実行者は、次のコードブロックの全文を、一式のテストのフォルダに `<部品の名前>.worst-case.photos.e2e.ts` の名前で書く。「【書き換える】」の印を付けた所は、測るテストと同じ値と操作にする。テストは、レポートの下書き `draft.json` の直すところごとに、その状態の行を入れ、測った条件のまま赤い枠を重ねて撮り、最後に入れた行を消し、件数を確かめる。画面写真は、画面の幅を変えずに高さだけをページの高さ(2400px まで)に合わせ、赤い枠を重ねてから、e2e の `app.screenshot` で画面の全体を撮り(切り出す場所が画面の右の外か下の外にあるときは、幅を変えずにスクロールしてから撮り)、スキルのツールのフォルダのブラウザで枠のまわりを切り出す。画素の倍率 2 の設定では、写真の画素と CSS の px の比で切り出す場所を合わせる。ブラウザ側の道と同じく、切り出しと全体の 2 枚を写真の一覧に書く。
 
 ```ts
 // 点検用の行をテスト用の DB に入れ、直すところごとに、崩れた要素へ赤い枠を重ねた画面写真を撮る。スキル testing-ui-with-worst-case-data が足したテスト。
 import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SKILL = '<SKILL.md があるフォルダ>'; // 【書き換える】
@@ -116,46 +120,60 @@ const SERVICE = '<サービスの名前>'; // 【書き換える】
 const req = createRequire(import.meta.url);
 const M = req(join(SKILL, 'scripts', 'measure-breaks.js'));
 const P = req(join(SKILL, 'scripts', 'take-photos.js'));
-const VALUES = JSON.parse(readFileSync(join(OUT, 'values.json'), 'utf8'));
-const CONFIG = JSON.parse(readFileSync(join(OUT, 'measure.json'), 'utf8'));
-const DRAFT = JSON.parse(readFileSync(join(OUT, 'draft.json'), 'utf8'));
+const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
 
-// 【書き換える】測るテストと同じ、目印の行だけに絞り込む操作。
-async function narrow(screen: any, mark: string): Promise<boolean> {
+// 【書き換える】測るテストと同じ、目印の行だけに絞り込んで行を出す操作。
+async function narrow(screen: any, browser: any, mark: string): Promise<boolean> {
   return false;
 }
 
 test('直すところに赤い枠を重ねて撮る', { session: SESSION, tags: ['worst-case'] }, async ({ app, browser, screen, services }) => {
+  test.skip(!existsSync(join(OUT, 'draft.json')), '点検の一時フォルダがない(スキルの実行の間だけ流す)');
   test.setTimeout(3_600_000);
+  const VALUES = read('values.json'), CONFIG = read('measure.json'), DRAFT = read('draft.json');
   const svc = (services as any)[SERVICE];
+  await app.open(PAGE);
   const zoom = (await browser.evaluate(() => window.devicePixelRatio)) === 2;
   const only = zoom ? ['zoom'] : ['normal', 'narrow', 'wide', 'text', 'dark'];
   const mark: string = await svc.worstCaseMark();
   const before = await svc.countWorstCaseTables();
   let current = '';
-  // app.screenshot は画面に見えている範囲を撮るので、切り出す範囲の上の端まで送ってから撮る。
+  // 画面の高さをページの高さ(2400px まで)に合わせてから枠を重ね、画面の全体を撮り、スキルのツールのフォルダのブラウザで、枠のまわりを切り出す。
+  const C = await P.cropper(CONFIG.tools);
+  const dpr: number = await browser.evaluate(() => window.devicePixelRatio);
+  let shots: Record<string, string> = {};
+  // 切り出す場所が画面の右の外か下の外にあるときは、画面の幅を変えずにスクロールしてから撮り、スクロールした分だけ切り出す場所をずらす。
   const page = {
-    evaluate: (fn: any, arg?: any) => browser.evaluate(fn, arg),
-    screenshot: async (o: any) => { await browser.evaluate((y: number) => scrollTo(0, y), o.clip.y); copyFileSync(await app.screenshot('worst-case'), o.path); },
+    evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)),
+    screenshot: async (o: any) => {
+      const s: number[] = await browser.evaluate((c: any) => { window.scrollTo(Math.max(0, c.x + c.width - window.innerWidth), Math.max(0, c.y + c.height - window.innerHeight)); return [window.scrollX, window.scrollY]; }, o.clip);
+      const k = s.join('-');
+      if (!shots[k]) shots[k] = await app.screenshot('worst-case-' + k);
+      await C.crop(shots[k], o.path, Object.assign({}, o.clip, { x: o.clip.x - s[0], y: o.clip.y - s[1] }), dpr);
+    },
   };
   const visit = async (cond: string, state: string, fn: any) => {
     if (state !== current) {
       await svc.removeWorstCaseRows(mark);
-      await svc.insertWorstCaseRows(state === 'sample' ? [] : VALUES.sets[state], mark);
+      await svc.insertWorstCaseRows(VALUES.sets[state], mark);
       current = state;
     }
     const o = M.contextOptions(CONFIG, cond);
-    if (cond !== 'zoom') await browser.setViewport(o.viewport);
+    await browser.setViewport(o.viewport);
     await browser.emulateMedia({ colorScheme: o.colorScheme, reducedMotion: 'reduce' });
     await app.open(PAGE);
-    if (state !== 'sample') await narrow(screen, mark);
+    await narrow(screen, browser, mark);
     await M.prepare(page, cond);
+    const size: number[] = await browser.evaluate(() => [window.innerWidth, document.documentElement.scrollHeight]);
+    await browser.setViewport({ width: size[0], height: Math.min(Math.max(1, size[1]), 2400) });
+    shots = {};
     return fn(page);
   };
   try {
     const out = await P.photosWith(CONFIG, DRAFT, visit, only);
     writeFileSync(join(OUT, 'photos-' + (zoom ? 'zoom' : 'web') + '.json'), JSON.stringify(out, null, 2) + '\n');
   } finally {
+    await C.close();
     await svc.removeWorstCaseRows(mark);
     const diff = M.countDiff(before, await svc.countWorstCaseTables());
     if (diff.length) throw new Error('入れる前とあとで件数が違う: ' + diff.join('、'));

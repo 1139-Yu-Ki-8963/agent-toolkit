@@ -55,6 +55,7 @@ try {
     assert.deepStrictEqual([o.sets.stop, o.sets.worst[11].name], [[], '']);
   });
   t('処理が止まる値の値は、値なしにした項目の名前で書く', () => assert.deepStrictEqual(out.values.filter(v => v.state === 'stop').map(v => v.label), ['名前を値なしにした行']));
+  t('点検用の値は、ふだんの 1 行と、ふだんの 1 行を 3 回並べたふだんのデータの組を持つ', () => { assert.deepStrictEqual(out.normal, input().normal); assert.deepStrictEqual(out.sets.sample, [input().normal, input().normal, input().normal]); });
   t('0 件、1 件、1,000 件の組は、0 行、ふだんの 1 行、点検用の行を順にくり返した 1,000 行を持つ', () => {
     assert.strictEqual(out.sets.empty.length, 0);
     assert.deepStrictEqual(out.sets.one, [input().normal]);

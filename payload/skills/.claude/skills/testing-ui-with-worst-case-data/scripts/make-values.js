@@ -69,8 +69,8 @@ function make(d) {
   values.push({ viewpoint: '0 件', item: 'すべての行', label: '0 件', search: [], state: 'empty' });
   values.push({ viewpoint: '1 件', item: 'すべての行', label: '1 件', search: [], state: 'one' });
   values.push({ viewpoint: '1,000 件', item: 'すべての行', label: '1,000 件', search: [], state: 'many' });
-  const sets = { worst, empty: [], one: [d.normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };
-  return { sets, rows, values };
+  const sets = { sample: [d.normal, d.normal, d.normal], worst, empty: [], one: [d.normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };
+  return { normal: d.normal, sets, rows, values };
 }
 
 function main(argv) {

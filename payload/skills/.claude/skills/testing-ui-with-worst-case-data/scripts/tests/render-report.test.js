@@ -85,6 +85,12 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.strictEqual(run(['s.json', 'p.json', 's.html']).status, 0);
       assert.ok(fs.readFileSync(path.join(tmp, 's.html'), 'utf8').includes('<dt>入れた値(項目)</dt><dd>同じ行に入れた値: 乙(名前)</dd>'));
     });
+    await t('この点検でしたことは、観点ごとに決まった値と書き、止まる項目がないときは処理が止まる値の組を書かない', () => {
+      assert.ok(section(html, 'summary').includes('観点ごとに決まった値を入れた 7 行のデータです。このほかに、0 件、1 件、1,000 件と、値がない行 3 行の処理が止まる値の組'));
+      const a = report(); a.data.stopRows = 0; fs.writeFileSync(path.join(tmp, 'z.json'), JSON.stringify(a));
+      assert.strictEqual(run(['z.json', 'p.json', 'z.html']).status, 0);
+      const z = fs.readFileSync(path.join(tmp, 'z.html'), 'utf8'); assert.ok(z.includes('0 件、1 件、1,000 件の組を入れ') && !z.includes('処理が止まる値の組'));
+    });
     await t('条件ごとの数の画面は、6 つの条件の言葉と直すところの数を持つ', () => order(section(html, 'conds'), M.CONDITIONS.map(c => c.label)));
     await t('決めた色を使う', () => {
       for (const c of ['#F3F5F8', '#1B1F24', '#DDE1E7', '#1F2A37', '#D5DAE1', '#E8F0FA', '#173B6C', '#1F4E8C', '#A3260F', '#17573A', '#1D4E9E', '#5A6472', '#FBE1DC', '#8C1D0A', '#FDF1E3', '#8A4B08', '#EEF0F3', '#3A424E', '#F0F2F5', '#EEF6F1']) assert.ok(html.includes(c), c);

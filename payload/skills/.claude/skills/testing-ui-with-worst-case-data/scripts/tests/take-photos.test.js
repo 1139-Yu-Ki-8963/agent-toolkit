@@ -25,6 +25,12 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       assert.deepStrictEqual(r.full, { x: 0, y: 1805, width: 800, height: 2400 });
       assert.deepStrictEqual(P.regions({ rects: [], width: 320, height: 300 }).crop, { x: 0, y: 0, width: 320, height: 300 });
     });
+    await t('赤い枠が画面の右の外にあるときは、切り出しと全体を、画面の幅のまま、ページの幅の中で枠のある所に置き、枠が画面の中から始まるときは横にずらさない', () => {
+      const r = P.regions({ rects: [{ x: 714, y: 100, w: 49, h: 20 }], width: 320, pageWidth: 965, height: 500 });
+      assert.deepStrictEqual(r.crop, { x: 579, y: 10, width: 320, height: 200 });
+      assert.deepStrictEqual(r.full, { x: 579, y: 0, width: 320, height: 500 });
+      assert.deepStrictEqual(P.regions({ rects: [{ x: 104, y: 100, w: 600, h: 20 }], width: 320, pageWidth: 965, height: 500 }).full.x, 0);
+    });
     await t('引数の数の誤りは、終了コード 2 と「使い方:」で止まる', () => { const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^使い方:/); });
     if (!M.hasTool(TOOLS, 'chromium')) { process.stdout.write('不合格: 実際の Chromium での確かめ(' + TOOLS + ' に playwright と chromium がない)\n'); failed++; process.exitCode = 1; return; }
     const { chromium } = require(path.join(TOOLS, 'node_modules', 'playwright'));
@@ -35,6 +41,24 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
         await page.setContent('<body style="margin:0"><p style="margin:0;height:20px">あ</p><div style="height:400px"></div><p style="margin:0">い</p></body>');
         assert.strictEqual(await page.evaluate(P.filled, { x: 0, y: 0, width: 100, height: 20 }), true);
         assert.strictEqual(await page.evaluate(P.filled, { x: 0, y: 100, width: 100, height: 100 }), false);
+        await page.close();
+      });
+    await t('枠を求める引数は値なしの項目を持たず、切り出しの道具は、画素の倍率に合わせて全体の写真から切り出す', async () => {
+      const args = [];
+      await P.photosWith({ outDir: tmp }, { fixes: [] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { rects: [], width: 100, height: 100 }; }, screenshot: async () => {} }));
+      assert.ok(args.length === 2 && args.every(a => !('scope' in a)));
+      const page = await browser.newPage({ viewport: { width: 100, height: 100 }, deviceScaleFactor: 2 });
+      await page.setContent('<body style="margin:0"><div style="position:absolute;left:20px;top:30px;width:10px;height:10px;background:#000"></div></body>');
+      const src = path.join(tmp, 'full2x.png'); await page.screenshot({ path: src }); await page.close();
+      const C = await P.cropper(TOOLS);
+      try { const dst = path.join(tmp, 'crop.png'); await C.crop(src, dst, { x: 20, y: 30, width: 10, height: 10 }, 2); assert.deepStrictEqual([pngWidth(dst), fs.readFileSync(dst).readUInt32BE(20)], [20, 20]); } finally { await C.close(); }
+    });
+    await t('幅のない要素には幅を持ついちばん近い外側の要素に、高さのない要素にはその位置に高さ 40px の赤い枠を付け、ページの幅を返す', async () => {
+        const page = await browser.newPage({ viewport: { width: 320, height: 300 } });
+        await page.setContent('<body style="margin:0"><table style="border-collapse:collapse"><thead><tr><th>見出し</th></tr></thead><tbody></tbody></table><div id="e"><span></span></div><div style="width:900px;height:10px"></div></body>');
+        const f = await page.evaluate(P.frames, { locs: [[0, 1], [1, 0]], draw: true });
+        const box = s => page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: Math.max(r.height, 40) }; }, s);
+        assert.deepStrictEqual([f.rects, f.width, f.pageWidth], [[await box('tbody'), await box('#e')], 320, 900]);
         await page.close();
       });
     await t('赤い枠は、3 か所までにする', async () => {

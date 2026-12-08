@@ -42,6 +42,7 @@ const LONG = '小笠原　左近衛門之丞';
       assert.ok(M.CONDITIONS.every(x => M.contextOptions(c, x.id).reducedMotion === 'reduce'));
       assert.ok(M.conditionCss('normal').includes('animation:none') && M.conditionCss('normal').includes('[data-worst-case-switch]{display:none'));
     });
+    await t('幅と高さを持たない測る設定でも、条件ごとの画面の大きさは 1280、320、1920、640×450 になる', () => { assert.deepStrictEqual(['normal', 'narrow', 'wide', 'zoom'].map(k => M.contextOptions({}, k).viewport), [{ width: 1280, height: 900 }, { width: 320, height: 900 }, { width: 1920, height: 900 }, { width: 640, height: 450 }]); });
     await t('6 つのデータの状態は、ふだんのデータ、点検用のデータ、0 件、1 件、1,000 件、処理が止まる値', () => assert.deepStrictEqual(M.STATES.map(s => s.label), ['ふだんのデータ', '点検用のデータ', '0 件', '1 件', '1,000 件', '処理が止まる値']));
     await t('崩れの種類ごとの重さは、決めた表のとおり', () => assert.deepStrictEqual(M.KINDS, [['処理が止まる', '使う人が困る'], ['画面の外に出る', '使う人が困る'], ['切れる', '使う人が困る'], ['誤った文字', '使う人が困る'], ['値がないときの文字', '決める'], ['重なる', '読みにくい'], ['枠の外に出る', '読みにくい'], ['つぶれる', '読みにくい'], ['行の先頭の記号', '気になる'], ['何も出ない', '気になる']]));
     await t('観点は 12 で、画面の条件を「値によらない崩れ」と出し、観点ごとの問いを持つ', () => {
@@ -82,8 +83,47 @@ const LONG = '小笠原　左近衛門之丞';
       const e = M.decide(facts([['normal', 'worst', { hits: [H('重なる', 'body > div.x > span.a'), H('重なる', 'body > div.y > span.a')] }]]), doc, cfg);
       assert.strictEqual(e.fixes.length, 2);
     });
+    await t('値が 4 文字以上のときは前後が数字や英字でも一致とし、3 文字以下のときは語の途中の一致を数えない', () => { assert.ok(M.holds('012 架空商事', '架空商事') && M.holds('x1234y', '1234') && !M.holds('x123y', '123') && !M.holds('ありがとう', 'あ')); });
+    await t('ふだんのデータでも同じ要素が崩れる条件の文字からは、値を付けない', () => {
+      const h = H('切れる', 'body > p.a', [LONG]);
+      const d = M.decide(facts([['text', 'sample', { hits: [H('切れる', 'body > p.a', ['架空 太郎'])] }], ['text', 'worst', { hits: [h] }], ['narrow', 'worst', { hits: [H('切れる', 'body > p.a', ['乙'])] }]]), doc, cfg);
+      assert.ok(d.fixes[0].values.length > 0 && d.fixes[0].values.every(v => v.label === '乙'));
+    });
+    await t('同じ行に入れた値も、ふだんのデータでも同じ要素が崩れる条件の行からは付けない', () => {
+      const row = (s) => H('誤った文字', 'body > p.b', [], { rows: [s] });
+      const d = M.decide(facts([['text', 'sample', { hits: [row('架空 太郎')] }], ['text', 'worst', { hits: [row('乙 乙')] }], ['normal', 'worst', { hits: [row('髙橋　一郎 ｶﾌﾞｼｷｶﾞｲｼｬﾔﾏﾀﾞｼｮｳｼﾞ')] }]]), doc, cfg);
+      const labels = d.fixes[0].values.map(v => v.label);
+      assert.ok(labels.length > 0 && labels.every(l => l !== '乙'));
+    });
+    await t('DB に入れる点検のテストの雛形は、どの状態でも行を出す操作を呼び、行を入れる関数のつなぎを 1 回にし、行ごとに誤りを捕まえ、採番を入れる行の数の範囲で確かめ、画面の状態で待ち、引数のない evaluate に値なしを渡さない', () => {
+      const md = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'DBに入れる点検のテストの雛形.md'), 'utf8');
+      assert.strictEqual((md.match(/await narrow\(screen, browser, mark\)/g) || []).length, 2);
+      for (const w of ['つなぎは 1 回だけ開き', '行ごとに誤りを捕まえ', '採番の次の値から、入れる行の数の範囲の ID', '画面の状態(読み込み中の表示が消える', '「進まない」', 'VALUES.sets[state]']) assert.ok(md.includes(w), w);
+      assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
+    });
+    await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探す', () => {
+      const md = fs.readFileSync(path.join(__dirname, '..', '..', 'SKILL.md'), 'utf8');
+      assert.match(md, /^# 極端なデータでの画面の崩れの確かめ$/m);
+      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める', '書かれたパスの末尾']) assert.ok(md.includes(w), w);
+    });
+    await t('1,000 件の状態で DB が受け付けなかった行は数えず、1,000 件の観点を対象外にしない', () => {
+      const f = facts([]); f.rejected = M.rejectedFor(doc, 'many', 0, 'date'); const d = M.decide(f, doc, cfg);
+      assert.strictEqual(d.viewpoints.find(v => v.id === '1,000 件').result.kind, '問題なし');
+    });
+    await t('DB に入れる道では、測る設定の画面の名前を下書きに使い、名前がないときは止まる', () => {
+      assert.strictEqual(M.decide(facts([]), doc, { name: '会員の一覧.html' }).target, '会員の一覧.html');
+      assert.throws(() => M.check({ tools: 't', outDir: 'o', values: 'v' }, true), /画面の名前 name/);
+      M.check({ tools: 't', outDir: 'o', values: 'v', name: 'a.html' }, true);
+    });
+    await t('画面の中の関数に渡す引数は、値なしの項目を持たない', async () => {
+      const deep = (x) => x === undefined || (x && typeof x === 'object' && Object.values(x).some(deep));
+      const args = [];
+      await M.measureWith({ actualWidth: 1280, maxWidth: 1920, height: 900 }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { hits: [] }; } }, []), doc, ['normal']);
+      assert.ok(args.length === 6 && args.every(a => !deep(a) && !('scope' in a)));
+      assert.deepStrictEqual(M.clean({ a: 1, b: undefined, c: null }), { a: 1, c: null });
+    });
     await t('入れた値は、その値の文字を持つ要素が崩れた最初の崩れに付け、語の途中の一致は数えない', () => {
-      assert.ok(M.holds(LONG, LONG) && M.holds('あ / 入会', 'あ') && !M.holds('ありがとう', 'あ') && !M.holds('taro.yamada' + AT + 'example.com', 'a' + AT + 'example.com') && M.holds('\uD83E', '\u{1F98A}田'));
+      assert.ok(M.holds(LONG, LONG) && M.holds('あ / 入会', 'あ') && !M.holds('ありがとう', 'あ') && !M.holds('xabcx', 'abc') && M.holds('012 架空商事株式会社東日本支店', '架空商事株式会社東日本支店') && M.holds('A架空商事B', '架空商事') && M.holds('\uD83E', '\u{1F98A}田'));
       const d = M.decide(facts([['normal', 'worst', { hits: [H('切れる', 'body > p.a', [LONG]), H('重なる', 'body > p.b', [LONG])] }]]), doc, cfg);
       assert.deepStrictEqual(d.fixes.map(f => f.values.length), [1, 0]);
       assert.deepStrictEqual(d.fixes[0].values, [{ item: 'name', label: LONG }]);
@@ -177,6 +217,8 @@ const LONG = '小笠原　左近衛門之丞';
       const runs = await M.measureWith(cfg, async (cond, state, fn) => fn({ evaluate: async (f, o) => { seen.push(o.probes.length); return { hits: [] }; } }, []), doc, ['zoom']);
       assert.deepStrictEqual([...new Set(runs.map(r => r.condition))], ['zoom']); assert.strictEqual(runs.length, 6); assert.ok(seen.every(n => n === doc.sets.worst.length - 1));
     });
+    await t('崩れた要素が画面の外にある条件の記録より、画面の中に写る条件の記録で写真を撮る', () => { const d = M.decide(facts([['narrow', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [] })] }], ['zoom', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [[0, 1]] })] }]]), doc, cfg); assert.deepStrictEqual([d.fixes[0].photo.condition, d.fixes[0].photo.frames], ['zoom', [[0, 1]]]); });
+    await t('写真の条件は、画面の中の要素の記録、画面の外の印を付けた要素の記録、枠のない記録の順に選ぶ', () => { const at = (cond, o) => ['' + cond, 'worst', { hits: [H('つぶれる', 'body > p', [], o)] }]; const pick = list => M.decide(facts(list), doc, cfg).fixes[0].photo.condition; assert.strictEqual(pick([at('narrow', { locs: [[0, 1]], off: true }), at('zoom', { locs: [[0, 2]] })]), 'zoom'); assert.strictEqual(pick([at('narrow', { locs: [[0, 1]], off: true }), at('zoom', { locs: [] })]), 'narrow'); });
     await t('ふだんのデータだけで出る崩れの写真は、同じ条件の点検用のデータで撮る', () => { const d = M.decide(facts([['narrow', 'sample', { hits: [H('重なる', 'body > p')] }]]), doc, cfg); assert.deepStrictEqual([d.fixes[0].photo.condition, d.fixes[0].photo.state], ['narrow', 'worst']); });
     await t('当たる項目がない観点は、対象外 0 にする', () => { const one = make({ items: [{ name: 'name', type: '氏名', required: true, stops: false, label: 'name' }], normal: { name: '架空 太郎' } }); const d = M.decide(facts([]), one, cfg); assert.deepStrictEqual(d.viewpoints.find(v => v.id === '日付と金額').result, { kind: '対象外', n: 0 }); });
     await t('点検する範囲に当たる要素がないときは、崩れを決めずに止まる', () => { const f = facts([]); f.runs[3].noScope = true; assert.throws(() => M.decide(f, doc, Object.assign({ scope: 'main.x' }, cfg)), /点検する範囲 main\.x に当たる要素がない/); });
@@ -309,6 +351,16 @@ const LONG = '小笠原　左近衛門之丞';
         const g = r.hits.find(h => h.kind === '切れる');
         assert.deepStrictEqual(g.locs, [[0, 1, 0], [0, 2, 0], [0, 3, 0]]);
         assert.ok(g.rows.includes('値200'));
+      });
+      await t('崩れた要素がすべて画面の右の外にあるときは、その要素を、画面の外の印を付けて選ぶ', async () => {
+        const row = (w, l) => '<li style="position:relative;height:20px"><span class="c" style="position:absolute;left:' + l + 'px;width:50px;overflow:hidden;white-space:nowrap"><b style="display:inline-block;width:' + w + 'px">値' + w + '</b></span></li>';
+        const g = (await measure('<ul class="l" style="margin:0;padding:0;list-style:none">' + row(300, 500) + '</ul>')).hits.find(h => h.kind === '切れる');
+        assert.deepStrictEqual([g.locs, g.off], [[[0, 0, 0]], true]);
+      });
+      await t('画面の中の関数が返す測った結果は、値なしの項目を持たない', async () => {
+        const r = await measure('<ul class="l"><li><i class="av" style="display:inline-block;width:30px;height:30px;background:#ccc"></i><span style="display:inline-block;width:600px">ながい</span></li><li>い</li></ul>', { probes: [['ながい']] });
+        const deep = x => x === undefined || (x && typeof x === 'object' && Object.values(x).some(deep));
+        assert.ok(!deep(r) && r.hits.length > 0);
       });
       await t('ブラウザが描けない文字(書体がなく □ で出る文字)を、描けない文字として返す', async () => {
         assert.deepStrictEqual((await measure('<p>あ🦊\u{20BB7}</p>', { glyphs: true })).missing, ['']);

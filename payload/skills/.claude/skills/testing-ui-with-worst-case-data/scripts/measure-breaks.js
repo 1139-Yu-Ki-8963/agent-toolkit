@@ -59,12 +59,12 @@ function check(c, facts) {
   for (const k of Object.keys(WIDTH)) if (c[k] === undefined) c[k] = WIDTH[k];
   need(c.scope === undefined || str(c.scope), 'scope が空でない文字列でない');
   need(Number.isInteger(c.actualWidth) && c.actualWidth >= 320 && Number.isInteger(c.maxWidth) && c.maxWidth >= 320 && Number.isInteger(c.height) && c.height >= 200, 'actualWidth、maxWidth か height が整数でないか小さすぎる');
-  if (facts) return;
+  if (facts) { need(str(c.url) || str(c.page) || str(c.name), 'DB に入れる道の測る設定が、画面の名前 name を持たない'); return; }
   need(str(c.url) !== str(c.page), 'url と page のどちらか 1 つだけを持たない');
   need(!str(c.page) || str(c.root), 'page を持つのに root がない');
 }
 
-function contextOptions(c, cond) {
+function contextOptions(c0, cond) { const c = Object.assign({}, WIDTH, clean(c0));
   const w = { normal: c.actualWidth, narrow: 320, wide: c.maxWidth }[cond] || c.actualWidth;
   const o = { viewport: { width: w, height: c.height }, colorScheme: cond === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' };
   if (cond === 'zoom') Object.assign(o, { viewport: { width: Math.round(c.actualWidth / 2), height: Math.round(c.height / 2) }, deviceScaleFactor: 2 });
@@ -225,13 +225,13 @@ async function collect(o) {
     }
     const g = groups.get(k);
     const row = rowOf(h.e);
-    if (rect(h.e).left < vw - 1) g.picks.push([h.amt || 0, loc(h.e), row ? flat(row).slice(0, 500) : '']);
+    g.picks.push([h.amt || 0, loc(h.e), row ? flat(row).slice(0, 500) : '', rect(h.e).left >= vw - 1]);
     const t = (h.e.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim().slice(0, 300);
     if (g.texts.length < 200 && !g.texts.includes(t)) g.texts.push(t);
     if (h.kind !== '切れる' || h.has) g.has = true;
     if (h.ch && !g.ch) g.ch = h.ch;
   }
-  for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); g.locs = g.picks.slice(0, 3).map(p => p[1]); g.rows = [...new Set(g.picks.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; delete g.picks; }
+  for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; delete g.picks; }
   const shapes = {};
   for (const e of vis) {
     if (e.children.length || ['TD', 'TH', 'INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) || [...flat(e)].length > 1) continue;
@@ -259,10 +259,12 @@ async function collect(o) {
   return out;
 }
 
+// 値なし(undefined)の項目を落とす。E2E の道具の browser.evaluate は、引数と戻り値に値なしがあると止まるため。
+const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const strip = k => k.split(' > ').map((s, i, a) => (i === a.length - 1 ? s : s.replace(/\..*$/, ''))).join(' > ');
 const name = k => k.split(' > ').slice(-3).join(' > ');
 const word = ch => ch !== undefined && /[\p{L}\p{N}._@+-]/u.test(ch);
-const holds = (t, s) => { if (t !== '' && s.startsWith(t)) return true; for (let i = t.indexOf(s); i >= 0; i = t.indexOf(s, i + 1)) if (!word(t[i - 1]) && !word(t[i + s.length])) return true; return false; };
+const holds = (t, s) => { if (t !== '' && s.startsWith(t)) return true; if ([...s].length >= 4) return t.includes(s); for (let i = t.indexOf(s); i >= 0; i = t.indexOf(s, i + 1)) if (!word(t[i - 1]) && !word(t[i + s.length])) return true; return false; };
 const commonKey = ks => { const parts = ks.map(k => k.split(' > ')); const out = []; for (let i = 0; parts.every(p => i < p.length && p[i] === parts[0][i]); i++) out.push(parts[0][i]); return out.join(' > '); };
 const weightOf = kind => KINDS.find(k => k[0] === kind)[1];
 const idx = (list, id) => list.findIndex(x => x.id === id);
@@ -291,7 +293,7 @@ function decide(facts, doc, c) {
     const base = r.state !== 'sample' && r.shapes && facts.runs.find(x => x.condition === r.condition && x.state === 'sample');
     if (base && base.shapes) for (const [k, v] of Object.entries(r.shapes)) {
       const b = base.shapes[k];
-      if (b && v.w < b.w * 0.75 && Math.abs(v.h - b.h) <= b.h * 0.1) occs.push({ kind: 'つぶれる', key: k, cond: r.condition, state: r.state, texts: [], rows: v.row ? [v.row] : [], locs: !r.width || v.left < r.width - 1 ? [v.loc] : [], has: true, container: null, amt: b.w - v.w });
+      if (b && v.w < b.w * 0.75 && Math.abs(v.h - b.h) <= b.h * 0.1) occs.push({ kind: 'つぶれる', key: k, cond: r.condition, state: r.state, texts: [], rows: v.row ? [v.row] : [], locs: [v.loc], off: !!r.width && v.left >= r.width - 1, has: true, container: null, amt: b.w - v.w });
     }
   }
   for (const cond of CONDITIONS.map(x => x.id)) {
@@ -339,22 +341,24 @@ function decide(facts, doc, c) {
     const layout = list.every(o => list.some(x => x.cond === o.cond && x.state === 'sample'));
     let weight = weightOf(kind);
     if (kind === '切れる' && list.every(o => !o.has)) weight = '気になる';
-    const shot = [...list].sort((a, b) => photoOrder.indexOf(a.state) - photoOrder.indexOf(b.state) || idx(CONDITIONS, a.cond) - idx(CONDITIONS, b.cond))[0];
+    const seen = o => !o.locs.some(l => l.length) ? 2 : o.off ? 1 : 0;
+    const shot = [...list].sort((a, b) => seen(a) - seen(b) || photoOrder.indexOf(a.state) - photoOrder.indexOf(b.state) || idx(CONDITIONS, a.cond) - idx(CONDITIONS, b.cond))[0];
     return { kind, key, name: key === 'ページ' ? 'ページ' : name(key), weight, layout, occs: list, shot: shot.state === 'sample' ? Object.assign({}, shot, { state: 'worst' }) : shot, values: [] };
   });
   out.sort((a, b) => WEIGHTS.indexOf(a.weight) - WEIGHTS.indexOf(b.weight) || KINDS.findIndex(k => k[0] === a.kind) - KINDS.findIndex(k => k[0] === b.kind) || order(a.occs[0]) - order(b.occs[0]) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   const vp = id => VIEWPOINTS.find(v => v.id === id);
-  const rejected = facts.rejected || [];
+  const rejected = (facts.rejected || []).filter(r => r.state !== 'many');
   const isRejected = v => rejected.some(r => r.viewpoint === v.viewpoint && r.item === v.item && (r.row === undefined || r.row === v.row));
   const values = doc.values.map((v, i) => Object.assign({ i }, v));
   for (const v of values) {
     if (isRejected(v)) { v.rejected = rejected.find(r => r.viewpoint === v.viewpoint && r.item === v.item && (r.row === undefined || r.row === v.row)).reason; continue; }
     const inState = b => !b.layout && b.occs.some(o => o.state === v.state);
     let b;
+    const own = x => x.occs.filter(o => o.state === 'worst' && !x.occs.some(y => y.state === 'sample' && y.cond === o.cond));
     if (v.state === 'worst' && v.search.length) {
-      b = out.find(x => inState(x) && x.occs.some(o => o.state === 'worst' && o.texts.some(t => v.search.some(s => holds(t, s)))));
-      if (b && !b.occs.some(o => o.state === 'worst' && o.texts.some(t => v.search.some(s => holds(t, s) && t.includes(s))))) v.byRow = true;
+      b = out.find(x => inState(x) && own(x).some(o => o.texts.some(t => v.search.some(s => holds(t, s)))));
+      if (b && !own(b).some(o => o.texts.some(t => v.search.some(s => holds(t, s) && t.includes(s))))) v.byRow = true;
     }
     else if (v.state === 'worst') b = out.find(x => inState(x) && vp(v.viewpoint).kinds.includes(x.kind));
     else b = out.find(x => !x.layout && x.occs.some(o => o.state === v.state && !x.occs.some(w => w.state === 'worst' && w.cond === o.cond)));
@@ -362,7 +366,7 @@ function decide(facts, doc, c) {
   }
   for (const b of out) {
     if (b.layout || b.values.length) continue;
-    const rowTexts = b.occs.filter(o => o.state === 'worst').flatMap(o => o.rows || []);
+    const rowTexts = b.occs.filter(o => o.state === 'worst' && !b.occs.some(y => y.state === 'sample' && y.cond === o.cond)).flatMap(o => o.rows || []);
     b.sameRow = values.filter(v => v.state === 'worst' && v.search.length && !v.rejected && rowTexts.some(t => v.search.some(x => holds(t, x))));
     if (b.kind === '誤った文字') for (const v of b.sameRow) if (!v.at && vp(v.viewpoint).kinds.includes('誤った文字')) { v.at = b; v.byRow = true; b.values.push(v); }
   }
@@ -403,7 +407,7 @@ function decide(facts, doc, c) {
   const okValues = views.filter(v => v.result.kind === '問題なし').reduce((n, v) => n + v.values.length, 0);
   const byValue = fixes.filter(b => !b.layout).length, byLayout = fixes.length - byValue;
   return {
-    target: c.url || c.page, scope: c.scope || 'body', width: { actual: c.actualWidth, max: c.maxWidth },
+    target: c.url || c.page || c.name, scope: c.scope || 'body', width: { actual: c.actualWidth, max: c.maxWidth },
     conditions: CONDITIONS.map(x => ({ id: x.id, label: x.label, fixes: fixes.filter(b => b.occs.some(o => o.cond === x.id)).length })),
     counts: { fixes: fixes.length, byValue, byLayout, decisions: decisions.length, okValues },
     conclusion: '直すところが ' + fixes.length + ' 件見つかりました。入れた値で起きる崩れが ' + byValue + ' 件、値によらず画面の作りで起きる崩れが ' + byLayout + ' 件です。決めてほしいことは ' + decisions.length + ' 件です。',
@@ -475,7 +479,7 @@ async function measureWith(c, visit, doc, only) {
   const probes = doc ? [...new Set(doc.values.filter(v => v.state === 'worst').map(v => v.row))].map(r => doc.values.filter(v => v.row === r && v.state === 'worst').flatMap(v => v.search)).filter(g => g.length) : [];
   for (const s of STATES) for (const k of CONDITIONS) {
     if (only && !only.includes(k.id)) continue;
-    runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors] }, await page.evaluate(collect, { scope: c.scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes }))));
+    runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors] }, await page.evaluate(collect, clean({ scope: c.scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes })))));
   }
   return runs;
 }
@@ -532,4 +536,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, serve, pageUrl, prepare, openPage, withPages, measureWith, mergeFacts, rejectedFor, countDiff, hasTool };
+module.exports = { CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, serve, pageUrl, prepare, openPage, withPages, measureWith, mergeFacts, clean, rejectedFor, countDiff, hasTool };
