@@ -1,62 +1,101 @@
 #!/usr/bin/env node
-// 崩れのレポートの中身の JSON 1 本から、実際の幅の見本と最悪の画面写真の 1 組と、見つかった崩れごとの見本と最悪の画面写真を埋め込んだ、1 ファイルで完結する HTML の崩れのレポートを書く。
-// 使い方: node render-report.js <崩れのレポートの中身の JSON のパス> <書き出す HTML のパス>
+// レポートの中身の JSON と写真の一覧の JSON を、中に持つ雛形に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。
+// 使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
 // 終了コード: 0 は正常(標準出力に「書いた:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON か画面写真を読めないか形が違うか HTML を書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
 
-const CONDITIONS = ['実際の幅', '320px', '最大の幅', '拡大 200%', 'ダークモード'];
-const SEVERITIES = { '表示が壊れる': 'sev1', '見た目が崩れる': 'sev2', '壊れる手前': 'sev3' };
-const HOWS = { '画面で見た': 'seen' };
-const STYLE = 'body{margin:0;background:#F4F4F1;color:#17191C;font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;font-size:15px;line-height:1.7}*{box-sizing:border-box}a{color:#1F3A8A}main{max-width:1120px;margin:0 auto;padding:32px 16px 64px;display:flex;flex-direction:column;gap:24px}.box{background:#FFF;border:1px solid #E1E3E7;border-radius:12px;padding:clamp(16px,4vw,28px);display:flex;flex-direction:column;gap:14px;min-width:0}h1{margin:0;font-size:26px;line-height:1.4}h2{margin:8px 0 0;font-size:20px}.box>h2{margin:0}h3{margin:0;font-size:18px}.sub,.lbl,.note{color:#3D434D}.sub{font-size:13px;font-weight:500}.lbl{font-size:12px;font-weight:700}.note{font-size:15px;font-weight:500}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px 24px}.grid>div{display:flex;flex-direction:column;gap:2px;min-width:0}.wrap,dd,li{overflow-wrap:anywhere}.head .grid{padding-top:16px;border-top:1px solid #E8EAED}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}nav a{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:16px 20px;border-radius:12px;background:#FFF;border:1px solid #E1E3E7;color:#17191C;text-decoration:none}nav a.dark{background:#17191C;color:#FFF;border-color:#17191C}nav b{font-size:32px;line-height:1.2;font-variant-numeric:tabular-nums}nav small{font-size:15px;font-weight:500}.tbl{overflow-x:auto}.rows{display:flex;flex-direction:column;border-top:1px solid #D5D8DD}.row{display:grid;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid #E8EAED}.row.th{background:#F4F5F7;font-size:13px;font-weight:700;color:#3D434D;border-bottom-color:#D5D8DD}.c3 .rows{min-width:300px}.c3 .row{grid-template-columns:minmax(0,1fr) 64px 150px}.c3 .num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.c2 .rows{min-width:260px}.c2 .row{grid-template-columns:120px minmax(0,1fr);align-items:start}.tag{display:inline-flex;width:fit-content;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#ECEEF1;color:#3D434D}.sev1{background:#F7DDE3;color:#8E1F3A}.sev2{background:#FFF1DE;color:#7A3E00}.seen{background:#E3F3EA;color:#155C39}.cond{font-weight:500}.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.no{font-weight:700;color:#3D434D;font-variant-numeric:tabular-nums}figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}img{display:block;width:100%;height:auto;border:1px solid #D5D8DD;border-radius:8px;background:#F4F5F7}.worst img{border:2px solid #8E1F3A}figcaption{display:flex;align-items:center;gap:8px;font-size:13px;color:#3D434D}figcaption b{padding:1px 8px;border-radius:6px;background:#E3F3EA;color:#155C39}.worst figcaption b{background:#F7DDE3;color:#8E1F3A}dl{margin:0;padding-top:16px;border-top:1px solid #E8EAED}dd{margin:0}dt.fix{color:#1F3A8A}ul.vals{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}ul.vals li{max-width:100%;padding:2px 10px;border:1px solid #D5D8DD;border-radius:6px;background:#F9F9F7;font-size:13px}.pick{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:8px;background:#EEF2FB}.pick .lbl{color:#1F3A8A}';
+const WEIGHT = { '使う人が困る': 'w1', '読みにくい': 'w2', '気になる': 'w3' };
+const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out' };
+const STYLE = '[hidden]{display:none!important}:root{--bg:#F3F5F8;--ink:#1B1F24;--line:#DDE1E7;--sub:#5A6472}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;font-size:15px;line-height:1.7}'
+  + '.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}nav{background:#FFF;color:#1F2A37;border-right:1px solid #D5DAE1;padding:20px 0;position:sticky;top:0;height:100vh;overflow-y:auto}nav h1{font-size:15px;margin:0 20px 12px;line-height:1.5}nav p{margin:16px 20px 4px;font-size:12px;font-weight:700;color:#5A6472}'
+  + 'nav button{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:8px 20px;border:0;border-left:3px solid transparent;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}nav button:hover{background:#F3F5F8}nav button[aria-current="true"]{background:#E8F0FA;color:#173B6C;border-left-color:#1F4E8C;font-weight:700}'
+  + 'main{padding:28px clamp(16px,4vw,40px) 64px;min-width:0}.view{display:flex;flex-direction:column;gap:20px;max-width:1080px}.view[hidden]{display:none}.box{background:#FFF;border:1px solid var(--line);border-radius:10px;padding:clamp(16px,3vw,24px);display:flex;flex-direction:column;gap:12px;min-width:0}h2{margin:0;font-size:22px;line-height:1.4}h3{margin:0;font-size:18px;line-height:1.5}h4{margin:0;font-size:13px;color:var(--sub)}p{margin:0}'
+  + '.lead{font-size:18px;font-weight:700;line-height:1.6}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}.stat{background:#FFF;border:1px solid var(--line);border-radius:10px;padding:14px 18px}.stat b{display:block;font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}.stat.on{background:#1F4E8C;border-color:#1F4E8C;color:#FFF}'
+  + '.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px}th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-size:13px;color:var(--sub);background:#F3F5F8}tr.go{cursor:pointer}tr.go:hover td{background:#E8F0FA}td.no{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}'
+  + '.tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.w1{background:#FBE1DC;color:#8C1D0A}.w2{background:#FDF1E3;color:#8A4B08}.w3{background:#EEF0F3;color:#3A424E}.decide{background:#E8F0FA;color:#1D4E9E}'
+  + '.r-fix{color:#A3260F;font-weight:700}.r-ok{color:#17573A;font-weight:700}.r-decide{color:#1D4E9E;font-weight:700}.r-out{color:#5A6472;font-weight:700}nav .r{font-size:12px;white-space:nowrap}'
+  + 'dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px}dt{font-size:13px;font-weight:700;color:var(--sub)}dd{margin:0;overflow-wrap:anywhere}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}.want,.got{border-radius:8px;padding:12px 14px}.want{background:#F0F2F5}.got{background:#FBE1DC}'
+  + '.pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pager button{min-width:40px;min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:#FFF;color:var(--ink);font:inherit;cursor:pointer}.pager button[aria-current="true"]{background:#1F4E8C;border-color:#1F4E8C;color:#FFF;font-weight:700}.pager button:disabled{opacity:.4;cursor:default}'
+  + 'figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#FFF}figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--sub)}.d-sample{background:#EEF6F1;color:#17573A}.d-worst{background:#FDF1E3;color:#8A4B08}'
+  + '.whole{align-self:flex-start;min-height:36px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:#FFF;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}ul.vals{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}ul.vals li{max-width:100%;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:#F3F5F8;font-size:13px;overflow-wrap:anywhere}.ref{border:0;background:none;padding:0;color:#1F4E8C;font:inherit;text-decoration:underline;cursor:pointer}'
+  + '@media (max-width:760px){.app{grid-template-columns:minmax(0,1fr)}nav{position:static;height:auto;border-right:0;border-bottom:1px solid #D5DAE1}dl{grid-template-columns:minmax(0,1fr)}}';
+const SCRIPT = 'const views=[...document.querySelectorAll(".view")],links=[...document.querySelectorAll("nav button")];'
+  + 'function show(id,no){views.forEach(v=>{v.hidden=v.id!==id});links.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===id)));if(no)pick(id,no);window.scrollTo(0,0)}'
+  + 'function pick(id,no){const v=document.getElementById(id);v.querySelectorAll(".fix").forEach(c=>{c.hidden=c.dataset.no!==String(no)});v.querySelectorAll(".pager [data-no]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.no===String(no))));const nos=[...v.querySelectorAll(".fix")].map(c=>c.dataset.no),i=nos.indexOf(String(no));const p=v.querySelector(".prev"),n=v.querySelector(".next");if(p){p.disabled=i<=0;p.dataset.go=nos[i-1]||""}if(n){n.disabled=i>=nos.length-1;n.dataset.go=nos[i+1]||""}}'
+  + 'document.addEventListener("click",e=>{const t=e.target.closest("[data-view],[data-no],[data-go],[data-fix],.whole");if(!t)return;'
+  + 'if(t.classList.contains("whole")){const f=t.closest(".photos");const on=f.classList.toggle("full");f.querySelectorAll("img").forEach(i=>{i.src=on?i.dataset.full:i.dataset.crop});t.textContent=on?"切り出しに戻す":"画面の全体を見る";return}'
+  + 'if(t.dataset.fix){const c=document.querySelector(\'.fix[data-no="\'+t.dataset.fix+\'"]\');if(c)show(c.closest(".view").id,t.dataset.fix);return}'
+  + 'if(t.dataset.view){show(t.dataset.view);return}if(t.dataset.go){pick(t.closest(".view").id,t.dataset.go);return}if(t.dataset.no)pick(t.closest(".view").id,t.dataset.no)});'
+  + 'document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("tr.go"))e.target.click()});'
+  + 'document.querySelectorAll(".view").forEach(v=>{const c=v.querySelector(".fix");if(c)pick(v.id,c.dataset.no)});';
+const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const str = v => typeof v === 'string' && v.trim() !== '';
-const values = v => Array.isArray(v) && v.length > 0 && v.every(str);
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
-function check(d) {
-  need(d && str(d.title) && str(d.target) && str(d.switchPlace), 'title、target、switchPlace のどれかがない');
-  need(Boolean(d.overview && str(d.overview.sample) && str(d.overview.worst)), 'overview が見本と最悪の画面写真のパスを持たない');
-  need(Array.isArray(d.conditions) && d.conditions.map(c => c && c.name).join('|') === CONDITIONS.join('|'), 'conditions が 5 つの条件をこの順に持たない: ' + CONDITIONS.join('、'));
-  d.conditions.forEach(c => need(Number.isInteger(c.count) && c.count >= 0 && Object.hasOwn(HOWS, c.how), '条件「' + c.name + '」の count か how の形が違う(how は「画面で見た」だけ)'));
-  need(Array.isArray(d.breaks) && Array.isArray(d.decisions) && Array.isArray(d.unbroken), 'breaks、decisions、unbroken のどれかが配列でない');
-  d.breaks.forEach((b, i) => {
-    need(b && Object.hasOwn(SEVERITIES, b.severity) && str(b.item) && values(b.worstValues) && str(b.happens) && str(b.fix) && str(b.where) && str(b.condition), '見つかった崩れ ' + (i + 1) + ' の項目が足りないか形が違う');
-    need(Boolean(b.photos && str(b.photos.sample) && str(b.photos.worst)), '見つかった崩れ ' + (i + 1) + ' の photos が見本と最悪の画面写真のパスを持たない');
+function check(d, p) {
+  need(d && str(d.target) && str(d.conclusion) && d.counts && Array.isArray(d.viewpoints) && Array.isArray(d.fixes) && Array.isArray(d.decisions) && Array.isArray(d.conditions), 'target、conclusion、counts、viewpoints、fixes、decisions、conditions のどれかがない');
+  need(d.viewpoints.length === 12, 'viewpoints が 12 の観点を持たない');
+  need(Boolean(p && p.overview && str(p.overview.sample) && str(p.overview.worst) && p.fixes), '写真の一覧が、まとめの 1 組か fixes を持たない');
+  d.fixes.forEach(f => {
+    need(['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'].every(k => str(f[k])) && Object.hasOwn(WEIGHT, f.weight), '直すところ ' + f.no + ' の文の欄が空か、重さが違う');
+    const s = p.fixes[f.no];
+    need(Boolean(s && ['sample', 'worst'].every(k => s[k] && str(s[k].full) && str(s[k].crop))), '直すところ ' + f.no + ' の写真が、ふだんのデータと点検用のデータの 1 組を持たない');
   });
-  d.decisions.forEach((u, i) => need(u && str(u.item) && values(u.worstValues) && str(u.candidates) && str(u.recommend), 'ユーザーが決めること ' + (i + 1) + ' の項目が足りない'));
-  d.unbroken.forEach((v, i) => need(v && str(v.item) && str(v.value), '崩れなかった値 ' + (i + 1) + ' の item か value がない'));
+  d.decisions.forEach(f => need(['title', 'expected', 'actual', 'candidates', 'recommend'].every(k => str(f[k])), '決めてほしいこと ' + f.no + ' の文の欄が空'));
 }
 
-const field = (name, value, dtCls = '', ddCls = '') => '<div><dt class="lbl' + (dtCls ? ' ' + dtCls : '') + '">' + esc(name) + '</dt><dd' + (ddCls ? ' class="' + ddCls + '"' : '') + '>' + esc(value) + '</dd></div>';
-const photo = (p, side, cond, read) => '<figure class="' + side.cls + '"><img alt="' + esc(side.name + '(' + cond + ')の画面写真') + '" src="data:image/png;base64,' + read(p).toString('base64') + '"><figcaption><b>' + side.name + '</b>' + esc(cond) + '</figcaption></figure>';
-const pics = (p, cond, read) => '<div class="grid">' + photo(p.sample, { name: '見本', cls: 'sample' }, cond, read) + photo(p.worst, { name: '最悪', cls: 'worst' }, cond, read) + '</div>';
-const count = n => '<b>' + n + ' <small>件</small></b>';
-const part = (id, title, note, body) => '<section id="' + id + '"' + (id === 'ok' ? ' class="box c2"' : '') + '><h2>' + esc(title) + ' <span class="note">' + esc(note) + '</span></h2>' + (body || '<p>なし</p>') + '</section>';
-const splitPick = r => { const i = r.indexOf('。'); return i < 0 ? [r, ''] : [r.slice(0, i + 1), r.slice(i + 1)]; };
+const resultText = r => (r.kind === '問題なし' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
+const valueList = (vs, layout) => (layout ? 'なし(値によらない)' : vs.length ? vs.map(v => v.label + '(' + v.item + ')').join('、') : 'なし');
+const refs = s => esc(s).replace(/(直すところ|決めてほしいこと) (\d+)/g, (m, a, n) => (a === '直すところ' ? '<button class="ref" data-fix="' + n + '">' + m + '</button>' : m));
 
-function render(d, read) {
-  check(d);
-  const breaks = d.breaks.map((b, i) => '<article class="box"><div class="top"><span class="no">' + (i + 1) + '</span><span class="tag ' + SEVERITIES[b.severity] + '">' + esc(b.severity) + '</span><h3>' + esc(b.item) + '</h3><span class="tag cond">' + esc(b.condition) + '</span></div>' + pics(b.photos, b.condition, read)
-    + '<dl class="grid">' + field('最悪の値', b.worstValues.join('、')) + field('起きること', b.happens) + field('直し方', b.fix, 'fix') + field('直す場所のファイルと行', b.where, '', 'mono') + '</dl></article>').join('');
-  const decisions = d.decisions.map((u, i) => { const [pick, why] = splitPick(u.recommend); return '<article class="box"><div class="top"><span class="no">' + (i + 1) + '</span><h3>' + esc(u.item) + '</h3></div>'
-    + '<div><span class="lbl">当てた最悪の値</span><ul class="vals">' + u.worstValues.map(v => '<li>' + esc(v) + '</li>').join('') + '</ul></div><div><span class="lbl">候補</span><p class="wrap" style="margin:0">' + esc(u.candidates) + '</p></div>'
-    + '<div class="pick"><span class="lbl">AI の勧めと理由</span><span class="wrap"><b>' + esc(pick) + '</b>' + esc(why) + '</span></div></article>'; }).join('');
-  const unbroken = d.unbroken.length ? '<div class="tbl"><div class="rows"><div class="row th"><span>項目</span><span>当てた最悪の値</span></div>' + d.unbroken.map(v => '<div class="row"><span class="cond">' + esc(v.item) + '</span><span class="wrap">' + esc(v.value) + '</span></div>').join('') + '</div></div>' : '';
-  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(d.title) + '</title><style>' + STYLE + '</style></head><body><main>'
-    + '<header class="box head"><div><span class="sub">最悪のデータでの画面の崩れの確かめ</span><h1>' + esc(d.title) + '</h1></div><div class="grid"><div><span class="lbl">対象</span><span class="mono wrap">' + esc(d.target) + '</span></div><div><span class="lbl">切り替えのある場所</span><span class="mono wrap">' + esc(d.switchPlace) + '</span></div></div></header>'
-    + '<nav aria-label="レポートの中の場所"><a class="dark" href="#found"><span class="sub" style="color:inherit">見つかった崩れ</span>' + count(d.breaks.length) + '</a><a href="#decide"><span class="sub">ユーザーが決めること</span>' + count(d.decisions.length) + '</a><a href="#ok"><span class="sub">崩れなかった値</span>' + count(d.unbroken.length) + '</a></nav>'
-    + '<section class="box c3"><h2>条件ごとの崩れの数</h2><div class="tbl"><div class="rows"><div class="row th"><span>条件</span><span class="num">崩れ</span><span>確かめ方</span></div>' + d.conditions.map(c => '<div class="row"><span class="cond">' + esc(c.name) + '</span><span class="num">' + c.count + ' 件</span><span class="tag ' + HOWS[c.how] + '">' + esc(c.how) + '</span></div>').join('') + '</div></div>' + pics(d.overview, '実際の幅', read) + '</section>'
-    + part('found', '見つかった崩れ', d.breaks.length + ' 件(重い順)', breaks) + part('decide', 'ユーザーが決めること', d.decisions.length + ' 件', decisions) + part('ok', '崩れなかった値', d.unbroken.length + ' 件', unbroken) + '</main></body></html>\n';
+function render(d, p, read) {
+  check(d, p);
+  const img = (f, alt) => 'data:image/png;base64,' + read(f).toString('base64');
+  const vpIndex = new Map(d.viewpoints.map((v, i) => [v.id, 'vp' + (i + 1)]));
+  const figure = (side, ph, label, cond) => '<figure><figcaption><span class="tag ' + (side === 'sample' ? 'd-sample">ふだんのデータ' : 'd-worst">点検用のデータ') + '</span>' + esc(cond) + '</figcaption><img alt="' + esc(label) + '" src="' + img(ph.crop) + '" data-crop="' + img(ph.crop) + '" data-full="' + img(ph.full) + '"></figure>';
+  const fixCard = f => {
+    const ph = p.fixes[f.no];
+    return '<article class="box fix" data-no="' + f.no + '"><div class="pager-head" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h4 style="font-size:15px;color:var(--ink)">直すところ ' + f.no + '</h4><span class="tag ' + WEIGHT[f.weight] + '">' + esc(f.weight) + '</span></div>'
+      + '<h3>' + esc(f.title) + '</h3><div class="two"><div class="want"><h4>本来の表示</h4><p>' + refs(f.expected) + '</p></div><div class="got"><h4>実際の表示</h4><p>' + refs(f.actual) + '</p></div></div>'
+      + '<dl><dt>入れた値(項目)</dt><dd>' + esc(valueList(f.values, f.viewpoint === '画面の条件')) + '</dd></dl>'
+      + '<div class="photos" style="display:flex;flex-direction:column;gap:10px"><div class="two">' + figure('sample', ph.sample, '直すところ ' + f.no + ' のふだんのデータの画面写真', f.photo.conditionLabel) + figure('worst', ph.worst, '直すところ ' + f.no + ' の点検用のデータの画面写真', f.photo.conditionLabel + '、' + f.photo.stateLabel) + '</div><button class="whole" type="button">画面の全体を見る</button></div>'
+      + '<dl><dt>赤い枠が囲んでいる所</dt><dd>' + esc(f.frameLabel) + '</dd><dt>直し方</dt><dd>' + refs(f.fix) + '</dd><dt>直す場所</dt><dd class="mono">' + esc(f.where) + '</dd></dl></article>';
+  };
+  const decisionCard = f => '<article class="box"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h4 style="font-size:15px;color:var(--ink)">決めてほしいこと ' + f.no + '</h4><span class="tag decide">決める</span></div><h3>' + esc(f.title) + '</h3>'
+    + '<div class="two"><div class="want"><h4>本来の表示</h4><p>' + refs(f.expected) + '</p></div><div class="got"><h4>実際の表示</h4><p>' + refs(f.actual) + '</p></div></div>'
+    + '<dl><dt>入れた値(項目)</dt><dd>' + esc(valueList(f.values, false)) + '</dd><dt>出る条件</dt><dd>' + esc(f.conditions.join('、')) + '</dd><dt>候補</dt><dd>' + refs(f.candidates) + '</dd><dt>勧めと理由</dt><dd>' + refs(f.recommend) + '</dd></dl></article>';
+  const fixesOf = v => d.fixes.filter(f => f.viewpoint === v.id), decisionsOf = v => d.decisions.filter(f => f.viewpoint === v.id);
+  const sorted = [...d.fixes].sort((a, b) => Object.keys(WEIGHT).indexOf(a.weight) - Object.keys(WEIGHT).indexOf(b.weight) || a.no - b.no);
+  const summary = '<section class="view" id="summary"><p class="lead">' + esc(d.conclusion) + '</p>'
+    + '<div class="stats"><div class="stat on">直すところ<b>' + d.counts.fixes + ' 件</b></div><div class="stat">決めてほしいこと<b>' + d.counts.decisions + ' 件</b></div><div class="stat">問題がなかった値<b>' + d.counts.okValues + ' 件</b></div></div>'
+    + '<div class="box"><h3>点検した画面</h3><dl><dt>画面</dt><dd class="mono">' + esc(d.target) + '</dd><dt>点検した範囲</dt><dd class="mono">' + esc(d.scope) + '</dd><dt>条件</dt><dd>' + esc(d.conditions.map(c => c.label).join('、')) + '</dd></dl></div>'
+    + '<div class="box"><h3>直すところの一覧</h3>' + (sorted.length ? '<div class="tbl"><table><thead><tr><th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th></tr></thead><tbody>' + sorted.map(f => '<tr class="go" data-fix="' + f.no + '" tabindex="0"><td class="no">' + f.no + '</td><td><span class="tag ' + WEIGHT[f.weight] + '">' + esc(f.weight) + '</span></td><td>' + esc(f.title) + '</td><td>' + esc(f.conditions.join('、')) + '</td><td>' + esc(f.viewpointLabel) + '</td></tr>').join('') + '</tbody></table></div>' : '<p>なし</p>') + '</div>'
+    + '<div class="box"><h3>点検の観点と結果</h3><div class="tbl"><table><thead><tr><th>観点</th><th>問い</th><th>答え</th><th>結果</th></tr></thead><tbody>' + d.viewpoints.map(v => '<tr class="go" data-view="' + vpIndex.get(v.id) + '" tabindex="0"><td>' + esc(v.label) + '</td><td>' + esc(v.question) + '</td><td>' + esc(v.answer) + '</td><td class="' + RESULT[v.result.kind] + '">' + esc(resultText(v.result)) + '</td></tr>').join('') + '</tbody></table></div></div>'
+    + '<div class="box"><h3>この点検でしたこと</h3><p>ふだんのデータは、画面がふだん読むデータです。点検用のデータは、観点ごとに 1 行の値を入れた ' + d.data.worstRows + ' 行のデータです。このほかに、0 件、1 件、1,000 件と、値がない行 ' + d.data.stopRows + ' 行の処理が止まる値の組を入れ、6 つの条件で、画面の要素ごとの位置と大きさを測りました。</p>'
+    + '<div class="two"><figure><figcaption><span class="tag d-sample">ふだんのデータ</span>ふだんの幅</figcaption><img alt="ふだんのデータの画面写真" src="' + img(p.overview.sample) + '"></figure><figure><figcaption><span class="tag d-worst">点検用のデータ</span>ふだんの幅</figcaption><img alt="点検用のデータの画面写真" src="' + img(p.overview.worst) + '"></figure></div></div></section>';
+  const views = d.viewpoints.map(v => {
+    const fx = fixesOf(v), dc = decisionsOf(v);
+    const vals = v.id === '画面の条件' ? '<p>なし(値によらない)</p>' : v.values.length || v.rejected.length ? '<ul class="vals">' + v.values.map(x => '<li>' + esc(x.label + '(' + x.item + ')') + '</li>').join('') + v.rejected.map(x => '<li>' + esc(x.label + '(' + x.item + ')、' + x.reason) + '</li>').join('') + '</ul>' : '<p>なし</p>';
+    const pager = fx.length ? '<div class="pager"><button class="prev" type="button">前へ</button>' + fx.map(f => '<button type="button" data-no="' + f.no + '">' + f.no + '</button>').join('') + '<button class="next" type="button">次へ</button></div>' : '';
+    return '<section class="view" id="' + vpIndex.get(v.id) + '" hidden><h2>' + esc(v.label) + '</h2><div class="box"><dl><dt>問い</dt><dd>' + esc(v.question) + '</dd><dt>答え</dt><dd><span class="' + RESULT[v.result.kind] + '">' + refs(v.answer) + '</span></dd><dt>入れた値</dt><dd>' + vals + '</dd></dl></div>' + pager + fx.map(fixCard).join('') + dc.map(decisionCard).join('') + '</section>';
+  }).join('');
+  const conds = '<section class="view" id="conds" hidden><h2>条件ごとの数</h2><div class="box"><div class="tbl"><table style="min-width:320px"><thead><tr><th>条件</th><th>直すところ</th></tr></thead><tbody>' + d.conditions.map(c => '<tr><td>' + esc(c.label) + '</td><td class="no">' + c.fixes + ' 件</td></tr>').join('') + '</tbody></table></div></div></section>';
+  const nav = '<nav aria-label="目次"><h1>' + esc(d.target) + ' の崩れのレポート</h1><button type="button" data-view="summary" aria-current="true">まとめ</button><p>観点ごと</p>'
+    + d.viewpoints.map(v => '<button type="button" data-view="' + vpIndex.get(v.id) + '"><span>' + esc(v.label) + '</span><span class="r ' + RESULT[v.result.kind] + '">' + esc(resultText(v.result)) + '</span></button>').join('')
+    + '<p>そのほか</p><button type="button" data-view="conds">条件ごとの数</button></nav>';
+  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>崩れのレポート</title><style>' + STYLE + '</style></head><body><div class="app">' + nav + '<main>' + summary + views + conds + '</main></div><script>' + SCRIPT + '</script></body></html>\n';
 }
 
 function main(argv) {
-  if (argv.length !== 2) { process.stderr.write('使い方: node render-report.js <崩れのレポートの中身の JSON のパス> <書き出す HTML のパス>\n'); return 2; }
+  if (argv.length !== 3) { process.stderr.write(USAGE); return 2; }
   try {
     const d = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
-    fs.writeFileSync(argv[1], render(d, p => fs.readFileSync(p)));
-    process.stdout.write('書いた: ' + argv[1] + '(見つかった崩れ ' + d.breaks.length + ' 件、ユーザーが決めること ' + d.decisions.length + ' 件、崩れなかった値 ' + d.unbroken.length + ' 件)\n');
+    const p = JSON.parse(fs.readFileSync(argv[1], 'utf8'));
+    fs.writeFileSync(argv[2], render(d, p, f => fs.readFileSync(f)));
+    process.stdout.write('書いた: ' + argv[2] + '(直すところ ' + d.counts.fixes + ' 件、決めてほしいこと ' + d.counts.decisions + ' 件、問題がなかった値 ' + d.counts.okValues + ' 件)\n');
     return 0;
   } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
 }
