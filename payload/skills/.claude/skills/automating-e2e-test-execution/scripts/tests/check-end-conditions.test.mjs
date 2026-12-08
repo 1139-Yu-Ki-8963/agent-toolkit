@@ -139,6 +139,25 @@ try {
   check('提案の行の元の文が空なら出す', /突き合わせ-結合\.md: 表「テストケースの修正の提案」の ST-08 の行の、元の文か直す案が空/.test(r12.stdout), r12.stdout.trim());
   check('4 点目が外れた行の、変える前と後の文が「なし」なら出す', /仕分け-結合\.md: TC-002: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」/.test(r12.stdout), r12.stdout.trim());
 
+  // 指摘あり(例 5: 予約と確定): 変えた後の確かめる文が、その番号の期待結果の「」の値をすべては持たない(値を持たない形に弱めた)。
+  const weak = path.join(tmp, 'weak');
+  makeOk(weak);
+  w(weak, 'tests/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toBeVisible();\n");
+  w(weak, '仕分け-結合.md', sortMd(['TC-002', 'results/all-1', 'コードの誤り', '合計の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-002.e2e.ts:4', 'tests/結合-TC-002.e2e.ts', 'はい', "期待結果 1: await expect(screen.getByText('合計')).toHaveText('1,200 円')", "期待結果 1: await expect(screen.getByLabel('合計')).toBeVisible()"]));
+  const r13 = run(weak, '結合');
+  check('変えた後の確かめる文が、期待結果の「」の値を持たないと出す', /TC-002: 変えた後の確かめる文「await expect\(screen\.getByLabel\('合計'\)\)\.toBeVisible\(\)」が、期待結果 1 の「1,200 円」を持たない/.test(r13.stdout) && !/期待結果 1 の「合計」を持たない/.test(r13.stdout), r13.stdout.trim());
+
+  // 指摘あり(例 6: 図書の返却): 期待結果が 2 つの番号を持つ行で、変えた後の確かめる文の 2 つ目だけが、その番号の「」の値を落とす。
+  const weak2 = path.join(tmp, 'weak2');
+  makeOk(weak2);
+  w(weak2, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 利用者。画面: 返却の一覧(/returns)。データ: 本が 1 冊ある。 | 1. 「返却日」が出る。 2. 「延滞料」が「0 円」と出る。 |\n');
+  const A1 = "await expect(screen.getByText('返却日')).toBeVisible()";
+  const A2 = "await expect(screen.getByLabel('延滞料')).toBeVisible()";
+  w(weak2, 'tests/結合-TC-002.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/returns');\n// 期待結果 1. 「返却日」が出る。\n${A1};\n// 期待結果 2. 「延滞料」が「0 円」と出る。\n${A2};\n`);
+  w(weak2, '仕分け-結合.md', sortMd(['TC-002', 'results/all-1', 'コードの誤り', '延滞料の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-002.e2e.ts:6', 'tests/結合-TC-002.e2e.ts', 'はい', "期待結果 2: await expect(screen.getByText('延滞料')).toHaveText('0 円')", `期待結果 1: ${A1} / 期待結果 2: ${A2}`]));
+  const r14 = run(weak2, '結合');
+  check('2 つの番号の変えた後の文のうち、「」の値を落とした番号だけを出す', /TC-002: 変えた後の確かめる文「await expect\(screen\.getByLabel\('延滞料'\)\)\.toBeVisible\(\)」が、期待結果 2 の「0 円」を持たない/.test(r14.stdout) && !/期待結果 1 の「返却日」を持たない/.test(r14.stdout) && !/期待結果 2 の「延滞料」を持たない/.test(r14.stdout), r14.stdout.trim());
+
   // 呼び出しの誤り: 工程がない。
   const r3 = run(ok);
   check('工程がないと 2', r3.status === 2 && r3.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r3.status}`);

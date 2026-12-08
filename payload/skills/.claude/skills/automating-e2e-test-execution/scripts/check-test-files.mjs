@@ -62,80 +62,137 @@ const objs = (t) => (t ? t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) 
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
 const URL_ROOTS = ['tests', 'prep', 'services', '.e2e/try-files'];
 
-// コメントを空白に置き換える。strings が true のときは、文字列の中身も空白にする。字の位置と行の番号が変わらないように、改行を残す。
+// コメントを空白に置き換える。strings が true のときは、文字列と正規表現のリテラルの中身も空白にする。テンプレートの文字列の ${…} の中はコードとして残す。
+// 字の位置と行の番号が変わらないように、改行を残す。
 function blankCode(s, strings = false) {
   let out = '';
   let q = '';
+  let cls = false;
+  let prev = '';
+  let word = '';
+  const outer = [];
+  let depth = 0;
+  const REGEX_BEFORE = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', 'return']);
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) {
-      if (c === '\\') { out += strings ? ' '.repeat(Math.min(2, s.length - i)) : c + (s[i + 1] ?? ''); i++; }
-      else if (c === q) { q = ''; out += c; }
-      else out += strings && c !== '\n' ? ' ' : c;
-    } else if (c === "'" || c === '"' || c === '`') {
-      q = c;
-      out += c;
-    } else if (c === '/' && s[i + 1] === '/') {
-      while (i < s.length && s[i] !== '\n') { out += ' '; i++; }
-      i--;
-    } else if (c === '/' && s[i + 1] === '*') {
+      if (c === '\\') { out += strings ? ' '.repeat(Math.min(2, s.length - i)) : c + (s[i + 1] ?? ''); i++; continue; }
+      if (q === '`' && c === '$' && s[i + 1] === '{') { out += '${'; i++; outer.push(depth); depth = 0; q = ''; prev = '{'; continue; }
+      if (q === '/' && c === '[') cls = true;
+      else if (q === '/' && c === ']') cls = false;
+      else if ((q === '/' && c === '/' && !cls) || (q !== '/' && c === q) || (q === '/' && c === '\n')) { q = ''; out += c; prev = ')'; continue; }
+      out += strings && c !== '\n' ? ' ' : c;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { q = c; out += c; word = ''; continue; }
+    if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') { out += ' '; i++; } i--; continue; }
+    if (c === '/' && s[i + 1] === '*') {
       const e = s.indexOf('*/', i + 2);
       const j = e < 0 ? s.length : e + 2;
       out += s.slice(i, j).replace(/[^\n]/g, ' ');
       i = j - 1;
-    } else out += c;
+      continue;
+    }
+    if (c === '/' && REGEX_BEFORE.has(prev)) { q = '/'; cls = false; out += c; word = ''; continue; }
+    if (c === '{') depth++;
+    if (c === '}') {
+      if (depth === 0 && outer.length > 0) { depth = outer.pop(); q = '`'; out += c; continue; }
+      depth--;
+    }
+    out += c;
+    if (c === '\n') { prev = ''; word = ''; } else if (/[\w$]/.test(c)) { word += c; prev = word; } else if (!/\s/.test(c)) { prev = c; word = ''; } else word = '';
   }
   return out;
 }
 
-// 画面を開く呼び出しを集める。拾う形: 受け手の名前によらない .open、.goto、.navigate、.visit と、その名前の ['…'] の呼び出しと、
-// 前に . のない同じ名前の呼び出しと、location.assign(、location.replace(、location.href =、window.location = と document.location =。
-// 違反として拾う形: 呼び出しでない参照、分割代入で名前を変えた形({ open: go })、添字が文字列のリテラルでない呼び出し(x[m]()。コメントと文字列の中は拾わない。
-// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数(代入は右辺)が文字列のリテラルで、第 2 引数を持たず、${…} の中に引用符と ? と # と & を持たないときだけ、
+// 呼び出しの括弧の中(開き括弧の位置から、対応する閉じ括弧まで)を、文字列の中身を空白にした字で数えて返す。
+function argsSpan(bare, open) {
+  let d = 0;
+  for (let k = open; k < bare.length; k++) {
+    if (bare[k] === '(') d++;
+    else if (bare[k] === ')' && --d === 0) return [open, k + 1];
+  }
+  return [open, bare.length];
+}
+
+// 画面を開く呼び出しを集める。拾う形: 受け手の名前によらない .open、.goto、.navigate、.visit と、その名前の 1 つの文字列のリテラルの添字([ 'open' ])の呼び出しと、
+// 前に . のない open( と goto( と、location.assign(、location.replace(。
+// 違反として拾う形: 前に . のない open と goto の参照、.open ほかの呼び出しでない参照、分割代入で open、goto、location を受ける形、
+// 添字が 1 つの文字列のリテラルでない呼び出し、history.pushState(、history.replaceState(、location を左辺に持つ代入、.setContent(、.route(、
+// 文字列のリテラルの中に location か goto( か open( を持つ evaluate( と addInitScript(。コメントと、文字列と正規表現のリテラルの中は拾わない。
+// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数が文字列のリテラルだけで(末尾のカンマは許す)、${…} の中に引用符と ? と # と & を持たないときだけ、
 // ${…} を \u0000 に置き換えた字を持つ。それ以外は null。
 function findOpenCalls(text) {
   const s = blankCode(text);
   const bare = blankCode(text, true);
   const lines = text.split('\n');
   const lineOf = (i) => s.slice(0, i).split('\n').length;
+  const lineText = (i) => lines[lineOf(i) - 1].trim();
   const out = [];
   const bad = (i, raw) => out.push({ at: i, line: lineOf(i), url: null, raw });
+  const code = (i) => bare[i] === s[i];
   const N = 'open|goto|navigate|visit';
-  const re = new RegExp(`\\.\\s*(?:${N})\\b|\\[\\s*(['"\`])(?:${N})\\1\\s*\\]|(?<![.\\w$])(?:${N})(?=\\s*\\()|\\blocation\\s*\\.\\s*(?:assign|replace)\\b|\\blocation\\s*\\.\\s*href\\s*=(?![=>])|\\b(?:window|document)\\s*\\.\\s*location\\s*=(?![=>])`, 'g');
+  const re = new RegExp(`\\.\\s*(?:${N})(?![\\w$])|\\[\\s*(['"\`])(?:${N})\\1\\s*\\]|(?<![.\\w$])(?:open|goto)(?![\\w$])|\\blocation\\s*\\.\\s*(?:assign|replace)(?![\\w$])`, 'g');
   let m;
   while ((m = re.exec(s))) {
-    if (bare[m.index] !== s[m.index]) continue;
-    const assign = m[0].endsWith('=');
+    if (!code(m.index)) continue;
     let at = m.index + m[0].length;
     const skip = () => { while (/\s/.test(s[at] ?? '')) at++; };
     skip();
-    if (!assign) {
-      if (s[at] !== '(') { bad(m.index, lines[lineOf(m.index) - 1].trim()); continue; }
-      at++;
-      skip();
-    }
+    if (/^[A-Za-z_$]/.test(m[0]) && /^(open|goto)$/.test(m[0]) && /^\??\s*:(?!:)/.test(s.slice(at))) continue;
+    if (s[at] !== '(') { bad(m.index, lineText(m.index)); continue; }
+    at++;
+    skip();
     const q = s[at];
     let end = -1;
     if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
-    const after = end < 0 ? '' : s.slice(end + 1);
-    const closed = assign ? /^[ \t]*([;\n})]|$)/.test(after) : /^\s*\)/.test(after);
     const lit = end < 0 ? '' : s.slice(at + 1, end);
     const holes = q === '`' ? [...lit.matchAll(/\$\{([^}]*)\}/g)].map((x) => x[1]) : [];
-    if (end < 0 || !closed || holes.some((h) => /['"`?#&]/.test(h))) { bad(m.index, s.slice(at).split('\n')[0].replace(/\)\s*;?\s*$/, '').trim()); continue; }
+    if (end < 0 || !/^\s*,?\s*\)/.test(s.slice(end + 1)) || holes.some((h) => /['"`?#&]/.test(h))) { bad(m.index, s.slice(at).split('\n')[0].replace(/\)\s*;?\s*$/, '').trim()); continue; }
     out.push({ at: m.index, line: lineOf(m.index), url: q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit, raw: lit });
   }
-  for (const x of bare.matchAll(new RegExp(`[{,]\\s*(?:${N})\\s*:|\\[\\s*(?!['"\`\\s])[^\\]\\n]*\\]\\s*\\(`, 'g'))) bad(x.index, lines[lineOf(x.index) - 1].trim());
-  return out.sort((a, b) => a.at - b.at);
+  const always = [
+    /\[([^\]\n]*)\]\s*\(/g,
+    /\bhistory\s*\.\s*(?:pushState|replaceState)\s*\(/g,
+    /\blocation\s*(?:(?:\.\s*[\w$]+|\[[^\]\n]*\])\s*)*=(?![=>])/g,
+    /\[\s*(['"`])location\1\s*\]\s*(?:(?:\.\s*[\w$]+|\[[^\]\n]*\])\s*)*=(?![=>])/g,
+    /\.\s*(?:setContent|route)\s*\(/g,
+  ];
+  for (const [k, r] of always.entries()) {
+    for (const x of s.matchAll(r)) {
+      if (!code(x.index)) continue;
+      if (k === 0 && /^\s*(['"`])[^'"`]*\1\s*$/.test(bare.slice(x.index + 1, x.index + 1 + x[1].length))) continue;
+      bad(x.index, lineText(x.index));
+    }
+  }
+  for (const x of s.matchAll(/\b(?:evaluate|addInitScript)\s*\(/g)) {
+    if (!code(x.index)) continue;
+    const [a, b] = argsSpan(bare, x.index + x[0].length - 1);
+    const inStrings = [...s.slice(a, b)].map((ch, k) => (bare[a + k] === ch ? ' ' : ch)).join('');
+    if (/location|goto\s*\(|open\s*\(/.test(inStrings)) bad(x.index, lineText(x.index));
+  }
+  for (const x of s.matchAll(/\{([^{}]*)\}/g)) {
+    if (!code(x.index) || !/(?<![.\w$])(?:open|goto|location)(?![\w$])/.test(bare.slice(x.index, x.index + x[0].length))) continue;
+    const before = s.slice(0, x.index);
+    const after = s.slice(x.index + x[0].length);
+    if (/\b(?:const|let|var)\s*$/.test(before) || /^\s*=(?![=>])/.test(after) || /^\s*\)\s*=>/.test(after) || /\bfunction\s*[\w$]*\s*\(\s*$/.test(before)) bad(x.index, lineText(x.index));
+  }
+  const seen = new Set();
+  return out.sort((a, b) => a.at - b.at).filter((c) => (seen.has(`${c.at}`) ? false : seen.add(`${c.at}`)));
 }
 
-// ファイルが読む部品のパス(import と export の from、import(、require()を集める。戻り値: { at, line, spec } の配列。spec は、文字列のリテラルでないときは null。
+// ファイルが読む部品のパスを集める。型だけの import と export(import type、export type)は集めない。
+// 戻り値: { at, line, spec } の配列。spec は、文字列のリテラルでないときと、createRequire の呼び出しのときは null。
 function findImports(text) {
   const s = blankCode(text);
   const lineOf = (i) => s.slice(0, i).split('\n').length;
   const out = [];
-  const re = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]*)\1|\bimport\s*(['"])([^'"\n]*)\3|\b(?:import|require)\s*\(\s*(?:(['"])([^'"\n]*)\5\s*\)|(?!['"]))/g;
+  const re = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]*)\1|\bimport\s*(['"])([^'"\n]*)\3|\b(?:import|require)\s*\(\s*(?:(['"])([^'"\n]*)\5\s*,?\s*\)|(?!['"]))|\bcreateRequire\s*\(/g;
   let m;
-  while ((m = re.exec(s))) out.push({ at: m.index, line: lineOf(m.index), spec: m[2] ?? m[4] ?? m[6] ?? null });
+  while ((m = re.exec(s))) {
+    if (/^(?:import|export)\s+type\b/.test(m[0])) continue;
+    out.push({ at: m.index, line: lineOf(m.index), spec: m[0].startsWith('createRequire') ? null : m[2] ?? m[4] ?? m[6] ?? null });
+  }
   return out;
 }
 
@@ -189,9 +246,11 @@ function startUrls(cases, screens) {
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
 // 引数: stage は工程の語。cases は写しの行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts は入れない)。loginUrl は loginUrlFrom の値か null。
-// roots は読むフォルダ(既定は URL_ROOTS)。相対の import の先がこの外なら違反。
-// ID の目印は、ファイルの名前(試し-<ID>、<工程>-<ID>)と、tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しだけとする。
+// roots は読むフォルダ(既定は URL_ROOTS)。
+// ID の目印は、tests/ の直下の <工程>-<ID>.e2e.* と、.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
+// tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しだけとする。
 // ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。ID のない呼び出しは、すべて違反。
+// 読む部品のパスは、相対のパス(roots の中か、e2e のフォルダの直下のファイルで、テストのファイルでないもの)と、パッケージの名前(@ か英字で始まる)だけを許す。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、URL を決められない ID の行)の配列。
 function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROOTS }) {
   const { urls, errors } = startUrls(cases, screens);
@@ -199,15 +258,15 @@ function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROO
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ids = cases.map((c) => c.id);
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
-  const byName = new RegExp(`^(?:試し|${esc(stage)})-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^(?:tests/${esc(stage)}|\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
   const prepFile = new RegExp(`^tests/準備の確かめ-${esc(stage)}\\.e2e\\.[a-z]+$`, 'u');
   const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
-  const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`));
+  const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`)) || (!p.includes('/') && !p.startsWith('..'));
   for (const f of files) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
-    const own = ids.length > 0 ? f.path.split('/').pop().match(byName)?.[1] : undefined;
+    const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
     const marks = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => ({ at: m.index, id: m[2] })) : [];
     for (const c of findOpenCalls(f.text)) {
       const id = own ?? marks.filter((x) => x.at < c.at).pop()?.id;
@@ -218,10 +277,13 @@ function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROO
       out.push(`${f.path}:${c.line}: ${c.raw}(${note})`);
     }
     for (const x of findImports(f.text)) {
-      if (x.spec === null) { out.push(`${f.path}:${x.line}: ${s.slice(x.at).split('\n')[0].trim()}(読む部品のパスが文字列のリテラルでない)`); continue; }
-      if (!x.spec.startsWith('.')) continue;
+      const where = `${f.path}:${x.line}:`;
+      if (x.spec === null) { const raw = s.slice(x.at).split('\n')[0].trim(); out.push(`${where} ${raw}(${raw.startsWith('createRequire') ? 'createRequire で部品を読まない' : '読む部品のパスが文字列のリテラルでない'})`); continue; }
+      if (/^(node:|@[\w.-]+\/|[A-Za-z][\w.-]*(\/|$))/.test(x.spec)) continue;
+      if (!x.spec.startsWith('.')) { out.push(`${where} import ${x.spec}(相対のパスかパッケージの名前でない)`); continue; }
       const to = path.posix.normalize(path.posix.join(path.posix.dirname(f.path), x.spec));
-      if (!inside(to)) out.push(`${f.path}:${x.line}: import ${x.spec}(${roots.join('、')} の外の部品を読まない)`);
+      if (!inside(to)) out.push(`${where} import ${x.spec}(${roots.join('、')} と e2e のフォルダの直下の外の部品を読まない)`);
+      else if (/\.e2e(\.[a-z]+)?$/.test(to)) out.push(`${where} import ${x.spec}(テストのファイルを部品として読まない)`);
     }
   }
   return out;
@@ -233,8 +295,12 @@ function expectedItems(cell) {
   const body = cell.replace(/<br>/g, ' ').split(/(?:^|\s)外した項目: /)[0];
   return [...body.matchAll(/(?:^|\s)(\d+)\. ([\s\S]*?)(?=\s\d+\. |$)/g)].map((m) => ({ n: m[1], text: m[2].trim() }));
 }
+// 字の中の「」で囲んだ値を集める。
+const quotedOf = (t) => [...t.matchAll(/「([^「」]+)」/g)].map((x) => x[1]);
+// 期待結果の文が、ないことを確かめる文(「出ない」「表示されない」「ない。」「消える」で終わるか、「が出ない」を持つ)かを見る。
+const negativeText = (t) => /(出ない|表示されない|ない|消える)。?$/.test(t.trim()) || t.includes('が出ない');
 const EXPECT = /\bexpect\s*(?:\.\s*(?:soft|poll)\s*)?\(/g;
-// expect の文(expect(、expect.soft(、expect.poll( から、括弧の外の ; か、括弧の外で . で続かない改行まで)を、{ line, text } の配列で返す。
+// expect の文(expect(、expect.soft(、expect.poll( から、括弧の外の ; か、括弧の外で . で続かない改行まで)を、{ at, line, text } の配列で返す。
 function expectStatements(code) {
   const s = blankCode(code);
   const out = [];
@@ -253,7 +319,7 @@ function expectStatements(code) {
       else if (depth === 0 && c === ';') break;
       else if (depth === 0 && c === '\n' && !/^\s*\./.test(s.slice(k + 1))) break;
     }
-    out.push({ line: s.slice(0, m.index).split('\n').length, text: s.slice(m.index, k) });
+    out.push({ at: m.index, line: s.slice(0, m.index).split('\n').length, text: s.slice(m.index, k) });
     re.lastIndex = k;
   }
   return out;
@@ -283,38 +349,79 @@ function splitArgs(s) {
   if (cur.trim()) out.push(cur.trim());
   return out;
 }
-// 1 つの引数から照合値を集める。文字列、テンプレート(${…} なし)、正規表現のリテラルの中の字、オブジェクトの name の値、配列の要素を vals に、
-// 変数、式、${…} を持つテンプレートを vars に入れる。数と true、false、null、undefined と、name のほかのオブジェクトの値は読まない。
-function valuesOf(arg, out) {
+// 1 つの引数から照合値を集める。文字列、テンプレート(${…} なし)、正規表現のリテラルの中の字、オブジェクトの name と hasText の値(all のときはすべての値)、
+// 配列の要素を vals に、変数、式、${…} を持つテンプレートを vars に、錨(^ と $)のない正規表現を partial に入れる。数を nums に入れる。真偽と null と undefined は読まない。
+function valuesOf(arg, out, all = false) {
   const a = arg.trim();
   let m;
   if (a === '') return;
   if ((m = a.match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/su))) { out.vals.push(m[2].replace(/\\(.)/g, '$1')); return; }
   if ((m = a.match(/^`((?:\\.|[^`\\])*)`$/su))) { if (m[1].includes('${')) out.vars.push(a); else out.vals.push(m[1].replace(/\\(.)/g, '$1')); return; }
-  if ((m = a.match(/^\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\])+)\/[a-z]*$/su))) { out.vals.push(m[1].replace(/^\^/, '').replace(/\$$/, '').replace(/\\(.)/g, '$1')); return; }
-  if (/^-?\d[\d_.]*$|^(true|false|null|undefined)$/.test(a)) return;
-  if (a.startsWith('{') && a.endsWith('}')) { for (const p of splitArgs(a.slice(1, -1))) { const k = p.match(/^(?:name|(['"])name\1)\s*:\s*([\s\S]+)$/); if (k) valuesOf(k[2], out); } return; }
-  if (a.startsWith('[') && a.endsWith(']')) { for (const p of splitArgs(a.slice(1, -1))) valuesOf(p, out); return; }
+  if ((m = a.match(/^\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\])+)\/[a-z]*$/su))) {
+    if (!/^\^/.test(m[1]) || !/(?<!\\)\$$/.test(m[1])) out.partial.push(a);
+    out.vals.push(m[1].replace(/^\^/, '').replace(/\$$/, '').replace(/\\(.)/g, '$1'));
+    return;
+  }
+  if (/^-?\d[\d_.]*$/.test(a)) { out.nums.push(Number(a.replace(/_/g, ''))); return; }
+  if (/^(true|false|null|undefined)$/.test(a)) return;
+  if (a.startsWith('{') && a.endsWith('}')) {
+    for (const p of splitArgs(a.slice(1, -1))) {
+      const k = p.match(/^(['"]?)([^\s:'"{}[\](),.]+)\1\s*:\s*([\s\S]+)$/u);
+      if (k && (all || /^(name|hasText)$/.test(k[2]))) valuesOf(k[3], out, all);
+      else if (!k && all) out.vars.push(p);
+    }
+    return;
+  }
+  if (a.startsWith('[') && a.endsWith(']')) { for (const p of splitArgs(a.slice(1, -1))) valuesOf(p, out, all); return; }
   out.vars.push(a);
 }
-// expect の文の照合値を、呼び出しごとに返す。マッチャー(.to<名前>()は引数のすべて、getByText と getByLabel は第 1 引数、getByRole は第 2 引数(名前の文字列か { name })。
-// 戻り値: { kind, not, vals, vars } の配列。kind はマッチャーか部品の取り方の名前。not は、.not. を付けたマッチャーのとき true。
+// 文の照合値を、呼び出しごとに集める。マッチャー(.to<名前>()はすべての引数(toEqual と toMatchObject はオブジェクトのすべての値)、
+// getByText、getByLabel、getByPlaceholder、getByTestId は第 1 引数、getByRole は第 2 引数、locator は 'text=…' と ':has-text("…")' の字、filter は hasText の値を読む。
+// 戻り値: { kind, vals, vars, partial, nums } の配列。
 function checkedValues(stmt) {
   const out = [];
-  const re = /(\.\s*not\s*)?\.\s*(to[A-Z]\w*)\s*\(|\b(getByText|getByLabel|getByRole)\s*\(/g;
+  const re = /\.\s*(to[A-Z]\w*)\s*\(|\b(getByText|getByLabel|getByRole|getByPlaceholder|getByTestId|locator|filter)\s*\(/g;
   let m;
   while ((m = re.exec(stmt))) {
     let depth = 1;
     let k = m.index + m[0].length;
     for (; k < stmt.length && depth > 0; k++) { if (stmt[k] === '(') depth++; else if (stmt[k] === ')') depth--; }
     const args = splitArgs(stmt.slice(m.index + m[0].length, k - 1));
-    const kind = m[2] ?? m[3];
-    const use = kind.startsWith('to') ? args : kind === 'getByRole' ? args.slice(1, 2) : args.slice(0, 1);
-    const r = { kind, not: Boolean(m[1]), vals: [], vars: [] };
-    for (const a of use) valuesOf(a, r);
+    const kind = m[1] ?? m[2];
+    const r = { kind, vals: [], vars: [], partial: [], nums: [] };
+    if (kind === 'locator') {
+      const lit = { vals: [], vars: [], partial: [], nums: [] };
+      valuesOf(args[0] ?? '', lit);
+      for (const v of lit.vals) { const t = v.match(/^text=(.*)$/s)?.[1] ?? v.match(/:has-text\((['"])(.*?)\1\)/)?.[2]; if (t !== undefined) r.vals.push(t.replace(/^(['"])(.*)\1$/, '$2')); }
+      r.vars.push(...lit.vars);
+    } else if (kind === 'filter') valuesOf(args[0] ?? '', r);
+    else {
+      const use = kind.startsWith('to') ? args : kind === 'getByRole' ? args.slice(1, 2) : args.slice(0, 1);
+      for (const a of use) valuesOf(a, r, /^(toEqual|toMatchObject)$/.test(kind));
+    }
     out.push(r);
   }
   return out;
+}
+// 文が期待結果を打ち消す形(.not.、['not']、toBeHidden、toHaveCount(0)、toBe(false)、{ visible: false })を持つかを見る。
+const negates = (t) => /\.\s*not\s*\.|\[\s*(['"`])not\1\s*\]|\.\s*toBeHidden\s*\(|\.\s*toHaveCount\s*\(\s*0\s*\)|\.\s*toBe\s*\(\s*false\s*\)|\bvisible\s*:\s*false\b/.test(t);
+// 字の位置を囲む { } の種類(try、catch、if、その他)を、外から順に返す。bare は文字列の中身を空白にした字。
+function blocksAt(bare, at) {
+  const stack = [];
+  for (let i = 0; i < at; i++) {
+    if (bare[i] === '}') { stack.pop(); continue; }
+    if (bare[i] !== '{') continue;
+    const before = bare.slice(0, i).trimEnd();
+    let kind = /\btry$/.test(before) ? 'try' : /\belse$/.test(before) ? 'if' : 'other';
+    if (before.endsWith(')')) {
+      let d = 0;
+      let k = before.length - 1;
+      for (; k >= 0; k--) { if (before[k] === ')') d++; else if (before[k] === '(' && --d === 0) break; }
+      kind = before.slice(0, k).match(/\b(if|catch)\s*$/)?.[1] ?? 'other';
+    }
+    stack.push(kind);
+  }
+  return stack;
 }
 
 // tests/<工程>-*.e2e.ts が 1 つ以上あり、すべてが expect( を持つ。
@@ -340,61 +447,98 @@ if (!sc) usage('手引き.md に、見出し「画面の一覧とたどり方」
 if (!sc.cols.includes('画面') || !sc.cols.includes('URL')) usage('手引き.md: 表「画面の一覧とたどり方」に、列「画面」か「URL」がない');
 const rows = objs(mdT);
 const screens = objs(sc).map((r) => ({ name: r['画面'], url: r.URL }));
+const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'] }));
 
 // tests/、prep/、services/ の中の、コードの拡張子のすべてのファイル(tests/auth.setup.e2e.ts を除く。node_modules と sessions も読む)を、checkOpenUrls で確かめる。
-// .e2e/try-files/ は読まず、相対の import の先が tests/、prep/、services/ の外なら違反にする。
+// .e2e/try-files/ は読まず、読む部品の先が tests/、prep/、services/ と e2e のフォルダの直下の外なら違反にする。
 const ROOTS = ['tests', 'prep', 'services'];
 const auth = path.join('tests', 'auth.setup.e2e.ts');
 const opens = walk(ROOTS, null)
   .filter((f) => CODE_EXT.test(f) && path.normalize(f) !== auth)
   .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
 const loginUrl = fs.existsSync(auth) ? loginUrlFrom(read(auth)) : null;
-checkOpenUrls({ stage, cases: rows.map((r) => ({ id: r.ID, pre: r['前提条件'] })), screens, files: opens, loginUrl, roots: ROOTS }).forEach(fail);
+checkOpenUrls({ stage, cases, screens, files: opens, loginUrl, roots: ROOTS }).forEach(fail);
+// 確かめはテストのファイルの中に書く。テストのファイル(名前が .e2e.* のファイル)でない部品が expect を持てば違反にする。
+for (const f of opens) if (!/\.e2e\.[a-z]+$/.test(f.path) && new RegExp(EXPECT.source).test(blankCode(f.text, true))) fail(`${f.path}: テストのファイルでない部品が expect を持つ(確かめはテストのファイルの中に書く)`);
 
 // テストのファイルの確かめる文が、テストケースの期待結果のままかを確かめる。
-// 照合値は、その行の期待結果、準備、前提条件の中の「」で囲んだ値、期待結果の番号ごとの文、準備と前提条件の欄の全体、準備の「<名前>: <値>」の値、
-// その行に当たる、手引きの「終わったことが分かる値」(列「データの種類」がその行の文にある行)と突き合わせの「埋めた値」(その行の文にある仮-番号)と一字一句同じとする。
-// 手引きの画面の URL は、toHaveURL の引数にだけ許す。変数で渡す照合値は照らせないので違反にする。
+// 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値と、その行に当たる手引きの「終わったことが分かる値」(列「データの種類」がその行の字にある行)と、
+// 突き合わせの「埋めた値」(番号がその行の字にある行)とし、期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を足す。値は一字一句同じでなければ違反にする。
 const MATCH = `突き合わせ-${stage}.md`;
 const filled = fs.existsSync(MATCH) ? objs(tables(read(MATCH)).find((x) => x.head === '仮に決めた点ごとの扱い')) : [];
 const waitRows = guideTs.flatMap((t) => objs(t)).filter((r) => (r['終わったことが分かる値'] ?? '') !== '' && r['終わったことが分かる値'] !== 'なし');
+const { urls: starts } = startUrls(cases, screens);
+const STOP = /^\s*\/\/\s*(?:期待結果 \d+\.|\d+\.|外した項目)/;
 for (const f of files) {
   const id = f.slice(stage.length + 1, -'.e2e.ts'.length);
   const row = rows.find((r) => r.ID === id);
   if (!row) continue;
   const text = read(path.join('tests', f));
-  const cellsOfRow = [row['期待結果'], row['準備'] ?? '', row['前提条件']];
+  const s = blankCode(text);
+  const bare = blankCode(text, true);
+  const lines = text.split('\n');
+  const at = (re, msg, src = bare) => { for (const x of src.matchAll(re)) if (bare[x.index] === s[x.index]) fail(`tests/${f}:${bare.slice(0, x.index).split('\n').length}: ${msg}`); };
+  // 確かめる文を無効にする形と、別の名前の expect と、角括弧のマッチャーを違反にする。
+  at(/\btest\s*(?:\.\s*[\w$]+\s*)*\.\s*(?:fixme|skip|only)\s*\(|\bdescribe\s*\.\s*(?:fixme|skip|only)\s*\(/g, 'test.fixme、test.skip、test.only で確かめる文を流さない形にしている');
+  at(/\bexpect\s+as\b|\bexpect\s*\.\s*configure\s*\(|=\s*expect\s*[;,\n)]|\bexpect\s*\[/g, 'expect を別の名前か角括弧で呼んでいる');
+  at(/\[\s*(['"`])(?:to[A-Z]\w*|not)\1\s*\]/g, 'マッチャーを角括弧で呼んでいる', s);
+  const items = expectedItems(row['期待結果']);
+  const base = [row['準備'] ?? '', row['前提条件']];
   const all = Object.values(row).join('\n');
-  const quoted = cellsOfRow.flatMap((c) => [...c.matchAll(/「([^「」]+)」/g)].map((x) => x[1]));
-  const items = expectedItems(row['期待結果']).map((x) => x.text);
   const prepVals = (row['準備'] ?? '').split('。').map((x) => x.split(': ').slice(1).join(': ').trim()).filter(Boolean);
   const waits = waitRows.filter((r) => r['データの種類'] && all.includes(r['データの種類'])).map((r) => r['終わったことが分かる値']);
   const fill = filled.filter((r) => r['番号'] && new RegExp(`${r['番号']}(?!\\d)`).test(all)).map((r) => r['埋めた値']);
-  const allowed = new Set([...quoted, ...items, ...cellsOfRow.filter(Boolean), ...prepVals, ...waits, ...fill]);
-  const fromExpected = new Set([...row['期待結果'].matchAll(/「([^「」]+)」/g)].map((x) => x[1]).concat(items));
-  const negative = /ない/.test(row['期待結果']);
-  for (const st of expectStatements(text)) {
+  const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals, ...waits, ...fill];
+  // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
+  const regions = items.map((it) => {
+    const from = lines.findIndex((l) => l.trim() === `// 期待結果 ${it.n}. ${it.text}`);
+    let to = from + 1;
+    while (from >= 0 && to < lines.length && !STOP.test(lines[to])) to++;
+    return { ...it, from, to, got: [] };
+  });
+  // テストの本体の中で、expect より前の return を違反にする。
+  const stmts = expectStatements(text);
+  const lastExpect = stmts.length > 0 ? stmts[stmts.length - 1].at : -1;
+  for (const x of s.matchAll(/\breturn\b/g)) if (bare[x.index] === s[x.index] && x.index < lastExpect && blocksAt(bare, x.index).length <= 1) fail(`tests/${f}:${s.slice(0, x.index).split('\n').length}: テストの本体で、expect の文より前に return している`);
+  for (const st of stmts) {
+    const where = `tests/${f}:${st.line}:`;
+    const before = s.slice(0, st.at);
+    if (!/\bawait\s*$/.test(before)) fail(`${where} await のない expect の文`);
+    const kinds = blocksAt(bare, st.at);
+    const seg = bare.slice(Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}')) + 1, st.at);
+    if (kinds.some((k) => k !== 'other') || /^\s*(?:else\b|if\s*\()|&&|\|\||\?/.test(seg)) fail(`${where} try か catch か条件の中の expect の文`);
+    if (/\.\s*(?:catch|then|finally)\s*\(/.test(st.text)) fail(`${where} .catch( などを続けて、expect の失敗を捨てている`);
+    if (/\bexact\s*:\s*false\b/.test(st.text)) fail(`${where} exact: false で部分の一致にしている`);
+    const first = splitArgs(st.text.slice(st.text.indexOf('(') + 1, argsSpan(blankCode(st.text, true), st.text.indexOf('('))[1] - 1))[0] ?? '';
+    if (/^(?:true|false|null|undefined|-?\d[\d_.]*|(['"`])[^'"`]*\1)$/.test(first.trim())) fail(`${where} expect の最初の引数がリテラルだけで、画面を確かめていない`);
     const calls = checkedValues(st.text);
+    // ロケーターを変数に入れて expect に渡すときは、変数を作った文の照合値も読む。
+    const ref = st.text.match(/^expect\s*(?:\.\s*\w+\s*)?\(\s*([A-Za-z_$][\w$]*)\s*[,)]/)?.[1];
+    const decl = ref ? s.match(new RegExp(`\\b(?:const|let|var)\\s+${ref}\\s*=\\s*([^;]*)`))?.[1] : undefined;
+    if (decl) calls.push(...checkedValues(decl).filter((c) => !c.kind.startsWith('to')));
+    const region = regions.find((r) => r.from >= 0 && st.line - 1 > r.from && st.line - 1 < r.to);
+    const allowed = new Set([...baseAllowed, ...(region ? [...quotedOf(region.text), region.text] : [])]);
+    const urlsOk = [...(starts.get(id) ?? []), ...(region ? [...region.text.matchAll(/(?:https?:\/\/[^\s「」、。()()]+|\/[\w\-./?=&%:#]+)/g)].map((x) => x[0]) : [])];
+    const neg = negates(st.text);
     for (const c of calls) {
-      for (const v of c.vars) fail(`tests/${f}:${st.line}: 確かめる文の ${c.kind} の照合値「${v}」が変数か式で、${id} の期待結果と照らせない`);
+      for (const v of c.vars) fail(`${where} 確かめる文の ${c.kind} の照合値「${v}」が変数か式で、${id} の期待結果と照らせない`);
+      for (const v of c.partial) fail(`${where} 確かめる文の ${c.kind} の正規表現「${v}」が錨(^ と $)を持たず、部分の一致にしている`);
       for (const v of c.vals) {
-        const ok = c.kind === 'toHaveURL' ? screens.some((x) => x.url && urlMatches(x.url.replace(/`/g, '').trim(), v)) || allowed.has(v) : allowed.has(v);
-        if (!ok) fail(`tests/${f}:${st.line}: 確かめる文の ${c.kind} の値「${v}」が、${id} の期待結果、準備、前提条件の「」の値か欄の値と一字一句同じでない`);
+        const ok = c.kind === 'toHaveURL' ? urlsOk.some((u) => urlMatches(u, v)) : allowed.has(v);
+        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない`);
+        if (region) region.got.push(v);
       }
+      if (c.kind === 'toHaveCount') for (const n of c.nums) if (!(region && (new RegExp(`(?<!\\d)${n}(?!\\d)`).test(region.text) || (n === 0 && negativeText(region.text))))) fail(`${where} toHaveCount(${n}) の数が、${id} のその番号の期待結果の文にない`);
     }
-    // .not. のマッチャーの値か、同じ文の getByText の値が期待結果の値なら、期待結果を打ち消している(期待結果が「ない」を持つ行は除く)。
-    const negVals = calls.some((c) => c.not) ? calls.filter((c) => c.not || c.kind === 'getByText').flatMap((c) => c.vals) : [];
-    if (!negative && negVals.some((v) => fromExpected.has(v))) fail(`tests/${f}:${st.line}: .not. のマッチャーで、${id} の期待結果の値を打ち消している`);
+    // 打ち消す形の文の値が期待結果の値なら、その番号の期待結果が「ない」を確かめる文のときのほかは違反にする。
+    const exp = region ? [...quotedOf(region.text), region.text] : items.flatMap((it) => [...quotedOf(it.text), it.text]);
+    if (neg && !(region && negativeText(region.text)) && calls.some((c) => c.vals.some((v) => exp.includes(v)))) fail(`${where} 打ち消す形(.not.、toBeHidden、toHaveCount(0) など)で、${id} の期待結果の値を打ち消している`);
   }
-  // 期待結果の番号ごとに、注記「// 期待結果 <番号>. <期待結果の文>」があり、次の注記までに expect の文がある。
-  const lines = text.split('\n');
-  for (const it of expectedItems(row['期待結果'])) {
-    const at = lines.findIndex((l) => l.trim() === `// 期待結果 ${it.n}. ${it.text}`);
-    if (at < 0) { fail(`tests/${f}: 注記「// 期待結果 ${it.n}. ${it.text}」がない`); continue; }
-    let k = at + 1;
-    let found = false;
-    for (; k < lines.length && !/^\s*\/\/ (期待結果 )?\d+\. /.test(lines[k]); k++) if (new RegExp(EXPECT.source).test(lines[k])) found = true;
-    if (!found) fail(`tests/${f}:${at + 1}: 期待結果 ${it.n} の注記のあとに、expect の文がない`);
+  // 期待結果の番号ごとに、注記「// 期待結果 <番号>. <期待結果の文>」があり、次の注記までに expect の文があり、その照合値に期待結果の「」の値がすべてある。
+  for (const r of regions) {
+    if (r.from < 0) { fail(`tests/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
+    if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
+    for (const q of quotedOf(r.text)) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
   }
 }
 

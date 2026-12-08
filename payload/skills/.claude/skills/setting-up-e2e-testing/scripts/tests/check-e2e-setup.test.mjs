@@ -17,12 +17,12 @@ const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 
 const ACC = '## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 所属 | 使う ID | 確かめ |\n|---|---|---|---|---|---|\n';
 const report = (results, startedAt = '2026-12-01T00:00:00.000Z') => JSON.stringify({ run: { status: 'passed', startedAt, summary: {}, errors: [], results: results.map(([titlePath, status]) => ({ selected: true, kind: 'test', titlePath, status })) } });
 // URL の確かめだけを、写しと手引きと、tests/ ほかのフォルダのファイルを作り直して流す。
-const urls = (copy, guide, files) => {
+const urls = (copy, guide, files, stage = '結合') => {
   for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
-  w('テストケース/テストケース-結合.md', copy);
+  w(`テストケース/テストケース-${stage}.md`, copy);
   w('手引き-URL.md', guide);
   for (const [p, s] of Object.entries(files)) w(p, s);
-  return run('urls', 'テストケース/テストケース-結合.md', '手引き-URL.md');
+  return run('urls', `テストケース/テストケース-${stage}.md`, '手引き-URL.md');
 };
 try {
   // 例 1(注文の一覧と詳細): 呼び名「店員か店長」を 1 語として引き、同じ呼び名「店員」を所属で 2 行に分ける。TC-004 は前提条件が形に合わない。
@@ -75,8 +75,14 @@ try {
   const vn = run('verified', '手引き.md', '結合', 'results/setup/report-名前.json', 'results/prep/report.json');
   check('verified は列「名前」の題名のテストを、e2e の名前の行の根拠にしない', vn.status === 1 && /テスト用アカウント manager: 確かめが「通った」で、合格した「manager でログインする」のテストが report にない/.test(vn.stdout));
 
-  // proposals: 例 1 は初回(前の写しがない)、例 2(予約と確定)は前の写しの承認を残すか、外したか、消したか。
-  check('proposals は前の写しがなく、承認が空なら合格にする', run('proposals', '突き合わせ-結合.md', '.e2e/突き合わせ-結合.前.md').status === 0);
+  // proposals: 例 1 は初回(見出しと列の行だけの前の写し)、例 2(予約と確定)は前の写しの承認を残すか、外したか、消したか。
+  const np = run('proposals', '突き合わせ-結合.md', '.e2e/突き合わせ-結合.前.md');
+  check('proposals は前の写しがないと出す', np.status === 1 && /前の突き合わせの写しがない/.test(np.stdout));
+  w('.e2e/突き合わせ-結合.前.md', '# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n');
+  const nt = run('proposals', '突き合わせ-結合.md', '.e2e/突き合わせ-結合.前.md');
+  check('proposals は提案の表を持たない前の写しを出す', nt.status === 1 && /見出し「テストケースの修正の提案」の下に/.test(nt.stdout));
+  w('.e2e/突き合わせ-結合.前.md', PROPOSAL);
+  check('proposals は見出しと列の行だけの前の写しで、承認が空なら合格にする', run('proposals', '突き合わせ-結合.md', '.e2e/突き合わせ-結合.前.md').status === 0);
   w('突き合わせ-承認.md', `${PROPOSAL}| TC-004 | 注文が 1 件ある | だれ: 店員。 | docs/設計.md:120 | する |\n`);
   const pr1 = run('proposals', '突き合わせ-承認.md', '.e2e/突き合わせ-結合.前.md');
   check('proposals は前の写しにない行の承認を出す', pr1.status === 1 && /TC-004: 承認が「する」で、前の突き合わせに ID、元の文、直す案が同じ行がない/.test(pr1.stdout));
@@ -148,6 +154,72 @@ try {
   check('urls は違う origin、${…} の中の引用符と ? と &、第 2 引数を出す', [8, 9, 10, 11].every((n) => has(`tests/結合-TC-03.e2e.ts:${n}:`)) && !has('tests/結合-TC-03.e2e.ts:14:'));
   check('urls は 4 つのフォルダの外の import と、文字列でない import を出す', has('tests/結合-TC-03.e2e.ts:12: import ../tools/x.mjs') && has('tests/結合-TC-03.e2e.ts:13:'));
   check('urls は tests/ の下の node_modules と sessions のファイルも読む', has('tests/node_modules/pkg/index.js:1:') && has('tests/sessions/x.mjs:1:'));
+
+  // urls: 正しい入力は違反にしない(型だけの import、e2e のフォルダの直下の設定、末尾のカンマ、オブジェクトの値の open、正規表現のリテラルの中の字)。
+  const fine = urls(COPY1, GUIDE_URL, {
+    'tests/fixtures.ts': "import { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Order } from '../prep/data.ts';\nimport fs from 'node:fs';\n",
+    'tests/結合-TC-001.e2e.ts': "import config from '../e2e.config.ts';\nawait app.open(\n  '/orders?status=open',\n);\nawait expect(screen.getByRole('dialog', { open: true })).toBeVisible();\nconst re = /app.open('\\/admin')/;\nconst q = `${config.name}`;\n",
+  });
+  check('urls は型だけの import、直下の設定の import、末尾のカンマ、{ open: true }、正規表現のリテラルの中の字を違反にしない', fine.status === 0);
+
+  // urls: 雛形のとおりに作った e2e のフォルダは、関門 11 を通る。例 1(注文の一覧と詳細。DB のサービスとアカウントを作る確かめ)。
+  const PREP_DATA = "import { randomBytes } from 'node:crypto';\nexport type Conn = { url: string };\nexport type Order = { id: string };\nexport function newTestId(slug: string): string {\n  return `${slug}-${randomBytes(3).toString('hex')}`;\n}\nexport async function createOrder(conn: Conn, id: string): Promise<Order> { return { id }; }\nexport async function readOrder(conn: Conn, id: string) { return null; }\nexport async function removeOrder(conn: Conn, id: string): Promise<Record<string, number>> { return {}; }\nexport async function listTables(conn: Conn): Promise<string[]> { return []; }\nexport async function countRows(conn: Conn, tables: string[]): Promise<Record<string, number>> { return {}; }\nexport async function removeLoginRows(conn: Conn): Promise<Record<string, number>> { return {}; }\n";
+  const SERVICE = "// テスト用の環境の DB を立てて止める。\nimport { defineService } from 'e2e';\nimport { countRows, createOrder, listTables, readOrder, removeLoginRows, removeOrder, type Conn } from '../prep/data.ts';\nimport { shared } from './state.ts';\nexport const db = defineService({\n  startupTimeout: 240_000,\n  async *start({ signal }) {\n    const conn: Conn = { url: 'http://127.0.0.1:54329' };\n    shared.conn = conn;\n    const startedAt = new Date().toISOString();\n    const tables = await listTables(conn);\n    const before = await countRows(conn, tables);\n    yield {\n      url: conn.url,\n      createOrder: (id: string) => createOrder(conn, id),\n      readOrder: (id: string) => readOrder(conn, id),\n      removeOrder: (id: string) => removeOrder(conn, id),\n      countRows: () => countRows(conn, tables),\n    };\n    await removeLoginRows(conn);\n  },\n});\n";
+  const STATE = "import type { Conn } from '../prep/data.ts';\nexport const shared: { conn?: Conn } = {};\n";
+  const FIXTURES = "// テストデータの fixture。\nimport { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Order } from '../prep/data.ts';\n\nexport const test = base.extend<{ oneOrder: Order }, {}, typeof config>({\n  /** 注文が 1 件ある。 */\n  oneOrder: async ({ services }, use) => {\n    const id = newTestId('結合-TC-001');\n    const data = await services.db.createOrder(id);\n    try {\n      await use(data);\n    } finally {\n      await services.db.removeOrder(id);\n    }\n  },\n});\n";
+  const AUTH = "import { test } from '@e2e-dev/web';\nimport { credentials, expect } from 'e2e';\ntest.setup('manager でログインする', { sessions: ['manager'] }, async ({ app, screen, session }) => {\n  const user = credentials.user('manager');\n  await app.open('/login');\n  await screen.getByLabel('ユーザー名').fill(user.username);\n  await session.save('manager');\n});\ntest('店長のアカウント のログインの状態を戻すと最初の画面が出る', { session: 'manager' }, async ({ app, screen }) => {\n  await app.open('/home');\n});\n";
+  const PREPCHECK = "// テストデータの計画の行ごとに、fixture でデータを作って消し、前とあとの件数が同じかを確かめる。\nimport { describe, expect } from 'e2e';\nimport { credentials } from 'e2e';\nimport { test } from './fixtures.ts';\n\ndescribe('[準備] 結合-TC-001', { tags: ['prep'] }, () => {\n  let before: Record<string, number> = {};\n  test.beforeAll(async ({ services }) => {\n    before = await services.db.countRows();\n  });\n  test('作ったデータを読める', { session: 'manager' }, async ({ services, oneOrder }) => {\n    expect(await services.db.readOrder(oneOrder.id)).toBeTruthy();\n  });\n  test('手順の最初の画面に対象のデータが出る', { session: 'manager' }, async ({ app, screen, oneOrder }) => {\n    await app.open('/orders?status=open');\n    await expect(screen.getByText(oneOrder.id)).toBeVisible();\n  });\n  test.afterAll(async ({ services }) => {\n    expect(await services.db.countRows()).toEqual(before);\n  });\n});\n\ndescribe('[準備] 結合-TC-003', { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'clerk-s' }, async ({ app, screen }) => {\n    await app.open('/orders/7/pay');\n  });\n  test('new-clerk でログインする', async ({ app, screen }) => {\n    const user = credentials.user('new-clerk');\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n  });\n});\n";
+  const TRY = "// 試し-TC-001: 注文の一覧を開くと、注文が出る\n// 突き合わせ: 種類 一致、扱い 期待結果のまま書く。根拠: src/pages/Orders.tsx:12\nimport { expect } from 'e2e';\nimport { test } from './fixtures.ts';\n\ntest('試し 結合-TC-001 注文の一覧を開くと、注文が出る', { tags: ['try'], session: 'manager' }, async ({ app, screen, oneOrder }) => {\n  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n  // 1. 「注文」を押す。\n  await screen.getByRole('button', '注文').tap();\n  // 期待結果 1. 注文が出る。\n  await expect(screen.getByText(oneOrder.id)).toBeVisible();\n});\n";
+  const t1 = urls(COPY1, GUIDE_URL, {
+    'prep/data.ts': PREP_DATA, 'services/db.ts': SERVICE, 'services/state.ts': STATE, 'tests/fixtures.ts': FIXTURES,
+    'tests/auth.setup.e2e.ts': AUTH, 'tests/準備の確かめ-結合.e2e.ts': PREPCHECK, '.e2e/try-files/試し-TC-001.e2e.ts': TRY,
+    'tests/結合-TC-002.e2e.ts': "import { expect } from 'e2e';\nimport { test } from './fixtures.ts';\ntest('結合-TC-002', { session: 'clerk-n' }, async ({ app, screen }) => {\n  await app.open('https://shop.example.test/orders/12');\n  await clearState();\n  await app.open('/login');\n});\n",
+  });
+  check('urls は雛形のとおりに作った e2e のフォルダ(例 1)を合格にする', t1.status === 0);
+  // 例 2(図書の貸し出しと返却。DB のサービスがなく、件数を数えるだけのサービスと、積み重ねた fixture と、API だけの行を持つ)。
+  const COPY3 = '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 貸し出しの一覧(仮-1)。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 利用者。画面: なし(API: 貸し出しの API)。データ: 本が 1 冊ある。 |\n| BK-03 | だれ: 司書。画面: 返却(https://lib.example.test/returns?shelf=a、仮-2)。データ: 貸し出し中の本が 1 冊ある。 |\n';
+  const t2 = urls(COPY3, '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 貸し出しの一覧 | /loans | メニューの「貸し出し」 |\n', {
+    'prep/data.ts': PREP_DATA.replace(/Order/g, 'Book'),
+    'services/seed.ts': "import { defineService } from 'e2e';\nimport { countRows, listTables, type Conn } from '../prep/data.ts';\nexport const seed = defineService({\n  async *start() {\n    const conn: Conn = { url: 'file:.e2e-db/test.db' };\n    const tables = await listTables(conn);\n    yield { countRows: () => countRows(conn, tables) };\n  },\n});\n",
+    'tests/fixtures.ts': "import { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Book } from '../prep/data.ts';\nexport const test = base.extend<{ oneBook: Book; lentBook: Book }, {}, typeof config>({\n  oneBook: async ({ services }, use) => { await use({ id: newTestId('単体-BK-01') }); },\n  lentBook: async ({ oneBook, request }, use) => { await request.post('/api/loans', { data: { id: oneBook.id } }); await use(oneBook); },\n});\n",
+    'tests/準備の確かめ-単体.e2e.ts': "import { describe, expect } from 'e2e';\nimport { test } from './fixtures.ts';\ndescribe('[準備] 単体-BK-02', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', async ({ services, oneBook }) => {\n    expect(await services.seed.countRows()).toBeTruthy();\n  });\n});\ndescribe(\"[準備] 単体-BK-03\", { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'librarian' }, async ({ app, lentBook }) => {\n    await app.open('/returns?shelf=a');\n  });\n});\n",
+    '.e2e/try-files/試し-BK-01.e2e.ts': TRY.replace(/結合-TC-001/g, '単体-BK-01').replace(/TC-001/g, 'BK-01').replace("'/orders?status=open'", "'/loans'").replace(/oneOrder/g, 'oneBook'),
+    '.e2e/try-files/試し-BK-03.e2e.ts': "import { test } from './fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.test/returns?shelf=a');\n});\n",
+  }, '単体');
+  check('urls は雛形のとおりに作った e2e のフォルダ(例 2)を合格にする', t2.status === 0);
+
+  // urls: 言い換えの違反。例 1(注文の一覧と詳細)は、文字列とテンプレートと正規表現で隠す書き方と、画面を差し替える呼び出し。
+  const p1 = urls(COPY1, GUIDE_URL, {
+    'tests/結合-TC-001.e2e.ts': [
+      "const t = `${await app.open('/admin')}`;",
+      "const r = /'/; await app.open('/admin2');",
+      "await app['go' + 'to']('/admin');",
+      "const f = goto;",
+      "history.pushState({}, '', '/admin');",
+      "location.pathname = '/admin';",
+      "window['location'] = '/admin';",
+      "globalThis.location = '/admin';",
+      "const { location } = window;",
+      "await page.evaluate(\"location.href = '/admin'\");",
+      "await page.addInitScript('window.open(1)');",
+      "await page.setContent('<p>注文</p>');",
+      "await page.route('**/orders', (r) => r.fulfill({}));",
+      "await page.evaluate(() => document.title);",
+    ].join('\n') + '\n',
+  });
+  check('urls は ${…} の中と、正規表現のリテラルのあとの呼び出しと、組み立てた添字と、goto の参照を出す', p1.status === 1 && [1, 2, 3, 4].every((n) => p1.stdout.includes(`tests/結合-TC-001.e2e.ts:${n}:`)));
+  check('urls は history と、location を左辺に持つ代入と、location の分割代入を出す', [5, 6, 7, 8, 9].every((n) => p1.stdout.includes(`tests/結合-TC-001.e2e.ts:${n}:`)));
+  check('urls は字で画面を動かす evaluate と addInitScript と、setContent と route を出し、字を持たない evaluate を出さない', [10, 11, 12, 13].every((n) => p1.stdout.includes(`tests/結合-TC-001.e2e.ts:${n}:`)) && !p1.stdout.includes('tests/結合-TC-001.e2e.ts:14:'));
+  // 例 2(図書の貸し出しと返却): 置き場の違うテストの名前のファイルと、テストのファイルの import と、読めないパスの import。
+  const p2 = urls(COPY3, '## 画面の一覧とたどり方\n\n| 画面 | URL | たどり方 |\n|---|---|---|\n| 貸し出しの一覧 | /loans | メニュー |\n', {
+    'prep/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
+    'tests/sub/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
+    'tests/helpers/run.ts': "import './../単体-BK-01.e2e.ts';\nimport x from '/tmp/x.mjs';\nimport y from '#internal/y';\nimport { createRequire } from 'node:module';\nconst req = createRequire(import.meta.url);\nimport z from 'file:///tmp/z.mjs';\n",
+    'tests/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
+  }, '単体');
+  const h2 = (x) => p2.stdout.includes(x);
+  check('urls は tests/ の直下でないテストの名前のファイルを、共有の部品として出す', p2.status === 1 && h2('prep/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && h2('tests/sub/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && !h2('tests/単体-BK-01.e2e.ts:1:'));
+  check('urls はテストのファイルの import と、絶対のパスと # と file: の import と、createRequire を出す', [1, 2, 3, 5, 6].every((n) => h2(`tests/helpers/run.ts:${n}:`)) && h2('(テストのファイルを部品として読まない)'));
   for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
   w('テストケース/テストケース-結合.md', COPY1);
 

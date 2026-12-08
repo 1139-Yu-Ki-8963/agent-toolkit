@@ -120,80 +120,137 @@ function checkTable(t, label, keys, conds, allowEmpty = false) {
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
 const URL_ROOTS = ['tests', 'prep', 'services', '.e2e/try-files'];
 
-// コメントを空白に置き換える。strings が true のときは、文字列の中身も空白にする。字の位置と行の番号が変わらないように、改行を残す。
+// コメントを空白に置き換える。strings が true のときは、文字列と正規表現のリテラルの中身も空白にする。テンプレートの文字列の ${…} の中はコードとして残す。
+// 字の位置と行の番号が変わらないように、改行を残す。
 function blankCode(s, strings = false) {
   let out = '';
   let q = '';
+  let cls = false;
+  let prev = '';
+  let word = '';
+  const outer = [];
+  let depth = 0;
+  const REGEX_BEFORE = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', 'return']);
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) {
-      if (c === '\\') { out += strings ? ' '.repeat(Math.min(2, s.length - i)) : c + (s[i + 1] ?? ''); i++; }
-      else if (c === q) { q = ''; out += c; }
-      else out += strings && c !== '\n' ? ' ' : c;
-    } else if (c === "'" || c === '"' || c === '`') {
-      q = c;
-      out += c;
-    } else if (c === '/' && s[i + 1] === '/') {
-      while (i < s.length && s[i] !== '\n') { out += ' '; i++; }
-      i--;
-    } else if (c === '/' && s[i + 1] === '*') {
+      if (c === '\\') { out += strings ? ' '.repeat(Math.min(2, s.length - i)) : c + (s[i + 1] ?? ''); i++; continue; }
+      if (q === '`' && c === '$' && s[i + 1] === '{') { out += '${'; i++; outer.push(depth); depth = 0; q = ''; prev = '{'; continue; }
+      if (q === '/' && c === '[') cls = true;
+      else if (q === '/' && c === ']') cls = false;
+      else if ((q === '/' && c === '/' && !cls) || (q !== '/' && c === q) || (q === '/' && c === '\n')) { q = ''; out += c; prev = ')'; continue; }
+      out += strings && c !== '\n' ? ' ' : c;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { q = c; out += c; word = ''; continue; }
+    if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') { out += ' '; i++; } i--; continue; }
+    if (c === '/' && s[i + 1] === '*') {
       const e = s.indexOf('*/', i + 2);
       const j = e < 0 ? s.length : e + 2;
       out += s.slice(i, j).replace(/[^\n]/g, ' ');
       i = j - 1;
-    } else out += c;
+      continue;
+    }
+    if (c === '/' && REGEX_BEFORE.has(prev)) { q = '/'; cls = false; out += c; word = ''; continue; }
+    if (c === '{') depth++;
+    if (c === '}') {
+      if (depth === 0 && outer.length > 0) { depth = outer.pop(); q = '`'; out += c; continue; }
+      depth--;
+    }
+    out += c;
+    if (c === '\n') { prev = ''; word = ''; } else if (/[\w$]/.test(c)) { word += c; prev = word; } else if (!/\s/.test(c)) { prev = c; word = ''; } else word = '';
   }
   return out;
 }
 
-// 画面を開く呼び出しを集める。拾う形: 受け手の名前によらない .open、.goto、.navigate、.visit と、その名前の ['…'] の呼び出しと、
-// 前に . のない同じ名前の呼び出しと、location.assign(、location.replace(、location.href =、window.location = と document.location =。
-// 違反として拾う形: 呼び出しでない参照、分割代入で名前を変えた形({ open: go })、添字が文字列のリテラルでない呼び出し(x[m]()。コメントと文字列の中は拾わない。
-// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数(代入は右辺)が文字列のリテラルで、第 2 引数を持たず、${…} の中に引用符と ? と # と & を持たないときだけ、
+// 呼び出しの括弧の中(開き括弧の位置から、対応する閉じ括弧まで)を、文字列の中身を空白にした字で数えて返す。
+function argsSpan(bare, open) {
+  let d = 0;
+  for (let k = open; k < bare.length; k++) {
+    if (bare[k] === '(') d++;
+    else if (bare[k] === ')' && --d === 0) return [open, k + 1];
+  }
+  return [open, bare.length];
+}
+
+// 画面を開く呼び出しを集める。拾う形: 受け手の名前によらない .open、.goto、.navigate、.visit と、その名前の 1 つの文字列のリテラルの添字([ 'open' ])の呼び出しと、
+// 前に . のない open( と goto( と、location.assign(、location.replace(。
+// 違反として拾う形: 前に . のない open と goto の参照、.open ほかの呼び出しでない参照、分割代入で open、goto、location を受ける形、
+// 添字が 1 つの文字列のリテラルでない呼び出し、history.pushState(、history.replaceState(、location を左辺に持つ代入、.setContent(、.route(、
+// 文字列のリテラルの中に location か goto( か open( を持つ evaluate( と addInitScript(。コメントと、文字列と正規表現のリテラルの中は拾わない。
+// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数が文字列のリテラルだけで(末尾のカンマは許す)、${…} の中に引用符と ? と # と & を持たないときだけ、
 // ${…} を \u0000 に置き換えた字を持つ。それ以外は null。
 function findOpenCalls(text) {
   const s = blankCode(text);
   const bare = blankCode(text, true);
   const lines = text.split('\n');
   const lineOf = (i) => s.slice(0, i).split('\n').length;
+  const lineText = (i) => lines[lineOf(i) - 1].trim();
   const out = [];
   const bad = (i, raw) => out.push({ at: i, line: lineOf(i), url: null, raw });
+  const code = (i) => bare[i] === s[i];
   const N = 'open|goto|navigate|visit';
-  const re = new RegExp(`\\.\\s*(?:${N})\\b|\\[\\s*(['"\`])(?:${N})\\1\\s*\\]|(?<![.\\w$])(?:${N})(?=\\s*\\()|\\blocation\\s*\\.\\s*(?:assign|replace)\\b|\\blocation\\s*\\.\\s*href\\s*=(?![=>])|\\b(?:window|document)\\s*\\.\\s*location\\s*=(?![=>])`, 'g');
+  const re = new RegExp(`\\.\\s*(?:${N})(?![\\w$])|\\[\\s*(['"\`])(?:${N})\\1\\s*\\]|(?<![.\\w$])(?:open|goto)(?![\\w$])|\\blocation\\s*\\.\\s*(?:assign|replace)(?![\\w$])`, 'g');
   let m;
   while ((m = re.exec(s))) {
-    if (bare[m.index] !== s[m.index]) continue;
-    const assign = m[0].endsWith('=');
+    if (!code(m.index)) continue;
     let at = m.index + m[0].length;
     const skip = () => { while (/\s/.test(s[at] ?? '')) at++; };
     skip();
-    if (!assign) {
-      if (s[at] !== '(') { bad(m.index, lines[lineOf(m.index) - 1].trim()); continue; }
-      at++;
-      skip();
-    }
+    if (/^[A-Za-z_$]/.test(m[0]) && /^(open|goto)$/.test(m[0]) && /^\??\s*:(?!:)/.test(s.slice(at))) continue;
+    if (s[at] !== '(') { bad(m.index, lineText(m.index)); continue; }
+    at++;
+    skip();
     const q = s[at];
     let end = -1;
     if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
-    const after = end < 0 ? '' : s.slice(end + 1);
-    const closed = assign ? /^[ \t]*([;\n})]|$)/.test(after) : /^\s*\)/.test(after);
     const lit = end < 0 ? '' : s.slice(at + 1, end);
     const holes = q === '`' ? [...lit.matchAll(/\$\{([^}]*)\}/g)].map((x) => x[1]) : [];
-    if (end < 0 || !closed || holes.some((h) => /['"`?#&]/.test(h))) { bad(m.index, s.slice(at).split('\n')[0].replace(/\)\s*;?\s*$/, '').trim()); continue; }
+    if (end < 0 || !/^\s*,?\s*\)/.test(s.slice(end + 1)) || holes.some((h) => /['"`?#&]/.test(h))) { bad(m.index, s.slice(at).split('\n')[0].replace(/\)\s*;?\s*$/, '').trim()); continue; }
     out.push({ at: m.index, line: lineOf(m.index), url: q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit, raw: lit });
   }
-  for (const x of bare.matchAll(new RegExp(`[{,]\\s*(?:${N})\\s*:|\\[\\s*(?!['"\`\\s])[^\\]\\n]*\\]\\s*\\(`, 'g'))) bad(x.index, lines[lineOf(x.index) - 1].trim());
-  return out.sort((a, b) => a.at - b.at);
+  const always = [
+    /\[([^\]\n]*)\]\s*\(/g,
+    /\bhistory\s*\.\s*(?:pushState|replaceState)\s*\(/g,
+    /\blocation\s*(?:(?:\.\s*[\w$]+|\[[^\]\n]*\])\s*)*=(?![=>])/g,
+    /\[\s*(['"`])location\1\s*\]\s*(?:(?:\.\s*[\w$]+|\[[^\]\n]*\])\s*)*=(?![=>])/g,
+    /\.\s*(?:setContent|route)\s*\(/g,
+  ];
+  for (const [k, r] of always.entries()) {
+    for (const x of s.matchAll(r)) {
+      if (!code(x.index)) continue;
+      if (k === 0 && /^\s*(['"`])[^'"`]*\1\s*$/.test(bare.slice(x.index + 1, x.index + 1 + x[1].length))) continue;
+      bad(x.index, lineText(x.index));
+    }
+  }
+  for (const x of s.matchAll(/\b(?:evaluate|addInitScript)\s*\(/g)) {
+    if (!code(x.index)) continue;
+    const [a, b] = argsSpan(bare, x.index + x[0].length - 1);
+    const inStrings = [...s.slice(a, b)].map((ch, k) => (bare[a + k] === ch ? ' ' : ch)).join('');
+    if (/location|goto\s*\(|open\s*\(/.test(inStrings)) bad(x.index, lineText(x.index));
+  }
+  for (const x of s.matchAll(/\{([^{}]*)\}/g)) {
+    if (!code(x.index) || !/(?<![.\w$])(?:open|goto|location)(?![\w$])/.test(bare.slice(x.index, x.index + x[0].length))) continue;
+    const before = s.slice(0, x.index);
+    const after = s.slice(x.index + x[0].length);
+    if (/\b(?:const|let|var)\s*$/.test(before) || /^\s*=(?![=>])/.test(after) || /^\s*\)\s*=>/.test(after) || /\bfunction\s*[\w$]*\s*\(\s*$/.test(before)) bad(x.index, lineText(x.index));
+  }
+  const seen = new Set();
+  return out.sort((a, b) => a.at - b.at).filter((c) => (seen.has(`${c.at}`) ? false : seen.add(`${c.at}`)));
 }
 
-// ファイルが読む部品のパス(import と export の from、import(、require()を集める。戻り値: { at, line, spec } の配列。spec は、文字列のリテラルでないときは null。
+// ファイルが読む部品のパスを集める。型だけの import と export(import type、export type)は集めない。
+// 戻り値: { at, line, spec } の配列。spec は、文字列のリテラルでないときと、createRequire の呼び出しのときは null。
 function findImports(text) {
   const s = blankCode(text);
   const lineOf = (i) => s.slice(0, i).split('\n').length;
   const out = [];
-  const re = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]*)\1|\bimport\s*(['"])([^'"\n]*)\3|\b(?:import|require)\s*\(\s*(?:(['"])([^'"\n]*)\5\s*\)|(?!['"]))/g;
+  const re = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]*)\1|\bimport\s*(['"])([^'"\n]*)\3|\b(?:import|require)\s*\(\s*(?:(['"])([^'"\n]*)\5\s*,?\s*\)|(?!['"]))|\bcreateRequire\s*\(/g;
   let m;
-  while ((m = re.exec(s))) out.push({ at: m.index, line: lineOf(m.index), spec: m[2] ?? m[4] ?? m[6] ?? null });
+  while ((m = re.exec(s))) {
+    if (/^(?:import|export)\s+type\b/.test(m[0])) continue;
+    out.push({ at: m.index, line: lineOf(m.index), spec: m[0].startsWith('createRequire') ? null : m[2] ?? m[4] ?? m[6] ?? null });
+  }
   return out;
 }
 
@@ -247,9 +304,11 @@ function startUrls(cases, screens) {
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
 // 引数: stage は工程の語。cases は写しの行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts は入れない)。loginUrl は loginUrlFrom の値か null。
-// roots は読むフォルダ(既定は URL_ROOTS)。相対の import の先がこの外なら違反。
-// ID の目印は、ファイルの名前(試し-<ID>、<工程>-<ID>)と、tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しだけとする。
+// roots は読むフォルダ(既定は URL_ROOTS)。
+// ID の目印は、tests/ の直下の <工程>-<ID>.e2e.* と、.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
+// tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しだけとする。
 // ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。ID のない呼び出しは、すべて違反。
+// 読む部品のパスは、相対のパス(roots の中か、e2e のフォルダの直下のファイルで、テストのファイルでないもの)と、パッケージの名前(@ か英字で始まる)だけを許す。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、URL を決められない ID の行)の配列。
 function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROOTS }) {
   const { urls, errors } = startUrls(cases, screens);
@@ -257,15 +316,15 @@ function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROO
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ids = cases.map((c) => c.id);
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
-  const byName = new RegExp(`^(?:試し|${esc(stage)})-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^(?:tests/${esc(stage)}|\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
   const prepFile = new RegExp(`^tests/準備の確かめ-${esc(stage)}\\.e2e\\.[a-z]+$`, 'u');
   const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
-  const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`));
+  const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`)) || (!p.includes('/') && !p.startsWith('..'));
   for (const f of files) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
-    const own = ids.length > 0 ? f.path.split('/').pop().match(byName)?.[1] : undefined;
+    const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
     const marks = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => ({ at: m.index, id: m[2] })) : [];
     for (const c of findOpenCalls(f.text)) {
       const id = own ?? marks.filter((x) => x.at < c.at).pop()?.id;
@@ -276,10 +335,13 @@ function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROO
       out.push(`${f.path}:${c.line}: ${c.raw}(${note})`);
     }
     for (const x of findImports(f.text)) {
-      if (x.spec === null) { out.push(`${f.path}:${x.line}: ${s.slice(x.at).split('\n')[0].trim()}(読む部品のパスが文字列のリテラルでない)`); continue; }
-      if (!x.spec.startsWith('.')) continue;
+      const where = `${f.path}:${x.line}:`;
+      if (x.spec === null) { const raw = s.slice(x.at).split('\n')[0].trim(); out.push(`${where} ${raw}(${raw.startsWith('createRequire') ? 'createRequire で部品を読まない' : '読む部品のパスが文字列のリテラルでない'})`); continue; }
+      if (/^(node:|@[\w.-]+\/|[A-Za-z][\w.-]*(\/|$))/.test(x.spec)) continue;
+      if (!x.spec.startsWith('.')) { out.push(`${where} import ${x.spec}(相対のパスかパッケージの名前でない)`); continue; }
       const to = path.posix.normalize(path.posix.join(path.posix.dirname(f.path), x.spec));
-      if (!inside(to)) out.push(`${f.path}:${x.line}: import ${x.spec}(${roots.join('、')} の外の部品を読まない)`);
+      if (!inside(to)) out.push(`${where} import ${x.spec}(${roots.join('、')} と e2e のフォルダの直下の外の部品を読まない)`);
+      else if (/\.e2e(\.[a-z]+)?$/.test(to)) out.push(`${where} import ${x.spec}(テストのファイルを部品として読まない)`);
     }
   }
   return out;

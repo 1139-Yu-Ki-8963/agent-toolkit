@@ -190,6 +190,9 @@ const CONDITIONS = [
       const row = objs(md).find((x) => x.ID === id);
       const nums = [...String(row?.['期待結果'] ?? '').matchAll(/(?:^|\s)(\d+)\. /g)].map((x) => x[1]);
       for (const x of [...parts(b), ...parts(a)]) if (!nums.includes(x[1])) fail(`${SORT}: ${id}: 確かめる文の「期待結果 ${x[1]}」が、テストケースの期待結果の番号にない`);
+      // 変えた後の文は、その番号の期待結果の文の「」の値をすべて持つ。
+      const itemOf = (n) => String(row?.['期待結果'] ?? '').split(/(?:^|\s)外した項目: /)[0].match(new RegExp(`(?:^|\\s)${n}\\. ([\\s\\S]*?)(?=\\s\\d+\\. |$)`))?.[1] ?? '';
+      for (const x of parts(a)) for (const q of [...itemOf(x[1]).matchAll(/「([^「」]+)」/g)].map((y) => y[1])) if (!x[2].includes(q)) fail(`${SORT}: ${id}: 変えた後の確かめる文「${x[2]}」が、期待結果 ${x[1]} の「${q}」を持たない`);
       lastChange.set(id, { b: parts(b).map((x) => x[2]), a: parts(a).map((x) => x[2]) });
     }
     // ID ごとの最後の変更の、変えた後の文が今のテストのファイルにあり、変える前の文がない(空白の違いは見ない)。
