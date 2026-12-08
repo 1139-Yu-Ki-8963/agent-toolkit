@@ -3,7 +3,7 @@
 // e2e のフォルダの結果のファイル 結果-<工程>-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node write-results-md.mjs <工程>
 // 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
-// 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない、2 は呼び出しの誤りか読むファイルがない。
+// 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない(4 点が外れた保留の行か、提案の行がない保留の行があるときは、結果の md を書かない)、2 は呼び出しの誤りか読むファイルがない。
 import fs from 'node:fs';
 
 const RESULT = '結果(合格、不合格、保留)';
@@ -63,7 +63,7 @@ for (const [n, c] of Object.entries(idx)) if (c < 0) errors.push(`${mdPath}: 列
 if (!t.cols.includes(RESULT) && !t.cols.includes(OLD_RESULT)) errors.push(`${mdPath}: 列「${RESULT}」がない`);
 const pIdx = Object.fromEntries(['ID', '元の文', '直す案', '承認'].map((n) => [n, p.cols.indexOf(n)]));
 for (const [n, c] of Object.entries(pIdx)) if (c < 0) errors.push(`${matchPath}: 表「${PROPOSAL}」に、列「${n}」がない`);
-const sIdx = Object.fromEntries(['ID', '分類', '原因', '根拠'].map((n) => [n, s.cols.indexOf(n)]));
+const sIdx = Object.fromEntries(['ID', '分類', '原因', '根拠', '4 点の点検'].map((n) => [n, s.cols.indexOf(n)]));
 for (const [n, c] of Object.entries(sIdx)) if (c < 0) errors.push(`${sortPath}: 列「${n}」がない`);
 const date = String(reps[ALL2].startedAt ?? '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
 if (!date) errors.push(`${ALL2}: run.startedAt が YYYY-MM-DD で始まらない`);
@@ -89,6 +89,8 @@ const why = p.cols.indexOf('根拠');
 const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']], why: why < 0 ? '' : r[why] ?? '' }));
 // このスキルは、提案を元の md にもほかのファイルにも入れない。承認が「する」の提案は、step 2-3 で中止するので、ここに来たら違反にして書かない。
 for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}: ${matchPath} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す)`);
+// step 7-1 の終わりの条件(check-end-conditions.mjs の仕分け)と同じ heldRows で、4 点が外れた保留の行と、提案の行がない保留(テストケースの修正の提案)の行を確かめ、あれば結果の md を書かない。
+errors.push(...heldRows(s, p, sortPath, matchPath));
 if (errors.length > 0) finish(null);
 // 流さない行は、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
@@ -150,6 +152,29 @@ function fill(id, expected) {
   if (failed) return errors.push(`${id}: ${failed} で落ちたが、同じ回の仕分けの行の分類が「${classes.join('、') || 'なし'}」で、アプリの不具合か保留に分かれていない`) && null;
   return ['合格', actual, proof];
 }
+
+// ── 保留の行の確かめ。check-end-conditions.mjs と write-results-md.mjs に、ここから heldRows までを同じ形で写す。──
+// 引数: t は仕分けの最初の表、p は表「テストケースの修正の提案」(どれも { cols, rows })。sortName と matchName は、違反の行に出す仕分けと突き合わせのファイルの名前。
+// 保留の行は 4 点とも通る(役割か所属を決めていない提案を持つ保留(テストケースの修正の提案)の行だけは、1 点目が外れてもよい)。
+// 保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。列がないときは、その確かめをしない(列の抜けは呼ぶ側が出す)。
+// 戻り値: 違反の行の配列。
+function heldRows(t, p, sortName, matchName) {
+  const ALL_PASSED = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
+  const NO_ROLE = 'テストケースが役割か所属を決めていない';
+  const [idc, cls, four] = ['ID', '分類', '4 点の点検'].map((n) => t.cols.indexOf(n));
+  const [pid, why] = ['ID', '根拠'].map((n) => p.cols.indexOf(n));
+  const out = [];
+  for (const r of t.rows) {
+    const id = idc >= 0 ? r[idc] ?? '' : '';
+    const v = cls >= 0 ? r[cls] ?? '' : '';
+    const held = v === '保留(テストケースの修正の提案)';
+    const role = pid >= 0 && why >= 0 && p.rows.some((x) => x[pid] === id && String(x[why] ?? '').startsWith(NO_ROLE));
+    if (v.startsWith('保留(') && four >= 0 && r[four] !== ALL_PASSED && !(held && /^操作する人 外れた、/.test(r[four] ?? '') && role)) out.push(`${sortName}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
+    if (held && pid >= 0 && !p.rows.some((x) => x[pid] === id)) out.push(`${sortName}: ${id}: 分類が保留(テストケースの修正の提案)で、${matchName} の表「テストケースの修正の提案」にこの ID の行がない`);
+  }
+  return out;
+}
+// ── 保留の行の確かめ、ここまで ──
 
 // 元の md の行の順に、ID と結果の 5 列の行を作る。元の md の結果の 5 列は、空のまま読むだけにする。
 const ids = t.rows.map((r) => r[idx.ID] ?? '');

@@ -5,11 +5,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'prepare-e2e-folder.mjs');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'prepare-e2e-folder.mjs');
+const checker = path.join(here, '..', 'check-e2e-setup.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'prepare-test-'));
 const failures = [];
-const check = (name, ok) => { if (!ok) failures.push(name); };
+const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const HEAD = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 try {
   const app = path.join(tmp, 'app');
   fs.mkdirSync(app);
@@ -17,16 +20,41 @@ try {
   const ex = path.join(app, '.git', 'info', 'exclude');
   fs.mkdirSync(path.dirname(ex), { recursive: true });
   fs.writeFileSync(ex, '# 元の行\ne2e/logs/');
-  let r = run(app);
+  let r = run(app, '結合');
   const text = fs.readFileSync(ex, 'utf8');
   check('1 回目は終了コード 0', r.status === 0);
   check('元の行を残す', text.startsWith('# 元の行\ne2e/logs/\n'));
   check('ない 7 行を足す', /足した行の数: 7/.test(r.stdout) && text.split('\n').filter((l) => l.startsWith('e2e/')).length === 8);
   check('e2e/ を作り、写しのフォルダ e2e/テストケース/ を作らない', fs.existsSync(path.join(app, 'e2e')) && !fs.existsSync(path.join(app, 'e2e', 'テストケース')));
-  r = run(app);
+  const prev = path.join(app, 'e2e', '.e2e', '突き合わせ-結合.前.md');
+  check('突き合わせがないときは、見出しと列の行だけの前の写しを作る', fs.readFileSync(prev, 'utf8') === HEAD && /見出しと列の行だけで作った/.test(r.stdout));
+  r = run(app, '結合');
   check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
+  r = run(app);
+  check('工程がないと終了コード 2', r.status === 2);
   r = run();
   check('引数がないと終了コード 2', r.status === 2);
+
+  // 確かめ方(レビュー 1): 前の写しを step 3-3 で 1 回だけ取ると、skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、関門 6 の proposals で 2 回とも落ちる。
+  // 例 1(注文の一覧と詳細。前の突き合わせの承認は空)と、例 2(図書の貸し出しと返却。人が前の突き合わせに「しない」を書いた行がある)。
+  const cases = [
+    { stage: '結合', md: '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 |\n', before: '| TC-001 | データ: なし。 | データ: 注文が 1 件ある。 | docs/設計.md:3 | |\n', wrong: '| TC-001 | データ: なし。 | データ: 注文が 1 件ある。 | docs/設計.md:3 | する |\n' },
+    { stage: '単体', md: '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 貸し出し(/loans)。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 司書。画面: 返却(/returns)。データ: なし。 |\n', before: '| BK-01 | データ: 本が 1 冊ある。 | データ: 棚にある本が 1 冊ある。 | docs/x.md:1 | しない |\n| BK-02 | だれ: 司書。 | だれ: 分館の司書。 | docs/x.md:2 | |\n', wrong: '| BK-01 | データ: 本が 1 冊ある。 | データ: 棚にある本が 1 冊ある。 | docs/x.md:1 | しない |\n| BK-02 | だれ: 司書。 | だれ: 分館の司書。 | docs/x.md:2 | する |\n' },
+  ];
+  for (const c of cases) {
+    const e2e = path.join(app, 'e2e');
+    const mdPath = path.join(tmp, `元-${c.stage}.md`);
+    fs.writeFileSync(mdPath, `# ${c.stage}のテストケース\n\n${c.md}`);
+    const matchPath = path.join(e2e, `突き合わせ-${c.stage}.md`);
+    fs.writeFileSync(matchPath, `${HEAD}${c.before}`);
+    check(`${c.stage}: 前の写しは、既にある突き合わせを写す`, run(app, c.stage).status === 0 && fs.readFileSync(path.join(e2e, '.e2e', `突き合わせ-${c.stage}.前.md`), 'utf8') === `${HEAD}${c.before}`);
+    const gate = () => spawnSync(process.execPath, [checker, e2e, 'proposals', `突き合わせ-${c.stage}.md`, `.e2e/突き合わせ-${c.stage}.前.md`, mdPath], { encoding: 'utf8' });
+    fs.writeFileSync(matchPath, `${HEAD}${c.wrong}`);
+    const g1 = gate();
+    fs.writeFileSync(matchPath, `${HEAD}${c.wrong}`);
+    const g2 = gate();
+    check(`${c.stage}: skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、関門 6 が 2 回とも落ちる`, g1.status === 1 && g2.status === 1 && /承認が「する」で/.test(g2.stdout), g2.stdout);
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

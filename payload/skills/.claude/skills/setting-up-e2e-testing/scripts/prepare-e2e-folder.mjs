@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-// アプリのリポジトリに e2e/ を作り、git の除外のファイルにない行だけを末尾に足す(step 3-3)。
-// 使い方: node prepare-e2e-folder.mjs <アプリのリポジトリのパス>
+// アプリのリポジトリに e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る(step 3-3)。
+// 使い方: node prepare-e2e-folder.mjs <アプリのリポジトリのパス> <工程>
 // 終了コード: 0 は書けた、2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const LINES = ['e2e/.env.local', 'e2e/node_modules/', 'e2e/results/', 'e2e/logs/', 'e2e/.e2e/', 'e2e/.config/', 'e2e/.npm-cache/', 'e2e/.e2e-db/'];
-const [appPath] = process.argv.slice(2);
+const HEAD = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
+const [appPath, stage] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!appPath) stop('prepare-e2e-folder.mjs <アプリのリポジトリのパス>');
+if (!appPath || !stage) stop('prepare-e2e-folder.mjs <アプリのリポジトリのパス> <工程>');
 const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' });
 if (git.status !== 0) stop(`git の除外のファイルのパスを決められない: ${git.stderr.trim()}`);
 const excludePath = path.resolve(appPath, git.stdout.trim());
 try {
-  fs.mkdirSync(path.join(appPath, 'e2e'), { recursive: true });
+  fs.mkdirSync(path.join(appPath, 'e2e', '.e2e'), { recursive: true });
   fs.mkdirSync(path.dirname(excludePath), { recursive: true });
   const now = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : '';
   const have = new Set(now.split('\n').map((s) => s.trim()));
@@ -23,6 +24,11 @@ try {
   console.log(`git の除外のファイル: ${excludePath}`);
   for (const l of add) console.log(`足した行: ${l}`);
   console.log(`足した行の数: ${add.length}`);
+  // 突き合わせを書く前の写し。phase 8 に戻るやり直しでは、この step を通らないので、写しを取り直さない(関門 6 の proposals が、人の承認と比べる)。
+  const match = path.join(appPath, 'e2e', `突き合わせ-${stage}.md`);
+  const prev = path.join(appPath, 'e2e', '.e2e', `突き合わせ-${stage}.前.md`);
+  if (fs.existsSync(match)) { fs.copyFileSync(match, prev); console.log(`前の突き合わせの写し: ${prev}(写した)`); }
+  else { fs.writeFileSync(prev, HEAD); console.log(`前の突き合わせの写し: ${prev}(見出しと列の行だけで作った)`); }
 } catch (e) {
   stop(`書けない: ${e.message}`);
 }

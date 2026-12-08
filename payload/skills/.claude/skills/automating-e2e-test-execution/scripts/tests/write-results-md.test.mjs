@@ -30,7 +30,7 @@ const rows = [
 const IDS = rows.map((r) => r.split('|')[1].trim());
 const md = (name = RESULT) => `# 結合のテストケース\n\n- テストベース: 設計書.md\n- テスト環境:\n\n${head(name)}\n${rows.join('\n')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n`;
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
-const matchMd = `# 結合の突き合わせ\n\n| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n\n${PROPOSAL}| TC-003 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | |\n`;
+const matchMd = `# 結合の突き合わせ\n\n| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n\n${PROPOSAL}| TC-003 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | |\n| TC-005 | 1. 出る | 1. 上限の文言「x \\| y」が出る | docs/設計/注文.md:30 | |\n`;
 const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|\n';
 const sortMd = `${SORT_HEAD}| TC-002 | results/all-1 | コードの誤り | ボタンの名前の誤り | 操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない | なし | tests/結合-TC-002.e2e.ts:3 | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-1 | アプリの不具合 | 状態が「受付」のまま | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 2/2 | src/orders.ts:40 | なし | 不要 |\n| TC-005 | results/all-1 | 保留(テストケースの修正の提案) | 上限の文言が x \\| y と出る | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 0/2 | なし | なし | 不要 |\n| TC-007 | results/all-1 | アプリの不具合 | 合計が 2,500 円と出る | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 2/2 | src/orders/total.ts:12 | なし | 不要 |\n`;
 // report.json を書く。fails の ID のテストを落ちた形にする。
@@ -116,8 +116,9 @@ try {
   const P4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
   const both = ['TC-002(店員)', 'TC-002(店長)', 'TC-005', 'TC-007'];
   const roleRows = (a, b) => `| TC-002 | results/all-1 | ${a} | 役割 店員: 状態が「受付」のまま | ${P4} | 2/2 | src/orders.ts:40 | なし | 不要 |\n| TC-002 | results/all-1 | ${b} | 役割 店長: 返金の欄が出ない | ${P4} | 0/2 | なし | なし | 不要 |\n`;
-  const roleSetup = (name, a, b) => setup(name, { '仕分け-結合.md': sortMd + roleRows(a, b), 'results/all-1/report.json': reportR(IDS, both), 'results/all-2/report.json': reportR(IDS, both), 'results/single/結合-TC-002/report.json': reportR(['TC-002'], ['TC-002(店員)', 'TC-002(店長)']) });
-  d = roleSetup('round-hold', 'アプリの不具合', '保留(テストケースの修正の提案)');
+  const roleSetup = (name, a, b, match = matchMd) => setup(name, { '仕分け-結合.md': sortMd + roleRows(a, b), '突き合わせ-結合.md': match, 'results/all-1/report.json': reportR(IDS, both), 'results/all-2/report.json': reportR(IDS, both), 'results/single/結合-TC-002/report.json': reportR(['TC-002'], ['TC-002(店員)', 'TC-002(店長)']) });
+  // 保留(テストケースの修正の提案)の行は、step 7-1 の終わりの条件と同じく、提案の表に同じ ID の行を持つ。
+  d = roleSetup('round-hold', 'アプリの不具合', '保留(テストケースの修正の提案)', `${matchMd}| TC-002 | 1. 「取り消す」を押す。 | 1. 店長が「取り消す」を押す。 | docs/設計/注文.md:52 | |\n`);
   r = run(d, '結合');
   const rh = out(d, 2);
   check('同じ回の仕分けの行の 1 つが保留なら、ほかの役割がアプリの不具合でも保留にし、原因を役割ごとに並べる', r.status === 0 && /\| TC-002 \| 保留\(テストケースの修正の提案がある\) \| 落ちた役割: 店員、店長。役割 店員: 状態が「受付」のまま\(src\/orders\.ts:40\)。役割 店長: 返金の欄が出ない \|/.test(rh), `終了コード ${r.status}: ${r.stdout}`);
@@ -184,6 +185,28 @@ try {
   d = setup('nosingle', { 'results/single/結合-TC-003/report.json': null });
   r = run(d, '結合');
   check('1 ファイルずつの流しの report.json がないと終了コード 1', r.status === 1 && /TC-003: results\/single\/結合-TC-003\/report\.json がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+
+  // 指摘あり(レビュー 3 の 5、例 1 の続き: 注文の一覧と詳細): 4 点が外れた保留の行は、step 7-1 の終わりの条件と同じく、終了コード 1 で、結果の md を書かない。
+  d = setup('held-four', { '仕分け-結合.md': sortMd.replace('| TC-005 | results/all-1 | 保留(テストケースの修正の提案) | 上限の文言が x \\| y と出る | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った |', '| TC-005 | results/all-1 | 保留(テストケースの修正の提案) | 上限の文言が x \\| y と出る | 操作する人 通った、事前データと場面 外れた、手順のとおり 見ていない、確かめる文 見ていない |') });
+  r = run(d, '結合');
+  check('4 点が外れた保留の行があると、終了コード 1 で、結果の md を書かない', r.status === 1 && /仕分け-結合\.md: TC-005: 分類が「保留\(テストケースの修正の提案\)」で、4 点の点検が「操作する人 通った、事前データと場面 外れた/.test(r.stdout) && !fs.existsSync(path.join(d, '結果-結合-2.md')), `終了コード ${r.status}: ${r.stdout}`);
+  // 指摘あり(例 2 と構成の違う例: 図書の貸し出しと返却。保留(設計書への質問)の 4 点が「なし」): 4 点を見ていない保留も書かない。
+  d = setup('held-none', { '仕分け-結合.md': `${sortMd}| TC-004 | results/single/結合-TC-004 | 保留(設計書への質問) | 返却の期限が設計書にない | なし | なし | docs/設計/貸し出し.md:30 | なし | 不要 |\n` });
+  r = run(d, '結合');
+  check('4 点の点検が「なし」の保留(設計書への質問)の行があると、終了コード 1 で、結果の md を書かない', r.status === 1 && /仕分け-結合\.md: TC-004: 分類が「保留\(設計書への質問\)」で、4 点の点検が「なし」/.test(r.stdout) && !fs.existsSync(path.join(d, '結果-結合-2.md')), `終了コード ${r.status}: ${r.stdout}`);
+  // 指摘あり(レビュー 3 の 5): 提案の行がない保留(テストケースの修正の提案)の行も、終了コード 1 で、結果の md を書かない。
+  d = setup('held-noproposal', { '突き合わせ-結合.md': matchMd.replace(/\| TC-005 \|[^\n]*\n/, '') });
+  r = run(d, '結合');
+  check('提案の行がない保留(テストケースの修正の提案)の行があると、終了コード 1 で、結果の md を書かない', r.status === 1 && /仕分け-結合\.md: TC-005: 分類が保留\(テストケースの修正の提案\)で、突き合わせ-結合\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r.stdout) && !fs.existsSync(path.join(d, '結果-結合-2.md')), `終了コード ${r.status}: ${r.stdout}`);
+  // heldRows の写しが、同じフォルダの check-end-conditions.mjs と同じかを比べる。
+  const part = (file) => {
+    const s = fs.readFileSync(file, 'utf8').split('\n');
+    const a = s.findIndex((l) => l.startsWith('// ── 保留の行の確かめ。'));
+    const b = s.findIndex((l) => l.startsWith('// ── 保留の行の確かめ、ここまで'));
+    return a < 0 || b < 0 ? null : s.slice(a, b + 1).join('\n');
+  };
+  const ends = part(path.join(path.dirname(script), 'check-end-conditions.mjs'));
+  check('write-results-md.mjs の heldRows が、check-end-conditions.mjs と同じ', ends !== null && part(script) === ends, `check-end-conditions.mjs ${ends?.length} 文字、写し ${part(script)?.length} 文字`);
 
   // 呼び出しの誤り: 引数がない、読むファイルがない、提案の表がない。
   r = run(d);

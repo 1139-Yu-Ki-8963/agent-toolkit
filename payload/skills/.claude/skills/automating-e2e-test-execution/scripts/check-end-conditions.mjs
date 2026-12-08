@@ -20,8 +20,6 @@ const PROPOSAL = 'テストケースの修正の提案';
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 // 判定者を足しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
 const SPLIT = '判定が割れたまま';
-// テストケースの md の前提条件の呼び名が役割か所属を書いていない行の提案の根拠の頭の語。
-const ROLE = 'テストケースが役割か所属を決めていない';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
 let errors = [];
@@ -174,6 +172,29 @@ function singleReports() {
   return dirs.map((d) => `results/single/${d}/report.json`);
 }
 
+// ── 保留の行の確かめ。check-end-conditions.mjs と write-results-md.mjs に、ここから heldRows までを同じ形で写す。──
+// 引数: t は仕分けの最初の表、p は表「テストケースの修正の提案」(どれも { cols, rows })。sortName と matchName は、違反の行に出す仕分けと突き合わせのファイルの名前。
+// 保留の行は 4 点とも通る(役割か所属を決めていない提案を持つ保留(テストケースの修正の提案)の行だけは、1 点目が外れてもよい)。
+// 保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。列がないときは、その確かめをしない(列の抜けは呼ぶ側が出す)。
+// 戻り値: 違反の行の配列。
+function heldRows(t, p, sortName, matchName) {
+  const ALL_PASSED = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
+  const NO_ROLE = 'テストケースが役割か所属を決めていない';
+  const [idc, cls, four] = ['ID', '分類', '4 点の点検'].map((n) => t.cols.indexOf(n));
+  const [pid, why] = ['ID', '根拠'].map((n) => p.cols.indexOf(n));
+  const out = [];
+  for (const r of t.rows) {
+    const id = idc >= 0 ? r[idc] ?? '' : '';
+    const v = cls >= 0 ? r[cls] ?? '' : '';
+    const held = v === '保留(テストケースの修正の提案)';
+    const role = pid >= 0 && why >= 0 && p.rows.some((x) => x[pid] === id && String(x[why] ?? '').startsWith(NO_ROLE));
+    if (v.startsWith('保留(') && four >= 0 && r[four] !== ALL_PASSED && !(held && /^操作する人 外れた、/.test(r[four] ?? '') && role)) out.push(`${sortName}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
+    if (held && pid >= 0 && !p.rows.some((x) => x[pid] === id)) out.push(`${sortName}: ${id}: 分類が保留(テストケースの修正の提案)で、${matchName} の表「テストケースの修正の提案」にこの ID の行がない`);
+  }
+  return out;
+}
+// ── 保留の行の確かめ、ここまで ──
+
 const ALL1 = ['results/all-1/report.json'];
 const ALL2 = ['results/all-2/report.json'];
 const CONDITIONS = [
@@ -204,6 +225,8 @@ const CONDITIONS = [
     for (const x of p.rows) if (pf >= 0 && pt >= 0 && (!(x[pf] ?? '').trim() || !(x[pt] ?? '').trim())) fail(`${MATCH}: 表「${PROPOSAL}」の ${pid >= 0 ? x[pid] : '?'} の行の、元の文か直す案が空`);
     const md = firstTable(MD);
     const lastChange = new Map();
+    // 保留の行の確かめ(step 6-1 の write-results-md.mjs も同じ heldRows で確かめる)。
+    heldRows(t, p, SORT, MATCH).forEach(fail);
     for (const r of t.rows) {
       const id = idc >= 0 ? r[idc] ?? '' : '';
       const v = r[cls] ?? '';
@@ -217,10 +240,6 @@ const CONDITIONS = [
       if (four >= 0 && r[four] !== 'なし' && !FOUR.test(r[four] ?? '')) fail(`${SORT}: ${id}: 4 点の点検が「${r[four]}」`);
       if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[1] <= +m[2] && (+m[2] >= 2 || (held && has(SPLIT))))) fail(`${SORT}: ${id}: 判定が「${r[vote]}」`);
       if (v === 'アプリの不具合' && four >= 0 && vote >= 0 && !(r[four] === PASSED && m && 2 * m[1] > +m[2])) fail(`${SORT}: ${id}: 分類がアプリの不具合で、4 点の点検が「${r[four]}」、判定が「${r[vote]}」`);
-      // 保留の行は 4 点とも通り(役割か所属を決めていない提案を持つ保留(テストケースの修正の提案)の行だけは、1 点目が外れてもよい)、
-      // 保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。
-      if (v.startsWith('保留(') && four >= 0 && r[four] !== PASSED && !(held && /^操作する人 外れた、/.test(r[four] ?? '') && has(ROLE))) fail(`${SORT}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
-      if (held && pid >= 0 && !p.rows.some((x) => x[pid] === id)) fail(`${SORT}: ${id}: 分類が保留(テストケースの修正の提案)で、${MATCH} の表「${PROPOSAL}」にこの ID の行がない`);
       // 判定が同数のまま残った行(はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)は、分類が保留(テストケースの修正の提案)で、根拠が SPLIT で始まる同じ ID の提案の行を持つ。
       if (tie && (!held || !has(SPLIT))) fail(`${SORT}: ${id}: 判定が「${r[vote]}」で同数のまま、分類が「${v}」か、${MATCH} の表「${PROPOSAL}」に、根拠が「${SPLIT}」で始まるこの ID の行がない`);
       // 変える前と後の確かめる文は、両方「なし」か、両方が「期待結果 <番号>: <expect の文>」を「 / 」でつないだ形の違う文で、

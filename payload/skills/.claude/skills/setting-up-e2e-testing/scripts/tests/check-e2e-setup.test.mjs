@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-e2e-setup.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-test-'));
 const failures = [];
-const check = (name, ok) => { if (!ok) failures.push(name); };
+const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
 const run = (...a) => spawnSync(process.execPath, [script, tmp, ...a], { encoding: 'utf8' });
 const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
 const rm = (p) => fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
@@ -17,11 +17,12 @@ const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 
 const ACC = '## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 役割 | 所属 | 使う ID | 確かめ |\n|---|---|---|---|---|---|---|\n';
 const report = (results, startedAt = '2026-12-01T00:00:00.000Z') => JSON.stringify({ run: { status: 'passed', startedAt, summary: {}, errors: [], results: results.map(([titlePath, status]) => ({ selected: true, kind: 'test', titlePath, status })) } });
 // URL の確かめだけを、元の md(e2e のフォルダの外に置く形で、名前は工程を持たない)と手引きと、tests/ ほかのフォルダのファイルを作り直して流す。
-// 工程は、元の md の 1 行目の見出し「# <工程>のテストケース」から読む。
+// 工程は、元の md の 1 行目の見出し「# <工程>のテストケース」から読む。手引きが節「ログインの仕方」を持たないときは、LOGIN を足す。
+const LOGIN = '## ログインの仕方\n\n- ログインの画面の URL: /login\n- ログインのあとの最初の画面の URL: /home\n\n';
 const urls = (md, guide, files, stage = '結合') => {
   for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
   w('元/URL の元.md', `# ${stage}のテストケース\n\n${md}`);
-  w('手引き-URL.md', guide);
+  w('手引き-URL.md', guide.includes('## ログインの仕方') ? guide : LOGIN + guide);
   for (const [p, s] of Object.entries(files)) w(p, s);
   return run('urls', '元/URL の元.md', '手引き-URL.md');
 };
@@ -233,7 +234,7 @@ try {
     'tests/fixtures.ts': "export const f = async ({ app }) => { await app.open('/orders?status=open'); };\n",
     'prep/nav.mts': "export const go = (app, id) => app.open('/orders/' + id);\n",
     'services/pay.js': "\nawait page.goto(`/orders/${id}/pay`);\n",
-    'tests/helpers/nav.ts': "// 結合-TC-001 の部品\nconst title = '結合-TC-001';\nexport const go = () => ui.open('/orders?status=open');\nconst o = app.open;\nawait app['goto']('/x');\n",
+    'tests/helpers/nav.ts': "// 結合-TC-001 の部品\nconst title = '結合-TC-001';\nconst ui = app; export const go = () => ui.open('/orders?status=open');\nconst o = app.open;\nawait app['goto']('/x');\n",
     'tests/準備の確かめ-結合.e2e.ts': "// describe('[準備] 結合-TC-003'\nawait app.open('/orders/5/pay');\n",
   });
   check('urls は別のテストケースの始まりの画面を途中で開くと出す', u.status === 1 && u.stdout.includes('tests/結合-TC-001.e2e.ts:3: /orders/7(TC-001 が開いてよい URL: /orders?status=open)'));
@@ -251,7 +252,7 @@ try {
       "location.href = '/returns';",
       "window.location.assign('/admin');",
       "await page.navigate('/admin');",
-      "await cy.visit('/admin');",
+      "await page.visit('/admin');",
       "await app.open('https://other.example.test/loans/3');",
       "await app.open(`/loans/${a ? '1' : '2'}`);",
       "await app.open(`/loans/${id}?x=1&y=2`);",
@@ -274,12 +275,12 @@ try {
   check('urls は 4 つのフォルダの外の import と、文字列でない import を出す', has('tests/結合-TC-03.e2e.ts:12: import ../tools/x.mjs') && has('tests/結合-TC-03.e2e.ts:13:'));
   check('urls は tests/ の下の node_modules と sessions のファイルも読む', has('tests/node_modules/pkg/index.js:1:') && has('tests/sessions/x.mjs:1:'));
 
-  // urls: 正しい入力は違反にしない(型だけの import、e2e のフォルダの直下の設定、末尾のカンマ、オブジェクトの値の open、正規表現のリテラルの中の字)。
+  // urls: 正しい入力は違反にしない(直下の設定の型だけの import、末尾のカンマ、オブジェクトの値の open、正規表現のリテラルの中の字)。
   const fine = urls(MD1, GUIDE_URL, {
     'tests/fixtures.ts': "import { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Order } from '../prep/data.ts';\nimport fs from 'node:fs';\n",
-    'tests/結合-TC-001.e2e.ts': "import config from '../e2e.config.ts';\nawait app.open(\n  '/orders?status=open',\n);\nawait expect(screen.getByRole('dialog', { open: true })).toBeVisible();\nconst re = /app.open('\\/admin')/;\nconst q = `${config.name}`;\n",
+    'tests/結合-TC-001.e2e.ts': "import type config from '../e2e.config.ts';\nawait app.open(\n  '/orders?status=open',\n);\nawait expect(screen.getByRole('dialog', { open: true })).toBeVisible();\nconst re = /app.open('\\/admin')/;\nconst q = `${config.name}`;\n",
   });
-  check('urls は型だけの import、直下の設定の import、末尾のカンマ、{ open: true }、正規表現のリテラルの中の字を違反にしない', fine.status === 0);
+  check('urls は直下の設定の型だけの import、末尾のカンマ、{ open: true }、正規表現のリテラルの中の字を違反にしない', fine.status === 0, fine.stdout);
 
   // urls: 雛形のとおりに作った e2e のフォルダは、関門 11 を通る。例 1(注文の一覧と詳細。DB のサービスとアカウントを作る確かめ)。
   const PREP_DATA = "import { randomBytes } from 'node:crypto';\nexport type Conn = { url: string };\nexport type Order = { id: string };\nexport function newTestId(slug: string): string {\n  return `${slug}-${randomBytes(3).toString('hex')}`;\n}\nexport async function createOrder(conn: Conn, id: string): Promise<Order> { return { id }; }\nexport async function readOrder(conn: Conn, id: string) { return null; }\nexport async function removeOrder(conn: Conn, id: string): Promise<Record<string, number>> { return {}; }\nexport async function listTables(conn: Conn): Promise<string[]> { return []; }\nexport async function countRows(conn: Conn, tables: string[]): Promise<Record<string, number>> { return {}; }\nexport async function removeLoginRows(conn: Conn): Promise<Record<string, number>> { return {}; }\n";
@@ -315,7 +316,7 @@ try {
       "const t = `${await app.open('/admin')}`;",
       "const r = /'/; await app.open('/admin2');",
       "await app['go' + 'to']('/admin');",
-      "const f = goto;",
+      "const f = page.goto;",
       "history.pushState({}, '', '/admin');",
       "location.pathname = '/admin';",
       "window['location'] = '/admin';",
@@ -341,6 +342,70 @@ try {
   const h2 = (x) => p2.stdout.includes(x);
   check('urls は tests/ の直下でないテストの名前のファイルを、共有の部品として出す', p2.status === 1 && h2('prep/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && h2('tests/sub/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && !h2('tests/単体-BK-03.e2e.ts:1:'));
   check('urls はテストのファイルの import と、絶対のパスと # と file: の import と、createRequire を出す', [1, 2, 3, 5, 6].every((n) => h2(`tests/helpers/run.ts:${n}:`)) && h2('(テストのファイルを部品として読まない)'));
+  // 確かめ方(レビュー 2 の 1): e2e のフォルダの直下のファイルと、node: と e2e と @e2e-dev/web のほかのパッケージを読むテストを、違反にする。
+  // 例 1(注文の一覧と詳細): 直下の nav.ts で別の画面を開く。例 2(図書の貸し出しと返却): 直下の設定を型でなく読み、ほかのパッケージを読む。
+  w('nav.ts', "export const go = (app) => app.open('/admin');\n");
+  const r1 = urls(MD1, GUIDE_URL, { 'tests/結合-TC-001.e2e.ts': "import { go } from '../nav.ts';\nawait app.open('/orders?status=open');\nawait go(app);\n" });
+  check('urls は直下の nav.ts を読むテストを出す', r1.status === 1 && r1.stdout.includes('tests/結合-TC-001.e2e.ts:1: import ../nav.ts(e2e のフォルダの直下は、e2e.config.ts の型だけを import type で読む)'), r1.stdout);
+  rm('nav.ts');
+  const r2 = urls(MD3, '## 画面の一覧とたどり方\n', {
+    'tests/単体-BK-03.e2e.ts': "import config from '../e2e.config.ts';\nimport { go } from 'nav-helper';\nimport { x } from '@scope/nav';\nimport fs from 'node:fs';\nimport { expect } from 'e2e';\nimport { web } from '@e2e-dev/web/engine';\n",
+  }, '単体');
+  check('urls は直下の設定を型でなく読む import と、ほかのパッケージの import を出し、node: と e2e と @e2e-dev/web を出さない', r2.status === 1 && [1, 2, 3].every((n) => r2.stdout.includes(`tests/単体-BK-03.e2e.ts:${n}:`)) && ![4, 5, 6].some((n) => r2.stdout.includes(`tests/単体-BK-03.e2e.ts:${n}:`)), r2.stdout);
+  // 確かめ方(レビュー 2 の 2): auth.setup の最初に途中の画面を開く形を違反にし、ログインの画面は手引きから取る。
+  // 例 1(注文の一覧と詳細): auth.setup が決済の画面を最初に開き、テストが clearState のあとにその画面を開く。例 2(図書の貸し出しと返却): 手引きのログインの画面が /signin。
+  const a1 = urls(MD1, GUIDE_URL, {
+    'tests/auth.setup.e2e.ts': "await app.open('/orders/5/pay');\nawait app.open('/login');\nawait app.open('/home');\n",
+    'tests/結合-TC-001.e2e.ts': "await app.open('/orders?status=open');\nawait clearState();\nawait app.open('/orders/5/pay');\n",
+  });
+  check('urls は auth.setup が最初に開く途中の画面を出し、clearState のあとにその画面を開くテストも出す', a1.status === 1 && a1.stdout.includes('tests/auth.setup.e2e.ts:1: /orders/5/pay(auth.setup が開いてよい URL: /login、/home)') && a1.stdout.includes('tests/結合-TC-001.e2e.ts:3: /orders/5/pay') && !a1.stdout.includes('auth.setup.e2e.ts:2:') && !a1.stdout.includes('auth.setup.e2e.ts:3:'), a1.stdout);
+  const LIB_LOGIN = '## ログインの仕方\n\n- ログインの画面の URL: `/signin`\n- ログインのあとの最初の画面の URL: /books\n';
+  const a2 = urls(MD3, LIB_LOGIN, {
+    'tests/auth.setup.e2e.ts': "await page.goto('/signin');\nawait page.goto('/loans');\nawait page.goto('/books');\n",
+    'tests/単体-BK-03.e2e.ts': "await app.open('https://lib.example.test/returns?shelf=a');\nawait credentials.user('librarian');\nawait app.open('/signin');\n",
+  }, '単体');
+  check('urls は手引きのログインの画面(/signin)を、auth.setup とテストの入り直しに許し、auth.setup が開く途中の画面を出す', a2.status === 1 && a2.stdout.includes('tests/auth.setup.e2e.ts:2: /loans(auth.setup が開いてよい URL: /signin、/books)') && !/単体-BK-03/.test(a2.stdout), a2.stdout);
+  const a3 = urls(MD1, '## ログインの仕方\n\n- ログインの画面: ログイン画面\n', { 'tests/結合-TC-001.e2e.ts': "await app.open('/orders?status=open');\n" });
+  check('urls は手引きの節「ログインの仕方」の URL の行の抜けを出す', a3.status === 1 && a3.stdout.includes('行「- ログインの画面の URL: 」がない') && a3.stdout.includes('行「- ログインのあとの最初の画面の URL: 」がない'), a3.stdout);
+  // 確かめ方(レビュー 2 の 3): データの項目の名前の open と location、URL を開かない部品の関数、環境変数の頭を付けた URL は、違反にしない。
+  // 例 1(注文の一覧と詳細): テストのファイルに 5 つの書き方。例 2(図書の貸し出しと返却): prep/ のファイルの DB を開く部品と、試しのファイルの、受付の場所の変数。
+  const n1 = urls(MD1, GUIDE_URL, {
+    'tests/結合-TC-001.e2e.ts': [
+      "import fs from 'node:fs/promises';",
+      "const isClosed = !order.open;",
+      "const { open: isOpen } = order;",
+      "const location = '受付';",
+      "await services.account.open(order.id);",
+      "const h = await fs.open(path, 'r');",
+      "await app.open(process.env.E2E_BASE_URL + '/orders?status=open');",
+      "await app.open(`${process.env.E2E_BASE_URL}/orders?status=open`);",
+    ].join('\n') + '\n',
+  });
+  check('urls は order.open、{ open: isOpen }、const location、services.account.open、fs.open、環境変数の頭を付けた URL を違反にしない', n1.status === 0, n1.stdout);
+  const n2 = urls(MD3, '## 画面の一覧とたどり方\n', {
+    'prep/db.ts': "export async function open(o: { filename: string }) { return o; }\n",
+    'prep/data.ts': "import { open } from './db.ts';\nexport async function readBook(id: string) { const db = await open({ filename: '.e2e-db/test.db' }); return db; }\n",
+    '.e2e/try-files/試し-BK-03.e2e.ts': "let location = '返却の窓口';\nlocation = '貸し出しの窓口';\nconst shelf = book.location.replace('棚', '');\nawait app.open(`${process.env.E2E_BASE_URL}/returns?shelf=a`);\n",
+  }, '単体');
+  check('urls はファイルの DB を開く部品の open({...}) と、本の場所の location と、ローカルの変数の location を違反にしない', n2.status === 0, n2.stdout);
+  const n3 = urls(MD1, GUIDE_URL, { 'tests/結合-TC-001.e2e.ts': "await app.open(process.env.E2E_BASE_URL + '/admin');\nconst ui = page; await ui.goto('/admin');\nawait (await context.newPage()).goto('/admin');\n" });
+  check('urls は環境変数の頭を外したパスで照らし、画面の受け手を別の名前で受けた呼び出しと、呼び出しの結果を受け手にする呼び出しを出す', n3.status === 1 && n3.stdout.includes('tests/結合-TC-001.e2e.ts:1: /admin') && n3.stdout.includes('tests/結合-TC-001.e2e.ts:2: /admin') && n3.stdout.includes('tests/結合-TC-001.e2e.ts:3: /admin'), n3.stdout);
+  // 受け手の名前をリテラルでない値で宣言し直した形は、画面の受け手のままとする。例 1(注文の一覧と詳細): 新しいページを page で受ける。例 2(図書の貸し出しと返却): 起動した画面を app で受ける。
+  const s1 = urls(MD1, GUIDE_URL, { 'tests/結合-TC-001.e2e.ts': "const page = await context.newPage();\nawait page.goto('/admin');\n" });
+  check('urls は const page = await context.newPage() のあとの page.goto を出す', s1.status === 1 && s1.stdout.includes('tests/結合-TC-001.e2e.ts:2: /admin'), s1.stdout);
+  const s2 = urls(MD3, '## 画面の一覧とたどり方\n', { 'tests/単体-BK-03.e2e.ts': "const app = await start();\nawait app.open('/admin');\n" }, '単体');
+  check('urls は const app = await start() のあとの app.open を出す', s2.status === 1 && s2.stdout.includes('tests/単体-BK-03.e2e.ts:2: /admin'), s2.stdout);
+  // 確かめ方(レビュー 8 の 1): 同じ行の違反は 1 回だけ出す。例 1 は open の分割代入と呼び出し、例 2 は goto の名前を変えた分割代入と location の分割代入。
+  const d1 = urls(MD1, GUIDE_URL, { 'tests/結合-TC-001.e2e.ts': "const { open } = app; open('/x');\nconst { goto: g, location } = page; await g('/y');\n" });
+  const count = (out, key) => out.split('\n').filter((l) => l.startsWith(key)).length;
+  check('urls は const { open } = app; open(...) の違反を 1 行に 1 回だけ出す', d1.status === 1 && count(d1.stdout, 'tests/結合-TC-001.e2e.ts:1:') === 1 && count(d1.stdout, 'tests/結合-TC-001.e2e.ts:2:') === 1, d1.stdout);
+  // 確かめ方(レビュー 8 の 2): 準備の確かめのファイルで、describe の群を閉じたあとの最上段の呼び出しは、どの ID のものでもない。
+  // 例 1(注文の一覧と詳細): 群のあとの呼び出し。例 2(図書の貸し出しと返却): 2 つの群の間の呼び出し。
+  const g1 = urls(MD1, GUIDE_URL, { 'tests/準備の確かめ-結合.e2e.ts': "describe('[準備] 結合-TC-001', () => {\n  test('a', async () => { await app.open('/orders?status=open'); });\n});\nawait app.open('/orders?status=open');\n" });
+  check('urls は群を閉じたあとの最上段の呼び出しを、ID を持たない呼び出しとして出す', g1.status === 1 && g1.stdout.includes('tests/準備の確かめ-結合.e2e.ts:4: /orders?status=open(テストケースの ID を持たない') && !g1.stdout.includes('準備の確かめ-結合.e2e.ts:2:'), g1.stdout);
+  const g2 = urls(MD3, '## 画面の一覧とたどり方\n', { 'tests/準備の確かめ-単体.e2e.ts': "describe('[準備] 単体-BK-03', () => {\n  test('a', async () => { await app.open('/returns?shelf=a'); });\n});\nawait app.open('/returns?shelf=a');\ndescribe('[準備] 単体-BK-02', () => {\n  test('b', async ({ services }) => { await services.seed.countRows(); });\n});\n" }, '単体');
+  check('urls は 2 つの群の間の呼び出しを、前の群の ID のものとしない', g2.status === 1 && g2.stdout.includes('tests/準備の確かめ-単体.e2e.ts:4: /returns?shelf=a(テストケースの ID を持たない') && !g2.stdout.includes('準備の確かめ-単体.e2e.ts:2:'), g2.stdout);
+
   for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
   w('元/テストケース-結合.md', MD1);
 
@@ -349,16 +414,52 @@ try {
   check('urls は 1 行目が「# <工程>のテストケース」でない md を 2 にする', nh.status === 2 && /1 行目が「# <工程>のテストケース」でない/.test(nh.stdout));
 
   // counts: 例 1 は表の一覧と前と後が同じで、流しの中の時刻。例 2 は数の違う表と、一覧の抜けと、一覧にない表と、整数でない件数と、別の流しの時刻。
+  // counts の手引きと、listTables の問い合わせの文を持つ prep/data.ts。例 1(注文の一覧と詳細。サーバーの DB で、流しのあとに DB がない)。
   const T0 = '2026-12-01T00:00:00.000Z';
+  const Q1 = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'";
+  const CG1 = `## データの作り方\n\n| データの種類 | 数える手段 |\n|---|---|\n| 注文 | DB の手段 |\n\n- 表の一覧を取る問い合わせ: \`${Q1}\`\n- DB のファイル: なし\n- 数える前に消す行: sessions: ユーザー名の頭が e2e- の行\n- 数える前に消す行: login_logs: ユーザー名の頭が e2e- の行\n\n### 要るデータ\n`;
+  w('手引き-数.md', CG1);
+  w('prep/data.ts', `export const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
+  const C1 = { startedAt: '2026-12-01T00:00:01.000Z', tables: ['orders', 'order_items', 'jobs', 'sessions', 'login_logs'], listQuery: Q1, before: { orders: 3, order_items: 5, jobs: 0, sessions: 0, login_logs: 0 }, after: { orders: 3, order_items: 5, jobs: 0, sessions: 0, login_logs: 0 }, removed: { sessions: 4, login_logs: 4 } };
   w('results/try/report.json', report([], T0));
-  w('results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', tables: ['orders', 'order_items', 'jobs'], before: { orders: 3, order_items: 5, jobs: 0 }, after: { orders: 3, order_items: 5, jobs: 0 } }));
-  check('counts は流しの中の時刻で、表の一覧と前と後が同じなら合格', run('counts', 'results/try/counts.json', 'results/try/report.json').status === 0);
-  w('results/try/counts.json', JSON.stringify({ startedAt: '2026-11-30T00:00:00.000Z', tables: ['loans', 'books', 'stock_holds', 'notes'], before: { loans: 1, books: 4, notes: -1 }, after: { loans: 3, books: 4, audit_logs: 2, notes: -1 } }));
-  const cn = run('counts', 'results/try/counts.json', 'results/try/report.json');
-  check('counts は数の違う表と、数えていない表と、一覧にない表と、整数でない件数と、流しの外の時刻を出す', cn.status === 1 && /loans: 前 1、後 3/.test(cn.stdout) && /stock_holds: 表の一覧にあり、before にない/.test(cn.stdout) && /audit_logs: before か after にあり、表の一覧にない/.test(cn.stdout) && /notes: before の件数「-1」が 0 以上の整数でない/.test(cn.stdout) && /startedAt「2026-11-30T00:00:00.000Z」が/.test(cn.stdout));
+  w('results/try/counts.json', JSON.stringify(C1));
+  const c1 = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数.md');
+  check('counts は流しの中の時刻で、表の一覧と前と後が同じで、問い合わせの文と消した行が手引きに合えば合格', c1.status === 0, c1.stdout);
+  w('results/try/counts.json', JSON.stringify({ ...C1, startedAt: '2026-11-30T00:00:00.000Z', tables: ['loans', 'books', 'stock_holds', 'notes', 'sessions', 'login_logs'], before: { loans: 1, books: 4, notes: -1, sessions: 0, login_logs: 0 }, after: { loans: 3, books: 4, audit_logs: 2, notes: -1, sessions: 0, login_logs: 0 } }));
+  const cn = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数.md');
+  check('counts は数の違う表と、数えていない表と、一覧にない表と、整数でない件数と、流しの外の時刻を出す', cn.status === 1 && /loans: 前 1、後 3/.test(cn.stdout) && /stock_holds: 表の一覧にあり、before にない/.test(cn.stdout) && /audit_logs: before か after にあり、表の一覧にない/.test(cn.stdout) && /notes: before の件数「-1」が 0 以上の整数でない/.test(cn.stdout) && /startedAt「2026-11-30T00:00:00.000Z」が/.test(cn.stdout), cn.stdout);
   w('results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', before: { orders: 3 }, after: { orders: 3 } }));
-  check('counts は表の一覧がないと 1', run('counts', 'results/try/counts.json', 'results/try/report.json').status === 1);
-  check('counts は counts.json がないときも 1', run('counts', 'results/try/none.json', 'results/try/report.json').status === 1);
+  check('counts は表の一覧がないと 1', run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数.md').status === 1);
+  check('counts は counts.json がないときも 1', run('counts', 'results/try/none.json', 'results/try/report.json', '手引き-数.md').status === 1);
+  check('counts は手引きの引数がないと 2', run('counts', 'results/try/counts.json', 'results/try/report.json').status === 2);
+  // 確かめ方(レビュー 3): 表 1 つだけを手で書いた counts.json を違反にする。例 1 は、サーバーの DB で、問い合わせの文と消した行の記録がない。
+  w('results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', tables: ['orders'], before: { orders: 3 }, after: { orders: 3 } }));
+  const ch1 = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数.md');
+  check('counts は表 1 つだけを手で書いた counts.json(サーバーの DB)を、問い合わせの文と消した行がないとして出す', ch1.status === 1 && /listQuery「」が、手引きの「表の一覧を取る問い合わせ」と違う/.test(ch1.stdout) && /removed\(removeLoginRows が表ごとに消した行の数\)がない/.test(ch1.stdout) && /sessions: 手引きの「数える前に消す行」の表が/.test(ch1.stdout), ch1.stdout);
+  // 例 2(図書の貸し出しと返却。ファイルの DB): 関門が DB のファイルから表の一覧を読み、表 1 つだけの counts.json を出す。
+  rm('prep');
+  const { DatabaseSync } = await import('node:sqlite');
+  fs.mkdirSync(path.join(tmp, '.e2e-db'), { recursive: true });
+  const db = new DatabaseSync(path.join(tmp, '.e2e-db', 'test.db'));
+  db.exec('CREATE TABLE books (id TEXT); CREATE TABLE loans (id TEXT); CREATE TABLE tokens (id TEXT);');
+  db.close();
+  const Q2 = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'";
+  w('手引き-数-図書.md', `## データの作り方\n\n- 表の一覧を取る問い合わせ: ${Q2}\n- DB のファイル: .e2e-db/test.db\n- 数える前に消す行: tokens: テスト用アカウントの ID の行\n`);
+  w('prep/data.ts', `export const LIST_TABLES_QUERY = \`${Q2}\`;\n`);
+  const C2 = { startedAt: '2026-12-01T00:00:01.000Z', tables: ['books', 'loans', 'tokens'], listQuery: Q2, before: { books: 2, loans: 0, tokens: 0 }, after: { books: 2, loans: 0, tokens: 0 }, removed: { tokens: 2 } };
+  w('results/try/counts.json', JSON.stringify(C2));
+  const c2 = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数-図書.md');
+  check('counts はファイルの DB の表の一覧と同じ tables を合格にする', c2.status === 0, c2.stdout);
+  w('results/try/counts.json', JSON.stringify({ ...C2, tables: ['books'], before: { books: 2 }, after: { books: 2 }, removed: { tokens: 2, loans: 1 } }));
+  const ch2 = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数-図書.md');
+  check('counts は表 1 つだけを手で書いた counts.json(ファイルの DB)と、手引きにない表の removed を出す', ch2.status === 1 && /loans: DB のファイルにあり、/.test(ch2.stdout) && /tokens: DB のファイルにあり、/.test(ch2.stdout) && /loans: results\/try\/counts\.json の removed にあり、手引きの「数える前に消す行」にない/.test(ch2.stdout), ch2.stdout);
+  // 手引きの行の抜けと、表の名前を書き並べた問い合わせと、コードにない問い合わせの文。例 3(在庫の引き当て)。
+  rm('prep');
+  w('手引き-数-抜け.md', "## データの作り方\n\n- 表の一覧を取る問い合わせ: SELECT 'stocks' AS name UNION SELECT 'holds'\n");
+  w('results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', tables: ['stocks', 'holds'], listQuery: "SELECT 'stocks' AS name UNION SELECT 'holds'", before: { stocks: 1, holds: 0 }, after: { stocks: 1, holds: 0 }, removed: {} }));
+  const ch3 = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数-抜け.md');
+  check('counts は手引きの行の抜けと、表の名前を書き並べた問い合わせと、コードにない問い合わせの文を出す', ch3.status === 1 && /行「- DB のファイル: 」がない/.test(ch3.stdout) && /行「- 数える前に消す行: 」がない/.test(ch3.stdout) && /stocks: 手引きの「表の一覧を取る問い合わせ」が、表の名前を書き並べている/.test(ch3.stdout) && /prep\/ と services\/ のコードの中にない/.test(ch3.stdout), ch3.stdout);
+  rm('.e2e-db');
 
   // 書く先と関門.md の関門 5 と 6 の正規表現を、表の字のまま流す。
   w('テストデータの計画-結合.md', '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | なし | なし | なし | なし |\n| TC-002 | 注文が 1 件 | 注文の明細、注文の順に消す | なし | oneOrder |\n');

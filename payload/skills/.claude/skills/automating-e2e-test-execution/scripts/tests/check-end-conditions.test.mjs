@@ -23,7 +23,7 @@ const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: �
 const SECRET = 'secret-value-123';
 const IDS = ['TC-001', 'TC-002'];
 const PASS4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
-const AFTER = "await expect(screen.getByRole('row', { name: '注文の行' })).toContainText('受付')";
+const AFTER = "await expect(screen.getByRole('row', { name: '注文の行' })).toHaveText('受付')";
 const BEFORE = "await expect(screen.getByText('受付')).toBeVisible()";
 
 // report.json を書く。status を渡すと、1 件目のテストとその流しを落ちた形にする。
@@ -48,7 +48,7 @@ function makeOk(dir) {
   w(dir, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'コードの誤り', '部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-001.e2e.ts:2', 'tests/結合-TC-001.e2e.ts', 'はい', `期待結果 1: ${BEFORE}`, `期待結果 1: ${AFTER}`]));
   w(dir, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}`);
   w(dir, '.env.local', `E2E_USER_ADMIN_PASSWORD=${SECRET}\n`);
-  w(dir, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | /orders | メニューの「注文」 |\n');
+  w(dir, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | /orders | メニューの「注文」 |\n\n## ログインの仕方\n\n- ログインの画面の URL: /login\n- ログインのあとの最初の画面の URL: /orders\n');
 }
 const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '試しのファイル'];
 
