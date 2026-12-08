@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まり、テストケースの表の 15 列と、列「前提条件」「つながる前の行」「準備」の書き方の決まりに合うかを確かめる。テストケースの ID は欠番を持ってよく、「TC-<番号>〜TC-<番号>」の範囲が欠番をまたがないかを確かめる。
+// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まり、テストケースの表の 15 列と、列「前提条件」「つながる前の行」「準備」の書き方の決まりに合うかを確かめる。テストケースの ID は欠番を持ってよく、「TC-<番号>〜TC-<番号>」の範囲が欠番をまたがないかを確かめる。ブラックボックスの md が、作業用の矛-番号を持たないかを確かめる。
 // 使い方: node check-stage-boundary.js <テストケースの md のパス>
 // md の名前は テストケース-<工程>.md か テストケース-<工程>-<番号>.md(ブラックボックス)、
 // テストケース-<工程>-経験ベース.md か テストケース-<工程>-経験ベース-<番号>.md(経験ベース)。
@@ -130,6 +130,9 @@ for (const span of new Set(text.match(/TC-\d+〜TC-\d+/g) || [])) {
   for (let k = +a; k <= Math.min(+b, +a + 9999) && miss.length < 5; k++) { const id = 'TC-' + String(k).padStart(a.length, '0'); if (!have.has(id)) miss.push(id); }
   if (miss.length) where('範囲「' + span + '」', 'テストケースの表にない ' + miss.join('、') + ' をまたぐ(欠番をまたぐ範囲は、欠番の前と後に分けて書く)');
 }
+// ブラックボックスの md: 作業用の矛-番号を持たない(SKILL.md の step 6-4 が、すべての節とテストケースの表の矛-番号を、指摘-番号に書き換えるため)。節「仕様のトレーサビリティ」の列「原文」は、テストベースの文の写しなので見ない
+const traceAt = lines.findIndex(l => l.trim() === '## 仕様のトレーサビリティ'), traceEnd = traceAt < 0 ? -1 : lines.findIndex((l, k) => k > traceAt && /^## /.test(l));
+if (!experience) lines.forEach((l, k) => { const s = traceAt >= 0 && k > traceAt && (traceEnd < 0 || k < traceEnd) && /^\|/.test(l) ? cells(l).filter((_, j) => j !== 1).join(' | ') : l; for (const x of new Set(s.match(/矛-\d+/g) || [])) where((k + 1) + ' 行', '作業用の番号「' + x + '」が残っている(md に書く矛盾の番号は、step 6-4 で指摘-番号に書き換える)'); });
 
 if (problems.length) {
   for (const p of problems) process.stdout.write('違反: ' + p + '\n');

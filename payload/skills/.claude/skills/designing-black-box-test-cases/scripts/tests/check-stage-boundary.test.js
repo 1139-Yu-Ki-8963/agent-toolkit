@@ -219,4 +219,16 @@ test('先頭に欠番を持ち、仮-番号にも欠番を持つ結合の md は
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
 
+test('結合の md で、指摘-番号に書き換えていない作業用の矛-番号を、違反とする', () => {
+  const t = setCell(sample('結合'), 'TC-004', 9, '1. 確認メールが届く。 外した項目: 確認メールの件名(設計書の矛盾。矛-1)');
+  const r = run(write('テストケース-結合-12.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('作業用の番号「矛-1」が残っている'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, r.stdout);
+  assert.strictEqual(run(write('テストケース-結合-13.md', t.replace('矛-1', '指摘-1'))).status, 0);
+  const quoted = sample('結合').replace(/(\n## 仕様のトレーサビリティ\n\n[^\n]*\n[^\n]*\n\| [^|]*\| )/, '$1矛-2 を引く原文 ');
+  assert.ok(quoted !== sample('結合') && quoted.includes('矛-2'));
+  assert.strictEqual(run(write('テストケース-結合-14.md', quoted)).status, 0, '列「原文」の矛-番号は、テストベースの文の写しなので違反にしない');
+});
+
 console.log(n + ' 件が成功');
