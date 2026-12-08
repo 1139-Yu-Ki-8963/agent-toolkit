@@ -74,6 +74,9 @@ const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? [])
 const idOf = (f) => (typeof f === 'string' && f.startsWith(`tests/${stage}-`) && f.endsWith('.e2e.ts') ? f.slice(`tests/${stage}-`.length, -'.e2e.ts'.length) : null);
 const LEFT = /^(コードの誤り|準備の不足|時々落ちる)$/;
 const SORTED = /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/;
+// 仕分けの列「4 点の点検」の値の形と、4 点とも通った値。
+const FOUR = /^操作する人 (通った|外れた|見ていない)、事前データと場面 (通った|外れた|見ていない)、手順のとおり (通った|外れた|見ていない)、確かめる文 (通った|外れた|見ていない)$/;
+const PASSED = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
 // 仕分けの最初の表の、ID ごとの最後の行の分類を返す。仕分けを読めないときは空を返す(仕分けの条件が 2 を出す)。
 function lastClass() {
   let t;
@@ -141,13 +144,20 @@ const CONDITIONS = [
   // ID ごとの最後の行が、コードの誤り、準備の不足、時々落ちるのまま、全行の流しか 1 ファイルずつの流しで落ちていない。
   ['仕分け', () => {
     const t = firstTable(SORT);
-    for (const c of ['ID', '落ちた流し', '原因', '直したファイル']) col(t, c);
+    for (const c of ['ID', '落ちた流し', '原因', '根拠', '直したファイル']) col(t, c);
     const cls = col(t, '分類');
     const done = col(t, '直したか');
+    const four = col(t, '4 点の点検');
+    const vote = col(t, '判定(はいの数/人数)');
     for (const r of t.rows) {
       const v = r[cls] ?? '';
       if (cls >= 0 && !LEFT.test(v) && !SORTED.test(v)) fail(`${SORT}: ${r[0]}: 分類が「${v}」`);
       else if (cls >= 0 && done >= 0 && r[done] !== (LEFT.test(v) ? 'はい' : '不要')) fail(`${SORT}: ${r[0]}: 分類が「${v}」で、直したかが「${r[done]}」`);
+      // 4 点の点検は決まった形か「なし」、判定は「<はいの数>/<人数>」(人数は 2 以上)か「なし」で、アプリの不具合の行は 4 点とも通り、はいが多数。
+      const m = String(r[vote] ?? '').match(/^(\d+)\/(\d+)$/);
+      if (four >= 0 && r[four] !== 'なし' && !FOUR.test(r[four] ?? '')) fail(`${SORT}: ${r[0]}: 4 点の点検が「${r[four]}」`);
+      if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[2] >= 2 && +m[1] <= +m[2])) fail(`${SORT}: ${r[0]}: 判定が「${r[vote]}」`);
+      if (v === 'アプリの不具合' && four >= 0 && vote >= 0 && !(r[four] === PASSED && m && 2 * m[1] > +m[2])) fail(`${SORT}: ${r[0]}: 分類がアプリの不具合で、4 点の点検が「${r[four]}」、判定が「${r[vote]}」`);
     }
     const failing = new Map();
     let reps = [...ALL1, ...ALL2];

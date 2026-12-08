@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+// render-results-html.mjs が書いたテスト結果のレポートの HTML を確かめる(step 7-3)。
+// 1. 件数が md と同じか(結果を書き戻した md の行と結果の値ごとの数、仕分けの行、提案の行、記録の最後の節の行、目次の件数、画面のカードと表の行)
+// 2. リンクの先が、すべてあるか(# のリンクはページの中の id、ほかのリンクは HTML のフォルダから見たファイル)
+// 3. 幅 375px と 1280px で、8 つの画面(375px では目次を開いた形も)が、ページの幅が画面の幅を超えず、横に動く枠の外の要素がはみ出さず、
+//    高さが 20,000px を超えないか(Playwright で測る。designing-black-box-test-cases の check-html.js と同じ測り方)
+// 使い方: <e2e のフォルダ> をカレントのフォルダにして node check-results-html.mjs <工程> <レポートの HTML のパス>
+// Playwright がないときは、3 を飛ばし、「幅の確かめを飛ばした: Playwright がない」の行を出して、1 と 2 の結果で終える。
+// 終了コード: 0 は問題なし、1 は問題あり(1 行 1 件)、2 は呼び出しの誤りか読めない、5 はブラウザを起動できない、6 は時間切れかブラウザが落ちた。
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+
+const WIDTHS = [375, 1280];
+const MAX_HEIGHT = 20000;
+const STEP_MS = +process.env.CHECK_RESULTS_HTML_STEP_MS || 60000;
+const PW_MS = STEP_MS + 5000;
+const VIEWS = ['now', 'cases', 'fail', 'hold', 'prop', 'back', 'sort', 'log'];
+const RESULT = '結果(合格、不合格、保留)';
+const stop = (m, code = 2) => { console.log(`${code === 2 ? '呼び出しの誤り' : '失敗'}: ${m}`); process.exit(code); };
+const [stage, htmlPath, ...extra] = process.argv.slice(2);
+if (!stage || !htmlPath || extra.length > 0) stop('check-results-html.mjs <工程> <レポートの HTML のパス>');
+const no = path.basename(htmlPath).match(/-(\d+)\.html$/)?.[1];
+if (!no || path.basename(htmlPath) !== `結果-${stage}-${no}.html`) stop(`レポートの名前が 結果-${stage}-<番号>.html の形でない: ${htmlPath}`);
+const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
+const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+// md の表を、直前の見出しの文とともに返す。コードの囲みの中は読まない。
+function tables(text) {
+  const lines = text.split('\n');
+  const out = [];
+  let title = '';
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    if (fence) continue;
+    const h = lines[i].match(/^#{1,6}\s+(.*)$/);
+    if (h) { title = h[1].trim(); continue; }
+    if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim().startsWith('|')) j++;
+      out.push({ title, cols: cells(lines[i]), rows: lines.slice(i + 2, j).map(cells) });
+      i = j - 1;
+    }
+  }
+  return out;
+}
+
+const html = read(htmlPath);
+const problems = [];
+let summary;
+try { summary = JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)[1]); } catch { stop(`${htmlPath} に、summary の欄がないか JSON として読めない`); }
+
+// ---------- 1. 件数 ----------
+const md = tables(read(`テストケース/テストケース-${stage}-${no}.md`))[0];
+const rc = md ? md.cols.indexOf(RESULT) : -1;
+if (rc < 0) stop(`テストケース/テストケース-${stage}-${no}.md に、列「${RESULT}」を持つ表がない`);
+const vals = md.rows.map((r) => r[rc]);
+const prop = tables(read(`突き合わせ-${stage}.md`)).find((x) => x.title === 'テストケースの修正の提案');
+const sort = tables(read(`仕分け-${stage}.md`))[0];
+const rec = read(`記録-${stage}.md`);
+const last = tables(rec.slice(Math.max(rec.lastIndexOf('\n## E2E テストの作成と実行'), 0)));
+const back = last.find((x) => x.title === '反映した提案');
+const backN = back ? back.rows.filter((r) => !String(r[back.cols.indexOf('変えた文')] ?? '').startsWith('反映できなかった')).length : 0;
+const want = {
+  cases: vals.length, pass: vals.filter((v) => v === '合格').length, fail: vals.filter((v) => v.startsWith('不合格')).length, hold: vals.filter((v) => v.startsWith('保留')).length,
+  prop: prop ? prop.rows.length : 0, back: backN, sort: sort ? sort.rows.length : 0, log: last.find((x) => x.title === '流したコマンド')?.rows.length ?? 0,
+};
+for (const [k, v] of Object.entries(want)) if (summary[k] !== v) problems.push(`件数: ${k} は md ${v} 件、HTML ${summary[k]} 件`);
+if (want.pass + want.fail + want.hold !== want.cases) problems.push(`件数: 結果の値が合格、不合格、保留のどれでもない行が ${want.cases - want.pass - want.fail - want.hold} 行ある`);
+const section = (id) => (html.match(new RegExp(`<section class="view" id="${id}"[\\s\\S]*?</section>`)) || [''])[0];
+for (const v of VIEWS) if (!section(v)) problems.push(`画面: #${v} がない`);
+for (const v of VIEWS.slice(1)) {
+  const n = html.match(new RegExp(`data-v="${v}" data-n="(\\d+)"`))?.[1];
+  if (+n !== want[v]) problems.push(`件数: 目次の ${v} は ${n} 件で、md の ${want[v]} 件でない`);
+}
+const cardsOf = (v) => section(v).split('<details class="card"').length - 1;
+const rowsOf = (v) => section(v).split('<tr class="r">').length - 1;
+if (cardsOf('cases') !== want.cases) problems.push(`件数: テストケースのカードが ${cardsOf('cases')} 枚で、${want.cases} 件でない`);
+if (cardsOf('fail') !== want.fail) problems.push(`件数: 不合格のカードが ${cardsOf('fail')} 枚で、${want.fail} 件でない`);
+for (const v of ['hold', 'prop', 'back', 'sort', 'log']) if (rowsOf(v) !== want[v]) problems.push(`件数: #${v} の表の行が ${rowsOf(v)} 行で、${want[v]} 件でない`);
+
+// ---------- 2. リンクの先 ----------
+const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+for (const m of html.matchAll(/href="([^"]*)"/g)) {
+  const h = unesc(m[1]);
+  if (h.startsWith('#')) { if (!ids.has(h.slice(1))) problems.push(`リンク: ${h} の先がない`); continue; }
+  let p;
+  try { p = path.resolve(path.dirname(htmlPath), h.split('/').map(decodeURIComponent).join('/')); } catch { problems.push(`リンク: ${h} を読めない`); continue; }
+  if (!fs.existsSync(p)) problems.push(`リンク: ${h} の先のファイルがない`);
+}
+
+// ---------- 3. 画面の幅 ----------
+// Playwright を、require、環境変数 NODE_PATH のフォルダ、npm root -g の順に探す。
+function loadPlaywright() {
+  if (process.env.CHECK_RESULTS_HTML_NO_PLAYWRIGHT === '1') return null;
+  const req = createRequire(import.meta.url);
+  const dirs = (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean);
+  try { dirs.push(execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* npm がないときは、ほかの場所だけを探す */ }
+  for (const id of ['playwright', ...dirs.map((d) => path.join(d, 'playwright'))]) { try { return req(id); } catch { /* 次の場所を探す */ } }
+  return null;
+}
+const finish = () => {
+  problems.forEach((p) => console.log(p));
+  console.log(problems.length ? `問題あり: ${problems.length} 件` : `問題なし: ${htmlPath}`);
+  process.exit(problems.length ? 1 : 0);
+};
+class Timeout extends Error {}
+const within = (what, pr) => { let t; return Promise.race([pr, new Promise((_, rej) => { t = setTimeout(() => rej(new Timeout(what)), STEP_MS); })]).finally(() => clearTimeout(t)); };
+const pw = loadPlaywright();
+if (problems.length > 0) finish();
+if (!pw) { console.log('幅の確かめを飛ばした: Playwright がない'); finish(); }
+else {
+  (async () => {
+    let browser;
+    try { browser = await within('ブラウザの起動', pw.chromium.launch({ timeout: PW_MS })); } catch (e) {
+      if (e instanceof Timeout || e.name === 'TimeoutError') stop('ブラウザの起動が時間切れ', 6);
+      stop(`ブラウザを起動できない(${String(e.message).split('\n')[0]})`, 5);
+    }
+    for (const w of WIDTHS) {
+      const page = await within(`${w}px の画面を作る`, browser.newPage({ viewport: { width: w, height: 900 } }));
+      page.setDefaultTimeout(PW_MS);
+      await within(`${w}px で開く`, page.goto(`file://${path.resolve(htmlPath)}`));
+      for (const t of VIEWS.flatMap((x) => (w <= 760 ? [x, `${x}(目次を開いた形)`] : [x]))) {
+        const toc = t.endsWith('(目次を開いた形)');
+        await within(`${w}px で ${t} に切り替える`, page.evaluate(([h, open]) => { if (location.hash.slice(1) !== h) location.hash = h; document.querySelector('.side').classList.toggle('open', open); }, [t.replace('(目次を開いた形)', ''), toc]));
+        await page.waitForTimeout(50);
+        const r = await within(`${w}px の ${t} を測る`, page.evaluate(() => {
+          const bad = [];
+          // 横に動く枠は、overflow が auto か scroll の要素だけとする。末尾を「…」で切る要素は、開くと全文が出るので、目次の外でははみ出しに数えない。
+          const scrollable = (e) => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
+          document.querySelectorAll('.view:not([hidden]) *, .side *').forEach((e) => {
+            if (!e.getClientRects().length) return;
+            for (let p = e.parentElement; p; p = p.parentElement) if (scrollable(p)) return;
+            if (scrollable(e)) return;
+            if (getComputedStyle(e).textOverflow === 'ellipsis' && !e.closest('.side')) return;
+            if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) bad.push(`${e.id ? `#${e.id}` : e.tagName.toLowerCase() + (e.className ? `.${String(e.className).split(' ')[0]}` : '')} ${e.scrollWidth}px>${e.clientWidth}px`);
+          });
+          return { page: document.documentElement.scrollWidth, view: innerWidth, height: document.documentElement.scrollHeight, bad: bad.slice(0, 5), more: Math.max(0, bad.length - 5) };
+        }));
+        console.log(`幅 ${w}px の ${t}: ページの幅 ${r.page}px(画面の幅 ${r.view}px)、高さ ${r.height}px、はみ出す要素 ${r.bad.length + r.more} 個`);
+        if (r.height > MAX_HEIGHT) problems.push(`高さ: ${w}px の ${t} で、画面の高さが ${r.height}px あり、${MAX_HEIGHT}px を超える`);
+        if (r.page > r.view) problems.push(`幅: ${w}px の ${t} で、ページの幅が ${r.page}px あり、画面の幅 ${r.view}px を超える`);
+        r.bad.forEach((b) => problems.push(`幅: ${w}px の ${t} で、${b} がはみ出す`));
+        if (r.more) problems.push(`幅: ${w}px の ${t} で、ほかに ${r.more} 個がはみ出す`);
+      }
+      await page.close();
+    }
+    await browser.close();
+    finish();
+  })().catch((e) => {
+    const msg = String(e.message).split('\n')[0];
+    if (e instanceof Timeout || e.name === 'TimeoutError' || /Target (crashed|closed)|Page crashed/.test(msg)) stop(`時間切れか、ブラウザが途中で落ちた(${msg})`, 6);
+    stop(`ブラウザで開けない(${msg})`, 2);
+  });
+}

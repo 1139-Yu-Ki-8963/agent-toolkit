@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+// check-results-html.mjs のテスト。見本の e2e のフォルダは TMPDIR の下に作り、終わりに消す。
+// 幅の確かめは、このマシンに Playwright があるかで結果が変わるので、環境変数で Playwright がない形にして流す
+// (幅の確かめは、スキルの step 7-3 と、見本を流す手作業の確かめで流す)。
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { write } from './report-fixtures.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const render = path.join(here, '..', 'render-results-html.mjs');
+const script = path.join(here, '..', 'check-results-html.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-results-html-test-'));
+let failed = 0;
+const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
+const env = { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '1' };
+const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8', env });
+
+try {
+  const sets = write(tmp);
+  const html = {};
+  for (const [name, s] of Object.entries(sets)) {
+    spawnSync(process.execPath, [render, s.stage, s.md, s.out], { cwd: s.e2e, encoding: 'utf8' });
+    html[name] = path.join(s.out, `結果-${s.stage}-${s.md.match(/-(\d+)\.md$/)[1]}.html`);
+    const r = run(s.e2e, s.stage, html[name]);
+    check(`${name}: 件数とリンクが合えば終了コード 0`, r.status === 0 && r.stdout.includes(`問題なし: ${html[name]}`), `終了コード ${r.status}: ${r.stdout}`);
+    check(`${name}: Playwright がないときは、決まった行を出して幅の確かめを飛ばす`, r.stdout.split('\n')[0] === '幅の確かめを飛ばした: Playwright がない', r.stdout);
+  }
+
+  // 指摘あり(見本 1): 証跡の trace.md を消し、仕分けに行を足すと、リンクと件数の違反を出して終了コード 1。
+  const s = sets['貸し出し'];
+  fs.rmSync(path.join(s.e2e, 'results/all-1/results/結合-TC-104-chromium/trace.md'));
+  fs.appendFileSync(path.join(s.e2e, '仕分け-結合.md'), '| TC-101 | results/all-1 | 時々落ちる | 待ちの上限を超えた | なし | なし | tests/結合-TC-101.e2e.ts:4 | tests/結合-TC-101.e2e.ts | はい |\n');
+  let r = run(s.e2e, '結合', html['貸し出し']);
+  check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);
+  check('md と HTML の件数が違うと、その行を出す', /件数: sort は md 5 件、HTML 4 件/.test(r.stdout), r.stdout);
+
+  // 指摘あり(見本 2): ページの中のリンクの先の id がない。
+  const t = sets['予約'];
+  const p = path.join(t.e2e, html['予約']);
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('href="#log"', 'href="#logs"'));
+  r = run(t.e2e, '単体', html['予約']);
+  check('ページの中のリンクの先がないと終了コード 1', r.status === 1 && /リンク: #logs の先がない/.test(r.stdout), r.stdout);
+
+  // 環境変数 NODE_PATH のフォルダの Playwright を探して使う。起動できないブラウザの代わりの部品を置き、終了コード 5 になることで確かめる。
+  const fake = path.join(tmp, 'node_modules-fake', 'playwright');
+  fs.mkdirSync(fake, { recursive: true });
+  fs.writeFileSync(path.join(fake, 'index.js'), "module.exports = { chromium: { launch: async () => { throw new Error('起動できない部品'); } } };\n");
+  const u = sets['長い文字列'];
+  r = spawnSync(process.execPath, [script, u.stage, html['長い文字列']], { cwd: u.e2e, encoding: 'utf8', env: { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '', NODE_PATH: path.dirname(fake) } });
+  check('NODE_PATH の Playwright を見つけ、ブラウザを起動できないと終了コード 5', r.status === 5 && /ブラウザを起動できない\(起動できない部品\)/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+
+  // 呼び出しの誤り: 引数がない、名前が決まった形でない、HTML がない。
+  check('引数がないと終了コード 2', run(t.e2e).status === 2, '終了コードが 2 でない');
+  check('レポートの名前が 結果-<工程>-<番号>.html の形でないと終了コード 2', run(t.e2e, '単体', 'レポート.html').status === 2, '終了コードが 2 でない');
+  r = run(t.e2e, '単体', '../共有/結果のレポート/結果-単体-9.html');
+  check('レポートを読めないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: /.test(r.stdout), r.stdout);
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(failed > 0 ? 1 : 0);

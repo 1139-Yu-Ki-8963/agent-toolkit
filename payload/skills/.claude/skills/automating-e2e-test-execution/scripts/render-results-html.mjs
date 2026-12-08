@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+// 結果を書き戻した md、仕分け、突き合わせの表「テストケースの修正の提案」、記録の最後の節から、テスト結果のレポートの HTML を書く(step 7-3)。
+// 使い方: <e2e のフォルダ> をカレントのフォルダにして node render-results-html.mjs <工程> <結果を書き戻した md のパス> <レポートの出力先のフォルダ>
+// 書く先: <レポートの出力先のフォルダ>/結果-<工程>-<番号>.html(番号は結果を書き戻した md と同じ)。1 行目に書いたパスを出す。
+// 終了コード: 0 は書けた、1 は同じ名前のファイルが既にある(上書きしない)、2 は呼び出しの誤りか、読むファイルがないか形が違うか、書けない。
+import fs from 'node:fs';
+import path from 'node:path';
+
+const STYLE = ":root{--bg:#f4f5f7;--card:#ffffff;--fg:#1f2933;--muted:#5b6573;--faint:#6b7480;--line:#d6dae0;--head:#eef0f3;--accent:#1f3a5f;--accent-bg:#e9eef5;--ng:#a12a2a;--ng-bg:#f7ecec;--on-accent:#ffffff;--off-bg:#f0f1f4}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--bg:#181b20;--card:#20242b;--fg:#e5e7eb;--muted:#a7b0bc;--faint:#9aa3af;--line:#343a44;--head:#2a2f37;--accent:#9cb8db;--accent-bg:#1e2a3a;--ng:#f0a3a3;--ng-bg:#3a2224;--on-accent:#181b20;--off-bg:#22262d;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#181b20;--card:#20242b;--fg:#e5e7eb;--muted:#a7b0bc;--faint:#9aa3af;--line:#343a44;--head:#2a2f37;--accent:#9cb8db;--accent-bg:#1e2a3a;--ng:#f0a3a3;--ng-bg:#3a2224;--on-accent:#181b20;--off-bg:#22262d;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 \"Hiragino Sans\",\"Hiragino Kaku Gothic ProN\",\"Noto Sans JP\",\"Yu Gothic\",Meiryo,sans-serif}\na{color:var(--accent)}\n.page{max-width:1180px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px}\n.view{display:flex;flex-direction:column;gap:20px}.view[hidden]{display:none}\nh1{margin:0;font-size:28px;line-height:1.3}h2{margin:0 0 8px;font-size:20px}h3{margin:12px 0 6px;font-size:15px}\n.sub{color:var(--muted);font-size:14px}.small{font-size:12px}.faint{color:var(--faint)}.dim{color:var(--muted)}.b{font-weight:700;margin-bottom:4px}\n.lbl{font-size:12px;color:var(--muted);letter-spacing:.04em}.lbl.warn{color:var(--ng);font-weight:500}\n.mono{font-family:ui-monospace,\"SF Mono\",Menlo,monospace;font-size:13px;white-space:nowrap}\n.box,.card{background:var(--card);border:1px solid var(--line);border-radius:6px}.box{padding:14px 18px}.card{overflow:hidden}\n.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 24px}\n.tmp{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--accent-bg);color:var(--accent);border-radius:4px;padding:0 4px;white-space:nowrap}\n.off{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:4px;white-space:nowrap}\n.pill{display:inline-block;max-width:100%;font-size:12px;font-weight:500;line-height:1.5;padding:1px 8px;border-radius:4px;border:1px solid var(--line);background:var(--head);color:var(--fg);white-space:nowrap}\n.pill.r-pass{background:var(--card);color:var(--fg)}.pill.r-fail{background:var(--ng-bg);border-color:var(--ng-bg);color:var(--ng)}.pill.r-hold{background:var(--card);border-color:var(--accent);color:var(--accent)}.pill.r-none{background:var(--card);border-style:dashed;color:var(--muted)}\ndl dt{font-size:12px;color:var(--muted)}dl dd{margin:2px 0 0}\n.scroll{overflow-x:auto}\n.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;background:var(--head);padding:8px 14px;border-bottom:1px solid var(--line)}.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;min-width:7em}\n.card header{display:flex;gap:12px;align-items:baseline;padding:14px 20px;border-bottom:1px solid var(--line)}.card h3{margin:0;font-size:17px;flex:1}\n.card>dl{margin:0;padding:14px 20px}\n.tmpbox{background:var(--head);border-top:1px solid var(--line);padding:12px 20px;font-size:14px}.tmpbox ul{margin:4px 0 0;padding-left:1.2em}\n.res{border-top:1px dashed var(--line);font-size:14px}\n.num{font-size:24px;font-weight:700;line-height:1.2}.num small{font-size:14px;font-weight:400;color:var(--muted)}.gone{color:var(--fg)}.new{color:var(--ng)}\n.note{font-size:12px;color:var(--muted)}\n.mx{border-collapse:collapse;font-size:13.5px;background:var(--card);width:100%}.mx.wide{min-width:1000px}\n.mx th,.mx td{border:1px solid var(--line);padding:7px 10px;vertical-align:top;text-align:left}.mx td{min-width:6em}.mx td.ln{min-width:0}.mx thead th{background:var(--head);font-size:12px;font-weight:500;color:var(--muted)}\n.ln{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted);text-align:right}.src{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n.k-rule{color:var(--fg);font-weight:700}.k-other{color:var(--accent)}.k-none{color:var(--faint)}\n.covered,.use{background:var(--accent-bg)}.nospec{background:var(--head);color:var(--muted)}.skip{color:var(--muted)}.offc{background:var(--off-bg);color:var(--muted)}\n.miss{color:var(--ng);font-weight:500}\n@media (max-width:760px){.grid3,.grid4{grid-template-columns:minmax(0,1fr)}}";
+const CSS_EXTRA = "\n.layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}\n.side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--card);border-right:1px solid var(--line);padding:18px 12px 24px max(12px,env(safe-area-inset-left,0px))}\n.side[hidden]{display:none}.tocbtn{display:none}\n.stitle{font-size:18px;font-weight:700;padding:0 8px}.ssub{font-size:12px;color:var(--muted);padding:2px 8px 10px}\n.swrow{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:0 4px 12px}.sw{flex:1;text-align:center;padding:6px 0;font-size:14px;color:var(--muted);text-decoration:none}.sw.on{background:var(--accent);color:var(--on-accent);font-weight:700}.sw.none{color:var(--faint)}\n.grp{font-size:12px;color:var(--muted);letter-spacing:.04em;padding:14px 8px 4px;font-weight:500}\n.item{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:6px 10px;border-radius:4px;color:var(--fg);text-decoration:none;font-size:14px}.item>span:first-child{min-width:0}.item:hover{background:var(--head)}.item.on{background:var(--accent-bg);color:var(--accent);font-weight:700}\n.item .cnt{font-size:12px;color:var(--muted);white-space:nowrap}.item.sub2{padding-left:22px;font-size:13px}.item .ask{min-width:0;overflow-wrap:anywhere}\n.page{max-width:1120px;width:100%;margin:0;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px 28px}\n.view{gap:12px}.view>p{margin:0}.crumb{font-size:12px;color:var(--muted)}.view>h1{margin:0}.lead{color:var(--fg);font-size:15px}\n.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 16px;min-width:0}.kpi.warn .num{color:var(--ng)}\n.diff{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.dchip{background:var(--head);border-radius:6px;padding:4px 10px;font-size:13px}.dchip.gone b{color:var(--fg)}.dchip.new b{color:var(--ng)}\n.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}.grid2 ol{margin:4px 0 0;padding-left:1.4em;font-size:14px}\n.rec{display:grid;gap:10px;margin:12px 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:12px}.baselist{margin:0;padding-left:1.2em;max-height:24em;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font-size:14px}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:8px}.page{padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}.kpis,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.rec>div{grid-template-columns:minmax(0,1fr);gap:2px}}\n.side,.side *,.page,.page *{overflow-wrap:anywhere}\n.pill,.mono,.tmp,.off,.role,.chip,.kind{white-space:normal}\n.topnav nav{flex-wrap:wrap}.topnav nav[hidden]{display:none}.topnav a,.topnav span{white-space:nowrap}.topnav span.none{padding:6px 16px;color:var(--faint)}\n.bases summary{cursor:pointer}.bases ul{margin:6px 0 0;padding-left:1.2em;max-height:16em;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\ntr.file th{background:var(--accent-bg);color:var(--accent);font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:500}\n.mx.fx{min-width:1120px}\n.grid21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;font-size:14px}\n.col{display:flex;flex-direction:column;gap:6px}.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}\n.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--head);border-radius:4px;padding:0 6px;text-decoration:none;white-space:nowrap}\n.box ul{margin:4px 0 0;padding-left:1.2em}.num-r{text-align:right;white-space:nowrap}\n.kind{font-size:12px;font-weight:500;border-radius:4px;border:1px solid var(--line);padding:1px 8px;white-space:nowrap}\n.k-欠落{background:var(--head);color:var(--fg)}.k-矛盾{background:var(--ng-bg);border-color:var(--ng-bg);color:var(--ng)}.k-曖昧{background:var(--card);border-color:var(--accent);color:var(--accent)}\n.imp{margin-bottom:4px}.stg{font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}\ndetails.card>summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:7px 16px;font-size:14px;cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary .mono{max-width:16em}\ndetails.card>summary .ck{flex:1 1 20em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details.card[open]>summary{border-bottom:1px solid var(--line)}details.card[open]>summary .ck{white-space:normal;font-weight:700}\ndetails.card:target,details.frow:target{outline:2px solid var(--accent)}\n.cardlist{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}.cardlist>details.card{border:0;border-radius:0;border-top:1px solid var(--line)}.cardlist>details.card:first-child{border-top:0}.cardlist>details.card[open]{box-shadow:inset 3px 0 0 var(--accent)}\n.full{grid-column:1/-1}\n.mx td.nw,.mx td.nw *{white-space:nowrap;overflow-wrap:normal}\n.path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}.pdir{flex:0 100 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbase{flex:0 1 auto;min-width:0}\ndetails.tgroup{margin-top:8px}details.tgroup>summary{padding:8px 4px;cursor:pointer;font-size:14px}details.tgroup>summary .gt{font-weight:700}\ndetails.tmore>summary{padding:6px 4px;cursor:pointer;color:var(--accent);font-size:14px}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}\n.mono-w{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n.cards-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.cards-head h2{margin:0}\ndetails.tfile{background:var(--card);border:1px solid var(--line);border-radius:6px;margin-top:8px}details.tfile>summary{padding:8px 14px;cursor:pointer}\n.flist{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}\n.fhead,details.frow>summary{display:grid;grid-template-columns:5.5em 4em minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr);gap:10px;padding:8px 14px;align-items:baseline}\n.fhead{background:var(--head);font-size:12px;color:var(--muted)}details.frow{border-top:1px solid var(--line)}details.frow>summary{cursor:pointer;list-style:none;font-size:13.5px}details.frow>summary::-webkit-details-marker{display:none}\n.fplace,.fprob,.fask{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fplace{color:var(--muted);font-size:12.5px}details.frow[open]>summary .fprob{white-space:normal}\n.fbody{margin:0;padding:6px 14px 12px;display:grid;gap:6px;font-size:14px;background:var(--head)}\n@media (max-width:760px){.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}}\ndetails.fgroup{border-top:1px solid var(--line)}details.fgroup>summary{padding:8px 14px;cursor:pointer;color:var(--accent);font-size:14px;background:var(--head)}\n.empty{padding:24px;text-align:center}\n.hk{font-size:12px;font-weight:500;border-radius:4px;border:1px solid var(--line);padding:1px 8px}.hk-range{background:var(--card);color:var(--fg)}.hk-ref{background:var(--head);border-color:var(--head);color:var(--muted)}.hk-other{background:var(--card);border-style:dashed;color:var(--muted)}\n@media (max-width:760px){.grid21{grid-template-columns:1fr}.topnav{flex-direction:column}.topnav nav{flex-wrap:nowrap}.topnav a,.topnav span.none{flex:1 1 auto;text-align:center;padding:6px 8px;font-size:13px}h1{font-size:24px}}";
+// 写した CSS にない、表の見出しを折り返さず、長い文、ID、パスの列に最小と最大の幅を持たせる決まり。
+const CSS_REPORT = '\n.tbl th{white-space:nowrap}.tbl td.w{min-width:14em}.tbl td.id{min-width:10em;max-width:16em}.tbl td.p{min-width:12em;max-width:20em}';
+const PROPOSAL = 'テストケースの修正の提案';
+const RECORD = 'E2E テストの作成と実行';
+const RESULT = '結果(合格、不合格、保留)';
+const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/g;
+const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
+const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+const [stage, mdArg, outDir, ...extra] = process.argv.slice(2);
+if (!stage || !mdArg || !outDir || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('render-results-html.mjs <工程> <結果を書き戻した md のパス> <レポートの出力先のフォルダ>');
+const no = path.basename(mdArg).match(new RegExp(`^テストケース-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.md$`))?.[1];
+if (!no) stop(`結果を書き戻した md の名前が テストケース-${stage}-<番号>.md の形でない: ${mdArg}`);
+const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+
+// md の表を、直前の見出しの文と見出しの深さとともに返す。コードの囲みの中は読まない。
+function tables(text) {
+  const lines = text.split('\n');
+  const out = [];
+  let title = '';
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    if (fence) continue;
+    const h = lines[i].match(/^#{1,6}\s+(.*)$/);
+    if (h) { title = h[1].trim(); continue; }
+    if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim().startsWith('|')) j++;
+      out.push({ title, cols: cells(lines[i]), rows: lines.slice(i + 2, j).map(cells), raw: lines.slice(i + 2, j) });
+      i = j - 1;
+    }
+  }
+  return out;
+}
+// 表の行を、列の名前を鍵にした組にする。
+const objs = (t) => (t ? t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? '']))) : []);
+function need(t, names, where) {
+  for (const n of names) if (!t.cols.includes(n)) stop(`${where} に、列「${n}」がない`);
+}
+
+const md = tables(read(mdArg))[0];
+if (!md) stop(`${mdArg} に、テストケースの表がない`);
+need(md, ['ID', '確かめること', '期待結果', RESULT, '実際の結果', '証跡と不具合の番号'], mdArg);
+const cases = objs(md);
+for (const c of cases) if (!VALUE.test(c[RESULT])) stop(`${mdArg}: ${c.ID} の結果「${c[RESULT]}」が、合格、不合格(アプリの不具合の候補)、保留(理由)のどれでもない`);
+const copyPath = `テストケース/テストケース-${stage}.md`;
+const copy = tables(read(copyPath))[0];
+if (!copy) stop(`${copyPath} に、テストケースの表がない`);
+const copyLine = new Map(copy.raw.map((l, k) => [copy.rows[k][copy.cols.indexOf('ID')], l.replace(/\\\|/g, '|')]));
+const matchPath = `突き合わせ-${stage}.md`;
+const pt = tables(read(matchPath)).find((x) => x.title === PROPOSAL);
+if (!pt) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない`);
+need(pt, ['ID', '元の文', '直す案', '根拠', '承認'], matchPath);
+const proposals = objs(pt);
+const sortPath = `仕分け-${stage}.md`;
+const st = tables(read(sortPath))[0];
+if (!st) stop(`${sortPath} に、表がない`);
+need(st, ['ID', '分類', '原因', '4 点の点検', '判定(はいの数/人数)', '根拠', '直したか'], sortPath);
+const sorts = objs(st);
+const lastSort = new Map(sorts.map((r) => [r.ID, r]));
+// 記録は、同じ見出しの節が足されていくので、最後の節だけを読む。
+const recPath = `記録-${stage}.md`;
+const recText = read(recPath);
+const at = recText.lastIndexOf(`\n## ${RECORD}`);
+if (at < 0 && !recText.startsWith(`## ${RECORD}`)) stop(`${recPath} に、見出し「${RECORD}」の節がない`);
+const recTables = tables(recText.slice(Math.max(at, 0)));
+const logT = recTables.find((x) => x.title === '流したコマンド');
+if (!logT) stop(`${recPath} の最後の節に、節「流したコマンド」の表がない`);
+need(logT, ['時刻', 'コマンド'], `${recPath} の節「流したコマンド」`);
+const backT = recTables.find((x) => x.title === '反映した提案');
+const backs = objs(backT).filter((r) => !String(r['変えた文'] ?? '').startsWith('反映できなかった'));
+
+// 証跡のリンクを、出力先のフォルダから見た相対パスで作る。ないファイルへのリンクは作らない。
+const rel = (p) => path.relative(path.resolve(outDir), path.resolve(p)).split(path.sep).map(encodeURIComponent).join('/');
+const pathHtml = (p) => { const k = p.lastIndexOf('/') + 1; return `<span class="path"><span class="pdir">${esc(p.slice(0, k))}</span><span class="pbase">${esc(p.slice(k))}</span></span>`; };
+const link = (p) => (fs.existsSync(p) ? `<a href="${esc(rel(p))}">${pathHtml(p)}</a>` : pathHtml(p));
+function evidence(c) {
+  const reps = [...c['証跡と不具合の番号'].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  const traces = [];
+  if (!c[RESULT].startsWith('合格')) {
+    for (const r of reps) {
+      const d = path.join(path.dirname(r), 'results');
+      let names = [];
+      try { names = fs.readdirSync(d); } catch { /* 流しのフォルダの下にテストのフォルダがないときは、trace.md を添えない */ }
+      for (const n of names) if (n.includes(`${stage}-${c.ID}`) && fs.existsSync(path.join(d, n, 'trace.md'))) traces.push(`${d}/${n}/trace.md`);
+    }
+  }
+  return [...reps, ...traces].map(link).join('・') || 'なし';
+}
+const pill = (v) => `<span class="pill ${v === '合格' ? 'r-pass' : v.startsWith('不合格') ? 'r-fail' : 'r-hold'}">${esc(v)}</span>`;
+const dd = (label, body, full = true) => `<div${full ? ' class="full"' : ''}><dt>${esc(label)}</dt><dd>${body}</dd></div>`;
+const asks = (id) => proposals.filter((x) => x.ID === id);
+const applied = (x) => { const l = copyLine.get(x.ID) ?? ''; return l.includes(x['直す案']) && (!l.includes(x['元の文']) || x['直す案'].includes(x['元の文'])); };
+
+// テストケースのカードを作る。合格の行は証跡だけを持ち、ほかの行は期待結果とアプリの動作も持つ。
+function caseCard(c, i) {
+  const v = c[RESULT];
+  const body = [];
+  if (v !== '合格') body.push(dd('期待結果(テストケースのまま)', esc(c['期待結果'])), dd('アプリの動作', esc(c['実際の結果'])));
+  const om = [...c['期待結果'].matchAll(OMITTED)].map((m) => m[0].replace('外した項目: ', ''));
+  if (om.length) body.push(dd('外した項目', esc(om.join('、'))));
+  const ps = asks(c.ID);
+  if (ps.length) body.push(dd('提案', ps.map((x) => `${esc(x['元の文'])} → ${esc(x['直す案'])}(承認: ${esc(x['承認'] || '空')})`).join('<br>')));
+  body.push(dd('証跡', evidence(c)));
+  return `<details class="card" id="case-${i}"><summary><span class="mono">${esc(c.ID)}</span><span class="ck">${esc(c['確かめること'])}</span>${pill(v)}</summary><dl class="grid3">${body.join('')}</dl></details>`;
+}
+// 不合格のカードを作る。判定と 4 点の点検と根拠は、仕分けの ID ごとの最後の行から取る。
+function failCard(c, i) {
+  const s = lastSort.get(c.ID) ?? {};
+  const m = String(s['判定(はいの数/人数)'] ?? '').match(/^(\d+)\/(\d+)$/);
+  const vote = m ? `判定 ${m[1]} 対 ${m[2] - m[1]}` : '判定 なし';
+  return `<details class="card" id="fail-${i}"${i === 0 ? ' open' : ''}><summary><span class="mono">${esc(c.ID)}</span><span class="ck">${esc(c['確かめること'])}</span><span class="sub">${esc(vote)}</span></summary><dl class="grid3">${dd('期待結果(テストケースのまま)', esc(c['期待結果']), false)}${dd('アプリの動作', esc(c['実際の結果']), false)}${dd('根拠', esc(s['根拠'] ?? 'なし'), false)}${dd('4 点の点検', esc(String(s['4 点の点検'] ?? 'なし').replaceAll('、', '・')))}${dd('証跡', evidence(c))}</dl></details>`;
+}
+// カードが 50 枚を超えるときは、50 枚ごとの開け閉めできる組に分け、最初の組だけを開く。
+function cardList(cards, ids) {
+  if (cards.length === 0) return '<p class="box empty">当たるテストケースがない。</p>';
+  if (cards.length <= 50) return `<div class="cardlist">${cards.join('')}</div>`;
+  const out = [];
+  for (let k = 0; k < cards.length; k += 50) out.push(`<details class="tgroup"${k === 0 ? ' open' : ''}><summary><span class="gt">${esc(ids[k])}〜${esc(ids[Math.min(k + 50, cards.length) - 1])}</span> ${Math.min(50, cards.length - k)} 件</summary><div class="cardlist">${cards.slice(k, k + 50).join('')}</div></details>`);
+  return out.join('');
+}
+// 列の名前ごとの、セルの幅の種類(id は ID、w は長い文、p はパス)。
+const KIND = { ID: 'id', 元の文: 'w', 直す案: 'w', 変えた文: 'w', 承認した提案: 'w', 次にすること: 'w', 原因: 'w', '4 点の点検': 'w', コマンド: 'w', 根拠: 'p', 直したファイル: 'p', 落ちた流し: 'p' };
+// 表を作る。40 行を超えるときは、41 行目から先を、開くと出る形にする。
+function table(cols, rows) {
+  if (rows.length === 0) return '<p class="box empty">行がない。</p>';
+  const body = `<div class="box scroll${rows.length > 40 ? ' tclip' : ''}" style="padding:0"><table class="tbl"><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="r">${r.map((x, k) => `<td${KIND[cols[k]] ? ` class="${KIND[cols[k]]}"` : ''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return rows.length > 40 ? `<details class="tmore"><summary>41 行目から先の ${rows.length - 40} 行を出す</summary></details>${body}` : body;
+}
+
+const fails = cases.filter((c) => c[RESULT].startsWith('不合格'));
+const holds = cases.filter((c) => c[RESULT].startsWith('保留'));
+const holdAsk = holds.filter((c) => c[RESULT].includes('テストケースの修正の提案がある')).length;
+const holdQ = holds.filter((c) => c[RESULT].includes('設計書への質問がある')).length;
+const waiting = holds.filter((c) => asks(c.ID).some((x) => x['承認'] === '')).length;
+const fixed = new Map();
+for (const r of sorts) if (r['直したか'] === 'はい') fixed.set(r.ID, r['分類']);
+const fixedBy = [...new Set(fixed.values())].map((k) => `${k} ${[...fixed.values()].filter((x) => x === k).length}`).join('・') || 'なし';
+const counts = { cases: cases.length, pass: cases.filter((c) => c[RESULT] === '合格').length, fail: fails.length, hold: holds.length, prop: proposals.length, back: backs.length, sort: sorts.length, log: logT.rows.length };
+const idx = new Map(cases.map((c, i) => [c, i]));
+const next = (c) => [c[RESULT].includes('テストケースの修正の提案がある') && '提案の列「承認」を書く', c[RESULT].includes('設計書への質問がある') && `${[...c['期待結果'].matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || '仕分けの行'} を設計書の作成者に確かめる`].filter(Boolean).join('。');
+const kpi = (label, num, sub, ng = false) => `<div class="kpi"><div class="lbl">${esc(label)}</div><div class="num${ng ? ' new' : ''}">${num} <small>件</small></div><div class="sub">${esc(sub)}</div></div>`;
+const view = (id, crumb, title, lead, body) => `<section class="view" id="${id}"${id === 'now' ? '' : ' hidden'}><div class="crumb">${esc(crumb)}</div><h1>${esc(title)}</h1><p class="lead">${esc(lead)}</p>${body}</section>`;
+const item = (v, label, cnt, unit, sub = false) => `<a class="item${sub ? ' sub2' : ''}" href="#${v}" data-v="${v}"${cnt == null ? '' : ` data-n="${cnt}"`}><span>${esc(label)}</span>${cnt == null ? '' : `<span class="cnt">${cnt} ${unit}</span>`}</a>`;
+
+const views = [
+  view('now', stage, '今回の結果', `${cases.length} 件のすべてが流れ、合格 ${counts.pass} 件、不合格(アプリの不具合の候補) ${counts.fail} 件、保留 ${counts.hold} 件に分かれた。保留のうち ${waiting} 件は、テストケースの修正の提案の承認を待っている。`,
+    `<div class="kpis">${kpi('合格', counts.pass, `${cases.length} 件のうち`)}${kpi('不合格(アプリの不具合の候補)', counts.fail, '判定者の多数が「はい」', true)}${kpi('保留', counts.hold, `修正の提案 ${holdAsk}・設計書への質問 ${holdQ}(両方を持つ件は両方に数える)`)}${kpi('仕分けで直したテスト', fixed.size, fixedBy)}</div><p class="note">結果は 3 つだけ。合格、不合格(アプリの不具合の候補)、保留(テストケースの修正の提案がある、または設計書への質問がある)。コードの誤り、準備の不足、時々落ちるが 1 件でも直らないときは、結果もこのレポートも書かず、「未完了」としてチャットに報告する。</p>`),
+  view('cases', stage, 'テストケースごとの結果', '1 行を押すと、期待結果、アプリの動作、証跡が開く。', cardList(cases.map(caseCard), cases.map((c) => c.ID))),
+  view('fail', `${stage}・結果`, '不合格(アプリの不具合の候補)', '4 点の点検をすべて通り、判定者の多数がアプリの不具合と答えたテストケース。アプリの担当者に確かめる。', cardList(fails.map(failCard), fails.map((c) => c.ID))),
+  view('hold', `${stage}・結果`, '保留', 'テストケースの修正の提案の承認を待つ件と、設計書への質問がある件。合格にも不合格にもしない。', table(['ID', '保留の理由', '次にすること'], holds.map((c) => [`<a class="mono" href="#case-${idx.get(c)}">${esc(c.ID)}</a>`, pill(c[RESULT]), esc(next(c))]))),
+  view('prop', `${stage}・人が決めること`, 'テストケースの修正の提案', '突き合わせの表のまま。列「承認」に「する」と書いた提案だけを、次の流しで写しに入れる。空と「しない」の提案は、元の文のまま流し、結果を保留にする。', table(['ID', '元の文', '直す案', '根拠', '承認', '写しへの反映'], proposals.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['直す案']), pathHtml(x['根拠']), x['承認'] ? esc(x['承認']) : '<span class="faint">(空)</span>', x['承認'] !== 'する' ? 'なし' : applied(x) ? '<span class="pill r-pass">反映した</span>' : '<span class="pill r-hold">反映できなかった</span>']))),
+  view('back', `${stage}・人が決めること`, '元の md に反映が要る変更', 'skill は元のテストケースの md を変えない。承認して写しに入れた次の変更を、元のテストケースの md に入れる。', table(['ID', '元の文', '変えた文', '承認した提案'], backs.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['変えた文']), `突き合わせの提案(根拠 ${esc(x['承認した提案の根拠'] ?? '')})`]))),
+  view('sort', `${stage}・記録`, '落ちたテストの仕分け', '仕分けの md の行のまま。ID ごとの最後の行の分類が、アプリの不具合か保留になっている。', table(st.cols, st.rows.map((r) => r.map(esc)))),
+  view('log', `${stage}・記録`, '流したコマンド', '記録の最後の節「流したコマンド」のまま。', table(logT.cols, logT.rows.map((r) => r.map(esc)))),
+];
+const side = `<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">E2E テストの結果</div><div class="ssub">${esc(`${stage}・${path.basename(mdArg)}・テストケース ${cases.length} 件`)}</div>${item('now', '今回の結果')}<div class="grp">結果</div>${item('cases', 'テストケースごとの結果', counts.cases, '件')}${item('fail', '不合格(アプリの不具合の候補)', counts.fail, '件', true)}${item('hold', '保留', counts.hold, '件', true)}<div class="grp">人が決めること</div>${item('prop', 'テストケースの修正の提案', counts.prop, '件')}${item('back', '元の md に反映が要る変更', counts.back, '件')}<div class="grp">記録</div>${item('sort', '落ちたテストの仕分け', counts.sort, '行')}${item('log', '流したコマンド', counts.log, '件')}</div></nav>`;
+const summary = JSON.stringify({ stage, no: +no, md: path.basename(mdArg), ...counts }).replace(/</g, '\\u003c');
+const script = "var VIEWS=['now','cases','fail','hold','prop','back','sort','log'];function show(){var h=decodeURIComponent(location.hash.slice(1)),v=h,t=null;if(VIEWS.indexOf(v)<0){var e=h?document.getElementById(h):null,s=e&&e.closest?e.closest('.view'):null;v=s?s.id:'now';t=s?e:null;}document.querySelectorAll('.view').forEach(function(x){x.hidden=x.id!==v;});document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===v);});var sd=document.querySelector('.side');sd.classList.remove('open');sd.querySelector('.tocbtn').setAttribute('aria-expanded','false');if(t){for(var p=t;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;t.scrollIntoView();}else window.scrollTo(0,0);}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tocbtn');if(!b)return;var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');});window.addEventListener('hashchange',show);show();";
+const html = `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(`E2E テストの結果 ${stage} ${no}`)}</title>\n<style>\n${STYLE}${CSS_EXTRA}${CSS_REPORT}\n</style></head><body>\n<div class="layout">\n${side}\n<main class="page">\n${views.join('\n')}\n</main></div>\n<script id="summary" type="application/json">${summary}</script>\n<script>${script}</script></body></html>\n`;
+
+// 出力先のフォルダを作り、同じ名前のファイルが既にあるときは、上書きせずに終了コード 1 で終える。
+const out = path.join(outDir, `結果-${stage}-${no}.html`);
+try { fs.mkdirSync(outDir, { recursive: true }); } catch (e) { stop(`フォルダを作れない: ${outDir}(${e.code})`); }
+try { fs.writeFileSync(out, html, { flag: 'wx' }); } catch (e) {
+  if (e.code === 'EEXIST') { console.log(`既にある: ${out}(上書きしない)`); process.exit(1); }
+  stop(`書けない: ${out}(${e.code})`);
+}
+console.log(out);
+console.log(`テストケース ${counts.cases} 件(合格 ${counts.pass}、不合格 ${counts.fail}、保留 ${counts.hold})、提案 ${counts.prop} 件、反映が要る変更 ${counts.back} 件、仕分け ${counts.sort} 行、流したコマンド ${counts.log} 件`);

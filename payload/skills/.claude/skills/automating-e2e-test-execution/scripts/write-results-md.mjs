@@ -62,7 +62,7 @@ const idx = Object.fromEntries(['ID', '期待結果', ...FIVE].map((n) => [n, he
 for (const [n, c] of Object.entries(idx)) if (c < 0) errors.push(`${mdPath}: 列「${n === OLD_RESULT ? RESULT : n}」がない`);
 const pIdx = Object.fromEntries(['ID', '元の文', '直す案', '承認'].map((n) => [n, p.cols.indexOf(n)]));
 for (const [n, c] of Object.entries(pIdx)) if (c < 0) errors.push(`${matchPath}: 表「${PROPOSAL}」に、列「${n}」がない`);
-const sIdx = Object.fromEntries(['ID', '分類', '原因'].map((n) => [n, s.cols.indexOf(n)]));
+const sIdx = Object.fromEntries(['ID', '分類', '原因', '根拠'].map((n) => [n, s.cols.indexOf(n)]));
 for (const [n, c] of Object.entries(sIdx)) if (c < 0) errors.push(`${sortPath}: 列「${n}」がない`);
 const date = String(reps[ALL2].startedAt ?? '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
 if (!date) errors.push(`${ALL2}: run.startedAt が YYYY-MM-DD で始まらない`);
@@ -105,7 +105,7 @@ function fill(id, line, expected) {
   if (doubt) notes.push(`設計書への質問(${[...expected.matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`);
   if (failed && cls === 'アプリの不具合') notes.push(`アプリの不具合の候補(${sortPath})`);
   const proof = `\`${failed ?? ALL2}\``;
-  const actual = failed ? sort?.[sIdx['原因']] || 'なし' : '期待結果のとおり';
+  const actual = failed ? `${sort?.[sIdx['原因']] || 'なし'}${sort?.[sIdx['根拠']] && sort[sIdx['根拠']] !== 'なし' ? `(${sort[sIdx['根拠']]})` : ''}` : '期待結果のとおり';
   if (ask || doubt) return [`保留(${[ask && 'テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, actual, `${notes.join('。')}。${proof}`];
   if (failed && cls === 'アプリの不具合') return ['不合格(アプリの不具合の候補)', actual, `${notes.join('。')}。${proof}`];
   if (failed) return errors.push(`${id}: ${failed} で落ちたが、仕分けの最後の行の分類が「${cls || 'なし'}」で、アプリの不具合か保留に分かれていない`) && null;

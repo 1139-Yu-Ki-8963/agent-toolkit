@@ -29,11 +29,11 @@ function makeOk(dir) {
   report(dir, 'results/all-1', IDS);
   report(dir, 'results/all-2', IDS);
   for (const id of IDS) report(dir, `results/single/結合-${id}`, [id]);
-  w(dir, '仕分け-結合.md', '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n| TC-001 | results/all-1 | コードの誤り | 部品の取り方 | tests/結合-TC-001.e2e.ts | はい |\n');
+  w(dir, '仕分け-結合.md', '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|\n| TC-001 | results/all-1 | コードの誤り | 部品の取り方 | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた | なし | tests/結合-TC-001.e2e.ts:2 | tests/結合-TC-001.e2e.ts | はい |\n');
   w(dir, '.env.local', `E2E_USER_ADMIN_PASSWORD=${SECRET}\n`);
   w(dir, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | URL で開いてよい | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|---|\n| 注文の一覧 | /orders | はい | メニューの「注文」 |\n');
 }
-const SORT_HEAD = '| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n';
+const SORT_HEAD = '| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|\n';
 const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '試しのファイル'];
 
 try {
@@ -45,7 +45,7 @@ try {
   check('条件ごとに終了コード 0 を出す', NAMES.every((n) => code(r0.stdout, n) === '0'), r0.stdout.trim());
 
   // 正常: 仕分けが 0 行の表でも合格する。
-  w(ok, '仕分け-結合.md', '| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n');
+  w(ok, '仕分け-結合.md', '| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|\n');
   const r1 = run(ok, '結合');
   check('0 行の仕分けは合格', code(r1.stdout, '仕分け') === '0', r1.stdout.trim());
 
@@ -53,7 +53,7 @@ try {
   const ng = path.join(tmp, 'ng');
   makeOk(ng);
   report(ng, 'results/all-2', IDS, 'failed');
-  w(ng, '仕分け-結合.md', '| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n| TC-001 | results/all-2 | わからない | a | なし | いいえ |\n');
+  w(ng, '仕分け-結合.md', '| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|\n| TC-001 | results/all-2 | わからない | a | 操作する人 通る | 3 | a.ts:1 | なし | いいえ |\n');
   w(ng, 'tests/結合-TC-002.e2e.ts', `const p = '${SECRET}';\n`);
   w(ng, 'tests/結合-TC-009.e2e.ts', "expect(1);\n");
   fs.mkdirSync(path.join(ng, '.e2e/try-files'), { recursive: true });
@@ -72,7 +72,7 @@ try {
   makeOk(bug);
   for (const out of ['results/all-1', 'results/all-2']) report(bug, out, IDS, 'failed');
   report(bug, 'results/single/結合-TC-001', ['TC-001'], 'failed');
-  w(bug, '仕分け-結合.md', `${SORT_HEAD}| TC-001 | results/all-1 | コードの誤り | ボタンの名前の誤り | tests/結合-TC-001.e2e.ts | はい |\n| TC-001 | results/all-1 | アプリの不具合 | 取り消した注文が一覧に残る(src/orders.ts:40) | なし | 不要 |\n`);
+  w(bug, '仕分け-結合.md', `${SORT_HEAD}| TC-001 | results/all-1 | コードの誤り | ボタンの名前の誤り | 操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない | なし | tests/結合-TC-001.e2e.ts:5 | tests/結合-TC-001.e2e.ts | はい |\n| TC-001 | results/all-1 | アプリの不具合 | 取り消した注文が一覧に残る | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 2/2 | src/orders.ts:40 | なし | 不要 |\n`);
   const r5 = run(bug, '結合');
   check('落ちたテストの最後の行がアプリの不具合なら、すべて 0', r5.status === 0 && NAMES.every((n) => code(r5.stdout, n) === '0'), r5.stdout.trim());
 
@@ -80,14 +80,20 @@ try {
   const held = path.join(tmp, 'held');
   makeOk(held);
   report(held, 'results/single/結合-TC-002', ['TC-002'], 'failed');
-  w(held, '仕分け-結合.md', `${SORT_HEAD}| TC-002 | results/single/結合-TC-002 | 保留(設計書への質問) | 返却の期限の日数が設計書に書かれていない(docs/設計/貸し出し.md:30) | なし | 不要 |\n`);
+  w(held, '仕分け-結合.md', `${SORT_HEAD}| TC-002 | results/single/結合-TC-002 | 保留(設計書への質問) | 返却の期限の日数が設計書に書かれていない | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | なし | docs/設計/貸し出し.md:30 | なし | 不要 |\n`);
   const r6 = run(held, '結合');
   check('落ちたテストの最後の行が保留なら、すべて 0', r6.status === 0, r6.stdout.trim());
 
   // 指摘あり: 最後の行がコードの誤りのまま落ちている。保留の行の直したかが「はい」。
-  w(bug, '仕分け-結合.md', `${SORT_HEAD}| TC-001 | results/all-1 | コードの誤り | ボタンの名前の誤り | tests/結合-TC-001.e2e.ts | はい |\n| TC-002 | results/all-2 | 保留(テストケースの修正の提案) | a | なし | はい |\n`);
+  w(bug, '仕分け-結合.md', `${SORT_HEAD}| TC-001 | results/all-1 | コードの誤り | ボタンの名前の誤り | 操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない | なし | tests/結合-TC-001.e2e.ts:5 | tests/結合-TC-001.e2e.ts | はい |\n| TC-002 | results/all-2 | 保留(テストケースの修正の提案) | a | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 0/2 | b.md:1 | なし | はい |\n`);
   const r7 = run(bug, '結合');
   check('最後の行がコードの誤りのまま落ちていると、仕分けと report は 1', code(r7.stdout, '仕分け') === '1' && code(r7.stdout, 'all-1 の report') === '1' && code(r7.stdout, 'all-1 の rows') === '1' && /TC-001: 最後の行の分類が「コードの誤り」のまま、results\/all-1\/report\.json で落ちている/.test(r7.stdout), r7.stdout.trim());
+  check('4 点の点検と判定の形が違えば出す', /TC-001: 4 点の点検が「操作する人 通る」/.test(r2.stdout) && /TC-001: 判定が「3」/.test(r2.stdout), r2.stdout.trim());
+
+  // 指摘あり(例 1): アプリの不具合の行で、4 点の点検が外れているか、判定のはいが多数でない。
+  w(bug, '仕分け-結合.md', `${SORT_HEAD}| TC-001 | results/all-1 | アプリの不具合 | 取り消した注文が一覧に残る | 操作する人 通った、事前データと場面 外れた、手順のとおり 通った、確かめる文 通った | 2/2 | src/orders.ts:40 | なし | 不要 |\n| TC-002 | results/all-1 | アプリの不具合 | 合計が違う | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 1/2 | src/orders.ts:9 | なし | 不要 |\n`);
+  const r8 = run(bug, '結合');
+  check('アプリの不具合の行が 4 点を通っていないか、はいが多数でないと、仕分けは 1', code(r8.stdout, '仕分け') === '1' && /TC-001: 分類がアプリの不具合で、4 点の点検が/.test(r8.stdout) && /TC-002: 分類がアプリの不具合で、[^\n]*判定が「1\/2」/.test(r8.stdout), r8.stdout.trim());
   check('保留の行の直したかが「はい」なら出す', /TC-002: 分類が「保留\(テストケースの修正の提案\)」で、直したかが「はい」/.test(r7.stdout), r7.stdout.trim());
 
   // 呼び出しの誤り: 工程がない。

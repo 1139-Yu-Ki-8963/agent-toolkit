@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// render-results-html.mjs のテスト。見本の e2e のフォルダは TMPDIR の下に作り、終わりに消す。
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { write, LONG_ID } from './report-fixtures.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'render-results-html.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'render-results-html-test-'));
+let failed = 0;
+const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
+const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+const summaryOf = (html) => JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
+// 2 つの文字列の定数を、ファイルの文の中から取り出して値にする。
+const consts = (src, names) => names.map((n) => { const m = src.match(new RegExp(`^const ${n} = ([\`"][\\s\\S]*?[\`"]);$`, 'm')); return m ? vm.runInNewContext(m[1]) : null; });
+
+try {
+  // CSS の写し: 1 本目のスキルが隣のフォルダにあるときだけ、STYLE と CSS_EXTRA が同じかを比べる。
+  const first = path.join(here, '..', '..', '..', 'designing-black-box-test-cases', 'scripts', 'render-html.js');
+  if (fs.existsSync(first)) {
+    const [a1, b1] = consts(fs.readFileSync(first, 'utf8'), ['STYLE', 'CSS_EXTRA']);
+    const [a2, b2] = consts(fs.readFileSync(script, 'utf8'), ['STYLE', 'CSS_EXTRA']);
+    check('STYLE が 1 本目の render-html.js の STYLE と同じ', a1 !== null && a1 === a2, `1 本目 ${a1?.length} 文字、写し ${a2?.length} 文字`);
+    check('CSS_EXTRA が 1 本目の render-html.js の CSS_EXTRA と同じ', b1 !== null && b1 === b2, `1 本目 ${b1?.length} 文字、写し ${b2?.length} 文字`);
+  } else console.log('比べない: 1 本目の render-html.js が隣のフォルダにない');
+
+  const sets = write(tmp);
+  const html = {};
+  for (const [name, s] of Object.entries(sets)) {
+    const r = run(s.e2e, s.stage, s.md, s.out);
+    const out = path.join(s.out, `結果-${s.stage}-${s.md.match(/-(\d+)\.md$/)[1]}.html`);
+    check(`${name}: 終了コード 0 で、1 行目に書いたパスを出す`, r.status === 0 && r.stdout.split('\n')[0] === out, `終了コード ${r.status}: ${r.stdout}`);
+    html[name] = fs.existsSync(path.join(s.e2e, out)) ? fs.readFileSync(path.join(s.e2e, out), 'utf8') : '';
+    const sum = summaryOf(html[name]);
+    check(`${name}: 件数が見本と同じ`, Object.entries(s.counts).every(([k, v]) => sum[k] === v), JSON.stringify(sum));
+    check(`${name}: 8 つの画面を持つ`, ['now', 'cases', 'fail', 'hold', 'prop', 'back', 'sort', 'log'].every((v) => html[name].includes(`<section class="view" id="${v}"`)), '画面が足りない');
+    check(`${name}: 結果の値は 3 つだけを出す`, !/実行前|pill r-none/.test(html[name].split('</style>')[1] ?? ''), '3 つのほかの値がある');
+    const again = run(s.e2e, s.stage, s.md, s.out);
+    check(`${name}: 同じ名前のファイルがあると、上書きせずに終了コード 1`, again.status === 1 && /^既にある: /.test(again.stdout) && fs.readFileSync(path.join(s.e2e, out), 'utf8') === html[name], `終了コード ${again.status}: ${again.stdout}`);
+  }
+
+  // 見本 1(図書の貸し出し): 記録の最後の節だけを読み、提案の反映、判定、trace.md のリンクを出す。
+  const a = html['貸し出し'];
+  check('記録の前の節を読まない', !a.includes('TC-999') && !a.includes('09:00'), '前の節の値がある');
+  check('承認が「する」で写しに入った提案は「反映した」、空の承認は(空)', /TC-103<\/span><\/td>[\s\S]*?反映した<\/span>/.test(a) && a.includes('<span class="faint">(空)</span>'), '提案の表が違う');
+  check('不合格のカードに、判定の数を出す', a.includes('判定 2 対 0') && a.includes('判定 2 対 1'), '判定の数がない');
+  check('証跡のリンクを、出力先のフォルダから見た相対パスで作る', a.includes('href="../results/all-1/report.json"') && a.includes(`href="../results/all-1/results/${encodeURIComponent('結合-TC-104-chromium')}/trace.md"`), '証跡のリンクが違う');
+  check('保留の表の ID から、テストケースのカードへ移る', /<a class="mono" href="#case-\d+">TC-109<\/a>/.test(a), '保留の ID のリンクがない');
+  check('外した項目の文を、カードに出す', a.includes('返却のあとの図書の状態の名前(設計書の矛盾。指摘-3)'), '外した項目がない');
+
+  // 見本 2(予約の受付): 出力先が e2e のフォルダの外でも、リンクがたどれる。0 行の表は「行がない」を出す。
+  const b = html['予約'];
+  check('出力先が e2e のフォルダの外でも、相対パスのリンクを作る', b.includes('href="../../e2e/results/all-2/report.json"'), 'リンクが違う');
+  check('0 行の 4 つの表(保留、提案、反映が要る変更、仕分け)は、表の代わりに「行がない」を出す', (b.match(/<p class="box empty">行がない。<\/p>/g) || []).length === 4, '0 行の表の扱いが違う');
+
+  // 見本 3(長い文字列): 文字をエスケープし、1,000 件のカードを 50 枚ごとの組にし、40 行を超える表は開くと出る形にする。
+  const c = html['長い文字列'];
+  check('文字をすべてエスケープする', !c.includes('<script>alert(1)</script>') && c.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && c.includes('&amp;amp;'), 'エスケープされていない');
+  check('1,000 件と 300 件のカードを、50 枚ごとの 20 と 6 の組にする', (c.match(/<details class="tgroup"/g) || []).length === 20 + 6, `組の数 ${(c.match(/<details class="tgroup"/g) || []).length}`);
+  check('40 行を超える 4 つの表(保留、提案、仕分け、流したコマンド)は、41 行目から先を開くと出る形にする', (c.match(/<details class="tmore">/g) || []).length === 4, '開くと出る形の表の数が違う');
+  check('長い ID のカードを持つ', c.includes(`<span class="mono">${LONG_ID}</span>`), '長い ID がない');
+
+  // 呼び出しの誤りと、形が違う入力は、終了コード 2 で書かない。
+  const s = sets['貸し出し'];
+  check('引数がないと終了コード 2', run(s.e2e).status === 2, '終了コードが 2 でない');
+  check('結果の md の名前が決まった形でないと終了コード 2', run(s.e2e, '結合', 'テストケース/テストケース-結合.md', 'x').status === 2, '終了コードが 2 でない');
+  const bad = (file, edit) => { const p = path.join(s.e2e, file); const before = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, edit(before)); const r = run(s.e2e, '結合', s.md, 'レポート-2'); fs.writeFileSync(p, before); return r; };
+  let r = bad(s.md, (t) => t.replace('| 合格 | 期待結果のとおり |', '| 未実施 | 期待結果のとおり |'));
+  check('結果の値が 3 つのどれでもないと終了コード 2', r.status === 2 && /結果「未実施」/.test(r.stdout), r.stdout);
+  r = bad('仕分け-結合.md', (t) => t.replace('| 判定(はいの数/人数) ', ''));
+  check('仕分けに列「判定(はいの数/人数)」がないと終了コード 2', r.status === 2 && /列「判定\(はいの数\/人数\)」がない/.test(r.stdout), r.stdout);
+  r = bad('記録-結合.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
+  check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stdout), r.stdout);
+  check('終了コード 2 のときは書かない', !fs.existsSync(path.join(s.e2e, 'レポート-2', '結果-結合-2.html')), '書いた');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(failed > 0 ? 1 : 0);
