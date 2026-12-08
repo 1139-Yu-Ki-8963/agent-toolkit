@@ -34,7 +34,7 @@ try {
   fs.appendFileSync(path.join(s.e2e, '仕分け-結合.md'), '| TC-101 | results/all-1 | 時々落ちる | 待ちの上限を超えた | なし | なし | tests/結合-TC-101.e2e.ts:4 | tests/結合-TC-101.e2e.ts | はい |\n');
   let r = run(s.e2e, '結合', html['貸し出し']);
   check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);
-  check('md と HTML の件数が違うと、その行を出す', /件数: sort は md 5 件、HTML 4 件/.test(r.stdout), r.stdout);
+  check('md と HTML の件数が違うと、その行を出す', /件数: sort は md 7 件、HTML 6 件/.test(r.stdout), r.stdout);
 
   // 指摘あり(見本 2): ページの中のリンクの先の id がない。
   const t = sets['予約'];

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // テスト準備の関門を確かめる(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
 // 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
-// 確かめの名前: table、report、prep、link、accounts、urls、counts、secrets、pins、telemetry、tryfiles。
-// 終了コード: 0 は合格、1 は不合格、2 は呼び出しの誤りか、読むファイルがない(counts は、counts.json がないときも 1)。
+// 確かめの名前: table、report、prep、link、accounts、needs、verified、proposals、urls、counts、secrets、pins、telemetry、tryfiles。
+// 終了コード: 0 は合格、1 は不合格、2 は呼び出しの誤りか、読むファイルがない(counts は、counts.json がないときも 1。proposals は、前の写しがないときは初回として確かめる)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -65,6 +65,152 @@ function col(t, name) {
 }
 const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows.map((r) => r[c]); };
 const results = (files) => files.flatMap((f) => JSON.parse(read(f)).run.results.filter((x) => x.selected));
+const splitIds = (v) => (v ?? '').split('、').map((s) => s.trim()).filter(Boolean);
+
+// 写しの前提条件から、呼び名ごとの ID と、「データ:」の文(末尾の「。」を除く)ごとの ID を集める。
+function needsOf(md) {
+  const t = table(md, '-');
+  const ic = col(t, 'ID');
+  const pc = col(t, '前提条件');
+  const who = new Map();
+  const data = new Map();
+  const add = (m, k, id) => m.set(k, [...new Set([...(m.get(k) ?? []), id])]);
+  if (ic < 0 || pc < 0) return { who, data };
+  for (const r of t.rows) {
+    const pre = r[pc] ?? '';
+    for (const n of (pre.match(/だれ: ([^。]+)。/)?.[1] ?? '').split('、').map((s) => s.trim())) if (n && n !== 'ログインしていない') add(who, n, r[ic]);
+    const d = pre.match(/データ: (.+)。\s*$/)?.[1]?.trim();
+    if (d && d !== 'なし') add(data, d, r[ic]);
+  }
+  return { who, data };
+}
+
+// ── URL を開く呼び出しの確かめ。3 本目の check-test-files.mjs と check-preparation-gates.mjs に、ここから checkOpenUrls までを同じ形で写す。──
+// 読むファイルの拡張子。
+const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
+
+// コメントを空白に置き換える。行の番号が変わらないように改行を残し、文字列の中は変えない。
+function blankComments(s) {
+  let out = '';
+  let q = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      out += c;
+      if (c === '\\') { out += s[i + 1] ?? ''; i++; } else if (c === q) q = '';
+    } else if (c === "'" || c === '"' || c === '`') {
+      q = c;
+      out += c;
+    } else if (c === '/' && s[i + 1] === '/') {
+      while (i < s.length && s[i] !== '\n') { out += ' '; i++; }
+      i--;
+    } else if (c === '/' && s[i + 1] === '*') {
+      const e = s.indexOf('*/', i + 2);
+      const j = e < 0 ? s.length : e + 2;
+      out += s.slice(i, j).replace(/[^\n]/g, ' ');
+      i = j - 1;
+    } else out += c;
+  }
+  return out;
+}
+
+// 画面を開く呼び出し(受け手の名前によらない .open と .goto、['open'] と ['goto']、前に . のない open( と goto()を集める。
+// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数が文字列のリテラルのときだけ持ち、${…} を \u0000 に置き換えた字とする。それ以外は null。
+function findOpenCalls(text) {
+  const s = blankComments(text);
+  const out = [];
+  const re = /\.\s*(?:open|goto)\b|\[\s*(['"`])(?:open|goto)\1\s*\]|(?<![.\w$])(?:open|goto)(?=\s*\()/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const line = s.slice(0, m.index).split('\n').length;
+    let at = m.index + m[0].length;
+    while (/\s/.test(s[at] ?? '')) at++;
+    if (s[at] !== '(') { out.push({ at: m.index, line, url: null, raw: text.split('\n')[line - 1].trim() }); continue; }
+    at++;
+    while (/\s/.test(s[at] ?? '')) at++;
+    const q = s[at];
+    let end = -1;
+    if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
+    const next = end < 0 ? '' : s.slice(end + 1).trimStart()[0];
+    if (end < 0 || (next !== ',' && next !== ')')) { out.push({ at: m.index, line, url: null, raw: s.slice(at).split(/[)\n]/)[0].trim() }); continue; }
+    const lit = s.slice(at + 1, end);
+    out.push({ at: m.index, line, url: q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit, raw: lit });
+  }
+  return out;
+}
+
+// tests/auth.setup.e2e.ts の最初の、文字列のリテラルを開く呼び出しの URL(ログインの画面)を返す。ないときは null。
+const loginUrlFrom = (text) => findOpenCalls(text).find((c) => c.url !== null)?.url ?? null;
+
+// URL の origin を外し、# と ? で分け、クエリの「キー=値」をキーの順に並べた字にする。
+function normalizeUrl(u) {
+  const bare = u.trim().replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '') || '/';
+  const [base, ...hash] = bare.split('#');
+  const [p, ...q] = base.split('?');
+  const query = q.join('?').split('&').filter(Boolean).sort((x, y) => (x.split('=')[0] < y.split('=')[0] ? -1 : x.split('=')[0] > y.split('=')[0] ? 1 : 0)).join('&');
+  return p + (query ? `?${query}` : '') + (hash.length > 0 ? `#${hash.join('#')}` : '');
+}
+
+// 型(値の入る区切りを :<名前> で書いた URL)に、開く URL(${…} を \u0000 にした字)が当たるかを見る。クエリも比べる。
+function urlMatches(pattern, url) {
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = normalizeUrl(pattern).split(/(:[A-Za-z_][A-Za-z0-9_]*)/).map((x, i) => (i % 2 ? '[^/?#&=]+' : esc(x))).join('');
+  return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
+}
+
+// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。
+// 括弧の中が / か origin 付きの URL ならその URL、仮-番号か括弧がないときは、手引きの表を列「画面」の名前で引く。括弧の中の読点のあとの語は読まない。
+// 戻り値: { urls: ID から URL の配列への Map, errors: URL を決められない ID の違反の行の配列 }。
+function startUrls(cases, screens) {
+  const urls = new Map();
+  const errors = [];
+  const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
+  for (const { id, pre } of cases) {
+    const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim();
+    if (!v || v.startsWith('なし')) { urls.set(id, []); continue; }
+    const m = v.match(/^(.*?)[((]([^))]*)[))]$/);
+    const name = (m ? m[1] : v).trim();
+    const inner = m ? m[2].split('、')[0].trim() : '';
+    if (isUrl(inner)) { urls.set(id, [inner]); continue; }
+    const u = (screens.find((r) => r.name === name)?.url ?? '').replace(/`/g, '').trim();
+    if (isUrl(u)) { urls.set(id, [u]); continue; }
+    urls.set(id, []);
+    errors.push(`${id}: 画面: ${v} の URL を決められない(手引きの表「画面の一覧とたどり方」に、列「画面」が「${name}」で、列「URL」が / で始まる行がない)`);
+  }
+  return { urls, errors };
+}
+
+// テストのファイルと準備の部品の、画面を開く呼び出しを確かめる。
+// 引数: stage は工程の語。cases は写しの行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
+// files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts は入れない)。loginUrl は loginUrlFrom の値か null。
+// 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」と、URL を決められない ID の行)の配列。
+function checkOpenUrls({ stage, cases, screens, files, loginUrl }) {
+  const { urls, errors } = startUrls(cases, screens);
+  const out = [...errors];
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const ids = cases.map((c) => c.id);
+  const all = [...new Set([...urls.values()].flat())];
+  const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
+  const byName = new RegExp(`^(?:試し|${esc(stage)})-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const inText = new RegExp(`${esc(stage)}-(${alt})(?![\\w-])`, 'gu');
+  const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
+  for (const f of files) {
+    const s = blankComments(f.text);
+    const own = ids.length > 0 ? f.path.split('/').pop().match(byName)?.[1] : undefined;
+    const shared = /^tests\/fixtures\.[a-z]+$/.test(f.path) || /^(prep|services)\//.test(f.path);
+    const marks = own || shared || ids.length === 0 ? [] : [...s.matchAll(inText)].map((m) => ({ at: m.index, id: m[1] }));
+    for (const c of findOpenCalls(f.text)) {
+      const id = own ?? marks.filter((x) => x.at < c.at).pop()?.id;
+      const allowed = id ? urls.get(id) ?? [] : shared ? all : null;
+      const relogin = allowed !== null && loginUrl !== null && /\b(clearState|credentials\.user)\s*\(/.test(s.slice(0, c.at));
+      if (c.url !== null && allowed !== null && (allowed.some((p) => urlMatches(p, c.url)) || (relogin && urlMatches(loginUrl, c.url)))) continue;
+      const note = id ? `${id} が開いてよい URL: ${list(allowed)}` : shared ? `共有の部品が開いてよい URL: ${list(all)}` : 'tests/ の部品は URL を開かない';
+      out.push(`${f.path}:${c.line}: ${c.raw}(${note})`);
+    }
+  }
+  return out;
+}
+// ── URL を開く呼び出しの確かめ、ここまで ──
 
 const COMMANDS = {
   // table <md> <見出し> [--allow-empty] [--keys <列> <基準の md> <基準の見出し> <基準の列>] [<列>=<正規表現> ...]
@@ -142,59 +288,144 @@ const COMMANDS = {
       if (row[ln] === '合わない' && !(pid >= 0 && p.rows.some((x) => x[pid] === r[0]))) fail(`${r[0]}: つながりが「合わない」で、表「テストケースの修正の提案」にこの ID の行がない`);
     }
   },
-  // accounts <写しの md> <手引き>: 前提条件の「だれ:」の呼び名のすべてが、手引きの表「テスト用アカウント」の列「テストケースでの呼び名」にある。
+  // accounts <写しの md> <手引き>: 写しの ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で、
+  // 列「テストケースでの呼び名」がその呼び名で、列「使う ID」がその ID を持つ行が 1 行だけある。e2e の名前と、呼び名と所属の組は、行ごとに違う。
   accounts() {
     const [md, guide] = args;
     if (!md || !guide) usage('accounts <写しの md> <手引き>');
-    const who = new Set(values(table(md, '-'), '前提条件')
-      .flatMap((v) => (v.match(/だれ: ([^。]+)。/)?.[1] ?? '').split('、'))
-      .map((s) => s.trim())
-      .filter((s) => s !== '' && s !== 'ログインしていない'));
-    const have = new Set(values(table(guide, 'テスト用アカウント'), 'テストケースでの呼び名'));
-    for (const n of who) if (!have.has(n)) fail(`前提条件の呼び名「${n}」が、手引きの表「テスト用アカウント」の列「テストケースでの呼び名」にない`);
+    const { who } = needsOf(md);
+    const t = table(guide, 'テスト用アカウント');
+    const nc = col(t, 'テストケースでの呼び名');
+    const ic = col(t, '使う ID');
+    const ec = col(t, 'e2e の名前');
+    const gc = col(t, '所属');
+    if (nc < 0 || ic < 0 || ec < 0 || gc < 0) return;
+    for (const [name, ids] of who) {
+      for (const id of ids) {
+        const n = t.rows.filter((r) => r[nc] === name && splitIds(r[ic]).includes(id)).length;
+        if (n !== 1) fail(`${id}: 呼び名「${name}」で、列「使う ID」にこの ID を持つ行が ${n} 行ある(1 行のはず)`);
+      }
+    }
+    for (const [label, key] of [['e2e の名前', (r) => r[ec]], ['呼び名と所属の組', (r) => `${r[nc]}、${r[gc]}`]]) {
+      const seen = new Set();
+      for (const r of t.rows) { if (seen.has(key(r))) fail(`${label}「${key(r)}」の行が 2 行以上ある`); seen.add(key(r)); }
+    }
   },
-  // urls <手引き>: tests/、prep/、services/、.e2e/try-files/ の .ts(tests/auth.setup.e2e.ts を除く)の app.open( と goto( の第 1 引数が、
-  // 手引きの表「画面の一覧とたどり方」で列「URL で開いてよい」が「はい」の行の列「URL」の型のどれかに当たる。
-  urls() {
-    const [guide] = args;
-    if (!guide) usage('urls <手引き>');
-    const t = table(guide, '画面の一覧とたどり方');
-    const uc = col(t, 'URL');
-    const oc = col(t, 'URL で開いてよい');
-    if (uc < 0 || oc < 0) return;
-    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pats = t.rows.filter((r) => r[oc] === 'はい').map((r) => r[uc].replace(/`/g, '').split('?')[0].trim())
-      .map((u) => new RegExp(`^${u.split(/(:[A-Za-z_][A-Za-z0-9_]*)/).map((x, i) => (i % 2 ? '[^/]+' : esc(x))).join('')}$`, 'u'));
-    const files = walk(['tests', 'prep', 'services', path.join('.e2e', 'try-files')])
-      .filter((f) => f.endsWith('.ts') && path.normalize(f) !== path.join('tests', 'auth.setup.e2e.ts'));
-    for (const f of files) {
-      const s = read(f);
-      const re = /(?:\bapp\.open|\bgoto)\s*\(\s*/g;
-      let m;
-      while ((m = re.exec(s))) {
-        const at = m.index + m[0].length;
-        const line = s.slice(0, m.index).split('\n').length;
-        const q = s[at];
-        let end = -1;
-        if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
-        const rest = end < 0 ? '' : s.slice(end + 1).trimStart()[0];
-        if (end < 0 || (rest !== ',' && rest !== ')')) { fail(`${f}:${line}: ${s.slice(at).split(/[)\n]/)[0].trim()}`); continue; }
-        const lit = s.slice(at + 1, end);
-        const url = (q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit).split('?')[0];
-        if (!pats.some((p) => p.test(url))) fail(`${f}:${line}: ${lit}`);
+  // needs <写しの md> <手引き>: 写しの前提条件から作った呼び名ごとの ID と、「データ:」の文ごとの ID が、
+  // 手引きの表「テスト用アカウント」(呼び名が同じ行の列「使う ID」を合わせたもの)と表「要るデータ」(列「条件」が文と同じ 1 行の列「ID」)と同じ。
+  needs() {
+    const [md, guide] = args;
+    if (!md || !guide) usage('needs <写しの md> <手引き>');
+    const { who, data } = needsOf(md);
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const check = (label, t, keyCol, idCol, want, one) => {
+      const kc = col(t, keyCol);
+      const ic = col(t, idCol);
+      if (kc < 0 || ic < 0) return;
+      for (const [k, ids] of want) {
+        const rows = t.rows.filter((r) => r[kc] === k);
+        const got = [...new Set(rows.flatMap((r) => splitIds(r[ic])))].sort();
+        const exp = [...ids].sort();
+        if (rows.length === 0) fail(`${label}「${k}」の行がない(写しの ${exp.join('、')} が使う)`);
+        else if (one && rows.length > 1) fail(`${label}「${k}」の行が ${rows.length} 行ある(1 行のはず)`);
+        else if (!same(got, exp)) fail(`${label}「${k}」の列「${idCol}」が ${got.join('、') || '空'} で、写しから作った ${exp.join('、')} と違う`);
+      }
+      for (const r of t.rows) if (!want.has(r[kc])) fail(`${label}「${r[kc]}」は、写しの前提条件にない`);
+    };
+    check('呼び名', table(guide, 'テスト用アカウント'), 'テストケースでの呼び名', '使う ID', who, false);
+    check('要るデータの条件', table(guide, '要るデータ'), '条件', 'ID', data, true);
+  },
+  // verified <手引き> <工程> <setup の report.json> <prep の report.json>: 列「確かめ」が、すべての行で「通った」で、行ごとに根拠のテストが合格している。
+  // アカウントの行の根拠は、題名「<名前> でログインする」のテスト。要るデータの行の根拠は、列「ID」の ID ごとの群「[準備] <工程>-<ID>」で、
+  // 群のテストがすべて合格し、題名「手順の最初の画面に対象のデータが出る」か「読む手段で対象のデータを読める」のテストを持つ。
+  verified() {
+    const [guide, stage, setup, prepReport] = args;
+    if (!guide || !stage || !setup || !prepReport) usage('verified <手引き> <工程> <setup の report.json> <prep の report.json>');
+    const rs = results([setup, prepReport]);
+    const title = (x) => x.titlePath[x.titlePath.length - 1];
+    const EVIDENCE = ['手順の最初の画面に対象のデータが出る', '読む手段で対象のデータを読める'];
+    const a = table(guide, 'テスト用アカウント');
+    const nc = col(a, '名前');
+    const ac = col(a, '確かめ');
+    if (nc >= 0 && ac >= 0) {
+      for (const r of a.rows) {
+        if (r[ac] !== '通った') fail(`テスト用アカウント ${r[nc]}: 確かめが「${r[ac]}」`);
+        else if (!rs.some((x) => title(x) === `${r[nc]} でログインする` && x.status === 'passed')) fail(`テスト用アカウント ${r[nc]}: 確かめが「通った」で、合格した「${r[nc]} でログインする」のテストが report にない`);
+      }
+    }
+    const d = table(guide, '要るデータ');
+    const ic = col(d, 'ID');
+    const dc = col(d, '確かめ');
+    if (ic < 0 || dc < 0) return;
+    for (const r of d.rows) {
+      if (r[dc] !== '通った') { fail(`要るデータ ${r[ic]}: 確かめが「${r[dc]}」`); continue; }
+      for (const id of splitIds(r[ic])) {
+        const mine = rs.filter((x) => x.titlePath[0] === `[準備] ${stage}-${id}`);
+        if (mine.length === 0 || !mine.every((x) => x.status === 'passed') || !mine.some((x) => EVIDENCE.includes(title(x)))) fail(`要るデータ ${id}: 確かめが「通った」で、群「[準備] ${stage}-${id}」に、すべて合格し「${EVIDENCE.join('」か「')}」を持つテストがない`);
       }
     }
   },
-  // counts <counts.json>: before と after の表の集まりが同じで、表ごとの数が同じ。ファイルがないときも不合格にする。
+  // proposals <突き合わせ> <前の突き合わせの写し>: 表「テストケースの修正の提案」の列「承認」が、空か、
+  // 前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。前の写しがないとき(初回)は、すべて空である。
+  proposals() {
+    const [match, prev] = args;
+    if (!match || !prev) usage('proposals <突き合わせ> <前の突き合わせの写し>');
+    const H = 'テストケースの修正の提案';
+    const KEY = ['ID', '元の文', '直す案'];
+    const t = table(match, H);
+    const ac = col(t, '承認');
+    if (ac < 0 || KEY.map((n) => col(t, n)).some((c) => c < 0)) return;
+    const key = (tb, r) => KEY.map((n) => r[tb.cols.indexOf(n)] ?? '').join('\u0000');
+    const p = fs.existsSync(prev) ? tables(read(prev)).find((x) => x.head === H) : undefined;
+    const pa = p ? p.cols.indexOf('承認') : -1;
+    for (const r of t.rows) {
+      const v = r[ac] ?? '';
+      const id = r[t.cols.indexOf('ID')];
+      if (v === '') continue;
+      const before = p && pa >= 0 && KEY.every((n) => p.cols.includes(n)) ? p.rows.find((x) => key(p, x) === key(t, r)) : undefined;
+      if (!/^(する|しない)$/.test(v)) fail(`${id}: 承認が「${v}」で、「する」か「しない」か空でない`);
+      else if (!before) fail(`${id}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが足す行の承認は空にする)`);
+      else if ((before[pa] ?? '') !== v) fail(`${id}: 承認が「${v}」で、前の突き合わせの同じ行の承認「${before[pa] ?? ''}」と違う`);
+    }
+  },
+  // urls <写しの md> <手引き>: tests/、prep/、services/、.e2e/try-files/ のコードのファイル(tests/auth.setup.e2e.ts を除く)の、画面を開く呼び出しを checkOpenUrls で確かめる。
+  urls() {
+    const [md, guide] = args;
+    if (!md || !guide) usage('urls <写しの md> <手引き>');
+    const stage = path.basename(md).match(/^テストケース-(.+)\.md$/)?.[1];
+    if (!stage) usage(`写しの名前が「テストケース-<工程>.md」の形でない: ${md}`);
+    const t = table(md, '-');
+    const ic = col(t, 'ID');
+    const pc = col(t, '前提条件');
+    const s = table(guide, '画面の一覧とたどり方');
+    const nc = col(s, '画面');
+    const uc = col(s, 'URL');
+    if (ic < 0 || pc < 0 || nc < 0 || uc < 0) return;
+    const auth = path.join('tests', 'auth.setup.e2e.ts');
+    const files = walk(['tests', 'prep', 'services', path.join('.e2e', 'try-files')])
+      .filter((f) => CODE_EXT.test(f) && path.normalize(f) !== auth)
+      .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
+    const loginUrl = fs.existsSync(auth) ? loginUrlFrom(read(auth)) : null;
+    const cases = t.rows.map((r) => ({ id: r[ic], pre: r[pc] ?? '' }));
+    const screens = s.rows.map((r) => ({ name: r[nc], url: r[uc] ?? '' }));
+    checkOpenUrls({ stage, cases, screens, files, loginUrl }).forEach(fail);
+  },
+  // counts <counts.json>: tables(DB のカタログから取った表の一覧)が 1 つ以上あり、before と after の表の集まりが tables と同じで、表ごとの数が同じ。
+  // ファイルがないときも不合格にする。
   counts() {
     const [file] = args;
     if (!file) usage('counts <counts.json>');
     let j;
     try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { fail(`${file}: 読めないか、JSON でない`); return; }
+    const tb = Array.isArray(j.tables) ? j.tables : [];
     const b = j.before ?? {};
     const a = j.after ?? {};
-    if (Object.keys(b).length === 0) fail(`${file}: before に表がない`);
-    for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) if (b[k] !== a[k]) fail(`${k}: 前 ${b[k] ?? 'なし'}、後 ${a[k] ?? 'なし'}`);
+    if (tb.length === 0) fail(`${file}: tables に表がない`);
+    for (const k of tb) for (const [name, x] of [['before', b], ['after', a]]) if (!(k in x)) fail(`${k}: 表の一覧にあり、${name} にない`);
+    for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
+      if (!tb.includes(k)) fail(`${k}: before か after にあり、表の一覧にない`);
+      else if (k in b && k in a && b[k] !== a[k]) fail(`${k}: 前 ${b[k]}、後 ${a[k]}`);
+    }
   },
   // secrets: .env.local の 6 文字以上の値を、コードと md から探す。
   secrets() {

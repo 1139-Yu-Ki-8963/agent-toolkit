@@ -12,6 +12,8 @@ const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
 const MD = `テストケース/テストケース-${stage}.md`;
 const SORT = `仕分け-${stage}.md`;
+const MATCH = `突き合わせ-${stage}.md`;
+const PROPOSAL = 'テストケースの修正の提案';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
 let errors = [];
@@ -40,7 +42,7 @@ function tables(text) {
   const out = [];
   let head = '';
   let fence = false;
-  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
@@ -69,6 +71,8 @@ function col(t, name) {
   return c;
 }
 const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows.map((r) => r[c]); };
+// 表の行を、列の名前を鍵にした組にする。
+const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
 
 const idOf = (f) => (typeof f === 'string' && f.startsWith(`tests/${stage}-`) && f.endsWith('.e2e.ts') ? f.slice(`tests/${stage}-`.length, -'.e2e.ts'.length) : null);
@@ -149,6 +153,13 @@ const CONDITIONS = [
     const done = col(t, '直したか');
     const four = col(t, '4 点の点検');
     const vote = col(t, '判定(はいの数/人数)');
+    const before = col(t, '変える前の確かめる文');
+    const after = col(t, '変えた後の確かめる文');
+    const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
+    if (!p) throw new Unreadable(`${MATCH} に、見出し「${PROPOSAL}」の下の表がない`);
+    const pid = col(p, 'ID');
+    const md = firstTable(MD);
+    const lastChange = new Map();
     for (const r of t.rows) {
       const v = r[cls] ?? '';
       if (cls >= 0 && !LEFT.test(v) && !SORTED.test(v)) fail(`${SORT}: ${r[0]}: 分類が「${v}」`);
@@ -158,6 +169,30 @@ const CONDITIONS = [
       if (four >= 0 && r[four] !== 'なし' && !FOUR.test(r[four] ?? '')) fail(`${SORT}: ${r[0]}: 4 点の点検が「${r[four]}」`);
       if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[2] >= 2 && +m[1] <= +m[2])) fail(`${SORT}: ${r[0]}: 判定が「${r[vote]}」`);
       if (v === 'アプリの不具合' && four >= 0 && vote >= 0 && !(r[four] === PASSED && m && 2 * m[1] > +m[2])) fail(`${SORT}: ${r[0]}: 分類がアプリの不具合で、4 点の点検が「${r[four]}」、判定が「${r[vote]}」`);
+      // 保留の行は 4 点とも通り、保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」に同じ ID の行を持つ。
+      if (v.startsWith('保留(') && four >= 0 && r[four] !== PASSED) fail(`${SORT}: ${r[0]}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
+      if (v === '保留(テストケースの修正の提案)' && pid >= 0 && !p.rows.some((x) => x[pid] === r[0])) fail(`${SORT}: ${r[0]}: 分類が保留(テストケースの修正の提案)で、${MATCH} の表「${PROPOSAL}」にこの ID の行がない`);
+      // 変える前と後の確かめる文は、両方「なし」か、両方が「期待結果 <番号>: <expect の文>」を「 / 」でつないだ形の違う文で、
+      // 「なし」でない行は、分類がコードの誤りで、4 点の点検の確かめる文が外れ、番号がその行の期待結果の番号にある。
+      if (before < 0 || after < 0) continue;
+      const [b, a] = [r[before] ?? '', r[after] ?? ''];
+      if (b === 'なし' && a === 'なし') continue;
+      const parts = (x) => x.split(' / ').map((y) => y.trim().match(/^期待結果 (\d+): (.+)$/));
+      if (b === 'なし' || a === 'なし' || b === a || [...parts(b), ...parts(a)].some((x) => !x)) { fail(`${SORT}: ${r[0]}: 変える前の確かめる文が「${b}」、変えた後の確かめる文が「${a}」`); continue; }
+      if (v !== 'コードの誤り' || !/確かめる文 外れた$/.test(r[four] ?? '')) fail(`${SORT}: ${r[0]}: 確かめる文を変えたのに、分類が「${v}」で、4 点の点検が「${r[four]}」`);
+      const row = objs(md).find((x) => x.ID === r[0]);
+      const nums = [...String(row?.['期待結果'] ?? '').matchAll(/(?:^|\s)(\d+)\. /g)].map((x) => x[1]);
+      for (const x of [...parts(b), ...parts(a)]) if (!nums.includes(x[1])) fail(`${SORT}: ${r[0]}: 確かめる文の「期待結果 ${x[1]}」が、テストケースの期待結果の番号にない`);
+      lastChange.set(r[0], { b: parts(b).map((x) => x[2]), a: parts(a).map((x) => x[2]) });
+    }
+    // ID ごとの最後の変更の、変えた後の文が今のテストのファイルにあり、変える前の文がない(空白の違いは見ない)。
+    const flat = (x) => x.replace(/\s+/g, ' ').trim();
+    for (const [id, c] of lastChange) {
+      const f = `tests/${stage}-${id}.e2e.ts`;
+      let text;
+      try { text = flat(fs.readFileSync(f, 'utf8')); } catch { fail(`${SORT}: ${id}: ${f} を読めない`); continue; }
+      for (const x of c.a) if (!text.includes(flat(x))) fail(`${SORT}: ${id}: 変えた後の確かめる文「${x}」が ${f} にない`);
+      for (const x of c.b) if (text.includes(flat(x))) fail(`${SORT}: ${id}: 変える前の確かめる文「${x}」が ${f} に残っている`);
     }
     const failing = new Map();
     let reps = [...ALL1, ...ALL2];

@@ -15,12 +15,13 @@ export const LONG_URL = 'https://example.com/workspaces/acme/projects/q3-launch/
 export const LONG_MARK = '🦊 Fox の <script>alert(1)</script> と &amp; の扱い';
 
 const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(15);
-const SORT_HEAD = '| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|';
+const SORT_HEAD = '| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|';
 const PASS4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
 const row = (c) => `| ${c.id} | 画面：一覧 | 観点 | ${c.check} | 技法 | ${c.pre ?? 'だれ: 係。画面: 一覧(/list)。データ: なし。'} | なし | 値 | 1. 押す。 | ${c.expected} | ${c.result ?? ''} | ${c.actual ?? ''} | ${c.result ? '2026-12-05' : ''} | ${c.result ? 'AI(e2e 1.2.3)' : ''} | ${c.evidence ?? ''} |`;
 const mdText = (stage, cs) => `# ${stage}のテストケース\n\n- 写しの元: docs/テストケース-${stage}.md\n- テストベース: docs/設計.md\n\n${HEAD}\n${cs.map(row).join('\n')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n`;
 const proposalMd = (stage, ps) => `# ${stage}の突き合わせ\n\n| ID | 種類 | 扱い | 根拠 |\n|---|---|---|---|\n| TC-1 | 一致 | 期待結果のまま書く | a.ts:1 |\n\n## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n${ps.map((p) => `| ${p.join(' | ')} |`).join('\n')}${ps.length ? '\n' : ''}`;
-const sortMd = (stage, rows) => `# ${stage}の失敗の仕分け\n\n${SORT_HEAD}\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}${rows.length ? '\n' : ''}`;
+// 仕分けの行は、列 ID から直したかまでの 9 つの値か、変える前と後の確かめる文を足した 11 の値。9 つのときは、2 つの列を「なし」にする。
+const sortMd = (stage, rows) => `# ${stage}の失敗の仕分け\n\n${SORT_HEAD}\n${rows.map((r) => `| ${[...r, ...['なし', 'なし'].slice(r.length - 9)].join(' | ')} |`).join('\n')}${rows.length ? '\n' : ''}`;
 const section = (cmds, backs) => `## E2E テストの作成と実行\n\n### 手順ごとの時刻\n\n| 段 | 始めた時刻 | 終えた時刻 |\n|---|---|---|\n| step 4-1 | 10:02 | 10:15 |\n\n### 流したコマンド\n\n| 時刻 | コマンド | サンドボックスの中か外か | 終了コード |\n|---|---|---|---|\n${cmds.map((c) => `| ${c.join(' | ')} |`).join('\n')}\n\n### 判定\n\nなし\n\n### 反映した提案\n\n${backs.length ? `| ID | 元の文 | 変えた文 | 承認した提案の根拠 |\n|---|---|---|---|\n${backs.map((b) => `| ${b.join(' | ')} |`).join('\n')}` : 'なし'}\n\n### 手順書で進められなかった点\n\nなし\n`;
 const report = '{"run":{"status":"passed"}}\n';
 
@@ -42,6 +43,9 @@ function loans(e2e) {
     { id: 'TC-107', check: '返却を登録すると、図書の状態が貸し出しできる状態に戻る', expected: '1. 図書の状態が戻る 外した項目: 返却のあとの図書の状態の名前(設計書の矛盾。指摘-3)', result: '保留(設計書への質問がある)', actual: '期待結果のとおり', evidence: `設計書への質問(指摘-3)。${ev('all-2')}` },
     { id: 'TC-109', check: '1 人が借りられる冊数の上限を超えると、登録できない', pre: 'だれ: 図書の係。画面: 一覧。データ: 借りている図書が 4 冊。', expected: '1. 登録できない。', result: '保留(テストケースの修正の提案がある)', actual: '登録できる。', evidence: `テストケースの修正の提案(突き合わせ-結合.md の表「テストケースの修正の提案」)。${ev('all-1')}` },
     { id: 'TC-110', check: '予約を取り消すと、予約の一覧から消える', expected: '1. 一覧から消える。', result: '不合格(アプリの不具合の候補)', actual: '一覧に残る。', evidence: `アプリの不具合の候補(仕分け-結合.md)。${ev('all-1')}` },
+    { id: 'TC-111', check: '延滞の図書を返すと、延滞の表示が消える', expected: '1. 延滞の表示が消える。', result: '保留(テストケースの修正の提案がある)', actual: '延滞の表示が残る。', evidence: `テストケースの修正の提案(突き合わせ-結合.md の表「テストケースの修正の提案」)。アプリの不具合の候補(仕分け-結合.md)。${ev('all-1')}` },
+    { id: 'TC-112', check: '貸し出しの期限を延ばすと、期限が 7 日のびる', expected: '1. 期限が 7 日のびる。', result: '保留(テストケースの修正の提案がある)', actual: '期限が 14 日のびる。', evidence: `テストケースの修正の提案(突き合わせ-結合.md の表「テストケースの修正の提案」)。${ev('all-1')}` },
+    { id: 'TC-113', check: '予約の図書が返ると、予約した人に知らせが出る', pre: 'だれ: 図書の係。画面: 一覧。データ: 予約が 1 件ある。', expected: '1. 知らせが出る。', result: '保留(テストケースの修正の提案がある)', actual: '期待結果のとおり', evidence: `テストケースの修正の提案(突き合わせ-結合.md の表「テストケースの修正の提案」)。${ev('all-2')}` },
   ];
   const copy = cs.map((c) => ({ ...c, pre: c.id === 'TC-103' ? 'だれ: 図書の係。画面: 図書の一覧。データ: 図書が 1 冊ある。' : c.pre, result: '', actual: '', evidence: '' }));
   const old = section([['09:00', 'node <skill>/scripts/run-e2e-tests.mjs 結合', '外', '1']], [['TC-999', '前の回の文', '前の回の変えた文', '前の回']]);
@@ -52,19 +56,23 @@ function loans(e2e) {
       ['TC-109', 'データ: 借りている図書が 4 冊。', 'データ: 借りている図書が 5 冊。', 'docs/設計.md:142', ''],
       ['TC-103', '画面: 図書の詳細。', '画面: 図書の一覧。', 'docs/画面.md:12', 'する'],
       ['TC-106', 'だれ: 図書の係。', 'だれ: 図書の係か館長。', 'docs/権限.md:7', 'しない'],
+      ['TC-111', '1. 延滞の表示が消える。', '1. 延滞の表示が翌日に消える。', 'docs/設計.md:95', 'しない'],
+      ['TC-113', 'データ: 予約が 2 件ある。', 'データ: 予約が 3 件ある。', 'docs/設計.md:150', 'する'],
     ]),
     '仕分け-結合.md': sortMd('結合', [
-      ['TC-105', 'results/all-1', 'コードの誤り', '登録のボタンが見つからない', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'tests/結合-TC-105.e2e.ts:12', 'tests/結合-TC-105.e2e.ts', 'はい'],
+      ['TC-105', 'results/all-1', 'コードの誤り', '登録のボタンが見つからない', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 外れた', 'なし', 'tests/結合-TC-105.e2e.ts:12', 'tests/結合-TC-105.e2e.ts', 'はい', "期待結果 1: await expect(screen.getByText('登録')).toBeVisible()", "期待結果 1: await expect(screen.getByText('登録しました')).toBeVisible()"],
       ['TC-104', 'results/all-1', 'アプリの不具合', '行に何も出ない。', PASS4, '2/2', 'docs/設計.md:88', 'なし', '不要'],
       ['TC-110', 'results/all-1', 'アプリの不具合', '一覧に残る。', PASS4, '2/3', 'docs/設計.md:120', 'なし', '不要'],
       ['TC-109', 'results/all-1', '保留(テストケースの修正の提案)', '登録できる。', PASS4, '0/2', 'docs/設計.md:142', 'なし', '不要'],
+      ['TC-111', 'results/all-1', 'アプリの不具合', '延滞の表示が残る。', PASS4, '2/3', 'docs/設計.md:95', 'なし', '不要'],
+      ['TC-112', 'results/all-1', '保留(テストケースの修正の提案)', '期限が 14 日のびる。', PASS4, '0/2', 'docs/設計.md:101', 'なし', '不要'],
     ]),
     '記録-結合.md': `${old}\n${section([['10:02', 'node <skill>/scripts/run-e2e-tests.mjs 結合 テストケース/テストケース-結合.md', '外', '1'], ['10:31', 'node <skill>/scripts/rerun-fixed-tests.mjs 結合 --outputs results/all-1', '外', '0'], ['10:44', 'node <skill>/scripts/check-end-conditions.mjs 結合', '外', '0']], [['TC-103', '画面: 図書の詳細。', '画面: 図書の一覧。', 'docs/画面.md:12']])}`,
     'results/all-1/report.json': report,
     'results/all-2/report.json': report,
     'results/all-1/results/結合-TC-104-chromium/trace.md': '# trace\n',
   });
-  return { stage: '結合', md: 'テストケース/テストケース-結合-2.md', out: 'レポート', counts: { cases: 7, pass: 3, fail: 2, hold: 2, prop: 3, back: 1, sort: 4, log: 3 } };
+  return { stage: '結合', md: 'テストケース/テストケース-結合-2.md', out: 'レポート', counts: { cases: 10, pass: 3, fail: 2, hold: 5, prop: 5, back: 1, sort: 6, log: 3 } };
 }
 
 // 見本 2: 予約の受付(単体)。すべて合格で、提案、仕分け、反映した提案が 0 行。出力先は e2e のフォルダの外。
@@ -81,7 +89,7 @@ function reservations(e2e) {
   return { stage: '単体', md: 'テストケース/テストケース-単体-4.md', out: '../共有/結果のレポート', counts: { cases: 3, pass: 3, fail: 0, hold: 0, prop: 0, back: 0, sort: 0, log: 1 } };
 }
 
-// 見本 3: 長い文字列(結合)。1,000 件のうち合格 550、不合格 300、保留 150。提案 120 行、仕分け 300 行、流したコマンド 60 行。
+// 見本 3: 長い文字列(結合)。1,000 件のうち合格 550、不合格 300、保留 150。提案 120 行、仕分け 330 行、流したコマンド 60 行。
 function long(e2e) {
   const cs = [];
   for (let i = 1; i <= 1000; i++) {
@@ -95,6 +103,8 @@ function long(e2e) {
       evidence: result === '合格' ? '`results/all-2/report.json`' : `アプリの不具合の候補(仕分け-結合.md)。\`results/all-1/report.json\`` });
   }
   const sorts = cs.filter((c) => c.result.startsWith('不合格')).map((c, k) => [c.id, 'results/all-1', 'アプリの不具合', `${LONG_URL} に移る`, PASS4, '2/2', `${LONG_PATH(k % 10)}:120`, 'なし', '不要']);
+  // 保留のうち 30 件は、仕分けの最後の行がアプリの不具合で、アプリの不具合の候補でもある。
+  sorts.push(...cs.filter((c) => c.result.startsWith('保留')).slice(0, 30).map((c, k) => [c.id, 'results/all-1', 'アプリの不具合', `${LONG_JA}`, PASS4, '2/3', `${LONG_PATH(k % 10)}:120`, 'なし', '不要', `期待結果 2: await expect(screen.getByText('${LONG_JA}')).toBeVisible()`, `期待結果 2: await expect(screen.getByRole('alert', '${LONG_URL}')).toBeVisible()`]));
   const props = cs.filter((c) => c.result.startsWith('保留')).slice(0, 120).map((c, k) => [c.id, `だれ: 管理者。画面: 申請の画面(${LONG_URL}、仮-1)。データ: 申請が 1 件ある。`, `${LONG_JA}。「年齢 \\| 生年月日」は 🦊 の会員だけが入れる。`, `${LONG_PATH(k % 10)}:120`, '']);
   props[0][0] = LONG_ID;
   const cmds = Array.from({ length: 60 }, (_, k) => [`${String(10 + Math.floor(k / 60)).padStart(2, '0')}:${String(k).padStart(2, '0')}`, `node <skill>/scripts/rerun-fixed-tests.mjs 結合 --outputs results/single/結合-${LONG_ID},results/all-1`, '外', '0']);
@@ -108,7 +118,7 @@ function long(e2e) {
     'results/all-2/report.json': report,
     [`results/all-1/results/結合-${LONG_ID}-chromium/trace.md`]: '# trace\n',
   });
-  return { stage: '結合', md: 'テストケース/テストケース-結合-12.md', out: `レポート/${LONG_ID}`, counts: { cases: 1000, pass: 550, fail: 300, hold: 150, prop: 120, back: 1, sort: 300, log: 60 } };
+  return { stage: '結合', md: 'テストケース/テストケース-結合-12.md', out: `レポート/${LONG_ID}`, counts: { cases: 1000, pass: 550, fail: 300, hold: 150, prop: 120, back: 1, sort: 330, log: 60 } };
 }
 
 export const SETS = { 貸し出し: loans, 予約: reservations, 長い文字列: long };

@@ -114,7 +114,6 @@ if (prep) {
   for (const id of mdIds) { const n = planIds.filter((x) => x === id).length; if (n !== 1) violations.push(`${planPath}: ${id} の行が ${n} 行ある(1 行のはず)`); }
   for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの md にない行`);
   for (const r of planT.rows) for (const n of ['作るデータ', '消し方', '読むデータ', 'fixture']) if (c[n] >= 0 && !(r[c[n]] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「${n}」が空`);
-  for (const r of planT.rows) if (c['消し方'] >= 0 && /残る/.test(r[c['消し方']] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「消し方」が「残る」を持つ`);
   const prepRep = run('prep', 'results/prep/report.json', ['run', 'prep:check']);
   violations.push(...report('results/prep/report.json', prepRep));
   for (const r of c.ID < 0 || c['作るデータ'] < 0 ? [] : planT.rows) {

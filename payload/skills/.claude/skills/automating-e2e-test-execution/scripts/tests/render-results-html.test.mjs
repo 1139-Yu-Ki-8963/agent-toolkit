@@ -50,6 +50,16 @@ try {
   check('証跡のリンクを、出力先のフォルダから見た相対パスで作る', a.includes('href="../results/all-1/report.json"') && a.includes(`href="../results/all-1/results/${encodeURIComponent('結合-TC-104-chromium')}/trace.md"`), '証跡のリンクが違う');
   check('保留の表の ID から、テストケースのカードへ移る', /<a class="mono" href="#case-\d+">TC-109<\/a>/.test(a), '保留の ID のリンクがない');
   check('外した項目の文を、カードに出す', a.includes('返却のあとの図書の状態の名前(設計書の矛盾。指摘-3)'), '外した項目がない');
+  // 保留の画面: 次にすることを、提案の行の状態(承認が空、しない、するで写しに入っていない、行がない)で分け、アプリの不具合の候補を出す。
+  const holdRow = (id) => (a.match(/<section class="view" id="hold"[\s\S]*?<\/section>/)?.[0] ?? '').split('<tr class="r">').find((x) => x.includes(`>${id}</a>`)) ?? '';
+  check('承認が空の提案の行は、承認を書く文', holdRow('TC-109').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-109'));
+  check('承認が「しない」の提案の行は、アプリの担当者に確かめる文で、アプリの不具合の候補が「はい」', holdRow('TC-111').includes('提案を採らないと決めた。テストケースの期待結果を正とし') && holdRow('TC-111').includes('はい(判定 2 対 1)'), holdRow('TC-111'));
+  check('提案の行がない行は、提案の行を足す文', holdRow('TC-112').includes('この ID の承認を待つ行がない') && holdRow('TC-112').includes('<td class="w">いいえ</td>'), holdRow('TC-112'));
+  check('承認が「する」で写しに入っていない行は、元の文を合わせる文', holdRow('TC-113').includes('承認した提案の元の文が写しにない'), holdRow('TC-113'));
+  check('設計書への質問の行は、指摘の番号を確かめる文', holdRow('TC-107').includes('指摘-3 を設計書の作成者に確かめる'), holdRow('TC-107'));
+  check('保留のカードに、アプリの不具合の候補の判定と根拠を出す', /TC-111[\s\S]*?<dt>アプリの不具合の候補<\/dt><dd>判定 2 対 1。根拠: docs\/設計\.md:95<\/dd>/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), 'カードにない');
+  check('今回の結果の文に、アプリの不具合の候補でもある保留の数を出す', a.includes('1 件は、アプリの不具合の候補でもある'), '今回の結果の文にない');
+  check('仕分けの表に、変える前と後の確かめる文の列を出す', a.includes('<th>変える前の確かめる文</th>') && a.includes("getByText(&#39;登録しました&#39;)"), '列がない');
 
   // 見本 2(予約の受付): 出力先が e2e のフォルダの外でも、リンクがたどれる。0 行の表は「行がない」を出す。
   const b = html['予約'];

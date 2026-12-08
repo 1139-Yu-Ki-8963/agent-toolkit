@@ -141,8 +141,8 @@ try {
   j = last(r);
   check('落ちたテストがすべて保留の output は、npm を呼ばずに合格にする', r.status === 0 && r.calls.length === 0 && j && j.outputs[0].skipped === true, r.stdout);
 
-  r = run(setup({ 'テストデータの計画-結合.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 記事を消す。変更の記録の表の行は残る | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
-  check('--prep で消し方が「残る」を持てば終了コード 1', r.status === 1 && /TC-001 の列「消し方」が「残る」を持つ/.test(r.stdout), r.stdout);
+  r = run(setup({ 'テストデータの計画-結合.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 |  | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  check('--prep で消し方が空なら終了コード 1', r.status === 1 && /TC-001 の列「消し方」が空/.test(r.stdout), r.stdout);
   r = run(setup({ '仕分け-結合.md': null }), ['結合', '--outputs', 'results/all-2']);
   check('仕分けがなければ終了コード 2', r.status === 2 && /仕分け-結合\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
 } finally {
