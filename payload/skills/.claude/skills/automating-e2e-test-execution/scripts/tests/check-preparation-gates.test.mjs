@@ -92,6 +92,18 @@ try {
   const rl = run(ok, {}, '結合');
   check('「合わない」と提案の行の組は、つながりも突き合わせも 0', code(rl.stdout, 'つながり') === '0' && code(rl.stdout, '突き合わせ') === '0', rl.stdout.trim());
 
+  // 判定が割れたまま(例 7: 注文の取り消し): つながりと不具合の候補が「割れたまま」で、根拠が「判定が割れたまま」の提案を持てば 0、持たなければ 1。
+  const split = path.join(tmp, 'split');
+  makeOk(split);
+  replace(split, '突き合わせ-結合.md', '| いいえ | 合う |', '| 割れたまま | 割れたまま |');
+  const splitBase = fs.readFileSync(path.join(split, '突き合わせ-結合.md'), 'utf8');
+  w(split, '突き合わせ-結合.md', `${splitBase}| TC-002 | データ: 取り消した注文が 1 件ある。 | データ: <決める値: TC-001 の期待結果のあとの注文の状態>の注文が 1 件ある。 | 判定が割れたまま(判定者 1: 合う、判定者 2: 数えない、判定者 3: 合わない)。docs/設計/注文.md:70 | |\n`);
+  const rs = run(split, {}, '結合');
+  check('「割れたまま」と、根拠が「判定が割れたまま」の提案の組は、つながりも突き合わせも 0', code(rs.stdout, 'つながり') === '0' && code(rs.stdout, '突き合わせ') === '0', rs.stdout.trim());
+  w(split, '突き合わせ-結合.md', splitBase);
+  const rs2 = run(split, {}, '結合');
+  check('根拠が「判定が割れたまま」の提案のない「割れたまま」は、つながりが 1 で、2 つの列を出す', code(rs2.stdout, 'つながり') === '1' && /TC-002: つながりが「割れたまま」で/.test(rs2.stdout) && /TC-002: 不具合の候補が「割れたまま」で/.test(rs2.stdout), rs2.stdout.trim());
+
   // 指摘あり: doctor が落ち、提案の行のない「合わない」があり、試しのファイルが残り、秘密の値がテストにある。
   makeOk(ok);
   replace(ok, '突き合わせ-結合.md', '| 合う |', '| 合わない |');
@@ -153,6 +165,13 @@ try {
   replace(pick, '手引き.md', '| 店員のアカウント | 店員か店長 | 店員 | なし | TC-001、TC-002 | clerk | 通った |', '| 店員のアカウント | 店員か店長 | 店員 | なし | TC-001、TC-002 | clerk | 通った |\n| 倉庫係のアカウント | 店員か店長 | 倉庫係 | なし | TC-001、TC-002 | manager | 通った |');
   const r12 = run(pick, {}, '結合');
   check('アカウントは 1 で、呼び名にない役割の行を出す', code(r12.stdout, 'アカウント') === '1' && /TC-002: 呼び名「店員か店長」で、列「使う ID」にこの ID を持つ行が 2 行あり、列「役割」を「か」でつなぐと「店員か倉庫係」/.test(r12.stdout), r12.stdout.trim());
+  check('アカウントは 1 で、呼び名の中の語でない役割を出す', /呼び名「店員か店長」の行の役割「倉庫係」が、呼び名の中の語でない/.test(r12.stdout), r12.stdout.trim());
+  // 指摘あり(例 6: 注文の一覧と詳細): テストベースから決めた、呼び名にない所属の行。
+  const aff = path.join(tmp, 'aff');
+  makeOk(aff);
+  replace(aff, '手引き.md', '| 店員のアカウント | 店員か店長 | 店員 | なし |', '| 店員のアカウント | 店員か店長 | 店員 | 北店 |');
+  const r12b = run(aff, {}, '結合');
+  check('アカウントは 1 で、呼び名の中の語でない所属を出す', code(r12b.stdout, 'アカウント') === '1' && /呼び名「店員か店長」の行の所属「北店」が、呼び名の中の語か「なし」でない/.test(r12b.stdout), r12b.stdout.trim());
 
   // 指摘あり(例 6: 図書の返却): 前提条件の「画面:」の仮-番号の行が、画面の URL の提案を持たない(関門 6 の undecided)。値を決めていない行の提案を消すと、それも出す。
   const scr = path.join(tmp, 'scr');
@@ -166,6 +185,11 @@ try {
   w(scr, 'tests/結合-TC-001.e2e.ts', "await screen.getByRole('link', '注文').tap();\n");
   const r14 = run(scr, {}, '結合');
   check('画面の仮-番号の行が提案を持ち、URL を開かないなら、突き合わせと URL で開くは 0', code(r14.stdout, '突き合わせ') === '0' && code(r14.stdout, 'URL で開く') === '0', r14.stdout.trim());
+  // 指摘あり(例 6 の続き): 画面の仮-番号の TC-001 が、試しのテストのファイルを持つ。
+  w(scr, '.e2e/try-files/試し-TC-001.e2e.ts', "await screen.getByRole('link', '注文').tap();\n");
+  const r14b = run(scr, {}, '結合');
+  check('突き合わせは 1 で、画面の URL を決めていない行の試しのテストのファイルを出す', code(r14b.stdout, '突き合わせ') === '1' && /TC-001: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル \.e2e\/try-files\/試し-TC-001\.e2e\.ts がある/.test(r14b.stdout) && !/TC-002: 前提条件の「画面:」の URL を/.test(r14b.stdout), r14b.stdout.trim());
+  fs.rmSync(path.join(scr, '.e2e/try-files/試し-TC-001.e2e.ts'));
 
   // 指摘あり(例 7: 注文の一覧): 括弧のない画面の行が、画面の URL の提案を持たない(関門 6)。
   const bare = path.join(tmp, 'bare');

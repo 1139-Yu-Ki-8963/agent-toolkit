@@ -127,6 +127,15 @@ try {
   dir = setup({ [MD]: '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 1 人が返却を押す |\n', '突き合わせ-結合.md': prop([['TC-002', '2 人が同時に返却を押す', '1 人が返却を押す', NR, 'する']]) });
   r = run(dir, ['結合', MD]);
   check('承認が「する」で反映した提案の行は流す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want), r.stdout);
+  // 画面の URL を決めていない行: 例 3(予約の確認。画面の仮-番号で、承認が空)は流さない。例 4(図書の返却。括弧のない画面で、承認が「する」で写しに反映)は流す。
+  const NU = 'テストケースが画面の URL を決めていない';
+  dir = setup({ 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-002', '画面: 予約の確認(仮-2)。', '画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。', `${NU}(仮-2)。決める値がない`, '']]) });
+  r = run(dir, ['結合', MD]);
+  j = last(r);
+  check('画面の URL を決めていない提案を写しに反映していない行は、流さない行にする', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want.slice(0, 3)) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
+  dir = setup({ [MD]: '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-001 | 画面: 貸し出しの一覧(/loans)。 |\n| TC-002 | 画面: 返却の一覧(/returns)。 |\n', '突き合わせ-結合.md': prop([['TC-002', '画面: 返却の一覧。', '画面: 返却の一覧(/returns)。', `${NU}(括弧のない画面)。docs/設計/返却.md:9`, 'する']]) });
+  r = run(dir, ['結合', MD]);
+  check('画面の URL を決めていない提案を、承認が「する」で写しに反映した行は流す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want), r.stdout);
   dir = setup({ 'tests/結合-TC-001.e2e.ts': null, 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-001', 'a', 'b', NR, ''], ['TC-002', 'c', 'd', NR, '']]) });
   r = run(dir, ['結合', MD]);
   check('すべての行が流さない行なら終了コード 2', r.status === 2 && /流す行が 0 行/.test(r.first), `${r.status} ${r.first}`);

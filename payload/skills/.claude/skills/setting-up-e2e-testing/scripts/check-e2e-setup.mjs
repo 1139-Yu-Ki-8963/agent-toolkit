@@ -352,6 +352,21 @@ function undecidedRows(a, b, p) {
 }
 // ── 値と画面の URL を決めていない行の確かめ、ここまで ──
 
+// 前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号の画面と、括弧のない画面)が、試しのテストのファイルを持たないかを見る。
+// 試しのテストは、この行の始まりの画面に届かないので書かず、その行は表「テストケースの修正の提案」だけで扱う。戻り値: 違反の行の配列。
+function untriedRows(a) {
+  const [ic, pc] = [a.cols.indexOf('ID'), a.cols.indexOf('前提条件')];
+  const names = ['tests', '.e2e/try-files'].flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).map((f) => `${d}/${f}`) : []));
+  const out = [];
+  for (const r of a.rows) {
+    const screen = (r[pc] ?? '').match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
+    const inner = screen.match(/[((]([^))]*)[))]$/)?.[1]?.split('、')[0]?.trim() ?? '';
+    if (screen === '' || screen.startsWith('なし') || /^(https?:\/\/|\/)/.test(inner)) continue;
+    for (const f of names.filter((n) => new RegExp(`/試し-${r[ic].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.e2e\\.[a-z]+$`, 'u').test(n))) out.push(`${r[ic]}: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル ${f} がある(試しを書かず、修正の提案だけにする)`);
+  }
+  return out;
+}
+
 const COMMANDS = {
   // table <md> <見出し> [--allow-empty] [--keys <列> <基準の md> <基準の見出し> <基準の列>] [<列>=<正規表現> ...]
   table() {
@@ -407,8 +422,9 @@ const COMMANDS = {
       for (const x of mine) if (x.status !== 'passed') fail(`${r[0]}: ${x.status}`);
     }
   },
-  // link <写しの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」。
+  // link <写しの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
+  // つながりか不具合の候補が「割れたまま」(判定者を足しても同数のまま)の行は、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   link() {
     const [md, match] = args;
     if (!md || !match) usage('link <写しの md> <突き合わせ>');
@@ -420,15 +436,20 @@ const COMMANDS = {
     if (prev < 0 || ln < 0 || bid < 0) return;
     const p = tables(read(match)).find((x) => x.head === 'テストケースの修正の提案');
     const pid = p ? p.cols.indexOf('ID') : -1;
+    const pwhy = p ? p.cols.indexOf('根拠') : -1;
+    const bug = b.cols.indexOf('不具合の候補');
+    const split = (id) => pid >= 0 && pwhy >= 0 && p.rows.some((x) => x[pid] === id && String(x[pwhy] ?? '').startsWith('判定が割れたまま'));
     for (const r of a.rows) {
       const row = b.rows.find((x) => x[bid] === r[0]);
       if (!row) { fail(`${r[0]}: 突き合わせの行がない`); continue; }
-      const ok = r[prev] === 'なし' ? row[ln] === 'なし' : /^(合う|合わない)$/.test(row[ln]);
+      const ok = r[prev] === 'なし' ? row[ln] === 'なし' : /^(合う|合わない|割れたまま)$/.test(row[ln]);
       if (!ok) fail(`${r[0]}: つながる前の行が「${r[prev]}」で、つながりが「${row[ln]}」`);
       if (row[ln] === '合わない' && !(pid >= 0 && p.rows.some((x) => x[pid] === r[0]))) fail(`${r[0]}: つながりが「合わない」で、表「テストケースの修正の提案」にこの ID の行がない`);
+      for (const [label, v] of [['つながり', row[ln]], ['不具合の候補', bug >= 0 ? row[bug] : '']]) if (v === '割れたまま' && !split(r[0])) fail(`${r[0]}: ${label}が「割れたまま」で、表「テストケースの修正の提案」に、根拠が「判定が割れたまま」で始まるこの ID の行がない`);
     }
   },
-  // undecided <写しの md> <突き合わせ>: undecidedRows の確かめ(テストケースが値か画面の URL を決めていない行が、種類「値を決めていない」と、根拠の合う提案の行を持つ)。
+  // undecided <写しの md> <突き合わせ>: undecidedRows の確かめ(テストケースが値か画面の URL を決めていない行が、種類「値を決めていない」と、根拠の合う提案の行を持つ)と、
+  // 画面の URL を決めていない行が、試しのテストのファイル(tests/ と .e2e/try-files/ の 試し-<ID>.e2e.*)を持たない確かめ。
   undecided() {
     const [md, match] = args;
     if (!md || !match) usage('undecided <写しの md> <突き合わせ>');
@@ -436,11 +457,12 @@ const COMMANDS = {
     const b = table(match, '-');
     if ([['ID', a], ['前提条件', a], ['準備', a], ['手順', a], ['期待結果', a], ['種類', b], ['ID', b]].some(([n, t]) => col(t, n) < 0)) return;
     undecidedRows(a, b, tables(read(match)).find((x) => x.head === 'テストケースの修正の提案')).forEach(fail);
+    untriedRows(a).forEach(fail);
   },
   // accounts <写しの md> <手引き>: 写しの ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で、
   // 列「テストケースでの呼び名」がその呼び名で、列「使う ID」がその ID を持つ行が 1 行だけあるか、「A か B」の呼び名の役割ごとに 1 行ずつある
   // (2 行以上のときは、列「役割」を表の上からの順に「か」でつないだ字が呼び名と同じ)。「A か B」の呼び名で、役割の 1 つだけの行を持つ形は違反。
-  // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。
+  // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。役割は呼び名の中の語で、所属は呼び名の中の語か「なし」。
   accounts() {
     const [md, guide] = args;
     if (!md || !guide) usage('accounts <写しの md> <手引き>');
@@ -464,6 +486,11 @@ const COMMANDS = {
     for (const [label, key] of [['e2e の名前', (r) => r[ec]], ['呼び名と役割と所属の組', (r) => `${r[nc]}、${r[rc]}、${r[gc]}`]]) {
       const seen = new Set();
       for (const r of t.rows) { if (seen.has(key(r))) fail(`${label}「${key(r)}」の行が 2 行以上ある`); seen.add(key(r)); }
+    }
+    // 役割と所属は、前提条件の呼び名が書く語だけから決める。役割は呼び名の中の語で、所属は呼び名の中の語か「なし」。
+    for (const r of t.rows) {
+      if (!r[rc] || !String(r[nc] ?? '').includes(r[rc])) fail(`呼び名「${r[nc]}」の行の役割「${r[rc]}」が、呼び名の中の語でない(テストベースやアプリのコードから決めない)`);
+      if (r[gc] !== 'なし' && !(r[gc] && String(r[nc] ?? '').includes(r[gc]))) fail(`呼び名「${r[nc]}」の行の所属「${r[gc]}」が、呼び名の中の語か「なし」でない(テストベースやアプリのコードから決めない)`);
     }
   },
   // needs <写しの md> <手引き> <突き合わせ>: 写しの前提条件(形に合う行)から作った呼び名ごとの ID と、「データ:」の文ごとの ID が、

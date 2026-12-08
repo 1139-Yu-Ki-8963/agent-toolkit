@@ -375,6 +375,21 @@ function undecidedRows(a, b, p) {
 }
 // ── 値と画面の URL を決めていない行の確かめ、ここまで ──
 
+// setting-up-e2e-testing の確かめ undecided の untriedRows と同じ確かめ。前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号の画面と、
+// 括弧のない画面)が、試しのテストのファイル(tests/ と .e2e/try-files/ の 試し-<ID>.e2e.*)を持たないかを見る。戻り値: 違反の行の配列。
+function untriedRows(a) {
+  const [ic, pc] = [a.cols.indexOf('ID'), a.cols.indexOf('前提条件')];
+  const names = ['tests', '.e2e/try-files'].flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).map((f) => `${d}/${f}`) : []));
+  const out = [];
+  for (const r of a.rows) {
+    const screen = (r[pc] ?? '').match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
+    const inner = screen.match(/[((]([^))]*)[))]$/)?.[1]?.split('、')[0]?.trim() ?? '';
+    if (screen === '' || screen.startsWith('なし') || /^(https?:\/\/|\/)/.test(inner)) continue;
+    for (const f of names.filter((n) => new RegExp(`/試し-${r[ic].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.e2e\\.[a-z]+$`, 'u').test(n))) out.push(`${r[ic]}: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル ${f} がある(試しを書かず、修正の提案だけにする)`);
+  }
+  return out;
+}
+
 // report.json の選んだテストのすべてが合格し、時々落ちたテストも、止まったテストもない。
 function checkReport(file) {
   const r = readJson(file).run ?? {};
@@ -480,7 +495,7 @@ const GATES = [
       種類: '^(一致|値を決めていない|できない|不一致)(、(値を決めていない|できない|不一致))*$',
       扱い: '^期待結果のまま書く$',
       アプリの実際: '.',
-      不具合の候補: '^(はい|いいえ)$',
+      不具合の候補: '^(はい|いいえ|割れたまま)$',
       根拠: '.',
     });
     checkTable(table(MATCH, PROPOSAL), `${MATCH} の${PROPOSAL}`, null, { ID: '.', 元の文: '.', 直す案: '.', 根拠: '.', 承認: '^(する|しない)?$' }, true);
@@ -488,9 +503,11 @@ const GATES = [
     const b = table(MATCH, '-');
     if ([['ID', a], ['前提条件', a], ['準備', a], ['手順', a], ['期待結果', a], ['種類', b], ['ID', b]].some(([n, t]) => col(t, n) < 0)) return;
     undecidedRows(a, b, table(MATCH, PROPOSAL)).forEach((m) => fail(`${MATCH}: ${m}`));
+    untriedRows(a).forEach(fail);
   }],
-  // 関門 7: つながる前の行が「なし」の行はつながりが「なし」で、ほかの行は「合う」か「合わない」。
+  // 関門 7: つながる前の行が「なし」の行はつながりが「なし」で、ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
+  // つながりか不具合の候補が「割れたまま」(判定者を足しても同数のまま)の行は、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   ['つながり', () => {
     const a = table(MD, '-');
     const b = table(MATCH, '-');
@@ -500,19 +517,23 @@ const GATES = [
     if (prev < 0 || ln < 0 || bid < 0) return;
     const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
     const pid = p ? p.cols.indexOf('ID') : -1;
+    const pwhy = p ? p.cols.indexOf('根拠') : -1;
+    const bug = b.cols.indexOf('不具合の候補');
+    const split = (id) => pid >= 0 && pwhy >= 0 && p.rows.some((x) => x[pid] === id && String(x[pwhy] ?? '').startsWith('判定が割れたまま'));
     for (const r of a.rows) {
       const row = b.rows.find((x) => x[bid] === r[0]);
       if (!row) { fail(`${r[0]}: 突き合わせの行がない`); continue; }
-      const ok = r[prev] === 'なし' ? row[ln] === 'なし' : /^(合う|合わない)$/.test(row[ln]);
+      const ok = r[prev] === 'なし' ? row[ln] === 'なし' : /^(合う|合わない|割れたまま)$/.test(row[ln]);
       if (!ok) fail(`${r[0]}: つながる前の行が「${r[prev]}」で、つながりが「${row[ln]}」`);
       if (row[ln] === '合わない' && !(pid >= 0 && p.rows.some((x) => x[pid] === r[0]))) fail(`${r[0]}: つながりが「合わない」で、表「${PROPOSAL}」にこの ID の行がない`);
+      for (const [label, v] of [['つながり', row[ln]], ['不具合の候補', bug >= 0 ? row[bug] : '']]) if (v === '割れたまま' && !split(r[0])) fail(`${r[0]}: ${label}が「割れたまま」で、表「${PROPOSAL}」に、根拠が「判定が割れたまま」で始まるこの ID の行がない`);
     }
-    checkTable(b, MATCH, null, { つながり: '^(合う|なし|合わない)$' });
+    checkTable(b, MATCH, null, { つながり: '^(合う|なし|合わない|割れたまま)$' });
   }],
   // 関門 8: setting-up-e2e-testing の確かめ accounts、needs、verified と同じ確かめ。
   // accounts: 写しの ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で列「使う ID」にその ID を持つ行が 1 行だけあるか、
   // 「A か B」の呼び名の役割ごとに 1 行ずつある(2 行以上のときは、列「役割」を表の上からの順に「か」でつないだ字が呼び名と同じ)。「A か B」で役割の 1 つだけの行は違反。
-  // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。
+  // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。役割は呼び名の中の語で、所属は呼び名の中の語か「なし」。
   // needs: 手引きの表「テスト用アカウント」と表「要るデータ」が、写しの前提条件(形に合う行)から作った呼び名ごとの ID と「データ:」の文ごとの ID と同じ。
   // 前提条件が形に合わない行は、突き合わせの表「テストケースの修正の提案」に同じ ID の行を持ち、形に合う行は 1 行以上ある。
   // verified: 列「確かめ」がすべて「通った」で、行ごとに根拠のテスト(題名「<e2e の名前> でログインする」のテストか、群「[準備] <工程>-<ID>」)が合格している。
@@ -538,6 +559,11 @@ const GATES = [
       for (const [label, key] of [['e2e の名前', (r) => r[ec]], ['呼び名と役割と所属の組', (r) => `${r[nc]}、${r[rc]}、${r[gc]}`]]) {
         const seen = new Set();
         for (const r of acc.rows) { if (seen.has(key(r))) fail(`${label}「${key(r)}」の行が 2 行以上ある`); seen.add(key(r)); }
+      }
+      // 役割と所属は、前提条件の呼び名が書く語だけから決める。役割は呼び名の中の語で、所属は呼び名の中の語か「なし」。
+      for (const r of acc.rows) {
+        if (!r[rc] || !String(r[nc] ?? '').includes(r[rc])) fail(`呼び名「${r[nc]}」の行の役割「${r[rc]}」が、呼び名の中の語でない(テストベースやアプリのコードから決めない)`);
+        if (r[gc] !== 'なし' && !(r[gc] && String(r[nc] ?? '').includes(r[gc]))) fail(`呼び名「${r[nc]}」の行の所属「${r[gc]}」が、呼び名の中の語か「なし」でない(テストベースやアプリのコードから決めない)`);
       }
     }
     const need = table(GUIDE, '要るデータ');

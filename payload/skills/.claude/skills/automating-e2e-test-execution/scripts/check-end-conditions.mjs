@@ -14,7 +14,12 @@ const MD = `テストケース/テストケース-${stage}.md`;
 const SORT = `仕分け-${stage}.md`;
 const MATCH = `突き合わせ-${stage}.md`;
 const PROPOSAL = 'テストケースの修正の提案';
-const NOT_RUN = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+// 流さない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
+const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
+// 判定者を足しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
+const SPLIT = '判定が割れたまま';
+// 写しの前提条件の呼び名が役割か所属を書いていない行の提案の根拠の頭の語。
+const ROLE = 'テストケースが役割か所属を決めていない';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
 let errors = [];
@@ -137,7 +142,7 @@ function checkRows(reports) {
   const rs = results(reports).filter((x) => x.kind === 'test');
   for (const id of want) {
     const f = `tests/${stage}-${id}.e2e.ts`;
-    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 流さない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN}」で始まる提案を持つ行)なのに、${f} がある`); continue; }
+    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 流さない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN.join('」か「')}」で始まる提案を持つ行)なのに、${f} がある`); continue; }
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
     const bad = mine.filter((x) => x.status !== 'passed');
@@ -146,7 +151,7 @@ function checkRows(reports) {
   }
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
 }
-// 流さない行の ID を返す。流さない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN で始まり、写しに反映していない提案の行を持つ行とする。
+// 流さない行の ID を返す。流さない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まり、写しに反映していない提案の行を持つ行とする。
 // 反映した提案は、承認が「する」で、直す案が <決める値: …> を持たず、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)提案とする。
 // 突き合わせか提案の表がないときは、空を返す(仕分けの条件が 2 を出す)。
 function notRunIds(md) {
@@ -157,7 +162,7 @@ function notRunIds(md) {
   const lineOf = (id) => Object.values(rows.find((r) => r.ID === id) ?? {}).join(' | ');
   const out = new Set();
   for (const x of objs(p)) {
-    if (!String(x['根拠'] ?? '').startsWith(NOT_RUN)) continue;
+    if (!NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) continue;
     const line = lineOf(x.ID);
     const applied = x['承認'] === 'する' && !x['直す案'].includes('<決める値:') && line.includes(x['直す案']) && (!line.includes(x['元の文']) || x['直す案'].includes(x['元の文']));
     if (!applied) out.add(x.ID);
@@ -195,6 +200,7 @@ const CONDITIONS = [
     const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
     if (!p) throw new Unreadable(`${MATCH} に、見出し「${PROPOSAL}」の下の表がない`);
     const pid = col(p, 'ID');
+    const why = p.cols.indexOf('根拠');
     // 提案の表の行は、元の文と直す案を持つ。
     const [pf, pt] = [col(p, '元の文'), col(p, '直す案')];
     for (const x of p.rows) if (pf >= 0 && pt >= 0 && (!(x[pf] ?? '').trim() || !(x[pt] ?? '').trim())) fail(`${MATCH}: 表「${PROPOSAL}」の ${pid >= 0 ? x[pid] : '?'} の行の、元の文か直す案が空`);
@@ -205,14 +211,20 @@ const CONDITIONS = [
       const v = r[cls] ?? '';
       if (cls >= 0 && !LEFT.test(v) && !SORTED.test(v)) fail(`${SORT}: ${id}: 分類が「${v}」`);
       else if (cls >= 0 && done >= 0 && r[done] !== (LEFT.test(v) ? 'はい' : '不要')) fail(`${SORT}: ${id}: 分類が「${v}」で、直したかが「${r[done]}」`);
-      // 4 点の点検は決まった形か「なし」、判定は「<はいの数>/<人数>」(人数は 2 以上)か「なし」で、アプリの不具合の行は 4 点とも通り、はいが多数。
+      // 4 点の点検は決まった形か「なし」、判定は「<はいの数>/<人数>」(人数は 2 以上。判定が割れたままの保留の行は 2 未満も許す)か「なし」で、アプリの不具合の行は 4 点とも通り、はいが多数。
       const m = String(r[vote] ?? '').match(/^(\d+)\/(\d+)$/);
+      const has = (w) => pid >= 0 && why >= 0 && p.rows.some((x) => x[pid] === id && String(x[why] ?? '').startsWith(w));
+      const held = v === '保留(テストケースの修正の提案)';
+      const tie = m && (2 * m[1] === +m[2] || +m[2] < 2);
       if (four >= 0 && r[four] !== 'なし' && !FOUR.test(r[four] ?? '')) fail(`${SORT}: ${id}: 4 点の点検が「${r[four]}」`);
-      if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[2] >= 2 && +m[1] <= +m[2])) fail(`${SORT}: ${id}: 判定が「${r[vote]}」`);
+      if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[1] <= +m[2] && (+m[2] >= 2 || (held && has(SPLIT))))) fail(`${SORT}: ${id}: 判定が「${r[vote]}」`);
       if (v === 'アプリの不具合' && four >= 0 && vote >= 0 && !(r[four] === PASSED && m && 2 * m[1] > +m[2])) fail(`${SORT}: ${id}: 分類がアプリの不具合で、4 点の点検が「${r[four]}」、判定が「${r[vote]}」`);
-      // 保留の行は 4 点とも通り、保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。
-      if (v.startsWith('保留(') && four >= 0 && r[four] !== PASSED) fail(`${SORT}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
-      if (v === '保留(テストケースの修正の提案)' && pid >= 0 && !p.rows.some((x) => x[pid] === id)) fail(`${SORT}: ${id}: 分類が保留(テストケースの修正の提案)で、${MATCH} の表「${PROPOSAL}」にこの ID の行がない`);
+      // 保留の行は 4 点とも通り(役割か所属を決めていない提案を持つ保留(テストケースの修正の提案)の行だけは、1 点目が外れてもよい)、
+      // 保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。
+      if (v.startsWith('保留(') && four >= 0 && r[four] !== PASSED && !(held && /^操作する人 外れた、/.test(r[four] ?? '') && has(ROLE))) fail(`${SORT}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
+      if (held && pid >= 0 && !p.rows.some((x) => x[pid] === id)) fail(`${SORT}: ${id}: 分類が保留(テストケースの修正の提案)で、${MATCH} の表「${PROPOSAL}」にこの ID の行がない`);
+      // 判定が同数のまま残った行(はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)は、分類が保留(テストケースの修正の提案)で、根拠が SPLIT で始まる同じ ID の提案の行を持つ。
+      if (tie && (!held || !has(SPLIT))) fail(`${SORT}: ${id}: 判定が「${r[vote]}」で同数のまま、分類が「${v}」か、${MATCH} の表「${PROPOSAL}」に、根拠が「${SPLIT}」で始まるこの ID の行がない`);
       // 変える前と後の確かめる文は、両方「なし」か、両方が「期待結果 <番号>: <expect の文>」を「 / 」でつないだ形の違う文で、
       // 「なし」でない行は、分類がコードの誤りで、4 点の点検の確かめる文が外れ、番号がその行の期待結果の番号にある。
       // 4 点の点検の確かめる文が外れた行は、変える前と後の文を「なし」にしない。

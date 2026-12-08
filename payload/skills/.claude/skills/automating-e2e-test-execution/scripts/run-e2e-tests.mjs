@@ -29,10 +29,11 @@ function firstTableRows(text) {
   }
   return stop(`${mdPath} に表がない`);
 }
-// 流さない行の ID を返す。流さない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN で始まり、写しに反映していない提案の行を持つ行とする。
+// 流さない行の ID を返す。流さない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まり、写しに反映していない提案の行を持つ行とする。
+// NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
 // 反映した提案は、承認が「する」で、直す案が <決める値: …> を持たず、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)提案とする。
 // 突き合わせがないか、表がないときは、空を返す。
-const NOT_RUN = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 function notRunIds(rows, matchPath) {
   if (!fs.existsSync(matchPath)) return new Set();
   const lines = read(matchPath).split(/\r?\n/);
@@ -44,7 +45,7 @@ function notRunIds(rows, matchPath) {
   const out = new Set();
   for (let k = h + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) {
     const p = Object.fromEntries(cols.map((c, n) => [c, cells(lines[k])[n] ?? '']));
-    if (!String(p['根拠'] ?? '').startsWith(NOT_RUN)) continue;
+    if (!NOT_RUN.some((w) => String(p['根拠'] ?? '').startsWith(w))) continue;
     const line = rows.find((r) => r.id === p.ID)?.line ?? '';
     const applied = p['承認'] === 'する' && !p['直す案'].includes('<決める値:') && line.includes(p['直す案']) && (!line.includes(p['元の文']) || p['直す案'].includes(p['元の文']));
     if (!applied) out.add(p.ID);

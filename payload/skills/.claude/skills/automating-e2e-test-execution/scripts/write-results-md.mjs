@@ -88,10 +88,14 @@ const why = p.cols.indexOf('根拠');
 const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']], why: why < 0 ? '' : r[why] ?? '' }));
 // 承認が「する」の提案は、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)ときに、反映した提案とする。
 const applied = (line, x) => line.includes(x.to) && (!line.includes(x.from) || x.to.includes(x.from));
-// 流さない行は、根拠が NOT_RUN で始まり、写しに反映していない(承認が「する」でないか、直す案が <決める値: …> を持つか、反映していない)提案の行を持つ行とする。
-// この行は、step 3-4 でテストのファイルを書かず、流さないので、流した結果を読まずに保留にする。
-const NOT_RUN = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
-const notRunOf = (id, line) => proposals.some((x) => x.id === id && x.why.startsWith(NOT_RUN) && !(x.ok === 'する' && !x.to.includes('<決める値:') && applied(line, x)));
+// 流さない行は、根拠が NOT_RUN のどれかで始まり、写しに反映していない(承認が「する」でないか、直す案が <決める値: …> を持つか、反映していない)提案の行を持つ行とする。
+// NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
+// この行は、step 3-4 でテストのファイルを書かず、流さないので、流した結果を読まずに保留にする。戻り値は、当たった頭の語か undefined。
+const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
+const notRunOf = (id, line) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w) && !(x.ok === 'する' && !x.to.includes('<決める値:') && applied(line, x))));
+// 判定者を足しても、はいといいえが同数のまま残った行(仕分けの列「判定(はいの数/人数)」で、はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)の証跡に添える語。
+const SPLIT = '判定が割れたまま';
+const voteCol = s.cols.indexOf('判定(はいの数/人数)');
 const notRunIds = new Set();
 
 // テストの結果を、all-1、all-2、1 ファイルずつの流しの順に見て、最初に落ちた流しの report.json のパスと、落ちた役割の一覧を返す。すべて合格なら null を返す。
@@ -121,9 +125,10 @@ function fill(id, line, expected) {
   const open = mine.filter((x) => x.to.includes('<決める値:'));
   const ask = classes.includes('保留(テストケースの修正の提案)') || open.length > 0 || mine.some((x) => x.ok !== 'する' || !applied(line, x));
   const doubt = classes.includes('保留(設計書への質問)') || OMITTED.test(expected);
-  if (notRunOf(id, line)) {
+  const skipBy = notRunOf(id, line);
+  if (skipBy) {
     notRunIds.add(id);
-    return [`保留(${['テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, `流していない(${NOT_RUN})`, `テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)。\`${matchPath}\``];
+    return [`保留(${['テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, `流していない(${skipBy})`, `テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)。\`${matchPath}\``];
   }
   const before = errors.length;
   const hit = failedIn(id);
@@ -132,6 +137,8 @@ function fill(id, line, expected) {
   const notes = [];
   if (open.length > 0) notes.push(`直す案の値が決まっていない(${matchPath} の表「${PROPOSAL}」の ${id} の、直す案が <決める値: …> を持つ提案 ${open.length} 件)`);
   if (ask) notes.push(`テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)`);
+  const split = voteCol < 0 ? [] : group.map((r) => String(r[voteCol] ?? '').match(/^(\d+)\/(\d+)$/)).filter((m) => m && (2 * m[1] === +m[2] || +m[2] < 2));
+  if (split.length > 0) notes.push(`${SPLIT}(はいの数/人数 ${split.map((m) => m[0]).join('、')}。判定者ごとの答えは ${sortPath} の列「根拠」)`);
   if (doubt) notes.push(`設計書への質問(${[...expected.matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`);
   if (failed && classes.includes('アプリの不具合')) notes.push(`アプリの不具合の候補(${sortPath})`);
   const proof = `\`${failed ?? ALL2}\``;
