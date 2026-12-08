@@ -9,7 +9,15 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ch
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-end-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-const w = (dir, p, s) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), s); };
+// 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、e2e のフォルダの場所のファイルに、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
+const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
+const w = (dir, p, s) => {
+  const to = at(dir, p);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to, s);
+  const m = p.match(/^元\/テストケース-(.+)\.md$/);
+  if (m) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `テストケースの場所-${m[1]}.txt`), `${to}\n`); }
+};
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
 const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
 const SECRET = 'secret-value-123';
@@ -30,7 +38,7 @@ const sortMd = (...rows) => `# 結合の失敗の仕分け\n\n${SORT_HEAD}${rows
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 // 終わりの条件がすべて合格する e2e のフォルダを作る。
 function makeOk(dir) {
-  w(dir, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 | 1. 「合計」が「1,200 円」と出る。 |\n');
+  w(dir, '元/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 | 1. 「合計」が「1,200 円」と出る。 |\n');
   w(dir, 'tests/結合-TC-001.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「注文の行」に「受付」と出る。\n${AFTER};\n`);
   w(dir, 'tests/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toHaveText('1,200 円');\n");
   w(dir, 'e2e.config.ts', "export default { cache: 'off' };\n");
@@ -89,10 +97,14 @@ try {
   // 正常(流さない行。例 3: 予約の確認の、画面の仮-番号。承認が空): 根拠が「テストケースが画面の URL を決めていない」の提案の行も、流さない行にする。
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
   const rsu = run(skip, '結合');
-  check('画面の URL を決めていない提案を反映していない行は、ファイルと流した結果がなくても、すべて 0', rsu.status === 0 && NAMES.every((n) => code(rsu.stdout, n) === '0'), rsu.stdout.trim());
+  check('画面の URL を決めていない提案を持つ行は、ファイルと流した結果がなくても、すべて 0', rsu.status === 0 && NAMES.every((n) => code(rsu.stdout, n) === '0'), rsu.stdout.trim());
   // 指摘あり(例 2: 返却の、同時に送る手順。承認が「しない」): 流さない行のファイルが残っていれば、rows は 1。
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 「注文の行」に「受付」と出る。 | 1. 2 人が同時に返却を押す。 | ${NR}(2 つのブラウザから同時に送れない) | しない |\n| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR} | |\n`);
   const rs2 = run(skip, '結合');
+  // 指摘あり(例 4: 会議室の予約の、承認が「する」の提案): step 2-3 で中止するはずの提案が突き合わせに残っていれば、rows は 1 で出す。
+  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 社員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | する |\n`);
+  const rs3 = run(skip, '結合');
+  check('承認が「する」の提案が残っていれば、rows は 1 で出す', code(rs3.stdout, 'all-1 の rows') === '1' && /TC-002: 突き合わせ-結合\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(rs3.stdout), rs3.stdout.trim());
   check('流さない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 流さない行\([^\n]*\)なのに、tests\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
 
   // 正常(例 1: 注文の一覧と詳細): TC-001 は、どの流しでも落ちるが、仕分けの最後の行がアプリの不具合。
@@ -199,7 +211,7 @@ try {
   // 指摘あり(例 6: 図書の返却): 期待結果が 2 つの番号を持つ行で、変えた後の確かめる文の 2 つ目だけが、その番号の「」の値を落とす。
   const weak2 = path.join(tmp, 'weak2');
   makeOk(weak2);
-  w(weak2, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 利用者。画面: 返却の一覧(/returns)。データ: 本が 1 冊ある。 | 1. 「返却日」が出る。 2. 「延滞料」が「0 円」と出る。 |\n');
+  w(weak2, '元/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 利用者。画面: 返却の一覧(/returns)。データ: 本が 1 冊ある。 | 1. 「返却日」が出る。 2. 「延滞料」が「0 円」と出る。 |\n');
   const A1 = "await expect(screen.getByText('返却日')).toBeVisible()";
   const A2 = "await expect(screen.getByLabel('延滞料')).toBeVisible()";
   w(weak2, 'tests/結合-TC-002.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/returns');\n// 期待結果 1. 「返却日」が出る。\n${A1};\n// 期待結果 2. 「延滞料」が「0 円」と出る。\n${A2};\n`);

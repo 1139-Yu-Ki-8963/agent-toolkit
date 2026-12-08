@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // render-results-html.mjs が書いたテスト結果のレポートの HTML を確かめる(step 7-3)。
-// 1. 件数が md と同じか(結果を書き戻した md の行と結果の値ごとの数、仕分けの行、提案の行、記録の最後の節の行、目次の件数、画面のカードと表の行)
+// 1. 件数が md と同じか(結果のファイル 結果-<工程>-<番号>.md の行と結果の値ごとの数、仕分けの行、提案の行、記録の最後の節の行、目次の件数、画面のカードと表の行)
 // 2. リンクの先が、すべてあるか(# のリンクはページの中の id、ほかのリンクは HTML のフォルダから見たファイル)
-// 3. 幅 375px と 1280px で、8 つの画面(375px では目次を開いた形も)が、ページの幅が画面の幅を超えず、横に動く枠の外の要素がはみ出さず、
+// 3. 幅 375px と 1280px で、7 つの画面(375px では目次を開いた形も)が、ページの幅が画面の幅を超えず、横に動く枠の外の要素がはみ出さず、
 //    高さが 20,000px を超えないか(Playwright で測る。designing-black-box-test-cases の check-html.js と同じ測り方)
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node check-results-html.mjs <工程> <レポートの HTML のパス>
 // Playwright がないときは、3 を飛ばし、「幅の確かめを飛ばした: Playwright がない」の行を出して、1 と 2 の結果で終える。
@@ -16,7 +16,7 @@ const WIDTHS = [375, 1280];
 const MAX_HEIGHT = 20000;
 const STEP_MS = +process.env.CHECK_RESULTS_HTML_STEP_MS || 60000;
 const PW_MS = STEP_MS + 5000;
-const VIEWS = ['now', 'cases', 'fail', 'hold', 'prop', 'back', 'sort', 'log'];
+const VIEWS = ['now', 'cases', 'fail', 'hold', 'prop', 'sort', 'log'];
 const RESULT = '結果(合格、不合格、保留)';
 const stop = (m, code = 2) => { console.log(`${code === 2 ? '呼び出しの誤り' : '失敗'}: ${m}`); process.exit(code); };
 const [stage, htmlPath, ...extra] = process.argv.slice(2);
@@ -52,19 +52,17 @@ let summary;
 try { summary = JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)[1]); } catch { stop(`${htmlPath} に、summary の欄がないか JSON として読めない`); }
 
 // ---------- 1. 件数 ----------
-const md = tables(read(`テストケース/テストケース-${stage}-${no}.md`))[0];
+const md = tables(read(`結果-${stage}-${no}.md`))[0];
 const rc = md ? md.cols.indexOf(RESULT) : -1;
-if (rc < 0) stop(`テストケース/テストケース-${stage}-${no}.md に、列「${RESULT}」を持つ表がない`);
+if (rc < 0) stop(`結果-${stage}-${no}.md に、列「${RESULT}」を持つ表がない`);
 const vals = md.rows.map((r) => r[rc]);
 const prop = tables(read(`突き合わせ-${stage}.md`)).find((x) => x.title === 'テストケースの修正の提案');
 const sort = tables(read(`仕分け-${stage}.md`))[0];
 const rec = read(`記録-${stage}.md`);
 const last = tables(rec.slice(Math.max(rec.lastIndexOf('\n## E2E テストの作成と実行'), 0)));
-const back = last.find((x) => x.title === '反映した提案');
-const backN = back ? back.rows.filter((r) => !String(r[back.cols.indexOf('変えた文')] ?? '').startsWith('反映できなかった')).length : 0;
 const want = {
   cases: vals.length, pass: vals.filter((v) => v === '合格').length, fail: vals.filter((v) => v.startsWith('不合格')).length, hold: vals.filter((v) => v.startsWith('保留')).length,
-  prop: prop ? prop.rows.length : 0, back: backN, sort: sort ? sort.rows.length : 0, log: last.find((x) => x.title === '流したコマンド')?.rows.length ?? 0,
+  prop: prop ? prop.rows.length : 0, sort: sort ? sort.rows.length : 0, log: last.find((x) => x.title === '流したコマンド')?.rows.length ?? 0,
 };
 for (const [k, v] of Object.entries(want)) if (summary[k] !== v) problems.push(`件数: ${k} は md ${v} 件、HTML ${summary[k]} 件`);
 if (want.pass + want.fail + want.hold !== want.cases) problems.push(`件数: 結果の値が合格、不合格、保留のどれでもない行が ${want.cases - want.pass - want.fail - want.hold} 行ある`);
@@ -78,7 +76,7 @@ const cardsOf = (v) => section(v).split('<details class="card"').length - 1;
 const rowsOf = (v) => section(v).split('<tr class="r">').length - 1;
 if (cardsOf('cases') !== want.cases) problems.push(`件数: テストケースのカードが ${cardsOf('cases')} 枚で、${want.cases} 件でない`);
 if (cardsOf('fail') !== want.fail) problems.push(`件数: 不合格のカードが ${cardsOf('fail')} 枚で、${want.fail} 件でない`);
-for (const v of ['hold', 'prop', 'back', 'sort', 'log']) if (rowsOf(v) !== want[v]) problems.push(`件数: #${v} の表の行が ${rowsOf(v)} 行で、${want[v]} 件でない`);
+for (const v of ['hold', 'prop', 'sort', 'log']) if (rowsOf(v) !== want[v]) problems.push(`件数: #${v} の表の行が ${rowsOf(v)} 行で、${want[v]} 件でない`);
 
 // ---------- 2. リンクの先 ----------
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));

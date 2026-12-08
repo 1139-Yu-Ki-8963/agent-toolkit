@@ -10,7 +10,15 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ch
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-gates-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-const w = (dir, p, s) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), s); };
+// 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、e2e のフォルダの場所のファイルに、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
+const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
+const w = (dir, p, s) => {
+  const to = at(dir, p);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to, s);
+  const m = p.match(/^元\/テストケース-(.+)\.md$/);
+  if (m) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `テストケースの場所-${m[1]}.txt`), `${to}\n`); }
+};
 const SECRET = 'secret-value-123';
 
 // 偽の npm: 引数を 1 行の JSON で記録し、引数に合わせて出力と report.json を書く。
@@ -46,11 +54,11 @@ const code = (out, name) => out.match(new RegExp(`^関門 ${name}: 終了コー�
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 const MATCH_HEAD = '| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n';
 const UNDECIDED = '| TC-002 | 1. 注文の状態の表示が変わる。 | 1. 注文の状態が「取り消し済み」と出る。 | テストケースが値を決めていない(期待結果 1)。docs/設計/注文.md:88 | |\n';
-const replace = (dir, p, a, b) => w(dir, p, fs.readFileSync(path.join(dir, p), 'utf8').replace(a, b));
+const replace = (dir, p, a, b) => w(dir, p, fs.readFileSync(at(dir, p), 'utf8').replace(a, b));
 
 // 関門がすべて合格する e2e のフォルダを作る(例 1: 注文の一覧と詳細。呼び名「店員か店長」を 1 語として引き、役割ごとの 2 行を持つ)。
 function makeOk(dir) {
-  w(dir, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n| TC-001 | だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | なし | 1. 「注文」を押す。 | 1. 「受付」と出る。 |\n| TC-002 | だれ: 店員か店長。画面: 注文の詳細(/orders/:id)。データ: 取り消した注文が 1 件ある。 | TC-001 | なし | 1. 「取り消す」を押す。 | 1. 注文の状態の表示が変わる。 |\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 |\n|---|---|\n| 仮-1 | a |\n');
+  w(dir, '元/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n| TC-001 | だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | なし | 1. 「注文」を押す。 | 1. 「受付」と出る。 |\n| TC-002 | だれ: 店員か店長。画面: 注文の詳細(/orders/:id)。データ: 取り消した注文が 1 件ある。 | TC-001 | なし | 1. 「取り消す」を押す。 | 1. 注文の状態の表示が変わる。 |\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 |\n|---|---|\n| 仮-1 | a |\n');
   w(dir, 'テストデータの計画-結合.md', '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 注文 1 件 | 注文の明細、注文の順に、番号の頭が E2E-結合-TC-001- の行を消す | 画面 | oneOrder |\n| TC-002 | なし | なし | 画面 | なし |\n');
   w(dir, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n${MATCH_HEAD}| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n| TC-002 | 値を決めていない、不一致 | 期待結果のまま書く | 「取り消し済み」と出る | いいえ | 合う | a.ts:2 |\n\n${PROPOSAL}${UNDECIDED}`);
   w(dir, '手引き.md', '# 手引き\n\n## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | 役割 | 所属 | 使う ID | e2e の名前 | 確かめ |\n|---|---|---|---|---|---|---|\n| 店員のアカウント | 店員か店長 | 店員 | なし | TC-001、TC-002 | clerk | 通った |\n| 店長のアカウント | 店員か店長 | 店長 | なし | TC-001、TC-002 | manager | 通った |\n\n## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | `/orders` | メニューの「注文」 |\n| 注文の詳細 | /orders/:id | 注文の一覧で番号を押す |\n| 決済 | /orders/:id/pay | 詳細の「支払う」 |\n\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| TC-001 | 注文が 1 件ある | 通った |\n| TC-002 | 取り消した注文が 1 件ある | 通った |\n');
@@ -91,6 +99,15 @@ try {
   w(ok, '突き合わせ-結合.md', `${fs.readFileSync(path.join(ok, '突き合わせ-結合.md'), 'utf8')}| TC-002 | データ: 取り消した注文が 1 件ある。 | データ: 取り消し済みの注文が 1 件ある。 | docs/設計/注文.md:88 | |\n`);
   const rl = run(ok, {}, '結合');
   check('「合わない」と提案の行の組は、つながりも突き合わせも 0', code(rl.stdout, 'つながり') === '0' && code(rl.stdout, '突き合わせ') === '0', rl.stdout.trim());
+  // 指摘あり(例 1 の続き): 承認が「する」の提案は、元の md に入れてから流し直すもので、突き合わせは 1。承認が「しない」は 0。
+  const keep = fs.readFileSync(path.join(ok, '突き合わせ-結合.md'), 'utf8');
+  w(ok, '突き合わせ-結合.md', keep.replace(/\| docs\/設計\/注文\.md:(\d+) \| \|\n$/, '| docs/設計/注文.md:$1 | する |\n'));
+  const ra = run(ok, {}, '結合');
+  check('承認が「する」の提案があると、突き合わせは 1', code(ra.stdout, '突き合わせ') === '1' && /列「承認」/.test(ra.stdout), ra.stdout.trim());
+  w(ok, '突き合わせ-結合.md', keep.replace(/\| docs\/設計\/注文\.md:(\d+) \| \|\n$/, '| docs/設計/注文.md:$1 | しない |\n'));
+  const rn = run(ok, {}, '結合');
+  check('承認が「しない」の提案は、突き合わせは 0', code(rn.stdout, '突き合わせ') === '0', rn.stdout.trim());
+  w(ok, '突き合わせ-結合.md', keep);
 
   // 判定が割れたまま(例 7: 注文の取り消し): つながりと不具合の候補が「割れたまま」で、根拠が「判定が割れたまま」の提案を持てば 0、持たなければ 1。
   const split = path.join(tmp, 'split');
@@ -127,7 +144,7 @@ try {
   w(ng, 'results/try/counts.json', JSON.stringify({ startedAt: '2026-12-07T09:00:00Z', tables: ['loans', 'books', 'members'], before: { loans: 1, books: 4, members: '2' }, after: { loans: 3, books: 4, audit_logs: 2, members: 2 } }));
   replace(ng, '突き合わせ-結合.md', '| TC-001 | 一致 | 期待結果のまま書く |', '| TC-001 | 食い違う | アプリの実際に合わせて書く |');
   w(ng, '突き合わせ-結合.md', `${fs.readFileSync(path.join(ng, '突き合わせ-結合.md'), 'utf8')}| TC-001 | 1. 「返す」を押す。 | 1. 本の行の「返す」を押す。 | docs/設計/貸し出し.md:12 | はい |\n`);
-  replace(ng, 'テストケース/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の詳細(/orders/:id)。データ: 取り消した', 'だれ: 利用者。画面: 注文の詳細(/orders/:id)。データ: 取り消した');
+  replace(ng, '元/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の詳細(/orders/:id)。データ: 取り消した', 'だれ: 利用者。画面: 注文の詳細(/orders/:id)。データ: 取り消した');
   replace(ng, '手引き.md', '| TC-001 | 注文が 1 件ある | 通った |', '| TC-001 | 注文が 1 件ある | まだ |');
   w(ng, 'tests/結合-TC-001.e2e.ts', "await app.open('/orders');\nawait app.open('/orders/5');\n");
   w(ng, 'prep/open.ts', "export const go = (app, id) => app.open('/books/' + id);\n");
@@ -142,7 +159,7 @@ try {
   // 指摘あり(例 3: 予約と確定): 前提条件が形に合わず提案の行もない行と、同じ e2e の名前の 2 行のアカウント。
   const acc = path.join(tmp, 'acc');
   makeOk(acc);
-  replace(acc, 'テストケース/テストケース-結合.md', '\n\n## 仮に決めた点', '\n| TC-003 | 予約が 3 件ある | TC-002 | なし | 1. 押す。 | 1. 「予約」と出る。 |\n\n## 仮に決めた点');
+  replace(acc, '元/テストケース-結合.md', '\n\n## 仮に決めた点', '\n| TC-003 | 予約が 3 件ある | TC-002 | なし | 1. 押す。 | 1. 「予約」と出る。 |\n\n## 仮に決めた点');
   replace(acc, '手引き.md', '| 店員のアカウント | 店員か店長 | 店員 | なし | TC-001、TC-002 | clerk | 通った |', '| 店員のアカウント | 店員か店長 | 店員 | なし | TC-001、TC-002 | clerk | 通った |\n| 受付のアカウント | 受付係 | 受付係 | 駅前店 | なし | clerk | 通った |');
   const r9 = run(acc, {}, '結合');
   check('アカウントは 1 で、形に合わず提案の行もない前提条件と、同じ e2e の名前の 2 行を出す', code(r9.stdout, 'アカウント') === '1' && /TC-003: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout) && /テスト用アカウント clerk: e2e の名前が 2 行以上にあり/.test(r9.stdout), r9.stdout.trim());
@@ -176,7 +193,7 @@ try {
   // 指摘あり(例 6: 図書の返却): 前提条件の「画面:」の仮-番号の行が、画面の URL の提案を持たない(関門 6 の undecided)。値を決めていない行の提案を消すと、それも出す。
   const scr = path.join(tmp, 'scr');
   makeOk(scr);
-  replace(scr, 'テストケース/テストケース-結合.md', '画面: 注文の一覧(/orders)。', '画面: 注文の一覧(仮-1)。');
+  replace(scr, '元/テストケース-結合.md', '画面: 注文の一覧(/orders)。', '画面: 注文の一覧(仮-1)。');
   replace(scr, '突き合わせ-結合.md', UNDECIDED, '');
   const r13 = run(scr, {}, '結合');
   check('突き合わせは 1 で、画面の仮-番号を種類「一致」で持つ行と、画面の URL と値の提案のない行を出す', code(r13.stdout, '突き合わせ') === '1' && /TC-001: 列「前提条件の「画面:」」に、テストケースが決めていない値か画面の URL があり/.test(r13.stdout) && /TC-001: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(r13.stdout) && /TC-002: テストケースが値を決めていない行で/.test(r13.stdout), r13.stdout.trim());
@@ -194,7 +211,7 @@ try {
   // 指摘あり(例 7: 注文の一覧): 括弧のない画面の行が、画面の URL の提案を持たない(関門 6)。
   const bare = path.join(tmp, 'bare');
   makeOk(bare);
-  replace(bare, 'テストケース/テストケース-結合.md', '画面: 注文の一覧(/orders)。', '画面: 注文の一覧。');
+  replace(bare, '元/テストケース-結合.md', '画面: 注文の一覧(/orders)。', '画面: 注文の一覧。');
   w(bare, 'tests/結合-TC-001.e2e.ts', "await screen.getByRole('link', '注文').tap();\n");
   const r15 = run(bare, {}, '結合');
   check('突き合わせは 1 で、括弧のない画面の行の、画面の URL の提案の抜けを出す', code(r15.stdout, '突き合わせ') === '1' && /TC-001: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(r15.stdout) && code(r15.stdout, 'URL で開く') === '0', r15.stdout.trim());

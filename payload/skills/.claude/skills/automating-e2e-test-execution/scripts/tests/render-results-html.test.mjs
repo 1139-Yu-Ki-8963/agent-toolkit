@@ -37,27 +37,28 @@ try {
     html[name] = fs.existsSync(path.join(s.e2e, out)) ? fs.readFileSync(path.join(s.e2e, out), 'utf8') : '';
     const sum = summaryOf(html[name]);
     check(`${name}: 件数が見本と同じ`, Object.entries(s.counts).every(([k, v]) => sum[k] === v), JSON.stringify(sum));
-    check(`${name}: 8 つの画面を持つ`, ['now', 'cases', 'fail', 'hold', 'prop', 'back', 'sort', 'log'].every((v) => html[name].includes(`<section class="view" id="${v}"`)), '画面が足りない');
+    check(`${name}: 7 つの画面を持ち、元の md に反映が要る変更の画面を持たない`, ['now', 'cases', 'fail', 'hold', 'prop', 'sort', 'log'].every((v) => html[name].includes(`<section class="view" id="${v}"`)) && !html[name].includes('id="back"') && !html[name].includes('反映'), '画面が違う');
     if (name === '貸し出し') roleCheck.push(html[name]);
     check(`${name}: 結果の値は 3 つだけを出す`, !/実行前|pill r-none/.test(html[name].split('</style>')[1] ?? ''), '3 つのほかの値がある');
     const again = run(s.e2e, s.stage, s.md, s.out);
     check(`${name}: 同じ名前のファイルがあると、上書きせずに終了コード 1`, again.status === 1 && /^既にある: /.test(again.stdout) && fs.readFileSync(path.join(s.e2e, out), 'utf8') === html[name], `終了コード ${again.status}: ${again.stdout}`);
   }
 
-  // 見本 1(図書の貸し出し): 記録の最後の節だけを読み、提案の反映、判定、trace.md のリンクを出す。
+  // 見本 1(図書の貸し出し): 記録の最後の節だけを読み、提案、判定、trace.md のリンクを出す。確かめることと期待結果は、元の md から引く。
   const a = html['貸し出し'];
   check('記録の前の節を読まない', !a.includes('TC-999') && !a.includes('09:00'), '前の節の値がある');
-  check('承認が「する」で写しに入った提案は「反映した」、空の承認は(空)', /TC-103<\/span><\/td>[\s\S]*?反映した<\/span>/.test(a) && a.includes('<span class="faint">(空)</span>'), '提案の表が違う');
+  check('提案の表は突き合わせの列のままで、空の承認は(空)', a.includes('<th>ID</th><th>元の文</th><th>直す案</th><th>根拠</th><th>承認</th></tr>') && a.includes('<span class="faint">(空)</span>'), '提案の表が違う');
+  check('確かめることと期待結果を、元の md から引いてカードに出す', a.includes('図書の貸し出しを登録すると、貸し出しの一覧に 1 行増える') && a.includes('返却のあとの図書の状態の名前'), 'カードに元の md の文がない');
   check('不合格のカードに、判定の数を出す', a.includes('判定 2 対 0') && a.includes('判定 2 対 1'), '判定の数がない');
   check('証跡のリンクを、出力先のフォルダから見た相対パスで作る', a.includes('href="../results/all-1/report.json"') && a.includes(`href="../results/all-1/results/${encodeURIComponent('結合-TC-104-chromium')}/trace.md"`), '証跡のリンクが違う');
   check('保留の表の ID から、テストケースのカードへ移る', /<a class="mono" href="#case-\d+">TC-109<\/a>/.test(a), '保留の ID のリンクがない');
   check('外した項目の文を、カードに出す', a.includes('返却のあとの図書の状態の名前(設計書の矛盾。指摘-3)'), '外した項目がない');
-  // 保留の画面: 次にすることを、提案の行の状態(承認が空、しない、するで写しに入っていない、行がない)で分け、アプリの不具合の候補を出す。
+  // 保留の画面: 次にすることを、提案の行の状態(承認が空、しない、行がない)で分け、アプリの不具合の候補を出す。
   const holdRow = (id) => (a.match(/<section class="view" id="hold"[\s\S]*?<\/section>/)?.[0] ?? '').split('<tr class="r">').find((x) => x.includes(`>${id}</a>`)) ?? '';
   check('承認が空の提案の行は、承認を書く文', holdRow('TC-109').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-109'));
   check('承認が「しない」の提案の行は、アプリの担当者に確かめる文で、アプリの不具合の候補が「はい」', holdRow('TC-111').includes('提案を採らないと決めた。テストケースの期待結果を正とし') && holdRow('TC-111').includes('はい(判定 2 対 1)'), holdRow('TC-111'));
   check('提案の行がない行は、提案の行を足す文', holdRow('TC-112').includes('この ID の承認を待つ行がない') && holdRow('TC-112').includes('<td class="w">いいえ</td>'), holdRow('TC-112'));
-  check('承認が「する」で写しに入っていない行は、元の文を合わせる文', holdRow('TC-113').includes('承認した提案の元の文が写しにない'), holdRow('TC-113'));
+  check('承認が空の提案の行(例 2)も、承認を書く文', holdRow('TC-113').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-113'));
   check('流さない行は保留の画面に出て、カードの証跡が突き合わせへのリンクになる', holdRow('TC-114') !== '' && /TC-114[\s\S]*?流していない[\s\S]*?<a href="[^"]*%E7%AA%81%E3%81%8D%E5%90%88%E3%82%8F%E3%81%9B-%E7%B5%90%E5%90%88\.md">/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), holdRow('TC-114'));
   check('設計書への質問の行は、指摘の番号を確かめる文', holdRow('TC-107').includes('指摘-3 を設計書の作成者に確かめる'), holdRow('TC-107'));
   check('保留のカードに、アプリの不具合の候補の判定と根拠を出す', /TC-111[\s\S]*?<dt>アプリの不具合の候補<\/dt><dd>判定 2 対 1。根拠: docs\/設計\.md:95<\/dd>/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), 'カードにない');
@@ -67,7 +68,7 @@ try {
   // 見本 2(予約の受付): 出力先が e2e のフォルダの外でも、リンクがたどれる。0 行の表は「行がない」を出す。
   const b = html['予約'];
   check('出力先が e2e のフォルダの外でも、相対パスのリンクを作る', b.includes('href="../../e2e/results/all-2/report.json"'), 'リンクが違う');
-  check('0 行の 4 つの表(保留、提案、反映が要る変更、仕分け)は、表の代わりに「行がない」を出す', (b.match(/<p class="box empty">行がない。<\/p>/g) || []).length === 4, '0 行の表の扱いが違う');
+  check('0 行の 3 つの表(保留、提案、仕分け)は、表の代わりに「行がない」を出す', (b.match(/<p class="box empty">行がない。<\/p>/g) || []).length === 3, '0 行の表の扱いが違う');
 
   // 見本 3(長い文字列): 文字をエスケープし、1,000 件のカードを 50 枚ごとの組にし、40 行を超える表は開くと出る形にする。
   const c = html['長い文字列'];
@@ -79,16 +80,20 @@ try {
   // 呼び出しの誤りと、形が違う入力は、終了コード 2 で書かない。
   const s = sets['貸し出し'];
   check('引数がないと終了コード 2', run(s.e2e).status === 2, '終了コードが 2 でない');
-  check('結果の md の名前が決まった形でないと終了コード 2', run(s.e2e, '結合', 'テストケース/テストケース-結合.md', 'x').status === 2, '終了コードが 2 でない');
+  check('結果のファイルの名前が 結果-<工程>-<番号>.md の形でないと終了コード 2', run(s.e2e, '結合', 'テストケース-結合-2.md', 'x').status === 2, '終了コードが 2 でない');
   const bad = (file, edit) => { const p = path.join(s.e2e, file); const before = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, edit(before)); const r = run(s.e2e, '結合', s.md, 'レポート-2'); fs.writeFileSync(p, before); return r; };
   let r = bad(s.md, (t) => t.replace('| 合格 | 期待結果のとおり |', '| 未実施 | 期待結果のとおり |'));
   check('結果の値が 3 つのどれでもないと終了コード 2', r.status === 2 && /結果「未実施」/.test(r.stdout), r.stdout);
   r = bad('仕分け-結合.md', (t) => t.replace('| 判定(はいの数/人数) ', ''));
   check('仕分けに列「判定(はいの数/人数)」がないと終了コード 2', r.status === 2 && /列「判定\(はいの数\/人数\)」がない/.test(r.stdout), r.stdout);
+  r = bad('テストケースの場所-結合.txt', () => '/ない/テストケース-結合.md\n');
+  check('場所のファイルが指す元の md を読めないと終了コード 2', r.status === 2 && /読めない: \/ない\/テストケース-結合\.md/.test(r.stdout), r.stdout);
+  r = bad(s.md, (t) => t.replace(/\| TC-114 \|[^\n]*\n/, ''));
+  check('結果のファイルの行の ID が元の md と違うと終了コード 2', r.status === 2 && /行の ID が/.test(r.stdout), r.stdout);
   r = bad('記録-結合.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
   check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stdout), r.stdout);
   check('終了コード 2 のときは書かない', !fs.existsSync(path.join(s.e2e, 'レポート-2', '結果-結合-2.html')), '書いた');
-  // 「A か B」の行の落ちた役割(結果を書き戻した md の実際の結果の頭)を、レポートの不合格の行のアプリの動作に出す。例 1 は 1 つの役割、例 2 は 2 つの役割。
+  // 「A か B」の行の落ちた役割(結果のファイルの実際の結果の頭)を、レポートの不合格の行のアプリの動作に出す。例 1 は 1 つの役割、例 2 は 2 つの役割。
   check('貸し出し: 落ちた役割を、レポートのアプリの動作に出す', (roleCheck[0] ?? '').includes('落ちた役割: 司書。行に何も出ない。') && (roleCheck[0] ?? '').includes('落ちた役割: 利用者、館長。一覧に残る。'), '落ちた役割がない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

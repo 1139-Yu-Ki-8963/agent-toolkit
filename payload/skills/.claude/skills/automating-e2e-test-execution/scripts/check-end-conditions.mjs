@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
-const MD = `テストケース/テストケース-${stage}.md`;
+// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+const PLACE = `テストケースの場所-${stage}.txt`;
+const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 const SORT = `仕分け-${stage}.md`;
 const MATCH = `突き合わせ-${stage}.md`;
 const PROPOSAL = 'テストケースの修正の提案';
@@ -18,7 +20,7 @@ const PROPOSAL = 'テストケースの修正の提案';
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 // 判定者を足しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
 const SPLIT = '判定が割れたまま';
-// 写しの前提条件の呼び名が役割か所属を書いていない行の提案の根拠の頭の語。
+// テストケースの md の前提条件の呼び名が役割か所属を書いていない行の提案の根拠の頭の語。
 const ROLE = 'テストケースが役割か所属を決めていない';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
@@ -137,7 +139,7 @@ function checkRows(reports) {
   const ok = allowed();
   const md = firstTable(MD);
   const want = values(md, 'ID');
-  const skip = notRunIds(md);
+  const skip = notRunIds();
   const files = list('tests').filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
   const rs = results(reports).filter((x) => x.kind === 'test');
   for (const id of want) {
@@ -151,21 +153,17 @@ function checkRows(reports) {
   }
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
 }
-// 流さない行の ID を返す。流さない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まり、写しに反映していない提案の行を持つ行とする。
-// 反映した提案は、承認が「する」で、直す案が <決める値: …> を持たず、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)提案とする。
+// 流さない行の ID を返す。流さない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
+// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず流さない。承認が「する」の提案は、step 2-3 で中止するので、ここでは違反として出す。
 // 突き合わせか提案の表がないときは、空を返す(仕分けの条件が 2 を出す)。
-function notRunIds(md) {
+function notRunIds() {
   let p;
   try { p = tables(fs.readFileSync(MATCH, 'utf8')).find((x) => x.head === PROPOSAL); } catch { return new Set(); }
   if (!p) return new Set();
-  const rows = objs(md);
-  const lineOf = (id) => Object.values(rows.find((r) => r.ID === id) ?? {}).join(' | ');
   const out = new Set();
   for (const x of objs(p)) {
-    if (!NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) continue;
-    const line = lineOf(x.ID);
-    const applied = x['承認'] === 'する' && !x['直す案'].includes('<決める値:') && line.includes(x['直す案']) && (!line.includes(x['元の文']) || x['直す案'].includes(x['元の文']));
-    if (!applied) out.add(x.ID);
+    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す)`);
+    if (NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) out.add(x.ID);
   }
   return out;
 }
@@ -275,7 +273,7 @@ const CONDITIONS = [
       .map((l) => l.match(/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2'))
       .filter((v) => v && v.length >= 6);
     if (vals.length === 0) fail('.env.local に、6 文字以上の値がない');
-    const mds = ['.', 'テストケース'].flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d) : []).filter((n) => n.endsWith('.md')).map((n) => path.join(d, n)));
+    const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
     for (const f of walk(['tests', 'prep', 'services', 'e2e.config.ts', ...mds])) {
       let s;
       try { s = fs.readFileSync(f, 'utf8'); } catch { continue; }

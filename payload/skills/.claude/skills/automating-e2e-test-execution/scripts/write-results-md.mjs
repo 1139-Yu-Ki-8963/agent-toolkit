@@ -1,12 +1,16 @@
 #!/usr/bin/env node
-// テストケースの md の結果の 5 列を、流した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で埋めた写しを書いて確かめる(step 6-1)。
+// 元のテストケースの md の行ごとの結果の 5 列を、流した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で決め、
+// e2e のフォルダの結果のファイル 結果-<工程>-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node write-results-md.mjs <工程>
+// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない、2 は呼び出しの誤りか読むファイルがない。
 import fs from 'node:fs';
 
 const RESULT = '結果(合格、不合格、保留)';
 const OLD_RESULT = '結果(合格、不合格、未実施)';
 const REST = ['実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
+const FIVE = [RESULT, ...REST];
+const OUT_COLS = ['ID', ...FIVE];
 const ALL1 = 'results/all-1/report.json';
 const ALL2 = 'results/all-2/report.json';
 const PROPOSAL = 'テストケースの修正の提案';
@@ -17,11 +21,10 @@ const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2
 if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('write-results-md.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const readJson = (p) => { try { return JSON.parse(read(p)); } catch { return stop(`JSON として読めない: ${p}`); } };
-// 行を、エスケープしていない | で区切る。先頭と末尾の区切りの外も 1 つずつの区切りとして残し、つなぎ直すと元の行に戻る。
-const segs = (line) => line.split(/(?<!\\)\|/);
-const cells = (line) => segs(line.trim()).slice(1, -1).map((c) => c.trim());
+// 行を、エスケープしていない | で区切る。
+const cells = (line) => line.trim().split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
 
-// ファイルの表を、直前の見出しの文と、見出しの行と、データの行の始めと終わりの番号とともに返す。コードの囲みの中は読まない。
+// ファイルの表を、直前の見出しの文と、列と、データの行とともに返す。コードの囲みの中は読まない。
 function tables(lines) {
   const out = [];
   let title = '';
@@ -34,18 +37,18 @@ function tables(lines) {
     if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
       let j = i + 2;
       while (j < lines.length && lines[j].trim().startsWith('|')) j++;
-      out.push({ title, head: i, start: i + 2, end: j - 1, cols: cells(lines[i]), rows: lines.slice(i + 2, j).map(cells) });
+      out.push({ title, cols: cells(lines[i]), rows: lines.slice(i + 2, j).map(cells) });
       i = j - 1;
     }
   }
   return out;
 }
 
-const mdPath = `テストケース/テストケース-${stage}.md`;
+const mdPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
 const matchPath = `突き合わせ-${stage}.md`;
 const sortPath = `仕分け-${stage}.md`;
-const src = read(mdPath).split('\n');
-const t = tables(src)[0];
+const srcText = read(mdPath);
+const t = tables(srcText.split('\n'))[0];
 const p = tables(read(matchPath).split('\n')).find((x) => x.title === PROPOSAL);
 const s = tables(read(sortPath).split('\n'))[0];
 const reps = { [ALL1]: readJson(ALL1).run ?? {}, [ALL2]: readJson(ALL2).run ?? {} };
@@ -55,11 +58,9 @@ if (!p) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない
 if (!s) stop(`${sortPath} に、表がない`);
 
 const errors = [];
-const head = cells(src[t.head]);
-const resultCol = head.includes(RESULT) ? RESULT : OLD_RESULT;
-const FIVE = [resultCol, ...REST];
-const idx = Object.fromEntries(['ID', '期待結果', ...FIVE].map((n) => [n, head.indexOf(n)]));
-for (const [n, c] of Object.entries(idx)) if (c < 0) errors.push(`${mdPath}: 列「${n === OLD_RESULT ? RESULT : n}」がない`);
+const idx = Object.fromEntries(['ID', '期待結果'].map((n) => [n, t.cols.indexOf(n)]));
+for (const [n, c] of Object.entries(idx)) if (c < 0) errors.push(`${mdPath}: 列「${n}」がない`);
+if (!t.cols.includes(RESULT) && !t.cols.includes(OLD_RESULT)) errors.push(`${mdPath}: 列「${RESULT}」がない`);
 const pIdx = Object.fromEntries(['ID', '元の文', '直す案', '承認'].map((n) => [n, p.cols.indexOf(n)]));
 for (const [n, c] of Object.entries(pIdx)) if (c < 0) errors.push(`${matchPath}: 表「${PROPOSAL}」に、列「${n}」がない`);
 const sIdx = Object.fromEntries(['ID', '分類', '原因', '根拠'].map((n) => [n, s.cols.indexOf(n)]));
@@ -86,13 +87,14 @@ function sameRound(id) {
 }
 const why = p.cols.indexOf('根拠');
 const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']], why: why < 0 ? '' : r[why] ?? '' }));
-// 承認が「する」の提案は、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)ときに、反映した提案とする。
-const applied = (line, x) => line.includes(x.to) && (!line.includes(x.from) || x.to.includes(x.from));
-// 流さない行は、根拠が NOT_RUN のどれかで始まり、写しに反映していない(承認が「する」でないか、直す案が <決める値: …> を持つか、反映していない)提案の行を持つ行とする。
+// このスキルは、提案を元の md にもほかのファイルにも入れない。承認が「する」の提案は、step 2-3 で中止するので、ここに来たら違反にして書かない。
+for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}: ${matchPath} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す)`);
+if (errors.length > 0) finish(null);
+// 流さない行は、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
 // この行は、step 3-4 でテストのファイルを書かず、流さないので、流した結果を読まずに保留にする。戻り値は、当たった頭の語か undefined。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
-const notRunOf = (id, line) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w) && !(x.ok === 'する' && !x.to.includes('<決める値:') && applied(line, x))));
+const notRunOf = (id) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w)));
 // 判定者を足しても、はいといいえが同数のまま残った行(仕分けの列「判定(はいの数/人数)」で、はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)の証跡に添える語。
 const SPLIT = '判定が割れたまま';
 const voteCol = s.cols.indexOf('判定(はいの数/人数)');
@@ -115,17 +117,17 @@ function failedIn(id) {
 }
 
 // 1 行の、結果、実際の結果、証跡と不具合の番号の 3 つを決める。
-function fill(id, line, expected) {
+function fill(id, expected) {
   // 同じ回の仕分けの行に保留が 1 つでもあれば保留、ほかは、すべての行がアプリの不具合のときだけ不合格にする。
   const group = sameRound(id);
   const classes = group.map((r) => r[sIdx['分類']] ?? '');
   const app = classes.length > 0 && classes.every((c) => c === 'アプリの不具合');
   const mine = proposals.filter((x) => x.id === id);
-  // 直す案が <決める値: …> を持つ提案は、承認が「する」でも写しに入れず、保留にする。
+  // 提案はどのファイルにも入れないので、提案を持つ行は保留にする。直す案が <決める値: …> を持つ提案は、そのことも証跡に書く。
   const open = mine.filter((x) => x.to.includes('<決める値:'));
-  const ask = classes.includes('保留(テストケースの修正の提案)') || open.length > 0 || mine.some((x) => x.ok !== 'する' || !applied(line, x));
+  const ask = classes.includes('保留(テストケースの修正の提案)') || mine.length > 0;
   const doubt = classes.includes('保留(設計書への質問)') || OMITTED.test(expected);
-  const skipBy = notRunOf(id, line);
+  const skipBy = notRunOf(id);
   if (skipBy) {
     notRunIds.add(id);
     return [`保留(${['テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, `流していない(${skipBy})`, `テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)。\`${matchPath}\``];
@@ -149,42 +151,40 @@ function fill(id, line, expected) {
   return ['合格', actual, proof];
 }
 
-const out = src.slice();
-if (resultCol === OLD_RESULT) { const h = segs(src[t.head]); h[idx[OLD_RESULT] + 1] = h[idx[OLD_RESULT] + 1].replace(OLD_RESULT, RESULT); out[t.head] = h.join('|'); }
-for (let i = t.start; i <= t.end; i++) {
-  const sg = segs(src[i]);
-  if (sg.length !== head.length + 2) { errors.push(`${i + 1} 行目: 列の数が ${sg.length - 2}(見出しは ${head.length})`); continue; }
-  const c = cells(src[i]);
-  const v = fill(c[idx.ID], src[i], c[idx['期待結果']]);
+// 元の md の行の順に、ID と結果の 5 列の行を作る。元の md の結果の 5 列は、空のまま読むだけにする。
+const ids = t.rows.map((r) => r[idx.ID] ?? '');
+const outRows = [];
+for (const r of t.rows) {
+  if (r.length !== t.cols.length) { errors.push(`${r[idx.ID] ?? '?'}: 列の数が ${r.length}(見出しは ${t.cols.length})`); continue; }
+  const v = fill(r[idx.ID], r[idx['期待結果']] ?? '');
   if (!v) continue;
-  const values = { [resultCol]: v[0], '実際の結果': v[1], '実施日': date, '実施者': `AI(e2e ${version})`, '証跡と不具合の番号': v[2] };
-  for (const n of FIVE) sg[idx[n] + 1] = ` ${values[n]} `;
-  out[i] = sg.join('|');
+  const values = { [RESULT]: v[0], '実際の結果': v[1], '実施日': date, '実施者': `AI(e2e ${version})`, '証跡と不具合の番号': v[2] };
+  outRows.push(`| ${[r[idx.ID], ...FIVE.map((n) => values[n])].join(' | ')} |`);
 }
 if (errors.length > 0) finish(null);
 
-// 番号を 2 から 1 ずつ足し、まだない最初の名前に書く。テストケースの md そのものは書き換えない。
+// 番号を 2 から 1 ずつ足し、まだない最初の名前に書く。元のテストケースの md は書き換えない。
 let n = 2;
-while (fs.existsSync(`テストケース/テストケース-${stage}-${n}.md`)) n++;
-const outPath = `テストケース/テストケース-${stage}-${n}.md`;
-try { fs.writeFileSync(outPath, out.join('\n'), { flag: 'wx' }); } catch (e) { stop(`書けない: ${outPath}: ${e.message}`); }
+while (fs.existsSync(`結果-${stage}-${n}.md`)) n++;
+const outPath = `結果-${stage}-${n}.md`;
+const text = `# ${stage}の結果\n\n- テストケース: ${mdPath}\n\n| ${OUT_COLS.join(' | ')} |\n|${OUT_COLS.map(() => '---').join('|')}|\n${outRows.join('\n')}\n`;
+try { fs.writeFileSync(outPath, text, { flag: 'wx' }); } catch (e) { stop(`書けない: ${outPath}: ${e.message}`); }
 
-// 書いたファイルを読み直し、行の ID、結果の 5 列の値の形、元との違い(古い列の名前を新しい名前にした見出しの行を除く)を確かめる。
-const got = fs.readFileSync(outPath, 'utf8').split('\n');
-const checks = { [resultCol]: VALUE, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /results\/\S+\/report\.json/u };
-if (got.length !== src.length) errors.push(`行の数が元と違う: ${got.length} 行(元は ${src.length} 行)`);
-for (let i = 0; i < Math.min(got.length, src.length); i++) {
-  if (i === t.head) { if (got[i] !== src[i].replace(OLD_RESULT, RESULT)) errors.push(`${i + 1} 行目: 見出しの行が、列「結果」の名前のほかで元と違う`); continue; }
-  if (i < t.start || i > t.end) { if (got[i] !== src[i]) errors.push(`${i + 1} 行目: テストケースの表の行のほかが、元と違う`); continue; }
-  const [a, b] = [segs(src[i]), segs(got[i])];
-  const id = cells(src[i])[idx.ID];
-  if (cells(got[i])[idx.ID] !== id) errors.push(`${i + 1} 行目: ID が元の ${id} と違う`);
-  const five = new Set(FIVE.map((x) => idx[x] + 1));
-  if (a.length !== b.length || a.some((x, k) => !five.has(k) && x !== b[k])) errors.push(`${id}: 結果の 5 列のほかの列が、元と違う`);
-  // 流さない行の証跡は、流した結果でなく、突き合わせの提案の表を指す。
-  const ck = notRunIds.has(id) ? { ...checks, '証跡と不具合の番号': new RegExp(`\`${matchPath}\``, 'u') } : checks;
-  for (const x of FIVE) if (!ck[x].test(cells(got[i])[idx[x]] ?? '')) errors.push(`${id}: 列「${x === OLD_RESULT ? RESULT : x}」が /${ck[x].source}/ に合わない`);
+// 書いたファイルを読み直し、列、行の ID の順、結果の 5 列の値の形を確かめる。元の md が変わっていないことも確かめる。
+const got = tables(fs.readFileSync(outPath, 'utf8').split('\n'))[0];
+const checks = { [RESULT]: VALUE, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /results\/\S+\/report\.json/u };
+if (!got || got.cols.join(',') !== OUT_COLS.join(',')) errors.push(`${outPath}: 列が「${OUT_COLS.join('、')}」でない`);
+else {
+  const gotIds = got.rows.map((r) => r[0]);
+  if (gotIds.join('\u0000') !== ids.join('\u0000')) errors.push(`${outPath}: 行の ID が、元の md の行の ID と、同じ順で 1 行ずつ同じでない`);
+  for (const r of got.rows) {
+    if (r.length !== OUT_COLS.length) { errors.push(`${r[0]}: 列の数が ${r.length}(${OUT_COLS.length} のはず)`); continue; }
+    // 流さない行の証跡は、流した結果でなく、突き合わせの提案の表を指す。
+    const ck = notRunIds.has(r[0]) ? { ...checks, '証跡と不具合の番号': new RegExp(`\`${matchPath}\``, 'u') } : checks;
+    FIVE.forEach((x, k) => { if (!ck[x].test(r[k + 1] ?? '')) errors.push(`${r[0]}: 列「${x}」が /${ck[x].source}/ に合わない`); });
+  }
 }
+if (read(mdPath) !== srcText) errors.push(`${mdPath}: 元の md が変わった`);
 finish(outPath);
 
 function finish(written) {

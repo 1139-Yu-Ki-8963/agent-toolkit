@@ -22,7 +22,7 @@ try {
   check('1 回目は終了コード 0', r.status === 0);
   check('元の行を残す', text.startsWith('# 元の行\ne2e/logs/\n'));
   check('ない 7 行を足す', /足した行の数: 7/.test(r.stdout) && text.split('\n').filter((l) => l.startsWith('e2e/')).length === 8);
-  check('e2e/テストケース/ を作る', fs.existsSync(path.join(app, 'e2e', 'テストケース')));
+  check('e2e/ を作り、写しのフォルダ e2e/テストケース/ を作らない', fs.existsSync(path.join(app, 'e2e')) && !fs.existsSync(path.join(app, 'e2e', 'テストケース')));
   r = run(app);
   check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
   r = run();

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// 結果を書き戻した md、仕分け、突き合わせの表「テストケースの修正の提案」、記録の最後の節から、テスト結果のレポートの HTML を書く(step 7-3)。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node render-results-html.mjs <工程> <結果を書き戻した md のパス> <レポートの出力先のフォルダ>
-// 書く先: <レポートの出力先のフォルダ>/結果-<工程>-<番号>.html(番号は結果を書き戻した md と同じ)。1 行目に書いたパスを出す。
+// 結果のファイル、元のテストケースの md、仕分け、突き合わせの表「テストケースの修正の提案」、記録の最後の節から、テスト結果のレポートの HTML を書く(step 7-3)。
+// 使い方: <e2e のフォルダ> をカレントのフォルダにして node render-results-html.mjs <工程> <結果のファイルのパス> <レポートの出力先のフォルダ>
+// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+// 書く先: <レポートの出力先のフォルダ>/結果-<工程>-<番号>.html(番号は結果のファイル 結果-<工程>-<番号>.md と同じ)。1 行目に書いたパスを出す。
 // 終了コード: 0 は書けた、1 は同じ名前のファイルが既にある(上書きしない)、2 は呼び出しの誤りか、読むファイルがないか形が違うか、書けない。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,9 +18,9 @@ const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/g;
 const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 const [stage, mdArg, outDir, ...extra] = process.argv.slice(2);
-if (!stage || !mdArg || !outDir || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('render-results-html.mjs <工程> <結果を書き戻した md のパス> <レポートの出力先のフォルダ>');
-const no = path.basename(mdArg).match(new RegExp(`^テストケース-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.md$`))?.[1];
-if (!no) stop(`結果を書き戻した md の名前が テストケース-${stage}-<番号>.md の形でない: ${mdArg}`);
+if (!stage || !mdArg || !outDir || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('render-results-html.mjs <工程> <結果のファイルのパス> <レポートの出力先のフォルダ>');
+const no = path.basename(mdArg).match(new RegExp(`^結果-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.md$`))?.[1];
+if (!no) stop(`結果のファイルの名前が 結果-${stage}-<番号>.md の形でない: ${mdArg}`);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
@@ -50,15 +51,19 @@ function need(t, names, where) {
   for (const n of names) if (!t.cols.includes(n)) stop(`${where} に、列「${n}」がない`);
 }
 
-const md = tables(read(mdArg))[0];
-if (!md) stop(`${mdArg} に、テストケースの表がない`);
-need(md, ['ID', '確かめること', '期待結果', RESULT, '実際の結果', '証跡と不具合の番号'], mdArg);
-const cases = objs(md);
+// 結果のファイル(ID と結果の 5 列)と、元のテストケースの md(確かめることと期待結果)を、ID でつなぐ。
+const rt = tables(read(mdArg))[0];
+if (!rt) stop(`${mdArg} に、結果の表がない`);
+need(rt, ['ID', RESULT, '実際の結果', '証跡と不具合の番号'], mdArg);
+const srcPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
+const src = tables(read(srcPath))[0];
+if (!src) stop(`${srcPath} に、テストケースの表がない`);
+need(src, ['ID', '確かめること', '期待結果'], srcPath);
+const srcRows = new Map(objs(src).map((r) => [r.ID, r]));
+const results = objs(rt);
+if (results.map((r) => r.ID).join('\u0000') !== objs(src).map((r) => r.ID).join('\u0000')) stop(`${mdArg} の行の ID が、${srcPath} の行の ID と、同じ順で 1 行ずつ同じでない`);
+const cases = results.map((r) => ({ ID: r.ID, 確かめること: srcRows.get(r.ID)['確かめること'], 期待結果: srcRows.get(r.ID)['期待結果'], [RESULT]: r[RESULT], 実際の結果: r['実際の結果'], 証跡と不具合の番号: r['証跡と不具合の番号'] }));
 for (const c of cases) if (!VALUE.test(c[RESULT])) stop(`${mdArg}: ${c.ID} の結果「${c[RESULT]}」が、合格、不合格(アプリの不具合の候補)、保留(理由)のどれでもない`);
-const copyPath = `テストケース/テストケース-${stage}.md`;
-const copy = tables(read(copyPath))[0];
-if (!copy) stop(`${copyPath} に、テストケースの表がない`);
-const copyLine = new Map(copy.raw.map((l, k) => [copy.rows[k][copy.cols.indexOf('ID')], l.replace(/\\\|/g, '|')]));
 const matchPath = `突き合わせ-${stage}.md`;
 const pt = tables(read(matchPath)).find((x) => x.title === PROPOSAL);
 if (!pt) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない`);
@@ -88,8 +93,6 @@ const recTables = tables(recText.slice(Math.max(at, 0)));
 const logT = recTables.find((x) => x.title === '流したコマンド');
 if (!logT) stop(`${recPath} の最後の節に、節「流したコマンド」の表がない`);
 need(logT, ['時刻', 'コマンド'], `${recPath} の節「流したコマンド」`);
-const backT = recTables.find((x) => x.title === '反映した提案');
-const backs = objs(backT).filter((r) => !String(r['変えた文'] ?? '').startsWith('反映できなかった'));
 
 // 証跡のリンクを、出力先のフォルダから見た相対パスで作る。ないファイルへのリンクは作らない。
 const rel = (p) => path.relative(path.resolve(outDir), path.resolve(p)).split(path.sep).map(encodeURIComponent).join('/');
@@ -111,7 +114,6 @@ function evidence(c) {
 const pill = (v) => `<span class="pill ${v === '合格' ? 'r-pass' : v.startsWith('不合格') ? 'r-fail' : 'r-hold'}">${esc(v)}</span>`;
 const dd = (label, body, full = true) => `<div${full ? ' class="full"' : ''}><dt>${esc(label)}</dt><dd>${body}</dd></div>`;
 const asks = (id) => proposals.filter((x) => x.ID === id);
-const applied = (x) => { const l = copyLine.get(x.ID) ?? ''; return l.includes(x['直す案']) && (!l.includes(x['元の文']) || x['直す案'].includes(x['元の文'])); };
 // 仕分けの ID ごとの同じ回の行に、分類がアプリの不具合の行があれば、その行の判定と根拠を返す。ほかは null を返す。
 function bugOf(id) {
   const s = roundOf(id).find((r) => r['分類'] === 'アプリの不具合');
@@ -119,18 +121,18 @@ function bugOf(id) {
   const m = String(s['判定(はいの数/人数)'] ?? '').match(/^(\d+)\/(\d+)$/);
   return { vote: m ? `判定 ${m[1]} 対 ${m[2] - m[1]}` : '判定 なし', basis: s['根拠'] || 'なし' };
 }
-// 保留の行の次にすることを、提案の行の状態(承認が空、しない、するで写しに入っていない、行がない)と設計書への質問で分けて作る。
+// 保留の行の次にすることを、提案の行の状態(承認が空、しない、する、行がない)と設計書への質問で分けて作る。このスキルは、提案をどのファイルにも入れない。
 const NEXT = {
   empty: '突き合わせの表「テストケースの修正の提案」の列「承認」に「する」か「しない」を書く',
   no: '提案を採らないと決めた。テストケースの期待結果を正とし、アプリの担当者に、このアプリの動作が不具合かを確かめる',
-  unapplied: '承認した提案の元の文が写しにない。元の文を写しの文に合わせて書き直す',
+  yes: 'designing-black-box-test-cases で元のテストケースの md を直して承認し、setting-up-e2e-testing から流し直す',
   none: '表「テストケースの修正の提案」に、この ID の承認を待つ行がない。仕分けの根拠から、提案の行を足す',
 };
 function next(c) {
   const out = [];
   if (c[RESULT].includes('テストケースの修正の提案がある')) {
     const ps = asks(c.ID);
-    for (const x of ps) out.push(x['承認'] === '' ? NEXT.empty : x['承認'] === 'しない' ? NEXT.no : x['承認'] === 'する' && !applied(x) ? NEXT.unapplied : null);
+    for (const x of ps) out.push(x['承認'] === '' ? NEXT.empty : x['承認'] === 'しない' ? NEXT.no : x['承認'] === 'する' ? NEXT.yes : null);
     if (!out.some(Boolean)) out.push(NEXT.none);
   }
   if (c[RESULT].includes('設計書への質問がある')) out.push(`${[...c['期待結果'].matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || '仕分けの行'} を設計書の作成者に確かめる`);
@@ -183,7 +185,7 @@ const waiting = holds.filter((c) => asks(c.ID).some((x) => x['承認'] === '')).
 const fixed = new Map();
 for (const r of sorts) if (r['直したか'] === 'はい') fixed.set(r.ID, r['分類']);
 const fixedBy = [...new Set(fixed.values())].map((k) => `${k} ${[...fixed.values()].filter((x) => x === k).length}`).join('・') || 'なし';
-const counts = { cases: cases.length, pass: cases.filter((c) => c[RESULT] === '合格').length, fail: fails.length, hold: holds.length, prop: proposals.length, back: backs.length, sort: sorts.length, log: logT.rows.length };
+const counts = { cases: cases.length, pass: cases.filter((c) => c[RESULT] === '合格').length, fail: fails.length, hold: holds.length, prop: proposals.length, sort: sorts.length, log: logT.rows.length };
 const idx = new Map(cases.map((c, i) => [c, i]));
 const holdBug = holds.filter((c) => bugOf(c.ID)).length;
 const kpi = (label, num, sub, ng = false) => `<div class="kpi"><div class="lbl">${esc(label)}</div><div class="num${ng ? ' new' : ''}">${num} <small>件</small></div><div class="sub">${esc(sub)}</div></div>`;
@@ -196,14 +198,13 @@ const views = [
   view('cases', stage, 'テストケースごとの結果', '1 行を押すと、期待結果、アプリの動作、証跡が開く。', cardList(cases.map(caseCard), cases.map((c) => c.ID))),
   view('fail', `${stage}・結果`, '不合格(アプリの不具合の候補)', '4 点の点検をすべて通り、判定者の多数がアプリの不具合と答えたテストケース。アプリの担当者に確かめる。', cardList(fails.map(failCard), fails.map((c) => c.ID))),
   view('hold', `${stage}・結果`, '保留', 'テストケースの修正の提案がある件と、設計書への質問がある件。合格にも不合格にもしない。列「アプリの不具合の候補」が「はい」の件は、判定者の多数がアプリの不具合と答えた件でもある。', table(['ID', '保留の理由', 'アプリの不具合の候補', '次にすること'], holds.map((c) => { const b = bugOf(c.ID); return [`<a class="mono" href="#case-${idx.get(c)}">${esc(c.ID)}</a>`, pill(c[RESULT]), b ? esc(`はい(${b.vote})`) : 'いいえ', esc(next(c))]; }))),
-  view('prop', `${stage}・人が決めること`, 'テストケースの修正の提案', '突き合わせの表のまま。列「承認」に「する」と書いた提案だけを、次の流しで写しに入れる。空と「しない」の提案は、元の文のまま流し、結果を保留にする。', table(['ID', '元の文', '直す案', '根拠', '承認', '写しへの反映'], proposals.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['直す案']), pathHtml(x['根拠']), x['承認'] ? esc(x['承認']) : '<span class="faint">(空)</span>', x['承認'] !== 'する' ? 'なし' : applied(x) ? '<span class="pill r-pass">反映した</span>' : '<span class="pill r-hold">反映できなかった</span>']))),
-  view('back', `${stage}・人が決めること`, '元の md に反映が要る変更', 'skill は元のテストケースの md を変えない。承認して写しに入れた次の変更を、元のテストケースの md に入れる。', table(['ID', '元の文', '変えた文', '承認した提案'], backs.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['変えた文']), `突き合わせの提案(根拠 ${esc(x['承認した提案の根拠'] ?? '')})`]))),
+  view('prop', `${stage}・人が決めること`, 'テストケースの修正の提案', '突き合わせの表のまま。このスキルは、提案を元の md にもほかのファイルにも入れない。空と「しない」の提案は、元の文のまま流し、結果を保留にする。列「承認」に「する」と書いた提案は、designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す。', table(['ID', '元の文', '直す案', '根拠', '承認'], proposals.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['直す案']), pathHtml(x['根拠']), x['承認'] ? esc(x['承認']) : '<span class="faint">(空)</span>']))),
   view('sort', `${stage}・記録`, '落ちたテストの仕分け', '仕分けの md の行のまま。ID ごとの最後の行の分類が、アプリの不具合か保留になっている。', table(st.cols, st.rows.map((r) => r.map(esc)))),
   view('log', `${stage}・記録`, '流したコマンド', '記録の最後の節「流したコマンド」のまま。', table(logT.cols, logT.rows.map((r) => r.map(esc)))),
 ];
-const side = `<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">E2E テストの結果</div><div class="ssub">${esc(`${stage}・${path.basename(mdArg)}・テストケース ${cases.length} 件`)}</div>${item('now', '今回の結果')}<div class="grp">結果</div>${item('cases', 'テストケースごとの結果', counts.cases, '件')}${item('fail', '不合格(アプリの不具合の候補)', counts.fail, '件', true)}${item('hold', '保留', counts.hold, '件', true)}<div class="grp">人が決めること</div>${item('prop', 'テストケースの修正の提案', counts.prop, '件')}${item('back', '元の md に反映が要る変更', counts.back, '件')}<div class="grp">記録</div>${item('sort', '落ちたテストの仕分け', counts.sort, '行')}${item('log', '流したコマンド', counts.log, '件')}</div></nav>`;
+const side = `<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">E2E テストの結果</div><div class="ssub">${esc(`${stage}・${path.basename(mdArg)}・テストケース ${cases.length} 件`)}</div>${item('now', '今回の結果')}<div class="grp">結果</div>${item('cases', 'テストケースごとの結果', counts.cases, '件')}${item('fail', '不合格(アプリの不具合の候補)', counts.fail, '件', true)}${item('hold', '保留', counts.hold, '件', true)}<div class="grp">人が決めること</div>${item('prop', 'テストケースの修正の提案', counts.prop, '件')}<div class="grp">記録</div>${item('sort', '落ちたテストの仕分け', counts.sort, '行')}${item('log', '流したコマンド', counts.log, '件')}</div></nav>`;
 const summary = JSON.stringify({ stage, no: +no, md: path.basename(mdArg), ...counts }).replace(/</g, '\\u003c');
-const script = "var VIEWS=['now','cases','fail','hold','prop','back','sort','log'];function show(){var h=decodeURIComponent(location.hash.slice(1)),v=h,t=null;if(VIEWS.indexOf(v)<0){var e=h?document.getElementById(h):null,s=e&&e.closest?e.closest('.view'):null;v=s?s.id:'now';t=s?e:null;}document.querySelectorAll('.view').forEach(function(x){x.hidden=x.id!==v;});document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===v);});var sd=document.querySelector('.side');sd.classList.remove('open');sd.querySelector('.tocbtn').setAttribute('aria-expanded','false');if(t){for(var p=t;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;t.scrollIntoView();}else window.scrollTo(0,0);}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tocbtn');if(!b)return;var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');});window.addEventListener('hashchange',show);show();";
+const script = "var VIEWS=['now','cases','fail','hold','prop','sort','log'];function show(){var h=decodeURIComponent(location.hash.slice(1)),v=h,t=null;if(VIEWS.indexOf(v)<0){var e=h?document.getElementById(h):null,s=e&&e.closest?e.closest('.view'):null;v=s?s.id:'now';t=s?e:null;}document.querySelectorAll('.view').forEach(function(x){x.hidden=x.id!==v;});document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===v);});var sd=document.querySelector('.side');sd.classList.remove('open');sd.querySelector('.tocbtn').setAttribute('aria-expanded','false');if(t){for(var p=t;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;t.scrollIntoView();}else window.scrollTo(0,0);}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tocbtn');if(!b)return;var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');});window.addEventListener('hashchange',show);show();";
 const html = `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(`E2E テストの結果 ${stage} ${no}`)}</title>\n<style>\n${STYLE}${CSS_EXTRA}${CSS_REPORT}\n</style></head><body>\n<div class="layout">\n${side}\n<main class="page">\n${views.join('\n')}\n</main></div>\n<script id="summary" type="application/json">${summary}</script>\n<script>${script}</script></body></html>\n`;
 
 // 出力先のフォルダを作り、同じ名前のファイルが既にあるときは、上書きせずに終了コード 1 で終える。
@@ -214,4 +215,4 @@ try { fs.writeFileSync(out, html, { flag: 'wx' }); } catch (e) {
   stop(`書けない: ${out}(${e.code})`);
 }
 console.log(out);
-console.log(`テストケース ${counts.cases} 件(合格 ${counts.pass}、不合格 ${counts.fail}、保留 ${counts.hold})、提案 ${counts.prop} 件、反映が要る変更 ${counts.back} 件、仕分け ${counts.sort} 行、流したコマンド ${counts.log} 件`);
+console.log(`テストケース ${counts.cases} 件(合格 ${counts.pass}、不合格 ${counts.fail}、保留 ${counts.hold})、提案 ${counts.prop} 件、仕分け ${counts.sort} 行、流したコマンド ${counts.log} 件`);

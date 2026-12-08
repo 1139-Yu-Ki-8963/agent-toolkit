@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// アプリのリポジトリに e2e/ と e2e/テストケース/ を作り、git の除外のファイルにない行だけを末尾に足す(step 3-3)。
+// アプリのリポジトリに e2e/ を作り、git の除外のファイルにない行だけを末尾に足す(step 3-3)。
 // 使い方: node prepare-e2e-folder.mjs <アプリのリポジトリのパス>
 // 終了コード: 0 は書けた、2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した。
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--git-path', 'info/ex
 if (git.status !== 0) stop(`git の除外のファイルのパスを決められない: ${git.stderr.trim()}`);
 const excludePath = path.resolve(appPath, git.stdout.trim());
 try {
-  fs.mkdirSync(path.join(appPath, 'e2e', 'テストケース'), { recursive: true });
+  fs.mkdirSync(path.join(appPath, 'e2e'), { recursive: true });
   fs.mkdirSync(path.dirname(excludePath), { recursive: true });
   const now = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : '';
   const have = new Set(now.split('\n').map((s) => s.trim()));

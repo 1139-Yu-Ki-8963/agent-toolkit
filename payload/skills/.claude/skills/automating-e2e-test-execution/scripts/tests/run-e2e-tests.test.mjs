@@ -38,17 +38,21 @@ let count = 0;
 // e2e のフォルダを作る。files は、パスと中身の組。
 function setup(files = {}) {
   const dir = path.join(root, `e2e-${++count}`);
+  // 元の md は、e2e のフォルダの外(docs-<番号>/)に置き、e2e のフォルダの場所のファイルに、その絶対パスを書く。
+  const src = path.join(root, `docs-${count}`, 'テストケース-結合.md');
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run' } }),
-    'テストケース/テストケース-結合.md': '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
+    [MD]: '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
+    'テストケースの場所-結合.txt': `${src}\n`,
     'tests/結合-TC-001.e2e.ts': 'expect(1);\n',
     'tests/結合-TC-002.e2e.ts': 'expect(1);\n',
     ...files,
   };
   for (const [p, s] of Object.entries(base)) {
     if (s === null) continue;
-    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
-    fs.writeFileSync(path.join(dir, p), s);
+    const to = p === MD ? src : path.join(dir, p);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, s);
   }
   return dir;
 }
@@ -60,7 +64,8 @@ function run(dir, args, mode = {}) {
   return r;
 }
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
-const MD = 'テストケース/テストケース-結合.md';
+// setup の files で、元の md の中身を渡すときのキー。
+const MD = '<元の md>';
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
@@ -68,7 +73,7 @@ try {
   fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
 
   let dir = setup();
-  let r = run(dir, ['結合', MD]);
+  let r = run(dir, ['結合']);
   const want = [
     ['run', 'test:e2e', '--', '--output', 'results/all-1'],
     ['run', 'test:e2e', '--', '--output', 'results/all-2'],
@@ -85,7 +90,7 @@ try {
   check('流しごとのログを書く', ['all-2', 'single-結合-TC-001', 'single-結合-TC-002'].every((n) => fs.existsSync(path.join(dir, 'logs', `${n}.txt`))), fs.readdirSync(path.join(dir, 'logs')).join(','));
 
   dir = setup();
-  r = run(dir, ['結合', MD], { fail: ['tests/結合-TC-002.e2e.ts'] });
+  r = run(dir, ['結合'], { fail: ['tests/結合-TC-002.e2e.ts'] });
   j = last(r);
   check('落ちたテストがあれば終了コード 1', r.status === 1, `終了コード ${r.status}`);
   check('落ちた流しのあとも、4 つの流しを最後まで流す', JSON.stringify(r.calls) === JSON.stringify(want) && j && j.runs.length === 4, `呼び出し ${r.calls.length} 回`);
@@ -93,21 +98,21 @@ try {
   check('流しごとの合否を出す(all-1、all-2、TC-002 の single が不合格、TC-001 の single が合格)', j && j.runs.map((x) => x.passed).join(',') === 'false,false,true,false', r.stdout);
 
   dir = setup({ 'tests/結合-TC-009.e2e.ts': 'expect(1);\n' });
-  r = run(dir, ['結合', MD]);
+  r = run(dir, ['結合']);
   j = last(r);
   check('MD にない行のファイルがあれば終了コード 1', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-009' && f.status === 'MD にない行'), r.stdout);
 
   dir = setup({ 'tests/結合-TC-002.e2e.ts': null });
-  r = run(dir, ['結合', MD]);
+  r = run(dir, ['結合']);
   j = last(r);
   check('行のテストのファイルがなければ終了コード 1', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-002' && f.status === 'ファイルがない'), r.stdout);
 
   // 「A か B」の行は、1 つのファイルが役割ごとのテストを持つ。例 1(注文の店員か店長)はすべて合格、例 2(図書の利用者か司書か館長)は司書だけが落ちる。
   dir = setup();
-  r = run(dir, ['結合', MD], { roles: { 'tests/結合-TC-001.e2e.ts': ['店員', '店長'] } });
+  r = run(dir, ['結合'], { roles: { 'tests/結合-TC-001.e2e.ts': ['店員', '店長'] } });
   check('役割ごとのテストがすべて合格なら終了コード 0', r.status === 0, r.stdout);
   dir = setup();
-  r = run(dir, ['結合', MD], { roles: { 'tests/結合-TC-002.e2e.ts': ['利用者', '司書', '館長'] }, fail: ['tests/結合-TC-002.e2e.ts(司書)'] });
+  r = run(dir, ['結合'], { roles: { 'tests/結合-TC-002.e2e.ts': ['利用者', '司書', '館長'] }, fail: ['tests/結合-TC-002.e2e.ts(司書)'] });
   j = last(r);
   check('役割ごとのテストの 1 つが落ちたら、その ID を落ちたとし、落ちた役割のテストの題名を出す', r.status === 1 && j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'tests/結合-TC-002.e2e.ts', status: 'failed(tests/結合-TC-002.e2e.ts(司書))' }]), r.stdout);
 
@@ -115,41 +120,43 @@ try {
   const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
   const prop = (rows) => `# 結合の突き合わせ\n\n## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n${rows.map((x) => `| ${x.join(' | ')} |`).join('\n')}\n`;
   dir = setup({ 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-002', '1. 別のブラウザで保存する。', '<決める値: 1 つのブラウザで確かめる手順>', `${NR}(別のブラウザを 2 つ持つ機能がない)`, '']]) });
-  r = run(dir, ['結合', MD]);
+  r = run(dir, ['結合']);
   j = last(r);
   check('流さない行は、全行の流しと 1 ファイルずつの流しから除き、ファイルがなくても合格で、要約に流さない行を出す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want.slice(0, 3)) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
   // 例 2(図書の返却。承認が「しない」の、同時に送る手順の提案)は、流さない行のファイルが残っていれば、落ちた行として出す。根拠がほかの提案の行は、流さない行にしない。
   dir = setup({ '突き合わせ-結合.md': prop([['TC-001', 'データ: 本が 1 冊ある。', 'データ: 本が 2 冊ある。', 'docs/設計.md:3', ''], ['TC-002', '2. 2 人が同時に返却を押す。', '2. 1 人が返却を押す。', `${NR}(2 つのブラウザから同時に送れない)`, 'しない']]) });
-  r = run(dir, ['結合', MD]);
+  r = run(dir, ['結合']);
   j = last(r);
   check('流さない行のファイルがあれば、終了コード 1 で「流さない行のファイル」と出し、ほかの根拠の提案の行は流す', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-002' && f.status === '流さない行のファイル') && r.calls.some((c) => c.includes('tests/結合-TC-001.e2e.ts')) && !r.calls.some((c) => c.includes('tests/結合-TC-002.e2e.ts')), r.stdout);
-  // 承認が「する」で写しに反映した提案は、流さない行にしない。
-  dir = setup({ [MD]: '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 1 人が返却を押す |\n', '突き合わせ-結合.md': prop([['TC-002', '2 人が同時に返却を押す', '1 人が返却を押す', NR, 'する']]) });
-  r = run(dir, ['結合', MD]);
-  check('承認が「する」で反映した提案の行は流す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want), r.stdout);
-  // 画面の URL を決めていない行: 例 3(予約の確認。画面の仮-番号で、承認が空)は流さない。例 4(図書の返却。括弧のない画面で、承認が「する」で写しに反映)は流す。
+  // 承認が「する」の提案も、このスキルはどのファイルにも入れないので、元の md の文が直す案と同じでも、流さない行にする(step 2-3 が先に中止する形の、スクリプトの側の扱い)。
+  dir = setup({ 'tests/結合-TC-002.e2e.ts': null, [MD]: '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 1 人が返却を押す |\n', '突き合わせ-結合.md': prop([['TC-002', '2 人が同時に返却を押す', '1 人が返却を押す', NR, 'する']]) });
+  r = run(dir, ['結合']);
+  j = last(r);
+  check('承認が「する」の提案の行も流さない', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want.slice(0, 3)) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
+  // 画面の URL を決めていない行: 例 3(予約の確認。画面の仮-番号で、承認が空)と例 4(図書の返却。括弧のない画面で、承認が「する」)は、どちらも流さない。
   const NU = 'テストケースが画面の URL を決めていない';
   dir = setup({ 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-002', '画面: 予約の確認(仮-2)。', '画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。', `${NU}(仮-2)。決める値がない`, '']]) });
-  r = run(dir, ['結合', MD]);
+  r = run(dir, ['結合']);
   j = last(r);
-  check('画面の URL を決めていない提案を写しに反映していない行は、流さない行にする', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want.slice(0, 3)) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
-  dir = setup({ [MD]: '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-001 | 画面: 貸し出しの一覧(/loans)。 |\n| TC-002 | 画面: 返却の一覧(/returns)。 |\n', '突き合わせ-結合.md': prop([['TC-002', '画面: 返却の一覧。', '画面: 返却の一覧(/returns)。', `${NU}(括弧のない画面)。docs/設計/返却.md:9`, 'する']]) });
-  r = run(dir, ['結合', MD]);
-  check('画面の URL を決めていない提案を、承認が「する」で写しに反映した行は流す', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want), r.stdout);
+  check('画面の URL を決めていない提案を持つ行は、流さない行にする', r.status === 0 && JSON.stringify(r.calls) === JSON.stringify(want.slice(0, 3)) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
+  dir = setup({ 'tests/結合-TC-001.e2e.ts': null, [MD]: '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-001 | 画面: 返却の一覧。 |\n| TC-002 | 画面: 貸し出しの一覧(/loans)。 |\n', '突き合わせ-結合.md': prop([['TC-001', '画面: 返却の一覧。', '画面: 返却の一覧(/returns)。', `${NU}(括弧のない画面)。docs/設計/返却.md:9`, 'する']]) });
+  r = run(dir, ['結合']);
+  j = last(r);
+  check('画面の URL を決めていない提案が承認「する」でも、流さない行にする', r.status === 0 && JSON.stringify(r.calls.map((c) => c.at(-1))) === JSON.stringify(['results/all-1', 'results/all-2', 'results/single/結合-TC-002']) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-001']), r.stdout);
   dir = setup({ 'tests/結合-TC-001.e2e.ts': null, 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-001', 'a', 'b', NR, ''], ['TC-002', 'c', 'd', NR, '']]) });
-  r = run(dir, ['結合', MD]);
+  r = run(dir, ['結合']);
   check('すべての行が流さない行なら終了コード 2', r.status === 2 && /流す行が 0 行/.test(r.first), `${r.status} ${r.first}`);
 
   r = run(setup(), []);
   check('引数がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
-  r = run(setup({ [MD]: '| 番号 | 確かめること |\n|---|---|\n| 1 | a |\n' }), ['結合', MD]);
+  r = run(setup({ [MD]: '| 番号 | 確かめること |\n|---|---|\n| 1 | a |\n' }), ['結合']);
   check('列「ID」がなければ終了コード 2', r.status === 2 && /ID/.test(r.first), `${r.status} ${r.first}`);
-  r = run(setup({ 'package.json': '{"scripts":{}}' }), ['結合', MD]);
+  r = run(setup({ 'package.json': '{"scripts":{}}' }), ['結合']);
   check('scripts に test:e2e がなければ終了コード 2', r.status === 2 && /test:e2e/.test(r.first), `${r.status} ${r.first}`);
   dir = setup({ 'results/all-1/report.json': JSON.stringify({ run: { status: 'passed', summary: { selected: 2, passed: 2, failed: 0, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } }) });
-  r = run(dir, ['結合', MD], { noReport: ['results/all-1'] });
+  r = run(dir, ['結合'], { noReport: ['results/all-1'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
-  r = run(setup(), ['結合', MD], { runErrors: ['results/all-1'] });
+  r = run(setup(), ['結合'], { runErrors: ['results/all-1'] });
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

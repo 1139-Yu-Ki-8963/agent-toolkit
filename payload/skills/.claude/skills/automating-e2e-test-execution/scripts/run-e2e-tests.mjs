@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 // 流さない行を除く全行を 2 回続けて流し、1 ファイルずつ流して、流しごとに report と rows を確かめる(step 4-1)。落ちた流しがあっても、すべての流しを最後まで流す。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程> <テストケースの md>
+// 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程>
+// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
 // 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/<流しの名前>.txt に書く。標準出力の最後の行は、流しの結果の要約の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const [stage, mdPath, ...extra] = process.argv.slice(2);
+const [stage, ...extra] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!stage || !mdPath || extra.length > 0) stop('run-e2e-tests.mjs <工程> <テストケースの md>');
+if (!stage || extra.length > 0) stop('run-e2e-tests.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
+const mdPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
 
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 // md の最初の表(コードの囲みの外)の、列「ID」の値と行の字の組を上から順に取り出す。
@@ -29,12 +31,12 @@ function firstTableRows(text) {
   }
   return stop(`${mdPath} に表がない`);
 }
-// 流さない行の ID を返す。流さない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まり、写しに反映していない提案の行を持つ行とする。
+// 流さない行の ID を返す。流さない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
-// 反映した提案は、承認が「する」で、直す案が <決める値: …> を持たず、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)提案とする。
+// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず、その行を流さない。
 // 突き合わせがないか、表がないときは、空を返す。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
-function notRunIds(rows, matchPath) {
+function notRunIds(matchPath) {
   if (!fs.existsSync(matchPath)) return new Set();
   const lines = read(matchPath).split(/\r?\n/);
   const at = lines.findIndex((l) => /^#{1,6}\s+テストケースの修正の提案\s*$/.test(l));
@@ -45,10 +47,7 @@ function notRunIds(rows, matchPath) {
   const out = new Set();
   for (let k = h + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) {
     const p = Object.fromEntries(cols.map((c, n) => [c, cells(lines[k])[n] ?? '']));
-    if (!NOT_RUN.some((w) => String(p['根拠'] ?? '').startsWith(w))) continue;
-    const line = rows.find((r) => r.id === p.ID)?.line ?? '';
-    const applied = p['承認'] === 'する' && !p['直す案'].includes('<決める値:') && line.includes(p['直す案']) && (!line.includes(p['元の文']) || p['直す案'].includes(p['元の文']));
-    if (!applied) out.add(p.ID);
+    if (NOT_RUN.some((w) => String(p['根拠'] ?? '').startsWith(w))) out.add(p.ID);
   }
   return out;
 }
@@ -56,7 +55,7 @@ function notRunIds(rows, matchPath) {
 const mdRows = firstTableRows(read(mdPath));
 const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
-const notRun = notRunIds(mdRows, `突き合わせ-${stage}.md`);
+const notRun = notRunIds(`突き合わせ-${stage}.md`);
 const runIds = ids.filter((id) => !notRun.has(id));
 if (runIds.length === 0) stop(`${mdPath} の行がすべて流さない行で、流す行が 0 行`);
 let pkg;

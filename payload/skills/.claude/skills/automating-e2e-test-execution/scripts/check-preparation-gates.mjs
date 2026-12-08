@@ -9,7 +9,9 @@ import { spawnSync } from 'node:child_process';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-preparation-gates.mjs <工程>'); process.exit(2); }
-const MD = `テストケース/テストケース-${stage}.md`;
+// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+const PLACE = `テストケースの場所-${stage}.txt`;
+const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 const PLAN = `テストデータの計画-${stage}.md`;
 const MATCH = `突き合わせ-${stage}.md`;
 const GUIDE = '手引き.md';
@@ -76,7 +78,7 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
 const splitIds = (v) => (v ?? '').split('、').map((s) => s.trim()).filter(Boolean);
 
-// 写しの前提条件から、呼び名ごとの ID と、「データ:」の文(末尾の「。」を除く)ごとの ID を集める。
+// テストケースの md の前提条件から、呼び名ごとの ID と、「データ:」の文(末尾の「。」を除く)ごとの ID を集める。
 // 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
 function needsOf() {
   const t = table(MD, '-');
@@ -279,7 +281,7 @@ function urlMatches(pattern, url) {
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
 }
 
-// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
+// テストケースの md の前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
 // 括弧の中が / か origin 付きの URL ならその URL とする。括弧の中が仮-番号の画面と、括弧のない画面は、テストケースが URL を決めていないので、
 // 手引きの表から URL を引かず(screens は読まない)、どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、関門 6 の undecided が確かめる)。
 // 戻り値: { urls: ID から URL の配列への Map, errors: 空の配列(URL を決めていない ID は、違反の行にせず、どの URL も許さない) }。
@@ -297,7 +299,7 @@ function startUrls(cases, screens) {
 }
 
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
-// 引数: stage は工程の語。cases は写しの行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
+// 引数: stage は工程の語。cases はテストケースの md の行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts は入れない)。loginUrl は loginUrlFrom の値か null。
 // roots は読むフォルダ(既定は URL_ROOTS)。
 // ID の目印は、tests/ の直下の <工程>-<ID>.e2e.* と、.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
@@ -344,7 +346,7 @@ function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROO
 // ── URL を開く呼び出しの確かめ、ここまで ──
 
 // ── 値と画面の URL を決めていない行の確かめ。setting-up-e2e-testing の check-e2e-setup.mjs と automating-e2e-test-execution の check-preparation-gates.mjs に、ここから undecidedRows までを同じ形で写す。──
-// 引数: a は写しの最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
+// 引数: a はテストケースの md の最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
 // 値を決めていない行: 列「準備」「手順」「期待結果」と、前提条件の「画面:」のほかに仮-番号を持つ行。画面の URL を決めていない行: 前提条件の「画面:」が
 // 「なし」で始まらず、括弧の頭が / か origin 付きの URL でない行(仮-番号の画面と、括弧のない画面)。どちらも種類に「値を決めていない」を持ち、
 // 値を決めていない行(種類に「値を決めていない」を持ち、画面の URL を決めていない行でない行を含む)は根拠が「テストケースが値を決めていない」で、
@@ -488,7 +490,7 @@ const GATES = [
   }],
   // 関門 6: 突き合わせのすべての行が種類と扱いを持ち、表「テストケースの修正の提案」が決まった列を持つ。テストケースが決めていない値をアプリから埋めた種類「埋める」は違反。
   // このスキルは、人が setting-up-e2e-testing のあとに列「承認」を書いてから流すので、確かめ proposals(承認が空か前の写しと同じ)は流さず、
-  // 承認が空か「する」か「しない」であることを確かめる。
+  // 承認が空か「しない」であることを確かめる。承認が「する」の提案は、元の md に入れてから流し直すもので、このスキルは提案をどのファイルにも入れないので、違反とする。
   // setting-up-e2e-testing の確かめ undecided と同じ確かめ(undecidedRows)も流す。
   ['突き合わせ', () => {
     checkTable(table(MATCH, '-'), MATCH, ['ID', table(MD, '-'), 'ID'], {
@@ -498,7 +500,7 @@ const GATES = [
       不具合の候補: '^(はい|いいえ|割れたまま)$',
       根拠: '.',
     });
-    checkTable(table(MATCH, PROPOSAL), `${MATCH} の${PROPOSAL}`, null, { ID: '.', 元の文: '.', 直す案: '.', 根拠: '.', 承認: '^(する|しない)?$' }, true);
+    checkTable(table(MATCH, PROPOSAL), `${MATCH} の${PROPOSAL}`, null, { ID: '.', 元の文: '.', 直す案: '.', 根拠: '.', 承認: '^(しない)?$' }, true);
     const a = table(MD, '-');
     const b = table(MATCH, '-');
     if ([['ID', a], ['前提条件', a], ['準備', a], ['手順', a], ['期待結果', a], ['種類', b], ['ID', b]].some(([n, t]) => col(t, n) < 0)) return;
@@ -531,16 +533,16 @@ const GATES = [
     checkTable(b, MATCH, null, { つながり: '^(合う|なし|合わない|割れたまま)$' });
   }],
   // 関門 8: setting-up-e2e-testing の確かめ accounts、needs、verified と同じ確かめ。
-  // accounts: 写しの ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で列「使う ID」にその ID を持つ行が 1 行だけあるか、
+  // accounts: テストケースの md の ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で列「使う ID」にその ID を持つ行が 1 行だけあるか、
   // 「A か B」の呼び名の役割ごとに 1 行ずつある(2 行以上のときは、列「役割」を表の上からの順に「か」でつないだ字が呼び名と同じ)。「A か B」で役割の 1 つだけの行は違反。
   // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。役割は呼び名の中の語で、所属は呼び名の中の語か「なし」。
-  // needs: 手引きの表「テスト用アカウント」と表「要るデータ」が、写しの前提条件(形に合う行)から作った呼び名ごとの ID と「データ:」の文ごとの ID と同じ。
+  // needs: 手引きの表「テスト用アカウント」と表「要るデータ」が、テストケースの md の前提条件(形に合う行)から作った呼び名ごとの ID と「データ:」の文ごとの ID と同じ。
   // 前提条件が形に合わない行は、突き合わせの表「テストケースの修正の提案」に同じ ID の行を持ち、形に合う行は 1 行以上ある。
   // verified: 列「確かめ」がすべて「通った」で、行ごとに根拠のテスト(題名「<e2e の名前> でログインする」のテストか、群「[準備] <工程>-<ID>」)が合格している。
   // 同じ e2e の名前の 2 行は、1 本のテストで確かめられないので違反。
   ['アカウント', () => {
     const { who, data, loose, formed } = needsOf();
-    if (formed === 0) fail('写しに、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない');
+    if (formed === 0) fail('テストケースの md に、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない');
     const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
     const pid = p ? p.cols.indexOf('ID') : -1;
     for (const id of loose) if (!(pid >= 0 && p.rows.some((x) => x[pid] === id))) fail(`${id}: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「${PROPOSAL}」にこの ID の行がない`);
@@ -576,11 +578,11 @@ const GATES = [
         const rows = t.rows.filter((r) => r[kc] === k);
         const got = [...new Set(rows.flatMap((r) => splitIds(r[idc])))].sort();
         const exp = [...ids].sort();
-        if (rows.length === 0) fail(`${label}「${k}」の行がない(写しの ${exp.join('、')} が使う)`);
+        if (rows.length === 0) fail(`${label}「${k}」の行がない(テストケースの md の ${exp.join('、')} が使う)`);
         else if (one && rows.length > 1) fail(`${label}「${k}」の行が ${rows.length} 行ある(1 行のはず)`);
-        else if (!same(got, exp)) fail(`${label}「${k}」の列「${idCol}」が ${got.join('、') || '空'} で、写しから作った ${exp.join('、')} と違う`);
+        else if (!same(got, exp)) fail(`${label}「${k}」の列「${idCol}」が ${got.join('、') || '空'} で、テストケースの md から作った ${exp.join('、')} と違う`);
       }
-      for (const r of t.rows) if (!want.has(r[kc])) fail(`${label}「${r[kc]}」は、写しの前提条件にない`);
+      for (const r of t.rows) if (!want.has(r[kc])) fail(`${label}「${r[kc]}」は、テストケースの md の前提条件にない`);
     };
     check('呼び名', acc, 'テストケースでの呼び名', '使う ID', who, false);
     check('要るデータの条件', need, '条件', 'ID', data, true);
@@ -614,7 +616,7 @@ const GATES = [
       .map((l) => l.match(/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2'))
       .filter((v) => v && v.length >= 6);
     if (vals.length === 0) fail('.env.local に、6 文字以上の値がない');
-    const mds = ['.', 'テストケース'].flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d) : []).filter((n) => n.endsWith('.md')).map((n) => path.join(d, n)));
+    const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
     for (const f of walk(['tests', 'prep', 'services', 'e2e.config.ts', ...mds])) {
       let s;
       try { s = fs.readFileSync(f, 'utf8'); } catch { continue; }

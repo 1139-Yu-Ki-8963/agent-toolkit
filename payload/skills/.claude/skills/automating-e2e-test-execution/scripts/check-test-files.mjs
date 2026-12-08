@@ -13,7 +13,9 @@ if (!stage) usage('check-test-files.mjs <工程>');
 if (!fs.existsSync('tests')) usage('フォルダがない: tests');
 if (!fs.existsSync('e2e.config.ts')) usage('ファイルがない: e2e.config.ts');
 if (!fs.existsSync('手引き.md')) usage('ファイルがない: 手引き.md');
-const MD = `テストケース/テストケース-${stage}.md`;
+// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+const PLACE = `テストケースの場所-${stage}.txt`;
+const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 if (!fs.existsSync(MD)) usage(`ファイルがない: ${MD}`);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return usage(`読めない: ${p}(${e.code})`); } };
 const SKIP = /(^|[\\/])(node_modules|\.npm-cache|\.git|sessions)$/;
@@ -221,7 +223,7 @@ function urlMatches(pattern, url) {
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
 }
 
-// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
+// テストケースの md の前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
 // 括弧の中が / か origin 付きの URL ならその URL とする。括弧の中が仮-番号の画面と、括弧のない画面は、テストケースが URL を決めていないので、
 // 手引きの表から URL を引かず(screens は読まない)、どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、関門 6 の undecided が確かめる)。
 // 戻り値: { urls: ID から URL の配列への Map, errors: 空の配列(URL を決めていない ID は、違反の行にせず、どの URL も許さない) }。
@@ -239,7 +241,7 @@ function startUrls(cases, screens) {
 }
 
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
-// 引数: stage は工程の語。cases は写しの行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
+// 引数: stage は工程の語。cases はテストケースの md の行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts は入れない)。loginUrl は loginUrlFrom の値か null。
 // roots は読むフォルダ(既定は URL_ROOTS)。
 // ID の目印は、tests/ の直下の <工程>-<ID>.e2e.* と、.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
@@ -433,7 +435,7 @@ for (const f of code) {
 }
 if (/\bagents\s*:/.test(read('e2e.config.ts'))) fail('e2e.config.ts: agents を持つ');
 
-// 写しのテストケースの表と、手引きの表「画面の一覧とたどり方」を読む。
+// テストケースの md の表と、手引きの表「画面の一覧とたどり方」を読む。
 const mdT = tables(read(MD))[0];
 if (!mdT || !mdT.cols.includes('ID') || !mdT.cols.includes('前提条件') || !mdT.cols.includes('期待結果')) usage(`${MD} の最初の表に、列「ID」「前提条件」「期待結果」がない`);
 const guideTs = tables(read('手引き.md'));

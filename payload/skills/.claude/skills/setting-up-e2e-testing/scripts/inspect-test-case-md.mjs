@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// テストケースの md を読み、工程、形の問題、足りない列と節、写しの状態を JSON で出す(step 2-3)。
+// テストケースの md を読み、工程、形の問題、足りない列と節、元の md の絶対パス、場所のファイルのパスを JSON で出す(step 2-3)。テストケースの md は書き換えない。
 // 使い方: node inspect-test-case-md.mjs <テストケースの md のパス> <アプリのリポジトリのパス>
 // 列「結果」は、結果(合格、不合格、保留)と、古い名前の結果(合格、不合格、未実施)のどちらも受ける。
-// 終了コード: 0 は進めてよい、1 は 14 列の古い形か、足りない列か節があるか、行が 0 行か、写しが結果の値を持つ、2 は呼び出しの誤りか、読めない。
+// 終了コード: 0 は進めてよい、1 は 14 列の古い形か、足りない列か節があるか、行が 0 行、2 は呼び出しの誤りか、読めない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -16,8 +16,7 @@ const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--show-toplevel'], { 
 if (git.status !== 0) stop(`git のリポジトリでない: ${appPath}`);
 
 const RESULT_NAMES = ['結果(合格、不合格、保留)', '結果(合格、不合格、未実施)'];
-const RESULT_COLS = [...RESULT_NAMES, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
-const NEED_COLS = ['ID', '前提条件', '準備', '手順', '期待結果', ...RESULT_COLS.slice(2)];
+const NEED_COLS = ['ID', '前提条件', '準備', '手順', '期待結果', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 function tables(src) {
   const lines = src.split('\n');
@@ -53,13 +52,10 @@ const ids = main.cols.includes('ID') ? main.rows.map((r) => r[main.cols.indexOf(
 const formProblem = main.cols.includes('つながる前の行') ? 'なし' : '列「つながる前の行」を持たない 14 列の古い形である';
 const testBase = (text.match(/^- テストベース:\s*(.*)$/m)?.[1] ?? '').split('、').map((s) => s.trim()).filter(Boolean);
 
-const copyPath = path.join(appPath, 'e2e', 'テストケース', `テストケース-${stage}.md`);
-let copyHasResults = false;
-if (stage && fs.existsSync(copyPath)) {
-  const c = tables(fs.readFileSync(copyPath, 'utf8'))[0];
-  if (c) copyHasResults = c.rows.some((r) => RESULT_COLS.some((n) => c.cols.includes(n) && (r[c.cols.indexOf(n)] ?? '') !== ''));
-}
+// 関門と automating-e2e-test-execution が元の md を見つけるための、元の md の絶対パスと、それを 1 行で書く場所のファイルのパス。
+const absPath = fs.realpathSync(mdPath);
+const placePath = path.join(path.resolve(appPath), 'e2e', `テストケースの場所-${stage}.txt`);
 
-const result = { 工程: stage, 形の問題: formProblem, 行の数: ids.length, '行の ID': ids, 足りない列と節: missing, 写しのパス: copyPath, 写しが結果の値を持つ: copyHasResults, テストベース: testBase };
+const result = { 工程: stage, 形の問題: formProblem, 行の数: ids.length, '行の ID': ids, 足りない列と節: missing, '元の md の絶対パス': absPath, 場所のファイルのパス: placePath, テストベース: testBase };
 console.log(JSON.stringify(result, null, 2));
-process.exit(formProblem !== 'なし' || missing.length > 0 || ids.length === 0 || copyHasResults ? 1 : 0);
+process.exit(formProblem !== 'なし' || missing.length > 0 || ids.length === 0 ? 1 : 0);

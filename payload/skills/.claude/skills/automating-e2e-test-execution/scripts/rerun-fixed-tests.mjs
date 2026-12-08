@@ -29,7 +29,9 @@ for (const o of outputs) {
   if (!fs.existsSync(`${o}/report.json`)) stop(`落ちたテストを選ぶ report.json がない: ${o}/report.json`);
 }
 const planPath = `テストデータの計画-${stage}.md`;
-const mdPath = `テストケース/テストケース-${stage}.md`;
+// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+const PLACE = `テストケースの場所-${stage}.txt`;
+const mdPath = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 if (prep) for (const p of [planPath, mdPath, 'tests/auth.setup.e2e.ts']) if (!fs.existsSync(p)) stop(`読むファイルがない: ${p}`);
 
 // md の最初の表(コードの囲みの外)の、列の名前と行を取り出す。

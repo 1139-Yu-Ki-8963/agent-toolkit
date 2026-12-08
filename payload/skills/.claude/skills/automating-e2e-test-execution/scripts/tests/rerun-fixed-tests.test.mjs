@@ -44,7 +44,8 @@ function setup(files = {}) {
   const dir = path.join(root, `e2e-${++count}`);
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run', e2e: 'e2e', 'prep:check': 'e2e run --tag prep' } }),
-    'テストケース/テストケース-結合.md': '| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
+    // 元の md は e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイルにその絶対パスを書く。
+    '元/テストケース-結合.md': '| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
     'テストデータの計画-結合.md': '# 結合のテストデータの計画\n\n| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n',
     'tests/auth.setup.e2e.ts': 'setup();\n',
     'tests/結合-TC-001.e2e.ts': 'expect(1);\n',
@@ -56,8 +57,10 @@ function setup(files = {}) {
   };
   for (const [p, s] of Object.entries(base)) {
     if (s === null) continue;
-    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
-    fs.writeFileSync(path.join(dir, p), s);
+    const to = p.startsWith('元/') ? path.join(`${dir}-docs`, p.slice(2)) : path.join(dir, p);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, s);
+    if (p.startsWith('元/')) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'テストケースの場所-結合.txt'), `${to}\n`); }
   }
   return dir;
 }
