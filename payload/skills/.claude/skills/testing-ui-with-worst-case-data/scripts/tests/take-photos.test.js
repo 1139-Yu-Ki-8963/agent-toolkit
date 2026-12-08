@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// take-photos.js のテスト。切り出しと全体の範囲の決め方、赤い枠の色と太さと 3 か所までの数、はみ出しを隠す外側の要素の箱で枠を止めること、測った条件の画面の幅のまま撮ること、まとめの 1 組と直すところごとの 1 組だけを撮ることと、引数の誤りを確かめる。
+// take-photos.js のテスト。切り出しと全体の範囲の決め方、赤い枠の色と太さと 3 か所までの数、はみ出しを隠す外側の要素の箱で枠を止めること、測った条件の画面の幅のまま撮ること、まとめの 1 組と直すところごとの 1 組だけを撮ることと、引数の誤りを確かめ、API の道(storageState で開き、?data= を付けず、行を状態の行に替えて撮ること)を、tests/api-sample の見本の画面で確かめる。
 // 使い方: node take-photos.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -133,6 +133,40 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       assert.strictEqual(r2.status, 0, r2.stderr);
       assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8')), { overview: { sample: 'a', worst: 'b' }, fixes: { 1: { x: 1 }, 2: { x: 2 } } });
     });
+    const http = require('http');
+    const { spawn } = require('child_process');
+    const SAMPLE = path.join(__dirname, 'api-sample');
+    const seen = [];
+    const app = http.createServer((req, res) => {
+      const u = new URL(req.url, 'http://127.0.0.1'); seen.push(req.url);
+      const file = { '/': 'index.html', '/login': 'login.html', '/api/members': 'members.json' }[u.pathname];
+      if (!file) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': file.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8' });
+      res.end(fs.readFileSync(path.join(SAMPLE, file)));
+    });
+    await new Promise(r => app.listen(0, '127.0.0.1', r));
+    try {
+      const base = 'http://127.0.0.1:' + app.address().port;
+      const login = path.join(tmp, 'login-state.json');
+      fs.writeFileSync(login, JSON.stringify({ cookies: [], origins: [{ origin: base, localStorage: [{ name: 'login', value: '1' }] }] }));
+      const dir = fs.mkdtempSync(path.join(tmp, 'api-'));
+      const sets = { sample: [{ name: '架空 太郎', note: '見本' }], worst: [{ name: '小笠原　左近衛門之丞', note: '長い' }, { name: '乙', note: '短い' }], empty: [], one: [{ name: 'あ', note: 'い' }], many: [], stop: [] };
+      fs.writeFileSync(path.join(dir, 'values.json'), JSON.stringify({ sets }));
+      const apiConf = { tools: TOOLS, outDir: dir, values: path.join(dir, 'values.json'), url: base + '/', name: '架空の会員の一覧', api: { path: '/api/members', rows: 'items' }, storageState: login, actualWidth: 800, maxWidth: 1280, height: 600 };
+      fs.writeFileSync(path.join(dir, 'm.json'), JSON.stringify(apiConf));
+      fs.writeFileSync(path.join(dir, 'draft.json'), JSON.stringify({ fixes: [fix(1, 'narrow', [[1, 0]], [[1, 0]])] }));
+      const r = await new Promise(done => { const p = spawn(process.execPath, [SCRIPT, path.join(dir, 'm.json')], { cwd: dir }); let out = '', err = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; }); p.on('close', code => done({ status: code, stdout: out, stderr: err })); });
+      await t('API の道では、storageState で開き、?data= を付けず、api.rows の行を状態の行に替えて、まとめの 1 組と直すところの写真を撮る', () => {
+        assert.strictEqual(r.status, 0, r.stderr);
+        assert.match(r.stdout, /^撮った: 6 枚\(.*photos\.json\)\n$/);
+        const p = JSON.parse(fs.readFileSync(path.join(dir, 'photos.json'), 'utf8'));
+        assert.deepStrictEqual([Object.keys(p.fixes), p.fixes[1].frames], [['1'], 1]);
+        for (const f of [p.overview.sample, p.overview.worst, p.fixes[1].sample.crop, p.fixes[1].worst.crop]) assert.ok(fs.statSync(f).size > 0);
+        assert.notDeepStrictEqual(fs.readFileSync(p.overview.sample), fs.readFileSync(p.overview.worst));
+        assert.ok(seen.some(u => u.startsWith('/api/members')) && seen.every(u => u !== '/login' && !u.includes('data=')));
+        assert.strictEqual(pngWidth(p.fixes[1].worst.full), 320);
+      });
+    } finally { await new Promise(r => app.close(r)); }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   process.exit(failed ? 1 : 0);
 })();

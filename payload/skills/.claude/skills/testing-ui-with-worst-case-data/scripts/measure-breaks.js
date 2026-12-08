@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // 測る設定の JSON 1 本から、6 つの条件と 6 つのデータの状態で、画面の要素ごとの数をブラウザの中で測り、崩れの種類と重さと観点を決め、測った結果の facts.json と、レポートの下書きの draft.json を書く。
-// 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--width <px>] [--max-width <px>] か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <playwright か chromium>
-// --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。
+// 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <playwright か chromium>
+// --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。--api は API の道で、measure.json に api と storageState を書く。
+// --capture は、API の道で、ふだんの幅で URL を開いて本当の応答を api-sample.json に書き、応答の中の行の配列の場所を measure.json の api.rows に書く(標準出力に「書いた:」で始まる 1 行)。
 // 終了コード: 0 は正常(標準出力に「決めた:」で始まる 1 行。--check ではツールがある)、1 はブラウザが描けない文字がある(標準出力に「描けない文字:」で始まる 1 行)か、--check でツールがないか版が違う、2 は呼び出しの誤り(標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
@@ -48,7 +49,7 @@ const VIEWPOINTS = [
 ].map(([id, question, kinds, ok]) => ({ id, label: id === '画面の条件' ? '値によらない崩れ' : id, question, kinds, ok }));
 const STILL = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}[data-worst-case-switch]{display:none!important}';
 const MIME = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2' };
-const USAGE = '使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--width <px>] [--max-width <px>] か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <playwright か chromium>\n';
+const USAGE = '使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <playwright か chromium>\n';
 
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
@@ -59,6 +60,8 @@ function check(c, facts) {
   need(c && str(c.tools) && str(c.outDir) && str(c.values), 'tools、outDir、values のどれかがない');
   for (const k of Object.keys(WIDTH)) if (c[k] === undefined) c[k] = WIDTH[k];
   need(c.scope === undefined || str(c.scope), 'scope が空でない文字列でない');
+  need(c.api === undefined || (c.api && /^\/[^?#\s]*$/.test(c.api.path) && (c.api.rows === undefined || typeof c.api.rows === 'string') && str(c.url)), 'api が、/ で始まる path を持つ url の設定でない');
+  need(c.storageState === undefined || str(c.storageState), 'storageState が空でない文字列でない');
   need(Number.isInteger(c.actualWidth) && c.actualWidth >= 320 && Number.isInteger(c.maxWidth) && c.maxWidth >= 320 && Number.isInteger(c.height) && c.height >= 200, 'actualWidth、maxWidth か height が整数でないか小さすぎる');
   if (facts) { need(str(c.url) || str(c.page) || str(c.name) || str(c.file), 'DB に入れる道の測る設定が、画面の名前 name も対象のファイルの名前 file も持たない'); return; }
   need(str(c.url) !== str(c.page), 'url と page のどちらか 1 つだけを持たない');
@@ -68,6 +71,7 @@ function check(c, facts) {
 function contextOptions(c0, cond) { const c = Object.assign({}, WIDTH, clean(c0));
   const w = { normal: c.actualWidth, narrow: 320, wide: c.maxWidth }[cond] || c.actualWidth;
   const o = { viewport: { width: w, height: c.height }, colorScheme: cond === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' };
+  if (c.storageState) o.storageState = c.storageState;
   if (cond === 'zoom') Object.assign(o, { viewport: { width: Math.round(c.actualWidth / 2), height: Math.round(c.height / 2) }, deviceScaleFactor: 2 });
   return o;
 }
@@ -467,16 +471,58 @@ async function prepare(page, cond) {
   await page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
 }
 
-async function openPage(browser, c, base, cond, state, fn) {
+// API の道の、行の配列の場所を決める。応答の中の、オブジェクトの配列のうち、いちばん長いもの(同じ長さなら道の名前の順で最初)の道を返す。応答そのものが配列なら空の文字列、なければ null。
+function findRows(json) {
+  const found = [];
+  const walk = (v, p) => {
+    if (Array.isArray(v)) { if (v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x))) found.push([p, v.length]); return; }
+    if (v && typeof v === 'object') for (const k of Object.keys(v)) if (!k.includes('.')) walk(v[k], p ? p + '.' + k : k);
+  };
+  walk(json, '');
+  found.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return found.length ? found[0][0] : null;
+}
+
+// 応答の中の rowsPath の行の配列を、rows の各行を「本当の最初の行に、その行の値を重ねたもの」にした配列に替えて返す。配列がないときは null。
+function replaceRows(json, rowsPath, rows) {
+  const keys = rowsPath === '' ? [] : rowsPath.split('.');
+  const holder = keys.slice(0, -1).reduce((x, k) => (x && typeof x === 'object' ? x[k] : undefined), json);
+  const real = keys.length ? (holder && typeof holder === 'object' ? holder[keys[keys.length - 1]] : undefined) : json;
+  if (!Array.isArray(real)) return null;
+  const first = real[0] && typeof real[0] === 'object' ? real[0] : {};
+  const out = rows.map(r => Object.assign({}, first, r));
+  if (!keys.length) return out;
+  holder[keys[keys.length - 1]] = out;
+  return json;
+}
+
+// api.path に当たる要求の応答を、状態の行に替えて返す道を、ページに付ける。替えられない応答は、そのまま返し、理由を errors に足す。
+async function routeApi(page, api, rows, errors) {
+  await page.route(u => u.pathname === api.path, async route => {
+    try {
+      const res = await route.fetch();
+      let json = null;
+      try { json = await res.json(); } catch (e) { json = null; }
+      const out = json === null ? null : replaceRows(json, api.rows, rows);
+      if (out === null) { errors.push(api.path + ' の応答に、行の配列(場所: ' + (api.rows === '' ? '応答そのもの' : api.rows) + ')がない'); await route.fulfill({ response: res }); return; }
+      const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => !['content-length', 'content-encoding', 'transfer-encoding'].includes(k)));
+      await route.fulfill({ status: res.status(), headers, body: JSON.stringify(out) });
+    } catch (e) { await route.abort().catch(() => {}); }
+  });
+}
+
+async function openPage(browser, c, base, cond, state, fn, sets) {
   const context = await browser.newContext(contextOptions(c, cond));
   try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(String(e.message).split('\n')[0]));
-    const url = pageUrl(base, state);
+    if (c.api) { need(sets && Array.isArray(sets[state]), 'values.json の sets に ' + state + ' の行の配列がない'); await routeApi(page, c.api, sets[state], errors); }
+    const url = c.api ? base : pageUrl(base, state);
     const res = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
     need(!res || res.ok(), url + ' を開けない(HTTP ' + (res && res.status()) + ')');
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+    need(!c.api || new URL(page.url()).pathname === new URL(base).pathname, 'ログインの状態で画面を開けない(' + page.url() + ' に移った)');
     await prepare(page, cond);
     return await fn(page, errors);
   } finally { await context.close(); }
@@ -485,10 +531,12 @@ async function openPage(browser, c, base, cond, state, fn) {
 async function withPages(c, fn) {
   let server = null, browser = null;
   try {
+    need(!c.api || typeof c.api.rows === 'string', '測る設定に api.rows がない(--capture を先に流す)');
+    const sets = c.api ? JSON.parse(fs.readFileSync(c.values, 'utf8')).sets : undefined;
     let base = c.url;
     if (!str(base)) { server = await serve(c.root); base = 'http://127.0.0.1:' + server.address().port + '/' + c.page.split('/').map(encodeURIComponent).join('/'); }
     browser = await require(path.join(c.tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
-    return await fn((cond, state, f) => openPage(browser, c, base, cond, state, f));
+    return await fn((cond, state, f) => openPage(browser, c, base, cond, state, f, sets));
   } finally {
     if (browser) await browser.close();
     if (server) await new Promise(r => server.close(r));
@@ -618,16 +666,50 @@ function screenName(text, fallback) {
   return fallback;
 }
 
+// API の道で、ふだんの幅で url を開き、api.path に当たる最初の応答を api-sample.json に書き、行の配列の場所を measure.json の api.rows に書く。waitMs は、応答を待つ時間(ミリ秒)。
+async function capture(file, waitMs = 15000) {
+  const c = JSON.parse(fs.readFileSync(file, 'utf8'));
+  check(Object.assign({}, c), false);
+  need(c.api && str(c.url), '測る設定に api がない(--config に --api を付けて書き直す)');
+  const browser = await require(path.join(c.tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext(contextOptions(c, 'normal'));
+    const page = await context.newPage();
+    let hit = null, wake = null;
+    const got = new Promise(r => { wake = r; });
+    page.on('response', r => { if (!hit && new URL(r.url()).pathname === c.api.path && r.request().method() !== 'OPTIONS') { hit = r; wake(); } });
+    const res = await page.goto(c.url, { waitUntil: 'load', timeout: 30000 });
+    need(!res || res.ok(), c.url + ' を開けない(HTTP ' + (res && res.status()) + ')');
+    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+    need(new URL(page.url()).pathname === new URL(c.url).pathname, 'ログインの状態で画面を開けない(' + page.url() + ' に移った)');
+    let timer = null;
+    if (!hit) await Promise.race([got, new Promise(r => { timer = setTimeout(r, waitMs); })]);
+    clearTimeout(timer);
+    need(hit, c.api.path + ' に当たる応答が ' + waitMs / 1000 + ' 秒で来ない');
+    need(hit.ok(), c.api.path + ' の応答が HTTP ' + hit.status());
+    let json = null;
+    try { json = await hit.json(); } catch (e) { json = null; }
+    need(json !== null, c.api.path + ' の応答が JSON でない');
+    const rows = findRows(json);
+    need(rows !== null, c.api.path + ' の応答に、オブジェクトの配列がない(行が 1 件もないときも含む)');
+    const sample = path.join(c.outDir, 'api-sample.json');
+    fs.writeFileSync(sample, JSON.stringify(json, null, 2) + '\n');
+    c.api.rows = rows;
+    fs.writeFileSync(file, JSON.stringify(c, null, 2) + '\n');
+    return { sample: sample.split(path.sep).join('/'), rows };
+  } finally { await browser.close(); }
+}
+
 // --config の引数から measure.json を書く。戻り値は終了コード。
 async function writeConfig(argv) {
   const opt = {};
   for (let i = 2; i < argv.length; i += 2) {
     const k = argv[i];
-    if (!['--url', '--page', '--root', '--db', '--width', '--max-width'].includes(k) || argv[i + 1] === undefined || opt[k] !== undefined) { process.stderr.write(USAGE); return 2; }
+    if (!['--url', '--page', '--root', '--db', '--api', '--storage-state', '--width', '--max-width'].includes(k) || argv[i + 1] === undefined || opt[k] !== undefined) { process.stderr.write(USAGE); return 2; }
     opt[k] = argv[i + 1];
   }
   const modes = ['--url', '--page', '--db'].filter(k => opt[k] !== undefined);
-  if (argv.length < 2 || argv[1].startsWith('--') || modes.length !== 1 || (opt['--page'] !== undefined) !== (opt['--root'] !== undefined)) { process.stderr.write(USAGE); return 2; }
+  if (argv.length < 2 || argv[1].startsWith('--') || modes.length !== 1 || (opt['--page'] !== undefined) !== (opt['--root'] !== undefined) || (opt['--api'] !== undefined && opt['--url'] === undefined) || (opt['--storage-state'] !== undefined && opt['--api'] === undefined)) { process.stderr.write(USAGE); return 2; }
   const dir = path.resolve(argv[1]);
   need(fs.existsSync(dir) && fs.statSync(dir).isDirectory(), dir + ' がフォルダでない');
   const posix = p => p.split(path.sep).join('/');
@@ -639,6 +721,14 @@ async function writeConfig(argv) {
     try { text = await (await fetch(u.href, { signal: AbortSignal.timeout(5000) })).text(); } catch (e) { text = ''; }
     c.url = u.href;
     c.name = screenName(text, u.pathname.split('/').filter(Boolean).pop() || u.host);
+    if (opt['--api'] !== undefined) {
+      need(/^\/[^?#\s]*$/.test(opt['--api']), '--api が、/ で始まるクエリのない path でない');
+      c.api = { path: opt['--api'] };
+    }
+    if (opt['--storage-state'] !== undefined) {
+      need(path.isAbsolute(opt['--storage-state']) && fs.existsSync(opt['--storage-state']) && fs.statSync(opt['--storage-state']).isFile(), '--storage-state が絶対パスのファイルでない');
+      c.storageState = posix(opt['--storage-state']);
+    }
   } else if (opt['--page'] !== undefined) {
     need(path.isAbsolute(opt['--page']) && path.isAbsolute(opt['--root']), '--page と --root が絶対パスでない');
     need(fs.existsSync(opt['--root']) && fs.statSync(opt['--root']).isDirectory(), '--root がフォルダでない');
@@ -690,6 +780,10 @@ async function main(argv) {
   if (argv[0] === '--config') {
     try { return await writeConfig(argv); } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
   }
+  if (argv[0] === '--capture') {
+    if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
+    try { const r = await capture(argv[1]); process.stdout.write('書いた: ' + r.sample + '(行の配列の場所: ' + (r.rows === '' ? '応答そのもの' : r.rows) + ')\n'); return 0; } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
+  }
   const facts = argv[0] === '--facts';
   if (argv.length !== (facts ? 2 : 1)) { process.stderr.write(USAGE); return 2; }
   try {
@@ -709,4 +803,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, mergeFacts, clean, rejectedFor, countDiff, hasTool };
+module.exports = { findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, mergeFacts, clean, rejectedFor, countDiff, hasTool };

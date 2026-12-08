@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// measure-breaks.js のテスト。ブラウザの中で測る 10 の崩れの種類と除く場合、3 つのまとめ方、要素の名前、点検する範囲、描けない文字を、実際の Chromium で確かめ、崩れの決め方(ページへのまとめ、値によらない崩れ、文字だけ 200% のまとめ、クラスだけ違う要素のまとめ、値の付け方、観点の問い、DB に入らない値、重さ、結論の文、同じ結果)を、合成した測った結果で確かめ、コマンドの終了コードを確かめる。
+// measure-breaks.js のテスト。ブラウザの中で測る 10 の崩れの種類と除く場合、3 つのまとめ方、要素の名前、点検する範囲、描けない文字を、実際の Chromium で確かめ、崩れの決め方(ページへのまとめ、値によらない崩れ、文字だけ 200% のまとめ、クラスだけ違う要素のまとめ、値の付け方、観点の問い、DB に入らない値、重さ、結論の文、同じ結果)を、合成した測った結果で確かめ、コマンドの終了コードを確かめ、API の道(--config の --api と --storage-state、--capture、行の置き換え、storageState)を、tests/api-sample の見本の画面で確かめる。
 // 使い方: node measure-breaks.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -558,6 +558,131 @@ const LONG = '小笠原　左近衛門之丞';
       fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify(Object.assign({}, conf, { page: undefined })));
       const r = run(['bad.json']); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^失敗: url と page/);
     });
+    const http = require('http');
+    const { spawn } = require('child_process');
+    const SAMPLE = path.join(__dirname, 'api-sample');
+    const runAsync = args => new Promise(done => { const p = spawn(process.execPath, [SCRIPT, ...args], { cwd: tmp }); let out = '', err = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; }); p.on('close', code => done({ status: code, stdout: out, stderr: err })); });
+    const seen = [];
+    const app = http.createServer((req, res) => {
+      const u = new URL(req.url, 'http://127.0.0.1'); seen.push(req.url);
+      const send = (type, body) => { res.writeHead(200, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body) }); res.end(body); };
+      if (u.pathname === '/') send('text/html; charset=utf-8', fs.readFileSync(path.join(SAMPLE, 'index.html'), 'utf8'));
+      else if (u.pathname === '/login') send('text/html; charset=utf-8', fs.readFileSync(path.join(SAMPLE, 'login.html'), 'utf8'));
+      else if (u.pathname === '/api/members') send('application/json', fs.readFileSync(path.join(SAMPLE, 'members.json'), 'utf8'));
+      else if (u.pathname === '/api/plain') send('application/json', '[{"id":1,"name":"架空 次郎"},{"id":2,"name":"架空 三郎"}]');
+      else if (u.pathname === '/api/text') send('text/plain', 'ただの文字');
+      else if (u.pathname === '/api/none') send('application/json', '{"a":[1,2],"b":[]}');
+      else { res.writeHead(404); res.end(); }
+    });
+    await new Promise(r => app.listen(0, '127.0.0.1', r));
+    try {
+      const base = 'http://127.0.0.1:' + app.address().port;
+      const login = path.join(tmp, 'login-state.json'), nologin = path.join(tmp, 'nologin-state.json');
+      fs.writeFileSync(login, JSON.stringify({ cookies: [], origins: [{ origin: base, localStorage: [{ name: 'login', value: '1' }] }] }));
+      fs.writeFileSync(nologin, JSON.stringify({ cookies: [], origins: [] }));
+      const apiDir = (name) => { const d = fs.mkdtempSync(path.join(tmp, name + '-')); return d; };
+      const apiDoc = make({ items: [{ name: 'name', type: '氏名', required: true, stops: false, label: 'name' }, { name: 'note', type: '文字', required: false, stops: true, label: 'note' }], normal: { name: '架空 太郎', note: '見本' } });
+      const config = async (dir, url, api, state) => { fs.writeFileSync(path.join(dir, 'values.json'), JSON.stringify(apiDoc)); return runAsync(['--config', dir, '--url', url, '--api', api, '--storage-state', state]); };
+      await t('--config の --api と --storage-state は、measure.json に api.path と storageState を書き、--url がないか、クエリを持つか、ファイルがないか、--api がない引数は終了コード 2 にする', async () => {
+        const dir = apiDir('a1');
+        const r = await config(dir, base + '/', '/api/members', login);
+        assert.strictEqual(r.status, 0, r.stderr);
+        const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+        assert.deepStrictEqual([c.api, c.storageState, c.url, c.name, 'root' in c, 'file' in c], [{ path: '/api/members' }, login, base + '/', '架空の会員の一覧', false, false]);
+        const plain = await runAsync(['--config', dir, '--url', base + '/']);
+        assert.deepStrictEqual([plain.status, 'api' in JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'))], [0, false]);
+        for (const a of [['--api', '/api/members', '--page', path.join(SAMPLE, 'index.html'), '--root', SAMPLE], ['--url', base + '/', '--storage-state', login], ['--url', base + '/', '--api', '/api/members?a=1'], ['--url', base + '/', '--api', 'api/members'], ['--url', base + '/', '--api', '/api/members', '--storage-state', path.join(tmp, 'ない.json')], ['--url', base + '/', '--api', '/api/members', '--storage-state', 'login-state.json']]) {
+          const e = await runAsync(['--config', dir, ...a]);
+          assert.strictEqual(e.status, 2, a.join(' ')); assert.match(e.stderr, /^(失敗|使い方): /);
+        }
+      });
+      await t('--capture は、api.path に当たる最初の応答を api-sample.json に書き、オブジェクトの配列のうちいちばん長いものの場所を api.rows に書く(応答そのものが配列なら空の文字列)', async () => {
+        const dir = apiDir('a2');
+        await config(dir, base + '/', '/api/members', login);
+        const r = await runAsync(['--capture', path.join(dir, 'measure.json')]);
+        assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stdout, /^書いた: .*api-sample\.json\(行の配列の場所: items\)\n$/);
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'api-sample.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(SAMPLE, 'members.json'), 'utf8')));
+        const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+        assert.deepStrictEqual([c.api, c.actualWidth], [{ path: '/api/members', rows: 'items' }, 1280]);
+        const d2 = apiDir('a3');
+        await config(d2, base + '/?api=/api/plain', '/api/plain', login);
+        const r2 = await runAsync(['--capture', path.join(d2, 'measure.json')]);
+        assert.strictEqual(r2.status, 0, r2.stderr); assert.match(r2.stdout, /行の配列の場所: 応答そのもの\)\n$/);
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(d2, 'measure.json'), 'utf8')).api, { path: '/api/plain', rows: '' });
+      });
+      await t('--capture は、ログインの画面に移ったとき、応答が JSON でないとき、オブジェクトの配列がないとき、当たる応答が来ないとき、api がない測る設定のとき、引数の誤りのときに、終了コード 2 で止まる', async () => {
+        const dir = apiDir('a4');
+        await config(dir, base + '/', '/api/members', nologin);
+        const a = await runAsync(['--capture', path.join(dir, 'measure.json')]);
+        assert.strictEqual(a.status, 2); assert.match(a.stderr, /^失敗: ログインの状態で画面を開けない/);
+        assert.ok(!fs.existsSync(path.join(dir, 'api-sample.json')));
+        for (const [api, re] of [['/api/text', /JSON でない/], ['/api/none', /オブジェクトの配列がない/]]) {
+          const d = apiDir('a5');
+          await config(d, base + '/?api=' + api, api, login);
+          const e = await runAsync(['--capture', path.join(d, 'measure.json')]);
+          assert.strictEqual(e.status, 2, api); assert.match(e.stderr, re);
+        }
+        const d6 = apiDir('a6');
+        await config(d6, base + '/', '/api/never', login);
+        await assert.rejects(M.capture(path.join(d6, 'measure.json'), 300), /\/api\/never に当たる応答が 0\.3 秒で来ない/);
+        const d7 = apiDir('a7');
+        await runAsync(['--config', d7, '--url', base + '/']);
+        assert.match((await runAsync(['--capture', path.join(d7, 'measure.json')])).stderr, /^失敗: 測る設定に api がない/);
+        assert.strictEqual((await runAsync(['--capture'])).status, 2);
+        assert.strictEqual((await runAsync(['--capture', 'a', 'b'])).status, 2);
+      });
+      await t('行の配列の場所は、オブジェクトの配列のうち、いちばん長いもの、同じ長さなら道の名前の順で最初とし、行の置き換えは、本当の最初の行に点検用の値を重ねる', () => {
+        assert.strictEqual(M.findRows({ a: [{ x: 1 }], b: { c: [{ x: 1 }, { x: 2 }] }, d: [1, 2, 3] }), 'b.c');
+        assert.strictEqual(M.findRows({ b: [{ x: 1 }], a: [{ x: 2 }] }), 'a');
+        assert.deepStrictEqual([M.findRows([{ x: 1 }]), M.findRows([]), M.findRows({ a: [] }), M.findRows('文字')], ['', null, null, null]);
+        const real = { total: 2, items: [{ id: 7, name: '架空 太郎', meta: { rank: 'R1' } }, { id: 8, name: '架空 花子' }] };
+        assert.deepStrictEqual(M.replaceRows(JSON.parse(JSON.stringify(real)), 'items', [{ name: null }, { name: 'あ', extra: 1 }]), { total: 2, items: [{ id: 7, name: null, meta: { rank: 'R1' } }, { id: 7, name: 'あ', meta: { rank: 'R1' }, extra: 1 }] });
+        assert.deepStrictEqual(M.replaceRows([{ id: 1, k: 'a' }], '', [{ k: 'b' }]), [{ id: 1, k: 'b' }]);
+        assert.deepStrictEqual(M.replaceRows({ a: { b: [{ id: 1 }] } }, 'a.b', []), { a: { b: [] } });
+        assert.strictEqual(M.replaceRows({ a: 1 }, 'items', [{}]), null);
+      });
+      await t('API の道のページは、storageState で開き、?data= を付けず、6 つの状態ごとに、api.rows の行を、本当の最初の行に状態の行を重ねたものに替える', async () => {
+        const dir = apiDir('a8');
+        await config(dir, base + '/', '/api/members', login);
+        await runAsync(['--capture', path.join(dir, 'measure.json')]);
+        const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+        const got = {};
+        await M.withPages(c, async visit => { for (const s of M.STATES) got[s.id] = await visit('normal', s.id, async (page, errors) => ({ url: page.url(), errors, rows: await page.$$eval('li', ls => ls.map(l => l.textContent)) })); });
+        for (const s of M.STATES) {
+          assert.deepStrictEqual(got[s.id].rows, apiDoc.sets[s.id].map(r => '7:' + r.name + ':' + r.note + ':R1'), s.id);
+          assert.deepStrictEqual([got[s.id].url, got[s.id].errors], [base + '/', []], s.id);
+        }
+        assert.deepStrictEqual([got.empty.rows.length, got.one.rows.length, got.many.rows.length], [0, 1, 1000]);
+        assert.ok(seen.every(u => !u.includes('data=')));
+        assert.deepStrictEqual(M.contextOptions({ storageState: login }, 'normal').storageState, login);
+        assert.ok(!('storageState' in M.contextOptions({}, 'normal')));
+      });
+      await t('API の道のページは、api.rows がない測る設定と、ログインの画面に移る storageState と、行の配列がない応答と、sets にない状態のときに、止まるか理由を持つ', async () => {
+        const dir = apiDir('a9');
+        await config(dir, base + '/', '/api/members', login);
+        const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+        await assert.rejects(M.withPages(c, async () => 1), /api\.rows がない/);
+        const bad = Object.assign({}, c, { api: { path: '/api/members', rows: 'items' }, storageState: nologin });
+        await assert.rejects(M.withPages(bad, async visit => visit('normal', 'sample', async () => 1)), /ログインの状態で画面を開けない/);
+        const none = Object.assign({}, c, { api: { path: '/api/members', rows: 'tags.items' }, storageState: login });
+        const r = await M.withPages(none, async visit => visit('normal', 'sample', async (page, errors) => errors));
+        assert.match(r[0], /^\/api\/members の応答に、行の配列\(場所: tags\.items\)がない$/);
+        const nostate = JSON.parse(fs.readFileSync(path.join(dir, 'values.json'), 'utf8')); delete nostate.sets.one; fs.writeFileSync(path.join(dir, 'values.json'), JSON.stringify(nostate));
+        await assert.rejects(M.withPages(Object.assign({}, c, { api: { path: '/api/members', rows: 'items' } }), async visit => visit('normal', 'one', async () => 1)), /sets に one の行の配列がない/);
+        assert.throws(() => M.check({ tools: 't', outDir: 'o', values: 'v', page: 'p', root: 'r', api: { path: '/a', rows: '' } }, false), /api が/);
+      });
+      await t('API の道の測る設定は、そのまま測って、決めた結果と下書きを書く', async () => {
+        const dir = apiDir('a10');
+        await config(dir, base + '/', '/api/members', login);
+        await runAsync(['--capture', path.join(dir, 'measure.json')]);
+        const r = await runAsync([path.join(dir, 'measure.json')]);
+        assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stdout, /^決めた: /);
+        const f = JSON.parse(fs.readFileSync(path.join(dir, 'facts.json'), 'utf8'));
+        assert.strictEqual(f.runs.length, 36);
+        assert.ok(f.runs.every(x => x.errors.length === 0 || x.state === 'stop'));
+        assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'draft.json'), 'utf8')).target, base + '/');
+      });
+    } finally { await new Promise(r => app.close(r)); }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   process.exit(failed ? 1 : 0);
 })();

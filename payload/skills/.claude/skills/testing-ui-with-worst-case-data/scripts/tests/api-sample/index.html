@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>架空の会員の一覧</title>
+<h1>架空の会員の一覧</h1>
+<ul id="list"></ul>
+<script>
+if (!localStorage.getItem('login')) { location.href = '/login'; }
+else {
+  fetch(new URLSearchParams(location.search).get('api') || '/api/members?limit=50').then(r => r.json()).then(d => {
+    document.getElementById('list').innerHTML = d.items.map(i => '<li>' + i.id + ':' + i.name + ':' + i.note + ':' + (i.meta ? i.meta.rank : '') + '</li>').join('');
+  });
+}
+</script>
