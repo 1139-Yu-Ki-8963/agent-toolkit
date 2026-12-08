@@ -148,7 +148,8 @@ const CONDITIONS = [
   // ID ごとの最後の行が、コードの誤り、準備の不足、時々落ちるのまま、全行の流しか 1 ファイルずつの流しで落ちていない。
   ['仕分け', () => {
     const t = firstTable(SORT);
-    for (const c of ['ID', '落ちた流し', '原因', '根拠', '直したファイル']) col(t, c);
+    for (const c of ['落ちた流し', '原因', '根拠', '直したファイル']) col(t, c);
+    const idc = col(t, 'ID');
     const cls = col(t, '分類');
     const done = col(t, '直したか');
     const four = col(t, '4 点の点検');
@@ -158,32 +159,38 @@ const CONDITIONS = [
     const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
     if (!p) throw new Unreadable(`${MATCH} に、見出し「${PROPOSAL}」の下の表がない`);
     const pid = col(p, 'ID');
+    // 提案の表の行は、元の文と直す案を持つ。
+    const [pf, pt] = [col(p, '元の文'), col(p, '直す案')];
+    for (const x of p.rows) if (pf >= 0 && pt >= 0 && (!(x[pf] ?? '').trim() || !(x[pt] ?? '').trim())) fail(`${MATCH}: 表「${PROPOSAL}」の ${pid >= 0 ? x[pid] : '?'} の行の、元の文か直す案が空`);
     const md = firstTable(MD);
     const lastChange = new Map();
     for (const r of t.rows) {
+      const id = idc >= 0 ? r[idc] ?? '' : '';
       const v = r[cls] ?? '';
-      if (cls >= 0 && !LEFT.test(v) && !SORTED.test(v)) fail(`${SORT}: ${r[0]}: 分類が「${v}」`);
-      else if (cls >= 0 && done >= 0 && r[done] !== (LEFT.test(v) ? 'はい' : '不要')) fail(`${SORT}: ${r[0]}: 分類が「${v}」で、直したかが「${r[done]}」`);
+      if (cls >= 0 && !LEFT.test(v) && !SORTED.test(v)) fail(`${SORT}: ${id}: 分類が「${v}」`);
+      else if (cls >= 0 && done >= 0 && r[done] !== (LEFT.test(v) ? 'はい' : '不要')) fail(`${SORT}: ${id}: 分類が「${v}」で、直したかが「${r[done]}」`);
       // 4 点の点検は決まった形か「なし」、判定は「<はいの数>/<人数>」(人数は 2 以上)か「なし」で、アプリの不具合の行は 4 点とも通り、はいが多数。
       const m = String(r[vote] ?? '').match(/^(\d+)\/(\d+)$/);
-      if (four >= 0 && r[four] !== 'なし' && !FOUR.test(r[four] ?? '')) fail(`${SORT}: ${r[0]}: 4 点の点検が「${r[four]}」`);
-      if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[2] >= 2 && +m[1] <= +m[2])) fail(`${SORT}: ${r[0]}: 判定が「${r[vote]}」`);
-      if (v === 'アプリの不具合' && four >= 0 && vote >= 0 && !(r[four] === PASSED && m && 2 * m[1] > +m[2])) fail(`${SORT}: ${r[0]}: 分類がアプリの不具合で、4 点の点検が「${r[four]}」、判定が「${r[vote]}」`);
-      // 保留の行は 4 点とも通り、保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」に同じ ID の行を持つ。
-      if (v.startsWith('保留(') && four >= 0 && r[four] !== PASSED) fail(`${SORT}: ${r[0]}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
-      if (v === '保留(テストケースの修正の提案)' && pid >= 0 && !p.rows.some((x) => x[pid] === r[0])) fail(`${SORT}: ${r[0]}: 分類が保留(テストケースの修正の提案)で、${MATCH} の表「${PROPOSAL}」にこの ID の行がない`);
+      if (four >= 0 && r[four] !== 'なし' && !FOUR.test(r[four] ?? '')) fail(`${SORT}: ${id}: 4 点の点検が「${r[four]}」`);
+      if (vote >= 0 && r[vote] !== 'なし' && !(m && +m[2] >= 2 && +m[1] <= +m[2])) fail(`${SORT}: ${id}: 判定が「${r[vote]}」`);
+      if (v === 'アプリの不具合' && four >= 0 && vote >= 0 && !(r[four] === PASSED && m && 2 * m[1] > +m[2])) fail(`${SORT}: ${id}: 分類がアプリの不具合で、4 点の点検が「${r[four]}」、判定が「${r[vote]}」`);
+      // 保留の行は 4 点とも通り、保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。
+      if (v.startsWith('保留(') && four >= 0 && r[four] !== PASSED) fail(`${SORT}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
+      if (v === '保留(テストケースの修正の提案)' && pid >= 0 && !p.rows.some((x) => x[pid] === id)) fail(`${SORT}: ${id}: 分類が保留(テストケースの修正の提案)で、${MATCH} の表「${PROPOSAL}」にこの ID の行がない`);
       // 変える前と後の確かめる文は、両方「なし」か、両方が「期待結果 <番号>: <expect の文>」を「 / 」でつないだ形の違う文で、
       // 「なし」でない行は、分類がコードの誤りで、4 点の点検の確かめる文が外れ、番号がその行の期待結果の番号にある。
+      // 4 点の点検の確かめる文が外れた行は、変える前と後の文を「なし」にしない。
       if (before < 0 || after < 0) continue;
       const [b, a] = [r[before] ?? '', r[after] ?? ''];
+      if (/確かめる文 外れた$/.test(r[four] ?? '') && (b === 'なし' || a === 'なし')) { fail(`${SORT}: ${id}: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」`); continue; }
       if (b === 'なし' && a === 'なし') continue;
       const parts = (x) => x.split(' / ').map((y) => y.trim().match(/^期待結果 (\d+): (.+)$/));
-      if (b === 'なし' || a === 'なし' || b === a || [...parts(b), ...parts(a)].some((x) => !x)) { fail(`${SORT}: ${r[0]}: 変える前の確かめる文が「${b}」、変えた後の確かめる文が「${a}」`); continue; }
-      if (v !== 'コードの誤り' || !/確かめる文 外れた$/.test(r[four] ?? '')) fail(`${SORT}: ${r[0]}: 確かめる文を変えたのに、分類が「${v}」で、4 点の点検が「${r[four]}」`);
-      const row = objs(md).find((x) => x.ID === r[0]);
+      if (b === 'なし' || a === 'なし' || b === a || [...parts(b), ...parts(a)].some((x) => !x)) { fail(`${SORT}: ${id}: 変える前の確かめる文が「${b}」、変えた後の確かめる文が「${a}」`); continue; }
+      if (v !== 'コードの誤り' || !/確かめる文 外れた$/.test(r[four] ?? '')) fail(`${SORT}: ${id}: 確かめる文を変えたのに、分類が「${v}」で、4 点の点検が「${r[four]}」`);
+      const row = objs(md).find((x) => x.ID === id);
       const nums = [...String(row?.['期待結果'] ?? '').matchAll(/(?:^|\s)(\d+)\. /g)].map((x) => x[1]);
-      for (const x of [...parts(b), ...parts(a)]) if (!nums.includes(x[1])) fail(`${SORT}: ${r[0]}: 確かめる文の「期待結果 ${x[1]}」が、テストケースの期待結果の番号にない`);
-      lastChange.set(r[0], { b: parts(b).map((x) => x[2]), a: parts(a).map((x) => x[2]) });
+      for (const x of [...parts(b), ...parts(a)]) if (!nums.includes(x[1])) fail(`${SORT}: ${id}: 確かめる文の「期待結果 ${x[1]}」が、テストケースの期待結果の番号にない`);
+      lastChange.set(id, { b: parts(b).map((x) => x[2]), a: parts(a).map((x) => x[2]) });
     }
     // ID ごとの最後の変更の、変えた後の文が今のテストのファイルにあり、変える前の文がない(空白の違いは見ない)。
     const flat = (x) => x.replace(/\s+/g, ' ').trim();

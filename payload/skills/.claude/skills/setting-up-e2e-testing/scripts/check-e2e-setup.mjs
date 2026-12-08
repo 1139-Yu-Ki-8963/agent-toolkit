@@ -16,12 +16,13 @@ try { process.chdir(dir); } catch { usage(`フォルダがない: ${dir}`); }
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return usage(`読めない: ${p}`); } };
 const SKIP = /(^|[\\/])(node_modules|\.npm-cache|\.git|sessions)$/;
 
-function walk(roots) {
+// フォルダの下のファイルを集める。skip が null のときは、どのフォルダも飛ばさない。
+function walk(roots, skip = SKIP) {
   const out = [];
   const go = (p) => {
     let st;
     try { st = fs.statSync(p); } catch { return; }
-    if (st.isDirectory()) { if (!SKIP.test(p)) for (const n of fs.readdirSync(p)) go(path.join(p, n)); }
+    if (st.isDirectory()) { if (!skip || !skip.test(p)) for (const n of fs.readdirSync(p)) go(path.join(p, n)); }
     else if (st.size < 10_000_000) out.push(p);
   };
   roots.forEach(go);
@@ -66,38 +67,46 @@ function col(t, name) {
 const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows.map((r) => r[c]); };
 const results = (files) => files.flatMap((f) => JSON.parse(read(f)).run.results.filter((x) => x.selected));
 const splitIds = (v) => (v ?? '').split('、').map((s) => s.trim()).filter(Boolean);
+const notes = [];
 
 // 写しの前提条件から、呼び名ごとの ID と、「データ:」の文(末尾の「。」を除く)ごとの ID を集める。
+// 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
 function needsOf(md) {
   const t = table(md, '-');
   const ic = col(t, 'ID');
   const pc = col(t, '前提条件');
   const who = new Map();
   const data = new Map();
+  const loose = [];
   const add = (m, k, id) => m.set(k, [...new Set([...(m.get(k) ?? []), id])]);
-  if (ic < 0 || pc < 0) return { who, data };
+  if (ic < 0 || pc < 0) return { who, data, loose, formed: 0 };
+  let formed = 0;
   for (const r of t.rows) {
     const pre = r[pc] ?? '';
-    for (const n of (pre.match(/だれ: ([^。]+)。/)?.[1] ?? '').split('、').map((s) => s.trim())) if (n && n !== 'ログインしていない') add(who, n, r[ic]);
-    const d = pre.match(/データ: (.+)。\s*$/)?.[1]?.trim();
-    if (d && d !== 'なし') add(data, d, r[ic]);
+    if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) { loose.push(r[ic]); continue; }
+    formed++;
+    for (const n of pre.match(/だれ: ([^。]+)。/)[1].split('、').map((s) => s.trim())) if (n && n !== 'ログインしていない') add(who, n, r[ic]);
+    const d = pre.match(/データ: (.+)。\s*$/)[1].trim();
+    if (d !== 'なし') add(data, d, r[ic]);
   }
-  return { who, data };
+  return { who, data, loose, formed };
 }
 
 // ── URL を開く呼び出しの確かめ。3 本目の check-test-files.mjs と check-preparation-gates.mjs に、ここから checkOpenUrls までを同じ形で写す。──
-// 読むファイルの拡張子。
+// 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
+const URL_ROOTS = ['tests', 'prep', 'services', '.e2e/try-files'];
 
-// コメントを空白に置き換える。行の番号が変わらないように改行を残し、文字列の中は変えない。
-function blankComments(s) {
+// コメントを空白に置き換える。strings が true のときは、文字列の中身も空白にする。字の位置と行の番号が変わらないように、改行を残す。
+function blankCode(s, strings = false) {
   let out = '';
   let q = '';
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) {
-      out += c;
-      if (c === '\\') { out += s[i + 1] ?? ''; i++; } else if (c === q) q = '';
+      if (c === '\\') { out += strings ? ' '.repeat(Math.min(2, s.length - i)) : c + (s[i + 1] ?? ''); i++; }
+      else if (c === q) { q = ''; out += c; }
+      else out += strings && c !== '\n' ? ' ' : c;
     } else if (c === "'" || c === '"' || c === '`') {
       q = c;
       out += c;
@@ -114,45 +123,77 @@ function blankComments(s) {
   return out;
 }
 
-// 画面を開く呼び出し(受け手の名前によらない .open と .goto、['open'] と ['goto']、前に . のない open( と goto()を集める。
-// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数が文字列のリテラルのときだけ持ち、${…} を \u0000 に置き換えた字とする。それ以外は null。
+// 画面を開く呼び出しを集める。拾う形: 受け手の名前によらない .open、.goto、.navigate、.visit と、その名前の ['…'] の呼び出しと、
+// 前に . のない同じ名前の呼び出しと、location.assign(、location.replace(、location.href =、window.location = と document.location =。
+// 違反として拾う形: 呼び出しでない参照、分割代入で名前を変えた形({ open: go })、添字が文字列のリテラルでない呼び出し(x[m]()。コメントと文字列の中は拾わない。
+// 戻り値: { at, line, url, raw } の配列。url は、第 1 引数(代入は右辺)が文字列のリテラルで、第 2 引数を持たず、${…} の中に引用符と ? と # と & を持たないときだけ、
+// ${…} を \u0000 に置き換えた字を持つ。それ以外は null。
 function findOpenCalls(text) {
-  const s = blankComments(text);
+  const s = blankCode(text);
+  const bare = blankCode(text, true);
+  const lines = text.split('\n');
+  const lineOf = (i) => s.slice(0, i).split('\n').length;
   const out = [];
-  const re = /\.\s*(?:open|goto)\b|\[\s*(['"`])(?:open|goto)\1\s*\]|(?<![.\w$])(?:open|goto)(?=\s*\()/g;
+  const bad = (i, raw) => out.push({ at: i, line: lineOf(i), url: null, raw });
+  const N = 'open|goto|navigate|visit';
+  const re = new RegExp(`\\.\\s*(?:${N})\\b|\\[\\s*(['"\`])(?:${N})\\1\\s*\\]|(?<![.\\w$])(?:${N})(?=\\s*\\()|\\blocation\\s*\\.\\s*(?:assign|replace)\\b|\\blocation\\s*\\.\\s*href\\s*=(?![=>])|\\b(?:window|document)\\s*\\.\\s*location\\s*=(?![=>])`, 'g');
   let m;
   while ((m = re.exec(s))) {
-    const line = s.slice(0, m.index).split('\n').length;
+    if (bare[m.index] !== s[m.index]) continue;
+    const assign = m[0].endsWith('=');
     let at = m.index + m[0].length;
-    while (/\s/.test(s[at] ?? '')) at++;
-    if (s[at] !== '(') { out.push({ at: m.index, line, url: null, raw: text.split('\n')[line - 1].trim() }); continue; }
-    at++;
-    while (/\s/.test(s[at] ?? '')) at++;
+    const skip = () => { while (/\s/.test(s[at] ?? '')) at++; };
+    skip();
+    if (!assign) {
+      if (s[at] !== '(') { bad(m.index, lines[lineOf(m.index) - 1].trim()); continue; }
+      at++;
+      skip();
+    }
     const q = s[at];
     let end = -1;
     if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
-    const next = end < 0 ? '' : s.slice(end + 1).trimStart()[0];
-    if (end < 0 || (next !== ',' && next !== ')')) { out.push({ at: m.index, line, url: null, raw: s.slice(at).split(/[)\n]/)[0].trim() }); continue; }
-    const lit = s.slice(at + 1, end);
-    out.push({ at: m.index, line, url: q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit, raw: lit });
+    const after = end < 0 ? '' : s.slice(end + 1);
+    const closed = assign ? /^[ \t]*([;\n})]|$)/.test(after) : /^\s*\)/.test(after);
+    const lit = end < 0 ? '' : s.slice(at + 1, end);
+    const holes = q === '`' ? [...lit.matchAll(/\$\{([^}]*)\}/g)].map((x) => x[1]) : [];
+    if (end < 0 || !closed || holes.some((h) => /['"`?#&]/.test(h))) { bad(m.index, s.slice(at).split('\n')[0].replace(/\)\s*;?\s*$/, '').trim()); continue; }
+    out.push({ at: m.index, line: lineOf(m.index), url: q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit, raw: lit });
   }
+  for (const x of bare.matchAll(new RegExp(`[{,]\\s*(?:${N})\\s*:|\\[\\s*(?!['"\`\\s])[^\\]\\n]*\\]\\s*\\(`, 'g'))) bad(x.index, lines[lineOf(x.index) - 1].trim());
+  return out.sort((a, b) => a.at - b.at);
+}
+
+// ファイルが読む部品のパス(import と export の from、import(、require()を集める。戻り値: { at, line, spec } の配列。spec は、文字列のリテラルでないときは null。
+function findImports(text) {
+  const s = blankCode(text);
+  const lineOf = (i) => s.slice(0, i).split('\n').length;
+  const out = [];
+  const re = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]*)\1|\bimport\s*(['"])([^'"\n]*)\3|\b(?:import|require)\s*\(\s*(?:(['"])([^'"\n]*)\5\s*\)|(?!['"]))/g;
+  let m;
+  while ((m = re.exec(s))) out.push({ at: m.index, line: lineOf(m.index), spec: m[2] ?? m[4] ?? m[6] ?? null });
   return out;
 }
 
 // tests/auth.setup.e2e.ts の最初の、文字列のリテラルを開く呼び出しの URL(ログインの画面)を返す。ないときは null。
 const loginUrlFrom = (text) => findOpenCalls(text).find((c) => c.url !== null)?.url ?? null;
 
+// URL の origin(小文字)を返す。origin を持たないときは空の字。
+const originOf = (u) => u.trim().match(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i)?.[0]?.toLowerCase() ?? '';
+
 // URL の origin を外し、# と ? で分け、クエリの「キー=値」をキーの順に並べた字にする。
 function normalizeUrl(u) {
-  const bare = u.trim().replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '') || '/';
+  const bare = u.trim().slice(originOf(u).length) || '/';
   const [base, ...hash] = bare.split('#');
   const [p, ...q] = base.split('?');
-  const query = q.join('?').split('&').filter(Boolean).sort((x, y) => (x.split('=')[0] < y.split('=')[0] ? -1 : x.split('=')[0] > y.split('=')[0] ? 1 : 0)).join('&');
+  const key = (x) => x.split('=')[0];
+  const query = q.join('?').split('&').filter(Boolean).sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0)).join('&');
   return p + (query ? `?${query}` : '') + (hash.length > 0 ? `#${hash.join('#')}` : '');
 }
 
-// 型(値の入る区切りを :<名前> で書いた URL)に、開く URL(${…} を \u0000 にした字)が当たるかを見る。クエリも比べる。
+// 型(値の入る区切りを :<名前> で書いた URL)に、開く URL(${…} を \u0000 にした字)が当たるかを見る。
+// クエリも比べる。開く URL が origin を持つときは、型の origin と同じでなければ当たらない。
 function urlMatches(pattern, url) {
+  if (originOf(url) && originOf(url) !== originOf(pattern)) return false;
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = normalizeUrl(pattern).split(/(:[A-Za-z_][A-Za-z0-9_]*)/).map((x, i) => (i % 2 ? '[^/?#&=]+' : esc(x))).join('');
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
@@ -180,32 +221,42 @@ function startUrls(cases, screens) {
   return { urls, errors };
 }
 
-// テストのファイルと準備の部品の、画面を開く呼び出しを確かめる。
+// テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
 // 引数: stage は工程の語。cases は写しの行の { id, pre }(pre は列「前提条件」の字)。screens は手引きの表「画面の一覧とたどり方」の行の { name, url }。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts は入れない)。loginUrl は loginUrlFrom の値か null。
-// 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」と、URL を決められない ID の行)の配列。
-function checkOpenUrls({ stage, cases, screens, files, loginUrl }) {
+// roots は読むフォルダ(既定は URL_ROOTS)。相対の import の先がこの外なら違反。
+// ID の目印は、ファイルの名前(試し-<ID>、<工程>-<ID>)と、tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しだけとする。
+// ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。ID のない呼び出しは、すべて違反。
+// 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、URL を決められない ID の行)の配列。
+function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROOTS }) {
   const { urls, errors } = startUrls(cases, screens);
   const out = [...errors];
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ids = cases.map((c) => c.id);
-  const all = [...new Set([...urls.values()].flat())];
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
   const byName = new RegExp(`^(?:試し|${esc(stage)})-(${alt})\\.e2e\\.[a-z]+$`, 'u');
-  const inText = new RegExp(`${esc(stage)}-(${alt})(?![\\w-])`, 'gu');
+  const prepFile = new RegExp(`^tests/準備の確かめ-${esc(stage)}\\.e2e\\.[a-z]+$`, 'u');
+  const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
+  const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`));
   for (const f of files) {
-    const s = blankComments(f.text);
+    const s = blankCode(f.text);
+    const bare = blankCode(f.text, true);
     const own = ids.length > 0 ? f.path.split('/').pop().match(byName)?.[1] : undefined;
-    const shared = /^tests\/fixtures\.[a-z]+$/.test(f.path) || /^(prep|services)\//.test(f.path);
-    const marks = own || shared || ids.length === 0 ? [] : [...s.matchAll(inText)].map((m) => ({ at: m.index, id: m[1] }));
+    const marks = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => ({ at: m.index, id: m[2] })) : [];
     for (const c of findOpenCalls(f.text)) {
       const id = own ?? marks.filter((x) => x.at < c.at).pop()?.id;
-      const allowed = id ? urls.get(id) ?? [] : shared ? all : null;
-      const relogin = allowed !== null && loginUrl !== null && /\b(clearState|credentials\.user)\s*\(/.test(s.slice(0, c.at));
-      if (c.url !== null && allowed !== null && (allowed.some((p) => urlMatches(p, c.url)) || (relogin && urlMatches(loginUrl, c.url)))) continue;
-      const note = id ? `${id} が開いてよい URL: ${list(allowed)}` : shared ? `共有の部品が開いてよい URL: ${list(all)}` : 'tests/ の部品は URL を開かない';
+      const allowed = id ? urls.get(id) ?? [] : [];
+      const relogin = Boolean(id) && loginUrl !== null && /\b(clearState|credentials\s*\.\s*user)\s*\(/.test(bare.slice(0, c.at));
+      if (c.url !== null && (allowed.some((p) => urlMatches(p, c.url)) || (relogin && urlMatches(loginUrl, c.url)))) continue;
+      const note = id ? `${id} が開いてよい URL: ${list(allowed)}` : 'テストケースの ID を持たない部品は URL を開かない';
       out.push(`${f.path}:${c.line}: ${c.raw}(${note})`);
+    }
+    for (const x of findImports(f.text)) {
+      if (x.spec === null) { out.push(`${f.path}:${x.line}: ${s.slice(x.at).split('\n')[0].trim()}(読む部品のパスが文字列のリテラルでない)`); continue; }
+      if (!x.spec.startsWith('.')) continue;
+      const to = path.posix.normalize(path.posix.join(path.posix.dirname(f.path), x.spec));
+      if (!inside(to)) out.push(`${f.path}:${x.line}: import ${x.spec}(${roots.join('、')} の外の部品を読まない)`);
     }
   }
   return out;
@@ -311,12 +362,17 @@ const COMMANDS = {
       for (const r of t.rows) { if (seen.has(key(r))) fail(`${label}「${key(r)}」の行が 2 行以上ある`); seen.add(key(r)); }
     }
   },
-  // needs <写しの md> <手引き>: 写しの前提条件から作った呼び名ごとの ID と、「データ:」の文ごとの ID が、
+  // needs <写しの md> <手引き> <突き合わせ>: 写しの前提条件(形に合う行)から作った呼び名ごとの ID と、「データ:」の文ごとの ID が、
   // 手引きの表「テスト用アカウント」(呼び名が同じ行の列「使う ID」を合わせたもの)と表「要るデータ」(列「条件」が文と同じ 1 行の列「ID」)と同じ。
+  // 前提条件が形に合わない行は、突き合わせの表「テストケースの修正の提案」に同じ ID の行を持ち、形に合う行は 1 行以上ある。
   needs() {
-    const [md, guide] = args;
-    if (!md || !guide) usage('needs <写しの md> <手引き>');
-    const { who, data } = needsOf(md);
+    const [md, guide, match] = args;
+    if (!md || !guide || !match) usage('needs <写しの md> <手引き> <突き合わせ>');
+    const { who, data, loose, formed } = needsOf(md);
+    if (formed === 0) fail('写しに、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない');
+    const p = tables(read(match)).find((x) => x.head === 'テストケースの修正の提案');
+    const pid = p ? p.cols.indexOf('ID') : -1;
+    for (const id of loose) if (!(pid >= 0 && p.rows.some((x) => x[pid] === id))) fail(`${id}: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「テストケースの修正の提案」にこの ID の行がない`);
     const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
     const check = (label, t, keyCol, idCol, want, one) => {
       const kc = col(t, keyCol);
@@ -336,7 +392,7 @@ const COMMANDS = {
     check('要るデータの条件', table(guide, '要るデータ'), '条件', 'ID', data, true);
   },
   // verified <手引き> <工程> <setup の report.json> <prep の report.json>: 列「確かめ」が、すべての行で「通った」で、行ごとに根拠のテストが合格している。
-  // アカウントの行の根拠は、題名「<名前> でログインする」のテスト。要るデータの行の根拠は、列「ID」の ID ごとの群「[準備] <工程>-<ID>」で、
+  // アカウントの行の根拠は、題名「<e2e の名前> でログインする」のテスト(e2e の名前は行ごとに違う)。要るデータの行の根拠は、列「ID」の ID ごとの群「[準備] <工程>-<ID>」で、
   // 群のテストがすべて合格し、題名「手順の最初の画面に対象のデータが出る」か「読む手段で対象のデータを読める」のテストを持つ。
   verified() {
     const [guide, stage, setup, prepReport] = args;
@@ -345,12 +401,15 @@ const COMMANDS = {
     const title = (x) => x.titlePath[x.titlePath.length - 1];
     const EVIDENCE = ['手順の最初の画面に対象のデータが出る', '読む手段で対象のデータを読める'];
     const a = table(guide, 'テスト用アカウント');
-    const nc = col(a, '名前');
+    const ec = col(a, 'e2e の名前');
     const ac = col(a, '確かめ');
-    if (nc >= 0 && ac >= 0) {
+    if (ec >= 0 && ac >= 0) {
+      const seen = new Set();
       for (const r of a.rows) {
-        if (r[ac] !== '通った') fail(`テスト用アカウント ${r[nc]}: 確かめが「${r[ac]}」`);
-        else if (!rs.some((x) => title(x) === `${r[nc]} でログインする` && x.status === 'passed')) fail(`テスト用アカウント ${r[nc]}: 確かめが「通った」で、合格した「${r[nc]} でログインする」のテストが report にない`);
+        if (seen.has(r[ec])) fail(`テスト用アカウント ${r[ec]}: e2e の名前が 2 行以上にあり、1 本のテストで 2 行を確かめられない`);
+        seen.add(r[ec]);
+        if (r[ac] !== '通った') fail(`テスト用アカウント ${r[ec]}: 確かめが「${r[ac]}」`);
+        else if (!rs.some((x) => title(x) === `${r[ec]} でログインする` && x.status === 'passed')) fail(`テスト用アカウント ${r[ec]}: 確かめが「通った」で、合格した「${r[ec]} でログインする」のテストが report にない`);
       }
     }
     const d = table(guide, '要るデータ');
@@ -365,8 +424,9 @@ const COMMANDS = {
       }
     }
   },
-  // proposals <突き合わせ> <前の突き合わせの写し>: 表「テストケースの修正の提案」の列「承認」が、空か、
-  // 前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。前の写しがないとき(初回)は、すべて空である。
+  // proposals <突き合わせ> <前の突き合わせの写し>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
+  // 前の写しで承認を持つ行は、今の表に同じ 3 つの組と同じ承認の行を持つ。同じ ID の行の元の文か直す案が変わったときは、違反にせず「承認が外れた提案」として出す。
+  // 前の写しがないとき(初回)は、すべての承認が空である。
   proposals() {
     const [match, prev] = args;
     if (!match || !prev) usage('proposals <突き合わせ> <前の突き合わせの写し>');
@@ -376,19 +436,28 @@ const COMMANDS = {
     const ac = col(t, '承認');
     if (ac < 0 || KEY.map((n) => col(t, n)).some((c) => c < 0)) return;
     const key = (tb, r) => KEY.map((n) => r[tb.cols.indexOf(n)] ?? '').join('\u0000');
+    const idOf = (tb, r) => r[tb.cols.indexOf('ID')];
     const p = fs.existsSync(prev) ? tables(read(prev)).find((x) => x.head === H) : undefined;
-    const pa = p ? p.cols.indexOf('承認') : -1;
+    const pa = p && KEY.every((n) => p.cols.includes(n)) ? p.cols.indexOf('承認') : -1;
     for (const r of t.rows) {
       const v = r[ac] ?? '';
-      const id = r[t.cols.indexOf('ID')];
       if (v === '') continue;
-      const before = p && pa >= 0 && KEY.every((n) => p.cols.includes(n)) ? p.rows.find((x) => key(p, x) === key(t, r)) : undefined;
-      if (!/^(する|しない)$/.test(v)) fail(`${id}: 承認が「${v}」で、「する」か「しない」か空でない`);
-      else if (!before) fail(`${id}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが足す行の承認は空にする)`);
-      else if ((before[pa] ?? '') !== v) fail(`${id}: 承認が「${v}」で、前の突き合わせの同じ行の承認「${before[pa] ?? ''}」と違う`);
+      const before = pa >= 0 ? p.rows.find((x) => key(p, x) === key(t, r)) : undefined;
+      if (!/^(する|しない)$/.test(v)) fail(`${idOf(t, r)}: 承認が「${v}」で、「する」か「しない」か空でない`);
+      else if (!before) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが足す行の承認は空にする)`);
+      else if ((before[pa] ?? '') !== v) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせの同じ行の承認「${before[pa] ?? ''}」と違う`);
+    }
+    if (pa < 0) return;
+    for (const x of p.rows) {
+      const v = x[pa] ?? '';
+      if (v === '') continue;
+      const now = t.rows.find((r) => key(t, r) === key(p, x));
+      if (now && (now[ac] ?? '') === v) continue;
+      if (!now && t.rows.some((r) => idOf(t, r) === idOf(p, x))) { notes.push(`承認が外れた提案: ${idOf(p, x)}(前の承認「${v}」。元の文か直す案が変わった)`); continue; }
+      fail(`${idOf(p, x)}: 前の突き合わせの承認「${v}」の行が、${now ? '承認を空か別の値にして' : '消されて'}、今の突き合わせに残っていない`);
     }
   },
-  // urls <写しの md> <手引き>: tests/、prep/、services/、.e2e/try-files/ のコードのファイル(tests/auth.setup.e2e.ts を除く)の、画面を開く呼び出しを checkOpenUrls で確かめる。
+  // urls <写しの md> <手引き>: tests/、prep/、services/、.e2e/try-files/ の中の、コードの拡張子のすべてのファイル(tests/auth.setup.e2e.ts を除く)を、checkOpenUrls で確かめる。
   urls() {
     const [md, guide] = args;
     if (!md || !guide) usage('urls <写しの md> <手引き>');
@@ -402,7 +471,7 @@ const COMMANDS = {
     const uc = col(s, 'URL');
     if (ic < 0 || pc < 0 || nc < 0 || uc < 0) return;
     const auth = path.join('tests', 'auth.setup.e2e.ts');
-    const files = walk(['tests', 'prep', 'services', path.join('.e2e', 'try-files')])
+    const files = walk(URL_ROOTS.map((r) => path.join(...r.split('/'))), null)
       .filter((f) => CODE_EXT.test(f) && path.normalize(f) !== auth)
       .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
     const loginUrl = fs.existsSync(auth) ? loginUrlFrom(read(auth)) : null;
@@ -410,18 +479,29 @@ const COMMANDS = {
     const screens = s.rows.map((r) => ({ name: r[nc], url: r[uc] ?? '' }));
     checkOpenUrls({ stage, cases, screens, files, loginUrl }).forEach(fail);
   },
-  // counts <counts.json>: tables(DB のカタログから取った表の一覧)が 1 つ以上あり、before と after の表の集まりが tables と同じで、表ごとの数が同じ。
-  // ファイルがないときも不合格にする。
+  // counts <counts.json> <report.json>: startedAt が report.json の流し(run.startedAt から report.json を書いた時刻まで)の中の時刻で、
+  // tables(DB のカタログから取った表の一覧)が 1 つ以上あり、before と after の表の集まりが tables と同じで、件数が 0 以上の整数で、表ごとに同じ。
+  // counts.json がないときも不合格にする。
   counts() {
-    const [file] = args;
-    if (!file) usage('counts <counts.json>');
+    const [file, report] = args;
+    if (!file || !report) usage('counts <counts.json> <report.json>');
+    const run = JSON.parse(read(report)).run ?? {};
     let j;
     try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { fail(`${file}: 読めないか、JSON でない`); return; }
+    const from = Date.parse(run.startedAt ?? '');
+    const to = fs.statSync(report).mtimeMs;
+    const at = Date.parse(j.startedAt ?? '');
+    if (Number.isNaN(at) || Number.isNaN(from) || at < from || at > to) fail(`${file}: startedAt「${j.startedAt}」が、${report} の流し(${run.startedAt} から report.json を書いた時刻まで)の中の時刻でない`);
     const tb = Array.isArray(j.tables) ? j.tables : [];
     const b = j.before ?? {};
     const a = j.after ?? {};
     if (tb.length === 0) fail(`${file}: tables に表がない`);
-    for (const k of tb) for (const [name, x] of [['before', b], ['after', a]]) if (!(k in x)) fail(`${k}: 表の一覧にあり、${name} にない`);
+    for (const k of tb) {
+      for (const [name, x] of [['before', b], ['after', a]]) {
+        if (!(k in x)) fail(`${k}: 表の一覧にあり、${name} にない`);
+        else if (!Number.isInteger(x[k]) || x[k] < 0) fail(`${k}: ${name} の件数「${x[k]}」が 0 以上の整数でない`);
+      }
+    }
     for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
       if (!tb.includes(k)) fail(`${k}: before か after にあり、表の一覧にない`);
       else if (k in b && k in a && b[k] !== a[k]) fail(`${k}: 前 ${b[k]}、後 ${a[k]}`);
@@ -472,5 +552,6 @@ const COMMANDS = {
 if (!COMMANDS[cmd]) usage(`確かめの名前は ${Object.keys(COMMANDS).join('、')} のどれか`);
 COMMANDS[cmd]();
 for (const e of errors) console.log(e);
+for (const n of notes) console.log(n);
 console.log(errors.length > 0 ? `問題あり: ${cmd} ${errors.length} 件` : `問題なし: ${cmd}`);
 process.exit(errors.length > 0 ? 1 : 0);

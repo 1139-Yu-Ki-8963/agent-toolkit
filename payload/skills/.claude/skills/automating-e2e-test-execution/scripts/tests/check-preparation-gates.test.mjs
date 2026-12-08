@@ -29,7 +29,7 @@ if (a.includes('telemetry')) { console.log('Status: disabled'); process.exit(0);
 if (a.includes('doctor')) process.exit(Number(process.env.FAKE_NPM_DOCTOR || 0));
 if (a[1] === 'prep:check') { report('results/prep', ['TC-001', 'TC-002'].map((id) => ({ kind: 'test', selected: true, status: 'passed', titlePath: ['[準備] 結合-' + id, '手順の最初の画面に対象のデータが出る'] }))); process.exit(0); }
 const o = a.indexOf('--output');
-if (o >= 0) { report(a[o + 1], [{ kind: 'test', selected: true, status: 'passed', titlePath: ['店員のアカウント でログインする'] }]); process.exit(0); }
+if (o >= 0) { report(a[o + 1], [{ kind: 'test', selected: true, status: 'passed', titlePath: ['clerk でログインする'] }]); process.exit(0); }
 process.exit(1);
 `);
 fs.chmodSync(path.join(bin, 'npm'), 0o755);
@@ -54,7 +54,9 @@ function makeOk(dir) {
   w(dir, 'テストデータの計画-結合.md', '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 注文 1 件 | 注文の明細、注文の順に、番号の頭が E2E-結合-TC-001- の行を消す | 画面 | oneOrder |\n| TC-002 | なし | なし | 画面 | なし |\n');
   w(dir, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n${MATCH_HEAD}| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n| TC-002 | 埋める、不一致 | 期待結果のまま書く | 「取り消し済み」と出る | いいえ | 合う | a.ts:2 |\n${TEMP}${PROPOSAL}`);
   w(dir, '手引き.md', '# 手引き\n\n## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | 所属 | 使う ID | e2e の名前 | 確かめ |\n|---|---|---|---|---|---|\n| 店員のアカウント | 店員か店長 | 本店 | TC-001、TC-002 | clerk | 通った |\n\n## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | `/orders` | メニューの「注文」 |\n| 注文の詳細 | /orders/:id | 注文の一覧で番号を押す |\n| 決済 | /orders/:id/pay | 詳細の「支払う」 |\n\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| TC-001 | 注文が 1 件ある | 通った |\n| TC-002 | 取り消した注文が 1 件ある | 通った |\n');
-  w(dir, 'results/try/counts.json', JSON.stringify({ tables: ['orders', 'order_items'], before: { orders: 3, order_items: 5 }, after: { orders: 3, order_items: 5 } }));
+  w(dir, 'results/try/report.json', JSON.stringify({ run: { status: 'passed', startedAt: '2026-12-08T01:00:00Z', summary: {}, results: [] } }));
+  fs.utimesSync(path.join(dir, 'results/try/report.json'), new Date('2026-12-08T01:10:00Z'), new Date('2026-12-08T01:10:00Z'));
+  w(dir, 'results/try/counts.json', JSON.stringify({ startedAt: '2026-12-08T01:00:05Z', tables: ['orders', 'order_items'], before: { orders: 3, order_items: 5 }, after: { orders: 3, order_items: 5 } }));
   w(dir, 'package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '0.17.2' } }));
   w(dir, 'package-lock.json', JSON.stringify({ packages: { 'node_modules/e2e': { version: '0.26.1' }, 'node_modules/@e2e-dev/web': { version: '0.17.2' } } }));
   w(dir, '.npmrc', 'save-exact=true\nengine-strict=true\n');
@@ -63,7 +65,8 @@ function makeOk(dir) {
   w(dir, 'e2e.config.ts', 'export default {};\n');
   w(dir, 'tests/auth.setup.e2e.ts', "await app.open('/login');\n");
   w(dir, 'tests/結合-TC-001.e2e.ts', "await app.open('/orders');\n");
-  w(dir, 'tests/fixtures.ts', 'export const open = (app, id) => app.open(`/orders/${id}`, { wait: true });\n');
+  w(dir, 'tests/fixtures.ts', "import { order } from '../services/order.ts';\nexport const oneOrder = order;\n");
+  w(dir, 'services/order.ts', 'export const order = { id: 1 };\n');
   w(dir, '.e2e/try-files/試し-TC-002.e2e.ts', 'await page.goto(`/orders/${order.id}`);\nawait app.clearState();\nawait app.open("/login");\n');
 }
 
@@ -108,7 +111,7 @@ try {
   const ng = path.join(tmp, 'ng');
   makeOk(ng);
   replace(ng, 'テストデータの計画-結合.md', '注文の明細、注文の順に、番号の頭が E2E-結合-TC-001- の行を消す', '');
-  w(ng, 'results/try/counts.json', JSON.stringify({ tables: ['loans', 'books'], before: { loans: 1, books: 4 }, after: { loans: 3, books: 4, audit_logs: 2 } }));
+  w(ng, 'results/try/counts.json', JSON.stringify({ startedAt: '2026-12-07T09:00:00Z', tables: ['loans', 'books', 'members'], before: { loans: 1, books: 4, members: '2' }, after: { loans: 3, books: 4, audit_logs: 2, members: 2 } }));
   replace(ng, '突き合わせ-結合.md', '| TC-001 | 一致 | 期待結果のまま書く |', '| TC-001 | 食い違う | アプリの実際に合わせて書く |');
   w(ng, '突き合わせ-結合.md', `${fs.readFileSync(path.join(ng, '突き合わせ-結合.md'), 'utf8')}| TC-001 | 1. 「返す」を押す。 | 1. 本の行の「返す」を押す。 | docs/設計/貸し出し.md:12 | はい |\n`);
   replace(ng, 'テストケース/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の詳細(/orders/:id)。データ: 取り消した', 'だれ: 利用者。画面: 注文の詳細(/orders/:id)。データ: 取り消した');
@@ -118,9 +121,18 @@ try {
   w(ng, 'services/pay.ts', '\nawait page.goto(`/orders/${id}/pay`);\n');
   const r4 = run(ng, {}, '結合');
   check('計画と prep は 1 で、空の消し方と件数の違いと表の一覧にない表を出す', code(r4.stdout, '計画と prep') === '1' && /列「消し方」/.test(r4.stdout) && /loans: 前 1、後 3/.test(r4.stdout) && /audit_logs: before か after にあり、表の一覧にない/.test(r4.stdout), r4.stdout.trim());
+  check('計画と prep は、試しの流しの外の時刻の counts.json と、整数でない件数を出す', /startedAt「2026-12-07T09:00:00Z」が、results\/try\/report\.json の流し/.test(r4.stdout) && /members: before の件数「2」が 0 以上の整数でない/.test(r4.stdout), r4.stdout.trim());
   check('突き合わせは 1 で、古い種類と扱いと、承認の値を出す', code(r4.stdout, '突き合わせ') === '1' && /列「種類」/.test(r4.stdout) && /列「扱い」/.test(r4.stdout) && /列「承認」/.test(r4.stdout), r4.stdout.trim());
   check('アカウントは 1 で、手引きにない呼び名と「まだ」を出す', code(r4.stdout, 'アカウント') === '1' && /TC-002: 呼び名「利用者」で、列「使う ID」にこの ID を持つ行が 0 行ある/.test(r4.stdout) && /呼び名「利用者」の行がない/.test(r4.stdout) && /要るデータ TC-001: 確かめが「まだ」/.test(r4.stdout), r4.stdout.trim());
-  check('URL で開くは 1 で、別のテストケースの始まりの画面と、型にない URL と、式の引数を出し、auth.setup.e2e.ts を除く', code(r4.stdout, 'URL で開く') === '1' && r4.stdout.includes('tests/結合-TC-001.e2e.ts:2: /orders/5(TC-001 が開いてよい URL: /orders)') && r4.stdout.includes('services/pay.ts:2: /orders/${id}/pay(共有の部品が開いてよい URL:') && /prep\/open\.ts:1: '\/books\/' \+ id/.test(r4.stdout) && !/auth\.setup/.test(r4.stdout), r4.stdout.trim());
+  check('URL で開くは 1 で、別のテストケースの始まりの画面と、共有の部品の呼び出しと、式の引数を出し、auth.setup.e2e.ts を除く', code(r4.stdout, 'URL で開く') === '1' && r4.stdout.includes('tests/結合-TC-001.e2e.ts:2: /orders/5(TC-001 が開いてよい URL: /orders)') && r4.stdout.includes('services/pay.ts:2: /orders/${id}/pay(テストケースの ID を持たない部品は URL を開かない)') && /prep\/open\.ts:1: '\/books\/' \+ id/.test(r4.stdout) && !/auth\.setup/.test(r4.stdout), r4.stdout.trim());
+
+  // 指摘あり(例 3: 予約と確定): 前提条件が形に合わず提案の行もない行と、同じ e2e の名前の 2 行のアカウント。
+  const acc = path.join(tmp, 'acc');
+  makeOk(acc);
+  replace(acc, 'テストケース/テストケース-結合.md', '\n\n## 仮に決めた点', '\n| TC-003 | 予約が 3 件ある | TC-002 |\n\n## 仮に決めた点');
+  replace(acc, '手引き.md', '| 店員のアカウント | 店員か店長 | 本店 | TC-001、TC-002 | clerk | 通った |', '| 店員のアカウント | 店員か店長 | 本店 | TC-001、TC-002 | clerk | 通った |\n| 受付のアカウント | 受付係 | 駅前店 | なし | clerk | 通った |');
+  const r9 = run(acc, {}, '結合');
+  check('アカウントは 1 で、形に合わず提案の行もない前提条件と、同じ e2e の名前の 2 行を出す', code(r9.stdout, 'アカウント') === '1' && /TC-003: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout) && /テスト用アカウント clerk: e2e の名前が 2 行以上にあり/.test(r9.stdout), r9.stdout.trim());
 
   // counts.json がないときは、読むファイルがないの 2 でなく、不合格の 1 にする。
   fs.rmSync(path.join(ng, 'results/try/counts.json'));
