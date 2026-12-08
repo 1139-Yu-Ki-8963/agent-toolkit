@@ -21,6 +21,8 @@ cp -R agent-toolkit/payload/skills/.claude/rules/<規約のフォルダ> <プロ
 
 Web 開発のどの工程で何を使えるかは、[`payload/Web開発の工程とスキル.html`](payload/Web開発の工程とスキル.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/Web開発の工程とスキル.html)で見る。項目を押すと、説明、使う工程、場所か入れ方、注意が出る。配布フォルダに何が入っていて、規約が何を決めているかは、[`payload/スキルと規約の一覧.html`](payload/スキルと規約の一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html)で見る。規約を開くと、中の規則の見出しと本文が出る。
 
+大型の受託案件のウォーターフォール開発で、feature-dev を要件定義から製造まで使う形は、[`payload/feature-devで進めるウォーターフォール開発.html`](payload/feature-devで進めるウォーターフォール開発.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/feature-devで進めるウォーターフォール開発.html)で見る。工程ごとに、feature-dev の Phase、承認の場面、足すひな形と規約を並べた 1 枚の資料である。
+
 ## payload 構成
 
 フォルダに分けるのは、スキルが同じフォルダのほかのファイル(規約、デザインシステム、雛形)を使うときだけである。単体で動くスキルは `skills/` にまとめ、手直しが要るスキルは `隔離/` に置く。すべて公開している。
@@ -29,6 +31,7 @@ Web 開発のどの工程で何を使えるかは、[`payload/Web開発の工程
 payload/
 ├── Web開発の工程とスキル.html  Web 開発の 9 工程ごとの規約とスキルと未作成の物(scripts/build-skill-catalog.mjs が作る)
 ├── スキルと規約の一覧.html    配布フォルダごとの規約(規則の本文つき)とスキル(scripts/build-skill-catalog.mjs が作る)
+├── feature-devで進めるウォーターフォール開発.html  feature-dev を要件定義から製造まで使う形の 1 枚の資料(手で書いた HTML)
 ├── skills/                    単体で動くスキル 18 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
 │   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
