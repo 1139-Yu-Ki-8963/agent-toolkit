@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// make-values.js のテスト。型ごとの決まった値、観点ごとに 1 行の決まった並び、必須の項目の値がない行の空の文字列、処理が止まる値の組、0 件、1 件、1,000 件の組、入れた値の一覧、同じ入力で同じ出力、形の誤りと引数の誤りでの失敗を確かめる。
+// make-values.js のテスト。14 行の決まった値と並び、型の値がない行のふだんの値、型「そのほか」のふだんの値、止まる項目の扱い、必須の項目の空の文字列、処理が止まる値の組、0 件、1 件、1,000 件の組、入れた値の一覧と画面の名前、同じ入力で同じ出力、形の誤りと引数の誤りでの失敗を確かめる。
 // 使い方: node make-values.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -14,67 +14,71 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp'
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
 const AT = String.fromCharCode(64);
+const it = (name, type, required, stops, label) => ({ name, type, required, stops, label });
 const input = () => ({
-  items: [{ name: 'name', type: '氏名', required: true }, { name: 'mail', type: 'メール', required: true }, { name: 'note', type: '文字', required: false }, { name: 'day', type: '日付', required: true }, { name: 'price', type: '数', required: false }],
-  normal: { name: '架空 太郎', mail: 'taro' + AT + 'example.com', note: '見本', day: '2024-04-01', price: 1200 },
+  items: [it('name', '氏名', true, true, '名前'), it('note', '文字', false, false, '役職'), it('addr', '住所', false, false, '住所'), it('day', '日付', true, false, '入会日'), it('price', '数', false, false, 'ポイント'), it('mail', 'メール', true, false, 'メール'), it('id', 'そのほか', true, false, '番号')],
+  normal: { name: '架空 太郎', note: '見本', addr: '東京都', day: '2024-04-01', price: 1200, mail: 'taro' + AT + 'example.com', id: 'M-001' },
 });
 
 try {
   const out = make(input());
+  const row = n => out.sets.worst[n - 1];
   t('型は、氏名、文字、住所、日付、数、メール、そのほかの 7 つ', () => assert.deepStrictEqual(TYPES, ['氏名', '文字', '住所', '日付', '数', 'メール', 'そのほか']));
-  t('点検用のデータは、観点ごとに 1 行を、長い文字から大きな数までの決まった並びで持つ', () => {
-    assert.deepStrictEqual(out.rows.worst, ['長い文字', '短い文字', '特殊な文字', '日付と金額', '折り返す位置', '値がない', '大きな数']);
-    assert.strictEqual(out.sets.worst.length, 7);
+  t('点検用の行は、決まった 14 行を、この並びで持ち、1 行は 1 つの観点に当たる', () => assert.deepStrictEqual(out.rows.worst, ['長い文字', '長い文字', '短い文字', '特殊な文字', '特殊な文字', '特殊な文字', '特殊な文字', '日付と金額', '日付と金額', '折り返す位置', '折り返す位置', '値がない', '大きな数', '大きな数']));
+  t('長い文字の行は、氏名、文字、住所、メールの決まった値を持つ', () => {
+    assert.deepStrictEqual([row(1).name, row(1).note, row(1).addr], ['小笠原　左近衛門之丞', '一般社団法人全国中小企業情報化推進協議会東日本地域本部', '北海道虻田郡ニセコ町字ニセコ四百八十五番地二十三　ニセコヒルズレジデンス弐番館一二〇三号室']);
+    assert.strictEqual(row(1).mail, 'sakonnoemon.nojou.ogasawara.yamada.tarou.hanako' + AT + 'mail.sales.east.example.com');
+    assert.strictEqual(row(2).note, 'インターナショナルビジネスコミュニケーションコーディネーター');
   });
-  t('1 行は、その観点に当たる項目だけを型ごとの値にし、ほかの項目をふだんの 1 行の値のまま持つ', () => {
-    const long = out.sets.worst[0];
-    assert.strictEqual(long.name, '勘解由小路　左近衛門之丞輔');
-    assert.strictEqual(long.day, '2024-04-01');
-    assert.strictEqual(long.price, 1200);
-    assert.strictEqual(out.sets.worst[3].day, '令和元年12月31日');
-    assert.strictEqual(out.sets.worst[6].price, 99999999999999);
-    assert.strictEqual(out.sets.worst[6].name, '架空 太郎');
+  t('短い文字、特殊な文字、日付と金額、折り返す位置、大きな数の行は、表の値を 1 行に 1 組ずつ持つ', () => {
+    assert.deepStrictEqual([row(3).name, row(3).note], ['乙', '乙']);
+    assert.deepStrictEqual([row(4).name, row(4).note], ['\u{20BB7}田　花子', 'ＡＢＣ１２３４５']);
+    assert.deepStrictEqual([row(5).name, row(5).note], ['髙橋　一郎', 'ｶﾌﾞｼｷｶﾞｲｼｬﾔﾏﾀﾞｼｮｳｼﾞ']);
+    assert.deepStrictEqual([row(6).name, row(6).note], ['\u{1F98A}きつね', '\u{1F469}\u{1F3FD}\u200D\u{1F4BB}']);
+    assert.strictEqual(row(7).name, '山田　　太郎');
+    assert.deepStrictEqual([row(8).day, row(8).price, row(9).day, row(9).price], ['令和6年4月1日', '¥12,345,678,900', 'R6.4.1', '1億2,345万円']);
+    assert.deepStrictEqual([row(10).note, row(11).note], ['「お客さまの声」窓口担当', 'サポートセンター']);
+    assert.deepStrictEqual([row(13).price, row(14).price], [99999999999, -42500]);
   });
-  t('メールアドレスの値は、実行のときに組み立て、example.com のドメインを持つ', () => { assert.ok(out.sets.worst[0].mail.endsWith(AT + 'mail.east.tokyo.example.com')); assert.strictEqual(out.sets.worst[1].mail, 'a' + AT + 'example.com'); });
-  t('値がないの行は、必須の項目に空の文字列、必須でない項目に値なしを入れる', () => {
-    const none = out.sets.worst[5];
-    assert.deepStrictEqual([none.name, none.mail, none.day, none.note, none.price], ['', '', '', null, null]);
+  t('型の値がない項目と、型「そのほか」の項目は、どの行でもふだんの 1 行の値を持つ', () => {
+    assert.deepStrictEqual([row(2).name, row(2).day, row(3).addr, row(10).price], ['架空 太郎', '2024-04-01', '東京都', 1200]);
+    assert.ok(out.sets.worst.every(r => r.id === 'M-001'));
+    assert.ok(!out.values.some(v => v.item === '番号'));
   });
-  t('特殊な文字の値は、異体字、絵文字、半角カナ、全角の英数字を持つ', () => {
-    const s = out.sets.worst[2];
-    assert.ok(s.name.includes('\u{20BB7}') && s.name.includes('\u{1F98A}') && s.name.includes('ﾊﾅｺ'));
-    assert.ok(s.note.includes('ＡＢＣ１２３') && s.note.includes('ｶﾌﾞｼｷｶﾞｲｼｬ') && s.note.includes('\u200D'));
+  t('値がないの行は、必須の項目に空の文字列、必須でない項目に表の値を入れ、止まる項目にはふだんの値を入れる', () => assert.deepStrictEqual([row(12).name, row(12).note, row(12).addr, row(12).day, row(12).price, row(12).mail], ['架空 太郎', '', '', '', null, '']));
+  t('止まる項目を値なしにした行は、処理が止まる値の組だけに置き、止まる項目がないときは空にする', () => {
+    assert.deepStrictEqual(out.sets.stop, [Object.assign({}, input().normal, { name: null })]);
+    assert.deepStrictEqual(out.rows.stop, ['名前']);
+    assert.ok(out.sets.worst.every(r => r.name !== null));
+    const i = input(); i.items[0].stops = false;
+    const o = make(i);
+    assert.deepStrictEqual([o.sets.stop, o.sets.worst[11].name], [[], '']);
   });
-  t('処理が止まる値の組は、項目ごとに、その項目だけを値なしにした 1 行を持つ', () => {
-    assert.deepStrictEqual(out.rows.stop, ['name', 'mail', 'note', 'day', 'price']);
-    out.sets.stop.forEach((row, i) => Object.keys(row).forEach(k => assert.strictEqual(row[k] === null, k === out.rows.stop[i])));
-  });
-  t('0 件、1 件、1,000 件の組は、0 行、ふだんの 1 行、ふだんの 1 行の 1,000 回の並びを持つ', () => {
+  t('処理が止まる値の値は、値なしにした項目の名前で書く', () => assert.deepStrictEqual(out.values.filter(v => v.state === 'stop').map(v => v.label), ['名前を値なしにした行']));
+  t('0 件、1 件、1,000 件の組は、0 行、ふだんの 1 行、点検用の行を順にくり返した 1,000 行を持つ', () => {
     assert.strictEqual(out.sets.empty.length, 0);
     assert.deepStrictEqual(out.sets.one, [input().normal]);
     assert.strictEqual(out.sets.many.length, 1000);
-    assert.ok(out.sets.many.every(r => r.name === '架空 太郎'));
+    assert.deepStrictEqual([out.sets.many[0], out.sets.many[14], out.sets.many[999]], [row(1), row(1), row(1000 % 14)]);
   });
-  t('入れた値の一覧は、値ごとに観点、項目、見せる語、探す文字、状態を持ち、空の値を語で書く', () => {
-    const none = out.values.filter(v => v.viewpoint === '値がない');
-    assert.deepStrictEqual(none.map(v => v.label), ['空の文字列', '空の文字列', '値なし', '空の文字列', '値なし']);
-    assert.ok(none.every(v => v.search.length === 0 && v.state === 'worst'));
-    assert.deepStrictEqual(out.values.find(v => v.viewpoint === '大きな数').search, ['99999999999999', '99,999,999,999,999']);
-    assert.deepStrictEqual(out.values.filter(v => v.item === 'すべての行').map(v => [v.label, v.state]), [['0 件', 'empty'], ['1 件', 'one'], ['1,000 件', 'many']]);
+  t('入れた値は、画面の名前、見せる語、探す文字、状態、行の番号を持つ', () => {
+    const v = out.values.find(x => x.viewpoint === '大きな数');
+    assert.deepStrictEqual(v, { viewpoint: '大きな数', item: 'ポイント', label: '99999999999', search: ['99999999999', '99,999,999,999'], state: 'worst', row: 12 });
+    assert.deepStrictEqual(out.values.filter(x => x.viewpoint === '値がない').map(x => x.label), ['空の文字列', '空の文字列', '空の文字列', '値なし', '空の文字列']);
   });
-  t('当たる項目がない観点の行は作らない', () => { const o = make({ items: [{ name: 'day', type: '日付', required: true }], normal: { day: '2024-04-01' } }); assert.deepStrictEqual(o.rows.worst, ['日付と金額', '値がない']); });
+  t('当たる項目が 1 つもない行は作らない', () => { const o = make({ items: [it('day', '日付', true, false, '日付')], normal: { day: '2024-04-01' } }); assert.deepStrictEqual(o.rows.worst, ['日付と金額', '日付と金額', '値がない']); });
   t('同じ入力からは、いつも同じ出力を作る', () => assert.strictEqual(JSON.stringify(make(input())), JSON.stringify(make(input()))));
-  t('型が 7 つのどれでもない項目と、必須かが真偽でない項目と、ふだんの 1 行にない項目は、形の誤りとする', () => {
-    assert.throws(() => check(Object.assign(input(), { items: [{ name: 'name', type: '名前', required: true }] })), /type/);
-    assert.throws(() => check(Object.assign(input(), { items: [{ name: 'name', type: '氏名', required: 'yes' }] })), /required/);
-    assert.throws(() => check(Object.assign(input(), { items: [{ name: 'ない', type: '氏名', required: true }] })), /normal の項目でない/);
+  t('型、必須か、止まる項目か、画面の名前の形の誤りと、ふだんの 1 行にない項目は、形の誤りとする', () => {
+    assert.throws(() => check({ items: [it('name', '名前', true, false, 'a')], normal: { name: 'x' } }), /type/);
+    assert.throws(() => check({ items: [it('name', '氏名', true, 'no', 'a')], normal: { name: 'x' } }), /stops/);
+    assert.throws(() => check({ items: [it('name', '氏名', true, false, '')], normal: { name: 'x' } }), /label/);
+    assert.throws(() => check({ items: [it('ない', '氏名', true, false, 'a')], normal: { name: 'x' } }), /normal の項目でない/);
   });
   fs.writeFileSync(path.join(tmp, 'in.json'), JSON.stringify(input()));
   t('コマンドは、点検用の値の JSON を書き、行と値の数を標準出力に出す', () => {
     const r = spawnSync(process.execPath, [SCRIPT, path.join(tmp, 'in.json'), path.join(tmp, 'out.json')], { encoding: 'utf8' });
     assert.strictEqual(r.status, 0, r.stderr);
-    assert.match(r.stdout, /^書いた: .*out\.json\(点検用の行 7 行、入れた値 \d+ 件\)\n$/);
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'out.json'), 'utf8')).rows, out.rows);
+    assert.match(r.stdout, /^書いた: .*out\.json\(点検用の行 14 行、処理が止まる値の行 1 行、入れた値 \d+ 件\)\n$/);
   });
   t('引数の数の誤りは「使い方:」、読めない JSON は「失敗:」で、終了コード 2 で止まる', () => {
     const a = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });

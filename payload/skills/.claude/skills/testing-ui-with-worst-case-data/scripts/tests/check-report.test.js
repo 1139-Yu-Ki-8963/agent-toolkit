@@ -37,6 +37,7 @@ try {
     const a = filled(); a.fixes[0].where = '一覧.html の行は未確認'; a.decisions[0].recommend = 'まだ確かめていない。';
     assert.deepStrictEqual(review(draft(), a), ['直すところ 1 の直す場所が「未確認」を持つ', '決めてほしいこと 1 の勧めと理由が「確かめていない」を持つ']);
   });
+  t('実行者の文は、語「最悪」「見本」を持たない', () => { const a = filled(); a.fixes[0].actual = '最悪のデータで切れる。'; a.fixes[1].fix = '見本と同じにする。'; assert.deepStrictEqual(review(draft(), a), ['直すところ 1 の実際の表示が「最悪」を持つ(「点検用のデータ」「ふだんのデータ」と書く)', '直すところ 2 の直し方が「見本」を持つ(「点検用のデータ」「ふだんのデータ」と書く)']); });
   t('題は 40 字までで、条件の語を持たない', () => {
     const a = filled(); a.fixes[0].title = 'あ'.repeat(41); a.fixes[1].title = '狭い画面で会社名が切れ、見分けられない';
     assert.deepStrictEqual(review(draft(), a), ['直すところ 1 の題が 40 字を超える(41 字)', '直すところ 2 の題が条件の語「狭い画面」を持つ']);

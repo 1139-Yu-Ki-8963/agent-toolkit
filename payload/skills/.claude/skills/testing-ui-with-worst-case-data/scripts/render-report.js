@@ -48,7 +48,12 @@ function check(d, p) {
 }
 
 const resultText = r => (r.kind === '問題なし' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
-const valueList = (vs, layout) => (layout ? 'なし(値によらない)' : vs.length ? vs.map(v => v.label + '(' + v.item + ')').join('、') : 'なし');
+const valueList = (vs, layout) => {
+  if (layout) return 'なし(値によらない)';
+  if (!vs.length) return 'なし';
+  const own = vs.filter(v => !v.sameRow), row = vs.filter(v => v.sameRow), fmt = l => l.map(v => v.label + '(' + v.item + ')').join('、');
+  return [own.length ? fmt(own) : '', row.length ? '同じ行に入れた値: ' + fmt(row) : ''].filter(Boolean).join('。');
+};
 const refs = s => esc(s).replace(/(直すところ|決めてほしいこと) (\d+)/g, (m, a, n) => (a === '直すところ' ? '<button class="ref" data-fix="' + n + '">' + m + '</button>' : m));
 
 function render(d, p, read) {

@@ -8,6 +8,7 @@ const fs = require('fs');
 const TEXTS = { fixes: ['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
 const FREE = ['fix', 'where'];
 const UNSURE = ['確かめていない', '未確認'];
+const OLD = ['最悪', '見本'];
 const INNER = ['入れ物', '箱', '帯', '要素', 'サロゲートペア', '禁則', 'null'];
 const CONDITION_WORDS = ['ふだんの幅', '320px', '狭い画面', '広い画面', '最大の幅', '拡大', '暗い配色'];
 const NAMES = { title: '題', expected: '本来の表示', actual: '実際の表示', frameLabel: '赤い枠が囲んでいる所', fix: '直し方', where: '直す場所', candidates: '候補', recommend: '勧めと理由' };
@@ -41,6 +42,7 @@ function review(draft, report) {
         const v = x[k];
         if (typeof v !== 'string' || v.trim() === '') { problems.push(head + NAMES[k] + 'が空'); continue; }
         for (const w of UNSURE) if (v.includes(w)) problems.push(head + NAMES[k] + 'が「' + w + '」を持つ');
+        for (const w of OLD) if (v.includes(w)) problems.push(head + NAMES[k] + 'が「' + w + '」を持つ(「点検用のデータ」「ふだんのデータ」と書く)');
         if (!FREE.includes(k)) for (const w of INNER) if (v.replace(/「[^」]*」/g, '').includes(w)) problems.push(head + NAMES[k] + 'が、直し方と直す場所のほかに書かない語「' + w + '」を持つ');
         for (const m of v.matchAll(/(直すところ|決めてほしいこと) ?(\d+)/g)) if (!nos[m[1]].has(Number(m[2]))) problems.push(head + NAMES[k] + 'が、ない「' + m[1] + ' ' + m[2] + '」を指す');
       }

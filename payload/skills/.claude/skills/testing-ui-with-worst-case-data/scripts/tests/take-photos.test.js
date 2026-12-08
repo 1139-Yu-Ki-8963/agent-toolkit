@@ -30,7 +30,14 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
     const { chromium } = require(path.join(TOOLS, 'node_modules', 'playwright'));
     const browser = await chromium.launch();
     try {
-      await t('赤い枠は、3 か所までにする', async () => {
+      await t('ふだんのデータの写真は、同じ場所に何も写らないときだけ、同じ種類の要素の場所を切り出す', async () => {
+        const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
+        await page.setContent('<body style="margin:0"><p style="margin:0;height:20px">あ</p><div style="height:400px"></div><p style="margin:0">い</p></body>');
+        assert.strictEqual(await page.evaluate(P.filled, { x: 0, y: 0, width: 100, height: 20 }), true);
+        assert.strictEqual(await page.evaluate(P.filled, { x: 0, y: 100, width: 100, height: 100 }), false);
+        await page.close();
+      });
+    await t('赤い枠は、3 か所までにする', async () => {
         const page = await browser.newPage();
         await page.setContent('<body><p>a</p><p>b</p><p>c</p><p>d</p></body>');
         const f = await page.evaluate(P.frames, { locs: [[0], [1], [2], [3]], draw: true });
@@ -54,8 +61,8 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
     fs.writeFileSync(path.join(tmp, 'values.json'), '{}');
     const conf = { tools: TOOLS, outDir: tmp, values: path.join(tmp, 'values.json'), root: site, page: 'p.html', actualWidth: 800, maxWidth: 1280, height: 600 };
     fs.writeFileSync(path.join(tmp, 'm.json'), JSON.stringify(conf));
-    const fix = (no, condition, frames) => ({ no, photo: { condition, state: 'worst', frames } });
-    fs.writeFileSync(path.join(tmp, 'draft.json'), JSON.stringify({ fixes: [fix(1, 'narrow', [[0, 0]]), fix(2, 'normal', [[0, 0], [0], [0, 0], [0]])] }));
+    const fix = (no, condition, frames, sampleFrames) => ({ no, photo: { condition, state: 'worst', frames, sampleFrames } });
+    fs.writeFileSync(path.join(tmp, 'draft.json'), JSON.stringify({ fixes: [fix(1, 'narrow', [[0, 0]], []), fix(2, 'normal', [[0, 0], [0], [0, 0], [0]], [[0, 0]])] }));
     const r = spawnSync(process.execPath, [SCRIPT, 'm.json'], { cwd: tmp, encoding: 'utf8' });
     await t('まとめの 1 組と、直すところごとに、ふだんのデータと点検用のデータの切り出しと全体を撮り、photos.json に書く', () => {
       assert.strictEqual(r.status, 0, r.stderr);
@@ -66,10 +73,25 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       for (const no of ['1', '2']) for (const side of ['sample', 'worst']) for (const k of ['full', 'crop']) assert.ok(fs.statSync(p.fixes[no][side][k]).size > 0);
       assert.strictEqual(fs.readdirSync(path.join(tmp, 'photos')).length, 10);
     });
+    await t('ふだんのデータの写真は、点検用のデータで崩れた要素と同じ名前の要素の場所を切り出す', () => {
+      const p = JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8'));
+      assert.strictEqual(pngWidth(p.fixes[2].sample.crop), 480);
+      assert.ok(fs.statSync(p.fixes[2].sample.crop).size > 0);
+    });
     await t('画面の幅は、測った条件のまま変えずに撮る', () => {
       const p = JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8'));
       assert.strictEqual(pngWidth(p.fixes[1].worst.full), 320);
       assert.strictEqual(pngWidth(p.fixes[2].worst.full), 800);
+    });
+    await t('photosWith は、渡した条件の写真だけを撮り、--merge は、設定ごとの写真の一覧を photos.json にまとめる', async () => {
+      const calls = [];
+      const out = await P.photosWith(conf, { fixes: [fix(1, 'narrow', [], []), fix(2, 'zoom', [], [])] }, async (cond, state, fn) => { calls.push(cond); return fn({ evaluate: async () => ({ rects: [], width: 320, height: 300 }), screenshot: async () => {} }); }, ['zoom']);
+      assert.deepStrictEqual([Object.keys(out.overview), Object.keys(out.fixes), [...new Set(calls)]], [[], ['2'], ['zoom']]);
+      fs.writeFileSync(path.join(tmp, 'photos-web.json'), JSON.stringify({ overview: { sample: 'a', worst: 'b' }, fixes: { 1: { x: 1 } } }));
+      fs.writeFileSync(path.join(tmp, 'photos-zoom.json'), JSON.stringify({ overview: {}, fixes: { 2: { x: 2 } } }));
+      const r2 = spawnSync(process.execPath, [SCRIPT, '--merge', 'm.json'], { cwd: tmp, encoding: 'utf8' });
+      assert.strictEqual(r2.status, 0, r2.stderr);
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8')), { overview: { sample: 'a', worst: 'b' }, fixes: { 1: { x: 1 }, 2: { x: 2 } } });
     });
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   process.exit(failed ? 1 : 0);

@@ -80,6 +80,11 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       for (const id of ['vp2', 'vp6', 'vp7', 'conds']) assert.ok(!section(html, id).includes('<img'), id);
       assert.ok(html.includes('data-full="' + IMG + '"'));
     });
+    await t('入れた値が付かない直すところで、同じ行に入れた値を「同じ行に入れた値:」として出す', () => {
+      const a = report(); a.fixes[0].values = [{ item: '名前', label: '乙', sameRow: true }]; fs.writeFileSync(path.join(tmp, 's.json'), JSON.stringify(a));
+      assert.strictEqual(run(['s.json', 'p.json', 's.html']).status, 0);
+      assert.ok(fs.readFileSync(path.join(tmp, 's.html'), 'utf8').includes('<dt>入れた値(項目)</dt><dd>同じ行に入れた値: 乙(名前)</dd>'));
+    });
     await t('条件ごとの数の画面は、6 つの条件の言葉と直すところの数を持つ', () => order(section(html, 'conds'), M.CONDITIONS.map(c => c.label)));
     await t('決めた色を使う', () => {
       for (const c of ['#F3F5F8', '#1B1F24', '#DDE1E7', '#1F2A37', '#D5DAE1', '#E8F0FA', '#173B6C', '#1F4E8C', '#A3260F', '#17573A', '#1D4E9E', '#5A6472', '#FBE1DC', '#8C1D0A', '#FDF1E3', '#8A4B08', '#EEF0F3', '#3A424E', '#F0F2F5', '#EEF6F1']) assert.ok(html.includes(c), c);
