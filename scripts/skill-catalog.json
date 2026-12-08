@@ -2,15 +2,15 @@
   "phases": ["要件定義", "基本設計", "詳細設計", "製造", "単体テスト", "結合テスト", "総合テスト", "受け入れテスト", "運用・保守"],
   "web": {
     "concept": [
-      { "h": "feature-dev が本来受け持つ範囲", "p": ["機能を 1 つ足すときの 7 つの Phase で進める。要望の把握、既存のコードの調査、不明点の質問、設計案の比較と選択、実装、レビュー、まとめ。", "決めた内容は会話の中にしか残らない。要件定義書と設計書、承認の記録、要件から設計、実装、テストへのつながりは残らない。テストは実装のついでに書くだけで、結合テストより後の工程は扱わない。"] },
+      { "h": "feature-dev が本来受け持つ範囲", "p": ["機能を 1 つ足すときの 7 つの Phase で進める。要望の把握、既存のコードの調査、不明点の質問、設計案の比較と選択、実装、レビュー、まとめ。", "決めた内容は会話の中にしか残らない。要件定義書と設計書、承認の記録、要件から設計、実装、テストへのつながりは残らない。テストは実装のついでに書くだけで、テストケースの作成と網羅の確認はしない。結合テスト以降の工程は扱わない。"] },
       { "h": "ユーザーが使いたいこと", "p": ["大型の受託案件のウォーターフォール開発で、feature-dev の「何を作るかを決めていく流れ」を、要件定義から製造までそのまま使う。", "ユーザーがするのは、/feature-dev の起動と、承認か差し戻しの返事だけ。"] },
-      { "h": "足すもの(feature-dev 本体は変えない)", "p": ["要件定義書、基本設計書、詳細設計書のひな形。", "CLAUDE.md から読み込む規約: 設計書の書き方、Phase ごとの設計書と承認、製造の決まり、調査とレビューのエージェントを省かないこと、差し戻しの戻り先。", "Phase 7 の後に呼ぶ、既存のテストのスキル(テストケースの作成、E2E)。"] },
+      { "h": "足すもの(feature-dev 本体は変えない)", "p": ["要件定義書、基本設計書、詳細設計書のひな形。", "CLAUDE.md から読み込む規約: 設計書の書き方(章を変えない、ID の振り方、承認欄の書き方)、Phase ごとの設計書と承認、製造の決まり(詳細設計書の承認前にコードを書き換えない、設計書にないものは作らない、テスト観点ごとに単体テストを書く)、調査とレビューのエージェントを省かないこと、差し戻しの戻り先。", "Phase 7 の後に呼ぶ、既存のテストのスキル(テストケースの作成、E2E)。"] },
       { "h": "目指す姿", "p": ["feature-dev の手順に沿って進めるだけで、3 つの設計書がひな形どおりに承認済みで残り、実装は承認済みの詳細設計書どおりにだけ行われる。", "要件、設計、実装、テストが ID でつながって追える。承認されなかったら、適切な Phase に戻ってやり直す。製造の後は、既存のテストのスキルで結合テストと総合テストへ進む。"] }
     ],
     "axis": [
       { "phases": [0], "label": "Phase 1〜3", "does": "要望を把握し、既存のコードを調べ、不明点を質問する", "add": [{ "k": "ひな形", "t": "要件定義書" }, { "k": "規約", "r": "要件定義書の書き方" }, { "k": "規約", "r": "feature-dev の運用の規約" }, { "k": "承認", "t": "Phase 3 で要件定義書を作り、承認を得る" }] },
       { "phases": [1, 2], "label": "Phase 4", "does": "設計案を比べて、ユーザーに選んでもらう", "add": [{ "k": "ひな形", "t": "基本設計書、詳細設計書" }, { "k": "規約", "r": "基本設計書の書き方" }, { "k": "規約", "r": "詳細設計書の書き方" }, { "k": "規約", "r": "feature-dev の運用の規約" }, { "k": "承認", "t": "基本設計書と詳細設計書を作り、それぞれ承認を得る" }] },
-      { "phases": [3], "label": "Phase 5〜7", "does": "実装し、単体テストを書き、レビューして、まとめる", "add": [{ "k": "規約", "r": "製造の規約" }, { "k": "規約", "r": "feature-dev の運用の規約" }, { "k": "承認", "t": "詳細設計書の承認が済んでから、コードを書き換える" }] },
+      { "phases": [3], "label": "Phase 5〜7", "does": "Phase 5〜6 で実装、単体テスト、レビューをし、Phase 7 でまとめる", "add": [{ "k": "規約", "r": "製造の規約" }, { "k": "規約", "r": "feature-dev の運用の規約" }, { "k": "承認", "t": "なし。Phase 4 で承認された詳細設計書を入力にする" }] },
       { "phases": [4, 5, 6, 7, 8], "out": true, "label": "feature-dev の外", "does": "Phase 7 の後に、既存のテストのスキルへ進む", "add": [{ "k": "スキル", "r": "designing-black-box-test-cases" }, { "k": "スキル", "r": "designing-experience-based-test-cases" }, { "k": "スキル", "r": "setting-up-e2e-testing" }, { "k": "スキル", "r": "automating-e2e-test-execution" }] }
     ],
     "cats": ["仕様", "UI", "API", "データ", "コード", "テスト", "セキュリティ", "環境", "運用"],
@@ -41,7 +41,7 @@
       "claude-security": { "src": "公式", "kind": "スキル", "ja": "コードの脆弱性を探して直す", "desc": "複数のエージェントで、コードの脆弱性の探索、検証、パッチの作成をする。脅威モデルも作る。", "note": "コードを読んで探す。動いているシステムへの診断はしない。基本設計では、脅威モデルを作るのに使う", "cat": "セキュリティ", "view": ["レビュー", "直す"] },
       "playwright": { "src": "補助", "kind": "スキル", "ja": "ブラウザを操作する道具", "desc": "ブラウザの操作と E2E テストのための MCP サーバー。", "note": "テストケースは作らない。流す手順は automating-e2e-test-execution が持つ", "cat": "テスト", "view": ["流す"] },
       "consult-repo-rules": { "src": "自作", "kind": "スキル", "ja": "既存コードを規約にし、レビューとテストの仕組みを置く", "note": "既存のコードがあるリポジトリで使う。新しく作るリポジトリのコーディング規約は、まだない", "cat": "コード", "view": ["書き方", "作る"] },
-      "feature-dev": { "src": "公式", "kind": "スキル", "ja": "機能の依頼から、設計の案、実装、レビューまで進める", "desc": "コードを調べ、設計の案を出し、承認のあと実装し、3 人でレビューする 7 段階の流れ", "note": "本体は、設計書と承認の記録を残さない。足す規約とひな形で、要件定義から製造までを受け持つ(右の縦軸)。この工程では、Phase 5〜7(実装、レビュー、まとめ)に使う", "cat": "コード", "view": ["実装", "レビュー"] },
+      "feature-dev": { "src": "公式", "kind": "スキル", "ja": "機能の依頼から、設計の案、実装、レビューまで進める", "desc": "コードを調べ、設計の案を出し、承認のあと実装し、3 人でレビューする 7 段階の流れ", "note": "本体は、設計書と承認の記録を残さない。足す規約とひな形と合わせて、要件定義は Phase 1〜3、基本設計と詳細設計は Phase 4、製造は Phase 5〜7 で使う(feature-dev の縦軸)", "cat": "コード", "view": ["作る", "実装", "レビュー"] },
       "/code-review": { "src": "本体", "kind": "スキル", "ja": "差分のバグと規約違反を見る", "desc": "Claude Code に最初から入っている。", "note": "設計書との一致は見ない", "cat": "コード", "view": ["レビュー"] },
       "/simplify": { "src": "本体", "kind": "スキル", "ja": "変えたコードを整理する", "desc": "Claude Code に最初から入っている。変えたコードの重複、複雑さ、効率を見て、直す。", "note": "バグは探さない", "cat": "コード", "view": ["レビュー", "直す"] },
       "pr-review-toolkit": { "src": "補助", "kind": "スキル", "ja": "テストの穴と握りつぶしを見る", "desc": "コメント、テストの網羅、握りつぶした失敗、型の設計、コードの品質、整理の 6 つを、別々のエージェントでレビューする。", "note": "品質は上がるが、設計書とは結び付かない", "cat": "コード", "view": ["レビュー"] },
@@ -57,9 +57,9 @@
     },
     "band": ["behavior-rule", "text-writing-rule", "thinking-rule", "commit-and-pr-writing-rule", "commit-commands", "checking-markdown-document-with-rules", "fixing-markdown-document", "reporting-textlint-findings", "managing-textlint-banned-words", "consult-lint-setup", "converting-mermaid-md-to-html"],
     "rows": [
-      ["要件定義書の書き方", "feature-dev の運用の規約"],
-      ["基本設計書の書き方", "checking-design-document-for-ai-input", "ui-design-rule", "generating-design-md-from-rules", "claude-security", "feature-dev の運用の規約"],
-      ["詳細設計書の書き方", "checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design", "ui-design-rule", "feature-dev の運用の規約"],
+      ["feature-dev", "要件定義書の書き方", "feature-dev の運用の規約"],
+      ["feature-dev", "基本設計書の書き方", "checking-design-document-for-ai-input", "ui-design-rule", "generating-design-md-from-rules", "claude-security", "feature-dev の運用の規約"],
+      ["feature-dev", "詳細設計書の書き方", "checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design", "ui-design-rule", "feature-dev の運用の規約"],
       ["ui-design-rule", "generating-design-md-from-rules", "checking-ui-against-design-md", "fixing-ui-against-design-md", "frontend-design", "claude-security", "commit-and-pr-writing-rule", "consult-repo-rules", "feature-dev", "/code-review", "/simplify", "pr-review-toolkit", "commit-commands", "security-guidance", "/security-review", "feature-dev の運用の規約", "製造の規約"],
       ["testing-ui-with-worst-case-data", "pr-review-toolkit", "designing-black-box-test-cases", "designing-experience-based-test-cases"],
       ["designing-black-box-test-cases", "designing-experience-based-test-cases"],
