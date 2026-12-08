@@ -134,6 +134,14 @@ try {
   r = run(setup({ '仕分け-結合.md': bug.replace('アプリの不具合 | 取り消した', 'コードの誤り | 取り消した').replace('| なし | 不要 |', '| tests/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('最後の行がコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
+  // 候補 A の同じ回の行(例 3: 注文の店員か店長): 原因が「役割 <役割>: 」で続く行のすべてがアプリの不具合か保留なら数えず、1 つがコードの誤りなら数える。
+  const roles = (b) => `${SORT_HEAD}| TC-002 | results/all-2 | コードの誤り | 前の回の原因 | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-2 | アプリの不具合 | 役割 店員: 一覧に残る | なし | 不要 |\n| TC-002 | results/all-2 | ${b} | 役割 店長: 返金の欄が出ない | なし | 不要 |\n`;
+  r = run(setup({ '仕分け-結合.md': roles('保留(テストケースの修正の提案)') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  j = last(r);
+  check('同じ回の行のすべてがアプリの不具合か保留の ID は、落ちても数えない', r.status === 0 && j && j.outputs[0].failedIds.length === 0, r.stdout);
+  r = run(setup({ '仕分け-結合.md': roles('コードの誤り').replace('| 役割 店長: 返金の欄が出ない | なし | 不要 |', '| 役割 店長: 返金の欄が出ない | tests/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  j = last(r);
+  check('同じ回の行の 1 つがコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
 
   // 例 2(図書の貸し出しと返却): 前の流しで落ちたテストが、すべて保留に分かれた output は、流さずに合格にする。
   const held = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [{ kind: 'test', selected: true, file: F2, status: 'failed' }, { kind: 'test', selected: true, file: F1, status: 'passed' }] } });

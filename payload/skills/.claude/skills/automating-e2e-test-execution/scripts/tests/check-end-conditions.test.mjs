@@ -105,7 +105,7 @@ try {
   // 指摘あり(例 1): 最後の行がコードの誤りのまま落ちている。保留の行の直したかが「はい」。
   w(bug, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'コードの誤り', 'ボタンの名前の誤り', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'tests/結合-TC-001.e2e.ts:5', 'tests/結合-TC-001.e2e.ts', 'はい'], ['TC-002', 'results/all-2', '保留(テストケースの修正の提案)', 'a', PASS4, '0/2', 'b.md:1', 'なし', 'はい']));
   const r7 = run(bug, '結合');
-  check('最後の行がコードの誤りのまま落ちていると、仕分けと report は 1', code(r7.stdout, '仕分け') === '1' && code(r7.stdout, 'all-1 の report') === '1' && code(r7.stdout, 'all-1 の rows') === '1' && /TC-001: 最後の行の分類が「コードの誤り」のまま、results\/all-1\/report\.json で落ちている/.test(r7.stdout), r7.stdout.trim());
+  check('最後の行がコードの誤りのまま落ちていると、仕分けと report は 1', code(r7.stdout, '仕分け') === '1' && code(r7.stdout, 'all-1 の report') === '1' && code(r7.stdout, 'all-1 の rows') === '1' && /TC-001: 同じ回の行の分類が「コードの誤り」のまま、results\/all-1\/report\.json で落ちている/.test(r7.stdout), r7.stdout.trim());
   check('保留の行の直したかが「はい」なら出す', /TC-002: 分類が「保留\(テストケースの修正の提案\)」で、直したかが「はい」/.test(r7.stdout), r7.stdout.trim());
 
   // 指摘あり(例 1): アプリの不具合の行で、4 点の点検が外れているか、判定のはいが多数でない。
@@ -178,6 +178,39 @@ try {
   fs.rmSync(path.join(ok, '突き合わせ-結合.md'));
   const r11 = run(ok, '結合');
   check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /突き合わせ-結合\.md/.test(r11.stdout.split('\n')[0]), r11.stdout.trim());
+  // 「A か B」の行(例 1: 注文の店員か店長): 1 つのファイルの役割ごとのテストがすべて合格なら rows は 0。例 2(図書の司書か館長): 館長だけが落ち、仕分けがない行は、落ちた役割の題名を出す。
+  const roles = path.join(tmp, 'roles');
+  makeOk(roles);
+  const rolesReport = (statuses) => JSON.stringify({ run: { status: statuses.every((x) => x === 'passed') ? 'passed' : 'failed', startedAt: '2026-12-05T00:00:00Z', summary: {}, errors: [], results: [
+    { kind: 'test', selected: true, file: 'tests/結合-TC-001.e2e.ts', titlePath: ['結合-TC-001'], status: 'passed' },
+    ...statuses.map((st, k) => ({ kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: [`結合-TC-002 合計(${['司書', '館長'][k]})`], status: st })),
+  ] } });
+  w(roles, 'results/all-1/report.json', rolesReport(['passed', 'passed']));
+  const r20 = run(roles, '結合');
+  check('役割ごとの 2 件のテストがすべて合格なら、all-1 の rows は 0', code(r20.stdout, 'all-1 の rows') === '0', r20.stdout.trim());
+  w(roles, 'results/all-1/report.json', rolesReport(['passed', 'failed']));
+  const r21 = run(roles, '結合');
+  check('役割ごとのテストの 1 つが落ち、仕分けのない行は、all-1 の rows を 1 にし、落ちた役割の題名を出す', code(r21.stdout, 'all-1 の rows') === '1' && /TC-002: failed\(結合-TC-002 合計\(館長\)\)/.test(r21.stdout), r21.stdout.trim());
+
+  // 候補 A の同じ回の行(例 3: 注文の店員か店長): 原因が「役割 <役割>: 」で続く同じ ID の行のすべてがアプリの不具合か保留なら、落ちても rows を止めない。
+  // 例 4(図書の司書か館長): 同じ回の行の 1 つがコードの誤りのまま残れば、rows と仕分けを止める。前の回の行(役割のない行)は同じ回に入れない。
+  const round = path.join(tmp, 'round');
+  makeOk(round);
+  const P4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
+  const failTwo = JSON.stringify({ run: { status: 'failed', startedAt: '2026-12-05T00:00:00Z', summary: {}, errors: [], results: [
+    { kind: 'test', selected: true, file: 'tests/結合-TC-001.e2e.ts', titlePath: ['結合-TC-001'], status: 'passed' },
+    { kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: ['結合-TC-002 合計(店員)'], status: 'failed' },
+    { kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: ['結合-TC-002 合計(店長)'], status: 'failed' },
+  ] } });
+  w(round, 'results/all-1/report.json', failTwo);
+  const sortWith = (a, b) => sortMd(['TC-002', 'results/all-1', 'コードの誤り', '前の回の原因', P4, 'なし', 'なし', 'tests/結合-TC-002.e2e.ts', 'はい'], ['TC-002', 'results/all-1', a, '役割 店員: 合計が違う', P4, '2/2', 'src/total.ts:3', 'なし', '不要'], ['TC-002', 'results/all-1', b, '役割 店長: 合計が違う', P4, '2/2', 'src/total.ts:3', 'なし', '不要']);
+  w(round, '仕分け-結合.md', sortWith('アプリの不具合', 'アプリの不具合'));
+  const r30 = run(round, '結合');
+  check('同じ回の行のすべてがアプリの不具合なら、役割ごとのテストが落ちても all-1 の rows は 0 で、前の回のコードの誤りの行を見ない', code(r30.stdout, 'all-1 の rows') === '0' && !/TC-002: 同じ回の行の分類が/.test(r30.stdout), r30.stdout.trim());
+  w(round, '仕分け-結合.md', sortWith('アプリの不具合', 'コードの誤り'));
+  const r31 = run(round, '結合');
+  check('同じ回の行の 1 つがコードの誤りのまま残れば、all-1 の rows と仕分けは 1', code(r31.stdout, 'all-1 の rows') === '1' && code(r31.stdout, '仕分け') === '1' && /TC-002: 同じ回の行の分類が「コードの誤り」のまま/.test(r31.stdout), r31.stdout.trim());
+
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

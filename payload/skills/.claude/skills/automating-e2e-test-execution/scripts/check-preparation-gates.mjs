@@ -279,24 +279,19 @@ function urlMatches(pattern, url) {
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
 }
 
-// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。
-// 括弧の中が / か origin 付きの URL ならその URL、仮-番号か括弧がないときは、手引きの表を列「画面」の名前で引く。括弧の中の読点のあとの語は読まない。
-// 戻り値: { urls: ID から URL の配列への Map, errors: URL を決められない ID の違反の行の配列 }。
+// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
+// 括弧の中が / か origin 付きの URL ならその URL とする。括弧の中が仮-番号の画面と、括弧のない画面は、テストケースが URL を決めていないので、
+// 手引きの表から URL を引かず(screens は読まない)、どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、関門 6 の undecided が確かめる)。
+// 戻り値: { urls: ID から URL の配列への Map, errors: 空の配列(URL を決めていない ID は、違反の行にせず、どの URL も許さない) }。
 function startUrls(cases, screens) {
   const urls = new Map();
   const errors = [];
   const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
   for (const { id, pre } of cases) {
-    const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim();
-    if (!v || v.startsWith('なし')) { urls.set(id, []); continue; }
+    const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
     const m = v.match(/^(.*?)[((]([^))]*)[))]$/);
-    const name = (m ? m[1] : v).trim();
     const inner = m ? m[2].split('、')[0].trim() : '';
-    if (isUrl(inner)) { urls.set(id, [inner]); continue; }
-    const u = (screens.find((r) => r.name === name)?.url ?? '').replace(/`/g, '').trim();
-    if (isUrl(u)) { urls.set(id, [u]); continue; }
-    urls.set(id, []);
-    errors.push(`${id}: 画面: ${v} の URL を決められない(手引きの表「画面の一覧とたどり方」に、列「画面」が「${name}」で、列「URL」が / で始まる行がない)`);
+    urls.set(id, isUrl(inner) ? [inner] : []);
   }
   return { urls, errors };
 }
@@ -347,6 +342,38 @@ function checkOpenUrls({ stage, cases, screens, files, loginUrl, roots = URL_ROO
   return out;
 }
 // ── URL を開く呼び出しの確かめ、ここまで ──
+
+// ── 値と画面の URL を決めていない行の確かめ。setting-up-e2e-testing の check-e2e-setup.mjs と automating-e2e-test-execution の check-preparation-gates.mjs に、ここから undecidedRows までを同じ形で写す。──
+// 引数: a は写しの最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
+// 値を決めていない行: 列「準備」「手順」「期待結果」と、前提条件の「画面:」のほかに仮-番号を持つ行。画面の URL を決めていない行: 前提条件の「画面:」が
+// 「なし」で始まらず、括弧の頭が / か origin 付きの URL でない行(仮-番号の画面と、括弧のない画面)。どちらも種類に「値を決めていない」を持ち、
+// 値を決めていない行(種類に「値を決めていない」を持ち、画面の URL を決めていない行でない行を含む)は根拠が「テストケースが値を決めていない」で、
+// 画面の URL を決めていない行は根拠が「テストケースが画面の URL を決めていない」で始まる、同じ ID の提案の行を持つ。
+// 戻り値: 違反の行の配列。
+function undecidedRows(a, b, p) {
+  const at = (t, n) => (t ? t.cols.indexOf(n) : -1);
+  const [ic, pc, kc, bid, pid, pr] = [at(a, 'ID'), at(a, '前提条件'), at(b, '種類'), at(b, 'ID'), at(p, 'ID'), at(p, '根拠')];
+  const cells = ['準備', '手順', '期待結果'].map((n) => [n, at(a, n)]);
+  const has = (id, word) => pid >= 0 && pr >= 0 && p.rows.some((x) => x[pid] === id && (x[pr] ?? '').startsWith(word));
+  const out = [];
+  for (const r of a.rows) {
+    const row = b.rows.find((x) => x[bid] === r[ic]);
+    if (!row) continue;
+    const pre = r[pc] ?? '';
+    const screen = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
+    const inner = screen.match(/[((]([^))]*)[))]$/)?.[1]?.split('、')[0]?.trim() ?? '';
+    const onScreen = screen !== '' && !screen.startsWith('なし') && !/^(https?:\/\/|\/)/.test(inner);
+    const temp = cells.filter(([, c]) => /仮-\d+/.test(r[c] ?? '')).map(([n]) => n);
+    if (/仮-\d+/.test(pre.replace(/画面: [^。]+。/, ''))) temp.push('前提条件');
+    const kind = (row[kc] ?? '').split('、').includes('値を決めていない');
+    const where = [...temp, ...(onScreen ? ['前提条件の「画面:」'] : [])];
+    if (where.length > 0 && !kind) out.push(`${r[ic]}: 列「${where.join('」「')}」に、テストケースが決めていない値か画面の URL があり、種類が「値を決めていない」を持たない`);
+    if ((temp.length > 0 || (kind && !onScreen)) && !has(r[ic], 'テストケースが値を決めていない')) out.push(`${r[ic]}: テストケースが値を決めていない行で、表「テストケースの修正の提案」に、根拠が「テストケースが値を決めていない」で始まるこの ID の行がない`);
+    if (onScreen && !has(r[ic], 'テストケースが画面の URL を決めていない')) out.push(`${r[ic]}: 前提条件の「画面:」の URL をテストケースが決めていない行で、表「テストケースの修正の提案」に、根拠が「テストケースが画面の URL を決めていない」で始まるこの ID の行がない`);
+  }
+  return out;
+}
+// ── 値と画面の URL を決めていない行の確かめ、ここまで ──
 
 // report.json の選んだテストのすべてが合格し、時々落ちたテストも、止まったテストもない。
 function checkReport(file) {
@@ -444,19 +471,23 @@ const GATES = [
       else if (k in b && k in a && b[k] !== a[k]) fail(`${COUNTS}: ${k}: 前 ${b[k]}、後 ${a[k]}`);
     }
   }],
-  // 関門 6: 突き合わせのすべての行が種類と扱いを持ち、すべての仮に決めた点が埋めた値を持ち、表「テストケースの修正の提案」が決まった列を持つ。
+  // 関門 6: 突き合わせのすべての行が種類と扱いを持ち、表「テストケースの修正の提案」が決まった列を持つ。テストケースが決めていない値をアプリから埋めた種類「埋める」は違反。
   // このスキルは、人が setting-up-e2e-testing のあとに列「承認」を書いてから流すので、確かめ proposals(承認が空か前の写しと同じ)は流さず、
   // 承認が空か「する」か「しない」であることを確かめる。
+  // setting-up-e2e-testing の確かめ undecided と同じ確かめ(undecidedRows)も流す。
   ['突き合わせ', () => {
     checkTable(table(MATCH, '-'), MATCH, ['ID', table(MD, '-'), 'ID'], {
-      種類: '^(一致|埋める|できない|不一致)(、(埋める|できない|不一致))*$',
+      種類: '^(一致|値を決めていない|できない|不一致)(、(値を決めていない|できない|不一致))*$',
       扱い: '^期待結果のまま書く$',
       アプリの実際: '.',
       不具合の候補: '^(はい|いいえ)$',
       根拠: '.',
     });
-    checkTable(table(MATCH, '仮に決めた点ごとの扱い'), `${MATCH} の仮に決めた点ごとの扱い`, ['番号', table(MD, '仮に決めた点'), '番号'], { 埋めた値: '.', 確かめた場所: '.' });
     checkTable(table(MATCH, PROPOSAL), `${MATCH} の${PROPOSAL}`, null, { ID: '.', 元の文: '.', 直す案: '.', 根拠: '.', 承認: '^(する|しない)?$' }, true);
+    const a = table(MD, '-');
+    const b = table(MATCH, '-');
+    if ([['ID', a], ['前提条件', a], ['準備', a], ['手順', a], ['期待結果', a], ['種類', b], ['ID', b]].some(([n, t]) => col(t, n) < 0)) return;
+    undecidedRows(a, b, table(MATCH, PROPOSAL)).forEach((m) => fail(`${MATCH}: ${m}`));
   }],
   // 関門 7: つながる前の行が「なし」の行はつながりが「なし」で、ほかの行は「合う」か「合わない」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
@@ -479,8 +510,9 @@ const GATES = [
     checkTable(b, MATCH, null, { つながり: '^(合う|なし|合わない)$' });
   }],
   // 関門 8: setting-up-e2e-testing の確かめ accounts、needs、verified と同じ確かめ。
-  // accounts: 写しの ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で列「使う ID」にその ID を持つ行が 1 行だけあり、
-  // e2e の名前と、呼び名と所属の組は、行ごとに違う。
+  // accounts: 写しの ID ごと、前提条件の「だれ:」の呼び名ごとに、手引きの表「テスト用アカウント」で列「使う ID」にその ID を持つ行が 1 行だけあるか、
+  // 「A か B」の呼び名の役割ごとに 1 行ずつある(2 行以上のときは、列「役割」を表の上からの順に「か」でつないだ字が呼び名と同じ)。「A か B」で役割の 1 つだけの行は違反。
+  // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。
   // needs: 手引きの表「テスト用アカウント」と表「要るデータ」が、写しの前提条件(形に合う行)から作った呼び名ごとの ID と「データ:」の文ごとの ID と同じ。
   // 前提条件が形に合わない行は、突き合わせの表「テストケースの修正の提案」に同じ ID の行を持ち、形に合う行は 1 行以上ある。
   // verified: 列「確かめ」がすべて「通った」で、行ごとに根拠のテスト(題名「<e2e の名前> でログインする」のテストか、群「[準備] <工程>-<ID>」)が合格している。
@@ -492,15 +524,18 @@ const GATES = [
     const pid = p ? p.cols.indexOf('ID') : -1;
     for (const id of loose) if (!(pid >= 0 && p.rows.some((x) => x[pid] === id))) fail(`${id}: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「${PROPOSAL}」にこの ID の行がない`);
     const acc = table(GUIDE, 'テスト用アカウント');
-    const [nc, ic, ec, gc] = ['テストケースでの呼び名', '使う ID', 'e2e の名前', '所属'].map((n) => col(acc, n));
-    if (nc >= 0 && ic >= 0 && ec >= 0 && gc >= 0) {
+    const [nc, ic, ec, rc, gc] = ['テストケースでの呼び名', '使う ID', 'e2e の名前', '役割', '所属'].map((n) => col(acc, n));
+    if (nc >= 0 && ic >= 0 && ec >= 0 && rc >= 0 && gc >= 0) {
       for (const [name, ids] of who) {
         for (const id of ids) {
-          const n = acc.rows.filter((r) => r[nc] === name && splitIds(r[ic]).includes(id)).length;
-          if (n !== 1) fail(`${id}: 呼び名「${name}」で、列「使う ID」にこの ID を持つ行が ${n} 行ある(1 行のはず)`);
+          const rows = acc.rows.filter((r) => r[nc] === name && splitIds(r[ic]).includes(id));
+          const roles = rows.map((r) => r[rc]);
+          if (rows.length === 0) fail(`${id}: 呼び名「${name}」で、列「使う ID」にこの ID を持つ行が 0 行ある(1 行か、「A か B」の呼び名の役割ごとに 1 行のはず)`);
+          else if (rows.length === 1 && roles[0] !== name && name.split('か').includes(roles[0])) fail(`${id}: 呼び名「${name}」で、列「役割」が「${roles[0]}」の 1 行だけがある(「A か B」の呼び名は、役割を 1 つに選ばず、役割ごとに 1 行を持つ)`);
+          else if (rows.length > 1 && (roles.join('か') !== name || new Set(roles).size !== roles.length)) fail(`${id}: 呼び名「${name}」で、列「使う ID」にこの ID を持つ行が ${rows.length} 行あり、列「役割」を「か」でつなぐと「${roles.join('か')}」で、呼び名と違う(1 行か、「A か B」の呼び名の役割ごとに 1 行のはず)`);
         }
       }
-      for (const [label, key] of [['e2e の名前', (r) => r[ec]], ['呼び名と所属の組', (r) => `${r[nc]}、${r[gc]}`]]) {
+      for (const [label, key] of [['e2e の名前', (r) => r[ec]], ['呼び名と役割と所属の組', (r) => `${r[nc]}、${r[rc]}、${r[gc]}`]]) {
         const seen = new Set();
         for (const r of acc.rows) { if (seen.has(key(r))) fail(`${label}「${key(r)}」の行が 2 行以上ある`); seen.add(key(r)); }
       }

@@ -89,13 +89,21 @@ function report(file, rep, except = new Set()) {
   if ((rep.errors ?? []).length > 0) v.push(`${file}: run.errors が ${rep.errors.length} 件`);
   return v;
 }
-// 仕分けの表の、ID ごとの最後の行の分類が、アプリの不具合か保留(…)の ID を集める。
+// 仕分けの表の、ID ごとの同じ回の行(最後の行と、最後の行の原因が「役割 <役割>: 」で始まるときは、その直前に続く、原因が「役割 」で始まる違う役割の同じ ID の行)の
+// 分類のすべてが、アプリの不具合か保留(…)の ID を集める。
 const sort = firstTable(`仕分け-${stage}.md`);
 const sid = sort.cols.indexOf('ID');
 const scl = sort.cols.indexOf('分類');
+const swhy = sort.cols.indexOf('原因');
 if (sid < 0 || scl < 0) stop(`仕分け-${stage}.md の最初の表に、列「ID」か「分類」がない`);
-const lastClass = new Map(sort.rows.map((r) => [r[sid], r[scl]]));
-const except = new Set([...lastClass].filter(([, c]) => /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/.test(c)).map(([id]) => id));
+const roleOf = (r) => (swhy < 0 ? undefined : String(r[swhy] ?? '').match(/^役割 ([^:]+):/)?.[1]);
+const roundOf = (id) => {
+  const last = sort.rows.map((r, k) => (r[sid] === id ? k : -1)).filter((k) => k >= 0).pop();
+  const group = [sort.rows[last]];
+  if (roleOf(sort.rows[last])) for (let k = last - 1; k >= 0 && sort.rows[k][sid] === id && roleOf(sort.rows[k]) && !group.some((g) => roleOf(g) === roleOf(sort.rows[k])); k--) group.unshift(sort.rows[k]);
+  return group.map((r) => r[scl]);
+};
+const except = new Set([...new Set(sort.rows.map((r) => r[sid]))].filter((id) => roundOf(id).every((c) => /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/.test(c))));
 
 let prepResult = null;
 if (prep) {

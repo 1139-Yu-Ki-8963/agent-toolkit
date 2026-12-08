@@ -30,7 +30,7 @@ const rows = [
 const IDS = rows.map((r) => r.split('|')[1].trim());
 const md = (name = RESULT) => `# 結合のテストケース\n\n- テストベース: 設計書.md\n- テスト環境:\n\n${head(name)}\n${rows.join('\n')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n`;
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
-const matchMd = `# 結合の突き合わせ\n\n| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n\n## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 値 | a.ts:1 |\n\n${PROPOSAL}| TC-003 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | |\n| TC-006 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | する |\n`;
+const matchMd = `# 結合の突き合わせ\n\n| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n\n${PROPOSAL}| TC-003 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | |\n| TC-006 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | する |\n`;
 const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか |\n|---|---|---|---|---|---|---|---|---|\n';
 const sortMd = `${SORT_HEAD}| TC-002 | results/all-1 | コードの誤り | ボタンの名前の誤り | 操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない | なし | tests/結合-TC-002.e2e.ts:3 | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-1 | アプリの不具合 | 状態が「受付」のまま | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 2/2 | src/orders.ts:40 | なし | 不要 |\n| TC-005 | results/all-1 | 保留(テストケースの修正の提案) | 上限の文言が x \\| y と出る | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 0/2 | なし | なし | 不要 |\n| TC-007 | results/all-1 | アプリの不具合 | 合計が 2,500 円と出る | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った | 2/2 | src/orders/total.ts:12 | なし | 不要 |\n`;
 // report.json を書く。fails の ID のテストを落ちた形にする。
@@ -85,11 +85,49 @@ try {
   check('古い列の名前の md は終了コード 0 で、見出しを新しい名前で書く', r.status === 0 && old.includes(`| 期待結果 | ${RESULT} |`) && !old.includes('未実施'), `終了コード ${r.status}: ${r.stdout}`);
   check('承認が「する」でも、写しの行が直す案を持たない提案は、保留', /\| TC-006 \|[^\n]*\| 保留\(テストケースの修正の提案がある\) \|/.test(old), 'TC-006 が保留でない');
 
+  // 正常(例 3: 注文の店員か店長): TC-002 は役割ごとの 2 件のテストを持ち、店長だけが落ちる。結果は仕分けで決め、実際の結果に落ちた役割を書く。
+  const reportR = (ids, fails) => JSON.stringify({ run: { status: fails.length ? 'failed' : 'passed', startedAt: '2026-12-05T23:30:00.000Z', summary: {}, errors: [], results: ids.flatMap((id) => (id === 'TC-002'
+    ? ['店員', '店長'].map((role) => ({ kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: [`結合-TC-002 取り消す(${role})`], status: fails.includes(`TC-002(${role})`) ? 'failed' : 'passed' }))
+    : [{ kind: 'test', selected: true, file: `tests/結合-${id}.e2e.ts`, titlePath: [`結合-${id}`], status: fails.includes(id) ? 'failed' : 'passed' }])) } });
+  const roleFails = ['TC-002(店長)', 'TC-005', 'TC-007'];
+  d = setup('roles', { 'results/all-1/report.json': reportR(IDS, roleFails), 'results/all-2/report.json': reportR(IDS, roleFails), 'results/single/結合-TC-002/report.json': reportR(['TC-002'], ['TC-002(店長)']) });
+  r = run(d, '結合');
+  const rl = fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')) ? fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') : '';
+  check('役割ごとのテストの 1 つが落ちた行は、仕分けで結果を決め、実際の結果に落ちた役割を書く', r.status === 0 && /\| TC-002 \|[^\n]*\| 不合格\(アプリの不具合の候補\) \| 落ちた役割: 店長。/.test(rl), `終了コード ${r.status}: ${r.stdout}`);
+  d = setup('roles-pass', { 'results/all-1/report.json': reportR(IDS, ['TC-005', 'TC-007']), 'results/all-2/report.json': reportR(IDS, ['TC-005', 'TC-007']), 'results/single/結合-TC-002/report.json': reportR(['TC-002'], []) });
+  r = run(d, '結合');
+  const rp = fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')) ? fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') : '';
+  check('役割ごとのテストがすべて合格した行は、合格', r.status === 0 && /\| TC-002 \|[^\n]*\| 合格 \| 期待結果のとおり \|/.test(rp), `終了コード ${r.status}: ${r.stdout}`);
+
+  // 候補 A(例 5: 注文の店員か店長): 同じ回の仕分けの行(原因が「役割 <役割>: 」で続く行)に保留が 1 つでもあれば保留にし、原因を役割ごとに並べる。
+  const P4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
+  const both = ['TC-002(店員)', 'TC-002(店長)', 'TC-005', 'TC-007'];
+  const roleRows = (a, b) => `| TC-002 | results/all-1 | ${a} | 役割 店員: 状態が「受付」のまま | ${P4} | 2/2 | src/orders.ts:40 | なし | 不要 |\n| TC-002 | results/all-1 | ${b} | 役割 店長: 返金の欄が出ない | ${P4} | 0/2 | なし | なし | 不要 |\n`;
+  const roleSetup = (name, a, b) => setup(name, { '仕分け-結合.md': sortMd + roleRows(a, b), 'results/all-1/report.json': reportR(IDS, both), 'results/all-2/report.json': reportR(IDS, both), 'results/single/結合-TC-002/report.json': reportR(['TC-002'], ['TC-002(店員)', 'TC-002(店長)']) });
+  d = roleSetup('round-hold', 'アプリの不具合', '保留(テストケースの修正の提案)');
+  r = run(d, '結合');
+  const rh = fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')) ? fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') : '';
+  check('同じ回の仕分けの行の 1 つが保留なら、ほかの役割がアプリの不具合でも保留にし、原因を役割ごとに並べる', r.status === 0 && /\| TC-002 \|[^\n]*\| 保留\(テストケースの修正の提案がある\) \| 落ちた役割: 店員、店長。役割 店員: 状態が「受付」のまま\(src\/orders\.ts:40\)。役割 店長: 返金の欄が出ない \|/.test(rh), `終了コード ${r.status}: ${r.stdout}`);
+  // 例 6(注文の店員か店長、別の分かれ方): すべての役割がアプリの不具合なら不合格。1 つがコードの誤りのまま残れば、違反にして書かない。前の回の行(役割のない行)は含めない。
+  d = roleSetup('round-bug', 'アプリの不具合', 'アプリの不具合');
+  r = run(d, '結合');
+  const rb = fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')) ? fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') : '';
+  check('同じ回の仕分けの行がすべてアプリの不具合なら、不合格', r.status === 0 && /\| TC-002 \|[^\n]*\| 不合格\(アプリの不具合の候補\) \| 落ちた役割: 店員、店長。/.test(rb), `終了コード ${r.status}: ${r.stdout}`);
+  d = roleSetup('round-left', 'アプリの不具合', 'コードの誤り');
+  r = run(d, '結合');
+  check('同じ回の仕分けの行に、コードの誤りのまま残る役割があれば、違反にする', r.status === 1 && /TC-002: results\/all-1\/report\.json で落ちたが、同じ回の仕分けの行の分類が「アプリの不具合、コードの誤り」/.test(r.stdout), r.stdout);
+
+  // 正常(例 4: 会議室の予約の文言): 直す案が <決める値: …> を持つ提案は、承認が「する」でも写しに入れず、保留にして「直す案の値が決まっていない」と出す。
+  d = setup('open', { '突き合わせ-結合.md': `${matchMd}| TC-001 | 1. 出る | 1. <決める値: 出る文言> と出る | テストケースが値を決めていない(期待結果 1)。決める値がない | する |\n` });
+  r = run(d, '結合');
+  const op = fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')) ? fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') : '';
+  check('直す案が <決める値: …> の提案を持つ行は、承認が「する」でも保留にし、直す案の値が決まっていないと書く', r.status === 0 && /\| TC-001 \|[^\n]*\| 保留\(テストケースの修正の提案がある\) \| 期待結果のとおり \|[^\n]*直す案の値が決まっていない/.test(op), `終了コード ${r.status}: ${r.stdout}`);
+
   // 指摘あり: 落ちたのに、仕分けで不合格か保留に分かれていない行は、書かずに終了コード 1。
   d = setup('ng', { '仕分け-結合.md': `${SORT_HEAD}| TC-002 | results/all-1 | コードの誤り | ボタンの名前の誤り | 操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない | なし | tests/結合-TC-002.e2e.ts:3 | tests/結合-TC-002.e2e.ts | はい |\n` });
   r = run(d, '結合');
   check('仕分けで分かれていない落ちた行があると終了コード 1', r.status === 1, `終了コード ${r.status}`);
-  check('違反の行を出す', /TC-002: results\/all-1\/report\.json で落ちたが、仕分けの最後の行の分類が「コードの誤り」/.test(r.stdout) && !/TC-005/.test(r.stdout), r.stdout);
+  check('違反の行を出す', /TC-002: results\/all-1\/report\.json で落ちたが、同じ回の仕分けの行の分類が「コードの誤り」/.test(r.stdout) && !/TC-005/.test(r.stdout), r.stdout);
   check('終了コード 1 のときは書かない', !fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')), '-2 を書いた');
   d = setup('nover', { 'package.json': JSON.stringify({ devDependencies: {} }) });
   r = run(d, '結合');

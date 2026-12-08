@@ -81,16 +81,28 @@ const SORTED = /^(アプリの不具合|保留\(テストケースの修正の�
 // 仕分けの列「4 点の点検」の値の形と、4 点とも通った値。
 const FOUR = /^操作する人 (通った|外れた|見ていない)、事前データと場面 (通った|外れた|見ていない)、手順のとおり (通った|外れた|見ていない)、確かめる文 (通った|外れた|見ていない)$/;
 const PASSED = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
-// 仕分けの最初の表の、ID ごとの最後の行の分類を返す。仕分けを読めないときは空を返す(仕分けの条件が 2 を出す)。
+// 仕分けの最初の表の、ID ごとの同じ回の行の分類の一覧を返す。同じ回の行は、ID ごとの最後の行と、最後の行の原因が「役割 <役割>: 」で始まるときは、
+// その直前に続く、原因が「役割 」で始まる違う役割の同じ ID の行とする(「A か B」の行は、同じ回に、落ちた役割ごとに 1 行ずつを続けて書く)。
+// 仕分けを読めないときは空を返す(仕分けの条件が 2 を出す)。
 function lastClass() {
   let t;
   try { t = tables(fs.readFileSync(SORT, 'utf8'))[0]; } catch { return new Map(); }
   const id = t ? t.cols.indexOf('ID') : -1;
   const c = t ? t.cols.indexOf('分類') : -1;
-  return id < 0 || c < 0 ? new Map() : new Map(t.rows.map((r) => [r[id], r[c]]));
+  const why = t ? t.cols.indexOf('原因') : -1;
+  if (id < 0 || c < 0) return new Map();
+  const role = (r) => (why < 0 ? undefined : String(r[why] ?? '').match(/^役割 ([^:]+):/)?.[1]);
+  const out = new Map();
+  for (const key of new Set(t.rows.map((r) => r[id]))) {
+    const last = t.rows.map((r, k) => (r[id] === key ? k : -1)).filter((k) => k >= 0).pop();
+    const group = [t.rows[last]];
+    if (role(t.rows[last])) for (let k = last - 1; k >= 0 && t.rows[k][id] === key && role(t.rows[k]) && !group.some((g) => role(g) === role(t.rows[k])); k--) group.unshift(t.rows[k]);
+    out.set(key, group.map((r) => r[c]));
+  }
+  return out;
 }
-// 仕分けで、アプリの不具合か保留に分かれた ID。この ID のテストは、落ちても終わりの条件を止めない。
-const allowed = () => new Set([...lastClass()].filter(([, c]) => SORTED.test(c ?? '')).map(([id]) => id));
+// 仕分けで、同じ回の行のすべてがアプリの不具合か保留に分かれた ID。この ID のテストは、落ちても終わりの条件を止めない。
+const allowed = () => new Set([...lastClass()].filter(([, cs]) => cs.every((c) => SORTED.test(c ?? ''))).map(([id]) => id));
 
 // report.json ごとに、選んだテストのすべてが合格するか、落ちたテストが仕分けでアプリの不具合か保留に分かれ、時々落ちたテストも、止まったテストもない。
 function checkReport(files) {
@@ -112,8 +124,8 @@ function checkReport(files) {
     if ((r.errors ?? []).length > 0) fail(`${file}: run.errors が ${r.errors.length} 件`);
   }
 }
-// テストケースの表の行ごとに、テストのファイルが 1 つあり、report の中のそのテストが 1 件で、合格するか仕分けでアプリの不具合か保留に分かれ、
-// 表にない行のファイルがない。
+// テストケースの表の行ごとに、テストのファイルが 1 つあり、report の中のそのファイルのテストが 1 件以上(「A か B」の行は役割ごと)で、
+// すべてが合格するか、落ちたテストを持つ行が仕分けでアプリの不具合か保留に分かれ、表にない行のファイルがない。
 function checkRows(reports) {
   const ok = allowed();
   const want = values(firstTable(MD), 'ID');
@@ -123,8 +135,9 @@ function checkRows(reports) {
     const f = `tests/${stage}-${id}.e2e.ts`;
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
-    if (mine.length !== 1) fail(`${id}: report の中の ${f} のテストが ${mine.length} 件(1 件のはず)`);
-    else if (mine[0].status !== 'passed' && !ok.has(id)) fail(`${id}: ${mine[0].status}(仕分けで、アプリの不具合か保留に分かれていない)`);
+    const bad = mine.filter((x) => x.status !== 'passed');
+    if (mine.length === 0) fail(`${id}: report の中の ${f} のテストが 0 件(1 件以上のはず)`);
+    else if (bad.length > 0 && !ok.has(id)) fail(`${id}: ${bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、')}(仕分けで、アプリの不具合か保留に分かれていない)`);
   }
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
 }
@@ -212,7 +225,7 @@ const CONDITIONS = [
       try { j = JSON.parse(fs.readFileSync(f, 'utf8')).run ?? {}; } catch { continue; }
       for (const x of (j.results ?? []).filter((y) => y.selected && y.kind === 'test' && y.status !== 'passed')) if (idOf(x.file) && !failing.has(idOf(x.file))) failing.set(idOf(x.file), f);
     }
-    for (const [id, c] of lastClass()) if (LEFT.test(c ?? '') && failing.has(id)) fail(`${SORT}: ${id}: 最後の行の分類が「${c}」のまま、${failing.get(id)} で落ちている`);
+    for (const [id, cs] of lastClass()) for (const c of cs) if (LEFT.test(c ?? '') && failing.has(id)) fail(`${SORT}: ${id}: 同じ回の行の分類が「${c}」のまま、${failing.get(id)} で落ちている`);
   }],
   // 同じフォルダの静的な確かめのスクリプトを流し、その終了コードを条件の終了コードにする。
   ['静的な確かめ', () => {

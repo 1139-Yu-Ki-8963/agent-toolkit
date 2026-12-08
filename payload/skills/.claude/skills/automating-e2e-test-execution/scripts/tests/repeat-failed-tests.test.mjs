@@ -26,12 +26,13 @@ const pick = args.find((a) => /^tests\\/.+\\.e2e\\.ts$/.test(a));
 const ri = args.indexOf('--repeat-each');
 const rep = ri >= 0 ? Number(args[ri + 1]) : 1;
 const files = pick ? [pick] : fs.readdirSync('tests').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'tests/' + f);
+// mode.roles のファイルは、役割ごとのテスト(題名 <ファイル>(<役割>))を持ち、repeatPass と flaky は題名でも引く。
 const st = (f, i) => {
   if (args.includes('--retries') && (mode.flaky || []).includes(f)) return 'flaky';
   if (rep > 1 && mode.repeatPass && f in mode.repeatPass) return i < mode.repeatPass[f] ? 'passed' : 'failed';
   return 'passed';
 };
-const results = files.flatMap((f) => Array.from({ length: rep }, (_, i) => ({ kind: 'test', selected: true, file: f, titlePath: [f], status: st(f, i) })));
+const results = files.flatMap((f) => ((mode.roles || {})[f] || [null]).flatMap((role) => { const t = role ? f + '(' + role + ')' : f; return Array.from({ length: rep }, (_, i) => ({ kind: 'test', selected: true, file: f, titlePath: [t], status: st(t, i) })); }));
 const n = (s) => results.filter((x) => x.status === s).length;
 const ok = results.length > 0 && n('passed') === results.length;
 fs.mkdirSync(output, { recursive: true });
@@ -93,6 +94,18 @@ try {
   j = last(r);
   check('--retries がなければ retries を流さない', r.status === 0 && r.calls.length === 2 && r.calls.every((c) => !c.includes('--retries')) && j && j.retryOutput === null, JSON.stringify(r.calls));
   check('ID ごとに合格した回数を数える', j && j.tests.map((t) => `${t.id}:${t.passed}/${t.total}`).join(',') === 'TC-001:5/5,TC-002:0/5', r.stdout);
+
+  // 「A か B」の行(例 1: 注文の店員か店長): 店長だけが毎回落ちる。題名ごとに数え、店長を 0/5 とし、時々落ちるに見せない。
+  dir = setup();
+  r = run(dir, ['結合', '--ids', 'TC-002'], { roles: { [F2]: ['店員', '店長'] }, repeatPass: { [`${F2}(店長)`]: 0 } });
+  j = last(r);
+  check('役割ごとのテストを題名ごとに数え、毎回落ちる役割を 0/5 にする', j && j.tests.map((t) => `${t.title}:${t.passed}/${t.total}`).join(',') === `${F2}(店員):5/5,${F2}(店長):0/5`, r.stdout);
+  // 例 2(図書の利用者か司書か館長): 司書だけが 5 回のうち 2 回合格し、retries で flaky になる。
+  dir = setup();
+  r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { roles: { [F2]: ['利用者', '司書', '館長'] }, repeatPass: { [`${F2}(司書)`]: 2 }, flaky: [`${F2}(司書)`] });
+  j = last(r);
+  const lib = j ? j.tests.find((t) => t.title === `${F2}(司書)`) : null;
+  check('時々落ちる役割だけを、題名ごとの合格の回数と retries の status で出す', j && j.tests.length === 3 && lib && lib.passed === 2 && lib.retryStatus === 'flaky' && j.tests.filter((t) => t.title !== `${F2}(司書)`).every((t) => t.passed === 5 && t.retryStatus === 'passed') && /TC-002\(tests\/結合-TC-002\.e2e\.ts\(司書\)\): results\/repeat/.test(r.stdout), r.stdout);
 
   r = run(setup(), ['結合']);
   check('--ids がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);

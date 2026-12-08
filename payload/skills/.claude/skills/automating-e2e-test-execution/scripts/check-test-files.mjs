@@ -221,24 +221,19 @@ function urlMatches(pattern, url) {
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
 }
 
-// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。
-// 括弧の中が / か origin 付きの URL ならその URL、仮-番号か括弧がないときは、手引きの表を列「画面」の名前で引く。括弧の中の読点のあとの語は読まない。
-// 戻り値: { urls: ID から URL の配列への Map, errors: URL を決められない ID の違反の行の配列 }。
+// 写しの前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
+// 括弧の中が / か origin 付きの URL ならその URL とする。括弧の中が仮-番号の画面と、括弧のない画面は、テストケースが URL を決めていないので、
+// 手引きの表から URL を引かず(screens は読まない)、どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、関門 6 の undecided が確かめる)。
+// 戻り値: { urls: ID から URL の配列への Map, errors: 空の配列(URL を決めていない ID は、違反の行にせず、どの URL も許さない) }。
 function startUrls(cases, screens) {
   const urls = new Map();
   const errors = [];
   const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
   for (const { id, pre } of cases) {
-    const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim();
-    if (!v || v.startsWith('なし')) { urls.set(id, []); continue; }
+    const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
     const m = v.match(/^(.*?)[((]([^))]*)[))]$/);
-    const name = (m ? m[1] : v).trim();
     const inner = m ? m[2].split('、')[0].trim() : '';
-    if (isUrl(inner)) { urls.set(id, [inner]); continue; }
-    const u = (screens.find((r) => r.name === name)?.url ?? '').replace(/`/g, '').trim();
-    if (isUrl(u)) { urls.set(id, [u]); continue; }
-    urls.set(id, []);
-    errors.push(`${id}: 画面: ${v} の URL を決められない(手引きの表「画面の一覧とたどり方」に、列「画面」が「${name}」で、列「URL」が / で始まる行がない)`);
+    urls.set(id, isUrl(inner) ? [inner] : []);
   }
   return { urls, errors };
 }
@@ -462,10 +457,8 @@ checkOpenUrls({ stage, cases, screens, files: opens, loginUrl, roots: ROOTS }).f
 for (const f of opens) if (!/\.e2e\.[a-z]+$/.test(f.path) && new RegExp(EXPECT.source).test(blankCode(f.text, true))) fail(`${f.path}: テストのファイルでない部品が expect を持つ(確かめはテストのファイルの中に書く)`);
 
 // テストのファイルの確かめる文が、テストケースの期待結果のままかを確かめる。
-// 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値と、その行に当たる手引きの「終わったことが分かる値」(列「データの種類」がその行の字にある行)と、
-// 突き合わせの「埋めた値」(番号がその行の字にある行)とし、期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を足す。値は一字一句同じでなければ違反にする。
-const MATCH = `突き合わせ-${stage}.md`;
-const filled = fs.existsSync(MATCH) ? objs(tables(read(MATCH)).find((x) => x.head === '仮に決めた点ごとの扱い')) : [];
+// 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値と、その行に当たる手引きの「終わったことが分かる値」(列「データの種類」がその行の字にある行)とし、
+// 期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を足す。テストケースが決めていない値は許さない。値は一字一句同じでなければ違反にする。
 const waitRows = guideTs.flatMap((t) => objs(t)).filter((r) => (r['終わったことが分かる値'] ?? '') !== '' && r['終わったことが分かる値'] !== 'なし');
 const { urls: starts } = startUrls(cases, screens);
 const STOP = /^\s*\/\/\s*(?:期待結果 \d+\.|\d+\.|外した項目)/;
@@ -487,14 +480,16 @@ for (const f of files) {
   const all = Object.values(row).join('\n');
   const prepVals = (row['準備'] ?? '').split('。').map((x) => x.split(': ').slice(1).join(': ').trim()).filter(Boolean);
   const waits = waitRows.filter((r) => r['データの種類'] && all.includes(r['データの種類'])).map((r) => r['終わったことが分かる値']);
-  const fill = filled.filter((r) => r['番号'] && new RegExp(`${r['番号']}(?!\\d)`).test(all)).map((r) => r['埋めた値']);
-  const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals, ...waits, ...fill];
+  const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals, ...waits];
   // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
-  const regions = items.map((it) => {
-    const from = lines.findIndex((l) => l.trim() === `// 期待結果 ${it.n}. ${it.text}`);
-    let to = from + 1;
-    while (from >= 0 && to < lines.length && !STOP.test(lines[to])) to++;
-    return { ...it, from, to, got: [] };
+  // 「A か B」の行は、役割ごとのテストが同じ注記を持つので、注記のすべての出現を範囲にする。
+  const regions = items.flatMap((it) => {
+    const froms = lines.map((l, k) => (l.trim() === `// 期待結果 ${it.n}. ${it.text}` ? k : -1)).filter((k) => k >= 0);
+    return (froms.length > 0 ? froms : [-1]).map((from) => {
+      let to = from + 1;
+      while (from >= 0 && to < lines.length && !STOP.test(lines[to])) to++;
+      return { ...it, from, to, got: [] };
+    });
   });
   // テストの本体の中で、expect より前の return を違反にする。
   const stmts = expectStatements(text);
@@ -539,6 +534,22 @@ for (const f of files) {
     if (r.from < 0) { fail(`tests/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
     if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
     for (const q of quotedOf(r.text)) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
+  }
+}
+
+// 「A か B」の呼び名の行(手引きの表「テスト用アカウント」に、呼び名が同じで列「使う ID」にその ID を持つ行が 2 行以上ある行)は、
+// 役割ごとに、題名の末尾が「(<役割>)」で、session がその行の e2e の名前のテストを、テストのファイルに持つ。
+const acc = objs(guideTs.find((x) => x.head === 'テスト用アカウント'));
+for (const f of files) {
+  const id = f.slice(stage.length + 1, -'.e2e.ts'.length);
+  const row = rows.find((r) => r.ID === id);
+  if (!row || acc.length === 0) continue;
+  const tests = [...blankCode(read(path.join('tests', f))).matchAll(/\btest\s*\(\s*(['"`])((?:(?!\1).)*)\1\s*,\s*\{([^}]*)\}/g)].map((m) => ({ title: m[2], session: m[3].match(/\bsession\s*:\s*(['"`])([^'"`]+)\1/)?.[2] }));
+  const names = (row['前提条件'] ?? '').match(/だれ: ([^。]+)。/)?.[1]?.split('、').map((x) => x.trim()).filter((x) => x && x !== 'ログインしていない') ?? [];
+  for (const name of names) {
+    const mine = acc.filter((r) => r['テストケースでの呼び名'] === name && (r['使う ID'] ?? '').split('、').map((x) => x.trim()).includes(id));
+    if (mine.length < 2) continue;
+    for (const r of mine) if (!tests.some((t) => t.session === r['e2e の名前'] && t.title.endsWith(`(${r['役割']})`))) fail(`tests/${f}: 呼び名「${name}」の役割「${r['役割']}」(e2e の名前 ${r['e2e の名前']})のテストがない(「A か B」の行は、役割を 1 つに選ばず、役割ごとに、題名の末尾が「(<役割>)」で session がその e2e の名前のテストを書く)`);
   }
 }
 

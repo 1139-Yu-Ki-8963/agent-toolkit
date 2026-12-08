@@ -23,7 +23,7 @@ const output = at >= 0 ? args[at + 1] : null;
 if (!output || (mode.noReport || []).includes(output)) process.exit(1);
 const pick = args.find((a) => /^tests\\/.+\\.e2e\\.ts$/.test(a));
 const files = pick ? [pick] : fs.readdirSync('tests').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'tests/' + f);
-const results = files.map((f) => ({ kind: 'test', selected: true, file: f, titlePath: [f], status: (mode.fail || []).includes(f) ? 'failed' : 'passed' }));
+const results = files.flatMap((f) => ((mode.roles || {})[f] || [null]).map((role) => { const t = role ? f + '(' + role + ')' : f; return { kind: 'test', selected: true, file: f, titlePath: [t], status: (mode.fail || []).includes(t) ? 'failed' : 'passed' }; }));
 const n = (s) => results.filter((x) => x.status === s).length;
 const errors = (mode.runErrors || []).includes(output) ? [{ message: '誤り' }] : [];
 const ok = results.length > 0 && n('passed') === results.length && errors.length === 0;
@@ -101,6 +101,15 @@ try {
   r = run(dir, ['結合', MD]);
   j = last(r);
   check('行のテストのファイルがなければ終了コード 1', r.status === 1 && j && j.runs[0].failed.some((f) => f.id === 'TC-002' && f.status === 'ファイルがない'), r.stdout);
+
+  // 「A か B」の行は、1 つのファイルが役割ごとのテストを持つ。例 1(注文の店員か店長)はすべて合格、例 2(図書の利用者か司書か館長)は司書だけが落ちる。
+  dir = setup();
+  r = run(dir, ['結合', MD], { roles: { 'tests/結合-TC-001.e2e.ts': ['店員', '店長'] } });
+  check('役割ごとのテストがすべて合格なら終了コード 0', r.status === 0, r.stdout);
+  dir = setup();
+  r = run(dir, ['結合', MD], { roles: { 'tests/結合-TC-002.e2e.ts': ['利用者', '司書', '館長'] }, fail: ['tests/結合-TC-002.e2e.ts(司書)'] });
+  j = last(r);
+  check('役割ごとのテストの 1 つが落ちたら、その ID を落ちたとし、落ちた役割のテストの題名を出す', r.status === 1 && j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'tests/結合-TC-002.e2e.ts', status: 'failed(tests/結合-TC-002.e2e.ts(司書))' }]), r.stdout);
 
   r = run(setup(), []);
   check('引数がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);

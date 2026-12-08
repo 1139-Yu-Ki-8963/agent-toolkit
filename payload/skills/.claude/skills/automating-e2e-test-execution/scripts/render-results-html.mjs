@@ -70,6 +70,15 @@ if (!st) stop(`${sortPath} に、表がない`);
 need(st, ['ID', '分類', '原因', '4 点の点検', '判定(はいの数/人数)', '根拠', '直したか'], sortPath);
 const sorts = objs(st);
 const lastSort = new Map(sorts.map((r) => [r.ID, r]));
+// 同じ回の仕分けの行: ID ごとの最後の行と、最後の行の原因が「役割 <役割>: 」で始まるときは、その直前に続く、原因が「役割 」で始まる違う役割の同じ ID の行。
+const roleOf = (r) => String(r['原因'] ?? '').match(/^役割 ([^:]+):/)?.[1];
+function roundOf(id) {
+  const last = sorts.map((r, k) => (r.ID === id ? k : -1)).filter((k) => k >= 0).pop();
+  if (last === undefined) return [];
+  const group = [sorts[last]];
+  if (roleOf(sorts[last])) for (let k = last - 1; k >= 0 && sorts[k].ID === id && roleOf(sorts[k]) && !group.some((g) => roleOf(g) === roleOf(sorts[k])); k--) group.unshift(sorts[k]);
+  return group;
+}
 // 記録は、同じ見出しの節が足されていくので、最後の節だけを読む。
 const recPath = `記録-${stage}.md`;
 const recText = read(recPath);
@@ -103,10 +112,10 @@ const pill = (v) => `<span class="pill ${v === '合格' ? 'r-pass' : v.startsWit
 const dd = (label, body, full = true) => `<div${full ? ' class="full"' : ''}><dt>${esc(label)}</dt><dd>${body}</dd></div>`;
 const asks = (id) => proposals.filter((x) => x.ID === id);
 const applied = (x) => { const l = copyLine.get(x.ID) ?? ''; return l.includes(x['直す案']) && (!l.includes(x['元の文']) || x['直す案'].includes(x['元の文'])); };
-// 仕分けの ID ごとの最後の行の分類がアプリの不具合なら、判定と根拠を返す。ほかは null を返す。
+// 仕分けの ID ごとの同じ回の行に、分類がアプリの不具合の行があれば、その行の判定と根拠を返す。ほかは null を返す。
 function bugOf(id) {
-  const s = lastSort.get(id);
-  if (s?.['分類'] !== 'アプリの不具合') return null;
+  const s = roundOf(id).find((r) => r['分類'] === 'アプリの不具合');
+  if (!s) return null;
   const m = String(s['判定(はいの数/人数)'] ?? '').match(/^(\d+)\/(\d+)$/);
   return { vote: m ? `判定 ${m[1]} 対 ${m[2] - m[1]}` : '判定 なし', basis: s['根拠'] || 'なし' };
 }

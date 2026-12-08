@@ -17,10 +17,10 @@ const HEAD = '| ID | 前提条件 | 準備 | 期待結果 |\n|---|---|---|---|\n
 // 出力に「<ファイル>:<行>: 」で始まり、語を持つ行があるかを見る。
 const has = (out, where, word) => out.split('\n').some((l) => l.startsWith(`${where}: `) && l.includes(word));
 
-// 例 1(予約と確定): references/テストの書き方.md の雛形と例のとおりのテスト。TC-001 は予約の一覧から、TC-002 は予約の詳細(仮-1。手引きを名前で引く)から始まる。
+// 例 1(予約と確定): references/テストの書き方.md の雛形と例のとおりのテスト。TC-001 は予約の一覧から、TC-002 は予約の詳細(/reservations/:id)から始まる。
 const MD1 = `# 結合のテストケース\n\n${HEAD}`
   + '| TC-001 | だれ: 受付係。画面: 予約の一覧(/reservations?status=open)。データ: 予約が 1 件ある。 | 予約の番号: R-100。 | 1. 「状態」に「受付」と出る。 2. 一覧の行が「1」件になる。 3. 予約の一覧(/reservations?status=open)が開いたまま。 |\n'
-  + '| TC-002 | だれ: 受付係。画面: 予約の詳細(仮-1)。データ: 予約が 1 件ある。 | 予約の番号: R-100。 | 2. 「R-100」の行に「確定」と出る。 3. 「取り消し」のボタンが表示されない。 外した項目: 確定のあとに送る通知の文面(設計書の矛盾。指摘-3) |\n';
+  + '| TC-002 | だれ: 受付係。画面: 予約の詳細(/reservations/:id)。データ: 予約が 1 件ある。 | 予約の番号: R-100。 | 2. 「R-100」の行に「確定」と出る。 3. 「取り消し」のボタンが表示されない。 外した項目: 確定のあとに送る通知の文面(設計書の矛盾。指摘-3) |\n';
 const GUIDE1 = '# 手引き\n\n## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n'
   + '| 予約の一覧 | /reservations?status=open | メニューの「予約」 |\n| 予約の詳細 | `/reservations/:id` | 予約の一覧で番号を押す |\n| 予約の確定 | /reservations/:id/confirm | 詳細の「確定する」 |\n\n'
   + '## データの作り方\n\n| データの種類 | 遅れて終わる処理 | 終わったことが分かる値 | 待ちの上限 |\n|---|---|---|---|\n| 予約 | 確定のタイマー | 確定済み | 5 秒 |\n';
@@ -185,6 +185,7 @@ try {
   const exp = path.join(tmp, 'exp');
   w(exp, 'e2e.config.ts', 'export default {};\n');
   w(exp, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 貸し出しの一覧 | /loans | メニュー |\n| 返却 | /returns | メニュー |\n\n## データの作り方\n\n| データの種類 | 遅れて終わる処理 | 終わったことが分かる値 | 待ちの上限 |\n|---|---|---|---|\n| 予約 | 取り置きのタイマー | 取り置き済み | 5 秒 |\n');
+  // 古い形の突き合わせが、アプリから埋めた値を持っていても、照合値に許さない。
   w(exp, '突き合わせ-単体.md', '## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-2 | 返却棚 | src/shelf.ts:3 |\n');
   w(exp, 'テストケース/テストケース-単体.md', `${HEAD}`
     + '| BK-01 | だれ: 利用者。画面: 貸し出しの一覧(/loans)。データ: 本が 1 冊ある。 | なし | 1. 「本の状態」が「返却済み」になる。 2. 「貸し出しの数」が「0」になる。 |\n'
@@ -240,17 +241,28 @@ try {
   check('ほかの行の始まりの画面の toHaveURL と、expect.poll の部分の一致の値と、錨のない正規表現を出す', has(o6, `${B3}:5`, '「/returns」') && has(o6, `${B3}:6`, '「ありません」') && has(o6, `${B3}:7`, '錨'), o6);
   check('変数で渡す name を出す', has(o6, `${B3}:8`, '「msg」が変数か式'), o6);
   check('.not. で期待結果の値を打ち消す文を出し、期待結果が「表示されない」の番号は出さない', has(o6, `${B3}:9`, '打ち消す形') && !o6.includes('tests/単体-BK-04.e2e.ts:4: ') && !o6.includes('tests/単体-BK-04.e2e.ts:6: '), o6);
-  check('画面の URL を toHaveURL のほかで使う値と、ほかの行の待つ値と埋めた値を出し、その行の埋めた値は出さない', has(o6, `${B3}:10`, '「/loans」') && has(o6, `${B3}:11`, '「取り置き済み」') && has(o6, `${B3}:12`, '「返却棚」') && !o6.includes('tests/単体-BK-04.e2e.ts:5: '), o6);
+  check('画面の URL を toHaveURL のほかで使う値と、ほかの行の待つ値と、突き合わせの埋めた値を出す', has(o6, `${B3}:10`, '「/loans」') && has(o6, `${B3}:11`, '「取り置き済み」') && has(o6, `${B3}:12`, '「返却棚」'), o6);
+  check('仮-番号を持つ行でも、テストケースが決めていない値(突き合わせの埋めた値)を照合値に許さない', has(o6, 'tests/単体-BK-04.e2e.ts:5', '「返却棚」'), o6);
   check("locator('text=…')、exact: false、filter の hasText、getByPlaceholder、getByTestId、変数に入れた has-text の値を出す", has(o6, `${B3}:13`, '「貸し出し中」') && has(o6, `${B3}:14`, 'exact: false') && has(o6, `${B3}:15`, '「延滞中」') && has(o6, `${B3}:16`, '「検索」') && has(o6, `${B3}:17`, '「loan-list」') && has(o6, `${B3}:19`, '「未返却」'), o6);
   check('toHaveCount の数が期待結果の文にないと出し、ほかの番号の「」の値を出す', has(o6, `${B3}:21`, 'toHaveCount(4)') && has(o6, `${B3}:22`, '「貸し出しはありません」'), o6);
   check('テストのファイルでない部品の expect を出す', o6.includes('tests/helpers/check.ts: テストのファイルでない部品が expect を持つ') && o6.includes('services/check.ts: テストのファイルでない部品が expect を持つ'), o6);
-  check('括弧のない画面の名前を手引きで引けない行を出す', /BK-02: 画面: 図書の一覧 の URL を決められない/.test(o6), o6);
+  check('括弧のない画面の行は、URL を決められない行として出さない', !/BK-02: 画面:/.test(o6), o6);
 
   // 指摘あり(例 4: 注文の一覧と詳細): 確かめる文を無効にする形と、打ち消しの形と、別の名前の expect。
   const off = path.join(tmp, 'off');
   w(off, 'e2e.config.ts', 'export default {};\n');
   w(off, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | /orders | メニュー |\n');
-  w(off, 'テストケース/テストケース-結合.md', `${HEAD}| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「取り消し」と出る。 |\n`);
+  w(off, 'テストケース/テストケース-結合.md', `${HEAD}| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「取り消し」と出る。 |\n| TC-003 | だれ: 店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 注文の番号: 仮-1 | 1. 注文の状態の表示が変わる。 |\n`);
+  // 古い形の突き合わせの埋めた値(文言のない期待結果を、アプリのコードから埋めた値)を、照合値に許さない。
+  w(off, '突き合わせ-結合.md', '## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 発送待ち | src/orders/status.ts:12 |\n');
+  w(off, 'tests/結合-TC-003.e2e.ts', L(
+    "import { expect } from 'e2e';",
+    "test('結合-TC-003 状態', { session: 'manager' }, async ({ app, screen }) => {",
+    "  await app.open('/orders');",
+    '  // 期待結果 1. 注文の状態の表示が変わる。',
+    "  await expect(screen.getByLabel('注文の状態')).toHaveText('発送待ち');",
+    '});',
+  ));
   w(off, 'tests/結合-TC-001.e2e.ts', L(
     "import { expect as check } from 'e2e';",
     "test.fixme('結合-TC-001 受付', async ({ app, screen }) => {",
@@ -283,6 +295,7 @@ try {
   check('try と if の中の expect と、.catch( を続けた expect を出す', has(o10, `${T1}:5`, 'try か catch か条件') && has(o10, `${T1}:6`, 'try か catch か条件') && has(o10, `${T1}:7`, '.catch('), o10);
   check("toBeHidden、['not']、toHaveCount(0)、{ visible: false } で期待結果を打ち消す文を出す", has(o10, `${T1}:8`, '打ち消す形') && has(o10, `${T1}:9`, '角括弧') && has(o10, `${T1}:9`, '打ち消す形') && has(o10, `${T1}:10`, '打ち消す形') && has(o10, `${T1}:11`, '打ち消す形'), o10);
   check('テストの本体で expect より前の return を出す', has(o10, 'tests/結合-TC-002.e2e.ts:4', 'return'), o10);
+  check('文言のない期待結果に、アプリから埋めた値を照合値として書いた文を出す', has(o10, 'tests/結合-TC-003.e2e.ts:5', '「発送待ち」'), o10);
 
   // 指摘あり(例 5: 会議室の予約): 例 3 と例 4 と構成の違う抜け道。別の変数に入れた expect、test.only と test.describe.skip、角括弧の expect、
   // 片側の錨の正規表現、getByPlaceholder と :has-text の値、toBe(false) の打ち消し、ほかの番号の URL と値、toHaveCount の数、&& の中の expect、prep/ の部品の expect。
@@ -354,6 +367,35 @@ try {
   check('写しの md がないと 2', r8.status === 2 && /テストケース-結合\.md/.test(r8.stdout.split('\n')[0]), `終了コード ${r8.status}`);
 
   // 写した URL の確かめの関数が、隣のフォルダの setting-up-e2e-testing の check-e2e-setup.mjs と同じかを比べる。
+  // 「A か B」の呼び名(例 6: 注文の一覧と詳細の店員か店長、例 7: 図書の利用者か司書か館長)は、役割ごとのテストを持つ。前提条件の「画面:」が仮-番号の行は URL を開かない。
+  const roles = path.join(tmp, 'roles');
+  w(roles, 'e2e.config.ts', 'export default {};\n');
+  w(roles, '手引き.md', '## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 役割 | 所属 | 使う ID |\n|---|---|---|---|---|---|\n'
+    + '| 店員 | 店員か店長 | shop-clerk | 店員 | なし | TC-031 |\n| 店長 | 店員か店長 | manager | 店長 | なし | TC-031 |\n'
+    + '| 利用者 | 利用者か司書か館長 | reader | 利用者 | なし | TC-032 |\n| 司書 | 利用者か司書か館長 | librarian | 司書 | なし | TC-032 |\n| 館長 | 利用者か司書か館長 | director | 館長 | なし | TC-032 |\n| 受付 | 受付係 | desk | 受付係 | なし | TC-033、TC-034 |\n\n'
+    + '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 返却の一覧 | /returns | メニュー |\n');
+  w(roles, 'テストケース/テストケース-結合.md', `${HEAD}| TC-031 | だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「受付」と出る。 |\n| TC-032 | だれ: 利用者か司書か館長。画面: 本の一覧(/books)。データ: 本が 1 冊ある。 | なし | 1. 「棚にある」と出る。 |\n| TC-033 | だれ: 受付係。画面: 返却の一覧(仮-1)。データ: 本が 1 冊ある。 | なし | 1. 「返却済み」と出る。 |\n| TC-034 | だれ: 受付係。画面: 返却の一覧。データ: 本が 1 冊ある。 | なし | 1. 「返却済み」と出る。 |\n`);
+  w(roles, 'tests/結合-TC-034.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-034 返却', { session: 'desk' }, async ({ app, screen }) => {\n  // 前提条件の画面は括弧がなく、テストケースが URL を決めていないので開かない。\n  // 期待結果 1. 「返却済み」と出る。\n  await expect(screen.getByText('返却済み')).toBeVisible();\n});\n");
+  const body = (url, n, q) => `  await app.open('${url}');\n  // 期待結果 1. 「${q}」と出る。\n  await expect(screen.getByText('${q}')).toBeVisible();\n`;
+  w(roles, 'tests/結合-TC-031.e2e.ts', "import { expect } from 'e2e';\n"
+    + "test('結合-TC-031 受付(店員)', { session: 'shop-clerk' }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n'
+    + "test('結合-TC-031 受付(店長)', { session: 'manager' }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n');
+  w(roles, 'tests/結合-TC-032.e2e.ts', "import { expect } from 'e2e';\n"
+    + "test('結合-TC-032 棚(利用者)', { session: 'reader' }, async ({ app, screen }) => {\n" + body('/books', 1, '棚にある') + '});\n'
+    + "test('結合-TC-032 棚(司書)', { session: 'librarian' }, async ({ app, screen }) => {\n" + body('/books', 1, '棚にある') + '});\n'
+    + "test('結合-TC-032 棚(館長)', { session: 'director' }, async ({ app, screen }) => {\n" + body('/books', 1, '棚にある') + '});\n');
+  w(roles, 'tests/結合-TC-033.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-033 返却', { session: 'desk' }, async ({ app, screen }) => {\n  // 前提条件の画面は仮-1 で、テストケースが URL を決めていないので開かない。\n  // 期待結果 1. 「返却済み」と出る。\n  await expect(screen.getByText('返却済み')).toBeVisible();\n});\n");
+  const r20 = run(roles, '結合');
+  check('役割ごとのテストを持つ「A か B」の行と、URL を開かない画面の仮-番号の行を合格にする', r20.status === 0, r20.stdout);
+  w(roles, 'tests/結合-TC-031.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-031 受付', { session: 'manager' }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n');
+  w(roles, 'tests/結合-TC-032.e2e.ts', fs.readFileSync(path.join(roles, 'tests/結合-TC-032.e2e.ts'), 'utf8').replace("棚(館長)', { session: 'director' }", "棚(館長)', { session: 'librarian' }"));
+  w(roles, 'tests/結合-TC-033.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-033 返却', { session: 'desk' }, async ({ app, screen }) => {\n" + body('/returns', 1, '返却済み') + '});\n');
+  w(roles, 'tests/結合-TC-034.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-034 返却', { session: 'desk' }, async ({ app, screen }) => {\n" + body('/returns', 1, '返却済み') + '});\n');
+  const r21 = run(roles, '結合');
+  const o21 = r21.stdout;
+  check('役割を 1 つに選んだ「A か B」の行と、session の違う役割のテストを出す', r21.status === 1 && /tests\/結合-TC-031\.e2e\.ts: 呼び名「店員か店長」の役割「店員」/.test(o21) && /tests\/結合-TC-031\.e2e\.ts: 呼び名「店員か店長」の役割「店長」/.test(o21) && /tests\/結合-TC-032\.e2e\.ts: 呼び名「利用者か司書か館長」の役割「館長」/.test(o21) && !/役割「司書」/.test(o21), o21);
+  check('画面の仮-番号の行と括弧のない画面の行が、手引きの表に同じ名前の画面があっても、その URL を開くと出す', has(o21, 'tests/結合-TC-033.e2e.ts:3', '/returns(TC-033 が開いてよい URL: なし)') && has(o21, 'tests/結合-TC-034.e2e.ts:3', '/returns(TC-034 が開いてよい URL: なし)'), o21);
+
   // 比べる範囲は、「── URL を開く呼び出しの確かめ。」の行の次の行から、「── URL を開く呼び出しの確かめ、ここまで ──」の行の前まで(CODE_EXT から checkOpenUrls まで)。
   const second = path.join(here, '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');
   const part = (file) => {

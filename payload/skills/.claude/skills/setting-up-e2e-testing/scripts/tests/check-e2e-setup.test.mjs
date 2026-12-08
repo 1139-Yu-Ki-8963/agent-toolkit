@@ -14,7 +14,7 @@ const run = (...a) => spawnSync(process.execPath, [script, tmp, ...a], { encodin
 const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
 const rm = (p) => fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
-const ACC = '## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 所属 | 使う ID | 確かめ |\n|---|---|---|---|---|---|\n';
+const ACC = '## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 役割 | 所属 | 使う ID | 確かめ |\n|---|---|---|---|---|---|---|\n';
 const report = (results, startedAt = '2026-12-01T00:00:00.000Z') => JSON.stringify({ run: { status: 'passed', startedAt, summary: {}, errors: [], results: results.map(([titlePath, status]) => ({ selected: true, kind: 'test', titlePath, status })) } });
 // URL の確かめだけを、写しと手引きと、tests/ ほかのフォルダのファイルを作り直して流す。
 const urls = (copy, guide, files, stage = '結合') => {
@@ -25,15 +25,15 @@ const urls = (copy, guide, files, stage = '結合') => {
   return run('urls', `テストケース/テストケース-${stage}.md`, '手引き-URL.md');
 };
 try {
-  // 例 1(注文の一覧と詳細): 呼び名「店員か店長」を 1 語として引き、同じ呼び名「店員」を所属で 2 行に分ける。TC-004 は前提条件が形に合わない。
+  // 例 1(注文の一覧と詳細): 呼び名「店員か店長」を 1 語として引いて役割ごとに 2 行を持ち、同じ呼び名「店員」を所属で 2 行に分ける。TC-004 は前提条件が形に合わない。
   const COPY1 = '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
     + '| TC-001 | だれ: 店員か店長。画面: 注文の一覧(/orders?status=open)。データ: 注文が 1 件ある。 | なし |\n'
     + '| TC-002 | だれ: 店員。画面: 注文の詳細(https://shop.example.test/orders/:id、仮-1)。データ: 注文が 2 件ある。 | TC-001 |\n'
     + '| TC-003 | だれ: 店員。画面: 決済(仮-2)。データ: 注文が 2 件ある。 | TC-002 |\n'
     + '| TC-004 | 注文が 1 件ある | TC-003 |\n';
   w('テストケース/テストケース-結合.md', COPY1);
-  w('突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 | つながり |\n|---|---|---|\n| TC-001 | 一致 | なし |\n| TC-002 | 埋める | 合う |\n| TC-003 | 一致 | 合う |\n| TC-004 | 不一致 | 合わない |\n\n${PROPOSAL}| TC-004 | 注文が 1 件ある | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | docs/設計.md:120 | |\n`);
-  const GUIDE1 = `${ACC}| 店長のアカウント | 店員か店長 | manager | 北店 | TC-001 | 通った |\n| 北店の店員 | 店員 | clerk-n | 北店 | TC-002 | 通った |\n| 南店の店員 | 店員 | clerk-s | 南店 | TC-003 | 通った |\n\n`
+  w('突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 | つながり |\n|---|---|---|\n| TC-001 | 一致 | なし |\n| TC-002 | 値を決めていない | 合う |\n| TC-003 | 一致 | 合う |\n| TC-004 | 不一致 | 合わない |\n\n${PROPOSAL}| TC-004 | 注文が 1 件ある | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | docs/設計.md:120 | |\n`);
+  const GUIDE1 = `${ACC}| 店員か店長の店員 | 店員か店長 | shop-clerk | 店員 | なし | TC-001 | 通った |\n| 店長のアカウント | 店員か店長 | manager | 店長 | なし | TC-001 | 通った |\n| 北店の店員 | 店員 | clerk-n | 店員 | 北店 | TC-002 | 通った |\n| 南店の店員 | 店員 | clerk-s | 店員 | 南店 | TC-003 | 通った |\n\n`
     + '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | /orders?status=open | メニューの「注文」 |\n| 決済 | `/orders/:id/pay` | 詳細の「支払う」 |\n\n'
     + '## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| TC-001 | 注文が 1 件ある | 通った |\n| TC-002、TC-003 | 注文が 2 件ある | 通った |\n';
   w('手引き.md', GUIDE1);
@@ -46,7 +46,7 @@ try {
   check('link は提案の行のない「合わない」を出す', ln.status === 1 && /TC-004: つながりが「合わない」/.test(ln.stdout));
 
   // accounts と needs
-  check('accounts は同じ呼び名の 2 行を使う ID で分けた手引きを合格にする', run('accounts', 'テストケース/テストケース-結合.md', '手引き.md').status === 0);
+  check('accounts は「A か B」の呼び名の役割ごとの 2 行と、同じ呼び名の 2 行を使う ID で分けた手引きを合格にする', run('accounts', 'テストケース/テストケース-結合.md', '手引き.md').status === 0);
   check('needs は写しから作った呼び名と要るデータに合い、形に合わない行が提案を持つ手引きを合格にする', run('needs', 'テストケース/テストケース-結合.md', '手引き.md', '突き合わせ-結合.md').status === 0);
   const nd0 = run('needs', 'テストケース/テストケース-結合.md', '手引き.md', '突き合わせ-単体.md');
   check('needs は形に合わない前提条件の行で、提案の表にその ID の行がないと出す', nd0.status === 1 && /TC-004: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく/.test(nd0.stdout));
@@ -55,18 +55,83 @@ try {
   w('手引き-空.md', `${ACC}\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n`);
   const nd1 = run('needs', 'テストケース/テストケース-単体.md', '手引き-空.md', '突き合わせ-図書.md');
   check('needs は形に合う前提条件の行が 0 行の写しを出す', nd1.status === 1 && /写しに、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない/.test(nd1.stdout));
-  w('手引き-重なり.md', GUIDE1.replace('| clerk-s | 南店 | TC-003 |', '| clerk-n | 南店 | TC-002、TC-003 |'));
+  w('手引き-重なり.md', GUIDE1.replace('| clerk-s | 店員 | 南店 | TC-003 |', '| clerk-n | 店員 | 南店 | TC-002、TC-003 |'));
   const acc = run('accounts', 'テストケース/テストケース-結合.md', '手引き-重なり.md');
-  check('accounts は 1 つの ID を持つ同じ呼び名の 2 行と、同じ e2e の名前を出す', acc.status === 1 && /TC-002: 呼び名「店員」で、列「使う ID」にこの ID を持つ行が 2 行ある/.test(acc.stdout) && /e2e の名前「clerk-n」/.test(acc.stdout) && !/店員か店長/.test(acc.stdout));
-  w('手引き-抜け.md', GUIDE1.replace('| 南店の店員 | 店員 | clerk-s | 南店 | TC-003 | 通った |\n', '').replace(/\| TC-001 \| 注文が 1 件ある \| 通った \|\n\| TC-002、TC-003 \| 注文が 2 件ある \| 通った \|\n/, ''));
+  check('accounts は 1 つの ID を持つ同じ呼び名の 2 行と、同じ e2e の名前を出す', acc.status === 1 && /TC-002: 呼び名「店員」で、列「使う ID」にこの ID を持つ行が 2 行あり/.test(acc.stdout) && /e2e の名前「clerk-n」/.test(acc.stdout) && !/店員か店長/.test(acc.stdout));
+  w('手引き-抜け.md', GUIDE1.replace('| 南店の店員 | 店員 | clerk-s | 店員 | 南店 | TC-003 | 通った |\n', '').replace(/\| TC-001 \| 注文が 1 件ある \| 通った \|\n\| TC-002、TC-003 \| 注文が 2 件ある \| 通った \|\n/, ''));
   const nd = run('needs', 'テストケース/テストケース-結合.md', '手引き-抜け.md', '突き合わせ-結合.md');
   check('needs は使う ID の抜けと、0 行の表「要るデータ」を出す', nd.status === 1 && /呼び名「店員」の列「使う ID」が TC-002 で、写しから作った TC-002、TC-003 と違う/.test(nd.stdout) && /要るデータの条件「注文が 2 件ある」の行がない/.test(nd.stdout));
 
+  // accounts の「A か B」(例 1 の続き): 役割を 1 つに選んだ手引きを出す。
+  w('手引き-選んだ.md', GUIDE1.replace('| 店員か店長の店員 | 店員か店長 | shop-clerk | 店員 | なし | TC-001 | 通った |\n', ''));
+  const ch = run('accounts', 'テストケース/テストケース-結合.md', '手引き-選んだ.md');
+  check('accounts は「A か B」の呼び名で、役割の 1 つだけの行を持つ手引きを出す', ch.status === 1 && /TC-001: 呼び名「店員か店長」で、列「役割」が「店長」の 1 行だけがある/.test(ch.stdout), ch.stdout);
+  // accounts の「A か B」(例 2: 図書の貸し出しと返却。3 つの役割をつないだ呼び名と、2 つの役割の呼び名)。
+  w('テストケース/テストケース-図書.md', '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
+    + '| BK-11 | だれ: 利用者か司書か館長。画面: 本の一覧(/books)。データ: 棚にある本が 1 冊ある。 | なし |\n'
+    + '| BK-12 | だれ: 司書か館長。画面: 貸し出しの一覧(/loans)。データ: 貸し出し中の本が 1 冊ある。 | なし |\n');
+  const LIB = `${ACC}| 利用者 | 利用者か司書か館長 | reader | 利用者 | なし | BK-11 | 通った |\n| 司書 | 利用者か司書か館長 | librarian | 司書 | なし | BK-11 | 通った |\n| 館長 | 利用者か司書か館長 | director | 館長 | なし | BK-11 | 通った |\n`
+    + '| 貸し出しの司書 | 司書か館長 | librarian-loan | 司書 | なし | BK-12 | 通った |\n| 貸し出しの館長 | 司書か館長 | director-loan | 館長 | なし | BK-12 | 通った |\n';
+  w('手引き-図書.md', LIB);
+  check('accounts は 3 つと 2 つの役割をつないだ呼び名の、役割ごとの行を合格にする', run('accounts', 'テストケース/テストケース-図書.md', '手引き-図書.md').status === 0);
+  w('手引き-図書-違う.md', LIB.replace('| 貸し出しの館長 | 司書か館長 | director-loan | 館長 |', '| 貸し出しの館長 | 司書か館長 | director-loan | 利用者 |').replace('| 館長 | 利用者か司書か館長 | director | 館長 | なし | BK-11 |', '| 館長 | 利用者か司書か館長 | librarian | 司書 | なし | BK-11 |'));
+  const lb = run('accounts', 'テストケース/テストケース-図書.md', '手引き-図書-違う.md');
+  check('accounts は呼び名にない役割の行と、同じ役割の 2 行と、呼び名と役割と所属の組の重なりを出す', lb.status === 1 && /BK-12: 呼び名「司書か館長」で、列「使う ID」にこの ID を持つ行が 2 行あり、列「役割」を「か」でつなぐと「司書か利用者」/.test(lb.stdout) && /BK-11: 呼び名「利用者か司書か館長」で、.*「利用者か司書か司書」/.test(lb.stdout) && /呼び名と役割と所属の組「利用者か司書か館長、司書、なし」の行が 2 行以上ある/.test(lb.stdout), lb.stdout);
+
+  // undecided: 例 1(注文の一覧と詳細)は、準備の仮-番号と、文言のない期待結果の行が、種類「値を決めていない」と提案の行を持つ。
+  const UND = '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
+    + '| TC-011 | だれ: 店長。画面: 注文の詳細(/orders/:id)。データ: 注文が 1 件ある。 | 注文の番号: 仮-2 | 1. 「取り消す」を押す。 | 1. 「取り消し」と出る。 |\n'
+    + '| TC-012 | だれ: 店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「返金」を押す。 | 1. 注文の状態の表示が変わる。 |\n';
+  w('テストケース/テストケース-値.md', UND);
+  const UNDP = `${PROPOSAL}| TC-011 | 注文の番号: 仮-2 | 注文の番号: E2E-0001 | テストケースが値を決めていない(仮-2)。テストケースの節「仮に決めた点」の仮-2 | |\n| TC-012 | 1. 注文の状態の表示が変わる。 | 1. 注文の状態が「返金済み」と出る。 | テストケースが値を決めていない(期待結果 1)。docs/設計/注文.md:91 | |\n`;
+  w('突き合わせ-値.md', `| ID | 種類 |\n|---|---|\n| TC-011 | 値を決めていない |\n| TC-012 | 値を決めていない、不一致 |\n\n${UNDP}`);
+  check('undecided は仮-番号と文言のない期待結果の行が、種類と提案の行を持てば合格にする', run('undecided', 'テストケース/テストケース-値.md', '突き合わせ-値.md').status === 0);
+  w('突き合わせ-値-埋めた.md', `| ID | 種類 |\n|---|---|\n| TC-011 | 一致 |\n| TC-012 | 値を決めていない |\n\n${PROPOSAL}| TC-012 | 1. 注文の状態の表示が変わる。 | 1. 注文の状態が「返金済み」と出る。 | docs/設計/注文.md:91 | |\n`);
+  const un1 = run('undecided', 'テストケース/テストケース-値.md', '突き合わせ-値-埋めた.md');
+  check('undecided は仮-番号をアプリから埋めて種類を「一致」にした行と、根拠が「テストケースが値を決めていない」で始まらない提案を出す', un1.status === 1 && /TC-011: 列「準備」に、テストケースが決めていない値か画面の URL があり、種類が「値を決めていない」を持たない/.test(un1.stdout) && /TC-011: テストケースが値を決めていない行で/.test(un1.stdout) && /TC-012: テストケースが値を決めていない行で/.test(un1.stdout), un1.stdout);
+  // undecided: 例 2(予約と確定)は、手順の仮-番号を古い種類「埋める」で持ち、提案の行を持たない。
+  w('テストケース/テストケース-予約.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| RS-11 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 部屋が 1 つある。 | なし | 1. 日付に 仮-1 を入れる。 2. 「予約する」を押す。 | 2. 「予約しました」と出る。 |\n');
+  w('突き合わせ-予約-値.md', `| ID | 種類 |\n|---|---|\n| RS-11 | 埋める |\n\n${PROPOSAL}`);
+  const un2 = run('undecided', 'テストケース/テストケース-予約.md', '突き合わせ-予約-値.md');
+  check('undecided は手順の仮-番号を種類「埋める」で持ち、提案の行のない行を出す', un2.status === 1 && /RS-11: 列「手順」に、テストケースが決めていない値か画面の URL があり/.test(un2.stdout) && /RS-11: テストケースが値を決めていない行で/.test(un2.stdout), un2.stdout);
+
+  // undecided: 前提条件の「画面:」の仮-番号。例 3(注文の決済)は、画面の URL の提案を持つ行と、値の根拠の提案しか持たない行。
+  w('テストケース/テストケース-画面.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
+    + '| TC-021 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n'
+    + '| TC-022 | だれ: 店長。画面: 返金(https://shop.example.test/refunds、仮-5)。データ: 注文が 1 件ある。 | なし | 1. 「返金する」を押す。 | 1. 「返金済み」と出る。 |\n'
+    + '| TC-023 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n');
+  w('突き合わせ-画面.md', `| ID | 種類 |\n|---|---|\n| TC-021 | 値を決めていない |\n| TC-022 | 一致 |\n| TC-023 | 値を決めていない |\n\n${PROPOSAL}| TC-021 | 画面: 決済(仮-4)。 | 画面: 決済(<決める値: 決済の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-4)。決める値がない | |\n| TC-023 | 画面: 決済(仮-4)。 | 画面: 決済(/orders/:id/pay)。 | テストケースが値を決めていない(仮-4)。docs/設計/決済.md:5 | |\n`);
+  const us = run('undecided', 'テストケース/テストケース-画面.md', '突き合わせ-画面.md');
+  check('undecided は画面の URL の提案を持つ行を合格にし、括弧の頭が URL の行を見ず、画面の URL の根拠の提案のない行を出す', us.status === 1 && !/TC-021/.test(us.stdout) && !/TC-022/.test(us.stdout) && /TC-023: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(us.stdout), us.stdout);
+  // undecided: 例 4(図書の返却)は、画面の仮-番号を種類「一致」で持ち、提案の行を持たない行と、前提条件の「データ:」の仮-番号。
+  w('テストケース/テストケース-返却.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| BK-21 | だれ: 司書。画面: 返却の一覧(仮-1)。データ: 貸し出し中の本が 仮-2 冊ある。 | なし | 1. 「返す」を押す。 | 1. 「返却済み」と出る。 |\n');
+  w('突き合わせ-返却.md', `| ID | 種類 |\n|---|---|\n| BK-21 | 一致 |\n\n${PROPOSAL}`);
+  const ub = run('undecided', 'テストケース/テストケース-返却.md', '突き合わせ-返却.md');
+  check('undecided は画面と「データ:」の仮-番号を種類「一致」で持ち、提案のない行を、値と画面の URL の両方で出す', ub.status === 1 && /BK-21: 列「前提条件」「前提条件の「画面:」」に、テストケースが決めていない値か画面の URL があり/.test(ub.stdout) && /BK-21: テストケースが値を決めていない行で/.test(ub.stdout) && /BK-21: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ub.stdout), ub.stdout);
+
+  // undecided: 括弧のない画面。例 5(注文の決済)は画面の URL の提案を持つので合格、例 6(図書の返却)は種類「一致」で提案を持たないので違反。
+  w('テストケース/テストケース-括弧.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| TC-024 | だれ: 店長。画面: 決済。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n| BK-22 | だれ: 司書。画面: 返却の一覧。データ: 貸し出し中の本が 1 冊ある。 | なし | 1. 「返す」を押す。 | 1. 「返却済み」と出る。 |\n| BK-23 | だれ: 司書。画面: なし(API: 返却の API)。データ: 貸し出し中の本が 1 冊ある。 | なし | 1. 返却の API を呼ぶ。 | 1. 「返却済み」が返る。 |\n');
+  w('突き合わせ-括弧.md', `| ID | 種類 |\n|---|---|\n| TC-024 | 値を決めていない |\n| BK-22 | 一致 |\n| BK-23 | 一致 |\n\n${PROPOSAL}| TC-024 | 画面: 決済。 | 画面: 決済(<決める値: 決済の画面の URL>)。 | テストケースが画面の URL を決めていない。決める値がない | |\n`);
+  const ubr = run('undecided', 'テストケース/テストケース-括弧.md', '突き合わせ-括弧.md');
+  check('undecided は括弧のない画面の行に、画面の URL の提案を求め、API だけの行は見ない', ubr.status === 1 && !/TC-024/.test(ubr.stdout) && !/BK-23/.test(ubr.stdout) && /BK-22: 列「前提条件の「画面:」」に、テストケースが決めていない値か画面の URL があり/.test(ubr.stdout) && /BK-22: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ubr.stdout), ubr.stdout);
+
+  // proposals: 人が <決める値: …> を書き直した直す案は、元の文が同じなら残す。例 1(在庫の引き当て)と例 2(会議室の予約)。
+  w('.e2e/突き合わせ-在庫.前.md', `${PROPOSAL}| ST-04 | 引き当てる数: 仮-3 | 引き当てる数: 2 | テストケースが値を決めていない(仮-3)。決める値がない | する |\n`);
+  w('突き合わせ-在庫.md', `${PROPOSAL}| ST-04 | 引き当てる数: 仮-3 | 引き当てる数: 2 | テストケースが値を決めていない(仮-3)。決める値がない | する |\n`);
+  check('proposals は人が書き直した直す案と承認を残した行を合格にする', run('proposals', '突き合わせ-在庫.md', '.e2e/突き合わせ-在庫.前.md').status === 0);
+  w('突き合わせ-在庫.md', `${PROPOSAL}| ST-04 | 引き当てる数: 仮-3 | 引き当てる数: <決める値: 引き当てる在庫の数> | テストケースが値を決めていない(仮-3)。決める値がない | |\n`);
+  const ph1 = run('proposals', '突き合わせ-在庫.md', '.e2e/突き合わせ-在庫.前.md');
+  check('proposals は人が書き直した直す案を <決める値: …> に戻した行を出す', ph1.status === 1 && /ST-04: 前の突き合わせで人が書き直した直す案「引き当てる数: 2」を/.test(ph1.stdout), ph1.stdout);
+  w('.e2e/突き合わせ-会議室.前.md', `${PROPOSAL}| RM-06 | だれ: 社員。 | だれ: 総務部の社員。 | テストケースとテストベースが役割か所属を決めていない。決める値がない | |\n| RM-07 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
+  w('突き合わせ-会議室.md', `${PROPOSAL}| RM-06 | だれ: 社員。 | だれ: <決める値: 会議室を持つ部>の社員。 | テストケースとテストベースが役割か所属を決めていない。決める値がない | |\n| RM-07 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
+  const ph2 = run('proposals', '突き合わせ-会議室.md', '.e2e/突き合わせ-会議室.前.md');
+  check('proposals は承認が空でも、人が書き直した直す案を戻した行を出し、書き直していない行は出さない', ph2.status === 1 && /RM-06: 前の突き合わせで人が書き直した直す案「だれ: 総務部の社員。」を/.test(ph2.stdout) && !/RM-07/.test(ph2.stdout), ph2.stdout);
+
   // verified: 例 1 は根拠のテストがすべて合格。例 2(図書の貸し出しと返却)は、根拠のないアカウントと、落ちた群と、名前の同じ 2 行を出す。
-  w('results/setup/report.json', report([[['manager でログインする'], 'passed'], [['clerk-n でログインする'], 'passed']]));
+  w('results/setup/report.json', report([[['shop-clerk でログインする'], 'passed'], [['manager でログインする'], 'passed'], [['clerk-n でログインする'], 'passed']]));
   w('results/prep/report.json', report([[['clerk-s でログインする'], 'passed'], [['[準備] 結合-TC-001', '手順の最初の画面に対象のデータが出る'], 'passed'], [['[準備] 結合-TC-002', '作ったデータを読める'], 'passed'], [['[準備] 結合-TC-002', '手順の最初の画面に対象のデータが出る'], 'passed'], [['[準備] 結合-TC-003', '読む手段で対象のデータを読める'], 'passed']]));
   check('verified は行ごとの根拠のテストが合格した手引きを合格にする', run('verified', '手引き.md', '結合', 'results/setup/report.json', 'results/prep/report.json').status === 0);
-  w('手引き-単体.md', `${ACC}| 利用者のアカウント | 利用者 | reader | なし | BK-01 | 通った |\n| 利用者のアカウント | 利用者 | reader | 分館 | BK-03 | 通った |\n| 司書のアカウント | 司書 | librarian | なし | BK-02 | まだ |\n\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| BK-01 | 棚にある本が 1 冊ある | 通った |\n`);
+  w('手引き-単体.md', `${ACC}| 利用者のアカウント | 利用者 | reader | 利用者 | なし | BK-01 | 通った |\n| 利用者のアカウント | 利用者 | reader | 利用者 | 分館 | BK-03 | 通った |\n| 司書のアカウント | 司書 | librarian | 司書 | なし | BK-02 | まだ |\n\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| BK-01 | 棚にある本が 1 冊ある | 通った |\n`);
   w('results/setup/report-単体.json', report([[['利用者のアカウント でログインする'], 'passed'], [['reader でログインする'], 'passed']]));
   w('results/prep/report-単体.json', report([[['[準備] 単体-BK-01', '作ったデータを読める'], 'passed'], [['[準備] 単体-BK-01', '手順の最初の画面に対象のデータが出る'], 'failed']]));
   const vf = run('verified', '手引き-単体.md', '単体', 'results/setup/report-単体.json', 'results/prep/report-単体.json');
@@ -106,10 +171,13 @@ try {
     'tests/auth.setup.e2e.ts': "await app.open('/login');\nawait app.open('/home');\n",
     'tests/結合-TC-001.e2e.ts': "import { test } from './fixtures.ts';\nimport { make } from '../prep/data.ts';\n// app.open('/orders/9') はコメントなので拾わない\ntest('結合-TC-002 の名前を持つ題名', async () => {\n  await app.open('/orders?status=open');\n  await app.open(`/orders?status=open`);\n  await clearState();\n  await app.open('/login');\n});\n",
     '.e2e/try-files/試し-TC-002.e2e.ts': "import { test } from './fixtures.ts';\nawait page.goto(`https://shop.example.test/orders/${order.id}`);\n",
-    'tests/準備の確かめ-結合.e2e.ts': "describe('[準備] 結合-TC-003', () => {\n  test('x', async () => { await app.open('/orders/5/pay'); });\n});\n",
+    'tests/準備の確かめ-結合.e2e.ts': "describe('[準備] 結合-TC-003', () => {\n  test('読む手段で対象のデータを読める', async ({ services }) => { await services.db.countRows(); });\n});\n",
     'tests/fixtures.ts': "export const f = async ({ request }) => { await request.post('/api/orders'); };\n",
   });
-  check('urls は ID ごとの始まりの画面と、clearState のあとのログインの画面と、準備の確かめの群を合格にする', ok.status === 0);
+  check('urls は ID ごとの始まりの画面と、clearState のあとのログインの画面と、準備の確かめの群を合格にする', ok.status === 0, ok.stdout);
+  // 前提条件の「画面:」が仮-番号の行は、手引きの表に同じ名前の画面があっても、URL を開かせない。例 1(注文の決済、仮-2)と例 2(図書の貸し出しの一覧、仮-1)。
+  const tmp1 = urls(COPY1, GUIDE_URL, { 'tests/結合-TC-003.e2e.ts': "await app.open('/orders/5/pay');\n" });
+  check('urls は「画面:」が仮-番号の行(決済(仮-2))が、手引きの URL を開くと出し、URL を決められない行として出さない', tmp1.status === 1 && tmp1.stdout.includes('tests/結合-TC-003.e2e.ts:1: /orders/5/pay(TC-003 が開いてよい URL: なし)') && !/TC-003: 画面: .* の URL を決められない/.test(tmp1.stdout), tmp1.stdout);
   // 例 1 の違反: 途中で別の行の始まりの画面、クエリ、clearState のないログイン、共有の部品、注記と文字列の目印、helper。
   const u = urls(COPY1, GUIDE_URL, {
     'tests/auth.setup.e2e.ts': "await app.open('/login');\n",
@@ -148,7 +216,10 @@ try {
     'tests/sessions/x.mjs': "await page.goto('/admin');\n",
   });
   const has = (x) => u2.stdout.includes(x);
-  check('urls は括弧のない画面の名前を手引きで引けない行と、API だけの行が開く URL を出す', u2.status === 1 && /TC-01: 画面: 図書の一覧 の URL を決められない/.test(u2.stdout) && has('tests/結合-TC-02.e2e.ts:1: /books(TC-02 が開いてよい URL: なし)'));
+  check('urls は括弧のない画面の行を、URL を決められない行として出さず、API だけの行が開く URL を出す', u2.status === 1 && !/TC-01: 画面:/.test(u2.stdout) && has('tests/結合-TC-02.e2e.ts:1: /books(TC-02 が開いてよい URL: なし)'));
+  // 括弧のない画面(例 2 の図書の一覧)は、手引きの表に同じ名前の画面があっても、その URL を開かせない。
+  const bare = urls(COPY2.replace(/BK-/g, 'TC-'), '## 画面の一覧とたどり方\n\n| 画面 | URL | たどり方 |\n|---|---|---|\n| 図書の一覧 | /books | メニュー |\n', { 'tests/結合-TC-01.e2e.ts': "await app.open('/books');\n" });
+  check('urls は括弧のない画面の行が、手引きの URL を開くと出す', bare.status === 1 && bare.stdout.includes('tests/結合-TC-01.e2e.ts:1: /books(TC-01 が開いてよい URL: なし)'), bare.stdout);
   check('urls は名前を変えた分割代入と、添字が文字列でない呼び出しを出す', [1, 2, 3].every((n) => has(`tests/結合-TC-03.e2e.ts:${n}:`)));
   check('urls は location.href、location.assign、.navigate、.visit を拾う', [4, 5, 6, 7].every((n) => has(`tests/結合-TC-03.e2e.ts:${n}:`)));
   check('urls は違う origin、${…} の中の引用符と ? と &、第 2 引数を出す', [8, 9, 10, 11].every((n) => has(`tests/結合-TC-03.e2e.ts:${n}:`)) && !has('tests/結合-TC-03.e2e.ts:14:'));
@@ -168,14 +239,14 @@ try {
   const STATE = "import type { Conn } from '../prep/data.ts';\nexport const shared: { conn?: Conn } = {};\n";
   const FIXTURES = "// テストデータの fixture。\nimport { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Order } from '../prep/data.ts';\n\nexport const test = base.extend<{ oneOrder: Order }, {}, typeof config>({\n  /** 注文が 1 件ある。 */\n  oneOrder: async ({ services }, use) => {\n    const id = newTestId('結合-TC-001');\n    const data = await services.db.createOrder(id);\n    try {\n      await use(data);\n    } finally {\n      await services.db.removeOrder(id);\n    }\n  },\n});\n";
   const AUTH = "import { test } from '@e2e-dev/web';\nimport { credentials, expect } from 'e2e';\ntest.setup('manager でログインする', { sessions: ['manager'] }, async ({ app, screen, session }) => {\n  const user = credentials.user('manager');\n  await app.open('/login');\n  await screen.getByLabel('ユーザー名').fill(user.username);\n  await session.save('manager');\n});\ntest('店長のアカウント のログインの状態を戻すと最初の画面が出る', { session: 'manager' }, async ({ app, screen }) => {\n  await app.open('/home');\n});\n";
-  const PREPCHECK = "// テストデータの計画の行ごとに、fixture でデータを作って消し、前とあとの件数が同じかを確かめる。\nimport { describe, expect } from 'e2e';\nimport { credentials } from 'e2e';\nimport { test } from './fixtures.ts';\n\ndescribe('[準備] 結合-TC-001', { tags: ['prep'] }, () => {\n  let before: Record<string, number> = {};\n  test.beforeAll(async ({ services }) => {\n    before = await services.db.countRows();\n  });\n  test('作ったデータを読める', { session: 'manager' }, async ({ services, oneOrder }) => {\n    expect(await services.db.readOrder(oneOrder.id)).toBeTruthy();\n  });\n  test('手順の最初の画面に対象のデータが出る', { session: 'manager' }, async ({ app, screen, oneOrder }) => {\n    await app.open('/orders?status=open');\n    await expect(screen.getByText(oneOrder.id)).toBeVisible();\n  });\n  test.afterAll(async ({ services }) => {\n    expect(await services.db.countRows()).toEqual(before);\n  });\n});\n\ndescribe('[準備] 結合-TC-003', { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'clerk-s' }, async ({ app, screen }) => {\n    await app.open('/orders/7/pay');\n  });\n  test('new-clerk でログインする', async ({ app, screen }) => {\n    const user = credentials.user('new-clerk');\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n  });\n});\n";
+  const PREPCHECK = "// テストデータの計画の行ごとに、fixture でデータを作って消し、前とあとの件数が同じかを確かめる。\nimport { describe, expect } from 'e2e';\nimport { credentials } from 'e2e';\nimport { test } from './fixtures.ts';\n\ndescribe('[準備] 結合-TC-001', { tags: ['prep'] }, () => {\n  let before: Record<string, number> = {};\n  test.beforeAll(async ({ services }) => {\n    before = await services.db.countRows();\n  });\n  test('作ったデータを読める', { session: 'manager' }, async ({ services, oneOrder }) => {\n    expect(await services.db.readOrder(oneOrder.id)).toBeTruthy();\n  });\n  test('手順の最初の画面に対象のデータが出る', { session: 'manager' }, async ({ app, screen, oneOrder }) => {\n    await app.open('/orders?status=open');\n    await expect(screen.getByText(oneOrder.id)).toBeVisible();\n  });\n  test.afterAll(async ({ services }) => {\n    expect(await services.db.countRows()).toEqual(before);\n  });\n});\n\ndescribe('[準備] 結合-TC-003', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', { session: 'clerk-s' }, async ({ services }) => {\n    expect(await services.db.countRows()).toBeTruthy();\n  });\n  test('new-clerk でログインする', async ({ app, screen }) => {\n    const user = credentials.user('new-clerk');\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n  });\n});\n";
   const TRY = "// 試し-TC-001: 注文の一覧を開くと、注文が出る\n// 突き合わせ: 種類 一致、扱い 期待結果のまま書く。根拠: src/pages/Orders.tsx:12\nimport { expect } from 'e2e';\nimport { test } from './fixtures.ts';\n\ntest('試し 結合-TC-001 注文の一覧を開くと、注文が出る', { tags: ['try'], session: 'manager' }, async ({ app, screen, oneOrder }) => {\n  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n  // 1. 「注文」を押す。\n  await screen.getByRole('button', '注文').tap();\n  // 期待結果 1. 注文が出る。\n  await expect(screen.getByText(oneOrder.id)).toBeVisible();\n});\n";
   const t1 = urls(COPY1, GUIDE_URL, {
     'prep/data.ts': PREP_DATA, 'services/db.ts': SERVICE, 'services/state.ts': STATE, 'tests/fixtures.ts': FIXTURES,
     'tests/auth.setup.e2e.ts': AUTH, 'tests/準備の確かめ-結合.e2e.ts': PREPCHECK, '.e2e/try-files/試し-TC-001.e2e.ts': TRY,
     'tests/結合-TC-002.e2e.ts': "import { expect } from 'e2e';\nimport { test } from './fixtures.ts';\ntest('結合-TC-002', { session: 'clerk-n' }, async ({ app, screen }) => {\n  await app.open('https://shop.example.test/orders/12');\n  await clearState();\n  await app.open('/login');\n});\n",
   });
-  check('urls は雛形のとおりに作った e2e のフォルダ(例 1)を合格にする', t1.status === 0);
+  check('urls は雛形のとおりに作った e2e のフォルダ(例 1)を合格にする', t1.status === 0, t1.stdout);
   // 例 2(図書の貸し出しと返却。DB のサービスがなく、件数を数えるだけのサービスと、積み重ねた fixture と、API だけの行を持つ)。
   const COPY3 = '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 貸し出しの一覧(仮-1)。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 利用者。画面: なし(API: 貸し出しの API)。データ: 本が 1 冊ある。 |\n| BK-03 | だれ: 司書。画面: 返却(https://lib.example.test/returns?shelf=a、仮-2)。データ: 貸し出し中の本が 1 冊ある。 |\n';
   const t2 = urls(COPY3, '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 貸し出しの一覧 | /loans | メニューの「貸し出し」 |\n', {
@@ -183,10 +254,12 @@ try {
     'services/seed.ts': "import { defineService } from 'e2e';\nimport { countRows, listTables, type Conn } from '../prep/data.ts';\nexport const seed = defineService({\n  async *start() {\n    const conn: Conn = { url: 'file:.e2e-db/test.db' };\n    const tables = await listTables(conn);\n    yield { countRows: () => countRows(conn, tables) };\n  },\n});\n",
     'tests/fixtures.ts': "import { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Book } from '../prep/data.ts';\nexport const test = base.extend<{ oneBook: Book; lentBook: Book }, {}, typeof config>({\n  oneBook: async ({ services }, use) => { await use({ id: newTestId('単体-BK-01') }); },\n  lentBook: async ({ oneBook, request }, use) => { await request.post('/api/loans', { data: { id: oneBook.id } }); await use(oneBook); },\n});\n",
     'tests/準備の確かめ-単体.e2e.ts': "import { describe, expect } from 'e2e';\nimport { test } from './fixtures.ts';\ndescribe('[準備] 単体-BK-02', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', async ({ services, oneBook }) => {\n    expect(await services.seed.countRows()).toBeTruthy();\n  });\n});\ndescribe(\"[準備] 単体-BK-03\", { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'librarian' }, async ({ app, lentBook }) => {\n    await app.open('/returns?shelf=a');\n  });\n});\n",
-    '.e2e/try-files/試し-BK-01.e2e.ts': TRY.replace(/結合-TC-001/g, '単体-BK-01').replace(/TC-001/g, 'BK-01').replace("'/orders?status=open'", "'/loans'").replace(/oneOrder/g, 'oneBook'),
+    '.e2e/try-files/試し-BK-01.e2e.ts': TRY.replace(/結合-TC-001/g, '単体-BK-01').replace(/TC-001/g, 'BK-01').replace("  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n", "  // 前提条件の画面は仮-1 で、テストケースが URL を決めていないので開かない。\n").replace(/oneOrder/g, 'oneBook'),
     '.e2e/try-files/試し-BK-03.e2e.ts': "import { test } from './fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.test/returns?shelf=a');\n});\n",
   }, '単体');
-  check('urls は雛形のとおりに作った e2e のフォルダ(例 2)を合格にする', t2.status === 0);
+  check('urls は雛形のとおりに作った e2e のフォルダ(例 2)を合格にする', t2.status === 0, t2.stdout);
+  const tmp2 = urls(COPY3, '## 画面の一覧とたどり方\n\n| 画面 | URL | たどり方 |\n|---|---|---|\n| 貸し出しの一覧 | /loans | メニュー |\n', { '.e2e/try-files/試し-BK-01.e2e.ts': "await app.open('/loans');\n" }, '単体');
+  check('urls は「画面:」が仮-番号の行(貸し出しの一覧(仮-1))の試しのファイルが、手引きの URL を開くと出す', tmp2.status === 1 && tmp2.stdout.includes('.e2e/try-files/試し-BK-01.e2e.ts:1: /loans(BK-01 が開いてよい URL: なし)'), tmp2.stdout);
 
   // urls: 言い換えの違反。例 1(注文の一覧と詳細)は、文字列とテンプレートと正規表現で隠す書き方と、画面を差し替える呼び出し。
   const p1 = urls(COPY1, GUIDE_URL, {
@@ -215,10 +288,10 @@ try {
     'prep/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
     'tests/sub/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
     'tests/helpers/run.ts': "import './../単体-BK-01.e2e.ts';\nimport x from '/tmp/x.mjs';\nimport y from '#internal/y';\nimport { createRequire } from 'node:module';\nconst req = createRequire(import.meta.url);\nimport z from 'file:///tmp/z.mjs';\n",
-    'tests/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
+    'tests/単体-BK-03.e2e.ts': "await app.open('https://lib.example.test/returns?shelf=a');\n",
   }, '単体');
   const h2 = (x) => p2.stdout.includes(x);
-  check('urls は tests/ の直下でないテストの名前のファイルを、共有の部品として出す', p2.status === 1 && h2('prep/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && h2('tests/sub/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && !h2('tests/単体-BK-01.e2e.ts:1:'));
+  check('urls は tests/ の直下でないテストの名前のファイルを、共有の部品として出す', p2.status === 1 && h2('prep/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && h2('tests/sub/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && !h2('tests/単体-BK-03.e2e.ts:1:'));
   check('urls はテストのファイルの import と、絶対のパスと # と file: の import と、createRequire を出す', [1, 2, 3, 5, 6].every((n) => h2(`tests/helpers/run.ts:${n}:`)) && h2('(テストのファイルを部品として読まない)'));
   for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
   w('テストケース/テストケース-結合.md', COPY1);
@@ -240,12 +313,15 @@ try {
   check('関門 5 の消し方は空でない行を合格にする', run('table', 'テストデータの計画-結合.md', '-', '作るデータ=.', '消し方=.').status === 0);
   w('テストデータの計画-単体.md', '| ID | 作るデータ | 消し方 |\n|---|---|---|\n| BK-01 | 本が 1 冊 | |\n');
   check('関門 5 の消し方は空の行を 1 にする', run('table', 'テストデータの計画-単体.md', '-', '消し方=.').status === 1);
-  const KIND = '種類=^(一致|埋める|できない|不一致)(、(埋める|できない|不一致))*$';
-  w('突き合わせ-種類.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| TC-001 | 一致、埋める | 期待結果のまま書く |\n| TC-002 | 埋める、不一致 | 期待結果のまま書く |\n');
+  const KIND = '種類=^(一致|値を決めていない|できない|不一致)(、(値を決めていない|できない|不一致))*$';
+  w('突き合わせ-種類.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| TC-001 | 一致、値を決めていない | 期待結果のまま書く |\n| TC-002 | 値を決めていない、不一致 | 期待結果のまま書く |\n');
   check('関門 6 の種類と扱いの正規表現が合う', run('table', '突き合わせ-種類.md', '-', KIND, '扱い=^期待結果のまま書く$').status === 0);
   w('突き合わせ-古い.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| TC-001 | 食い違う | アプリの実際に合わせて書く |\n');
   const old = run('table', '突き合わせ-古い.md', '-', KIND, '扱い=^期待結果のまま書く$');
   check('関門 6 は古い種類と扱いの値を 1 にする', old.status === 1 && /列「種類」/.test(old.stdout) && /列「扱い」/.test(old.stdout));
+  w('突き合わせ-埋める.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| ST-01 | 埋める | 期待結果のまま書く |\n| ST-02 | 一致、埋める | 期待結果のまま書く |\n');
+  const fl = run('table', '突き合わせ-埋める.md', '-', KIND);
+  check('関門 6 は、アプリから値を埋めた種類「埋める」を 1 にする', fl.status === 1 && /ST-01/.test(fl.stdout) && /ST-02/.test(fl.stdout));
 
   w('package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '^0.17.2' } }));
   w('package-lock.json', JSON.stringify({ packages: { 'node_modules/e2e': { version: '0.26.1' }, 'node_modules/@e2e-dev/web': { version: '0.17.2' } } }));

@@ -48,24 +48,31 @@ function run(name, output, args) {
   return (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
 }
 
+// テストの題名(titlePath の最後)。「A か B」の行は、1 つのファイルが役割ごとのテストを持つので、題名ごとに数える。
+const titleOf = (x) => (x.titlePath ?? []).at(-1) ?? '';
 const tests = [];
 for (const id of ids) {
   const file = fileOf(id);
   const output = `results/repeat/${stage}-${id}`;
   const mine = run(`repeat-${stage}-${id}`, output, [file, '--repeat-each', '5']).filter((x) => x.file === file);
   if (mine.length === 0) stop(`${output}/report.json に ${file} のテストがない`);
-  tests.push({ id, file, output, passed: mine.filter((x) => x.status === 'passed').length, total: mine.length, retryStatus: null });
+  const titles = [...new Set(mine.map(titleOf))];
+  for (const title of titles) {
+    const one = mine.filter((x) => titleOf(x) === title);
+    tests.push({ id, file, title: titles.length > 1 ? title : null, output, passed: one.filter((x) => x.status === 'passed').length, total: one.length, retryStatus: null });
+  }
 }
 if (retries) {
   const all = run('retry', 'results/retry', ['--retries', '2']);
   for (const t of tests) {
-    const mine = all.filter((x) => x.file === t.file);
+    const mine = all.filter((x) => x.file === t.file && (t.title === null || titleOf(x) === t.title));
     t.retryStatus = mine.length === 0 ? 'ない' : mine.map((x) => x.status).join(',');
   }
 }
 for (const t of tests) {
-  console.log(`${t.id}: ${t.output} で ${t.total} 回のうち ${t.passed} 回合格`);
-  if (t.retryStatus !== null) console.log(`${t.id}: results/retry の status ${t.retryStatus}`);
+  const name = t.title === null ? t.id : `${t.id}(${t.title})`;
+  console.log(`${name}: ${t.output} で ${t.total} 回のうち ${t.passed} 回合格`);
+  if (t.retryStatus !== null) console.log(`${name}: results/retry の status ${t.retryStatus}`);
 }
 console.log(JSON.stringify({ tests, retryOutput: retries ? 'results/retry' : null }));
 process.exit(0);

@@ -71,12 +71,25 @@ if (!version) errors.push('package.json: e2e の版がない');
 if (errors.length > 0) finish(null);
 
 // 仕分けの ID ごとの最後の行と、提案の表の行を、ID で引けるようにする。
-const lastSort = new Map(s.rows.map((r) => [r[sIdx.ID], r]));
+// 同じ回の仕分けの行: ID ごとの最後の行と、最後の行の原因が「役割 <役割>: 」で始まるときは、その直前に続く、原因が「役割 」で始まる違う役割の同じ ID の行。
+// 「A か B」の行は、同じ回に、落ちた役割ごとに 1 行ずつを続けて書くため。
+const ROLE = /^役割 ([^:]+):/;
+function sameRound(id) {
+  const at = s.rows.map((r, k) => (r[sIdx.ID] === id ? k : -1)).filter((k) => k >= 0);
+  if (at.length === 0) return [];
+  const last = at[at.length - 1];
+  const group = [s.rows[last]];
+  const role = (r) => String(r[sIdx['原因']] ?? '').match(ROLE)?.[1];
+  if (!role(s.rows[last])) return group;
+  for (let k = last - 1; k >= 0 && s.rows[k][sIdx.ID] === id && role(s.rows[k]) && !group.some((g) => role(g) === role(s.rows[k])); k--) group.unshift(s.rows[k]);
+  return group;
+}
 const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']] }));
 // 承認が「する」の提案は、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)ときに、反映した提案とする。
 const applied = (line, x) => line.includes(x.to) && (!line.includes(x.from) || x.to.includes(x.from));
 
-// テストの結果を、all-1、all-2、1 ファイルずつの流しの順に見て、最初に落ちた流しの report.json のパスを返す。すべて合格なら null を返す。
+// テストの結果を、all-1、all-2、1 ファイルずつの流しの順に見て、最初に落ちた流しの report.json のパスと、落ちた役割の一覧を返す。すべて合格なら null を返す。
+// 「A か B」の行は、1 つのファイルが役割ごとのテスト(題名の末尾が「(<役割>)」)を持ち、すべてが合格のときだけ合格とする。
 function failedIn(id) {
   const file = `tests/${stage}-${id}.e2e.ts`;
   const single = `results/single/${stage}-${id}/report.json`;
@@ -84,31 +97,38 @@ function failedIn(id) {
   if (!all[single]) { errors.push(`${id}: ${single} がない`); return null; }
   for (const [path, run] of Object.entries(all)) {
     const mine = (run.results ?? []).filter((x) => x.selected && x.kind === 'test' && x.file === file);
-    if (mine.length !== 1) { errors.push(`${id}: ${path} の中の ${file} のテストが ${mine.length} 件(1 件のはず)`); return null; }
-    if (mine[0].status !== 'passed') return path;
+    if (mine.length === 0) { errors.push(`${id}: ${path} の中の ${file} のテストが 0 件(1 件以上のはず)`); return null; }
+    const bad = mine.filter((x) => x.status !== 'passed');
+    if (bad.length > 0) return { path, roles: mine.length > 1 ? bad.map((x) => (x.titlePath ?? []).at(-1)?.match(/[((]([^()()]+)[))]$/)?.[1] ?? (x.titlePath ?? []).at(-1) ?? '') : [] };
   }
   return null;
 }
 
 // 1 行の、結果、実際の結果、証跡と不具合の番号の 3 つを決める。
 function fill(id, line, expected) {
-  const sort = lastSort.get(id);
-  const cls = sort?.[sIdx['分類']] ?? '';
+  // 同じ回の仕分けの行に保留が 1 つでもあれば保留、ほかは、すべての行がアプリの不具合のときだけ不合格にする。
+  const group = sameRound(id);
+  const classes = group.map((r) => r[sIdx['分類']] ?? '');
+  const app = classes.length > 0 && classes.every((c) => c === 'アプリの不具合');
   const mine = proposals.filter((x) => x.id === id);
-  const ask = cls === '保留(テストケースの修正の提案)' || mine.some((x) => x.ok !== 'する' || !applied(line, x));
-  const doubt = cls === '保留(設計書への質問)' || OMITTED.test(expected);
+  // 直す案が <決める値: …> を持つ提案は、承認が「する」でも写しに入れず、保留にする。
+  const open = mine.filter((x) => x.to.includes('<決める値:'));
+  const ask = classes.includes('保留(テストケースの修正の提案)') || open.length > 0 || mine.some((x) => x.ok !== 'する' || !applied(line, x));
+  const doubt = classes.includes('保留(設計書への質問)') || OMITTED.test(expected);
   const before = errors.length;
-  const failed = failedIn(id);
+  const hit = failedIn(id);
   if (errors.length > before) return null;
+  const failed = hit?.path ?? null;
   const notes = [];
+  if (open.length > 0) notes.push(`直す案の値が決まっていない(${matchPath} の表「${PROPOSAL}」の ${id} の、直す案が <決める値: …> を持つ提案 ${open.length} 件)`);
   if (ask) notes.push(`テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)`);
   if (doubt) notes.push(`設計書への質問(${[...expected.matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`);
-  if (failed && cls === 'アプリの不具合') notes.push(`アプリの不具合の候補(${sortPath})`);
+  if (failed && classes.includes('アプリの不具合')) notes.push(`アプリの不具合の候補(${sortPath})`);
   const proof = `\`${failed ?? ALL2}\``;
-  const actual = failed ? `${sort?.[sIdx['原因']] || 'なし'}${sort?.[sIdx['根拠']] && sort[sIdx['根拠']] !== 'なし' ? `(${sort[sIdx['根拠']]})` : ''}` : '期待結果のとおり';
+  const actual = failed ? `${hit.roles.length > 0 ? `落ちた役割: ${hit.roles.join('、')}。` : ''}${group.length > 0 ? group.map((r) => `${r[sIdx['原因']] || 'なし'}${r[sIdx['根拠']] && r[sIdx['根拠']] !== 'なし' ? `(${r[sIdx['根拠']]})` : ''}`).join('。') : 'なし'}` : '期待結果のとおり';
   if (ask || doubt) return [`保留(${[ask && 'テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, actual, `${notes.join('。')}。${proof}`];
-  if (failed && cls === 'アプリの不具合') return ['不合格(アプリの不具合の候補)', actual, `${notes.join('。')}。${proof}`];
-  if (failed) return errors.push(`${id}: ${failed} で落ちたが、仕分けの最後の行の分類が「${cls || 'なし'}」で、アプリの不具合か保留に分かれていない`) && null;
+  if (failed && app) return ['不合格(アプリの不具合の候補)', actual, `${notes.join('。')}。${proof}`];
+  if (failed) return errors.push(`${id}: ${failed} で落ちたが、同じ回の仕分けの行の分類が「${classes.join('、') || 'なし'}」で、アプリの不具合か保留に分かれていない`) && null;
   return ['合格', actual, proof];
 }
 

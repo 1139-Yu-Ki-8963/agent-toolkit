@@ -73,8 +73,12 @@ function check(name, output, rep, want, all) {
     const file = `tests/${stage}-${id}.e2e.ts`;
     const mine = tests.filter((x) => x.file === file);
     if (!files.includes(`${stage}-${id}.e2e.ts`)) failed.push({ id, file, status: 'ファイルがない' });
-    else if (mine.length !== 1) failed.push({ id, file, status: `report の件数 ${mine.length}` });
-    else if (mine[0].status !== 'passed') failed.push({ id, file, status: mine[0].status });
+    else if (mine.length === 0) failed.push({ id, file, status: 'report の件数 0' });
+    else {
+      // 「A か B」の行は、1 つのファイルが役割ごとのテストを持つ。すべてが合格のときだけ合格とし、落ちたテストの題名を残す。
+      const bad = mine.filter((x) => x.status !== 'passed');
+      if (bad.length > 0) failed.push({ id, file, status: bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、') });
+    }
   }
   if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `tests/${f}`, status: 'MD にない行' }); }
   return { name, output, passed: violations.length === 0 && failed.length === 0, failed, violations };

@@ -28,6 +28,7 @@ try {
   } else console.log('比べない: 1 本目の render-html.js が隣のフォルダにない');
 
   const sets = write(tmp);
+  const roleCheck = [];
   const html = {};
   for (const [name, s] of Object.entries(sets)) {
     const r = run(s.e2e, s.stage, s.md, s.out);
@@ -37,6 +38,7 @@ try {
     const sum = summaryOf(html[name]);
     check(`${name}: 件数が見本と同じ`, Object.entries(s.counts).every(([k, v]) => sum[k] === v), JSON.stringify(sum));
     check(`${name}: 8 つの画面を持つ`, ['now', 'cases', 'fail', 'hold', 'prop', 'back', 'sort', 'log'].every((v) => html[name].includes(`<section class="view" id="${v}"`)), '画面が足りない');
+    if (name === '貸し出し') roleCheck.push(html[name]);
     check(`${name}: 結果の値は 3 つだけを出す`, !/実行前|pill r-none/.test(html[name].split('</style>')[1] ?? ''), '3 つのほかの値がある');
     const again = run(s.e2e, s.stage, s.md, s.out);
     check(`${name}: 同じ名前のファイルがあると、上書きせずに終了コード 1`, again.status === 1 && /^既にある: /.test(again.stdout) && fs.readFileSync(path.join(s.e2e, out), 'utf8') === html[name], `終了コード ${again.status}: ${again.stdout}`);
@@ -85,6 +87,8 @@ try {
   r = bad('記録-結合.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
   check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stdout), r.stdout);
   check('終了コード 2 のときは書かない', !fs.existsSync(path.join(s.e2e, 'レポート-2', '結果-結合-2.html')), '書いた');
+  // 「A か B」の行の落ちた役割(結果を書き戻した md の実際の結果の頭)を、レポートの不合格の行のアプリの動作に出す。例 1 は 1 つの役割、例 2 は 2 つの役割。
+  check('貸し出し: 落ちた役割を、レポートのアプリの動作に出す', (roleCheck[0] ?? '').includes('落ちた役割: 司書。行に何も出ない。') && (roleCheck[0] ?? '').includes('落ちた役割: 利用者、館長。一覧に残る。'), '落ちた役割がない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
