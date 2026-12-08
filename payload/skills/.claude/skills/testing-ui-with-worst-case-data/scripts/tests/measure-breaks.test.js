@@ -95,16 +95,16 @@ const LONG = '小笠原　左近衛門之丞';
       const labels = d.fixes[0].values.map(v => v.label);
       assert.ok(labels.length > 0 && labels.every(l => l !== '乙'));
     });
-    await t('DB に入れる点検のテストの雛形は、どの状態でも行を出す操作を呼び、行を入れる関数のつなぎを 1 回にし、行ごとに誤りを捕まえ、採番を入れる行の数の範囲で確かめ、画面の状態で待ち、引数のない evaluate に値なしを渡さない', () => {
+    await t('DB に入れる点検のテストの雛形は、どの状態でも行を出す操作を呼び、行を入れる関数のつなぎを 1 回にし、行ごとに誤りを捕まえ、採番を入れる行の数の範囲で確かめてぶつかるときは振った ID まで進むと書き、画面の状態で待ち、引数のない evaluate に値なしを渡さない', () => {
       const md = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'DBに入れる点検のテストの雛形.md'), 'utf8');
       assert.strictEqual((md.match(/await narrow\(screen, browser, mark\)/g) || []).length, 2);
-      for (const w of ['つなぎは 1 回だけ開き', '行ごとに誤りを捕まえ', '採番の次の値から、入れる行の数の範囲の ID', '画面の状態(読み込み中の表示が消える', '「進まない」', 'VALUES.sets[state]']) assert.ok(md.includes(w), w);
+      for (const w of ['つなぎは 1 回だけ開き', '行ごとに誤りを捕まえ', '採番の次の値から、入れる行の数の範囲の ID', '画面の状態(読み込み中の表示が消える', '振った最大の ID まで進むことがある', 'VALUES.sets[state]']) assert.ok(md.includes(w), w);
       assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
     });
-    await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探す', () => {
+    await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探し、画面の名前を見出しか <title> から取る', () => {
       const md = fs.readFileSync(path.join(__dirname, '..', '..', 'SKILL.md'), 'utf8');
       assert.match(md, /^# 極端なデータでの画面の崩れの確かめ$/m);
-      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める', '書かれたパスの末尾']) assert.ok(md.includes(w), w);
+      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める', '書かれたパスの末尾', 'いちばん上の見出し `<h1>` の文字。ないときは `<title>` の文字']) assert.ok(md.includes(w), w);
     });
     await t('1,000 件の状態で DB が受け付けなかった行は数えず、1,000 件の観点を対象外にしない', () => {
       const f = facts([]); f.rejected = M.rejectedFor(doc, 'many', 0, 'date'); const d = M.decide(f, doc, cfg);
