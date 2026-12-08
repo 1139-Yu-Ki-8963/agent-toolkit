@@ -492,4 +492,59 @@ if (fs.existsSync(EXAMPLE)) test('15 列の md のカードは、列「つなが
   assert.ok(bad.stderr.includes('15 列(古い md は、列「つながる前の行」のない 14 列)の決まった形でない'), bad.stderr);
 });
 
+// テスト用の md(worst-case-fixtures.js の one)の TC-001 の行を、cells(ID、期待結果、結果などを差し替える関数)の数だけ写した md を、新しいフォルダに書いて流す
+const rowsMd = (name, edits, head = s => s) => {
+  const d = path.join(root, name);
+  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
+  const lines = fs.readFileSync(path.join(sets.one.dir, 'テストケース-単体.md'), 'utf8').split('\n');
+  const at = lines.findIndex(l => /^\| TC-001 \|/.test(l));
+  const base = lines[at].slice(2, -2).split(' | ');
+  lines.splice(at, 1, ...edits.map(e => '| ' + e(base.slice()).join(' | ') + ' |'));
+  const h = lines.findIndex(l => /^\| ID \|/.test(l));
+  lines[h] = head(lines[h]);
+  fs.writeFileSync(path.join(d, 'テストケース-単体.md'), lines.join('\n'));
+  const r = run(RENDER, d, '--findings', sets.one.jsons[0]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  return d;
+};
+const withResult = (id, result) => c => { c[0] = id; c[10] = result; return c; };
+
+test('列「結果」の 3 つの値と空は、合格 r-pass、不合格 r-fail、保留 r-hold、実行前 r-none の札で出て、件数の箱は 4 つに分けて数え、読み方は値の意味を持つ', () => {
+  const d = rowsMd('results', [withResult('TC-001', '合格'), withResult('TC-002', '不合格(アプリの不具合の候補)'), withResult('TC-003', '保留(テストケースの修正の提案がある)'), withResult('TC-004', '保留(テストケースの修正の提案がある、設計書への質問がある)'), withResult('TC-005', '')]);
+  const h = html(d);
+  for (const s of ['<span class="pill r-pass">合格</span>', '<span class="pill r-fail">不合格(アプリの不具合の候補)</span>', '<span class="pill r-hold">保留(テストケースの修正の提案がある)</span>', '<span class="pill r-hold">保留(テストケースの修正の提案がある、設計書への質問がある)</span>', '<span class="pill r-none">実行前</span>', '合格 1・不合格 1・保留 2・実行前 1', '<dt>結果の値</dt>', '.pill.r-hold{']) assert.ok(h.includes(s), s);
+  assert.ok(!/class="pill r-(合格|不合格|未実施|実行前)/.test(h), 'class 名は日本語の値を持たない');
+});
+
+test('列「結果」が古い名前「結果(合格、不合格、未実施)」の md も読み、古い値の「不合格」は r-fail、「未実施」は r-none で出る', () => {
+  const d = rowsMd('results-old', [withResult('TC-001', '不合格'), withResult('TC-002', '未実施'), withResult('TC-003', '')], l => l.replace('| 結果(合格、不合格、保留) |', '| 結果(合格、不合格、未実施) |'));
+  assert.ok(fs.readFileSync(path.join(d, 'テストケース-単体.md'), 'utf8').includes('| 結果(合格、不合格、未実施) |'), '古い列の名前の md を書いた');
+  const h = html(d);
+  for (const s of ['<span class="pill r-fail">不合格</span>', '<span class="pill r-none">未実施</span>', '<span class="pill r-none">実行前</span>', '合格 0・不合格 1・保留 0・実行前 2']) assert.ok(h.includes(s), s);
+});
+
+test('期待結果の、番号の付いた期待結果のあとの「外した項目: <項目>(設計書の矛盾。指摘-<番号>)」の文は、最後の番号の行の中で、改行のあとの印「外した項目」に続けて出て、指摘へのリンクを持つ', () => {
+  // 構成の違う 2 つの架空の例: 番号の付いた期待結果のあとに 1 文の行と、番号のない手順と期待結果のあとに 2 文の行
+  const d = rowsMd('omitted', [
+    c => { c[0] = 'TC-001'; c[8] = '1. 予約の画面で、日付を選ぶ。 2. 確定のボタンを押す。'; c[9] = '1. 空いている枠が出る。 2. 「予約を確定しました」が出る。 外した項目: 予約の最後の状態の名前(設計書の矛盾。指摘-1)'; return c; },
+    c => { c[0] = 'TC-002'; c[8] = '貸し出しの画面で、図書の番号を入れて貸し出しのボタンを押す。'; c[9] = '画面の外: 貸し出しの記録が 1 件増える。 外した項目: 1 人が借りられる図書の冊数の上限(設計書の矛盾。指摘-1) 外した項目: 返却の期限の日数(設計書の矛盾。指摘-1)'; return c; },
+  ]);
+  const h = html(d);
+  const card = id => h.split('<details id="単体-' + id + '" class="card">')[1].split('</details>')[0];
+  const c1 = card('tc-001');
+  assert.ok(c1.includes('<td class="mono dim">2</td><td>確定のボタンを押す。</td><td>「予約を確定しました」が出る。<br><span class="off">外した項目</span> 予約の最後の状態の名前(設計書の矛盾。<a href="#指摘-1">指摘-1</a>)</td>'), c1);
+  assert.strictEqual((c1.match(/<td class="mono dim">/g) || []).length, 2, '外した項目の文は、番号の行を増やさない');
+  const c2 = card('tc-002');
+  assert.ok(c2.includes('貸し出しの記録が 1 件増える。<br><span class="off">外した項目</span> 1 人が借りられる図書の冊数の上限(設計書の矛盾。<a href="#指摘-1">指摘-1</a>)<br><span class="off">外した項目</span> 返却の期限の日数(設計書の矛盾。<a href="#指摘-1">指摘-1</a>)'), c2);
+  const c = run(CHECK, d);
+  if (c.status !== 3) assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+});
+
+test('手順だけに番号があり、期待結果が番号を持たない行は、手順と期待結果の全文を 1 行に出し、外した項目の文も出る', () => {
+  const d = rowsMd('steps-only', [c => { c[0] = 'TC-001'; c[8] = '1. 在庫の画面で、商品を選ぶ。 2. 引き当てのボタンを押す。'; c[9] = '「引き当てました」が出る。 外した項目: 引き当てたあとの在庫の数(設計書の矛盾。指摘-1)'; return c; }]);
+  const card = html(d).split('<details id="単体-tc-001" class="card">')[1].split('</details>')[0];
+  assert.ok(card.includes('<td class="mono dim">1</td><td>1. 在庫の画面で、商品を選ぶ。 2. 引き当てのボタンを押す。</td><td>「引き当てました」が出る。<br><span class="off">外した項目</span> 引き当てたあとの在庫の数(設計書の矛盾。<a href="#指摘-1">指摘-1</a>)</td>'), card);
+  assert.ok(!card.includes('この手順では見ない'), '期待結果の全文を出し、「この手順では見ない」の行にしない');
+});
+
 console.log(n + ' 件が成功');

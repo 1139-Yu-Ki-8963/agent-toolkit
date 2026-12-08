@@ -26,6 +26,14 @@ try {
   check('工程を読む', j.工程 === '結合');
   check('14 列の形を見分ける', j.形 === '14 列');
   check('テストベースを読む', j.テストベース.join(',') === 'a.md,b.md');
+  const md2 = path.join(tmp, 'new.md');
+  fs.writeFileSync(md2, `# 単体のテストケース\n\n- テスト環境:\n\n${head.replace('結果(合格、不合格、未実施)', '結果(合格、不合格、保留)')}${row}${kari}`);
+  r = run(md2, app);
+  check('新しい名前の列「結果」も受ける', r.status === 0 && JSON.parse(r.stdout).足りない列と節.length === 0);
+  const nores = path.join(tmp, 'nores.md');
+  fs.writeFileSync(nores, `# 単体のテストケース\n\n${head.replace('| 結果(合格、不合格、未実施) ', '').replace('|---|\n', '\n')}${row.replace('| | | | | |', '| | | | |')}${kari}`);
+  r = run(nores, app);
+  check('列「結果」がないときは新しい名前で出す', r.status === 1 && /列「結果\(合格、不合格、保留\)」/.test(r.stdout));
   const bad = path.join(tmp, 'bad.md');
   fs.writeFileSync(bad, `# 結合のテストケース\n\n${head.replace('| 前提条件 ', '')}${row}`);
   r = run(bad, app);

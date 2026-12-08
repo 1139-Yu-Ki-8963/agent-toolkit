@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', '結果(合格、不合格、未実施)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'], OLD_HEADER = HEADER.filter(h => h !== 'つながる前の行');
+const RESULT_HEAD = '結果(合格、不合格、保留)', OLD_RESULT_HEAD = '結果(合格、不合格、未実施)', HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', RESULT_HEAD, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'], OLD_HEADER = HEADER.filter(h => h !== 'つながる前の行');
 const KEYS = ['id', 'target', 'viewpoint', 'check', 'technique', 'precondition', 'prev', 'preparation', 'steps', 'expected', 'result', 'actual', 'date', 'tester', 'evidence'];
 const HEADS = {
   '網羅': ['確かめるべきもの', '種類', 'テストケース', '網羅', '確かめていない理由'],
@@ -144,7 +144,7 @@ function parseMd(file) {
     }
     i++;
   }
-  const main = sections[0].tables[0];
+  const main = sections[0].tables[0]; if (main) main.head = main.head.map(h => h === OLD_RESULT_HEAD ? RESULT_HEAD : h);
   if (!main || ![HEADER, OLD_HEADER].some(h => main.head.join('|') === h.join('|'))) fail(file + ' のテストケースの表の見出しの行が 15 列(古い md は、列「つながる前の行」のない 14 列)の決まった形でない');
   const cases = main.rows.map(r => {
     if (r.length !== main.head.length) fail(file + ' の行「' + (r[0] || '') + '」のセルが ' + r.length + ' 個で、' + main.head.length + ' 個でない');
@@ -219,7 +219,7 @@ function rich(s, stage) {
     .replace(/TC-\d+/g, id => stage ? tcA(stage, id) : id)
     .replace(/指摘-\d+/g, n => '<a href="#' + n + '">' + n + '</a>')
     .replace(/仮-\d+/g, t => '<span class="tmp">' + t + '</span>')
-    .replace(/画面の外:/g, '<span class="off">画面の外</span>');
+    .replace(/画面の外:/g, '<span class="off">画面の外</span>').replace(/\s*外した項目: /g, '<br><span class="off">外した項目</span> ');
 }
 function numbered(s) {
   const map = new Map();
@@ -227,7 +227,7 @@ function numbered(s) {
   for (const p of parts) { const m = p.match(/^(\d+)\.\s*(.*)$/); if (m) map.set(+m[1], m[2]); }
   return map;
 }
-const resultOf = c => c.result || '未実施';
+const resultOf = c => c.result || '実行前', RESULT_KIND = [['合格', /^合格$/, 'r-pass'], ['不合格', /^不合格/, 'r-fail'], ['保留', /^保留/, 'r-hold']], resultKind = c => RESULT_KIND.find(k => k[1].test(c.result || '')) || ['実行前', null, 'r-none'];
 
 function renderStage(doc, bases, store) {
   const S = doc.stage;
@@ -245,7 +245,7 @@ function renderStage(doc, bases, store) {
   const tester = tmpRows.length - others.length;
   const affected = st['この工程に影響のある指摘'] ? expand(st['この工程に影響のある指摘'], '指摘-') : null;
   const resultCounts = {};
-  doc.cases.forEach(c => { resultCounts[resultOf(c)] = (resultCounts[resultOf(c)] || 0) + 1; });
+  doc.cases.forEach(c => { resultCounts[resultKind(c)[0]] = (resultCounts[resultKind(c)[0]] || 0) + 1; });
 
   // ---------- 今回の状態 ----------
   const first = /^1 回目/.test(st['回'] || '');
@@ -262,7 +262,7 @@ function renderStage(doc, bases, store) {
   else if (others.length) nextText = 'テストを行う人以外に確かめる仮に決めた点が ' + others.length + ' 件残っている。確かめる相手に聞いてテストベースを直し、もう一度流す。';
   else nextText = 'この工程に影響のある指摘は 0 件で、テストを行う人以外に確かめる仮に決めた点も 0 件。確定してよいかを、確認する人が決める。';
   const kpi = (label, n, sub, warn) => '<div class="kpi' + (warn ? ' warn' : '') + '"><div class="lbl">' + label + '</div><div class="num">' + n + ' <small>件</small></div><div class="sub">' + sub + '</div></div>';
-  const resultText = ['合格', '不合格', '未実施'].map(k => k + ' ' + (resultCounts[k] || 0)).join('・');
+  const resultText = ['合格', '不合格', '保留', '実行前'].map(k => k + ' ' + (resultCounts[k] || 0)).join('・');
   const diffKeys = [['消えた指摘', 'gone'], ['増えた指摘', 'new'], ['残った指摘', '']];
   const diffHtml = first ?'<p class="sub">前の回との差: なし(この工程の 1 回目)</p>'
     : '<div class="diff"><span class="lbl">前の回との差</span>' + diffKeys.map(([k, c]) => '<span class="dchip ' + c + '">' + k + ' <b>' + list(k).length + '</b></span>').join('') + '<span class="dchip">仮に決めた点 <b>' + esc(st['仮に決めた点の件数'] || '') + '</b></span></div>'
@@ -279,7 +279,7 @@ function renderStage(doc, bases, store) {
   const cards = doc.cases.map(c => {
     const steps = numbered(c.steps), exp = numbered(c.expected);
     const nums = [...new Set([...steps.keys(), ...exp.keys()])].sort((a, b) => a - b);
-    const rows = nums.length
+    const rows = nums.length && exp.size
       ? nums.map(n => '<tr><td class="mono dim">' + n + '</td><td>' + R(steps.get(n) || '') + '</td><td>' + (exp.has(n) ? R(exp.get(n)) : '<span class="faint">この手順では見ない</span>') + '</td></tr>').join('')
       : '<tr><td class="mono dim">1</td><td>' + R(c.steps) + '</td><td>' + R(c.expected) + '</td></tr>';
     const used = [...new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])];
@@ -289,7 +289,7 @@ function renderStage(doc, bases, store) {
     }).join('') + '</ul></div>' : '';
     const dash = v => v ? esc(v) : '—';
     return `<details id="${esc(tcId(S, c.id))}" class="card">
-<summary><span class="mono">${esc(c.id)}</span><span class="ck">${esc(c.check)}</span><span class="pill r-${esc(resultOf(c))}">${esc(resultOf(c))}</span></summary>
+<summary><span class="mono">${esc(c.id)}</span><span class="ck">${esc(c.check)}</span><span class="pill ${resultKind(c)[2]}">${esc(resultOf(c))}</span></summary>
 <dl class="grid3"><div><dt>対象</dt><dd>${esc(c.target)}</dd></div><div><dt>テスト観点</dt><dd>${esc(c.viewpoint)}</dd></div><div><dt>テスト技法</dt><dd>${esc(c.technique)}</dd></div>
 <div class="full"><dt>1. 前提条件</dt><dd>${R(c.precondition)}</dd></div>${c.prev === undefined ? '' : '<div class="full"><dt>つながる前の行</dt><dd>' + (c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')) + '</dd></div>'}<div class="full"><dt>2. 準備</dt><dd>${R(c.preparation)}</dd></div></dl>
 <table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody>${rows}</tbody></table>
@@ -499,7 +499,7 @@ ${tmpHtml}
 }
 
 
-const STYLE = ":root{--bg:#f5f6f8;--card:#fff;--fg:#1c2430;--muted:#566273;--faint:#8a94a3;--line:#d9dee6;--head:#eef1f5;--accent:#2f5d8a;--accent-bg:#e3ecf6;--ok:#1d7a4a;--ok-bg:#e2f3ea;--warn:#7a4f00;--warn-bg:#fbf0d9;--warn-bg2:#fdf6e7;--ng:#b3261e;--off-bg:#f0f1f4}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--bg:#15181d;--card:#1d2127;--fg:#e4e7ec;--muted:#a3acb8;--faint:#7c8694;--line:#343a44;--head:#252a32;--accent:#8db4e2;--accent-bg:#22324a;--ok:#6fd19a;--ok-bg:#1c3328;--warn:#f0c46b;--warn-bg:#3a3018;--warn-bg2:#2f2915;--ng:#ff8a80;--off-bg:#22262d;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#15181d;--card:#1d2127;--fg:#e4e7ec;--muted:#a3acb8;--faint:#7c8694;--line:#343a44;--head:#252a32;--accent:#8db4e2;--accent-bg:#22324a;--ok:#6fd19a;--ok-bg:#1c3328;--warn:#f0c46b;--warn-bg:#3a3018;--warn-bg2:#2f2915;--ng:#ff8a80;--off-bg:#22262d;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 \"Hiragino Sans\",\"Hiragino Kaku Gothic ProN\",\"Noto Sans JP\",\"Yu Gothic\",Meiryo,sans-serif}\na{color:var(--accent)}\n.page{max-width:1180px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px}\n.view{display:flex;flex-direction:column;gap:20px}.view[hidden]{display:none}\nh1{margin:0;font-size:28px;line-height:1.3}h2{margin:0 0 8px;font-size:20px}h3{margin:12px 0 6px;font-size:15px}\n.sub{color:var(--muted);font-size:14px}.small{font-size:12px}.faint{color:var(--faint)}.dim{color:var(--muted)}.b{font-weight:700;margin-bottom:4px}\n.lbl{font-size:12px;color:var(--muted);letter-spacing:.04em}.lbl.warn{color:var(--warn);font-weight:500}\n.mono{font-family:ui-monospace,\"SF Mono\",Menlo,monospace;font-size:13px;white-space:nowrap}\n.box,.card{background:var(--card);border:1px solid var(--line);border-radius:8px}.box{padding:14px 18px}.card{overflow:hidden}\n.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 24px}\n.tmp{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--warn-bg);color:var(--warn);border-radius:4px;padding:0 4px;white-space:nowrap}\n.off{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:4px;white-space:nowrap}\n.pill{display:inline-block;font-size:12px;font-weight:500;padding:1px 10px;border-radius:999px;background:var(--head);color:var(--muted);white-space:nowrap}\n.pill.r-合格{background:var(--ok-bg);color:var(--ok)}.pill.r-不合格{background:var(--warn-bg);color:var(--ng)}\ndl dt{font-size:12px;color:var(--muted)}dl dd{margin:2px 0 0}\n.scroll{overflow-x:auto}\n.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;background:var(--head);padding:8px 14px;border-bottom:1px solid var(--line)}.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}\n.card header{display:flex;gap:12px;align-items:baseline;padding:14px 20px;border-bottom:1px solid var(--line)}.card h3{margin:0;font-size:17px;flex:1}\n.card>dl{margin:0;padding:14px 20px}\n.tmpbox{background:var(--warn-bg2);border-top:1px solid var(--line);padding:12px 20px;font-size:14px}.tmpbox ul{margin:4px 0 0;padding-left:1.2em}\n.res{border-top:1px dashed var(--line);font-size:14px}\n.num{font-size:24px;font-weight:700;line-height:1.2}.num small{font-size:14px;font-weight:400;color:var(--muted)}.gone{color:var(--ok)}.new{color:var(--ng)}\n.note{font-size:12px;color:var(--muted)}\n.mx{border-collapse:collapse;font-size:13.5px;background:var(--card);width:100%}.mx.wide{min-width:1000px}\n.mx th,.mx td{border:1px solid var(--line);padding:7px 10px;vertical-align:top;text-align:left}.mx thead th{background:var(--head);font-size:12px;font-weight:500;color:var(--muted)}\n.ln{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted);text-align:right}.src{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n.k-rule{color:var(--ok);font-weight:500}.k-other{color:var(--accent)}.k-none{color:var(--faint)}\n.covered,.use{background:var(--ok-bg)}.nospec{background:var(--warn-bg);color:var(--warn)}.skip{color:var(--muted)}.offc{background:var(--off-bg);color:var(--faint)}\n.miss{color:var(--ng);font-weight:500}\n@media (max-width:760px){.grid3,.grid4{grid-template-columns:1fr}}";
+const STYLE = ":root{--bg:#f5f6f8;--card:#fff;--fg:#1c2430;--muted:#566273;--faint:#8a94a3;--line:#d9dee6;--head:#eef1f5;--accent:#2f5d8a;--accent-bg:#e3ecf6;--ok:#1d7a4a;--ok-bg:#e2f3ea;--warn:#7a4f00;--warn-bg:#fbf0d9;--warn-bg2:#fdf6e7;--ng:#b3261e;--off-bg:#f0f1f4}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--bg:#15181d;--card:#1d2127;--fg:#e4e7ec;--muted:#a3acb8;--faint:#7c8694;--line:#343a44;--head:#252a32;--accent:#8db4e2;--accent-bg:#22324a;--ok:#6fd19a;--ok-bg:#1c3328;--warn:#f0c46b;--warn-bg:#3a3018;--warn-bg2:#2f2915;--ng:#ff8a80;--off-bg:#22262d;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#15181d;--card:#1d2127;--fg:#e4e7ec;--muted:#a3acb8;--faint:#7c8694;--line:#343a44;--head:#252a32;--accent:#8db4e2;--accent-bg:#22324a;--ok:#6fd19a;--ok-bg:#1c3328;--warn:#f0c46b;--warn-bg:#3a3018;--warn-bg2:#2f2915;--ng:#ff8a80;--off-bg:#22262d;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 \"Hiragino Sans\",\"Hiragino Kaku Gothic ProN\",\"Noto Sans JP\",\"Yu Gothic\",Meiryo,sans-serif}\na{color:var(--accent)}\n.page{max-width:1180px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px}\n.view{display:flex;flex-direction:column;gap:20px}.view[hidden]{display:none}\nh1{margin:0;font-size:28px;line-height:1.3}h2{margin:0 0 8px;font-size:20px}h3{margin:12px 0 6px;font-size:15px}\n.sub{color:var(--muted);font-size:14px}.small{font-size:12px}.faint{color:var(--faint)}.dim{color:var(--muted)}.b{font-weight:700;margin-bottom:4px}\n.lbl{font-size:12px;color:var(--muted);letter-spacing:.04em}.lbl.warn{color:var(--warn);font-weight:500}\n.mono{font-family:ui-monospace,\"SF Mono\",Menlo,monospace;font-size:13px;white-space:nowrap}\n.box,.card{background:var(--card);border:1px solid var(--line);border-radius:8px}.box{padding:14px 18px}.card{overflow:hidden}\n.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 24px}\n.tmp{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--warn-bg);color:var(--warn);border-radius:4px;padding:0 4px;white-space:nowrap}\n.off{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:4px;white-space:nowrap}\n.pill{display:inline-block;font-size:12px;font-weight:500;padding:1px 10px;border-radius:999px;background:var(--head);color:var(--muted);white-space:nowrap}\n.pill.r-pass{background:var(--ok-bg);color:var(--ok)}.pill.r-fail{background:var(--warn-bg);color:var(--ng)}.pill.r-hold{background:var(--accent-bg);color:var(--accent)}\ndl dt{font-size:12px;color:var(--muted)}dl dd{margin:2px 0 0}\n.scroll{overflow-x:auto}\n.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;background:var(--head);padding:8px 14px;border-bottom:1px solid var(--line)}.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}\n.card header{display:flex;gap:12px;align-items:baseline;padding:14px 20px;border-bottom:1px solid var(--line)}.card h3{margin:0;font-size:17px;flex:1}\n.card>dl{margin:0;padding:14px 20px}\n.tmpbox{background:var(--warn-bg2);border-top:1px solid var(--line);padding:12px 20px;font-size:14px}.tmpbox ul{margin:4px 0 0;padding-left:1.2em}\n.res{border-top:1px dashed var(--line);font-size:14px}\n.num{font-size:24px;font-weight:700;line-height:1.2}.num small{font-size:14px;font-weight:400;color:var(--muted)}.gone{color:var(--ok)}.new{color:var(--ng)}\n.note{font-size:12px;color:var(--muted)}\n.mx{border-collapse:collapse;font-size:13.5px;background:var(--card);width:100%}.mx.wide{min-width:1000px}\n.mx th,.mx td{border:1px solid var(--line);padding:7px 10px;vertical-align:top;text-align:left}.mx thead th{background:var(--head);font-size:12px;font-weight:500;color:var(--muted)}\n.ln{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted);text-align:right}.src{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n.k-rule{color:var(--ok);font-weight:500}.k-other{color:var(--accent)}.k-none{color:var(--faint)}\n.covered,.use{background:var(--ok-bg)}.nospec{background:var(--warn-bg);color:var(--warn)}.skip{color:var(--muted)}.offc{background:var(--off-bg);color:var(--faint)}\n.miss{color:var(--ng);font-weight:500}\n@media (max-width:760px){.grid3,.grid4{grid-template-columns:1fr}}";
 
 function readStore(htmlPath) {
   if (!fs.existsSync(htmlPath)) return { next: 1, bases: [], updated: {}, findings: [] };
@@ -619,11 +619,11 @@ function renderGuide() {
     + '<div class="grid2"><div class="box"><div class="b">確認する人(くり返しの間)</div><ol>'
     + '<li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「テストベースへの指摘」で直し方の案を、網羅表の項目で見送った所と仕様にない所を見る。</li><li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li>'
     + '<li>見つけた誤りを分ける。テストベースの誤りは、テストベースを直す。AI の作り方の誤りは、チャットで伝える。今回は直さないものは、そのままにする。</li><li>テストベースを直したら、スキルを流し直す。md は次の回に作り直すので、手で直さない。</li></ol></div>'
-    + '<div class="box"><div class="b">テストを行う人(確定のあと)</div><ol><li>「前提条件」の状態にする。</li><li>「準備」のものを用意する。</li><li>手順を 1 から順に行い、同じ番号の期待結果と合うかを見る。</li><li>結果を、テストケースの md の結果の列に書く。</li></ol></div></div>'
+    + '<div class="box"><div class="b">テストを行う人(確定のあと)</div><ol><li>「前提条件」の状態にする。</li><li>「準備」のものを用意する。</li><li>手順を 1 から順に行い、同じ番号の期待結果と合うかを見る。</li><li>結果を、テストケースの md の結果の列に、合格、不合格(アプリの不具合の候補)、保留(&lt;理由&gt;)のどれかで書く。</li></ol></div></div>'
     + '<div class="box"><div class="b">指摘の直し方の選び方(確認する人)</div><ul><li>テストベースの誤りなら、「直し方の案」を見て、テストベースを直す。自分で直せないときは、「確かめる相手」に渡す。</li><li>指摘そのものが誤り(AI の作り方の誤り)なら、チャットで伝える。</li><li>今回は直さないと決めたものは、そのままにする。スキルは、この決定を記録しない。</li><li>直したら、スキルを流し直す。直った指摘は、次の回に、その工程の一覧から消える。</li></ul></div>'
     + '<dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>仕様に書かれていないので、仮に決めた点。中身と確かめる相手は、各テストケースの中と「仮に決めた点」にある。</dd></div><div><dt><span class="off">画面の外</span></dt><dd>受信箱、API の応答、会員の状態のような、画面でない所で確かめる結果。</dd></div>'
     + '<div><dt>テストベース</dt><dd>テストのために集めた情報で、仕様書、画面定義書、要件定義書、API の仕様のような、文字で書かれたインプット資料。ソースコード、テストケース、テスト計画書は含まない。</dd></div>'
-    + '<div><dt>欠落・矛盾・曖昧</dt><dd>欠落: テストベースに書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div></dl></section>';
+    + '<div><dt>欠落・矛盾・曖昧</dt><dd>欠落: テストベースに書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div><div><dt>結果の値</dt><dd>合格: 手順のとおりに行い、期待結果のとおりになった。不合格(アプリの不具合の候補): 環境の不足とテストコードの誤りを除いても、期待結果のとおりにならなかった。保留(テストケースの修正の提案がある、設計書への質問がある): テストケースを直す案か、テストベースへの質問があり、答えが出るまで合否を決めない。期待結果から外した項目を持つテストケースも、保留にする。実行前: 結果の列が空。</dd></div><div><dt><span class="off">外した項目</span></dt><dd>テストベースの矛盾のために、期待結果から外した項目。括弧の中の指摘の番号が、その矛盾の指摘を指す。</dd></div></dl></section>';
 }
 
 const CSS_EXTRA = `

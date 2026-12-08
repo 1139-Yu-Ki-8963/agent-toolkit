@@ -43,30 +43,37 @@ const run = (cwd, extra, ...a) => {
 };
 const calls = () => (fs.existsSync(callLog) ? fs.readFileSync(callLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
 const code = (out, name) => out.match(new RegExp(`^関門 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
+const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
+const MATCH_HEAD = '| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n';
+const TEMP = '\n## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 値 | a.ts:3 |\n\n';
+const replace = (dir, p, a, b) => w(dir, p, fs.readFileSync(path.join(dir, p), 'utf8').replace(a, b));
 
-// 関門がすべて合格する e2e のフォルダを作る。
+// 関門がすべて合格する e2e のフォルダを作る(例 1: 注文の一覧と詳細。呼び名「店員か店長」を 1 語として引く)。
 function makeOk(dir) {
-  w(dir, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n| TC-001 | だれ: 管理者。画面: /a。データ: b。 | なし |\n| TC-002 | だれ: 管理者。画面: /a。データ: b。 | TC-001 |\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 |\n|---|---|\n| 仮-1 | a |\n');
-  w(dir, 'テストデータの計画-結合.md', '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 会員 1 人 | 消す | 画面 | member |\n| TC-002 | なし | なし | 画面 | なし |\n');
-  w(dir, '突き合わせ-結合.md', '| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n| TC-001 | 食い違いなし | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n| TC-002 | 埋める | 期待結果のまま書く | なし | いいえ | 合う | a.ts:2 |\n\n## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 値 | a.ts:3 |\n');
-  w(dir, '手引き.md', '## テスト用アカウント\n\n| 名前 | e2e の名前 |\n|---|---|\n| 管理者 | admin |\n');
+  w(dir, 'テストケース/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n| TC-001 | だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし |\n| TC-002 | だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 取り消した注文が 1 件ある。 | TC-001 |\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 |\n|---|---|\n| 仮-1 | a |\n');
+  w(dir, 'テストデータの計画-結合.md', '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 注文 1 件 | 注文の明細、注文の順に、番号の頭が E2E-結合-TC-001- の行を消す | 画面 | oneOrder |\n| TC-002 | なし | なし | 画面 | なし |\n');
+  w(dir, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n${MATCH_HEAD}| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n| TC-002 | 埋める、不一致 | 期待結果のまま書く | 「取り消し済み」と出る | いいえ | 合う | a.ts:2 |\n${TEMP}${PROPOSAL}`);
+  w(dir, '手引き.md', '# 手引き\n\n## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 確かめ |\n|---|---|---|---|\n| 店員のアカウント | 店員か店長 | clerk | 通った |\n\n## 画面の一覧とたどり方\n\n| 画面 | URL | URL で開いてよい | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|---|\n| 注文の一覧 | `/orders` | はい | メニューの「注文」 |\n| 注文の詳細 | /orders/:id | はい | 注文の一覧で番号を押す |\n| 決済 | /orders/:id/pay | いいえ | 詳細の「支払う」 |\n\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| TC-001 | 注文が 1 件ある | 通った |\n');
+  w(dir, 'results/try/counts.json', JSON.stringify({ before: { orders: 3, order_items: 5 }, after: { orders: 3, order_items: 5 } }));
   w(dir, 'package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '0.17.2' } }));
   w(dir, 'package-lock.json', JSON.stringify({ packages: { 'node_modules/e2e': { version: '0.26.1' }, 'node_modules/@e2e-dev/web': { version: '0.17.2' } } }));
   w(dir, '.npmrc', 'save-exact=true\nengine-strict=true\n');
   w(dir, '.config/e2e/telemetry.json', JSON.stringify({ enabled: false }));
-  w(dir, '.env.local', `E2E_USER_ADMIN_PASSWORD=${SECRET}\n`);
+  w(dir, '.env.local', `E2E_USER_CLERK_PASSWORD=${SECRET}\n`);
   w(dir, 'e2e.config.ts', 'export default {};\n');
-  w(dir, 'tests/auth.setup.e2e.ts', 'export {};\n');
+  w(dir, 'tests/auth.setup.e2e.ts', "await app.open('/login');\n");
+  w(dir, 'tests/結合-TC-001.e2e.ts', "await app.open('/orders');\nawait app.open(`/orders/${order.id}`, { wait: true });\n");
+  w(dir, '.e2e/try-files/試し-TC-002.e2e.ts', 'await page.goto("/orders?page=2");\n');
 }
 
 try {
-  // 正常: 10 個の関門がすべて 0 で、npm を決まった引数の並びで 4 回呼ぶ。
+  // 正常: 11 個の関門がすべて 0 で、npm を決まった引数の並びで 4 回呼ぶ。
   const ok = path.join(tmp, 'ok');
   makeOk(ok);
   const r0 = run(ok, {}, '結合');
-  const names = ['pins', 'telemetry', 'doctor', 'setup', '計画と prep', '突き合わせ', 'つながり', 'アカウント', '秘密の値', '試しのファイル'];
+  const names = ['pins', 'telemetry', 'doctor', 'setup', '計画と prep', '突き合わせ', 'つながり', 'アカウント', '秘密の値', '試しのファイル', 'URL で開く'];
   check('すべて合格なら 0', r0.status === 0, `終了コード ${r0.status}、出力 ${r0.stdout.trim()}`);
-  check('関門ごとに終了コード 0 を出す', names.every((n) => code(r0.stdout, n) === '0'), r0.stdout.trim());
+  check('関門 11 個ごとに終了コード 0 を出す', names.every((n) => code(r0.stdout, n) === '0') && (r0.stdout.match(/^関門 /gm) ?? []).length === 11, r0.stdout.trim());
   const want = [
     ['run', 'e2e', '--', 'telemetry'],
     ['run', 'e2e', '--', 'doctor', '--json'],
@@ -75,19 +82,49 @@ try {
   ];
   check('npm の引数の並び', JSON.stringify(calls()) === JSON.stringify(want), JSON.stringify(calls()));
 
-  // 指摘あり: doctor が落ち、つながりが「合わない」、試しのファイルが残り、秘密の値がテストにある。
-  w(ok, '突き合わせ-結合.md', fs.readFileSync(path.join(ok, '突き合わせ-結合.md'), 'utf8').replace('| 合う |', '| 合わない |'));
+  // 正常: つながりが「合わない」の行が、表「テストケースの修正の提案」に同じ ID の行を持つ。
+  replace(ok, '突き合わせ-結合.md', '| 合う |', '| 合わない |');
+  w(ok, '突き合わせ-結合.md', `${fs.readFileSync(path.join(ok, '突き合わせ-結合.md'), 'utf8')}| TC-002 | データ: 取り消した注文が 1 件ある。 | データ: 取り消し済みの注文が 1 件ある。 | docs/設計/注文.md:88 | |\n`);
+  const rl = run(ok, {}, '結合');
+  check('「合わない」と提案の行の組は、つながりも突き合わせも 0', code(rl.stdout, 'つながり') === '0' && code(rl.stdout, '突き合わせ') === '0', rl.stdout.trim());
+
+  // 指摘あり: doctor が落ち、提案の行のない「合わない」があり、試しのファイルが残り、秘密の値がテストにある。
+  makeOk(ok);
+  replace(ok, '突き合わせ-結合.md', '| 合う |', '| 合わない |');
   w(ok, 'tests/試し-TC-001.e2e.ts', '');
   w(ok, 'tests/a.e2e.ts', `const p = '${SECRET}';\n`);
   const r1 = run(ok, { FAKE_NPM_DOCTOR: '1' }, '結合');
   check('不合格があれば 1', r1.status === 1, `終了コード ${r1.status}`);
   check('doctor は 1', code(r1.stdout, 'doctor') === '1', r1.stdout.trim());
-  check('つながりは 1', code(r1.stdout, 'つながり') === '1', r1.stdout.trim());
+  check('提案の行のない「合わない」で、つながりは 1', code(r1.stdout, 'つながり') === '1' && /TC-002: つながりが「合わない」で、表「テストケースの修正の提案」にこの ID の行がない/.test(r1.stdout), r1.stdout.trim());
   check('試しのファイルは 1', code(r1.stdout, '試しのファイル') === '1', r1.stdout.trim());
   check('秘密の値は 1 で、値を出さない', code(r1.stdout, '秘密の値') === '1' && /tests\/a\.e2e\.ts: 秘密の値が 1 種類ある/.test(r1.stdout) && !r1.stdout.includes(SECRET), r1.stdout.trim());
   check('ほかの関門は 0', code(r1.stdout, 'pins') === '0' && code(r1.stdout, 'setup') === '0', r1.stdout.trim());
 
-  // 呼び出しの誤り: 工程がない。読むファイルがない(手引き.md)。
+  // 指摘あり(例 2: 図書の貸し出しと返却): 消し方が「残る」を持ち、件数が前と後で違い、古い種類と扱いの値を持ち、
+  // 提案の承認が決まった値でなく、手引きにない呼び名と「まだ」の確かめがあり、「いいえ」の画面と式の引数で URL を開く。
+  const ng = path.join(tmp, 'ng');
+  makeOk(ng);
+  replace(ng, 'テストデータの計画-結合.md', '番号の頭が E2E-結合-TC-001- の行を消す', '本を消す。記録の部品の表の行は残る');
+  w(ng, 'results/try/counts.json', JSON.stringify({ before: { loans: 1, books: 4 }, after: { loans: 3, books: 4, audit_logs: 2 } }));
+  replace(ng, '突き合わせ-結合.md', '| TC-001 | 一致 | 期待結果のまま書く |', '| TC-001 | 食い違う | アプリの実際に合わせて書く |');
+  w(ng, '突き合わせ-結合.md', `${fs.readFileSync(path.join(ng, '突き合わせ-結合.md'), 'utf8')}| TC-001 | 1. 「返す」を押す。 | 1. 本の行の「返す」を押す。 | docs/設計/貸し出し.md:12 | はい |\n`);
+  replace(ng, 'テストケース/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 取り消した', 'だれ: 利用者。画面: 注文の一覧(/orders)。データ: 取り消した');
+  replace(ng, '手引き.md', '| TC-001 | 注文が 1 件ある | 通った |', '| TC-001 | 注文が 1 件ある | まだ |');
+  w(ng, 'prep/open.ts', "export const go = (app, id) => app.open('/books/' + id);\n");
+  w(ng, 'services/pay.ts', '\nawait page.goto(`/orders/${id}/pay`);\n');
+  const r4 = run(ng, {}, '結合');
+  check('計画と prep は 1 で、「残る」と件数の違いを出す', code(r4.stdout, '計画と prep') === '1' && /列「消し方」/.test(r4.stdout) && /loans: 前 1、後 3/.test(r4.stdout) && /audit_logs: 前 なし、後 2/.test(r4.stdout), r4.stdout.trim());
+  check('突き合わせは 1 で、古い種類と扱いと、承認の値を出す', code(r4.stdout, '突き合わせ') === '1' && /列「種類」/.test(r4.stdout) && /列「扱い」/.test(r4.stdout) && /列「承認」/.test(r4.stdout), r4.stdout.trim());
+  check('アカウントは 1 で、列「テストケースでの呼び名」にない呼び名と「まだ」を出す', code(r4.stdout, 'アカウント') === '1' && /呼び名「利用者」/.test(r4.stdout) && !/呼び名「店員か店長」/.test(r4.stdout) && /要るデータ: TC-001: 列「確かめ」/.test(r4.stdout), r4.stdout.trim());
+  check('URL で開くは 1 で、「いいえ」の画面と式の引数を「<ファイル>:<行>: <URL>」で出し、auth.setup.e2e.ts を除く', code(r4.stdout, 'URL で開く') === '1' && r4.stdout.includes('services/pay.ts:2: /orders/${id}/pay') && /prep\/open\.ts:1: '\/books\/' \+ id/.test(r4.stdout) && !/auth\.setup/.test(r4.stdout), r4.stdout.trim());
+
+  // counts.json がないときは、読むファイルがないの 2 でなく、不合格の 1 にする。
+  fs.rmSync(path.join(ng, 'results/try/counts.json'));
+  const r5 = run(ng, {}, '結合');
+  check('counts.json がないと、計画と prep は 1', code(r5.stdout, '計画と prep') === '1' && /results\/try\/counts\.json: 読めないか、JSON でない/.test(r5.stdout), r5.stdout.trim());
+
+  // 呼び出しの誤り: 工程がない。読むファイルがない(手引き.md、表「テストケースの修正の提案」)。
   const r2 = run(ok, {});
   check('工程がないと 2', r2.status === 2 && r2.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r2.status}`);
   const miss = path.join(tmp, 'miss');
@@ -96,7 +133,11 @@ try {
   const r3 = run(miss, {}, '結合');
   const first = r3.stdout.split('\n')[0];
   check('手引きがないと 2 で、1 行目に理由', r3.status === 2 && first.includes('アカウント') && first.includes('手引き.md'), `終了コード ${r3.status}、1 行目 ${first}`);
-  check('読めない関門だけが 2', code(r3.stdout, 'アカウント') === '2' && code(r3.stdout, 'pins') === '0', r3.stdout.trim());
+  check('読めない関門だけが 2', code(r3.stdout, 'アカウント') === '2' && code(r3.stdout, 'URL で開く') === '2' && code(r3.stdout, 'pins') === '0', r3.stdout.trim());
+  makeOk(miss);
+  replace(miss, '突き合わせ-結合.md', PROPOSAL, '');
+  const r6 = run(miss, {}, '結合');
+  check('表「テストケースの修正の提案」がないと、突き合わせは 2', code(r6.stdout, '突き合わせ') === '2' && /見出し「テストケースの修正の提案」の下の表がない/.test(r6.stdout), r6.stdout.trim());
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

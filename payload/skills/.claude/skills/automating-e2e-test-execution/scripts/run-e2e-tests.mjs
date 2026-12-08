@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 全行を 2 回続けて流し、1 ファイルずつ流して、流しごとに report と rows を確かめる(step 4-1)。
+// 全行を 2 回続けて流し、1 ファイルずつ流して、流しごとに report と rows を確かめる(step 4-1)。落ちた流しがあっても、すべての流しを最後まで流す。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程> <テストケースの md>
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
 // 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/<流しの名前>.txt に書く。標準出力の最後の行は、流しの結果の要約の JSON とする。
@@ -89,9 +89,7 @@ const runs = [];
 for (const [name, output, args, want, all] of plan) {
   const one = check(name, output, run(name, output, args), want, all);
   runs.push(one);
-  if (one.passed) continue;
-  if (one.failed.length === 0) stop(`流し ${name} が落ちたが、落ちたテストの行の ID がない(${one.violations.join('、')})`);
-  break;
+  if (!one.passed && one.failed.length === 0) stop(`流し ${name} が落ちたが、落ちたテストの行の ID がない(${one.violations.join('、')})`);
 }
 for (const r of runs) {
   console.log(`流し ${r.name}(${r.output}): ${r.passed ? '合格' : '不合格'}`);

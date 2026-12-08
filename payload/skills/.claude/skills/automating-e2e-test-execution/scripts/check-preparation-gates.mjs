@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// テスト準備の関門 10 個を流して確かめる(step 2-4)。カレントのフォルダは <e2e のフォルダ>。
+// テスト準備の関門 11 個を流して確かめる(step 2-4)。カレントのフォルダは <e2e のフォルダ>。
 // 使い方: node check-preparation-gates.mjs <工程>
 // 関門ごとに、違反の行と「関門 <名前>: 終了コード <値>」の行を出す。秘密の値と npm の出力は出さない。
-// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない。
+// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -13,6 +13,8 @@ const MD = `テストケース/テストケース-${stage}.md`;
 const PLAN = `テストデータの計画-${stage}.md`;
 const MATCH = `突き合わせ-${stage}.md`;
 const GUIDE = '手引き.md';
+const PROPOSAL = 'テストケースの修正の提案';
+const COUNTS = 'results/try/counts.json';
 class Unreadable extends Error {}
 let errors = [];
 const fail = (m) => errors.push(m);
@@ -72,9 +74,9 @@ function col(t, name) {
 const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows.map((r) => r[c]); };
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
 
-// 表が 1 行以上を持ち、基準の表の値が 1 行ずつあり、列の値が正規表現に合う。
-function checkTable(t, label, keys, conds) {
-  if (t.rows.length === 0) fail(`${label} の表が 0 行`);
+// 表が 1 行以上を持ち(allowEmpty のときは 0 行でもよい)、基準の表の値が 1 行ずつあり、列の値が正規表現に合う。
+function checkTable(t, label, keys, conds, allowEmpty = false) {
+  if (t.rows.length === 0 && !allowEmpty) fail(`${label} の表が 0 行`);
   if (keys) {
     const [name, base, baseCol] = keys;
     const want = values(base, baseCol);
@@ -148,10 +150,11 @@ const GATES = [
   ['setup', () => {
     runAndReport(['run', 'e2e', '--', 'run', 'tests/auth.setup.e2e.ts', '--output', 'results/setup'], 'results/setup/report.json');
   }],
-  // 関門 5: テストデータの計画の行がテストケースの md と 1 行ずつ同じで、準備の流しと群「[準備] <工程>-<ID>」が合格する。
+  // 関門 5: テストデータの計画の行がテストケースの md と 1 行ずつ同じで、消し方が「残る」を持たず、準備の流しと群「[準備] <工程>-<ID>」が合格し、
+  // 試しを全件流す流しの前と後の、アプリが書く表の件数が同じ。
   ['計画と prep', () => {
     const plan = table(PLAN, '-');
-    checkTable(plan, PLAN, ['ID', table(MD, '-'), 'ID'], { 作るデータ: '.', 消し方: '.', 読むデータ: '.', fixture: '.' });
+    checkTable(plan, PLAN, ['ID', table(MD, '-'), 'ID'], { 作るデータ: '.', 消し方: '^(?!.*残る).+$', 読むデータ: '.', fixture: '.' });
     const rs = runAndReport(['run', 'prep:check'], 'results/prep/report.json');
     const c = col(plan, '作るデータ');
     for (const r of plan.rows) {
@@ -161,19 +164,27 @@ const GATES = [
       if (mine.length === 0) fail(`${r[0]}: 「${name}」のテストがない`);
       for (const x of mine) if (x.status !== 'passed') fail(`${r[0]}: ${x.status}`);
     }
+    let j;
+    try { j = JSON.parse(fs.readFileSync(COUNTS, 'utf8')); } catch { fail(`${COUNTS}: 読めないか、JSON でない`); return; }
+    const b = j.before ?? {};
+    const a = j.after ?? {};
+    if (Object.keys(b).length === 0) fail(`${COUNTS}: before に表がない`);
+    for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) if (b[k] !== a[k]) fail(`${COUNTS}: ${k}: 前 ${b[k] ?? 'なし'}、後 ${a[k] ?? 'なし'}`);
   }],
-  // 関門 6: 突き合わせのすべての行が種類と扱いを持ち、すべての仮に決めた点が埋めた値を持つ。
+  // 関門 6: 突き合わせのすべての行が種類と扱いを持ち、すべての仮に決めた点が埋めた値を持ち、表「テストケースの修正の提案」が決まった列を持つ。
   ['突き合わせ', () => {
     checkTable(table(MATCH, '-'), MATCH, ['ID', table(MD, '-'), 'ID'], {
-      種類: '^(食い違いなし|埋める|できない|食い違う)(、(埋める|できない|食い違う))*$',
-      扱い: '^(期待結果のまま書く|アプリの実際に合わせて書く|部品が無いことを確かめる)$',
+      種類: '^(一致|埋める|できない|不一致)(、(埋める|できない|不一致))*$',
+      扱い: '^期待結果のまま書く$',
       アプリの実際: '.',
       不具合の候補: '^(はい|いいえ)$',
       根拠: '.',
     });
     checkTable(table(MATCH, '仮に決めた点ごとの扱い'), `${MATCH} の仮に決めた点ごとの扱い`, ['番号', table(MD, '仮に決めた点'), '番号'], { 埋めた値: '.', 確かめた場所: '.' });
+    checkTable(table(MATCH, PROPOSAL), `${MATCH} の${PROPOSAL}`, null, { ID: '.', 元の文: '.', 直す案: '.', 根拠: '.', 承認: '^(する|しない)?$' }, true);
   }],
-  // 関門 7: つながる前の行が「なし」の行はつながりが「なし」で、ほかの行は「合う」。
+  // 関門 7: つながる前の行が「なし」の行はつながりが「なし」で、ほかの行は「合う」か「合わない」。
+  // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
   ['つながり', () => {
     const a = table(MD, '-');
     const b = table(MATCH, '-');
@@ -181,22 +192,29 @@ const GATES = [
     const ln = col(b, 'つながり');
     const bid = col(b, 'ID');
     if (prev < 0 || ln < 0 || bid < 0) return;
+    const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
+    const pid = p ? p.cols.indexOf('ID') : -1;
     for (const r of a.rows) {
       const row = b.rows.find((x) => x[bid] === r[0]);
       if (!row) { fail(`${r[0]}: 突き合わせの行がない`); continue; }
       const ok = r[prev] === 'なし' ? row[ln] === 'なし' : /^(合う|合わない)$/.test(row[ln]);
       if (!ok) fail(`${r[0]}: つながる前の行が「${r[prev]}」で、つながりが「${row[ln]}」`);
+      if (row[ln] === '合わない' && !(pid >= 0 && p.rows.some((x) => x[pid] === r[0]))) fail(`${r[0]}: つながりが「合わない」で、表「${PROPOSAL}」にこの ID の行がない`);
     }
-    checkTable(b, MATCH, null, { つながり: '^(合う|なし)$' });
+    checkTable(b, MATCH, null, { つながり: '^(合う|なし|合わない)$' });
   }],
-  // 関門 8: 前提条件の「だれ:」の名前のすべてが、手引きの表「テスト用アカウント」の列「名前」にある。
+  // 関門 8: 前提条件の「だれ:」の呼び名のすべてが、手引きの表「テスト用アカウント」の列「テストケースでの呼び名」にあり、
+  // 手引きの表「テスト用アカウント」と表「要るデータ」の列「確かめ」が、すべて「通った」。
   ['アカウント', () => {
     const who = new Set(values(table(MD, '-'), '前提条件')
       .flatMap((v) => (v.match(/だれ: ([^。]+)。/)?.[1] ?? '').split('、'))
       .map((s) => s.trim())
       .filter((s) => s !== '' && s !== 'ログインしていない'));
-    const have = new Set(values(table(GUIDE, 'テスト用アカウント'), '名前'));
-    for (const n of who) if (!have.has(n)) fail(`前提条件のアカウント「${n}」が、手引きの表「テスト用アカウント」にない`);
+    const acc = table(GUIDE, 'テスト用アカウント');
+    const have = new Set(values(acc, 'テストケースでの呼び名'));
+    for (const n of who) if (!have.has(n)) fail(`前提条件の呼び名「${n}」が、手引きの表「テスト用アカウント」の列「テストケースでの呼び名」にない`);
+    checkTable(acc, `${GUIDE} のテスト用アカウント`, null, { 確かめ: '^通った$' }, true);
+    checkTable(table(GUIDE, '要るデータ'), `${GUIDE} の要るデータ`, null, { 確かめ: '^通った$' }, true);
   }],
   // 関門 9: .env.local の 6 文字以上の値が、コードと md にない。値は出さず、ファイルの名前と種類の数だけを出す。
   ['秘密の値', () => {
@@ -215,6 +233,37 @@ const GATES = [
   // 関門 10: tests/ に、名前が「試し-」で始まるファイルがない。
   ['試しのファイル', () => {
     for (const f of list('tests').filter((n) => n.startsWith('試し-'))) fail(`tests/${f}: 試しのファイルが残っている`);
+  }],
+  // 関門 11: tests/、prep/、services/、.e2e/try-files/ の .ts(tests/auth.setup.e2e.ts を除く)の app.open( と goto( の第 1 引数が、
+  // 手引きの表「画面の一覧とたどり方」で列「URL で開いてよい」が「はい」の行の列「URL」の型のどれかに当たる。
+  ['URL で開く', () => {
+    const t = table(GUIDE, '画面の一覧とたどり方');
+    const uc = col(t, 'URL');
+    const oc = col(t, 'URL で開いてよい');
+    if (uc < 0 || oc < 0) return;
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pats = t.rows.filter((r) => r[oc] === 'はい').map((r) => r[uc].replace(/`/g, '').split('?')[0].trim())
+      .map((u) => new RegExp(`^${u.split(/(:[A-Za-z_][A-Za-z0-9_]*)/).map((x, i) => (i % 2 ? '[^/]+' : esc(x))).join('')}$`, 'u'));
+    const files = walk(['tests', 'prep', 'services', path.join('.e2e', 'try-files')])
+      .filter((f) => f.endsWith('.ts') && path.normalize(f) !== path.join('tests', 'auth.setup.e2e.ts'));
+    for (const f of files) {
+      const s = read(f);
+      const shown = f.split(path.sep).join('/');
+      const re = /(?:\bapp\.open|\bgoto)\s*\(\s*/g;
+      let m;
+      while ((m = re.exec(s))) {
+        const at = m.index + m[0].length;
+        const line = s.slice(0, m.index).split('\n').length;
+        const q = s[at];
+        let end = -1;
+        if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
+        const rest = end < 0 ? '' : s.slice(end + 1).trimStart()[0];
+        if (end < 0 || (rest !== ',' && rest !== ')')) { fail(`${shown}:${line}: ${s.slice(at).split(/[)\n]/)[0].trim()}`); continue; }
+        const lit = s.slice(at + 1, end);
+        const url = (q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit).split('?')[0];
+        if (!pats.some((p) => p.test(url))) fail(`${shown}:${line}: ${lit}`);
+      }
+    }
   }],
 ];
 

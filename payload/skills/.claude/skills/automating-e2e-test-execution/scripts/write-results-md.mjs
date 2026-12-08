@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// テストケースの md の結果の 5 列を、突き合わせの扱いで埋めた写しを書いて確かめる(step 6-1)。
+// テストケースの md の結果の 5 列を、流した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で埋めた写しを書いて確かめる(step 6-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node write-results-md.mjs <工程>
 // 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない、2 は呼び出しの誤りか読むファイルがない。
 import fs from 'node:fs';
-import path from 'node:path';
 
-const RESULT = '結果(合格、不合格、未実施)';
-const FIVE = [RESULT, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
-const EVIDENCE = 'results/all-2/report.json';
+const RESULT = '結果(合格、不合格、保留)';
+const OLD_RESULT = '結果(合格、不合格、未実施)';
+const REST = ['実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
+const ALL1 = 'results/all-1/report.json';
+const ALL2 = 'results/all-2/report.json';
+const PROPOSAL = 'テストケースの修正の提案';
+const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/;
+const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
 const [stage, ...extra] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('write-results-md.mjs <工程>');
@@ -17,65 +21,108 @@ const readJson = (p) => { try { return JSON.parse(read(p)); } catch { return sto
 const segs = (line) => line.split(/(?<!\\)\|/);
 const cells = (line) => segs(line.trim()).slice(1, -1).map((c) => c.trim());
 
-// ファイルの最初の表の、見出しの行と、データの行の始めと終わりの番号を返す。コードの囲みの中は読まない。
-function firstTable(lines) {
+// ファイルの表を、直前の見出しの文と、見出しの行と、データの行の始めと終わりの番号とともに返す。コードの囲みの中は読まない。
+function tables(lines) {
+  const out = [];
+  let title = '';
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
     if (fence) continue;
+    const h = lines[i].match(/^#{1,6}\s+(.*)$/);
+    if (h) { title = h[1].trim(); continue; }
     if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
       let j = i + 2;
       while (j < lines.length && lines[j].trim().startsWith('|')) j++;
-      return { head: i, start: i + 2, end: j - 1 };
+      out.push({ title, head: i, start: i + 2, end: j - 1, cols: cells(lines[i]), rows: lines.slice(i + 2, j).map(cells) });
+      i = j - 1;
     }
   }
-  return null;
+  return out;
 }
 
 const mdPath = `テストケース/テストケース-${stage}.md`;
+const matchPath = `突き合わせ-${stage}.md`;
+const sortPath = `仕分け-${stage}.md`;
 const src = read(mdPath).split('\n');
-const match = read(`突き合わせ-${stage}.md`).split('\n');
-const run = readJson(EVIDENCE).run;
+const t = tables(src)[0];
+const p = tables(read(matchPath).split('\n')).find((x) => x.title === PROPOSAL);
+const s = tables(read(sortPath).split('\n'))[0];
+const reps = { [ALL1]: readJson(ALL1).run ?? {}, [ALL2]: readJson(ALL2).run ?? {} };
 const pkg = readJson('package.json');
-const t = firstTable(src);
-const m = firstTable(match);
 if (!t) stop(`${mdPath} に、テストケースの表がない`);
-if (!m) stop(`突き合わせ-${stage}.md に、表がない`);
+if (!p) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない`);
+if (!s) stop(`${sortPath} に、表がない`);
 
 const errors = [];
 const head = cells(src[t.head]);
-const idx = Object.fromEntries(['ID', ...FIVE].map((n) => [n, head.indexOf(n)]));
-for (const [n, c] of Object.entries(idx)) if (c < 0) errors.push(`${mdPath}: 列「${n}」がない`);
-const mHead = cells(match[m.head]);
-const mIdx = Object.fromEntries(['ID', '扱い', 'アプリの実際', '不具合の候補'].map((n) => [n, mHead.indexOf(n)]));
-for (const [n, c] of Object.entries(mIdx)) if (c < 0) errors.push(`突き合わせ-${stage}.md: 列「${n}」がない`);
-const date = String(run?.startedAt ?? '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-if (!date) errors.push(`${EVIDENCE}: run.startedAt が YYYY-MM-DD で始まらない`);
+const resultCol = head.includes(RESULT) ? RESULT : OLD_RESULT;
+const FIVE = [resultCol, ...REST];
+const idx = Object.fromEntries(['ID', '期待結果', ...FIVE].map((n) => [n, head.indexOf(n)]));
+for (const [n, c] of Object.entries(idx)) if (c < 0) errors.push(`${mdPath}: 列「${n === OLD_RESULT ? RESULT : n}」がない`);
+const pIdx = Object.fromEntries(['ID', '元の文', '直す案', '承認'].map((n) => [n, p.cols.indexOf(n)]));
+for (const [n, c] of Object.entries(pIdx)) if (c < 0) errors.push(`${matchPath}: 表「${PROPOSAL}」に、列「${n}」がない`);
+const sIdx = Object.fromEntries(['ID', '分類', '原因'].map((n) => [n, s.cols.indexOf(n)]));
+for (const [n, c] of Object.entries(sIdx)) if (c < 0) errors.push(`${sortPath}: 列「${n}」がない`);
+const date = String(reps[ALL2].startedAt ?? '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+if (!date) errors.push(`${ALL2}: run.startedAt が YYYY-MM-DD で始まらない`);
 const version = pkg.devDependencies?.e2e ?? pkg.dependencies?.e2e;
 if (!version) errors.push('package.json: e2e の版がない');
 if (errors.length > 0) finish(null);
 
-// 突き合わせの扱いから、結果、実際の結果、証跡と不具合の番号の 3 つを決める。
-const rowsOfMatch = match.slice(m.start, m.end + 1).map(cells);
-function fill(id) {
-  const r = rowsOfMatch.filter((x) => x[mIdx.ID] === id);
-  if (r.length !== 1) return errors.push(`${id}: 突き合わせの行が ${r.length} 行ある(1 行のはず)`) && null;
-  const [how, actual, bug] = [r[0][mIdx['扱い']], r[0][mIdx['アプリの実際']], r[0][mIdx['不具合の候補']]];
-  const mark = bug === 'はい' ? '(不具合の候補)' : '';
-  if (how === '期待結果のまま書く') return ['合格', '期待結果のとおり', `\`${EVIDENCE}\``];
-  if (how === 'アプリの実際に合わせて書く') return ['不合格', actual, `食い違い${mark}。${EVIDENCE}`];
-  if (how === '部品が無いことを確かめる') return ['不合格', actual, `できない${mark}。${EVIDENCE}`];
-  return errors.push(`${id}: 突き合わせの扱い「${how}」が、3 つの扱いのどれでもない`) && null;
+// 仕分けの ID ごとの最後の行と、提案の表の行を、ID で引けるようにする。
+const lastSort = new Map(s.rows.map((r) => [r[sIdx.ID], r]));
+const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']] }));
+// 承認が「する」の提案は、写しの行が直す案を持ち、元の文を持たない(元の文が直す案の一部のときは、直す案を持つ)ときに、反映した提案とする。
+const applied = (line, x) => line.includes(x.to) && (!line.includes(x.from) || x.to.includes(x.from));
+
+// テストの結果を、all-1、all-2、1 ファイルずつの流しの順に見て、最初に落ちた流しの report.json のパスを返す。すべて合格なら null を返す。
+function failedIn(id) {
+  const file = `tests/${stage}-${id}.e2e.ts`;
+  const single = `results/single/${stage}-${id}/report.json`;
+  const all = { ...reps, [single]: fs.existsSync(single) ? readJson(single).run ?? {} : null };
+  if (!all[single]) { errors.push(`${id}: ${single} がない`); return null; }
+  for (const [path, run] of Object.entries(all)) {
+    const mine = (run.results ?? []).filter((x) => x.selected && x.kind === 'test' && x.file === file);
+    if (mine.length !== 1) { errors.push(`${id}: ${path} の中の ${file} のテストが ${mine.length} 件(1 件のはず)`); return null; }
+    if (mine[0].status !== 'passed') return path;
+  }
+  return null;
 }
+
+// 1 行の、結果、実際の結果、証跡と不具合の番号の 3 つを決める。
+function fill(id, line, expected) {
+  const sort = lastSort.get(id);
+  const cls = sort?.[sIdx['分類']] ?? '';
+  const mine = proposals.filter((x) => x.id === id);
+  const ask = cls === '保留(テストケースの修正の提案)' || mine.some((x) => x.ok !== 'する' || !applied(line, x));
+  const doubt = cls === '保留(設計書への質問)' || OMITTED.test(expected);
+  const before = errors.length;
+  const failed = failedIn(id);
+  if (errors.length > before) return null;
+  const notes = [];
+  if (ask) notes.push(`テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)`);
+  if (doubt) notes.push(`設計書への質問(${[...expected.matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`);
+  if (failed && cls === 'アプリの不具合') notes.push(`アプリの不具合の候補(${sortPath})`);
+  const proof = `\`${failed ?? ALL2}\``;
+  const actual = failed ? sort?.[sIdx['原因']] || 'なし' : '期待結果のとおり';
+  if (ask || doubt) return [`保留(${[ask && 'テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, actual, `${notes.join('。')}。${proof}`];
+  if (failed && cls === 'アプリの不具合') return ['不合格(アプリの不具合の候補)', actual, `${notes.join('。')}。${proof}`];
+  if (failed) return errors.push(`${id}: ${failed} で落ちたが、仕分けの最後の行の分類が「${cls || 'なし'}」で、アプリの不具合か保留に分かれていない`) && null;
+  return ['合格', actual, proof];
+}
+
 const out = src.slice();
+if (resultCol === OLD_RESULT) { const h = segs(src[t.head]); h[idx[OLD_RESULT] + 1] = h[idx[OLD_RESULT] + 1].replace(OLD_RESULT, RESULT); out[t.head] = h.join('|'); }
 for (let i = t.start; i <= t.end; i++) {
-  const s = segs(src[i]);
-  if (s.length !== head.length + 2) { errors.push(`${i + 1} 行目: 列の数が ${s.length - 2}(見出しは ${head.length})`); continue; }
-  const v = fill(cells(src[i])[idx.ID]);
+  const sg = segs(src[i]);
+  if (sg.length !== head.length + 2) { errors.push(`${i + 1} 行目: 列の数が ${sg.length - 2}(見出しは ${head.length})`); continue; }
+  const c = cells(src[i]);
+  const v = fill(c[idx.ID], src[i], c[idx['期待結果']]);
   if (!v) continue;
-  const values = { [RESULT]: v[0], '実際の結果': v[1], '実施日': date, '実施者': `AI(e2e ${version})`, '証跡と不具合の番号': v[2] };
-  for (const n of FIVE) s[idx[n] + 1] = ` ${values[n]} `;
-  out[i] = s.join('|');
+  const values = { [resultCol]: v[0], '実際の結果': v[1], '実施日': date, '実施者': `AI(e2e ${version})`, '証跡と不具合の番号': v[2] };
+  for (const n of FIVE) sg[idx[n] + 1] = ` ${values[n]} `;
+  out[i] = sg.join('|');
 }
 if (errors.length > 0) finish(null);
 
@@ -85,18 +132,19 @@ while (fs.existsSync(`テストケース/テストケース-${stage}-${n}.md`)) 
 const outPath = `テストケース/テストケース-${stage}-${n}.md`;
 try { fs.writeFileSync(outPath, out.join('\n'), { flag: 'wx' }); } catch (e) { stop(`書けない: ${outPath}: ${e.message}`); }
 
-// 書いたファイルを読み直し、行の ID、結果の 5 列の値の形、元との違いを確かめる。
+// 書いたファイルを読み直し、行の ID、結果の 5 列の値の形、元との違い(古い列の名前を新しい名前にした見出しの行を除く)を確かめる。
 const got = fs.readFileSync(outPath, 'utf8').split('\n');
-const checks = { [RESULT]: /^(合格|不合格)$/u, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /results\/all-2\/report\.json/u };
+const checks = { [resultCol]: VALUE, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /results\/\S+\/report\.json/u };
 if (got.length !== src.length) errors.push(`行の数が元と違う: ${got.length} 行(元は ${src.length} 行)`);
 for (let i = 0; i < Math.min(got.length, src.length); i++) {
+  if (i === t.head) { if (got[i] !== src[i].replace(OLD_RESULT, RESULT)) errors.push(`${i + 1} 行目: 見出しの行が、列「結果」の名前のほかで元と違う`); continue; }
   if (i < t.start || i > t.end) { if (got[i] !== src[i]) errors.push(`${i + 1} 行目: テストケースの表の行のほかが、元と違う`); continue; }
   const [a, b] = [segs(src[i]), segs(got[i])];
   const id = cells(src[i])[idx.ID];
   if (cells(got[i])[idx.ID] !== id) errors.push(`${i + 1} 行目: ID が元の ${id} と違う`);
   const five = new Set(FIVE.map((x) => idx[x] + 1));
   if (a.length !== b.length || a.some((x, k) => !five.has(k) && x !== b[k])) errors.push(`${id}: 結果の 5 列のほかの列が、元と違う`);
-  for (const x of FIVE) if (!checks[x].test(cells(got[i])[idx[x]] ?? '')) errors.push(`${id}: 列「${x}」が /${checks[x].source}/ に合わない`);
+  for (const x of FIVE) if (!checks[x].test(cells(got[i])[idx[x]] ?? '')) errors.push(`${id}: 列「${x === OLD_RESULT ? RESULT : x}」が /${checks[x].source}/ に合わない`);
 }
 finish(outPath);
 

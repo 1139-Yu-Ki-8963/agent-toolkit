@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // テストケースの md を読み、工程、形、足りない列と節、写しの状態を JSON で出す(step 2-3)。
 // 使い方: node inspect-test-case-md.mjs <テストケースの md のパス> <アプリのリポジトリのパス>
+// 列「結果」は、結果(合格、不合格、保留)と、古い名前の結果(合格、不合格、未実施)のどちらも受ける。
 // 終了コード: 0 は進めてよい、1 は足りない列か節があるか、行が 0 行か、写しが結果の値を持つ、2 は呼び出しの誤りか、読めない。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +15,9 @@ try { text = fs.readFileSync(mdPath, 'utf8'); } catch { stop(`読めない: ${md
 const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
 if (git.status !== 0) stop(`git のリポジトリでない: ${appPath}`);
 
-const RESULT_COLS = ['結果(合格、不合格、未実施)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
-const NEED_COLS = ['ID', '前提条件', '準備', '手順', '期待結果', ...RESULT_COLS];
+const RESULT_NAMES = ['結果(合格、不合格、保留)', '結果(合格、不合格、未実施)'];
+const RESULT_COLS = [...RESULT_NAMES, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
+const NEED_COLS = ['ID', '前提条件', '準備', '手順', '期待結果', ...RESULT_COLS.slice(2)];
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 function tables(src) {
   const lines = src.split('\n');
@@ -44,6 +46,7 @@ const stage = text.split('\n')[0].match(/^#\s+(.+)のテストケース\s*$/)?.[
 if (!stage) missing.push('1 行目の見出し「# <工程>のテストケース」');
 const all = tables(text);
 const main = all[0] ?? { cols: [], rows: [] };
+if (!RESULT_NAMES.some((n) => main.cols.includes(n))) missing.push(`列「${RESULT_NAMES[0]}」`);
 for (const c of NEED_COLS) if (!main.cols.includes(c)) missing.push(`列「${c}」`);
 if (!all.some((t) => t.head === '仮に決めた点')) missing.push('節「仮に決めた点」の表');
 const ids = main.cols.includes('ID') ? main.rows.map((r) => r[main.cols.indexOf('ID')]) : [];

@@ -71,19 +71,44 @@ function col(t, name) {
 const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows.map((r) => r[c]); };
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
 
-// report.json ごとに、選んだテストのすべてが合格し、時々落ちたテストも、止まったテストもない。
+const idOf = (f) => (typeof f === 'string' && f.startsWith(`tests/${stage}-`) && f.endsWith('.e2e.ts') ? f.slice(`tests/${stage}-`.length, -'.e2e.ts'.length) : null);
+const LEFT = /^(コードの誤り|準備の不足|時々落ちる)$/;
+const SORTED = /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/;
+// 仕分けの最初の表の、ID ごとの最後の行の分類を返す。仕分けを読めないときは空を返す(仕分けの条件が 2 を出す)。
+function lastClass() {
+  let t;
+  try { t = tables(fs.readFileSync(SORT, 'utf8'))[0]; } catch { return new Map(); }
+  const id = t ? t.cols.indexOf('ID') : -1;
+  const c = t ? t.cols.indexOf('分類') : -1;
+  return id < 0 || c < 0 ? new Map() : new Map(t.rows.map((r) => [r[id], r[c]]));
+}
+// 仕分けで、アプリの不具合か保留に分かれた ID。この ID のテストは、落ちても終わりの条件を止めない。
+const allowed = () => new Set([...lastClass()].filter(([, c]) => SORTED.test(c ?? '')).map(([id]) => id));
+
+// report.json ごとに、選んだテストのすべてが合格するか、落ちたテストが仕分けでアプリの不具合か保留に分かれ、時々落ちたテストも、止まったテストもない。
 function checkReport(files) {
+  const ok = allowed();
   for (const file of files) {
     const r = readJson(file).run ?? {};
     const s = r.summary ?? {};
-    if (r.status !== 'passed') fail(`${file}: run.status が ${r.status}`);
-    for (const k of ['failed', 'interrupted', 'flaky', 'skipped']) if (s[k] !== 0) fail(`${file}: summary.${k} が ${s[k]}`);
-    if (!(s.selected > 0) || s.passed !== s.selected) fail(`${file}: summary.passed が ${s.passed}、selected が ${s.selected}`);
+    const bad = (r.results ?? []).filter((x) => x.selected && x.kind === 'test' && x.status !== 'passed');
+    const left = bad.filter((x) => !ok.has(idOf(x.file)));
+    if (left.length === bad.length) {
+      if (r.status !== 'passed') fail(`${file}: run.status が ${r.status}`);
+      for (const k of ['failed', 'interrupted', 'flaky', 'skipped']) if (s[k] !== 0) fail(`${file}: summary.${k} が ${s[k]}`);
+      if (!(s.selected > 0) || s.passed !== s.selected) fail(`${file}: summary.passed が ${s.passed}、selected が ${s.selected}`);
+    } else {
+      for (const k of ['interrupted', 'flaky', 'skipped']) if (s[k] !== 0) fail(`${file}: summary.${k} が ${s[k]}`);
+      if (!(s.selected > 0)) fail(`${file}: summary.selected が ${s.selected}`);
+      for (const x of left) fail(`${file}: ${x.file} が ${x.status}(仕分けで、アプリの不具合か保留に分かれていない)`);
+    }
     if ((r.errors ?? []).length > 0) fail(`${file}: run.errors が ${r.errors.length} 件`);
   }
 }
-// テストケースの表の行ごとに、テストのファイルが 1 つあり、report の中のそのテストが 1 件で合格し、表にない行のファイルがない。
+// テストケースの表の行ごとに、テストのファイルが 1 つあり、report の中のそのテストが 1 件で、合格するか仕分けでアプリの不具合か保留に分かれ、
+// 表にない行のファイルがない。
 function checkRows(reports) {
+  const ok = allowed();
   const want = values(firstTable(MD), 'ID');
   const files = list('tests').filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
   const rs = results(reports).filter((x) => x.kind === 'test');
@@ -92,7 +117,7 @@ function checkRows(reports) {
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
     if (mine.length !== 1) fail(`${id}: report の中の ${f} のテストが ${mine.length} 件(1 件のはず)`);
-    else if (mine[0].status !== 'passed') fail(`${id}: ${mine[0].status}`);
+    else if (mine[0].status !== 'passed' && !ok.has(id)) fail(`${id}: ${mine[0].status}(仕分けで、アプリの不具合か保留に分かれていない)`);
   }
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
 }
@@ -112,16 +137,27 @@ const CONDITIONS = [
   ['all-2 の rows', () => checkRows(ALL2)],
   ['single の report', () => checkReport(singleReports())],
   ['single の rows', () => checkRows(singleReports())],
-  // 仕分けの最初の表が、0 行か、すべての行が分類を持ち直してある。
+  // 仕分けの最初の表が、0 行か、すべての行が決まった分類と直したかを持ち、
+  // ID ごとの最後の行が、コードの誤り、準備の不足、時々落ちるのまま、全行の流しか 1 ファイルずつの流しで落ちていない。
   ['仕分け', () => {
     const t = firstTable(SORT);
     for (const c of ['ID', '落ちた流し', '原因', '直したファイル']) col(t, c);
     const cls = col(t, '分類');
     const done = col(t, '直したか');
     for (const r of t.rows) {
-      if (cls >= 0 && !/^(コードの誤り|準備の不足|アプリの不具合|時々落ちる)$/.test(r[cls] ?? '')) fail(`${SORT}: ${r[0]}: 分類が「${r[cls]}」`);
-      if (done >= 0 && r[done] !== 'はい') fail(`${SORT}: ${r[0]}: 直したかが「${r[done]}」`);
+      const v = r[cls] ?? '';
+      if (cls >= 0 && !LEFT.test(v) && !SORTED.test(v)) fail(`${SORT}: ${r[0]}: 分類が「${v}」`);
+      else if (cls >= 0 && done >= 0 && r[done] !== (LEFT.test(v) ? 'はい' : '不要')) fail(`${SORT}: ${r[0]}: 分類が「${v}」で、直したかが「${r[done]}」`);
     }
+    const failing = new Map();
+    let reps = [...ALL1, ...ALL2];
+    try { reps = reps.concat(singleReports()); } catch { /* 1 ファイルずつの流しを読めないときは、single の条件が 2 を出す */ }
+    for (const f of reps) {
+      let j;
+      try { j = JSON.parse(fs.readFileSync(f, 'utf8')).run ?? {}; } catch { continue; }
+      for (const x of (j.results ?? []).filter((y) => y.selected && y.kind === 'test' && y.status !== 'passed')) if (idOf(x.file) && !failing.has(idOf(x.file))) failing.set(idOf(x.file), f);
+    }
+    for (const [id, c] of lastClass()) if (LEFT.test(c ?? '') && failing.has(id)) fail(`${SORT}: ${id}: 最後の行の分類が「${c}」のまま、${failing.get(id)} で落ちている`);
   }],
   // 同じフォルダの静的な確かめのスクリプトを流し、その終了コードを条件の終了コードにする。
   ['静的な確かめ', () => {

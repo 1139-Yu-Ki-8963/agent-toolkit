@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、未実施) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(15);
+const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(15);
 const LONG_PATH = i => 'docs/specifications/northwind-industries-holdings/member-registration/' + String(i).padStart(2, '0') + '_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final.md';
 const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、bartholomew.fitzgerald@northwind-industries-holdings.example.com を入れて登録のボタンを押す';
 const TECH6 = ['境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'];
@@ -35,7 +35,7 @@ function md({ stage, bases, cases, worst, lines = 2, ruleEvery = 0, covRows = 0,
       w ? '「メールアドレス」欄に入れる値: bartholomew.fitzgerald@northwind-industries-holdings.example.com。' : '「年齢」欄に入れる値: ' + (16 + i) + '。',
       w ? '1. ' + LONG_JA + '。 2. 9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f を確かめる。' : '1. 入れる。 2. 押す。',
       w ? '2. 「Paramètres de confidentialité et de sécurité」が出る。画面の外: 会員の状態が仮登録である' : '2. 出る',
-      worst && i === 2 ? '合格(Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_bestätigt)' : i % 5 === 0 ? '不合格' : i % 2 === 0 ? '合格' : '', i % 2 === 0 ? 'bartholomew.fitzgerald@northwind-industries-holdings.example.com で受け付けた' : '', i % 2 === 0 ? '2026-11-30' : '', i % 2 === 0 ? 'Jo' : '', i % 5 === 0 ? 'BUG-1284' : ''].join(' | ') + ' |');
+      worst && i === 2 ? '合格(Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_bestätigt)' : i % 5 === 0 ? '不合格(アプリの不具合の候補)' : i % 7 === 0 ? '保留(テストケースの修正の提案がある、設計書への質問がある)' : i % 2 === 0 ? '合格' : '', i % 2 === 0 ? 'bartholomew.fitzgerald@northwind-industries-holdings.example.com で受け付けた' : '', i % 2 === 0 ? '2026-11-30' : '', i % 2 === 0 ? 'Jo' : '', i % 5 === 0 ? 'BUG-1284' : ''].join(' | ') + ' |');
   }
   const trace = [];
   let ruleNo = 0;

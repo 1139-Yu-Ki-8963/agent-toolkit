@@ -88,8 +88,9 @@ try {
   r = run(dir, ['結合', MD], { fail: ['tests/結合-TC-002.e2e.ts'] });
   j = last(r);
   check('落ちたテストがあれば終了コード 1', r.status === 1, `終了コード ${r.status}`);
-  check('落ちた流しで止める', r.calls.length === 1 && j && j.runs.length === 1, `呼び出し ${r.calls.length} 回`);
+  check('落ちた流しのあとも、4 つの流しを最後まで流す', JSON.stringify(r.calls) === JSON.stringify(want) && j && j.runs.length === 4, `呼び出し ${r.calls.length} 回`);
   check('落ちたテストの ID、ファイル、status を出す', j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'tests/結合-TC-002.e2e.ts', status: 'failed' }]), r.stdout);
+  check('流しごとの合否を出す(all-1、all-2、TC-002 の single が不合格、TC-001 の single が合格)', j && j.runs.map((x) => x.passed).join(',') === 'false,false,true,false', r.stdout);
 
   dir = setup({ 'tests/結合-TC-009.e2e.ts': 'expect(1);\n' });
   r = run(dir, ['結合', MD]);

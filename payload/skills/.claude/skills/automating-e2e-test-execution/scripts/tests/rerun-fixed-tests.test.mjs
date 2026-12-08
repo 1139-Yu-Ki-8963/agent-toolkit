@@ -33,6 +33,7 @@ fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ run: { status: ok ? 'passed' : 'failed', summary: { selected: results.length, passed: n('passed'), failed: n('failed'), flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results } }));
 process.exit(ok ? 0 : 1);
 `;
+const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n';
 const OLD = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } });
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'rerun-fixed-tests-'));
 let failures = 0;
@@ -50,6 +51,7 @@ function setup(files = {}) {
     'tests/結合-TC-002.e2e.ts': 'expect(1);\n',
     'results/all-2/report.json': OLD,
     'results/single/結合-TC-001/report.json': OLD,
+    '仕分け-結合.md': SORT_HEAD,
     ...files,
   };
   for (const [p, s] of Object.entries(base)) {
@@ -123,6 +125,26 @@ try {
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'results/all-2'], { lastFailed: {} });
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
+
+  // 例 1(注文の一覧と詳細): TC-002 は、前の回のコードの誤りの行のあとに、最後の行がアプリの不具合になった。落ちても数えない。
+  const bug = `${SORT_HEAD}| TC-002 | results/all-2 | コードの誤り | ボタンの名前の誤り | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-2 | アプリの不具合 | 取り消した注文が一覧に残る(src/orders.ts:40) | なし | 不要 |\n`;
+  r = run(setup({ '仕分け-結合.md': bug }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  j = last(r);
+  check('最後の行がアプリの不具合の ID は、落ちても落ちたままのテストに数えない', r.status === 0 && j && j.outputs[0].passed === true && j.outputs[0].failedIds.length === 0, r.stdout);
+  r = run(setup({ '仕分け-結合.md': bug.replace('アプリの不具合 | 取り消した', 'コードの誤り | 取り消した').replace('| なし | 不要 |', '| tests/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  j = last(r);
+  check('最後の行がコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
+
+  // 例 2(図書の貸し出しと返却): 前の流しで落ちたテストが、すべて保留に分かれた output は、流さずに合格にする。
+  const held = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [{ kind: 'test', selected: true, file: F2, status: 'failed' }, { kind: 'test', selected: true, file: F1, status: 'passed' }] } });
+  r = run(setup({ 'results/all-2/report.json': held, '仕分け-結合.md': `${SORT_HEAD}| TC-002 | results/all-2 | 保留(テストケースの修正の提案) | 返却のあとの本の状態の名前が設計書と違う(docs/設計/貸し出し.md:61) | なし | 不要 |\n` }), ['結合', '--outputs', 'results/all-2'], { lastFailed: LAST, fail: [F2] });
+  j = last(r);
+  check('落ちたテストがすべて保留の output は、npm を呼ばずに合格にする', r.status === 0 && r.calls.length === 0 && j && j.outputs[0].skipped === true, r.stdout);
+
+  r = run(setup({ 'テストデータの計画-結合.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 記事を消す。変更の記録の表の行は残る | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  check('--prep で消し方が「残る」を持てば終了コード 1', r.status === 1 && /TC-001 の列「消し方」が「残る」を持つ/.test(r.stdout), r.stdout);
+  r = run(setup({ '仕分け-結合.md': null }), ['結合', '--outputs', 'results/all-2']);
+  check('仕分けがなければ終了コード 2', r.status === 2 && /仕分け-結合\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

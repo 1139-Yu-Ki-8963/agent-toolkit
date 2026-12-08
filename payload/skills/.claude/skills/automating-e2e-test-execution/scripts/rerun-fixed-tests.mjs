@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 落ちた流しの output ごとに、落ちたテストだけを流し直して report を確かめ、--prep のときはテスト準備の関門 4 と 5 を流し直す(step 5-9)。
+// 仕分け-<工程>.md で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node rerun-fixed-tests.mjs <工程> --outputs <output,output,...> [--prep]
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
 // 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/rerun-<流しの名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
@@ -66,17 +67,35 @@ function run(name, file, args) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).run ?? {}; } catch { return stop(`JSON として読めない: ${file}`); }
 }
 
+const selected = (rep) => (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
+const pre = `tests/${stage}-`;
+const idOf = (f) => (typeof f === 'string' && f.startsWith(pre) && f.endsWith('.e2e.ts') ? f.slice(pre.length, -'.e2e.ts'.length) : null);
 // report の確かめ: 選んだテストのすべてが合格し、flaky、interrupted、skipped、run.errors が 0 件。
-function report(file, rep) {
+// except の ID(仕分けで、アプリの不具合か保留に分かれた行)のテストは、落ちても違反にしない。
+function report(file, rep, except = new Set()) {
   const v = [];
   const s = rep.summary ?? {};
-  if (rep.status !== 'passed') v.push(`${file}: run.status が ${rep.status}`);
-  for (const k of ['failed', 'interrupted', 'flaky', 'skipped']) if (s[k] !== 0) v.push(`${file}: summary.${k} が ${s[k]}`);
-  if (!(s.selected > 0) || s.passed !== s.selected) v.push(`${file}: summary.passed が ${s.passed}、selected が ${s.selected}`);
+  const bad = selected(rep).filter((x) => x.status !== 'passed');
+  const left = bad.filter((x) => !except.has(idOf(x.file)));
+  if (left.length === bad.length) {
+    if (rep.status !== 'passed') v.push(`${file}: run.status が ${rep.status}`);
+    for (const k of ['failed', 'interrupted', 'flaky', 'skipped']) if (s[k] !== 0) v.push(`${file}: summary.${k} が ${s[k]}`);
+    if (!(s.selected > 0) || s.passed !== s.selected) v.push(`${file}: summary.passed が ${s.passed}、selected が ${s.selected}`);
+  } else {
+    for (const k of ['interrupted', 'flaky', 'skipped']) if (s[k] !== 0) v.push(`${file}: summary.${k} が ${s[k]}`);
+    if (!(s.selected > 0)) v.push(`${file}: summary.selected が ${s.selected}`);
+    for (const x of left) v.push(`${file}: ${x.file} が ${x.status}`);
+  }
   if ((rep.errors ?? []).length > 0) v.push(`${file}: run.errors が ${rep.errors.length} 件`);
   return v;
 }
-const selected = (rep) => (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
+// 仕分けの表の、ID ごとの最後の行の分類が、アプリの不具合か保留(…)の ID を集める。
+const sort = firstTable(`仕分け-${stage}.md`);
+const sid = sort.cols.indexOf('ID');
+const scl = sort.cols.indexOf('分類');
+if (sid < 0 || scl < 0) stop(`仕分け-${stage}.md の最初の表に、列「ID」か「分類」がない`);
+const lastClass = new Map(sort.rows.map((r) => [r[sid], r[scl]]));
+const except = new Set([...lastClass].filter(([, c]) => /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/.test(c)).map(([id]) => id));
 
 let prepResult = null;
 if (prep) {
@@ -95,6 +114,7 @@ if (prep) {
   for (const id of mdIds) { const n = planIds.filter((x) => x === id).length; if (n !== 1) violations.push(`${planPath}: ${id} の行が ${n} 行ある(1 行のはず)`); }
   for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの md にない行`);
   for (const r of planT.rows) for (const n of ['作るデータ', '消し方', '読むデータ', 'fixture']) if (c[n] >= 0 && !(r[c[n]] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「${n}」が空`);
+  for (const r of planT.rows) if (c['消し方'] >= 0 && /残る/.test(r[c['消し方']] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「消し方」が「残る」を持つ`);
   const prepRep = run('prep', 'results/prep/report.json', ['run', 'prep:check']);
   violations.push(...report('results/prep/report.json', prepRep));
   for (const r of c.ID < 0 || c['作るデータ'] < 0 ? [] : planT.rows) {
@@ -111,11 +131,17 @@ if (prep) {
 const runs = [];
 for (const output of outputs) {
   const name = output.replace(/^results\//, '').replace(/\//g, '-');
+  // 前の流しで落ちたテストが、すべて仕分けでアプリの不具合か保留に分かれているときは、流さずに合格にする。
+  let old;
+  try { old = JSON.parse(read(`${output}/report.json`)).run ?? {}; } catch { stop(`JSON として読めない: ${output}/report.json`); }
+  const oldBad = selected(old).filter((x) => x.status !== 'passed');
+  if (oldBad.length > 0 && oldBad.every((x) => except.has(idOf(x.file)))) {
+    runs.push({ name: `rerun-${name}`, output, passed: true, skipped: true, failedIds: [], violations: [] });
+    continue;
+  }
   const rep = run(name, `${output}/report.json`, ['run', 'test:e2e', '--', '--last-failed', '--output', output]);
-  const violations = report(`${output}/report.json`, rep);
-  const pre = `tests/${stage}-`;
-  const idOf = (f) => (typeof f === 'string' && f.startsWith(pre) && f.endsWith('.e2e.ts') ? f.slice(pre.length, -'.e2e.ts'.length) : null);
-  const failedIds = [...new Set(selected(rep).filter((x) => x.status !== 'passed').map((x) => idOf(x.file)).filter(Boolean))];
+  const violations = report(`${output}/report.json`, rep, except);
+  const failedIds = [...new Set(selected(rep).filter((x) => x.status !== 'passed').map((x) => idOf(x.file)).filter((id) => id && !except.has(id)))];
   if (violations.length > 0 && failedIds.length === 0) stop(`流し直し ${output} が落ちたが、落ちたテストの行の ID がない(${violations.join('、')})`);
   runs.push({ name: `rerun-${name}`, output, passed: violations.length === 0, failedIds, violations });
 }
@@ -124,7 +150,7 @@ if (prepResult) {
   for (const v of prepResult.violations) console.log(v);
 }
 for (const r of runs) {
-  console.log(`流し直し ${r.output}: ${r.passed ? '合格' : '不合格'}`);
+  console.log(`流し直し ${r.output}: ${r.skipped ? '流していない(落ちたテストが、すべて仕分けでアプリの不具合か保留)' : r.passed ? '合格' : '不合格'}`);
   for (const v of r.violations) console.log(v);
   if (r.failedIds.length > 0) console.log(`${r.output}: 落ちたままのテスト ${r.failedIds.join(',')}`);
 }

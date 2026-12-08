@@ -14,27 +14,49 @@ const check = (name, ok, diff) => {
 };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
 
-const H = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、未実施) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
-const row = (id, step) => `| ${id} | 画面：一覧 | 観点 | こと | 技法 | だれ: 会員。画面: 一覧(/list)。データ: 会員が 1 人いる。 | なし | 値 | ${step} | 1. 出る |  |  |  |  |  |`;
-const md = `# 結合のテストケース\n\n- テストベース: 設計書.md\n- テスト環境:\n\n${H}\n${row('TC-001', '1. 欄に a \\| b を入れる。')}\n${row('TC-002', '1. 押す。')}\n${row('TC-003', '1. 押す。')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n`;
-const MH = '| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|';
-const matchMd = (rows) => `# 結合の突き合わせ\n\n${MH}\n${rows.join('\n')}\n\n## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 値 | a.ts:1 |\n`;
-const goodRows = [
-  '| TC-001 | 食い違いなし | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |',
-  '| TC-002 | 食い違う | アプリの実際に合わせて書く | 一覧に x \\| y の 2 件が出る | いいえ | なし | a.ts:2 |',
-  '| TC-003 | できない | 部品が無いことを確かめる | 登録のボタンがない | はい | なし | a.ts:3 |',
+const RESULT = '結果(合格、不合格、保留)';
+const head = (name) => `| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | ${name} | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|`;
+const row = (id, step, expected) => `| ${id} | 画面：注文の一覧 | 観点 | こと | 技法 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 値 | ${step} | ${expected} |  |  |  |  |  |`;
+// 例 1(注文の一覧と詳細)の 6 行。TC-004 と TC-005 は、期待結果に外した項目の文を持つ。TC-006 は、承認が「する」の提案を反映した行。
+const rows = [
+  row('TC-001', '1. 欄に a \\| b を入れる。', '1. 出る'),
+  row('TC-002', '1. 「取り消す」を押す。', '1. 注文の状態が「取り消し」になる。'),
+  row('TC-003', '1. 押す。', '2. 注文の一覧に「取り消し」と出る。'),
+  row('TC-004', '1. 押す。', '1. 出る 外した項目: 注文の最後の状態の名前(設計書の矛盾。指摘-4)'),
+  row('TC-005', '1. 押す。', '1. 出る 外した項目: 1 回に注文できる数の上限(設計書の矛盾。指摘-2)'),
+  row('TC-006', '1. 押す。', '2. 注文の一覧に「取り消し済み」と出る。'),
+  row('TC-007', '1. 押す。', '1. 合計が 3,000 円になる 外した項目: 送料の名前(設計書の矛盾。指摘-7)'),
 ];
-const report = JSON.stringify({ run: { status: 'passed', startedAt: '2026-12-05T23:30:00.000Z', summary: { selected: 3, passed: 3, failed: 0, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } });
+const IDS = rows.map((r) => r.split('|')[1].trim());
+const md = (name = RESULT) => `# 結合のテストケース\n\n- テストベース: 設計書.md\n- テスト環境:\n\n${head(name)}\n${rows.join('\n')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n`;
+const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
+const matchMd = `# 結合の突き合わせ\n\n| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n\n## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 値 | a.ts:1 |\n\n${PROPOSAL}| TC-003 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | |\n| TC-006 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。 | docs/設計/注文.md:88 | する |\n`;
+const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n';
+const sortMd = `${SORT_HEAD}| TC-002 | results/all-1 | コードの誤り | ボタンの名前の誤り | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-1 | アプリの不具合 | 状態が「受付」のまま(src/orders.ts:40) | なし | 不要 |\n| TC-005 | results/all-1 | 保留(テストケースの修正の提案) | 上限の文言が x \\| y と出る | なし | 不要 |\n| TC-007 | results/all-1 | アプリの不具合 | 合計が 2,500 円と出る(src/orders/total.ts:12) | なし | 不要 |\n`;
+// report.json を書く。fails の ID のテストを落ちた形にする。
+const report = (ids, fails = []) => JSON.stringify({ run: { status: fails.length ? 'failed' : 'passed', startedAt: '2026-12-05T23:30:00.000Z', summary: { selected: ids.length, passed: ids.length - fails.length, failed: fails.length, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: ids.map((id) => ({ kind: 'test', selected: true, file: `tests/結合-${id}.e2e.ts`, status: fails.includes(id) ? 'failed' : 'passed' })) } });
 const pkg = JSON.stringify({ devDependencies: { e2e: '1.2.3' } });
 // e2e のフォルダを 1 つ作る。files の値が null のファイルは書かない。
-const setup = (name, files) => {
+const setup = (name, files, fails = ['TC-002', 'TC-005', 'TC-007']) => {
   const d = path.join(tmp, name);
-  fs.mkdirSync(path.join(d, 'テストケース'), { recursive: true });
-  fs.mkdirSync(path.join(d, 'results', 'all-2'), { recursive: true });
-  const all = { 'テストケース/テストケース-結合.md': md, '突き合わせ-結合.md': matchMd(goodRows), 'results/all-2/report.json': report, 'package.json': pkg, ...files };
-  for (const [p, s] of Object.entries(all)) if (s !== null) fs.writeFileSync(path.join(d, p), s);
+  const all = {
+    'テストケース/テストケース-結合.md': md(),
+    '突き合わせ-結合.md': matchMd,
+    '仕分け-結合.md': sortMd,
+    'results/all-1/report.json': report(IDS, fails),
+    'results/all-2/report.json': report(IDS, fails),
+    ...Object.fromEntries(IDS.map((id) => [`results/single/結合-${id}/report.json`, report([id], fails.filter((x) => x === id))])),
+    'package.json': pkg,
+    ...files,
+  };
+  for (const [p, s] of Object.entries(all)) {
+    if (s === null) continue;
+    fs.mkdirSync(path.dirname(path.join(d, p)), { recursive: true });
+    fs.writeFileSync(path.join(d, p), s);
+  }
   return d;
 };
+const tail = '## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n';
 
 try {
   // 正常: 既に -2 があるので -3 に書き、結果の 5 列だけを埋める。
@@ -44,25 +66,39 @@ try {
   check('正常は終了コード 0', r.status === 0, `終了コード ${r.status}: ${r.stdout}`);
   check('1 行目に書いた相対パスを出す', r.stdout.split('\n')[0] === 'テストケース/テストケース-結合-3.md', r.stdout.split('\n')[0]);
   const got = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : '';
-  check('期待結果のまま書くは合格', got.includes('| 1. 出る | 合格 | 期待結果のとおり | 2026-12-05 | AI(e2e 1.2.3) | `results/all-2/report.json` |'), '合格の行がない');
-  check('アプリの実際に合わせて書くは食い違い', got.includes('| 1. 出る | 不合格 | 一覧に x \\| y の 2 件が出る | 2026-12-05 | AI(e2e 1.2.3) | 食い違い。results/all-2/report.json |'), '食い違いの行がない');
-  check('部品が無いことを確かめるで不具合の候補ははいは、できない(不具合の候補)', got.includes('| 不合格 | 登録のボタンがない | 2026-12-05 | AI(e2e 1.2.3) | できない(不具合の候補)。results/all-2/report.json |'), 'できないの行がない');
+  check('すべての流しで合格し、提案も外した項目もない行は合格', got.includes('| 1. 出る | 合格 | 期待結果のとおり | 2026-12-05 | AI(e2e 1.2.3) | `results/all-2/report.json` |'), '合格の行がない');
+  check('落ちて、仕分けの最後の行がアプリの不具合の行は、不合格(アプリの不具合の候補)', got.includes('| 不合格(アプリの不具合の候補) | 状態が「受付」のまま(src/orders.ts:40) | 2026-12-05 | AI(e2e 1.2.3) | アプリの不具合の候補(仕分け-結合.md)。`results/all-1/report.json` |'), '不合格の行がない');
+  check('承認が空の提案を持つ行は、保留(テストケースの修正の提案がある)', got.includes('| TC-003 |') && /\| TC-003 \|[^\n]*\| 保留\(テストケースの修正の提案がある\) \| 期待結果のとおり \|[^\n]*\| テストケースの修正の提案\(突き合わせ-結合\.md の表「テストケースの修正の提案」\)。`results\/all-2\/report\.json` \|/.test(got), '提案の保留の行がない');
+  check('外した項目の文を持つ行は、合格した行も保留(設計書への質問がある)', /\| TC-004 \|[^\n]*\| 保留\(設計書への質問がある\) \| 期待結果のとおり \|[^\n]*\| 設計書への質問\(指摘-4\)。`results\/all-2\/report\.json` \|/.test(got), '質問の保留の行がない');
+  check('提案の保留と外した項目の両方を持つ行は、2 つの理由の保留', /\| TC-005 \|[^\n]*\| 保留\(テストケースの修正の提案がある、設計書への質問がある\) \| 上限の文言が x \\\| y と出る \|/.test(got), '両方の保留の行がない');
+  check('承認が「する」の提案を反映した行は、合格', /\| TC-006 \|[^\n]*\| 合格 \|/.test(got), 'TC-006 が合格でない');
+  check('仕分けがアプリの不具合でも、外した項目の文を持つ行は保留にし、証跡に不具合の候補を残す', /\| TC-007 \|[^\n]*\| 保留\(設計書への質問がある\) \| 合計が 2,500 円と出る\(src\/orders\/total\.ts:12\) \|[^\n]*\| 設計書への質問\(指摘-7\)。アプリの不具合の候補\(仕分け-結合\.md\)。`results\/all-1\/report\.json` \|/.test(got), 'TC-007 が保留でない');
   check('エスケープした | のセルを元のまま写す', got.includes('| 1. 欄に a \\| b を入れる。 |'), 'エスケープした | のセルがない');
-  check('表のあとの節と末尾の改行を元のまま写す', got.endsWith('## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n'), '表のあとが違う');
-  check('テストケースの md を書き換えない', fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合.md'), 'utf8') === md, '元の md が変わった');
+  check('表のあとの節と末尾の改行を元のまま写す', got.endsWith(tail), '表のあとが違う');
+  check('テストケースの md を書き換えない', fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合.md'), 'utf8') === md(), '元の md が変わった');
   check('既にある -2 を書き換えない', fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') === '前の回\n', '-2 が変わった');
 
-  // 指摘あり: 突き合わせの行がない、扱いが 3 つのどれでもないときは、書かずに終了コード 1。
-  d = setup('ng', { '突き合わせ-結合.md': matchMd([goodRows[0], goodRows[1].replace('アプリの実際に合わせて書く', '直す')]) });
+  // 正常(例 2: 図書の貸し出しと返却): 古い列の名前の md は受け付け、書く md の見出しを新しい名前にする。承認が「する」でも反映していない提案は保留にする。
+  d = setup('old', { 'テストケース/テストケース-結合.md': md('結果(合格、不合格、未実施)'), '突き合わせ-結合.md': matchMd.replace('| TC-006 | 2. 注文の一覧に「取り消し」と出る。 | 2. 注文の一覧に「取り消し済み」と出る。', '| TC-006 | 1. 本の「返す」を押す。 | 1. 本の行の「返す」を押す。') });
   r = run(d, '結合');
-  check('突き合わせの行がないか扱いが違うと終了コード 1', r.status === 1, `終了コード ${r.status}`);
-  check('違反の行を出す', /TC-003: 突き合わせの行が 0 行/.test(r.stdout) && /TC-002: 突き合わせの扱い「直す」/.test(r.stdout), r.stdout);
+  const old = fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')) ? fs.readFileSync(path.join(d, 'テストケース', 'テストケース-結合-2.md'), 'utf8') : '';
+  check('古い列の名前の md は終了コード 0 で、見出しを新しい名前で書く', r.status === 0 && old.includes(`| 期待結果 | ${RESULT} |`) && !old.includes('未実施'), `終了コード ${r.status}: ${r.stdout}`);
+  check('承認が「する」でも、写しの行が直す案を持たない提案は、保留', /\| TC-006 \|[^\n]*\| 保留\(テストケースの修正の提案がある\) \|/.test(old), 'TC-006 が保留でない');
+
+  // 指摘あり: 落ちたのに、仕分けで不合格か保留に分かれていない行は、書かずに終了コード 1。
+  d = setup('ng', { '仕分け-結合.md': `${SORT_HEAD}| TC-002 | results/all-1 | コードの誤り | ボタンの名前の誤り | tests/結合-TC-002.e2e.ts | はい |\n` });
+  r = run(d, '結合');
+  check('仕分けで分かれていない落ちた行があると終了コード 1', r.status === 1, `終了コード ${r.status}`);
+  check('違反の行を出す', /TC-002: results\/all-1\/report\.json で落ちたが、仕分けの最後の行の分類が「コードの誤り」/.test(r.stdout) && !/TC-005/.test(r.stdout), r.stdout);
   check('終了コード 1 のときは書かない', !fs.existsSync(path.join(d, 'テストケース', 'テストケース-結合-2.md')), '-2 を書いた');
   d = setup('nover', { 'package.json': JSON.stringify({ devDependencies: {} }) });
   r = run(d, '結合');
   check('e2e の版がないと終了コード 1', r.status === 1 && /e2e の版がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  d = setup('nosingle', { 'results/single/結合-TC-003/report.json': null });
+  r = run(d, '結合');
+  check('1 ファイルずつの流しの report.json がないと終了コード 1', r.status === 1 && /TC-003: results\/single\/結合-TC-003\/report\.json がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
 
-  // 呼び出しの誤り: 引数がない、読むファイルがない。
+  // 呼び出しの誤り: 引数がない、読むファイルがない、提案の表がない。
   r = run(d);
   check('引数がないと終了コード 2', r.status === 2 && r.stdout.startsWith('呼び出しの誤り: '), `終了コード ${r.status}: ${r.stdout}`);
   r = run(d, '../結合');
@@ -70,6 +106,12 @@ try {
   d = setup('noreport', { 'results/all-2/report.json': null });
   r = run(d, '結合');
   check('report.json がないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: results\/all-2\/report\.json/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  d = setup('noproposal', { '突き合わせ-結合.md': matchMd.split(PROPOSAL)[0] });
+  r = run(d, '結合');
+  check('表「テストケースの修正の提案」がないと終了コード 2', r.status === 2 && /見出し「テストケースの修正の提案」の下の表がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  d = setup('nosort', { '仕分け-結合.md': null });
+  r = run(d, '結合');
+  check('仕分けがないと終了コード 2', r.status === 2 && /仕分け-結合\.md/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
