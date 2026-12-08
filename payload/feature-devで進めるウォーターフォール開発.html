@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>feature-dev で進めるウォーターフォール開発</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+a{color:#1F4E8C}a:hover{color:#122E55}
+.ln{font-size:13px;font-weight:700;color:#3D4859;padding:14px 10px 14px 0;border-top:1px solid #E1E5EC}
+.c{padding:12px 6px;border-top:1px solid #E1E5EC;font-size:14px;line-height:1.55;box-sizing:border-box}
+.out{background:#EEF0F3;color:#3D4859}
+.doc{display:inline-block;padding:7px 10px;border-radius:8px;background:#FFFFFF;border:1px solid #9AA5B6;font-weight:700}
+.rule{display:block;padding:7px 10px;border-radius:8px;border:1.5px dashed #5A6577;font-weight:700;font-size:13.5px;background:#FFFFFF}
+.ok{display:block;padding:8px 10px;border-radius:8px;background:#FFF1E8;border:1.5px solid #D9874F;font-weight:700;color:#7A2E0B;font-size:14px;line-height:1.45}
+.sm{display:block;margin-top:6px;font-size:12.5px;line-height:1.55;color:#2B3647;font-weight:400}
+.narrow{display:none}
+@media (max-width:900px){.wide{display:none!important}.narrow{display:flex}}
+</style>
+</head>
+<body>
+<div style="font-family:'Noto Sans JP',system-ui,sans-serif;color:#1B2A41;max-width:1440px;margin:0 auto;padding:32px clamp(16px,3vw,32px) 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px">
+
+<header style="display:flex;flex-direction:column;gap:10px">
+<span style="font-size:13px;font-weight:700;color:#3D4859">大型の受託案件のウォーターフォール開発</span>
+<h1 style="margin:0;font-size:30px;line-height:1.4;word-break:auto-phrase">feature-dev の手順に沿って進めるだけで、ウォーターフォールで求められる成果物・承認・トレーサビリティが、自然にそろう</h1>
+<p style="margin:0;font-size:15px;line-height:1.75;color:#2B3647;max-width:1180px">feature-dev 本体は、決めた内容を会話の中にしか残さない。要件定義書や設計書を作らない。承認を記録しない。要件から設計、実装、テストへのつながりを残さない。テストケースの作成や網羅の確認はしない。結合テスト以降の工程は扱わない。<br>そこで、本体には手を加えずに、ひな形と規約を足して、要件定義から製造まで feature-dev をそのまま使う。ユーザーがすることは、/feature-dev の起動と、承認か差し戻しの返事だけ。</p>
+</header>
+
+<section class="wide" aria-label="工程と feature-dev の対応" style="background:#FFFFFF;border:1px solid #DDE2EA;border-radius:12px;padding:16px 20px 6px">
+<div style="display:grid;grid-template-columns:110px repeat(4,minmax(0,1fr)) minmax(0,.9fr);column-gap:0">
+
+<div class="ln" style="border-top:0;padding-top:0">工程</div>
+<div style="padding:0 4px 14px"><div style="background:#1B2A41;color:#FFFFFF;border-radius:8px;padding:8px 10px;font-weight:700;font-size:14.5px">要件定義</div></div>
+<div style="padding:0 4px 14px"><div style="background:#1B2A41;color:#FFFFFF;border-radius:8px;padding:8px 10px;font-weight:700;font-size:14.5px">基本設計</div></div>
+<div style="padding:0 4px 14px"><div style="background:#1B2A41;color:#FFFFFF;border-radius:8px;padding:8px 10px;font-weight:700;font-size:14.5px">詳細設計</div></div>
+<div style="padding:0 4px 14px"><div style="background:#1B2A41;color:#FFFFFF;border-radius:8px;padding:8px 10px;font-weight:700;font-size:14.5px">製造</div></div>
+<div style="padding:0 4px 14px"><div style="background:#5A6577;color:#FFFFFF;border-radius:8px;padding:8px 10px;font-weight:700;font-size:14.5px">単体テスト以降</div></div>
+
+<div class="ln">feature-dev</div>
+<div class="c" style="grid-column:2/6;padding:10px 4px">
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;background:#1F4E8C;border-radius:8px;padding:10px;color:#FFFFFF">
+<div><b style="font-size:15px">Phase 1〜3</b><p style="margin:4px 0 0;font-size:13px;line-height:1.5">要望を把握し、既存のコードを調べ(調査担当のエージェント)、不明点を質問する。要件定義書を作り、承認</p></div>
+<div style="grid-column:2/4;border-left:1px solid rgba(255,255,255,.45);padding-left:10px"><b style="font-size:15px">Phase 4</b><p style="margin:4px 0 0;font-size:13px;line-height:1.5">設計案を比べて、ユーザーに選んでもらう(設計担当のエージェント)。基本設計書と詳細設計書を作り、それぞれ承認</p></div>
+<div style="border-left:1px solid rgba(255,255,255,.45);padding-left:10px"><b style="font-size:15px">Phase 5〜7</b><p style="margin:4px 0 0;font-size:13px;line-height:1.5">実装、単体テスト(テスト観点ごと)、レビュー(レビュー担当のエージェント)、まとめ</p></div>
+</div>
+</div>
+<div class="c out" style="padding:10px 12px"><b style="font-size:15px">feature-dev の外</b><p style="margin:4px 0 0;font-size:13px;line-height:1.5">Phase 7 の後に、既存のテスト系のスキル(テストケースの作成、E2E)へ進む</p></div>
+
+<div class="ln">承認</div>
+<div class="c"><span class="ok">Phase 3<br>要件定義書を承認</span></div>
+<div class="c"><span class="ok">Phase 4<br>基本設計書を承認</span></div>
+<div class="c"><span class="ok">Phase 4<br>詳細設計書を承認</span></div>
+<div class="c"></div>
+<div class="c out"></div>
+
+<div class="ln">足すひな形</div>
+<div class="c"><span class="doc">要件定義書</span></div>
+<div class="c"><span class="doc">基本設計書</span></div>
+<div class="c"><span class="doc">詳細設計書</span></div>
+<div class="c"></div>
+<div class="c out"></div>
+
+<div class="ln">足す規約<br><span style="font-weight:400">CLAUDE.md から読み込む</span></div>
+<div class="c" style="grid-column:2/6;display:flex;flex-direction:column;gap:8px">
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;align-items:start">
+<span class="rule">要件定義書の書き方</span>
+<span class="rule">基本設計書の書き方</span>
+<span class="rule">詳細設計書の書き方</span>
+<span class="rule">製造の規約<span class="sm">詳細設計書が承認されるまでコードを書き換えない。設計書にないものは作らない。テスト観点ごとに単体テストを書く。</span></span>
+</div>
+<span style="font-size:12.5px;line-height:1.55;color:#2B3647">設計書の書き方の規約: 章を変えない。ID の振り方と承認欄の書き方を決める。</span>
+<span class="rule">feature-dev の運用の規約<span class="sm">Phase ごとに作る設計書と承認の場面(Phase 3 で要件定義書、Phase 4 で基本設計書と詳細設計書)。調査とレビューのエージェントを省かない(設計書があっても、アーキテクチャとコードの調査は必ず行う)。承認されなかったときに、どの Phase に戻ってやり直すか。</span></span>
+</div>
+<div class="c out"></div>
+
+<div class="ln">目指す姿</div>
+<div class="c" style="grid-column:2/7;font-size:14px;line-height:1.8">要件定義書・基本設計書・詳細設計書が、ひな形どおりに、承認済みで残る。実装は、承認済みの詳細設計書どおりにだけ行われる。<b>要件 → 設計 → 実装 → テストが、ID でつながって追える。</b>承認されなかったら、適切な Phase に戻ってやり直す。製造の後は、既存のテストスキルで結合・総合テストへ進む。</div>
+</div>
+</section>
+
+<section class="narrow" aria-label="工程と feature-dev の対応" style="flex-direction:column;gap:12px">
+<div style="background:#FFFFFF;border:1px solid #DDE2EA;border-left:6px solid #1F4E8C;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
+<b style="font-size:17px">要件定義 ・ Phase 1〜3</b>
+<span>要望を把握し、既存のコードを調べ(調査担当のエージェント)、不明点を質問する。要件定義書を作り、承認</span>
+<span class="ok">Phase 3 で要件定義書を承認</span>
+<span>足すひな形: 要件定義書</span>
+<span>足す規約: 要件定義書の書き方、feature-dev の運用の規約</span>
+</div>
+<div style="background:#FFFFFF;border:1px solid #DDE2EA;border-left:6px solid #1F4E8C;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
+<b style="font-size:17px">基本設計・詳細設計 ・ Phase 4</b>
+<span>設計案を比べて、ユーザーに選んでもらう(設計担当のエージェント)。基本設計書と詳細設計書を作り、それぞれ承認</span>
+<span class="ok">Phase 4 で基本設計書と詳細設計書を、それぞれ承認</span>
+<span>足すひな形: 基本設計書、詳細設計書</span>
+<span>足す規約: 基本設計書の書き方、詳細設計書の書き方、feature-dev の運用の規約</span>
+</div>
+<div style="background:#FFFFFF;border:1px solid #DDE2EA;border-left:6px solid #1F4E8C;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
+<b style="font-size:17px">製造 ・ Phase 5〜7</b>
+<span>実装、単体テスト(テスト観点ごと)、レビュー(レビュー担当のエージェント)、まとめ</span>
+<span>足す規約: 製造の規約、feature-dev の運用の規約</span>
+</div>
+<div style="background:#EEF0F3;border:1px solid #DDE2EA;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
+<b style="font-size:17px">単体テスト以降 ・ feature-dev の外</b>
+<span>Phase 7 の後に、既存のテスト系のスキル(テストケースの作成、E2E)へ進む</span>
+</div>
+<div style="background:#FFFFFF;border:1px dashed #5A6577;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.65">
+<b style="font-size:15px">足す規約の中身(CLAUDE.md から読み込む)</b>
+<span>設計書の書き方の規約: 章を変えない。ID の振り方と承認欄の書き方を決める。</span>
+<span>製造の規約: 詳細設計書が承認されるまでコードを書き換えない。設計書にないものは作らない。テスト観点ごとに単体テストを書く。</span>
+<span>feature-dev の運用の規約: Phase ごとに作る設計書と承認の場面(Phase 3 で要件定義書、Phase 4 で基本設計書と詳細設計書)。調査とレビューのエージェントを省かない(設計書があっても、アーキテクチャとコードの調査は必ず行う)。承認されなかったときに、どの Phase に戻ってやり直すか。</span>
+</div>
+<span style="font-size:14px;line-height:1.7"><b>目指す姿</b>: 要件定義書・基本設計書・詳細設計書が、ひな形どおりに、承認済みで残る。実装は、承認済みの詳細設計書どおりにだけ行われる。要件 → 設計 → 実装 → テストが、ID でつながって追える。承認されなかったら、適切な Phase に戻ってやり直す。製造の後は、既存のテストスキルで結合・総合テストへ進む。</span>
+</section>
+
+</div>
+</body>
+</html>

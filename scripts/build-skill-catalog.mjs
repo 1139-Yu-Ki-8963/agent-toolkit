@@ -9,7 +9,6 @@
 //     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
 //     4. web の band と rows が指す項目が items にない。rows の数が phases の数と違う。src が 5 つの出どころのどれでもない。または、出どころが「自作」の項目が payload にない
 //     5. web の band と rows が指す項目の view(観点)が、空か、web の views にない語を持つ。または、items にあるのに band にも rows にも置いていない項目がある
-//     6. web の axis(feature-dev の縦軸)の phases が、rows の添字のすべてを 1 回ずつ、小さい順に続けて持たない。または、axis の add の r が items にない
 //   folders にない配布フォルダが payload に増えても、検知しない。
 import fs from "node:fs";
 import path from "node:path";
@@ -190,9 +189,6 @@ Object.entries(W.items).forEach(([id, it]) => {
 W.rows.flat().forEach((id) => { if (W.items[id] && !W.cats.includes(W.items[id].cat)) errors.push(`web の items の ${id} の cat「${W.items[id].cat}」は、web の cats のどれでもありません。`); });
 useIds.forEach((id) => { const it = W.items[id]; if (it && (!Array.isArray(it.view) || !it.view.length || it.view.some((v) => !W.views.includes(v)))) errors.push(`web の items の ${id} の view は、${W.views.join("、")} から 1 つ以上を持つ配列にしてください。`); });
 Object.keys(W.items).filter((id) => !useIds.includes(id)).forEach((id) => errors.push(`web の items の ${id} が、band にも rows にも置かれていません。`));
-const axPh = W.axis.flatMap((a) => a.phases);
-if (axPh.join() !== W.rows.map((_, i) => i).join() || W.axis.some((a) => a.phases.some((p, k) => k && p !== a.phases[k - 1] + 1))) errors.push("web の axis の phases は、rows の添字のすべてを 1 回ずつ、小さい順に続けて持ってください。");
-W.axis.forEach((a) => a.add.filter((x) => x.r && !W.items[x.r]).forEach((x) => errors.push(`web の axis の ${a.label} の ${x.r} が、web の items にありません。`)));
 const viewOf = (id) => W.views.filter((v) => (W.items[id].view || []).includes(v));
 // 段の説明は、段の中の項目の観点から作る。観点ごとに、使える物の数と、未作成を含む全体の数を出す。
 const viewNote = (m) => W.views.map((v) => { const h = m.filter((id) => viewOf(id).includes(v)); return h.length ? `${v} ${h.filter((id) => W.items[id].src !== "未作成").length}/${h.length}` : ""; }).filter(Boolean).join("、");
@@ -226,21 +222,6 @@ const card = (id) => {
 };
 // 規約の行とスキルの行。それぞれの中では、観点の順、同じ観点の中では出どころの順(未作成が最後)。
 const line = (m, kind) => { const ids = sortItems(m.filter((id) => W.items[id].kind === kind)); return ids.length ? `<div class="ln${kind === "規約" ? " r" : ""}"><span class="lh">${kind}</span><div class="cards">${ids.map(card).join("")}</div></div>` : ""; };
-// feature-dev の縦軸の 1 区間。広い画面では、受け持つ工程の行と同じ高さに並ぶ。狭い画面では、工程の表の下に積む。
-// feature-dev が受け持つ区間は、1 本の帯(axf)にまとめ、帯の中を Phase の区間に分ける。受け持たない区間は、帯の外の点線の箱にする。
-const span = (a) => `grid-row:${a.phases[0] + 1}/${a.phases[a.phases.length - 1] + 2}`;
-const segHtml = (a) => {
-  const ks = [...new Set(a.add.map((x) => x.k))];
-  const val = (x) => x.r ? `<button type="button" class="axr" data-id="${esc(x.r)}">${esc(detail[x.r].ja)}</button>` : esc(x.t);
-  return `<span class="axp">${esc(a.label)}</span><span class="axw">${esc(a.phases.map((p) => conf.phases[p]).join("・"))}</span><p class="axd">${esc(a.does)}</p><dl>${ks.map((k) => `<dt>${esc(a.out ? "進む先" : k === "承認" ? "承認の場面" : "足す" + k)}</dt><dd>${a.add.filter((x) => x.k === k).map(val).join("")}</dd>`).join("")}</dl>`;
-};
-const inAx = W.axis.filter((a) => !a.out);
-const axisHtml = (a) => {
-  if (a.out) return `<li class="ax out" style="${span(a)}">${segHtml(a)}</li>`;
-  if (a !== inAx[0]) return "";
-  const first = inAx[0].phases[0], last = inAx[inAx.length - 1].phases.slice(-1)[0];
-  return `<li class="ax axf" style="grid-row:${first + 1}/${last + 2}"><span class="axt">feature-dev が受け持つ範囲<br>${esc(conf.phases[first])}〜${esc(conf.phases[last])}</span>${inAx.map((s) => `<div class="axs" style="grid-row:${s.phases[0] - first + 1}/${s.phases[s.phases.length - 1] - first + 2}">${segHtml(s)}</div>`).join("")}</li>`;
-};
 const total = count(useIds);
 const rowsHtml = W.rows.map((ids, i) => {
   const c = count(ids);
@@ -248,8 +229,7 @@ const rowsHtml = W.rows.map((ids, i) => {
   const u = [...new Set(ids)].filter((id) => W.items[id]);
   const cs = W.cats.filter((k) => u.some((id) => W.items[id].cat === k));
   const body = `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${esc(viewNote(m))} ・ ${m.length}</span></div>${line(m, "規約")}${line(m, "スキル")}</div>`; }).join("")}</div>`;
-  const ax = W.axis.find((a) => a.phases[0] === i);
-  return `<li class="row box${c.use ? "" : " empty"}" style="grid-row:${i + 1}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${body}</li>${ax ? axisHtml(ax) : ""}`;
+  return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${body}</li>`;
 }).join("\n");
 const emptyPhases = W.rows.filter((ids) => count(ids).use === 0).length;
 const bandCount = count(W.band);
@@ -299,24 +279,6 @@ main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .band h2{margin:0;font-size:15px;line-height:28px}
 .band.row{flex-direction:row;flex-wrap:wrap;gap:12px 20px}
 ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.concept{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
-.concept h2{margin:0;font-size:15px}
-.cps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
-.cp{background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.7}
-.cp h3{margin:0;font-size:13px}.cp p{margin:0}
-main{container-type:inline-size}
-.ax,.axh{order:1}
-.axh{font-size:15px;font-weight:700;line-height:28px;margin-top:8px}
-.ax{background:var(--xf);border:1px solid var(--xb);border-left:6px solid var(--ac);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.6}
-.ax.out{background:transparent;border:1.5px dashed var(--mb);border-left:6px dashed var(--mb)}
-.axf{padding:0;gap:0}.axt{font-size:12px;line-height:1.6;font-weight:700;color:#FFFFFF;background:var(--ac);padding:6px 14px;border-radius:4px 8px 0 0}
-:root[data-theme="dark"] .axt{color:#10151D}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .axt{color:#10151D}}
-.axs{display:flex;flex-direction:column;gap:4px;padding:12px 14px}.axs+.axs{border-top:2px dashed var(--xb)}
-.axp{font-size:15px;font-weight:700}.axw{font-size:12px;font-weight:700;color:var(--sub)}
-.axd{margin:0}
-.ax dl{margin:4px 0 0;display:flex;flex-direction:column;gap:2px}.ax dt{font-size:12px;font-weight:700;color:var(--sub);margin-top:4px}.ax dd{margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-.axr{font:inherit;font-size:13px;text-align:left;color:var(--ac);background:none;border:0;padding:2px 0;min-height:24px;cursor:pointer;text-decoration:underline}
-@container (min-width:700px){ol.rows{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:stretch}.rows>.row{grid-column:1}.ax{grid-column:2}.axh{display:none}.axf{display:grid;grid-template-rows:subgrid;row-gap:12px}.axt{position:absolute;top:0;left:0;right:0}.axf{position:relative}.axs{padding-top:12px}.axs:first-of-type{padding-top:66px}}
 .row{display:flex;flex-wrap:wrap;gap:12px 20px}
 .row.empty{border:1.5px dashed var(--mb);background:transparent}
 .ph{flex:0 0 170px;display:flex;gap:10px;align-items:flex-start}
@@ -355,10 +317,9 @@ aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhe
 </head>
 <body>
 <header>
-<div class="ttl"><span class="lbl">配布フォルダ payload の案内 ①</span><h1>Web 開発の工程とスキル</h1><p>工程ごとに、カテゴリーと観点で分けて、使える規約とスキルと、まだない物を並べています。工程の表の右の縦軸は、feature-dev のどの Phase がどの工程を受け持つかを示します(狭い画面では、工程の表の下に出ます)。項目を選ぶと、横に詳細が出ます(狭い画面では、詳細の欄へ移ります)。</p></div>
+<div class="ttl"><span class="lbl">配布フォルダ payload の案内 ①</span><h1>Web 開発の工程とスキル</h1><p>工程ごとに、カテゴリーと観点で分けて、使える規約とスキルと、まだない物を並べています。項目を選ぶと、横に詳細が出ます(狭い画面では、詳細の欄へ移ります)。</p></div>
 <dl class="stats"><div><dt>使える物</dt><dd>${total.use}</dd></div><div class="miss"><dt>未作成</dt><dd>${total.miss}</dd></div><div><dt>使える物が 0 の工程</dt><dd>${emptyPhases}</dd></div></dl>
 </header>
-<section class="concept" aria-labelledby="cp-h"><h2 id="cp-h">feature-dev を中心にする考え方</h2><div class="cps">${W.concept.map((c) => `<div class="cp"><h3>${esc(c.h)}</h3>${c.p.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`).join("")}</div></section>
 <section class="legend" aria-label="見分け方"><b>見分け方</b>
 <span><span class="mk mk-r">規約</span>規約</span>
 <span><span class="mk mk-rm">規約</span>未作成の規約</span>
@@ -375,7 +336,6 @@ aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhe
 <main>
 <section class="box band row" aria-labelledby="band-h"><div class="ph"><div class="pt"><h2 id="band-h">全工程で使う物</h2><span class="cnt">使える ${bandCount.use}・未作成 ${bandCount.miss}</span></div></div><div class="segs"><div class="seg">${line(W.band.filter((id) => W.items[id]), "規約")}${line(W.band.filter((id) => W.items[id]), "スキル")}</div></div></section>
 <ol class="rows" id="rows">
-<li class="axh">feature-dev の縦軸</li>
 ${rowsHtml}
 </ol>
 </main>
@@ -410,7 +370,7 @@ function show(id, move) {
   if (move && window.innerWidth < 1000) { $("dt-h").scrollIntoView(); $("dt-h").focus(); }
 }
 let last = null;
-document.querySelectorAll(".card, .axr").forEach((b) => b.addEventListener("click", () => { last = b; show(b.dataset.id, true); }));
+document.querySelectorAll(".card").forEach((b) => b.addEventListener("click", () => { last = b; show(b.dataset.id, true); }));
 $("dt-back").addEventListener("click", (e) => { if (last) { e.preventDefault(); last.scrollIntoView({ block: "center" }); last.focus(); } });
 show(${JSON.stringify(FIRST)}, false);
 </script>
