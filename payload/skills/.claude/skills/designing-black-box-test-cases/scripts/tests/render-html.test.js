@@ -399,7 +399,7 @@ test('仕様のトレーサビリティの扱い「参照の見出しの決ま�
   assert.ok(h.includes('<td>決-900 参照の見出しだけの 1 つ目の決まり</td>') && h.includes('<td>決-901 参照の見出しだけの 2 つ目の決まり</td>'), '決まりの列を出す');
 });
 
-test('テスト観点表.md の写しの縦軸の行と見出しの名前を差し替えると、観点表はその値で出て、md にマスが 1 つもない使う行も見る行になり、空のマスは足りない箇所と同じ黄色と言葉で出る', () => {
+test('テスト観点表.md の写しの縦軸の行と見出しの名前を差し替えると、観点表はその値で出て、md にマスが 1 つもない使う行も見る行になり、空のマスは足りない箇所と同じ灰色の地と言葉で出る', () => {
   // スキルの references/テスト観点表.md は変えず、render-html.js の写しと、テスト観点表.md の写しを、スキルと同じ並びのフォルダに置いて流す
   const VIEW = path.join(__dirname, '..', '..', 'references', 'テスト観点表.md');
   const orig = fs.readFileSync(VIEW, 'utf8');
@@ -433,7 +433,7 @@ test('テスト観点表.md の写しの縦軸の行と見出しの名前を差�
   assert.deepStrictEqual((part.split('<tbody>')[1].match(/<tr><th[^>]*>([^<]+)<\/th>/g) || []).map(x => x.replace(/<[^>]+>/g, '')), ['甲', '乙', '丙', '丁', '戊'], '行は写しの縦軸の値');
   const row = q => part.split('<tr><th>' + q + '</th>')[1].split('</tr>')[0];
   assert.ok(!row('乙').includes('見ない'), '使う行の乙は「見ない」と出ない');
-  assert.strictEqual(row('乙').split('<td class="nospec">仕様に決まりがなく作れなかったマス</td>').length - 1, 4, '乙の空のマスは黄色の「仕様に決まりがなく作れなかったマス」');
+  assert.strictEqual(row('乙').split('<td class="nospec">仕様に決まりがなく作れなかったマス</td>').length - 1, 4, '乙の空のマスは灰色の地の「仕様に決まりがなく作れなかったマス」');
   assert.ok(!row('甲').includes('この工程では見ない'), '甲の空のマスも「見ない」と出ない');
   assert.ok(h.includes('<th class="offc">丙</th><td class="offc" colspan="4">この工程では見ない(結合と総合で見る)</td>'), '使わない行の丙は、使う工程の名前を出す');
   assert.ok(h.includes('<th class="offc">戊</th><td class="offc" colspan="4">どの工程でも見ない'), '戊はどの工程でも見ない');
