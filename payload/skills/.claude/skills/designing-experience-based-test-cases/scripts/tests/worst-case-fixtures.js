@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // render-html.js に渡す、見本の値と最悪の値の経験ベースのテストケースの md を作る。
-// 値は testing-ui-with-worst-case-data の `references/最悪のデータの一覧.md` から選んだ、実際にありうる値とする。
+// 値は testing-ui-with-worst-case-data の `scripts/make-values.js` が型ごとに作る値と同じ種類から選んだ、実際にありうる値とする。
 // 使い方: render-html.test.js が require し、write(<書くフォルダ>) で、そのフォルダに入力の md を書く。
 'use strict';
 const fs = require('fs');
