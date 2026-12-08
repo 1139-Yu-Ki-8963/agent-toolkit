@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// 測る設定の JSON 1 本と、レポートの下書き draft.json から、まとめの 1 組と、直すところごとに崩れた要素へ赤い枠を重ねた 1 組の画面写真を、測った条件の画面の幅のまま撮り、写真の一覧を photos.json に書く。
+// 赤い枠の根は、draft.json の scope(measure-breaks.js が決めた点検する範囲。photo.frames の添字は、この根から子の番号でたどる)とする。
+// 測る設定の JSON 1 本と、レポートの下書き draft.json から、まとめの 1 組と、直すところごとに崩れた要素へ赤い枠を重ねた 1 組の画面写真を、測った条件の画面の幅のまま撮り、写真の一覧を photos.json に書く。写真の一覧の fixes.<番号> は、sample、worst と、描いた赤い枠の数 frames(下書きの photo.frames が空のときは枠を描かず 0)を持つ。
 // 使い方: node take-photos.js <測る設定の JSON のパス> か、node take-photos.js --merge <測る設定の JSON のパス>
 // 終了コード: 0 は正常(標準出力に「撮った:」か「まとめた:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
@@ -14,8 +15,9 @@ const USAGE = '使い方: node take-photos.js <測る設定の JSON のパス> �
 
 // ブラウザの中で動く。点検する範囲の根から子の番号でたどった要素に、赤い枠を重ねる。はみ出しを隠す外側の要素の箱で枠を止める。
 function frames(o) {
-  const root = (o.scope && document.querySelector(o.scope)) || document.body;
+  const root = o.scope ? document.querySelector(o.scope) : document.body;
   const rects = [];
+  if (!root) return { rects, width: document.documentElement.clientWidth, pageWidth: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
   for (const l of o.locs.slice(0, 3)) {
     let e = l.reduce((x, i) => x && x.children[i], root);
     while (e && e.parentElement && e.getBoundingClientRect().width < 2) e = e.parentElement;
@@ -69,16 +71,17 @@ async function photosWith(c, draft, visit, only) {
   const dir = path.join(c.outDir, 'photos');
   fs.mkdirSync(dir, { recursive: true });
   const out = { overview: {}, fixes: {} };
-  const look = (cond, state, locs, draw, fn) => visit(cond, state, async page => fn(page, await page.evaluate(frames, clean({ scope: c.scope, locs, draw }))));
+  const look = (cond, state, locs, draw, fn) => visit(cond, state, async page => fn(page, await page.evaluate(frames, clean({ scope: draft.scope || c.scope, locs, draw }))));
   for (const state of only && !only.includes('normal') ? [] : ['sample', 'worst']) {
     out.overview[state] = await look('normal', state, [], false, (page, f) => shoot(page, path.join(dir, 'まとめ-' + state + '.png'), { x: 0, y: 0, width: f.width, height: Math.min(f.height, 1600) }));
   }
   for (const fix of draft.fixes) {
     const p = fix.photo;
     if (only && !only.includes(p.condition)) continue;
-    let area;
+    let area, drawn = 0;
     const worst = await look(p.condition, p.state, p.frames, true, async (page, f) => {
       area = regions(f);
+      drawn = f.rects.length;
       return { full: await shoot(page, path.join(dir, fix.no + '-点検用-全体.png'), area.full), crop: await shoot(page, path.join(dir, fix.no + '-点検用.png'), area.crop) };
     });
     const sample = await look(p.condition, 'sample', p.sampleFrames || [], false, async (page, f) => {
@@ -86,7 +89,7 @@ async function photosWith(c, draft, visit, only) {
       if (f.rects.length && !(await page.evaluate(filled, fit(area.crop)))) { const own = regions(f); return { full: await shoot(page, path.join(dir, fix.no + '-ふだん-全体.png'), own.full), crop: await shoot(page, path.join(dir, fix.no + '-ふだん.png'), own.crop) }; }
       return { full: await shoot(page, path.join(dir, fix.no + '-ふだん-全体.png'), fit(area.full)), crop: await shoot(page, path.join(dir, fix.no + '-ふだん.png'), fit(area.crop)) };
     });
-    out.fixes[fix.no] = { sample, worst };
+    out.fixes[fix.no] = { sample, worst, frames: drawn };
   }
   return out;
 }

@@ -94,6 +94,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       const p = JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8'));
       assert.deepStrictEqual(Object.keys(p.overview), ['sample', 'worst']);
       assert.deepStrictEqual(Object.keys(p.fixes), ['1', '2']);
+      assert.deepStrictEqual([p.fixes[1].frames, p.fixes[2].frames], [1, 3]);
       for (const no of ['1', '2']) for (const side of ['sample', 'worst']) for (const k of ['full', 'crop']) assert.ok(fs.statSync(p.fixes[no][side][k]).size > 0);
       assert.strictEqual(fs.readdirSync(path.join(tmp, 'photos')).length, 10);
     });
@@ -106,6 +107,21 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       const p = JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8'));
       assert.strictEqual(pngWidth(p.fixes[1].worst.full), 320);
       assert.strictEqual(pngWidth(p.fixes[2].worst.full), 800);
+    });
+    await t('photosWith は、描いた赤い枠の数を fixes.<番号>.frames に書き、枠を求めない直すところは 0 を書く', async () => {
+      const seen = [];
+      const out = await P.photosWith({ outDir: tmp }, { fixes: [fix(1, 'normal', [], []), fix(2, 'normal', [[0], [1]], [])] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { if (f === P.frames) { seen.push(o && o.locs.length); return { rects: (o.locs || []).slice(0, 3).map((l, i) => ({ x: i * 10, y: 0, w: 5, h: 5 })), width: 320, height: 300 }; } return true; }, screenshot: async () => {} }));
+      assert.deepStrictEqual([out.fixes[1].frames, out.fixes[2].frames], [0, 2]);
+      assert.deepStrictEqual(Object.keys(out.fixes[1]), ['sample', 'worst', 'frames']);
+    });
+    await t('赤い枠の根は、draft.json の scope とし、測る設定に scope がなくても(DB の雛形の呼び方でも)、範囲の中の要素を囲む', async () => {
+      fs.writeFileSync(path.join(site, 's.html'), '<!doctype html><meta charset="utf-8"><body style="margin:0"><header style="height:50px"><h1>見出し</h1></header><main id="m" style="margin-top:30px"><ul style="margin:0;padding:0"><li style="height:20px">あ</li><li style="height:40px">い</li></ul></main></body>');
+      const sconf = { tools: TOOLS, outDir: tmp, values: path.join(tmp, 'values.json'), root: site, page: 's.html', actualWidth: 800, maxWidth: 1280, height: 600 };
+      assert.ok(!('scope' in sconf));
+      let got;
+      const out = await M.withPages(sconf, visit => P.photosWith(sconf, { scope: '#m', fixes: [{ no: 7, photo: { condition: 'normal', state: 'worst', frames: [[0, 1]], sampleFrames: [] } }] }, (cond, state, fn) => visit(cond, state, async page => { const r = await fn(page); if (state === 'worst' && cond === 'normal') got = await page.evaluate(() => ({ frame: [...document.querySelectorAll('[data-worst-case-frame]')].map(d => [Math.round(parseFloat(d.style.top)), Math.round(parseFloat(d.style.height))]), li: (r => [Math.round(r.top + scrollY), Math.round(r.height)])(document.querySelectorAll('li')[1].getBoundingClientRect()) })); return r; })));
+      assert.strictEqual(out.fixes[7].frames, 1);
+      assert.deepStrictEqual(got.frame, [got.li]);
     });
     await t('photosWith は、渡した条件の写真だけを撮り、--merge は、設定ごとの写真の一覧を photos.json にまとめる', async () => {
       const calls = [];

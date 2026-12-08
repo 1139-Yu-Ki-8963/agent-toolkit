@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // 項目ごとの型、必須か、止まる項目か、画面の名前と、ふだんの 1 行から、型ごとの決まった値を、観点ごとの 14 行の決まった並びにして、点検用のデータの組と、入れた値の一覧を書く。
 // 使い方: node make-values.js <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス>
+//         node make-values.js --data <values.json のパス> <点検用のデータのファイルを書くパス> (--window | --module | --json) [--name <変数の名前>]
+// --data: values.json の sets を、値を変えずに入れた点検用のデータのファイルを書く。--window は「window.<変数の名前> = <sets>;」、--module は「export const <変数の名前> = <sets>;」、--json は sets の JSON だけを書く。--window と --module は --name を要る(--json は要らない)。
 // 終了コード: 0 は正常(標準出力に「書いた:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
@@ -25,18 +27,28 @@ const ROWS = [
   ['大きな数', { 数: 99999999999 }],
   ['大きな数', { 数: -42500 }],
 ];
-const USAGE = '使い方: node make-values.js <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス>\n';
+const USAGE = '使い方: node make-values.js <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス>\n'
+  + '        node make-values.js --data <values.json のパス> <書く先のパス> (--window | --module | --json) [--name <変数の名前>]\n';
 
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
+// 英字だけの括弧(項目の名前)と、列の番号は、画面の名前に書かない。日本語の見出しの括弧(「金額(税込)」)は通す。
+const ASCII_PAREN = /[(（]\s*[A-Za-z_][A-Za-z0-9_.\-]*\s*[)）]/;
+const COLUMN_NO = /(第\s*[0-9０-９]+\s*列|[0-9０-９]+\s*列目)/;
+const SCOPE_MSG = '項目の型の一覧に scope がある(点検する範囲は measure.json が決める。依頼の文が範囲を書くときだけ、measure.json に手で足す)';
+
 function check(d) {
+  need(d && !Object.hasOwn(d, 'scope'), SCOPE_MSG);
   need(d && Array.isArray(d.items) && d.items.length > 0, 'items が 1 件以上の配列でない');
   need(d.normal && typeof d.normal === 'object' && !Array.isArray(d.normal), 'normal がふだんの 1 行のオブジェクトでない');
   d.items.forEach((it, i) => {
+    need(it && !Object.hasOwn(it, 'scope'), SCOPE_MSG);
     need(it && typeof it.name === 'string' && Object.hasOwn(d.normal, it.name), '項目 ' + (i + 1) + ' の name が normal の項目でない');
     need(TYPES.includes(it.type), '項目「' + it.name + '」の type が ' + TYPES.join('、') + ' のどれでもない');
     need(typeof it.required === 'boolean' && typeof it.stops === 'boolean', '項目「' + it.name + '」の required か stops が true か false でない');
     need(typeof it.label === 'string' && it.label.trim() !== '', '項目「' + it.name + '」の label(画面の見出しか列名)がない');
+    need(!ASCII_PAREN.test(it.label), '項目「' + it.name + '」の label「' + it.label + '」に、英字の項目の名前の括弧がある(画面の文字だけを書く)');
+    need(!COLUMN_NO.test(it.label), '項目「' + it.name + '」の label「' + it.label + '」に、列の番号がある(画面の文字だけを書く)');
   });
 }
 
@@ -73,7 +85,33 @@ function make(d) {
   return { normal: d.normal, sets, rows, values };
 }
 
+const FORMS = ['--window', '--module', '--json'];
+const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/;
+
+// values.json の sets を、値を変えずに、書き方ごとの文字列にする。
+function dataFile(values, form, name) {
+  need(values && values.sets && typeof values.sets === 'object' && !Array.isArray(values.sets), 'values.json に sets がない');
+  const body = JSON.stringify(values.sets);
+  if (form === '--json') return body + '\n';
+  need(typeof name === 'string' && IDENT.test(name), form + ' は --name に、英数字と _ と $ でできた変数の名前を要る');
+  return (form === '--window' ? 'window.' + name + ' = ' : 'export const ' + name + ' = ') + body + ';\n';
+}
+
+function mainData(args) {
+  const forms = args.filter(a => FORMS.includes(a));
+  const ni = args.indexOf('--name');
+  const name = ni >= 0 ? args[ni + 1] : undefined;
+  const rest = args.filter((a, i) => !FORMS.includes(a) && a !== '--name' && !(ni >= 0 && i === ni + 1));
+  if (rest.length !== 2 || forms.length !== 1 || (ni >= 0 && name === undefined)) { process.stderr.write(USAGE); return 2; }
+  try {
+    fs.writeFileSync(rest[1], dataFile(JSON.parse(fs.readFileSync(rest[0], 'utf8')), forms[0], name));
+    process.stdout.write('書いた: ' + rest[1] + '(' + forms[0].slice(2) + ' の形)\n');
+    return 0;
+  } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
+}
+
 function main(argv) {
+  if (argv[0] === '--data') return mainData(argv.slice(1));
   if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
   try {
     const out = make(JSON.parse(fs.readFileSync(argv[0], 'utf8')));
@@ -84,4 +122,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { TYPES, ROWS, check, make };
+module.exports = { TYPES, ROWS, check, make, dataFile };

@@ -22,7 +22,7 @@ const STYLE = '[hidden]{display:none!important}:root{--bg:#F3F5F8;--ink:#1B1F24;
   + '@media (max-width:760px){.app{grid-template-columns:minmax(0,1fr)}nav{position:static;height:auto;border-right:0;border-bottom:1px solid #D5DAE1}dl{grid-template-columns:minmax(0,1fr)}}';
 const SCRIPT = 'const views=[...document.querySelectorAll(".view")],links=[...document.querySelectorAll("nav button")];'
   + 'function show(id,no){views.forEach(v=>{v.hidden=v.id!==id});links.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===id)));if(no)pick(id,no);window.scrollTo(0,0)}'
-  + 'function pick(id,no){const v=document.getElementById(id);v.querySelectorAll(".fix").forEach(c=>{c.hidden=c.dataset.no!==String(no)});v.querySelectorAll(".pager [data-no]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.no===String(no))));const nos=[...v.querySelectorAll(".fix")].map(c=>c.dataset.no),i=nos.indexOf(String(no));const p=v.querySelector(".prev"),n=v.querySelector(".next");if(p){p.disabled=i<=0;p.dataset.go=nos[i-1]||""}if(n){n.disabled=i>=nos.length-1;n.dataset.go=nos[i+1]||""}}'
+  + 'function pick(id,no){const v=document.getElementById(id);v.querySelectorAll(".fix").forEach(c=>{c.hidden=c.dataset.no!==String(no)});v.querySelectorAll(".pager [data-no]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.no===String(no))));const nos=[...v.querySelectorAll(".fix")].map(c=>c.dataset.no),i=nos.indexOf(String(no));const p=v.querySelector(".prev"),n=v.querySelector(".next");const pos=v.querySelector(".pos");if(pos)pos.textContent=(i+1)+" / "+nos.length+" 件目";if(p){p.disabled=i<=0;p.dataset.go=nos[i-1]||""}if(n){n.disabled=i>=nos.length-1;n.dataset.go=nos[i+1]||""}}'
   + 'document.addEventListener("click",e=>{const t=e.target.closest("[data-view],[data-no],[data-go],[data-fix],.whole");if(!t)return;'
   + 'if(t.classList.contains("whole")){const f=t.closest(".photos");const on=f.classList.toggle("full");f.querySelectorAll("img").forEach(i=>{i.src=on?i.dataset.full:i.dataset.crop});t.textContent=on?"切り出しに戻す":"画面の全体を見る";return}'
   + 'if(t.dataset.fix){const c=document.querySelector(\'.fix[data-no="\'+t.dataset.fix+\'"]\');if(c)show(c.closest(".view").id,t.dataset.fix);return}'
@@ -40,13 +40,17 @@ function check(d, p) {
   need(d.viewpoints.length === 12, 'viewpoints が 12 の観点を持たない');
   need(Boolean(p && p.overview && str(p.overview.sample) && str(p.overview.worst) && p.fixes), '写真の一覧が、まとめの 1 組か fixes を持たない');
   d.fixes.forEach(f => {
-    need(['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'].every(k => str(f[k])) && Object.hasOwn(WEIGHT, f.weight), '直すところ ' + f.no + ' の文の欄が空か、重さが違う');
+    const s0 = p.fixes[f.no];
+    need(['title', 'expected', 'actual', 'fix', 'where'].every(k => str(f[k])) && (str(f.frameLabel) || noFrame(f, s0)) && Object.hasOwn(WEIGHT, f.weight), '直すところ ' + f.no + ' の文の欄が空か、重さが違う');
     const s = p.fixes[f.no];
     need(Boolean(s && ['sample', 'worst'].every(k => s[k] && str(s[k].full) && str(s[k].crop))), '直すところ ' + f.no + ' の写真が、ふだんのデータと点検用のデータの 1 組を持たない');
   });
   d.decisions.forEach(f => need(['title', 'expected', 'actual', 'candidates', 'recommend'].every(k => str(f[k])), '決めてほしいこと ' + f.no + ' の文の欄が空'));
 }
 
+// 赤い枠が 0 のとき(下書きの photo.frames が空か、描けなかったとき)は、frameLabel を持たなくてよい。
+const noFrame = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) || (s && s.frames === 0);
+const frameText = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) ? '赤い枠なし(画面の全体)' : s && s.frames === 0 ? '赤い枠なし(隠れて写らない所)' : f.frameLabel;
 const resultText = r => (r.kind === '問題なし' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
 const valueList = (vs, layout) => {
   if (layout) return 'なし(値によらない)';
@@ -60,14 +64,14 @@ function render(d, p, read) {
   check(d, p);
   const img = (f, alt) => 'data:image/png;base64,' + read(f).toString('base64');
   const vpIndex = new Map(d.viewpoints.map((v, i) => [v.id, 'vp' + (i + 1)]));
-  const figure = (side, ph, label, cond) => '<figure><figcaption><span class="tag ' + (side === 'sample' ? 'd-sample">ふだんのデータ' : 'd-worst">点検用のデータ') + '</span>' + esc(cond) + '</figcaption><img alt="' + esc(label) + '" src="' + img(ph.crop) + '" data-crop="' + img(ph.crop) + '" data-full="' + img(ph.full) + '"></figure>';
+  const figure = (side, ph, label, cond, tag) => '<figure><figcaption><span class="tag ' + (side === 'sample' ? 'd-sample">ふだんのデータ' : 'd-worst">' + esc(tag || '点検用のデータ')) + '</span>' + esc(cond) + '</figcaption><img alt="' + esc(label) + '" src="' + img(ph.crop) + '" data-crop="' + img(ph.crop) + '" data-full="' + img(ph.full) + '"></figure>';
   const fixCard = f => {
     const ph = p.fixes[f.no];
     return '<article class="box fix" data-no="' + f.no + '"><div class="pager-head" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h4 style="font-size:15px;color:var(--ink)">直すところ ' + f.no + '</h4><span class="tag ' + WEIGHT[f.weight] + '">' + esc(f.weight) + '</span></div>'
       + '<h3>' + esc(f.title) + '</h3><div class="two"><div class="want"><h4>本来の表示</h4><p>' + refs(f.expected) + '</p></div><div class="got"><h4>実際の表示</h4><p>' + refs(f.actual) + '</p></div></div>'
       + '<dl><dt>入れた値(項目)</dt><dd>' + esc(valueList(f.values, f.viewpoint === '画面の条件')) + '</dd></dl>'
-      + '<div class="photos" style="display:flex;flex-direction:column;gap:10px"><div class="two">' + figure('sample', ph.sample, '直すところ ' + f.no + ' のふだんのデータの画面写真', f.photo.conditionLabel) + figure('worst', ph.worst, '直すところ ' + f.no + ' の点検用のデータの画面写真', f.photo.conditionLabel + '、' + f.photo.stateLabel) + '</div><button class="whole" type="button">画面の全体を見る</button></div>'
-      + '<dl><dt>赤い枠が囲んでいる所</dt><dd>' + esc(f.frameLabel) + '</dd><dt>直し方</dt><dd>' + refs(f.fix) + '</dd><dt>直す場所</dt><dd class="mono">' + esc(f.where) + '</dd></dl></article>';
+      + '<div class="photos" style="display:flex;flex-direction:column;gap:10px"><div class="two">' + figure('sample', ph.sample, '直すところ ' + f.no + ' のふだんのデータの画面写真', f.photo.conditionLabel) + figure('worst', ph.worst, '直すところ ' + f.no + ' の点検用のデータの画面写真', f.photo.conditionLabel, f.photo.stateLabel) + '</div><button class="whole" type="button">画面の全体を見る</button></div>'
+      + '<dl><dt>赤い枠が囲んでいる所</dt><dd>' + esc(frameText(f, ph)) + '</dd><dt>直し方</dt><dd>' + refs(f.fix) + '</dd><dt>直す場所</dt><dd class="mono">' + esc(f.where) + '</dd></dl></article>';
   };
   const decisionCard = f => '<article class="box"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h4 style="font-size:15px;color:var(--ink)">決めてほしいこと ' + f.no + '</h4><span class="tag decide">決める</span></div><h3>' + esc(f.title) + '</h3>'
     + '<div class="two"><div class="want"><h4>本来の表示</h4><p>' + refs(f.expected) + '</p></div><div class="got"><h4>実際の表示</h4><p>' + refs(f.actual) + '</p></div></div>'
@@ -84,7 +88,7 @@ function render(d, p, read) {
   const views = d.viewpoints.map(v => {
     const fx = fixesOf(v), dc = decisionsOf(v);
     const vals = v.id === '画面の条件' ? '<p>なし(値によらない)</p>' : v.values.length || v.rejected.length ? '<ul class="vals">' + v.values.map(x => '<li>' + esc(x.label + '(' + x.item + ')') + '</li>').join('') + v.rejected.map(x => '<li>' + esc(x.label + '(' + x.item + ')、' + x.reason) + '</li>').join('') + '</ul>' : '<p>なし</p>';
-    const pager = fx.length ? '<div class="pager"><button class="prev" type="button">前へ</button>' + fx.map(f => '<button type="button" data-no="' + f.no + '">' + f.no + '</button>').join('') + '<button class="next" type="button">次へ</button></div>' : '';
+    const pager = fx.length >= 2 ? '<p>この観点の直すところは ' + fx.length + ' 件です(まとめの一覧の ' + fx.map(f => f.no).join('、') + ' 番)。1 件ずつ出します。</p><div class="pager"><button class="prev" type="button">前へ</button>' + fx.map((f, i) => '<button type="button" aria-label="直すところ ' + f.no + '" data-no="' + f.no + '">' + (i + 1) + '</button>').join('') + '<button class="next" type="button">次へ</button><span class="pos">1 / ' + fx.length + ' 件目</span></div>' : '';
     return '<section class="view" id="' + vpIndex.get(v.id) + '" hidden><h2>' + esc(v.label) + '</h2><div class="box"><dl><dt>問い</dt><dd>' + esc(v.question) + '</dd><dt>答え</dt><dd><span class="' + RESULT[v.result.kind] + '">' + refs(v.answer) + '</span></dd><dt>入れた値</dt><dd>' + vals + '</dd></dl></div>' + pager + fx.map(fixCard).join('') + dc.map(decisionCard).join('') + '</section>';
   }).join('');
   const conds = '<section class="view" id="conds" hidden><h2>条件ごとの数</h2><div class="box"><div class="tbl"><table style="min-width:320px"><thead><tr><th>条件</th><th>直すところ</th></tr></thead><tbody>' + d.conditions.map(c => '<tr><td>' + esc(c.label) + '</td><td class="no">' + c.fixes + ' 件</td></tr>').join('') + '</tbody></table></div></div></section>';

@@ -62,7 +62,7 @@ const LONG = '小笠原　左近衛門之丞';
       const old = H('画面の外に出る', 'body > div.list > div.row'), neu = H('画面の外に出る', 'body > div.list > div.row > span.mail', [LONG]);
       const d = M.decide(facts([['narrow', 'sample', { crossing: ['body > div.list', 'body > div.list > div.row'], hits: [old] }], ['narrow', 'worst', { crossing: ['body > div.list', 'body > div.list > div.row', neu.key], hits: [old, neu] }], ['narrow', 'empty', { hits: [H('画面の外に出る', 'body > div.list')] }]]), doc, cfg);
       assert.deepStrictEqual(d.fixes.map(f => f.place + '/' + f.viewpoint), ['ページ/画面の条件', 'div.list > div.row > span.mail/長い文字']);
-      assert.deepStrictEqual(d.fixes[0].photo.frames, [[]]);
+      assert.deepStrictEqual(d.fixes[0].photo.frames, []);
     });
     await t('ふだんのデータでも同じ条件で出る崩れは、観点「画面の条件」に入れ、入れた値を付けない', () => {
       const h = H('重なる', 'body > div.a', [LONG]);
@@ -85,8 +85,8 @@ const LONG = '小笠原　左近衛門之丞';
     });
     await t('値が 4 文字以上のときは前後が数字や英字でも一致とし、3 文字以下のときは語の途中の一致を数えない', () => { assert.ok(M.holds('012 架空商事', '架空商事') && M.holds('x1234y', '1234') && !M.holds('x123y', '123') && !M.holds('ありがとう', 'あ')); });
     await t('ふだんのデータでも同じ要素が崩れる条件の文字からは、値を付けない', () => {
-      const h = H('切れる', 'body > p.a', [LONG]);
-      const d = M.decide(facts([['text', 'sample', { hits: [H('切れる', 'body > p.a', ['架空 太郎'])] }], ['text', 'worst', { hits: [h] }], ['narrow', 'worst', { hits: [H('切れる', 'body > p.a', ['乙'])] }]]), doc, cfg);
+      const h = H('重なる', 'body > p.a', [LONG]);
+      const d = M.decide(facts([['text', 'sample', { hits: [H('重なる', 'body > p.a', ['架空 太郎'])] }], ['text', 'worst', { hits: [h] }], ['narrow', 'worst', { hits: [H('重なる', 'body > p.a', ['乙'])] }]]), doc, cfg);
       assert.ok(d.fixes[0].values.length > 0 && d.fixes[0].values.every(v => v.label === '乙'));
     });
     await t('同じ行に入れた値も、ふだんのデータでも同じ要素が崩れる条件の行からは付けない', () => {
@@ -95,10 +95,9 @@ const LONG = '小笠原　左近衛門之丞';
       const labels = d.fixes[0].values.map(v => v.label);
       assert.ok(labels.length > 0 && labels.every(l => l !== '乙'));
     });
-    await t('DB に入れる点検のテストの雛形は、どの状態でも行を出す操作を呼び、行を入れる関数のつなぎを 1 回にし、行ごとに誤りを捕まえ、採番を入れる行の数の範囲で確かめてぶつかるときは振った ID まで進むと書き、画面の状態で待ち、引数のない evaluate に値なしを渡さない', () => {
+    await t('DB に入れる点検のテストの雛形は、measureWith に条件と行ごとの値の文字と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
       const md = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'DBに入れる点検のテストの雛形.md'), 'utf8');
-      assert.strictEqual((md.match(/await narrow\(screen, browser, mark\)/g) || []).length, 2);
-      for (const w of ['つなぎは 1 回だけ開き', '行ごとに誤りを捕まえ', '採番の次の値から、入れる行の数の範囲の ID', '画面の状態(読み込み中の表示が消える', '振った最大の ID まで進むことがある', 'VALUES.sets[state]']) assert.ok(md.includes(w), w);
+      assert.ok(md.includes('M.measureWith(CONFIG, visit, { conditions: only, rows: M.rowStrings(VALUES), rejected })'));
       assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
     });
     await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探し、画面の名前を見出しか <title> から取る', () => {
@@ -118,8 +117,8 @@ const LONG = '小笠原　左近衛門之丞';
     await t('画面の中の関数に渡す引数は、値なしの項目を持たない', async () => {
       const deep = (x) => x === undefined || (x && typeof x === 'object' && Object.values(x).some(deep));
       const args = [];
-      await M.measureWith({ actualWidth: 1280, maxWidth: 1920, height: 900 }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { hits: [] }; } }, []), doc, ['normal']);
-      assert.ok(args.length === 6 && args.every(a => !deep(a) && !('scope' in a)));
+      await M.measureWith({ actualWidth: 1280, maxWidth: 1920, height: 900, scope: 'main' }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { hits: [] }; } }, []), { conditions: ['normal'], rows: M.rowStrings(doc) });
+      assert.ok(args.length === 6 && args.every(a => !deep(a) && a.scope === 'main'));
       assert.deepStrictEqual(M.clean({ a: 1, b: undefined, c: null }), { a: 1, c: null });
     });
     await t('入れた値は、その値の文字を持つ要素が崩れた最初の崩れに付け、語の途中の一致は数えない', () => {
@@ -154,7 +153,7 @@ const LONG = '小笠原　左近衛門之丞';
     await t('0 件の状態で、文字を出していた要素がなくなり、代わりの文字も出ないときだけ、何も出ないにする', () => {
       const s = { texts: ['body > h1', 'body > ul > li'], all: { 'body > h1': [0], 'body > ul': [1], 'body > ul > li': [1, 0] } };
       const d = M.decide(facts([['normal', 'sample', s], ['normal', 'empty', { texts: ['body > h1'], all: { 'body > h1': [0], 'body > ul': [1] } }]]), doc, cfg);
-      assert.strictEqual(d.fixes[0].kind, '何も出ない'); assert.strictEqual(d.fixes[0].place, 'body > ul'); assert.strictEqual(d.fixes[0].weight, '気になる'); assert.deepStrictEqual(d.fixes[0].photo.frames, [[1]]);
+      assert.strictEqual(d.fixes[0].kind, '何も出ない'); assert.strictEqual(d.fixes[0].place, 'body > ul'); assert.strictEqual(d.fixes[0].weight, '気になる'); assert.deepStrictEqual(d.fixes[0].photo.frames, []);
       const e = M.decide(facts([['normal', 'sample', s], ['normal', 'empty', { texts: ['body > h1', 'body > p.none'], all: {} }]]), doc, cfg);
       assert.strictEqual(e.fixes.length, 0);
       const tb = { texts: ['body > h1\t会員(0 人)', 'body > table > tbody > tr > td:列1\t架空 太郎', 'body > table > tbody > tr > td:列2\t見本'], all: { 'body > table': [1] } };
@@ -211,10 +210,15 @@ const LONG = '小笠原　左近衛門之丞';
       fs.writeFileSync(path.join(dir, 'facts-web.json'), JSON.stringify({ runs: [{ condition: 'normal' }], rejected: [{ a: 1 }], db: true }));
       fs.writeFileSync(path.join(dir, 'facts-zoom.json'), JSON.stringify({ runs: [{ condition: 'zoom' }], rejected: [{ a: 1 }], db: true }));
       assert.deepStrictEqual(M.mergeFacts(dir), { runs: [{ condition: 'normal' }, { condition: 'zoom' }], rejected: [{ a: 1 }], db: true });
+      fs.writeFileSync(path.join(dir, 'facts-web.json'), JSON.stringify({ runs: [{ condition: 'normal', scope: '#l' }], scope: '#l' }));
+      fs.writeFileSync(path.join(dir, 'facts-zoom.json'), JSON.stringify({ runs: [{ condition: 'zoom', scope: '#l' }], scope: '#l' }));
+      assert.strictEqual(M.mergeFacts(dir).scope, '#l');
+      fs.writeFileSync(path.join(dir, 'facts-zoom.json'), JSON.stringify({ runs: [{ condition: 'zoom', scope: 'table' }], scope: 'table' }));
+      assert.throws(() => M.mergeFacts(dir), /設定ごとに点検する範囲が違う/);
     });
     await t('measureWith は、渡した条件だけを測り、点検用の行ごとの値の文字を渡す', async () => {
       const seen = [];
-      const runs = await M.measureWith(cfg, async (cond, state, fn) => fn({ evaluate: async (f, o) => { seen.push(o.probes.length); return { hits: [] }; } }, []), doc, ['zoom']);
+      const runs = await M.measureWith(Object.assign({ scope: 'body' }, cfg), async (cond, state, fn) => fn({ evaluate: async (f, o) => { seen.push(o.probes.length); return { hits: [] }; } }, []), { conditions: ['zoom'], rows: M.rowStrings(doc) });
       assert.deepStrictEqual([...new Set(runs.map(r => r.condition))], ['zoom']); assert.strictEqual(runs.length, 6); assert.ok(seen.every(n => n === doc.sets.worst.length - 1));
     });
     await t('崩れた要素が画面の外にある条件の記録より、画面の中に写る条件の記録で写真を撮る', () => { const d = M.decide(facts([['narrow', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [] })] }], ['zoom', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [[0, 1]] })] }]]), doc, cfg); assert.deepStrictEqual([d.fixes[0].photo.condition, d.fixes[0].photo.frames], ['zoom', [[0, 1]]]); });
@@ -241,6 +245,89 @@ const LONG = '小笠原　左近衛門之丞';
     await t('--check はツールがないフォルダで終了コード 1、引数の誤りは終了コード 2 と「使い方:」', () => {
       assert.strictEqual(run(['--check', tmp, 'chromium']).status, 1);
       for (const a of [[], ['a', 'b'], ['--check', tmp, 'firefox']]) { const r = run(a); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^使い方:/); }
+    });
+
+    await t('点検する範囲の要素が 0 件と処理が止まる値の状態で消えても止めず、ほかの状態で消えたとき、設定ごとに範囲が違うときは止める。下書きは範囲を持つ', () => {
+      const lost = (st, scope) => ({ noScope: true, hits: [], crossing: [], texts: [], all: {}, shapes: {}, missing: [], rowsFound: 0, scope });
+      const ok = facts([['normal', 'empty', lost('empty', '#l')], ['normal', 'stop', lost('stop', '#l')]]);
+      ok.runs.forEach(r => { r.scope = '#l'; if (r.noScope) r.scope = '#l'; });
+      assert.strictEqual(M.decide(ok, doc, cfg).scope, '#l');
+      const bad = facts([['normal', 'one', lost('one', '#l')]]); bad.runs.forEach(r => { r.scope = '#l'; });
+      assert.throws(() => M.decide(bad, doc, cfg), /点検する範囲 #l に当たる要素がない/);
+      const diff = facts([]); diff.runs.forEach(r => { r.scope = '#l'; }); diff.runs[7].scope = 'table';
+      assert.throws(() => M.decide(diff, doc, cfg), /設定ごとに点検する範囲が違う\(#l と table\)/);
+      assert.strictEqual(M.decide(facts([]), doc, Object.assign({ scope: 'main' }, cfg)).scope, 'main');
+    });
+    await t('点検する範囲が消えた 0 件の状態では、ページの全体に代わりの文字が出ていれば何も出ないにせず、出ていなければ何も出ないにする', () => {
+      const s = { texts: ['table\tthead > th\t氏名', 'table > tbody > tr > td:列1\t架空 太郎'], all: {}, pageTexts: ['body > h1\t会員', 'body > table > tbody > tr > td:列1\t架空 太郎'] };
+      const gone = { noScope: true, texts: [], all: {}, pageTexts: ['body > h1\t会員'] };
+      const none = M.decide(facts([['normal', 'sample', s], ['normal', 'empty', gone]]), doc, cfg);
+      assert.deepStrictEqual(none.fixes.map(f => f.kind), ['何も出ない']);
+      const shown = M.decide(facts([['normal', 'sample', s], ['normal', 'empty', Object.assign({}, gone, { pageTexts: ['body > h1\t会員', 'body > p.none\t該当なし'] })]]), doc, cfg);
+      assert.strictEqual(shown.fixes.length, 0);
+    });
+    await t('rowStrings は、点検用の行ごとの値の文字を行の順に返す', () => {
+      const r = M.rowStrings(doc);
+      assert.strictEqual(r.length, doc.sets.worst.length);
+      assert.ok(r.every(g => Array.isArray(g)) && r[0].includes(LONG));
+      assert.deepStrictEqual(r.map((g, i) => g.length > 0 || doc.values.filter(v => v.state === 'worst' && v.row === i).every(v => v.search.length === 0)), r.map(() => true));
+    });
+    await t('決めてほしいことの actual は、測った事実から、状態と条件と出た文字を使った文で書く', () => {
+      const d = M.decide(facts([['narrow', 'worst', { hits: [H('値がないときの文字', 'body > p.b', ['null', '( )'])] }]]), doc, cfg);
+      assert.strictEqual(d.decisions[0].actual, '点検用のデータの画面(狭い画面(幅 320px))に、「null」、「( )」と出る。');
+      assert.strictEqual(d.decisions[0].title, '');
+    });
+    await t('崩れの種類を問わない観点の値は、点検用のデータの崩れに付けず、同じ行の値と、点検用のデータでない状態の値は付ける', () => {
+      const note = doc.values.find(v => v.viewpoint === '長い文字' && v.item === 'note').label;
+      const d = M.decide(facts([['normal', 'worst', { hits: [H('行の先頭の記号', 'body > p.a', [note])] }]]), doc, cfg);
+      assert.deepStrictEqual(d.fixes[0].values, []);
+      const row = M.decide(facts([['normal', 'worst', { hits: [H('行の先頭の記号', 'body > p.a', [note], { rows: [LONG + ' ' + note] })] }]]), doc, cfg);
+      assert.ok(row.fixes[0].values.length > 0 && row.fixes[0].values.every(v => v.sameRow));
+      const one = M.decide(facts([['normal', 'one', { hits: [H('重なる', 'body > p.a')] }]]), doc, cfg);
+      assert.deepStrictEqual(one.fixes[0].values, [{ item: 'すべての行', label: '1 件' }]);
+    });
+    await t('点検用のデータでない状態だけで出る崩れの観点は、その状態の値がないとき、崩れの種類から決める', () => {
+      const none = make({ items: [{ name: 'name', type: '氏名', required: true, stops: false, label: 'name' }], normal: { name: '架空 太郎' } });
+      const d = M.decide(facts([['normal', 'stop', { hits: [H('折り返す', 'body > p.a')].map(h => Object.assign(h, { kind: '行の先頭の記号' })) }]]), none, cfg);
+      assert.strictEqual(d.fixes[0].viewpoint, '折り返す位置');
+    });
+
+    await t('--config は、ページを配る道の measure.json を、ツールのフォルダ、outDir、values、画面の名前、幅の既定とともに書き、--root の外のページは終了コード 2 にする', () => {
+      const dir = fs.mkdtempSync(path.join(tmp, 'c-')), root = fs.mkdtempSync(path.join(tmp, 'r-'));
+      fs.mkdirSync(path.join(root, 'sub'));
+      fs.writeFileSync(path.join(root, 'sub', 'list.html'), '<!doctype html><title>題</title><h1> 会員の <b>一覧</b></h1>');
+      fs.writeFileSync(path.join(root, 'plain.html'), '<!doctype html><p>あ</p>');
+      const r = run(['--config', dir, '--page', path.join(root, 'sub', 'list.html'), '--root', root]);
+      assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stdout, /^書いた: .*measure\.json\n$/);
+      const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+      assert.deepStrictEqual(c, { tools: path.resolve(__dirname, '..', '..', '.tools'), outDir: dir, values: path.join(dir, 'values.json'), root: fs.realpathSync(root), page: 'sub/list.html', name: '会員の 一覧', actualWidth: 1280, maxWidth: 1920, height: 900 });
+      const w = run(['--config', dir, '--page', path.join(root, 'plain.html'), '--root', root, '--width', '800', '--max-width', '1600']);
+      const c2 = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+      assert.deepStrictEqual([w.status, c2.name, c2.actualWidth, c2.maxWidth], [0, 'plain.html', 800, 1600]);
+      const out = run(['--config', dir, '--page', path.join(tmp, 'm.json'), '--root', root]);
+      assert.strictEqual(out.status, 2); assert.match(out.stderr, /^失敗: /);
+    });
+    await t('--config の DB の道は、対象のファイルから画面の名前を決め、url、root、page を持たない measure.json を書き、フォルダと引数の誤りは終了コード 2 にする', () => {
+      const dir = fs.mkdtempSync(path.join(tmp, 'd-')), t1 = path.join(dir, 'Members.tsx');
+      fs.writeFileSync(t1, 'export default () => <main><h1>会員の一覧</h1></main>');
+      const r = run(['--config', dir, '--db', t1]);
+      assert.strictEqual(r.status, 0, r.stderr);
+      const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+      assert.deepStrictEqual([c.name, c.file, 'url' in c, 'root' in c, 'page' in c], [undefined, 'Members.tsx', false, false, false]);
+      M.check(Object.assign({}, c), true);
+      assert.strictEqual(run(['--config', dir, '--db', dir]).status, 2);
+      for (const a of [['--config', dir], ['--config', dir, '--url', 'http://a.test/', '--db', t1], ['--config', dir, '--page', t1], ['--config', dir, '--db', t1, '--width', '100']]) assert.strictEqual(run(a).status, 2, a.join(' '));
+    });
+    await t('screenName は、いちばん上の見出し、<title>、ファイルの名前の順に画面の名前を決める', () => {
+      assert.strictEqual(M.screenName('<h1></h1><h1>見出し</h1><title>題</title>', 'a.html'), '見出し');
+      assert.strictEqual(M.screenName('<title>題</title>', 'a.html'), '題');
+      assert.strictEqual(M.screenName('<p>あ</p>', 'a.html'), 'a.html');
+    });
+    await t('screenName は、中身が空の子要素を含む括弧(半角と全角)を括弧ごと除いて前後の空白を詰め、括弧の外の空の子要素はその要素だけを除く', () => {
+      assert.strictEqual(M.screenName('<h1>会員の一覧(<span id="count"></span> 人)</h1>', 'a.html'), '会員の一覧');
+      assert.strictEqual(M.screenName('<h1>会員の一覧 （<b><i></i></b>件） 画面</h1>', 'a.html'), '会員の一覧 画面');
+      assert.strictEqual(M.screenName('<h1>会員の一覧 <span id="n"></span> です(全体)</h1>', 'a.html'), '会員の一覧 です(全体)');
+      assert.strictEqual(M.screenName('<h1><span></span></h1><title>題</title>', 'a.html'), '題');
     });
 
     if (!M.hasTool(TOOLS, 'chromium')) { process.stdout.write('不合格: 実際の Chromium での確かめ(' + TOOLS + ' に playwright と chromium がない)\n'); failed++; process.exitCode = 1; return; }
@@ -323,7 +410,8 @@ const LONG = '小笠原　左近衛門之丞';
         const html = '<header style="width:600px">メニュー</header><main><p class="a">null</p></main>';
         assert.deepStrictEqual(kinds(await measure(html, { scope: 'main' })), ['値がないときの文字 main > p.a']);
         assert.strictEqual((await measure(html)).hits.length, 2);
-        assert.deepStrictEqual(await measure(html, { scope: 'aside' }), { noScope: true });
+        const none = await measure(html, { scope: 'aside', pageTexts: true });
+        assert.ok(none.noScope && none.hits.length === 0 && none.texts.length === 0 && none.pageTexts.includes('body > header\tメニュー') && none.pageTexts.includes('body > main > p.a\tnull'));
       });
       await t('崩れごとに、いちばん内側の表やリストの名前を持つ', async () => {
         const r = await measure('<ul class="l"><li><b class="x">null</b></li><li>い</li></ul>');
@@ -365,6 +453,67 @@ const LONG = '小笠原　左近衛門之丞';
       await t('ブラウザが描けない文字(書体がなく □ で出る文字)を、描けない文字として返す', async () => {
         assert.deepStrictEqual((await measure('<p>あ🦊\u{20BB7}</p>', { glyphs: true })).missing, ['']);
         assert.deepStrictEqual((await measure('<p>あ</p>', { glyphs: false })).missing, []);
+      });
+      await t('枠の外に出るは、はみ出した先が横にも縦にも送れる外側の要素(overflow が auto か scroll)の中なら数えない', async () => {
+        const r = await measure('<div class="s" style="width:100px;overflow:auto"><div class="m" style="width:100px"><p class="in" style="width:150px;margin:0">あ</p></div></div><div class="t" style="width:100px"><p class="x" style="width:150px;margin:0">い</p></div><div class="v" style="width:100px;height:30px;overflow-y:scroll"><div style="width:100px"><p class="y" style="width:150px;margin:0">う</p></div></div>');
+        assert.deepStrictEqual(r.hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > div.t > p.x']);
+      });
+      await t('表の中の要素(tbody、tr)の崩れは外側の表の 1 件にまとめ、表の枠を付け、値は崩れた行の文字から付ける', async () => {
+        const r = await measure('<table class="t" style="width:200px;height:60px"><tbody><tr style="display:block;position:absolute;left:0;top:0;width:50px;height:20px"><td>あ</td></tr><tr style="display:block;position:absolute;left:0;top:10px;width:50px;height:20px"><td>い</td></tr></tbody></table>');
+        assert.deepStrictEqual(r.hits.filter(h => h.kind === '重なる').map(h => h.key + ' ' + JSON.stringify(h.locs)), ['body > table.t [[0]]']);
+        const m = await measure('<table class="t"><tbody><tr><td>x</td></tr></tbody></table><div class="u" style="width:50px;overflow:hidden;white-space:nowrap">ながいながいながいながいながい</div>');
+        assert.deepStrictEqual(m.hits.map(h => h.key), ['body > div.u']);
+      });
+      await t('点検する範囲は、点検用の行の値の文字を持つ要素と、2 つのページで文字が違う要素のすべてを含むいちばん内側の要素にし、表の中なら外側の table まで上げ、id があれば #id、なければ子の番号のセレクタにし、実行者が決めない', async () => {
+        const site2 = path.join(tmp, 'site2');
+        fs.mkdirSync(site2);
+        const page = (body, js) => '<!doctype html><meta charset="utf-8">' + body + '<script>const s=new URLSearchParams(location.search).get("data");' + js + '</script>';
+        fs.writeFileSync(path.join(site2, 'ul.html'), page('<h1>会員</h1><p>注記</p><ul id="l"></ul>', 'document.getElementById("l").innerHTML=(s==="worst"?["小笠原　左近衛門之丞","乙"]:s==="empty"?[]:["架空 太郎"]).map(x=>"<li>"+x+"</li>").join("")'));
+        fs.writeFileSync(path.join(site2, 'table.html'), page('<h1>会員</h1><table class="t"><tbody id="b"></tbody></table>', 'document.getElementById("b").innerHTML=(s==="worst"?["小笠原　左近衛門之丞"]:s==="empty"?[]:["架空 太郎"]).map(x=>"<tr><td>"+x+"</td></tr>").join("");if(s==="empty")document.querySelector("table").remove()'));
+        fs.writeFileSync(path.join(site2, 'none.html'), page('<h1>会員</h1><p>注記</p>', ''));
+        const rows = [['小笠原　左近衛門之丞'], ['乙']];
+        const scopeOf = async (file, o = {}) => (await M.withPages({ tools: TOOLS, root: site2, page: file }, visit => M.measureWith({ actualWidth: 800, height: 600 }, visit, Object.assign({ conditions: ['normal'], rows }, o))));
+        const u = await scopeOf('ul.html');
+        assert.deepStrictEqual([...new Set(u.map(r => r.scope))], ['#l']);
+        assert.strictEqual(u.length, 6);
+        const tb = await scopeOf('table.html', { rows: [['小笠原　左近衛門之丞']] });
+        assert.deepStrictEqual([...new Set(tb.map(r => r.scope))], ['body > table:nth-child(2)']);
+        assert.ok(tb.find(r => r.state === 'empty').noScope && !tb.find(r => r.state === 'worst').noScope);
+        const d = M.decide({ runs: tb, rejected: [] }, doc, { name: 'x' });
+        assert.strictEqual(d.scope, 'body > table:nth-child(2)');
+        await assert.rejects(() => scopeOf('none.html'), /^Error: 点検用のデータの画面が描かれない\(点検用の行の値の文字が/);
+        const manual = await M.withPages({ tools: TOOLS, root: site2, page: 'ul.html' }, visit => M.measureWith({ actualWidth: 800, height: 600, scope: 'main' }, visit, { conditions: ['normal'], rows }));
+        assert.deepStrictEqual([...new Set(manual.map(r => r.scope))], ['main']);
+        const rej = [{ state: 'worst', row: 0 }, { state: 'worst', row: 1 }];
+        await assert.rejects(() => scopeOf('ul.html', { rejected: rej }), /描かれない/);
+      });
+      await t('DB の道の画面の名前は、開いた画面の最初の <h1> から決め、状態で文字が違う子要素は括弧ごと除き、<h1> がなければ <title>、どちらもなければ対象のファイルの名前にする', async () => {
+        const site3 = path.join(tmp, 'site3');
+        fs.mkdirSync(site3);
+        const pg = (head, js) => '<!doctype html><meta charset="utf-8">' + head + '<p id="x">本文</p><script>const s=new URLSearchParams(location.search).get("data");' + js + '</script>';
+        fs.writeFileSync(path.join(site3, 'a.html'), pg('<h1>ログイン</h1>', ''));
+        fs.writeFileSync(path.join(site3, 'b.html'), pg('<h1>会員の一覧(<span id="n">0</span> 人) <small>一覧</small></h1>', 'document.getElementById("n").textContent=s==="worst"?"1000":"1"'));
+        fs.writeFileSync(path.join(site3, 'c.html'), pg('<title>題名</title>', ''));
+        fs.writeFileSync(path.join(site3, 'd.html'), pg('', ''));
+        const nameOf = async (file, c = {}) => (await M.withPages({ tools: TOOLS, root: site3, page: file }, visit => M.measureWith(Object.assign({ actualWidth: 800, height: 600, scope: 'body', file: 'Server.mjs' }, c), visit, { conditions: ['normal'], rows: [] })))[0].name;
+        assert.strictEqual(await nameOf('a.html'), 'ログイン');
+        assert.strictEqual(await nameOf('b.html'), '会員の一覧 一覧');
+        assert.strictEqual(await nameOf('c.html'), '題名');
+        assert.strictEqual(await nameOf('d.html'), 'Server.mjs');
+        assert.strictEqual(await nameOf('a.html', { name: '手で足した名前' }), undefined, '手で足した name があるときは、画面から決めない');
+        const fr = facts([]); fr.runs[0].name = 'ログイン';
+        assert.strictEqual(M.decide(fr, doc, { file: 'Server.mjs' }).target, 'ログイン');
+        assert.strictEqual(M.decide(facts([]), doc, { file: 'Server.mjs' }).target, 'Server.mjs');
+      });
+      await t('--config の url の道は、URL のページの見出しから画面の名前を決める', async () => {
+        const srv = await M.serve(path.join(tmp, 'site2'));
+        try {
+          const dir = fs.mkdtempSync(path.join(tmp, 'u-'));
+          const r = await new Promise(ok => require('child_process').execFile(process.execPath, [SCRIPT, '--config', dir, '--url', 'http://127.0.0.1:' + srv.address().port + '/ul.html', '--max-width', '1600'], { encoding: 'utf8' }, (e, out, err) => ok({ status: e ? e.code : 0, out, err })));
+          assert.strictEqual(r.status, 0, r.err);
+          const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
+          assert.deepStrictEqual([c.name, c.page, c.root, c.maxWidth, c.actualWidth], ['会員', undefined, undefined, 1600, 1280]);
+        } finally { srv.close(); }
       });
     } finally { await browser.close(); }
 

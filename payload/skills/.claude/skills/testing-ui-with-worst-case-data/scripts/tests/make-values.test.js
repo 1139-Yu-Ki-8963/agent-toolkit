@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { TYPES, make, check } = require('../make-values.js');
+const { TYPES, make, check, dataFile } = require('../make-values.js');
 
 const SCRIPT = path.join(__dirname, '..', 'make-values.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'make-values-test-'));
@@ -75,11 +75,50 @@ try {
     assert.throws(() => check({ items: [it('name', '氏名', true, false, '')], normal: { name: 'x' } }), /label/);
     assert.throws(() => check({ items: [it('ない', '氏名', true, false, 'a')], normal: { name: 'x' } }), /normal の項目でない/);
   });
+  t('項目の型の一覧に scope があれば、形の誤りとする(項目にも、一覧の頭にも)', () => {
+    const a = input(); a.scope = '#list'; assert.throws(() => check(a), /scope/);
+    const b = input(); b.items[0].scope = '#list'; assert.throws(() => check(b), /scope/);
+  });
+  t('画面の名前に、英字の項目の名前の括弧と列の番号を書くと形の誤りとし、日本語の見出しの括弧は通す', () => {
+    const run = l => () => check({ items: [it('name', '氏名', true, false, l)], normal: { name: 'x' } });
+    assert.throws(run('氏名(fullName)'), /英字/);
+    assert.throws(run('氏名（full_name）'), /英字/);
+    assert.throws(run('3 列目'), /列の番号/);
+    assert.throws(run('第2列'), /列の番号/);
+    run('金額(税込)')(); run('入会日(登録日)')(); run('名前')();
+  });
+  t('点検用のデータのファイルは、sets を値を変えずに、--window、--module、--json の形で書く', () => {
+    const o = make(input()), sets = JSON.stringify(o.sets);
+    assert.strictEqual(dataFile(o, '--window', 'MEMBERS_WORST_CASE'), 'window.MEMBERS_WORST_CASE = ' + sets + ';\n');
+    assert.strictEqual(dataFile(o, '--module', 'membersWorstCase'), 'export const membersWorstCase = ' + sets + ';\n');
+    assert.strictEqual(dataFile(o, '--json'), sets + '\n');
+    assert.deepStrictEqual(JSON.parse(dataFile(o, '--json')), o.sets);
+  });
+  t('--window と --module は、変数の名前を要り、sets がない入力は誤りとする', () => {
+    const o = make(input());
+    assert.throws(() => dataFile(o, '--window'), /--name/);
+    assert.throws(() => dataFile(o, '--module', '1abc'), /--name/);
+    assert.throws(() => dataFile({}, '--json'), /sets/);
+  });
   fs.writeFileSync(path.join(tmp, 'in.json'), JSON.stringify(input()));
   t('コマンドは、点検用の値の JSON を書き、行と値の数を標準出力に出す', () => {
     const r = spawnSync(process.execPath, [SCRIPT, path.join(tmp, 'in.json'), path.join(tmp, 'out.json')], { encoding: 'utf8' });
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /^書いた: .*out\.json\(点検用の行 14 行、処理が止まる値の行 1 行、入れた値 \d+ 件\)\n$/);
+  });
+  t('--data は、values.json から点検用のデータのファイルを書き、形か変数の名前の誤りは終了コード 2 で止まる', () => {
+    const v = path.join(tmp, 'v.json'), run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: 'utf8' });
+    assert.strictEqual(run(path.join(tmp, 'in.json'), v).status, 0);
+    const sets = JSON.stringify(JSON.parse(fs.readFileSync(v, 'utf8')).sets);
+    const w = run('--data', v, path.join(tmp, 'w.js'), '--window', '--name', 'MEMBERS_WORST_CASE');
+    assert.strictEqual(w.status, 0, w.stderr); assert.match(w.stdout, /^書いた: .*w\.js\(window の形\)\n$/);
+    assert.strictEqual(fs.readFileSync(path.join(tmp, 'w.js'), 'utf8'), 'window.MEMBERS_WORST_CASE = ' + sets + ';\n');
+    assert.strictEqual(run('--data', v, path.join(tmp, 'j.json'), '--json').status, 0);
+    assert.strictEqual(fs.readFileSync(path.join(tmp, 'j.json'), 'utf8'), sets + '\n');
+    assert.strictEqual(run('--data', '--module', v, path.join(tmp, 'm.js'), '--name', 'x').status, 0);
+    assert.strictEqual(fs.readFileSync(path.join(tmp, 'm.js'), 'utf8'), 'export const x = ' + sets + ';\n');
+    const a = run('--data', v, path.join(tmp, 'n.js'), '--window'); assert.strictEqual(a.status, 2); assert.match(a.stderr, /^失敗:/);
+    const b = run('--data', v, path.join(tmp, 'n.js')); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^使い方:/);
   });
   t('引数の数の誤りは「使い方:」、読めない JSON は「失敗:」で、終了コード 2 で止まる', () => {
     const a = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });

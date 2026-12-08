@@ -74,6 +74,34 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       order(card, ['直すところ 2</h4>', 'tag w1">使う人が困る', '<h3>名前が切れて', '本来の表示', '実際の表示', '入れた値(項目)</dt><dd>&lt;長い名前&gt;(name)', 'd-sample">ふだんのデータ', 'd-worst">点検用のデータ', '画面の全体を見る', '赤い枠が囲んでいる所', '<dt>直し方</dt>', '<dt>直す場所</dt>']);
       assert.ok(card.includes('<button class="ref" data-fix="1">直すところ 1</button>'));
     });
+    await t('ページ送りは、2 件以上の観点だけに出し、上に件数と通し番号、ボタンは観点の中の順番で aria-label に通し番号、横に「i / N 件目」を出し、1 件の観点にはボタンを出さない', () => {
+      const s = section(html, 'vp1');
+      order(s, ['この観点の直すところは 2 件です(まとめの一覧の 1、2 番)。1 件ずつ出します。', 'class="prev"', 'aria-label="直すところ 1" data-no="1">1</button>', 'aria-label="直すところ 2" data-no="2">2</button>', 'class="next"', '<span class="pos">1 / 2 件目</span>']);
+      const one = section(html, 'vp12');
+      assert.ok(!one.includes('class="pager"') && !one.includes('この観点の直すところは') && !one.includes('class="prev"') && one.includes('data-no="3"'));
+      const a = report(); a.fixes[0].no = 5; a.fixes[0].photo.frames = [[0]]; const p = photos(); p.fixes[5] = p.fixes[1]; delete p.fixes[1];
+      fs.writeFileSync(path.join(tmp, 'n.json'), JSON.stringify(a)); fs.writeFileSync(path.join(tmp, 'np.json'), JSON.stringify(p));
+      assert.strictEqual(run(['n.json', 'np.json', 'n.html']).status, 0);
+      const n = section(fs.readFileSync(path.join(tmp, 'n.html'), 'utf8'), 'vp1');
+      assert.ok(n.includes('(まとめの一覧の 5、2 番)') && n.includes('aria-label="直すところ 5" data-no="5">1</button>') && n.includes('aria-label="直すところ 2" data-no="2">2</button>'));
+    });
+    await t('点検用のデータの写真の札は状態の名前、写真の説明は条件だけにする', () => {
+      const a = report(); a.fixes[1].photo.stateLabel = '0 件'; fs.writeFileSync(path.join(tmp, 'st.json'), JSON.stringify(a));
+      assert.strictEqual(run(['st.json', 'p.json', 'st.html']).status, 0);
+      const h = fs.readFileSync(path.join(tmp, 'st.html'), 'utf8');
+      assert.ok(h.includes('<span class="tag d-worst">0 件</span>ふだんの幅</figcaption>') && h.includes('<span class="tag d-worst">点検用のデータ</span>ふだんの幅</figcaption>') && !h.includes('ふだんの幅、点検用のデータ'));
+    });
+    await t('赤い枠がないときは、frameLabel が空でも、画面の全体のときは「赤い枠なし(画面の全体)」、描けなかったときは「赤い枠なし(隠れて写らない所)」と出し、描いた枠の数が 1 以上なら frameLabel を出す', () => {
+      const a = report(); a.fixes[0].photo.frames = []; a.fixes[0].frameLabel = ''; a.fixes[1].frameLabel = ''; a.fixes[2].frameLabel = '一覧の下';
+      const p = photos(); p.fixes[2].frames = 0; p.fixes[3].frames = 1;
+      fs.writeFileSync(path.join(tmp, 'f.json'), JSON.stringify(a)); fs.writeFileSync(path.join(tmp, 'fp.json'), JSON.stringify(p));
+      assert.strictEqual(run(['f.json', 'fp.json', 'f.html']).status, 0);
+      const h = fs.readFileSync(path.join(tmp, 'f.html'), 'utf8');
+      assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>赤い枠なし(画面の全体)</dd>'));
+      assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>赤い枠なし(隠れて写らない所)</dd>'));
+      assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>一覧の下</dd>'));
+      const b = report(); b.fixes[1].frameLabel = ''; assert.throws(() => check(b, photos()), /直すところ 2 の文の欄/);
+    });
     await t('画面写真は、まとめの 1 組と、直すところの 1 組ずつだけを埋め込み、直すところのない観点には貼らない', () => {
       assert.strictEqual(section(html, 'summary').split('src="' + IMG + '"').length - 1, 2);
       assert.strictEqual(html.split('<img ').length - 1, 2 + 3 * 2);
