@@ -61,6 +61,13 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
         assert.deepStrictEqual([f.rects, f.width, f.pageWidth], [[await box('tbody'), await box('#e')], 320, 900]);
         await page.close();
       });
+    await t('赤い枠は、高さのある要素では要素の箱の高さのままにし、下の行まで広げない', async () => {
+        const page = await browser.newPage({ viewport: { width: 320, height: 300 } });
+        await page.setContent('<body style="margin:0"><p id="a" style="margin:0;height:18px;overflow:hidden">あ</p><p style="margin:0">い</p></body>');
+        const f = await page.evaluate(P.frames, { locs: [[0]], draw: true });
+        assert.deepStrictEqual([f.rects[0].y, f.rects[0].h], [0, 18]);
+        await page.close();
+      });
     await t('赤い枠は、3 か所までにする', async () => {
         const page = await browser.newPage();
         await page.setContent('<body><p>a</p><p>b</p><p>c</p><p>d</p></body>');

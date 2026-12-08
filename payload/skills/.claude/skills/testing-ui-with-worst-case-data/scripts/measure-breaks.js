@@ -105,7 +105,7 @@ async function collect(o) {
   const els = [root, ...root.querySelectorAll('*')].filter(usable);
   const loc = e => { const a = []; for (let x = e; x && x !== root; x = x.parentElement) a.unshift([...x.parentElement.children].indexOf(x)); return a; };
   const inScroller = e => { for (let p = e.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (['auto', 'scroll'].includes(st(p).overflowX) || ['auto', 'scroll'].includes(st(p).overflowY)) return true; return false; };
-  const textRects = e => own(e).flatMap(n => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; });
+  const textRects = e => own(e).flatMap(n => { const r = document.createRange(), lh = parseFloat(st(e).lineHeight); r.selectNodeContents(n); return [...r.getClientRects()].map(x => { const d = lh > 0 && x.height > lh ? (x.height - lh) / 2 : 0; return d ? { left: x.left, right: x.right, top: x.top + d, bottom: x.bottom - d, width: x.width, height: lh } : x; }); });
   const ext = e => { const b = rect(e); let l = b.left, t = b.top, r = b.right, d = b.bottom; for (const x of textRects(e)) { l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); d = Math.max(d, x.bottom); } return { left: l, top: t, right: r, bottom: d }; };
   const lines = e => new Set(textRects(e).filter(r => r.width > 0).map(r => Math.round(r.top))).size;
   const media = e => ['IMG', 'SVG', 'svg', 'VIDEO', 'CANVAS', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.tagName);
@@ -483,14 +483,16 @@ function findRows(json) {
   return found.length ? found[0][0] : null;
 }
 
-// 応答の中の rowsPath の行の配列を、rows の各行を「本当の最初の行に、その行の値を重ねたもの」にした配列に替えて返す。配列がないときは null。
+// 応答の中の rowsPath の行の配列を、rows の各行を「本当の最初の行に、その行の値を重ねたもの」にした配列に替えて返す。配列がないときは null。rows の行が持たない最上位の項目のうち、名前が id か _id か、小文字のあとの Id(userId、fieldId)で終わる数と文字列の項目(valid や paid は対象にしない)は、行ごとに違う値にする(数は、本当の行のその項目の最大の値の次から 1 ずつ、文字列は元の値に -wc<行の番号> を付ける)。React の key が重ならないようにするため。
 function replaceRows(json, rowsPath, rows) {
   const keys = rowsPath === '' ? [] : rowsPath.split('.');
   const holder = keys.slice(0, -1).reduce((x, k) => (x && typeof x === 'object' ? x[k] : undefined), json);
   const real = keys.length ? (holder && typeof holder === 'object' ? holder[keys[keys.length - 1]] : undefined) : json;
   if (!Array.isArray(real)) return null;
   const first = real[0] && typeof real[0] === 'object' ? real[0] : {};
-  const out = rows.map(r => Object.assign({}, first, r));
+  const ids = Object.keys(first).filter(k => /^id$|_id$|[a-z]Id$/.test(k) && ['number', 'string'].includes(typeof first[k]));
+  const top = k => Math.max(...real.filter(x => x && typeof x[k] === 'number').map(x => x[k]));
+  const out = rows.map((r, i) => Object.assign({}, first, Object.fromEntries(ids.filter(k => !(k in r)).map(k => [k, typeof first[k] === 'number' ? top(k) + i + 1 : first[k] + '-wc' + (i + 1)])), r));
   if (!keys.length) return out;
   holder[keys[keys.length - 1]] = out;
   return json;

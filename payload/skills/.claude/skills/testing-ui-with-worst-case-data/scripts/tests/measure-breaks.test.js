@@ -380,6 +380,10 @@ const LONG = '小笠原　左近衛門之丞';
         const r = await measure('<div class="a" style="width:100px"><p class="x" style="width:150px;margin:0">あ</p></div><div class="b" style="width:100px;overflow:auto"><p class="y" style="width:150px;margin:0">い</p></div>');
         assert.deepStrictEqual(r.hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > div.a > p.x']);
       });
+      await t('枠の外に出るは、行の高さが文字の高さより小さくても、行の高さの箱の外に出た文字の描画の箱だけでは数えず、行の高さを超えて出る文字は数える', async () => {
+        const r = await measure('<span class="i" style="font-size:24px;line-height:1;display:inline-flex">add</span><div class="t" style="font-size:16px;line-height:1.2">フィールド管理</div><div class="u" style="height:20px;line-height:1.2;font-size:16px">あ<br>い<br>う</div>');
+        assert.deepStrictEqual(r.hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > div.u']);
+      });
       await t('つぶれるは、文字の幅が 4 文字ぶんより狭く、3 行以上に折り返すもの', async () => {
         const r = await measure('<p class="a" style="width:40px">あいうえおかきくけこ</p><p class="b" style="width:80px">あいうえおかきくけこ</p>');
         assert.deepStrictEqual(r.hits.filter(h => h.kind === 'つぶれる').map(h => h.key), ['body > p.a']);
@@ -636,10 +640,17 @@ const LONG = '小笠原　左近衛門之丞';
         assert.strictEqual(M.findRows({ b: [{ x: 1 }], a: [{ x: 2 }] }), 'a');
         assert.deepStrictEqual([M.findRows([{ x: 1 }]), M.findRows([]), M.findRows({ a: [] }), M.findRows('文字')], ['', null, null, null]);
         const real = { total: 2, items: [{ id: 7, name: '架空 太郎', meta: { rank: 'R1' } }, { id: 8, name: '架空 花子' }] };
-        assert.deepStrictEqual(M.replaceRows(JSON.parse(JSON.stringify(real)), 'items', [{ name: null }, { name: 'あ', extra: 1 }]), { total: 2, items: [{ id: 7, name: null, meta: { rank: 'R1' } }, { id: 7, name: 'あ', meta: { rank: 'R1' }, extra: 1 }] });
-        assert.deepStrictEqual(M.replaceRows([{ id: 1, k: 'a' }], '', [{ k: 'b' }]), [{ id: 1, k: 'b' }]);
+        assert.deepStrictEqual(M.replaceRows(JSON.parse(JSON.stringify(real)), 'items', [{ name: null }, { name: 'あ', extra: 1 }]), { total: 2, items: [{ id: 9, name: null, meta: { rank: 'R1' } }, { id: 10, name: 'あ', meta: { rank: 'R1' }, extra: 1 }] });
+        assert.deepStrictEqual(M.replaceRows([{ id: 1, k: 'a' }], '', [{ k: 'b' }]), [{ id: 2, k: 'b' }]);
         assert.deepStrictEqual(M.replaceRows({ a: { b: [{ id: 1 }] } }, 'a.b', []), { a: { b: [] } });
         assert.strictEqual(M.replaceRows({ a: 1 }, 'items', [{}]), null);
+      });
+      await t('行の置き換えは、行が持たない id か Id で終わる数と文字列の項目を、行ごとに違う値にする(数は本当の行の最大の値の次から 1 ずつ、文字列は元の値に -wc<行の番号>)。valid、paid、grid は触らない', () => {
+        const real = [{ id: 3, userId: 'u', _id: 'x', fieldId: 5, valid: 'ok', paid: 3, grid: 'g', rank: 9, name: 'a' }, { id: 7, fieldId: 2 }];
+        const out = M.replaceRows(JSON.parse(JSON.stringify(real)), '', [{ name: 'A' }, { name: 'B', fieldId: 1 }, { id: 99 }]);
+        assert.deepStrictEqual(out.map(r => [r.id, r.userId, r._id, r.fieldId, r.valid, r.paid, r.grid, r.rank]), [[8, 'u-wc1', 'x-wc1', 6, 'ok', 3, 'g', 9], [9, 'u-wc2', 'x-wc2', 1, 'ok', 3, 'g', 9], [99, 'u-wc3', 'x-wc3', 8, 'ok', 3, 'g', 9]]);
+        assert.strictEqual(new Set(M.replaceRows([{ id: 1, name: 'a' }], '', [{}, {}, {}]).map(r => r.id)).size, 3);
+        assert.deepStrictEqual(M.replaceRows([{ id: null, name: 'a' }], '', [{}, {}]), [{ id: null, name: 'a' }, { id: null, name: 'a' }]);
       });
       await t('API の道のページは、storageState で開き、?data= を付けず、6 つの状態ごとに、api.rows の行を、本当の最初の行に状態の行を重ねたものに替える', async () => {
         const dir = apiDir('a8');
@@ -649,7 +660,7 @@ const LONG = '小笠原　左近衛門之丞';
         const got = {};
         await M.withPages(c, async visit => { for (const s of M.STATES) got[s.id] = await visit('normal', s.id, async (page, errors) => ({ url: page.url(), errors, rows: await page.$$eval('li', ls => ls.map(l => l.textContent)) })); });
         for (const s of M.STATES) {
-          assert.deepStrictEqual(got[s.id].rows, apiDoc.sets[s.id].map(r => '7:' + r.name + ':' + r.note + ':R1'), s.id);
+          assert.deepStrictEqual(got[s.id].rows, apiDoc.sets[s.id].map((r, i) => (9 + i) + ':' + r.name + ':' + r.note + ':R1'), s.id);
           assert.deepStrictEqual([got[s.id].url, got[s.id].errors], [base + '/', []], s.id);
         }
         assert.deepStrictEqual([got.empty.rows.length, got.one.rows.length, got.many.rows.length], [0, 1, 1000]);

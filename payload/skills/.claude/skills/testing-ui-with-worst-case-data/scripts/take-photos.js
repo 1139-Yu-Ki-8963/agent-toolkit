@@ -24,7 +24,7 @@ function frames(o) {
     while (e && e.parentElement && e.getBoundingClientRect().width < 2) e = e.parentElement;
     if (!e) continue;
     const r = e.getBoundingClientRect();
-    let L = r.left, T = r.top, R = r.right, B = Math.max(r.bottom, r.top + 40);
+    let L = r.left, T = r.top, R = r.right, B = r.height < 2 ? r.top + 40 : r.bottom;
     for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       const s = getComputedStyle(p), q = p.getBoundingClientRect();
       if (s.overflowX !== 'visible') { L = Math.max(L, q.left); R = Math.min(R, q.right); }
