@@ -32,6 +32,7 @@ const SCRIPT = 'const views=[...document.querySelectorAll(".view")],links=[...do
 const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const screenName = d => (typeof d.name === 'string' && d.name.trim() !== '' ? d.name : d.target);
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
@@ -80,7 +81,7 @@ function render(d, p, read) {
   const sorted = [...d.fixes].sort((a, b) => Object.keys(WEIGHT).indexOf(a.weight) - Object.keys(WEIGHT).indexOf(b.weight) || a.no - b.no);
   const summary = '<section class="view" id="summary"><p class="lead">' + esc(d.conclusion) + '</p>'
     + '<div class="stats"><div class="stat on">直すところ<b>' + d.counts.fixes + ' 件</b></div><div class="stat">決めてほしいこと<b>' + d.counts.decisions + ' 件</b></div><div class="stat">問題がなかった値<b>' + d.counts.okValues + ' 件</b></div></div>'
-    + '<div class="box"><h3>点検した画面</h3><dl><dt>画面</dt><dd class="mono">' + esc(d.target) + '</dd><dt>点検した範囲</dt><dd class="mono">' + esc(d.scope) + '</dd><dt>条件</dt><dd>' + esc(d.conditions.map(c => c.label).join('、')) + '</dd></dl></div>'
+    + '<div class="box"><h3>点検した画面</h3><dl><dt>画面の名前</dt><dd>' + esc(screenName(d)) + '</dd>' + (d.target !== screenName(d) ? '<dt>' + esc(d.targetLabel || '場所') + '</dt><dd class="mono">' + esc(d.target) + '</dd>' : '') + '<dt>点検した範囲</dt><dd class="mono">' + esc(d.scope) + '</dd><dt>条件</dt><dd>' + esc(d.conditions.map(c => c.label).join('、')) + '</dd></dl></div>'
     + '<div class="box"><h3>直すところの一覧</h3>' + (sorted.length ? '<div class="tbl"><table><thead><tr><th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th></tr></thead><tbody>' + sorted.map(f => '<tr class="go" data-fix="' + f.no + '" tabindex="0"><td class="no">' + f.no + '</td><td><span class="tag ' + WEIGHT[f.weight] + '">' + esc(f.weight) + '</span></td><td>' + esc(f.title) + '</td><td>' + esc(f.conditions.join('、')) + '</td><td>' + esc(f.viewpointLabel) + '</td></tr>').join('') + '</tbody></table></div>' : '<p>なし</p>') + '</div>'
     + '<div class="box"><h3>点検の観点と結果</h3><div class="tbl"><table><thead><tr><th>観点</th><th>問い</th><th>答え</th><th>結果</th></tr></thead><tbody>' + d.viewpoints.map(v => '<tr class="go" data-view="' + vpIndex.get(v.id) + '" tabindex="0"><td>' + esc(v.label) + '</td><td>' + esc(v.question) + '</td><td>' + esc(v.answer) + '</td><td class="' + RESULT[v.result.kind] + '">' + esc(resultText(v.result)) + '</td></tr>').join('') + '</tbody></table></div></div>'
     + '<div class="box"><h3>この点検でしたこと</h3><p>ふだんのデータは、画面がふだん読むデータです。点検用のデータは、観点ごとに決まった値を入れた ' + d.data.worstRows + ' 行のデータです。このほかに、0 件、1 件、1,000 件' + (d.data.stopRows ? 'と、値がない行 ' + d.data.stopRows + ' 行の処理が止まる値' : '') + 'の組を入れ、6 つの条件で、画面の要素ごとの位置と大きさを測りました。</p>'
@@ -92,7 +93,7 @@ function render(d, p, read) {
     return '<section class="view" id="' + vpIndex.get(v.id) + '" hidden><h2>' + esc(v.label) + '</h2><div class="box"><dl><dt>問い</dt><dd>' + esc(v.question) + '</dd><dt>答え</dt><dd><span class="' + RESULT[v.result.kind] + '">' + refs(v.answer) + '</span></dd><dt>入れた値</dt><dd>' + vals + '</dd></dl></div>' + pager + fx.map(fixCard).join('') + dc.map(decisionCard).join('') + '</section>';
   }).join('');
   const conds = '<section class="view" id="conds" hidden><h2>条件ごとの数</h2><div class="box"><div class="tbl"><table style="min-width:320px"><thead><tr><th>条件</th><th>直すところ</th></tr></thead><tbody>' + d.conditions.map(c => '<tr><td>' + esc(c.label) + '</td><td class="no">' + c.fixes + ' 件</td></tr>').join('') + '</tbody></table></div></div></section>';
-  const nav = '<nav aria-label="目次"><h1>' + esc(d.target) + ' の崩れのレポート</h1><button type="button" data-view="summary" aria-current="true">まとめ</button><p>観点ごと</p>'
+  const nav = '<nav aria-label="目次"><h1>' + esc(screenName(d)) + ' の崩れのレポート</h1><button type="button" data-view="summary" aria-current="true">まとめ</button><p>観点ごと</p>'
     + d.viewpoints.map(v => '<button type="button" data-view="' + vpIndex.get(v.id) + '"><span>' + esc(v.label) + '</span><span class="r ' + RESULT[v.result.kind] + '">' + esc(resultText(v.result)) + '</span></button>').join('')
     + '<p>そのほか</p><button type="button" data-view="conds">条件ごとの数</button></nav>';
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>崩れのレポート</title><style>' + STYLE + '</style></head><body><div class="app">' + nav + '<main>' + summary + views + conds + '</main></div><script>' + SCRIPT + '</script></body></html>\n';

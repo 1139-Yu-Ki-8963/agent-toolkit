@@ -45,7 +45,7 @@ try {
     assert.ok(out.sets.worst.every(r => r.id === 'M-001'));
     assert.ok(!out.values.some(v => v.item === '番号'));
   });
-  t('値がないの行は、必須の項目に空の文字列、必須でない項目に表の値を入れ、止まる項目にはふだんの値を入れる', () => assert.deepStrictEqual([row(12).name, row(12).note, row(12).addr, row(12).day, row(12).price, row(12).mail], ['架空 太郎', '', '', '', null, '']));
+  t('値がないの行は、必須の項目に空の文字列、必須でない項目に表の値を入れ、止まる項目にはふだんの値を入れる', () => assert.deepStrictEqual([row(12).name, row(12).note, row(12).addr, row(12).day, row(12).price, row(12).mail], ['架空 太郎', '', '', '2024-04-01', null, '']));
   t('止まる項目を値なしにした行は、処理が止まる値の組だけに置き、止まる項目がないときは空にする', () => {
     assert.deepStrictEqual(out.sets.stop, [Object.assign({}, input().normal, { name: null })]);
     assert.deepStrictEqual(out.rows.stop, ['名前']);
@@ -65,9 +65,9 @@ try {
   t('入れた値は、画面の名前、見せる語、探す文字、状態、行の番号を持つ', () => {
     const v = out.values.find(x => x.viewpoint === '大きな数');
     assert.deepStrictEqual(v, { viewpoint: '大きな数', item: 'ポイント', label: '99999999999', search: ['99999999999', '99,999,999,999'], state: 'worst', row: 12 });
-    assert.deepStrictEqual(out.values.filter(x => x.viewpoint === '値がない').map(x => x.label), ['空の文字列', '空の文字列', '空の文字列', '値なし', '空の文字列']);
+    assert.deepStrictEqual(out.values.filter(x => x.viewpoint === '値がない').map(x => x.label), ['空の文字列', '空の文字列', '値なし', '空の文字列']);
   });
-  t('当たる項目が 1 つもない行は作らない', () => { const o = make({ items: [it('day', '日付', true, false, '日付')], normal: { day: '2024-04-01' } }); assert.deepStrictEqual(o.rows.worst, ['日付と金額', '日付と金額', '値がない']); });
+  t('当たる項目が 1 つもない行は作らない', () => { const o = make({ items: [it('day', '日付', false, false, '日付')], normal: { day: '2024-04-01' } }); assert.deepStrictEqual(o.rows.worst, ['日付と金額', '日付と金額', '値がない']); });
   t('同じ入力からは、いつも同じ出力を作る', () => assert.strictEqual(JSON.stringify(make(input())), JSON.stringify(make(input()))));
   t('型、必須か、止まる項目か、画面の名前の形の誤りと、ふだんの 1 行にない項目は、形の誤りとする', () => {
     assert.throws(() => check({ items: [it('name', '名前', true, false, 'a')], normal: { name: 'x' } }), /type/);
@@ -119,6 +119,44 @@ try {
     assert.strictEqual(fs.readFileSync(path.join(tmp, 'm.js'), 'utf8'), 'export const x = ' + sets + ';\n');
     const a = run('--data', v, path.join(tmp, 'n.js'), '--window'); assert.strictEqual(a.status, 2); assert.match(a.stderr, /^失敗:/);
     const b = run('--data', v, path.join(tmp, 'n.js')); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^使い方:/);
+  });
+  t('ふだんの 1 行の値が null か値なしで、型が「そのほか」でも止まる項目でもない項目は、型ごとのふだんの値になり、sample、one、normal、点検用の行の基の値に入る', () => {
+    const d = { items: [it('a', '文字', false, false, '説明'), it('b', '氏名', false, false, '氏名'), it('c', '住所', false, false, '住所'), it('d', '数', false, false, '数'), it('e', 'メール', false, false, 'メール'), it('f', '日付', false, false, '日付'), it('g', 'そのほか', false, false, 'コード'), it('h', '文字', false, true, '止まる'), it('i', '文字', false, false, '空'), it('j', '文字', false, false, '既に値あり')], normal: { a: null, b: null, c: null, d: null, e: null, f: null, g: null, h: null, i: '', j: '既存' } };
+    const o = make(d);
+    assert.deepStrictEqual(o.normal, { a: '見本の説明', b: '山田　太郎', c: '東京都千代田区千代田1-1', d: 100, e: 'sample' + AT + 'example.com', f: '2026-04-01', g: null, h: null, i: '', j: '既存' });
+    assert.deepStrictEqual(o.sets.sample, [o.normal, o.normal, o.normal]);
+    assert.deepStrictEqual(o.sets.one, [o.normal]);
+    assert.strictEqual(o.sets.worst[2].g, null);
+    assert.strictEqual(o.sets.worst[2].c, '東京都千代田区千代田1-1');
+    assert.strictEqual(o.sets.stop[0].h, null);
+    assert.strictEqual(o.sets.stop[0].a, '見本の説明');
+    assert.strictEqual(d.normal.a, null);
+  });
+  t('値がない行は、ふだんの値を入れた項目でも、必須でない項目を null、必須の項目を空の文字列にする', () => {
+    const o = make({ items: [it('a', '氏名', false, false, '氏名'), it('b', '氏名', true, false, '必須の氏名')], normal: { a: null, b: null } });
+    const r = o.sets.worst[o.rows.worst.indexOf('値がない')];
+    assert.deepStrictEqual([r.a, r.b], [null, '']);
+  });
+  t('値がない行は、必須で型が数か日付の項目に値を入れず、ふだんの値のままにし、入れた値の一覧に載せない。必須でない数と日付は null、必須の文字の型は空の文字列', () => {
+    const o = make({ items: [it('n', '数', true, false, '表示順'), it('d', '日付', true, false, '開始日'), it('n2', '数', false, false, '任意の数'), it('d2', '日付', false, false, '任意の日付'), it('s', '文字', true, false, '必須の文字')], normal: { n: 3, d: '2024-04-01', n2: 5, d2: '2024-05-01', s: '説明' } });
+    const r = o.sets.worst[o.rows.worst.indexOf('値がない')];
+    assert.deepStrictEqual([r.n, r.d, r.n2, r.d2, r.s], [3, '2024-04-01', null, null, '']);
+    assert.deepStrictEqual(o.values.filter(v => v.viewpoint === '値がない').map(v => v.item), ['任意の数', '任意の日付', '必須の文字']);
+  });
+  t('ふだんの値を入れる日付は、ふだんの 1 行のほかの日付の項目の書き方に合わせ、分からないときは ISO の形にする', () => {
+    const mk = v => make({ items: [it('x', '日付', false, false, '日付 A'), it('y', '日付', false, false, '日付 B')], normal: { x: null, y: v } }).normal.x;
+    assert.strictEqual(mk('2024/12/25'), '2026/04/01');
+    assert.strictEqual(mk('2024年12月25日'), '2026年04月01日');
+    assert.strictEqual(mk('2024.1.5'), '2026.4.1');
+    assert.strictEqual(mk(null), '2026-04-01');
+    assert.strictEqual(mk('令和6年'), '2026-04-01');
+  });
+  t('点検用の値の JSON の normal にも、入れたふだんの値を書く', () => {
+    const p = path.join(tmp, 'n-in.json'), q = path.join(tmp, 'n-out.json');
+    fs.writeFileSync(p, JSON.stringify({ items: [it('a', '文字', false, false, '説明')], normal: { a: null } }));
+    assert.strictEqual(spawnSync(process.execPath, [SCRIPT, p, q], { encoding: 'utf8' }).status, 0);
+    const j = JSON.parse(fs.readFileSync(q, 'utf8'));
+    assert.deepStrictEqual([j.normal.a, j.sets.sample[0].a], ['見本の説明', '見本の説明']);
   });
   t('引数の数の誤りは「使い方:」、読めない JSON は「失敗:」で、終了コード 2 で止まる', () => {
     const a = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });

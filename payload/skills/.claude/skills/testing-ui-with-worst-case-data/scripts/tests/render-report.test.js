@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { check } = require('../render-report.js');
+const { check, render } = require('../render-report.js');
 const M = require('../measure-breaks.js');
 
 const SCRIPT = path.join(__dirname, '..', 'render-report.js');
@@ -21,7 +21,7 @@ const run = args => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: tmp, e
 const fix = (no, weight, viewpoint, title) => ({ no, weight, kind: '切れる', viewpoint, viewpointLabel: viewpoint === '画面の条件' ? '値によらない崩れ' : viewpoint, place: 'div.a', conditions: ['ふだんの幅', '暗い配色'], states: ['点検用のデータ'], values: viewpoint === '画面の条件' ? [] : [{ item: 'name', label: '<長い名前>' }], photo: { condition: 'normal', state: 'worst', conditionLabel: 'ふだんの幅', stateLabel: '点検用のデータ', frames: [[0]] }, title, expected: '全文が出る。', actual: '後ろが切れる。', frameLabel: '会社名', fix: '直すところ 1 と同じ。', where: '一覧.html:12' });
 const results = { 日付と金額: { kind: '対象外', n: 0 }, 長い文字: { kind: '直す', n: 2 }, 短い文字: { kind: '問題なし', n: 0 }, 値がない: { kind: '決める', n: 1 }, 大きな数: { kind: '対象外', n: 1 }, '1 件': { kind: '別の観点に記載', n: 1 }, 画面の条件: { kind: '直す', n: 1 } };
 const report = () => ({
-  target: '見本/一覧.html', scope: 'main', conclusion: '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件です。',
+  name: '会員の一覧', target: '見本/一覧.html', targetLabel: 'ページのパス', scope: 'main', conclusion: '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件です。',
   counts: { fixes: 3, byValue: 2, byLayout: 1, decisions: 1, okValues: 4 }, data: { worstRows: 7, stopRows: 3 },
   conditions: M.CONDITIONS.map((c, i) => ({ id: c.id, label: c.label, fixes: i })),
   viewpoints: M.VIEWPOINTS.map(v => ({ id: v.id, label: v.label, question: v.question, result: results[v.id] || { kind: '問題なし', n: 0 }, answer: v.ok, values: v.id === '大きな数' ? [] : [{ item: 'name', label: '乙' }], rejected: v.id === '大きな数' ? [{ item: 'price', label: '99999999999999', reason: 'DB に入らない値(範囲の外)' }] : [], fixes: [], decisions: [] })),
@@ -55,6 +55,16 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const s = section(html, 'summary');
       order(s, ['<p class="lead">直すところが 3 件', '直すところ<b>3 件', '決めてほしいこと<b>1 件', '問題がなかった値<b>4 件', '<h3>点検した画面', '<h3>直すところの一覧', '<h3>点検の観点と結果', '<h3>この点検でしたこと']);
       assert.ok(s.includes('<div class="stat on">直すところ'));
+    });
+    await t('目次の見出しは「<画面の名前> の崩れのレポート」とし、点検した画面は、画面の名前と、URL かページのパスの 2 行を持つ', () => {
+      assert.ok(html.includes('<nav aria-label="目次"><h1>会員の一覧 の崩れのレポート</h1>'));
+      const s = section(html, 'summary');
+      assert.ok(s.includes('<dt>画面の名前</dt><dd>会員の一覧</dd><dt>ページのパス</dt><dd class="mono">見本/一覧.html</dd><dt>点検した範囲</dt>'));
+      const d = report(); d.target = 'http://localhost:8001/master/fields'; d.targetLabel = 'URL';
+      assert.ok(render(d, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('<dt>URL</dt><dd class="mono">http://localhost:8001/master/fields</dd>'));
+      const old = report(); delete old.name; delete old.targetLabel;
+      const h = render(old, photos(), f => fs.readFileSync(path.join(tmp, f)));
+      assert.ok(h.includes('<h1>見本/一覧.html の崩れのレポート</h1>') && !h.includes('<dt>場所</dt>'));
     });
     await t('直すところの一覧は、番号、困り方、起きることと困ること、出る条件、観点を持ち、重さの順に並び、行を押すと開く', () => {
       const s = section(html, 'summary');

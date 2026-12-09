@@ -27,6 +27,8 @@ const ROWS = [
   ['大きな数', { 数: 99999999999 }],
   ['大きな数', { 数: -42500 }],
 ];
+// ふだんの 1 行の値が null か値なしの項目に入れる、型ごとの架空のふだんの値。日付は、ふだんの 1 行のほかの日付の項目の書き方に合わせる。
+const FILL = { 氏名: '山田　太郎', 文字: '見本の説明', 住所: '東京都千代田区千代田1-1', 日付: '2026-04-01', 数: 100, メール: 'sample' + AT + 'example.com' };
 const USAGE = '使い方: node make-values.js <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス>\n'
   + '        node make-values.js --data <values.json のパス> <書く先のパス> (--window | --module | --json) [--name <変数の名前>]\n';
 
@@ -52,18 +54,38 @@ function check(d) {
   });
 }
 
+function fillDate(d) {
+  for (const it of d.items) {
+    const v = it.type === '日付' ? d.normal[it.name] : null;
+    const m = typeof v === 'string' && /^(\d{4})(\D*?)(\d{1,2})(\D+?)(\d{1,2})(\D*)$/.exec(v);
+    if (m) return '2026' + m[2] + (m[3].length === 2 ? '04' : '4') + m[4] + (m[5].length === 2 ? '01' : '1') + m[6];
+  }
+  return FILL.日付;
+}
+
+// ふだんの 1 行の値が null か値なしで、型が「そのほか」でも止まる項目でもない項目に、型ごとのふだんの値を入れた、ふだんの 1 行を返す。
+function fillNormal(d) {
+  const normal = Object.assign({}, d.normal);
+  for (const it of d.items) {
+    if (it.type === 'そのほか' || it.stops || (normal[it.name] !== null && normal[it.name] !== undefined)) continue;
+    normal[it.name] = it.type === '日付' ? fillDate(d) : FILL[it.type];
+  }
+  return normal;
+}
+
 const label = v => (v === null ? '値なし' : v === '' ? '空の文字列' : String(v));
 const search = v => (typeof v === 'number' ? [String(v), v.toLocaleString('ja-JP')] : typeof v === 'string' && v !== '' ? [v] : []);
 
 function make(d) {
   check(d);
+  const normal = fillNormal(d);
   const worst = [], values = [], rows = { worst: [], stop: [] };
   for (const [viewpoint, table] of ROWS) {
-    const row = Object.assign({}, d.normal), own = [];
+    const row = Object.assign({}, normal), own = [];
     for (const it of d.items) {
       const t = it.type === 'そのほか' ? undefined : table[it.type];
       if (t === undefined) continue;
-      if (t === NONE && it.stops) continue;
+      if (t === NONE && (it.stops || (it.required && (it.type === '数' || it.type === '日付')))) continue;
       const v = t === NONE ? (it.required ? '' : null) : t === EMPTY ? '' : t;
       row[it.name] = v;
       own.push({ viewpoint, item: it.label, label: label(v), search: search(v), state: 'worst' });
@@ -76,13 +98,13 @@ function make(d) {
   const stop = d.items.filter(it => it.stops).map(it => {
     values.push({ viewpoint: '処理が止まる値', item: it.label, label: it.label + 'を値なしにした行', search: [], state: 'stop', row: rows.stop.length });
     rows.stop.push(it.label);
-    return Object.assign({}, d.normal, { [it.name]: null });
+    return Object.assign({}, normal, { [it.name]: null });
   });
   values.push({ viewpoint: '0 件', item: 'すべての行', label: '0 件', search: [], state: 'empty' });
   values.push({ viewpoint: '1 件', item: 'すべての行', label: '1 件', search: [], state: 'one' });
   values.push({ viewpoint: '1,000 件', item: 'すべての行', label: '1,000 件', search: [], state: 'many' });
-  const sets = { sample: [d.normal, d.normal, d.normal], worst, empty: [], one: [d.normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };
-  return { normal: d.normal, sets, rows, values };
+  const sets = { sample: [normal, normal, normal], worst, empty: [], one: [normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };
+  return { normal, sets, rows, values };
 }
 
 const FORMS = ['--window', '--module', '--json'];

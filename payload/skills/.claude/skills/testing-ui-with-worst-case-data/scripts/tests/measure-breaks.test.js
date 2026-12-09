@@ -29,6 +29,54 @@ function facts(patch) {
 const H = (kind, key, texts = [], o = {}) => Object.assign({ kind, key, locs: [[0]], texts, has: true, container: null, containerLoc: null }, o);
 const cfg = { page: '見本/一覧.html', actualWidth: 800, maxWidth: 1280, height: 600 };
 const LONG = '小笠原　左近衛門之丞';
+// 合字の確かめに使う、文字 "add" が 1 つの絵になる合字を持つ、最小の OpenType フォントを作る。絵は 1000 単位の送り幅の中の 300..700 × 0..400 の四角。
+function ligatureFont() {
+  const u16 = (...a) => Buffer.from(a.flatMap(v => [(v >> 8) & 255, v & 255]));
+  const i16 = (...a) => u16(...a.map(v => v & 0xFFFF));
+  const u32 = (...a) => Buffer.from(a.flatMap(v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]));
+  const cat = (...b) => Buffer.concat(b);
+  const pad = b => cat(b, Buffer.alloc((4 - (b.length % 4)) % 4));
+  const head = cat(u32(0x00010000, 0x00010000, 0, 0x5F0F3CF5), u16(0, 1000), Buffer.alloc(16), i16(0, 0, 1000, 800), u16(0, 8, 2, 0, 0));
+  const hhea = cat(u32(0x00010000), i16(800, -200, 0), u16(1000), i16(0, 0, 1000, 1, 0, 0, 0, 0, 0, 0, 0), u16(4));
+  const maxp = cat(u32(0x00010000), u16(4, 4, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0));
+  const hmtx = cat(u16(500), i16(0), u16(600), i16(0), u16(600), i16(0), u16(1000), i16(300));
+  const seg = (s, e, d) => ({ s, e, d });
+  const segs = [seg(97, 97, (1 - 97) & 0xFFFF), seg(100, 100, (2 - 100) & 0xFFFF), seg(0xFFFF, 0xFFFF, 1)];
+  const cmap4 = cat(u16(4, 16 + segs.length * 8, 0, segs.length * 2, 4, 1, 2), u16(...segs.map(x => x.e)), u16(0), u16(...segs.map(x => x.s)), u16(...segs.map(x => x.d)), u16(...segs.map(() => 0)));
+  const cmap = cat(u16(0, 1, 3, 1), u32(12), cmap4);
+  const glyph = pad(cat(i16(1, 300, 0, 700, 400), u16(3), u16(0), Buffer.from([1, 1, 1, 1]), i16(300, 0, 400, 0), i16(0, 400, 0, -400)));
+  const glyf = glyph;
+  const loca = u16(0, 0, 0, 0, glyf.length / 2);
+  const nm = Buffer.from('Lig', 'utf16le').swap16();
+  const name = cat(u16(0, 1, 18), u16(3, 1, 0x409, 1, nm.length, 0), nm);
+  const os2 = cat(u16(4, 600, 400, 5, 0), i16(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), Buffer.alloc(10), Buffer.alloc(16), Buffer.from('NONE'), u16(0x40, 97, 100), i16(800, -200, 0), u16(800, 200), Buffer.alloc(8), i16(500, 700), u16(0, 32, 3));
+  const post2 = cat(u32(0x00030000), u32(0), i16(-100, 50), u32(0, 0, 0, 0, 0));
+  const ligature = cat(u16(3, 3, 2, 2));
+  const ligSet = cat(u16(1, 4), ligature);
+  const coverage = u16(1, 1, 1);
+  const sub = cat(u16(1, 8, 1, 8 + 6), coverage, ligSet);
+  const lookup = cat(u16(4, 0, 1, 8), sub);
+  const lookupList = cat(u16(1, 4), lookup);
+  const feature = u16(0, 1, 0);
+  const featureList = cat(u16(1), Buffer.from('liga'), u16(8), feature);
+  const langSys = u16(0, 0xFFFF, 1, 0);
+  const script = cat(u16(4, 0), langSys);
+  const scriptList = cat(u16(1), Buffer.from('DFLT'), u16(8), script);
+  const gsubHead = 10, sl = gsubHead, fl = sl + scriptList.length, ll = fl + featureList.length;
+  const gsub = cat(u16(1, 0, sl, fl, ll), scriptList, featureList, lookupList);
+  const tables = { GSUB: gsub, 'OS/2': os2, cmap, glyf, head, hhea, hmtx, loca, maxp, name, post: post2 };
+  const tags = Object.keys(tables).sort();
+  let off = 12 + tags.length * 16;
+  const dir = [], body = [];
+  for (const t of tags) {
+    const d = pad(tables[t]);
+    let sum = 0; for (let i = 0; i < d.length; i += 4) sum = (sum + d.readUInt32BE(i)) >>> 0;
+    dir.push(cat(Buffer.from(t.padEnd(4)), u32(sum, off, tables[t].length)));
+    body.push(d); off += d.length;
+  }
+  return cat(u32(0x00010000), u16(tags.length, 128, 3, tags.length * 16 - 128), ...dir, ...body);
+}
+const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
 
 (async () => {
   try {
@@ -103,21 +151,39 @@ const LONG = '小笠原　左近衛門之丞';
     await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探し、画面の名前を見出しか <title> から取る', () => {
       const md = fs.readFileSync(path.join(__dirname, '..', '..', 'SKILL.md'), 'utf8');
       assert.match(md, /^# 極端なデータでの画面の崩れの確かめ$/m);
-      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める', '書かれたパスの末尾', 'いちばん上の見出し `<h1>` の文字。ないときは `<title>` の文字']) assert.ok(md.includes(w), w);
+      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める', '書かれたパスの末尾', '次の 4 段の最初に当たるもので決める', '1 段目: 開いた画面の最初の `<h1>` の文字', '2 段目: `<h1>` がないときは、対象のファイル', '3 段目: それもないときは、開いた画面の `<title>` の文字']) assert.ok(md.includes(w), w);
     });
     await t('1,000 件の状態で DB が受け付けなかった行は数えず、1,000 件の観点を対象外にしない', () => {
       const f = facts([]); f.rejected = M.rejectedFor(doc, 'many', 0, 'date'); const d = M.decide(f, doc, cfg);
       assert.strictEqual(d.viewpoints.find(v => v.id === '1,000 件').result.kind, '問題なし');
     });
     await t('DB に入れる道では、測る設定の画面の名前を下書きに使い、名前がないときは止まる', () => {
-      assert.strictEqual(M.decide(facts([]), doc, { name: '会員の一覧.html' }).target, '会員の一覧.html');
+      assert.strictEqual(M.decide(facts([]), doc, { name: '会員の一覧.html' }).name, '会員の一覧.html');
       assert.throws(() => M.check({ tools: 't', outDir: 'o', values: 'v' }, true), /画面の名前 name/);
       M.check({ tools: 't', outDir: 'o', values: 'v', name: 'a.html' }, true);
+    });
+    await t('値がない行で記号だけが残った要素は、ふだんのデータで文字を持つ要素なら、値がないときの文字として決めてほしいことにする', () => {
+      const K = 'body > main > span', row = [K + '\t#', K + '\t#0', 'body > main > p\t' + '\uD83D\uDC69', 'body > i\t·'];
+      const d = M.decide(facts([['normal', 'sample', { texts: ['body > h1', K + '\t#0', 'body > i\t·'] }], ['normal', 'worst', { texts: row, all: { [K]: [0, 1] } }]]), doc, cfg);
+      assert.deepStrictEqual(d.decisions.map(x => [x.kind, x.weight, x.place, x.viewpoint]), [['値がないときの文字', '決める', K, '値がない']]);
+      assert.match(d.decisions[0].actual, /「#」/);
+      assert.deepStrictEqual(d.decisions[0].photo.frames, [[0, 1]]);
+      assert.deepStrictEqual(d.viewpoints.find(v => v.id === '値がない').result, { kind: '決める', n: 1 });
+    });
+    await t('取り残された記号にしないのは、ふだんのデータでも記号だけの要素、点検用の値の文字が入った要素、すでに値がないときの文字になった要素、値がない行のない点検用のデータ', () => {
+      const K = 'body > main > span', e = ['normal', 'sample', { texts: ['body > h1', K + '\t#0', 'body > i\t·'] }];
+      assert.strictEqual(M.decide(facts([e, ['normal', 'worst', { texts: ['body > i\t·'] }]]), doc, cfg).decisions.length, 0);
+      const sp = doc.values.find(v => v.viewpoint === '特殊な文字').label;
+      assert.strictEqual(M.decide(facts([e, ['normal', 'worst', { texts: [K + '\t' + sp] }]]), doc, cfg).decisions.length, 0);
+      const d = M.decide(facts([e, ['normal', 'worst', { texts: [K + '\t#'], hits: [H('値がないときの文字', K, ['null'])] }]]), doc, cfg);
+      assert.strictEqual(d.decisions.length, 1);
+      const noBlank = Object.assign({}, doc, { values: doc.values.filter(v => v.viewpoint !== '値がない') });
+      assert.strictEqual(M.decide(facts([e, ['normal', 'worst', { texts: [K + '\t#'] }]]), noBlank, cfg).decisions.length, 0);
     });
     await t('画面の中の関数に渡す引数は、値なしの項目を持たない', async () => {
       const deep = (x) => x === undefined || (x && typeof x === 'object' && Object.values(x).some(deep));
       const args = [];
-      await M.measureWith({ actualWidth: 1280, maxWidth: 1920, height: 900, scope: 'main' }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { hits: [] }; } }, []), { conditions: ['normal'], rows: M.rowStrings(doc) });
+      await M.measureWith({ actualWidth: 1280, maxWidth: 1920, height: 900, scope: 'main', name: '画面' }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { hits: [] }; } }, []), { conditions: ['normal'], rows: M.rowStrings(doc) });
       assert.ok(args.length === 6 && args.every(a => !deep(a) && a.scope === 'main'));
       assert.deepStrictEqual(M.clean({ a: 1, b: undefined, c: null }), { a: 1, c: null });
     });
@@ -218,7 +284,7 @@ const LONG = '小笠原　左近衛門之丞';
     });
     await t('measureWith は、渡した条件だけを測り、点検用の行ごとの値の文字を渡す', async () => {
       const seen = [];
-      const runs = await M.measureWith(Object.assign({ scope: 'body' }, cfg), async (cond, state, fn) => fn({ evaluate: async (f, o) => { seen.push(o.probes.length); return { hits: [] }; } }, []), { conditions: ['zoom'], rows: M.rowStrings(doc) });
+      const runs = await M.measureWith(Object.assign({ scope: 'body', name: '画面' }, cfg), async (cond, state, fn) => fn({ evaluate: async (f, o) => { seen.push(o.probes.length); return { hits: [] }; } }, []), { conditions: ['zoom'], rows: M.rowStrings(doc) });
       assert.deepStrictEqual([...new Set(runs.map(r => r.condition))], ['zoom']); assert.strictEqual(runs.length, 6); assert.ok(seen.every(n => n === doc.sets.worst.length - 1));
     });
     await t('崩れた要素が画面の外にある条件の記録より、画面の中に写る条件の記録で写真を撮る', () => { const d = M.decide(facts([['narrow', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [] })] }], ['zoom', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [[0, 1]] })] }]]), doc, cfg); assert.deepStrictEqual([d.fixes[0].photo.condition, d.fixes[0].photo.frames], ['zoom', [[0, 1]]]); });
@@ -292,7 +358,7 @@ const LONG = '小笠原　左近衛門之丞';
       assert.strictEqual(d.fixes[0].viewpoint, '折り返す位置');
     });
 
-    await t('--config は、ページを配る道の measure.json を、ツールのフォルダ、outDir、values、画面の名前、幅の既定とともに書き、--root の外のページは終了コード 2 にする', () => {
+    await t('--config は、ページを配る道の measure.json を、ツールのフォルダ、outDir、values、幅の既定とともに書き(画面の名前 name は書かず)、--root の外のページは終了コード 2 にする', () => {
       const dir = fs.mkdtempSync(path.join(tmp, 'c-')), root = fs.mkdtempSync(path.join(tmp, 'r-'));
       fs.mkdirSync(path.join(root, 'sub'));
       fs.writeFileSync(path.join(root, 'sub', 'list.html'), '<!doctype html><title>題</title><h1> 会員の <b>一覧</b></h1>');
@@ -300,20 +366,20 @@ const LONG = '小笠原　左近衛門之丞';
       const r = run(['--config', dir, '--page', path.join(root, 'sub', 'list.html'), '--root', root]);
       assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stdout, /^書いた: .*measure\.json\n$/);
       const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
-      assert.deepStrictEqual(c, { tools: path.resolve(__dirname, '..', '..', '.tools'), outDir: dir, values: path.join(dir, 'values.json'), root: fs.realpathSync(root), page: 'sub/list.html', name: '会員の 一覧', actualWidth: 1280, maxWidth: 1920, height: 900 });
+      assert.deepStrictEqual(c, { tools: path.resolve(__dirname, '..', '..', '.tools'), outDir: dir, values: path.join(dir, 'values.json'), root: fs.realpathSync(root), page: 'sub/list.html', actualWidth: 1280, maxWidth: 1920, height: 900 });
       const w = run(['--config', dir, '--page', path.join(root, 'plain.html'), '--root', root, '--width', '800', '--max-width', '1600']);
       const c2 = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
-      assert.deepStrictEqual([w.status, c2.name, c2.actualWidth, c2.maxWidth], [0, 'plain.html', 800, 1600]);
+      assert.deepStrictEqual([w.status, c2.name, c2.actualWidth, c2.maxWidth], [0, undefined, 800, 1600]);
       const out = run(['--config', dir, '--page', path.join(tmp, 'm.json'), '--root', root]);
       assert.strictEqual(out.status, 2); assert.match(out.stderr, /^失敗: /);
     });
-    await t('--config の DB の道は、対象のファイルから画面の名前を決め、url、root、page を持たない measure.json を書き、フォルダと引数の誤りは終了コード 2 にする', () => {
+    await t('--config の DB の道は、対象のファイルの絶対パスを file に書き、name、url、root、page を持たない measure.json を書き、フォルダと引数の誤りは終了コード 2 にする', () => {
       const dir = fs.mkdtempSync(path.join(tmp, 'd-')), t1 = path.join(dir, 'Members.tsx');
       fs.writeFileSync(t1, 'export default () => <main><h1>会員の一覧</h1></main>');
       const r = run(['--config', dir, '--db', t1]);
       assert.strictEqual(r.status, 0, r.stderr);
       const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
-      assert.deepStrictEqual([c.name, c.file, 'url' in c, 'root' in c, 'page' in c], [undefined, 'Members.tsx', false, false, false]);
+      assert.deepStrictEqual([c.name, c.file, 'url' in c, 'root' in c, 'page' in c], [undefined, t1, false, false, false]);
       M.check(Object.assign({}, c), true);
       assert.strictEqual(run(['--config', dir, '--db', dir]).status, 2);
       for (const a of [['--config', dir], ['--config', dir, '--url', 'http://a.test/', '--db', t1], ['--config', dir, '--page', t1], ['--config', dir, '--db', t1, '--width', '100']]) assert.strictEqual(run(a).status, 2, a.join(' '));
@@ -383,6 +449,27 @@ const LONG = '小笠原　左近衛門之丞';
       await t('枠の外に出るは、行の高さが文字の高さより小さくても、行の高さの箱の外に出た文字の描画の箱だけでは数えず、行の高さを超えて出る文字は数える', async () => {
         const r = await measure('<span class="i" style="font-size:24px;line-height:1;display:inline-flex">add</span><div class="t" style="font-size:16px;line-height:1.2">フィールド管理</div><div class="u" style="height:20px;line-height:1.2;font-size:16px">あ<br>い<br>う</div>');
         assert.deepStrictEqual(r.hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > div.u']);
+      });
+      const measureLig = async (body, o = {}) => {
+        const page = await browser.newPage({ viewport: { width: 400, height: 600 } });
+        try { await page.setContent('<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Lig;src:url(' + LIG + ')}body{margin:0;font:16px/1.5 sans-serif}.i{font-family:Lig;line-height:1}</style>' + body); await page.evaluate(() => document.fonts.load('44px Lig', 'add').then(() => document.fonts.ready)); return await page.evaluate(M.collect, o); } finally { await page.close(); }
+      };
+      await t('Chromium の Canvas の measureText は、合字のフォントで文字 add を 1 つの絵として測り、絵の範囲は文字の箱より狭い', async () => {
+        const page = await browser.newPage();
+        try {
+          await page.setContent('<!doctype html><style>@font-face{font-family:Lig;src:url(' + LIG + ')}</style><span style="font:44px Lig">add</span>');
+          const m = await page.evaluate(() => document.fonts.load('44px Lig', 'add').then(() => { const c = document.createElement('canvas').getContext('2d'); c.font = '44px Lig'; const x = c.measureText('add'); return { w: x.width, l: x.actualBoundingBoxLeft, r: x.actualBoundingBoxRight, a: x.actualBoundingBoxAscent, d: x.actualBoundingBoxDescent }; }));
+          assert.ok(Math.abs(m.w - 44) < 0.5 && Math.abs(-m.l - 13.2) < 0.5 && Math.abs(m.r - 30.8) < 0.5 && Math.abs(m.a - 17.6) < 0.5 && Math.abs(m.d) < 0.5, JSON.stringify(m));
+        } finally { await page.close(); }
+      });
+      await t('枠の外に出るは、文字の箱が要素の箱より大きくても、合字の文字の絵の範囲が要素の箱の中にあるときは数えず、絵が箱を越えるときは数える', async () => {
+        const wrap = size => '<span class="i" style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;font-size:' + size + 'px">add</span>';
+        assert.deepStrictEqual((await measureLig(wrap(44))).hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), []);
+        assert.deepStrictEqual((await measureLig(wrap(100))).hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > span.i']);
+      });
+      await t('枠の外に出るは、背景を持つ文字の要素では、絵が箱の中にあっても、文字の箱が背景の箱の外に出れば数える', async () => {
+        const r = await measureLig('<span class="i" style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;font-size:44px;background:#ccc">add</span>');
+        assert.deepStrictEqual(r.hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > span.i']);
       });
       await t('つぶれるは、文字の幅が 4 文字ぶんより狭く、3 行以上に折り返すもの', async () => {
         const r = await measure('<p class="a" style="width:40px">あいうえおかきくけこ</p><p class="b" style="width:80px">あいうえおかきくけこ</p>');
@@ -474,6 +561,9 @@ const LONG = '小笠原　左近衛門之丞';
         const page = (body, js) => '<!doctype html><meta charset="utf-8">' + body + '<script>const s=new URLSearchParams(location.search).get("data");' + js + '</script>';
         fs.writeFileSync(path.join(site2, 'ul.html'), page('<h1>会員</h1><p>注記</p><ul id="l"></ul>', 'document.getElementById("l").innerHTML=(s==="worst"?["小笠原　左近衛門之丞","乙"]:s==="empty"?[]:["架空 太郎"]).map(x=>"<li>"+x+"</li>").join("")'));
         fs.writeFileSync(path.join(site2, 'table.html'), page('<h1>会員</h1><table class="t"><tbody id="b"></tbody></table>', 'document.getElementById("b").innerHTML=(s==="worst"?["小笠原　左近衛門之丞"]:s==="empty"?[]:["架空 太郎"]).map(x=>"<tr><td>"+x+"</td></tr>").join("");if(s==="empty")document.querySelector("table").remove()'));
+        const list = 'document.querySelector("ul").innerHTML=(s==="worst"?["小笠原　左近衛門之丞","乙"]:s==="empty"?[]:["架空 太郎"]).map(x=>"<li>"+x+"</li>").join("")';
+        fs.writeFileSync(path.join(site2, 'root.html'), page('<div id="root"><div><h1>会員</h1><ul></ul></div></div>', list));
+        fs.writeFileSync(path.join(site2, 'dup.html'), page('<div id="root"><p>x</p></div><div id="root"><h1>会員</h1><ul></ul></div>', list));
         fs.writeFileSync(path.join(site2, 'none.html'), page('<h1>会員</h1><p>注記</p>', ''));
         const rows = [['小笠原　左近衛門之丞'], ['乙']];
         const scopeOf = async (file, o = {}) => (await M.withPages({ tools: TOOLS, root: site2, page: file }, visit => M.measureWith({ actualWidth: 800, height: 600 }, visit, Object.assign({ conditions: ['normal'], rows }, o))));
@@ -483,6 +573,10 @@ const LONG = '小笠原　左近衛門之丞';
         const tb = await scopeOf('table.html', { rows: [['小笠原　左近衛門之丞']] });
         assert.deepStrictEqual([...new Set(tb.map(r => r.scope))], ['body > table:nth-child(2)']);
         assert.ok(tb.find(r => r.state === 'empty').noScope && !tb.find(r => r.state === 'worst').noScope);
+        const rt = await scopeOf('root.html');
+        assert.deepStrictEqual([...new Set(rt.map(r => r.scope))], ['#root > div:nth-child(1) > ul:nth-child(2)']);
+        const dp = await scopeOf('dup.html');
+        assert.deepStrictEqual([...new Set(dp.map(r => r.scope))], ['body > div:nth-child(2) > ul:nth-child(2)']);
         const d = M.decide({ runs: tb, rejected: [] }, doc, { name: 'x' });
         assert.strictEqual(d.scope, 'body > table:nth-child(2)');
         await assert.rejects(() => scopeOf('none.html'), /^Error: 点検用のデータの画面が描かれない\(点検用の行の値の文字が/);
@@ -491,7 +585,7 @@ const LONG = '小笠原　左近衛門之丞';
         const rej = [{ state: 'worst', row: 0 }, { state: 'worst', row: 1 }];
         await assert.rejects(() => scopeOf('ul.html', { rejected: rej }), /描かれない/);
       });
-      await t('DB の道の画面の名前は、開いた画面の最初の <h1> から決め、状態で文字が違う子要素は括弧ごと除き、<h1> がなければ <title>、どちらもなければ対象のファイルの名前にする', async () => {
+      await t('測るときの画面の名前は、開いた画面の最初の <h1> から決め、状態で文字が違う子要素は括弧ごと除き、<h1> がなければ <title>、どちらもなければ対象のファイルの名前にする', async () => {
         const site3 = path.join(tmp, 'site3');
         fs.mkdirSync(site3);
         const pg = (head, js) => '<!doctype html><meta charset="utf-8">' + head + '<p id="x">本文</p><script>const s=new URLSearchParams(location.search).get("data");' + js + '</script>';
@@ -504,19 +598,43 @@ const LONG = '小笠原　左近衛門之丞';
         assert.strictEqual(await nameOf('b.html'), '会員の一覧 一覧');
         assert.strictEqual(await nameOf('c.html'), '題名');
         assert.strictEqual(await nameOf('d.html'), 'Server.mjs');
+        assert.strictEqual(await nameOf('d.html', { file: '/x/y/Server.mjs' }), 'Server.mjs', '絶対パスの file は、名前の最後の手がかりに、ファイルの名前だけを使う');
         assert.strictEqual(await nameOf('a.html', { name: '手で足した名前' }), undefined, '手で足した name があるときは、画面から決めない');
         const fr = facts([]); fr.runs[0].name = 'ログイン';
-        assert.strictEqual(M.decide(fr, doc, { file: 'Server.mjs' }).target, 'ログイン');
-        assert.strictEqual(M.decide(facts([]), doc, { file: 'Server.mjs' }).target, 'Server.mjs');
+        const dn = M.decide(fr, doc, { file: '/a/b/Server.mjs' });
+        assert.deepStrictEqual([dn.name, dn.target, dn.targetLabel], ['ログイン', 'Server.mjs', '対象のファイル']);
+        assert.strictEqual(M.decide(facts([]), doc, { file: '/a/b/Server.mjs' }).name, 'Server.mjs');
+        const du = M.decide(fr, doc, { url: 'http://localhost:8001/master/fields', file: '/a/Page.tsx' });
+        assert.deepStrictEqual([du.name, du.target, du.targetLabel], ['ログイン', 'http://localhost:8001/master/fields', 'URL']);
+        assert.deepStrictEqual([M.decide(fr, doc, { page: 'sub/a.html' }).target, M.decide(fr, doc, { page: 'sub/a.html' }).targetLabel, M.decide(fr, doc, { name: '手で', url: 'http://x.test/' }).name], ['sub/a.html', 'ページのパス', '手で']);
       });
-      await t('--config の url の道は、URL のページの見出しから画面の名前を決める', async () => {
+      await t('<h1> がない画面の名前は、対象のファイルの title="…" のうち画面に見えている最初のもの、<title>、ファイルの名前の順に決める', async () => {
+        const site4 = path.join(tmp, 'site4'); fs.mkdirSync(site4);
+        fs.writeFileSync(path.join(site4, 'e.html'), '<!doctype html><meta charset="utf-8"><title>題名</title><div class="hd">フィールド管理</div><h1></h1>');
+        fs.writeFileSync(path.join(site4, 'f.html'), '<!doctype html><meta charset="utf-8"><title>題名</title><div>本文</div>');
+        fs.writeFileSync(path.join(site4, 'g.html'), '<!doctype html><meta charset="utf-8"><h1>見出し</h1><div>フィールド管理</div>');
+        const src = path.join(tmp, 'Page.tsx');
+        fs.writeFileSync(src, '<Button data-title="削除" /><Header title={name} /><Icon title="見えない" /><Header title="フィールド管理" /><X title=\'本文\' />');
+        assert.deepStrictEqual(M.titleAttrs(src), ['見えない', 'フィールド管理', '本文']);
+        assert.deepStrictEqual(M.titleAttrs('Page.tsx'), []);
+        const nameIn = async (file, c) => (await M.withPages({ tools: TOOLS, root: site4, page: file }, visit => M.measureWith(Object.assign({ actualWidth: 800, height: 600, scope: 'body' }, c), visit, { conditions: ['normal'], rows: [] })))[0].name;
+        assert.strictEqual(await nameIn('e.html', { file: src }), 'フィールド管理');
+        assert.strictEqual(await nameIn('f.html', { file: src }), '本文');
+        assert.strictEqual(await nameIn('e.html', { file: '/none/Page.tsx' }), '題名');
+        assert.strictEqual(await nameIn('g.html', { file: src }), '見出し');
+      });
+      await t('--config の url の道は、静的な HTML から画面の名前を決めず、--file の絶対パスだけを file に書く', async () => {
         const srv = await M.serve(path.join(tmp, 'site2'));
         try {
           const dir = fs.mkdtempSync(path.join(tmp, 'u-'));
           const r = await new Promise(ok => require('child_process').execFile(process.execPath, [SCRIPT, '--config', dir, '--url', 'http://127.0.0.1:' + srv.address().port + '/ul.html', '--max-width', '1600'], { encoding: 'utf8' }, (e, out, err) => ok({ status: e ? e.code : 0, out, err })));
           assert.strictEqual(r.status, 0, r.err);
           const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
-          assert.deepStrictEqual([c.name, c.page, c.root, c.maxWidth, c.actualWidth], ['会員', undefined, undefined, 1600, 1280]);
+          const fl = path.join(dir, 'Page.tsx'); fs.writeFileSync(fl, '<Header title="一覧" />');
+          const r2 = require('child_process').spawnSync(process.execPath, [SCRIPT, '--config', dir, '--url', 'http://127.0.0.1:1/x', '--file', fl], { encoding: 'utf8' });
+          assert.strictEqual(r2.status, 0, r2.stderr); assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8')).file, fl);
+          for (const a of [['--url', 'http://127.0.0.1:1/x', '--file', 'Page.tsx'], ['--page', fl, '--root', dir, '--file', fl]]) assert.strictEqual(require('child_process').spawnSync(process.execPath, [SCRIPT, '--config', dir, ...a], { encoding: 'utf8' }).status, 2, a.join(' '));
+          assert.deepStrictEqual([c.name, c.page, c.root, c.maxWidth, c.actualWidth], [undefined, undefined, undefined, 1600, 1280]);
         } finally { srv.close(); }
       });
     } finally { await browser.close(); }
@@ -592,7 +710,7 @@ const LONG = '小笠原　左近衛門之丞';
         const r = await config(dir, base + '/', '/api/members', login);
         assert.strictEqual(r.status, 0, r.stderr);
         const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
-        assert.deepStrictEqual([c.api, c.storageState, c.url, c.name, 'root' in c, 'file' in c], [{ path: '/api/members' }, login, base + '/', '架空の会員の一覧', false, false]);
+        assert.deepStrictEqual([c.api, c.storageState, c.url, c.name, 'root' in c, 'file' in c], [{ path: '/api/members' }, login, base + '/', undefined, false, false]);
         const plain = await runAsync(['--config', dir, '--url', base + '/']);
         assert.deepStrictEqual([plain.status, 'api' in JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'))], [0, false]);
         for (const a of [['--api', '/api/members', '--page', path.join(SAMPLE, 'index.html'), '--root', SAMPLE], ['--url', base + '/', '--storage-state', login], ['--url', base + '/', '--api', '/api/members?a=1'], ['--url', base + '/', '--api', 'api/members'], ['--url', base + '/', '--api', '/api/members', '--storage-state', path.join(tmp, 'ない.json')], ['--url', base + '/', '--api', '/api/members', '--storage-state', 'login-state.json']]) {

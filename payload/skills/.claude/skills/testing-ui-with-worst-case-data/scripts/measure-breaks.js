@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 測る設定の JSON 1 本から、6 つの条件と 6 つのデータの状態で、画面の要素ごとの数をブラウザの中で測り、崩れの種類と重さと観点を決め、測った結果の facts.json と、レポートの下書きの draft.json を書く。
-// 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <playwright か chromium>
-// --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。--api は API の道で、measure.json に api と storageState を書く。
+// 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--file <対象のファイルの絶対パス>(--url の道だけ)] [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <playwright か chromium>
+// --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。測る設定に name(画面の名前)がないときは、測り始めに、開いた画面から画面の名前を決める。--file は、画面の名前を決めるときに読む対象のファイルの絶対パスを、measure.json の file に書く。--api は API の道で、measure.json に api と storageState を書く。
 // --capture は、API の道で、ふだんの幅で URL を開いて本当の応答を api-sample.json に書き、応答の中の行の配列の場所を measure.json の api.rows に書く(標準出力に「書いた:」で始まる 1 行)。
 // 終了コード: 0 は正常(標準出力に「決めた:」で始まる 1 行。--check ではツールがある)、1 はブラウザが描けない文字がある(標準出力に「描けない文字:」で始まる 1 行)か、--check でツールがないか版が違う、2 は呼び出しの誤り(標準エラーに「失敗:」か「使い方:」)。
 'use strict';
@@ -63,6 +63,7 @@ function check(c, facts) {
   need(c.api === undefined || (c.api && /^\/[^?#\s]*$/.test(c.api.path) && (c.api.rows === undefined || typeof c.api.rows === 'string') && str(c.url)), 'api が、/ で始まる path を持つ url の設定でない');
   need(c.storageState === undefined || str(c.storageState), 'storageState が空でない文字列でない');
   need(Number.isInteger(c.actualWidth) && c.actualWidth >= 320 && Number.isInteger(c.maxWidth) && c.maxWidth >= 320 && Number.isInteger(c.height) && c.height >= 200, 'actualWidth、maxWidth か height が整数でないか小さすぎる');
+  need(c.file === undefined || str(c.file), 'file が空でない文字列でない');
   if (facts) { need(str(c.url) || str(c.page) || str(c.name) || str(c.file), 'DB に入れる道の測る設定が、画面の名前 name も対象のファイルの名前 file も持たない'); return; }
   need(str(c.url) !== str(c.page), 'url と page のどちらか 1 つだけを持たない');
   need(!str(c.page) || str(c.root), 'page を持つのに root がない');
@@ -108,6 +109,32 @@ async function collect(o) {
   const textRects = e => own(e).flatMap(n => { const r = document.createRange(), lh = parseFloat(st(e).lineHeight); r.selectNodeContents(n); return [...r.getClientRects()].map(x => { const d = lh > 0 && x.height > lh ? (x.height - lh) / 2 : 0; return d ? { left: x.left, right: x.right, top: x.top + d, bottom: x.bottom - d, width: x.width, height: lh } : x; }); });
   const ext = e => { const b = rect(e); let l = b.left, t = b.top, r = b.right, d = b.bottom; for (const x of textRects(e)) { l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); d = Math.max(d, x.bottom); } return { left: l, top: t, right: r, bottom: d }; };
   const lines = e => new Set(textRects(e).filter(r => r.width > 0).map(r => Math.round(r.top))).size;
+  // 1 行の文字だけを持つ要素の、文字の絵の範囲(Canvas の measureText で、合字が効く形で測る)。測れない要素は null。
+  const cv = document.createElement('canvas').getContext('2d');
+  const ink = e => {
+    const s = st(e), ns = own(e);
+    if (e.children.length || ns.length !== 1 || s.letterSpacing !== 'normal' || s.textTransform !== 'none' || !s.writingMode.startsWith('horizontal') || s.direction !== 'ltr') return null;
+    const r = document.createRange(); r.selectNodeContents(ns[0]);
+    const rs = [...r.getClientRects()].filter(x => x.width > 0);
+    if (rs.length !== 1) return null;
+    cv.font = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(' ');
+    const m = cv.measureText(ns[0].data.replace(/[ \t\r\n]+/g, ' ').trim());
+    const x = rs[0], base = x.top + (x.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+    const l = x.left - m.actualBoundingBoxLeft, rt = x.left + m.actualBoundingBoxRight;
+    if (!(rt > l)) return null;
+    return { left: l, right: rt, top: base - m.actualBoundingBoxAscent, bottom: base + m.actualBoundingBoxDescent };
+  };
+  const plain = e => { const s = st(e); return /^rgba\(.*, 0\)$|^transparent$/.test(s.backgroundColor) && s.backgroundImage === 'none' && ['Top', 'Right', 'Bottom', 'Left'].every(d => parseFloat(s['border' + d + 'Width']) === 0 || s['border' + d + 'Style'] === 'none') && s.boxShadow === 'none'; };
+  // 文字の箱 x が枠 f の外に出るときだけ、枠や背景を持たない 1 行の文字の絵の範囲で測り直し、絵が枠の中にあれば、外に出ないとする。
+  // 要素自身の箱との比べ(own が true)は絵だけで測り、枠との比べは、要素の箱が文字の箱だけで決まるとき(幅が文字の幅と同じ)だけ絵だけで測り、幅などを決めた箱は、箱も測る。
+  const outside = (e, x, f, own) => {
+    const out = y => y.left < f.left - 1 || y.right > f.right + 1 || y.top < f.top - 1 || y.bottom > f.bottom + 1;
+    if (!out(x) || !plain(e)) return out(x);
+    const i = ink(e);
+    if (!i) return true;
+    const b = rect(e), t = textRects(e)[0], bare = own || (t && Math.abs(b.width - t.width) <= 1);
+    return out(bare ? i : { left: Math.min(i.left, b.left), right: Math.max(i.right, b.right), top: Math.min(i.top, b.top), bottom: Math.max(i.bottom, b.bottom) });
+  };
   const media = e => ['IMG', 'SVG', 'svg', 'VIDEO', 'CANVAS', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.tagName);
   const hides = (e, ax) => ['hidden', 'clip'].includes(st(e)['overflow' + ax]);
   const visibleOverflow = e => st(e).overflowX === 'visible' && st(e).overflowY === 'visible';
@@ -176,14 +203,14 @@ async function collect(o) {
   for (const e of vis) {
     if (own(e).length) {
       const b = rect(e), x = ext(e);
-      if (x.left < b.left - 1 || x.right > b.right + 1 || x.top < b.top - 1 || x.bottom > b.bottom + 1) { if (visibleOverflow(e) && !inScroller(e)) { hit('枠の外に出る', e, { amt: Math.max(b.left - x.left, x.right - b.right, b.top - x.top, x.bottom - b.bottom) }); continue; } }
+      if (outside(e, x, b, true)) { if (visibleOverflow(e) && !inScroller(e)) { hit('枠の外に出る', e, { amt: Math.max(b.left - x.left, x.right - b.right, b.top - x.top, x.bottom - b.bottom) }); continue; } }
     }
     const p = e.parentElement;
     if (e === root || !p) continue;
     const ps = st(p);
     if (ps.display.startsWith('inline') || ps.display === 'contents' || !visibleOverflow(p) || inScroller(e)) continue;
     const pr = rect(p), x = ext(e);
-    if (x.left < pr.left - 1 || x.right > pr.right + 1 || x.top < pr.top - 1 || x.bottom > pr.bottom + 1) hit('枠の外に出る', e, { amt: Math.max(pr.left - x.left, x.right - pr.right, pr.top - x.top, x.bottom - pr.bottom) });
+    if (outside(e, x, pr)) hit('枠の外に出る', e, { amt: Math.max(pr.left - x.left, x.right - pr.right, pr.top - x.top, x.bottom - pr.bottom) });
   }
 
   const HEAD = '、。，．,.」』)）】ー!！?？';
@@ -284,6 +311,23 @@ function scopeOf(facts, c) {
   need(scopes.length <= 1, '設定ごとに点検する範囲が違う(' + scopes.join(' と ') + ')');
   return scopes[0] || (c && c.scope) || 'body';
 }
+const baseOf = p => String(p).split(/[\\/]/).pop();
+// 画面の名前の最後の手がかり。対象のファイルの名前、ページのパスの末尾、URL の末尾の語かホストの順。
+function fallbackName(c) {
+  if (str(c.file)) return baseOf(c.file);
+  if (str(c.page)) return baseOf(c.page);
+  if (str(c.url)) { try { const u = new URL(c.url); return u.pathname.split('/').filter(Boolean).pop() || u.host; } catch (e) { return c.url; } }
+  return '';
+}
+// 下書きに書く画面の名前。測る設定の name、測った結果の run の name、最後の手がかりの順。
+function screenOf(facts, c) { return str(c.name) ? c.name : (facts.runs.find(r => str(r.name)) || {}).name || fallbackName(c); }
+// 下書きに書く、画面の場所(URL、ページのパス、対象のファイルの名前)と、その呼び名。
+function placeOf(facts, c) {
+  if (str(c.url)) return { value: c.url, label: 'URL' };
+  if (str(c.page)) return { value: c.page, label: 'ページのパス' };
+  if (str(c.file)) return { value: baseOf(c.file), label: '対象のファイル' };
+  return { value: screenOf(facts, c), label: '画面' };
+}
 const weightOf = kind => KINDS.find(k => k[0] === kind)[1];
 const idx = (list, id) => list.findIndex(x => x.id === id);
 
@@ -313,6 +357,20 @@ function decide(facts, doc, c) {
     if (base && base.shapes) for (const [k, v] of Object.entries(r.shapes)) {
       const b = base.shapes[k];
       if (b && v.w < b.w * 0.75 && Math.abs(v.h - b.h) <= b.h * 0.1) occs.push({ kind: 'つぶれる', key: k, cond: r.condition, state: r.state, texts: [], rows: v.row ? [v.row] : [], locs: [v.loc], off: !!r.width && v.left >= r.width - 1, has: true, container: null, amt: b.w - v.w });
+    }
+  }
+  if (doc.values.some(v => v.state === 'worst' && v.viewpoint === '値がない')) {
+    const WORD = /[\p{L}\p{N}]/u;
+    const known = doc.values.filter(v => v.state === 'worst' && v.viewpoint !== '値がない').flatMap(v => v.search).filter(x => x.trim() !== '');
+    const split = x => [x.slice(0, x.indexOf('\t')), x.slice(x.indexOf('\t') + 1)];
+    for (const r of facts.runs.filter(x => x.state === 'worst')) {
+      const s = facts.runs.find(x => x.condition === r.condition && x.state === 'sample');
+      if (!s) continue;
+      const had = new Set(s.texts.map(split).filter(([, t]) => WORD.test(t)).map(([k]) => k));
+      const got = new Set(r.hits.filter(h => h.kind === '値がないときの文字').map(h => h.key));
+      const left = new Map();
+      for (const [k, t] of r.texts.map(split)) { if (!had.has(k) || got.has(k) || WORD.test(t) || known.some(v => t.includes(v))) continue; left.set(k, [...(left.get(k) || []), t]); }
+      for (const [k, ts] of left) occs.push({ kind: '値がないときの文字', key: k, cond: r.condition, state: 'worst', texts: ts, locs: [(r.all || {})[k] || []], has: true, container: null });
     }
   }
   for (const cond of CONDITIONS.map(x => x.id)) {
@@ -400,6 +458,7 @@ function decide(facts, doc, c) {
     const near = VIEWPOINTS.find(p => p.id !== '画面の条件' && p.kinds.includes(b.kind) && values.some(v => v.viewpoint === p.id && states.has(v.state)));
     b.viewpoint = own ? own.viewpoint : near ? near.id : VIEWPOINTS.find(p => p.kinds.includes(b.kind)).id;
   }
+  const place = placeOf(facts, c);
   const fixes = out.filter(b => b.weight !== '決める'), decisions = out.filter(b => b.weight === '決める');
   fixes.forEach((b, i) => { b.no = i + 1; });
   decisions.forEach((b, i) => { b.no = i + 1; });
@@ -433,7 +492,7 @@ function decide(facts, doc, c) {
   const okValues = views.filter(v => v.result.kind === '問題なし').reduce((n, v) => n + v.values.length, 0);
   const byValue = fixes.filter(b => !b.layout).length, byLayout = fixes.length - byValue;
   return {
-    target: c.url || c.page || c.name || (facts.runs.find(r => str(r.name)) || {}).name || c.file, scope, width: { actual: c.actualWidth, max: c.maxWidth },
+    name: screenOf(facts, c), target: place.value, targetLabel: place.label, scope, width: { actual: c.actualWidth, max: c.maxWidth },
     conditions: CONDITIONS.map(x => ({ id: x.id, label: x.label, fixes: fixes.filter(b => b.occs.some(o => o.cond === x.id)).length })),
     counts: { fixes: fixes.length, byValue, byLayout, decisions: decisions.length, okValues },
     conclusion: '直すところが ' + fixes.length + ' 件見つかりました。入れた値で起きる崩れが ' + byValue + ' 件、値によらず画面の作りで起きる崩れが ' + byLayout + ' 件です。決めてほしいことは ' + decisions.length + ' 件です。',
@@ -578,8 +637,12 @@ function resolveScope(o) {
   if (e === body) return 'body';
   if (e.id) { const s = '#' + CSS.escape(e.id); if (document.querySelectorAll(s).length === 1) return s; }
   const p = [];
-  for (let x = e; x !== body; x = x.parentElement) p.unshift(x.tagName.toLowerCase() + ':nth-child(' + ([...x.parentElement.children].indexOf(x) + 1) + ')');
-  return 'body > ' + p.join(' > ');
+  let top = body, x = e;
+  for (; x !== body; x = x.parentElement) {
+    if (x !== e && x.id && document.querySelectorAll('#' + CSS.escape(x.id)).length === 1) { top = x; break; }
+    p.unshift(x.tagName.toLowerCase() + ':nth-child(' + ([...x.parentElement.children].indexOf(x) + 1) + ')');
+  }
+  return (top === body ? 'body' : '#' + CSS.escape(top.id)) + ' > ' + p.join(' > ');
 }
 
 // 点検する範囲を決める。ふだんの幅で、ふだんのデータと点検用のデータの 2 つのページを開き、点検用の行の値の文字を持つ要素と、2 つのページで文字が違う要素を、すべて含むいちばん内側の要素を範囲にする。
@@ -600,27 +663,43 @@ async function decideScope(visit, probes, conditions, rejectedRows) {
   });
 }
 
-// ブラウザの中で動く。最初の <h1> の中の子要素の文字の並びと、o.diff の番号の子要素を空にした <h1> の中身と、ページの <title> の文字を返す。
+// ブラウザの中で動く。最初の <h1> の中の子要素の文字の並びと、o.diff の番号の子要素を空にした <h1> の中身と、ページの <title> の文字を返す。o.text が真なら、画面に見えている文字 text も返す。
 function headingOf(o) {
+  const text = o.text ? { text: (document.body.innerText || '').replace(/\s+/g, ' ') } : {};
   const h = document.querySelector('h1');
-  if (!h) return { kids: [], html: '', title: document.title || '' };
+  if (!h) return Object.assign({ kids: [], html: '', title: document.title || '' }, text);
   const c = h.cloneNode(true), els = [...c.querySelectorAll('*')];
   for (const i of o.diff || []) if (els[i]) els[i].textContent = '';
-  return { kids: [...h.querySelectorAll('*')].map(e => e.textContent), html: c.innerHTML, title: document.title || '' };
+  return Object.assign({ kids: [...h.querySelectorAll('*')].map(e => e.textContent), html: c.innerHTML, title: document.title || '' }, text);
 }
 
-// DB の道の画面の名前を、開いた画面の最初の <h1> の文字から決める。ふだんのデータと点検用のデータの状態で文字が違う子要素(件数など)は、それを含む括弧ごと除く。<h1> がなければ <title>、どちらもなければ対象のファイルの名前 c.file。
+// 対象のファイルの中の、引用符で囲んだ固定の文字列の属性 title="…" の文字を、ファイルに出る順に返す。ファイルが絶対パスでないか読めないときは空の配列。
+function titleAttrs(file) {
+  if (!str(file) || !path.isAbsolute(file)) return [];
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return []; }
+  return [...text.matchAll(/(?<![\w-])title=(?:"([^"{}<>\n]+)"|'([^'{}<>\n]+)')/g)].map(m => (m[1] || m[2]).replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+// 画面の名前を、測るときに開いた画面(ふだんの幅、ふだんのデータ)から決める。順は、1) 最初の <h1> の文字(ふだんのデータと点検用のデータの状態で文字が違う子要素は、それを含む括弧ごと除く)、2) 対象のファイル c.file の中の文字列の属性 title="…" のうち、文字が開いた画面に見えている最初のもの、3) 開いた画面の <title>、4) 対象のファイルの名前などの最後の手がかり。
 async function nameWith(c, visit, conditions) {
   const cond = !conditions || conditions.includes('normal') ? 'normal' : conditions[0];
   const get = (state, o) => visit(cond, state, async page => page.evaluate(headingOf, o));
-  const a = await get('sample', {}), b = await get('worst', {});
-  const diff = [];
-  for (let i = 0; i < Math.max(a.kids.length, b.kids.length); i++) if (a.kids[i] !== b.kids[i]) diff.push(i);
-  const h = await get('sample', { diff });
-  return screenName('<h1>' + h.html + '</h1><title>' + String(h.title).replace(/</g, '&lt;') + '</title>', c.file);
+  const a = await get('sample', { text: true });
+  if (a.html !== '') {
+    const b = await get('worst', {});
+    const diff = [];
+    for (let i = 0; i < Math.max(a.kids.length, b.kids.length); i++) if (a.kids[i] !== b.kids[i]) diff.push(i);
+    const h = await get('sample', { diff });
+    const t = screenName('<h1>' + h.html + '</h1>', '');
+    if (t) return t;
+  }
+  const seen = titleAttrs(c.file).find(t => a.text.includes(t));
+  if (seen) return seen;
+  return screenName('<title>' + String(a.title).replace(/</g, '&lt;') + '</title>', fallbackName(c));
 }
 
-// 6 つのデータの状態ごとに、6 つの条件で開いたページを測る。visit は、条件と状態のページを開き、渡した関数を呼ぶ。
+// 6 つのデータの状態ごとに、6 つの条件で開いたページを測る。c.name がなければ、nameWith で画面の名前を決め、各 run の name に書く。visit は、条件と状態のページを開き、渡した関数を呼ぶ。
 // opt.conditions は測る条件の名前の配列(なければ 6 つ)、opt.rows は rowStrings の戻り値、opt.rejected は DB が受け付けなかった行の配列(visit が足していく)。c.scope がなければ、点検する範囲を決める。
 async function measureWith(c, visit, opt) {
   const { conditions, rows = [], rejected = [] } = opt || {};
@@ -628,7 +707,7 @@ async function measureWith(c, visit, opt) {
   const probes = rows.filter(g => g.length);
   const rejectedRows = () => new Set(rejected.filter(r => r.state === 'worst').map(r => r.row));
   const scope = str(c.scope) ? c.scope : rows.length ? await decideScope(visit, rows, conditions, rejectedRows) : 'body';
-  const name = str(c.name) || !str(c.file) ? undefined : await nameWith(c, visit, conditions);
+  const name = str(c.name) ? undefined : await nameWith(c, visit, conditions);
   for (const s of STATES) for (const k of CONDITIONS) {
     if (conditions && !conditions.includes(k.id)) continue;
     runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors], scope }, name === undefined ? {} : { name }, await page.evaluate(collect, clean({ scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes, pageTexts: ['sample', 'empty'].includes(s.id) })))));
@@ -707,11 +786,11 @@ async function writeConfig(argv) {
   const opt = {};
   for (let i = 2; i < argv.length; i += 2) {
     const k = argv[i];
-    if (!['--url', '--page', '--root', '--db', '--api', '--storage-state', '--width', '--max-width'].includes(k) || argv[i + 1] === undefined || opt[k] !== undefined) { process.stderr.write(USAGE); return 2; }
+    if (!['--url', '--page', '--root', '--db', '--file', '--api', '--storage-state', '--width', '--max-width'].includes(k) || argv[i + 1] === undefined || opt[k] !== undefined) { process.stderr.write(USAGE); return 2; }
     opt[k] = argv[i + 1];
   }
   const modes = ['--url', '--page', '--db'].filter(k => opt[k] !== undefined);
-  if (argv.length < 2 || argv[1].startsWith('--') || modes.length !== 1 || (opt['--page'] !== undefined) !== (opt['--root'] !== undefined) || (opt['--api'] !== undefined && opt['--url'] === undefined) || (opt['--storage-state'] !== undefined && opt['--api'] === undefined)) { process.stderr.write(USAGE); return 2; }
+  if (argv.length < 2 || argv[1].startsWith('--') || modes.length !== 1 || (opt['--page'] !== undefined) !== (opt['--root'] !== undefined) || (opt['--api'] !== undefined && opt['--url'] === undefined) || (opt['--storage-state'] !== undefined && opt['--api'] === undefined) || (opt['--file'] !== undefined && opt['--url'] === undefined)) { process.stderr.write(USAGE); return 2; }
   const dir = path.resolve(argv[1]);
   need(fs.existsSync(dir) && fs.statSync(dir).isDirectory(), dir + ' がフォルダでない');
   const posix = p => p.split(path.sep).join('/');
@@ -719,10 +798,11 @@ async function writeConfig(argv) {
   if (opt['--url'] !== undefined) {
     const u = new URL(opt['--url']);
     need(['http:', 'https:'].includes(u.protocol), '--url が http か https の URL でない');
-    let text = '';
-    try { text = await (await fetch(u.href, { signal: AbortSignal.timeout(5000) })).text(); } catch (e) { text = ''; }
     c.url = u.href;
-    c.name = screenName(text, u.pathname.split('/').filter(Boolean).pop() || u.host);
+    if (opt['--file'] !== undefined) {
+      need(path.isAbsolute(opt['--file']) && fs.existsSync(opt['--file']) && fs.statSync(opt['--file']).isFile(), '--file が絶対パスのファイルでない');
+      c.file = posix(opt['--file']);
+    }
     if (opt['--api'] !== undefined) {
       need(/^\/[^?#\s]*$/.test(opt['--api']), '--api が、/ で始まるクエリのない path でない');
       c.api = { path: opt['--api'] };
@@ -739,12 +819,11 @@ async function writeConfig(argv) {
     const rel = path.relative(root, page);
     need(rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel), '--page が --root の外にある');
     c.root = posix(root); c.page = posix(rel);
-    c.name = screenName(fs.readFileSync(page, 'utf8'), path.basename(page));
   } else {
     const target = opt['--db'];
     need(path.isAbsolute(target) && fs.existsSync(target), '--db の対象が絶対パスのファイルでない');
     need(fs.statSync(target).isFile(), 'DB の道の対象がフォルダ');
-    c.file = path.basename(target);
+    c.file = posix(target);
   }
   const int = (k, d) => { if (opt[k] === undefined) return d; need(/^\d+$/.test(opt[k]), k + ' が整数でない'); return Number(opt[k]); };
   c.actualWidth = int('--width', WIDTH.actualWidth); c.maxWidth = int('--max-width', WIDTH.maxWidth); c.height = WIDTH.height;
@@ -805,4 +884,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, mergeFacts, clean, rejectedFor, countDiff, hasTool };
+module.exports = { titleAttrs, fallbackName, screenOf, placeOf, findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, mergeFacts, clean, rejectedFor, countDiff, hasTool };
