@@ -412,7 +412,10 @@ test('直すところに赤い枠を重ねて撮る', { session: KIT.session }, 
       // 切り出す場所は、左上も含めて写真の中に収める。
       const x = Math.min(Math.max(0, o.clip.x - s[0]), vw - 1), y = Math.min(Math.max(0, o.clip.y - s[1]), vh - 1);
       const clip = { x, y, width: Math.max(1, Math.min(o.clip.width, vw - x)), height: Math.max(1, Math.min(o.clip.height, vh - y)) };
-      await C.crop(shot.path, o.path, clip, ratio);
+      // take-photos.js の shoot は、写真を返す関数として呼び、そろった写真を自分で書く。切り出した写真は、撮った写真の隣に書いて、中身を返す。
+      const cut: string = shot.path.replace(/\.png$/, '') + '-cut.png';
+      await C.crop(shot.path, cut, clip, ratio);
+      return readFileSync(cut);
     },
   };
   const visit = async (cond: string, state: string, fn: any) => {
