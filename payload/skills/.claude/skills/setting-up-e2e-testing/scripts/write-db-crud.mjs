@@ -1,32 +1,31 @@
 #!/usr/bin/env node
 // prep/data.ts の印の間に、テスト用の DB の汎用の操作(insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)を書く。
-// 使い方: node write-db-crud.mjs <e2e のフォルダ> <sqlite か postgres>
+// 使い方: node write-db-crud.mjs <e2e のフォルダ> <sqlite か postgres か mysql か sqlserver>
 // 終了コード: 0 は書けた、2 は呼び出しの誤りか、印が片方だけか順が逆か 2 組以上あるか、書けないとき。印の外の行は変えない。
 // 書く TypeScript は、node が型を外してそのまま流せる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
 import fs from 'node:fs';
 import path from 'node:path';
 
+const KINDS = ['sqlite', 'postgres', 'mysql', 'sqlserver'];
 const [dir, kind] = process.argv.slice(2);
 const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!dir || !['sqlite', 'postgres'].includes(kind)) usage('write-db-crud.mjs <e2e のフォルダ> <sqlite か postgres>');
+if (!dir || !KINDS.includes(kind)) usage(`write-db-crud.mjs <e2e のフォルダ> <${KINDS.join(' か ')}>`);
 if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`フォルダがない: ${dir}`);
 const BEGIN = '// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──';
 const END = '// ── 汎用の DB の操作、ここまで ──';
 
-// DB の種類によらない型と、名前と値の逃がしと、where の組み立てと、6 つの操作。crudRun、crudStarts、CRUD_COLUMNS_SQL は、DB の種類ごとの部分が持つ。
+// DB の種類によらない型と、値の確かめと、where の組み立てと、6 つの操作。
+// DB の種類ごとの部分は、crudName(名前の逃がし)、crudStarts(頭の一致)、CRUD_COLUMNS_SQL(表と列の一覧)、crudRows(読む文)、crudInsert(1 行の作成)、crudChange(1 つの更新か削除)を持つ。
 const COMMON = String.raw`export type Value = string | number | boolean | null;
 export type Row = Record<string, Value>;
 export type Where = Record<string, Value | { prefix: string }>;
-export type Column = { name: string; type: string; nullable: boolean };
-function crudName(n: string): string {
-  if (typeof n !== 'string' || n === '' || n.includes('\u0000')) throw new Error('表か列の名前が使えない: ' + String(n));
-  return '"' + n.replaceAll('"', '""') + '"';
-}
+export type Column = { name: string; type: string; nullable: boolean; primaryKey: boolean };
 function crudValue(v: unknown): Value {
   if (v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return v as Value;
   throw new Error('値は、文字、有限の数、真偽、null のどれか: ' + String(v));
 }
 const crudReason = (e: unknown): string => (e instanceof Error ? e.message : String(e)).trim();
+const crudBool = (v: unknown): boolean => v === true || v === 1 || v === '1' || v === 't';
 function crudWhere(where: Where | undefined, lit: (v: Value) => string, need: boolean): string {
   const parts = Object.entries(where ?? {}).map(([k, v]) => {
     if (v !== null && typeof v === 'object') {
@@ -45,21 +44,21 @@ export function insertRows(db: Db, table: string, rows: Row[]): { inserted: Row[
   rows.forEach((row, index) => {
     try {
       const cols = Object.keys(row ?? {});
-      const sql = (lit: (v: Value) => string) => (cols.length === 0 ? 'INSERT INTO ' + crudName(table) + ' DEFAULT VALUES RETURNING *' : 'INSERT INTO ' + crudName(table) + ' (' + cols.map(crudName).join(', ') + ') VALUES (' + cols.map((c) => lit(crudValue(row[c]))).join(', ') + ') RETURNING *');
-      inserted.push(crudRun(db, sql)[0]);
+      cols.forEach((c) => crudValue(row[c]));
+      inserted.push(crudInsert(db, table, cols, row));
     } catch (e) { failed.push({ index, row, reason: crudReason(e) }); }
   });
   return { inserted, failed };
 }
 export function selectRows(db: Db, table: string, where?: Where): Row[] {
-  return crudRun(db, (lit) => 'SELECT * FROM ' + crudName(table) + crudWhere(where, lit, false));
+  return crudRows(db, (lit) => 'SELECT * FROM ' + crudName(table) + crudWhere(where, lit, false));
 }
 export function countWhere(db: Db, table: string, where?: Where): number {
-  return Number(crudRun(db, (lit) => 'SELECT count(*) AS n FROM ' + crudName(table) + crudWhere(where, lit, false))[0].n);
+  return Number(crudRows(db, (lit) => 'SELECT count(*) AS n FROM ' + crudName(table) + crudWhere(where, lit, false))[0].n);
 }
 export function listColumns(db: Db): Record<string, Column[]> {
   const out: Record<string, Column[]> = {};
-  for (const r of crudRun(db, () => CRUD_COLUMNS_SQL)) (out[String(r.tbl)] ??= []).push({ name: String(r.name), type: String(r.type), nullable: Boolean(r.nullable) });
+  for (const r of crudRows(db, () => CRUD_COLUMNS_SQL)) (out[String(r.tbl)] ??= []).push({ name: String(r.name), type: String(r.type), nullable: crudBool(r.nullable), primaryKey: crudBool(r.pk) });
   return out;
 }
 export function updateRows(db: Db, table: string, changes: { where: Where; values: Row }[]): { changed: number[]; failed: { index: number; change: { where: Where; values: Row }; reason: string }[] } {
@@ -70,7 +69,7 @@ export function updateRows(db: Db, table: string, changes: { where: Where; value
     try {
       const keys = Object.keys(change?.values ?? {});
       if (keys.length === 0) throw new Error('values が空の更新は受け付けない');
-      changed[index] = crudRun(db, (lit) => 'UPDATE ' + crudName(table) + ' SET ' + keys.map((k) => crudName(k) + ' = ' + lit(crudValue(change.values[k]))).join(', ') + crudWhere(change.where, lit, true) + ' RETURNING 1 AS one').length;
+      changed[index] = crudChange(db, table, (lit) => ({ head: 'UPDATE ' + crudName(table) + ' SET ' + keys.map((k) => crudName(k) + ' = ' + lit(crudValue(change.values[k]))).join(', '), where: crudWhere(change.where, lit, true) }));
     } catch (e) { failed.push({ index, change, reason: crudReason(e) }); }
   });
   return { changed, failed };
@@ -81,18 +80,30 @@ export function deleteRows(db: Db, table: string, wheres: Where[]): { deleted: n
   wheres.forEach((where, index) => {
     deleted[index] = 0;
     try {
-      deleted[index] = crudRun(db, (lit) => 'DELETE FROM ' + crudName(table) + crudWhere(where, lit, true) + ' RETURNING 1 AS one').length;
+      deleted[index] = crudChange(db, table, (lit) => ({ head: 'DELETE FROM ' + crudName(table), where: crudWhere(where, lit, true) }));
     } catch (e) { failed.push({ index, where, reason: crudReason(e) }); }
   });
   return { deleted, failed };
+}`;
+
+// 二重引用符の名前と RETURNING を持つ DB(sqlite と postgres)の、名前の逃がしと、1 行の作成と、1 つの更新か削除。
+const RETURNING = String.raw`function crudName(n: string): string {
+  if (typeof n !== 'string' || n === '' || n.includes('\u0000')) throw new Error('表か列の名前が使えない: ' + String(n));
+  return '"' + n.replaceAll('"', '""') + '"';
+}
+function crudInsert(db: Db, table: string, cols: string[], row: Row): Row {
+  return crudRows(db, (lit) => (cols.length === 0 ? 'INSERT INTO ' + crudName(table) + ' DEFAULT VALUES RETURNING *' : 'INSERT INTO ' + crudName(table) + ' (' + cols.map(crudName).join(', ') + ') VALUES (' + cols.map((c) => lit(row[c])).join(', ') + ') RETURNING *'))[0];
+}
+function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) => { head: string; where: string }): number {
+  return crudRows(db, (lit) => { const s = build(lit); return s.head + s.where + ' RETURNING 1 AS one'; }).length;
 }`;
 
 // sqlite: node:sqlite の束縛で値を渡し、1 回の操作ごとにファイルを開いて閉じる。
 const SQLITE = String.raw`import { DatabaseSync as CrudDatabaseSync } from 'node:sqlite';
 export type Db = { kind: 'sqlite'; file: string };
 const crudStarts = (col: string, lit: string): string => 'instr(' + col + ', ' + lit + ') = 1';
-const CRUD_COLUMNS_SQL = 'SELECT m.name AS tbl, p.name AS name, p.type AS type, (p."notnull" = 0) AS nullable FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = \'table\' AND m.name NOT LIKE \'sqlite_%\' ORDER BY m.name, p.cid';
-function crudRun(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
+const CRUD_COLUMNS_SQL = 'SELECT m.name AS tbl, p.name AS name, p.type AS type, (p."notnull" = 0) AS nullable, (p.pk > 0) AS pk FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = \'table\' AND m.name NOT LIKE \'sqlite_%\' ORDER BY m.name, p.cid';
+function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   if (db?.kind !== 'sqlite' || typeof db.file !== 'string') throw new Error('db は { kind: \'sqlite\', file } の形にする');
   const params: (string | number | null)[] = [];
   const sql = build((v) => { params.push(v === true ? 1 : v === false ? 0 : v); return '?'; });
@@ -103,12 +114,12 @@ function crudRun(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   } finally { conn.close(); }
 }`;
 
-// postgres: psql を引数の配列で流し、SQL を標準入力で送り、結果を JSON で読む。名前は二重引用符、文字の値は、値の中にない乱数の印のドル引用にする。
+// postgres: psql を引数の配列で流し、SQL を標準入力で送り、結果を JSON で読む。文字の値は、値の中にない乱数の印のドル引用にする。
 const POSTGRES = String.raw`import { spawnSync as crudSpawnSync } from 'node:child_process';
 import { randomBytes as crudRandomBytes } from 'node:crypto';
 export type Db = { kind: 'postgres'; psql: string[] };
 const crudStarts = (col: string, lit: string): string => 'strpos(' + col + '::text, ' + lit + ') = 1';
-const CRUD_COLUMNS_SQL = 'SELECT c.table_name AS tbl, c.column_name AS name, c.data_type AS type, (c.is_nullable = \'YES\') AS nullable FROM information_schema.columns c JOIN information_schema.tables b ON b.table_schema = c.table_schema AND b.table_name = c.table_name WHERE b.table_type = \'BASE TABLE\' AND c.table_schema = current_schema() ORDER BY c.table_name, c.ordinal_position';
+const CRUD_COLUMNS_SQL = 'SELECT c.table_name AS tbl, c.column_name AS name, c.data_type AS type, (c.is_nullable = \'YES\') AS nullable, EXISTS (SELECT 1 FROM information_schema.table_constraints t JOIN information_schema.key_column_usage k ON k.constraint_schema = t.constraint_schema AND k.constraint_name = t.constraint_name WHERE t.constraint_type = \'PRIMARY KEY\' AND t.table_schema = c.table_schema AND t.table_name = c.table_name AND k.column_name = c.column_name) AS pk FROM information_schema.columns c JOIN information_schema.tables b ON b.table_schema = c.table_schema AND b.table_name = c.table_name WHERE b.table_type = \'BASE TABLE\' AND c.table_schema = current_schema() ORDER BY c.table_name, c.ordinal_position';
 function crudLiteral(v: Value): string {
   if (v === null) return 'NULL';
   if (typeof v !== 'string') return String(v);
@@ -117,7 +128,7 @@ function crudLiteral(v: Value): string {
   do tag = '$e2e_' + crudRandomBytes(8).toString('hex') + '$'; while (v.includes(tag));
   return tag + v + tag;
 }
-function crudRun(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
+function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   if (db?.kind !== 'postgres' || !Array.isArray(db.psql) || db.psql.length === 0) throw new Error('db は { kind: \'postgres\', psql: [コマンド, ...引数] } の形にする');
   const sql = 'SET client_encoding = \'UTF8\';\nWITH x AS (' + build(crudLiteral) + ') SELECT coalesce(json_agg(t), \'[]\'::json) FROM (SELECT * FROM x) t;\n';
   const r = crudSpawnSync(db.psql[0], [...db.psql.slice(1), '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -126,7 +137,110 @@ function crudRun(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   return JSON.parse(String(r.stdout).trim() || '[]') as Row[];
 }`;
 
-const block = [BEGIN, kind === 'sqlite' ? SQLITE : POSTGRES, COMMON, END].join('\n');
+// mysql(MariaDB を含む): mysql か mariadb のクライアントを引数の配列で流し、SQL を標準入力で送り、結果を XML で読む。
+// 名前は逆引用符、文字の値は、UTF-8 の 16 進の字(CONVERT(X'…' USING utf8mb4))にする。RETURNING がないので、作成は主キーで読み直し、更新と削除は先に数える。
+const MYSQL = String.raw`import { spawnSync as crudSpawnSync } from 'node:child_process';
+export type Db = { kind: 'mysql'; mysql: string[] };
+function crudName(n: string): string {
+  if (typeof n !== 'string' || n === '' || n.includes('\u0000')) throw new Error('表か列の名前が使えない: ' + String(n));
+  const q = String.fromCharCode(96);
+  return q + n.replaceAll(q, q + q) + q;
+}
+function crudLiteral(v: Value): string {
+  if (v === null) return 'NULL';
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  if (typeof v === 'number') return String(v);
+  return 'CONVERT(X\'' + Buffer.from(v, 'utf8').toString('hex') + '\' USING utf8mb4)';
+}
+const crudStarts = (col: string, lit: string): string => 'INSTR(CAST(CONVERT(' + col + ' USING utf8mb4) AS BINARY), CAST(' + lit + ' AS BINARY)) = 1';
+const CRUD_COLUMNS_SQL = 'SELECT c.TABLE_NAME AS tbl, c.COLUMN_NAME AS name, c.COLUMN_TYPE AS type, (c.IS_NULLABLE = \'YES\') AS nullable, (c.COLUMN_KEY = \'PRI\') AS pk FROM information_schema.COLUMNS c JOIN information_schema.TABLES b ON b.TABLE_SCHEMA = c.TABLE_SCHEMA AND b.TABLE_NAME = c.TABLE_NAME WHERE b.TABLE_TYPE = \'BASE TABLE\' AND c.TABLE_SCHEMA = DATABASE() ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION';
+const crudXml = (s: string): string => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (m, e) => (e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? '\'' : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))));
+// SQL の文を流し、最後の結果の表の行を返す。値は、文字か null で返る。
+function crudRun(db: Db, sql: string): Row[] {
+  if (db?.kind !== 'mysql' || !Array.isArray(db.mysql) || db.mysql.length === 0) throw new Error('db は { kind: \'mysql\', mysql: [コマンド, ...引数] } の形にする');
+  const r = crudSpawnSync(db.mysql[0], [...db.mysql.slice(1), '--batch', '--xml', '--default-character-set=utf8mb4'], { input: sql + ';\n', encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (r.error) throw r.error;
+  if (r.status !== 0) {
+    const lines = String(r.stderr || 'mysql の終了コード ' + r.status).split('\n');
+    throw new Error((lines.some((l) => l.startsWith('ERROR')) ? lines.filter((l) => l.startsWith('ERROR')) : lines).join('\n').trim());
+  }
+  const sets = String(r.stdout).split('<resultset ');
+  const last = sets.length > 1 ? sets[sets.length - 1] : '';
+  return [...last.matchAll(/<row>([\s\S]*?)<\/row>/g)].map((m) => {
+    const row: Row = {};
+    for (const f of m[1].matchAll(/<field name="([^"]*)"(?: xsi:nil="true" \/>|>([\s\S]*?)<\/field>)/g)) row[crudXml(f[1])] = f[2] === undefined ? null : crudXml(f[2]);
+    return row;
+  });
+}
+function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
+  return crudRun(db, build(crudLiteral));
+}
+const crudKeys = new Map<string, { name: string; auto: boolean }[]>();
+function crudInsert(db: Db, table: string, cols: string[], row: Row): Row {
+  const id = JSON.stringify([db.mysql, table]);
+  if (!crudKeys.has(id)) crudKeys.set(id, crudRun(db, 'SELECT COLUMN_NAME AS name, (EXTRA LIKE \'%auto_increment%\') AS auto FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ' + crudLiteral(table) + ' AND COLUMN_KEY = \'PRI\' ORDER BY ORDINAL_POSITION').map((k) => ({ name: String(k.name), auto: crudBool(k.auto) })));
+  const keys = crudKeys.get(id) ?? [];
+  const ins = 'INSERT INTO ' + crudName(table) + ' (' + cols.map(crudName).join(', ') + ') VALUES (' + cols.map((c) => crudLiteral(row[c])).join(', ') + ')';
+  // 主キーの値が行にあるか、自動の番号の列のときだけ、DB の行を読み直す。主キーで決まらない表は、足した行の値を返す。
+  const found = keys.length > 0 && keys.every((k) => cols.includes(k.name) || k.auto);
+  if (!found) { crudRun(db, ins); return { ...row }; }
+  return crudRun(db, ins + ';\nSELECT * FROM ' + crudName(table) + ' WHERE ' + keys.map((k) => crudName(k.name) + (cols.includes(k.name) ? ' <=> ' + crudLiteral(row[k.name]) : ' = LAST_INSERT_ID()')).join(' AND '))[0];
+}
+function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) => { head: string; where: string }): number {
+  const s = build(crudLiteral);
+  return Number(crudRun(db, 'SELECT count(*) INTO @e2e_n FROM ' + crudName(table) + s.where + ';\n' + s.head + s.where + ';\nSELECT @e2e_n AS n')[0].n);
+}`;
+
+// sqlserver: sqlcmd を引数の配列で流し、SQL を標準入力で送り、結果を FOR JSON の 1 つの値で読む。
+// 名前は角かっこ、文字の値は N'…'(改行は NCHAR(10) と NCHAR(13) でつなぎ、sqlcmd の GO と : の行を作らない)にする。作成は OUTPUT INSERTED.* を一時の表に入れて読み、更新と削除は @@ROWCOUNT を数にする。
+const SQLSERVER = String.raw`import { spawnSync as crudSpawnSync } from 'node:child_process';
+export type Db = { kind: 'sqlserver'; sqlcmd: string[] };
+function crudName(n: string): string {
+  if (typeof n !== 'string' || n === '' || /[\u0000\r\n]/.test(n)) throw new Error('表か列の名前が使えない: ' + String(n));
+  return '[' + n.replaceAll(']', ']]') + ']';
+}
+function crudLiteral(v: Value): string {
+  if (v === null) return 'NULL';
+  if (typeof v === 'boolean') return v ? '1' : '0';
+  if (typeof v === 'number') return String(v);
+  if (v.includes('\u0000')) throw new Error('sqlserver は、文字の値の中の NUL の字を受け付けない(sqlcmd が送れない)');
+  // sqlcmd は、長い入力の行を途中で切るので、文字の値を 200 字ごとの N'…' に分け、行を変えてつなぐ。
+  const parts: string[] = [];
+  for (const p of v.split(/(\r|\n)/).filter((x) => x !== '')) {
+    if (p === '\n' || p === '\r') { parts.push(p === '\n' ? 'NCHAR(10)' : 'NCHAR(13)'); continue; }
+    const cs = Array.from(p);
+    for (let i = 0; i < cs.length; i += 200) parts.push('N\'' + cs.slice(i, i + 200).join('').replaceAll('\'', '\'\'') + '\'');
+  }
+  if (parts.length === 0) return 'N\'\'';
+  return parts.length === 1 ? parts[0] : '(CAST(N\'\' AS nvarchar(max))\n+ ' + parts.join('\n+ ') + ')';
+}
+const crudStarts = (col: string, lit: string): string => 'CHARINDEX(' + lit + ', CAST(' + col + ' AS nvarchar(max)) COLLATE Latin1_General_BIN2) = 1';
+const CRUD_COLUMNS_SQL = 'SELECT c.TABLE_NAME AS tbl, c.COLUMN_NAME AS name, c.DATA_TYPE AS type, CAST(CASE WHEN c.IS_NULLABLE = \'YES\' THEN 1 ELSE 0 END AS bit) AS nullable, CAST(CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS t JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE k ON k.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND k.CONSTRAINT_NAME = t.CONSTRAINT_NAME WHERE t.CONSTRAINT_TYPE = \'PRIMARY KEY\' AND t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND k.COLUMN_NAME = c.COLUMN_NAME) THEN 1 ELSE 0 END AS bit) AS pk FROM INFORMATION_SCHEMA.COLUMNS c JOIN INFORMATION_SCHEMA.TABLES b ON b.TABLE_SCHEMA = c.TABLE_SCHEMA AND b.TABLE_NAME = c.TABLE_NAME WHERE b.TABLE_TYPE = \'BASE TABLE\' AND c.TABLE_SCHEMA = SCHEMA_NAME() ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION';
+// SQL の文を流し、最後の文が返した FOR JSON の値を行の配列にする。
+function crudRun(db: Db, sql: string): Row[] {
+  if (db?.kind !== 'sqlserver' || !Array.isArray(db.sqlcmd) || db.sqlcmd.length === 0) throw new Error('db は { kind: \'sqlserver\', sqlcmd: [コマンド, ...引数] } の形にする');
+  const r = crudSpawnSync(db.sqlcmd[0], [...db.sqlcmd.slice(1), '-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'], { input: 'SET NOCOUNT ON;\nSET XACT_ABORT ON;\n' + sql + ';\n', encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(String(r.stderr || r.stdout || 'sqlcmd の終了コード ' + r.status).trim());
+  const out = String(r.stdout).trim().split('\n').pop()?.trim() ?? '';
+  return out === '' || out === 'NULL' ? [] : (JSON.parse(out) as Row[]);
+}
+function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
+  return crudRun(db, 'SELECT (' + build(crudLiteral) + ' FOR JSON PATH, INCLUDE_NULL_VALUES) AS j');
+}
+function crudInsert(db: Db, table: string, cols: string[], row: Row): Row {
+  const t = crudName(table);
+  const ins = cols.length === 0 ? 'INSERT INTO ' + t + ' OUTPUT INSERTED.* INTO #e2e_x DEFAULT VALUES' : 'INSERT INTO ' + t + ' (' + cols.map(crudName).join(', ') + ') OUTPUT INSERTED.* INTO #e2e_x VALUES (' + cols.map((c) => crudLiteral(row[c])).join(', ') + ')';
+  // UNION ALL で作る一時の表は、自動の番号の性質を持たないので、OUTPUT の値をそのまま受ける。
+  return crudRun(db, 'SELECT TOP 0 * INTO #e2e_x FROM ' + t + ' UNION ALL SELECT TOP 0 * FROM ' + t + ';\n' + ins + ';\nSELECT (SELECT * FROM #e2e_x FOR JSON PATH, INCLUDE_NULL_VALUES) AS j')[0];
+}
+function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) => { head: string; where: string }): number {
+  const s = build(crudLiteral);
+  return Number(crudRun(db, 'DECLARE @e2e_n int;\n' + s.head + s.where + ';\nSET @e2e_n = @@ROWCOUNT;\nSELECT (SELECT @e2e_n AS n FOR JSON PATH) AS j')[0].n);
+}`;
+
+const PARTS = { sqlite: [SQLITE, RETURNING], postgres: [POSTGRES, RETURNING], mysql: [MYSQL], sqlserver: [SQLSERVER] };
+const block = [BEGIN, ...PARTS[kind], COMMON, END].join('\n');
 const file = path.join(dir, 'prep', 'data.ts');
 try {
   fs.mkdirSync(path.dirname(file), { recursive: true });

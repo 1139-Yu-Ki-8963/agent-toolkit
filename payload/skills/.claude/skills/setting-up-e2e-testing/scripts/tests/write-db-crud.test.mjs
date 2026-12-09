@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // write-db-crud.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
-// 書き出した prep/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres は受けた SQL を記録して決まった出力を返す偽の psql で確かめる。
+// 書き出した prep/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres、mysql、sqlserver は、受けた SQL を記録して決まった出力を返す偽の psql、mysql、sqlcmd で確かめる。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -30,7 +30,7 @@ const load = async (kind, start) => {
 };
 try {
   // 呼び出しの誤り
-  check('DB の種類が sqlite か postgres でないと 2', run(tmp, 'mysql').status === 2);
+  check('DB の種類が sqlite、postgres、mysql、sqlserver のどれでもないと 2', run(tmp, 'oracle').status === 2);
   check('フォルダがないと 2', run(path.join(tmp, 'ない'), 'sqlite').status === 2);
 
   // 書く場所: ないファイルは作り、印のないファイルは末尾に足し、印のあるファイルは間だけを書き換える。
@@ -92,7 +92,8 @@ try {
   check('読み取り: 値なしの where は IS NULL で読む', q.selectRows(db, 'notes', { title: { prefix: M }, body: null }).length === 1);
   check('読み取り: 数える', q.countWhere(db, 'notes', { title: { prefix: M } }) === 5 && q.countWhere(db, 'notes') === before + 5);
   const cols = q.listColumns(db);
-  check('読み取り: 表と列の一覧を、型と値なしの可否とともに返す', same(Object.keys(cols), ['notes']) && same(cols.notes.map((c) => c.name), ['id', 'title', 'body', 'flag']) && cols.notes[1].nullable === false && cols.notes[2].nullable === true && cols.notes[1].type === 'TEXT', JSON.stringify(cols));
+  check('読み取り: 表と列の一覧を、型と値なしの可否と主キーかとともに返す', same(Object.keys(cols), ['notes']) && same(cols.notes.map((c) => c.name), ['id', 'title', 'body', 'flag']) && cols.notes[1].nullable === false && cols.notes[2].nullable === true && cols.notes[1].type === 'TEXT' && same(cols.notes.map((c) => c.primaryKey), [true, false, false, false]), JSON.stringify(cols));
+  check('読み取り: sqlite の整数の主キーは、値なしを許す列として返り、主キーかで見分けられる', cols.notes[0].nullable === true && cols.notes[0].primaryKey === true, JSON.stringify(cols.notes[0]));
   // 更新
   const up = q.updateRows(db, 'notes', [
     { where: { title: `${M}絵文字😀👍🏽` }, values: { body: '変えた "値" \'と\'\n改行', flag: 7 } },
@@ -119,7 +120,7 @@ try {
     'fs.appendFileSync(process.env.FAKE_PSQL_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
     "if (sql.includes('FAIL_ROW')) { process.stderr.write('ERROR:  duplicate key value violates unique constraint \"notes_title_key\"\\n'); process.exit(3); }",
     "if (sql.includes('count(*) AS n')) process.stdout.write('[{\"n\":3}]\\n');",
-    "else if (sql.includes('information_schema.columns')) process.stdout.write('[{\"tbl\":\"notes\",\"name\":\"id\",\"type\":\"integer\",\"nullable\":false}, \\n {\"tbl\":\"notes\",\"name\":\"body\",\"type\":\"text\",\"nullable\":true}]\\n');",
+    "else if (sql.includes('information_schema.columns')) process.stdout.write('[{\"tbl\":\"notes\",\"name\":\"id\",\"type\":\"integer\",\"nullable\":false,\"pk\":true}, \\n {\"tbl\":\"notes\",\"name\":\"body\",\"type\":\"text\",\"nullable\":true,\"pk\":false}]\\n');",
     "else if (sql.includes('INSERT INTO')) process.stdout.write('[{\"id\":1,\"title\":\"E2E-土台-T2-a\"}]\\n');",
     "else if (sql.includes('RETURNING 1 AS one')) process.stdout.write('[{\"one\":1}, \\n {\"one\":1}]\\n');",
     "else process.stdout.write('[]\\n');",
@@ -143,12 +144,92 @@ try {
   check('postgres: 数えるは JSON の件数を数で返す', p.countWhere(pg, 'notes', { title: { prefix: 'E2E-土台-T2-' } }) === 3 && /WHERE strpos\("title"::text, \$e2e_[0-9a-f]{16}\$E2E-土台-T2-\$e2e_[0-9a-f]{16}\$\) = 1/.test(calls()[0].sql), calls()[0]?.sql);
   check('postgres: 読み取りは行の配列を返し、値なしは IS NULL にする', same(p.selectRows(pg, 'notes', { body: null }), []) && calls()[1].sql.includes('SELECT * FROM "notes" WHERE "body" IS NULL'));
   const pc = p.listColumns(pg);
-  check('postgres: 表と列の一覧を、改行をまたぐ JSON から作る', same(pc, { notes: [{ name: 'id', type: 'integer', nullable: false }, { name: 'body', type: 'text', nullable: true }] }), JSON.stringify(pc));
+  check('postgres: 表と列の一覧を、改行をまたぐ JSON から、主キーの制約で主キーかを決めて作る', same(pc, { notes: [{ name: 'id', type: 'integer', nullable: false, primaryKey: true }, { name: 'body', type: 'text', nullable: true, primaryKey: false }] }) && calls().some((c) => c.sql.includes("constraint_type = 'PRIMARY KEY'")), JSON.stringify(pc));
   const pu = p.updateRows(pg, 'notes', [{ where: { title: { prefix: 'E2E-' } }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   check('postgres: 更新は変えた行の数を返し、空の where を psql に送らない', same(pu.changed, [2, 0]) && pu.failed.length === 1 && /空の where/.test(pu.failed[0].reason) && calls().length === 4, JSON.stringify(pu));
   const pd = p.deleteRows(pg, 'notes', [{ title: { prefix: 'E2E-' } }, {}]);
   check('postgres: 削除は消した行の数を返し、空の where を psql に送らない', same(pd.deleted, [2, 0]) && pd.failed.length === 1 && calls().length === 5 && calls()[4].sql.includes('DELETE FROM "notes" WHERE strpos('), JSON.stringify(pd));
   check('postgres: 値の中の NUL の字を受け付けない', /NUL/.test(p.insertRows(pg, 'notes', [{ title: 'a\u0000b' }]).failed[0]?.reason ?? '') && calls().length === 5);
+  // mysql: 偽の mysql は、受けた引数と SQL を記録し、SQL の形ごとに決まった XML を返す。
+  const mlog = path.join(tmp, 'mysql-log.jsonl');
+  const fakeMysql = path.join(tmp, 'fake-mysql.mjs');
+  const xml = (rows) => '<?xml version="1.0"?>\n\n<resultset statement="x" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n' + rows.map((r) => '  <row>\n' + Object.entries(r).map(([k, v]) => (v === null ? '\t<field name="' + k + '" xsi:nil="true" />\n' : '\t<field name="' + k + '">' + v + '</field>\n')).join('') + '  </row>\n').join('') + '</resultset>\n';
+  fs.writeFileSync(fakeMysql, [
+    "import fs from 'node:fs';",
+    "const sql = fs.readFileSync(0, 'utf8');",
+    'fs.appendFileSync(process.env.FAKE_MYSQL_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
+    "process.stderr.write('mysql: [Warning] Using a password on the command line interface can be insecure.\\n');",
+    "if (sql.includes(\"CONVERT(X'4641494c5f524f57' USING utf8mb4)\")) { process.stderr.write('--------------\\nINSERT INTO\\n--------------\\n\\nERROR 1062 (23000) at line 1: Duplicate entry\\n'); process.exit(1); }",
+    `if (sql.includes('COLUMN_KEY = \\'PRI\\' ORDER BY')) process.stdout.write(${JSON.stringify(xml([{ name: 'id', auto: '1' }]))});`,
+    `else if (sql.includes('information_schema.COLUMNS c')) process.stdout.write(${JSON.stringify(xml([{ tbl: 'notes', name: 'id', type: 'int', nullable: '0', pk: '1' }, { tbl: 'notes', name: 'body', type: 'text', nullable: '1', pk: '0' }]))});`,
+    `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '2' }]))});`,
+    `else if (sql.includes('count(*) AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '3' }]))});`,
+    `else if (sql.includes('INSERT INTO')) process.stdout.write(${JSON.stringify(xml([{ id: '7', body: '&lt;a&gt;&amp;&quot;\'\n😀', none: null }]))});`,
+    "else process.stdout.write('');",
+  ].join('\n'));
+  process.env.FAKE_MYSQL_LOG = mlog;
+  const { mod: my, dir: myDir } = await load('mysql');
+  const mdb = { kind: 'mysql', mysql: [process.execPath, fakeMysql] };
+  const mcalls = () => (fs.existsSync(mlog) ? fs.readFileSync(mlog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const hex = (s) => Buffer.from(s, 'utf8').toString('hex');
+  const mi = my.insertRows(mdb, 'we`ird', [{ 'ti`tle': tricky, n: 5, ok: true, none: null }, { 'ti`tle': 'FAIL_ROW' }]);
+  const mc = mcalls();
+  check('mysql: クライアントに --batch --xml --default-character-set=utf8mb4 を足して流す', mc.length > 0 && mc.every((c) => same(c.args, ['--batch', '--xml', '--default-character-set=utf8mb4'])), JSON.stringify(mc.map((c) => c.args)));
+  check('mysql: 主キーの列を 1 回だけ調べ、表ごとに覚える', mc.filter((c) => c.sql.includes("COLUMN_KEY = 'PRI' ORDER BY")).length === 1, JSON.stringify(mc.map((c) => c.sql.slice(0, 60))));
+  const mIns = mc.find((c) => c.sql.startsWith('INSERT INTO'))?.sql ?? '';
+  check('mysql: 名前を逆引用符で囲み、中の逆引用符を 2 つにし、文字の値を UTF-8 の 16 進の字にする', mIns.includes('INSERT INTO `we``ird` (`ti``tle`, `n`, `ok`, `none`) VALUES (CONVERT(X\'' + hex(tricky) + '\' USING utf8mb4), 5, TRUE, NULL)'), mIns);
+  check('mysql: 足した行を、自動の番号の主キーで読み直す', mIns.includes('SELECT * FROM `we``ird` WHERE `id` = LAST_INSERT_ID()'), mIns);
+  check('mysql: XML の行を、文字の参照を戻し、xsi:nil を null にして返す', mi.inserted.length === 1 && same(mi.inserted[0], { id: '7', body: '<a>&"\'\n😀', none: null }), JSON.stringify(mi.inserted));
+  check('mysql: 受け付けなかった行は、ERROR の行だけを理由に持ち、ほかの行を続ける', mi.failed.length === 1 && mi.failed[0].index === 1 && mi.failed[0].reason === 'ERROR 1062 (23000) at line 1: Duplicate entry', JSON.stringify(mi.failed));
+  fs.rmSync(mlog);
+  check('mysql: 数えるは、頭の一致を、utf8mb4 のバイトの INSTR で比べる', my.countWhere(mdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && mcalls()[0].sql.includes('WHERE INSTR(CAST(CONVERT(`body` USING utf8mb4) AS BINARY), CAST(CONVERT(X\'' + hex('E2E-') + '\' USING utf8mb4) AS BINARY)) = 1'), mcalls()[0]?.sql);
+  check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true }, { name: 'body', type: 'text', nullable: true, primaryKey: false }] }));
+  const mu = my.updateRows(mdb, 'notes', [{ where: { body: null }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
+  const mUp = mcalls()[2]?.sql ?? '';
+  check('mysql: 更新は、先に条件に合う行を数えた数を返し、空の where を送らない', same(mu.changed, [2, 0]) && mu.failed.length === 1 && mUp.startsWith('SELECT count(*) INTO @e2e_n FROM `notes` WHERE `body` IS NULL;\nUPDATE `notes` SET `body` = ') && mcalls().length === 3, mUp);
+  const md = my.deleteRows(mdb, 'notes', [{ body: 'x' }]);
+  check('mysql: 削除は、先に数えた数を返す', same(md.deleted, [2]) && mcalls()[3].sql.includes('DELETE FROM `notes` WHERE `body` = '), JSON.stringify(md));
+
+  // sqlserver: 偽の sqlcmd は、受けた引数と SQL を記録し、SQL の形ごとに、FOR JSON の 1 つの値を、見出しの行と区切りの行のあとに返す。
+  const slog = path.join(tmp, 'sqlcmd-log.jsonl');
+  const fakeSqlcmd = path.join(tmp, 'fake-sqlcmd.mjs');
+  const out = (v) => 'j\n----\n' + v + '\n';
+  fs.writeFileSync(fakeSqlcmd, [
+    "import fs from 'node:fs';",
+    "const sql = fs.readFileSync(0, 'utf8');",
+    'fs.appendFileSync(process.env.FAKE_SQLCMD_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
+    "if (sql.includes(\"N'FAIL_ROW'\")) { process.stderr.write(\"Msg 2627, Level 14, State 1, Server s, Line 4\\nViolation of UNIQUE KEY constraint.\\n\"); process.exit(1); }",
+    `if (sql.includes('INFORMATION_SCHEMA.COLUMNS c')) process.stdout.write(${JSON.stringify(out('[{"tbl":"notes","name":"id","type":"int","nullable":false,"pk":true},{"tbl":"notes","name":"body","type":"nvarchar","nullable":true,"pk":false}]'))});`,
+    `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(out('[{"n":2}]'))});`,
+    `else if (sql.includes('count(*) AS n')) process.stdout.write(${JSON.stringify(out('[{"n":3}]'))});`,
+    `else if (sql.includes('INTO #e2e_x')) process.stdout.write(${JSON.stringify(out('[{"id":1,"body":"a\\nb","none":null}]'))});`,
+    `else process.stdout.write(${JSON.stringify(out('NULL'))});`,
+  ].join('\n'));
+  process.env.FAKE_SQLCMD_LOG = slog;
+  const { mod: ss, dir: ssDir } = await load('sqlserver');
+  const text4 = [myDir, ssDir].map((d) => fs.readFileSync(path.join(d, 'prep', 'data.ts'), 'utf8')).join('\n');
+  check('mysql と sqlserver の書いた TypeScript も、enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text4));
+  const sdb = { kind: 'sqlserver', sqlcmd: [process.execPath, fakeSqlcmd] };
+  const scalls = () => (fs.existsSync(slog) ? fs.readFileSync(slog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const longText = 'あ'.repeat(450);
+  const si = ss.insertRows(sdb, 'we]ird', [{ 'ti]tle': "it's\nok", n: 5, ok: true, none: null, long: longText }, { 'ti]tle': 'FAIL_ROW' }, {}]);
+  const sc = scalls();
+  check('sqlserver: sqlcmd に -b -r 1 -x -I -y 0 -f 65001 を足して、行ごとに 1 回流す', sc.length === 3 && sc.every((c) => same(c.args, ['-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'])), JSON.stringify(sc.map((c) => c.args)));
+  const sIns = sc[0]?.sql ?? '';
+  check('sqlserver: 文の前に SET NOCOUNT ON と SET XACT_ABORT ON を置く', sIns.startsWith('SET NOCOUNT ON;\nSET XACT_ABORT ON;\n'), sIns.slice(0, 80));
+  check('sqlserver: 名前を角かっこで囲み、中の ] を ]] にし、OUTPUT INSERTED.* を自動の番号を持たない一時の表に入れる', sIns.includes('SELECT TOP 0 * INTO #e2e_x FROM [we]]ird] UNION ALL SELECT TOP 0 * FROM [we]]ird];\nINSERT INTO [we]]ird] ([ti]]tle], [n], [ok], [none], [long]) OUTPUT INSERTED.* INTO #e2e_x VALUES (') && sIns.includes('SELECT (SELECT * FROM #e2e_x FOR JSON PATH, INCLUDE_NULL_VALUES) AS j'), sIns);
+  check('sqlserver: 文字の値の改行を NCHAR(10) にし、引用符を 2 つにし、真偽を 1 と 0 にする', sIns.includes("VALUES ((CAST(N'' AS nvarchar(max))\n+ N'it''s'\n+ NCHAR(10)\n+ N'ok'), 5, 1, NULL, "), sIns);
+  check('sqlserver: 長い文字の値を 200 字ごとの N\'…\' に分けて、行を変えてつなぐ', sIns.includes("(CAST(N'' AS nvarchar(max))\n+ N'" + 'あ'.repeat(200) + "'\n+ N'" + 'あ'.repeat(200) + "'\n+ N'" + 'あ'.repeat(50) + "')"), sIns.slice(-2000, -1700));
+  check('sqlserver: 値のない行は DEFAULT VALUES で足す', (sc[2]?.sql ?? '').includes('INSERT INTO [we]]ird] OUTPUT INSERTED.* INTO #e2e_x DEFAULT VALUES'));
+  check('sqlserver: 見出しの行のあとの JSON の値を行にし、受け付けなかった行は標準エラーを理由に持つ', si.inserted.length === 2 && same(si.inserted[0], { id: 1, body: 'a\nb', none: null }) && si.failed.length === 1 && si.failed[0].index === 1 && /Violation of UNIQUE KEY/.test(si.failed[0].reason), JSON.stringify(si));
+  fs.rmSync(slog);
+  check('sqlserver: 数えるは、頭の一致を、Latin1_General_BIN2 の CHARINDEX で比べる', ss.countWhere(sdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && scalls()[0].sql.includes("WHERE CHARINDEX(N'E2E-', CAST([body] AS nvarchar(max)) COLLATE Latin1_General_BIN2) = 1 FOR JSON PATH, INCLUDE_NULL_VALUES) AS j"), scalls()[0]?.sql);
+  check('sqlserver: 読み取りは、NULL の値を 0 行にする', same(ss.selectRows(sdb, 'notes', { body: null }), []) && scalls()[1].sql.includes('SELECT * FROM [notes] WHERE [body] IS NULL FOR JSON'));
+  check('sqlserver: 表と列の一覧を、主キーとともに返す', same(ss.listColumns(sdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true }, { name: 'body', type: 'nvarchar', nullable: true, primaryKey: false }] }));
+  const su = ss.updateRows(sdb, 'notes', [{ where: { body: 'a' }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
+  check('sqlserver: 更新は @@ROWCOUNT を変えた行の数にし、空の where を送らない', same(su.changed, [2, 0]) && su.failed.length === 1 && scalls()[3].sql.includes("UPDATE [notes] SET [body] = N'x' WHERE [body] = N'a';\nSET @e2e_n = @@ROWCOUNT;") && scalls().length === 4, scalls()[3]?.sql);
+  check('sqlserver: 削除は @@ROWCOUNT を消した行の数にする', same(ss.deleteRows(sdb, 'notes', [{ body: 'a' }]).deleted, [2]) && scalls()[4].sql.includes("DELETE FROM [notes] WHERE [body] = N'a';"));
+  check('sqlserver: 値の中の NUL の字と、名前の中の改行を受け付けない', /NUL/.test(ss.insertRows(sdb, 'notes', [{ body: 'a\u0000b' }]).failed[0]?.reason ?? '') && /名前/.test(ss.insertRows(sdb, 'no\ntes', [{ body: 'a' }]).failed[0]?.reason ?? '') && scalls().length === 5);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

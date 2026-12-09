@@ -984,7 +984,7 @@ const COMMANDS = {
     const spec = item('画面の言語', 'e2e.config.ts での指定');
     if (lang !== undefined && spec !== undefined && !spec.includes(`locale: '${lang}'`)) fail(`欄「e2e.config.ts での指定」が、locale: '${lang}' を持たない`);
     const kind = item('テスト用の DB の操作', 'DB の種類');
-    if (kind !== undefined && !['sqlite', 'postgres'].includes(kind)) fail(`欄「DB の種類」が「${kind}」で、sqlite か postgres でない`);
+    if (kind !== undefined && !['sqlite', 'postgres', 'mysql', 'sqlserver'].includes(kind)) fail(`欄「DB の種類」が「${kind}」で、sqlite、postgres、mysql、sqlserver のどれでもない`);
     const use = item('テスト用の DB の操作', '確かめに使う表と列');
     if (use !== undefined && !/^[^:\s][^:]*:\s*\S/u.test(use)) fail(`欄「確かめに使う表と列」が「${use}」で、「<表>: <文字の列>」の形でない`);
     const mark = item('テスト用の DB の操作', '目印');

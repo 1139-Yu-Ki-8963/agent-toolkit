@@ -597,8 +597,9 @@ try {
   check('guide は、ない欄と空の欄と、ない列を出す', gu2.status === 1 && /節「画面の言語」に、欄「- 根拠: 」がない/.test(gu2.stdout) && /節「テスト用の環境の形」の欄「形」が空/.test(gu2.stdout) && /列「作る手段\(画面か API\)」がない/.test(gu2.stdout), gu2.stdout);
   const gu3 = gd('手引き-行.md', BASE.replace('| 注文の一覧 | /orders | なし | なし |\n| 注文の詳細 | /orders/:id | 一覧の行を押す | 注文を 1 件作り、その番号を使う |\n', '').replace('| 確認の窓(取り消し) | 画面の中の窓 | 窓の見出し | なし |\n', ''));
   check('guide は、0 行の表「画面の一覧」と、部品の行の種類の抜けを出す', gu3.status === 1 && /節「画面の一覧」の表が 0 行/.test(gu3.stdout) && /列「部品」が「確認の窓」を持つ行がない/.test(gu3.stdout) && !/乗せると出る操作」を持つ/.test(gu3.stdout), gu3.stdout);
-  const gu4 = gd('手引き-値.md', BASE.replace('- 形: 流すたびに立てて止める', '- 形: その都度').replace('- 画面の言語: ja-JP', '- 画面の言語: 日本語').replace('- DB の種類: sqlite', '- DB の種類: mysql').replace('- 確かめに使う表と列: orders: note', '- 確かめに使う表と列: orders').replace('- 目印: E2E-', '- 目印: TEST-'));
-  check('guide は、閉じた選択肢と形に合わない欄の値を出す', gu4.status === 1 && /欄「形」が「その都度」/.test(gu4.stdout) && /欄「画面の言語」が「日本語」/.test(gu4.stdout) && /欄「DB の種類」が「mysql」/.test(gu4.stdout) && /欄「確かめに使う表と列」が「orders」/.test(gu4.stdout) && /欄「目印」が「TEST-/.test(gu4.stdout), gu4.stdout);
+  const gu4 = gd('手引き-値.md', BASE.replace('- 形: 流すたびに立てて止める', '- 形: その都度').replace('- 画面の言語: ja-JP', '- 画面の言語: 日本語').replace('- DB の種類: sqlite', '- DB の種類: oracle').replace('- 確かめに使う表と列: orders: note', '- 確かめに使う表と列: orders').replace('- 目印: E2E-', '- 目印: TEST-'));
+  check('guide は、閉じた選択肢と形に合わない欄の値を出す', gu4.status === 1 && /欄「形」が「その都度」/.test(gu4.stdout) && /欄「画面の言語」が「日本語」/.test(gu4.stdout) && /欄「DB の種類」が「oracle」で、sqlite、postgres、mysql、sqlserver のどれでもない/.test(gu4.stdout) && /欄「確かめに使う表と列」が「orders」/.test(gu4.stdout) && /欄「目印」が「TEST-/.test(gu4.stdout), gu4.stdout);
+  for (const k of ['postgres', 'mysql', 'sqlserver']) { const g = gd(`手引き-${k}.md`, BASE.replace('- DB の種類: sqlite', `- DB の種類: ${k}`)); check(`guide は、欄「DB の種類」の ${k} を受け付ける`, !/欄「DB の種類」/.test(g.stdout), g.stdout); }
   const gu5 = gd('手引き-言語.md', BASE.replace("locale: 'ja-JP'", "locale: 'en-US'"));
   check('guide は、e2e.config.ts での指定が画面の言語の locale を持たないと出す', gu5.status === 1 && /locale: 'ja-JP' を持たない/.test(gu5.stdout), gu5.stdout);
   const gu6 = gd('手引き-山.md', BASE.replace('- 根拠: compose.yaml:3', '- 根拠: <読んだファイルと行>').replace('| 非同期の処理 | 引き当てはキューで遅れて終わる |', '| 非同期の処理 | <中身> |').replace('- 名前(プロジェクトの名前、コンテナの名前、データのフォルダ): shop-e2e', '- 名前(プロジェクトの名前、コンテナの名前、データのフォルダ): `<値>`'));
@@ -675,6 +676,12 @@ try {
   const cr = run('crud', 'results/prep/report-crud-違う.json');
   check('crud は、ないテスト(別の群の同じ題名は数えない)と、落ちたテストを出す', cr.status === 1 && /テスト「作成: 極端な値の行を足して読める」がない/.test(cr.stdout) && /読み取り: 行を読み、数え、表と列の一覧を調べられる: failed/.test(cr.stdout), cr.stdout);
   check('crud は report の引数がないと 2', run('crud').status === 2);
+  const SIX = '作成: 値なしの行を作らない(値なしを許す列が、主キーと確かめに使う列とほかの必須の列のほかにない)';
+  w('results/prep/report-crud-6.json', report([...CRUD.map((t) => [[G, t], 'passed']), [[G, SIX], 'passed']]));
+  check('crud は、値なしを入れる列がないときの 6 つ目のテストが合格した report を合格にする', run('crud', 'results/prep/report-crud-6.json').status === 0);
+  w('results/prep/report-crud-6-落ちた.json', report([...CRUD.map((t) => [[G, t], 'passed']), [[G, SIX], 'failed']]));
+  const c6 = run('crud', 'results/prep/report-crud-6-落ちた.json');
+  check('crud は、落ちた 6 つ目のテストを出す', c6.status === 1 && c6.stdout.includes(SIX), c6.stdout);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
