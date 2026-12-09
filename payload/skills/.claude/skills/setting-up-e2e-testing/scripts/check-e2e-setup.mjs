@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// テスト準備の準備の検査を確かめる(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
+// 準備の検査で流す確かめを、確かめの名前ごとに行う(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
 // 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
 // 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、pins、telemetry、tryfiles、crud、guide。
 // accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の流し)の形で確かめる。verified は、工程の引数が「土台」のとき、土台の流しの形で確かめる。
