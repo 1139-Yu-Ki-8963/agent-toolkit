@@ -21,9 +21,10 @@ t("合格の例は、参考の数の値を 6 つ持つ", r.j && r.j.metrics.leng
 const desc = "あなたが見本のデータをいろいろ読み、要約を表示する。" + "見本".repeat(50);
 const bad1 = skill("bad1", { "SKILL.md": `---\nname: bad1\ndescription: ${desc}\n---\n\n# 見本\n\n本文で活用する。\n[説明](README.md)\n[消えた先](missing.md)\n[外](../outside.md)\nscripts\\run.mjs を動かす。\n` + "同じ行\n".repeat(10), "README.md": "人向け\n", "../outside.md": "外\n", "notes.txt": "x\n", "references/メモ.md": "# メモ\n\n[ほか](other.md)\n", "references/other.md": "# ほか\n", "references/data.json": "{}\n", "scripts/run.mjs": "console.log(1);\n" });
 r = run([bad1]);
-const want = ["「目的:」の行", "description の発動する場面", "description の一人称と二人称", "description の曖昧な語", "description の広い語", "「## 前提ツール」の章", "「## phase」の章", "「## 使用するスクリプト」の章", "「## できないこと」の章", "「## 使い方の例」の章", "エラーの扱いの語", "使わない語", "行の繰り返し", "references の中の文書でないもの", "リファレンスのファイル名", "リファレンスの参照の深さ", "README.md へのリンク", "相対リンクの先", "パスの区切り", "スクリプトのシェバンと実行権限", "スクリプトの説明書とテスト", "スキルのフォルダが持つもの", "SKILL.md が指さないリファレンス"];
+const want = ["「目的:」の行", "description の発動する場面", "description の一人称と二人称", "description の曖昧な語", "description の広い語", "「## 前提ツール」の章", "「## 使用するスクリプト」の章", "「## できないこと」の章", "「## 使い方の例」の章", "エラーの扱いの語", "使わない語", "行の繰り返し", "references の中の文書でないもの", "リファレンスのファイル名", "リファレンスの参照の深さ", "README.md へのリンク", "相対リンクの先", "パスの区切り", "スクリプトのシェバンと実行権限", "スクリプトの説明書とテスト", "スキルのフォルダが持つもの", "SKILL.md が指さないリファレンス"];
 t("違反の例 1 は、終了コード 1", r.code === 1);
 for (const w of want) t(`違反の例 1 の指摘に「${w}」がある`, items(r).includes(w));
+t("「## phase」の見出しを持たない違反の例 1 にも、指摘「「## phase」の章」がない", !items(r).includes("「## phase」の章"));
 t("違反の例 1 の指摘は、すべて区分「構造」で、4 つの分野のどれかを持つ", r.j && r.j.findings.every(f => f.kind === "構造" && ["正しさ", "見つけやすさ", "信頼性", "効率"].includes(f.dimension)));
 t("スキルのフォルダの外を指す相対リンクも、指摘「相対リンクの先」に入る", r.j && r.j.findings.some(f => f.item === "相対リンクの先" && f.message.includes("../outside.md")));
 const bad2 = skill("bad2", { "SKILL.md": body("name: bad2\ndescription: 見本を読む。発動する場面は、見本を調べるとき。", NODE + "\n| left-pad | スキルごとのツール | ^1.3.0 | index.js |").replace(/\| scripts\/run.mjs[^\n]*\n/, ""), "scripts/run.mjs": "#!/usr/bin/env node\n" });
