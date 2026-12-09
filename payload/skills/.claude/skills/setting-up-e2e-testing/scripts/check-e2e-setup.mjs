@@ -1075,7 +1075,7 @@ const COMMANDS = {
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
   // teardown <準備情報.json>: prep/data.ts が removeTestUsers を持ち、services/ のコードが、終わりの件数(after)を書いたあとでそれを呼ぶ。
-  // prep/data.ts の配列 KEEP_USERS(removeTestUsers が消さない利用者)の字の中に、アカウント.accounts の kind が「既にある利用者」の行と、作り方が「ユーザーが足した」で始まる行のユーザー名がある。
+  // prep/data.ts の配列 KEEP_USERS(removeTestUsers が消さない利用者)の字の中に、アカウント.accounts の kind が「既にある利用者」の行と、作り方が「ユーザーが足した」で始まる行のユーザー名がある(ユーザー名が「テストケースが決めていない: <仮-番号>」の行は、e2e- で始まらず消されないので、求めない)。
   // 環境.shape.shape が「実行のたびに立てて止める」のときは、テスト用の DB を消す。sqlite は、試しを実行したあとに DB のファイル(データ.db.command)が残っていず、
   // 表の写し(データ.counting.dbFile)を持つ。ほかの DB は、services/ のコードが、ボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)を持つ。
   teardown() {
@@ -1088,7 +1088,7 @@ const COMMANDS = {
     const keep = keepSrc ? [...keepSrc[1].matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]) : [];
     if (!keepSrc) fail('prep/data.ts: removeTestUsers が消さない利用者の配列 KEEP_USERS(export const KEEP_USERS = [...])がない');
     for (const a of c.アカウント?.accounts ?? []) {
-      const kept = fromFile(a);
+      const kept = fromFile(a) && !bare(a?.username).startsWith('テストケースが決めていない');
       if (kept && !keep.includes(bare(a?.username))) fail(`prep/data.ts: ${ALL_ACCOUNTS} ${a?.e2eName} のユーザー名「${bare(a?.username)}」が、KEEP_USERS にない(既にある利用者とユーザーが足した利用者は、removeTestUsers で消さない)`);
     }
     const svc = walk(['services']).filter((f) => CODE_EXT.test(f)).map((f) => [f, blankCode(read(f))]);

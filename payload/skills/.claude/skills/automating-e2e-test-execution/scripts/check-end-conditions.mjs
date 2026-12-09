@@ -8,6 +8,7 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { maskText } from './read-masked.mjs';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
@@ -352,5 +353,5 @@ for (const [name, cond] of CONDITIONS) {
 }
 const total = codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 if (total === 2) console.log(`呼び出しの誤りか読むファイルがない: ${reason}`);
-for (const l of lines) console.log(l);
+for (const l of lines) console.log(maskText(l));
 process.exit(total);

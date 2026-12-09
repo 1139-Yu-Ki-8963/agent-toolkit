@@ -556,6 +556,18 @@ try {
   w(masked, 'tests/結合-TC-001.e2e.ts', TC1.replace('// 期待結果 1. 「状態」に「受付」と出る。', '// 期待結果 1. 「状態」に「受付」と出る。パスワード「<パスワードの字>」で入れる。'));
   const rms = run(masked, '結合');
   check('パスワードの字を「<パスワードの字>」に置き換えた期待結果の注記は、その番号の注記として受け、0', rms.status === 0 && !rms.stdout.includes(PW), rms.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  // 正常(例 1 の続き): パスワードのファイルにない字でも、read-masked.mjs の決まりで伏せた期待結果の文(AI が伏せて読んだ形)のままの注記を受け、
+  // 伏せた「」の値は照合値に求めない。注記がないときの違反の行も、その字を伏せて出す。
+  const PAT = 'Pattern-Only-7q';
+  const rmd = path.join(tmp, 'read-masked');
+  makeOk(rmd);
+  w(rmd, '元/テストケース-結合.md', MD1.replace('| 1. 「状態」に「受付」と出る。 2.', `| 1. 「状態」に「受付」と出る。パスワード「${PAT}」で入れる。 2.`));
+  w(rmd, 'tests/結合-TC-001.e2e.ts', TC1.replace('// 期待結果 1. 「状態」に「受付」と出る。', '// 期待結果 1. 「状態」に「受付」と出る。パスワード「<パスワードの字>」で入れる。'));
+  const rrm = run(rmd, '結合');
+  check('read-masked.mjs の決まりで伏せた期待結果の注記は、その番号の注記として受け、伏せた値を照合値に求めず、0', rrm.status === 0 && !rrm.stdout.includes(PAT), rrm.stdout.trim().replaceAll(PAT, '<見張りの値>'));
+  w(rmd, 'tests/結合-TC-001.e2e.ts', TC1.replace('// 期待結果 1. 「状態」に「受付」と出る。', '// 期待結果 1. 「状態」に「受付」と出た。'));
+  const rrm2 = run(rmd, '結合');
+  check('注記がない違反の行は、read-masked.mjs の決まりでパスワードの字を伏せて出す', rrm2.status === 1 && rrm2.stdout.includes('パスワード「<パスワードの字>」で入れる。」がない') && !rrm2.stdout.includes(PAT), rrm2.stdout.trim().replaceAll(PAT, '<見張りの値>'));
   infoLit.categories.アカウント.passwordFile = { value: path.join(tmp, 'secrets', 'missing.txt'), evidence: EV };
   w(lit, '準備情報.json', JSON.stringify(infoLit, null, 2));
   const rlt2 = run(lit, '結合');

@@ -5,12 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
+import { maskText } from './read-masked.mjs';
 
 const [stage] = process.argv.slice(2);
 const errors = [];
 const fail = (m) => errors.push(m);
-// 出力の行のパスワードの字(パスワードのファイルの値)を伏せる関数。パスワードのファイルを読んだあとに置き換える。
-let mask = (m) => m;
+// 出力の行のパスワードの字を、read-masked.mjs と同じ決まりで伏せる関数。パスワードのファイルを読んだあとに、その値も伏せる形に置き換える。
+let mask = (m) => maskText(m);
 const usage = (m) => { console.log(`呼び出しの誤り: ${mask(m)}`); process.exit(2); };
 if (!stage) usage('check-test-files.mjs <工程>');
 if (!fs.existsSync('tests')) usage('フォルダがない: tests');
@@ -558,7 +559,8 @@ if (pwGiven && !fs.existsSync(pwPath)) fail(`パスワードのファイル ${pw
 const pwPairs = pwGiven && fs.existsSync(pwPath) ? Object.entries(parseEnv(read(pwPath))).filter(([, v]) => v !== '') : [];
 // 出力の行の、パスワードのファイルの 4 文字以上の値を「<パスワードの字>」に伏せる(元の md の期待結果の文を出す違反の行も、パスワードの字を出さない)。
 const hidden = [...new Set(pwPairs.map(([, v]) => v).filter((v) => v.length >= 4))].sort((a, b) => b.length - a.length);
-mask = (m) => hidden.reduce((x, v) => x.split(v).join('<パスワードの字>'), String(m));
+const fileMask = (m) => hidden.reduce((x, v) => x.split(v).join('<パスワードの字>'), String(m));
+mask = (m) => maskText(fileMask(m));
 // テストのファイルと部品(注記を含む)が、パスワードのファイルの値を字のまま持てば違反にする。元の md が字のまま書いたパスワードを、手順の注記や fill( に写した形を見つけるため。
 // 6 文字以上の値は、どこにあっても違反にし、6 文字より短い値は、元の md にあり、引用符か鉤括弧で囲んだ字(fill('<値>') や注記の「<値>」)のときだけ違反にする。
 const mdText = read(MD);
@@ -616,8 +618,8 @@ for (const f of files) {
   // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
   // 「A か B」の行は、役割ごとのテストが同じ注記を持つので、注記のすべての出現を範囲にする。
   const regions = items.flatMap((it) => {
-    // 注記は期待結果の文のままとし、元の md が字のまま書いたパスワードの字だけは「<パスワードの字>」に置き換えた形も許す。
-    const froms = lines.map((l, k) => ([`// 期待結果 ${it.n}. ${it.text}`, `// 期待結果 ${it.n}. ${mask(it.text)}`].includes(l.trim()) ? k : -1)).filter((k) => k >= 0);
+    // 注記は期待結果の文のままとし、元の md が字のまま書いたパスワードの字だけは「<パスワードの字>」に置き換えた形(パスワードのファイルの値か、read-masked.mjs の決まりで伏せた形)も許す。
+    const froms = lines.map((l, k) => ([it.text, fileMask(it.text), maskText(it.text), mask(it.text)].some((t) => `// 期待結果 ${it.n}. ${t}` === l.trim()) ? k : -1)).filter((k) => k >= 0);
     return (froms.length > 0 ? froms : [-1]).map((from) => {
       let to = from + 1;
       while (from >= 0 && to < lines.length && !STOP.test(lines[to])) to++;
@@ -671,8 +673,8 @@ for (const f of files) {
   for (const r of regions) {
     if (r.from < 0) { fail(`tests/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
     if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
-    // パスワードのファイルの値の「」の値は、照合値に書かない(credentials.user(...).password で入れる値で、字のまま書けば違反になる)。
-    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x))) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
+    // パスワードのファイルの値の「」の値と、read-masked.mjs の決まりで伏せる「」の値は、照合値に書かない(credentials.user(...).password で入れる値で、AI は伏せた字を読まない)。
+    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x) && quotedOf(maskText(r.text)).includes(x))) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
     // 期待結果の文を「」の外の読点で節に分け、「」の値を 2 つ以上持つ節(「状態」に「受付」と出る)は、その値のすべてを 1 つの expect の文(ロケーターを入れた変数を作った文を含む)の照合値に持つ。
     for (const part of clausesOf(r.text)) {
       const qs = quotedOf(part);

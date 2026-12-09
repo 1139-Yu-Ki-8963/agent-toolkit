@@ -1125,6 +1125,9 @@ export async function removeTestUsers(conn, keep) {
     w('prep/data.ts', PREP.replace("['admin', 'e2e-keeper']", "['e2e-keeper']"));
     const tdNoAdmin = run('teardown', tdInfo({ kind: 'postgres' }));
     check('teardown は、既にある利用者のユーザー名が KEEP_USERS にないと違反にする(use が使わないの行も)', tdNoAdmin.status === 1 && /admin のユーザー名「admin」が、KEEP_USERS にない/.test(tdNoAdmin.stdout), tdNoAdmin.stdout);
+    w('prep/data.ts', PREP);
+    const tdUndecided = run('teardown', tdInfo({ kind: 'postgres', accounts: [...TD_ACCOUNTS, acct('dev', { kind: '既にある利用者', use: '使わない: パスワードのファイルが渡されていない', username: 'テストケースが決めていない: 仮-13', howCreated: '既にある(TC-004 の準備がパスワードを字のまま書く)' })] }));
+    check('teardown は、ユーザー名が「テストケースが決めていない: <仮-番号>」の既にある利用者を KEEP_USERS に求めない', tdUndecided.status === 0, tdUndecided.stdout);
     w('prep/data.ts', PREP.replace("export const KEEP_USERS = ['admin', 'e2e-keeper'];", "export const KEEP_USERS: string[] = [\n  'admin', // 既にある管理者\n  \"e2e-keeper\",\n];"));
     const tdTyped = run('teardown', tdInfo({ kind: 'postgres' }));
     check('teardown は、型と改行とコメントを持つ KEEP_USERS の配列も読む', tdTyped.status === 0, tdTyped.stdout);
