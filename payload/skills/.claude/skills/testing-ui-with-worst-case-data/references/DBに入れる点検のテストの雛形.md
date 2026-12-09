@@ -14,7 +14,7 @@
 | テストの道具 | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち、`node_modules/e2e/package.json` がある |
 | 手引き | 節「画面の一覧」「テスト用のアカウントの全体」「画面の標準の部品の作りと待ち方と癖」「テスト用の DB の操作」を持つ `手引き.md` |
 | ログインの状態を保存する setup | `tests/auth.setup.e2e.ts`。`test.setup` の中で `session.save` を呼ぶ |
-| DB のサービス | 設定の `services` に書かれ、`services/` の `defineService` が yield する値に、DB の操作 `insertRows`、`selectRows`、`deleteRows`、`countWhere` を持つサービス |
+| DB のサービス | 設定の `services` に書かれ、`services/` の `defineService` が yield する値に、DB の操作 `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を持つサービス |
 | DB の操作を書いた区間 | 手引きの節「テスト用の DB の操作」の表が決める操作。準備の一式の `prep/data.ts` の印の間に、スクリプト `write-db-crud.mjs` が書いた区間 |
 
 - 準備の一式が DB の操作を持たないときの中止の表示は、「ユーザーが次にすること」を「setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する」とする。
@@ -23,7 +23,7 @@
 ## 準備の一式を書き換えない
 
 - 実行者とスクリプトは、準備の一式のファイルを 1 つも書き換えない。
-- 点検のテストと点検用の設定は、準備の一式のフォルダの `.e2e/worst-case/` に置き、レポートを書き終えたあとに、スクリプト `make-db-tests.js --clean` が `.e2e/worst-case/` を消す。
+- 点検のテストと点検用の設定は、準備の一式のフォルダの `.e2e/worst-case/` に置き、レポートを書き終えたあとに、スクリプト `make-db-tests.js --clean` が `.e2e/worst-case/` を消す。`--clean` は、自分が作ったフォルダだけを消す。`.e2e/` は、点検のテストを書いたときに作ったとき(`.e2e/worst-case/` の中の印のファイル `.made-e2e-dir` がある)で、空になったときだけ消し、前からあった `.e2e/` は残す。`make-db-tests.js` は、終了コード 2 か 3 で止まるときに、`.e2e/worst-case/` を自分で消してから終わる。
 - 準備の一式が置く行の数(ふだんの 1 行を除く)は、点検のテストが入れる行と同じ目印で消す。目印の頭 `WC` は、この文書が決め、実行者は変えない。目印の 6 桁の 16 進は、`values.json` の中身から決める。
 
 ## 記入 kit.json と kit-db.json の書き方
@@ -36,7 +36,7 @@
 |---|---|---|
 | `screenPath` | `{ "value": "<画面のパス>", "evidence": … }`。パスは `/` で始まる | 手引きの表「画面の一覧」の列「実際に開く URL」 |
 | `authState` | `{ "value": "<ログインの状態の名前>", "evidence": … }` | 手引きの表「テスト用のアカウントの全体」の列「e2e の名前」 |
-| `filter` | `{ "inputSelector": "<入れる欄のセレクタ>", "submit": "enter" か "click", "buttonSelector": "<押すボタンのセレクタ>" か "ない", "evidence": … }`。`submit` が `click` のときだけ `buttonSelector` がセレクタ | 手引きの節「画面の標準の部品の作りと待ち方と癖」の行「一覧を絞り込む操作」と、画面のコード |
+| `filter` | `{ "inputSelector": "<入れる欄のセレクタ>", "submit": "enter" か "click", "buttonSelector": "<押すボタンのセレクタ>" か "ない", "evidence": … }`。`submit` が `click` のときだけ `buttonSelector` がセレクタ。手引きの行「一覧を絞り込む操作」が「なし」で、画面に絞り込む欄がないときは、`inputSelector`、`submit`、`buttonSelector` の 3 つとも `"ない"` と書き、根拠 `evidence` を手引きのその行にする。このときは、目印の行だけに絞り込まずに測る | 手引きの節「画面の標準の部品の作りと待ち方と癖」の行「一覧を絞り込む操作」と、画面のコード |
 | `readyCheck` | `{ "waitFor": "visible" か "hidden", "selector": "<部品のセレクタ>", "evidence": … }`。`visible` は、行の表示のあとに出る部品が出るまで、`hidden` は、読み込み中の部品が消えるまで待つ | 手引きの同じ節の行「表示し終わったことの見分け方」 |
 
 `<一時フォルダ>/kit-db.json`(形は `references/schemas/kit-db.schema.json`。`scripts/facts.js` が確かめる)は、DB の事実を持つ。
@@ -44,7 +44,7 @@
 | 項目 | 値 | 取る場所 |
 |---|---|---|
 | `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
-| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "markColumn": { "column": "<目印を入れる列>", "evidence": … }, "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。`markColumn` は、`filter` の絞り込みが検索の対象にする文字の列 | 手引きの節「データの作り方」と、DB の定義のコード |
+| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。目印を入れる列は、書かない。スクリプトが、準備の一式の `listColumns` が返す子の表の列の一覧から、次の決まりで選ぶ。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を候補とし、表の定義の順に並べる。候補のうち、点検用の値 `values.json` の項目に使われていない最初の列を、目印の列とする(画面の項目の値を目印で潰さないため)。すべて使われているときは、候補の最初の列とする。候補がないときは、一意の列のうち文字の型の列を候補とする。それもないときは、テストが止まる | 手引きの節「データの作り方」と、DB の定義のコード |
 | `parent` | 親の表がないときは `"ない"`。あるときは `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }` | DB の定義のコード |
 
 - 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "手引き.md", "line": 61, "quote": "| 取引先の一覧 | `/clients` |" } }`
@@ -105,7 +105,9 @@ import '../../tests/auth.setup.e2e.ts';
 
 ## 共通の部品の雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/worst-case-lib.ts` に書く。3 つのテストが読み込む。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/worst-case-lib.ts` に書く。3 つのテストが読み込む。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
+
+絞り込みの欄がない画面(`KIT.filter` が `null`)では、`narrow` は何も操作せずに `false` を返し、画面を絞り込まずに測る。
 
 行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、手引きの「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
 
@@ -116,7 +118,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const KIT = ⟦KIT⟧;
-// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter、ready、child、parent。
+// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
 export const FACTS_FILE = ⟦FACTS_FILE⟧;
@@ -132,7 +134,7 @@ export const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms
 // DB のサービスを返す。4 つの操作のどれかがないときは、準備の一式に操作を用意させるために止まる。
 export function dbOf(services: any): any {
   const svc = services?.[KIT.service];
-  for (const n of ['insertRows', 'selectRows', 'deleteRows', 'countWhere']) {
+  for (const n of ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns']) {
     if (typeof svc?.[n] !== 'function') throw new Error('サービス ' + KIT.service + ' が ' + n + ' を持たない。setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する');
   }
   return svc;
@@ -141,9 +143,37 @@ export function dbOf(services: any): any {
 // 目印は、頭 WC と、values.json の中身から決めた 6 桁の 16 進(同じ入力から同じ目印にし、画面写真に写る目印を、流すたびに同じにする)。
 export const newMark = () => 'WC' + createHash('sha256').update(readFileSync(join(OUT, 'values.json'))).digest('hex').slice(0, 6);
 
-// 点検の前に、頭が WC の行が 1 行でもあれば止まる。
+// 目印の列の候補。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列を、表の定義の順に並べる。1 つもないときは、一意の列のうち文字の型の列を、表の定義の順に並べる。どちらもないときは止まる。
+const TEXT_TYPE = /char|text|clob|string/i;
+async function markCandidates(svc: any): Promise<string[]> {
+  const cols: { name: string; type: string; primaryKey?: boolean }[] = (await svc.listColumns())[KIT.child.table] ?? [];
+  const unique = new Set<string>(KIT.child.unique.map((u: { column: string }) => u.column));
+  const skip = new Set<string>([KIT.child.primaryKey, ...unique, ...(KIT.parent ? [KIT.parent.joinColumn] : [])]);
+  const text = cols.filter((c) => TEXT_TYPE.test(c.type));
+  const plain = text.filter((c) => !c.primaryKey && !skip.has(c.name)).map((c) => c.name);
+  const out = plain.length > 0 ? plain : text.filter((c) => unique.has(c.name) && c.name !== KIT.child.primaryKey).map((c) => c.name);
+  if (out.length === 0) throw new Error('子の表 ' + KIT.child.table + ' に、目印を入れられる文字の列がない(主キー、一意の列、親に結ぶ列を除く)');
+  return out;
+}
+
+// 目印の列は、候補のうち、点検用の値(values.json)の項目に使われていない最初の列とし、すべて使われているときは、候補の最初の列とする。画面の項目の値を、目印で潰さないため。AI は選ばない。
+let markColumnCache: string | null = null;
+export async function markColumnOf(svc: any): Promise<string> {
+  if (markColumnCache) return markColumnCache;
+  const cand = await markCandidates(svc);
+  let used = new Set<string>();
+  try {
+    const v = read('values.json');
+    used = new Set<string>((Object.values(v.sets ?? {}) as Row[][]).flat().flatMap((r) => Object.keys(r)));
+  } catch (e) { /* values.json がないときは、候補の最初の列にする */ }
+  markColumnCache = cand.find((c) => !used.has(c)) ?? cand[0];
+  return markColumnCache;
+}
+
+// 点検の前に、頭が WC の行が 1 行でもあれば止まる。目印の列は、values.json がまだないので、候補のすべての列で数える。
 export async function leftover(svc: any): Promise<void> {
-  const n: number = await svc.countWhere(KIT.child.table, { [KIT.child.markColumn]: { prefix: 'WC' } });
+  let n = 0;
+  for (const c of await markCandidates(svc)) n += await svc.countWhere(KIT.child.table, { [c]: { prefix: 'WC' } });
   if (n > 0) throw new Error('頭が WC の行が ' + n + ' 行残っている。消してから流し直す');
 }
 
@@ -169,7 +199,7 @@ export async function normalRow(svc: any): Promise<Normal> {
 }
 
 // 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。
-function build(normal: Normal, values: Row[], mark: string): { child: Row; parent: Row | null }[] {
+function build(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
   const ck = Object.keys(normal.child);
   const pk = normal.parent ? Object.keys(normal.parent) : [];
   return values.map((v, i) => {
@@ -179,7 +209,7 @@ function build(normal: Normal, values: Row[], mark: string): { child: Row; paren
       if (c === KIT.child.primaryKey || (KIT.parent && c === KIT.parent.joinColumn)) continue;
       child[c] = Object.hasOwn(v, c) ? v[c] : normal.child[c];
     }
-    child[KIT.child.markColumn] = mark;
+    child[markCol] = mark;
     for (const u of KIT.child.unique) child[u.column] = mark + '-' + String(i + 1).padStart(u.digits, '0');
     let parent: Row | null = null;
     if (normal.parent && KIT.parent) {
@@ -195,7 +225,7 @@ function build(normal: Normal, values: Row[], mark: string): { child: Row; paren
 
 // 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。DB が受け付けなかった行は、行の番号と DB の理由を返す。
 export async function insertState(svc: any, normal: Normal, values: Row[], mark: string, parentIds: unknown[]): Promise<{ index: number; reason: string }[]> {
-  const built = build(normal, JSON.parse(JSON.stringify(values)), mark);
+  const built = build(normal, JSON.parse(JSON.stringify(values)), mark, await markColumnOf(svc));
   const rejected: { index: number; reason: string }[] = [];
   let live = built.map((_, i) => i);
   if (KIT.parent) {
@@ -216,7 +246,7 @@ export async function insertState(svc: any, normal: Normal, values: Row[], mark:
 
 // 目印を持つ行を、子から親の順に消す。
 export async function removeMarked(svc: any, mark: string, parentIds: unknown[]): Promise<void> {
-  const d = await svc.deleteRows(KIT.child.table, [{ [KIT.child.markColumn]: { prefix: mark } }]);
+  const d = await svc.deleteRows(KIT.child.table, [{ [await markColumnOf(svc)]: { prefix: mark } }]);
   if (d.failed.length) throw new Error('行を消せない: ' + d.failed[0].reason);
   if (KIT.parent && parentIds.length) {
     const p = await svc.deleteRows(KIT.parent.table, parentIds.map((id) => ({ [KIT.parent.primaryKey]: id })));
@@ -225,8 +255,10 @@ export async function removeMarked(svc: any, mark: string, parentIds: unknown[])
   parentIds.length = 0;
 }
 
-// 画面を、目印の行だけに絞り込む。入れる欄に目印を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。
+// 画面を、目印の行だけに絞り込む。入れる欄に目印を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。絞り込みの欄がない画面(KIT.filter が null)は、何も操作せずに false を返す。
 export async function narrow(browser: any, mark: string): Promise<boolean> {
+  const F: any = KIT.filter;
+  if (!F) return false;
   return browser.evaluate((a: { field: string; submit: string; button: string | null; mark: string }) => {
     const f = document.querySelector(a.field) as any;
     if (!f) return false;
@@ -243,7 +275,7 @@ export async function narrow(browser: any, mark: string): Promise<boolean> {
     if (f.form && typeof f.form.requestSubmit === 'function') { f.form.requestSubmit(); return true; }
     for (const t of ['keydown', 'keypress', 'keyup']) f.dispatchEvent(new KeyboardEvent(t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
     return true;
-  }, { field: KIT.filter.field, submit: KIT.filter.submit, button: KIT.filter.button, mark });
+  }, { field: F.field, submit: F.submit, button: F.button, mark });
 }
 
 // 手引きの「表示し終わったことの見分け方」の部品を待つ。visible は出るまで、hidden は消えるまで、15 秒まで見る。行が 0 の状態では、visible の部品(行の表示のあとに出る部品)を待たない。
@@ -309,6 +341,8 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
 
 ## 測るテストの雛形
 
+絞り込みの欄がない画面で、子の表か親の表にほかの行があるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」とする。テストは、この 2 つの状態で行を入れず、画面を開かず、測った結果 `runs` に入れない。`rejected` に、この 2 つの状態の値を、理由「この画面には絞り込む欄がなく、テスト用の DB の表にほかの行があるため、この状態を作れない」で置く。レポートは、`rejected` を今までと同じ扱いで、該当の観点を「対象外」にし、理由を載せる。ほかの 4 つの状態は、絞り込まずに測る。
+
 スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/measure.e2e.ts` に書く。テストは、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、5 つの条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。流す前に、頭が `WC` の行があれば、テストは行を入れずに止まる。
 
 ```ts
@@ -339,7 +373,10 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
   });
   // E2E の道具の引数に undefined を入れない。
   const page = { evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)) };
+  // 絞り込みの欄がない画面は、目印の行だけを画面に出せない。表にほかの行があるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」として rejected に置く。
+  const unmakeable = !KIT.filter && Object.values(before).some((n) => n > 0) ? ['empty', 'one'] : [];
   const visit = async (cond: string, state: string, fn: any) => {
+    if (unmakeable.includes(state)) return null;
     if (state !== current) {
       await removeMarked(svc, mark, parentIds);
       for (const x of await insertState(svc, NORMAL, VALUES.sets[state], mark, parentIds)) rejected.push(...M.rejectedFor(VALUES, state, x.index, x.reason));
@@ -353,8 +390,9 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
     return fn(page, await browser.evaluate(() => (window as any).__worstCaseErrors || []));
   };
   try {
-    const runs = await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: M.rowStrings(VALUES), rejected });
-    if (!narrowed && Object.values(before).some((n) => n > 0)) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, 'テスト用の DB の表にほかの行があり、目印の行だけに絞り込めない'));
+    const runs = (await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: M.rowStrings(VALUES), rejected })).filter((r: unknown) => r !== null);
+    for (const st of unmakeable) rejected.push(...M.rejectedFor(VALUES, st, 0, 'この画面には絞り込む欄がなく、テスト用の DB の表にほかの行があるため、この状態を作れない'));
+    if (KIT.filter && !narrowed && Object.values(before).some((n) => n > 0)) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, 'テスト用の DB の表にほかの行があり、目印の行だけに絞り込めない'));
     writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
   } finally {
     await removeMarked(svc, mark, parentIds);

@@ -185,6 +185,28 @@ t('--json の fetch(ES モジュール): 先頭に worst-case-switch.js の impo
   assert.deepStrictEqual(out.slice(1, 3), c.read('app.mjs').split('\n').slice(0, 2));
   assert.strictEqual(out[4], 'show(await res.json());');
 });
+t('--json の fetch(HTML の素の <script> の中): 全文を JavaScript として読まず、fetch の式を書き換え、その <script> の直前に script を 1 行足す', async () => {
+  const c = setup('html-fetch', { dataFile: 'members.json', hasProject: true, componentName: '会員の一覧', targetPath: '会員の一覧.html', dest: '.' }, [it('name', '氏名', '名前')], { name: '架空 太郎' });
+  const html = c.read('会員の一覧.html');
+  writeSwitch(c, [{ file: c.abs('会員の一覧.html'), line: lineOf(html, "fetch('members.json')"), quote: "fetch('members.json')" }]);
+  const r = await runSwitch(c);
+  assert.strictEqual(r.code, 0, r.out.join('\n'));
+  const out = wr(c, '2-会員の一覧.html');
+  assert.ok(out.includes("    fetch('members.json').then(function (r) { worstCasePick(r, null, " + HOST + ");"));
+  assert.ok(out.includes('  <script src="worst-case-switch.js"></script>\n  <script>\n    fetch('));
+  assert.strictEqual(out.split('\n').length, html.split('\n').length + 1);
+});
+t('--json の fetch(HTML の <script type="module"> の中): <script> の中身の先頭に import を 1 行足し、enabled はバンドラーの式', async () => {
+  const c = setup('html-fetch-module', { dataFile: 'members.json', hasProject: true, componentName: '会員の一覧', targetPath: '会員の一覧.html', dest: '.' }, [it('name', '氏名', '名前')], { name: '架空 太郎' });
+  const html = c.read('会員の一覧.html');
+  writeSwitch(c, [{ file: c.abs('会員の一覧.html'), line: lineOf(html, "fetch('members.json')"), quote: "fetch('members.json')" }]);
+  const r = await runSwitch(c);
+  assert.strictEqual(r.code, 0, r.out.join('\n'));
+  const out = wr(c, '2-会員の一覧.html');
+  assert.ok(out.includes('<script type="module">\n    import "./worst-case-switch.js";\n    const res = await fetch('));
+  assert.ok(!out.includes('<script src="worst-case-switch.js">'));
+  assert.strictEqual(out.split('\n').length, html.split('\n').length + 1);
+});
 
 // ---- プロジェクトがない ----
 t('プロジェクトがない(window の定義): 定義の <script> の </script> の直後に 3 行を足し、新しいファイル <部品の名前>.worst-case.html に書き、enabled は true', async () => {
@@ -269,6 +291,14 @@ t('外れ: 引用がその行にない記入は、外れて終了コード 1 に
   const r1 = await runCli(c), r2 = await runCli(c), r3 = await runCli(c);
   assert.deepStrictEqual([r1.status, r2.status, r3.status], [1, 1, 3]);
   assert.match(r1.stdout, /外れ: edits\[0\]: .*の 1 行目に引用「<script src="data\/members\.js">」がない/);
+  assert.match(r3.stdout, /止まる: switch を 2 回直しても外れた/);
+});
+t('外れ: 組み立てで外れる記入(行はあるが <script src> でない)も、同じ記入で 3 回流すと 3 回目が終了コード 3 になる', async () => {
+  const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
+  const html = c.read('index.html');
+  writeSwitch(c, [{ file: c.abs('index.html'), line: lineOf(html, 'app.js'), quote: '<script src="app.js">' }]);
+  const r1 = await runCli(c), r2 = await runCli(c), r3 = await runCli(c);
+  assert.deepStrictEqual([r1.status, r2.status, r3.status], [1, 1, 3]);
   assert.match(r3.stdout, /止まる: switch を 2 回直しても外れた/);
 });
 t('外れ: 4 文字に満たない引用と、ファイルがない根拠は外れる', async () => {

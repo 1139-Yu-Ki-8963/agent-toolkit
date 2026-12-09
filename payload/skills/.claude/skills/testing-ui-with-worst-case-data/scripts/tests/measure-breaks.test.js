@@ -215,6 +215,19 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       assert.deepStrictEqual(v.result, { kind: '対象外', n: 2 }); assert.deepStrictEqual(v.rejected, [{ item: 'price', label: '99999999999', reason: 'DB に入らない値(bigint の範囲の外)' }, { item: 'price', label: '-42500', reason: 'DB に入らない値(bigint の範囲の外)' }]);
       assert.deepStrictEqual(M.rejectedFor(doc, 'stop', 0, 'NOT NULL'), [{ viewpoint: '処理が止まる値', item: 'note', reason: 'NOT NULL', state: 'stop', row: 0 }]);
     });
+    await t('絞り込みの欄がない画面で測らなかった 0 件と 1 件は、測った結果になくても止まらず、その観点を「作れない」理由つきの対象外にする', () => {
+      const reason = 'この画面には絞り込む欄がなく、テスト用の DB の表にほかの行があるため、この状態を作れない';
+      const f = facts([]);
+      f.runs = f.runs.filter(r => !['empty', 'one'].includes(r.state));
+      f.rejected = ['empty', 'one'].flatMap(st => M.rejectedFor(doc, st, 0, reason));
+      const d = M.decide(f, doc, cfg);
+      for (const id of ['0 件', '1 件']) {
+        const v = d.viewpoints.find(x => x.id === id);
+        assert.strictEqual(v.result.kind, '対象外', id);
+        assert.ok(v.answer.includes(reason) && v.rejected.every(r => r.reason === 'DB に入らない値(' + reason + ')') && v.rejected.length > 0, id);
+      }
+      assert.ok(d.viewpoints.filter(x => !['0 件', '1 件'].includes(x.id)).every(x => x.result.kind !== '対象外' || x.rejected.length === 0));
+    });
     await t('行を入れる前とあとで、表ごとの件数の違いを挙げる', () => { assert.deepStrictEqual(M.countDiff({ a: 3, b: 1 }, { a: 3, b: 1 }), []); assert.deepStrictEqual(M.countDiff({ a: 3 }, { a: 4 }), ['a 3 件から 4 件']); });
     await t('0 件の状態で、文字を出していた要素がなくなり、代わりの文字も出ないときだけ、何も出ないにする', () => {
       const s = { texts: ['body > h1', 'body > ul > li'], all: { 'body > h1': [0], 'body > ul': [1], 'body > ul > li': [1, 0] } };

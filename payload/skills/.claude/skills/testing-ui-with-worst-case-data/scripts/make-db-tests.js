@@ -8,7 +8,8 @@
 // 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(流す 3 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
-//       --clean は、<準備の一式>/.e2e/worst-case/ を消す(.e2e/ が空になったときは .e2e/ も消す)。
+//       --clean は、<準備の一式>/.e2e/worst-case/ を消す。.e2e/ は、この実行が作ったとき(worst-case/ の中の印 .made-e2e-dir がある)で、空になったときだけ消し、前からあった .e2e/ は残す。
+//       終了コード 2 と 3 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を流すか決めない。
 // 終了コード: 0 は正常、1 は記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ)、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
 //       3 は「決まらない: <場所>」か、2 回直しても外れた(止まる: kit を 2 回直しても外れた)。
 'use strict';
@@ -32,7 +33,9 @@ const FILES = [
   ['測るテストの雛形', 'measure.e2e.ts'],
   ['赤い枠を撮るテストの雛形', 'photos.e2e.ts'],
 ];
-const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere'];
+const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
+// 点検用の行を見分ける目印を入れた .e2e/ を、この実行が作ったときに、worst-case/ の中に置く印のファイル。--clean は、この印があるときだけ、空になった .e2e/ を消す。
+const MADE_MARK = '.made-e2e-dir';
 
 class Stop extends Error {}
 const stop = (reason, next, made) => new Stop('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n中止までの成果物: ' + (made || 'なし'));
@@ -94,10 +97,11 @@ function buildKit(kit, db) {
     screen: kit.screenPath.value,
     session: kit.authState.value,
     service: db.service.name,
-    filter: { field: kit.filter.inputSelector, submit: kit.filter.submit, button: kit.filter.submit === 'click' ? kit.filter.buttonSelector : null },
+    // 絞り込みの欄がない画面は null。目印の行だけに絞り込まずに測る。
+    filter: kit.filter.inputSelector === 'ない' ? null : { field: kit.filter.inputSelector, submit: kit.filter.submit, button: kit.filter.submit === 'click' ? kit.filter.buttonSelector : null },
     ready: { kind: kit.readyCheck.waitFor, selector: kit.readyCheck.selector },
     child: {
-      table: db.child.table, primaryKey: db.child.primaryKey, markColumn: db.child.markColumn.column,
+      table: db.child.table, primaryKey: db.child.primaryKey,
       unique: db.child.unique.map(u => ({ column: u.column, digits: digitsOf(u) })),
     },
     parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn },
@@ -160,7 +164,9 @@ function generate(tmp, kitDir, planOnly) {
   const dir = path.join(kitDir, WORST_DIR);
   if (planOnly || fs.existsSync(path.join(tmp, 'values.json'))) writePlan(tmp, kitDir, KIT);
   if (planOnly) { result.planOnly = true; result.kit = KIT; return result; }
+  const madeE2e = !fs.existsSync(path.dirname(dir));
   fs.mkdirSync(dir, { recursive: true });
+  if (madeE2e) fs.writeFileSync(path.join(dir, MADE_MARK), '点検のテストが .e2e/ を作った印。--clean は、この印があるときだけ、空になった .e2e/ を消す\n');
   const vars = { KIT: JSON.stringify(KIT, null, 2), FACTS_FILE: JSON.stringify(FACTS_FILE), PHOTOS_FILE: JSON.stringify(PHOTOS_FILE) };
   const written = [];
   for (const [head, name] of FILES) {
@@ -176,12 +182,13 @@ function generate(tmp, kitDir, planOnly) {
   return result;
 }
 
-// .e2e/worst-case/ を消す。.e2e/ が空になったときは .e2e/ も消す。
+// .e2e/worst-case/ を消す。.e2e/ は、この実行が作った(worst-case/ の中に印がある)ときで、空になったときだけ消す。前からあった .e2e/ は残す。
 function clean(kitDir) {
   const dir = path.join(kitDir, WORST_DIR);
+  const made = fs.existsSync(path.join(dir, MADE_MARK));
   fs.rmSync(dir, { recursive: true, force: true });
   const up = path.dirname(dir);
-  try { if (fs.existsSync(up) && fs.readdirSync(up).length === 0) fs.rmdirSync(up); } catch (e) { /* 空でないときは残す */ }
+  try { if (made && fs.existsSync(up) && fs.readdirSync(up).length === 0) fs.rmdirSync(up); } catch (e) { /* 空でないときは残す */ }
 }
 
 function main(argv) {
@@ -200,11 +207,12 @@ function main(argv) {
   try {
     const tmpDir = path.resolve(opt['--tmp']);
     const r = generate(tmpDir, kitDir, opt.planOnly);
-    if (r.code) { process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
+    if (r.code) { if (r.code === 3) clean(kitDir); process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
     if (r.planOnly) { process.stdout.write('書いた: ' + posix(path.join(tmpDir, 'db-plan.json')) + '\n'); return 0; }
     process.stdout.write('書いた: ' + posix(path.join(kitDir, WORST_DIR)) + '(' + r.files.map(f => path.basename(f)).join('、') + ')\n');
     return 0;
   } catch (e) {
+    clean(kitDir);
     if (e instanceof Stop) { process.stdout.write(e.message + '\n'); return 2; }
     process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n');
     return 2;

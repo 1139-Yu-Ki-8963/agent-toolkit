@@ -182,15 +182,15 @@ async function lexModule(text) {
 }
 async function hasModuleSyntax(text) { return (await lexModule(text)).hasModule; }
 
-// parse5 で HTML の <script> を読む。戻り値: [{ src, startLine, endLine, startOffset, contentStart, contentEnd }](行は 1 から、位置は文字の位置)。
+// parse5 で HTML の <script> を読む。戻り値: [{ src, type, startLine, endLine, startOffset, contentStart, contentEnd }](type は小文字にした type 属性の値で、なければ空文字。行は 1 から、位置は文字の位置)。
 async function scriptsOf(html) {
   const p5 = await parse5();
   const doc = p5.parse(html, { sourceCodeLocationInfo: true });
   const out = [];
   const walk = n => {
     if (n.tagName === 'script' && n.sourceCodeLocation) {
-      const l = n.sourceCodeLocation, a = (n.attrs || []).find(x => x.name === 'src');
-      out.push({ src: a ? a.value : null, startLine: l.startLine, endLine: l.endLine, startOffset: l.startOffset, contentStart: l.startTag.endOffset, contentEnd: l.endTag ? l.endTag.startOffset : l.endOffset });
+      const l = n.sourceCodeLocation, a = (n.attrs || []).find(x => x.name === 'src'), ty = (n.attrs || []).find(x => x.name === 'type');
+      out.push({ src: a ? a.value : null, type: ty ? ty.value.trim().toLowerCase() : '', startLine: l.startLine, endLine: l.endLine, startOffset: l.startOffset, contentStart: l.startTag.endOffset, contentEnd: l.endTag ? l.endTag.startOffset : l.endOffset });
     }
     for (const c of n.childNodes || []) walk(c);
     if (n.content) walk(n.content);
@@ -284,17 +284,31 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
   if (close < 0) return { error: 'fetch の括弧が閉じない' };
   const U = text.slice(open + 1, close).trim();
   if (depthAt(U, 0, U.length) !== 0 || hasTopLevelComma(U)) return { error: 'fetch の引数が、URL の式 1 つでない' };
+  const abs = path.resolve(ctx.cwd, ev.file);
+  // HTML の中の fetch は、全文を JavaScript として読まず、parse5 で fetch を持つ <script> を探し、その type が module かどうかで書き方を決める。
+  let host = null;
+  if (isHtml(abs)) {
+    host = (await scriptsOf(text)).find(s => s.contentStart <= idx && idx < s.contentEnd);
+    if (!host) return { error: 'fetch が <script> の中にない(parse5)' };
+    if (host.type === 'module') isModule = true;
+    else if (host.type === '' || /^(text|application)\/(x-)?(java|ecma)script$/.test(host.type)) isModule = false;
+    else return { error: 'fetch を持つ <script> の type「' + host.type + '」が、module でも JavaScript でもない' };
+  }
   const E = ctx.enabled(isModule ? 'bundler' : 'plain');
   const expr = 'fetch(' + U + ').then(function (r) { worstCasePick(r, null, ' + E + '); if (window.worstCaseState === null || window.worstCaseState === "sample" || !(' + E + ')) { return r; } return fetch(worstCaseUrl(' + U + ')).then(function (w) { return w.json(); }).then(function (sets) { return new Response(JSON.stringify(sets[window.worstCaseState])); }); })';
   const edits = [{ start: idx, end: close + 1, text: expr }];
-  const abs = path.resolve(ctx.cwd, ev.file);
   const extra = [];
-  if (isModule) {
+  if (isModule && host) {
+    // type="module" の <script> の中身の先頭に、import を 1 行足す。
+    const q = '"';
+    const nl = text[host.contentStart] === '\n';
+    const at = host.contentStart + (nl ? 1 : 0);
+    const indent = nl ? /^[ \t]*/.exec(text.slice(at))[0] : '';
+    extra.push({ file: abs, edit: { start: at, end: at, text: indent + 'import ' + q + relImport(abs, ctx.switchPath) + q + ';\n' } });
+  } else if (isModule) {
     const q = '"';
     extra.push({ file: abs, edit: { start: 0, end: 0, text: 'import ' + q + relImport(abs, ctx.switchPath) + q + ';\n' } });
-  } else if (/\.html?$/i.test(abs)) {
-    const host = (await scriptsOf(text)).find(s => s.contentStart <= idx && idx < s.contentEnd);
-    if (!host) return { error: 'fetch が <script> の中にない(parse5)' };
+  } else if (host) {
     const at = starts[host.startLine - 1];
     edits.push({ start: at, end: at, text: /^[ \t]*/.exec(text.slice(at))[0] + '<script src="' + rel(abs, ctx.switchPath) + '"></script>\n' });
   } else {
@@ -310,6 +324,7 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
   }
   return { edits, extra, change: '行 ' + ev.line + ' の fetch の式 1 つを、点検用のデータを読む式に替える' + (isModule ? '。先頭に worst-case-switch.js の import を 1 行足す' : '。読み込む <script src> の直前に worst-case-switch.js の script を 1 行足す') };
 }
+function isHtml(abs) { return /\.html?$/i.test(abs); }
 function hasTopLevelComma(s) {
   let depth = 0;
   for (let i = 0; i < s.length;) {
@@ -395,8 +410,8 @@ async function run(opts) {
   }
   const form = dataForm(hasProject, dataFileAbs || '', dataHasModule);
   const result = checkFacts('switch', sw, { baseDir: cwd });
-  const fin = finish('switch', result, tmp);
-  if (fin.code !== 0) return { code: fin.code, out: fin.lines };
+  // 外れの回数を数える finish は、確かめがすべて終わってから 1 回だけ呼ぶ。記入が形か根拠で外れたときは、組み立てに進めないので、ここで 1 回呼んで返す。
+  if (!result.ok) { const early = finish('switch', result, tmp); return { code: early.code, out: early.lines }; }
   if (form !== '--window' && sw.edits.length > 1) throw placeStop(targetPathDisp, 'ふだんのデータを読み込む文が ' + sw.edits.length + ' か所ある(' + [...new Set(sw.edits.map(e => e.file))].join('、') + ')');
 
   const component = target.componentName;
@@ -447,8 +462,9 @@ async function run(opts) {
     else {
       let r;
       if (isFetch) {
-        let isModule;
-        try { isModule = await hasModuleSyntax(f.orig); } catch (e) { isModule = e; }
+        let isModule = null;
+        // HTML は全文を JavaScript として読まない(buildFetch が parse5 で <script> の type を見る)。
+        if (!isHtml(abs)) { try { isModule = await hasModuleSyntax(f.orig); } catch (e) { isModule = e; } }
         r = isModule instanceof Error ? { error: 'fetch を持つファイルを' + isModule.message } : await buildFetch(ev, f.orig, ctx, isModule, entries);
       }
       else r = await buildImport(ev, f.orig, ctx, form);
@@ -460,7 +476,9 @@ async function run(opts) {
       }
     }
   }
-  if (mism.length) { const n = finish('switch', { violations: mism, undecided: [] }, tmp); return { code: n.code, out: n.lines }; }
+  // 組み立ての確かめ(引用の行が決まった形の行か)が終わった。外れがあればその外れで、なければ合格として、finish を 1 回だけ呼ぶ。
+  const fin = finish('switch', mism.length ? { violations: mism, undecided: [] } : result, tmp);
+  if (fin.code !== 0) return { code: fin.code, out: fin.lines };
 
   // 点検用のデータのファイル(make-values.js --data)
   const writeDir = path.join(tmp, 'write');

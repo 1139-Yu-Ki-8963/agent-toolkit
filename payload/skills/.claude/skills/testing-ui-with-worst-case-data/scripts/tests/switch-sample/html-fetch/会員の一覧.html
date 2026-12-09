@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>架空の会員の一覧</title></head>
+<body>
+  <ul id="list"></ul>
+  <script>
+    fetch('members.json')
+      .then(function (r) { return r.json(); })
+      .then(function (rows) { document.getElementById('list').textContent = rows.length; });
+  </script>
+</body>
+</html>

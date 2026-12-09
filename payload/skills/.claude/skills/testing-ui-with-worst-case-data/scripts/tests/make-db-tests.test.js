@@ -13,6 +13,7 @@ const M = require('../make-db-tests.js');
 const checkKitDb = (d, base) => require('../facts.js').checkFacts('kit-db', d, { baseDir: base });
 
 const SCRIPT = path.join(__dirname, '..', 'make-db-tests.js');
+const M_FILE = SCRIPT;
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'make-db-tests-test-'));
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + String(e.message).split('\n')[0] + ')\n'); } }
@@ -47,7 +48,7 @@ const goodKit = () => ({
 });
 const goodDb = () => ({
   service: { name: 'db', evidence: ev('e2e.config.ts', 5, 'services: { db }') },
-  child: { table: 'clients', primaryKey: 'id', markColumn: { column: 'memo', evidence: ev('client.html', 3, 'memo') }, unique: [], evidence: ev('client.html', 3, 'CREATE TABLE clients') },
+  child: { table: 'clients', primaryKey: 'id', unique: [], evidence: ev('client.html', 3, 'CREATE TABLE clients') },
   parent: 'ない',
 });
 function setTmp(name, kit, db, opt) {
@@ -102,9 +103,9 @@ try {
     for (const x of [a, b, c]) { const r = checkKitDb(x, kit); assert.ok(!r.ok || r.violations.length, JSON.stringify(x)); assert.ok(r.violations.length > 0 && r.violations.every(v => v.path && v.reason)); }
   });
   t('引用がその行にない記入は、外れとして出す', () => {
-    const a = goodDb(); a.child.markColumn.evidence.quote = 'ほかの文字ではない';
+    const a = goodDb(); a.child.evidence.quote = 'ほかの文字ではない';
     const r = checkKitDb(a, kit);
-    assert.ok(r.violations.some(v => v.path === 'child.markColumn.evidence' && /引用「.*」がない/.test(v.reason)), JSON.stringify(r.violations));
+    assert.ok(r.violations.some(v => v.path === 'child.evidence' && /引用「.*」がない/.test(v.reason)), JSON.stringify(r.violations));
   });
   t('4 文字未満の引用と、ファイルにない行は、外れとして出す', () => {
     const a = goodDb(); a.service.evidence.quote = 'db';
@@ -149,19 +150,33 @@ try {
 
   // コマンド全体
   const before = hashes(kit);
+  t('目印の列は、記入に書かない(kit-db.json の child に markColumn を持たなくても合格し、書いた値は使われない)', () => {
+    assert.ok(!('markColumn' in goodDb().child));
+    assert.ok(!/markColumn: *\{|"markColumn"/.test(fs.readFileSync(M_FILE, 'utf8').replace(/\/\/.*$/gm, '')));
+  });
+  t('絞り込みの欄がない記入(3 つとも ない)は合格し、buildKit は filter を null にする。一部だけ ない、は外れ', () => {
+    const k = goodKit(); k.filter = { inputSelector: 'ない', submit: 'ない', buttonSelector: 'ない', evidence: ev('手引き.md', 2, '`/clients`') };
+    const F = require('../facts.js');
+    assert.deepStrictEqual(F.checkFacts('kit', k, { baseDir: kit }).violations, []);
+    assert.strictEqual(M.buildKit(k, goodDb()).filter, null);
+    for (const bad of [{ inputSelector: 'ない', submit: 'enter', buttonSelector: 'ない' }, { inputSelector: '#q', submit: 'ない', buttonSelector: 'ない' }, { inputSelector: 'ない', submit: 'ない', buttonSelector: '#go' }]) {
+      const x = goodKit(); x.filter = Object.assign({ evidence: x.filter.evidence }, bad);
+      assert.ok(F.checkFacts('kit', x, { baseDir: kit }).violations.length > 0, JSON.stringify(bad));
+    }
+  });
   const T1 = setTmp('t1', goodKit(), goodDb());
   const r1 = run(['--tmp', T1, '--kit', kit]);
   t('合う記入で、6 つのファイルを .e2e/worst-case/ に書き、db-run.json に 3 つのコマンドを書く(終了コード 0)', () => {
     assert.strictEqual(r1.status, 0, r1.stdout + r1.stderr);
     const dir = path.join(kit, '.e2e', 'worst-case');
-    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['auth.setup.e2e.ts', 'e2e.config.ts', 'measure.e2e.ts', 'normal-row.e2e.ts', 'photos.e2e.ts', 'worst-case-lib.ts']);
+    assert.deepStrictEqual(fs.readdirSync(dir).filter(n => n !== '.made-e2e-dir').sort(), ['auth.setup.e2e.ts', 'e2e.config.ts', 'measure.e2e.ts', 'normal-row.e2e.ts', 'photos.e2e.ts', 'worst-case-lib.ts']);
     for (const n of fs.readdirSync(dir)) assert.ok(!/⟦/.test(fs.readFileSync(path.join(dir, n), 'utf8')), n);
     const j = JSON.parse(fs.readFileSync(path.join(T1, 'db-run.json'), 'utf8'));
     assert.ok(j.measure.includes('npm run e2e -- run --config .e2e/worst-case/e2e.config.ts measure.e2e.ts') && j.measure.includes('WORST_CASE_SKILL=') && j.measure.includes('WORST_CASE_OUT="' + path.resolve(T1) + '"'));
   });
   t('書いた共通の部品は、記入の値(画面のパス、ログインの状態、サービスの名前、表、絞り込み)を持つ', () => {
     const lib = fs.readFileSync(path.join(kit, '.e2e', 'worst-case', 'worst-case-lib.ts'), 'utf8');
-    for (const s of ['"screen": "/clients"', '"session": "admin"', '"service": "db"', '"table": "clients"', '"markColumn": "memo"', '"field": "#q"']) assert.ok(lib.includes(s), s);
+    for (const s of ['"screen": "/clients"', '"session": "admin"', '"service": "db"', '"table": "clients"', '"field": "#q"']) assert.ok(lib.includes(s), s);
   });
   t('準備の一式のファイル(.e2e/worst-case/ を除く)は、書く前と同じ', () => {
     const after = hashes(kit);
@@ -195,7 +210,7 @@ try {
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')));
     assert.ok(fs.existsSync(path.join(T, 'db-run.json')));
-    assert.strictEqual(fs.readdirSync(path.join(kit3, '.e2e', 'worst-case')).length, 6);
+    assert.strictEqual(fs.readdirSync(path.join(kit3, '.e2e', 'worst-case')).filter(n => n !== '.made-e2e-dir').length, 6);
     const p0 = run(['--plan-only', '--tmp', T, '--kit', kit3]);
     assert.strictEqual(p0.status, 2); assert.ok(p0.stderr.includes('values.json'), p0.stderr);
     assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')));
@@ -226,7 +241,7 @@ try {
     const p = JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8'));
     assert.strictEqual(p.rowCount, 1007);
     assert.strictEqual(run(['--tmp', T, '--kit', kit2]).status, 0);
-    assert.strictEqual(fs.readdirSync(path.join(kit2, '.e2e', 'worst-case')).length, 6);
+    assert.strictEqual(fs.readdirSync(path.join(kit2, '.e2e', 'worst-case')).filter(n => n !== '.made-e2e-dir').length, 6);
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8')), p);
   });
   t('--plan-only も、引用がその行にない記入は終了コード 1、準備の一式が足りないときは終了コード 2 で止まり、どちらも準備の一式に何も書かない。--clean との組み合わせは使い方の誤り(終了コード 2)', () => {
@@ -303,6 +318,7 @@ const svc = {
   selectRows: async (t, where) => tables[t].filter((r) => !where || Object.entries(where).every(([k, v]) => r[k] === v)),
   deleteRows: async (t, wheres) => { const deleted = []; for (const w of wheres) { const before = tables[t].length; tables[t] = tables[t].filter((r) => !Object.entries(w).every(([k, v]) => (v && typeof v === 'object' ? String(r[k]).startsWith(v.prefix) : r[k] === v))); deleted.push(before - tables[t].length); } return { deleted, failed: [] }; },
   countWhere: async (t, where) => (await svc.selectRows(t, where)).length,
+  listColumns: async () => ({ clients: [{ name: 'id', type: 'INTEGER', primaryKey: true }, { name: 'memo', type: 'TEXT' }, { name: 'name', type: 'varchar(20)' }, { name: 'code', type: 'TEXT' }, { name: 'group_id', type: 'INTEGER' }], groups: [] }),
 };
 const out = {};
 tables.groups.push({ gid: 100, gname: 'G' });
@@ -311,6 +327,7 @@ tables.clients.push({ id: 9, name: '次', code: 'B', memo: 'y', group_id: 100 })
 const normal = await lib.normalRow(svc);
 out.normal = normal;
 out.mark = lib.newMark();
+out.markColumn = await lib.markColumnOf(svc);
 const parentIds = [];
 out.rejected = await lib.insertState(svc, normal, [{ name: '長い名前', gname: 'ＡＢＣ' }, { name: 'BAD' }, { gname: 'BAD' }, { name: '四' }], out.mark, parentIds);
 out.clients = tables.clients.filter((r) => String(r.memo).startsWith(out.mark));
@@ -320,7 +337,7 @@ out.counts = await lib.counts(svc);
 await lib.removeMarked(svc, out.mark, parentIds);
 out.after = [tables.clients.length, tables.groups.length, parentIds.length];
 try { await lib.insertState(svc, normal, [{ nothing: 1 }], out.mark, []); } catch (e) { out.unknownKey = e.message; }
-try { await lib.leftover({ countWhere: async () => 2 }); } catch (e) { out.leftover = e.message; }
+try { await lib.leftover({ countWhere: async () => 2, listColumns: async () => ({ clients: [{ name: 'memo', type: 'TEXT' }] }) }); } catch (e) { out.leftover = e.message; }
 try { lib.dbOf({ db: { insertRows() {} } }); } catch (e) { out.ops = e.message; }
 console.log(JSON.stringify(out));
 `;
@@ -343,6 +360,7 @@ console.log(JSON.stringify(out));
       assert.strictEqual(P.groups.find(g => g.gname === 'ＡＢＣ').gname, 'ＡＢＣ');
       assert.ok(P.groups.filter(g => g.gid !== 100).some(g => g.gname === 'G'));
     });
+    t('目印の列は、主キー、一意の列、親に結ぶ列を除いた文字の型の列のうち、表の定義で最初の列', () => assert.strictEqual(P.markColumn, 'memo'));
     t('行を入れる表ごとの件数は、子の表と親の表の件数', () => assert.deepStrictEqual(P.counts, { clients: 4, groups: 4 }));
     t('消すときは、目印の子の行を消してから、入れた親の行だけを消す', () => assert.deepStrictEqual([P.after, P.parentIds.length], [[2, 1, 0], 3]));
     t('表にない項目、頭が WC の行の残り、DB の操作の抜けは、止まる', () => {
@@ -351,6 +369,71 @@ console.log(JSON.stringify(out));
       assert.ok(/countWhere\b|deleteRows|selectRows/.test(P.ops) && P.ops.includes('setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する'), P.ops);
     });
   }
+  // 目印の列を選ぶ決まり(values.json の項目に使われている列を避ける、候補がないと止まる)
+  const probe2 = String.raw`
+const lib = await import(process.argv[2]);
+const cols = JSON.parse(process.argv[3]);
+const out = {};
+try { out.col = await lib.markColumnOf({ listColumns: async () => ({ clients: cols }) }); } catch (e) { out.err = e.message; }
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe2.mjs'), probe2);
+  const pick = (values, cols) => {
+    w(path.join(tmp, 'lib2', 'values.json'), JSON.stringify(values));
+    const lib2 = path.join(tmp, 'lib2', 'worst-case-lib.ts'); fs.copyFileSync(libFile, lib2);
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe2.mjs'), lib2, JSON.stringify(cols)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: path.join(tmp, 'lib2') }) });
+    return JSON.parse(r.stdout);
+  };
+  const C = [{ name: 'id', type: 'integer', primaryKey: true }, { name: 'name', type: 'character varying' }, { name: 'code', type: 'text' }, { name: 'memo', type: 'text' }, { name: 'group_id', type: 'integer' }];
+  t('目印の列は、点検用の値の項目に使われている列を避け、すべて使われているときは最初の候補にする', () => {
+    assert.strictEqual(pick({ sets: { worst: [{ name: 'a' }] } }, C).col, 'memo');
+    assert.strictEqual(pick({ sets: { worst: [{ name: 'a', memo: 'b' }] } }, C).col, 'name');
+  });
+  t('文字の型の候補がないときは、一意の文字の列を使い、それもないときは止まる', () => {
+    const only = [{ name: 'id', type: 'integer', primaryKey: true }, { name: 'code', type: 'text' }, { name: 'n', type: 'integer' }, { name: 'group_id', type: 'integer' }];
+    assert.strictEqual(pick({ sets: {} }, only).col, 'code');
+    assert.match(pick({ sets: {} }, only.filter(c => c.name !== 'code')).err, /目印を入れられる文字の列がない/);
+  });
+  t('測るテストの雛形は、絞り込みの欄がないときの 0 件と 1 件を、測らずに「作れない」にする', () => {
+    const m = M.templates()['測るテストの雛形'];
+    for (const x of ['const unmakeable = !KIT.filter', "['empty', 'one']", 'if (unmakeable.includes(state)) return null;', '.filter((r: unknown) => r !== null)', 'を作れない']) assert.ok(m.includes(x), x);
+  });
+
+  // 片付け
+  t('前から空の .e2e/ がある準備の一式は、--clean のあとも .e2e/ が残り、自分で作った .e2e/ は消える', () => {
+    const k = makeKit('kit-pre'); fs.mkdirSync(path.join(k, '.e2e'));
+    assert.strictEqual(run(['--tmp', setTmp('tpre', goodKit(), goodDb()), '--kit', k]).status, 0);
+    assert.ok(fs.existsSync(path.join(k, '.e2e', 'worst-case', 'measure.e2e.ts')));
+    assert.strictEqual(run(['--clean', '--kit', k]).status, 0);
+    assert.deepStrictEqual([fs.existsSync(path.join(k, '.e2e')), fs.existsSync(path.join(k, '.e2e', 'worst-case'))], [true, false]);
+    assert.deepStrictEqual(fs.readdirSync(path.join(k, '.e2e')), []);
+    const k2 = makeKit('kit-new');
+    assert.strictEqual(run(['--tmp', setTmp('tnew', goodKit(), goodDb()), '--kit', k2]).status, 0);
+    assert.strictEqual(run(['--clean', '--kit', k2]).status, 0);
+    assert.ok(!fs.existsSync(path.join(k2, '.e2e')));
+  });
+  t('前からほかのファイルがある .e2e/ は、--clean が worst-case/ だけを消し、ほかのファイルを残す', () => {
+    const k = makeKit('kit-other'); w(path.join(k, '.e2e', 'keep.txt'), 'x');
+    assert.strictEqual(run(['--tmp', setTmp('toth', goodKit(), goodDb()), '--kit', k]).status, 0);
+    assert.strictEqual(run(['--clean', '--kit', k]).status, 0);
+    assert.deepStrictEqual(fs.readdirSync(path.join(k, '.e2e')), ['keep.txt']);
+  });
+  t('書いている途中で止まる(終了コード 2)と、スクリプトが自分で片付け、前からあった空の .e2e/ は残り、自分で作った .e2e/ は消える', () => {
+    for (const pre of [true, false]) {
+      const k = makeKit('kit-stop' + pre); if (pre) fs.mkdirSync(path.join(k, '.e2e'));
+      const T = setTmp('tstop' + pre, goodKit(), goodDb()); fs.mkdirSync(path.join(T, 'db-run.json'));
+      const r = run(['--tmp', T, '--kit', k]);
+      assert.strictEqual(r.status, 2, r.stdout + r.stderr);
+      assert.deepStrictEqual([fs.existsSync(path.join(k, '.e2e')), fs.existsSync(path.join(k, '.e2e', 'worst-case'))], [pre, false]);
+    }
+  });
+  t('決まらない(終了コード 3)で止まるときも、前の実行が書いた worst-case/ を消し、前からあった .e2e/ は残る', () => {
+    const k = makeKit('kit-stop3'); w(path.join(k, '.e2e', 'worst-case', 'old.txt'), 'x');
+    const d = goodDb(); d.parent = '決まらない';
+    const r = run(['--tmp', setTmp('tstop3', goodKit(), d), '--kit', k]);
+    assert.strictEqual(r.status, 3, r.stdout);
+    assert.deepStrictEqual([fs.existsSync(path.join(k, '.e2e')), fs.existsSync(path.join(k, '.e2e', 'worst-case'))], [true, false]);
+  });
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

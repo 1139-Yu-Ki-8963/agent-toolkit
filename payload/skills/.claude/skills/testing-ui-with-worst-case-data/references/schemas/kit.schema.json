@@ -61,7 +61,8 @@
         "submit": {
           "enum": [
             "enter",
-            "click"
+            "click",
+            "ない"
           ]
         },
         "buttonSelector": {
@@ -72,25 +73,35 @@
           "$ref": "#/$defs/evidence"
         }
       },
-      "if": {
-        "properties": {
-          "submit": {
-            "const": "click"
+      "allOf": [
+        {
+          "if": {
+            "properties": { "submit": { "const": "click" } },
+            "required": ["submit"]
+          },
+          "then": {
+            "properties": { "buttonSelector": { "not": { "const": "ない" } } }
           }
         },
-        "required": [
-          "submit"
-        ]
-      },
-      "then": {
-        "properties": {
-          "buttonSelector": {
-            "not": {
-              "const": "ない"
-            }
+        {
+          "if": {
+            "properties": { "inputSelector": { "const": "ない" } },
+            "required": ["inputSelector"]
+          },
+          "then": {
+            "properties": { "submit": { "const": "ない" }, "buttonSelector": { "const": "ない" } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "submit": { "const": "ない" } },
+            "required": ["submit"]
+          },
+          "then": {
+            "properties": { "inputSelector": { "const": "ない" } }
           }
         }
-      }
+      ]
     },
     "readyCheck": {
       "type": "object",

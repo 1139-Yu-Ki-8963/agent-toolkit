@@ -1,0 +1,1 @@
+{ "name": "sample-html-fetch-module", "scripts": { "start": "serve ." } }

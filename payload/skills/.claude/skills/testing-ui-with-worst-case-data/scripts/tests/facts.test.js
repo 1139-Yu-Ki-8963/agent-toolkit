@@ -61,7 +61,7 @@ t('where の file は、絶対パスと「..」を含むパスなら外れ', () 
 t('extra の外れは、形が合ったあとに足される', () => assert.strictEqual(check(good(), { extra: () => [{ path: 'x', reason: 'y' }] }).violations[0].path, 'x'));
 const goodDb = () => ({
   service: { name: 'db', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
-  child: { table: 'clients', primaryKey: 'id', markColumn: { column: 'memo', evidence: ev('list.js', 3, 'r.name.charAt(0)') }, unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
+  child: { table: 'clients', primaryKey: 'id', unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
 });
 t('kit-db: 合う記入は合格し、親の表なし(ない)と一意の列の長さ(ない)も合格', () => {
@@ -76,7 +76,7 @@ t('kit-db: 形の外れ(足りない欄、決まっていない欄、選択肢�
   assert.deepStrictEqual(checkFacts('kit-db', b, { baseDir: BASE }).violations.map(v => v.path).sort(), ['child.table', 'child.unique[0].maxLength', 'parent', 'service.name']);
 });
 t('kit-db: 引用がその行にないと外れ、決まらないは場所を挙げる', () => {
-  const a = goodDb(); a.child.markColumn.evidence.quote = 'ありえない引用';
+  const a = goodDb(); a.child.evidence.quote = 'ありえない引用';
   assert.match(checkFacts('kit-db', a, { baseDir: BASE }).violations[0].reason, /引用「ありえない引用」がない/);
   const b = goodDb(); b.parent = '決まらない'; b.child.unique = '決まらない';
   const r = checkFacts('kit-db', b, { baseDir: BASE });

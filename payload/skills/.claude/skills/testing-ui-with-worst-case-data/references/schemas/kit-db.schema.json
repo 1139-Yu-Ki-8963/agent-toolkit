@@ -17,20 +17,11 @@
     "child": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["table", "primaryKey", "markColumn", "unique", "evidence"],
+      "required": ["table", "primaryKey", "unique", "evidence"],
       "properties": {
         "table": { "$ref": "#/$defs/name" },
         "primaryKey": { "$ref": "#/$defs/name" },
         "evidence": { "$ref": "#/$defs/evidence" },
-        "markColumn": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["column", "evidence"],
-          "properties": {
-            "column": { "$ref": "#/$defs/name" },
-            "evidence": { "$ref": "#/$defs/evidence" }
-          }
-        },
         "unique": {
           "type": ["array", "string"],
           "if": { "type": "string" },
