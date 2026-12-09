@@ -1,19 +1,20 @@
 #!/usr/bin/env node
-// e2e の準備情報(<e2e のフォルダ>/準備情報.json)の形を確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/準備情報/ に作る(step 5-1、5-3、7-5)。
+// e2e の準備情報(<e2e のフォルダ>/準備情報.json)の形を確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/準備情報.html の 1 ファイルに作る(step 5-1、5-3、7-5)。
 // 使い方: node build-preparation-info.mjs <e2e のフォルダ>
-// 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。
-// 2. <e2e のフォルダ>/node_modules の eta で、トップと 16 のカテゴリーのページを書く。
-// 3. <e2e のフォルダ>/node_modules の minisearch で検索の索引を作り、準備情報/search-index.js に書く。
+// 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。
+// 2. <e2e のフォルダ>/node_modules の eta で 1 枚の HTML を組む。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
+// 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
+// 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出し、ref のリンクは file:// にする。ファイルがないときは警告を出す。
 // 終了コード: 0 は HTML を書いた、1 は準備情報.json が形に合わないか、読めない、2 は呼び出しの誤りか、eta か minisearch を読めない。
 // check-e2e-setup.mjs の確かめ info は、このファイルの SCHEMA と validate を import して使う(HTML は作らない)。
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // ── 準備情報.json の形 ──
 // すべての項目は、根拠(evidence)を 1 つ以上持つ。根拠は、ファイルと行(source)か、実行したコマンドと終了コードと時刻(verified)。
-// アプリの標準のファイルは中身を写さず、ref でリポジトリのいちばん上からのパスを指す。決まらない値は「リポジトリに書かれていない」と書く。
+// アプリの標準のファイルは中身を写さず、ref でリポジトリのいちばん上からのパスか絶対パスを指す。決まらない値は「リポジトリに書かれていない」と書く。
 const STATUS = ['できている', 'まだ', '確かめていない'];
 const id = { $ref: '#/$defs/id' };
 const evidence = { $ref: '#/$defs/evidence' };
@@ -122,7 +123,7 @@ export const SCHEMA = {
   $defs: {
     id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' },
     status: { type: 'string', enum: STATUS },
-    ref: { type: 'string', title: 'ファイル', description: 'リポジトリのいちばん上からの相対パス。中身は写さない。' },
+    ref: { type: 'string', title: 'ファイル', description: 'リポジトリのいちばん上からの相対パスか、絶対パス。中身は写さない。' },
     source: { type: 'object', required: ['file', 'line'], additionalProperties: false, properties: { file: { type: 'string' }, line: { type: 'integer', minimum: 1 } } },
     verified: { type: 'object', required: ['command', 'exitCode', 'at'], additionalProperties: false, properties: { command: { type: 'string' }, exitCode: { type: 'integer' }, at: { type: 'string' } } },
     evidenceItem: {
@@ -210,6 +211,12 @@ function check(value, node, path, errors) {
 export function validate(data) {
   const errors = [];
   check(data, SCHEMA, '$', errors);
+  // 人が読む欄に、手順書の step の番号を書かない。
+  (function walk(v, path) {
+    if (typeof v === 'string') { const m = v.match(/step \d+-\d+/); if (m) errors.push(`${path}: 人が読む欄に手順書の番号「${m[0]}」がある(番号を消し、何で確かめるかを書く)`); }
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`));
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, `${path}.${k}`));
+  })(data, '$');
   if (errors.length === 0 && data.meta.title !== `${data.meta.app} E2E テスト準備情報`) errors.push(`$.meta.title: 「${data.meta.title}」が「${data.meta.app} E2E テスト準備情報」でない`);
   return errors;
 }
@@ -230,17 +237,19 @@ export const GROUPS = [
 ];
 
 const TEMPLATES = {
-  '@layout': `<!doctype html>
+  '@doc': `<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= it.pageTitle %> | <%= it.site.title %></title>
-<link rel="stylesheet" href="style.css">
+<title><%= it.site.title %></title>
+<style>
+<%~ it.style %>
+</style>
 </head>
 <body>
 <header class="top">
-  <a class="site" href="index.html"><%= it.site.title %><span class="site-sub"><%= it.site.subtitle %></span></a>
+  <a class="site" href="#intro"><%= it.site.title %><span class="site-sub"><%= it.site.subtitle %></span></a>
   <div class="search">
     <label class="sr-only" for="q">キーワードで探す</label>
     <input id="q" type="search" placeholder="キーワードで探す" autocomplete="off">
@@ -251,29 +260,41 @@ const TEMPLATES = {
   <details class="toc" id="toc" open>
     <summary>目次</summary>
     <nav aria-label="目次">
-      <a class="home<%= it.current === 'index' ? ' current' : '' %>" href="index.html">はじめに</a>
+      <a class="home" href="#intro" data-page="intro">はじめに</a>
       <% it.groups.forEach(function (g) { %>
       <p class="group"><%= g.label %></p>
       <ul>
         <% g.categories.forEach(function (c) { %>
-        <li><a href="<%= c.slug %>.html"<%~ it.current === c.slug ? ' class="current" aria-current="page"' : '' %>><%= c.name %></a></li>
+        <li><a href="#<%= c.slug %>" data-page="<%= c.slug %>"><%= c.name %></a></li>
         <% }) %>
       </ul>
       <% }) %>
     </nav>
   </details>
   <main>
-<%~ it.body %>
+    <div class="page" id="page-intro" data-page="intro">
+<%~ include('@index', it) %>
+    </div>
+    <% it.pages.forEach(function (p) { %>
+    <div class="page" id="page-<%= p.slug %>" data-page="<%= p.slug %>" hidden>
+<%~ include('@category', { category: p }) %>
+    </div>
+    <% }) %>
   </main>
 </div>
-<script src="minisearch.js"></script>
-<script src="search-index.js"></script>
-<script src="app.js"></script>
+<script>
+<%~ it.minisearch %>
+</script>
+<script>
+<%~ it.searchData %>
+</script>
+<script>
+<%~ it.appJs %>
+</script>
 </body>
 </html>
 `,
-  '@index': `<% layout('@layout') %>
-<h1><%= it.site.title %></h1>
+  '@index': `<h1><%= it.site.title %></h1>
 <p class="subtitle"><%= it.site.subtitle %></p>
 <p class="lead"><%= it.site.app %> の E2E テスト(ブラウザで画面を操作して確かめるテスト)を行うために要る情報を、1 か所にまとめたものです。</p>
 
@@ -319,12 +340,12 @@ const TEMPLATES = {
   <p class="legend"><span class="badge ok">できている</span> 実行して確かめた <span class="badge todo">まだ</span> まだ作っていない <span class="badge unk">確かめていない</span> ファイルから書いたが、実行していない</p>
 </section>
 `,
-  '@category': `<% layout('@layout') %>
+  '@category': `
 <p class="crumb"><%= it.category.group %></p>
 <h1><%= it.category.name %></h1>
 <% if (it.category.sections.length > 1) { %>
 <ul class="jump">
-  <% it.category.sections.forEach(function (s) { %><li><a href="#<%= s.key %>"><%= s.title %></a></li><% }) %>
+  <% it.category.sections.forEach(function (s) { %><li><a href="#<%= s.anchor %>"><%= s.title %></a></li><% }) %>
 </ul>
 <% } %>
 <% it.category.sections.forEach(function (s) { %>
@@ -332,7 +353,7 @@ const TEMPLATES = {
 <% }) %>
 `,
   '@section': `<% const s = it.section; %>
-<section class="section" id="<%= s.key %>">
+<section class="section" id="<%= s.anchor %>">
   <h2><%= s.title %> <span class="count"><%= s.rows.length %> 件</span></h2>
   <% if (s.rows.length === 0) { %>
   <p class="empty">行なし</p>
@@ -467,14 +488,36 @@ pre code { background: none; padding: 0; }
   .status-list li { grid-template-columns: 1fr; gap: 4px; }
 }
 `;
+const STYLE_EXTRA = `.page[hidden] { display: none; }
+[id] { scroll-margin-top: 72px; }
+`;
 
-// 目次の畳み方と、準備情報の中の検索。fetch を使わず、search-index.js の値を読む(ファイルを直接開いても動く)。
+// 目次の畳み方、アンカー(#<カテゴリー>、#<カテゴリー>--<行>)による画面の切り替え、検索。外のファイルを読まず、同じファイルの中の値だけを使う。
 const APP_JS = `(function () {
   var toc = document.getElementById('toc');
   var narrow = window.matchMedia('(max-width: 800px)');
   function fitToc() { if (toc) toc.open = !narrow.matches; }
   fitToc();
   if (narrow.addEventListener) narrow.addEventListener('change', fitToc);
+  var pages = {};
+  Array.prototype.forEach.call(document.querySelectorAll('.page'), function (p) { pages[p.getAttribute('data-page')] = p; });
+  var links = document.querySelectorAll('.toc a[data-page]');
+  function route() {
+    var h = location.hash.replace(/^#/, '');
+    try { h = decodeURIComponent(h); } catch (e) {}
+    var slug = h.split('--')[0];
+    if (!pages[slug]) { slug = 'intro'; h = ''; }
+    Object.keys(pages).forEach(function (k) { pages[k].hidden = k !== slug; });
+    Array.prototype.forEach.call(links, function (a) {
+      var on = a.getAttribute('data-page') === slug;
+      a.classList.toggle('current', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    var el = h.indexOf('--') >= 0 ? document.getElementById(h) : null;
+    if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+  route();
   var input = document.getElementById('q');
   var box = document.getElementById('results');
   if (!input || !box || !window.MiniSearch || !window.SEARCH_INDEX) return;
@@ -491,6 +534,9 @@ const APP_JS = `(function () {
     }).join('') + '</ul>';
     box.hidden = false;
   }
+  box.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('a')) { box.hidden = true; setTimeout(route, 0); }
+  });
   input.addEventListener('input', show);
   input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { input.value = ''; show(); } });
   document.addEventListener('click', function (e) { if (!box.contains(e.target) && e.target !== input) box.hidden = true; });
@@ -515,33 +561,38 @@ const STATUS_CLASS = { できている: 'ok', まだ: 'todo', 確かめていな
 const SKIP = new Set(['id', 'evidence']);
 
 // 1 つの節の表を作る。配列の節は、要素ごとに 1 行。欄の集まりの節(x-items)は、欄ごとに 1 行の「項目」と「中身」の表。
-function buildSection(key, secSchema, value, refHref) {
+// アンカーは、カテゴリーの id を頭に付け(<カテゴリーの id>--<節>-<行の id>)、カテゴリーが違っても重ならない。
+function buildSection(slug, key, secSchema, value, refHref) {
+  const sectionAnchor = `${slug}--${key}`;
   const cellOf = (k, prop, v) => {
     if (v === undefined) return { text: '' };
     const p = resolveRef(prop);
     if (Array.isArray(v)) return { text: v.join('、') };
     if (p.enum && STATUS.includes(v)) return { kind: 'status', text: v, cls: STATUS_CLASS[v] };
-    if (k === 'ref') return { kind: 'link', text: v, href: refHref(v) };
+    if (k === 'ref') return v === NOT_WRITTEN ? { text: v } : { kind: 'link', text: v, href: refHref(v) };
     if (p['x-code']) return { kind: 'code', text: v };
     return { text: v };
   };
   if (secSchema['x-items']) {
     const rows = Object.entries(secSchema.properties).map(([k, p]) => ({
-      id: k, anchor: `${key}-${k}`, evidence: value[k].evidence,
+      id: k, anchor: `${sectionAnchor}-${k}`, evidence: value[k].evidence,
       cells: [{ text: p.title }, cellOf('value', p.properties.value, value[k].value)],
     }));
-    return { key, title: secSchema.title, mode: 'table', columns: [{ title: '項目' }, { title: '中身' }], rows, docs: rows.map((r) => ({ anchor: r.anchor, name: r.cells[0].text, text: r.cells[1].text })) };
+    return { key, anchor: sectionAnchor, title: secSchema.title, mode: 'table', columns: [{ title: '項目' }, { title: '中身' }], rows, docs: rows.map((r) => ({ anchor: r.anchor, name: r.cells[0].text, text: r.cells[1].text })) };
   }
   const itemSchema = resolveRef(secSchema.items);
   const props = Object.entries(itemSchema.properties).filter(([k]) => !SKIP.has(k)).filter(([k]) => itemSchema.required.includes(k) || value.some((r) => r[k] !== undefined));
   const columns = props.map(([k, p]) => ({ key: k, title: p.title ?? resolveRef(p).title ?? k, prop: p }));
-  const rows = value.map((r) => ({ id: r.id, anchor: `${key}-${r.id}`, evidence: r.evidence, cells: columns.map((c) => cellOf(c.key, c.prop, r[c.key])) }));
+  const rows = value.map((r) => ({ id: r.id, anchor: `${sectionAnchor}-${r.id}`, evidence: r.evidence, cells: columns.map((c) => cellOf(c.key, c.prop, r[c.key])) }));
   const docs = value.map((r) => ({
-    anchor: `${key}-${r.id}`, name: r.name,
+    anchor: `${sectionAnchor}-${r.id}`, name: r.name,
     text: Object.entries(r).filter(([k]) => !['id', 'name', 'evidence'].includes(k)).map(([, v]) => (Array.isArray(v) ? v.join(' ') : String(v))).join(' '),
   }));
-  return { key, title: secSchema.title, mode: columns.length > 5 ? 'list' : 'table', columns: columns.map(({ key: k, title }) => ({ key: k, title })), rows, docs };
+  return { key, anchor: sectionAnchor, title: secSchema.title, mode: columns.length > 5 ? 'list' : 'table', columns: columns.map(({ key: k, title }) => ({ key: k, title })), rows, docs };
 }
+
+// <script> の中に置く JS と JSON が、</script や <!-- で閉じないようにする。
+const safeScript = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
 async function main() {
   const [dirArg] = process.argv.slice(2);
@@ -560,28 +611,31 @@ async function main() {
   const req = createRequire(join(e2e, 'package.json'));
   let Eta;
   let MiniSearch;
-  let umd;
+  let umdSource;
   try {
     ({ Eta } = await import(pathToFileURL(req.resolve('eta')).href));
     MiniSearch = req('minisearch');
-    umd = join(e2e, 'node_modules/minisearch/dist/umd/index.js');
+    const umd = join(e2e, 'node_modules/minisearch/dist/umd/index.js');
     if (!existsSync(umd)) throw new Error(`${umd} がない`);
+    umdSource = readFileSync(umd, 'utf8');
   } catch (e) { console.log(`呼び出しの誤り: ${e2e}/node_modules の eta か minisearch を読めない(npm ci を実行する。${e.message})`); process.exit(2); }
 
-  // 根拠の source が指すファイルと行が、リポジトリ(e2e のフォルダの親)にあるかを確かめる。ないときは警告だけを出す。
+  // 根拠の source.file と、行の ref が指す先を確かめる。絶対パスはそのまま、相対パスはリポジトリ(e2e のフォルダの親)の下から探す。ないときは警告だけを出す。
   const repo = join(e2e, '..');
+  const placeOf = (p) => (isAbsolute(p) ? p : join(repo, p));
   const lineCounts = new Map();
   const warnings = [];
   (function walk(v) {
     if (Array.isArray(v)) return v.forEach(walk);
     if (v && typeof v === 'object') {
       if (v.source && typeof v.source.file === 'string') {
-        const p = join(repo, v.source.file);
-        if (!lineCounts.has(p)) lineCounts.set(p, existsSync(p) ? readFileSync(p, 'utf8').split('\n').length : 0);
+        const p = placeOf(v.source.file);
+        if (!lineCounts.has(p)) lineCounts.set(p, existsSync(p) && statSync(p).isFile() ? readFileSync(p, 'utf8').split('\n').length : 0);
         const n = lineCounts.get(p);
         if (n === 0) warnings.push(`根拠のファイルがない: ${v.source.file}`);
         else if (v.source.line > n) warnings.push(`根拠の行がファイルの行の数を超える: ${v.source.file}:${v.source.line}`);
       }
+      if (typeof v.ref === 'string' && v.ref !== NOT_WRITTEN && !existsSync(placeOf(v.ref))) warnings.push(`ref の行き先がない: ${v.ref}`);
       Object.values(v).forEach(walk);
     }
   })(data);
@@ -589,41 +643,40 @@ async function main() {
   const slugOf = Object.fromEntries(CATS);
   const groupOf = Object.fromEntries(GROUPS.flatMap((g) => g.categories.map((c) => [c, g.label])));
   const groups = GROUPS.map((g) => ({ label: g.label, categories: g.categories.map((name) => ({ name, slug: slugOf[name] })) }));
-  const refHref = (p) => `../../${p.split('/').map(encodeURIComponent).join('/')}`;
+  // HTML は <e2e のフォルダ>/準備情報.html にあるので、相対パスはリポジトリのいちばん上へ ../ で戻る。絶対パスは file:// にする。
+  const refHref = (p) => (isAbsolute(p) ? pathToFileURL(p).href : `../${p.split('/').map(encodeURIComponent).join('/')}`);
   const catSchemas = SCHEMA.properties.categories.properties;
   const pages = CATS.map(([name, slug]) => ({
     name, slug, group: groupOf[name],
-    sections: Object.entries(catSchemas[name].properties).map(([key, s]) => buildSection(key, s, data.categories[name][key], refHref)),
+    sections: Object.entries(catSchemas[name].properties).map(([key, s]) => buildSection(slug, key, s, data.categories[name][key], refHref)),
   }));
-
-  const eta = new Eta({ autoEscape: true, autoTrim: false });
-  for (const [k, v] of Object.entries(TEMPLATES)) eta.loadTemplate(k, v);
-  const out = join(e2e, '準備情報');
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
-  const site = { title: data.meta.title, subtitle: data.meta.subtitle, app: data.meta.app };
-  const common = { site, groups };
-  const withCls = (xs) => xs.map((c) => ({ ...c, cls: STATUS_CLASS[c.status] }));
-  const c = data.categories;
-  writeFileSync(join(out, 'index.html'), eta.render('@index', {
-    ...common, pageTitle: 'はじめに', current: 'index',
-    checks: withCls(c.確認の方法.checks), commands: withCls(c.テストの実行.commands), next: c.確認の方法.next,
-    shapeNote: c.環境.shape.shape.value === '実行のたびに立てて止める' ? 'テスト用の環境は、実行のたびに立てて、終わったら止めます。' : '起動済みのテスト専用の環境を使い、起動も停止もしません。',
-    links: { checks: `${slugOf['確認の方法']}.html`, first: `${slugOf['初回の準備']}.html` },
-  }));
-  for (const p of pages) writeFileSync(join(out, `${p.slug}.html`), eta.render('@category', { ...common, pageTitle: p.name, current: p.slug, category: p }));
 
   const tokenize = new Function(`return ${TOKENIZE_SRC}`)();
   const FIELDS = ['name', 'text'];
   const ms = new MiniSearch({ fields: FIELDS, storeFields: ['name', 'category', 'url'], tokenize });
-  const docs = pages.flatMap((p) => p.sections.flatMap((s) => s.docs.map((d) => ({ id: `${p.slug}#${d.anchor}`, name: d.name, text: d.text, category: p.name, url: `${p.slug}.html#${d.anchor}` }))));
+  const docs = pages.flatMap((p) => p.sections.flatMap((s) => s.docs.map((d) => ({ id: d.anchor, name: d.name, text: d.text, category: p.name, url: `#${d.anchor}` }))));
   ms.addAll(docs);
-  writeFileSync(join(out, 'search-index.js'), `window.SEARCH_TOKENIZE = ${TOKENIZE_SRC};\nwindow.SEARCH_FIELDS = ${JSON.stringify(FIELDS)};\nwindow.SEARCH_INDEX = ${JSON.stringify(ms.toJSON())};\n`);
-  copyFileSync(umd, join(out, 'minisearch.js'));
-  writeFileSync(join(out, 'app.js'), APP_JS);
-  writeFileSync(join(out, 'style.css'), STYLE);
+  const searchData = `window.SEARCH_TOKENIZE = ${TOKENIZE_SRC};\nwindow.SEARCH_FIELDS = ${JSON.stringify(FIELDS)};\nwindow.SEARCH_INDEX = ${JSON.stringify(ms.toJSON())};\n`;
 
-  console.log(`${out} に ${pages.length + 1} ページを書いた。検索の項目は ${docs.length} 件。`);
+  const eta = new Eta({ autoEscape: true, autoTrim: false });
+  for (const [k, v] of Object.entries(TEMPLATES)) eta.loadTemplate(k, v);
+  const withCls = (xs) => xs.map((c) => ({ ...c, cls: STATUS_CLASS[c.status] }));
+  const c = data.categories;
+  const html = eta.render('@doc', {
+    site: { title: data.meta.title, subtitle: data.meta.subtitle, app: data.meta.app },
+    groups, pages,
+    style: STYLE + STYLE_EXTRA,
+    minisearch: safeScript(umdSource),
+    searchData: safeScript(searchData),
+    appJs: safeScript(APP_JS),
+    checks: withCls(c.確認の方法.checks), commands: withCls(c.テストの実行.commands), next: c.確認の方法.next,
+    shapeNote: c.環境.shape.shape.value === '実行のたびに立てて止める' ? 'テスト用の環境は、実行のたびに立てて、終わったら止めます。' : '起動済みのテスト専用の環境を使い、起動も停止もしません。',
+    links: { checks: `#${slugOf['確認の方法']}`, first: `#${slugOf['初回の準備']}` },
+  });
+  const out = join(e2e, '準備情報.html');
+  writeFileSync(out, html);
+
+  console.log(`${out} を 1 ファイルで書いた(カテゴリー ${pages.length} 件と「はじめに」)。検索の項目は ${docs.length} 件。`);
   for (const w of warnings) console.log(`警告: ${w}`);
 }
 

@@ -628,6 +628,36 @@ try {
   const sm2 = run('secrets', '元/テストケース-字.md');
   check('secrets は元の md を渡しても、元の md にない値を出す', sm2.status === 1 && /b\.e2e\.ts: 秘密の値が 1 種類ある/.test(sm2.stdout) && !/a\.e2e\.ts/.test(sm2.stdout) && !/突き合わせ-字/.test(sm2.stdout), sm2.stdout);
   rm('tests'); rm('突き合わせ-字.md');
+  // secrets は 準備情報.html の中の値を見つける
+  w('.env.local', `E2E_USER_ADMIN_PASSWORD=${value}\n`);
+  w('準備情報.html', `<html><body>${value}</body></html>`);
+  const sh = run('secrets');
+  check('secrets は 準備情報.html の中の値を出す', sh.status === 1 && /準備情報\.html: 秘密の値が 1 種類ある/.test(sh.stdout) && !sh.stdout.includes(value), sh.stdout);
+  rm('準備情報.html');
+  // passwords
+  const pwInfo = (e2eName, role, extra = {}) => { const i = infoBase(); i.categories.アカウント.accounts = [acct(e2eName, { role })]; i.meta.subtitle = extra.subtitle ?? i.meta.subtitle; return i; };
+  w('.env.local', 'E2E_USER_CLERK_PASSWORD=shopper\n');
+  w('準備情報-pw.json', JSON.stringify(pwInfo('shopper-a', '店員')));
+  const pwr1 = run('passwords', '準備情報-pw.json');
+  check('passwords は e2e の名前に含まれる値を出す(値は出さない)', pwr1.status === 1 && /E2E_USER_CLERK_PASSWORD の値が、準備情報の e2e の名前「shopper-a」に含まれる/.test(pwr1.stdout) && !/=shopper|「shopper」/.test(pwr1.stdout), pwr1.stdout);
+  w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', 'shopper-role')));
+  const pwr2 = run('passwords', '準備情報-pw.json');
+  check('passwords はロール名に含まれる値を出す', pwr2.status === 1 && /準備情報のロール名「shopper-role」/.test(pwr2.stdout), pwr2.stdout);
+  w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', '店員')));
+  w('tests/p.e2e.ts', "import { test } from 'e2e';\ntest('shopper でログインする', async () => {});\n");
+  const pwr3 = run('passwords', '準備情報-pw.json');
+  check('passwords はテストの題名に含まれる値を出す', pwr3.status === 1 && /tests\/p\.e2e\.ts のテストの題名「shopper でログインする」/.test(pwr3.stdout), pwr3.stdout);
+  rm('tests');
+  const i4 = pwInfo('clerk', '店員'); i4.meta.subtitle = 'shopper の画面';
+  w('準備情報-pw.json', JSON.stringify(i4));
+  const pwr4 = run('passwords', '準備情報-pw.json');
+  check('passwords は準備情報の文字に含まれる値を出す', pwr4.status === 1 && /準備情報の文字「shopper の画面」/.test(pwr4.stdout), pwr4.stdout);
+  w('.env.local', 'E2E_USER_CLERK_PASSWORD=Zq9-unrelated-Xw7\n');
+  w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', '店員')));
+  check('passwords はどこにも含まれないとき 0', run('passwords', '準備情報-pw.json').status === 0);
+  rm('.env.local');
+  check('passwords は .env.local がないとき 2', run('passwords', '準備情報-pw.json').status === 2);
+  rm('準備情報-pw.json');
   w('tests/試し-TC-001.e2e.ts', '');
   check('tryfiles は試しのファイルを出す', run('tryfiles').status === 1);
   check('ない確かめの名前は 2', run('nothing').status === 2);

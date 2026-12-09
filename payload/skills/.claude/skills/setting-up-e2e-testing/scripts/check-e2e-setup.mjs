@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 準備の検査で実行する確かめを、確かめの名前ごとに行う(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
 // 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
-// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、pins、telemetry、tryfiles、crud、info。
+// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、info。
 // accounts、needs、verified、urls、counts、info は、準備情報.json(形は build-preparation-info.mjs の SCHEMA)を読む。
 // accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の実行)の形で確かめる。verified は、工程の引数が「土台」のとき、土台の実行の形で確かめる。
 // 終了コード: 0 は合格、1 は不合格、2 は呼び出しの誤りか、読むファイルがない(counts は、counts.json がないときも 1。proposals は、前の写しがないときも 1)。
@@ -852,7 +852,7 @@ const COMMANDS = {
     if (!file || !report || !infoFile) usage('counts <counts.json> <report.json> <準備情報.json>');
     (await checkCounts(file, report, infoFile)).forEach(fail);
   },
-  // secrets [<テストケースの md>]: .env.local の 6 文字以上の値を、コードと md と、準備情報.json と 準備情報/ の HTML から探す。テストケースの md を渡したときは、その md の中にある値
+  // secrets [<テストケースの md>]: .env.local の 6 文字以上の値を、コードと md と、準備情報.json と 準備情報.html(前の流しの 準備情報/ の HTML も)から探す。テストケースの md を渡したときは、その md の中にある値
   // (人が承認したテストケースが字のまま書いたパスワード。このスキルが作った秘密の値でない)を探さない。
   secrets() {
     const [md] = args;
@@ -863,11 +863,46 @@ const COMMANDS = {
     if (all.length === 0) fail('.env.local に、6 文字以上の値がない');
     const vals = all.filter((v) => !given.includes(v));
     const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
-    for (const f of walk(['tests', 'prep', 'services', 'tools', 'e2e.config.ts', '準備情報.json', '準備情報', ...mds])) {
+    for (const f of walk(['tests', 'prep', 'services', 'tools', 'e2e.config.ts', '準備情報.json', '準備情報.html', '準備情報', ...mds])) {
       let s;
       try { s = fs.readFileSync(f, 'utf8'); } catch { continue; }
       const n = vals.filter((v) => s.includes(v)).length;
       if (n > 0) fail(`${f}: 秘密の値が ${n} 種類ある`);
+    }
+  },
+  // passwords <準備情報.json>: .env.local の E2E_USER_*_PASSWORD の値(空でないもの)が、準備情報の アカウント.accounts の e2eName と role、tests/ の下の *.e2e.ts のテストの題名
+  // (test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、部分の字として含まれるときに、当たった場所と名前を出して不合格にする。パスワードの値は出さない。
+  // .env.local がないときは、呼び出しの誤り(終了コード 2)。
+  passwords() {
+    const [infoFile] = args;
+    if (!infoFile) usage('passwords <準備情報.json>');
+    const info = infoOf(infoFile);
+    const pws = read('.env.local').split('\n')
+      .map((l) => l.match(/^\s*(E2E_USER_[A-Za-z0-9_]*_PASSWORD)\s*=\s*(.*)$/))
+      .filter(Boolean)
+      .map((m) => [m[1], m[2].trim().replace(/^(['"])(.*)\1$/, '$2')])
+      .filter(([, val]) => val !== '');
+    const places = [];
+    for (const a of info?.categories?.アカウント?.accounts ?? []) {
+      if (typeof a?.e2eName === 'string' && a.e2eName) places.push(['準備情報の e2e の名前', a.e2eName]);
+      if (typeof a?.role === 'string' && a.role) places.push(['準備情報のロール名', a.role]);
+    }
+    for (const f of walk(['tests']).filter((x) => x.endsWith('.e2e.ts'))) {
+      const text = fs.readFileSync(f, 'utf8');
+      for (const m of text.matchAll(/\b(?:test(?:\.setup|\.describe)?|describe)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) places.push([`${f} のテストの題名`, m[2]]);
+    }
+    (function strings(v) {
+      if (typeof v === 'string') { if (v) places.push(['準備情報の文字', v]); }
+      else if (Array.isArray(v)) v.forEach(strings);
+      else if (v && typeof v === 'object') Object.values(v).forEach(strings);
+    })(info);
+    const seen = new Set();
+    for (const [name, val] of pws) {
+      for (const [where, text] of places) {
+        if (!text.includes(val)) continue;
+        const msg = `パスワードの変数 ${name} の値が、${where}「${text.length > 60 ? `${text.slice(0, 60)}…` : text}」に含まれる(e2e の名前かロール名を変える)`;
+        if (!seen.has(msg)) { seen.add(msg); fail(msg); }
+      }
     }
   },
   // pins: 版が固定の形で、lockfile と同じで、.npmrc が 2 つの設定を持つ。

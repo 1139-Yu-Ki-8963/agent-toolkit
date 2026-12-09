@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CATEGORY_NAMES, SUBTITLE, validate } from '../build-preparation-info.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'build-preparation-info.mjs');
@@ -81,6 +82,11 @@ try {
   const e4 = validate(d4);
   check('validate は根拠が source と verified の両方を持つと違反を返す', e4.some((x) => /files\[0\]\.evidence\[0\]: source か verified のどちらか 1 つだけを持つ形に合わない/.test(x)), e4.join('\n'));
 
+  const d5 = minimal();
+  d5.categories.確認の方法.checks[0].result = 'まだ(step 5-2 で確かめる)';
+  const e5 = validate(d5);
+  check('validate は文字の欄に「step <数>-<数>」があると違反を返す', e5.length === 1 && /checks\[0\]\.result: 人が読む欄に手順書の番号「step 5-2」がある/.test(e5[0]), e5.join('\n'));
+
   // スクリプトの実行
   check('引数なしで実行すると終了コード 2', run().status === 2);
   const bad = minimal();
@@ -92,15 +98,57 @@ try {
 
   // HTML の書き出し
   if (fs.existsSync(path.join(MODULES, 'eta')) && fs.existsSync(path.join(MODULES, 'minisearch'))) {
-    const dir = e2eDir(minimal());
+    const abs = path.join(tmp, 'outside-app', 'src', 'main.ts');
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, 'a\nb\nc\n');
+    const data = minimal();
+    data.categories.根拠.files[0].evidence = [{ source: { file: abs, line: 2 } }];
+    data.categories.根拠.files.push({ id: 'main', name: abs, what: 'アプリのコード', ref: abs, evidence: [{ source: { file: abs, line: 1 } }] });
+    data.categories.画面の部品.components[0].ref = '/no/such/where.ts';
+    const dir = e2eDir(data);
     fs.symlinkSync(MODULES, path.join(dir, 'node_modules'), 'dir');
     const r3 = run(dir);
-    const out = path.join(dir, '準備情報');
-    const pages = fs.existsSync(out) ? fs.readdirSync(out).filter((f) => f.endsWith('.html') && f !== 'index.html') : [];
+    const htmlPath = path.join(dir, '準備情報.html');
     check('HTML を書くと終了コード 0', r3.status === 0, r3.stdout + r3.stderr);
-    check('index.html と 16 のページと search-index.js ができる', fs.existsSync(path.join(out, 'index.html')) && pages.length === 16 && fs.existsSync(path.join(out, 'search-index.js')), pages.join(' '));
-    const index = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '';
-    check('index.html は題名と検索の欄「キーワードで探す」を持つ', index.includes('注文の店 E2E テスト準備情報') && index.includes('キーワードで探す'));
+    check('書くのは 準備情報.html の 1 ファイルだけ(準備情報/ のフォルダを作らない)', fs.readdirSync(dir).sort().join(',') === 'node_modules,package.json,準備情報.html,準備情報.json', fs.readdirSync(dir).join(' '));
+    const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
+    check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
+    check('HTML は外のファイルを読まない(script src、link href、@import、url(http を持たない)', !/<script[^>]*\ssrc=/i.test(html) && !/<link[^>]*\shref=/i.test(html) && !/@import|url\(\s*['"]?https?:/i.test(html));
+    check('HTML は minisearch と索引と切り替えの JS を中に持つ', html.includes('MiniSearch') && html.includes('window.SEARCH_INDEX') && html.includes('hashchange'));
+    const pageIds = [...html.matchAll(/<div class="page" id="page-([a-z-]+)"/g)].map((m) => m[1]);
+    check('HTML は「はじめに」と 16 のカテゴリーの画面を持ち、「はじめに」以外は hidden で始まる', pageIds.length === 17 && (html.match(/<div class="page"[^>]*\shidden>/g) || []).length === 16, pageIds.join(' '));
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    check('HTML の id は重ならない', ids.length === new Set(ids).size, ids.filter((x, i) => ids.indexOf(x) !== i).join(' '));
+    check('絶対パスの根拠は絶対パスのまま出て、ref のリンクは file:// になる', html.includes(`${abs}:2`) && html.includes(`href="${pathToFileURL(abs).href}"`));
+    check('絶対パスのファイルがあるときは警告を出さず、ない ref には警告を出す', !r3.stdout.includes(`根拠のファイルがない: ${abs}`) && r3.stdout.includes('警告: ref の行き先がない: /no/such/where.ts'), r3.stdout);
+    // 索引の当たりの URL(#<カテゴリー>--...)が、HTML の中の行の id を指す
+    const searchJs = html.match(/<script>\n(window\.SEARCH_TOKENIZE[\s\S]*?)<\/script>/);
+    const sandbox = { window: {} };
+    vm.runInNewContext(searchJs ? searchJs[1] : '', sandbox);
+    const stored = Object.values(sandbox.window.SEARCH_INDEX?.storedFields || {});
+    check('索引の当たりの URL は、すべて HTML の中の行の id を指す', stored.length > 0 && stored.every((f) => ids.includes(f.url.slice(1))));
+    // 切り替えの JS を最小の DOM の代わりで実行する: アンカーで 1 つの画面だけが出る
+    const appJs = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('hashchange'));
+    const mkEl = (attrs, extra = {}) => ({ hidden: false, scrolled: false, attrs, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, classList: { toggle() {} }, scrollIntoView() { this.scrolled = true; }, ...extra });
+    const pageEls = pageIds.map((s) => mkEl({ 'data-page': s }, { hidden: s !== 'intro' }));
+    const linkEls = pageIds.map((s) => mkEl({ 'data-page': s }));
+    const row = mkEl({});
+    const listeners = {};
+    const win = { location: { hash: '' }, scrollTo() {}, addEventListener: (t, f) => { listeners[t] = f; }, matchMedia: () => ({ matches: false }) };
+    const doc = {
+      getElementById: (i) => (i === 'toc' ? { open: true } : i === 'accounts--accounts-clerk' ? row : null),
+      querySelectorAll: (s) => (s === '.page' ? pageEls : linkEls),
+      addEventListener() {},
+    };
+    vm.runInNewContext(appJs || '', { window: win, document: doc, location: win.location, decodeURIComponent });
+    const shown = () => pageEls.filter((p) => !p.hidden).map((p) => p.attrs['data-page']).join(',');
+    check('開いた直後は「はじめに」だけが出る', shown() === 'intro', shown());
+    win.location.hash = '#accounts'; listeners.hashchange();
+    check('#accounts で「アカウント」の画面だけが出る', shown() === 'accounts', shown());
+    win.location.hash = '#accounts--accounts-clerk'; listeners.hashchange();
+    check('#<カテゴリー>--<行> でそのカテゴリーだけが出て、その行へ移る', shown() === 'accounts' && row.scrolled, shown());
+    win.location.hash = '#no-such'; listeners.hashchange();
+    check('知らないアンカーは「はじめに」を出す', shown() === 'intro', shown());
     const noMods = e2eDir(minimal());
     check('eta と minisearch を読めないと終了コード 2', run(noMods).status === 2);
   } else {
