@@ -25,8 +25,8 @@ const minimal = () => ({
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
     アカウント: {
-      accounts: [{ id: 'clerk', name: '店員のアカウント', e2eName: 'clerk', role: '店員', team: 'なし', username: 'e2e-clerk', passwordVar: 'E2E_USER_CLERK_PASSWORD', howCreated: 'e2e の seed で足す', howToAdd: '管理の API で足す', status: 'できている', evidence: EV }],
-      usages: [], facts: [],
+      accounts: [{ id: 'clerk', name: '店員のアカウント', e2eName: 'clerk', kind: 'テスト専用の利用者', use: '使う', role: '店員', team: 'なし', username: 'e2e-clerk', passwordVar: 'E2E_USER_CLERK_PASSWORD', howCreated: 'e2e の seed で足す', howToAdd: '管理の API で足す', status: 'できている', evidence: EV }],
+      passwordFile: v('ない'), usages: [], facts: [],
     },
     画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k, i) => ({ id: `c${i}`, name: k, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
@@ -87,6 +87,24 @@ try {
   const e5 = validate(d5);
   check('validate は文字の欄に「step <数>-<数>」があると違反を返す', e5.length === 1 && /checks\[0\]\.result: 人が読む欄に手順書の番号「step 5-2」がある/.test(e5[0]), e5.join('\n'));
 
+  // アカウントの行の欄 kind と use、アカウント.passwordFile
+  const d6 = minimal();
+  delete d6.categories.アカウント.accounts[0].kind;
+  delete d6.categories.アカウント.accounts[0].use;
+  delete d6.categories.アカウント.passwordFile;
+  const e6 = validate(d6);
+  check('validate はアカウントの行の欄 kind と use と、アカウント.passwordFile の欠けを違反にする', e6.some((x) => /accounts\[0\]: 欄 kind がない/.test(x)) && e6.some((x) => /accounts\[0\]: 欄 use がない/.test(x)) && e6.some((x) => /\$\.categories\.アカウント: 欄 passwordFile がない/.test(x)), e6.join('\n'));
+  const d7 = minimal();
+  d7.categories.アカウント.accounts[0].kind = '事前準備の利用者';
+  d7.categories.アカウント.accounts[0].use = '使わない: ';
+  const e7 = validate(d7);
+  check('validate は未知の kind と、理由が空の use を違反にする', e7.some((x) => /accounts\[0\]\.kind: "事前準備の利用者" は テスト専用の利用者、既にある利用者 のどれでもない/.test(x)) && e7.some((x) => /accounts\[0\]\.use: 形 .* に合わない/.test(x)), e7.join('\n'));
+  const d8 = minimal();
+  d8.categories.アカウント.accounts.push({ ...d8.categories.アカウント.accounts[0], id: 'boss', e2eName: 'boss', kind: '既にある利用者', use: '使わない: パスワードのファイルが渡されていない', username: 'boss', passwordVar: 'E2E_USER_BOSS_PASSWORD', howCreated: '既にある(アプリの標準の文書の利用者)' });
+  d8.categories.アカウント.passwordFile = v('/Users/someone/e2e-passwords.txt');
+  const e8 = validate(d8);
+  check('validate は既にある利用者の行と、パスの passwordFile を受け付ける', e8.length === 0, e8.join('\n'));
+
   // スクリプトの実行
   check('引数なしで実行すると終了コード 2', run().status === 2);
   const bad = minimal();
@@ -113,6 +131,7 @@ try {
     check('書くのは 準備情報.html の 1 ファイルだけ(準備情報/ のフォルダを作らない)', fs.readdirSync(dir).sort().join(',') === 'node_modules,package.json,準備情報.html,準備情報.json', fs.readdirSync(dir).join(' '));
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
     check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
+    check('HTML はアカウントの行の欄 kind と use の名前と、パスワードのファイルの場所の節を持つ', ['利用者の種類', '使うか', 'パスワードのファイルの場所', 'id="accounts--passwordFile-passwordFile"'].every((x) => html.includes(x)));
     check('HTML は外のファイルを読まない(script src、link href、@import、url(http を持たない)', !/<script[^>]*\ssrc=/i.test(html) && !/<link[^>]*\shref=/i.test(html) && !/@import|url\(\s*['"]?https?:/i.test(html));
     check('HTML は minisearch と索引と切り替えの JS を中に持つ', html.includes('MiniSearch') && html.includes('window.SEARCH_INDEX') && html.includes('hashchange'));
     const pageIds = [...html.matchAll(/<div class="page" id="page-([a-z-]+)"/g)].map((m) => m[1]);

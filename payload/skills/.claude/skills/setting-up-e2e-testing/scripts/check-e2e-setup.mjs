@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 // 準備の検査で実行する確かめを、確かめの名前ごとに行う(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
 // 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
-// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、info。
-// accounts、needs、verified、urls、counts、info は、準備情報.json(形は build-preparation-info.mjs の SCHEMA)を読む。
+// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info。
+// accounts、needs、verified、urls、counts、passwords、teardown、info は、引数の準備情報.json(形は build-preparation-info.mjs の SCHEMA)を読む。prep は、任意の 4 つ目の引数の準備情報.json を読む。secrets は、e2e のフォルダの 準備情報.json があれば読む。
+// accounts は、アカウント.accounts の行の欄 kind(テスト専用の利用者か既にある利用者)と use(使うか、使わないと理由)と、アカウント.passwordFile(パスワードのファイルの場所)を見る。
+// secrets と passwords は、.env.local の値に加えて、アカウント.passwordFile が指すパスワードのファイルの値も探す(値は出さない)。
+// アカウント.passwordFile のパスは、check-password-file.mjs と同じく、頭の ~/ をホームのフォルダに展開し、相対のパスをアプリのリポジトリから解く。
 // accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の実行)の形で確かめる。verified は、工程の引数が「土台」のとき、土台の実行の形で確かめる。
+// prep と verified は、アカウント.accounts の use が「使わない」で始まる行の e2e の名前を、アカウント.usages で指す行の caseIds の ID の群を求めない(prep は、準備情報.json を任意の 4 つ目の引数で受ける)。
 // 終了コード: 0 は合格、1 は不合格、2 は呼び出しの誤りか、読むファイルがない(counts は、counts.json がないときも 1。proposals は、前の写しがないときも 1)。
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -511,7 +516,7 @@ async function checkCounts(file, report, infoFile) {
     if (!code.some((x) => x.includes(query))) fail(`準備情報の データ.counting.listQuery が、prep/ と services/ のコードの中にない(listTables が、この文で問い合わせる)`);
   }
   if (dbFile && dbFile !== 'なし') {
-    if (!fs.existsSync(dbFile)) fail(`${dbFile}: 準備情報の データ.counting.dbFile のファイルがない(サービスは、止めるときにファイルの DB を消さない)`);
+    if (!fs.existsSync(dbFile)) fail(`${dbFile}: 準備情報の データ.counting.dbFile のファイルがない(サービスは、止めるときに表の写し logs/counts-db.sqlite を残す)`);
     else {
       let names = null;
       try {
@@ -542,6 +547,41 @@ async function checkCounts(file, report, infoFile) {
 
 // 準備情報.json を読む。JSON でないときは、呼び出しの誤りとして止める(終了コード 2)。
 const infoOf = (file) => { try { return JSON.parse(read(file)); } catch { return usage(`${file}: JSON でない`); } };
+// 環境変数のファイル(.env.local とパスワードのファイル)の字から、「<名前>=<値>」の行の [名前, 値] の配列を返す。値を囲む引用符は外す。
+const envPairs = (text) => text.split('\n')
+  .map((l) => l.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/))
+  .filter(Boolean)
+  .map((m) => [m[1], m[2].trim().replace(/^(['"])(.*)\1$/, '$2')]);
+// e2e のフォルダを持つ git のリポジトリの一番上のフォルダの実のパスを返す。git のリポジトリでないときは null。
+function repoTop() {
+  const r = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  return r.status === 0 ? fs.realpathSync(r.stdout.trim()) : null;
+}
+// 準備情報の アカウント.passwordFile の値から、パスワードのファイルの絶対パスを返す。値が空か「ない」のときと、欄がないときは null。
+// check-password-file.mjs と同じく、頭の ~ と ~/ はホームのフォルダに展開し、相対のパスはアプリのリポジトリ(repoTop。git のリポジトリでないときは e2e のフォルダ)から解く。
+function passwordFilePath(info) {
+  const p = bare(info?.categories?.アカウント?.passwordFile?.value);
+  if (!p || p === 'ない') return null;
+  return path.resolve(repoTop() ?? '.', p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
+}
+// 準備情報の アカウント.passwordFile が指すパスワードのファイルの [名前, 値] の配列を返す。値が「ない」のときと、欄がないときと、ファイルがないときは空の配列。
+// 値は返すだけで、出さない。
+function passwordFilePairs(info) {
+  const p = passwordFilePath(info);
+  if (!p || !fs.existsSync(p)) return [];
+  try { return envPairs(fs.readFileSync(p, 'utf8')); } catch { return []; }
+}
+// アカウント.accounts の use が「使わない」で始まる行の e2e の名前を、アカウント.usages で指す行の caseIds の ID の集まりを返す。
+// その ID のテストは、ログインできないので保留か未完了になり、prep と verified は、その ID の群を求めない。
+function unusedIds(info) {
+  const off = new Set((info?.categories?.アカウント?.accounts ?? []).filter((r) => bare(r?.use).startsWith('使わない')).map((r) => r?.e2eName));
+  return new Set((info?.categories?.アカウント?.usages ?? []).filter((r) => off.has(r?.e2eName)).flatMap((r) => (Array.isArray(r?.caseIds) ? r.caseIds : [])));
+}
+// .env.local とパスワードのファイルの両方にある変数の名前を、違反にする(名前だけを出し、値は出さない)。
+function sameNames(local, file) {
+  const inLocal = new Set(local.map(([n]) => n));
+  for (const n of new Set(file.map(([k]) => k))) if (inLocal.has(n)) fail(`変数 ${n} が、.env.local とパスワードのファイル(準備情報の アカウント.passwordFile)の両方にある(1 か所だけに置く)`);
+}
 // 準備情報のカテゴリー cat の配列の欄 key を返す。配列でないときは違反にし、空の配列を返す。
 const listOf = (info, cat, key) => { const v = info?.categories?.[cat]?.[key]; if (Array.isArray(v)) return v; fail(`準備情報.json に、配列 ${cat}.${key} がない`); return []; };
 // 行が欄 notCreated(作らない理由)を持ち、key(呼び名か条件)が仮-番号を持つか。テストケースが利用者かデータを決めていない行は、作らずに残してよい。
@@ -555,7 +595,12 @@ const JA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const placeholder = (v) => { const b = bare(v); return /^<.*>$/su.test(b) && !b.includes('</') && JA_CHAR.test(b.slice(1, -1).replace(/"[^"]*"|'[^']*'/gu, '')); };
 const unfilled = (v) => bare(v) === '' || placeholder(v);
 const ALL_ACCOUNTS = 'アカウント.accounts';
-const ALL_KEYS = ['name', 'e2eName', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'howToAdd', 'status'];
+const ALL_KEYS = ['name', 'e2eName', 'kind', 'use', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'howToAdd', 'status'];
+// アカウント.accounts の欄 kind の値(build-preparation-info.mjs の ACCOUNT_KINDS と同じ)。
+const KIND_NEW = 'テスト専用の利用者';
+const KIND_EXISTING = '既にある利用者';
+// アカウント.facts の、アプリの標準の文書がテスト用の環境をテスト専用の環境だと書く行の name(準備情報の雛形の決まり)。
+const TEST_ONLY_FACT = 'アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書く行';
 // 準備の確かめ-土台の群「[準備] テスト用の DB の操作」が持つ、題名の決まった 5 つのテスト。
 const CRUD_GROUP = '[準備] テスト用の DB の操作';
 const CRUD_TESTS = ['作成: 極端な値の行を足して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
@@ -565,11 +610,21 @@ const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイア�
 // テスト専用の利用者を足す作り方。アカウント.accounts の欄 howCreated は、このどれかで始まる。
 const HOW_CREATED = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', 'ユーザーが足した', 'パスワードはテストケースの値'];
 
-// アカウント.accounts の行ごとに、欄がすべて埋まり、e2e の名前が英小文字と数字と - で行ごとに違い、パスワードの変数が e2e の名前から決まる名前で、ユーザー名が e2e- で始まり、作り方がテスト専用の利用者を足す作り方かを見る。
+// アカウント.accounts の行ごとに、欄がすべて埋まり、e2e の名前が英小文字と数字と - で行ごとに違い、パスワードの変数が e2e の名前から決まる名前かを見る。
+// 欄 kind は「テスト専用の利用者」か「既にある利用者」で、欄 use は「使う」か、「使わない: 」のあとに理由を持つ字。
+// kind が「テスト専用の利用者」の行は、ユーザー名が e2e- で始まり、作り方が HOW_CREATED のどれかで始まる。
+// kind が「既にある利用者」の行は、作り方が「既にある」で始まり、use が「使う」のときは、準備情報の アカウント.passwordFile の値が「ない」でなく、
+// アカウント.facts に、name が TEST_ONLY_FACT で、value が「引用できない」でない行がある。
+// kind が「テスト専用の利用者」で、作り方が「パスワードはテストケースの値」で始まり、use が「使う」の行も、アカウント.passwordFile の値が「ない」でない。
+// 引数: rows は アカウント.accounts、passwordFile は アカウント.passwordFile の値(欄がないときは undefined)、facts は アカウント.facts。
 // 戻り値: アカウント.accounts の e2e の名前の集まり。
-function checkAllAccounts(rows) {
+function checkAllAccounts(rows, passwordFile, facts = []) {
   const names = new Set();
-  if (rows.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリの役割と所属の組ごとの、テスト専用の利用者をすべて書く)`);
+  const noFile = passwordFile === undefined || bare(passwordFile) === 'ない';
+  const fileWord = passwordFile === undefined ? 'ない' : '「ない」';
+  const valueOf = (f) => bare(f?.value && typeof f.value === 'object' ? f.value.value : f?.value);
+  const quoted = (Array.isArray(facts) ? facts : []).some((f) => f?.name === TEST_ONLY_FACT && valueOf(f) !== '' && !valueOf(f).startsWith('引用できない'));
+  if (rows.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリの役割と所属の組ごとの、テスト用のアカウントをすべて書く)`);
   for (const r of rows) {
     const e = String(r?.e2eName ?? '');
     for (const k of ALL_KEYS) if (unfilled(r?.[k])) fail(`${ALL_ACCOUNTS} ${e || '(e2e の名前が空)'}: 欄 ${k} が空か「<…>」のまま`);
@@ -578,8 +633,19 @@ function checkAllAccounts(rows) {
     names.add(e);
     const want = `E2E_USER_${e.toUpperCase().replaceAll('-', '_')}_PASSWORD`;
     if (bare(r?.passwordVar) !== want) fail(`${ALL_ACCOUNTS} ${e}: パスワードの変数が「${bare(r?.passwordVar)}」で、${want} でない`);
-    if (!/^e2e-/.test(bare(r?.username))) fail(`${ALL_ACCOUNTS} ${e}: ユーザー名が e2e- で始まらない(テスト専用の利用者だけを書き、事前準備のアカウントを書かない)`);
-    if (!HOW_CREATED.some((h) => String(r?.howCreated ?? '').startsWith(h))) fail(`${ALL_ACCOUNTS} ${e}: 作り方が「${HOW_CREATED.join('」「')}」のどれでも始まらない(テスト専用の利用者を足す作り方を書く)`);
+    const kind = bare(r?.kind);
+    const use = bare(r?.use);
+    if (!unfilled(r?.kind) && ![KIND_NEW, KIND_EXISTING].includes(kind)) fail(`${ALL_ACCOUNTS} ${e}: 欄 kind が「${kind}」で、「${KIND_NEW}」か「${KIND_EXISTING}」でない`);
+    if (!unfilled(r?.use) && use !== '使う' && !/^使わない: \S/u.test(use)) fail(`${ALL_ACCOUNTS} ${e}: 欄 use が「${use}」で、「使う」か「使わない: <理由>」(理由が空でない)でない`);
+    if (kind === KIND_NEW) {
+      if (!/^e2e-/.test(bare(r?.username))) fail(`${ALL_ACCOUNTS} ${e}: kind が「${KIND_NEW}」で、ユーザー名が e2e- で始まらない(テスト専用の利用者のユーザー名の頭に、目印 e2e- を付ける)`);
+      if (!HOW_CREATED.some((h) => String(r?.howCreated ?? '').startsWith(h))) fail(`${ALL_ACCOUNTS} ${e}: kind が「${KIND_NEW}」で、作り方が「${HOW_CREATED.join('」「')}」のどれでも始まらない(テスト専用の利用者を足す作り方を書く)`);
+      if (use === '使う' && noFile && String(r?.howCreated ?? '').startsWith('パスワードはテストケースの値')) fail(`${ALL_ACCOUNTS} ${e}: 作り方が「パスワードはテストケースの値」で use が「使う」なのに、アカウント.passwordFile が${fileWord}(パスワードのファイルが渡されないときは、use を「使わない: <理由>」にする)`);
+    } else if (kind === KIND_EXISTING) {
+      if (!String(r?.howCreated ?? '').startsWith('既にある')) fail(`${ALL_ACCOUNTS} ${e}: kind が「${KIND_EXISTING}」で、作り方が「既にある」で始まらない`);
+      if (use === '使う' && noFile) fail(`${ALL_ACCOUNTS} ${e}: kind が「${KIND_EXISTING}」で use が「使う」なのに、アカウント.passwordFile が${fileWord}(パスワードのファイルが渡されないときは、use を「使わない: <理由>」にする)`);
+      if (use === '使う' && !quoted) fail(`${ALL_ACCOUNTS} ${e}: kind が「${KIND_EXISTING}」で use が「使う」なのに、アカウント.facts に、name が「${TEST_ONLY_FACT}」で value が「引用できない」でない行がない(引用できないときは、use を「使わない: <理由>」にする)`);
+    }
   }
   return names;
 }
@@ -624,15 +690,17 @@ const COMMANDS = {
       if ((r.errors ?? []).length > 0) fail(`${file}: run.errors が ${r.errors.length} 件`);
     }
   },
-  // prep <テストデータの計画> <工程> <report.json>: 作るデータが「なし」でない行ごとに、群「[準備] <工程>-<ID>」のテストが合格。
+  // prep <テストデータの計画> <工程> <report.json> [準備情報.json]: 作るデータが「なし」でない行ごとに、群「[準備] <工程>-<ID>」のテストが合格。
+  // 準備情報.json を渡したときは、使わないアカウントの ID(unusedIds)の行の群を求めない。
   prep() {
-    const [plan, stage, report] = args;
-    if (!plan || !stage || !report) usage('prep <テストデータの計画> <工程> <report.json>');
+    const [plan, stage, report, infoFile] = args;
+    if (!plan || !stage || !report) usage('prep <テストデータの計画> <工程> <report.json> [準備情報.json]');
+    const skip = infoFile ? unusedIds(infoOf(infoFile)) : new Set();
     const t = table(plan, '-');
     const c = col(t, '作るデータ');
     const rs = results([report]).filter((x) => x.kind === 'test');
     for (const r of t.rows) {
-      if (c < 0 || r[c] === 'なし') continue;
+      if (c < 0 || r[c] === 'なし' || skip.has(r[0])) continue;
       const name = `[準備] ${stage}-${r[0]}`;
       const mine = rs.filter((x) => x.titlePath[0] === name);
       if (mine.length === 0) fail(`${r[0]}: 「${name}」のテストがない`);
@@ -687,7 +755,7 @@ const COMMANDS = {
     const [md, infoFile] = args;
     if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json>');
     const info = infoOf(infoFile);
-    const known = checkAllAccounts(listOf(info, 'アカウント', 'accounts'));
+    const known = checkAllAccounts(listOf(info, 'アカウント', 'accounts'), info?.categories?.アカウント?.passwordFile?.value, info?.categories?.アカウント?.facts);
     const us = listOf(info, 'アカウント', 'usages');
     for (const r of us) if (!unmade(r.caseName, r) && !known.has(r.e2eName)) fail(`アカウント.usages ${r.e2eName}: e2e の名前が、${ALL_ACCOUNTS} にない`);
     if (md === '-') return;
@@ -745,6 +813,7 @@ const COMMANDS = {
   // すべての行で「できている」で、行ごとに根拠のテストが合格している。アカウントの行の根拠は、題名「<e2e の名前> でログインする」のテスト(usages の e2e の名前は行ごとに違う)。
   // 要るデータの行の根拠は、欄 caseIds の ID ごとの群「[準備] <工程>-<ID>」で、群のテストがすべて合格し、題名「手順の最初の画面に対象のデータが出る」か「読む手段で対象のデータを読める」のテストを持つ。
   // 呼び名か条件が仮-番号を持ち、欄 notCreated を持つ行(テストケースが利用者かデータを決めていない行)は、作らずに残してよい。仮-番号を持たない行の notCreated は違反。
+  // 使わないアカウントの ID(unusedIds)の群は求めず、欄 caseIds のすべてがその ID の要るデータの行は、状態も求めない。
   verified() {
     const [infoFile, stage, setup, prepReport] = args;
     if (!infoFile || !stage || !setup || !prepReport) usage('verified <準備情報.json> <工程> <setup の report.json> <prep の report.json>');
@@ -753,7 +822,7 @@ const COMMANDS = {
     const title = (x) => x.titlePath[x.titlePath.length - 1];
     const EVIDENCE = ['手順の最初の画面に対象のデータが出る', '読む手段で対象のデータを読める'];
     const login = (e) => rs.some((x) => title(x) === `${e} でログインする` && x.status === 'passed');
-    for (const r of listOf(info, 'アカウント', 'accounts')) {
+    for (const r of listOf(info, 'アカウント', 'accounts').filter((x) => !String(x.use ?? '').startsWith('使わない'))) {
       if (r.status !== DONE) fail(`${ALL_ACCOUNTS} ${r.e2eName}: 状態が「${r.status}」`);
       else if (!login(r.e2eName)) fail(`${ALL_ACCOUNTS} ${r.e2eName}: 状態が「${DONE}」で、合格した「${r.e2eName} でログインする」のテストが report にない`);
     }
@@ -762,16 +831,18 @@ const COMMANDS = {
       if (seen.has(r.e2eName)) fail(`アカウント.usages ${r.e2eName}: e2e の名前が 2 行以上にあり、1 本のテストで 2 行を確かめられない`);
       seen.add(r.e2eName);
       if (r.notCreated !== undefined && !unmade(r.caseName, r)) fail(`アカウント.usages ${r.e2eName}: 欄 notCreated を持ち、呼び名「${r.caseName}」が仮-番号を持たない`);
-      if (unmade(r.caseName, r)) continue;
+      if (unmade(r.caseName, r) || listOf(info, 'アカウント', 'accounts').some((x) => x.e2eName === r.e2eName && String(x.use ?? '').startsWith('使わない'))) continue;
       if (r.status !== DONE) fail(`アカウント.usages ${r.e2eName}: 状態が「${r.status}」`);
       else if (!login(r.e2eName)) fail(`アカウント.usages ${r.e2eName}: 状態が「${DONE}」で、合格した「${r.e2eName} でログインする」のテストが report にない`);
     }
+    const skip = unusedIds(info);
     for (const r of listOf(info, 'データ', 'requiredData')) {
       const ids = Array.isArray(r.caseIds) ? r.caseIds : [];
       if (r.notCreated !== undefined && !unmade(r.name, r)) fail(`データ.requiredData ${ids.join('、')}: 欄 notCreated を持ち、条件「${r.name}」が仮-番号を持たない`);
-      if (unmade(r.name, r)) continue;
+      const live = ids.filter((id) => !skip.has(id));
+      if (unmade(r.name, r) || (ids.length > 0 && live.length === 0)) continue;
       if (r.status !== DONE) { fail(`データ.requiredData ${ids.join('、')}: 状態が「${r.status}」`); continue; }
-      for (const id of ids) {
+      for (const id of live) {
         const mine = rs.filter((x) => x.titlePath[0] === `[準備] ${stage}-${id}`);
         if (mine.length === 0 || !mine.every((x) => x.status === 'passed') || !mine.some((x) => EVIDENCE.includes(title(x)))) fail(`データ.requiredData ${id}: 状態が「${DONE}」で、群「[準備] ${stage}-${id}」に、すべて合格し「${EVIDENCE.join('」か「')}」を持つテストがない`);
       }
@@ -857,14 +928,18 @@ const COMMANDS = {
     if (!file || !report || !infoFile) usage('counts <counts.json> <report.json> <準備情報.json>');
     (await checkCounts(file, report, infoFile)).forEach(fail);
   },
-  // secrets [<テストケースの md>]: .env.local の 6 文字以上の値を、コードと md と、準備情報.json と 準備情報.html(前の流しの 準備情報/ の HTML も)から探す。テストケースの md を渡したときは、その md の中にある値
-  // (人が承認したテストケースが字のまま書いたパスワード。このスキルが作った秘密の値でない)を探さない。
+  // secrets [<テストケースの md>]: .env.local と、準備情報.json の アカウント.passwordFile が指すパスワードのファイル(「ない」でなく、ファイルがあるとき)の 6 文字以上の値を、
+  // コードと md と、準備情報.json と 準備情報.html(前の流しの 準備情報/ の HTML も)から探す。テストケースの md を渡したときは、その md の中にある値
+  // (人が承認したテストケースが字のまま書いたパスワード。このスキルが作った秘密の値でない)を探さない。同じ変数の名前が .env.local とパスワードのファイルの両方にあるときも違反にする。
   secrets() {
     const [md] = args;
     const given = md ? read(md) : '';
-    const all = read('.env.local').split('\n')
-      .map((l) => l.match(/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2'))
-      .filter((v) => v && v.length >= 6);
+    const local = envPairs(read('.env.local'));
+    let info = null;
+    try { info = JSON.parse(fs.readFileSync('準備情報.json', 'utf8')); } catch { info = null; }
+    const file = passwordFilePairs(info);
+    sameNames(local, file);
+    const all = [...local, ...file].map(([, val]) => val).filter((v) => v && v.length >= 6);
     if (all.length === 0) fail('.env.local に、6 文字以上の値がない');
     const vals = all.filter((v) => !given.includes(v));
     const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
@@ -875,18 +950,33 @@ const COMMANDS = {
       if (n > 0) fail(`${f}: 秘密の値が ${n} 種類ある`);
     }
   },
-  // passwords <準備情報.json>: .env.local の E2E_USER_*_PASSWORD の値(空でないもの)が、準備情報の アカウント.accounts の e2eName と role、tests/ の下の *.e2e.ts のテストの題名
-  // (test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、部分の字として含まれるときに、当たった場所と名前と、パスワードの字を *** に伏せた文字を出して不合格にする。パスワードの値は出さない。
-  // .env.local がないときは、呼び出しの誤り(終了コード 2)。
+  // passwords <準備情報.json>: .env.local と、準備情報の アカウント.passwordFile が指すパスワードのファイル(「ない」でなく、ファイルがあるとき)の E2E_USER_*_PASSWORD の値(空でないもの)が、
+  // 準備情報の アカウント.accounts の e2eName と role、tests/ の下の *.e2e.ts のテストの題名(test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、
+  // 部分の字として含まれるときに、当たった場所と名前と、パスワードの字を *** に伏せた文字を出して不合格にする。パスワードの値は出さない。
+  // 同じ変数の名前が .env.local とパスワードのファイルの両方にあるときも、名前だけを出して不合格にする。.env.local がないときは、呼び出しの誤り(終了コード 2)。
+  // use が「使う」の アカウント.accounts の行の passwordVar が、.env.local にもパスワードのファイルにもないか値が空のときも、変数の名前だけを出して不合格にする。
+  // パスワードのファイルが、e2e のフォルダを持つ git のリポジトリの下にあり、git check-ignore -q が 0 でないとき(git の除外にないとき)も不合格にする。
   passwords() {
     const [infoFile] = args;
     if (!infoFile) usage('passwords <準備情報.json>');
     const info = infoOf(infoFile);
-    const pws = read('.env.local').split('\n')
-      .map((l) => l.match(/^\s*(E2E_USER_[A-Za-z0-9_]*_PASSWORD)\s*=\s*(.*)$/))
-      .filter(Boolean)
-      .map((m) => [m[1], m[2].trim().replace(/^(['"])(.*)\1$/, '$2')])
-      .filter(([, val]) => val !== '');
+    const local = envPairs(read('.env.local'));
+    const file = passwordFilePairs(info);
+    sameNames(local, file);
+    const filled = new Set([...local, ...file].filter(([, val]) => val !== '').map(([name]) => name));
+    for (const a of info?.categories?.アカウント?.accounts ?? []) {
+      const n = bare(a?.passwordVar);
+      if (bare(a?.use) === '使う' && /^[A-Z][A-Z0-9_]*$/.test(n) && !filled.has(n)) fail(`変数 ${n}: use が「使う」のアカウント ${a?.e2eName} の変数が、.env.local にもパスワードのファイルにもないか、値が空(パスワードのファイルに置くか、use を「使わない: <理由>」にする)`);
+    }
+    const abs = passwordFilePath(info);
+    const repo = abs ? repoTop() : null;
+    if (repo) {
+      const real = fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
+      const rel = path.relative(repo, real);
+      const inside = rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+      if (inside && spawnSync('git', ['-C', repo, 'check-ignore', '-q', real]).status !== 0) fail('パスワードのファイル(準備情報の アカウント.passwordFile)が、e2e のフォルダを持つ git のリポジトリの下にあり、git の除外にない(リポジトリの外に置くか、git の除外に足す)');
+    }
+    const pws = [...local, ...file].filter(([name, val]) => /^E2E_USER_[A-Za-z0-9_]*_PASSWORD$/.test(name) && val !== '');
     const places = [];
     for (const a of info?.categories?.アカウント?.accounts ?? []) {
       if (typeof a?.e2eName === 'string' && a.e2eName) places.push(['準備情報の e2e の名前', a.e2eName]);
@@ -945,6 +1035,39 @@ const COMMANDS = {
     for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1] === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
+  // teardown <準備情報.json>: prep/data.ts が removeTestUsers を持ち、services/ のコードが、終わりの件数(after)を書いたあとでそれを呼ぶ。
+  // prep/data.ts の配列 KEEP_USERS(removeTestUsers が消さない利用者)の字の中に、アカウント.accounts の kind が「既にある利用者」の行と、作り方が「ユーザーが足した」で始まる行のユーザー名がある。
+  // 環境.shape.shape が「実行のたびに立てて止める」のときは、テスト用の DB を消す。sqlite は、試しを実行したあとに DB のファイル(データ.db.command)が残っていず、
+  // 表の写し(データ.counting.dbFile)を持つ。ほかの DB は、services/ のコードが、ボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)を持つ。
+  teardown() {
+    const [file] = args;
+    if (!file) usage('teardown <準備情報.json>');
+    const c = infoOf(file).categories ?? {};
+    const prep = fs.existsSync('prep/data.ts') ? blankCode(read('prep/data.ts')) : '';
+    if (!/export\s+async\s+function\s+removeTestUsers\s*\(/.test(prep)) fail('prep/data.ts: 目印の利用者(ユーザー名の頭が e2e-)を消す関数 removeTestUsers がない');
+    const keepSrc = prep.match(/export\s+const\s+KEEP_USERS\b[^=]*=\s*\[([^\]]*)\]/);
+    const keep = keepSrc ? [...keepSrc[1].matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]) : [];
+    if (!keepSrc) fail('prep/data.ts: removeTestUsers が消さない利用者の配列 KEEP_USERS(export const KEEP_USERS = [...])がない');
+    for (const a of c.アカウント?.accounts ?? []) {
+      const kept = bare(a?.kind) === KIND_EXISTING || String(a?.howCreated ?? '').startsWith('ユーザーが足した');
+      if (kept && !keep.includes(bare(a?.username))) fail(`prep/data.ts: ${ALL_ACCOUNTS} ${a?.e2eName} のユーザー名「${bare(a?.username)}」が、KEEP_USERS にない(既にある利用者とユーザーが足した利用者は、removeTestUsers で消さない)`);
+    }
+    const svc = walk(['services']).filter((f) => CODE_EXT.test(f)).map((f) => [f, blankCode(read(f))]);
+    const calls = svc.filter(([, s]) => /removeTestUsers\s*\(/.test(s));
+    if (calls.length === 0) fail('services/: removeTestUsers を呼ぶサービスがない(止まるときに、テスト専用の利用者を消す)');
+    for (const [f, s] of calls) if (s.lastIndexOf('removeTestUsers(') < s.lastIndexOf('after')) fail(`${f}: removeTestUsers を、終わりの件数(after)を書く前に呼んでいる(件数の確かめの前と後がずれる)`);
+    if (c.環境?.shape?.shape?.value !== '実行のたびに立てて止める') return;
+    const kind = c.データ?.db?.kind?.value;
+    if (kind === 'sqlite') {
+      const live = String(c.データ?.db?.command?.value ?? '').trim();
+      const copy = String(c.データ?.counting?.dbFile?.value ?? '').trim();
+      if (live && fs.existsSync(live)) fail(`${live}: テスト用の DB のファイルが、止めたあとに残っている(サービスは、表の写しを作ってから消す)`);
+      if (!copy || copy === 'なし' || copy === live) fail(`${file}: データ.counting.dbFile が、表の写し(例: logs/counts-db.sqlite)を指していない`);
+      return;
+    }
+    const all = svc.map(([, s]) => s).join('\n');
+    if (!/\bdown\b[\s\S]{0,80}?(['"\s]-v\b|--volumes)|volume['"]?\s*,\s*['"]rm\b|volume rm\b|\bsupabase\b[\s\S]{0,40}?\bstop\b[\s\S]{0,80}?--no-backup\b/.test(all)) fail('services/: 止めるときに、テスト用の DB をボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)がない');
+  },
   // info <準備情報.json>: 準備情報が build-preparation-info.mjs の SCHEMA の形(16 のカテゴリー、欄、状態の 3 つの値、根拠、題名)に合い、
   // アカウント.accounts が 1 行以上あり、画面の部品.components の name が PART_KINDS の 5 つを持ち、画面の言語が BCP 47 の語で、configSpec がその locale を持ち、
   // データ.db の checkColumn が「<表>: <文字の列>」の形で、marker が E2E- で始まり、どの文字列の値も「<…>」の雛形の字のままでない。
@@ -957,7 +1080,7 @@ const COMMANDS = {
     errs.forEach((e) => fail(`${file}: ${e}`));
     if (errs.length > 0) return;
     const c = data.categories;
-    if (c.アカウント.accounts.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリの役割と所属の組ごとの、テスト専用の利用者をすべて書く)`);
+    if (c.アカウント.accounts.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリの役割と所属の組ごとの、テスト用のアカウントをすべて書く)`);
     for (const k of PART_KINDS) if (!c.画面の部品.components.some((r) => r.name.includes(k))) fail(`画面の部品.components に、name が「${k}」を持つ行がない`);
     const lang = c.画面.language.locale.value;
     if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) fail(`画面.language.locale が「${lang}」で、ja-JP のような BCP 47 の語でない`);

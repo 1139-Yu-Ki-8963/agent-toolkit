@@ -33,6 +33,8 @@ const cat = (properties) => ({ type: 'object', required: Object.keys(properties)
 export const CATEGORY_NAMES = ['環境', 'ログイン', 'アカウント', '画面', '画面の部品', 'データ', 'アプリの前提', 'テストの実行', '根拠', '情報の置き場所', '初回の準備', '依存と外部サービス', '既知の初期状態', '確認の方法', 'つまずきやすい点', '用語'];
 export const SUBTITLE = 'テスト用の環境、アカウント、画面、データ、実行の方法';
 export const NOT_WRITTEN = 'リポジトリに書かれていない';
+// アカウント.accounts の欄 kind の値。check-e2e-setup.mjs の accounts も、この 2 つを使う。
+export const ACCOUNT_KINDS = ['テスト専用の利用者', '既にある利用者'];
 
 export const SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -73,6 +75,8 @@ export const SCHEMA = {
         }),
         アカウント: cat({
           accounts: list('テスト用のアカウントの全体', 'account'),
+          // パスワードのファイル(使う人がリポジトリの外に置く)の場所。値は持たない。
+          passwordFile: item('パスワードのファイルの場所', { type: 'string', 'x-code': true }),
           usages: list('テストケースが使うアカウント', 'usage'),
           facts: list('アカウントの決まり', 'fact'),
         }),
@@ -139,8 +143,9 @@ export const SCHEMA = {
       ports: str('使うポート'), envVars: str('要る環境変数'), healthUrl: code('応答を確かめる URL'), ref,
     }),
     element: row(['locator', 'how'], { name: str('部品'), locator: code('ロケーター'), how: str('作りと探し方') }),
-    account: row(['e2eName', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'howToAdd', 'status'], {
-      name: str('名前'), e2eName: code('e2e の名前'), session: code('ログインの状態'), role: str('役割'), team: str('所属'),
+    account: row(['e2eName', 'kind', 'use', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'howToAdd', 'status'], {
+      name: str('名前'), e2eName: code('e2e の名前'), kind: str('利用者の種類', { enum: ACCOUNT_KINDS }), use: str('使うか', { pattern: '^(使う|使わない: \\S.*)$' }),
+      session: code('ログインの状態'), role: str('役割'), team: str('所属'),
       username: code('ユーザー名'), passwordVar: code('パスワードの変数'), howCreated: str('作り方'), howToAdd: str('ないときの足し方'),
       screens: str('開ける画面'), status: status('ログインの確かめ'),
     }),
@@ -573,6 +578,11 @@ function buildSection(slug, key, secSchema, value, refHref) {
     if (p['x-code']) return { kind: 'code', text: v };
     return { text: v };
   };
+  // 1 つの値の節(item。例: アカウント.passwordFile)は、「項目」と「中身」の 1 行の表。
+  if (!secSchema['x-items'] && !secSchema.items && secSchema.properties?.value) {
+    const r = { id: key, anchor: `${sectionAnchor}-${key}`, evidence: value.evidence, cells: [{ text: secSchema.title }, cellOf('value', secSchema.properties.value, value.value)] };
+    return { key, anchor: sectionAnchor, title: secSchema.title, mode: 'table', columns: [{ title: '項目' }, { title: '中身' }], rows: [r], docs: [{ anchor: r.anchor, name: r.cells[0].text, text: r.cells[1].text }] };
+  }
   if (secSchema['x-items']) {
     const rows = Object.entries(secSchema.properties).map(([k, p]) => ({
       id: k, anchor: `${sectionAnchor}-${k}`, evidence: value[k].evidence,

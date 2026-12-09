@@ -17,6 +17,10 @@ const run = (dir, kind) => spawnSync(process.execPath, [script, dir, kind], { en
 const BEGIN = '// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──';
 const END = '// ── 汎用の DB の操作、ここまで ──';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// 4 つの DB の listColumns の列が、同じキーの並びと同じ値の型を持つかを確かめる。
+const COLUMN_KEYS = ['name', 'type', 'nullable', 'primaryKey', 'hasDefault', 'maxLength'];
+const sameShape = (cols) => Object.values(cols).flat().length > 0 && Object.values(cols).flat().every((c) => same(Object.keys(c), COLUMN_KEYS) && typeof c.name === 'string' && typeof c.type === 'string' && typeof c.nullable === 'boolean' && typeof c.primaryKey === 'boolean' && typeof c.hasDefault === 'boolean' && (c.maxLength === null || (Number.isInteger(c.maxLength) && c.maxLength > 0)));
+const shapes = {};
 let n = 0;
 // e2e のフォルダを作り、prep/data.ts を書き出して import する(同じパスの import は前の部品を返すので、毎回別のフォルダにする)。
 const load = async (kind, start) => {
@@ -95,11 +99,13 @@ try {
   const cols = q.listColumns(db);
   check('読み取り: 表と列の一覧を、型と値なしの可否と主キーかとともに返す', same(Object.keys(cols), ['notes']) && same(cols.notes.map((c) => c.name), ['id', 'title', 'body', 'flag']) && cols.notes[1].nullable === false && cols.notes[2].nullable === true && cols.notes[1].type === 'TEXT' && same(cols.notes.map((c) => c.primaryKey), [true, false, false, false]), JSON.stringify(cols));
   const raw2 = new DatabaseSync(dbFile);
-  raw2.prepare("CREATE TABLE codes (code TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, label VARCHAR(20))").run();
+  raw2.prepare("CREATE TABLE codes (code TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, label VARCHAR(20), wide nvarchar( 30 ), memo CLOB(500), price DECIMAL(10,2))").run();
   raw2.prepare("INSERT INTO codes (code, n) VALUES ('a', 3), ('b', 11)").run();
   raw2.close();
   const cols2 = q.listColumns(db);
-  check('読み取り: sqlite の既定の値は、整数の主キーと DEFAULT の列で真、文字の主キーとほかの列で偽。長さの上限は null', same(cols2.notes.map((c) => c.hasDefault), [true, false, false, false]) && same(cols2.codes.map((c) => [c.name, c.hasDefault, c.maxLength]), [['code', false, null], ['n', true, null], ['label', false, null]]), JSON.stringify(cols2));
+  shapes.sqlite = cols2;
+  check('読み取り: sqlite の既定の値は、整数の主キーと DEFAULT の列で真、文字の主キーとほかの列で偽', same(cols2.notes.map((c) => c.hasDefault), [true, false, false, false]) && same(cols2.codes.map((c) => [c.name, c.hasDefault]), [['code', false], ['n', true], ['label', false], ['wide', false], ['memo', false], ['price', false]]), JSON.stringify(cols2));
+  check('読み取り: sqlite の長さの上限は、文字の型(CHAR、CLOB、TEXT を含む型)の「(<数>)」から読み、数のないか文字でない型は null', same(cols2.codes.map((c) => [c.name, c.maxLength]), [['code', null], ['n', null], ['label', 20], ['wide', 30], ['memo', 500], ['price', null]]) && same(cols2.notes.map((c) => c.maxLength), [null, null, null, null]), JSON.stringify(cols2.codes));
   const raw3 = new DatabaseSync(dbFile);
   raw3.prepare('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT) WITHOUT ROWID').run();
   raw3.close();
@@ -131,7 +137,8 @@ try {
     "const sql = fs.readFileSync(0, 'utf8');",
     'fs.appendFileSync(process.env.FAKE_PSQL_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
     "if (sql.includes('FAIL_ROW')) { process.stderr.write('ERROR:  duplicate key value violates unique constraint \"notes_title_key\"\\n'); process.exit(3); }",
-    "if (sql.includes('count(*) AS n')) process.stdout.write('[{\"n\":3}]\\n');",
+    "if (sql.includes('max(\"n\") AS m')) process.stdout.write(sql.includes('\"empty\"') ? '[{\"m\":null}]\\n' : '[{\"m\":42}]\\n');",
+    "else if (sql.includes('count(*) AS n')) process.stdout.write('[{\"n\":3}]\\n');",
     "else if (sql.includes('information_schema.columns')) process.stdout.write('[{\"tbl\":\"notes\",\"name\":\"id\",\"type\":\"integer\",\"nullable\":false,\"pk\":true,\"dflt\":true,\"len\":null}, \\n {\"tbl\":\"notes\",\"name\":\"body\",\"type\":\"text\",\"nullable\":true,\"pk\":false,\"dflt\":false,\"len\":40}]\\n');",
     "else if (sql.includes('INSERT INTO')) process.stdout.write('[{\"id\":1,\"title\":\"E2E-土台-T2-a\"}]\\n');",
     "else if (sql.includes('RETURNING 1 AS one')) process.stdout.write('[{\"one\":1}, \\n {\"one\":1}]\\n');",
@@ -156,12 +163,15 @@ try {
   check('postgres: 数えるは JSON の件数を数で返す', p.countWhere(pg, 'notes', { title: { prefix: 'E2E-土台-T2-' } }) === 3 && /WHERE strpos\("title"::text, \$e2e_[0-9a-f]{16}\$E2E-土台-T2-\$e2e_[0-9a-f]{16}\$\) = 1/.test(calls()[0].sql), calls()[0]?.sql);
   check('postgres: 読み取りは行の配列を返し、値なしは IS NULL にする', same(p.selectRows(pg, 'notes', { body: null }), []) && calls()[1].sql.includes('SELECT * FROM "notes" WHERE "body" IS NULL'));
   const pc = p.listColumns(pg);
+  shapes.postgres = pc;
+  check('postgres: 既定の値は column_default のある列か is_identity が YES の列で真、長さの上限は character_maximum_length', calls().some((c) => c.sql.includes("(c.column_default IS NOT NULL OR c.is_identity = 'YES'") && c.sql.includes('c.character_maximum_length AS len')));
   check('postgres: 表と列の一覧を、改行をまたぐ JSON から、主キーの制約で主キーかを決めて作る', same(pc, { notes: [{ name: 'id', type: 'integer', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'text', nullable: true, primaryKey: false, hasDefault: false, maxLength: 40 }] }) && calls().some((c) => c.sql.includes("constraint_type = 'PRIMARY KEY'")), JSON.stringify(pc));
   const pu = p.updateRows(pg, 'notes', [{ where: { title: { prefix: 'E2E-' } }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   check('postgres: 更新は変えた行の数を返し、空の where を psql に送らない', same(pu.changed, [2, 0]) && pu.failed.length === 1 && /空の where/.test(pu.failed[0].reason) && calls().length === 4, JSON.stringify(pu));
   const pd = p.deleteRows(pg, 'notes', [{ title: { prefix: 'E2E-' } }, {}]);
   check('postgres: 削除は消した行の数を返し、空の where を psql に送らない', same(pd.deleted, [2, 0]) && pd.failed.length === 1 && calls().length === 5 && calls()[4].sql.includes('DELETE FROM "notes" WHERE strpos('), JSON.stringify(pd));
   check('postgres: 値の中の NUL の字を受け付けない', /NUL/.test(p.insertRows(pg, 'notes', [{ title: 'a\u0000b' }]).failed[0]?.reason ?? '') && calls().length === 5);
+  check('postgres: maxOf は列の最大の値を数で返し、行がない表は null', p.maxOf(pg, 'notes', 'n') === 42 && p.maxOf(pg, 'empty', 'n') === null && calls().some((c) => c.sql.includes('SELECT max("n") AS m FROM "notes"')));
   // postgres: 今のスキーマのほかのスキーマの表を、「<スキーマ>.<表>」で、スキーマと表を別々に二重引用符で囲んで扱う。
   fs.rmSync(log);
   p.insertRows(pg, 'sales.we"ird', [{ 'a.b': 1 }, {}]);
@@ -186,7 +196,8 @@ try {
     "process.stderr.write('mysql: [Warning] Using a password on the command line interface can be insecure.\\n');",
     "if (sql.includes(\"CONVERT(X'4641494c5f524f57' USING utf8mb4)\")) { process.stderr.write('--------------\\nINSERT INTO\\n--------------\\n\\nERROR 1062 (23000) at line 1: Duplicate entry\\n'); process.exit(1); }",
     `if (sql.includes('COLUMN_KEY = \\'PRI\\' ORDER BY')) process.stdout.write(${JSON.stringify(xml([{ name: 'id', auto: '1' }]))});`,
-    `else if (sql.includes('information_schema.COLUMNS c')) process.stdout.write(${JSON.stringify(xml([{ tbl: 'notes', name: 'id', type: 'int', nullable: '0', pk: '1', dflt: '1', len: null }, { tbl: 'notes', name: 'body', type: 'text', nullable: '1', pk: '0', dflt: '0', len: '65535' }]))});`,
+    `else if (sql.includes('max(\`n\`) AS m')) process.stdout.write(sql.includes('\`empty\`') ? ${JSON.stringify(xml([{ m: null }]))} : ${JSON.stringify(xml([{ m: '11' }]))});`,
+    `else if (sql.includes('information_schema.COLUMNS c')) process.stdout.write(${JSON.stringify(xml([{ tbl: 'notes', name: 'id', type: 'int', nullable: '0', pk: '1', dflt: '1', len: null }, { tbl: 'notes', name: 'body', type: 'varchar(255)', nullable: '1', pk: '0', dflt: '0', len: '255' }]))});`,
     `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '2' }]))});`,
     `else if (sql.includes('count(*) AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '3' }]))});`,
     `else if (sql.includes('INSERT INTO')) process.stdout.write(${JSON.stringify(xml([{ id: '7', body: '&lt;a&gt;&amp;&quot;\'\n😀', none: null }]))});`,
@@ -209,12 +220,15 @@ try {
   fs.rmSync(mlog);
   check('mysql: 数えるは、頭の一致を、utf8mb4 のバイトの INSTR で比べる', my.countWhere(mdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && mcalls()[0].sql.includes('WHERE INSTR(CAST(CONVERT(`body` USING utf8mb4) AS BINARY), CAST(CONVERT(X\'' + hex('E2E-') + '\' USING utf8mb4) AS BINARY)) = 1'), mcalls()[0]?.sql);
   check('mysql: 既定の値の字 NULL(MariaDB)を既定の値としない。長さの上限は char と varchar だけ(TEXT の上限は byte の数なので読まない)', /c\.COLUMN_DEFAULT <> \\?'NULL\\?'/.test(fs.readFileSync(path.join(myDir, 'prep', 'data.ts'), 'utf8')) && /WHEN c\.DATA_TYPE IN \(\\?'char\\?', \\?'varchar\\?'\) THEN c\.CHARACTER_MAXIMUM_LENGTH/.test(fs.readFileSync(path.join(myDir, 'prep', 'data.ts'), 'utf8')));
-  check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'text', nullable: true, primaryKey: false, hasDefault: false, maxLength: 65535 }] }));
+  check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'varchar(255)', nullable: true, primaryKey: false, hasDefault: false, maxLength: 255 }] }));
   const mu = my.updateRows(mdb, 'notes', [{ where: { body: null }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   const mUp = mcalls()[2]?.sql ?? '';
   check('mysql: 更新は、先に条件に合う行を数えた数を返し、空の where を送らない', same(mu.changed, [2, 0]) && mu.failed.length === 1 && mUp.startsWith('SELECT count(*) INTO @e2e_n FROM `notes` WHERE `body` IS NULL;\nUPDATE `notes` SET `body` = ') && mcalls().length === 3, mUp);
   const md = my.deleteRows(mdb, 'notes', [{ body: 'x' }]);
   check('mysql: 削除は、先に数えた数を返す', same(md.deleted, [2]) && mcalls()[3].sql.includes('DELETE FROM `notes` WHERE `body` = '), JSON.stringify(md));
+  shapes.mysql = my.listColumns(mdb);
+  check('mysql: 既定の値は COLUMN_DEFAULT のある列か EXTRA が auto_increment を含む列で真', mcalls().some((c) => c.sql.includes("(c.COLUMN_DEFAULT IS NOT NULL AND c.COLUMN_DEFAULT <> 'NULL') OR c.EXTRA LIKE '%auto_increment%'")));
+  check('mysql: maxOf は、文字で返る最大の値を数にし、行がない表は null', my.maxOf(mdb, 'notes', 'n') === 11 && my.maxOf(mdb, 'empty', 'n') === null && mcalls().some((c) => c.sql.includes('SELECT max(`n`) AS m FROM `notes`')));
 
   // mysql: ほかのデータベースの表を「<データベース>.<表>」で扱う。
   fs.rmSync(mlog);
@@ -237,7 +251,8 @@ try {
     "const sql = fs.readFileSync(0, 'utf8');",
     'fs.appendFileSync(process.env.FAKE_SQLCMD_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
     "if (sql.includes(\"N'FAIL_ROW'\")) { process.stderr.write(\"Msg 2627, Level 14, State 1, Server s, Line 4\\nViolation of UNIQUE KEY constraint.\\n\"); process.exit(1); }",
-    `if (sql.includes('INFORMATION_SCHEMA.COLUMNS c')) process.stdout.write(${JSON.stringify(out('[{"tbl":"notes","name":"id","type":"int","nullable":false,"pk":true,"dflt":true,"len":null},{"tbl":"notes","name":"body","type":"nvarchar","nullable":true,"pk":false,"dflt":false,"len":200}]'))});`,
+    `if (sql.includes('max([n]) AS m')) process.stdout.write(sql.includes('[empty]') ? ${JSON.stringify(out('[{"m":null}]'))} : ${JSON.stringify(out('[{"m":7}]'))});`,
+    `else if (sql.includes('INFORMATION_SCHEMA.COLUMNS c')) process.stdout.write(${JSON.stringify(out('[{"tbl":"notes","name":"id","type":"int","nullable":false,"pk":true,"dflt":true,"len":null},{"tbl":"notes","name":"body","type":"nvarchar","nullable":true,"pk":false,"dflt":false,"len":200},{"tbl":"notes","name":"memo","type":"nvarchar","nullable":true,"pk":false,"dflt":false,"len":-1}]'))});`,
     `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(out('[{"n":2}]'))});`,
     `else if (sql.includes('count(*) AS n')) process.stdout.write(${JSON.stringify(out('[{"n":3}]'))});`,
     `else if (sql.includes('INTO #e2e_x')) process.stdout.write(${JSON.stringify(out('[{"id":1,"body":"a\\nb","none":null}]'))});`,
@@ -264,11 +279,15 @@ try {
   fs.rmSync(slog);
   check('sqlserver: 数えるは、頭の一致を、Latin1_General_BIN2 の CHARINDEX で比べる', ss.countWhere(sdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && scalls()[0].sql.includes("WHERE CHARINDEX(N'E2E-', CAST([body] AS nvarchar(max)) COLLATE Latin1_General_BIN2) = 1 FOR JSON PATH, INCLUDE_NULL_VALUES) AS j"), scalls()[0]?.sql);
   check('sqlserver: 読み取りは、NULL の値を 0 行にする', same(ss.selectRows(sdb, 'notes', { body: null }), []) && scalls()[1].sql.includes('SELECT * FROM [notes] WHERE [body] IS NULL FOR JSON'));
-  check('sqlserver: 表と列の一覧を、主キーとともに返す', same(ss.listColumns(sdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'nvarchar', nullable: true, primaryKey: false, hasDefault: false, maxLength: 200 }] }));
+  check('sqlserver: 表と列の一覧を、主キーとともに返す', same(ss.listColumns(sdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'nvarchar', nullable: true, primaryKey: false, hasDefault: false, maxLength: 200 }, { name: 'memo', type: 'nvarchar', nullable: true, primaryKey: false, hasDefault: false, maxLength: null }] }));
   const su = ss.updateRows(sdb, 'notes', [{ where: { body: 'a' }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   check('sqlserver: 更新は @@ROWCOUNT を変えた行の数にし、空の where を送らない', same(su.changed, [2, 0]) && su.failed.length === 1 && scalls()[3].sql.includes("UPDATE [notes] SET [body] = N'x' WHERE [body] = N'a';\nSET @e2e_n = @@ROWCOUNT;") && scalls().length === 4, scalls()[3]?.sql);
   check('sqlserver: 削除は @@ROWCOUNT を消した行の数にする', same(ss.deleteRows(sdb, 'notes', [{ body: 'a' }]).deleted, [2]) && scalls()[4].sql.includes("DELETE FROM [notes] WHERE [body] = N'a';"));
   check('sqlserver: 値の中の NUL の字と、名前の中の改行を受け付けない', /NUL/.test(ss.insertRows(sdb, 'notes', [{ body: 'a\u0000b' }]).failed[0]?.reason ?? '') && /名前/.test(ss.insertRows(sdb, 'no\ntes', [{ body: 'a' }]).failed[0]?.reason ?? '') && scalls().length === 5);
+  shapes.sqlserver = ss.listColumns(sdb);
+  check('sqlserver: 既定の値は COLUMN_DEFAULT のある列か IsIdentity が 1 の列で真、長さの上限の -1(max)は null', scalls().some((c) => c.sql.includes("OR c.COLUMN_DEFAULT IS NOT NULL OR COLUMNPROPERTY(OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)), c.COLUMN_NAME, 'IsIdentity') = 1") && c.sql.includes('CASE WHEN c.CHARACTER_MAXIMUM_LENGTH > 0 THEN c.CHARACTER_MAXIMUM_LENGTH END AS len')) && shapes.sqlserver.notes[2].maxLength === null, JSON.stringify(shapes.sqlserver));
+  check('sqlserver: maxOf は列の最大の値を数で返し、行がない表は null', ss.maxOf(sdb, 'notes', 'n') === 7 && ss.maxOf(sdb, 'empty', 'n') === null && scalls().some((c) => c.sql.includes('SELECT max([n]) AS m FROM [notes]')));
+  check('4 つの DB の listColumns の列は、同じキー(name、type、nullable、primaryKey、hasDefault、maxLength)と同じ値の型で返る', ['sqlite', 'postgres', 'mysql', 'sqlserver'].every((k) => shapes[k] && sameShape(shapes[k])), JSON.stringify(shapes));
   // sqlserver: ほかのスキーマの表を「<スキーマ>.<表>」で扱う。
   fs.rmSync(slog);
   ss.insertRows(sdb, 'sales.we]ird', [{ id: 1 }]);
