@@ -44,11 +44,15 @@
 | 項目 | 値 | 取る場所 |
 |---|---|---|
 | `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
-| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。目印を入れる列は、書かない。スクリプトが、準備の一式の `listColumns` が返す子の表の列の一覧から、次の決まりで選ぶ。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を候補とし、表の定義の順に並べる。候補のうち、点検用の値 `values.json` の項目に使われていない最初の列を、目印の列とする(画面の項目の値を目印で潰さないため)。すべて使われているときは、候補の最初の列とする。候補がないときは、一意の列のうち文字の型の列を候補とする。それもないときは、テストが止まる | 準備情報.json の `データ.kinds` と、DB の定義のコード |
-| `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }`。ないときは `"ない"`。根拠 `evidence` の引用は、親の表の名前を含む行(複数の行に書いた問い合わせでは、JOIN の行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。`<スキーマ>.<表>` の名前は、表の名前の部分で照らし合わせる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
+| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。`unique` は、子の表の一意の列(主キーを除く。一意の制約か一意の索引を持つ列)のすべてを書き、ないときは `[]` とする。目印を入れる列は、書かない(下の「目印の列の選び方」で、スクリプトが選ぶ) | 準備情報.json の `データ.kinds` と、DB の定義のコード |
+| `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。ないときは `"ない"`。`unique` は、`child` の `unique` と同じ形で、親の表の一意の列(主キーを除く)のすべてを書き、ないときは `[]` とする。`unique` の根拠 `evidence` は、DB の定義のコードの、その列の一意の制約か一意の索引の行とし、スクリプト `facts.js` が、その行にその文字があるかを確かめる。根拠 `evidence` の引用は、親の表の名前を含む行(複数の行に書いた問い合わせでは、JOIN の行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。`<スキーマ>.<表>` の名前は、表の名前の部分で照らし合わせる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
 | `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }` か、`value` の代わりに `"lookup": { "table": "<その人の値を持つ表>", "where": { "<列>": "<固定の値>" }, "pick": "<その人の値の列>" }` を持つ形。ないときは `"ない"`。その人の値が、ファイルに書いた固定の値のときは `value` を、テスト用の環境を立てるたびに DB が振る値(`INSERT … RETURNING id` で振る id のように、どのファイルにも書いていない値)のときは `lookup` を書く。`value` と `lookup` は、一緒に書かない。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、`value` のときはその人の値を含む行、`lookup` のときは `where` のすべての値を含む行(準備情報.json か、その行を足す準備の一式のコードの行)とし、スクリプトが確かめる。`where` の値は、その行の文字そのままの固定の値とする。テストは、`lookup` の表と `where` と `pick` の列が、準備の一式の `listColumns` の列の一覧にあるかを確かめてから、準備の一式の `selectRows` で `where` に合う 1 行を引き、`pick` の列の値をその人の値にする。表か列がないときと、引けた行が 1 行でないときは、テストが、失敗の種類を持たない失敗で止まる | 画面の行を読む問い合わせと、準備情報.json の `アカウント.accounts` のテスト専用の利用者の行と、その利用者を足す準備の一式のファイル(事前準備のアカウントの行は読まない) |
 | `filterColumn` | 画面に絞り込みの欄があるとき(`kit.json` の `filter` の `inputSelector` が「ない」でないとき)だけ `{ "table": "<子の表か親の表>", "column": "<絞り込みの欄が探す列>", "evidence": … }`。絞り込みの欄がないとき(`inputSelector` が「ない」のとき)は `"ない"`。`evidence` の引用は、画面の行を読む問い合わせの、その列で絞る行(列の名前と、比べる式 `=`、`LIKE`、`IN`、`<`、`>` のどれかを含む行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。絞り込みの欄があるのに「ない」と書いたとき、ないのに書いたとき、表が子の表でも親の表でもないときは、外れになる。絞り込みの欄が 2 つ以上あるときは、画面のコードで最初に出る、文字を入れる欄(`maxlength` がないか 8 以上の `input`)が探す列を書く | 画面の行を読む問い合わせ(サーバーのコードと SQL)と、画面のコード |
 
+- 目印の列の選び方: 共通の部品が、準備の一式の `listColumns` が返す列の一覧から、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を、次の 4 段の順に候補に並べる(同じ段の中は表の定義の順)。1 段目は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 段目は子の表の一意の列(主キー、親に結ぶ列、ログインした人に結ぶ列を除く)、3 段目は親の表の、主キーでも一意の列でもない列、4 段目は親の表の一意の列(主キーを除く)。候補のうち、項目の列(`items.json` の `name` と `values.json` の値の組のキー)でない最初の列を、目印の列とする。項目の列は、画面に出す点検用の値を目印で潰すので、どの段でも目印の列にしない。
+- 目印の列が親の表の列のときは、点検用の親の行のその列に目印を入れ、子の行は、目印を持つ親の行に親に結ぶ列 `joinColumn` でたどって、数えて消す。
+- 目印の列の候補がないときの中止: 子の表にも親の表にも候補がないときは、テスト「ふだんの 1 行を読む」が、行を読む前の確かめで止まる(step 3-8)。候補がすべて項目の列のときは、`make-db-tests.js --plan-only` が、テスト「ふだんの 1 行を読む」が `kit-rows.json` に書いた候補 `marks` と `items.json` から見分け、行を入れる前に中止の 3 行で止まる(step 3-14)。項目は step 3-11 で決まるので、この中止は step 3-8 より前にはできない。
+- 一意の列の値: 項目でない一意の列(子の表と親の表)には、目印-行の番号(長さから決めた桁)を入れる。桁は min(6, 長さ - 9)(長さが「ない」ときは 6)で、3 に足りない項目でない一意の列があるときは、`make-db-tests.js --plan-only` が中止する。項目の一意の列は、状態の値を保ったまま行ごとに違う値にするため、値が同じ状態の前の行か、テスト用の DB にすでにある行と重なるときだけ、値の末尾 4 文字を、行の番号の 4 桁に置き換える(長さの上限を超えるときは頭を詰め、上限が 4 文字に足りないときは止まる)。重ならない値は、そのまま入れる。番号は 1 から振り、置き換えた値も重なれば進める。文字でない値と値なしは変えない(重なると DB が受け付けず、調べるテストが「一意の重なり」と挙げる)。測る道具は、その項目の値を、置き換えない頭の文字(3 文字以上のとき。短い値は値のまま)で画面から探す。この扱いは、`adjust.js --summary` がレポートの「合わせた所」に載せる。
 - 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "準備情報.json", "line": 61, "quote": "\"url\": \"/clients\"" } }`
 - `lookup` の例(架空の値): `"login": { "column": "team_id", "lookup": { "table": "team", "where": { "name": "e2e-team-a" }, "pick": "id" }, "evidence": { "file": "../backend/app/routers/members.py", "line": 60, "quote": "TeamMembership.team_id == our_team_id" }, "valueEvidence": { "file": "prep/data.ts", "line": 70, "quote": "'e2e-team-a'" } }`
 - `lookup` の値は、ふだんの 1 行を読むテストが行を読む前に引き、行を入れるテスト(測る、赤い枠を撮る、調べる)が点検用の行を組み立てる前に引き、点検用の行のログインした人に結ぶ列に入れる。ふだんの 1 行を読むテストで引けないときは step 3-8 が中止し、測るテストで引けないときは、測るテストが `failure.json` を書かずに失敗するので、調べて合わせる step へ進む。
@@ -67,7 +71,8 @@
   "row": { "<列>": <値> },
   "child": { "table": "<子の表>", "row": { "<列>": <値> } },
   "parent": null,
-  "columns": { "<列>": { "nullable": false, "primaryKey": true } }
+  "columns": { "<列>": { "nullable": false, "primaryKey": true } },
+  "marks": [{ "side": "child", "column": "<列>", "name": "<項目の名前の形>" }]
 }
 ```
 
@@ -75,6 +80,7 @@
 - `row` は、親の行の列と子の行の列を並べた 1 行とする。子の表に同じ名前の列がある親の表の列は、`<親の表の名前(スキーマを除く)>__<列>`(例: `groups__name`)の名前で持ち、子の表の値を上書きしない。画面の問い合わせが親の表の列を読む項目の名前は、この名前とする。画面の項目の名前は、`row` の列の名前とする。`make-items.js` は `row` を読む。
 - `parent` は、親の表があるときだけ `{ "table": …, "row": … }` を持つ。
 - `columns` は、`row` と同じく親の表の列と子の表の列を並べ(同じ名前の親の表の列は `<親の表の名前>__<列>`)、列ごとの `nullable`(値なしを許すとき `true`)と `primaryKey`(主キーのとき `true`)を持つ。`make-items.js` は、DB の道の必須かの答えを、この 2 つで確かめる。
+- `marks` は、目印の列の候補を、「目印の列の選び方」の 4 段の順に持つ。`side` は列がある表(`child` か `parent`)、`name` は項目の名前の形(親の表の列で、子の表に同じ名前の列があるときは `<親の表の名前>__<列>`)とする。`make-db-tests.js --plan-only` は、`marks` がすべて項目の列のときに中止する。
 
 ## 設定のファイルの雛形
 
@@ -128,7 +134,7 @@ import '../../tests/auth.setup.e2e.ts';
 | `keys`(`child`、`parent`) | `insertState` の、主キーの値の作り方。`mark` は、目印-行の番号(4 桁)の文字とし、長さの上限が足りないときは、頭 `W` と目印の頭と番号を長さに詰め、入れる前に同じ値の行があれば番号を進める。`max` は、今の最大の値(準備の一式の `maxOf`、ないときは `selectRows` で読んだ行の最大)の続きの数 | 主キーを入れない(DB が振る) |
 | `fill`(`[{ side, column, value }]`) | `build` の、値なしの列に入れる値 | 入れない |
 
-共通の部品は、アダプタ `adapter.ts` の 4 つの差し込み口を、画面を開いた直後(`afterOpen`)、絞り込む所(`narrow`)、行が出るのを待つ所(`waitShown`)、DB に入れる前の 1 行ごと(`patchRow`)で呼ぶ。`patchRow` が、項目の列(`items.json` の `name`)、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列の値を変えたときは、止まる。共通の部品は、測るテストの失敗の種類を決める関数(`failureOf`、`allRejectedError`)と、調べるテストの 3 つの道具(`probeShown`、`probeRejected`、`probeHeadings`)も持つ。
+共通の部品は、アダプタ `adapter.ts` の 4 つの差し込み口を、画面を開いた直後(`afterOpen`)、絞り込む所(`narrow`)、行が出るのを待つ所(`waitShown`)、DB に入れる前の 1 行ごと(`patchRow`)で呼ぶ。`patchRow` が、項目の列(`items.json` の `name` と `values.json` の値の組のキー)、目印と絞り込みの列(その列がある表の行)、一意の列(子の表と親の表)、主キー、親に結ぶ列、ログインした人に結ぶ列の値を変えたときは、止まる。共通の部品は、測るテストの失敗の種類を決める関数(`failureOf`、`allRejectedError`)と、調べるテストの 3 つの道具(`probeShown`、`probeRejected`、`probeHeadings`)も持つ。
 
 行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、準備情報.json の `画面の部品.components` の name「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。`waitRows` は、行が出たら `true`、待ちの上限までに出なければ `false` を返し、待ちの上限を引数で受ける。絞り込みの欄がある画面で行を見る状態は、`show` が、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直し、やり直しは 3 回までとする(開き直した画面の初期化が、絞り込みのあとに一覧を初めの表示に戻すことがある)。絞り込みの欄がない画面と、0 行の状態は、15 秒まで待つ。15 秒か、やり直しの 3 回で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
 
@@ -142,7 +148,7 @@ import * as ADAPTER from './adapter.ts';
 // 値の組を、中まで書き換えられないようにする。アダプタが、絞り込みの欄や列の決まりを変えられないようにするため。
 const deepFreeze = <T,>(o: T): T => { if (o && typeof o === 'object') { for (const v of Object.values(o)) deepFreeze(v); Object.freeze(o); } return o; };
 export const KIT = deepFreeze(⟦KIT⟧);
-// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child と parent(表、主キー、一意の列 unique(列、連番の桁 digits、長さの上限 maxLength)。parent は親に結ぶ列 joinColumn も持つ)、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
 export const FACTS_FILE = ⟦FACTS_FILE⟧;
@@ -197,41 +203,60 @@ export function dbOf(services: any): any {
 // 目印は、頭 WC と、values.json の中身から決めた 6 桁の 16 進(同じ入力から同じ目印にし、画面写真に写る目印を、実行するたびに同じにする)。
 export const newMark = () => 'WC' + createHash('sha256').update(readFileSync(join(OUT, 'values.json'))).digest('hex').slice(0, 6);
 
-// 目印の列の候補。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列を、表の定義の順に並べる。1 つもないときは、一意の列のうち文字の型の列を、表の定義の順に並べる。どちらもないときは止まる。
-const TEXT_TYPE = /char|text|clob|string/i;
-async function markCandidates(svc: any): Promise<string[]> {
-  const cols: { name: string; type: string; primaryKey?: boolean }[] = (await allColumns(svc))[KIT.child.table] ?? [];
-  const unique = new Set<string>(KIT.child.unique.map((u: { column: string }) => u.column));
-  const skip = new Set<string>([KIT.child.primaryKey, ...unique, ...(KIT.parent ? [KIT.parent.joinColumn] : [])]);
-  const text = cols.filter((c) => TEXT_TYPE.test(c.type));
-  const plain = text.filter((c) => !c.primaryKey && !skip.has(c.name)).map((c) => c.name);
-  const out = plain.length > 0 ? plain : text.filter((c) => unique.has(c.name) && c.name !== KIT.child.primaryKey).map((c) => c.name);
-  if (out.length === 0) throw new Error('子の表 ' + KIT.child.table + ' に、目印を入れられる文字の列がない(主キー、一意の列、親に結ぶ列を除く)');
+type Side = 'child' | 'parent';
+// 目印の列。side は列がある表(child か parent)、name は項目の名前の形(親の表の列で、子の表に同じ名前の列があるときは parentColumnName の名前)。
+export type MarkCol = { side: Side; column: string; name: string };
+const tableOf = (side: Side): string => (side === 'parent' ? (KIT.parent as any).table : KIT.child.table);
+
+// 項目の列の名前。items.json の name と、values.json の値の組のキーを合わせる。目印の列と、一意の列の値の作り方と、アダプタが変えてはいけない列を決めるのに使う。どちらのファイルもないとき(ふだんの 1 行を読むとき)は空。
+let itemNamesCache: Set<string> | null = null;
+function itemNames(): Set<string> {
+  if (itemNamesCache) return itemNamesCache;
+  const out = new Set<string>();
+  try { for (const it of read('items.json').items ?? []) out.add(it.name); } catch (e) { /* items.json がないときは足さない */ }
+  try { for (const r of (Object.values(read('values.json').sets ?? {}) as Row[][]).flat()) for (const k of Object.keys(r)) out.add(k); } catch (e) { /* values.json がないときは足さない */ }
+  itemNamesCache = out;
   return out;
 }
 
-// 目印の列は、候補のうち、点検用の値(values.json)の項目に使われていない最初の列とし、すべて使われているときは、候補の最初の列とする。画面の項目の値を、目印で潰さないため。AI は選ばない。
-let markColumnCache: string | null = null;
-export async function markColumnOf(svc: any): Promise<string> {
-  if (markColumnCache) return markColumnCache;
-  const cand = await markCandidates(svc);
-  let used = new Set<string>();
-  try {
-    const v = read('values.json');
-    used = new Set<string>((Object.values(v.sets ?? {}) as Row[][]).flat().flatMap((r) => Object.keys(r)));
-  } catch (e) { /* values.json がないときは、候補の最初の列にする */ }
-  markColumnCache = cand.find((c) => !used.has(c)) ?? cand[0];
-  return markColumnCache;
+// 列の、項目の名前の形。親の表の列で、子の表に同じ名前の列があるときは parentColumnName の名前、ほかは列の名前。
+const nameOn = (side: Side, c: string, childNames: Set<string>) => (side === 'parent' && childNames.has(c) ? parentColumnName(c) : c);
+
+// 目印の列の候補。文字の型の列(型の名前が char、text、clob、string のどれかを含む列)を、次の 4 段の順に並べる(同じ段の中は表の定義の順)。1 段目は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 段目は子の表の、一意の列のうち主キーでも親に結ぶ列でもログインした人に結ぶ列でもない列、3 段目は親の表の、主キーでも一意の列でもない列、4 段目は親の表の、一意の列のうち主キーでない列。どの段にもないときは、点検用の行を見分けられないので止まる。項目の列かは、ここでは見ない(markColumnOf が見る)。
+const TEXT_TYPE = /char|text|clob|string/i;
+export async function markCandidates(svc: any): Promise<MarkCol[]> {
+  const all = await allColumns(svc);
+  const childNames = new Set<string>((all[KIT.child.table] ?? []).map((c: { name: string }) => c.name));
+  const out: MarkCol[] = [];
+  const add = (side: Side, key: string, unique: string[], skip: string[]) => {
+    const text = (all[tableOf(side)] ?? []).filter((c: any) => TEXT_TYPE.test(String(c.type ?? '')) && !isKey(c, key) && !skip.includes(c.name));
+    for (const u of [false, true]) for (const c of text.filter((c: any) => unique.includes(c.name) === u)) out.push({ side, column: c.name, name: nameOn(side, c.name, childNames) });
+  };
+  add('child', KIT.child.primaryKey, KIT.child.unique.map((u: { column: string }) => u.column), [...(KIT.parent ? [KIT.parent.joinColumn] : []), ...(KIT.login ? [KIT.login.column] : [])]);
+  if (KIT.parent) add('parent', KIT.parent.primaryKey, KIT.parent.unique.map((u: { column: string }) => u.column), []);
+  if (out.length === 0) throw new Error((KIT.parent ? '子の表 ' + KIT.child.table + ' にも親の表 ' + KIT.parent.table + ' にも' : '子の表 ' + KIT.child.table + ' に') + '、目印を入れられる文字の列(主キー、親に結ぶ列、ログインした人に結ぶ列でない、文字の型の列)がなく、点検用の行を見分けられない。DB の道では扱えない');
+  return out;
 }
 
-// 点検の前に、頭が WC の行が 1 行でもあれば止まる。目印の列は、values.json がまだないので、候補のすべての列で数える。絞り込みの欄が探す列が、親の表の列のときは、親の表のその列の頭が WC の行も数え、子の表の列で候補にない列のときは、その列も数える。
+// 目印の列は、候補のうち、項目の列(itemNames)でない最初の列とする。項目の列は、画面に出す点検用の値を目印で潰すので、どの段でも使わない。項目でない候補がないときは止まる。AI は選ばない。
+let markColumnCache: MarkCol | null = null;
+export async function markColumnOf(svc: any): Promise<MarkCol> {
+  if (markColumnCache) return markColumnCache;
+  const cand = await markCandidates(svc);
+  const items = itemNames();
+  const m = cand.find((c) => !items.has(c.name));
+  if (!m) throw new Error('目印を入れられる文字の列(' + cand.map((c) => tableOf(c.side) + '.' + c.column).join('、') + ')が、すべて項目の列で、点検用の行を見分けられない。DB の道では扱えない');
+  markColumnCache = m;
+  return m;
+}
+
+// 点検の前に、頭が WC の行が 1 行でもあれば止まる。目印の列は、項目がまだ決まらないことがあるので、候補のすべての列(子の表と親の表)で数える。絞り込みの欄が探す列が候補にないときは、その列(子の表か親の表)も数える。
 export async function leftover(svc: any): Promise<void> {
   let n = 0;
-  const cols = await markCandidates(svc);
+  const cols: { side: Side; column: string }[] = await markCandidates(svc);
   const fc = KIT.filterColumn;
-  if (fc && fc.side === 'child' && !cols.includes(fc.column)) cols.push(fc.column);
-  for (const c of cols) n += await svc.countWhere(KIT.child.table, { [c]: { prefix: 'WC' } });
-  if (fc && fc.side === 'parent' && KIT.parent) n += await svc.countWhere(KIT.parent.table, { [fc.column]: { prefix: 'WC' } });
+  if (fc && !cols.some((c) => c.side === fc.side && c.column === fc.column)) cols.push({ side: fc.side, column: fc.column });
+  for (const c of cols) n += await svc.countWhere(tableOf(c.side), { [c.column]: { prefix: 'WC' } });
   if (n > 0) throw new Error('頭が WC の行が ' + n + ' 行残っている。消してから実行し直す');
 }
 
@@ -308,15 +333,30 @@ export async function normalRow(svc: any): Promise<Normal> {
   return { child, parent: ps[0] };
 }
 
-// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。絞り込みの欄が探す列には、目印-行の番号(4 桁)を入れる(親の表の列なら親の行)。合わせ方の fill の列は、値なしのときだけ、その値を入れる。
-export function build(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
+// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。目印の列(markCol の side の表)には目印を、絞り込みの欄が探す列には、目印-行の番号(4 桁)を入れる(親の表の列なら親の行)。合わせ方の fill の列は、値なしのときだけ、その値を入れる。
+export function build(normal: Normal, values: Row[], mark: string, markCol: MarkCol): { child: Row; parent: Row | null }[] {
   const fill = (row: Row, side: string) => { for (const f of ADJUST.fill ?? []) if (f.side === side && row[f.column] == null) row[f.column] = f.value; return row; };
   return buildRaw(normal, values, mark, markCol).map((b) => ({ child: fill(b.child, 'child'), parent: b.parent ? fill(b.parent, 'parent') : null }));
 }
 
-function buildRaw(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
+// 一意の列(子の表と親の表)のうち、項目の列であるもの。name は項目の名前の形、maxLength は記入の長さの上限(ないときは null)。項目でない一意の列には目印-連番を入れ、項目の一意の列は、状態の値を保って行ごとに違う値にする(distinctUnique)。
+type UniqueCol = { side: Side; column: string; name: string; maxLength: number | null };
+function uniqueItemList(childNames: Set<string>): UniqueCol[] {
+  const items = itemNames();
+  const list = (side: Side, us: { column: string; maxLength: number | null }[]) => us.map((u) => ({ side, column: u.column, name: nameOn(side, u.column, childNames), maxLength: u.maxLength })).filter((u) => items.has(u.name));
+  return [...list('child', KIT.child.unique), ...(KIT.parent ? list('parent', KIT.parent.unique) : [])];
+}
+
+// 項目でない一意の列の値。目印-行の番号(記入の長さから決めた桁 digits)。桁が 3 に足りないときは、1,000 行の連番が入らないので止まる。
+function uniqueMark(mark: string, i: number, u: { column: string; digits: number; maxLength: number | null }): string {
+  if (u.digits < 3) throw new Error('一意の列 ' + u.column + ' の長さが ' + u.maxLength + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + u.digits + ' になる)');
+  return mark + '-' + String(i + 1).padStart(u.digits, '0');
+}
+
+function buildRaw(normal: Normal, values: Row[], mark: string, markCol: MarkCol): { child: Row; parent: Row | null }[] {
   const ck = Object.keys(normal.child);
   const pk = normal.parent ? Object.keys(normal.parent) : [];
+  const own = new Set<string>(uniqueItemList(new Set<string>(ck)).map((u) => u.side + '.' + u.column));
   return values.map((v, i) => {
     const named = pk.filter((c) => ck.includes(c)).map(parentColumnName);
     for (const k of Object.keys(v)) if (!ck.includes(k) && !pk.includes(k) && !named.includes(k)) throw new Error('項目 ' + k + ' が、表の列にない(ふだんの 1 行 kit-rows.json の列は、' + [...ck, ...named, ...pk].join('、') + ')');
@@ -325,11 +365,11 @@ function buildRaw(normal: Normal, values: Row[], mark: string, markCol: string):
       if (c === KIT.child.primaryKey || (KIT.parent && c === KIT.parent.joinColumn)) continue;
       child[c] = Object.hasOwn(v, c) ? v[c] : normal.child[c];
     }
-    child[markCol] = mark;
+    if (markCol.side === 'child') child[markCol.column] = mark;
     const fc = KIT.filterColumn;
     const filterValue = mark + '-' + String(i + 1).padStart(4, '0');
     if (fc && fc.side === 'child') child[fc.column] = filterValue;
-    for (const u of KIT.child.unique) child[u.column] = mark + '-' + String(i + 1).padStart(u.digits, '0');
+    for (const u of KIT.child.unique) if (!own.has('child.' + u.column)) child[u.column] = uniqueMark(mark, i, u);
     let parent: Row | null = null;
     if (normal.parent && KIT.parent) {
       parent = {};
@@ -337,10 +377,57 @@ function buildRaw(normal: Normal, values: Row[], mark: string, markCol: string):
         if (c === KIT.parent.primaryKey) continue;
         parent[c] = Object.hasOwn(v, parentColumnName(c)) ? v[parentColumnName(c)] : Object.hasOwn(v, c) && !ck.includes(c) ? v[c] : normal.parent[c];
       }
+      if (markCol.side === 'parent') parent[markCol.column] = mark;
       if (fc && fc.side === 'parent') parent[fc.column] = filterValue;
+      for (const u of KIT.parent.unique) if (!own.has('parent.' + u.column)) parent[u.column] = uniqueMark(mark, i, u);
     }
     return { child, parent };
   });
+}
+
+// 項目の一意の列の値の、置き換える末尾の文字の数。行の番号を、この桁の数で入れる。
+export const UNIQUE_TAIL = 4;
+
+// 項目の一意の列の、行ごとに違う値。状態の値の末尾 UNIQUE_TAIL 文字(文字は Unicode の 1 字ずつで数える)を、番号 n の 4 桁に置き換える。長さの上限 max を超えるときは、頭を詰める。上限が 4 文字に足りないときと、番号が 4 桁を超えるときは止まる。
+export function uniqueTail(v: string, n: number, max: number | null, column: string): string {
+  const no = String(n).padStart(UNIQUE_TAIL, '0');
+  if (no.length > UNIQUE_TAIL) throw new Error('一意の項目の列 ' + column + ' に、行ごとに違う値を ' + (10 ** UNIQUE_TAIL - 1) + ' 通りより多く作れない');
+  if (max !== null && max < UNIQUE_TAIL) throw new Error('一意の項目の列 ' + column + ' の長さの上限 ' + max + ' 文字に、行ごとに違う値が入らない');
+  const chars = [...v];
+  const head = chars.slice(0, Math.max(0, chars.length - UNIQUE_TAIL));
+  return head.slice(0, max === null ? head.length : max - UNIQUE_TAIL).join('') + no;
+}
+
+// 項目の一意の列の値を、行ごとに違う値にする。値が、同じ組の前の行か、テスト用の DB にすでにある行と重なるときだけ、uniqueTail で置き換える(重ならない値は、状態の値を保つため、そのまま入れる)。番号は 1 から振り、置き換えた値も重なれば進める。長さの上限は、記入の maxLength、ないときは準備の一式の listColumns の maxLength とする。文字でない値と値なしは変えない。
+async function distinctUnique(svc: any, built: { child: Row; parent: Row | null }[], normal: Normal): Promise<void> {
+  const all = await allColumns(svc);
+  for (const u of uniqueItemList(new Set<string>(Object.keys(normal.child)))) {
+    const table = tableOf(u.side);
+    const col = (all[table] ?? []).find((c: any) => c.name === u.column);
+    const max = u.maxLength ?? (col && typeof col.maxLength === 'number' ? col.maxLength : null);
+    const used = new Set<string>();
+    let n = 0;
+    for (const b of built) {
+      const row = u.side === 'child' ? b.child : b.parent;
+      if (!row || typeof row[u.column] !== 'string') continue;
+      let x: string = row[u.column];
+      while (used.has(x) || (await svc.countWhere(table, { [u.column]: x })) > 0) { n++; x = uniqueTail(row[u.column], n, max, table + '.' + u.column); }
+      used.add(x);
+      row[u.column] = x;
+    }
+  }
+}
+
+// 測る道具に渡す、点検用の行ごとの値の文字(measure-breaks.js の rowStrings と同じ並び)。項目の一意の列の文字の値は、重なるときに末尾を番号に置き換えて入れるので、置き換えない頭の文字(3 文字以上のとき)で探す。頭が 3 文字に足りない短い値は、値のまま探す。
+export function rowProbes(values: any, normal: Normal): string[][] {
+  const names = new Map<string, string>();
+  try { for (const it of read('items.json').items ?? []) names.set(it.label, it.name); } catch (e) { /* items.json がないときは、置き換えない */ }
+  const uniq = new Set<string>(uniqueItemList(new Set<string>(Object.keys(normal.child))).map((u) => u.name));
+  const head = (s: string) => { const c = [...s]; return c.length - UNIQUE_TAIL >= 3 ? c.slice(0, c.length - UNIQUE_TAIL).join('') : s; };
+  return values.sets.worst.map((row: Row, i: number) => values.values.filter((v: any) => v.state === 'worst' && v.row === i).flatMap((v: any) => {
+    const name = names.get(v.item) ?? '';
+    return uniq.has(name) && typeof row[name] === 'string' ? v.search.map(head) : v.search;
+  }));
 }
 
 // 主キーの列の長さの上限。準備の一式の listColumns が maxLength を返すときだけ数、ほかは null。
@@ -381,22 +468,18 @@ async function assignKeys(svc: any, rows: Row[], side: 'child' | 'parent', table
   }
 }
 
-// アダプタの patchRow が変えてはいけない列。項目の列(items.json の name)、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列。
-let itemNamesCache: Set<string> | null = null;
-function itemNames(): Set<string> {
-  if (!itemNamesCache) { try { itemNamesCache = new Set<string>((read('items.json').items ?? []).map((it: { name: string }) => it.name)); } catch (e) { itemNamesCache = new Set<string>(); } }
-  return itemNamesCache;
-}
-function guarded(side: 'child' | 'parent', markCol: string): (c: string) => boolean {
+// アダプタの patchRow が変えてはいけない列。項目の列(itemNames)、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列。目印と絞り込みの列は、その列がある表(side)の行でだけ守る。
+function guarded(side: Side, markCol: MarkCol): (c: string) => boolean {
   const items = itemNames();
+  const here = (m: { side: string; column: string } | null) => (m && m.side === side ? [m.column] : []);
   const fixed = new Set<string>(side === 'child'
-    ? [markCol, KIT.child.primaryKey, ...KIT.child.unique.map((u: { column: string }) => u.column), ...(KIT.parent ? [KIT.parent.joinColumn] : []), ...(KIT.login ? [KIT.login.column] : []), ...(KIT.filterColumn && KIT.filterColumn.side === 'child' ? [KIT.filterColumn.column] : [])]
-    : [...(KIT.parent ? [KIT.parent.primaryKey] : []), ...(KIT.filterColumn && KIT.filterColumn.side === 'parent' ? [KIT.filterColumn.column] : [])]);
+    ? [...here(markCol), KIT.child.primaryKey, ...KIT.child.unique.map((u: { column: string }) => u.column), ...(KIT.parent ? [KIT.parent.joinColumn] : []), ...(KIT.login ? [KIT.login.column] : []), ...here(KIT.filterColumn)]
+    : [...here(markCol), ...(KIT.parent ? [KIT.parent.primaryKey, ...KIT.parent.unique.map((u: { column: string }) => u.column)] : []), ...here(KIT.filterColumn)]);
   return (c) => fixed.has(c) || items.has(c) || (side === 'parent' && items.has(parentColumnName(c)));
 }
 
 // アダプタの patchRow で行を直す。直した行が、変えてはいけない列の値を 1 字でも変えたか、列を消したときは止まる。patchRow が値を返さないときは、行をそのまま使う。
-export async function patchRows(rows: Row[], side: 'child' | 'parent', table: string, markCol: string): Promise<Row[]> {
+export async function patchRows(rows: Row[], side: Side, table: string, markCol: MarkCol): Promise<Row[]> {
   const keep = guarded(side, markCol);
   const out: Row[] = [];
   for (const [index, row] of rows.entries()) {
@@ -419,10 +502,17 @@ async function withLogin(svc: any, built: { child: Row; parent: Row | null }[]):
   return built;
 }
 
+// 入れる行を組み立てる。build で行を作り、ログインした人に結ぶ列にその人の値を入れ、項目の一意の列を行ごとに違う値にする。行を入れる処理と、調べる道具が、同じ行を使うため。
+async function prepared(svc: any, normal: Normal, values: Row[], mark: string, markCol: MarkCol): Promise<{ child: Row; parent: Row | null }[]> {
+  const built = await withLogin(svc, build(normal, JSON.parse(JSON.stringify(values)), mark, markCol));
+  await distinctUnique(svc, built, normal);
+  return built;
+}
+
 // 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。入れる前に、合わせ方の keys で主キーの値を入れ、アダプタの patchRow で行を直す。DB が受け付けなかった行は、行の番号と DB の理由を返す。
 export async function insertState(svc: any, normal: Normal, values: Row[], mark: string, parentIds: unknown[]): Promise<{ index: number; reason: string }[]> {
   const markCol = await markColumnOf(svc);
-  const built = await withLogin(svc, build(normal, JSON.parse(JSON.stringify(values)), mark, markCol));
+  const built = await prepared(svc, normal, values, mark, markCol);
   if (KIT.parent) {
     const ps = await patchRows(built.map((b) => b.parent as Row), 'parent', KIT.parent.table, markCol);
     await assignKeys(svc, ps, 'parent', KIT.parent.table, KIT.parent.primaryKey, mark);
@@ -449,12 +539,20 @@ export async function insertState(svc: any, normal: Normal, values: Row[], mark:
   return rejected.sort((a, b) => a.index - b.index);
 }
 
-// 目印を持つ行を、子から親の順に消す。
+// 目印を持つ行を、子から親の順に消す。目印の列が子の表にあるときは、目印を持つ子の行を消す。親の表にあるときは、目印を持つ親の行を selectRows で読み、その行とこの実行で入れた親の行(parentIds)に、親に結ぶ列 joinColumn で結ぶ子の行を消す。そのあと、それらの親の行を消す。
 export async function removeMarked(svc: any, mark: string, parentIds: unknown[]): Promise<void> {
-  const d = await svc.deleteRows(KIT.child.table, [{ [await markColumnOf(svc)]: { prefix: mark } }]);
-  if (d.failed.length) throw new Error('行を消せない: ' + d.failed[0].reason);
-  if (KIT.parent && parentIds.length) {
-    const p = await svc.deleteRows(KIT.parent.table, parentIds.map((id) => ({ [KIT.parent.primaryKey]: id })));
+  const m = await markColumnOf(svc);
+  const ids: unknown[] = [...parentIds];
+  if (m.side === 'parent' && KIT.parent) {
+    for (const p of await svc.selectRows(KIT.parent.table, { [m.column]: { prefix: mark } })) if (!ids.includes(p[KIT.parent.primaryKey])) ids.push(p[KIT.parent.primaryKey]);
+    const d = ids.length ? await svc.deleteRows(KIT.child.table, ids.map((id) => ({ [KIT.parent.joinColumn]: id }))) : { failed: [] };
+    if (d.failed.length) throw new Error('行を消せない: ' + d.failed[0].reason);
+  } else {
+    const d = await svc.deleteRows(KIT.child.table, [{ [m.column]: { prefix: mark } }]);
+    if (d.failed.length) throw new Error('行を消せない: ' + d.failed[0].reason);
+  }
+  if (KIT.parent && ids.length) {
+    const p = await svc.deleteRows(KIT.parent.table, ids.map((id) => ({ [KIT.parent.primaryKey]: id })));
     if (p.failed.length) throw new Error('親の行を消せない: ' + p.failed[0].reason);
   }
   parentIds.length = 0;
@@ -585,22 +683,25 @@ export async function probeShown(app: any, browser: any, mark: string, rows: Row
 // 主キーが文字の型か。文字の主キーは、DB が値を振らない。
 const TEXT_KEY = /char|text|clob|string|uuid/i;
 
-// 調べる道具(DB が受け付けないとき)。状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(既定の値を持つと分かる主キーを除き、文字の型か、既定の値を持たないと分かる主キーで、値がない列)に当たる列を返す。DB の誤りの文は読まない(DB ごとに文が違うため)。
+// 調べる道具(DB が受け付けないとき)。状態の 1 行目を、行を入れる処理と同じく組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(既定の値を持つと分かる主キーを除き、文字の型か、既定の値を持たないと分かる主キーで、値がない列)、一意の重なり(一意の列で、テスト用の DB に同じ値の行がある列)に当たる列を、親の表、子の表の順に返す。子の表の親に結ぶ列は見ない(親の行を入れたあとに、返った主キーを入れる列で、組み立てた時点ではいつも値がないため)。DB の誤りの文は読まない(DB ごとに文が違うため)。
 export async function probeRejected(svc: any, normal: Normal, values: Row[], mark: string): Promise<{ table: string; column: string; why: string; type: string }[]> {
-  const first = (await withLogin(svc, build(normal, JSON.parse(JSON.stringify(values.slice(0, 1))), mark, await markColumnOf(svc))))[0];
+  const first = (await prepared(svc, normal, values.slice(0, 1), mark, await markColumnOf(svc)))[0];
   const all = await allColumns(svc);
   const out: { table: string; column: string; why: string; type: string }[] = [];
-  const look = (row: Row | null, table: string, key: string) => {
+  const look = async (row: Row | null, table: string, key: string, unique: string[], skip: string[]) => {
     if (!row) return;
     for (const c of all[table] ?? []) {
+      if (skip.includes(c.name)) continue;
       const v = row[c.name], type = String(c.type ?? '');
       if (isKey(c, key)) { if (v == null && c.hasDefault !== true && (TEXT_KEY.test(type) || c.hasDefault === false)) out.push({ table, column: c.name, why: '採番なしの主キー', type }); continue; }
       if (v == null && c.nullable === false && c.hasDefault !== true) out.push({ table, column: c.name, why: '値なし', type });
       else if (typeof v === 'string' && typeof c.maxLength === 'number' && [...v].length > c.maxLength) out.push({ table, column: c.name, why: '長さ', type });
+      else if (v != null && unique.includes(c.name) && (await svc.countWhere(table, { [c.name]: v })) > 0) out.push({ table, column: c.name, why: '一意の重なり', type });
     }
   };
-  if (KIT.parent) look(first.parent, KIT.parent.table, KIT.parent.primaryKey);
-  look(first.child, KIT.child.table, KIT.child.primaryKey);
+  const names = (us: { column: string }[]) => us.map((u) => u.column);
+  if (KIT.parent) await look(first.parent, KIT.parent.table, KIT.parent.primaryKey, names(KIT.parent.unique), []);
+  await look(first.child, KIT.child.table, KIT.child.primaryKey, names(KIT.child.unique), KIT.parent ? [KIT.parent.joinColumn] : []);
   return out;
 }
 
@@ -641,7 +742,7 @@ export async function probeHeadings(app: any, browser: any, mark: string, rows: 
 import { test } from '@e2e-dev/web';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT, OUT, columnsOf, dbOf, flatRow, leftover, normalRow } from './worst-case-lib.ts';
+import { KIT, OUT, columnsOf, dbOf, flatRow, leftover, markCandidates, normalRow } from './worst-case-lib.ts';
 
 test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services }) => {
   test.skip(!OUT, '環境変数 WORST_CASE_OUT がない(スキルの実行の間だけ実行する)');
@@ -654,6 +755,7 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
     parent: n.parent && KIT.parent ? { table: KIT.parent.table, row: n.parent } : null,
     row: flatRow(n),
     columns: await columnsOf(svc),
+    marks: await markCandidates(svc),
   };
   writeFileSync(join(OUT, 'kit-rows.json'), JSON.stringify(doc, null, 2) + '\n');
 });
@@ -679,7 +781,7 @@ import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, allRejectedError, counts, dbOf, failureOf, insertState, leftover, newMark, read, removeMarked, show, shownCount } from './worst-case-lib.ts';
+import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, allRejectedError, counts, dbOf, failureOf, insertState, leftover, newMark, read, removeMarked, rowProbes, show, shownCount } from './worst-case-lib.ts';
 
 test('点検用の行を入れて画面を測る', { session: KIT.session }, async ({ app, browser, services }) => {
   test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'measure.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの measure.json と kit-rows.json がない(スキルの実行の間だけ実行する)');
@@ -725,7 +827,7 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
     return fn(page, await browser.evaluate(() => (window as any).__worstCaseErrors || []));
   };
   try {
-    const runs = (await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: M.rowStrings(VALUES), rejected })).filter((r: unknown) => r !== null);
+    const runs = (await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })).filter((r: unknown) => r !== null);
     for (const st of unmakeable) rejected.push(...M.rejectedFor(VALUES, st, 0, 'この画面には絞り込む欄がなく、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない'));
     if (KIT.filter && !narrowed && shown > 0) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, '画面に出る子の表の行がテスト用の DB にほかにあり、目印の行だけに絞り込めない'));
     writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
@@ -838,7 +940,7 @@ test('直すところに赤い枠を重ねて撮る', { session: KIT.session }, 
 | 失敗の種類 | 測ること | probe.json に書く値 |
 |---|---|---|
 | `not-shown` | 失敗した状態の 1 行目を入れ、画面を開いて絞り込み、出るまでを測る。出なければ絞り込みだけを 5 回までやり直し、そのあと開き直して同じことをする | `tries: [{ way, shown, seconds }]`(`way` は `narrow` か `reopen`)、`rejected`(1 行目を DB が受け付けなかったか) |
-| `all-rejected` | 失敗した状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし、長さ、採番なしの主キーに当たる列を挙げる。DB の誤りの文は読まない | `columns: [{ table, column, why }]`(`why` は「値なし」「長さ」「採番なしの主キー」) |
+| `all-rejected` | 失敗した状態の 1 行目を、行を入れる処理と同じく組み立て(入れない)、列の一覧と突き合わせて、値なし、長さ、採番なしの主キー、一意の重なり(テスト用の DB に同じ値の行がある一意の列)に当たる列を、親の表、子の表の順に挙げる。子の表の親に結ぶ列は見ない(親の行を入れたあとに値を入れる列のため)。DB の誤りの文は読まない | `columns: [{ table, column, why }]`(`why` は「値なし」「長さ」「採番なしの主キー」「一意の重なり」) |
 | `unknown-headings` | ふだんの状態の 1 行目を入れ、点検する範囲の列ごとに、見出しと、列の行の文字がふだんの 1 行の値を含むかを測る | `columns: [{ heading, holdsRowValue }]` |
 
 ```ts
@@ -894,7 +996,7 @@ test('失敗の原因を測る', { session: KIT.session }, async ({ app, browser
 | `afterOpen` | 画面を開いた直後 | なし |
 | `narrow` | 目印の行に絞り込む所 | 絞り込めたかの真偽。値を返さないときは、共通の部品の絞り込みを使う |
 | `waitShown` | 行が出るのを待つ所 | 待ちの上限 `limit`(ミリ秒)までに行が出たかの真偽。値を返さないときは、共通の部品の待ちを使う |
-| `patchRow` | DB に入れる前の 1 行ごと | 直した行。値を返さないときは、元の行を使う。共通の部品は、項目の列、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列の値が 1 字でも変わったか、列が消えたときに止まる |
+| `patchRow` | DB に入れる前の 1 行ごと | 直した行。値を返さないときは、元の行を使う。共通の部品は、項目の列、目印と絞り込みの列、一意の列(子の表と親の表)、主キー、親に結ぶ列、ログインした人に結ぶ列の値が 1 字でも変わったか、列が消えたときに止まる |
 
 - アダプタは、測る値、崩れの決め方、共通の部品と雛形のテストを変えない。実行者(調べて合わせるサブエージェント)は、`adapter.ts` だけを書き換える。
 - 4 つの差し込み口は、`KIT` を書き換えられない形(中まで凍らせた値)で受け取る。

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes、--check-result、--summary、同じ入力から同じ adjust.json を書くことを確かめる。
+// adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes、--check-result、--summary(kit-db.json の一意の項目の列を含む)、同じ入力から同じ adjust.json を書くことを確かめる。
 // 使い方: node adjust.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -176,6 +176,19 @@ t('--summary: 合わせた所がないときは空の配列を書く。draft.jso
   assert.strictEqual(run(d, '--summary').code, 0); assert.deepStrictEqual(get(d, 'draft.json').adjusted, []);
   assert.deepStrictEqual(summaryLines(undefined, undefined, undefined, undefined), []);
   assert.strictEqual(run(dir(), '--summary').code, 2);
+});
+t('--summary: kit-db.json の一意の列(子の表と親の表)のうち項目の列を、合わせた所に 1 行ずつ書く。親の表の列で子の表に同じ名前の列があるときは「<親の表の名前>__<列>」の項目で見る。項目でない一意の列は書かない', () => {
+  const d = dir(); put(d, 'kit-rows.json', KIT); put(d, 'draft.json', {});
+  put(d, 'items.json', { items: [{ name: 'name' }, { name: 'title' }, { name: 'groups__name' }] });
+  const u = (column) => ({ column, maxLength: 20, evidence: { file: 'a', line: 1, quote: 'xxxx' } });
+  put(d, 'kit-db.json', { child: { table: 'clients', unique: [u('name'), u('code')] }, parent: { table: 'app.groups', unique: [u('title'), u('name'), u('slug')] } });
+  assert.strictEqual(run(d, '--summary').code, 0);
+  assert.deepStrictEqual(get(d, 'draft.json').adjusted, [
+    '一意の項目の列の値: clients.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた',
+    '一意の項目の列の値: app.groups.title は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた',
+    '一意の項目の列の値: app.groups.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた',
+  ]);
+  assert.deepStrictEqual(summaryLines(undefined, { items: [{ name: 'name' }] }, undefined, undefined, { child: { table: 'clients', unique: [u('name')] }, parent: 'ない' }), ['一意の項目の列の値: clients.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた']);
 });
 
 fs.rmSync(root, { recursive: true, force: true });

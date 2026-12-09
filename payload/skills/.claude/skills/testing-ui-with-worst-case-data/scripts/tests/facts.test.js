@@ -62,7 +62,7 @@ t('extra の外れは、形が合ったあとに足される', () => assert.stri
 const goodDb = () => ({
   service: { name: 'db', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   child: { table: 'clients', primaryKey: 'id', unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
-  parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
+  parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', unique: [], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   login: 'ない', filterColumn: 'ない',
 });
 t('kit-db: 合う記入は合格し、親の表なし(ない)と一意の列の長さ(ない)も合格', () => {
@@ -82,6 +82,16 @@ t('kit-db: 引用がその行にないと外れ、決まらないは場所を挙
   const b = goodDb(); b.parent = '決まらない'; b.child.unique = '決まらない';
   const r = checkFacts('kit-db', b, { baseDir: BASE });
   assert.deepStrictEqual([r.violations.length, r.undecided], [0, ['child.unique', 'parent']]);
+});
+t('kit-db: parent は、child と同じ形の一意の列 unique を持ち、ないと外れ。unique の根拠の行と決まらないも、child と同じく確かめる', () => {
+  const a = goodDb(); delete a.parent.unique;
+  assert.deepStrictEqual(checkFacts('kit-db', a, { baseDir: BASE }).violations.map(v => v.path), ['parent.unique']);
+  const b = goodDb(); b.parent.unique = [{ column: 'gname', maxLength: 30, evidence: ev('list.js', 3, 'ありえない引用') }];
+  assert.deepStrictEqual(checkFacts('kit-db', b, { baseDir: BASE }).violations.map(v => v.path), ['parent.unique[0].evidence']);
+  const c = goodDb(); c.parent.unique = [{ column: 'gname', maxLength: 'ない', evidence: ev('list.js', 3, 'r.name.charAt(0)') }];
+  assert.strictEqual(checkFacts('kit-db', c, { baseDir: BASE }).ok, true);
+  const d = goodDb(); d.parent.unique = '決まらない';
+  assert.deepStrictEqual(checkFacts('kit-db', d, { baseDir: BASE }).undecided, ['parent.unique']);
 });
 t('7 つの記入の種類の schema が、ajv で読める', () => { for (const k of KINDS) checkFacts(k, {}, { baseDir: BASE }); });
 

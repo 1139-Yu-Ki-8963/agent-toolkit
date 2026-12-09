@@ -7,10 +7,10 @@
 //   node adjust.js --summary --tmp <一時フォルダ>       draft.json に adjusted(合わせた所の 1 行ずつ)を書く
 // 入力(一時フォルダの中):
 //   failure.json: { tag: "not-shown"|"all-rejected"|"unknown-headings", detail }。probe.json: { tag(failure.json と同じ), tries?, rejected?, columns? }。
-//   kit-rows.json: { row, child: { table, row }, parent: null|{ table, row }, columns }(all-rejected と --summary で読む)。adjust.json があれば、その項目を残し、決めた項目だけ上書きする(keys は表ごと、fill は side と column の組ごとに上書きする)。
+//   kit-rows.json: { row, child: { table, row }, parent: null|{ table, row }, columns }(all-rejected と --summary で読む)。kit-db.json(--summary で、一意の列のうち項目の列を見るために読む)。adjust.json があれば、その項目を残し、決めた項目だけ上書きする(keys は表ごと、fill は side と column の組ごとに上書きする)。
 // 合わせ方の決め方:
 //   not-shown: probe.json の rejected が真か、tries に shown が真の回がないときは、合わせ方がない。最初に出た回の way の中の何回目か p から、narrow = { tries: p と 3 の大きい方, waitMs: 5000 とその回の秒の 2 倍のミリ秒の大きい方, reopen: way が reopen か }。
-//   all-rejected: 採番なしの主キーは、型が文字の型なら mark、数の型なら max(表が子の表なら keys.child、親の表なら keys.parent)。値なしは fill に、ふだんの 1 行のその列の値(null でないとき)か、型ごとの決まった値(数 0、真偽 false、ほかは空の文字)を足す。長さと、型を決められない主キーは、合わせ方がない。
+//   all-rejected: 採番なしの主キーは、型が文字の型なら mark、数の型なら max(表が子の表なら keys.child、親の表なら keys.parent)。値なしは fill に、ふだんの 1 行のその列の値(null でないとき)か、型ごとの決まった値(数 0、真偽 false、ほかは空の文字)を足す。長さと、一意の重なりと、型を決められない主キーは、合わせ方がない。
 //   unknown-headings: 見出しのすべてが、probe.json の columns で holdsRowValue が false なら、adjust.json を書かずに、項目にしない見出しを書く step を示す。
 // 終了コード: 0 は書いた・合格・書く step を示した、1 は外れ(--check-notes と --check-result。「外れ: <道>: <理由>」を 1 行ずつ)、2 は読めないファイル・tag の食い違い・引数の誤り(「失敗:」か「使い方:」)、4 は機械の合わせ方がない(「合わせ方がない: …」を 1 行ずつ)。
 'use strict';
@@ -279,8 +279,22 @@ const tableOf = (kit, side) => {
 const secondsOf = ms => String(Math.round(ms / 100) / 10);
 const KEY_WAYS = { mark: '目印と番号の文字', max: '今ある最大の番号の次からの番号' };
 
-// adjust.json、items.json の others、adapter-notes.json と kit-rows.json から、合わせた所の 1 行ずつを返す。
-function summaryLines(adjust, items, notes, kit) {
+// kit-db.json の一意の列(子の表と親の表)のうち、items.json の項目の列であるものを、{ table, column } の並びで返す。親の表の列で、子の表(kit-rows.json の child.row)に同じ名前の列があるときは、項目の名前を「<親の表の名前(スキーマを除く)>__<列>」で見る。
+function uniqueItems(kitDb, items, kit) {
+  const names = new Set(plain(items) && Array.isArray(items.items) ? items.items.filter(plain).map(it => it.name) : []);
+  const childCols = plain(kit) && plain(kit.child) && plain(kit.child.row) ? kit.child.row : {};
+  const out = [];
+  const list = part => (plain(part) && Array.isArray(part.unique) ? part.unique.filter(u => plain(u) && str(u.column)) : []);
+  if (plain(kitDb) && plain(kitDb.child)) for (const u of list(kitDb.child)) if (names.has(u.column)) out.push({ table: kitDb.child.table, column: u.column });
+  if (plain(kitDb) && plain(kitDb.parent)) {
+    const short = String(kitDb.parent.table).split('.').pop();
+    for (const u of list(kitDb.parent)) if (names.has(Object.hasOwn(childCols, u.column) ? short + '__' + u.column : u.column)) out.push({ table: kitDb.parent.table, column: u.column });
+  }
+  return out;
+}
+
+// adjust.json、items.json の others、adapter-notes.json と kit-rows.json と kit-db.json から、合わせた所の 1 行ずつを返す。kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせた所に載せる。
+function summaryLines(adjust, items, notes, kit, kitDb) {
   const out = [];
   if (plain(adjust)) {
     const n = adjust.narrow;
@@ -293,6 +307,7 @@ function summaryLines(adjust, items, notes, kit) {
     }
     if (Array.isArray(adjust.fill)) for (const f of adjust.fill) if (plain(f)) out.push('値なしの列に入れた値: ' + tableOf(kit, f.side) + '.' + f.column);
   }
+  for (const u of uniqueItems(kitDb, items, kit)) out.push('一意の項目の列の値: ' + u.table + '.' + u.column + ' は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた');
   if (plain(items) && Array.isArray(items.others)) for (const o of items.others) if (plain(o)) out.push('項目にしない見出し: 「' + o.text + '」(' + o.reason + ')');
   if (plain(notes)) {
     if (Array.isArray(notes.hooks)) for (const h of notes.hooks) if (plain(h)) out.push('アダプタで合わせた所: ' + h.name + '(' + h.what + '。' + h.why + ')');
@@ -304,7 +319,7 @@ function summaryLines(adjust, items, notes, kit) {
 function runSummary(tmp) {
   const draft = readIn(tmp, 'draft.json', true);
   if (!plain(draft)) throw new Fail('draft.json がオブジェクトでない');
-  const adjusted = summaryLines(readIn(tmp, 'adjust.json', false), readIn(tmp, 'items.json', false), readIn(tmp, 'adapter-notes.json', false), readIn(tmp, 'kit-rows.json', false));
+  const adjusted = summaryLines(readIn(tmp, 'adjust.json', false), readIn(tmp, 'items.json', false), readIn(tmp, 'adapter-notes.json', false), readIn(tmp, 'kit-rows.json', false), readIn(tmp, 'kit-db.json', false));
   draft.adjusted = adjusted;
   const file = path.join(tmp, 'draft.json');
   fs.writeFileSync(file, JSON.stringify(draft, null, 2) + '\n');
@@ -330,4 +345,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { decide, decideNarrow, decideRejected, decideHeadings, defaultOf, merge, checkNotes, sameTail, checkResult, sampleNeedles, summaryLines, keyColumn, main };
+module.exports = { decide, decideNarrow, decideRejected, decideHeadings, defaultOf, merge, checkNotes, sameTail, checkResult, sampleNeedles, uniqueItems, summaryLines, keyColumn, main };

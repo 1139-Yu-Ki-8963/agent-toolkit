@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表、親の表、一意の列、ログインした人に結ぶ列とその人の値(固定の値 value か、テストを実行するときに DB から引く形 lookup)、絞り込みの欄が探す列",
+  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表と親の表(それぞれの一意の列を持つ)、ログインした人に結ぶ列とその人の値(固定の値 value か、テストを実行するときに DB から引く形 lookup)、絞り込みの欄が探す列",
   "type": "object",
   "additionalProperties": false,
   "required": ["service", "child", "parent", "login", "filterColumn"],
@@ -22,28 +22,7 @@
         "table": { "$ref": "#/$defs/name" },
         "primaryKey": { "$ref": "#/$defs/name" },
         "evidence": { "$ref": "#/$defs/evidence" },
-        "unique": {
-          "type": ["array", "string"],
-          "if": { "type": "string" },
-          "then": { "enum": ["決まらない"] },
-          "else": {
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["column", "maxLength", "evidence"],
-              "properties": {
-                "column": { "$ref": "#/$defs/name" },
-                "maxLength": {
-                  "type": ["integer", "string"],
-                  "minimum": 1,
-                  "if": { "type": "string" },
-                  "then": { "enum": ["ない", "決まらない"] }
-                },
-                "evidence": { "$ref": "#/$defs/evidence" }
-              }
-            }
-          }
-        }
+        "unique": { "$ref": "#/$defs/unique" }
       }
     },
     "parent": {
@@ -53,11 +32,12 @@
       "else": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["table", "primaryKey", "joinColumn", "evidence"],
+        "required": ["table", "primaryKey", "joinColumn", "unique", "evidence"],
         "properties": {
           "table": { "$ref": "#/$defs/name" },
           "primaryKey": { "$ref": "#/$defs/name" },
           "joinColumn": { "$ref": "#/$defs/name" },
+          "unique": { "$ref": "#/$defs/unique" },
           "evidence": { "$ref": "#/$defs/evidence" }
         }
       }
@@ -113,6 +93,28 @@
     }
   },
   "$defs": {
+    "unique": {
+      "type": ["array", "string"],
+      "if": { "type": "string" },
+      "then": { "enum": ["決まらない"] },
+      "else": {
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["column", "maxLength", "evidence"],
+          "properties": {
+            "column": { "$ref": "#/$defs/name" },
+            "maxLength": {
+              "type": ["integer", "string"],
+              "minimum": 1,
+              "if": { "type": "string" },
+              "then": { "enum": ["ない", "決まらない"] }
+            },
+            "evidence": { "$ref": "#/$defs/evidence" }
+          }
+        }
+      }
+    },
     "name": {
       "type": "string",
       "minLength": 1,

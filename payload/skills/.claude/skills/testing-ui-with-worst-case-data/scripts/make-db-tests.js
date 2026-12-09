@@ -6,7 +6,8 @@
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
 //       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
-//       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる)、
+//       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
+//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列のときと、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
 // 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
@@ -95,14 +96,12 @@ function templates() {
   return out;
 }
 
-// 記入から、テストのファイルに入れる値(KIT)を作る。
+// 記入から、テストのファイルに入れる値(KIT)を作る。一意の列は、列と、項目でない列に入れる目印-連番の桁 digits と、長さの上限 maxLength(ないときは null)を持つ。桁が 3 に足りないかは、項目が決まってから markStop が見る。
 function buildKit(kit, db) {
-  const digitsOf = u => {
+  const uniqueOf = us => us.map(u => {
     const len = u.maxLength === 'ない' ? null : u.maxLength;
-    const d = len === null ? 6 : Math.min(6, len - 9);
-    if (d < 3) throw stop('一意の列 ' + u.column + ' の長さが ' + len + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + d + ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する');
-    return d;
-  };
+    return { column: u.column, digits: len === null ? 6 : Math.min(6, len - 9), maxLength: len };
+  });
   return {
     screen: kit.screenPath.value,
     session: kit.authState.value,
@@ -112,9 +111,9 @@ function buildKit(kit, db) {
     ready: { kind: kit.readyCheck.waitFor, selector: kit.readyCheck.selector },
     child: {
       table: db.child.table, primaryKey: db.child.primaryKey,
-      unique: db.child.unique.map(u => ({ column: u.column, digits: digitsOf(u) })),
+      unique: uniqueOf(db.child.unique),
     },
-    parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn },
+    parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn, unique: uniqueOf(db.parent.unique) },
     // 画面の絞り込みの欄が探す列。絞り込みの欄がない画面は null。side は、その列がある表(child か parent)。点検用の行のその列に、目印-行の番号(4 桁)を入れる。
     filterColumn: !db.filterColumn || db.filterColumn === 'ない' ? null : { side: sideOf(db, db.filterColumn.table), column: db.filterColumn.column },
     // 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞らないときは null。ふだんの 1 行と、0 件と 1 件を作れるかの数え方は、この列がその人の値の行だけを見る。
@@ -175,6 +174,36 @@ function sameColumnStop(db) {
   }
 }
 
+// 一時フォルダの項目の列の名前(items.json の name と、values.json の値の組のキー)。どちらのファイルもないときは known が偽(項目がまだ決まらない)。
+function itemNamesIn(tmp) {
+  const names = new Set();
+  const load = n => (fs.existsSync(path.join(tmp, n)) ? readJson(path.join(tmp, n), n) : null);
+  const items = load('items.json'), values = load('values.json');
+  if (items && Array.isArray(items.items)) for (const it of items.items) if (it && typeof it.name === 'string') names.add(it.name);
+  if (values && values.sets && typeof values.sets === 'object') for (const rows of Object.values(values.sets)) if (Array.isArray(rows)) for (const r of rows) if (r && typeof r === 'object') for (const k of Object.keys(r)) names.add(k);
+  return { known: !!(items || values), names };
+}
+
+// 項目が決まったあと(items.json か values.json があるとき)に、目印の列と一意の列を確かめる。kit-rows.json の marks(ふだんの 1 行を読むテストが書いた、目印の列の候補)がすべて項目の列のときと、項目でない一意の列(子の表と親の表)の連番の桁が 3 に足りないときは、行を入れて測る前に中止する。
+function markStop(tmp, KIT) {
+  const { known, names } = itemNamesIn(tmp);
+  if (!known) return;
+  const other = 'ブラウザ側か API の道で点検できる画面を選ぶか、別の画面を選んで、もう一度実行する';
+  const rowsFile = path.join(tmp, 'kit-rows.json');
+  const rows = fs.existsSync(rowsFile) ? readJson(rowsFile, 'kit-rows.json') : null;
+  if (rows && Array.isArray(rows.marks)) {
+    const marks = rows.marks.filter(m => m && typeof m.name === 'string' && typeof m.column === 'string');
+    const tableOf = m => (m.side === 'parent' && KIT.parent ? KIT.parent.table : KIT.child.table);
+    if (!marks.some(m => !names.has(m.name))) throw stop('目印を入れられる文字の列(' + (marks.map(m => tableOf(m) + '.' + m.column).join('、') || 'なし') + ')が、すべて項目の列で、点検用の行を見分けられない。DB の道では扱えない', other);
+  }
+  const childCols = rows && rows.child && rows.child.row && typeof rows.child.row === 'object' ? new Set(Object.keys(rows.child.row)) : null;
+  const named = KIT.parent ? nameOf(KIT.parent.table) + '__' : '';
+  const isItem = (side, c) => (side === 'child' ? names.has(c) : childCols ? names.has(childCols.has(c) ? named + c : c) : names.has(c) || names.has(named + c));
+  for (const [side, us] of [['child', KIT.child.unique], ['parent', KIT.parent ? KIT.parent.unique : []]]) {
+    for (const u of us) if (!isItem(side, u.column) && u.digits < 3) throw stop('一意の列 ' + u.column + ' の長さが ' + u.maxLength + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + u.digits + ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する');
+  }
+}
+
 // 雛形に値を入れる。⟦名前⟧ の印を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
 function render(src, vars) {
   const Mustache = tool('mustache');
@@ -228,6 +257,7 @@ function generate(tmp, kitDir, planOnly) {
   sameColumnStop(db);
   preflight(kitDir, dbName);
   const KIT = buildKit(kit, db);
+  markStop(tmp, KIT);
   const t = templates();
   const dir = path.join(kitDir, WORST_DIR);
   if (planOnly || fs.existsSync(path.join(tmp, 'values.json'))) writePlan(tmp, kitDir, KIT);
@@ -319,4 +349,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, render, commands, writePlan, generate, verify, clean };
+module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, markStop, render, commands, writePlan, generate, verify, clean };

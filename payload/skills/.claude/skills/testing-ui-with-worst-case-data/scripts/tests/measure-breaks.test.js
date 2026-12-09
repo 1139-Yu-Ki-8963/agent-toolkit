@@ -143,9 +143,9 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const labels = d.fixes[0].values.map(v => v.label);
       assert.ok(labels.length > 0 && labels.every(l => l !== '乙'));
     });
-    await t('DB に入れる点検のテストの雛形は、measureWith に条件と行ごとの値の文字と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
+    await t('DB に入れる点検のテストの雛形は、measureWith に条件と行ごとの値の文字(共通の部品の rowProbes が作る)と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
       const md = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'DBに入れる点検のテストの雛形.md'), 'utf8');
-      assert.ok(md.includes('M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: M.rowStrings(VALUES), rejected })'));
+      assert.ok(md.includes('M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })'));
       assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
     });
     await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探し、画面の名前を見出しか <title> から取る', () => {
