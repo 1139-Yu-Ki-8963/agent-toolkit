@@ -231,4 +231,22 @@ test('結合の md で、指摘-番号に書き換えていない作業用の矛
   assert.strictEqual(run(write('テストケース-結合-14.md', quoted)).status, 0, '列「原文」の矛-番号は、テストベースの文の写しなので違反にしない');
 });
 
+test('結合の md で、矛盾の項目の部品を、指摘-番号と画面の上の位置で指した前提条件、準備、手順と、外した項目の文のほかに指摘-番号を持つ期待結果を、違反とする', () => {
+  const pre = 'だれ: ログインしていない。画面: なし(外部: 確認メール)。データ: 会員の状態は設計書の矛盾のため書かない(指摘-1)。';
+  const exp = '1. 本登録の画面が出る(出る文言は設計書の矛盾のため書かない。指摘-3)。 外した項目: 確認メールの件名(設計書の矛盾。指摘-4)';
+  const t = setCell(setCell(setCell(setCell(sample('結合'), 'TC-004', 7, '1 つ目の入力欄に入れる値: 登録した会員を表す値(欄の項目は設計書の矛盾のため書かない。指摘-2)。'), 'TC-004', 8, '1. 1 つ目の入力欄に、準備した値を入れる。 2. 2 番目のボタンを押す。'), 'TC-005', 5, pre), 'TC-006', 9, exp);
+  const r = run(write('テストケース-結合-15.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「準備」が指摘-番号「指摘-2」を持つ'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「準備」が、部品を画面の上の位置「1 つ目の入力欄」で指す'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「手順」が、部品を画面の上の位置「1 つ目の入力欄」で指す'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「手順」が、部品を画面の上の位置「2 番目のボタン」で指す'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-005: 列「前提条件」が指摘-番号「指摘-1」を持つ'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-006: 列「期待結果」が、外した項目の文のほかに指摘-番号「指摘-3」を持つ'), r.stdout);
+  assert.ok(!r.stdout.includes('指摘-4'), '外した項目の文の指摘-番号は、違反にしない');
+  assert.strictEqual(r.stdout.trim().split('\n').length, 6, r.stdout);
+  const ok = setCell(setCell(sample('結合'), 'TC-004', 7, '利用者を表す欄(仮-1)に入れる値: 仮-1。'), 'TC-004', 8, '1. 利用者を表す欄(仮-1)に、準備した値を入れる。');
+  assert.strictEqual(run(write('テストケース-結合-16.md', ok)).status, 0, '部品と値を呼び名と仮-番号で指す準備と手順は、違反にしない');
+});
+
 console.log(n + ' 件が成功');
