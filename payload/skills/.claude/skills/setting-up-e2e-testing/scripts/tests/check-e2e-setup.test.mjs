@@ -605,6 +605,10 @@ try {
   check('guide は、中身が「<…>」のままの欄(今の節と足した節)と表のセルを、行の番号とともに出す', gu6.status === 1 && /手引き-山\.md:\d+: 欄「根拠」の中身が「<…>」のまま/.test(gu6.stdout) && /欄「名前\(プロジェクトの名前、コンテナの名前、データのフォルダ\)」の中身/.test(gu6.stdout) && /表の行に、中身が「<…>」のままのセルがある/.test(gu6.stdout), gu6.stdout);
   const gu7 = gd('手引き-表なし.md', BASE.replace('| 前提 | 中身 | 根拠 |\n|---|---|---|\n| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |\n', '- 前提: なし\n'));
   check('guide は、表を持つはずの節が表を持たないと出す', gu7.status === 1 && /節「製品の前提」に、表がない/.test(gu7.stdout), gu7.stdout);
+  const gu8 = gd('手引き-コード.md', BASE.replace('| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |', '| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |\n| 画面の言語の設定 | `<html lang="ja">` | index.html:2 |\n| 入力の欄 | <input placeholder="名前"> | src/Form.tsx:8 |\n| 一覧の型 | <T> | src/list.ts:3 |\n| ログインのボタン | `<button>ログイン</button>` | src/Login.tsx:5 |').replace('- 根拠: compose.yaml:3', '- 根拠: `<Record<string, number>>`(compose.yaml:3)').replace('- 起動済みのときの応答を確かめる URL: なし', '- 起動済みのときの応答を確かめる URL: <T>'));
+  check('guide は、HTML のタグ(引用符の中に日本語の字を持つタグと、閉じるタグを持つ要素を含む)と型のようなコードの字の欄と表のセルを、「<…>」のままと見ない', gu8.status === 0, gu8.stdout);
+  const gu9 = gd('手引き-山-か.md', BASE.replace("- 起動済みのときの応答を確かめる URL: なし", "- 起動済みのときの応答を確かめる URL: <URL か「なし」>").replace('| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |', '| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |\n| 画面の言語の設定 | `<html lang="ja">` | index.html:2 |\n| 入力の欄 | `<seed にある か テストの中で作る>` | src/Form.tsx:8 |'));
+  check('guide は、コードの字を持つ手引きでも、語「か」を持つ雛形の山かっこの欄と表のセルを出し、コードの字の行を出さない', gu9.status === 1 && /欄「起動済みのときの応答を確かめる URL」の中身が「<…>」のまま/.test(gu9.stdout) && (gu9.stdout.match(/表の行に、中身が「<…>」のままのセルがある/g) ?? []).length === 1, gu9.stdout);
   check('guide は手引きの引数がないと 2', run('guide').status === 2);
 
   // accounts の土台の流し(md なし)

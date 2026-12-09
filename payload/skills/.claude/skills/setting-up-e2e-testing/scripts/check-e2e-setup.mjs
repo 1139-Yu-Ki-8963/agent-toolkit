@@ -542,8 +542,12 @@ async function checkCounts(file, report, guide) {
 // 見出しの表を探し、ないときは undefined を返す(table と違い、止めない)。md ありの流しで、前からの手引きが持たない新しい表を、あるときだけ見るため。
 const findTable = (file, heading) => tables(read(file)).find((x) => x.head === heading);
 // 値を囲む ` を外した字と、中身が空か「<…>」の山かっこのまま(雛形の字のまま)かを見る関数。
+// 雛形の山かっこは、値の全体が「<…>」で、引用符の外の中身が日本語の字(ひらがな、かたかな、漢字。語「か」を含む)を持つものとする。
+// HTML のタグ(<html lang="ja">)と型(<T>)のような、引用符の外に日本語の字を持たないコードの字と、閉じるタグ「</」を持つ HTML の要素(<button>ログイン</button>)は、雛形の山かっこと見ない。
 const bare = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
-const unfilled = (v) => bare(v) === '' || /^<.*>$/u.test(bare(v));
+const JA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+const placeholder = (v) => { const b = bare(v); return /^<.*>$/su.test(b) && !b.includes('</') && JA_CHAR.test(b.slice(1, -1).replace(/"[^"]*"|'[^']*'/gu, '')); };
+const unfilled = (v) => bare(v) === '' || placeholder(v);
 const ALL_ACCOUNTS = 'テスト用のアカウントの全体';
 const ALL_COLS = ['名前', 'e2e の名前', '役割', '所属', 'ユーザー名', 'パスワードの変数', '作り方', 'ないときの足し方', '確かめ'];
 // 準備の確かめ-土台の群「[準備] テスト用の DB の操作」が持つ、題名の決まった 5 つのテスト。
