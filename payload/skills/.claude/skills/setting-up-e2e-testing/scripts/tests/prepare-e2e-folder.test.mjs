@@ -28,6 +28,10 @@ try {
   check('e2e/ を作り、写しのフォルダ e2e/テストケース/ を作らない', fs.existsSync(path.join(app, 'e2e')) && !fs.existsSync(path.join(app, 'e2e', 'テストケース')));
   const prev = path.join(app, 'e2e', '.e2e', '突き合わせ-結合.前.md');
   check('突き合わせがないときは、見出しと列の行だけの前の写しを作る', fs.readFileSync(prev, 'utf8') === HEAD && /見出しと列の行だけで作った/.test(r.stdout));
+  // 環境に既に入っている e2e を使うときは、e2e/node_modules を環境の node_modules へのリンクにする。末尾に / のない行は、リンクも git の除外に入れる。
+  fs.symlinkSync(tmp, path.join(app, 'e2e', 'node_modules'));
+  check('e2e/node_modules がリンクのときも、git の除外に入る', spawnSync('git', ['-C', app, 'check-ignore', '-q', 'e2e/node_modules']).status === 0);
+  fs.unlinkSync(path.join(app, 'e2e', 'node_modules'));
   r = run(app, '結合');
   check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
   r = run(app, '土台');

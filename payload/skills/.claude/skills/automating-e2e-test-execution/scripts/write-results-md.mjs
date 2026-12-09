@@ -92,11 +92,16 @@ for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}
 // step 7-1 の終わりの条件(check-end-conditions.mjs の仕分け)と同じ heldRows で、4 点が外れた保留の行と、提案の行がない保留(テストケースの修正の提案)の行を確かめ、あれば結果の md を書かない。
 errors.push(...heldRows(s, p, sortPath, matchPath));
 if (errors.length > 0) finish(null);
-// 実行しない行は、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
+// 実行しない行は、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
 // この行は、step 3-4 でテストのファイルを書かず、実行しないので、実行した結果を読まずに保留にする。戻り値は、当たった頭の語か undefined。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
-const notRunOf = (id) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w)));
+// 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(テストケースが利用者かデータを決めていない行)も、実行しない行とし、実際の結果の括弧の中を NO_PERSON にする。
+// 条件は check-preparation-gates.mjs の untriedRows と同じ。
+const NO_PERSON = 'テストケースが利用者かデータを決めていない';
+const preCol = t.cols.indexOf('前提条件');
+const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
+const notRunOf = (id) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w))) ?? (preCol >= 0 && undecidedPerson(t.rows.find((r) => r[idx.ID] === id)?.[preCol]) ? NO_PERSON : undefined);
 // 判定者を足しても、はいといいえが同数のまま残った行(仕分けの列「判定(はいの数/人数)」で、はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)の証跡に添える語。
 const SPLIT = '判定が割れたまま';
 const voteCol = s.cols.indexOf('判定(はいの数/人数)');

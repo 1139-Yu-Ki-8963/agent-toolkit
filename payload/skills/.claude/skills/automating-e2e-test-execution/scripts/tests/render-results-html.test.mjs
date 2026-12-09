@@ -93,6 +93,28 @@ try {
   r = bad('記録-結合.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
   check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stdout), r.stdout);
   check('終了コード 2 のときは書かない', !fs.existsSync(path.join(s.e2e, 'レポート-2', '結果-結合-2.html')), '書いた');
+  // 元の md が字のまま書いたパスワード(準備情報.json の アカウント.passwordFile が指すパスワードのファイルの値)は、確かめること、期待結果、実際の結果、提案の元の文の
+  // どこにあっても、レポートに書かず「<パスワードの字>」に伏せる。パスワードのファイルを読めないときは終了コード 2 で書かない。
+  const PW = 'Sentinel-PW-9f3a';
+  const pwFile = path.join(tmp, 'secrets', 'pw.txt');
+  fs.mkdirSync(path.dirname(pwFile), { recursive: true });
+  fs.writeFileSync(pwFile, `# テストケースが字のまま書いたパスワード\nE2E_USER_LIBRARIAN_PASSWORD="${PW}"\n`);
+  const srcMd = fs.readFileSync(path.join(s.e2e, 'テストケースの場所-結合.txt'), 'utf8').split('\n')[0].trim();
+  const keep = [srcMd, path.join(s.e2e, s.md), path.join(s.e2e, '突き合わせ-結合.md')].map((p) => [p, fs.readFileSync(p, 'utf8')]);
+  const inject = (p, f) => fs.writeFileSync(p, f(fs.readFileSync(p, 'utf8')));
+  inject(srcMd, (t) => t.replace(/(\| TC-104 \|[^\n]*?)\| 1\. /, `$1| 1. パスワード「${PW}」で入る。 `));
+  inject(path.join(s.e2e, s.md), (t) => t.replace('行に何も出ない。', `行に何も出ない(${PW})。`));
+  inject(path.join(s.e2e, '突き合わせ-結合.md'), (t) => t.replace('データ: 借りている図書が 4 冊。', `データ: 借りている図書が 4 冊。合言葉 ${PW}。`));
+  fs.writeFileSync(path.join(s.e2e, '準備情報.json'), JSON.stringify({ categories: { アカウント: { passwordFile: { value: pwFile } } } }));
+  r = run(s.e2e, '結合', s.md, 'レポート-pw');
+  const pwHtml = path.join(s.e2e, 'レポート-pw', '結果-結合-2.html');
+  const body = fs.existsSync(pwHtml) ? fs.readFileSync(pwHtml, 'utf8') : '';
+  check('パスワードのファイルの値は、レポートのどこにも書かず「<パスワードの字>」に伏せる', r.status === 0 && body.includes('&lt;パスワードの字&gt;') && !body.includes(PW) && !r.stdout.includes(PW), `終了コード ${r.status}: ${r.stdout.replaceAll(PW, '<見張りの値>')}`);
+  fs.writeFileSync(path.join(s.e2e, '準備情報.json'), JSON.stringify({ categories: { アカウント: { passwordFile: { value: path.join(tmp, 'secrets') } } } }));
+  r = run(s.e2e, '結合', s.md, 'レポート-pw2');
+  check('パスワードのファイルを読めないときは終了コード 2 で書かない', r.status === 2 && !fs.existsSync(path.join(s.e2e, 'レポート-pw2', '結果-結合-2.html')), r.stdout);
+  fs.rmSync(path.join(s.e2e, '準備情報.json'));
+  for (const [p, t] of keep) fs.writeFileSync(p, t);
   // 「A か B」の行の落ちた役割(結果のファイルの実際の結果の頭)を、レポートの不合格の行のアプリの動作に出す。例 1 は 1 つの役割、例 2 は 2 つの役割。
   check('貸し出し: 落ちた役割を、レポートのアプリの動作に出す', (roleCheck[0] ?? '').includes('落ちた役割: 司書。行に何も出ない。') && (roleCheck[0] ?? '').includes('落ちた役割: 利用者、館長。一覧に残る。'), '落ちた役割がない');
 } finally {

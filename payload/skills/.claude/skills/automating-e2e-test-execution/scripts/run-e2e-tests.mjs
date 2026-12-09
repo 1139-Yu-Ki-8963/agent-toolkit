@@ -16,7 +16,7 @@ const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|liv
 const mdPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
 
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-// md の最初の表(コードの囲みの外)の、列「ID」の値と行の字の組を上から順に取り出す。
+// md の最初の表(コードの囲みの外)の、列「ID」の値と列「前提条件」の値と行の字の組を上から順に取り出す。
 function firstTableRows(text) {
   const lines = text.split(/\r?\n/);
   let fence = false;
@@ -24,14 +24,18 @@ function firstTableRows(text) {
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
     if (fence || !lines[i].trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) continue;
     const c = cells(lines[i]).indexOf('ID');
+    const pc = cells(lines[i]).indexOf('前提条件');
     if (c < 0) stop(`${mdPath} の最初の表に、列「ID」がない`);
     const out = [];
-    for (let k = i + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) out.push({ id: cells(lines[k])[c], line: lines[k] });
+    for (let k = i + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) out.push({ id: cells(lines[k])[c], pre: pc < 0 ? '' : cells(lines[k])[pc] ?? '', line: lines[k] });
     return out;
   }
   return stop(`${mdPath} に表がない`);
 }
-// 実行しない行の ID を返す。実行しない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
+// 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
+const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
+// 実行しない行の ID を返す。実行しない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、
+// 元の md の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson。呼ぶ側が足す)とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
 // このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず、その行を実行しない。
 // 突き合わせがないか、表がないときは、空を返す。
@@ -55,7 +59,7 @@ function notRunIds(matchPath) {
 const mdRows = firstTableRows(read(mdPath));
 const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
-const notRun = notRunIds(`突き合わせ-${stage}.md`);
+const notRun = new Set([...notRunIds(`突き合わせ-${stage}.md`), ...mdRows.filter((r) => undecidedPerson(r.pre)).map((r) => r.id)]);
 const runIds = ids.filter((id) => !notRun.has(id));
 if (runIds.length === 0) stop(`${mdPath} の行がすべて実行しない行で、実行する行が 0 行`);
 let pkg;

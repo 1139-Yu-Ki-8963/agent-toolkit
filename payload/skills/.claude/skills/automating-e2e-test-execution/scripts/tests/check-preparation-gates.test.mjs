@@ -78,8 +78,10 @@ const INFO_OK = () => ({
     },
   },
 });
-// 準備情報.json のカテゴリーを、関数 f で書き換える。
-const info = (dir, f) => { const p = path.join(dir, '準備情報.json'); const j = JSON.parse(fs.readFileSync(p, 'utf8')); f(j.categories); fs.writeFileSync(p, JSON.stringify(j, null, 2)); };
+// 準備情報.json のカテゴリーを、関数 f で書き換える。アカウント.passwordFile がパスを持つときは、e2e.config.ts を、準備のファイルの雛形のとおり、
+// そのパスの文字列と process.loadEnvFile の 2 つの呼び出しを持つ形にする(準備の検査 8 が、同じパスを読むかを見るため)。
+const configFor = (pf) => (pf && pf !== 'ない' ? `process.loadEnvFile('.env.local');\nprocess.loadEnvFile(${JSON.stringify(pf)});\nexport default {};\n` : "process.loadEnvFile('.env.local');\nexport default {};\n");
+const info = (dir, f) => { const p = path.join(dir, '準備情報.json'); const j = JSON.parse(fs.readFileSync(p, 'utf8')); f(j.categories); fs.writeFileSync(p, JSON.stringify(j, null, 2)); fs.writeFileSync(path.join(dir, 'e2e.config.ts'), configFor(j.categories.アカウント?.passwordFile?.value)); };
 
 // 準備の検査がすべて合格する e2e のフォルダを作る(例 1: 注文の一覧と詳細。呼び名「店員か店長」を 1 語として引き、役割ごとの 2 行を持つ)。
 function makeOk(dir) {
@@ -229,35 +231,93 @@ try {
     c.アカウント.accounts.push({ ...account('admin', '管理者'), kind: '既にある利用者', username: 'admin', howCreated: '既にある(README.md の「テスト用のアカウント」の表)' });
   });
   const r9d = run(only, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
-  check('アカウントは 1 で、決まりの字でない kind と use と、パスワードのファイルのない「使う」の既にある利用者を出す', code(r9d.stdout, 'アカウント') === '1' && /clerk: 欄 kind が「事前準備」で/.test(r9d.stdout) && /manager: 欄 use が「使わない」で/.test(r9d.stdout) && /admin: kind が「既にある利用者」で use が「使う」なのに、アカウント\.passwordFile が「ない」/.test(r9d.stdout) && /admin: kind が「既にある利用者」で use が「使う」なのに、アカウント\.facts に/.test(r9d.stdout), r9d.stdout);
+  check('アカウントは 1 で、決まりの字でない kind と use と、パスワードのファイルのない「使う」の既にある利用者を出す', code(r9d.stdout, 'アカウント') === '1' && /clerk: 欄 kind が「事前準備」で/.test(r9d.stdout) && /manager: 欄 use が「使わない」で/.test(r9d.stdout) && /admin: パスワードのファイルから読む行\(既にある利用者か、作り方がユーザーが足したの行\)で use が「使う」なのに、アカウント\.passwordFile が「ない」/.test(r9d.stdout) && !/アカウント\.facts に/.test(r9d.stdout), r9d.stdout);
 
-  // 正常(例 8: 注文の一覧と詳細。既にある利用者): パスワードのファイルと、テスト専用の環境だと書く引用を持つ、e2e- でない既にある利用者の「使う」の行は、
-  // アカウントも秘密の値も 0。パスワードのファイルの場所は、絶対のパスと、e2e のフォルダからの相対のパスと、頭の ~/ のどれでも同じに解く。
+  // 正常(例 8: 注文の一覧と詳細。既にある利用者): パスワードのファイルを絶対のパスで渡した、e2e- でない既にある利用者の「使う」の行は、
+  // テスト専用の環境だと書く文書の引用がなくても、アカウントも秘密の値も 0。パスワードのファイルは node:util の parseEnv で読み、注記の行と引用符を外す。
   const PW = 'Sentinel-PW-9f3a';
-  const FACT = { id: 'test-only', name: 'アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書く行', value: '「ステージングはテスト専用の環境です」', evidence: [{ source: { file: 'README.md', line: 40 } }] };
   const admin = (use) => ({ ...account('admin', '管理者'), kind: '既にある利用者', use, username: 'admin', howCreated: '既にある(README.md の「テスト用のアカウント」の表)', howToAdd: 'パスワードのファイルに E2E_USER_ADMIN_PASSWORD を置く', status: use === '使う' ? 'できている' : 'まだ' });
   const home = path.join(tmp, 'home');
-  const places = [['絶対のパス', path.join(tmp, 'secrets', 'shop-e2e.txt'), (p) => p], ['相対のパス', path.join(tmp, 'exist-rel', 'secrets', 'shop-e2e.txt'), () => 'secrets/shop-e2e.txt'], ['頭の ~/', path.join(home, 'shop-e2e.txt'), () => '~/shop-e2e.txt']];
-  for (const [label, file, value] of places) {
-    const ex = path.join(tmp, label === '相対のパス' ? 'exist-rel' : `exist-${places.findIndex((x) => x[0] === label)}`);
-    makeOk(ex);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `E2E_USER_ADMIN_PASSWORD=${PW}\n`);
-    info(ex, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(value(file)); c.アカウント.facts = [FACT]; });
-    const rx = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
-    check(`既にある利用者の「使う」の行(パスワードのファイルは${label})は、すべて 0`, rx.status === 0 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0', rx.stdout.trim());
-    // 指摘あり: パスワードのファイルの値が、テストのファイルと、テストの題名にある。値は出さない。
-    w(ex, 'tests/leak.e2e.ts', `test('${PW} でログインする', async () => {});\n`);
-    const ry = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
-    check(`パスワードのファイル(${label})の値の漏れは、秘密の値が 1 で、ファイルの名前と伏せた題名を出し、値を出さない`, code(ry.stdout, '秘密の値') === '1' && ry.stdout.includes('tests/leak.e2e.ts: 秘密の値が 1 種類ある') && ry.stdout.includes('パスワードの変数 E2E_USER_ADMIN_PASSWORD の値が、tests/leak.e2e.ts のテストの題名「*** でログインする」') && !`${ry.stdout}${ry.stderr}`.includes(PW), `${ry.stdout}${ry.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
+  const pwFile = path.join(tmp, 'secrets', 'shop-e2e.txt');
+  const ex = path.join(tmp, 'exist-abs');
+  makeOk(ex);
+  fs.mkdirSync(path.dirname(pwFile), { recursive: true });
+  fs.writeFileSync(pwFile, `# テスト用の環境の管理者\nE2E_USER_ADMIN_PASSWORD="${PW}" # 管理者\n`);
+  info(ex, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(pwFile); });
+  const rx = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
+  check('既にある利用者の「使う」の行(パスワードのファイルは絶対のパスで、引用符と注記を持つ。文書の引用はない)は、すべて 0', rx.status === 0 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0' && !rx.stdout.includes(PW), rx.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  // 指摘あり: パスワードのファイルの値が、テストのファイルと、テストの題名にある。題名は、ほかのパスワード(.env.local の値)も持つ。値も当たった字も出さない。
+  w(ex, 'tests/leak.e2e.ts', `test('${PW} と ${SECRET} でログインする', async () => {});\n`);
+  const ry = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
+  const outY = `${ry.stdout}${ry.stderr}`;
+  check('パスワードのファイルの値の漏れは、秘密の値が 1 で、ファイルの名前と、場所の種類と変数の名前だけを出し、どの値も当たった字も出さない', code(ry.stdout, '秘密の値') === '1' && ry.stdout.includes('tests/leak.e2e.ts: 秘密の値が 2 種類ある') && ry.stdout.includes('パスワードの変数 E2E_USER_ADMIN_PASSWORD の値が、tests/leak.e2e.ts:1 のテストの題名 に含まれる') && ry.stdout.includes('パスワードの変数 E2E_USER_CLERK_PASSWORD の値が、tests/leak.e2e.ts:1 のテストの題名 に含まれる') && !outY.includes(PW) && !outY.includes(SECRET) && !outY.includes('でログインする'), outY.trim().replaceAll(PW, '<見張りの値>').replaceAll(SECRET, '<見張りの値 2>'));
+  // 指摘あり(例 8 の続き): アカウント.passwordFile が相対のパスか頭の ~/ のときは、秘密の値が 2 で、check-password-file.mjs が出す path を書くことを出す。
+  for (const [label, value] of [['相対のパス', 'secrets/shop-e2e.txt'], ['頭の ~/', '~/shop-e2e.txt']]) {
+    const rel = path.join(tmp, `exist-${label === '相対のパス' ? 'rel' : 'home'}`);
+    makeOk(rel);
+    info(rel, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(value); });
+    const rr = run(rel, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
+    check(`アカウント.passwordFile が${label}のときは、秘密の値が 2 で、「ない」でも絶対のパスでもないことを出す`, code(rr.stdout, '秘密の値') === '2' && rr.stdout.includes('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない(check-password-file.mjs が出す path を書く)'), rr.stdout.trim());
   }
+  // 指摘あり(例 8 の続き): e2e.config.ts が、アカウント.passwordFile のパスを読まないか、「ない」なのにほかのファイルを読むときは、アカウントが 1。
+  fs.writeFileSync(path.join(ex, 'e2e.config.ts'), "process.loadEnvFile('.env.local');\nexport default {};\n");
+  const rcf = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
+  check('e2e.config.ts がパスワードのファイルのパスを読まないと、アカウントが 1', code(rcf.stdout, 'アカウント') === '1' && rcf.stdout.includes(`e2e.config.ts が、アカウント.passwordFile のパス「${pwFile}」を、文字列のリテラルと process.loadEnvFile で読まない`), rcf.stdout.trim());
+  const cfg = path.join(tmp, 'cfg-none');
+  makeOk(cfg);
+  fs.writeFileSync(path.join(cfg, 'e2e.config.ts'), "process.loadEnvFile('.env.local');\nprocess.loadEnvFile('/x/pw.txt');\nexport default {};\n");
+  const rcn = run(cfg, {}, '結合');
+  check('アカウント.passwordFile がないのに e2e.config.ts がほかのファイルを読むと、アカウントが 1', code(rcn.stdout, 'アカウント') === '1' && rcn.stdout.includes('e2e.config.ts が、アカウント.passwordFile が「ない」なのに'), rcn.stdout.trim());
+  fs.rmSync(path.join(cfg, 'e2e.config.ts'));
+  const rcm = run(cfg, {}, '結合');
+  check('e2e.config.ts がないと、アカウントが 1', code(rcm.stdout, 'アカウント') === '1' && rcm.stdout.includes('e2e.config.ts がない(アカウント.passwordFile と同じパスを読むかを確かめられない)'), rcm.stdout.trim());
+  // 正常(例 8 の続き): node_modules が環境の node_modules へのリンクで package-lock.json がないときは、リンク先の版を比べ、同じなら pins は 0、違えば 1。
+  const link = path.join(tmp, 'linked');
+  makeOk(link);
+  fs.rmSync(path.join(link, 'package-lock.json'));
+  const envMods = path.join(tmp, 'env-node_modules');
+  for (const [n, v] of [['e2e', '0.26.1'], ['@e2e-dev/web', '0.17.2']]) { fs.mkdirSync(path.join(envMods, n), { recursive: true }); fs.writeFileSync(path.join(envMods, n, 'package.json'), JSON.stringify({ name: n, version: v })); }
+  fs.symlinkSync(envMods, path.join(link, 'node_modules'));
+  const rk = run(link, {}, '結合');
+  check('リンクの node_modules は、package-lock.json がなくても、リンク先の版が同じなら pins は 0', code(rk.stdout, 'pins') === '0', rk.stdout.trim());
+  fs.writeFileSync(path.join(envMods, 'e2e', 'package.json'), JSON.stringify({ name: 'e2e', version: '0.25.0' }));
+  const rk2 = run(link, {}, '結合');
+  check('リンク先の版が package.json と違えば、pins は 1 で出す', code(rk2.stdout, 'pins') === '1' && rk2.stdout.includes('node_modules(環境の node_modules へのリンク): e2e の版が 0.25.0'), rk2.stdout.trim());
+  // 指摘あり(例 8 の続き): アカウント.passwordFile がパスワードのファイルを指すのに、ファイルから読む use が「使う」の行がない。
+  const noReader = path.join(tmp, 'no-reader');
+  makeOk(noReader);
+  info(noReader, (c) => { c.アカウント.passwordFile = val(pwFile); });
+  const rnr = run(noReader, {}, '結合');
+  check('アカウント.passwordFile が「ない」でないのに、ファイルから読む「使う」の行がないと、アカウントが 1', code(rnr.stdout, 'アカウント') === '1' && /パスワードのファイルから読む use が「使う」の行\(既にある利用者と、作り方がユーザーが足したの行\)がない/.test(rnr.stdout), rnr.stdout.trim());
+  // 指摘あり(例 8 の続き): アカウント.passwordFile が指すファイルがないときは、秘密の値が 1 で、ファイルのパスを出す。読めないとき(フォルダを指す)は 2 で、理由の符号を出す。
+  const gone = path.join(tmp, 'gone');
+  makeOk(gone);
+  info(gone, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(path.join(tmp, 'secrets', 'missing.txt')); });
+  const rg = run(gone, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
+  check('パスワードのファイルがないときは、秘密の値が 1 で、パスを出す', code(rg.stdout, '秘密の値') === '1' && /missing\.txt\(準備情報の アカウント\.passwordFile\)がない/.test(rg.stdout), rg.stdout.trim());
+  info(gone, (c) => { c.アカウント.passwordFile = val(path.join(tmp, 'secrets')); });
+  const rg2 = run(gone, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
+  check('パスワードのファイルを読めないときは、秘密の値が 2 で、パスと理由の符号を出す', code(rg2.stdout, '秘密の値') === '2' && /secrets\(準備情報の アカウント\.passwordFile\)を読めない\(EISDIR\)/.test(rg2.stdout), rg2.stdout.trim());
+  // 指摘あり(例 8 の続き): 元の md が字のまま書いたパスワード(パスワードのファイルにある値)が、元の md から写した突き合わせにあると、秘密の値が 1。
+  // 元の md そのものは、e2e のフォルダの中にあっても(実のパスで比べて)探さない。
+  const given = path.join(tmp, 'given');
+  makeOk(given);
+  const mdIn = path.join(given, 'テストケース-結合.md');
+  fs.writeFileSync(mdIn, fs.readFileSync(at(given, '元/テストケース-結合.md'), 'utf8').replace('| 1. 「注文」を押す。 |', `| 1. パスワードの欄に「${PW}」を入れて「注文」を押す。 |`));
+  fs.writeFileSync(path.join(given, 'テストケースの場所-結合.txt'), `${mdIn}\n`);
+  info(given, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(pwFile); });
+  const rgv0 = run(given, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
+  check('元の md が字のまま書いたパスワードは、元の md そのものでは探さず、秘密の値が 0', code(rgv0.stdout, '秘密の値') === '0', rgv0.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  w(given, '突き合わせ-結合.md', `${fs.readFileSync(path.join(given, '突き合わせ-結合.md'), 'utf8')}| TC-001 | 1. パスワードの欄に「${PW}」を入れて「注文」を押す。 | 1. 「注文」を押す。 | a.ts:1 | |\n`);
+  const rgv = run(given, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
+  check('元の md が字のまま書いたパスワードが突き合わせに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('突き合わせ-結合.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
   // 指摘あり(例 8 の続き): 同じ変数の名前が .env.local とパスワードのファイルの両方にあり、use が「使う」のアカウントの変数がどちらにもない。名前だけを出す。
   const both = path.join(tmp, 'both');
   makeOk(both);
   fs.writeFileSync(path.join(tmp, 'secrets', 'both.txt'), `E2E_USER_CLERK_PASSWORD=${PW}\n`);
-  info(both, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(path.join(tmp, 'secrets', 'both.txt')); c.アカウント.facts = [FACT]; });
+  info(both, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(path.join(tmp, 'secrets', 'both.txt')); });
   const rb = run(both, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
-  check('秘密の値は 1 で、両方のファイルにある変数の名前と、どちらにもない「使う」の変数の名前を出し、値を出さない', code(rb.stdout, '秘密の値') === '1' && /変数 E2E_USER_CLERK_PASSWORD が、\.env\.local とパスワードのファイル/.test(rb.stdout) && /変数 E2E_USER_ADMIN_PASSWORD: use が「使う」のアカウント admin の変数が/.test(rb.stdout) && !rb.stdout.includes(PW) && !rb.stdout.includes(SECRET), rb.stdout.trim());
+  check('秘密の値は 1 で、両方のファイルにある変数の名前と、どちらにもない「使う」の変数の名前を出し、値を出さない', code(rb.stdout, '秘密の値') === '1' && /変数 E2E_USER_CLERK_PASSWORD が、\.env\.local とパスワードのファイル/.test(rb.stdout) && /変数 E2E_USER_ADMIN_PASSWORD: use が「使う」のアカウント admin の変数が[^\n]*使う人が、パスワードのファイル /.test(rb.stdout) && !rb.stdout.includes(PW) && !rb.stdout.includes(SECRET), rb.stdout.trim());
 
   // 正常(例 9: 注文の一覧と詳細。使わない既にある利用者): 前提条件の「だれ: 管理者。」の TC-001 が、use が「使わない: <理由>」の既にある利用者を使う。
   // パスワードのファイルは「ない」。その利用者のログインのテストと状態、TC-001 の群「[準備] 結合-TC-001」と要るデータの状態を求めず、すべて 0 で、使わないアカウントの行を出す。
@@ -280,6 +340,32 @@ try {
   const ru2 = run(unused, { FAKE_PREP_IDS: 'TC-002' }, '結合');
   check('「使う」の利用者の ID は、群と状態とログインのテストを求め、計画と prep とアカウントが 1', code(ru2.stdout, '計画と prep') === '1' && /TC-001: 「\[準備\] 結合-TC-001」のテストがない/.test(ru2.stdout) && code(ru2.stdout, 'アカウント') === '1' && /アカウント\.accounts admin: 状態が「まだ」/.test(ru2.stdout) && /データ\.requiredData TC-001: 状態が「まだ」/.test(ru2.stdout), ru2.stdout.trim());
 
+  // 正常(例 9 の続き。「データ:」の利用者): アカウント.usages に行がなく、前提条件の「データ:」の文が指す利用者(テストケースの md が字のまま書いたパスワードの持ち主。
+  // 既にある利用者で、欄 caseIds に使う ID を持つ)の use が「使わない: <理由>」のときは、その caseIds の ID を、使わないアカウントの行に入れ、要るデータの状態を求めない。
+  // 「データ:」は、括弧と鉤括弧の外の「。」で文に分け、文ごとに データ.requiredData の行を持つ。
+  const dataUser = path.join(tmp, 'data-user');
+  makeOk(dataUser);
+  replace(dataUser, '元/テストケース-結合.md', 'データ: 取り消した注文が 1 件ある。', 'データ: 購入者(山田。会員番号 7)がいる。購入者が取り消した注文が 1 件ある。');
+  info(dataUser, (c) => {
+    c.アカウント.accounts.push({ ...account('buyer', '購入者'), name: '購入者の山田', kind: '既にある利用者', username: 'yamada', use: NO_PW, howCreated: '既にある(テストケースの手順が字のまま書いたパスワードの持ち主)', caseIds: ['TC-002'], status: 'まだ' });
+    c.データ.requiredData[1].name = '購入者(山田。会員番号 7)がいる';
+    c.データ.requiredData[1].status = 'まだ';
+    c.データ.requiredData.push({ id: 'buyer-cancelled', name: '購入者が取り消した注文が 1 件ある', caseIds: ['TC-002'], status: 'まだ', evidence: EV });
+  });
+  const rdu = run(dataUser, {}, '結合');
+  check('「データ:」の利用者が使わないアカウントのときは、その ID を使わないアカウントの行に出し、要るデータの状態を求めない', code(rdu.stdout, 'アカウント') === '0' && rdu.stdout.includes(`使わないアカウントの行: TC-002: buyer(${NO_PW})`) && !/使わないアカウントの行: TC-001/.test(rdu.stdout), rdu.stdout.trim());
+
+  // 指摘あり(例 9 の続き): 試しの実行の report.json がないときは、計画と prep が 2 で、ないファイルと、それを作る setting-up-e2e-testing の step を出す。
+  // .env.local もないときは、.env.local を書く step も出す。
+  const noTry = path.join(tmp, 'no-try');
+  makeOk(noTry);
+  fs.rmSync(path.join(noTry, 'results/try/report.json'));
+  const rnt = run(noTry, {}, '結合');
+  check('試しの実行の report.json がないと、計画と prep が 2 で、ないファイルと作る step を出す', code(rnt.stdout, '計画と prep') === '2' && rnt.stdout.includes('results/try/report.json がない(setting-up-e2e-testing の step 8-5 の') && !rnt.stdout.includes('step 7-4'), rnt.stdout.trim());
+  fs.rmSync(path.join(noTry, '.env.local'));
+  const rnt2 = run(noTry, {}, '結合');
+  check('.env.local もないときは、.env.local を書く step 7-4 も出す', code(rnt2.stdout, '計画と prep') === '2' && rnt2.stdout.includes('.env.local もない(テスト専用の利用者の乱数のパスワードは、setting-up-e2e-testing の step 7-4 で、使う人が write-env-local.mjs のコマンドを実行して書く)'), rnt2.stdout.trim());
+
   // 正常(例 10: 図書の貸し出しと返却。テスト専用の利用者を作らないアプリ): .env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0。
   const none = path.join(tmp, 'none');
   makeOk(none);
@@ -291,7 +377,7 @@ try {
   makeOk(none);
   fs.rmSync(path.join(none, '.env.local'));
   const rn1 = run(none, {}, '結合');
-  check('.env.local がなく、use が「使う」のアカウントがあるときは、秘密の値が 1 で、変数の名前を出す', code(rn1.stdout, '秘密の値') === '1' && /6 文字以上の値がない/.test(rn1.stdout) && /変数 E2E_USER_CLERK_PASSWORD: use が「使う」/.test(rn1.stdout), rn1.stdout.trim());
+  check('.env.local がなく、use が「使う」のアカウントがあるときは、秘密の値が 1 で、変数の名前を出す', code(rn1.stdout, '秘密の値') === '1' && /6 文字以上の値がない/.test(rn1.stdout) && /変数 E2E_USER_CLERK_PASSWORD: use が「使う」[^\n]*step 7-4 で、使う人が write-env-local\.mjs のコマンドに e2e の名前 clerk を入れて実行し/.test(rn1.stdout), rn1.stdout.trim());
 
   // 指摘あり(例 4: 会議室の予約): 種類「埋める」(テストケースが決めていない値をアプリから埋めた行)は違反にし、
   // 古い表「仮に決めた点ごとの扱い」の埋めた値があっても合格にしない。表「仮に決めた点ごとの扱い」がないことは違反にしない(makeOk が持たない)。

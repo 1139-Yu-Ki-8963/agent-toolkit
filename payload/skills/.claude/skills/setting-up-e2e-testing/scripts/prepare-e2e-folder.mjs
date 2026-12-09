@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const LINES = ['e2e/.env.local', 'e2e/node_modules/', 'e2e/results/', 'e2e/logs/', 'e2e/.e2e/', 'e2e/.config/', 'e2e/.npm-cache/', 'e2e/.e2e-db/'];
+const LINES = ['e2e/.env.local', 'e2e/node_modules', 'e2e/results/', 'e2e/logs/', 'e2e/.e2e/', 'e2e/.config/', 'e2e/.npm-cache/', 'e2e/.e2e-db/'];
 const HEAD = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 const [appPath, stage] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };

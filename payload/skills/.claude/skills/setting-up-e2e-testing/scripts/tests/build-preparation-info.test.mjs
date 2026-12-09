@@ -104,6 +104,19 @@ try {
   d8.categories.アカウント.passwordFile = v('/Users/someone/e2e-passwords.txt');
   const e8 = validate(d8);
   check('validate は既にある利用者の行と、パスの passwordFile を受け付ける', e8.length === 0, e8.join('\n'));
+  // passwordFile は「ない」か絶対のパス。相対のパスと ~/ のパスは違反(解く元がスクリプトごとに違わないようにする)。
+  for (const p of ['secret/pw.txt', '~/pw.txt', '../pw.txt']) {
+    const d = minimal();
+    d.categories.アカウント.passwordFile = v(p);
+    check(`validate は相対のパスの passwordFile「${p}」を違反にする`, validate(d).some((x) => /passwordFile\.value: 形 .* に合わない/.test(x)));
+  }
+  const dw = minimal();
+  dw.categories.アカウント.passwordFile = v('C:\\Users\\someone\\e2e-passwords.txt');
+  check('validate は Windows の絶対のパスの passwordFile を受け付ける', validate(dw).length === 0, validate(dw).join('\n'));
+  // アカウント.accounts の行は、任意の欄 caseIds(「データ:」か準備か手順でこの利用者を使う ID)を持てる。
+  const dc = minimal();
+  dc.categories.アカウント.accounts[0].caseIds = ['TC-009'];
+  check('validate はアカウントの行の欄 caseIds を受け付ける', validate(dc).length === 0, validate(dc).join('\n'));
 
   // スクリプトの実行
   check('引数なしで実行すると終了コード 2', run().status === 2);

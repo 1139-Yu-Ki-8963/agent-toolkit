@@ -85,23 +85,58 @@ try {
   check('4 点の点検と判定の形が違えば出す', /TC-001: 4 点の点検が「操作する人 通る」/.test(r2.stdout) && /TC-001: 判定が「3」/.test(r2.stdout), r2.stdout.trim());
 
   // 指摘あり(例 8: 注文の一覧と詳細。既にある利用者): 準備情報.json の アカウント.passwordFile が指すパスワードのファイルの値がテストのファイルにある。値は出さない。
-  // パスワードのファイルの場所は、絶対のパスと、e2e のフォルダからの相対のパスと、頭の ~/ のどれでも同じに解く(この一時フォルダは git のリポジトリの外)。
+  // パスワードのファイルは、絶対のパスで渡し、node:util の parseEnv で読む(注記の行と引用符を外す)。この一時フォルダは git のリポジトリの外。
   const PW = 'Sentinel-PW-9f3a';
-  const home = path.join(tmp, 'home');
-  for (const [label, file, value] of [['絶対のパス', path.join(tmp, 'secrets', 'shop-e2e.txt'), (p) => p], ['相対のパス', path.join(tmp, 'pw-rel', 'secrets', 'shop-e2e.txt'), () => 'secrets/shop-e2e.txt'], ['頭の ~/', path.join(home, 'shop-e2e.txt'), () => '~/shop-e2e.txt']]) {
-    const pw = path.join(tmp, label === '相対のパス' ? 'pw-rel' : `pw-${label === '絶対のパス' ? 'abs' : 'home'}`);
-    makeOk(pw);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `E2E_USER_ADMIN_PASSWORD=${PW}\n`);
-    const j = JSON.parse(fs.readFileSync(path.join(pw, '準備情報.json'), 'utf8'));
-    j.categories.アカウント.passwordFile = { value: value(file) };
-    w(pw, '準備情報.json', JSON.stringify(j));
-    const rp0 = spawnSync(process.execPath, [script, '結合'], { cwd: pw, encoding: 'utf8', env: { ...process.env, HOME: home } });
-    check(`パスワードのファイル(${label})の値がどこにもないときは、秘密の値が 0`, code(rp0.stdout, '秘密の値') === '0', rp0.stdout.trim());
-    w(pw, 'tests/結合-TC-002.e2e.ts', `const p = '${PW}';\n`);
-    const rp = spawnSync(process.execPath, [script, '結合'], { cwd: pw, encoding: 'utf8', env: { ...process.env, HOME: home } });
-    check(`パスワードのファイル(${label})の値の漏れは、秘密の値が 1 で、ファイルの名前を出し、値を出さない`, code(rp.stdout, '秘密の値') === '1' && rp.stdout.includes('tests/結合-TC-002.e2e.ts: 秘密の値が 1 種類ある') && !`${rp.stdout}${rp.stderr}`.includes(PW), `${rp.stdout}${rp.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
-  }
+  const pwFile = path.join(tmp, 'secrets', 'shop-e2e.txt');
+  const setPwFile = (dir, value) => { const j = JSON.parse(fs.readFileSync(path.join(dir, '準備情報.json'), 'utf8')); j.categories.アカウント.passwordFile = { value }; w(dir, '準備情報.json', JSON.stringify(j)); };
+  fs.mkdirSync(path.dirname(pwFile), { recursive: true });
+  fs.writeFileSync(pwFile, `# 既にある利用者\nE2E_USER_SHOP_PASSWORD="${PW}" # 店の管理者\n`);
+  const pw = path.join(tmp, 'pw-abs');
+  makeOk(pw);
+  setPwFile(pw, pwFile);
+  const rp0 = run(pw, '結合');
+  check('パスワードのファイル(絶対のパス)の値がどこにもないときは、秘密の値が 0', code(rp0.stdout, '秘密の値') === '0', rp0.stdout.trim());
+  w(pw, 'tests/結合-TC-002.e2e.ts', `const p = '${PW}';\n`);
+  const rp = run(pw, '結合');
+  check('パスワードのファイル(絶対のパス)の値の漏れは、秘密の値が 1 で、ファイルの名前を出し、値を出さない', code(rp.stdout, '秘密の値') === '1' && rp.stdout.includes('tests/結合-TC-002.e2e.ts: 秘密の値が 1 種類ある') && !`${rp.stdout}${rp.stderr}`.includes(PW), `${rp.stdout}${rp.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
+  // 指摘あり(例 8 の続き): パスワードのファイルがないときは秘密の値が 1、アカウント.passwordFile が「ない」でも絶対のパスでもないときは 2。
+  const pwBad = path.join(tmp, 'pw-bad');
+  makeOk(pwBad);
+  setPwFile(pwBad, path.join(tmp, 'secrets', 'missing.txt'));
+  const rpb = run(pwBad, '結合');
+  check('パスワードのファイルがないときは、秘密の値が 1 で、パスを出す', code(rpb.stdout, '秘密の値') === '1' && /missing\.txt\(準備情報の アカウント\.passwordFile\)がない/.test(rpb.stdout), rpb.stdout.trim());
+  setPwFile(pwBad, 'secrets/shop-e2e.txt');
+  const rpb2 = run(pwBad, '結合');
+  check('アカウント.passwordFile が「ない」でも絶対のパスでもないときは、秘密の値が 2', code(rpb2.stdout, '秘密の値') === '2' && rpb2.stdout.includes('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない'), rpb2.stdout.trim());
+  // 指摘あり(例 8 の続き): 準備の検査 9 と同じく、tools/ と 準備情報.html と 準備情報/ の中の値も探し、同じ変数の名前が .env.local とパスワードのファイルの両方にあれば、名前だけを出す。
+  const wide = path.join(tmp, 'pw-wide');
+  makeOk(wide);
+  setPwFile(wide, pwFile);
+  w(wide, 'tools/seed.mjs', `export const p = '${PW}';\n`);
+  w(wide, '準備情報.html', `<p>${SECRET}</p>\n`);
+  w(wide, '準備情報/前の流し.html', `<p>${PW}</p>\n`);
+  const rwd = run(wide, '結合');
+  check('秘密の値は、tools/ と 準備情報.html と 準備情報/ の値の漏れを出し、値を出さない', code(rwd.stdout, '秘密の値') === '1' && rwd.stdout.includes('tools/seed.mjs: 秘密の値が 1 種類ある') && rwd.stdout.includes('準備情報.html: 秘密の値が 1 種類ある') && rwd.stdout.includes('準備情報/前の流し.html: 秘密の値が 1 種類ある') && !rwd.stdout.includes(PW) && !rwd.stdout.includes(SECRET), rwd.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  fs.writeFileSync(path.join(tmp, 'secrets', 'dup.txt'), `E2E_USER_ADMIN_PASSWORD=${PW}\n`);
+  const dup = path.join(tmp, 'pw-dup');
+  makeOk(dup);
+  setPwFile(dup, path.join(tmp, 'secrets', 'dup.txt'));
+  const rdp = run(dup, '結合');
+  check('同じ変数の名前が .env.local とパスワードのファイルの両方にあると、秘密の値が 1 で、名前だけを出す', code(rdp.stdout, '秘密の値') === '1' && rdp.stdout.includes('変数 E2E_USER_ADMIN_PASSWORD が、.env.local とパスワードのファイル') && !rdp.stdout.includes(PW) && !rdp.stdout.includes(SECRET), rdp.stdout.trim());
+  // 指摘あり(例 8 の続き): 元の md が字のまま書いたパスワード(パスワードのファイルにある値)が、テストのファイルの注記と結果のファイルに写っていると、秘密の値が 1。
+  // 元の md そのものは、e2e のフォルダの中にあっても(実のパスで比べて)探さない。
+  const given = path.join(tmp, 'pw-given');
+  makeOk(given);
+  setPwFile(given, pwFile);
+  const mdIn = path.join(given, 'テストケース-結合.md');
+  fs.writeFileSync(mdIn, fs.readFileSync(path.join(`${given}-docs`, 'テストケース-結合.md'), 'utf8').replace('| 1. 「合計」が「1,200 円」と出る。 |', `| 1. 「合計」が「1,200 円」と出る。パスワードは「${PW}」。 |`));
+  fs.writeFileSync(path.join(given, 'テストケースの場所-結合.txt'), `${mdIn}\n`);
+  const rgv0 = run(given, '結合');
+  check('元の md が字のまま書いたパスワードは、元の md そのものでは探さず、秘密の値が 0', code(rgv0.stdout, '秘密の値') === '0', rgv0.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  w(given, 'tests/結合-TC-001.e2e.ts', `${fs.readFileSync(path.join(given, 'tests/結合-TC-001.e2e.ts'), 'utf8')}// 1. パスワードの欄に「${PW}」を入れる。\n`);
+  w(given, '結果-結合-2.md', `# 結合の結果\n\n| ID | 実際の結果 |\n|---|---|\n| TC-002 | パスワード「${PW}」で入った |\n`);
+  const rgv = run(given, '結合');
+  check('元の md が字のまま書いたパスワードがテストの注記と結果のファイルに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('tests/結合-TC-001.e2e.ts: 秘密の値が 1 種類ある') && rgv.stdout.includes('結果-結合-2.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
   // 正常(例 10: 図書の貸し出しと返却。テスト専用の利用者を作らないアプリ): .env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0。
   // use が「使う」のアカウントがあるときは 1。
   const noenv = path.join(tmp, 'noenv');
@@ -131,6 +166,20 @@ try {
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
   const rsu = run(skip, '結合');
   check('画面の URL を決めていない提案を持つ行は、ファイルと実行した結果がなくても、すべて 0', rsu.status === 0 && NAMES.every((n) => code(rsu.stdout, n) === '0'), rsu.stdout.trim());
+  // 正常(実行しない行。例 5: 注文の一覧の、「だれ:」の呼び名の仮-番号): 前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行は、根拠が
+  // 「テストケースが値を決めていない」の提案だけを持っていても、実行しない行にする。ファイルが残っていれば、rows は 1。
+  const who = path.join(tmp, 'who');
+  makeOk(who);
+  const whoMd = at(who, '元/テストケース-結合.md');
+  fs.writeFileSync(whoMd, fs.readFileSync(whoMd, 'utf8').replace('だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。', 'だれ: 仮-1 の店員。画面: 注文の一覧(/orders)。データ: なし。'));
+  w(who, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 仮-1 の店員。 | だれ: <決める値: 店員の所属>の店員。 | テストケースが値を決めていない(仮-1) | |\n`);
+  const rwh1 = run(who, '結合');
+  check('「だれ:」の呼び名が仮-番号の行のテストのファイルが残っていれば、rows は 1 で出す', code(rwh1.stdout, 'all-1 の rows') === '1' && /TC-002: 実行しない行\([^\n]*「だれ:」の呼び名か「データ:」が仮-番号を持つ行\)なのに、tests\/結合-TC-002\.e2e\.ts がある/.test(rwh1.stdout), rwh1.stdout.trim());
+  fs.rmSync(path.join(who, 'tests/結合-TC-002.e2e.ts'));
+  fs.rmSync(path.join(who, 'results/single/結合-TC-002'), { recursive: true });
+  for (const out of ['results/all-1', 'results/all-2']) report(who, out, ['TC-001']);
+  const rwh = run(who, '結合');
+  check('「だれ:」の呼び名が仮-番号の行は、ファイルと実行した結果がなくても、すべて 0', rwh.status === 0 && NAMES.every((n) => code(rwh.stdout, n) === '0'), rwh.stdout.trim());
   // 指摘あり(例 2: 返却の、同時に送る手順。承認が「しない」): 実行しない行のファイルが残っていれば、rows は 1。
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 「注文の行」に「受付」と出る。 | 1. 2 人が同時に返却を押す。 | ${NR}(2 つのブラウザから同時に送れない) | しない |\n| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR} | |\n`);
   const rs2 = run(skip, '結合');

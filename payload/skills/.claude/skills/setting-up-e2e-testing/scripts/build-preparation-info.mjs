@@ -35,6 +35,8 @@ export const SUBTITLE = 'テスト用の環境、アカウント、画面、デ�
 export const NOT_WRITTEN = 'リポジトリに書かれていない';
 // アカウント.accounts の欄 kind の値。check-e2e-setup.mjs の accounts も、この 2 つを使う。
 export const ACCOUNT_KINDS = ['テスト専用の利用者', '既にある利用者'];
+// アカウント.passwordFile の value の形。「ない」か、絶対のパス(/ で始まるか、Windows のドライブの字と \ か / で始まる)。
+export const PASSWORD_FILE = '^(ない|/.+|[A-Za-z]:[\\\\/].+)$';
 
 export const SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -75,8 +77,8 @@ export const SCHEMA = {
         }),
         アカウント: cat({
           accounts: list('テスト用のアカウントの全体', 'account'),
-          // パスワードのファイル(使う人がリポジトリの外に置く)の場所。値は持たない。
-          passwordFile: item('パスワードのファイルの場所', { type: 'string', 'x-code': true }),
+          // パスワードのファイル(使う人がリポジトリの外に置く)の場所。値は持たない。「ない」か絶対のパス(check-password-file.mjs が出す path)とする。
+          passwordFile: item('パスワードのファイルの場所', { type: 'string', 'x-code': true, pattern: PASSWORD_FILE }),
           usages: list('テストケースが使うアカウント', 'usage'),
           facts: list('アカウントの決まり', 'fact'),
         }),
@@ -148,6 +150,7 @@ export const SCHEMA = {
       session: code('ログインの状態'), role: str('役割'), team: str('所属'),
       username: code('ユーザー名'), passwordVar: code('パスワードの変数'), howCreated: str('作り方'), howToAdd: str('ないときの足し方'),
       screens: str('開ける画面'), status: status('ログインの確かめ'),
+      caseIds: ids('「データ:」か準備か手順でこの利用者を使う ID(アカウント.usages に行のない ID)'),
     }),
     usage: row(['caseName', 'e2eName', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'caseIds', 'status'], {
       name: str('名前'), caseName: str('テストケースでの呼び名'), e2eName: code('e2e の名前'), role: str('役割'), team: str('所属'),

@@ -143,6 +143,15 @@ try {
   r = run(dir, ['結合']);
   j = last(r);
   check('画面の URL を決めていない提案が承認「する」でも、実行しない行にする', r.status === 0 && JSON.stringify(r.calls.map((c) => c.at(-1))) === JSON.stringify(['results/all-1', 'results/all-2', 'results/single/結合-TC-002']) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-001']), r.stdout);
+  // 利用者かデータを決めていない行: 例 5(注文の一覧。「だれ:」の呼び名が仮-番号)と例 6(図書の返却。「データ:」が仮-番号)は、提案の根拠によらず実行しない。
+  dir = setup({ 'tests/結合-TC-001.e2e.ts': null, [MD]: '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 仮-1 の店員。画面: 注文の一覧(/orders)。データ: なし。 |\n| TC-002 | だれ: 司書。画面: 貸し出しの一覧(/loans)。データ: なし。 |\n', '突き合わせ-結合.md': prop([['TC-001', 'だれ: 仮-1 の店員。', 'だれ: <決める値: 店員の所属>の店員。', 'テストケースが値を決めていない(仮-1)', '']]) });
+  r = run(dir, ['結合']);
+  j = last(r);
+  check('「だれ:」の呼び名が仮-番号の行は、実行しない行にする', r.status === 0 && JSON.stringify(r.calls.map((c) => c.at(-1))) === JSON.stringify(['results/all-1', 'results/all-2', 'results/single/結合-TC-002']) && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-001']), r.stdout);
+  dir = setup({ 'tests/結合-TC-002.e2e.ts': null, [MD]: '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 司書。画面: 貸し出しの一覧(/loans)。データ: なし。 |\n| TC-002 | だれ: 司書。画面: 返却の一覧(/returns)。データ: 貸し出し中の本が 仮-2 冊ある。 |\n' });
+  r = run(dir, ['結合']);
+  j = last(r);
+  check('「データ:」が仮-番号の行は、提案の行がなくても実行しない行にする', r.status === 0 && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
   dir = setup({ 'tests/結合-TC-001.e2e.ts': null, 'tests/結合-TC-002.e2e.ts': null, '突き合わせ-結合.md': prop([['TC-001', 'a', 'b', NR, ''], ['TC-002', 'c', 'd', NR, '']]) });
   r = run(dir, ['結合']);
   check('すべての行が実行しない行なら終了コード 2', r.status === 2 && /実行する行が 0 行/.test(r.first), `${r.status} ${r.first}`);

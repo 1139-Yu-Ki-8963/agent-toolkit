@@ -90,13 +90,13 @@ for (const m of html.matchAll(/href="([^"]*)"/g)) {
 }
 
 // ---------- 3. 画面の幅 ----------
-// Playwright を、require、環境変数 NODE_PATH のフォルダ、npm root -g の順に探す。
+// Playwright を、require、環境変数 NODE_PATH のフォルダ、npm root -g の順に探す。どの場所でも、パッケージ playwright と、同じ chromium を持つ playwright-core の順に探す。
 function loadPlaywright() {
   if (process.env.CHECK_RESULTS_HTML_NO_PLAYWRIGHT === '1') return null;
   const req = createRequire(import.meta.url);
   const dirs = (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean);
   try { dirs.push(execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* npm がないときは、ほかの場所だけを探す */ }
-  for (const id of ['playwright', ...dirs.map((d) => path.join(d, 'playwright'))]) { try { return req(id); } catch { /* 次の場所を探す */ } }
+  for (const id of ['playwright', 'playwright-core', ...dirs.flatMap((d) => [path.join(d, 'playwright'), path.join(d, 'playwright-core')])]) { try { return req(id); } catch { /* 次の場所を探す */ } }
   return null;
 }
 const finish = () => {

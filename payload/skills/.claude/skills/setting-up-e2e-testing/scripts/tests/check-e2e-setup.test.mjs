@@ -75,7 +75,16 @@ const urls = (md, change, files, stage = '結合') => {
   for (const [p, s] of Object.entries(files)) w(p, s);
   return run('urls', '元/URL の元.md', '準備情報-URL.json');
 };
+// e2e.config.ts を書く。passwordFile が「ない」でないときは、準備のファイルの雛形のとおり、そのパスを文字列のリテラルと process.loadEnvFile で読む(accounts が確かめる)。
+const conf = (passwordFile = 'ない') => w('e2e.config.ts', [
+  "import { existsSync } from 'node:fs';",
+  "const envFile = new URL('.env.local', import.meta.url);",
+  'if (existsSync(envFile)) process.loadEnvFile(envFile);',
+  ...(passwordFile === 'ない' ? [] : [`const passwordFile = ${JSON.stringify(passwordFile)};`, 'if (!existsSync(passwordFile)) throw new Error(`パスワードのファイルがない: ${passwordFile}`);', 'process.loadEnvFile(passwordFile);']),
+  'export default {};',
+].join('\n'));
 try {
+  conf();
   // 例 1(注文の一覧と詳細): 呼び名「店員か店長」を 1 語として引いて役割ごとに 2 行を持ち、店を書かない呼び名「店員」は所属を「なし」の 1 行にする。TC-004 は前提条件が形に合わない。
   const MD1 = '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
     + '| TC-001 | だれ: 店員か店長。画面: 注文の一覧(/orders?status=open)。データ: 注文が 1 件ある。 | なし |\n'
@@ -134,6 +143,17 @@ try {
   wi('準備情報-抜け.json', people(US1().map((r) => (r.e2eName === 'clerk' ? { ...r, caseIds: ['TC-002'] } : r)), []));
   const nd = run('needs', '元/テストケース-結合.md', '準備情報-抜け.json', '突き合わせ-結合.md');
   check('needs は使う ID の抜けと、0 行のデータ.requiredData を出す', nd.status === 1 && /呼び名\(アカウント\.usages\)「店員」の欄 caseIds が TC-002 で、テストケースの md から作った TC-002、TC-003 と違う/.test(nd.stdout) && /要るデータの条件\(データ\.requiredData\)「注文が 2 件ある」の行がない/.test(nd.stdout), nd.stdout);
+  // needs は「データ:」を、括弧と鉤括弧の外の「。」で文に分ける(step 4-1 と同じ分け方)。例 2(予約と確定): 2 つの文を持つ RS-01 と、括弧の中に「。」を持つ RS-02。
+  w('元/テストケース-文.md', '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
+    + '| RS-01 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 部屋が 1 つある。確定前の予約が 1 件ある。 | なし |\n'
+    + '| RS-02 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 「済。」の印の予約が 1 件ある。 | なし |\n');
+  w('突き合わせ-文.md', `| ID | 種類 |\n|---|---|\n\n${PROPOSAL}`);
+  wi('準備情報-文.json', people([use('受付係', 'clerk', '受付係', 'なし', ['RS-01', 'RS-02'])], [need('部屋が 1 つある', ['RS-01']), need('確定前の予約が 1 件ある', ['RS-01']), need('「済。」の印の予約が 1 件ある', ['RS-02'])]));
+  const ns = run('needs', '元/テストケース-文.md', '準備情報-文.json', '突き合わせ-文.md');
+  check('needs は「データ:」の文ごとの データ.requiredData の行を合格にする(括弧の中の「。」では分けない)', ns.status === 0, ns.stdout);
+  wi('準備情報-文-1行.json', people([use('受付係', 'clerk', '受付係', 'なし', ['RS-01', 'RS-02'])], [need('部屋が 1 つある。確定前の予約が 1 件ある', ['RS-01']), need('「済。」の印の予約が 1 件ある', ['RS-02'])]));
+  const ns1 = run('needs', '元/テストケース-文.md', '準備情報-文-1行.json', '突き合わせ-文.md');
+  check('needs は 2 つの文を 1 行にまとめた データ.requiredData を出す', ns1.status === 1 && /要るデータの条件\(データ\.requiredData\)「部屋が 1 つある」の行がない/.test(ns1.stdout), ns1.stdout);
 
   // accounts の「A か B」(例 1 の続き): 役割を 1 つに選んだ準備情報を出す。
   wi('準備情報-選んだ.json', people(US1().filter((r) => r.e2eName !== 'shop-clerk'), DS1()));
@@ -262,6 +282,18 @@ try {
     check('verified は要るデータの行の使わないアカウントの ID の群を求めず、ほかの ID の群を求める', v2.status === 0, v2.stdout);
     const v3 = run('verified', '準備情報-使う-群.json', '結合', 'results/prep/report-使わない.json', 'results/prep/report-使わない.json');
     check('verified は use が使うのアカウントの ID の要るデータの行の状態を求める', v3.status === 1 && /データ\.requiredData TC-002: 状態が「まだ」/.test(v3.stdout), v3.stdout);
+    // 「データ:」の利用者(アカウント.usages に行がなく、accounts の行の欄 caseIds で ID を持つ既にある店長)が use「使わない」のときも、その ID の群を求めない。
+    const offByData = (d) => {
+      const c = d.categories;
+      c.アカウント.accounts = [acct('clerk'), acct('boss', { kind: '既にある利用者', username: 'boss', howCreated: '既にある(README.md)', use: '使わない: パスワードのファイルが渡されていない', status: 'まだ', caseIds: ['TC-002'] })];
+      c.アカウント.usages = [use('店員', 'clerk', '店員', 'なし', ['TC-001', 'TC-002'])];
+      c.データ.requiredData = [need('注文が 1 件ある', ['TC-001']), need('店長が確定した注文が 1 件ある', ['TC-002'], { status: 'まだ' })];
+    };
+    wi('準備情報-使わない-データ.json', offByData);
+    const p4 = run('prep', 'テストデータの計画-使わない.md', '結合', 'results/prep/report-使わない.json', '準備情報-使わない-データ.json');
+    check('prep は「データ:」の利用者が使わないとき、accounts の行の caseIds の ID の群を求めない', p4.status === 0, p4.stdout);
+    const v4 = run('verified', '準備情報-使わない-データ.json', '結合', 'results/prep/report-使わない.json', 'results/prep/report-使わない.json');
+    check('verified は「データ:」の利用者が使わないとき、accounts の行の caseIds の ID の要るデータの行に状態を求めない', v4.status === 0, v4.stdout);
   }
   wi('準備情報-単体.json', people([
     use('利用者', 'reader', '利用者', 'なし', ['BK-01'], { name: '利用者のアカウント' }),
@@ -315,6 +347,18 @@ try {
   w('突き合わせ-在庫.md', PROPOSAL);
   const pr6 = run('proposals', '突き合わせ-在庫.md', '.e2e/突き合わせ-在庫.前.md', '元/テストケース-在庫-消した.md');
   check('proposals は元の md から行を消した提案を「元の md で片づいた提案」に出す', pr6.status === 0 && /元の md で片づいた提案: ST-04/.test(pr6.stdout), pr6.stdout);
+  // 例 4(図書の貸し出しと返却): 元の文のパスワードの字を「<パスワードの字>」に置き換えた提案は、元の md の同じ ID の行にあるものとして扱い、承認を残す。
+  const MD_PW = '# 単体のテストケース\n\n| ID | 準備 |\n|---|---|\n| BK-05 | ユーザー名: librarian01、パスワード: Lib-Pass-77。 |\n';
+  const PW_ROW = '| BK-05 | ユーザー名: librarian01、パスワード: <パスワードの字>。 | ユーザー名: librarian01、パスワード: <決める値: 司書のパスワード>。 | テストケースが 1 つのアカウントに違うパスワードを書いている。BK-02 | しない |\n';
+  w('元/テストケース-字の提案.md', MD_PW);
+  w('.e2e/突き合わせ-字の提案.前.md', `${PROPOSAL}${PW_ROW}`);
+  w('突き合わせ-字の提案.md', `${PROPOSAL}${PW_ROW}`);
+  const pw1 = run('proposals', '突き合わせ-字の提案.md', '.e2e/突き合わせ-字の提案.前.md', '元/テストケース-字の提案.md');
+  check('proposals は元の文の <パスワードの字> を、元の md の字に当てて、承認の行を合格にする', pw1.status === 0 && !/片づいた/.test(pw1.stdout), pw1.stdout);
+  w('元/テストケース-字の提案-直した.md', MD_PW.replace('ユーザー名: librarian01', 'ユーザー名: librarian02'));
+  w('突き合わせ-字の提案.md', PROPOSAL);
+  const pw2 = run('proposals', '突き合わせ-字の提案.md', '.e2e/突き合わせ-字の提案.前.md', '元/テストケース-字の提案-直した.md');
+  check('proposals は <パスワードの字> のほかの字が元の md と違うとき、「元の md で片づいた提案」に出す', pw2.status === 0 && /元の md で片づいた提案: BK-05/.test(pw2.stdout), pw2.stdout);
 
   // urls: 例 1(注文の一覧と詳細)は合格の形。
   const GUIDE_URL = (d) => { d.categories.画面.screens = [scr('決済', '/orders/:id/pay')]; };
@@ -651,6 +695,25 @@ try {
   w('.npmrc', 'save-exact=true\n');
   const pins = run('pins');
   check('pins は ^ の版と .npmrc の足りない行を出す', pins.status === 1 && /\^0\.17\.2/.test(pins.stdout) && /engine-strict/.test(pins.stdout));
+  // 環境に既に入っている e2e を使う形: node_modules が環境の node_modules へのリンクで、package-lock.json がない。リンク先の版を比べる。
+  {
+    w('環境/node_modules/e2e/package.json', JSON.stringify({ name: 'e2e', version: '0.26.1' }));
+    w('環境/node_modules/@e2e-dev/web/package.json', JSON.stringify({ name: '@e2e-dev/web', version: '0.17.2' }));
+    fs.renameSync(path.join(tmp, 'package-lock.json'), path.join(tmp, 'package-lock.json.保存'));
+    fs.symlinkSync(path.join(tmp, '環境', 'node_modules'), path.join(tmp, 'node_modules'));
+    w('package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '0.17.2' } }));
+    w('.npmrc', 'save-exact=true\nengine-strict=true\n');
+    const pl = run('pins');
+    check('pins は node_modules が環境の node_modules へのリンクのとき、package-lock.json を求めず、リンク先の版が同じなら合格にする', pl.status === 0, pl.stdout);
+    w('package.json', JSON.stringify({ devDependencies: { e2e: '0.26.2', '@e2e-dev/web': '0.17.2' } }));
+    const pl2 = run('pins');
+    check('pins は リンク先の版が package.json と違うと出す', pl2.status === 1 && /node_modules\(環境の node_modules へのリンク\): e2e の版が 0\.26\.1/.test(pl2.stdout), pl2.stdout);
+    fs.unlinkSync(path.join(tmp, 'node_modules'));
+    rm('環境');
+    const pl3 = run('pins');
+    check('pins は node_modules がリンクでないとき、package-lock.json がなければ終了コード 2 で止める', pl3.status === 2, pl3.stdout);
+    fs.renameSync(path.join(tmp, 'package-lock.json.保存'), path.join(tmp, 'package-lock.json'));
+  }
   w('results/setup/report.json', JSON.stringify({ run: { status: 'passed', summary: { selected: 2, passed: 2, failed: 0, interrupted: 0, flaky: 0, skipped: 0 }, errors: [], results: [] } }));
   check('report が合格', run('report', 'results/setup/report.json').status === 0);
   const value = randomBytes(12).toString('base64url');
@@ -658,13 +721,22 @@ try {
   w('tests/a.e2e.ts', `const p = '${value}';\n`);
   const sec = run('secrets');
   check('secrets は値を出さずにファイルを出す', sec.status === 1 && /a\.e2e\.ts/.test(sec.stdout) && !sec.stdout.includes(value));
-  // テストケースが字のまま書いたパスワード(例 1: 注文の一覧と詳細の店員)は、元の md を渡すと、秘密の値として探さない。乱数の値は、変わらず探す。
+  // テストケースが字のまま書いたパスワード(例 1: 注文の一覧と詳細の店員)も、秘密の値として探す。元の md そのものだけを探す先から外し、
+  // 突き合わせか tests/ に写っていれば見つける(突き合わせの元の文は、パスワードの字を「<パスワードの字>」に置き換える)。
   w('元/テストケース-字.md', '# 結合のテストケース\n\n| ID | 準備 |\n|---|---|\n| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 |\n');
   w('.env.local', `E2E_USER_ADMIN_PASSWORD=${value}\nE2E_USER_CLERK_PASSWORD=Shop-Pass-01\n`);
   w('tests/a.e2e.ts', "// 1. パスワードの欄に Shop-Pass-01 を入れる。\n");
   w('突き合わせ-字.md', `${PROPOSAL}| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 | パスワードの欄に入れる値: <決める値: 店員のパスワード>。 | docs/x.md:1 | |\n`);
   const sm = run('secrets', '元/テストケース-字.md');
-  check('secrets は元の md にある値を探さない', sm.status === 0, sm.stdout);
+  check('secrets は元の md にある値が、突き合わせと tests/ に写っていれば出し、値は出さない', sm.status === 1 && /a\.e2e\.ts: 秘密の値が 1 種類ある/.test(sm.stdout) && /突き合わせ-字\.md: 秘密の値が 1 種類ある/.test(sm.stdout) && !sm.stdout.includes('Shop-Pass-01'), sm.stdout);
+  w('tests/a.e2e.ts', "// 1. パスワードの欄に、credentials の値を入れる。\n");
+  w('突き合わせ-字.md', `${PROPOSAL}| TC-051 | パスワードの欄に入れる値: <パスワードの字>。 | パスワードの欄に入れる値: <決める値: 店員のパスワード>。 | docs/x.md:1 | |\n`);
+  check('secrets は元の md の値が、突き合わせでは <パスワードの字> に置き換わり、ほかに写っていないとき合格にする', run('secrets', '元/テストケース-字.md').status === 0);
+  // 元の md が e2e のフォルダの直下にあるときも、元の md そのものは探さない。
+  w('元-直下.md', '# 結合のテストケース\n\n| ID | 準備 |\n|---|---|\n| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 |\n');
+  check('secrets は渡した元の md そのものを探す先から外す', run('secrets', '元-直下.md').status === 0);
+  check('secrets は元の md を渡さないと、e2e のフォルダの直下の md の値を出す', /元-直下\.md: 秘密の値が 1 種類ある/.test(run('secrets').stdout));
+  rm('元-直下.md');
   w('tests/b.e2e.ts', `const p = '${value}';\n`);
   const sm2 = run('secrets', '元/テストケース-字.md');
   check('secrets は元の md を渡しても、元の md にない値を出す', sm2.status === 1 && /b\.e2e\.ts: 秘密の値が 1 種類ある/.test(sm2.stdout) && !/a\.e2e\.ts/.test(sm2.stdout) && !/突き合わせ-字/.test(sm2.stdout), sm2.stdout);
@@ -681,10 +753,8 @@ try {
   check('accounts は、kind がテスト専用の利用者で、ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行を外す', onlyR.status === 1 && /clerk: kind が「テスト専用の利用者」で、ユーザー名が e2e- で始まらない/.test(onlyR.stdout) && /boss: kind が「テスト専用の利用者」で、作り方が/.test(onlyR.stdout), onlyR.stdout);
   // accounts の欄 kind と use(例 1 の続き: 注文の店の店員と、アプリの標準の文書が書く既にある店長)。
   const OLD_BOSS = { kind: '既にある利用者', username: 'boss', howCreated: '既にある(アプリの標準の文書の店長)' };
-  // 例 1 の店長: アプリの標準の文書(README.md)が、テスト用の環境をテスト専用の環境だと書く行を引用した アカウント.facts。
-  const TEST_ONLY = 'アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書く行';
-  const QUOTED = [{ id: nid('f'), name: TEST_ONLY, value: '「テスト用の DB は、テストのためだけに立てる」', evidence: EV }];
-  const ku = (name, rows, pwFile = 'ない', facts = QUOTED) => { const i = infoBase(); i.categories.アカウント.accounts = rows; i.categories.アカウント.passwordFile = v(pwFile); i.categories.アカウント.facts = facts; w(name, JSON.stringify(i)); return run('accounts', '-', name); };
+  // ku は、アカウント.accounts と アカウント.passwordFile を置いた準備情報.json と、そのパスを読む e2e.config.ts を書き、accounts - を実行する(終わりに e2e.config.ts を「ない」の形に戻す)。
+  const ku = (name, rows, pwFile = 'ない', confFile = pwFile) => { const i = infoBase(); i.categories.アカウント.accounts = rows; i.categories.アカウント.passwordFile = v(pwFile); w(name, JSON.stringify(i)); conf(confFile); const r = run('accounts', '-', name); conf(); return r; };
   const kuMiss = (() => { const a = acct('clerk'); delete a.kind; delete a.use; return ku('準備情報-kind-欠け.json', [a]); })();
   check('accounts は欄 kind と use の欠けを出す', kuMiss.status === 1 && /clerk: 欄 kind が空か「<…>」のまま/.test(kuMiss.stdout) && /clerk: 欄 use が空か「<…>」のまま/.test(kuMiss.stdout), kuMiss.stdout);
   const kuBad = ku('準備情報-kind-未知.json', [acct('clerk', { kind: '事前準備の利用者' }), acct('boss', { ...OLD_BOSS, use: '使わない: ' })]);
@@ -692,49 +762,57 @@ try {
   const kuName = ku('準備情報-kind-名前.json', [acct('clerk', { username: 'clerk01' })]);
   check('accounts は kind がテスト専用の利用者で、ユーザー名が e2e- で始まらない行を出す', kuName.status === 1 && /clerk: kind が「テスト専用の利用者」で、ユーザー名が e2e- で始まらない/.test(kuName.stdout), kuName.stdout);
   const kuNoFile = ku('準備情報-kind-ファイルなし.json', [acct('clerk'), acct('boss', { ...OLD_BOSS, use: '使う' })]);
-  check('accounts は kind が既にある利用者で use が使うなのに、passwordFile が「ない」の行を出す', kuNoFile.status === 1 && /boss: kind が「既にある利用者」で use が「使う」なのに、アカウント\.passwordFile が「ない」/.test(kuNoFile.stdout) && !/clerk:/.test(kuNoFile.stdout), kuNoFile.stdout);
+  check('accounts は kind が既にある利用者で use が使うなのに、passwordFile が「ない」の行を出す', kuNoFile.status === 1 && /boss: パスワードのファイルから読む行\(既にある利用者か、作り方がユーザーが足したの行\)で use が「使う」なのに、アカウント\.passwordFile が「ない」/.test(kuNoFile.stdout) && !/clerk:/.test(kuNoFile.stdout), kuNoFile.stdout);
   const kuHow = ku('準備情報-kind-作り方.json', [acct('boss', { ...OLD_BOSS, use: '使わない: パスワードのファイルが渡されていない', howCreated: 'e2e の seed で足す' })]);
   check('accounts は kind が既にある利用者で、作り方が「既にある」で始まらない行を出す', kuHow.status === 1 && /boss: kind が「既にある利用者」で、作り方が「既にある」で始まらない/.test(kuHow.stdout), kuHow.stdout);
   const kuSkip = ku('準備情報-kind-使わない.json', [acct('clerk'), acct('boss', { ...OLD_BOSS, use: '使わない: パスワードのファイルが渡されていない' })]);
   check('accounts は kind が既にある利用者で use が使わないの行を合格にする(ユーザー名は e2e- でなくてよい)', kuSkip.status === 0, kuSkip.stdout);
   w('リポジトリの外-accounts/e2e-passwords.txt', 'E2E_USER_BOSS_PASSWORD=Sentinel-PW-9f3a\n');
   const kuUse = ku('準備情報-kind-使う.json', [acct('clerk'), acct('boss', { ...OLD_BOSS, use: '使う' })], path.join(tmp, 'リポジトリの外-accounts/e2e-passwords.txt'));
-  check('accounts は kind が既にある利用者で use が使うで、passwordFile がパスで、テスト専用の環境だと書く行の引用を持つ行を合格にし、パスワードの値を出さない', kuUse.status === 0 && !kuUse.stdout.includes('Sentinel-PW-9f3a'), kuUse.stdout);
+  check('accounts は kind が既にある利用者で use が使うで、passwordFile が絶対のパスの行を合格にし(テスト専用の環境だと書く行の引用を求めない)、パスワードの値を出さない', kuUse.status === 0 && !kuUse.stdout.includes('Sentinel-PW-9f3a'), kuUse.stdout);
   rm('リポジトリの外-accounts');
-  const kuNoFact = ku('準備情報-kind-引用なし.json', [acct('clerk'), acct('boss', { ...OLD_BOSS, use: '使う' })], '/Users/someone/e2e-passwords.txt', []);
-  check('accounts は kind が既にある利用者で use が使うなのに、アカウント.facts にテスト専用の環境だと書く行がない行を出す', kuNoFact.status === 1 && /boss: kind が「既にある利用者」で use が「使う」なのに、アカウント\.facts に、name が「アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書く行」/.test(kuNoFact.stdout) && !/clerk:/.test(kuNoFact.stdout), kuNoFact.stdout);
-  const kuCant = ku('準備情報-kind-引用できない.json', [acct('boss', { ...OLD_BOSS, use: '使う' })], '/Users/someone/e2e-passwords.txt', [{ ...QUOTED[0], value: '引用できない' }]);
-  check('accounts は テスト専用の環境だと書く行の value が「引用できない」のとき、既にある利用者の use が使うの行を出す', kuCant.status === 1 && /boss: kind が「既にある利用者」で use が「使う」なのに、アカウント\.facts に/.test(kuCant.stdout), kuCant.stdout);
-  const kuCantSkip = ku('準備情報-kind-引用できない-使わない.json', [acct('boss', { ...OLD_BOSS, use: '使わない: アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書いていない' })], '/Users/someone/e2e-passwords.txt', [{ ...QUOTED[0], value: '引用できない' }]);
-  check('accounts は 引用できず既にある利用者を使わないのに passwordFile がパスのとき、passwordFile を「ない」にすることを求め、use が使わないの行そのものは出さない', kuCantSkip.status === 1 && /passwordFile を「ない」にする/.test(kuCantSkip.stdout) && !/boss:/.test(kuCantSkip.stdout), kuCantSkip.stdout);
-  const kuCantSkipNone = ku('準備情報-kind-引用できない-使わない-ない.json', [acct('boss', { ...OLD_BOSS, use: '使わない: アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書いていない' })], 'ない', [{ ...QUOTED[0], value: '引用できない' }]);
-  check('accounts は 既にある利用者を 1 人も使わず passwordFile が「ない」のとき合格にする', kuCantSkipNone.status === 0, kuCantSkipNone.stdout);
+  const kuSkipFile = ku('準備情報-kind-使わない-パス.json', [acct('boss', { ...OLD_BOSS, use: '使わない: パスワードのファイルに E2E_USER_BOSS_PASSWORD がない' })], '/Users/someone/e2e-passwords.txt');
+  check('accounts は 既にある利用者を使わないのに passwordFile がパスのとき、passwordFile を「ない」にすることを求め、use が使わないの行そのものは出さない', kuSkipFile.status === 1 && /passwordFile を「ない」にする/.test(kuSkipFile.stdout) && !/boss:/.test(kuSkipFile.stdout), kuSkipFile.stdout);
+  check('accounts は 既にある利用者を 1 人も使わず passwordFile が「ない」のとき合格にする', ku('準備情報-kind-使わない-ない.json', [acct('boss', { ...OLD_BOSS, use: '使わない: パスワードのファイルが渡されていない' })]).status === 0);
   const kuOnlyNew = ku('準備情報-kind-テスト専用だけ-パス.json', [acct('clerk')], '/Users/someone/e2e-passwords.txt');
   check('accounts は テスト専用の利用者(乱数のパスワード)だけなのに passwordFile がパスのとき、「ない」にすることを求める', kuOnlyNew.status === 1 && /アカウント\.passwordFile が「\/Users\/someone\/e2e-passwords\.txt」なのに/.test(kuOnlyNew.stdout), kuOnlyNew.stdout);
-  // テストケースが字のまま書いたパスワードのアカウント(例 2 の図書の貸し出しと返却の司書。kind はテスト専用の利用者)。
-  const CASE_PW = { howCreated: 'パスワードはテストケースの値(BK-02 の準備)' };
+  // テストケースが字のまま書いたパスワードの持ち主(例 2 の図書の貸し出しと返却の司書。DEV の通常のアカウント)は、既にある利用者とし、パスワードのファイルから読む。
+  // 作り方「パスワードはテストケースの値」のテスト専用の利用者は、サービスが既にある利用者のパスワードを入れ直すおそれがあるので、違反にする。
+  const CASE_PW = { kind: '既にある利用者', username: 'librarian01', howCreated: '既にある(BK-02 の準備がパスワードを字のまま書く)' };
   const kuCase = ku('準備情報-kind-テストケースの値.json', [acct('librarian', { ...CASE_PW, use: '使う' })]);
-  check('accounts は 作り方がパスワードはテストケースの値で use が使うなのに、passwordFile が「ない」の行を出す', kuCase.status === 1 && /librarian: 作り方が「パスワードはテストケースの値」で use が「使う」なのに、アカウント\.passwordFile が「ない」/.test(kuCase.stdout), kuCase.stdout);
-  check('accounts は 作り方がパスワードはテストケースの値で use が使うで、passwordFile がパスの行を合格にする', ku('準備情報-kind-テストケースの値-あり.json', [acct('librarian', { ...CASE_PW, use: '使う' })], '/Users/someone/e2e-passwords.txt').status === 0);
-  check('accounts は 作り方がパスワードはテストケースの値で use が使わないの行を、passwordFile が「ない」でも合格にする', ku('準備情報-kind-テストケースの値-使わない.json', [acct('librarian', { ...CASE_PW, use: '使わない: パスワードのファイルが渡されていない' })]).status === 0);
+  check('accounts は テストケースが字のまま書いたパスワードの持ち主(既にある利用者)で use が使うなのに、passwordFile が「ない」の行を出す', kuCase.status === 1 && /librarian: パスワードのファイルから読む行.*アカウント\.passwordFile が「ない」/.test(kuCase.stdout), kuCase.stdout);
+  check('accounts は テストケースが字のまま書いたパスワードの持ち主で use が使うで、passwordFile がパスの行を合格にする', ku('準備情報-kind-テストケースの値-あり.json', [acct('librarian', { ...CASE_PW, use: '使う' })], '/Users/someone/e2e-passwords.txt').status === 0);
+  const kuOld = ku('準備情報-kind-テストケースの値-古い.json', [acct('librarian', { howCreated: 'パスワードはテストケースの値(BK-02 の準備)', use: '使う' })], '/Users/someone/e2e-passwords.txt');
+  check('accounts は kind がテスト専用の利用者で作り方が「パスワードはテストケースの値」の行を出す(既にある利用者にする)', kuOld.status === 1 && /librarian: kind が「テスト専用の利用者」で、作り方が.*既にある利用者/.test(kuOld.stdout), kuOld.stdout);
+  // accounts は e2e.config.ts が アカウント.passwordFile と同じパスを読むかを見る(例 1 の既にある店長)。
+  const kuConf = ku('準備情報-kind-設定違い.json', [acct('boss', { ...OLD_BOSS, use: '使う' })], '/Users/someone/e2e-passwords.txt', '/Users/someone/other.txt');
+  check('accounts は e2e.config.ts が passwordFile と違うパスを読むときに出す', kuConf.status === 1 && /e2e\.config\.ts が、アカウント\.passwordFile のパス「\/Users\/someone\/e2e-passwords\.txt」を/.test(kuConf.stdout), kuConf.stdout);
+  const kuConfNone = ku('準備情報-kind-設定なし.json', [acct('boss', { ...OLD_BOSS, use: '使う' })], '/Users/someone/e2e-passwords.txt', 'ない');
+  check('accounts は e2e.config.ts がパスワードのファイルを読まないときに出す', kuConfNone.status === 1 && /e2e\.config\.ts が、アカウント\.passwordFile のパス/.test(kuConfNone.stdout), kuConfNone.stdout);
+  const kuConfExtra = ku('準備情報-kind-設定余り.json', [acct('clerk')], 'ない', '/Users/someone/e2e-passwords.txt');
+  check('accounts は passwordFile が「ない」なのに e2e.config.ts がパスワードのファイルを読むときに出す', kuConfExtra.status === 1 && /アカウント\.passwordFile が「ない」なのに、\.env\.local のほかのファイルを/.test(kuConfExtra.stdout), kuConfExtra.stdout);
+  rm('e2e.config.ts');
+  const kuConfMissing = (() => { const i = infoBase(); w('準備情報-kind-設定ファイルなし.json', JSON.stringify(i)); return run('accounts', '-', '準備情報-kind-設定ファイルなし.json'); })();
+  check('accounts は e2e.config.ts がないときに出す', kuConfMissing.status === 1 && /e2e\.config\.ts がない/.test(kuConfMissing.stdout), kuConfMissing.stdout);
+  conf();
   // passwords
   const pwInfo = (e2eName, role, extra = {}) => { const i = infoBase(); i.categories.アカウント.accounts = [acct(e2eName, { role, ...(extra.use ? { use: extra.use } : {}) })]; i.meta.subtitle = extra.subtitle ?? i.meta.subtitle; return i; };
   w('.env.local', 'E2E_USER_CLERK_PASSWORD=shopper\n');
   w('準備情報-pw.json', JSON.stringify(pwInfo('shopper-a', '店員', { use: '使わない: パスワードのファイルが渡されていない' })));
   const pwr1 = run('passwords', '準備情報-pw.json');
-  check('passwords は e2e の名前に含まれる値を、パスワードの字を伏せて出す(値は出さない)', pwr1.status === 1 && /E2E_USER_CLERK_PASSWORD の値が、準備情報の e2e の名前「\*\*\*-a」\(パスワードの字を \*\*\* に伏せた\)に含まれる/.test(pwr1.stdout) && !/shopper/.test(pwr1.stdout), pwr1.stdout);
+  check('passwords は e2e の名前に含まれる値を、欄の道筋だけで出す(当たった字も値も出さない)', pwr1.status === 1 && /E2E_USER_CLERK_PASSWORD の値が、準備情報の アカウント\.accounts\[0\]\.e2eName\(e2e の名前\) に含まれる/.test(pwr1.stdout) && !/shopper/.test(pwr1.stdout), pwr1.stdout);
   w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', 'shopper-role')));
   const pwr2 = run('passwords', '準備情報-pw.json');
-  check('passwords はロール名に含まれる値を、パスワードの字を伏せて出す', pwr2.status === 1 && /準備情報のロール名「\*\*\*-role」/.test(pwr2.stdout) && !/shopper/.test(pwr2.stdout), pwr2.stdout);
+  check('passwords はロール名に含まれる値を、欄の道筋だけで出す', pwr2.status === 1 && /準備情報の アカウント\.accounts\[0\]\.role\(ロール名\) に含まれる/.test(pwr2.stdout) && !/shopper/.test(pwr2.stdout), pwr2.stdout);
   w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', '店員')));
   w('tests/p.e2e.ts', "import { test } from 'e2e';\ntest('shopper でログインする', async () => {});\n");
   const pwr3 = run('passwords', '準備情報-pw.json');
-  check('passwords はテストの題名に含まれる値を、パスワードの字を伏せて出す', pwr3.status === 1 && /tests\/p\.e2e\.ts のテストの題名「\*\*\* でログインする」/.test(pwr3.stdout) && !/shopper/.test(pwr3.stdout), pwr3.stdout);
+  check('passwords はテストの題名に含まれる値を、ファイルと行だけで出す', pwr3.status === 1 && /tests\/p\.e2e\.ts:2 のテストの題名 に含まれる/.test(pwr3.stdout) && !/shopper/.test(pwr3.stdout), pwr3.stdout);
   rm('tests');
   const i4 = pwInfo('clerk', '店員'); i4.meta.subtitle = 'shopper の画面';
   w('準備情報-pw.json', JSON.stringify(i4));
   const pwr4 = run('passwords', '準備情報-pw.json');
-  check('passwords は準備情報の文字に含まれる値を、パスワードの字を伏せて出す', pwr4.status === 1 && /準備情報の文字「\*\*\* の画面」/.test(pwr4.stdout) && !/shopper/.test(pwr4.stdout), pwr4.stdout);
+  check('passwords は準備情報の文字に含まれる値を、欄の道筋だけで出す', pwr4.status === 1 && /準備情報の文字 \$\.meta\.subtitle に含まれる/.test(pwr4.stdout) && !/shopper/.test(pwr4.stdout), pwr4.stdout);
   w('.env.local', 'E2E_USER_CLERK_PASSWORD=Zq9-unrelated-Xw7\n');
   w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', '店員')));
   check('passwords はどこにも含まれないとき 0', run('passwords', '準備情報-pw.json').status === 0);
@@ -746,9 +824,17 @@ try {
   const i5 = withFile(pwInfo('clerk', '店員')); i5.meta.subtitle = `${SENTINEL} の画面`;
   w('準備情報-pw.json', JSON.stringify(i5));
   const pwr5 = run('passwords', '準備情報-pw.json');
-  check('passwords はパスワードのファイルの値を準備情報の文字から見つけ、値を出さない', pwr5.status === 1 && /E2E_USER_BOSS_PASSWORD の値が、準備情報の文字「\*\*\* の画面」/.test(pwr5.stdout) && !pwr5.stdout.includes(SENTINEL), pwr5.stdout);
+  check('passwords はパスワードのファイルの値を準備情報の文字から見つけ、値を出さない', pwr5.status === 1 && /E2E_USER_BOSS_PASSWORD の値が、準備情報の文字 \$\.meta\.subtitle に含まれる/.test(pwr5.stdout) && !pwr5.stdout.includes(SENTINEL), pwr5.stdout);
   w('準備情報-pw.json', JSON.stringify(withFile(pwInfo('clerk', '店員'), path.join(tmp, 'リポジトリの外', 'ない.txt'))));
-  check('passwords はパスワードのファイルがないとき、.env.local だけを見る', run('passwords', '準備情報-pw.json').status === 0);
+  const pwMissing = run('passwords', '準備情報-pw.json');
+  check('passwords はパスワードのファイルがないとき、そのパスを出して不合格にする', pwMissing.status === 1 && /パスワードのファイル .*ない\.txt\(準備情報の アカウント\.passwordFile\)がない/.test(pwMissing.stdout), pwMissing.stdout);
+  fs.mkdirSync(path.join(tmp, 'リポジトリの外', 'フォルダ'), { recursive: true });
+  w('準備情報-pw.json', JSON.stringify(withFile(pwInfo('clerk', '店員'), path.join(tmp, 'リポジトリの外', 'フォルダ'))));
+  const pwUnreadable = run('passwords', '準備情報-pw.json');
+  check('passwords はパスワードのファイルを読めないとき、終了コード 2 で止める(空として進めない)', pwUnreadable.status === 2 && /を読めない/.test(pwUnreadable.stdout), pwUnreadable.stdout);
+  w('準備情報-pw.json', JSON.stringify(withFile(pwInfo('clerk', '店員'), 'secret/pw.txt')));
+  const pwRel = run('passwords', '準備情報-pw.json');
+  check('passwords は passwordFile が絶対のパスでないとき、終了コード 2 で止める', pwRel.status === 2 && /絶対のパスでもない/.test(pwRel.stdout), pwRel.stdout);
   w('リポジトリの外/e2e-passwords.txt', `E2E_USER_BOSS_PASSWORD=${SENTINEL}\nE2E_USER_CLERK_PASSWORD=Other-PW-7k2m\n`);
   w('準備情報-pw.json', JSON.stringify(withFile(pwInfo('clerk', '店員'))));
   const pwr6 = run('passwords', '準備情報-pw.json');
@@ -784,6 +870,15 @@ try {
     check('passwords は use が使うの変数が .env.local かパスワードのファイルにあれば合格にする', pi([acct('clerk'), boss], outFile).status === 0);
     const miss = pi([acct('clerk'), boss]);
     check('passwords は use が使うの変数がどこにもない行を、変数の名前だけで出す', miss.status === 1 && /変数 E2E_USER_BOSS_PASSWORD: use が「使う」のアカウント boss の変数が、\.env\.local にもパスワードのファイルにもないか、値が空/.test(miss.stdout) && !/CLERK_PASSWORD:/.test(miss.stdout) && !miss.stdout.includes(SENTINEL) && !miss.stdout.includes('Zq9-unrelated-Xw7'), miss.stdout);
+    // 直し方は、行の種類に合う文にする(テスト専用の利用者を use「使わない」にして外す直し方を示さない)。
+    check('passwords は既にある利用者の変数がないとき、パスワードのファイルに置く直し方を出す', /boss の変数が.*使う人が、パスワードのファイル/.test(miss.stdout) && !/use を「使わない/.test(miss.stdout), miss.stdout);
+    w('.env.local', 'E2E_USER_OTHER_PASSWORD=Zq9-unrelated-Xw7\n');
+    const missNew = pi([acct('clerk'), boss], outFile);
+    check('passwords はテスト専用の利用者の変数がないとき、write-env-local.mjs で .env.local に足す直し方を出す', missNew.status === 1 && /clerk の変数が.*write-env-local\.mjs のコマンドに e2e の名前 clerk を入れて/.test(missNew.stdout) && !/use を「使わない/.test(missNew.stdout), missNew.stdout);
+    w('.env.local', 'E2E_USER_CLERK_PASSWORD=Zq9-unrelated-Xw7\n');
+    // kind の値の前後の空白と ` は外して比べる(bare)。
+    const tracked2 = pi([acct('clerk'), { ...boss, kind: ' `既にある利用者` ' }]);
+    check('passwords は kind の字を bare で比べ、既にある利用者の行の直し方を出す', /boss の変数が.*使う人が、パスワードのファイル/.test(tracked2.stdout), tracked2.stdout);
     check('passwords は use が使わないの行の変数がなくても合格にする', pi([acct('clerk'), { ...boss, use: '使わない: パスワードのファイルが渡されていない' }]).status === 0);
     w('リポジトリの外/e2e-passwords.txt', `E2E_USER_BOSS_PASSWORD=\n# ${SENTINEL}\n`);
     const empty = pi([acct('clerk'), boss], outFile);
@@ -812,23 +907,13 @@ try {
     fs.writeFileSync(path.join(repo, 'secret', 'pw.txt'), `E2E_USER_BOSS_PASSWORD=${SENTINEL}\n`);
     const ignored = inRepo(path.join(repo, 'secret', 'pw.txt'));
     check('passwords はパスワードのファイルがリポジトリの下で git の除外にあるとき合格にする', ignored.status === 0 && !ignored.stdout.includes(SENTINEL), ignored.stdout);
-    const relIgnored = inRepo('secret/pw.txt');
-    check('passwords は相対のパスのパスワードのファイルを、アプリのリポジトリから解いて読み、git の除外で見る', relIgnored.status === 0, relIgnored.stdout);
-    fs.rmSync(path.join(repo, 'secret', 'pw.txt'));
-    check('passwords は相対のパスをアプリのリポジトリから解き、そこにファイルがなければ変数の名前を出す', /変数 E2E_USER_BOSS_PASSWORD: use が「使う」/.test(inRepo('secret/pw.txt').stdout));
-    // パスの頭の ~/ は、ホームのフォルダに展開する(ホームはリポジトリの外の tmp/home)。
-    const home = path.join(tmp, 'home');
-    fs.mkdirSync(home, { recursive: true });
-    fs.writeFileSync(path.join(home, 'pw.txt'), `E2E_USER_BOSS_PASSWORD=${SENTINEL}\n`);
-    const homeEnv = { ...gitEnv, HOME: home };
-    inRepo('~/pw.txt');
-    const tilde = spawnSync(process.execPath, [script, e2e, 'passwords', '準備情報.json'], { encoding: 'utf8', env: homeEnv });
-    check('passwords は ~/ のパスのパスワードのファイルをホームのフォルダから読み、リポジトリの外として合格にする', tilde.status === 0 && !tilde.stdout.includes(SENTINEL), tilde.stdout);
-    fs.mkdirSync(path.join(e2e, 'tests'), { recursive: true });
-    fs.writeFileSync(path.join(e2e, 'tests', 's.e2e.ts'), `const p = '${SENTINEL}';\n`);
-    const tildeSecrets = spawnSync(process.execPath, [script, e2e, 'secrets'], { encoding: 'utf8', env: homeEnv });
-    check('secrets は ~/ のパスのパスワードのファイルの値をコードから見つけ、値を出さない', tildeSecrets.status === 1 && /tests\/s\.e2e\.ts: 秘密の値が 1 種類ある/.test(tildeSecrets.stdout) && !tildeSecrets.stdout.includes(SENTINEL), tildeSecrets.stdout);
-    rm('home');
+    // passwordFile は絶対のパスだけを受ける(相対のパスと ~/ のパスは、解く元がスクリプトごとに違わないように、check-password-file.mjs が出す path に直す)。
+    for (const rel of ['secret/pw.txt', '~/pw.txt']) {
+      const r = inRepo(rel);
+      check(`passwords は passwordFile「${rel}」(絶対のパスでない)を、終了コード 2 で止め、値は出さない`, r.status === 2 && /絶対のパスでもない/.test(r.stdout) && !r.stdout.includes(SENTINEL), r.stdout);
+      const s = spawnSync(process.execPath, [script, e2e, 'secrets'], { encoding: 'utf8', env: gitEnv });
+      check(`secrets は passwordFile「${rel}」(絶対のパスでない)を、終了コード 2 で止める`, s.status === 2, s.stdout);
+    }
     rm('app-git');
     rm('.env.local');
   }

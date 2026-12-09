@@ -484,6 +484,91 @@ try {
   check('例 5: 期待結果の文にない toHaveCount の数を出し、日本語の名前の toMatchObject の値は照らす', has(o11, `${R1}:15`, 'toHaveCount(2)') && !has(o11, `${R1}:16`, '変数か式'), o11);
   check('例 5: && の中の expect と、prep/ の部品の expect を出す', has(o11, `${R2}:7`, '条件') && o11.includes('prep/check.mts: テストのファイルでない部品が expect を持つ'), o11);
 
+  // 指摘あり(例 1 の続き): e2e の screen が持たない locator を呼ぶ形は、テストのファイルでも tests/ の部品でも違反にし、注記と文字列の中の字は違反にしない。
+  const loc = path.join(tmp, 'locator');
+  makeOk(loc);
+  w(loc, 'tests/結合-TC-001.e2e.ts', TC1.replace("  // 期待結果 1. 「状態」に「受付」と出る。", "  await screen.locator('#number').fill('R-100'); // screen.locator( は注記\n  const memo = 'screen.locator(';\n  // 期待結果 1. 「状態」に「受付」と出る。"));
+  w(loc, 'tests/parts.ts', 'export const pick = (screen) => screen.locator(\'.row\');\n');
+  const rl = run(loc, '結合');
+  check('screen.locator( は、テストのファイルと部品の両方で違反にし、注記と文字列の中は違反にしない', rl.status === 1 && has(rl.stdout, 'tests/結合-TC-001.e2e.ts:13', 'screen.locator( を呼んでいる') && has(rl.stdout, 'tests/parts.ts:1', 'screen.locator( を呼んでいる') && rl.stdout.split('\n').filter((l) => l.includes('screen.locator( を呼んでいる')).length === 2, rl.stdout.trim());
+
+  // 正常(例 2 の続き: 会員の登録): 「」の値を持たない番号の期待結果は、部品の取り方の照合値に期待結果の文の中の字を使い、値のないマッチャーで確かめてよい。
+  // 期待結果の文にない字の部品と、マッチャーの値に文の一部を使う形は、違反にする。外した項目の文は、「。」のすぐあとから始まっても期待結果に数えない。
+  const plain = path.join(tmp, 'plain');
+  makeOk(plain);
+  w(plain, '元/テストケース-結合.md', `${HEAD}| TC-001 | だれ: 受付係。画面: 予約の一覧(/reservations?status=open)。データ: 予約が 1 件ある。 | なし | 1. 予約の詳細の画面が出る。外した項目: 確定のあとに送る通知の文面(設計書の矛盾。指摘-3) |\n| TC-002 | だれ: 受付係。画面: 予約の詳細(/reservations/:id)。データ: 予約が 1 件ある。 | なし | 1. 確定のボタンが押せる。 |\n`);
+  w(plain, 'tests/結合-TC-001.e2e.ts', L(
+    "import { expect } from 'e2e';",
+    "test('結合-TC-001 詳細を開く', { session: 'desk' }, async ({ app, screen }) => {",
+    "  await app.open('/reservations?status=open');",
+    '  // 期待結果 1. 予約の詳細の画面が出る。',
+    "  await expect(screen.getByRole('heading', { name: '予約の詳細' })).toBeVisible();",
+    '  // 外した項目: 確定のあとに送る通知の文面(設計書の矛盾。指摘-3)。expect にしない。',
+    '});',
+  ));
+  w(plain, 'tests/結合-TC-002.e2e.ts', L(
+    "import { expect } from 'e2e';",
+    "test('結合-TC-002 確定', { session: 'desk' }, async ({ app, screen, openReservation }) => {",
+    '  await app.open(`/reservations/${openReservation.id}`);',
+    '  // 期待結果 1. 確定のボタンが押せる。',
+    "  await expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();",
+    '});',
+  ));
+  const rpl = run(plain, '結合');
+  check('「」の値を持たない番号の期待結果は、文の中の字の部品と値のないマッチャーで 0。「。外した項目: 」のあとを期待結果に数えない', rpl.status === 0, rpl.stdout.trim());
+  w(plain, 'tests/結合-TC-002.e2e.ts', L(
+    "import { expect } from 'e2e';",
+    "test('結合-TC-002 確定', { session: 'desk' }, async ({ app, screen, openReservation }) => {",
+    '  await app.open(`/reservations/${openReservation.id}`);',
+    '  // 期待結果 1. 確定のボタンが押せる。',
+    "  await expect(screen.getByRole('button', { name: '確定する' })).toBeEnabled();",
+    "  await expect(screen.getByRole('button', { name: '確定' })).toHaveText('確定');",
+    '});',
+  ));
+  const rpl2 = run(plain, '結合');
+  check('「」の値を持たない番号でも、文にない字の部品と、マッチャーの値に文の一部を使う形は違反', rpl2.status === 1 && has(rpl2.stdout, 'tests/結合-TC-002.e2e.ts:5', '値「確定する」') && has(rpl2.stdout, 'tests/結合-TC-002.e2e.ts:6', 'toHaveText の値「確定」'), rpl2.stdout.trim());
+
+  // 指摘あり(例 1 の続き: 元の md が字のまま書いたパスワード): パスワードのファイルの値を、手順の注記と fill( に字のまま写した形は違反にし、
+  // 違反の行も、元の md の期待結果の文を出す行も、パスワードの字を出さない。6 文字より短い値は、元の md にあり、引用符か鉤括弧で囲んだ字のときだけ違反にする。
+  const PW = 'Sentinel-PW-9f3a';
+  const SHORT = 'pw7k';
+  const pwFile = path.join(tmp, 'secrets', 'desk.txt');
+  fs.mkdirSync(path.dirname(pwFile), { recursive: true });
+  fs.writeFileSync(pwFile, `# テストケースが字のまま書いたパスワード\nE2E_USER_DESK_PASSWORD="${PW}"\nE2E_USER_SUB_PASSWORD=${SHORT}\n`);
+  const lit = path.join(tmp, 'literal');
+  makeOk(lit);
+  const infoLit = JSON.parse(INFO1);
+  infoLit.categories.アカウント.passwordFile = { value: pwFile, evidence: EV };
+  w(lit, '準備情報.json', JSON.stringify(infoLit, null, 2));
+  w(lit, '元/テストケース-結合.md', MD1.replace('| 予約の番号: R-100。 | 1. 「状態」に「受付」と出る。', `| 予約の番号: R-100。パスワード: 「${PW}」。合言葉: 「${SHORT}」。 | 1. 「状態」に「受付」と出る。`));
+  const rlt0 = run(lit, '結合');
+  check('パスワードのファイルの値がテストにないときは 0', rlt0.status === 0, rlt0.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  w(lit, 'tests/結合-TC-001.e2e.ts', TC1.replace("  // 1. 予約の番号の欄に番号を入れる。", `  // 1. パスワードの欄に「${PW}」を入れる。\n  await screen.getByLabel('合言葉').fill('${SHORT}');\n  // 1. 予約の番号の欄に番号を入れる。`).replace('// 期待結果 1. 「状態」に「受付」と出る。', `// 期待結果 1. 「状態」に「受付」と出る。 ${PW}`));
+  const rlt = run(lit, '結合');
+  const outLt = `${rlt.stdout}${rlt.stderr}`;
+  check('パスワードのファイルの値を注記と fill( に写した形は違反で、変数の名前だけを出し、どの値も出さない', rlt.status === 1 && has(rlt.stdout, 'tests/結合-TC-001.e2e.ts:11', 'パスワードのファイルの変数 E2E_USER_DESK_PASSWORD の値を字のまま書いている') && has(rlt.stdout, 'tests/結合-TC-001.e2e.ts:12', 'パスワードのファイルの変数 E2E_USER_SUB_PASSWORD の値を字のまま書いている') && !outLt.includes(PW) && !outLt.includes(SHORT), outLt.trim().replaceAll(PW, '<見張りの値>').replaceAll(SHORT, '<見張りの値 2>'));
+  // 正常(例 1 の続き): 期待結果の文がパスワードの字を持つときは、注記の字を「<パスワードの字>」に置き換えた形を、その番号の注記として受け、
+  // パスワードの「」の値は照合値に求めない。
+  const masked = path.join(tmp, 'masked');
+  makeOk(masked);
+  w(masked, '準備情報.json', JSON.stringify(infoLit, null, 2));
+  w(masked, '元/テストケース-結合.md', MD1.replace('| 1. 「状態」に「受付」と出る。 2.', `| 1. 「状態」に「受付」と出る。パスワード「${PW}」で入れる。 2.`));
+  w(masked, 'tests/結合-TC-001.e2e.ts', TC1.replace('// 期待結果 1. 「状態」に「受付」と出る。', '// 期待結果 1. 「状態」に「受付」と出る。パスワード「<パスワードの字>」で入れる。'));
+  const rms = run(masked, '結合');
+  check('パスワードの字を「<パスワードの字>」に置き換えた期待結果の注記は、その番号の注記として受け、0', rms.status === 0 && !rms.stdout.includes(PW), rms.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  infoLit.categories.アカウント.passwordFile = { value: path.join(tmp, 'secrets', 'missing.txt'), evidence: EV };
+  w(lit, '準備情報.json', JSON.stringify(infoLit, null, 2));
+  const rlt2 = run(lit, '結合');
+  check('パスワードのファイルがないときは 1 で、パスを出す', rlt2.status === 1 && /missing\.txt\(準備情報の アカウント\.passwordFile\)がない/.test(rlt2.stdout), rlt2.stdout.trim());
+  infoLit.categories.アカウント.passwordFile = { value: path.join(tmp, 'secrets'), evidence: EV };
+  w(lit, '準備情報.json', JSON.stringify(infoLit, null, 2));
+  const rlt3 = run(lit, '結合');
+  check('パスワードのファイルを読めないときは 2 で、パスと理由の符号を出す', rlt3.status === 2 && /secrets\(EISDIR\)/.test(rlt3.stdout), rlt3.stdout.trim());
+  infoLit.categories.アカウント.passwordFile = { value: 'secrets/desk.txt', evidence: EV };
+  w(lit, '準備情報.json', JSON.stringify(infoLit, null, 2));
+  const rlt4 = run(lit, '結合');
+  check('アカウント.passwordFile が「ない」でも絶対のパスでもないときは 2', rlt4.status === 2 && rlt4.stdout.includes('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない'), rlt4.stdout.trim());
+
   // 指摘あり: その工程のテストのファイルが 0 件。
   makeOk(path.join(tmp, 'none-stage'));
   w(path.join(tmp, 'none-stage'), '元/テストケース-総合.md', MD1);

@@ -4,11 +4,14 @@
 // 終了コード: 0 は合格、1 は違反あり、2 は呼び出しの誤りか、読むファイルがない。
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 
 const [stage] = process.argv.slice(2);
 const errors = [];
 const fail = (m) => errors.push(m);
-const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+// 出力の行のパスワードの字(パスワードのファイルの値)を伏せる関数。パスワードのファイルを読んだあとに置き換える。
+let mask = (m) => m;
+const usage = (m) => { console.log(`呼び出しの誤り: ${mask(m)}`); process.exit(2); };
 if (!stage) usage('check-test-files.mjs <工程>');
 if (!fs.existsSync('tests')) usage('フォルダがない: tests');
 if (!fs.existsSync('e2e.config.ts')) usage('ファイルがない: e2e.config.ts');
@@ -383,9 +386,9 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
 }
 // ── URL を開く呼び出しの確かめ、ここまで ──
 
-// 期待結果の欄を、番号の付いた期待結果の { n, text } の配列にする。外した項目の文から後ろは読まない。
+// 期待結果の欄を、番号の付いた期待結果の { n, text } の配列にする。外した項目の文(行の頭か、空白か「。」のすぐあとの「外した項目: 」)から後ろは読まない。
 function expectedItems(cell) {
-  const body = cell.replace(/<br>/g, ' ').split(/(?:^|\s)外した項目: /)[0];
+  const body = cell.replace(/<br>/g, ' ').split(/(?:^|\s|(?<=。))外した項目: /)[0];
   return [...body.matchAll(/(?:^|\s)(\d+)\. ([\s\S]*?)(?=\s\d+\. |$)/g)].map((m) => ({ n: m[1], text: m[2].trim() }));
 }
 // 字の中の「」で囲んだ値を集める。
@@ -532,12 +535,43 @@ for (const f of code) {
   if (/password\s*:\s*['"`][^'"`]+['"`]/.test(s)) fail(`${shown}: パスワードを文字列で書いている`);
 }
 if (/\bagents\s*:/.test(read('e2e.config.ts'))) fail('e2e.config.ts: agents を持つ');
+// e2e の画面の受け手 screen は locator を持たない(実行すると screen.locator is not a function で落ちる)。部品はロケーター(getByRole、getByLabel、getByText)で取る。
+for (const f of code) {
+  const t = read(f);
+  const b = blankCode(t, true);
+  for (const x of blankCode(t).matchAll(/\bscreen\s*\.\s*locator\s*\(/g)) if (b[x.index] !== ' ') fail(`${f.split(path.sep).join('/')}:${t.slice(0, x.index).split('\n').length}: screen.locator( を呼んでいる(e2e の screen は locator を持たない。getByRole、getByLabel、getByText で取る)`);
+}
 
 // テストケースの md の表と、準備情報.json(形は setting-up-e2e-testing の build-preparation-info.mjs の SCHEMA)を読む。
 const mdT = tables(read(MD))[0];
 if (!mdT || !mdT.cols.includes('ID') || !mdT.cols.includes('前提条件') || !mdT.cols.includes('期待結果')) usage(`${MD} の最初の表に、列「ID」「前提条件」「期待結果」がない`);
 let info;
 try { info = JSON.parse(read('準備情報.json')); } catch { usage('準備情報.json が JSON でない'); }
+
+// 準備情報の アカウント.passwordFile(「ない」か絶対のパス)が指すパスワードのファイルを node:util の parseEnv で読む。それ以外の値と、読めないときは、理由を出して 2 で終え、
+// ファイルがないときは違反にする(setting-up-e2e-testing の passwordFilePairs と同じ)。
+// .env.local は読まない(テストケースが字のまま書いたパスワードは、パスワードのファイルに置くため)。値は出さない。
+const pwPath = String(info?.categories?.アカウント?.passwordFile?.value ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
+if (pwPath && pwPath !== 'ない' && !path.isAbsolute(pwPath) && !/^[A-Za-z]:[\\/]/.test(pwPath)) usage('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない(check-password-file.mjs が出す path を書く)');
+const pwGiven = Boolean(pwPath) && pwPath !== 'ない';
+if (pwGiven && !fs.existsSync(pwPath)) fail(`パスワードのファイル ${pwPath}(準備情報の アカウント.passwordFile)がない(使う人が置くか、step 5-1 で use を決め直す)`);
+const pwPairs = pwGiven && fs.existsSync(pwPath) ? Object.entries(parseEnv(read(pwPath))).filter(([, v]) => v !== '') : [];
+// 出力の行の、パスワードのファイルの 4 文字以上の値を「<パスワードの字>」に伏せる(元の md の期待結果の文を出す違反の行も、パスワードの字を出さない)。
+const hidden = [...new Set(pwPairs.map(([, v]) => v).filter((v) => v.length >= 4))].sort((a, b) => b.length - a.length);
+mask = (m) => hidden.reduce((x, v) => x.split(v).join('<パスワードの字>'), String(m));
+// テストのファイルと部品(注記を含む)が、パスワードのファイルの値を字のまま持てば違反にする。元の md が字のまま書いたパスワードを、手順の注記や fill( に写した形を見つけるため。
+// 6 文字以上の値は、どこにあっても違反にし、6 文字より短い値は、元の md にあり、引用符か鉤括弧で囲んだ字(fill('<値>') や注記の「<値>」)のときだけ違反にする。
+const mdText = read(MD);
+for (const f of code) {
+  const lines = read(f).split('\n');
+  const shown = f.split(path.sep).join('/');
+  for (const [name, v] of pwPairs) {
+    const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = v.length >= 6 ? null : new RegExp(`(['"\`「])${esc}(['"\`」])`, 'u');
+    if (re && !mdText.includes(v)) continue;
+    lines.forEach((l, k) => { if (re ? re.test(l) : l.includes(v)) fail(`${shown}:${k + 1}: パスワードのファイルの変数 ${name} の値を字のまま書いている(パスワードは credentials.user('<e2e の名前>').password で入れ、元の md から写す注記では「<パスワードの字>」に置き換える)`); });
+  }
+}
 const listOf = (cat, key) => { const v = info?.categories?.[cat]?.[key]; return Array.isArray(v) ? v : []; };
 const rows = objs(mdT);
 const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'], steps: r['手順'] ?? '', prep: r['準備'] ?? '' }));
@@ -582,7 +616,8 @@ for (const f of files) {
   // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
   // 「A か B」の行は、役割ごとのテストが同じ注記を持つので、注記のすべての出現を範囲にする。
   const regions = items.flatMap((it) => {
-    const froms = lines.map((l, k) => (l.trim() === `// 期待結果 ${it.n}. ${it.text}` ? k : -1)).filter((k) => k >= 0);
+    // 注記は期待結果の文のままとし、元の md が字のまま書いたパスワードの字だけは「<パスワードの字>」に置き換えた形も許す。
+    const froms = lines.map((l, k) => ([`// 期待結果 ${it.n}. ${it.text}`, `// 期待結果 ${it.n}. ${mask(it.text)}`].includes(l.trim()) ? k : -1)).filter((k) => k >= 0);
     return (froms.length > 0 ? froms : [-1]).map((from) => {
       let to = from + 1;
       while (from >= 0 && to < lines.length && !STOP.test(lines[to])) to++;
@@ -612,13 +647,16 @@ for (const f of files) {
     if (decl) calls.push(...checkedValues(decl).filter((c) => !c.kind.startsWith('to')));
     const region = regions.find((r) => r.from >= 0 && st.line - 1 > r.from && st.line - 1 < r.to);
     const allowed = new Set([...baseAllowed, ...(region ? [...quotedOf(region.text), region.text] : [])]);
+    // 「」の値を持たない番号の期待結果(「注文の詳細の画面が出る。」)は、部品の取り方(getByRole の名前、getByText、getByLabel ほか。マッチャーでない呼び出し)の照合値に、
+    // その番号の期待結果の文の中の 2 文字以上の字を、文の字のまま使ってよい(マッチャーは toBeVisible のような値のない形か、許す値で確かめる)。
+    const plain = region && quotedOf(region.text).length === 0 ? region.text : '';
     const urlsOk = [...(starts.get(id) ?? []), ...(region ? [...region.text.matchAll(/(?:https?:\/\/[^\s「」、。()()]+|\/[\w\-./?=&%:#]+)/g)].map((x) => x[0]) : [])];
     const neg = negates(st.text);
     for (const c of calls) {
       for (const v of c.vars) fail(`${where} 確かめる文の ${c.kind} の照合値「${v}」が変数か式で、${id} の期待結果と照らせない`);
       for (const v of c.partial) fail(`${where} 確かめる文の ${c.kind} の正規表現「${v}」が錨(^ と $)を持たず、部分の一致にしている`);
       for (const v of c.vals) {
-        const ok = c.kind === 'toHaveURL' ? urlsOk.some((u) => urlMatches(u, v)) : allowed.has(v);
+        const ok = c.kind === 'toHaveURL' ? urlsOk.some((u) => urlMatches(u, v)) : allowed.has(v) || (Boolean(plain) && !c.kind.startsWith('to') && v.length >= 2 && plain.includes(v));
         if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない${waits.includes(v) ? '(準備情報の データ.kinds の asyncWork の終わったことが分かる値は、期待結果を確かめる前の待つ処理(ロケーターの waitFor か、待つための部品の関数)にだけ使い、expect の照合値にしない)' : ''}`);
         if (region) region.got.push(v);
       }
@@ -633,7 +671,8 @@ for (const f of files) {
   for (const r of regions) {
     if (r.from < 0) { fail(`tests/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
     if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
-    for (const q of quotedOf(r.text)) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
+    // パスワードのファイルの値の「」の値は、照合値に書かない(credentials.user(...).password で入れる値で、字のまま書けば違反になる)。
+    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x))) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
     // 期待結果の文を「」の外の読点で節に分け、「」の値を 2 つ以上持つ節(「状態」に「受付」と出る)は、その値のすべてを 1 つの expect の文(ロケーターを入れた変数を作った文を含む)の照合値に持つ。
     for (const part of clausesOf(r.text)) {
       const qs = quotedOf(part);
@@ -658,6 +697,6 @@ for (const f of files) {
   }
 }
 
-for (const e of errors) console.log(e);
+for (const e of errors) console.log(mask(e));
 console.log(errors.length > 0 ? `問題あり: 静的な確かめ ${errors.length} 件` : '問題なし: 静的な確かめ');
 process.exit(errors.length > 0 ? 1 : 0);

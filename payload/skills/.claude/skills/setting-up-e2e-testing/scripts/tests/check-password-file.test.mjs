@@ -16,7 +16,9 @@ const SENTINEL = 'Sentinel-PW-9f3a';
 const NAMES = ['E2E_USER_ADMIN_PASSWORD', 'E2E_USER_CLERK_PASSWORD'];
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env });
 const quiet = (r) => assert.ok(!r.stdout.includes(SENTINEL) && !r.stderr.includes(SENTINEL), '見張りの値が出力に出た');
-const result = (r) => { assert.equal(r.status, 0, r.stdout); quiet(r); return JSON.parse(r.stdout); };
+const full = (r) => { assert.equal(r.status, 0, r.stdout); quiet(r); return JSON.parse(r.stdout); };
+// path は、別のテストで確かめる。ほかのテストは、file、place、ready、missing の 4 つを比べる。
+const result = (r) => { const { path: _p, ...rest } = full(r); return rest; };
 const FULL = `# パスワードのファイル\n\nE2E_USER_ADMIN_PASSWORD=${SENTINEL}\nE2E_USER_CLERK_PASSWORD="${SENTINEL}-2"\n`;
 
 const app = path.join(tmp, 'app');
@@ -28,12 +30,21 @@ const outside = path.join(tmp, 'outside');
 fs.mkdirSync(outside);
 const write = (file, text) => { fs.writeFileSync(file, text); return file; };
 
-test('「ない」は、file が「ない」で、全部の変数が missing', () => {
-  assert.deepEqual(result(run(app, 'ない', ...NAMES)), { file: 'ない', place: null, ready: [], missing: NAMES });
+test('「ない」は、file が「渡されていない」で、path が null で、全部の変数が missing', () => {
+  assert.deepEqual(full(run(app, 'ない', ...NAMES)), { file: '渡されていない', place: null, path: null, ready: [], missing: NAMES });
 });
 
-test('存在しないパスは、file が「ない」で、全部の変数が missing', () => {
-  assert.deepEqual(result(run(app, path.join(outside, 'none.txt'), ...NAMES)), { file: 'ない', place: null, ready: [], missing: NAMES });
+test('存在しないパスは、file が「ない」で、path が渡したパスで、全部の変数が missing', () => {
+  const none = path.join(outside, 'none.txt');
+  assert.deepEqual(full(run(app, none, ...NAMES)), { file: 'ない', place: null, path: none, ready: [], missing: NAMES });
+});
+
+test('path は、渡したパスを絶対のパスにした字(準備情報の アカウント.passwordFile に書く値)', () => {
+  const f = write(path.join(outside, 'pw-path.txt'), FULL);
+  assert.equal(full(run(app, f, ...NAMES)).path, f);
+  write(path.join(app, 'secret', 'pw-path.txt'), FULL);
+  const rel = full(spawnSync(process.execPath, [script, app, 'secret/pw-path.txt'], { encoding: 'utf8', env, cwd: outside }));
+  assert.ok(path.isAbsolute(rel.path) && rel.path.endsWith(path.join('app', 'secret', 'pw-path.txt')), rel.path);
 });
 
 test('リポジトリの外で、名前がそろい値が空でなければ、全部が ready', () => {
@@ -81,7 +92,7 @@ test('変数の名前の形が違うか、リポジトリのパスがないと�
 test('変数の名前が 0 個のときは、file と place を出し、ready と missing を空にする', () => {
   const f = write(path.join(outside, 'pw-none.txt'), FULL);
   assert.deepEqual(result(run(app, f)), { file: 'ある', place: 'リポジトリの外', ready: [], missing: [] });
-  assert.deepEqual(result(run(app, 'ない')), { file: 'ない', place: null, ready: [], missing: [] });
+  assert.deepEqual(result(run(app, 'ない')), { file: '渡されていない', place: null, ready: [], missing: [] });
   assert.deepEqual(result(run(app, write(path.join(app, 'pw-none.txt'), FULL))), { file: 'ある', place: 'git の除外にない', ready: [], missing: [] });
 });
 

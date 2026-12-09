@@ -51,6 +51,13 @@ try {
   r = spawnSync(process.execPath, [script, u.stage, html['長い文字列']], { cwd: u.e2e, encoding: 'utf8', env: { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '', NODE_PATH: path.dirname(fake) } });
   check('NODE_PATH の Playwright を見つけ、ブラウザを起動できないと終了コード 5', r.status === 5 && /ブラウザを起動できない\(起動できない部品\)/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
 
+  // NODE_PATH のフォルダに playwright がなく playwright-core だけがあるときも、playwright-core を探して使う。
+  const core = path.join(tmp, 'node_modules-core', 'playwright-core');
+  fs.mkdirSync(core, { recursive: true });
+  fs.writeFileSync(path.join(core, 'index.js'), "module.exports = { chromium: { launch: async () => { throw new Error('起動できない core の部品'); } } };\n");
+  r = spawnSync(process.execPath, [script, u.stage, html['長い文字列']], { cwd: u.e2e, encoding: 'utf8', env: { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '', NODE_PATH: path.dirname(core) } });
+  check('NODE_PATH の playwright-core を見つけ、ブラウザを起動できないと終了コード 5', r.status === 5 && /ブラウザを起動できない\(起動できない core の部品\)/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+
   // 呼び出しの誤り: 引数がない、名前が決まった形でない、HTML がない。
   check('引数がないと終了コード 2', run(t.e2e).status === 2, '終了コードが 2 でない');
   check('レポートの名前が 結果-<工程>-<番号>.html の形でないと終了コード 2', run(t.e2e, '単体', 'レポート.html').status === 2, '終了コードが 2 でない');
