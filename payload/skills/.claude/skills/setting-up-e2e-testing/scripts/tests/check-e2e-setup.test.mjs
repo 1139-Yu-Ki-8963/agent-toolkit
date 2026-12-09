@@ -706,7 +706,11 @@ try {
   const kuCant = ku('準備情報-kind-引用できない.json', [acct('boss', { ...OLD_BOSS, use: '使う' })], '/Users/someone/e2e-passwords.txt', [{ ...QUOTED[0], value: '引用できない' }]);
   check('accounts は テスト専用の環境だと書く行の value が「引用できない」のとき、既にある利用者の use が使うの行を出す', kuCant.status === 1 && /boss: kind が「既にある利用者」で use が「使う」なのに、アカウント\.facts に/.test(kuCant.stdout), kuCant.stdout);
   const kuCantSkip = ku('準備情報-kind-引用できない-使わない.json', [acct('boss', { ...OLD_BOSS, use: '使わない: アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書いていない' })], '/Users/someone/e2e-passwords.txt', [{ ...QUOTED[0], value: '引用できない' }]);
-  check('accounts は 引用できないとき、既にある利用者の use が使わないの行を合格にする', kuCantSkip.status === 0, kuCantSkip.stdout);
+  check('accounts は 引用できず既にある利用者を使わないのに passwordFile がパスのとき、passwordFile を「ない」にすることを求め、use が使わないの行そのものは出さない', kuCantSkip.status === 1 && /passwordFile を「ない」にする/.test(kuCantSkip.stdout) && !/boss:/.test(kuCantSkip.stdout), kuCantSkip.stdout);
+  const kuCantSkipNone = ku('準備情報-kind-引用できない-使わない-ない.json', [acct('boss', { ...OLD_BOSS, use: '使わない: アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書いていない' })], 'ない', [{ ...QUOTED[0], value: '引用できない' }]);
+  check('accounts は 既にある利用者を 1 人も使わず passwordFile が「ない」のとき合格にする', kuCantSkipNone.status === 0, kuCantSkipNone.stdout);
+  const kuOnlyNew = ku('準備情報-kind-テスト専用だけ-パス.json', [acct('clerk')], '/Users/someone/e2e-passwords.txt');
+  check('accounts は テスト専用の利用者(乱数のパスワード)だけなのに passwordFile がパスのとき、「ない」にすることを求める', kuOnlyNew.status === 1 && /アカウント\.passwordFile が「\/Users\/someone\/e2e-passwords\.txt」なのに/.test(kuOnlyNew.stdout), kuOnlyNew.stdout);
   // テストケースが字のまま書いたパスワードのアカウント(例 2 の図書の貸し出しと返却の司書。kind はテスト専用の利用者)。
   const CASE_PW = { howCreated: 'パスワードはテストケースの値(BK-02 の準備)' };
   const kuCase = ku('準備情報-kind-テストケースの値.json', [acct('librarian', { ...CASE_PW, use: '使う' })]);

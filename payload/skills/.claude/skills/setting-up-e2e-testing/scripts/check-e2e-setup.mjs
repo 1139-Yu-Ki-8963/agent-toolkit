@@ -647,6 +647,7 @@ function checkAllAccounts(rows, passwordFile, facts = []) {
       if (use === '使う' && !quoted) fail(`${ALL_ACCOUNTS} ${e}: kind が「${KIND_EXISTING}」で use が「使う」なのに、アカウント.facts に、name が「${TEST_ONLY_FACT}」で value が「引用できない」でない行がない(引用できないときは、use を「使わない: <理由>」にする)`);
     }
   }
+  if (!noFile && !rows.some((r) => bare(r?.use) === '使う' && (bare(r?.kind) === KIND_EXISTING || /^(パスワードはテストケースの値|ユーザーが足した)/.test(String(r?.howCreated ?? ''))))) fail(`アカウント.passwordFile が「${bare(passwordFile)}」なのに、パスワードのファイルから読む use が「使う」の行(既にある利用者と、作り方がパスワードはテストケースの値かユーザーが足したの行)がない(1 人も使わないときは、passwordFile を「ない」にする)`);
   return names;
 }
 
