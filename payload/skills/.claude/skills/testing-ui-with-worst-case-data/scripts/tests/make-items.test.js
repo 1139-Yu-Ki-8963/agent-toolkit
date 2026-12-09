@@ -73,13 +73,76 @@ t('API: api-sample.json の api.rows が指す配列の最初の行から、ふ�
   const r = run(dir, facts()); assert.strictEqual(r.code, 0, r.out);
   assert.deepStrictEqual(r.items.normal, { id: 'A-9', name: '別 人', email: 'b@example.com', role: null, point: 5 });
 });
+// DB の道の kit-rows.json。id は主キー、name は値なしを許さない列、ほかは値なしを許す列。
+const col = (nullable, primaryKey) => ({ nullable, primaryKey: !!primaryKey });
+const COLUMNS = { id: col(false, true), name: col(false), email: col(true), role: col(true), point: col(true) };
+const kitRows = (row, built) => ({ row: Object.assign({ id: 7, name: '三 郎', email: 'c@example.com', role: '係', point: 9 }, row), built: !!built, columns: JSON.parse(JSON.stringify(COLUMNS)) });
+const dbFacts = () => { const d = facts(); d.items.forEach(i => { i.type.q0 = no; }); return d; };
+const KIND_LINE = "export const KINDS = { normal: '通常', rush: '至急' };";
+const setupDb = (row, built) => { const dir = setup('DB'); put(dir, 'kit-rows.json', kitRows(row, built)); return dir; };
+
 t('DB: kit-rows.json の row から取り、問い 0 に はい なら型は そのほか(q0 がない記入は外れ)', () => {
-  const dir = setup('DB'); put(dir, 'kit-rows.json', { row: { id: 7, name: '三 郎', email: 'c@example.com', role: '係', point: 9 } });
-  const miss = run(dir, facts()); assert.strictEqual(miss.code, 1); assert.match(miss.out, /items\[0\]\.type\.q0: 欄「q0」がない/);
-  const d = facts(); d.items.forEach(i => { i.type.q0 = no; }); d.items[4].type.q0 = yes(ev('schema.sql', 2, 'id INTEGER PRIMARY KEY'));
-  const dir2 = setup('DB'); put(dir2, 'kit-rows.json', { row: { id: 7, name: '三 郎', email: 'c@example.com', role: '係', point: 9 } });
-  const r = run(dir2, d); assert.strictEqual(r.code, 0, r.out);
+  const miss = run(setupDb(), facts()); assert.strictEqual(miss.code, 1); assert.match(miss.out, /items\[0\]\.type\.q0: 欄「q0」がない/);
+  const d = dbFacts(); d.items[4].type.q0 = yes(ev('schema.sql', 2, 'id INTEGER PRIMARY KEY'));
+  const r = run(setupDb(), d); assert.strictEqual(r.code, 0, r.out);
   assert.deepStrictEqual([r.items.items[4].type, r.items.normal.name], ['そのほか', '三 郎']);
+});
+t('DB: kit-rows.json に built か columns がないときは、ふだんの 1 行を取れずに終了コード 2', () => {
+  for (const k of ['built', 'columns']) {
+    const dir = setup('DB'); const kr = kitRows(); delete kr[k]; put(dir, 'kit-rows.json', kr);
+    const r = run(dir, dbFacts()); assert.strictEqual(r.code, 2, k); assert.match(r.out, new RegExp('^止まる: ふだんの 1 行を取れない\\(kit-rows\\.json の ' + k));
+  }
+});
+t('DB の必須か: 主キーと値なしを許さない列は「はい」、値なしを許す列は「いいえ」でないと外れ、columns にない項目も外れ', () => {
+  const d = dbFacts();
+  d.items[0].required = no;
+  d.items[1].required = no;
+  d.items[2].required = yes(ev('schema.sql', 4, 'email VARCHAR(120)'));
+  const r = run(setupDb(), d); assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.out, /items\[0\]\.required\.answer: 列「id」は主キーなので、必須かは「はい」/);
+  assert.match(r.out, /items\[1\]\.required\.answer: 列「name」は値なしを許さない列なので、必須かは「はい」/);
+  assert.match(r.out, /items\[2\]\.required\.answer: 列「email」は値なしを許す列なので、必須かは「いいえ」/);
+  assert.ok(!/items\[[34]\]\.required/.test(r.out), r.out);
+  const dir = setup('DB'); const kr = kitRows(); delete kr.columns.point; put(dir, 'kit-rows.json', kr);
+  const r2 = run(dir, dbFacts()); assert.strictEqual(r2.code, 1); assert.match(r2.out, /items\[4\]\.name: 「point」が、kit-rows\.json の columns/);
+  const ok = run(setupDb(), dbFacts()); assert.strictEqual(ok.code, 0, ok.out);
+  assert.deepStrictEqual(ok.items.items.map(i => i.required), [true, true, false, false, false]);
+});
+t('normalValue: テストが作った行で値が null、問い 2 が はい の項目に要り、その値を items.json の normal に入れ、make-values.js も使う', () => {
+  const d = dbFacts(); d.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE));
+  d.items[3].normalValue = { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") };
+  const r = run(setupDb({ role: null }, true), d); assert.strictEqual(r.code, 0, r.out);
+  assert.strictEqual(r.items.normal.role, 'normal');
+  assert.strictEqual(r.items.items[3].type, 'そのほか');
+  const v = make(r.items); assert.strictEqual(v.normal.role, 'normal'); assert.ok(v.sets.worst.every(w => w.role === 'normal'));
+});
+t('normalValue: 要る項目にない、要らない項目に書いた、根拠が問い 2 と別の行、値が引用にない、は外れ', () => {
+  const need = dbFacts(); need.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE));
+  const r1 = run(setupDb({ role: null }, true), need); assert.strictEqual(r1.code, 1); assert.match(r1.out, /items\[3\]\.normalValue: 欄「normalValue」がない/);
+  for (const [row, built, q2] of [[{ role: null }, false, true], [{}, true, true], [{ role: null }, true, false]]) {
+    const d = dbFacts(); if (q2) d.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE));
+    d.items[3].normalValue = { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") };
+    const r = run(setupDb(row, built), d); assert.strictEqual(r.code, 1, JSON.stringify([row, built, q2])); assert.match(r.out, /items\[3\]\.normalValue: 欄「normalValue」は、kit-rows\.json の built が true/);
+  }
+  const b = setFacts => { const d = dbFacts(); d.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE)); setFacts(d.items[3]); return run(setupDb({ role: null }, true), d); };
+  const r3 = b(it => { it.normalValue = { value: 'normal', evidence: ev('kinds.js', 1, '架空の種別の一覧') }; });
+  assert.strictEqual(r3.code, 1); assert.match(r3.out, /items\[3\]\.normalValue\.evidence: 根拠が、問い 2 の根拠と同じファイルの同じ行でない/);
+  const r4 = b(it => { it.normalValue = { value: 'express', evidence: ev('kinds.js', 2, "normal: '通常'") }; });
+  assert.strictEqual(r4.code, 1); assert.match(r4.out, /items\[3\]\.normalValue\.value: 値「express」が、根拠の引用にない/);
+  const br = run(setup('ブラウザ側'), set(facts(), 3, { normalValue: { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") } }));
+  assert.strictEqual(br.code, 1); assert.match(br.out, /items\[3\]\.normalValue: 欄「normalValue」は/);
+});
+t('根拠のファイルのパス: 絶対パスで書いた出どころと上限も、--base からの相対にそろえ、--base の外は絶対パスで書く', () => {
+  const d = facts(); d.items[1].source = ev(path.join(SAMPLE, 'members.js'), 3, "name: '架空 太郎'"); d.items[1].limit.evidence = ev(path.join(SAMPLE, 'schema.sql'), 3, 'VARCHAR(40)');
+  const dir = setup('ブラウザ側'); const r = run(dir, d); assert.strictEqual(r.code, 0, r.out);
+  const rel = run(setup('ブラウザ側'), facts());
+  assert.deepStrictEqual(r.items, rel.items);
+  assert.deepStrictEqual([r.items.items[1].source, r.items.items[1].limitFrom], ['members.js:3', 'schema.sql:3']);
+  assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js の name\n'));
+  const out = path.join(root, 'outside.js'); fs.writeFileSync(out, "// 外\nconst x = { name: '架空 太郎' };\n");
+  const d2 = facts(); d2.items[1].source = ev(path.relative(SAMPLE, out), 2, "name: '架空 太郎'");
+  const r2 = run(setup('ブラウザ側'), d2); assert.strictEqual(r2.code, 0, r2.out);
+  assert.strictEqual(r2.items.items[1].source, out + ':2');
 });
 t('ふだんのデータの読み方: export const、export default、型つきの .ts、.json', () => {
   const w = path.join(root, 'rows'); fs.mkdirSync(w);

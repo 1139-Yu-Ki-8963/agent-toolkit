@@ -2,9 +2,12 @@
 // AI が書いた項目ごとの事実(items-facts.json)を facts.js で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
 // 使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(既定は今のフォルダ)>]
 // 入力:
-//   <一時フォルダ>/items-facts.json(形は references/schemas/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠) }。
+//   <一時フォルダ>/items-facts.json(形は references/schemas/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
+//   normalValue: kit-rows.json の built が true で、ふだんの 1 行のその項目の値が null で、問い 2 が「はい」の項目だけに書く(要る項目にないときと、ほかの項目に書いたときは外れ)。value は問い 2 の根拠の行の決まった値の一覧の最初の値(DB に入る側の値)。evidence は問い 2 の根拠と同じファイルの同じ行で、引用が value を含む。items.json の normal のその項目に入れる。
+//   DB の道の必須か: kit-rows.json の columns で、主キーの列と値なしを許さない列は「はい」、値なしを許す列は「いいえ」でないと外れ。columns にない項目も外れ。
+//   根拠のファイルのパス: items.json の source と limitFrom、表示する値の一覧の「出どころ」は、--base のフォルダからの相対(/ 区切り)にそろえ、--base の外のファイルは絶対パスで書く。
 //   target.json の route("ブラウザ側" か "DB" か "API")と dataFile(route が「ブラウザ側」のときのふだんのデータのファイル)。
-//   ふだんの 1 行の取り方: ブラウザ側は dataFile を Node の vm で読んで最初の行(.json は JSON.parse、.ts は stripTypeScriptTypes で型を除く。export と const/let は vm で読める形に直す。行の配列が 2 つ以上あるときは target.json の dataVar の名前の配列)、API は <一時フォルダ>/api-sample.json の measure.json の api.rows が指す配列の最初の行、DB は <一時フォルダ>/kit-rows.json の { "row": { <項目>: <値> } } の row。
+//   ふだんの 1 行の取り方: ブラウザ側は dataFile を Node の vm で読んで最初の行(.json は JSON.parse、.ts は stripTypeScriptTypes で型を除く。export と const/let は vm で読める形に直す。行の配列が 2 つ以上あるときは target.json の dataVar の名前の配列)、API は <一時フォルダ>/api-sample.json の measure.json の api.rows が指す配列の最初の行、DB は <一時フォルダ>/kit-rows.json の { "row": { <項目>: <値> }, "built": <テストが作った行か>, "columns": { <列>: { "nullable": <真偽>, "primaryKey": <真偽> } } } の row。
 // 型の決め方: q0(DB の道だけ)、q1、q2 のどれかが はい なら そのほか、q3 は メール、q4 は 日付、q5 は 数、q6 は 氏名、q7 は 住所、どれも いいえ なら 文字。最初の はい で決める。
 // 画面に出す名前: heading の text。heading が "ない" のときは name。英字の項目の名前の括弧と列の番号を持つ text は外れ(make-values.js の決まりと同じ)。
 // 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal }、<一時フォルダ>/items-list.md(表示する値の一覧。チャットにそのまま出す)。
@@ -74,12 +77,28 @@ function readFirstRow(target, tmp) {
     if (!rowsOk(rows)) throw new Stop('api-sample.json の ' + ((m.api && m.api.rows) || '先頭') + ' に、オブジェクトの行の並びがない');
     return rows[0];
   }
-  const k = readJ(path.join(tmp, 'kit-rows.json'));
-  if (!plain(k.row)) throw new Stop('kit-rows.json の row が、行のオブジェクトでない');
-  return k.row;
+  return readKitRows(tmp).row;
 }
 
-const loc = e => e.file + ':' + e.line;
+// DB の道の kit-rows.json を読み、row、built、columns を確かめて返す。
+function readKitRows(tmp) {
+  let k;
+  try { k = JSON.parse(fs.readFileSync(path.join(tmp, 'kit-rows.json'), 'utf8')); } catch (e) { throw new Stop('kit-rows.json を読めない(' + e.message.split('\n')[0] + ')'); }
+  if (!plain(k.row)) throw new Stop('kit-rows.json の row が、行のオブジェクトでない');
+  if (typeof k.built !== 'boolean') throw new Stop('kit-rows.json の built が true か false でない');
+  if (!plain(k.columns) || !Object.values(k.columns).every(c => plain(c) && typeof c.nullable === 'boolean' && typeof c.primaryKey === 'boolean')) throw new Stop('kit-rows.json の columns が、列ごとの { nullable, primaryKey } の真偽でない');
+  return k;
+}
+
+// 根拠のファイルのパスを、基準のフォルダからの相対(/ 区切り)にそろえる。基準の外のファイルは絶対パスにする。
+function normPath(file, base) {
+  const abs = path.resolve(base, file);
+  const rel = path.relative(path.resolve(base), abs);
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
+  return abs;
+}
+const sameLine = (a, b, base) => path.resolve(base, a.file) === path.resolve(base, b.file) && a.line === b.line;
+const loc = (e, base) => normPath(e.file, base) + ':' + e.line;
 
 function problemsOf(data, ctx) {
   const out = [];
@@ -98,12 +117,29 @@ function problemsOf(data, ctx) {
       if (COLUMN_NO.test(h.text)) out.push({ path: at + '.heading.text', reason: '「' + h.text + '」に、列の番号がある(画面の文字だけを書く)' });
     }
     if (it.limit !== 'ない' && !it.limit.evidence.quote.includes(String(it.limit.value))) out.push({ path: at + '.limit.value', reason: '上限 ' + it.limit.value + ' が、根拠の引用にない' });
+    const q2 = it.type.q2;
+    const needs = ctx.built && Object.hasOwn(ctx.row, it.name) && ctx.row[it.name] === null && q2 && q2.answer === 'はい';
+    if (needs && !it.normalValue) out.push({ path: at + '.normalValue', reason: '欄「normalValue」がない(テストが作ったふだんの 1 行で値が null、問い 2 が「はい」の項目は、問い 2 の根拠の行の決まった値の一覧の最初の値を書く)' });
+    if (!needs && it.normalValue) out.push({ path: at + '.normalValue', reason: '欄「normalValue」は、kit-rows.json の built が true で、ふだんの 1 行の値が null で、問い 2 が「はい」の項目だけに書く' });
+    if (needs && it.normalValue) {
+      const nv = it.normalValue;
+      if (!q2.evidence || !sameLine(nv.evidence, q2.evidence, ctx.base)) out.push({ path: at + '.normalValue.evidence', reason: '根拠が、問い 2 の根拠と同じファイルの同じ行でない' });
+      if (!nv.evidence.quote.includes(String(nv.value))) out.push({ path: at + '.normalValue.value', reason: '値「' + nv.value + '」が、根拠の引用にない' });
+    }
+    if (ctx.columns) {
+      const c = ctx.columns[it.name];
+      if (!c) out.push({ path: at + '.name', reason: '「' + it.name + '」が、kit-rows.json の columns(列の定義)にない' });
+      else {
+        const want = c.primaryKey || !c.nullable ? 'はい' : 'いいえ';
+        if (it.required.answer !== want) out.push({ path: at + '.required.answer', reason: '列「' + it.name + '」は' + (c.primaryKey ? '主キー' : c.nullable ? '値なしを許す列' : '値なしを許さない列') + 'なので、必須かは「' + want + '」(DB の道は、列の定義だけで決める)' });
+      }
+    }
   });
   return out;
 }
 
 // 確かめを通った記入から、items.json の中身を作る。
-function build(data, row, isDb) {
+function build(data, row, isDb, base) {
   const items = data.items.map(it => ({
     name: it.name,
     type: decideType(it.type, isDb),
@@ -111,19 +147,19 @@ function build(data, row, isDb) {
     stops: it.stops.answer === 'はい',
     label: it.heading === 'ない' ? it.name : it.heading.text,
     limit: it.limit === 'ない' ? null : it.limit.value,
-    limitFrom: it.limit === 'ない' ? null : loc(it.limit.evidence),
-    source: loc(it.source),
+    limitFrom: it.limit === 'ない' ? null : loc(it.limit.evidence, base),
+    source: loc(it.source, base),
   }));
   const normal = {};
-  for (const it of items) normal[it.name] = JSON.parse(JSON.stringify({ v: row[it.name] })).v;
+  for (const it of data.items) normal[it.name] = it.normalValue ? it.normalValue.value : JSON.parse(JSON.stringify({ v: row[it.name] })).v;
   return { items, normal };
 }
 
-function listText(built, data) {
+function listText(built, data, base) {
   const blocks = built.items.map((it, i) => {
     const src = data.items[i].source;
     return ['**' + it.label + '**',
-      '- 出どころ: ' + src.file + ' の ' + it.name,
+      '- 出どころ: ' + normPath(src.file, base || process.cwd()) + ' の ' + it.name,
       '- 画面に出す名前: ' + it.label,
       '- 型: ' + it.type,
       '- 必須か: ' + (it.required ? '必須' : '必須でない'),
@@ -154,8 +190,11 @@ function main(argv) {
   if (tj.error || !ROUTES.includes(tj.data.route)) { process.stderr.write('失敗: target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない\n'); return 2; }
   const target = tj.data;
   const fj = readJson(path.join(tmp, 'items-facts.json'));
-  let row;
-  try { row = JSON.parse(JSON.stringify(readFirstRow(target, tmp))); }
+  let row, kit = null;
+  try {
+    if (target.route === 'DB') kit = readKitRows(tmp);
+    row = JSON.parse(JSON.stringify(kit ? kit.row : readFirstRow(target, tmp)));
+  }
   catch (e) { process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n'); return e instanceof Stop ? 2 : (process.stderr.write('失敗: ' + e.message + '\n'), 2); }
   const isDb = target.route === 'DB';
   const nested = nestedNames(fj, row);
@@ -164,12 +203,12 @@ function main(argv) {
     return 2;
   }
   const result = fj.error ? { ok: false, violations: [fj.error], undecided: [] }
-    : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb }) });
+    : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb, base, built: !!(kit && kit.built), columns: kit ? kit.columns : null }) });
   const out = finish('items', result, tmp);
   if (out.code === 0) {
-    const built = build(fj.data, row, isDb);
+    const built = build(fj.data, row, isDb, base);
     fs.writeFileSync(path.join(tmp, 'items.json'), JSON.stringify(built, null, 2) + '\n');
-    fs.writeFileSync(path.join(tmp, 'items-list.md'), listText(built, fj.data));
+    fs.writeFileSync(path.join(tmp, 'items-list.md'), listText(built, fj.data, base));
     out.lines.push('書いた: ' + path.join(tmp, 'items.json') + '(項目 ' + built.items.length + ' 件)と ' + path.join(tmp, 'items-list.md'));
   }
   if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
@@ -177,4 +216,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { decideType, loadRows, readFirstRow, build, listText, ORDER };
+module.exports = { decideType, loadRows, readFirstRow, readKitRows, normPath, build, listText, ORDER };

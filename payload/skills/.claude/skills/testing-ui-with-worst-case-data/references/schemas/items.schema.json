@@ -145,6 +145,26 @@
           },
           "source": {
             "$ref": "#/$defs/evidence"
+          },
+          "normalValue": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "evidence"
+            ],
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
           }
         }
       }

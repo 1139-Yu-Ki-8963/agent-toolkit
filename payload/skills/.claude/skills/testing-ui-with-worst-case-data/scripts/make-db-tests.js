@@ -3,10 +3,11 @@
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
-// 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー)、
+// 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
+//       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか、parent の引用が子の表と親の表の両方の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
 // 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(実行する 3 つのコマンド)。標準出力に「書いた:」で始まる行。
-//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。
+//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/.e2e/worst-case/ を消す。.e2e/ は、この実行が作ったとき(worst-case/ の中の印 .made-e2e-dir がある)で、空になったときだけ消し、前からあった .e2e/ は残す。
 //       終了コード 2 と 3 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
@@ -105,7 +106,34 @@ function buildKit(kit, db) {
       unique: db.child.unique.map(u => ({ column: u.column, digits: digitsOf(u) })),
     },
     parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn },
+    // 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞らないときは null。ふだんの 1 行と、0 件と 1 件を作れるかの数え方は、この列がその人の値の行だけを見る。
+    login: !db.login || db.login === 'ない' ? null : { column: db.login.column, value: db.login.value },
   };
+}
+
+// kit-db.json の、形と根拠の行のほかの確かめ。login の 2 つの引用が、列の名前とその人の値を含むか。parent の引用が、子の表と親の表の両方の名前を含むか(画面の行を読む問い合わせの、2 つの表を結ぶ行)。
+function dbExtra(db) {
+  const out = [];
+  const set = v => typeof v === 'string' ? v !== '決まらない' : typeof v === 'number';
+  const L = db.login;
+  if (L && typeof L === 'object') {
+    if (set(L.column) && !L.evidence.quote.includes(L.column)) out.push({ path: 'login.evidence', reason: '引用「' + L.evidence.quote + '」が、ログインした人に結ぶ列の名前「' + L.column + '」を含まない(画面の行を読む問い合わせの、その列で行を絞る行を引く)' });
+    if (set(L.value) && !L.valueEvidence.quote.includes(String(L.value))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、ログインした人の値「' + L.value + '」を含まない(その人の値を含む行を引く)' });
+  }
+  const P = db.parent;
+  if (P && typeof P === 'object') {
+    for (const t of [db.child && db.child.table, P.table]) {
+      if (set(t) && !P.evidence.quote.includes(t)) out.push({ path: 'parent.evidence', reason: '引用「' + P.evidence.quote + '」が、表の名前「' + t + '」を含まない(子の表と親の表の両方の名前を含む、画面の行を読む問い合わせの行を引く)' });
+    }
+  }
+  return out;
+}
+
+// ログインした人に結ぶ列が、親の表に結ぶ列と同じときは、親の行を点検用の行ごとに作ると、その人の行に結ばれないので、DB の道では扱えない。
+function sameColumnStop(db) {
+  if (db.login && typeof db.login === 'object' && db.parent && typeof db.parent === 'object' && db.login.column === db.parent.joinColumn) {
+    throw stop('ログインした人に結ぶ列 ' + db.login.column + ' が、子の表を親の表 ' + db.parent.table + ' に結ぶ列と同じで、点検用の行ごとに作る親の行が、ログインした人に結ばれない。DB の道では扱えない', 'ブラウザ側か API の道で点検できる画面を選ぶか、別の画面を選んで、もう一度実行する');
+  }
 }
 
 // 雛形に値を入れる。⟦名前⟧ の印を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
@@ -137,10 +165,10 @@ function writePlan(tmp, kitDir, KIT) {
   if (!values || typeof values.sets !== 'object' || values.sets === null || Array.isArray(values.sets)) throw new Error('values.json に sets がない');
   const rowCount = Object.values(values.sets).reduce((n, rows) => n + (Array.isArray(rows) ? rows.length : 0), 0);
   const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
-  const rel = f => { const r = posix(path.relative(process.cwd(), f)); return r.startsWith('..') ? posix(f) : r; };
+  // 足すファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)で書く。
   const plan = {
     tables, rowCount, env: '準備の一式の準備情報.json が決めるテスト用の DB',
-    files: FILES.map(([, name]) => ({ path: rel(path.join(kitDir, WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
+    files: FILES.map(([, name]) => ({ path: posix(path.join(WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
     seqTables: tables,
   };
   fs.writeFileSync(path.join(tmp, 'db-plan.json'), JSON.stringify(plan, null, 2) + '\n');
@@ -156,8 +184,9 @@ function generate(tmp, kitDir, planOnly) {
   const result = { lines: [], code: 0 };
   const apply = (kind, r) => { const f = facts.finish(kind, r, tmp); if (f.code !== 0) { result.code = result.code || f.code; result.lines.push(...f.lines); } };
   apply('kit', facts.checkFacts('kit', kit, { baseDir: kitDir }));
-  apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir }));
+  apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir, extra: dbExtra }));
   if (result.code) return result;
+  sameColumnStop(db);
   preflight(kitDir, dbName);
   const KIT = buildKit(kit, db);
   const t = templates();
@@ -220,4 +249,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, render, commands, writePlan, generate, clean };
+module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, render, commands, writePlan, generate, clean };

@@ -45,10 +45,14 @@
 |---|---|---|
 | `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
 | `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。目印を入れる列は、書かない。スクリプトが、準備の一式の `listColumns` が返す子の表の列の一覧から、次の決まりで選ぶ。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を候補とし、表の定義の順に並べる。候補のうち、点検用の値 `values.json` の項目に使われていない最初の列を、目印の列とする(画面の項目の値を目印で潰さないため)。すべて使われているときは、候補の最初の列とする。候補がないときは、一意の列のうち文字の型の列を候補とする。それもないときは、テストが止まる | 準備情報.json の `データ.kinds` と、DB の定義のコード |
-| `parent` | 親の表がないときは `"ない"`。あるときは `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }` | DB の定義のコード |
+| `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }`。ないときは `"ない"`。根拠 `evidence` の引用は、子の表と親の表の両方の名前を含む行とし、スクリプトが確かめる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
+| `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }`。ないときは `"ない"`。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、その人の値を含む行とし、スクリプトが確かめる | 画面の行を読む問い合わせと、テスト用の DB の初めのデータか準備情報.json の `アカウント.accounts` |
 
 - 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "準備情報.json", "line": 61, "quote": "\"url\": \"/clients\"" } }`
-- ふだんの 1 行は、準備の一式の `selectRows` で、子の表の主キーが最小の行と、その行が `joinColumn` で結ぶ親の行から、テスト「ふだんの 1 行を読む」が取り、`kit-rows.json` に書く。
+- `login.column` が `parent.joinColumn` と同じときは、点検用の行ごとに作る親の行が、ログインした人に結ばれないので、スクリプトは、DB の道では扱えないとして終了コード 2 で止まる。
+- ふだんの 1 行は、テスト「ふだんの 1 行を読む」が、準備の一式の `selectRows` で、画面に出る子の表の行(`login` があるときは、その列がその人の値の行)のうち主キーが最小の行と、その行が `joinColumn` で結ぶ親の行から取り、`kit-rows.json` に書く。
+- 画面に出る子の表の行がないときは、テストが、準備の一式の `listColumns` の子の表の列の一覧から、ふだんの 1 行を作り、`kit-rows.json` の `built` を `true` にする。主キーの列と値なしを許す列は `null`、値なしを許さない列は型ごとの決まった値(数の型は `0`、真偽の型は `false`、ほかは空の文字)、ログインした人に結ぶ列はその人の値にする。作った行は、テスト用の DB に入れない。親の表があるときは、結ぶ親の行を決められないので、テストは止まる。
+- 主キーの列は、`listColumns` が返す列の `primaryKey` か、`kit-db.json` の `child.primaryKey`(親の表の列は `parent.primaryKey`)で見分ける。
 
 ## kit-rows.json の形
 
@@ -56,14 +60,18 @@
 
 ```json
 {
+  "built": false,
   "row": { "<列>": <値> },
   "child": { "table": "<子の表>", "row": { "<列>": <値> } },
-  "parent": null
+  "parent": null,
+  "columns": { "<列>": { "nullable": false, "primaryKey": true } }
 }
 ```
 
+- `built` は、テスト用の DB に画面に出る子の表の行がなく、テストが列の一覧から作った行のとき `true`、DB から読んだ行のとき `false` とする。
 - `row` は、親の行の列に、子の行の列を重ねた 1 行とする。同じ名前の列は、子の表の値が残る。画面の項目の名前は、`row` の列の名前とする。`make-items.js` は `row` を読む。
 - `parent` は、親の表があるときだけ `{ "table": …, "row": … }` を持つ。
+- `columns` は、`row` と同じく親の表の列に子の表の列を重ねた、列ごとの `nullable`(値なしを許すとき `true`)と `primaryKey`(主キーのとき `true`)を持つ。`make-items.js` は、DB の道の必須かの答えを、この 2 つで確かめる。
 
 ## 設定のファイルの雛形
 
@@ -118,7 +126,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const KIT = ⟦KIT⟧;
-// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と値。ないときは null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
 export const FACTS_FILE = ⟦FACTS_FILE⟧;
@@ -127,7 +135,7 @@ export const PHOTOS_FILE = ⟦PHOTOS_FILE⟧;
 export const CONDITIONS = ['normal', 'narrow', 'wide', 'text', 'dark'];
 
 type Row = Record<string, any>;
-export type Normal = { child: Row; parent: Row | null };
+export type Normal = { child: Row; parent: Row | null; built?: boolean };
 export const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
 export const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
@@ -186,10 +194,49 @@ export async function counts(svc: any): Promise<Record<string, number>> {
 
 const order = (a: any, b: any) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
 
-// ふだんの 1 行。子の表の主キーが最小の行と、その行が結ぶ親の行。
+// 画面に出る子の表の行の条件。KIT.login があるときは、ログインした人に結ぶ列がその人の値の行、ないときは子の表の全部の行。
+const shownWhere = (): Row | null => (KIT.login ? { [KIT.login.column]: KIT.login.value } : null);
+
+// 画面に出る子の表の行の数。絞り込みの欄がない画面で、0 件と 1 件の状態を作れるかを、この数で決める。
+export async function shownCount(svc: any): Promise<number> {
+  const w = shownWhere();
+  return w ? svc.countWhere(KIT.child.table, w) : svc.countWhere(KIT.child.table);
+}
+
+// 主キーの列か。準備の一式の listColumns は主キーかを返さないことがあるので、kit-db.json の primaryKey(表の定義の引用を根拠に持つ)でも見分ける。
+const isKey = (c: { name: string; primaryKey?: boolean }, key: string) => c.primaryKey === true || c.name === key;
+const NUM_TYPE = /int|num|dec|real|float|double|serial|money/i;
+const BOOL_TYPE = /bool/i;
+
+// 画面に出る子の表の行がないときの、ふだんの 1 行。準備の一式の listColumns の列の一覧から作る。主キーと値なしを許す列は null、値なしを許さない列は型ごとの決まった値(数の型は 0、真偽は false、ほかは空の文字)、ログインした人に結ぶ列はその人の値にする。親の表があるときは、結ぶ親の行を決められないので止まる。
+async function builtRow(svc: any): Promise<Normal> {
+  if (KIT.parent) throw new Error('画面に出る子の表 ' + KIT.child.table + ' の行がテスト用の DB になく、親の表 ' + KIT.parent.table + ' があるので、ふだんの 1 行が結ぶ親の行を決められない');
+  const cols: { name: string; type: string; nullable?: boolean; primaryKey?: boolean }[] = (await svc.listColumns())[KIT.child.table] ?? [];
+  if (cols.length === 0) throw new Error('画面に出る子の表 ' + KIT.child.table + ' の行がテスト用の DB になく、listColumns がこの表の列を返さないので、ふだんの 1 行を作れない');
+  const child: Row = {};
+  for (const c of cols) {
+    if (KIT.login && c.name === KIT.login.column) child[c.name] = KIT.login.value;
+    else if (isKey(c, KIT.child.primaryKey) || c.nullable === true) child[c.name] = null;
+    else child[c.name] = NUM_TYPE.test(c.type) ? 0 : BOOL_TYPE.test(c.type) ? false : '';
+  }
+  return { child, parent: null, built: true };
+}
+
+// ふだんの 1 行の列ごとの、値なしを許すか(nullable)と主キーか(primaryKey)。row と同じく、親の表の列に子の表の列を重ねる。
+export async function columnsOf(svc: any): Promise<Record<string, { nullable: boolean; primaryKey: boolean }>> {
+  const all = await svc.listColumns();
+  const out: Record<string, { nullable: boolean; primaryKey: boolean }> = {};
+  const add = (table: string, key: string) => { for (const c of all[table] ?? []) out[c.name] = { nullable: c.nullable === true, primaryKey: isKey(c, key) }; };
+  if (KIT.parent) add(KIT.parent.table, KIT.parent.primaryKey);
+  add(KIT.child.table, KIT.child.primaryKey);
+  return out;
+}
+
+// ふだんの 1 行。画面に出る子の表の行(KIT.login があるときは、その人の行)のうち主キーが最小の行と、その行が結ぶ親の行。画面に出る行がないときは、builtRow が作る。
 export async function normalRow(svc: any): Promise<Normal> {
-  const rows: Row[] = await svc.selectRows(KIT.child.table);
-  if (rows.length === 0) throw new Error('子の表 ' + KIT.child.table + ' に行がない');
+  const w = shownWhere();
+  const rows: Row[] = w ? await svc.selectRows(KIT.child.table, w) : await svc.selectRows(KIT.child.table);
+  if (rows.length === 0) return builtRow(svc);
   const pk = KIT.child.primaryKey;
   const child = rows.reduce((a, b) => (order(b[pk], a[pk]) < 0 ? b : a));
   if (!KIT.parent) return { child, parent: null };
@@ -316,14 +363,14 @@ export async function show(app: any, browser: any, mark: string, rows: Row[]): P
 
 ## ふだんの 1 行を読むテストの雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/normal-row.e2e.ts` に書く。テストは、準備の一式の読み取りの処理だけで、ふだんの 1 行を読み、一時フォルダの `kit-rows.json` に書く。
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/normal-row.e2e.ts` に書く。テストは、準備の一式の読み取りの処理だけで、ふだんの 1 行を読み(画面に出る子の表の行がないときは、列の一覧から作り)、列ごとの `nullable` と `primaryKey` と一緒に、一時フォルダの `kit-rows.json` に書く。行を入れない。
 
 ```ts
-// 子の表の主キーが最小の行と、その行が結ぶ親の行を読み、kit-rows.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
+// 画面に出る子の表の行のうち主キーが最小の行と、その行が結ぶ親の行を読み(行がないときは列の一覧から作り)、kit-rows.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT, OUT, dbOf, leftover, normalRow } from './worst-case-lib.ts';
+import { KIT, OUT, columnsOf, dbOf, leftover, normalRow } from './worst-case-lib.ts';
 
 test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services }) => {
   test.skip(!OUT, '環境変数 WORST_CASE_OUT がない(スキルの実行の間だけ実行する)');
@@ -331,9 +378,11 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
   await leftover(svc);
   const n = await normalRow(svc);
   const doc = {
+    built: n.built === true,
     child: { table: KIT.child.table, row: n.child },
     parent: n.parent && KIT.parent ? { table: KIT.parent.table, row: n.parent } : null,
     row: { ...(n.parent ?? {}), ...n.child },
+    columns: await columnsOf(svc),
   };
   writeFileSync(join(OUT, 'kit-rows.json'), JSON.stringify(doc, null, 2) + '\n');
 });
@@ -341,7 +390,7 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
 
 ## 測るテストの雛形
 
-絞り込みの欄がない画面で、子の表か親の表にほかの行があるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」とする。テストは、この 2 つの状態で行を入れず、画面を開かず、測った結果 `runs` に入れない。`rejected` に、この 2 つの状態の値を、理由「この画面には絞り込む欄がなく、テスト用の DB の表にほかの行があるため、この状態を作れない」で置く。レポートは、`rejected` を今までと同じ扱いで、該当の観点を「対象外」にし、理由を載せる。ほかの 4 つの状態は、絞り込まずに測る。
+絞り込みの欄がない画面で、画面に出る子の表の行(`login` があるときは、ログインした人に結ぶ列がその人の値の行。表の全部の件数ではない)がテスト用の DB にあるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」とする。テストは、この 2 つの状態で行を入れず、画面を開かず、測った結果 `runs` に入れない。`rejected` に、この 2 つの状態の値を、理由「この画面には絞り込む欄がなく、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない」で置く。レポートは、`rejected` を今までと同じ扱いで、該当の観点を「対象外」にし、理由を載せる。ほかの 4 つの状態は、絞り込まずに測る。
 
 スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/measure.e2e.ts` に書く。テストは、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、5 つの条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。実行する前に、頭が `WC` の行があれば、テストは行を入れずに止まる。
 
@@ -351,7 +400,7 @@ import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show } from './worst-case-lib.ts';
+import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show, shownCount } from './worst-case-lib.ts';
 
 test('点検用の行を入れて画面を測る', { session: KIT.session }, async ({ app, browser, services }) => {
   test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'measure.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの measure.json と kit-rows.json がない(スキルの実行の間だけ実行する)');
@@ -363,6 +412,8 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
   await leftover(svc);
   const mark = newMark();
   const before = await counts(svc);
+  // 画面に出る子の表の行(KIT.login があるときは、その人の行)の数。表の全部の件数ではなく、この数で、0 件と 1 件の状態を作れるかを決める。
+  const shown = await shownCount(svc);
   const parentIds: unknown[] = [];
   const rejected: unknown[] = [];
   let current = '', narrowed = true;
@@ -373,8 +424,8 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
   });
   // E2E の道具の引数に undefined を入れない。
   const page = { evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)) };
-  // 絞り込みの欄がない画面は、目印の行だけを画面に出せない。表にほかの行があるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」として rejected に置く。
-  const unmakeable = !KIT.filter && Object.values(before).some((n) => n > 0) ? ['empty', 'one'] : [];
+  // 絞り込みの欄がない画面は、目印の行だけを画面に出せない。画面に出る子の表の行がほかにあるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」として rejected に置く。
+  const unmakeable = !KIT.filter && shown > 0 ? ['empty', 'one'] : [];
   const visit = async (cond: string, state: string, fn: any) => {
     if (unmakeable.includes(state)) return null;
     if (state !== current) {
@@ -391,8 +442,8 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
   };
   try {
     const runs = (await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: M.rowStrings(VALUES), rejected })).filter((r: unknown) => r !== null);
-    for (const st of unmakeable) rejected.push(...M.rejectedFor(VALUES, st, 0, 'この画面には絞り込む欄がなく、テスト用の DB の表にほかの行があるため、この状態を作れない'));
-    if (KIT.filter && !narrowed && Object.values(before).some((n) => n > 0)) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, 'テスト用の DB の表にほかの行があり、目印の行だけに絞り込めない'));
+    for (const st of unmakeable) rejected.push(...M.rejectedFor(VALUES, st, 0, 'この画面には絞り込む欄がなく、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない'));
+    if (KIT.filter && !narrowed && shown > 0) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, '画面に出る子の表の行がテスト用の DB にほかにあり、目印の行だけに絞り込めない'));
     writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
   } finally {
     await removeMarked(svc, mark, parentIds);
