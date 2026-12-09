@@ -763,7 +763,12 @@ try {
   rm('準備情報.json'); rm('リポジトリの外');
   w('準備情報-pw.json', JSON.stringify(pwInfo('clerk', '店員')));
   rm('.env.local');
-  check('passwords は .env.local がないとき 2', run('passwords', '準備情報-pw.json').status === 2);
+  const noEnv = run('passwords', '準備情報-pw.json');
+  check('passwords は .env.local がないとき、use が使うのテスト専用の利用者の変数がないことを出す', noEnv.status === 1 && /変数 E2E_USER_CLERK_PASSWORD: use が「使う」/.test(noEnv.stdout), noEnv.stdout);
+  { const i = pwInfo('clerk', '店員'); i.categories.アカウント.accounts[0].use = '使わない: アプリの標準の文書が利用者を足すことを禁じる'; w('準備情報-pw0.json', JSON.stringify(i)); w('準備情報.json', JSON.stringify(i)); }
+  check('passwords は .env.local がなく、使うアカウントもないとき合格にする', run('passwords', '準備情報-pw0.json').status === 0);
+  check('secrets は .env.local がなく、使うアカウントもないとき合格にする', run('secrets').status === 0);
+  rm('準備情報-pw0.json'); rm('準備情報.json');
   rm('準備情報-pw.json');
   // passwords: use が「使う」の行の変数が、.env.local にもパスワードのファイルにもないか空の行(例 1 の店員と、既にある店長)。値は出さない。
   {
@@ -797,6 +802,9 @@ try {
     fs.writeFileSync(path.join(repo, 'pw.txt'), `E2E_USER_BOSS_PASSWORD=${SENTINEL}\n`);
     const tracked = inRepo(path.join(repo, 'pw.txt'));
     check('passwords はパスワードのファイルがリポジトリの下で git の除外にないとき違反にし、値は出さない', tracked.status === 1 && /リポジトリの下にあり、git の除外にない/.test(tracked.stdout) && !tracked.stdout.includes(SENTINEL), tracked.stdout);
+    { const i = infoBase(); i.categories.アカウント.accounts = [acct('clerk'), { ...boss, use: '使わない: パスワードのファイルが git の除外にない' }]; i.categories.アカウント.passwordFile = v(path.join(repo, 'pw.txt')); fs.writeFileSync(path.join(e2e, '準備情報.json'), JSON.stringify(i)); }
+    const trackedUnused = spawnSync(process.execPath, [script, e2e, 'passwords', '準備情報.json'], { encoding: 'utf8', env: gitEnv });
+    check('passwords は git の除外にないパスワードのファイルでも、そこから読む使うアカウントがなければ合格にする(止めずに使わないで進む)', trackedUnused.status === 0 && !trackedUnused.stdout.includes(SENTINEL), trackedUnused.stdout);
     fs.writeFileSync(path.join(repo, 'secret', 'pw.txt'), `E2E_USER_BOSS_PASSWORD=${SENTINEL}\n`);
     const ignored = inRepo(path.join(repo, 'secret', 'pw.txt'));
     check('passwords はパスワードのファイルがリポジトリの下で git の除外にあるとき合格にする', ignored.status === 0 && !ignored.stdout.includes(SENTINEL), ignored.stdout);

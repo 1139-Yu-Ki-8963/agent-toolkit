@@ -934,13 +934,13 @@ const COMMANDS = {
   secrets() {
     const [md] = args;
     const given = md ? read(md) : '';
-    const local = envPairs(read('.env.local'));
+    const local = fs.existsSync('.env.local') ? envPairs(read('.env.local')) : [];
     let info = null;
     try { info = JSON.parse(fs.readFileSync('準備情報.json', 'utf8')); } catch { info = null; }
     const file = passwordFilePairs(info);
     sameNames(local, file);
     const all = [...local, ...file].map(([, val]) => val).filter((v) => v && v.length >= 6);
-    if (all.length === 0) fail('.env.local に、6 文字以上の値がない');
+    if (all.length === 0 && (!info || (info?.categories?.アカウント?.accounts ?? []).some((a) => bare(a?.use) === '使う'))) fail('.env.local とパスワードのファイルに、6 文字以上の値がない(use が「使う」のアカウントがある)');
     const vals = all.filter((v) => !given.includes(v));
     const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
     for (const f of walk(['tests', 'prep', 'services', 'tools', 'e2e.config.ts', '準備情報.json', '準備情報.html', '準備情報', ...mds])) {
@@ -953,14 +953,14 @@ const COMMANDS = {
   // passwords <準備情報.json>: .env.local と、準備情報の アカウント.passwordFile が指すパスワードのファイル(「ない」でなく、ファイルがあるとき)の E2E_USER_*_PASSWORD の値(空でないもの)が、
   // 準備情報の アカウント.accounts の e2eName と role、tests/ の下の *.e2e.ts のテストの題名(test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、
   // 部分の字として含まれるときに、当たった場所と名前と、パスワードの字を *** に伏せた文字を出して不合格にする。パスワードの値は出さない。
-  // 同じ変数の名前が .env.local とパスワードのファイルの両方にあるときも、名前だけを出して不合格にする。.env.local がないときは、呼び出しの誤り(終了コード 2)。
+  // 同じ変数の名前が .env.local とパスワードのファイルの両方にあるときも、名前だけを出して不合格にする。.env.local がないときは、値のないファイルとして扱う(テスト専用の利用者を作らないアプリのため)。
   // use が「使う」の アカウント.accounts の行の passwordVar が、.env.local にもパスワードのファイルにもないか値が空のときも、変数の名前だけを出して不合格にする。
-  // パスワードのファイルが、e2e のフォルダを持つ git のリポジトリの下にあり、git check-ignore -q が 0 でないとき(git の除外にないとき)も不合格にする。
+  // パスワードのファイルが、e2e のフォルダを持つ git のリポジトリの下にあり、git check-ignore -q が 0 でないとき(git の除外にないとき)は、そのファイルから読む use が「使う」の行(既にある利用者と、作り方がパスワードはテストケースの値かユーザーが足したの行)があるときだけ不合格にする。
   passwords() {
     const [infoFile] = args;
     if (!infoFile) usage('passwords <準備情報.json>');
     const info = infoOf(infoFile);
-    const local = envPairs(read('.env.local'));
+    const local = fs.existsSync('.env.local') ? envPairs(read('.env.local')) : [];
     const file = passwordFilePairs(info);
     sameNames(local, file);
     const filled = new Set([...local, ...file].filter(([, val]) => val !== '').map(([name]) => name));
@@ -974,7 +974,7 @@ const COMMANDS = {
       const real = fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
       const rel = path.relative(repo, real);
       const inside = rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-      if (inside && spawnSync('git', ['-C', repo, 'check-ignore', '-q', real]).status !== 0) fail('パスワードのファイル(準備情報の アカウント.passwordFile)が、e2e のフォルダを持つ git のリポジトリの下にあり、git の除外にない(リポジトリの外に置くか、git の除外に足す)');
+      if (inside && (info?.categories?.アカウント?.accounts ?? []).some((a) => bare(a?.use) === '使う' && (a?.kind === '既にある利用者' || /^(パスワードはテストケースの値|ユーザーが足した)/.test(String(a?.howCreated ?? '')))) && spawnSync('git', ['-C', repo, 'check-ignore', '-q', real]).status !== 0) fail('パスワードのファイル(準備情報の アカウント.passwordFile)が、e2e のフォルダを持つ git のリポジトリの下にあり、git の除外にない(リポジトリの外に置くか、git の除外に足す)');
     }
     const pws = [...local, ...file].filter(([name, val]) => /^E2E_USER_[A-Za-z0-9_]*_PASSWORD$/.test(name) && val !== '');
     const places = [];
