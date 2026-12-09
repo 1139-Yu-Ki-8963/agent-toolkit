@@ -352,9 +352,9 @@ async function stageFlow(stopStage) {
   const figures = fs.existsSync(path.join(sf, rel, 'ui', 'figures')) ? fs.readdirSync(path.join(sf, rel, 'ui', 'figures')) : [];
   if (stopStage >= 8) {
     for (const [stage, kind] of [[3, 'phase と step の流れ図'], [7, 'シナリオテストが受け持つテストケース'], [8, '判定の結果の図']]) {
-      check(`段階 ${stage} の${kind}がある(規約 skill-making-flow の規則 6)`, figures.some(f => f.startsWith(`${stage}-`) && f.includes(kind)), figures.join('、'));
+      check(`段階 ${stage} の${kind}がある(規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」)`, figures.some(f => f.startsWith(`${stage}-`) && f.includes(kind)), figures.join('、'));
     }
-    // 2026-11-22: 段階 7 の承認の前に、業務フローと正常系のシナリオの一致の図(シナリオの経路の図)を描く(規約 skill-making-flow の規則 6 の表)
+    // 2026-11-22: 段階 7 の承認の前に、業務フローと正常系のシナリオの一致の図(シナリオの経路の図)を描く(規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」の表)
     const route = figures.filter(f => /^7-.*シナリオの経路の図\.svg$/.test(f));
     check('段階 7 のシナリオの経路の図がある', route.length > 0, figures.join('、'));
     const svg = route.length ? fs.readFileSync(path.join(sf, rel, 'ui', 'figures', route[0]), 'utf8') : '';

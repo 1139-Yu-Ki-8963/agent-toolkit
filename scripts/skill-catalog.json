@@ -52,7 +52,6 @@
       "方式設計を書く": { "src": "未作成", "kind": "スキル", "desc": "システムの構成と使う技術を決め、決めた理由と一緒に書くスキル。", "cat": "仕様", "view": ["作る"] },
       "checking-design-document-for-ai-input": { "src": "自作", "kind": "スキル", "ja": "設計書を AI に渡せるか点検する", "cat": "仕様", "view": ["レビュー"] },
       "要件定義と基本設計を突き合わせる": { "src": "未作成", "kind": "スキル", "desc": "要件 1 件ずつが基本設計書に引き継がれているかを判定するスキル。", "cat": "仕様", "view": ["突き合わせ"] },
-      "ui-design-rule": { "src": "自作", "kind": "規約", "ja": "画面を作るときの値と部品", "note": "skill-factory の画面のための規約。ほかのプロジェクトでは、見本として使う", "cat": "UI", "view": ["書き方"] },
       "generating-design-md-from-rules": { "src": "自作", "kind": "スキル", "ja": "ルールから DESIGN.md を作る", "cat": "UI", "view": ["作る"] },
       "画面の一覧と遷移を書く": { "src": "未作成", "kind": "スキル", "desc": "要件から、画面の一覧と、画面の間の遷移の図を書くスキル。", "cat": "UI", "view": ["作る"] },
       "画面の設計をレビューする": { "src": "未作成", "kind": "スキル", "desc": "画面の一覧、遷移、画面ごとの項目と動きを、要件と突き合わせてレビューするスキル。", "cat": "UI", "view": ["レビュー", "突き合わせ"] },
@@ -134,9 +133,9 @@
     "band": ["behavior-rule", "text-writing-rule", "thinking-rule", "commit-and-pr-writing-rule", "ブランチの運用の規約", "レビューの記録の書き方", "commit-commands", "checking-markdown-document-with-rules", "fixing-markdown-document", "reporting-textlint-findings", "managing-textlint-banned-words", "consult-lint-setup", "converting-mermaid-md-to-html", "要件から実装とテストまでの追跡の表を作る", "見積もりと計画を作る", "課題と変更とリスクを管理する", "進み具合を報告する", "工程の完了を判定する"],
     "rows": [
       ["業務の流れと画面の案を書く", "要件定義書の書き方", "聞き取りの結果をまとめる", "要件定義書を書く", "非機能要件を洗い出す", "用語集と受け入れの基準を書く", "要件の曖昧さを点検する", "要求の一覧と要件定義書を突き合わせる", "点検の指摘で要件定義書と設計書を直す", "合意と承認の記録を残す", "テストの計画を書く"],
-      ["基本設計書の書き方", "基本設計書を書く", "方式設計を書く", "checking-design-document-for-ai-input", "要件定義と基本設計を突き合わせる", "点検の指摘で要件定義書と設計書を直す", "合意と承認の記録を残す", "ui-design-rule", "画面の設計書の書き方", "generating-design-md-from-rules", "画面の一覧と遷移を書く", "画面の設計をレビューする", "API の設計書の書き方", "API の設計書を書く", "API の設計をレビューする", "データベースの設計書の書き方", "データベースの設計書を書く", "データベースの設計をレビューする", "権限と認証の設計を書く", "セキュリティの設計をレビューする", "claude-security", "環境の構成を設計する", "運用の設計を書く", "テストの計画を書く"],
-      ["詳細設計書の書き方", "詳細設計書を書く", "checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design", "点検の指摘で要件定義書と設計書を直す", "合意と承認の記録を残す", "ui-design-rule", "画面の設計書の書き方", "画面の詳細設計を書く", "画面の設計をレビューする", "API の設計書の書き方", "API の詳細設計を書く", "API の設計をレビューする", "データベースの設計書の書き方", "テーブル定義書を書く", "データベースの設計をレビューする", "権限と認証の設計を書く", "セキュリティの設計をレビューする", "テストの計画を書く"],
-      ["実装を詳細設計書と突き合わせる", "README と API の文書を書く", "ui-design-rule", "generating-design-md-from-rules", "checking-ui-against-design-md", "fixing-ui-against-design-md", "frontend-design", "claude-security", "マイグレーションを書く", "commit-and-pr-writing-rule", "コーディング規約", "consult-repo-rules", "詳細設計書から実装する", "/code-review", "/simplify", "pr-review-toolkit", "lint とフォーマットを流す", "レビューの指摘を直す", "commit-commands", "security-guidance", "/security-review", "依存ライブラリの更新と脆弱性に対応する", "開発環境と CI を作る"],
+      ["基本設計書の書き方", "基本設計書を書く", "方式設計を書く", "checking-design-document-for-ai-input", "要件定義と基本設計を突き合わせる", "点検の指摘で要件定義書と設計書を直す", "合意と承認の記録を残す", "画面の設計書の書き方", "generating-design-md-from-rules", "画面の一覧と遷移を書く", "画面の設計をレビューする", "API の設計書の書き方", "API の設計書を書く", "API の設計をレビューする", "データベースの設計書の書き方", "データベースの設計書を書く", "データベースの設計をレビューする", "権限と認証の設計を書く", "セキュリティの設計をレビューする", "claude-security", "環境の構成を設計する", "運用の設計を書く", "テストの計画を書く"],
+      ["詳細設計書の書き方", "詳細設計書を書く", "checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design", "点検の指摘で要件定義書と設計書を直す", "合意と承認の記録を残す", "画面の設計書の書き方", "画面の詳細設計を書く", "画面の設計をレビューする", "API の設計書の書き方", "API の詳細設計を書く", "API の設計をレビューする", "データベースの設計書の書き方", "テーブル定義書を書く", "データベースの設計をレビューする", "権限と認証の設計を書く", "セキュリティの設計をレビューする", "テストの計画を書く"],
+      ["実装を詳細設計書と突き合わせる", "README と API の文書を書く", "generating-design-md-from-rules", "checking-ui-against-design-md", "fixing-ui-against-design-md", "frontend-design", "claude-security", "マイグレーションを書く", "commit-and-pr-writing-rule", "コーディング規約", "consult-repo-rules", "詳細設計書から実装する", "/code-review", "/simplify", "pr-review-toolkit", "lint とフォーマットを流す", "レビューの指摘を直す", "commit-commands", "security-guidance", "/security-review", "依存ライブラリの更新と脆弱性に対応する", "開発環境と CI を作る"],
       ["testing-ui-with-worst-case-data", "pr-review-toolkit", "テストの書き方の規約", "designing-black-box-test-cases", "designing-experience-based-test-cases", "ホワイトボックスのテストケースを作る", "テストケースをレビューする", "テストデータを準備する", "単体テストのコードを書いて流す", "カバレッジを測る", "不具合を直して流し直す", "テストの結果を報告にまとめる", "不具合を記録して追う"],
       ["テストデータを準備する", "テストの書き方の規約", "designing-black-box-test-cases", "designing-experience-based-test-cases", "テストケースをレビューする", "結合テストのコードを書く", "結合テストを流す", "API の応答を設計書と突き合わせる", "回帰テストを流す", "不具合を直して流し直す", "テストの結果を報告にまとめる", "不具合を記録して追う", "テストの環境を作る"],
       ["アクセシビリティとブラウザの互換を確かめる", "テストデータを準備する", "テストの書き方の規約", "designing-black-box-test-cases", "designing-experience-based-test-cases", "テストケースをレビューする", "setting-up-e2e-testing", "automating-e2e-test-execution", "playwright", "性能を測って基準と比べる", "障害と復旧を確かめる", "リリースと運用の手順をリハーサルする", "回帰テストを流す", "不具合を直して流し直す", "テストの結果を報告にまとめる", "不具合を記録して追う", "セキュリティの診断をする", "テストの環境を作る"],
@@ -189,11 +188,8 @@
         { "name": "text-writing-rule", "ja": "日本語の文と名前の書き方", "docs": ["text-writing/text-writing-rule.md"] },
         { "name": "thinking-rule", "ja": "作業の進め方と考え方", "docs": ["thinking/thinking-rule.md"] },
         { "name": "hook-writing-rule", "ja": "hook とスクリプトの書き方", "docs": ["hook-writing/hook-writing-rule/hook-writing-rule.md"], "extra": "雛形と完成例が 4 つある" },
-        { "name": "rule-writing-rule", "ja": "規約の書き方", "docs": ["rule-writing/rule-writing-rule.md"] },
-        { "name": "skill-factory-skill-naming-rule", "ja": "skill-factory のスキルの名前", "docs": ["skill-factory-skill-naming/skill-factory-skill-naming-rule.md"] },
-        { "name": "skill-test-design-rule", "ja": "スキルのテストの設計", "docs": ["skill-testing/skill-test-design-rule.md"] },
-        { "name": "skill-writing-rule", "ja": "スキルの書き方", "docs": ["skill-writing/skill-writing-rule/skill-writing-rule.md"], "extra": "雛形と完成例が 2 つある" },
-        { "name": "ui-design-rule", "ja": "画面を作るときの値と部品", "docs": ["ui-design/ui-design-rule.md"] }
+        { "name": "rule-writing-rule", "ja": "規約集の書き方", "docs": ["rule-writing/rule-writing-rule.md"] },
+        { "name": "skill-writing-rule", "ja": "スキルの書き方", "docs": ["skill-writing/skill-writing-rule/skill-writing-rule.md"], "extra": "雛形と完成例が 2 つある" }
       ],
       "groups": [
         { "name": "作る段階", "note": "段階 1〜8" },

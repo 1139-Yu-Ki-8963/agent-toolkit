@@ -325,11 +325,11 @@ testCase('claude の呼び方', async () => {
   const factory = path.dirname(uiDir);
   const ruleText = fs.readFileSync(path.join(factory, '.claude', 'rules', 'skill-making-flow', 'skill-making-flow-rule.md'), 'utf8');
   const ruleName = '確認と承認の画面を使うときに AI が足す動作';
-  const ruleBody = (ruleText.match(new RegExp(`^規則 \\d+: ${ruleName}$[\\s\\S]*?(?=^規則 \\d+: |^#|(?![\\s\\S]))`, 'm')) || [''])[0];
+  const ruleBody = (ruleText.match(new RegExp(`^### 規則\\d+-\\d+:${ruleName}$[\\s\\S]*?(?=^#|(?![\\s\\S]))`, 'm')) || [''])[0];
   const mapText = fs.readFileSync(path.join(factory, 'output', 'updating-skill-factory-ui-state', 'references', '段階のスキルの表示と state.json の値の対応表.md'), 'utf8');
   const researchMark = 'step 5-1 で調べ始める前に state.json を書く時点';
   const researchRow = mapText.split('\n').find(l => l.startsWith('|') && l.includes(researchMark)) || '';
-  check('指示は、段階 1 のあとの動作と照合の時点を、規約の規則を全文読ませて決める', instruction.includes(`規約 skill-making-flow の規則「${ruleName}」を全文読み`), instruction);
+  check('指示は、段階 1 のあとの動作と照合の時点を、規約の規則を全文読ませて決める', instruction.includes(`規約集 skill-making-flow-rule の規則「${ruleName}」を全文読み`), instruction);
   check('読ませる規約の規則は、画面 6 で止まる決まりを持つ', ['キー `screen` を「画面 6」、キー `decision` を `null` にして止まる'].every(k => ruleBody.includes(k)), ruleBody);
   check('指示は、調べ始める前の state.json を、対応表の行を指して書かせる', instruction.includes('段階のスキルの表示と state.json の値の対応表.md') && instruction.includes(researchMark), instruction);
   check('指示が指す対応表の行は、screen を「調査」にし、調査の行のすべてを持たせる', researchRow.includes('`screen` は「調査」') && researchRow.includes('調査の行のすべて'), researchRow);

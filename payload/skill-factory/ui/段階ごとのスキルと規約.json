@@ -207,10 +207,6 @@
       {
         "name": "behavior-rule",
         "when": "常に読み込む"
-      },
-      {
-        "name": "skill-factory-skill-naming-rule",
-        "when": "スキルのファイルを触るとき"
       }
     ]
   },
@@ -268,10 +264,6 @@
       {
         "name": "behavior-rule",
         "when": "常に読み込む"
-      },
-      {
-        "name": "skill-factory-skill-naming-rule",
-        "when": "スキルのファイルを触るとき"
       }
     ]
   },
@@ -319,11 +311,7 @@
       },
       {
         "name": "skill-writing-rule、skill-template、skill-completed-example",
-        "when": "SKILL.md かリファレンスを読むか書くとき"
-      },
-      {
-        "name": "skill-test-design-rule",
-        "when": "tests/ の下のファイルか、テストのスキルを読むか書くとき"
+        "when": "SKILL.md かリファレンスを読むか書くとき。skill-template は、tests/ の下のファイルを読むか書くときも"
       },
       {
         "name": "behavior-rule",
@@ -379,8 +367,8 @@
         "when": "常に読み込む"
       },
       {
-        "name": "skill-test-design-rule",
-        "when": "tests/ の下のファイルか、テストのスキルを読むか書くとき"
+        "name": "skill-writing-rule、skill-template、skill-completed-example",
+        "when": "SKILL.md かリファレンスを読むか書くとき。skill-template は、tests/ の下のファイルを読むか書くときも"
       },
       {
         "name": "behavior-rule",
@@ -442,11 +430,7 @@
       },
       {
         "name": "skill-writing-rule、skill-template、skill-completed-example",
-        "when": "SKILL.md かリファレンスを読むか書くとき"
-      },
-      {
-        "name": "skill-test-design-rule",
-        "when": "tests/ の下のファイルか、テストのスキルを読むか書くとき"
+        "when": "SKILL.md かリファレンスを読むか書くとき。skill-template は、tests/ の下のファイルを読むか書くときも"
       },
       {
         "name": "behavior-rule",

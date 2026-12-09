@@ -40,7 +40,7 @@
 | 既存のスキルのテストを流す | 「`<テスト計画書のパス>` のテストを流して」 | 8 |
 | 不合格のテストからスキルを直す | 判定の記録のパス | 5 |
 
-`<開始日時>` は、AI が段階 1 を始めた日時です。スキルの名前は、`output/<開始日時>/skills/` の下のフォルダの名前です。依頼の形の全件は、規約 skill-making-flow の規則「最初の依頼から始める段階を決める」の表にあり、ユーザーが「ここで何ができるか」と聞いたときは、AI がその表を示します。
+`<開始日時>` は、AI が段階 1 を始めた日時です。スキルの名前は、`output/<開始日時>/skills/` の下のフォルダの名前です。依頼の形の全件は、規約集 skill-making-flow-rule の規則「最初の依頼から始める段階を決める」の表にあり、ユーザーが「ここで何ができるか」と聞いたときは、AI がその表を示します。
 
 3. AI が聞いたときに、次の 2 つを答える。
    - 各段階の承認
@@ -69,21 +69,21 @@
 ## 前提
 
 - Claude Code と Node.js が、claude を起動する PC に入っていること。
-- `.claude/` の下に、規約 11 フォルダ、スキル 15 本、hook 3 本と settings.json があること。
+- `.claude/` の下に、規約 8 フォルダ、スキル 15 本、hook 3 本と settings.json があること。
 
 ## フォルダの中身
 
 | パス | 中身 |
 |---|---|
-| `.claude/rules/` | 規約 11 フォルダ。text-writing、thinking、skill-or-rule、behavior、rule-writing、hook-writing、skill-writing(規約、雛形、完成例)、skill-testing(規約 skill-test-design-rule)、skill-making-flow(8 段階の流れ)、ui-design(画面のデザイン)、skill-factory-skill-naming(skill-factory のスキルの名前)。規約ごとの責務は `docs/各規約の要件.md` にある |
+| `.claude/rules/` | 規約 8 フォルダ。text-writing、thinking、skill-or-rule、behavior、rule-writing、hook-writing、skill-writing(規約、雛形、完成例)、skill-making-flow(8 段階の流れ)。規約ごとの責務は `docs/各規約の要件.md` にある |
 | `.claude/skills/` | スキル 15 本。段階が使う 10 本(defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan)と、hook と fixing-skill が呼ぶ補助の 3 本(checking-markdown-document-with-rules、fixing-markdown-document、rewrite-pink-elephants)と、確認と承認の画面のための 2 本(updating-skill-factory-ui-state、drawing-skill-factory-figure。実体は `output/` の下) |
 | `.claude/hooks/` | hook 3 本 |
 | `.claude/settings.json` | hook 3 本の登録 |
 | `output/` | 作業のフォルダ `output/<開始日時>/`。要件定義書.md、聞き取りの記録.md、テストの見本/、分割設計書.md、ui/ と、スキルごとのフォルダ `skills/<スキルの名前>/`(SKILL.md、references/、scripts/、構成の案.md、tests/)を持つ |
-| `docs/規約とスキルとhookの一覧.md` | 規約 11 フォルダのうちの 8 フォルダ(text-writing、thinking、skill-or-rule、skill-making-flow、ui-design、skill-factory-skill-naming、skill-writing、skill-testing)、スキル 15 本、hook 3 本のそれぞれについて、パス、読み込まれる条件(規約と hook)または動く段階(スキル)、受けた検査 |
+| `docs/規約とスキルとhookの一覧.md` | 規約 8 フォルダのうちの 5 フォルダ(text-writing、thinking、skill-or-rule、skill-making-flow、skill-writing)、スキル 15 本、hook 3 本のそれぞれについて、パス、読み込まれる条件(規約と hook)または動く段階(スキル)、受けた検査 |
 | `docs/操作の流れ.md` | 起動からリンクまでの操作の流れの図 |
 | `docs/各スキルの要件.md` | スキル 15 本ごとの責務、業務要件、入力、最終出力、範囲外と、共通の要件 |
-| `docs/画面のデザインシステム/` | すべての画面に共通の部品の一覧と画面の言葉。値は `ui/デザイントークン.css` が持つ |
+| `docs/画面のデザインシステム/` | すべての画面に共通の作り方(`画面の作り方.md`)と、部品の一覧と画面の言葉。値は `ui/デザイントークン.css` が持つ |
 | `docs/スキル作成の確認と承認の画面/` | AI のスキル作成をユーザーがブラウザで確認して承認する画面の、要件定義書(業務要件、責務境界、機能要件、足すスキル 2 本)と、段階 1 から 8 の画面のイメージの HTML |
 
 テスト計画書と判定の記録は `output/<開始日時>/skills/<スキルの名前>/tests/` に置かれます。

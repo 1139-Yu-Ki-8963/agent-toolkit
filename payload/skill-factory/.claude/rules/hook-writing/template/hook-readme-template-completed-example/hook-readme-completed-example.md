@@ -17,18 +17,18 @@ paths:
 
 ## スクリプトがする検査
 
-| 検査の名前 | 確かめること | 対象のファイルの条件 | 根拠の規約と規則の観点 | 使うコマンドとファイル | 返す結果の種類(`kind`) | テスト |
+| 検査の名前 | 確かめること | 対象のファイルの条件 | 根拠の規約集と規則の観点 | 使うコマンドとファイル | 返す結果の種類(`kind`) | テスト |
 |---|---|---|---|---|---|---|
-| remindPinkElephants | 変えた規約の文が、ピンクの象(文書に不要な対象への言及と、否定や釈明による再想起)を除く書き直しとユーザーの承認を経ているかの点検を AI に頼む | `rules/` の下の `.md` | 規約 rule-writing-rule の規則「規約を足す、直す、消す、分ける、まとめるときに守ること」 | remind-pink-elephants.md | `prompt` | 「remindPinkElephants: 結果を返す」と「remindPinkElephants: 結果を返さない」 |
+| remindPinkElephants | 変えた規約集の文が、ピンクの象(文書に不要な対象への言及と、否定や釈明による再想起)を除く書き直しとユーザーの承認を経ているかの点検を AI に頼む | `rules/` の下の `.md` | 規約集 rule-writing-rule の規則「規約集を足す、直す、消す、分ける、まとめるときに守ること」 | remind-pink-elephants.md | `prompt` | 「remindPinkElephants: 結果を返す」と「remindPinkElephants: 結果を返さない」 |
 | checkLinks | ファイルの中の相対パスのリンク先が存在する | `.md` | なし | なし | `violation` | 「checkLinks: 結果を返す」と「checkLinks: 結果を返さない」 |
-| checkHookRequires | スクリプトの `require` の相対パスが、すべて `hooks/` の下を指す | `hooks/` の下の `.js` | 規約 hook-writing-rule の規則「hooks/ の中のどこに置くか」 | なし | `violation` | 「checkHookRequires: 結果を返す」と「checkHookRequires: 結果を返さない」 |
-| checkHookTests | README の検査の表の列「テスト」の名前が、すべてテストのファイルにある | `hooks/` の下の `.js` と README | 規約 hook-writing-rule の規則「スクリプト、README、点検の依頼の文が持つもの」 | なし | `violation` | 「checkHookTests: 結果を返す」と「checkHookTests: 結果を返さない」 |
-| requestRuleCheck | 変えたファイルに当たる規約のパスの一覧を作り、書く作業を終えたあとに、その一覧で別の照合者に照合させて直すことを AI に頼む | `.md` | 規約 thinking-rule の規則「AI は、規約に沿って文書を書く作業を、書いた AI とは別の照合が出したすべての指摘が直した状態か一覧に入った状態になったときに終える」 | request-rule-check.md | `prompt` | 「requestRuleCheck: 結果を返す」と「requestRuleCheck: 結果を返さない」 |
+| checkHookRequires | スクリプトの `require` の相対パスが、すべて `hooks/` の下を指す | `hooks/` の下の `.js` | 規約集 hook-writing-rule の規則「hooks/ の中のどこに置くか」 | なし | `violation` | 「checkHookRequires: 結果を返す」と「checkHookRequires: 結果を返さない」 |
+| checkHookTests | README の検査の表の列「テスト」の名前が、すべてテストのファイルにある | `hooks/` の下の `.js` と README | 規約集 hook-writing-rule の規則「スクリプト、README、点検の依頼の文が持つもの」 | なし | `violation` | 「checkHookTests: 結果を返す」と「checkHookTests: 結果を返さない」 |
+| requestRuleCheck | 変えたファイルに当たる規約集のパスの一覧を作り、書く作業を終えたあとに、その一覧で別の照合者に照合させて直すことを AI に頼む | `.md` | 規約集 thinking-rule の規則「AI は、規約集に沿って文書を書く作業を、書いた AI とは別の照合が出したすべての指摘が直した状態か一覧に入った状態になったときに終える」 | request-rule-check.md | `prompt` | 「requestRuleCheck: 結果を返す」と「requestRuleCheck: 結果を返さない」 |
 
-検査 requestRuleCheck が作る規約のパスの一覧は、次の 2 つを持つ。
+検査 requestRuleCheck が作る規約集のパスの一覧は、次の 2 つを持つ。
 
-- `rules/text-writing/text-writing-rule.md`。この規約は、すべての `.md` に当たる。
-- `rules/` の下と、開いているプロジェクトの `.claude/rules/` の下(環境変数 `CLAUDE_PROJECT_DIR` のフォルダ。リンクの先もたどる)の規約と雛形のうち、ファイルの先頭の設定欄の `paths` に、変えたファイルのパスに当たる値を持つもの。2 つのフォルダに同じ実体の規約があるときは、1 本だけを入れる。
+- `rules/text-writing/text-writing-rule.md`。この規約集は、すべての `.md` に当たる。
+- `rules/` の下と、開いているプロジェクトの `.claude/rules/` の下(環境変数 `CLAUDE_PROJECT_DIR` のフォルダ。リンクの先もたどる)の規約集と雛形のうち、ファイルの先頭の設定欄の `paths` に、変えたファイルのパスに当たる値を持つもの。2 つのフォルダに同じ実体の規約集があるときは、1 本だけを入れる。
 
 ## 入力
 

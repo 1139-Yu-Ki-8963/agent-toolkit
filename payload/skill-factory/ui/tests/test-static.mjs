@@ -97,7 +97,7 @@ const missingSkills = skillNames.filter(n => ![factory, os.homedir()].some(dir =
 check('段階の表のスキルは .claude/skills/ か ~/.claude/skills/ にある', missingSkills.length === 0, missingSkills.join('、'));
 const flow = read(path.join(factory, '.claude', 'rules', 'skill-making-flow', 'skill-making-flow-rule.md'));
 const flowRows = [...flow.matchAll(/^\| (\d) \| ([^|]+) \|.*\| ([^|]+) \|$/gm)].map(m => ({stage: Number(m[1]), skills: m[2], rules: m[3]}));
-check('規約 skill-making-flow の表の 8 段階を読める', flowRows.length === 8, flowRows.length);
+check('規約集 skill-making-flow-rule の表の 8 段階を読める', flowRows.length === 8, flowRows.length);
 const skillGaps = flowRows.flatMap(r => [...r.skills.matchAll(/[a-z]+(?:-[a-z]+)+/g)].map(m => m[0]).filter(n => !stages[r.stage - 1].skills.some(s => s.name === n)).map(n => `段階 ${r.stage}: ${n}`));
 check('規約の表のスキルは段階の表にある', skillGaps.length === 0, skillGaps.join('、'));
 const common = ['text-writing-rule', 'skill-or-rule', 'behavior-rule', 'thinking-rule'];
@@ -178,7 +178,7 @@ const inner = {'questions.items の multiple と parts と files': JSON.stringif
 const server = read(path.join(uiDir, 'server.mjs'));
 const promptText = server.slice(server.indexOf('const screenPrompt'), server.indexOf("].join(' ');"));
 check('見本と画面は、段階 1 の中の欄を同じ名前で持つ', ['multiple', 'parts', 'files', 'mainParts', 'selected'].every(k => inner['questions.items の multiple と parts と files'].includes(`"${k}"`)) && ['checks', 'candidates'].every(k => inner['draftReview の checks と candidates'].includes(`"${k}"`) && html.includes(k)) && ['.multiple', '.mainParts', '.selected', "'parts'", "'files'"].every(k => html.includes(k)));
-// 要件定義書の章 3.2 と規約 skill-making-flow の規則「確認と承認の画面を使うときに AI が足す動作」: スキルは会話の中で 1 回だけ呼び、2 回目からは 2 つのリファレンスのとおりに直接書く
+// 要件定義書の章 3.2 と規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」: スキルは会話の中で 1 回だけ呼び、2 回目からは 2 つのリファレンスのとおりに直接書く
 check('中継サーバーの指示は、スキル updating-skill-factory-ui-state と 2 つのリファレンスを指し、中の欄の形をリファレンスに任せる', ['updating-skill-factory-ui-state を会話の中で 1 回だけ呼び', 'Write で直接書く', '会話の要約のあとは、もう一度 updating-skill-factory-ui-state を呼ぶ', '画面の状態のファイルの形.md', '段階のスキルの表示と state.json の値の対応表.md'].every(k => promptText.includes(k)) && !['multiple', 'parts', 'files', 'mainParts', 'selected', 'checks', 'candidates'].some(k => promptText.includes(k)));
 check('中継サーバーの指示は、1 回の返事の中で聞き取りの記録.md を 1 回の Write で書かせる(要件定義書の章 3.2)', promptText.includes('次の 7 つを足す') && promptText.includes('7. AI は、1 回の返事の中で、聞き取りの記録.md を 1 回の Write で書く。'));
 

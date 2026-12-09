@@ -69,7 +69,7 @@ function checkHookRequires(input, text) {
     if (!(resolved + path.sep).startsWith(hooksDir)) outside.push(target);
   }
   if (outside.length === 0) return [];
-  return [{ kind: "violation", source: "checkHookRequires", text: "hook が hooks/ の外のファイルを読み込んでいる: " + outside.join(", ") + "。規約 hook-writing-rule の規則「hooks/ の中のどこに置くか」により、hook だけが呼ぶファイルは hooks/ の下に置く。" }];
+  return [{ kind: "violation", source: "checkHookRequires", text: "hook が hooks/ の外のファイルを読み込んでいる: " + outside.join(", ") + "。規約集 hook-writing-rule の規則「hooks/ の中のどこに置くか」により、hook だけが呼ぶファイルは hooks/ の下に置く。" }];
 }
 
 function hookNameOf(filePath) {
@@ -100,13 +100,13 @@ function checkHookTests(input) {
   const tests = fs.existsSync(testFile) ? fs.readFileSync(testFile, "utf8") : "";
   const missing = expected.filter((name) => !tests.includes(name));
   if (missing.length === 0) return [];
-  return [{ kind: "violation", source: "checkHookTests", text: "README の検査の表の列「テスト」の名前が、" + path.relative(hook.hooksDir, testFile) + " にない: " + missing.join("、") + "。規約 hook-writing-rule の規則「スクリプト、README、点検の依頼の文が持つもの」により、テストは検査ごとに列「テスト」の名前を持つ。" }];
+  return [{ kind: "violation", source: "checkHookTests", text: "README の検査の表の列「テスト」の名前が、" + path.relative(hook.hooksDir, testFile) + " にない: " + missing.join("、") + "。規約集 hook-writing-rule の規則「スクリプト、README、点検の依頼の文が持つもの」により、テストは検査ごとに列「テスト」の名前を持つ。" }];
 }
 
 const RULES_DIR = path.join(__dirname, "..", "rules");
 const ALWAYS_CHECKED_RULES = ["text-writing/text-writing-rule.md"];
 
-// 全体の規約のフォルダと、開いているプロジェクトの .claude/rules/(そのプロジェクトにだけ置く規約)
+// 全体の規約集のフォルダと、開いているプロジェクトの .claude/rules/(そのプロジェクトにだけ置く規約集)
 function ruleDirs() {
   const dirs = [RULES_DIR];
   const project = process.env.CLAUDE_PROJECT_DIR;
@@ -124,7 +124,7 @@ function listRuleFiles(dir) {
   return files;
 }
 
-// リンクで 2 つのフォルダに同じ規約があるときは、実体のパスで 1 本にする
+// リンクで 2 つのフォルダに同じ規約集があるときは、実体のパスで 1 本にする
 function allRuleFiles() {
   const byReal = new Map();
   for (const dir of ruleDirs()) for (const file of listRuleFiles(dir)) {
@@ -163,7 +163,7 @@ function requestRuleCheck(input) {
   const filePath = input.tool_input && input.tool_input.file_path;
   if (!isMarkdown(filePath)) return [];
   const rules = matchingRules(filePath).join("\n");
-  const text = readPrompt("request-rule-check.md").replace("<ファイルのパス>", filePath).replace("<規約のパスの一覧>", rules);
+  const text = readPrompt("request-rule-check.md").replace("<ファイルのパス>", filePath).replace("<規約集のパスの一覧>", rules);
   return [{ kind: "prompt", source: "requestRuleCheck", text }];
 }
 
