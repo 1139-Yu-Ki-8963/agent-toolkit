@@ -61,8 +61,8 @@ const replace = (dir, p, a, b) => w(dir, p, fs.readFileSync(at(dir, p), 'utf8').
 const EV = [{ source: { file: 'src/app.ts', line: 1 } }];
 const val = (value) => ({ value, evidence: EV });
 const varOf = (e) => `E2E_USER_${e.toUpperCase().replaceAll('-', '_')}_PASSWORD`;
-const account = (e2eName, role, team = 'なし') => ({ id: e2eName, name: `${role}のアカウント`, e2eName, role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'seed にある', howToAdd: 'アプリの管理の API の「利用者を足す」', status: 'できている', evidence: EV });
-const usage = (caseName, e2eName, role, team = 'なし', caseIds = ['TC-001', 'TC-002']) => ({ id: `${e2eName}-${role}`, name: `${role}のアカウント`, caseName, e2eName, role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'seed にある', caseIds, status: 'できている', evidence: EV });
+const account = (e2eName, role, team = 'なし') => ({ id: e2eName, name: `${role}のアカウント`, e2eName, role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'e2e の seed で足す', howToAdd: 'アプリの管理の API の「利用者を足す」', status: 'できている', evidence: EV });
+const usage = (caseName, e2eName, role, team = 'なし', caseIds = ['TC-001', 'TC-002']) => ({ id: `${e2eName}-${role}`, name: `${role}のアカウント`, caseName, e2eName, role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'e2e の seed で足す', caseIds, status: 'できている', evidence: EV });
 const INFO_OK = () => ({
   meta: { title: '注文の管理 E2E テスト準備情報', subtitle: 'テスト用の環境、アカウント、画面、データ、実行の方法', app: '注文の管理', sources: ['docs/テストケース/注文.md'] },
   categories: {
@@ -213,6 +213,13 @@ try {
   info(acc, (c) => { c.アカウント.accounts[0].howToAdd = ''; c.アカウント.accounts[1].passwordVar = 'MANAGER_PASSWORD'; c.アカウント.usages.push(usage('受付係', 'desk', '受付係', 'なし', [])); });
   const r9b = run(acc, {}, '結合');
   check('アカウントは 1 で、accounts の空の欄と、決まりと違う変数の名前と、accounts にない e2e の名前を出す', code(r9b.stdout, 'アカウント') === '1' && /アカウント\.accounts clerk: 欄 howToAdd が空か「<…>」のまま/.test(r9b.stdout) && /アカウント\.accounts manager: パスワードの変数が「MANAGER_PASSWORD」で、E2E_USER_MANAGER_PASSWORD でない/.test(r9b.stdout) && /アカウント\.usages desk: e2e の名前が、アカウント\.accounts にない/.test(r9b.stdout), r9b.stdout.trim());
+
+  // 指摘あり(例 3 の続き): ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行(事前準備のアカウントの行)。
+  const only = path.join(tmp, 'only');
+  makeOk(only);
+  info(only, (c) => { c.アカウント.accounts[0].username = 'shop-clerk'; c.アカウント.accounts[1].howCreated = 'seed にある'; });
+  const r9c = run(only, {}, '結合');
+  check('アカウントは 1 で、ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行を出す', code(r9c.stdout, 'アカウント') === '1' && /clerk: ユーザー名が e2e- で始まらない/.test(r9c.stdout) && /manager: 作り方が/.test(r9c.stdout), r9c.stdout);
 
   // 指摘あり(例 4: 会議室の予約): 種類「埋める」(テストケースが決めていない値をアプリから埋めた行)は違反にし、
   // 古い表「仮に決めた点ごとの扱い」の埋めた値があっても合格にしない。表「仮に決めた点ごとの扱い」がないことは違反にしない(makeOk が持たない)。
