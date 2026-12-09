@@ -30,6 +30,8 @@ try {
   check('突き合わせがないときは、見出しと列の行だけの前の写しを作る', fs.readFileSync(prev, 'utf8') === HEAD && /見出しと列の行だけで作った/.test(r.stdout));
   r = run(app, '結合');
   check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
+  r = run(app, '土台');
+  check('工程が「土台」のときは、前の突き合わせの写しを作らない', r.status === 0 && /作らない\(土台の流し\)/.test(r.stdout) && !fs.existsSync(path.join(app, 'e2e', '.e2e', '突き合わせ-土台.前.md')));
   r = run(app);
   check('工程がないと終了コード 2', r.status === 2);
   r = run();

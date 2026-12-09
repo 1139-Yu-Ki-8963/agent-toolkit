@@ -406,6 +406,64 @@ try {
   const g2 = urls(MD3, '## 画面の一覧とたどり方\n', { 'tests/準備の確かめ-単体.e2e.ts': "describe('[準備] 単体-BK-03', () => {\n  test('a', async () => { await app.open('/returns?shelf=a'); });\n});\nawait app.open('/returns?shelf=a');\ndescribe('[準備] 単体-BK-02', () => {\n  test('b', async ({ services }) => { await services.seed.countRows(); });\n});\n" }, '単体');
   check('urls は 2 つの群の間の呼び出しを、前の群の ID のものとしない', g2.status === 1 && g2.stdout.includes('tests/準備の確かめ-単体.e2e.ts:4: /returns?shelf=a(テストケースの ID を持たない') && !g2.stdout.includes('準備の確かめ-単体.e2e.ts:2:'), g2.stdout);
 
+  // 「画面: なし(外部: …)」の行(designing-black-box-test-cases の形)。テストケースが手順の「」か準備の「<名前>URL: <URL>。」で決めた URL を開いてよく、
+  // URL を決めていない行は、画面の URL を決めていない行として扱う。例 1(図書の貸し出しと返却。アドレス欄から始める行)と、例 2(会員の登録。確認メールから始める行)。
+  const EXT = '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
+    + '| BK-31 | だれ: ログインしていない。画面: なし(外部: ブラウザのアドレス欄)。データ: 本が 1 冊ある。 | なし | 1. ブラウザのアドレス欄に「/books」を入れて開く。 2. 本の一覧で「借りる」を押す。 | 2. ログインの画面が出る。 |\n'
+    + '| BK-32 | だれ: 利用者。画面: なし(外部: ブラウザのアドレス欄)。データ: 本が 1 冊ある。 | 開く URL: /loans?state=open。 | 1. ブラウザのアドレス欄に、準備した URL を入れて開く。 2. ブラウザで開き直す。 | 2. 貸し出しの一覧が出る。 |\n'
+    + '| MB-05 | だれ: ログインしていない。画面: なし(外部: 確認メール)。データ: 仮登録の会員が 1 人いる。 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 1. 準備した確認メールのリンクを押す。 | 1. 「登録しました」が出る。 |\n';
+  const ex1 = urls(EXT, '', {
+    '.e2e/try-files/試し-BK-31.e2e.ts': "await app.open('/books');\nawait screen.getByRole('button', '借りる').tap();\n",
+    '.e2e/try-files/試し-BK-32.e2e.ts': "await app.open('/loans?state=open');\nawait app.open('/loans?state=open');\n",
+  }, '単体');
+  check('urls は「なし(外部: …)」の行が、手順の「」と準備の「開く URL: 」でテストケースが決めた URL を開くのを合格にする', ex1.status === 0, ex1.stdout);
+  const ex2 = urls(EXT, '', { '.e2e/try-files/試し-BK-31.e2e.ts': "await app.open('/admin');\n", 'tests/単体-MB-05.e2e.ts': "await app.open('/members/confirm');\n" }, '単体');
+  check('urls は「なし(外部: …)」の行が、テストケースが決めていない URL を開くと出し、URL を決めていない行(確認メール)にどの URL も許さない', ex2.status === 1 && ex2.stdout.includes('.e2e/try-files/試し-BK-31.e2e.ts:1: /admin(BK-31 が開いてよい URL: /books)') && ex2.stdout.includes('tests/単体-MB-05.e2e.ts:1: /members/confirm(MB-05 が開いてよい URL: なし)'), ex2.stdout);
+  w('元/テストケース-外部.md', EXT);
+  w('突き合わせ-外部.md', `| ID | 種類 |\n|---|---|\n| BK-31 | 一致 |\n| BK-32 | 一致 |\n| MB-05 | 値を決めていない |\n\n${PROPOSAL}| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 確認メールのリンクの用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | |\n`);
+  const ue1 = run('undecided', '元/テストケース-外部.md', '突き合わせ-外部.md');
+  check('undecided は URL を決めた「なし(外部: …)」の行を見ず、URL を決めていない行に、画面の URL の根拠の提案を求める', ue1.status === 1 && !/BK-3[12]/.test(ue1.stdout) && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ue1.stdout), ue1.stdout);
+  w('突き合わせ-外部.md', `| ID | 種類 |\n|---|---|\n| BK-31 | 一致 |\n| BK-32 | 一致 |\n| MB-05 | 値を決めていない |\n\n${PROPOSAL}| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 確認メールのリンクの用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | |\n| MB-05 | 1. 準備した確認メールのリンクを押す。 | 1. ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。 | テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない | |\n`);
+  w('.e2e/try-files/試し-MB-05.e2e.ts', "await screen.getByRole('link', '登録').tap();\n");
+  const ue2 = run('undecided', '元/テストケース-外部.md', '突き合わせ-外部.md');
+  check('undecided は URL を決めていない「なし(外部: …)」の行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ue2.status === 1 && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル \.e2e\/try-files\/試し-MB-05\.e2e\.ts がある/.test(ue2.stdout) && !/BK-3[12]/.test(ue2.stdout) && !/提案の行がない|行で、表/.test(ue2.stdout), ue2.stdout);
+  rm('.e2e/try-files');
+
+  // 「だれ:」の括弧の中の「、」は呼び名を分けない。例 1(注文の一覧と詳細。所属の説明を括弧に持つ呼び名)と、例 2(図書の貸し出しと返却。作り方が仮-番号の利用者)。
+  const PAREN = '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
+    + '| TC-041 | だれ: 店員(北店の担当、レジを持たない)、店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 押す。 | 1. 出る。 |\n'
+    + '| BK-41 | だれ: 利用者(貸し出しを止められた利用者、作り方は仮-7)。画面: 本の一覧(/books)。データ: 本が 1 冊ある。 | なし | 1. 押す。 | 1. 出る。 |\n';
+  w('元/テストケース-括弧の中.md', PAREN);
+  const PG = `${ACC}| 北店の店員 | 店員(北店の担当、レジを持たない) | clerk-north | 店員 | 北店 | TC-041 | 通った |\n| 店長 | 店長 | manager | 店長 | なし | TC-041 | 通った |\n| 止められた利用者 | 利用者(貸し出しを止められた利用者、作り方は仮-7) | stopped-reader | 利用者 | なし | BK-41 | 作らない |\n\n## データの作り方\n\n### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n| TC-041 | 注文が 1 件ある | 通った |\n| BK-41 | 本が 1 冊ある | 通った |\n`;
+  w('手引き-括弧の中.md', PG);
+  w('突き合わせ-括弧の中.md', `| ID | 種類 |\n|---|---|\n\n${PROPOSAL}`);
+  const pn = run('needs', '元/テストケース-括弧の中.md', '手引き-括弧の中.md', '突き合わせ-括弧の中.md');
+  check('needs は括弧の中の「、」で呼び名を分けず、括弧の外の「、」で分ける', pn.status === 0, pn.stdout);
+  const pa = run('accounts', '元/テストケース-括弧の中.md', '手引き-括弧の中.md');
+  check('accounts は括弧の中の「、」を持つ呼び名の 1 行を合格にする', pa.status === 0, pa.stdout);
+  // verified: 呼び名が仮-番号を持つ利用者(テストケースが決めていない利用者)は作らず、列「確かめ」の「作らない」を受ける。仮-番号のない行の「作らない」は出す。
+  w('results/setup/report-括弧.json', report([[['clerk-north でログインする'], 'passed'], [['manager でログインする'], 'passed']]));
+  w('results/prep/report-括弧.json', report([[['[準備] 結合-TC-041', '手順の最初の画面に対象のデータが出る'], 'passed'], [['[準備] 結合-BK-41', '手順の最初の画面に対象のデータが出る'], 'passed']]));
+  const pv = run('verified', '手引き-括弧の中.md', '結合', 'results/setup/report-括弧.json', 'results/prep/report-括弧.json');
+  check('verified は呼び名が仮-番号を持つ行の「作らない」を受ける', pv.status === 0, pv.stdout);
+  w('手引き-括弧の中-作らない.md', PG.replace('| manager | 店長 | なし | TC-041 | 通った |', '| manager | 店長 | なし | TC-041 | 作らない |'));
+  const pv2 = run('verified', '手引き-括弧の中-作らない.md', '結合', 'results/setup/report-括弧.json', 'results/prep/report-括弧.json');
+  check('verified は呼び名が仮-番号を持たない行の「作らない」を出す', pv2.status === 1 && /テスト用アカウント manager: 確かめが「作らない」/.test(pv2.stdout), pv2.stdout);
+  // untriedRows: 呼び名が仮-番号を持つ行は、試しを書かない。
+  w('突き合わせ-括弧の中.md', `| ID | 種類 |\n|---|---|\n| TC-041 | 一致 |\n| BK-41 | 値を決めていない |\n\n${PROPOSAL}| BK-41 | だれ: 利用者(貸し出しを止められた利用者、作り方は仮-7)。 | だれ: 利用者(貸し出しを止められた利用者、作り方は<決める値: 貸し出しを止めた利用者の作り方>)。 | テストケースが値を決めていない(仮-7)。決める値がない | |\n`);
+  w('.e2e/try-files/試し-BK-41.e2e.ts', "await app.open('/books');\n");
+  w('.e2e/try-files/試し-TC-041.e2e.ts', "await app.open('/orders');\n");
+  const pt = run('undecided', '元/テストケース-括弧の中.md', '突き合わせ-括弧の中.md');
+  check('undecided は「だれ:」の呼び名が仮-番号を持つ行の試しのテストのファイルを出し、ほかの行の試しは出さない', pt.status === 1 && /BK-41: 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行\(テストケースが利用者かデータを決めていない行\)に、試しのテストのファイル/.test(pt.stdout) && !/TC-041/.test(pt.stdout), pt.stdout);
+  rm('.e2e/try-files');
+  // 例 3(予約と確定): 「データ:」が仮-番号を持つ行も、試しを書かない。
+  w('元/テストケース-データの仮.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| RS-21 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 確定前の予約が 仮-8 件ある。 | なし | 1. 押す。 | 1. 出る。 |\n');
+  w('突き合わせ-データの仮.md', `| ID | 種類 |\n|---|---|\n| RS-21 | 値を決めていない |\n\n${PROPOSAL}| RS-21 | データ: 確定前の予約が 仮-8 件ある。 | データ: 確定前の予約が <決める値: 予約の件数> 件ある。 | テストケースが値を決めていない(仮-8)。決める値がない | |\n`);
+  w('tests/試し-RS-21.e2e.ts', "await app.open('/reservations');\n");
+  const pd = run('undecided', '元/テストケース-データの仮.md', '突き合わせ-データの仮.md');
+  check('undecided は「データ:」が仮-番号を持つ行の試しのテストのファイルを出す', pd.status === 1 && /RS-21: 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行/.test(pd.stdout), pd.stdout);
+  rm('tests');
+
   for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
   w('元/テストケース-結合.md', MD1);
 
@@ -488,9 +546,131 @@ try {
   w('tests/a.e2e.ts', `const p = '${value}';\n`);
   const sec = run('secrets');
   check('secrets は値を出さずにファイルを出す', sec.status === 1 && /a\.e2e\.ts/.test(sec.stdout) && !sec.stdout.includes(value));
+  // テストケースが字のまま書いたパスワード(例 1: 注文の一覧と詳細の店員)は、元の md を渡すと、秘密の値として探さない。乱数の値は、変わらず探す。
+  w('元/テストケース-字.md', '# 結合のテストケース\n\n| ID | 準備 |\n|---|---|\n| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 |\n');
+  w('.env.local', `E2E_USER_ADMIN_PASSWORD=${value}\nE2E_USER_CLERK_PASSWORD=Shop-Pass-01\n`);
+  w('tests/a.e2e.ts', "// 1. パスワードの欄に Shop-Pass-01 を入れる。\n");
+  w('突き合わせ-字.md', `${PROPOSAL}| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 | パスワードの欄に入れる値: <決める値: 店員のパスワード>。 | docs/x.md:1 | |\n`);
+  const sm = run('secrets', '元/テストケース-字.md');
+  check('secrets は元の md にある値を探さない', sm.status === 0, sm.stdout);
+  w('tests/b.e2e.ts', `const p = '${value}';\n`);
+  const sm2 = run('secrets', '元/テストケース-字.md');
+  check('secrets は元の md を渡しても、元の md にない値を出す', sm2.status === 1 && /b\.e2e\.ts: 秘密の値が 1 種類ある/.test(sm2.stdout) && !/a\.e2e\.ts/.test(sm2.stdout) && !/突き合わせ-字/.test(sm2.stdout), sm2.stdout);
+  rm('tests'); rm('突き合わせ-字.md');
   w('tests/試し-TC-001.e2e.ts', '');
   check('tryfiles は試しのファイルを出す', run('tryfiles').status === 1);
   check('ない確かめの名前は 2', run('nothing').status === 2);
+
+  // ── 土台の流し(md なし)と、足した確かめ。例 1(注文の一覧と詳細)の手引きを、雛形のすべての節を埋めた形で作る。──
+  const WHOLE = '## テスト用のアカウントの全体\n\n| 名前 | e2e の名前 | 役割 | 所属 | ユーザー名 | パスワードの変数 | 作り方 | ないときの足し方 | 確かめ |\n|---|---|---|---|---|---|---|---|---|\n'
+    + '| 店員のアカウント | clerk | 店員 | なし | e2e-clerk | `E2E_USER_CLERK_PASSWORD` | seed にある | 管理の API の「店員を足す」 | 通った |\n'
+    + '| 北店の店長 | store-manager | 店長 | 北店 | e2e-store-manager | `E2E_USER_STORE_MANAGER_PASSWORD` | サービスが起動のときに作る | 管理の API の「店長を足す」 | 通った |\n\n';
+  const ACC0 = `${ACC}\n`;
+  const BASE = ['# 注文の一覧の E2E テストの手引き', '',
+    '## 読んだファイルの一覧', '', '| パス | 書いてあること |', '|---|---|', '| README.md | 起動の手順 |', '',
+    '## 起動と停止', '', '| プロセス | 起動のコマンド | 停止のコマンド | 使うポート | 要る環境変数 | 応答を確かめる URL |', '|---|---|---|---|---|---|', '| 画面のサーバー | npm run dev | サービスが止める | {port} | なし | /health |', '',
+    '## テスト用の環境の分け方', '', '- 名前(プロジェクトの名前、コンテナの名前、データのフォルダ): shop-e2e', '',
+    '## ログインの仕方', '', '- ログインの画面の URL: /login', '- ログインのあとの最初の画面の URL: /orders', '',
+    ACC0, WHOLE,
+    '## 画面の一覧とたどり方', '', '| 画面 | URL | ログインのあとの最初の画面からのたどり方 |', '|---|---|---|', '',
+    '## データの作り方', '', '- DB のファイル: .e2e-db/test.db', '', '### 要るデータ', '', '| ID | 条件 | 確かめ |', '|---|---|---|', '',
+    '## サンドボックスの外で流す操作', '', '| 操作の種類 | コマンド |', '|---|---|', '| npm | npm run e2e |', '',
+    '## テスト用の環境の形', '', '- 形: 流すたびに立てて止める', '- 根拠: compose.yaml:3', '- 起動済みのときの応答を確かめる URL: なし', '',
+    '## 画面の一覧', '', '| 画面 | 実際に開く URL | ログインのあとの最初の画面からのたどり方 | 開くのに要る値の作り方 |', '|---|---|---|---|', '| 注文の一覧 | /orders | なし | なし |', '| 注文の詳細 | /orders/:id | 一覧の行を押す | 注文を 1 件作り、その番号を使う |', '',
+    '## 画面の言語', '', '- 画面の言語: ja-JP', '- 根拠: src/i18n.ts:4', "- e2e.config.ts での指定: `web({ browser: 'chromium', locale: 'ja-JP' })`", '',
+    '## 画面の標準の部品の作りと待ち方と癖', '', '| 部品 | 作り | 待ち方 | 癖 |', '|---|---|---|---|',
+    '| 乗せると出る操作(行のメニュー) | 行に乗せると出るボタン | 乗せてから出るまで待つ | 押す前に乗せる |', '| 確認の窓(取り消し) | 画面の中の窓 | 窓の見出し | なし |', '| 遅れて出る表示(保存の知らせ) | 3 秒で消える知らせ | 文言が出るまで待つ | 消える前に読む |',
+    '| 表示し終わったことの見分け方(一覧) | 読み込み中の表示 | 表示が消えるまで待つ | なし |', '| 一覧を絞り込む操作(欄「状態」とボタン「絞り込む」) | 選ぶ欄とボタン | 一覧の件数が変わるまで待つ | なし |', '',
+    '## 製品の前提', '', '| 前提 | 中身 | 根拠 |', '|---|---|---|', '| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |', '',
+    '## データの状態の作り方', '', '| 状態 | 作る手段(画面か API) | 手順 | 根拠 |', '|---|---|---|---|', '',
+    '## テストの流し方', '', '- 1 本だけ流すコマンド: npm run e2e -- run <テストのファイル>', '- 別の設定のファイルで流すコマンド: npm run e2e -- run --config <設定のファイル> <テストのファイル>', '- ログインの setup が先に流れるか: はい(e2e.config.ts:12)', '- 同時に流さない決まり: 別々の流しを同時に動かさない(同じテスト用の DB のデータを取り合うため)', '',
+    '## テスト用の DB の操作', '', '- DB の種類: sqlite', '- DB に入るコマンド: .e2e-db/test.db', '- 確かめに使う表と列: orders: note', '- 目印: E2E-<工程か土台>-<テストの ID>-', ''].join('\n');
+  w('手引き-土台.md', BASE);
+  const gd = (name, text) => { w(name, text); return run('guide', name); };
+
+  // guide
+  const gu0 = run('guide', '手引き-土台.md');
+  check('guide は雛形のすべての節と、足した節の欄と表を持つ手引きを合格にする(E2E-<…>- と <テストのファイル> を持つ値は、山かっこのままとしない)', gu0.status === 0, gu0.stdout);
+  const gu1 = gd('手引き-節.md', BASE.replace('## 画面の一覧\n', '```markdown\n## 画面の一覧\n```\n').replace('## 製品の前提', '## 製品の決まり'));
+  check('guide は、ない節と、名前の頭だけ同じ節(画面の一覧とたどり方)と、コードの囲みの中の見出しを、節と数えない', gu1.status === 1 && /見出し「## 画面の一覧」がない/.test(gu1.stdout) && /見出し「## 製品の前提」がない/.test(gu1.stdout), gu1.stdout);
+  const gu2 = gd('手引き-欄.md', BASE.replace('- 根拠: src/i18n.ts:4\n', '').replace('- 形: 流すたびに立てて止める', '- 形: ').replace('| 状態 | 作る手段(画面か API) |', '| 状態 | 作る手段 |'));
+  check('guide は、ない欄と空の欄と、ない列を出す', gu2.status === 1 && /節「画面の言語」に、欄「- 根拠: 」がない/.test(gu2.stdout) && /節「テスト用の環境の形」の欄「形」が空/.test(gu2.stdout) && /列「作る手段\(画面か API\)」がない/.test(gu2.stdout), gu2.stdout);
+  const gu3 = gd('手引き-行.md', BASE.replace('| 注文の一覧 | /orders | なし | なし |\n| 注文の詳細 | /orders/:id | 一覧の行を押す | 注文を 1 件作り、その番号を使う |\n', '').replace('| 確認の窓(取り消し) | 画面の中の窓 | 窓の見出し | なし |\n', ''));
+  check('guide は、0 行の表「画面の一覧」と、部品の行の種類の抜けを出す', gu3.status === 1 && /節「画面の一覧」の表が 0 行/.test(gu3.stdout) && /列「部品」が「確認の窓」を持つ行がない/.test(gu3.stdout) && !/乗せると出る操作」を持つ/.test(gu3.stdout), gu3.stdout);
+  const gu4 = gd('手引き-値.md', BASE.replace('- 形: 流すたびに立てて止める', '- 形: その都度').replace('- 画面の言語: ja-JP', '- 画面の言語: 日本語').replace('- DB の種類: sqlite', '- DB の種類: mysql').replace('- 確かめに使う表と列: orders: note', '- 確かめに使う表と列: orders').replace('- 目印: E2E-', '- 目印: TEST-'));
+  check('guide は、閉じた選択肢と形に合わない欄の値を出す', gu4.status === 1 && /欄「形」が「その都度」/.test(gu4.stdout) && /欄「画面の言語」が「日本語」/.test(gu4.stdout) && /欄「DB の種類」が「mysql」/.test(gu4.stdout) && /欄「確かめに使う表と列」が「orders」/.test(gu4.stdout) && /欄「目印」が「TEST-/.test(gu4.stdout), gu4.stdout);
+  const gu5 = gd('手引き-言語.md', BASE.replace("locale: 'ja-JP'", "locale: 'en-US'"));
+  check('guide は、e2e.config.ts での指定が画面の言語の locale を持たないと出す', gu5.status === 1 && /locale: 'ja-JP' を持たない/.test(gu5.stdout), gu5.stdout);
+  const gu6 = gd('手引き-山.md', BASE.replace('- 根拠: compose.yaml:3', '- 根拠: <読んだファイルと行>').replace('| 非同期の処理 | 引き当てはキューで遅れて終わる |', '| 非同期の処理 | <中身> |').replace('- 名前(プロジェクトの名前、コンテナの名前、データのフォルダ): shop-e2e', '- 名前(プロジェクトの名前、コンテナの名前、データのフォルダ): `<値>`'));
+  check('guide は、中身が「<…>」のままの欄(今の節と足した節)と表のセルを、行の番号とともに出す', gu6.status === 1 && /手引き-山\.md:\d+: 欄「根拠」の中身が「<…>」のまま/.test(gu6.stdout) && /欄「名前\(プロジェクトの名前、コンテナの名前、データのフォルダ\)」の中身/.test(gu6.stdout) && /表の行に、中身が「<…>」のままのセルがある/.test(gu6.stdout), gu6.stdout);
+  const gu7 = gd('手引き-表なし.md', BASE.replace('| 前提 | 中身 | 根拠 |\n|---|---|---|\n| 非同期の処理 | 引き当てはキューで遅れて終わる | src/jobs.ts:10 |\n', '- 前提: なし\n'));
+  check('guide は、表を持つはずの節が表を持たないと出す', gu7.status === 1 && /節「製品の前提」に、表がない/.test(gu7.stdout), gu7.stdout);
+  check('guide は手引きの引数がないと 2', run('guide').status === 2);
+
+  // accounts の土台の流し(md なし)
+  check('accounts - は、表「テスト用のアカウントの全体」が埋まり、表「テスト用アカウント」が 0 行の手引きを合格にする', run('accounts', '-', '手引き-土台.md').status === 0);
+  w('手引き-土台-違う.md', BASE
+    .replace('| 北店の店長 | store-manager | 店長 | 北店 | e2e-store-manager | `E2E_USER_STORE_MANAGER_PASSWORD` |', '| 北店の店長 | Store_Manager | 店長 | | e2e-store-manager | `E2E_USER_MANAGER_PASSWORD` |')
+    .replace('| 店員のアカウント | clerk | 店員 | なし | e2e-clerk | `E2E_USER_CLERK_PASSWORD` | seed にある | 管理の API の「店員を足す」 | 通った |\n', '| 店員のアカウント | clerk | 店員 | なし | e2e-clerk | `E2E_USER_CLERK_PASSWORD` | seed にある | <足し方> | 通った |\n| 店員の 2 つ目 | clerk | 店員 | なし | e2e-clerk2 | `E2E_USER_CLERK_PASSWORD` | seed にある | 管理の API | 通った |\n'));
+  const ab = run('accounts', '-', '手引き-土台-違う.md');
+  check('accounts - は、空の列と「<…>」のままの列、形の違う e2e の名前、同じ e2e の名前、e2e の名前と合わないパスワードの変数を出す', ab.status === 1 && /Store_Manager: 列「所属」が空か/.test(ab.stdout) && /clerk: 列「ないときの足し方」が空か「<…>」のまま/.test(ab.stdout) && /Store_Manager: e2e の名前が、英小文字と数字と - だけの字でない/.test(ab.stdout) && /clerk: e2e の名前が 2 行以上にある/.test(ab.stdout) && /Store_Manager: パスワードの変数が「E2E_USER_MANAGER_PASSWORD」で、E2E_USER_STORE_MANAGER_PASSWORD でない/.test(ab.stdout), ab.stdout);
+  w('手引き-土台-呼び名.md', BASE.replace(ACC0, `${ACC}| 店員のアカウント | 店員 | clerk-south | 店員 | なし | TC-001 | 通った |\n\n`));
+  const an = run('accounts', '-', '手引き-土台-呼び名.md');
+  check('accounts - は、表「テスト用アカウント」の行の e2e の名前が表「テスト用のアカウントの全体」にないと出す', an.status === 1 && /テスト用アカウント clerk-south: e2e の名前が、表「テスト用のアカウントの全体」にない/.test(an.stdout), an.stdout);
+  w('手引き-土台-全体なし.md', BASE.replace(WHOLE, ''));
+  check('accounts - は、表「テスト用のアカウントの全体」がないと 2', run('accounts', '-', '手引き-土台-全体なし.md').status === 2);
+  // 呼び名が仮-番号で、確かめが「作らない」の行(テストケースが利用者を決めていない行)は、表「テスト用のアカウントの全体」に名前がなくてよい。
+  w('手引き-土台-作らない.md', BASE.replace(ACC0, `${ACC}| 仮の利用者 | 仮-3 の利用者 | kari-3 | なし | なし | TC-009 | 作らない |\n\n`));
+  const ak = run('accounts', '-', '手引き-土台-作らない.md');
+  check('accounts は、呼び名が仮-番号で確かめが「作らない」の行を、表「テスト用のアカウントの全体」の名前の確かめから除く', ak.status === 0, ak.stdout);
+  w('手引き-土台-作らない-違う.md', BASE.replace(ACC0, `${ACC}| 仮の利用者 | 店員 | kari-3 | 店員 | なし | TC-009 | 作らない |\n\n`));
+  const ak2 = run('accounts', '-', '手引き-土台-作らない-違う.md');
+  check('accounts は、呼び名が仮-番号でない「作らない」の行は除かずに出す', ak2.status === 1 && /テスト用アカウント kari-3: e2e の名前が/.test(ak2.stdout), ak2.stdout);
+  // accounts の md ありの流し(例 1 の続き): 表「テスト用アカウント」の e2e の名前が、表「テスト用のアカウントの全体」にあるかを見る。
+  const WHOLE1 = WHOLE.replace(/\| 店員のアカウント \| clerk [^\n]*\n\| 北店の店長 [^\n]*\n/, ['shop-clerk', 'manager', 'clerk'].map((e) => `| ${e} のアカウント | ${e} | 店員 | なし | e2e-${e} | E2E_USER_${e.toUpperCase().replace('-', '_')}_PASSWORD | seed にある | 管理の API | 通った |\n`).join(''));
+  w('手引き-全体あり.md', GUIDE1 + '\n' + WHOLE1);
+  check('accounts は md ありで、表「テスト用アカウント」の e2e の名前がすべて表「テスト用のアカウントの全体」にある手引きを合格にする', run('accounts', '元/テストケース-結合.md', '手引き-全体あり.md').status === 0);
+  w('手引き-全体あり-抜け.md', GUIDE1 + '\n' + WHOLE1.replace(/\| manager のアカウント [^\n]*\n/, ''));
+  const am = run('accounts', '元/テストケース-結合.md', '手引き-全体あり-抜け.md');
+  check('accounts は md ありで、表「テスト用のアカウントの全体」にない e2e の名前を出す', am.status === 1 && /テスト用アカウント manager: e2e の名前が、表「テスト用のアカウントの全体」にない/.test(am.stdout) && !/shop-clerk: e2e の名前が/.test(am.stdout), am.stdout);
+
+  // verified の土台の流しと、表「テスト用のアカウントの全体」
+  const login = (names, extra = []) => report([...names.map((e) => [['ログイン', `${e} でログインする`], 'passed']), ...extra]);
+  w('results/setup/report-土台.json', login(['clerk', 'store-manager']));
+  w('results/prep/report-土台.json', report([]));
+  check('verified は土台で、表「テスト用のアカウントの全体」の行ごとのログインのテストが合格し、表「テスト用アカウント」と「要るデータ」が 0 行の手引きを合格にする', run('verified', '手引き-土台.md', '土台', 'results/setup/report-土台.json', 'results/prep/report-土台.json').status === 0);
+  w('results/setup/report-土台-抜け.json', login(['clerk'], [[['ログイン', 'store-manager でログインする'], 'failed']]));
+  w('手引き-土台-まだ.md', BASE.replace('| `E2E_USER_CLERK_PASSWORD` | seed にある | 管理の API の「店員を足す」 | 通った |', '| `E2E_USER_CLERK_PASSWORD` | seed にある | 管理の API の「店員を足す」 | まだ |'));
+  const vb = run('verified', '手引き-土台-まだ.md', '土台', 'results/setup/report-土台-抜け.json', 'results/prep/report-土台.json');
+  check('verified は、表「テスト用のアカウントの全体」の「まだ」と、落ちたログインのテストを根拠にした「通った」を出す', vb.status === 1 && /テスト用のアカウントの全体 clerk: 確かめが「まだ」/.test(vb.stdout) && /テスト用のアカウントの全体 store-manager: 確かめが「通った」で、合格した「store-manager でログインする」のテストが report にない/.test(vb.stdout), vb.stdout);
+  w('手引き-土台-表なし.md', BASE.replace(ACC0, '').replace('### 要るデータ\n\n| ID | 条件 | 確かめ |\n|---|---|---|\n', ''));
+  const vt = run('verified', '手引き-土台-表なし.md', '土台', 'results/setup/report-土台.json', 'results/prep/report-土台.json');
+  check('verified は土台で、表「テスト用アカウント」と「要るデータ」がなくても止めず、全体の表だけで合格にする', vt.status === 0, vt.stdout);
+  check('verified は md ありで、表「テスト用アカウント」がないと 2(前からの合否のまま)', run('verified', '手引き-土台-表なし.md', '結合', 'results/setup/report-土台.json', 'results/prep/report-土台.json').status === 2);
+  check('verified は土台で、表「テスト用のアカウントの全体」がないと 2', run('verified', '手引き-土台-全体なし.md', '土台', 'results/setup/report-土台.json', 'results/prep/report-土台.json').status === 2);
+  const vm = run('verified', '手引き-全体あり.md', '結合', 'results/setup/report.json', 'results/prep/report.json');
+  check('verified は md ありで、表「テスト用のアカウントの全体」の行のログインのテストがないと出す', vm.status === 1 && /テスト用のアカウントの全体 shop-clerk: 確かめが「通った」で、合格した「shop-clerk でログインする」/.test(vm.stdout), vm.stdout);
+
+  // urls の土台の流し(md なし): auth.setup は手引きの 2 つの URL だけを開き、ほかのファイルは URL を開かない。
+  for (const d of ['tests', 'prep', 'services', '.e2e/try-files']) rm(d);
+  w('tests/auth.setup.e2e.ts', "import { test } from 'e2e';\ntest('clerk でログインする', async ({ app }) => {\n  await app.goto('/login');\n  await app.goto('/orders');\n});\n");
+  w('prep/data.ts', "import { DatabaseSync as CrudDatabaseSync } from 'node:sqlite';\nexport const kind = typeof CrudDatabaseSync;\n");
+  check('urls - は、auth.setup が手引きの 2 つの URL だけを開く土台を合格にする', run('urls', '-', '手引き-土台.md').status === 0);
+  w('tests/準備の確かめ-土台.e2e.ts', "import { test } from 'e2e';\ntest.describe('[準備] テスト用の DB の操作', () => {\n  test('作成: 極端な値の行を足して読める', async ({ app }) => {\n    await app.goto('/orders');\n  });\n});\n");
+  w('tests/auth.setup.e2e.ts', "import { test } from 'e2e';\ntest('clerk でログインする', async ({ app }) => {\n  await app.goto('/admin');\n});\n");
+  const uu = run('urls', '-', '手引き-土台.md');
+  check('urls - は、テストのファイルが開く URL と、auth.setup が開く手引きにない URL を出す', uu.status === 1 && /tests\/準備の確かめ-土台\.e2e\.ts:4: \/orders\(テストケースの ID を持たない部品は URL を開かない\)/.test(uu.stdout) && /tests\/auth\.setup\.e2e\.ts:3: \/admin\(auth\.setup が開いてよい URL: \/login、\/orders\)/.test(uu.stdout), uu.stdout);
+  for (const d of ['tests', 'prep']) rm(d);
+
+  // crud
+  const CRUD = ['作成: 極端な値の行を足して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
+  const G = '[準備] テスト用の DB の操作';
+  w('results/prep/report-crud.json', report(CRUD.map((t) => [[G, t], 'passed'])));
+  check('crud は群「[準備] テスト用の DB の操作」の 5 つのテストがすべて合格した report を合格にする', run('crud', 'results/prep/report-crud.json').status === 0);
+  w('results/prep/report-crud-違う.json', report([...CRUD.slice(1).map((t, i) => [[G, t], i === 0 ? 'failed' : 'passed']), [['[準備] 結合-TC-001', CRUD[0]], 'passed']]));
+  const cr = run('crud', 'results/prep/report-crud-違う.json');
+  check('crud は、ないテスト(別の群の同じ題名は数えない)と、落ちたテストを出す', cr.status === 1 && /テスト「作成: 極端な値の行を足して読める」がない/.test(cr.stdout) && /読み取り: 行を読み、数え、表と列の一覧を調べられる: failed/.test(cr.stdout), cr.stdout);
+  check('crud は report の引数がないと 2', run('crud').status === 2);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

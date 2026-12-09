@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // アプリのリポジトリに e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る(step 3-3)。
-// 使い方: node prepare-e2e-folder.mjs <アプリのリポジトリのパス> <工程>
+// 使い方: node prepare-e2e-folder.mjs <アプリのリポジトリのパス> <工程>(工程が「土台」のときは、前の突き合わせの写しを作らない)
 // 終了コード: 0 は書けた、2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +25,8 @@ try {
   for (const l of add) console.log(`足した行: ${l}`);
   console.log(`足した行の数: ${add.length}`);
   // 突き合わせを書く前の写し。phase 8 に戻るやり直しでは、この step を通らないので、写しを取り直さない(関門 6 の proposals が、人の承認と比べる)。
+  // 工程が「土台」(テストケースの md のない土台の流し)のときは、突き合わせを作らないので、写しも作らない。
+  if (stage === '土台') { console.log('前の突き合わせの写し: 作らない(土台の流し)'); process.exit(0); }
   const match = path.join(appPath, 'e2e', `突き合わせ-${stage}.md`);
   const prev = path.join(appPath, 'e2e', '.e2e', `突き合わせ-${stage}.前.md`);
   if (fs.existsSync(match)) { fs.copyFileSync(match, prev); console.log(`前の突き合わせの写し: ${prev}(写した)`); }
