@@ -723,6 +723,8 @@ if (mode === 'patch') {
 }
 if (mode === 'rejected') {
   out.columns = await lib.probeRejected(svc, normal, [{ name: '一', note: null }], 'WCabc123');
+  const svc2 = Object.assign({}, svc, { listColumns: async () => ({ clients: cols.clients.map((c) => (c.name === 'id' ? Object.assign({}, c, { hasDefault: true }) : c)) }) });
+  out.withDefault = await lib.probeRejected(svc2, normal, [{ name: '一', note: null }], 'WCabc123');
   out.none = lib.allRejectedError('worst', 2, [{ index: 0, reason: 'x' }]);
   const e = lib.allRejectedError('worst', 2, [{ index: 0, reason: 'x' }, { index: 1, reason: 'y' }]);
   out.all = [e.message, lib.failureOf(e)];
@@ -798,9 +800,10 @@ console.log(JSON.stringify(out));
     assert.deepStrictEqual(P.skip, [null, null]);
     assert.deepStrictEqual([P.untagged, P.tagged], [null, { tag: 'not-shown', detail: { state: 'worst' } }]);
   });
-  t('調べる道具(DB が受け付けない): 採番なしの文字の主キーと、値なしを許さない列の値なしを挙げる', () => {
+  t('調べる道具(DB が受け付けない): 採番なしの文字の主キーと、値なしを許さない列の値なしを挙げる。既定の値を持つ主キーは挙げない', () => {
     const P = run6('rejected', {});
     assert.deepStrictEqual(P.columns, [{ table: 'clients', column: 'id', why: '採番なしの主キー', type: 'TEXT' }, { table: 'clients', column: 'note', why: '値なし', type: 'TEXT' }]);
+    assert.deepStrictEqual(P.withDefault, [{ table: 'clients', column: 'note', why: '値なし', type: 'TEXT' }]);
   });
   t('調べる道具(行が出ない): 1 回目の絞り込みのあとに一覧が初めの表示に戻る見本の画面で、2 回目に出たことを書く。アダプタの 3 つの差し込み口を呼ぶ', () => {
     const P = run6('shown', {}, spyAdapter, goodKit());

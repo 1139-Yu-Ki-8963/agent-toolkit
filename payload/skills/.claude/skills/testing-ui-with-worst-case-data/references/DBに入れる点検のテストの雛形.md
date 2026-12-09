@@ -554,7 +554,7 @@ export async function probeShown(app: any, browser: any, mark: string, rows: Row
 // 主キーが文字の型か。文字の主キーは、DB が値を振らない。
 const TEXT_KEY = /char|text|clob|string|uuid/i;
 
-// 調べる道具(DB が受け付けないとき)。状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(文字の型か、既定の値を持たないと分かる主キーで、値がない列)に当たる列を返す。DB の誤りの文は読まない(DB ごとに文が違うため)。
+// 調べる道具(DB が受け付けないとき)。状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(既定の値を持つと分かる主キーを除き、文字の型か、既定の値を持たないと分かる主キーで、値がない列)に当たる列を返す。DB の誤りの文は読まない(DB ごとに文が違うため)。
 export async function probeRejected(svc: any, normal: Normal, values: Row[], mark: string): Promise<{ table: string; column: string; why: string; type: string }[]> {
   const first = build(normal, JSON.parse(JSON.stringify(values.slice(0, 1))), mark, await markColumnOf(svc))[0];
   const all = await allColumns(svc);
@@ -563,7 +563,7 @@ export async function probeRejected(svc: any, normal: Normal, values: Row[], mar
     if (!row) return;
     for (const c of all[table] ?? []) {
       const v = row[c.name], type = String(c.type ?? '');
-      if (isKey(c, key)) { if (v == null && (TEXT_KEY.test(type) || c.hasDefault === false)) out.push({ table, column: c.name, why: '採番なしの主キー', type }); continue; }
+      if (isKey(c, key)) { if (v == null && c.hasDefault !== true && (TEXT_KEY.test(type) || c.hasDefault === false)) out.push({ table, column: c.name, why: '採番なしの主キー', type }); continue; }
       if (v == null && c.nullable === false && c.hasDefault !== true) out.push({ table, column: c.name, why: '値なし', type });
       else if (typeof v === 'string' && typeof c.maxLength === 'number' && [...v].length > c.maxLength) out.push({ table, column: c.name, why: '長さ', type });
     }
