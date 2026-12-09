@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // read-target.js のテスト。read-target-samples/ の架空の見本を一時フォルダに写し、--collect と --decide を実行して、
 // ファイルの集め方、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
-// パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、ログインの状態のファイル、部品の名前、
+// パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、DB の道のサーバー側のスクリプトの探し方
+// (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、ログインの状態のファイル、部品の名前、
 // 準備の一式の見分け方、わざと外した答え(形が違う、引用がその行にない、決まらない、選択肢の外)で止まること、同じ入力から同じ出力になることを確かめる。
 // 使い方: node read-target.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
@@ -20,6 +21,8 @@ function t(name, fn) { count++; try { fn(); process.stdout.write('合格: ' + na
 function sandbox(samples) {
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rt-'));
   for (const s of samples) fs.cpSync(path.join(SAMPLES, s), path.join(root, s), { recursive: true });
+  // 作業場の頭に .git を置き、プロジェクトのフォルダとリポジトリの根を探す処理が、作業場より上のフォルダ(TMPDIR の上の package.json など)を見ないようにする。
+  fs.mkdirSync(path.join(root, '.git'));
   const tmp = path.join(root, '.tmp-work');
   fs.mkdirSync(tmp);
   return { root, tmp };
@@ -527,12 +530,14 @@ t('DB の道で、前の実行の点検のテストか点検用の関数が残�
   kitAnswers(sb2);
   expectAbort(decide(sb2), 'kit-app/e2e/prep/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
 });
-t('DB の道で、画面と同じ名前のサーバー側のスクリプトが 0 件のときは、中止する', () => {
+t('DB の道で、画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件のときは、中止する', () => {
   const sb = sandbox(['kit-app']);
   fs.rmSync(path.join(sb.root, 'kit-app/server/members.py'));
   collect(sb, { target: 'kit-app/public/members.html' });
   kitAnswers(sb);
-  expectAbort(decide(sb), 'kit-app/public/members.html と同じ名前のサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。');
+  const r = decide(sb);
+  expectAbort(r, 'kit-app/public/members.html と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。');
+  assert.ok(r.out.includes('ユーザーが次にすること: 画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトがあるかを確かめてから、もう一度実行する。'), r.out);
 });
 t('DB の道で、Q3 が「いいえ」(1 件だけを出す画面)のときは、中止する', () => {
   const sb = sandbox(['kit-app']);
@@ -552,6 +557,82 @@ t('画面に値を渡すサーバーのコードの候補に、部品の名前�
   kitAnswers(sb);
   assert.strictEqual(decide(sb).code, 0);
   assert.deepStrictEqual(jr(sb, 'target.json').serverCode, ['kit-app/db/schema.sql', 'kit-app/server/members.py', 'kit-app/server/other.py']);
+});
+// 画面が frontend/ にあり、サーバーが backend/ にあるアプリの見本(split-app)に、準備の一式とリポジトリの印 .git を足す。
+function splitApp() {
+  const sb = sandbox(['split-app']);
+  fs.cpSync(path.join(SAMPLES, 'kit-app/e2e'), path.join(sb.root, 'split-app/e2e'), { recursive: true });
+  write(sb.root, 'split-app/.git/HEAD', 'ref: x\n');
+  return sb;
+}
+function splitAnswers(sb) {
+  answer(sb, (q) => (q.kind === 'q3' ? ['はい', lineWith(sb, 'split-app/frontend/src/pages/MembersPage.tsx', 'rows.map')] : 'いいえ'));
+}
+const SPLIT_PAGE = 'split-app/frontend/src/pages/MembersPage.tsx';
+t('DB の道で、サーバーが画面のプロジェクトのフォルダの外にあり、名前が違っても、画面が呼ぶ API のパスを道筋の字に持つファイルを、サーバー側のスクリプトにする', () => {
+  const sb = splitApp();
+  assert.strictEqual(collect(sb, { target: SPLIT_PAGE }).code, 0);
+  const s = jr(sb, 'target-scan.json');
+  assert.strictEqual(s.projectDir, 'split-app/frontend');
+  assert.strictEqual(s.repoRoot, 'split-app');
+  assert.deepStrictEqual(s.clientApiPaths.map((a) => [a.call, a.path, a.line, a.from]), [['api.members.list', '/members', 7, 'split-app/frontend/src/api/client.ts']]);
+  splitAnswers(sb);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out);
+  const o = jr(sb, 'target.json');
+  assert.strictEqual(o.route, 'DB');
+  assert.deepStrictEqual(o.serverScripts, ['split-app/backend/app/routers/members.py']);
+  assert.ok(fs.readFileSync(path.join(sb.root, 'split-app/docs/api-list.js'), 'utf8').includes('"/members"'));
+});
+t('画面のファイルと、画面が読み込む API の呼び出しの部品は、API のパスの字を持っても、サーバー側のスクリプトに数えない', () => {
+  const sb = splitApp();
+  fs.rmSync(path.join(sb.root, 'split-app/backend'), { recursive: true });
+  write(sb.root, 'split-app/frontend/src/api/client.ts', fs.readFileSync(path.join(sb.root, 'split-app/frontend/src/api/client.ts'), 'utf8') + "export const membersMock = http.get('/api/members', () => null);\n");
+  collect(sb, { target: SPLIT_PAGE });
+  assert.ok(jr(sb, 'target-scan.json').tracedFiles.includes('split-app/frontend/src/api/client.ts'));
+  splitAnswers(sb);
+  expectAbort(decide(sb), `${SPLIT_PAGE} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`);
+});
+t('API のパスの頭の区切りまでの形だけを持つファイル(APIRouter(prefix="/members") と @router.get("/active") の組み合わせ)も、サーバー側のスクリプトにする', () => {
+  const sb = splitApp();
+  write(sb.root, 'split-app/frontend/src/api/client.ts', fs.readFileSync(path.join(sb.root, 'split-app/frontend/src/api/client.ts'), 'utf8').replace("req<Member[]>('/members')", "req<Member[]>('/members/active')"));
+  fs.rmSync(path.join(sb.root, 'split-app/backend/app/routers/members.py'));
+  write(sb.root, 'split-app/backend/app/routers/roster.py', 'from fastapi import APIRouter\n\nrouter = APIRouter(prefix="/members", tags=["roster"])\n\n\n@router.get("/active")\ndef list_active():\n    return []\n');
+  collect(sb, { target: SPLIT_PAGE });
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').clientApiPaths.map((a) => a.path), ['/members/active']);
+  splitAnswers(sb);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.deepStrictEqual(jr(sb, 'target.json').serverScripts, ['split-app/backend/app/routers/roster.py']);
+});
+t('画面が fetch で呼ぶ API のパス(頭の /api を外した形)を持つファイルもサーバー側のスクリプトにし、テストのフォルダと Python の仮想環境の下は探さない', () => {
+  const sb = splitApp();
+  write(sb.root, 'split-app/frontend/src/pages/MembersPage.tsx', "export default function MembersPage() {\n  fetch('/api/members');\n  return rows.map((row) => row.name);\n}\n");
+  fs.rmSync(path.join(sb.root, 'split-app/frontend/src/api'), { recursive: true });
+  write(sb.root, 'split-app/.venv/lib/python3.12/site-packages/pkg/routes.py', '@router.get("/members")\ndef f():\n    pass\n');
+  write(sb.root, 'split-app/backend/env/pyvenv.cfg', 'home = /usr/bin\n');
+  write(sb.root, 'split-app/backend/env/lib/routes.py', '@router.get("/members")\ndef f():\n    pass\n');
+  collect(sb, { target: SPLIT_PAGE });
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').apiCandidates.map((a) => a.path), ['/api/members']);
+  splitAnswers(sb);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.deepStrictEqual(jr(sb, 'target.json').serverScripts, ['split-app/backend/app/routers/members.py']);
+});
+t('サーバーのコードの候補は、リポジトリのいちばん上の下の、部品の名前を持つファイルと、サーバー側のスクリプトが使う表の SQL で、名前に auth か seed を持つファイルは入れない', () => {
+  const sb = splitApp();
+  write(sb.root, 'split-app/supabase/schema.sql', 'CREATE TABLE members (name TEXT);\n');
+  write(sb.root, 'split-app/supabase/team.sql', 'CREATE TABLE team (id INT);\n');
+  write(sb.root, 'split-app/supabase/seeds/members.sql', "INSERT INTO members (name) VALUES ('a');\n");
+  write(sb.root, 'split-app/backend/app/auth.py', "PAGE = 'MembersPage'\n");
+  write(sb.root, 'split-app/backend/app/views.py', "PAGE = 'MembersPage'\n");
+  write(sb.root, 'split-app/supabase/add-kana.sql', 'ALTER TABLE public."members" ADD COLUMN kana TEXT;\n');
+  write(sb.root, 'split-app/supabase/report.sql', "-- MembersPage の一覧の集計\nSELECT name FROM members;\n");
+  write(sb.root, 'split-app/backend/app/views.test.py', "PAGE = 'MembersPage'\n");
+  collect(sb, { target: SPLIT_PAGE });
+  splitAnswers(sb);
+  assert.strictEqual(decide(sb).code, 0);
+  assert.deepStrictEqual(jr(sb, 'target.json').serverCode, ['split-app/backend/app/views.py', 'split-app/supabase/add-kana.sql', 'split-app/supabase/schema.sql']);
 });
 
 // ---- 点検の道: API ----

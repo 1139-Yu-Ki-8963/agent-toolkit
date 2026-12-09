@@ -3,7 +3,7 @@
 // 使い方:
 //   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
-//     入口、パッケージの名前、API の候補、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
+//     入口、パッケージの名前、API の候補、API の呼び出しの部品(api.members.list(...) の先)の道筋の文字、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
 //   node read-target.js --decide --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     <一時フォルダ>/target-answers.json(実行者が target-questions.json の問いに書いた答え)を確かめ、点検の道、ふだんのデータのファイル、部品の名前などを決めて、<一時フォルダ>/target.json を書く。
 // 入力: confirmed-request.json(read-request.js が書く形。項目 target、writeTo、reportTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
@@ -32,6 +32,8 @@ const MAX_FILES = 100;
 const SKIP_DIRS = new Set(['node_modules', '.git']);
 const KIT_SKIP_DIRS = new Set(['node_modules', '.git', '.e2e', '.tools', '.npm-cache', 'dist', 'build', '.next']);
 const TEST_DIRS = new Set(['test', 'tests', '__tests__']);
+const SERVER_SKIP_DIRS = new Set(['node_modules', '.git', '.e2e', 'venv', '.venv', 'site-packages']);
+const SECRET_PATH = /auth|seed|secret|credential|password/i;
 const CODE_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.jsx', '.tsx', '.mts', '.cts', '.vue', '.svelte']);
 const HTML_EXT = new Set(['.html', '.htm']);
 const TEMPLATE_EXT = new Set(['.html', '.htm', '.ejs', '.erb', '.php', '.jsp', '.njk', '.hbs', '.twig', '.jinja', '.jinja2', '.mustache', '.liquid', '.cshtml', '.vm', '.ftl']);
@@ -261,6 +263,160 @@ function findValueCandidates(rel, text, chunks) {
   return out;
 }
 
+// ---- 画面が呼ぶ API の呼び出しの部品(api.members.list(...) の先の道筋の文字) ----
+// コメントと文字列の中身を空白にした、同じ長さの文字列を返す。テンプレートの ${} の中はコードとして残す。括弧の対応と名前の探しを、文字列とコメントに惑わされずに行うため。
+function maskCode(code) {
+  const out = code.split('');
+  const blank = (a, b) => { for (let k = a; k < b && k < code.length; k++) if (out[k] !== '\n') out[k] = ' '; };
+  const str = (i) => {
+    const q = code[i];
+    let j = i + 1;
+    while (j < code.length && code[j] !== q && code[j] !== '\n') j += code[j] === '\\' ? 2 : 1;
+    blank(i + 1, j);
+    return j + 1;
+  };
+  const tpl = (i) => {
+    let j = i + 1;
+    let from = j;
+    while (j < code.length) {
+      if (code[j] === '\\') { j += 2; continue; }
+      if (code[j] === '`') { blank(from, j); return j + 1; }
+      if (code[j] === '$' && code[j + 1] === '{') { blank(from, j); j = run(j + 2, true) + 1; from = j; continue; }
+      j++;
+    }
+    blank(from, j);
+    return j;
+  };
+  const run = (i, untilBrace) => {
+    let depth = 0;
+    while (i < code.length) {
+      const c = code[i];
+      if (c === '/' && code[i + 1] === '/') { const e = code.indexOf('\n', i); const end = e < 0 ? code.length : e; blank(i, end); i = end; continue; }
+      if (c === '/' && code[i + 1] === '*') { const e = code.indexOf('*/', i + 2); const end = e < 0 ? code.length : e + 2; blank(i, end); i = end; continue; }
+      if (c === "'" || c === '"') { i = str(i); continue; }
+      if (c === '`') { i = tpl(i); continue; }
+      if (c === '{') depth++;
+      else if (c === '}') { if (untilBrace && depth === 0) return i; depth--; }
+      i++;
+    }
+    return i;
+  };
+  run(0, false);
+  return out.join('');
+}
+// 開く括弧の位置から、対応する閉じる括弧の位置を返す(コメントと文字列を空白にした文字で数える)。
+function closeOf(masked, open) {
+  let depth = 0;
+  for (let i = open; i < masked.length; i++) {
+    const c = masked[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if ((c === ')' || c === ']' || c === '}') && --depth === 0) return i;
+  }
+  return masked.length;
+}
+// オブジェクトの { と } の間で、深さ 0 の名前 name の値の範囲 [始まり, 終わり] を返す。値がないときは null。
+function propRange(masked, open, close, name) {
+  let depth = 0;
+  let atKey = true;
+  for (let i = open + 1; i < close; i++) {
+    const c = masked[i];
+    if (c === '(' || c === '[' || c === '{') { depth++; atKey = false; continue; }
+    if (c === ')' || c === ']' || c === '}') { depth--; continue; }
+    if (depth !== 0) continue;
+    if (c === ',') { atKey = true; continue; }
+    if (!atKey || /\s/.test(c)) continue;
+    atKey = false;
+    const m = /^(?:async\s+)?(?:(['"])\s*\1|[A-Za-z_$][\w$]*)/.exec(masked.slice(i, i + 200));
+    if (!m) continue;
+    const key = m[1] ? null : m[0].replace(/^async\s+/, '');
+    const after = i + m[0].length;
+    const rest = /^\s*([:(])/.exec(masked.slice(after, after + 50));
+    if (key !== name || !rest) continue;
+    if (rest[1] === '(') { let e = closeOf(masked, after + rest[0].length - 1); const b = masked.indexOf('{', e); return [i, b < 0 ? e : Math.min(closeOf(masked, b), close)]; }
+    let e = after + rest[0].length;
+    let d = 0;
+    for (; e < close; e++) {
+      const x = masked[e];
+      if (x === '(' || x === '[' || x === '{') d++;
+      else if (x === ')' || x === ']' || x === '}') d--;
+      else if (x === ',' && d === 0) break;
+    }
+    return [after + rest[0].length, e];
+  }
+  return null;
+}
+// 範囲の中の文字列の定数のうち、/ で始まる道筋(.json でないもの。クエリは除く)を返す。
+function routeStrings(code, masked, from, to) {
+  const out = [];
+  for (let i = from; i < to; i++) {
+    const q = masked[i];
+    if (q !== "'" && q !== '"' && q !== '`') continue;
+    const j = masked.indexOf(q, i + 1);
+    if (j < 0 || j > to) break;
+    let s = code.slice(i + 1, j);
+    i = j;
+    if (q === '`') { s = s.replace(/^\$\{[^}]*\}/, ''); if (s.includes('${')) continue; }
+    s = stripQuery(s);
+    if (s.startsWith('/') && !s.startsWith('//') && !/\.json$/i.test(s)) out.push(s);
+  }
+  return out;
+}
+// 対象のファイルの <読み込んだ名前>.<名前>...(...) の呼び出しを、読み込み先のファイルのオブジェクトの名前の値までたどり、その中の道筋の文字を返す。
+function clientApiPaths(targetAbs, chunks, edges, files, texts, root) {
+  const out = [];
+  const rel = (p) => posix(path.relative(root, p));
+  for (const ch of chunks) {
+    const masked = maskCode(ch.code);
+    const starts = lineStarts(ch.code);
+    const binds = new Map();
+    const imRe = /\bimport\s+([^;]*?)\s*\bfrom\s*(['"])/g;
+    let m;
+    while ((m = imRe.exec(masked))) {
+      const q = m.index + m[0].length - 1;
+      const spec = ch.code.slice(q + 1, masked.indexOf(m[2], q + 1));
+      const edge = edges.find((e) => e.from === rel(targetAbs) && e.spec === spec && e.status === 'resolved');
+      if (!edge) continue;
+      const clause = m[1].replace(/^type\s+/, '');
+      const named = /\{([^}]*)\}/.exec(clause);
+      if (named) for (const part of named[1].split(',')) {
+        const p = part.trim().replace(/^type\s+/, '');
+        const nm = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(p);
+        if (nm && !/^type\s/.test(part.trim())) binds.set(nm[2] || nm[1], { name: nm[1], to: edge.to });
+      }
+      const def = /^([A-Za-z_$][\w$]*)\s*(?:,|$)/.exec(clause.trim());
+      if (def) binds.set(def[1], { name: 'default', to: edge.to });
+    }
+    const callRe = /\b([A-Za-z_$][\w$]*)((?:\s*\.\s*[A-Za-z_$][\w$]*)+)\s*\(/g;
+    while ((m = callRe.exec(masked))) {
+      const b = binds.get(m[1]);
+      if (!b) continue;
+      const chain = m[2].split('.').map((s) => s.trim()).filter(Boolean);
+      for (const toRel of b.to) {
+        const modAbs = path.resolve(root, toRel);
+        const mt = texts.get(modAbs);
+        if (!files.has(modAbs) || typeof mt !== 'string') continue;
+        const mm = maskCode(mt);
+        const decl = b.name === 'default' ? /\bexport\s+default\s*\{/.exec(mm) : new RegExp(`\\b(?:const|let|var)\\s+${b.name.replace(/\$/g, '\\$')}\\s*(?::[^=]+)?=\\s*\\{`).exec(mm);
+        if (!decl) continue;
+        let range = [decl.index + decl[0].length - 1, closeOf(mm, decl.index + decl[0].length - 1)];
+        let walked = 0;
+        for (const key of chain) {
+          if (mm[range[0]] !== '{') break;
+          const r = propRange(mm, range[0], range[1], key);
+          if (!r) { walked = -1; break; }
+          let s = r[0];
+          while (s < r[1] && /\s/.test(mm[s])) s++;
+          range = [s, r[1]];
+          walked++;
+        }
+        if (walked <= 0) continue;
+        for (const p of [...new Set(routeStrings(mt, mm, range[0], range[1]))]) out.push({ file: rel(targetAbs), line: ch.startLine + lineOf(starts, m.index) - 1, call: [m[1], ...chain].join('.'), from: toRel, path: p });
+      }
+    }
+  }
+  return out;
+}
+
 // ---- 読み込み先の探し方 ----
 function resolveSpec(spec, fromAbs, projectAbs, root) {
   const p = stripQuery(spec);
@@ -301,6 +457,78 @@ function findProject(startDirAbs, root) {
     for (;;) { if (fs.existsSync(path.join(e, '.git'))) { repoRoot = e; break; } const up = path.dirname(e); if (up === e) break; e = up; }
   }
   return { projectDir: projectDir || startDirAbs, repoRoot };
+}
+
+// ---- 画面に値を渡すサーバーのコードの探し方(DB の道) ----
+// サーバーのコードを探す範囲の下のファイルを返す。依存、履歴、テストのフォルダ、準備の一式のフォルダ、.e2e、Python の仮想環境(pyvenv.cfg を持つフォルダを含む)を除く。
+function walkServer(dirAbs, kitAbs, out) {
+  out = out || [];
+  let ents;
+  try { ents = fs.readdirSync(dirAbs, { withFileTypes: true }); } catch (e) { return out; }
+  ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const e of ents) {
+    const p = path.join(dirAbs, e.name);
+    if (e.isDirectory()) {
+      if (SERVER_SKIP_DIRS.has(e.name) || TEST_DIRS.has(e.name) || p === kitAbs || isFile(path.join(p, 'pyvenv.cfg'))) continue;
+      walkServer(p, kitAbs, out);
+    } else if (e.isFile()) out.push(p);
+  }
+  return out;
+}
+// API のパスから、サーバーのコードが道筋の文字として持つ形を返す。頭の /api を外した形と、頭からの区切りまでの形(APIRouter(prefix="/members") のようにプレフィックスだけを持つ形)も含め、/api だけの形は除く。
+function routeWords(p) {
+  const out = new Set();
+  const forms = [p];
+  if (/^\/api(\/|$)/.test(p)) forms.push(p.slice(4));
+  for (const f of forms) {
+    const segs = f.split('/').filter(Boolean);
+    for (let k = segs.length; k >= 1; k--) {
+      const w = '/' + segs.slice(0, k).join('/');
+      if (w !== '/api') out.add(w);
+    }
+  }
+  return [...out];
+}
+// 経路を決める書き方の中の道筋の文字を返す。.get( .post( .put( .patch( .delete( .route( .all( .use( .head( .options( の最初の引数(@router.get( のデコレーターと app.get( を含む)と、prefix= か prefix: の値。文書やデータの中の道筋の字を数えないため。
+function routeLiterals(text) {
+  const out = new Set();
+  const res = [/\.(?:get|post|put|patch|delete|route|all|use|head|options)\s*\(\s*(['"`])([^'"`\n]*)\1/g, /\bprefix\s*[=:]\s*(['"`])([^'"`\n]*)\1/g];
+  for (const re of res) {
+    let m;
+    while ((m = re.exec(text))) if (m[2].startsWith('/') && !m[2].includes('${')) out.add(m[2].replace(/\/+$/, '') || '/');
+  }
+  return out;
+}
+// Python のモデルのクラスの名前 → 表の名前を集める。__tablename__ を持つクラスはその値、table=True のクラスはクラスの名前の小文字。サーバー側のスクリプトが使う表の名前を、モデルのクラスの名前から求めるため。
+function modelTables(text, map) {
+  const re = /^class\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*:/gm;
+  const heads = [];
+  let m;
+  while ((m = re.exec(text))) heads.push({ name: m[1], args: m[2], at: m.index });
+  heads.forEach((h, i) => {
+    const body = text.slice(h.at, i + 1 < heads.length ? heads[i + 1].at : text.length);
+    const tn = /^\s+__tablename__\s*=\s*['"](\w+)['"]/m.exec(body);
+    if (tn) map.set(h.name, tn[1]);
+    else if (/\btable\s*=\s*True\b/.test(h.args)) map.set(h.name, h.name.toLowerCase());
+  });
+}
+// サーバー側のスクリプトの文字が使う表の名前を返す。SQL の FROM、JOIN、INTO、UPDATE、TABLE のあとの名前、.from(、.from_(、.table(、Table( の文字、__tablename__ の値と、文字が語として持つモデルのクラスの表の名前。
+function usedTables(text, models) {
+  const out = new Set();
+  const res = [/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+(?:["`]?\w+["`]?\.)?["`]?([A-Za-z_]\w*)/g, /\.(?:from_?|table)\(\s*['"`](\w+)['"`]/g, /\bTable\(\s*['"`](\w+)['"`]/g, /\b__tablename__\s*=\s*['"](\w+)['"]/g];
+  for (const re of res) {
+    let m;
+    while ((m = re.exec(text))) out.add(m[1].toLowerCase());
+  }
+  for (const [cls, table] of models) if (new RegExp(`\\b${cls}\\b`).test(text)) out.add(table.toLowerCase());
+  return out;
+}
+// SQL の文字が、表の名前のどれかを、CREATE TABLE か ALTER TABLE のあとの名前(スキーマと引用符を許す)として持つかを返す。
+function sqlUsesTable(text, tables) {
+  const re = /\b(?:CREATE|ALTER)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:ONLY\s+)?(?:"?\w+"?\.)?"?([A-Za-z_]\w*)"?/gi;
+  let m;
+  while ((m = re.exec(text))) if (tables.has(m[1].toLowerCase())) return true;
+  return false;
 }
 
 // ---- 準備の一式 ----
@@ -547,6 +775,9 @@ async function collect(args) {
       edges.push(rec);
     }
   }
+  // 画面が import した API の呼び出しの部品(api.members.list(...))の先の道筋の文字を集める。DB の道で、画面に値を渡すサーバーのコードを探すため。
+  const callApis = [];
+  for (const f of targetFilesAbs) callApis.push(...clientApiPaths(f, fileChunks.get(f) || [], edges, files, texts, root));
   // import の読み込み先のパッケージの名前から、importmap で URL に当てた名前を除く。
   const pkgList = [...packages].filter((n) => ![...importmapNames].some((k) => k === n || (k.endsWith('/') && n.startsWith(k)))).sort();
 
@@ -597,6 +828,7 @@ async function collect(args) {
     edges,
     packages: pkgList,
     apiCandidates: apis.sort((a, b) => (a.file + ':' + String(a.line).padStart(8, '0') < b.file + ':' + String(b.line).padStart(8, '0') ? -1 : 1)),
+    clientApiPaths: callApis.sort((a, b) => (a.file + ':' + String(a.line).padStart(8, '0') + a.path < b.file + ':' + String(b.line).padStart(8, '0') + b.path ? -1 : 1)),
     valueCandidates: candidates,
     templateQuestionFiles: q2files,
     residue: residue.sort(),
@@ -799,26 +1031,44 @@ function decide(args) {
   if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, '前の実行が書いた点検のテスト(`*.worst-case.*.e2e.ts`)と、`prep/` と `services/` に足した点検用の関数とサービス `worstCase` を消してから、もう一度実行する。');
 
   // 画面に値を渡すサーバーのコードと SQL。
-  const projAbs = path.resolve(root, scan.projectDir);
+  // 探す範囲は、リポジトリのいちばん上(ないときはプロジェクトのフォルダ)の下の全体とする。画面が frontend/ にあり、サーバーが backend/ にあるアプリも探せるようにするため。
+  const searchAbs = path.resolve(root, scan.repoRoot || scan.projectDir);
   const name = scan.componentName;
   const sameName = [];
   const serverCode = [];
   const targetAbsSet = new Set(scan.targetFiles.map((t) => path.resolve(root, t)));
+  const screenSet = new Set([...scan.targetFiles, ...scan.tracedFiles].map((t) => path.resolve(root, t)));
   const baseName = path.basename(req.targetPath);
-  const notWords = (fl) => { const parts = posix(path.relative(projAbs, fl)).split('/'); return parts.slice(0, -1).some((p) => TEST_DIRS.has(p) || p === 'node_modules' || p === '.e2e' || p === '.git'); };
-  for (const fl of walk(projAbs, SKIP_DIRS)) {
+  const routes = [...new Set([...scan.apiCandidates, ...(scan.clientApiPaths || [])].flatMap((a) => routeWords(a.path)))];
+  const routed = (t) => { const lits = routeLiterals(t); return routes.some((w) => lits.has(w)); };
+  const scriptTexts = new Map();
+  const models = new Map();
+  const sqlFiles = [];
+  for (const fl of walkServer(searchAbs, kitAbs)) {
     const ext = path.extname(fl).toLowerCase();
     // 対象のファイル自体がサーバーの言語のファイル(画面の HTML を返す server.mjs など)のときは、そのファイルを、画面と同じ名前のサーバー側のスクリプトに数える。
-    if (notWords(fl) || (targetAbsSet.has(fl) && !SERVER_EXT.has(ext)) || fl.startsWith(kitAbs + path.sep)) continue;
-    if (SERVER_EXT.has(ext) && path.basename(fl, ext) === name) sameName.push(rel(fl));
+    if (targetAbsSet.has(fl) && !SERVER_EXT.has(ext)) continue;
     let t = null;
     if (SERVER_EXT.has(ext) || ext === '.sql' || TEMPLATE_EXT.has(ext)) { try { t = fs.readFileSync(fl, 'utf8'); } catch (e) { t = null; } }
-    if (t !== null && (ext === '.sql' || t.includes(name) || t.includes(baseName))) serverCode.push(rel(fl));
+    if (t !== null && ext === '.py') modelTables(t, models);
+    if (SERVER_EXT.has(ext) && path.basename(fl, ext) === name) { sameName.push(rel(fl)); scriptTexts.set(rel(fl), t || ''); }
+    // 画面のファイルと、画面が読み込むファイル(API の呼び出しの部品)は、経路を決める書き方の道筋を持っても、サーバー側のスクリプトに数えない。
+    if (t !== null && SERVER_EXT.has(ext) && !screenSet.has(fl) && routed(t)) { sameName.push(rel(fl)); scriptTexts.set(rel(fl), t); }
+    // 名前に auth、seed、secret、credential、password を含むファイルは、サーバーのコードの候補に入れない。手順書が候補を全文読むので、パスワードを読む道を作らないため。
+    if (t === null || SECRET_PATH.test(posix(path.relative(searchAbs, fl)))) continue;
+    // .test. と .spec. のファイルは、サーバーのコードの候補に入れない(テストのフォルダの下は walkServer が除く)。画面に値を渡すコードでないため。
+    if (/\.(test|spec)\./.test(path.basename(fl))) continue;
+    if (ext === '.sql') sqlFiles.push({ fl, t });
+    else if (t.includes(name) || t.includes(baseName)) serverCode.push(rel(fl));
   }
-  if (sameName.length === 0) abort(`${req.targetPath} と同じ名前のサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`, '画面と同じ名前のサーバー側のスクリプトがあるかを確かめてから、もう一度実行する。');
+  // SQL のファイルは、部品の名前か、サーバー側のスクリプトが使う表の名前を持つものだけを候補にする。画面と関係のない表の SQL を読まないため。
+  const tables = new Set();
+  for (const t of scriptTexts.values()) for (const tb of usedTables(t, models)) tables.add(tb);
+  for (const s of sqlFiles) if (sqlUsesTable(s.t, tables)) serverCode.push(rel(s.fl));
+  if (sameName.length === 0) abort(`${req.targetPath} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`, '画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトがあるかを確かめてから、もう一度実行する。');
   if (!yes('q3')) abort('入れた行のうち、画面に出るのは 1 件だけなので、点検できない。', '行を並べて出す画面のパスを書いて、もう一度実行する。');
   out.serverCode = [...new Set(serverCode)].sort();
-  out.serverScripts = sameName.sort();
+  out.serverScripts = [...new Set(sameName)].sort();
   return finish();
 }
 
