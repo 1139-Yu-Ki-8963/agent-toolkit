@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 指摘の材料の JSON(references/テストケースの作り方.md の章「テストベースへの指摘の作り方」の形)の、
-// 指摘の 1 件ごとの problem(問題)、fix(直し方の案)、impact(影響)が、次の 3 つの条件を満たすかを確かめる。
+// 指摘の 1 件ごとの problem(問題)、fix(直し方の案)、impact(影響)が、次の 4 つの条件を満たすかを確かめる。
 //   a. 末尾(末尾の空白を除く)が「。」で終わる。
 //   b. 「<」と「>」で囲んだ空欄が残っていない。空欄は、「<」の直後が空白、数字、「/」でなく、中身が半角だけでなく、
 //      中身に「 か 」を持たず、改行を含まない <…> とする(不等号、数字で始まる値の引用、決める項目を示す書き方、
 //      <script> と </script> のような HTML のタグは空欄としない。<SKILL.md があるフォルダ>、<TC-番号> は空欄とする)。
 //   c. 「。」で区切り、空白を除いた隣り合う 2 文が同じでない(空の文は比べない)。
+//   d. impact が、「」で囲んだ引用のほかに、部品を画面の上の位置で指す語句(「1 つ目の入力欄」)を持たない。
 // 使い方: node check-findings.js <指摘の材料の JSON のパス>
 // 終了コード: 0 は問題なし(標準出力に「問題なし:」で始まる 1 行)。1 は違反あり(標準出力に 1 行 1 件)。
 //             2 は呼び出しの誤りか、JSON を読めないか、形が違う(標準エラーに「失敗:」で始まる理由)。
@@ -36,6 +37,9 @@ const head = s => Array.from(s.trim()).slice(0, 40).join('');
 // 中身が半角だけのもの(<script> のような HTML のタグ)は、空欄としない。
 const PLACEHOLDER = /<(?![\s0-9/])[^<>\n]*>/g;
 const ASCII_TAG = /^<[A-Za-z][\x20-\x7e]*>$/;
+// 部品を画面の上の位置で指す語句(check-stage-boundary.js の POS と同じ形)と、「」で囲んだ引用
+const POS = /(?:[0-9０-９]+|[一二三四五六七八九十]+)\s*(?:つ目|番目)の[^\s。、()]{0,20}?(?:欄|ボタン|項目|リンク|選択肢|チェックボックス)/g;
+const QUOTE = /「[^「」]*」/g;
 const problems = [];
 
 for (const f of input.findings) {
@@ -57,6 +61,8 @@ for (const f of input.findings) {
     for (let j = 1; j < sentences.length; j++) {
       if (sentences[j] === sentences[j - 1]) add('隣り合う 2 文が同じ', sentences[j]);
     }
+    // d. 影響が、部品を画面の上の位置で指さない(「」の中のテストベースの引用は見ない)
+    if (k === 'impact') for (const x of new Set(text.replace(QUOTE, '').match(POS) || [])) add('部品を画面の上の位置「' + x + '」で指す', pieces.find(p => p.replace(QUOTE, '').includes(x)) || text);
   }
 }
 
@@ -64,4 +70,4 @@ if (problems.length) {
   for (const p of problems) process.stdout.write('違反: ' + p + '\n');
   process.exit(1);
 }
-process.stdout.write('問題なし: 指摘 ' + input.findings.length + ' 件の問題、直し方の案、影響が、3 つの条件を満たす\n');
+process.stdout.write('問題なし: 指摘 ' + input.findings.length + ' 件の問題、直し方の案、影響が、4 つの条件を満たす\n');

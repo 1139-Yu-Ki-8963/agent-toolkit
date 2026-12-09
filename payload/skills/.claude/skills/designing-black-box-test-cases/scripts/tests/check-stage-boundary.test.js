@@ -249,4 +249,15 @@ test('結合の md で、矛盾の項目の部品を、指摘-番号と画面の
   assert.strictEqual(run(write('テストケース-結合-16.md', ok)).status, 0, '部品と値を呼び名と仮-番号で指す準備と手順は、違反にしない');
 });
 
+test('結合の md で、部品を画面の上の位置で指す期待結果を違反とし、外した項目の文の中の語句は違反にしない', () => {
+  const t = setCell(sample('結合'), 'TC-004', 9, '1. 1 つ目の入力欄が赤くなる。 外した項目: 2 つ目の入力欄の項目(設計書の矛盾。指摘-4)');
+  const r = run(write('テストケース-結合-17.md', t));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 結合 の TC-004: 列「期待結果」が、部品を画面の上の位置「1 つ目の入力欄」で指す'), r.stdout);
+  assert.ok(!r.stdout.includes('2 つ目の入力欄'), '外した項目の文の中の語句は、違反にしない');
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, r.stdout);
+  const ok = setCell(sample('結合'), 'TC-004', 9, '1. 利用者を表す欄(仮-1)が赤くなる。 外した項目: 2 つ目の入力欄の項目(設計書の矛盾。指摘-4)');
+  assert.strictEqual(run(write('テストケース-結合-18.md', ok)).status, 0, '部品を呼び名と仮-番号で指す期待結果は、違反にしない');
+});
+
 console.log(n + ' 件が成功');

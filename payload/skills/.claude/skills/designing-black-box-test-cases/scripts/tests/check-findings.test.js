@@ -24,10 +24,10 @@ const finding = over => Object.assign({
 }, over);
 const write = (...findings) => writeRaw(JSON.stringify({ stage: '単体', base: ['docs/会員登録の仕様.md'], findings }));
 
-test('3 つの欄が 3 つの条件を満たす材料は、問題なしで、終了コード 0 を返す', () => {
+test('3 つの欄が 4 つの条件を満たす材料は、問題なしで、終了コード 0 を返す', () => {
   const r = run(write(finding(), finding({ key: '新-2' })));
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-  assert.strictEqual(r.stdout, '問題なし: 指摘 2 件の問題、直し方の案、影響が、3 つの条件を満たす\n');
+  assert.strictEqual(r.stdout, '問題なし: 指摘 2 件の問題、直し方の案、影響が、4 つの条件を満たす\n');
 });
 
 test('指摘が 0 件の材料は、問題なしとする', () => {
@@ -83,6 +83,19 @@ test('「。」で区切った隣り合う 2 文が、空白を除いて同じ�
 
 test('離れた 2 文が同じでも、隣り合わなければ違反としない', () => {
   assert.strictEqual(run(write(finding({ fix: '節 1 に書き足す。節 2 も直す。節 1 に書き足す。' }))).status, 0);
+});
+
+test('影響が部品を画面の上の位置で指す語句を持つと違反とし、「」の中の引用と、問題と直し方の案の語句は違反にしない', () => {
+  const r = run(write(finding({ impact: '食い違いのため、1 つ目の入力欄に入れる値を、テストケースで確かめていない(TC-004)。' })));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 新-1 の 影響: 部品を画面の上の位置「1 つ目の入力欄」で指す: 「食い違いのため、1 つ目の入力欄に入れる値を、'), r.stdout);
+  assert.strictEqual(r.stdout.trim().split('\n').length, 1, r.stdout);
+  const ok = run(write(finding({
+    problem: '節 1 は「1 つ目の入力欄」を会員の番号とし、節 2 は会員の名前とする。',
+    fix: '節 2 の 2 番目のボタンの名前を、節 1 に合わせる。',
+    impact: '食い違いのため、「1 つ目の入力欄」と書かれた欄に入れる値を、テストケースで確かめていない(仮-2、TC-004)。',
+  })));
+  assert.strictEqual(ok.status, 0, ok.stdout + ok.stderr);
 });
 
 test('引数なし、壊れた JSON、読めないパス、形の違う JSON は、終了コード 2 を返す', () => {
