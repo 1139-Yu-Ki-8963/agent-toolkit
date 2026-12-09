@@ -157,7 +157,7 @@ t('--summary: adjust.json、items.json の others、adapter-notes.json から ad
   const draft = get(d, 'draft.json');
   assert.deepStrictEqual(draft.counts, { fixes: 0 });
   assert.deepStrictEqual(draft.adjusted, [
-    '絞り込みのやり直し: 2 回まで、1 回 5 秒待つ(開き直さない)',
+    '絞り込みのやり直し: 3 回まで、1 回 5 秒待つ(開き直さない)',
     '主キーの値の作り方: clients.code は目印と番号の文字',
     '主キーの値の作り方: groups.id は今ある最大の番号の次からの番号',
     '値なしの列に入れた値: clients.memo',

@@ -815,6 +815,32 @@ console.log(JSON.stringify(out));
     const Q = run6('reopen', { 'adjust.json': { narrow: { tries: 1, waitMs: 300, reopen: false } } }, null, goodKit());
     assert.deepStrictEqual(Q.show, [true, 1, 2]);
   });
+  // 調べる道具(項目にない見出し): アイコンだけの列を持つ見本の画面を、ツールのフォルダの Chromium で開き、列ごとの holdsRowValue を確かめる。
+  const probe7 = String.raw`
+import { createRequire } from 'node:module';
+const lib = await import(process.argv[2]);
+const pw = createRequire(import.meta.url)(process.argv[3]);
+const browser = await pw.chromium.launch({ headless: true });
+const out = {};
+try {
+  const page = await browser.newPage();
+  await page.setContent('<table id="list"><thead><tr><th>名前</th><th>メモ</th><th>操作</th></tr></thead><tbody id="rows"><tr><td>山田</td><td>見本の説明</td><td><button aria-label="消す">🗑</button></td></tr></tbody></table>');
+  const app = { open: async () => {} };
+  const fake = { evaluate: (fn, arg) => (arg === undefined ? page.evaluate(fn) : page.evaluate(fn, arg)) };
+  out.columns = await lib.probeHeadings(app, fake, 'WCabc', [{ name: '山田' }], { name: '山田', memo: '見本の説明', id: 1 }, '#list');
+} finally { await browser.close(); }
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe7.mjs'), probe7);
+  t('調べる道具(項目にない見出し): アイコンだけの列を持つ見本の画面で、その列だけ holdsRowValue が false になる', () => {
+    const dir = path.join(tmp, 'lib7'); const lib = path.join(dir, 'worst-case-lib.ts');
+    writeLib(lib, JSON.stringify(M.buildKit(noFilter(), keyDb()), null, 2));
+    w(path.join(dir, 'values.json'), '{"sets":{}}');
+    const pw = path.join(__dirname, '..', '..', '.tools', 'node_modules', 'playwright');
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe7.mjs'), lib, pw], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    let P = null; try { P = JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
+    assert.deepStrictEqual(P.columns, [{ heading: '名前', holdsRowValue: true }, { heading: 'メモ', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }]);
+  });
   t('測るテストの雛形は、前の failure.json を消し、3 つの種類の失敗だけを failure.json に書く。調べるテストの雛形は、WORST_CASE_PROBE が 1 のときだけ動き、入れた行を必ず消す', () => {
     const m = M.templates()['測るテストの雛形'];
     for (const x of ["rmSync(join(OUT, 'failure.json'), { force: true })", 'const f = failureOf(e);', "writeFileSync(join(OUT, 'failure.json')", 'allRejectedError(state']) assert.ok(m.includes(x), x);

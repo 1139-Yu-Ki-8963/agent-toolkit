@@ -284,7 +284,7 @@ function summaryLines(adjust, items, notes, kit) {
   const out = [];
   if (plain(adjust)) {
     const n = adjust.narrow;
-    if (plain(n)) out.push('絞り込みのやり直し: ' + (n.tries - 1) + ' 回まで、1 回 ' + secondsOf(n.waitMs) + ' 秒待つ(' + (n.reopen ? '開き直す' : '開き直さない') + ')');
+    if (plain(n)) out.push('絞り込みのやり直し: ' + n.tries + ' 回まで、1 回 ' + secondsOf(n.waitMs) + ' 秒待つ(' + (n.reopen ? '開き直す' : '開き直さない') + ')');
     if (plain(adjust.keys)) for (const side of ['child', 'parent']) {
       const way = adjust.keys[side];
       if (!KEY_WAYS[way]) continue;
