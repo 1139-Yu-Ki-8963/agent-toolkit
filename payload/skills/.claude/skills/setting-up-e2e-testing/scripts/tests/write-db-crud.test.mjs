@@ -94,6 +94,13 @@ try {
   check('読み取り: 数える', q.countWhere(db, 'notes', { title: { prefix: M } }) === 5 && q.countWhere(db, 'notes') === before + 5);
   const cols = q.listColumns(db);
   check('読み取り: 表と列の一覧を、型と値なしの可否と主キーかとともに返す', same(Object.keys(cols), ['notes']) && same(cols.notes.map((c) => c.name), ['id', 'title', 'body', 'flag']) && cols.notes[1].nullable === false && cols.notes[2].nullable === true && cols.notes[1].type === 'TEXT' && same(cols.notes.map((c) => c.primaryKey), [true, false, false, false]), JSON.stringify(cols));
+  const raw2 = new DatabaseSync(dbFile);
+  raw2.prepare("CREATE TABLE codes (code TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, label VARCHAR(20))").run();
+  raw2.prepare("INSERT INTO codes (code, n) VALUES ('a', 3), ('b', 11)").run();
+  raw2.close();
+  const cols2 = q.listColumns(db);
+  check('読み取り: sqlite の既定の値は、整数の主キーと DEFAULT の列で真、文字の主キーとほかの列で偽。長さの上限は null', same(cols2.notes.map((c) => c.hasDefault), [true, false, false, false]) && same(cols2.codes.map((c) => [c.name, c.hasDefault, c.maxLength]), [['code', false, null], ['n', true, null], ['label', false, null]]), JSON.stringify(cols2));
+  check('読み取り: maxOf は列の最大の値を数で返し、行がない表と数でない値は null', q.maxOf(db, 'codes', 'n') === 11 && q.maxOf(db, 'codes', 'code') === null && (() => { q.deleteRows(db, 'codes', [{ code: 'a' }, { code: 'b' }]); return q.maxOf(db, 'codes', 'n') === null; })());
   check('読み取り: sqlite の整数の主キーは、値なしを許す列として返り、主キーかで見分けられる', cols.notes[0].nullable === true && cols.notes[0].primaryKey === true, JSON.stringify(cols.notes[0]));
   // 更新
   const up = q.updateRows(db, 'notes', [
@@ -121,7 +128,7 @@ try {
     'fs.appendFileSync(process.env.FAKE_PSQL_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
     "if (sql.includes('FAIL_ROW')) { process.stderr.write('ERROR:  duplicate key value violates unique constraint \"notes_title_key\"\\n'); process.exit(3); }",
     "if (sql.includes('count(*) AS n')) process.stdout.write('[{\"n\":3}]\\n');",
-    "else if (sql.includes('information_schema.columns')) process.stdout.write('[{\"tbl\":\"notes\",\"name\":\"id\",\"type\":\"integer\",\"nullable\":false,\"pk\":true}, \\n {\"tbl\":\"notes\",\"name\":\"body\",\"type\":\"text\",\"nullable\":true,\"pk\":false}]\\n');",
+    "else if (sql.includes('information_schema.columns')) process.stdout.write('[{\"tbl\":\"notes\",\"name\":\"id\",\"type\":\"integer\",\"nullable\":false,\"pk\":true,\"dflt\":true,\"len\":null}, \\n {\"tbl\":\"notes\",\"name\":\"body\",\"type\":\"text\",\"nullable\":true,\"pk\":false,\"dflt\":false,\"len\":40}]\\n');",
     "else if (sql.includes('INSERT INTO')) process.stdout.write('[{\"id\":1,\"title\":\"E2E-土台-T2-a\"}]\\n');",
     "else if (sql.includes('RETURNING 1 AS one')) process.stdout.write('[{\"one\":1}, \\n {\"one\":1}]\\n');",
     "else process.stdout.write('[]\\n');",
@@ -145,7 +152,7 @@ try {
   check('postgres: 数えるは JSON の件数を数で返す', p.countWhere(pg, 'notes', { title: { prefix: 'E2E-土台-T2-' } }) === 3 && /WHERE strpos\("title"::text, \$e2e_[0-9a-f]{16}\$E2E-土台-T2-\$e2e_[0-9a-f]{16}\$\) = 1/.test(calls()[0].sql), calls()[0]?.sql);
   check('postgres: 読み取りは行の配列を返し、値なしは IS NULL にする', same(p.selectRows(pg, 'notes', { body: null }), []) && calls()[1].sql.includes('SELECT * FROM "notes" WHERE "body" IS NULL'));
   const pc = p.listColumns(pg);
-  check('postgres: 表と列の一覧を、改行をまたぐ JSON から、主キーの制約で主キーかを決めて作る', same(pc, { notes: [{ name: 'id', type: 'integer', nullable: false, primaryKey: true }, { name: 'body', type: 'text', nullable: true, primaryKey: false }] }) && calls().some((c) => c.sql.includes("constraint_type = 'PRIMARY KEY'")), JSON.stringify(pc));
+  check('postgres: 表と列の一覧を、改行をまたぐ JSON から、主キーの制約で主キーかを決めて作る', same(pc, { notes: [{ name: 'id', type: 'integer', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'text', nullable: true, primaryKey: false, hasDefault: false, maxLength: 40 }] }) && calls().some((c) => c.sql.includes("constraint_type = 'PRIMARY KEY'")), JSON.stringify(pc));
   const pu = p.updateRows(pg, 'notes', [{ where: { title: { prefix: 'E2E-' } }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   check('postgres: 更新は変えた行の数を返し、空の where を psql に送らない', same(pu.changed, [2, 0]) && pu.failed.length === 1 && /空の where/.test(pu.failed[0].reason) && calls().length === 4, JSON.stringify(pu));
   const pd = p.deleteRows(pg, 'notes', [{ title: { prefix: 'E2E-' } }, {}]);
@@ -175,7 +182,7 @@ try {
     "process.stderr.write('mysql: [Warning] Using a password on the command line interface can be insecure.\\n');",
     "if (sql.includes(\"CONVERT(X'4641494c5f524f57' USING utf8mb4)\")) { process.stderr.write('--------------\\nINSERT INTO\\n--------------\\n\\nERROR 1062 (23000) at line 1: Duplicate entry\\n'); process.exit(1); }",
     `if (sql.includes('COLUMN_KEY = \\'PRI\\' ORDER BY')) process.stdout.write(${JSON.stringify(xml([{ name: 'id', auto: '1' }]))});`,
-    `else if (sql.includes('information_schema.COLUMNS c')) process.stdout.write(${JSON.stringify(xml([{ tbl: 'notes', name: 'id', type: 'int', nullable: '0', pk: '1' }, { tbl: 'notes', name: 'body', type: 'text', nullable: '1', pk: '0' }]))});`,
+    `else if (sql.includes('information_schema.COLUMNS c')) process.stdout.write(${JSON.stringify(xml([{ tbl: 'notes', name: 'id', type: 'int', nullable: '0', pk: '1', dflt: '1', len: null }, { tbl: 'notes', name: 'body', type: 'text', nullable: '1', pk: '0', dflt: '0', len: '65535' }]))});`,
     `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '2' }]))});`,
     `else if (sql.includes('count(*) AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '3' }]))});`,
     `else if (sql.includes('INSERT INTO')) process.stdout.write(${JSON.stringify(xml([{ id: '7', body: '&lt;a&gt;&amp;&quot;\'\n😀', none: null }]))});`,
@@ -197,7 +204,7 @@ try {
   check('mysql: 受け付けなかった行は、ERROR の行だけを理由に持ち、ほかの行を続ける', mi.failed.length === 1 && mi.failed[0].index === 1 && mi.failed[0].reason === 'ERROR 1062 (23000) at line 1: Duplicate entry', JSON.stringify(mi.failed));
   fs.rmSync(mlog);
   check('mysql: 数えるは、頭の一致を、utf8mb4 のバイトの INSTR で比べる', my.countWhere(mdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && mcalls()[0].sql.includes('WHERE INSTR(CAST(CONVERT(`body` USING utf8mb4) AS BINARY), CAST(CONVERT(X\'' + hex('E2E-') + '\' USING utf8mb4) AS BINARY)) = 1'), mcalls()[0]?.sql);
-  check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true }, { name: 'body', type: 'text', nullable: true, primaryKey: false }] }));
+  check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'text', nullable: true, primaryKey: false, hasDefault: false, maxLength: 65535 }] }));
   const mu = my.updateRows(mdb, 'notes', [{ where: { body: null }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   const mUp = mcalls()[2]?.sql ?? '';
   check('mysql: 更新は、先に条件に合う行を数えた数を返し、空の where を送らない', same(mu.changed, [2, 0]) && mu.failed.length === 1 && mUp.startsWith('SELECT count(*) INTO @e2e_n FROM `notes` WHERE `body` IS NULL;\nUPDATE `notes` SET `body` = ') && mcalls().length === 3, mUp);
@@ -225,7 +232,7 @@ try {
     "const sql = fs.readFileSync(0, 'utf8');",
     'fs.appendFileSync(process.env.FAKE_SQLCMD_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
     "if (sql.includes(\"N'FAIL_ROW'\")) { process.stderr.write(\"Msg 2627, Level 14, State 1, Server s, Line 4\\nViolation of UNIQUE KEY constraint.\\n\"); process.exit(1); }",
-    `if (sql.includes('INFORMATION_SCHEMA.COLUMNS c')) process.stdout.write(${JSON.stringify(out('[{"tbl":"notes","name":"id","type":"int","nullable":false,"pk":true},{"tbl":"notes","name":"body","type":"nvarchar","nullable":true,"pk":false}]'))});`,
+    `if (sql.includes('INFORMATION_SCHEMA.COLUMNS c')) process.stdout.write(${JSON.stringify(out('[{"tbl":"notes","name":"id","type":"int","nullable":false,"pk":true,"dflt":true,"len":null},{"tbl":"notes","name":"body","type":"nvarchar","nullable":true,"pk":false,"dflt":false,"len":200}]'))});`,
     `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(out('[{"n":2}]'))});`,
     `else if (sql.includes('count(*) AS n')) process.stdout.write(${JSON.stringify(out('[{"n":3}]'))});`,
     `else if (sql.includes('INTO #e2e_x')) process.stdout.write(${JSON.stringify(out('[{"id":1,"body":"a\\nb","none":null}]'))});`,
@@ -251,7 +258,7 @@ try {
   fs.rmSync(slog);
   check('sqlserver: 数えるは、頭の一致を、Latin1_General_BIN2 の CHARINDEX で比べる', ss.countWhere(sdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && scalls()[0].sql.includes("WHERE CHARINDEX(N'E2E-', CAST([body] AS nvarchar(max)) COLLATE Latin1_General_BIN2) = 1 FOR JSON PATH, INCLUDE_NULL_VALUES) AS j"), scalls()[0]?.sql);
   check('sqlserver: 読み取りは、NULL の値を 0 行にする', same(ss.selectRows(sdb, 'notes', { body: null }), []) && scalls()[1].sql.includes('SELECT * FROM [notes] WHERE [body] IS NULL FOR JSON'));
-  check('sqlserver: 表と列の一覧を、主キーとともに返す', same(ss.listColumns(sdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true }, { name: 'body', type: 'nvarchar', nullable: true, primaryKey: false }] }));
+  check('sqlserver: 表と列の一覧を、主キーとともに返す', same(ss.listColumns(sdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'nvarchar', nullable: true, primaryKey: false, hasDefault: false, maxLength: 200 }] }));
   const su = ss.updateRows(sdb, 'notes', [{ where: { body: 'a' }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   check('sqlserver: 更新は @@ROWCOUNT を変えた行の数にし、空の where を送らない', same(su.changed, [2, 0]) && su.failed.length === 1 && scalls()[3].sql.includes("UPDATE [notes] SET [body] = N'x' WHERE [body] = N'a';\nSET @e2e_n = @@ROWCOUNT;") && scalls().length === 4, scalls()[3]?.sql);
   check('sqlserver: 削除は @@ROWCOUNT を消した行の数にする', same(ss.deleteRows(sdb, 'notes', [{ body: 'a' }]).deleted, [2]) && scalls()[4].sql.includes("DELETE FROM [notes] WHERE [body] = N'a';"));

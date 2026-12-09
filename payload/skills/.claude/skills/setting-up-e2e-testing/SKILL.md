@@ -463,7 +463,7 @@ e2e/.e2e/try-files/、e2e/.e2e/sessions/、e2e/.e2e/突き合わせ-結合.前.m
 | scripts/write-test-case-place.mjs | 元のテストケースの md を書き換えずに、表の列の並びと ID と節「仮に決めた点」の形を確かめ、元の文の形に合わない行を提案として出し、違反がないときだけ、元の md の絶対パスを場所のファイルに書く。14 列の古い形の元は、場所のファイルを書かずに止める | 4-2 | write-test-case-place.mjs |
 | scripts/build-preparation-info.mjs | `準備情報.json` を定数 SCHEMA(準備情報の形)で確かめ、合わない欄ごとに 1 行を出して終了コード 1 で止まり、合うときだけ、`e2e/node_modules` の eta と minisearch で、HTML の「E2E テスト準備情報」(`準備情報.html` 1 ファイル)を作る。文字の欄に「step <数>-<数>」があるときも、形の違反として止める | 5-3、7-5、8-4 | build-preparation-info.mjs |
 | scripts/write-env-local.mjs | .env.local にない変数の行を乱数の値で足し、テストケースか、アプリの標準の文書かテスト用の利用者の表が字のまま書いたパスワードの変数は、その字の行にする | 7-4 | write-env-local.mjs |
-| scripts/write-db-crud.mjs | `prep/data.ts` の印の間に、準備情報の `データ.db.kind`(sqlite、postgres、mysql、sqlserver のどれか)に合う汎用の DB の操作の関数(insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)を書く。ファイルがなければ作り、印がなければ末尾に足し、印があれば間だけを書き換える | 7-3 | write-db-crud.mjs |
+| scripts/write-db-crud.mjs | `prep/data.ts` の印の間に、準備情報の `データ.db.kind`(sqlite、postgres、mysql、sqlserver のどれか)に合う汎用の DB の操作の関数(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)を書く。ファイルがなければ作り、印がなければ末尾に足し、印があれば間だけを書き換える | 7-3 | write-db-crud.mjs |
 | scripts/check-e2e-setup.mjs | 準備の検査で実行する確かめ(pins、telemetry、table、report、prep、crud、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info)。passwords は、step 7-4 のあと、setup を実行する前にも実行する。accounts と urls は、`<元の md>` の位置に `-` を受けると、テストケースの md を読まない形で確かめる | 9-1 | check-e2e-setup.mjs |
 
 ## 使用するリファレンス
