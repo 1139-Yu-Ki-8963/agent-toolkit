@@ -56,9 +56,10 @@ try {
   check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text0 + text2));
 
   // 書いた prep/data.ts は、準備の検査 urls の画面を開く呼び出しと import の確かめを通る。
-  fs.writeFileSync(path.join(s1.dir, '手引き.md'), '## ログインの仕方\n\n- ログインの画面の URL: /login\n- ログインのあとの最初の画面の URL: /home\n');
+  const ev = [{ source: { file: 'README.md', line: 1 } }];
+  fs.writeFileSync(path.join(s1.dir, '準備情報.json'), JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login', evidence: ev }, homeUrl: { value: '/home', evidence: ev } } } } }));
   fs.writeFileSync(f1, text2);
-  const ur = spawnSync(process.execPath, [checker, s1.dir, 'urls', '-', '手引き.md'], { encoding: 'utf8' });
+  const ur = spawnSync(process.execPath, [checker, s1.dir, 'urls', '-', '準備情報.json'], { encoding: 'utf8' });
   check('書いた prep/data.ts は準備の検査 urls を通る', ur.status === 0, ur.stdout);
 
   // sqlite: 例 2(図書の貸し出しと返却)の表 notes に、目印のない行を先に入れておく。
