@@ -871,7 +871,7 @@ const COMMANDS = {
     }
   },
   // passwords <準備情報.json>: .env.local の E2E_USER_*_PASSWORD の値(空でないもの)が、準備情報の アカウント.accounts の e2eName と role、tests/ の下の *.e2e.ts のテストの題名
-  // (test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、部分の字として含まれるときに、当たった場所と名前を出して不合格にする。パスワードの値は出さない。
+  // (test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、部分の字として含まれるときに、当たった場所と名前と、パスワードの字を *** に伏せた文字を出して不合格にする。パスワードの値は出さない。
   // .env.local がないときは、呼び出しの誤り(終了コード 2)。
   passwords() {
     const [infoFile] = args;
@@ -900,7 +900,8 @@ const COMMANDS = {
     for (const [name, val] of pws) {
       for (const [where, text] of places) {
         if (!text.includes(val)) continue;
-        const msg = `パスワードの変数 ${name} の値が、${where}「${text.length > 60 ? `${text.slice(0, 60)}…` : text}」に含まれる(e2e の名前かロール名を変える)`;
+        const shown = text.split(val).join('***');
+        const msg = `パスワードの変数 ${name} の値が、${where}「${shown.length > 60 ? `${shown.slice(0, 60)}…` : shown}」(パスワードの字を *** に伏せた)に含まれる(e2e の名前かロール名を変える)`;
         if (!seen.has(msg)) { seen.add(msg); fail(msg); }
       }
     }
