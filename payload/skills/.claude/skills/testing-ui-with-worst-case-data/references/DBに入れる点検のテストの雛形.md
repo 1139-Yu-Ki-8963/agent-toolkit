@@ -114,19 +114,32 @@ import '../../tests/auth.setup.e2e.ts';
 
 ## 共通の部品の雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/worst-case-lib.ts` に書く。3 つのテストが読み込む。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/worst-case-lib.ts` に書く。4 つのテストが読み込む。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
 
 絞り込みの欄がない画面(`KIT.filter` が `null`)では、`narrow` は何も操作せずに `false` を返し、画面を絞り込まずに測る。
+
+共通の部品は、列の一覧(`listColumns`)を、DB のサービスごとに 1 回だけ読んで使い回す。一時フォルダに合わせ方 `adjust.json`(スクリプト `scripts/adjust.js` が決める)があるときは、それを読んで動き、ないときは、今までの既定で動く。合わせ方は、共通の部品と雛形のテストを書き換えない。
+
+| 合わせ方の項目 | 効く所 | ないときの既定 |
+|---|---|---|
+| `narrow`(`tries`、`waitMs`、`reopen`) | `show` の、絞り込みのやり直しの回数と、1 回の待ち(ミリ秒)と、出ないときに開き直すか | 3 回、5000 ミリ秒、開き直さない |
+| `keys`(`child`、`parent`) | `insertState` の、主キーの値の作り方。`mark` は、目印-行の番号(4 桁)の文字とし、長さの上限が足りないときは、頭 `W` と目印の頭と番号を長さに詰め、入れる前に同じ値の行があれば番号を進める。`max` は、今の最大の値(準備の一式の `maxOf`、ないときは `selectRows` で読んだ行の最大)の続きの数 | 主キーを入れない(DB が振る) |
+| `fill`(`[{ side, column, value }]`) | `build` の、値なしの列に入れる値 | 入れない |
+
+共通の部品は、アダプタ `adapter.ts` の 4 つの差し込み口を、画面を開いた直後(`afterOpen`)、絞り込む所(`narrow`)、行が出るのを待つ所(`waitShown`)、DB に入れる前の 1 行ごと(`patchRow`)で呼ぶ。`patchRow` が、項目の列(`items.json` の `name`)、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列の値を変えたときは、止まる。共通の部品は、測るテストの失敗の種類を決める関数(`failureOf`、`allRejectedError`)と、調べるテストの 3 つの道具(`probeShown`、`probeRejected`、`probeHeadings`)も持つ。
 
 行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、準備情報.json の `画面の部品.components` の name「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。`waitRows` は、行が出たら `true`、待ちの上限までに出なければ `false` を返し、待ちの上限を引数で受ける。絞り込みの欄がある画面で行を見る状態は、`show` が、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直し、やり直しは 3 回までとする(開き直した画面の初期化が、絞り込みのあとに一覧を初めの表示に戻すことがある)。絞り込みの欄がない画面と、0 行の状態は、15 秒まで待つ。15 秒か、やり直しの 3 回で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
 
 ```ts
 // 点検用の行をテスト用の DB に入れて消す部品と、画面を目印の行に絞り込んで待つ部品。スキル testing-ui-with-worst-case-data が書いた。
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as ADAPTER from './adapter.ts';
 
-export const KIT = ⟦KIT⟧;
+// 値の組を、中まで書き換えられないようにする。アダプタが、絞り込みの欄や列の決まりを変えられないようにするため。
+const deepFreeze = <T,>(o: T): T => { if (o && typeof o === 'object') { for (const v of Object.values(o)) deepFreeze(v); Object.freeze(o); } return o; };
+export const KIT = deepFreeze(⟦KIT⟧);
 // KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と値。ないときは null)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
@@ -139,6 +152,16 @@ type Row = Record<string, any>;
 export type Normal = { child: Row; parent: Row | null; built?: boolean };
 export const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
 export const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+// 合わせ方(adjust.json。スクリプト adjust.js が決める)。narrow は絞り込みのやり直しの回数 tries と待ち waitMs と開き直すか reopen、keys は主キーの値の作り方(child と parent の、mark か max)、fill は値なしの列に入れる値。ファイルがないときは空で、今までの既定で動く。
+export const ADJUST: { narrow?: { tries: number; waitMs: number; reopen: boolean }; keys?: { child?: string; parent?: string }; fill?: { side: string; column: string; value: unknown }[] } = deepFreeze(OUT && existsSync(join(OUT, 'adjust.json')) ? read('adjust.json') : {});
+
+// 列の一覧は、DB のサービスごとに 1 回だけ読んで使い回す。表が多い DB では、読むたびに時間がかかり、テストが時間切れになるため。
+const columnsCache = new WeakMap<object, Promise<Record<string, any[]>>>();
+export function allColumns(svc: any): Promise<Record<string, any[]>> {
+  if (!columnsCache.has(svc)) columnsCache.set(svc, Promise.resolve(svc.listColumns()));
+  return columnsCache.get(svc)!;
+}
 
 // DB のサービスを返す。4 つの操作のどれかがないときは、準備の一式に操作を用意させるために止まる。
 export function dbOf(services: any): any {
@@ -155,7 +178,7 @@ export const newMark = () => 'WC' + createHash('sha256').update(readFileSync(joi
 // 目印の列の候補。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列を、表の定義の順に並べる。1 つもないときは、一意の列のうち文字の型の列を、表の定義の順に並べる。どちらもないときは止まる。
 const TEXT_TYPE = /char|text|clob|string/i;
 async function markCandidates(svc: any): Promise<string[]> {
-  const cols: { name: string; type: string; primaryKey?: boolean }[] = (await svc.listColumns())[KIT.child.table] ?? [];
+  const cols: { name: string; type: string; primaryKey?: boolean }[] = (await allColumns(svc))[KIT.child.table] ?? [];
   const unique = new Set<string>(KIT.child.unique.map((u: { column: string }) => u.column));
   const skip = new Set<string>([KIT.child.primaryKey, ...unique, ...(KIT.parent ? [KIT.parent.joinColumn] : [])]);
   const text = cols.filter((c) => TEXT_TYPE.test(c.type));
@@ -216,7 +239,7 @@ const BOOL_TYPE = /bool/i;
 // 画面に出る子の表の行がないときの、ふだんの 1 行。準備の一式の listColumns の列の一覧から作る。主キーと値なしを許す列は null、値なしを許さない列は型ごとの決まった値(数の型は 0、真偽は false、ほかは空の文字)、ログインした人に結ぶ列はその人の値にする。親の表があるときは、結ぶ親の行を決められないので止まる。
 async function builtRow(svc: any): Promise<Normal> {
   if (KIT.parent) throw new Error('画面に出る子の表 ' + KIT.child.table + ' の行がテスト用の DB になく、親の表 ' + KIT.parent.table + ' があるので、ふだんの 1 行が結ぶ親の行を決められない');
-  const cols: { name: string; type: string; nullable?: boolean; primaryKey?: boolean }[] = (await svc.listColumns())[KIT.child.table] ?? [];
+  const cols: { name: string; type: string; nullable?: boolean; primaryKey?: boolean }[] = (await allColumns(svc))[KIT.child.table] ?? [];
   if (cols.length === 0) throw new Error('画面に出る子の表 ' + KIT.child.table + ' の行がテスト用の DB になく、listColumns がこの表の列を返さないので、ふだんの 1 行を作れない');
   const child: Row = {};
   for (const c of cols) {
@@ -237,12 +260,13 @@ export function flatRow(normal: Normal): Row {
   return { ...out, ...normal.child };
 }
 
-// ふだんの 1 行の列ごとの、値なしを許すか(nullable)と主キーか(primaryKey)。row と同じく、親の表の列と子の表の列を並べ、同じ名前の列は親の表の列を parentColumnName の名前にする。
-export async function columnsOf(svc: any): Promise<Record<string, { nullable: boolean; primaryKey: boolean }>> {
-  const all = await svc.listColumns();
-  const out: Record<string, { nullable: boolean; primaryKey: boolean }> = {};
+// ふだんの 1 行の列ごとの、値なしを許すか(nullable)と主キーか(primaryKey)と型の名前(type)。準備の一式の listColumns が返すときだけ、既定の値を持つか(hasDefault)と長さの上限(maxLength)も持つ。row と同じく、親の表の列と子の表の列を並べ、同じ名前の列は親の表の列を parentColumnName の名前にする。
+export async function columnsOf(svc: any): Promise<Record<string, { nullable: boolean; primaryKey: boolean; type: string; hasDefault?: boolean; maxLength?: number }>> {
+  const all = await allColumns(svc);
+  const out: Record<string, any> = {};
   const childNames = new Set<string>((all[KIT.child.table] ?? []).map((c: { name: string }) => c.name));
-  const add = (table: string, key: string, rename: boolean) => { for (const c of all[table] ?? []) out[rename && childNames.has(c.name) ? parentColumnName(c.name) : c.name] = { nullable: c.nullable === true, primaryKey: isKey(c, key) }; };
+  const extra = (c: any) => Object.assign({}, typeof c.hasDefault === 'boolean' ? { hasDefault: c.hasDefault } : {}, typeof c.maxLength === 'number' ? { maxLength: c.maxLength } : {});
+  const add = (table: string, key: string, rename: boolean) => { for (const c of all[table] ?? []) out[rename && childNames.has(c.name) ? parentColumnName(c.name) : c.name] = Object.assign({ nullable: c.nullable === true, primaryKey: isKey(c, key), type: String(c.type ?? '') }, extra(c)); };
   if (KIT.parent) add(KIT.parent.table, KIT.parent.primaryKey, true);
   add(KIT.child.table, KIT.child.primaryKey, false);
   return out;
@@ -261,8 +285,13 @@ export async function normalRow(svc: any): Promise<Normal> {
   return { child, parent: ps[0] };
 }
 
-// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。絞り込みの欄が探す列には、目印-行の番号(4 桁)を入れる(親の表の列なら親の行)。
-function build(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
+// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。絞り込みの欄が探す列には、目印-行の番号(4 桁)を入れる(親の表の列なら親の行)。合わせ方の fill の列は、値なしのときだけ、その値を入れる。
+export function build(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
+  const fill = (row: Row, side: string) => { for (const f of ADJUST.fill ?? []) if (f.side === side && row[f.column] == null) row[f.column] = f.value; return row; };
+  return buildRaw(normal, values, mark, markCol).map((b) => ({ child: fill(b.child, 'child'), parent: b.parent ? fill(b.parent, 'parent') : null }));
+}
+
+function buildRaw(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
   const ck = Object.keys(normal.child);
   const pk = normal.parent ? Object.keys(normal.parent) : [];
   return values.map((v, i) => {
@@ -291,9 +320,86 @@ function build(normal: Normal, values: Row[], mark: string, markCol: string): { 
   });
 }
 
-// 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。DB が受け付けなかった行は、行の番号と DB の理由を返す。
+// 主キーの列の長さの上限。準備の一式の listColumns が maxLength を返すときだけ数、ほかは null。
+async function keyLength(svc: any, table: string, key: string): Promise<number | null> {
+  const c = ((await allColumns(svc))[table] ?? []).find((x: any) => x.name === key);
+  return c && typeof c.maxLength === 'number' ? c.maxLength : null;
+}
+
+// 文字の主キーの値。目印-行の番号(4 桁)とし、長さの上限が足りないときは、頭 W と目印の頭と番号を長さに詰める。5 文字に足りないときは作れないので止まる。
+export function markKey(mark: string, n: number, len: number | null): string {
+  const no = String(n).padStart(4, '0');
+  const full = mark + '-' + no;
+  if (len === null || full.length <= len) return full;
+  if (len < 5) throw new Error('主キーの長さの上限 ' + len + ' 文字に、点検用の行の値が入らない');
+  return 'W' + mark.slice(2, 2 + len - 1 - no.length) + no;
+}
+
+// 数の主キーの、今の最大の値。準備の一式が maxOf を持つときはそれを使い、持たないときは selectRows で読んだ行から決める。行がないときは 0。
+export async function maxKey(svc: any, table: string, key: string): Promise<number> {
+  if (typeof svc.maxOf === 'function') return Number((await svc.maxOf(table, key)) ?? 0);
+  const rows: Row[] = await svc.selectRows(table);
+  return rows.reduce((m, r) => (typeof r[key] === 'number' && r[key] > m ? r[key] : m), 0);
+}
+
+// 合わせ方の keys に従い、主キーを振らない表の行に主キーの値を入れる。mark は、目印-行の番号の文字で、入れる前に同じ値の行があれば番号を進める。max は、今の最大の値の続きの数。
+async function assignKeys(svc: any, rows: Row[], side: 'child' | 'parent', table: string, key: string, mark: string): Promise<void> {
+  const way = ADJUST.keys?.[side];
+  if (way === 'max') { const top = await maxKey(svc, table, key); rows.forEach((r, i) => { r[key] = top + i + 1; }); return; }
+  if (way !== 'mark') return;
+  const len = await keyLength(svc, table, key);
+  const used = new Set<string>();
+  let n = 0;
+  for (const r of rows) {
+    let v = '';
+    do { n++; v = markKey(mark, n, len); } while (used.has(v) || (await svc.countWhere(table, { [key]: v })) > 0);
+    used.add(v);
+    r[key] = v;
+  }
+}
+
+// アダプタの patchRow が変えてはいけない列。項目の列(items.json の name)、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列。
+let itemNamesCache: Set<string> | null = null;
+function itemNames(): Set<string> {
+  if (!itemNamesCache) { try { itemNamesCache = new Set<string>((read('items.json').items ?? []).map((it: { name: string }) => it.name)); } catch (e) { itemNamesCache = new Set<string>(); } }
+  return itemNamesCache;
+}
+function guarded(side: 'child' | 'parent', markCol: string): (c: string) => boolean {
+  const items = itemNames();
+  const fixed = new Set<string>(side === 'child'
+    ? [markCol, KIT.child.primaryKey, ...KIT.child.unique.map((u: { column: string }) => u.column), ...(KIT.parent ? [KIT.parent.joinColumn] : []), ...(KIT.login ? [KIT.login.column] : []), ...(KIT.filterColumn && KIT.filterColumn.side === 'child' ? [KIT.filterColumn.column] : [])]
+    : [...(KIT.parent ? [KIT.parent.primaryKey] : []), ...(KIT.filterColumn && KIT.filterColumn.side === 'parent' ? [KIT.filterColumn.column] : [])]);
+  return (c) => fixed.has(c) || items.has(c) || (side === 'parent' && items.has(parentColumnName(c)));
+}
+
+// アダプタの patchRow で行を直す。直した行が、変えてはいけない列の値を 1 字でも変えたか、列を消したときは止まる。patchRow が値を返さないときは、行をそのまま使う。
+export async function patchRows(rows: Row[], side: 'child' | 'parent', table: string, markCol: string): Promise<Row[]> {
+  const keep = guarded(side, markCol);
+  const out: Row[] = [];
+  for (const [index, row] of rows.entries()) {
+    const got = await ADAPTER.patchRow(JSON.parse(JSON.stringify(row)), { side, table, index, kit: KIT });
+    if (got === undefined || got === null) { out.push(row); continue; }
+    for (const c of Object.keys(row)) {
+      if (!keep(c)) continue;
+      if (!Object.hasOwn(got, c) || JSON.stringify(got[c]) !== JSON.stringify(row[c])) throw new Error('アダプタの patchRow が、変えてはいけない列 ' + table + '.' + c + ' の値を変えた(直してよいのは、項目でない列だけ)');
+    }
+    out.push(got);
+  }
+  return out;
+}
+
+// 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。入れる前に、合わせ方の keys で主キーの値を入れ、アダプタの patchRow で行を直す。DB が受け付けなかった行は、行の番号と DB の理由を返す。
 export async function insertState(svc: any, normal: Normal, values: Row[], mark: string, parentIds: unknown[]): Promise<{ index: number; reason: string }[]> {
-  const built = build(normal, JSON.parse(JSON.stringify(values)), mark, await markColumnOf(svc));
+  const markCol = await markColumnOf(svc);
+  const built = build(normal, JSON.parse(JSON.stringify(values)), mark, markCol);
+  if (KIT.parent) {
+    const ps = await patchRows(built.map((b) => b.parent as Row), 'parent', KIT.parent.table, markCol);
+    await assignKeys(svc, ps, 'parent', KIT.parent.table, KIT.parent.primaryKey, mark);
+    ps.forEach((p, i) => { built[i].parent = p; });
+  }
+  const cs = await patchRows(built.map((b) => b.child), 'child', KIT.child.table, markCol);
+  await assignKeys(svc, cs, 'child', KIT.child.table, KIT.child.primaryKey, mark);
+  cs.forEach((c, i) => { built[i].child = c; });
   const rejected: { index: number; reason: string }[] = [];
   let live = built.map((_, i) => i);
   if (KIT.parent) {
@@ -376,18 +482,122 @@ export async function waitRows(browser: any, rows: Row[], limit = 15_000): Promi
   return false;
 }
 
-// 画面を開き、目印の行に絞り込み、行が出るまで待つ。絞り込みの欄がある画面で行を見る状態は、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直す(3 回まで)。絞り込めたかを返す。
-export async function show(app: any, browser: any, mark: string, rows: Row[]): Promise<boolean> {
+// 絞り込みのやり直し。合わせ方の narrow がないときは、5 秒待って 3 回まで、開き直さない。
+const NARROW = Object.assign({ tries: 3, waitMs: RETRY_MS, reopen: false }, ADJUST.narrow ?? {});
+
+// アダプタの 4 つの差し込み口に渡す値。KIT は書き換えられない。
+const hookCtx = (app: any, browser: any, mark: string, rows: Row[]) => ({ app, browser, mark, rows: JSON.parse(JSON.stringify(rows)), kit: KIT });
+
+// 画面を開く。開いたあとに、アダプタの afterOpen を呼ぶ。
+async function openScreen(app: any, browser: any, mark: string, rows: Row[]): Promise<void> {
   await app.open(KIT.screen);
-  const narrowed = await narrow(browser, mark);
+  await ADAPTER.afterOpen(hookCtx(app, browser, mark, rows));
+}
+
+// 絞り込む。アダプタの narrow が真偽を返すときは、それを使い、返さないときは、雛形の narrow で絞り込む。
+async function narrowWith(app: any, browser: any, mark: string, rows: Row[]): Promise<boolean> {
+  const r = await ADAPTER.narrow(hookCtx(app, browser, mark, rows));
+  return typeof r === 'boolean' ? r : narrow(browser, mark);
+}
+
+// 行が出るのを待つ。アダプタの waitShown が真偽を返すときは、それを使い、返さないときは、雛形の waitRows で待つ。
+async function waitWith(app: any, browser: any, mark: string, rows: Row[], limit: number): Promise<boolean> {
+  const r = await ADAPTER.waitShown(Object.assign(hookCtx(app, browser, mark, rows), { limit }));
+  return typeof r === 'boolean' ? r : waitRows(browser, rows, limit);
+}
+
+// 画面を開き、目印の行に絞り込み、行が出るまで待つ。絞り込みの欄がある画面で行を見る状態は、絞り込んだあと NARROW.waitMs で行が出なければ、絞り込みをやり直す(NARROW.tries 回まで)。NARROW.reopen が真のときは、それでも出なければ、開き直して同じことをする。絞り込めたかを返す。
+export async function show(app: any, browser: any, mark: string, rows: Row[]): Promise<boolean> {
+  await openScreen(app, browser, mark, rows);
+  const narrowed = await narrowWith(app, browser, mark, rows);
   await waitReady(browser, rows);
-  if (!narrowed || rows.length === 0) { await waitRows(browser, rows); return narrowed; }
-  if (await waitRows(browser, rows, RETRY_MS)) return narrowed;
-  for (let i = 0; i < 3; i++) {
-    await narrow(browser, mark);
-    if (await waitRows(browser, rows, RETRY_MS)) break;
+  if (!narrowed || rows.length === 0) { await waitWith(app, browser, mark, rows, 15_000); return narrowed; }
+  for (let round = 0; round < (NARROW.reopen ? 2 : 1); round++) {
+    if (round > 0) { await openScreen(app, browser, mark, rows); await narrowWith(app, browser, mark, rows); await waitReady(browser, rows); }
+    if (await waitWith(app, browser, mark, rows, NARROW.waitMs)) return narrowed;
+    for (let i = 0; i < NARROW.tries; i++) {
+      await narrowWith(app, browser, mark, rows);
+      if (await waitWith(app, browser, mark, rows, NARROW.waitMs)) return narrowed;
+    }
   }
   return narrowed;
+}
+
+// 失敗の種類と中身。測るテストが、tag を持つ Error のときだけ、failure.json に書く。
+export function failureOf(e: any): { tag: string; detail: unknown } | null {
+  return e && ['not-shown', 'all-rejected', 'unknown-headings'].includes(e.tag) ? { tag: e.tag, detail: e.detail ?? null } : null;
+}
+
+// ある状態で、DB が点検用の行を 1 行も受け付けなかったときの Error(tag all-rejected)。行が 0 の状態と、処理が止まる値の状態は、見ない(処理が止まる値は、DB が受け付けないことがあるため)。
+export function allRejectedError(state: string, rows: number, rejected: { index: number; reason: string }[]): Error | null {
+  if (rows === 0 || state === 'stop' || state === 'empty' || rejected.length < rows) return null;
+  return Object.assign(new Error('DB が、状態 ' + state + ' の点検用の行を 1 行も受け付けなかった(' + rejected[0].reason + ')'), { tag: 'all-rejected', detail: { state, reason: rejected[0].reason } });
+}
+
+// 調べる道具(行が出ないとき)。状態の 1 行目を入れたあとに呼ぶ。開いて絞り込み、出なければ絞り込みだけを 5 回までやり直し、それでも出なければ開き直して同じことをする。1 回ごとの、やり方 way(narrow か reopen)と、出たか shown と、待った秒 seconds を返す。
+export async function probeShown(app: any, browser: any, mark: string, rows: Row[], waitMs = 5_000): Promise<{ way: string; shown: boolean; seconds: number }[]> {
+  const tries: { way: string; shown: boolean; seconds: number }[] = [];
+  for (const way of ['narrow', 'reopen']) {
+    await openScreen(app, browser, mark, rows);
+    for (let i = 0; i < 6; i++) {
+      const t0 = Date.now();
+      await narrowWith(app, browser, mark, rows);
+      if (i === 0) await waitReady(browser, rows);
+      const shown = await waitWith(app, browser, mark, rows, waitMs);
+      tries.push({ way, shown, seconds: Math.round((Date.now() - t0) / 100) / 10 });
+      if (shown) return tries;
+    }
+  }
+  return tries;
+}
+
+// 主キーが文字の型か。文字の主キーは、DB が値を振らない。
+const TEXT_KEY = /char|text|clob|string|uuid/i;
+
+// 調べる道具(DB が受け付けないとき)。状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(文字の型か、既定の値を持たないと分かる主キーで、値がない列)に当たる列を返す。DB の誤りの文は読まない(DB ごとに文が違うため)。
+export async function probeRejected(svc: any, normal: Normal, values: Row[], mark: string): Promise<{ table: string; column: string; why: string; type: string }[]> {
+  const first = build(normal, JSON.parse(JSON.stringify(values.slice(0, 1))), mark, await markColumnOf(svc))[0];
+  const all = await allColumns(svc);
+  const out: { table: string; column: string; why: string; type: string }[] = [];
+  const look = (row: Row | null, table: string, key: string) => {
+    if (!row) return;
+    for (const c of all[table] ?? []) {
+      const v = row[c.name], type = String(c.type ?? '');
+      if (isKey(c, key)) { if (v == null && (TEXT_KEY.test(type) || c.hasDefault === false)) out.push({ table, column: c.name, why: '採番なしの主キー', type }); continue; }
+      if (v == null && c.nullable === false && c.hasDefault !== true) out.push({ table, column: c.name, why: '値なし', type });
+      else if (typeof v === 'string' && typeof c.maxLength === 'number' && [...v].length > c.maxLength) out.push({ table, column: c.name, why: '長さ', type });
+    }
+  };
+  if (KIT.parent) look(first.parent, KIT.parent.table, KIT.parent.primaryKey);
+  look(first.child, KIT.child.table, KIT.child.primaryKey);
+  return out;
+}
+
+// ブラウザの中で動く。点検する範囲の見える列の見出し(th と role=columnheader)ごとに、その列の行の文字が、ふだんの 1 行の値のどれかを含むかを返す。
+function headingCells(o: { scope: string; needles: string[] }): { heading: string; holdsRowValue: boolean }[] {
+  const root = o.scope ? document.querySelector(o.scope) : document.body;
+  if (!root) return [];
+  const flat = (e: Element | null) => (e ? ((e as HTMLElement).innerText || e.textContent || '') : '').replace(/[ \t\r\n]+/g, ' ').trim();
+  const shown = (e: Element) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  const out: { heading: string; holdsRowValue: boolean }[] = [];
+  for (const h of [root, ...root.querySelectorAll('*')].filter((e) => e.matches('th, [role="columnheader"]') && shown(e))) {
+    const heading = flat(h);
+    if (!heading || out.some((x) => x.heading === heading)) continue;
+    const idx = [...(h.parentElement?.children ?? [])].indexOf(h);
+    const table = h.closest('table');
+    const grid = table ? null : h.closest('[role="grid"], [role="table"], [role="treegrid"]');
+    const rows: Element[] = table ? [...table.querySelectorAll('tr')].filter((r) => !r.contains(h)) : grid ? [...grid.querySelectorAll('[role="row"]')].filter((r) => !r.contains(h)) : [];
+    const texts = rows.map((r) => flat(r.children[idx] ?? null)).filter(Boolean);
+    out.push({ heading, holdsRowValue: texts.some((t) => o.needles.some((n) => t.includes(n))) });
+  }
+  return out;
+}
+
+// 調べる道具(項目にない見出しがあるとき)。ふだんの状態の 1 行を入れたあとに呼ぶ。画面を開いて絞り込み、点検する範囲の列ごとに、見出しと、列の行の文字がふだんの 1 行の値を含むか(holdsRowValue)を返す。
+export async function probeHeadings(app: any, browser: any, mark: string, rows: Row[], normalRowFlat: Row, scope: string): Promise<{ heading: string; holdsRowValue: boolean }[]> {
+  await show(app, browser, mark, rows);
+  const needles = Object.values(normalRowFlat).filter((v) => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number').map((v) => String(v).trim());
+  return browser.evaluate(headingCells, { scope, needles });
 }
 ```
 
@@ -424,17 +634,27 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
 
 スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/measure.e2e.ts` に書く。テストは、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、5 つの条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。実行する前に、頭が `WC` の行があれば、テストは行を入れずに止まる。
 
+テストは、初めに一時フォルダの前の `failure.json` を消す。次の 3 つの失敗のときだけ、失敗の種類 `tag` と中身 `detail` を `failure.json` に書いてから失敗する。ほかの失敗では、`failure.json` を書かない。
+
+| 失敗の種類 | 失敗 | 決める所 |
+|---|---|---|
+| `not-shown` | 点検する範囲を決めるとき、点検用の行の値が画面に 1 つも出ない(画面の誤りがないとき) | `measure-breaks.js` の `decideScope` が、Error に tag を持たせる |
+| `all-rejected` | ある状態(0 件と処理が止まる値の状態を除く)で、DB が点検用の行を 1 行も受け付けない | 共通の部品の `allRejectedError` |
+| `unknown-headings` | 見えている列の見出しに、項目の画面に出す名前でも、項目にしない見出しでもないものがある | `measure-breaks.js` の `measureWith` が、Error に tag を持たせる |
+
 ```ts
 // 点検用の行をテスト用の DB に入れ、5 つの条件と 6 つのデータの状態で、画面の要素ごとの数を測る。スキル testing-ui-with-worst-case-data が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show, shownCount } from './worst-case-lib.ts';
+import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, allRejectedError, counts, dbOf, failureOf, insertState, leftover, newMark, read, removeMarked, show, shownCount } from './worst-case-lib.ts';
 
 test('点検用の行を入れて画面を測る', { session: KIT.session }, async ({ app, browser, services }) => {
   test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'measure.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの measure.json と kit-rows.json がない(スキルの実行の間だけ実行する)');
   test.setTimeout(3_600_000);
+  // 前の実行の failure.json を消す。手順が、前の実行の失敗の種類で分かれないようにするため。
+  rmSync(join(OUT, 'failure.json'), { force: true });
   const M = createRequire(import.meta.url)(join(SKILL, 'scripts', 'measure-breaks.js'));
   const VALUES = read('values.json'), CONFIG = read('measure.json'), ROWS = read('kit-rows.json'), NORMAL = { child: ROWS.child.row, parent: ROWS.parent ? ROWS.parent.row : null };
   const svc = dbOf(services);
@@ -460,8 +680,11 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
     if (unmakeable.includes(state)) return null;
     if (state !== current) {
       await removeMarked(svc, mark, parentIds);
-      for (const x of await insertState(svc, NORMAL, VALUES.sets[state], mark, parentIds)) rejected.push(...M.rejectedFor(VALUES, state, x.index, x.reason));
+      const bad = await insertState(svc, NORMAL, VALUES.sets[state], mark, parentIds);
+      for (const x of bad) rejected.push(...M.rejectedFor(VALUES, state, x.index, x.reason));
       current = state;
+      const all = allRejectedError(state, VALUES.sets[state].length, bad);
+      if (all) throw all;
     }
     const o = M.contextOptions(CONFIG, cond);
     await browser.setViewport(o.viewport);
@@ -475,6 +698,11 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
     for (const st of unmakeable) rejected.push(...M.rejectedFor(VALUES, st, 0, 'この画面には絞り込む欄がなく、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない'));
     if (KIT.filter && !narrowed && shown > 0) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, '画面に出る子の表の行がテスト用の DB にほかにあり、目印の行だけに絞り込めない'));
     writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
+  } catch (e) {
+    // 3 つの種類の失敗のときだけ、種類と中身を failure.json に書いてから失敗する。
+    const f = failureOf(e);
+    if (f) writeFileSync(join(OUT, 'failure.json'), JSON.stringify(f, null, 2) + '\n');
+    throw e;
   } finally {
     await removeMarked(svc, mark, parentIds);
     const diff = M.countDiff(before, await counts(svc));
@@ -572,14 +800,101 @@ test('直すところに赤い枠を重ねて撮る', { session: KIT.session }, 
 });
 ```
 
+## 調べるテストの雛形
+
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/probe.e2e.ts` に書く。テストは、環境変数 `WORST_CASE_PROBE` が `1` で、一時フォルダに `failure.json` があるときだけ動く。測るテストが書いた失敗の種類(`failure.json` の `tag`)ごとに、次のことを測り、一時フォルダの `probe.json` に書く。初めに、頭が目印の行を消し、終わりに、入れた行を必ず消して、表ごとの件数が入れる前と同じかを確かめる。
+
+| 失敗の種類 | 測ること | probe.json に書く値 |
+|---|---|---|
+| `not-shown` | 失敗した状態の 1 行目を入れ、画面を開いて絞り込み、出るまでを測る。出なければ絞り込みだけを 5 回までやり直し、そのあと開き直して同じことをする | `tries: [{ way, shown, seconds }]`(`way` は `narrow` か `reopen`)、`rejected`(1 行目を DB が受け付けなかったか) |
+| `all-rejected` | 失敗した状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし、長さ、採番なしの主キーに当たる列を挙げる。DB の誤りの文は読まない | `columns: [{ table, column, why }]`(`why` は「値なし」「長さ」「採番なしの主キー」) |
+| `unknown-headings` | ふだんの状態の 1 行目を入れ、点検する範囲の列ごとに、見出しと、列の行の文字がふだんの 1 行の値を含むかを測る | `columns: [{ heading, holdsRowValue }]` |
+
+```ts
+// 測るテストが失敗したときに、失敗の種類(failure.json の tag)ごとに原因を測り、probe.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
+import { test } from '@e2e-dev/web';
+import { createRequire } from 'node:module';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { KIT, OUT, SKILL, counts, dbOf, insertState, leftover, newMark, probeHeadings, probeRejected, probeShown, read, removeMarked } from './worst-case-lib.ts';
+
+test('失敗の原因を測る', { session: KIT.session }, async ({ app, browser, services }) => {
+  test.skip(process.env.WORST_CASE_PROBE !== '1' || !SKILL || !OUT || !existsSync(join(OUT, 'failure.json')), '環境変数 WORST_CASE_PROBE が 1 でないか、点検の一時フォルダに failure.json がない(測るテストが失敗したあとだけ実行する)');
+  test.setTimeout(600_000);
+  const M = createRequire(import.meta.url)(join(SKILL, 'scripts', 'measure-breaks.js'));
+  const F = read('failure.json'), VALUES = read('values.json'), ROWS = read('kit-rows.json'), NORMAL = { child: ROWS.child.row, parent: ROWS.parent ? ROWS.parent.row : null };
+  const svc = dbOf(services);
+  await app.open(KIT.screen);
+  const mark = newMark();
+  const parentIds: unknown[] = [];
+  // 初めに、頭が目印の行を消し、ほかに頭が WC の行が残っていれば止まる。
+  await removeMarked(svc, mark, parentIds);
+  await leftover(svc);
+  const before = await counts(svc);
+  const state = F.detail && typeof F.detail.state === 'string' ? F.detail.state : 'worst';
+  const out: Record<string, unknown> = { tag: F.tag };
+  try {
+    if (F.tag === 'all-rejected') out.columns = await probeRejected(svc, NORMAL, VALUES.sets[state], mark);
+    else if (F.tag === 'not-shown') {
+      const rows = VALUES.sets[state].slice(0, 1);
+      const bad = await insertState(svc, NORMAL, rows, mark, parentIds);
+      out.rejected = bad.length > 0;
+      out.tries = bad.length ? [] : await probeShown(app, browser, mark, rows);
+    } else if (F.tag === 'unknown-headings') {
+      const rows = VALUES.sets.sample.slice(0, 1);
+      await insertState(svc, NORMAL, rows, mark, parentIds);
+      out.columns = await probeHeadings(app, browser, mark, rows, ROWS.row, F.detail.scope);
+    }
+    writeFileSync(join(OUT, 'probe.json'), JSON.stringify(out, null, 2) + '\n');
+  } finally {
+    await removeMarked(svc, mark, parentIds);
+    const diff = M.countDiff(before, await counts(svc));
+    if (diff.length) throw new Error('入れる前とあとで件数が違う: ' + diff.join('、'));
+  }
+});
+```
+
+## アダプタの雛形
+
+スクリプトは、`<一時フォルダ>/adapter.ts` がないときは、次のコードブロックの全文を、`.e2e/worst-case/adapter.ts` に書く。あるときは(前の実行で合格したアダプタを、一時フォルダに写したとき)、そのファイルを写す。アダプタは、そのアプリに合わせる処理を、4 つの差し込み口にだけ持つ。共通の部品は、4 つの差し込み口を、決まった所で呼ぶ。
+
+| 差し込み口 | 呼ぶ所 | 返す値 |
+|---|---|---|
+| `afterOpen` | 画面を開いた直後 | なし |
+| `narrow` | 目印の行に絞り込む所 | 絞り込めたかの真偽。値を返さないときは、共通の部品の絞り込みを使う |
+| `waitShown` | 行が出るのを待つ所 | 待ちの上限 `limit`(ミリ秒)までに行が出たかの真偽。値を返さないときは、共通の部品の待ちを使う |
+| `patchRow` | DB に入れる前の 1 行ごと | 直した行。値を返さないときは、元の行を使う。共通の部品は、項目の列、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列の値が 1 字でも変わったか、列が消えたときに止まる |
+
+- アダプタは、測る値、崩れの決め方、共通の部品と雛形のテストを変えない。実行者(調べて合わせるサブエージェント)は、`adapter.ts` だけを書き換える。
+- 4 つの差し込み口は、`KIT` を書き換えられない形(中まで凍らせた値)で受け取る。
+
+```ts
+// そのアプリに合わせる処理の差し込み口。スキル testing-ui-with-worst-case-data が、何もしない形で書いた。調べて合わせる実行者だけが、4 つの関数の中身を書き換える。
+type Row = Record<string, any>;
+export type Ctx = { app: any; browser: any; mark: string; rows: Row[]; kit: any };
+
+// 画面を開いた直後に呼ぶ。
+export async function afterOpen(ctx: Ctx): Promise<void> {}
+
+// 目印の行に絞り込む所で呼ぶ。真偽を返すと、共通の部品の絞り込みの代わりになる。
+export async function narrow(ctx: Ctx): Promise<boolean | undefined> { return undefined; }
+
+// 行が出るのを待つ所で呼ぶ。真偽を返すと、共通の部品の待ちの代わりになる。
+export async function waitShown(ctx: Ctx & { limit: number }): Promise<boolean | undefined> { return undefined; }
+
+// DB に入れる前の 1 行ごとに呼ぶ。直した行を返すと、その行を入れる。項目でない列だけを直せる。
+export async function patchRow(row: Row, ctx: { side: 'child' | 'parent'; table: string; index: number; kit: any }): Promise<Row | undefined> { return undefined; }
+```
+
 ## 実行の方法
 
-実行者は、3 つのテストを、準備の一式の準備情報.json の `テストの実行.commands` と `テストの実行.rules` の形で、次のコマンドで実行する。コマンドは、スクリプトが一時フォルダの `db-run.json` に書き、実行者は、ほかの指定を足さない。コマンドは、準備の一式の `package.json` があるフォルダで実行する。`<スキルのフォルダ>` は SKILL.md があるフォルダ、`<一時フォルダ>` は点検の一時フォルダとする。
+実行者は、4 つのテストを、準備の一式の準備情報.json の `テストの実行.commands` と `テストの実行.rules` の形で、次のコマンドで実行する。コマンドは、スクリプトが一時フォルダの `db-run.json` に書き、実行者は、ほかの指定を足さない。コマンドは、準備の一式の `package.json` があるフォルダで実行する。`<スキルのフォルダ>` は SKILL.md があるフォルダ、`<一時フォルダ>` は点検の一時フォルダとする。
 
 - ふだんの 1 行を読むテスト: `WORST_CASE_SKILL="<スキルのフォルダ>" WORST_CASE_OUT="<一時フォルダ>" npm run e2e -- run --config .e2e/worst-case/e2e.config.ts normal-row.e2e.ts`
 - 測るテスト: 同じコマンドの最後を `measure.e2e.ts` にする。
 - 赤い枠を撮るテスト: 同じコマンドの最後を `photos.e2e.ts` にする。
+- 調べるテスト: 同じコマンドの頭の環境変数に `WORST_CASE_PROBE="1"` を足し、最後を `probe.e2e.ts` にする。
 
-- 順は、ふだんの 1 行を読むテスト、`values.json` を作る処理、測るテスト、`measure-breaks.js --facts` の下書き、赤い枠を撮るテストとする。
+- 順は、ふだんの 1 行を読むテスト、`values.json` を作る処理、測るテスト、`measure-breaks.js --facts` の下書き、赤い枠を撮るテストとする。調べるテストは、測るテストが `failure.json` を書いて失敗したときだけ実行する。
 - `.env.local` を読む実行とブラウザの起動は、サンドボックスが止めることが多い。止めたときは、サンドボックスの外で実行し直す。
 - 測るテストは `facts.json` を、赤い枠を撮るテストは `photos.json` を、一時フォルダに書く。

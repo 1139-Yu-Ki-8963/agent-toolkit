@@ -69,9 +69,9 @@ function setTmp(name, kit, db, opt) {
 }
 
 try {
-  t('雛形は、6 つの見出しの下に、ts のコードブロックを 1 つずつ持つ', () => {
+  t('雛形は、8 つの見出しの下に、ts のコードブロックを 1 つずつ持つ', () => {
     const x = M.templates();
-    assert.deepStrictEqual(M.FILES.map(f => f[1]), ['e2e.config.ts', 'auth.setup.e2e.ts', 'worst-case-lib.ts', 'normal-row.e2e.ts', 'measure.e2e.ts', 'photos.e2e.ts']);
+    assert.deepStrictEqual(M.FILES.map(f => f[1]), ['e2e.config.ts', 'auth.setup.e2e.ts', 'worst-case-lib.ts', 'normal-row.e2e.ts', 'measure.e2e.ts', 'photos.e2e.ts', 'probe.e2e.ts', 'adapter.ts']);
     for (const [h] of M.FILES) assert.ok(x[h].length > 10, h);
   });
   t('雛形の印 ⟦名前⟧ は、値で置き換わり、置き残しがあると誤りを投げる', () => {
@@ -174,13 +174,14 @@ try {
   });
   const T1 = setTmp('t1', goodKit(), goodDb());
   const r1 = run(['--tmp', T1, '--kit', kit]);
-  t('合う記入で、6 つのファイルを .e2e/worst-case/ に書き、db-run.json に 3 つのコマンドを書く(終了コード 0)', () => {
+  t('合う記入で、8 つのファイルを .e2e/worst-case/ に書き、db-run.json に 4 つのコマンドを書く(終了コード 0)', () => {
     assert.strictEqual(r1.status, 0, r1.stdout + r1.stderr);
     const dir = path.join(kit, '.e2e', 'worst-case');
-    assert.deepStrictEqual(fs.readdirSync(dir).filter(n => n !== '.made-e2e-dir').sort(), ['auth.setup.e2e.ts', 'e2e.config.ts', 'measure.e2e.ts', 'normal-row.e2e.ts', 'photos.e2e.ts', 'worst-case-lib.ts']);
+    assert.deepStrictEqual(fs.readdirSync(dir).filter(n => n !== '.made-e2e-dir').sort(), ['adapter.ts', 'auth.setup.e2e.ts', 'e2e.config.ts', 'measure.e2e.ts', 'normal-row.e2e.ts', 'photos.e2e.ts', 'probe.e2e.ts', 'worst-case-lib.ts']);
     for (const n of fs.readdirSync(dir)) assert.ok(!/⟦/.test(fs.readFileSync(path.join(dir, n), 'utf8')), n);
     const j = JSON.parse(fs.readFileSync(path.join(T1, 'db-run.json'), 'utf8'));
     assert.ok(j.measure.includes('npm run e2e -- run --config .e2e/worst-case/e2e.config.ts measure.e2e.ts') && j.measure.includes('WORST_CASE_SKILL=') && j.measure.includes('WORST_CASE_OUT="' + path.resolve(T1) + '"'));
+    assert.ok(j.probe.startsWith('WORST_CASE_PROBE="1" ') && j.probe.endsWith(' probe.e2e.ts'), j.probe);
   });
   t('書いた共通の部品は、記入の値(画面のパス、ログインの状態、サービスの名前、表、絞り込み)を持つ', () => {
     const lib = fs.readFileSync(path.join(kit, '.e2e', 'worst-case', 'worst-case-lib.ts'), 'utf8');
@@ -197,7 +198,7 @@ try {
     assert.strictEqual(run(['--tmp', T1, '--kit', kit]).status, 0);
     assert.deepStrictEqual(hashes(dir), h1);
   });
-  t('db-plan.json を書く: 入れる表(子の表のみ)、行の数(sets の全部の状態の合計 1007)、使う環境、足すファイル(6 つ、結果は「なし」)、採番(入れる表)。旧方式の欄 collideTables を持たない', () => {
+  t('db-plan.json を書く: 入れる表(子の表のみ)、行の数(sets の全部の状態の合計 1007)、使う環境、足すファイル(8 つ、結果は「なし」)、採番(入れる表)。旧方式の欄 collideTables を持たない', () => {
     const p = JSON.parse(fs.readFileSync(path.join(T1, 'db-plan.json'), 'utf8'));
     assert.deepStrictEqual([p.tables, p.rowCount, p.env, p.seqTables], [['clients'], 1007, '準備の一式の準備情報.json が決めるテスト用の DB', ['clients']]);
     assert.deepStrictEqual(p.files.map(f => path.basename(f.path)), M.FILES.map(f => f[1]));
@@ -218,7 +219,7 @@ try {
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')));
     assert.ok(fs.existsSync(path.join(T, 'db-run.json')));
-    assert.strictEqual(fs.readdirSync(path.join(kit3, '.e2e', 'worst-case')).filter(n => n !== '.made-e2e-dir').length, 6);
+    assert.strictEqual(fs.readdirSync(path.join(kit3, '.e2e', 'worst-case')).filter(n => n !== '.made-e2e-dir').length, 8);
     const p0 = run(['--plan-only', '--tmp', T, '--kit', kit3]);
     assert.strictEqual(p0.status, 2); assert.ok(p0.stderr.includes('values.json'), p0.stderr);
     assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')));
@@ -236,7 +237,7 @@ try {
     assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', kit4]).status, 2);
     assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')) && !fs.existsSync(path.join(kit4, '.e2e')));
   });
-  t('--plan-only は、db-plan.json だけを書き、準備の一式に .e2e/ を書かず、db-run.json も書かない(終了コード 0)。そのあとの通常の実行は、今までどおり 6 つのファイルを書く', () => {
+  t('--plan-only は、db-plan.json だけを書き、準備の一式に .e2e/ を書かず、db-run.json も書かない(終了コード 0)。そのあとの通常の実行は、今までどおり 8 つのファイルを書く', () => {
     const kit2 = makeKit('kitp');
     const hb = hashes(kit2);
     const T = setTmp('tp', goodKit(), goodDb());
@@ -249,7 +250,7 @@ try {
     const p = JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8'));
     assert.strictEqual(p.rowCount, 1007);
     assert.strictEqual(run(['--tmp', T, '--kit', kit2]).status, 0);
-    assert.strictEqual(fs.readdirSync(path.join(kit2, '.e2e', 'worst-case')).filter(n => n !== '.made-e2e-dir').length, 6);
+    assert.strictEqual(fs.readdirSync(path.join(kit2, '.e2e', 'worst-case')).filter(n => n !== '.made-e2e-dir').length, 8);
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8')), p);
   });
   t('--plan-only も、引用がその行にない記入は終了コード 1、準備の一式が足りないときは終了コード 2 で止まり、どちらも準備の一式に何も書かない。--clean との組み合わせは使い方の誤り(終了コード 2)', () => {
@@ -315,8 +316,10 @@ try {
   db2.child.unique = [{ column: 'code', maxLength: 14, evidence: ev('client.html', 3, 'code') }];
   db2.parent = { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('client.html', 3, 'memo') };
   db2.filterColumn = 'ない';
+  // 共通の部品と、同じフォルダの何もしないアダプタを書く。共通の部品は、アダプタを読み込む。
+  const writeLib = (file, kitJson, adapter) => { w(file, M.render(M.templates()['共通の部品の雛形'], { KIT: kitJson, FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' })); w(path.join(path.dirname(file), 'adapter.ts'), adapter || M.templates()['アダプタの雛形']); };
   const libFile = path.join(tmp, 'lib', 'worst-case-lib.ts');
-  w(libFile, M.render(M.templates()['共通の部品の雛形'], { KIT: JSON.stringify(M.buildKit(kit2, db2), null, 2), FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' }));
+  writeLib(libFile, JSON.stringify(M.buildKit(kit2, db2), null, 2));
   w(path.join(tmp, 'lib', 'values.json'), '{"sets":{}}');
   const probe = String.raw`
 const lib = await import(process.argv[2]);
@@ -433,7 +436,7 @@ console.log(JSON.stringify(out));
   w(path.join(tmp, 'lib', 'probe2.mjs'), probe2);
   const pick = (values, cols) => {
     w(path.join(tmp, 'lib2', 'values.json'), JSON.stringify(values));
-    const lib2 = path.join(tmp, 'lib2', 'worst-case-lib.ts'); fs.copyFileSync(libFile, lib2);
+    const lib2 = path.join(tmp, 'lib2', 'worst-case-lib.ts'); fs.copyFileSync(libFile, lib2); fs.copyFileSync(path.join(tmp, 'lib', 'adapter.ts'), path.join(tmp, 'lib2', 'adapter.ts'));
     const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe2.mjs'), lib2, JSON.stringify(cols)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: path.join(tmp, 'lib2') }) });
     return JSON.parse(r.stdout);
   };
@@ -570,7 +573,7 @@ console.log(JSON.stringify(out));
   const T0 = () => ({ clients: [{ id: 1, name: '子', code: 'c', memo: 'm', group_id: 5 }], groups: [{ gid: 5, name: '親', label: 'l' }] });
   const probeOf = (db, tables, values, name) => {
     const dir = path.join(tmp, 'lib-' + name); const lib = path.join(dir, 'worst-case-lib.ts');
-    w(lib, M.render(M.templates()['共通の部品の雛形'], { KIT: JSON.stringify(M.buildKit(goodKit(), db), null, 2), FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' }));
+    writeLib(lib, JSON.stringify(M.buildKit(goodKit(), db), null, 2));
     w(path.join(dir, 'values.json'), '{"sets":{"s":[{"name":1,"code":1}]}}');
     const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe4.mjs'), lib, JSON.stringify(tables), JSON.stringify(CC), JSON.stringify(values)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
     try { return JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
@@ -580,7 +583,7 @@ console.log(JSON.stringify(out));
     const P = probeOf(sameDb('ない'), T0(), [], 'same1');
     assert.strictEqual(P.flat.name, '子'); assert.strictEqual(P.flat.groups__name, '親');
     assert.deepStrictEqual([P.flat.gid, P.flat.id, P.flat.label, P.flat.group_id], [5, 1, 'l', 5]);
-    assert.deepStrictEqual([P.columns.name, P.columns.groups__name, P.columns.gid], [{ nullable: false, primaryKey: false }, { nullable: false, primaryKey: false }, { nullable: false, primaryKey: true }]);
+    assert.deepStrictEqual([P.columns.name, P.columns.groups__name, P.columns.gid], [{ nullable: false, primaryKey: false, type: 'TEXT' }, { nullable: false, primaryKey: false, type: 'TEXT' }, { nullable: false, primaryKey: true, type: 'INTEGER' }]);
   });
   t('値の組の「<親の表の名前>__<列>」の値は親の行のその列に入り、子の表の列の値は子の行に入る。親の名前のない値は、親のふだんの 1 行の値を使う', () => {
     const P = probeOf(sameDb('ない'), T0(), [{ name: '子の極端', groups__name: '親の極端' }, { name: '子 2' }], 'same2');
@@ -648,7 +651,7 @@ console.log(JSON.stringify(out));
   const normalOf = (db, tables, cols, name) => {
     const dir = path.join(tmp, 'lib-' + name);
     const lib = path.join(dir, 'worst-case-lib.ts');
-    w(lib, M.render(M.templates()['共通の部品の雛形'], { KIT: JSON.stringify(M.buildKit(goodKit(), db), null, 2), FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' }));
+    writeLib(lib, JSON.stringify(M.buildKit(goodKit(), db), null, 2));
     const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe3.mjs'), lib, JSON.stringify(tables), JSON.stringify(cols)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
     try { return JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
   };
@@ -678,11 +681,163 @@ console.log(JSON.stringify(out));
   });
   t('columns は、列ごとの nullable と primaryKey を持つ(主キーは listColumns の primaryKey か kit-db.json の primaryKey で見分け、親の列に子の列を重ねる)', () => {
     const c = normalOf(loginDb(), { clients: [{ id: 1, owner_id: 42, group_id: 3 }], groups: [{ gid: 3, gname: 'G' }] }, COLS, 'cols').columns;
-    assert.deepStrictEqual([c.id, c.memo, c.name, c.gid, c.gname], [{ nullable: true, primaryKey: true }, { nullable: true, primaryKey: false }, { nullable: false, primaryKey: false }, { nullable: false, primaryKey: true }, { nullable: false, primaryKey: false }]);
+    assert.deepStrictEqual([c.id, c.memo, c.name, c.gid, c.gname], [{ nullable: true, primaryKey: true, type: 'INTEGER' }, { nullable: true, primaryKey: false, type: 'TEXT' }, { nullable: false, primaryKey: false, type: 'TEXT' }, { nullable: false, primaryKey: true, type: 'INTEGER' }, { nullable: false, primaryKey: false, type: 'TEXT' }]);
   });
   t('ふだんの 1 行を読むテストの雛形は、kit-rows.json に built と columns を書く', () => {
     const n = M.templates()['ふだんの 1 行を読むテストの雛形'];
     assert.ok(n.includes('built: n.built === true') && n.includes('columns: await columnsOf(svc)'));
+  });
+
+  // 調べて合わせる部品(合わせ方 adjust.json、アダプタの 4 つの差し込み口、失敗の種類、調べる道具)を、偽の DB のサービスと偽の画面で確かめる。
+  const probe6 = String.raw`
+const lib = await import(process.argv[2]);
+const mode = process.argv[3];
+const tables = { clients: [{ id: 'A-1', name: '子', memo: 'm', note: 'n' }] };
+const cols = { clients: [{ name: 'id', type: 'TEXT', primaryKey: true }, { name: 'name', type: 'TEXT', nullable: false }, { name: 'memo', type: 'TEXT' }, { name: 'note', type: 'TEXT', nullable: false }, { name: 'num', type: 'INTEGER', nullable: true }] };
+let lists = 0;
+const match = (r, w) => !w || Object.entries(w).every(([k, v]) => (v && typeof v === 'object' ? String(r[k]).startsWith(v.prefix) : r[k] === v));
+const svc = {
+  insertRows: async (t, rows) => { const inserted = [], failed = []; rows.forEach((r, index) => { if (r.id == null) { failed.push({ index, reason: 'id がない' }); return; } tables[t].push(r); inserted.push(r); }); return { inserted, failed }; },
+  selectRows: async (t, where) => tables[t].filter((r) => match(r, where)),
+  deleteRows: async (t, wheres) => { for (const w of wheres) tables[t] = tables[t].filter((r) => !match(r, w)); return { deleted: [], failed: [] }; },
+  countWhere: async (t, where) => tables[t].filter((r) => match(r, where)).length,
+  listColumns: async () => { lists++; return cols; },
+};
+const out = {};
+const normal = { child: tables.clients[0], parent: null };
+if (mode === 'keys') {
+  tables.clients.push({ id: 'WCabc123-0001', name: '残り', memo: 'x', note: 'y' });
+  out.rejected = await lib.insertState(svc, normal, [{ name: '一' }, { name: '二' }], 'WCabc123', []);
+  out.ids = tables.clients.slice(2).map((r) => r.id);
+  out.notes = tables.clients.slice(2).map((r) => r.note);
+  out.lists = lists;
+  out.markKey = [lib.markKey('WCabc123', 7, null), lib.markKey('WCabc123', 7, 9), lib.markKey('WCabc123', 7, 13)];
+  try { lib.markKey('WCabc123', 7, 4); } catch (e) { out.short = e.message; }
+  out.max = await lib.maxKey({ selectRows: async () => [{ id: 3 }, { id: 11 }, { id: 'x' }] }, 'clients', 'id');
+  out.maxOf = await lib.maxKey({ maxOf: async () => 20 }, 'clients', 'id');
+}
+if (mode === 'patch') {
+  try { out.ok = await lib.insertState(svc, normal, [{ name: '一' }], 'WCabc123', []); out.okNote = tables.clients.at(-1).note; } catch (e) { out.okErr = e.message; }
+  process.env.PATCH_ITEM = '1';
+  try { await lib.insertState(svc, normal, [{ name: '二' }], 'WCabc123', []); } catch (e) { out.itemErr = e.message; }
+}
+if (mode === 'rejected') {
+  out.columns = await lib.probeRejected(svc, normal, [{ name: '一', note: null }], 'WCabc123');
+  out.none = lib.allRejectedError('worst', 2, [{ index: 0, reason: 'x' }]);
+  const e = lib.allRejectedError('worst', 2, [{ index: 0, reason: 'x' }, { index: 1, reason: 'y' }]);
+  out.all = [e.message, lib.failureOf(e)];
+  out.skip = [lib.allRejectedError('stop', 1, [{ index: 0, reason: 'x' }]), lib.allRejectedError('empty', 0, [])];
+  out.untagged = lib.failureOf(new Error('ほかの失敗'));
+  out.tagged = lib.failureOf(Object.assign(new Error('x'), { tag: 'not-shown', detail: { state: 'worst' } }));
+}
+if (mode === 'shown') {
+  // 1 回目の絞り込みのあとに一覧が初めの表示に戻る画面。2 回目の絞り込みで行が出る。
+  const st = { opens: 0, narrows: 0, hooks: [] };
+  const app = { open: async () => { st.opens++; st.narrows = 0; } };
+  const browser = { evaluate: async (fn, arg) => {
+    if (arg !== null && typeof arg === 'object' && 'field' in arg) { st.narrows++; return true; }
+    if (String(fn).includes('innerText')) return st.narrows >= 2 ? '一' : '初めの表示';
+    return true;
+  } };
+  out.tries = (await lib.probeShown(app, browser, 'WCabc', [{ name: '一' }], 300)).map((x) => [x.way, x.shown]);
+  out.opens = st.opens;
+  out.show = [await lib.show(app, browser, 'WCabc', [{ name: '一' }]), st.narrows];
+  out.hooks = globalThis.__hooks;
+}
+if (mode === 'reopen') {
+  // 開き直した画面でだけ、絞り込みで行が出る画面。
+  const st = { opens: 0, narrows: 0 };
+  const app = { open: async () => { st.opens++; } };
+  const browser = { evaluate: async (fn, arg) => {
+    if (arg !== null && typeof arg === 'object' && 'field' in arg) { st.narrows++; return true; }
+    if (String(fn).includes('innerText')) return st.opens >= 2 ? '一' : '初めの表示';
+    return true;
+  } };
+  out.show = [await lib.show(app, browser, 'WCabc', [{ name: '一' }]), st.opens, st.narrows];
+}
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe6.mjs'), probe6);
+  // 何もしない形のほかに、呼ばれた差し込み口を記録し、PATCH_ITEM のときに項目の列を変えるアダプタ。
+  const spyAdapter = "type Row = Record<string, any>;\n(globalThis as any).__hooks = [];\nexport async function afterOpen(ctx: any): Promise<void> { (globalThis as any).__hooks.push('afterOpen'); }\nexport async function narrow(ctx: any): Promise<boolean | undefined> { (globalThis as any).__hooks.push('narrow'); return undefined; }\nexport async function waitShown(ctx: any): Promise<boolean | undefined> { (globalThis as any).__hooks.push('waitShown'); return undefined; }\nexport async function patchRow(row: Row, ctx: any): Promise<Row | undefined> { if (process.env.PATCH_ITEM) return { ...row, name: '変えた' }; return { ...row, note: '直した' }; }\n";
+  const keyDb = () => { const d = goodDb(); d.child.primaryKey = 'id'; d.filterColumn = 'ない'; return d; };
+  const noFilter = () => { const k = goodKit(); k.filter = { inputSelector: 'ない', submit: 'ない', buttonSelector: 'ない', evidence: k.filter.evidence }; return k; };
+  let runs6 = 0;
+  const run6 = (mode, files, adapter, kitVals) => {
+    const dir = path.join(tmp, 'lib6-' + mode + '-' + (++runs6)); const lib = path.join(dir, 'worst-case-lib.ts');
+    writeLib(lib, JSON.stringify(M.buildKit(kitVals || noFilter(), keyDb()), null, 2), adapter);
+    w(path.join(dir, 'values.json'), '{"sets":{}}');
+    for (const [n, v] of Object.entries(files || {})) w(path.join(dir, n), JSON.stringify(v));
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe6.mjs'), lib, mode], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    try { return JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
+  };
+  t('合わせ方の keys が mark のとき、採番なしの文字の主キーに「目印-行の番号(4 桁)」を入れ、同じ値の行があれば番号を進める。fill は値なしの列だけに入る。列の一覧は 1 回だけ読む', () => {
+    const P = run6('keys', { 'adjust.json': { keys: { child: 'mark' }, fill: [{ side: 'child', column: 'note', value: '埋めた' }] } });
+    assert.deepStrictEqual(P.rejected, []);
+    assert.deepStrictEqual(P.ids, ['WCabc123-0002', 'WCabc123-0003']);
+    assert.deepStrictEqual(P.notes, ['n', 'n']);
+    assert.strictEqual(P.lists, 1);
+    assert.deepStrictEqual(P.markKey, ['WCabc123-0007', 'Wabc10007', 'WCabc123-0007']);
+    assert.match(P.short, /主キーの長さの上限 4 文字/);
+    assert.deepStrictEqual([P.max, P.maxOf], [11, 20]);
+  });
+  t('合わせ方がないときは主キーを入れず(DB が振る)、採番なしの表では DB が受け付けない', () => {
+    const P = run6('keys', {});
+    assert.strictEqual(P.rejected.length, 2);
+  });
+  t('アダプタの patchRow は、項目でない列を直せ、項目の列(items.json の name)の値を変えたら止まる', () => {
+    const P = run6('patch', { 'adjust.json': { keys: { child: 'mark' } }, 'items.json': { items: [{ name: 'name' }] } }, spyAdapter);
+    assert.deepStrictEqual([P.ok, P.okNote, P.okErr], [[], '直した', undefined]);
+    assert.match(P.itemErr, /変えてはいけない列 clients\.name の値を変えた/);
+  });
+  t('失敗の種類: DB が 1 行も受け付けない状態は all-rejected(処理が止まる値と 0 件の状態は見ない)、tag のない Error は failure.json に書かない', () => {
+    const P = run6('rejected', {});
+    assert.strictEqual(P.none, null);
+    assert.match(P.all[0], /状態 worst の点検用の行を 1 行も受け付けなかった/);
+    assert.deepStrictEqual(P.all[1], { tag: 'all-rejected', detail: { state: 'worst', reason: 'x' } });
+    assert.deepStrictEqual(P.skip, [null, null]);
+    assert.deepStrictEqual([P.untagged, P.tagged], [null, { tag: 'not-shown', detail: { state: 'worst' } }]);
+  });
+  t('調べる道具(DB が受け付けない): 採番なしの文字の主キーと、値なしを許さない列の値なしを挙げる', () => {
+    const P = run6('rejected', {});
+    assert.deepStrictEqual(P.columns, [{ table: 'clients', column: 'id', why: '採番なしの主キー', type: 'TEXT' }, { table: 'clients', column: 'note', why: '値なし', type: 'TEXT' }]);
+  });
+  t('調べる道具(行が出ない): 1 回目の絞り込みのあとに一覧が初めの表示に戻る見本の画面で、2 回目に出たことを書く。アダプタの 3 つの差し込み口を呼ぶ', () => {
+    const P = run6('shown', {}, spyAdapter, goodKit());
+    assert.deepStrictEqual(P.tries, [['narrow', false], ['narrow', true]]);
+    assert.strictEqual(P.opens, 1);
+    assert.deepStrictEqual(P.show, [true, 2]);
+    for (const h of ['afterOpen', 'narrow', 'waitShown']) assert.ok(P.hooks.includes(h), h);
+  });
+  t('合わせ方の narrow の reopen が真のとき、やり直しで出なければ開き直す', () => {
+    const P = run6('reopen', { 'adjust.json': { narrow: { tries: 0, waitMs: 300, reopen: true } } }, null, goodKit());
+    assert.deepStrictEqual(P.show, [true, 2, 2]);
+    const Q = run6('reopen', { 'adjust.json': { narrow: { tries: 1, waitMs: 300, reopen: false } } }, null, goodKit());
+    assert.deepStrictEqual(Q.show, [true, 1, 2]);
+  });
+  t('測るテストの雛形は、前の failure.json を消し、3 つの種類の失敗だけを failure.json に書く。調べるテストの雛形は、WORST_CASE_PROBE が 1 のときだけ動き、入れた行を必ず消す', () => {
+    const m = M.templates()['測るテストの雛形'];
+    for (const x of ["rmSync(join(OUT, 'failure.json'), { force: true })", 'const f = failureOf(e);', "writeFileSync(join(OUT, 'failure.json')", 'allRejectedError(state']) assert.ok(m.includes(x), x);
+    const p = M.templates()['調べるテストの雛形'];
+    for (const x of ["process.env.WORST_CASE_PROBE !== '1'", 'probeRejected', 'probeShown', 'probeHeadings', "join(OUT, 'probe.json')", 'finally', 'removeMarked']) assert.ok(p.includes(x), x);
+  });
+  t('--verify: 書いたままなら合格、雛形と違うファイルと、雛形にないテストのファイルは外れ。アダプタは書き換えても外れにしない。一時フォルダの adapter.ts は写す', () => {
+    const k = makeKit('kit-verify');
+    const T = setTmp('tverify', goodKit(), goodDb());
+    w(path.join(T, 'adapter.ts'), spyAdapter);
+    assert.strictEqual(run(['--tmp', T, '--kit', k]).status, 0);
+    const dir = path.join(k, '.e2e', 'worst-case');
+    assert.strictEqual(fs.readFileSync(path.join(dir, 'adapter.ts'), 'utf8'), spyAdapter);
+    const ok = run(['--verify', '--tmp', T, '--kit', k]);
+    assert.strictEqual(ok.status, 0, ok.stdout + ok.stderr); assert.ok(ok.stdout.startsWith('確かめた: '));
+    fs.appendFileSync(path.join(dir, 'adapter.ts'), '\n// 直した\n');
+    assert.strictEqual(run(['--verify', '--tmp', T, '--kit', k]).status, 0);
+    fs.appendFileSync(path.join(dir, 'worst-case-lib.ts'), '\n// 直した\n');
+    w(path.join(dir, 'ai-probe.e2e.ts'), '');
+    const bad = run(['--verify', '--tmp', T, '--kit', k]);
+    assert.strictEqual(bad.status, 1);
+    assert.ok(/^外れ: worst-case-lib\.ts: 雛形から書いた中身と違う$/m.test(bad.stdout) && /^外れ: ai-probe\.e2e\.ts: /m.test(bad.stdout), bad.stdout);
+    assert.strictEqual(run(['--verify', '--clean', '--kit', k]).status, 2);
   });
 
   // 片付け

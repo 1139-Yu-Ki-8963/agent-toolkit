@@ -16,7 +16,7 @@
 }}<main>{{!
 }}<section class="view" id="summary"><p class="lead">{{conclusion}}</p>{{!
 }}<div class="stats"><div class="stat on">直すところ<b>{{fixCount}} 件</b></div><div class="stat">決めてほしいこと<b>{{decisionCount}} 件</b></div><div class="stat">問題がなかった値<b>{{okValues}} 件</b></div></div>{{!
-}}<div class="box"><h3>点検した画面</h3><dl><dt>画面の名前</dt><dd>{{screenName}}</dd>{{#showTarget}}<dt>{{targetLabel}}</dt><dd class="mono">{{target}}</dd>{{/showTarget}}<dt>点検した範囲</dt><dd class="mono">{{scope}}</dd><dt>条件</dt><dd>{{conditionLabels}}</dd></dl></div>{{!
+}}<div class="box"><h3>点検した画面</h3><dl><dt>画面の名前</dt><dd>{{screenName}}</dd>{{#showTarget}}<dt>{{targetLabel}}</dt><dd class="mono">{{target}}</dd>{{/showTarget}}<dt>点検した範囲</dt><dd class="mono">{{scope}}</dd><dt>条件</dt><dd>{{conditionLabels}}</dd>{{#hasAdjusted}}<dt>合わせた所</dt><dd><ul style="margin:0;padding-left:1.2em">{{#adjusted}}<li>{{.}}</li>{{/adjusted}}</ul></dd>{{/hasAdjusted}}</dl></div>{{!
 }}<div class="box"><h3>直すところの一覧</h3>{{!
 }}{{#hasFixes}}<div class="tbl"><table><thead><tr><th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th></tr></thead><tbody>{{!
 }}{{#sortedFixes}}<tr class="go" data-fix="{{no}}" tabindex="0"><td class="no">{{no}}</td><td><span class="tag {{weightClass}}">{{weight}}</span></td><td>{{title}}</td><td>{{conditionsText}}</td><td>{{viewpointLabel}}</td></tr>{{/sortedFixes}}{{!

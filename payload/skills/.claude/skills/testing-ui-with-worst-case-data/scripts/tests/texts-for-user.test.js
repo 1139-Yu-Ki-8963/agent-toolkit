@@ -195,6 +195,31 @@ t('完了の報告: 作る範囲が切り替えだけのときは崩れのレポ
   assert.ok(!db.includes('- 点検用のデータ') && !db.includes('- 切り替えの組み込み') && !db.includes('- 点検のテスト') && db.includes('- ツールのフォルダ: ') && db.includes('- 崩れのレポート: '));
 });
 
+t('完了の報告: DB の道ですべての流れのときは、レポートの置き場にある <部品の名前>.adapter.ts、.adapter-notes.json、.adjust.json を、崩れのレポートの後ろに最終出力の表の順で並べる', () => {
+  const rep = 'reports-db-' + (seq++);
+  fs.mkdirSync(path.join(root, rep), { recursive: true });
+  for (const f of ['list.adapter.ts', 'list.adapter-notes.json', 'list.adjust.json']) fs.writeFileSync(path.join(root, rep, f), '架空\n');
+  const out = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/.e2e/worst-case', 'レポートの置き場': rep }) })).split('\n').filter(Boolean).slice(2);
+  assert.deepStrictEqual(out, ['- 崩れのレポート: ' + rep + '/list.崩れのレポート.html', '- アダプタ: ' + rep + '/list.adapter.ts', '- 調べて合わせた記録: ' + rep + '/list.adapter-notes.json', '- 合わせ方: ' + rep + '/list.adjust.json']);
+});
+t('完了の報告: DB の道の 3 つのファイルは、レポートの置き場になく、一時フォルダに step 7-14 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
+  const inp = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/.e2e/worst-case', 'レポートの置き場': 'reports-none-' + (seq++) });
+  const none = call('done', mk({ 'confirmed-input.json': inp }));
+  assert.ok(!none.includes('- アダプタ') && !none.includes('- 調べて合わせた記録') && !none.includes('- 合わせ方') && none.includes('- 崩れのレポート: '));
+  const adj = call('done', mk({ 'confirmed-input.json': inp, 'adjust.json': {} }));
+  assert.ok(!adj.includes('- アダプタ') && !adj.includes('- 調べて合わせた記録') && adj.endsWith('- 合わせ方: ' + inp['レポートの置き場'] + '/list.adjust.json\n'));
+  const notes = call('done', mk({ 'confirmed-input.json': inp, 'adapter-notes.json': {} }));
+  assert.ok(notes.includes('- アダプタ: ' + inp['レポートの置き場'] + '/list.adapter.ts\n- 調べて合わせた記録: ' + inp['レポートの置き場'] + '/list.adapter-notes.json\n') && !notes.includes('- 合わせ方'));
+});
+t('完了の報告: DB の道でないときと、作る範囲が切り替えだけのときは、レポートの置き場に 3 つのファイルがあっても出さない', () => {
+  const rep = 'reports-other-' + (seq++);
+  fs.mkdirSync(path.join(root, rep), { recursive: true });
+  for (const f of ['list.adapter.ts', 'list.adapter-notes.json', 'list.adjust.json']) fs.writeFileSync(path.join(root, rep, f), '架空\n');
+  const browser = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { 'レポートの置き場': rep }), 'adjust.json': {} }));
+  const only = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '点検の道': 'DB', '作る範囲': '点検用のデータと切り替えだけ', 'レポートの置き場': rep }), 'adjust.json': {} }));
+  for (const out of [browser, only]) assert.ok(!out.includes('- アダプタ') && !out.includes('- 調べて合わせた記録') && !out.includes('- 合わせ方'));
+});
+
 t('ツールのフォルダの行: 作業フォルダの外にあるときは絶対パス(../ の列にしない)、作業フォルダの中にあるときは相対パスで、宣言と完了の報告の両方が同じ', () => {
   const tmp = mk({ 'confirmed-input.json': INPUT });
   const abs = path.join(SK, '.tools').split(path.sep).join('/') + '/';

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // レポートの中身の JSON と写真の一覧の JSON を、雛形(references/崩れのレポートの HTML の雛形.md の mustache の雛形)に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。スクリプトは、HTML の文字列を組み立てず、値(文字列、数、真偽、配列)の組を作って雛形に渡す。
 // 使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
-// 入力: レポートの中身の fixes の where は [{ file, line, text }] の配列とし、HTML には「file:line(text)」を読点で並べて出す(text が空のときは「file:line」)。
+// 入力: レポートの中身の任意の欄 adjusted(合わせた所の文字列の配列)が空でないときだけ、まとめの「点検した画面」に「合わせた所」を 1 行ずつ出す。fixes の where は [{ file, line, text }] の配列とし、HTML には「file:line(text)」を読点で並べて出す(text が空のときは「file:line」)。
 // 終了コード: 0 は正常(標準出力に「書いた:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON か画面写真か雛形を読めないか形が違うか HTML を書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
@@ -81,6 +81,8 @@ function view(d, p, read, tpl) {
     };
   };
   const decisionCard = f => ({ no: f.no, title: f.title, expected: refParts(f.expected), actual: refParts(f.actual), valueText: valueList(f.values, false), conditionsText: f.conditions.join('、'), candidates: refParts(f.candidates), recommend: refParts(f.recommend) });
+  // 合わせた所(adjust.js --summary が書く文字列の配列)は、空でない配列のときだけ出す。
+  const adjusted = Array.isArray(d.adjusted) ? d.adjusted.filter(x => typeof x === 'string') : [];
   const sorted = [...d.fixes].sort((a, b) => Object.keys(WEIGHT).indexOf(a.weight) - Object.keys(WEIGHT).indexOf(b.weight) || a.no - b.no);
   const viewpoints = d.viewpoints.map(v => {
     const fx = d.fixes.filter(f => f.viewpoint === v.id), dc = d.decisions.filter(f => f.viewpoint === v.id);
@@ -101,6 +103,7 @@ function view(d, p, read, tpl) {
     viewpoints, worstRows: d.data.worstRows, hasStopRows: Boolean(d.data.stopRows), stopRows: d.data.stopRows, conditionCount: d.conditions.length,
     overviewSample: img(p.overview.sample), overviewWorst: img(p.overview.worst),
     conditions: d.conditions.map(c => ({ label: c.label, fixCount: c.fixes })),
+    hasAdjusted: adjusted.length > 0, adjusted,
   };
 }
 

@@ -3,11 +3,14 @@
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
+//         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
 //       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
-// 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(実行する 3 つのコマンド)。標準出力に「書いた:」で始まる行。
+// 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
+//       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
+//       --verify は、測る前に、.e2e/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
 //       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/.e2e/worst-case/ を消す。.e2e/ は、この実行が作ったとき(worst-case/ の中の印 .made-e2e-dir がある)で、空になったときだけ消し、前からあった .e2e/ は残す。
@@ -24,7 +27,7 @@ const TEMPLATE = path.join(__dirname, '..', 'references', 'DBに入れる点検�
 const WORST_DIR = path.join('.e2e', 'worst-case');
 const FACTS_FILE = 'facts.json';
 const PHOTOS_FILE = 'photos.json';
-const USAGE = '使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --clean --kit <準備の一式のフォルダ>\n';
+const USAGE = '使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --clean --kit <準備の一式のフォルダ>\n';
 const NEED_OPS = 'setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する';
 // 雛形の見出しと、書く先のファイル。
 const FILES = [
@@ -34,7 +37,11 @@ const FILES = [
   ['ふだんの 1 行を読むテストの雛形', 'normal-row.e2e.ts'],
   ['測るテストの雛形', 'measure.e2e.ts'],
   ['赤い枠を撮るテストの雛形', 'photos.e2e.ts'],
+  ['調べるテストの雛形', 'probe.e2e.ts'],
+  ['アダプタの雛形', 'adapter.ts'],
 ];
+// 一時フォルダに置いた、前の実行で合格したアダプタ。あるときは、雛形の代わりに写す。
+const ADAPTER = 'adapter.ts';
 const COMPARE = /=|<|>|\bLIKE\b|\bIN\b/i;
 const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
 // 点検用の行を見分ける目印を入れた .e2e/ を、この実行が作ったときに、worst-case/ の中に置く印のファイル。--clean は、この印があるときだけ、空になった .e2e/ を消す。
@@ -180,7 +187,7 @@ function commands(tmp, kitDir) {
   const skill = posix(path.resolve(__dirname, '..'));
   const env = 'WORST_CASE_SKILL="' + skill + '" WORST_CASE_OUT="' + posix(path.resolve(tmp)) + '"';
   const run = f => env + ' npm run e2e -- run --config ' + posix(path.join(WORST_DIR, 'e2e.config.ts')) + ' ' + f;
-  return { cwd: posix(path.resolve(kitDir)), normalRow: run('normal-row.e2e.ts'), measure: run('measure.e2e.ts'), photos: run('photos.e2e.ts') };
+  return { cwd: posix(path.resolve(kitDir)), normalRow: run('normal-row.e2e.ts'), measure: run('measure.e2e.ts'), photos: run('photos.e2e.ts'), probe: 'WORST_CASE_PROBE="1" ' + run('probe.e2e.ts') };
 }
 
 // 行を入れる前の確認の文面(texts-for-user.js db-confirm)が読む db-plan.json を書く。主キーは DB に振らせるので、入れる表の採番が、入れた行の数だけ進む。
@@ -222,11 +229,13 @@ function generate(tmp, kitDir, planOnly) {
   const madeE2e = !fs.existsSync(path.dirname(dir));
   fs.mkdirSync(dir, { recursive: true });
   if (madeE2e) fs.writeFileSync(path.join(dir, MADE_MARK), '点検のテストが .e2e/ を作った印。--clean は、この印があるときだけ、空になった .e2e/ を消す\n');
-  const vars = { KIT: JSON.stringify(KIT, null, 2), FACTS_FILE: JSON.stringify(FACTS_FILE), PHOTOS_FILE: JSON.stringify(PHOTOS_FILE) };
+  const vars = varsOf(KIT);
   const written = [];
   for (const [head, name] of FILES) {
     const file = path.join(dir, name);
-    fs.writeFileSync(file, render(t[head], vars));
+    const saved = path.join(tmp, ADAPTER);
+    if (name === ADAPTER && fs.existsSync(saved)) fs.copyFileSync(saved, file);
+    else fs.writeFileSync(file, render(t[head], vars));
     written.push(file);
   }
   const cmds = commands(tmp, kitDir);
@@ -235,6 +244,26 @@ function generate(tmp, kitDir, planOnly) {
   result.commands = cmds;
   result.kit = KIT;
   return result;
+}
+
+// 雛形に入れる値。KIT と、測った結果と写真の一覧のファイルの名前。
+const varsOf = KIT => ({ KIT: JSON.stringify(KIT, null, 2), FACTS_FILE: JSON.stringify(FACTS_FILE), PHOTOS_FILE: JSON.stringify(PHOTOS_FILE) });
+
+// 測る前の確かめ。.e2e/worst-case/ の、アダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイル(*.e2e.ts)がないかを見る。外れの一覧を返す。
+function verify(tmp, kitDir) {
+  const kit = readJson(path.join(tmp, 'kit.json'), 'kit.json'), db = readJson(path.join(tmp, 'kit-db.json'), 'kit-db.json');
+  const vars = varsOf(buildKit(kit, db));
+  const t = templates();
+  const dir = path.join(kitDir, WORST_DIR);
+  const out = [];
+  for (const [head, name] of FILES) {
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file)) { out.push(name + ': ファイルがない'); continue; }
+    if (name !== ADAPTER && fs.readFileSync(file, 'utf8') !== render(t[head], vars)) out.push(name + ': 雛形から書いた中身と違う');
+  }
+  const known = new Set(FILES.map(([, n]) => n));
+  for (const n of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (/\.e2e\.ts$/.test(n) && !known.has(n)) out.push(n + ': 雛形にないテストのファイルがある(調べるために書いた一時のテストは、一時フォルダの probe/ に移す)');
+  return out;
 }
 
 // .e2e/worst-case/ を消す。.e2e/ は、この実行が作った(worst-case/ の中に印がある)ときで、空になったときだけ消す。前からあった .e2e/ は残す。
@@ -251,14 +280,23 @@ function main(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--clean') opt.clean = true;
     else if (argv[i] === '--plan-only') opt.planOnly = true;
+    else if (argv[i] === '--verify') opt.verify = true;
     else if ((argv[i] === '--tmp' || argv[i] === '--kit') && argv[i + 1] !== undefined && opt[argv[i]] === undefined) opt[argv[i]] = argv[++i];
     else { process.stderr.write(USAGE); return 2; }
   }
-  if (opt.clean && opt.planOnly) { process.stderr.write(USAGE); return 2; }
+  if ([opt.clean, opt.planOnly, opt.verify].filter(Boolean).length > 1) { process.stderr.write(USAGE); return 2; }
   if (!opt['--kit'] || (opt.clean ? opt['--tmp'] !== undefined : !opt['--tmp'])) { process.stderr.write(USAGE); return 2; }
   const kitDir = path.resolve(opt['--kit']);
   if (!fs.existsSync(kitDir) || !fs.statSync(kitDir).isDirectory()) { process.stderr.write('失敗: 準備の一式のフォルダがない(' + kitDir + ')\n'); return 2; }
   if (opt.clean) { clean(kitDir); process.stdout.write('消した: ' + posix(path.join(kitDir, WORST_DIR)) + '\n'); return 0; }
+  if (opt.verify) {
+    try {
+      const bad = verify(path.resolve(opt['--tmp']), kitDir);
+      if (bad.length) { process.stdout.write(bad.map(b => '外れ: ' + b).join('\n') + '\n'); return 1; }
+      process.stdout.write('確かめた: ' + posix(path.join(kitDir, WORST_DIR)) + ' は雛形のとおり\n');
+      return 0;
+    } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
+  }
   try {
     const tmpDir = path.resolve(opt['--tmp']);
     const r = generate(tmpDir, kitDir, opt.planOnly);
@@ -275,4 +313,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, render, commands, writePlan, generate, clean };
+module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, render, commands, writePlan, generate, verify, clean };

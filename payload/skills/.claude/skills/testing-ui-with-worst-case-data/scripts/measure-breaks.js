@@ -3,7 +3,8 @@
 // 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--file <対象のファイルの絶対パス>(--url の道だけ)] [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <道具の名前(playwright、chromium、@playwright/browser-chromium、mustache、ajv、parse5、es-module-lexer)>
 // --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。測る設定に name(画面の名前)がないときは、測り始めに、開いた画面から画面の名前を決める。--file は、画面の名前を決めるときに読む対象のファイルの絶対パスを、measure.json の file に書く。--api は API の道で、measure.json に api と storageState を書く。
 // --config-from <一時フォルダ>/target.json は、確定した入力 target.json から、--config と同じ測る設定 measure.json を、target.json と同じフォルダに書く。target.json の形: { "measure": { "url": "<URL>", "scope": "<点検する範囲のセレクタ>", "worstCaseHtml": "<部品の名前>.worst-case.html(page の代わり。base と root を伴い、page は confirmed-input.json の書く先のパスから決める)", "base": "<絶対パス>", "page": "<絶対パス>", "root": "<絶対パス>", "db": "<絶対パス>", "api": "<API のパス>", "storageState": "<絶対パス>", "file": "<絶対パス>", "width": <px>, "maxWidth": <px> } }(measure の外の route などの項目は読まない。--url、--page、--root、--db、--api、--storage-state、--file、--width、--max-width と 1 対 1。使わない項目は書かないか null)。
-// 測り始めに、点検する範囲の見える列の見出し(th と role=columnheader の要素の文字)を集め、一時フォルダの items.json の label にない見出しがあれば、「止まる: 項目にない見出し <一覧>」を標準エラーに出して終了コード 2 で止まる(items.json がないときは確かめない)。
+// 測り始めに、点検する範囲の見える列の見出し(th と role=columnheader の要素の文字)を集め、一時フォルダの items.json の label と others の text にない見出しがあれば、「止まる: 項目にない見出し <一覧>」を標準エラーに出して終了コード 2 で止まる(items.json がないときは確かめない)。
+// 失敗の種類: 点検する範囲を決めるときに点検用の行の値が画面に 1 つも出ない Error は tag 'not-shown'、項目にない見出しの Error は tag 'unknown-headings' と、detail を持つ。DB に入れる道の測るテストが、tag と detail を failure.json に写す。
 // --facts は、DB に入れる道で一時フォルダに書かれた facts.json(1 つの設定で測った結果)から下書きを決める。
 // --capture は、API の道で、ふだんの幅で URL を開いて本当の応答を api-sample.json に書き、応答の中の行の配列の場所を measure.json の api.rows に書く(標準出力に「書いた:」で始まる 1 行)。
 // 終了コード: 0 は正常(標準出力に「決めた:」で始まる 1 行。--check ではツールがある)、1 はブラウザが描けない文字がある(標準出力に「描けない文字:」で始まる 1 行)か、--check でツールがないか版が違う、2 は呼び出しの誤り(標準エラーに「失敗:」か「使い方:」)。
@@ -654,7 +655,7 @@ async function decideScope(visit, probes, conditions, rejectedRows) {
     const items = (await page.evaluate(listTexts)).items;
     const live = probes.filter((g, i) => g.length && !rejectedRows().has(i)).flat();
     const A = items.filter(([, t]) => live.some(s => holds(t, s))).map(x => x[0]);
-    if (!A.length) throw new Error('点検用のデータの画面が描かれない' + (errors.length ? '(' + errors[0] + ')' : '(点検用の行の値の文字が、ふだんの幅の画面に 1 つも出ていない)'));
+    if (!A.length) { const e = new Error('点検用のデータの画面が描かれない' + (errors.length ? '(' + errors[0] + ')' : '(点検用の行の値の文字が、ふだんの幅の画面に 1 つも出ていない)')); if (!errors.length) Object.assign(e, { tag: 'not-shown', detail: { state: 'worst', condition: cond } }); throw e; }
     const sm = new Map(base.map(([p, t]) => [p.join('/'), t])), wm = new Map(items.map(([p, t]) => [p.join('/'), t]));
     const B = [...wm].filter(([k, t]) => sm.get(k) !== t).concat([...sm].filter(([k]) => !wm.has(k))).map(([k]) => (k === '' ? [] : k.split('/').map(Number)));
     const all = [...A, ...B];
@@ -708,11 +709,12 @@ function listHeadings(o) {
   const shown = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
   return [...new Set(els.filter(shown).map(e => (e.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim()).filter(Boolean))];
 }
-// 項目の型の一覧 items.json の、画面に出す名前 label の一覧。ファイルがないか読めないときは undefined。
+// 項目の型の一覧 items.json の、画面に出す名前 label の一覧と、項目にしない見出し others の text の一覧。ファイルがないか読めないときは undefined。
 function readLabels(outDir) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(outDir, 'items.json'), 'utf8'));
-    return Array.isArray(d.items) ? d.items.map(it => String(it.label).replace(/\s+/g, ' ').trim()) : undefined;
+    const others = Array.isArray(d.others) ? d.others.map(o => String(o.text).replace(/\s+/g, ' ').trim()) : [];
+    return Array.isArray(d.items) ? d.items.map(it => String(it.label).replace(/\s+/g, ' ').trim()).concat(others) : undefined;
   } catch (e) { return undefined; }
 }
 
@@ -730,7 +732,7 @@ async function measureWith(c, visit, opt) {
     const cond = !conditions || conditions.includes('normal') ? 'normal' : conditions[0];
     const heads = await visit(cond, 'sample', async page => page.evaluate(listHeadings, clean({ scope })));
     const lost = heads.filter(h => !labels.includes(h));
-    if (lost.length) { const e = new Error('止まる: 項目にない見出し ' + lost.map(h => '「' + h + '」').join('、')); e.stop = true; throw e; }
+    if (lost.length) { const e = new Error('止まる: 項目にない見出し ' + lost.map(h => '「' + h + '」').join('、')); Object.assign(e, { stop: true, tag: 'unknown-headings', detail: { headings: lost, scope } }); throw e; }
   }
   const name = str(c.name) ? undefined : await nameWith(c, visit, conditions);
   for (const s of STATES) for (const k of CONDITIONS) {

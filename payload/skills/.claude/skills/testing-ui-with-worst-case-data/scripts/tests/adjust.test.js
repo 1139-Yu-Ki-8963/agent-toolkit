@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+// adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes、--check-result、--summary、同じ入力から同じ adjust.json を書くことを確かめる。
+// 使い方: node adjust.test.js(終了コード 0 はすべて合格、1 は不合格あり)
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { decide, decideNarrow, sameTail, checkResult, summaryLines } = require('../adjust.js');
+
+const SCRIPT = path.join(__dirname, '..', 'adjust.js');
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'adjust-test-'));
+let failed = 0, n = 0;
+function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
+const dir = () => { const d = path.join(root, 'w' + (n++)); fs.mkdirSync(d); return d; };
+const put = (d, name, v) => fs.writeFileSync(path.join(d, name), typeof v === 'string' ? v : JSON.stringify(v));
+const get = (d, name) => { const f = path.join(d, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined; };
+const run = (d, mode) => { const r = spawnSync(process.execPath, [SCRIPT].concat(mode ? [mode] : [], ['--tmp', d]), { encoding: 'utf8' }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+const KIT = { built: false, row: { code: 'C-1', memo: null, name: '見本 一郎' }, child: { table: 'clients', row: { code: 'C-1', memo: null, name: '見本 一郎', rank: 2 } }, parent: { table: 'groups', row: { id: 1, title: '見本の組' } }, columns: { code: { nullable: false, primaryKey: true, type: 'TEXT' }, memo: { nullable: false, primaryKey: false, type: 'TEXT' }, name: { nullable: false, primaryKey: false, type: 'TEXT' }, groups__id: { nullable: false, primaryKey: true, type: 'INTEGER' } } };
+// 失敗の種類ごとに、failure.json と probe.json(と kit-rows.json)を置いたフォルダを作る。
+function setup(tag, detail, probe, extra) {
+  const d = dir();
+  put(d, 'failure.json', { tag, detail });
+  put(d, 'probe.json', Object.assign({ tag }, probe));
+  put(d, 'kit-rows.json', KIT);
+  for (const [k, v] of Object.entries(extra || {})) put(d, k, v);
+  return d;
+}
+const notShown = (tries, rejected) => setup('not-shown', { state: 'worst', condition: 'normal' }, { tries, rejected: !!rejected });
+const rejected = columns => setup('all-rejected', { state: 'worst', reason: '入らない' }, { columns });
+const headings = (hs, columns) => setup('unknown-headings', { headings: hs, scope: 'main' }, { columns });
+
+// 見本の画面 1
+t('見本の画面 1: 2 回目の絞り込みで出たときは、narrow が { tries: 3, waitMs: 5000, reopen: false }', () => {
+  const d = notShown([{ way: 'narrow', shown: false, seconds: 5 }, { way: 'narrow', shown: true, seconds: 1.2 }]);
+  const r = run(d); assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { narrow: { tries: 3, waitMs: 5000, reopen: false } });
+  assert.ok(r.out.startsWith('書いた: ' + path.join(d, 'adjust.json') + '(narrow)'), r.out);
+});
+t('見本の画面 1: 開き直しで出たときは reopen が true。回数は way の中の何回目か、待ちは秒の 2 倍', () => {
+  const tries = Array.from({ length: 6 }, () => ({ way: 'narrow', shown: false, seconds: 5 })).concat([{ way: 'reopen', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }, { way: 'reopen', shown: true, seconds: 3.4 }]);
+  const d = notShown(tries); assert.strictEqual(run(d).code, 0);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { narrow: { tries: 4, waitMs: 6800, reopen: true } });
+});
+t('見本の画面 1: どの回も出ないときと、DB が受け付けなかったときは、終了コード 4 で adjust.json を書かない', () => {
+  const d = notShown([{ way: 'narrow', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }]);
+  const r = run(d); assert.strictEqual(r.code, 4); assert.ok(r.out.startsWith('合わせ方がない: '), r.out); assert.strictEqual(get(d, 'adjust.json'), undefined);
+  const e = notShown([], true); assert.strictEqual(run(e).code, 4); assert.strictEqual(get(e, 'adjust.json'), undefined);
+  assert.deepStrictEqual(decideNarrow({ tries: [{ way: 'narrow', shown: true, seconds: 0.4 }] }).set, { narrow: { tries: 3, waitMs: 5000, reopen: false } });
+});
+
+// 見本の画面 2
+t('見本の画面 2: 文字の型の採番なしの主キーは keys.child が mark', () => {
+  const d = rejected([{ table: 'clients', column: 'code', why: '採番なしの主キー', type: 'TEXT' }]);
+  const r = run(d); assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { keys: { child: 'mark' } });
+});
+t('見本の画面 2: 数の型の主キーは max、親の表は keys.parent', () => {
+  const d = rejected([{ table: 'clients', column: 'code', why: '採番なしの主キー', type: 'BIGINT' }, { table: 'groups', column: 'id', why: '採番なしの主キー', type: 'varchar(20)' }]);
+  assert.strictEqual(run(d).code, 0);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { keys: { child: 'max', parent: 'mark' } });
+});
+t('見本の画面 2: 値なしの列は fill に入る(ふだんの 1 行の値か、型ごとの決まった値)', () => {
+  const d = rejected([{ table: 'clients', column: 'rank', why: '値なし', type: 'INTEGER' }, { table: 'clients', column: 'memo', why: '値なし', type: 'TEXT' }, { table: 'groups', column: 'size', why: '値なし', type: 'numeric' }, { table: 'groups', column: 'open', why: '値なし', type: 'boolean' }]);
+  assert.strictEqual(run(d).code, 0);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { fill: [{ side: 'child', column: 'rank', value: 2 }, { side: 'child', column: 'memo', value: '' }, { side: 'parent', column: 'size', value: 0 }, { side: 'parent', column: 'open', value: false }] });
+});
+t('見本の画面 2: 長さの列と、型を決められない主キーがあると終了コード 4 で、合わせられる分は書く', () => {
+  const d = rejected([{ table: 'clients', column: 'code', why: '採番なしの主キー', type: 'TEXT' }, { table: 'clients', column: 'name', why: '長さ', type: 'VARCHAR(10)' }, { table: 'groups', column: 'id', why: '採番なしの主キー', type: 'BLOB' }]);
+  const r = run(d); assert.strictEqual(r.code, 4);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { keys: { child: 'mark' } });
+  assert.ok(r.out.includes('合わせ方がない: clients.name(長さ)\n'), r.out);
+  assert.ok(r.out.includes('合わせ方がない: groups.id(採番なしの主キー)\n'), r.out);
+});
+t('見本の画面 2: columns が空なら終了コード 4', () => { const d = rejected([]); assert.strictEqual(run(d).code, 4); assert.strictEqual(get(d, 'adjust.json'), undefined); });
+
+// 見本の画面 3
+t('見本の画面 3: 値を持たない列の見出しだけなら、終了コード 0 で「書く: 項目にしない見出し」(adjust.json は書かない)', () => {
+  const d = headings(['操作', '★'], [{ heading: '名前', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }, { heading: '★', holdsRowValue: false }]);
+  const r = run(d); assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.strictEqual(r.out, '書く: 項目にしない見出し 「操作」、「★」(step 5-8)\n');
+  assert.strictEqual(get(d, 'adjust.json'), undefined);
+});
+t('見本の画面 3: 値を持つ列か、probe にない見出しが混ざれば終了コード 4', () => {
+  assert.strictEqual(run(headings(['操作', '名前'], [{ heading: '名前', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }])).code, 4);
+  assert.strictEqual(run(headings(['操作', '備考'], [{ heading: '操作', holdsRowValue: false }])).code, 4);
+});
+
+t('前の adjust.json の項目は残り、決めた項目だけ上書きする', () => {
+  const d = rejected([{ table: 'clients', column: 'memo', why: '値なし', type: 'TEXT' }]);
+  put(d, 'adjust.json', { narrow: { tries: 4, waitMs: 6000, reopen: false }, keys: { parent: 'max' }, fill: [{ side: 'child', column: 'memo', value: 'x' }, { side: 'parent', column: 'title', value: 't' }] });
+  assert.strictEqual(run(d).code, 0);
+  assert.deepStrictEqual(get(d, 'adjust.json'), { narrow: { tries: 4, waitMs: 6000, reopen: false }, keys: { parent: 'max' }, fill: [{ side: 'parent', column: 'title', value: 't' }, { side: 'child', column: 'memo', value: '' }] });
+});
+t('同じ入力から 2 回流すと、同じ adjust.json になる', () => {
+  const cols = [{ table: 'clients', column: 'code', why: '採番なしの主キー', type: 'TEXT' }, { table: 'clients', column: 'memo', why: '値なし', type: 'TEXT' }];
+  const a = rejected(cols), b = rejected(cols);
+  run(a); run(b); const first = fs.readFileSync(path.join(a, 'adjust.json'), 'utf8');
+  assert.strictEqual(fs.readFileSync(path.join(b, 'adjust.json'), 'utf8'), first);
+  run(a); assert.strictEqual(fs.readFileSync(path.join(a, 'adjust.json'), 'utf8'), first);
+});
+t('tag の食い違い、読めないファイル、引数の誤りは終了コード 2', () => {
+  const d = notShown([]); put(d, 'probe.json', { tag: 'all-rejected', columns: [] });
+  const r = run(d); assert.strictEqual(r.code, 2); assert.ok(r.err.startsWith('失敗: '), r.err);
+  const e = notShown([]); put(e, 'probe.json', '{ 壊れた');
+  assert.strictEqual(run(e).code, 2);
+  const u = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }); assert.strictEqual(u.status, 2); assert.ok(u.stderr.startsWith('使い方: '));
+  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--tmp', d, '--bad'], { encoding: 'utf8' }).status, 2);
+  assert.throws(() => decide({ tag: 'x' }, { tag: 'x' }), /tag/);
+});
+
+// --check-notes
+const goodNotes = d => ({ failure: '点検用のデータの画面が描かれない', probe: fs.existsSync(path.join(d, 'probe.json')) ? 'probe.json' : 'なし', checks: [{ test: path.join(d, 'probe', 'look.e2e.ts'), found: '絞り込みの欄が、入力のあと 1 秒で消える' }], hooks: [{ name: 'afterOpen', what: '一覧の読み込みを待つ', why: '開いた直後は初めの表示に戻る' }], attempts: ['A', 'B', 'B'] });
+const notesDir = withProbe => { const d = withProbe ? notShown([]) : dir(); fs.mkdirSync(path.join(d, 'probe')); put(path.join(d, 'probe'), 'look.e2e.ts', '// 見本'); return d; };
+t('--check-notes: 合格は終了コード 0 で、最後の行に同じ失敗が続いた回数', () => {
+  for (const withProbe of [true, false]) {
+    const d = notesDir(withProbe); put(d, 'adapter-notes.json', goodNotes(d));
+    const r = run(d, '--check-notes'); assert.strictEqual(r.code, 0, r.out + r.err);
+    assert.ok(r.out.endsWith('同じ失敗が続いた回数: 2\n'), r.out);
+  }
+  assert.strictEqual(sameTail(['A', 'A', 'A']), 3); assert.strictEqual(sameTail(['A', 'B']), 1);
+});
+t('--check-notes: 外れは「外れ: <道>: <理由>」を 1 行ずつで終了コード 1', () => {
+  const d = notesDir(true);
+  const bad = Object.assign(goodNotes(d), { probe: 'なし', checks: [{ test: path.join(d, 'other.ts'), found: 'x' }, { test: path.join(d, 'probe', 'none.ts'), found: '' }], hooks: [{ name: 'beforeAll', what: 'a', why: 'b' }], attempts: [] });
+  put(d, 'adapter-notes.json', bad);
+  const r = run(d, '--check-notes'); assert.strictEqual(r.code, 1);
+  const lines = r.out.trim().split('\n');
+  assert.ok(lines.every(l => l.startsWith('外れ: ')), r.out);
+  for (const p of ['probe', 'checks[0].test', 'checks[1].test', 'checks[1].found', 'hooks[0].name', 'attempts']) assert.ok(lines.some(l => l.startsWith('外れ: ' + p + ': ')), p + ' がない: ' + r.out);
+  put(d, 'adapter-notes.json', Object.assign(goodNotes(d), { hooks: [] }));
+  assert.strictEqual(run(d, '--check-notes').code, 1);
+});
+
+// --check-result
+const values = () => ({ sets: { sample: [{ code: 'C-1', name: '見本 一郎', rank: 12 }], worst: [{}, {}, {}] }, values: [{ state: 'worst', row: 0, search: ['あ'] }, { state: 'worst', row: 1, search: ['い'] }, { state: 'worst', row: 2, search: ['う'] }, { state: 'worst', row: 2, search: [] }, { state: 'empty', search: [] }] });
+const facts = (rowsFound, sampleTexts, rejectedRows) => ({ runs: [{ condition: 'normal', state: 'sample', texts: sampleTexts, errors: [] }, { condition: 'normal', state: 'worst', rowsFound, texts: [], errors: [] }], rejected: (rejectedRows || []).map(row => ({ state: 'worst', row })), db: true });
+t('--check-result: 受け付けた点検用の行がすべて出て、ふだんの 1 行の値が出たら合格', () => {
+  const d = dir(); put(d, 'values.json', values()); put(d, 'facts.json', facts(2, ['div:0\t見本 一郎', 'td:列0\tC-0'], [1]));
+  const r = run(d, '--check-result'); assert.strictEqual(r.code, 0, r.out + r.err); assert.ok(r.out.startsWith('合格: '), r.out);
+});
+t('--check-result: 一部だけ出たときと、ふだんの 1 行の値が出ないときは不合格', () => {
+  const d = dir(); put(d, 'values.json', values()); put(d, 'facts.json', facts(2, ['div:0\t見本 一郎']));
+  const r = run(d, '--check-result'); assert.strictEqual(r.code, 1); assert.ok(r.out.includes('一部だけ出た'), r.out);
+  assert.strictEqual(checkResult(facts(3, ['div:0\t別の文字', 'td:0\t0']), values()).problems.length, 1);
+  assert.strictEqual(checkResult(facts(3, ['td:0\tC-0']), values()).problems.length, 0);
+});
+
+// --summary
+t('--summary: adjust.json、items.json の others、adapter-notes.json から adjusted を書く', () => {
+  const d = dir(); put(d, 'kit-rows.json', KIT); put(d, 'draft.json', { counts: { fixes: 0 } });
+  put(d, 'adjust.json', { narrow: { tries: 3, waitMs: 5000, reopen: false }, keys: { child: 'mark', parent: 'max' }, fill: [{ side: 'child', column: 'memo', value: '' }] });
+  put(d, 'items.json', { items: [], normal: {}, others: [{ text: '操作', reason: '値を持たない列', source: 'list.tsx:3' }] });
+  put(d, 'adapter-notes.json', { checks: [{ test: 'probe/a.ts', found: '絞り込みの欄が消える' }], hooks: [{ name: 'afterOpen', what: '一覧の読み込みを待つ', why: '開いた直後は初めの表示に戻る' }] });
+  const r = run(d, '--summary'); assert.strictEqual(r.code, 0, r.out + r.err); assert.ok(r.out.startsWith('書いた: '), r.out);
+  const draft = get(d, 'draft.json');
+  assert.deepStrictEqual(draft.counts, { fixes: 0 });
+  assert.deepStrictEqual(draft.adjusted, [
+    '絞り込みのやり直し: 2 回まで、1 回 5 秒待つ(開き直さない)',
+    '主キーの値の作り方: clients.code は目印と番号の文字',
+    '主キーの値の作り方: groups.id は今ある最大の番号の次からの番号',
+    '値なしの列に入れた値: clients.memo',
+    '項目にしない見出し: 「操作」(値を持たない列)',
+    'アダプタで合わせた所: afterOpen(一覧の読み込みを待つ。開いた直後は初めの表示に戻る)',
+    'アダプタの前に調べたこと: 絞り込みの欄が消える',
+  ]);
+});
+t('--summary: 合わせた所がないときは空の配列を書く。draft.json がないときは終了コード 2', () => {
+  const d = dir(); put(d, 'draft.json', {});
+  assert.strictEqual(run(d, '--summary').code, 0); assert.deepStrictEqual(get(d, 'draft.json').adjusted, []);
+  assert.deepStrictEqual(summaryLines(undefined, undefined, undefined, undefined), []);
+  assert.strictEqual(run(dir(), '--summary').code, 2);
+});
+
+fs.rmSync(root, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

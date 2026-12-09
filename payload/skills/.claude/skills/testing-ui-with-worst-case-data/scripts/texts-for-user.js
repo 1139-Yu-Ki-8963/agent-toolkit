@@ -10,7 +10,7 @@
 //   db-confirm          step 3-15 の、テスト用の DB に入れる行の表示と質問の文(<一時フォルダ>/db-plan.json)。
 //   report-overwrite    step 7-8 の質問の文。
 //   summary-list        step 7-10 の崩れの一覧。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
-//   done                step 7-10 のユーザーへの完了の報告。
+//   done                step 7-10 のユーザーへの完了の報告。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、レポートの置き場にあるか、一時フォルダに step 7-14 が写す元があるものだけ足す。
 //   stop                中止の表示。--step <番号> と、--reason <文> --next <文> --artifacts <パスの一覧か なし>、または --preset <tools-declined | overwrite-declined | db-declined | report-declined>(--missing は tools-declined だけ)、または --from-file(<一時フォルダ>/stop.json の reason、next、artifacts)。
 //   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に足す。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
 // 入力(一時フォルダ): confirmed-request.json(read-request.js)、target.json(read-target.js)、confirmed-input.json(place-answer)、compare.json({ "<最終出力の名前>": [{ path, writePath, result, change }] }。make-switch.js と record-compare が書く)、db-plan.json({ tables, rowCount, env, files: [{ path, result, change }], seqTables。make-db-tests.js が書く)。
@@ -189,9 +189,17 @@ function outputPaths(ctx, name) {
     }
     case '切り替えの組み込み': return [{ path: joinDisp(dest, 'worst-case-switch.js') }].concat(hasProject ? [] : [{ path: joinDisp(dest, comp + '.worst-case.html') }]);
     case '崩れのレポート': return [{ path: reportPath(inp) }];
+    case 'アダプタ': case '調べて合わせた記録': case '合わせ方': {
+      // done は step 7-14 の写しより前に走るので、レポートの置き場に既にあるか、step 7-14 が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
+      const [suffix, src] = DB_FILES[name];
+      const p = joinDisp(inp['レポートの置き場'], comp + suffix);
+      return fs.existsSync(path.resolve(ctx.cwd, p)) || fs.existsSync(path.join(ctx.tmp, src)) ? [{ path: p }] : [];
+    }
     default: return [];
   }
 }
+// DB の道で step 7-14 がレポートの置き場に写す最終出力の、名前の後ろと、写すかを決める一時フォルダのファイル。
+const DB_FILES = { 'アダプタ': ['.adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['.adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['.adjust.json', 'adjust.json'] };
 function reportPath(inp) { return joinDisp(inp['レポートの置き場'], inp['部品の名前'] + '.崩れのレポート.html'); }
 // その実行で作る最終出力の行(最終出力の表の順)。chat は、チャットへの表示の行。
 function outputRows(inp) {
@@ -245,8 +253,13 @@ function summaryList(ctx, a) {
 }
 function done(ctx) {
   const lines = ['**' + skillTitle() + ' が完了しました**'];
-  for (const r of outputRows(ctx.input)) {
+  const inp = ctx.input;
+  const rows = outputRows(inp);
+  // DB の道の 3 つのファイルは、最終出力の表の順(崩れのレポートの後ろ)に、あるものだけを並べる。
+  if (inp['点検の道'] === 'DB' && inp['作る範囲'] === FULL) rows.splice(rows.findIndex(r => r.name === '崩れのレポート') + 1, 0, ...Object.keys(DB_FILES).map(name => ({ name, optional: true })));
+  for (const r of rows) {
     if (r.chat) continue;
+    if (r.optional && !outputPaths(ctx, r.name).length) continue;
     lines.push('- ' + r.name + ': ' + outputPaths(ctx, r.name).map(p => p.path + (p.result === '同じ' ? '(変更なし)' : '')).join('、'));
   }
   return lines.join('\n') + '\n';

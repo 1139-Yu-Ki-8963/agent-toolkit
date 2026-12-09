@@ -10,7 +10,12 @@
 //   ふだんの 1 行の取り方: ブラウザ側は dataFile を Node の vm で読んで最初の行(.json は JSON.parse、.ts は stripTypeScriptTypes で型を除く。export と const/let は vm で読める形に直す。行の配列が 2 つ以上あるときは target.json の dataVar の名前の配列)、API は <一時フォルダ>/api-sample.json の measure.json の api.rows が指す配列の最初の行、DB は <一時フォルダ>/kit-rows.json の { "row": { <項目>: <値> }, "built": <テストが作った行か>, "columns": { <列>: { "nullable": <真偽>, "primaryKey": <真偽> } } } の row。
 // 型の決め方: q0(DB の道だけ)、q1、q2 のどれかが はい なら そのほか、q3 は メール、q4 は 日付、q5 は 数、q6 は 氏名、q7 は 住所、どれも いいえ なら 文字。最初の はい で決める。
 // 画面に出す名前: heading の text。heading が "ない" のときは name。英字の項目の名前の括弧と列の番号を持つ text は外れ(make-values.js の決まりと同じ)。
-// 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal }、<一時フォルダ>/items-list.md(表示する値の一覧。チャットにそのまま出す)。
+// 項目にしない見出し: items-facts.json の任意の欄 otherHeadings = [{ text(見出しの文字)、reason("値を持たない列" か "ふだんの 1 行にない値")、evidence(根拠) }]。書いたときだけ、次を外れとする。
+//   <一時フォルダ>/failure.json の tag が "unknown-headings" でない(ファイルがないときも外れ)。
+//   evidence の引用が、ふだんの 1 行の列の名前を、語として 1 つでも含む(前後が英数字と _ でない所で一致。行の値を描く列は項目にするため)。
+//   <一時フォルダ>/probe.json の columns の、heading が text と同じ組の holdsRowValue が false でない(組がないときも外れ)。
+//   text が、項目の画面に出す名前(heading の text。heading が "ない" の項目は name)と同じ。
+// 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal, others(otherHeadings を書いたときだけ [{ text, reason, source("<ファイル>:<行>") }]) }、<一時フォルダ>/items-list.md(表示する値の一覧と、others があるときは項目にしない見出しの一覧。チャットにそのまま出す)。
 // 入れ子の項目(items-facts.json の name に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)があるときは、中止(理由、ユーザーが次にすること、中止までの成果物の 3 行、終了コード 2)。
 // 終了コード: 0 は合格(標準出力に「書いた:」の行)、1 は外れあり(「外れ: <道>: <理由>」を 1 行ずつ)、3 は止まる(決まらないがある、2 回直しても外れた)、2 は呼び出しの誤りか、ふだんの 1 行を取れない(標準エラーか標準出力に「止まる:」か「失敗:」)。
 'use strict';
@@ -135,6 +140,33 @@ function problemsOf(data, ctx) {
       }
     }
   });
+  if (Array.isArray(data.otherHeadings)) out.push(...otherProblems(data, ctx));
+  return out;
+}
+
+const readTmpJson = (tmp, name) => { try { return JSON.parse(fs.readFileSync(path.join(tmp, name), 'utf8')); } catch (e) { return null; } };
+const squeeze = s => String(s).replace(/\s+/g, ' ').trim();
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// 項目にしない見出し otherHeadings を、failure.json の tag、ふだんの 1 行の列の名前、probe.json の columns、項目の画面に出す名前と照らす。
+function otherProblems(data, ctx) {
+  const out = [];
+  const failure = readTmpJson(ctx.tmp, 'failure.json');
+  const tag = failure && typeof failure.tag === 'string' ? failure.tag : null;
+  if (tag !== 'unknown-headings') out.push({ path: 'otherHeadings', reason: '項目にしない見出しは、測るテストの失敗の種類が unknown-headings のときだけ書ける(failure.json の tag: ' + (tag || 'なし') + ')' });
+  const probe = readTmpJson(ctx.tmp, 'probe.json');
+  const pcols = probe && Array.isArray(probe.columns) ? probe.columns : [];
+  const columns = Object.keys(ctx.row);
+  const labels = data.items.map(it => squeeze(it.heading === 'ない' ? it.name : it.heading.text));
+  data.otherHeadings.forEach((o, i) => {
+    const at = 'otherHeadings[' + i + ']';
+    const words = columns.filter(c => new RegExp('(?<![A-Za-z0-9_])' + escapeRe(c) + '(?![A-Za-z0-9_])').test(o.evidence.quote));
+    if (words.length) out.push({ path: at + '.evidence.quote', reason: '引用が、ふだんの 1 行の列の名前(' + words.join('、') + ')を含む(行の値を描く列は、項目にする)' });
+    const p = pcols.find(c => c && c.heading === o.text);
+    if (!p) out.push({ path: at + '.text', reason: '見出し「' + o.text + '」の組が、probe.json の columns にない' });
+    else if (p.holdsRowValue !== false) out.push({ path: at + '.text', reason: '見出し「' + o.text + '」は、probe.json の columns で holdsRowValue が false でない(行の値を持つ列は、項目にする)' });
+    if (labels.includes(squeeze(o.text))) out.push({ path: at + '.text', reason: '見出し「' + o.text + '」が、項目の画面に出す名前と同じ' });
+  });
   return out;
 }
 
@@ -152,7 +184,9 @@ function build(data, row, isDb, base) {
   }));
   const normal = {};
   for (const it of data.items) normal[it.name] = it.normalValue ? it.normalValue.value : JSON.parse(JSON.stringify({ v: row[it.name] })).v;
-  return { items, normal };
+  if (!Array.isArray(data.otherHeadings)) return { items, normal };
+  const others = data.otherHeadings.map(o => ({ text: o.text, reason: o.reason, source: loc(o.evidence, base) }));
+  return { items, normal, others };
 }
 
 function listText(built, data, base) {
@@ -166,7 +200,10 @@ function listText(built, data, base) {
       '- 止まる項目か: ' + (it.stops ? '止まる' : '止まらない'),
       '- 上限: ' + (it.limit === null ? '上限なし' : it.limit + '(' + it.limitFrom + ')')].join('\n');
   });
-  return '**表示する値の一覧**\n\n' + blocks.join('\n\n') + '\n';
+  const text = '**表示する値の一覧**\n\n' + blocks.join('\n\n') + '\n';
+  if (!built.others) return text;
+  const others = built.others.map(o => ['**' + o.text + '**', '- 理由: ' + o.reason, '- 出どころ: ' + o.source].join('\n'));
+  return text + '\n**項目にしない見出し**\n\n' + others.join('\n\n') + '\n';
 }
 
 // 入れ子の項目の名前(名前に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)を、記入の順に返す。
@@ -203,7 +240,7 @@ function main(argv) {
     return 2;
   }
   const result = fj.error ? { ok: false, violations: [fj.error], undecided: [] }
-    : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb, base, built: !!(kit && kit.built), columns: kit ? kit.columns : null }) });
+    : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb, base, tmp, built: !!(kit && kit.built), columns: kit ? kit.columns : null }) });
   const out = finish('items', result, tmp);
   if (out.code === 0) {
     const built = build(fj.data, row, isDb, base);

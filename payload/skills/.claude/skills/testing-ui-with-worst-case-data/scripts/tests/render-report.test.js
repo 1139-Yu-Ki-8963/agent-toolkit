@@ -66,6 +66,14 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const h = render(old, photos(), f => fs.readFileSync(path.join(tmp, f)));
       assert.ok(h.includes('<h1>見本/一覧.html の崩れのレポート</h1>') && !h.includes('<dt>場所</dt>'));
     });
+    await t('点検した画面は、adjusted が空でない配列のときだけ「合わせた所」と 1 行ずつを出し、ないときと空のときは出さない', () => {
+      const a = report(); a.adjusted = ['絞り込みを 3 回やり直した', '子の表の name に <印> を入れた'];
+      const s = section(render(a, photos(), f => fs.readFileSync(path.join(tmp, f))), 'summary');
+      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:1.2em"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
+      assert.ok(!section(html, 'summary').includes('合わせた所'));
+      const e = report(); e.adjusted = [];
+      assert.ok(!render(e, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('合わせた所'));
+    });
     await t('直すところの一覧は、番号、困り方、起きることと困ること、出る条件、観点を持ち、重さの順に並び、行を押すと開く', () => {
       const s = section(html, 'summary');
       order(s, ['<th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th>', 'data-fix="2"', 'data-fix="1"', 'data-fix="3"']);
