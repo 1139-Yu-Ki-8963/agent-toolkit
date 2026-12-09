@@ -100,6 +100,10 @@ try {
   raw2.close();
   const cols2 = q.listColumns(db);
   check('読み取り: sqlite の既定の値は、整数の主キーと DEFAULT の列で真、文字の主キーとほかの列で偽。長さの上限は null', same(cols2.notes.map((c) => c.hasDefault), [true, false, false, false]) && same(cols2.codes.map((c) => [c.name, c.hasDefault, c.maxLength]), [['code', false, null], ['n', true, null], ['label', false, null]]), JSON.stringify(cols2));
+  const raw3 = new DatabaseSync(dbFile);
+  raw3.prepare('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT) WITHOUT ROWID').run();
+  raw3.close();
+  check('読み取り: sqlite の WITHOUT ROWID の表の INTEGER の主キーは、DB が値を振らないので、既定の値を偽にする', q.listColumns(db).tags[0].hasDefault === false, JSON.stringify(q.listColumns(db).tags));
   check('読み取り: maxOf は列の最大の値を数で返し、行がない表と数でない値は null', q.maxOf(db, 'codes', 'n') === 11 && q.maxOf(db, 'codes', 'code') === null && (() => { q.deleteRows(db, 'codes', [{ code: 'a' }, { code: 'b' }]); return q.maxOf(db, 'codes', 'n') === null; })());
   check('読み取り: sqlite の整数の主キーは、値なしを許す列として返り、主キーかで見分けられる', cols.notes[0].nullable === true && cols.notes[0].primaryKey === true, JSON.stringify(cols.notes[0]));
   // 更新
@@ -204,6 +208,7 @@ try {
   check('mysql: 受け付けなかった行は、ERROR の行だけを理由に持ち、ほかの行を続ける', mi.failed.length === 1 && mi.failed[0].index === 1 && mi.failed[0].reason === 'ERROR 1062 (23000) at line 1: Duplicate entry', JSON.stringify(mi.failed));
   fs.rmSync(mlog);
   check('mysql: 数えるは、頭の一致を、utf8mb4 のバイトの INSTR で比べる', my.countWhere(mdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && mcalls()[0].sql.includes('WHERE INSTR(CAST(CONVERT(`body` USING utf8mb4) AS BINARY), CAST(CONVERT(X\'' + hex('E2E-') + '\' USING utf8mb4) AS BINARY)) = 1'), mcalls()[0]?.sql);
+  check('mysql: 既定の値の字 NULL(MariaDB)を既定の値としない。長さの上限は char と varchar だけ(TEXT の上限は byte の数なので読まない)', /c\.COLUMN_DEFAULT <> \\?'NULL\\?'/.test(fs.readFileSync(path.join(myDir, 'prep', 'data.ts'), 'utf8')) && /WHEN c\.DATA_TYPE IN \(\\?'char\\?', \\?'varchar\\?'\) THEN c\.CHARACTER_MAXIMUM_LENGTH/.test(fs.readFileSync(path.join(myDir, 'prep', 'data.ts'), 'utf8')));
   check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'text', nullable: true, primaryKey: false, hasDefault: false, maxLength: 65535 }] }));
   const mu = my.updateRows(mdb, 'notes', [{ where: { body: null }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   const mUp = mcalls()[2]?.sql ?? '';
@@ -241,6 +246,7 @@ try {
   process.env.FAKE_SQLCMD_LOG = slog;
   const { mod: ss, dir: ssDir } = await load('sqlserver');
   const text4 = [myDir, ssDir].map((d) => fs.readFileSync(path.join(d, 'prep', 'data.ts'), 'utf8')).join('\n');
+  check('sqlserver: rowversion と timestamp の列は、DB が値を入れる列として既定の値を真にする', /CASE WHEN c\.DATA_TYPE IN \(\\?'timestamp\\?', \\?'rowversion\\?'\)/.test(fs.readFileSync(path.join(ssDir, 'prep', 'data.ts'), 'utf8')));
   check('mysql と sqlserver の書いた TypeScript も、enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text4));
   const sdb = { kind: 'sqlserver', sqlcmd: [process.execPath, fakeSqlcmd] };
   const scalls = () => (fs.existsSync(slog) ? fs.readFileSync(slog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
