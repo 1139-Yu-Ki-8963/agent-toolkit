@@ -29,7 +29,7 @@ if (process.platform !== 'darwin') {
   process.exit(0);
 }
 const text = titles.map((t) => t.replace(/[\r\n]+/g, ' ')).join('、');
-const script = 'display notification ("返信待ちが増えました: " & item 1 of argv) with title "session-triage"';
+const script = 'display notification ("返信待ちが増えました: " & item 1 of argv) with title "triaging-sessions"';
 try {
   execFileSync('osascript', ['-e', 'on run argv', '-e', script, '-e', 'end run', text], { stdio: ['ignore', 'ignore', 'pipe'] });
 } catch (err) {
