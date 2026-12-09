@@ -35,9 +35,9 @@ const report = (out, results) => {
 };
 if (a.includes('telemetry')) { console.log('Status: disabled'); process.exit(0); }
 if (a.includes('doctor')) process.exit(Number(process.env.FAKE_NPM_DOCTOR || 0));
-if (a[1] === 'prep:check') { report('results/prep', ['TC-001', 'TC-002'].map((id) => ({ kind: 'test', selected: true, status: 'passed', titlePath: ['[準備] 結合-' + id, '手順の最初の画面に対象のデータが出る'] }))); process.exit(0); }
+if (a[1] === 'prep:check') { report('results/prep', (process.env.FAKE_PREP_IDS ?? 'TC-001,TC-002').split(',').filter(Boolean).map((id) => ({ kind: 'test', selected: true, status: 'passed', titlePath: ['[準備] 結合-' + id, '手順の最初の画面に対象のデータが出る'] }))); process.exit(0); }
 const o = a.indexOf('--output');
-if (o >= 0) { report(a[o + 1], ['clerk', 'manager'].map((n) => ({ kind: 'test', selected: true, status: 'passed', titlePath: [n + ' でログインする'] }))); process.exit(0); }
+if (o >= 0) { report(a[o + 1], (process.env.FAKE_LOGINS ?? 'clerk,manager').split(',').filter(Boolean).map((n) => ({ kind: 'test', selected: true, status: 'passed', titlePath: [n + ' でログインする'] }))); process.exit(0); }
 process.exit(1);
 `);
 fs.chmodSync(path.join(bin, 'npm'), 0o755);
@@ -61,7 +61,7 @@ const replace = (dir, p, a, b) => w(dir, p, fs.readFileSync(at(dir, p), 'utf8').
 const EV = [{ source: { file: 'src/app.ts', line: 1 } }];
 const val = (value) => ({ value, evidence: EV });
 const varOf = (e) => `E2E_USER_${e.toUpperCase().replaceAll('-', '_')}_PASSWORD`;
-const account = (e2eName, role, team = 'なし') => ({ id: e2eName, name: `${role}のアカウント`, e2eName, role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'e2e の seed で足す', howToAdd: 'アプリの管理の API の「利用者を足す」', status: 'できている', evidence: EV });
+const account = (e2eName, role, team = 'なし') => ({ id: e2eName, name: `${role}のアカウント`, e2eName, kind: 'テスト専用の利用者', use: '使う', role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'e2e の seed で足す', howToAdd: 'アプリの管理の API の「利用者を足す」', status: 'できている', evidence: EV });
 const usage = (caseName, e2eName, role, team = 'なし', caseIds = ['TC-001', 'TC-002']) => ({ id: `${e2eName}-${role}`, name: `${role}のアカウント`, caseName, e2eName, role, team, username: `e2e-${e2eName}`, passwordVar: varOf(e2eName), howCreated: 'e2e の seed で足す', caseIds, status: 'できている', evidence: EV });
 const INFO_OK = () => ({
   meta: { title: '注文の管理 E2E テスト準備情報', subtitle: 'テスト用の環境、アカウント、画面、データ、実行の方法', app: '注文の管理', sources: ['docs/テストケース/注文.md'] },
@@ -94,7 +94,7 @@ function makeOk(dir) {
   w(dir, 'package-lock.json', JSON.stringify({ packages: { 'node_modules/e2e': { version: '0.26.1' }, 'node_modules/@e2e-dev/web': { version: '0.17.2' } } }));
   w(dir, '.npmrc', 'save-exact=true\nengine-strict=true\n');
   w(dir, '.config/e2e/telemetry.json', JSON.stringify({ enabled: false }));
-  w(dir, '.env.local', `E2E_USER_CLERK_PASSWORD=${SECRET}\n`);
+  w(dir, '.env.local', `E2E_USER_CLERK_PASSWORD=${SECRET}\nE2E_USER_MANAGER_PASSWORD=${SECRET}-m\n`);
   w(dir, 'e2e.config.ts', 'export default {};\n');
   w(dir, 'tests/auth.setup.e2e.ts', "await app.open('/login');\n");
   w(dir, 'tests/結合-TC-001.e2e.ts', "await app.open('/orders');\n");
@@ -214,12 +214,84 @@ try {
   const r9b = run(acc, {}, '結合');
   check('アカウントは 1 で、accounts の空の欄と、決まりと違う変数の名前と、accounts にない e2e の名前を出す', code(r9b.stdout, 'アカウント') === '1' && /アカウント\.accounts clerk: 欄 howToAdd が空か「<…>」のまま/.test(r9b.stdout) && /アカウント\.accounts manager: パスワードの変数が「MANAGER_PASSWORD」で、E2E_USER_MANAGER_PASSWORD でない/.test(r9b.stdout) && /アカウント\.usages desk: e2e の名前が、アカウント\.accounts にない/.test(r9b.stdout), r9b.stdout.trim());
 
-  // 指摘あり(例 3 の続き): ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行(事前準備のアカウントの行)。
+  // 指摘あり(例 3 の続き): kind が「テスト専用の利用者」で、ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行。
   const only = path.join(tmp, 'only');
   makeOk(only);
   info(only, (c) => { c.アカウント.accounts[0].username = 'shop-clerk'; c.アカウント.accounts[1].howCreated = 'seed にある'; });
   const r9c = run(only, {}, '結合');
-  check('アカウントは 1 で、ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行を出す', code(r9c.stdout, 'アカウント') === '1' && /clerk: ユーザー名が e2e- で始まらない/.test(r9c.stdout) && /manager: 作り方が/.test(r9c.stdout), r9c.stdout);
+  check('アカウントは 1 で、e2e- で始まらないテスト専用の利用者と、作り方がテスト専用の利用者を足す作り方でない行を出す', code(r9c.stdout, 'アカウント') === '1' && /clerk: kind が「テスト専用の利用者」で、ユーザー名が e2e- で始まらない/.test(r9c.stdout) && /manager: kind が「テスト専用の利用者」で、作り方が/.test(r9c.stdout), r9c.stdout);
+  // 指摘あり(例 3 の続き): kind と use の値が決まりの字でない行と、パスワードのファイルが「ない」のに use が「使う」の既にある利用者。
+  makeOk(only);
+  info(only, (c) => {
+    c.アカウント.accounts[0].kind = '事前準備';
+    c.アカウント.accounts[1].use = '使わない';
+    c.アカウント.passwordFile = val('ない');
+    c.アカウント.accounts.push({ ...account('admin', '管理者'), kind: '既にある利用者', username: 'admin', howCreated: '既にある(README.md の「テスト用のアカウント」の表)' });
+  });
+  const r9d = run(only, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
+  check('アカウントは 1 で、決まりの字でない kind と use と、パスワードのファイルのない「使う」の既にある利用者を出す', code(r9d.stdout, 'アカウント') === '1' && /clerk: 欄 kind が「事前準備」で/.test(r9d.stdout) && /manager: 欄 use が「使わない」で/.test(r9d.stdout) && /admin: kind が「既にある利用者」で use が「使う」なのに、アカウント\.passwordFile が「ない」/.test(r9d.stdout) && /admin: kind が「既にある利用者」で use が「使う」なのに、アカウント\.facts に/.test(r9d.stdout), r9d.stdout);
+
+  // 正常(例 8: 注文の一覧と詳細。既にある利用者): パスワードのファイルと、テスト専用の環境だと書く引用を持つ、e2e- でない既にある利用者の「使う」の行は、
+  // アカウントも秘密の値も 0。パスワードのファイルの場所は、絶対のパスと、e2e のフォルダからの相対のパスと、頭の ~/ のどれでも同じに解く。
+  const PW = 'Sentinel-PW-9f3a';
+  const FACT = { id: 'test-only', name: 'アプリの標準の文書が、テスト用の環境をテスト専用の環境だと書く行', value: '「ステージングはテスト専用の環境です」', evidence: [{ source: { file: 'README.md', line: 40 } }] };
+  const admin = (use) => ({ ...account('admin', '管理者'), kind: '既にある利用者', use, username: 'admin', howCreated: '既にある(README.md の「テスト用のアカウント」の表)', howToAdd: 'パスワードのファイルに E2E_USER_ADMIN_PASSWORD を置く', status: use === '使う' ? 'できている' : 'まだ' });
+  const home = path.join(tmp, 'home');
+  const places = [['絶対のパス', path.join(tmp, 'secrets', 'shop-e2e.txt'), (p) => p], ['相対のパス', path.join(tmp, 'exist-rel', 'secrets', 'shop-e2e.txt'), () => 'secrets/shop-e2e.txt'], ['頭の ~/', path.join(home, 'shop-e2e.txt'), () => '~/shop-e2e.txt']];
+  for (const [label, file, value] of places) {
+    const ex = path.join(tmp, label === '相対のパス' ? 'exist-rel' : `exist-${places.findIndex((x) => x[0] === label)}`);
+    makeOk(ex);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `E2E_USER_ADMIN_PASSWORD=${PW}\n`);
+    info(ex, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(value(file)); c.アカウント.facts = [FACT]; });
+    const rx = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
+    check(`既にある利用者の「使う」の行(パスワードのファイルは${label})は、すべて 0`, rx.status === 0 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0', rx.stdout.trim());
+    // 指摘あり: パスワードのファイルの値が、テストのファイルと、テストの題名にある。値は出さない。
+    w(ex, 'tests/leak.e2e.ts', `test('${PW} でログインする', async () => {});\n`);
+    const ry = run(ex, { FAKE_LOGINS: 'clerk,manager,admin', HOME: home }, '結合');
+    check(`パスワードのファイル(${label})の値の漏れは、秘密の値が 1 で、ファイルの名前と伏せた題名を出し、値を出さない`, code(ry.stdout, '秘密の値') === '1' && ry.stdout.includes('tests/leak.e2e.ts: 秘密の値が 1 種類ある') && ry.stdout.includes('パスワードの変数 E2E_USER_ADMIN_PASSWORD の値が、tests/leak.e2e.ts のテストの題名「*** でログインする」') && !`${ry.stdout}${ry.stderr}`.includes(PW), `${ry.stdout}${ry.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
+  }
+  // 指摘あり(例 8 の続き): 同じ変数の名前が .env.local とパスワードのファイルの両方にあり、use が「使う」のアカウントの変数がどちらにもない。名前だけを出す。
+  const both = path.join(tmp, 'both');
+  makeOk(both);
+  fs.writeFileSync(path.join(tmp, 'secrets', 'both.txt'), `E2E_USER_CLERK_PASSWORD=${PW}\n`);
+  info(both, (c) => { c.アカウント.accounts.push(admin('使う')); c.アカウント.passwordFile = val(path.join(tmp, 'secrets', 'both.txt')); c.アカウント.facts = [FACT]; });
+  const rb = run(both, { FAKE_LOGINS: 'clerk,manager,admin' }, '結合');
+  check('秘密の値は 1 で、両方のファイルにある変数の名前と、どちらにもない「使う」の変数の名前を出し、値を出さない', code(rb.stdout, '秘密の値') === '1' && /変数 E2E_USER_CLERK_PASSWORD が、\.env\.local とパスワードのファイル/.test(rb.stdout) && /変数 E2E_USER_ADMIN_PASSWORD: use が「使う」のアカウント admin の変数が/.test(rb.stdout) && !rb.stdout.includes(PW) && !rb.stdout.includes(SECRET), rb.stdout.trim());
+
+  // 正常(例 9: 注文の一覧と詳細。使わない既にある利用者): 前提条件の「だれ: 管理者。」の TC-001 が、use が「使わない: <理由>」の既にある利用者を使う。
+  // パスワードのファイルは「ない」。その利用者のログインのテストと状態、TC-001 の群「[準備] 結合-TC-001」と要るデータの状態を求めず、すべて 0 で、使わないアカウントの行を出す。
+  const NO_PW = '使わない: パスワードのファイルが渡されていない';
+  const unused = path.join(tmp, 'unused');
+  makeOk(unused);
+  replace(unused, '元/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の一覧', 'だれ: 管理者。画面: 注文の一覧');
+  info(unused, (c) => {
+    c.アカウント.accounts.push(admin(NO_PW));
+    c.アカウント.passwordFile = val('ない');
+    c.アカウント.usages = [usage('管理者', 'admin', '管理者', 'なし', ['TC-001']), usage('店員か店長', 'clerk', '店員', 'なし', ['TC-002']), usage('店員か店長', 'manager', '店長', 'なし', ['TC-002'])];
+    c.アカウント.usages[0].status = 'まだ';
+    c.データ.requiredData[0].status = 'まだ';
+  });
+  const ru = run(unused, { FAKE_PREP_IDS: 'TC-002' }, '結合');
+  check('使わない既にある利用者の行と、その ID の群と状態を求めず、すべて 0', ru.status === 0 && code(ru.stdout, 'アカウント') === '0' && code(ru.stdout, '計画と prep') === '0', ru.stdout.trim());
+  check('使わないアカウントの行を、ID と e2e の名前と use の値で出す', ru.stdout.includes(`使わないアカウントの行: TC-001: admin(${NO_PW})`) && !/使わないアカウントの行: TC-002/.test(ru.stdout), ru.stdout.trim());
+  // 指摘あり(例 9 の続き): 同じ準備情報で、admin を「使う」に変えると、群と状態とログインのテストを求める。
+  info(unused, (c) => { c.アカウント.accounts.find((a) => a.e2eName === 'admin').use = '使う'; });
+  const ru2 = run(unused, { FAKE_PREP_IDS: 'TC-002' }, '結合');
+  check('「使う」の利用者の ID は、群と状態とログインのテストを求め、計画と prep とアカウントが 1', code(ru2.stdout, '計画と prep') === '1' && /TC-001: 「\[準備\] 結合-TC-001」のテストがない/.test(ru2.stdout) && code(ru2.stdout, 'アカウント') === '1' && /アカウント\.accounts admin: 状態が「まだ」/.test(ru2.stdout) && /データ\.requiredData TC-001: 状態が「まだ」/.test(ru2.stdout), ru2.stdout.trim());
+
+  // 正常(例 10: 図書の貸し出しと返却。テスト専用の利用者を作らないアプリ): .env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0。
+  const none = path.join(tmp, 'none');
+  makeOk(none);
+  fs.rmSync(path.join(none, '.env.local'));
+  info(none, (c) => { for (const a of c.アカウント.accounts) { a.use = NO_PW; a.status = 'まだ'; } for (const u of c.アカウント.usages) u.status = 'まだ'; for (const d of c.データ.requiredData) d.status = 'まだ'; c.アカウント.passwordFile = val('ない'); });
+  const rn0 = run(none, {}, '結合');
+  check('.env.local がなく、use が「使う」のアカウントもないときは、すべて 0', rn0.status === 0 && code(rn0.stdout, '秘密の値') === '0' && code(rn0.stdout, 'アカウント') === '0', rn0.stdout.trim());
+  // 指摘あり(例 10 の続き): .env.local がなく、use が「使う」のアカウントがあるときは、秘密の値が 1。
+  makeOk(none);
+  fs.rmSync(path.join(none, '.env.local'));
+  const rn1 = run(none, {}, '結合');
+  check('.env.local がなく、use が「使う」のアカウントがあるときは、秘密の値が 1 で、変数の名前を出す', code(rn1.stdout, '秘密の値') === '1' && /6 文字以上の値がない/.test(rn1.stdout) && /変数 E2E_USER_CLERK_PASSWORD: use が「使う」/.test(rn1.stdout), rn1.stdout.trim());
 
   // 指摘あり(例 4: 会議室の予約): 種類「埋める」(テストケースが決めていない値をアプリから埋めた行)は違反にし、
   // 古い表「仮に決めた点ごとの扱い」の埋めた値があっても合格にしない。表「仮に決めた点ごとの扱い」がないことは違反にしない(makeOk が持たない)。

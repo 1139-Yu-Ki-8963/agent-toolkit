@@ -84,6 +84,39 @@ try {
   check('試しのファイルは 1', code(r2.stdout, '試しのファイル') === '1', r2.stdout.trim());
   check('4 点の点検と判定の形が違えば出す', /TC-001: 4 点の点検が「操作する人 通る」/.test(r2.stdout) && /TC-001: 判定が「3」/.test(r2.stdout), r2.stdout.trim());
 
+  // 指摘あり(例 8: 注文の一覧と詳細。既にある利用者): 準備情報.json の アカウント.passwordFile が指すパスワードのファイルの値がテストのファイルにある。値は出さない。
+  // パスワードのファイルの場所は、絶対のパスと、e2e のフォルダからの相対のパスと、頭の ~/ のどれでも同じに解く(この一時フォルダは git のリポジトリの外)。
+  const PW = 'Sentinel-PW-9f3a';
+  const home = path.join(tmp, 'home');
+  for (const [label, file, value] of [['絶対のパス', path.join(tmp, 'secrets', 'shop-e2e.txt'), (p) => p], ['相対のパス', path.join(tmp, 'pw-rel', 'secrets', 'shop-e2e.txt'), () => 'secrets/shop-e2e.txt'], ['頭の ~/', path.join(home, 'shop-e2e.txt'), () => '~/shop-e2e.txt']]) {
+    const pw = path.join(tmp, label === '相対のパス' ? 'pw-rel' : `pw-${label === '絶対のパス' ? 'abs' : 'home'}`);
+    makeOk(pw);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `E2E_USER_ADMIN_PASSWORD=${PW}\n`);
+    const j = JSON.parse(fs.readFileSync(path.join(pw, '準備情報.json'), 'utf8'));
+    j.categories.アカウント.passwordFile = { value: value(file) };
+    w(pw, '準備情報.json', JSON.stringify(j));
+    const rp0 = spawnSync(process.execPath, [script, '結合'], { cwd: pw, encoding: 'utf8', env: { ...process.env, HOME: home } });
+    check(`パスワードのファイル(${label})の値がどこにもないときは、秘密の値が 0`, code(rp0.stdout, '秘密の値') === '0', rp0.stdout.trim());
+    w(pw, 'tests/結合-TC-002.e2e.ts', `const p = '${PW}';\n`);
+    const rp = spawnSync(process.execPath, [script, '結合'], { cwd: pw, encoding: 'utf8', env: { ...process.env, HOME: home } });
+    check(`パスワードのファイル(${label})の値の漏れは、秘密の値が 1 で、ファイルの名前を出し、値を出さない`, code(rp.stdout, '秘密の値') === '1' && rp.stdout.includes('tests/結合-TC-002.e2e.ts: 秘密の値が 1 種類ある') && !`${rp.stdout}${rp.stderr}`.includes(PW), `${rp.stdout}${rp.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
+  }
+  // 正常(例 10: 図書の貸し出しと返却。テスト専用の利用者を作らないアプリ): .env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0。
+  // use が「使う」のアカウントがあるときは 1。
+  const noenv = path.join(tmp, 'noenv');
+  makeOk(noenv);
+  fs.rmSync(path.join(noenv, '.env.local'));
+  const jn = JSON.parse(fs.readFileSync(path.join(noenv, '準備情報.json'), 'utf8'));
+  jn.categories.アカウント.accounts = [{ e2eName: 'admin', use: '使わない: パスワードのファイルが渡されていない' }];
+  w(noenv, '準備情報.json', JSON.stringify(jn));
+  const rv0 = run(noenv, '結合');
+  check('.env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0', code(rv0.stdout, '秘密の値') === '0', rv0.stdout.trim());
+  jn.categories.アカウント.accounts[0].use = '使う';
+  w(noenv, '準備情報.json', JSON.stringify(jn));
+  const rv1 = run(noenv, '結合');
+  check('.env.local がなく、use が「使う」のアカウントがあるときは、秘密の値が 1', code(rv1.stdout, '秘密の値') === '1' && /6 文字以上の値がない/.test(rv1.stdout), rv1.stdout.trim());
+
   // 正常(実行しない行。例 1: 注文の合計の、2 つのブラウザの手順。承認が空): TC-002 はテストのファイルと実行した結果を持たないが、根拠の決まった提案の行を持つ。
   const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
   const skip = path.join(tmp, 'skip');

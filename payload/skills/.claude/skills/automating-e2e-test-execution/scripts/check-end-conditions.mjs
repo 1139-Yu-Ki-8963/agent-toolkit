@@ -4,6 +4,7 @@
 // 条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を出す。秘密の値は出さない。
 // 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない。
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +81,22 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 // 表の行を、列の名前を鍵にした組にする。
 const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
+// 環境変数のファイル(.env.local とパスワードのファイル)の字から、「<名前>=<値>」の行の値の配列を返す。値を囲む引用符は外す。
+const envValues = (text) => text.split('\n')
+  .map((l) => l.match(/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2'))
+  .filter((v) => v !== undefined);
+// 値を囲む ` を外した字にする。
+const bare = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
+// 準備情報の アカウント.passwordFile の値から、パスワードのファイルの絶対パスを返す。値が空か「ない」のときと、欄がないときは null。
+// check-preparation-gates.mjs の passwordFilePath と同じく、頭の ~ と ~/ はホームのフォルダに展開し、相対のパスは、e2e のフォルダを持つ git のリポジトリの一番上のフォルダ
+// (git のリポジトリでないときは e2e のフォルダ)から解く。
+function passwordFilePath(info) {
+  const p = bare(info?.categories?.アカウント?.passwordFile?.value);
+  if (!p || p === 'ない') return null;
+  const r = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  const top = r.status === 0 ? fs.realpathSync(r.stdout.trim()) : '.';
+  return path.resolve(top, p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
+}
 
 const idOf = (f) => (typeof f === 'string' && f.startsWith(`tests/${stage}-`) && f.endsWith('.e2e.ts') ? f.slice(`tests/${stage}-`.length, -'.e2e.ts'.length) : null);
 const LEFT = /^(コードの誤り|準備の不足|時々落ちる)$/;
@@ -286,12 +303,18 @@ const CONDITIONS = [
     if (r.status === 2 || r.status === null) throw new Unreadable(out[0] ?? 'check-test-files.mjs を実行できない');
     if (r.status !== 0) for (const l of out) fail(l);
   }],
-  // .env.local の 6 文字以上の値が、コードと md にない。値は出さず、ファイルの名前と種類の数だけを出す。
+  // .env.local と、準備情報.json の アカウント.passwordFile が指すパスワードのファイル(「ない」でなく、ファイルがあるとき)の 6 文字以上の値のうち、元の md の中にない値が、
+  // コードと md にない(準備の検査 9 と同じ値を探す)。値は出さず、ファイルの名前と種類の数だけを出す。.env.local がないときは、値のないファイルとして扱い、
+  // 6 文字以上の値が 1 つもないときは、準備情報.json がないか、use が「使う」のアカウントがあるときだけ違反にする。
   ['秘密の値', () => {
-    const vals = read('.env.local').split('\n')
-      .map((l) => l.match(/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2'))
-      .filter((v) => v && v.length >= 6);
-    if (vals.length === 0) fail('.env.local に、6 文字以上の値がない');
+    let info = null;
+    try { info = JSON.parse(fs.readFileSync('準備情報.json', 'utf8')); } catch { info = null; }
+    const pw = passwordFilePath(info);
+    const all = [...(fs.existsSync('.env.local') ? envValues(read('.env.local')) : []), ...(pw && fs.existsSync(pw) ? envValues(read(pw)) : [])].filter((v) => v && v.length >= 6);
+    const accounts = Array.isArray(info?.categories?.アカウント?.accounts) ? info.categories.アカウント.accounts : [];
+    if (all.length === 0 && (!info || accounts.some((a) => bare(a?.use) === '使う'))) fail('.env.local とパスワードのファイルに、6 文字以上の値がない(use が「使う」のアカウントがある)');
+    const given = read(MD);
+    const vals = all.filter((v) => !given.includes(v));
     const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
     for (const f of walk(['tests', 'prep', 'services', 'e2e.config.ts', ...mds])) {
       let s;
