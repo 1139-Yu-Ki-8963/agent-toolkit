@@ -23,9 +23,9 @@ const pw = (e) => `E2E_USER_${String(e).toUpperCase().replaceAll('-', '_')}_PASS
 let seq = 0;
 const nid = (p) => `${p}${seq++}`;
 // アカウント.accounts の行(状態は「できている」)。
-const acct = (e, o = {}) => ({ id: nid('a'), name: `${e} のアカウント`, e2eName: e, role: '店員', team: 'なし', username: `e2e-${e}`, passwordVar: pw(e), howCreated: 'seed にある', howToAdd: '管理の API で足す', status: 'できている', evidence: EV, ...o });
+const acct = (e, o = {}) => ({ id: nid('a'), name: `${e} のアカウント`, e2eName: e, role: '店員', team: 'なし', username: `e2e-${e}`, passwordVar: pw(e), howCreated: 'e2e の seed で足す', howToAdd: '管理の API で足す', status: 'できている', evidence: EV, ...o });
 // アカウント.usages の行(状態は「できている」)。
-const use = (caseName, e, role, team, caseIds, o = {}) => ({ id: nid('u'), name: `${caseName}の${role}`, caseName, e2eName: e, role, team, username: `e2e-${e}`, passwordVar: pw(e), howCreated: 'seed にある', caseIds, status: 'できている', evidence: EV, ...o });
+const use = (caseName, e, role, team, caseIds, o = {}) => ({ id: nid('u'), name: `${caseName}の${role}`, caseName, e2eName: e, role, team, username: `e2e-${e}`, passwordVar: pw(e), howCreated: 'e2e の seed で足す', caseIds, status: 'できている', evidence: EV, ...o });
 // データ.requiredData の行(状態は「できている」)。
 const need = (name, caseIds, o = {}) => ({ id: nid('d'), name, caseIds, status: 'できている', evidence: EV, ...o });
 const scr = (name, url) => ({ id: nid('s'), name, url, howToReach: 'メニュー', paramSource: 'なし', opened: 'できている', evidence: EV });

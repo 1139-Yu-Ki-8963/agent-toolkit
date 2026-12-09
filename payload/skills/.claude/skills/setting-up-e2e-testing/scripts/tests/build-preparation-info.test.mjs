@@ -25,7 +25,7 @@ const minimal = () => ({
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
     アカウント: {
-      accounts: [{ id: 'clerk', name: '店員のアカウント', e2eName: 'clerk', role: '店員', team: 'なし', username: 'e2e-clerk', passwordVar: 'E2E_USER_CLERK_PASSWORD', howCreated: 'seed にある', howToAdd: '管理の API で足す', status: 'できている', evidence: EV }],
+      accounts: [{ id: 'clerk', name: '店員のアカウント', e2eName: 'clerk', role: '店員', team: 'なし', username: 'e2e-clerk', passwordVar: 'E2E_USER_CLERK_PASSWORD', howCreated: 'e2e の seed で足す', howToAdd: '管理の API で足す', status: 'できている', evidence: EV }],
       usages: [], facts: [],
     },
     画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [], screens: [], caseScreens: [] },
