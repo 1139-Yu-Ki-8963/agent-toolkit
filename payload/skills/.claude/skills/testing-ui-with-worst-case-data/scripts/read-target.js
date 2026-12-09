@@ -312,8 +312,8 @@ function inspectKit(configAbs, root) {
   const cfg = readSafe(configAbs);
   if (!cfg || !/\bdefineConfig\s*\(/.test(cfg)) missing.push('設定のファイル(e2e.config.ts の defineConfig)');
   if (!isFile(path.join(dir, 'tools', 'run-e2e.mjs'))) missing.push('e2e を呼ぶスクリプト(tools/run-e2e.mjs)');
-  const hand = readSafe(path.join(dir, '手引き.md'));
-  if (!hand || !/^##\s+テスト用の DB の操作\s*$/m.test(hand)) missing.push('手引き(手引き.md の節「テスト用の DB の操作」)');
+  let db = null; try { db = JSON.parse(readSafe(path.join(dir, '準備情報.json'))).categories['データ'].db; } catch (e) { db = null; }
+  if (!db || !db.kind || typeof db.kind.value !== 'string') missing.push('準備情報(準備情報.json の `データ.db`)');
   const auth = readSafe(path.join(dir, 'tests', 'auth.setup.e2e.ts'));
   if (!auth || !/session\.save\(/.test(auth)) missing.push('ログインの状態を保存する setup(tests/auth.setup.e2e.ts の session.save)');
   const data = readSafe(path.join(dir, 'prep', 'data.ts'));
@@ -340,7 +340,7 @@ function inspectKit(configAbs, root) {
   return {
     dir: rel(dir) || '.',
     config: rel(configAbs),
-    handbook: rel(path.join(dir, '手引き.md')),
+    preparationInfo: rel(path.join(dir, '準備情報.json')),
     authSetup: rel(path.join(dir, 'tests', 'auth.setup.e2e.ts')),
     prepData: rel(path.join(dir, 'prep', 'data.ts')),
     testsDir: rel(path.resolve(dir, testsDir)) || '.',
@@ -775,7 +775,7 @@ function decide(args) {
     if (apiPaths.length >= 2) abort(`対象が描く行を返す API が 2 つ以上ある(${apiPaths.join('、')})。`, '点検する画面が行を取る API を 1 つにしてから、もう一度実行する。');
     if (req.dataOnly) abort('API の道は、点検用のデータと切り替えを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
     const st = scan.storageState.path;
-    if (st && !isFile(path.resolve(root, st))) abort(`ログインの状態のファイル ${st} がない。`, 'プロジェクトの E2E の準備(global setup など)を流して、ログインの状態のファイルを作ってから、もう一度実行する。');
+    if (st && !isFile(path.resolve(root, st))) abort(`ログインの状態のファイル ${st} がない。`, 'プロジェクトの E2E の準備(global setup など)を実行して、ログインの状態のファイルを作ってから、もう一度実行する。');
     out.apiPath = apiPaths[0];
     out.storageStatePath = st || 'なし';
     return finish();

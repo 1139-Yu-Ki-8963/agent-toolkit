@@ -593,7 +593,7 @@ async function openPage(browser, c, base, cond, state, fn, sets) {
 async function withPages(c, fn) {
   let server = null, browser = null;
   try {
-    need(!c.api || typeof c.api.rows === 'string', '測る設定に api.rows がない(--capture を先に流す)');
+    need(!c.api || typeof c.api.rows === 'string', '測る設定に api.rows がない(--capture を先に実行する)');
     const sets = c.api ? JSON.parse(fs.readFileSync(c.values, 'utf8')).sets : undefined;
     let base = c.url;
     if (!str(base)) { server = await serve(c.root); base = 'http://127.0.0.1:' + server.address().port + '/' + c.page.split('/').map(encodeURIComponent).join('/'); }

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 落ちたテストを 1 ファイルずつ 5 回続けて流し、--retries のときは全行を retries 2 で流す(step 5-1)。
+// 落ちたテストを 1 ファイルずつ 5 回続けて実行し、--retries のときは全行を retries 2 で実行する(step 5-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node repeat-failed-tests.mjs <工程> --ids <ID,ID,...> [--retries]
-// 終了コード: 0 は流せた、2 は呼び出しの誤りか、読むファイルがない。
-// 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/ に書く。標準出力の最後の行は、ID ごとの合格の回数と retries の status の JSON とする。
+// 終了コード: 0 は実行できた、2 は呼び出しの誤りか、読むファイルがない。
+// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/ に書く。標準出力の最後の行は、ID ごとの合格の回数と retries の status の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -33,7 +33,7 @@ function npm(args) {
 }
 const mtime = (p) => { try { return fs.statSync(p, { bigint: true }).mtimeNs; } catch { return null; } };
 
-// 流しを 1 つ流し、出力を秘密の行を除いてログに書き、この流しで新しく書かれた report.json の選んだテストを返す。
+// テストを 1 回実行し、出力を秘密の行を除いてログに書き、この実行で新しく書かれた report.json の選んだテストを返す。
 function run(name, output, args) {
   const file = `${output}/report.json`;
   const before = mtime(file);

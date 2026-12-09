@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// read-target.js のテスト。read-target-samples/ の架空の見本を一時フォルダに写し、--collect と --decide を流して、
+// read-target.js のテスト。read-target-samples/ の架空の見本を一時フォルダに写し、--collect と --decide を実行して、
 // ファイルの集め方、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
 // パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、ログインの状態のファイル、部品の名前、
 // 準備の一式の見分け方、わざと外した答え(形が違う、引用がその行にない、決まらない、選択肢の外)で止まること、同じ入力から同じ出力になることを確かめる。
@@ -432,7 +432,7 @@ function kitAnswers(sb) {
     return 'いいえ';
   });
 }
-t('準備の一式(設定、e2e を呼ぶスクリプト、手引きの節、ログインの setup、6 つの関数の印)がそろうときは、点検の道を「DB」にする', () => {
+t('準備の一式(設定、e2e を呼ぶスクリプト、準備情報の DB の操作、ログインの setup、6 つの関数の印)がそろうときは、点検の道を「DB」にする', () => {
   const sb = sandbox(['kit-app']);
   assert.strictEqual(collect(sb, { target: 'kit-app/public/members.html' }).code, 0);
   const kit = jr(sb, 'target-scan.json').kit;
@@ -456,7 +456,7 @@ t('準備の一式(設定、e2e を呼ぶスクリプト、手引きの節、ロ
 t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けたものの名前を挙げて中止する(開発サーバーの URL も API もないとき)', () => {
   const cases = [
     ['kit-app/e2e/tools/run-e2e.mjs', 'e2e を呼ぶスクリプト(tools/run-e2e.mjs)'],
-    ['kit-app/e2e/手引き.md', '手引き(手引き.md の節「テスト用の DB の操作」)'],
+    ['kit-app/e2e/準備情報.json', '準備情報(準備情報.json の `データ.db`)'],
     ['kit-app/e2e/tests/auth.setup.e2e.ts', 'ログインの状態を保存する setup(tests/auth.setup.e2e.ts の session.save)'],
     ['kit-app/e2e/prep/data.ts', '汎用の DB の操作の 6 つの関数'],
   ];
@@ -470,13 +470,13 @@ t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けた�
     assert.ok(r.out.includes('の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、'), r.out);
   }
 });
-t('prep/data.ts の 6 つの関数のうち 1 つが印の外にあるときと、手引きの節の名前が違うときは、欠けるとする', () => {
+t('prep/data.ts の 6 つの関数のうち 1 つが印の外にあるときと、準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
   const sb = sandbox(['kit-app']);
   write(sb.root, 'kit-app/e2e/prep/data.ts', fs.readFileSync(path.join(sb.root, 'kit-app/e2e/prep/data.ts'), 'utf8').replace('export function deleteRows() {}\n', '').replace('ここまで ──', 'ここまで ──\nexport function deleteRows() {}'));
   collect(sb, { target: 'kit-app/public/members.html' });
   assert.strictEqual(jr(sb, 'target-scan.json').kit.items.missing.length, 1);
   const sb2 = sandbox(['kit-app']);
-  write(sb2.root, 'kit-app/e2e/手引き.md', '# x\n\n## テスト用の DB\n');
+  write(sb2.root, 'kit-app/e2e/準備情報.json', '{ "categories": { "データ": { "kinds": [] } } }\n');
   collect(sb2, { target: 'kit-app/public/members.html' });
   assert.strictEqual(jr(sb2, 'target-scan.json').kit.items.missing.length, 1);
 });
@@ -607,7 +607,7 @@ t('API の道で、ログインの状態のファイルがないときは、そ�
   answer(sb, () => 'いいえ');
   const r = decide(sb);
   expectAbort(r, 'ログインの状態のファイル api-app/.auth/user.json がない。');
-  assert.ok(r.out.includes('プロジェクトの E2E の準備(global setup など)を流して、ログインの状態のファイルを作ってから、もう一度実行する。'));
+  assert.ok(r.out.includes('プロジェクトの E2E の準備(global setup など)を実行して、ログインの状態のファイルを作ってから、もう一度実行する。'));
 });
 t('ログインの状態のファイルの指し方: 文字列、定数、別のファイルの定数、use と projects の両方にあるときは use、設定がないときは「なし」', () => {
   const cases = [
@@ -765,7 +765,7 @@ t('2 回直しても外れたときは、「止まる:」を出して終了コ�
   assert.strictEqual(r.code, 3);
   assert.ok(r.out.includes('止まる: target-answers を 2 回直しても外れた'));
 });
-t('外れた所だけを直して流し直すと、通って target.json を書く', () => {
+t('外れた所だけを直して実行し直すと、通って target.json を書く', () => {
   const sb = plainReady();
   const a = validAnswers(sb);
   a[0].answer = 'たぶん';

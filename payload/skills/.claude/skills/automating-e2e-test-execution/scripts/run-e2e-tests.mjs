@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 流さない行を除く全行を 2 回続けて流し、1 ファイルずつ流して、流しごとに report と rows を確かめる(step 4-1)。落ちた流しがあっても、すべての流しを最後まで流す。
+// 実行しない行を除く全行を 2 回続けて実行し、1 ファイルずつ実行して、実行ごとに report と rows を確かめる(step 4-1)。落ちた実行があっても、すべての実行を最後まで行う。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程>
 // 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
-// 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/<流しの名前>.txt に書く。標準出力の最後の行は、流しの結果の要約の JSON とする。
+// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/<実行の名前>.txt に書く。標準出力の最後の行は、実行の結果の要約の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,9 +31,9 @@ function firstTableRows(text) {
   }
   return stop(`${mdPath} に表がない`);
 }
-// 流さない行の ID を返す。流さない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
+// 実行しない行の ID を返す。実行しない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
-// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず、その行を流さない。
+// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず、その行を実行しない。
 // 突き合わせがないか、表がないときは、空を返す。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 function notRunIds(matchPath) {
@@ -57,7 +57,7 @@ const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
 const notRun = notRunIds(`突き合わせ-${stage}.md`);
 const runIds = ids.filter((id) => !notRun.has(id));
-if (runIds.length === 0) stop(`${mdPath} の行がすべて流さない行で、流す行が 0 行`);
+if (runIds.length === 0) stop(`${mdPath} の行がすべて実行しない行で、実行する行が 0 行`);
 let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
@@ -71,7 +71,7 @@ function npm(args) {
 }
 const mtime = (p) => { try { return fs.statSync(p, { bigint: true }).mtimeNs; } catch { return null; } };
 
-// 流しを 1 つ流し、出力を秘密の行を除いてログに書き、この流しで新しく書かれた report.json の run を返す。
+// テストを 1 回実行し、出力を秘密の行を除いてログに書き、この実行で新しく書かれた report.json の run を返す。
 function run(name, output, args) {
   const file = `${output}/report.json`;
   const before = mtime(file);
@@ -106,7 +106,7 @@ function check(name, output, rep, want, all) {
       if (bad.length > 0) failed.push({ id, file, status: bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、') });
     }
   }
-  if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `tests/${f}`, status: 'MD にない行' }); else if (notRun.has(id)) failed.push({ id, file: `tests/${f}`, status: '流さない行のファイル' }); }
+  if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `tests/${f}`, status: 'MD にない行' }); else if (notRun.has(id)) failed.push({ id, file: `tests/${f}`, status: '実行しない行のファイル' }); }
   return { name, output, passed: violations.length === 0 && failed.length === 0, failed, violations };
 }
 
@@ -119,13 +119,13 @@ const runs = [];
 for (const [name, output, args, want, all] of plan) {
   const one = check(name, output, run(name, output, args), want, all);
   runs.push(one);
-  if (!one.passed && one.failed.length === 0) stop(`流し ${name} が落ちたが、落ちたテストの行の ID がない(${one.violations.join('、')})`);
+  if (!one.passed && one.failed.length === 0) stop(`実行 ${name} が落ちたが、落ちたテストの行の ID がない(${one.violations.join('、')})`);
 }
 for (const r of runs) {
-  console.log(`流し ${r.name}(${r.output}): ${r.passed ? '合格' : '不合格'}`);
+  console.log(`実行 ${r.name}(${r.output}): ${r.passed ? '合格' : '不合格'}`);
   for (const v of r.violations) console.log(`${r.name}: ${v}`);
   for (const f of r.failed) console.log(`${r.name}: ${f.id} ${f.file} ${f.status}`);
 }
-if (notRun.size > 0) console.log(`流さない行: ${[...notRun].join('、')}`);
+if (notRun.size > 0) console.log(`実行しない行:${[...notRun].join('、')}`);
 console.log(JSON.stringify({ runs, notRun: [...notRun] }));
 process.exit(runs.every((r) => r.passed) ? 0 : 1);

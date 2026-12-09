@@ -35,14 +35,14 @@ function makeKit(name, o = {}) {
   w(path.join(dir, 'node_modules', 'e2e', 'package.json'), '{}');
   w(path.join(dir, 'tests', 'auth.setup.e2e.ts'), "test.setup('admin でログインする', { sessions: ['admin'] }, async ({ session }) => {\n  await session.save('admin');\n});\n");
   w(path.join(dir, 'services', 'db.ts'), "import { defineService } from 'e2e';\nexport const db = defineService({\n  async *start() {\n    yield {\n" + ops.map(n => '      ' + n + ': () => 1,\n').join('') + '    };\n  },\n});\n');
-  w(path.join(dir, '手引き.md'), '# 取引先の手引き\n| 取引先の一覧 | `/clients` |\n| 管理者 | admin |\n');
+  w(path.join(dir, '準備情報.json'), '{ "categories": {\n  "画面": { "screens": [{ "id": "clients", "name": "取引先の一覧", "url": "/clients" }] },\n  "アカウント": { "accounts": [{ "id": "admin", "name": "管理者", "e2eName": "admin" }] } } }\n');
   w(path.join(dir, 'client.html'), '<input id="q">\n<tbody id="rows">\nCREATE TABLE clients (code, memo)\n');
   return dir;
 }
 const ev = (file, line, quote) => ({ file, line, quote });
 const goodKit = () => ({
-  screenPath: { value: '/clients', evidence: ev('手引き.md', 2, '`/clients`') },
-  authState: { value: 'admin', evidence: ev('手引き.md', 3, '| 管理者 | admin |') },
+  screenPath: { value: '/clients', evidence: ev('準備情報.json', 2, '"url": "/clients"') },
+  authState: { value: 'admin', evidence: ev('準備情報.json', 3, '"e2eName": "admin"') },
   filter: { inputSelector: '#q', submit: 'enter', buttonSelector: 'ない', evidence: ev('client.html', 1, '<input id="q">') },
   readyCheck: { waitFor: 'visible', selector: '#rows tr', evidence: ev('client.html', 2, '<tbody id="rows">') },
 });
@@ -155,7 +155,7 @@ try {
     assert.ok(!/markColumn: *\{|"markColumn"/.test(fs.readFileSync(M_FILE, 'utf8').replace(/\/\/.*$/gm, '')));
   });
   t('絞り込みの欄がない記入(3 つとも ない)は合格し、buildKit は filter を null にする。一部だけ ない、は外れ', () => {
-    const k = goodKit(); k.filter = { inputSelector: 'ない', submit: 'ない', buttonSelector: 'ない', evidence: ev('手引き.md', 2, '`/clients`') };
+    const k = goodKit(); k.filter = { inputSelector: 'ない', submit: 'ない', buttonSelector: 'ない', evidence: ev('準備情報.json', 2, '"url": "/clients"') };
     const F = require('../facts.js');
     assert.deepStrictEqual(F.checkFacts('kit', k, { baseDir: kit }).violations, []);
     assert.strictEqual(M.buildKit(k, goodDb()).filter, null);
@@ -191,7 +191,7 @@ try {
   });
   t('db-plan.json を書く: 入れる表(子の表のみ)、行の数(sets の全部の状態の合計 1007)、使う環境、足すファイル(6 つ、結果は「なし」)、採番(入れる表)。旧方式の欄 collideTables を持たない', () => {
     const p = JSON.parse(fs.readFileSync(path.join(T1, 'db-plan.json'), 'utf8'));
-    assert.deepStrictEqual([p.tables, p.rowCount, p.env, p.seqTables], [['clients'], 1007, '準備の一式の手引きのテスト用の DB', ['clients']]);
+    assert.deepStrictEqual([p.tables, p.rowCount, p.env, p.seqTables], [['clients'], 1007, '準備の一式の準備情報.json が決めるテスト用の DB', ['clients']]);
     assert.deepStrictEqual(p.files.map(f => path.basename(f.path)), M.FILES.map(f => f[1]));
     assert.ok(p.files.every(f => f.result === 'なし' && f.path.includes('.e2e/worst-case/')));
     assert.ok(!('collideTables' in p));
@@ -345,7 +345,7 @@ console.log(JSON.stringify(out));
   const pr = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe.mjs'), libFile], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: path.join(tmp, 'lib') }) });
   let P = null;
   try { P = JSON.parse(pr.stdout); } catch (e) { /* 下のテストが不合格になる */ }
-  t('共通の部品を、偽の DB のサービスで流せる', () => assert.ok(P, pr.stdout + pr.stderr));
+  t('共通の部品を、偽の DB のサービスで実行できる', () => assert.ok(P, pr.stdout + pr.stderr));
   if (P) {
     t('ふだんの 1 行は、子の表の主キーが最小の行と、その行が結ぶ親の行', () => assert.deepStrictEqual([P.normal.child.id, P.normal.parent.gid], [7, 100]));
     t('目印は、頭 WC と values.json から決めた 6 桁の 16 進で、同じ入力から同じ値になる', () => assert.strictEqual(P.mark, 'WC' + crypto.createHash('sha256').update('{"sets":{}}').digest('hex').slice(0, 6)));

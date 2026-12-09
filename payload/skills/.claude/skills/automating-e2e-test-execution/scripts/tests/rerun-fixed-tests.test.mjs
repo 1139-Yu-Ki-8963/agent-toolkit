@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'rerun-fixed-tests.mjs');
 // 偽の npm: 引数を記録し、秘密の行と普通の行を出し、report.json を書く。
-// --last-failed のときは lastFailed の output のファイルを流し、prep:check のときは prepGroups の群を results/prep に書く。
+// --last-failed のときは lastFailed の output のファイルを実行し、prep:check のときは prepGroups の群を results/prep に書く。
 const FAKE_NPM = `#!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
@@ -33,7 +33,7 @@ fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ run: { status: ok ? 'passed' : 'failed', summary: { selected: results.length, passed: n('passed'), failed: n('failed'), flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results } }));
 process.exit(ok ? 0 : 1);
 `;
-const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた流し | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n';
+const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた実行 | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n';
 const OLD = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } });
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'rerun-fixed-tests-'));
 let failures = 0;
@@ -83,7 +83,7 @@ try {
 
   let dir = setup();
   let r = run(dir, ['結合', '--outputs', 'results/all-2,results/single/結合-TC-001'], { lastFailed: LAST });
-  check('流し直しがすべて合格なら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
+  check('実行し直しがすべて合格なら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
   check('npm を output ごとに --last-failed の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify([
     ['run', 'test:e2e', '--', '--last-failed', '--output', 'results/all-2'],
     ['run', 'test:e2e', '--', '--last-failed', '--output', 'results/single/結合-TC-001'],
@@ -91,7 +91,7 @@ try {
   let j = last(r);
   check('最後の行の JSON が output ごとの合否を持ち、prep が null', j && j.prep === null && j.outputs.map((o) => `${o.output}|${o.passed}|${o.failedIds.length}`).join(',') === 'results/all-2|true|0,results/single/結合-TC-001|true|0', r.stdout);
   const log = fs.readFileSync(path.join(dir, 'logs', 'rerun-single-結合-TC-001.txt'), 'utf8');
-  check('ログを logs/rerun-<流しの名前>.txt に書き、普通の行を残す', fs.existsSync(path.join(dir, 'logs', 'rerun-all-2.txt')) && log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
+  check('ログを logs/rerun-<実行の名前>.txt に書き、普通の行を残す', fs.existsSync(path.join(dir, 'logs', 'rerun-all-2.txt')) && log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
   check('ログは秘密の語と鍵の形の文字列の行を除く', !/PASSWORD|eyJ|sk_test_/.test(log), log);
 
   r = run(setup(), ['結合', '--outputs', 'results/all-2'], { lastFailed: LAST, fail: [F2] });
@@ -102,8 +102,8 @@ try {
   dir = setup();
   r = run(dir, ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
   j = last(r);
-  check('--prep で関門 4 と 5 が合格なら終了コード 0', r.status === 0 && j && j.prep && j.prep.passed === true, `${r.status} ${r.stdout}`);
-  check('--prep は setup、prep:check、流し直しの順の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify([
+  check('--prep で準備の検査 4 と 5 が合格なら終了コード 0', r.status === 0 && j && j.prep && j.prep.passed === true, `${r.status} ${r.stdout}`);
+  check('--prep は setup、prep:check、実行し直しの順の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify([
     ['run', 'e2e', '--', 'run', 'tests/auth.setup.e2e.ts', '--output', 'results/setup'],
     ['run', 'prep:check'],
     ['run', 'test:e2e', '--', '--last-failed', '--output', 'results/all-2'],
@@ -146,7 +146,7 @@ try {
   j = last(r);
   check('同じ回の行の 1 つがコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
 
-  // 例 2(図書の貸し出しと返却): 前の流しで落ちたテストが、すべて保留に分かれた output は、流さずに合格にする。
+  // 例 2(図書の貸し出しと返却): 前の実行で落ちたテストが、すべて保留に分かれた output は、実行せずに合格にする。
   const held = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [{ kind: 'test', selected: true, file: F2, status: 'failed' }, { kind: 'test', selected: true, file: F1, status: 'passed' }] } });
   r = run(setup({ 'results/all-2/report.json': held, '仕分け-結合.md': `${SORT_HEAD}| TC-002 | results/all-2 | 保留(テストケースの修正の提案) | 返却のあとの本の状態の名前が設計書と違う(docs/設計/貸し出し.md:61) | なし | 不要 |\n` }), ['結合', '--outputs', 'results/all-2'], { lastFailed: LAST, fail: [F2] });
   j = last(r);

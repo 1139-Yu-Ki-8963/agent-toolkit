@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 元のテストケースの md の行ごとの結果の 5 列を、流した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で決め、
+// 元のテストケースの md の行ごとの結果の 5 列を、実行した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で決め、
 // e2e のフォルダの結果のファイル 結果-<工程>-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node write-results-md.mjs <工程>
 // 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
@@ -88,13 +88,13 @@ function sameRound(id) {
 const why = p.cols.indexOf('根拠');
 const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']], why: why < 0 ? '' : r[why] ?? '' }));
 // このスキルは、提案を元の md にもほかのファイルにも入れない。承認が「する」の提案は、step 2-3 で中止するので、ここに来たら違反にして書かない。
-for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}: ${matchPath} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す)`);
+for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}: ${matchPath} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から実行し直す)`);
 // step 7-1 の終わりの条件(check-end-conditions.mjs の仕分け)と同じ heldRows で、4 点が外れた保留の行と、提案の行がない保留(テストケースの修正の提案)の行を確かめ、あれば結果の md を書かない。
 errors.push(...heldRows(s, p, sortPath, matchPath));
 if (errors.length > 0) finish(null);
-// 流さない行は、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
+// 実行しない行は、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
-// この行は、step 3-4 でテストのファイルを書かず、流さないので、流した結果を読まずに保留にする。戻り値は、当たった頭の語か undefined。
+// この行は、step 3-4 でテストのファイルを書かず、実行しないので、実行した結果を読まずに保留にする。戻り値は、当たった頭の語か undefined。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 const notRunOf = (id) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w)));
 // 判定者を足しても、はいといいえが同数のまま残った行(仕分けの列「判定(はいの数/人数)」で、はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)の証跡に添える語。
@@ -102,7 +102,7 @@ const SPLIT = '判定が割れたまま';
 const voteCol = s.cols.indexOf('判定(はいの数/人数)');
 const notRunIds = new Set();
 
-// テストの結果を、all-1、all-2、1 ファイルずつの流しの順に見て、最初に落ちた流しの report.json のパスと、落ちた役割の一覧を返す。すべて合格なら null を返す。
+// テストの結果を、all-1、all-2、1 ファイルずつの実行の順に見て、最初に落ちた実行の report.json のパスと、落ちた役割の一覧を返す。すべて合格なら null を返す。
 // 「A か B」の行は、1 つのファイルが役割ごとのテスト(題名の末尾が「(<役割>)」)を持ち、すべてが合格のときだけ合格とする。
 function failedIn(id) {
   const file = `tests/${stage}-${id}.e2e.ts`;
@@ -132,7 +132,7 @@ function fill(id, expected) {
   const skipBy = notRunOf(id);
   if (skipBy) {
     notRunIds.add(id);
-    return [`保留(${['テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, `流していない(${skipBy})`, `テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)。\`${matchPath}\``];
+    return [`保留(${['テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, `実行していない(${skipBy})`, `テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)。\`${matchPath}\``];
   }
   const before = errors.length;
   const hit = failedIn(id);
@@ -204,7 +204,7 @@ else {
   if (gotIds.join('\u0000') !== ids.join('\u0000')) errors.push(`${outPath}: 行の ID が、元の md の行の ID と、同じ順で 1 行ずつ同じでない`);
   for (const r of got.rows) {
     if (r.length !== OUT_COLS.length) { errors.push(`${r[0]}: 列の数が ${r.length}(${OUT_COLS.length} のはず)`); continue; }
-    // 流さない行の証跡は、流した結果でなく、突き合わせの提案の表を指す。
+    // 実行しない行の証跡は、実行した結果でなく、突き合わせの提案の表を指す。
     const ck = notRunIds.has(r[0]) ? { ...checks, '証跡と不具合の番号': new RegExp(`\`${matchPath}\``, 'u') } : checks;
     FIVE.forEach((x, k) => { if (!ck[x].test(r[k + 1] ?? '')) errors.push(`${r[0]}: 列「${x}」が /${ck[x].source}/ に合わない`); });
   }

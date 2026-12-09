@@ -26,7 +26,7 @@ const facts = () => ({ items: [
   { name: 'role', draw: ev('list.js', 3, 'r.name.charAt(0)'), heading: 'ない', type: types({}), required: no, stops: no, limit: 'ない', source: ev('members.js', 3, "role: '見本の係'") },
   { name: 'point', draw: ev('list.js', 3, 'r.name.charAt(0)'), heading: { kind: '列名', text: 'ポイント', evidence: ev('table.html', 2, '<th>ポイント</th>') }, type: types({ q5: yes(ev('members.js', 3, 'point: 1200')) }), required: no, stops: no, limit: 'ない', source: ev('members.js', 3, 'point: 1200') },
 ] });
-// 作業フォルダに、ふだんのデータのファイルを指す target.json を置いて流す。
+// 作業フォルダに、ふだんのデータのファイルを指す target.json を置いて実行する。
 function setup(route, extra) {
   const dir = path.join(root, 'w' + (n++)); fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'target.json'), JSON.stringify(Object.assign({ route, dataFile: path.join(SAMPLE, 'members.js') }, extra)));

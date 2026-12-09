@@ -90,9 +90,9 @@ const recText = read(recPath);
 const at = recText.lastIndexOf(`\n## ${RECORD}`);
 if (at < 0 && !recText.startsWith(`## ${RECORD}`)) stop(`${recPath} に、見出し「${RECORD}」の節がない`);
 const recTables = tables(recText.slice(Math.max(at, 0)));
-const logT = recTables.find((x) => x.title === '流したコマンド');
-if (!logT) stop(`${recPath} の最後の節に、節「流したコマンド」の表がない`);
-need(logT, ['時刻', 'コマンド'], `${recPath} の節「流したコマンド」`);
+const logT = recTables.find((x) => x.title === '実行したコマンド');
+if (!logT) stop(`${recPath} の最後の節に、節「実行したコマンド」の表がない`);
+need(logT, ['時刻', 'コマンド'], `${recPath} の節「実行したコマンド」`);
 
 // 証跡のリンクを、出力先のフォルダから見た相対パスで作る。ないファイルへのリンクは作らない。
 const rel = (p) => path.relative(path.resolve(outDir), path.resolve(p)).split(path.sep).map(encodeURIComponent).join('/');
@@ -105,7 +105,7 @@ function evidence(c) {
     for (const r of reps) {
       const d = path.join(path.dirname(r), 'results');
       let names = [];
-      try { names = fs.readdirSync(d); } catch { /* 流しのフォルダの下にテストのフォルダがないときは、trace.md を添えない */ }
+      try { names = fs.readdirSync(d); } catch { /* 実行の結果のフォルダの下にテストのフォルダがないときは、trace.md を添えない */ }
       for (const n of names) if (n.includes(`${stage}-${c.ID}`) && fs.existsSync(path.join(d, n, 'trace.md'))) traces.push(`${d}/${n}/trace.md`);
     }
   }
@@ -125,7 +125,7 @@ function bugOf(id) {
 const NEXT = {
   empty: '突き合わせの表「テストケースの修正の提案」の列「承認」に「する」か「しない」を書く',
   no: '提案を採らないと決めた。テストケースの期待結果を正とし、アプリの担当者に、このアプリの動作が不具合かを確かめる',
-  yes: 'designing-black-box-test-cases で元のテストケースの md を直して承認し、setting-up-e2e-testing から流し直す',
+  yes: 'designing-black-box-test-cases で元のテストケースの md を直して承認し、setting-up-e2e-testing から実行し直す',
   none: '表「テストケースの修正の提案」に、この ID の承認を待つ行がない。仕分けの根拠から、提案の行を足す',
 };
 function next(c) {
@@ -169,7 +169,7 @@ function cardList(cards, ids) {
   return out.join('');
 }
 // 列の名前ごとの、セルの幅の種類(id は ID、w は長い文、p はパス)。
-const KIND = { ID: 'id', 元の文: 'w', 直す案: 'w', 変えた文: 'w', 承認した提案: 'w', 次にすること: 'w', アプリの不具合の候補: 'w', 原因: 'w', '4 点の点検': 'w', 変える前の確かめる文: 'w', 変えた後の確かめる文: 'w', コマンド: 'w', 根拠: 'p', 直したファイル: 'p', 落ちた流し: 'p' };
+const KIND = { ID: 'id', 元の文: 'w', 直す案: 'w', 変えた文: 'w', 承認した提案: 'w', 次にすること: 'w', アプリの不具合の候補: 'w', 原因: 'w', '4 点の点検': 'w', 変える前の確かめる文: 'w', 変えた後の確かめる文: 'w', コマンド: 'w', 根拠: 'p', 直したファイル: 'p', 落ちた実行: 'p' };
 // 表を作る。40 行を超えるときは、41 行目から先を、開くと出る形にする。
 function table(cols, rows) {
   if (rows.length === 0) return '<p class="box empty">行がない。</p>';
@@ -193,16 +193,16 @@ const view = (id, crumb, title, lead, body) => `<section class="view" id="${id}"
 const item = (v, label, cnt, unit, sub = false) => `<a class="item${sub ? ' sub2' : ''}" href="#${v}" data-v="${v}"${cnt == null ? '' : ` data-n="${cnt}"`}><span>${esc(label)}</span>${cnt == null ? '' : `<span class="cnt">${cnt} ${unit}</span>`}</a>`;
 
 const views = [
-  view('now', stage, '今回の結果', `${cases.length} 件のすべてが流れ、合格 ${counts.pass} 件、不合格(アプリの不具合の候補) ${counts.fail} 件、保留 ${counts.hold} 件に分かれた。保留のうち ${waiting} 件は、テストケースの修正の提案の承認を待ち、${holdBug} 件は、アプリの不具合の候補でもある。`,
+  view('now', stage, '今回の結果', `${cases.length} 件のすべてを実行し、合格 ${counts.pass} 件、不合格(アプリの不具合の候補) ${counts.fail} 件、保留 ${counts.hold} 件に分かれた。保留のうち ${waiting} 件は、テストケースの修正の提案の承認を待ち、${holdBug} 件は、アプリの不具合の候補でもある。`,
     `<div class="kpis">${kpi('合格', counts.pass, `${cases.length} 件のうち`)}${kpi('不合格(アプリの不具合の候補)', counts.fail, '判定者の多数が「はい」', true)}${kpi('保留', counts.hold, `修正の提案 ${holdAsk}・設計書への質問 ${holdQ}(両方を持つ件は両方に数える)`)}${kpi('仕分けで直したテスト', fixed.size, fixedBy)}</div><p class="note">結果は 3 つだけ。合格、不合格(アプリの不具合の候補)、保留(テストケースの修正の提案がある、または設計書への質問がある)。コードの誤り、準備の不足、時々落ちるが 1 件でも直らないときは、結果もこのレポートも書かず、「未完了」としてチャットに報告する。</p>`),
   view('cases', stage, 'テストケースごとの結果', '1 行を押すと、期待結果、アプリの動作、証跡が開く。', cardList(cases.map(caseCard), cases.map((c) => c.ID))),
   view('fail', `${stage}・結果`, '不合格(アプリの不具合の候補)', '4 点の点検をすべて通り、判定者の多数がアプリの不具合と答えたテストケース。アプリの担当者に確かめる。', cardList(fails.map(failCard), fails.map((c) => c.ID))),
   view('hold', `${stage}・結果`, '保留', 'テストケースの修正の提案がある件と、設計書への質問がある件。合格にも不合格にもしない。列「アプリの不具合の候補」が「はい」の件は、判定者の多数がアプリの不具合と答えた件でもある。', table(['ID', '保留の理由', 'アプリの不具合の候補', '次にすること'], holds.map((c) => { const b = bugOf(c.ID); return [`<a class="mono" href="#case-${idx.get(c)}">${esc(c.ID)}</a>`, pill(c[RESULT]), b ? esc(`はい(${b.vote})`) : 'いいえ', esc(next(c))]; }))),
-  view('prop', `${stage}・人が決めること`, 'テストケースの修正の提案', '突き合わせの表のまま。このスキルは、提案を元の md にもほかのファイルにも入れない。空と「しない」の提案は、元の文のまま流し、結果を保留にする。列「承認」に「する」と書いた提案は、designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す。', table(['ID', '元の文', '直す案', '根拠', '承認'], proposals.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['直す案']), pathHtml(x['根拠']), x['承認'] ? esc(x['承認']) : '<span class="faint">(空)</span>']))),
+  view('prop', `${stage}・人が決めること`, 'テストケースの修正の提案', '突き合わせの表のまま。このスキルは、提案を元の md にもほかのファイルにも入れない。空と「しない」の提案は、元の文のまま実行し、結果を保留にする。列「承認」に「する」と書いた提案は、designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から実行し直す。', table(['ID', '元の文', '直す案', '根拠', '承認'], proposals.map((x) => [`<span class="mono">${esc(x.ID)}</span>`, esc(x['元の文']), esc(x['直す案']), pathHtml(x['根拠']), x['承認'] ? esc(x['承認']) : '<span class="faint">(空)</span>']))),
   view('sort', `${stage}・記録`, '落ちたテストの仕分け', '仕分けの md の行のまま。ID ごとの最後の行の分類が、アプリの不具合か保留になっている。', table(st.cols, st.rows.map((r) => r.map(esc)))),
-  view('log', `${stage}・記録`, '流したコマンド', '記録の最後の節「流したコマンド」のまま。', table(logT.cols, logT.rows.map((r) => r.map(esc)))),
+  view('log', `${stage}・記録`, '実行したコマンド', '記録の最後の節「実行したコマンド」のまま。', table(logT.cols, logT.rows.map((r) => r.map(esc)))),
 ];
-const side = `<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">E2E テストの結果</div><div class="ssub">${esc(`${stage}・${path.basename(mdArg)}・テストケース ${cases.length} 件`)}</div>${item('now', '今回の結果')}<div class="grp">結果</div>${item('cases', 'テストケースごとの結果', counts.cases, '件')}${item('fail', '不合格(アプリの不具合の候補)', counts.fail, '件', true)}${item('hold', '保留', counts.hold, '件', true)}<div class="grp">人が決めること</div>${item('prop', 'テストケースの修正の提案', counts.prop, '件')}<div class="grp">記録</div>${item('sort', '落ちたテストの仕分け', counts.sort, '行')}${item('log', '流したコマンド', counts.log, '件')}</div></nav>`;
+const side = `<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">E2E テストの結果</div><div class="ssub">${esc(`${stage}・${path.basename(mdArg)}・テストケース ${cases.length} 件`)}</div>${item('now', '今回の結果')}<div class="grp">結果</div>${item('cases', 'テストケースごとの結果', counts.cases, '件')}${item('fail', '不合格(アプリの不具合の候補)', counts.fail, '件', true)}${item('hold', '保留', counts.hold, '件', true)}<div class="grp">人が決めること</div>${item('prop', 'テストケースの修正の提案', counts.prop, '件')}<div class="grp">記録</div>${item('sort', '落ちたテストの仕分け', counts.sort, '行')}${item('log', '実行したコマンド', counts.log, '件')}</div></nav>`;
 const summary = JSON.stringify({ stage, no: +no, md: path.basename(mdArg), ...counts }).replace(/</g, '\\u003c');
 const script = "var VIEWS=['now','cases','fail','hold','prop','sort','log'];function show(){var h=decodeURIComponent(location.hash.slice(1)),v=h,t=null;if(VIEWS.indexOf(v)<0){var e=h?document.getElementById(h):null,s=e&&e.closest?e.closest('.view'):null;v=s?s.id:'now';t=s?e:null;}document.querySelectorAll('.view').forEach(function(x){x.hidden=x.id!==v;});document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===v);});var sd=document.querySelector('.side');sd.classList.remove('open');sd.querySelector('.tocbtn').setAttribute('aria-expanded','false');if(t){for(var p=t;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;t.scrollIntoView();}else window.scrollTo(0,0);}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tocbtn');if(!b)return;var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');});window.addEventListener('hashchange',show);show();";
 const html = `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(`E2E テストの結果 ${stage} ${no}`)}</title>\n<style>\n${STYLE}${CSS_EXTRA}${CSS_REPORT}\n</style></head><body>\n<div class="layout">\n${side}\n<main class="page">\n${views.join('\n')}\n</main></div>\n<script id="summary" type="application/json">${summary}</script>\n<script>${script}</script></body></html>\n`;
@@ -215,4 +215,4 @@ try { fs.writeFileSync(out, html, { flag: 'wx' }); } catch (e) {
   stop(`書けない: ${out}(${e.code})`);
 }
 console.log(out);
-console.log(`テストケース ${counts.cases} 件(合格 ${counts.pass}、不合格 ${counts.fail}、保留 ${counts.hold})、提案 ${counts.prop} 件、仕分け ${counts.sort} 行、流したコマンド ${counts.log} 件`);
+console.log(`テストケース ${counts.cases} 件(合格 ${counts.pass}、不合格 ${counts.fail}、保留 ${counts.hold})、提案 ${counts.prop} 件、仕分け ${counts.sort} 行、実行したコマンド ${counts.log} 件`);

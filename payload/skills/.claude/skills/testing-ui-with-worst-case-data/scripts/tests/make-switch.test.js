@@ -293,7 +293,7 @@ t('外れ: 引用がその行にない記入は、外れて終了コード 1 に
   assert.match(r1.stdout, /外れ: edits\[0\]: .*の 1 行目に引用「<script src="data\/members\.js">」がない/);
   assert.match(r3.stdout, /止まる: switch を 2 回直しても外れた/);
 });
-t('外れ: 組み立てで外れる記入(行はあるが <script src> でない)も、同じ記入で 3 回流すと 3 回目が終了コード 3 になる', async () => {
+t('外れ: 組み立てで外れる記入(行はあるが <script src> でない)も、同じ記入で 3 回実行すると 3 回目が終了コード 3 になる', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   const html = c.read('index.html');
   writeSwitch(c, [{ file: c.abs('index.html'), line: lineOf(html, 'app.js'), quote: '<script src="app.js">' }]);
@@ -342,7 +342,7 @@ t('変わった行の確かめ: 実際の書き換えで、元と書き換えた
   assert.deepStrictEqual(b.slice(0, k), a.slice(0, k));
   assert.deepStrictEqual(b.slice(k + 3), a.slice(k));
 });
-t('同じ入力で、同じ出力(2 回流した write/ と switch-plan.json が 1 字も変わらない)', async () => {
+t('同じ入力で、同じ出力(2 回実行した write/ と switch-plan.json が 1 字も変わらない)', async () => {
   const c = setup('module', { dataFile: 'src/items.js', hasProject: true, componentName: 'main', targetPath: 'src/main.js', dest: 'src' }, [it('title', '文字', '題')], { title: '架空' });
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 2, quote: "import { ITEMS } from './items.js';" }]);
   const snap = () => fs.readdirSync(path.join(c.tmp, 'write')).sort().map(n => n + '\n' + wr(c, n)).join('\n') + fs.readFileSync(path.join(c.tmp, 'switch-plan.json'), 'utf8');

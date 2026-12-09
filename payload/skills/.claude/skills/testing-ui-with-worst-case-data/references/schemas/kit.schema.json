@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "準備の一式の手引きから取る事実の記入(kit.json)",
+  "title": "準備の一式の準備情報.json とコードから取る事実の記入(kit.json)",
   "type": "object",
   "additionalProperties": false,
   "required": [

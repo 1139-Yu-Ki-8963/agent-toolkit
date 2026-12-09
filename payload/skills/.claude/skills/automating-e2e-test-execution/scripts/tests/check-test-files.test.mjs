@@ -21,8 +21,19 @@ const w = (dir, p, s) => {
   if (m) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `テストケースの場所-${m[1]}.txt`), `${to}\n`); }
 };
 const L = (...xs) => `${xs.join('\n')}\n`;
-// 手引きの節「ログインの仕方」(関門 11 と同じ確かめが、auth.setup とログインのしなおしで開いてよい URL を読む)。
-const LOGIN = '\n## ログインの仕方\n\n- ログインの画面の URL: /login\n- ログインのあとの最初の画面の URL: /home\n';
+// 準備情報.json の、このスクリプトが読む欄を作る。ログイン.urls は、準備の検査 11 と同じ確かめが、auth.setup とログインのしなおしで開いてよい URL を読む。
+// kinds は データ.kinds の [欄 name, 欄 asyncWork] の配列、usages は アカウント.usages の [caseName, e2eName, role, caseIds] の配列、screens は 画面.screens の [欄 name, 欄 url] の配列。
+// login が false のときは、ログイン.urls の欄を持たない。
+const EV = [{ source: { file: 'src/app.ts', line: 1 } }];
+const INFO = ({ kinds = [], usages = [], screens = [], login = true } = {}) => JSON.stringify({
+  meta: { title: '予約の管理 E2E テスト準備情報', subtitle: 'テスト用の環境、アカウント、画面、データ、実行の方法', app: '予約の管理', sources: ['docs/テストケース/予約.md'] },
+  categories: {
+    ログイン: { urls: login ? { loginUrl: { value: '/login', evidence: EV }, homeUrl: { value: '/home', evidence: EV } } : {} },
+    画面: { screens: screens.map(([name, url], k) => ({ id: `screen-${k}`, name, url, howToReach: 'メニュー', paramSource: 'なし', opened: 'できている', evidence: EV })) },
+    アカウント: { accounts: [], usages: usages.map(([caseName, e2eName, role, caseIds]) => ({ id: e2eName, name: `${role}のアカウント`, caseName, e2eName, role, team: 'なし', caseIds, status: 'できている', evidence: EV })) },
+    データ: { kinds: kinds.map(([name, asyncWork]) => ({ id: `kind-${name.length}`, name, asyncWork, evidence: EV })) },
+  },
+}, null, 2);
 const HEAD = '| ID | 前提条件 | 準備 | 期待結果 |\n|---|---|---|---|\n';
 // 出力に「<ファイル>:<行>: 」で始まり、語を持つ行があるかを見る。
 const has = (out, where, word) => out.split('\n').some((l) => l.startsWith(`${where}: `) && l.includes(word));
@@ -31,9 +42,7 @@ const has = (out, where, word) => out.split('\n').some((l) => l.startsWith(`${wh
 const MD1 = `# 結合のテストケース\n\n${HEAD}`
   + '| TC-001 | だれ: 受付係。画面: 予約の一覧(/reservations?status=open)。データ: 予約が 1 件ある。 | 予約の番号: R-100。 | 1. 「状態」に「受付」と出る。 2. 一覧の行が「1」件になる。 3. 予約の一覧(/reservations?status=open)が開いたまま。 |\n'
   + '| TC-002 | だれ: 受付係。画面: 予約の詳細(/reservations/:id)。データ: 予約が 1 件ある。 | 予約の番号: R-100。 | 2. 「R-100」の行に「確定」と出る。 3. 「取り消し」のボタンが表示されない。 外した項目: 確定のあとに送る通知の文面(設計書の矛盾。指摘-3) |\n';
-const GUIDE1 = '# 手引き\n\n## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n'
-  + '| 予約の一覧 | /reservations?status=open | メニューの「予約」 |\n| 予約の詳細 | `/reservations/:id` | 予約の一覧で番号を押す |\n| 予約の確定 | /reservations/:id/confirm | 詳細の「確定する」 |\n\n'
-  + '## データの作り方\n\n| データの種類 | 遅れて終わる処理 | 終わったことが分かる値 | 待ちの上限 |\n|---|---|---|---|\n| 予約 | 確定のタイマー | 確定済み | 5 秒 |\n';
+const INFO1 = INFO({ kinds: [['予約', '確定のタイマー(src/jobs/confirm.ts:12)。終わったことが分かる値: 予約の詳細の「確定済み」。待ちの上限: 5 秒']] });
 const TC1 = L(
   '// 結合-TC-001: 受付係が予約の一覧を開く',
   '// 突き合わせ: 種類 一致、扱い 期待結果のまま書く。根拠: src/reservations/list.ts:10',
@@ -67,7 +76,7 @@ const TC2 = L(
   '  await app.open(`/reservations/${openReservation.id}`);',
   '  // 1. 「確定する」を押す。',
   "  await screen.getByRole('button', '確定する').tap();",
-  '  // 手引きの遅れて終わる処理: 確定のタイマー。終わったことが分かる値「確定済み」が出るまで、待ちの上限の 5 秒まで待つ。',
+  '  // 準備情報の遅れて終わる処理: 確定のタイマー。終わったことが分かる値「確定済み」が出るまで、待ちの上限の 5 秒まで待つ。',
   "  await screen.getByText('確定済み').waitFor({ timeout: 5000 });",
   '  // 期待結果 2. 「R-100」の行に「確定」と出る。',
   "  const row = screen.getByRole('row', { name: 'R-100' });",
@@ -83,7 +92,7 @@ const TC2 = L(
 );
 function makeOk(dir) {
   w(dir, 'e2e.config.ts', "export default { cache: 'off', credentials: { desk: { password: process.env.E2E_USER_DESK_PASSWORD } } };\n");
-  w(dir, '手引き.md', GUIDE1 + LOGIN);
+  w(dir, '準備情報.json', INFO1);
   w(dir, '元/テストケース-結合.md', MD1);
   w(dir, 'tests/結合-TC-001.e2e.ts', TC1);
   w(dir, 'tests/結合-TC-002.e2e.ts', TC2);
@@ -104,7 +113,7 @@ try {
   // 正常(例 2: 在庫の引き当てと決済の順): テストの書き方の (7) と (11) の例のとおりのテスト。
   const ok2 = path.join(tmp, 'ok2');
   w(ok2, 'e2e.config.ts', 'export default {};\n');
-  w(ok2, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の詳細 | /orders/:id | 一覧で番号を押す |\n\n## データの作り方\n\n| データの種類 | 遅れて終わる処理 | 終わったことが分かる値 | 待ちの上限 |\n|---|---|---|---|\n| 在庫 | 引き当てのキュー | 引き当て済み | 10 秒 |\n' + LOGIN);
+  w(ok2, '準備情報.json', INFO({ screens: [['注文の詳細', '/orders/:id']], kinds: [['在庫', '引き当てのキュー(src/jobs/allocate.ts:8)。終わったことが分かる値: 注文の詳細の「引き当て済み」。待ちの上限: 10 秒']] }));
   w(ok2, '元/テストケース-結合.md', `${HEAD}| ST-01 | だれ: 店員。画面: 注文の詳細(/orders/:id)。データ: 在庫が 3 個ある。 | なし | 1. 「在庫の数」が「2」になる。 2. 片方の画面に「保存しました」、もう片方の画面に「ほかの人が先に保存しました」と出る。 |\n`);
   w(ok2, 'tests/結合-ST-01.e2e.ts', L(
     "import { expect } from 'e2e';",
@@ -112,7 +121,7 @@ try {
     "test('結合-ST-01 決済', { session: 'clerk' }, async ({ app, screen, second, services, order }) => {",
     '  await app.open(`/orders/${order.id}`);',
     "  await screen.getByRole('button', '決済する').tap();",
-    '  // 手引きの遅れて終わる処理: 引き当てのキュー。終わったことが分かる値「引き当て済み」を、待ちの上限の 10 秒まで繰り返し読んで待つ。',
+    '  // 準備情報の遅れて終わる処理: 引き当てのキュー。終わったことが分かる値「引き当て済み」を、待ちの上限の 10 秒まで繰り返し読んで待つ。',
     "  await waitForValue(() => services.stock.readAllocation(order.id), '引き当て済み', 10000);",
     '  // 期待結果 1. 「在庫の数」が「2」になる。',
     "  await expect(screen.getByLabel('在庫の数')).toHaveText('2');",
@@ -135,7 +144,7 @@ try {
   const r9 = run(ok2, '結合');
   check('テストの書き方の (7) と (11) の例のとおりのテストは違反にならず 0', r9.status === 0, r9.stdout.trim());
 
-  // 指摘あり: 手引きの「終わったことが分かる値」を、待つ処理でなく expect の照合値に書くと、違反にし、待つ処理にだけ使うことを示す。
+  // 指摘あり: 準備情報の データ.kinds の asyncWork の終わったことが分かる値を、待つ処理でなく expect の照合値に書くと、違反にし、待つ処理にだけ使うことを示す。
   w(ok2, 'tests/結合-ST-01.e2e.ts', L(
     "import { expect } from 'e2e';",
     "import { test } from './fixtures.ts';",
@@ -179,7 +188,7 @@ try {
   // 指摘あり(例 5 と構成の違う例: 会議室の予約): ロケーターの変数とマッチャーの文を分けた形でも、ラベルと値を別々の確かめにすると出し、文字列の配列の toContainText も出す。
   const weak2 = path.join(tmp, 'weak2');
   w(weak2, 'e2e.config.ts', 'export default {};\n');
-  w(weak2, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 会議室の一覧 | /rooms | メニュー |\n' + LOGIN);
+  w(weak2, '準備情報.json', INFO({ screens: [['会議室の一覧', '/rooms']] }));
   w(weak2, '元/テストケース-単体.md', `${HEAD}| RM-05 | だれ: 社員。画面: 会議室の一覧(/rooms)。データ: 会議室が 1 つある。 | なし | 1. 「会議室C」の行に「満室」と出る。 2. 「予約できません」と出る。 |\n`);
   const RM5 = (body) => L(
     "import { expect } from 'e2e';",
@@ -204,7 +213,7 @@ try {
   // 指摘あり(例 2: 在庫の引き当てと決済の順): URL を開く抜け道のすべて。
   const url = path.join(tmp, 'url');
   w(url, 'e2e.config.ts', 'export default {};\n');
-  w(url, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 在庫の一覧 | /stocks | メニューの「在庫」 |\n| 決済 | /payments/:id | 在庫の詳細の「決済へ」 |\n' + LOGIN);
+  w(url, '準備情報.json', INFO({ screens: [['在庫の一覧', '/stocks'], ['決済', '/payments/:id']] }));
   w(url, '元/テストケース-結合.md', `${HEAD}| ST-01 | だれ: 倉庫係。画面: 在庫の一覧(/stocks)。データ: 在庫が 1 件ある。 | なし | 1. 「在庫」が出る。 |\n| ST-02 | だれ: 倉庫係。画面: 決済(https://shop.example.com/payments/:id)。データ: 決済が 1 件ある。 | なし | 1. 「決済」が出る。 |\n`);
   w(url, 'tests/auth.setup.e2e.ts', "await app.open('/login');\n");
   w(url, 'tests/結合-ST-01.e2e.ts', L(
@@ -260,7 +269,7 @@ try {
   // e2e のフォルダの node_modules のほかのパッケージ、auth.setup の最初で途中の画面を開く形、準備の確かめのファイルの群の外の最上段の呼び出し。
   const top = path.join(tmp, 'top');
   w(top, 'e2e.config.ts', 'export default {};\n');
-  w(top, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 在庫の一覧 | /stocks | メニューの「在庫」 |\n' + LOGIN);
+  w(top, '準備情報.json', INFO({ screens: [['在庫の一覧', '/stocks']] }));
   w(top, '元/テストケース-結合.md', `${HEAD}| ST-01 | だれ: 倉庫係。画面: 在庫の一覧(/stocks)。データ: 在庫が 1 件ある。 | なし | 1. 「在庫」が出る。 |\n`);
   w(top, 'nav.ts', "export const go = (app) => app.open('/payments/7');\n");
   w(top, 'tests/結合-ST-01.e2e.ts', L(
@@ -278,16 +287,16 @@ try {
   const r30 = run(top, '結合');
   const o30 = r30.stdout;
   check('直下の nav.ts の import と、直下の設定の型でない import と、ほかのパッケージを出し、型だけの import は出さない', r30.status === 1 && has(o30, 'tests/結合-ST-01.e2e.ts:2', 'import ../nav.ts(e2e のフォルダの直下は、e2e.config.ts の型だけを import type で読む)') && !o30.includes('tests/結合-ST-01.e2e.ts:3: ') && has(o30, 'prep/stock.ts:1', 'e2e のフォルダの直下は') && has(o30, 'prep/stock.ts:2', 'import stock-helper(パッケージは node: と e2e と @e2e-dev/web だけを読み'), o30);
-  check('auth.setup の最初で途中の画面を開く形を出し、手引きのログインの画面は出さない', has(o30, 'tests/auth.setup.e2e.ts:1', '/payments/7(auth.setup が開いてよい URL: /login、/home)') && !o30.includes('tests/auth.setup.e2e.ts:2: '), o30);
+  check('auth.setup の最初で途中の画面を開く形を出し、準備情報のログインの画面は出さない', has(o30, 'tests/auth.setup.e2e.ts:1', '/payments/7(auth.setup が開いてよい URL: /login、/home)') && !o30.includes('tests/auth.setup.e2e.ts:2: '), o30);
   check('準備の確かめのファイルの、群を閉じたあとの最上段の呼び出しを、ID を持たない呼び出しとして出し、群の中は出さない', has(o30, 'tests/準備の確かめ-結合.e2e.ts:4', '/stocks(テストケースの ID を持たない部品は URL を開かない)') && !o30.includes('tests/準備の確かめ-結合.e2e.ts:2: '), o30);
-  // 指摘あり(レビュー 3 の 2): 手引きの節「ログインの仕方」が 2 つの行を持たない。
-  w(top, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 在庫の一覧 | /stocks | メニューの「在庫」 |\n');
+  // 指摘あり(レビュー 3 の 2): 準備情報の ログイン.urls が 2 つの欄を持たない。
+  w(top, '準備情報.json', INFO({ screens: [['在庫の一覧', '/stocks']], login: false }));
   const r31 = run(top, '結合');
-  check('手引きの節「ログインの仕方」の 2 つの行の抜けを出す', r31.status === 1 && r31.stdout.includes('手引きの節「ログインの仕方」に、行「- ログインの画面の URL: 」がない') && r31.stdout.includes('手引きの節「ログインの仕方」に、行「- ログインのあとの最初の画面の URL: 」がない'), r31.stdout);
+  check('準備情報の ログイン.urls の 2 つの欄の抜けを出す', r31.status === 1 && r31.stdout.includes('準備情報.json に、ログイン.urls.loginUrl の値がない') && r31.stdout.includes('準備情報.json に、ログイン.urls.homeUrl の値がない'), r31.stdout);
   // 正常(レビュー 3 の 2 の「起きたこと 3」): データの項目の名前の open と location、URL を開かない部品の関数、環境変数の頭を付けた URL は、違反にしない。
   const fine = path.join(tmp, 'fine');
   w(fine, 'e2e.config.ts', 'export default {};\n');
-  w(fine, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 在庫の一覧 | /stocks | メニューの「在庫」 |\n' + LOGIN);
+  w(fine, '準備情報.json', INFO({ screens: [['在庫の一覧', '/stocks']] }));
   w(fine, '元/テストケース-結合.md', `${HEAD}| ST-01 | だれ: 倉庫係。画面: 在庫の一覧(/stocks)。データ: 在庫が 1 件ある。 | なし | 1. 「在庫」が出る。 |\n`);
   w(fine, 'tests/結合-ST-01.e2e.ts', L(
     "import { expect } from 'e2e';",
@@ -313,7 +322,7 @@ try {
   // 指摘あり(例 3: 図書の貸し出しと返却): 確かめる文の値と、番号ごとの結び付けの抜け道。
   const exp = path.join(tmp, 'exp');
   w(exp, 'e2e.config.ts', 'export default {};\n');
-  w(exp, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 貸し出しの一覧 | /loans | メニュー |\n| 返却 | /returns | メニュー |\n\n## データの作り方\n\n| データの種類 | 遅れて終わる処理 | 終わったことが分かる値 | 待ちの上限 |\n|---|---|---|---|\n| 予約 | 取り置きのタイマー | 取り置き済み | 5 秒 |\n' + LOGIN);
+  w(exp, '準備情報.json', INFO({ screens: [['貸し出しの一覧', '/loans'], ['返却', '/returns']], kinds: [['予約', '取り置きのタイマー(app/jobs/hold.rb:5)。終わったことが分かる値: 予約の一覧の「取り置き済み」。待ちの上限: 5 秒']] }));
   // 古い形の突き合わせが、アプリから埋めた値を持っていても、照合値に許さない。
   w(exp, '突き合わせ-単体.md', '## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-2 | 返却棚 | src/shelf.ts:3 |\n');
   w(exp, '元/テストケース-単体.md', `${HEAD}`
@@ -380,7 +389,7 @@ try {
   // 指摘あり(例 4: 注文の一覧と詳細): 確かめる文を無効にする形と、打ち消しの形と、別の名前の expect。
   const off = path.join(tmp, 'off');
   w(off, 'e2e.config.ts', 'export default {};\n');
-  w(off, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | /orders | メニュー |\n' + LOGIN);
+  w(off, '準備情報.json', INFO({ screens: [['注文の一覧', '/orders']] }));
   w(off, '元/テストケース-結合.md', `${HEAD}| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「取り消し」と出る。 |\n| TC-003 | だれ: 店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 注文の番号: 仮-1 | 1. 注文の状態の表示が変わる。 |\n`);
   // 古い形の突き合わせの埋めた値(文言のない期待結果を、アプリのコードから埋めた値)を、照合値に許さない。
   w(off, '突き合わせ-結合.md', '## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 発送待ち | src/orders/status.ts:12 |\n');
@@ -430,7 +439,7 @@ try {
   // 片側の錨の正規表現、getByPlaceholder と :has-text の値、toBe(false) の打ち消し、ほかの番号の URL と値、toHaveCount の数、&& の中の expect、prep/ の部品の expect。
   const rm = path.join(tmp, 'rooms');
   w(rm, 'e2e.config.ts', 'export default {};\n');
-  w(rm, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 会議室の一覧 | /rooms | メニュー |\n' + LOGIN);
+  w(rm, '準備情報.json', INFO({ screens: [['会議室の一覧', '/rooms']] }));
   w(rm, '元/テストケース-単体.md', `${HEAD}| RM-01 | だれ: 社員。画面: 会議室の一覧(/rooms)。データ: 会議室が 2 つある。 | なし | 1. 「会議室A」が「空き」と出る。 2. 予約の確認(/rooms/confirm)が開く。 3. 「予約」の行が 1 件になる。 |\n| RM-02 | だれ: 社員。画面: 会議室の一覧(/rooms)。データ: 会議室が 1 つある。 | なし | 1. 「会議室B」が表示されない。 |\n`);
   w(rm, 'tests/単体-RM-01.e2e.ts', L(
     "import { expect } from 'e2e';",
@@ -481,16 +490,16 @@ try {
   const r2 = run(path.join(tmp, 'none-stage'), '総合');
   check('工程のファイルがないと 1', r2.status === 1 && /tests\/総合-\*\.e2e\.ts がない/.test(r2.stdout), `終了コード ${r2.status}`);
 
-  // 呼び出しの誤り: 工程がない、tests/ がない、手引き.md がない、元の md がない、場所のファイルがない。
+  // 呼び出しの誤り: 工程がない、tests/ がない、準備情報.json がない、元の md がない、場所のファイルがない。
   const r3 = run(ok);
   check('工程がないと 2', r3.status === 2 && r3.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r3.status}`);
   const none = path.join(tmp, 'none');
   fs.mkdirSync(none);
   const r4 = run(none, '結合');
   check('tests がないと 2', r4.status === 2 && /tests/.test(r4.stdout.split('\n')[0]), `終了コード ${r4.status}`);
-  fs.rmSync(path.join(url, '手引き.md'));
+  fs.rmSync(path.join(url, '準備情報.json'));
   const r7 = run(url, '結合');
-  check('手引き.md がないと 2', r7.status === 2 && /手引き\.md/.test(r7.stdout.split('\n')[0]), `終了コード ${r7.status}`);
+  check('準備情報.json がないと 2', r7.status === 2 && /準備情報\.json/.test(r7.stdout.split('\n')[0]), `終了コード ${r7.status}`);
   fs.rmSync(at(ok, '元/テストケース-結合.md'));
   const r8 = run(ok, '結合');
   check('場所のファイルが指す元の md がないと 2', r8.status === 2 && /テストケース-結合\.md/.test(r8.stdout.split('\n')[0]), `終了コード ${r8.status}`);
@@ -502,10 +511,14 @@ try {
   // 「A か B」の呼び名(例 6: 注文の一覧と詳細の店員か店長、例 7: 図書の利用者か司書か館長)は、役割ごとのテストを持つ。前提条件の「画面:」が仮-番号の行は URL を開かない。
   const roles = path.join(tmp, 'roles');
   w(roles, 'e2e.config.ts', 'export default {};\n');
-  w(roles, '手引き.md', '## テスト用アカウント\n\n| 名前 | テストケースでの呼び名 | e2e の名前 | 役割 | 所属 | 使う ID |\n|---|---|---|---|---|---|\n'
-    + '| 店員 | 店員か店長 | shop-clerk | 店員 | なし | TC-031 |\n| 店長 | 店員か店長 | manager | 店長 | なし | TC-031 |\n'
-    + '| 利用者 | 利用者か司書か館長 | reader | 利用者 | なし | TC-032 |\n| 司書 | 利用者か司書か館長 | librarian | 司書 | なし | TC-032 |\n| 館長 | 利用者か司書か館長 | director | 館長 | なし | TC-032 |\n| 受付 | 受付係 | desk | 受付係 | なし | TC-033、TC-034 |\n\n'
-    + '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 返却の一覧 | /returns | メニュー |\n' + LOGIN);
+  w(roles, '準備情報.json', INFO({
+    usages: [
+      ['店員か店長', 'shop-clerk', '店員', ['TC-031']], ['店員か店長', 'manager', '店長', ['TC-031']],
+      ['利用者か司書か館長', 'reader', '利用者', ['TC-032']], ['利用者か司書か館長', 'librarian', '司書', ['TC-032']], ['利用者か司書か館長', 'director', '館長', ['TC-032']],
+      ['受付係', 'desk', '受付係', ['TC-033', 'TC-034']],
+    ],
+    screens: [['返却の一覧', '/returns']],
+  }));
   w(roles, '元/テストケース-結合.md', `${HEAD}| TC-031 | だれ: 店員か店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「受付」と出る。 |\n| TC-032 | だれ: 利用者か司書か館長。画面: 本の一覧(/books)。データ: 本が 1 冊ある。 | なし | 1. 「棚にある」と出る。 |\n| TC-033 | だれ: 受付係。画面: 返却の一覧(仮-1)。データ: 本が 1 冊ある。 | なし | 1. 「返却済み」と出る。 |\n| TC-034 | だれ: 受付係。画面: 返却の一覧。データ: 本が 1 冊ある。 | なし | 1. 「返却済み」と出る。 |\n`);
   w(roles, 'tests/結合-TC-034.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-034 返却', { session: 'desk' }, async ({ app, screen }) => {\n  // 前提条件の画面は括弧がなく、テストケースが URL を決めていないので開かない。\n  // 期待結果 1. 「返却済み」と出る。\n  await expect(screen.getByText('返却済み')).toBeVisible();\n});\n");
   const body = (url, n, q) => `  await app.open('${url}');\n  // 期待結果 1. 「${q}」と出る。\n  await expect(screen.getByText('${q}')).toBeVisible();\n`;
@@ -526,7 +539,22 @@ try {
   const r21 = run(roles, '結合');
   const o21 = r21.stdout;
   check('役割を 1 つに選んだ「A か B」の行と、session の違う役割のテストを出す', r21.status === 1 && /tests\/結合-TC-031\.e2e\.ts: 呼び名「店員か店長」の役割「店員」/.test(o21) && /tests\/結合-TC-031\.e2e\.ts: 呼び名「店員か店長」の役割「店長」/.test(o21) && /tests\/結合-TC-032\.e2e\.ts: 呼び名「利用者か司書か館長」の役割「館長」/.test(o21) && !/役割「司書」/.test(o21), o21);
-  check('画面の仮-番号の行と括弧のない画面の行が、手引きの表に同じ名前の画面があっても、その URL を開くと出す', has(o21, 'tests/結合-TC-033.e2e.ts:3', '/returns(TC-033 が開いてよい URL: なし)') && has(o21, 'tests/結合-TC-034.e2e.ts:3', '/returns(TC-034 が開いてよい URL: なし)'), o21);
+  check('画面の仮-番号の行と括弧のない画面の行が、準備情報の 画面.screens に同じ名前の画面があっても、その URL を開くと出す', has(o21, 'tests/結合-TC-033.e2e.ts:3', '/returns(TC-033 が開いてよい URL: なし)') && has(o21, 'tests/結合-TC-034.e2e.ts:3', '/returns(TC-034 が開いてよい URL: なし)'), o21);
+
+  // 「だれ:」の括弧の中の「、」は呼び名を分けず(例 6 の続き: 店員か店長に担当の説明を足した呼び名)、「画面: なし(外部: …)」の行は、手順の「」でテストケースが決めた URL を開いてよい。
+  const ext = path.join(tmp, 'external');
+  w(ext, 'e2e.config.ts', 'export default {};\n');
+  const EXT_NAME = '店員か店長(北店の担当、レジを持つ)';
+  w(ext, '準備情報.json', INFO({ usages: [[EXT_NAME, 'shop-clerk', '店員', ['TC-061']], [EXT_NAME, 'manager', '店長', ['TC-061']]] }));
+  w(ext, '元/テストケース-結合.md', `| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| TC-061 | だれ: ${EXT_NAME}。画面: なし(外部: ブラウザのアドレス欄)。データ: 注文が 1 件ある。 | なし | 1. ブラウザのアドレス欄に「/orders」を入れて開く。 | 1. 「受付」と出る。 |\n`);
+  w(ext, 'tests/結合-TC-061.e2e.ts', "import { expect } from 'e2e';\n"
+    + "test('結合-TC-061 受付(店員)', { session: 'shop-clerk' }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n'
+    + "test('結合-TC-061 受付(店長)', { session: 'manager' }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n');
+  const r22 = run(ext, '結合');
+  check('括弧の中に「、」を持つ「A か B」の呼び名の役割ごとのテストと、「なし(外部: …)」の行がテストケースの決めた URL を開くテストを合格にする', r22.status === 0, r22.stdout);
+  w(ext, 'tests/結合-TC-061.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-061 受付', { session: 'manager' }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n');
+  const r23 = run(ext, '結合');
+  check('括弧の中に「、」を持つ「A か B」の呼び名で、役割を 1 つに選んだテストを出す', r23.status === 1 && r23.stdout.includes(`tests/結合-TC-061.e2e.ts: 呼び名「${EXT_NAME}」の役割「店員」`), r23.stdout);
 
   // 比べる範囲は、「── URL を開く呼び出しの確かめ。」の行の次の行から、「── URL を開く呼び出しの確かめ、ここまで ──」の行の前まで(CODE_EXT から checkOpenUrls まで)。
   const second = path.join(here, '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');

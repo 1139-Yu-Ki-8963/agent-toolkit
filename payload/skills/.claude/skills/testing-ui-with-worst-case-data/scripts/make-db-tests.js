@@ -5,11 +5,11 @@
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
-// 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(流す 3 つのコマンド)。標準出力に「書いた:」で始まる行。
+// 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(実行する 3 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/.e2e/worst-case/ を消す。.e2e/ は、この実行が作ったとき(worst-case/ の中の印 .made-e2e-dir がある)で、空になったときだけ消し、前からあった .e2e/ は残す。
-//       終了コード 2 と 3 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を流すか決めない。
+//       終了コード 2 と 3 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
 // 終了コード: 0 は正常、1 は記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ)、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
 //       3 は「決まらない: <場所>」か、2 回直しても外れた(止まる: kit を 2 回直しても外れた)。
 'use strict';
@@ -53,7 +53,7 @@ function preflight(kitDir, serviceName) {
   need(/defineConfig\s*\(/.test(cfg) && /\btargets\s*:/.test(cfg), 'e2e.config.ts が defineConfig と targets を持たない');
   const targetsText = cfg.slice(cfg.search(/\btargets\s*:/));
   const names = targetsText.match(/^\s*name\s*:\s*['"][^'"]+['"]/gm) || [];
-  if (names.length !== 1) throw stop('準備の一式の設定の targets が 1 つに決まらない(' + names.length + ' 個)', 'ふだんのテストを流す設定を 1 つにしてから、もう一度実行する');
+  if (names.length !== 1) throw stop('準備の一式の設定の targets が 1 つに決まらない(' + names.length + ' 個)', 'ふだんのテストを実行する設定を 1 つにしてから、もう一度実行する');
   let pkg;
   try { pkg = JSON.parse(fs.readFileSync(path.join(kitDir, 'package.json'), 'utf8')); } catch (e) { pkg = null; }
   const dev = (pkg && pkg.devDependencies) || {};
@@ -139,7 +139,7 @@ function writePlan(tmp, kitDir, KIT) {
   const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
   const rel = f => { const r = posix(path.relative(process.cwd(), f)); return r.startsWith('..') ? posix(f) : r; };
   const plan = {
-    tables, rowCount, env: '準備の一式の手引きのテスト用の DB',
+    tables, rowCount, env: '準備の一式の準備情報.json が決めるテスト用の DB',
     files: FILES.map(([, name]) => ({ path: rel(path.join(kitDir, WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
     seqTables: tables,
   };

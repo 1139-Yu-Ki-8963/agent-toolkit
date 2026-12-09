@@ -80,19 +80,19 @@ try {
     ['run', 'test:e2e', '--', F2, '--repeat-each', '5', '--output', 'results/repeat/結合-TC-002'],
     ['run', 'test:e2e', '--', '--retries', '2', '--output', 'results/retry'],
   ];
-  check('流せたら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
+  check('実行できたら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
   check('npm を repeat-each 5 と retries 2 の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify(want), JSON.stringify(r.calls));
   let j = last(r);
   check('最後の行の JSON が 5 回のうち合格した回数と retries の status を持つ', j && j.tests.length === 1 && j.tests[0].passed === 3 && j.tests[0].total === 5 && j.tests[0].retryStatus === 'flaky' && j.retryOutput === 'results/retry', r.stdout);
   const log = fs.readFileSync(path.join(dir, 'logs', 'repeat-結合-TC-002.txt'), 'utf8');
   check('ログは普通の行を標準出力と標準エラーから残す', log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
   check('ログは秘密の語と鍵の形の文字列の行を除く', !/DB_SECRET|eyJ|sk_live_/.test(log), log);
-  check('retries の流しのログを書く', fs.existsSync(path.join(dir, 'logs', 'retry.txt')), fs.readdirSync(path.join(dir, 'logs')).join(','));
+  check('retries の実行のログを書く', fs.existsSync(path.join(dir, 'logs', 'retry.txt')), fs.readdirSync(path.join(dir, 'logs')).join(','));
 
   dir = setup();
   r = run(dir, ['結合', '--ids', 'TC-001,TC-002'], { repeatPass: { [F2]: 0 } });
   j = last(r);
-  check('--retries がなければ retries を流さない', r.status === 0 && r.calls.length === 2 && r.calls.every((c) => !c.includes('--retries')) && j && j.retryOutput === null, JSON.stringify(r.calls));
+  check('--retries がなければ retries を実行しない', r.status === 0 && r.calls.length === 2 && r.calls.every((c) => !c.includes('--retries')) && j && j.retryOutput === null, JSON.stringify(r.calls));
   check('ID ごとに合格した回数を数える', j && j.tests.map((t) => `${t.id}:${t.passed}/${t.total}`).join(',') === 'TC-001:5/5,TC-002:0/5', r.stdout);
 
   // 「A か B」の行(例 1: 注文の店員か店長): 店長だけが毎回落ちる。題名ごとに数え、店長を 0/5 とし、時々落ちるに見せない。

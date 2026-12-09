@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // check-results-html.mjs のテスト。見本の e2e のフォルダは TMPDIR の下に作り、終わりに消す。
-// 幅の確かめは、このマシンに Playwright があるかで結果が変わるので、環境変数で Playwright がない形にして流す
-// (幅の確かめは、スキルの step 7-3 と、見本を流す手作業の確かめで流す)。
+// 幅の確かめは、このマシンに Playwright があるかで結果が変わるので、環境変数で Playwright がない形にして実行する
+// (幅の確かめは、スキルの step 7-3 と、見本で実行する手作業の確かめで行う)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

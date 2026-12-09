@@ -12,7 +12,7 @@ const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(
 if (!stage) usage('check-test-files.mjs <工程>');
 if (!fs.existsSync('tests')) usage('フォルダがない: tests');
 if (!fs.existsSync('e2e.config.ts')) usage('ファイルがない: e2e.config.ts');
-if (!fs.existsSync('手引き.md')) usage('ファイルがない: 手引き.md');
+if (!fs.existsSync('準備情報.json')) usage('ファイルがない: 準備情報.json');
 // 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 const PLACE = `テストケースの場所-${stage}.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
@@ -261,12 +261,12 @@ function findImports(text) {
   return out;
 }
 
-// 手引きの節「ログインの仕方」の行「- ログインの画面の URL: 」と「- ログインのあとの最初の画面の URL: 」の値を返す。
-// 戻り値: { login, home }。行がないときは undefined、値が「なし」のときは null。値を囲む ` は外す。
-function loginUrlsFrom(guide) {
-  const sec = guide.split(/^## /m).find((x) => x.startsWith('ログインの仕方')) ?? '';
-  const get = (label) => { const v = sec.match(new RegExp(`^- ${label}: (.+)$`, 'm'))?.[1]?.trim().replace(/^`(.*)`$/, '$1'); return v === undefined ? undefined : v === 'なし' ? null : v; };
-  return { login: get('ログインの画面の URL'), home: get('ログインのあとの最初の画面の URL') };
+// 準備情報.json を読んだ値の ログイン.urls の loginUrl(ログインの画面の URL)と homeUrl(ログインのあとの最初の画面の URL)の値を返す。
+// 戻り値: { login, home }。欄がないときは undefined、値が「なし」のときは null。
+function loginUrlsFrom(info) {
+  const u = info?.categories?.ログイン?.urls ?? {};
+  const get = (k) => { const v = u[k]?.value; return typeof v !== 'string' ? undefined : v.trim() === 'なし' ? null : v.trim(); };
+  return { login: get('loginUrl'), home: get('homeUrl') };
 }
 
 // URL の origin(小文字)を返す。origin を持たないときは空の字。
@@ -291,35 +291,57 @@ function urlMatches(pattern, url) {
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
 }
 
-// テストケースの md の前提条件の「画面:」から、ID ごとの開いてよい URL(0 個か 1 個)を作る。括弧の中の読点のあとの語は読まない。
-// 括弧の中が / か origin 付きの URL ならその URL とする。括弧の中が仮-番号の画面と、括弧のない画面は、テストケースが URL を決めていないので、
-// どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、関門 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
+// 前提条件の「だれ:」の語を、括弧(半角と全角)と鉤括弧の外の「、」で分け、空の語と「ログインしていない」を除いた呼び名の配列を返す。
+// 括弧の中の「、」は、1 つの呼び名の説明の中の読点なので、呼び名を分けない。
+function whoNames(pre) {
+  const out = [''];
+  let depth = 0;
+  for (const c of pre.match(/だれ: ([^。]+)。/)?.[1] ?? '') {
+    if ('(（「'.includes(c)) depth++;
+    else if (')）」'.includes(c) && depth > 0) depth--;
+    if (c === '、' && depth === 0) out.push(''); else out[out.length - 1] += c;
+  }
+  return out.map((s) => s.trim()).filter((s) => s && s !== 'ログインしていない');
+}
+
+// 行の始まりを、前提条件の「画面:」と、列「手順」と「準備」の字から決める。括弧の中の読点のあとの語は読まない。戻り値: { kind, urls }。
+// url: 括弧の頭が / か origin 付きの URL の画面。urls はその URL。api: 「外部:」でない「なし(…)」(API だけの行)と、「画面:」のない行。urls は空。
+// external: 「なし(外部: …)」で、手順の「」の中か、準備の「<名前>URL: <URL>。」に、/ か origin 付きの URL を持つ行。urls はその URL(テストケースが決めた URL)。
+// undecided: 括弧の中が仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」。テストケースが始まりの URL を決めていないので、urls は空。
+function startOf(pre, steps = '', prep = '') {
+  const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
+  const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
+  if (v === '' || (v.startsWith('なし') && !/^なし[(（]外部:/.test(v))) return { kind: 'api', urls: [] };
+  if (v.startsWith('なし')) {
+    const urls = [...new Set([...[...steps.matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()), ...[...prep.matchAll(/URL: ([^。\s]+)。/g)].map((m) => m[1])].filter(isUrl))];
+    return { kind: urls.length > 0 ? 'external' : 'undecided', urls };
+  }
+  const inner = v.match(/[(（]([^)）]*)[)）]$/)?.[1]?.split('、')[0]?.trim() ?? '';
+  return isUrl(inner) ? { kind: 'url', urls: [inner] } : { kind: 'undecided', urls: [] };
+}
+
+// テストケースの md の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
+// どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
 function startUrls(cases) {
   const urls = new Map();
-  const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
-  for (const { id, pre } of cases) {
-    const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
-    const m = v.match(/^(.*?)[((]([^))]*)[))]$/);
-    const inner = m ? m[2].split('、')[0].trim() : '';
-    urls.set(id, isUrl(inner) ? [inner] : []);
-  }
+  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls);
   return urls;
 }
 
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
-// 引数: stage は工程の語。cases はテストケースの md の行の { id, pre }(pre は列「前提条件」の字)。
+// 引数: stage は工程の語。cases はテストケースの md の行の { id, pre, steps, prep }(列「前提条件」「手順」「準備」の字)。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts も入れる)。
 // login は loginUrlsFrom の値({ login, home })。roots は読むフォルダ(既定は URL_ROOTS)。
 // ID の目印は、tests/ の直下の <工程>-<ID>.e2e.* と、.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
 // tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しの括弧の中だけとする。
 // ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。
-// tests/auth.setup.e2e.ts は、手引きのログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
+// tests/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
-// 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、手引きの行の抜け)の配列。
+// 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
 function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const urls = startUrls(cases);
   const out = [];
-  for (const [k, v] of [['ログインの画面の URL', login.login], ['ログインのあとの最初の画面の URL', login.home]]) if (v === undefined) out.push(`手引きの節「ログインの仕方」に、行「- ${k}: 」がない`);
+  for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ids = cases.map((c) => c.id);
@@ -511,28 +533,31 @@ for (const f of code) {
 }
 if (/\bagents\s*:/.test(read('e2e.config.ts'))) fail('e2e.config.ts: agents を持つ');
 
-// テストケースの md の表と、手引きの表を読む。
+// テストケースの md の表と、準備情報.json(形は setting-up-e2e-testing の build-preparation-info.mjs の SCHEMA)を読む。
 const mdT = tables(read(MD))[0];
 if (!mdT || !mdT.cols.includes('ID') || !mdT.cols.includes('前提条件') || !mdT.cols.includes('期待結果')) usage(`${MD} の最初の表に、列「ID」「前提条件」「期待結果」がない`);
-const guideTs = tables(read('手引き.md'));
+let info;
+try { info = JSON.parse(read('準備情報.json')); } catch { usage('準備情報.json が JSON でない'); }
+const listOf = (cat, key) => { const v = info?.categories?.[cat]?.[key]; return Array.isArray(v) ? v : []; };
 const rows = objs(mdT);
-const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'] }));
+const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'], steps: r['手順'] ?? '', prep: r['準備'] ?? '' }));
 
 // tests/、prep/、services/ の中の、コードの拡張子のすべてのファイル(tests/auth.setup.e2e.ts を含む。node_modules と sessions も読む)を、
-// 手引きの節「ログインの仕方」の 2 つの URL とともに、checkOpenUrls で確かめる。.e2e/try-files/ は読まず、読む部品の先が tests/、prep/、services/ の外なら違反にする。
+// 準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。.e2e/try-files/ は読まず、読む部品の先が tests/、prep/、services/ の外なら違反にする。
 const ROOTS = ['tests', 'prep', 'services'];
 const opens = walk(ROOTS, null)
   .filter((f) => CODE_EXT.test(f))
   .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
-checkOpenUrls({ stage, cases, files: opens, login: loginUrlsFrom(read('手引き.md')), roots: ROOTS }).forEach(fail);
+checkOpenUrls({ stage, cases, files: opens, login: loginUrlsFrom(info), roots: ROOTS }).forEach(fail);
 // 確かめはテストのファイルの中に書く。テストのファイル(名前が .e2e.* のファイル)でない部品が expect を持てば違反にする。
 for (const f of opens) if (!/\.e2e\.[a-z]+$/.test(f.path) && new RegExp(EXPECT.source).test(blankCode(f.text, true))) fail(`${f.path}: テストのファイルでない部品が expect を持つ(確かめはテストのファイルの中に書く)`);
 
 // テストのファイルの確かめる文が、テストケースの期待結果のままかを確かめる。
 // 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値とし、
 // 期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を足す。テストケースが決めていない値は許さない。値は一字一句同じでなければ違反にする。
-// 手引きの「終わったことが分かる値」(列「データの種類」がその行の字にある行)は、アプリのコードから探した値なので、許す値に入れず、違反の行で、待つ処理にだけ使うことを示す。
-const waitRows = guideTs.flatMap((t) => objs(t)).filter((r) => (r['終わったことが分かる値'] ?? '') !== '' && r['終わったことが分かる値'] !== 'なし');
+// 準備情報の データ.kinds の欄 asyncWork(遅れて終わる処理)の「終わったことが分かる値: 」の文の「」の値(欄 name がその行の字にある行)は、
+// アプリのコードから探した値なので、許す値に入れず、違反の行で、待つ処理にだけ使うことを示す。
+const waitRows = listOf('データ', 'kinds').map((r) => ({ name: String(r?.name ?? ''), values: quotedOf(String(r?.asyncWork ?? '').match(/終わったことが分かる値: ([^。]*)/)?.[1] ?? '') })).filter((r) => r.name && r.values.length > 0);
 const starts = startUrls(cases);
 const STOP = /^\s*\/\/\s*(?:期待結果 \d+\.|\d+\.|外した項目)/;
 for (const f of files) {
@@ -545,14 +570,14 @@ for (const f of files) {
   const lines = text.split('\n');
   const at = (re, msg, src = bare) => { for (const x of src.matchAll(re)) if (bare[x.index] === s[x.index]) fail(`tests/${f}:${bare.slice(0, x.index).split('\n').length}: ${msg}`); };
   // 確かめる文を無効にする形と、別の名前の expect と、角括弧のマッチャーを違反にする。
-  at(/\btest\s*(?:\.\s*[\w$]+\s*)*\.\s*(?:fixme|skip|only)\s*\(|\bdescribe\s*\.\s*(?:fixme|skip|only)\s*\(/g, 'test.fixme、test.skip、test.only で確かめる文を流さない形にしている');
+  at(/\btest\s*(?:\.\s*[\w$]+\s*)*\.\s*(?:fixme|skip|only)\s*\(|\bdescribe\s*\.\s*(?:fixme|skip|only)\s*\(/g, 'test.fixme、test.skip、test.only で確かめる文を実行しない形にしている');
   at(/\bexpect\s+as\b|\bexpect\s*\.\s*configure\s*\(|=\s*expect\s*[;,\n)]|\bexpect\s*\[/g, 'expect を別の名前か角括弧で呼んでいる');
   at(/\[\s*(['"`])(?:to[A-Z]\w*|not)\1\s*\]/g, 'マッチャーを角括弧で呼んでいる', s);
   const items = expectedItems(row['期待結果']);
   const base = [row['準備'] ?? '', row['前提条件']];
   const all = Object.values(row).join('\n');
   const prepVals = (row['準備'] ?? '').split('。').map((x) => x.split(': ').slice(1).join(': ').trim()).filter(Boolean);
-  const waits = waitRows.filter((r) => r['データの種類'] && all.includes(r['データの種類'])).map((r) => r['終わったことが分かる値']);
+  const waits = waitRows.filter((r) => all.includes(r.name)).flatMap((r) => r.values);
   const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals];
   // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
   // 「A か B」の行は、役割ごとのテストが同じ注記を持つので、注記のすべての出現を範囲にする。
@@ -594,7 +619,7 @@ for (const f of files) {
       for (const v of c.partial) fail(`${where} 確かめる文の ${c.kind} の正規表現「${v}」が錨(^ と $)を持たず、部分の一致にしている`);
       for (const v of c.vals) {
         const ok = c.kind === 'toHaveURL' ? urlsOk.some((u) => urlMatches(u, v)) : allowed.has(v);
-        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない${waits.includes(v) ? '(手引きの「終わったことが分かる値」は、期待結果を確かめる前の待つ処理(ロケーターの waitFor か、待つための部品の関数)にだけ使い、expect の照合値にしない)' : ''}`);
+        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない${waits.includes(v) ? '(準備情報の データ.kinds の asyncWork の終わったことが分かる値は、期待結果を確かめる前の待つ処理(ロケーターの waitFor か、待つための部品の関数)にだけ使い、expect の照合値にしない)' : ''}`);
         if (region) region.got.push(v);
       }
       if (c.kind === 'toHaveCount') for (const n of c.nums) if (!(region && (new RegExp(`(?<!\\d)${n}(?!\\d)`).test(region.text) || (n === 0 && negativeText(region.text))))) fail(`${where} toHaveCount(${n}) の数が、${id} のその番号の期待結果の文にない`);
@@ -617,19 +642,19 @@ for (const f of files) {
   }
 }
 
-// 「A か B」の呼び名の行(手引きの表「テスト用アカウント」に、呼び名が同じで列「使う ID」にその ID を持つ行が 2 行以上ある行)は、
+// 「A か B」の呼び名の行(準備情報の アカウント.usages に、欄 caseName が同じで欄 caseIds にその ID を持つ行が 2 行以上ある行)は、
 // 役割ごとに、題名の末尾が「(<役割>)」で、session がその行の e2e の名前のテストを、テストのファイルに持つ。
-const acc = objs(guideTs.find((x) => x.head === 'テスト用アカウント'));
+const acc = listOf('アカウント', 'usages');
 for (const f of files) {
   const id = f.slice(stage.length + 1, -'.e2e.ts'.length);
   const row = rows.find((r) => r.ID === id);
   if (!row || acc.length === 0) continue;
   const tests = [...blankCode(read(path.join('tests', f))).matchAll(/\btest\s*\(\s*(['"`])((?:(?!\1).)*)\1\s*,\s*\{([^}]*)\}/g)].map((m) => ({ title: m[2], session: m[3].match(/\bsession\s*:\s*(['"`])([^'"`]+)\1/)?.[2] }));
-  const names = (row['前提条件'] ?? '').match(/だれ: ([^。]+)。/)?.[1]?.split('、').map((x) => x.trim()).filter((x) => x && x !== 'ログインしていない') ?? [];
+  const names = whoNames(row['前提条件'] ?? '');
   for (const name of names) {
-    const mine = acc.filter((r) => r['テストケースでの呼び名'] === name && (r['使う ID'] ?? '').split('、').map((x) => x.trim()).includes(id));
+    const mine = acc.filter((r) => r.caseName === name && Array.isArray(r.caseIds) && r.caseIds.includes(id));
     if (mine.length < 2) continue;
-    for (const r of mine) if (!tests.some((t) => t.session === r['e2e の名前'] && t.title.endsWith(`(${r['役割']})`))) fail(`tests/${f}: 呼び名「${name}」の役割「${r['役割']}」(e2e の名前 ${r['e2e の名前']})のテストがない(「A か B」の行は、役割を 1 つに選ばず、役割ごとに、題名の末尾が「(<役割>)」で session がその e2e の名前のテストを書く)`);
+    for (const r of mine) if (!tests.some((t) => t.session === r.e2eName && t.title.endsWith(`(${r.role})`))) fail(`tests/${f}: 呼び名「${name}」の役割「${r.role}」(e2e の名前 ${r.e2eName})のテストがない(「A か B」の行は、役割を 1 つに選ばず、役割ごとに、題名の末尾が「(<役割>)」で session がその e2e の名前のテストを書く)`);
   }
 }
 

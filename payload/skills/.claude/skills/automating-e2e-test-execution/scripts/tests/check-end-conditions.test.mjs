@@ -26,14 +26,14 @@ const PASS4 = '操作する人 通った、事前データと場面 通った、
 const AFTER = "await expect(screen.getByRole('row', { name: '注文の行' })).toHaveText('受付')";
 const BEFORE = "await expect(screen.getByText('受付')).toBeVisible()";
 
-// report.json を書く。status を渡すと、1 件目のテストとその流しを落ちた形にする。
+// report.json を書く。status を渡すと、1 件目のテストとその実行を落ちた形にする。
 function report(dir, out, ids, status = 'passed') {
   const results = ids.map((id, i) => ({ kind: 'test', selected: true, file: `tests/結合-${id}.e2e.ts`, status: i === 0 ? status : 'passed' }));
   const bad = status === 'passed' ? 0 : 1;
   w(dir, `${out}/report.json`, JSON.stringify({ run: { status: bad ? 'failed' : 'passed', startedAt: '2026-12-05T00:00:00Z', summary: { selected: ids.length, passed: ids.length - bad, failed: bad, interrupted: 0, flaky: 0, skipped: 0 }, errors: [], results } }));
 }
 // 仕分けの表を作る。行は、列 ID から直したかまでの 9 つの値と、変える前と後の確かめる文(渡さないときは「なし」)の配列。
-const SORT_HEAD = '| ID | 落ちた流し | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
+const SORT_HEAD = '| ID | 落ちた実行 | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
 const sortMd = (...rows) => `# 結合の失敗の仕分け\n\n${SORT_HEAD}${rows.map((r) => `| ${[...r, ...['なし', 'なし'].slice(r.length - 9)].join(' | ')} |\n`).join('')}`;
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 // 終わりの条件がすべて合格する e2e のフォルダを作る。
@@ -48,7 +48,7 @@ function makeOk(dir) {
   w(dir, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'コードの誤り', '部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-001.e2e.ts:2', 'tests/結合-TC-001.e2e.ts', 'はい', `期待結果 1: ${BEFORE}`, `期待結果 1: ${AFTER}`]));
   w(dir, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}`);
   w(dir, '.env.local', `E2E_USER_ADMIN_PASSWORD=${SECRET}\n`);
-  w(dir, '手引き.md', '## 画面の一覧とたどり方\n\n| 画面 | URL | ログインのあとの最初の画面からのたどり方 |\n|---|---|---|\n| 注文の一覧 | /orders | メニューの「注文」 |\n\n## ログインの仕方\n\n- ログインの画面の URL: /login\n- ログインのあとの最初の画面の URL: /orders\n');
+  w(dir, '準備情報.json', JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login' }, homeUrl: { value: '/orders' } } }, 画面: { screens: [{ id: 'orders', name: '注文の一覧', url: '/orders', howToReach: 'メニューの「注文」' }] }, アカウント: { usages: [] }, データ: { kinds: [] } } }));
 }
 const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '試しのファイル'];
 
@@ -84,7 +84,7 @@ try {
   check('試しのファイルは 1', code(r2.stdout, '試しのファイル') === '1', r2.stdout.trim());
   check('4 点の点検と判定の形が違えば出す', /TC-001: 4 点の点検が「操作する人 通る」/.test(r2.stdout) && /TC-001: 判定が「3」/.test(r2.stdout), r2.stdout.trim());
 
-  // 正常(流さない行。例 1: 注文の合計の、2 つのブラウザの手順。承認が空): TC-002 はテストのファイルと流した結果を持たないが、根拠の決まった提案の行を持つ。
+  // 正常(実行しない行。例 1: 注文の合計の、2 つのブラウザの手順。承認が空): TC-002 はテストのファイルと実行した結果を持たないが、根拠の決まった提案の行を持つ。
   const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
   const skip = path.join(tmp, 'skip');
   makeOk(skip);
@@ -93,21 +93,21 @@ try {
   for (const out of ['results/all-1', 'results/all-2']) report(skip, out, ['TC-001']);
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | |\n`);
   const rs = run(skip, '結合');
-  check('流さない行はファイルと流した結果がなくても、すべて 0', rs.status === 0 && NAMES.every((n) => code(rs.stdout, n) === '0'), rs.stdout.trim());
-  // 正常(流さない行。例 3: 予約の確認の、画面の仮-番号。承認が空): 根拠が「テストケースが画面の URL を決めていない」の提案の行も、流さない行にする。
+  check('実行しない行はファイルと実行した結果がなくても、すべて 0', rs.status === 0 && NAMES.every((n) => code(rs.stdout, n) === '0'), rs.stdout.trim());
+  // 正常(実行しない行。例 3: 予約の確認の、画面の仮-番号。承認が空): 根拠が「テストケースが画面の URL を決めていない」の提案の行も、実行しない行にする。
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
   const rsu = run(skip, '結合');
-  check('画面の URL を決めていない提案を持つ行は、ファイルと流した結果がなくても、すべて 0', rsu.status === 0 && NAMES.every((n) => code(rsu.stdout, n) === '0'), rsu.stdout.trim());
-  // 指摘あり(例 2: 返却の、同時に送る手順。承認が「しない」): 流さない行のファイルが残っていれば、rows は 1。
+  check('画面の URL を決めていない提案を持つ行は、ファイルと実行した結果がなくても、すべて 0', rsu.status === 0 && NAMES.every((n) => code(rsu.stdout, n) === '0'), rsu.stdout.trim());
+  // 指摘あり(例 2: 返却の、同時に送る手順。承認が「しない」): 実行しない行のファイルが残っていれば、rows は 1。
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 「注文の行」に「受付」と出る。 | 1. 2 人が同時に返却を押す。 | ${NR}(2 つのブラウザから同時に送れない) | しない |\n| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR} | |\n`);
   const rs2 = run(skip, '結合');
   // 指摘あり(例 4: 会議室の予約の、承認が「する」の提案): step 2-3 で中止するはずの提案が突き合わせに残っていれば、rows は 1 で出す。
   w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 社員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | する |\n`);
   const rs3 = run(skip, '結合');
   check('承認が「する」の提案が残っていれば、rows は 1 で出す', code(rs3.stdout, 'all-1 の rows') === '1' && /TC-002: 突き合わせ-結合\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(rs3.stdout), rs3.stdout.trim());
-  check('流さない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 流さない行\([^\n]*\)なのに、tests\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
+  check('実行しない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 実行しない行\([^\n]*\)なのに、tests\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
 
-  // 正常(例 1: 注文の一覧と詳細): TC-001 は、どの流しでも落ちるが、仕分けの最後の行がアプリの不具合。
+  // 正常(例 1: 注文の一覧と詳細): TC-001 は、どの実行でも落ちるが、仕分けの最後の行がアプリの不具合。
   const bug = path.join(tmp, 'bug');
   makeOk(bug);
   for (const out of ['results/all-1', 'results/all-2']) report(bug, out, IDS, 'failed');
@@ -194,7 +194,7 @@ try {
   makeOk(col4);
   report(col4, 'results/all-1', IDS, 'failed');
   w(col4, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| ST-09 | TC-001 | 1. 在庫が 1 減る。 | docs/在庫.md:4 | |\n| ST-08 |  | 1. 在庫が 2 減る。 | docs/在庫.md:5 | |\n`);
-  w(col4, '仕分け-結合.md', `# 結合の失敗の仕分け\n\n| 落ちた流し | ID | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| results/all-1 | TC-001 | 保留(テストケースの修正の提案) | 引き当てが残る | ${PASS4} | 0/2 | docs/在庫.md:4 | なし | 不要 | なし | なし |\n| results/all-1 | TC-002 | コードの誤り | 引き当ての数を見出しから読んだ | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた | なし | tests/結合-TC-002.e2e.ts:4 | tests/結合-TC-002.e2e.ts | はい | なし | なし |\n`);
+  w(col4, '仕分け-結合.md', `# 結合の失敗の仕分け\n\n| 落ちた実行 | ID | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| results/all-1 | TC-001 | 保留(テストケースの修正の提案) | 引き当てが残る | ${PASS4} | 0/2 | docs/在庫.md:4 | なし | 不要 | なし | なし |\n| results/all-1 | TC-002 | コードの誤り | 引き当ての数を見出しから読んだ | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた | なし | tests/結合-TC-002.e2e.ts:4 | tests/結合-TC-002.e2e.ts | はい | なし | なし |\n`);
   const r12 = run(col4, '結合');
   check('列「ID」で提案の表を引き、ほかの列の値に当たっても出す', /仕分け-結合\.md: TC-001: 分類が保留\(テストケースの修正の提案\)で、突き合わせ-結合\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r12.stdout), r12.stdout.trim());
   check('提案の行の元の文が空なら出す', /突き合わせ-結合\.md: 表「テストケースの修正の提案」の ST-08 の行の、元の文か直す案が空/.test(r12.stdout), r12.stdout.trim());
@@ -223,7 +223,7 @@ try {
   const r3 = run(ok);
   check('工程がないと 2', r3.status === 2 && r3.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r3.status}`);
 
-  // 読むファイルがない: all-1 の report.json と、1 ファイルずつ流した結果。
+  // 読むファイルがない: all-1 の report.json と、1 ファイルずつ実行した結果。
   const miss = path.join(tmp, 'miss');
   makeOk(miss);
   fs.rmSync(path.join(miss, 'results/all-1'), { recursive: true });

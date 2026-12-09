@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 落ちた流しの output ごとに、落ちたテストだけを流し直して report を確かめ、--prep のときはテスト準備の関門 4 と 5 を流し直す(step 5-9)。
+// 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 5-9)。
 // 仕分け-<工程>.md で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node rerun-fixed-tests.mjs <工程> --outputs <output,output,...> [--prep]
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
-// 流しの出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/rerun-<流しの名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
+// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/rerun-<実行の名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -57,7 +57,7 @@ function npm(args) {
 }
 const mtime = (p) => { try { return fs.statSync(p, { bigint: true }).mtimeNs; } catch { return null; } };
 
-// コマンドを 1 つ流し、出力を秘密の行を除いてログに書き、この流しで新しく書かれた report.json の run を返す。
+// コマンドを 1 つ実行し、出力を秘密の行を除いてログに書き、この実行で新しく書かれた report.json の run を返す。
 function run(name, file, args) {
   const before = mtime(file);
   const r = npm(args);
@@ -111,9 +111,9 @@ let prepResult = null;
 if (prep) {
   const violations = [];
   const failedIds = [];
-  // 関門 4 setup: setup と、保存したログインの状態を戻すテストが合格する。
+  // 準備の検査 4 setup: setup と、保存したログインの状態を戻すテストが合格する。
   violations.push(...report('results/setup/report.json', run('setup', 'results/setup/report.json', ['run', 'e2e', '--', 'run', 'tests/auth.setup.e2e.ts', '--output', 'results/setup'])));
-  // 関門 5 計画と prep: 計画の ID がテストケースの md と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
+  // 準備の検査 5 計画と prep: 計画の ID がテストケースの md と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
   const planT = firstTable(planPath);
   const md = firstTable(mdPath);
   if (md.cols.indexOf('ID') < 0) stop(`${mdPath} の最初の表に、列「ID」がない`);
@@ -140,7 +140,7 @@ if (prep) {
 const runs = [];
 for (const output of outputs) {
   const name = output.replace(/^results\//, '').replace(/\//g, '-');
-  // 前の流しで落ちたテストが、すべて仕分けでアプリの不具合か保留に分かれているときは、流さずに合格にする。
+  // 前の実行で落ちたテストが、すべて仕分けでアプリの不具合か保留に分かれているときは、実行せずに合格にする。
   let old;
   try { old = JSON.parse(read(`${output}/report.json`)).run ?? {}; } catch { stop(`JSON として読めない: ${output}/report.json`); }
   const oldBad = selected(old).filter((x) => x.status !== 'passed');
@@ -151,15 +151,15 @@ for (const output of outputs) {
   const rep = run(name, `${output}/report.json`, ['run', 'test:e2e', '--', '--last-failed', '--output', output]);
   const violations = report(`${output}/report.json`, rep, except);
   const failedIds = [...new Set(selected(rep).filter((x) => x.status !== 'passed').map((x) => idOf(x.file)).filter((id) => id && !except.has(id)))];
-  if (violations.length > 0 && failedIds.length === 0) stop(`流し直し ${output} が落ちたが、落ちたテストの行の ID がない(${violations.join('、')})`);
+  if (violations.length > 0 && failedIds.length === 0) stop(`実行し直し ${output} が落ちたが、落ちたテストの行の ID がない(${violations.join('、')})`);
   runs.push({ name: `rerun-${name}`, output, passed: violations.length === 0, failedIds, violations });
 }
 if (prepResult) {
-  console.log(`関門 setup と計画と prep: ${prepResult.passed ? '合格' : '不合格'}`);
+  console.log(`準備の検査 setup と計画と prep: ${prepResult.passed ? '合格' : '不合格'}`);
   for (const v of prepResult.violations) console.log(v);
 }
 for (const r of runs) {
-  console.log(`流し直し ${r.output}: ${r.skipped ? '流していない(落ちたテストが、すべて仕分けでアプリの不具合か保留)' : r.passed ? '合格' : '不合格'}`);
+  console.log(`実行し直し ${r.output}: ${r.skipped ? '実行していない(落ちたテストが、すべて仕分けでアプリの不具合か保留)' : r.passed ? '合格' : '不合格'}`);
   for (const v of r.violations) console.log(v);
   if (r.failedIds.length > 0) console.log(`${r.output}: 落ちたままのテスト ${r.failedIds.join(',')}`);
 }

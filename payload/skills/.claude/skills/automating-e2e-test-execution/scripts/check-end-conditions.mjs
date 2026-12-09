@@ -16,7 +16,7 @@ const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].
 const SORT = `仕分け-${stage}.md`;
 const MATCH = `突き合わせ-${stage}.md`;
 const PROPOSAL = 'テストケースの修正の提案';
-// 流さない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
+// 実行しない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 // 判定者を足しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
 const SPLIT = '判定が割れたまま';
@@ -132,7 +132,7 @@ function checkReport(files) {
 }
 // テストケースの表の行ごとに、テストのファイルが 1 つあり、report の中のそのファイルのテストが 1 件以上(「A か B」の行は役割ごと)で、
 // すべてが合格するか、落ちたテストを持つ行が仕分けでアプリの不具合か保留に分かれ、表にない行のファイルがない。
-// 流さない行(step 3-4 でテストのファイルを書かなかった行)は、ファイルを持たず、流した結果を見ない。
+// 実行しない行(step 3-4 でテストのファイルを書かなかった行)は、ファイルを持たず、実行した結果を見ない。
 function checkRows(reports) {
   const ok = allowed();
   const md = firstTable(MD);
@@ -142,7 +142,7 @@ function checkRows(reports) {
   const rs = results(reports).filter((x) => x.kind === 'test');
   for (const id of want) {
     const f = `tests/${stage}-${id}.e2e.ts`;
-    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 流さない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN.join('」か「')}」で始まる提案を持つ行)なのに、${f} がある`); continue; }
+    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 実行しない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN.join('」か「')}」で始まる提案を持つ行)なのに、${f} がある`); continue; }
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
     const bad = mine.filter((x) => x.status !== 'passed');
@@ -151,8 +151,8 @@ function checkRows(reports) {
   }
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
 }
-// 流さない行の ID を返す。流さない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
-// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず流さない。承認が「する」の提案は、step 2-3 で中止するので、ここでは違反として出す。
+// 実行しない行の ID を返す。実行しない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行とする。
+// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず実行しない。承認が「する」の提案は、step 2-3 で中止するので、ここでは違反として出す。
 // 突き合わせか提案の表がないときは、空を返す(仕分けの条件が 2 を出す)。
 function notRunIds() {
   let p;
@@ -160,12 +160,12 @@ function notRunIds() {
   if (!p) return new Set();
   const out = new Set();
   for (const x of objs(p)) {
-    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から流し直す)`);
+    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から実行し直す)`);
     if (NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) out.add(x.ID);
   }
   return out;
 }
-// 1 ファイルずつ流した結果の report.json(results/single/<工程>-*/report.json)を集める。
+// 1 ファイルずつ実行した結果の report.json(results/single/<工程>-*/report.json)を集める。
 function singleReports() {
   const dirs = list('results/single').filter((d) => d.startsWith(`${stage}-`));
   if (dirs.length === 0) throw new Unreadable(`results/single/${stage}-*/report.json がない`);
@@ -205,10 +205,10 @@ const CONDITIONS = [
   ['single の report', () => checkReport(singleReports())],
   ['single の rows', () => checkRows(singleReports())],
   // 仕分けの最初の表が、0 行か、すべての行が決まった分類と直したかを持ち、
-  // ID ごとの最後の行が、コードの誤り、準備の不足、時々落ちるのまま、全行の流しか 1 ファイルずつの流しで落ちていない。
+  // ID ごとの最後の行が、コードの誤り、準備の不足、時々落ちるのまま、全行の実行か 1 ファイルずつの実行で落ちていない。
   ['仕分け', () => {
     const t = firstTable(SORT);
-    for (const c of ['落ちた流し', '原因', '根拠', '直したファイル']) col(t, c);
+    for (const c of ['落ちた実行', '原因', '根拠', '直したファイル']) col(t, c);
     const idc = col(t, 'ID');
     const cls = col(t, '分類');
     const done = col(t, '直したか');
@@ -271,7 +271,7 @@ const CONDITIONS = [
     }
     const failing = new Map();
     let reps = [...ALL1, ...ALL2];
-    try { reps = reps.concat(singleReports()); } catch { /* 1 ファイルずつの流しを読めないときは、single の条件が 2 を出す */ }
+    try { reps = reps.concat(singleReports()); } catch { /* 1 ファイルずつの実行の結果を読めないときは、single の条件が 2 を出す */ }
     for (const f of reps) {
       let j;
       try { j = JSON.parse(fs.readFileSync(f, 'utf8')).run ?? {}; } catch { continue; }
@@ -279,11 +279,11 @@ const CONDITIONS = [
     }
     for (const [id, cs] of lastClass()) for (const c of cs) if (LEFT.test(c ?? '') && failing.has(id)) fail(`${SORT}: ${id}: 同じ回の行の分類が「${c}」のまま、${failing.get(id)} で落ちている`);
   }],
-  // 同じフォルダの静的な確かめのスクリプトを流し、その終了コードを条件の終了コードにする。
+  // 同じフォルダの静的な確かめのスクリプトを実行し、その終了コードを条件の終了コードにする。
   ['静的な確かめ', () => {
     const r = spawnSync(process.execPath, [STATIC, stage], { encoding: 'utf8' });
     const out = (r.stdout ?? '').split('\n').filter((l) => l !== '');
-    if (r.status === 2 || r.status === null) throw new Unreadable(out[0] ?? 'check-test-files.mjs を流せない');
+    if (r.status === 2 || r.status === null) throw new Unreadable(out[0] ?? 'check-test-files.mjs を実行できない');
     if (r.status !== 0) for (const l of out) fail(l);
   }],
   // .env.local の 6 文字以上の値が、コードと md にない。値は出さず、ファイルの名前と種類の数だけを出す。

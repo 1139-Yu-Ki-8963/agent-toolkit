@@ -62,7 +62,7 @@ const rec = read(`記録-${stage}.md`);
 const last = tables(rec.slice(Math.max(rec.lastIndexOf('\n## E2E テストの作成と実行'), 0)));
 const want = {
   cases: vals.length, pass: vals.filter((v) => v === '合格').length, fail: vals.filter((v) => v.startsWith('不合格')).length, hold: vals.filter((v) => v.startsWith('保留')).length,
-  prop: prop ? prop.rows.length : 0, sort: sort ? sort.rows.length : 0, log: last.find((x) => x.title === '流したコマンド')?.rows.length ?? 0,
+  prop: prop ? prop.rows.length : 0, sort: sort ? sort.rows.length : 0, log: last.find((x) => x.title === '実行したコマンド')?.rows.length ?? 0,
 };
 for (const [k, v] of Object.entries(want)) if (summary[k] !== v) problems.push(`件数: ${k} は md ${v} 件、HTML ${summary[k]} 件`);
 if (want.pass + want.fail + want.hold !== want.cases) problems.push(`件数: 結果の値が合格、不合格、保留のどれでもない行が ${want.cases - want.pass - want.fail - want.hold} 行ある`);

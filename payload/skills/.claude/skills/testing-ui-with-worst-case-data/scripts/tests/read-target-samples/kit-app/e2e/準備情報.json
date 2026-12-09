@@ -1,0 +1,13 @@
+{
+  "meta": { "title": "サンプル E2E テスト準備情報", "subtitle": "テスト用の環境、アカウント、画面、データ、実行の方法", "app": "サンプル", "sources": ["README.md"] },
+  "categories": {
+    "データ": {
+      "db": {
+        "kind": { "value": "sqlite", "evidence": [{ "source": { "file": "server/members.py", "line": 1 } }] },
+        "command": { "value": ".e2e-db/test.db", "evidence": [{ "source": { "file": "server/members.py", "line": 1 } }] },
+        "checkColumn": { "value": "members: name", "evidence": [{ "source": { "file": "server/members.py", "line": 1 } }] },
+        "marker": { "value": "E2E", "evidence": [{ "source": { "file": "server/members.py", "line": 1 } }] }
+      }
+    }
+  }
+}
