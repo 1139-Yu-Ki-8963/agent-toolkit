@@ -151,6 +151,19 @@ try {
   const pd = p.deleteRows(pg, 'notes', [{ title: { prefix: 'E2E-' } }, {}]);
   check('postgres: 削除は消した行の数を返し、空の where を psql に送らない', same(pd.deleted, [2, 0]) && pd.failed.length === 1 && calls().length === 5 && calls()[4].sql.includes('DELETE FROM "notes" WHERE strpos('), JSON.stringify(pd));
   check('postgres: 値の中の NUL の字を受け付けない', /NUL/.test(p.insertRows(pg, 'notes', [{ title: 'a\u0000b' }]).failed[0]?.reason ?? '') && calls().length === 5);
+  // postgres: 今のスキーマのほかのスキーマの表を、「<スキーマ>.<表>」で、スキーマと表を別々に二重引用符で囲んで扱う。
+  fs.rmSync(log);
+  p.insertRows(pg, 'sales.we"ird', [{ 'a.b': 1 }, {}]);
+  p.selectRows(pg, 'sales.orders', { 'a.b': 1 });
+  p.countWhere(pg, 'sales.orders');
+  p.updateRows(pg, 'sales.orders', [{ where: { id: 1 }, values: { n: 2 } }]);
+  p.deleteRows(pg, 'sales.orders', [{ id: 1 }]);
+  p.listColumns(pg);
+  const qs = calls().map((c) => c.sql);
+  check('postgres: 「<スキーマ>.<表>」を、スキーマと表を別々に二重引用符で囲んで足す(列の名前の「.」は分けない)', qs[0].includes('INSERT INTO "sales"."we""ird" ("a.b") VALUES (1) RETURNING *') && qs[1].includes('INSERT INTO "sales"."we""ird" DEFAULT VALUES RETURNING *'), qs[0]);
+  check('postgres: 読む、数える、更新、削除も、「"sales"."orders"」の名前で送る', qs[2].includes('SELECT * FROM "sales"."orders" WHERE "a.b" = 1') && qs[3].includes('count(*) AS n FROM "sales"."orders"') && qs[4].includes('UPDATE "sales"."orders" SET "n" = 2 WHERE "id" = 1') && qs[5].includes('DELETE FROM "sales"."orders" WHERE "id" = 1'), qs.join('\n'));
+  check('postgres: 表の名前の「.」の前か後が空のときは受け付けない', p.insertRows(pg, 'sales.', [{ a: 1 }]).failed.length === 1 && calls().length === 7);
+  check('postgres: 表と列の一覧の問い合わせは、システムのスキーマを除くすべてのスキーマを読み、今のスキーマ以外の表を「<スキーマ>.<表>」にする', qs[6].includes("NOT IN ('pg_catalog', 'information_schema', 'pg_toast')") && qs[6].includes("CASE WHEN c.table_schema = current_schema() THEN c.table_name ELSE c.table_schema || '.' || c.table_name END") && !qs[6].includes('c.table_schema = current_schema() ORDER'), qs[6]);
   // mysql: 偽の mysql は、受けた引数と SQL を記録し、SQL の形ごとに決まった XML を返す。
   const mlog = path.join(tmp, 'mysql-log.jsonl');
   const fakeMysql = path.join(tmp, 'fake-mysql.mjs');
@@ -191,6 +204,18 @@ try {
   const md = my.deleteRows(mdb, 'notes', [{ body: 'x' }]);
   check('mysql: 削除は、先に数えた数を返す', same(md.deleted, [2]) && mcalls()[3].sql.includes('DELETE FROM `notes` WHERE `body` = '), JSON.stringify(md));
 
+  // mysql: ほかのデータベースの表を「<データベース>.<表>」で扱う。
+  fs.rmSync(mlog);
+  my.insertRows(mdb, 'shop.we`ird', [{ id: 1 }]);
+  my.countWhere(mdb, 'shop.orders');
+  my.updateRows(mdb, 'shop.orders', [{ where: { id: 1 }, values: { n: 2 } }]);
+  my.deleteRows(mdb, 'shop.orders', [{ id: 1 }]);
+  my.listColumns(mdb);
+  const mq = mcalls().map((c) => c.sql);
+  check('mysql: 「<データベース>.<表>」を、別々に逆引用符で囲み、主キーの調べと足した行の読み直しもそのデータベースで行う', mq[0].includes("TABLE_SCHEMA = CONVERT(X'" + hex('shop') + "' USING utf8mb4) AND TABLE_NAME = CONVERT(X'" + hex('we`ird') + "' USING utf8mb4)") && mq[1].startsWith('INSERT INTO `shop`.`we``ird` (`id`)') && mq[1].includes('SELECT * FROM `shop`.`we``ird` WHERE'), mq.slice(0, 2).join('\n'));
+  check('mysql: 数える、更新、削除も、`shop`.`orders` の名前で送る', mq[2].includes('count(*) AS n FROM `shop`.`orders`') && mq[3].includes('INTO @e2e_n FROM `shop`.`orders` WHERE') && mq[3].includes('UPDATE `shop`.`orders` SET') && mq[4].includes('DELETE FROM `shop`.`orders` WHERE'), mq.slice(2).join('\n'));
+  check('mysql: 表の名前が 3 つ以上の部分を持つときは受け付けない', my.insertRows(mdb, 'a.b.c', [{ id: 1 }]).failed.length === 1);
+  check('mysql: 表と列の一覧の問い合わせは、システムのデータベースを除くすべてを読み、今のデータベース以外の表を「<データベース>.<表>」にする', mq[5].includes("NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys')") && mq[5].includes("IF(c.TABLE_SCHEMA = DATABASE(), c.TABLE_NAME, CONCAT(c.TABLE_SCHEMA, '.', c.TABLE_NAME))"), mq[5]);
   // sqlserver: 偽の sqlcmd は、受けた引数と SQL を記録し、SQL の形ごとに、FOR JSON の 1 つの値を、見出しの行と区切りの行のあとに返す。
   const slog = path.join(tmp, 'sqlcmd-log.jsonl');
   const fakeSqlcmd = path.join(tmp, 'fake-sqlcmd.mjs');
@@ -231,6 +256,18 @@ try {
   check('sqlserver: 更新は @@ROWCOUNT を変えた行の数にし、空の where を送らない', same(su.changed, [2, 0]) && su.failed.length === 1 && scalls()[3].sql.includes("UPDATE [notes] SET [body] = N'x' WHERE [body] = N'a';\nSET @e2e_n = @@ROWCOUNT;") && scalls().length === 4, scalls()[3]?.sql);
   check('sqlserver: 削除は @@ROWCOUNT を消した行の数にする', same(ss.deleteRows(sdb, 'notes', [{ body: 'a' }]).deleted, [2]) && scalls()[4].sql.includes("DELETE FROM [notes] WHERE [body] = N'a';"));
   check('sqlserver: 値の中の NUL の字と、名前の中の改行を受け付けない', /NUL/.test(ss.insertRows(sdb, 'notes', [{ body: 'a\u0000b' }]).failed[0]?.reason ?? '') && /名前/.test(ss.insertRows(sdb, 'no\ntes', [{ body: 'a' }]).failed[0]?.reason ?? '') && scalls().length === 5);
+  // sqlserver: ほかのスキーマの表を「<スキーマ>.<表>」で扱う。
+  fs.rmSync(slog);
+  ss.insertRows(sdb, 'sales.we]ird', [{ id: 1 }]);
+  ss.countWhere(sdb, 'sales.orders');
+  ss.updateRows(sdb, 'sales.orders', [{ where: { id: 1 }, values: { n: 2 } }]);
+  ss.deleteRows(sdb, 'sales.orders', [{ id: 1 }]);
+  ss.listColumns(sdb);
+  const sq = scalls().map((c) => c.sql);
+  check('sqlserver: 「<スキーマ>.<表>」を、別々に角かっこで囲んで足す', sq[0].includes('FROM [sales].[we]]ird] UNION ALL SELECT TOP 0 * FROM [sales].[we]]ird];\nINSERT INTO [sales].[we]]ird] ([id]) OUTPUT INSERTED.* INTO #e2e_x'), sq[0]);
+  check('sqlserver: 数える、更新、削除も、[sales].[orders] の名前で送る', sq[1].includes('count(*) AS n FROM [sales].[orders]') && sq[2].includes('UPDATE [sales].[orders] SET') && sq[3].includes('DELETE FROM [sales].[orders] WHERE'), sq.slice(1).join('\n'));
+  check('sqlserver: 表の名前が 3 つ以上の部分を持つときは受け付けない', ss.insertRows(sdb, 'a.b.c', [{ id: 1 }]).failed.length === 1);
+  check('sqlserver: 表と列の一覧の問い合わせは、システムのスキーマを除くすべてを読み、今のスキーマ以外の表を「<スキーマ>.<表>」にする', sq[4].includes("NOT IN ('INFORMATION_SCHEMA', 'sys')") && sq[4].includes("CASE WHEN c.TABLE_SCHEMA = SCHEMA_NAME() THEN c.TABLE_NAME ELSE c.TABLE_SCHEMA + '.' + c.TABLE_NAME END"), sq[4]);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
