@@ -4,7 +4,8 @@
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
-//       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか、parent の引用が子の表と親の表の両方の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる)、
+//       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
+//       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
 // 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(実行する 3 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)。
@@ -34,6 +35,7 @@ const FILES = [
   ['測るテストの雛形', 'measure.e2e.ts'],
   ['赤い枠を撮るテストの雛形', 'photos.e2e.ts'],
 ];
+const COMPARE = /=|<|>|\bLIKE\b|\bIN\b/i;
 const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
 // 点検用の行を見分ける目印を入れた .e2e/ を、この実行が作ったときに、worst-case/ の中に置く印のファイル。--clean は、この印があるときだけ、空になった .e2e/ を消す。
 const MADE_MARK = '.made-e2e-dir';
@@ -106,15 +108,30 @@ function buildKit(kit, db) {
       unique: db.child.unique.map(u => ({ column: u.column, digits: digitsOf(u) })),
     },
     parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn },
+    // 画面の絞り込みの欄が探す列。絞り込みの欄がない画面は null。side は、その列がある表(child か parent)。点検用の行のその列に、目印-行の番号(4 桁)を入れる。
+    filterColumn: !db.filterColumn || db.filterColumn === 'ない' ? null : { side: sideOf(db, db.filterColumn.table), column: db.filterColumn.column },
     // 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞らないときは null。ふだんの 1 行と、0 件と 1 件を作れるかの数え方は、この列がその人の値の行だけを見る。
     login: !db.login || db.login === 'ない' ? null : { column: db.login.column, value: db.login.value },
   };
 }
 
-// kit-db.json の、形と根拠の行のほかの確かめ。login の 2 つの引用が、列の名前とその人の値を含むか。parent の引用が、子の表と親の表の両方の名前を含むか(画面の行を読む問い合わせの、2 つの表を結ぶ行)。
-function dbExtra(db) {
+// 表の名前の、スキーマを除いた部分。「<スキーマ>.<表>」と「<表>」を、表の名前の部分で照らし合わせるため。
+const nameOf = t => String(t).split('.').pop();
+// filterColumn の表が、子の表か親の表か。どちらでもないときは null。
+function sideOf(db, table) {
+  const eq = t => typeof t === 'string' && (t === table || nameOf(t) === nameOf(table));
+  if (eq(db.child && db.child.table)) return 'child';
+  if (db.parent && typeof db.parent === 'object' && eq(db.parent.table)) return 'parent';
+  return null;
+}
+const fileText = (e, base) => { try { return fs.readFileSync(path.isAbsolute(e.file) ? e.file : path.resolve(base, e.file), 'utf8'); } catch (err) { return ''; } };
+
+// kit-db.json の、形と根拠の行のほかの確かめ。login の 2 つの引用が、列の名前とその人の値を含むか。parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(複数の行に書いた問い合わせの、JOIN の行を引ける)。filterColumn が kit.json の filter の有無と合い、表が子の表か親の表で、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むか。
+function dbExtra(db, kit, baseDir) {
   const out = [];
+  const base = baseDir || process.cwd();
   const set = v => typeof v === 'string' ? v !== '決まらない' : typeof v === 'number';
+  const childName = db.child && set(db.child.table) ? nameOf(db.child.table) : null;
   const L = db.login;
   if (L && typeof L === 'object') {
     if (set(L.column) && !L.evidence.quote.includes(L.column)) out.push({ path: 'login.evidence', reason: '引用「' + L.evidence.quote + '」が、ログインした人に結ぶ列の名前「' + L.column + '」を含まない(画面の行を読む問い合わせの、その列で行を絞る行を引く)' });
@@ -122,9 +139,18 @@ function dbExtra(db) {
   }
   const P = db.parent;
   if (P && typeof P === 'object') {
-    for (const t of [db.child && db.child.table, P.table]) {
-      if (set(t) && !P.evidence.quote.includes(t)) out.push({ path: 'parent.evidence', reason: '引用「' + P.evidence.quote + '」が、表の名前「' + t + '」を含まない(子の表と親の表の両方の名前を含む、画面の行を読む問い合わせの行を引く)' });
-    }
+    if (set(P.table) && !P.evidence.quote.includes(nameOf(P.table))) out.push({ path: 'parent.evidence', reason: '引用「' + P.evidence.quote + '」が、表の名前「' + nameOf(P.table) + '」を含まない(画面の行を読む問い合わせの、親の表の名前を含む行(JOIN の行)を引く)' });
+    if (childName && !fileText(P.evidence, base).includes(childName)) out.push({ path: 'parent.evidence', reason: '根拠のファイル ' + P.evidence.file + ' が、子の表の名前「' + childName + '」を含まない(子の表を読む問い合わせのファイルを引く)' });
+  }
+  const F = db.filterColumn;
+  const hasInput = kit && kit.filter && typeof kit.filter.inputSelector === 'string' ? kit.filter.inputSelector !== 'ない' : null;
+  if (hasInput === true && F === 'ない') out.push({ path: 'filterColumn', reason: 'kit.json の filter は絞り込みの欄がある(inputSelector「' + kit.filter.inputSelector + '」)のに、filterColumn が「ない」(絞り込みの欄が探す列を書く)' });
+  if (hasInput === false && F && typeof F === 'object') out.push({ path: 'filterColumn', reason: 'kit.json の filter は絞り込みの欄がない(inputSelector「ない」)のに、filterColumn に列が書いてある(「ない」と書く)' });
+  if (F && typeof F === 'object') {
+    if (set(F.table) && !sideOf(db, F.table)) out.push({ path: 'filterColumn.table', reason: '表「' + F.table + '」が、子の表「' + (db.child && db.child.table) + '」でも親の表でもない' });
+    if (set(F.column) && !F.evidence.quote.includes(F.column)) out.push({ path: 'filterColumn.evidence', reason: '引用「' + F.evidence.quote + '」が、絞り込みの欄が探す列の名前「' + F.column + '」を含まない(画面の行を読む問い合わせの、その列で絞る行を引く)' });
+    if (!COMPARE.test(F.evidence.quote)) out.push({ path: 'filterColumn.evidence', reason: '引用「' + F.evidence.quote + '」が、比べる式(=、LIKE、IN、<、> のどれか)を含まない(列で絞る行を引く)' });
+    if (childName && !fileText(F.evidence, base).includes(childName)) out.push({ path: 'filterColumn.evidence', reason: '根拠のファイル ' + F.evidence.file + ' が、子の表の名前「' + childName + '」を含まない(子の表を読む問い合わせのファイルを引く)' });
   }
   return out;
 }
@@ -184,7 +210,7 @@ function generate(tmp, kitDir, planOnly) {
   const result = { lines: [], code: 0 };
   const apply = (kind, r) => { const f = facts.finish(kind, r, tmp); if (f.code !== 0) { result.code = result.code || f.code; result.lines.push(...f.lines); } };
   apply('kit', facts.checkFacts('kit', kit, { baseDir: kitDir }));
-  apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir, extra: dbExtra }));
+  apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir, extra: d => dbExtra(d, kit, kitDir) }));
   if (result.code) return result;
   sameColumnStop(db);
   preflight(kitDir, dbName);

@@ -45,8 +45,9 @@
 |---|---|---|
 | `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
 | `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。目印を入れる列は、書かない。スクリプトが、準備の一式の `listColumns` が返す子の表の列の一覧から、次の決まりで選ぶ。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を候補とし、表の定義の順に並べる。候補のうち、点検用の値 `values.json` の項目に使われていない最初の列を、目印の列とする(画面の項目の値を目印で潰さないため)。すべて使われているときは、候補の最初の列とする。候補がないときは、一意の列のうち文字の型の列を候補とする。それもないときは、テストが止まる | 準備情報.json の `データ.kinds` と、DB の定義のコード |
-| `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }`。ないときは `"ない"`。根拠 `evidence` の引用は、子の表と親の表の両方の名前を含む行とし、スクリプトが確かめる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
+| `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }`。ないときは `"ない"`。根拠 `evidence` の引用は、親の表の名前を含む行(複数の行に書いた問い合わせでは、JOIN の行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。`<スキーマ>.<表>` の名前は、表の名前の部分で照らし合わせる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
 | `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }`。ないときは `"ない"`。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、その人の値を含む行とし、スクリプトが確かめる | 画面の行を読む問い合わせと、テスト用の DB の初めのデータか準備情報.json の `アカウント.accounts` |
+| `filterColumn` | 画面に絞り込みの欄があるとき(`kit.json` の `filter` の `inputSelector` が「ない」でないとき)だけ `{ "table": "<子の表か親の表>", "column": "<絞り込みの欄が探す列>", "evidence": … }`。絞り込みの欄がないとき(`inputSelector` が「ない」のとき)は `"ない"`。`evidence` の引用は、画面の行を読む問い合わせの、その列で絞る行(列の名前と、比べる式 `=`、`LIKE`、`IN`、`<`、`>` のどれかを含む行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。絞り込みの欄があるのに「ない」と書いたとき、ないのに書いたとき、表が子の表でも親の表でもないときは、外れになる。絞り込みの欄が 2 つ以上あるときは、画面のコードで最初に出る、文字を入れる欄(`maxlength` がないか 8 以上の `input`)が探す列を書く | 画面の行を読む問い合わせ(サーバーのコードと SQL)と、画面のコード |
 
 - 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "準備情報.json", "line": 61, "quote": "\"url\": \"/clients\"" } }`
 - `login.column` が `parent.joinColumn` と同じときは、点検用の行ごとに作る親の行が、ログインした人に結ばれないので、スクリプトは、DB の道では扱えないとして終了コード 2 で止まる。
@@ -69,9 +70,9 @@
 ```
 
 - `built` は、テスト用の DB に画面に出る子の表の行がなく、テストが列の一覧から作った行のとき `true`、DB から読んだ行のとき `false` とする。
-- `row` は、親の行の列に、子の行の列を重ねた 1 行とする。同じ名前の列は、子の表の値が残る。画面の項目の名前は、`row` の列の名前とする。`make-items.js` は `row` を読む。
+- `row` は、親の行の列と子の行の列を並べた 1 行とする。子の表に同じ名前の列がある親の表の列は、`<親の表の名前(スキーマを除く)>__<列>`(例: `groups__name`)の名前で持ち、子の表の値を上書きしない。画面の問い合わせが親の表の列を読む項目の名前は、この名前とする。画面の項目の名前は、`row` の列の名前とする。`make-items.js` は `row` を読む。
 - `parent` は、親の表があるときだけ `{ "table": …, "row": … }` を持つ。
-- `columns` は、`row` と同じく親の表の列に子の表の列を重ねた、列ごとの `nullable`(値なしを許すとき `true`)と `primaryKey`(主キーのとき `true`)を持つ。`make-items.js` は、DB の道の必須かの答えを、この 2 つで確かめる。
+- `columns` は、`row` と同じく親の表の列と子の表の列を並べ(同じ名前の親の表の列は `<親の表の名前>__<列>`)、列ごとの `nullable`(値なしを許すとき `true`)と `primaryKey`(主キーのとき `true`)を持つ。`make-items.js` は、DB の道の必須かの答えを、この 2 つで確かめる。
 
 ## 設定のファイルの雛形
 
@@ -126,7 +127,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const KIT = ⟦KIT⟧;
-// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と値。ないときは null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と値。ないときは null)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
 export const FACTS_FILE = ⟦FACTS_FILE⟧;
@@ -178,10 +179,14 @@ export async function markColumnOf(svc: any): Promise<string> {
   return markColumnCache;
 }
 
-// 点検の前に、頭が WC の行が 1 行でもあれば止まる。目印の列は、values.json がまだないので、候補のすべての列で数える。
+// 点検の前に、頭が WC の行が 1 行でもあれば止まる。目印の列は、values.json がまだないので、候補のすべての列で数える。絞り込みの欄が探す列が、親の表の列のときは、親の表のその列の頭が WC の行も数え、子の表の列で候補にない列のときは、その列も数える。
 export async function leftover(svc: any): Promise<void> {
   let n = 0;
-  for (const c of await markCandidates(svc)) n += await svc.countWhere(KIT.child.table, { [c]: { prefix: 'WC' } });
+  const cols = await markCandidates(svc);
+  const fc = KIT.filterColumn;
+  if (fc && fc.side === 'child' && !cols.includes(fc.column)) cols.push(fc.column);
+  for (const c of cols) n += await svc.countWhere(KIT.child.table, { [c]: { prefix: 'WC' } });
+  if (fc && fc.side === 'parent' && KIT.parent) n += await svc.countWhere(KIT.parent.table, { [fc.column]: { prefix: 'WC' } });
   if (n > 0) throw new Error('頭が WC の行が ' + n + ' 行残っている。消してから実行し直す');
 }
 
@@ -222,13 +227,24 @@ async function builtRow(svc: any): Promise<Normal> {
   return { child, parent: null, built: true };
 }
 
-// ふだんの 1 行の列ごとの、値なしを許すか(nullable)と主キーか(primaryKey)。row と同じく、親の表の列に子の表の列を重ねる。
+// 親の表の列の、子の表に同じ名前の列があるときの名前。<親の表の名前(スキーマを除く)>__<列>。ふだんの 1 行は、子の表の列を上書きせず、この名前で親の表の列を並べる。名前の区切りに . を使わない(入れ子の項目として止まるため)。
+export const parentColumnName = (c: string) => (KIT.parent ? KIT.parent.table.split('.').pop() : '') + '__' + c;
+
+// ふだんの 1 行(kit-rows.json の row)。親の行の列に、子の行の列を並べる。子の表に同じ名前の列がある親の表の列は、parentColumnName の名前で持ち、子の表の値を上書きしない。
+export function flatRow(normal: Normal): Row {
+  const out: Row = {};
+  if (normal.parent && KIT.parent) for (const [c, v] of Object.entries(normal.parent)) out[Object.hasOwn(normal.child, c) ? parentColumnName(c) : c] = v;
+  return { ...out, ...normal.child };
+}
+
+// ふだんの 1 行の列ごとの、値なしを許すか(nullable)と主キーか(primaryKey)。row と同じく、親の表の列と子の表の列を並べ、同じ名前の列は親の表の列を parentColumnName の名前にする。
 export async function columnsOf(svc: any): Promise<Record<string, { nullable: boolean; primaryKey: boolean }>> {
   const all = await svc.listColumns();
   const out: Record<string, { nullable: boolean; primaryKey: boolean }> = {};
-  const add = (table: string, key: string) => { for (const c of all[table] ?? []) out[c.name] = { nullable: c.nullable === true, primaryKey: isKey(c, key) }; };
-  if (KIT.parent) add(KIT.parent.table, KIT.parent.primaryKey);
-  add(KIT.child.table, KIT.child.primaryKey);
+  const childNames = new Set<string>((all[KIT.child.table] ?? []).map((c: { name: string }) => c.name));
+  const add = (table: string, key: string, rename: boolean) => { for (const c of all[table] ?? []) out[rename && childNames.has(c.name) ? parentColumnName(c.name) : c.name] = { nullable: c.nullable === true, primaryKey: isKey(c, key) }; };
+  if (KIT.parent) add(KIT.parent.table, KIT.parent.primaryKey, true);
+  add(KIT.child.table, KIT.child.primaryKey, false);
   return out;
 }
 
@@ -245,26 +261,31 @@ export async function normalRow(svc: any): Promise<Normal> {
   return { child, parent: ps[0] };
 }
 
-// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。
+// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。絞り込みの欄が探す列には、目印-行の番号(4 桁)を入れる(親の表の列なら親の行)。
 function build(normal: Normal, values: Row[], mark: string, markCol: string): { child: Row; parent: Row | null }[] {
   const ck = Object.keys(normal.child);
   const pk = normal.parent ? Object.keys(normal.parent) : [];
   return values.map((v, i) => {
-    for (const k of Object.keys(v)) if (!ck.includes(k) && !pk.includes(k)) throw new Error('項目 ' + k + ' が、表の列にない(ふだんの 1 行 kit-rows.json の列は、' + [...ck, ...pk].join('、') + ')');
+    const named = pk.filter((c) => ck.includes(c)).map(parentColumnName);
+    for (const k of Object.keys(v)) if (!ck.includes(k) && !pk.includes(k) && !named.includes(k)) throw new Error('項目 ' + k + ' が、表の列にない(ふだんの 1 行 kit-rows.json の列は、' + [...ck, ...named, ...pk].join('、') + ')');
     const child: Row = {};
     for (const c of ck) {
       if (c === KIT.child.primaryKey || (KIT.parent && c === KIT.parent.joinColumn)) continue;
       child[c] = Object.hasOwn(v, c) ? v[c] : normal.child[c];
     }
     child[markCol] = mark;
+    const fc = KIT.filterColumn;
+    const filterValue = mark + '-' + String(i + 1).padStart(4, '0');
+    if (fc && fc.side === 'child') child[fc.column] = filterValue;
     for (const u of KIT.child.unique) child[u.column] = mark + '-' + String(i + 1).padStart(u.digits, '0');
     let parent: Row | null = null;
     if (normal.parent && KIT.parent) {
       parent = {};
       for (const c of pk) {
         if (c === KIT.parent.primaryKey) continue;
-        parent[c] = Object.hasOwn(v, c) && !ck.includes(c) ? v[c] : normal.parent[c];
+        parent[c] = Object.hasOwn(v, parentColumnName(c)) ? v[parentColumnName(c)] : Object.hasOwn(v, c) && !ck.includes(c) ? v[c] : normal.parent[c];
       }
+      if (fc && fc.side === 'parent') parent[fc.column] = filterValue;
     }
     return { child, parent };
   });
@@ -370,7 +391,7 @@ export async function show(app: any, browser: any, mark: string, rows: Row[]): P
 import { test } from '@e2e-dev/web';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT, OUT, columnsOf, dbOf, leftover, normalRow } from './worst-case-lib.ts';
+import { KIT, OUT, columnsOf, dbOf, flatRow, leftover, normalRow } from './worst-case-lib.ts';
 
 test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services }) => {
   test.skip(!OUT, '環境変数 WORST_CASE_OUT がない(スキルの実行の間だけ実行する)');
@@ -381,7 +402,7 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
     built: n.built === true,
     child: { table: KIT.child.table, row: n.child },
     parent: n.parent && KIT.parent ? { table: KIT.parent.table, row: n.parent } : null,
-    row: { ...(n.parent ?? {}), ...n.child },
+    row: flatRow(n),
     columns: await columnsOf(svc),
   };
   writeFileSync(join(OUT, 'kit-rows.json'), JSON.stringify(doc, null, 2) + '\n');

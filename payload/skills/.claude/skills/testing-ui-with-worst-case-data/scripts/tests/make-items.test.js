@@ -132,6 +132,16 @@ t('normalValue: 要る項目にない、要らない項目に書いた、根拠�
   const br = run(setup('ブラウザ側'), set(facts(), 3, { normalValue: { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") } }));
   assert.strictEqual(br.code, 1); assert.match(br.out, /items\[3\]\.normalValue: 欄「normalValue」は/);
 });
+t('--base を渡さないときは、作業フォルダを基準にし、出どころと表示する値の一覧の出どころを、作業フォルダからの相対にそろえる', () => {
+  const dir = setup('ブラウザ側'); put(dir, 'items-facts.json', facts());
+  const r = spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8', cwd: SAMPLE });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const it = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'));
+  assert.strictEqual(it.items[0].source.split(':')[0], 'members.js');
+  assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js の id'));
+  const r2 = spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8', cwd: path.dirname(SAMPLE) });
+  assert.strictEqual(r2.status, 1, r2.stdout);
+});
 t('根拠のファイルのパス: 絶対パスで書いた出どころと上限も、--base からの相対にそろえ、--base の外は絶対パスで書く', () => {
   const d = facts(); d.items[1].source = ev(path.join(SAMPLE, 'members.js'), 3, "name: '架空 太郎'"); d.items[1].limit.evidence = ev(path.join(SAMPLE, 'schema.sql'), 3, 'VARCHAR(40)');
   const dir = setup('ブラウザ側'); const r = run(dir, d); assert.strictEqual(r.code, 0, r.out);

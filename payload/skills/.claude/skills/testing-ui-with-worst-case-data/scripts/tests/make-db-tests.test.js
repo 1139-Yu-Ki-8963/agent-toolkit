@@ -36,7 +36,8 @@ function makeKit(name, o = {}) {
   w(path.join(dir, 'tests', 'auth.setup.e2e.ts'), "test.setup('admin でログインする', { sessions: ['admin'] }, async ({ session }) => {\n  await session.save('admin');\n});\n");
   w(path.join(dir, 'services', 'db.ts'), "import { defineService } from 'e2e';\nexport const db = defineService({\n  async *start() {\n    yield {\n" + ops.map(n => '      ' + n + ': () => 1,\n').join('') + '    };\n  },\n});\n');
   w(path.join(dir, '準備情報.json'), '{ "categories": {\n  "画面": { "screens": [{ "id": "clients", "name": "取引先の一覧", "url": "/clients" }] },\n  "アカウント": { "accounts": [{ "id": "admin", "name": "管理者", "e2eName": "admin" }] } } }\n');
-  w(path.join(dir, 'client.html'), '<input id="q">\n<tbody id="rows">\nCREATE TABLE clients (code, memo)\nSELECT * FROM clients JOIN groups ON clients.group_id = groups.gid WHERE clients.owner_id = $1\nINSERT INTO users (id, name) VALUES (42, \'admin\')\n');
+  w(path.join(dir, 'client.html'), '<input id="q">\n<tbody id="rows">\nCREATE TABLE clients (code, memo)\nSELECT * FROM clients JOIN groups ON clients.group_id = groups.gid WHERE clients.owner_id = $1\nINSERT INTO users (id, name) VALUES (42, \'admin\')\n  AND clients.code LIKE $2\nSELECT clients.id, groups.gname\nFROM clients\nJOIN groups ON clients.group_id = groups.gid\nWHERE groups.gname = $3\n');
+  w(path.join(dir, 'groups.sql'), 'SELECT gid FROM groups WHERE gid = 1\n');
   return dir;
 }
 const ev = (file, line, quote) => ({ file, line, quote });
@@ -51,6 +52,7 @@ const goodDb = () => ({
   child: { table: 'clients', primaryKey: 'id', unique: [], evidence: ev('client.html', 3, 'CREATE TABLE clients') },
   parent: 'ない',
   login: 'ない',
+  filterColumn: { table: 'clients', column: 'code', evidence: ev('client.html', 6, 'clients.code LIKE $2') },
 });
 // 画面の行を読む問い合わせで、ログインした人の行に絞り、親の表に結ぶ記入。
 const loginDb = () => Object.assign(goodDb(), {
@@ -312,6 +314,7 @@ try {
   const db2 = goodDb();
   db2.child.unique = [{ column: 'code', maxLength: 14, evidence: ev('client.html', 3, 'code') }];
   db2.parent = { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('client.html', 3, 'memo') };
+  db2.filterColumn = 'ない';
   const libFile = path.join(tmp, 'lib', 'worst-case-lib.ts');
   w(libFile, M.render(M.templates()['共通の部品の雛形'], { KIT: JSON.stringify(M.buildKit(kit2, db2), null, 2), FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' }));
   w(path.join(tmp, 'lib', 'values.json'), '{"sets":{}}');
@@ -406,7 +409,7 @@ console.log(JSON.stringify(out));
   });
 
   // login と parent の引用、login と親に結ぶ列が同じとき(依頼の 2 と 3)
-  const checkExtra = d => require('../facts.js').checkFacts('kit-db', d, { baseDir: kit, extra: M.dbExtra });
+  const checkExtra = (d, k) => require('../facts.js').checkFacts('kit-db', d, { baseDir: kit, extra: x => M.dbExtra(x, k || goodKit(), kit) });
   t('login と parent の引用が、列の名前、その人の値、2 つの表の名前を含む記入は合格し、buildKit は login を列と値にする', () => {
     assert.deepStrictEqual(checkExtra(loginDb()).violations, []);
     assert.deepStrictEqual(M.buildKit(goodKit(), loginDb()).login, { column: 'owner_id', value: 42 });
@@ -440,6 +443,134 @@ console.log(JSON.stringify(out));
     assert.strictEqual(r.status, 2, r.stdout + r.stderr);
     assert.ok(/^理由: .*group_id.*DB の道では扱えない$/m.test(r.stdout) && /^ユーザーが次にすること: /m.test(r.stdout) && /^中止までの成果物: なし$/m.test(r.stdout), r.stdout);
     assert.ok(!fs.existsSync(path.join(k, '.e2e')) && !fs.existsSync(path.join(path.join(tmp, 'tsame'), 'db-plan.json')));
+  });
+
+  // 親の表の根拠(複数の行に書いた問い合わせ、スキーマ付きの名前)と、絞り込みの欄が探す列(filterColumn)
+  const joinDb = () => { const d = loginDb(); d.parent.evidence = ev('client.html', 9, 'JOIN groups ON'); return d; };
+  t('parent の引用は、親の表の名前を含む行(JOIN の行)でよく、そのファイルが子の表の名前を含めば合格する。ファイルが子の表の名前を含まないときは外れ', () => {
+    assert.deepStrictEqual(checkExtra(joinDb()).violations, []);
+    const a = joinDb(); a.parent.evidence = ev('groups.sql', 1, 'FROM groups');
+    const r = checkExtra(a);
+    assert.deepStrictEqual(r.violations.map(v => v.path), ['parent.evidence']);
+    assert.match(r.violations[0].reason, /子の表の名前「clients」を含まない/);
+  });
+  t('「<スキーマ>.<表>」の名前は、表の名前の部分で照らし合わせる(親の表 app.groups、子の表 public.clients でも、JOIN groups の行が合う)', () => {
+    const a = joinDb(); a.parent.table = 'app.groups'; a.child.table = 'public.clients';
+    assert.deepStrictEqual(checkExtra(a).violations, []);
+    const b = joinDb(); b.parent.table = 'app.teams';
+    assert.match(checkExtra(b).violations[0].reason, /表の名前「teams」を含まない/);
+  });
+  t('filterColumn: 絞り込みの欄がある(filter の inputSelector が ない でない)のに「ない」と書いたら外れ、ないのに書いたら外れ、食い違わなければ合格', () => {
+    const none = goodKit(); none.filter = { inputSelector: 'ない', submit: 'ない', buttonSelector: 'ない', evidence: none.filter.evidence };
+    const a = goodDb(); a.filterColumn = 'ない';
+    assert.deepStrictEqual(checkExtra(a).violations.map(v => v.path), ['filterColumn']);
+    assert.match(checkExtra(a).violations[0].reason, /絞り込みの欄がある/);
+    assert.deepStrictEqual(checkExtra(goodDb(), none).violations.map(v => v.path), ['filterColumn']);
+    assert.match(checkExtra(goodDb(), none).violations[0].reason, /絞り込みの欄がない/);
+    assert.deepStrictEqual(checkExtra(goodDb()).violations, []);
+    assert.deepStrictEqual(checkExtra(a, none).violations, []);
+    assert.strictEqual(M.buildKit(none, a).filterColumn, null);
+  });
+  t('filterColumn: 表が子の表でも親の表でもない記入、引用が列の名前か比べる式を含まない記入、ファイルが子の表の名前を含まない記入は外れ', () => {
+    const a = goodDb(); a.filterColumn.table = 'users';
+    assert.deepStrictEqual(checkExtra(a).violations.map(v => v.path), ['filterColumn.table']);
+    const b = goodDb(); b.filterColumn.column = 'memo';
+    assert.deepStrictEqual(checkExtra(b).violations.map(v => v.path), ['filterColumn.evidence']);
+    assert.match(checkExtra(b).violations[0].reason, /列の名前「memo」を含まない/);
+    const c = goodDb(); c.filterColumn.evidence = ev('client.html', 3, 'CREATE TABLE clients'); c.filterColumn.column = 'clients';
+    assert.match(checkExtra(c).violations[0].reason, /比べる式/);
+    const d = goodDb(); d.filterColumn.evidence = ev('groups.sql', 1, 'WHERE gid = 1'); d.filterColumn.column = 'gid';
+    assert.match(checkExtra(d).violations[0].reason, /子の表の名前「clients」を含まない/);
+    for (const q of ['IN (', 'x < 3', 'x > 3', 'x = 3', 'x like 3']) assert.ok(/=|<|>|\bLIKE\b|\bIN\b/i.test(q), q);
+  });
+  t('filterColumn: 親の表の列を書けて、buildKit は side を parent にする。子の表の列は side が child。filterColumn がない記入は、形の外れ', () => {
+    const p = joinDb(); p.filterColumn = { table: 'groups', column: 'gname', evidence: ev('client.html', 10, 'WHERE groups.gname = $3') };
+    assert.deepStrictEqual(checkExtra(p).violations, []);
+    assert.deepStrictEqual(M.buildKit(goodKit(), p).filterColumn, { side: 'parent', column: 'gname' });
+    assert.deepStrictEqual(M.buildKit(goodKit(), goodDb()).filterColumn, { side: 'child', column: 'code' });
+    const n = goodDb(); delete n.filterColumn;
+    assert.ok(checkKitDb(n, kit).violations.some(v => v.path === 'filterColumn' && /欄「filterColumn」がない/.test(v.reason)), JSON.stringify(checkKitDb(n, kit).violations));
+  });
+  t('CLI: filterColumn の食い違いは「外れ: filterColumn」で終了コード 1', () => {
+    const a = goodDb(); a.filterColumn = 'ない';
+    const r = run(['--plan-only', '--tmp', setTmp('tfc1', goodKit(), a), '--kit', makeKit('kit-fc')]);
+    assert.strictEqual(r.status, 1, r.stdout); assert.ok(/^外れ: filterColumn: /m.test(r.stdout), r.stdout);
+  });
+
+  // 点検用の行の絞り込みの列と、同じ名前の列の親の名前(偽の DB のサービスで確かめる)
+  const probe4 = String.raw`
+const lib = await import(process.argv[2]);
+const tables = JSON.parse(process.argv[3]);
+const cols = JSON.parse(process.argv[4]);
+const values = JSON.parse(process.argv[5]);
+let seq = 100;
+const match = (r, w) => !w || Object.entries(w).every(([k, v]) => (v && typeof v === 'object' ? String(r[k]).startsWith(v.prefix) : r[k] === v));
+const svc = {
+  insertRows: async (t, rows) => { const inserted = [], failed = []; rows.forEach((r) => { const row = { ...r, [t === 'groups' ? 'gid' : 'id']: ++seq }; tables[t].push(row); inserted.push(row); }); return { inserted, failed }; },
+  selectRows: async (t, where) => tables[t].filter((r) => match(r, where)),
+  countWhere: async (t, where) => tables[t].filter((r) => match(r, where)).length,
+  listColumns: async () => cols,
+};
+const out = {};
+const normal = await lib.normalRow(svc);
+out.flat = lib.flatRow(normal);
+out.columns = await lib.columnsOf(svc);
+try { out.leftover = await lib.leftover(svc) ?? 'なし'; } catch (e) { out.leftover = e.message; }
+const mark = 'WCabc123';
+try { out.rejected = await lib.insertState(svc, normal, values, mark, []); } catch (e) { out.err = e.message; }
+out.tables = tables;
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe4.mjs'), probe4);
+  const CC = { clients: [{ name: 'id', type: 'INTEGER', primaryKey: true }, { name: 'name', type: 'TEXT', nullable: false }, { name: 'code', type: 'TEXT' }, { name: 'memo', type: 'TEXT' }, { name: 'group_id', type: 'INTEGER' }], groups: [{ name: 'gid', type: 'INTEGER', primaryKey: true }, { name: 'name', type: 'TEXT', nullable: false }, { name: 'label', type: 'TEXT' }] };
+  const T0 = () => ({ clients: [{ id: 1, name: '子', code: 'c', memo: 'm', group_id: 5 }], groups: [{ gid: 5, name: '親', label: 'l' }] });
+  const probeOf = (db, tables, values, name) => {
+    const dir = path.join(tmp, 'lib-' + name); const lib = path.join(dir, 'worst-case-lib.ts');
+    w(lib, M.render(M.templates()['共通の部品の雛形'], { KIT: JSON.stringify(M.buildKit(goodKit(), db), null, 2), FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' }));
+    w(path.join(dir, 'values.json'), '{"sets":{"s":[{"name":1,"code":1}]}}');
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe4.mjs'), lib, JSON.stringify(tables), JSON.stringify(CC), JSON.stringify(values)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    try { return JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
+  };
+  const sameDb = (fc) => { const d = loginDb(); d.login = 'ない'; d.filterColumn = fc; return d; };
+  t('子の表と親の表に同じ名前の列があるとき、row と columns は、親の表の列を「<親の表の名前>__<列>」で、子の表の列と並べ、子の表の値を上書きしない', () => {
+    const P = probeOf(sameDb('ない'), T0(), [], 'same1');
+    assert.strictEqual(P.flat.name, '子'); assert.strictEqual(P.flat.groups__name, '親');
+    assert.deepStrictEqual([P.flat.gid, P.flat.id, P.flat.label, P.flat.group_id], [5, 1, 'l', 5]);
+    assert.deepStrictEqual([P.columns.name, P.columns.groups__name, P.columns.gid], [{ nullable: false, primaryKey: false }, { nullable: false, primaryKey: false }, { nullable: false, primaryKey: true }]);
+  });
+  t('値の組の「<親の表の名前>__<列>」の値は親の行のその列に入り、子の表の列の値は子の行に入る。親の名前のない値は、親のふだんの 1 行の値を使う', () => {
+    const P = probeOf(sameDb('ない'), T0(), [{ name: '子の極端', groups__name: '親の極端' }, { name: '子 2' }], 'same2');
+    assert.ok(!P.err, P.err);
+    const g = P.tables.groups.filter(x => x.gid > 100), c = P.tables.clients.filter(x => x.id > 100);
+    assert.deepStrictEqual(g.map(x => x.name), ['親の極端', '親']);
+    assert.deepStrictEqual(c.map(x => x.name), ['子の極端', '子 2']);
+    assert.deepStrictEqual(c.map(x => x.group_id), g.map(x => x.gid));
+  });
+  t('表の列にない項目(親の名前の形を含む)は、止まり、使える列に親の名前を挙げる', () => {
+    const P = probeOf(sameDb('ない'), T0(), [{ groups__nothing: 1 }], 'same3');
+    assert.match(P.err, /項目 groups__nothing が、表の列にない/); assert.ok(P.err.includes('groups__name'), P.err);
+  });
+  t('絞り込みの欄が探す列が子の表の列のとき、点検用の行のその列に「目印-行の番号(4 桁)」を入れる', () => {
+    const P = probeOf(sameDb({ table: 'clients', column: 'code', evidence: ev('client.html', 6, 'clients.code LIKE $2') }), T0(), [{}, {}], 'fcc');
+    assert.deepStrictEqual(P.tables.clients.filter(x => x.id > 100).map(x => x.code), ['WCabc123-0001', 'WCabc123-0002']);
+  });
+  t('絞り込みの欄が探す列が親の表の列のとき、親の行のその列に「目印-行の番号(4 桁)」を入れ、子の行には入れない', () => {
+    const P = probeOf(sameDb({ table: 'groups', column: 'label', evidence: ev('client.html', 10, 'WHERE groups.gname = $3') }), T0(), [{}, {}], 'fcp');
+    assert.deepStrictEqual(P.tables.groups.filter(x => x.gid > 100).map(x => x.label), ['WCabc123-0001', 'WCabc123-0002']);
+    assert.ok(P.tables.clients.filter(x => x.id > 100).every(x => x.code === 'c'));
+  });
+  t('残りの行の確かめは、親の表の絞り込みの列の頭が WC の行も数え、子の表の絞り込みの列も数える', () => {
+    const fp = sameDb({ table: 'groups', column: 'label', evidence: ev('client.html', 10, 'WHERE groups.gname = $3') });
+    const t1 = T0(); t1.groups.push({ gid: 6, name: 'x', label: 'WC000000-0001' });
+    assert.match(probeOf(fp, t1, [], 'lo1').leftover, /頭が WC の行が 1 行残っている/);
+    assert.strictEqual(probeOf(fp, T0(), [], 'lo2').leftover, 'なし');
+    const fc = sameDb({ table: 'clients', column: 'id', evidence: ev('client.html', 6, 'clients.code LIKE $2') });
+    const t2 = T0(); t2.clients.push({ id: 'WC000000-0001', name: 'n', code: 'c', memo: 'm', group_id: 5 });
+    assert.match(probeOf(fc, t2, [], 'lo3').leftover, /頭が WC の行が 1 行残っている/);
+  });
+  t('normal-row の雛形は、row を flatRow で作る', () => {
+    const n = M.templates()['ふだんの 1 行を読むテストの雛形'];
+    assert.ok(n.includes('row: flatRow(n)') && n.includes('flatRow'));
   });
 
   // db-plan.json の足すファイルのパス(依頼の 6)

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // AI が書いた項目ごとの事実(items-facts.json)を facts.js で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
-// 使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(既定は今のフォルダ)>]
+// 使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
 // 入力:
 //   <一時フォルダ>/items-facts.json(形は references/schemas/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
 //   normalValue: kit-rows.json の built が true で、ふだんの 1 行のその項目の値が null で、問い 2 が「はい」の項目だけに書く(要る項目にないときと、ほかの項目に書いたときは外れ)。value は問い 2 の根拠の行の決まった値の一覧の最初の値(DB に入る側の値)。evidence は問い 2 の根拠と同じファイルの同じ行で、引用が value を含む。items.json の normal のその項目に入れる。
 //   DB の道の必須か: kit-rows.json の columns で、主キーの列と値なしを許さない列は「はい」、値なしを許す列は「いいえ」でないと外れ。columns にない項目も外れ。
-//   根拠のファイルのパス: items.json の source と limitFrom、表示する値の一覧の「出どころ」は、--base のフォルダからの相対(/ 区切り)にそろえ、--base の外のファイルは絶対パスで書く。
+//   根拠のファイルのパス: items.json の source と limitFrom、表示する値の一覧の「出どころ」は、作業フォルダ(--base を渡されたときは、そのフォルダ)からの相対(/ 区切り)にそろえ、その外のファイルは絶対パスで書く。
 //   target.json の route("ブラウザ側" か "DB" か "API")と dataFile(route が「ブラウザ側」のときのふだんのデータのファイル)。
 //   ふだんの 1 行の取り方: ブラウザ側は dataFile を Node の vm で読んで最初の行(.json は JSON.parse、.ts は stripTypeScriptTypes で型を除く。export と const/let は vm で読める形に直す。行の配列が 2 つ以上あるときは target.json の dataVar の名前の配列)、API は <一時フォルダ>/api-sample.json の measure.json の api.rows が指す配列の最初の行、DB は <一時フォルダ>/kit-rows.json の { "row": { <項目>: <値> }, "built": <テストが作った行か>, "columns": { <列>: { "nullable": <真偽>, "primaryKey": <真偽> } } } の row。
 // 型の決め方: q0(DB の道だけ)、q1、q2 のどれかが はい なら そのほか、q3 は メール、q4 は 日付、q5 は 数、q6 は 氏名、q7 は 住所、どれも いいえ なら 文字。最初の はい で決める。

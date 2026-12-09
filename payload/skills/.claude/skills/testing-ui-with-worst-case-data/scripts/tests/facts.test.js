@@ -63,7 +63,7 @@ const goodDb = () => ({
   service: { name: 'db', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   child: { table: 'clients', primaryKey: 'id', unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
-  login: 'ない',
+  login: 'ない', filterColumn: 'ない',
 });
 t('kit-db: 合う記入は合格し、親の表なし(ない)と一意の列の長さ(ない)も合格', () => {
   assert.strictEqual(checkFacts('kit-db', goodDb(), { baseDir: BASE }).ok, true);

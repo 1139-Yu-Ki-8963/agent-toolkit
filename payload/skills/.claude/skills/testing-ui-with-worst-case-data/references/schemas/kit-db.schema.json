@@ -1,9 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表、親の表、一意の列、ログインした人に結ぶ列",
+  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表、親の表、一意の列、ログインした人に結ぶ列、絞り込みの欄が探す列",
   "type": "object",
   "additionalProperties": false,
-  "required": ["service", "child", "parent", "login"],
+  "required": ["service", "child", "parent", "login", "filterColumn"],
   "properties": {
     "service": {
       "type": "object",
@@ -75,6 +75,21 @@
           "value": { "type": ["string", "number"], "minLength": 1 },
           "evidence": { "$ref": "#/$defs/evidence" },
           "valueEvidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+    "filterColumn": {
+      "type": ["string", "object"],
+      "if": { "type": "string" },
+      "then": { "enum": ["ない", "決まらない"] },
+      "else": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table", "column", "evidence"],
+        "properties": {
+          "table": { "$ref": "#/$defs/name" },
+          "column": { "$ref": "#/$defs/name" },
+          "evidence": { "$ref": "#/$defs/evidence" }
         }
       }
     }
