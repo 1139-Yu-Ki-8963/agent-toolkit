@@ -52,7 +52,7 @@ const ids = main.cols.includes('ID') ? main.rows.map((r) => r[main.cols.indexOf(
 const formProblem = main.cols.includes('つながる前の行') ? 'なし' : '列「つながる前の行」を持たない 14 列の古い形である';
 const testBase = (text.match(/^- テストベース:\s*(.*)$/m)?.[1] ?? '').split('、').map((s) => s.trim()).filter(Boolean);
 
-// 関門と automating-e2e-test-execution が元の md を見つけるための、元の md の絶対パスと、それを 1 行で書く場所のファイルのパス。
+// 準備の検査と automating-e2e-test-execution が元の md を見つけるための、元の md の絶対パスと、それを 1 行で書く場所のファイルのパス。
 const absPath = fs.realpathSync(mdPath);
 const placePath = path.join(path.resolve(appPath), 'e2e', `テストケースの場所-${stage}.txt`);
 

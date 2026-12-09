@@ -282,7 +282,7 @@ try {
   });
   check('urls は直下の設定の型だけの import、末尾のカンマ、{ open: true }、正規表現のリテラルの中の字を違反にしない', fine.status === 0, fine.stdout);
 
-  // urls: 雛形のとおりに作った e2e のフォルダは、関門 11 を通る。例 1(注文の一覧と詳細。DB のサービスとアカウントを作る確かめ)。
+  // urls: 雛形のとおりに作った e2e のフォルダは、準備の検査 11 を通る。例 1(注文の一覧と詳細。DB のサービスとアカウントを作る確かめ)。
   const PREP_DATA = "import { randomBytes } from 'node:crypto';\nexport type Conn = { url: string };\nexport type Order = { id: string };\nexport function newTestId(slug: string): string {\n  return `${slug}-${randomBytes(3).toString('hex')}`;\n}\nexport async function createOrder(conn: Conn, id: string): Promise<Order> { return { id }; }\nexport async function readOrder(conn: Conn, id: string) { return null; }\nexport async function removeOrder(conn: Conn, id: string): Promise<Record<string, number>> { return {}; }\nexport async function listTables(conn: Conn): Promise<string[]> { return []; }\nexport async function countRows(conn: Conn, tables: string[]): Promise<Record<string, number>> { return {}; }\nexport async function removeLoginRows(conn: Conn): Promise<Record<string, number>> { return {}; }\n";
   const SERVICE = "// テスト用の環境の DB を立てて止める。\nimport { defineService } from 'e2e';\nimport { countRows, createOrder, listTables, readOrder, removeLoginRows, removeOrder, type Conn } from '../prep/data.ts';\nimport { shared } from './state.ts';\nexport const db = defineService({\n  startupTimeout: 240_000,\n  async *start({ signal }) {\n    const conn: Conn = { url: 'http://127.0.0.1:54329' };\n    shared.conn = conn;\n    const startedAt = new Date().toISOString();\n    const tables = await listTables(conn);\n    const before = await countRows(conn, tables);\n    yield {\n      url: conn.url,\n      createOrder: (id: string) => createOrder(conn, id),\n      readOrder: (id: string) => readOrder(conn, id),\n      removeOrder: (id: string) => removeOrder(conn, id),\n      countRows: () => countRows(conn, tables),\n    };\n    await removeLoginRows(conn);\n  },\n});\n";
   const STATE = "import type { Conn } from '../prep/data.ts';\nexport const shared: { conn?: Conn } = {};\n";
@@ -494,7 +494,7 @@ try {
   w('results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', tables: ['orders'], before: { orders: 3 }, after: { orders: 3 } }));
   const ch1 = run('counts', 'results/try/counts.json', 'results/try/report.json', '手引き-数.md');
   check('counts は表 1 つだけを手で書いた counts.json(サーバーの DB)を、問い合わせの文と消した行がないとして出す', ch1.status === 1 && /listQuery「」が、手引きの「表の一覧を取る問い合わせ」と違う/.test(ch1.stdout) && /removed\(removeLoginRows が表ごとに消した行の数\)がない/.test(ch1.stdout) && /sessions: 手引きの「数える前に消す行」の表が/.test(ch1.stdout), ch1.stdout);
-  // 例 2(図書の貸し出しと返却。ファイルの DB): 関門が DB のファイルから表の一覧を読み、表 1 つだけの counts.json を出す。
+  // 例 2(図書の貸し出しと返却。ファイルの DB): 準備の検査が DB のファイルから表の一覧を読み、表 1 つだけの counts.json を出す。
   rm('prep');
   const { DatabaseSync } = await import('node:sqlite');
   fs.mkdirSync(path.join(tmp, '.e2e-db'), { recursive: true });
@@ -519,20 +519,20 @@ try {
   check('counts は手引きの行の抜けと、表の名前を書き並べた問い合わせと、コードにない問い合わせの文を出す', ch3.status === 1 && /行「- DB のファイル: 」がない/.test(ch3.stdout) && /行「- 数える前に消す行: 」がない/.test(ch3.stdout) && /stocks: 手引きの「表の一覧を取る問い合わせ」が、表の名前を書き並べている/.test(ch3.stdout) && /prep\/ と services\/ のコードの中にない/.test(ch3.stdout), ch3.stdout);
   rm('.e2e-db');
 
-  // 書く先と関門.md の関門 5 と 6 の正規表現を、表の字のまま流す。
+  // 書く先と準備の検査.md の準備の検査 5 と 6 の正規表現を、表の字のまま流す。
   w('テストデータの計画-結合.md', '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | なし | なし | なし | なし |\n| TC-002 | 注文が 1 件 | 注文の明細、注文の順に消す | なし | oneOrder |\n');
-  check('関門 5 の消し方は空でない行を合格にする', run('table', 'テストデータの計画-結合.md', '-', '作るデータ=.', '消し方=.').status === 0);
+  check('準備の検査 5 の消し方は空でない行を合格にする', run('table', 'テストデータの計画-結合.md', '-', '作るデータ=.', '消し方=.').status === 0);
   w('テストデータの計画-単体.md', '| ID | 作るデータ | 消し方 |\n|---|---|---|\n| BK-01 | 本が 1 冊 | |\n');
-  check('関門 5 の消し方は空の行を 1 にする', run('table', 'テストデータの計画-単体.md', '-', '消し方=.').status === 1);
+  check('準備の検査 5 の消し方は空の行を 1 にする', run('table', 'テストデータの計画-単体.md', '-', '消し方=.').status === 1);
   const KIND = '種類=^(一致|値を決めていない|できない|不一致)(、(値を決めていない|できない|不一致))*$';
   w('突き合わせ-種類.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| TC-001 | 一致、値を決めていない | 期待結果のまま書く |\n| TC-002 | 値を決めていない、不一致 | 期待結果のまま書く |\n');
-  check('関門 6 の種類と扱いの正規表現が合う', run('table', '突き合わせ-種類.md', '-', KIND, '扱い=^期待結果のまま書く$').status === 0);
+  check('準備の検査 6 の種類と扱いの正規表現が合う', run('table', '突き合わせ-種類.md', '-', KIND, '扱い=^期待結果のまま書く$').status === 0);
   w('突き合わせ-古い.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| TC-001 | 食い違う | アプリの実際に合わせて書く |\n');
   const old = run('table', '突き合わせ-古い.md', '-', KIND, '扱い=^期待結果のまま書く$');
-  check('関門 6 は古い種類と扱いの値を 1 にする', old.status === 1 && /列「種類」/.test(old.stdout) && /列「扱い」/.test(old.stdout));
+  check('準備の検査 6 は古い種類と扱いの値を 1 にする', old.status === 1 && /列「種類」/.test(old.stdout) && /列「扱い」/.test(old.stdout));
   w('突き合わせ-埋める.md', '| ID | 種類 | 扱い |\n|---|---|---|\n| ST-01 | 埋める | 期待結果のまま書く |\n| ST-02 | 一致、埋める | 期待結果のまま書く |\n');
   const fl = run('table', '突き合わせ-埋める.md', '-', KIND);
-  check('関門 6 は、アプリから値を埋めた種類「埋める」を 1 にする', fl.status === 1 && /ST-01/.test(fl.stdout) && /ST-02/.test(fl.stdout));
+  check('準備の検査 6 は、アプリから値を埋めた種類「埋める」を 1 にする', fl.status === 1 && /ST-01/.test(fl.stdout) && /ST-02/.test(fl.stdout));
 
   w('package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '^0.17.2' } }));
   w('package-lock.json', JSON.stringify({ packages: { 'node_modules/e2e': { version: '0.26.1' }, 'node_modules/@e2e-dev/web': { version: '0.17.2' } } }));

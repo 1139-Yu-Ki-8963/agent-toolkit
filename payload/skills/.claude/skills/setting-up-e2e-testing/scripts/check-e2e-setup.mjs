@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// テスト準備の関門を確かめる(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
+// テスト準備の準備の検査を確かめる(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
 // 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
 // 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、pins、telemetry、tryfiles、crud、guide。
 // accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の流し)の形で確かめる。verified は、工程の引数が「土台」のとき、土台の流しの形で確かめる。
@@ -355,7 +355,7 @@ function startOf(pre, steps = '', prep = '') {
 }
 
 // テストケースの md の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
-// どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、関門 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
+// どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
 function startUrls(cases) {
   const urls = new Map();
   for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls);
@@ -463,7 +463,7 @@ function untriedRows(a) {
   return out;
 }
 
-// ── 件数の確かめ。automating-e2e-test-execution の check-preparation-gates.mjs の関門 5 に、ここから checkCounts までを同じ形で写す。──
+// ── 件数の確かめ。automating-e2e-test-execution の check-preparation-gates.mjs の準備の検査 5 に、ここから checkCounts までを同じ形で写す。──
 // 引数: file は counts.json、report は試しを全件流した流しの report.json、guide は手引きのパス(どれも e2e のフォルダからのパス)。
 // startedAt が report.json の流し(run.startedAt から report.json を書いた時刻まで)の中の時刻で、tables(DB のカタログから取った表の一覧)が 1 つ以上あり、
 // before と after の表の集まりが tables と同じで、件数が 0 以上の整数で、表ごとに同じ。手引きの節「データの作り方」の行「- DB のファイル: 」がファイルを指すときは、
@@ -704,7 +704,7 @@ const COMMANDS = {
   // 表「テスト用のアカウントの全体」は checkAllAccounts で見て、表「テスト用アカウント」の各行の e2e の名前が、その表にあるかを見る。
   // 呼び名が仮-番号を持ち、列「確かめ」が「作らない」の行(テストケースが利用者を決めていない行)は、アプリのアカウントでないので、この確かめから除く。
   // md の引数が - のとき(土台の流し)は、md を読まず、表「テスト用のアカウントの全体」を要るものとし、表「テスト用アカウント」は 0 行でよい。
-  // md ありのときは、表「テスト用のアカウントの全体」があるときだけ見る(ないことは、関門 12 の guide が見る)。
+  // md ありのときは、表「テスト用のアカウントの全体」があるときだけ見る(ないことは、準備の検査 12 の guide が見る)。
   accounts() {
     const [md, guide] = args;
     if (!md || !guide) usage('accounts <テストケースの md か -> <手引き>');
