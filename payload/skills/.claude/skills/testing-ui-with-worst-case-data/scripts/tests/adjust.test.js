@@ -73,6 +73,11 @@ t('見本の画面 2: 長さの列と、型を決められない主キーがあ�
   assert.ok(r.out.includes('合わせ方がない: clients.name(長さ)\n'), r.out);
   assert.ok(r.out.includes('合わせ方がない: groups.id(採番なしの主キー)\n'), r.out);
 });
+t('見本の画面 2: uuid の型の主キーは、目印の文字が入らないので、合わせ方がない(終了コード 4)', () => {
+  const d = rejected([{ table: 'clients', column: 'id', why: '採番なしの主キー', type: 'uuid' }]);
+  const r = run(d); assert.strictEqual(r.code, 4);
+  assert.ok(r.out.includes('合わせ方がない: clients.id(採番なしの主キー)\n'), r.out);
+});
 t('見本の画面 2: columns が空なら終了コード 4', () => { const d = rejected([]); assert.strictEqual(run(d).code, 4); assert.strictEqual(get(d, 'adjust.json'), undefined); });
 
 // 見本の画面 3

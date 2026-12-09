@@ -72,7 +72,7 @@ function decideRejected(probe, kit) {
     const side = sideOf(c.table);
     const type = String(c.type || '');
     if (c.why === '採番なしの主キー') {
-      const way = TEXT_TYPE.test(type) ? 'mark' : NUM_TYPE.test(type) ? 'max' : null;
+      const way = /uuid/i.test(type) ? null : TEXT_TYPE.test(type) ? 'mark' : NUM_TYPE.test(type) ? 'max' : null;
       if (!side || !way) { none.push(name); continue; }
       keys[side] = way;
     } else if (c.why === '値なし') {
