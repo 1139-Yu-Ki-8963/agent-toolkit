@@ -378,6 +378,50 @@ console.log(JSON.stringify(out));
       assert.ok(/countWhere\b|deleteRows|selectRows/.test(P.ops) && P.ops.includes('setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する'), P.ops);
     });
   }
+  // 1 回目の絞り込みのあとに一覧を初めの表示に戻す画面で、2 回目の絞り込みで行が出る(待ちの 5 秒は、テストの中で短くする)
+  const probe5 = String.raw`
+const lib = await import(process.argv[2]);
+const make = (okAt) => {
+  const st = { narrows: 0, shown: false };
+  return {
+    st,
+    app: { open: async () => {} },
+    browser: { evaluate: async (fn, arg) => {
+      if (arg !== null && typeof arg === "object") { st.narrows++; st.shown = st.narrows >= okAt; return true; }
+      if (String(fn).includes('innerText')) return st.shown ? '極端な行' : '初めの表示';
+      return true;
+    } },
+  };
+};
+const out = {};
+const rows = [{ name: '極端' }];
+const a = make(2); out.retry = [await lib.show(a.app, a.browser, 'WCabc', rows), a.st.narrows];
+const b = make(99); out.never = [await lib.show(b.app, b.browser, 'WCabc', rows), b.st.narrows];
+const c = make(1); out.first = [await lib.show(c.app, c.browser, 'WCabc', rows), c.st.narrows];
+const d = make(99); const t0 = Date.now(); out.waitFalse = [await lib.waitRows(d.browser, rows, 400), Date.now() - t0 < 3000];
+const e = make(1); e.st.shown = true; out.waitTrue = await lib.waitRows(e.browser, rows, 400);
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe5.mjs'), probe5);
+  const lib5 = path.join(tmp, 'lib', 'worst-case-lib-short.ts');
+  const src5 = fs.readFileSync(libFile, 'utf8');
+  assert.ok(src5.includes('const RETRY_MS = 5_000;'));
+  w(lib5, src5.replace('const RETRY_MS = 5_000;', 'const RETRY_MS = 700;'));
+  const pr5 = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe5.mjs'), lib5], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: path.join(tmp, 'lib') }) });
+  let P5 = null;
+  try { P5 = JSON.parse(pr5.stdout); } catch (e) { /* 下のテストが不合格になる */ }
+  t('1 回目の絞り込みのあとに一覧が初めの表示に戻る画面で、2 回目の絞り込みで行が出る', () => {
+    assert.ok(P5, pr5.stdout + pr5.stderr);
+    assert.deepStrictEqual(P5.retry, [true, 2]);
+    assert.deepStrictEqual(P5.first, [true, 1]);
+  });
+  t('行が出ない画面は、絞り込みを最初の 1 回とやり直し 3 回の 4 回で止め、waitRows は出たら true、出なければ false を返す', () => {
+    assert.ok(P5, pr5.stdout + pr5.stderr);
+    assert.deepStrictEqual(P5.never, [true, 4]);
+    assert.deepStrictEqual(P5.waitFalse, [false, true]);
+    assert.strictEqual(P5.waitTrue, true);
+  });
+
   // 目印の列を選ぶ決まり(values.json の項目に使われている列を避ける、候補がないと止まる)
   const probe2 = String.raw`
 const lib = await import(process.argv[2]);

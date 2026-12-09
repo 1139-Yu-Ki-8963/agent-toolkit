@@ -118,7 +118,7 @@ import '../../tests/auth.setup.e2e.ts';
 
 絞り込みの欄がない画面(`KIT.filter` が `null`)では、`narrow` は何も操作せずに `false` を返し、画面を絞り込まずに測る。
 
-行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、準備情報.json の `画面の部品.components` の name「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
+行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、準備情報.json の `画面の部品.components` の name「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。`waitRows` は、行が出たら `true`、待ちの上限までに出なければ `false` を返し、待ちの上限を引数で受ける。絞り込みの欄がある画面で行を見る状態は、`show` が、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直し、やり直しは 3 回までとする(開き直した画面の初期化が、絞り込みのあとに一覧を初めの表示に戻すことがある)。絞り込みの欄がない画面と、0 行の状態は、15 秒まで待つ。15 秒か、やり直しの 3 回で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
 
 ```ts
 // 点検用の行をテスト用の DB に入れて消す部品と、画面を目印の行に絞り込んで待つ部品。スキル testing-ui-with-worst-case-data が書いた。
@@ -359,25 +359,34 @@ async function waitReady(browser: any, rows: Row[]): Promise<void> {
   }
 }
 
-// 300 ミリ秒ごとに画面の文字を読む。行がある状態は、行の値の文字のどれかが出るまで、0 行の状態は、文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、そのまま返す。
-async function waitRows(browser: any, rows: Row[]): Promise<void> {
+// 絞り込んだあとに行が出なければ、絞り込みをやり直すまでの待ち(ミリ秒)。
+const RETRY_MS = 5_000;
+
+// 300 ミリ秒ごとに画面の文字を読む。行がある状態は、行の値の文字のどれかが出るまで、0 行の状態は、文字が 3 回続けて変わらなくなるまで見る。待ちの上限(ミリ秒)までに出たら true、出なければ false を返す。
+export async function waitRows(browser: any, rows: Row[], limit = 15_000): Promise<boolean> {
   const needles = rows.slice(0, 20).flatMap((r) => Object.values(r)).filter((v): v is string => typeof v === 'string' && v.length > 0);
-  const end = Date.now() + 15_000;
+  const end = Date.now() + limit;
   let last: string | null = null, same = 0;
   while (Date.now() < end) {
     const text: string = await browser.evaluate(() => document.body.innerText);
-    if (rows.length > 0) { if (needles.some((n) => text.includes(n))) return; }
-    else { same = text === last ? same + 1 : 1; last = text; if (same >= 3) return; }
+    if (rows.length > 0) { if (needles.some((n) => text.includes(n))) return true; }
+    else { same = text === last ? same + 1 : 1; last = text; if (same >= 3) return true; }
     await sleep(300);
   }
+  return false;
 }
 
-// 画面を開き、目印の行に絞り込み、行が出るまで待つ。絞り込めたかを返す。
+// 画面を開き、目印の行に絞り込み、行が出るまで待つ。絞り込みの欄がある画面で行を見る状態は、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直す(3 回まで)。絞り込めたかを返す。
 export async function show(app: any, browser: any, mark: string, rows: Row[]): Promise<boolean> {
   await app.open(KIT.screen);
   const narrowed = await narrow(browser, mark);
   await waitReady(browser, rows);
-  await waitRows(browser, rows);
+  if (!narrowed || rows.length === 0) { await waitRows(browser, rows); return narrowed; }
+  if (await waitRows(browser, rows, RETRY_MS)) return narrowed;
+  for (let i = 0; i < 3; i++) {
+    await narrow(browser, mark);
+    if (await waitRows(browser, rows, RETRY_MS)) break;
+  }
   return narrowed;
 }
 ```
