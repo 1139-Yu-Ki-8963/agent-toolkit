@@ -1,0 +1,357 @@
+#!/usr/bin/env node
+// make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない、選択肢の外、2 回直しても外れる)、
+// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)を確かめる。
+// 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。ブラウザは使わない。
+'use strict';
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const M = require('../make-db-tests.js');
+const checkKitDb = (d, base) => require('../facts.js').checkFacts('kit-db', d, { baseDir: base });
+
+const SCRIPT = path.join(__dirname, '..', 'make-db-tests.js');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'make-db-tests-test-'));
+let failed = 0;
+function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + String(e.message).split('\n')[0] + ')\n'); } }
+const w = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+const run = (args, opt) => spawnSync(process.execPath, [SCRIPT, ...args], Object.assign({ encoding: 'utf8' }, opt));
+const hashes = dir => {
+  const out = {};
+  const go = p => { for (const n of fs.readdirSync(p)) { const f = path.join(p, n); if (fs.statSync(f).isDirectory()) go(f); else out[path.relative(dir, f)] = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'); } };
+  go(dir);
+  return out;
+};
+
+// 架空の準備の一式(取引先の一覧)。
+function makeKit(name, o = {}) {
+  const dir = path.join(tmp, name);
+  const ops = o.ops || M.OPS;
+  w(path.join(dir, 'e2e.config.ts'), "import { defineConfig } from 'e2e';\nimport { web } from '@e2e-dev/web';\nimport { db } from './services/db.ts';\nexport default defineConfig({\n  services: { db },\n  targets: [\n    {\n      name: 'web',\n      engine: web({ browser: 'chromium' }),\n    },\n" + (o.twoTargets ? "    {\n      name: 'mobile',\n    },\n" : '') + '  ],\n});\n');
+  w(path.join(dir, 'package.json'), JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '0.17.2' } }));
+  w(path.join(dir, 'node_modules', 'e2e', 'package.json'), '{}');
+  w(path.join(dir, 'tests', 'auth.setup.e2e.ts'), "test.setup('admin でログインする', { sessions: ['admin'] }, async ({ session }) => {\n  await session.save('admin');\n});\n");
+  w(path.join(dir, 'services', 'db.ts'), "import { defineService } from 'e2e';\nexport const db = defineService({\n  async *start() {\n    yield {\n" + ops.map(n => '      ' + n + ': () => 1,\n').join('') + '    };\n  },\n});\n');
+  w(path.join(dir, '手引き.md'), '# 取引先の手引き\n| 取引先の一覧 | `/clients` |\n| 管理者 | admin |\n');
+  w(path.join(dir, 'client.html'), '<input id="q">\n<tbody id="rows">\nCREATE TABLE clients (code, memo)\n');
+  return dir;
+}
+const ev = (file, line, quote) => ({ file, line, quote });
+const goodKit = () => ({
+  screenPath: { value: '/clients', evidence: ev('手引き.md', 2, '`/clients`') },
+  authState: { value: 'admin', evidence: ev('手引き.md', 3, '| 管理者 | admin |') },
+  filter: { inputSelector: '#q', submit: 'enter', buttonSelector: 'ない', evidence: ev('client.html', 1, '<input id="q">') },
+  readyCheck: { waitFor: 'visible', selector: '#rows tr', evidence: ev('client.html', 2, '<tbody id="rows">') },
+});
+const goodDb = () => ({
+  service: { name: 'db', evidence: ev('e2e.config.ts', 5, 'services: { db }') },
+  child: { table: 'clients', primaryKey: 'id', markColumn: { column: 'memo', evidence: ev('client.html', 3, 'memo') }, unique: [], evidence: ev('client.html', 3, 'CREATE TABLE clients') },
+  parent: 'ない',
+});
+function setTmp(name, kit, db, opt) {
+  const d = path.join(tmp, name);
+  fs.mkdirSync(d, { recursive: true });
+  if (kit) w(path.join(d, 'kit.json'), JSON.stringify(kit));
+  if (db) w(path.join(d, 'kit-db.json'), JSON.stringify(db));
+  if (!opt || opt.values !== false) w(path.join(d, 'values.json'), JSON.stringify({ sets: { sample: [{}, {}, {}], worst: [{}, {}], empty: [], one: [{}], many: new Array(1000).fill({}), stop: [{}] } }));
+  return d;
+}
+
+try {
+  t('雛形は、6 つの見出しの下に、ts のコードブロックを 1 つずつ持つ', () => {
+    const x = M.templates();
+    assert.deepStrictEqual(M.FILES.map(f => f[1]), ['e2e.config.ts', 'auth.setup.e2e.ts', 'worst-case-lib.ts', 'normal-row.e2e.ts', 'measure.e2e.ts', 'photos.e2e.ts']);
+    for (const [h] of M.FILES) assert.ok(x[h].length > 10, h);
+  });
+  t('雛形の印 ⟦名前⟧ は、値で置き換わり、置き残しがあると誤りを投げる', () => {
+    assert.strictEqual(M.render('const A = ⟦A⟧;', { A: '"<&>"' }), 'const A = "<&>";');
+    assert.throws(() => M.render('const A = ⟦B⟧;', {}), /置き残し|入れ残した/);
+  });
+  t('設定の雛形は、テストの場所と出力の置き場を .e2e/worst-case/ の中にし、準備の一式の設定を読み込み、画面のサーバーの起動のフォルダを直す', () => {
+    const c = M.templates()['設定のファイルの雛形'];
+    assert.ok(c.includes("import base from '../../e2e.config.ts'") && c.includes("tests: ['*.e2e.ts']") && c.includes("output: 'out'") && c.includes('cwd: cwd(c.cwd)') && c.includes("log: 'logs/app.log'"));
+    assert.strictEqual(M.templates()['ログインの setup のファイルの雛形'].trim(), "import '../../tests/auth.setup.e2e.ts';");
+  });
+  t('測る条件は 5 つで、zoom と deviceScaleFactor を持たず、結果は facts.json と photos.json に書く', () => {
+    const all = Object.values(M.templates()).join('\n');
+    assert.ok(all.includes("['normal', 'narrow', 'wide', 'text', 'dark']"));
+    assert.ok(!/zoom|deviceScaleFactor|worst-case-zoom/.test(all));
+    assert.deepStrictEqual([M.FACTS_FILE, M.PHOTOS_FILE], ['facts.json', 'photos.json']);
+  });
+  t('行を入れる、読む、消す、数える処理は、DB のサービスの 4 つの操作を呼び、テストは DB に直接触らない', () => {
+    const all = Object.values(M.templates()).join('\n');
+    for (const n of ['insertRows', 'selectRows', 'deleteRows', 'countWhere']) assert.ok(all.includes('svc.' + n), n);
+    assert.ok(!/node:sqlite|psql|better-sqlite|from 'pg'/.test(all));
+  });
+  t('目印、待ち、件数の比べ、半分の止まりの決まりを持つ(目印の頭 WC、waitRows、countDiff、rejectedFor、db: true)', () => {
+    const all = Object.values(M.templates()).join('\n');
+    for (const s of ["'WC'", 'waitRows', 'M.countDiff', 'M.rejectedFor', 'db: true', 'M.measureWith', 'P.photosWith', 'leftover']) assert.ok(all.includes(s), s);
+  });
+
+  const kit = makeKit('kit1');
+  t('記入が合うとき、kit-db.json は合格し、決まらないを持たない', () => {
+    const r = checkKitDb(goodDb(), kit);
+    assert.deepStrictEqual([r.ok, r.violations, r.undecided], [true, [], []]);
+  });
+  t('形が違う記入(足す項目、足りない項目、型の違い)は、外れとして道と理由を出す', () => {
+    const a = goodDb(); a.extra = 1;
+    const b = goodDb(); delete b.child.primaryKey;
+    const c = goodDb(); c.service.name = '1 db';
+    for (const x of [a, b, c]) { const r = checkKitDb(x, kit); assert.ok(!r.ok || r.violations.length, JSON.stringify(x)); assert.ok(r.violations.length > 0 && r.violations.every(v => v.path && v.reason)); }
+  });
+  t('引用がその行にない記入は、外れとして出す', () => {
+    const a = goodDb(); a.child.markColumn.evidence.quote = 'ほかの文字ではない';
+    const r = checkKitDb(a, kit);
+    assert.ok(r.violations.some(v => v.path === 'child.markColumn.evidence' && /引用「.*」がない/.test(v.reason)), JSON.stringify(r.violations));
+  });
+  t('4 文字未満の引用と、ファイルにない行は、外れとして出す', () => {
+    const a = goodDb(); a.service.evidence.quote = 'db';
+    const b = goodDb(); b.service.evidence.line = 99;
+    assert.ok(checkKitDb(a, kit).violations.length > 0);
+    assert.ok(checkKitDb(b, kit).violations.some(v => /行目がない/.test(v.reason)));
+  });
+  t('決まらないを書いた記入は、場所を出して、外れにしない', () => {
+    const a = goodDb(); a.parent = '決まらない';
+    const r = checkKitDb(a, kit);
+    assert.deepStrictEqual([r.violations.length, r.undecided], [0, ['parent']]);
+  });
+  t('選択肢の外の値(親の表の形、一意の列の長さ)は、外れとして出す', () => {
+    const a = goodDb(); a.parent = 'あり';
+    const b = goodDb(); b.child.unique = [{ column: 'code', maxLength: 0, evidence: ev('client.html', 3, 'code') }];
+    assert.ok(checkKitDb(a, kit).violations.length > 0);
+    assert.ok(checkKitDb(b, kit).violations.length > 0);
+  });
+
+  t('準備の一式が合うとき、見分けは通る', () => M.preflight(kit, 'db'));
+  t('DB の操作を 1 つ持たないサービスは、「setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する」で中止する', () => {
+    const k = makeKit('kit-noops', { ops: ['insertRows', 'selectRows', 'deleteRows'] });
+    assert.throws(() => M.preflight(k, 'db'), e => /^理由: .*countWhere/.test(e.message) && e.message.includes('ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する') && e.message.includes('中止までの成果物: なし'));
+  });
+  t('設定の targets が 2 つ以上のときと、setup がないときは中止する', () => {
+    assert.throws(() => M.preflight(makeKit('kit-two', { twoTargets: true }), 'db'), /targets が 1 つに決まらない/);
+    const k = makeKit('kit-nosetup'); fs.rmSync(path.join(k, 'tests', 'auth.setup.e2e.ts'));
+    assert.throws(() => M.preflight(k, 'db'), /auth\.setup/);
+  });
+  t('一意の列の連番の桁は、min(6, 長さ - 9) で、長さがないときは 6、3 より小さいときは中止する', () => {
+    const k = goodKit();
+    const d = (len) => { const x = goodDb(); x.child.unique = [{ column: 'code', maxLength: len, evidence: ev('client.html', 3, 'code') }]; return M.buildKit(k, x).child.unique[0].digits; };
+    assert.deepStrictEqual([d('ない'), d(100), d(14), d(12)], [6, 6, 5, 3]);
+    assert.throws(() => d(11), /1,000 行の連番が入らない/);
+  });
+  t('buildKit は、画面のパス、ログインの状態、絞り込み、待ち、表を、テストの値にする(enter のとき button は null)', () => {
+    const k = M.buildKit(goodKit(), goodDb());
+    assert.deepStrictEqual([k.screen, k.session, k.service, k.filter, k.ready, k.parent], ['/clients', 'admin', 'db', { field: '#q', submit: 'enter', button: null }, { kind: 'visible', selector: '#rows tr' }, null]);
+    const c = goodKit(); c.filter = { inputSelector: '#q', submit: 'click', buttonSelector: '#go', evidence: c.filter.evidence };
+    assert.strictEqual(M.buildKit(c, goodDb()).filter.button, '#go');
+  });
+
+  // コマンド全体
+  const before = hashes(kit);
+  const T1 = setTmp('t1', goodKit(), goodDb());
+  const r1 = run(['--tmp', T1, '--kit', kit]);
+  t('合う記入で、6 つのファイルを .e2e/worst-case/ に書き、db-run.json に 3 つのコマンドを書く(終了コード 0)', () => {
+    assert.strictEqual(r1.status, 0, r1.stdout + r1.stderr);
+    const dir = path.join(kit, '.e2e', 'worst-case');
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['auth.setup.e2e.ts', 'e2e.config.ts', 'measure.e2e.ts', 'normal-row.e2e.ts', 'photos.e2e.ts', 'worst-case-lib.ts']);
+    for (const n of fs.readdirSync(dir)) assert.ok(!/⟦/.test(fs.readFileSync(path.join(dir, n), 'utf8')), n);
+    const j = JSON.parse(fs.readFileSync(path.join(T1, 'db-run.json'), 'utf8'));
+    assert.ok(j.measure.includes('npm run e2e -- run --config .e2e/worst-case/e2e.config.ts measure.e2e.ts') && j.measure.includes('WORST_CASE_SKILL=') && j.measure.includes('WORST_CASE_OUT="' + path.resolve(T1) + '"'));
+  });
+  t('書いた共通の部品は、記入の値(画面のパス、ログインの状態、サービスの名前、表、絞り込み)を持つ', () => {
+    const lib = fs.readFileSync(path.join(kit, '.e2e', 'worst-case', 'worst-case-lib.ts'), 'utf8');
+    for (const s of ['"screen": "/clients"', '"session": "admin"', '"service": "db"', '"table": "clients"', '"markColumn": "memo"', '"field": "#q"']) assert.ok(lib.includes(s), s);
+  });
+  t('準備の一式のファイル(.e2e/worst-case/ を除く)は、書く前と同じ', () => {
+    const after = hashes(kit);
+    for (const k of Object.keys(after)) if (!k.startsWith(path.join('.e2e', 'worst-case'))) assert.strictEqual(after[k], before[k], k);
+    assert.deepStrictEqual(Object.keys(before).sort(), Object.keys(after).filter(k => !k.startsWith(path.join('.e2e', 'worst-case'))).sort());
+  });
+  t('2 回書くと、同じ中身になる(同じ入力から同じファイル)', () => {
+    const dir = path.join(kit, '.e2e', 'worst-case');
+    const h1 = hashes(dir);
+    assert.strictEqual(run(['--tmp', T1, '--kit', kit]).status, 0);
+    assert.deepStrictEqual(hashes(dir), h1);
+  });
+  t('db-plan.json を書く: 入れる表(子の表のみ)、行の数(sets の全部の状態の合計 1007)、使う環境、足すファイル(6 つ、結果は「なし」)、採番(入れる表)。旧方式の欄 collideTables を持たない', () => {
+    const p = JSON.parse(fs.readFileSync(path.join(T1, 'db-plan.json'), 'utf8'));
+    assert.deepStrictEqual([p.tables, p.rowCount, p.env, p.seqTables], [['clients'], 1007, '準備の一式の手引きのテスト用の DB', ['clients']]);
+    assert.deepStrictEqual(p.files.map(f => path.basename(f.path)), M.FILES.map(f => f[1]));
+    assert.ok(p.files.every(f => f.result === 'なし' && f.path.includes('.e2e/worst-case/')));
+    assert.ok(!('collideTables' in p));
+  });
+  t('親の表があるときは、入れる表と採番に親の表を足す', () => {
+    const d = goodDb(); d.parent = { table: 'teams', primaryKey: 'id', joinColumn: 'team_id', evidence: d.child.evidence };
+    const T = setTmp('t8', goodKit(), d);
+    M.writePlan(T, kit, M.buildKit(goodKit(), d));
+    const p = JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8'));
+    assert.deepStrictEqual([p.tables, p.seqTables], [['clients', 'teams'], ['clients', 'teams']]);
+  });
+  t('通常の実行は、values.json がないときは db-plan.json を書かずに、テストのファイルと db-run.json を書いて終了コード 0 で進む。そのあと values.json を足して --plan-only をすると db-plan.json を書く', () => {
+    const kit3 = makeKit('kitv');
+    const T = setTmp('t9', goodKit(), goodDb(), { values: false });
+    const r = run(['--tmp', T, '--kit', kit3]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')));
+    assert.ok(fs.existsSync(path.join(T, 'db-run.json')));
+    assert.strictEqual(fs.readdirSync(path.join(kit3, '.e2e', 'worst-case')).length, 6);
+    const p0 = run(['--plan-only', '--tmp', T, '--kit', kit3]);
+    assert.strictEqual(p0.status, 2); assert.ok(p0.stderr.includes('values.json'), p0.stderr);
+    assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')));
+    w(path.join(T, 'values.json'), JSON.stringify({ sets: { normal: [{ a: 1 }], zero: [] } }));
+    const p1 = run(['--plan-only', '--tmp', T, '--kit', kit3]);
+    assert.strictEqual(p1.status, 0, p1.stdout + p1.stderr);
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8')).rowCount, 1);
+  });
+  t('values.json があって sets がないときは、通常の実行も --plan-only も、db-plan.json もテストのファイルも書かずに止まる(終了コード 2)', () => {
+    const kit4 = makeKit('kitw');
+    const T = setTmp('t9b', goodKit(), goodDb(), { values: false });
+    w(path.join(T, 'values.json'), '{}');
+    const a = run(['--tmp', T, '--kit', kit4]);
+    assert.strictEqual(a.status, 2); assert.ok(a.stderr.includes('sets'), a.stderr);
+    assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', kit4]).status, 2);
+    assert.ok(!fs.existsSync(path.join(T, 'db-plan.json')) && !fs.existsSync(path.join(kit4, '.e2e')));
+  });
+  t('--plan-only は、db-plan.json だけを書き、準備の一式に .e2e/ を書かず、db-run.json も書かない(終了コード 0)。そのあとの通常の実行は、今までどおり 6 つのファイルを書く', () => {
+    const kit2 = makeKit('kitp');
+    const hb = hashes(kit2);
+    const T = setTmp('tp', goodKit(), goodDb());
+    const r = run(['--plan-only', '--tmp', T, '--kit', kit2]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.strictEqual(r.stdout, '書いた: ' + path.join(T, 'db-plan.json') + '\n');
+    assert.ok(fs.existsSync(path.join(T, 'db-plan.json')) && !fs.existsSync(path.join(T, 'db-run.json')));
+    assert.ok(!fs.existsSync(path.join(kit2, '.e2e')));
+    assert.deepStrictEqual(hashes(kit2), hb);
+    const p = JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8'));
+    assert.strictEqual(p.rowCount, 1007);
+    assert.strictEqual(run(['--tmp', T, '--kit', kit2]).status, 0);
+    assert.strictEqual(fs.readdirSync(path.join(kit2, '.e2e', 'worst-case')).length, 6);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8')), p);
+  });
+  t('--plan-only も、引用がその行にない記入は終了コード 1、準備の一式が足りないときは終了コード 2 で止まり、どちらも準備の一式に何も書かない。--clean との組み合わせは使い方の誤り(終了コード 2)', () => {
+    const kit2 = makeKit('kitq');
+    const bad = goodKit(); bad.screenPath.evidence.quote = 'この文字は行にない';
+    const a = run(['--plan-only', '--tmp', setTmp('tq1', bad, goodDb()), '--kit', kit2]);
+    assert.strictEqual(a.status, 1); assert.ok(/^外れ: screenPath/m.test(a.stdout), a.stdout);
+    const k = makeKit('kitr', { ops: ['insertRows'] });
+    const b = run(['--plan-only', '--tmp', setTmp('tq2', goodKit(), goodDb()), '--kit', k]);
+    assert.strictEqual(b.status, 2);
+    assert.ok(!fs.existsSync(path.join(kit2, '.e2e')) && !fs.existsSync(path.join(k, '.e2e')));
+    assert.strictEqual(run(['--plan-only', '--clean', '--kit', kit2]).status, 2);
+  });
+  t('--clean は .e2e/worst-case/ を消し、.e2e/ が空になったときは .e2e/ も消す', () => {
+    const r = run(['--clean', '--kit', kit]);
+    assert.strictEqual(r.status, 0);
+    assert.ok(!fs.existsSync(path.join(kit, '.e2e')));
+    assert.deepStrictEqual(hashes(kit), before);
+  });
+  t('引用がその行にない記入は、外れの行を出して終了コード 1、2 回直しても外れたときは「止まる」で終了コード 3', () => {
+    const bad = goodKit(); bad.screenPath.evidence.quote = 'この文字は行にない';
+    const T = setTmp('t2', bad, goodDb());
+    const a = run(['--tmp', T, '--kit', kit]), b = run(['--tmp', T, '--kit', kit]), c = run(['--tmp', T, '--kit', kit]);
+    assert.strictEqual(a.status, 1); assert.ok(/^外れ: screenPath/m.test(a.stdout), a.stdout);
+    assert.strictEqual(b.status, 1);
+    assert.strictEqual(c.status, 3); assert.ok(c.stdout.includes('止まる: kit を 2 回直しても外れた'), c.stdout);
+    assert.ok(!fs.existsSync(path.join(kit, '.e2e')));
+  });
+  t('kit-db.json の外れも、「外れ: <道>: <理由>」で出す', () => {
+    const bad = goodDb(); bad.service.evidence.quote = 'この文字は行にない';
+    const r = run(['--tmp', setTmp('t3', goodKit(), bad), '--kit', kit]);
+    assert.strictEqual(r.status, 1); assert.ok(/^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
+  });
+  t('決まらないを書いた記入は、「決まらない: <場所>」で終了コード 3 になり、ファイルを書かない', () => {
+    const k = goodKit(); k.filter.submit = '決まらない';
+    const bad = goodKit(); bad.authState.value = '決まらない';
+    const r = run(['--tmp', setTmp('t4', bad, goodDb()), '--kit', kit]);
+    assert.strictEqual(r.status, 3); assert.ok(/^決まらない: authState\.value/m.test(r.stdout), r.stdout);
+    assert.ok(!fs.existsSync(path.join(kit, '.e2e')));
+  });
+  t('選択肢の外(submit が enter と click のどちらでもない)は、外れとして出す', () => {
+    const k = goodKit(); k.filter.submit = 'tab';
+    const r = run(['--tmp', setTmp('t5', k, goodDb()), '--kit', kit]);
+    assert.strictEqual(r.status, 1); assert.ok(/^外れ: filter\.submit/m.test(r.stdout), r.stdout);
+  });
+  t('準備の一式が DB の操作を持たないときは、中止の 3 行を出して終了コード 2 になり、ファイルを書かない', () => {
+    const k = makeKit('kit-noops2', { ops: ['selectRows'] });
+    const r = run(['--tmp', setTmp('t6', goodKit(), goodDb()), '--kit', k]);
+    assert.strictEqual(r.status, 2);
+    assert.ok(/^理由: /m.test(r.stdout) && /^ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する$/m.test(r.stdout) && /^中止までの成果物: なし$/m.test(r.stdout), r.stdout);
+    assert.ok(!fs.existsSync(path.join(k, '.e2e')));
+  });
+  t('呼び出しの誤り(引数が足りない、知らない引数、kit-db.json がない)は、終了コード 2', () => {
+    assert.strictEqual(run([]).status, 2);
+    assert.strictEqual(run(['--tmp', T1]).status, 2);
+    assert.strictEqual(run(['--tmp', T1, '--kit', kit, '--x']).status, 2);
+    assert.strictEqual(run(['--tmp', setTmp('t7', goodKit(), null), '--kit', kit]).status, 2);
+  });
+
+  // 共通の部品(親と一意の列を持つ記入で書き、偽の DB のサービスで確かめる)
+  const kit2 = goodKit();
+  const db2 = goodDb();
+  db2.child.unique = [{ column: 'code', maxLength: 14, evidence: ev('client.html', 3, 'code') }];
+  db2.parent = { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('client.html', 3, 'memo') };
+  const libFile = path.join(tmp, 'lib', 'worst-case-lib.ts');
+  w(libFile, M.render(M.templates()['共通の部品の雛形'], { KIT: JSON.stringify(M.buildKit(kit2, db2), null, 2), FACTS_FILE: '"facts.json"', PHOTOS_FILE: '"photos.json"' }));
+  w(path.join(tmp, 'lib', 'values.json'), '{"sets":{}}');
+  const probe = String.raw`
+const lib = await import(process.argv[2]);
+const tables = { clients: [], groups: [] };
+let seq = 0;
+const svc = {
+  insertRows: async (t, rows) => { const inserted = [], failed = []; rows.forEach((r, index) => { if (r.name === 'BAD' || r.gname === 'BAD') { failed.push({ index, row: r, reason: '入らない' }); return; } const row = { ...r, [t === 'groups' ? 'gid' : 'id']: ++seq }; tables[t].push(row); inserted.push(row); }); return { inserted, failed }; },
+  selectRows: async (t, where) => tables[t].filter((r) => !where || Object.entries(where).every(([k, v]) => r[k] === v)),
+  deleteRows: async (t, wheres) => { const deleted = []; for (const w of wheres) { const before = tables[t].length; tables[t] = tables[t].filter((r) => !Object.entries(w).every(([k, v]) => (v && typeof v === 'object' ? String(r[k]).startsWith(v.prefix) : r[k] === v))); deleted.push(before - tables[t].length); } return { deleted, failed: [] }; },
+  countWhere: async (t, where) => (await svc.selectRows(t, where)).length,
+};
+const out = {};
+tables.groups.push({ gid: 100, gname: 'G' });
+tables.clients.push({ id: 7, name: '最小', code: 'A', memo: 'x', group_id: 100 });
+tables.clients.push({ id: 9, name: '次', code: 'B', memo: 'y', group_id: 100 });
+const normal = await lib.normalRow(svc);
+out.normal = normal;
+out.mark = lib.newMark();
+const parentIds = [];
+out.rejected = await lib.insertState(svc, normal, [{ name: '長い名前', gname: 'ＡＢＣ' }, { name: 'BAD' }, { gname: 'BAD' }, { name: '四' }], out.mark, parentIds);
+out.clients = tables.clients.filter((r) => String(r.memo).startsWith(out.mark));
+out.groups = tables.groups;
+out.parentIds = [...parentIds];
+out.counts = await lib.counts(svc);
+await lib.removeMarked(svc, out.mark, parentIds);
+out.after = [tables.clients.length, tables.groups.length, parentIds.length];
+try { await lib.insertState(svc, normal, [{ nothing: 1 }], out.mark, []); } catch (e) { out.unknownKey = e.message; }
+try { await lib.leftover({ countWhere: async () => 2 }); } catch (e) { out.leftover = e.message; }
+try { lib.dbOf({ db: { insertRows() {} } }); } catch (e) { out.ops = e.message; }
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe.mjs'), probe);
+  const pr = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe.mjs'), libFile], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: path.join(tmp, 'lib') }) });
+  let P = null;
+  try { P = JSON.parse(pr.stdout); } catch (e) { /* 下のテストが不合格になる */ }
+  t('共通の部品を、偽の DB のサービスで流せる', () => assert.ok(P, pr.stdout + pr.stderr));
+  if (P) {
+    t('ふだんの 1 行は、子の表の主キーが最小の行と、その行が結ぶ親の行', () => assert.deepStrictEqual([P.normal.child.id, P.normal.parent.gid], [7, 100]));
+    t('目印は、頭 WC と values.json から決めた 6 桁の 16 進で、同じ入力から同じ値になる', () => assert.strictEqual(P.mark, 'WC' + crypto.createHash('sha256').update('{"sets":{}}').digest('hex').slice(0, 6)));
+    t('親を先に入れ、返った主キーを子の joinColumn に入れ、DB が受け付けなかった行は、行の番号と理由を返す', () => {
+      assert.deepStrictEqual(P.rejected.map(r => [r.index, r.reason]), [[1, '入らない'], [2, '入らない']]);
+      const gids = P.groups.filter(g => g.gid !== 100).map(g => g.gid);
+      assert.ok(P.clients.every(c => gids.includes(c.group_id)) && P.clients.length === 2);
+    });
+    t('値の組にない列は、ふだんの 1 行の値を使い、目印の列に目印を入れ、一意の列に 目印-連番(桁数どおり)を入れる', () => {
+      assert.deepStrictEqual(P.clients.map(c => [c.name, c.memo]), [['長い名前', P.mark], ['四', P.mark]]);
+      assert.deepStrictEqual(P.clients.map(c => c.code), [P.mark + '-00001', P.mark + '-00004']);
+      assert.strictEqual(P.groups.find(g => g.gname === 'ＡＢＣ').gname, 'ＡＢＣ');
+      assert.ok(P.groups.filter(g => g.gid !== 100).some(g => g.gname === 'G'));
+    });
+    t('行を入れる表ごとの件数は、子の表と親の表の件数', () => assert.deepStrictEqual(P.counts, { clients: 4, groups: 4 }));
+    t('消すときは、目印の子の行を消してから、入れた親の行だけを消す', () => assert.deepStrictEqual([P.after, P.parentIds.length], [[2, 1, 0], 3]));
+    t('表にない項目、頭が WC の行の残り、DB の操作の抜けは、止まる', () => {
+      assert.ok(/項目 nothing が、表の列にない/.test(P.unknownKey), P.unknownKey);
+      assert.ok(/頭が WC の行が 2 行残っている/.test(P.leftover), P.leftover);
+      assert.ok(/countWhere\b|deleteRows|selectRows/.test(P.ops) && P.ops.includes('setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する'), P.ops);
+    });
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

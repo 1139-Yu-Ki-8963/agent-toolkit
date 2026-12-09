@@ -1,0 +1,38 @@
+{
+  "overview": {
+    "sample": "s.png",
+    "worst": "w.png"
+  },
+  "fixes": {
+    "1": {
+      "sample": {
+        "full": "sf.png",
+        "crop": "s.png"
+      },
+      "worst": {
+        "full": "wf.png",
+        "crop": "w.png"
+      }
+    },
+    "2": {
+      "sample": {
+        "full": "sf.png",
+        "crop": "s.png"
+      },
+      "worst": {
+        "full": "wf.png",
+        "crop": "w.png"
+      }
+    },
+    "3": {
+      "sample": {
+        "full": "sf.png",
+        "crop": "s.png"
+      },
+      "worst": {
+        "full": "wf.png",
+        "crop": "w.png"
+      }
+    }
+  }
+}

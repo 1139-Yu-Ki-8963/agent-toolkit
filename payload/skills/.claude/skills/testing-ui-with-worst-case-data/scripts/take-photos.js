@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 赤い枠の根は、draft.json の scope(measure-breaks.js が決めた点検する範囲。photo.frames の添字は、この根から子の番号でたどる)とする。
 // 測る設定の JSON 1 本と、レポートの下書き draft.json から、まとめの 1 組と、直すところごとに崩れた要素へ赤い枠を重ねた 1 組の画面写真を、測った条件の画面の幅のまま撮り、写真の一覧を photos.json に書く。写真の一覧の fixes.<番号> は、sample、worst と、描いた赤い枠の数 frames(下書きの photo.frames が空のときは枠を描かず 0)を持つ。
-// 使い方: node take-photos.js <測る設定の JSON のパス> か、node take-photos.js --merge <測る設定の JSON のパス>
+// 使い方: node take-photos.js <測る設定の JSON のパス>
 // 測る設定に api があるとき(API の道)は、ページを開く所(measure-breaks.js の withPages)が、storageState で開き、api.path に当たる要求の応答の行を、条件の状態の行に替える。
-// 終了コード: 0 は正常(標準出力に「撮った:」か「まとめた:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「失敗:」か「使い方:」)。
+// 終了コード: 0 は正常(標準出力に「撮った:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,7 @@ const { check, withPages, clean } = require('./measure-breaks.js');
 const MAX_HEIGHT = 2400;
 const PAD = 80;
 const MIN_WIDTH = 360;
-const USAGE = '使い方: node take-photos.js <測る設定の JSON のパス> か、node take-photos.js --merge <測る設定の JSON のパス>\n';
+const USAGE = '使い方: node take-photos.js <測る設定の JSON のパス>\n';
 
 // ブラウザの中で動く。点検する範囲の根から子の番号でたどった要素に、赤い枠を重ねる。はみ出しを隠す外側の要素の箱で枠を止める。
 function frames(o) {
@@ -62,23 +62,35 @@ function regions(f) {
   return { full: { x: Math.max(0, x1 - f.width), y: y0, width: f.width, height: H }, crop: { x: x0, y: Math.round(c0), width: Math.max(1, x1 - x0), height: Math.max(1, Math.round(c1 - c0)) } };
 }
 
+// 同じ範囲を撮っても、Chromium の描画が負荷のときに、ときどき 1 画素だけ違う写真(丸い角の縁の濃さが 1 段違う)になる。同じ写真が SAME 回そろうまで撮り直し、そろった写真を書く(TRIES 回で足りないときは、いちばん多く出た写真を書く)。
+const SAME = 3;
+const TRIES = 12;
 async function shoot(page, file, clip) {
-  await page.screenshot({ path: file, fullPage: true, clip, animations: 'disabled', caret: 'hide' });
+  await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
+  const seen = [];
+  let best = null;
+  for (let i = 0; i < TRIES && !(best && best.n >= SAME); i++) {
+    const buf = await page.screenshot({ fullPage: true, clip, animations: 'disabled', caret: 'hide' });
+    let hit = seen.find(s => s.buf.equals(buf));
+    if (!hit) { hit = { buf, n: 0 }; seen.push(hit); }
+    hit.n++;
+    if (!best || hit.n > best.n) best = hit;
+  }
+  fs.writeFileSync(file, best.buf);
   return file.split(path.sep).join('/');
 }
 
 // まとめの 1 組と、直すところごとの 1 組を撮る。visit は、条件と状態のページを開き、渡した関数を呼ぶ。
-async function photosWith(c, draft, visit, only) {
+async function photosWith(c, draft, visit) {
   const dir = path.join(c.outDir, 'photos');
   fs.mkdirSync(dir, { recursive: true });
   const out = { overview: {}, fixes: {} };
   const look = (cond, state, locs, draw, fn) => visit(cond, state, async page => fn(page, await page.evaluate(frames, clean({ scope: draft.scope || c.scope, locs, draw }))));
-  for (const state of only && !only.includes('normal') ? [] : ['sample', 'worst']) {
+  for (const state of ['sample', 'worst']) {
     out.overview[state] = await look('normal', state, [], false, (page, f) => shoot(page, path.join(dir, 'まとめ-' + state + '.png'), { x: 0, y: 0, width: f.width, height: Math.min(f.height, 1600) }));
   }
   for (const fix of draft.fixes) {
     const p = fix.photo;
-    if (only && !only.includes(p.condition)) continue;
     let area, drawn = 0;
     const worst = await look(p.condition, p.state, p.frames, true, async (page, f) => {
       area = regions(f);
@@ -114,21 +126,7 @@ async function cropper(tools) {
   };
 }
 
-// 一時フォルダの、画面を開く設定ごとの photos-<設定の名前>.json を、photos.json にまとめる。
-function mergePhotos(dir) {
-  const files = fs.readdirSync(dir).filter(n => /^photos-[\w.-]+\.json$/.test(n)).sort();
-  if (!files.length) throw new Error(dir + ' に photos-<設定の名前>.json がない');
-  const out = { overview: {}, fixes: {} };
-  for (const n of files) { const p = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); Object.assign(out.overview, p.overview); Object.assign(out.fixes, p.fixes); }
-  fs.writeFileSync(path.join(dir, 'photos.json'), JSON.stringify(out, null, 2) + '\n');
-  return out;
-}
-
 async function main(argv) {
-  if (argv[0] === '--merge') {
-    if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
-    try { const c = JSON.parse(fs.readFileSync(argv[1], 'utf8')); const out = mergePhotos(c.outDir); process.stdout.write('まとめた: 直すところ ' + Object.keys(out.fixes).length + ' 件の写真(' + path.join(c.outDir, 'photos.json').split(path.sep).join('/') + ')\n'); return 0; } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
-  }
   if (argv.length !== 1) { process.stderr.write(USAGE); return 2; }
   try {
     const c = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
@@ -143,4 +141,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { frames, filled, cropper, regions, shoot, photosWith, mergePhotos, MAX_HEIGHT };
+module.exports = { frames, filled, cropper, regions, shoot, photosWith, MAX_HEIGHT };

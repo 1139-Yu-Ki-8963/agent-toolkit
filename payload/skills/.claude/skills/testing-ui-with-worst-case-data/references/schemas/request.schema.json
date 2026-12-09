@@ -1,0 +1,101 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "依頼の読み取りの記入(request.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target",
+    "writeTo",
+    "reportTo",
+    "devUrl",
+    "scope",
+    "normalWidth",
+    "wideWidth",
+    "noReport"
+  ],
+  "properties": {
+    "target": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "writeTo": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "reportTo": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "devUrl": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "scope": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "normalWidth": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "wideWidth": {
+      "$ref": "#/$defs/quoteOrNone"
+    },
+    "noReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answer"
+      ],
+      "properties": {
+        "answer": {
+          "enum": [
+            "はい",
+            "いいえ",
+            "決まらない"
+          ]
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 2
+        }
+      },
+      "if": {
+        "properties": {
+          "answer": {
+            "const": "はい"
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "then": {
+        "required": [
+          "quote"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "quoteOrNone": {
+      "type": [
+        "object",
+        "string"
+      ],
+      "if": {
+        "type": "string"
+      },
+      "then": {
+        "const": "ない"
+      },
+      "else": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quote"
+        ],
+        "properties": {
+          "quote": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      }
+    }
+  }
+}

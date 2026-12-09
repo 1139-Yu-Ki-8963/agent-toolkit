@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+// DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の .e2e/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。
+// 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
+//         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
+//         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
+// 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー)、
+//       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
+// 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts と、<一時フォルダ>/db-run.json(流す 3 つのコマンド)。標準出力に「書いた:」で始まる行。
+//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。
+//       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
+//       --clean は、<準備の一式>/.e2e/worst-case/ を消す(.e2e/ が空になったときは .e2e/ も消す)。
+// 終了コード: 0 は正常、1 は記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ)、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
+//       3 は「決まらない: <場所>」か、2 回直しても外れた(止まる: kit を 2 回直しても外れた)。
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { tool } = require('./tool.js');
+const facts = require('./facts.js');
+
+const TEMPLATE = path.join(__dirname, '..', 'references', 'DBに入れる点検のテストの雛形.md');
+const WORST_DIR = path.join('.e2e', 'worst-case');
+const FACTS_FILE = 'facts.json';
+const PHOTOS_FILE = 'photos.json';
+const USAGE = '使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --clean --kit <準備の一式のフォルダ>\n';
+const NEED_OPS = 'setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する';
+// 雛形の見出しと、書く先のファイル。
+const FILES = [
+  ['設定のファイルの雛形', 'e2e.config.ts'],
+  ['ログインの setup のファイルの雛形', 'auth.setup.e2e.ts'],
+  ['共通の部品の雛形', 'worst-case-lib.ts'],
+  ['ふだんの 1 行を読むテストの雛形', 'normal-row.e2e.ts'],
+  ['測るテストの雛形', 'measure.e2e.ts'],
+  ['赤い枠を撮るテストの雛形', 'photos.e2e.ts'],
+];
+const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere'];
+
+class Stop extends Error {}
+const stop = (reason, next, made) => new Stop('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n中止までの成果物: ' + (made || 'なし'));
+const posix = p => p.split(path.sep).join('/');
+const readJson = (file, what) => {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(what + ' を JSON として読めない(' + file + ')'); }
+};
+
+// ふだんの 1 行を取る処理が呼ぶ DB の操作の名前を、準備の一式の設定とサービスのファイルから確かめる。足りないときは中止する。
+function preflight(kitDir, serviceName) {
+  const need = (ok, reason) => { if (!ok) throw stop(reason, NEED_OPS); };
+  const cfgFile = path.join(kitDir, 'e2e.config.ts');
+  need(fs.existsSync(cfgFile), '準備の一式の e2e.config.ts がない(' + kitDir + ')');
+  const cfg = fs.readFileSync(cfgFile, 'utf8');
+  need(/defineConfig\s*\(/.test(cfg) && /\btargets\s*:/.test(cfg), 'e2e.config.ts が defineConfig と targets を持たない');
+  const targetsText = cfg.slice(cfg.search(/\btargets\s*:/));
+  const names = targetsText.match(/^\s*name\s*:\s*['"][^'"]+['"]/gm) || [];
+  if (names.length !== 1) throw stop('準備の一式の設定の targets が 1 つに決まらない(' + names.length + ' 個)', 'ふだんのテストを流す設定を 1 つにしてから、もう一度実行する');
+  let pkg;
+  try { pkg = JSON.parse(fs.readFileSync(path.join(kitDir, 'package.json'), 'utf8')); } catch (e) { pkg = null; }
+  const dev = (pkg && pkg.devDependencies) || {};
+  need(dev.e2e && dev['@e2e-dev/web'] && fs.existsSync(path.join(kitDir, 'node_modules', 'e2e', 'package.json')), '準備の一式の package.json か node_modules が、e2e と @e2e-dev/web を持たない');
+  const setup = path.join(kitDir, 'tests', 'auth.setup.e2e.ts');
+  need(fs.existsSync(setup) && /test\.setup\s*\(/.test(fs.readFileSync(setup, 'utf8')) && /session\.save\s*\(/.test(fs.readFileSync(setup, 'utf8')), 'tests/auth.setup.e2e.ts がないか、test.setup と session.save を持たない');
+  const imp = new RegExp('import\\s*\\{[^}]*\\b' + serviceName + '\\b[^}]*\\}\\s*from\\s*[\'"](\\./services/[^\'"]+)[\'"]').exec(cfg);
+  need(imp, 'e2e.config.ts が、サービス ' + serviceName + ' を ./services/ から読み込んでいない');
+  const svcFile = path.join(kitDir, imp[1]);
+  need(fs.existsSync(svcFile), imp[1] + ' がない');
+  const svc = fs.readFileSync(svcFile, 'utf8');
+  need(/defineService\s*\(/.test(svc), imp[1] + ' が defineService を持たない');
+  for (const op of OPS) need(new RegExp('\\b' + op + '\\b\\s*[:,}]').test(svc), imp[1] + ' が yield する値に ' + op + ' がない');
+}
+
+// 雛形の md から、見出しの下の最初のコードブロックを取る。
+function templates() {
+  const text = fs.readFileSync(TEMPLATE, 'utf8');
+  const out = {};
+  for (const [head] of FILES) {
+    const i = text.indexOf('\n## ' + head + '\n');
+    if (i < 0) throw new Error('雛形の見出しがない: ' + head);
+    const open = text.indexOf('\n```ts\n', i);
+    const next = text.indexOf('\n## ', i + 4);
+    if (open < 0 || (next >= 0 && open > next)) throw new Error('雛形のコードブロックがない: ' + head);
+    const close = text.indexOf('\n```\n', open + 7);
+    out[head] = text.slice(open + 7, close + 1);
+  }
+  return out;
+}
+
+// 記入から、テストのファイルに入れる値(KIT)を作る。
+function buildKit(kit, db) {
+  const digitsOf = u => {
+    const len = u.maxLength === 'ない' ? null : u.maxLength;
+    const d = len === null ? 6 : Math.min(6, len - 9);
+    if (d < 3) throw stop('一意の列 ' + u.column + ' の長さが ' + len + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + d + ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する');
+    return d;
+  };
+  return {
+    screen: kit.screenPath.value,
+    session: kit.authState.value,
+    service: db.service.name,
+    filter: { field: kit.filter.inputSelector, submit: kit.filter.submit, button: kit.filter.submit === 'click' ? kit.filter.buttonSelector : null },
+    ready: { kind: kit.readyCheck.waitFor, selector: kit.readyCheck.selector },
+    child: {
+      table: db.child.table, primaryKey: db.child.primaryKey, markColumn: db.child.markColumn.column,
+      unique: db.child.unique.map(u => ({ column: u.column, digits: digitsOf(u) })),
+    },
+    parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn },
+  };
+}
+
+// 雛形に値を入れる。⟦名前⟧ の印を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
+function render(src, vars) {
+  const Mustache = tool('mustache');
+  for (const m of src.matchAll(/⟦([^⟧]*)⟧/g)) if (!Object.hasOwn(vars, m[1])) throw new Error('雛形に値を入れ残した印がある: ' + m[0]);
+  const saved = Mustache.escape;
+  Mustache.escape = s => s;
+  try {
+    const out = Mustache.render(src, vars, {}, ['⟦', '⟧']);
+    const left = out.match(/⟦[^⟧]*⟧/);
+    if (left) throw new Error('雛形に値を入れ残した印がある: ' + left[0]);
+    return out;
+  } finally { Mustache.escape = saved; }
+}
+
+function commands(tmp, kitDir) {
+  const skill = posix(path.resolve(__dirname, '..'));
+  const env = 'WORST_CASE_SKILL="' + skill + '" WORST_CASE_OUT="' + posix(path.resolve(tmp)) + '"';
+  const run = f => env + ' npm run e2e -- run --config ' + posix(path.join(WORST_DIR, 'e2e.config.ts')) + ' ' + f;
+  return { cwd: posix(path.resolve(kitDir)), normalRow: run('normal-row.e2e.ts'), measure: run('measure.e2e.ts'), photos: run('photos.e2e.ts') };
+}
+
+// 行を入れる前の確認の文面(texts-for-user.js db-confirm)が読む db-plan.json を書く。主キーは DB に振らせるので、入れる表の採番が、入れた行の数だけ進む。
+function writePlan(tmp, kitDir, KIT) {
+  const valuesFile = path.join(tmp, 'values.json');
+  if (!fs.existsSync(valuesFile)) throw new Error('values.json がない(' + tmp + ')');
+  const values = readJson(valuesFile, 'values.json');
+  if (!values || typeof values.sets !== 'object' || values.sets === null || Array.isArray(values.sets)) throw new Error('values.json に sets がない');
+  const rowCount = Object.values(values.sets).reduce((n, rows) => n + (Array.isArray(rows) ? rows.length : 0), 0);
+  const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
+  const rel = f => { const r = posix(path.relative(process.cwd(), f)); return r.startsWith('..') ? posix(f) : r; };
+  const plan = {
+    tables, rowCount, env: '準備の一式の手引きのテスト用の DB',
+    files: FILES.map(([, name]) => ({ path: rel(path.join(kitDir, WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
+    seqTables: tables,
+  };
+  fs.writeFileSync(path.join(tmp, 'db-plan.json'), JSON.stringify(plan, null, 2) + '\n');
+}
+
+// 点検用の設定とテストを書く。戻り値は { kit, files, commands }。
+function generate(tmp, kitDir, planOnly) {
+  const kitFile = path.join(tmp, 'kit.json'), dbFile = path.join(tmp, 'kit-db.json');
+  for (const f of [kitFile, dbFile]) if (!fs.existsSync(f)) throw new Error(path.basename(f) + ' がない(' + tmp + ')');
+  const kit = readJson(kitFile, 'kit.json'), db = readJson(dbFile, 'kit-db.json');
+  for (const n of ['items.json', 'values.json', 'target.json']) if (fs.existsSync(path.join(tmp, n))) readJson(path.join(tmp, n), n);
+  const dbName = db && db.service && typeof db.service.name === 'string' ? db.service.name : '';
+  const result = { lines: [], code: 0 };
+  const apply = (kind, r) => { const f = facts.finish(kind, r, tmp); if (f.code !== 0) { result.code = result.code || f.code; result.lines.push(...f.lines); } };
+  apply('kit', facts.checkFacts('kit', kit, { baseDir: kitDir }));
+  apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir }));
+  if (result.code) return result;
+  preflight(kitDir, dbName);
+  const KIT = buildKit(kit, db);
+  const t = templates();
+  const dir = path.join(kitDir, WORST_DIR);
+  if (planOnly || fs.existsSync(path.join(tmp, 'values.json'))) writePlan(tmp, kitDir, KIT);
+  if (planOnly) { result.planOnly = true; result.kit = KIT; return result; }
+  fs.mkdirSync(dir, { recursive: true });
+  const vars = { KIT: JSON.stringify(KIT, null, 2), FACTS_FILE: JSON.stringify(FACTS_FILE), PHOTOS_FILE: JSON.stringify(PHOTOS_FILE) };
+  const written = [];
+  for (const [head, name] of FILES) {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, render(t[head], vars));
+    written.push(file);
+  }
+  const cmds = commands(tmp, kitDir);
+  fs.writeFileSync(path.join(tmp, 'db-run.json'), JSON.stringify(cmds, null, 2) + '\n');
+  result.files = written;
+  result.commands = cmds;
+  result.kit = KIT;
+  return result;
+}
+
+// .e2e/worst-case/ を消す。.e2e/ が空になったときは .e2e/ も消す。
+function clean(kitDir) {
+  const dir = path.join(kitDir, WORST_DIR);
+  fs.rmSync(dir, { recursive: true, force: true });
+  const up = path.dirname(dir);
+  try { if (fs.existsSync(up) && fs.readdirSync(up).length === 0) fs.rmdirSync(up); } catch (e) { /* 空でないときは残す */ }
+}
+
+function main(argv) {
+  const opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--clean') opt.clean = true;
+    else if (argv[i] === '--plan-only') opt.planOnly = true;
+    else if ((argv[i] === '--tmp' || argv[i] === '--kit') && argv[i + 1] !== undefined && opt[argv[i]] === undefined) opt[argv[i]] = argv[++i];
+    else { process.stderr.write(USAGE); return 2; }
+  }
+  if (opt.clean && opt.planOnly) { process.stderr.write(USAGE); return 2; }
+  if (!opt['--kit'] || (opt.clean ? opt['--tmp'] !== undefined : !opt['--tmp'])) { process.stderr.write(USAGE); return 2; }
+  const kitDir = path.resolve(opt['--kit']);
+  if (!fs.existsSync(kitDir) || !fs.statSync(kitDir).isDirectory()) { process.stderr.write('失敗: 準備の一式のフォルダがない(' + kitDir + ')\n'); return 2; }
+  if (opt.clean) { clean(kitDir); process.stdout.write('消した: ' + posix(path.join(kitDir, WORST_DIR)) + '\n'); return 0; }
+  try {
+    const tmpDir = path.resolve(opt['--tmp']);
+    const r = generate(tmpDir, kitDir, opt.planOnly);
+    if (r.code) { process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
+    if (r.planOnly) { process.stdout.write('書いた: ' + posix(path.join(tmpDir, 'db-plan.json')) + '\n'); return 0; }
+    process.stdout.write('書いた: ' + posix(path.join(kitDir, WORST_DIR)) + '(' + r.files.map(f => path.basename(f)).join('、') + ')\n');
+    return 0;
+  } catch (e) {
+    if (e instanceof Stop) { process.stdout.write(e.message + '\n'); return 2; }
+    process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n');
+    return 2;
+  }
+}
+
+if (require.main === module) process.exit(main(process.argv.slice(2)));
+module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, render, commands, writePlan, generate, clean };

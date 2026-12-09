@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { check, render } = require('../render-report.js');
+const { check, render, loadTemplate, refParts, whereText } = require('../render-report.js');
 const M = require('../measure-breaks.js');
 
 const SCRIPT = path.join(__dirname, '..', 'render-report.js');
@@ -18,7 +18,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp'
 let failed = 0;
 async function t(name, fn) { try { await fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
 const run = args => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: tmp, encoding: 'utf8' });
-const fix = (no, weight, viewpoint, title) => ({ no, weight, kind: '切れる', viewpoint, viewpointLabel: viewpoint === '画面の条件' ? '値によらない崩れ' : viewpoint, place: 'div.a', conditions: ['ふだんの幅', '暗い配色'], states: ['点検用のデータ'], values: viewpoint === '画面の条件' ? [] : [{ item: 'name', label: '<長い名前>' }], photo: { condition: 'normal', state: 'worst', conditionLabel: 'ふだんの幅', stateLabel: '点検用のデータ', frames: [[0]] }, title, expected: '全文が出る。', actual: '後ろが切れる。', frameLabel: '会社名', fix: '直すところ 1 と同じ。', where: '一覧.html:12' });
+const fix = (no, weight, viewpoint, title) => ({ no, weight, kind: '切れる', viewpoint, viewpointLabel: viewpoint === '画面の条件' ? '値によらない崩れ' : viewpoint, place: 'div.a', conditions: ['ふだんの幅', '暗い配色'], states: ['点検用のデータ'], values: viewpoint === '画面の条件' ? [] : [{ item: 'name', label: '<長い名前>' }], photo: { condition: 'normal', state: 'worst', conditionLabel: 'ふだんの幅', stateLabel: '点検用のデータ', frames: [[0]] }, title, expected: '全文が出る。', actual: '後ろが切れる。', frameLabel: '会社名', fix: '直すところ 1 と同じ。', where: [{ file: '一覧.html', line: 12, text: '会社名の span' }] });
 const results = { 日付と金額: { kind: '対象外', n: 0 }, 長い文字: { kind: '直す', n: 2 }, 短い文字: { kind: '問題なし', n: 0 }, 値がない: { kind: '決める', n: 1 }, 大きな数: { kind: '対象外', n: 1 }, '1 件': { kind: '別の観点に記載', n: 1 }, 画面の条件: { kind: '直す', n: 1 } };
 const report = () => ({
   name: '会員の一覧', target: '見本/一覧.html', targetLabel: 'ページのパス', scope: 'main', conclusion: '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件です。',
@@ -129,13 +129,32 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.strictEqual(run(['z.json', 'p.json', 'z.html']).status, 0);
       const z = fs.readFileSync(path.join(tmp, 'z.html'), 'utf8'); assert.ok(z.includes('0 件、1 件、1,000 件の組を入れ') && !z.includes('処理が止まる値の組'));
     });
-    await t('条件ごとの数の画面は、6 つの条件の言葉と直すところの数を持つ', () => order(section(html, 'conds'), M.CONDITIONS.map(c => c.label)));
+    await t('条件ごとの数の画面は、5 つの条件の言葉と直すところの数を持ち、ブラウザの拡大の条件を持たない', () => { assert.strictEqual(M.CONDITIONS.length, 5); order(section(html, 'conds'), M.CONDITIONS.map(c => c.label)); assert.ok(!section(html, 'conds').includes('ブラウザの拡大')); });
+    await t('直す場所は「ファイル:行(文)」を読点で並べ、文が空なら「ファイル:行」だけを出す', () => {
+      assert.ok(html.includes('<dd class="mono">一覧.html:12(会社名の span)</dd>'));
+      assert.strictEqual(whereText([{ file: 'a.html', line: 3, text: '' }, { file: 'b.css', line: 8, text: 'x' }]), 'a.html:3、b.css:8(x)');
+    });
+    await t('この点検でしたことの条件の数は、レポートの条件の数と同じにする', () => assert.ok(section(html, 'summary').includes('の組を入れ、5 つの条件で、')));
+    await t('置き換え前の出力と 1 字も違わない(見本の入力 2 通りを、置き換え前の render-report.js の出力の保存と比べる)', () => {
+      const D = path.join(__dirname, 'render-report-sample');
+      for (const [r, p, g] of [['report.json', 'photos.json', 'golden.html'], ['report-edge.json', 'photos-edge.json', 'golden-edge.html']]) {
+        const out = render(JSON.parse(fs.readFileSync(path.join(D, r), 'utf8')), JSON.parse(fs.readFileSync(path.join(D, p), 'utf8')), f => fs.readFileSync(path.join(D, f)));
+        assert.ok(out === fs.readFileSync(path.join(D, g), 'utf8'), g);
+      }
+    });
+    await t('雛形のコードブロック 4 つ(html、refs、css、js)がないと止まり、スクリプトは HTML の文字列を持たない', () => {
+      const bad = path.join(tmp, 'bad.md'); fs.writeFileSync(bad, '```html\n<p></p>\n```\n');
+      assert.throws(() => loadTemplate(bad), /refs のコードブロックがない/);
+      assert.deepStrictEqual(refParts('a直すところ 2とb決めてほしいこと 3'), [{ text: 'a', isRef: false, n: '' }, { text: '直すところ 2', isRef: true, n: '2' }, { text: 'とb', isRef: false, n: '' }, { text: '決めてほしいこと 3', isRef: false, n: '3' }]);
+      assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !l.startsWith('//')).join('\n')));
+    });
     await t('決めた色を使う', () => {
       for (const c of ['#F3F5F8', '#1B1F24', '#DDE1E7', '#1F2A37', '#D5DAE1', '#E8F0FA', '#173B6C', '#1F4E8C', '#A3260F', '#17573A', '#1D4E9E', '#5A6472', '#FBE1DC', '#8C1D0A', '#FDF1E3', '#8A4B08', '#EEF0F3', '#3A424E', '#F0F2F5', '#EEF6F1']) assert.ok(html.includes(c), c);
     });
     await t('値の中の < と > を文字の参照にし、外の URL と外の書体を読まない', () => { assert.ok(html.includes('&lt;長い名前&gt;') && !html.includes('<長い名前>')); assert.ok(!/(src|href)="https?:/.test(html) && !/@import|@font-face|url\(/.test(html)); });
     await t('文の欄が空の直すところ、写真のない直すところ、12 でない観点は、形の誤りとする', () => {
-      const a = report(); a.fixes[0].where = ''; assert.throws(() => check(a, photos()), /直すところ 1 の文の欄/);
+      const a = report(); a.fixes[0].where = []; assert.throws(() => check(a, photos()), /直すところ 1 の文の欄/);
+      const w = report(); w.fixes[0].where = '一覧.html:12'; assert.throws(() => check(w, photos()), /直すところ 1 の文の欄/);
       const p = photos(); delete p.fixes[2]; assert.throws(() => check(report(), p), /直すところ 2 の写真/);
       const b = report(); b.viewpoints.pop(); assert.throws(() => check(b, photos()), /12 の観点/);
     });

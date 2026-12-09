@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>架空の会員の一覧</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; }
+  .list { width: 400px; border: 1px solid #ddd; border-radius: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid #eee; }
+  .row:first-child { border-top: none; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: #cde; display: flex; align-items: center; justify-content: center; }
+  .email { color: #666; font-size: 12px; }
+  .points { margin-left: auto; }
+</style>
+</head>
+<body>
+<h1>架空の会員の一覧</h1>
+<div class="list">
+  <div class="row"><div class="avatar">山</div><div><span>山田 花子</span><br><span class="email">hanako@example.com</span></div><span class="points">120 pt</span></div>
+  <div class="row"><div class="avatar">鈴</div><div><span>鈴木 一郎</span><br><span class="email">ichiro@example.com</span></div><span class="points">80 pt</span></div>
+  <div class="row"><div class="avatar">佐</div><div><span>佐藤 次郎</span><br><span class="email">jiro@example.com</span></div><span class="points">45 pt</span></div>
+</div>
+</body>
+</html>

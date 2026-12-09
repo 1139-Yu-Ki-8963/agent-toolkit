@@ -1,0 +1,1 @@
+{ "name": "sample-json-fetch-module", "scripts": { "dev": "next dev" }, "dependencies": { "next": "14.0.0" } }

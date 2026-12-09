@@ -1,84 +1,266 @@
 # DB に入れる点検のテストの雛形
 
+この文書は、サーバーで値を埋める画面を、テスト用の DB に点検用の行を入れて点検する道の、雛形と決まりを持つ。テストと設定のファイルは、スクリプト `scripts/make-db-tests.js` が、この文書のコードブロックに値を入れて書く。実行者は、テストのコードを書かず、画面と DB の事実を `kit.json` に書く。
+
+雛形の `⟦名前⟧` は、スクリプトが値で置く印で、置いたあとのファイルに残らない。
+
 ## テストの準備の一式の見分け方
 
-実行者は、サーバーで値を埋める画面のプロジェクトが、同じ skill の集まりの E2E のテストの準備の skill(setting-up-e2e-testing)が作る一式を、次の 6 つともそろえて持つときだけ、テスト用の DB に点検用の行を入れて点検する道へ進む。1 つでも欠けるときは、中止する。
+実行者は、同じ skill の集まりの E2E のテストの準備の skill(setting-up-e2e-testing)が作る一式(以下、準備の一式)を、次の 6 つともそろえて持つときだけ、テスト用の DB に点検用の行を入れて点検する道へ進む。1 つでも欠けるときは、中止する。見分けは、スクリプト `scripts/read-target.js` と `scripts/make-db-tests.js` が行う。
 
 | 持つもの | 見分け方 |
 |---|---|
-| 設定のファイル | `e2e.config.ts`。`defineConfig` を呼び、画面を開く設定の一覧 `targets` を持つ |
+| 設定のファイル | `e2e.config.ts`。`defineConfig` を呼び、画面を開く設定の一覧 `targets` を 1 つだけ持つ |
 | テストの道具 | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち、`node_modules/e2e/package.json` がある |
-| 手引き | 節「画面のたどり方」「データの作り方」「テスト用のアカウント」(または、その語を含む名前の節。例: 「画面の一覧とたどり方」「テスト用アカウント」)を持つ文書 |
-| ログインの状態を保存する setup | `test.setup` の中で `session.save` を呼ぶテスト |
-| データを作る関数 | サービス(`services/` の `defineService`)か、サービスが呼ぶファイル(`prep/` の下)の、テスト用の DB に行を入れる関数 |
-| データを消す関数 | 同じ場所の、データを作る関数が入れた行を消す関数 |
+| 手引き | 節「画面の一覧」「テスト用のアカウントの全体」「画面の標準の部品の作りと待ち方と癖」「テスト用の DB の操作」を持つ `手引き.md` |
+| ログインの状態を保存する setup | `tests/auth.setup.e2e.ts`。`test.setup` の中で `session.save` を呼ぶ |
+| DB のサービス | 設定の `services` に書かれ、`services/` の `defineService` が yield する値に、DB の操作 `insertRows`、`selectRows`、`deleteRows`、`countWhere` を持つサービス |
+| DB の操作を書いた区間 | 手引きの節「テスト用の DB の操作」の表が決める操作。準備の一式の `prep/data.ts` の印の間に、スクリプト `write-db-crud.mjs` が書いた区間 |
 
-- 実行者は、一式を、依頼の文が書くフォルダか、作業フォルダの下の全階層(`node_modules` を除く)から、`e2e.config.ts` の名前で探す。見つかるのが 0 個か 2 個以上のときは、中止する。アプリのコードが、一式のあるフォルダの外にあってもよい。
-- 実行者は、対象の画面が、表の行を 1 つの画面に並べて出す画面(一覧、カードの並び)かを、対象のファイルで確かめる。1 件だけを出す画面(入力の画面、詳細の画面)のときは、行を入れる前に中止する。理由は「入れた行のうち、画面に出るのは 1 件だけなので、点検できない」とする。
+- 準備の一式が DB の操作を持たないときの中止の表示は、「ユーザーが次にすること」を「setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する」とする。
+- 対象の画面が、表の行を 1 つの画面に並べて出す画面(一覧、カードの並び)でないときは、行を入れる前に中止する。理由は「入れた行のうち、画面に出るのは 1 件だけなので、点検できない」とする。
 
-## 一式に足すもの
+## 準備の一式を書き換えない
 
-実行者は、一式に次の 4 つを足す。一式が既に持つ関数で足りるものは、足さない。
+- 実行者とスクリプトは、準備の一式のファイルを 1 つも書き換えない。
+- 点検のテストと点検用の設定は、準備の一式のフォルダの `.e2e/worst-case/` に置き、レポートを書き終えたあとに、スクリプト `make-db-tests.js --clean` が `.e2e/worst-case/` を消す。
+- 準備の一式が置く行の数(ふだんの 1 行を除く)は、点検のテストが入れる行と同じ目印で消す。目印の頭 `WC` は、この文書が決め、実行者は変えない。目印の 6 桁の 16 進は、`values.json` の中身から決める。
 
-- 拡大 200% の画面を開く設定: `e2e.config.ts` の `targets` に、ふだんの設定と同じ `app` で、`name: 'worst-case-zoom'`、`engine: web({ browser: 'chromium', viewport: { width: 640, height: 450 }, deviceScaleFactor: 2 })` の設定を足す。ふだんの設定は、`targets` から `worst-case-zoom` を除いた設定とし、1 つに決まらないときは、中止する。足したときは、一式の `package.json` の、`run-e2e.mjs run` を呼ぶ scripts のすべてに、`--target <ふだんの設定の名前>` を足す。既に `--target` を持つ scripts には足さない。ふだんのテストを流す scripts(`test:e2e`、`prep:check`)には、点検のテストを外す指定 `--exclude-tag worst-case` がなければ、それも足す。
-- データを入れる関数 5 つ(下の表): データを作る関数と同じ場所(`prep/data.ts`)に書く。サービス `worstCase`(`services/worst-case.ts` の `defineService`)が、接続の値を渡して 5 つを yield する。サービスの名前は、雛形が `worstCase` に決める。サービスは、ほかのサービス(例: `db`)の値を受け取れないので、`services/worst-case.ts` は、一式の DB を開くサービス(例: `db`)のファイルにある DB のパスの式を、そのまま写して使う。パスの式が定数でなく環境変数などから作られるときも、同じ式を写す。
-- サービス `worstCase` の登録: `e2e.config.ts` の先頭の `import` の並びに `import { worstCase } from './services/worst-case.ts';` の 1 行を足し、`defineConfig` の `services` の最後に `worstCase` を足す(例: `services: { db, worstCase }`)。`services` は、書いた順に立つので、DB のサービスの後ろに置く。
-- 連番の桁の定数 `SEQ_DIGITS`(`prep/data.ts`): 入れる表に一意の列があるときだけ書く。値は `min(6, 一意の列の長さ − 9)` とし、列に長さの上限がないときは 6 とする。3 より小さいときは、1,000 行の連番が入らないので、中止する。入れる表のどれにも一意の列がないときは、`SEQ_DIGITS` を書かず、目印は頭 `WC` と乱数の 6 桁の 16 進だけとする。
+## 記入 kit.json と kit-db.json の書き方
 
-| 関数 | 中身 |
-|---|---|
-| `worstCaseMark()` | 目印を返す。目印は、頭 `WC` と乱数の 6 桁の 16 進をつないだ文字列とする。頭の `WC` は、雛形が決め、実行者は変えない |
-| `countLeftoverWorstCaseRows()` | 目印を持つ列が `WC` で始まる行の数を、行を入れる表のすべてについて足して返す。点検の前に 1 行でもあれば、テストは止まる |
-| `insertWorstCaseRows(rows, mark)` | 点検用の行を、アプリの入力の検査を通さずに、テスト用の DB へ直接 1 行ずつ入れ、`{ inserted, rejected: [{ index, reason }] }` を返す |
-| `removeWorstCaseRows(mark)` | 目印を持つ行を、子から親の順に消し、消した行の数を返す |
-| `countWorstCaseTables()` | 行を入れる表ごとの件数を、`{ <表の名前>: <件数> }` で返す |
+実行者は、準備の一式の手引きとコードを読み、次の事実を、根拠付きで 2 つの JSON に書く。根拠 `evidence` は、`{ "file": "<ファイルのパス>", "line": <1 から始まる行番号>, "quote": "<その行の文字そのまま。4 文字以上>" }` の形とし、スクリプトが、その行にその文字があるかを確かめる。ファイルのパスは、絶対パスか、準備の一式のフォルダからの相対パスとする。決まらない事実には、語「決まらない」を書き、スクリプトは「決まらない: <場所>」を出して終了コード 3 で止まる。既定の値で埋めない。外れた所は 1 行ずつ出し、2 回直しても外れたときは止まる。
 
-- `insertWorstCaseRows` は、DB へのつなぎを 1 回だけ開き、1,000 行でも行ごとにつなぎ直さない。行ごとに DB の誤りを捕まえるときは、行ごとに確定(コミット)させ、全体を 1 つのトランザクションに包まない。入らない行は止まらずに、行の番号と DB の理由の文を `rejected` に入れる。画面が描く値が、結合した親の表にあるときは、親の行と子の行を、親から順に入れる。一意の列がある表では、一意の列に、行ごとに、`<目印>-<連番を SEQ_DIGITS 桁に 0 で埋めた数>` を入れる。一意の列がない表では、目印だけを入れ、連番を付けない。行の 1 つの列に目印を入れる。
-- 5 つの関数の引数と戻り値は、値なし(`undefined`)を持たない。値がないものは `null` か、キーごと持たない形にする。
-- ID を DB の採番から取る表に入れるときは、ユーザー確認(DB に入れてよいか)の前に、行を入れない読むだけの問い合わせで、採番の次の値から、入れる行の数の範囲の ID が、表に既にある ID とぶつからないかを確かめる。入れる行の数は、すべての状態で入れる行の合計に、設定の数 2 をかけた数とする。ぶつからないときは、確認の文面に「採番が、入れた行の数だけ進む」と書く。ぶつかるときは、採番を使わず、表の最大の ID の次から振り、確認の文面の採番の行には「採番が、振った最大の ID まで進むことがある」と書く。確認の文面は、この確かめの結果に合わせて書く。
+`<一時フォルダ>/kit.json`(形は `references/schemas/kit.schema.json`。`scripts/facts.js` が確かめる)は、画面と操作の事実を持つ。
 
-## 実行者が書く所
+| 項目 | 値 | 取る場所 |
+|---|---|---|
+| `screenPath` | `{ "value": "<画面のパス>", "evidence": … }`。パスは `/` で始まる | 手引きの表「画面の一覧」の列「実際に開く URL」 |
+| `authState` | `{ "value": "<ログインの状態の名前>", "evidence": … }` | 手引きの表「テスト用のアカウントの全体」の列「e2e の名前」 |
+| `filter` | `{ "inputSelector": "<入れる欄のセレクタ>", "submit": "enter" か "click", "buttonSelector": "<押すボタンのセレクタ>" か "ない", "evidence": … }`。`submit` が `click` のときだけ `buttonSelector` がセレクタ | 手引きの節「画面の標準の部品の作りと待ち方と癖」の行「一覧を絞り込む操作」と、画面のコード |
+| `readyCheck` | `{ "waitFor": "visible" か "hidden", "selector": "<部品のセレクタ>", "evidence": … }`。`visible` は、行の表示のあとに出る部品が出るまで、`hidden` は、読み込み中の部品が消えるまで待つ | 手引きの同じ節の行「表示し終わったことの見分け方」 |
 
-実行者が書くのは、次の 5 つだけとする。ほかのすべては、雛形が決める。
+`<一時フォルダ>/kit-db.json`(形は `references/schemas/kit-db.schema.json`。`scripts/facts.js` が確かめる)は、DB の事実を持つ。
 
-- `SESSION`: setup が `session.save` で保存した名前。
-- `PAGE`: `app.open` に渡す画面のパス(値の例: `/members`)。
-- データを入れる関数 5 つと、入れる表に一意の列があるときの `SEQ_DIGITS`(上の表)。
-- `search(browser, mark)`: 画面を開いたあとに、目印 `mark` の行だけに絞り込む操作(検索の欄に目印を入れて検索する、など)。待ちは、この関数に書かない。絞り込めたときは `true`、絞り込めないときは `false` を返す。中身は 1 つに決まっている。画面の操作は `browser.evaluate` の中で行い、対象のファイル(サーバーのコード)にある検索欄の要素に `mark` を入れ、送る操作(フォームの `requestSubmit()` か、ボタンの `click()`)を行う。要素は、対象のファイルにある id、なければ name、なければ label の文字で探す。`browser.evaluate` の引数と戻り値に `undefined` を入れない(上の 5 つの関数の決まりと同じ)。手引きの `screen.getByLabel` のような操作は使わない。
-- 一式の `package.json` と `e2e.config.ts` への、上に書いた足し方(`e2e.config.ts` へのサービス `worstCase` の登録を含む)。
+| 項目 | 値 | 取る場所 |
+|---|---|---|
+| `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
+| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "markColumn": { "column": "<目印を入れる列>", "evidence": … }, "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。`markColumn` は、`filter` の絞り込みが検索の対象にする文字の列 | 手引きの節「データの作り方」と、DB の定義のコード |
+| `parent` | 親の表がないときは `"ない"`。あるときは `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }` | DB の定義のコード |
 
-スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。どちらかがないときは、テストを `test.skip` にする。
+- 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "手引き.md", "line": 61, "quote": "| 取引先の一覧 | `/clients` |" } }`
+- ふだんの 1 行は、準備の一式の `selectRows` で、子の表の主キーが最小の行と、その行が `joinColumn` で結ぶ親の行から、テスト「ふだんの 1 行を読む」が取り、`kit-rows.json` に書く。
 
-行が出るまでの待ちは、雛形の `waitRows`(コードブロックの「書き換えない」所)が行う。`search` を呼んだあと、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
+## kit-rows.json の形
 
-## 測るテストの雛形
+テスト「ふだんの 1 行を読む」が `<一時フォルダ>/kit-rows.json` に書く。
 
-実行者は、次のコードブロックの全文を、一式のテストのフォルダに `<部品の名前>.worst-case.measure.e2e.ts` の名前で書く。実行者は、「【書き換える】」の印を付けた所(`PAGE`、`SESSION`、`search`)だけを、対象のプロジェクトの値と操作に書き換え、ほかの行を変えない。テストは、`<ふだんの設定>` と `worst-case-zoom` の 2 つの設定で流れ、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、その設定の条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。流す前に、頭が `WC` の行があれば、テストは行を入れずに止まる。
+```json
+{
+  "row": { "<列>": <値> },
+  "child": { "table": "<子の表>", "row": { "<列>": <値> } },
+  "parent": null
+}
+```
+
+- `row` は、親の行の列に、子の行の列を重ねた 1 行とする。同じ名前の列は、子の表の値が残る。画面の項目の名前は、`row` の列の名前とする。`make-items.js` は `row` を読む。
+- `parent` は、親の表があるときだけ `{ "table": …, "row": … }` を持つ。
+
+## 設定のファイルの雛形
+
+スクリプトは、次のコードブロックの全文を、準備の一式の `.e2e/worst-case/e2e.config.ts` に書く。設定は、準備の一式の `e2e.config.ts` を読み込み、テストのファイルの場所と出力の置き場を `.e2e/worst-case/` の中にし、画面のサーバーを起動するフォルダを、準備の一式の設定と同じ場所を指すように直す。e2e の設定のテストの場所は、設定のあるフォルダからの相対で、`..` を書けないので、準備の一式のテストは、`auth.setup.e2e.ts` が読み込む。
 
 ```ts
-// 点検用の行をテスト用の DB に入れ、6 つの条件と 6 つのデータの状態で、画面の要素ごとの数を測る。スキル testing-ui-with-worst-case-data が足したテスト。
-import { test } from '@e2e-dev/web';
-import { createRequire } from 'node:module';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// 点検用の設定。スキル testing-ui-with-worst-case-data が書いた。準備の一式の設定を読み込み、テストの場所と出力の置き場だけをこのフォルダの中にする。
+import { relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import base from '../../e2e.config.ts';
+
+const KIT = fileURLToPath(new URL('../../', import.meta.url));
+const HERE = fileURLToPath(new URL('./', import.meta.url));
+// 準備の一式の設定の cwd は、一式のフォルダからの相対なので、このフォルダからの相対に直す。
+const cwd = (p?: string) => relative(HERE, resolve(KIT, p ?? '.')) || '.';
+const targets: any[] = (base as any).targets ?? [];
+if (targets.length !== 1) throw new Error('準備の一式の設定の targets が 1 つに決まらない(' + targets.length + ' 個)');
+
+export default {
+  ...base,
+  tests: ['*.e2e.ts'],
+  output: 'out',
+  reporters: ['list'],
+  targets: targets.map((t) => {
+    const c = t.app?.command;
+    if (!c) return t;
+    return { ...t, app: { ...t.app, command: { ...c, cwd: cwd(c.cwd), ...(c.log ? { log: 'logs/app.log' } : {}) } } };
+  }),
+};
+```
+
+## ログインの setup のファイルの雛形
+
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/auth.setup.e2e.ts` に書く。点検用の設定のテストの場所に `..` を書けないので、準備の一式のログインの setup を、この 1 行で読み込む。
+
+```ts
+import '../../tests/auth.setup.e2e.ts';
+```
+
+## 共通の部品の雛形
+
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/worst-case-lib.ts` に書く。3 つのテストが読み込む。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
+
+行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、手引きの「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
+
+```ts
+// 点検用の行をテスト用の DB に入れて消す部品と、画面を目印の行に絞り込んで待つ部品。スキル testing-ui-with-worst-case-data が書いた。
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SKILL = process.env.WORST_CASE_SKILL ?? '';
-const OUT = process.env.WORST_CASE_OUT ?? '';
-const PAGE = '<画面のパス>'; // 【書き換える】app.open に渡す画面のパス(値の例: /members)
-const SESSION = '<ログインの状態の名前>'; // 【書き換える】setup が session.save で保存した名前
-const SERVICE = 'worstCase';
+export const KIT = ⟦KIT⟧;
+// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter、ready、child、parent。
+export const SKILL = process.env.WORST_CASE_SKILL ?? '';
+export const OUT = process.env.WORST_CASE_OUT ?? '';
+export const FACTS_FILE = ⟦FACTS_FILE⟧;
+export const PHOTOS_FILE = ⟦PHOTOS_FILE⟧;
+// 測る条件は、ふだんの幅、幅 320px、最大の幅、文字だけ 200%、暗い配色の 5 つ。
+export const CONDITIONS = ['normal', 'narrow', 'wide', 'text', 'dark'];
 
-// 【書き換える】画面を開いたあとに、目印 mark の行だけに絞り込む操作(検索の欄に目印を入れて検索する、など)。どの状態でも同じに行う。待ちは書かない(waitRows が待つ)。絞り込めないときは false を返す。
-async function search(browser: any, mark: string): Promise<boolean> {
-  return false;
+type Row = Record<string, any>;
+export type Normal = { child: Row; parent: Row | null };
+export const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
+export const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+// DB のサービスを返す。4 つの操作のどれかがないときは、準備の一式に操作を用意させるために止まる。
+export function dbOf(services: any): any {
+  const svc = services?.[KIT.service];
+  for (const n of ['insertRows', 'selectRows', 'deleteRows', 'countWhere']) {
+    if (typeof svc?.[n] !== 'function') throw new Error('サービス ' + KIT.service + ' が ' + n + ' を持たない。setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する');
+  }
+  return svc;
 }
 
-// ここから下は書き換えない。
-const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
-const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+// 目印は、頭 WC と、values.json の中身から決めた 6 桁の 16 進(同じ入力から同じ目印にし、画面写真に写る目印を、流すたびに同じにする)。
+export const newMark = () => 'WC' + createHash('sha256').update(readFileSync(join(OUT, 'values.json'))).digest('hex').slice(0, 6);
 
-// search のあと、300 ミリ秒ごとに画面の文字を読む。行がある状態は、行の値の文字のどれかが出るまで、0 行の状態は、文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、そのまま返す。
-async function waitRows(browser: any, rows: Record<string, unknown>[]): Promise<void> {
+// 点検の前に、頭が WC の行が 1 行でもあれば止まる。
+export async function leftover(svc: any): Promise<void> {
+  const n: number = await svc.countWhere(KIT.child.table, { [KIT.child.markColumn]: { prefix: 'WC' } });
+  if (n > 0) throw new Error('頭が WC の行が ' + n + ' 行残っている。消してから流し直す');
+}
+
+// 行を入れる表ごとの件数。
+export async function counts(svc: any): Promise<Record<string, number>> {
+  const out: Record<string, number> = { [KIT.child.table]: await svc.countWhere(KIT.child.table) };
+  if (KIT.parent) out[KIT.parent.table] = await svc.countWhere(KIT.parent.table);
+  return out;
+}
+
+const order = (a: any, b: any) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+
+// ふだんの 1 行。子の表の主キーが最小の行と、その行が結ぶ親の行。
+export async function normalRow(svc: any): Promise<Normal> {
+  const rows: Row[] = await svc.selectRows(KIT.child.table);
+  if (rows.length === 0) throw new Error('子の表 ' + KIT.child.table + ' に行がない');
+  const pk = KIT.child.primaryKey;
+  const child = rows.reduce((a, b) => (order(b[pk], a[pk]) < 0 ? b : a));
+  if (!KIT.parent) return { child, parent: null };
+  const ps: Row[] = await svc.selectRows(KIT.parent.table, { [KIT.parent.primaryKey]: child[KIT.parent.joinColumn] });
+  if (ps.length !== 1) throw new Error('子の行が結ぶ親の行が 1 行でない(' + ps.length + ' 行)');
+  return { child, parent: ps[0] };
+}
+
+// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。
+function build(normal: Normal, values: Row[], mark: string): { child: Row; parent: Row | null }[] {
+  const ck = Object.keys(normal.child);
+  const pk = normal.parent ? Object.keys(normal.parent) : [];
+  return values.map((v, i) => {
+    for (const k of Object.keys(v)) if (!ck.includes(k) && !pk.includes(k)) throw new Error('項目 ' + k + ' が、表の列にない(ふだんの 1 行 kit-rows.json の列は、' + [...ck, ...pk].join('、') + ')');
+    const child: Row = {};
+    for (const c of ck) {
+      if (c === KIT.child.primaryKey || (KIT.parent && c === KIT.parent.joinColumn)) continue;
+      child[c] = Object.hasOwn(v, c) ? v[c] : normal.child[c];
+    }
+    child[KIT.child.markColumn] = mark;
+    for (const u of KIT.child.unique) child[u.column] = mark + '-' + String(i + 1).padStart(u.digits, '0');
+    let parent: Row | null = null;
+    if (normal.parent && KIT.parent) {
+      parent = {};
+      for (const c of pk) {
+        if (c === KIT.parent.primaryKey) continue;
+        parent[c] = Object.hasOwn(v, c) && !ck.includes(c) ? v[c] : normal.parent[c];
+      }
+    }
+    return { child, parent };
+  });
+}
+
+// 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。DB が受け付けなかった行は、行の番号と DB の理由を返す。
+export async function insertState(svc: any, normal: Normal, values: Row[], mark: string, parentIds: unknown[]): Promise<{ index: number; reason: string }[]> {
+  const built = build(normal, JSON.parse(JSON.stringify(values)), mark);
+  const rejected: { index: number; reason: string }[] = [];
+  let live = built.map((_, i) => i);
+  if (KIT.parent) {
+    const r = await svc.insertRows(KIT.parent.table, built.map((b) => b.parent));
+    const bad = new Set<number>(r.failed.map((f: any) => f.index));
+    for (const f of r.failed) rejected.push({ index: f.index, reason: f.reason });
+    live = live.filter((i) => !bad.has(i));
+    live.forEach((i, k) => {
+      const id = r.inserted[k][KIT.parent.primaryKey];
+      parentIds.push(id);
+      built[i].child[KIT.parent.joinColumn] = id;
+    });
+  }
+  const c = await svc.insertRows(KIT.child.table, live.map((i) => built[i].child));
+  for (const f of c.failed) rejected.push({ index: live[f.index], reason: f.reason });
+  return rejected.sort((a, b) => a.index - b.index);
+}
+
+// 目印を持つ行を、子から親の順に消す。
+export async function removeMarked(svc: any, mark: string, parentIds: unknown[]): Promise<void> {
+  const d = await svc.deleteRows(KIT.child.table, [{ [KIT.child.markColumn]: { prefix: mark } }]);
+  if (d.failed.length) throw new Error('行を消せない: ' + d.failed[0].reason);
+  if (KIT.parent && parentIds.length) {
+    const p = await svc.deleteRows(KIT.parent.table, parentIds.map((id) => ({ [KIT.parent.primaryKey]: id })));
+    if (p.failed.length) throw new Error('親の行を消せない: ' + p.failed[0].reason);
+  }
+  parentIds.length = 0;
+}
+
+// 画面を、目印の行だけに絞り込む。入れる欄に目印を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。
+export async function narrow(browser: any, mark: string): Promise<boolean> {
+  return browser.evaluate((a: { field: string; submit: string; button: string | null; mark: string }) => {
+    const f = document.querySelector(a.field) as any;
+    if (!f) return false;
+    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(f), 'value')?.set;
+    if (set) set.call(f, a.mark); else f.value = a.mark;
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    f.dispatchEvent(new Event('change', { bubbles: true }));
+    if (a.submit === 'click') {
+      const b = a.button ? (document.querySelector(a.button) as any) : null;
+      if (!b) return false;
+      b.click();
+      return true;
+    }
+    if (f.form && typeof f.form.requestSubmit === 'function') { f.form.requestSubmit(); return true; }
+    for (const t of ['keydown', 'keypress', 'keyup']) f.dispatchEvent(new KeyboardEvent(t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+    return true;
+  }, { field: KIT.filter.field, submit: KIT.filter.submit, button: KIT.filter.button, mark });
+}
+
+// 手引きの「表示し終わったことの見分け方」の部品を待つ。visible は出るまで、hidden は消えるまで、15 秒まで見る。行が 0 の状態では、visible の部品(行の表示のあとに出る部品)を待たない。
+async function waitReady(browser: any, rows: Row[]): Promise<void> {
+  const appear = KIT.ready.kind === 'visible';
+  if (appear && rows.length === 0) return;
+  if (!appear) await sleep(300);
+  const end = Date.now() + 15_000;
+  while (Date.now() < end) {
+    const has: boolean = await browser.evaluate((s: string) => document.querySelector(s) !== null, KIT.ready.selector);
+    if (has === appear) return;
+    await sleep(300);
+  }
+}
+
+// 300 ミリ秒ごとに画面の文字を読む。行がある状態は、行の値の文字のどれかが出るまで、0 行の状態は、文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、そのまま返す。
+async function waitRows(browser: any, rows: Row[]): Promise<void> {
   const needles = rows.slice(0, 20).flatMap((r) => Object.values(r)).filter((v): v is string => typeof v === 'string' && v.length > 0);
   const end = Date.now() + 15_000;
   let last: string | null = null, same = 0;
@@ -90,51 +272,93 @@ async function waitRows(browser: any, rows: Record<string, unknown>[]): Promise<
   }
 }
 
-test('点検用の行を入れて画面を測る', { session: SESSION, tags: ['worst-case'] }, async ({ app, browser, services }) => {
-  test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'measure.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダがない(スキルの実行の間だけ流す)');
+// 画面を開き、目印の行に絞り込み、行が出るまで待つ。絞り込めたかを返す。
+export async function show(app: any, browser: any, mark: string, rows: Row[]): Promise<boolean> {
+  await app.open(KIT.screen);
+  const narrowed = await narrow(browser, mark);
+  await waitReady(browser, rows);
+  await waitRows(browser, rows);
+  return narrowed;
+}
+```
+
+## ふだんの 1 行を読むテストの雛形
+
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/normal-row.e2e.ts` に書く。テストは、準備の一式の読み取りの処理だけで、ふだんの 1 行を読み、一時フォルダの `kit-rows.json` に書く。
+
+```ts
+// 子の表の主キーが最小の行と、その行が結ぶ親の行を読み、kit-rows.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
+import { test } from '@e2e-dev/web';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { KIT, OUT, dbOf, leftover, normalRow } from './worst-case-lib.ts';
+
+test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services }) => {
+  test.skip(!OUT, '環境変数 WORST_CASE_OUT がない(スキルの実行の間だけ流す)');
+  const svc = dbOf(services);
+  await leftover(svc);
+  const n = await normalRow(svc);
+  const doc = {
+    child: { table: KIT.child.table, row: n.child },
+    parent: n.parent && KIT.parent ? { table: KIT.parent.table, row: n.parent } : null,
+    row: { ...(n.parent ?? {}), ...n.child },
+  };
+  writeFileSync(join(OUT, 'kit-rows.json'), JSON.stringify(doc, null, 2) + '\n');
+});
+```
+
+## 測るテストの雛形
+
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/measure.e2e.ts` に書く。テストは、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、5 つの条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。流す前に、頭が `WC` の行があれば、テストは行を入れずに止まる。
+
+```ts
+// 点検用の行をテスト用の DB に入れ、5 つの条件と 6 つのデータの状態で、画面の要素ごとの数を測る。スキル testing-ui-with-worst-case-data が書いたテスト。
+import { test } from '@e2e-dev/web';
+import { createRequire } from 'node:module';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show } from './worst-case-lib.ts';
+
+test('点検用の行を入れて画面を測る', { session: KIT.session }, async ({ app, browser, services }) => {
+  test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'measure.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの measure.json と kit-rows.json がない(スキルの実行の間だけ流す)');
   test.setTimeout(3_600_000);
   const M = createRequire(import.meta.url)(join(SKILL, 'scripts', 'measure-breaks.js'));
-  const VALUES = read('values.json'), CONFIG = read('measure.json');
-  const svc = (services as any)[SERVICE];
-  await app.open(PAGE);
-  const zoom = (await browser.evaluate(() => window.devicePixelRatio)) === 2;
-  const only = zoom ? ['zoom'] : ['normal', 'narrow', 'wide', 'text', 'dark'];
-  const left: number = await svc.countLeftoverWorstCaseRows();
-  if (left > 0) throw new Error('頭が WC の行が ' + left + ' 行残っている。消してから流し直す');
-  const mark: string = await svc.worstCaseMark();
-  const before = await svc.countWorstCaseTables();
+  const VALUES = read('values.json'), CONFIG = read('measure.json'), ROWS = read('kit-rows.json'), NORMAL = { child: ROWS.child.row, parent: ROWS.parent ? ROWS.parent.row : null };
+  const svc = dbOf(services);
+  await app.open(KIT.screen);
+  await leftover(svc);
+  const mark = newMark();
+  const before = await counts(svc);
+  const parentIds: unknown[] = [];
   const rejected: unknown[] = [];
   let current = '', narrowed = true;
   await browser.addInitScript(() => {
     (window as any).__worstCaseErrors = [];
-    addEventListener('error', e => (window as any).__worstCaseErrors.push(String(e.message)));
-    addEventListener('unhandledrejection', e => (window as any).__worstCaseErrors.push(String(e.reason)));
+    addEventListener('error', (e) => (window as any).__worstCaseErrors.push(String(e.message)));
+    addEventListener('unhandledrejection', (e) => (window as any).__worstCaseErrors.push(String(e.reason)));
   });
   // E2E の道具の引数に undefined を入れない。
   const page = { evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)) };
   const visit = async (cond: string, state: string, fn: any) => {
     if (state !== current) {
-      await svc.removeWorstCaseRows(mark);
-      const r = await svc.insertWorstCaseRows(JSON.parse(JSON.stringify(VALUES.sets[state])), mark);
-      for (const x of r.rejected) rejected.push(...M.rejectedFor(VALUES, state, x.index, x.reason));
+      await removeMarked(svc, mark, parentIds);
+      for (const x of await insertState(svc, NORMAL, VALUES.sets[state], mark, parentIds)) rejected.push(...M.rejectedFor(VALUES, state, x.index, x.reason));
       current = state;
     }
     const o = M.contextOptions(CONFIG, cond);
-    if (cond !== 'zoom') await browser.setViewport(o.viewport);
+    await browser.setViewport(o.viewport);
     await browser.emulateMedia({ colorScheme: o.colorScheme, reducedMotion: 'reduce' });
-    await app.open(PAGE);
-    if (!(await search(browser, mark))) narrowed = false;
-    await waitRows(browser, VALUES.sets[state]);
+    if (!(await show(app, browser, mark, VALUES.sets[state]))) narrowed = false;
     await M.prepare(page, cond);
     return fn(page, await browser.evaluate(() => (window as any).__worstCaseErrors || []));
   };
   try {
-    const runs = await M.measureWith(CONFIG, visit, { conditions: only, rows: M.rowStrings(VALUES), rejected });
-    if (!narrowed && Object.values(before as Record<string, number>).some(n => n > 0)) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, 'テスト用の DB の表にほかの行があり、目印の行だけに絞り込めない'));
-    writeFileSync(join(OUT, 'facts-' + (zoom ? 'zoom' : 'web') + '.json'), JSON.stringify({ runs, rejected, db: true }) + '\n');
+    const runs = await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: M.rowStrings(VALUES), rejected });
+    if (!narrowed && Object.values(before).some((n) => n > 0)) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, 'テスト用の DB の表にほかの行があり、目印の行だけに絞り込めない'));
+    writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
   } finally {
-    await svc.removeWorstCaseRows(mark);
-    const diff = M.countDiff(before, await svc.countWorstCaseTables());
+    await removeMarked(svc, mark, parentIds);
+    const diff = M.countDiff(before, await counts(svc));
     if (diff.length) throw new Error('入れる前とあとで件数が違う: ' + diff.join('、'));
   }
 });
@@ -142,58 +366,29 @@ test('点検用の行を入れて画面を測る', { session: SESSION, tags: ['w
 
 ## 赤い枠を撮るテストの雛形
 
-実行者は、次のコードブロックの全文を、一式のテストのフォルダに `<部品の名前>.worst-case.photos.e2e.ts` の名前で書く。「【書き換える】」の印を付けた所は、測るテストと同じ値と操作にする。テストは、レポートの下書き `draft.json` の直すところごとに、その状態の行を入れ、測った条件のまま赤い枠を重ねて撮り、最後に入れた行を消し、件数を確かめる。画面写真は、画面の幅を変えずに高さだけをページの高さ(2400px まで)に合わせ、赤い枠を重ねてから、e2e の `app.screenshot` で画面の全体を撮り(切り出す場所が画面の右の外か下の外にあるときは、幅を変えずにスクロールしてから撮り)、スキルのツールのフォルダのブラウザで枠のまわりを切り出す。切り出す場所は、写真の画素の幅を CSS の幅(`window.innerWidth`)で割った比で合わせ、画面の倍率の値は使わない。切り出す場所は、左上も含めて写真の中に収める。ブラウザ側の道と同じく、切り出しと全体の 2 枚を写真の一覧に書く。写真の一覧の `fixes.<番号>` は、`sample`、`worst` と、描いた赤い枠の数 `frames`(下書きの `photo.frames` が空の直すところは、枠を描かず 0)を持つ。後片付けは、入れた行を消してから、切り出しのブラウザを閉じる。行を消すのが落ちても、ブラウザは閉じる。
+スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/photos.e2e.ts` に書く。テストは、レポートの下書き `draft.json` の直すところごとに、その状態の行を入れ、測った条件のまま赤い枠を重ねて撮り、最後に入れた行を消し、件数を確かめる。画面写真は、画面の幅を変えずに高さだけをページの高さ(2400px まで)に合わせ、赤い枠を重ねてから、e2e の `app.screenshot` で画面の全体を撮り(切り出す場所が画面の右の外か下の外にあるときは、幅を変えずにスクロールしてから撮り)、スキルのツールのフォルダのブラウザで枠のまわりを切り出す。切り出す場所は、写真の画素の幅を CSS の幅(`window.innerWidth`)で割った比で合わせ、画面の倍率の値は使わない。切り出す場所は、左上も含めて写真の中に収める。ブラウザ側の道と同じく、切り出しと全体の 2 枚を写真の一覧に書く。写真の一覧の `fixes.<番号>` は、`sample`、`worst` と、描いた赤い枠の数 `frames`(下書きの `photo.frames` が空の直すところは、枠を描かず 0)を持つ。後片付けは、入れた行を消してから、切り出しのブラウザを閉じる。行を消すのが落ちても、ブラウザは閉じる。
 
 ```ts
-// 点検用の行をテスト用の DB に入れ、直すところごとに、崩れた要素へ赤い枠を重ねた画面写真を撮る。スキル testing-ui-with-worst-case-data が足したテスト。
+// 点検用の行をテスト用の DB に入れ、直すところごとに、崩れた要素へ赤い枠を重ねた画面写真を撮る。スキル testing-ui-with-worst-case-data が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CONDITIONS, KIT, OUT, PHOTOS_FILE, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show } from './worst-case-lib.ts';
 
-const SKILL = process.env.WORST_CASE_SKILL ?? '';
-const OUT = process.env.WORST_CASE_OUT ?? '';
-const PAGE = '<画面のパス>'; // 【書き換える】
-const SESSION = '<ログインの状態の名前>'; // 【書き換える】
-const SERVICE = 'worstCase';
-
-// 【書き換える】測るテストと同じ、目印の行だけに絞り込む操作。待ちは書かない。
-async function search(browser: any, mark: string): Promise<boolean> {
-  return false;
-}
-
-// ここから下は書き換えない。
-const read = (name: string) => JSON.parse(readFileSync(join(OUT, name), 'utf8'));
-const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
-
-// search のあと、300 ミリ秒ごとに画面の文字を読む。行がある状態は、行の値の文字のどれかが出るまで、0 行の状態は、文字が 3 回続けて変わらなくなるまで見る。15 秒で出なければ、そのまま返す。
-async function waitRows(browser: any, rows: Record<string, unknown>[]): Promise<void> {
-  const needles = rows.slice(0, 20).flatMap((r) => Object.values(r)).filter((v): v is string => typeof v === 'string' && v.length > 0);
-  const end = Date.now() + 15_000;
-  let last: string | null = null, same = 0;
-  while (Date.now() < end) {
-    const text: string = await browser.evaluate(() => document.body.innerText);
-    if (rows.length > 0) { if (needles.some((n) => text.includes(n))) return; }
-    else { same = text === last ? same + 1 : 1; last = text; if (same >= 3) return; }
-    await sleep(300);
-  }
-}
-
-test('直すところに赤い枠を重ねて撮る', { session: SESSION, tags: ['worst-case'] }, async ({ app, browser, services }) => {
-  test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'draft.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダがない(スキルの実行の間だけ流す)');
+test('直すところに赤い枠を重ねて撮る', { session: KIT.session }, async ({ app, browser, services }) => {
+  test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'draft.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの draft.json と kit-rows.json がない(スキルの実行の間だけ流す)');
   test.setTimeout(3_600_000);
   const req = createRequire(import.meta.url);
   const M = req(join(SKILL, 'scripts', 'measure-breaks.js'));
   const P = req(join(SKILL, 'scripts', 'take-photos.js'));
-  const VALUES = read('values.json'), CONFIG = read('measure.json'), DRAFT = read('draft.json');
-  const svc = (services as any)[SERVICE];
-  await app.open(PAGE);
-  const zoom = (await browser.evaluate(() => window.devicePixelRatio)) === 2;
-  const only = zoom ? ['zoom'] : ['normal', 'narrow', 'wide', 'text', 'dark'];
-  const left: number = await svc.countLeftoverWorstCaseRows();
-  if (left > 0) throw new Error('頭が WC の行が ' + left + ' 行残っている。消してから流し直す');
-  const mark: string = await svc.worstCaseMark();
-  const before = await svc.countWorstCaseTables();
+  const VALUES = read('values.json'), CONFIG = read('measure.json'), DRAFT = read('draft.json'), ROWS = read('kit-rows.json'), NORMAL = { child: ROWS.child.row, parent: ROWS.parent ? ROWS.parent.row : null };
+  const svc = dbOf(services);
+  await app.open(KIT.screen);
+  await leftover(svc);
+  const mark = newMark();
+  const before = await counts(svc);
+  const parentIds: unknown[] = [];
   let current = '';
   let C: any = null;
   let shots: Record<string, { path: string; w: number; h: number }> = {};
@@ -222,16 +417,14 @@ test('直すところに赤い枠を重ねて撮る', { session: SESSION, tags: 
   };
   const visit = async (cond: string, state: string, fn: any) => {
     if (state !== current) {
-      await svc.removeWorstCaseRows(mark);
-      await svc.insertWorstCaseRows(JSON.parse(JSON.stringify(VALUES.sets[state])), mark);
+      await removeMarked(svc, mark, parentIds);
+      await insertState(svc, NORMAL, VALUES.sets[state], mark, parentIds);
       current = state;
     }
     const o = M.contextOptions(CONFIG, cond);
-    if (cond !== 'zoom') await browser.setViewport(o.viewport);
+    await browser.setViewport(o.viewport);
     await browser.emulateMedia({ colorScheme: o.colorScheme, reducedMotion: 'reduce' });
-    await app.open(PAGE);
-    await search(browser, mark);
-    await waitRows(browser, VALUES.sets[state]);
+    await show(app, browser, mark, VALUES.sets[state]);
     await M.prepare(page, cond);
     // 画面の高さをページの高さ(2400px まで)に合わせてから枠を重ね、画面の全体を撮り、スキルのツールのフォルダのブラウザで、枠のまわりを切り出す。
     const size: number[] = await browser.evaluate(() => [window.innerWidth, document.documentElement.scrollHeight]);
@@ -242,16 +435,16 @@ test('直すところに赤い枠を重ねて撮る', { session: SESSION, tags: 
   try {
     C = await P.cropper(CONFIG.tools);
     // 写真の一覧 out の fixes.<番号> は、sample、worst と、描いた赤い枠の数 frames(下書きの photo.frames が空のときは 0)を持つ。そのまま書く。
-    const out = await P.photosWith(CONFIG, DRAFT, visit, only);
-    writeFileSync(join(OUT, 'photos-' + (zoom ? 'zoom' : 'web') + '.json'), JSON.stringify(out, null, 2) + '\n');
+    const out = await P.photosWith(CONFIG, DRAFT, visit);
+    writeFileSync(join(OUT, PHOTOS_FILE), JSON.stringify(out, null, 2) + '\n');
   } finally {
     // 行を消してから、切り出しのブラウザを閉じる。行を消すのが落ちても、ブラウザは閉じる。
     try {
-      await svc.removeWorstCaseRows(mark);
+      await removeMarked(svc, mark, parentIds);
     } finally {
       if (C) await C.close();
     }
-    const diff = M.countDiff(before, await svc.countWorstCaseTables());
+    const diff = M.countDiff(before, await counts(svc));
     if (diff.length) throw new Error('入れる前とあとで件数が違う: ' + diff.join('、'));
   }
 });
@@ -259,13 +452,12 @@ test('直すところに赤い枠を重ねて撮る', { session: SESSION, tags: 
 
 ## 流し方
 
-実行者は、2 つのテストを、一式の手引きの流し方で、次の 4 つのコマンドで流す。コマンドは、雛形が決めた形とし、実行者は、ほかの指定を足さない。`<ふだんの設定の名前>` は、`e2e.config.ts` の `targets` から `worst-case-zoom` を除いた設定の名前とする。コマンドは、`e2e.config.ts` があるフォルダで流す。
+実行者は、3 つのテストを、準備の一式の手引きの節「テストの流し方」の形で、次のコマンドで流す。コマンドは、スクリプトが一時フォルダの `db-run.json` に書き、実行者は、ほかの指定を足さない。コマンドは、準備の一式の `package.json` があるフォルダで流す。`<スキルのフォルダ>` は SKILL.md があるフォルダ、`<一時フォルダ>` は点検の一時フォルダとする。
 
-- 測るテストを、ふだんの設定で流す: `WORST_CASE_SKILL="<SKILL.md があるフォルダ>" WORST_CASE_OUT="<一時フォルダ>" node tools/run-e2e.mjs run tests/<部品の名前>.worst-case.measure.e2e.ts --target <ふだんの設定の名前> --output results/worst-case-measure-<ふだんの設定の名前>`
-- 測るテストを、拡大の設定で流す: 同じコマンドの `--target` を `worst-case-zoom` に、`--output` を `results/worst-case-measure-worst-case-zoom` にする。
-- 赤い枠を撮るテストを、ふだんの設定で流す: `WORST_CASE_SKILL="<SKILL.md があるフォルダ>" WORST_CASE_OUT="<一時フォルダ>" node tools/run-e2e.mjs run tests/<部品の名前>.worst-case.photos.e2e.ts --target <ふだんの設定の名前> --output results/worst-case-photos-<ふだんの設定の名前>`
-- 赤い枠を撮るテストを、拡大の設定で流す: 同じコマンドの `--target` を `worst-case-zoom` に、`--output` を `results/worst-case-photos-worst-case-zoom` にする。
+- ふだんの 1 行を読むテスト: `WORST_CASE_SKILL="<スキルのフォルダ>" WORST_CASE_OUT="<一時フォルダ>" npm run e2e -- run --config .e2e/worst-case/e2e.config.ts normal-row.e2e.ts`
+- 測るテスト: 同じコマンドの最後を `measure.e2e.ts` にする。
+- 赤い枠を撮るテスト: 同じコマンドの最後を `photos.e2e.ts` にする。
 
-- 測るテストの 2 つのあとに `node "<SKILL.md があるフォルダ>/scripts/measure-breaks.js" --facts "<一時フォルダ>/measure.json"` で、2 つの設定の `facts-web.json` と `facts-zoom.json` をまとめて下書きを書く。赤い枠を撮るテストは、この下書きのあとに流す。
-- 赤い枠を撮るテストの 2 つのあとに `node "<SKILL.md があるフォルダ>/scripts/take-photos.js" --merge "<一時フォルダ>/measure.json"` で、`photos-web.json` と `photos-zoom.json` を `photos.json` にまとめる。
+- 順は、ふだんの 1 行を読むテスト、`values.json` を作る処理、測るテスト、`measure-breaks.js --facts` の下書き、赤い枠を撮るテストとする。
 - `.env.local` を読む流しとブラウザの起動は、サンドボックスが止めることが多い。止めたときは、サンドボックスの外で流し直す。
+- 測るテストは `facts.json` を、赤い枠を撮るテストは `photos.json` を、一時フォルダに書く。

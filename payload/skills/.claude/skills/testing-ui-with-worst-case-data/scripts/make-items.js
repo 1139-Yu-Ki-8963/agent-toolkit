@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+// AI が書いた項目ごとの事実(items-facts.json)を facts.js で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
+// 使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(既定は今のフォルダ)>]
+// 入力:
+//   <一時フォルダ>/items-facts.json(形は references/schemas/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠) }。
+//   target.json の route("ブラウザ側" か "DB" か "API")と dataFile(route が「ブラウザ側」のときのふだんのデータのファイル)。
+//   ふだんの 1 行の取り方: ブラウザ側は dataFile を Node の vm で読んで最初の行(.json は JSON.parse、.ts は stripTypeScriptTypes で型を除く。export と const/let は vm で読める形に直す。行の配列が 2 つ以上あるときは target.json の dataVar の名前の配列)、API は <一時フォルダ>/api-sample.json の measure.json の api.rows が指す配列の最初の行、DB は <一時フォルダ>/kit-rows.json の { "row": { <項目>: <値> } } の row。
+// 型の決め方: q0(DB の道だけ)、q1、q2 のどれかが はい なら そのほか、q3 は メール、q4 は 日付、q5 は 数、q6 は 氏名、q7 は 住所、どれも いいえ なら 文字。最初の はい で決める。
+// 画面に出す名前: heading の text。heading が "ない" のときは name。英字の項目の名前の括弧と列の番号を持つ text は外れ(make-values.js の決まりと同じ)。
+// 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal }、<一時フォルダ>/items-list.md(表示する値の一覧。チャットにそのまま出す)。
+// 入れ子の項目(items-facts.json の name に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)があるときは、中止(理由、ユーザーが次にすること、中止までの成果物の 3 行、終了コード 2)。
+// 終了コード: 0 は合格(標準出力に「書いた:」の行)、1 は外れあり(「外れ: <道>: <理由>」を 1 行ずつ)、3 は止まる(決まらないがある、2 回直しても外れた)、2 は呼び出しの誤りか、ふだんの 1 行を取れない(標準エラーか標準出力に「止まる:」か「失敗:」)。
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { checkFacts, finish, readJson } = require('./facts.js');
+const { ASCII_PAREN, COLUMN_NO } = require('./make-values.js');
+
+const USAGE = '使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json>] [--base <基準のフォルダ>]\n';
+const ORDER = [['q1', 'そのほか'], ['q2', 'そのほか'], ['q3', 'メール'], ['q4', '日付'], ['q5', '数'], ['q6', '氏名'], ['q7', '住所']];
+const ROUTES = ['ブラウザ側', 'DB', 'API'];
+
+class Stop extends Error {}
+
+// 型を、問いの答えの最初の はい で決める。
+function decideType(type, isDb) {
+  if (isDb && type.q0 && type.q0.answer === 'はい') return 'そのほか';
+  for (const [q, t] of ORDER) if (type[q] && type[q].answer === 'はい') return t;
+  return '文字';
+}
+
+const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const rowsOk = v => Array.isArray(v) && v.length > 0 && v.every(plain);
+
+// ふだんのデータのファイルを vm で読み、行の配列を返す。
+function loadRows(file, dataVar) {
+  let src;
+  try { src = fs.readFileSync(file, 'utf8'); } catch (e) { throw new Stop('ふだんのデータのファイル ' + file + ' を読めない'); }
+  if (file.endsWith('.json')) {
+    let v; try { v = JSON.parse(src); } catch (e) { throw new Stop(file + ' を JSON として読めない'); }
+    if (!rowsOk(v)) throw new Stop(file + ' が、オブジェクトの行の並びでない(1 件のオブジェクトか、行が 0 件)');
+    return v;
+  }
+  if (/\.(ts|tsx|mts|cts)$/.test(file)) {
+    try { src = require('module').stripTypeScriptTypes(src); } catch (e) { throw new Stop(file + ' の型を除けない(' + e.message.split('\n')[0] + ')'); }
+  }
+  src = src.replace(/^\s*export\s+default\s+/m, 'var __default = ')
+    .replace(/^\s*export\s*\{[^}]*\};?\s*$/gm, '')
+    .replace(/^export\s+(?=(const|let|var|function|class|async)\b)/gm, '')
+    .replace(/^(const|let)\s/gm, 'var ');
+  const sandbox = {};
+  sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
+  try { vm.runInNewContext(src, sandbox, { timeout: 2000, filename: file }); } catch (e) { throw new Stop(file + ' を vm で読めない(' + e.message.split('\n')[0] + ')'); }
+  const names = Object.keys(sandbox).filter(k => !['window', 'globalThis', 'self'].includes(k) && rowsOk(sandbox[k]));
+  if (dataVar) { if (!names.includes(dataVar)) throw new Stop(file + ' に、行の配列 ' + dataVar + ' がない'); return sandbox[dataVar]; }
+  if (names.length !== 1) throw new Stop(file + ' の行の配列が 1 つに決まらない(' + (names.length ? names.join('、') : 'なし') + ')');
+  return sandbox[names[0]];
+}
+
+function dig(obj, dotted) { return dotted ? dotted.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj) : obj; }
+
+// 道ごとに、ふだんの 1 行(行のオブジェクト全体)を取る。
+function readFirstRow(target, tmp) {
+  if (target.route === 'ブラウザ側') {
+    if (typeof target.dataFile !== 'string') throw new Stop('target.json に dataFile がない');
+    return loadRows(target.dataFile, target.dataVar)[0];
+  }
+  const readJ = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Stop(path.basename(f) + ' を読めない(' + e.message.split('\n')[0] + ')'); } };
+  if (target.route === 'API') {
+    const sample = readJ(path.join(tmp, 'api-sample.json'));
+    const m = readJ(path.join(tmp, 'measure.json'));
+    const rows = dig(sample, m.api && m.api.rows);
+    if (!rowsOk(rows)) throw new Stop('api-sample.json の ' + ((m.api && m.api.rows) || '先頭') + ' に、オブジェクトの行の並びがない');
+    return rows[0];
+  }
+  const k = readJ(path.join(tmp, 'kit-rows.json'));
+  if (!plain(k.row)) throw new Stop('kit-rows.json の row が、行のオブジェクトでない');
+  return k.row;
+}
+
+const loc = e => e.file + ':' + e.line;
+
+function problemsOf(data, ctx) {
+  const out = [];
+  const seen = new Set();
+  data.items.forEach((it, i) => {
+    const at = 'items[' + i + ']';
+    if (seen.has(it.name)) out.push({ path: at + '.name', reason: '項目の名前「' + it.name + '」が 2 回ある' });
+    seen.add(it.name);
+    if (!Object.hasOwn(ctx.row, it.name)) out.push({ path: at + '.name', reason: 'ふだんの 1 行にない項目の名前「' + it.name + '」(ふだんの 1 行のキー: ' + Object.keys(ctx.row).join('、') + ')' });
+    else if (ctx.row[it.name] !== null && typeof ctx.row[it.name] === 'object') out.push({ path: at + '.name', reason: '「' + it.name + '」の値が入れ子(オブジェクトか配列)' });
+    if (ctx.isDb && !it.type.q0) out.push({ path: at + '.type.q0', reason: '欄「q0」がない(DB の道は、問い 0 に答える)' });
+    if (it.heading !== 'ない') {
+      const h = it.heading;
+      if (!h.evidence.quote.includes(h.text)) out.push({ path: at + '.heading.text', reason: '文字「' + h.text + '」が、根拠の引用にない' });
+      if (ASCII_PAREN.test(h.text)) out.push({ path: at + '.heading.text', reason: '「' + h.text + '」に、英字の項目の名前の括弧がある(画面の文字だけを書く)' });
+      if (COLUMN_NO.test(h.text)) out.push({ path: at + '.heading.text', reason: '「' + h.text + '」に、列の番号がある(画面の文字だけを書く)' });
+    }
+    if (it.limit !== 'ない' && !it.limit.evidence.quote.includes(String(it.limit.value))) out.push({ path: at + '.limit.value', reason: '上限 ' + it.limit.value + ' が、根拠の引用にない' });
+  });
+  return out;
+}
+
+// 確かめを通った記入から、items.json の中身を作る。
+function build(data, row, isDb) {
+  const items = data.items.map(it => ({
+    name: it.name,
+    type: decideType(it.type, isDb),
+    required: it.required.answer === 'はい',
+    stops: it.stops.answer === 'はい',
+    label: it.heading === 'ない' ? it.name : it.heading.text,
+    limit: it.limit === 'ない' ? null : it.limit.value,
+    limitFrom: it.limit === 'ない' ? null : loc(it.limit.evidence),
+    source: loc(it.source),
+  }));
+  const normal = {};
+  for (const it of items) normal[it.name] = JSON.parse(JSON.stringify({ v: row[it.name] })).v;
+  return { items, normal };
+}
+
+function listText(built, data) {
+  const blocks = built.items.map((it, i) => {
+    const src = data.items[i].source;
+    return ['**' + it.label + '**',
+      '- 出どころ: ' + src.file + ' の ' + it.name,
+      '- 画面に出す名前: ' + it.label,
+      '- 型: ' + it.type,
+      '- 必須か: ' + (it.required ? '必須' : '必須でない'),
+      '- 止まる項目か: ' + (it.stops ? '止まる' : '止まらない'),
+      '- 上限: ' + (it.limit === null ? '上限なし' : it.limit + '(' + it.limitFrom + ')')].join('\n');
+  });
+  return '**表示する値の一覧**\n\n' + blocks.join('\n\n') + '\n';
+}
+
+// 入れ子の項目の名前(名前に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)を、記入の順に返す。
+function nestedNames(fj, row) {
+  if (fj.error || !fj.data || !Array.isArray(fj.data.items)) return [];
+  const out = [];
+  for (const it of fj.data.items) {
+    if (!it || typeof it.name !== 'string') continue;
+    const nest = it.name.includes('.') || (Object.hasOwn(row, it.name) && row[it.name] !== null && typeof row[it.name] === 'object');
+    if (nest && !out.includes(it.name)) out.push(it.name);
+  }
+  return out;
+}
+
+function main(argv) {
+  const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+  const tmp = opt('--tmp');
+  if (!tmp || argv.some(a => a.startsWith('--') && !['--tmp', '--target', '--base'].includes(a))) { process.stderr.write(USAGE); return 2; }
+  const base = opt('--base') || process.cwd();
+  const tj = readJson(opt('--target') || path.join(tmp, 'target.json'));
+  if (tj.error || !ROUTES.includes(tj.data.route)) { process.stderr.write('失敗: target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない\n'); return 2; }
+  const target = tj.data;
+  const fj = readJson(path.join(tmp, 'items-facts.json'));
+  let row;
+  try { row = JSON.parse(JSON.stringify(readFirstRow(target, tmp))); }
+  catch (e) { process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n'); return e instanceof Stop ? 2 : (process.stderr.write('失敗: ' + e.message + '\n'), 2); }
+  const isDb = target.route === 'DB';
+  const nested = nestedNames(fj, row);
+  if (nested.length) {
+    process.stdout.write('理由: ふだんのデータに入れ子の項目(' + nested.join('、') + ')がある\nユーザーが次にすること: 項目を 1 段の値にした行の並びのデータを持つ画面のパスを確かめてから、もう一度実行する\n中止までの成果物: なし\n');
+    return 2;
+  }
+  const result = fj.error ? { ok: false, violations: [fj.error], undecided: [] }
+    : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb }) });
+  const out = finish('items', result, tmp);
+  if (out.code === 0) {
+    const built = build(fj.data, row, isDb);
+    fs.writeFileSync(path.join(tmp, 'items.json'), JSON.stringify(built, null, 2) + '\n');
+    fs.writeFileSync(path.join(tmp, 'items-list.md'), listText(built, fj.data));
+    out.lines.push('書いた: ' + path.join(tmp, 'items.json') + '(項目 ' + built.items.length + ' 件)と ' + path.join(tmp, 'items-list.md'));
+  }
+  if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
+  return out.code;
+}
+
+if (require.main === module) process.exit(main(process.argv.slice(2)));
+module.exports = { decideType, loadRows, readFirstRow, build, listText, ORDER };

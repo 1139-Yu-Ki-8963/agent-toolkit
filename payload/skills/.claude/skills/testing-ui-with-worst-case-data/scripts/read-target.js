@@ -1,0 +1,838 @@
+#!/usr/bin/env node
+// 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。
+// 使い方:
+//   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
+//     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
+//     入口、パッケージの名前、API の候補、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
+//   node read-target.js --decide --tmp <一時フォルダ> [--root <作業フォルダ>]
+//     <一時フォルダ>/target-answers.json(実行者が target-questions.json の問いに書いた答え)を確かめ、点検の道、ふだんのデータのファイル、部品の名前などを決めて、<一時フォルダ>/target.json を書く。
+// 入力: confirmed-request.json(read-request.js が書く形。項目 target、writeTo、reportTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
+//   target-answers.json の形: { "answers": [ { "id": "q1-1", "answer": "はい"|"いいえ"|"決まらない", "evidence": { "file", "line", "quote" } } ] }
+//   「はい」の答えは evidence(ファイル、行、その行の文字そのまま 4 文字以上)を持つ。問いの id は target-questions.json の questions の id。
+// 出力: 標準出力に書いたファイルの名前か、外れた所(`外れ: <JSON の道>: <理由>`)か、中止の 3 行(理由、ユーザーが次にすること、中止までの成果物)。
+// target.json の欄: route("ブラウザ側"|"DB"|"API")、dataFile、dataVar(データの変数の名前。JSON のときと、ないときは null)、project、projectDir、repoRoot、componentName、entryFiles、e2eTestDir、kitDir、apiPath、storageStatePath、targetFiles、tracedFiles、readFiles、serverTemplateFiles、serverCode、serverScripts、packages、
+//   measure({ url、page、root、db、api、storageState、file、width、maxWidth、scope、worstCaseHtml、base のうち使うものだけ。パスは絶対パス。measure-breaks.js --config-from の入力と同じ名前。scope は依頼の「点検する範囲」。
+//     ブラウザ側で、プロジェクトがなく、開発サーバーの URL がないときは、page を書かず、worstCaseHtml(<部品の名前>.worst-case.html)と base(作業フォルダの絶対パス)と root(元のページを配るフォルダ)を書く。書く先のパスは confirmed-input.json に入るので、--config-from が page を決める })。
+// 終了コード: 0 は正常、1 は答えが確かめに外れた、2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、3 は答えに「決まらない」がある(「決まらない: <場所>」を出す)か、2 回直しても外れた。
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const cp = require('child_process');
+
+
+// ツールは scripts/tool.js(parse5 と es-module-lexer を、入れた版で読む)から受け取る。
+const { parse5: loadParse5, lexer: loadLexer } = require('./tool.js');
+
+class Abort extends Error {
+  constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
+}
+const abort = (reason, next) => { throw new Abort(reason, next); };
+
+const MAX_FILES = 100;
+const SKIP_DIRS = new Set(['node_modules', '.git']);
+const KIT_SKIP_DIRS = new Set(['node_modules', '.git', '.e2e', '.tools', '.npm-cache', 'dist', 'build', '.next']);
+const TEST_DIRS = new Set(['test', 'tests', '__tests__']);
+const CODE_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.jsx', '.tsx', '.mts', '.cts', '.vue', '.svelte']);
+const HTML_EXT = new Set(['.html', '.htm']);
+const TEMPLATE_EXT = new Set(['.html', '.htm', '.ejs', '.erb', '.php', '.jsp', '.njk', '.hbs', '.twig', '.jinja', '.jinja2', '.mustache', '.liquid', '.cshtml', '.vm', '.ftl']);
+const SERVER_EXT = new Set(['.py', '.rb', '.php', '.js', '.mjs', '.cjs', '.ts', '.go', '.java', '.cs', '.kt', '.rs', '.ex', '.exs', '.pl', '.scala', '.groovy', '.swift']);
+const IMPORT_EXTS = ['.js', '.mjs', '.ts', '.jsx', '.tsx', '.json'];
+const RESIDUE_WORDS = ['worstCasePick', 'worst-case-switch', '.worst-case.'];
+const DB_FUNCS = ['insertRows', 'selectRows', 'countWhere', 'listColumns', 'updateRows', 'deleteRows'];
+const CRUD_BEGIN = '// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──';
+const CRUD_END = '// ── 汎用の DB の操作、ここまで ──';
+const DB_LEFTOVER_WORDS = /worstCaseMark|insertWorstCaseRows|removeWorstCaseRows|countLeftoverWorstCaseRows|countWorstCaseTables|\bworstCase\b/;
+
+const posix = (p) => p.split(path.sep).join('/');
+
+function parseArgs(argv) {
+  const a = { mode: null, request: null, tmp: null, root: process.cwd() };
+  for (let i = 0; i < argv.length; i++) {
+    const v = argv[i];
+    if (v === '--collect') { a.mode = 'collect'; a.request = argv[++i]; }
+    else if (v === '--decide') a.mode = 'decide';
+    else if (v === '--tmp') a.tmp = argv[++i];
+    else if (v === '--root') a.root = path.resolve(argv[++i] || '');
+    else usageError(`知らない引数: ${v}`);
+  }
+  if (!a.mode) usageError('--collect か --decide が要る');
+  if (!a.tmp) usageError('--tmp <一時フォルダ> が要る');
+  if (a.mode === 'collect' && !a.request) usageError('--collect <confirmed-request.json> が要る');
+  return a;
+}
+function usageError(msg) {
+  process.stderr.write(`使い方: node read-target.js --collect <confirmed-request.json> --tmp <dir> | --decide --tmp <dir> [--root <dir>](${msg})\n`);
+  process.exit(2);
+}
+
+// ---- 入力の読み取り ----
+function readJson(p, what) {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { process.stderr.write(`失敗: ${what} を読めない(${p}: ${e.message})\n`); process.exit(2); }
+}
+function pick(obj, names) {
+  for (const n of names) {
+    if (obj && Object.prototype.hasOwnProperty.call(obj, n)) {
+      let v = obj[n];
+      if (v && typeof v === 'object' && 'value' in v) v = v.value;
+      if (v === null || v === undefined || v === 'ない' || v === 'なし' || v === '') return null;
+      return v;
+    }
+  }
+  return null;
+}
+function readRequest(p) {
+  const r = readJson(p, 'confirmed-request.json');
+  return {
+    targetPath: pick(r, ['target']),
+    devUrl: pick(r, ['devUrl']),
+    writePath: pick(r, ['writeTo']),
+    reportPath: pick(r, ['reportTo']),
+    scope: pick(r, ['scope']),
+    dataOnly: r.range === '点検用のデータと切り替えだけ',
+    width: Number.isInteger(r.normalWidth) ? r.normalWidth : null,
+    maxWidth: Number.isInteger(r.wideWidth) ? r.wideWidth : null,
+  };
+}
+
+// ---- ファイルの操作 ----
+function walk(dirAbs, skip, out) {
+  out = out || [];
+  let ents;
+  try { ents = fs.readdirSync(dirAbs, { withFileTypes: true }); } catch (e) { return out; }
+  ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const e of ents) {
+    const p = path.join(dirAbs, e.name);
+    if (e.isDirectory()) { if (!skip.has(e.name)) walk(p, skip, out); }
+    else if (e.isFile()) out.push(p);
+  }
+  return out;
+}
+function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
+function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
+function lineStarts(text) { const s = [0]; for (let i = 0; i < text.length; i++) if (text[i] === '\n') s.push(i + 1); return s; }
+function lineOf(starts, off) { let lo = 0; let hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= off) lo = m; else hi = m - 1; } return lo + 1; }
+
+// ---- 読み込み先の読み取り ----
+function walkHtml(node, fn) { fn(node); for (const c of node.childNodes || []) walkHtml(c, fn); if (node.content) walkHtml(node.content, fn); }
+
+// ファイルから、スクリプトの塊(コードと開始行)と、HTML の <script src> と importmap を取り出す。
+function splitFile(rel, text, parse5) {
+  const ext = path.extname(rel).toLowerCase();
+  const out = { chunks: [], srcRefs: [], importmap: [] };
+  if (HTML_EXT.has(ext)) {
+    const doc = parse5.parse(text, { sourceCodeLocationInfo: true });
+    walkHtml(doc, (n) => {
+      if (n.nodeName !== 'script') return;
+      const attr = (k) => { const a = (n.attrs || []).find((x) => x.name === k); return a ? a.value : null; };
+      const type = (attr('type') || '').toLowerCase();
+      const src = attr('src');
+      const line = n.sourceCodeLocation ? n.sourceCodeLocation.startLine : 1;
+      if (src !== null) { out.srcRefs.push({ spec: src, line }); return; }
+      const t = (n.childNodes || []).find((c) => c.nodeName === '#text');
+      if (!t) return;
+      if (type === 'importmap') {
+        try { const m = JSON.parse(t.value); for (const k of Object.keys(m.imports || {})) out.importmap.push(k); } catch (e) { /* 読めない importmap は無視する */ }
+        return;
+      }
+      if (type === '' || type === 'module' || type === 'text/javascript' || type === 'application/javascript') out.chunks.push({ code: t.value, startLine: t.sourceCodeLocation ? t.sourceCodeLocation.startLine : line });
+    });
+  } else if (CODE_EXT.has(ext)) {
+    out.chunks.push({ code: text, startLine: 1 });
+  }
+  return out;
+}
+
+function templateFree(s) { return !/\{\{|<%|<\?|\$\{|\{%/.test(s); }
+
+// コードの塊から、読み込み先と API の候補を取り出す。
+function scanChunk(chunk, lexer) {
+  const edges = [];
+  const apis = [];
+  const starts = lineStarts(chunk.code);
+  const L = (off) => chunk.startLine + lineOf(starts, off) - 1;
+  let usedLexer = false;
+  try {
+    const [imports] = lexer.parse(chunk.code);
+    usedLexer = true;
+    for (const im of imports) {
+      if (im.type === 'import-meta') continue;
+      if (im.typeOnly || im.probablyTypeOnly) continue;
+      if (typeof im.specifier !== 'string' || im.glob) continue;
+      edges.push({ kind: im.type === 'dynamic' ? 'dynamic-import' : 'import', spec: im.specifier, line: L(im.importStart) });
+    }
+  } catch (e) { /* 字句の解析が通らないコードは、下の文字列の読み取りに回す */ }
+  if (!usedLexer) {
+    const re = /(?:^|[\s;])import\s+(?!type\b[^'"]*\bfrom\b)(?:[^'";]*?\sfrom\s*)?(['"])([^'"]+)\1/gm;
+    let m;
+    while ((m = re.exec(chunk.code))) edges.push({ kind: 'import', spec: m[2], line: L(m.index) });
+  }
+  let m;
+  const reqRe = /\brequire\(\s*(['"`])([^'"`]+)\1\s*\)/g;
+  while ((m = reqRe.exec(chunk.code))) if (!m[2].includes('${')) edges.push({ kind: 'require', spec: m[2], line: L(m.index) });
+  const fetchRe = /\bfetch\(\s*(['"`])([^'"`]+)\1/g;
+  while ((m = fetchRe.exec(chunk.code))) {
+    let s = m[2];
+    if (m[1] === '`') { s = s.replace(/^\$\{[^}]*\}/, ''); if (s.includes('${')) continue; }
+    addFetch(s, L(m.index), 'fetch', edges, apis);
+  }
+  const fetchExprRe = /\bfetch\(\s*(?=[^'"`\s])/g;
+  while ((m = fetchExprRe.exec(chunk.code))) {
+    const from = m.index + m[0].length;
+    for (const c of fetchArgStrings(chunk.code, from)) addFetchConst(c.value, L(from + c.offset), apis);
+  }
+  const apiRe = /\b([A-Za-z_$][\w$]*)\s*\.\s*(get|post|put|patch|delete)\(\s*(['"`])([^'"`]+)\3/g;
+  while ((m = apiRe.exec(chunk.code))) {
+    if (!/api|client|http|axios|request/i.test(m[1])) continue;
+    let s = m[4];
+    if (m[3] === '`') { s = s.replace(/^\$\{[^}]*\}/, ''); if (s.includes('${')) continue; }
+    addApi(s, L(m.index), `${m[1]}.${m[2]}`, apis);
+  }
+  const apiFn = /\b(fetchJson|apiGet|getJson|apiFetch|apiRequest|request)\(\s*(['"`])(\/[^'"`]+|https?:\/\/[^'"`]+)\2/g;
+  while ((m = apiFn.exec(chunk.code))) addApi(m[3], L(m.index), m[1], apis);
+  return { edges, apis };
+}
+// fetch( の直後から括弧の対応で引数の式の範囲を取り、その中の文字列の定数(値と位置)を返す。
+function fetchArgStrings(code, from) {
+  const out = [];
+  let depth = 1;
+  for (let i = from; i < code.length && depth > 0;) {
+    const c = code[i];
+    if (c === '(' || c === '[' || c === '{') { depth++; i++; continue; }
+    if (c === ')' || c === ']' || c === '}') { depth--; i++; continue; }
+    if (c === "'" || c === '"' || c === '`') {
+      let j = i + 1, v = '';
+      while (j < code.length && code[j] !== c) { if (code[j] === '\\') { v += code[j + 1] || ''; j += 2; } else { v += code[j]; j++; } }
+      if (!(c === '`' && v.includes('${'))) out.push({ value: v, offset: i - from });
+      i = j + 1; continue;
+    }
+    i++;
+  }
+  return out;
+}
+// 式の中の文字列の定数は、/ で始まり、拡張子が .json でないものだけを API の候補にする。
+function addFetchConst(spec, line, apis) {
+  if (!spec.startsWith('/') || spec.startsWith('//')) return;
+  if (/\.json$/i.test(stripQuery(spec))) return;
+  addApi(spec, line, 'fetch', apis);
+}
+function stripQuery(s) { return s.split(/[?#]/)[0]; }
+function addFetch(spec, line, kind, edges, apis) {
+  if (!templateFree(spec)) return;
+  const p = stripQuery(spec);
+  if (/^https?:\/\//i.test(spec) || /^\/\//.test(spec)) {
+    if (!/\.json$/i.test(p)) addApi(spec, line, 'fetch', apis);
+    else edges.push({ kind, spec, line });
+    return;
+  }
+  if (/\.json$/i.test(p)) edges.push({ kind, spec, line });
+  else addApi(spec, line, 'fetch', apis);
+}
+function addApi(spec, line, via, apis) {
+  let p = stripQuery(spec).replace(/^https?:\/\/[^/]+/i, '').replace(/^\/\/[^/]+/, '');
+  if (!p.startsWith('/')) return;
+  if (/\.json$/i.test(p)) return;
+  apis.push({ path: p, line, via });
+}
+
+// ふだんのデータの候補(値の配列かオブジェクトの宣言)を行ごとに探す。
+function findValueCandidates(rel, text, chunks) {
+  const out = [];
+  const ext = path.extname(rel).toLowerCase();
+  if (ext === '.json') {
+    const t = text.replace(/^﻿/, '').trimStart();
+    if (t[0] === '[' || t[0] === '{') out.push({ line: 1, name: path.basename(rel) });
+    return out;
+  }
+  const res = [
+    [/^\s*(?:export\s+(?:default\s+)?)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:Object\.freeze\(\s*)?[[{]/, (m) => m[1]],
+    [/^\s*export\s+default\s*(?:Object\.freeze\(\s*)?[[{]/, () => 'default'],
+    [/^\s*module\.exports\s*=\s*[[{]/, () => 'module.exports'],
+    [/^\s*(?:window|globalThis|self)\.([A-Za-z_$][\w$]*)\s*=\s*[[{]/, (m) => m[1]],
+  ];
+  for (const ch of chunks) {
+    const lines = ch.code.split('\n');
+    lines.forEach((ln, i) => {
+      for (const [re, nm] of res) {
+        const m = re.exec(ln);
+        if (m) { out.push({ line: ch.startLine + i, name: nm(m) }); break; }
+      }
+    });
+  }
+  return out;
+}
+
+// ---- 読み込み先の探し方 ----
+function resolveSpec(spec, fromAbs, projectAbs, root) {
+  const p = stripQuery(spec);
+  const base = p.startsWith('/') ? path.join(projectAbs, p) : path.resolve(path.dirname(fromAbs), p);
+  const searched = [];
+  const found = [];
+  const tryPath = (c) => { searched.push(posix(path.relative(root, c))); if (isFile(c)) { found.push(c); return true; } return false; };
+  tryPath(base);
+  if (found.length === 0 && path.extname(p) === '') {
+    for (const e of IMPORT_EXTS) if (tryPath(base + e)) break;
+    if (found.length === 0) for (const e of IMPORT_EXTS) if (tryPath(path.join(base, 'index' + e))) break;
+  }
+  return { found, searched };
+}
+function suffixSearch(spec, projectAbs, root, allFiles) {
+  const p = stripQuery(spec).replace(/^(?:\.{0,2}\/)+/, '');
+  if (!p) return { found: [], searched: [] };
+  const found = allFiles.filter((f) => f === path.join(projectAbs, p) || posix(f).endsWith('/' + p));
+  return { found, searched: [`<プロジェクトのフォルダの下の全階層>/${p}`] };
+}
+
+// ---- プロジェクトのフォルダ ----
+function findProject(startDirAbs, root) {
+  let d = startDirAbs;
+  let repoRoot = null;
+  let projectDir = null;
+  for (;;) {
+    const hasGit = fs.existsSync(path.join(d, '.git'));
+    if (hasGit && !repoRoot) repoRoot = d;
+    if (!projectDir && isFile(path.join(d, 'package.json'))) projectDir = d;
+    if (projectDir || hasGit) break;
+    const up = path.dirname(d);
+    if (up === d) break;
+    d = up;
+  }
+  if (!repoRoot) {
+    let e = startDirAbs;
+    for (;;) { if (fs.existsSync(path.join(e, '.git'))) { repoRoot = e; break; } const up = path.dirname(e); if (up === e) break; e = up; }
+  }
+  return { projectDir: projectDir || startDirAbs, repoRoot };
+}
+
+// ---- 準備の一式 ----
+function inspectKit(configAbs, root) {
+  const dir = path.dirname(configAbs);
+  const rel = (p) => posix(path.relative(root, p));
+  const missing = [];
+  const readSafe = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return null; } };
+  const cfg = readSafe(configAbs);
+  if (!cfg || !/\bdefineConfig\s*\(/.test(cfg)) missing.push('設定のファイル(e2e.config.ts の defineConfig)');
+  if (!isFile(path.join(dir, 'tools', 'run-e2e.mjs'))) missing.push('e2e を呼ぶスクリプト(tools/run-e2e.mjs)');
+  const hand = readSafe(path.join(dir, '手引き.md'));
+  if (!hand || !/^##\s+テスト用の DB の操作\s*$/m.test(hand)) missing.push('手引き(手引き.md の節「テスト用の DB の操作」)');
+  const auth = readSafe(path.join(dir, 'tests', 'auth.setup.e2e.ts'));
+  if (!auth || !/session\.save\(/.test(auth)) missing.push('ログインの状態を保存する setup(tests/auth.setup.e2e.ts の session.save)');
+  const data = readSafe(path.join(dir, 'prep', 'data.ts'));
+  let crudOk = false;
+  if (data) {
+    const a = data.indexOf(CRUD_BEGIN);
+    const b = data.indexOf(CRUD_END);
+    if (a >= 0 && b > a) {
+      const mid = data.slice(a, b);
+      crudOk = DB_FUNCS.every((f) => new RegExp(`export\\s+function\\s+${f}\\s*\\(`).test(mid));
+    }
+  }
+  if (!crudOk) missing.push('汎用の DB の操作の 6 つの関数(prep/data.ts の印の間の insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)');
+  let testsDir = 'tests';
+  if (cfg) {
+    const m = /\btests\s*:\s*(['"`])([^'"`]+)\1/.exec(cfg);
+    if (m) {
+      const segs = m[2].split('/');
+      const keep = [];
+      for (const s of segs) { if (/[*?{[]/.test(s) || /\.[A-Za-z0-9]+$/.test(s) && s === segs[segs.length - 1]) break; keep.push(s); }
+      testsDir = keep.join('/') || '.';
+    }
+  }
+  return {
+    dir: rel(dir) || '.',
+    config: rel(configAbs),
+    handbook: rel(path.join(dir, '手引き.md')),
+    authSetup: rel(path.join(dir, 'tests', 'auth.setup.e2e.ts')),
+    prepData: rel(path.join(dir, 'prep', 'data.ts')),
+    testsDir: rel(path.resolve(dir, testsDir)) || '.',
+    missing,
+  };
+}
+function findKits(root, request) {
+  const roots = [root];
+  for (const wp of [request.writePath, request.reportPath]) {
+    if (!wp) continue;
+    const a = path.resolve(root, wp);
+    const d = isDir(a) ? a : isFile(a) ? path.dirname(a) : null;
+    if (d) roots.push(d);
+  }
+  const seen = new Set();
+  const configs = [];
+  for (const r of roots) {
+    for (const f of walk(r, KIT_SKIP_DIRS)) {
+      if (path.basename(f) !== 'e2e.config.ts') continue;
+      let real = f;
+      try { real = fs.realpathSync(f); } catch (e) { /* そのまま */ }
+      if (seen.has(real)) continue;
+      seen.add(real);
+      configs.push(f);
+    }
+  }
+  configs.sort();
+  return configs;
+}
+
+// ---- ログインの状態のファイル(API の道) ----
+function findStorageState(projectAbs, targetDirAbs, root) {
+  const cfgs = walk(projectAbs, SKIP_DIRS).filter((f) => /^playwright\.config\.(ts|js|mjs|cjs)$/.test(path.basename(f)));
+  if (cfgs.length === 0) return { path: null, config: null };
+  let chosen = null;
+  let d = targetDirAbs;
+  for (;;) {
+    const hit = cfgs.filter((f) => path.dirname(f) === d);
+    if (hit.length > 0) { chosen = hit[0]; break; }
+    if (d === projectAbs) break;
+    const up = path.dirname(d);
+    if (up === d) break;
+    d = up;
+  }
+  chosen = chosen || cfgs[0];
+  const text = fs.readFileSync(chosen, 'utf8');
+  let projFrom = -1;
+  let projTo = -1;
+  const pm = /\bprojects\s*:\s*\[/.exec(text);
+  if (pm) {
+    projFrom = pm.index;
+    let depth = 0;
+    for (let i = pm.index + pm[0].length - 1; i < text.length; i++) {
+      if (text[i] === '[') depth++;
+      else if (text[i] === ']' && --depth === 0) { projTo = i; break; }
+    }
+    if (projTo < 0) projTo = text.length;
+  }
+  const all = [];
+  const re = /\bstorageState\s*:\s*(?:(['"`])([^'"`]+)\1|([A-Za-z_$][\w$.]*))/g;
+  let m;
+  while ((m = re.exec(text))) all.push({ idx: m.index, lit: m[2], id: m[3] });
+  if (all.length === 0) return { path: null, config: posix(path.relative(root, chosen)) };
+  const useOnes = all.filter((x) => projFrom < 0 || x.idx < projFrom || x.idx > projTo);
+  const sel = (useOnes.length ? useOnes : all)[0];
+  let abs = null;
+  if (sel.lit) abs = path.resolve(path.dirname(chosen), sel.lit);
+  else abs = evalConst(sel.id, chosen, new Set());
+  return { path: abs ? posix(path.relative(root, abs)) : null, config: posix(path.relative(root, chosen)) };
+}
+function evalExpr(expr, dirAbs) {
+  const e = expr.trim();
+  let m = /^(['"`])([^'"`]*)\1$/.exec(e);
+  if (m) return path.resolve(dirAbs, m[2]);
+  m = /^path\.(?:join|resolve)\(([^)]*)\)$/.exec(e);
+  if (m) {
+    const parts = [];
+    for (const a of m[1].split(',')) {
+      const t = a.trim();
+      if (t === '__dirname' || t === "import.meta.dirname") parts.push(dirAbs);
+      else { const s = /^(['"`])([^'"`]*)\1$/.exec(t); if (!s) return null; parts.push(s[2]); }
+    }
+    return path.resolve(dirAbs, path.join(...parts));
+  }
+  return null;
+}
+function evalConst(id, fileAbs, seen) {
+  const key = fileAbs + '#' + id;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  const text = fs.readFileSync(fileAbs, 'utf8');
+  const name = id.split('.').pop();
+  const dm = new RegExp(`(?:const|let|var)\\s+${name.replace(/\$/g, '\\$')}\\s*(?::[^=]+)?=\\s*([^;\\n]+)`).exec(text);
+  if (dm) { const v = evalExpr(dm[1], path.dirname(fileAbs)); if (v) return v; }
+  const imp = new RegExp(`import\\s*\\{[^}]*\\b${name.replace(/\$/g, '\\$')}\\b[^}]*\\}\\s*from\\s*(['"])([^'"]+)\\1`).exec(text);
+  if (imp && imp[2].startsWith('.')) {
+    const r = resolveSpec(imp[2], fileAbs, path.dirname(fileAbs), path.dirname(fileAbs));
+    if (r.found[0]) return evalConst(name, r.found[0], seen);
+  }
+  return null;
+}
+
+// ---- 集める ----
+async function collect(args) {
+  const root = args.root;
+  const request = readRequest(args.request);
+  if (!request.targetPath) abort('<対象のパス> を読めない。', '確かめる部品か画面のパスを書く(パスを確かめてから、もう一度実行する)。');
+  const lexerMod = await loadLexer();
+  const parse5 = await loadParse5();
+  const rel = (p) => posix(path.relative(root, p));
+
+  const targetAbs = path.resolve(root, request.targetPath);
+  let targetFilesAbs = [];
+  if (isFile(targetAbs)) targetFilesAbs = [targetAbs];
+  else if (isDir(targetAbs)) {
+    const all = [];
+    const walkT = (d) => {
+      let ents;
+      try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+      ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      for (const e of ents) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) { if (!TEST_DIRS.has(e.name) && !SKIP_DIRS.has(e.name)) walkT(p); }
+        else if (e.isFile() && !/\.(test|spec)\./.test(e.name)) all.push(p);
+      }
+    };
+    walkT(targetAbs);
+    targetFilesAbs = all;
+  }
+  if (targetFilesAbs.length > MAX_FILES) abort(`集めたファイルが ${targetFilesAbs.length} 件あり、上限の ${MAX_FILES} 件を超える。`, '確かめる部品か画面のファイルを 1 つに絞ったパスを書いて、もう一度実行する。');
+  if (targetFilesAbs.length === 0) abort(`${request.targetPath} を読めない。`, '確かめる部品か画面のパスを書く(パスを確かめてから、もう一度実行する)。');
+  const texts = new Map();
+  const unreadable = [];
+  for (const f of targetFilesAbs) {
+    try { texts.set(f, fs.readFileSync(f, 'utf8')); } catch (e) { unreadable.push(rel(f)); }
+  }
+  if (unreadable.length > 0) abort(`${unreadable.join('、')} を読めない。`, 'そのファイルの権限を確かめてから、もう一度実行する。');
+
+  const targetDirAbs = isDir(targetAbs) ? targetAbs : path.dirname(targetAbs);
+  const { projectDir: projectAbs, repoRoot } = findProject(targetDirAbs, root);
+  const projectFiles = walk(projectAbs, SKIP_DIRS);
+
+  // たどる。
+  const files = new Map(); // abs -> { role }
+  targetFilesAbs.forEach((f) => files.set(f, { role: 'target' }));
+  const edges = [];
+  const apis = [];
+  const importmapNames = new Set();
+  const packages = new Set();
+  const queue = targetFilesAbs.slice();
+  const processed = new Set();
+  const fileChunks = new Map();
+  while (queue.length > 0) {
+    const f = queue.shift();
+    if (processed.has(f)) continue;
+    processed.add(f);
+    const ext = path.extname(f).toLowerCase();
+    const isTarget = files.get(f).role === 'target';
+    if (!texts.has(f)) {
+      if (!(CODE_EXT.has(ext) || HTML_EXT.has(ext) || ext === '.json')) continue;
+      try { texts.set(f, fs.readFileSync(f, 'utf8')); } catch (e) { files.get(f).unreadable = true; continue; }
+    }
+    const text = texts.get(f);
+    if (!(CODE_EXT.has(ext) || HTML_EXT.has(ext))) { fileChunks.set(f, []); continue; }
+    const split = splitFile(rel(f), text, parse5);
+    fileChunks.set(f, split.chunks);
+    split.importmap.forEach((n) => importmapNames.add(n));
+    const found = [];
+    for (const s of split.srcRefs) found.push({ kind: 'script-src', spec: s.spec, line: s.line });
+    for (const ch of split.chunks) {
+      const r = scanChunk(ch, lexerMod);
+      found.push(...r.edges);
+      for (const a of r.apis) apis.push({ file: rel(f), line: a.line, path: a.path, via: a.via });
+    }
+    for (const e of found) {
+      const rec = { from: rel(f), line: e.line, kind: e.kind, spec: e.spec, status: null, to: [], searched: [], suffixMatches: 0 };
+      const spec = e.spec;
+      if (/^(https?:)?\/\//i.test(spec) || /^data:/i.test(spec)) rec.status = 'url';
+      else if ((e.kind === 'import' || e.kind === 'dynamic-import' || e.kind === 'require') && !/^(\.\.?\/|\/)/.test(spec) && !/^\.\.?$/.test(spec)) {
+        rec.status = 'package';
+        if (e.kind !== 'require') packages.add(spec);
+      } else if (!templateFree(spec)) rec.status = 'template';
+      else {
+        let r = resolveSpec(spec, f, projectAbs, root);
+        rec.searched = r.searched;
+        if (r.found.length === 0 && isTarget) {
+          const s = suffixSearch(spec, projectAbs, root, projectFiles);
+          rec.searched = rec.searched.concat(s.searched);
+          if (s.found.length > 0) { r = { found: s.found, searched: rec.searched }; rec.suffixMatches = s.found.length; }
+        }
+        if (r.found.length === 0) rec.status = 'unresolved';
+        else {
+          rec.status = 'resolved';
+          for (const t of r.found) {
+            const inProject = !isTarget ? (!t.split(path.sep).includes('node_modules') && (t === projectAbs || t.startsWith(projectAbs + path.sep))) : true;
+            if (isTarget && t.split(path.sep).includes('node_modules')) continue;
+            if (!inProject) continue;
+            rec.to.push(rel(t));
+            if (!files.has(t)) { files.set(t, { role: 'traced' }); queue.push(t); }
+          }
+          if (rec.to.length === 0) rec.status = 'outside';
+        }
+      }
+      edges.push(rec);
+    }
+  }
+  // import の読み込み先のパッケージの名前から、importmap で URL に当てた名前を除く。
+  const pkgList = [...packages].filter((n) => ![...importmapNames].some((k) => k === n || (k.endsWith('/') && n.startsWith(k)))).sort();
+
+  // 前の実行の残り(語を持つファイル)。
+  const residue = [];
+  for (const [f] of files) {
+    const t = texts.get(f);
+    const hit = RESIDUE_WORDS.some((w) => (t && t.includes(w)) || path.basename(f).includes('.worst-case.'));
+    if (hit) residue.push(rel(f));
+  }
+
+  // 問いを作る。
+  const readOrder = [...files.keys()].filter((f) => texts.has(f)).sort((a, b) => (rel(a) < rel(b) ? -1 : 1));
+  const candidates = [];
+  let q1n = 0;
+  for (const f of readOrder) {
+    for (const c of findValueCandidates(rel(f), texts.get(f), fileChunks.get(f) || [])) {
+      candidates.push({ id: `q1-${++q1n}`, file: rel(f), line: c.line, name: c.name });
+    }
+  }
+  const questions = [];
+  for (const c of candidates) {
+    questions.push({ id: c.id, kind: 'q1', file: c.file, line: c.line, name: c.name, text: `このファイルのこの値(${c.file}:${c.line} の ${c.name})を、画面のコードが描く値として読むか`, evidenceOnYes: true });
+  }
+  let q2n = 0;
+  const q2files = targetFilesAbs.filter((f) => TEMPLATE_EXT.has(path.extname(f).toLowerCase())).map(rel).sort();
+  for (const f of q2files) questions.push({ id: `q2-${++q2n}`, kind: 'q2', file: f, text: `このファイル(${f})は、サーバーが値を埋める書き方を持つか`, evidenceOnYes: true });
+  questions.push({ id: 'q3', kind: 'q3', text: '同じ形の行かカードを、データの行の数だけくり返して描くか', evidenceOnYes: true });
+
+  // 準備の一式。
+  const kitConfigs = findKits(root, request).map((c) => posix(path.relative(root, c)));
+  const kit = { configs: kitConfigs, items: null };
+  if (kitConfigs.length === 1) kit.items = inspectKit(path.resolve(root, kitConfigs[0]), root);
+
+  const storage = findStorageState(projectAbs, targetDirAbs, root);
+
+  const componentName = isDir(targetAbs) ? path.basename(targetAbs) : path.basename(targetAbs, path.extname(targetAbs));
+  const scan = {
+    version: 1,
+    root: '.',
+    request,
+    targetFiles: targetFilesAbs.map(rel).sort(),
+    tracedFiles: [...files.entries()].filter(([k, v]) => v.role === 'traced' && texts.has(k)).map(([k]) => rel(k)).sort(),
+    unreadableTraced: [...files.entries()].filter(([, v]) => v.unreadable).map(([k]) => rel(k)).sort(),
+    projectDir: rel(projectAbs) || '.',
+    repoRoot: repoRoot ? (rel(repoRoot) || '.') : null,
+    componentName,
+    edges,
+    packages: pkgList,
+    apiCandidates: apis.sort((a, b) => (a.file + ':' + String(a.line).padStart(8, '0') < b.file + ':' + String(b.line).padStart(8, '0') ? -1 : 1)),
+    valueCandidates: candidates,
+    templateQuestionFiles: q2files,
+    residue: residue.sort(),
+    kit,
+    storageState: storage,
+  };
+  fs.mkdirSync(args.tmp, { recursive: true });
+  fs.writeFileSync(path.join(args.tmp, 'target-scan.json'), JSON.stringify(scan, null, 2) + '\n');
+  fs.writeFileSync(path.join(args.tmp, 'target-questions.json'), JSON.stringify({ examples: 'references/問いの例.md', questions }, null, 2) + '\n');
+  process.stdout.write(`書いた: target-scan.json(対象のファイル ${scan.targetFiles.length} 件、読み込み先 ${scan.tracedFiles.length} 件)、target-questions.json(問い ${questions.length} 件)\n`);
+}
+
+// ---- 答えの確かめ ----
+function checkAnswers(args, questions, data) {
+  const errs = [];
+  const root = args.root;
+  const list = Array.isArray(data && data.answers) ? data.answers : null;
+  if (!list) { errs.push('外れ: answers: 配列でない'); return { errs, undecided: [] }; }
+  const byId = new Map();
+  list.forEach((a, i) => {
+    if (!a || typeof a.id !== 'string') { errs.push(`外れ: answers[${i}].id: 文字でない`); return; }
+    if (byId.has(a.id)) errs.push(`外れ: answers[${i}].id: ${a.id} が 2 回ある`);
+    byId.set(a.id, { a, i });
+  });
+  const qids = new Set(questions.map((q) => q.id));
+  for (const [id, { i }] of byId) if (!qids.has(id)) errs.push(`外れ: answers[${i}].id: 問い ${id} はない`);
+  const undecided = [];
+  for (const q of questions) {
+    const rec = byId.get(q.id);
+    if (!rec) { errs.push(`外れ: answers: 問い ${q.id} の答えがない`); continue; }
+    const { a, i } = rec;
+    if (!['はい', 'いいえ', '決まらない'].includes(a.answer)) { errs.push(`外れ: answers[${i}].answer: はい、いいえ、決まらない のどれでもない`); continue; }
+    if (a.answer === '決まらない') { undecided.push(q.id + (q.file ? `(${q.file}${q.line ? ':' + q.line : ''})` : '')); continue; }
+    if (a.answer === 'はい' || (a.evidence !== undefined && a.evidence !== null)) {
+      const ev = a.evidence;
+      if (!ev || typeof ev !== 'object') { errs.push(`外れ: answers[${i}].evidence: 根拠がない`); continue; }
+      if (typeof ev.file !== 'string' || !Number.isInteger(ev.line) || ev.line < 1 || typeof ev.quote !== 'string') { errs.push(`外れ: answers[${i}].evidence: file、line(1 以上の整数)、quote の形でない`); continue; }
+      if ([...ev.quote].length < 4) { errs.push(`外れ: answers[${i}].evidence.quote: 4 文字未満`); continue; }
+      let lines;
+      try { lines = fs.readFileSync(path.resolve(root, ev.file), 'utf8').split('\n'); } catch (e) { errs.push(`外れ: answers[${i}].evidence.file: ${ev.file} を読めない`); continue; }
+      if (ev.line > lines.length) { errs.push(`外れ: answers[${i}].evidence.line: ${ev.file} は ${lines.length} 行しかない`); continue; }
+      if (!lines[ev.line - 1].replace(/\r$/, '').includes(ev.quote)) errs.push(`外れ: answers[${i}].evidence.quote: ${ev.file}:${ev.line} の行にその文字がない`);
+    }
+  }
+  return { errs, undecided };
+}
+// facts.js(別の担当)があれば、形と根拠の確かめを facts.js に任せる。ないときは、この中の確かめだけで進む。
+function verifyWithFacts(args, answersPath) {
+  const facts = path.join(__dirname, 'facts.js');
+  if (!isFile(facts)) return { used: false };
+  const r = cp.spawnSync(process.execPath, [facts, 'target-answers', answersPath, '--tmp', args.tmp], { encoding: 'utf8', cwd: args.root });
+  return { used: true, status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+// ---- 測る設定の引数(measure-breaks.js --config-from が読む値。絶対パスは / 区切り) ----
+function measureFields(out, scan, req, root) {
+  const abs = (p) => posix(path.resolve(root, p));
+  const m = {};
+  const targetIsFile = scan.targetFiles.length === 1 && !isDir(path.resolve(root, req.targetPath));
+  if (out.route === 'DB') m.db = abs(scan.targetFiles[0]);
+  else if (out.route === 'API') {
+    m.url = req.devUrl; m.api = out.apiPath;
+    if (out.storageStatePath && out.storageStatePath !== 'なし') m.storageState = abs(out.storageStatePath);
+    if (targetIsFile) m.file = abs(scan.targetFiles[0]);
+  } else if (req.devUrl) {
+    m.url = req.devUrl;
+    if (targetIsFile) m.file = abs(scan.targetFiles[0]);
+  } else {
+    const isHtml = (f) => /\.html?$/i.test(f);
+    const page = (targetIsFile && isHtml(scan.targetFiles[0]) ? [scan.targetFiles[0]] : [...out.entryFiles.filter(isHtml), ...scan.targetFiles.filter(isHtml)])[0];
+    if (!page && !req.dataOnly) abort('測るページを決められない。', '開発サーバーを起動して、その URL を依頼の文に添えて、もう一度実行する。');
+    if (page) {
+      const proj = path.resolve(root, scan.projectDir);
+      const pa = path.resolve(root, page);
+      const rootDir = pa.startsWith(proj + path.sep) ? proj : path.dirname(pa);
+      m.root = posix(rootDir);
+      // 測るのは、切り替えを組み込んだ <書く先のパス>/<部品の名前>.worst-case.html。書く先のパスは confirmed-input.json にあるので、page は --config-from が決める。
+      if (out.project === 'プロジェクトがない') { m.worstCaseHtml = out.componentName + '.worst-case.html'; m.base = posix(root); }
+      else m.page = posix(pa);
+    }
+  }
+  if (req.scope) m.scope = req.scope;
+  if (req.width) m.width = req.width;
+  if (req.maxWidth) m.maxWidth = req.maxWidth;
+  return m;
+}
+
+// ---- 決める ----
+function decide(args) {
+  const scan = readJson(path.join(args.tmp, 'target-scan.json'), 'target-scan.json');
+  const qdoc = readJson(path.join(args.tmp, 'target-questions.json'), 'target-questions.json');
+  const answersPath = path.join(args.tmp, 'target-answers.json');
+  if (!isFile(answersPath)) { process.stdout.write('外れ: target-answers.json: ファイルがない\n'); process.exit(1); }
+  const data = readJson(answersPath, 'target-answers.json');
+  const f = verifyWithFacts(args, answersPath);
+  if (f.used && f.status !== 0) { process.stdout.write(f.stdout); process.stderr.write(f.stderr); process.exit(f.status === null ? 2 : f.status); }
+  const { errs, undecided } = checkAnswers(args, qdoc.questions, data);
+  if (errs.length > 0) { process.stdout.write(errs.join('\n') + '\n'); process.exit(1); }
+  if (undecided.length > 0) { process.stdout.write(`決まらない: ${undecided.join('、')}\n`); process.exit(3); }
+  const ans = new Map(data.answers.map((a) => [a.id, a.answer]));
+  const yes = (id) => ans.get(id) === 'はい';
+  const root = args.root;
+  const req = scan.request;
+  const rel = (p) => posix(path.relative(root, p));
+
+  const targetSet = new Set(scan.targetFiles);
+  const q2yes = new Set(qdoc.questions.filter((q) => q.kind === 'q2' && yes(q.id)).map((q) => q.file));
+  const yesCands = qdoc.questions.filter((q) => q.kind === 'q1' && yes(q.id) && !q2yes.has(q.file));
+  const dataFilesAll = [...new Set(yesCands.map((q) => q.file))].sort();
+  const dataFiles = dataFilesAll.filter((fl) => !targetSet.has(fl));
+  const targetHasData = dataFilesAll.some((fl) => targetSet.has(fl));
+
+  // 前の実行の残り。
+  const residueHit = scan.residue.filter((fl) => targetSet.has(fl) || dataFilesAll.includes(fl));
+  if (residueHit.length > 0) abort(`${residueHit.join('、')} に、前の実行の切り替えか、点検用のデータの読み込みが残っている。`, '前の実行が書き換えた箇所を元に戻し、前の実行が写した `worst-case-switch.js` と前の実行が書いた点検用のデータのファイルを消してから、もう一度実行する。');
+  if (dataFiles.length >= 2) abort(`ふだんのデータのファイルが 2 つ以上ある(${dataFiles.join('、')})。`, '点検する画面が読むふだんのデータのファイルを 1 つにしてから、もう一度実行する。');
+
+  const entriesOf = (df) => [...new Set(scan.edges.filter((e) => e.status === 'resolved' && e.to.includes(df)).map((e) => e.from))].sort();
+  const suffixMulti = scan.edges.filter((e) => e.suffixMatches >= 2);
+  const entries = dataFiles.length === 1 ? entriesOf(dataFiles[0]) : [];
+  if (entries.length >= 2) abort(`${entries.join('、')} が 2 つ以上あり、切り替えを置く場所を 1 つに決められない。`, '入口か公開用のフォルダの読み込み先を 1 つにしてから、もう一度実行する。');
+  if (suffixMulti.length > 0) abort(`${[...new Set(suffixMulti.flatMap((e) => e.to))].sort().join('、')} が 2 つ以上あり、切り替えを置く場所を 1 つに決められない。`, '入口か公開用のフォルダの読み込み先を 1 つにしてから、もう一度実行する。');
+
+  const out = {
+    version: 1,
+    route: null, dataFile: null, dataVar: null, project: null, projectDir: scan.projectDir, repoRoot: scan.repoRoot, componentName: scan.componentName,
+    entryFiles: [], e2eTestDir: null, kitDir: null, apiPath: null, storageStatePath: null,
+    targetFiles: scan.targetFiles, tracedFiles: scan.tracedFiles, serverTemplateFiles: [...q2yes].sort(), serverCode: [], packages: scan.packages,
+  };
+  const finish = () => {
+    out.measure = measureFields(out, scan, req, root);
+    out.readFiles = [...new Set([...scan.targetFiles, ...scan.tracedFiles.filter((t) => !scan.unreadableTraced.includes(t)), ...(out.dataFile ? [out.dataFile] : [])])].sort();
+    fs.writeFileSync(path.join(args.tmp, 'target.json'), JSON.stringify(out, null, 2) + '\n');
+    process.stdout.write(`書いた: target.json(点検の道: ${out.route}、ふだんのデータのファイル: ${out.dataFile || 'なし'}、プロジェクト: ${out.project})\n`);
+  };
+
+  if (dataFilesAll.length > 0) {
+    const first = yesCands.filter((q) => q.file === (dataFiles[0] || dataFilesAll[0])).sort((a, b) => a.line - b.line)[0];
+    out.dataVar = first && !/\.json$/i.test(first.file) ? first.name : null;
+  }
+  if (dataFiles.length === 1) {
+    if (entries.length === 0) abort(`${req.targetPath} に、切り替えを置く場所を決められない。`, 'ふだんのデータを読み込む箇所か、ふだんのデータを持つ部品のパスを確かめてから、もう一度実行する。');
+    out.dataFile = dataFiles[0]; out.project = 'プロジェクトがある'; out.entryFiles = entries;
+  } else if (targetHasData) {
+    out.project = 'プロジェクトがない';
+  }
+  const browserSide = out.project !== null;
+  if (browserSide) {
+    if (!req.dataOnly && !req.devUrl && scan.packages.length > 0) abort(`${req.targetPath} は、パッケージの名前で ${scan.packages.join('、')} を import するので、開発サーバーがないと画面を開いて測れない。`, '開発サーバーを起動して、その URL を依頼の文に添えて、もう一度実行する。');
+    out.route = 'ブラウザ側';
+    return finish();
+  }
+
+  // 値がブラウザ側にない画面。
+  const unresolved = scan.edges.filter((e) => e.status === 'unresolved');
+  const kitInfo = scan.kit;
+  const kitComplete = kitInfo.configs.length === 1 && kitInfo.items && kitInfo.items.missing.length === 0;
+  const apiPaths = [...new Set(scan.apiCandidates.map((a) => a.path))].sort();
+  const apiCond = !!req.devUrl && apiPaths.length > 0;
+  if (unresolved.length > 0 && q2yes.size === 0 && !kitComplete && !apiCond) {
+    const names = [...new Set(unresolved.map((e) => e.spec))];
+    const searched = [...new Set(unresolved.flatMap((e) => e.searched))];
+    abort(`${names.join('、')} を見つけられない(探したパス: ${searched.join('、')})。`, `${searched.join('、')} に、そのファイルを置くか写してから、もう一度実行する。`);
+  }
+  if (kitComplete) {
+    out.route = 'DB';
+  } else if (apiCond) {
+    out.route = 'API';
+  } else {
+    if (kitInfo.configs.length !== 1) abort(`設定のファイル e2e.config.ts が ${kitInfo.configs.length} 個あり、一式のフォルダを 1 つに決められない。`, '一式のフォルダを依頼の文に書いてから、もう一度実行する。');
+    abort(`${req.targetPath} の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、${kitInfo.items.missing.join('、')} がなく、開発サーバーの API から行を取る画面でもない。`, `${kitInfo.items.missing.join('、')} をプロジェクトに用意するか、開発サーバーの URL を依頼の文に添えるか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。`);
+  }
+
+  if (out.route === 'API') {
+    out.project = 'プロジェクトがある';
+    if (apiPaths.length >= 2) abort(`対象が描く行を返す API が 2 つ以上ある(${apiPaths.join('、')})。`, '点検する画面が行を取る API を 1 つにしてから、もう一度実行する。');
+    if (req.dataOnly) abort('API の道は、点検用のデータと切り替えを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
+    const st = scan.storageState.path;
+    if (st && !isFile(path.resolve(root, st))) abort(`ログインの状態のファイル ${st} がない。`, 'プロジェクトの E2E の準備(global setup など)を流して、ログインの状態のファイルを作ってから、もう一度実行する。');
+    out.apiPath = apiPaths[0];
+    out.storageStatePath = st || 'なし';
+    return finish();
+  }
+
+  // DB の道。
+  out.project = 'プロジェクトがある';
+  const kit = kitInfo.items;
+  out.kitDir = kit.dir;
+  out.e2eTestDir = kit.testsDir;
+  if (isDir(path.resolve(root, req.targetPath))) abort('DB に入れる道では、対象のパスがフォルダで、点検する画面のファイルを 1 つに決められない。', '点検する画面のファイルのパスを書いて、もう一度実行する。');
+  if (req.dataOnly) abort('DB の道は、点検用のデータと切り替えのファイルを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
+  const kitAbs = path.resolve(root, kit.dir);
+  const left = [];
+  for (const fl of walk(kitAbs, new Set(['node_modules', '.git']))) {
+    const r = rel(fl);
+    if (path.basename(fl).includes('worst-case')) { left.push(r); continue; }
+    const k = posix(path.relative(kitAbs, fl));
+    if (/^(prep|services)\//.test(k)) { try { if (DB_LEFTOVER_WORDS.test(fs.readFileSync(fl, 'utf8'))) left.push(r); } catch (e) { /* 読めないファイルは数えない */ } }
+  }
+  if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, '前の実行が書いた点検のテスト(`*.worst-case.*.e2e.ts`)と、`prep/` と `services/` に足した点検用の関数とサービス `worstCase` を消してから、もう一度実行する。');
+
+  // 画面に値を渡すサーバーのコードと SQL。
+  const projAbs = path.resolve(root, scan.projectDir);
+  const name = scan.componentName;
+  const sameName = [];
+  const serverCode = [];
+  const targetAbsSet = new Set(scan.targetFiles.map((t) => path.resolve(root, t)));
+  const baseName = path.basename(req.targetPath);
+  const notWords = (fl) => { const parts = posix(path.relative(projAbs, fl)).split('/'); return parts.slice(0, -1).some((p) => TEST_DIRS.has(p) || p === 'node_modules' || p === '.e2e' || p === '.git'); };
+  for (const fl of walk(projAbs, SKIP_DIRS)) {
+    const ext = path.extname(fl).toLowerCase();
+    // 対象のファイル自体がサーバーの言語のファイル(画面の HTML を返す server.mjs など)のときは、そのファイルを、画面と同じ名前のサーバー側のスクリプトに数える。
+    if (notWords(fl) || (targetAbsSet.has(fl) && !SERVER_EXT.has(ext)) || fl.startsWith(kitAbs + path.sep)) continue;
+    if (SERVER_EXT.has(ext) && path.basename(fl, ext) === name) sameName.push(rel(fl));
+    let t = null;
+    if (SERVER_EXT.has(ext) || ext === '.sql' || TEMPLATE_EXT.has(ext)) { try { t = fs.readFileSync(fl, 'utf8'); } catch (e) { t = null; } }
+    if (t !== null && (ext === '.sql' || t.includes(name) || t.includes(baseName))) serverCode.push(rel(fl));
+  }
+  if (sameName.length === 0) abort(`${req.targetPath} と同じ名前のサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`, '画面と同じ名前のサーバー側のスクリプトがあるかを確かめてから、もう一度実行する。');
+  if (!yes('q3')) abort('入れた行のうち、画面に出るのは 1 件だけなので、点検できない。', '行を並べて出す画面のパスを書いて、もう一度実行する。');
+  out.serverCode = [...new Set(serverCode)].sort();
+  out.serverScripts = sameName.sort();
+  return finish();
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  try {
+    if (args.mode === 'collect') await collect(args);
+    else decide(args);
+  } catch (e) {
+    if (e instanceof Abort) {
+      process.stdout.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n中止までの成果物: なし\n`);
+      process.exit(2);
+    }
+    throw e;
+  }
+}
+main().catch((e) => { process.stderr.write(`失敗: ${e.stack || e.message}\n`); process.exit(2); });

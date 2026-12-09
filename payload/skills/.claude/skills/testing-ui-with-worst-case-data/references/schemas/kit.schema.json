@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "準備の一式の手引きから取る事実の記入(kit.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "screenPath",
+    "authState",
+    "filter",
+    "readyCheck"
+  ],
+  "properties": {
+    "screenPath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    },
+    "authState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inputSelector",
+        "submit",
+        "buttonSelector",
+        "evidence"
+      ],
+      "properties": {
+        "inputSelector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "submit": {
+          "enum": [
+            "enter",
+            "click"
+          ]
+        },
+        "buttonSelector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "if": {
+        "properties": {
+          "submit": {
+            "const": "click"
+          }
+        },
+        "required": [
+          "submit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "buttonSelector": {
+            "not": {
+              "const": "ない"
+            }
+          }
+        }
+      }
+    },
+    "readyCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "waitFor",
+        "selector",
+        "evidence"
+      ],
+      "properties": {
+        "waitFor": {
+          "enum": [
+            "hidden",
+            "visible"
+          ]
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "quote"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 4
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{ "name": "sample-json-fetch", "scripts": { "start": "serve ." } }

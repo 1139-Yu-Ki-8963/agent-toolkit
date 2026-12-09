@@ -1,0 +1,11 @@
+<!doctype html>
+<html><body>
+<ul id="cards"></ul>
+<script>
+  const CARDS = [
+    { title: 'ひなた', body: 'みどりの庭' },
+    { title: 'そよかぜ', body: 'あおい空' },
+  ];
+  CARDS.forEach((c) => { const li = document.createElement('li'); li.textContent = c.title; document.getElementById('cards').appendChild(li); });
+</script>
+</body></html>

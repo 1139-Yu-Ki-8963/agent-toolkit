@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// read-request.js のテスト。引用が依頼の文にあるか、引用からの値の取り出し(パス、URL、幅、範囲)、作る範囲の問い(はい、いいえ、決まらない)、書かれていない項目の「ない」、わざと外した記入(形、引用がない、取り出せない、決まらない)での止まり、同じ入力で同じ出力を確かめる。
+// 使い方: node read-request.test.js(終了コード 0 はすべて合格、1 は不合格あり)
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { looksLikeFile, confirm, pathIn, urlIn, widthIn, scopeIn } = require('../read-request.js');
+
+const SCRIPT = path.join(__dirname, '..', 'read-request.js');
+const tmpRoot = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'read-request-test-'));
+let failed = 0, n = 0;
+function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
+const TEXT = 'テストの見本/会員の一覧.html の画面の崩れを、最悪のデータで確かめて。http://localhost:5173/members を開く。ふだんの幅は 1024px、広い画面は 1600px。書く先は out/data、範囲は `#member-list` で。';
+const none = () => ({ target: 'ない', writeTo: 'ない', reportTo: 'ない', devUrl: 'ない', scope: 'ない', normalWidth: 'ない', wideWidth: 'ない', noReport: { answer: 'いいえ' } });
+const full = () => Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html の画面' }, devUrl: { quote: 'http://localhost:5173/members を開く' }, normalWidth: { quote: 'ふだんの幅は 1024px' }, wideWidth: { quote: '広い画面は 1600px' }, writeTo: { quote: '書く先は out/data、' }, scope: { quote: '範囲は `#member-list` で' } });
+const run = (data, text) => {
+  const dir = path.join(tmpRoot, 'w' + (n++)); fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'request.txt'), text === undefined ? TEXT : text);
+  fs.writeFileSync(path.join(dir, 'request.json'), typeof data === 'string' ? data : JSON.stringify(data));
+  const r = spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8' });
+  const f = path.join(dir, 'confirmed-request.json');
+  return { code: r.status, out: r.stdout, err: r.stderr, dir, confirmed: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined };
+};
+
+t('パス、URL、幅、範囲の取り出し', () => {
+  assert.strictEqual(pathIn('テストの見本/会員の一覧.html の画面'), 'テストの見本/会員の一覧.html');
+  assert.strictEqual(pathIn('「src/a.tsx」を'), 'src/a.tsx');
+  assert.strictEqual(pathIn('members.js を'), 'members.js');
+  assert.strictEqual(pathIn('画面の崩れを'), undefined);
+  assert.strictEqual(urlIn('http://localhost:5173/members を開く。'), 'http://localhost:5173/members');
+  assert.strictEqual(widthIn('幅は 1024 px'), 1024);
+  assert.strictEqual(widthIn('広い'), undefined);
+  assert.strictEqual(scopeIn('範囲は `#list` で'), '#list');
+  assert.strictEqual(scopeIn('表の部分'), '表の部分');
+});
+t('すべてを書いた依頼から、確定した依頼を書く(終了コード 0)', () => {
+  const r = run(full());
+  assert.strictEqual(r.code, 0);
+  assert.deepStrictEqual(r.confirmed, { target: 'テストの見本/会員の一覧.html', writeTo: 'out/data', reportTo: 'ない', devUrl: 'http://localhost:5173/members', scope: '#member-list', normalWidth: 1024, wideWidth: 1600, range: 'すべての流れ' });
+});
+t('書かれていない項目は「ない」のまま残し、既定の値で埋めない', () => {
+  const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' } }));
+  assert.deepStrictEqual([r.code, r.confirmed.devUrl, r.confirmed.normalWidth, r.confirmed.scope, r.confirmed.range], [0, 'ない', 'ない', 'ない', 'すべての流れ']);
+});
+t('作る範囲の問いが はい なら、範囲は「点検用のデータと切り替えだけ」で、レポートの置き場は「なし」', () => {
+  const d = Object.assign(none(), { noReport: { answer: 'はい', quote: 'ふだんの幅' } });
+  const r = run(d, 'レポートは要らず、点検用のデータと切り替えだけ作って。ふだんの幅');
+  assert.deepStrictEqual([r.code, r.confirmed.range, r.confirmed.reportTo], [0, '点検用のデータと切り替えだけ', 'なし']);
+});
+t('同じ入力からは、同じ出力を書く', () => assert.strictEqual(JSON.stringify(run(full()).confirmed), JSON.stringify(run(full()).confirmed)));
+
+t('わざと外した記入: 引用が依頼の文にない', () => {
+  const d = full(); d.target = { quote: 'ない画面.html を' };
+  const r = run(d); assert.strictEqual(r.code, 1); assert.match(r.out, /^外れ: target\.quote: 引用「ない画面\.html を」が依頼の文/);
+  assert.strictEqual(r.confirmed, undefined);
+});
+t('わざと外した記入: 引用から値を取り出せない(パス、URL、幅)', () => {
+  const d = Object.assign(none(), { target: { quote: '画面の崩れを' }, devUrl: { quote: '開く。' }, normalWidth: { quote: 'ふだんの幅は' } });
+  const r = run(d, '画面の崩れを。開く。ふだんの幅は広い');
+  assert.deepStrictEqual(r.out.trim().split('\n').map(l => l.split(':')[1].trim()), ['target.quote', 'devUrl.quote', 'normalWidth.quote']);
+});
+t('わざと外した記入: 書く先とレポートの置き場がファイルのパス(拡張子を持つ最後の部分)', () => {
+  const d = Object.assign(none(), { writeTo: { quote: 'members.worst-case.js に書き' }, reportTo: { quote: 'out/report.html に出して' } });
+  const r = run(d, 'members.worst-case.js に書き、out/report.html に出して');
+  assert.strictEqual(r.code, 1);
+  assert.deepStrictEqual(r.out.trim().split('\n'), ['外れ: writeTo: フォルダのパスでない(members.worst-case.js)。書く先とレポートの置き場は、フォルダのパスを書く', '外れ: reportTo: フォルダのパスでない(out/report.html)。書く先とレポートの置き場は、フォルダのパスを書く']);
+  assert.strictEqual(r.confirmed, undefined);
+});
+t('フォルダのパスは通し(拡張子のない最後の部分、末尾の「/」、「.」で始まる名前)、target はファイルのパスのまま通す', () => {
+  assert.deepStrictEqual(['out/data', 'out/data/', './out', '~/.cache/x'].map(looksLikeFile), [false, false, false, false]);
+  assert.deepStrictEqual(['a.js', 'out/report.html', 'v1.2/x.json'].map(looksLikeFile), [true, true, true]);
+  const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' }, writeTo: { quote: 'out/data/ に' } }), 'テストの見本/会員の一覧.html を見て、out/data/ に');
+  assert.deepStrictEqual([r.code, r.confirmed.target, r.confirmed.writeTo], [0, 'テストの見本/会員の一覧.html', 'out/data/']);
+});
+t('わざと外した記入: 幅が 320 より小さい', () => {
+  const r = run(Object.assign(none(), { wideWidth: { quote: '広い画面は 200px' } }), '広い画面は 200px');
+  assert.match(r.out, /wideWidth\.quote: 幅 200 は 320 以上/);
+});
+t('わざと外した記入: 形が違う(欄がない、はい に引用がない、選択肢の外)', () => {
+  const d = none(); delete d.target; d.noReport = { answer: 'はい' }; d.wideWidth = 'たぶん';
+  const r = run(d);
+  assert.strictEqual(r.code, 1);
+  assert.match(r.out, /外れ: target: 欄「target」がない/);
+  assert.match(r.out, /noReport\.quote: 欄「quote」がない/);
+  assert.match(r.out, /wideWidth: 値は「ない」だけ/);
+});
+t('わざと外した記入: 作る範囲の問いが 決まらない なら、「決まらない:」を出して終了コード 3', () => {
+  const r = run(Object.assign(none(), { noReport: { answer: '決まらない' } }));
+  assert.deepStrictEqual([r.code, r.out], [3, '決まらない: noReport.answer\n']);
+});
+t('2 回直しても外れたら、3 回目で止まる', () => {
+  const dir = path.join(tmpRoot, 'again'); fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'request.txt'), TEXT);
+  fs.writeFileSync(path.join(dir, 'request.json'), '{');
+  const codes = [1, 2, 3].map(() => spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8' }).status);
+  assert.deepStrictEqual(codes, [1, 1, 3]);
+});
+t('引数の誤りと request.txt がないときは終了コード 2', () => {
+  assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
+  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--tmp', path.join(tmpRoot, 'none')], { encoding: 'utf8' }).status, 2);
+});
+
+fs.rmSync(tmpRoot, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

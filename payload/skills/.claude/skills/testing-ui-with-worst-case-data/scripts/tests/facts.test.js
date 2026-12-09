@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+// facts.js のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
+// 使い方: node facts.test.js(終了コード 0 はすべて合格、1 は不合格あり)
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { checkFacts, finish, KINDS } = require('../facts.js');
+
+const SCRIPT = path.join(__dirname, '..', 'facts.js');
+const BASE = path.join(__dirname, 'facts-sample');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'facts-test-'));
+let failed = 0;
+function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
+const ev = (file, line, quote) => ({ file, line, quote });
+const good = () => ({ answers: [{ id: 'q1-1', answer: 'はい', evidence: ev('list.js', 3, 'r.name.charAt(0)') }, { id: 'q3', answer: 'いいえ' }] });
+const run = (kind, data, name, extra) => {
+  const f = path.join(tmp, name + '.json');
+  fs.writeFileSync(f, typeof data === 'string' ? data : JSON.stringify(data));
+  const r = spawnSync(process.execPath, [SCRIPT, kind, f, '--tmp', path.join(tmp, 'work-' + name), '--base', BASE].concat(extra || []), { encoding: 'utf8' });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+};
+const check = (data, opts) => checkFacts('target-answers', data, Object.assign({ baseDir: BASE }, opts));
+
+t('記入の種類は 7 つ', () => assert.deepStrictEqual(KINDS, ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts']));
+t('合格する記入は、外れも決まらないも持たない', () => assert.deepStrictEqual(check(good()), { ok: true, violations: [], undecided: [] }));
+t('形が違う記入(答えの欄がない、決まっていない欄がある)は、外れを 1 つずつ出す', () => {
+  const r = check({ answers: [{ id: 'q3' }, { id: 'q2-1', answer: 'いいえ', memo: 'x' }] });
+  assert.deepStrictEqual(r.violations.map(v => v.path + '|' + v.reason), ['answers[0].answer|欄「answer」がない', 'answers[1].memo|決まっていない欄「memo」がある']);
+});
+t('選択肢の外の答えは外れ', () => { const r = check({ answers: [{ id: 'q3', answer: 'たぶん' }] }); assert.match(r.violations[0].reason, /選択肢\(はい、いいえ、決まらない\)/); });
+t('はいの答えに根拠がないと外れ', () => { const r = check({ answers: [{ id: 'q3', answer: 'はい' }] }); assert.strictEqual(r.violations[0].path, 'answers[0].evidence'); });
+t('引用が 4 文字より短いと外れ', () => { const d = good(); d.answers[0].evidence.quote = 'r.n'; assert.match(check(d).violations[0].reason, /4 文字以上/); });
+t('引用がその行にないと外れ', () => { const d = good(); d.answers[0].evidence.line = 2; assert.match(check(d).violations[0].reason, /2 行目に引用「r.name.charAt\(0\)」がない/); });
+t('行が範囲の外、ファイルがないときは外れ', () => {
+  const d = good(); d.answers[0].evidence.line = 99; assert.match(check(d).violations[0].reason, /99 行目がない/);
+  d.answers[0].evidence = ev('ない.js', 1, 'abcdef'); assert.match(check(d).violations[0].reason, /読めない/);
+});
+t('引用は前後の空白を無視せず、行の部分一致で確かめる', () => {
+  const d = good(); d.answers[0].evidence.quote = 'charAt(0)  +'; assert.strictEqual(check(d).violations.length, 1);
+  d.answers[0].evidence.quote = 'return rows.map'; d.answers[0].evidence.line = 3; assert.strictEqual(check(d).violations.length, 0);
+});
+t('決まらないは、場所を挙げる', () => { const r = check({ answers: [{ id: 'q3', answer: '決まらない' }] }); assert.deepStrictEqual([r.ok, r.violations.length, r.undecided], [false, 0, ['answers[0].answer']]); });
+t('id の過不足と重なりは外れ', () => {
+  const r = check({ answers: [{ id: 'q3', answer: 'いいえ' }, { id: 'q3', answer: 'いいえ' }, { id: 'q1-9', answer: 'いいえ' }] }, { expectedIds: ['q3', 'q2-1'] });
+  assert.deepStrictEqual(r.violations.map(v => v.reason), ['id「q3」の答えが 2 回ある', 'id「q1-9」は、問いの一覧にない', 'id「q2-1」の答えがない']);
+});
+t('file、line、text を持つ組は、ファイルとその行があるかを確かめる', () => {
+  const ok = { fixes: [{ no: 1, title: 'a', expected: 'b', actual: 'c', frameLabel: '', fix: 'd', where: [{ file: 'list.js', line: 3, text: '直す' }] }], decisions: [] };
+  assert.strictEqual(checkFacts('texts', ok, { baseDir: BASE }).ok, true);
+  ok.fixes[0].where[0].line = 50;
+  assert.match(checkFacts('texts', ok, { baseDir: BASE }).violations[0].reason, /50 行目がない/);
+});
+t('where の file は、絶対パスと「..」を含むパスなら外れ', () => {
+  const mk = file => ({ fixes: [{ no: 1, title: 'a', expected: 'b', actual: 'c', frameLabel: '', fix: 'd', where: [{ file, line: 3, text: '直す' }] }], decisions: [] });
+  for (const f of [path.join(BASE, 'list.js'), '../facts-sample/list.js', 'C:\\x.js']) assert.match(checkFacts('texts', mk(f), { baseDir: BASE }).violations[0].reason, /相対パスでない/);
+  assert.strictEqual(checkFacts('texts', mk('list.js'), { baseDir: BASE }).ok, true);
+});
+t('extra の外れは、形が合ったあとに足される', () => assert.strictEqual(check(good(), { extra: () => [{ path: 'x', reason: 'y' }] }).violations[0].path, 'x'));
+const goodDb = () => ({
+  service: { name: 'db', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
+  child: { table: 'clients', primaryKey: 'id', markColumn: { column: 'memo', evidence: ev('list.js', 3, 'r.name.charAt(0)') }, unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
+  parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
+});
+t('kit-db: 合う記入は合格し、親の表なし(ない)と一意の列の長さ(ない)も合格', () => {
+  assert.strictEqual(checkFacts('kit-db', goodDb(), { baseDir: BASE }).ok, true);
+  const d = goodDb(); d.parent = 'ない'; d.child.unique[0].maxLength = 'ない';
+  assert.strictEqual(checkFacts('kit-db', d, { baseDir: BASE }).ok, true);
+});
+t('kit-db: 形の外れ(足りない欄、決まっていない欄、選択肢の外、名前の形、長さ 0)は、道と理由を出す', () => {
+  const a = goodDb(); delete a.parent.joinColumn; a.extra = 1;
+  const b = goodDb(); b.parent = 'あり'; b.child.unique[0].maxLength = 0; b.service.name = '1 db'; b.child.table = 'a b';
+  assert.deepStrictEqual(checkFacts('kit-db', a, { baseDir: BASE }).violations.map(v => v.path).sort(), ['extra', 'parent.joinColumn']);
+  assert.deepStrictEqual(checkFacts('kit-db', b, { baseDir: BASE }).violations.map(v => v.path).sort(), ['child.table', 'child.unique[0].maxLength', 'parent', 'service.name']);
+});
+t('kit-db: 引用がその行にないと外れ、決まらないは場所を挙げる', () => {
+  const a = goodDb(); a.child.markColumn.evidence.quote = 'ありえない引用';
+  assert.match(checkFacts('kit-db', a, { baseDir: BASE }).violations[0].reason, /引用「ありえない引用」がない/);
+  const b = goodDb(); b.parent = '決まらない'; b.child.unique = '決まらない';
+  const r = checkFacts('kit-db', b, { baseDir: BASE });
+  assert.deepStrictEqual([r.violations.length, r.undecided], [0, ['child.unique', 'parent']]);
+});
+t('7 つの記入の種類の schema が、ajv で読める', () => { for (const k of KINDS) checkFacts(k, {}, { baseDir: BASE }); });
+
+t('CLI: 合格は終了コード 0、外れは 1 で、1 行ずつ「外れ:」を出す', () => {
+  assert.strictEqual(run('target-answers', good(), 'ok').code, 0);
+  const d = good(); d.answers[0].evidence.quote = 'ありえない引用';
+  const r = run('target-answers', d, 'ng1');
+  assert.strictEqual(r.code, 1);
+  assert.match(r.out, /^外れ: answers\[0\]\.evidence: /);
+});
+t('CLI: 2 回直しても外れたら、3 回目で終了コード 3 と「止まる:」', () => {
+  const d = good(); d.answers[0].evidence.quote = 'ありえない引用';
+  const codes = [1, 2, 3].map(() => run('target-answers', d, 'ng2'));
+  assert.deepStrictEqual(codes.map(c => c.code), [1, 1, 3]);
+  assert.match(codes[2].out, /止まる: target-answers を 2 回直しても外れた/);
+});
+t('CLI: 合格すると外れた回数が消える', () => {
+  const d = good(); d.answers[0].evidence.quote = 'ありえない引用';
+  run('target-answers', d, 'ng3'); run('target-answers', good(), 'ng3');
+  assert.strictEqual(fs.existsSync(path.join(tmp, 'work-ng3', 'attempts', 'target-answers')), false);
+});
+t('CLI: 決まらないは「決まらない: <場所>」で終了コード 3(外れの回数に数えない)', () => {
+  const r = run('target-answers', { answers: [{ id: 'q3', answer: '決まらない' }] }, 'un');
+  assert.deepStrictEqual([r.code, r.out], [3, '決まらない: answers[0].answer\n']);
+  assert.strictEqual(fs.existsSync(path.join(tmp, 'work-un', 'attempts')), false);
+});
+t('CLI: JSON として読めない記入は外れ、引数の誤りは 2', () => {
+  assert.match(run('target-answers', '{x', 'bad').out, /外れ: \$: JSON として読めない/);
+  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, 'nothing', 'x', '--tmp', tmp], { encoding: 'utf8' }).status, 2);
+});
+t('CLI: tmp の target-questions.json の id で過不足を確かめる', () => {
+  const w = path.join(tmp, 'work-ids'); fs.mkdirSync(w, { recursive: true });
+  fs.writeFileSync(path.join(w, 'target-questions.json'), JSON.stringify({ questions: [{ id: 'q3' }, { id: 'q2-1' }] }));
+  const f = path.join(tmp, 'ids.json'); fs.writeFileSync(f, JSON.stringify({ answers: [{ id: 'q3', answer: 'いいえ' }] }));
+  const r = spawnSync(process.execPath, [SCRIPT, 'target-answers', f, '--tmp', w, '--base', BASE], { encoding: 'utf8' });
+  assert.deepStrictEqual([r.status, r.stdout], [1, '外れ: answers: id「q2-1」の答えがない\n']);
+});
+t('finish: 外れの回数は種類ごとに数える', () => {
+  const v = { ok: false, violations: [{ path: 'a', reason: 'b' }], undecided: [] };
+  const w = path.join(tmp, 'work-fin');
+  assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 3]);
+});
+
+fs.rmSync(tmp, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

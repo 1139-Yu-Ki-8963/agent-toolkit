@@ -144,4 +144,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { TYPES, ROWS, check, make, dataFile };
+module.exports = { TYPES, ROWS, ASCII_PAREN, COLUMN_NO, check, make, dataFile };

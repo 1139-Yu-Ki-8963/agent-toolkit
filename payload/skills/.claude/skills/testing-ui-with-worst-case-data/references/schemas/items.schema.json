@@ -1,0 +1,212 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "項目と型の記入(items-facts.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "draw",
+          "heading",
+          "type",
+          "required",
+          "stops",
+          "limit",
+          "source"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "draw": {
+            "$ref": "#/$defs/evidence"
+          },
+          "heading": {
+            "type": [
+              "object",
+              "string"
+            ],
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "const": "ない"
+            },
+            "else": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "text",
+                "evidence"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "見出し",
+                    "列名",
+                    "値の前の語",
+                    "入力欄の名前"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence": {
+                  "$ref": "#/$defs/evidence"
+                }
+              }
+            }
+          },
+          "type": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "q1",
+              "q2",
+              "q3",
+              "q4",
+              "q5",
+              "q6",
+              "q7"
+            ],
+            "properties": {
+              "q0": {
+                "$ref": "#/$defs/answer"
+              },
+              "q1": {
+                "$ref": "#/$defs/answer"
+              },
+              "q2": {
+                "$ref": "#/$defs/answer"
+              },
+              "q3": {
+                "$ref": "#/$defs/answer"
+              },
+              "q4": {
+                "$ref": "#/$defs/answer"
+              },
+              "q5": {
+                "$ref": "#/$defs/answer"
+              },
+              "q6": {
+                "$ref": "#/$defs/answer"
+              },
+              "q7": {
+                "$ref": "#/$defs/answer"
+              }
+            }
+          },
+          "required": {
+            "$ref": "#/$defs/answer"
+          },
+          "stops": {
+            "$ref": "#/$defs/answer"
+          },
+          "limit": {
+            "type": [
+              "object",
+              "string"
+            ],
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "const": "ない"
+            },
+            "else": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "evidence"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "evidence": {
+                  "$ref": "#/$defs/evidence"
+                }
+              }
+            }
+          },
+          "source": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "quote"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 4
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answer"
+      ],
+      "properties": {
+        "answer": {
+          "enum": [
+            "はい",
+            "いいえ",
+            "決まらない"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "if": {
+        "properties": {
+          "answer": {
+            "const": "はい"
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "then": {
+        "required": [
+          "evidence"
+        ]
+      }
+    }
+  }
+}

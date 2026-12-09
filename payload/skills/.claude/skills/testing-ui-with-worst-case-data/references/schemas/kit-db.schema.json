@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表、親の表、目印の列、一意の列",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["service", "child", "parent"],
+  "properties": {
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "evidence"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^(決まらない|[A-Za-z_$][A-Za-z0-9_$]*)$" },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "child": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "primaryKey", "markColumn", "unique", "evidence"],
+      "properties": {
+        "table": { "$ref": "#/$defs/name" },
+        "primaryKey": { "$ref": "#/$defs/name" },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "markColumn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["column", "evidence"],
+          "properties": {
+            "column": { "$ref": "#/$defs/name" },
+            "evidence": { "$ref": "#/$defs/evidence" }
+          }
+        },
+        "unique": {
+          "type": ["array", "string"],
+          "if": { "type": "string" },
+          "then": { "enum": ["決まらない"] },
+          "else": {
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["column", "maxLength", "evidence"],
+              "properties": {
+                "column": { "$ref": "#/$defs/name" },
+                "maxLength": {
+                  "type": ["integer", "string"],
+                  "minimum": 1,
+                  "if": { "type": "string" },
+                  "then": { "enum": ["ない", "決まらない"] }
+                },
+                "evidence": { "$ref": "#/$defs/evidence" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parent": {
+      "type": ["string", "object"],
+      "if": { "type": "string" },
+      "then": { "enum": ["ない", "決まらない"] },
+      "else": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table", "primaryKey", "joinColumn", "evidence"],
+        "properties": {
+          "table": { "$ref": "#/$defs/name" },
+          "primaryKey": { "$ref": "#/$defs/name" },
+          "joinColumn": { "$ref": "#/$defs/name" },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\s'\"\\\\]+$"
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line", "quote"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "quote": { "type": "string", "minLength": 4 }
+      }
+    }
+  }
+}

@@ -1,0 +1,428 @@
+{
+  "name": "会員の一覧",
+  "target": "見本/一覧.html",
+  "targetLabel": "ページのパス",
+  "scope": "main",
+  "conclusion": "直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件です。",
+  "counts": {
+    "fixes": 3,
+    "byValue": 2,
+    "byLayout": 1,
+    "decisions": 1,
+    "okValues": 4
+  },
+  "data": {
+    "worstRows": 7,
+    "stopRows": 3
+  },
+  "conditions": [
+    {
+      "id": "normal",
+      "label": "ふだんの幅",
+      "fixes": 0
+    },
+    {
+      "id": "narrow",
+      "label": "狭い画面(幅 320px)",
+      "fixes": 1
+    },
+    {
+      "id": "wide",
+      "label": "広い画面",
+      "fixes": 2
+    },
+    {
+      "id": "zoom",
+      "label": "文字の拡大 200%(ブラウザの拡大)",
+      "fixes": 3
+    },
+    {
+      "id": "text",
+      "label": "文字の拡大 200%(文字だけを拡大)",
+      "fixes": 4
+    },
+    {
+      "id": "dark",
+      "label": "暗い配色",
+      "fixes": 5
+    }
+  ],
+  "viewpoints": [
+    {
+      "id": "長い文字",
+      "label": "長い文字",
+      "question": "長い値で、列がつぶれたり枠を越えたりしないか",
+      "result": {
+        "kind": "直す",
+        "n": 2
+      },
+      "answer": "長い値でも、列はつぶれず、枠も越えませんでした。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "短い文字",
+      "label": "短い文字",
+      "question": "1 文字だけの値でも、形が保たれるか",
+      "result": {
+        "kind": "問題なし",
+        "n": 0
+      },
+      "answer": "1 文字だけの値でも、形は保たれました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "特殊な文字",
+      "label": "特殊な文字",
+      "question": "異体字、絵文字、半角カナ、全角の英数字が、欠けたり化けたりしないか",
+      "result": {
+        "kind": "問題なし",
+        "n": 0
+      },
+      "answer": "異体字、絵文字、半角カナ、全角の英数字は、欠けず、化けもしませんでした。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "日付と金額",
+      "label": "日付と金額",
+      "question": "和暦や、億と万の書き方でも、列に収まるか",
+      "result": {
+        "kind": "対象外",
+        "n": 0
+      },
+      "answer": "和暦や、億と万の書き方でも、列に収まりました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "折り返す位置",
+      "label": "折り返す位置",
+      "question": "行の先頭に、句点、閉じかぎ、長音の記号が来ないか",
+      "result": {
+        "kind": "問題なし",
+        "n": 0
+      },
+      "answer": "行の先頭に、句点、閉じかぎ、長音の記号は来ませんでした。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "値がない",
+      "label": "値がない",
+      "question": "値のない行で、変な文字や取り残された記号が出ないか",
+      "result": {
+        "kind": "決める",
+        "n": 1
+      },
+      "answer": "値のない行でも、変な文字は出ませんでした。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "大きな数",
+      "label": "大きな数",
+      "question": "桁の多い数が読めるか",
+      "result": {
+        "kind": "対象外",
+        "n": 1
+      },
+      "answer": "桁の多い数も、読める形で出ました。",
+      "values": [],
+      "rejected": [
+        {
+          "item": "price",
+          "label": "99999999999999",
+          "reason": "DB に入らない値(範囲の外)"
+        }
+      ],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "0 件",
+      "label": "0 件",
+      "question": "1 件もないことが、読む人に伝わるか",
+      "result": {
+        "kind": "問題なし",
+        "n": 0
+      },
+      "answer": "1 件もないときも、そのことが画面の文字で伝わりました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "1 件",
+      "label": "1 件",
+      "question": "1 件だけでも、形が保たれるか",
+      "result": {
+        "kind": "別の観点に記載",
+        "n": 1
+      },
+      "answer": "1 件だけでも、形は保たれました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "1,000 件",
+      "label": "1,000 件",
+      "question": "大量の行でも使えるか",
+      "result": {
+        "kind": "問題なし",
+        "n": 0
+      },
+      "answer": "1,000 件の行でも、形は保たれました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "処理が止まる値",
+      "label": "処理が止まる値",
+      "question": "その値が入っても、画面が描かれるか",
+      "result": {
+        "kind": "問題なし",
+        "n": 0
+      },
+      "answer": "その値が入っても、画面は描かれました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    },
+    {
+      "id": "画面の条件",
+      "label": "値によらない崩れ",
+      "question": "データによらず、狭い画面、広い画面、文字の拡大、暗い配色で、形が保たれるか",
+      "result": {
+        "kind": "直す",
+        "n": 1
+      },
+      "answer": "データによらず、どの条件でも形は保たれました。",
+      "values": [
+        {
+          "item": "name",
+          "label": "乙"
+        }
+      ],
+      "rejected": [],
+      "fixes": [],
+      "decisions": []
+    }
+  ],
+  "fixes": [
+    {
+      "no": 1,
+      "weight": "読みにくい",
+      "kind": "切れる",
+      "viewpoint": "長い文字",
+      "viewpointLabel": "長い文字",
+      "place": "div.a",
+      "conditions": [
+        "ふだんの幅",
+        "暗い配色"
+      ],
+      "states": [
+        "点検用のデータ"
+      ],
+      "values": [
+        {
+          "item": "name",
+          "label": "<長い名前>"
+        }
+      ],
+      "photo": {
+        "condition": "normal",
+        "state": "worst",
+        "conditionLabel": "ふだんの幅",
+        "stateLabel": "点検用のデータ",
+        "frames": [
+          [
+            0
+          ]
+        ]
+      },
+      "title": "名前が行の外に出て読みにくい",
+      "expected": "全文が出る。",
+      "actual": "後ろが切れる。",
+      "frameLabel": "会社名",
+      "fix": "直すところ 1 と同じ。",
+      "where": [
+        {
+          "file": "一覧.html",
+          "line": 12,
+          "text": ""
+        }
+      ]
+    },
+    {
+      "no": 2,
+      "weight": "使う人が困る",
+      "kind": "切れる",
+      "viewpoint": "長い文字",
+      "viewpointLabel": "長い文字",
+      "place": "div.a",
+      "conditions": [
+        "ふだんの幅",
+        "暗い配色"
+      ],
+      "states": [
+        "点検用のデータ"
+      ],
+      "values": [
+        {
+          "item": "name",
+          "label": "<長い名前>"
+        }
+      ],
+      "photo": {
+        "condition": "normal",
+        "state": "worst",
+        "conditionLabel": "ふだんの幅",
+        "stateLabel": "点検用のデータ",
+        "frames": [
+          [
+            0
+          ]
+        ]
+      },
+      "title": "名前が切れて見分けられない",
+      "expected": "全文が出る。",
+      "actual": "後ろが切れる。",
+      "frameLabel": "会社名",
+      "fix": "直すところ 1 と同じ。",
+      "where": [
+        {
+          "file": "一覧.html",
+          "line": 12,
+          "text": ""
+        }
+      ]
+    },
+    {
+      "no": 3,
+      "weight": "気になる",
+      "kind": "切れる",
+      "viewpoint": "画面の条件",
+      "viewpointLabel": "値によらない崩れ",
+      "place": "div.a",
+      "conditions": [
+        "ふだんの幅",
+        "暗い配色"
+      ],
+      "states": [
+        "点検用のデータ"
+      ],
+      "values": [],
+      "photo": {
+        "condition": "normal",
+        "state": "worst",
+        "conditionLabel": "ふだんの幅",
+        "stateLabel": "点検用のデータ",
+        "frames": [
+          [
+            0
+          ]
+        ]
+      },
+      "title": "一覧の下に線が残る",
+      "expected": "全文が出る。",
+      "actual": "後ろが切れる。",
+      "frameLabel": "会社名",
+      "fix": "直すところ 1 と同じ。",
+      "where": [
+        {
+          "file": "一覧.html",
+          "line": 12,
+          "text": ""
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "no": 1,
+      "weight": "決める",
+      "kind": "値がないときの文字",
+      "viewpoint": "値がない",
+      "viewpointLabel": "値がない",
+      "conditions": [
+        "ふだんの幅"
+      ],
+      "values": [],
+      "title": "「null」と出て迷う",
+      "expected": "出さない。",
+      "actual": "「null」と出る。",
+      "candidates": "省く、「—」",
+      "recommend": "省く。目立たせないため。"
+    }
+  ]
+}

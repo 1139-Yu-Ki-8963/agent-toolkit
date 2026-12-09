@@ -45,7 +45,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       });
     await t('枠を求める引数は値なしの項目を持たず、切り出しの道具は、画素の倍率に合わせて全体の写真から切り出す', async () => {
       const args = [];
-      await P.photosWith({ outDir: tmp }, { fixes: [] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { args.push(o); return { rects: [], width: 100, height: 100 }; }, screenshot: async () => {} }));
+      await P.photosWith({ outDir: tmp }, { fixes: [] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { if (f !== P.frames) return; args.push(o); return { rects: [], width: 100, height: 100 }; }, screenshot: async () => Buffer.from('x') }));
       assert.ok(args.length === 2 && args.every(a => !('scope' in a)));
       const page = await browser.newPage({ viewport: { width: 100, height: 100 }, deviceScaleFactor: 2 });
       await page.setContent('<body style="margin:0"><div style="position:absolute;left:20px;top:30px;width:10px;height:10px;background:#000"></div></body>');
@@ -117,7 +117,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
     });
     await t('photosWith は、描いた赤い枠の数を fixes.<番号>.frames に書き、枠を求めない直すところは 0 を書く', async () => {
       const seen = [];
-      const out = await P.photosWith({ outDir: tmp }, { fixes: [fix(1, 'normal', [], []), fix(2, 'normal', [[0], [1]], [])] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { if (f === P.frames) { seen.push(o && o.locs.length); return { rects: (o.locs || []).slice(0, 3).map((l, i) => ({ x: i * 10, y: 0, w: 5, h: 5 })), width: 320, height: 300 }; } return true; }, screenshot: async () => {} }));
+      const out = await P.photosWith({ outDir: tmp }, { fixes: [fix(1, 'normal', [], []), fix(2, 'normal', [[0], [1]], [])] }, async (cond, state, fn) => fn({ evaluate: async (f, o) => { if (f === P.frames) { seen.push(o && o.locs.length); return { rects: (o.locs || []).slice(0, 3).map((l, i) => ({ x: i * 10, y: 0, w: 5, h: 5 })), width: 320, height: 300 }; } return true; }, screenshot: async () => Buffer.from('x') }));
       assert.deepStrictEqual([out.fixes[1].frames, out.fixes[2].frames], [0, 2]);
       assert.deepStrictEqual(Object.keys(out.fixes[1]), ['sample', 'worst', 'frames']);
     });
@@ -130,15 +130,47 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
       assert.strictEqual(out.fixes[7].frames, 1);
       assert.deepStrictEqual(got.frame, [got.li]);
     });
-    await t('photosWith は、渡した条件の写真だけを撮り、--merge は、設定ごとの写真の一覧を photos.json にまとめる', async () => {
+    await t('photosWith は、すべての直すところの条件の写真を撮り、条件の絞り込みと --merge をなくし、--merge は終了コード 2 の「使い方:」にする', async () => {
       const calls = [];
-      const out = await P.photosWith(conf, { fixes: [fix(1, 'narrow', [], []), fix(2, 'zoom', [], [])] }, async (cond, state, fn) => { calls.push(cond); return fn({ evaluate: async () => ({ rects: [], width: 320, height: 300 }), screenshot: async () => {} }); }, ['zoom']);
-      assert.deepStrictEqual([Object.keys(out.overview), Object.keys(out.fixes), [...new Set(calls)]], [[], ['2'], ['zoom']]);
-      fs.writeFileSync(path.join(tmp, 'photos-web.json'), JSON.stringify({ overview: { sample: 'a', worst: 'b' }, fixes: { 1: { x: 1 } } }));
-      fs.writeFileSync(path.join(tmp, 'photos-zoom.json'), JSON.stringify({ overview: {}, fixes: { 2: { x: 2 } } }));
+      const out = await P.photosWith(conf, { fixes: [fix(1, 'narrow', [], []), fix(2, 'text', [], [])] }, async (cond, state, fn) => { calls.push(cond); return fn({ evaluate: async () => ({ rects: [], width: 320, height: 300 }), screenshot: async () => Buffer.from('x') }); });
+      assert.deepStrictEqual([Object.keys(out.overview), Object.keys(out.fixes), [...new Set(calls)]], [['sample', 'worst'], ['1', '2'], ['normal', 'narrow', 'text']]);
+      assert.strictEqual(typeof P.mergePhotos, 'undefined');
       const r2 = spawnSync(process.execPath, [SCRIPT, '--merge', 'm.json'], { cwd: tmp, encoding: 'utf8' });
-      assert.strictEqual(r2.status, 0, r2.stderr);
-      assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'photos.json'), 'utf8')), { overview: { sample: 'a', worst: 'b' }, fixes: { 1: { x: 1 }, 2: { x: 2 } } });
+      assert.strictEqual(r2.status, 2); assert.match(r2.stderr, /^使い方: node take-photos\.js <測る設定の JSON のパス>\n$/);
+    });
+    await t('同じ見本を、8 つの take-photos.js で同時に撮っても、すべての写真のバイト列が同じになる(丸い角の縁と書体を持つ見本)', async () => {
+      const N = 8;
+      const dirs = [];
+      const runs = [];
+      for (let i = 0; i < N; i++) {
+        const d = fs.mkdtempSync(path.join(tmp, 'same-'));
+        dirs.push(d);
+        fs.writeFileSync(path.join(d, 'values.json'), '{}');
+        fs.writeFileSync(path.join(d, 'm.json'), JSON.stringify({ tools: TOOLS, outDir: d, values: path.join(d, 'values.json'), root: path.join(__dirname, 'photos-sample'), page: 'list.html', actualWidth: 1280, maxWidth: 1920, height: 900 }));
+        fs.writeFileSync(path.join(d, 'draft.json'), JSON.stringify({ fixes: Array.from({ length: 12 }, (_, k) => fix(k + 1, ['normal', 'narrow', 'wide'][k % 3], [[0, k % 3]], [[0, k % 3]])) }));
+        runs.push(new Promise(done => { const p = require('child_process').spawn(process.execPath, [SCRIPT, path.join(d, 'm.json')], { cwd: d }); let err = ''; p.stderr.on('data', x => { err += x; }); p.on('close', code => done({ code, err })); }));
+      }
+      const res = await Promise.all(runs);
+      assert.deepStrictEqual(res.map(r => r.code), new Array(N).fill(0), res.map(r => r.err).join(''));
+      const names = fs.readdirSync(path.join(dirs[0], 'photos')).sort();
+      assert.strictEqual(names.length, 50);
+      for (const n of names) {
+        const base = fs.readFileSync(path.join(dirs[0], 'photos', n));
+        dirs.forEach((d, i) => assert.ok(base.equals(fs.readFileSync(path.join(d, 'photos', n))), n + ' が 1 回目と ' + (i + 1) + ' 回目で違う'));
+      }
+    });
+    await t('shoot は、同じ写真が 3 回そろうまで撮り直し、そろった写真を書き、そろわないときは、いちばん多く出た写真を書く', async () => {
+      const seq = ['a', 'b', 'a', 'a'];
+      let i = 0;
+      const page = { evaluate: async () => {}, screenshot: async () => Buffer.from(seq[i++]) };
+      const f1 = path.join(tmp, 'shoot1.png');
+      await P.shoot(page, f1, { x: 0, y: 0, width: 1, height: 1 });
+      assert.deepStrictEqual([fs.readFileSync(f1, 'utf8'), i], ['a', 4]);
+      let j = 0;
+      const f2 = path.join(tmp, 'shoot2.png');
+      await P.shoot({ evaluate: async () => {}, screenshot: async () => Buffer.from('ppqqrrssttuu'[j++]) }, f2, {});
+      assert.strictEqual(fs.readFileSync(f2, 'utf8'), 'p');
+      assert.strictEqual(j, 12);
     });
     const http = require('http');
     const { spawn } = require('child_process');

@@ -1,0 +1,5 @@
+CREATE TABLE members (
+  id INTEGER PRIMARY KEY,
+  name VARCHAR(40) NOT NULL,
+  email VARCHAR(120)
+);
