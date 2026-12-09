@@ -562,11 +562,14 @@ const CRUD_TESTS = ['作成: 極端な値の行を足して読める', '読み�
 // 画面の部品.components の欄 name が持つ行の種類。
 const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 
-// アカウント.accounts の行ごとに、欄がすべて埋まり、e2e の名前が英小文字と数字と - で行ごとに違い、パスワードの変数が e2e の名前から決まる名前かを見る。
+// テスト専用の利用者を足す作り方。アカウント.accounts の欄 howCreated は、このどれかで始まる。
+const HOW_CREATED = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', 'ユーザーが足した', 'パスワードはテストケースの値'];
+
+// アカウント.accounts の行ごとに、欄がすべて埋まり、e2e の名前が英小文字と数字と - で行ごとに違い、パスワードの変数が e2e の名前から決まる名前で、ユーザー名が e2e- で始まり、作り方がテスト専用の利用者を足す作り方かを見る。
 // 戻り値: アカウント.accounts の e2e の名前の集まり。
 function checkAllAccounts(rows) {
   const names = new Set();
-  if (rows.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリが持つテスト用のアカウントを、役割と所属の組ごとにすべて書く)`);
+  if (rows.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリの役割と所属の組ごとの、テスト専用の利用者をすべて書く)`);
   for (const r of rows) {
     const e = String(r?.e2eName ?? '');
     for (const k of ALL_KEYS) if (unfilled(r?.[k])) fail(`${ALL_ACCOUNTS} ${e || '(e2e の名前が空)'}: 欄 ${k} が空か「<…>」のまま`);
@@ -575,6 +578,8 @@ function checkAllAccounts(rows) {
     names.add(e);
     const want = `E2E_USER_${e.toUpperCase().replaceAll('-', '_')}_PASSWORD`;
     if (bare(r?.passwordVar) !== want) fail(`${ALL_ACCOUNTS} ${e}: パスワードの変数が「${bare(r?.passwordVar)}」で、${want} でない`);
+    if (!/^e2e-/.test(bare(r?.username))) fail(`${ALL_ACCOUNTS} ${e}: ユーザー名が e2e- で始まらない(テスト専用の利用者だけを書き、事前準備のアカウントを書かない)`);
+    if (!HOW_CREATED.some((h) => String(r?.howCreated ?? '').startsWith(h))) fail(`${ALL_ACCOUNTS} ${e}: 作り方が「${HOW_CREATED.join('」「')}」のどれでも始まらない(テスト専用の利用者を足す作り方を書く)`);
   }
   return names;
 }
@@ -952,7 +957,7 @@ const COMMANDS = {
     errs.forEach((e) => fail(`${file}: ${e}`));
     if (errs.length > 0) return;
     const c = data.categories;
-    if (c.アカウント.accounts.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリが持つテスト用のアカウントを、役割と所属の組ごとにすべて書く)`);
+    if (c.アカウント.accounts.length === 0) fail(`${ALL_ACCOUNTS} が 0 行(アプリの役割と所属の組ごとの、テスト専用の利用者をすべて書く)`);
     for (const k of PART_KINDS) if (!c.画面の部品.components.some((r) => r.name.includes(k))) fail(`画面の部品.components に、name が「${k}」を持つ行がない`);
     const lang = c.画面.language.locale.value;
     if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) fail(`画面.language.locale が「${lang}」で、ja-JP のような BCP 47 の語でない`);

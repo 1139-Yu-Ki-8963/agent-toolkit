@@ -634,6 +634,10 @@ try {
   const sh = run('secrets');
   check('secrets は 準備情報.html の中の値を出す', sh.status === 1 && /準備情報\.html: 秘密の値が 1 種類ある/.test(sh.stdout) && !sh.stdout.includes(value), sh.stdout);
   rm('準備情報.html');
+  // accounts: テスト専用の利用者だけを書く
+  { const i = infoBase(); i.categories.アカウント.accounts = [acct('clerk', { username: 'shop-clerk' }), acct('boss', { howCreated: 'seed にある' })]; w('準備情報-only.json', JSON.stringify(i)); }
+  const onlyR = run('accounts', '-', '準備情報-only.json');
+  check('accounts は、ユーザー名が e2e- で始まらない行と、作り方がテスト専用の利用者を足す作り方でない行を外す', onlyR.status === 1 && /clerk: ユーザー名が e2e- で始まらない/.test(onlyR.stdout) && /boss: 作り方が/.test(onlyR.stdout), onlyR.stdout);
   // passwords
   const pwInfo = (e2eName, role, extra = {}) => { const i = infoBase(); i.categories.アカウント.accounts = [acct(e2eName, { role })]; i.meta.subtitle = extra.subtitle ?? i.meta.subtitle; return i; };
   w('.env.local', 'E2E_USER_CLERK_PASSWORD=shopper\n');
