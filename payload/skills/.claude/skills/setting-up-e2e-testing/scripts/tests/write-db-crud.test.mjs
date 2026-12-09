@@ -48,7 +48,7 @@ try {
   const text2 = fs.readFileSync(f1, 'utf8');
   check('印のあるファイルは、間だけを書き換え、印の外の行を変えない', r2.status === 0 && r2.stdout.includes('印の間を書き換えた') && text2.startsWith(`${USER}\n\n${BEGIN}`) && text2.endsWith(`${END}\n\nexport const after = 1;\n`) && !text2.includes('手で書いた行') && text2.includes("kind: 'postgres'") && !text2.includes('node:sqlite\';\nexport type DbTarget'), text2.slice(-200));
   const r3 = run(s1.dir, 'postgres');
-  check('2 回流しても同じ中身になる', r3.status === 0 && fs.readFileSync(f1, 'utf8') === text2);
+  check('2 回実行しても同じ中身になる', r3.status === 0 && fs.readFileSync(f1, 'utf8') === text2);
   fs.writeFileSync(f1, `${USER}\n${BEGIN}\n`);
   check('印が片方だけのときは書かずに 2', run(s1.dir, 'sqlite').status === 2 && fs.readFileSync(f1, 'utf8') === `${USER}\n${BEGIN}\n`);
   fs.writeFileSync(f1, `${END}\n${BEGIN}\n`);
@@ -132,7 +132,7 @@ try {
   const tricky = 'a $$ b $e2e_ c " d \' e\n😀';
   const pi = p.insertRows(pg, 'we"ird', [{ 'ti"tle': tricky, n: 5, ok: true, none: null }, { 'ti"tle': 'FAIL_ROW' }, {}]);
   const c1 = calls();
-  check('postgres: psql に -X -A -t -q -v ON_ERROR_STOP=1 を足して、行ごとに 1 回流す', c1.length === 3 && c1.every((c) => same(c.args, ['-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'])), JSON.stringify(c1.map((c) => c.args)));
+  check('postgres: psql に -X -A -t -q -v ON_ERROR_STOP=1 を足して、行ごとに 1 回実行する', c1.length === 3 && c1.every((c) => same(c.args, ['-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'])), JSON.stringify(c1.map((c) => c.args)));
   const sql0 = c1[0]?.sql ?? '';
   const tag = sql0.match(/\$e2e_[0-9a-f]{16}\$/)?.[0];
   check('postgres: 結果を JSON で読む形で送る', sql0.includes("SELECT coalesce(json_agg(t), '[]'::json) FROM (SELECT * FROM x) t;") && sql0.startsWith("SET client_encoding = 'UTF8';\nWITH x AS (INSERT INTO "), sql0);
@@ -174,7 +174,7 @@ try {
   const hex = (s) => Buffer.from(s, 'utf8').toString('hex');
   const mi = my.insertRows(mdb, 'we`ird', [{ 'ti`tle': tricky, n: 5, ok: true, none: null }, { 'ti`tle': 'FAIL_ROW' }]);
   const mc = mcalls();
-  check('mysql: クライアントに --batch --xml --default-character-set=utf8mb4 を足して流す', mc.length > 0 && mc.every((c) => same(c.args, ['--batch', '--xml', '--default-character-set=utf8mb4'])), JSON.stringify(mc.map((c) => c.args)));
+  check('mysql: クライアントに --batch --xml --default-character-set=utf8mb4 を足して実行する', mc.length > 0 && mc.every((c) => same(c.args, ['--batch', '--xml', '--default-character-set=utf8mb4'])), JSON.stringify(mc.map((c) => c.args)));
   check('mysql: 主キーの列を 1 回だけ調べ、表ごとに覚える', mc.filter((c) => c.sql.includes("COLUMN_KEY = 'PRI' ORDER BY")).length === 1, JSON.stringify(mc.map((c) => c.sql.slice(0, 60))));
   const mIns = mc.find((c) => c.sql.startsWith('INSERT INTO'))?.sql ?? '';
   check('mysql: 名前を逆引用符で囲み、中の逆引用符を 2 つにし、文字の値を UTF-8 の 16 進の字にする', mIns.includes('INSERT INTO `we``ird` (`ti``tle`, `n`, `ok`, `none`) VALUES (CONVERT(X\'' + hex(tricky) + '\' USING utf8mb4), 5, TRUE, NULL)'), mIns);
@@ -214,7 +214,7 @@ try {
   const longText = 'あ'.repeat(450);
   const si = ss.insertRows(sdb, 'we]ird', [{ 'ti]tle': "it's\nok", n: 5, ok: true, none: null, long: longText }, { 'ti]tle': 'FAIL_ROW' }, {}]);
   const sc = scalls();
-  check('sqlserver: sqlcmd に -b -r 1 -x -I -y 0 -f 65001 を足して、行ごとに 1 回流す', sc.length === 3 && sc.every((c) => same(c.args, ['-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'])), JSON.stringify(sc.map((c) => c.args)));
+  check('sqlserver: sqlcmd に -b -r 1 -x -I -y 0 -f 65001 を足して、行ごとに 1 回実行する', sc.length === 3 && sc.every((c) => same(c.args, ['-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'])), JSON.stringify(sc.map((c) => c.args)));
   const sIns = sc[0]?.sql ?? '';
   check('sqlserver: 文の前に SET NOCOUNT ON と SET XACT_ABORT ON を置く', sIns.startsWith('SET NOCOUNT ON;\nSET XACT_ABORT ON;\n'), sIns.slice(0, 80));
   check('sqlserver: 名前を角かっこで囲み、中の ] を ]] にし、OUTPUT INSERTED.* を自動の番号を持たない一時の表に入れる', sIns.includes('SELECT TOP 0 * INTO #e2e_x FROM [we]]ird] UNION ALL SELECT TOP 0 * FROM [we]]ird];\nINSERT INTO [we]]ird] ([ti]]tle], [n], [ok], [none], [long]) OUTPUT INSERTED.* INTO #e2e_x VALUES (') && sIns.includes('SELECT (SELECT * FROM #e2e_x FOR JSON PATH, INCLUDE_NULL_VALUES) AS j'), sIns);

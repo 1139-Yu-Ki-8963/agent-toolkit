@@ -25,8 +25,8 @@ try {
   for (const l of add) console.log(`足した行: ${l}`);
   console.log(`足した行の数: ${add.length}`);
   // 突き合わせを書く前の写し。phase 8 に戻るやり直しでは、この step を通らないので、写しを取り直さない(準備の検査 6 の proposals が、人の承認と比べる)。
-  // 工程が「土台」(テストケースの md のない土台の流し)のときは、突き合わせを作らないので、写しも作らない。
-  if (stage === '土台') { console.log('前の突き合わせの写し: 作らない(土台の流し)'); process.exit(0); }
+  // 工程が「土台」(テストケースの md のない土台の実行)のときは、突き合わせを作らないので、写しも作らない。
+  if (stage === '土台') { console.log('前の突き合わせの写し: 作らない(土台の実行)'); process.exit(0); }
   const match = path.join(appPath, 'e2e', `突き合わせ-${stage}.md`);
   const prev = path.join(appPath, 'e2e', '.e2e', `突き合わせ-${stage}.前.md`);
   if (fs.existsSync(match)) { fs.copyFileSync(match, prev); console.log(`前の突き合わせの写し: ${prev}(写した)`); }

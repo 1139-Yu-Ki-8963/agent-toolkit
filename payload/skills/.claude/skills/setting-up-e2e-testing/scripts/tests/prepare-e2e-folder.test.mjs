@@ -31,13 +31,13 @@ try {
   r = run(app, '結合');
   check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
   r = run(app, '土台');
-  check('工程が「土台」のときは、前の突き合わせの写しを作らない', r.status === 0 && /作らない\(土台の流し\)/.test(r.stdout) && !fs.existsSync(path.join(app, 'e2e', '.e2e', '突き合わせ-土台.前.md')));
+  check('工程が「土台」のときは、前の突き合わせの写しを作らない', r.status === 0 && /作らない\(土台の実行\)/.test(r.stdout) && !fs.existsSync(path.join(app, 'e2e', '.e2e', '突き合わせ-土台.前.md')));
   r = run(app);
   check('工程がないと終了コード 2', r.status === 2);
   r = run();
   check('引数がないと終了コード 2', r.status === 2);
 
-  // 確かめ方(レビュー 1): 前の写しを step 3-3 で 1 回だけ取ると、skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、準備の検査 6 の proposals で 2 回とも落ちる。
+  // 確認の方法(レビュー 1): 前の写しを step 3-3 で 1 回だけ取ると、skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、準備の検査 6 の proposals で 2 回とも落ちる。
   // 例 1(注文の一覧と詳細。前の突き合わせの承認は空)と、例 2(図書の貸し出しと返却。人が前の突き合わせに「しない」を書いた行がある)。
   const cases = [
     { stage: '結合', md: '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 |\n', before: '| TC-001 | データ: なし。 | データ: 注文が 1 件ある。 | docs/設計.md:3 | |\n', wrong: '| TC-001 | データ: なし。 | データ: 注文が 1 件ある。 | docs/設計.md:3 | する |\n' },

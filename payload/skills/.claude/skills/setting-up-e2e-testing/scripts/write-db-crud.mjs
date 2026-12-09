@@ -2,7 +2,7 @@
 // prep/data.ts の印の間に、テスト用の DB の汎用の操作(insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)を書く。
 // 使い方: node write-db-crud.mjs <e2e のフォルダ> <sqlite か postgres か mysql か sqlserver>
 // 終了コード: 0 は書けた、2 は呼び出しの誤りか、印が片方だけか順が逆か 2 組以上あるか、書けないとき。印の外の行は変えない。
-// 書く TypeScript は、node が型を外してそのまま流せる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
+// 書く TypeScript は、node が型を外してそのまま実行できる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -114,7 +114,7 @@ function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   } finally { conn.close(); }
 }`;
 
-// postgres: psql を引数の配列で流し、SQL を標準入力で送り、結果を JSON で読む。文字の値は、値の中にない乱数の印のドル引用にする。
+// postgres: psql を引数の配列で実行し、SQL を標準入力で送り、結果を JSON で読む。文字の値は、値の中にない乱数の印のドル引用にする。
 const POSTGRES = String.raw`import { spawnSync as crudSpawnSync } from 'node:child_process';
 import { randomBytes as crudRandomBytes } from 'node:crypto';
 export type Db = { kind: 'postgres'; psql: string[] };
@@ -137,7 +137,7 @@ function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   return JSON.parse(String(r.stdout).trim() || '[]') as Row[];
 }`;
 
-// mysql(MariaDB を含む): mysql か mariadb のクライアントを引数の配列で流し、SQL を標準入力で送り、結果を XML で読む。
+// mysql(MariaDB を含む): mysql か mariadb のクライアントを引数の配列で実行し、SQL を標準入力で送り、結果を XML で読む。
 // 名前は逆引用符、文字の値は、UTF-8 の 16 進の字(CONVERT(X'…' USING utf8mb4))にする。RETURNING がないので、作成は主キーで読み直し、更新と削除は先に数える。
 const MYSQL = String.raw`import { spawnSync as crudSpawnSync } from 'node:child_process';
 export type Db = { kind: 'mysql'; mysql: string[] };
@@ -155,7 +155,7 @@ function crudLiteral(v: Value): string {
 const crudStarts = (col: string, lit: string): string => 'INSTR(CAST(CONVERT(' + col + ' USING utf8mb4) AS BINARY), CAST(' + lit + ' AS BINARY)) = 1';
 const CRUD_COLUMNS_SQL = 'SELECT c.TABLE_NAME AS tbl, c.COLUMN_NAME AS name, c.COLUMN_TYPE AS type, (c.IS_NULLABLE = \'YES\') AS nullable, (c.COLUMN_KEY = \'PRI\') AS pk FROM information_schema.COLUMNS c JOIN information_schema.TABLES b ON b.TABLE_SCHEMA = c.TABLE_SCHEMA AND b.TABLE_NAME = c.TABLE_NAME WHERE b.TABLE_TYPE = \'BASE TABLE\' AND c.TABLE_SCHEMA = DATABASE() ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION';
 const crudXml = (s: string): string => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (m, e) => (e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? '\'' : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))));
-// SQL の文を流し、最後の結果の表の行を返す。値は、文字か null で返る。
+// SQL の文を実行し、最後の結果の表の行を返す。値は、文字か null で返る。
 function crudRun(db: Db, sql: string): Row[] {
   if (db?.kind !== 'mysql' || !Array.isArray(db.mysql) || db.mysql.length === 0) throw new Error('db は { kind: \'mysql\', mysql: [コマンド, ...引数] } の形にする');
   const r = crudSpawnSync(db.mysql[0], [...db.mysql.slice(1), '--batch', '--xml', '--default-character-set=utf8mb4'], { input: sql + ';\n', encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -191,7 +191,7 @@ function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) =>
   return Number(crudRun(db, 'SELECT count(*) INTO @e2e_n FROM ' + crudName(table) + s.where + ';\n' + s.head + s.where + ';\nSELECT @e2e_n AS n')[0].n);
 }`;
 
-// sqlserver: sqlcmd を引数の配列で流し、SQL を標準入力で送り、結果を FOR JSON の 1 つの値で読む。
+// sqlserver: sqlcmd を引数の配列で実行し、SQL を標準入力で送り、結果を FOR JSON の 1 つの値で読む。
 // 名前は角かっこ、文字の値は N'…'(改行は NCHAR(10) と NCHAR(13) でつなぎ、sqlcmd の GO と : の行を作らない)にする。作成は OUTPUT INSERTED.* を一時の表に入れて読み、更新と削除は @@ROWCOUNT を数にする。
 const SQLSERVER = String.raw`import { spawnSync as crudSpawnSync } from 'node:child_process';
 export type Db = { kind: 'sqlserver'; sqlcmd: string[] };
@@ -216,7 +216,7 @@ function crudLiteral(v: Value): string {
 }
 const crudStarts = (col: string, lit: string): string => 'CHARINDEX(' + lit + ', CAST(' + col + ' AS nvarchar(max)) COLLATE Latin1_General_BIN2) = 1';
 const CRUD_COLUMNS_SQL = 'SELECT c.TABLE_NAME AS tbl, c.COLUMN_NAME AS name, c.DATA_TYPE AS type, CAST(CASE WHEN c.IS_NULLABLE = \'YES\' THEN 1 ELSE 0 END AS bit) AS nullable, CAST(CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS t JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE k ON k.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND k.CONSTRAINT_NAME = t.CONSTRAINT_NAME WHERE t.CONSTRAINT_TYPE = \'PRIMARY KEY\' AND t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND k.COLUMN_NAME = c.COLUMN_NAME) THEN 1 ELSE 0 END AS bit) AS pk FROM INFORMATION_SCHEMA.COLUMNS c JOIN INFORMATION_SCHEMA.TABLES b ON b.TABLE_SCHEMA = c.TABLE_SCHEMA AND b.TABLE_NAME = c.TABLE_NAME WHERE b.TABLE_TYPE = \'BASE TABLE\' AND c.TABLE_SCHEMA = SCHEMA_NAME() ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION';
-// SQL の文を流し、最後の文が返した FOR JSON の値を行の配列にする。
+// SQL の文を実行し、最後の文が返した FOR JSON の値を行の配列にする。
 function crudRun(db: Db, sql: string): Row[] {
   if (db?.kind !== 'sqlserver' || !Array.isArray(db.sqlcmd) || db.sqlcmd.length === 0) throw new Error('db は { kind: \'sqlserver\', sqlcmd: [コマンド, ...引数] } の形にする');
   const r = crudSpawnSync(db.sqlcmd[0], [...db.sqlcmd.slice(1), '-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'], { input: 'SET NOCOUNT ON;\nSET XACT_ABORT ON;\n' + sql + ';\n', encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -247,7 +247,7 @@ try {
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const a = before.indexOf(BEGIN);
   const b = before.indexOf(END);
-  if ((a < 0) !== (b < 0) || b < a || before.indexOf(BEGIN, a + 1) >= 0 || before.indexOf(END, b + 1) >= 0) usage('prep/data.ts の印が、片方だけか、順が逆か、2 組以上ある(印を 1 組に直してから流す)');
+  if ((a < 0) !== (b < 0) || b < a || before.indexOf(BEGIN, a + 1) >= 0 || before.indexOf(END, b + 1) >= 0) usage('prep/data.ts の印が、片方だけか、順が逆か、2 組以上ある(印を 1 組に直してから実行する)');
   const after = a < 0 ? before + (before === '' ? '' : before.endsWith('\n') ? '\n' : '\n\n') + block + '\n' : before.slice(0, a) + block + before.slice(b + END.length);
   fs.writeFileSync(file, after);
   console.log(`書いた: prep/data.ts(${kind}。${a < 0 ? '末尾に足した' : '印の間を書き換えた'})`);

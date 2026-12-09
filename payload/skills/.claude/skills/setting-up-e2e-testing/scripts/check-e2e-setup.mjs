@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 準備の検査で流す確かめを、確かめの名前ごとに行う(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
+// 準備の検査で実行する確かめを、確かめの名前ごとに行う(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
 // 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
 // 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、pins、telemetry、tryfiles、crud、guide。
-// accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の流し)の形で確かめる。verified は、工程の引数が「土台」のとき、土台の流しの形で確かめる。
+// accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の実行)の形で確かめる。verified は、工程の引数が「土台」のとき、土台の実行の形で確かめる。
 // 終了コード: 0 は合格、1 は不合格、2 は呼び出しの誤りか、読むファイルがない(counts は、counts.json がないときも 1。proposals は、前の写しがないときも 1)。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -464,8 +464,8 @@ function untriedRows(a) {
 }
 
 // ── 件数の確かめ。automating-e2e-test-execution の check-preparation-gates.mjs の準備の検査 5 に、ここから checkCounts までを同じ形で写す。──
-// 引数: file は counts.json、report は試しを全件流した流しの report.json、guide は手引きのパス(どれも e2e のフォルダからのパス)。
-// startedAt が report.json の流し(run.startedAt から report.json を書いた時刻まで)の中の時刻で、tables(DB のカタログから取った表の一覧)が 1 つ以上あり、
+// 引数: file は counts.json、report は試しを全件実行したときの report.json、guide は手引きのパス(どれも e2e のフォルダからのパス)。
+// startedAt が report.json の実行(run.startedAt から report.json を書いた時刻まで)の中の時刻で、tables(DB のカタログから取った表の一覧)が 1 つ以上あり、
 // before と after の表の集まりが tables と同じで、件数が 0 以上の整数で、表ごとに同じ。手引きの節「データの作り方」の行「- DB のファイル: 」がファイルを指すときは、
 // そのファイルの表の一覧を node:sqlite で読み、tables と比べる。行「- 表の一覧を取る問い合わせ: 」の文が、counts.json の listQuery と同じで、prep/ か services/ の
 // コードの中にあり、tables の表の名前を引用符で囲んで持たない。行「- 数える前に消す行: 」が、「なし」の 1 行か、表ごとの「<表>: <行の条件>」の行で、その表が
@@ -486,7 +486,7 @@ async function checkCounts(file, report, guide) {
   const from = Date.parse(run.startedAt ?? '');
   const to = fs.statSync(report).mtimeMs;
   const at = Date.parse(j.startedAt ?? '');
-  if (Number.isNaN(at) || Number.isNaN(from) || at < from || at > to) fail(`${file}: startedAt「${j.startedAt}」が、${report} の流し(${run.startedAt} から report.json を書いた時刻まで)の中の時刻でない`);
+  if (Number.isNaN(at) || Number.isNaN(from) || at < from || at > to) fail(`${file}: startedAt「${j.startedAt}」が、${report} の実行(${run.startedAt} から report.json を書いた時刻まで)の中の時刻でない`);
   const tb = Array.isArray(j.tables) ? j.tables : [];
   const b = j.before ?? {};
   const a = j.after ?? {};
@@ -539,7 +539,7 @@ async function checkCounts(file, report, guide) {
 }
 // ── 件数の確かめ、ここまで ──
 
-// 見出しの表を探し、ないときは undefined を返す(table と違い、止めない)。md ありの流しで、前からの手引きが持たない新しい表を、あるときだけ見るため。
+// 見出しの表を探し、ないときは undefined を返す(table と違い、止めない)。md ありの実行で、前からの手引きが持たない新しい表を、あるときだけ見るため。
 const findTable = (file, heading) => tables(read(file)).find((x) => x.head === heading);
 // 値を囲む ` を外した字と、中身が空か「<…>」の山かっこのまま(雛形の字のまま)かを見る関数。
 // 雛形の山かっこは、値の全体が「<…>」で、引用符の外の中身が日本語の字(ひらがな、かたかな、漢字。語「か」を含む)を持つものとする。
@@ -554,20 +554,20 @@ const ALL_COLS = ['名前', 'e2e の名前', '役割', '所属', 'ユーザー�
 const CRUD_GROUP = '[準備] テスト用の DB の操作';
 const CRUD_TESTS = ['作成: 極端な値の行を足して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
 // 手引きの雛形の節(今からの 8 つと、足した 9 つ)。足した節は、欄(「- <欄の名前>: 」の行)か表の列を持ち、rows が true の表は 1 行以上を持つ。
-const GUIDE_SECTIONS = ['読んだファイルの一覧', '起動と停止', 'テスト用の環境の分け方', 'ログインの仕方', 'テスト用アカウント', '画面の一覧とたどり方', 'データの作り方', 'サンドボックスの外で流す操作'];
+const GUIDE_SECTIONS = ['読んだファイルの一覧', '起動と停止', 'テスト用の環境の分け方', 'ログインの仕方', 'テスト用アカウント', '画面の一覧とたどり方', 'データの作り方', 'サンドボックスの外で実行する操作'];
 const GUIDE_ADDED = {
   'テスト用の環境の形': { items: ['形', '根拠', '起動済みのときの応答を確かめる URL'] },
   [ALL_ACCOUNTS]: { cols: ALL_COLS, rows: true },
   '画面の一覧': { cols: ['画面', '実際に開く URL', 'ログインのあとの最初の画面からのたどり方', '開くのに要る値の作り方'], rows: true },
   '画面の言語': { items: ['画面の言語', '根拠', 'e2e.config.ts での指定'] },
-  '画面の標準の部品の作りと待ち方と癖': { cols: ['部品', '作り', '待ち方', '癖'], rows: true },
+  '画面の標準の部品の作りと待ち方と注意すべき動き': { cols: ['部品', '作り', '待ち方', '注意すべき動き'], rows: true },
   '製品の前提': { cols: ['前提', '中身', '根拠'] },
   'データの状態の作り方': { cols: ['状態', '作る手段(画面か API)', '手順', '根拠'] },
-  'テストの流し方': { items: ['1 本だけ流すコマンド', '別の設定のファイルで流すコマンド', 'ログインの setup が先に流れるか', '同時に流さない決まり'] },
+  'テストの実行の方法': { items: ['1 本だけ実行するコマンド', '別の設定のファイルで実行するコマンド', 'ログインの setup が先に実行されるか', '同時に実行しない決まり'] },
   'テスト用の DB の操作': { items: ['DB の種類', 'DB に入るコマンド', '確かめに使う表と列', '目印'] },
 };
-// 表「画面の標準の部品の作りと待ち方と癖」の列「部品」が持つ行の種類。
-const PART_KINDS = ['乗せると出る操作', '確認の窓', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
+// 表「画面の標準の部品の作りと待ち方と注意すべき動き」の列「部品」が持つ行の種類。
+const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 
 // 手引きの本文を、見出し「## 」ごとの本文の Map にする。コードの囲みの中の見出しは読まない。見出しの行は本文に入れない。
 function sectionsOf(text) {
@@ -703,7 +703,7 @@ const COMMANDS = {
   // e2e の名前と、呼び名と役割と所属の組は、行ごとに違う。役割は呼び名の中の語で、所属は呼び名の中の語か「なし」。
   // 表「テスト用のアカウントの全体」は checkAllAccounts で見て、表「テスト用アカウント」の各行の e2e の名前が、その表にあるかを見る。
   // 呼び名が仮-番号を持ち、列「確かめ」が「作らない」の行(テストケースが利用者を決めていない行)は、アプリのアカウントでないので、この確かめから除く。
-  // md の引数が - のとき(土台の流し)は、md を読まず、表「テスト用のアカウントの全体」を要るものとし、表「テスト用アカウント」は 0 行でよい。
+  // md の引数が - のとき(土台の実行)は、md を読まず、表「テスト用のアカウントの全体」を要るものとし、表「テスト用アカウント」は 0 行でよい。
   // md ありのときは、表「テスト用のアカウントの全体」があるときだけ見る(ないことは、準備の検査 12 の guide が見る)。
   accounts() {
     const [md, guide] = args;
@@ -782,7 +782,7 @@ const COMMANDS = {
     const EVIDENCE = ['手順の最初の画面に対象のデータが出る', '読む手段で対象のデータを読める'];
     // 呼び名か条件が仮-番号を持つ行(テストケースが利用者かデータを決めていない行)は、作らずに、列「確かめ」を「作らない」にしてよい。
     const unmade = (key, v) => v === '作らない' && /仮-\d+/.test(key ?? '');
-    // 工程が「土台」のとき(土台の流し)は、表「テスト用のアカウントの全体」を要るものとし、表「テスト用アカウント」と「要るデータ」は、あるときだけ見る。
+    // 工程が「土台」のとき(土台の実行)は、表「テスト用のアカウントの全体」を要るものとし、表「テスト用アカウント」と「要るデータ」は、あるときだけ見る。
     // md ありのときは、表「テスト用のアカウントの全体」があるときだけ見る(前からの手引きの合否を変えない)。
     const base = stage === '土台';
     const pick = (h, need) => (need ? table(guide, h) : findTable(guide, h));
@@ -850,7 +850,7 @@ const COMMANDS = {
     const PH = '<決める値:';
     const fromOf = (tb, r) => r[tb.cols.indexOf('元の文')] ?? '';
     const toOf = (tb, r) => r[tb.cols.indexOf('直す案')] ?? '';
-    // 人が <決める値: …> を書き直した直す案は、元の文が同じなら、流し直しても人の直す案のまま残す。
+    // 人が <決める値: …> を書き直した直す案は、元の文が同じなら、実行し直しても人の直す案のまま残す。
     const edited = p.rows.filter((x) => !toOf(p, x).includes(PH));
     for (const r of t.rows) {
       const x = toOf(t, r).includes(PH) && edited.find((y) => idOf(p, y) === idOf(t, r) && fromOf(p, y) === fromOf(t, r));
@@ -876,7 +876,7 @@ const COMMANDS = {
   },
   // urls <テストケースの md> <手引き>: tests/、prep/、services/、.e2e/try-files/ の中の、コードの拡張子のすべてのファイル(tests/auth.setup.e2e.ts を含む)を、
   // 手引きの節「ログインの仕方」の 2 つの URL とともに、checkOpenUrls で確かめる。
-  // md の引数が - のとき(土台の流し)は、テストケースの行がないものとして確かめる(auth.setup は手引きの 2 つの URL だけを開き、ほかのファイルは URL を開かない)。
+  // md の引数が - のとき(土台の実行)は、テストケースの行がないものとして確かめる(auth.setup は手引きの 2 つの URL だけを開き、ほかのファイルは URL を開かない)。
   urls() {
     const [md, guide] = args;
     if (!md || !guide) usage('urls <テストケースの md か -> <手引き>');
@@ -894,7 +894,7 @@ const COMMANDS = {
     const cases = t.rows.map((r) => ({ id: r[ic], pre: r[pc] ?? '', steps: r[sc] ?? '', prep: r[rc] ?? '' }));
     checkOpenUrls({ stage, cases, files, login: loginUrlsFrom(read(guide)) }).forEach(fail);
   },
-  // counts <counts.json> <report.json> <手引き>: startedAt が report.json の流し(run.startedAt から report.json を書いた時刻まで)の中の時刻で、
+  // counts <counts.json> <report.json> <手引き>: startedAt が report.json の実行(run.startedAt から report.json を書いた時刻まで)の中の時刻で、
   // tables(DB のカタログから取った表の一覧)が 1 つ以上あり、before と after の表の集まりが tables と同じで、件数が 0 以上の整数で、表ごとに同じ。
   // 表の一覧の確かめ: 手引きの節「データの作り方」の行「- DB のファイル: 」がファイルを指すときは、このスクリプトがそのファイルの表の一覧を読み、tables と比べる。
   // 行「- 表の一覧を取る問い合わせ: 」の文が、counts.json の listQuery と同じで、prep/ か services/ のコードの中にあり、tables の表の名前を引用符で囲んで持たない。
@@ -974,11 +974,11 @@ const COMMANDS = {
       if (!t) { fail(`節「${s}」に、表がない`); continue; }
       for (const c of want.cols) if (!t.cols.includes(c)) fail(`節「${s}」の表に、列「${c}」がない`);
       if (want.rows && t.rows.length === 0) fail(`節「${s}」の表が 0 行`);
-      if (s === '画面の標準の部品の作りと待ち方と癖') for (const k of PART_KINDS) if (!t.rows.some((r) => (r[t.cols.indexOf('部品')] ?? '').includes(k))) fail(`節「${s}」の表に、列「部品」が「${k}」を持つ行がない`);
+      if (s === '画面の標準の部品の作りと待ち方と注意すべき動き') for (const k of PART_KINDS) if (!t.rows.some((r) => (r[t.cols.indexOf('部品')] ?? '').includes(k))) fail(`節「${s}」の表に、列「部品」が「${k}」を持つ行がない`);
     }
     const item = (s, k) => (secs.has(s) ? itemOf(secs.get(s), k) : undefined);
     const shape = item('テスト用の環境の形', '形');
-    if (shape !== undefined && !['流すたびに立てて止める', '起動済みのテスト専用の環境を使う'].includes(shape)) fail(`欄「形」が「${shape}」で、「流すたびに立てて止める」か「起動済みのテスト専用の環境を使う」でない`);
+    if (shape !== undefined && !['実行のたびに立てて止める', '起動済みのテスト専用の環境を使う'].includes(shape)) fail(`欄「形」が「${shape}」で、「実行のたびに立てて止める」か「起動済みのテスト専用の環境を使う」でない`);
     const lang = item('画面の言語', '画面の言語');
     if (lang !== undefined && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) fail(`欄「画面の言語」が「${lang}」で、ja-JP のような BCP 47 の語でない`);
     const spec = item('画面の言語', 'e2e.config.ts での指定');

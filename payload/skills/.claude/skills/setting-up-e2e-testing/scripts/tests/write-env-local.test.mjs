@@ -31,7 +31,7 @@ try {
   const t2 = fs.readFileSync(file2, 'utf8');
   check('「名前=値」の名前は、その値の行にし、ほかの名前は乱数にする', r.status === 0 && /^E2E_USER_CLERK_PASSWORD=Shop-Pass-01$/m.test(t2) && /^E2E_USER_MANAGER_PASSWORD=E2e-\S{16}$/m.test(t2));
   check('「名前=値」の値も画面に出さない', !r.stdout.includes('Shop-Pass-01'));
-  // 例 2(図書の貸し出しと返却): 前の流しで乱数の行がある司書を、テストケースの字に入れ直し、ほかの行は変えない。
+  // 例 2(図書の貸し出しと返却): 前の実行で乱数の行がある司書を、テストケースの字に入れ直し、ほかの行は変えない。
   const dir3 = path.join(tmp, 'library');
   fs.mkdirSync(dir3);
   const file3 = path.join(dir3, '.env.local');
