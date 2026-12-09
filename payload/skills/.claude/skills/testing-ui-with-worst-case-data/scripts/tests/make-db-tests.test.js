@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない、選択肢の外、2 回直しても外れる)、
-// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)を確かめる。
-// 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。ブラウザは使わない。
+// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup を確かめる。
+// 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。見本の画面を測る 1 件だけが、ツールのフォルダの Chromium を使う(サンドボックスの外で実行する)。
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
@@ -867,6 +867,96 @@ console.log(JSON.stringify(out));
     assert.strictEqual(bad.status, 1);
     assert.ok(/^外れ: worst-case-lib\.ts: 雛形から書いた中身と違う$/m.test(bad.stdout) && /^外れ: ai-probe\.e2e\.ts: /m.test(bad.stdout), bad.stdout);
     assert.strictEqual(run(['--verify', '--clean', '--kit', k]).status, 2);
+  });
+
+  // ログインした人の値を、テストを実行するときに DB から引く記入(login.lookup)
+  w(path.join(kit, 'prep', 'data.ts'), "INSERT INTO team (name) VALUES ('e2e-team-a') RETURNING id\n");
+  const lookupDb = () => Object.assign(goodDb(), { login: { column: 'owner_id', lookup: { table: 'team', where: { name: 'e2e-team-a' }, pick: 'id' }, evidence: ev('client.html', 4, 'clients.owner_id = $1'), valueEvidence: ev('prep/data.ts', 1, "'e2e-team-a'") } });
+  t('lookup の記入は、where の値を含む行を根拠に合格し、buildKit は login を列と lookup(table、where、pick)にする', () => {
+    assert.deepStrictEqual(checkExtra(lookupDb()).violations, []);
+    assert.deepStrictEqual(checkExtra(lookupDb()).undecided, []);
+    assert.deepStrictEqual(M.buildKit(goodKit(), lookupDb()).login, { column: 'owner_id', lookup: { table: 'team', where: { name: 'e2e-team-a' }, pick: 'id' } });
+  });
+  t('lookup の where の値を含まない引用は「外れ: login.valueEvidence」、value と lookup の両方を書いた記入と、どちらもない記入は外れ', () => {
+    const a = lookupDb(); a.login.valueEvidence = ev('prep/data.ts', 1, 'INSERT INTO team');
+    assert.deepStrictEqual(checkExtra(a).violations.map(v => v.path), ['login.valueEvidence']);
+    assert.match(checkExtra(a).violations[0].reason, /where の列「name」の値「e2e-team-a」を含まない/);
+    const b = lookupDb(); b.login.value = 42;
+    assert.ok(checkKitDb(b, kit).violations.some(v => v.path === 'login.value' && /一緒に書けない/.test(v.reason)), JSON.stringify(checkKitDb(b, kit).violations));
+    const c = lookupDb(); delete c.login.lookup;
+    assert.ok(checkKitDb(c, kit).violations.some(v => v.path === 'login.value' && /欄「value」がない/.test(v.reason)), JSON.stringify(checkKitDb(c, kit).violations));
+  });
+  t('lookup の形の外れ(where が空、pick がない、知らない欄、名前に空白)は外れで、where の値の「決まらない」は決まらないとして出す', () => {
+    const bad = [d => { d.login.lookup.where = {}; }, d => { delete d.login.lookup.pick; }, d => { d.login.lookup.extra = 1; }, d => { d.login.lookup.table = 'te am'; }, d => { d.login.lookup.where = { 'na me': 'x' }; }];
+    for (const f of bad) { const d = lookupDb(); f(d); assert.ok(checkKitDb(d, kit).violations.length > 0, f.toString()); }
+    const e = lookupDb(); e.login.lookup.where = {}; assert.ok(checkKitDb(e, kit).violations.some(v => /欄を 1 個以上持たない/.test(v.reason)));
+    const u = lookupDb(); u.login.lookup.where.name = '決まらない'; u.login.valueEvidence = ev('prep/data.ts', 1, 'INSERT INTO team');
+    const r = checkExtra(u);
+    assert.deepStrictEqual([r.violations, r.undecided], [[], ['login.lookup.where.name']]);
+  });
+  t('CLI: lookup の記入で 8 つのファイルを書き、共通の部品は lookup を持ち、--verify は合格する。where の値の決まらないは終了コード 3', () => {
+    const k = makeKit('kit-lookup'); w(path.join(k, 'prep', 'data.ts'), "INSERT INTO team (name) VALUES ('e2e-team-a') RETURNING id\n");
+    const T = setTmp('tlookup', goodKit(), lookupDb());
+    const r = run(['--tmp', T, '--kit', k]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    const lib = fs.readFileSync(path.join(k, '.e2e', 'worst-case', 'worst-case-lib.ts'), 'utf8');
+    assert.ok(lib.includes('"lookup": {') && lib.includes('"pick": "id"') && lib.includes('"name": "e2e-team-a"'), lib.slice(0, 400));
+    const v = run(['--verify', '--tmp', T, '--kit', k]);
+    assert.strictEqual(v.status, 0, v.stdout + v.stderr);
+    const u = lookupDb(); u.login.lookup.where.name = '決まらない'; u.login.valueEvidence = ev('prep/data.ts', 1, 'INSERT INTO team');
+    const x = run(['--tmp', setTmp('tlookup3', goodKit(), u), '--kit', k]);
+    assert.strictEqual(x.status, 3, x.stdout); assert.ok(/^決まらない: login\.lookup\.where\.name$/m.test(x.stdout), x.stdout);
+  });
+  // 共通の部品が lookup で引いた値を、画面に出る行の数、ふだんの 1 行、点検用の行の login の列に使うかを、偽の DB のサービスで確かめる。
+  const probe8 = String.raw`
+const lib = await import(process.argv[2]);
+const tables = JSON.parse(process.argv[3]);
+const cols = JSON.parse(process.argv[4]);
+let seq = 100, selects = 0;
+const match = (r, w) => !w || Object.entries(w).every(([k, v]) => (v && typeof v === 'object' ? String(r[k]).startsWith(v.prefix) : r[k] === v));
+const svc = {
+  insertRows: async (t, rows) => { const inserted = rows.map((r) => ({ ...r, id: ++seq })); tables[t].push(...inserted); return { inserted, failed: [] }; },
+  selectRows: async (t, where) => { if (t === 'team') selects++; return (tables[t] ?? []).filter((r) => match(r, where)); },
+  deleteRows: async () => ({ deleted: [], failed: [] }),
+  countWhere: async (t, where) => (tables[t] ?? []).filter((r) => match(r, where)).length,
+  listColumns: async () => cols,
+};
+const out = {};
+try {
+  out.value = await lib.loginValue(svc);
+  out.shown = await lib.shownCount(svc);
+  const normal = await lib.normalRow(svc);
+  out.normalId = normal.child.id;
+  const stale = { child: { ...normal.child, owner_id: 999 }, parent: null };
+  out.rejected = await lib.insertState(svc, stale, [{ name: '一' }, { name: '二' }], 'WCabc123', []);
+  out.inserted = tables.clients.filter((r) => r.id > 100).map((r) => r.owner_id);
+  out.selects = selects;
+} catch (e) { out.err = e.message; out.tag = e.tag ?? null; }
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe8.mjs'), probe8);
+  const LC = { clients: [{ name: 'id', type: 'INTEGER', primaryKey: true }, { name: 'name', type: 'TEXT' }, { name: 'memo', type: 'TEXT' }, { name: 'owner_id', type: 'INTEGER' }], team: [{ name: 'id', type: 'INTEGER', primaryKey: true }, { name: 'name', type: 'TEXT' }] };
+  const LT = () => ({ team: [{ id: 7, name: 'e2e-team-a' }, { id: 8, name: 'other' }], clients: [{ id: 1, name: '他', memo: 'm', owner_id: 8 }, { id: 3, name: '本人', memo: 'm', owner_id: 7 }, { id: 2, name: '本人 2', memo: 'm', owner_id: 7 }] });
+  const lookupOf = (tables, cols, name) => {
+    const dir = path.join(tmp, 'lib8-' + name); const lib = path.join(dir, 'worst-case-lib.ts');
+    writeLib(lib, JSON.stringify(M.buildKit(goodKit(), lookupDb()), null, 2));
+    w(path.join(dir, 'values.json'), '{"sets":{"s":[{"name":"x"}]}}');
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe8.mjs'), lib, JSON.stringify(tables), JSON.stringify(cols)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    try { return JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
+  };
+  t('lookup: selectRows で引いた 1 行の pick の値を、画面に出る行の数とふだんの 1 行に使い、点検用の行の login の列に入れる(ふだんの 1 行の古い値を使わない)。DB からは 1 回だけ引く', () => {
+    const P = lookupOf(LT(), LC, 'ok');
+    assert.ok(!P.err, P.err);
+    assert.deepStrictEqual([P.value, P.shown, P.normalId, P.rejected, P.inserted, P.selects], [7, 2, 2, [], [7, 7], 1]);
+  });
+  t('lookup: 引けた行が 0 行か 2 行のとき、表が listColumns にないとき、where か pick の列がその表にないときは、失敗の種類 tag を持たない失敗で止まる', () => {
+    const zero = LT(); zero.team = [];
+    const two = LT(); two.team.push({ id: 9, name: 'e2e-team-a' });
+    const noTable = Object.assign({}, LC); delete noTable.team;
+    const noCol = Object.assign({}, LC, { team: [{ name: 'id', type: 'INTEGER' }] });
+    const noPick = Object.assign({}, LC, { team: [{ name: 'name', type: 'TEXT' }] });
+    const cases = [[zero, LC, /合う行が 1 行でない\(0 行\)/], [two, LC, /合う行が 1 行でない\(2 行\)/], [LT(), noTable, /表 team が、準備の一式の listColumns が返す表にない/], [LT(), noCol, /列 name が、表 team の列にない/], [LT(), noPick, /列 id が、表 team の列にない/]];
+    cases.forEach(([tb, cl, re], i) => { const P = lookupOf(tb, cl, 'bad' + i); assert.match(P.err || '', re); assert.strictEqual(P.tag, null); });
   });
 
   // 片付け

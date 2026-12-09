@@ -5,7 +5,7 @@
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
-//       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
+//       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
 // 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
@@ -118,7 +118,8 @@ function buildKit(kit, db) {
     // 画面の絞り込みの欄が探す列。絞り込みの欄がない画面は null。side は、その列がある表(child か parent)。点検用の行のその列に、目印-行の番号(4 桁)を入れる。
     filterColumn: !db.filterColumn || db.filterColumn === 'ない' ? null : { side: sideOf(db, db.filterColumn.table), column: db.filterColumn.column },
     // 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞らないときは null。ふだんの 1 行と、0 件と 1 件を作れるかの数え方は、この列がその人の値の行だけを見る。
-    login: !db.login || db.login === 'ない' ? null : { column: db.login.column, value: db.login.value },
+    // その人の値は、記入が value を持つときは value、lookup を持つときは、テストを実行するときに共通の部品が DB から引く(table の where に合う 1 行の pick の列の値)。
+    login: !db.login || db.login === 'ない' ? null : db.login.lookup ? { column: db.login.column, lookup: { table: db.login.lookup.table, where: db.login.lookup.where, pick: db.login.lookup.pick } } : { column: db.login.column, value: db.login.value },
   };
 }
 
@@ -143,6 +144,11 @@ function dbExtra(db, kit, baseDir) {
   if (L && typeof L === 'object') {
     if (set(L.column) && !L.evidence.quote.includes(L.column)) out.push({ path: 'login.evidence', reason: '引用「' + L.evidence.quote + '」が、ログインした人に結ぶ列の名前「' + L.column + '」を含まない(画面の行を読む問い合わせの、その列で行を絞る行を引く)' });
     if (set(L.value) && !L.valueEvidence.quote.includes(String(L.value))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、ログインした人の値「' + L.value + '」を含まない(その人の値を含む行を引く)' });
+    // lookup は、where の値の根拠の行を、value と同じく確かめる。表と列が listColumns にあるかは、記入を確かめるときに DB の列の一覧がないので、テストを実行するときに共通の部品が確かめる。
+    const Q = L.lookup;
+    if (Q && typeof Q === 'object') {
+      for (const [c, v] of Object.entries(Q.where || {})) if (set(v) && !L.valueEvidence.quote.includes(String(v))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、lookup の where の列「' + c + '」の値「' + v + '」を含まない(準備情報.json か準備の一式のコードの、その値を含む行を引く)' });
+    }
   }
   const P = db.parent;
   if (P && typeof P === 'object') {

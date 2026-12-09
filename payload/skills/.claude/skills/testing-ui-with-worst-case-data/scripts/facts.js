@@ -51,6 +51,9 @@ function reasonOf(e) {
     case 'required': return '欄「' + p.missingProperty + '」がない';
     case 'additionalProperties': return '決まっていない欄「' + p.additionalProperty + '」がある';
     case 'not': return '使えない値';
+    case 'minProperties': return '欄を ' + p.limit + ' 個以上持たない';
+    case 'propertyNames': return '欄の名前「' + p.propertyName + '」が決まった形でない';
+    case 'false schema': return 'この欄は、ほかの欄と一緒に書けない';
     default: return e.message;
   }
 }

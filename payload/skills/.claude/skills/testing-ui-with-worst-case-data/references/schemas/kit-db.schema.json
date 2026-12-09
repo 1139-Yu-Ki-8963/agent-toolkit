@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表、親の表、一意の列、ログインした人に結ぶ列、絞り込みの欄が探す列",
+  "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表、親の表、一意の列、ログインした人に結ぶ列とその人の値(固定の値 value か、テストを実行するときに DB から引く形 lookup)、絞り込みの欄が探す列",
   "type": "object",
   "additionalProperties": false,
   "required": ["service", "child", "parent", "login", "filterColumn"],
@@ -69,10 +69,28 @@
       "else": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["column", "value", "evidence", "valueEvidence"],
+        "required": ["column", "evidence", "valueEvidence"],
+        "if": { "required": ["lookup"] },
+        "then": { "properties": { "value": false } },
+        "else": { "required": ["value"] },
         "properties": {
           "column": { "$ref": "#/$defs/name" },
           "value": { "type": ["string", "number"], "minLength": 1 },
+          "lookup": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["table", "where", "pick"],
+            "properties": {
+              "table": { "$ref": "#/$defs/name" },
+              "where": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": { "$ref": "#/$defs/name" },
+                "additionalProperties": { "type": ["string", "number"], "minLength": 1 }
+              },
+              "pick": { "$ref": "#/$defs/name" }
+            }
+          },
           "evidence": { "$ref": "#/$defs/evidence" },
           "valueEvidence": { "$ref": "#/$defs/evidence" }
         }

@@ -28,7 +28,7 @@
 
 ## 記入 kit.json と kit-db.json の書き方
 
-実行者は、準備の一式の `準備情報.json` とコードを読み、次の事実を、根拠付きで 2 つの JSON に書く。根拠 `evidence` は、`{ "file": "<ファイルのパス>", "line": <1 から始まる行番号>, "quote": "<その行の文字そのまま。4 文字以上>" }` の形とし、スクリプトが、その行にその文字があるかを確かめる。ファイルのパスは、絶対パスか、準備の一式のフォルダからの相対パスとする。決まらない事実には、語「決まらない」を書き、スクリプトは「決まらない: <場所>」を出して終了コード 3 で止まる。既定の値で埋めない。外れた所は 1 行ずつ出し、2 回直しても外れたときは止まる。
+実行者は、準備の一式の `準備情報.json` とコードを読み、次の事実を、根拠付きで 2 つの JSON に書く。根拠 `evidence` は、`{ "file": "<ファイルのパス>", "line": <1 から始まる行番号>, "quote": "<その行の文字そのまま。4 文字以上>" }` の形とし、スクリプトが、その行にその文字があるかを確かめる。ファイルのパスは、絶対パスか、準備の一式のフォルダからの相対パスとする。決まらない事実には、語「決まらない」を書き(`login` のその人の値は、`value` と `lookup` のどちらでも根拠を示せないときだけ「決まらない」とする)、スクリプトは「決まらない: <場所>」を出して終了コード 3 で止まる。既定の値で埋めない。外れた所は 1 行ずつ出し、2 回直しても外れたときは止まる。
 
 `<一時フォルダ>/kit.json`(形は `references/schemas/kit.schema.json`。`scripts/facts.js` が確かめる)は、画面と操作の事実を持つ。
 
@@ -46,10 +46,12 @@
 | `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
 | `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。目印を入れる列は、書かない。スクリプトが、準備の一式の `listColumns` が返す子の表の列の一覧から、次の決まりで選ぶ。子の表の列のうち、主キーでも一意の列でも親に結ぶ列でもない、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を候補とし、表の定義の順に並べる。候補のうち、点検用の値 `values.json` の項目に使われていない最初の列を、目印の列とする(画面の項目の値を目印で潰さないため)。すべて使われているときは、候補の最初の列とする。候補がないときは、一意の列のうち文字の型の列を候補とする。それもないときは、テストが止まる | 準備情報.json の `データ.kinds` と、DB の定義のコード |
 | `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "evidence": … }`。ないときは `"ない"`。根拠 `evidence` の引用は、親の表の名前を含む行(複数の行に書いた問い合わせでは、JOIN の行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。`<スキーマ>.<表>` の名前は、表の名前の部分で照らし合わせる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
-| `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }`。ないときは `"ない"`。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、その人の値を含む行とし、スクリプトが確かめる | 画面の行を読む問い合わせと、準備情報.json の `アカウント.accounts` のテスト専用の利用者の行と、その利用者を足す準備の一式のファイル(事前準備のアカウントの行は読まない) |
+| `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }` か、`value` の代わりに `"lookup": { "table": "<その人の値を持つ表>", "where": { "<列>": "<固定の値>" }, "pick": "<その人の値の列>" }` を持つ形。ないときは `"ない"`。その人の値が、ファイルに書いた固定の値のときは `value` を、テスト用の環境を立てるたびに DB が振る値(`INSERT … RETURNING id` で振る id のように、どのファイルにも書いていない値)のときは `lookup` を書く。`value` と `lookup` は、一緒に書かない。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、`value` のときはその人の値を含む行、`lookup` のときは `where` のすべての値を含む行(準備情報.json か、その行を足す準備の一式のコードの行)とし、スクリプトが確かめる。`where` の値は、その行の文字そのままの固定の値とする。テストは、`lookup` の表と `where` と `pick` の列が、準備の一式の `listColumns` の列の一覧にあるかを確かめてから、準備の一式の `selectRows` で `where` に合う 1 行を引き、`pick` の列の値をその人の値にする。表か列がないときと、引けた行が 1 行でないときは、テストが、失敗の種類を持たない失敗で止まる | 画面の行を読む問い合わせと、準備情報.json の `アカウント.accounts` のテスト専用の利用者の行と、その利用者を足す準備の一式のファイル(事前準備のアカウントの行は読まない) |
 | `filterColumn` | 画面に絞り込みの欄があるとき(`kit.json` の `filter` の `inputSelector` が「ない」でないとき)だけ `{ "table": "<子の表か親の表>", "column": "<絞り込みの欄が探す列>", "evidence": … }`。絞り込みの欄がないとき(`inputSelector` が「ない」のとき)は `"ない"`。`evidence` の引用は、画面の行を読む問い合わせの、その列で絞る行(列の名前と、比べる式 `=`、`LIKE`、`IN`、`<`、`>` のどれかを含む行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。絞り込みの欄があるのに「ない」と書いたとき、ないのに書いたとき、表が子の表でも親の表でもないときは、外れになる。絞り込みの欄が 2 つ以上あるときは、画面のコードで最初に出る、文字を入れる欄(`maxlength` がないか 8 以上の `input`)が探す列を書く | 画面の行を読む問い合わせ(サーバーのコードと SQL)と、画面のコード |
 
 - 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "準備情報.json", "line": 61, "quote": "\"url\": \"/clients\"" } }`
+- `lookup` の例(架空の値): `"login": { "column": "team_id", "lookup": { "table": "team", "where": { "name": "e2e-team-a" }, "pick": "id" }, "evidence": { "file": "../backend/app/routers/members.py", "line": 60, "quote": "TeamMembership.team_id == our_team_id" }, "valueEvidence": { "file": "prep/data.ts", "line": 70, "quote": "'e2e-team-a'" } }`
+- `lookup` の値は、ふだんの 1 行を読むテストが行を読む前に引き、行を入れるテスト(測る、赤い枠を撮る、調べる)が点検用の行を組み立てる前に引き、点検用の行のログインした人に結ぶ列に入れる。ふだんの 1 行を読むテストで引けないときは step 3-8 が中止し、測るテストで引けないときは、測るテストが `failure.json` を書かずに失敗するので、調べて合わせる step へ進む。
 - `login.column` が `parent.joinColumn` と同じときは、点検用の行ごとに作る親の行が、ログインした人に結ばれないので、スクリプトは、DB の道では扱えないとして終了コード 2 で止まる。
 - ふだんの 1 行は、テスト「ふだんの 1 行を読む」が、準備の一式の `selectRows` で、画面に出る子の表の行(`login` があるときは、その列がその人の値の行)のうち主キーが最小の行と、その行が `joinColumn` で結ぶ親の行から取り、`kit-rows.json` に書く。
 - 画面に出る子の表の行がないときは、テストが、準備の一式の `listColumns` の子の表の列の一覧から、ふだんの 1 行を作り、`kit-rows.json` の `built` を `true` にする。主キーの列と値なしを許す列は `null`、値なしを許さない列は型ごとの決まった値(数の型は `0`、真偽の型は `false`、ほかは空の文字)、ログインした人に結ぶ列はその人の値にする。作った行は、テスト用の DB に入れない。親の表があるときは、結ぶ親の行を決められないので、テストは止まる。
@@ -140,7 +142,7 @@ import * as ADAPTER from './adapter.ts';
 // 値の組を、中まで書き換えられないようにする。アダプタが、絞り込みの欄や列の決まりを変えられないようにするため。
 const deepFreeze = <T,>(o: T): T => { if (o && typeof o === 'object') { for (const v of Object.values(o)) deepFreeze(v); Object.freeze(o); } return o; };
 export const KIT = deepFreeze(⟦KIT⟧);
-// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と値。ないときは null)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child、parent、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
 export const FACTS_FILE = ⟦FACTS_FILE⟧;
@@ -161,6 +163,26 @@ const columnsCache = new WeakMap<object, Promise<Record<string, any[]>>>();
 export function allColumns(svc: any): Promise<Record<string, any[]>> {
   if (!columnsCache.has(svc)) columnsCache.set(svc, Promise.resolve(svc.listColumns()));
   return columnsCache.get(svc)!;
+}
+
+// ログインした人に結ぶ列の、その人の値。KIT.login が value を持つときはその値、lookup を持つときは、準備の一式の selectRows で、lookup の表の where に合う 1 行を引き、pick の列の値にする(テスト用の環境を立てるたびに DB が振る値のため)。DB のサービスごとに 1 回だけ引く。
+const loginCache = new WeakMap<object, Promise<unknown>>();
+export function loginValue(svc: any): Promise<unknown> {
+  const L: any = KIT.login;
+  if (!L) return Promise.resolve(null);
+  if (!loginCache.has(svc)) loginCache.set(svc, L.lookup ? lookupLogin(svc, L.lookup) : Promise.resolve(L.value));
+  return loginCache.get(svc)!;
+}
+
+// lookup の表と、where と pick の列が、準備の一式の listColumns の列の一覧にあるかを確かめてから、行を引く。表か列がないときと、引けた行が 1 行でないときは止まる(失敗の種類 tag を持たない Error)。
+async function lookupLogin(svc: any, q: { table: string; where: Row; pick: string }): Promise<unknown> {
+  const cols: { name: string }[] | undefined = (await allColumns(svc))[q.table];
+  if (!cols) throw new Error('ログインした人の値を引く表 ' + q.table + ' が、準備の一式の listColumns が返す表にない');
+  const names = new Set<string>(cols.map((c) => c.name));
+  for (const c of [...Object.keys(q.where), q.pick]) if (!names.has(c)) throw new Error('ログインした人の値を引く列 ' + c + ' が、表 ' + q.table + ' の列にない');
+  const rows: Row[] = await svc.selectRows(q.table, { ...q.where });
+  if (rows.length !== 1) throw new Error('ログインした人の値を引く表 ' + q.table + ' の、' + JSON.stringify(q.where) + ' に合う行が 1 行でない(' + rows.length + ' 行)');
+  return rows[0][q.pick];
 }
 
 // DB のサービスを返す。4 つの操作のどれかがないときは、準備の一式に操作を用意させるために止まる。
@@ -222,12 +244,12 @@ export async function counts(svc: any): Promise<Record<string, number>> {
 
 const order = (a: any, b: any) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
 
-// 画面に出る子の表の行の条件。KIT.login があるときは、ログインした人に結ぶ列がその人の値の行、ないときは子の表の全部の行。
-const shownWhere = (): Row | null => (KIT.login ? { [KIT.login.column]: KIT.login.value } : null);
+// 画面に出る子の表の行の条件。KIT.login があるときは、ログインした人に結ぶ列がその人の値(loginValue)の行、ないときは子の表の全部の行。
+const shownWhere = async (svc: any): Promise<Row | null> => (KIT.login ? { [KIT.login.column]: await loginValue(svc) } : null);
 
 // 画面に出る子の表の行の数。絞り込みの欄がない画面で、0 件と 1 件の状態を作れるかを、この数で決める。
 export async function shownCount(svc: any): Promise<number> {
-  const w = shownWhere();
+  const w = await shownWhere(svc);
   return w ? svc.countWhere(KIT.child.table, w) : svc.countWhere(KIT.child.table);
 }
 
@@ -242,8 +264,9 @@ async function builtRow(svc: any): Promise<Normal> {
   const cols: { name: string; type: string; nullable?: boolean; primaryKey?: boolean }[] = (await allColumns(svc))[KIT.child.table] ?? [];
   if (cols.length === 0) throw new Error('画面に出る子の表 ' + KIT.child.table + ' の行がテスト用の DB になく、listColumns がこの表の列を返さないので、ふだんの 1 行を作れない');
   const child: Row = {};
+  const who = await loginValue(svc);
   for (const c of cols) {
-    if (KIT.login && c.name === KIT.login.column) child[c.name] = KIT.login.value;
+    if (KIT.login && c.name === KIT.login.column) child[c.name] = who;
     else if (isKey(c, KIT.child.primaryKey) || c.nullable === true) child[c.name] = null;
     else child[c.name] = NUM_TYPE.test(c.type) ? 0 : BOOL_TYPE.test(c.type) ? false : '';
   }
@@ -274,7 +297,7 @@ export async function columnsOf(svc: any): Promise<Record<string, { nullable: bo
 
 // ふだんの 1 行。画面に出る子の表の行(KIT.login があるときは、その人の行)のうち主キーが最小の行と、その行が結ぶ親の行。画面に出る行がないときは、builtRow が作る。
 export async function normalRow(svc: any): Promise<Normal> {
-  const w = shownWhere();
+  const w = await shownWhere(svc);
   const rows: Row[] = w ? await svc.selectRows(KIT.child.table, w) : await svc.selectRows(KIT.child.table);
   if (rows.length === 0) return builtRow(svc);
   const pk = KIT.child.primaryKey;
@@ -388,10 +411,18 @@ export async function patchRows(rows: Row[], side: 'child' | 'parent', table: st
   return out;
 }
 
+// 組み立てた子の行の、ログインした人に結ぶ列に、その人の値(loginValue)を入れる。kit-rows.json を書いたあとにテスト用の環境を立て直しても、今の DB のその人の値で入れるため。
+async function withLogin(svc: any, built: { child: Row; parent: Row | null }[]): Promise<{ child: Row; parent: Row | null }[]> {
+  if (!KIT.login) return built;
+  const who = await loginValue(svc);
+  for (const b of built) b.child[KIT.login.column] = who;
+  return built;
+}
+
 // 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。入れる前に、合わせ方の keys で主キーの値を入れ、アダプタの patchRow で行を直す。DB が受け付けなかった行は、行の番号と DB の理由を返す。
 export async function insertState(svc: any, normal: Normal, values: Row[], mark: string, parentIds: unknown[]): Promise<{ index: number; reason: string }[]> {
   const markCol = await markColumnOf(svc);
-  const built = build(normal, JSON.parse(JSON.stringify(values)), mark, markCol);
+  const built = await withLogin(svc, build(normal, JSON.parse(JSON.stringify(values)), mark, markCol));
   if (KIT.parent) {
     const ps = await patchRows(built.map((b) => b.parent as Row), 'parent', KIT.parent.table, markCol);
     await assignKeys(svc, ps, 'parent', KIT.parent.table, KIT.parent.primaryKey, mark);
@@ -556,7 +587,7 @@ const TEXT_KEY = /char|text|clob|string|uuid/i;
 
 // 調べる道具(DB が受け付けないとき)。状態の 1 行目を組み立て(入れない)、列の一覧と突き合わせて、値なし(値がなく、値なしを許さず、既定の値を持たない列)、長さ(長さの上限を超える列)、採番なしの主キー(既定の値を持つと分かる主キーを除き、文字の型か、既定の値を持たないと分かる主キーで、値がない列)に当たる列を返す。DB の誤りの文は読まない(DB ごとに文が違うため)。
 export async function probeRejected(svc: any, normal: Normal, values: Row[], mark: string): Promise<{ table: string; column: string; why: string; type: string }[]> {
-  const first = build(normal, JSON.parse(JSON.stringify(values.slice(0, 1))), mark, await markColumnOf(svc))[0];
+  const first = (await withLogin(svc, build(normal, JSON.parse(JSON.stringify(values.slice(0, 1))), mark, await markColumnOf(svc))))[0];
   const all = await allColumns(svc);
   const out: { table: string; column: string; why: string; type: string }[] = [];
   const look = (row: Row | null, table: string, key: string) => {
