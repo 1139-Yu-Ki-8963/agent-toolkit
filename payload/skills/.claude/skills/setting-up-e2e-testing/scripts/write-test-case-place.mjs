@@ -15,9 +15,9 @@ const OLD_RESULT = '結果(合格、不合格、未実施)';
 // 列の位置で値を取り出す後の step が誤らないように、15 列の並びを決めるため
 const COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', RESULT, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 const [srcPath, e2eDir, ...extra] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!srcPath || !e2eDir || extra.length > 0) stop('write-test-case-place.mjs <元の md のパス> <e2e のフォルダ>');
-const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
+const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!srcPath || !e2eDir || extra.length > 0) stop('引数の数が違う', 'node write-test-case-place.mjs "<元の md のパス>" "<e2e のフォルダ>" の形で実行し直す');
+const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`, 'パスと読み取りの権限を直して実行し直す'); } };
 const text = read(srcPath);
 const src = text.split('\n');
 // 両端の | を除き、逆斜線で逃がした \| では分けずにセルにするため
@@ -51,13 +51,13 @@ function tableRanges(lines) {
 // 1 行目の見出し「# <工程>のテストケース」から、場所のファイルのパスに入れる工程を取り出すため
 const stage = src[0].match(/^#\s+(.+)のテストケース\s*$/)?.[1];
 // パスの区切りを持つ工程で、場所のファイルを e2e のフォルダの外に書かないため
-if (!stage || /[/\\]/.test(stage)) stop('元の md の 1 行目が、見出し「# <工程>のテストケース」でない');
+if (!stage || /[/\\]/.test(stage)) stop('元の md の 1 行目が、見出し「# <工程>のテストケース」でない', 'designing-black-box-test-cases で 1 行目を「# <工程>のテストケース」の形にし、人が承認してから、もう一度依頼してもらう');
 const ranges = tableRanges(src);
 // designing-black-box-test-cases の形で、最初の表がテストケースの表のため
 const main = ranges[0];
 const kari = ranges.find((r) => r.head === '仮に決めた点');
-if (!main || !kari) stop('元の md に、テストケースの表か節「仮に決めた点」の表がない');
-if (!cells(src[main.start]).includes('つながる前の行')) stop('元の md が、列「つながる前の行」を持たない 14 列の古い形である');
+if (!main || !kari) stop('元の md に、テストケースの表か節「仮に決めた点」の表がない', 'designing-black-box-test-cases で、2 つの表を持つ形に作り直し、人が承認してから、もう一度依頼してもらう');
+if (!cells(src[main.start]).includes('つながる前の行')) stop('元の md が、列「つながる前の行」を持たない 14 列の古い形である', 'designing-black-box-test-cases で今の形(15 列)に作り直し、人が承認してから、もう一度依頼してもらう');
 
 const errors = [];
 const notes = [];
@@ -98,12 +98,14 @@ if (errors.length === 0) {
   try {
     fs.mkdirSync(path.dirname(place), { recursive: true });
     fs.writeFileSync(place, `${abs}\n`);
-  } catch (e) { stop(`書けない: ${place}: ${e.message}`); }
+  } catch (e) { stop(`書けない: ${place}(${e.message})`, 'e2e のフォルダの書き込みの権限を直して実行し直す'); }
   if (read(place) !== `${abs}\n`) errors.push(`${place}: 中身が、元の md の絶対パスの 1 行でない`);
   if (read(srcPath) !== text) errors.push(`${srcPath}: 確かめの間に、元の md が変わった`);
   if (errors.length === 0) console.log(`場所のファイル: ${place}`);
 }
-for (const e of errors) console.log(e);
+// 失敗の文は標準エラーに、提案の行と結果の行は標準出力に出すため
+for (const e of errors) console.error(e);
 for (const n of notes) console.log(n);
-console.log(errors.length > 0 ? `問題あり: ${errors.length} 件(提案 ${notes.length} 件)` : `問題なし(提案 ${notes.length} 件)`);
+if (errors.length > 0) console.error(`問題あり: ${errors.length} 件(提案 ${notes.length} 件)。直し方: 上の行が挙げた箇所を、designing-black-box-test-cases で元の md の側で直し、人が承認してから、もう一度依頼してもらう`);
+else console.log(`問題なし(提案 ${notes.length} 件)`);
 process.exit(errors.length > 0 ? 1 : 0);

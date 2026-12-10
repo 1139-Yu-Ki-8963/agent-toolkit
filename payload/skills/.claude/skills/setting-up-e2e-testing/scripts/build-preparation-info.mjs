@@ -636,15 +636,15 @@ const safeScript = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, 
 
 async function main() {
   const [dirArg] = process.argv.slice(2);
-  if (!dirArg) { console.log('呼び出しの誤り: build-preparation-info.mjs <e2e のフォルダ>'); process.exit(2); }
+  if (!dirArg) { console.error('呼び出しの誤り: e2e のフォルダが渡されていない。直し方: node build-preparation-info.mjs "<e2e のフォルダ>" の形で、アプリのリポジトリの e2e/ のパスを 1 つ渡して実行し直す'); process.exit(2); }
   const e2e = resolve(dirArg);
   const file = join(e2e, 'info', '準備情報.json');
   let data;
-  try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.log(`${file}: 読めないか、JSON でない(${e.message})`); process.exit(1); }
+  try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`${file}: 読めないか、JSON でない(${e.message})。直し方: info/準備情報.json を、準備情報の雛形.md の形の JSON として書き直してから実行し直す`); process.exit(1); }
   const errors = validate(data);
   if (errors.length > 0) {
-    for (const e of errors) console.log(e);
-    console.log(`問題あり: 準備情報.json が形に合わない欄 ${errors.length} 件`);
+    for (const e of errors) console.error(e);
+    console.error(`問題あり: 準備情報.json が形に合わない欄 ${errors.length} 件。直し方: 上の行が挙げた欄を、準備情報の雛形.md の形に合わせて info/準備情報.json で直し、実行し直す`);
     process.exit(1);
   }
 
@@ -659,7 +659,7 @@ async function main() {
     const umd = join(tools, 'node_modules/minisearch/dist/umd/index.js');
     if (!existsSync(umd)) throw new Error(`${umd} がない`);
     umdSource = readFileSync(umd, 'utf8');
-  } catch (e) { console.log(`呼び出しの誤り: ${tools}/node_modules の eta か minisearch を読めない(SKILL.md の章「前提ツール」のコマンドで、スキルのツールのフォルダに入れる。${e.message})`); process.exit(2); }
+  } catch (e) { console.error(`呼び出しの誤り: ${tools}/node_modules の eta か minisearch を読めない(${e.message})。直し方: SKILL.md の章「前提ツール」のコマンドで、スキルのツールのフォルダに入れてから実行し直す`); process.exit(2); }
 
   // 根拠の source.file と、行の ref が指す先を確かめる。絶対パスはそのまま、相対パスはリポジトリ(e2e のフォルダの親)の下から探す。ないときは警告だけを出す。
   const repo = join(e2e, '..');

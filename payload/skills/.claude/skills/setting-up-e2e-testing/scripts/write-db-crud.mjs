@@ -11,9 +11,9 @@ import path from 'node:path';
 // lib/data.ts を書ける DB の種類を、汎用の操作を持つ 4 つに決めるため
 const KINDS = ['sqlite', 'postgres', 'mysql', 'sqlserver'];
 const [dir, kind] = process.argv.slice(2);
-const usage = (m) => { console.error(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!dir || !KINDS.includes(kind)) usage(`write-db-crud.mjs <e2e のフォルダ> <${KINDS.join(' か ')}>(4 つ以外の DB は、スキルが lib/data.ts を書かないので、プロジェクトが書き、頭の 2 行目を「// プロジェクトが持つ。スキルは上書きしない」にする)`);
-if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`フォルダがない: ${dir}`);
+const usage = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!dir || !KINDS.includes(kind)) usage('e2e のフォルダか DB の種類が渡されていない', `node write-db-crud.mjs "<e2e のフォルダ>" <${KINDS.join(' か ')}> の形で実行し直す(4 つ以外の DB は、スキルが lib/data.ts を書かないので、プロジェクトが書き、頭の 2 行目を「// プロジェクトが持つ。スキルは上書きしない」にする)`);
+if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`フォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
 // 頭の 2 行。1 行目は雛形の名前と版、2 行目は持ち主。2 行目がプロジェクトの行のファイルは、プロジェクトが書いたので上書きしない。4 つ以外の DB は、スキルが書かず、プロジェクトが書いて 2 行目をプロジェクトの行にする。
 export const VERSION = '2.0.0';
 export const HEAD = ['// 雛形: lib/data.ts(write-db-crud.mjs) ' + VERSION, '// スキルが作り直す。手で直さない。4 つ以外の DB は、スキルが書かず、プロジェクトが書き、この行を「// プロジェクトが持つ。スキルは上書きしない」にする'];
@@ -275,13 +275,13 @@ const file = path.join(dir, 'lib', 'data.ts');
 const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 // 頭の 5 行のどれかにプロジェクトの行があれば、プロジェクトが持つファイルとして書かない。
 if (before.split('\n').slice(0, 5).some((l) => l.trim() === PROJECT_LINE)) {
-  console.error('書かなかった: lib/data.ts はプロジェクトが持つ(頭に「' + PROJECT_LINE + '」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる');
+  console.error('書かなかった: lib/data.ts はプロジェクトが持つ(頭に「' + PROJECT_LINE + '」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる。直し方: スキルに書かせるときは、頭の行を消して実行し直す。プロジェクトが持つままにするときは、何もせずに次へ進む');
   process.exit(3);
 }
 // 前の版の印があると、全体を作り直すときに印の外のアプリ用の関数が消えるので、書かずに止める。
 const oldMark = before.split('\n').map((l) => l.trim()).find((l) => OLD_MARKS.includes(l));
 if (oldMark !== undefined) {
-  console.error('前の版の印: ' + oldMark + '。印の外の行を lib/services/app-data.ts に移してから流し直す');
+  console.error('前の版の印: ' + oldMark + '。印の外の行を lib/services/app-data.ts に移してから流し直す。直し方: リファレンス「準備のファイルの書き方」の章「古い方法」の手順で、lib/data.ts を移して消してから、同じコマンドを実行し直す');
   process.exit(4);
 }
 if (before === after) { console.log(`変更なし: lib/data.ts(${kind})`); process.exit(0); }
@@ -290,5 +290,5 @@ try {
   fs.writeFileSync(file, after);
   console.log(`書いた: lib/data.ts(${kind}。全体を作り直した)`);
 } catch (e) {
-  usage(`lib/data.ts を書けない: ${e.message}`);
+  usage(`lib/data.ts を書けない(${e.message})`, 'e2e/lib/ の書き込みの権限を直して実行し直す');
 }

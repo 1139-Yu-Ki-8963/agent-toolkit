@@ -13,17 +13,17 @@ import { parseEnv } from 'node:util';
 import { randomBytes } from 'node:crypto';
 
 const [dir, ...pairs] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!dir || pairs.length === 0 || pairs.length % 2 !== 0) stop('write-generated-env.mjs <e2e のフォルダ> <名前> <呼び名> [<名前> <呼び名> ...]');
-if (pairs.some((a) => a.includes('='))) stop('引数は <名前> と呼び名だけを受ける。「=」を含む引数(パスワードの字)は渡さない');
+const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!dir || pairs.length === 0 || pairs.length % 2 !== 0) stop('引数が足りないか、<名前> と呼び名の組になっていない', 'node write-generated-env.mjs "<e2e のフォルダ>" <名前> <呼び名> [<名前> <呼び名> ...] の形で実行し直す');
+if (pairs.some((a) => a.includes('='))) stop('「=」を含む引数(パスワードの字)を受け取った', '引数を <名前> と呼び名だけにして実行し直す。パスワードの字は渡さない');
 const want = [];
 // 引数を <名前> と呼び名の組ごとに読むため
 for (let i = 0; i < pairs.length; i += 2) {
   const [key, role] = [pairs[i], pairs[i + 1].trim()];
   // 足した利用者を名前で見分け、check-users-env.mjs の確かめを通るようにするため
-  if (!/^E2E_[A-Z0-9_]+$/.test(key)) stop(`${i + 2} 番目の引数: <名前> は E2E_ で始まる英大文字と数字と _ だけの字`);
+  if (!/^E2E_[A-Z0-9_]+$/.test(key)) stop(`${i + 2} 番目の引数: <名前> が E2E_ で始まる英大文字と数字と _ だけの字でない`, '<名前> を E2E_ で始まる英大文字と数字と _ だけの字に直して実行し直す');
   // .env の 1 行の値として崩れずに書けるようにするため
-  if (role === '' || /["\n\r\\]/.test(role)) stop(`${i + 3} 番目の引数: 呼び名が空か、" か \\ か改行を持つ`);
+  if (role === '' || /["\n\r\\]/.test(role)) stop(`${i + 3} 番目の引数: 呼び名が空か、" か \\ か改行を持つ`, '呼び名を、テストケースの前提条件の「だれ:」の語のまま、これらの字を除いて渡し直す');
   if (!want.some((w) => w.key === key)) want.push({ key, role });
 }
 const file = path.join(dir, 'secrets', 'generated.env');
@@ -32,7 +32,7 @@ const keysIn = (p) => (fs.existsSync(p) ? Object.keys(parseEnv(fs.readFileSync(p
 try {
   const inUsers = new Set(keysIn(path.join(dir, 'secrets', 'users.env')));
   const clash = want.filter((w) => inUsers.has(w.key)).map((w) => w.key);
-  if (clash.length > 0) stop(`users.env にある <名前> は足さない: ${clash.join('、')}`);
+  if (clash.length > 0) stop(`users.env にある <名前> は足さない: ${clash.join('、')}`, '引数から、その <名前> を除いて実行し直す');
   const have = new Set(keysIn(file));
   const add = want.filter((w) => !have.has(w.key));
   // 空白か #、一重引用符、逆引用符を持つ呼び名を、parseEnv が同じ字で読めるようにするため
@@ -52,5 +52,5 @@ try {
   console.log(`書いた利用者の数: ${add.length}`);
   console.log(`前からあった利用者の数: ${want.length - add.length}`);
 } catch (e) {
-  stop(`書けない: ${file}: ${e.code ?? e.message}`);
+  stop(`書けない: ${file}(${e.code ?? e.message})`, 'secrets/ のフォルダの書き込みの権限を確かめ、使う人が同じコマンドを実行し直す');
 }

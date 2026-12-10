@@ -67,13 +67,19 @@ try {
     fs.mkdirSync(path.dirname(matchPath), { recursive: true });
     fs.writeFileSync(matchPath, `${HEAD}${c.before}`);
     check(`${c.stage}: 前の写しは、既にある突き合わせ(cases/<工程>/突き合わせ.md)を写す`, run(app, c.stage).status === 0 && fs.readFileSync(path.join(e2e, 'work', '.e2e', `突き合わせ-${c.stage}.前.md`), 'utf8') === `${HEAD}${c.before}`);
-    const gate = () => spawnSync(process.execPath, [checker, e2e, 'proposals', `cases/${c.stage}/突き合わせ.md`, `work/.e2e/突き合わせ-${c.stage}.前.md`, mdPath], { encoding: 'utf8' });
+    // 失敗の文は標準エラーに出るので、標準出力と標準エラーをつなげて見る
+    const gate = () => { const g = spawnSync(process.execPath, [checker, e2e, 'proposals', `cases/${c.stage}/突き合わせ.md`, `work/.e2e/突き合わせ-${c.stage}.前.md`, mdPath], { encoding: 'utf8' }); return { ...g, stdout: g.stdout + g.stderr }; };
     fs.writeFileSync(matchPath, `${HEAD}${c.wrong}`);
     const g1 = gate();
     fs.writeFileSync(matchPath, `${HEAD}${c.wrong}`);
     const g2 = gate();
     // 準備の検査 6 の出力が、承認の違反を持つことを確かめるため
     check(`${c.stage}: skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、準備の検査 6 が 2 回とも落ちる`, g1.status === 1 && g2.status === 1 && /承認が「する」で/.test(g2.stdout), g2.stdout);
+  }
+  // 失敗の文が、標準エラーに、何が起きたかと直し方を持つことを確かめるため
+  for (const args of [[], [path.join(tmp, 'ない'), '結合']]) {
+    const bad = run(...args);
+    check(`呼び出しの誤りは標準エラーに直し方を出す(${args.length} 引数)`, bad.status === 2 && bad.stdout === '' && /呼び出しの誤り: .+。直し方: /.test(bad.stderr), bad.stdout + bad.stderr);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

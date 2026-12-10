@@ -284,7 +284,7 @@ export function maskLines(text, { code = false, known = [], seen = [], stdin = f
 }
 
 function main(args) {
-  const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
   let range = null;
   let grep = null;
   let secretsDir = '';
@@ -294,29 +294,29 @@ function main(args) {
     if (args[i] === '--lines') {
       // --lines の値を <開始>-<終わり> の 2 つの数で読むため
       const m = /^(\d+)-(\d+)$/.exec(args[i + 1] ?? '');
-      if (!m) stop('--lines は <開始>-<終わり> の形(例: --lines 1-300)');
+      if (!m) stop('--lines の値が <開始>-<終わり> の形でない', '--lines 1-300 のように、開始の行と終わりの行を - でつないで渡し直す');
       range = [Number(m[1]), Number(m[2])];
       i += 1;
     } else if (args[i] === '--grep') {
-      if (!args[i + 1]) stop('--grep のあとに正規表現がない');
+      if (!args[i + 1]) stop('--grep のあとに正規表現がない', '--grep のすぐあとに正規表現を 1 つ渡し直す');
       // --grep の字を、大文字と小文字を区別しない正規表現として読むため
-      try { grep = new RegExp(args[i + 1], 'i'); } catch { stop('--grep の正規表現が読めない'); }
+      try { grep = new RegExp(args[i + 1], 'i'); } catch { stop('--grep の正規表現が読めない', '括弧と逆斜線を閉じた正規表現に直して渡し直す'); }
       i += 1;
     } else if (args[i] === '--secrets') {
-      if (!args[i + 1]) stop('--secrets のあとに e2e のフォルダがない');
+      if (!args[i + 1]) stop('--secrets のあとに e2e のフォルダがない', '--secrets のすぐあとに e2e のフォルダのパスを渡し直す');
       secretsDir = args[i + 1];
       i += 1;
     } else if (args[i] === '--stdin') stdin = true;
     else files.push(args[i]);
   }
-  if (files.length === 0 && !stdin) stop('read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>...');
+  if (files.length === 0 && !stdin) stop('読むファイルが渡されていない', 'node read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>... の形で、ファイルを 1 つ以上渡して実行し直す');
   files.forEach((f, i) => {
     const name = path.basename(f);
-    if (path.resolve(f).split(path.sep).includes('secrets')) stop(`${i + 1} 番目のファイル: パスの段に secrets を持つファイルは読まない`);
+    if (path.resolve(f).split(path.sep).includes('secrets')) stop(`${i + 1} 番目のファイルは、パスの段に secrets を持つので読めない`, 'secrets/ の下のファイルを引数から除いて実行し直す(利用者は check-users-env.mjs で確かめる)');
     // 秘密の値を持つ .env のファイルを読まず、example、sample、template の見本だけを読むため
-    if (/^\.env/i.test(name) && !/(example|sample|template)/i.test(name)) stop(`${i + 1} 番目のファイル: 名前が .env で始まり見本でないファイルは読まない`);
+    if (/^\.env/i.test(name) && !/(example|sample|template)/i.test(name)) stop(`${i + 1} 番目のファイルは、名前が .env で始まり見本でないので読めない`, '.env.example のような見本のファイルだけを渡して実行し直す');
     // 名前が .env で終わる秘密の値のファイルを読まないため
-    if (/\.env$/i.test(name)) stop(`${i + 1} 番目のファイル: 名前が .env で終わるファイルは読まない`);
+    if (/\.env$/i.test(name)) stop(`${i + 1} 番目のファイルは、名前が .env で終わるので読めない`, '.env で終わらない名前のファイルだけを渡して実行し直す');
   });
   // secrets の 2 つのファイル(ないファイルは飛ばす)の _ID と _PASSWORD の 4 字以上の値を、長い順に集める。値は出さない。
   let known = [];
@@ -325,7 +325,7 @@ function main(args) {
       const p = path.join(secretsDir, 'secrets', name);
       if (!fs.existsSync(p)) continue;
       let t;
-      try { t = fs.readFileSync(p, 'utf8'); } catch (e) { stop(`secrets のファイルを読めない: ${p}(${e.code ?? 'エラー'})`); }
+      try { t = fs.readFileSync(p, 'utf8'); } catch (e) { stop(`secrets のファイルを読めない: ${p}(${e.code ?? 'エラー'})`, '--secrets に渡した e2e のフォルダのパスと、secrets/ の読み取りの権限を直して実行し直す。EPERM のときは、サンドボックスの外で実行し直す'); }
       // 足した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
       const sameAsName = (k, v) => /_ID$/.test(k) && v === k.slice(9, -3).toLowerCase().replaceAll('_', '-');
       // E2E_USER_<名前>_ID と _PASSWORD の、4 字以上の値だけを伏せる値に集めるため
@@ -347,7 +347,7 @@ function main(args) {
   let unreadable = false;
   const summary = [];
   for (const { name: file, buf, error, code, stdin: fromStdin } of inputs) {
-    if (error) { console.log(`読めない: ${file}(${error})`); unreadable = true; continue; }
+    if (error) { console.error(`読めない: ${file}(${error})。直し方: パスと読み取りの権限を直して実行し直す。EPERM か Operation not permitted のときは、サンドボックスの外で実行し直す`); unreadable = true; continue; }
     console.log(`==> ${file} <==`);
     if (buf.includes(0)) { console.log('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
     const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin });

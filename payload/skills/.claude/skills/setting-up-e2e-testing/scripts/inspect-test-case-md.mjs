@@ -10,12 +10,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const [mdPath, appPath] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!mdPath || !appPath) stop('inspect-test-case-md.mjs <テストケースの md のパス> <アプリのリポジトリのパス>');
+const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!mdPath || !appPath) stop('引数が足りない', 'node inspect-test-case-md.mjs "<テストケースの md のパス>" "<アプリのリポジトリのパス>" の形で実行し直す');
 let text;
-try { text = fs.readFileSync(mdPath, 'utf8'); } catch { stop(`読めない: ${mdPath}`); }
+try { text = fs.readFileSync(mdPath, 'utf8'); } catch { stop(`読めない: ${mdPath}`, 'テストケースの md のパスと読み取りの権限を直して実行し直す'); }
 const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
-if (git.status !== 0) stop(`git のリポジトリでない: ${appPath}`);
+if (git.status !== 0) stop(`git のリポジトリでない: ${appPath}`, 'アプリのリポジトリのフォルダのパスを渡して実行し直す');
 
 // 列「結果」の新しい名前と古い名前の、どちらの md も受けるため
 const RESULT_NAMES = ['結果(合格、不合格、保留)', '結果(合格、不合格、未実施)'];
@@ -71,4 +71,10 @@ const placePath = path.join(path.resolve(appPath), 'e2e', 'cases', stage, 'テ�
 
 const result = { 工程: stage, 形の問題: formProblem, 行の数: ids.length, '行の ID': ids, 足りない列と節: missing, '元の md の絶対パス': absPath, 場所のファイルのパス: placePath, テストベース: testBase };
 console.log(JSON.stringify(result, null, 2));
-process.exit(formProblem !== 'なし' || missing.length > 0 || ids.length === 0 ? 1 : 0);
+// 失敗の文を標準エラーに出し、直す箇所と直し方を持たせるため
+const problems = [];
+if (formProblem !== 'なし') problems.push(`${mdPath} は、${formProblem}`);
+if (missing.length > 0) problems.push(`${mdPath} に、足りない列か節がある(${missing.join('、')})`);
+if (ids.length === 0) problems.push(`${mdPath} のテストケースの表に、行が 0 行しかない`);
+for (const p of problems) console.error(`${p}。直し方: designing-black-box-test-cases で、テストケースの md を 15 列の今の形で作り直し、人が承認してから、もう一度依頼してもらう`);
+process.exit(problems.length > 0 ? 1 : 0);

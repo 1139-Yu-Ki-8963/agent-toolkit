@@ -49,14 +49,14 @@ const SCOPE_MSG = '項目の型の一覧に scope がある(点検する範囲�
 
 function check(d) {
   need(d && !Object.hasOwn(d, 'scope'), SCOPE_MSG);
-  need(d && Array.isArray(d.items) && d.items.length > 0, 'items が 1 件以上の配列でない');
-  need(d.normal && typeof d.normal === 'object' && !Array.isArray(d.normal), 'normal がふだんの 1 行のオブジェクトでない');
+  need(d && Array.isArray(d.items) && d.items.length > 0, 'items が 1 件以上の配列でない。項目の型の一覧の items に、項目を 1 件以上書いてください。');
+  need(d.normal && typeof d.normal === 'object' && !Array.isArray(d.normal), 'normal がふだんの 1 行のオブジェクトでない。normal に、項目の名前と値の組のオブジェクトを書いてください。');
   d.items.forEach((it, i) => {
     need(it && !Object.hasOwn(it, 'scope'), SCOPE_MSG);
-    need(it && typeof it.name === 'string' && Object.hasOwn(d.normal, it.name), '項目 ' + (i + 1) + ' の name が normal の項目でない');
-    need(TYPES.includes(it.type), '項目「' + it.name + '」の type が ' + TYPES.join('、') + ' のどれでもない');
-    need(typeof it.required === 'boolean' && typeof it.stops === 'boolean', '項目「' + it.name + '」の required か stops が true か false でない');
-    need(typeof it.label === 'string' && it.label.trim() !== '', '項目「' + it.name + '」の label(画面の見出しか列名)がない');
+    need(it && typeof it.name === 'string' && Object.hasOwn(d.normal, it.name), '項目 ' + (i + 1) + ' の name が normal の項目でない。name を normal のキーのどれかに直してください。');
+    need(TYPES.includes(it.type), '項目「' + it.name + '」の type が ' + TYPES.join('、') + ' のどれでもない。type を 7 つの型のどれかに直してください。');
+    need(typeof it.required === 'boolean' && typeof it.stops === 'boolean', '項目「' + it.name + '」の required か stops が true か false でない。どちらも true か false にしてください。');
+    need(typeof it.label === 'string' && it.label.trim() !== '', '項目「' + it.name + '」の label(画面の見出しか列名)がない。画面に出る見出しの文字を label に書いてください。');
     need(!ASCII_PAREN.test(it.label), '項目「' + it.name + '」の label「' + it.label + '」に、英字の項目の名前の括弧がある(画面の文字だけを書く)');
     need(!COLUMN_NO.test(it.label), '項目「' + it.name + '」の label「' + it.label + '」に、列の番号がある(画面の文字だけを書く)');
   });
@@ -125,7 +125,7 @@ const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/;
 
 // values.json の sets を、値を変えずに、書き方ごとの文字列にする。
 function dataFile(values, form, name) {
-  need(values && values.sets && typeof values.sets === 'object' && !Array.isArray(values.sets), 'values.json に sets がない');
+  need(values && values.sets && typeof values.sets === 'object' && !Array.isArray(values.sets), 'values.json に sets がない。make-values.js で values.json を作り直してください。');
   const body = JSON.stringify(values.sets);
   if (form === '--json') return body + '\n';
   need(typeof name === 'string' && IDENT.test(name), form + ' は --name に、英数字と _ と $ でできた変数の名前を要る');

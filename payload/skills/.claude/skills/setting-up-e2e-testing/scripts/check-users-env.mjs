@@ -141,16 +141,16 @@ export function inspectSecrets(e2eDir, mdPath) {
 
 function main(args) {
   const [dir, md, ...extra] = args;
-  const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-  if (!dir || extra.length > 0) stop('check-users-env.mjs <e2e のフォルダ> [<テストケースの md>]');
-  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`);
-  if (md !== undefined && !fs.existsSync(md)) stop(`テストケースの md がない: ${md}`);
+  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+  if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの md>"] の形で実行し直す');
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
+  if (md !== undefined && !fs.existsSync(md)) stop(`テストケースの md がない: ${md}`, 'テストケースの md のパスを直して実行し直す。土台の実行では、md の引数を渡さない');
   try {
     const found = inspectSecrets(dir, md);
     console.log(JSON.stringify(found, null, 2));
     for (const l of found.excluded) console.error(l);
   } catch (e) {
-    stop(`読めない(${e.code ?? 'ファイルの形が .env の形でない'})`);
+    stop(`secrets/ のファイルを読めない(${e.code ?? 'ファイルの形が .env の形でない'})`, '使う人が secrets/users.env と secrets/generated.env の権限と形(E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行)を直してから実行し直す');
   }
   process.exit(0);
 }

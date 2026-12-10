@@ -14,10 +14,10 @@ const LINES = ['e2e/secrets/', 'e2e/work/', 'e2e/node_modules', 'e2e/.npm-cache/
 // 突き合わせがまだないときの前の写しを、見出しと列の行だけで作るため
 const HEAD = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 const [appPath, stage] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!appPath || !stage) stop('prepare-e2e-folder.mjs <アプリのリポジトリのパス> <工程>');
+const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!appPath || !stage) stop('引数が足りない', 'node prepare-e2e-folder.mjs "<アプリのリポジトリのパス>" <工程> の形で実行し直す');
 const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' });
-if (git.status !== 0) stop(`git の除外のファイルのパスを決められない: ${git.stderr.trim()}`);
+if (git.status !== 0) stop(`git の除外のファイルのパスを決められない(${git.stderr.trim()})`, 'アプリのリポジトリのパスが git のリポジトリのフォルダを指すかを確かめ、直して実行し直す');
 const excludePath = path.resolve(appPath, git.stdout.trim());
 try {
   fs.mkdirSync(path.join(appPath, 'e2e', 'work', '.e2e'), { recursive: true });
@@ -37,5 +37,5 @@ try {
   if (fs.existsSync(match)) { fs.copyFileSync(match, prev); console.log(`前の突き合わせの写し: ${prev}(写した)`); }
   else { fs.writeFileSync(prev, HEAD); console.log(`前の突き合わせの写し: ${prev}(見出しと列の行だけで作った)`); }
 } catch (e) {
-  stop(`書けない: ${e.message}`);
+  stop(`書けない(${e.message})`, 'アプリのリポジトリの .git/info と e2e/work/.e2e/ の書き込みの権限を確かめ、直して実行し直す');
 }

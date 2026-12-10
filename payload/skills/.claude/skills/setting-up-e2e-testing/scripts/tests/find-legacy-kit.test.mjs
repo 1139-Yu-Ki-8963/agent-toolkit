@@ -72,3 +72,11 @@ test('呼び出しの誤りは終了コード 2', () => {
   assert.equal(run(path.join(e2e(['e2e.config.ts']), 'e2e.config.ts')).status, 2);
   assert.equal(run(e2e([]), 'x').status, 2);
 });
+
+test('呼び出しの誤りは、標準エラーに、何が起きたかと直し方を出し、標準出力に出さない', () => {
+  for (const r of [run(), run(path.join(e2e(['e2e.config.ts']), 'e2e.config.ts'))]) {
+    assert.equal(r.status, 2);
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
+  }
+});

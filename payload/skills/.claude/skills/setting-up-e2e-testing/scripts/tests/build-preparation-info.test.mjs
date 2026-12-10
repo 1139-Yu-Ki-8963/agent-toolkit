@@ -138,9 +138,9 @@ try {
   delete bad.categories.用語;
   const r1 = run(e2eDir(bad));
   // 違反の欄の文と、違反の件数の行を出すことを確かめるため
-  check('形に合わない準備情報.json のフォルダで終了コード 1', r1.status === 1 && /欄 用語 がない/.test(r1.stdout) && /問題あり: 準備情報\.json が形に合わない欄 1 件/.test(r1.stdout), r1.stdout);
+  check('形に合わない準備情報.json のフォルダで終了コード 1', r1.status === 1 && /欄 用語 がない/.test(r1.stderr) && /問題あり: 準備情報\.json が形に合わない欄 1 件。直し方: /.test(r1.stderr) && r1.stdout === '', r1.stdout + r1.stderr);
   const r2 = run(e2eDir('{ "meta": '));
-  check('JSON でない準備情報.json のフォルダで終了コード 1', r2.status === 1, r2.stdout);
+  check('JSON でない準備情報.json のフォルダで終了コード 1 と、標準エラーの直し方', r2.status === 1 && /直し方: /.test(r2.stderr) && r2.stdout === '', r2.stdout + r2.stderr);
 
   // HTML の書き出し
   if (fs.existsSync(path.join(MODULES, 'eta')) && fs.existsSync(path.join(MODULES, 'minisearch'))) {

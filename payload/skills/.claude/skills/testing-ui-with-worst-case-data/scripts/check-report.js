@@ -140,7 +140,7 @@ function main(args) {
   try {
     draft = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
     texts = JSON.parse(fs.readFileSync(argv[1], 'utf8'));
-    if (!Array.isArray(draft.fixes) || !Array.isArray(draft.decisions)) throw new Error('下書きが fixes と decisions の配列を持たない');
+    if (!Array.isArray(draft.fixes) || !Array.isArray(draft.decisions)) throw new Error('下書きが fixes と decisions の配列を持たない。draft.json に fixes と decisions の配列を書いてください。');
   } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
   let photos;
   try { photos = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(argv[0])), 'photos.json'), 'utf8')); } catch (e) { photos = undefined; }

@@ -16,7 +16,7 @@ function compare(contentPath, destPath) {
   const content = fs.readFileSync(contentPath);
   let st;
   try { st = fs.statSync(destPath); } catch (e) { if (e.code === 'ENOENT') return 'なし'; throw e; }
-  if (!st.isFile()) throw new Error('書く先がファイルでない: ' + destPath);
+  if (!st.isFile()) throw new Error('書く先がファイルでない: ' + destPath + '。書く先のパスを、ファイルのパスに直してください。');
   return content.equals(fs.readFileSync(destPath)) ? '同じ' : '違う';
 }
 

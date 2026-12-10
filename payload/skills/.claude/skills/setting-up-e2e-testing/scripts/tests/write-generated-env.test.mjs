@@ -55,7 +55,7 @@ test('users.env にある <名前> を渡したときは、どの行も書かず
   fs.writeFileSync(path.join(dir, 'secrets', 'users.env'), 'E2E_USER_E2E_ADMIN_ID=Fake-x\nE2E_USER_E2E_ADMIN_ROLE=管理者\nE2E_USER_E2E_ADMIN_PASSWORD=Fake-pw01\n');
   const r = run(dir, 'E2E_GUEST', 'ゲスト', 'E2E_ADMIN', '管理者');
   // users.env にある <名前> を足さず、値の字 Fake- を出さないことを確かめるため
-  assert.ok(r.status === 2 && /users\.env にある <名前> は足さない: E2E_ADMIN/.test(r.stdout) && !/Fake-/.test(r.stdout), r.stdout);
+  assert.ok(r.status === 2 && /users\.env にある <名前> は足さない: E2E_ADMIN。直し方: /.test(r.stderr) && r.stdout === '' && !/Fake-/.test(r.stderr), r.stderr);
   assert.ok(!fs.existsSync(file(dir)));
 });
 
@@ -63,6 +63,6 @@ test('呼び出しの誤りは、引数の字を出さずに終了コード 2', 
   const dir = e2e();
   for (const a of [[], [dir], [dir, 'E2E_ADMIN'], [dir, 'ADMIN', '管理者'], [dir, 'E2E_admin', '管理者'], [dir, 'E2E_ADMIN', '']]) assert.equal(run(...a).status, 2, a.join(' '));
   const r = run(dir, 'E2E_ADMIN', 'PASSWORD=Fake-pw99');
-  assert.ok(r.status === 2 && !r.stdout.includes('Fake-pw99'), r.stdout);
+  assert.ok(r.status === 2 && !(r.stdout + r.stderr).includes('Fake-pw99') && /直し方: /.test(r.stderr) && r.stdout === '', r.stderr);
   assert.ok(!fs.existsSync(file(dir)));
 });

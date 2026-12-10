@@ -14,7 +14,7 @@ function e2ePath(e2eDir, pattern, values = {}) {
   if (!layout.places.some((p) => p.path === pattern)) throw new Error(`置き場 ${pattern} が assets/e2e-layout.json にない。定義の places の path を使ってください。`);
   // 末尾の「/**」は「その下のすべて」の印なので、フォルダのパスにする。
   const rel = pattern.replace(/\/\*\*$/, '/').replace(/<([^<>]+)>/g, (m, name) => {
-    if (!(name in values)) throw new Error(`置き場 ${pattern} の <${name}> の値がない。`);
+    if (!(name in values)) throw new Error(`置き場 ${pattern} の <${name}> の値がない。${name} の値を足してください。`);
     return values[name];
   });
   return path.join(e2eDir, rel);

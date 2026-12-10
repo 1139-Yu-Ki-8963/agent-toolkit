@@ -2,7 +2,7 @@
 // 目的: 準備の検査で実行する確かめ(pins、telemetry、table、report、prep、crud、teardown、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info、parts)を、確かめの名前ごとに行う。秘密の値は出さない
 // 引数: "<e2e のフォルダ>" <確かめの名前> [<確かめごとの引数>...]
 // 読むもの: <e2e のフォルダ> の下の info/準備情報.json、cases/<工程>/ のファイル、lib/ のファイル、work/ の記録、secrets/ の 2 つのファイル(値は出さない)、テストケースの md
-// 書くもの: なし(確かめの結果を標準出力に出す)
+// 書くもの: なし(合格の行と注記を標準出力に、失敗の行と直し方を標準エラーに出す)
 // 終了コード: 0 は合格。1 は不合格。2 は呼び出しの誤りか、読むファイルがない
 // 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
 // accounts、needs、verified、urls、counts、passwords、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
@@ -18,10 +18,10 @@ import { readSecrets, inspectSecrets } from './check-users-env.mjs';
 const [dir, cmd, ...args] = process.argv.slice(2);
 const errors = [];
 const fail = (m) => errors.push(m);
-const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!dir || !cmd) usage('check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]');
-try { process.chdir(dir); } catch { usage(`フォルダがない: ${dir}`); }
-const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return usage(`読めない: ${p}`); } };
+const usage = (m, fix = '記録と準備の検査.md の章「準備の検査のコマンドと戻る phase」のコマンドの形で実行し直す') => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!dir || !cmd) usage('引数が足りない', 'node check-e2e-setup.mjs "<e2e のフォルダ>" <確かめの名前> [引数...] の形で実行し直す');
+try { process.chdir(dir); } catch { usage(`フォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す'); }
+const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return usage(`読めない: ${p}`, 'そのファイルを作るか、パスを直してから実行し直す(ファイルを作る step は、記録と準備の検査.md の章の表の「戻る phase」が指す)'); } };
 // 入れた部品、npm のキャッシュ、git、ログインの状態のフォルダの中を読まないため
 const SKIP = /(^|[\\/])(node_modules|\.npm-cache|\.git|sessions)$/;
 
@@ -1198,9 +1198,34 @@ const COMMANDS = {
   },
 };
 
-if (!COMMANDS[cmd]) usage(`確かめの名前は ${Object.keys(COMMANDS).join('、')} のどれか`);
+if (!COMMANDS[cmd]) usage(`確かめの名前「${cmd}」がない`, `確かめの名前を ${Object.keys(COMMANDS).join('、')} のどれかにして実行し直す`);
+// 確かめの名前ごとの直し方。失敗の最後の行に出し、直す箇所は、その上の行が挙げる
+const FIX = {
+  table: '上の行が挙げた表のファイルの行と列を、リファレンス「テストデータの計画と突き合わせの形」の雛形に合わせて直す',
+  report: 'e2e の実行の結果(report.json)の落ちたテストを、落ちた理由から直し、同じコマンドで実行し直す',
+  prep: '上の行が挙げた ID の群を、cases/<工程>/準備の確かめ.e2e.ts に足すか直し、npm run prep:check を実行し直す',
+  link: '上の行が挙げた ID の行の列「つながり」と、表「テストケースの修正の提案」の行を、リファレンス「テストデータの計画と突き合わせの形」に合わせて直す',
+  undecided: '上の行が挙げた ID の種類と提案の行を直し、試しのファイルがあれば消す',
+  accounts: '上の行が挙げた e2e.config.ts、lib/users.mjs、secrets/ のファイルを、リファレンス「準備のファイルの書き方」の章「lib/users.mjs の雛形」に合わせて直す',
+  needs: '上の行が挙げた info/準備情報.json の データ.requiredData の行を、元の md の前提条件に合わせて直す',
+  verified: '上の行が挙げた利用者かデータの確かめのテストを直して合格させ、info/準備情報.json の状態を直す',
+  proposals: '上の行が挙げた ID の行の承認、元の文、直す案を、前の写しの同じ行に合わせて戻す',
+  urls: '上の行が挙げたファイルの URL を開く呼び出しを、前提条件の「画面:」の URL 1 つだけの形に直す',
+  counts: '上の行が挙げた件数か info/準備情報.json の データ.counting と データ.cleanupRows を、work/logs/counts.json に合わせて直し、サービスを直して実行し直す',
+  secrets: '上の行が挙げたファイルから秘密の値を消し、git の除外に e2e/secrets/ を足す',
+  passwords: '上の行が挙げた場所の題名か準備情報の値を変えるか、使う人にパスワードを変えてもらう',
+  pins: 'package.json と package-lock.json と .npmrc の版を、^ と ~ のない同じ版にそろえて入れ直す',
+  telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',
+  tryfiles: 'cases/<工程>/ の「試し-」で始まるファイルを work/.e2e/try-files/ に移す',
+  crud: '群「[準備] テスト用の DB の操作」の落ちたテストを、lib/data.ts とサービスから直して実行し直す',
+  teardown: 'lib/users.mjs の addUser と removeUsers の引数と、lib/services/ の呼び出しの順を、リファレンス「準備のファイルの書き方」に合わせて直す',
+  info: '上の行が挙げた info/準備情報.json の欄を、リファレンス「準備情報の雛形」の形に合わせて直す',
+  parts: '上の行が挙げたファイルの頭の行と、info/準備情報.json の欄「プロジェクトが持つ部品」を合わせて直す',
+};
 await COMMANDS[cmd]();
-for (const e of errors) console.log(e);
+// 失敗の文は標準エラーに、注記と合格の行は標準出力に出すため
+for (const e of errors) console.error(e);
 for (const n of notes) console.log(n);
-console.log(errors.length > 0 ? `問題あり: ${cmd} ${errors.length} 件` : `問題なし: ${cmd}`);
+if (errors.length > 0) console.error(`問題あり: ${cmd} ${errors.length} 件。直し方: ${FIX[cmd] ?? '上の行が挙げた箇所を直す'}`);
+else console.log(`問題なし: ${cmd}`);
 process.exit(errors.length > 0 ? 1 : 0);

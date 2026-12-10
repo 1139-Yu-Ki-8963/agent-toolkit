@@ -14,11 +14,11 @@ import path from 'node:path';
 import { layout } from './e2e-layout.mjs';
 
 const [dir, ...extra] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!dir || extra.length > 0) stop('find-legacy-kit.mjs <e2e のフォルダ>');
+const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+if (!dir || extra.length > 0) stop('引数の数が違う', 'node find-legacy-kit.mjs "<e2e のフォルダ>" の形で実行し直す');
 // e2e のフォルダがないとき(初めての準備)は、前の形の一式もない。
 if (!fs.existsSync(dir)) { console.log('前の形の一式: ない'); process.exit(0); }
-if (!fs.statSync(dir).isDirectory()) stop(`e2e のフォルダのパスがフォルダでない: ${dir}`);
+if (!fs.statSync(dir).isDirectory()) stop(`e2e のフォルダのパスがフォルダでない: ${dir}`, 'アプリのリポジトリの e2e/ のフォルダのパスを渡して実行し直す');
 const has = (p) => fs.existsSync(path.join(dir, p));
 if (!has('e2e.config.ts') || has('info/準備情報.json') || !(has('準備情報.json') || has('tools/run-e2e.mjs'))) {
   console.log('前の形の一式: ない');

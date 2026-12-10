@@ -145,7 +145,7 @@ function idViolations(data, ids) {
 // 戻り値: { ok, violations: [{ path, reason }], undecided: [道] }。外れがあるときは undecided を調べない。
 function checkFacts(kind, data, opts) {
   const o = opts || {};
-  if (!KINDS.includes(kind)) throw new Error('記入の種類が ' + KINDS.join('、') + ' のどれでもない: ' + kind);
+  if (!KINDS.includes(kind)) throw new Error('記入の種類が ' + KINDS.join('、') + ' のどれでもない: ' + kind + '。種類を ' + KINDS.join('、') + ' のどれかに直してください。');
   let violations = schemaViolations(kind, data);
   if (!violations.length) {
     violations = evidenceViolations(data, o.baseDir || process.cwd());

@@ -17,7 +17,9 @@ const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
 // 一時のフォルダの上の git のリポジトリを見ないように、git の探す範囲を一時のフォルダまでにする。
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: path.dirname(tmp) };
-const run = (...a) => spawnSync(process.execPath, [script, tmp, ...a], { encoding: 'utf8', env: gitEnv });
+// 失敗の文は標準エラー、注記と合格の行は標準出力に出るので、確かめの多くは両方をつないだ stdout を見る。分けて見る確かめは runRaw を使う。
+const runRaw = (...a) => spawnSync(process.execPath, [script, tmp, ...a], { encoding: 'utf8', env: gitEnv });
+const run = (...a) => { const r = runRaw(...a); return { ...r, stdout: r.stdout + r.stderr, out: r.stdout, err: r.stderr }; };
 const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
 const rm = (p) => fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
@@ -1054,7 +1056,7 @@ try {
     fs.mkdirSync(path.join(e2e, 'secrets'), { recursive: true });
     spawnSync('git', ['init', '-q', repo], { env: gitEnv });
     fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), env3(U_CLERK));
-    const inRepo = () => spawnSync(process.execPath, [script, e2e, 'secrets'], { encoding: 'utf8', env: gitEnv });
+    const inRepo = () => { const r = spawnSync(process.execPath, [script, e2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); return { ...r, stdout: r.stdout + r.stderr }; };
     const g0 = inRepo();
     // 出力の行を、一部の字「secrets/ が git の除外にない」で見分けるため
     check('secrets は git のリポジトリの中で、e2e/secrets/ が git の除外にないと出し、値は出さない', g0.status === 1 && /secrets\/ が git の除外にない/.test(g0.stdout) && noValues(g0.stdout), g0.stdout);
@@ -1292,6 +1294,13 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     check('parts は、一覧にないプロジェクトのファイルと、ないファイルを出す', miss.status === 1 && /screens\/members\/adapter\.ts: プロジェクトが持つファイルなのに/.test(miss.stdout) && /lib\/auth\.setup\.e2e\.ts: 一覧にあるのに、ファイルがない/.test(miss.stdout), miss.stdout);
     check('parts は、準備情報の引数がないと 2', run('parts').status === 2);
     rm('lib'); rm('screens');
+  }
+  // 失敗の文は標準エラーに出し、最後の行が直し方を持ち、標準出力に失敗の文を出さない
+  {
+    const bad = runRaw('pins');
+    check('失敗の確かめは、標準エラーに「問題あり」と直し方を出し、標準出力に失敗の文を出さない', bad.status === 1 && /問題あり: pins \d+ 件。直し方: .+/.test(bad.stderr) && !/問題あり/.test(bad.stdout), bad.stdout + bad.stderr);
+    const miss = runRaw('nothing');
+    check('確かめの名前がないときは、標準エラーに誤りと直し方を出して 2', miss.status === 2 && miss.stdout === '' && /呼び出しの誤り: .+。直し方: /.test(miss.stderr), miss.stderr);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

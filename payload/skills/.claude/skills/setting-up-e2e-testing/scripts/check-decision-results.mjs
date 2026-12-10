@@ -22,7 +22,7 @@ export const SHAPES = {
 export const STANDARD_DOCS = ['CLAUDE.md', 'AGENTS.md', 'README.md'];
 const PASSWORD_MARK = '<パスワードの字>';
 
-const usage = (m) => { console.error(`呼び出しの誤り: ${m}`); process.exit(2); };
+const usage = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
 const exists = (p) => fs.existsSync(p);
 
 // 元の md の最初の表の列「ID」の値を上から集める。ID の列を持たない md は、呼び出しの誤りとする
@@ -146,14 +146,14 @@ export function check(kind, repo, result, ids) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [kind, repo, jsonPath, mdPath] = process.argv.slice(2);
-  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('check-decision-results.mjs <survey か plan か prep か draft> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"]');
+  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か plan か prep か draft> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"] の形で実行し直す');
   let result;
-  try { result = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { usage(`結果の JSON を読めない: ${jsonPath}(${e.message})`); }
+  try { result = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { usage(`結果の JSON を読めない: ${jsonPath}(${e.message})`, '結果の JSON を、リファレンス「決めた結果の JSON の形」の形で書き直して、パスを渡し直す'); }
   let ids = null;
   if (kind === 'plan' || kind === 'draft') {
-    if (!mdPath) usage(`${kind} は元のテストケースの md が要る`);
-    try { ids = mdIds(fs.readFileSync(mdPath, 'utf8')); } catch { usage(`元の md を読めない: ${mdPath}`); }
-    if (!ids) usage(`元の md に列「ID」の表がない: ${mdPath}`);
+    if (!mdPath) usage(`${kind} は元のテストケースの md が要る`, '4 つ目の引数に元の md のパスを渡して実行し直す');
+    try { ids = mdIds(fs.readFileSync(mdPath, 'utf8')); } catch { usage(`元の md を読めない: ${mdPath}`, '元の md のパスを直して実行し直す'); }
+    if (!ids) usage(`元の md に列「ID」の表がない: ${mdPath}`, 'designing-black-box-test-cases で、列「ID」を持つテストケースの表を持つ md に作り直してから実行し直す');
   }
   const errors = check(kind, path.resolve(repo), result, ids);
   for (const m of errors) console.error(m);

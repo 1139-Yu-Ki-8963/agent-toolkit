@@ -1262,7 +1262,7 @@ function decide(args) {
     if (SERVER_EXT.has(ext) && path.basename(fl, ext) === name) { sameName.push(rel(fl)); scriptTexts.set(rel(fl), t || ''); }
     // 画面のファイルと、画面が読み込むファイル(API の呼び出しの部品)は、経路を決める書き方の道筋を持っても、サーバー側のスクリプトに数えない。
     if (t !== null && SERVER_EXT.has(ext) && !screenSet.has(fl) && routed(t)) { sameName.push(rel(fl)); scriptTexts.set(rel(fl), t); }
-    // 名前に auth、seed、secret、credential、password を含むファイルは、サーバーのコードの候補に入れない。手順書が候補を全文読むので、パスワードを読む道を作らないため。
+    // 名前に auth、seed、secret、credential、password を含むファイルは、サーバーのコードの候補に入れない。スキルの手順が候補を全文読むので、パスワードを読む道を作らないため。
     if (t === null || SECRET_PATH.test(posix(path.relative(searchAbs, fl)))) continue;
     // .test. と .spec. のファイルは、サーバーのコードの候補に入れない(テストのフォルダの下は walkServer が除く)。画面に値を渡すコードでないため。
     if (/\.(test|spec)\./.test(path.basename(fl))) continue;
