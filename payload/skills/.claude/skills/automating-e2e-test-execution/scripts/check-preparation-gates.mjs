@@ -28,8 +28,13 @@ const PLAN = `${CASES}/テストデータの計画.md`;
 const MATCH = `${CASES}/突き合わせ.md`;
 const INFO = e2ePath('.', 'info/準備情報.json');
 const PROPOSAL = 'テストケースの修正の提案';
-const COUNTS = 'work/results/try/counts.json';
-const TRY_REPORT = 'work/results/try/report.json';
+const RESULTS = e2ePath('.', 'work/results/**');
+const COUNTS = path.join(RESULTS, 'try', 'counts.json');
+const TRY_REPORT = path.join(RESULTS, 'try', 'report.json');
+const SETUP_REPORT = path.join(RESULTS, 'setup', 'report.json');
+const PREP_REPORT = path.join(RESULTS, 'prep', 'report.json');
+const AUTH_SETUP = e2ePath('.', 'lib/auth.setup.e2e.ts');
+const USERS_MJS = e2ePath('.', 'lib/users.mjs');
 class Unreadable extends Error {}
 let errors = [];
 const fail = (m) => errors.push(m);
@@ -595,7 +600,7 @@ const DONE = 'できている';
 const bareValue = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
 // 準備情報の アカウント の欄。usersFile は既にある利用者のファイルのパスの字、addMethod はテスト専用の利用者の足し方の文(setting-up-e2e-testing が書く)。
 // 利用者の ID、役割、変数の名前、パスワードは準備情報に書かず、前の形の欄(passwordFile、accounts、usages)は持たない。
-const USERS_FILE = 'e2e/secrets/users.env';
+const USERS_FILE = e2ePath('e2e', 'secrets/users.env');
 // 足し方の文の頭の語の 4 つ。ADD_METHODS[2] を「テストの中で作る」として使う。
 const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
 const OLD_ACCOUNT_KEYS = ['passwordFile', 'accounts', 'usages'];
@@ -842,9 +847,9 @@ async function checkCounts(file, report, infoFile) {
 
 // setting-up-e2e-testing が作る実行の結果のファイルと、それを作る setting-up-e2e-testing の step。
 const MADE_BY = {
-  'work/results/setup/report.json': 'step 7-7 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
-  'work/results/prep/report.json': 'step 7-7 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
-  'work/results/try/report.json': 'step 8-7 の npm run e2e -- run --tag try --output work/results/try',
+  [SETUP_REPORT]: 'step 7-7 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
+  [PREP_REPORT]: 'step 7-7 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
+  [TRY_REPORT]: 'step 8-7 の npm run e2e -- run --tag try --output work/results/try',
 };
 // 実行の結果のファイルがないときは、ないファイルの名前と、それを作る setting-up-e2e-testing の step を持つ誤りを投げる(終了コード 2)。
 // secrets/generated.env もないときは、テストのログインが落ちて report.json が書かれなかったことがあるので、generated.env を書くことも出す。
@@ -894,7 +899,7 @@ const GATES = [
   }],
   // 準備の検査 4: setup と、保存したログインの状態を戻すテストが合格する。
   ['setup', () => {
-    runAndReport(['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'], 'work/results/setup/report.json');
+    runAndReport(['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'], SETUP_REPORT);
   }],
   // 準備の検査 5: テストデータの計画の行がテストケースの md と 1 行ずつ同じで、消し方が空でなく、準備の実行と群「[準備] <工程>-<ID>」が合格し、
   // 試しを全件実行したとき(work/results/try/report.json)に数えた、サービスの起動のときと実行の終わりの、DB のカタログから取った表ごとの件数が、0 以上の整数で同じ。
@@ -902,7 +907,7 @@ const GATES = [
   ['計画と prep', async () => {
     const plan = table(PLAN, '-');
     checkTable(plan, PLAN, ['ID', table(MD, '-'), 'ID'], { 作るデータ: '.', 消し方: '.', 読むデータ: '.', fixture: '.' });
-    const rs = runAndReport(['run', 'prep:check'], 'work/results/prep/report.json');
+    const rs = runAndReport(['run', 'prep:check'], PREP_REPORT);
     const c = col(plan, '作るデータ');
     const skip = missingIds();
     for (const r of plan.rows) {
@@ -992,10 +997,10 @@ const GATES = [
     // ADD_METHODS[2] は「テストの中で作る」。
     const inTest = am.startsWith(ADD_METHODS[2]);
     if (inTest) {
-      const usersCode = fs.existsSync('lib/users.mjs') ? blankCode(read('lib/users.mjs')) : '';
+      const usersCode = fs.existsSync(USERS_MJS) ? blankCode(read(USERS_MJS)) : '';
       // loginUsers を、const、let、var、function の宣言か、export { … } で書き出しているかを見る。
       if (!/\bexport\s+(?:const|let|var|(?:async\s+)?function\*?)\s+loginUsers\b|\bexport\s*\{[^}]*\bloginUsers\b[^}]*\}/.test(usersCode)) fail(`lib/users.mjs が、loginUsers を export しない(アカウント.addMethod が「${ADD_METHODS[2]}」のときは、テストの中で作る利用者をログインの setup から外す)`);
-      const auth = fs.existsSync('lib/auth.setup.e2e.ts') ? blankCode(read('lib/auth.setup.e2e.ts')) : '';
+      const auth = fs.existsSync(AUTH_SETUP) ? blankCode(read(AUTH_SETUP)) : '';
       // ./users.mjs の loginUsers を読み、users を for … of で回していないかを見る。
       if (!/\bimport\s*\{[^}]*\bloginUsers\b[^}]*\}\s*from\s*(['"])\.\/users\.mjs\1/.test(auth) || /\bof\s+users\b/.test(auth)) fail(`lib/auth.setup.e2e.ts が、./users.mjs の loginUsers を回さない(アカウント.addMethod が「${ADD_METHODS[2]}」のときは、テストの中で作る利用者の setup を作らない)`);
     }
@@ -1012,8 +1017,8 @@ const GATES = [
       else if (!same(got, exp)) fail(`要るデータの条件(データ.requiredData)「${k}」の欄 caseIds が ${got.join('、') || '空'} で、テストケースの md から作った ${exp.join('、')} と違う`);
     }
     for (const r of need) if (!data.has(r.name)) fail(`要るデータの条件(データ.requiredData)「${r.name}」は、テストケースの md の前提条件にない`);
-    ['work/results/setup/report.json', 'work/results/prep/report.json'].forEach(needResult);
-    const rs = results(['work/results/setup/report.json', 'work/results/prep/report.json']);
+    [SETUP_REPORT, PREP_REPORT].forEach(needResult);
+    const rs = results([SETUP_REPORT, PREP_REPORT]);
     // 題名の道筋の最後の項目を、テストの題名とする。
     const title = (x) => (x.titlePath ?? [])[(x.titlePath ?? []).length - 1];
     // データができている証とする、群の中のテストの題名の 2 つ。

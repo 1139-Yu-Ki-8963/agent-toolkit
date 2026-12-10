@@ -97,16 +97,16 @@ try {
   const bad = (file, edit) => { const p = path.join(s.e2e, file); const before = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, edit(before)); const r = run(s.e2e, '結合', s.md); fs.writeFileSync(p, before); return r; };
   // 合格の行の値を、3 つの形のどれでもない「未実施」に置き換えるため。
   let r = bad(s.md, (t) => t.replace('| 合格 | 期待結果のとおり |', '| 未実施 | 期待結果のとおり |'));
-  check('結果の値が 3 つのどれでもないと終了コード 2', r.status === 2 && /結果「未実施」/.test(r.stdout), r.stdout);
+  check('結果の値が 3 つのどれでもないと終了コード 2', r.status === 2 && /結果「未実施」/.test(r.stderr), r.stderr);
   r = bad('cases/結合/仕分け.md', (t) => t.replace('| 判定(はいの数/人数) ', ''));
-  check('仕分けに列「判定(はいの数/人数)」がないと終了コード 2', r.status === 2 && /列「判定\(はいの数\/人数\)」がない/.test(r.stdout), r.stdout);
+  check('仕分けに列「判定(はいの数/人数)」がないと終了コード 2', r.status === 2 && /列「判定\(はいの数\/人数\)」がない/.test(r.stderr), r.stderr);
   r = bad('cases/結合/テストケースの場所.txt', () => '/ない/テストケース-結合.md\n');
-  check('場所のファイルが指す元の md を読めないと終了コード 2', r.status === 2 && /読めない: \/ない\/テストケース-結合\.md/.test(r.stdout), r.stdout);
+  check('場所のファイルが指す元の md を読めないと終了コード 2', r.status === 2 && /読めない: \/ない\/テストケース-結合\.md/.test(r.stderr), r.stderr);
   // 結果のファイルから TC-114 の行を消し、行の ID の食い違いを起こすため。
   r = bad(s.md, (t) => t.replace(/\| TC-114 \|[^\n]*\n/, ''));
-  check('結果のファイルの行の ID が元の md と違うと終了コード 2', r.status === 2 && /行の ID が/.test(r.stdout), r.stdout);
+  check('結果のファイルの行の ID が元の md と違うと終了コード 2', r.status === 2 && /行の ID が/.test(r.stderr), r.stderr);
   r = bad('cases/結合/記録.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
-  check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stdout), r.stdout);
+  check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stderr), r.stderr);
   check('終了コード 2 のときは書かない', !fs.existsSync(path.join(s.e2e, s.report)), '書いた');
   // 元の md が字のまま書いたパスワード(secrets/users.env の利用者のパスワード)と利用者の ID は、確かめること、期待結果、実際の結果、提案の元の文の
   // どこにあっても、レポートに書かず「<パスワードの字>」に伏せる。secrets/ のファイルを読めないときは終了コード 2 で書かない。
@@ -130,7 +130,7 @@ try {
   // 同じ名前のフォルダを作り、ファイルとして読めない形を起こすため。
   fs.mkdirSync(path.join(s.e2e, 'secrets/users.env'));
   r = run(s.e2e, '結合', s.md);
-  check('secrets/users.env を読めないときは終了コード 2 で書かない', r.status === 2 && r.stdout.includes('secrets/users.env を読めない(EISDIR)') && !fs.existsSync(pwHtml), r.stdout);
+  check('secrets/users.env を読めないときは終了コード 2 で書かない', r.status === 2 && r.stderr.includes('secrets/users.env を読めない(EISDIR)') && !fs.existsSync(pwHtml), r.stderr);
   fs.rmSync(path.join(s.e2e, 'secrets'), { recursive: true });
   for (const [p, t] of keep) fs.writeFileSync(p, t);
   // 「A か B」の行の落ちた役割(結果のファイルの実際の結果の頭)を、レポートの不合格の行のアプリの動作に出す。例 1 は 1 つの役割、例 2 は 2 つの役割。

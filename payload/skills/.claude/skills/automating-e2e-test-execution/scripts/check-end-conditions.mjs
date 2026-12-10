@@ -2,7 +2,7 @@
 // 目的: 終わりの条件 10 本(all-1 の report と rows、all-2 の report と rows、single の report と rows、仕分けの表、静的な確かめ、秘密の値、試しのファイルの置き場)を確かめる(step 7-1)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/ のテストのファイル、仕分け.md、突き合わせ.md、テストケースの場所.txt が指す元の md、work/results/ の report.json、secrets/users.env と secrets/generated.env(値は出さない)、info/、lib/、reports/、e2e.config.ts
-// 書くもの: なし(条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を標準出力に出す。秘密の値は出さない)
+// 書くもの: なし(条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を標準出力に、呼び出しの誤りを標準エラーに出す。秘密の値は出さない)
 // 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない
 // 条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を出す。秘密の値は出さない。
 import fs from 'node:fs';
@@ -14,12 +14,13 @@ import { maskText } from './read-masked.mjs';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
-if (!stage) { console.log('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
+if (!stage) { console.error('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のフォルダのパスは末尾に / を持つので、ファイルの名前を / でつなぐために末尾の / を外す。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+const RESULTS = e2ePath('.', 'work/results/**');
 const PLACE = `${CASES}/テストケースの場所.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 const SORT = `${CASES}/仕分け.md`;
@@ -267,9 +268,9 @@ function notRunIds() {
 // 1 ファイルずつ実行した結果の report.json(work/results/single/<工程>-*/report.json)を集める。
 function singleReports() {
   // フォルダの名前 <工程>-* で、この工程の 1 ファイルずつの実行だけを見るため。
-  const dirs = list('work/results/single').filter((d) => d.startsWith(`${stage}-`));
+  const dirs = list(path.join(RESULTS, 'single')).filter((d) => d.startsWith(`${stage}-`));
   if (dirs.length === 0) throw new Unreadable(`work/results/single/${stage}-*/report.json がない`);
-  return dirs.map((d) => `work/results/single/${d}/report.json`);
+  return dirs.map((d) => path.join(RESULTS, 'single', d, 'report.json'));
 }
 
 // ── 保留の行の確かめ。check-end-conditions.mjs と write-results-md.mjs に、ここから heldRows までを同じ形で写す。──
@@ -297,8 +298,8 @@ function heldRows(t, p, sortName, matchName) {
 }
 // ── 保留の行の確かめ、ここまで ──
 
-const ALL1 = ['work/results/all-1/report.json'];
-const ALL2 = ['work/results/all-2/report.json'];
+const ALL1 = [path.join(RESULTS, 'all-1', 'report.json')];
+const ALL2 = [path.join(RESULTS, 'all-2', 'report.json')];
 const CONDITIONS = [
   ['all-1 の report', () => checkReport(ALL1)],
   ['all-1 の rows', () => checkRows(ALL1)],
@@ -440,7 +441,7 @@ for (const [name, cond] of CONDITIONS) {
 }
 // 呼び出しの誤りと不合格を分けて返すため、2 を 1 より先に見る。
 const total = codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
-if (total === 2) console.log(`呼び出しの誤りか読むファイルがない: ${reason}`);
+if (total === 2) console.error(`呼び出しの誤りか読むファイルがない: ${maskText(reason)}`);
 // 仕分けや確かめる文から写した字にパスワードがあっても出さないため。
 for (const l of lines) console.log(maskText(l));
 process.exit(total);

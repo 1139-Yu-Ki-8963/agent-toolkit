@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-results-html.mjs が書いたテスト結果のレポートの HTML の件数とリンクを確かめ、Playwright があるときは幅 375px と 1280px で崩れないかを測る(step 7-3)
+// 目的: render-results-html.mjs が書いたテスト結果のレポートの HTML の件数とリンクを確かめ、Playwright があるときは幅 375px と 1280px で崩れないかを測る(step 7-4)
 // 引数: <工程> <レポートの HTML のパス>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: レポートの HTML、cases/<工程>/ の結果-<番号>.md と仕分け.md と突き合わせ.md と記録.md、Playwright のパッケージ
 // 書くもの: なし(問題を 1 行 1 件で標準出力に出す。幅の確かめを飛ばしたときは「幅の確かめを飛ばした: Playwright がない」の行を出す)

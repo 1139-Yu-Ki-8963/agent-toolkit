@@ -2,7 +2,7 @@
 // 目的: 実行しない行を除く全行を 2 回続けて実行し、1 ファイルずつ実行して、実行ごとに report と rows を確かめる。落ちた実行があっても、すべての実行を最後まで行う(step 4-1)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/ のテストのファイルと突き合わせ.md と、テストケースの場所.txt が指す元の md(読むだけで書き換えない)、package.json の scripts
-// 書くもの: work/results/all-1/、all-2/、single/<工程>-<ID>/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、実行の結果の要約の JSON を出す
+// 書くもの: work/results/all-1/、all-2/、single/<工程>-<ID>/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、実行の結果の要約の JSON を出す。呼び出しの誤りは標準エラーに出す
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...extra] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+const stop = (m) => { console.error(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (!stage || extra.length > 0) stop('run-e2e-tests.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 // 秘密の語(KEY、SECRET、TOKEN、PASSWORD、JWT)と、鍵の形の文字列(eyJ で始まる長い文字列、sk_test_ か sk_live_ で始まる文字列)を持つ行を、ログに書かないための正規表現。
@@ -21,6 +21,8 @@ const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|liv
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のパスの末尾の / を外し、後ろに「/<ファイルの名前>」をつないで使う。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+const RESULTS = e2ePath('.', 'work/results/**');
+const LOGS = e2ePath('.', 'work/logs/**');
 // 人が承認した元の md を読むため、場所のファイルの 1 行目を元の md のパスにする。
 const mdPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
 
@@ -102,9 +104,9 @@ function run(name, output, args) {
   const before = mtime(file);
   const r = npm(['run', 'test:e2e', '--', ...args, '--output', output]);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
-  fs.mkdirSync('work/logs', { recursive: true });
+  fs.mkdirSync(LOGS, { recursive: true });
   // 実行の出力から、秘密の語と鍵の形を持つ行を除いて書き、秘密の値をログに残さない。
-  fs.writeFileSync(`work/logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
+  fs.writeFileSync(path.join(LOGS, `${name}.txt`), [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
   // 前の実行の report.json を、この実行の結果と取り違えないため、実行の前から変わっていない report.json では止める。
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
@@ -144,9 +146,9 @@ function check(name, output, rep, want, all) {
 
 // 全行の 1 回目、全行の 2 回目、1 ファイルずつの順に実行し、続けて 2 回と 1 ファイルずつで確かめる。
 const plan = [
-  ['all-1', 'work/results/all-1', [], runIds, true],
-  ['all-2', 'work/results/all-2', [], runIds, true],
-  ...runIds.map((id) => [`single-${stage}-${id}`, `work/results/single/${stage}-${id}`, [`${CASES}/${stage}-${id}.e2e.ts`], [id], false]),
+  ['all-1', path.join(RESULTS, 'all-1'), [], runIds, true],
+  ['all-2', path.join(RESULTS, 'all-2'), [], runIds, true],
+  ...runIds.map((id) => [`single-${stage}-${id}`, path.join(RESULTS, 'single', `${stage}-${id}`), [`${CASES}/${stage}-${id}.e2e.ts`], [id], false]),
 ];
 const runs = [];
 for (const [name, output, args, want, all] of plan) {

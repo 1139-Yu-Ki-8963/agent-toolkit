@@ -129,8 +129,16 @@ try {
   r = run(setup({ 'cases/結合/テストデータの計画.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n' }), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
   check('計画にテストケースの md の行がなければ終了コード 1', r.status === 1 && /TC-002 の行が 0 行/.test(r.stdout), r.stdout);
 
+  // 例 2 の続き(phase 3 で部品を直したあと): --outputs なしの --prep は、準備の検査 4 と 5 だけを実行する。
+  r = run(setup(), ['結合', '--prep'], { prepGroups: ['[準備] 結合-TC-001'] });
+  j = last(r);
+  check('--outputs なしの --prep は、setup と prep:check だけを呼び、実行し直しをしない', r.status === 0 && j && j.prep && j.prep.passed === true && j.outputs.length === 0 && JSON.stringify(r.calls) === JSON.stringify([
+    ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'],
+    ['run', 'prep:check'],
+  ]), `${r.status} ${JSON.stringify(r.calls)} ${r.stdout}`);
+
   r = run(setup(), ['結合']);
-  check('--outputs がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
+  check('--outputs も --prep もなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-1']);
   check('output に report.json がなければ終了コード 2', r.status === 2 && /results\/all-1\/report\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', '../all-2']);

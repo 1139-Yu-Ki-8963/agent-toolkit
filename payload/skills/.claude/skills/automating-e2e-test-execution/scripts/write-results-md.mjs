@@ -2,11 +2,12 @@
 // 目的: 元のテストケースの md の行ごとの結果の 5 列を、実行した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で決め、結果のファイルに書いて確かめる(step 6-1)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: テストケースの場所.txt が指す元の md(読むだけで書き換えない)、cases/<工程>/ の仕分け.md と突き合わせ.md、work/results/ の all-1、all-2、single の report.json
-// 書くもの: cases/<工程>/結果-<番号>.md(番号は 2 から、まだない最初の番号)。1 行目に書いたパスを標準出力に出す
+// 書くもの: cases/<工程>/結果-<番号>.md(番号は 2 から、まだない最初の番号)。1 行目に書いたパスを標準出力に、呼び出しの誤りを標準エラーに出す
 // 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない(4 点が外れた保留の行か、提案の行がない保留の行があるときは、結果の md を書かない)、2 は呼び出しの誤りか読むファイルがない
 // e2e のフォルダの結果のファイル cases/<工程>/結果-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
 // 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 import fs from 'node:fs';
+import path from 'node:path';
 import { e2ePath } from './e2e-layout.mjs';
 
 const RESULT = '結果(合格、不合格、保留)';
@@ -15,15 +16,16 @@ const OLD_RESULT = '結果(合格、不合格、未実施)';
 const REST = ['実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 const FIVE = [RESULT, ...REST];
 const OUT_COLS = ['ID', ...FIVE];
-const ALL1 = 'work/results/all-1/report.json';
-const ALL2 = 'work/results/all-2/report.json';
+const RESULTS = e2ePath('.', 'work/results/**');
+const ALL1 = path.join(RESULTS, 'all-1', 'report.json');
+const ALL2 = path.join(RESULTS, 'all-2', 'report.json');
 const PROPOSAL = 'テストケースの修正の提案';
 // 期待結果の欄から、設計書の矛盾のために外した項目を見つけるため。
 const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/;
 // 書いたあとに、列「結果」の値が決まった 5 つの形のどれかかを確かめるため。
 const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
 const [stage, ...extra] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+const stop = (m) => { console.error(`呼び出しの誤り: ${m}`); process.exit(2); };
 // 工程の名前が区切りの字を持たず . で始まらないことを確かめ、決まった名前のファイルだけを読み書きするため。
 if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('write-results-md.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
@@ -130,7 +132,7 @@ const notRunIds = new Set();
 // 「A か B」の行は、1 つのファイルが役割ごとのテスト(題名の末尾が「(<役割>)」)を持ち、すべてが合格のときだけ合格とする。
 function failedIn(id) {
   const file = `${CASES}/${stage}-${id}.e2e.ts`;
-  const single = `work/results/single/${stage}-${id}/report.json`;
+  const single = path.join(RESULTS, 'single', `${stage}-${id}`, 'report.json');
   const all = { ...reps, [single]: fs.existsSync(single) ? readJson(single).run ?? {} : null };
   if (!all[single]) { errors.push(`${id}: ${single} がない`); return null; }
   for (const [path, run] of Object.entries(all)) {

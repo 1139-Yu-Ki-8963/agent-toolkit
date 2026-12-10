@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 5-9)
-// 引数: <工程> --outputs <output,output,...> [--prep](<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 目的: 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 3-9、5-14)。--outputs なしの --prep は、準備の検査 4 と 5 だけを実行する
+// 引数: <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける。<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/仕分け.md、テストデータの計画.md、テストケースの場所.txt が指す元の md、lib/auth.setup.e2e.ts、落ちた実行の report.json
 // 書くもの: 実行し直した work/results/ の output、work/logs/rerun-<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、output ごとの合否と落ちたままのテストの ID の JSON を出す
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
@@ -13,7 +13,7 @@ import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...rest] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-const USAGE = 'rerun-fixed-tests.mjs <工程> --outputs <output,output,...> [--prep]';
+const USAGE = 'rerun-fixed-tests.mjs <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける)';
 let outputs = [];
 let prep = false;
 for (let k = 0; k < rest.length; k++) {
@@ -22,7 +22,8 @@ for (let k = 0; k < rest.length; k++) {
   else if (rest[k] === '--prep') prep = true;
   else stop(`知らない引数: ${rest[k]}(${USAGE})`);
 }
-if (!stage || stage.startsWith('--') || outputs.length === 0) stop(USAGE);
+// 部品を直したあとに準備の検査 4 と 5 だけを流せるように、--prep のときは --outputs を省いてよい。
+if (!stage || stage.startsWith('--') || (outputs.length === 0 && !prep)) stop(USAGE);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 // 秘密の語(KEY、SECRET、TOKEN、PASSWORD、JWT)と、鍵の形の文字列(eyJ で始まる長い文字列、sk_test_ か sk_live_ で始まる文字列)を持つ行を、ログに書かないための正規表現。
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
@@ -40,11 +41,16 @@ for (const o of outputs) {
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のパスの末尾の / を外し、後ろに「/<ファイルの名前>」をつないで使う。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+const RESULTS = e2ePath('.', 'work/results/**');
+const LOGS = e2ePath('.', 'work/logs/**');
+const AUTH_SETUP = e2ePath('.', 'lib/auth.setup.e2e.ts');
+const SETUP_REPORT = path.join(RESULTS, 'setup', 'report.json');
+const PREP_REPORT = path.join(RESULTS, 'prep', 'report.json');
 const planPath = `${CASES}/テストデータの計画.md`;
 const PLACE = `${CASES}/テストケースの場所.txt`;
 // 場所のファイルがないときは、場所のファイルのパスのままにし、--prep のときに次の行で、読むファイルがないとして止める。
 const mdPath = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
-if (prep) for (const p of [planPath, mdPath, 'lib/auth.setup.e2e.ts']) if (!fs.existsSync(p)) stop(`読むファイルがない: ${p}`);
+if (prep) for (const p of [planPath, mdPath, AUTH_SETUP]) if (!fs.existsSync(p)) stop(`読むファイルがない: ${p}`);
 
 // md の最初の表(コードの囲みの外)の、列の名前と行を取り出す。
 function firstTable(file) {
@@ -80,9 +86,9 @@ function run(name, file, args) {
   const before = mtime(file);
   const r = npm(args);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
-  fs.mkdirSync('work/logs', { recursive: true });
+  fs.mkdirSync(LOGS, { recursive: true });
   // 実行の出力から、秘密の語と鍵の形を持つ行を除いて書き、秘密の値をログに残さない。
-  fs.writeFileSync(`work/logs/rerun-${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
+  fs.writeFileSync(path.join(LOGS, `rerun-${name}.txt`), [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
   // 前の実行の report.json を、この実行の結果と取り違えないため、実行の前から変わっていない report.json では止める。
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
@@ -142,7 +148,7 @@ if (prep) {
   const violations = [];
   const failedIds = [];
   // 準備の検査 4 setup: setup と、保存したログインの状態を戻すテストが合格する。
-  violations.push(...report('work/results/setup/report.json', run('setup', 'work/results/setup/report.json', ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'])));
+  violations.push(...report(SETUP_REPORT, run('setup', SETUP_REPORT, ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'])));
   // 準備の検査 5 計画と prep: 計画の ID がテストケースの md と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
   const planT = firstTable(planPath);
   const md = firstTable(mdPath);
@@ -156,8 +162,8 @@ if (prep) {
   for (const id of mdIds) { const n = planIds.filter((x) => x === id).length; if (n !== 1) violations.push(`${planPath}: ${id} の行が ${n} 行ある(1 行のはず)`); }
   for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの md にない行`);
   for (const r of planT.rows) for (const n of ['作るデータ', '消し方', '読むデータ', 'fixture']) if (c[n] >= 0 && !(r[c[n]] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「${n}」が空`);
-  const prepRep = run('prep', 'work/results/prep/report.json', ['run', 'prep:check']);
-  violations.push(...report('work/results/prep/report.json', prepRep));
+  const prepRep = run('prep', PREP_REPORT, ['run', 'prep:check']);
+  violations.push(...report(PREP_REPORT, prepRep));
   for (const r of c.ID < 0 || c['作るデータ'] < 0 ? [] : planT.rows) {
     // データを作らない行には準備の群がないので、作るデータが「なし」の行を飛ばす。
     if (r[c['作るデータ']] === 'なし') continue;

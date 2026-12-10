@@ -11,13 +11,13 @@ import path from 'node:path';
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (process.argv.length > 2) stop('find-legacy-layout.mjs(引数を取らない)');
 // 直下の 4 ファイルと、前の形から移す表は、3 つのスキルが同じ中身で持つ定義から読む。定義を読めないときは import が投げるので、2 で終える。
-let layout;
-try { ({ layout } = await import('./e2e-layout.mjs')); } catch (e) { stop(`定義 assets/e2e-layout.json を読めない: ${e.message}`); }
+let layout, e2ePath;
+try { ({ layout, e2ePath } = await import('./e2e-layout.mjs')); } catch (e) { stop(`定義 assets/e2e-layout.json を読めない: ${e.message}`); }
 if (!Array.isArray(layout.legacy) || !Array.isArray(layout.rootFiles)) stop('定義 assets/e2e-layout.json が legacy と rootFiles を持たない');
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 // 前の形の一式は、直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs があるフォルダとする。
-const legacy = isFile('e2e.config.ts') && !isFile('info/準備情報.json') && (isFile('準備情報.json') || isFile('tools/run-e2e.mjs'));
+const legacy = isFile('e2e.config.ts') && !isFile(e2ePath('.', 'info/準備情報.json')) && (isFile('準備情報.json') || isFile('tools/run-e2e.mjs'));
 if (!legacy) { console.log('前の形の一式でない'); process.exit(0); }
 
 // 山かっこの置き換え(<工程>、<ID>、<番号>)を持つパスの形を、置き換えを順に取り出す正規表現にする。<番号> は数字、<工程> は短いほうから取る。

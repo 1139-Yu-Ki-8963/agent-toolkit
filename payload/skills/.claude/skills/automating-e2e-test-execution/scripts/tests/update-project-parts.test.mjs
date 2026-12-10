@@ -52,6 +52,15 @@ test('持ち主の行がない部品と、持ち主がプロジェクトでな�
   assert.equal(parts(e2e)[0].wrote, '雛形のまま');
 });
 
+test('持ち主がプロジェクトでも、このスキルに作るか書き換えるの扱いがない置き場(lib/users.mjs)は終了コード 1 で書かない', () => {
+  const e2e = make();
+  fs.writeFileSync(path.join(e2e, 'lib', 'users.mjs'), `${HEAD}export const userFor = (n) => n;\n`);
+  const r = run(e2e, 'lib/users.mjs', '利用者の引き方を直した', '合格');
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /このスキルに作るか書き換えるの扱いがある置き場にない/);
+  assert.equal(parts(e2e).length, 1);
+});
+
 test('結果の値の誤りと、引数の数の誤りは終了コード 2', () => {
   const e2e = make();
   assert.equal(run(e2e, 'lib/fixtures.ts', '直した', 'たぶん合格').status, 2);

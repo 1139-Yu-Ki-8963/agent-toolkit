@@ -101,7 +101,7 @@ try {
   check('承認が「する」の提案があると、書かずに終了コード 1', r.status === 1 && /TC-006: cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(r.stdout) && !fs.existsSync(path.join(d, 'cases/結合/結果-2.md')), `終了コード ${r.status}: ${r.stdout}`);
   d = setup('noplace', { 'cases/結合/テストケースの場所.txt': null });
   r = run(d, '結合');
-  check('場所のファイルがないと終了コード 2', r.status === 2 && /cases\/結合\/テストケースの場所\.txt/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  check('場所のファイルがないと終了コード 2', r.status === 2 && /cases\/結合\/テストケースの場所\.txt/.test(r.stderr), `終了コード ${r.status}: ${r.stderr}`);
 
   // 正常(例 3: 注文の店員か店長): TC-002 は役割ごとの 2 件のテストを持ち、店長だけが落ちる。結果は仕分けで決め、実際の結果に落ちた役割を書く。
   const reportR = (ids, fails) => JSON.stringify({ run: { status: fails.length ? 'failed' : 'passed', startedAt: '2026-12-05T23:30:00.000Z', summary: {}, errors: [], results: ids.flatMap((id) => (id === 'TC-002'
@@ -230,19 +230,19 @@ try {
 
   // 呼び出しの誤り: 引数がない、読むファイルがない、提案の表がない。
   r = run(d);
-  check('引数がないと終了コード 2', r.status === 2 && r.stdout.startsWith('呼び出しの誤り: '), `終了コード ${r.status}: ${r.stdout}`);
+  check('引数がないと終了コード 2', r.status === 2 && r.stderr.startsWith('呼び出しの誤り: ') && r.stdout === '', `終了コード ${r.status}: ${r.stdout}`);
   r = run(d, '../結合');
   check('工程にパスの区切りがあると終了コード 2', r.status === 2, `終了コード ${r.status}`);
   d = setup('noreport', { 'work/results/all-2/report.json': null });
   r = run(d, '結合');
-  check('report.json がないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: work\/results\/all-2\/report\.json/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  check('report.json がないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: work\/results\/all-2\/report\.json/.test(r.stderr), `終了コード ${r.status}: ${r.stdout}`);
   // 節「テストケースの修正の提案」から後ろを切り落とし、提案の表のない突き合わせを作るため。
   d = setup('noproposal', { 'cases/結合/突き合わせ.md': matchMd.split(PROPOSAL)[0] });
   r = run(d, '結合');
-  check('表「テストケースの修正の提案」がないと終了コード 2', r.status === 2 && /見出し「テストケースの修正の提案」の下の表がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  check('表「テストケースの修正の提案」がないと終了コード 2', r.status === 2 && /見出し「テストケースの修正の提案」の下の表がない/.test(r.stderr), `終了コード ${r.status}: ${r.stderr}`);
   d = setup('nosort', { 'cases/結合/仕分け.md': null });
   r = run(d, '結合');
-  check('仕分けがないと終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.md/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  check('仕分けがないと終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.md/.test(r.stderr), `終了コード ${r.status}: ${r.stderr}`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

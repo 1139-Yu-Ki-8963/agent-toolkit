@@ -69,7 +69,7 @@ function run(dir, args, mode = {}) {
   const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
   // npm を呼ばなかった形も 0 件として確かめるため、記録のファイルがあるときだけ、行ごとに JSON として読む。
   r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
-  r.first = r.stdout.split('\n')[0];
+  r.first = (r.status === 2 ? r.stderr : r.stdout).split('\n')[0];
   return r;
 }
 // 最後の行の JSON を確かめるため、標準出力の最後の行を JSON として読み、読めないときは null を返す。

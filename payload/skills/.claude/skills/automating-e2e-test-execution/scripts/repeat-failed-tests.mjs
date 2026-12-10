@@ -29,6 +29,9 @@ try { pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); } catch { stop(
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
 // テストのファイルは cases/<工程>/<工程>-<ID>.e2e.ts。
 const fileOf = (id) => e2ePath('.', 'cases/<工程>/<工程>-<ID>.e2e.ts', { 工程: stage, ID: id });
+const RESULTS = e2ePath('.', 'work/results/**');
+const LOGS = e2ePath('.', 'work/logs/**');
+const RETRY = path.join(RESULTS, 'retry');
 for (const id of ids) if (!fs.existsSync(fileOf(id))) stop(`テストのファイルがない: ${fileOf(id)}`);
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
@@ -47,9 +50,9 @@ function run(name, output, args) {
   const before = mtime(file);
   const r = npm(['run', 'test:e2e', '--', ...args, '--output', output]);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
-  fs.mkdirSync('work/logs', { recursive: true });
+  fs.mkdirSync(LOGS, { recursive: true });
   // 実行の出力から、秘密の語と鍵の形を持つ行を除いて書き、秘密の値をログに残さない。
-  fs.writeFileSync(`work/logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
+  fs.writeFileSync(path.join(LOGS, `${name}.txt`), [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
   // 前の実行の report.json を、この実行の結果と取り違えないため、実行の前から変わっていない report.json では止める。
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
@@ -64,7 +67,7 @@ const titleOf = (x) => (x.titlePath ?? []).at(-1) ?? '';
 const tests = [];
 for (const id of ids) {
   const file = fileOf(id);
-  const output = `work/results/repeat/${stage}-${id}`;
+  const output = path.join(RESULTS, 'repeat', `${stage}-${id}`);
   // 同じファイルを 5 回続けて実行し、時々落ちるかを見る。
   const mine = run(`repeat-${stage}-${id}`, output, [file, '--repeat-each', '5']).filter((x) => x.file === file);
   if (mine.length === 0) stop(`${output}/report.json に ${file} のテストがない`);
@@ -78,7 +81,7 @@ for (const id of ids) {
 }
 if (retries) {
   // 時々落ちるかを retries の status で見るため、retries 2 で全行を実行する。
-  const all = run('retry', 'work/results/retry', ['--retries', '2']);
+  const all = run('retry', RETRY, ['--retries', '2']);
   for (const t of tests) {
     const mine = all.filter((x) => x.file === t.file && (t.title === null || titleOf(x) === t.title));
     // 次の step が status が flaky かを見るため、ないときは「ない」、2 件以上は「,」でつないで記録する。
@@ -90,5 +93,5 @@ for (const t of tests) {
   console.log(`${name}: ${t.output} で ${t.total} 回のうち ${t.passed} 回合格`);
   if (t.retryStatus !== null) console.log(`${name}: work/results/retry の status ${t.retryStatus}`);
 }
-console.log(JSON.stringify({ tests, retryOutput: retries ? 'work/results/retry' : null }));
+console.log(JSON.stringify({ tests, retryOutput: retries ? RETRY : null }));
 process.exit(0);

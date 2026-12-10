@@ -295,7 +295,7 @@ try {
 
   // 呼び出しの誤り: 工程がない。
   const r3 = run(ok);
-  check('工程がないと 2', r3.status === 2 && r3.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r3.status}`);
+  check('工程がないと 2', r3.status === 2 && r3.stderr.split('\n')[0].startsWith('呼び出しの誤り') && r3.stdout === '', `終了コード ${r3.status}`);
 
   // 読むファイルがない: all-1 の report.json と、1 ファイルずつ実行した結果。
   const miss = path.join(tmp, 'miss');
@@ -304,7 +304,7 @@ try {
   fs.rmSync(path.join(miss, 'work/results/single'), { recursive: true });
   fs.mkdirSync(path.join(miss, 'work/results/single'));
   const r4 = run(miss, '結合');
-  const first = r4.stdout.split('\n')[0];
+  const first = r4.stderr.split('\n')[0];
   check('report.json がないと 2 で、1 行目に理由', r4.status === 2 && first.includes('all-1 の report') && first.includes('work/results/all-1/report.json'), `終了コード ${r4.status}、1 行目 ${first}`);
   check('1 ファイルずつの結果が 0 件なら 2', code(r4.stdout, 'single の report') === '2' && code(r4.stdout, 'single の rows') === '2', r4.stdout.trim());
   check('ほかの条件は 0', code(r4.stdout, 'all-2 の report') === '0' && code(r4.stdout, '仕分け') === '0', r4.stdout.trim());
@@ -312,7 +312,7 @@ try {
   // 読むファイルがない: 突き合わせ。
   fs.rmSync(path.join(ok, 'cases/結合/突き合わせ.md'));
   const r11 = run(ok, '結合');
-  check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /cases\/結合\/突き合わせ\.md/.test(r11.stdout.split('\n')[0]), r11.stdout.trim());
+  check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /cases\/結合\/突き合わせ\.md/.test(r11.stderr.split('\n')[0]), r11.stdout.trim());
   // 「A か B」の行(例 1: 注文の店員か店長): 1 つのファイルの役割ごとのテストがすべて合格なら rows は 0。例 2(図書の司書か館長): 館長だけが落ち、仕分けがない行は、落ちた役割の題名を出す。
   const roles = path.join(tmp, 'roles');
   makeOk(roles);
