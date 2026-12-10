@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-db-users.mjs が、環境変数がないときにドライバを読み込まずに 1 で終わり、問い合わせが列の対応の列だけを選び、条件の値を DB の種類ごとのプレースホルダで渡し、表の列の一覧にない列とパスワードの列と形の違う条件を断り、無効の行を除いた有効な行が 201 行のときに 1 で終わることを確かめる。ツールのフォルダに better-sqlite3 があるときだけ、見本の users-table.sql を読み込んだ SQLite で流して確かめる
+// 目的: read-db-users.mjs が、環境変数がないときにドライバを読み込まずに 1 で終わり、問い合わせが列の対応の列だけを選び、条件の値を DB の種類ごとのプレースホルダで渡し、表の列の一覧にない列とパスワードの列と形の違う条件を断り、無効の行を除いた有効な行が 201 行のときに、問い合わせの条件がなければ行を書かずに DB を読まなかった理由を書いて 0 で、条件があれば 1 で終わることを確かめる。ツールのフォルダ(環境変数 E2E_USERS_TOOLS_DIR か、スキルのフォルダの .tools/)に better-sqlite3 があるときだけ、見本の users-table.sql を読み込んだ SQLite で流して確かめる
 // 引数: なし
 // 読むもの: このテストと同じフォルダの 見本/(アプリのリポジトリの代わり。users-table.sql と seed.sql の表と列の名前)、1 つ上の read-db-users.mjs、スキルのフォルダの .tools/(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -15,7 +15,8 @@ import { buildQuery, parseCondition, activeRows, kindOf, LIMIT } from '../read-d
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'read-db-users.mjs');
-const tools = path.join(here, '..', '..', '.tools');
+// ツールのフォルダは、環境変数 E2E_USERS_TOOLS_DIR があればそのフォルダ、なければスキルのフォルダの .tools/ とする(作業のフォルダのドライバで流せるようにするため)
+const tools = process.env.E2E_USERS_TOOLS_DIR || path.join(here, '..', '..', '.tools');
 const repo = path.join(here, '見本');
 const columns = ['login_id', 'role', 'status', 'store', 'store_id'];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-db-users-test-'));
@@ -79,7 +80,12 @@ try {
     const ins = big.prepare("INSERT INTO users VALUES (?, 'clerk', NULL, 'active', 'h')");
     for (let i = 0; i < LIMIT; i += 1) ins.run(`bulk-${String(i).padStart(3, '0')}`);
     big.close();
-    assert.equal(run(['SQLite', 'E2E_TEST_READ_DB_URL', resultPath, tools, repo], { E2E_TEST_READ_DB_URL: file }).status, 1, '有効な行が 200 行を超えるときは 1');
+    const over = run(['SQLite', 'E2E_TEST_READ_DB_URL', resultPath, tools, repo], { E2E_TEST_READ_DB_URL: file });
+    assert.equal(over.status, 0, '有効な行が 200 行を超え、問い合わせの条件がないときは、止めずに 0');
+    const skipped = JSON.parse(fs.readFileSync(path.join(tmp, 'DB の利用者の行.json'), 'utf8'));
+    assert.deepEqual(skipped.rows, [], '200 行を超え、条件がないときは、行を書かない');
+    assert.ok(skipped.notRead.reason.includes('上限') && skipped.notRead.fix.includes('問い合わせの条件'), 'DB を読まなかった理由と、条件を足す直し方を書く');
+    assert.equal(run(['SQLite', 'E2E_TEST_READ_DB_URL', resultPath, tools, repo, "status = 'active'"], { E2E_TEST_READ_DB_URL: file }).status, 1, '問い合わせの条件で絞っても 200 行を超えるときは 1');
   }
   console.log('read-db-users.test.mjs: すべて合格');
 } finally {

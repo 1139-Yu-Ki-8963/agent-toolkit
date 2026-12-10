@@ -1,14 +1,20 @@
 #!/usr/bin/env node
-// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、条件で絞った有効な行が 200 件を超えるときに終了コード 1 で終わる。
+// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
 // 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"](条件は「<列の名前> = '<値>'」か「<列の名前> <> '<値>'」を AND でつないだもの)
-// 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<集めたアカウントの結果の JSON のパス> の db の欄、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB の利用者の表
-// 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号)
-// 終了コード: 0 は読んだ(0 行を含む)。1 は環境変数がないか、接続か問い合わせに失敗したか、有効な行が 200 件を超えたか、列の対応か問い合わせの条件の形が違う。2 は呼び出しの誤りか、JSON を読めない
+// 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<集めたアカウントの結果の JSON のパス> の db の欄、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB の利用者の表
+// 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号。200 件を超えて問い合わせの条件がないときは、空の行と、DB を読まなかった理由と直し方と件数)
+// 終了コード: 0 は読んだ(0 行と、200 件を超えて問い合わせの条件がないときを含む)。1 は環境変数がないか、接続か問い合わせに失敗したか、問い合わせの条件で絞った有効な行が 200 件を超えたか、列の対応か問い合わせの条件の形が違う。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { listAccountFiles, listTables } from './list-account-files.mjs';
+import { tablesWithCatalog } from './list-account-files.mjs';
+
+// 有効な行が上限を超え、問い合わせの条件がないときに、DB の利用者の行.json に書く、DB を読まなかった理由と直し方
+export const OVER_LIMIT = {
+  reason: '有効な行が上限の 200 件を超え、問い合わせの条件がない',
+  fix: '「<列の名前> = \'<値>\'」か「<列の名前> <> \'<値>\'」を AND でつないだ問い合わせの条件を足した DB の接続の方法を渡して、もう一度依頼する',
+};
 
 export const LIMIT = 200;
 export const KINDS = { postgresql: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite' };
@@ -98,7 +104,7 @@ export function activeRows(rows, inactiveValues, query) {
   return out;
 }
 
-function loadDriver(toolsDir, name) {
+export function loadDriver(toolsDir, name) {
   const req = createRequire(path.join(path.resolve(toolsDir), 'package.json'));
   return req(name);
 }
@@ -160,7 +166,8 @@ async function main(args) {
   let sql;
   let params;
   try {
-    const table = listTables(repo, listAccountFiles(repo)).find((t) => t.table === result.db?.table);
+    // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-8 のカタログの一覧を足したもの
+    const table = tablesWithCatalog(repo, path.dirname(resultPath)).find((t) => t.table === result.db?.table);
     ({ sql, params } = buildQuery(kind, result.db, condition, table ? table.columns : []));
   } catch (e) {
     console.error(`問い合わせを作れない(${e.message})。集めたアカウントの結果の db の欄か、問い合わせの条件を直してください。`);
@@ -173,11 +180,18 @@ async function main(args) {
     process.exit(1);
   }
   const active = activeRows(rows, result.db.inactiveValues, sql);
+  const out = path.join(path.dirname(resultPath), 'DB の利用者の行.json');
+  if (active.length > LIMIT && params.length === 0) {
+    // 問い合わせの条件がないときは止めずに、行を書かずに、DB を読まなかった理由と直し方を書く(ファイルのアカウントだけで進めるため)
+    fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: [], notRead: { ...OVER_LIMIT, count: active.length } }, null, 2) + '\n');
+    console.log(`DB の利用者の行: 読まなかった(有効な行が ${active.length} 件で、${LIMIT} 件を超え、問い合わせの条件がない)`);
+    return;
+  }
   if (active.length > LIMIT) {
-    console.error(`DB の利用者の表の有効な行が ${active.length} 件で、${LIMIT} 件を超える。問い合わせの条件を足して、行を ${LIMIT} 件以下に絞ってください。`);
+    console.error(`理由: DB の利用者の表の、問い合わせの条件で絞った有効な行が ${active.length} 件で、${LIMIT} 件を超える。`);
+    console.error(`ユーザーが次にすること: 問い合わせの条件を足して、行を ${LIMIT} 件以下に絞った DB の接続の方法を渡して、もう一度依頼する。`);
     process.exit(1);
   }
-  const out = path.join(path.dirname(resultPath), 'DB の利用者の行.json');
   fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: active }, null, 2) + '\n');
   console.log(`DB の利用者の行: ${active.length} 件`);
 }

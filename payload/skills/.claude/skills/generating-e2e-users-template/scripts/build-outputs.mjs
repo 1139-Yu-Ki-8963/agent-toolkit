@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの一覧から、users.env.template と fill-users-env.mjs と既存のアカウント.html を一時フォルダに作り、雛形がアカウントごとに ID、ROLE、空の PASSWORD の 3 行を持つかを確かめる。
+// 目的: 集めたアカウントの一覧から、users.env.template と fill-users-env.mjs と既存のアカウント.html(伏せた字を持つ根拠の引用は出さず、DB を読まなかったときはその理由を読んだ範囲に出す)を一時フォルダに作り、雛形がアカウントごとに ID、ROLE、空の PASSWORD の 3 行を持つかを確かめる。
 // 引数: "<集めたアカウントの一覧の JSON のパス>" "<書く先のフォルダ>"
 // 読むもの: <集めたアカウントの一覧の JSON のパス>、このスクリプトの 1 つ上の assets/fill-users-env.mjs と assets/既存のアカウント.html
 // 書くもの: <書く先のフォルダ>/users.env.template、<書く先のフォルダ>/fill-users-env.mjs、<書く先のフォルダ>/info/既存のアカウント.html
@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { MASK } from './read-masked.mjs';
 
 const assets = path.join(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))), '..', 'assets');
 export const FILES = ['users.env.template', 'fill-users-env.mjs', 'info/既存のアカウント.html'];
@@ -48,11 +49,13 @@ export function checkTemplate(text, list) {
 
 // HTML で意味を持つ & < > " を文字参照に置き換える。ID と根拠の引用を、HTML の要素や属性として読ませずに字のまま出すため。& を最初に置き換えて、置き換えた後の & を二重に置き換えない
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const evidenceText = (e) => (e.query ? `DB: ${e.query} の結果の ${e.row} 行目` : `${e.path}:${e.line}「${e.quote}」`);
+// 根拠の引用が伏せた字を持つときは、パスワードの位置を HTML に残さないように、引用を出さずにパスと行の番号だけを出す
+const evidenceText = (e) => (e.query ? `DB: ${e.query} の結果の ${e.row} 行目` : String(e.quote).includes(MASK) ? `${e.path}:${e.line}` : `${e.path}:${e.line}「${e.quote}」`);
 
 export function htmlOf(list, template) {
   const rows = list.accounts.map((a) => `<tr><td><code>${esc(a.id)}</code></td><td>${esc(a.role)}</td><td>${esc(a.belong || 'なし')}</td><td>${esc(a.assignments.length > 0 ? a.assignments.join('、') : 'なし')}</td><td>${a.evidence.map((e) => `<code>${esc(evidenceText(e))}</code>`).join('<br>')}</td></tr>`);
-  const scope = [...list.scope.files, ...(list.scope.query ? [`DB: ${list.scope.query}`] : [])];
+  const notRead = list.scope.dbNotRead ? [`DB: 読まなかった(${list.scope.dbNotRead.reason})`] : [];
+  const scope = [...list.scope.files, ...(list.scope.query ? [`DB: ${list.scope.query}`] : []), ...notRead];
   const values = { 集めた日時: esc(list.collectedAt), 読んだ範囲: esc(scope.length > 0 ? scope.join('、') : 'なし'), 件数: String(list.accounts.length), 行: rows.join('\n') };
   // 型の {{名前}} を値に置き換える。値の中の {{ }} は置き換えない
   return template.replace(/\{\{(集めた日時|読んだ範囲|件数|行)\}\}/g, (m, k) => values[k]);

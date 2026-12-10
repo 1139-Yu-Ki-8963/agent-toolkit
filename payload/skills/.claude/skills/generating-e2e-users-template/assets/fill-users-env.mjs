@@ -5,11 +5,12 @@
 // 書くもの: このスクリプトと同じフォルダの secrets/users.env、secrets/.gitignore(ないときだけ。中身は * の 1 行)
 // 終了コード: 0 は書いた。1 は上書きをやめたか、パスワードが空か、入力が足りないか、埋まらない利用者が残った(埋まらない利用者が残ったときは、埋まった分を書いた)。2 は呼び出しの誤りか、雛形かパスワードのファイルを読めない
 //   画面(TTY)のときは、字を表示しない形(raw mode)で読む。画面でないとき(パイプとテスト)は、標準入力の行を順に読む。
+//   画面に 2 人分以上を一度に貼り付けたときは、改行より後ろの字を次の質問の入力として取っておき、取っておいた字も表示しない。\r\n は 1 つの行の終わりとして読む。
 //   secrets/users.env が既にあるときは、パスワードより先に、上書きするかを聞く(y で上書きする)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
 const templatePath = path.join(here, 'users.env.template');
@@ -61,45 +62,71 @@ async function nextPipedLine() {
   return pipedLines.length > 0 ? pipedLines.shift() : null;
 }
 
-// 画面のときの入力。raw mode で 1 字ずつ読み、hidden のときは字を表示しない
-function readTty(hidden) {
+// 画面の入力で、改行より後ろに届いていた字。次の質問の入力として取っておく(2 人分以上を一度に貼り付けた入力を捨てないため)
+let pending = '';
+// 前の質問の入力が \r で終わったか。続く \n を、同じ行の終わりとして読み飛ばすため(\r\n を 1 つの行の終わりとして読む)
+let skipLf = false;
+
+// 画面のときの入力。raw mode で 1 字ずつ読み、hidden のときは字を表示しない。取っておいた字は、hidden によらず表示しない
+export function readTty(hidden, input = process.stdin, out = process.stderr) {
   return new Promise((resolve) => {
-    const stdin = process.stdin;
     let buf = [];
-    const cleanup = () => { stdin.off('data', onData); stdin.setRawMode(false); stdin.pause(); };
-    const onData = (s) => {
-      for (const ch of s) {
-        if (ch === '\r' || ch === '\n') { cleanup(); process.stderr.write('\n'); resolve(buf.join('')); return; }
+    let done = false;
+    const feed = (text, live) => {
+      for (let i = 0; i < text.length; i += 1) {
+        const ch = text[i];
+        if (skipLf) { skipLf = false; if (ch === '\n') continue; }
+        if (ch === '\r' || ch === '\n') {
+          let rest = text.slice(i + 1);
+          if (ch === '\r') {
+            if (rest[0] === '\n') rest = rest.slice(1);
+            else if (rest === '') skipLf = true;
+          }
+          pending = rest;
+          done = true;
+          out.write('\n');
+          resolve(buf.join(''));
+          return;
+        }
         // Ctrl-C で、何も書かずに終わる
-        if (ch === '\u0003') { cleanup(); process.stderr.write('\n'); process.exit(130); }
+        if (ch === '\u0003') { if (live) input.setRawMode(false); out.write('\n'); process.exit(130); }
         // Backspace と Delete で、最後の 1 字を消す
         if (ch === '\u007f' || ch === '\b') {
-          if (buf.length > 0) { buf = buf.slice(0, -1); if (!hidden) process.stderr.write('\b \b'); }
+          if (buf.length > 0) { buf = buf.slice(0, -1); if (!hidden && live) out.write('\b \b'); }
           continue;
         }
         if (ch < ' ') continue;
         buf.push(ch);
-        if (!hidden) process.stderr.write(ch);
+        if (!hidden && live) out.write(ch);
       }
     };
-    stdin.setRawMode(true);
-    stdin.setEncoding('utf8');
-    stdin.resume();
-    stdin.on('data', onData);
+    const held = pending;
+    pending = '';
+    feed(held, false);
+    if (done) return;
+    const onData = (s) => {
+      feed(String(s), true);
+      if (done) { input.off('data', onData); input.setRawMode(false); input.pause(); }
+    };
+    input.setRawMode(true);
+    input.setEncoding('utf8');
+    input.resume();
+    input.on('data', onData);
   });
 }
 
-async function ask(prompt, hidden) {
-  process.stderr.write(prompt);
-  if (process.stdin.isTTY) return readTty(hidden);
+async function ask(prompt, hidden, io) {
+  io.stderr.write(prompt);
+  if (io.stdin.isTTY) return readTty(hidden, io.stdin, io.stderr);
   const line = await nextPipedLine();
-  process.stderr.write('\n');
+  io.stderr.write('\n');
   if (line === null) stop(1, '入力が足りない。標準入力に、聞かれた順に 1 行ずつ渡すか、画面から実行してください。');
   return line;
 }
 
-async function main() {
-  const opt = parseArgs(process.argv.slice(2));
+// io は、画面の入力と出力(テストでは、isTTY と setRawMode を持つ流れの物を差し込む)
+export async function main(args = process.argv.slice(2), io = { stdin: process.stdin, stderr: process.stderr, stdout: process.stdout }) {
+  const opt = parseArgs(args);
   let template;
   try { template = parseEnv(fs.readFileSync(templatePath, 'utf8')); } catch (e) {
     stop(2, `${templatePath} を読めない(${e.code || e.name})。このスクリプトと同じフォルダに users.env.template があるかを確かめてください。`);
@@ -108,17 +135,17 @@ async function main() {
   if (users.length === 0) stop(2, `${templatePath} に E2E_USER_<名前>_ID の行がない。スキル generating-e2e-users-template で雛形を作り直してください。`);
 
   if (fs.existsSync(outPath)) {
-    const answer = (await ask('secrets/users.env が既にあります。上書きしますか(y/n): ', false)).trim().toLowerCase();
+    const answer = (await ask('secrets/users.env が既にあります。上書きしますか(y/n): ', false, io)).trim().toLowerCase();
     if (!['y', 'yes', 'はい'].includes(answer)) stop(1, '上書きをやめました。secrets/users.env は今のまま残しています。');
   }
 
   if (opt.mode === 'same') {
-    const pw = await ask(`${users.length} 人の全員に入れるパスワード(画面に出ません): `, true);
+    const pw = await ask(`${users.length} 人の全員に入れるパスワード(画面に出ません): `, true, io);
     if (pw === '') stop(1, 'パスワードが空です。何も書かずに終わります。もう一度実行してください。');
     for (const u of users) u.password = pw;
   } else if (opt.mode === 'each') {
     for (const u of users) {
-      const pw = await ask(`${u.id}(${u.role})のパスワード(画面に出ません): `, true);
+      const pw = await ask(`${u.id}(${u.role})のパスワード(画面に出ません): `, true, io);
       if (pw === '') stop(1, `${u.id} のパスワードが空です。何も書かずに終わります。もう一度実行してください。`);
       u.password = pw;
     }
@@ -144,8 +171,9 @@ async function main() {
   fs.renameSync(tmp, outPath);
 
   const missing = users.filter((u) => u.password === '').map((u) => u.id);
-  process.stdout.write(`secrets/users.env に ${users.length - missing.length} 人のパスワードを書きました。\n`);
+  io.stdout.write(`secrets/users.env に ${users.length - missing.length} 人のパスワードを書きました。\n`);
   if (missing.length > 0) stop(1, `パスワードのファイルに ID がないので、次の利用者の PASSWORD は空のままです: ${missing.join('、')}。パスワードのファイルに足してから、もう一度実行してください。`);
 }
 
-await main();
+// コマンドとして実行したときだけ main を動かす(テストが読み込んで、画面の入力の流れの物を差し込むため)
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) await main();

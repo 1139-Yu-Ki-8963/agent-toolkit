@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role を持つファイルを、除くフォルダとファイルを除いて列挙し、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。
+// 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role を持つファイルを、除くフォルダとファイルを除いて列挙し、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。ほかのスクリプトは、関数 tablesWithCatalog で、この一覧に read-db-catalog.mjs が書いた DB のカタログの一覧を足して使う。
 // 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"](出力先のフォルダは、列挙から除く)
 // 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、SQL のファイルからは表と列の名前だけを取る)
 // 書くもの: なし(標準出力に {"files":[<アプリのリポジトリからの相対パス>...],"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]} を出す)
@@ -105,6 +105,29 @@ export function listTables(repo, files) {
     tablesOfSql(fs.readFileSync(full, 'utf8'), into);
   }
   return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText) }));
+}
+
+// read-db-catalog.mjs が一時フォルダに書く、DB のカタログの表と列の一覧のファイルの名前
+export const CATALOG_FILE = 'DB の表と列の一覧.json';
+
+// 2 つの表と列の一覧を、表ごとに列の名前を重ねずにまとめ、表の名前の順に並べる
+export function mergeTables(a, b) {
+  const into = new Map();
+  for (const t of [...(a || []), ...(b || [])]) {
+    if (!t || !IDENT.test(String(t.table))) continue;
+    if (!into.has(t.table)) into.set(t.table, new Set());
+    for (const c of t.columns || []) if (IDENT.test(String(c)) && !SECRET_NAME.test(String(c))) into.get(t.table).add(c);
+  }
+  return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText) }));
+}
+
+// アプリのリポジトリの SQL のファイルの表と列の一覧に、フォルダ dir にカタログのファイルがあれば、その表と列の一覧を足す(閉じた選択肢を、step 3-2 と step 3-8 の一覧の和にするため)
+export function tablesWithCatalog(repo, dir) {
+  const fromFiles = listTables(repo, listAccountFiles(repo));
+  const file = dir ? path.join(dir, CATALOG_FILE) : null;
+  if (!file || !fs.existsSync(file)) return fromFiles;
+  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return mergeTables(fromFiles, catalog.tables);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {

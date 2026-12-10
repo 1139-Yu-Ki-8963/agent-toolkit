@@ -1,28 +1,30 @@
 #!/usr/bin/env node
-// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。
+// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。DB を読まなかったときは、その理由と直し方を一覧に入れる。
 // 引数: "<一時フォルダのパス>" [--at "<集めた日時>"](--at がないときは、今の日時を YYYY-MM-DD HH:MM で入れる)
 // 読むもの: <一時フォルダのパス>/集めたアカウントの結果.json、<一時フォルダのパス>/DB の利用者の行.json(あるときだけ)
-// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に件数を出す)
+// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に件数と、DB を読まなかった理由を出す)
 // 終了コード: 0 は書いた。1 はまとめたアカウントが 0 件か、active が「有効」「無効」のどちらでもない件がある。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DB_NOT_READ } from './check-collected-accounts.mjs';
 
 const listOf = (v) => (v === null || v === undefined || v === '' ? [] : Array.isArray(v) ? v.map(String) : [String(v)]);
 // 文字の並びをコードポイントの順で比べる(2 回流したときに同じ並びにするため)
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// 権限と所属の組を作る。配列が同じ長さなら順に組にし、ほかは全部の組み合わせにする
+// 権限と所属の組を作る。配列が同じ長さなら順に組にし、ほかは全部の組み合わせにする。権限がないときは、所属だけの組にする
 export function pairsOf(permission, belong) {
   const perms = listOf(permission);
   const belongs = listOf(belong);
+  if (perms.length === 0) return belongs.map((b) => [b, null]);
   if (belongs.length === 0) return perms.map((p) => [null, p]);
   if (perms.length > 1 && perms.length === belongs.length) return perms.map((p, i) => [belongs[i], p]);
   return belongs.flatMap((b) => perms.map((p) => [b, p]));
 }
 
-// ROLE は、組ごとの「<所属>の<権限>」(所属がないときは権限だけ)を、重ねずに読点で並べたもの
-export const roleOf = (pairs) => [...new Set(pairs.map(([b, p]) => (b ? `${b}の${p}` : p)))].join('、');
+// ROLE は、組ごとの「<所属>の<権限>」(所属がないときは権限だけ、権限がないときは所属だけ)を、重ねずに読点で並べたもの
+export const roleOf = (pairs) => [...new Set(pairs.map(([b, p]) => (b && p ? `${b}の${p}` : p || b)))].join('、');
 
 // <名前> は、ID を英大文字にし、英数字でない字を _ にしたもの。重なるときは末尾に _2 から番号を足す
 export function namesOf(ids) {
@@ -74,7 +76,12 @@ export function mergeAccounts(result, dbRows, collectedAt) {
     };
   });
   const files = [...new Set((result.accounts || []).flatMap((a) => (a.evidence || []).map((x) => x.path)).filter(Boolean))].sort(byText);
-  return { errors, list: { count: accounts.length, collectedAt, scope: { files, query: dbRows?.query || null }, accounts } };
+  // DB を読まなかった理由は、step 3-9 の結果(利用者の表が決まらない)か、step 3-13 の行(上限を超え、条件がない)のどちらかから取る
+  const dbNotRead = result.dbNotRead
+    ? { reason: result.dbNotRead, fix: DB_NOT_READ[result.dbNotRead] || '' }
+    : dbRows?.notRead ? { reason: dbRows.notRead.reason, fix: dbRows.notRead.fix } : null;
+  const query = dbNotRead ? null : dbRows?.query || null;
+  return { errors, list: { count: accounts.length, collectedAt, scope: { files, query, dbNotRead }, accounts } };
 }
 
 function main(args) {
@@ -106,7 +113,7 @@ function main(args) {
     process.exit(1);
   }
   fs.writeFileSync(path.join(tmp, '集めたアカウントの一覧.json'), JSON.stringify(list, null, 2) + '\n');
-  console.log(`集めたアカウントの一覧: ${list.count} 件`);
+  console.log(`集めたアカウントの一覧: ${list.count} 件${list.scope.dbNotRead ? `(DB を読まなかった理由: ${list.scope.dbNotRead.reason})` : ''}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main(process.argv.slice(2));
