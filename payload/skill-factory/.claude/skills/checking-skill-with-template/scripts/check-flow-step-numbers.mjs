@@ -19,6 +19,8 @@ for (const s of lines) { NR++;
   if (fe) { if (s === fe) fe = ""; continue; }
   if (s === "### 流れ") { fl = true; continue; }
   if (s.startsWith("#")) fl = false;
+  // 流れの表の行は、1 列目が phase の番号の数字なので、「| 数字 |」で始まる行だけを表の行とし、列の名前の行と区切りの行を外す。
+  // 前後の空白を含めた縦線で区切ると、先頭の空の要素が c[0] になり、c[1] が phase の番号、c[2] が名前、c[3] が step の範囲になる。
   if (fl && /^\| [0-9]+ \|/.test(s)) { const c = s.split(/ *\| */); fp.push(c[1]); fr.push(c[3]); fn.push(NR); continue; }
   if (s.startsWith("## phase ")) { const p = s.trim().split(/[ \t]+/)[2]; if (Number(p) !== Number(np ?? 0) + 1) row(NR, A, `phase ${p} の前の phase が ${np ?? ""}`); np = p; hl[np] = NR; continue; }
   if (s.startsWith("### step ")) { const t = s.trim().split(/[ \t]+/)[2], sp = t.split("-"), k = ns[np] ?? 0; if (sp[0] !== String(np) || Number(sp[1]) !== k + 1) row(NR, A, `見出しの step ${t} が、並びでは step ${np ?? ""}-${k + 1} の位置にある`); ns[np] = Number(sp[1]); }

@@ -25,7 +25,7 @@ const parse = (name) => {
   const lines = text.split('\n');
   const a = lines.findIndex((l) => l.trim() === '## 雛形の照合');
   const b = lines.findIndex((l) => l.trim() === '## 規約の照合');
-  if (a < 0 || b < a) fail(`${path.join(T, name)} が、「違反なし」か、見出し「## 雛形の照合」「## 規約の照合」をこの順に持つ形でない。step 3-7 の返り値の形を確かめてください。`);
+  if (a < 0 || b < a) fail(`${path.join(T, name)} が、「違反なし」か、見出し「## 雛形の照合」「## 規約の照合」をこの順に持つ形でない。step 3-8 の返り値の形を確かめてください。`);
   // 各表の 1 行目は列の名前の行なので、行として数えない。
   const rows = (from, to) => lines.slice(from + 1, to).filter((l) => l.startsWith('|')).filter(isRow).slice(1);
   return { tpl: rows(a, b), rule: rows(b, lines.length) };

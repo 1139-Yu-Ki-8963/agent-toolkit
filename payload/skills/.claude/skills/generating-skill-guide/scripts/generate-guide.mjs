@@ -482,7 +482,7 @@ export function main(argv) {
       const want = generate(argv[1]);
       const target = path.join(argv[1], 'guide.html');
       if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === want) return 0;
-      console.log(`${target} が、作り直した guide.html と 1 字も違わない状態でない。スキル generating-skill-guide で作り直してください。`);
+      console.error(`${target} が、作り直した guide.html と 1 字も違わない状態でない。スキル generating-skill-guide で作り直してください。`);
       return 1;
     }
     if (argv.length !== 2 || argv[0].startsWith('--')) {
