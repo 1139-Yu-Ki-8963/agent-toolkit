@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+// 目的: スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の断片から、人向けの案内 guide.html を作る。同じ入力からは、いつも 1 字も違わない HTML を作る。
+// 引数: "<対象のスキルのフォルダ>" "<書く HTML のパス>" か、--check "<対象のスキルのフォルダ>"
+// 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/ の下のスクリプトの頭の説明、assets/guide/ の下の .html、ファイルの一覧
+// 書くもの: <書く HTML のパス>(--check のときは書かない)。見本を作るコマンドがあるときは、環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 は書けたか、--check で今の guide.html と同じ。1 は --check で今の guide.html がないか違う。2 は呼び出しの誤りか、SKILL.md を読めないか、見本を作るコマンドが失敗した
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const HEADER_LABELS = ['目的', '引数', '読むもの', '書くもの', '終了コード'];
+const SAMPLE_LABEL = '見本を作るコマンド:';
+const SAMPLE_HOLE = '<見本のフォルダ>';
+const BRANCHES = ['一言で', '入力', '出力', 'フロー', 'リファレンス', 'スクリプト'];
+// 直下のこれらは、スキルの中身でなく、作業のフォルダの成果物とライセンスなので、案内に入れない。
+// 入れると、テスト計画書を書いたときや正本に移したときに、同じスキルの guide.html が変わる。
+const NOT_SKILL = ['tests', 'ui', '要件定義書.md', '分割設計書.md', '構成の案.md', '依頼の一覧.md', 'guide.html',
+  'LICENSE', 'LICENSE.txt', 'LICENSE.md', 'LICENSE.rst', 'LICENCE', 'LICENCE.txt', 'COPYING', 'COPYING.txt'];
+
+// 並びを OS とロケールによらず決めるため、文字の符号の順で比べる。
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const unTick = (s) => s.replace(/^`|`$/g, '');
+
+class UsageError extends Error {}
+
+function listFiles(dir, base = '') {
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(dir).sort(byCode)) {
+    if (name.startsWith('.')) continue;
+    const full = path.join(dir, name);
+    const rel = base ? `${base}/${name}` : name;
+    if (fs.statSync(full).isDirectory()) out.push(...listFiles(full, rel));
+    else out.push(rel);
+  }
+  return out;
+}
+
+// SKILL.md を、フロントマター、題名、コードブロックの外の行に分ける。
+function parseSkill(text) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const front = {};
+  let i = 0;
+  if (lines[0] === '---') {
+    for (i = 1; i < lines.length && lines[i] !== '---'; i++) {
+      const m = lines[i].match(/^([A-Za-z_]+):\s*(.*)$/);
+      if (m) front[m[1]] = m[2].trim();
+    }
+    i++;
+  }
+  const body = [];
+  let fence = '';
+  for (; i < lines.length; i++) {
+    const s = lines[i];
+    if (!fence && /^(`{3,})/.test(s)) { fence = s.match(/^`+/)[0]; body.push({ s, code: true }); continue; }
+    if (fence) { if (s === fence) fence = ''; body.push({ s, code: true }); continue; }
+    body.push({ s, code: false });
+  }
+  const title = (body.find((l) => !l.code && /^# [^#]/.test(l.s)) || { s: '# ' + (front.name || '') }).s.slice(2).trim();
+  return { front, body, title };
+}
+
+// 見出しの下から、同じか上の段の次の見出しの手前までの行を返す。
+function section(body, heading) {
+  const level = heading.match(/^#+/)[0].length;
+  const start = body.findIndex((l) => !l.code && l.s.trim() === heading);
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < body.length; i++) {
+    const m = !body[i].code && body[i].s.match(/^(#+) /);
+    if (m && m[1].length <= level) break;
+    out.push(body[i]);
+  }
+  return out;
+}
+
+function table(lines) {
+  if (!lines) return [];
+  const rows = lines.filter((l) => !l.code && l.s.startsWith('|')).map((l) => l.s.split('|').slice(1, -1).map((c) => c.trim()));
+  if (rows.length < 2) return [];
+  const head = rows[0];
+  return rows.slice(2).map((r) => Object.fromEntries(head.map((h, k) => [h, r[k] ?? ''])));
+}
+
+function steps(body) {
+  const out = [];
+  let cur = null;
+  for (const l of body) {
+    if (l.code) { if (cur) cur.lines.push(l); continue; }
+    const m = l.s.match(/^### step ([0-9]+)-([0-9]+) (.*)$/);
+    if (m) { cur = { phase: m[1], num: `${m[1]}-${m[2]}`, name: m[3].trim(), lines: [] }; out.push(cur); continue; }
+    if (/^## /.test(l.s)) { cur = null; continue; }
+    if (cur) cur.lines.push(l);
+  }
+  for (const st of out) {
+    const kind = st.lines.find((l) => !l.code && /^- 種別:/.test(l.s));
+    st.kind = kind ? kind.s.replace(/^- 種別:\s*/, '') : '';
+    st.stops = [];
+    st.lines.forEach((l, k) => {
+      if (l.code || !/^(- )?理由: /.test(l.s)) return;
+      const next = st.lines.slice(k + 1, k + 3).find((x) => /^(- )?ユーザーが次にすること: /.test(x.s));
+      st.stops.push({ why: l.s.replace(/^(- )?理由: /, ''), next: next ? next.s.replace(/^(- )?ユーザーが次にすること: /, '') : '' });
+    });
+    st.asks = st.lines.some((l) => !l.code && /^ユーザーへの聞き取り。/.test(l.s));
+  }
+  return out;
+}
+
+function scriptHeader(file) {
+  const lines = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const h = {};
+  for (const [k, label] of HEADER_LABELS.entries()) {
+    const m = (lines[k + 1] || '').match(new RegExp(`^// ${label}: (.+)$`));
+    h[label] = m ? m[1].trim() : '';
+  }
+  return h;
+}
+
+function splitArgs(s) {
+  const out = [];
+  const re = /"([^"]*)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(s))) out.push(m[1] !== undefined ? m[1] : m[2]);
+  return out;
+}
+
+// 見本を作るコマンドを、シェルを通さずに node で流し、書かれたファイルを集める。
+function runSample(skillDir, body) {
+  const line = body.find((l) => !l.code && l.s.startsWith(SAMPLE_LABEL));
+  if (!line) return null;
+  const m = line.s.match(/`([^`]+)`/);
+  const args = m ? splitArgs(m[1]) : [];
+  if (args[0] !== 'node' || !args[1] || !args[1].startsWith('scripts/') || args.filter((a) => a === SAMPLE_HOLE).length !== 1) {
+    throw new UsageError(`${SAMPLE_LABEL} の行が「node scripts/<名前> "${SAMPLE_HOLE}"」の形でない。SKILL.md のその行を直してください。`);
+  }
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'skill-guide-sample-'));
+  try {
+    const real = args.slice(1).map((a) => (a === SAMPLE_HOLE ? tmp : a));
+    real[0] = path.join(skillDir, real[0]);
+    try {
+      execFileSync(process.execPath, real, { cwd: skillDir, stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch (e) {
+      throw new UsageError(`見本を作るコマンドが失敗した(${String(e.stderr || e.message).split('\n')[0]})。コマンドを単独で流して直してください。`);
+    }
+    return listFiles(tmp).map((rel) => {
+      const buf = fs.readFileSync(path.join(tmp, rel));
+      // 見本のスクリプトが実体のパス(macOS の /private/var/... など)を書いても、山かっこの名前に戻す。
+      const text = buf.toString('utf8').replace(/\r\n/g, '\n').split(fs.realpathSync(tmp)).join(SAMPLE_HOLE).split(tmp).join(SAMPLE_HOLE);
+      return { rel, text: buf.includes(0) ? null : text };
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function node(n, s, t, k = []) { return { n, s: s || '', t: t || '', k }; }
+
+function buildTree(skill, files, refRows, scriptRows, headers, stepList) {
+  const { front, body, title } = skill;
+  const desc = front.description || '';
+  const purpose = (body.find((l) => !l.code && /^- 目的:/.test(l.s)) || { s: '' }).s.replace(/^- 目的:\s*/, '');
+  const iUse = desc.indexOf('発動する場面は');
+  const iNot = desc.indexOf('発動しない場面は');
+  const what = iUse > 0 ? desc.slice(0, iUse).trim() : desc;
+  const one = [node('何をするか', what), node('目的', purpose)];
+  if (iUse >= 0) one.push(node('発動する場面', desc.slice(iUse, iNot > iUse ? iNot : undefined).trim()));
+  if (iNot >= 0) one.push(node('発動しない場面', desc.slice(iNot).trim()));
+  const none = [node('なし', '', 'none')];
+  const inputs = table(section(body, '### 開始時の入力')).map((r) => node(r['項目'], [r['必須か任意か'], r['入力の種類'], r['受け取り方']].filter(Boolean).join('。')));
+  const outputs = table(section(body, '### 最終出力')).map((r) => node(r['名前'], [r['出力の種類'], r['見分け方']].filter(Boolean).join('。')));
+  const phases = table(section(body, '### 流れ')).map((r) => node(`phase ${r['phase']} ${r['名前']}`, r['step'] ? `step ${r['step']}` : '', 'phase',
+    stepList.filter((st) => st.phase === r['phase']).map((st) => node(`step ${st.num} ${st.name}`, st.kind))));
+  const refs = files.filter((f) => f.startsWith('references/')).map((f) => {
+    const rows = refRows.filter((r) => unTick(r['パス']) === f);
+    return node(f.slice('references/'.length), rows.map((r) => [r['章'], r['内容'], r['使う step'] && `step ${r['使う step']}`].filter(Boolean).join('。')).join(' / '), 'file');
+  });
+  const scriptFiles = files.filter((f) => f.startsWith('scripts/'));
+  const mains = scriptFiles.filter((f) => !f.startsWith('scripts/tests/'));
+  const tests = scriptFiles.filter((f) => f.startsWith('scripts/tests/'));
+  const scripts = mains.map((f) => {
+    const base = path.basename(f).replace(/\.[^.]+$/, '');
+    const use = scriptRows.filter((r) => unTick(r['パス']) === f).map((r) => r['使う step']).filter(Boolean);
+    const kids = tests.filter((t) => path.basename(t).includes(base)).map((t) => node(t.slice('scripts/'.length), (headers[t] || {})['目的'], 'file'));
+    return node(f.slice('scripts/'.length), [(headers[f] || {})['目的'], use.length && `step ${use.join('、')}`].filter(Boolean).join('。'), 'file', kids);
+  });
+  const lonely = tests.filter((t) => !mains.some((f) => path.basename(t).includes(path.basename(f).replace(/\.[^.]+$/, ''))));
+  scripts.push(...lonely.map((t) => node(t.slice('scripts/'.length), (headers[t] || {})['目的'], 'file')));
+  const others = files.filter((f) => f !== 'SKILL.md' && f !== 'guide.html' && !f.startsWith('references/') && !f.startsWith('scripts/'));
+  const kids = [
+    node(BRANCHES[0], '', 'branch', one),
+    node(BRANCHES[1], '', 'branch', inputs.length ? inputs : none),
+    node(BRANCHES[2], '', 'branch', outputs.length ? outputs : none),
+    node(BRANCHES[3], '', 'branch', phases.length ? phases : none),
+    node(BRANCHES[4], '', 'branch', refs.length ? refs : none),
+    node(BRANCHES[5], '', 'branch', scripts.length ? scripts : none),
+  ];
+  if (others.length) kids.push(node('ほかのファイル', '', 'branch', others.map((f) => node(f, '', 'file'))));
+  return node(front.name || title, title, 'skill', kids);
+}
+
+function list(items) {
+  return items.length ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p>なし</p>';
+}
+
+function beforeUse(body, stepList) {
+  const tools = table(section(body, '## 前提ツール')).filter((r) => r['ツール']);
+  const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => x.trim()).filter(Boolean);
+  const finals = table(section(body, '### 最終出力'));
+  const temps = table(section(body, '### 中間成果物'));
+  const inputs = table(section(body, '### 開始時の入力'));
+  const names = [...tools.map((r) => r['ツール']), ...always].map((x) => x.split(/[ (（]/)[0]);
+  const writes = finals.filter((r) => /^(ファイル|フォルダ|外部への書き込み)/.test(r['出力の種類']));
+  const stops = [];
+  for (const st of stepList) {
+    for (const x of st.stops) stops.push(`step ${esc(st.num)} で中止: ${esc(x.why)}<br>使う人がすること: ${esc(x.next || 'なし')}`);
+    if (/\[ユーザー確認\]$/.test(st.name)) stops.push(`step ${esc(st.num)} で選択肢を出して止まる(${esc(st.name.replace(/ \[ユーザー確認\]$/, ''))})<br>使う人がすること: 選択肢を 1 つ選ぶ`);
+    if (st.asks) stops.push(`step ${esc(st.num)} で質問して止まる(${esc(st.name)})<br>使う人がすること: 質問に答える`);
+  }
+  return [
+    '<h3>用意するもの</h3>', list([...tools.map((r) => `${esc(r['ツール'])}(${esc(r['区分'] || '')}${r['版'] && r['版'] !== 'なし' ? `、版 ${esc(r['版'])}` : ''})`), ...always.map((x) => `${esc(x)}(その場面に必ずあるツール)`)]),
+    '<h3>権限の設定に足すもの</h3>', list([...new Set(names)].map((x) => `<code>Bash(${esc(x)}:*)</code>`)),
+    '<h3>スキルが書くもの</h3>', list(writes.map((r) => `${esc(r['名前'])}: ${esc(r['見分け方'])}`)),
+    '<h3>スキルが消すもの</h3>', list(temps.map((r) => `${esc(r['名前'])}(中間成果物): ${esc(r['置き場'] || '')}`)),
+    '<h3>スキルが触らないもの</h3>', list([...inputs.filter((r) => r['入力の種類'] === '既存のファイル').map((r) => `${esc(r['項目'])}(読むだけ)`), '上の「スキルが書くもの」と「スキルが消すもの」のほかのファイルとフォルダ']),
+    '<h3>止まる所と、そのときに使う人がすること</h3>', list(stops),
+  ].join('\n');
+}
+
+function scriptsChapter(files, scriptRows, headers) {
+  const items = files.filter((f) => f.startsWith('scripts/') && /\.(mjs|cjs|js)$/.test(f)).map((f) => {
+    const h = headers[f] || {};
+    const use = scriptRows.filter((r) => unTick(r['パス']) === f).map((r) => r['使う step']).filter(Boolean);
+    const step = f.startsWith('scripts/tests/') ? 'なし(テスト)' : use.length ? use.join('、') : 'なし';
+    return `<div class="card"><h3><code>${esc(f)}</code></h3><dl><dt>何をするか</dt><dd>${esc(h['目的'] || 'スクリプトの頭に説明がない')}</dd><dt>使う step</dt><dd>${esc(step)}</dd><dt>読むもの</dt><dd>${esc(h['読むもの'] || 'なし')}</dd><dt>書くもの</dt><dd>${esc(h['書くもの'] || 'なし')}</dd></dl></div>`;
+  });
+  return items.length ? items.join('\n') : '<p>なし</p>';
+}
+
+function sampleChapter(samples) {
+  if (!samples.length) return '<p>見本を作るコマンドが、ファイルを書かなかった。</p>';
+  return samples.map((x) => {
+    const head = `<h3><code>${esc(x.rel)}</code></h3>`;
+    if (x.text === null) return `${head}<p>文字でないファイルなので、中身を出さない。</p>`;
+    if (/\.html?$/.test(x.rel)) return `${head}<iframe class="sample" sandbox="allow-scripts" srcdoc="${esc(x.text)}"></iframe>`;
+    return `${head}<pre>${esc(x.text)}</pre>`;
+  }).join('\n');
+}
+
+const CSS = ':root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px}.sec{display:none}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:1px solid var(--line);border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border:1px solid var(--line);border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}';
+
+const JS = 'var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\\u25be":"\\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)})})});';
+
+export function generate(dirArg) {
+  // 見本を作るコマンドは対象のスキルのフォルダで流すので、相対パスで渡されても場所が変わらない絶対パスにする。
+  const skillDir = path.resolve(dirArg);
+  const skillPath = path.join(skillDir, 'SKILL.md');
+  if (!fs.existsSync(skillPath)) throw new UsageError(`${skillPath} がない。SKILL.md があるフォルダを渡してください。`);
+  const skill = parseSkill(fs.readFileSync(skillPath, 'utf8'));
+  const files = listFiles(skillDir).filter((f) => !NOT_SKILL.includes(f.split('/')[0]));
+  const headers = {};
+  for (const f of files) if (f.startsWith('scripts/') && /\.(mjs|cjs|js)$/.test(f)) headers[f] = scriptHeader(path.join(skillDir, f));
+  const refRows = table(section(skill.body, '## 使用するリファレンス'));
+  const scriptRows = table(section(skill.body, '## 使用するスクリプト'));
+  const stepList = steps(skill.body);
+  const samples = runSample(skillDir, skill.body);
+  const tree = buildTree(skill, files, refRows, scriptRows, headers, stepList);
+  const chapters = [['skill構成のマインドマップ', '<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>']];
+  if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
+  chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
+  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList)]);
+  for (const f of files.filter((x) => /^assets\/guide\/[^/]+\.html$/.test(x))) {
+    chapters.push([path.basename(f, '.html'), fs.readFileSync(path.join(skillDir, f), 'utf8').replace(/\r\n/g, '\n')]);
+  }
+  const name = skill.front.name || path.basename(skillDir);
+  const nav = chapters.map(([t], k) => `<button type="button" data-k="s${k}"${k === 0 ? ' class="on"' : ''}>${esc(t)}</button>`).join('');
+  const secs = chapters.map(([t, h], k) => `<section id="s${k}" class="sec${k === 0 ? ' on' : ''}"><h2>${esc(t)}</h2>\n${h}\n</section>`).join('\n');
+  const data = JSON.stringify(tree).replace(/</g, '\\u003c');
+  return `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(skill.title)}の案内</title>\n<style>${CSS}</style></head><body>\n<nav id="toc"><h1>${esc(skill.title)}</h1><p><code>${esc(name)}</code></p>${nav}</nav>\n<main>\n${secs}\n</main>\n<script>\nvar D=${data};\n${JS}\n</script>\n</body></html>\n`;
+}
+
+export function main(argv) {
+  try {
+    if (argv[0] === '--check' && argv.length === 2) {
+      const want = generate(argv[1]);
+      const target = path.join(argv[1], 'guide.html');
+      if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === want) return 0;
+      console.log(`${target} が、作り直した guide.html と 1 字も違わない状態でない。スキル generating-skill-guide で作り直してください。`);
+      return 1;
+    }
+    if (argv.length !== 2 || argv[0].startsWith('--')) {
+      throw new UsageError('使い方: node scripts/generate-guide.mjs "<対象のスキルのフォルダ>" "<書く HTML のパス>" か、node scripts/generate-guide.mjs --check "<対象のスキルのフォルダ>"');
+    }
+    const html = generate(argv[0]);
+    fs.mkdirSync(path.dirname(path.resolve(argv[1])), { recursive: true });
+    fs.writeFileSync(argv[1], html);
+    console.log(`OK ${argv[1]}`);
+    return 0;
+  } catch (e) {
+    console.error(e instanceof UsageError ? e.message : `guide.html を作れない(${e.message})。対象のスキルのフォルダを確かめてください。`);
+    return 2;
+  }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));

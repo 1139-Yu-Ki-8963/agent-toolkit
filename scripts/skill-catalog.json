@@ -172,7 +172,7 @@
         { "name": "reporting-textlint-findings", "ja": "textlint の指摘を HTML にする", "stage": "textlint 2", "cat": "文章" },
         { "name": "converting-mermaid-md-to-html", "ja": "Mermaid の md を HTML にする", "cat": "文章" },
         { "name": "checking-skill-duplication", "ja": "スキルの重複を調べる", "cat": "管理" },
-        { "name": "drawing-skill-mindmap", "ja": "スキルの構成図を描く", "cat": "管理" },
+        { "name": "generating-skill-guide", "ja": "スキルの案内を作る", "cat": "管理" },
         { "name": "scoring-skill-structure-and-danger", "ja": "スキルの構造と危険を採点する", "cat": "管理" },
         { "name": "managing-session-tasks", "ja": "並行セッションのタスクをまとめる", "cat": "管理" },
         { "name": "triaging-sessions", "ja": "セッションの状態を見回る", "cat": "管理" }

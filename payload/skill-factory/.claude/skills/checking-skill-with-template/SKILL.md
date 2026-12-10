@@ -68,6 +68,9 @@ description: 雛形「スキルの雛形(phase と step)」で作った既存の
 | `scripts/check-flow-step-numbers.mjs` | 流れの表の step の範囲と、phase と step の見出しの番号が合っているかと、phase と step の番号が 1 から空きなく並ぶかを確かめる | 3-5 | check-flow-step-numbers.mjs の説明書 |
 | `scripts/check-intermediate-names.mjs` | 受け渡す値の表の名前、出す step、使う step が、各 step の情報の入力と出力の文に出る名前と step の番号と合っているかを確かめる | 3-5 | check-intermediate-names.mjs の説明書 |
 | `scripts/check-heading-order.mjs` | 見出しの並びが、雛形の固定の見出し(題名から「## 使用するリファレンス」まで)と、phase と step の見出し、「#### 手順」と「#### ── step <番号> の情報 ──」の並びと合っているかを確かめる | 3-5 | check-heading-order.mjs の説明書 |
+| `scripts/check-folder-and-references.mjs` | スキルのフォルダが決まったファイルとフォルダだけを持つか、references/ のファイルが外に出してよい理由に当たるか、step が AI に assets/ を読ませていないか、ファイルを出すスキルが見本を作るコマンドの行を持つかを確かめる | 3-5 | なし(スクリプトの頭の説明) |
+| `scripts/check-script-headers.mjs` | スキルの scripts/ と scripts/tests/ のスクリプトが、2 行目から 6 行目に、決まった見出しの頭の説明を持つかを確かめる | 3-5 | なし(スクリプトの頭の説明) |
+| `scripts/check-guide.mjs` | このスキルと同じフォルダにあるスキル generating-skill-guide のスクリプトで guide.html を作り直し、対象のスキルの guide.html と 1 字も違わないかを確かめる | 3-5 | なし(スクリプトの頭の説明) |
 
 ## 使用するリファレンス
 
@@ -447,7 +450,7 @@ Platform の値が表にないときと、セッションの環境の情報に P
 リファレンス `references/検証の指示文.md` の「check-flow-step-numbers.mjs の説明書」の章と、リファレンス `references/検証の指示文.md` の「check-intermediate-names.mjs の説明書」の章と、リファレンス `references/検証の指示文.md` の「check-heading-order.mjs の説明書」の章を、ファイルを読むツールで全文読む。
 
 「使用するスクリプト」の表の「使う step」の列が 3-5 の 1 行ごとに、この step の 4 つ目から 6 つ目の段落を行う。
-その行は常に 3 行ある(このスキルの「使用するスクリプト」の表)。
+その行は常に 6 行ある(このスキルの「使用するスクリプト」の表)。
 
 表の 1 行を「いま処理しているスクリプト」にして、4 つ目の段落へ進む。
 
