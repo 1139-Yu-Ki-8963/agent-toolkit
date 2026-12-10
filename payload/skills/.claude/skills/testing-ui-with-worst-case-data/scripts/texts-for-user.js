@@ -11,8 +11,8 @@
 //   declare             作業の開始の宣言(step 2-2)。一時フォルダを作る前に出すので、依頼の記入の引用(欄がないときは「ない」)を --target、--write-to、--dev-url、--scope で、noReport の答えを --no-report で受け、read-request.js と同じ取り出し方で値にする。
 //                       書く先のパスがないときは「依頼の文にない(対象のファイルを読んだあとに決める)」と書く。成果物の行は、最終出力の表の見分け方の書き方(山かっこのまま)と、作る点検の道の条件で書く。
 //   db-confirm          step 4-11 の、テスト用の DB に入れる行の表示と質問の文(check-db-kit.js が実行する)(<一時フォルダ>/db-plan.json)。
-//   summary-list        step 8-10 の崩れの一覧(show-results.js が実行する)。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
-//   done                完了の報告の文面(show-results.js が、準備の一式を新しい形へ移す手順の塊を取るために実行する)。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-6 か 8-8 の save-adapter.mjs が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
+//   summary-list        step 8-11 の崩れの一覧(show-results.js が実行する)。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
+//   done                完了の報告の文面(show-results.js が、準備の一式を新しい形へ移す手順の塊を取るために実行する)。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-6 か 8-9 の save-adapter.mjs が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
 //   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に足す。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
 // 入力(一時フォルダ): confirmed-request.json(read-request.js)、target.json(read-target.js)、confirmed-input.json(place-answer)、compare.json({ "<最終出力の名前>": [{ path, writePath, result, change }] }。make-switch.js と record-compare が書く)、db-plan.json({ tables, rowCount, env, files: [{ path, result, change }], seqTables。make-db-tests.js が書く)。
 // 終了コード: 0 は正常、2 は呼び出しの誤りか入力を読めない(標準エラーに「失敗:」か「使い方:」)。
@@ -190,7 +190,7 @@ function outputPaths(ctx, name) {
     case '切り替えの組み込み': return [{ path: joinDisp(dest, 'worst-case-switch.js') }].concat(hasProject ? [] : [{ path: joinDisp(dest, comp + '.worst-case.html') }]);
     case '崩れのレポート': return [{ path: reportPath(inp) }];
     case 'アダプタ': case '調べて合わせた記録': case '合わせ方': {
-      // done は step 8-6 と 8-8 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、save-adapter.mjs が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
+      // done は step 8-6 と 8-9 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、save-adapter.mjs が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
       const [file, src] = DB_FILES[name];
       if (none(inp['アダプタの置き場'])) return [];
       const p = joinDisp(inp['アダプタの置き場'], file);
@@ -199,7 +199,7 @@ function outputPaths(ctx, name) {
     default: return [];
   }
 }
-// DB の道で step 8-6 か 8-8 が準備の一式の screens/<部品の名前>/ に写す最終出力の、ファイルの名前と、写すかを決める一時フォルダのファイル。
+// DB の道で step 8-6 か 8-9 が準備の一式の screens/<部品の名前>/ に写す最終出力の、ファイルの名前と、写すかを決める一時フォルダのファイル。
 const DB_FILES = { 'アダプタ': ['adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['adjust.json', 'adjust.json'] };
 // 作業フォルダの外にあるときは、長い ../ の列にせず絶対パスで出す。
 function toolsDirDisp(cwd) {

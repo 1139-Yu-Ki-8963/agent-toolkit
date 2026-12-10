@@ -6,7 +6,7 @@
 // 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り、3 は決まらない
 // 使い方:
 //   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
-//     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
+//     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで。シンボリックリンクのフォルダとファイルはリンク先をたどり、実体のパスが同じフォルダは 1 回だけたどる。サーバーのコードと準備の一式を探すときも同じ)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
 //     入口、パッケージの名前、API の候補、API の呼び出しの部品(api.members.list(...) の先)の道筋の文字、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
 //   node read-target.js --decide --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     <一時フォルダ>/target-answers.json(実行者が target-questions.json の問いに書いた答え)を確かめ、点検の道、ふだんのデータのファイル、部品の名前などを決めて、<一時フォルダ>/target.json を書く。
@@ -111,16 +111,45 @@ function readRequest(p) {
 }
 
 // ---- ファイルの操作 ----
-function walk(dirAbs, skip, out) {
+// フォルダの中の 1 つが、中に入るフォルダ('dir')か、集めるファイル('file')かを返す。シンボリックリンクは、リンク先で決める。アプリのリポジトリをリンクで用意したときも、リンクの中のファイルを集めるため。リンク先がないリンクは数えない(null)。
+function kindOf(dirAbs, e) {
+  if (e.isDirectory()) return 'dir';
+  if (e.isFile()) return 'file';
+  if (!e.isSymbolicLink()) return null;
+  try {
+    const s = fs.statSync(path.join(dirAbs, e.name));
+    return s.isDirectory() ? 'dir' : s.isFile() ? 'file' : null;
+  } catch (x) { return null; }
+}
+// フォルダを、実体のパスで初めてたどるときだけ真を返し、seen に足す。リンクが上のフォルダを指して輪になるときと、同じフォルダを 2 つの道で指すときに、2 回たどらないため。
+function firstVisit(dirAbs, seen) {
+  let real;
+  try { real = fs.realpathSync(dirAbs); } catch (e) { return false; }
+  if (seen.has(real)) return false;
+  seen.add(real);
+  return true;
+}
+// 実体のパス。ないファイルは、あるところまでの上のフォルダの実体のパスに、残りの名前を足したもの。リンクの道と実体の道で書いたパスを比べるため。
+function realOf(p) {
+  const abs = path.resolve(p);
+  try { return fs.realpathSync(abs); } catch (e) {
+    const up = path.dirname(abs);
+    return up === abs ? abs : path.join(realOf(up), path.basename(abs));
+  }
+}
+function walk(dirAbs, skip, out, seen) {
   out = out || [];
+  seen = seen || new Set();
+  if (!firstVisit(dirAbs, seen)) return out;
   let ents;
   try { ents = fs.readdirSync(dirAbs, { withFileTypes: true }); } catch (e) { return out; }
   // フォルダを読む順を名前の順にそろえ、同じ入力で同じ出力にするため。
   ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const e of ents) {
     const p = path.join(dirAbs, e.name);
-    if (e.isDirectory()) { if (!skip.has(e.name)) walk(p, skip, out); }
-    else if (e.isFile()) out.push(p);
+    const k = kindOf(dirAbs, e);
+    if (k === 'dir') { if (!skip.has(e.name)) walk(p, skip, out, seen); }
+    else if (k === 'file') out.push(p);
   }
   return out;
 }
@@ -520,18 +549,23 @@ function findProject(startDirAbs, root) {
 
 // ---- 画面に値を渡すサーバーのコードの探し方(DB の道) ----
 // サーバーのコードを探す範囲の下のファイルを返す。依存、履歴、テストのフォルダ、準備の一式のフォルダ、.e2e、Python の仮想環境(pyvenv.cfg を持つフォルダを含む)を除く。
-function walkServer(dirAbs, kitAbs, out) {
+function walkServer(dirAbs, kitAbs, out, seen) {
   out = out || [];
+  seen = seen || new Set();
+  if (!firstVisit(dirAbs, seen)) return out;
   let ents;
   try { ents = fs.readdirSync(dirAbs, { withFileTypes: true }); } catch (e) { return out; }
   // フォルダを読む順を名前の順にそろえ、同じ入力で同じ出力にするため。
   ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const kitReal = realOf(kitAbs);
   for (const e of ents) {
     const p = path.join(dirAbs, e.name);
-    if (e.isDirectory()) {
-      if (SERVER_SKIP_DIRS.has(e.name) || TEST_DIRS.has(e.name) || p === kitAbs || isFile(path.join(p, 'pyvenv.cfg'))) continue;
-      walkServer(p, kitAbs, out);
-    } else if (e.isFile()) out.push(p);
+    const k = kindOf(dirAbs, e);
+    if (k === 'dir') {
+      // 準備の一式のフォルダは、リンクの道でたどったときも除くため、実体のパスで比べる。
+      if (SERVER_SKIP_DIRS.has(e.name) || TEST_DIRS.has(e.name) || realOf(p) === kitReal || isFile(path.join(p, 'pyvenv.cfg'))) continue;
+      walkServer(p, kitAbs, out, seen);
+    } else if (k === 'file') out.push(p);
   }
   return out;
 }
@@ -617,7 +651,9 @@ function fixedServerScripts(args, searchAbs, kitAbs, screenSet) {
     if ([...ev.quote].length < 4) { errs.push(`外れ: ${at}.quote: 4 文字未満`); return; }
     const abs = path.resolve(root, ev.file);
     const inSearch = posix(path.relative(searchAbs, abs));
-    if (inSearch.startsWith('..') || path.isAbsolute(inSearch) || abs === kitAbs || abs.startsWith(kitAbs + path.sep)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーのコードを探す範囲の下にないか、準備の一式のフォルダの下にある`); return; }
+    // 準備の一式のフォルダの下かは、リンクの道で書いたパスも見分けるため、実体のパスで比べる。
+    const absReal = realOf(abs), kitReal = realOf(kitAbs);
+    if (inSearch.startsWith('..') || path.isAbsolute(inSearch) || absReal === kitReal || absReal.startsWith(kitReal + path.sep)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーのコードを探す範囲の下にないか、準備の一式のフォルダの下にある`); return; }
     if (!SERVER_EXT.has(path.extname(abs).toLowerCase()) || screenSet.has(abs)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーの言語のファイルでないか、画面のファイルか画面が読み込むファイル`); return; }
     if (SECRET_PATH.test(inSearch)) { errs.push(`外れ: ${at}.file: ${ev.file} のパスが、auth、seed、secret、credential、password のどれかを含む`); return; }
     let lines;
@@ -731,7 +767,9 @@ function inspectKit(configAbs, root) {
   };
 }
 // 準備の一式の e2e.config.ts を集める。SKILL.md を直下に持つフォルダ(スキルのフォルダ)は、歩き始めのフォルダでないときに下りない。スキル自身の見本とテストを拾わないため。
-function walkKits(dirAbs, out, top) {
+function walkKits(dirAbs, out, top, seen) {
+  seen = seen || new Set();
+  if (!firstVisit(dirAbs, seen)) return out;
   let ents;
   try { ents = fs.readdirSync(dirAbs, { withFileTypes: true }); } catch (e) { return out; }
   if (!top && ents.some((e) => e.isFile() && e.name === 'SKILL.md')) return out;
@@ -739,8 +777,9 @@ function walkKits(dirAbs, out, top) {
   ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const e of ents) {
     const p = path.join(dirAbs, e.name);
-    if (e.isDirectory()) { if (!KIT_SKIP_DIRS.has(e.name)) walkKits(p, out, false); }
-    else if (e.isFile() && e.name === 'e2e.config.ts' && kitLayout(dirAbs)) out.push(p);
+    const k = kindOf(dirAbs, e);
+    if (k === 'dir') { if (!KIT_SKIP_DIRS.has(e.name)) walkKits(p, out, false, seen); }
+    else if (k === 'file' && e.name === 'e2e.config.ts' && kitLayout(dirAbs)) out.push(p);
   }
   return out;
 }
@@ -861,16 +900,19 @@ async function collect(args) {
   if (isFile(targetAbs)) targetFilesAbs = [targetAbs];
   else if (isDir(targetAbs)) {
     const all = [];
+    const seenT = new Set();
     const walkT = (d) => {
+      if (!firstVisit(d, seenT)) return;
       let ents;
       try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
       // フォルダを読む順を名前の順にそろえ、同じ入力で同じ出力にするため。
       ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       for (const e of ents) {
         const p = path.join(d, e.name);
-        if (e.isDirectory()) { if (!TEST_DIRS.has(e.name) && !SKIP_DIRS.has(e.name)) walkT(p); }
+        const k = kindOf(d, e);
+        if (k === 'dir') { if (!TEST_DIRS.has(e.name) && !SKIP_DIRS.has(e.name)) walkT(p); }
         // テストのファイルを対象にしないため。
-        else if (e.isFile() && !/\.(test|spec)\./.test(e.name)) all.push(p);
+        else if (k === 'file' && !/\.(test|spec)\./.test(e.name)) all.push(p);
       }
     };
     walkT(targetAbs);

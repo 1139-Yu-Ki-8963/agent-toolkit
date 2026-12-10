@@ -1,4 +1,6 @@
 // テスト用の DB の操作の確かめ。info/準備情報.json の データ.db.checkColumn の表と列で、行を足して読み、変えて消し、件数が前と同じに戻るかを確かめる。
+// 画面のパスの確かめ。info/準備情報.json の 画面.screens の url(:名前 を持たないもの)と ログイン.urls の 2 つの URL を、起動したアプリに HTTP の GET で取りにいき、実際に開けるかを確かめる。
+import { readFileSync } from 'node:fs';
 import { describe, expect } from 'e2e';
 import { test } from './fixtures.ts';
 
@@ -89,4 +91,22 @@ describe('[準備] テスト用の DB の操作', { tags: ['prep'] }, () => {
     const db = services.<DB のサービス>;
     expect((await db.listColumns())[TABLE].filter((c) => c.nullable && !c.primaryKey && c.name !== COLUMN && !REQUIRED_COLUMNS.includes(c.name)).map((c) => c.name)).toEqual([]);
   });
+});
+
+// 画面のパス。値の入る区切り(:名前)を持つ URL は、開くのに値が要るので外す。
+const INFO = JSON.parse(readFileSync(new URL('../info/準備情報.json', import.meta.url), 'utf8')).categories;
+const PATHS = [...new Set([...INFO.画面.screens.map((s: { url: string }) => s.url), INFO.ログイン.urls.loginUrl.value, INFO.ログイン.urls.homeUrl.value])]
+  .filter((u: string) => u !== 'なし' && !/\/:[^/]/.test(u));
+
+describe('[準備] 画面のパス', { tags: ['prep'] }, () => {
+  for (const p of PATHS) {
+    // 題名は「<パス> を開ける」の字のまま書く(準備の検査 5 の paths が、パスごとに題名で探す)。
+    test(`${p} を開ける`, async ({ app }) => {
+      // 画面を開かずに HTTP の GET で取る。起動済みの環境の app.url はパスを持つことがあるので、オリジンにパスを付ける。
+      const url = /^https?:\/\//.test(p) ? p : `${new URL(app.baseUrl).origin}${p}`;
+      const res = await fetch(url);
+      // 404 は、公開パスの頭の抜けか道の誤りで開けない。500 以上は、アプリがそのパスに応答できない。
+      expect(res.status === 404 || res.status >= 500).toEqual(false);
+    });
+  }
 });

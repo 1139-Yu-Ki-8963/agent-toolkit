@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-values.js のテスト。14 行の決まった値と並び、型の値がない行のふだんの値、型「そのほか」のふだんの値、止まる項目の扱い、必須の項目の空の文字列、処理が止まる値の組、0 件、1 件、1,000 件の組、入れた値の一覧と画面の名前、同じ入力で同じ出力、形の誤りと引数の誤りでの失敗を確かめる。
+// 目的: make-values.js のテスト。14 行の決まった値と並び、型の値がない行のふだんの値、型「そのほか」のふだんの値、止まる項目の扱い、必須の項目の空の文字列、処理が止まる値の組、0 件、1 件、1,000 件の組、入れた値の一覧と画面の名前、同じ入力で同じ出力、項目と値の並びが入力の並びによらないこと、形の誤りと引数の誤りでの失敗を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -85,10 +85,20 @@ try {
     const v = out.values.find(x => x.viewpoint === '大きな数');
     // 入れた値が、レポートに要る項目をすべて持つことを見るため。
     assert.deepStrictEqual(v, { viewpoint: '大きな数', item: 'ポイント', label: '99999999999', search: ['99999999999', '99,999,999,999'], state: 'worst', row: 12 });
-    assert.deepStrictEqual(out.values.filter(x => x.viewpoint === '値がない').map(x => x.label), ['空の文字列', '空の文字列', '値なし', '空の文字列']);
+    assert.deepStrictEqual(out.values.filter(x => x.viewpoint === '値がない').map(x => x.label), ['値なし', '空の文字列', '空の文字列', '空の文字列']);
   });
   t('当たる項目が 1 つもない行は作らない', () => { const o = make({ items: [it('day', '日付', false, false, '日付')], normal: { day: '2024-04-01' } }); assert.deepStrictEqual(o.rows.worst, ['日付と金額', '日付と金額', '値がない']); });
   t('同じ入力からは、いつも同じ出力を作る', () => assert.strictEqual(JSON.stringify(make(input())), JSON.stringify(make(input()))));
+  t('items と normal のキーの並びを入れ替えた入力から、1 字も違わない values.json を作る', () => {
+    // ふだんの 1 行のキーの順と記入の順が、DB や API の返す順で変わった場合を作るため。
+    const a = input(), b = input();
+    b.items.reverse();
+    b.normal = Object.fromEntries(Object.entries(b.normal).reverse());
+    assert.strictEqual(JSON.stringify(make(b)), JSON.stringify(make(a)));
+    // 入れた値の一覧が、観点の順、同じ観点の中は行の番号の順、同じ行の中は値の字の順に並ぶことを見るため。
+    const o = make(a), at = v => [...new Set(o.values.map(x => x.viewpoint))].indexOf(v.viewpoint);
+    for (let i = 1; i < o.values.length; i++) { const p = o.values[i - 1], q = o.values[i]; assert.ok(at(p) < at(q) || (at(p) === at(q) && ((p.row ?? -1) < (q.row ?? -1) || ((p.row ?? -1) === (q.row ?? -1) && !(q.label < p.label)))), JSON.stringify([p, q])); }
+  });
   t('型、必須か、止まる項目か、画面の名前の形の誤りと、ふだんの 1 行にない項目は、形の誤りとする', () => {
     assert.throws(() => check({ items: [it('name', '名前', true, false, 'a')], normal: { name: 'x' } }), /type/);
     assert.throws(() => check({ items: [it('name', '氏名', true, 'no', 'a')], normal: { name: 'x' } }), /stops/);

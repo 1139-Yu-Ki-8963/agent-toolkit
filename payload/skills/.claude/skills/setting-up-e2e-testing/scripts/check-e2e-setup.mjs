@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// 目的: 準備の検査で実行する確かめ(pins、telemetry、table、report、prep、crud、teardown、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info、parts)を、確かめの名前ごとに行う。秘密の値は出さない
+// 目的: 準備の検査で実行する確かめ(pins、telemetry、table、report、prep、crud、paths、teardown、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info、parts)を、確かめの名前ごとに行う。秘密の値は出さない
 // 引数: "<e2e のフォルダ>" <確かめの名前> [<確かめごとの引数>...]
 // 読むもの: <e2e のフォルダ> の下の info/準備情報.json、cases/<工程>/ のファイル、lib/ のファイル、work/ の記録、secrets/ の 2 つのファイル(値は出さない)、テストケースの md
 // 書くもの: なし(合格の行と注記を標準出力に、失敗の行と直し方を標準エラーに出す)
 // 終了コード: 0 は合格。1 は不合格。2 は呼び出しの誤りか、読むファイルがない
-// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
-// accounts、needs、verified、urls、counts、passwords、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
+// 確かめの名前: table、report、prep、paths、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
+// accounts、needs、verified、urls、counts、passwords、paths、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
 // accounts、verified、secrets、passwords は、secrets/users.env と secrets/generated.env を check-users-env.mjs の readSecrets と inspectSecrets で読む(値は出さず、<名前>、呼び名、場所、数だけを出す)。
 // accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の実行)の形で確かめる。
 // prep と verified は、任意の最後の引数でテストケースの md を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。
@@ -717,6 +717,8 @@ const exports = (code, name) => new RegExp(`\\bexport\\s+(?:const|let|var|(?:asy
 // 準備の確かめ-土台の群「[準備] テスト用の DB の操作」が持つ、題名の決まった 5 つのテスト。
 const CRUD_GROUP = '[準備] テスト用の DB の操作';
 const CRUD_TESTS = ['作成: 極端な値の行を足して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
+// 準備の確かめ-土台の、画面のパスを確かめる群。
+const PATHS_GROUP = '[準備] 画面のパス';
 // 画面の部品.components の欄 name が持つ行の種類。
 const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 
@@ -1121,6 +1123,23 @@ const COMMANDS = {
     for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1] === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
+  // paths <report.json> <準備情報.json>: 準備情報の 画面.screens の url(値の入る区切り :名前 を持たないもの)と、「なし」でない ログイン.urls の 2 つの URL の 1 つずつに、
+  // 群「[準備] 画面のパス」の合格したテスト「<パス> を開ける」がある(テストは、起動したアプリにそのパスを HTTP で取りにいき、404 か 500 以上で落ちる)。
+  paths() {
+    const [report, infoFile] = args;
+    if (!report || !infoFile) usage('paths <report.json> <準備情報.json>');
+    const c = infoOf(infoFile)?.categories ?? {};
+    const urls = c.ログイン?.urls ?? {};
+    // 雛形 lib/準備の確かめ-土台.e2e.ts の群と同じ選び方で、確かめるパスを決めるため
+    const want = [...new Set([...(c.画面?.screens ?? []).map((s) => s.url), urls.loginUrl?.value, urls.homeUrl?.value])]
+      .filter((u) => typeof u === 'string' && u !== 'なし' && !/\/:[^/]/u.test(u));
+    const mine = results([report]).filter((x) => x.kind === 'test' && x.titlePath[0] === PATHS_GROUP);
+    for (const p of want) {
+      const t = mine.find((x) => x.titlePath[x.titlePath.length - 1] === `${p} を開ける`);
+      if (!t) fail(`${p}: 群「${PATHS_GROUP}」に、テスト「${p} を開ける」がない`);
+      else if (t.status !== 'passed') fail(`${p}: テスト「${p} を開ける」が ${t.status}(アプリがこのパスで開けない)`);
+    }
+  },
   // teardown <準備情報.json>: lib/users.mjs が addUser と removeUsers を書き出し、lib/services/ のコードが、終わりの件数(after)を書いたあとで removeUsers を呼ぶ。
   // removeUsers は、secrets/generated.env の利用者(足した利用者)だけを消す(lib/users.mjs の雛形のとおり)。
   // 2 つの関数は、lib/data.ts の DB の操作と同じ接続を 1 つ目の引数で受け、サービスは、その接続を渡して呼ぶ(addUser(db)、removeUsers(db))。
@@ -1230,6 +1249,7 @@ const FIX = {
   telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',
   tryfiles: 'cases/<工程>/ の「試し-」で始まるファイルを work/.e2e/try-files/ に移す',
   crud: '群「[準備] テスト用の DB の操作」の落ちたテストを、lib/data.ts とサービスから直して実行し直す',
+  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、画面.screens の url か ログイン.urls を、頭を含めた実際に開ける形に直し、npm run prep:check を実行し直す',
   teardown: 'lib/users.mjs の addUser と removeUsers の引数と、lib/services/ の呼び出しの順を、リファレンス「準備のファイルの書き方」に合わせて直す',
   info: '上の行が挙げた info/準備情報.json の欄を、リファレンス「準備情報の雛形」の形に合わせて直す',
   parts: '上の行が挙げたファイルの頭の行と、info/準備情報.json の欄「プロジェクトが持つ部品」を合わせて直す',

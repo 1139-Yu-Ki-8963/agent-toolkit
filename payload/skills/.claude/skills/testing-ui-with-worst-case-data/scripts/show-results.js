@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 作る範囲が「すべての流れ」のときは崩れの一覧(texts-for-user.js summary-list に、write-report.js が残した render-report.js の「書いた:」の行を渡したもの)を、準備の一式が前の形のときは準備の一式を新しい形へ移す手順の塊(texts-for-user.js done の出力の、見出し「準備の一式を新しい形へ移す手順」からあと)を、チャットに出す文面として標準出力に出す。どちらにも当たらないときは、何も出さない。
+// 目的: 作る範囲が「すべての流れ」のときは崩れの一覧(texts-for-user.js summary-list に、write-report.js が残した render-report.js の「書いた:」の行を渡したもの)を、準備の一式が前の形のときは準備の一式を新しい形へ移す手順の塊(texts-for-user.js done の出力の、見出し「準備の一式を新しい形へ移す手順」からあと)を、step 8-9 の save-adapter.mjs が使う人に聞けずに書いた準備情報にアダプタの記録を足す方法の塊(一時フォルダの adapter-unasked.txt)があるときはその塊を、チャットに出す文面として標準出力に出す。どれにも当たらないときは、何も出さない。
 // 引数: --tmp <一時フォルダのパス>
-// 読むもの: <一時フォルダ>/confirmed-input.json、report-line.txt、compare.json と target.json(texts-for-user.js done が読む)
+// 読むもの: <一時フォルダ>/confirmed-input.json、report-line.txt、adapter-unasked.txt、compare.json と target.json(texts-for-user.js done が読む)
 // 書くもの: なし(標準出力に、チャットに出す文面)
 // 終了コード: 0 は正常(文面がないときは、標準出力が空)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 'use strict';
@@ -11,6 +11,8 @@ const { spawnSync } = require('child_process');
 
 const FULL = 'すべての流れ';
 const MIGRATE = '**準備の一式を新しい形へ移す手順**';
+// save-adapter.mjs --answer unasked が一時フォルダに書く、準備情報にアダプタの記録を足す方法の塊のファイルの名前。
+const UNASKED = 'adapter-unasked.txt';
 
 class Stop extends Error {
   constructor(reason, next) { super(reason); this.next = next; }
@@ -40,6 +42,12 @@ function run(argv) {
     if (r.status !== 0) throw new Stop('準備の一式を新しい形へ移す手順の文面を作れない(' + firstLine(r.stderr) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
     const at = r.stdout.indexOf(MIGRATE);
     if (at >= 0) parts.push(r.stdout.slice(at).replace(/\n+$/, ''));
+  }
+  // 使う人に聞けずにアダプタの記録を足さなかったときに、足す方法を、完了の報告の前に見せるため。
+  const unasked = path.join(tmp, UNASKED);
+  if (fs.existsSync(unasked)) {
+    try { parts.push(fs.readFileSync(unasked, 'utf8').replace(/\n+$/, '')); }
+    catch (e) { throw new Stop(unasked + ' を読めない(' + firstLine(e.message) + ')。', 'OS の一時フォルダを読めるかを確かめてから、もう一度実行する。'); }
   }
   return parts.length ? parts.join('\n\n') + '\n' : '';
 }

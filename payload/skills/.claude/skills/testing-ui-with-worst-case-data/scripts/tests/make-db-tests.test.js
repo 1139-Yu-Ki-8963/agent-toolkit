@@ -4,8 +4,8 @@
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
-// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup、目印の列の選び方(項目の列を使わず、子の表になければ親の表の列にし、どちらにもなければ null)、目印の列がないときの主キーの控え(書く、消す、前の実行の控えを初めに消す、主キーを返さない insertRows、--plan-only と --clean)、親の表の一意の列 parent.unique と、項目の一意の列の行ごとに違う値を確かめる。
-// 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。見本の画面を測る 1 件だけが、ツールのフォルダの Chromium を使う(サンドボックスの外で実行する)。
+// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup、目印の列の選び方(項目の列を使わず、子の表になければ親の表の列にし、どちらにもなければ null)、目印の列がないときの主キーの控え(書く、消す、前の実行の控えを初めに消す、主キーを返さない insertRows、--plan-only と --clean)、親の表の一意の列 parent.unique と、項目の一意の列の行ごとに違う値と、絞り込みが一覧の部品の押せる状態を待つことを確かめる。
+// 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。見本の画面を測る件(項目にない見出しの列と、絞り込みの部品の待ち)が、ツールのフォルダの Chromium を使う(サンドボックスの外で実行する)。
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
@@ -934,6 +934,39 @@ console.log(JSON.stringify(out));
     const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe7.mjs'), lib, pw], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
     let P = null; try { P = JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
     assert.deepStrictEqual(P.columns, [{ heading: '名前', holdsRowValue: true }, { heading: 'メモ', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }]);
+  });
+  // 一覧の部品が遅れて出る見本の画面(入れる欄と検索のボタンが 0.6 秒後に出て、ボタンは 1.2 秒後に押せる状態になる)を、ツールのフォルダの Chromium で開き、narrow が部品を待ってから目印を入れて押すかを確かめる。
+  const probeWait = String.raw`
+import { createRequire } from 'node:module';
+const lib = await import(process.argv[2]);
+const pw = createRequire(import.meta.url)(process.argv[3]);
+const browser = await pw.chromium.launch({ headless: true });
+const out = {};
+try {
+  const page = await browser.newPage();
+  await page.setContent('<div id="box"></div><ul id="rows"></ul><script>setTimeout(() => { document.getElementById("box").innerHTML = "<input id=q><button id=go disabled>検索</button>"; document.getElementById("go").onclick = () => { document.getElementById("rows").innerHTML = "<li>" + document.getElementById("q").value + "</li>"; }; }, 600); setTimeout(() => { document.getElementById("go").disabled = false; }, 1200);</script>');
+  const fake = { evaluate: (fn, arg) => (arg === undefined ? page.evaluate(fn) : page.evaluate(fn, arg)) };
+  const t0 = Date.now();
+  out.narrowed = await lib.narrow(fake, 'WCabc');
+  out.waited = Date.now() - t0 >= 1000;
+  out.rows = await page.evaluate(() => document.getElementById('rows').innerText);
+  const page2 = await browser.newPage();
+  await page2.setContent('<p>部品のない画面</p>');
+  const fake2 = { evaluate: (fn, arg) => (arg === undefined ? page2.evaluate(fn) : page2.evaluate(fn, arg)) };
+  out.never = await lib.waitControls(fake2, '#q', '#go', 700);
+} finally { await browser.close(); }
+console.log(JSON.stringify(out));
+`;
+  w(path.join(tmp, 'lib', 'probe-wait.mjs'), probeWait);
+  t('narrow は、入れる欄と検索のボタンが遅れて出る画面でも、出て押せる状態になってから目印を入れて押し、出ない画面は待ちの上限で false を返す', () => {
+    const dir = path.join(tmp, 'lib8'); const lib = path.join(dir, 'worst-case-lib.ts');
+    const k = goodKit(); k.filter = { inputSelector: '#q', submit: 'click', buttonSelector: '#go', evidence: k.filter.evidence };
+    writeLib(lib, JSON.stringify(M.buildKit(k, goodDb(), '前の形'), null, 2));
+    w(path.join(dir, 'values.json'), '{"sets":{}}');
+    const pw = path.join(__dirname, '..', '..', '.tools', 'node_modules', 'playwright');
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe-wait.mjs'), lib, pw], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    let P = null; try { P = JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
+    assert.deepStrictEqual(P, { narrowed: true, waited: true, rows: 'WCabc', never: false });
   });
   t('測るテストの雛形は、前の failure.json を消し、3 つの種類の失敗だけを failure.json に書く。調べるテストの雛形は、WORST_CASE_PROBE が 1 のときだけ動き、入れた行を必ず消す', () => {
     const m = M.templates()['測るテストの雛形'];

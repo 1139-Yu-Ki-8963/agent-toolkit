@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: measure-breaks.js のテスト。ブラウザの中で測る 10 の崩れの種類と除く場合、3 つのまとめ方、要素の名前、点検する範囲、描けない文字を、実際の Chromium で確かめ、崩れの決め方(ページへのまとめ、値によらない崩れ、文字だけ 200% のまとめ、クラスだけ違う要素のまとめ、値の付け方、観点の問い、DB に入らない値、重さ、結論の文、同じ結果)を、合成した測った結果で確かめ、コマンドの終了コードを確かめ、API の道(--config の --api と --storage-state、--capture、行の置き換え、storageState)を、tests/api-sample の見本の画面で確かめ、見えない部品を測らないこと、ふだんの状態からある見た目、点検用の行の値の観点、1,000 件の状態の画面に出た件数を、tests/members-sample の見本の画面で確かめる。
+// 目的: measure-breaks.js のテスト。ブラウザの中で測る 10 の崩れの種類と除く場合、3 つのまとめ方、要素の名前、点検する範囲、描けない文字を、実際の Chromium で確かめ、崩れの決め方(ページへのまとめ、値によらない崩れ、文字だけ 200% のまとめ、クラスだけ違う要素のまとめ、値の付け方、観点の問い、DB に入らない値、重さ、結論の文、同じ結果)を、合成した測った結果で確かめ、コマンドの終了コードを確かめ、API の道(--config の --api と --storage-state、--capture、行の置き換え、storageState)を、tests/api-sample の見本の画面で確かめ、見えない部品を測らないこと、ふだんの状態からある見た目、点検用の行の値の観点、1,000 件の状態の上限を、tests/members-sample の見本の画面で確かめる。
 // 引数: [<ツールのフォルダ>](node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -178,7 +178,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const s = ['normal', 'sample', { hits: [H('重なる', 'body > div.list', [], { boxes: [[0, 0, 300, 400]], amt: 4, rowAmts: [['架空 太郎 メンバー', 4]] })], rowTexts: ['架空 太郎 メンバー'] }];
       // ふだんの量 4 より大きく崩れた、長い値の行を作るため。
       const long = M.decide(facts([s, ['normal', 'worst', { hits: [H('重なる', 'body > div.list', [], { boxes: [[0, 0, 300, 900]], amt: 60, rowAmts: [[LONG + ' メンバー', 60], ['架空 太郎 メンバー', 4]] })] }]]), doc, cfg);
-      assert.deepStrictEqual([long.fixes[0].viewpoint, long.fixes[0].values.map(v => v.label + (v.sameRow ? '(同じ行)' : ''))], ['長い文字', [LONG + '(同じ行)', '一般社団法人全国中小企業情報化推進協議会東日本地域本部(同じ行)']]);
+      assert.deepStrictEqual([long.fixes[0].viewpoint, long.fixes[0].values.map(v => v.label + (v.sameRow ? '(同じ行)' : ''))], ['長い文字', ['一般社団法人全国中小企業情報化推進協議会東日本地域本部(同じ行)', LONG + '(同じ行)']]);
       assert.deepStrictEqual([long.counts.byValue, long.counts.byLayout], [1, 0]);
       assert.strictEqual(long.viewpoints.find(v => v.id === '長い文字').result.kind, '直す');
       // 値の文字のない点検用の行で大きく崩れた場合を作るため。
@@ -318,17 +318,19 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const g = facts([]); g.rejected = M.rejectedFor(doc, 'one', 0, 'NOT NULL');
       assert.strictEqual(M.decide(g, doc, cfg).viewpoints.find(x => x.id === '1 件').answer, 'この観点の値は、テスト用の DB に入らないため、画面に出ていません(NOT NULL)。');
     });
-    await t('1,000 件の状態で、画面の一覧の行が、入れた行(DB が受け付けなかった行を除く)より少ないときは、問題なしにせず「一部だけ点検」とし、実際に画面に出た件数と、一度に出す数に上限があることを書く', () => {
+    await t('1,000 件の状態で、画面の一覧の行が、入れた行(DB が受け付けなかった行を除く)より少ないときは、問題なしにせず「一部だけ点検」とし、一度に出す数に上限があることを書き、実行ごとに変わる画面に出た件数を書かない', () => {
       // 画面の一覧の行が、入れた 1,000 件より少ない場合を作るため。
       const d = M.decide(facts([['normal', 'many', { listRows: 100 }]]), doc, cfg);
       const v = d.viewpoints.find(x => x.id === '1,000 件');
-      assert.deepStrictEqual(v.result, { kind: '一部だけ点検', n: 100 });
-      assert.strictEqual(v.answer, '画面に出た 100 件の行では、形は保たれました。この画面は、一度に出す数に上限がある(ページ分けか API の上限)ため、入れた 1,000 件のうち 100 件だけが画面に出ました。');
-      assert.deepStrictEqual(v.values, [{ item: '入れた 1,000 件のうち', label: '画面に出た 100 件' }]);
-      assert.deepStrictEqual(d.data.limit, { state: '1,000 件', reason: M.LIMIT_REASON, inserted: 1000, shown: 100 });
+      assert.deepStrictEqual(v.result, { kind: '一部だけ点検', n: 0 });
+      assert.strictEqual(v.answer, 'この画面は、一度に出す数に上限がある(ページ分けか API の上限)ため、入れた 1,000 件のすべては画面に出ませんでした。画面に出た行では、形は保たれました。');
+      // 画面に出た行の数が違っても、同じ下書きになることを見るため。
+      assert.strictEqual(JSON.stringify(M.decide(facts([['normal', 'many', { listRows: 16 }]]), doc, cfg)), JSON.stringify(M.decide(facts([['normal', 'many', { listRows: 61 }]]), doc, cfg)));
+      assert.deepStrictEqual(v.values, [{ item: '入れた 1,000 件のうち', label: '一度に出す数の上限までを画面に出した' }]);
+      assert.deepStrictEqual(d.data.limit, { state: '1,000 件', reason: M.LIMIT_REASON, inserted: 1000 });
       // 100 件だけが出た画面に、崩れもある場合を作るため。
       const w = M.decide(facts([['normal', 'many', { listRows: 100, hits: [H('重なる', 'body > p')] }]]), doc, cfg).viewpoints.find(x => x.id === '1,000 件');
-      assert.ok(w.result.kind === '直す' && w.answer.endsWith('入れた 1,000 件のうち 100 件だけが画面に出ました。'), w.answer);
+      assert.ok(w.result.kind === '直す' && w.answer.endsWith('入れた 1,000 件のすべては画面に出ませんでした。'), w.answer);
       // 受け付けなかった 10 行を除くと、画面の 990 行が入れた行と同じになる場合を作るため。
       const h = facts([['normal', 'many', { listRows: 990 }]]); h.rejected = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap(i => M.rejectedFor(doc, 'many', i, 'x'));
       assert.strictEqual(M.decide(h, doc, cfg).data.limit, undefined);
@@ -913,7 +915,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     // 点検する範囲を body にし、固定の部品も範囲に入れるため。
     fs.writeFileSync(path.join(mem, 'm.json'), JSON.stringify({ tools: TOOLS, outDir: mem, values: path.join(mem, 'values.json'), root: mem, page: 'members.html', scope: 'body', name: 'メンバー', actualWidth: 800, maxWidth: 1280, height: 600 }));
     const rm = run([path.join(mem, 'm.json')]);
-    await t('見本の画面で、見えない部品と画面の外の固定の部品を測らず、ふだんの状態からある重なりを別の節に分け、入れた値で起きた崩れを値の観点に数え、1,000 件の状態の画面に出た件数を書く', () => {
+    await t('見本の画面で、見えない部品と画面の外の固定の部品を測らず、ふだんの状態からある重なりを別の節に分け、入れた値で起きた崩れを値の観点に数え、1,000 件の状態の上限を、画面に出た件数を書かずに書く', () => {
       assert.strictEqual(rm.status, 0, rm.stderr);
       const d = JSON.parse(fs.readFileSync(path.join(mem, 'draft.json'), 'utf8'));
       const f = JSON.parse(fs.readFileSync(path.join(mem, 'facts.json'), 'utf8'));
@@ -927,7 +929,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const lonely = d.fixes.find(x => x.place.endsWith('span.badge.lonely'));
       assert.ok(lonely && lonely.viewpoint === '値がない' && lonely.values.some(v => v.label === '空の文字列'), JSON.stringify(lonely));
       assert.strictEqual(d.viewpoints.find(v => v.id === '値によらない崩れ' || v.id === '画面の条件').result.kind, '問題なし');
-      assert.deepStrictEqual([f.runs.find(r => r.condition === 'normal' && r.state === 'many').listRows, d.data.limit.shown, d.data.limit.inserted], [100, 100, 1000]);
+      assert.deepStrictEqual([f.runs.find(r => r.condition === 'normal' && r.state === 'many').listRows, d.data.limit], [100, { state: '1,000 件', reason: M.LIMIT_REASON, inserted: 1000 }]);
       assert.strictEqual(d.viewpoints.find(v => v.id === '1,000 件').result.kind, '一部だけ点検');
       assert.ok(f.runs.filter(r => r.state === 'sample').every(r => r.rowTexts.includes('架空 太郎 メンバー')) && f.runs.filter(r => r.state !== 'sample').every(r => r.rowTexts === undefined));
     });

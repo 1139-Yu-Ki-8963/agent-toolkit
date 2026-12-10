@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-items.js のテスト。型を最初の はい で決めること、画面に出す名前(heading の text、ないときはキー)、英字の括弧と列の番号の外れ、ふだんの 1 行の 3 つの取り方(ブラウザ側の vm、API、DB の kit-rows.json)、表示する値の一覧、わざと外した記入(形、引用がその行にない、決まらない、選択肢の外)での止まり、make-values.js が items.json を読めること、項目にしない見出し otherHeadings の合格と外れ(failure.json の tag、引用の列の名前、probe.json の holdsRowValue、項目の画面に出す名前と同じ)と items.json の others と、--keys が出す項目の候補を確かめる。
+// 目的: make-items.js のテスト。型を最初の はい で決めること、画面に出す名前(heading の text、ないときはキー)、英字の括弧と列の番号の外れ、ふだんの 1 行の 3 つの取り方(ブラウザ側の vm、API、DB の kit-rows.json)、表示する値の一覧、わざと外した記入(形、引用がその行にない、決まらない、選択肢の外)での止まり、make-values.js が items.json を読めること、項目にしない見出し otherHeadings の合格と外れ(failure.json の tag、引用の列の名前、probe.json の holdsRowValue、項目の画面に出す名前と同じ)と items.json の others と、--keys が出す項目の候補と、items.json と --keys の並びが記入とふだんの 1 行のキーの順によらないことを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -43,6 +43,8 @@ const run = (dir, data) => {
   const f = path.join(dir, 'items.json');
   return { code: r.status, out: r.stdout, err: r.stderr, items: fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined };
 };
+// items.json の items は名前の順に並ぶので、項目を名前で引くため。
+const byName = (items, name) => items.items.find(i => i.name === name);
 const set = (d, i, patch) => { d.items[i] = Object.assign({}, d.items[i], patch); return d; };
 
 t('型は、最初の はい で決める(順は q0 から q7)', () => {
@@ -57,9 +59,17 @@ t('型は、最初の はい で決める(順は q0 から q7)', () => {
 t('ブラウザ側: items.json の型、必須か、止まるか、画面に出す名前、上限、ふだんの 1 行を書く', () => {
   const dir = setup('ブラウザ側'); const r = run(dir, facts());
   assert.strictEqual(r.code, 0, r.out);
-  assert.deepStrictEqual(r.items.items.map(i => [i.name, i.type, i.required, i.stops, i.label, i.limit]), [['id', 'そのほか', true, false, 'id', null], ['name', '氏名', true, true, '名前', 40], ['email', 'メール', false, false, 'メールアドレス', 120], ['role', '文字', false, false, 'role', null], ['point', '数', false, false, 'ポイント', null]]);
+  // items は、記入の順によらず、項目の名前の文字の順に並ぶ。
+  assert.deepStrictEqual(r.items.items.map(i => [i.name, i.type, i.required, i.stops, i.label, i.limit]), [['email', 'メール', false, false, 'メールアドレス', 120], ['id', 'そのほか', true, false, 'id', null], ['name', '氏名', true, true, '名前', 40], ['point', '数', false, false, 'ポイント', null], ['role', '文字', false, false, 'role', null]]);
+  assert.deepStrictEqual(Object.keys(r.items.normal), ['email', 'id', 'name', 'point', 'role']);
   assert.deepStrictEqual(r.items.normal, { id: 'M-001', name: '架空 太郎', email: 'taro\x40example.com', role: '見本の係', point: 1200 });
-  assert.strictEqual(r.items.items[1].limitFrom, 'schema.sql:3');
+  assert.strictEqual(byName(r.items, 'name').limitFrom, 'schema.sql:3');
+});
+t('items-facts.json の items の並びを入れ替えても、同じ items.json と items-list.md を書く', () => {
+  // 記入の順が、項目の候補の並び(DB の列の順や API の応答の順)で変わった場合を作るため。
+  const a = setup('ブラウザ側'), b = setup('ブラウザ側'); const d = facts(); d.items.reverse();
+  assert.strictEqual(run(a, facts()).code, 0); assert.strictEqual(run(b, d).code, 0);
+  for (const f of ['items.json', 'items-list.md']) assert.strictEqual(fs.readFileSync(path.join(b, f), 'utf8'), fs.readFileSync(path.join(a, f), 'utf8'));
 });
 t('items.json を make-values.js が読める', () => { const r = run(setup('ブラウザ側'), facts()); assert.ok(make(r.items).sets.worst.length > 0); });
 t('同じ入力からは、同じ items.json と表示する値の一覧を書く', () => {
@@ -69,7 +79,8 @@ t('同じ入力からは、同じ items.json と表示する値の一覧を書�
 t('表示する値の一覧は、値ごとの 6 行の塊で書き、出どころは「<ファイル>:<行> の <項目の名前>」とする', () => {
   const dir = setup('ブラウザ側'); run(dir, facts());
   const text = fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8');
-  assert.ok(text.startsWith('**表示する値の一覧**\n\n**id**\n- 出どころ: members.js:3 の id\n- 画面に出す名前: id\n- 型: そのほか\n- 必須か: 必須\n- 止まる項目か: 止まらない\n- 上限: 上限なし\n\n**名前**\n'));
+  assert.ok(text.startsWith('**表示する値の一覧**\n\n**メールアドレス**\n'), text);
+  assert.ok(text.includes('\n\n**id**\n- 出どころ: members.js:3 の id\n- 画面に出す名前: id\n- 型: そのほか\n- 必須か: 必須\n- 止まる項目か: 止まらない\n- 上限: 上限なし\n\n**名前**\n'), text);
   assert.ok(text.includes('- 上限: 40(schema.sql:3)\n'));
 });
 t('API: api-sample.json の api.rows が指す配列の最初の行から、ふだんの 1 行を取る', () => {
@@ -90,7 +101,7 @@ t('DB: kit-rows.json の row から取り、問い 0 に はい なら型は そ
   // items[4] は point の項目で、問い 0 に はい と答えて型を そのほか にする項目として選ぶため。
   const d = dbFacts(); d.items[4].type.q0 = yes(ev('schema.sql', 2, 'id INTEGER PRIMARY KEY'));
   const r = run(setupDb(), d); assert.strictEqual(r.code, 0, r.out);
-  assert.deepStrictEqual([r.items.items[4].type, r.items.normal.name], ['そのほか', '三 郎']);
+  assert.deepStrictEqual([byName(r.items, 'point').type, r.items.normal.name], ['そのほか', '三 郎']);
 });
 t('DB: kit-rows.json に built か columns がないときは、ふだんの 1 行を取れずに終了コード 2', () => {
   for (const k of ['built', 'columns']) {
@@ -106,11 +117,11 @@ t('DB の必須か: AI の記入の required を使わず、列の定義(主キ�
   d.items[1].required = no;
   d.items[2].required = yes(ev('schema.sql', 4, 'email VARCHAR(120)'));
   const r0 = run(setupDb(), d); assert.strictEqual(r0.code, 0, r0.out);
-  assert.deepStrictEqual(r0.items.items.map(i => i.required), [true, true, false, false, false]);
+  assert.deepStrictEqual(r0.items.items.map(i => [i.name, i.required]), [['email', false], ['id', true], ['name', true], ['point', false], ['role', false]]);
   // required を書かない記入でも、DB の道は通ることを見るため。
   const e = dbFacts(); for (const it of e.items) delete it.required;
   const r1 = run(setupDb(), e); assert.strictEqual(r1.code, 0, r1.out);
-  assert.deepStrictEqual(r1.items.items.map(i => i.required), [true, true, false, false, false]);
+  assert.deepStrictEqual(r1.items.items.map(i => [i.name, i.required]), [['email', false], ['id', true], ['name', true], ['point', false], ['role', false]]);
   const dir = setup('DB'); const kr = kitRows(); delete kr.columns.point; put(dir, 'kit-rows.json', kr);
   const r2 = run(dir, dbFacts()); assert.strictEqual(r2.code, 0); assert.match(r2.out, /items\[4\]\.name: 「point」が、kit-rows\.json の columns/);
 });
@@ -120,7 +131,7 @@ t('normalValue: テストが作った行で値が null、問い 2 が はい の
   d.items[3].normalValue = { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") };
   const r = run(setupDb({ role: null }, true), d); assert.strictEqual(r.code, 0, r.out);
   assert.strictEqual(r.items.normal.role, 'normal');
-  assert.strictEqual(r.items.items[3].type, 'そのほか');
+  assert.strictEqual(byName(r.items, 'role').type, 'そのほか');
   const v = make(r.items); assert.strictEqual(v.normal.role, 'normal'); assert.ok(v.sets.worst.every(w => w.role === 'normal'));
 });
 t('normalValue: 要る項目にない、要らない項目に書いた、根拠が問い 2 と別の行、値が引用にない、は外れ', () => {
@@ -158,12 +169,12 @@ t('根拠のファイルのパス: 絶対パスで書いた出どころと上限
   const dir = setup('ブラウザ側'); const r = run(dir, d); assert.strictEqual(r.code, 0, r.out);
   const rel = run(setup('ブラウザ側'), facts());
   assert.deepStrictEqual(r.items, rel.items);
-  assert.deepStrictEqual([r.items.items[1].source, r.items.items[1].limitFrom], ['members.js:3', 'schema.sql:3']);
+  assert.deepStrictEqual([byName(r.items, 'name').source, byName(r.items, 'name').limitFrom], ['members.js:3', 'schema.sql:3']);
   assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js:3 の name\n'));
   const out = path.join(root, 'outside.js'); fs.writeFileSync(out, "// 外\nconst x = { name: '架空 太郎' };\n");
   const d2 = facts(); d2.items[1].source = ev(path.relative(SAMPLE, out), 2, "name: '架空 太郎'");
   const r2 = run(setup('ブラウザ側'), d2); assert.strictEqual(r2.code, 0, r2.out);
-  assert.strictEqual(r2.items.items[1].source, out + ':2');
+  assert.strictEqual(byName(r2.items, 'name').source, out + ':2');
 });
 t('ふだんのデータの読み方: export const、export default、型つきの .ts、.json', () => {
   const w = path.join(root, 'rows'); fs.mkdirSync(w);
@@ -308,14 +319,17 @@ t('ふだんの 1 行を取れないときは終了コード 2 で「止まる:�
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
 });
 
-t('--keys: 道ごとのふだんの 1 行のキーを「項目の候補:」の行で出し、items.json を書かず、行を取れないときは終了コード 2', () => {
+t('--keys: 道ごとのふだんの 1 行のキーを、キーの文字の順に「項目の候補:」の行で出し、items.json を書かず、行を取れないときは終了コード 2', () => {
   const keys = (dir) => spawnSync(process.execPath, [SCRIPT, '--keys', '--tmp', dir], { encoding: 'utf8' });
   const b = setup('ブラウザ側'); const rb = keys(b);
-  assert.deepStrictEqual([rb.status, rb.stdout], [0, Object.keys(loadRows(path.join(SAMPLE, 'members.js'))[0]).map(k => '項目の候補: ' + k).join('\n') + '\n']);
+  assert.deepStrictEqual([rb.status, rb.stdout], [0, Object.keys(loadRows(path.join(SAMPLE, 'members.js'))[0]).sort().map(k => '項目の候補: ' + k).join('\n') + '\n']);
   assert.ok(!fs.existsSync(path.join(b, 'items.json')));
   const a = setup('API'); put(a, 'api-sample.json', { data: { items: [{ id: 'A-9', title: 'x' }] } }); put(a, 'measure.json', { api: { rows: 'data.items' } });
   assert.strictEqual(keys(a).stdout, '項目の候補: id\n項目の候補: title\n');
-  const d = setupDb(); assert.deepStrictEqual([keys(d).status, keys(d).stdout.split('\n')[0]], [0, '項目の候補: ' + Object.keys(kitRows().row)[0]]);
+  const d = setupDb(); assert.deepStrictEqual([keys(d).status, keys(d).stdout.split('\n')[0]], [0, '項目の候補: ' + Object.keys(kitRows().row).sort()[0]]);
+  // ふだんの 1 行のキーの順が入れ替わっても、同じ順で出すことを見るため。
+  const p = setup('API'); put(p, 'api-sample.json', { data: { items: [{ title: 'x', id: 'A-9' }] } }); put(p, 'measure.json', { api: { rows: 'data.items' } });
+  assert.strictEqual(keys(p).stdout, keys(a).stdout);
   const x = setup('ブラウザ側', { dataFile: path.join(SAMPLE, 'ない.js') }); const rx = keys(x);
   assert.deepStrictEqual([rx.status, /^止まる: ふだんの 1 行を取れない/.test(rx.stdout)], [2, true]);
   assert.ok(/^理由: 項目の候補を取れない/m.test(rx.stderr) && /^ユーザーが次にすること: ふだんのデータのファイルか/m.test(rx.stderr), rx.stderr);

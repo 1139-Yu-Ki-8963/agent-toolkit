@@ -136,7 +136,21 @@
           ]
         }
       },
-      "facts": [],
+      "facts": [
+        {
+          "id": "path-head",
+          "name": "公開パスの頭",
+          "value": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        }
+      ],
       "screens": [],
       "caseScreens": []
     },

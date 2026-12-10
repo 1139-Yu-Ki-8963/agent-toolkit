@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: AI が書いた項目ごとの事実(items-facts.json)を facts.js で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
-// 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]。--keys を足すと、ふだんの 1 行のキー(項目の候補)だけを出す
+// 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]。--keys を足すと、ふだんの 1 行のキー(項目の候補)だけを、名前の文字の順に出す
 // 読むもの: <一時フォルダ> の items-facts.json、target.json、kit-rows.json、api-sample.json、probe.json、failure.json と根拠のファイル
-// 書くもの: <一時フォルダ> の items.json と items-list.md(--keys のときは書かず、標準出力に「項目の候補: <キー>」を 1 行ずつ出す)
+// 書くもの: <一時フォルダ> の items.json と items-list.md(--keys のときは書かず、標準出力に「項目の候補: <キー>」を、キーの文字の順に 1 行ずつ出す)
 // 終了コード: 0 は合格か、直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は呼び出しの誤りかふだんの 1 行を取れない。3 と 2(使い方の誤りを除く)は、中止の表示に写す「理由: 」と「ユーザーが次にすること: 」の 2 行を標準エラーに出す
 // 使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
 // 入力:
@@ -19,7 +19,7 @@
 //   evidence の引用が、ふだんの 1 行の列の名前を、語として 1 つでも含む(前後が英数字と _ でない所で一致。行の値を描く列は項目にするため)。
 //   <一時フォルダ>/probe.json の columns の、heading が text と同じ組の holdsRowValue が false でない(組がないときも外れ)。
 //   text が、項目の画面に出す名前(heading の text。heading が "ない" の項目は name)と同じ。
-// 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal, others(otherHeadings を書いたときだけ [{ text, reason, source("<ファイル>:<行>") }]) }、<一時フォルダ>/items-list.md(表示する値の一覧と、others があるときは項目にしない見出しの一覧。チャットにそのまま出す)。
+// 出力: items.json の items と normal は、項目の名前の文字の順(a < b)に並べる。<一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal, others(otherHeadings を書いたときだけ [{ text, reason, source("<ファイル>:<行>") }]) }、<一時フォルダ>/items-list.md(表示する値の一覧と、others があるときは項目にしない見出しの一覧。チャットにそのまま出す)。
 // 入れ子の項目(items-facts.json の name に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)があるときは、中止(終了コード 2)。
 // 終了コード: 0 は合格(標準出力に「書いた:」の行)か、直せる外れ(「外れ: <道>: <理由>」を 1 行ずつ。items.json を書かない)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: items を 2 回直しても外れた」。items.json を書かない)、3 は決まらないがある(「決まらない: <道>」を 1 行ずつ)、2 は呼び出しの誤りか、ふだんの 1 行を取れない(標準エラーか標準出力に「止まる:」か「失敗:」)。
 'use strict';
@@ -181,9 +181,13 @@ function otherProblems(data, ctx) {
   return out;
 }
 
-// 確かめを通った記入から、items.json の中身を作る。
+// 名前を文字の単位の順(a < b)で比べる。項目の並びを、ふだんの 1 行のキーの順(DB の列の順や API の応答の順)や記入の順によらず、実行ごとに同じにするため。
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+// 確かめを通った記入から、items.json の中身を作る。items と normal は、項目の名前の順に並べる。
 function build(data, row, isDb, base, columns) {
-  const items = data.items.map(it => ({
+  const list = [...data.items].sort(byName);
+  const items = list.map(it => ({
     name: it.name,
     type: decideType(it.type, isDb),
     // DB の道は、列の定義(主キーか、値なしを許さない)だけで必須かを決めるため。
@@ -195,15 +199,16 @@ function build(data, row, isDb, base, columns) {
     source: loc(it.source, base),
   }));
   const normal = {};
-  for (const it of data.items) normal[it.name] = it.normalValue ? it.normalValue.value : JSON.parse(JSON.stringify({ v: row[it.name] })).v;
+  for (const it of list) normal[it.name] = it.normalValue ? it.normalValue.value : JSON.parse(JSON.stringify({ v: row[it.name] })).v;
   if (!Array.isArray(data.otherHeadings)) return { items, normal };
   const others = data.otherHeadings.map(o => ({ text: o.text, reason: o.reason, source: loc(o.evidence, base) }));
   return { items, normal, others };
 }
 
 function listText(built, data, base) {
-  const blocks = built.items.map((it, i) => {
-    const src = data.items[i].source;
+  const blocks = built.items.map(it => {
+    // built.items は名前の順に並べ替えてあるので、記入の出どころを名前で引くため。
+    const src = data.items.find(x => x.name === it.name).source;
     return ['**' + it.label + '**',
       '- 出どころ: ' + loc(src, base || process.cwd()) + ' の ' + it.name,
       '- 画面に出す名前: ' + it.label,
@@ -264,7 +269,8 @@ function main(argv) {
       return 2;
     }
     if (!plain(first)) { process.stdout.write('止まる: ふだんの 1 行を取れない(最初の行がオブジェクトでない)\n'); explain('項目の候補を取れない(ふだんの 1 行を取れない(最初の行がオブジェクトでない))', NEXT.keys); return 2; }
-    const keys = Object.keys(first);
+    // ふだんの 1 行のキーの順(DB の列の順や API の応答の順)によらず、実行ごとに同じ順で出すため、文字の単位の順(a < b)に並べる。
+    const keys = Object.keys(first).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     if (keys.length) process.stdout.write(keys.map(k => '項目の候補: ' + k).join('\n') + '\n');
     return 0;
   }

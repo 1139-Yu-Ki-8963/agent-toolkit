@@ -4,7 +4,7 @@
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
-// ファイルの集め方、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
+// ファイルの集め方(シンボリックリンクのフォルダと、輪になるリンクを含む)、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
 // パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、DB の道のサーバー側のスクリプトの探し方
 // (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、見つけられないときに終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回すことと、調べて合わせるサブエージェントの記入 target-fix.json の確かめ、ログインの状態のファイル、部品の名前、
 // 準備の一式の見分け方、わざと外した答え(形が違う、引用がその行にない、決まらない、選択肢の外)で止まること、同じ入力から同じ出力になることを確かめる。
@@ -730,6 +730,44 @@ t('DB の道で、サーバーが画面のプロジェクトのフォルダの�
   assert.strictEqual(o.route, 'DB');
   assert.deepStrictEqual(o.serverScripts, ['split-app/backend/app/routers/members.py']);
   assert.ok(fs.readFileSync(path.join(sb.root, 'split-app/docs/api-list.js'), 'utf8').includes('"/members"'));
+});
+// フォルダのシンボリックリンクを作る。Windows はフォルダのリンクを作る権限を持たないことがあるので、ジャンクションにする。
+const linkDir = (target, link) => fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+// サーバーのフォルダ split-app/backend を、作業場の外の名前のフォルダ real-backend に移し、split-app/backend をそのフォルダへのリンクにする。
+function linkedSplitApp() {
+  const sb = splitApp();
+  fs.renameSync(path.join(sb.root, 'split-app/backend'), path.join(sb.root, 'real-backend'));
+  linkDir(path.join(sb.root, 'real-backend'), path.join(sb.root, 'split-app/backend'));
+  return sb;
+}
+t('DB の道で、サーバーのフォルダがシンボリックリンクのときも、リンクの中に入って、画面が呼ぶ API のパスを持つファイルをサーバー側のスクリプトにする', () => {
+  const sb = linkedSplitApp();
+  assert.strictEqual(collect(sb, { target: SPLIT_PAGE }).code, 0);
+  splitAnswers(sb);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.deepStrictEqual(jr(sb, 'target.json').serverScripts, ['split-app/backend/app/routers/members.py']);
+});
+t('シンボリックリンクが上のフォルダを指して輪になっても、同じフォルダを 2 回たどらずに終わり、同じファイルを 2 回数えない', () => {
+  const sb = linkedSplitApp();
+  // 上のフォルダを指す輪のリンクと、同じフォルダを別の名前で指すリンクを置くため。
+  linkDir(path.join(sb.root, 'real-backend'), path.join(sb.root, 'real-backend/app/loop'));
+  linkDir(path.join(sb.root, 'real-backend'), path.join(sb.root, 'split-app/backend-alias'));
+  assert.strictEqual(collect(sb, { target: SPLIT_PAGE }).code, 0);
+  splitAnswers(sb);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.deepStrictEqual(jr(sb, 'target.json').serverScripts, ['split-app/backend/app/routers/members.py']);
+});
+t('フォルダを対象にしたとき、中のシンボリックリンクのフォルダのファイルも集める', () => {
+  const sb = sandbox(['plain-html']);
+  write(sb.root, 'shared-real/extra.js', 'const x = 1;\n');
+  linkDir(path.join(sb.root, 'shared-real'), path.join(sb.root, 'plain-html/public/linked'));
+  // 対象のフォルダ自身を指す輪のリンクも置き、2 回たどらないことを見るため。
+  linkDir(path.join(sb.root, 'plain-html/public'), path.join(sb.root, 'plain-html/public/self'));
+  const r = collect(sb, { target: 'plain-html/public' });
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').targetFiles, ['plain-html/public/linked/extra.js', 'plain-html/public/members-data.js', 'plain-html/public/members.html', 'plain-html/public/render.js']);
 });
 t('画面のファイルと、画面が読み込む API の呼び出しの部品は、API のパスの字を持っても、サーバー側のスクリプトに数えない', () => {
   const sb = splitApp();

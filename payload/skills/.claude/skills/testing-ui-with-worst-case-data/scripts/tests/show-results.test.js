@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-results.js のテスト。作る範囲が「すべての流れ」のときに崩れの一覧を出し、準備の一式が前の形のときに新しい形へ移す手順の塊を足し、作る範囲が短く準備の一式が前の形でないときは何も出さず、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の値で確かめる。
+// 目的: show-results.js のテスト。作る範囲が「すべての流れ」のときに崩れの一覧を出し、準備の一式が前の形のときに新しい形へ移す手順の塊を足し、一時フォルダに adapter-unasked.txt があるときに準備情報にアダプタの記録を足す方法の塊を足し、作る範囲が短く準備の一式が前の形でないときは何も出さず、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/show-results.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -37,6 +37,19 @@ test('すべての流れのときは崩れの一覧だけを出し、準備の�
     const old = run(tmp);
     assert.equal(old.status, 0, old.stderr);
     assert.match(old.stdout, /^\*\*崩れの一覧\*\*\n[\s\S]*\n\n\*\*準備の一式を新しい形へ移す手順\*\*\n- 一式のフォルダ: e2e\n- e2e\/準備情報\.json → e2e\/info\/準備情報\.json\n/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('一時フォルダに adapter-unasked.txt があるときは、崩れの一覧のあとに、準備情報にアダプタの記録を足す方法の塊を足す', () => {
+  const tmp = setup({});
+  try {
+    const block = '**準備情報にアダプタの記録を足す方法**\n- 足さなかったもの: e2e/screens/会員の一覧/adapter.ts\n- 足す方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する\n';
+    fs.writeFileSync(path.join(tmp, 'adapter-unasked.txt'), block);
+    const r = run(tmp);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, '**崩れの一覧**\n- 直すところ: 11 件\n- 決めてほしいこと: 2 件\n- 問題がなかった値: 6 件\n- 崩れのレポート: e2e/reports/会員の一覧.崩れのレポート.html\n\n' + block);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

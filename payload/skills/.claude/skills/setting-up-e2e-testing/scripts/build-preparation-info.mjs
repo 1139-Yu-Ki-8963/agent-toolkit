@@ -4,7 +4,7 @@
 // 読むもの: <e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
 // 書くもの: <e2e のフォルダ>/reports/準備情報.html(--compare のときは書かず、「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 2 行を標準出力に出す)
 // 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
-// 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。
+// 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。形に合ったときは、欄の間の決まり(DB の種類が postgres、mysql、sqlserver のときの データ.db.command が JSON の配列か、画面.facts の行「公開パスの頭」が 1 行あり、画面.screens の url と ログイン.urls がその頭で始まるか、起動済みの環境を使う形のときの 環境.facts の行「起動済みの環境をテストに使う許し」)も確かめ、外れた欄を直し方とともに出す。
 // 2. このスキルの .tools/node_modules の eta で 1 枚の HTML を組む(HTML の作り方はスキル本体なので、道具も e2e/ でなくスキルの側に置く)。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
 // 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
 // 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出す。ref は、HTML を別のフォルダに写してもリンクが切れないように、リンクにせず、パスを文字(code)で出す。ファイルがないときは警告を出す。
@@ -236,7 +236,53 @@ export function validate(data) {
     else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, `${path}.${k}`));
   })(data, '$');
   if (errors.length === 0 && data.meta.title !== `${data.meta.app} E2E テスト準備情報`) errors.push(`$.meta.title: 「${data.meta.title}」が「${data.meta.app} E2E テスト準備情報」でない`);
+  // 欄の間の決まりは、欄がそろった形のときだけ確かめる(欠けた欄の行と重ねて出さないため)
+  if (errors.length === 0) errors.push(...crossCheck(data.categories));
   return errors;
+}
+
+// 欄の間の決まり: DB に入るコマンドの形、画面の公開パスの頭と画面のパス、起動済みの環境をテストに使う許し。
+// DB に入るコマンドを、lib/data.ts が引数の配列として受ける DB の種類(sqlite はファイルのパスなので外す)
+const ARGV_KINDS = ['postgres', 'mysql', 'sqlserver'];
+const PATH_HEAD = '公開パスの頭';
+const RUNNING_ALLOWED = '起動済みの環境をテストに使う許し';
+// URL の字から、頭を比べるパスを取り出す(http から始まる URL は、パスとクエリだけにする)
+const pathOf = (u) => { if (!/^https?:\/\//u.test(u)) return u; try { const x = new URL(u); return `${x.pathname}${x.search}`; } catch { return u; } };
+function crossCheck(c) {
+  const out = [];
+  const db = c.データ.db;
+  if (ARGV_KINDS.includes(db.kind.value)) {
+    let argv = null;
+    try { argv = JSON.parse(db.command.value); } catch { /* 読めないときは、下で直し方を添えて出す */ }
+    if (!Array.isArray(argv) || argv.length === 0 || !argv.every((x) => typeof x === 'string' && x !== '')) {
+      out.push(`$.categories.データ.db.command.value: DB の種類が ${db.kind.value} なのに、DB に入るコマンドが JSON の配列として読めない。直し方: コマンドと引数を、二重引用符の JSON の配列(例: ["docker", "exec", "-i", "<コンテナの名前>", "psql"])で書き、準備情報.json の中では二重引用符を \\" と書く(単引用符の配列 ['docker', …] は JSON として読めない)`);
+    }
+  }
+  const heads = c.画面.facts.filter((f) => f.name === PATH_HEAD);
+  if (heads.length !== 1) {
+    out.push(`$.categories.画面.facts: 行「${PATH_HEAD}」が ${heads.length} 行ある(1 行のはず)。直し方: アプリの設定かリポジトリから調べた公開パスの頭(例: /app)か「なし」を、根拠のファイルと行とともに 1 行で書く`);
+  } else {
+    const head = heads[0].value;
+    // 公開パスの頭を、/ で始まり / で終わらない、空白とクエリを持たないパスに限るため
+    if (head !== 'なし' && !/^\/[^\s?#]*[^/\s?#]$/u.test(head)) out.push(`$.categories.画面.facts: 行「${PATH_HEAD}」の値「${head}」が、/ で始まり / で終わらないパス(例: /app)か「なし」でない。直し方: 頭の最後の / を外すか、頭がないときは「なし」と書く`);
+    else if (head !== 'なし') {
+      const starts = (u) => { const p = pathOf(u); return p === head || p.startsWith(`${head}/`) || p.startsWith(`${head}?`); };
+      const fix = `直し方: 公開パスの頭 ${head} を道筋の定義の字の前に付けた、ブラウザで実際に開ける形で書く`;
+      c.画面.screens.forEach((s, i) => { if (!starts(s.url)) out.push(`$.categories.画面.screens[${i}].url: 「${s.url}」が、公開パスの頭 ${head} で始まらない。${fix}`); });
+      for (const k of ['loginUrl', 'homeUrl']) {
+        const u = c.ログイン.urls[k].value;
+        if (u !== 'なし' && !starts(u)) out.push(`$.categories.ログイン.urls.${k}.value: 「${u}」が、公開パスの頭 ${head} で始まらない。${fix}`);
+      }
+    }
+  }
+  if (c.環境.shape.shape.value === '起動済みのテスト専用の環境を使う') {
+    const allowed = c.環境.facts.find((f) => f.name === RUNNING_ALLOWED);
+    // 許しを、依頼の文の引用、決まりのファイルの行の引用、ユーザーの答えの 3 つの形に限るため
+    if (!allowed || !/^(依頼の文: 「.+」|\S+:\d+: 「.+」|ユーザーの答え: 使う)$/u.test(allowed.value)) {
+      out.push(`$.categories.環境.facts: 起動済みのテスト専用の環境を使う形なのに、行「${RUNNING_ALLOWED}」が、「依頼の文: 「<引用>」」「<ファイル>:<行>: 「<引用>」」「ユーザーの答え: 使う」のどれも持たない。直し方: 依頼の文か決まりのファイルが起動済みの環境をテストに使うことを許す文を引用して書き、どちらにもないときは「実行のたびに立てて止める」にするか、ユーザーに聞いて決める`);
+    }
+  }
+  return out;
 }
 
 // ── 人が読む HTML ──

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-preparation-draft.mjs が、警告がないときに 0、警告を初めて出したときに 3、直したあとも同じ警告が残るときに 4、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかを確かめる。
+// 目的: check-preparation-draft.mjs が、警告がないときに 0、警告を初めて出したときに 3、直したあとも同じ警告が残るときに 4、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-preparation-draft.mjs と build-preparation-info.mjs、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -36,6 +36,7 @@ test('警告がないときは 0 で、比べた結果を JSON で出す', { ski
   const j = JSON.parse(r.stdout);
   assert.deepEqual(j.warnings, []);
   assert.deepEqual(j.compared.map((c) => c.state), ['ない', 'ない']);
+  assert.equal(j.shape, '実行のたびに立てて止める');
 });
 
 test('警告を初めて出すと 3、同じ警告が残ると 4、一部が消えると 0', { skip: !hasTools }, () => {
@@ -56,6 +57,21 @@ test('形に合わない下書きは 1 で、理由とユーザーが次にす�
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: /m);
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
+});
+
+test('環境.shape.shape が「許す文がない」の下書きは、形と警告を確かめずに 0 で、shape と起動済みの環境の URL を JSON で出す', () => {
+  const s = setup('not-allowed', false);
+  const d = structuredClone(sample);
+  d.categories.環境.shape.shape.value = '許す文がない';
+  d.categories.環境.shape.runningUrl.value = 'http://127.0.0.1:4100/health';
+  fs.writeFileSync(s.draft, JSON.stringify(d));
+  const r = run(s.draft, s.e2e, s.warned);
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.shape, '許す文がない');
+  assert.equal(j.runningUrl, 'http://127.0.0.1:4100/health');
+  assert.deepEqual(j.warnings, []);
+  assert.equal(fs.existsSync(s.warned), false);
 });
 
 test('引数が足りないときは 2', () => {

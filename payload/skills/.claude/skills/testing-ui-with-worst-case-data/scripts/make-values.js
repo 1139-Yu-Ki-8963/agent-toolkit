@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 項目ごとの型、必須か、止まる項目か、画面の名前と、ふだんの 1 行から、型ごとの決まった値を、観点ごとの 14 行の決まった並びにして、点検用のデータの組と、入れた値の一覧を書く。
+// 目的: 項目ごとの型、必須か、止まる項目か、画面の名前と、ふだんの 1 行から、型ごとの決まった値を、観点ごとの 14 行の決まった並びにして、入れた値の一覧を、観点の順、同じ観点の中は行の番号の順、同じ行の中は値の字の順、同じ値は項目の画面に出す名前の順に並べ、点検用のデータの組と、入れた値の一覧を書く。
 // 引数: <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス> か、--data <values.json のパス> <書くパス> (--window | --module | --json) [--name <変数の名前>]
 // 読むもの: items.json か values.json
 // 書くもの: 点検用の値の JSON(values.json)か、点検用のデータのファイル
@@ -86,8 +86,19 @@ function fillNormal(d) {
 const label = v => (v === null ? '値なし' : v === '' ? '空の文字列' : String(v));
 const search = v => (typeof v === 'number' ? [String(v), v.toLocaleString('ja-JP')] : typeof v === 'string' && v !== '' ? [v] : []);
 
-function make(d) {
-  check(d);
+// 文字の単位の順(a < b)で比べる。並びを、ふだんの 1 行のキーの順(DB の列の順や API の応答の順)や項目の記入の順によらず、実行ごとに同じにするため。
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// 入れた値の一覧を並べる観点の順。点検用の行の表 ROWS の観点の順のあとに、処理が止まる値、0 件、1 件、1,000 件を置く。
+const VIEW_ORDER = [...new Set(ROWS.map(r => r[0]))].concat(['処理が止まる値', '0 件', '1 件', '1,000 件']);
+
+// 項目を名前の順に、ふだんの 1 行をキーの順に並べ替えた入力を返す。
+function ordered(d) {
+  return Object.assign({}, d, { items: [...d.items].sort((a, b) => cmp(a.name, b.name)), normal: Object.fromEntries(Object.keys(d.normal).sort(cmp).map(k => [k, d.normal[k]])) });
+}
+
+function make(input) {
+  check(input);
+  const d = ordered(input);
   const normal = fillNormal(d);
   const worst = [], values = [], rows = { worst: [], stop: [] };
   for (const [viewpoint, table] of ROWS) {
@@ -113,6 +124,9 @@ function make(d) {
   values.push({ viewpoint: '0 件', item: 'すべての行', label: '0 件', search: [], state: 'empty' });
   values.push({ viewpoint: '1 件', item: 'すべての行', label: '1 件', search: [], state: 'one' });
   values.push({ viewpoint: '1,000 件', item: 'すべての行', label: '1,000 件', search: [], state: 'many' });
+  // 入れた値の一覧を、観点の順、同じ観点の中は行の番号の順、同じ行の中は値の字の順、同じ値は項目の画面に出す名前の順に並べ、画面か DB の返す順によらず実行ごとに同じ並びにするため。
+  const rowNo = v => (v.row === undefined ? -1 : v.row);
+  values.sort((a, b) => VIEW_ORDER.indexOf(a.viewpoint) - VIEW_ORDER.indexOf(b.viewpoint) || rowNo(a) - rowNo(b) || cmp(a.label, b.label) || cmp(a.item, b.item));
   // 画面の状態ごとに入れるデータを決め、1,000 件の組で件数の多い画面を見るため。
   // sets の 6 つの組は、sample(ふだんのデータ)、worst(点検用のデータ)、empty(0 件)、one(1 件)、many(1,000 件)、stop(処理が止まる値)とする。実行者はデータの全文を書かず、--data がこの sets を値を変えずにそのまま入れて書く。
   const sets = { sample: [normal, normal, normal], worst, empty: [], one: [normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };

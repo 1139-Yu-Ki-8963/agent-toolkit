@@ -28,7 +28,16 @@ const run = (kind, data, name, extra) => {
 };
 const check = (data, opts) => checkFacts('target-answers', data, Object.assign({ baseDir: BASE }, opts));
 
-t('記入の種類は 7 つ', () => assert.deepStrictEqual(KINDS, ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts']));
+t('記入の種類は 8 つ', () => assert.deepStrictEqual(KINDS, ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts', 'overwrite']));
+t('アダプタの上書きの答え overwrite は、4 つの答えと決まらないのどれかで、上書きすると上書きしないは引用を要る', () => {
+  for (const a of ['聞く', '聞けない']) assert.strictEqual(checkFacts('overwrite', { answer: a }).ok, true, a);
+  for (const a of ['上書きする', '上書きしない']) {
+    assert.deepStrictEqual(checkFacts('overwrite', { answer: a }).violations.map(v => v.path), ['quote'], a);
+    assert.strictEqual(checkFacts('overwrite', { answer: a, quote: '既にあるアダプタは変えないで' }).ok, true, a);
+  }
+  assert.deepStrictEqual(checkFacts('overwrite', { answer: '決まらない' }).undecided, ['answer']);
+  assert.strictEqual(checkFacts('overwrite', { answer: '残す' }).violations[0].path, 'answer');
+});
 t('合格する記入は、外れも決まらないも持たない', () => assert.deepStrictEqual(check(good()), { ok: true, violations: [], undecided: [] }));
 t('形が違う記入(答えの欄がない、決まっていない欄がある)は、外れを 1 つずつ出す', () => {
   const r = check({ answers: [{ id: 'q3' }, { id: 'q2-1', answer: 'いいえ', memo: 'x' }] });
@@ -103,7 +112,7 @@ t('kit-db: parent は、child と同じ形の一意の列 unique を持ち、な
   const d = goodDb(); d.parent.unique = '決まらない';
   assert.deepStrictEqual(checkFacts('kit-db', d, { baseDir: BASE }).undecided, ['parent.unique']);
 });
-t('7 つの記入の種類の schema が、ajv で読める', () => { for (const k of KINDS) checkFacts(k, {}, { baseDir: BASE }); });
+t('8 つの記入の種類の schema が、ajv で読める', () => { for (const k of KINDS) checkFacts(k, {}, { baseDir: BASE }); });
 
 t('CLI: 合格は終了コード 0、外れは 1 で、1 行ずつ「外れ:」を出す', () => {
   assert.strictEqual(run('target-answers', good(), 'ok').code, 0);

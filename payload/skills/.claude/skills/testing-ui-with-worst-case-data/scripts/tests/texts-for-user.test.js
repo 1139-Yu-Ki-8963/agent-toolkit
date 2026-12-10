@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: texts-for-user.js のテスト。ユーザーに見せる文面(step 2-2 の宣言、3-4 の置き場の質問、4-11 の DB の確認、8-10 の崩れの一覧と移す手順の塊、完了の報告の文面)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、compare.json への記録を、架空の値で確かめる。
+// 目的: texts-for-user.js のテスト。ユーザーに見せる文面(step 2-2 の宣言、3-4 の置き場の質問、4-11 の DB の確認、8-11 の崩れの一覧と移す手順の塊、完了の報告の文面)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、compare.json への記録を、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -164,12 +164,12 @@ t('step 4-11 の足すファイルと書き換えるファイル: 比べた結�
   assert.ok(out.includes('- 足すファイル: k/a.ts\n- 書き換えるファイル: k/b.ts: 行 3 を書き換える\n'));
 });
 
-// ---- step 8-4 と 8-10 ----
+// ---- step 8-4 と 8-11 ----
 t('既にある崩れのレポートの上書きの質問は SKILL.md の step 8-4 の文面で出し、texts-for-user.js は種類 report-overwrite と stop を持たない', () => {
   throwsFail(() => call('report-overwrite', mk({ 'confirmed-input.json': INPUT })), /使い方/);
   throwsFail(() => call('stop', mk({})), /使い方/);
 });
-t('step 8-10 の崩れの一覧: 見出しと 4 行で、3 つの数は render-report.js の「書いた:」の行か --counts から取る。崩れのレポートのパスは、レポートの置き場(reports/)と部品の名前から作る', () => {
+t('step 8-11 の崩れの一覧: 見出しと 4 行で、3 つの数は render-report.js の「書いた:」の行か --counts から取る。崩れのレポートのパスは、レポートの置き場(reports/)と部品の名前から作る', () => {
   const tmp = mk({ 'confirmed-input.json': INPUT });
   const want = '**崩れの一覧**\n- 直すところ: 3 件\n- 決めてほしいこと: 1 件\n- 問題がなかった値: 12 件\n- 崩れのレポート: e2e/reports/list.崩れのレポート.html\n';
   assert.strictEqual(call('summary-list', tmp, '--render-line', '書いた: r.html(直すところ 3 件、決めてほしいこと 1 件、問題がなかった値 12 件)'), want);
@@ -206,7 +206,7 @@ t('完了の報告: DB の道ですべての流れのときは、screens/<部品
   const out = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': scr }) })).split('\n').filter(Boolean).slice(2);
   assert.deepStrictEqual(out, ['- 崩れのレポート: e2e/reports/list.崩れのレポート.html', '- アダプタ: ' + scr + '/adapter.ts', '- 調べて合わせた記録: ' + scr + '/adapter-notes.json', '- 合わせ方: ' + scr + '/adjust.json']);
 });
-t('完了の報告: DB の道の 3 つのファイルは、screens/<部品の名前>/ になく、一時フォルダに step 8-6 か 8-8 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
+t('完了の報告: DB の道の 3 つのファイルは、screens/<部品の名前>/ になく、一時フォルダに step 8-6 か 8-9 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
   const inp = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': 'screens-none-' + (seq++) });
   const none = call('done', mk({ 'confirmed-input.json': inp }));
   assert.ok(!none.includes('- アダプタ') && !none.includes('- 調べて合わせた記録') && !none.includes('- 合わせ方') && none.includes('- 崩れのレポート: '));

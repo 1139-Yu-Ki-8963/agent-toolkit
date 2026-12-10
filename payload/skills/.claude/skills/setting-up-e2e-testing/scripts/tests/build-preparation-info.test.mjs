@@ -30,7 +30,7 @@ const minimal = () => ({
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
     アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す') },
-    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [], screens: [], caseScreens: [] },
+    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k, i) => ({ id: `c${i}`, name: k, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
       kinds: [],
@@ -82,6 +82,39 @@ try {
   const e3 = validate(d3);
   // 題名の違反を、今の題名と求める題名を持つ 1 件の文で返すことを確かめるため
   check('validate は題名が「<app> E2E テスト準備情報」でないと違反を返す', e3.length === 1 && /\$\.meta\.title: 「注文の店の準備」が「注文の店 E2E テスト準備情報」でない/.test(e3[0]), e3.join('\n'));
+
+  // DB に入るコマンドの形(postgres、mysql、sqlserver は JSON の配列)
+  const dbOf = (kind, command) => { const d = minimal(); d.categories.データ.db.kind = v(kind); d.categories.データ.db.command = v(command); return validate(d); };
+  const single = dbOf('postgres', "['docker', 'exec', '-i', 'shop-e2e-db', 'psql']");
+  check('validate は、データ.db.command が単引用符の配列のとき、直し方を添えて出す', single.length === 1 && /db\.command\.value: .*JSON の配列として読めない。直し方: .*二重引用符の JSON の配列/.test(single[0]), single.join('\n'));
+  const json = dbOf('mysql', JSON.stringify(['docker', 'exec', '-i', 'rooms-e2e-db', 'mariadb', '-u', 'root', 'rooms']));
+  check('validate は、データ.db.command が二重引用符の JSON の配列のとき合格にする', json.length === 0, json.join('\n'));
+  check('validate は、データ.db.command が空の配列か文字でない要素を持つときを出す', dbOf('sqlserver', '[]').length === 1 && dbOf('sqlserver', '["sqlcmd", 1]').length === 1);
+  const file = dbOf('sqlite', 'work/.e2e-db/test.db');
+  check('validate は、kind が sqlite のとき、db.command を JSON の配列として求めない', file.length === 0, file.join('\n'));
+
+  // 公開パスの頭と画面のパス
+  const headed = (head, change) => { const d = minimal(); d.categories.画面.facts[0].value = head; if (change) change(d.categories); return validate(d); };
+  const scr = (url) => ({ id: `s${url.replace(/[^a-z0-9]/g, '')}`, name: '部屋の一覧', url, howToReach: 'メニューの「部屋」', paramSource: 'なし', opened: 'できている', evidence: EV });
+  const noHead = minimal();
+  noHead.categories.画面.facts = [];
+  const eh0 = validate(noHead);
+  check('validate は、画面.facts に行「公開パスの頭」がないときを出す', eh0.length === 1 && /画面\.facts: 行「公開パスの頭」が 0 行ある.*直し方:/.test(eh0[0]), eh0.join('\n'));
+  const eh1 = headed('/app', (c) => { c.画面.screens = [scr('/rooms'), scr('/app/rooms/:id')]; c.ログイン.urls.loginUrl = v('/login'); c.ログイン.urls.homeUrl = v('http://127.0.0.1:3000/app/orders'); });
+  check('validate は、公開パスの頭が /app のとき、/app で始まらない 画面.screens の url と ログイン.urls を、直し方を添えて出す', eh1.length === 2 && eh1.some((x) => /screens\[0\]\.url: 「\/rooms」が、公開パスの頭 \/app で始まらない。直し方: /.test(x)) && eh1.some((x) => /loginUrl\.value: 「\/login」/.test(x)), eh1.join('\n'));
+  const eh2 = headed('/app', (c) => { c.画面.screens = [scr('/app/rooms')]; c.ログイン.urls.loginUrl = v('/app/login'); c.ログイン.urls.homeUrl = v('/app?tab=home'); });
+  check('validate は、公開パスの頭で始まる画面のパスを合格にする', eh2.length === 0, eh2.join('\n'));
+  const eh3 = headed('なし', (c) => { c.画面.screens = [scr('/rooms')]; });
+  check('validate は、公開パスの頭が「なし」のとき、url の頭を求めない', eh3.length === 0, eh3.join('\n'));
+  const eh4 = headed('/app/');
+  check('validate は、公開パスの頭が / で終わるときを出す', eh4.length === 1 && /「\/app\/」が、\/ で始まり \/ で終わらないパス/.test(eh4[0]), eh4.join('\n'));
+
+  // 起動済みの環境をテストに使う許し
+  const running = (allowed) => { const d = minimal(); d.categories.環境.shape.shape = v('起動済みのテスト専用の環境を使う'); d.categories.環境.shape.runningUrl = v('http://127.0.0.1:4100/health'); if (allowed) d.categories.環境.facts = [{ id: 'running-allowed', name: '起動済みの環境をテストに使う許し', value: allowed, evidence: EV }]; return validate(d); };
+  const er0 = running(null);
+  check('validate は、起動済みの環境を使う形で、許しの行がないときを出す', er0.length === 1 && /環境\.facts: 起動済みのテスト専用の環境を使う形なのに.*直し方:/.test(er0[0]), er0.join('\n'));
+  check('validate は、許しの行が引用かユーザーの答えを持たないときを出す', running('許されていると思う').length === 1);
+  check('validate は、依頼の文、決まりのファイルの行、ユーザーの答えの許しを合格にする', running('依頼の文: 「テストには、立ち上がっている検証用の環境を使って」').length === 0 && running('docs/開発の手順.md:20: 「E2E テストは、検証用の環境を使ってよい」').length === 0 && running('ユーザーの答え: 使う').length === 0);
   const d4 = minimal();
   d4.categories.根拠.files[0].evidence = [{ source: { file: 'README.md', line: 1 }, verified: { command: 'npm ci', exitCode: 0, at: '2026-12-01' } }];
   const e4 = validate(d4);

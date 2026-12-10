@@ -184,16 +184,16 @@ t('--check-result: 一部だけ出たときと、ふだんの 1 行の値が出�
   assert.strictEqual(checkResult(facts(3, ['div:0\t別の文字', 'td:0\t0']), values()).problems.length, 1);
   assert.strictEqual(checkResult(facts(3, ['td:0\tC-0']), values()).problems.length, 0);
 });
-t('--check-result: 1,000 件の状態で、画面の一覧の行(listRows)が DB が受け付けた行より少ないときは、外れにせず、合格の行のあとに「一部だけ:」の 1 行で、受け付けた行と画面に出た行の数と理由を出す', () => {
+t('--check-result: 1,000 件の状態で、画面の一覧の行(listRows)が DB が受け付けた行より少ないときは、外れにせず、合格の行のあとに「一部だけ:」の 1 行で、受け付けた行の数と理由を出し、実行ごとに変わる画面に出た行の数を出さない', () => {
   const many = (listRows, rejectedIndexes) => { const f = facts(3, ['td:0\tC-0']); f.runs.push({ condition: 'normal', state: 'many', listRows, texts: [], errors: [] }); f.rejected = f.rejected.concat((rejectedIndexes || []).map(index => ({ state: 'many', index }))); return f; };
   // 1,000 件の状態の行の数を、make-values.js の 1,000 件の組と同じにするため。
   const v = values(); v.sets.many = Array.from({ length: 1000 }, () => ({}));
   // 受け付けた 1000 行より少ない 100 行だけが画面に出た場合を作るため。
   const d = dir(); put(d, 'values.json', v); put(d, 'facts.json', many(100));
   const r = run(d, '--check-result'); assert.strictEqual(r.code, 0, r.out + r.err);
-  assert.deepStrictEqual(r.out.split('\n'), ['合格: 点検用の行 3 行がすべて画面に出て、ふだんの 1 行の値の文字も出た', '一部だけ: 1,000 件の状態は、DB が受け付けた 1000 行のうち、画面に 100 行だけが出た(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに件数と理由を載せる)', '']);
+  assert.deepStrictEqual(r.out.split('\n'), ['合格: 点検用の行 3 行がすべて画面に出て、ふだんの 1 行の値の文字も出た', '一部だけ: 1,000 件の状態は、DB が受け付けた 1000 行のすべては画面に出なかった(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに理由を載せる)', '']);
   // 受け付けなかった行の番号の重なり(2 が 2 回)を 1 回と数え、受け付けた行を 998 とすることを見るため。
-  assert.deepStrictEqual(checkResult(many(100, [1, 2, 2]), v).limit, { inserted: 998, shown: 100 });
+  assert.deepStrictEqual(checkResult(many(100, [1, 2, 2]), v).limit, { inserted: 998 });
   // 受け付けた 998 行がすべて出たときは、上限なしとすることを見るため。
   assert.strictEqual(checkResult(many(998, [1, 2]), v).limit, null);
   // 数えていないときに上限があると決めないため。

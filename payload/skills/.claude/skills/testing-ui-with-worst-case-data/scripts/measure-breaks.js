@@ -584,11 +584,11 @@ function decide(facts, doc, c) {
     else if (p.id !== '画面の条件' && (!mine.length || rej.length === mine.length)) { result = { kind: '対象外', n: rej.length }; answer = !rej.length ? 'この画面には、この観点で値を入れる項目がありません。' : rej.every(v => v.unmade) ? rej[0].rejected + '。' : 'この観点の値は、テスト用の DB に入らないため、画面に出ていません(' + rej[0].rejected + ')。'; }
     else { result = { kind: '問題なし', n: 0 }; answer = p.ok; }
     let shownValues = mine.filter(v => !v.rejected).map(v => ({ item: v.item, label: v.label }));
-    // 1,000 件の状態で、画面に出た行が入れた行より少ないときは、上限そのものを崩れにせず、点検の範囲の事実として、実際に画面に出た件数と理由を書く。問題なしにはしない。
+    // 1,000 件の状態で、画面に出た行が入れた行より少ないときは、上限そのものを崩れにせず、点検の範囲の事実として、理由を書く。画面に出た行の数は、描き終わるまでの待ちで実行ごとに変わるので、書かない。問題なしにはしない。
     if (p.id === '1,000 件' && limit) {
-      shownValues = [{ item: '入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のうち', label: '画面に出た ' + limit.shown.toLocaleString('ja-JP') + ' 件' }];
-      const note = 'この画面は、' + LIMIT_REASON + 'ため、入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のうち ' + limit.shown.toLocaleString('ja-JP') + ' 件だけが画面に出ました。';
-      if (result.kind === '問題なし') { result = { kind: '一部だけ点検', n: limit.shown }; answer = '画面に出た ' + limit.shown.toLocaleString('ja-JP') + ' 件の行では、形は保たれました。' + note; } else answer += note;
+      shownValues = [{ item: '入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のうち', label: '一度に出す数の上限までを画面に出した' }];
+      const note = 'この画面は、' + LIMIT_REASON + 'ため、入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のすべては画面に出ませんでした。';
+      if (result.kind === '問題なし') { result = { kind: '一部だけ点検', n: 0 }; answer = note + '画面に出た行では、形は保たれました。'; } else answer += note;
     }
     return { id: p.id, label: p.label, question: p.question, result, answer, values: shownValues, rejected: rej.map(v => ({ item: v.item, label: v.label, reason: v.unmade ? '測っていない' : 'DB に入らない値(' + v.rejected + ')' })), fixes: f.map(b => b.no), decisions: d.map(b => b.no) };
   });
@@ -1055,13 +1055,13 @@ function unmakeableFor(doc, state, reason) {
   return doc.values.filter(v => v.state === state).map(v => ({ viewpoint: v.viewpoint, item: v.item, reason, state, row: v.row, unmakeable: true }));
 }
 
-// 1,000 件の状態で、画面の一覧に出た行の数が、入れた行(DB が受け付けなかった行を除く)より少ないときの { inserted, shown }。少なくないときと、数えていないときは null。
+// 1,000 件の状態で、画面の一覧に出た行の数が、入れた行(DB が受け付けなかった行を除く)より少ないときの { inserted }。少なくないときと、数えていないときは null。画面に出た行の数は、実行ごとに変わるので返さない。
 function manyLimit(facts, doc) {
   const r = (facts.runs || []).find(x => x.condition === 'normal' && x.state === 'many');
   if (!r || typeof r.listRows !== 'number' || !doc.sets || !Array.isArray(doc.sets.many)) return null;
   const rej = (facts.rejected || []).filter(x => x.state === 'many' && !x.unmakeable);
   const inserted = doc.sets.many.length - new Set(rej.map((x, i) => (x.index === undefined ? 'n' + i : x.index))).size;
-  return r.listRows < inserted ? { inserted, shown: r.listRows } : null;
+  return r.listRows < inserted ? { inserted } : null;
 }
 
 // 行を入れる前とあとの、表ごとの件数の違いを返す。

@@ -530,10 +530,30 @@ export async function removeMarked(svc: any, mark: string, parentIds: unknown[])
   parentIds.length = 0;
 }
 
-// 画面を、目印の行だけに絞り込む。入れる欄に目印を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。絞り込みの欄がない画面(KIT.filter が null)と、点検用の行が絞り込みの欄が探す列に目印を持たない画面(canNarrow が偽)は、何も操作せずに false を返す。
+// 一覧の部品(入れる欄と押すボタン)が画面にあり、押せる状態(disabled でなく、aria-disabled が true でない)になるまで待つ上限(ミリ秒)。
+const CONTROLS_MS = 15_000;
+
+// 入れる欄 field と、押すボタン button(null のときは見ない)が押せる状態になるまで、300 ミリ秒ごとに CONTROLS_MS まで待つ。なったら true、ならなければ false を返す。一覧の部品ができあがる前に検索を押して、行が出ないまま進まないため。
+// セレクタは、オブジェクトでなく JSON の文字で browser.evaluate に渡す。テスト make-db-tests.test.js の偽のブラウザは、オブジェクトの引数を受けた evaluate を、目印を入れて送る narrow の呼び出しとして数えるので、文字で渡すと、偽のブラウザが、この待ちの呼び出しを narrow の呼び出しと見分けられるため。
+export async function waitControls(browser: any, field: string, button: string | null, limit = CONTROLS_MS): Promise<boolean> {
+  const end = Date.now() + limit;
+  for (;;) {
+    const ready: boolean = await browser.evaluate((s: string) => {
+      const a = JSON.parse(s);
+      const usable = (q: string | null) => { if (!q) return true; const e = document.querySelector(q) as any; return !!e && !e.disabled && e.getAttribute('aria-disabled') !== 'true'; };
+      return usable(a.field) && usable(a.button);
+    }, JSON.stringify({ field, button }));
+    if (ready) return true;
+    if (Date.now() >= end) return false;
+    await sleep(300);
+  }
+}
+
+// 画面を、目印の行だけに絞り込む。入れる欄と押すボタンが押せる状態になるまで待ってから(waitControls)、入れる欄に目印を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。絞り込みの欄がない画面(KIT.filter が null)と、点検用の行が絞り込みの欄が探す列に目印を持たない画面(canNarrow が偽)は、何も操作せずに false を返す。
 export async function narrow(browser: any, mark: string): Promise<boolean> {
   const F: any = KIT.filter;
   if (!F || !canNarrow()) return false;
+  if (!(await waitControls(browser, F.field, F.submit === 'click' ? F.button : null))) return false;
   return browser.evaluate((a: { field: string; submit: string; button: string | null; mark: string }) => {
     const f = document.querySelector(a.field) as any;
     if (!f) return false;

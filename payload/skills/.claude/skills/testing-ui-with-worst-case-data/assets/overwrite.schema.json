@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "アダプタの上書きの答えの記入(overwrite.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "answer"
+  ],
+  "properties": {
+    "answer": {
+      "enum": [
+        "上書きする",
+        "上書きしない",
+        "聞く",
+        "聞けない",
+        "決まらない"
+      ]
+    },
+    "quote": {
+      "type": "string",
+      "minLength": 2
+    }
+  },
+  "if": {
+    "properties": {
+      "answer": {
+        "enum": [
+          "上書きする",
+          "上書きしない"
+        ]
+      }
+    },
+    "required": [
+      "answer"
+    ]
+  },
+  "then": {
+    "required": [
+      "quote"
+    ]
+  }
+}

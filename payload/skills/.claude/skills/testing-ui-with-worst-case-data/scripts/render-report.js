@@ -58,14 +58,14 @@ const whereText = w => w.map(x => x.file + ':' + x.line + (x.text !== '' ? '(' +
 const noFrame = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) || (s && s.frames === 0);
 const frameText = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) ? '赤い枠なし(画面の全体)' : s && s.frames === 0 ? '赤い枠なし(隠れて写らない所)' : f.frameLabel;
 const resultText = r => (r.kind === '問題なし' || r.kind === '一部だけ点検' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
-// まとめの「この点検でしたこと」の文。作れなかった状態(data.unmade)と、1,000 件の状態で画面に出た件数(data.limit)があるときだけ、その文を足す。
+// まとめの「この点検でしたこと」の文。作れなかった状態(data.unmade)と、1,000 件の状態の上限(data.limit)があるときだけ、その文を足す。
 function didText(d, n) {
   const data = d.data || {};
   const made = Array.isArray(data.made) ? data.made : ['0 件', '1 件', '1,000 件'];
   const sets = made.join('、') + (data.stopRows ? (made.length ? 'と、' : '') + '値がない行 ' + data.stopRows + ' 行の処理が止まる値' : '');
   let t = 'ふだんのデータは、画面がふだん読むデータです。点検用のデータは、観点ごとに決まった値を入れた ' + data.worstRows + ' 行のデータです。' + (sets ? 'このほかに、' + sets + 'の組を入れ、' : '') + n + ' つの条件で、画面の要素ごとの位置と大きさを測りました。';
   if (Array.isArray(data.unmade) && data.unmade.length) t += data.unmade.join('と ') + 'の状態は、作れないので測っていません(理由は、その観点の答えに書きました)。';
-  if (data.limit) t += data.limit.state + 'の組は、画面が' + data.limit.reason + 'ため、画面に出た ' + data.limit.shown.toLocaleString('ja-JP') + ' 件の行を測りました。';
+  if (data.limit) t += data.limit.state + 'の組は、画面が' + data.limit.reason + 'ため、画面に出た行を測りました。';
   return t;
 }
 const valueList = (vs, layout) => {

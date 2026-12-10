@@ -55,7 +55,7 @@ const infoBase = () => ({
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/home') }, facts: [], elements: [] },
     アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す') },
-    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [], screens: [], caseScreens: [] },
+    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k) => ({ id: nid('c'), name: `${k}(注文の一覧)`, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
       kinds: [],
@@ -179,7 +179,7 @@ try {
   check('accounts は「A か B」の呼び名を役割ごとの利用者(店員と店長)で、呼び名「店員」を店員の利用者で引ける形を合格にし、ID とパスワードを出さない', acc0.status === 0 && noValues(acc0.stdout), acc0.stdout);
   check('accounts - は md なし(土台の実行)で、呼び名を見ずに合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
   // 準備情報の アカウント の欄の形。
-  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-22)'));
+  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-23)'));
   const af = run('accounts', '-', 'info/準備情報-欄.json');
   // 出力の行を、一部の字「アカウント.usersFile」で見分けるため
   check('accounts は usersFile が e2e/secrets/users.env でない値と、addMethod が決まった 4 つの頭で始まらない値を出す', af.status === 1 && /アカウント\.usersFile が「secrets\/users\.env」で、e2e\/secrets\/users\.env でない/.test(af.stdout) && /アカウント\.addMethod が「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: 」のどれでも始まらない/.test(af.stdout), af.stdout);
@@ -1158,10 +1158,14 @@ try {
   const in8 = gi('info/準備情報-値.json', (d) => { d.categories.データ.db.checkColumn = v('orders'); d.categories.データ.db.marker = v('TEST-'); });
   // 出力の行を、一部の字「checkColumn が「orders」」で見分けるため
   check('info は形に合わない確かめに使う表と列と、E2E- で始まらない目印を出す', in8.status === 1 && /checkColumn が「orders」/.test(in8.stdout) && /marker が「TEST-」で、E2E- で始まらない/.test(in8.stdout), in8.stdout);
+  const inDb = gi('info/準備情報-DB のコマンド.json', (d) => { d.categories.データ.db.kind = v('postgres'); d.categories.データ.db.command = v("['docker', 'exec', '-i', 'shop-e2e-db', 'psql']"); });
+  check('info は、データ.db.command が JSON の配列として読めないときを、直し方を添えて出す', inDb.status === 1 && /db\.command\.value: .*JSON の配列として読めない。直し方: .*二重引用符の JSON の配列/.test(inDb.stdout), inDb.stdout);
+  const inHead = gi('info/準備情報-頭.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.画面.screens = [scr('部屋の一覧', '/rooms')]; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/orders') }; });
+  check('info は、公開パスの頭を含まない画面のパスを出す', inHead.status === 1 && /screens\[0\]\.url: 「\/rooms」が、公開パスの頭 \/app で始まらない/.test(inHead.stdout) && !/loginUrl/.test(inHead.stdout), inHead.stdout);
   const in9 = gi('info/準備情報-選択肢.json', (d) => { d.categories.環境.shape.shape = v('その都度'); d.categories.データ.db.kind = v('oracle'); });
   // 出力の行を、一部の字「"その都度" は」で見分けるため
   check('info は閉じた選択肢に合わない形と DB の種類を出す', in9.status === 1 && /"その都度" は/.test(in9.stdout) && /"oracle" は sqlite、postgres、mysql、sqlserver、project のどれでもない/.test(in9.stdout), in9.stdout);
-  for (const k of ['postgres', 'mysql', 'sqlserver']) { const g = gi(`info/準備情報-${k}.json`, (d) => { d.categories.データ.db.kind = v(k); }); check(`info は DB の種類の ${k} を受け付ける`, g.status === 0, g.stdout); }
+  for (const k of ['postgres', 'mysql', 'sqlserver']) { const g = gi(`info/準備情報-${k}.json`, (d) => { d.categories.データ.db.kind = v(k); d.categories.データ.db.command = v(JSON.stringify(['docker', 'exec', '-i', `shop-e2e-${k}`, k])); }); check(`info は DB の種類の ${k} を、JSON の配列の DB に入るコマンドとともに受け付ける`, g.status === 0, g.stdout); }
   const in10 = gi('info/準備情報-題名.json', (d) => { d.meta.title = '注文の店の準備'; });
   // 出力の行を、一部の字「「注文の店 E2E テスト準備情報」でない」で見分けるため
   check('info は題名が「<アプリの名前> E2E テスト準備情報」でないと出す', in10.status === 1 && /「注文の店 E2E テスト準備情報」でない/.test(in10.stdout), in10.stdout);
@@ -1203,6 +1207,16 @@ try {
   // 出力の行を、一部の字「テスト「作成: 極端な値の行を足して読める」がない」で見分けるため
   check('crud は、ないテスト(別の群の同じ題名は数えない)と、落ちたテストを出す', cr.status === 1 && /テスト「作成: 極端な値の行を足して読める」がない/.test(cr.stdout) && /読み取り: 行を読み、数え、表と列の一覧を調べられる: failed/.test(cr.stdout), cr.stdout);
   check('crud は report の引数がないと 2', run('crud').status === 2);
+
+  // paths
+  const PG = '[準備] 画面のパス';
+  const pInfo = wi('info/準備情報-パス.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.画面.screens = [scr('部屋の一覧', '/app/rooms'), scr('部屋の詳細', '/app/rooms/:id')]; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; });
+  w('work/results/prep/report-paths.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed']]));
+  check('paths は、画面のパスごとの合格したテストがあると合格にする(値の入る区切りを持つ url は求めない)', run('paths', 'work/results/prep/report-paths.json', pInfo).status === 0, run('paths', 'work/results/prep/report-paths.json', pInfo).stdout);
+  w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
+  const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
+  check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
+  check('paths は引数が足りないと 2', run('paths', 'work/results/prep/report-paths.json').status === 2);
   const SIX = '作成: 値なしの行を作らない(値なしを許す列が、主キーと確かめに使う列とほかの必須の列のほかにない)';
   w('work/results/prep/report-crud-6.json', report([...CRUD.map((t) => [[G, t], 'passed']), [[G, SIX], 'passed']]));
   check('crud は、値なしを入れる列がないときの 6 つ目のテストが合格した report を合格にする', run('crud', 'work/results/prep/report-crud-6.json').status === 0);

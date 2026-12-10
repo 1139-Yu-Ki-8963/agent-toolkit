@@ -274,14 +274,14 @@ function checkResult(facts, values) {
   return { problems: out, found, can, limit: manyLimit(facts, values) };
 }
 
-// 1,000 件の状態(状態 many)で、画面の一覧に出た行の数(facts.json の listRows)が、DB が受け付けた行より少ないときの { inserted, shown }。少なくないときと、数えていないときは null。
+// 1,000 件の状態(状態 many)で、画面の一覧に出た行の数(facts.json の listRows)が、DB が受け付けた行より少ないときの { inserted }。少なくないときと、数えていないときは null。画面に出た行の数は、実行ごとに変わるので返さない。
 function manyLimit(facts, values) {
   const r = plain(facts) && Array.isArray(facts.runs) ? facts.runs.find(x => plain(x) && x.condition === 'normal' && x.state === 'many') : undefined;
   const rows = plain(values) && plain(values.sets) && Array.isArray(values.sets.many) ? values.sets.many : null;
   if (!r || typeof r.listRows !== 'number' || !rows) return null;
   const rej = (Array.isArray(facts.rejected) ? facts.rejected : []).filter(x => plain(x) && x.state === 'many' && !x.unmakeable);
   const inserted = rows.length - new Set(rej.map((x, i) => (x.index === undefined ? 'n' + i : x.index))).size;
-  return r.listRows < inserted ? { inserted, shown: r.listRows } : null;
+  return r.listRows < inserted ? { inserted } : null;
 }
 
 function runCheckResult(tmp) {
@@ -291,7 +291,7 @@ function runCheckResult(tmp) {
   if (r.problems.length) { process.stdout.write(r.problems.map(x => '外れ: ' + x.path + ': ' + x.reason).join('\n') + '\n'); return 1; }
   process.stdout.write('合格: 点検用の行 ' + r.can + ' 行がすべて画面に出て、ふだんの 1 行の値の文字も出た\n');
   // 1,000 件の状態の上限は、合わせても変わらないアプリの作りなので、外れにせず、合格にも含めずに、事実の 1 行を出す。レポートは measure-breaks.js が書く。
-  if (r.limit) process.stdout.write('一部だけ: 1,000 件の状態は、DB が受け付けた ' + r.limit.inserted + ' 行のうち、画面に ' + r.limit.shown + ' 行だけが出た(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに件数と理由を載せる)\n');
+  if (r.limit) process.stdout.write('一部だけ: 1,000 件の状態は、DB が受け付けた ' + r.limit.inserted + ' 行のすべては画面に出なかった(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに理由を載せる)\n');
   return 0;
 }
 

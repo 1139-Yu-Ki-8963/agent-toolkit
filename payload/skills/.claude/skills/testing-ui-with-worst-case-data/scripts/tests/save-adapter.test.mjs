@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: save-adapter.mjs のテスト。点検の道が「DB」でないときは何もしない、「DB」で作る範囲が短いときは work/worst-case/ を消すだけ、初回はアダプタを写して記録の違いで 3 を返し、--answer overwrite で写して記録を書き、--answer keep で何も写さずに消すだけ、中身が同じときは聞かずに消すだけ、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の準備の一式で確かめる。
+// 目的: save-adapter.mjs のテスト。点検の道が「DB」でないときは何もしない、「DB」で作る範囲が短いときは work/worst-case/ を消すだけ、初回はアダプタを写して記録の違いで 3 を返し、--answer overwrite で写して記録を書き、--answer keep で何も写さずに消すだけ、中身が同じときは聞かずに消すだけ、--answer unasked で何も写さずに足す方法の塊を adapter-unasked.txt に書くこと、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の準備の一式で確かめる。
 // 引数: なし
 // 読むもの: ../save-adapter.mjs、../../assets/adapter.ts(雛形)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -114,6 +114,21 @@ test('中身の違うアダプタがあるときは 3 で一覧を出し、--ans
   }
 });
 
+test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、足さなかったものと足す方法の塊を一時フォルダの adapter-unasked.txt に書く', () => {
+  const s = setup({});
+  try {
+    fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '開いたあと 1.5 秒待つ' }] }));
+    const r = run(s, '--answer', 'unasked');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!fs.existsSync(s.screens), 'unasked はアダプタを写さない');
+    assert.equal(info(s)['プロジェクトが持つ部品'], undefined, 'unasked は記録しない');
+    assert.ok(!fs.existsSync(path.join(s.kit, 'work', 'worst-case')), 'unasked でも work/worst-case/ を消す');
+    assert.match(r.stdout, /^書いた: .*adapter-unasked\.txt\n消した: /);
+    assert.equal(fs.readFileSync(path.join(s.tmp, 'adapter-unasked.txt'), 'utf8'), '**準備情報にアダプタの記録を足す方法**\n- 足さなかったもの: e2e/screens/会員の一覧/adapter.ts、e2e/screens/会員の一覧/adapter-notes.json、e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件\n- 足す方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する\n');
+  } finally {
+    fs.rmSync(s.root, { recursive: true, force: true });
+  }
+});
 test('一時フォルダの confirmed-input.json を読めないときと、引数の誤りは、標準エラーの 2 行と終了コード 2 になる', () => {
   const s = setup({});
   try {

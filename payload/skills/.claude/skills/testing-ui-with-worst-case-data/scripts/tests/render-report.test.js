@@ -152,15 +152,15 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.strictEqual(run(['z.json', 'p.json', 'z.html']).status, 0);
       const z = fs.readFileSync(path.join(tmp, 'z.html'), 'utf8'); assert.ok(z.includes('0 件、1 件、1,000 件の組を入れ') && !z.includes('処理が止まる値の組'));
     });
-    await t('この点検でしたことは、作れなかった状態を組から外して「作れないので測っていません」と書き、1,000 件の状態で画面に出た件数を書く。目次と表の「一部だけ点検」は数を付けない', () => {
-      // 入れた 1000 件より少ない 100 件だけが画面に出た、一部だけ点検の場合を作るため。
-      const a = report(); Object.assign(a.data, { made: ['1,000 件'], unmade: ['0 件', '1 件'], limit: { state: '1,000 件', reason: M.LIMIT_REASON, inserted: 1000, shown: 100 } });
-      // 入れた 1000 件より少ない 100 件だけが画面に出た、一部だけ点検の場合を作るため。
-      a.viewpoints.find(v => v.id === '1,000 件').result = { kind: '一部だけ点検', n: 100 };
+    await t('この点検でしたことは、作れなかった状態を組から外して「作れないので測っていません」と書き、1,000 件の状態の上限を、画面に出た件数を書かずに書く。目次と表の「一部だけ点検」は数を付けない', () => {
+      // 入れた 1000 件のすべては画面に出ない、一部だけ点検の場合を作るため。
+      const a = report(); Object.assign(a.data, { made: ['1,000 件'], unmade: ['0 件', '1 件'], limit: { state: '1,000 件', reason: M.LIMIT_REASON, inserted: 1000 } });
+      // 入れた 1000 件のすべては画面に出ない、一部だけ点検の場合を作るため。
+      a.viewpoints.find(v => v.id === '1,000 件').result = { kind: '一部だけ点検', n: 0 };
       fs.writeFileSync(path.join(tmp, 'u.json'), JSON.stringify(a));
       assert.strictEqual(run(['u.json', 'p.json', 'u.html']).status, 0);
       const s = section(fs.readFileSync(path.join(tmp, 'u.html'), 'utf8'), 'summary');
-      assert.ok(s.includes('このほかに、1,000 件と、値がない行 3 行の処理が止まる値の組を入れ、5 つの条件で、画面の要素ごとの位置と大きさを測りました。0 件と 1 件の状態は、作れないので測っていません(理由は、その観点の答えに書きました)。1,000 件の組は、画面が一度に出す数に上限がある(ページ分けか API の上限)ため、画面に出た 100 件の行を測りました。'), s);
+      assert.ok(s.includes('このほかに、1,000 件と、値がない行 3 行の処理が止まる値の組を入れ、5 つの条件で、画面の要素ごとの位置と大きさを測りました。0 件と 1 件の状態は、作れないので測っていません(理由は、その観点の答えに書きました)。1,000 件の組は、画面が一度に出す数に上限がある(ページ分けか API の上限)ため、画面に出た行を測りました。'), s);
       assert.ok(s.includes('<td class="r-out">一部だけ点検</td>'));
     });
     await t('ふだんの状態からある見た目は、下書きの baseline が空でないときだけ、直すところの一覧の次に、起きること、出た所(画面の文字と場所)、出る条件の表で出す', () => {

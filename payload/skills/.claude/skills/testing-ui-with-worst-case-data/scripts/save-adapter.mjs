@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 点検の道が「DB」で作る範囲が「すべての流れ」のときに、合格したあとのアダプタと調べて合わせた記録と合わせ方を screens/<部品の名前>/ のファイルと比べ、プロジェクトが持つ部品の記録を準備情報の今の中身と比べ(project-parts.mjs record-preview)、中身の違うものがなければ、書く先にないファイルを写してから、準備の一式の work/worst-case/ を消す(make-db-tests.js --clean)。中身の違うものがあるときは、何も書かずに上書きするファイルの一覧を出す。--answer overwrite は、違うファイルも写して記録を書き、--answer keep は、何も写さず記録も書かない。どちらも最後に work/worst-case/ を消す。点検の道が「DB」で作る範囲が「点検用のデータと切り替えだけ」のときは work/worst-case/ を消すだけにし、点検の道が「DB」でないときは何もしない。
-// 引数: --tmp <一時フォルダのパス> [--answer overwrite か keep]
+// 目的: 点検の道が「DB」で作る範囲が「すべての流れ」のときに、合格したあとのアダプタと調べて合わせた記録と合わせ方を screens/<部品の名前>/ のファイルと比べ、プロジェクトが持つ部品の記録を準備情報の今の中身と比べ(project-parts.mjs record-preview)、中身の違うものがなければ、書く先にないファイルを写してから、準備の一式の work/worst-case/ を消す(make-db-tests.js --clean)。中身の違うものがあるときは、何も書かずに上書きするファイルの一覧を出す。--answer overwrite は、違うファイルも写して記録を書き、--answer keep は、何も写さず記録も書かない。--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに、準備情報にアダプタの記録を足す方法の塊を一時フォルダの adapter-unasked.txt に書く。どれも最後に work/worst-case/ を消す。点検の道が「DB」で作る範囲が「点検用のデータと切り替えだけ」のときは work/worst-case/ を消すだけにし、点検の道が「DB」でないときは何もしない。
+// 引数: --tmp <一時フォルダのパス> [--answer overwrite か keep か unasked]
 // 読むもの: <一時フォルダ>/confirmed-input.json、adapter-notes.json、adjust.json、<準備の一式のフォルダ>/work/worst-case/adapter.ts、<準備の一式のフォルダ>/screens/<部品の名前>/ のファイル、info/準備情報.json(project-parts.mjs が読む)、assets/e2e-layout.json(e2e-layout.mjs が読む)
-// 書くもの: <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json と、info/準備情報.json の欄「プロジェクトが持つ部品」(project-parts.mjs record が書く)。<準備の一式のフォルダ>/work/worst-case/ を消す(make-db-tests.js --clean)
-// 終了コード: 0 は済んだ(標準出力に「写した: <書く先>」「記録した: …」と、make-db-tests.js --clean の行か「対象外: …」の行)。3 は上書きするファイルがある(標準出力に見出し「上書きするアダプタと記録と準備情報」と「- <パス>: …」の行。書かず、消さない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 書くもの: <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json と、info/準備情報.json の欄「プロジェクトが持つ部品」(project-parts.mjs record が書く)。--answer unasked のときは <一時フォルダ>/adapter-unasked.txt(show-results.js が読む)。<準備の一式のフォルダ>/work/worst-case/ を消す(make-db-tests.js --clean)
+// 終了コード: 0 は済んだ(標準出力に「写した: <書く先>」「記録した: …」「書いた: <adapter-unasked.txt のパス>」と、make-db-tests.js --clean の行か「対象外: …」の行)。3 は上書きするファイルがある(標準出力に見出し「上書きするアダプタと記録と準備情報」と「- <パス>: …」の行。書かず、消さない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -13,6 +13,8 @@ import { e2ePath } from './e2e-layout.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FULL = 'すべての流れ';
 const NOTHING = '雛形の何もしない形から作った';
+// 使う人に聞けなかったときに書く、準備情報にアダプタの記録を足す方法の塊のファイルの名前(一時フォルダの中)。
+const UNASKED = 'adapter-unasked.txt';
 
 class Stop extends Error {
   constructor(reason, next) { super(reason); this.next = next; }
@@ -22,11 +24,11 @@ function parseArgs(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if ((k !== '--tmp' && k !== '--answer') || argv[i + 1] === undefined) throw new Stop(`引数が「--tmp <一時フォルダのパス> [--answer overwrite か keep]」の形でない(${k})。`, 'SKILL.md の step の引数のとおりに、もう一度実行する。');
+    if ((k !== '--tmp' && k !== '--answer') || argv[i + 1] === undefined) throw new Stop(`引数が「--tmp <一時フォルダのパス> [--answer overwrite か keep か unasked]」の形でない(${k})。`, 'SKILL.md の step の引数のとおりに、もう一度実行する。');
     a[k.slice(2)] = argv[++i];
   }
   if (!a.tmp) throw new Stop('引数 --tmp <一時フォルダのパス> がない。', 'SKILL.md の step の引数のとおりに、もう一度実行する。');
-  if (a.answer !== undefined && a.answer !== 'overwrite' && a.answer !== 'keep') throw new Stop(`--answer の値が overwrite か keep でない(${a.answer})。`, 'SKILL.md の step の引数のとおりに、もう一度実行する。');
+  if (a.answer !== undefined && !['overwrite', 'keep', 'unasked'].includes(a.answer)) throw new Stop(`--answer の値が overwrite か keep か unasked でない(${a.answer})。`, 'SKILL.md の step の引数のとおりに、もう一度実行する。');
   return a;
 }
 
@@ -96,7 +98,16 @@ function run(argv) {
     return { code: 3, out: lines.join('\n') + '\n' };
   }
   const out = [];
-  if (a.answer !== 'keep') {
+  // 使う人に聞けなかったときは、何も写さず記録も書かずに、足さなかったものと足す方法の塊を、step 8-11 の表示のために一時フォルダに書く。
+  const unwritten = pairs.filter((p) => p.result !== '同じ');
+  if (a.answer === 'unasked' && (unwritten.length || recordDiff)) {
+    const kept = unwritten.map((p) => rel(p.to)).concat(recordDiff ? [`${rel(preview.slice('違う:'.length).trim())} の欄「プロジェクトが持つ部品」の screens/${screen}/adapter.ts の件`] : []);
+    const block = ['**準備情報にアダプタの記録を足す方法**', `- 足さなかったもの: ${kept.join('、')}`, '- 足す方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する'].join('\n') + '\n';
+    try { fs.writeFileSync(path.join(a.tmp, UNASKED), block); }
+    catch (e) { throw new Stop(`${path.join(a.tmp, UNASKED)} を書けない(${firstLine(e.message)})。`, 'OS の一時フォルダに書けるかを確かめてから、もう一度実行する。'); }
+    out.push(`書いた: ${path.join(a.tmp, UNASKED)}`);
+  }
+  if (a.answer !== 'keep' && a.answer !== 'unasked') {
     for (const p of pairs) {
       if (p.result === '同じ') continue;
       try {

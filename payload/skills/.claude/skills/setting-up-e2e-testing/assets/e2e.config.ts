@@ -26,7 +26,8 @@ export default defineConfig({
       app: {
         url: 'http://127.0.0.1:0',
         // 起動の待ちの URL は、app の直下に書き、app.command の中に書かない。
-        readyUrl: 'http://127.0.0.1:{port}/<ログインの画面の道。例: login>',
+        // 起動の待ちの URL のパスは、info/準備情報.json の ログイン.urls.loginUrl の値(公開パスの頭を含む)とする。
+        readyUrl: 'http://127.0.0.1:{port}<info/準備情報.json の ログイン.urls.loginUrl の値。例: /login か /app/login>',
         environment: 'test',
         command: {
           executable: '<画面のサーバーを起動するコマンド>',

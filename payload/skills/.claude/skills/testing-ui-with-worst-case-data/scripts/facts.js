@@ -5,7 +5,7 @@
 // 書くもの: <一時フォルダ>/attempts/<記入の種類>(外れた回数)。--form のときは標準出力に記入の形の JSON
 // 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤り
 // 使い方: node facts.js <記入の種類> <記入の JSON のパス> --tmp <一時フォルダ> [--base <根拠のファイルの相対パスの基準のフォルダ(既定は今のフォルダ)>]
-//   記入の種類: request、target-answers、items、switch、kit、kit-db、texts。
+//   記入の種類: request、target-answers、items、switch、kit、kit-db、texts、overwrite。
 //   ほかのスクリプトは、関数 checkFacts(kind, data, opts) と finish(kind, result, tmp) と soften(out) を require して使ってよい。
 //   soften は、finish の戻り値を、AI が決める手順の直後の確かめの step の形(直せる外れと進展がないときは終了コード 0 と頭の語の行、決まらないときだけ 0 でない終了コード)に直す。
 //   checkFacts の opts: { baseDir: 根拠の相対パスの基準, extra: (data) => [{ path, reason }](形が合ったあとに呼ぶ、その記入だけの確かめ), expectedIds: [答えが要る id](target-answers だけ) }。
@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const { tool } = require('./tool.js');
 
-const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts'];
+const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts', 'overwrite'];
 const SCHEMA_DIR = path.join(__dirname, '..', 'assets');
 // 3 回目の外れで止めるため。
 const MAX_FAILS = 3;

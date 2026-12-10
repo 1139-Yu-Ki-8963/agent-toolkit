@@ -16,9 +16,9 @@ const SHAPES = { '実行のたびに立てて止める': 'db-start-stop.ts', '�
 export const TEMPLATES = [
   { src: 'package.json', to: 'package.json', version: '1.0.0' },
   { src: 'npmrc', to: '.npmrc', version: '1.0.0' },
-  { src: 'e2e.config.ts', to: 'e2e.config.ts', version: '1.0.0' },
+  { src: 'e2e.config.ts', to: 'e2e.config.ts', version: '1.1.0' },
   { src: 'run-e2e.mjs', to: 'lib/run-e2e.mjs', version: '1.0.0' },
-  { src: '準備の確かめ-土台.e2e.ts', to: 'lib/準備の確かめ-土台.e2e.ts', version: '1.0.0' },
+  { src: '準備の確かめ-土台.e2e.ts', to: 'lib/準備の確かめ-土台.e2e.ts', version: '1.1.0' },
   { src: 'users.mjs', to: 'lib/users.mjs', version: '1.0.0' },
   { src: 'auth.setup.e2e.ts', to: 'lib/auth.setup.e2e.ts', version: '1.0.0' },
   { src: 'fixtures.ts', to: 'lib/fixtures.ts', version: '1.0.0' },
