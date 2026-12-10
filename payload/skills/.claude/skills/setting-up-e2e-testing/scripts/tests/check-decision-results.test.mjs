@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-results.mjs が、5 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
+// 目的: check-decision-results.mjs が、7 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-decision-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -133,7 +133,114 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
 test('SHAPES の閉じた選択肢は、リファレンスの章の形と同じ語を持つ', () => {
   const ref = fs.readFileSync(path.join(path.dirname(script), '..', 'references', '決めた結果の JSON の形.md'), 'utf8');
   const chapters = ref.split(/^## /m).slice(1);
-  assert.equal(chapters.length, 5);
+  assert.equal(chapters.length, 7);
   for (const c of chapters) assert.ok(c.includes(UNDECIDED), c.split('\n')[0]);
-  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭]) assert.ok(ref.includes(`「${v}」`), v);
+  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭]) assert.ok(ref.includes(`「${v}」`), v);
+});
+
+// status と inspect が読む report.json と trace.md と準備情報.json を、架空のアプリの e2e/ に置く
+const t1 = (titlePath, status = 'passed') => ({ selected: true, kind: 'test', titlePath, status });
+const dbGroup = SHAPES.status.DBの群;
+const writeReports = (setup, prep) => {
+  w(path.join(repo, 'e2e', 'work', 'results', 'setup', 'report.json'), JSON.stringify({ run: { results: setup } }));
+  w(path.join(repo, 'e2e', 'work', 'results', 'prep', 'report.json'), JSON.stringify({ run: { results: prep } }));
+};
+const trace = 'e2e/work/.e2e/try/TC-002/trace.md';
+w(path.join(repo, trace), '# trace\nログインに失敗しました\n');
+w(path.join(repo, 'e2e', 'info', '準備情報.json'), JSON.stringify({ データ: { db: { kind: 'sqlite' } } }));
+const statusOk = () => ({
+  利用者: [{ 名前: 'E2E_CLERK', テスト: 'e2e-clerk でログインする', 合格: 'はい' }],
+  要るデータの行: [{ ID: 'TC-002', 群: '[準備] 結合-TC-002', 合格: 'はい' }],
+  'DB の操作': 'はい',
+  確認の方法: { アプリが応答する: 'できている', ログインできる: 'できている', 'DB の操作ができる': 'できている' },
+  利用者の足し方の委任が要るか: '要らない',
+  環境の不足: [],
+  準備の確かめの違反: [],
+});
+const goodReports = () => writeReports([t1(['e2e-clerk でログインする'])], [t1(['[準備] 結合-TC-002', '手順の最初の画面に対象のデータが出る']), ...[1, 2, 3, 4, 5].map((n) => t1([dbGroup, `t${n}`]))]);
+
+test('status: 合否が 2 つの report.json と合い、欄の間が食い違わなければ合格する', () => {
+  goodReports();
+  const r = run('status', statusOk());
+  assert.equal(r.status, 0, r.stderr);
+  const base = statusOk();
+  base.要るデータの行 = [];
+  assert.equal(run('status', base, false).status, 0);
+});
+
+test('status: report.json と違う合否、確認の方法の食い違い、落ちた利用者のない委任、行き先のない不合格で外れる', () => {
+  writeReports([t1(['e2e-clerk でログインする'], 'failed')], [t1(['[準備] 結合-TC-002', '手順の最初の画面に対象のデータが出る']), ...[1, 2, 3, 4, 5].map((n) => t1([dbGroup, `t${n}`]))]);
+  const r = run('status', statusOk());
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /合格「はい」が、report\.json の「e2e-clerk でログインする」の結果/);
+  const bad = statusOk();
+  bad.利用者[0].合格 = 'いいえ';
+  const r2 = run('status', bad);
+  assert.match(r2.stderr, /ログインできるの状態が、欄「利用者」の合格と食い違う/);
+  assert.match(r2.stderr, /環境の不足も準備の確かめの違反もなく/);
+  goodReports();
+  const r3 = run('status', { ...statusOk(), 利用者の足し方の委任が要るか: '要る' });
+  assert.match(r3.stderr, /E2E_ で始まる利用者のログインが落ちていない/);
+  const r4 = run('status', { ...statusOk(), 要るデータの行: [{ ID: 'TC-002', 群: '[準備] 結合-TC-002', 合格: 'はい' }] }, false);
+  assert.match(r4.stderr, /土台の実行なのに、要るデータの行がある/);
+});
+
+test('status: 環境の不足の根拠が trace.md の行の字を持たないと外れる', () => {
+  goodReports();
+  const ok = { ...statusOk(), 環境の不足: [{ ID: 'TC-002', 理由: '利用者がない', 根拠: { file: trace, line: 2, quote: 'ログインに失敗' } }] };
+  assert.equal(run('status', ok).status, 0, run('status', ok).stderr);
+  const r = run('status', { ...ok, 環境の不足: [{ ...ok.環境の不足[0], 根拠: { file: trace, line: 1, quote: 'ログインに失敗' } }] });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /引用/);
+});
+
+const inspectOk = () => ({
+  ID: 'TC-002', 環境の不足: 'いいえ', 理由: 'なし',
+  点検: { '1 点目': 'はい', '2 点目': 'いいえ', '3 点目': 'はい', '4 点目': 'はい' },
+  種類: 'なし', アプリの実際: 'なし',
+  直しの種類: ['準備のファイルの直し'], 試しの直し: [], 準備のファイルの直し: ['lib/fixtures.ts'], 提案: [],
+  根拠: { file: trace, line: 2, quote: 'ログインに失敗しました' },
+});
+
+test('inspect: 外れた点の直しと、4 点とも通った不一致と、環境の不足が、欄の間で合えば合格する', () => {
+  assert.equal(run('inspect', inspectOk()).status, 0, run('inspect', inspectOk()).stderr);
+  const all = { ...inspectOk(), 点検: { '1 点目': 'はい', '2 点目': 'はい', '3 点目': 'はい', '4 点目': 'はい' }, 種類: '不一致', アプリの実際: '確定済みと出る', 直しの種類: [], 準備のファイルの直し: [] };
+  assert.equal(run('inspect', all).status, 0);
+  const env = { ...inspectOk(), 環境の不足: 'はい', 理由: '注文がない', 点検: 'なし', 直しの種類: ['環境の不足'], 準備のファイルの直し: [] };
+  assert.equal(run('inspect', env).status, 0, run('inspect', env).stderr);
+});
+
+test('inspect: 直しのない外れた点、直しの種類と欄の食い違い、DB の種類に合わない lib/data.ts、試しの形でないパス、1 点目の外れのない役割の提案で外れる', () => {
+  const r = run('inspect', { ...inspectOk(), 直しの種類: [], 準備のファイルの直し: [] });
+  assert.match(r.stderr, /外れた点があるのに、試しの直しも準備のファイルの直しも提案もない/);
+  assert.match(run('inspect', { ...inspectOk(), 準備のファイルの直し: [] }).stderr, /直しの種類の「準備のファイルの直し」と、欄「準備のファイルの直し」の件数が食い違う/);
+  assert.match(run('inspect', { ...inspectOk(), 準備のファイルの直し: ['lib/data.ts'] }).stderr, /lib\/data\.ts を直す/);
+  assert.match(run('inspect', { ...inspectOk(), 直しの種類: ['準備のファイルの直し', '試しの直し'], 試しの直し: ['lib/x.ts'] }).stderr, /cases\/<工程>\/試し-<ID>\.e2e\.ts の形でない/);
+  const role = { ...inspectOk(), 直しの種類: ['準備のファイルの直し', '提案'], 提案: [{ 元の文: 'だれ: 倉庫係', 直す案: 'だれ: 第 2 倉庫の倉庫係。', 根拠: 'テストケースが役割か所属を決めていない。docs/x.md:1' }] };
+  const rr = spawnSync(process.execPath, [script, 'inspect', repo, w(path.join(tmp, `i-${Math.random()}.json`), JSON.stringify(role)), needsMd], { encoding: 'utf8' });
+  assert.match(rr.stderr, /1 点目が外れていないのに、根拠が「テストケースが役割か所属を決めていない。」で始まる提案がある/);
+  assert.equal(run('inspect', inspectOk(), false).status, 2);
+});
+
+test('status: ADDED_IN_TEST が true のアプリは、setup にログインのテストのない generated の利用者を持たずに合格し、持つと外れる', () => {
+  const users = path.join(repo, 'e2e', 'lib', 'users.mjs');
+  const before = fs.readFileSync(users, 'utf8');
+  try {
+    fs.writeFileSync(users, 'const ADDED_IN_TEST = true;\n');
+    writeReports([t1(['shop-owner でログインする'])], [t1(['[準備] 結合-TC-002', '手順の最初の画面に対象のデータが出る']), ...[1, 2, 3, 4, 5].map((n) => t1([dbGroup, `t${n}`]))]);
+    const ok = { ...statusOk(), 利用者: [{ 名前: 'SHOP_OWNER', テスト: 'shop-owner でログインする', 合格: 'はい' }] };
+    assert.equal(run('status', ok).status, 0, run('status', ok).stderr);
+    const r = run('status', { ...ok, 利用者: [...ok.利用者, { 名前: 'E2E_CLERK', テスト: 'e2e-clerk でログインする', 合格: 'いいえ' }] });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /ADDED_IN_TEST が true なのに、テストの中で作る利用者 E2E_CLERK を持つ/);
+  } finally { fs.writeFileSync(users, before); }
+});
+
+test('inspect: 待ち方の直しは 4 点目、部品の取り方の直しは 3 点目を外して、試しの直しを持てば合格する', () => {
+  const fix = (p) => ({ ...inspectOk(), 点検: { '1 点目': 'はい', '2 点目': 'はい', '3 点目': 'はい', '4 点目': 'はい', ...p }, 直しの種類: ['試しの直し'], 試しの直し: ['cases/結合/試し-TC-002.e2e.ts'], 準備のファイルの直し: [] });
+  assert.equal(run('inspect', fix({ '4 点目': 'いいえ' })).status, 0, run('inspect', fix({ '4 点目': 'いいえ' })).stderr);
+  const locator = { ...fix({ '3 点目': 'いいえ' }), 直しの種類: ['試しの直し', '準備のファイルの直し'], 準備のファイルの直し: ['info/準備情報.json'] };
+  assert.equal(run('inspect', locator).status, 0, run('inspect', locator).stderr);
+  const allPass = fix({});
+  assert.match(run('inspect', allPass).stderr, /4 点とも通ったのに、直しがある/);
 });

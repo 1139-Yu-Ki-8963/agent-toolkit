@@ -847,9 +847,9 @@ async function checkCounts(file, report, infoFile) {
 
 // setting-up-e2e-testing が作る実行の結果のファイルと、それを作る setting-up-e2e-testing の step。
 const MADE_BY = {
-  [SETUP_REPORT]: 'step 7-7 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
-  [PREP_REPORT]: 'step 7-7 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
-  [TRY_REPORT]: 'step 8-7 の npm run e2e -- run --tag try --output work/results/try',
+  [SETUP_REPORT]: 'step 7-29 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
+  [PREP_REPORT]: 'step 7-34 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
+  [TRY_REPORT]: 'step 8-11 の npm run e2e -- run --tag try --output work/results/try',
 };
 // 実行の結果のファイルがないときは、ないファイルの名前と、それを作る setting-up-e2e-testing の step を持つ誤りを投げる(終了コード 2)。
 // secrets/generated.env もないときは、テストのログインが落ちて report.json が書かれなかったことがあるので、generated.env を書くことも出す。
@@ -861,7 +861,7 @@ function needResult(file) {
 
 const GATES = [
   // 準備の検査 1: 版が固定の形で、lockfile の版と同じで、.npmrc が 2 つの設定を持つ(setting-up-e2e-testing の確かめ pins と同じ)。
-  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(setting-up-e2e-testing の step 7-2 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
+  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(setting-up-e2e-testing の step 7-8 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
   // リンク先の node_modules/<名前>/package.json の版が、package.json の版と同じかを見る(package-lock.json があるときは、それとも比べる)。
   ['pins', () => {
     const p = readJson('package.json');
