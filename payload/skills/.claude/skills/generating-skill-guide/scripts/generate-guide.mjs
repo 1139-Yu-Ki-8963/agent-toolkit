@@ -224,7 +224,7 @@ function permissions(names, files, scriptRows) {
 
 function beforeUse(body, stepList, files, scriptRows) {
   const tools = table(section(body, '## 前提ツール')).filter((r) => r['ツール']);
-  const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => x.trim()).filter(Boolean);
+  const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => plain(x.trim())).filter(Boolean);
   const finals = table(section(body, '### 最終出力'));
   const temps = table(section(body, '### 中間成果物'));
   const inputs = table(section(body, '### 開始時の入力'));
