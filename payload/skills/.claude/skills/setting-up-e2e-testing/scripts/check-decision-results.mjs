@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
-// 引数: <survey か needs か add か plan か prep か status か draft か inspect> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](needs と plan と draft と inspect は元の md が要る。add と status は md ありの実行だけ元の md を渡す)
+// 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
+// 引数: <survey か needs か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](needs と plan と draft と inspect と matching は元の md が要る。add と status は md ありの実行だけ元の md を渡す)
 // 読むもの: 結果の JSON、結果の根拠が指すファイル、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
 // 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出す)
 // 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つ。2 は呼び出しの誤りか、読むファイルがない
@@ -12,7 +12,7 @@ import { inspectSecrets } from './check-users-env.mjs';
 
 // 決める step が、値を決められないときに書く語。結果がこの語を 1 つでも持つと、確かめる step が中止する
 export const UNDECIDED = '決まらない';
-// 8 つの結果の形を 1 か所で決め、SKILL.md の step と、このスクリプトのテストが同じ形を使うため。閉じた選択肢は、決められないときの語を持つ
+// 9 つの結果の形を 1 か所で決め、SKILL.md の step と、このスクリプトのテストが同じ形を使うため。閉じた選択肢は、決められないときの語を持つ
 export const SHAPES = {
   survey: { 実行の種類: ['md ありの実行', '土台の実行', UNDECIDED] },
   needs: { 所属なしの値: 'なし', 決めていない行の根拠の頭: 'テストケースが役割か所属を決めていない。' },
@@ -38,6 +38,12 @@ export const SHAPES = {
     種類: ['なし', '不一致', 'できない', UNDECIDED],
     直しの種類: ['環境の不足', '試しの直し', '準備のファイルの直し', '提案'],
     役割の提案の根拠の頭: 'テストケースが役割か所属を決めていない。',
+  },
+  matching: {
+    種類: ['一致', '値を決めていない', 'できない', '不一致'],
+    扱い: '期待結果のまま書く',
+    不具合の候補: ['はい', 'いいえ', UNDECIDED],
+    つながり: ['合う', '合わない', 'なし', UNDECIDED],
   },
 };
 // ログインの setup と準備の確かめの report.json の、e2e/ からのパス。status が、決めた合否をこの 2 つの report.json と比べる
@@ -178,7 +184,7 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
         idList(errors, where, x.ID, ids);
       }
     } else {
-      // 利用者の件の ID は、step 7-46 か 8-11 から戻ったときの環境の不足の行の ID か、空の配列
+      // 利用者の件の ID は、step 7-47 か 8-12 から戻ったときの環境の不足の行の ID か、空の配列
       if (!Array.isArray(x.ID) || (ids !== null && x.ID.some((v) => !ids.includes(v))) || (ids === null && x.ID.length > 0)) ng(errors, where, '欄「ID」が、元の md の ID の配列か空の配列でない', '欄「ID」を、その利用者を使う行の ID の配列か空の配列にする');
       if (x.種類 === '既にある利用者') {
         if (!found.users.includes(x.中身)) ng(errors, where, `既にある利用者 ${x.中身} が、secrets/users.env の利用者にない`, '中身を、secrets/users.env の利用者の <名前> にする');
@@ -364,6 +370,36 @@ function checkInspect(r, repo, ids, md, errors) {
   checkEvidence(isEvidence(r.根拠) ? r.根拠 : null, repo, '根拠', errors);
 }
 
+// 突き合わせの決定を、元の md の ID と字、列の閉じた選択肢、つながりが合わない行と値を決めていない行の提案で確かめる
+function checkMatching(r, ids, md, errors) {
+  const S = SHAPES.matching;
+  for (const k of ['行', '提案']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
+  if (errors.length > 0) return;
+  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の md の ID と、件数か並びで違う', `行を、元の md の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
+  const proposed = new Set(r.提案.map((x) => x.ID));
+  const pick = (list) => list.filter((k) => k !== UNDECIDED);
+  for (const x of r.行) {
+    const where = `行 ${x.ID}`;
+    const kinds = typeof x.種類 === 'string' ? x.種類.split('、') : [];
+    if (kinds.length === 0 || !kinds.every((k) => S.種類.includes(k)) || new Set(kinds).size !== kinds.length) ng(errors, where, `種類が、${S.種類.join('、')} を「、」で並べた値でない`, `種類を、${S.種類.join('、')} から選んで「、」で並べる`);
+    if (x.扱い !== S.扱い) ng(errors, where, `扱いが「${S.扱い}」でない`, `扱いを「${S.扱い}」にする`);
+    if (!S.不具合の候補.includes(x.不具合の候補)) ng(errors, where, `不具合の候補が ${pick(S.不具合の候補).join('か')} でない`, '不具合の候補を、判定の結果の多数か、判定していない行は「いいえ」にする');
+    if (!S.つながり.includes(x.つながり)) ng(errors, where, `つながりが ${pick(S.つながり).join('、')} のどれでもない`, 'つながりを、判定の結果の多数か、つながる前の行が「なし」の行は「なし」にする');
+    if (!text(x.根拠)) ng(errors, where, '根拠が空か「なし」', '根拠に、設計書のファイルと行か、判定者の根拠か、試しのテストの名前を書く');
+    if ((kinds.includes('不一致') || kinds.includes('できない')) && !text(x.アプリの実際)) ng(errors, where, '種類が不一致かできないなのに、アプリの実際が空か「なし」', 'アプリの実際に、アプリが実際にする振る舞いを書く');
+    if (x.つながり === '合わない' && !proposed.has(x.ID)) ng(errors, where, 'つながりが「合わない」なのに、同じ ID の提案がない', '提案に、前提条件の「データ:」の文を元の文にした同じ ID の行を足す');
+    if (kinds.includes('値を決めていない') && !proposed.has(x.ID)) ng(errors, where, '種類が「値を決めていない」なのに、同じ ID の提案がない', '提案に、値を決めていない文を元の文にした同じ ID の行を足す');
+  }
+  r.提案.forEach((x, i) => {
+    const where = `提案[${i}]`;
+    if (!ids.includes(x.ID)) ng(errors, where, `ID ${x.ID} が元の md の ID にない`, '元の md の行の ID にする');
+    if (!inMd(md, x.元の文)) ng(errors, where, '元の文が元の md にない', '元の文を、元の md のその行のセルの中の字のままにする(パスワードの字は <パスワードの字> に置き換える)');
+    if (!text(x.直す案)) ng(errors, where, '直す案が空', '直す案を書く');
+    if (!text(x.根拠)) ng(errors, where, '根拠が空', '根拠に、設計書のファイルと行か、判定者の根拠を書く');
+    if (x.承認 !== '') ng(errors, where, '承認が空の字でない', '承認を空の字にする(前の承認は、突き合わせの中身を書く前の step が前の写しから書き込む)');
+  });
+}
+
 // 結果の中で、値が「決まらない」の箇所を集める(欄の名前の道筋を where に持つ)
 function findUndecided(v, where, out) {
   if (v === UNDECIDED) out.push(where);
@@ -386,18 +422,19 @@ export function check(kind, repo, result, ids, md = '', mdPath = undefined) {
   else if (kind === 'prep') checkPrep(result, repo, errors);
   else if (kind === 'status') checkStatus(result, repo, ids, errors);
   else if (kind === 'inspect') checkInspect(result, repo, ids, md, errors);
+  else if (kind === 'matching') checkMatching(result, ids, md, errors);
   else checkDraft(result, repo, ids, errors);
   return errors;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [kind, repo, jsonPath, mdPath] = process.argv.slice(2);
-  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か add か plan か prep か status か draft か inspect> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"] の形で実行し直す');
+  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"] の形で実行し直す');
   let result;
   try { result = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { usage(`結果の JSON を読めない: ${jsonPath}(${e.message})`, '結果の JSON を、リファレンス「決めた結果の JSON の形」の形で書き直して、パスを渡し直す'); }
   let ids = null;
   let md = '';
-  if (kind === 'needs' || kind === 'plan' || kind === 'draft' || kind === 'inspect' || ((kind === 'status' || kind === 'add') && mdPath)) {
+  if (kind === 'needs' || kind === 'plan' || kind === 'draft' || kind === 'inspect' || kind === 'matching' || ((kind === 'status' || kind === 'add') && mdPath)) {
     if (!mdPath) usage(`${kind} は元のテストケースの md が要る`, '4 つ目の引数に元の md のパスを渡して実行し直す');
     try { md = fs.readFileSync(mdPath, 'utf8'); ids = mdIds(md); } catch { usage(`元の md を読めない: ${mdPath}`, '元の md のパスを直して実行し直す'); }
     if (!ids) usage(`元の md に列「ID」の表がない: ${mdPath}`, 'designing-black-box-test-cases で、列「ID」を持つテストケースの表を持つ md に作り直してから実行し直す');

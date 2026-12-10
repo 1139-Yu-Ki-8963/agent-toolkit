@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-results.mjs が、8 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
+// 目的: check-decision-results.mjs が、9 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-decision-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -86,6 +86,37 @@ test('draft: 不一致は根拠とアプリの実際が要り、値を決めて�
   assert.equal(run('draft', tried).status, 1);
 });
 
+const matchMd = w(path.join(tmp, 'match.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | 会員の名前: 仮-1 |\n| TC-002 | データ: 出荷前の注文が 1 件ある。 |\n');
+const runMatch = (obj) => spawnSync(process.execPath, [script, 'matching', repo, w(path.join(tmp, `m-${Math.random()}.json`), JSON.stringify(obj)), matchMd], { encoding: 'utf8' });
+const matchOk = () => ({
+  行: [
+    { ID: 'TC-001', 種類: '値を決めていない', 扱い: '期待結果のまま書く', アプリの実際: 'なし', 不具合の候補: 'いいえ', つながり: 'なし', 根拠: 'テストケースが値を決めていない(仮-1)。' },
+    { ID: 'TC-002', 種類: '一致、不一致', 扱い: '期待結果のまま書く', アプリの実際: '出荷済みと出る', 不具合の候補: 'いいえ', つながり: '合わない', 根拠: '試し-TC-002' },
+  ],
+  提案: [
+    { ID: 'TC-001', 元の文: '会員の名前: 仮-1', 直す案: '会員の名前: <決める値: 登録する会員の名前>', 根拠: 'テストケースが値を決めていない(仮-1)。決める値がない', 承認: '' },
+    { ID: 'TC-002', 元の文: 'データ: 出荷前の注文が 1 件ある。', 直す案: 'データ: 出荷済みの注文が 1 件ある。', 根拠: '判定者 1、2: docs/x.md:1', 承認: '' },
+  ],
+});
+
+test('matching: 行の ID と列の選択肢が合い、提案の元の文が元の md にあれば合格する', () => {
+  assert.equal(runMatch(matchOk()).status, 0);
+});
+
+test('matching: md にない元の文、空でない承認、提案のない合わない行と値を決めていない行、選択肢にない種類で外れる', () => {
+  const notInMd = matchOk(); notInMd.提案[1].元の文 = 'データ: ない文。';
+  const approved = matchOk(); approved.提案[0].承認 = 'する';
+  const noLinkProposal = matchOk(); noLinkProposal.提案 = [noLinkProposal.提案[0]];
+  const noValueProposal = matchOk(); noValueProposal.提案 = [noValueProposal.提案[1]];
+  const badKind = matchOk(); badKind.行[0].種類 = '似ている';
+  const badOrder = matchOk(); badOrder.行.reverse();
+  for (const [bad, re] of [[notInMd, /元の文が元の md にない/], [approved, /承認が空の字でない/], [noLinkProposal, /つながりが「合わない」なのに/], [noValueProposal, /種類が「値を決めていない」なのに/], [badKind, /種類が、/], [badOrder, /行の ID が/]]) {
+    const r = runMatch(bad);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, re);
+  }
+});
+
 const needsMd = w(path.join(tmp, 'needs.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
 const runNeeds = (obj) => spawnSync(process.execPath, [script, 'needs', repo, w(path.join(tmp, `n-${Math.random()}.json`), JSON.stringify(obj)), needsMd], { encoding: 'utf8' });
 const needsOk = {
@@ -132,7 +163,7 @@ test('add: 利用者のいない役割に secrets にない名前を足し、足
   // 土台の実行は、足す利用者も要るデータも持たずに合格する
   const base = runAdd({ 足す利用者: [], 足さない役割: [], 足すもの: [addOk().足すもの[1]] }, false);
   assert.equal(base.status, 0, base.stderr);
-  // step 7-46 か 8-11 から戻った土台の実行の、環境の不足の足した利用者の件は合格し、generated.env にない名前は外れる
+  // step 7-47 か 8-12 から戻った土台の実行の、環境の不足の足した利用者の件は合格し、generated.env にない名前は外れる
   const back = { 足す利用者: [], 足さない役割: [], 足すもの: [{ 種類: '足した利用者', 中身: 'E2E_OLD', ID: [], 手段: 'アプリの管理の画面', コマンド: 'node e2e/lib/users.mjs', 根拠: addEv }] };
   assert.equal(runAdd(back, false).status, 0, runAdd(back, false).stderr);
   back.足すもの[0].中身 = 'E2E_NONE';
@@ -189,9 +220,9 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
 test('SHAPES の閉じた選択肢は、リファレンスの章の形と同じ語を持つ', () => {
   const ref = fs.readFileSync(path.join(path.dirname(script), '..', 'references', '決めた結果の JSON の形.md'), 'utf8');
   const chapters = ref.split(/^## /m).slice(1);
-  assert.equal(chapters.length, 8);
+  assert.equal(chapters.length, 9);
   for (const c of chapters) assert.ok(c.includes(UNDECIDED), c.split('\n')[0]);
-  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, ...SHAPES.add.種類, ...SHAPES.add.手段, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭]) assert.ok(ref.includes(`「${v}」`), v);
+  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, ...SHAPES.add.種類, ...SHAPES.add.手段, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭, ...SHAPES.matching.種類, SHAPES.matching.扱い, ...SHAPES.matching.不具合の候補, ...SHAPES.matching.つながり]) assert.ok(ref.includes(`「${v}」`), v);
 });
 
 // status と inspect が読む report.json と trace.md と準備情報.json を、架空のアプリの e2e/ に置く
