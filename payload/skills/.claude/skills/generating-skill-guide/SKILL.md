@@ -177,7 +177,7 @@ skills/designing-black-box-test-cases/guide.html
 - phase の入力: 確定した依頼
 - phase の出力: スキルの案内、書き換えの有無
 - 合格の条件:
-  - `node <SKILL.md があるフォルダ>/scripts/generate-guide.mjs --check "<対象のスキルのフォルダ>"` の終了コードが、0 である。
+  - `node "<SKILL.md があるフォルダ>/scripts/generate-guide.mjs" --check "<対象のスキルのフォルダ>"` の終了コードが、0 である。
   - 中止で終わるときは、中止の表示の step の番号が、3-1 か 3-3 である。
 
 ### step 3-1 今の guide.html と作り直した中身を比べる
