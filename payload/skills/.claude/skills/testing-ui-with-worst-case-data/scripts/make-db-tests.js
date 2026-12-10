@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダ> --kit <準備の一式のフォルダ>(--verify、--plan-only、--clean を付けることがある)
 // 読むもの: <一時フォルダ> の kit.json、kit-db.json、items.json、values.json、adapter.ts、<準備の一式のフォルダ> の e2e.config.ts、info/準備情報.json、lib/、assets/ の雛形
 // 書くもの: <準備の一式のフォルダ>/work/worst-case/ の 8 ファイル、<一時フォルダ> の db-run.json、db-plan.json、kit-rows.json
-// 終了コード: 0 は正常、1 は記入の外れ、2 は中止か呼び出しの誤り、3 は止まる、4 は調べて合わせるに回す
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、目印の列も主キーの控えも使えないときの調べて合わせるへの回し(「回す: 調べて合わせる」の行)、1 は --verify の外れ、2 は中止か呼び出しの誤り、4 は記入の「決まらない」の欄を調べて合わせるに回す
 // 準備の一式の形は、info/準備情報.json があれば新しい形(lib/ の部品を使う)、なければ前の形(tests/、services/ を使う)とし、ディスクから見分ける。前の形の一式も止めずに扱う。
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
@@ -12,7 +12,7 @@
 // 入力: <一時フォルダ>/kit.json(形は assets/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は assets/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
 //       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
-//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 4 で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
+//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は assets/ の下のファイル(e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts)。
 // 出力: <準備の一式>/work/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
@@ -21,10 +21,9 @@
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので消さない。
 //       主キーの控え inserted-keys.json に主キーが残っているときは、控えのファイルだけを残し、標準出力に「残した:」の行を出す。
-//       終了コード 2、3、4 で止まるときは、<準備の一式>/work/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
-// 終了コード: 0 は正常、1 は記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ)、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
-//       3 は 2 回直しても外れた(止まる: kit を 2 回直しても外れた)、
-//       4 は調べて合わせるに回す(kit.json か kit-db.json の欄が「決まらない」だけのときと、目印の列も主キーの控えも使えないとき。「回す: 調べて合わせる」と「理由:」の行と、「決まらない: <場所>」の行を出す)。
+//       終了コード 2 と 4 で止まるときと、終了コード 0 で「進展なし:」か「回す: 調べて合わせる」の行を出すときは、<準備の一式>/work/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ。外れと「決まらない」が一緒にあるときは、外れの行だけ)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: <kit か kit-db> を 2 回直しても外れた」)か、目印の列も主キーの控えも使えない(「回す: 調べて合わせる」と「理由:」の行)、1 は --verify の外れ、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
+//       4 は調べて合わせるに回す(kit.json か kit-db.json の欄が「決まらない」だけのとき。「回す: 調べて合わせる」と「理由:」の行と、「決まらない: <場所>」の行を出す)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -320,10 +319,11 @@ function generate(tmp, kitDir, planOnly) {
   apply('kit', checkSafe('kit', kit, { baseDir: kitDir, extra: d => kitExtra(d, layoutOf(kitDir)) }));
   apply('kit-db', checkSafe('kit-db', db, { baseDir: kitDir, extra: d => dbExtra(d, kit, kitDir) }));
   // 外れがなく、「決まらない」の欄だけがあるときは、実行者が準備情報とコードから決められなかった事実なので、中止せずに、調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。
-  // 外れと「決まらない」が一緒にあるときは、外れを先に直させる(終了コード 1)。
-  if (result.code === 3 && result.lines.some(l => l.startsWith('外れ: ')) && !result.lines.some(l => l.startsWith('止まる: '))) result.code = 1;
+  // 外れと「決まらない」が一緒にあるときは、外れを先に直させる(「決まらない:」の行を出さずに、外れとして返す)。
+  if (result.lines.some(l => l.startsWith('外れ: '))) { result.lines = result.lines.filter(l => !l.startsWith('決まらない: ')); result.code = result.lines.some(l => l.startsWith('止まる: ')) ? 3 : 1; }
   if (result.code === 3 && result.lines.every(l => l.startsWith('決まらない: '))) return { code: 4, lines: [ROUTE_HEAD, '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(' + result.lines.map(l => l.slice('決まらない: '.length)).join('、') + ')', ...result.lines] };
-  if (result.code) return result;
+  // 直せる外れと進展がないときは、終了コード 0 と頭の語の行で返す(soften)。
+  if (result.code) return Object.assign(facts.soften(result), { stopped: result.code === 3 });
   sameColumnStop(db);
   preflight(kitDir, dbName);
   const layout = layoutOf(kitDir);
@@ -424,15 +424,15 @@ function main(argv) {
   try {
     const tmpDir = path.resolve(opt['--tmp']);
     const r = generate(tmpDir, kitDir, opt.planOnly);
-    if (r.code) { if (r.code === 3 || r.code === 4) clean(kitDir); process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
+    if (r.lines.length) { if (r.stopped || r.code === 4) clean(kitDir); process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
     if (r.planOnly) { process.stdout.write('書いた: ' + posix(path.join(tmpDir, 'db-plan.json')) + '\n'); return 0; }
     process.stdout.write('書いた: ' + posix(path.join(kitDir, WORST_DIR)) + '(' + r.files.map(f => path.basename(f)).join('、') + ')\n');
     return 0;
   } catch (e) {
     clean(kitDir);
     if (e instanceof Stop) { process.stdout.write(e.message + '\n'); return 2; }
-    // 調べて合わせるに回す止まり方を、頭の行の終了コード 4 で呼び出す側に伝えるため。
-    if (e instanceof Route) { process.stdout.write(e.message + '\n'); return 4; }
+    // 調べて合わせるに回す止まり方を、終了コード 0 と頭の行「回す: 調べて合わせる」で呼び出す側に伝えるため。
+    if (e instanceof Route) { process.stdout.write(e.message + '\n'); return 0; }
     process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n');
     return 2;
   }

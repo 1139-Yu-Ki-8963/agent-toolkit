@@ -6,7 +6,8 @@
 // 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤り
 // 使い方: node facts.js <記入の種類> <記入の JSON のパス> --tmp <一時フォルダ> [--base <根拠のファイルの相対パスの基準のフォルダ(既定は今のフォルダ)>]
 //   記入の種類: request、target-answers、items、switch、kit、kit-db、texts。
-//   ほかのスクリプトは、関数 checkFacts(kind, data, opts) と finish(kind, result, tmp) を require して使ってよい。
+//   ほかのスクリプトは、関数 checkFacts(kind, data, opts) と finish(kind, result, tmp) と soften(out) を require して使ってよい。
+//   soften は、finish の戻り値を、AI が決める手順の直後の確かめの step の形(直せる外れと進展がないときは終了コード 0 と頭の語の行、決まらないときだけ 0 でない終了コード)に直す。
 //   checkFacts の opts: { baseDir: 根拠の相対パスの基準, extra: (data) => [{ path, reason }](形が合ったあとに呼ぶ、その記入だけの確かめ), expectedIds: [答えが要る id](target-answers だけ) }。
 // 根拠の形: { "file", "line"(1 から), "quote"(その行の文字そのまま。4 文字以上) }。quote は、その行の部分一致で確かめる(前後の空白を無視しない)。file と line と text を持つ組(texts の where)は、ファイルとその行があるかだけを確かめ、file は作業フォルダからの相対パス(絶対パスと「..」は外れ)とする。
 // 答えの語: はい、いいえ、決まらない。「決まらない」が 1 つでもあれば、既定の値で埋めずに止まる。
@@ -179,6 +180,15 @@ function finish(kind, result, tmp) {
   return { code: 0, lines };
 }
 
+// finish の戻り値を、AI が決める手順の直後の確かめの step(規約集 skill-template-rule の規則「AI が決める手順に当たる step のあとに置く 2 つの step」)の形に直す。
+// 確かめの step は、終了コードが 0 でないときに中止し、終了コード 0 の頭の語の行で [やり直し] の戻り先へ戻るか、進展がないときの質問を出すため。
+// 外れ(終了コード 1)は、終了コード 0 と「外れ:」の行にする。2 回直しても外れた(終了コード 3 と「止まる:」の行)は、「止まる:」の行を「進展なし:」の行に替えて終了コード 0 にする。決まらない(終了コード 3 と「決まらない:」の行)は、そのまま返す。
+function soften(out) {
+  if (out.code === 1) return { code: 0, lines: out.lines };
+  if (out.code === 3 && out.lines.some(l => l.startsWith('止まる: '))) return { code: 0, lines: out.lines.map(l => (l.startsWith('止まる: ') ? '進展なし: ' + l.slice('止まる: '.length) : l)) };
+  return out;
+}
+
 // JSON を読む。読めないときは、記入の外れとして返す。
 function readJson(file) {
   try { return { data: JSON.parse(fs.readFileSync(file, 'utf8')) }; }
@@ -221,4 +231,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { KINDS, MAX_FAILS, checkFacts, finish, readJson, readAttempts, dotted };
+module.exports = { KINDS, MAX_FAILS, checkFacts, finish, soften, readJson, readAttempts, dotted };

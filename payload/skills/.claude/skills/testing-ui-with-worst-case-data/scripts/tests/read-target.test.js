@@ -6,7 +6,7 @@
 // 終了コード: 0 はすべて合格、1 は不合格あり
 // ファイルの集め方、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
 // パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、DB の道のサーバー側のスクリプトの探し方
-// (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、見つけられないときに終了コード 4 で調べて合わせるに回すことと、調べて合わせるサブエージェントの記入 target-fix.json の確かめ、ログインの状態のファイル、部品の名前、
+// (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、見つけられないときに終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回すことと、調べて合わせるサブエージェントの記入 target-fix.json の確かめ、ログインの状態のファイル、部品の名前、
 // 準備の一式の見分け方、わざと外した答え(形が違う、引用がその行にない、決まらない、選択肢の外)で止まること、同じ入力から同じ出力になることを確かめる。
 // 使い方: node read-target.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
@@ -625,13 +625,13 @@ t('tests が 1 つの文字のときも、探す先のフォルダを 1 つ読�
   collect(sb, { target: 'kit-app/public/members.html' });
   assert.deepStrictEqual(jr(sb, 'target-scan.json').kit.items.testsDirs, ['kit-app/e2e/cases']);
 });
-t('DB の道で、画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件のときは、中止せずに、終了コード 4 で調べて合わせるに回し、target.json を書かない', () => {
+t('DB の道で、画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件のときは、中止せずに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、target.json を書かない', () => {
   const sb = sandbox(['kit-app']);
   fs.rmSync(path.join(sb.root, 'kit-app/server/members.py'));
   collect(sb, { target: 'kit-app/public/members.html' });
   kitAnswers(sb);
   const r = decide(sb);
-  assert.strictEqual(r.code, 4, r.out + r.err);
+  assert.strictEqual(r.code, 0, r.out + r.err);
   assert.deepStrictEqual(r.out.trim().split('\n'), ['回す: 調べて合わせる', '理由: kit-app/public/members.html と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。']);
   assert.ok(!fs.existsSync(path.join(sb.tmp, 'target.json')), 'target.json を書かない');
 });
@@ -654,7 +654,7 @@ t('DB の道で、target-fix.json の serverScripts の根拠が確かめに合�
   assert.deepStrictEqual(o.serverScripts, ['kit-app/server/routes.py']);
   assert.deepStrictEqual(o.serverCode, ['kit-app/db/schema.sql', 'kit-app/server/routes.py']);
 });
-t('DB の道で、target-fix.json が確かめに外れる(引用がその行にない、サーバーの言語のファイルでない、画面のファイル、準備の一式の下、パスに auth を含む、形が違う)ときは、外れの行を持って終了コード 4 で調べて合わせるに回す', () => {
+t('DB の道で、target-fix.json が確かめに外れる(引用がその行にない、サーバーの言語のファイルでない、画面のファイル、準備の一式の下、パスに auth を含む、形が違う)ときは、外れの行を持って終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回す', () => {
   const cases = [
     [{ file: 'kit-app/server/routes.py', line: 1, quote: 'SELECT name' }, 'serverScripts[0].quote: kit-app/server/routes.py:1 の行にその文字がない'],
     [{ file: 'kit-app/db/schema.sql', line: 1, quote: 'CREATE TABLE' }, 'serverScripts[0].file: kit-app/db/schema.sql が、サーバーの言語のファイルでないか'],
@@ -668,7 +668,7 @@ t('DB の道で、target-fix.json が確かめに外れる(引用がその行に
     write(sb.root, 'kit-app/server/auth/list.py', "members = 1\n");
     write(sb.tmp, 'target-fix.json', JSON.stringify({ serverScripts: [ev] }));
     const r = decide(sb);
-    assert.strictEqual(r.code, 4, r.out + r.err);
+    assert.strictEqual(r.code, 0, r.out + r.err);
     const lines = r.out.trim().split('\n');
     assert.strictEqual(lines[0], '回す: 調べて合わせる');
     assert.strictEqual(lines[1], '理由: 調べて合わせるサブエージェントが書いた target-fix.json が、確かめに外れた。');
@@ -739,7 +739,8 @@ t('画面のファイルと、画面が読み込む API の呼び出しの部品
   assert.ok(jr(sb, 'target-scan.json').tracedFiles.includes('split-app/frontend/src/api/client.ts'));
   splitAnswers(sb);
   const r = decide(sb);
-  assert.strictEqual(r.code, 4, r.out + r.err);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.ok(r.out.startsWith('回す: 調べて合わせる\n'), r.out);
   assert.ok(r.out.includes(`理由: ${SPLIT_PAGE} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`), r.out);
 });
 t('API のパスの頭の区切りまでの形だけを持つファイル(APIRouter(prefix="/members") と @router.get("/active") の組み合わせ)も、サーバー側のスクリプトにする', () => {
@@ -926,13 +927,13 @@ function validAnswers(sb) {
   const qs = jr(sb, 'target-questions.json').questions;
   return qs.map((q) => ({ id: q.id, answer: q.name === 'MEMBER_ROWS' ? 'はい' : 'いいえ', ...(q.name === 'MEMBER_ROWS' ? { evidence: lineWith(sb, 'plain-html/public/members-data.js', 'window.MEMBER_ROWS') } : {}) }));
 }
-t('答えのファイルがないときは、外れとして終了コード 1 で止まる', () => {
+t('答えのファイルがないときは、外れとして終了コード 0 と「外れ:」の行を出す', () => {
   const sb = plainReady();
   const r = decide(sb);
-  assert.strictEqual(r.code, 1);
+  assert.strictEqual(r.code, 0);
   assert.ok(r.out.startsWith('外れ: target-answers.json'));
 });
-t('形が違う答え(選択肢の外の語、根拠のない「はい」)は、外れた所を 1 行ずつ出して終了コード 1 で止まり、target.json を書かない', () => {
+t('形が違う答え(選択肢の外の語、根拠のない「はい」)は、外れた所を 1 行ずつ出して終了コード 0 で終え、target.json を書かない', () => {
   const sb = plainReady();
   const a = validAnswers(sb);
   const i = a.findIndex((x) => x.answer === 'はい');
@@ -940,7 +941,7 @@ t('形が違う答え(選択肢の外の語、根拠のない「はい」)は、
   a[a.length - 1].answer = 'たぶんはい';
   writeAnswers(sb, a);
   const r = decide(sb);
-  assert.strictEqual(r.code, 1, r.out);
+  assert.strictEqual(r.code, 0, r.out);
   const lines = r.out.trim().split('\n');
   assert.ok(lines.every((l) => l.startsWith('外れ: ')), r.out);
   assert.ok(lines.length >= 2);
@@ -953,8 +954,8 @@ t('引用がその行にない答えは、外れとして止まる', () => {
   a[i].evidence.quote = 'この文字は行にない';
   writeAnswers(sb, a);
   const r = decide(sb);
-  assert.strictEqual(r.code, 1);
-  assert.ok(r.out.includes('に引用「この文字は行にない」がない'), r.out);
+  assert.strictEqual(r.code, 0);
+  assert.ok(r.out.includes('外れ: ') && r.out.includes('に引用「この文字は行にない」がない'), r.out);
 });
 t('引用が 4 文字未満の答えは、外れとして止まる', () => {
   const sb = plainReady();
@@ -962,7 +963,9 @@ t('引用が 4 文字未満の答えは、外れとして止まる', () => {
   const i = a.findIndex((x) => x.answer === 'はい');
   a[i].evidence.quote = 'win';
   writeAnswers(sb, a);
-  assert.strictEqual(decide(sb).code, 1);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0);
+  assert.ok(r.out.startsWith('外れ: '), r.out);
 });
 t('問いに答えがないときと、問いにない id の答えがあるときは、外れとして止まる', () => {
   const sb = plainReady();
@@ -973,8 +976,8 @@ t('問いに答えがないときと、問いにない id の答えがあると�
   b.push({ id: 'q1-99', answer: 'いいえ' });
   writeAnswers(sb, b);
   const r = decide(sb);
-  assert.strictEqual(r.code, 1);
-  assert.ok(r.out.includes('q1-99'));
+  assert.strictEqual(r.code, 0);
+  assert.ok(r.out.startsWith('外れ: ') && r.out.includes('q1-99'), r.out);
 });
 t('「決まらない」の答えがあるときは、既定の値で埋めずに「決まらない: <場所>」を出して終了コード 3 で止まる', () => {
   const sb = plainReady();
@@ -986,23 +989,24 @@ t('「決まらない」の答えがあるときは、既定の値で埋めず�
   assert.ok(r.out.startsWith('決まらない: '), r.out);
   assert.ok(!fs.existsSync(path.join(sb.tmp, 'target.json')));
 });
-t('2 回直しても外れたときは、「止まる:」を出して終了コード 3 になる', () => {
+t('2 回直しても外れたときは、「外れ:」の行のあとに「進展なし:」の行を出して終了コード 0 で終える', () => {
   const sb = plainReady();
   const a = validAnswers(sb);
   a[0].answer = 'たぶん';
   writeAnswers(sb, a);
-  assert.strictEqual(decide(sb).code, 1);
-  assert.strictEqual(decide(sb).code, 1);
+  for (const k of [1, 2]) { const x = decide(sb); assert.strictEqual(x.code, 0, String(k)); assert.ok(x.out.startsWith('外れ: ') && !x.out.includes('進展なし: '), x.out); }
   const r = decide(sb);
-  assert.strictEqual(r.code, 3);
-  assert.ok(r.out.includes('止まる: target-answers を 2 回直しても外れた'));
+  assert.strictEqual(r.code, 0);
+  assert.ok(r.out.startsWith('外れ: ') && r.out.endsWith('進展なし: target-answers を 2 回直しても外れた\n'), r.out);
 });
 t('外れた所だけを直して実行し直すと、通って target.json を書く', () => {
   const sb = plainReady();
   const a = validAnswers(sb);
   a[0].answer = 'たぶん';
   writeAnswers(sb, a);
-  assert.strictEqual(decide(sb).code, 1);
+  const r1 = decide(sb);
+  assert.strictEqual(r1.code, 0);
+  assert.ok(r1.out.startsWith('外れ: '), r1.out);
   writeAnswers(sb, validAnswers(sb));
   assert.strictEqual(decide(sb).code, 0);
   assert.ok(fs.existsSync(path.join(sb.tmp, 'target.json')));

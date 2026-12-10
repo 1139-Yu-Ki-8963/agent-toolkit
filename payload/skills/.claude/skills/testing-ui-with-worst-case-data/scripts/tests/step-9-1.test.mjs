@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の step 9-1 が雛形の 1 文だけを持ち、step 8-22 が実行する final-output-values.js の標準出力(道ごとの最終出力の見分け方の値)を、全スキル共通の決まりの「5. 最終出力の確認とユーザーへの完了の報告」の章のコマンドの形に入れた check-final-outputs.mjs が、DB、ブラウザ側、API の道と作る範囲が短いときの e2e/ で終了コード 0 になり、作らない最終出力の「なし」が確かめを空にしないことを確かめる。
+// 目的: SKILL.md の step 9-1 が雛形の 1 文だけを持ち、step 8-23 が実行する final-output-values.js の標準出力(道ごとの最終出力の見分け方の値)を、全スキル共通の決まりの「5. 最終出力の確認とユーザーへの完了の報告」の章のコマンドの形に入れた check-final-outputs.mjs が、DB、ブラウザ側、API の道と作る範囲が短いときの e2e/ で終了コード 0 になり、作らない最終出力の「なし」が確かめを空にしないことを確かめる。
 // 引数: なし
-// 読むもの: ../../SKILL.md の step 8-22 と step 9-1 と最終出力の表、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
+// 読むもの: ../../SKILL.md の step 8-23 と step 9-1 と最終出力の表、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const md = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
 const section = (from, to) => md.slice(md.indexOf(from), md.indexOf(to));
-const decide = section('### step 8-22 ', '### step 8-23 ');
+const decide = section('### step 8-23 ', '### step 8-24 ');
 const check = section('### step 9-1 ', '### step 9-2 ');
 const common = fs.readFileSync(path.join(skillDir, 'references', '全スキル共通の決まり.md'), 'utf8');
 
@@ -28,14 +28,14 @@ function commandHead() {
   return args.slice(0, -1);
 }
 
-// step 8-22 のコマンドから、final-output-values.js の引数の名前の並びを取り出す。
+// step 8-23 のコマンドから、final-output-values.js の引数の名前の並びを取り出す。
 function decideFlags() {
   const body = decide.match(/`(node "<SKILL\.md があるフォルダ>\/scripts\/final-output-values\.js"[^`]+)`/);
-  assert.ok(body, 'step 8-22 が final-output-values.js を実行する');
+  assert.ok(body, 'step 8-23 が final-output-values.js を実行する');
   return [...body[1].matchAll(/(--[a-z-]+) "/g)].map((m) => m[1]);
 }
 
-// 確定した入力の値を、step 8-22 のコマンドの引数で final-output-values.js に渡し、標準出力の「名前=値」の行を返す。
+// 確定した入力の値を、step 8-23 のコマンドの引数で final-output-values.js に渡し、標準出力の「名前=値」の行を返す。
 function valuesOf(input) {
   const args = decideFlags().flatMap((f) => {
     assert.ok(f in input, `引数 ${f} の値を、このテストが持つ`);
@@ -91,10 +91,10 @@ function makeWork(root, { toolDir, files }) {
 test('step 9-1 の手順は、雛形の 1 文だけを持つ', () => {
   const steps = check.slice(check.indexOf('#### 手順'), check.indexOf('#### ── step 9-1 の情報 ──')).split('\n').filter((l) => l.trim() && !l.startsWith('#'));
   assert.deepEqual(steps, ['リファレンス `references/全スキル共通の決まり.md` の「5. 最終出力の確認とユーザーへの完了の報告」の章を行う。']);
-  assert.ok(check.includes('最終出力の見分け方の値を step 8-22 から'), 'step 9-1 が最終出力の見分け方の値を step 8-22 から受け取る');
+  assert.ok(check.includes('最終出力の見分け方の値を step 8-23 から'), 'step 9-1 が最終出力の見分け方の値を step 8-23 から受け取る');
 });
 
-test('step 8-22 の値を入れたコマンドが、道ごとの e2e/ で終了コード 0 になる', () => {
+test('step 8-23 の値を入れたコマンドが、道ごとの e2e/ で終了コード 0 になる', () => {
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'step-9-1-'));
   try {
     const toolDir = path.join(root, 'skill');

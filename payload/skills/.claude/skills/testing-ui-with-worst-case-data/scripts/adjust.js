@@ -150,7 +150,7 @@ function runDecide(tmp) {
   if (d.tag === 'unknown-headings') {
     // 合わせ方がない見出しが残ったことを、終了コード 4 で呼び出す側に伝えるため。
     if (d.none.length) { for (const x of d.none) lines.push('合わせ方がない: ' + x); process.stdout.write(lines.join('\n') + '\n'); return 4; }
-    process.stdout.write('書く: 項目にしない見出し ' + d.headings.map(h => '「' + h + '」').join('、') + '(step 6-12)\n');
+    process.stdout.write('書く: 項目にしない見出し ' + d.headings.map(h => '「' + h + '」').join('、') + '(step 6-13)\n');
     return 0;
   }
   const names = Object.keys(d.set);

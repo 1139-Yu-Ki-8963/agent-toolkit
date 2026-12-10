@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]。--keys を足すと、ふだんの 1 行のキー(項目の候補)だけを出す
 // 読むもの: <一時フォルダ> の items-facts.json、target.json、kit-rows.json、api-sample.json、probe.json、failure.json と根拠のファイル
 // 書くもの: <一時フォルダ> の items.json と items-list.md(--keys のときは書かず、標準出力に「項目の候補: <キー>」を 1 行ずつ出す)
-// 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤りかふだんの 1 行を取れない
+// 終了コード: 0 は合格か、直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は呼び出しの誤りかふだんの 1 行を取れない
 // 使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
 // 入力:
 //   <一時フォルダ>/items-facts.json(形は assets/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
@@ -21,12 +21,12 @@
 //   text が、項目の画面に出す名前(heading の text。heading が "ない" の項目は name)と同じ。
 // 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal, others(otherHeadings を書いたときだけ [{ text, reason, source("<ファイル>:<行>") }]) }、<一時フォルダ>/items-list.md(表示する値の一覧と、others があるときは項目にしない見出しの一覧。チャットにそのまま出す)。
 // 入れ子の項目(items-facts.json の name に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)があるときは、中止(理由、ユーザーが次にすること、中止までの成果物の 3 行、終了コード 2)。
-// 終了コード: 0 は合格(標準出力に「書いた:」の行)、1 は外れあり(「外れ: <道>: <理由>」を 1 行ずつ)、3 は止まる(決まらないがある、2 回直しても外れた)、2 は呼び出しの誤りか、ふだんの 1 行を取れない(標準エラーか標準出力に「止まる:」か「失敗:」)。
+// 終了コード: 0 は合格(標準出力に「書いた:」の行)か、直せる外れ(「外れ: <道>: <理由>」を 1 行ずつ。items.json を書かない)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: items を 2 回直しても外れた」。items.json を書かない)、3 は決まらないがある(「決まらない: <道>」を 1 行ずつ)、2 は呼び出しの誤りか、ふだんの 1 行を取れない(標準エラーか標準出力に「止まる:」か「失敗:」)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { checkFacts, finish, readJson } = require('./facts.js');
+const { checkFacts, finish, soften, readJson } = require('./facts.js');
 const { ASCII_PAREN, COLUMN_NO } = require('./make-values.js');
 
 const USAGE = '使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json>] [--base <基準のフォルダ>]\n';
@@ -238,7 +238,7 @@ function main(argv) {
   const tj = readJson(opt('--target') || path.join(tmp, 'target.json'));
   if (tj.error || !ROUTES.includes(tj.data.route)) { process.stderr.write('失敗: target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない\n'); return 2; }
   const target = tj.data;
-  // step 4-13 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
+  // step 4-16 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
   if (argv.includes('--keys')) {
     let first;
     try { first = target.route === 'DB' ? readKitRows(tmp).row : readFirstRow(target, tmp); }
@@ -263,8 +263,10 @@ function main(argv) {
   }
   const result = fj.error ? { ok: false, violations: [fj.error], undecided: [] }
     : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb, base, tmp, built: !!(kit && kit.built), columns: kit ? kit.columns : null }) });
-  const out = finish('items', result, tmp);
-  if (out.code === 0) {
+  const raw = finish('items', result, tmp);
+  // 外れと進展がないときは、終了コード 0 と頭の語の行で返し、items.json を書かない。
+  const out = soften(raw);
+  if (raw.code === 0) {
     const built = build(fj.data, row, isDb, base, kit ? kit.columns : null);
     fs.writeFileSync(path.join(tmp, 'items.json'), JSON.stringify(built, null, 2) + '\n');
     fs.writeFileSync(path.join(tmp, 'items-list.md'), listText(built, fj.data, base));

@@ -3,19 +3,19 @@
 // 引数: --tmp <一時フォルダ> [--cwd <根拠の基準のフォルダ>]
 // 読むもの: <一時フォルダ> の target.json、switch.json、values.json、confirmed-input.json と、書き換える元のファイルと assets/worst-case-switch.js
 // 書くもの: <一時フォルダ> の write/ の書く中身、switch-plan.json、compare.json
-// 終了コード: 0 は正常、1 は記入の外れ、2 は中止か呼び出しの誤り、3 は止まる
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は中止か呼び出しの誤り
 // 使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <根拠のパスの基準のフォルダ(既定は今のフォルダ)>]
 // 入力(一時フォルダ): target.json(read-target.js が書く。route、dataFile、project(「プロジェクトがある」か「プロジェクトがない」)、projectDir、componentName、entryFiles(入口の HTML のパスの一覧)、dataVar(任意))、confirmed-input.json(書く先のパス、対象のパス)、values.json(make-values.js が書いた点検用の値)、switch.json({ "edits": [{ file, line, quote }] }。形は assets/switch.schema.json)。
 //   edits の 1 件は、ふだんのデータを読み込む箇所の根拠とする。--window は、ふだんのデータの <script src> の行(入口の HTML の中。プロジェクトがないときは、対象のファイルの中のふだんのデータを定義する行)。--module と --json は、import の文を持つ行か、fetch( を持つ行。
 // 出力(一時フォルダ): write/1-<点検用のデータのファイルの名前>、write/2- 以降の<書き換えたファイルの名前>(書き換えた全文)、switch-plan.json(書き方、変数の名前、enabled の式、ファイルごとのパスと変える箇所と書く中身のパスと比べた結果)、compare.json の「点検用のデータ」と「切り替えの組み込み」(texts-for-user.js が読む)、中止のときは stop.json。
 // 構文の読み: import と export は es-module-lexer、入口の HTML の <script> は parse5(tool.js)で読む。読めないときは外れか中止にする。fetch の式と右辺の式は、文字列とコメントを飛ばす括弧の走査で読む。
-// 標準出力: 書いた行。外れは `外れ: <JSON の道>: <理由>`、決まらないは `決まらない: <JSON の道>`(facts.js と同じ)。中止は「理由:」「ユーザーが次にすること:」「中止までの成果物:」の 3 行。
-// 終了コード: 0 は正常、1 は記入の外れ(外れた所だけ直して実行し直す)、2 は中止(切り替えを置く場所を決められない、点検用のデータを作れない、変わった行が決まった行だけでない)と呼び出しの誤り、3 は決まらないがあるか 2 回直しても外れた。
+// 標準出力: 書いた行。外れは `外れ: <JSON の道>: <理由>`、2 回直しても外れたときは、そのあとに `進展なし: switch を 2 回直しても外れた`、決まらないは `決まらない: <JSON の道>`(facts.js と同じ)。中止は「理由:」「ユーザーが次にすること:」「中止までの成果物:」の 3 行。
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行。外れた所だけ直して実行し直す。write/ と compare.json を書かない)か、2 回直しても外れた(「外れ:」の行と「進展なし:」の行)、2 は中止(切り替えを置く場所を決められない、点検用のデータを作れない、変わった行が決まった行だけでない)と呼び出しの誤り、3 は決まらないがある。
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { checkFacts, finish } = require('./facts.js');
+const { checkFacts, finish, soften } = require('./facts.js');
 const { lexer, parse5 } = require('./tool.js');
 
 const SKILL_SCRIPTS = __dirname;
@@ -454,7 +454,8 @@ async function run(opts) {
   const form = dataForm(hasProject, dataFileAbs || '', dataHasModule);
   const result = checkFacts('switch', sw, { baseDir: cwd });
   // 外れの回数を数える finish は、確かめがすべて終わってから 1 回だけ呼ぶ。記入が形か根拠で外れたときは、組み立てに進めないので、ここで 1 回呼んで返す。
-  if (!result.ok) { const early = finish('switch', result, tmp); return { code: early.code, out: early.lines }; }
+  // 外れと進展がないときは、終了コード 0 と頭の語の行で返す(soften)。
+  if (!result.ok) { const early = soften(finish('switch', result, tmp)); return { code: early.code, out: early.lines }; }
   if (form !== '--window' && sw.edits.length > 1) throw placeStop(targetPathDisp, 'ふだんのデータを読み込む文が ' + sw.edits.length + ' か所ある(' + [...new Set(sw.edits.map(e => e.file))].join('、') + ')');
 
   const component = target.componentName;
@@ -521,7 +522,7 @@ async function run(opts) {
   }
   // 組み立ての確かめ(引用の行が決まった形の行か)が終わった。外れがあればその外れで、なければ合格として、finish を 1 回だけ呼ぶ。
   const fin = finish('switch', mism.length ? { violations: mism, undecided: [] } : result, tmp);
-  if (fin.code !== 0) return { code: fin.code, out: fin.lines };
+  if (fin.code !== 0) { const soft = soften(fin); return { code: soft.code, out: soft.lines }; }
 
   // 点検用のデータのファイル(make-values.js --data)
   const writeDir = path.join(tmp, 'write');
@@ -572,7 +573,7 @@ async function main(argv) {
   } catch (e) {
     if (e instanceof Stop) {
       process.stdout.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n中止までの成果物: ' + e.artifacts + '\n');
-      try { fs.writeFileSync(path.join(tmp, 'stop.json'), JSON.stringify({ step: '5-4', reason: e.reason, next: e.next, artifacts: e.artifacts }, null, 2) + '\n'); } catch (e2) { /* 書けないだけ */ }
+      try { fs.writeFileSync(path.join(tmp, 'stop.json'), JSON.stringify({ step: '5-5', reason: e.reason, next: e.next, artifacts: e.artifacts }, null, 2) + '\n'); } catch (e2) { /* 書けないだけ */ }
       return 2;
     }
     process.stderr.write('失敗: ' + e.message + '\n');

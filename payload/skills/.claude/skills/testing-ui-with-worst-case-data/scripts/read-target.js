@@ -3,7 +3,7 @@
 // 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
 // 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json
-// 終了コード: 0 は正常、1 は外れ、2 は中止か呼び出しの誤り、3 は止まる、4 は調べて合わせるに回す
+// 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止か呼び出しの誤り、3 は決まらない
 // 使い方:
 //   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
@@ -19,8 +19,9 @@
 //     ブラウザ側で、プロジェクトがなく、開発サーバーの URL がないときは、page を書かず、worstCaseHtml(<部品の名前>.worst-case.html)と base(作業フォルダの絶対パス)と root(元のページを配るフォルダ)を書く。書く先のパスは confirmed-input.json に入るので、--config-from が page を決める })。
 //   DB の道で、画面に値を渡すサーバー側のスクリプトを自分で見つけられないときだけ、<一時フォルダ>/target-fix.json(調べて合わせるサブエージェントが書く記入。形: { "serverScripts": [ { "file", "line", "quote" } ] }。
 //   file は作業フォルダからの相対パスで、サーバーの言語のファイル。quote は、その行の文字そのまま 4 文字以上で、画面の行を返す経路か問い合わせの行)を確かめ、そのファイルをサーバー側のスクリプトにする。
-// 終了コード: 0 は正常、1 は答えが確かめに外れた、2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、3 は答えに「決まらない」がある(「決まらない: <場所>」を出す)か、2 回直しても外れた、
-//   4 は調べて合わせるに回す(アプリの作りの違いで、サーバー側のスクリプトを見つけられないときか、target-fix.json が確かめに外れたとき。「回す: 調べて合わせる」と「理由:」の行と、外れの行を出す)。
+// 終了コード: 0 は正常か、答えが確かめに外れた(「外れ:」の行。target.json を書かない)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし:」の行。target.json を書かない)か、
+//   調べて合わせるに回す(アプリの作りの違いで、サーバー側のスクリプトを見つけられないときか、target-fix.json が確かめに外れたとき。「回す: 調べて合わせる」と「理由:」の行と、外れの行を出す。target.json を書かない)、
+//   2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、3 は答えに「決まらない」がある(「決まらない: <場所>」を出す)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -1110,12 +1111,18 @@ function decide(args) {
   const scan = readJson(path.join(args.tmp, 'target-scan.json'), 'target-scan.json');
   const qdoc = readJson(path.join(args.tmp, 'target-questions.json'), 'target-questions.json');
   const answersPath = path.join(args.tmp, 'target-answers.json');
-  if (!isFile(answersPath)) { process.stdout.write('外れ: target-answers.json: ファイルがない\n'); process.exit(1); }
+  // 直せる外れは、終了コード 0 と「外れ:」の行で返す(確かめの step が、その行で答えを決める step へ戻るため)。
+  if (!isFile(answersPath)) { process.stdout.write('外れ: target-answers.json: ファイルがない\n'); process.exit(0); }
   const data = readJson(answersPath, 'target-answers.json');
   const f = verifyWithFacts(args, answersPath);
-  if (f.used && f.status !== 0) { process.stdout.write(f.stdout); process.stderr.write(f.stderr); process.exit(f.status === null ? 2 : f.status); }
+  // facts.js の直せる外れ(1)と、2 回直しても外れた(3 と「止まる:」の行)は、終了コード 0 と頭の語の行(「外れ:」、「進展なし:」)で返す。決まらない(3 と「決まらない:」の行)と呼び出しの誤りは、そのまま返す。
+  if (f.used && f.status !== 0) {
+    const soft = f.status === 1 || (f.status === 3 && /^止まる: /m.test(f.stdout));
+    process.stdout.write(soft ? f.stdout.replace(/^止まる: /mg, '進展なし: ') : f.stdout); process.stderr.write(f.stderr);
+    process.exit(soft ? 0 : f.status === null ? 2 : f.status);
+  }
   const { errs, undecided } = checkAnswers(args, qdoc.questions, data);
-  if (errs.length > 0) { process.stdout.write(errs.join('\n') + '\n'); process.exit(1); }
+  if (errs.length > 0) { process.stdout.write(errs.join('\n') + '\n'); process.exit(0); }
   if (undecided.length > 0) { process.stdout.write(`決まらない: ${undecided.join('、')}\n`); process.exit(3); }
   const ans = new Map(data.answers.map((a) => [a.id, a.answer]));
   const yes = (id) => ans.get(id) === 'はい';
@@ -1304,8 +1311,9 @@ async function main() {
       process.exit(2);
     }
     if (e instanceof Route) {
+      // 調べて合わせるに回す止まり方を、終了コード 0 と頭の行「回す: 調べて合わせる」で呼び出す側に伝えるため。
       process.stdout.write(['回す: 調べて合わせる', `理由: ${e.reason}`, ...e.lines].join('\n') + '\n');
-      process.exit(4);
+      process.exit(0);
     }
     throw e;
   }

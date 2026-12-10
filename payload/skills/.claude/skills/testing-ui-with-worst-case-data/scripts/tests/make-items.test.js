@@ -86,7 +86,7 @@ const KIND_LINE = "export const KINDS = { normal: '通常', rush: '至急' };";
 const setupDb = (row, built) => { const dir = setup('DB'); put(dir, 'kit-rows.json', kitRows(row, built)); return dir; };
 
 t('DB: kit-rows.json の row から取り、問い 0 に はい なら型は そのほか(q0 がない記入は外れ)', () => {
-  const miss = run(setupDb(), facts()); assert.strictEqual(miss.code, 1); assert.match(miss.out, /items\[0\]\.type\.q0: 欄「q0」がない/);
+  const miss = run(setupDb(), facts()); assert.strictEqual(miss.code, 0); assert.match(miss.out, /items\[0\]\.type\.q0: 欄「q0」がない/);
   // items[4] は point の項目で、問い 0 に はい と答えて型を そのほか にする項目として選ぶため。
   const d = dbFacts(); d.items[4].type.q0 = yes(ev('schema.sql', 2, 'id INTEGER PRIMARY KEY'));
   const r = run(setupDb(), d); assert.strictEqual(r.code, 0, r.out);
@@ -112,7 +112,7 @@ t('DB の必須か: AI の記入の required を使わず、列の定義(主キ�
   const r1 = run(setupDb(), e); assert.strictEqual(r1.code, 0, r1.out);
   assert.deepStrictEqual(r1.items.items.map(i => i.required), [true, true, false, false, false]);
   const dir = setup('DB'); const kr = kitRows(); delete kr.columns.point; put(dir, 'kit-rows.json', kr);
-  const r2 = run(dir, dbFacts()); assert.strictEqual(r2.code, 1); assert.match(r2.out, /items\[4\]\.name: 「point」が、kit-rows\.json の columns/);
+  const r2 = run(dir, dbFacts()); assert.strictEqual(r2.code, 0); assert.match(r2.out, /items\[4\]\.name: 「point」が、kit-rows\.json の columns/);
 });
 t('normalValue: テストが作った行で値が null、問い 2 が はい の項目に要り、その値を items.json の normal に入れ、make-values.js も使う', () => {
   // items[3] は、テストが作った行で値が null になる role の項目のため。
@@ -126,22 +126,22 @@ t('normalValue: テストが作った行で値が null、問い 2 が はい の
 t('normalValue: 要る項目にない、要らない項目に書いた、根拠が問い 2 と別の行、値が引用にない、は外れ', () => {
   // items[3] は、テストが作った行で値が null になる role の項目のため。
   const need = dbFacts(); need.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE));
-  const r1 = run(setupDb({ role: null }, true), need); assert.strictEqual(r1.code, 1); assert.match(r1.out, /items\[3\]\.normalValue: 欄「normalValue」がない/);
+  const r1 = run(setupDb({ role: null }, true), need); assert.strictEqual(r1.code, 0); assert.match(r1.out, /items\[3\]\.normalValue: 欄「normalValue」がない/);
   for (const [row, built, q2] of [[{ role: null }, false, true], [{}, true, true], [{ role: null }, true, false]]) {
     // items[3] は、テストが作った行で値が null になる role の項目のため。
     const d = dbFacts(); if (q2) d.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE));
     d.items[3].normalValue = { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") };
-    const r = run(setupDb(row, built), d); assert.strictEqual(r.code, 1, JSON.stringify([row, built, q2])); assert.match(r.out, /items\[3\]\.normalValue: 欄「normalValue」は、kit-rows\.json の built が true/);
+    const r = run(setupDb(row, built), d); assert.strictEqual(r.code, 0, JSON.stringify([row, built, q2])); assert.match(r.out, /items\[3\]\.normalValue: 欄「normalValue」は、kit-rows\.json の built が true/);
   }
   // items[3] は、テストが作った行で値が null になる role の項目のため。
   const b = setFacts => { const d = dbFacts(); d.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE)); setFacts(d.items[3]); return run(setupDb({ role: null }, true), d); };
   const r3 = b(it => { it.normalValue = { value: 'normal', evidence: ev('kinds.js', 1, '架空の種別の一覧') }; });
-  assert.strictEqual(r3.code, 1); assert.match(r3.out, /items\[3\]\.normalValue\.evidence: 根拠が、問い 2 の根拠と同じファイルの同じ行でない/);
+  assert.strictEqual(r3.code, 0); assert.match(r3.out, /items\[3\]\.normalValue\.evidence: 根拠が、問い 2 の根拠と同じファイルの同じ行でない/);
   const r4 = b(it => { it.normalValue = { value: 'express', evidence: ev('kinds.js', 2, "normal: '通常'") }; });
-  assert.strictEqual(r4.code, 1); assert.match(r4.out, /items\[3\]\.normalValue\.value: 値「express」が、根拠の引用にない/);
+  assert.strictEqual(r4.code, 0); assert.match(r4.out, /items\[3\]\.normalValue\.value: 値「express」が、根拠の引用にない/);
   // ブラウザ側の道でも、items[3] の role に normalValue を書いた外れを作るため。
   const br = run(setup('ブラウザ側'), set(facts(), 3, { normalValue: { value: 'normal', evidence: ev('kinds.js', 2, "normal: '通常'") } }));
-  assert.strictEqual(br.code, 1); assert.match(br.out, /items\[3\]\.normalValue: 欄「normalValue」は/);
+  assert.strictEqual(br.code, 0); assert.match(br.out, /items\[3\]\.normalValue: 欄「normalValue」は/);
 });
 t('--base を渡さないときは、作業フォルダを基準にし、出どころと表示する値の一覧の出どころを、作業フォルダからの相対にそろえる', () => {
   const dir = setup('ブラウザ側'); put(dir, 'items-facts.json', facts());
@@ -151,7 +151,7 @@ t('--base を渡さないときは、作業フォルダを基準にし、出ど�
   assert.strictEqual(it.items[0].source.split(':')[0], 'members.js');
   assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js:3 の id'));
   const r2 = spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8', cwd: path.dirname(SAMPLE) });
-  assert.strictEqual(r2.status, 1, r2.stdout);
+  assert.strictEqual(r2.status, 0, r2.stdout); assert.match(r2.stdout, /^外れ: /);
 });
 t('根拠のファイルのパス: 絶対パスで書いた出どころと上限も、--base からの相対にそろえ、--base の外は絶対パスで書く', () => {
   const d = facts(); d.items[1].source = ev(path.join(SAMPLE, 'members.js'), 3, "name: '架空 太郎'"); d.items[1].limit.evidence = ev(path.join(SAMPLE, 'schema.sql'), 3, 'VARCHAR(40)');
@@ -180,14 +180,14 @@ t('ふだんのデータの読み方: export const、export default、型つき�
 t('わざと外した記入: 形が違う(欄がない、選択肢の外)', () => {
   const d = facts(); delete d.items[0].draw; d.items[1].required.answer = 'たぶん'; d.items[2].heading.kind = '題';
   const r = run(setup('ブラウザ側'), d);
-  assert.strictEqual(r.code, 1);
+  assert.strictEqual(r.code, 0);
   assert.match(r.out, /外れ: items\[0\]\.draw: 欄「draw」がない/);
   assert.match(r.out, /items\[1\]\.required\.answer: 選択肢/);
   assert.match(r.out, /items\[2\]\.heading\.kind: 選択肢/);
 });
 t('わざと外した記入: 引用がその行にない', () => {
   const d = set(facts(), 1, { source: ev('members.js', 4, "name: '架空 太郎'") });
-  const r = run(setup('ブラウザ側'), d); assert.strictEqual(r.code, 1); assert.match(r.out, /items\[1\]\.source: members\.js の 4 行目に引用/);
+  const r = run(setup('ブラウザ側'), d); assert.strictEqual(r.code, 0); assert.match(r.out, /items\[1\]\.source: members\.js の 4 行目に引用/);
 });
 t('わざと外した記入: 決まらない が 1 つでもあれば、場所を挙げて終了コード 3', () => {
   const d = facts(); d.items[3].type.q5 = { answer: '決まらない' };
@@ -201,7 +201,7 @@ t('わざと外した記入: ふだんの 1 行にない項目の名前、headin
   d.items[4].heading.text = '第 3 列'; d.items[4].heading.evidence.quote = '<th>ポイント</th>';
   d.items[1].limit.value = 50;
   const r = run(setup('ブラウザ側'), d); const o = r.out;
-  assert.strictEqual(r.code, 1);
+  assert.strictEqual(r.code, 0);
   assert.match(o, /items\[0\]\.name: ふだんの 1 行にない項目の名前「ありません」/);
   assert.match(o, /items\[1\]\.heading\.text: 文字「氏名」が、根拠の引用にない/);
   // 理由の文の途中の語だけを合わせ、前の部分の言い回しによらずに確かめるため。
@@ -230,12 +230,12 @@ t('入れ子の項目: name に . がある記入と、最上位の項目の値�
 });
 t('ブラウザ側の道では、required がない記入は外れ', () => {
   const d = facts(); delete d.items[1].required;
-  const r = run(setup('ブラウザ側'), d); assert.strictEqual(r.code, 1); assert.match(r.out, /items\[1\]\.required: 欄「required」がない/);
+  const r = run(setup('ブラウザ側'), d); assert.strictEqual(r.code, 0); assert.match(r.out, /items\[1\]\.required: 欄「required」がない/);
 });
-t('わざと外した記入: 2 回直しても外れたら、3 回目で止まる', () => {
+t('わざと外した記入: 2 回直しても外れたら、3 回目は「外れ:」の行のあとに「進展なし:」の行を出し、終了コード 0 で終える', () => {
   const dir = setup('ブラウザ側'); const d = set(facts(), 1, { source: ev('members.js', 4, "name: '架空 太郎'") });
-  // 同じ外れを 3 回続けて、3 回目で止まることを見るため。
-  assert.deepStrictEqual([1, 2, 3].map((x, i) => { const r = run(dir, d); return r.code; }), [1, 1, 3]);
+  // 同じ外れを 3 回続けて、3 回目だけが「進展なし:」の行を出すことを見るため。
+  assert.deepStrictEqual([1, 2, 3].map(() => { const r = run(dir, d); return [r.code, /^外れ: /.test(r.out), /\n進展なし: items を 2 回直しても外れた\n$/.test(r.out), r.items]; }), [[0, true, false, undefined], [0, true, false, undefined], [0, true, true, undefined]]);
 });
 // 項目にしない見出し otherHeadings。根拠のファイルは --base の外に置く(出どころは絶対パスになる)。
 const OTHER = path.join(root, 'other.html');
@@ -265,7 +265,7 @@ t('otherHeadings を書かないときは、items.json に others を書かな�
 });
 t('otherHeadings の外れ: failure.json の tag が unknown-headings でないか、failure.json がない', () => {
   for (const tag of ['not-shown', null]) {
-    const r = run(setupOther(tag, PROBE_COLS), otherFacts()); assert.strictEqual(r.code, 1, String(tag));
+    const r = run(setupOther(tag, PROBE_COLS), otherFacts()); assert.strictEqual(r.code, 0, String(tag));
     // 失敗の種類ごとに期待の文を作り、括弧と点を文字として合わせるため。
     assert.match(r.out, new RegExp('外れ: otherHeadings: 項目にしない見出しは、測るテストの失敗の種類が unknown-headings のときだけ書ける\\(failure\\.json の tag: ' + (tag || 'なし') + '\\)'));
   }
@@ -273,31 +273,31 @@ t('otherHeadings の外れ: failure.json の tag が unknown-headings でない�
 t('otherHeadings の外れ: 引用が、ふだんの 1 行の列の名前を語として含む(rename_btn の name は語でない)', () => {
   // other.html の 3 行目の、列 name を描く td を引用にした場合を作るため。
   const r = run(setupOther('unknown-headings', PROBE_COLS), otherFacts('操作', 3, '<td><button>編集</button>{r.name}</td>'));
-  assert.strictEqual(r.code, 1); assert.match(r.out, /外れ: otherHeadings\[0\]\.evidence\.quote: 引用が、ふだんの 1 行の列の名前\(name\)を含む/);
+  assert.strictEqual(r.code, 0); assert.match(r.out, /外れ: otherHeadings\[0\]\.evidence\.quote: 引用が、ふだんの 1 行の列の名前\(name\)を含む/);
 });
 t('otherHeadings の外れ: probe.json の組の holdsRowValue が false でないか、組がないか、probe.json がない', () => {
   // other.html の 4 行目の、probe.json の組で holdsRowValue が false でない見出しを引用にした場合を作るため。
   const r1 = run(setupOther('unknown-headings', PROBE_COLS), otherFacts('状態', 4, '<th>状態</th>'));
-  assert.strictEqual(r1.code, 1); assert.match(r1.out, /外れ: otherHeadings\[0\]\.text: 見出し「状態」は、probe\.json の columns で holdsRowValue が false でない/);
+  assert.strictEqual(r1.code, 0); assert.match(r1.out, /外れ: otherHeadings\[0\]\.text: 見出し「状態」は、probe\.json の columns で holdsRowValue が false でない/);
   for (const cols of [[{ heading: '状態', holdsRowValue: false }], undefined]) {
     const r = run(setupOther('unknown-headings', cols), otherFacts());
-    assert.strictEqual(r.code, 1); assert.match(r.out, /外れ: otherHeadings\[0\]\.text: 見出し「操作」の組が、probe\.json の columns にない/);
+    assert.strictEqual(r.code, 0); assert.match(r.out, /外れ: otherHeadings\[0\]\.text: 見出し「操作」の組が、probe\.json の columns にない/);
   }
 });
 t('otherHeadings の外れ: text が、項目の画面に出す名前(heading の text か、heading が ない の項目の name)と同じ', () => {
   // 見出しの文字を、項目の画面に出す名前「名前」と同じにした場合を作るため。
   const r = run(setupOther('unknown-headings', PROBE_COLS.concat([{ heading: 'role', holdsRowValue: false }])), otherFacts('名前', 2, '<th>操作</th>'));
-  assert.strictEqual(r.code, 1); assert.match(r.out, /外れ: otherHeadings\[0\]\.text: 見出し「名前」が、項目の画面に出す名前と同じ/);
+  assert.strictEqual(r.code, 0); assert.match(r.out, /外れ: otherHeadings\[0\]\.text: 見出し「名前」が、項目の画面に出す名前と同じ/);
   const d = otherFacts(); d.otherHeadings[0].text = 'role';
   const r2 = run(setupOther('unknown-headings', PROBE_COLS.concat([{ heading: 'role', holdsRowValue: false }])), d);
-  assert.strictEqual(r2.code, 1); assert.match(r2.out, /外れ: otherHeadings\[0\]\.text: 見出し「role」が、項目の画面に出す名前と同じ/);
+  assert.strictEqual(r2.code, 0); assert.match(r2.out, /外れ: otherHeadings\[0\]\.text: 見出し「role」が、項目の画面に出す名前と同じ/);
 });
 t('otherHeadings の外れ: 形(reason が選択肢の外)と、引用がその行にない', () => {
   const d = otherFacts(); d.otherHeadings[0].reason = '飾り';
-  const r = run(setupOther('unknown-headings', PROBE_COLS), d); assert.strictEqual(r.code, 1); assert.match(r.out, /外れ: otherHeadings\[0\]\.reason: 選択肢/);
+  const r = run(setupOther('unknown-headings', PROBE_COLS), d); assert.strictEqual(r.code, 0); assert.match(r.out, /外れ: otherHeadings\[0\]\.reason: 選択肢/);
   const r2 = run(setupOther('unknown-headings', PROBE_COLS), otherFacts('操作', 1, '<th>操作</th>'));
   // 根拠のファイルのパスによらずに、1 行目に引用がない外れの行を確かめるため。
-  assert.strictEqual(r2.code, 1); assert.match(r2.out, /外れ: otherHeadings\[0\]\.evidence: .* の 1 行目に引用/);
+  assert.strictEqual(r2.code, 0); assert.match(r2.out, /外れ: otherHeadings\[0\]\.evidence: .* の 1 行目に引用/);
 });
 
 t('ふだんの 1 行を取れないときは終了コード 2 で「止まる:」、引数の誤りも 2', () => {

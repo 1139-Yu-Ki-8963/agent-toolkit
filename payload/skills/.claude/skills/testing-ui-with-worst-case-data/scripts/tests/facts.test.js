@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: facts.js のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
+// 目的: facts.js のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、確かめの step の形への直し(soften)、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { checkFacts, finish, KINDS } = require('../facts.js');
+const { checkFacts, finish, soften, KINDS } = require('../facts.js');
 
 const SCRIPT = path.join(__dirname, '..', 'facts.js');
 const BASE = path.join(__dirname, '.fixtures', 'facts-sample');
@@ -146,6 +146,12 @@ t('finish: 外れの回数は種類ごとに数える', () => {
   const v = { ok: false, violations: [{ path: 'a', reason: 'b' }], undecided: [] };
   const w = path.join(tmp, 'work-fin');
   assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 3]);
+});
+t('soften: 外れは終了コード 0 と「外れ:」の行、2 回直しても外れたときは「止まる:」の行を「進展なし:」の行に替えて 0、決まらないは 3 のまま', () => {
+  assert.deepStrictEqual(soften({ code: 1, lines: ['外れ: a: b'] }), { code: 0, lines: ['外れ: a: b'] });
+  assert.deepStrictEqual(soften({ code: 3, lines: ['外れ: a: b', '止まる: items を 2 回直しても外れた'] }), { code: 0, lines: ['外れ: a: b', '進展なし: items を 2 回直しても外れた'] });
+  assert.deepStrictEqual(soften({ code: 3, lines: ['決まらない: a'] }), { code: 3, lines: ['決まらない: a'] });
+  assert.deepStrictEqual(soften({ code: 0, lines: [] }), { code: 0, lines: [] });
 });
 t('CLI: --form は、記入の種類ごとの形(assets/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--form', 'texts'], { encoding: 'utf8' });

@@ -98,8 +98,8 @@ try {
   const run = a => spawnSync(process.execPath, [SCRIPT, ...a], { cwd: tmp, encoding: 'utf8' });
   let seq = 0;
   const fresh = a => run([...a, '--tmp', path.join(tmp, 'fresh-' + (++seq))]);
-  t('合うときは終了コード 0 と「合っている:」で report.json を書き、外れがあるときは終了コード 1 と「外れ:」の行で report.json を書かない', () => {
-    const ng = run(['d.json', 'ng.json']); assert.strictEqual(ng.status, 1); assert.strictEqual(ng.stdout, '外れ: fixes[0].title: 1 文字以上でない\n');
+  t('合うときは終了コード 0 と「合っている:」で report.json を書き、外れがあるときは終了コード 0 と「外れ:」の行で report.json を書かない', () => {
+    const ng = run(['d.json', 'ng.json']); assert.strictEqual(ng.status, 0); assert.strictEqual(ng.stdout, '外れ: fixes[0].title: 1 文字以上でない\n');
     assert.ok(!fs.existsSync(path.join(tmp, 'report.json')));
     // 出力の 1 行が、件数と書いた先のパスを持つ形かを、パスの前の部分によらずに確かめるため。
     const ok = run(['d.json', 'ok.json']); assert.strictEqual(ok.status, 0); assert.match(ok.stdout, /^合っている: 直すところ 2 件、決めてほしいこと 1 件\(書いた: .*report\.json\)\n$/);
@@ -108,24 +108,24 @@ try {
   });
   t('直す場所は、ファイルがあり、その行があるかを facts.js が確かめ、形の違い(文字列、空の配列、相対パスでない、キーの違い、空の text)を外れとして挙げる', () => {
     const w = v => { const a = textsOf(filled()); a.fixes[0].where = v; write('w.json', a); const r = fresh(['d.json', 'w.json']); return { code: r.status, lines: r.stdout.split('\n').filter(Boolean) }; };
-    assert.deepStrictEqual(w([{ file: 'ない.html', line: 1, text: 'a' }]), { code: 1, lines: ['外れ: fixes[0].where[0]: ファイル ない.html を読めない'] });
-    assert.deepStrictEqual(w([{ file: '一覧.html', line: 99, text: 'a' }]), { code: 1, lines: ['外れ: fixes[0].where[0]: 一覧.html は 21 行までで、99 行目がない'] });
-    assert.deepStrictEqual(w([{ file: '一覧.html', line: 0, text: 'a' }]), { code: 1, lines: ['外れ: fixes[0].where[0].line: 1 以上でない'] });
+    assert.deepStrictEqual(w([{ file: 'ない.html', line: 1, text: 'a' }]), { code: 0, lines: ['外れ: fixes[0].where[0]: ファイル ない.html を読めない'] });
+    assert.deepStrictEqual(w([{ file: '一覧.html', line: 99, text: 'a' }]), { code: 0, lines: ['外れ: fixes[0].where[0]: 一覧.html は 21 行までで、99 行目がない'] });
+    assert.deepStrictEqual(w([{ file: '一覧.html', line: 0, text: 'a' }]), { code: 0, lines: ['外れ: fixes[0].where[0].line: 1 以上でない'] });
     // 出力の 1 行目の頭の語で、合っているか外れかを見分けるため。
     const abs = w([{ file: path.join(tmp, '一覧.html'), line: 1, text: 'a' }]); assert.strictEqual(abs.lines.length, 1); assert.match(abs.lines[0], /^外れ: fixes\[0\]\.where\[0\]: file「.*」が、作業フォルダからの相対パスでない/);
     const up = w([{ file: '../x.html', line: 1, text: 'a' }]); assert.strictEqual(up.lines.length, 1); assert.match(up.lines[0], /相対パスでない/);
-    assert.deepStrictEqual(w('一覧.html:12'), { code: 1, lines: ['外れ: fixes[0].where: 型が違う(期待: array)'] });
-    assert.deepStrictEqual(w([]), { code: 1, lines: ['外れ: fixes[0].where: 1 件以上でない'] });
-    assert.deepStrictEqual(w([{ file: '一覧.html', line: 1, text: '' }]), { code: 1, lines: ['外れ: fixes[0].where[0].text: 1 文字以上でない'] });
-    assert.deepStrictEqual(w([{ file: '一覧.html', line: 1, text: '  ' }]), { code: 1, lines: ['外れ: fixes[0].where[0].text: text が空'] });
-    assert.deepStrictEqual(w([{ file: '一覧.html', line: 1, text: 'a', note: 'b' }]), { code: 1, lines: ['外れ: fixes[0].where[0].note: 決まっていない欄「note」がある'] });
+    assert.deepStrictEqual(w('一覧.html:12'), { code: 0, lines: ['外れ: fixes[0].where: 型が違う(期待: array)'] });
+    assert.deepStrictEqual(w([]), { code: 0, lines: ['外れ: fixes[0].where: 1 件以上でない'] });
+    assert.deepStrictEqual(w([{ file: '一覧.html', line: 1, text: '' }]), { code: 0, lines: ['外れ: fixes[0].where[0].text: 1 文字以上でない'] });
+    assert.deepStrictEqual(w([{ file: '一覧.html', line: 1, text: '  ' }]), { code: 0, lines: ['外れ: fixes[0].where[0].text: text が空'] });
+    assert.deepStrictEqual(w([{ file: '一覧.html', line: 1, text: 'a', note: 'b' }]), { code: 0, lines: ['外れ: fixes[0].where[0].note: 決まっていない欄「note」がある'] });
     // 20 行のファイルの 12 行目と最後の 20 行目を指しても合っていることを見るため。
     const okw = w([{ file: '一覧.html', line: 12, text: 'a' }, { file: '一覧.html', line: 20, text: 'b' }]); assert.strictEqual(okw.code, 0); assert.match(okw.lines[0], /^合っている: 直すところ 2 件、決めてほしいこと 1 件/);
     fs.rmSync(path.join(tmp, 'report.json'), { force: true });
   });
   t('形の違い(決まっていない欄、型、欄がない)は、texts.json の道で外れとして挙げ、report.json を書かない', () => {
     const a = textsOf(filled()); a.fixes[0].weight = '気になる'; a.fixes[1].no = '2'; delete a.decisions[0].recommend; write('f.json', a);
-    const r = fresh(['d.json', 'f.json']); assert.strictEqual(r.status, 1);
+    const r = fresh(['d.json', 'f.json']); assert.strictEqual(r.status, 0);
     // 外れの行の出る順によらずに、行の集まりを比べるため。
     assert.deepStrictEqual(r.stdout.split('\n').filter(Boolean).sort(), ['外れ: decisions[0].recommend: 欄「recommend」がない', '外れ: fixes[0].weight: 決まっていない欄「weight」がある', '外れ: fixes[1].no: 型が違う(期待: integer)'].sort());
     assert.ok(!fs.existsSync(path.join(tmp, 'report.json')));
@@ -134,13 +134,13 @@ try {
     const a = textsOf(filled()); const f = o => Object.assign({ title: 'あ', expected: 'い', actual: 'う', frameLabel: '会社名', fix: 'え', where: [{ file: '一覧.html', line: 1, text: 'x' }] }, o);
     // 3 種類の番号の問題を作るため。
     a.fixes.push(f({ no: 1 }), f({ no: 9 })); a.decisions.pop(); write('x.json', a);
-    const r = fresh(['d.json', 'x.json']); assert.strictEqual(r.status, 1);
+    const r = fresh(['d.json', 'x.json']); assert.strictEqual(r.status, 0);
     assert.deepStrictEqual(r.stdout.trim().split('\n'), ['外れ: fixes[2].no: 直すところ 1 が 2 回ある', '外れ: fixes[3].no: 直すところ 9 は、下書きにない番号', '外れ: decisions: 決めてほしいこと 1 の文の欄が、texts.json にない', '外れ: decisions[0].title: 題が空', '外れ: decisions[0].expected: 本来の表示が空', '外れ: decisions[0].actual: 実際の表示が空', '外れ: decisions[0].candidates: 候補が空', '外れ: decisions[0].recommend: 勧めと理由が空']);
     assert.ok(!fs.existsSync(path.join(tmp, 'report.json')));
   });
   t('空白だけの文の欄は、facts.js の形の確かめを通っても、空として挙げる(位置は texts.json の道)', () => {
     const a = textsOf(filled()); a.fixes[1].fix = '   '; write('sp.json', a);
-    const r = fresh(['d.json', 'sp.json']); assert.deepStrictEqual([r.status, r.stdout], [1, '外れ: fixes[1].fix: 直し方が空\n']);
+    const r = fresh(['d.json', 'sp.json']); assert.deepStrictEqual([r.status, r.stdout], [0, '外れ: fixes[1].fix: 直し方が空\n']);
   });
   t('文字列「決まらない」が texts.json にあるときは、終了コード 3 で「決まらない: <道>」を出す', () => {
     const a = textsOf(filled()); a.fixes[0].title = '決まらない'; write('un.json', a);
@@ -156,27 +156,27 @@ try {
     const dir = fs.mkdtempSync(path.join(tmp, 'ph-')), a = filled(); a.fixes[1].frameLabel = '';
     fs.writeFileSync(path.join(dir, 'd.json'), JSON.stringify(draft())); fs.writeFileSync(path.join(dir, 't.json'), JSON.stringify(textsOf(a))); fs.copyFileSync(path.join(tmp, '一覧.html'), path.join(dir, '一覧.html'));
     const x = spawnSync(process.execPath, [SCRIPT, 'd.json', 't.json'], { cwd: dir, encoding: 'utf8' });
-    assert.deepStrictEqual([x.status, x.stdout.trim()], [1, '外れ: fixes[1].frameLabel: 赤い枠が囲んでいる所が空']);
+    assert.deepStrictEqual([x.status, x.stdout.trim()], [0, '外れ: fixes[1].frameLabel: 赤い枠が囲んでいる所が空']);
     // 写真の一覧で直すところ 2 の枠を 0 にして、空の欄を許す場合を作るため。
     fs.writeFileSync(path.join(dir, 'photos.json'), JSON.stringify({ fixes: { 2: { frames: 0 } } }));
     const y = spawnSync(process.execPath, [SCRIPT, 'd.json', 't.json'], { cwd: dir, encoding: 'utf8' });
     assert.strictEqual(y.status, 0, y.stdout);
   });
-  t('外れた回数を <一時フォルダ>/attempts/texts に数え、3 回目は「止まる:」で終了コード 3 にし、合うと数を消す', () => {
+  t('外れた回数を <一時フォルダ>/attempts/texts に数え、3 回目は「外れ:」の行のあとに「進展なし:」の行を出して終了コード 0 で終え、合うと数を消す', () => {
     const dir = fs.mkdtempSync(path.join(tmp, 'at-')), t2 = path.join(dir, 'tmpdir');
     fs.writeFileSync(path.join(dir, 'd.json'), JSON.stringify(draft())); fs.writeFileSync(path.join(dir, 'ng.json'), JSON.stringify(bad)); fs.writeFileSync(path.join(dir, 'ok.json'), JSON.stringify(textsOf(filled())));
     const go = f => spawnSync(process.execPath, [SCRIPT, 'd.json', f, '--base', tmp, '--tmp', t2], { cwd: dir, encoding: 'utf8' });
-    assert.strictEqual(go('ng.json').status, 1); assert.strictEqual(go('ng.json').status, 1);
+    assert.strictEqual(go('ng.json').status, 0); assert.strictEqual(go('ng.json').status, 0);
     assert.strictEqual(fs.readFileSync(path.join(t2, 'attempts', 'texts'), 'utf8').trim(), '2');
-    // 止まる行が出力の最後の行であることを確かめるため。
-    const third = go('ng.json'); assert.strictEqual(third.status, 3); assert.match(third.stdout, /止まる: texts を 2 回直しても外れた\n$/);
+    // 進展なしの行が出力の最後の行であることを確かめるため。
+    const third = go('ng.json'); assert.strictEqual(third.status, 0); assert.match(third.stdout, /^外れ: [^\n]*\n進展なし: texts を 2 回直しても外れた\n$/);
     assert.strictEqual(go('ok.json').status, 0); assert.ok(!fs.existsSync(path.join(t2, 'attempts', 'texts')));
-    assert.strictEqual(go('ng.json').status, 1);
+    assert.strictEqual(go('ng.json').status, 0);
   });
   t('--base の作業フォルダの file を読み、--base がないときは今のフォルダの file を読む', () => {
     const dir = fs.mkdtempSync(path.join(tmp, 'bs-'));
     fs.writeFileSync(path.join(dir, 'd.json'), JSON.stringify(draft())); fs.writeFileSync(path.join(dir, 'ok.json'), JSON.stringify(textsOf(filled())));
-    assert.strictEqual(spawnSync(process.execPath, [SCRIPT, 'd.json', 'ok.json'], { cwd: dir, encoding: 'utf8' }).status, 1);
+    const nobase = spawnSync(process.execPath, [SCRIPT, 'd.json', 'ok.json'], { cwd: dir, encoding: 'utf8' }); assert.strictEqual(nobase.status, 0); assert.match(nobase.stdout, /^外れ: /);
     assert.strictEqual(spawnSync(process.execPath, [SCRIPT, 'd.json', 'ok.json', '--base', tmp], { cwd: dir, encoding: 'utf8' }).status, 0);
   });
   // 呼び出しの誤りを、標準エラーの頭の決まった語で知らせることを見るため。

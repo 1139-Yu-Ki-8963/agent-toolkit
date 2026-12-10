@@ -261,7 +261,7 @@ t('中止: ふだんのデータが const のとき(--window、プロジェク�
   assert.strictEqual(r.status, 2);
   // 中止の 3 行の形を、ファイルの名前と次にすることの中身によらずに確かめるため。
   assert.match(r.stdout, /^理由: .*に、切り替えを置く場所を決められない\(ふだんのデータが `const` で、`window\.ITEMS` に読めない\)。\nユーザーが次にすること: .*\n中止までの成果物: なし\n$/);
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(c.tmp, 'stop.json'), 'utf8')).step, '5-4');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(c.tmp, 'stop.json'), 'utf8')).step, '5-5');
 });
 t('中止: --module でふだんのデータを読み込む文が 2 か所のときは、箇所の数とファイルを出して止まる', async () => {
   const c = setup('module', { dataFile: 'src/items.js', hasProject: true, componentName: 'main', targetPath: 'src/main.js', dest: 'src' }, [it('title', '文字', '題')], { title: '架空' });
@@ -270,11 +270,11 @@ t('中止: --module でふだんのデータを読み込む文が 2 か所のと
   assert.strictEqual(r.status, 2);
   assert.match(r.stdout, /ふだんのデータを読み込む文が 2 か所ある\(/);
 });
-t('中止: import の読み込み先がふだんのデータのファイルでないときは、外れとして外れた所を出し、終了コード 1', async () => {
+t('中止: import の読み込み先がふだんのデータのファイルでないときは、外れとして外れた所を出し、終了コード 0 で終える', async () => {
   const c = setup('module', { dataFile: 'src/items.js', hasProject: true, componentName: 'main', targetPath: 'src/main.js', dest: 'src' }, [it('title', '文字', '題')], { title: '架空' });
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 1, quote: "import { render } from './render.js';" }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   // 外れの 1 行だけが出ることを、行の頭と終わりで確かめるため。
   assert.match(r.stdout, /^外れ: edits\[0\]\.quote: import の読み込み先が、ふだんのデータのファイル items\.js でない\n$/);
 });
@@ -283,55 +283,57 @@ t('中止: import の名前が 2 つあり、ふだんのデータの変数を�
   fs.writeFileSync(c.file('src/main.js'), "import { A, B } from './items.js';\n");
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 1, quote: "import { A, B } from './items.js';" }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /ふだんのデータの変数を決められない/);
 });
 
 // ---- わざと外した記入 ----
-t('外れ: 形が違う記入(edits がない、line が数でない)は、外れた所を 1 行ずつ出し、終了コード 1', async () => {
+t('外れ: 形が違う記入(edits がない、line が数でない)は、外れた所を 1 行ずつ出し、終了コード 0 で終える', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   fs.writeFileSync(path.join(c.tmp, 'switch.json'), JSON.stringify({ edits: [{ file: c.abs('index.html'), line: 'ここ', quote: '<script src="data/members.js">' }] }));
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   // 複数行の出力の中の、行の頭の外れの行を合わせるため。
   assert.match(r.stdout, /^外れ: edits\[0\]\.line: 型が違う/m);
   fs.writeFileSync(path.join(c.tmp, 'switch.json'), JSON.stringify({}));
   const r2 = await runCli(c);
-  assert.strictEqual(r2.status, 1);
+  assert.strictEqual(r2.status, 0);
   assert.match(r2.stdout, /外れ: edits: 欄「edits」がない/);
 });
-t('外れ: 引用がその行にない記入は、外れて終了コード 1 になり、2 回直しても外れると終了コード 3 で止まる', async () => {
+t('外れ: 引用がその行にない記入は、外れて終了コード 0 と「外れ:」の行になり、2 回直しても外れると「進展なし:」の行を足す', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   writeSwitch(c, [{ file: c.abs('index.html'), line: 1, quote: '<script src="data/members.js">' }]);
   const r1 = await runCli(c), r2 = await runCli(c), r3 = await runCli(c);
-  assert.deepStrictEqual([r1.status, r2.status, r3.status], [1, 1, 3]);
+  assert.deepStrictEqual([r1.status, r2.status, r3.status], [0, 0, 0]);
+  assert.ok(!/進展なし: /.test(r2.stdout));
   // 根拠のファイルのパスによらずに、1 行目に引用がない外れの行を確かめるため。
   assert.match(r1.stdout, /外れ: edits\[0\]: .*の 1 行目に引用「<script src="data\/members\.js">」がない/);
-  assert.match(r3.stdout, /止まる: switch を 2 回直しても外れた/);
+  assert.match(r3.stdout, /^外れ: [^\n]*\n(?:外れ: [^\n]*\n)*進展なし: switch を 2 回直しても外れた\n$/);
 });
-t('外れ: 組み立てで外れる記入(行はあるが <script src> でない)も、同じ記入で 3 回実行すると 3 回目が終了コード 3 になる', async () => {
+t('外れ: 組み立てで外れる記入(行はあるが <script src> でない)も、同じ記入で 3 回実行すると 3 回目が「進展なし:」の行を出す', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   const html = c.read('index.html');
   writeSwitch(c, [{ file: c.abs('index.html'), line: lineOf(html, 'app.js'), quote: '<script src="app.js">' }]);
   const r1 = await runCli(c), r2 = await runCli(c), r3 = await runCli(c);
-  assert.deepStrictEqual([r1.status, r2.status, r3.status], [1, 1, 3]);
-  assert.match(r3.stdout, /止まる: switch を 2 回直しても外れた/);
+  assert.deepStrictEqual([r1.status, r2.status, r3.status], [0, 0, 0]);
+  assert.ok(!/進展なし: /.test(r2.stdout));
+  assert.match(r3.stdout, /^外れ: [^\n]*\n(?:外れ: [^\n]*\n)*進展なし: switch を 2 回直しても外れた\n$/);
 });
 t('外れ: 4 文字に満たない引用と、ファイルがない根拠は外れる', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   writeSwitch(c, [{ file: c.abs('index.html'), line: 6, quote: '<sc' }]);
-  assert.strictEqual((await runCli(c)).status, 1);
+  const r0 = await runCli(c); assert.strictEqual(r0.status, 0); assert.match(r0.stdout, /^外れ: /);
   fs.rmSync(path.join(c.tmp, 'attempts'), { recursive: true, force: true });
   writeSwitch(c, [{ file: c.abs('ない.html'), line: 1, quote: 'データ読み' }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /を読めない/);
 });
 t('外れ: <script src> がふだんのデータのファイルを指さない引用は外れる', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   writeSwitch(c, [{ file: c.abs('index.html'), line: lineOf(c.read('index.html'), 'app.js'), quote: '<script src="app.js">' }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /<script src> が、ふだんのデータのファイル members\.js を指さない/);
 });
 
@@ -389,14 +391,14 @@ t('import の文を es-module-lexer が読めないファイル(括弧が閉じ�
   fs.writeFileSync(c.file('src/main.js'), "import { ITEMS } from './items.js';\nconst a = { b: (;\n");
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 1, quote: "import { ITEMS }" }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /外れ: edits\[0\]\.quote: import の文を es-module-lexer で読めない/);
 });
 t('根拠の行から始まる import の文がないときは、外れとして出す', async () => {
   const c = setup('module', { dataFile: 'src/items.js', hasProject: true, componentName: 'main', targetPath: 'src/main.js', dest: 'src' }, [it('title', '文字', '題')], { title: '架空' });
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 4, quote: 'render(ITEMS);' }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /根拠の行から始まる import の文がない/);
 });
 t('入口の <script> は parse5 で読む: src を持つ script の開始の行と、日本語の文字のあとの位置が合い、src がない行は外れる', async () => {
@@ -408,7 +410,7 @@ t('入口の <script> は parse5 で読む: src を持つ script の開始の行
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   writeSwitch(c, [{ file: c.abs('index.html'), line: lineOf(c.read('index.html'), '<ul id'), quote: '<ul id="list">' }]);
   const r = await runCli(c);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /<script src> の行でない/);
 });
 

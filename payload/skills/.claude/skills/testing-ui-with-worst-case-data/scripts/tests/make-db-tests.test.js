@@ -282,12 +282,12 @@ try {
     assert.strictEqual(fs.readdirSync(path.join(kit2, 'work', 'worst-case')).length, 8);
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8')), p);
   });
-  t('--plan-only も、引用がその行にない記入は終了コード 1、準備の一式が足りないときは終了コード 2 で止まり、どちらも準備の一式に何も書かない。--clean との組み合わせは使い方の誤り(終了コード 2)', () => {
+  t('--plan-only も、引用がその行にない記入は終了コード 0 と「外れ:」の行、準備の一式が足りないときは終了コード 2 で止まり、どちらも準備の一式に何も書かない。--clean との組み合わせは使い方の誤り(終了コード 2)', () => {
     const kit2 = makeKit('kitq');
     const bad = goodKit(); bad.screenPath.evidence.quote = 'この文字は行にない';
     const a = run(['--plan-only', '--tmp', setTmp('tq1', bad, goodDb()), '--kit', kit2]);
     // 複数行の出力から、行の頭が「外れ: screenPath」の行を見つけるため。
-    assert.strictEqual(a.status, 1); assert.ok(/^外れ: screenPath/m.test(a.stdout), a.stdout);
+    assert.strictEqual(a.status, 0); assert.ok(/^外れ: screenPath/m.test(a.stdout), a.stdout);
     const k = makeKit('kitr', { ops: ['insertRows'] });
     const b = run(['--plan-only', '--tmp', setTmp('tq2', goodKit(), goodDb()), '--kit', k]);
     assert.strictEqual(b.status, 2);
@@ -323,26 +323,26 @@ try {
     const bad = goodKit(); bad.authState.evidence = ev('secrets/users.env', 1, 'E2E_USER_ADMIN_ROLE=管理者');
     const d = goodDb(); d.service.evidence = ev('.env.local', 1, 'services');
     const r = run(['--tmp', setTmp('tsecret', bad, d), '--kit', k]);
-    assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     // 2 つの根拠の外れの行を、複数行の出力の行の頭で見つけるため。
     assert.ok(/^外れ: authState\.evidence: 根拠のファイル secrets\/users\.env が secrets\/ の下か \.env のファイル/m.test(r.stdout) && /^外れ: service\.evidence: 根拠のファイル \.env\.local が/m.test(r.stdout), r.stdout);
     assert.deepStrictEqual(M.secretEvidence({ a: { file: 'lib/data.ts' }, b: [{ file: 'x/secrets/a.json' }] }).map(x => x.path), ['b[0]']);
   });
-  t('引用がその行にない記入は、外れの行を出して終了コード 1、2 回直しても外れたときは「止まる」で終了コード 3', () => {
+  t('引用がその行にない記入は、外れの行を出して終了コード 0、2 回直しても外れたときは「進展なし:」の行を足して終了コード 0', () => {
     const bad = goodKit(); bad.screenPath.evidence.quote = 'この文字は行にない';
     const T = setTmp('t2', bad, goodDb());
     const a = run(['--tmp', T, '--kit', kit]), b = run(['--tmp', T, '--kit', kit]), c = run(['--tmp', T, '--kit', kit]);
     // 複数行の出力から、行の頭が「外れ: screenPath」の行を見つけるため。
-    assert.strictEqual(a.status, 1); assert.ok(/^外れ: screenPath/m.test(a.stdout), a.stdout);
-    assert.strictEqual(b.status, 1);
-    assert.strictEqual(c.status, 3); assert.ok(c.stdout.includes('止まる: kit を 2 回直しても外れた'), c.stdout);
+    assert.strictEqual(a.status, 0); assert.ok(/^外れ: screenPath/m.test(a.stdout) && !a.stdout.includes('進展なし:'), a.stdout);
+    assert.strictEqual(b.status, 0); assert.ok(!b.stdout.includes('進展なし:'), b.stdout);
+    assert.strictEqual(c.status, 0); assert.ok(/^外れ: screenPath/m.test(c.stdout) && /^進展なし: kit を 2 回直しても外れた$/m.test(c.stdout), c.stdout);
     assert.ok(!fs.existsSync(path.join(kit, 'work', 'worst-case')));
   });
   t('kit-db.json の外れも、「外れ: <道>: <理由>」で出す', () => {
     const bad = goodDb(); bad.service.evidence.quote = 'この文字は行にない';
     const r = run(['--tmp', setTmp('t3', goodKit(), bad), '--kit', kit]);
     // 複数行の出力から、行の頭が「外れ: service.evidence」の行を見つけるため。
-    assert.strictEqual(r.status, 1); assert.ok(/^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 0); assert.ok(/^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
   });
   t('決まらないを書いた記入(外れはない)は、中止せずに、「回す: 調べて合わせる」と「理由:」と「決まらない: <場所>」の行で終了コード 4 になり、ファイルを書かない', () => {
     const bad = goodKit(); bad.authState.value = '決まらない';
@@ -351,19 +351,19 @@ try {
     assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(authState.value)', '決まらない: authState.value']);
     assert.ok(!fs.existsSync(path.join(kit, 'work', 'worst-case')));
   });
-  t('決まらないと外れが一緒にあるときは、調べて合わせるに回さずに、外れ(終了コード 1)を先に直させる', () => {
+  t('決まらないと外れが一緒にあるときは、調べて合わせるに回さずに、外れ(終了コード 0 と「外れ:」の行だけ)を先に直させる', () => {
     const bad = goodKit(); bad.authState.value = '決まらない';
     const d = goodDb(); d.service.evidence.quote = 'この文字は行にない';
     const r = run(['--tmp', setTmp('t4b', bad, d), '--kit', kit]);
-    assert.strictEqual(r.status, 1, r.stdout);
+    assert.strictEqual(r.status, 0, r.stdout);
     // 複数行の出力から、行の頭が「外れ: service.evidence」の行を見つけるため。
-    assert.ok(!r.stdout.includes('回す:') && /^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
+    assert.ok(!r.stdout.includes('回す:') && !r.stdout.includes('決まらない:') && /^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
   });
   t('選択肢の外(submit が enter と click のどちらでもない)は、外れとして出す', () => {
     const k = goodKit(); k.filter.submit = 'tab';
     const r = run(['--tmp', setTmp('t5', k, goodDb()), '--kit', kit]);
     // 複数行の出力から、行の頭が「外れ: filter.submit」の行を見つけるため。
-    assert.strictEqual(r.status, 1); assert.ok(/^外れ: filter\.submit/m.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 0); assert.ok(/^外れ: filter\.submit/m.test(r.stdout), r.stdout);
   });
   t('準備の一式が DB の操作を持たないときは、中止の 3 行を出して終了コード 2 になり、ファイルを書かない', () => {
     const k = makeKit('kit-noops2', { ops: ['selectRows'] });
@@ -558,12 +558,12 @@ console.log(JSON.stringify(out));
     assert.deepStrictEqual(r.violations.map(v => v.path), ['parent.evidence']);
     assert.match(r.violations[0].reason, /表の名前「groups」を含まない/);
   });
-  t('CLI: login の引用の外れは「外れ: login.evidence」で終了コード 1、合う記入は終了コード 0', () => {
+  t('CLI: login の引用の外れは「外れ: login.evidence」の行で終了コード 0、合う記入は「外れ:」の行を持たずに終了コード 0', () => {
     const b = loginDb(); b.login.evidence = ev('client.html', 4, 'FROM clients JOIN groups');
     const k = makeKit('kit-login');
     const r = run(['--plan-only', '--tmp', setTmp('tlog1', goodKit(), b), '--kit', k]);
     // 複数行の出力から、行の頭が「外れ: login.evidence」の行を見つけるため。
-    assert.strictEqual(r.status, 1, r.stdout); assert.ok(/^外れ: login\.evidence: /m.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 0, r.stdout); assert.ok(/^外れ: login\.evidence: /m.test(r.stdout), r.stdout);
     assert.strictEqual(run(['--plan-only', '--tmp', setTmp('tlog2', goodKit(), loginDb()), '--kit', k]).status, 0);
   });
   t('login.column が parent.joinColumn と同じときは、DB の道では扱えないとして終了コード 2 で止まり、何も書かない', () => {
@@ -623,11 +623,11 @@ console.log(JSON.stringify(out));
     const n = goodDb(); delete n.filterColumn;
     assert.ok(checkKitDb(n, kit).violations.some(v => v.path === 'filterColumn' && /欄「filterColumn」がない/.test(v.reason)), JSON.stringify(checkKitDb(n, kit).violations));
   });
-  t('CLI: filterColumn の食い違いは「外れ: filterColumn」で終了コード 1', () => {
+  t('CLI: filterColumn の食い違いは「外れ: filterColumn」の行で終了コード 0', () => {
     const a = goodDb(); a.filterColumn = 'ない';
     const r = run(['--plan-only', '--tmp', setTmp('tfc1', goodKit(), a), '--kit', makeKit('kit-fc')]);
     // 複数行の出力から、行の頭が「外れ: filterColumn」の行を見つけるため。
-    assert.strictEqual(r.status, 1, r.stdout); assert.ok(/^外れ: filterColumn: /m.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 0, r.stdout); assert.ok(/^外れ: filterColumn: /m.test(r.stdout), r.stdout);
   });
 
   // 点検用の行の絞り込みの列と、同じ名前の列の親の名前(偽の DB のサービスで確かめる)
@@ -1250,18 +1250,19 @@ console.log(JSON.stringify(out));
     assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', k]).status, 0);
     assert.ok(files().length === 8 && !files().includes('work/worst-case/inserted-keys.json'));
   });
-  t('make-db-tests.js --plan-only: 目印の列の候補 marks がすべて項目の列で、ふだんの 1 行が主キーの列を持たない(目印の列も主キーの控えも使えない)ときだけ、中止せずに、「回す: 調べて合わせる」と「理由:」の 2 行で終了コード 4 にし、worst-case/ を消す。項目でない候補があれば 0', () => {
+  t('make-db-tests.js --plan-only: 目印の列の候補 marks がすべて項目の列で、ふだんの 1 行が主キーの列を持たない(目印の列も主キーの控えも使えない)ときだけ、中止せずに、「回す: 調べて合わせる」と「理由:」の 2 行で終了コード 0 にし、worst-case/ を消す。項目でない候補があれば「回す:」の行を出さずに 0', () => {
     const k = makeKit('kit-marks');
     const T = setTmp('tmarks', goodKit(), joinDb());
     w(path.join(k, 'work', 'worst-case', 'old.txt'), 'x');
     w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }, { name: 'gname' }] }));
     w(path.join(T, 'kit-rows.json'), JSON.stringify({ child: { table: 'clients', row: { id: 1, name: 'a' } }, marks: [{ side: 'child', column: 'name', name: 'name' }, { side: 'parent', column: 'gname', name: 'gname' }] }));
     const r = run(['--plan-only', '--tmp', T, '--kit', k]);
-    assert.strictEqual(r.status, 4, r.stdout + r.stderr);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 目印を入れられる文字の列(clients.name、groups.gname)が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(groups.gid)を持たないので、主キーの控えでも点検用の行を見分けられない']);
     assert.strictEqual(fs.existsSync(path.join(k, 'work', 'worst-case')), false);
     w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }] }));
-    assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', k]).status, 0);
+    const r2 = run(['--plan-only', '--tmp', T, '--kit', k]);
+    assert.strictEqual(r2.status, 0); assert.ok(!r2.stdout.includes('回す:'), r2.stdout);
   });
   t('CLI: 親の表の一意の列 parent.unique を持つ記入で 8 つのファイルを書き、共通の部品は parent.unique を持ち、--verify は合格する', () => {
     const k = makeKit('kit-punique');
@@ -1344,16 +1345,16 @@ console.log(JSON.stringify(out));
     assert.strictEqual(r.status, 4, r.stdout);
     assert.deepStrictEqual([fs.existsSync(path.join(k, 'work')), fs.existsSync(path.join(k, 'work', 'worst-case'))], [true, false]);
   });
-  t('2 回直しても外れた(終了コード 3)ときは、調べて合わせるに回さずに止まり、worst-case/ を消す', () => {
+  t('2 回直しても外れた(「進展なし:」の行)ときは、調べて合わせるに回さずに終え、worst-case/ を消す', () => {
     const k = makeKit('kit-stop3b'); w(path.join(k, 'work', 'worst-case', 'old.txt'), 'x');
     const d = goodDb(); d.service.evidence.quote = 'この文字は行にない';
     const T = setTmp('tstop3b', goodKit(), d);
     // 2 回までの外れでは止まらず、3 回目で止まる境目を作るため。
-    for (let i = 0; i < 2; i++) assert.strictEqual(run(['--tmp', T, '--kit', k]).status, 1);
+    for (let i = 0; i < 2; i++) assert.strictEqual(run(['--tmp', T, '--kit', k]).status, 0);
     const r = run(['--tmp', T, '--kit', k]);
-    assert.strictEqual(r.status, 3, r.stdout);
-    // 止まる行が、1 行としてそのまま出ることを確かめるため。
-    assert.ok(/^止まる: kit-db を 2 回直しても外れた$/m.test(r.stdout) && !r.stdout.includes('回す:'), r.stdout);
+    assert.strictEqual(r.status, 0, r.stdout);
+    // 進展なしの行が、1 行としてそのまま出ることを確かめるため。
+    assert.ok(/^進展なし: kit-db を 2 回直しても外れた$/m.test(r.stdout) && !r.stdout.includes('回す:'), r.stdout);
     assert.strictEqual(fs.existsSync(path.join(k, 'work', 'worst-case')), false);
   });
 } finally {

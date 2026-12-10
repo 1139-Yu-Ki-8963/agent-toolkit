@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: texts-for-user.js のテスト。ユーザーに見せる文面(step 1-4、2-2、3-9、4-22、5-6、8-10、8-11 と、宣言、中止の表示、完了の報告)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、中止の表示の組み立て、compare.json への記録を、架空の値で確かめる。
+// 目的: texts-for-user.js のテスト。ユーザーに見せる文面(step 1-4、2-2、3-10、4-25、5-7、8-11、8-12 と、宣言、中止の表示、完了の報告)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、中止の表示の組み立て、compare.json への記録を、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -49,7 +49,7 @@ t('step 1-4 の質問の文は、手順書の文面と同じで、不足して�
 });
 t('step 2-2 の質問の文は、手順書の文面と同じ', () => assert.strictEqual(call('target-question', mk({})), '確かめる部品のファイルか、画面のフォルダのパスを教えてください。\n'));
 
-// ---- step 3-7 で作り、step 3-9 で聞く置き場の質問 ----
+// ---- step 3-8 で作り、step 3-10 で聞く置き場の質問 ----
 const DEST_Q = ['点検用のデータを書くフォルダを教えてください。', '候補 1(推奨): ふだんのデータのファイルと同じフォルダ。理由: ふだんのデータと並べて置くと、切り替えからふだんのデータと同じ形で読み込めるため。', '候補 2: 確かめる部品のファイルと同じフォルダ。'];
 const KIT_TARGET = { route: 'DB', dataFile: null, kitDir: 'sample/kit/e2e', componentName: 'list', reportsDir: 'sample/kit/e2e/reports', screensDir: 'sample/kit/e2e/screens/list', kitLayout: '新しい形', kitMigrate: [] };
 t('置き場の質問: ブラウザ側で依頼の文に書く先のパスがないときは、書く先だけを聞き、候補 2 を添える。崩れのレポートを書くフォルダは聞かない', () => {
@@ -158,8 +158,8 @@ t('準備の一式が前の形のときは、完了の報告の最後に、一�
   assert.ok(!decl().includes('移す手順'));
 });
 
-// ---- step 5-6 ----
-t('step 5-6 の文面: 比べた結果が「違う」のファイルだけを「- <パス>: <変える箇所>」で並べ、質問の文を続ける', () => {
+// ---- step 5-7 ----
+t('step 5-7 の文面: 比べた結果が「違う」のファイルだけを「- <パス>: <変える箇所>」で並べ、質問の文を続ける', () => {
   const tmp = mk({ 'compare.json': {
     '点検用のデータ': [{ path: 'a/x.worst-case.js', result: 'なし', change: '新しく書く' }],
     '切り替えの組み込み': [{ path: 'a/worst-case-switch.js', result: 'なし', change: '写し' }, { path: 'a/index.html', result: '違う', change: '行 6 の <script src> の直後に 3 行を足す' }],
@@ -168,29 +168,29 @@ t('step 5-6 の文面: 比べた結果が「違う」のファイルだけを「
   throwsFail(() => call('overwrite-files', mk({ 'compare.json': { '点検用のデータ': [{ path: 'a', result: 'なし', change: 'x' }] } })), /「違う」のファイルがない/);
 });
 
-// ---- step 4-22 ----
+// ---- step 4-25 ----
 const DBP = { tables: ['members', 'teams'], rowCount: 30, env: 'テスト用の DB(sample.db)', files: [{ path: 'kit/work/worst-case/list.worst-case.measure.e2e.ts', result: 'なし', change: '新しく書く' }, { path: 'kit/work/worst-case/e2e.config.ts', result: 'なし', change: '新しく書く' }], seqTables: [] };
 const DB_Q = '\n\nこの表に、点検用の行を入れてよいですか。入れた行は、テストの終わりに消し、件数が入れる前と同じかを確かめます。\n';
-t('step 4-22 の文面: 入れる表、行の数、使う環境、足すファイル、書き換えるファイル(0 件は「なし」)、採番を、手順書の形で出す', () => {
+t('step 4-25 の文面: 入れる表、行の数、使う環境、足すファイル、書き換えるファイル(0 件は「なし」)、採番を、手順書の形で出す', () => {
   assert.strictEqual(call('db-confirm', mk({ 'db-plan.json': DBP })), '**テスト用の DB に入れる行**\n- 入れる表: members、teams\n- 行の数: 30\n- 使う環境: テスト用の DB(sample.db)\n- 足すファイル: kit/work/worst-case/list.worst-case.measure.e2e.ts、kit/work/worst-case/e2e.config.ts\n- 書き換えるファイル: なし\n- 採番: 進まない' + DB_Q);
 });
-t('step 4-22 の採番の行: 「<表の一覧> の採番が、入れた行の数だけ進む」の 1 通りで、旧方式の collideTables は読まない', () => {
+t('step 4-25 の採番の行: 「<表の一覧> の採番が、入れた行の数だけ進む」の 1 通りで、旧方式の collideTables は読まない', () => {
   const line = plan => call('db-confirm', mk({ 'db-plan.json': Object.assign({}, DBP, plan) })).split('\n').find(l => l.startsWith('- 採番: '));
   assert.strictEqual(line({ seqTables: ['members'] }), '- 採番: members の採番が、入れた行の数だけ進む');
   assert.strictEqual(line({ seqTables: ['members', 'teams'] }), '- 採番: members、teams の採番が、入れた行の数だけ進む');
   assert.strictEqual(line({ seqTables: ['members'], collideTables: ['members'] }), '- 採番: members の採番が、入れた行の数だけ進む');
 });
-t('step 4-22 の足すファイルと書き換えるファイル: 比べた結果が「なし」は足すファイル、「違う」は「<パス>: <変える箇所>」で書き換えるファイル', () => {
+t('step 4-25 の足すファイルと書き換えるファイル: 比べた結果が「なし」は足すファイル、「違う」は「<パス>: <変える箇所>」で書き換えるファイル', () => {
   const out = call('db-confirm', mk({ 'db-plan.json': Object.assign({}, DBP, { files: [{ path: 'k/a.ts', result: 'なし', change: 'x' }, { path: 'k/b.ts', result: '違う', change: '行 3 を書き換える' }, { path: 'k/c.ts', result: '同じ', change: 'x' }] }) }));
   assert.ok(out.includes('- 足すファイル: k/a.ts\n- 書き換えるファイル: k/b.ts: 行 3 を書き換える\n'));
 });
 
-// ---- step 8-8 と 8-10 ----
-t('既にある崩れのレポートの上書きの質問は SKILL.md の step 8-8 の文面で出し、texts-for-user.js は種類 report-overwrite と preset report-declined を持たない', () => {
+// ---- step 8-9 と 8-11 ----
+t('既にある崩れのレポートの上書きの質問は SKILL.md の step 8-9 の文面で出し、texts-for-user.js は種類 report-overwrite と preset report-declined を持たない', () => {
   throwsFail(() => call('report-overwrite', mk({ 'confirmed-input.json': INPUT })), /使い方/);
   throwsFail(() => call('stop', mk({}), '--preset', 'report-declined'), /preset/);
 });
-t('step 8-10 の崩れの一覧: 見出しと 4 行で、3 つの数は render-report.js の「書いた:」の行か --counts から取る。崩れのレポートのパスは、レポートの置き場(reports/)と部品の名前から作る', () => {
+t('step 8-11 の崩れの一覧: 見出しと 4 行で、3 つの数は render-report.js の「書いた:」の行か --counts から取る。崩れのレポートのパスは、レポートの置き場(reports/)と部品の名前から作る', () => {
   const tmp = mk({ 'confirmed-input.json': INPUT });
   const want = '**崩れの一覧**\n- 直すところ: 3 件\n- 決めてほしいこと: 1 件\n- 問題がなかった値: 12 件\n- 崩れのレポート: e2e/reports/list.崩れのレポート.html\n';
   assert.strictEqual(call('summary-list', tmp, '--render-line', '書いた: r.html(直すところ 3 件、決めてほしいこと 1 件、問題がなかった値 12 件)'), want);
@@ -227,7 +227,7 @@ t('完了の報告: DB の道ですべての流れのときは、screens/<部品
   const out = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': scr }) })).split('\n').filter(Boolean).slice(2);
   assert.deepStrictEqual(out, ['- 崩れのレポート: e2e/reports/list.崩れのレポート.html', '- アダプタ: ' + scr + '/adapter.ts', '- 調べて合わせた記録: ' + scr + '/adapter-notes.json', '- 合わせ方: ' + scr + '/adjust.json']);
 });
-t('完了の報告: DB の道の 3 つのファイルは、screens/<部品の名前>/ になく、一時フォルダに step 8-17 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
+t('完了の報告: DB の道の 3 つのファイルは、screens/<部品の名前>/ になく、一時フォルダに step 8-18 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
   const inp = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': 'screens-none-' + (seq++) });
   const none = call('done', mk({ 'confirmed-input.json': inp }));
   assert.ok(!none.includes('- アダプタ') && !none.includes('- 調べて合わせた記録') && !none.includes('- 合わせ方') && none.includes('- 崩れのレポート: '));
@@ -262,8 +262,8 @@ t('ツールのフォルダの行: 作業フォルダの外にあるときは絶
 t('中止の表示: 見出しは「step <番号> で中止しました」で、理由、ユーザーが次にすること、中止までの成果物の 3 行を、手順書の文のまま出す', () => {
   const tmp = mk({ 'compare.json': { '点検用のデータ': [{ path: 'd/x.worst-case.js', result: 'なし' }], '切り替えの組み込み': [{ path: 'd/i.html', result: '違う' }, { path: 'd/w.js', result: '同じ' }] } });
   assert.strictEqual(call('stop', tmp, '--preset', 'tools-declined', '--step', '1-4', '--missing', 'playwright,ajv'), '**step 1-4 で中止しました**\n- 理由: playwright、ajv がないか、版が表と違う。\n- ユーザーが次にすること: インストールしてから、もう一度実行する。\n- 中止までの成果物: なし\n');
-  assert.strictEqual(call('stop', tmp, '--preset', 'overwrite-declined'), '**step 5-6 で中止しました**\n- 理由: ユーザーが既存のファイルの書き換えをやめた。\n- ユーザーが次にすること: 組み込むときは、もう一度実行する。\n- 中止までの成果物: なし\n');
-  assert.strictEqual(call('stop', tmp, '--preset', 'db-declined'), '**step 4-22 で中止しました**\n- 理由: ユーザーがテスト用の DB に行を入れることをやめた。\n- ユーザーが次にすること: 入れる表と環境を確かめてから、もう一度実行する。\n- 中止までの成果物: なし\n');
+  assert.strictEqual(call('stop', tmp, '--preset', 'overwrite-declined'), '**step 5-7 で中止しました**\n- 理由: ユーザーが既存のファイルの書き換えをやめた。\n- ユーザーが次にすること: 組み込むときは、もう一度実行する。\n- 中止までの成果物: なし\n');
+  assert.strictEqual(call('stop', tmp, '--preset', 'db-declined'), '**step 4-25 で中止しました**\n- 理由: ユーザーがテスト用の DB に行を入れることをやめた。\n- ユーザーが次にすること: 入れる表と環境を確かめてから、もう一度実行する。\n- 中止までの成果物: なし\n');
 });
 t('中止の表示: 理由などを引数で渡す形と、make-switch.js が書いた stop.json から作る形がある。足りない引数と知らない preset は失敗する', () => {
   const tmp = mk({ 'stop.json': { step: '4-2', reason: 'a に、切り替えを置く場所を決められない(x)。', next: 'y する。', artifacts: 'なし' } });
