@@ -166,6 +166,7 @@
         { "name": "testing-ui-with-worst-case-data", "ja": "最悪のデータで画面の崩れを見る", "cat": "UI" },
         { "name": "designing-black-box-test-cases", "ja": "ブラックボックスのテストケースを作る", "stage": "テスト 1", "cat": "テスト" },
         { "name": "designing-experience-based-test-cases", "ja": "経験ベースのテストケースを作る", "stage": "テスト 2", "cat": "テスト" },
+        { "name": "generating-e2e-users-template", "ja": "E2E の利用者のファイルの雛形を作る", "cat": "テスト" },
         { "name": "setting-up-e2e-testing", "ja": "E2E テストの準備をする", "cat": "テスト", "stage": "テスト 3" },
         { "name": "automating-e2e-test-execution", "ja": "E2E テストを全行流す", "stage": "テスト 4", "cat": "テスト" },
         { "name": "managing-textlint-banned-words", "ja": "textlint の禁止語を管理する", "stage": "textlint 1", "cat": "文章" },

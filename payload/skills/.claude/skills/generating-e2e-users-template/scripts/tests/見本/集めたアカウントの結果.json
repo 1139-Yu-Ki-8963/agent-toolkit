@@ -1,0 +1,12 @@
+{
+  "accounts": [
+    { "id": "kita-clerk", "permission": "clerk", "belong": "北店", "assignments": [], "status": "active", "active": "有効", "evidence": [{ "path": "seed.sql", "line": 4, "quote": "('kita-clerk', 'clerk', 1, 'active'" }, { "path": "seed.sql", "line": 2, "quote": "(1, '北店')" }] },
+    { "id": "kita-manager", "permission": "manager", "belong": "北店", "assignments": [], "status": "active", "active": "有効", "evidence": [{ "path": "seed.sql", "line": 5, "quote": "('kita-manager', 'manager', 1, 'active'" }, { "path": "seed.sql", "line": 2, "quote": "(1, '北店')" }] },
+    { "id": "minami-clerk", "permission": "clerk", "belong": "南店", "assignments": [], "status": "active", "active": "有効", "evidence": [{ "path": "seed.sql", "line": 6, "quote": "('minami-clerk', 'clerk', 2, 'active'" }, { "path": "seed.sql", "line": 2, "quote": "(2, '南店')" }] },
+    { "id": "admin", "permission": "admin", "belong": null, "assignments": [], "status": "active", "active": "有効", "evidence": [{ "path": "seed.sql", "line": 7, "quote": "('admin', 'admin', NULL, 'active'" }] },
+    { "id": "old-clerk", "permission": "clerk", "belong": "南店", "assignments": [], "status": "deleted", "active": "無効", "evidence": [{ "path": "seed.sql", "line": 8, "quote": "('old-clerk', 'clerk', 2, 'deleted'" }, { "path": "seed.sql", "line": 2, "quote": "(2, '南店')" }] },
+    { "id": "kita-clerk", "permission": "clerk", "belong": "北店", "assignments": ["A-1", "A-2"], "status": null, "active": "有効", "evidence": [{ "path": "users.fixture.json", "line": 3, "quote": "\"loginId\": \"kita-clerk\", \"role\": \"clerk\", \"store\": \"北店\", \"assignedShelves\": [\"A-1\", \"A-2\"], \"password\": \"<パスワードの字>\"" }] },
+    { "id": "minami-viewer", "permission": "viewer", "belong": "南店", "assignments": [], "status": null, "active": "有効", "evidence": [{ "path": "users.fixture.json", "line": 4, "quote": "\"loginId\": \"minami-viewer\", \"role\": \"viewer\", \"store\": \"南店\"" }] }
+  ],
+  "db": null
+}

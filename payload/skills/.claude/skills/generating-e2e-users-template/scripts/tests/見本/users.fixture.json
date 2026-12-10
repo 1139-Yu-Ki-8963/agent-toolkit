@@ -1,0 +1,6 @@
+{
+  "users": [
+    { "loginId": "kita-clerk", "role": "clerk", "store": "北店", "assignedShelves": ["A-1", "A-2"], "password": "fixture-pass-0001" },
+    { "loginId": "minami-viewer", "role": "viewer", "store": "南店", "assignedShelves": [], "password": "fixture-pass-0002" }
+  ]
+}

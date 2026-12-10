@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+// 目的: E2E 用の利用者のファイルの雛形(users.env.template)の PASSWORD を、使う人が入れたパスワードで埋めて、secrets/users.env に書く。パスワードを画面とログに出さない。
+// 引数: --same(画面に出さずに 1 回聞いて全員に入れる)、--from-file "<パスワードのファイル>"(E2E_USER_<名前>_ID と _PASSWORD を持つ .env の形のファイルから、ID で突き合わせて写す)、--each(利用者ごとに画面に出さずに順に聞く)の 3 つのどれか 1 つ
+// 読むもの: このスクリプトと同じフォルダの users.env.template、--from-file のときは <パスワードのファイル>、画面からの入力(画面でないときは標準入力の行)
+// 書くもの: このスクリプトと同じフォルダの secrets/users.env、secrets/.gitignore(ないときだけ。中身は * の 1 行)
+// 終了コード: 0 は書いた。1 は上書きをやめたか、パスワードが空か、入力が足りないか、埋まらない利用者が残った(埋まらない利用者が残ったときは、埋まった分を書いた)。2 は呼び出しの誤りか、雛形かパスワードのファイルを読めない
+//   画面(TTY)のときは、字を表示しない形(raw mode)で読む。画面でないとき(パイプとテスト)は、標準入力の行を順に読む。
+//   secrets/users.env が既にあるときは、パスワードより先に、上書きするかを聞く(y で上書きする)。
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
+const templatePath = path.join(here, 'users.env.template');
+const secretsDir = path.join(here, 'secrets');
+const outPath = path.join(secretsDir, 'users.env');
+
+const stop = (code, message) => { process.stderr.write(`${message}\n`); process.exit(code); };
+const usage = '使い方: node fill-users-env.mjs --same か、node fill-users-env.mjs --from-file "<パスワードのファイル>" か、node fill-users-env.mjs --each。受け取り方を 1 つ選んで実行してください。';
+
+function parseArgs(args) {
+  if (args.length === 1 && (args[0] === '--same' || args[0] === '--each')) return { mode: args[0].slice(2) };
+  if (args.length === 2 && args[0] === '--from-file' && args[1]) return { mode: 'from-file', file: args[1] };
+  return stop(2, usage);
+}
+
+// E2E_USER_<名前>_ID、_ROLE、_PASSWORD の行を、<名前> ごとにまとめる(並びは雛形の順)
+function usersOf(env) {
+  const users = new Map();
+  for (const [key, value] of Object.entries(env)) {
+    // キーの末尾の _ID、_ROLE、_PASSWORD の前を <名前> とするため
+    const m = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/.exec(key);
+    if (!m) continue;
+    const u = users.get(m[1]) || { name: m[1], id: '', role: '', password: '' };
+    u[m[2].toLowerCase()] = value;
+    users.set(m[1], u);
+  }
+  return [...users.values()];
+}
+
+// parseEnv で同じ値に読み戻せる形で値を書く(引用符の要らない値は引用符なし、ほかは ' か " か ` で囲む)
+function envValue(v) {
+  // 空白、#、引用符、\、$ を持たない値は、引用符なしで書いても parseEnv が同じ値に読み戻す
+  if (/^[^\s#'"`\\$]*$/.test(v)) return v;
+  if (!v.includes("'")) return `'${v}'`;
+  if (!v.includes('"') && !v.includes('\\')) return `"${v}"`;
+  if (!v.includes('`')) return `\`${v}\``;
+  return stop(1, "パスワードが ' と \" と ` の 3 つを同時に持つので、users.env に書けない。別のパスワードにしてから、もう一度実行してください。");
+}
+
+// 画面でないときの入力。標準入力を最後まで読み、1 行ずつ渡す
+let pipedLines = null;
+async function nextPipedLine() {
+  if (pipedLines === null) {
+    const chunks = [];
+    for await (const c of process.stdin) chunks.push(c);
+    pipedLines = Buffer.concat(chunks).toString('utf8').split(/\r?\n/);
+    if (pipedLines.length > 0 && pipedLines[pipedLines.length - 1] === '') pipedLines.pop();
+  }
+  return pipedLines.length > 0 ? pipedLines.shift() : null;
+}
+
+// 画面のときの入力。raw mode で 1 字ずつ読み、hidden のときは字を表示しない
+function readTty(hidden) {
+  return new Promise((resolve) => {
+    const stdin = process.stdin;
+    let buf = [];
+    const cleanup = () => { stdin.off('data', onData); stdin.setRawMode(false); stdin.pause(); };
+    const onData = (s) => {
+      for (const ch of s) {
+        if (ch === '\r' || ch === '\n') { cleanup(); process.stderr.write('\n'); resolve(buf.join('')); return; }
+        // Ctrl-C で、何も書かずに終わる
+        if (ch === '\u0003') { cleanup(); process.stderr.write('\n'); process.exit(130); }
+        // Backspace と Delete で、最後の 1 字を消す
+        if (ch === '\u007f' || ch === '\b') {
+          if (buf.length > 0) { buf = buf.slice(0, -1); if (!hidden) process.stderr.write('\b \b'); }
+          continue;
+        }
+        if (ch < ' ') continue;
+        buf.push(ch);
+        if (!hidden) process.stderr.write(ch);
+      }
+    };
+    stdin.setRawMode(true);
+    stdin.setEncoding('utf8');
+    stdin.resume();
+    stdin.on('data', onData);
+  });
+}
+
+async function ask(prompt, hidden) {
+  process.stderr.write(prompt);
+  if (process.stdin.isTTY) return readTty(hidden);
+  const line = await nextPipedLine();
+  process.stderr.write('\n');
+  if (line === null) stop(1, '入力が足りない。標準入力に、聞かれた順に 1 行ずつ渡すか、画面から実行してください。');
+  return line;
+}
+
+async function main() {
+  const opt = parseArgs(process.argv.slice(2));
+  let template;
+  try { template = parseEnv(fs.readFileSync(templatePath, 'utf8')); } catch (e) {
+    stop(2, `${templatePath} を読めない(${e.code || e.name})。このスクリプトと同じフォルダに users.env.template があるかを確かめてください。`);
+  }
+  const users = usersOf(template).filter((u) => u.id !== '');
+  if (users.length === 0) stop(2, `${templatePath} に E2E_USER_<名前>_ID の行がない。スキル generating-e2e-users-template で雛形を作り直してください。`);
+
+  if (fs.existsSync(outPath)) {
+    const answer = (await ask('secrets/users.env が既にあります。上書きしますか(y/n): ', false)).trim().toLowerCase();
+    if (!['y', 'yes', 'はい'].includes(answer)) stop(1, '上書きをやめました。secrets/users.env は今のまま残しています。');
+  }
+
+  if (opt.mode === 'same') {
+    const pw = await ask(`${users.length} 人の全員に入れるパスワード(画面に出ません): `, true);
+    if (pw === '') stop(1, 'パスワードが空です。何も書かずに終わります。もう一度実行してください。');
+    for (const u of users) u.password = pw;
+  } else if (opt.mode === 'each') {
+    for (const u of users) {
+      const pw = await ask(`${u.id}(${u.role})のパスワード(画面に出ません): `, true);
+      if (pw === '') stop(1, `${u.id} のパスワードが空です。何も書かずに終わります。もう一度実行してください。`);
+      u.password = pw;
+    }
+  } else {
+    let given;
+    try { given = usersOf(parseEnv(fs.readFileSync(opt.file, 'utf8'))); } catch (e) {
+      stop(2, `${opt.file} を読めない(${e.code || e.name})。パスワードのファイルのパスを確かめてください。`);
+    }
+    const byId = new Map(given.filter((g) => g.id !== '' && g.password !== '').map((g) => [g.id, g.password]));
+    for (const u of users) u.password = byId.get(u.id) || '';
+  }
+
+  const lines = ['# スキル generating-e2e-users-template の fill-users-env.mjs が書いた。このファイルをコミットしない。', ''];
+  for (const u of users) {
+    lines.push(`E2E_USER_${u.name}_ID=${envValue(u.id)}`, `E2E_USER_${u.name}_ROLE=${envValue(u.role)}`, `E2E_USER_${u.name}_PASSWORD=${envValue(u.password)}`, '');
+  }
+  fs.mkdirSync(secretsDir, { recursive: true, mode: 0o700 });
+  const ignore = path.join(secretsDir, '.gitignore');
+  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n');
+  // 書き途中のファイルを残さないため、一時のファイルに書いてから名前を変える
+  const tmp = `${outPath}.writing`;
+  fs.writeFileSync(tmp, lines.join('\n'), { mode: 0o600 });
+  fs.renameSync(tmp, outPath);
+
+  const missing = users.filter((u) => u.password === '').map((u) => u.id);
+  process.stdout.write(`secrets/users.env に ${users.length - missing.length} 人のパスワードを書きました。\n`);
+  if (missing.length > 0) stop(1, `パスワードのファイルに ID がないので、次の利用者の PASSWORD は空のままです: ${missing.join('、')}。パスワードのファイルに足してから、もう一度実行してください。`);
+}
+
+await main();
