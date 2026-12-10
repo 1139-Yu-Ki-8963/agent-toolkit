@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// lib/data.ts の印の間に、テスト用の DB の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)を書く。
+// prep/data.ts の印の間に、テスト用の DB の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)を書く。
 // 使い方: node write-db-crud.mjs <e2e のフォルダ> <sqlite か postgres か mysql か sqlserver>
 // 終了コード: 0 は書けた、2 は呼び出しの誤りか、印が片方だけか順が逆か 2 組以上あるか、書けないとき。印の外の行は変えない。
 // 書く TypeScript は、node が型を外してそのまま実行できる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
@@ -262,16 +262,16 @@ function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) =>
 
 const PARTS = { sqlite: [SQLITE, RETURNING], postgres: [POSTGRES, RETURNING], mysql: [MYSQL], sqlserver: [SQLSERVER] };
 const block = [BEGIN, ...PARTS[kind], COMMON, END].join('\n');
-const file = path.join(dir, 'lib', 'data.ts');
+const file = path.join(dir, 'prep', 'data.ts');
 try {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const a = before.indexOf(BEGIN);
   const b = before.indexOf(END);
-  if ((a < 0) !== (b < 0) || b < a || before.indexOf(BEGIN, a + 1) >= 0 || before.indexOf(END, b + 1) >= 0) usage('lib/data.ts の印が、片方だけか、順が逆か、2 組以上ある(印を 1 組に直してから実行する)');
+  if ((a < 0) !== (b < 0) || b < a || before.indexOf(BEGIN, a + 1) >= 0 || before.indexOf(END, b + 1) >= 0) usage('prep/data.ts の印が、片方だけか、順が逆か、2 組以上ある(印を 1 組に直してから実行する)');
   const after = a < 0 ? before + (before === '' ? '' : before.endsWith('\n') ? '\n' : '\n\n') + block + '\n' : before.slice(0, a) + block + before.slice(b + END.length);
   fs.writeFileSync(file, after);
-  console.log(`書いた: lib/data.ts(${kind}。${a < 0 ? '末尾に足した' : '印の間を書き換えた'})`);
+  console.log(`書いた: prep/data.ts(${kind}。${a < 0 ? '末尾に足した' : '印の間を書き換えた'})`);
 } catch (e) {
-  usage(`lib/data.ts を書けない: ${e.message}`);
+  usage(`prep/data.ts を書けない: ${e.message}`);
 }

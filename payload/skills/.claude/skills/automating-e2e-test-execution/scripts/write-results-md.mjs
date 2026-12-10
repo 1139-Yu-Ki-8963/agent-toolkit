@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 元のテストケースの md の行ごとの結果の 5 列を、実行した結果、仕分け、テストケースの修正の提案、期待結果の外した項目の文で決め、
-// e2e のフォルダの結果のファイル cases/<工程>/結果-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
+// e2e のフォルダの結果のファイル 結果-<工程>-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node write-results-md.mjs <工程>
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない(4 点が外れた保留の行か、提案の行がない保留の行があるときは、結果の md を書かない)、2 は呼び出しの誤りか読むファイルがない。
 import fs from 'node:fs';
 
@@ -11,8 +11,8 @@ const OLD_RESULT = '結果(合格、不合格、未実施)';
 const REST = ['実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 const FIVE = [RESULT, ...REST];
 const OUT_COLS = ['ID', ...FIVE];
-const ALL1 = 'work/results/all-1/report.json';
-const ALL2 = 'work/results/all-2/report.json';
+const ALL1 = 'results/all-1/report.json';
+const ALL2 = 'results/all-2/report.json';
 const PROPOSAL = 'テストケースの修正の提案';
 const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/;
 const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
@@ -44,11 +44,9 @@ function tables(lines) {
   return out;
 }
 
-// 工程ごとのファイルは cases/<工程>/ に置く。
-const CASES = `cases/${stage}`;
-const mdPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
-const matchPath = `${CASES}/突き合わせ.md`;
-const sortPath = `${CASES}/仕分け.md`;
+const mdPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
+const matchPath = `突き合わせ-${stage}.md`;
+const sortPath = `仕分け-${stage}.md`;
 const srcText = read(mdPath);
 const t = tables(srcText.split('\n'))[0];
 const p = tables(read(matchPath).split('\n')).find((x) => x.title === PROPOSAL);
@@ -112,8 +110,8 @@ const notRunIds = new Set();
 // テストの結果を、all-1、all-2、1 ファイルずつの実行の順に見て、最初に落ちた実行の report.json のパスと、落ちた役割の一覧を返す。すべて合格なら null を返す。
 // 「A か B」の行は、1 つのファイルが役割ごとのテスト(題名の末尾が「(<役割>)」)を持ち、すべてが合格のときだけ合格とする。
 function failedIn(id) {
-  const file = `${CASES}/${stage}-${id}.e2e.ts`;
-  const single = `work/results/single/${stage}-${id}/report.json`;
+  const file = `tests/${stage}-${id}.e2e.ts`;
+  const single = `results/single/${stage}-${id}/report.json`;
   const all = { ...reps, [single]: fs.existsSync(single) ? readJson(single).run ?? {} : null };
   if (!all[single]) { errors.push(`${id}: ${single} がない`); return null; }
   for (const [path, run] of Object.entries(all)) {
@@ -197,14 +195,14 @@ if (errors.length > 0) finish(null);
 
 // 番号を 2 から 1 ずつ足し、まだない最初の名前に書く。元のテストケースの md は書き換えない。
 let n = 2;
-while (fs.existsSync(`${CASES}/結果-${n}.md`)) n++;
-const outPath = `${CASES}/結果-${n}.md`;
+while (fs.existsSync(`結果-${stage}-${n}.md`)) n++;
+const outPath = `結果-${stage}-${n}.md`;
 const text = `# ${stage}の結果\n\n- テストケース: ${mdPath}\n\n| ${OUT_COLS.join(' | ')} |\n|${OUT_COLS.map(() => '---').join('|')}|\n${outRows.join('\n')}\n`;
 try { fs.writeFileSync(outPath, text, { flag: 'wx' }); } catch (e) { stop(`書けない: ${outPath}: ${e.message}`); }
 
 // 書いたファイルを読み直し、列、行の ID の順、結果の 5 列の値の形を確かめる。元の md が変わっていないことも確かめる。
 const got = tables(fs.readFileSync(outPath, 'utf8').split('\n'))[0];
-const checks = { [RESULT]: VALUE, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /work\/results\/\S+\/report\.json/u };
+const checks = { [RESULT]: VALUE, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /results\/\S+\/report\.json/u };
 if (!got || got.cols.join(',') !== OUT_COLS.join(',')) errors.push(`${outPath}: 列が「${OUT_COLS.join('、')}」でない`);
 else {
   const gotIds = got.rows.map((r) => r[0]);

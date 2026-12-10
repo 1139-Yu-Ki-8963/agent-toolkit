@@ -12,13 +12,11 @@ import { maskText } from './read-masked.mjs';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
-// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
-// 元の md は読むだけで、書き換えない。
-const CASES = `cases/${stage}`;
-const PLACE = `${CASES}/テストケースの場所.txt`;
+// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+const PLACE = `テストケースの場所-${stage}.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
-const SORT = `${CASES}/仕分け.md`;
-const MATCH = `${CASES}/突き合わせ.md`;
+const SORT = `仕分け-${stage}.md`;
+const MATCH = `突き合わせ-${stage}.md`;
 const PROPOSAL = 'テストケースの修正の提案';
 // 実行しない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
@@ -84,72 +82,22 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 // 表の行を、列の名前を鍵にした組にする。
 const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
-// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
-// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
-// どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
-const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
-// 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
-// (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。
-// 戻り値: { files: [{ file, exists, pairs }](pairs は [変数の名前, 値] の配列)、users: [{ key, name, role, id, password, file }] }。
-// users は users.env が先、ファイルの中は <名前> の順。name は <名前> を英小文字にし、_ を - にした利用者の名前(ログインの状態の名前)。
-function readSecrets() {
-  const files = [];
-  const users = [];
-  for (const file of SECRET_FILES) {
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
-      if (e.code === 'ENOENT') { files.push({ file, exists: false, pairs: [] }); continue; }
-      throw new Error(`${file} を読めない(${e.code})`);
-    }
-    const pairs = Object.entries(parseEnv(text));
-    files.push({ file, exists: true, pairs });
-    const get = (key, k) => pairs.find(([n]) => n === `E2E_USER_${key}_${k}`)?.[1] ?? '';
-    const keys = [...new Set(pairs.map(([n]) => n.match(USER_VAR)?.[1]).filter(Boolean))].sort();
-    for (const key of keys) users.push({ key, name: key.toLowerCase().replaceAll('_', '-'), role: get(key, 'ROLE'), id: get(key, 'ID'), password: get(key, 'PASSWORD'), file });
-  }
-  return { files, users };
+// 環境変数のファイル(.env.local とパスワードのファイル)の字を node:util の parseEnv で読み、[名前, 値] の配列を返す(check-preparation-gates.mjs の envPairs と同じ)。
+const envPairs = (text) => Object.entries(parseEnv(text));
+// 値を囲む ` を外した字にする。
+const bare = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
+// 準備情報の アカウント.passwordFile の値から、パスワードのファイルの絶対パスを返す。値が空か「ない」のときと、欄がないときは null。
+// check-preparation-gates.mjs と setting-up-e2e-testing の passwordFilePath と同じく、アカウント.passwordFile は「ない」か絶対のパスとし、それ以外は読めない誤り(終了コード 2)を投げる。
+function passwordFilePath(info) {
+  const p = bare(info?.categories?.アカウント?.passwordFile?.value);
+  if (!p || p === 'ない') return null;
+  if (!path.isAbsolute(p) && !/^[A-Za-z]:[\\/]/.test(p)) throw new Unreadable('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない(check-password-file.mjs が出す path を書く)');
+  return p;
 }
-// 利用者の _ID と _PASSWORD の、min 文字以上の値を、長い順に返す(伏せる値は 4 文字以上、探す値は 6 文字以上)。
-const secretValues = (s, min) => [...new Set(s.users.flatMap((u) => [u.id, u.password]).filter((v) => v.length >= min))].sort((a, b) => b.length - a.length);
-// 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
-// 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
-// generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
-function secretProblems(s) {
-  const out = [];
-  for (const { file, pairs } of s.files) for (const [n] of pairs) if (!USER_VAR.test(n)) out.push(`${file}: 変数 ${n} が、E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれの形でもない`);
-  const where = new Map();
-  for (const u of s.users) {
-    if (where.has(u.key) && where.get(u.key) !== u.file) out.push(`利用者 ${u.key}: ${where.get(u.key)} と ${u.file} の両方にある(1 つのファイルだけに置く)`);
-    where.set(u.key, u.file);
-    for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
-    if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
-    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 足した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
-  }
-  return out;
-}
-// 呼び名ごとに、当たる利用者を引く役割の一覧を返す。_ROLE が呼び名と同じ利用者がいれば、呼び名だけ。いなくて、括弧(半角と全角)と鉤括弧の外の「か」で
-// 2 つ以上に分かれ、分けた役割のどれかに _ROLE が同じ利用者がいる呼び名(「A か B」)は、分けた役割ごと。ほかは、呼び名だけ。
-// 戻り値: [{ role, users }] の配列(users は _ROLE が role と同じ利用者。いないときは空)。
-function rolesOf(name, users) {
-  const has = (r) => users.filter((u) => u.role === r);
-  if (has(name).length > 0) return [{ role: name, users: has(name) }];
-  const parts = [''];
-  let depth = 0;
-  for (const c of name) {
-    if ('(（「'.includes(c)) depth++;
-    else if (')）」'.includes(c) && depth > 0) depth--;
-    if (c === 'か' && depth === 0) parts.push(''); else parts[parts.length - 1] += c;
-  }
-  const roles = parts.map((x) => x.trim()).filter(Boolean);
-  if (roles.length >= 2 && roles.some((r) => has(r).length > 0)) return roles.map((r) => ({ role: r, users: has(r) }));
-  return [{ role: name, users: [] }];
-}
-// ── secrets の利用者の読み取り、ここまで ──
 // 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
 const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
 
-const idOf = (f) => (typeof f === 'string' && f.startsWith(`${CASES}/${stage}-`) && f.endsWith('.e2e.ts') ? f.slice(`${CASES}/${stage}-`.length, -'.e2e.ts'.length) : null);
+const idOf = (f) => (typeof f === 'string' && f.startsWith(`tests/${stage}-`) && f.endsWith('.e2e.ts') ? f.slice(`tests/${stage}-`.length, -'.e2e.ts'.length) : null);
 const LEFT = /^(コードの誤り|準備の不足|時々落ちる)$/;
 const SORTED = /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/;
 // 仕分けの列「4 点の点検」の値の形と、4 点とも通った値。
@@ -206,10 +154,10 @@ function checkRows(reports) {
   const md = firstTable(MD);
   const want = values(md, 'ID');
   const skip = notRunIds();
-  const files = list(CASES).filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
+  const files = list('tests').filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
   const rs = results(reports).filter((x) => x.kind === 'test');
   for (const id of want) {
-    const f = `${CASES}/${stage}-${id}.e2e.ts`;
+    const f = `tests/${stage}-${id}.e2e.ts`;
     if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 実行しない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN.join('」か「')}」で始まる提案を持つ行か、前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行)なのに、${f} がある`); continue; }
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
@@ -217,7 +165,7 @@ function checkRows(reports) {
     if (mine.length === 0) fail(`${id}: report の中の ${f} のテストが 0 件(1 件以上のはず)`);
     else if (bad.length > 0 && !ok.has(id)) fail(`${id}: ${bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、')}(仕分けで、アプリの不具合か保留に分かれていない)`);
   }
-  for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`${CASES}/${f}: テストケースの md にない行のファイル`); }
+  for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`tests/${f}: テストケースの md にない行のファイル`); }
 }
 // 実行しない行の ID を返す。実行しない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、
 // 元の md の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson)とする。
@@ -234,11 +182,11 @@ function notRunIds() {
   }
   return out;
 }
-// 1 ファイルずつ実行した結果の report.json(work/results/single/<工程>-*/report.json)を集める。
+// 1 ファイルずつ実行した結果の report.json(results/single/<工程>-*/report.json)を集める。
 function singleReports() {
-  const dirs = list('work/results/single').filter((d) => d.startsWith(`${stage}-`));
-  if (dirs.length === 0) throw new Unreadable(`work/results/single/${stage}-*/report.json がない`);
-  return dirs.map((d) => `work/results/single/${d}/report.json`);
+  const dirs = list('results/single').filter((d) => d.startsWith(`${stage}-`));
+  if (dirs.length === 0) throw new Unreadable(`results/single/${stage}-*/report.json がない`);
+  return dirs.map((d) => `results/single/${d}/report.json`);
 }
 
 // ── 保留の行の確かめ。check-end-conditions.mjs と write-results-md.mjs に、ここから heldRows までを同じ形で写す。──
@@ -264,8 +212,8 @@ function heldRows(t, p, sortName, matchName) {
 }
 // ── 保留の行の確かめ、ここまで ──
 
-const ALL1 = ['work/results/all-1/report.json'];
-const ALL2 = ['work/results/all-2/report.json'];
+const ALL1 = ['results/all-1/report.json'];
+const ALL2 = ['results/all-2/report.json'];
 const CONDITIONS = [
   ['all-1 の report', () => checkReport(ALL1)],
   ['all-1 の rows', () => checkRows(ALL1)],
@@ -332,7 +280,7 @@ const CONDITIONS = [
     // ID ごとの最後の変更の、変えた後の文が今のテストのファイルにあり、変える前の文がない(空白の違いは見ない)。
     const flat = (x) => x.replace(/\s+/g, ' ').trim();
     for (const [id, c] of lastChange) {
-      const f = `${CASES}/${stage}-${id}.e2e.ts`;
+      const f = `tests/${stage}-${id}.e2e.ts`;
       let text;
       try { text = flat(fs.readFileSync(f, 'utf8')); } catch { fail(`${SORT}: ${id}: ${f} を読めない`); continue; }
       for (const x of c.a) if (!text.includes(flat(x))) fail(`${SORT}: ${id}: 変えた後の確かめる文「${x}」が ${f} にない`);
@@ -355,25 +303,37 @@ const CONDITIONS = [
     if (r.status === 2 || r.status === null) throw new Unreadable(out[0] ?? 'check-test-files.mjs を実行できない');
     if (r.status !== 0) for (const l of out) fail(l);
   }],
-  // secrets/ の 2 つのファイルが secretProblems の形に合い(同じ <名前> が 2 つのファイルの両方にないことを含む)、利用者の _ID と _PASSWORD の 6 文字以上の値が、
-  // 元の md のほかの、info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ のファイルにない(準備の検査 9 と同じ範囲を探す。元の md が字のまま書いたパスワードも、
-  // テストのファイルや結果のファイルに写っていれば見つける)。元の md は、実のパスで比べて探す先から外す。
-  // 値は出さず、ファイルの名前と種類の数と利用者の <名前> だけを出す。secrets/ のファイルを読めないときは、読めない理由の符号を持つ誤りを投げる(終了コード 2。準備の検査 9 と同じ)。
+  // .env.local と、準備情報.json の アカウント.passwordFile が指すパスワードのファイル(「ない」でないとき)の 6 文字以上の値が、元の md のほかの、
+  // コードと md と、準備情報.json と 準備情報.html と 準備情報/ の HTML にない(準備の検査 9 と同じ範囲を探す。元の md が字のまま書いたパスワードも、
+  // テストのファイルや結果のファイルに写っていれば見つける)。元の md は、実のパスで比べて探す先から外す。同じ変数の名前が 2 つのファイルの両方にないことも見る。
+  // 値は出さず、ファイルの名前と種類の数と変数の名前だけを出す。.env.local がないときは、値のないファイルとして扱い、
+  // 6 文字以上の値が 1 つもないときは、準備情報.json がないか、use が「使う」のアカウントがあるときだけ違反にする。
+  // パスワードのファイルがないときは違反にし、読めないときは、読めない理由の符号を持つ誤りを投げる(終了コード 2。準備の検査 9 と同じ)。
   ['秘密の値', () => {
-    const sec = readSecrets();
-    secretProblems(sec).forEach(fail);
-    const vals = secretValues(sec, 6);
+    let info = null;
+    try { info = JSON.parse(fs.readFileSync('準備情報.json', 'utf8')); } catch { info = null; }
+    const pw = passwordFilePath(info);
+    const local = fs.existsSync('.env.local') ? envPairs(read('.env.local')) : [];
+    if (pw && !fs.existsSync(pw)) fail(`パスワードのファイル ${pw}(準備情報の アカウント.passwordFile)がない(使う人が置くか、step 5-1 で use を決め直す)`);
+    let file = [];
+    if (pw && fs.existsSync(pw)) { try { file = envPairs(fs.readFileSync(pw, 'utf8')); } catch (e) { throw new Unreadable(`パスワードのファイル ${pw}(準備情報の アカウント.passwordFile)を読めない(${e.code})`); } }
+    const inLocal = new Set(local.map(([n]) => n));
+    for (const n of new Set(file.map(([k]) => k))) if (inLocal.has(n)) fail(`変数 ${n} が、.env.local とパスワードのファイル(準備情報の アカウント.passwordFile)の両方にある(1 か所だけに置く)`);
+    const vals = [...new Set([...local, ...file].map(([, v]) => v).filter((v) => v && v.length >= 6))];
+    const accounts = Array.isArray(info?.categories?.アカウント?.accounts) ? info.categories.アカウント.accounts : [];
+    if (vals.length === 0 && (!info || accounts.some((a) => bare(a?.use) === '使う'))) fail('.env.local とパスワードのファイルに、6 文字以上の値がない(use が「使う」のアカウントがある)');
     const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
     const given = real(MD);
-    for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', 'work/.e2e/try-files']).filter((x) => real(x) !== given)) {
-      let text;
-      try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
-      const n = vals.filter((v) => text.includes(v)).length;
+    const mds = fs.readdirSync('.').filter((n) => n.endsWith('.md'));
+    for (const f of walk(['tests', 'prep', 'services', 'tools', 'e2e.config.ts', '準備情報.json', '準備情報.html', '準備情報', ...mds]).filter((x) => real(x) !== given)) {
+      let s;
+      try { s = fs.readFileSync(f, 'utf8'); } catch { continue; }
+      const n = vals.filter((v) => s.includes(v)).length;
       if (n > 0) fail(`${f.split(path.sep).join('/')}: 秘密の値が ${n} 種類ある`);
     }
   }],
   // 試しのファイルの置き場がない。
-  ['試しのファイル', () => { if (fs.existsSync('work/.e2e/try-files')) fail('work/.e2e/try-files が残っている'); }],
+  ['試しのファイル', () => { if (fs.existsSync('.e2e/try-files')) fail('.e2e/try-files が残っている'); }],
 ];
 
 // 条件を順にすべて確かめ、条件ごとの終了コードを決める。出力は、終わりにまとめて出す。

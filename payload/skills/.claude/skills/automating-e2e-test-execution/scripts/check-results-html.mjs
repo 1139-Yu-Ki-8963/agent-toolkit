@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // render-results-html.mjs が書いたテスト結果のレポートの HTML を確かめる(step 7-3)。
-// 1. 件数が md と同じか(結果のファイル cases/<工程>/結果-<番号>.md の行と結果の値ごとの数、仕分けの行、提案の行、記録の最後の節の行、目次の件数、画面のカードと表の行)
+// 1. 件数が md と同じか(結果のファイル 結果-<工程>-<番号>.md の行と結果の値ごとの数、仕分けの行、提案の行、記録の最後の節の行、目次の件数、画面のカードと表の行)
 // 2. リンクの先が、すべてあるか(# のリンクはページの中の id、ほかのリンクは HTML のフォルダから見たファイル)
 // 3. 幅 375px と 1280px で、7 つの画面(375px では目次を開いた形も)が、ページの幅が画面の幅を超えず、横に動く枠の外の要素がはみ出さず、
 //    高さが 20,000px を超えないか(Playwright で測る。designing-black-box-test-cases の check-html.js と同じ測り方)
@@ -52,14 +52,13 @@ let summary;
 try { summary = JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)[1]); } catch { stop(`${htmlPath} に、summary の欄がないか JSON として読めない`); }
 
 // ---------- 1. 件数 ----------
-const CASES = `cases/${stage}`;
-const md = tables(read(`${CASES}/結果-${no}.md`))[0];
+const md = tables(read(`結果-${stage}-${no}.md`))[0];
 const rc = md ? md.cols.indexOf(RESULT) : -1;
-if (rc < 0) stop(`${CASES}/結果-${no}.md に、列「${RESULT}」を持つ表がない`);
+if (rc < 0) stop(`結果-${stage}-${no}.md に、列「${RESULT}」を持つ表がない`);
 const vals = md.rows.map((r) => r[rc]);
-const prop = tables(read(`${CASES}/突き合わせ.md`)).find((x) => x.title === 'テストケースの修正の提案');
-const sort = tables(read(`${CASES}/仕分け.md`))[0];
-const rec = read(`${CASES}/記録.md`);
+const prop = tables(read(`突き合わせ-${stage}.md`)).find((x) => x.title === 'テストケースの修正の提案');
+const sort = tables(read(`仕分け-${stage}.md`))[0];
+const rec = read(`記録-${stage}.md`);
 const last = tables(rec.slice(Math.max(rec.lastIndexOf('\n## E2E テストの作成と実行'), 0)));
 const want = {
   cases: vals.length, pass: vals.filter((v) => v === '合格').length, fail: vals.filter((v) => v.startsWith('不合格')).length, hold: vals.filter((v) => v.startsWith('保留')).length,

@@ -54,7 +54,7 @@ const testBase = (text.match(/^- テストベース:\s*(.*)$/m)?.[1] ?? '').spli
 
 // 準備の検査と automating-e2e-test-execution が元の md を見つけるための、元の md の絶対パスと、それを 1 行で書く場所のファイルのパス。
 const absPath = fs.realpathSync(mdPath);
-const placePath = path.join(path.resolve(appPath), 'e2e', 'cases', stage, 'テストケースの場所.txt');
+const placePath = path.join(path.resolve(appPath), 'e2e', `テストケースの場所-${stage}.txt`);
 
 const result = { 工程: stage, 形の問題: formProblem, 行の数: ids.length, '行の ID': ids, 足りない列と節: missing, '元の md の絶対パス': absPath, 場所のファイルのパス: placePath, テストベース: testBase };
 console.log(JSON.stringify(result, null, 2));

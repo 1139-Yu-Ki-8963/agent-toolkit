@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // inspect-test-case-md.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,7 @@ try {
   check('工程を読む', j.工程 === '結合');
   check('15 列の形は形の問題を「なし」にする', j.形の問題 === 'なし');
   check('テストベースを読む', j.テストベース.join(',') === 'a.md,b.md');
-  check('元の md の絶対パスと、場所のファイルのパスを出す', j['元の md の絶対パス'] === fs.realpathSync(md) && j.場所のファイルのパス === path.join(app, 'e2e', 'cases', '結合', 'テストケースの場所.txt'));
+  check('元の md の絶対パスと、場所のファイルのパスを出す', j['元の md の絶対パス'] === fs.realpathSync(md) && j.場所のファイルのパス === path.join(app, 'e2e', 'テストケースの場所-結合.txt'));
   check('写しのパスを出さない', !('写しのパス' in j) && !('写しが結果の値を持つ' in j));
   // 14 列の例 1(注文の一覧と詳細、結合、古い名前の列「結果」、テストベースあり)。
   const old1 = path.join(tmp, 'old1.md');

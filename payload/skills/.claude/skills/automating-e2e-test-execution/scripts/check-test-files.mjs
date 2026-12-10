@@ -10,18 +10,15 @@ import { maskText } from './read-masked.mjs';
 const [stage] = process.argv.slice(2);
 const errors = [];
 const fail = (m) => errors.push(m);
-// 出力の行のパスワードの字を、read-masked.mjs と同じ決まりで伏せる関数。secrets/ の 2 つのファイルを読んだあとに、その値も伏せる形に置き換える。
+// 出力の行のパスワードの字を、read-masked.mjs と同じ決まりで伏せる関数。パスワードのファイルを読んだあとに、その値も伏せる形に置き換える。
 let mask = (m) => maskText(m);
 const usage = (m) => { console.log(`呼び出しの誤り: ${mask(m)}`); process.exit(2); };
 if (!stage) usage('check-test-files.mjs <工程>');
-// 工程ごとのファイル(テストのファイル、場所のファイル)は cases/<工程>/ に、準備情報は info/ に置く。
-const CASES = `cases/${stage}`;
-const INFO = 'info/準備情報.json';
-if (!fs.existsSync(CASES)) usage(`フォルダがない: ${CASES}`);
+if (!fs.existsSync('tests')) usage('フォルダがない: tests');
 if (!fs.existsSync('e2e.config.ts')) usage('ファイルがない: e2e.config.ts');
-if (!fs.existsSync(INFO)) usage(`ファイルがない: ${INFO}`);
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
-const PLACE = `${CASES}/テストケースの場所.txt`;
+if (!fs.existsSync('準備情報.json')) usage('ファイルがない: 準備情報.json');
+// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+const PLACE = `テストケースの場所-${stage}.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 if (!fs.existsSync(MD)) usage(`ファイルがない: ${MD}`);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return usage(`読めない: ${p}(${e.code})`); } };
@@ -69,7 +66,7 @@ const objs = (t) => (t ? t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) 
 // ── URL を開く呼び出しの確かめ。setting-up-e2e-testing の check-e2e-setup.mjs の CODE_EXT から checkOpenUrls までの写し。──
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
-const URL_ROOTS = ['lib', 'cases', 'work/.e2e/try-files'];
+const URL_ROOTS = ['tests', 'prep', 'services', '.e2e/try-files'];
 // 画面の操作の受け手の名前(e2e の fixture の名前と、ブラウザの大域の名前)と、location を持つ大域の名前。
 const SCREEN = ['app', 'page', 'window', 'location'];
 const GLOBALS = ['window', 'document', 'globalThis', 'self'];
@@ -337,12 +334,12 @@ function startUrls(cases) {
 
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
 // 引数: stage は工程の語。cases はテストケースの md の行の { id, pre, steps, prep }(列「前提条件」「手順」「準備」の字)。
-// files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。lib/auth.setup.e2e.ts も入れる)。
+// files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。tests/auth.setup.e2e.ts も入れる)。
 // login は loginUrlsFrom の値({ login, home })。roots は読むフォルダ(既定は URL_ROOTS)。
-// ID の目印は、cases/<工程>/ の直下の <工程>-<ID>.e2e.* と 試し-<ID>.e2e.* と、work/.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
-// cases/<工程>/準備の確かめ.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しの括弧の中だけとする。
+// ID の目印は、tests/ の直下の <工程>-<ID>.e2e.* と、.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
+// tests/準備の確かめ-<工程>.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しの括弧の中だけとする。
 // ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。
-// lib/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
+// tests/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
 function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
@@ -353,15 +350,15 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ids = cases.map((c) => c.id);
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
-  const byName = new RegExp(`^(?:cases/${esc(stage)}/(?:${esc(stage)}|試し)|work/\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
-  const prepFile = new RegExp(`^cases/${esc(stage)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^(?:tests/${esc(stage)}|\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const prepFile = new RegExp(`^tests/準備の確かめ-${esc(stage)}\\.e2e\\.[a-z]+$`, 'u');
   const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
   const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`));
   for (const f of files) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
-    const auth = f.path === 'lib/auth.setup.e2e.ts';
+    const auth = f.path === 'tests/auth.setup.e2e.ts';
     const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
     const groups = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => { const [a, b] = argsSpan(bare, s.indexOf('(', m.index)); return { a, b, id: m[2] }; }) : [];
     const said = new Set();
@@ -526,12 +523,12 @@ function blocksAt(bare, at) {
   return stack;
 }
 
-// cases/<工程>/<工程>-*.e2e.ts が 1 つ以上あり、すべてが expect( を持つ。
-const files = fs.readdirSync(CASES).filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
-if (files.length === 0) fail(`${CASES}/${stage}-*.e2e.ts がない`);
-for (const f of files) if (!new RegExp(EXPECT.source).test(read(path.join(CASES, f)))) fail(`${CASES}/${f}: expect がない`);
+// tests/<工程>-*.e2e.ts が 1 つ以上あり、すべてが expect( を持つ。
+const files = fs.readdirSync('tests').filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
+if (files.length === 0) fail(`tests/${stage}-*.e2e.ts がない`);
+for (const f of files) if (!new RegExp(EXPECT.source).test(read(path.join('tests', f)))) fail(`tests/${f}: expect がない`);
 // コードのファイルが、AI の手順(agent)を使わず、パスワードを文字列で書かない。
-const code = walk([CASES, 'lib', 'e2e.config.ts']).filter((f) => CODE_EXT.test(f));
+const code = walk(['tests', 'prep', 'services', 'e2e.config.ts']).filter((f) => CODE_EXT.test(f));
 for (const f of code) {
   const s = read(f);
   const shown = f.split(path.sep).join('/');
@@ -550,81 +547,21 @@ for (const f of code) {
 const mdT = tables(read(MD))[0];
 if (!mdT || !mdT.cols.includes('ID') || !mdT.cols.includes('前提条件') || !mdT.cols.includes('期待結果')) usage(`${MD} の最初の表に、列「ID」「前提条件」「期待結果」がない`);
 let info;
-try { info = JSON.parse(read(INFO)); } catch { usage(`${INFO} が JSON でない`); }
+try { info = JSON.parse(read('準備情報.json')); } catch { usage('準備情報.json が JSON でない'); }
 
-// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
-// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
-// どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
-const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
-// 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
-// (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。
-// 戻り値: { files: [{ file, exists, pairs }](pairs は [変数の名前, 値] の配列)、users: [{ key, name, role, id, password, file }] }。
-// users は users.env が先、ファイルの中は <名前> の順。name は <名前> を英小文字にし、_ を - にした利用者の名前(ログインの状態の名前)。
-function readSecrets() {
-  const files = [];
-  const users = [];
-  for (const file of SECRET_FILES) {
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
-      if (e.code === 'ENOENT') { files.push({ file, exists: false, pairs: [] }); continue; }
-      throw new Error(`${file} を読めない(${e.code})`);
-    }
-    const pairs = Object.entries(parseEnv(text));
-    files.push({ file, exists: true, pairs });
-    const get = (key, k) => pairs.find(([n]) => n === `E2E_USER_${key}_${k}`)?.[1] ?? '';
-    const keys = [...new Set(pairs.map(([n]) => n.match(USER_VAR)?.[1]).filter(Boolean))].sort();
-    for (const key of keys) users.push({ key, name: key.toLowerCase().replaceAll('_', '-'), role: get(key, 'ROLE'), id: get(key, 'ID'), password: get(key, 'PASSWORD'), file });
-  }
-  return { files, users };
-}
-// 利用者の _ID と _PASSWORD の、min 文字以上の値を、長い順に返す(伏せる値は 4 文字以上、探す値は 6 文字以上)。
-const secretValues = (s, min) => [...new Set(s.users.flatMap((u) => [u.id, u.password]).filter((v) => v.length >= min))].sort((a, b) => b.length - a.length);
-// 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
-// 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
-// generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
-function secretProblems(s) {
-  const out = [];
-  for (const { file, pairs } of s.files) for (const [n] of pairs) if (!USER_VAR.test(n)) out.push(`${file}: 変数 ${n} が、E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれの形でもない`);
-  const where = new Map();
-  for (const u of s.users) {
-    if (where.has(u.key) && where.get(u.key) !== u.file) out.push(`利用者 ${u.key}: ${where.get(u.key)} と ${u.file} の両方にある(1 つのファイルだけに置く)`);
-    where.set(u.key, u.file);
-    for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
-    if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
-    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 足した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
-  }
-  return out;
-}
-// 呼び名ごとに、当たる利用者を引く役割の一覧を返す。_ROLE が呼び名と同じ利用者がいれば、呼び名だけ。いなくて、括弧(半角と全角)と鉤括弧の外の「か」で
-// 2 つ以上に分かれ、分けた役割のどれかに _ROLE が同じ利用者がいる呼び名(「A か B」)は、分けた役割ごと。ほかは、呼び名だけ。
-// 戻り値: [{ role, users }] の配列(users は _ROLE が role と同じ利用者。いないときは空)。
-function rolesOf(name, users) {
-  const has = (r) => users.filter((u) => u.role === r);
-  if (has(name).length > 0) return [{ role: name, users: has(name) }];
-  const parts = [''];
-  let depth = 0;
-  for (const c of name) {
-    if ('(（「'.includes(c)) depth++;
-    else if (')）」'.includes(c) && depth > 0) depth--;
-    if (c === 'か' && depth === 0) parts.push(''); else parts[parts.length - 1] += c;
-  }
-  const roles = parts.map((x) => x.trim()).filter(Boolean);
-  if (roles.length >= 2 && roles.some((r) => has(r).length > 0)) return roles.map((r) => ({ role: r, users: has(r) }));
-  return [{ role: name, users: [] }];
-}
-// ── secrets の利用者の読み取り、ここまで ──
-
-// secrets/ の 2 つのファイルを読む。読めないとき(EPERM ほか)は、理由を出して 2 で終える。値は出さない。
-let secrets;
-try { secrets = readSecrets(); } catch (e) { usage(e.message); }
-// 利用者のパスワードの変数の名前と値の組(テストケースの md が字のまま書いたパスワードは、users.env の既にある利用者のパスワード)。
-const pwPairs = secrets.users.filter((u) => u.password !== '').map((u) => [`E2E_USER_${u.key}_PASSWORD`, u.password]);
-// 出力の行の、利用者の _ID と _PASSWORD の 4 文字以上の値を「<パスワードの字>」に伏せる(元の md の期待結果の文を出す違反の行も、パスワードの字を出さない)。
-const hidden = secretValues(secrets, 4);
+// 準備情報の アカウント.passwordFile(「ない」か絶対のパス)が指すパスワードのファイルを node:util の parseEnv で読む。それ以外の値と、読めないときは、理由を出して 2 で終え、
+// ファイルがないときは違反にする(setting-up-e2e-testing の passwordFilePairs と同じ)。
+// .env.local は読まない(テストケースが字のまま書いたパスワードは、パスワードのファイルに置くため)。値は出さない。
+const pwPath = String(info?.categories?.アカウント?.passwordFile?.value ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
+if (pwPath && pwPath !== 'ない' && !path.isAbsolute(pwPath) && !/^[A-Za-z]:[\\/]/.test(pwPath)) usage('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない(check-password-file.mjs が出す path を書く)');
+const pwGiven = Boolean(pwPath) && pwPath !== 'ない';
+if (pwGiven && !fs.existsSync(pwPath)) fail(`パスワードのファイル ${pwPath}(準備情報の アカウント.passwordFile)がない(使う人が置くか、step 5-1 で use を決め直す)`);
+const pwPairs = pwGiven && fs.existsSync(pwPath) ? Object.entries(parseEnv(read(pwPath))).filter(([, v]) => v !== '') : [];
+// 出力の行の、パスワードのファイルの 4 文字以上の値を「<パスワードの字>」に伏せる(元の md の期待結果の文を出す違反の行も、パスワードの字を出さない)。
+const hidden = [...new Set(pwPairs.map(([, v]) => v).filter((v) => v.length >= 4))].sort((a, b) => b.length - a.length);
 const fileMask = (m) => hidden.reduce((x, v) => x.split(v).join('<パスワードの字>'), String(m));
 mask = (m) => maskText(fileMask(m));
-// テストのファイルと部品(注記を含む)が、利用者のパスワードの値を字のまま持てば違反にする。元の md が字のまま書いたパスワードを、手順の注記や fill( に写した形を見つけるため。
+// テストのファイルと部品(注記を含む)が、パスワードのファイルの値を字のまま持てば違反にする。元の md が字のまま書いたパスワードを、手順の注記や fill( に写した形を見つけるため。
 // 6 文字以上の値は、どこにあっても違反にし、6 文字より短い値は、元の md にあり、引用符か鉤括弧で囲んだ字(fill('<値>') や注記の「<値>」)のときだけ違反にする。
 const mdText = read(MD);
 for (const f of code) {
@@ -634,16 +571,16 @@ for (const f of code) {
     const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = v.length >= 6 ? null : new RegExp(`(['"\`「])${esc}(['"\`」])`, 'u');
     if (re && !mdText.includes(v)) continue;
-    lines.forEach((l, k) => { if (re ? re.test(l) : l.includes(v)) fail(`${shown}:${k + 1}: secrets/ の変数 ${name} の値を字のまま書いている(パスワードは credentials.user(userFor('<呼び名>')).password で入れ、元の md から写す注記では「<パスワードの字>」に置き換える)`); });
+    lines.forEach((l, k) => { if (re ? re.test(l) : l.includes(v)) fail(`${shown}:${k + 1}: パスワードのファイルの変数 ${name} の値を字のまま書いている(パスワードは credentials.user('<e2e の名前>').password で入れ、元の md から写す注記では「<パスワードの字>」に置き換える)`); });
   }
 }
 const listOf = (cat, key) => { const v = info?.categories?.[cat]?.[key]; return Array.isArray(v) ? v : []; };
 const rows = objs(mdT);
 const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'], steps: r['手順'] ?? '', prep: r['準備'] ?? '' }));
 
-// cases/<工程>/ と lib/ の中の、コードの拡張子のすべてのファイル(lib/auth.setup.e2e.ts を含む。node_modules と sessions も読む)を、
-// 準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。work/.e2e/try-files/ は読まず、読む部品の先が cases/<工程>/ と lib/ の外なら違反にする。
-const ROOTS = [CASES, 'lib'];
+// tests/、prep/、services/ の中の、コードの拡張子のすべてのファイル(tests/auth.setup.e2e.ts を含む。node_modules と sessions も読む)を、
+// 準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。.e2e/try-files/ は読まず、読む部品の先が tests/、prep/、services/ の外なら違反にする。
+const ROOTS = ['tests', 'prep', 'services'];
 const opens = walk(ROOTS, null)
   .filter((f) => CODE_EXT.test(f))
   .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
@@ -663,11 +600,11 @@ for (const f of files) {
   const id = f.slice(stage.length + 1, -'.e2e.ts'.length);
   const row = rows.find((r) => r.ID === id);
   if (!row) continue;
-  const text = read(path.join(CASES, f));
+  const text = read(path.join('tests', f));
   const s = blankCode(text);
   const bare = blankCode(text, true);
   const lines = text.split('\n');
-  const at = (re, msg, src = bare) => { for (const x of src.matchAll(re)) if (bare[x.index] === s[x.index]) fail(`${CASES}/${f}:${bare.slice(0, x.index).split('\n').length}: ${msg}`); };
+  const at = (re, msg, src = bare) => { for (const x of src.matchAll(re)) if (bare[x.index] === s[x.index]) fail(`tests/${f}:${bare.slice(0, x.index).split('\n').length}: ${msg}`); };
   // 確かめる文を無効にする形と、別の名前の expect と、角括弧のマッチャーを違反にする。
   at(/\btest\s*(?:\.\s*[\w$]+\s*)*\.\s*(?:fixme|skip|only)\s*\(|\bdescribe\s*\.\s*(?:fixme|skip|only)\s*\(/g, 'test.fixme、test.skip、test.only で確かめる文を実行しない形にしている');
   at(/\bexpect\s+as\b|\bexpect\s*\.\s*configure\s*\(|=\s*expect\s*[;,\n)]|\bexpect\s*\[/g, 'expect を別の名前か角括弧で呼んでいる');
@@ -681,7 +618,7 @@ for (const f of files) {
   // 期待結果の番号ごとの、注記の行から次の注記の前までの範囲。
   // 「A か B」の行は、役割ごとのテストが同じ注記を持つので、注記のすべての出現を範囲にする。
   const regions = items.flatMap((it) => {
-    // 注記は期待結果の文のままとし、元の md が字のまま書いたパスワードの字だけは「<パスワードの字>」に置き換えた形(secrets/ の値か、read-masked.mjs の決まりで伏せた形)も許す。
+    // 注記は期待結果の文のままとし、元の md が字のまま書いたパスワードの字だけは「<パスワードの字>」に置き換えた形(パスワードのファイルの値か、read-masked.mjs の決まりで伏せた形)も許す。
     const froms = lines.map((l, k) => ([it.text, fileMask(it.text), maskText(it.text), mask(it.text)].some((t) => `// 期待結果 ${it.n}. ${t}` === l.trim()) ? k : -1)).filter((k) => k >= 0);
     return (froms.length > 0 ? froms : [-1]).map((from) => {
       let to = from + 1;
@@ -692,9 +629,9 @@ for (const f of files) {
   // テストの本体の中で、expect より前の return を違反にする。
   const stmts = expectStatements(text);
   const lastExpect = stmts.length > 0 ? stmts[stmts.length - 1].at : -1;
-  for (const x of s.matchAll(/\breturn\b/g)) if (bare[x.index] === s[x.index] && x.index < lastExpect && blocksAt(bare, x.index).length <= 1) fail(`${CASES}/${f}:${s.slice(0, x.index).split('\n').length}: テストの本体で、expect の文より前に return している`);
+  for (const x of s.matchAll(/\breturn\b/g)) if (bare[x.index] === s[x.index] && x.index < lastExpect && blocksAt(bare, x.index).length <= 1) fail(`tests/${f}:${s.slice(0, x.index).split('\n').length}: テストの本体で、expect の文より前に return している`);
   for (const st of stmts) {
-    const where = `${CASES}/${f}:${st.line}:`;
+    const where = `tests/${f}:${st.line}:`;
     const before = s.slice(0, st.at);
     if (!/\bawait\s*$/.test(before)) fail(`${where} await のない expect の文`);
     const kinds = blocksAt(bare, st.at);
@@ -734,59 +671,31 @@ for (const f of files) {
   }
   // 期待結果の番号ごとに、注記「// 期待結果 <番号>. <期待結果の文>」があり、次の注記までに expect の文があり、その照合値に期待結果の「」の値がすべてある。
   for (const r of regions) {
-    if (r.from < 0) { fail(`${CASES}/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
-    if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
-    // 利用者のパスワードの「」の値と、read-masked.mjs の決まりで伏せる「」の値は、照合値に書かない(credentials.user(...).password で入れる値で、AI は伏せた字を読まない)。
-    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x) && quotedOf(maskText(r.text)).includes(x))) if (!r.got.includes(q)) fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
+    if (r.from < 0) { fail(`tests/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
+    if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
+    // パスワードのファイルの値の「」の値と、read-masked.mjs の決まりで伏せる「」の値は、照合値に書かない(credentials.user(...).password で入れる値で、AI は伏せた字を読まない)。
+    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x) && quotedOf(maskText(r.text)).includes(x))) if (!r.got.includes(q)) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
     // 期待結果の文を「」の外の読点で節に分け、「」の値を 2 つ以上持つ節(「状態」に「受付」と出る)は、その値のすべてを 1 つの expect の文(ロケーターを入れた変数を作った文を含む)の照合値に持つ。
     for (const part of clausesOf(r.text)) {
       const qs = quotedOf(part);
-      if (qs.length >= 2 && qs.every((q) => r.got.includes(q)) && !r.sets.some((set) => qs.every((q) => set.includes(q)))) fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の「${qs.join('」「')}」を、1 つの expect の文で確かめていない(ラベルと値を別々の確かめに分けず、その項目の部品への 1 つの確かめで見る)`);
+      if (qs.length >= 2 && qs.every((q) => r.got.includes(q)) && !r.sets.some((set) => qs.every((q) => set.includes(q)))) fail(`tests/${f}:${r.from + 1}: 期待結果 ${r.n} の「${qs.join('」「')}」を、1 つの expect の文で確かめていない(ラベルと値を別々の確かめに分けず、その項目の部品への 1 つの確かめで見る)`);
     }
   }
 }
 
-// 呼び名を、括弧(半角と全角)と鉤括弧の外の「か」で分けた語の配列を返す(「A か B」の呼び名の役割。分かれないときは、呼び名だけ)。
-function splitOr(name) {
-  const out = [''];
-  let depth = 0;
-  for (const c of name) {
-    if ('(（「'.includes(c)) depth++;
-    else if (')）」'.includes(c) && depth > 0) depth--;
-    if (c === 'か' && depth === 0) out.push(''); else out[out.length - 1] += c;
-  }
-  return out.map((x) => x.trim()).filter(Boolean);
-}
-// テストの session は userFor('<呼び名>') とし、呼び名は、その行の前提条件の「だれ:」の呼び名か、それを「か」で分けた役割とする(lib/users.mjs が secrets/ から利用者を引く)。
-// credentials.user( の引数は userFor('<呼び名>') とする。
-// 「A か B」の呼び名の行(rolesOf が、secrets/ の利用者から役割を 2 つ以上返す行)は、役割ごとに、題名の末尾が「(<役割>)」で、session が userFor('<役割>') のテストを持つ。
+// 「A か B」の呼び名の行(準備情報の アカウント.usages に、欄 caseName が同じで欄 caseIds にその ID を持つ行が 2 行以上ある行)は、
+// 役割ごとに、題名の末尾が「(<役割>)」で、session がその行の e2e の名前のテストを、テストのファイルに持つ。
+const acc = listOf('アカウント', 'usages');
 for (const f of files) {
   const id = f.slice(stage.length + 1, -'.e2e.ts'.length);
   const row = rows.find((r) => r.ID === id);
-  if (!row) continue;
-  const text = blankCode(read(path.join(CASES, f)));
-  const lineOf = (i) => text.slice(0, i).split('\n').length;
+  if (!row || acc.length === 0) continue;
+  const tests = [...blankCode(read(path.join('tests', f))).matchAll(/\btest\s*\(\s*(['"`])((?:(?!\1).)*)\1\s*,\s*\{([^}]*)\}/g)].map((m) => ({ title: m[2], session: m[3].match(/\bsession\s*:\s*(['"`])([^'"`]+)\1/)?.[2] }));
   const names = whoNames(row['前提条件'] ?? '');
-  const allowedNames = new Set(names.flatMap((n) => [n, ...splitOr(n)]));
-  const USER_FOR = /^userFor\s*\(\s*(['"`])([^'"`]+)\1\s*\)$/;
-  const tests = [...text.matchAll(/\btest\s*\(\s*(['"`])((?:(?!\1).)*)\1\s*,\s*\{([^}]*)\}/g)].map((m) => {
-    const raw = m[3].match(/\bsession\s*:\s*([^,}]+)/)?.[1]?.trim();
-    return { at: m.index, title: m[2], raw, session: raw === undefined ? undefined : raw.match(USER_FOR)?.[2] ?? null };
-  });
-  for (const t of tests) {
-    if (t.raw === undefined) continue;
-    if (t.session === null) fail(`${CASES}/${f}:${lineOf(t.at)}: テスト「${t.title}」の session が「${t.raw}」で、userFor('<呼び名>') の形でない(利用者は lib/users.mjs の userFor で呼び名から引く)`);
-    else if (!allowedNames.has(t.session)) fail(`${CASES}/${f}:${lineOf(t.at)}: テスト「${t.title}」の session の呼び名「${t.session}」が、${id} の前提条件の「だれ:」の呼び名(${[...allowedNames].join('、') || 'なし'})にない`);
-  }
-  for (const m of text.matchAll(/\bcredentials\s*\.\s*user\s*\(/g)) {
-    const [a, b] = argsSpan(text, m.index + m[0].length - 1);
-    const arg = text.slice(a + 1, b - 1).trim();
-    if (!USER_FOR.test(arg)) fail(`${CASES}/${f}:${lineOf(m.index)}: credentials.user( の引数が「${arg}」で、userFor('<呼び名>') の形でない`);
-  }
   for (const name of names) {
-    const roles = rolesOf(name, secrets.users);
-    if (roles.length < 2) continue;
-    for (const r of roles) if (!tests.some((t) => t.session === r.role && t.title.endsWith(`(${r.role})`))) fail(`${CASES}/${f}: 呼び名「${name}」の役割「${r.role}」のテストがない(「A か B」の行は、役割を 1 つに選ばず、役割ごとに、題名の末尾が「(<役割>)」で session が userFor('${r.role}') のテストを書く)`);
+    const mine = acc.filter((r) => r.caseName === name && Array.isArray(r.caseIds) && r.caseIds.includes(id));
+    if (mine.length < 2) continue;
+    for (const r of mine) if (!tests.some((t) => t.session === r.e2eName && t.title.endsWith(`(${r.role})`))) fail(`tests/${f}: 呼び名「${name}」の役割「${r.role}」(e2e の名前 ${r.e2eName})のテストがない(「A か B」の行は、役割を 1 つに選ばず、役割ごとに、題名の末尾が「(<役割>)」で session がその e2e の名前のテストを書く)`);
   }
 }
 

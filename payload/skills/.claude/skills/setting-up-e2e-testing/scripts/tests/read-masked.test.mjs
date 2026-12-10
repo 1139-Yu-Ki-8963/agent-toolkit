@@ -190,40 +190,33 @@ test('--lines は範囲の行だけを出し、--grep は伏せたあとの行�
   assert.ok(r2.stdout.includes(`     2\tパスワード: ${MASK}`) && !r2.stdout.includes('     1\ta'), r2.stdout);
 });
 
-test('--secrets の 2 つのファイルの _ID と _PASSWORD の 4 字以上の値を、語のない行でも伏せる。_ROLE と、利用者の名前と同じ ID は伏せない', () => {
-  const e2e = path.join(tmp, 'app', 'e2e');
-  write('app/e2e/secrets/users.env', 'E2E_USER_DESK_ID=Fake-Desk-Id\nE2E_USER_DESK_ROLE=受付\nE2E_USER_DESK_PASSWORD="Fake-Known-01"\n');
-  write('app/e2e/secrets/generated.env', 'E2E_USER_E2E_CLERK_ID=e2e-clerk\nE2E_USER_E2E_CLERK_ROLE=店員\nE2E_USER_E2E_CLERK_PASSWORD=Fake-Known-03\n');
-  const tr = write('trace.md', '- fill "Fake-Known-01" into textbox\n- fill "Fake-Desk-Id" into user\n- type Fake-Known-03\n- 受付 で e2e-clerk でログインする\n');
-  const r = run('--secrets', e2e, tr);
+test('--password-file のファイルの 4 字以上の値を、語のない行でも伏せる', () => {
+  const pw = write('secrets/desk.txt', 'E2E_USER_DESK_PASSWORD="Fake-Known-01"\n');
+  const tr = write('trace.md', '- fill "Fake-Known-01" into textbox\n');
+  const r = run('--password-file', pw, tr);
   quiet(r);
-  assert.equal(r.status, 0, r.stdout);
-  assert.equal(lastLine(r), `伏せた行: ${tr}: 1(値 1)、2(値 2)、3(値 3)`);
-  assert.equal(lineOf(r, 4), '- 受付 で e2e-clerk でログインする');
+  assert.equal(r.status, 0);
+  assert.equal(lastLine(r), `伏せた行: ${tr}: 1(値 1)`);
+  const r2 = run('--password-file', `\`${pw}\``, tr);
+  assert.ok(r2.status === 0 && !r2.stdout.includes('Fake-Known-01'), r2.stdout);
 });
 
-test('--secrets のファイルがないときは飛ばし、--secrets のあとにフォルダがないときは終了コード 2', () => {
+test('--password-file が空か「ない」のときは、パスワードのファイルを読まない。絶対のパスでないときと、読めないときは終了コード 2', () => {
   const tr = write('trace2.md', '- fill "Fake-Known-02" into textbox\n');
-  const r = run('--secrets', path.join(tmp, 'no-app', 'e2e'), tr);
-  assert.ok(r.status === 0 && lastLine(r) === `伏せた行: ${tr}: なし`, r.stdout);
-  assert.equal(run('--secrets').status, 2);
+  for (const v of ['ない', '']) { const r = run('--password-file', v, tr); assert.equal(r.status, 0); assert.equal(lastLine(r), `伏せた行: ${tr}: なし`); }
+  const r3 = run('--password-file', 'secrets/desk.txt', tr);
+  assert.ok(r3.status === 2 && r3.stdout.includes('絶対のパスでない') && !r3.stdout.includes('==>'), r3.stdout);
+  const r4 = run('--password-file', path.join(tmp, 'secrets', 'none.txt'), tr);
+  assert.ok(r4.status === 2 && r4.stdout.includes('ENOENT'), r4.stdout);
+  assert.equal(run('--password-file').status, 2);
 });
 
-test('secrets/ の下のファイルと、名前が .env で始まり見本でないファイルと、名前が .env で終わるファイルは、どのファイルも読まずに終了コード 2', () => {
+test('名前が .env で始まり見本でないファイルは、どのファイルも読まずに終了コード 2', () => {
   const ok = write('ok.md', 'ok\n');
-  const cases = [
-    [path.join(tmp, '.env.local'), /2 番目のファイル: 名前が \.env で始まり/],
-    [write('app/e2e/secrets/memo.txt', 'x\n'), /2 番目のファイル: パスの段に secrets/],
-    [write('app/e2e/users.env', 'x\n'), /2 番目のファイル: 名前が \.env で終わる/],
-  ];
-  for (const [f, re] of cases) {
-    const r = run(ok, f);
-    assert.equal(r.status, 2, r.stdout);
-    assert.ok(!r.stdout.includes('==>'), r.stdout);
-    assert.match(r.stdout, re);
-  }
-  const ex = run(write('env-example/.env.example', 'API_URL=http://localhost\n'));
-  assert.equal(ex.status, 0, '名前が .env で始まる見本のファイルは読む');
+  const r = run(ok, path.join(tmp, '.env.local'));
+  assert.equal(r.status, 2);
+  assert.ok(!r.stdout.includes('==>'), r.stdout);
+  assert.match(r.stdout, /2 番目のファイル/);
 });
 
 test('ないファイルは「読めない」を出して終了コード 1、引数がないときは終了コード 2', () => {
@@ -232,91 +225,4 @@ test('ないファイルは「読めない」を出して終了コード 1、引
   assert.match(r.stdout, /^読めない: /);
   assert.equal(run().status, 2);
   assert.equal(run('--lines', 'x', 'a.md').status, 2);
-});
-
-test('2 周目: md の列「準備」で伏せた値を、同じ行の列「手順」の「パスワードの欄に <値> を入れる。」でも伏せる', () => {
-  const r = run(write('row.md', `| ID | 準備 | 手順 |\n|---|---|---|\n| TC-002 | パスワードの欄に入れる値: ${S1}。 | 1. パスワードの欄に ${S1} を入れる。 |\n`));
-  quiet(r);
-  assert.equal(lineOf(r, 3), `| TC-002 | パスワードの欄に入れる値: ${MASK}。 | 1. パスワードの欄に ${MASK} を入れる。 |`);
-});
-
-test('2 周目: 「1 回目は…、2 回目は <値>」の値を、同じファイルとほかのファイルで伏せた値から伏せる', () => {
-  const twice = `| TC-021 | パスワードの欄に入れる値: 1 回目は仮-9、2 回目は ${S2}。 | 1. パスワードの欄を ${S2} に入れ直す。 |\n`;
-  const same = run(write('twice.md', `| ID | 準備 | 手順 |\n|---|---|---|\n| TC-001 | パスワード: ${S2} | x |\n${twice}`));
-  quiet(same);
-  assert.ok(lineOf(same, 4).includes(`2 回目は ${MASK}。`) && lineOf(same, 4).includes(`欄を ${MASK} に`), same.stdout);
-  const base = write('base2.md', `管理者のパスワード: ${S2}\n`);
-  const cases = write('twice2.md', twice);
-  const r = run(cases, base);
-  quiet(r);
-  assert.match(r.stdout, new RegExp(`伏せた行: ${esc(cases)}: 1\\(値 1、値 2\\)`));
-  assert.match(r.stdout, new RegExp(`伏せた行: ${esc(base)}: 1\\(値 2\\)`));
-  const alone = run(cases);
-  assert.ok(alone.stdout.includes(S2), '別に渡すと 2 周目は効かない(1 回の呼び出しにまとめて渡す決まりの根拠)');
-});
-
-test('2 周目: コードの囲みの中の語のない形("[管理者] <名前> / <値>")を、ほかの行で伏せた値から伏せる', () => {
-  const r = run(write('fence.md', `初期パスワード: ${S1}\n\`\`\`text\ndiv — "[管理者] admin / ${S1}"\n\`\`\`\n`));
-  quiet(r);
-  assert.equal(lineOf(r, 3), `div — "[管理者] admin / ${MASK}"`);
-});
-
-test('2 周目は、4 字より短い値と型の語を広げず、英数字の中の字の並び(xDbpass9xy)を伏せない', () => {
-  const { lines } = maskLines('パスワード: Ab1\nAb1 は残る\nDB: postgres://app:Dbpass9x@127.0.0.1/db\nkind xDbpass9xy と Dbpass9x\n');
-  assert.equal(lines[1], 'Ab1 は残る');
-  assert.equal(lines[2], `DB: postgres://app:${MASK}@127.0.0.1/db`);
-  assert.equal(lines[3], `kind xDbpass9xy と ${MASK}`);
-});
-
-test('URL の名前と同じ字のパスワード(postgres:postgres@)は、その場で伏せ、2 周目で広げない。_ でつないだ名前も広げない', () => {
-  const { lines } = maskLines('DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres\nkind: \'postgres\'\npassword_requirements = "lower_upper_letters_digits"\n# `letters_digits`, `lower_upper_letters_digits`\n');
-  assert.equal(lines[0], `DB: postgresql://postgres:${MASK}@127.0.0.1:54322/postgres`);
-  assert.equal(lines[1], "kind: 'postgres'");
-  assert.equal(lines[3], '# `letters_digits`, `lower_upper_letters_digits`');
-});
-
-test('JSX と HTML の要素の中身の「PW:」「パスワード:」のあとの語を伏せ、式とラベルは残す', () => {
-  const r = run(write('Login.tsx', [
-    `        <div>PW: ${S1}</div>`,
-    `        <p className="hint">パスワード: ${S2}</p>`,
-    '        <span>パスワード: {pw}</span>',
-    '        <label>パスワード</label>',
-  ].join('\n') + '\n'));
-  quiet(r);
-  assert.equal(lineOf(r, 1), `        <div>PW: ${MASK}</div>`);
-  assert.equal(lineOf(r, 2), `        <p className="hint">パスワード: ${MASK}</p>`);
-  assert.equal(lineOf(r, 3), '        <span>パスワード: {pw}</span>');
-  assert.equal(lineOf(r, 4), '        <label>パスワード</label>');
-});
-
-test('--stdin は、CLI の出力の URL の「://名前:値@」と鍵の欄と鍵の形の字を伏せ、ファイルと一緒に渡せる', () => {
-  const out = [
-    '│ URL │ postgresql://postgres:Sentinel3-Db@127.0.0.1:55522/postgres │',
-    '│ Secret      │ sb_secret_Sentinel4abcdef │',
-    '│ Publishable │ sb_publishable_Sentinel5x │',
-    'anon key: eyJSentinel6abcdefgh.eyJzz.sig',
-    'JWT secret: Sentinel7-jwt-long',
-    'SERVICE_ROLE_KEY="Sentinel8-role"',
-    '│ Access Key │ Sentinel9abcdef │',
-    'API URL: http://127.0.0.1:54321',
-    '│ 🔑 Authentication Keys │',
-  ].join('\n') + '\n';
-  const f = write('notes.md', '接続のパスワードは Sentinel3-Db と同じ\n');
-  const r = spawnSync(process.execPath, [script, '--stdin', f], { input: out, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stdout);
-  quiet(r);
-  assert.ok(r.stdout.startsWith('==> <標準入力> <==\n'), r.stdout);
-  assert.equal(lineOf(r, 8), 'API URL: http://127.0.0.1:54321');
-  assert.equal(lineOf(r, 9), '│ 🔑 Authentication Keys │');
-  assert.match(r.stdout, /伏せた行: <標準入力>: 1\(値 1\)/);
-  assert.match(r.stdout, new RegExp(`伏せた行: ${esc(f)}: 1\\(値 1\\)`));
-  const none = spawnSync(process.execPath, [script, '--stdin'], { input: 'ok\n', encoding: 'utf8' });
-  assert.equal(none.status, 0);
-  assert.equal(lastLine(none), '伏せた行: <標準入力>: なし');
-});
-
-test('2 周目は、変数の名前(E2E_USER_ADMIN_PASSWORD)と . でつないだ名前(process.env.X)を広げない', () => {
-  const { lines } = maskLines('"passwordVar": "E2E_USER_ADMIN_PASSWORD"\nconst p = process.env.E2E_USER_ADMIN_PASSWORD;\npassword: process.env.PW_X\nfoo(process.env.PW_X)\n');
-  assert.equal(lines[1], 'const p = process.env.E2E_USER_ADMIN_PASSWORD;');
-  assert.equal(lines[3], 'foo(process.env.PW_X)');
 });

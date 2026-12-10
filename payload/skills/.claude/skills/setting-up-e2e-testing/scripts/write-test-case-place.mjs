@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 元のテストケースの md の表の形を確かめ、元の md の絶対パスを 1 行で書いた場所のファイルを、e2e のフォルダに書く(step 4-2)。
 // 使い方: node write-test-case-place.mjs <元の md のパス> <e2e のフォルダ>
-// 元の md は読むだけで、書き換えず、写しも作らない。場所のファイルは <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt とし、違反がないときだけ書く。
+// 元の md は読むだけで、書き換えず、写しも作らない。場所のファイルは <e2e のフォルダ>/テストケースの場所-<工程>.txt とし、違反がないときだけ書く。
 // 前提条件の形と、準備と、列「つながる前の行」の形は、人が承認した元の文なので違反にせず、「提案: 」で始まる行で出す。元が 14 列の古い形のときは、場所のファイルを書かずに止める。
 // 終了コード: 0 は違反なし、1 は違反あり、2 は呼び出しの誤りか、読めないか書けない。
 import fs from 'node:fs';
@@ -71,11 +71,11 @@ for (const r of src.slice(kari.start + 2, kari.end + 1).map(cells)) {
 }
 
 // 違反がないときだけ、元の md の絶対パスを場所のファイルに書き、読み直して確かめる。元の md が書き換わっていないことも確かめる。
-const place = path.join(e2eDir, 'cases', stage, 'テストケースの場所.txt');
+const place = path.join(e2eDir, `テストケースの場所-${stage}.txt`);
 if (errors.length === 0) {
   const abs = fs.realpathSync(srcPath);
   try {
-    fs.mkdirSync(path.dirname(place), { recursive: true });
+    fs.mkdirSync(e2eDir, { recursive: true });
     fs.writeFileSync(place, `${abs}\n`);
   } catch (e) { stop(`書けない: ${place}: ${e.message}`); }
   if (read(place) !== `${abs}\n`) errors.push(`${place}: 中身が、元の md の絶対パスの 1 行でない`);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // write-db-crud.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
-// 書き出した lib/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres、mysql、sqlserver は、受けた SQL を記録して決まった出力を返す偽の psql、mysql、sqlcmd で確かめる。
+// 書き出した prep/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres、mysql、sqlserver は、受けた SQL を記録して決まった出力を返す偽の psql、mysql、sqlcmd で確かめる。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -22,15 +22,15 @@ const COLUMN_KEYS = ['name', 'type', 'nullable', 'primaryKey', 'hasDefault', 'ma
 const sameShape = (cols) => Object.values(cols).flat().length > 0 && Object.values(cols).flat().every((c) => same(Object.keys(c), COLUMN_KEYS) && typeof c.name === 'string' && typeof c.type === 'string' && typeof c.nullable === 'boolean' && typeof c.primaryKey === 'boolean' && typeof c.hasDefault === 'boolean' && (c.maxLength === null || (Number.isInteger(c.maxLength) && c.maxLength > 0)));
 const shapes = {};
 let n = 0;
-// e2e のフォルダを作り、lib/data.ts を書き出して import する(同じパスの import は前の部品を返すので、毎回別のフォルダにする)。
+// e2e のフォルダを作り、prep/data.ts を書き出して import する(同じパスの import は前の部品を返すので、毎回別のフォルダにする)。
 const load = async (kind, start) => {
   const dir = path.join(tmp, `e2e-${kind}-${n++}`);
-  fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'prep'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'package.json'), '{ "type": "module" }\n');
-  if (start !== undefined) fs.writeFileSync(path.join(dir, 'lib', 'data.ts'), start);
+  if (start !== undefined) fs.writeFileSync(path.join(dir, 'prep', 'data.ts'), start);
   const r = run(dir, kind);
   check(`${kind} の書き出しが終了コード 0`, r.status === 0, r.stdout);
-  return { dir, mod: await import(pathToFileURL(path.join(dir, 'lib', 'data.ts')).href), r };
+  return { dir, mod: await import(pathToFileURL(path.join(dir, 'prep', 'data.ts')).href), r };
 };
 try {
   // 呼び出しの誤り
@@ -40,13 +40,13 @@ try {
   // 書く場所: ないファイルは作り、印のないファイルは末尾に足し、印のあるファイルは間だけを書き換える。
   const USER = "// 例 1(注文の一覧と詳細)のアプリごとの処理。\nimport { DatabaseSync } from 'node:sqlite';\nexport const newTestId = (s: string): string => 'E2E-' + s + '-';\nexport function createOrder(id: string): string { return id + typeof DatabaseSync; }";
   const s0 = await load('sqlite');
-  const text0 = fs.readFileSync(path.join(s0.dir, 'lib', 'data.ts'), 'utf8');
+  const text0 = fs.readFileSync(path.join(s0.dir, 'prep', 'data.ts'), 'utf8');
   check('ないファイルを作り、印の 1 組で始まり終わる', text0.startsWith(BEGIN) && text0.endsWith(`${END}\n`) && /作った|足した/.test(s0.r.stdout));
   const s1 = await load('sqlite', USER);
-  const text1 = fs.readFileSync(path.join(s1.dir, 'lib', 'data.ts'), 'utf8');
+  const text1 = fs.readFileSync(path.join(s1.dir, 'prep', 'data.ts'), 'utf8');
   check('印のないファイルは、元の行をそのまま残して末尾に足す', text1.startsWith(`${USER}\n\n${BEGIN}`) && s1.r.stdout.includes('末尾に足した'));
   check('同じ名前を import する元の行があっても読み込めて、元の関数が残る', typeof s1.mod.createOrder === 'function' && typeof s1.mod.insertRows === 'function' && s1.mod.newTestId('土台-T1') === 'E2E-土台-T1-');
-  const f1 = path.join(s1.dir, 'lib', 'data.ts');
+  const f1 = path.join(s1.dir, 'prep', 'data.ts');
   fs.writeFileSync(f1, text1.replace(BEGIN, `${BEGIN}\n// 手で書いた行`) + '\nexport const after = 1;\n');
   const r2 = run(s1.dir, 'postgres');
   const text2 = fs.readFileSync(f1, 'utf8');
@@ -59,13 +59,12 @@ try {
   check('印の順が逆のときは 2', run(s1.dir, 'sqlite').status === 2);
   check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text0 + text2));
 
-  // 書いた lib/data.ts は、準備の検査 urls の画面を開く呼び出しと import の確かめを通る。
+  // 書いた prep/data.ts は、準備の検査 urls の画面を開く呼び出しと import の確かめを通る。
   const ev = [{ source: { file: 'README.md', line: 1 } }];
-  fs.mkdirSync(path.join(s1.dir, 'info'), { recursive: true });
-  fs.writeFileSync(path.join(s1.dir, 'info', '準備情報.json'), JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login', evidence: ev }, homeUrl: { value: '/home', evidence: ev } } } } }));
+  fs.writeFileSync(path.join(s1.dir, '準備情報.json'), JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login', evidence: ev }, homeUrl: { value: '/home', evidence: ev } } } } }));
   fs.writeFileSync(f1, text2);
-  const ur = spawnSync(process.execPath, [checker, s1.dir, 'urls', '-', 'info/準備情報.json'], { encoding: 'utf8' });
-  check('書いた lib/data.ts は準備の検査 urls を通る', ur.status === 0, ur.stdout);
+  const ur = spawnSync(process.execPath, [checker, s1.dir, 'urls', '-', '準備情報.json'], { encoding: 'utf8' });
+  check('書いた prep/data.ts は準備の検査 urls を通る', ur.status === 0, ur.stdout);
 
   // sqlite: 例 2(図書の貸し出しと返却)の表 notes に、目印のない行を先に入れておく。
   const { mod: q } = s0;
@@ -220,7 +219,7 @@ try {
   check('mysql: 受け付けなかった行は、ERROR の行だけを理由に持ち、ほかの行を続ける', mi.failed.length === 1 && mi.failed[0].index === 1 && mi.failed[0].reason === 'ERROR 1062 (23000) at line 1: Duplicate entry', JSON.stringify(mi.failed));
   fs.rmSync(mlog);
   check('mysql: 数えるは、頭の一致を、utf8mb4 のバイトの INSTR で比べる', my.countWhere(mdb, 'notes', { body: { prefix: 'E2E-' } }) === 3 && mcalls()[0].sql.includes('WHERE INSTR(CAST(CONVERT(`body` USING utf8mb4) AS BINARY), CAST(CONVERT(X\'' + hex('E2E-') + '\' USING utf8mb4) AS BINARY)) = 1'), mcalls()[0]?.sql);
-  check('mysql: 既定の値の字 NULL(MariaDB)を既定の値としない。長さの上限は char と varchar だけ(TEXT の上限は byte の数なので読まない)', /c\.COLUMN_DEFAULT <> \\?'NULL\\?'/.test(fs.readFileSync(path.join(myDir, 'lib', 'data.ts'), 'utf8')) && /WHEN c\.DATA_TYPE IN \(\\?'char\\?', \\?'varchar\\?'\) THEN c\.CHARACTER_MAXIMUM_LENGTH/.test(fs.readFileSync(path.join(myDir, 'lib', 'data.ts'), 'utf8')));
+  check('mysql: 既定の値の字 NULL(MariaDB)を既定の値としない。長さの上限は char と varchar だけ(TEXT の上限は byte の数なので読まない)', /c\.COLUMN_DEFAULT <> \\?'NULL\\?'/.test(fs.readFileSync(path.join(myDir, 'prep', 'data.ts'), 'utf8')) && /WHEN c\.DATA_TYPE IN \(\\?'char\\?', \\?'varchar\\?'\) THEN c\.CHARACTER_MAXIMUM_LENGTH/.test(fs.readFileSync(path.join(myDir, 'prep', 'data.ts'), 'utf8')));
   check('mysql: 表と列の一覧の 1 と 0 を真偽にし、主キーを返す', same(my.listColumns(mdb), { notes: [{ name: 'id', type: 'int', nullable: false, primaryKey: true, hasDefault: true, maxLength: null }, { name: 'body', type: 'varchar(255)', nullable: true, primaryKey: false, hasDefault: false, maxLength: 255 }] }));
   const mu = my.updateRows(mdb, 'notes', [{ where: { body: null }, values: { body: 'x' } }, { where: {}, values: { body: 'x' } }]);
   const mUp = mcalls()[2]?.sql ?? '';
@@ -261,8 +260,8 @@ try {
   ].join('\n'));
   process.env.FAKE_SQLCMD_LOG = slog;
   const { mod: ss, dir: ssDir } = await load('sqlserver');
-  const text4 = [myDir, ssDir].map((d) => fs.readFileSync(path.join(d, 'lib', 'data.ts'), 'utf8')).join('\n');
-  check('sqlserver: rowversion と timestamp の列は、DB が値を入れる列として既定の値を真にする', /CASE WHEN c\.DATA_TYPE IN \(\\?'timestamp\\?', \\?'rowversion\\?'\)/.test(fs.readFileSync(path.join(ssDir, 'lib', 'data.ts'), 'utf8')));
+  const text4 = [myDir, ssDir].map((d) => fs.readFileSync(path.join(d, 'prep', 'data.ts'), 'utf8')).join('\n');
+  check('sqlserver: rowversion と timestamp の列は、DB が値を入れる列として既定の値を真にする', /CASE WHEN c\.DATA_TYPE IN \(\\?'timestamp\\?', \\?'rowversion\\?'\)/.test(fs.readFileSync(path.join(ssDir, 'prep', 'data.ts'), 'utf8')));
   check('mysql と sqlserver の書いた TypeScript も、enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text4));
   const sdb = { kind: 'sqlserver', sqlcmd: [process.execPath, fakeSqlcmd] };
   const scalls = () => (fs.existsSync(slog) ? fs.readFileSync(slog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);

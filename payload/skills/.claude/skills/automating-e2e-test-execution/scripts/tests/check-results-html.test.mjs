@@ -21,8 +21,8 @@ try {
   const sets = write(tmp);
   const html = {};
   for (const [name, s] of Object.entries(sets)) {
-    spawnSync(process.execPath, [render, s.stage, s.md], { cwd: s.e2e, encoding: 'utf8' });
-    html[name] = s.report;
+    spawnSync(process.execPath, [render, s.stage, s.md, s.out], { cwd: s.e2e, encoding: 'utf8' });
+    html[name] = path.join(s.out, `結果-${s.stage}-${s.md.match(/-(\d+)\.md$/)[1]}.html`);
     const r = run(s.e2e, s.stage, html[name]);
     check(`${name}: 件数とリンクが合えば終了コード 0`, r.status === 0 && r.stdout.includes(`問題なし: ${html[name]}`), `終了コード ${r.status}: ${r.stdout}`);
     check(`${name}: Playwright がないときは、決まった行を出して幅の確かめを飛ばす`, r.stdout.split('\n')[0] === '幅の確かめを飛ばした: Playwright がない', r.stdout);
@@ -30,10 +30,10 @@ try {
 
   // 指摘あり(見本 1): 証跡の trace.md を消し、仕分けに行を足すと、リンクと件数の違反を出して終了コード 1。
   const s = sets['貸し出し'];
-  fs.rmSync(path.join(s.e2e, 'work/results/all-1/results/結合-TC-104-chromium/trace.md'));
-  fs.appendFileSync(path.join(s.e2e, 'cases/結合/仕分け.md'), '| TC-101 | work/results/all-1 | 時々落ちる | 待ちの上限を超えた | なし | なし | cases/結合/結合-TC-101.e2e.ts:4 | cases/結合/結合-TC-101.e2e.ts | はい |\n');
+  fs.rmSync(path.join(s.e2e, 'results/all-1/results/結合-TC-104-chromium/trace.md'));
+  fs.appendFileSync(path.join(s.e2e, '仕分け-結合.md'), '| TC-101 | results/all-1 | 時々落ちる | 待ちの上限を超えた | なし | なし | tests/結合-TC-101.e2e.ts:4 | tests/結合-TC-101.e2e.ts | はい |\n');
   let r = run(s.e2e, '結合', html['貸し出し']);
-  check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/work\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);
+  check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);
   check('md と HTML の件数が違うと、その行を出す', /件数: sort は md 7 件、HTML 6 件/.test(r.stdout), r.stdout);
 
   // 指摘あり(見本 2): ページの中のリンクの先の id がない。
@@ -61,7 +61,7 @@ try {
   // 呼び出しの誤り: 引数がない、名前が決まった形でない、HTML がない。
   check('引数がないと終了コード 2', run(t.e2e).status === 2, '終了コードが 2 でない');
   check('レポートの名前が 結果-<工程>-<番号>.html の形でないと終了コード 2', run(t.e2e, '単体', 'レポート.html').status === 2, '終了コードが 2 でない');
-  r = run(t.e2e, '単体', 'reports/結果-単体-9.html');
+  r = run(t.e2e, '単体', '../共有/結果のレポート/結果-単体-9.html');
   check('レポートを読めないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: /.test(r.stdout), r.stdout);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
