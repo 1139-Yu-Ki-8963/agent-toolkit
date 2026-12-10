@@ -223,9 +223,9 @@ try {
   // 指摘あり(例 3 の続き): 準備情報の アカウント が、決まりと違う usersFile と、足し方で始まらない addMethod と、前の形の欄(passwordFile、accounts、usages)を持つ。
   const old = path.join(tmp, 'old-account');
   makeOk(old);
-  info(old, (c) => { c.アカウント.usersFile = val('/home/dev/pw.txt'); c.アカウント.addMethod = val('seed にある'); c.アカウント.passwordFile = val('ない'); c.アカウント.accounts = []; c.アカウント.usages = []; });
+  info(old, (c) => { c.アカウント.usersFile = val('/srv/projects/pw.txt'); c.アカウント.addMethod = val('seed にある'); c.アカウント.passwordFile = val('ない'); c.アカウント.accounts = []; c.アカウント.usages = []; });
   const r9b = run(old, {}, '結合');
-  check('アカウントは 1 で、usersFile と addMethod の違いと、前の形の 3 つの欄を出す', code(r9b.stdout, 'アカウント') === '1' && r9b.stdout.includes('準備情報の アカウント.usersFile が「/home/dev/pw.txt」で、e2e/secrets/users.env でない') && r9b.stdout.includes('準備情報の アカウント.addMethod が、') && ['passwordFile', 'accounts', 'usages'].every((k) => r9b.stdout.includes(`準備情報の アカウント.${k} がある`)), r9b.stdout.trim());
+  check('アカウントは 1 で、usersFile と addMethod の違いと、前の形の 3 つの欄を出す', code(r9b.stdout, 'アカウント') === '1' && r9b.stdout.includes('準備情報の アカウント.usersFile が「/srv/projects/pw.txt」で、e2e/secrets/users.env でない') && r9b.stdout.includes('準備情報の アカウント.addMethod が、') && ['passwordFile', 'accounts', 'usages'].every((k) => r9b.stdout.includes(`準備情報の アカウント.${k} がある`)), r9b.stdout.trim());
   info(old, (c) => { c.アカウント = { usersFile: val('e2e/secrets/users.env'), addMethod: val('足せない: アプリに利用者を足す手段がない') }; });
   const r9c = run(old, {}, '結合');
   check('addMethod が「足せない: <理由>」でも、アカウントは 0', code(r9c.stdout, 'アカウント') === '0', r9c.stdout.trim());

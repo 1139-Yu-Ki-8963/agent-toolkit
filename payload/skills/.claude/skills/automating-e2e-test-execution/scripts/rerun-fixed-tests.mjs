@@ -31,9 +31,11 @@ let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
 // e2e を package.json の scripts からだけ呼ぶため、--prep のときは e2e と prep:check もあるかを見る。
 for (const s of prep ? ['test:e2e', 'e2e', 'prep:check'] : ['test:e2e']) if (!pkg.scripts?.[s]) stop(`package.json の scripts に ${s} がない`);
+// 実行の結果の置き場は、定義 assets/e2e-layout.json の work/results/** から取る。
+const RESULTS_DIR = e2ePath('.', 'work/results/**');
 for (const o of outputs) {
   // 実行の結果の置き場のほかを読まないため、work/results/ の下のパスで、.. を持たない output だけを受ける。
-  if (!/^work\/results\/[^\s]+$/.test(o) || o.split('/').includes('..')) stop(`output が work/results/ の下のパスでない: ${o}`);
+  if (!o.startsWith(RESULTS_DIR) || o.length === RESULTS_DIR.length || /\s/.test(o) || o.split('/').includes('..')) stop(`output が work/results/ の下のパスでない: ${o}`);
   if (!fs.existsSync(`${o}/report.json`)) stop(`落ちたテストを選ぶ report.json がない: ${o}/report.json`);
 }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
@@ -148,7 +150,7 @@ if (prep) {
   const violations = [];
   const failedIds = [];
   // 準備の検査 4 setup: setup と、保存したログインの状態を戻すテストが合格する。
-  violations.push(...report(SETUP_REPORT, run('setup', SETUP_REPORT, ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'])));
+  violations.push(...report(SETUP_REPORT, run('setup', SETUP_REPORT, ['run', 'e2e', '--', 'run', AUTH_SETUP, '--output', path.join(RESULTS, 'setup')])));
   // 準備の検査 5 計画と prep: 計画の ID がテストケースの md と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
   const planT = firstTable(planPath);
   const md = firstTable(mdPath);
@@ -180,7 +182,7 @@ if (prep) {
 const runs = [];
 for (const output of outputs) {
   // ログのファイルの名前にするため、output の頭の work/results/ を外し、/ を - にする。
-  const name = output.replace(/^work\/results\//, '').replace(/\//g, '-');
+  const name = output.slice(RESULTS_DIR.length).replace(/\//g, '-');
   // 前の実行で落ちたテストが、すべて仕分けでアプリの不具合か保留に分かれているときは、実行せずに合格にする。
   let old;
   try { old = JSON.parse(read(`${output}/report.json`)).run ?? {}; } catch { stop(`JSON として読めない: ${output}/report.json`); }

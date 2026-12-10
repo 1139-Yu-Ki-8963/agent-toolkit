@@ -899,7 +899,7 @@ const GATES = [
   }],
   // 準備の検査 4: setup と、保存したログインの状態を戻すテストが合格する。
   ['setup', () => {
-    runAndReport(['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'], SETUP_REPORT);
+    runAndReport(['run', 'e2e', '--', 'run', AUTH_SETUP, '--output', path.join(RESULTS, 'setup')], SETUP_REPORT);
   }],
   // 準備の検査 5: テストデータの計画の行がテストケースの md と 1 行ずつ同じで、消し方が空でなく、準備の実行と群「[準備] <工程>-<ID>」が合格し、
   // 試しを全件実行したとき(work/results/try/report.json)に数えた、サービスの起動のときと実行の終わりの、DB のカタログから取った表ごとの件数が、0 以上の整数で同じ。

@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { layout, e2ePath } from './e2e-layout.mjs';
 
 export const SKILL = 'automating-e2e-test-execution';
+// 落ちた実行の output は、定義 assets/e2e-layout.json の work/results/** の下のパスとする。
+const RESULTS_DIR = e2ePath('.', 'work/results/**');
 export const KINDS = ['コードの誤り', '準備の不足', '時々落ちる', 'アプリの不具合', '保留(テストケースの修正の提案)', '保留(設計書への質問)'];
 export const POINTS = ['操作する人', '事前データと場面', '手順のとおり', '確かめる文'];
 export const MARKS = ['通った', '外れた', '見ていない'];
@@ -82,7 +84,7 @@ export function checkClassify(r, e2e, ids, errors) {
   r.行.forEach((row, k) => {
     const where = `行[${k}](${row?.ID ?? 'ID なし'})`;
     if (!ids.includes(row?.ID)) ng(errors, where, `ID「${row?.ID}」が元の md の列「ID」にない`, 'ID を、元の md の列「ID」の値にする');
-    if (!text(row?.落ちた実行) || !/^work\/results\//.test(row.落ちた実行) || row.落ちた実行.split('/').includes('..')) ng(errors, where, '落ちた実行が work/results/ で始まるパスでない', '落ちた実行を、実行の結果の要約の output のパスにする');
+    if (!text(row?.落ちた実行) || !row.落ちた実行.startsWith(RESULTS_DIR) || row.落ちた実行.split('/').includes('..')) ng(errors, where, '落ちた実行が work/results/ で始まるパスでない', '落ちた実行を、実行の結果の要約の output のパスにする');
     if (!KINDS.includes(row?.分類)) ng(errors, where, `分類「${row?.分類}」が ${KINDS.join('、')} のどれでもない`, `分類を、${KINDS.join('、')} のどれかにする`);
     if (!text(row?.原因)) ng(errors, where, '原因がない', '原因に、アプリの動作か、落ちたときに画面で起きたことを書く');
     const pt = row?.['4 点の点検'] ?? {};
