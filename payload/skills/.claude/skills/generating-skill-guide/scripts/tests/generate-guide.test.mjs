@@ -37,15 +37,20 @@ try {
     const html = fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8');
     for (const t of ['skill構成のマインドマップ', 'skillスクリプトの一覧', 'skillを使う前に', '用語']) assert.ok(html.includes(`<h2>${t}</h2>`), t);
     assert.ok(!html.includes('<h2>skill出力の見本</h2>'));
-    assert.ok(html.includes('step 3-1 で中止: &lt;ログファイルのパス&gt; を読めない。'));
-    assert.ok(html.includes('step 3-3 で選択肢を出して止まる'));
-    assert.ok(html.includes('step 2-2 で質問して止まる'));
+    // 止まる所は、step、止まり方、理由、使う人がすることの 4 列の表に出す。
+    assert.ok(html.includes('<td>3-1</td><td>中止</td><td>&lt;ログファイルのパス&gt; を読めない。</td>'));
+    assert.ok(html.includes('<td>3-3</td><td>選択</td>'));
+    assert.ok(html.includes('<td>2-2</td><td>質問</td>'));
+    assert.ok(html.includes('<p class="lead">このスキルの目的: ログファイルのエラーと警告をまとめ、何がどれだけ起きているかを一目で分かるようにする。'), '章の頭にスキルの目的を出す');
+    assert.ok(html.includes('この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。'), '章の目的の文を持つ');
+    assert.ok(/<details><summary>足す [0-9]+ 行を開く<\/summary>/.test(html), '権限の行は開いて見る形にする');
+    assert.ok(html.includes('document.querySelector("main").scrollTop=0'), '目次で章を切り替えたら一番上から出す');
     assert.ok(!html.includes('Bash(node:*)'), 'node 全体を通す形を出さない');
-    assert.ok(html.includes('<code>Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)</code>'), 'step が実行するスクリプトごとに、SKILL.md のコマンドと同じ二重引用符の形を出す');
+    assert.ok(html.includes('"Bash(node \\"&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs\\":*)"'), 'step が実行するスクリプトごとに、SKILL.md のコマンドと同じ二重引用符の形を、設定に写せる行で出す');
     assert.ok(!html.includes('scripts/tests/count-log-levels.test.mjs:*'), 'テストは権限に入れない');
     assert.ok(!html.includes('`'), 'SKILL.md のバッククォートを出さない');
-    assert.ok(html.includes('数えた結果(中間成果物): &lt;一時フォルダ&gt;/数えた結果.json'), '表の値から記号を除いて出す');
-    assert.ok(html.includes('ログファイル(読むだけ)'));
+    assert.ok(html.includes('<td>書いて消す</td><td>数えた結果</td><td><code>&lt;一時フォルダ&gt;/数えた結果.json</code></td>'), '表の値から記号を除いて出す');
+    assert.ok(html.includes('<td>読むだけ</td><td>ログファイル</td>'));
     assert.ok(html.includes('ログファイルから ERROR と WARN を含む行を数える。'));
     assert.ok(!html.includes(tmp), '一時フォルダのパスを持たない');
   });
@@ -59,8 +64,14 @@ try {
     assert.equal(r.status, 0, r.stderr);
     const html = fs.readFileSync(path.join(tmp, 'g3.html'), 'utf8');
     assert.ok(html.includes('<h2>skill出力の見本</h2>'));
-    assert.ok(html.includes('エラー 2 件 &lt;b&gt;'));
-    assert.ok(html.includes('場所 &lt;見本のフォルダ&gt;'));
+    // 見本の中身は、モーダルで開くための JSON に、< を \u003c にして持つ。
+    const data = JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1]);
+    assert.deepEqual(data.map((x) => x.rel), ['要約.txt']);
+    assert.ok(data[0].text.includes('エラー 2 件 <b>'));
+    assert.ok(data[0].text.includes('場所 <見本のフォルダ>'));
+    assert.ok(html.includes('見本は 1 個ある(テキスト 1)'), '見本の数と種類を先に出す');
+    assert.ok(html.includes('<button type="button" class="smp" data-i="0">'), '見本はカードで並べる');
+    assert.ok(html.includes('<div id="modal" hidden>'), '見本はモーダルで開く');
     assert.ok(!html.includes(os.tmpdir()) && !html.includes(tmp));
   });
 
@@ -157,8 +168,12 @@ try {
     fs.writeFileSync(md, text);
     assert.equal(run([s, path.join(tmp, 'h.html')]).status, 0);
     const html = fs.readFileSync(path.join(tmp, 'h.html'), 'utf8');
-    const part = html.slice(html.indexOf('<h3>権限の設定に足すもの</h3>'), html.indexOf('<h3>スキルが書くもの</h3>'));
-    const perms = [...part.matchAll(/<code>(.*?)<\/code>/g)].map((m) => m[1]);
+    const part = html.slice(html.indexOf('<h3>2. 許すもの</h3>'), html.indexOf('<h3>3. スキルが触るファイル</h3>'));
+    // 権限は、設定に写せる「"Bash(…)",」の行で出す。
+    const pre = part.match(/<pre class="copy">([\s\S]*?)<\/pre>/)[1];
+    // 行は JSON の文字列なので、HTML の記号を戻して JSON として読む。読めることが、settings.json に写せることになる。
+    const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const perms = pre.split(',\n').map((x) => JSON.parse(un(x)));
     assert.deepEqual(perms, [
       'Bash(node --version)',
       'Bash(git --version)',
@@ -166,7 +181,7 @@ try {
       'Bash(node -e "console.log(require(\'fs\').realpathSync(process.argv[1]))":*)',
       'Bash(node "&lt;ツールのフォルダのパス&gt;/node_modules/sample-pkg/bin/a":*)',
       'Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)',
-    ]);
+    ].map(un));
     assert.ok(part.includes('&lt;SKILL.md があるフォルダ&gt; は、'), '残した山かっこの置き換え方を書く');
     assert.ok(part.includes('&lt;ツールのフォルダのパス&gt; は、'), '残した山かっこの置き換え方を書く');
     assert.ok(!part.includes('Bash(sample-pkg'), 'パッケージの名前を出さない');
@@ -178,8 +193,18 @@ try {
     fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('選択肢を提示するツールで提示し、回答を待つ。', 'コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/count-log-levels.mjs" --check "<ログファイルのパス>"` を実行する。\n選択肢を提示するツールで提示し、回答を待つ。'));
     assert.equal(run([s, path.join(tmp, 'i.html')]).status, 0);
     const html = fs.readFileSync(path.join(tmp, 'i.html'), 'utf8');
-    assert.ok(html.includes('<code>Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)</code>'));
+    assert.ok(html.includes('"Bash(node \\"&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs\\":*)"'));
     assert.ok(!html.includes('count-log-levels.mjs" --check'));
+  });
+
+  test('閉じた二重引用符のあとに引用符のない山かっこが続くコマンドでも、二重引用符を閉じた権限の形にする', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'q', 'summarizing-logs'));
+    const md = path.join(s, 'SKILL.md');
+    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('選択肢を提示するツールで提示し、回答を待つ。', 'コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/count-log-levels.mjs" <ログファイルのパス>` を実行する。\n選択肢を提示するツールで提示し、回答を待つ。'));
+    assert.equal(run([s, path.join(tmp, 'q.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'q.html'), 'utf8');
+    assert.ok(html.includes('"Bash(node \\"&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs\\":*)"'));
+    assert.ok(!html.includes('count-log-levels.mjs:*'), '閉じた二重引用符を外さない');
   });
 
   test('引数の誤りと SKILL.md がないときは 2', () => {

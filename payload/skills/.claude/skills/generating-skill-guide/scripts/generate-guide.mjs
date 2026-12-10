@@ -267,7 +267,9 @@ function permissionOf(cmd) {
   }
   if (cut < 0) return /^\S+$/.test(cmd) ? null : { prefix: false, s: cmd };
   let s = cmd.slice(0, cut).trimEnd();
-  if (/["']$/.test(s)) s = s.slice(0, -1).trimEnd();
+  // 山かっこの直前の、開いたまま閉じていない引用符だけを外す。閉じた引用符(例: "…/read-masked.mjs")は、コマンドの文字のまま残す。
+  const open = (q) => (s.split(q).length - 1) % 2 === 1;
+  if (/["']$/.test(s) && open(s.slice(-1))) s = s.slice(0, -1).trimEnd();
   if (/^\S+(\s+-{1,2}[A-Za-z][\w-]*)*\s*["']?$/.test(s)) return null;
   return { prefix: true, s };
 }
@@ -304,27 +306,65 @@ function permissions(body, stepList, commonText) {
   return out;
 }
 
+// 章の中の表を、続いた「|」の行の塊ごとに分ける。1 つの章に 2 つ以上の表があると、table() は最初の表の見出しで全部の行を読んでしまうため。
+function tables(lines) {
+  const out = [];
+  let cur = null;
+  for (const l of lines || []) {
+    if (!l.code && l.s.startsWith('|')) { if (!cur) out.push((cur = [])); cur.push(l); } else cur = null;
+  }
+  return out.map((t) => table(t));
+}
+
+// 権限の行は settings.json の文字列にそのまま写すので、HTML の記号を戻してから JSON の文字列にする(中の二重引用符は \" になる)。
+const unEsc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const htmlTable = (head, rows) => `<div class="scroll"><table class="t"><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+// 最終出力と中間成果物の見分け方は「<パス>(説明)」の形なので、表には括弧の前のパスだけを出す。
+const placeOf = (s) => (s || '').split(/[(（]/)[0].trim();
+
+// 章「skillを使う前に」は、初めて動かす人が、動かす前にすることを、入れるもの、許すもの、触るファイル、止まる所の 4 つの順に示す。
 function beforeUse(body, stepList, commonText) {
-  const tools = table(section(body, '## 前提ツール')).filter((r) => r['ツール']);
-  const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => plain(x.trim())).filter(Boolean);
+  const purpose = plain((body.find((l) => !l.code && /^- 目的:/.test(l.s)) || { s: '' }).s.replace(/^- 目的:\s*/, ''));
+  const pre = section(body, '## 前提ツール') || [];
+  const all = tables(pre);
+  const tools = (all.find((t) => t.length && '区分' in t[0]) || []).filter((r) => r['ツール']);
+  const installs = all.find((t) => t.length && 'インストールのコマンド' in t[0]) || [];
+  const always = (pre.find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => plain(x.trim())).filter(Boolean);
   const finals = table(section(body, '### 最終出力'));
   const temps = table(section(body, '### 中間成果物'));
   const inputs = table(section(body, '### 開始時の入力'));
   const writes = finals.filter((r) => /^(ファイル|フォルダ|外部への書き込み)/.test(r['出力の種類']));
   const stops = [];
   for (const st of stepList) {
-    for (const x of st.stops) stops.push(`step ${esc(st.num)} で中止: ${esc(x.why)}<br>使う人がすること: ${esc(x.next || 'なし')}`);
-    if (/\[ユーザー確認\]$/.test(st.name)) stops.push(`step ${esc(st.num)} で選択肢を出して止まる(${esc(st.name.replace(/ \[ユーザー確認\]$/, ''))})<br>使う人がすること: 選択肢を 1 つ選ぶ`);
-    if (st.asks) stops.push(`step ${esc(st.num)} で質問して止まる(${esc(st.name)})<br>使う人がすること: 質問に答える`);
+    for (const x of st.stops) stops.push(['中止', st.num, x.why, x.next || 'なし']);
+    if (/\[ユーザー確認\]$/.test(st.name)) stops.push(['選択', st.num, st.name.replace(/ \[ユーザー確認\]$/, ''), '選択肢を 1 つ選ぶ']);
+    if (st.asks) stops.push(['質問', st.num, st.name, '質問に答える']);
   }
+  const count = (k) => stops.filter((s) => s[0] === k).length;
+  const perms = permissions(body, stepList, commonText);
+  const lines = perms.filter((p) => p.startsWith('<code>')).map((p) => p.replace(/^<code>|<\/code>$/g, ''));
+  const notes = perms.filter((p) => !p.startsWith('<code>'));
+  const toolRows = [...tools.map((r) => [esc(r['ツール']), esc(r['区分'] || ''), esc(r['版'] && r['版'] !== 'なし' ? r['版'] : '―')]), ...always.map((x) => [esc(x), 'その場面に必ずある', '―'])];
+  const touchRows = [
+    ...writes.map((r) => ['書く', esc(r['名前']), `<code>${esc(placeOf(r['見分け方']))}</code>`]),
+    ...temps.map((r) => ['書いて消す', esc(r['名前']), `<code>${esc(placeOf(r['置き場']))}</code>`]),
+    ...inputs.filter((r) => r['入力の種類'] === '既存のファイル').map((r) => ['読むだけ', esc(r['項目']), '依頼で渡す']),
+  ];
   return [
-    '<h3>用意するもの</h3>', list([...tools.map((r) => `${esc(r['ツール'])}(${esc(r['区分'] || '')}${r['版'] && r['版'] !== 'なし' ? `、版 ${esc(r['版'])}` : ''})`), ...always.map((x) => `${esc(x)}(その場面に必ずあるツール)`)]),
-    '<h3>権限の設定に足すもの</h3>', list(permissions(body, stepList, commonText)),
-    '<h3>スキルが書くもの</h3>', list(writes.map((r) => `${esc(r['名前'])}: ${esc(r['見分け方'])}`)),
-    '<h3>スキルが消すもの</h3>', list(temps.map((r) => `${esc(r['名前'])}(中間成果物): ${esc(r['置き場'] || '')}`)),
-    '<h3>スキルが触らないもの</h3>', list([...inputs.filter((r) => r['入力の種類'] === '既存のファイル').map((r) => `${esc(r['項目'])}(読むだけ)`), '上の「スキルが書くもの」と「スキルが消すもの」のほかのファイルとフォルダ']),
-    '<h3>止まる所と、そのときに使う人がすること</h3>', list(stops),
-  ].join('\n');
+    `<p class="lead">${purpose ? `このスキルの目的: ${esc(purpose)}<br>` : ''}この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>`,
+    '<h3>1. 入れるもの</h3>',
+    '<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>',
+    toolRows.length ? htmlTable(['ツール', '区分', '版'], toolRows) : '<p>なし</p>',
+    installs.length ? `<details><summary>OS ごとの入れ方を開く</summary>${htmlTable(['OS', 'ツール', '入れるコマンド'], installs.map((r) => [esc(r['OS']), esc(r['ツール']), `<code>${esc(r['インストールのコマンド'])}</code>`]))}</details>` : '',
+    '<h3>2. 許すもの</h3>',
+    lines.length ? `<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の ${lines.length} 行を足す。足すと、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>足す ${lines.length} 行を開く</summary><pre class="copy">${lines.map((x) => esc(JSON.stringify(unEsc(x))).replace(/&quot;/g, '"')).join(',\n')}</pre>${list(notes)}</details>` : '<p>なし</p>',
+    '<h3>3. スキルが触るファイル</h3>',
+    '<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>',
+    touchRows.length ? htmlTable(['扱い', '名前', '場所'], touchRows) : '<p>なし</p>',
+    '<p>この表にないファイルとフォルダは、スキルは触らない。</p>',
+    '<h3>4. 止まる所</h3>',
+    stops.length ? `<p>スキルが止まって使う人を待つ所は ${stops.length} か所ある(中止 ${count('中止')}、選択 ${count('選択')}、質問 ${count('質問')})。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary>${htmlTable(['step', '止まり方', '理由', '使う人がすること'], stops.map(([k, n, why, next]) => [esc(n), k, esc(why), esc(next)]))}</details>` : '<p>なし</p>',
+  ].filter(Boolean).join('\n');
 }
 
 function scriptsChapter(files, scriptRows, headers) {
@@ -337,19 +377,30 @@ function scriptsChapter(files, scriptRows, headers) {
   return items.length ? items.join('\n') : '<p>なし</p>';
 }
 
+const KINDS = [[/\.html?$/, 'HTML'], [/\.json$/, 'JSON'], [/\.md$/, 'Markdown'], [/\.(mjs|cjs|js|ts)$/, 'コード'], [/\.css$/, 'CSS']];
+const kindOf = (x) => (x.text === null ? '文字でない' : (KINDS.find(([re]) => re.test(x.rel)) || [null, 'テキスト'])[1]);
+
+// 見本は、種類と行の数のカードを並べ、押したカードの中身だけをモーダルで開く。中身は JSON にして script の中に置き、開くときに入れる。
 function sampleChapter(samples) {
   if (!samples.length) return '<p>見本を作るコマンドが、ファイルを書かなかった。</p>';
-  return samples.map((x) => {
-    const head = `<h3><code>${esc(x.rel)}</code></h3>`;
-    if (x.text === null) return `${head}<p>文字でないファイルなので、中身を出さない。</p>`;
-    if (/\.html?$/.test(x.rel)) return `${head}<iframe class="sample" sandbox="allow-scripts" srcdoc="${esc(x.text)}"></iframe>`;
-    return `${head}<pre>${esc(x.text)}</pre>`;
-  }).join('\n');
+  const kinds = samples.map(kindOf);
+  const byKind = [...new Set(kinds)].map((k) => `${k} ${kinds.filter((x) => x === k).length}`).join('、');
+  const cards = samples.map((x, i) => {
+    const meta = x.text === null ? '中身は出さない' : `${x.text.replace(/\n$/, '').split('\n').length} 行`;
+    return `<button type="button" class="smp" data-i="${i}"${x.text === null ? ' disabled' : ''}><span class="kind">${esc(kinds[i])}</span><code>${esc(x.rel)}</code><span class="meta">${esc(meta)}</span></button>`;
+  }).join('');
+  const data = JSON.stringify(samples.map((x, i) => ({ rel: x.rel, html: kinds[i] === 'HTML', text: x.text }))).replace(/</g, '\\u003c');
+  return [
+    `<p class="lead">このスキルが書く最終出力の見本は ${samples.length} 個ある(${esc(byKind)})。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>`,
+    `<div class="grid">${cards}</div>`,
+    '<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>',
+    `<script type="application/json" id="smpdata">${data}</script>`,
+  ].join('\n');
 }
 
-const CSS = ':root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px}.sec{display:none}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:1px solid var(--line);border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border:1px solid var(--line);border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}';
+const CSS = ':root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px}.sec{display:none}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:1px solid var(--line);border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border:1px solid var(--line);border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}';
 
-const JS = 'var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\\u25be":"\\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)})})});';
+const JS = 'var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\\u25be":"\\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";if(x.html){var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts");f.srcdoc=x.text;MB.appendChild(f)}else{var p=document.createElement("pre");p.textContent=x.text;MB.appendChild(p)}M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}';
 
 export function generate(dirArg) {
   // 見本を作るコマンドは対象のスキルのフォルダで流すので、相対パスで渡されても場所が変わらない絶対パスにする。
