@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 const F = process.argv[2];
 let text;
-try { if (process.argv.length !== 3) throw new Error(); text = readFileSync(F, "utf8"); } catch { console.error(`使い方: ${process.argv[1]} <SKILL.md のパス>`); process.exit(2); }
+try { if (process.argv.length !== 3) throw new Error(`引数が 1 個でない(${process.argv.length - 2} 個)`); text = readFileSync(F, "utf8"); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: ${process.argv[1]} <SKILL.md のパス>`); process.exit(2); }
 const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop();
 let n = 0;
 const row = (l, t, d) => { console.log(`| この雛形で作るスキルが守ること | ${t} | ${F}:${l} | ${d} |`); n++; };

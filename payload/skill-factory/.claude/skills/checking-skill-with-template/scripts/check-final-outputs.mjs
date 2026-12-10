@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。
+import fs from 'node:fs';
+import path from 'node:path';
+
+const [skillPath, workDir, ...pairs] = process.argv.slice(2);
+if (!skillPath || !workDir) {
+  console.error('引数が足りない。node scripts/check-final-outputs.mjs "<SKILL.md のパス>" "<作業フォルダ>" "<名前>=<値>" の形で実行してください。');
+  process.exit(2);
+}
+const values = new Map();
+for (const pair of pairs) {
+  const i = pair.indexOf('=');
+  if (i < 1) {
+    console.error(`引数 ${pair} が「<名前>=<値>」の形でない。形を直して実行してください。`);
+    process.exit(2);
+  }
+  values.set(pair.slice(0, i), pair.slice(i + 1));
+}
+const lines = fs.readFileSync(skillPath, 'utf8').split(/\r?\n/);
+const start = lines.findIndex((l) => l.trim() === '### 最終出力');
+const rows = [];
+for (let i = start + 1; start >= 0 && i < lines.length && !lines[i].startsWith('#'); i++) {
+  const cells = lines[i].split('|').slice(1, -1).map((c) => c.trim());
+  if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) rows.push(cells);
+}
+const fill = (text) => text.replace(/<([^<>]+)>/g, (m, name) => (values.has(name) ? values.get(name) : m));
+const entries = rows.map(([name, kind, how, zeroOk]) => {
+  const ticks = [...how.matchAll(/`([^`]+)`/g)].map((m) => fill(m[1]));
+  const target = ticks.length > 0 ? ticks[0] : fill(how.split(/[(（]/)[0].trim());
+  if (/<[^<>]+>/.test(target)) {
+    console.error(`最終出力の表の行「${name}」の見分け方 ${target} の山かっこを埋める値がない。その名前の「<名前>=<値>」を引数に足して実行してください。`);
+    process.exit(2);
+  }
+  const full = path.resolve(workDir, target);
+  const re = new RegExp('^' + path.basename(full).split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+  const dir = path.dirname(full);
+  const found = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => re.test(f)) : [];
+  const skipChildren = how.includes('(既にあるファイルと並べて書く)') || how.includes('(別のスキルを動かす作業用のフォルダ)');
+  return { name, kind, full, dir, re, zeroOk, found, skipChildren, extra: ticks.slice(1).map((t) => t.replace(/\/$/, '')) };
+});
+const errors = [];
+for (const e of entries) {
+  if (e.zeroOk === 'いいえ' && e.found.length === 0) errors.push(`最終出力の表の行「${e.name}」: ${e.full} に当たるものがない。スキルがこのパスに書いたかを確かめてください。`);
+  if (e.kind !== 'フォルダ' || e.skipChildren || !fs.existsSync(e.full)) continue;
+  for (const child of fs.readdirSync(e.full)) {
+    const known = e.extra.includes(child) || entries.some((o) => o !== e && o.dir === e.full && o.re.test(child));
+    if (!known) errors.push(`最終出力の表の行「${e.name}」: ${path.join(e.full, child)} が最終出力の表のどの行にも当たらない。表の行を足すか、スキルがこのファイルを書く手順を直してください。`);
+  }
+}
+for (const message of errors) console.error(message);
+process.exit(errors.length > 0 ? 1 : 0);
