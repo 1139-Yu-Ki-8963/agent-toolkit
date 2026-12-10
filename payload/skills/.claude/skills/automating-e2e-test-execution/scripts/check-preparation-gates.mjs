@@ -861,7 +861,7 @@ async function checkCounts(file, report, infoFile) {
 const MADE_BY = {
   [SETUP_REPORT]: 'step 7-29 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
   [PREP_REPORT]: 'step 7-34 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
-  [TRY_REPORT]: 'step 8-11 の npm run e2e -- run --tag try --output work/results/try',
+  [TRY_REPORT]: 'step 8-12 の npm run e2e -- run --tag try --output work/results/try',
 };
 // 実行の結果のファイルがないときは、ないファイルの名前と、それを作る setting-up-e2e-testing の step を持つ誤りを投げる(終了コード 2)。
 // secrets/generated.env もないときは、テストのログインが落ちて report.json が書かれなかったことがあるので、generated.env を書くことも出す。

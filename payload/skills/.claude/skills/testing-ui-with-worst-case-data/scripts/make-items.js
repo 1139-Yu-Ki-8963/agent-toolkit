@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 目的: AI が書いた項目ごとの事実(items-facts.json)を facts.js で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
-// 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]
+// 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]。--keys を足すと、ふだんの 1 行のキー(項目の候補)だけを出す
 // 読むもの: <一時フォルダ> の items-facts.json、target.json、kit-rows.json、api-sample.json、probe.json、failure.json と根拠のファイル
-// 書くもの: <一時フォルダ> の items.json と items-list.md
+// 書くもの: <一時フォルダ> の items.json と items-list.md(--keys のときは書かず、標準出力に「項目の候補: <キー>」を 1 行ずつ出す)
 // 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤りかふだんの 1 行を取れない
-// 使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
+// 使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
 // 入力:
 //   <一時フォルダ>/items-facts.json(形は assets/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
 //   normalValue: kit-rows.json の built が true で、ふだんの 1 行のその項目の値が null で、問い 2 が「はい」の項目だけに書く(要る項目にないときと、ほかの項目に書いたときは外れ)。value は問い 2 の根拠の行の決まった値の一覧の最初の値(DB に入る側の値)。evidence は問い 2 の根拠と同じファイルの同じ行で、引用が value を含む。items.json の normal のその項目に入れる。
@@ -29,7 +29,7 @@ const vm = require('vm');
 const { checkFacts, finish, readJson } = require('./facts.js');
 const { ASCII_PAREN, COLUMN_NO } = require('./make-values.js');
 
-const USAGE = '使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json>] [--base <基準のフォルダ>]\n';
+const USAGE = '使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json>] [--base <基準のフォルダ>]\n';
 const ORDER = [['q1', 'そのほか'], ['q2', 'そのほか'], ['q3', 'メール'], ['q4', '日付'], ['q5', '数'], ['q6', '氏名'], ['q7', '住所']];
 const ROUTES = ['ブラウザ側', 'DB', 'API'];
 
@@ -233,11 +233,21 @@ function nestedNames(fj, row) {
 function main(argv) {
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const tmp = opt('--tmp');
-  if (!tmp || argv.some(a => a.startsWith('--') && !['--tmp', '--target', '--base'].includes(a))) { process.stderr.write(USAGE); return 2; }
+  if (!tmp || argv.some(a => a.startsWith('--') && !['--tmp', '--target', '--base', '--keys'].includes(a))) { process.stderr.write(USAGE); return 2; }
   const base = opt('--base') || process.cwd();
   const tj = readJson(opt('--target') || path.join(tmp, 'target.json'));
   if (tj.error || !ROUTES.includes(tj.data.route)) { process.stderr.write('失敗: target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない\n'); return 2; }
   const target = tj.data;
+  // step 4-13 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
+  if (argv.includes('--keys')) {
+    let first;
+    try { first = target.route === 'DB' ? readKitRows(tmp).row : readFirstRow(target, tmp); }
+    catch (e) { process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n'); return e instanceof Stop ? 2 : (process.stderr.write('失敗: ' + e.message + '\n'), 2); }
+    if (!plain(first)) { process.stdout.write('止まる: ふだんの 1 行を取れない(最初の行がオブジェクトでない)\n'); return 2; }
+    const keys = Object.keys(first);
+    if (keys.length) process.stdout.write(keys.map(k => '項目の候補: ' + k).join('\n') + '\n');
+    return 0;
+  }
   const fj = readJson(path.join(tmp, 'items-facts.json'));
   let row, kit = null;
   try {

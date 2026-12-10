@@ -1,28 +1,55 @@
 #!/usr/bin/env node
-// 目的: e2e のフォルダが前の形の一式(直下にファイルを並べた e2e/)かを見分け、前の形のときは、一式に実際にあるものの移す手順を出す
-// 引数: "<e2e のフォルダ>"
+// 目的: e2e のフォルダが前の形の一式(直下にファイルを並べた e2e/)かを見分け、前の形のときは、一式に実際にあるものの移す手順を出す。<工程> を渡したときは、このスキルが「作る」置き場の 1 つずつに、上書きか新しく作るかを添えて出す
+// 引数: "<e2e のフォルダ>" [<工程>](工程が「土台」のときは、テストケースに結び付く置き場を除く)
 // 読むもの: <e2e のフォルダ> のファイルの一覧、このスクリプトの 1 つ上の assets/e2e-layout.json(scripts/e2e-layout.mjs から)
-// 書くもの: なし(移す手順を標準出力に出す。ファイルを動かさず、消さない)
+// 書くもの: なし(移す手順と書く先を標準出力に出す。ファイルを動かさず、消さない)
 // 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
 // 前の形の一式: 直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs があるもの。
 // 移す手順の表は、assets/e2e-layout.json の legacy(前の形と新しい形の組)を、scripts/e2e-layout.mjs を通して読む。<工程> ほかの山かっこは、実際の字に置き換えて出す。
 // 直下のファイルのうち、直下の 4 ファイルと legacy のほかの行に当たらないファイル(名前が . で始まるものを除く)は、<補助の設定ファイル> の行で出す。
 // スクリプトは、ファイルを動かさず、消さない。移すのは使う人とする。
-// 出力: 「前の形の一式: ない」か、「前の形の一式: ある」と、行ごとの「移す手順: <前のパス> を <新しいパス> に移す」と、最後の「移す手順の数: <数>」。
+// 書く先: assets/e2e-layout.json の places のうち、create にこのスキル(setting-up-e2e-testing)を持つ置き場を、places の順に 1 行ずつ出す。
+// 書く先のパスは、<e2e のフォルダ> からのパスで、<工程> を渡した工程の字に置き換え、末尾の「/**」の置き場はそのフォルダにし、<工程> のほかの山かっこ(<ID>、<補助の設定ファイル>)が残る置き場は、山かっこの手前のフォルダにする(前の行と同じフォルダになるときは出さない)。
+// 工程が「土台」のときは、パスに <工程> を持つ置き場と work/.e2e/try-files/** を出さない。
+// 書く先の扱い: パスがあり持ち主が「プロジェクト」なら「上書きしない」、パスがあればほかの持ち主は「上書き」、パスがなければ「新しく作る」。
+// 出力: 「前の形の一式: ない」か、「前の形の一式: ある」と、行ごとの「移す手順: <前のパス> を <新しいパス> に移す」と、最後の「移す手順の数: <数>」。<工程> を渡したときは、そのあとに、行ごとの「書く先: <扱い>: <パス>」と、最後の「書く先の数: <数>」。
 import fs from 'node:fs';
 import path from 'node:path';
 import { layout } from './e2e-layout.mjs';
 
-const [dir, ...extra] = process.argv.slice(2);
+const SKILL = 'setting-up-e2e-testing';
+const [dir, stage, ...extra] = process.argv.slice(2);
 const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-if (!dir || extra.length > 0) stop('引数の数が違う', 'node find-legacy-kit.mjs "<e2e のフォルダ>" の形で実行し直す');
+if (!dir || extra.length > 0 || stage === '') stop('引数の数が違う', 'node find-legacy-kit.mjs "<e2e のフォルダ>" [<工程>] の形で実行し直す');
+if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダのパスがフォルダでない: ${dir}`, 'アプリのリポジトリの e2e/ のフォルダのパスを渡して実行し直す');
+
+// このスキルが作る置き場の 1 つずつを、上書きか新しく作るかを添えて出す。
+function printPlaces() {
+  if (stage === undefined) return;
+  const seen = new Set();
+  const out = [];
+  for (const p of layout.places.filter((x) => x.create.includes(SKILL))) {
+    // 土台の実行では、テストケースに結び付く置き場を書かないため
+    if (stage === '土台' && (p.path.includes('<工程>') || p.path === 'work/.e2e/try-files/**')) continue;
+    let rel = p.path.replaceAll('<工程>', stage).replace(/\/\*\*$/, '/');
+    // <ID> や <補助の設定ファイル> のように名前が実行ごとに決まる置き場は、それを置くフォルダで確かめるため
+    if (rel.includes('<')) rel = rel.slice(0, rel.lastIndexOf('/', rel.indexOf('<')) + 1);
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    const exists = fs.existsSync(path.join(dir, rel));
+    out.push(`書く先: ${!exists ? '新しく作る' : p.owner === 'プロジェクト' ? '上書きしない' : '上書き'}: ${rel}`);
+  }
+  for (const l of out) console.log(l);
+  console.log(`書く先の数: ${out.length}`);
+}
+const finish = () => { printPlaces(); process.exit(0); };
+
 // e2e のフォルダがないとき(初めての準備)は、前の形の一式もない。
-if (!fs.existsSync(dir)) { console.log('前の形の一式: ない'); process.exit(0); }
-if (!fs.statSync(dir).isDirectory()) stop(`e2e のフォルダのパスがフォルダでない: ${dir}`, 'アプリのリポジトリの e2e/ のフォルダのパスを渡して実行し直す');
+if (!fs.existsSync(dir)) { console.log('前の形の一式: ない'); finish(); }
 const has = (p) => fs.existsSync(path.join(dir, p));
 if (!has('e2e.config.ts') || has('info/準備情報.json') || !(has('準備情報.json') || has('tools/run-e2e.mjs'))) {
   console.log('前の形の一式: ない');
-  process.exit(0);
+  finish();
 }
 console.log('前の形の一式: ある');
 
@@ -65,3 +92,4 @@ for (const p of [...list('.'), ...subDirs.flatMap(list)]) {
 }
 for (const [from, to] of found) console.log(`移す手順: ${from} を ${to} に移す`);
 console.log(`移す手順の数: ${found.length}`);
+finish();

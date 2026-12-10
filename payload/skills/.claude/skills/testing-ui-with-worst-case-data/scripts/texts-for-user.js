@@ -7,15 +7,15 @@
 // 使い方: node texts-for-user.js <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ(既定は今のフォルダ)>] [種類ごとの引数]
 //   tools-question      step 1-4 の質問の文。--missing <不足しているツールの名前の一覧(読点かカンマ区切り)> --tools-dir <ツールのフォルダ>。
 //   target-question     step 2-2 の質問の文(確かめる部品のファイルか、画面のフォルダのパス)。
-//   place-question      step 3-6 の、書く先のパスを聞く文(依頼の文になく、スクリプトが決められないときだけ)。質問が要らないときは標準出力を空にする。<一時フォルダ>/place-question.json に { needed, items: [{ key, words }] } を書く。
+//   place-question      step 3-7 の、書く先のパスを聞く文(依頼の文になく、スクリプトが決められないときだけ)。質問が要らないときは標準出力を空にする。<一時フォルダ>/place-question.json に { needed, items: [{ key, words }] } を書く。
 //                       崩れのレポートを書くフォルダは聞かず、target.json の reportsDir(e2e/ の reports/)にする。
-//   place-answer        step 3-7 で、答えの語(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。書く先のパスを質問したときだけ --answer <答え> を 1 つ付ける。質問が要らなかったときは --answer なし。
+//   place-answer        step 3-8 で、答えの語(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。書く先のパスを質問したときだけ --answer <答え> を 1 つ付ける。質問が要らなかったときは --answer なし。
 //   declare             作業の開始の宣言(step 2-2 の最後)。一時フォルダを作る前に出すので、依頼の記入の引用(欄がないときは「ない」)を --target、--write-to、--dev-url、--scope で、noReport の答えを --no-report で受け、read-request.js と同じ取り出し方で値にする。
 //                       書く先のパスがないときは「依頼の文にない(対象のファイルを読んだあとに決める)」と書く。成果物の行は、最終出力の表の見分け方の書き方(山かっこのまま)と、作る点検の道の条件で書く。
 //   overwrite-files     step 5-6 の、書き換える既存のファイルの一覧と質問の文(compare.json の比べた結果が「違う」のファイル)。
-//   db-confirm          step 4-21 の、テスト用の DB に入れる行の表示と質問の文(<一時フォルダ>/db-plan.json)。
-//   summary-list        step 8-9 の崩れの一覧。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
-//   done                step 8-10 のユーザーへの完了の報告。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-16 が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
+//   db-confirm          step 4-22 の、テスト用の DB に入れる行の表示と質問の文(<一時フォルダ>/db-plan.json)。
+//   summary-list        step 8-10 の崩れの一覧。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
+//   done                step 8-11 のユーザーへの完了の報告。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-17 が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
 //   stop                中止の表示。--step <番号> と、--reason <文> --next <文> --artifacts <パスの一覧か なし>、または --preset <tools-declined | overwrite-declined | db-declined>(--missing は tools-declined だけ)、または --from-file(<一時フォルダ>/stop.json の reason、next、artifacts)。
 //   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に足す。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
 // 入力(一時フォルダ): confirmed-request.json(read-request.js)、target.json(read-target.js)、confirmed-input.json(place-answer)、compare.json({ "<最終出力の名前>": [{ path, writePath, result, change }] }。make-switch.js と record-compare が書く)、db-plan.json({ tables, rowCount, env, files: [{ path, result, change }], seqTables。make-db-tests.js が書く)。
@@ -194,7 +194,7 @@ function outputPaths(ctx, name) {
     case '切り替えの組み込み': return [{ path: joinDisp(dest, 'worst-case-switch.js') }].concat(hasProject ? [] : [{ path: joinDisp(dest, comp + '.worst-case.html') }]);
     case '崩れのレポート': return [{ path: reportPath(inp) }];
     case 'アダプタ': case '調べて合わせた記録': case '合わせ方': {
-      // done は step 8-16 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、step 8-16 が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
+      // done は step 8-17 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、step 8-17 が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
       const [file, src] = DB_FILES[name];
       if (none(inp['アダプタの置き場'])) return [];
       const p = joinDisp(inp['アダプタの置き場'], file);
@@ -203,7 +203,7 @@ function outputPaths(ctx, name) {
     default: return [];
   }
 }
-// DB の道で step 8-16 が準備の一式の screens/<部品の名前>/ に写す最終出力の、ファイルの名前と、写すかを決める一時フォルダのファイル。
+// DB の道で step 8-17 が準備の一式の screens/<部品の名前>/ に写す最終出力の、ファイルの名前と、写すかを決める一時フォルダのファイル。
 const DB_FILES = { 'アダプタ': ['adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['adjust.json', 'adjust.json'] };
 // 作業フォルダの外にあるときは、長い ../ の列にせず絶対パスで出す。
 function toolsDirDisp(cwd) {
@@ -318,7 +318,7 @@ const PRESETS = {
   // 全角と半角の区切りを読点にそろえて、不足がある旨を伝えるため。
   'tools-declined': (a) => ({ step: '1-4', reason: (a.missing ? a.missing.split(/[、,]/).map(s => s.trim()).join('、') : fail('使い方: --missing がない')) + ' がないか、版が表と違う。', next: 'インストールしてから、もう一度実行する。', artifacts: 'なし' }),
   'overwrite-declined': () => ({ step: '5-6', reason: 'ユーザーが既存のファイルの書き換えをやめた。', next: '組み込むときは、もう一度実行する。', artifacts: 'なし' }),
-  'db-declined': () => ({ step: '4-21', reason: 'ユーザーがテスト用の DB に行を入れることをやめた。', next: '入れる表と環境を確かめてから、もう一度実行する。', artifacts: 'なし' }),
+  'db-declined': () => ({ step: '4-22', reason: 'ユーザーがテスト用の DB に行を入れることをやめた。', next: '入れる表と環境を確かめてから、もう一度実行する。', artifacts: 'なし' }),
 };
 function stop(ctx, a) {
   let s;

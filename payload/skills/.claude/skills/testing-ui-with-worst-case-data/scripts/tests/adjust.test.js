@@ -94,7 +94,7 @@ t('見本の画面 2: columns が空なら終了コード 4', () => { const d = 
 t('見本の画面 3: 値を持たない列の見出しだけなら、終了コード 0 で「書く: 項目にしない見出し」(adjust.json は書かない)', () => {
   const d = headings(['操作', '★'], [{ heading: '名前', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }, { heading: '★', holdsRowValue: false }]);
   const r = run(d); assert.strictEqual(r.code, 0, r.out + r.err);
-  assert.strictEqual(r.out, '書く: 項目にしない見出し 「操作」、「★」(step 6-11)\n');
+  assert.strictEqual(r.out, '書く: 項目にしない見出し 「操作」、「★」(step 6-12)\n');
   assert.strictEqual(get(d, 'adjust.json'), undefined);
 });
 t('見本の画面 3: 値を持つ列か、probe にない見出しが混ざれば終了コード 4', () => {

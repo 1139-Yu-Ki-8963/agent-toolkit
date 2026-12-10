@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-legacy-kit.mjs が、前の形の一式を見分け、一式に実際にあるものだけの移す手順を出すことを確かめる
+// 目的: find-legacy-kit.mjs が、前の形の一式を見分け、一式に実際にあるものだけの移す手順を出すことと、工程を渡したときに、作る置き場ごとに上書きか新しく作るかを出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の find-legacy-kit.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -70,7 +70,8 @@ test('e2e のフォルダがないとき(初めての準備)は「ない」で�
 test('呼び出しの誤りは終了コード 2', () => {
   assert.equal(run().status, 2);
   assert.equal(run(path.join(e2e(['e2e.config.ts']), 'e2e.config.ts')).status, 2);
-  assert.equal(run(e2e([]), 'x').status, 2);
+  assert.equal(run(e2e([]), 'x', 'y').status, 2);
+  assert.equal(run(e2e([]), '').status, 2);
 });
 
 test('呼び出しの誤りは、標準エラーに、何が起きたかと直し方を出し、標準出力に出さない', () => {
@@ -79,4 +80,37 @@ test('呼び出しの誤りは、標準エラーに、何が起きたかと直�
     assert.equal(r.stdout, '');
     assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
   }
+});
+
+const places = (r) => r.stdout.split('\n').filter((l) => l.startsWith('書く先: ')).map((l) => l.slice('書く先: '.length));
+
+test('工程を渡すと、e2e のフォルダがないときは、作る置き場のすべてを「新しく作る」で、山かっこを工程の字にして出す', () => {
+  const r = run(path.join(tmp, 'まだない', 'e2e'), '結合');
+  assert.equal(r.status, 0, r.stderr);
+  const got = places(r);
+  // すべての行が新しく作る行で、工程の字に置き換えたことを確かめるため
+  assert.ok(got.length > 0 && got.every((l) => l.startsWith('新しく作る: ')), r.stdout);
+  for (const p of ['package.json', 'lib/users.mjs', 'lib/services/', 'cases/結合/', 'cases/結合/突き合わせ.md', 'work/.e2e/try-files/', 'work/.e2e/突き合わせ-結合.前.md']) assert.ok(got.includes(`新しく作る: ${p}`), p);
+  // 名前が実行ごとに決まる置き場を、山かっこのまま出さず、フォルダの行を重ねて出さないことを確かめるため
+  assert.ok(got.every((l) => !l.includes('<')), r.stdout);
+  assert.equal(new Set(got).size, got.length);
+  assert.match(r.stdout, new RegExp(`書く先の数: ${got.length}\n$`));
+});
+
+test('あるパスは、持ち主が「プロジェクト」なら「上書きしない」、ほかは「上書き」とし、土台ではテストケースに結び付く置き場を出さない', () => {
+  const dir = e2e(['package.json', 'lib/users.mjs', 'info/準備情報.json']);
+  const got = places(run(dir, '土台'));
+  assert.ok(got.includes('上書き: package.json'));
+  assert.ok(got.includes('上書きしない: lib/users.mjs'));
+  assert.ok(got.includes('上書きしない: lib/'));
+  assert.ok(got.includes('上書き: info/準備情報.json'));
+  assert.ok(got.includes('新しく作る: e2e.config.ts'));
+  // 土台の実行では、cases/ と try-files と前の写しの行がないことを確かめるため
+  assert.ok(got.every((l) => !l.includes('cases/') && !l.includes('try-files') && !l.includes('.前.md')), got.join('\n'));
+});
+
+test('工程を渡さないときは、書く先の行を出さない', () => {
+  const r = run(e2e(['package.json']));
+  assert.equal(places(r).length, 0);
+  assert.doesNotMatch(r.stdout, /書く先の数/);
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-items.js のテスト。型を最初の はい で決めること、画面に出す名前(heading の text、ないときはキー)、英字の括弧と列の番号の外れ、ふだんの 1 行の 3 つの取り方(ブラウザ側の vm、API、DB の kit-rows.json)、表示する値の一覧、わざと外した記入(形、引用がその行にない、決まらない、選択肢の外)での止まり、make-values.js が items.json を読めること、項目にしない見出し otherHeadings の合格と外れ(failure.json の tag、引用の列の名前、probe.json の holdsRowValue、項目の画面に出す名前と同じ)と items.json の others を確かめる。
+// 目的: make-items.js のテスト。型を最初の はい で決めること、画面に出す名前(heading の text、ないときはキー)、英字の括弧と列の番号の外れ、ふだんの 1 行の 3 つの取り方(ブラウザ側の vm、API、DB の kit-rows.json)、表示する値の一覧、わざと外した記入(形、引用がその行にない、決まらない、選択肢の外)での止まり、make-values.js が items.json を読めること、項目にしない見出し otherHeadings の合格と外れ(failure.json の tag、引用の列の名前、probe.json の holdsRowValue、項目の画面に出す名前と同じ)と items.json の others と、--keys が出す項目の候補を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -305,6 +305,18 @@ t('ふだんの 1 行を取れないときは終了コード 2 で「止まる:�
   // 出力の頭が、ふだんの 1 行を取れない中止の行であることを確かめるため。
   const r = run(dir, facts()); assert.deepStrictEqual([r.code, /^止まる: ふだんの 1 行を取れない/.test(r.out)], [2, true]);
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
+});
+
+t('--keys: 道ごとのふだんの 1 行のキーを「項目の候補:」の行で出し、items.json を書かず、行を取れないときは終了コード 2', () => {
+  const keys = (dir) => spawnSync(process.execPath, [SCRIPT, '--keys', '--tmp', dir], { encoding: 'utf8' });
+  const b = setup('ブラウザ側'); const rb = keys(b);
+  assert.deepStrictEqual([rb.status, rb.stdout], [0, Object.keys(loadRows(path.join(SAMPLE, 'members.js'))[0]).map(k => '項目の候補: ' + k).join('\n') + '\n']);
+  assert.ok(!fs.existsSync(path.join(b, 'items.json')));
+  const a = setup('API'); put(a, 'api-sample.json', { data: { items: [{ id: 'A-9', title: 'x' }] } }); put(a, 'measure.json', { api: { rows: 'data.items' } });
+  assert.strictEqual(keys(a).stdout, '項目の候補: id\n項目の候補: title\n');
+  const d = setupDb(); assert.deepStrictEqual([keys(d).status, keys(d).stdout.split('\n')[0]], [0, '項目の候補: ' + Object.keys(kitRows().row)[0]]);
+  const x = setup('ブラウザ側', { dataFile: path.join(SAMPLE, 'ない.js') }); const rx = keys(x);
+  assert.deepStrictEqual([rx.status, /^止まる: ふだんの 1 行を取れない/.test(rx.stdout)], [2, true]);
 });
 
 fs.rmSync(root, { recursive: true, force: true });
