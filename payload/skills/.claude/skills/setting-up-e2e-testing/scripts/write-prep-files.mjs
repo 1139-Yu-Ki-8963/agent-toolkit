@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: assets/ の雛形から、e2e のフォルダの準備のファイルを書く。スキルが作り直してよいファイルは毎回書き直し、プロジェクトが持つファイルは、ないときだけ頭の 2 行(雛形の名前と版、持ち主)を付けて書き、あるときは上書きせずに、雛形の版が新しければ差分と直す提案を出す。--compare のときは、何も書かずに、ファイルごとに今の中身と比べた結果だけを出す
-// 引数: [--compare] "<e2e のフォルダ>" <実行のたびに立てて止める か 起動済みのテスト専用の環境を使う> [--case <工程>]
+// 目的: assets/ の雛形から、e2e のフォルダの準備のファイルを書く。スキルが作り直してよいファイルは毎回書き直し、プロジェクトが持つファイルは、ないときだけ頭の 2 行(雛形の名前と版、持ち主)を付けて書き、あるときは上書きせずに、雛形の版が新しければ差分と直す提案を出す。--only のときは、書くファイルを 1 本に絞る。--compare のときは、何も書かずに、ファイルごとに今の中身と比べた結果だけを出す
+// 引数: [--compare] "<e2e のフォルダ>" <実行のたびに立てて止める か 起動済みのテスト専用の環境を使う> [--case <工程>] [--only <e2e のフォルダからのパス>](--only の値は、--compare の出力の行のパスと同じ字。--compare とは組み合わせない)
 // 読むもの: このスクリプトの 1 つ上の assets/ の雛形、assets/e2e-layout.json(scripts/e2e-layout.mjs から)、<e2e のフォルダ> の書く先の今の中身
 // 書くもの: <e2e のフォルダ> の package.json、.npmrc、e2e.config.ts、lib/run-e2e.mjs、lib/準備の確かめ-土台.e2e.ts、lib/users.mjs、lib/auth.setup.e2e.ts、lib/fixtures.ts、lib/services/db.ts、lib/services/state.ts、lib/services/app-data.ts、--case のときは cases/<工程>/準備の確かめ.e2e.ts(--compare のときは書かず、ファイルごとに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を標準出力に出す。プロジェクトが持つファイルがあるときは、書かないので「同じ」とする)
 // 終了コード: 0 は書けた(プロジェクトが持つファイルを残したときも 0)。2 は呼び出しの誤りか、雛形を読めないか、書けない
@@ -38,11 +38,20 @@ export function main(args) {
   // --compare は、書く前に比べる step が、書かずに比べた結果だけを得るため
   const compare = args[0] === '--compare';
   const argv = compare ? args.slice(1) : args;
-  const usage = (m) => { console.error(`呼び出しの誤り: ${m}。node write-prep-files.mjs [--compare] "<e2e のフォルダ>" <${Object.keys(SHAPES).join(' か ')}> [--case <工程>] の形で実行する`); return 2; };
-  const [dir, shape, flag, step] = argv;
-  if (!dir || !SHAPES[shape] || (flag !== undefined && (flag !== '--case' || !step)) || argv.length > 4) return usage('引数の形が違う');
+  const usage = (m) => { console.error(`呼び出しの誤り: ${m}。node write-prep-files.mjs [--compare] "<e2e のフォルダ>" <${Object.keys(SHAPES).join(' か ')}> [--case <工程>] [--only <e2e のフォルダからのパス>] の形で実行する`); return 2; };
+  const [dir, shape, ...opts] = argv;
+  let step;
+  // --only は、書く step が、書くファイルごとに 1 件ずつ回して、中身が同じファイルを飛ばすため
+  let only = null;
+  for (let i = 0; i < opts.length; i += 2) {
+    if (opts[i] === '--case' && opts[i + 1] && step === undefined) step = opts[i + 1];
+    else if (opts[i] === '--only' && opts[i + 1] && only === null && !compare) only = opts[i + 1];
+    else return usage('引数の形が違う');
+  }
+  if (!dir || !SHAPES[shape]) return usage('引数の形が違う');
   if (!fs.existsSync(dir)) return usage(`e2e のフォルダがない: ${dir}`);
   const app = path.basename(path.resolve(dir, '..'));
+  let matched = false;
   for (const t of TEMPLATES) {
     if (t.caseOnly && !step) continue;
     const src = path.join(PREP, t.src === 'shape' ? SHAPES[shape] : t.src);
@@ -51,6 +60,8 @@ export function main(args) {
     // 置き場が「lib/services/**」のファイルは、置き場を定義で確かめてから、その下のファイルの名前を足す。
     const target = t.place ? path.join(e2ePath(dir, t.place), path.basename(t.to)) : e2ePath(dir, t.to, step ? { 工程: step } : {});
     const rel = path.relative(dir, target).split(path.sep).join('/');
+    if (only !== null && rel !== only) continue;
+    matched = true;
     const name = `${t.to} の雛形`;
     const before = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
     // package.json の <アプリの名前> だけを、アプリのリポジトリのフォルダの名前で埋めるため
@@ -85,6 +96,7 @@ export function main(args) {
       return usage(`${rel} を書けない(${e.message})`);
     }
   }
+  if (only !== null && !matched) return usage(`--only のパス「${only}」が、書くファイルのどれでもない(--compare の出力の行のパスを渡す)`);
   return 0;
 }
 

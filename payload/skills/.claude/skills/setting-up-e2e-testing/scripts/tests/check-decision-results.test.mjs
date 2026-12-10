@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-results.mjs が、7 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
+// 目的: check-decision-results.mjs が、8 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-decision-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -109,6 +109,62 @@ test('needs: md にない呼び名、呼び名の外の役割、ない ID、仮-
   for (const x of [/呼び名「南店の店員」が元の md にない/, /仮-番号を持つ呼び名だけ/, /ID TC-009 が元の md の ID にない/, /根拠が「テストケースが役割か所属を決めていない。」で始まらない/]) assert.match(r.stderr, x);
 });
 
+// add は secrets/users.env を読むので、ほかのテストの架空のアプリと分けたリポジトリに置く
+const addRepo = path.join(tmp, 'app-add');
+w(path.join(addRepo, 'e2e', 'secrets', 'users.env'), 'E2E_USER_TANAKA_ID=tanaka\nE2E_USER_TANAKA_ROLE=店長\nE2E_USER_TANAKA_PASSWORD=abcdefgh\n');
+w(path.join(addRepo, 'e2e', 'secrets', 'generated.env'), 'E2E_USER_E2E_OLD_ID=e2e-old\nE2E_USER_E2E_OLD_ROLE=店員\nE2E_USER_E2E_OLD_PASSWORD=abcdefgh\n');
+w(path.join(addRepo, 'seeds', 'orders.sql'), 'insert into orders values (1);\n');
+const addMd = w(path.join(tmp, 'add.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 店長。画面: 一覧(/list)。データ: なし。 |\n| TC-003 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
+const runAdd = (obj, withMd = true) => spawnSync(process.execPath, [script, 'add', addRepo, w(path.join(tmp, `a-${Math.random()}.json`), JSON.stringify(obj)), ...(withMd ? [addMd] : [])], { encoding: 'utf8' });
+const addEv = { file: 'seeds/orders.sql', line: 1, quote: 'insert into orders' };
+const addOk = () => ({
+  足す利用者: [{ 名前: 'E2E_CLERK_NORTH', 呼び名: '北店の店員' }],
+  足さない役割: [],
+  足すもの: [
+    { 種類: 'データ', 中身: '注文が 1 件ある', ID: ['TC-001'], 手段: '初期データの仕組み', コマンド: 'psql -f seeds/orders.sql', 根拠: addEv },
+    { 種類: '既にある利用者', 中身: 'TANAKA', ID: [], 手段: '初期データの仕組み', コマンド: 'psql -f seeds/users.sql', 根拠: addEv },
+  ],
+});
+
+test('add: 利用者のいない役割に secrets にない名前を足し、足すものの根拠の引用が行にあれば合格する', () => {
+  const r = runAdd(addOk());
+  assert.equal(r.status, 0, r.stderr);
+  // 土台の実行は、足す利用者も要るデータも持たずに合格する
+  const base = runAdd({ 足す利用者: [], 足さない役割: [], 足すもの: [addOk().足すもの[1]] }, false);
+  assert.equal(base.status, 0, base.stderr);
+  // step 7-46 か 8-11 から戻った土台の実行の、環境の不足の足した利用者の件は合格し、generated.env にない名前は外れる
+  const back = { 足す利用者: [], 足さない役割: [], 足すもの: [{ 種類: '足した利用者', 中身: 'E2E_OLD', ID: [], 手段: 'アプリの管理の画面', コマンド: 'node e2e/lib/users.mjs', 根拠: addEv }] };
+  assert.equal(runAdd(back, false).status, 0, runAdd(back, false).stderr);
+  back.足すもの[0].中身 = 'E2E_NONE';
+  assert.match(runAdd(back, false).stderr, /足した利用者 E2E_NONE が、secrets\/generated\.env の利用者にない/);
+  // 足せない件は、理由だけを持てば合格する
+  const no = addOk();
+  no.足すもの[0] = { 種類: 'データ', 中身: '注文が 1 件ある', ID: ['TC-001'], 手段: '足せない', 理由: '作る手段がない' };
+  assert.equal(runAdd(no).status, 0, runAdd(no).stderr);
+});
+
+test('add: 名前の形、secrets にある名前、重なる名前、決めていない呼び名、足りない役割、パスワードを書く手段、根拠の外れで外れる', () => {
+  const bad = addOk();
+  bad.足す利用者 = [{ 名前: 'E2E_OLD', 呼び名: '北店の店員' }, { 名前: 'E2E_X', 呼び名: '倉庫係か仮-1' }, { 名前: 'E2E_X', 呼び名: '店長' }, { 名前: 'e2e_low', 呼び名: '北店の店員' }];
+  bad.足すもの[1].手段 = 'データベース';
+  bad.足すもの[0].根拠 = { ...addEv, quote: '存在しない字' };
+  const r = runAdd(bad);
+  assert.equal(r.status, 1);
+  for (const x of [/E2E_ で始まる英大文字/, /secrets\/users\.env か secrets\/generated\.env の利用者と同じ/, /ほかの足す利用者と同じ/, /テストケースが利用者を決めていない/, /利用者のいない役割(.*)にない/, /パスワードを書く手段「データベース」/, /引用「存在しない字」/]) assert.match(r.stderr, x);
+  const lack = runAdd({ ...addOk(), 足す利用者: [] });
+  assert.equal(lack.status, 1);
+  assert.match(lack.stderr, /利用者のいない役割「北店の店員」が、足す利用者にも足さない役割にもない/);
+  // 土台の実行で足す利用者か要るデータを持つと外れる
+  const base = runAdd(addOk(), false);
+  assert.equal(base.status, 1);
+  assert.match(base.stderr, /土台の実行なのに、足す利用者がある/);
+  assert.match(base.stderr, /土台の実行なのに、要るデータの件がある/);
+  // 手段が「決まらない」の件は、決まらない欄として外れる
+  const und = addOk();
+  und.足すもの[0].手段 = UNDECIDED;
+  assert.match(runAdd(und).stderr, /足すもの\[0\]\.手段: 値が「決まらない」/);
+});
+
 test('呼び出しの誤りは終了コード 2 で止まる', () => {
   assert.equal(spawnSync(process.execPath, [script, 'x', repo, 'a'], { encoding: 'utf8' }).status, 2);
   assert.equal(run('plan', { 行: [] }, false).status, 2);
@@ -133,9 +189,9 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
 test('SHAPES の閉じた選択肢は、リファレンスの章の形と同じ語を持つ', () => {
   const ref = fs.readFileSync(path.join(path.dirname(script), '..', 'references', '決めた結果の JSON の形.md'), 'utf8');
   const chapters = ref.split(/^## /m).slice(1);
-  assert.equal(chapters.length, 7);
+  assert.equal(chapters.length, 8);
   for (const c of chapters) assert.ok(c.includes(UNDECIDED), c.split('\n')[0]);
-  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭]) assert.ok(ref.includes(`「${v}」`), v);
+  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, ...SHAPES.add.種類, ...SHAPES.add.手段, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭]) assert.ok(ref.includes(`「${v}」`), v);
 });
 
 // status と inspect が読む report.json と trace.md と準備情報.json を、架空のアプリの e2e/ に置く

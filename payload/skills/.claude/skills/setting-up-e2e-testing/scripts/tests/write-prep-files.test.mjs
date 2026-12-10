@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-prep-files.mjs が、スキルが作り直してよいファイルを毎回書き直し、プロジェクトが持つファイルを初回だけ頭の 2 行を付けて書いて上書きせず、雛形の版が新しいときだけ差分を出すことを確かめる
+// 目的: write-prep-files.mjs が、スキルが作り直してよいファイルを毎回書き直し、プロジェクトが持つファイルを初回だけ頭の 2 行を付けて書いて上書きせず、雛形の版が新しいときだけ差分を出し、--only で書くファイルを 1 本に絞ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の write-prep-files.mjs と、assets/ の雛形
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -80,7 +80,39 @@ test('--compare は何も書かずに、ファイルごとに「ない」「同�
   }
 });
 
+test('--only は、--compare の行のパスの 1 本だけを書き、プロジェクトが持つファイルは書かずに部品の行と差分を出す', () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-prep-files-only-'));
+  try {
+    const e2e = path.join(tmp, 'shop-app', 'e2e');
+    fs.mkdirSync(e2e, { recursive: true });
+    // step 7-4 は、書くファイルごとに 1 件ずつ回すので、1 本だけを書き、ほかのファイルを書かないことを確かめるため
+    const r1 = run(e2e, '実行のたびに立てて止める', '--case', '結合', '--only', 'cases/結合/準備の確かめ.e2e.ts');
+    assert.equal(r1.status, 0, r1.stderr);
+    assert.ok(fs.existsSync(path.join(e2e, 'cases/結合/準備の確かめ.e2e.ts')));
+    assert.ok(!fs.existsSync(path.join(e2e, 'package.json')) && !fs.existsSync(path.join(e2e, 'lib')));
+    const r2 = run(e2e, '実行のたびに立てて止める', '--only', 'package.json');
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.ok(/^書いた: package\.json/m.test(r2.stdout) && !/^部品: /m.test(r2.stdout), r2.stdout);
+    // 中身が同じファイルは、--only でも書かずに「変更なし:」を出すことを確かめるため
+    assert.ok(/^変更なし: package\.json$/m.test(run(e2e, '実行のたびに立てて止める', '--only', 'package.json').stdout));
+    // プロジェクトが持つファイルは、--compare が「同じ」としても、--only で部品の行と、雛形が新しいときの差分を出すことを確かめるため
+    fs.mkdirSync(path.join(e2e, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(e2e, 'lib/fixtures.ts'), '// 雛形: lib/fixtures.ts の雛形 0.9.0\n// プロジェクトが持つ。スキルは上書きしない\nexport const mine = 1;\n');
+    assert.ok(/^同じ: lib\/fixtures\.ts\(プロジェクトが持つ。書かない\)$/m.test(run('--compare', e2e, '実行のたびに立てて止める').stdout));
+    const r3 = run(e2e, '実行のたびに立てて止める', '--only', 'lib/fixtures.ts');
+    assert.equal(r3.status, 0, r3.stderr);
+    assert.ok(/^部品: \{"file":"lib\/fixtures\.ts"/m.test(r3.stdout) && /^雛形が新しい: lib\/fixtures\.ts/m.test(r3.stdout), r3.stdout);
+    assert.ok(fs.readFileSync(path.join(e2e, 'lib/fixtures.ts'), 'utf8').includes('export const mine = 1;'));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('引数の誤りは 2 で終わる', () => {
+  // --only のパスが書くファイルのどれでもないときと、--compare と組み合わせたときを、呼び出しの誤りとすることを確かめるため
+  assert.equal(run(os.tmpdir(), '実行のたびに立てて止める', '--only', 'ない.ts').status, 2);
+  assert.equal(run('--compare', os.tmpdir(), '実行のたびに立てて止める', '--only', 'package.json').status, 2);
+  assert.equal(run(os.tmpdir(), '実行のたびに立てて止める', '--only').status, 2);
   assert.equal(run().status, 2);
   assert.equal(run('/no/such/e2e', '実行のたびに立てて止める').status, 2);
   assert.equal(run(os.tmpdir(), '別の形').status, 2);

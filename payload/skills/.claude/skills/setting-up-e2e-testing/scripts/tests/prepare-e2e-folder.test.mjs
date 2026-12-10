@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: prepare-e2e-folder.mjs が、work/.e2e/ を作り、git の除外にない行だけを足し、前の突き合わせの写しを 1 回だけ作ることを確かめる
+// 目的: prepare-e2e-folder.mjs が、work/.e2e/ を作り、git の除外にない行だけを足し、前の突き合わせの写しを 1 回だけ作り、--only で書く先を 1 つに絞ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の prepare-e2e-folder.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -64,6 +64,25 @@ try {
   check('前の写しの中身が違うときは「違う」を出し、書き換えない', /違う: .*突き合わせ-結合\.前\.md/.test(r.stdout) && fs.readFileSync(prev2, 'utf8') === '手で変えた\n', r.stdout);
   r = run('--compare', app2, '土台');
   check('--compare の土台の実行は、前の写しの行を出さない', r.status === 0 && !/突き合わせ-土台/.test(r.stdout), r.stdout);
+  // --only が、書く先を 1 つだけ書き、ほかの書く先を書かないことを確かめるため(step 3-5 は、書く先ごとに 1 件ずつ回す)
+  const app3 = path.join(tmp, 'app3');
+  fs.mkdirSync(app3);
+  spawnSync('git', ['init', '-q', app3]);
+  const ex3 = path.join(app3, '.git', 'info', 'exclude');
+  const ex3Before = fs.existsSync(ex3) ? fs.readFileSync(ex3, 'utf8') : null;
+  const prev3 = path.join(app3, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md');
+  r = run('--only', 'work', app3, '結合');
+  check('--only work は、work/.e2e/ だけを作り、git の除外のファイルと前の写しを書かない', r.status === 0 && fs.existsSync(path.join(app3, 'e2e', 'work', '.e2e')) && !fs.existsSync(prev3) && (fs.existsSync(ex3) ? fs.readFileSync(ex3, 'utf8') : null) === ex3Before, r.stdout + r.stderr);
+  r = run('--only', 'exclude', app3, '結合');
+  check('--only exclude は、git の除外のファイルに行を足し、前の写しを書かない', r.status === 0 && /足した行の数: 5/.test(r.stdout) && !fs.existsSync(prev3), r.stdout + r.stderr);
+  r = run('--only', 'prev', app3, '結合');
+  check('--only prev は、前の写しだけを書き、git の除外のファイルに行を足さない', r.status === 0 && fs.readFileSync(prev3, 'utf8') === HEAD && !/足した行/.test(r.stdout), r.stdout + r.stderr);
+  const c3 = run('--compare', app3, '結合');
+  check('--only で 3 つを書いたあとの --compare は、すべて「同じ」', c3.status === 0 && (c3.stdout.match(/^同じ: /gm) || []).length === 3, c3.stdout);
+  r = run('--only', 'prev', app3, '土台');
+  check('--only prev の土台の実行は終了コード 2', r.status === 2 && /呼び出しの誤り: .+。直し方: /.test(r.stderr), r.stdout + r.stderr);
+  r = run('--only', 'record', app3, '結合');
+  check('--only の値が work、exclude、prev のどれでもないと終了コード 2', r.status === 2 && /呼び出しの誤り: .+。直し方: /.test(r.stderr), r.stdout + r.stderr);
   r = run(app);
   check('工程がないと終了コード 2', r.status === 2);
   r = run();

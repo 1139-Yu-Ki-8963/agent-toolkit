@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: アプリのリポジトリに e2e/work/.e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る。--compare のときは、何も書かずに、書く先ごとに今の中身と比べた結果だけを出す
-// 引数: [--compare] "<アプリのリポジトリのパス>" <工程>(工程が「土台」のときは、前の突き合わせの写しを作らない)
+// 目的: アプリのリポジトリに e2e/work/.e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る。--only のときは、書く先を 1 つに絞って書く。--compare のときは、何も書かずに、書く先ごとに今の中身と比べた結果だけを出す
+// 引数: [--compare か --only <work か exclude か prev>] "<アプリのリポジトリのパス>" <工程>(工程が「土台」のときは、前の突き合わせの写しを作らない。--only work は e2e/work/.e2e/ だけ、--only exclude は git の除外のファイルだけ、--only prev は前の突き合わせの写しだけを書く)
 // 読むもの: <アプリのリポジトリ>/.git/info/exclude、e2e/cases/<工程>/突き合わせ.md、このスクリプトの 1 つ上の assets/e2e-layout.json(scripts/e2e-layout.mjs から)
 // 書くもの: e2e/work/.e2e/、.git/info/exclude に足す行、e2e/work/.e2e/突き合わせ-<工程>.前.md(--compare のときは書かず、書く先ごとに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を標準出力に出す)
 // 終了コード: 0 は書けた。2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した
@@ -15,9 +15,16 @@ const LINES = ['e2e/secrets/', 'e2e/work/', 'e2e/node_modules', 'e2e/.npm-cache/
 const HEAD = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 // --compare は、書く前に比べる step が、書かずに比べた結果だけを得るため
 const compare = process.argv[2] === '--compare';
-const [appPath, stage, ...extra] = process.argv.slice(compare ? 3 : 2);
+// --only は、書く step が、書く先ごとに 1 件ずつ回して、中身が同じ書く先を飛ばすため
+const ONLY = ['work', 'exclude', 'prev'];
+const onlyGiven = process.argv[2] === '--only';
+const only = onlyGiven ? process.argv[3] : null;
+const [appPath, stage, ...extra] = process.argv.slice(compare ? 3 : onlyGiven ? 4 : 2);
 const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-if (!appPath || !stage || extra.length > 0) stop('引数が足りないか多い', 'node prepare-e2e-folder.mjs [--compare] "<アプリのリポジトリのパス>" <工程> の形で実行し直す');
+if (!appPath || !stage || extra.length > 0) stop('引数が足りないか多い', 'node prepare-e2e-folder.mjs [--compare か --only <work か exclude か prev>] "<アプリのリポジトリのパス>" <工程> の形で実行し直す');
+if (onlyGiven && !ONLY.includes(only)) stop(`--only の値「${only ?? ''}」が ${ONLY.join('、')} のどれでもない`, `--only のあとに ${ONLY.join('か')} を渡して実行し直す`);
+if (only === 'prev' && stage === '土台') stop('工程が「土台」なのに --only prev を渡した', '土台の実行では、前の突き合わせの写しを書かないので、--only prev を渡さない');
+const doing = (k) => only === null || only === k;
 const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' });
 if (git.status !== 0) stop(`git の除外のファイルのパスを決められない(${git.stderr.trim()})`, 'アプリのリポジトリのパスが git のリポジトリのフォルダを指すかを確かめ、直して実行し直す');
 const excludePath = path.resolve(appPath, git.stdout.trim());
@@ -45,15 +52,20 @@ if (compare) {
   process.exit(0);
 }
 try {
-  fs.mkdirSync(path.join(appPath, 'e2e', 'work', '.e2e'), { recursive: true });
-  fs.mkdirSync(path.dirname(excludePath), { recursive: true });
-  const now = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : '';
-  const have = new Set(now.split('\n').map((s) => s.trim()));
-  const add = LINES.filter((l) => !have.has(l));
-  if (add.length > 0) fs.appendFileSync(excludePath, (now === '' || now.endsWith('\n') ? '' : '\n') + add.join('\n') + '\n');
-  console.log(`git の除外のファイル: ${excludePath}`);
-  for (const l of add) console.log(`足した行: ${l}`);
-  console.log(`足した行の数: ${add.length}`);
+  // 前の写しは work/.e2e/ の下に書くので、--only prev のときも、フォルダを作る
+  if (doing('work') || doing('prev')) fs.mkdirSync(path.join(appPath, 'e2e', 'work', '.e2e'), { recursive: true });
+  if (doing('work')) console.log(`作業のフォルダ: ${path.join(appPath, 'e2e', 'work', '.e2e')}`);
+  if (doing('exclude')) {
+    fs.mkdirSync(path.dirname(excludePath), { recursive: true });
+    const now = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : '';
+    const have = new Set(now.split('\n').map((s) => s.trim()));
+    const add = LINES.filter((l) => !have.has(l));
+    if (add.length > 0) fs.appendFileSync(excludePath, (now === '' || now.endsWith('\n') ? '' : '\n') + add.join('\n') + '\n');
+    console.log(`git の除外のファイル: ${excludePath}`);
+    for (const l of add) console.log(`足した行: ${l}`);
+    console.log(`足した行の数: ${add.length}`);
+  }
+  if (!doing('prev')) process.exit(0);
   // 突き合わせを書く前の写し。phase 8 に戻るやり直しでは、この step を通らないので、写しを取り直さない(準備の検査 6 の proposals が、人の承認と比べる)。
   // 工程が「土台」(テストケースの md のない土台の実行)のときは、突き合わせを作らないので、写しも作らない。
   if (stage === '土台') { console.log('前の突き合わせの写し: 作らない(土台の実行)'); process.exit(0); }
