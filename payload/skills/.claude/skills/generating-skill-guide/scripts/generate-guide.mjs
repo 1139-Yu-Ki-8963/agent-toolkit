@@ -207,19 +207,22 @@ function list(items) {
   return items.length ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p>なし</p>';
 }
 
-// node はどのコマンドも動かせるので、node 全体を通す形にせず、このスキルの scripts/ の直下のスクリプトごとに 1 つの形にする。
-function permissions(names, files) {
-  const scripts = files.filter((f) => /^scripts\/[^/]+\.(mjs|cjs|js)$/.test(f));
+// node はどのコマンドも動かせるので、node 全体を通す形にせず、step が実行するスクリプトごとに 1 つの形にする。
+// step が実行するスクリプトは、使用するスクリプトの表で、使う step に step の番号を持つ scripts/ の直下のスクリプトとする。
+// SKILL.md の手順はパスを二重引用符で囲んで実行するので、権限の形も同じ文字の並びにする。
+function permissions(names, files, scriptRows) {
+  const used = files.filter((f) => /^scripts\/[^/]+\.(mjs|cjs|js)$/.test(f)
+    && scriptRows.some((r) => unTick(r['パス']) === f && /[0-9]+-[0-9]+/.test(r['使う step'] || '')));
   const out = [];
   for (const x of names) {
-    if (x === 'node') out.push(...scripts.map((f) => `<code>Bash(node &lt;このスキルのフォルダ&gt;/${esc(f)}:*)</code>`));
+    if (x === 'node') out.push(...used.map((f) => `<code>Bash(node "&lt;SKILL.md があるフォルダ&gt;/${esc(f)}":*)</code>`));
     else out.push(`<code>Bash(${esc(x)}:*)</code>`);
   }
-  if (names.includes('node') && scripts.length) out.push('&lt;このスキルのフォルダ&gt; は、このスキルを置いたフォルダの絶対パスに置き換える。');
+  if (names.includes('node') && used.length) out.push('&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。');
   return out;
 }
 
-function beforeUse(body, stepList, files) {
+function beforeUse(body, stepList, files, scriptRows) {
   const tools = table(section(body, '## 前提ツール')).filter((r) => r['ツール']);
   const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => x.trim()).filter(Boolean);
   const finals = table(section(body, '### 最終出力'));
@@ -235,7 +238,7 @@ function beforeUse(body, stepList, files) {
   }
   return [
     '<h3>用意するもの</h3>', list([...tools.map((r) => `${esc(r['ツール'])}(${esc(r['区分'] || '')}${r['版'] && r['版'] !== 'なし' ? `、版 ${esc(r['版'])}` : ''})`), ...always.map((x) => `${esc(x)}(その場面に必ずあるツール)`)]),
-    '<h3>権限の設定に足すもの</h3>', list(permissions([...new Set(names)], files)),
+    '<h3>権限の設定に足すもの</h3>', list(permissions([...new Set(names)], files, scriptRows)),
     '<h3>スキルが書くもの</h3>', list(writes.map((r) => `${esc(r['名前'])}: ${esc(r['見分け方'])}`)),
     '<h3>スキルが消すもの</h3>', list(temps.map((r) => `${esc(r['名前'])}(中間成果物): ${esc(r['置き場'] || '')}`)),
     '<h3>スキルが触らないもの</h3>', list([...inputs.filter((r) => r['入力の種類'] === '既存のファイル').map((r) => `${esc(r['項目'])}(読むだけ)`), '上の「スキルが書くもの」と「スキルが消すもの」のほかのファイルとフォルダ']),
@@ -284,7 +287,7 @@ export function generate(dirArg) {
   const chapters = [['skill構成のマインドマップ', '<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>']];
   if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
   chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
-  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, files)]);
+  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, files, scriptRows)]);
   for (const f of files.filter((x) => /^assets\/guide\/[^/]+\.html$/.test(x))) {
     chapters.push([path.basename(f, '.html'), fs.readFileSync(path.join(skillDir, f), 'utf8').replace(/\r\n/g, '\n')]);
   }

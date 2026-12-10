@@ -40,7 +40,7 @@ try {
     assert.ok(html.includes('step 3-3 で選択肢を出して止まる'));
     assert.ok(html.includes('step 2-2 で質問して止まる'));
     assert.ok(!html.includes('Bash(node:*)'), 'node 全体を通す形を出さない');
-    assert.ok(html.includes('<code>Bash(node &lt;このスキルのフォルダ&gt;/scripts/count-log-levels.mjs:*)</code>'), 'scripts/ のスクリプトごとの形を出す');
+    assert.ok(html.includes('<code>Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)</code>'), 'step が実行するスクリプトごとに、SKILL.md のコマンドと同じ二重引用符の形を出す');
     assert.ok(!html.includes('scripts/tests/count-log-levels.test.mjs:*'), 'テストは権限に入れない');
     assert.ok(!html.includes('`'), 'SKILL.md のバッククォートを出さない');
     assert.ok(html.includes('数えた結果(中間成果物): &lt;一時フォルダ&gt;/数えた結果.json'), '表の値から記号を除いて出す');
