@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-results.mjs が、4 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
+// 目的: check-decision-results.mjs が、5 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-decision-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -60,10 +60,21 @@ test('plan: 作るデータが「なし」なのに消し方が「なし」で�
 });
 
 test('prep: locale の引用と ADDED_IN_TEST が合えば合格し、食い違うと外れる', () => {
-  const ok = { 書いたファイル: ['e2e.config.ts', 'lib/users.mjs'], addedInTest: false, locale: { value: 'ja-JP', file: 'e2e.config.ts', line: 1, quote: "locale: 'ja-JP'" } };
+  const ok = { 決めたファイル: ['e2e.config.ts', 'lib/users.mjs'], 中身: {}, addedInTest: false, locale: { value: 'ja-JP', file: 'e2e.config.ts', line: 1, quote: "locale: 'ja-JP'" } };
   assert.equal(run('prep', ok, false).status, 0);
   assert.equal(run('prep', { ...ok, addedInTest: true }, false).status, 1);
-  assert.equal(run('prep', { ...ok, 書いたファイル: ['lib/ない.ts'] }, false).status, 1);
+  assert.equal(run('prep', { ...ok, 決めたファイル: ['lib/ない.ts'] }, false).status, 1);
+  assert.equal(run('prep', { ...ok, 中身: undefined }, false).status, 1);
+});
+
+test('prep: まだ書いていないファイルは、欄「中身」の決めた全文で確かめる', () => {
+  const decided = { 'lib/新しい.ts': 'export const a = 1;\n', 'e2e.config.ts': "x\nweb({ locale: 'en-US' })\n", 'lib/users.mjs': 'const ADDED_IN_TEST = true;\n' };
+  const ok = { 決めたファイル: Object.keys(decided), 中身: decided, addedInTest: true, locale: { value: 'en-US', file: 'e2e.config.ts', line: 2, quote: "locale: 'en-US'" } };
+  assert.equal(run('prep', ok, false).status, 0, run('prep', ok, false).stderr);
+  const r = run('prep', { ...ok, addedInTest: false, locale: { ...ok.locale, line: 1 } }, false);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /addedInTest が lib\/users\.mjs の ADDED_IN_TEST\(true\)と違う/);
+  assert.match(r.stderr, /e2e\.config\.ts の 1 行目が、引用/);
 });
 
 test('draft: 不一致は根拠とアプリの実際が要り、値を決めていない行に試しを書くと外れる', () => {
@@ -75,9 +86,33 @@ test('draft: 不一致は根拠とアプリの実際が要り、値を決めて�
   assert.equal(run('draft', tried).status, 1);
 });
 
+const needsMd = w(path.join(tmp, 'needs.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
+const runNeeds = (obj) => spawnSync(process.execPath, [script, 'needs', repo, w(path.join(tmp, `n-${Math.random()}.json`), JSON.stringify(obj)), needsMd], { encoding: 'utf8' });
+const needsOk = {
+  利用者: [{ 呼び名: '北店の店員', 役割: '店員', 所属: '北店', ID: ['TC-001'], 作らない: false }, { 呼び名: '倉庫係か仮-1', 役割: '倉庫係', 所属: 'なし', ID: ['TC-002'], 作らない: true }],
+  データ: [{ 文: '注文が 1 件ある', ID: ['TC-001'], 作らない: false }],
+  役割か所属を決めていない行: [{ ID: 'TC-001', 元の文: 'だれ: 北店の店員。', 直す案: 'だれ: 北店の店長。', 根拠: 'テストケースが役割か所属を決めていない。docs/x.md:1' }],
+};
+
+test('needs: 呼び名と文が元の md にあり、ID が元の md の ID で、仮-番号の組だけが作らないなら合格する', () => {
+  assert.equal(runNeeds(needsOk).status, 0, runNeeds(needsOk).stderr);
+});
+
+test('needs: md にない呼び名、呼び名の外の役割、ない ID、仮-番号の作らないの食い違い、根拠の頭の違いで外れる', () => {
+  const bad = structuredClone(needsOk);
+  bad.利用者[0].呼び名 = '南店の店員';
+  bad.利用者[1].作らない = false;
+  bad.データ[0].ID = ['TC-009'];
+  bad.役割か所属を決めていない行[0].根拠 = '役割がない';
+  const r = runNeeds(bad);
+  assert.equal(r.status, 1);
+  for (const x of [/呼び名「南店の店員」が元の md にない/, /仮-番号を持つ呼び名だけ/, /ID TC-009 が元の md の ID にない/, /根拠が「テストケースが役割か所属を決めていない。」で始まらない/]) assert.match(r.stderr, x);
+});
+
 test('呼び出しの誤りは終了コード 2 で止まる', () => {
   assert.equal(spawnSync(process.execPath, [script, 'x', repo, 'a'], { encoding: 'utf8' }).status, 2);
   assert.equal(run('plan', { 行: [] }, false).status, 2);
+  assert.equal(run('needs', needsOk, false).status, 2);
 });
 
 test('結果が「決まらない」を持つと、終了コード 1 と、決まらない欄の名前を出す', () => {
@@ -98,7 +133,7 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
 test('SHAPES の閉じた選択肢は、リファレンスの章の形と同じ語を持つ', () => {
   const ref = fs.readFileSync(path.join(path.dirname(script), '..', 'references', '決めた結果の JSON の形.md'), 'utf8');
   const chapters = ref.split(/^## /m).slice(1);
-  assert.equal(chapters.length, 4);
+  assert.equal(chapters.length, 5);
   for (const c of chapters) assert.ok(c.includes(UNDECIDED), c.split('\n')[0]);
-  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類]) assert.ok(ref.includes(`「${v}」`), v);
+  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭]) assert.ok(ref.includes(`「${v}」`), v);
 });

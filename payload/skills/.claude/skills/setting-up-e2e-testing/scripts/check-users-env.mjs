@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの md の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
-// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]
+// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]。足した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
 // 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの md
 // 書くもの: なし(<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけを JSON で標準出力に出し、除いた利用者の行を標準エラーにも出す)
 // 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
+// --generated-only のときは、generatedFile、generated と、generated.env の行の problems だけを出す(ユーザーが足した利用者のファイルを書いたあとに確かめ直すため)。
 // テストケースの md を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
 // users.env の利用者のうち、ID、ROLE、PASSWORD の 3 行がそろわない(行がないか、値が空の)利用者は、使わないので除く。除いた利用者ごとに、「除いた利用者: <名前>。足りない行: <E2E_USER_<名前>_ID などを読点で並べたもの>」の行を出す。
 // 出力に出すのは、<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけとする。ID とパスワードの値は出さない。
@@ -140,15 +141,21 @@ export function inspectSecrets(e2eDir, mdPath) {
 }
 
 function main(args) {
-  const [dir, md, ...extra] = args;
+  const [dir, second, ...extra] = args;
+  const generatedOnly = second === '--generated-only';
+  const md = generatedOnly ? undefined : second;
   const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-  if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの md>"] の形で実行し直す');
+  if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの md>" か --generated-only] の形で実行し直す');
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
   if (md !== undefined && !fs.existsSync(md)) stop(`テストケースの md がない: ${md}`, 'テストケースの md のパスを直して実行し直す。土台の実行では、md の引数を渡さない');
   try {
     const found = inspectSecrets(dir, md);
-    console.log(JSON.stringify(found, null, 2));
-    for (const l of found.excluded) console.error(l);
+    if (generatedOnly) {
+      console.log(JSON.stringify({ generatedFile: found.generatedFile, generated: found.generated, problems: found.problems.filter((p) => p.includes('generated.env')) }, null, 2));
+    } else {
+      console.log(JSON.stringify(found, null, 2));
+      for (const l of found.excluded) console.error(l);
+    }
   } catch (e) {
     stop(`secrets/ のファイルを読めない(${e.code ?? 'ファイルの形が .env の形でない'})`, '使う人が secrets/users.env と secrets/generated.env の権限と形(E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行)を直してから実行し直す');
   }

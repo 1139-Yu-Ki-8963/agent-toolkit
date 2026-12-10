@@ -179,7 +179,7 @@ try {
   check('accounts は「A か B」の呼び名を役割ごとの利用者(店員と店長)で、呼び名「店員」を店員の利用者で引ける形を合格にし、ID とパスワードを出さない', acc0.status === 0 && noValues(acc0.stdout), acc0.stdout);
   check('accounts - は md なし(土台の実行)で、呼び名を見ずに合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
   // 準備情報の アカウント の欄の形。
-  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-2)'));
+  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-5)'));
   const af = run('accounts', '-', 'info/準備情報-欄.json');
   // 出力の行を、一部の字「アカウント.usersFile」で見分けるため
   check('accounts は usersFile が e2e/secrets/users.env でない値と、addMethod が決まった 4 つの頭で始まらない値を出す', af.status === 1 && /アカウント\.usersFile が「secrets\/users\.env」で、e2e\/secrets\/users\.env でない/.test(af.stdout) && /アカウント\.addMethod が「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: 」のどれでも始まらない/.test(af.stdout), af.stdout);

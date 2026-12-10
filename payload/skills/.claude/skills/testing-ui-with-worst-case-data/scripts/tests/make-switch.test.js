@@ -261,7 +261,7 @@ t('中止: ふだんのデータが const のとき(--window、プロジェク�
   assert.strictEqual(r.status, 2);
   // 中止の 3 行の形を、ファイルの名前と次にすることの中身によらずに確かめるため。
   assert.match(r.stdout, /^理由: .*に、切り替えを置く場所を決められない\(ふだんのデータが `const` で、`window\.ITEMS` に読めない\)。\nユーザーが次にすること: .*\n中止までの成果物: なし\n$/);
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(c.tmp, 'stop.json'), 'utf8')).step, '4-2');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(c.tmp, 'stop.json'), 'utf8')).step, '5-4');
 });
 t('中止: --module でふだんのデータを読み込む文が 2 か所のときは、箇所の数とファイルを出して止まる', async () => {
   const c = setup('module', { dataFile: 'src/items.js', hasProject: true, componentName: 'main', targetPath: 'src/main.js', dest: 'src' }, [it('title', '文字', '題')], { title: '架空' });

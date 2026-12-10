@@ -57,6 +57,29 @@ test('初回は全部を書き、2 回目はプロジェクトが持つファイ
   }
 });
 
+test('--compare は何も書かずに、ファイルごとに「ない」「同じ」「違う」を出し、プロジェクトが持つファイルは「同じ」とする', () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-prep-files-compare-'));
+  try {
+    const e2e = path.join(tmp, 'shop-app', 'e2e');
+    fs.mkdirSync(e2e, { recursive: true });
+    const c1 = run('--compare', e2e, '実行のたびに立てて止める', '--case', '結合');
+    assert.equal(c1.status, 0, c1.stderr);
+    assert.ok(/^ない: package\.json$/m.test(c1.stdout) && /^ない: lib\/users\.mjs$/m.test(c1.stdout) && /^ない: cases\/結合\/準備の確かめ\.e2e\.ts$/m.test(c1.stdout), c1.stdout);
+    assert.deepEqual(fs.readdirSync(e2e), []);
+    assert.equal(run(e2e, '実行のたびに立てて止める', '--case', '結合').status, 0);
+    fs.writeFileSync(path.join(e2e, 'lib/run-e2e.mjs'), '// 手で直した\n');
+    fs.writeFileSync(path.join(e2e, 'lib/users.mjs'), '// 手で直した\n');
+    const c2 = run('--compare', e2e, '実行のたびに立てて止める', '--case', '結合');
+    assert.equal(c2.status, 0, c2.stderr);
+    // スキルが作り直してよいファイルの違いを「違う」で出し、書き換えないことを確かめるため
+    assert.ok(/^違う: lib\/run-e2e\.mjs$/m.test(c2.stdout) && fs.readFileSync(path.join(e2e, 'lib/run-e2e.mjs'), 'utf8') === '// 手で直した\n', c2.stdout);
+    // プロジェクトが持つファイルは書かないので、中身が違っても「同じ」とすることを確かめるため
+    assert.ok(/^同じ: lib\/users\.mjs\(プロジェクトが持つ。書かない\)$/m.test(c2.stdout) && /^同じ: package\.json$/m.test(c2.stdout), c2.stdout);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('引数の誤りは 2 で終わる', () => {
   assert.equal(run().status, 2);
   assert.equal(run('/no/such/e2e', '実行のたびに立てて止める').status, 2);

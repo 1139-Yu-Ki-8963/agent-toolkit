@@ -202,6 +202,30 @@ try {
     win.location.hash = '#no-such'; listeners.hashchange();
     check('知らないアンカーは「はじめに」を出す', shown() === 'intro', shown());
     check('HTML はプロジェクトが持つ部品の一覧を出す', html.includes('プロジェクトが持つ部品') && html.includes('lib/users.mjs') && html.includes('最後に確かめた結果: 合格'));
+
+    // --compare --from が、下書きを形で確かめ、書かずに、準備情報.json と HTML を今の中身と比べることを確かめるため
+    const infoPath = path.join(dir, 'info', '準備情報.json');
+    const draft = path.join(tmp, '下書き.json');
+    const mtime = (p) => fs.statSync(p).mtimeMs;
+    const before = [fs.readFileSync(infoPath, 'utf8'), html, mtime(infoPath), mtime(htmlPath)];
+    fs.writeFileSync(draft, JSON.stringify(data));
+    const c1 = run('--compare', '--from', draft, dir);
+    check('--compare --from は、同じ下書きなら 2 つとも「同じ」を出し、何も書かない', c1.status === 0 && c1.stdout.includes(`同じ: ${infoPath}`) && c1.stdout.includes(`同じ: ${htmlPath}`) && fs.readFileSync(infoPath, 'utf8') === before[0] && fs.readFileSync(htmlPath, 'utf8') === before[1] && mtime(infoPath) === before[2] && mtime(htmlPath) === before[3], c1.stdout + c1.stderr);
+    const changed = structuredClone(data);
+    changed.categories.根拠.files[0].what = '変えた説明';
+    fs.writeFileSync(draft, JSON.stringify(changed));
+    const c2 = run('--compare', '--from', draft, dir);
+    check('--compare --from は、中身の違う下書きなら「違う」を出し、書かない', c2.status === 0 && c2.stdout.includes(`違う: ${infoPath}`) && fs.readFileSync(infoPath, 'utf8') === before[0], c2.stdout + c2.stderr);
+    const fresh = path.join(tmp, 'fresh-e2e');
+    fs.mkdirSync(fresh);
+    const c3 = run('--compare', '--from', draft, fresh);
+    check('--compare --from は、書く先がないときに 2 つとも「ない」を出し、作らない', c3.status === 0 && (c3.stdout.match(/^ない: /gm) || []).length === 2 && fs.readdirSync(fresh).length === 0, c3.stdout + c3.stderr);
+    const badDraft = structuredClone(data);
+    delete badDraft.categories.用語;
+    fs.writeFileSync(draft, JSON.stringify(badDraft));
+    const c4 = run('--compare', '--from', draft, dir);
+    check('--compare --from は、形に合わない下書きで終了コード 1 と欄の行を出す', c4.status === 1 && /欄 用語 がない/.test(c4.stderr), c4.stdout + c4.stderr);
+    check('--compare に --from がないと終了コード 2', run('--compare', dir).status === 2);
   } else {
     console.log(`飛ばした: HTML の書き出しのテスト(${MODULES} に eta と minisearch がない。SKILL.md の章「前提ツール」のコマンドで入れる)`);
   }

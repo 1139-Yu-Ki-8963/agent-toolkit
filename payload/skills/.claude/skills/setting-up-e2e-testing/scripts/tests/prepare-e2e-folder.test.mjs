@@ -48,12 +48,28 @@ try {
   r = run(app, '土台');
   // 土台の実行で写しを作らないことを、出力の字で確かめるため
   check('工程が「土台」のときは、前の突き合わせの写しを作らない', r.status === 0 && /作らない\(土台の実行\)/.test(r.stdout) && !fs.existsSync(path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-土台.前.md')));
+  // --compare が、何も書かずに、書く先ごとに比べた結果の 1 行を出すことを確かめるため
+  const app2 = path.join(tmp, 'app2');
+  fs.mkdirSync(app2);
+  spawnSync('git', ['init', '-q', app2]);
+  const ex2 = path.join(app2, '.git', 'info', 'exclude');
+  const exBefore = fs.existsSync(ex2) ? fs.readFileSync(ex2, 'utf8') : null;
+  r = run('--compare', app2, '結合');
+  const prev2 = path.join(app2, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md');
+  check('--compare は、書く前に「ない」と「違う」を出し、何も書かない', r.status === 0 && new RegExp(`ない: .*work.\\.e2e`).test(r.stdout) && /ない: .*突き合わせ-結合\.前\.md/.test(r.stdout) && !fs.existsSync(path.join(app2, 'e2e')) && (fs.existsSync(ex2) ? fs.readFileSync(ex2, 'utf8') : null) === exBefore, r.stdout + r.stderr);
+  check('--compare は、git の除外のファイルにない行を「足す行: 」で出す', /足す行: e2e\/secrets\//.test(r.stdout), r.stdout);
+  check('書いたあとの --compare は、すべて「同じ」', run(app2, '結合').status === 0 && (() => { const c = run('--compare', app2, '結合'); return c.status === 0 && !/^(違う|ない): /m.test(c.stdout) && (c.stdout.match(/^同じ: /gm) || []).length === 3; })());
+  fs.writeFileSync(prev2, '手で変えた\n');
+  r = run('--compare', app2, '結合');
+  check('前の写しの中身が違うときは「違う」を出し、書き換えない', /違う: .*突き合わせ-結合\.前\.md/.test(r.stdout) && fs.readFileSync(prev2, 'utf8') === '手で変えた\n', r.stdout);
+  r = run('--compare', app2, '土台');
+  check('--compare の土台の実行は、前の写しの行を出さない', r.status === 0 && !/突き合わせ-土台/.test(r.stdout), r.stdout);
   r = run(app);
   check('工程がないと終了コード 2', r.status === 2);
   r = run();
   check('引数がないと終了コード 2', r.status === 2);
 
-  // 確認の方法(レビュー 1): 前の写しを step 3-3 で 1 回だけ取ると、skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、準備の検査 6 の proposals で 2 回とも落ちる。
+  // 確認の方法(レビュー 1): 前の写しを step 3-5 で 1 回だけ取ると、skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、準備の検査 6 の proposals で 2 回とも落ちる。
   // 例 1(注文の一覧と詳細。前の突き合わせの承認は空)と、例 2(図書の貸し出しと返却。人が前の突き合わせに「しない」を書いた行がある)。
   const cases = [
     { stage: '結合', md: '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 |\n', before: '| TC-001 | データ: なし。 | データ: 注文が 1 件ある。 | docs/設計.md:3 | |\n', wrong: '| TC-001 | データ: なし。 | データ: 注文が 1 件ある。 | docs/設計.md:3 | する |\n' },

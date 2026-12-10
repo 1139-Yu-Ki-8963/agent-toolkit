@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)を形 SCHEMA で確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る
-// 引数: "<e2e のフォルダ>"
-// 読むもの: <e2e のフォルダ>/info/準備情報.json、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
-// 書くもの: <e2e のフォルダ>/reports/準備情報.html
-// 終了コード: 0 は HTML を書いた。1 は準備情報.json が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
+// 目的: e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)を形 SCHEMA で確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る。--compare --from のときは、一時フォルダの準備情報の下書きを形で確かめ、何も書かずに、準備情報.json と準備情報.html を今の中身と比べた結果だけを出す
+// 引数: [--compare --from "<準備情報の下書きの JSON>"] "<e2e のフォルダ>"
+// 読むもの: <e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
+// 書くもの: <e2e のフォルダ>/reports/準備情報.html(--compare のときは書かず、「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 2 行を標準出力に出す)
+// 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
 // 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。
 // 2. このスキルの .tools/node_modules の eta で 1 枚の HTML を組む(HTML の作り方はスキル本体なので、道具も e2e/ でなくスキルの側に置く)。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
 // 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
@@ -635,10 +635,15 @@ function buildSection(slug, key, secSchema, value, refHref) {
 const safeScript = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
 async function main() {
-  const [dirArg] = process.argv.slice(2);
-  if (!dirArg) { console.error('呼び出しの誤り: e2e のフォルダが渡されていない。直し方: node build-preparation-info.mjs "<e2e のフォルダ>" の形で、アプリのリポジトリの e2e/ のパスを 1 つ渡して実行し直す'); process.exit(2); }
+  const args = process.argv.slice(2);
+  // --compare --from は、書く前に比べる step が、一時フォルダの下書きを形で確かめ、書かずに比べた結果だけを得るため
+  const compare = args[0] === '--compare';
+  if (compare && (args[1] !== '--from' || !args[2])) { console.error('呼び出しの誤り: --compare に --from "<準備情報の下書きの JSON>" がない。直し方: node build-preparation-info.mjs --compare --from "<準備情報の下書きの JSON>" "<e2e のフォルダ>" の形で実行し直す'); process.exit(2); }
+  const [dirArg, ...extra] = compare ? args.slice(3) : args;
+  if (!dirArg || extra.length > 0) { console.error('呼び出しの誤り: e2e のフォルダが渡されていないか、引数が多い。直し方: node build-preparation-info.mjs [--compare --from "<準備情報の下書きの JSON>"] "<e2e のフォルダ>" の形で、アプリのリポジトリの e2e/ のパスを 1 つ渡して実行し直す'); process.exit(2); }
   const e2e = resolve(dirArg);
-  const file = join(e2e, 'info', '準備情報.json');
+  const info = join(e2e, 'info', '準備情報.json');
+  const file = compare ? resolve(args[2]) : info;
   let data;
   try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`${file}: 読めないか、JSON でない(${e.message})。直し方: info/準備情報.json を、準備情報の雛形.md の形の JSON として書き直してから実行し直す`); process.exit(1); }
   const errors = validate(data);
@@ -717,6 +722,17 @@ async function main() {
     links: { checks: `#${slugOf['確認の方法']}`, first: `#${slugOf['初回の準備']}` },
   });
   const out = join(e2e, 'reports', '準備情報.html');
+  if (compare) {
+    // 準備情報.json は、読んだ値が同じなら同じとし、HTML は、作る字が同じなら同じとする。
+    const now = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+    const sameJson = (t) => { try { return JSON.stringify(JSON.parse(t)) === JSON.stringify(data); } catch { return false; } };
+    const j = now(info);
+    const h = now(out);
+    console.log(`${j === null ? 'ない' : sameJson(j) ? '同じ' : '違う'}: ${info}`);
+    console.log(`${h === null ? 'ない' : h === html ? '同じ' : '違う'}: ${out}`);
+    for (const w of warnings) console.log(`警告: ${w}`);
+    return;
+  }
   mkdirSync(join(e2e, 'reports'), { recursive: true });
   writeFileSync(out, html);
 

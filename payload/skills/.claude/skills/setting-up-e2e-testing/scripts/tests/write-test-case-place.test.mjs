@@ -30,8 +30,15 @@ try {
   fs.mkdirSync(path.dirname(srcPath), { recursive: true });
   fs.writeFileSync(srcPath, src1);
   const e2e1 = path.join(tmp, 'my-web-app', 'e2e');
-  let r = run(srcPath, e2e1);
   const place1 = path.join(e2e1, 'cases', '結合', 'テストケースの場所.txt');
+  // --compare が、場所のファイルを書かずに、比べた結果と提案の行を出すことを確かめるため
+  let r = run('--compare', srcPath, e2e1);
+  check('--compare は、書く前に「ない」を出し、提案の行も出し、場所のファイルを書かない', r.status === 0 && r.stdout.includes(`ない: ${place1}`) && /提案: TC-001/.test(r.stdout) && !fs.existsSync(place1));
+  r = run(srcPath, e2e1);
+  check('書いたあとの --compare は「同じ」を出す', run('--compare', srcPath, e2e1).stdout.includes(`同じ: ${place1}`));
+  fs.writeFileSync(place1, '/別の/md\n');
+  check('中身の違う場所のファイルは、--compare で「違う」を出し、書き換えない', run('--compare', srcPath, e2e1).stdout.includes(`違う: ${place1}`) && fs.readFileSync(place1, 'utf8') === '/別の/md\n');
+  r = run(srcPath, e2e1);
   check('元の文のままの md は終了コード 0', r.status === 0);
   check('場所のファイルに、元の md の絶対パスを 1 行で書く', fs.readFileSync(place1, 'utf8') === `${srcPath}\n` && r.stdout.includes(`場所のファイル: ${place1}`));
   check('元の md を書き換えない', fs.readFileSync(srcPath, 'utf8') === src1);

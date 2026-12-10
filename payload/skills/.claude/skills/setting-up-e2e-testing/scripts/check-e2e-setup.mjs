@@ -14,6 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
 const errors = [];
@@ -126,7 +127,8 @@ function dataSentences(pre) {
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 // .ts のほかの .mts、.js のような部品からの呼び出しも見るため
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
-const URL_ROOTS = ['lib', 'cases', 'work/.e2e/try-files'];
+// 読むフォルダは、assets/e2e-layout.json の定義の置き場から作り、末尾の / を外す。cases は、工程のフォルダの 1 つ上のフォルダとする。
+const URL_ROOTS = [e2ePath('.', 'lib/'), path.dirname(e2ePath('.', 'cases/<工程>/', { 工程: '工程' })), e2ePath('.', 'work/.e2e/try-files/**')].map((p) => p.replace(/\/$/, ''));
 // 画面の操作の受け手の名前(e2e の fixture の名前と、ブラウザの大域の名前)と、location を持つ大域の名前。
 const SCREEN = ['app', 'page', 'window', 'location'];
 const GLOBALS = ['window', 'document', 'globalThis', 'self'];
@@ -457,10 +459,13 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const ids = cases.map((c) => c.id);
   // 長い ID から並べ、短い ID が長い ID の頭に当たらないようにするため
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
+  // テストのファイルの置き場を、assets/e2e-layout.json の定義から作り、末尾の / を外すため
+  const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+  const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
-  const byName = new RegExp(`^(?:cases/${esc(stage)}/(?:${esc(stage)}|試し)|work/\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^(?:${esc(caseDir)}/(?:${esc(stage)}|試し)|${esc(tryDir)}/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
   // ファイルの名前に ID を持たないファイルのうち、群ごとに ID を決めてよいファイルを限るため
-  const prepFile = new RegExp(`^cases/${esc(stage)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
+  const prepFile = new RegExp(`^${esc(caseDir)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
   // 準備の確かめの群の ID を、群を作る呼び出しだけから決めるため(注記と文字列の中の字を目印にしない)
   const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
@@ -468,7 +473,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   for (const f of files) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
-    const auth = f.path === 'lib/auth.setup.e2e.ts';
+    const auth = f.path === e2ePath('.', 'lib/auth.setup.e2e.ts');
     const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
     // 群を閉じたあとの最上段の呼び出しを、直前の群の ID のものとしないため
     const groups = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => { const [a, b] = argsSpan(bare, s.indexOf('(', m.index)); return { a, b, id: m[2] }; }) : [];
@@ -577,10 +582,11 @@ async function listTablesFromDb(info) {
     if (!Array.isArray(argv) || argv.length === 0 || !argv.every((x) => typeof x === 'string')) return { error: `データ.db.command が、コマンドと引数の JSON の配列(${kind} のクライアント)でない` };
     conn = { kind, [FIELD[kind]]: argv };
   } else return { error: `データ.db.kind「${kind}」が、sqlite、postgres、mysql、sqlserver、project のどれでもない` };
-  if (!fs.existsSync('lib/data.ts')) return { error: 'lib/data.ts がない' };
+  const dataTs = e2ePath('.', 'lib/data.ts');
+  if (!fs.existsSync(dataTs)) return { error: `${dataTs} がない` };
   try {
-    const mod = await import(pathToFileURL(path.resolve('lib/data.ts')).href);
-    if (typeof mod.listColumns !== 'function') return { error: 'lib/data.ts が、listColumns を export しない' };
+    const mod = await import(pathToFileURL(path.resolve(dataTs)).href);
+    if (typeof mod.listColumns !== 'function') return { error: `${dataTs} が、listColumns を export しない` };
     return { names: Object.keys(mod.listColumns(conn)) };
   } catch (e) { return { error: `DB の表の一覧を取り直せない(${String(e.message ?? e).split('\n')[0].slice(0, 200)})` }; }
 }
@@ -620,7 +626,7 @@ async function checkCounts(file, report, infoFile) {
     if (j.listQuery !== query) fail(`${file}: listQuery「${j.listQuery ?? ''}」が、準備情報の データ.counting.listQuery と違う(サービスが listTables の問い合わせの文を書く)`);
     for (const k of tb) if (query.includes(`'${k}'`) || query.includes(`"${k}"`)) fail(`${k}: 準備情報の データ.counting.listQuery が、表の名前を書き並べている(DB のカタログに問い合わせる)`);
     // listTables がその文で問い合わせるかを、lib/ のコードのファイルの中身で見るため
-    const code = walk(['lib']).filter((f) => CODE_EXT.test(f)).map((f) => read(f));
+    const code = walk([e2ePath('.', 'lib/').replace(/\/$/, '')]).filter((f) => CODE_EXT.test(f)).map((f) => read(f));
     if (!code.some((x) => x.includes(query))) fail(`準備情報の データ.counting.listQuery が、lib/ のコードの中にない(listTables が、この文で問い合わせる)`);
   }
   if (dbFile && dbFile !== 'なし') {
@@ -773,7 +779,7 @@ const COMMANDS = {
   },
   // link <テストケースの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
-  // 「割れたまま」(判定者を足しても同数のまま)は、SKILL.md の step 8-10 が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
+  // 「割れたまま」(判定者を足しても同数のまま)は、SKILL.md の step 8-17 が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
   // 許すときは、その行が、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   link() {
     const [md, match] = args;
@@ -923,7 +929,7 @@ const COMMANDS = {
   },
   // proposals <突き合わせ> <前の突き合わせの写し> <テストケースの md>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
   // 前の写しで承認を持つ行は、今の表に同じ 3 つの組と同じ承認の行を持つ。同じ ID の行の元の文か直す案が変わったときは、違反にせず「承認が外れた提案」として出す。
-  // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(step 3-3 は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
+  // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(step 3-5 は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
   // 前の写しで直す案が <決める値: …> を持たない行と、ID と元の文が同じ今の行が、直す案に <決める値: …> を持つときは、人の直す案を消したので違反とする。
   // 元の文が、テストケースの md の同じ ID の行にない提案(人が designing-black-box-test-cases で元の md を直したか、行を消した提案)を「元の md で片づいた提案」と呼ぶ。
   // 前の写しで承認を持つ行が、元の md で片づいた提案なら、今の表から消えてよく、違反にせず「元の md で片づいた提案」として出す。
@@ -945,7 +951,7 @@ const COMMANDS = {
     const inMd = (text, from) => new RegExp(from.split(PASSWORD_MARK).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(text);
     const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); return !row || !inMd(row.join(' | '), r[tb.cols.indexOf('元の文')] ?? ''); };
     for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${md} の同じ ID の行にない(元の md で片づいた提案は、今の突き合わせから消す)`);
-    if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(step 3-3 の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
+    if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(step 3-5 の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
     const p = tables(read(prev)).find((x) => x.head === H);
     if (!p || ![...KEY, '承認'].every((n) => p.cols.includes(n))) { fail(`${prev}: 見出し「${H}」の下に、列 ID、元の文、直す案、承認の表がない`); return; }
     const pa = p.cols.indexOf('承認');
@@ -1063,7 +1069,7 @@ const COMMANDS = {
     }
   },
   // pins: 版が固定の形で、lockfile と同じで、.npmrc が 2 つの設定を持つ。
-  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(step 7-2 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
+  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(step 7-8 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
   // リンク先の node_modules/<名前>/package.json の版が、package.json の版と同じかを見る(package-lock.json があるときは、それとも比べる)。
   pins() {
     const p = JSON.parse(read('package.json'));

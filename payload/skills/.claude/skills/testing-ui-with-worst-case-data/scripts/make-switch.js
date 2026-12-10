@@ -572,7 +572,7 @@ async function main(argv) {
   } catch (e) {
     if (e instanceof Stop) {
       process.stdout.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n中止までの成果物: ' + e.artifacts + '\n');
-      try { fs.writeFileSync(path.join(tmp, 'stop.json'), JSON.stringify({ step: '4-2', reason: e.reason, next: e.next, artifacts: e.artifacts }, null, 2) + '\n'); } catch (e2) { /* 書けないだけ */ }
+      try { fs.writeFileSync(path.join(tmp, 'stop.json'), JSON.stringify({ step: '5-4', reason: e.reason, next: e.next, artifacts: e.artifacts }, null, 2) + '\n'); } catch (e2) { /* 書けないだけ */ }
       return 2;
     }
     process.stderr.write('失敗: ' + e.message + '\n');

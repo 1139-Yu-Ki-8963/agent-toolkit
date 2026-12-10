@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 元のテストケースの md の表の形を確かめ、違反がないときだけ、元の md の絶対パスを 1 行で書いた場所のファイルを e2e のフォルダに書く
-// 引数: "<元の md のパス>" "<e2e のフォルダ>"
+// 目的: 元のテストケースの md の表の形を確かめ、違反がないときだけ、元の md の絶対パスを 1 行で書いた場所のファイルを e2e のフォルダに書く。--compare のときは、場所のファイルを書かずに、今の中身と比べた結果だけを出す
+// 引数: [--compare] "<元の md のパス>" "<e2e のフォルダ>"
 // 読むもの: <元の md のパス>(読むだけで、書き換えず、写しも作らない)
-// 書くもの: <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt
+// 書くもの: <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt(--compare のときは書かず、違反がないときに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を標準出力に出す)
 // 終了コード: 0 は違反なし。1 は違反あり。2 は呼び出しの誤りか、読めないか書けない
 // 元の md は読むだけで、書き換えず、写しも作らない。場所のファイルは <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt とし、違反がないときだけ書く。
 // 前提条件の形と、準備と、列「つながる前の行」の形は、人が承認した元の文なので違反にせず、「提案: 」で始まる行で出す。元が 14 列の古い形のときは、場所のファイルを書かずに止める。
@@ -14,9 +14,11 @@ const RESULT = '結果(合格、不合格、保留)';
 const OLD_RESULT = '結果(合格、不合格、未実施)';
 // 列の位置で値を取り出す後の step が誤らないように、15 列の並びを決めるため
 const COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', RESULT, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
-const [srcPath, e2eDir, ...extra] = process.argv.slice(2);
+// --compare は、書く前に比べる step が、表の形を確かめ、書かずに比べた結果だけを得るため
+const compare = process.argv[2] === '--compare';
+const [srcPath, e2eDir, ...extra] = process.argv.slice(compare ? 3 : 2);
 const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-if (!srcPath || !e2eDir || extra.length > 0) stop('引数の数が違う', 'node write-test-case-place.mjs "<元の md のパス>" "<e2e のフォルダ>" の形で実行し直す');
+if (!srcPath || !e2eDir || extra.length > 0) stop('引数の数が違う', 'node write-test-case-place.mjs [--compare] "<元の md のパス>" "<e2e のフォルダ>" の形で実行し直す');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`, 'パスと読み取りの権限を直して実行し直す'); } };
 const text = read(srcPath);
 const src = text.split('\n');
@@ -93,7 +95,10 @@ for (const r of src.slice(kari.start + 2, kari.end + 1).map(cells)) {
 
 // 違反がないときだけ、元の md の絶対パスを場所のファイルに書き、読み直して確かめる。元の md が書き換わっていないことも確かめる。
 const place = path.join(e2eDir, 'cases', stage, 'テストケースの場所.txt');
-if (errors.length === 0) {
+if (errors.length === 0 && compare) {
+  const abs = fs.realpathSync(srcPath);
+  console.log(`${!fs.existsSync(place) ? 'ない' : read(place) === `${abs}\n` ? '同じ' : '違う'}: ${place}`);
+} else if (errors.length === 0) {
   const abs = fs.realpathSync(srcPath);
   try {
     fs.mkdirSync(path.dirname(place), { recursive: true });

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: lib/data.ts の全体を、info/準備情報.json の データ.db.kind に合う 4 つの DB(sqlite、postgres、mysql、sqlserver)の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)で作り直す。プロジェクトが持つ lib/data.ts は上書きしない
-// 引数: "<e2e のフォルダ>" <sqlite か postgres か mysql か sqlserver>。4 つ以外の DB は、スキルは lib/data.ts を書かず、プロジェクトが書く
+// 目的: lib/data.ts の全体を、info/準備情報.json の データ.db.kind に合う 4 つの DB(sqlite、postgres、mysql、sqlserver)の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)で作り直す。プロジェクトが持つ lib/data.ts は上書きしない。--compare のときは、書かずに、今の中身と比べた結果だけを出す
+// 引数: [--compare] "<e2e のフォルダ>" <sqlite か postgres か mysql か sqlserver>。4 つ以外の DB は、スキルは lib/data.ts を書かず、プロジェクトが書く
 // 読むもの: <e2e のフォルダ>/lib/data.ts(あるときだけ。頭にプロジェクトが持つ行があるか、前の版の印があるか、中身が同じかを見る)
-// 書くもの: <e2e のフォルダ>/lib/data.ts
+// 書くもの: <e2e のフォルダ>/lib/data.ts(--compare のときは書かず、「同じ: lib/data.ts」「違う: lib/data.ts」「ない: lib/data.ts」の 1 行を標準出力に出す。プロジェクトが持つ lib/data.ts は書かないので「同じ」、前の版の印を持つ lib/data.ts は「違う」とし、どちらも終了コード 0)
 // 終了コード: 0 は書けたか、中身が同じで書かなかった。2 は呼び出しの誤りか、書けない。3 はプロジェクトが持つ lib/data.ts なので書かなかった。4 は lib/data.ts に前の版の印があるので書かなかった。2 と 3 と 4 は、標準エラーに理由と直し方を出す
 // 書く TypeScript は、node が型を外してそのまま実行できる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
 import fs from 'node:fs';
@@ -10,9 +10,11 @@ import path from 'node:path';
 
 // lib/data.ts を書ける DB の種類を、汎用の操作を持つ 4 つに決めるため
 const KINDS = ['sqlite', 'postgres', 'mysql', 'sqlserver'];
-const [dir, kind] = process.argv.slice(2);
+// --compare は、書く前に比べる step が、書かずに比べた結果だけを得るため
+const compare = process.argv[2] === '--compare';
+const [dir, kind] = process.argv.slice(compare ? 3 : 2);
 const usage = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-if (!dir || !KINDS.includes(kind)) usage('e2e のフォルダか DB の種類が渡されていない', `node write-db-crud.mjs "<e2e のフォルダ>" <${KINDS.join(' か ')}> の形で実行し直す(4 つ以外の DB は、スキルが lib/data.ts を書かないので、プロジェクトが書き、頭の 2 行目を「// プロジェクトが持つ。スキルは上書きしない」にする)`);
+if (!dir || !KINDS.includes(kind)) usage('e2e のフォルダか DB の種類が渡されていない', `node write-db-crud.mjs [--compare] "<e2e のフォルダ>" <${KINDS.join(' か ')}> の形で実行し直す(4 つ以外の DB は、スキルが lib/data.ts を書かないので、プロジェクトが書き、頭の 2 行目を「// プロジェクトが持つ。スキルは上書きしない」にする)`);
 if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`フォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
 // 頭の 2 行。1 行目は雛形の名前と版、2 行目は持ち主。2 行目がプロジェクトの行のファイルは、プロジェクトが書いたので上書きしない。4 つ以外の DB は、スキルが書かず、プロジェクトが書いて 2 行目をプロジェクトの行にする。
 export const VERSION = '2.0.0';
@@ -273,6 +275,12 @@ const PARTS = { sqlite: [SQLITE, RETURNING], postgres: [POSTGRES, RETURNING], my
 const after = [...HEAD, ...PARTS[kind], COMMON].join('\n') + '\n';
 const file = path.join(dir, 'lib', 'data.ts');
 const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+if (compare) {
+  const project = before.split('\n').slice(0, 5).some((l) => l.trim() === PROJECT_LINE);
+  const old = before.split('\n').some((l) => OLD_MARKS.includes(l.trim()));
+  console.log(!fs.existsSync(file) ? 'ない: lib/data.ts' : project ? '同じ: lib/data.ts(プロジェクトが持つ。書かない)' : old ? '違う: lib/data.ts(前の版の印を持つ)' : before === after ? '同じ: lib/data.ts' : '違う: lib/data.ts');
+  process.exit(0);
+}
 // 頭の 5 行のどれかにプロジェクトの行があれば、プロジェクトが持つファイルとして書かない。
 if (before.split('\n').slice(0, 5).some((l) => l.trim() === PROJECT_LINE)) {
   console.error('書かなかった: lib/data.ts はプロジェクトが持つ(頭に「' + PROJECT_LINE + '」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる。直し方: スキルに書かせるときは、頭の行を消して実行し直す。プロジェクトが持つままにするときは、何もせずに次へ進む');

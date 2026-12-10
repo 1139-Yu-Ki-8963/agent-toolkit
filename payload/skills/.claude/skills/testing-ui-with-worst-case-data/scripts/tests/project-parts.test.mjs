@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: project-parts.mjs が、プロジェクトの adapter.ts を上書きせず、雛形が新しいときだけ差分と直す提案を出し、info/準備情報.json の欄「プロジェクトが持つ部品」の 1 件を足すか直すかを確かめる。
+// 目的: project-parts.mjs が、プロジェクトの adapter.ts を上書きせず、雛形が新しいときだけ差分と直す提案を出し、info/準備情報.json の欄「プロジェクトが持つ部品」の 1 件を足すか直すかと、record-preview が書かずに同じか違うかだけを出すかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: scripts/project-parts.mjs、assets/adapter.ts
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -99,6 +99,32 @@ test('record: アダプタの 1 行目に雛形の行がないときは、版を
     assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', '前の版の雛形から作った', '--check', '未確認').status, 0);
     const info = JSON.parse(fs.readFileSync(path.join(dir, 'info', '準備情報.json'), 'utf8'));
     assert.equal(info['プロジェクトが持つ部品'][0].version, 'なし');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('record-preview: 書く中身が今の準備情報と違うときは「違う:」、record のあとは「同じ:」を出し、ファイルを書かない。版は --adapter のファイルから取り、準備情報がないときは「記録しない: 前の形」', () => {
+  const dir = kit();
+  try {
+    const work = path.join(dir, 'work', 'worst-case', 'adapter.ts');
+    fs.mkdirSync(path.dirname(work), { recursive: true });
+    fs.writeFileSync(work, fs.readFileSync(TEMPLATE, 'utf8'));
+    const info = path.join(dir, 'info', '準備情報.json');
+    const before = fs.readFileSync(info, 'utf8');
+    const args = ['--kit', dir, '--screen', '会員', '--wrote', '雛形の何もしない形から作った', '--check', '合格'];
+    // 初回は screens/会員/adapter.ts がないので、版を --adapter のファイルから取る。
+    const r = run('record-preview', ...args, '--adapter', work);
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, `違う: ${info}\n`);
+    assert.equal(fs.readFileSync(info, 'utf8'), before);
+    const f = path.join(dir, 'screens', '会員', 'adapter.ts');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.copyFileSync(work, f);
+    assert.equal(run('record', ...args).status, 0);
+    assert.equal(run('record-preview', ...args, '--adapter', work).stdout, `同じ: ${info}\n`);
+    assert.equal(run('record-preview', ...args).stdout, `同じ: ${info}\n`);
+    assert.equal(run('record-preview', '--kit', dir, '--screen', '会員', '--wrote', 'x', '--check', 'たぶん').status, 2);
+    fs.rmSync(path.join(dir, 'info'), { recursive: true });
+    assert.match(run('record-preview', ...args, '--adapter', work).stdout, /記録しない: 前の形/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

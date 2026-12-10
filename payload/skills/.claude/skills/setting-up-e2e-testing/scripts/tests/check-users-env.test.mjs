@@ -95,6 +95,18 @@ test('読み込みの関数: readSecrets は値を返し、rolesOf は括弧の�
   assert.equal(userName('E2E_STORE_NORTH'), 'e2e-store-north');
 });
 
+test('--generated-only は、generated.env の利用者と、generated.env の行の問題だけを出し、値を出さない', () => {
+  const dir = e2e(three('ADMIN', '管理者') + 'OTHER=1\n', three('E2E_CLERK', '店員', 'e2e-clerk') + three('CLERK2', '店員', 'x-id'));
+  const r = run(dir, '--generated-only');
+  quiet(r);
+  assert.equal(r.status, 0);
+  const j = JSON.parse(r.stdout);
+  assert.deepEqual(Object.keys(j), ['generatedFile', 'generated', 'problems']);
+  assert.deepEqual([j.generatedFile, j.generated], ['ある', ['CLERK2', 'E2E_CLERK']]);
+  // users.env の行の問題を出さず、generated.env の行の問題だけを出すことを確かめるため
+  assert.ok(j.problems.length > 0 && j.problems.every((p) => p.includes('generated.env')), j.problems.join('\n'));
+});
+
 test('呼び出しの誤りは終了コード 2', () => {
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'ない')).status, 2);
