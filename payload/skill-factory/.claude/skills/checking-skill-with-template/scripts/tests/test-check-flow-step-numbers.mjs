@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// 目的: check-flow-step-numbers.mjs が、番号が合う SKILL.md で 0 を、step と phase の番号の空きと流れの表の範囲の違いで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 引数: なし
+// 読むもの: なし(架空の SKILL.md を一時フォルダに書いて使う)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";

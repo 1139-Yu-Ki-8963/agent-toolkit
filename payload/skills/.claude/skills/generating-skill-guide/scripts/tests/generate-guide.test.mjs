@@ -43,6 +43,7 @@ try {
     assert.ok(html.includes('<td>2-2</td><td>質問</td>'));
     assert.ok(html.includes('<p class="lead">このスキルの目的: ログファイルのエラーと警告をまとめ、何がどれだけ起きているかを一目で分かるようにする。'), '章の頭にスキルの目的を出す');
     assert.ok(html.includes('この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。'), '章の目的の文を持つ');
+    // 行の数はスキルの手順で変わるので、数の部分を数字の並びとして比べる。
     assert.ok(/<details><summary>足す [0-9]+ 行を開く<\/summary>/.test(html), '権限の行は開いて見る形にする');
     assert.ok(html.includes('document.querySelector("main").scrollTop=0'), '目次で章を切り替えたら一番上から出す');
     assert.ok(!html.includes('Bash(node:*)'), 'node 全体を通す形を出さない');

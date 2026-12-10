@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// 目的: check-heading-order.mjs が、雛形の見出しの並びに合う SKILL.md で 0 を、固定の見出しの違いと抜け(「## できないこと」「## 使い方の例」を含む)、step の見出しの並びの外れで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 引数: なし
+// 読むもの: なし(架空の SKILL.md を一時フォルダに書いて使う)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
@@ -9,7 +14,7 @@ process.on("exit", () => rmSync(D, { recursive: true, force: true }));
 let f = 0;
 const t = (code, args, want, name) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); const out = r.stdout + r.stderr; if (r.status !== code || (want && !out.includes(want))) { console.log(`失敗: ${name}(終了コード ${r.status})`); f = 1; } else console.log(`成功: ${name}`); };
 const w = (name, body) => { const p = join(D, name); writeFileSync(p, body); return p; };
-const ok = `---
+const base = `---
 name: trying-fixture
 description: 試しの SKILL.md。
 ---
@@ -121,15 +126,16 @@ description: 試しの SKILL.md。
 - 入力: step 2-1 で作った読んだパスを受け取る
 - 出力: ユーザーへの完了の報告をチャットに表示する
 `;
+const ex = "## できないこと\n\n- 扱わない依頼: なし\n- 扱えない入力: なし\n\n## 使い方の例\n\n依頼の文の例:\n\n```text\n試して。\n```\n\n## 前提ツール";
+// 雛形の見出しの並びに合う SKILL.md は、「## できないこと」と「## 使い方の例」を持つ。
+const ok = base.replace(/^## 前提ツール$/m, ex);
 let k = 0;
 t(0, [w("ok.md", ok)], "", "正しい SKILL.md は指摘なし");
 t(1, [w("fixed.md", ok.replace(/^### 受け渡す値$/m, "### 受け渡し"))], "| ### 受け渡す値 | ", "固定の見出しの違い");
 t(1, [w("proc.md", ok.split("\n").filter((l) => l !== "#### 手順" || ++k !== 3).join("\n"))], "「#### ── step 2-2 の情報 ──」がある", "手順の見出しの抜け");
 t(1, [w("info.md", ok.replace(/^#### ── step 2-1 の情報 ──$/m, "#### ── step 2-2 の情報 ──"))], "| #### ── step 2-1 の情報 ── |", "情報の見出しの番号の違い");
-const ex = "## できないこと\n\n- 扱わない依頼: なし\n- 扱えない入力: なし\n\n## 使い方の例\n\n依頼の文の例:\n\n```text\n試して。\n```\n\n## 前提ツール";
-t(0, [w("extra.md", ok.replace(/^## 前提ツール$/m, ex))], "", "できないことと使い方の例を持つ SKILL.md は指摘なし");
-t(0, [w("noextra.md", ok)], "", "できないことと使い方の例を持たない SKILL.md は指摘なし");
-t(1, [w("swap.md", ok.replace(/^## 前提ツール$/m, "## 使い方の例\n\n## できないこと\n\n## 前提ツール"))], "| ## 前提ツール | ", "できないことと使い方の例の並びの逆");
+t(1, [w("noextra.md", base)], "| ## できないこと | ", "できないことと使い方の例を持たない SKILL.md は外れ");
+t(1, [w("swap.md", base.replace(/^## 前提ツール$/m, "## 使い方の例\n\n## できないこと\n\n## 前提ツール"))], "| ## できないこと | ", "できないことと使い方の例の並びの逆");
 t(2, [join(D, "none.md")], "使い方", "ないファイルは呼び出しの誤り");
 t(2, [], "使い方", "引数なしは呼び出しの誤り");
 process.exit(f);

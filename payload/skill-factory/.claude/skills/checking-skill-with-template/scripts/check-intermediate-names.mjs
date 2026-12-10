@@ -1,8 +1,16 @@
 #!/usr/bin/env node
+// 目的: SKILL.md の受け渡す値の表の名前、出す step、使う step が、「#### ── step <番号> の情報 ──」の入力と出力の文に出る名前と step の番号と合うかを確かめる。
+// 引数: "<SKILL.md のパス>"
+// 読むもの: <SKILL.md のパス>
+// 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
+// 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import { readFileSync } from "node:fs";
 const F = process.argv[2];
 let text;
-try { if (process.argv.length !== 3) throw new Error(`引数が 1 個でない(${process.argv.length - 2} 個)`); text = readFileSync(F, "utf8"); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: ${process.argv[1]} <SKILL.md のパス>`); process.exit(2); }
+try { if (process.argv.length !== 3) throw new Error(`引数が 1 個でない(${process.argv.length - 2} 個)`); text = readFileSync(F, "utf8"); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: node "<SKILL.md があるフォルダ>/scripts/check-intermediate-names.mjs" "<SKILL.md のパス>"`); process.exit(2); }
+// 名前を長い順(UTF-8 のバイト数)に探し、見つけた名前を同じ長さの別の文字で隠す。短い名前が長い名前の一部として見つかるのを防ぐため。
+// 「<名前>を step <番号>」と「step <番号> で〜<名前>」の形で、文の中の step の番号を名前に結び付ける。
+// 表の値の丸括弧の部分(「3-1(step 3-2 から戻ったときだけ)」)の番号は数えない。
 const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop();
 let n = 0;
 const T = "「#### ── step <番号> の情報 ──」の入力と出力の文に含まれる名前と step の番号は、受け渡す値の表の「名前」「出す step」「使う step」と、最終出力の表の「名前」と一致する。", W = { 出力: "出す", 入力: "使う" };

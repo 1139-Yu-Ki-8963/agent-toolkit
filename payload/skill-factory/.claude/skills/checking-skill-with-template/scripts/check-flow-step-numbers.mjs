@@ -1,8 +1,14 @@
 #!/usr/bin/env node
+// 目的: SKILL.md の流れの表の step の範囲と、「## phase」と「### step」の見出しの番号が合うかと、phase と step の番号が 1 から空きなく並ぶかを確かめる。
+// 引数: "<SKILL.md のパス>"
+// 読むもの: <SKILL.md のパス>
+// 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
+// 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import { readFileSync } from "node:fs";
 const F = process.argv[2];
 let text;
-try { if (process.argv.length !== 3) throw new Error(`引数が 1 個でない(${process.argv.length - 2} 個)`); text = readFileSync(F, "utf8"); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: ${process.argv[1]} <SKILL.md のパス>`); process.exit(2); }
+try { if (process.argv.length !== 3) throw new Error(`引数が 1 個でない(${process.argv.length - 2} 個)`); text = readFileSync(F, "utf8"); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: node "<SKILL.md があるフォルダ>/scripts/check-flow-step-numbers.mjs" "<SKILL.md のパス>"`); process.exit(2); }
+// 末尾の改行のあとの空の要素を除き、行の番号を 1 から数える。コードブロックの中の見出しと表は数えない。
 const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop();
 let n = 0;
 const row = (l, t, d) => { console.log(`| この雛形で作るスキルが守ること | ${t} | ${F}:${l} | ${d} |`); n++; };

@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// 目的: check-intermediate-names.mjs が、受け渡す値の表と情報の欄の文が合う SKILL.md で 0 を、名前と step の番号の食い違いで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 引数: なし
+// 読むもの: なし(架空の SKILL.md を一時フォルダに書いて使う)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";

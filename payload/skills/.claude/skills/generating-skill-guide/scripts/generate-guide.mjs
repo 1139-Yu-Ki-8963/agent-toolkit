@@ -14,14 +14,16 @@ const HEADER_LABELS = ['目的', '引数', '読むもの', '書くもの', '終�
 const SAMPLE_LABEL = '見本を作るコマンド:';
 const SAMPLE_HOLE = '<見本のフォルダ>';
 const BRANCHES = ['一言で', '入力', '出力', 'フロー', 'リファレンス', 'スクリプト'];
-// 直下のこれらは、スキルの中身でなく、作業のフォルダの成果物とライセンスなので、案内に入れない。
-// 入れると、テスト計画書を書いたときや正本に移したときに、同じスキルの guide.html が変わる。
-const NOT_SKILL = ['tests', 'ui', '要件定義書.md', '分割設計書.md', '構成の案.md', '依頼の一覧.md', 'guide.html',
+// 直下のこれらは、スキルの中身でないので、案内に入れない。tests/、構成の案.md、依頼の一覧.md は作業のフォルダの成果物(規約集 skill-writing-rule の規則「guide.html と見本を作るコマンド」)、guide.html は書く先の案内そのもの、残りはライセンスのファイルである。
+// 入れると、テスト計画書を書いたときや正本に移したときと、guide.html を初めて書いたときに、同じスキルの guide.html が変わる。
+const NOT_SKILL = ['tests', '構成の案.md', '依頼の一覧.md', 'guide.html',
   'LICENSE', 'LICENSE.txt', 'LICENSE.md', 'LICENSE.rst', 'LICENCE', 'LICENCE.txt', 'COPYING', 'COPYING.txt'];
 
 // 並びを OS とロケールによらず決めるため、文字の符号の順で比べる。
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// HTML に入れる文字が、タグと属性の区切りとして読まれないように、記号を文字の参照に置き換える。
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// 表のパスの列はバッククォートで囲んで書くので、ファイルの一覧のパスと比べる前に、前後のバッククォートを外す。
 const unTick = (s) => s.replace(/^`|`$/g, '');
 // SKILL.md とスクリプトの頭から取った文は、Markdown の記号(バッククォート、太字の **、リンクの [文](先)、表の \|)を除いて、人が読む文にする。
 const plain = (s) => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`/g, '').replace(/\\\|/g, '|');
@@ -43,11 +45,13 @@ function listFiles(dir, base = '') {
 
 // SKILL.md を、フロントマター、題名、コードブロックの外の行に分ける。
 function parseSkill(text) {
+  // Windows で書いた改行(CRLF)のファイルでも同じ HTML を作るため、改行を LF にそろえる。
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const front = {};
   let i = 0;
   if (lines[0] === '---') {
     for (i = 1; i < lines.length && lines[i] !== '---'; i++) {
+      // フロントマターの「<キー>: <値>」の行から、キーと値を取る。コロンのあとの空白は書き方の揺れなので除く。
       const m = lines[i].match(/^([A-Za-z_]+):\s*(.*)$/);
       if (m) front[m[1]] = plain(m[2].trim());
     }
@@ -57,21 +61,25 @@ function parseSkill(text) {
   let fence = '';
   for (; i < lines.length; i++) {
     const s = lines[i];
+    // コードブロックの中の行を見出しと表として読まないため、3 つ以上のバッククォートで開いた行から、同じ並びの行までをコードブロックとする。
     if (!fence && /^(`{3,})/.test(s)) { fence = s.match(/^`+/)[0]; body.push({ s, code: true }); continue; }
     if (fence) { if (s === fence) fence = ''; body.push({ s, code: true }); continue; }
     body.push({ s, code: false });
   }
+  // 題名は、「## 」でない最初の「# 」の見出しとし、ないときはフロントマターの name を使う。
   const title = plain((body.find((l) => !l.code && /^# [^#]/.test(l.s)) || { s: '# ' + (front.name || '') }).s.slice(2).trim());
   return { front, body, title };
 }
 
 // 見出しの下から、同じか上の段の次の見出しの手前までの行を返す。
 function section(body, heading) {
+  // 見出しの「#」の数を段とし、同じか上の段の見出しで章を閉じる。
   const level = heading.match(/^#+/)[0].length;
   const start = body.findIndex((l) => !l.code && l.s.trim() === heading);
   if (start < 0) return null;
   const out = [];
   for (let i = start + 1; i < body.length; i++) {
+    // コードブロックの外の、「#」の並びと空白で始まる行だけを見出しとする。
     const m = !body[i].code && body[i].s.match(/^(#+) /);
     if (m && m[1].length <= level) break;
     out.push(body[i]);
@@ -81,6 +89,7 @@ function section(body, heading) {
 
 function table(lines) {
   if (!lines) return [];
+  // セルの中の「\|」は縦線の文字なので、前に「\」のない「|」だけで区切る。行の両端の「|」の外は空なので除き、2 行目の区切りの行は飛ばす。
   const rows = lines.filter((l) => !l.code && l.s.startsWith('|')).map((l) => l.s.split(/(?<!\\)\|/).slice(1, -1).map((c) => plain(c.trim())));
   if (rows.length < 2) return [];
   const head = rows[0];
@@ -92,29 +101,36 @@ function steps(body) {
   let cur = null;
   for (const l of body) {
     if (l.code) { if (cur) cur.lines.push(l); continue; }
+    // step の見出し「### step <phase の番号>-<step の番号> <名前>」から、2 つの番号と名前を取る。
     const m = l.s.match(/^### step ([0-9]+)-([0-9]+) (.*)$/);
     if (m) { cur = { phase: m[1], num: `${m[1]}-${m[2]}`, name: plain(m[3].trim()), lines: [] }; out.push(cur); continue; }
+    // phase の見出し(「## 」)で、いまの step の行の集まりを閉じる。
     if (/^## /.test(l.s)) { cur = null; continue; }
     if (cur) cur.lines.push(l);
   }
   for (const st of out) {
+    // 情報の欄の「- 種別:」の行の値を、マインドマップの step の枠の説明に使う。
     const kind = st.lines.find((l) => !l.code && /^- 種別:/.test(l.s));
     st.kind = kind ? plain(kind.s.replace(/^- 種別:\s*/, '')) : '';
     st.stops = [];
     st.lines.forEach((l, k) => {
+      // 中止の段落は、「理由:」の行と、その 2 行以内の「ユーザーが次にすること:」の行の組なので、その組を止まる所の一覧に入れる。全スキル共通の決まりの表示の書式の「- 」付きの形も受け付ける。
       if (l.code || !/^(- )?理由: /.test(l.s)) return;
       const next = st.lines.slice(k + 1, k + 3).find((x) => /^(- )?ユーザーが次にすること: /.test(x.s));
       st.stops.push({ why: plain(l.s.replace(/^(- )?理由: /, '')), next: next ? plain(next.s.replace(/^(- )?ユーザーが次にすること: /, '')) : '' });
     });
+    // 聞き取りの step は、ユーザーに見せる文面の最初の行が「ユーザーへの聞き取り。」なので、その行で見分ける。
     st.asks = st.lines.some((l) => !l.code && /^ユーザーへの聞き取り。/.test(l.s));
   }
   return out;
 }
 
 function scriptHeader(file) {
+  // Windows で書いた改行(CRLF)のファイルでも同じ HTML を作るため、改行を LF にそろえる。
   const lines = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n');
   const h = {};
   for (const [k, label] of HEADER_LABELS.entries()) {
+    // 頭の説明は、2 行目から決まった見出しの順に「// <見出し>: <値>」の形で並ぶので、見出しごとに決まった 1 行だけを読む。
     const m = (lines[k + 1] || '').match(new RegExp(`^// ${label}: (.+)$`));
     h[label] = m ? plain(m[1].trim()) : '';
   }
@@ -123,6 +139,7 @@ function scriptHeader(file) {
 
 function splitArgs(s) {
   const out = [];
+  // 二重引用符で囲んだ部分を 1 つの引数とし、ほかを空白で区切る。シェルを通さずに渡すので、引用符は引数に残さない。
   const re = /"([^"]*)"|(\S+)/g;
   let m;
   while ((m = re.exec(s))) out.push(m[1] !== undefined ? m[1] : m[2]);
@@ -133,10 +150,12 @@ function splitArgs(s) {
 // 行は、コードブロックの外で「見本を作るコマンド: 」で始まる行とし、コードブロックの中の行は数えない。
 // 戻り値は、{ ok: true, line: <行の番号(1 から)>, args: [<node のあとの引数>] } か、行がないときの { ok: true, line: null, args: null } か、{ ok: false, reason: '<文>' }。
 export function findSampleCommand(skillMdText) {
+  // Windows で書いた改行(CRLF)のファイルでも同じ HTML を作るため、改行を LF にそろえる。
   const lines = String(skillMdText).replace(/\r\n/g, '\n').split('\n');
   const found = [];
   let fence = '';
   lines.forEach((s, k) => {
+    // コードブロックの中の行を見出しと表として読まないため、3 つ以上のバッククォートで開いた行から、同じ並びの行までをコードブロックとする。
     if (!fence && /^(`{3,})/.test(s)) { fence = s.match(/^`+/)[0]; return; }
     if (fence) { if (s === fence) fence = ''; return; }
     if (s.startsWith(`${SAMPLE_LABEL} `)) found.push({ s, line: k + 1 });
@@ -146,12 +165,14 @@ export function findSampleCommand(skillMdText) {
   if (found.length > 1) return { ok: false, reason: `${SAMPLE_LABEL} の行が ${found.length} 行ある(${found.map((x) => x.line).join('、')} 行目)。1 行だけにしてください。` };
   const { s, line } = found[0];
   const spans = [...s.matchAll(/`([^`]*)`/g)];
+  // バッククォートの中を除いた文字に山かっこが残るときは、山かっこがコマンドの外にある。
   if (s.replace(/`[^`]*`/g, '').includes(SAMPLE_HOLE)) return { ok: false, reason: `${line} 行目の ${SAMPLE_HOLE} が、バッククォートの外にある。${form}にしてください。` };
   if (spans.length !== 1) return { ok: false, reason: `${line} 行目が、バッククォートで囲んだコマンドを 1 つだけ持つ形でない。${form}にしてください。` };
   const cmd = spans[0][1];
   const holes = cmd.split(SAMPLE_HOLE).length - 1;
   if (holes !== 1) return { ok: false, reason: `${line} 行目のコマンドが、${SAMPLE_HOLE} を ${holes} つ持つ。${form}にしてください。` };
   const args = splitArgs(cmd);
+  // スキルのフォルダの外のスクリプトを動かさないため、node と scripts/ の下のパスと、二重引用符で囲んだ見本のフォルダを持つ形だけを流す。
   if (args[0] !== 'node' || !/^scripts\/[A-Za-z0-9._/-]+$/.test(args[1] || '') || !cmd.includes(`"${SAMPLE_HOLE}"`)) {
     return { ok: false, reason: `${line} 行目のコマンドが、${form}でない。` };
   }
@@ -174,7 +195,7 @@ function runSample(skillDir, skillText) {
     }
     return listFiles(tmp).map((rel) => {
       const buf = fs.readFileSync(path.join(tmp, rel));
-      // 見本のスクリプトが実体のパス(macOS の /private/var/... など)を書いても、山かっこの名前に戻す。
+      // 見本のスクリプトが実体のパス(macOS の /private/var/... など)を書いても、山かっこの名前に戻す。改行は、Windows で書いた見本でも同じ HTML を作るため、LF にそろえる。
       const text = buf.toString('utf8').replace(/\r\n/g, '\n').split(fs.realpathSync(tmp)).join(SAMPLE_HOLE).split(tmp).join(SAMPLE_HOLE);
       return { rel, text: buf.includes(0) ? null : text };
     });
@@ -188,6 +209,7 @@ function node(n, s, t, k = []) { return { n, s: s || '', t: t || '', k }; }
 function buildTree(skill, files, refRows, scriptRows, headers, stepList) {
   const { front, body, title } = skill;
   const desc = front.description || '';
+  // 目的の行は「- 目的: 」で始まるので、その語を除いた値を取る。
   const purpose = plain((body.find((l) => !l.code && /^- 目的:/.test(l.s)) || { s: '' }).s.replace(/^- 目的:\s*/, ''));
   const iUse = desc.indexOf('発動する場面は');
   const iNot = desc.indexOf('発動しない場面は');
@@ -208,11 +230,13 @@ function buildTree(skill, files, refRows, scriptRows, headers, stepList) {
   const mains = scriptFiles.filter((f) => !f.startsWith('scripts/tests/'));
   const tests = scriptFiles.filter((f) => f.startsWith('scripts/tests/'));
   const scripts = mains.map((f) => {
+    // テストのファイル名はスクリプトの名前を持つので、拡張子を除いた名前で、スクリプトとテストを結ぶ。
     const base = path.basename(f).replace(/\.[^.]+$/, '');
     const use = scriptRows.filter((r) => unTick(r['パス']) === f).map((r) => r['使う step']).filter(Boolean);
     const kids = tests.filter((t) => path.basename(t).includes(base)).map((t) => node(t.slice('scripts/'.length), (headers[t] || {})['目的'], 'file'));
     return node(f.slice('scripts/'.length), [(headers[f] || {})['目的'], use.length && `step ${use.join('、')}`].filter(Boolean).join('。'), 'file', kids);
   });
+  // どのスクリプトの名前も持たないテストは、スクリプトの枠の下に入らないので、別の枠として足す。
   const lonely = tests.filter((t) => !mains.some((f) => path.basename(t).includes(path.basename(f).replace(/\.[^.]+$/, ''))));
   scripts.push(...lonely.map((t) => node(t.slice('scripts/'.length), (headers[t] || {})['目的'], 'file')));
   const others = files.filter((f) => f !== 'SKILL.md' && f !== 'guide.html' && !f.startsWith('references/') && !f.startsWith('scripts/'));
@@ -265,11 +289,13 @@ function permissionOf(cmd) {
     if (!kept) { cut = k; break; }
     k += kept.length - 1;
   }
+  // 山かっこも空白も持たないコマンドは、ツールの名前だけの広い形なので出さない。
   if (cut < 0) return /^\S+$/.test(cmd) ? null : { prefix: false, s: cmd };
   let s = cmd.slice(0, cut).trimEnd();
   // 山かっこの直前の、開いたまま閉じていない引用符だけを外す。閉じた引用符(例: "…/read-masked.mjs")は、コマンドの文字のまま残す。
   const open = (q) => (s.split(q).length - 1) % 2 === 1;
   if (/["']$/.test(s) && open(s.slice(-1))) s = s.slice(0, -1).trimEnd();
+  // 切ったあとが、ツールの名前とオプションと引用符だけなら、どのコマンドも通す広い形なので出さない。
   if (/^\S+(\s+-{1,2}[A-Za-z][\w-]*)*\s*["']?$/.test(s)) return null;
   return { prefix: true, s };
 }
@@ -282,16 +308,20 @@ function permissions(body, stepList, commonText) {
   const rows = prereq.filter((l) => !l.code && l.s.startsWith('|')).map((l) => rawCells(l.s));
   const col = rows.length >= 2 ? rows[0].indexOf('ツールの有無を確かめるコマンド') : -1;
   if (col >= 0) for (const r of rows.slice(2)) cmds.push(...ticks(r[col] || ''));
+  // スキルのコマンドは node で始まる(規約集 skill-writing-rule の規則「実行系は node」)ので、手順と全スキル共通の決まりからは、node で始まるコマンドだけを集める。
   const isNode = (c) => /^node(\s|$)/.test(c);
   for (const st of stepList) {
     let head = '';
     for (const l of st.lines) {
+      // 「#### 」の見出しで、いまの欄を覚え、「#### 手順」の欄の行だけからコマンドを集める。
       if (!l.code && /^#### /.test(l.s)) { head = l.s; continue; }
       if (!l.code && head === '#### 手順') cmds.push(...ticks(l.s).filter(isNode));
     }
   }
   let fence = '';
+  // Windows で書いた改行(CRLF)のファイルでも同じ HTML を作るため、改行を LF にそろえる。
   for (const s of (commonText || '').replace(/\r\n/g, '\n').split('\n')) {
+    // コードブロックの中の行を見出しと表として読まないため、3 つ以上のバッククォートで開いた行から、同じ並びの行までをコードブロックとする。
     if (!fence && /^(`{3,})/.test(s)) { fence = s.match(/^`+/)[0]; continue; }
     if (fence) { if (s === fence) fence = ''; continue; }
     cmds.push(...ticks(s).filter(isNode));
@@ -324,24 +354,29 @@ const placeOf = (s) => (s || '').split(/[(（]/)[0].trim();
 
 // 章「skillを使う前に」は、初めて動かす人が、動かす前にすることを、入れるもの、許すもの、触るファイル、止まる所の 4 つの順に示す。
 function beforeUse(body, stepList, commonText) {
+  // 目的の行は「- 目的: 」で始まるので、その語を除いた値を取る。
   const purpose = plain((body.find((l) => !l.code && /^- 目的:/.test(l.s)) || { s: '' }).s.replace(/^- 目的:\s*/, ''));
   const pre = section(body, '## 前提ツール') || [];
   const all = tables(pre);
   const tools = (all.find((t) => t.length && '区分' in t[0]) || []).filter((r) => r['ツール']);
   const installs = all.find((t) => t.length && 'インストールのコマンド' in t[0]) || [];
+  // 「その場面に必ずあるツール:」の行の値は、読点で区切ったツールの名前の並びなので、読点で分ける。
   const always = (pre.find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => plain(x.trim())).filter(Boolean);
   const finals = table(section(body, '### 最終出力'));
   const temps = table(section(body, '### 中間成果物'));
   const inputs = table(section(body, '### 開始時の入力'));
+  // 最終出力の表のうち、ファイルを書く行(ファイル、フォルダ、外部への書き込み)だけを、触るファイルの表に出す。
   const writes = finals.filter((r) => /^(ファイル|フォルダ|外部への書き込み)/.test(r['出力の種類']));
   const stops = [];
   for (const st of stepList) {
     for (const x of st.stops) stops.push(['中止', st.num, x.why, x.next || 'なし']);
+    // 見出しの末尾の「[ユーザー確認]」で、選択で止まる step を見分け、名前からその語を除いて出す。
     if (/\[ユーザー確認\]$/.test(st.name)) stops.push(['選択', st.num, st.name.replace(/ \[ユーザー確認\]$/, ''), '選択肢を 1 つ選ぶ']);
     if (st.asks) stops.push(['質問', st.num, st.name, '質問に答える']);
   }
   const count = (k) => stops.filter((s) => s[0] === k).length;
   const perms = permissions(body, stepList, commonText);
+  // 権限の形は <code> で囲んで作ったので、囲みを外して設定に写す文字にし、囲みのない行は注の文とする。
   const lines = perms.filter((p) => p.startsWith('<code>')).map((p) => p.replace(/^<code>|<\/code>$/g, ''));
   const notes = perms.filter((p) => !p.startsWith('<code>'));
   const toolRows = [...tools.map((r) => [esc(r['ツール']), esc(r['区分'] || ''), esc(r['版'] && r['版'] !== 'なし' ? r['版'] : '―')]), ...always.map((x) => [esc(x), 'その場面に必ずある', '―'])];
@@ -368,6 +403,7 @@ function beforeUse(body, stepList, commonText) {
 }
 
 function scriptsChapter(files, scriptRows, headers) {
+  // 頭の説明を読むのは、node で動く拡張子のファイルだけとする。
   const items = files.filter((f) => f.startsWith('scripts/') && /\.(mjs|cjs|js)$/.test(f)).map((f) => {
     const h = headers[f] || {};
     const use = scriptRows.filter((r) => unTick(r['パス']) === f).map((r) => r['使う step']).filter(Boolean);
@@ -377,6 +413,7 @@ function scriptsChapter(files, scriptRows, headers) {
   return items.length ? items.join('\n') : '<p>なし</p>';
 }
 
+// 見本のファイルの種類は、拡張子で決める。
 const KINDS = [[/\.html?$/, 'HTML'], [/\.json$/, 'JSON'], [/\.md$/, 'Markdown'], [/\.(mjs|cjs|js|ts)$/, 'コード'], [/\.css$/, 'CSS']];
 const kindOf = (x) => (x.text === null ? '文字でない' : (KINDS.find(([re]) => re.test(x.rel)) || [null, 'テキスト'])[1]);
 
@@ -386,9 +423,11 @@ function sampleChapter(samples) {
   const kinds = samples.map(kindOf);
   const byKind = [...new Set(kinds)].map((k) => `${k} ${kinds.filter((x) => x === k).length}`).join('、');
   const cards = samples.map((x, i) => {
+    // 末尾の改行を 1 行と数えないため、除いてから行を数える。
     const meta = x.text === null ? '中身は出さない' : `${x.text.replace(/\n$/, '').split('\n').length} 行`;
     return `<button type="button" class="smp" data-i="${i}"${x.text === null ? ' disabled' : ''}><span class="kind">${esc(kinds[i])}</span><code>${esc(x.rel)}</code><span class="meta">${esc(meta)}</span></button>`;
   }).join('');
+  // JSON を script の中に置くので、中の「</script>」で閉じたと読まれないよう、「<」を \u003c にする。
   const data = JSON.stringify(samples.map((x, i) => ({ rel: x.rel, html: kinds[i] === 'HTML', text: x.text }))).replace(/</g, '\\u003c');
   return [
     `<p class="lead">このスキルが書く最終出力の見本は ${samples.length} 個ある(${esc(byKind)})。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>`,
@@ -413,6 +452,7 @@ export function generate(dirArg) {
   const commonPath = path.join(skillDir, 'references', '全スキル共通の決まり.md');
   const commonText = fs.existsSync(commonPath) ? fs.readFileSync(commonPath, 'utf8') : '';
   const headers = {};
+  // 頭の説明を読むのは、node で動く拡張子のファイルだけとする。
   for (const f of files) if (f.startsWith('scripts/') && /\.(mjs|cjs|js)$/.test(f)) headers[f] = scriptHeader(path.join(skillDir, f));
   const refRows = table(section(skill.body, '## 使用するリファレンス'));
   const scriptRows = table(section(skill.body, '## 使用するスクリプト'));
@@ -423,12 +463,15 @@ export function generate(dirArg) {
   if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
   chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
   chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, commonText)]);
+  // assets/guide/ の直下の .html だけを、足す章の断片とし、ファイル名を章の名前にする。
   for (const f of files.filter((x) => /^assets\/guide\/[^/]+\.html$/.test(x))) {
+    // Windows で書いた改行(CRLF)のファイルでも同じ HTML を作るため、改行を LF にそろえる。
     chapters.push([path.basename(f, '.html'), fs.readFileSync(path.join(skillDir, f), 'utf8').replace(/\r\n/g, '\n')]);
   }
   const name = skill.front.name || path.basename(skillDir);
   const nav = chapters.map(([t], k) => `<button type="button" data-k="s${k}"${k === 0 ? ' class="on"' : ''}>${esc(t)}</button>`).join('');
   const secs = chapters.map(([t, h], k) => `<section id="s${k}" class="sec${k === 0 ? ' on' : ''}"><h2>${esc(t)}</h2>\n${h}\n</section>`).join('\n');
+  // JSON を script の中に置くので、中の「</script>」で閉じたと読まれないよう、「<」を \u003c にする。
   const data = JSON.stringify(tree).replace(/</g, '\\u003c');
   return `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(skill.title)}の案内</title>\n<style>${CSS}</style></head><body>\n<nav id="toc"><h1>${esc(skill.title)}</h1><p><code>${esc(name)}</code></p>${nav}</nav>\n<main>\n${secs}\n</main>\n<script>\nvar D=${data};\n${JS}\n</script>\n</body></html>\n`;
 }

@@ -28,7 +28,7 @@ if (ss && !filled(ss)) add("「## 使用するスクリプト」の章の中身"
 const val = k => { const m = (cs || []).map(s => s.match(new RegExp(`^- ${k}\\s*[:：]\\s*(.*)$`))).find(Boolean); return m && !/^(<[^>]*>|TODO|未定|あとで書く)?$/i.test(m[1].trim()); };
 if (cs && !(val("扱わない依頼") && val("扱えない入力"))) add("「## できないこと」の章の中身", "LOW", "信頼性", 5, M, at(/^## できないこと\s*$/), "「## できないこと」の章が、値を持つ「- 扱わない依頼:」と「- 扱えない入力:」の 2 行を持たない。", "章に、「- 扱わない依頼: <一覧か「なし」>」と「- 扱えない入力: <一覧か「なし」>」の 2 行を書く。");
 if (sc && sc.filter(f => statSync(join(DIR, "scripts", f)).isFile()).length === 0) add("scripts の中身", "MEDIUM", "正しさ", 10, "scripts/", 0, "scripts/ があるのに、スクリプトがない。", "スクリプトを置くか、scripts/ を消す。");
-if (sc && ss && filled(ss) && rows.length < 3) add("使用するスクリプトの表", "MEDIUM", "正しさ", 10, M, at(/^## 使用するスクリプト\s*$/), "scripts/ があるのに、「## 使用するスクリプト」の章が表を持たない。", "章に、パス、役割、使う step、説明書の章の列を持つ表を書く。");
+if (sc && ss && filled(ss) && rows.length < 3) add("使用するスクリプトの表", "MEDIUM", "正しさ", 10, M, at(/^## 使用するスクリプト\s*$/), "scripts/ があるのに、「## 使用するスクリプト」の章が表を持たない。", "章に、パス、役割、使う step の列を持つ表を書く。");
 if (!/中止|失敗|エラー/.test(S)) add("エラーの扱いの語", "LOW", "信頼性", 10, M, 1, "SKILL.md が、エラーの扱いの語「中止」「失敗」「エラー」のどれも持たない。", "失敗したときに中止する段落を、手順に書く。");
 const bz = L.findIndex(s => /活用|促進|シナジー|パラダイム/.test(s));
 if (bz >= 0) add("使わない語", "LOW", "効率", 5, M, bz + 1, "SKILL.md が、使わない語「活用」「促進」「シナジー」「パラダイム」のどれかを持つ。", "「使う」のような日常の語に言い換える。");
@@ -36,7 +36,7 @@ const ne = L.filter(s => s.trim());
 if (ne.length && new Set(ne.map(s => s.trim())).size < ne.length * 0.7) add("行の繰り返し", "LOW", "効率", 10, M, 0, `空でない ${ne.length} 行のうち、違う行が ${new Set(ne.map(s => s.trim())).size} 行で、7 割より少ない。`, "同じ文を 1 か所にまとめ、ほかからはリファレンスを指す。");
 const rf = ls("references") || [], md = rf.filter(f => extname(f) === ".md" && statSync(join(DIR, "references", f)).isFile());
 const nd = rf.filter(f => !md.includes(f) && f !== "スキルの構成.html"), vg = md.filter(f => /^(資料|メモ|その他|一時|\d+)$/.test(basename(f, ".md")));
-if (nd.length) add("references の中の文書でないもの", "LOW", "効率", 5, "references/", 0, `references/ が、.md の文書でないもの(${nd.join("、")})を持つ。`, "スクリプトは scripts/ に移し、references/ は .md の文書だけにする。");
+if (nd.length) add("references の中の文書でないもの", "LOW", "効率", 5, "references/", 0, `references/ が、.md の文書でないもの(${nd.join("、")})を持つ。`, "スクリプトは scripts/ に、出力に使う型は assets/ に移し、references/ は .md の文書だけにする。");
 if (vg.length) add("リファレンスのファイル名", "LOW", "効率", 5, "references/", 0, `リファレンスのファイル名(${vg.join("、")})が、主題を表さない。`, "ファイル名を、主題を表す名前にする。");
 const docs = [M, ...md.map(f => "references/" + f)], txt = Object.fromEntries(docs.map(p => [p, readFileSync(join(DIR, p), "utf8")]));
 const nest = md.filter(f => links(txt["references/" + f]).some(h => /\.md$/i.test(h) && h.toLowerCase() !== "../skill.md"));
@@ -51,15 +51,15 @@ if (bs) add("パスの区切り", "MEDIUM", "正しさ", 10, bs[0], bs[1], "パ�
 const sf = sc ? [...sc.map(f => "scripts/" + f), ...(ls("scripts/tests") || []).map(f => "scripts/tests/" + f)].filter(p => statSync(join(DIR, p)).isFile()) : [];
 const nx = sf.filter(p => !readFileSync(join(DIR, p), "utf8").startsWith("#!") || !(statSync(join(DIR, p)).mode & 0o111));
 if (nx.length) add("スクリプトのシェバンと実行権限", "MEDIUM", "正しさ", 10, nx[0], 1, `1 行目のシェバンか実行権限を持たないスクリプトがある(${nx.join("、")})。`, "1 行目に「#!/usr/bin/env node」を置き、実行権限を付ける。");
-const tl = ls("scripts/tests") || [], heads = md.flatMap(f => txt["references/" + f].split(/\r?\n/).filter(s => /^#{1,6} /.test(s)));
-const un = sf.filter(p => !p.startsWith("scripts/tests/")).map(p => basename(p)).filter(b => !tl.some(t => t.includes(basename(b, extname(b)))) || !heads.some(h => h.includes(b)));
-if (un.length) add("スクリプトの説明書とテスト", "MEDIUM", "信頼性", 10, "scripts/", 0, `テストか、リファレンスの説明書の章を持たないスクリプトがある(${un.join("、")})。`, "スクリプト 1 本ごとに、scripts/tests/ のテストと、リファレンスの「<スクリプトの名前> の説明書」の章を置く。");
+const tl = ls("scripts/tests") || [], HD = ["目的", "引数", "読むもの", "書くもの", "終了コード"];
+const un = sf.filter(p => { const h = readFileSync(join(DIR, p), "utf8").split(/\r?\n/); return HD.some((k, i) => !(h[i + 1] || "").startsWith(`// ${k}: `) || !(h[i + 1] || "").slice(k.length + 5).trim()) || (!p.startsWith("scripts/tests/") && !tl.some(t => t.includes(basename(p, extname(p))))); }).map(p => p.replace(/^scripts\//, ""));
+if (un.length) add("スクリプトの頭の説明とテスト", "MEDIUM", "信頼性", 10, "scripts/", 0, `2 行目から 6 行目に頭の説明の 5 行を持たないか、テストを持たないスクリプトがある(${un.join("、")})。`, "スクリプトの 2 行目から 6 行目に「// 目的: 」「// 引数: 」「// 読むもの: 」「// 書くもの: 」「// 終了コード: 」で始まり値を持つ 5 行をこの順に書き、scripts/ の直下のスクリプト 1 本ごとに、名前を含むテストを scripts/tests/ に置く。");
 const pi = L.findIndex(s => /^## 前提ツール\s*$/.test(s)), pr = pi < 0 ? [] : upto(L.slice(pi + 1)).filter(s => /^\|/.test(s)).map(s => s.split("|").slice(1, -1).map(c => c.trim().replace(/^`|`$/g, "")));
 const hc = pr[0] || [], ci = hc.indexOf("区分"), vi = hc.indexOf("版"), ti = hc.indexOf("ツール");
 const up = pr.slice(2).filter(r => r[ci] === "スキルごとのツール" && !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(r[vi] || ""));
 if (ci >= 0 && vi >= 0 && up.length) add("部品の版の固定", "MEDIUM", "信頼性", 10, M, pi + 1, `区分「スキルごとのツール」の行の版が「1.2.3」の形に固定されていない(${up.map(r => r[ti]).join("、")})。`, "版を、^ や ~ を付けない 1 つの版にする。");
-const ex = readdirSync(DIR).filter(f => !f.startsWith(".") && !["SKILL.md", "references", "scripts", "LICENSE", "LICENSE.txt", "LICENSE.md", "LICENSE.rst", "LICENCE", "LICENCE.txt", "COPYING", "COPYING.txt"].includes(f)), sx = (sc || []).filter(f => f !== "tests" && statSync(join(DIR, "scripts", f)).isDirectory());
-if (ex.length || sx.length) add("スキルのフォルダが持つもの", "LOW", "正しさ", 5, ex.length ? ex[0] : "scripts/" + sx[0], 0, `スキルのフォルダが、決まった形の外のもの(${[...ex, ...sx.map(f => "scripts/" + f)].join("、")})を持つ。`, "スキルのフォルダを、SKILL.md、references/、scripts/(scripts/tests/ を含む)だけにする。");
+const ex = readdirSync(DIR).filter(f => !f.startsWith(".") && !["SKILL.md", "guide.html", "references", "scripts", "assets", "LICENSE", "LICENSE.txt", "LICENSE.md", "LICENSE.rst", "LICENCE", "LICENCE.txt", "COPYING", "COPYING.txt"].includes(f)), sx = (sc || []).filter(f => f !== "tests" && statSync(join(DIR, "scripts", f)).isDirectory());
+if (ex.length || sx.length) add("スキルのフォルダが持つもの", "LOW", "正しさ", 5, ex.length ? ex[0] : "scripts/" + sx[0], 0, `スキルのフォルダが、決まった形の外のもの(${[...ex, ...sx.map(f => "scripts/" + f)].join("、")})を持つ。`, "スキルのフォルダを、SKILL.md、guide.html、references/、scripts/(scripts/tests/ を含む)、assets/、.tools/ と、ライセンスのファイルだけにする。");
 const name = V.name || "";
 const metrics = [["SKILL.md の行数", L.length - (L.at(-1) === "" ? 1 : 0), 500, "行"], ["SKILL.md の推定トークン(字数を 4 で割った数)", Math.floor(S.length / 4), 5000, "トークン"], ["SKILL.md の大きさ", Buffer.byteLength(S), 32768, "バイト"], ["SKILL.md の最も長い行の字数", Math.max(0, ...L.map(s => [...s].length)), 2000, "字"], ["description の字数", [...desc].length, 200, "字"], ["name の字数", [...name].length, 5, "字(下限)"]].map(([label, value, limit, unit]) => ({ label, value, limit, unit, over: unit.includes("下限") ? value < limit : value > limit }));
 try { const R = JSON.stringify({ script: "check-structure", target: resolve(DIR), status: "済み", findings: F, metrics }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
