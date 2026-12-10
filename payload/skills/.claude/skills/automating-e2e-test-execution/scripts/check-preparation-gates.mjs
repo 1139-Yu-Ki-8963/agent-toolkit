@@ -18,8 +18,10 @@ const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-preparation-gates.mjs <工程>'); process.exit(2); }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+// 定義のパスの末尾の / を外し、下のファイルの名前を / でつなげるようにする。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const PLACE = `${CASES}/テストケースの場所.txt`;
+// テストケースの場所.txt の 1 行目を元の md のパスとし、場所のファイルがないときは場所のファイルのパスのままにして、読めない誤りにそのパスを出す。
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 const PLAN = `${CASES}/テストデータの計画.md`;
 const MATCH = `${CASES}/突き合わせ.md`;
@@ -33,6 +35,7 @@ const fail = (m) => errors.push(m);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { throw new Unreadable(`読めない: ${p}(${e.code})`); } };
 const readJson = (p) => { const s = read(p); try { return JSON.parse(s); } catch { throw new Unreadable(`JSON の形でない: ${p}`); } };
 const list = (d) => { try { return fs.readdirSync(d); } catch (e) { throw new Unreadable(`読めない: ${d}(${e.code})`); } };
+// 依存の部品と npm の写しと git の中身と、ログインの状態を持つ sessions は、秘密の値を探す範囲から外すために飛ばす。
 const SKIP = /(^|[\\/])(node_modules|\.npm-cache|\.git|sessions)$/;
 
 // フォルダの下のファイルを集める。skip が null のときは、どのフォルダも飛ばさない。
@@ -42,6 +45,7 @@ function walk(roots, skip = SKIP) {
     let st;
     try { st = fs.statSync(p); } catch { return; }
     if (st.isDirectory()) { if (!skip || !skip.test(p)) for (const n of fs.readdirSync(p)) go(path.join(p, n)); }
+    // 10 MB より小さいファイルだけを集め、大きなファイルを読んで遅くならないようにする。
     else if (st.size < 10_000_000) out.push(p);
   };
   roots.forEach(go);
@@ -54,17 +58,23 @@ function tables(text) {
   const out = [];
   let head = '';
   let fence = false;
+  // 行の頭と末尾の | を外し、\ で逃がしていない | だけで分けて、セルの中の \| を区切りと見ないようにする。
   const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
+    // コードの囲みの始めか終わりで状態を切り替え、囲みの中の表を数えないようにする。
     if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
     if (fence) continue;
+    // 見出しの行の名前を控え、次の表がどの節のものかを分かるようにする。
     const h = l.match(/^#{1,6}\s+(.*)$/);
     if (h) { head = h[1].trim(); continue; }
+    // 表の見出しの行の次の行が区切りの行(| と - と : と空白だけの行)のときを、表の始まりとする。
     if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
       const t = { head, cols: cells(l), rows: [] };
+      // 見出しの行と区切りの行を飛ばして、本体の行から読む。
       i += 2;
       while (i < lines.length && lines[i].trim().startsWith('|')) { t.rows.push(cells(lines[i])); i++; }
+      // 繰り返しの i++ で表の次の行を読み飛ばさないように、1 つ戻す。
       i--;
       out.push(t);
     }
@@ -139,12 +149,14 @@ function checkTable(t, label, keys, conds, allowEmpty = false) {
 
 // ── URL を開く呼び出しの確かめ。setting-up-e2e-testing の check-e2e-setup.mjs の CODE_EXT から checkOpenUrls までの写し。──
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
+// .ts のほかの .mts、.js のような部品からの呼び出しも見るため
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
 const URL_ROOTS = ['lib', 'cases', 'work/.e2e/try-files'];
 // 画面の操作の受け手の名前(e2e の fixture の名前と、ブラウザの大域の名前)と、location を持つ大域の名前。
 const SCREEN = ['app', 'page', 'window', 'location'];
 const GLOBALS = ['window', 'document', 'globalThis', 'self'];
 // 読んでよいパッケージ(node の組み込みと、e2e と、そのエンジン)。
+// 確かめられない node_modules の部品から画面を開く抜け道をふさぐため
 const PACKAGES = /^(node:|e2e(\/|$)|@e2e-dev\/web(\/|$))/;
 
 // コメントを空白に置き換える。strings が true のときは、文字列と正規表現のリテラルの中身も空白にする。テンプレートの文字列の ${…} の中はコードとして残す。
@@ -174,6 +186,7 @@ function blankCode(s, strings = false) {
     if (c === '/' && s[i + 1] === '*') {
       const e = s.indexOf('*/', i + 2);
       const j = e < 0 ? s.length : e + 2;
+      // 改行のほかの字を空白にして、行の番号を変えずにコメントを消すため
       out += s.slice(i, j).replace(/[^\n]/g, ' ');
       i = j - 1;
       continue;
@@ -185,6 +198,7 @@ function blankCode(s, strings = false) {
       depth--;
     }
     out += c;
+    // 直前の字か語を覚えて、行の頭と return のあとと記号のあとの / を正規表現の始まりと見るため
     if (c === '\n') { prev = ''; word = ''; } else if (/[\w$]/.test(c)) { word += c; prev = word; } else if (!/\s/.test(c)) { prev = c; word = ''; } else word = '';
   }
   return out;
@@ -206,13 +220,17 @@ function chainBefore(s, end) {
   const names = [];
   let k = end;
   for (;;) {
+    // . の前後の空白を許すため
     while (k > 0 && /\s/.test(s[k - 1])) k--;
     if (s[k - 1] === '?') k--;
+    // 呼び出しの結果を受け手にする形を、名前で見分けられない受け手として返すため
     if (names.length === 0 && /[)\]]/.test(s[k - 1] ?? '')) return null;
+    // 位置の前の名前を取り出して、受け手の名前を知るため
     const m = s.slice(0, k).match(/[A-Za-z_$][\w$]*$/);
     if (!m) return names;
     names.unshift(m[0]);
     k -= m[0].length;
+    // . の前の空白を許すため
     while (k > 0 && /\s/.test(s[k - 1])) k--;
     if (s[k - 1] !== '.' || s[k - 2] === '.') return names;
     k--;
@@ -224,17 +242,22 @@ function chainBefore(s, end) {
 function screenNames(s) {
   const names = new Set(SCREEN);
   const decls = [];
+  // 受け手を別の名前で受けた形(const ui = app)と、受け手の名前を別の値で宣言した形(const location = '受付')を見つけるため
   for (const m of s.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?([^;\n]*)/g)) decls.push({ name: m[1], init: m[2] });
   const destr = [];
+  // const { open } = app と、引数の分割の ({ app: ui }) を見つけるため
   for (const m of s.matchAll(/\{([^{}]*)\}\s*(=(?![=>])\s*(?:await\s+)?([A-Za-z_$][\w$.]*)?|\)\s*=>|\)\s*\{|,)/g)) destr.push({ body: m[1], src: m[3] ?? '' });
+  // 式の頭の名前が受け手の名前で、関数の呼び出しでないときだけ、受け手から受けた値とするため
   const fromScreen = (expr) => { const root = expr.match(/^\s*([A-Za-z_$][\w$]*)/)?.[1]; return Boolean(root) && names.has(root) && !/^\s*[A-Za-z_$][\w$]*\s*\(/.test(expr); };
   for (let pass = 0; pass < 3; pass++) {
     for (const d of decls) {
       if (fromScreen(d.init)) names.add(d.name);
+      // const location = '受付' の location を画面の location と見ず、const page = await context.newPage() の page を受け手のままにするため
       else if (SCREEN.includes(d.name) && /^\s*(['"`\d[{]|true\b|false\b|null\b)/.test(d.init)) names.delete(d.name);
     }
     for (const d of destr) {
       for (const part of d.body.split(',')) {
+        // 分割代入の項目のキーと、: のあとの名前を取り出して、受けた名前を知るため
         const m = part.trim().match(/^([A-Za-z_$][\w$]*)\s*(?::\s*([A-Za-z_$][\w$]*))?/);
         if (!m) continue;
         if ((d.src && fromScreen(d.src)) || ['app', 'page'].includes(m[1])) names.add(m[2] ?? m[1]);
@@ -270,18 +293,23 @@ function findOpenCalls(text) {
   const names = screenNames(s);
   const locScreen = (i) => { const c = chainBefore(s, i); return c !== null && (c.length === 0 ? names.has('location') : names.has(c[0]) || GLOBALS.includes(c[0])); };
   const N = 'open|goto|navigate|visit';
+  // .open、.goto、.navigate、.visit と、その名前の 1 つの文字列の添字と、前に . のない open と goto と、location.assign と location.replace を拾い、受け手で選ぶため
   const re = new RegExp(`\\.\\s*(?:${N})(?![\\w$])|\\[\\s*(['"\`])(?:${N})\\1\\s*\\]|(?<![.\\w$])(?:open|goto)(?![\\w$])|\\blocation\\s*\\.\\s*(?:assign|replace)(?![\\w$])`, 'g');
+  // URL の頭の process.env.<名前> + を外したパスで照らすため
   const ENV = /^process\s*\.\s*env\s*\.\s*[A-Za-z_$][\w$]*\s*\+\s*/;
   let m;
   while ((m = re.exec(s))) {
     if (!code(m.index)) continue;
     const head = m[0][0];
     if (head === '.' || head === '[') { if (!isScreen(chainBefore(s, m.index), names)) continue; }
+    // データの項目の location の replace を違反にしないため
     else if (/^location/.test(m[0])) { if (!locScreen(m.index)) continue; }
     else if (!names.has(m[0])) continue;
     let at = m.index + m[0].length;
+    // 括弧と引数の前の空白を許すため
     const skip = () => { while (/\s/.test(s[at] ?? '')) at++; };
     skip();
+    // オブジェクトのキーの open と goto を呼び出しと見ないため
     if (/^(open|goto)$/.test(m[0]) && /^\??\s*:(?!:)/.test(s.slice(at))) continue;
     if (s[at] !== '(') { bad(m.index, lineText(m.index)); continue; }
     at++;
@@ -291,36 +319,51 @@ function findOpenCalls(text) {
     const q = s[at];
     let end = -1;
     if (q === "'" || q === '"' || q === '`') for (let k = at + 1; k < s.length; k++) { if (s[k] === '\\') { k++; continue; } if (s[k] === q) { end = k; break; } }
+    // テンプレートの文字列の頭の ${process.env.<名前>} を外したパスで照らすため
     const lit = end < 0 ? '' : s.slice(at + 1, end).replace(/^\$\{\s*process\s*\.\s*env\s*\.\s*[A-Za-z_$][\w$]*\s*\}/, '');
+    // 値の入る区切りに、引用符や ? や # や & で式を入れていないかを見るため
     const holes = q === '`' ? [...lit.matchAll(/\$\{([^}]*)\}/g)].map((x) => x[1]) : [];
+    // 第 2 引数と、式を続けた URL を違反にし、複数行の呼び出しの末尾のカンマを許すため
     if (end < 0 || !/^\s*,?\s*\)/.test(s.slice(end + 1)) || holes.some((h) => /['"`?#&]/.test(h))) { bad(m.index, s.slice(at).split('\n')[0].replace(/\)\s*;?\s*$/, '').trim()); continue; }
+    // ${…} を \u0000 に置き換えて、値の入る区切りを型の :<名前> に当てるため
     out.push({ at: m.index, line: lineOf(m.index), url: q === '`' ? lit.replace(/\$\{[^}]*\}/g, '\u0000') : lit, raw: lit });
   }
+  // 組み立てた添字で画面を開く呼び出し(app[m]( の形)を見つけるため
   for (const x of s.matchAll(/\[([^\]\n]*)\]\s*\(/g)) {
+    // 文字列の中の字と、上の正規表現で拾った 1 つの文字列の添字を数えないため
     if (!code(x.index) || /^\s*(['"`])[^'"`]*\1\s*$/.test(bare.slice(x.index + 1, x.index + 1 + x[1].length))) continue;
     if (isScreen(chainBefore(s, x.index), names)) bad(x.index, lineText(x.index));
   }
+  // location の値を変えて画面を移す形を見つけるため
   for (const x of s.matchAll(/\blocation\s*(?:(?:\.\s*[\w$]+|\[[^\]\n]*\])\s*)*=(?![=>])/g)) {
+    // 宣言(const location =)を除き、ローカルの変数の location への代入を違反にしないため
     if (code(x.index) && !/\b(?:const|let|var)\s+$/.test(s.slice(0, x.index)) && locScreen(x.index)) bad(x.index, lineText(x.index));
   }
+  // 添字で location を変える形(window['location'] =)を見つけるため
   for (const x of s.matchAll(/\[\s*(['"`])location\1\s*\]\s*(?:(?:\.\s*[\w$]+|\[[^\]\n]*\])\s*)*=(?![=>])/g)) {
     const c = chainBefore(s, x.index);
     if (code(x.index) && (c === null || names.has(c[0]) || GLOBALS.includes(c[0]))) bad(x.index, lineText(x.index));
   }
+  // 履歴と画面の中身と通信を差し替えて画面を移す形を見つけるため
   for (const r of [/\bhistory\s*\.\s*(?:pushState|replaceState)\s*\(/g, /\.\s*(?:setContent|route)\s*\(/g]) {
     for (const x of s.matchAll(r)) if (code(x.index)) bad(x.index, lineText(x.index));
   }
+  // ブラウザの中で動かす字で画面を動かす呼び出しを見つけるため
   for (const x of s.matchAll(/\b(?:evaluate|addInitScript)\s*\(/g)) {
     if (!code(x.index)) continue;
     const [a, b] = argsSpan(bare, x.index + x[0].length - 1);
     const inStrings = [...s.slice(a, b)].map((ch, k) => (bare[a + k] === ch ? ' ' : ch)).join('');
+    // 渡す文字列の中に location か goto( か open( を持つ呼び出しを、字で画面を動かす呼び出しとして見つけるため
     if (/location|goto\s*\(|open\s*\(/.test(inStrings)) bad(x.index, lineText(x.index));
   }
+  // open、goto、location を受ける分割代入を見つけるため
   for (const x of s.matchAll(/\{([^{}]*)\}\s*=(?![=>])\s*(?:await\s+)?([A-Za-z_$][\w$.]*)/g)) {
+    // 文字列の外で open か goto か location の名前を持たない組を飛ばし、分割代入でない組を見ないため
     if (!code(x.index) || !/(?<![.\w$])(?:open|goto|location)(?![\w$])/.test(bare.slice(x.index, x.index + x[0].length))) continue;
     if (isScreen(x[2].split('.').map((n) => n.trim()), names)) bad(x.index, lineText(x.index));
   }
   const seen = new Set();
+  // 2 つの書き方に当たった同じ位置の呼び出しを除き、違反の行をファイルの上から順に 1 回ずつ出すため
   return out.sort((a, b) => a.at - b.at).filter((c) => (seen.has(`${c.at}`) ? false : seen.add(`${c.at}`)));
 }
 
@@ -330,9 +373,11 @@ function findImports(text) {
   const s = blankCode(text);
   const lineOf = (i) => s.slice(0, i).split('\n').length;
   const out = [];
+  // import と export の from、副作用だけの import、import( と require(、createRequire( の、読む部品のすべての書き方を拾うため
   const re = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]*)\1|\bimport\s*(['"])([^'"\n]*)\3|\b(?:import|require)\s*\(\s*(?:(['"])([^'"\n]*)\5\s*,?\s*\)|(?!['"]))|\bcreateRequire\s*\(/g;
   let m;
   while ((m = re.exec(s))) {
+    // 型だけの import と export は部品のコードを動かさないので、飛ばすため
     if (/^(?:import|export)\s+type\b/.test(m[0])) continue;
     out.push({ at: m.index, line: lineOf(m.index), spec: m[0].startsWith('createRequire') ? null : m[2] ?? m[4] ?? m[6] ?? null });
   }
@@ -348,6 +393,7 @@ function loginUrlsFrom(info) {
 }
 
 // URL の origin(小文字)を返す。origin を持たないときは空の字。
+// 開く URL の origin を、型の origin と比べるため
 const originOf = (u) => u.trim().match(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i)?.[0]?.toLowerCase() ?? '';
 
 // URL の origin を外し、# と ? で分け、クエリの「キー=値」をキーの順に並べた字にする。
@@ -356,6 +402,7 @@ function normalizeUrl(u) {
   const [base, ...hash] = bare.split('#');
   const [p, ...q] = base.split('?');
   const key = (x) => x.split('=')[0];
+  // 並びの順だけが違うクエリを同じと見るため
   const query = q.join('?').split('&').filter(Boolean).sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0)).join('&');
   return p + (query ? `?${query}` : '') + (hash.length > 0 ? `#${hash.join('#')}` : '');
 }
@@ -364,8 +411,11 @@ function normalizeUrl(u) {
 // クエリも比べる。開く URL が origin を持つときは、型の origin と同じでなければ当たらない。
 function urlMatches(pattern, url) {
   if (originOf(url) && originOf(url) !== originOf(pattern)) return false;
+  // URL の文字をそのまま照らすため
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 型の :<名前> を、/ ? # & = を含まない 1 つ以上の文字に当て、値の入るパスの区切りとクエリの値を当てるため
   const re = normalizeUrl(pattern).split(/(:[A-Za-z_][A-Za-z0-9_]*)/).map((x, i) => (i % 2 ? '[^/?#&=]+' : esc(x))).join('');
+  // クエリまで同じ URL だけを合格にするため
   return new RegExp(`^${re}$`, 'u').test(normalizeUrl(url));
 }
 
@@ -374,6 +424,7 @@ function urlMatches(pattern, url) {
 function whoNames(pre) {
   const out = [''];
   let depth = 0;
+  // 「だれ:」の語だけを 1 字ずつ見て、括弧の中かを見分けるため
   for (const c of pre.match(/だれ: ([^。]+)。/)?.[1] ?? '') {
     if ('(（「'.includes(c)) depth++;
     else if (')）」'.includes(c) && depth > 0) depth--;
@@ -387,13 +438,18 @@ function whoNames(pre) {
 // external: 「なし(外部: …)」で、手順の「」の中か、準備の「<名前>URL: <URL>。」に、/ か origin 付きの URL を持つ行。urls はその URL(テストケースが決めた URL)。
 // undecided: 括弧の中が仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」。テストケースが始まりの URL を決めていないので、urls は空。
 function startOf(pre, steps = '', prep = '') {
+  // 括弧の中と、手順と準備の値が URL かを見分けるため
   const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
+  // 前提条件の「画面:」の字だけを読むため
   const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
+  // API だけの行に、どの URL も開かせないため
   if (v === '' || (v.startsWith('なし') && !/^なし[(（]外部:/.test(v))) return { kind: 'api', urls: [] };
   if (v.startsWith('なし')) {
+    // テストケースが決めた始まりの URL だけを、開いてよい URL にするため
     const urls = [...new Set([...[...steps.matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()), ...[...prep.matchAll(/URL: ([^。\s]+)。/g)].map((m) => m[1])].filter(isUrl))];
     return { kind: urls.length > 0 ? 'external' : 'undecided', urls };
   }
+  // 末尾の括弧の中の読点より前だけを読み、「、仮-1」のような添えの語を読まないため
   const inner = v.match(/[(（]([^)）]*)[)）]$/)?.[1]?.split('、')[0]?.trim() ?? '';
   return isUrl(inner) ? { kind: 'url', urls: [inner] } : { kind: 'undecided', urls: [] };
 }
@@ -421,11 +477,16 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const out = [];
   for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
+  // 工程と ID の字をそのまま照らすため
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ids = cases.map((c) => c.id);
+  // 長い ID から並べ、短い ID が長い ID の頭に当たらないようにするため
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
+  // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
   const byName = new RegExp(`^(?:cases/${esc(stage)}/(?:${esc(stage)}|試し)|work/\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  // ファイルの名前に ID を持たないファイルのうち、群ごとに ID を決めてよいファイルを限るため
   const prepFile = new RegExp(`^cases/${esc(stage)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
+  // 準備の確かめの群の ID を、群を作る呼び出しだけから決めるため(注記と文字列の中の字を目印にしない)
   const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
   const inside = (p) => roots.some((r) => p === r || p.startsWith(`${r}/`));
@@ -434,12 +495,14 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
     const bare = blankCode(f.text, true);
     const auth = f.path === 'lib/auth.setup.e2e.ts';
     const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
+    // 群を閉じたあとの最上段の呼び出しを、直前の群の ID のものとしないため
     const groups = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => { const [a, b] = argsSpan(bare, s.indexOf('(', m.index)); return { a, b, id: m[2] }; }) : [];
     const said = new Set();
     for (const c of findOpenCalls(f.text)) {
       if (said.has(c.line)) continue;
       const id = own ?? groups.find((g) => g.a <= c.at && c.at < g.b)?.id;
       const allowed = auth ? [login.login, login.home].filter(Boolean) : id ? urls.get(id) ?? [] : [];
+      // 状態を消してから入り直す行と、2 人目の利用者でログインする行に、ログインの画面を許すため
       const relogin = Boolean(id) && loginUrl !== null && /\b(clearState|credentials\s*\.\s*user)\s*\(/.test(bare.slice(0, c.at));
       if (c.url !== null && (allowed.some((p) => urlMatches(p, c.url)) || (relogin && urlMatches(loginUrl, c.url)))) continue;
       const note = auth ? `auth.setup が開いてよい URL: ${list(allowed)}` : id ? `${id} が開いてよい URL: ${list(allowed)}` : 'テストケースの ID を持たない部品は URL を開かない';
@@ -454,6 +517,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
       const to = path.posix.normalize(path.posix.join(path.posix.dirname(f.path), x.spec));
       if (!to.includes('/') && !to.startsWith('..')) out.push(`${where} import ${x.spec}(e2e のフォルダの直下は、e2e.config.ts の型だけを import type で読む)`);
       else if (!inside(to)) out.push(`${where} import ${x.spec}(${roots.join('、')} の外の部品を読まない)`);
+      // テストのファイルを部品として読んで、目印の ID を借りる抜け道を見つけるため
       else if (/\.e2e(\.[a-z]+)?$/.test(to)) out.push(`${where} import ${x.spec}(テストのファイルを部品として読まない)`);
     }
   }
@@ -479,7 +543,9 @@ function undecidedRows(a, b, p) {
     if (!row) continue;
     const pre = r[pc] ?? '';
     const onScreen = startOf(pre, r[at(a, '手順')] ?? '', r[at(a, '準備')] ?? '').kind === 'undecided';
+    // テストケースが値を決めていない欄を見つけるため
     const temp = cells.filter(([, c]) => /仮-\d+/.test(r[c] ?? '')).map(([n]) => n);
+    // 「画面:」の字を除いた前提条件の仮-番号を見て、「データ:」の値を決めていない行も見つけるため
     if (/仮-\d+/.test(pre.replace(/画面: [^。]+。/, ''))) temp.push('前提条件');
     const kind = (row[kc] ?? '').split('、').includes('値を決めていない');
     const where = [...temp, ...(onScreen ? ['前提条件の「画面:」'] : [])];
@@ -501,6 +567,7 @@ function untriedRows(a) {
     const pre = r[pc] ?? '';
     const why = startOf(pre, r[sc] ?? '', r[rc] ?? '').kind === 'undecided' ? '前提条件の「画面:」の URL をテストケースが決めていない行' : [...whoNames(pre), pre.match(/データ: (.+)。\s*$/)?.[1] ?? ''].some((n) => /仮-\d+/.test(n)) ? '前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(テストケースが利用者かデータを決めていない行)' : '';
     if (!why) continue;
+    // ID の字をエスケープし、/試し-<ID>.e2e.<拡張子> で終わるファイルの名前だけに当てる。
     for (const f of names.filter((n) => new RegExp(`/試し-${r[ic].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.e2e\\.[a-z]+$`, 'u').test(n))) out.push(`${r[ic]}: ${why}に、試しのテストのファイル ${f} がある(試しを書かず、修正の提案だけにする)`);
   }
   return out;
@@ -526,6 +593,7 @@ const bareValue = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim(
 // 準備情報の アカウント の欄。usersFile は既にある利用者のファイルのパスの字、addMethod はテスト専用の利用者の足し方の文(setting-up-e2e-testing が書く)。
 // 利用者の ID、役割、変数の名前、パスワードは準備情報に書かず、前の形の欄(passwordFile、accounts、usages)は持たない。
 const USERS_FILE = 'e2e/secrets/users.env';
+// 足し方の文の頭の語の 4 つ。ADD_METHODS[2] を「テストの中で作る」として使う。
 const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
 const OLD_ACCOUNT_KEYS = ['passwordFile', 'accounts', 'usages'];
 // 準備情報の 1 つの値の欄(item の { value } か、字)の値を返す。
@@ -537,6 +605,7 @@ const infoOrNull = () => { try { return JSON.parse(fs.readFileSync(INFO, 'utf8')
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
+// 変数の名前から利用者の <名前> と欄を取り出し、形の違う変数を見つけるため
 const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 // 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
 // (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。
@@ -554,18 +623,22 @@ function readSecrets() {
     const pairs = Object.entries(parseEnv(text));
     files.push({ file, exists: true, pairs });
     const get = (key, k) => pairs.find(([n]) => n === `E2E_USER_${key}_${k}`)?.[1] ?? '';
+    // 利用者を、ファイルの中の <名前> の順に 1 人ずつ数えるため
     const keys = [...new Set(pairs.map(([n]) => n.match(USER_VAR)?.[1]).filter(Boolean))].sort();
+    // ログインの状態の名前と、呼び名で利用者を引く lib/users.mjs と同じ名前にするため
     for (const key of keys) users.push({ key, name: key.toLowerCase().replaceAll('_', '-'), role: get(key, 'ROLE'), id: get(key, 'ID'), password: get(key, 'PASSWORD'), file });
   }
   return { files, users };
 }
 // 利用者の _ID と _PASSWORD の、min 文字以上の値を、長い順に返す(伏せる値は 4 文字以上、探す値は 6 文字以上)。
+// 伏せる値(4 字以上)と探す値(6 字以上)を同じ関数で作り、長い値から先に伏せるため
 const secretValues = (s, min) => [...new Set(s.users.flatMap((u) => [u.id, u.password]).filter((v) => v.length >= min))].sort((a, b) => b.length - a.length);
 // 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
 // 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
 // generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
 function secretProblems(s) {
   const out = [];
+  // secrets/ のファイルが、利用者ごとの 3 行の形だけを持つようにするため
   for (const { file, pairs } of s.files) for (const [n] of pairs) if (!USER_VAR.test(n)) out.push(`${file}: 変数 ${n} が、E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれの形でもない`);
   const where = new Map();
   for (const u of s.users) {
@@ -604,6 +677,7 @@ function splitNames() {
   try { t = table(MD, '-'); s = readSecrets(); } catch { return []; }
   const pc = t.cols.indexOf('前提条件');
   if (pc < 0) return [];
+  // 前提条件が形に合う行の「だれ:」の呼び名を集め、テストケースが利用者を決めていない仮-番号の呼び名は除く。
   const names = new Set(t.rows.map((r) => r[pc] ?? '').filter((pre) => /^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)).flatMap((pre) => whoNames(pre)).filter((x) => !/仮-\d+/.test(x)));
   return [...names].map((n) => [n, rolesOf(n, s.users).map((x) => x.role)]).filter(([, roles]) => roles.length >= 2);
 }
@@ -638,6 +712,7 @@ function npm(args) {
     ? spawnSync(process.execPath, [NPM_CLI, ...args], { encoding: 'utf8' })
     : spawnSync('npm', args, { encoding: 'utf8' });
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}\n${r.error?.code ?? ''}`;
+  // サンドボックスが止めたときの字(EPERM、Operation not permitted、ECONNREFUSED)を探し、外で実行し直せるようにする。
   const blocked = out.match(/EPERM|Operation not permitted|ECONNREFUSED/);
   if (r.status !== 0 && blocked) fail(`サンドボックスが止めた印: ${blocked[0]}`);
   return { status: r.status, out };
@@ -694,6 +769,7 @@ async function checkCounts(file, report, infoFile) {
   if (query) {
     if (j.listQuery !== query) fail(`${file}: listQuery「${j.listQuery ?? ''}」が、準備情報の データ.counting.listQuery と違う(サービスが listTables の問い合わせの文を書く)`);
     for (const k of tb) if (query.includes(`'${k}'`) || query.includes(`"${k}"`)) fail(`${k}: 準備情報の データ.counting.listQuery が、表の名前を書き並べている(DB のカタログに問い合わせる)`);
+    // listTables がその文で問い合わせるかを、lib/ のコードのファイルの中身で見るため
     const code = walk(['lib']).filter((f) => CODE_EXT.test(f)).map((f) => read(f));
     if (!code.some((x) => x.includes(query))) fail(`準備情報の データ.counting.listQuery が、lib/ のコードの中にない(listTables が、この文で問い合わせる)`);
   }
@@ -753,6 +829,7 @@ const GATES = [
     const lock = linked && !fs.existsSync('package-lock.json') ? null : readJson('package-lock.json');
     if (!deps.e2e) fail('package.json に e2e がない');
     for (const [n, v] of Object.entries(deps)) {
+      // ^ や ~ のない x.y.z の形だけを、固定の版とする。
       if (!/^\d+\.\d+\.\d+$/.test(v)) fail(`package.json: ${n} の版「${v}」が、^ や ~ のない版の形でない`);
       if (lock) {
         const got = lock.packages?.[`node_modules/${n}`]?.version;
@@ -807,6 +884,7 @@ const GATES = [
   // setting-up-e2e-testing の確かめ undecided と同じ確かめ(undecidedRows)も実行する。
   ['突き合わせ', () => {
     checkTable(table(MATCH, '-'), MATCH, ['ID', table(MD, '-'), 'ID'], {
+      // 種類は「一致」か、ほかの 3 つの語を読点でつないだ字とする。
       種類: '^(一致|値を決めていない|できない|不一致)(、(値を決めていない|できない|不一致))*$',
       扱い: '^期待結果のまま書く$',
       アプリの実際: '.',
@@ -863,20 +941,25 @@ const GATES = [
     const acc = info?.categories?.アカウント ?? {};
     if (itemValue(acc.usersFile) !== USERS_FILE) fail(`準備情報の アカウント.usersFile が「${itemValue(acc.usersFile)}」で、${USERS_FILE} でない`);
     const am = itemValue(acc.addMethod);
+    // 足し方の文は、決まった頭の語で始まり、頭の語のあとに中身を持つものとする。
     if (!ADD_METHODS.some((h) => am.startsWith(h) && am.trim().length > h.trim().length)) fail(`準備情報の アカウント.addMethod が、「${ADD_METHODS.join('」「')}」のどれでも始まらない(テスト専用の利用者の足し方を書き、ID と役割は書かない)`);
     for (const k of OLD_ACCOUNT_KEYS) if (k in acc) fail(`準備情報の アカウント.${k} がある(前の形の欄。利用者の ID、役割、変数の名前は準備情報に書かず、secrets/ の 2 つのファイルに置く)`);
     if (!fs.existsSync('e2e.config.ts')) fail('e2e.config.ts がない(lib/users.mjs の credentialsFromSecrets を読むかを確かめられない)');
     else {
       const conf = blankCode(read('e2e.config.ts'));
+      // e2e.config.ts が、credentialsFromSecrets を ./lib/users.mjs から読み、引数なしで呼ぶかを見る。
       if (!/\bimport\s*\{[^}]*\bcredentialsFromSecrets\b[^}]*\}\s*from\s*(['"])\.\/lib\/users\.mjs\1/.test(conf) || !/\bcredentialsFromSecrets\s*\(\s*\)/.test(conf)) fail("e2e.config.ts が、import { credentialsFromSecrets } from './lib/users.mjs' と credentials: credentialsFromSecrets() を持たない(準備のファイルの雛形のとおりに書く)");
       if (/\bloadEnvFile\s*\(/.test(conf)) fail('e2e.config.ts が、process.loadEnvFile を呼ぶ(パスワードは lib/users.mjs が secrets/ から読む)');
     }
     // アカウント.addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す(setting-up-e2e-testing の accounts と同じ確かめ)。
+    // ADD_METHODS[2] は「テストの中で作る」。
     const inTest = am.startsWith(ADD_METHODS[2]);
     if (inTest) {
       const usersCode = fs.existsSync('lib/users.mjs') ? blankCode(read('lib/users.mjs')) : '';
+      // loginUsers を、const、let、var、function の宣言か、export { … } で書き出しているかを見る。
       if (!/\bexport\s+(?:const|let|var|(?:async\s+)?function\*?)\s+loginUsers\b|\bexport\s*\{[^}]*\bloginUsers\b[^}]*\}/.test(usersCode)) fail(`lib/users.mjs が、loginUsers を export しない(アカウント.addMethod が「${ADD_METHODS[2]}」のときは、テストの中で作る利用者をログインの setup から外す)`);
       const auth = fs.existsSync('lib/auth.setup.e2e.ts') ? blankCode(read('lib/auth.setup.e2e.ts')) : '';
+      // ./users.mjs の loginUsers を読み、users を for … of で回していないかを見る。
       if (!/\bimport\s*\{[^}]*\bloginUsers\b[^}]*\}\s*from\s*(['"])\.\/users\.mjs\1/.test(auth) || /\bof\s+users\b/.test(auth)) fail(`lib/auth.setup.e2e.ts が、./users.mjs の loginUsers を回さない(アカウント.addMethod が「${ADD_METHODS[2]}」のときは、テストの中で作る利用者の setup を作らない)`);
     }
     const need = listOf(info, 'データ', 'requiredData');
@@ -884,6 +967,7 @@ const GATES = [
     const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
     for (const [k, ids] of data) {
       const rows = need.filter((r) => r.name === k);
+      // ID の並びによらずに比べるために、重なりを除いて並べる。
       const got = [...new Set(rows.flatMap(idsOf))].sort();
       const exp = [...ids].sort();
       if (rows.length === 0) fail(`要るデータの条件(データ.requiredData)「${k}」の行がない(テストケースの md の ${exp.join('、')} が使う)`);
@@ -893,7 +977,9 @@ const GATES = [
     for (const r of need) if (!data.has(r.name)) fail(`要るデータの条件(データ.requiredData)「${r.name}」は、テストケースの md の前提条件にない`);
     ['work/results/setup/report.json', 'work/results/prep/report.json'].forEach(needResult);
     const rs = results(['work/results/setup/report.json', 'work/results/prep/report.json']);
+    // 題名の道筋の最後の項目を、テストの題名とする。
     const title = (x) => (x.titlePath ?? [])[(x.titlePath ?? []).length - 1];
+    // データができている証とする、群の中のテストの題名の 2 つ。
     const EVIDENCE = ['手順の最初の画面に対象のデータが出る', '読む手段で対象のデータを読める'];
     // 利用者の名前と呼び名だけを出し、ID とパスワードは出さない。
     // アカウント.addMethod が「テストの中で作る」で始まるときは、generated.env の利用者はテストの中で作るので、ログインを求めない(setting-up-e2e-testing の verified と同じ)。
@@ -935,8 +1021,10 @@ const GATES = [
     for (const u of s.users) { places.push([`利用者の名前 ${u.name}`, u.name]); if (u.role) places.push([`利用者 ${u.key} の呼び名`, u.role]); }
     for (const f of walk(['cases', 'lib']).filter((x) => x.endsWith('.e2e.ts'))) {
       const text = read(f);
+      // test、test.setup、test.describe、describe の第 1 引数の文字列のリテラルを、逃がした字を含めて題名として取る。
       for (const m of text.matchAll(/\b(?:test(?:\.setup|\.describe)?|describe)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) places.push([`${f.split(path.sep).join('/')}:${text.slice(0, m.index).split('\n').length} のテストの題名`, m[2]]);
     }
+    // 準備情報のすべての文字の値を、欄の道筋($.categories.… の形)とともに集める。
     (function strings(v, p) {
       if (typeof v === 'string') { if (v) places.push([`準備情報の文字 ${p}`, v]); }
       else if (Array.isArray(v)) v.forEach((x, i) => strings(x, `${p}[${i}]`));
@@ -965,6 +1053,7 @@ const GATES = [
     if (ic < 0 || pc < 0) return;
     // この工程のテストのファイルだけを読む(ほかの工程の cases/<工程>/ は、その工程の準備の検査が読む)。
     const roots = [CASES, 'lib', 'work/.e2e/try-files'];
+    // / で書いた置き場を OS の区切りのパスにし、skip に null を渡して node_modules と sessions も読み、パスを / で区切った字に戻して置き場と比べる。
     const files = walk(roots.map((r) => path.join(...r.split('/'))), null)
       .filter((f) => CODE_EXT.test(f))
       .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
@@ -989,6 +1078,7 @@ for (const [name, gate] of GATES) {
   lines.push(...errors, `準備の検査 ${name}: 終了コード ${code}`);
   codes.push(code);
 }
+// 準備の検査のどれかが 2 なら 2、1 なら 1 とし、重いほうの終了コードを全体の終了コードにする。
 const total = codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 if (total === 2) console.log(`呼び出しの誤りか読むファイルがない: ${reason}`);
 for (const l of lines) console.log(l);

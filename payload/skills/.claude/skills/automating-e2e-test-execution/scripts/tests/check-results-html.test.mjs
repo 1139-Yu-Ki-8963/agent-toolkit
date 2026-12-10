@@ -17,6 +17,7 @@ const script = path.join(here, '..', 'check-results-html.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-results-html-test-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
+// このマシンに Playwright があるかで結果が変わらないようにするため。
 const env = { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '1' };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8', env });
 
@@ -34,6 +35,7 @@ try {
   // 指摘あり(見本 1): 証跡の trace.md を消し、仕分けに行を足すと、リンクと件数の違反を出して終了コード 1。
   const s = sets['貸し出し'];
   fs.rmSync(path.join(s.e2e, 'work/results/all-1/results/結合-TC-104-chromium/trace.md'));
+  // 仕分け.md に 1 行を足し、md の 7 行と HTML の 6 行の件数が違う形を作るため。
   fs.appendFileSync(path.join(s.e2e, 'cases/結合/仕分け.md'), '| TC-101 | work/results/all-1 | 時々落ちる | 待ちの上限を超えた | なし | なし | cases/結合/結合-TC-101.e2e.ts:4 | cases/結合/結合-TC-101.e2e.ts | はい |\n');
   let r = run(s.e2e, '結合', html['貸し出し']);
   check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/work\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);
@@ -42,6 +44,7 @@ try {
   // 指摘あり(見本 2): ページの中のリンクの先の id がない。
   const t = sets['予約'];
   const p = path.join(t.e2e, html['予約']);
+  // #log を #logs に置き換え、ページの中のリンクの先の id がない形を作るため。
   fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('href="#log"', 'href="#logs"'));
   r = run(t.e2e, '単体', html['予約']);
   check('ページの中のリンクの先がないと終了コード 1', r.status === 1 && /リンク: #logs の先がない/.test(r.stdout), r.stdout);
@@ -49,6 +52,7 @@ try {
   // 環境変数 NODE_PATH のフォルダの Playwright を探して使う。起動できないブラウザの代わりの部品を置き、終了コード 5 になることで確かめる。
   const fake = path.join(tmp, 'node_modules-fake', 'playwright');
   fs.mkdirSync(fake, { recursive: true });
+  // 本物のブラウザを使わずに、見つけて使ったことを終了コード 5 で確かめるため、起動すると落ちる部品を置く。
   fs.writeFileSync(path.join(fake, 'index.js'), "module.exports = { chromium: { launch: async () => { throw new Error('起動できない部品'); } } };\n");
   const u = sets['長い文字列'];
   r = spawnSync(process.execPath, [script, u.stage, html['長い文字列']], { cwd: u.e2e, encoding: 'utf8', env: { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '', NODE_PATH: path.dirname(fake) } });
@@ -57,6 +61,7 @@ try {
   // NODE_PATH のフォルダに playwright がなく playwright-core だけがあるときも、playwright-core を探して使う。
   const core = path.join(tmp, 'node_modules-core', 'playwright-core');
   fs.mkdirSync(core, { recursive: true });
+  // playwright-core を見つけて使ったことを、部品の誤りの文で見分けるため。
   fs.writeFileSync(path.join(core, 'index.js'), "module.exports = { chromium: { launch: async () => { throw new Error('起動できない core の部品'); } } };\n");
   r = spawnSync(process.execPath, [script, u.stage, html['長い文字列']], { cwd: u.e2e, encoding: 'utf8', env: { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '', NODE_PATH: path.dirname(core) } });
   check('NODE_PATH の playwright-core を見つけ、ブラウザを起動できないと終了コード 5', r.status === 5 && /ブラウザを起動できない\(起動できない core の部品\)/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);

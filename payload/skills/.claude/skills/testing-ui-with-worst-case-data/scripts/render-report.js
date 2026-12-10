@@ -17,6 +17,7 @@ const WEIGHT = { '使う人が困る': 'w1', '読みにくい': 'w2', '気にな
 const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out', '一部だけ点検': 'r-out' };
 const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
 
+// 値の中の文字を、HTML のタグとして読ませないため。
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const screenName = d => (typeof d.name === 'string' && d.name.trim() !== '' ? d.name : d.target);
 const str = v => typeof v === 'string' && v.trim() !== '';
@@ -31,6 +32,7 @@ function loadTemplate(dir) {
     const p = path.join(dir || TEMPLATE, f);
     need(fs.existsSync(p), '雛形に ' + k + ' のファイル ' + f + ' がない');
     const s = fs.readFileSync(p, 'utf8');
+    // html 以外の雛形の部品は、末尾の改行を除いて埋め込むため。
     out[k] = k === 'html' ? s : s.replace(/\n$/, '');
   }
   return out;
@@ -76,8 +78,10 @@ const valueList = (vs, layout) => {
 const refParts = s => {
   const out = [];
   let at = 0;
+  // 直すところと決めてほしいことの番号を、参照の部分として切り出すため。
   for (const m of String(s == null ? '' : s).matchAll(/(直すところ|決めてほしいこと) (\d+)/g)) {
     if (m.index > at) out.push({ text: s.slice(at, m.index), isRef: false, n: '' });
+    // 直すところは参照、決めてほしいことは参照でない部分として番号を持たせるため。
     out.push({ text: m[0], isRef: m[1] === '直すところ', n: m[2] });
     at = m.index + m[0].length;
   }
@@ -102,6 +106,7 @@ function view(d, p, read, tpl) {
   const decisionCard = f => ({ no: f.no, title: f.title, expected: refParts(f.expected), actual: refParts(f.actual), valueText: valueList(f.values, false), conditionsText: f.conditions.join('、'), candidates: refParts(f.candidates), recommend: refParts(f.recommend) });
   // 合わせた所(adjust.js --summary が書く文字列の配列)は、空でない配列のときだけ出す。
   const adjusted = Array.isArray(d.adjusted) ? d.adjusted.filter(x => typeof x === 'string') : [];
+  // まとめの一覧で、困り方の重いものを先に出し、同じ重さは番号の順にするため。
   const sorted = [...d.fixes].sort((a, b) => Object.keys(WEIGHT).indexOf(a.weight) - Object.keys(WEIGHT).indexOf(b.weight) || a.no - b.no);
   const viewpoints = d.viewpoints.map(v => {
     const fx = d.fixes.filter(f => f.viewpoint === v.id), dc = d.decisions.filter(f => f.viewpoint === v.id);

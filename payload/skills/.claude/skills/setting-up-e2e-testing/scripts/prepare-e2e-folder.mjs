@@ -9,7 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+// e2e/ の秘密の値と、作業のファイルと、入れた部品を git に載せず、e2e/node_modules は末尾に / を付けずに環境の node_modules へのリンクも除くため
 const LINES = ['e2e/secrets/', 'e2e/work/', 'e2e/node_modules', 'e2e/.npm-cache/', 'e2e/.config/'];
+// 突き合わせがまだないときの前の写しを、見出しと列の行だけで作るため
 const HEAD = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 const [appPath, stage] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };

@@ -37,13 +37,16 @@ t('形が違う記入(答えの欄がない、決まっていない欄がある)
 t('選択肢の外の答えは外れ', () => { const r = check({ answers: [{ id: 'q3', answer: 'たぶん' }] }); assert.match(r.violations[0].reason, /選択肢\(はい、いいえ、決まらない\)/); });
 t('はいの答えに根拠がないと外れ', () => { const r = check({ answers: [{ id: 'q3', answer: 'はい' }] }); assert.strictEqual(r.violations[0].path, 'answers[0].evidence'); });
 t('引用が 4 文字より短いと外れ', () => { const d = good(); d.answers[0].evidence.quote = 'r.n'; assert.match(check(d).violations[0].reason, /4 文字以上/); });
+// 引用がない行を指し、括弧を文字として合わせて理由の文を確かめるため。
 t('引用がその行にないと外れ', () => { const d = good(); d.answers[0].evidence.line = 2; assert.match(check(d).violations[0].reason, /2 行目に引用「r.name.charAt\(0\)」がない/); });
 t('行が範囲の外、ファイルがないときは外れ', () => {
+  // ファイルの行の数より大きい行を指す場合を作るため。
   const d = good(); d.answers[0].evidence.line = 99; assert.match(check(d).violations[0].reason, /99 行目がない/);
   d.answers[0].evidence = ev('ない.js', 1, 'abcdef'); assert.match(check(d).violations[0].reason, /読めない/);
 });
 t('引用は前後の空白を無視せず、行の部分一致で確かめる', () => {
   const d = good(); d.answers[0].evidence.quote = 'charAt(0)  +'; assert.strictEqual(check(d).violations.length, 1);
+  // 3 行目にある引用の部分一致で合格することを見るため。
   d.answers[0].evidence.quote = 'return rows.map'; d.answers[0].evidence.line = 3; assert.strictEqual(check(d).violations.length, 0);
 });
 t('決まらないは、場所を挙げる', () => { const r = check({ answers: [{ id: 'q3', answer: '決まらない' }] }); assert.deepStrictEqual([r.ok, r.violations.length, r.undecided], [false, 0, ['answers[0].answer']]); });
@@ -54,6 +57,7 @@ t('id の過不足と重なりは外れ', () => {
 t('file、line、text を持つ組は、ファイルとその行があるかを確かめる', () => {
   const ok = { fixes: [{ no: 1, title: 'a', expected: 'b', actual: 'c', frameLabel: '', fix: 'd', where: [{ file: 'list.js', line: 3, text: '直す' }] }], decisions: [] };
   assert.strictEqual(checkFacts('texts', ok, { baseDir: BASE }).ok, true);
+  // ファイルの行の数より大きい行を指す場合を作るため。
   ok.fixes[0].where[0].line = 50;
   assert.match(checkFacts('texts', ok, { baseDir: BASE }).violations[0].reason, /50 行目がない/);
 });
@@ -77,7 +81,9 @@ t('kit-db: 合う記入は合格し、親の表なし(ない)と一意の列の�
 t('kit-db: 形の外れ(足りない欄、決まっていない欄、選択肢の外、名前の形、長さ 0)は、道と理由を出す', () => {
   const a = goodDb(); delete a.parent.joinColumn; a.extra = 1;
   const b = goodDb(); b.parent = 'あり'; b.child.unique[0].maxLength = 0; b.service.name = '1 db'; b.child.table = 'a b';
+  // 外れの出る順によらずに、場所の集まりを比べるため。
   assert.deepStrictEqual(checkFacts('kit-db', a, { baseDir: BASE }).violations.map(v => v.path).sort(), ['extra', 'parent.joinColumn']);
+  // 外れの出る順によらずに、場所の集まりを比べるため。
   assert.deepStrictEqual(checkFacts('kit-db', b, { baseDir: BASE }).violations.map(v => v.path).sort(), ['child.table', 'child.unique[0].maxLength', 'parent', 'service.name']);
 });
 t('kit-db: 引用がその行にないと外れ、決まらないは場所を挙げる', () => {
@@ -104,12 +110,15 @@ t('CLI: 合格は終了コード 0、外れは 1 で、1 行ずつ「外れ:」�
   const d = good(); d.answers[0].evidence.quote = 'ありえない引用';
   const r = run('target-answers', d, 'ng1');
   assert.strictEqual(r.code, 1);
+  // 出力の頭が、answers[0].evidence の外れの行であることを確かめるため。
   assert.match(r.out, /^外れ: answers\[0\]\.evidence: /);
 });
 t('CLI: 2 回直しても外れたら、3 回目で終了コード 3 と「止まる:」', () => {
   const d = good(); d.answers[0].evidence.quote = 'ありえない引用';
+  // 同じ外れを 3 回続けて、外れた回数を数えさせるため。
   const codes = [1, 2, 3].map(() => run('target-answers', d, 'ng2'));
   assert.deepStrictEqual(codes.map(c => c.code), [1, 1, 3]);
+  // 3 回目の出力が止まる行であることを見るため。
   assert.match(codes[2].out, /止まる: target-answers を 2 回直しても外れた/);
 });
 t('CLI: 合格すると外れた回数が消える', () => {

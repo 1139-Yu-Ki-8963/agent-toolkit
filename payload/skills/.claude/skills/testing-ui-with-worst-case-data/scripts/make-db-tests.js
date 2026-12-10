@@ -50,6 +50,7 @@ const FILES = [
 ];
 // 一時フォルダに置いた、前の実行で合格したアダプタ。あるときは、雛形の代わりに写す。
 const ADAPTER = 'adapter.ts';
+// filterColumn の引用が、列で絞る行かを確かめるため。
 const COMPARE = /=|<|>|\bLIKE\b|\bIN\b/i;
 const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
 // 主キーの控え。目印の列がないときに、共通の部品が、入れた点検用の行の主キーを書く work/worst-case/ の下のファイル。--clean は、主キーが残っているときは、このファイルを残す。
@@ -88,6 +89,7 @@ function kitExtra(kit, layout) {
   const A = kit && kit.authState;
   if (!A || A.value !== FIRST_USER) return [];
   if (layout === '前の形') return [{ path: 'authState.value', reason: '「' + FIRST_USER + '」は新しい形の一式(lib/users.mjs を持つ)だけで使える。前の形は、準備情報の アカウント.accounts の e2eName を書く' }];
+  // 根拠が lib/users.mjs の、語 users を含む行(users を書き出す行)のときだけ、呼び名の根拠として通すため。
   if (!/(^|\/)lib\/users\.mjs$/.test(String(A.evidence.file)) || !/\busers\b/.test(A.evidence.quote)) return [{ path: 'authState.evidence', reason: '「' + FIRST_USER + '」の根拠は、lib/users.mjs の users を書き出す行(例: export const users)にする' }];
   return [];
 }
@@ -99,8 +101,11 @@ function preflight(kitDir, serviceName) {
   const cfgFile = path.join(kitDir, 'e2e.config.ts');
   need(fs.existsSync(cfgFile), '準備の一式の e2e.config.ts がない(' + kitDir + ')');
   const cfg = fs.readFileSync(cfgFile, 'utf8');
+  // 実行する対象を持たない設定を、使わないようにするため。
   need(/defineConfig\s*\(/.test(cfg) && /\btargets\s*:/.test(cfg), 'e2e.config.ts が defineConfig と targets を持たない');
+  // ふだんのテストの対象の名前だけを調べるため。
   const targetsText = cfg.slice(cfg.search(/\btargets\s*:/));
+  // 実行する対象の数を数えるため。
   const names = targetsText.match(/^\s*name\s*:\s*['"][^'"]+['"]/gm) || [];
   if (names.length !== 1) throw stop('準備の一式の設定の targets が 1 つに決まらない(' + names.length + ' 個)', 'ふだんのテストを実行する設定を 1 つにしてから、もう一度実行する');
   let pkg;
@@ -109,13 +114,17 @@ function preflight(kitDir, serviceName) {
   need(dev.e2e && dev['@e2e-dev/web'] && fs.existsSync(path.join(kitDir, 'node_modules', 'e2e', 'package.json')), '準備の一式の package.json か node_modules が、e2e と @e2e-dev/web を持たない');
   const P = KIT_PATHS[layoutOf(kitDir)];
   const setup = path.join(kitDir, P.auth);
+  // ログインの setup が、test.setup でログインし、session.save で状態を残すファイルかを確かめるため。
   need(fs.existsSync(setup) && /test\.setup\s*\(/.test(fs.readFileSync(setup, 'utf8')) && /session\.save\s*\(/.test(fs.readFileSync(setup, 'utf8')), P.auth + ' がないか、test.setup と session.save を持たない');
+  // DB のサービスを、形ごとのフォルダから読み込む行を探すため。フォルダのパスの . と / は、正規表現の記号として読まれないように逃がす。
   const imp = new RegExp('import\\s*\\{[^}]*\\b' + serviceName + '\\b[^}]*\\}\\s*from\\s*[\'"](' + P.services.replace(/[./]/g, '\\$&') + '[^\'"]+)[\'"]').exec(cfg);
   need(imp, 'e2e.config.ts が、サービス ' + serviceName + ' を ' + P.services + ' から読み込んでいない');
   const svcFile = path.join(kitDir, imp[1]);
   need(fs.existsSync(svcFile), imp[1] + ' がない');
   const svc = fs.readFileSync(svcFile, 'utf8');
+  // サービスの定義でないファイルを、使わないようにするため。
   need(/defineService\s*\(/.test(svc), imp[1] + ' が defineService を持たない');
+  // ふだんの 1 行を取る処理が呼ぶ操作が欠けるのを防ぐため。
   for (const op of OPS) need(new RegExp('\\b' + op + '\\b\\s*[:,}]').test(svc), imp[1] + ' が yield する値に ' + op + ' がない');
 }
 
@@ -136,6 +145,7 @@ function buildKit(kit, db, layout) {
   const fresh = (layout || '新しい形') === '新しい形';
   const uniqueOf = us => us.map(u => {
     const len = u.maxLength === 'ない' ? null : u.maxLength;
+    // 連番の桁は、列の長さから目印と - の 9 文字を除いた数とし、6 桁を上限にするため。
     return { column: u.column, digits: len === null ? 6 : Math.min(6, len - 9), maxLength: len };
   });
   return {
@@ -249,6 +259,7 @@ function markStop(tmp, KIT) {
   const named = KIT.parent ? nameOf(KIT.parent.table) + '__' : '';
   const isItem = (side, c) => (side === 'child' ? names.has(c) : childCols ? names.has(childCols.has(c) ? named + c : c) : names.has(c) || names.has(named + c));
   for (const [side, us] of [['child', KIT.child.unique], ['parent', KIT.parent ? KIT.parent.unique : []]]) {
+    // 項目でない一意の列には、目印-連番を入れるので、桁が 3 に足りないと 1,000 行の連番が入らないため。
     for (const u of us) if (!isItem(side, u.column) && u.digits < 3) throw stop('一意の列 ' + u.column + ' の長さが ' + u.maxLength + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + u.digits + ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する');
   }
   return keyed;
@@ -257,11 +268,13 @@ function markStop(tmp, KIT) {
 // 雛形に値を入れる。⟦名前⟧ の印を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
 function render(src, vars) {
   const Mustache = tool('mustache');
+  // 値の入れ残しを、書く前に見つけるため。
   for (const m of src.matchAll(/⟦([^⟧]*)⟧/g)) if (!Object.hasOwn(vars, m[1])) throw new Error('雛形に値を入れ残した印がある: ' + m[0]);
   const saved = Mustache.escape;
   Mustache.escape = s => s;
   try {
     const out = Mustache.render(src, vars, {}, ['⟦', '⟧']);
+    // 置き替えの漏れを見つけるため。
     const left = out.match(/⟦[^⟧]*⟧/);
     if (left) throw new Error('雛形に値を入れ残した印がある: ' + left[0]);
     return out;
@@ -353,6 +366,7 @@ function verify(tmp, kitDir) {
     if (name !== ADAPTER && fs.readFileSync(file, 'utf8') !== render(t[head], vars)) out.push(name + ': 雛形から書いた中身と違う');
   }
   const known = new Set(FILES.map(([, n]) => n));
+  // 調べるために書いた一時のテストを、一時フォルダの probe/ に移させるため。
   for (const n of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (/\.e2e\.ts$/.test(n) && !known.has(n)) out.push(n + ': 雛形にないテストのファイルがある(調べるために書いた一時のテストは、一時フォルダの probe/ に移す)');
   return out;
 }
@@ -415,6 +429,7 @@ function main(argv) {
   } catch (e) {
     clean(kitDir);
     if (e instanceof Stop) { process.stdout.write(e.message + '\n'); return 2; }
+    // 調べて合わせるに回す止まり方を、頭の行の終了コード 4 で呼び出す側に伝えるため。
     if (e instanceof Route) { process.stdout.write(e.message + '\n'); return 4; }
     process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n');
     return 2;

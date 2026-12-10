@@ -9,8 +9,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// 列の並びを、列「結果」の新しい名前で比べるため
 const RESULT = '結果(合格、不合格、保留)';
 const OLD_RESULT = '結果(合格、不合格、未実施)';
+// 列の位置で値を取り出す後の step が誤らないように、15 列の並びを決めるため
 const COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', RESULT, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 const [srcPath, e2eDir, ...extra] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
@@ -18,6 +20,7 @@ if (!srcPath || !e2eDir || extra.length > 0) stop('write-test-case-place.mjs <�
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const text = read(srcPath);
 const src = text.split('\n');
+// 両端の | を除き、逆斜線で逃がした \| では分けずにセルにするため
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 
 // 表の始めと終わりの行の番号を、見出しとともに集める。コードの囲みの中は読まない。
@@ -26,23 +29,31 @@ function tableRanges(lines) {
   let head = '';
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
+    // ``` か ~~~ のコードの囲みの中の表を数えないため
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
     if (fence) continue;
+    // 見出しの行から節の名前を取り出し、次の表に付けるため
     const h = lines[i].match(/^#{1,6}\s+(.*)$/);
     if (h) { head = h[1].trim(); continue; }
+    // 次の行が区切りの行の、表の見出しの行だけを表の始まりとするため
     if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
+      // 見出しの行と区切りの行を飛ばし、本体の最初の行から表の終わりを探すため
       let j = i + 2;
       while (j < lines.length && lines[j].trim().startsWith('|')) j++;
       out.push({ head, start: i, end: j - 1 });
+      // 同じ表を 2 回数えないように、表の終わりまで飛ばすため
       i = j - 1;
     }
   }
   return out;
 }
 
+// 1 行目の見出し「# <工程>のテストケース」から、場所のファイルのパスに入れる工程を取り出すため
 const stage = src[0].match(/^#\s+(.+)のテストケース\s*$/)?.[1];
+// パスの区切りを持つ工程で、場所のファイルを e2e のフォルダの外に書かないため
 if (!stage || /[/\\]/.test(stage)) stop('元の md の 1 行目が、見出し「# <工程>のテストケース」でない');
 const ranges = tableRanges(src);
+// designing-black-box-test-cases の形で、最初の表がテストケースの表のため
 const main = ranges[0];
 const kari = ranges.find((r) => r.head === '仮に決めた点');
 if (!main || !kari) stop('元の md に、テストケースの表か節「仮に決めた点」の表がない');
@@ -52,22 +63,30 @@ const errors = [];
 const notes = [];
 // 列の並び、ID、つながる前の行、仮に決めた点を確かめる。列「結果」は古い名前も受ける。
 const head = cells(src[main.start]).map((n) => (n === OLD_RESULT ? RESULT : n));
+// 見出しの行と区切りの行を除き、本体の行だけを確かめるため
 const rows = src.slice(main.start + 2, main.end + 1).map(cells);
 if (head.join(',') !== COLS.join(',')) errors.push(`列の並びが違う: ${head.join(',')}`);
 const col = (n) => head.indexOf(n);
+// 列「ID」は 15 列の並びの 1 列目のため
 const ids = rows.map((r) => r[0] ?? '');
 for (const id of new Set(ids)) { const n = ids.filter((x) => x === id).length; if (id === '') errors.push('ID が空の行がある'); else if (n !== 1) errors.push(`${id}: 行が ${n} 行ある(1 行のはず)`); }
 for (const r of rows) {
   const pre = r[col('前提条件')] ?? '';
   const prev = r[col('つながる前の行')] ?? '';
+  // 前提条件の形が「だれ: 〜。画面: 〜。データ: 〜。」でない行を、元の文なので違反にせず提案に回すため
   if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) notes.push(`提案: ${r[0]}: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でない`);
+  // 前提条件が別の行の ID か「前の行」を書く行を、行ごとに読めるようにする直しの提案に回すため
   if (/([A-Za-z]+-[0-9]+|前の行)/u.test(pre)) notes.push(`提案: ${r[0]}: 前提条件が前の行を指している`);
+  // つながる前の行が「なし」か「、」で並べた ID でない行を、元の文なので違反にせず提案に回すため
   if (!/^(なし|[A-Za-z]+-[0-9]+(、[A-Za-z]+-[0-9]+)*)$/u.test(prev)) notes.push(`提案: ${r[0]}: つながる前の行が「なし」か「、」で並べた ID でない`);
+  // つながる前の行の ID のうち、指す先のない ID を提案に回すため
   for (const x of prev.match(/[A-Za-z]+-\d+/g) ?? []) if (!ids.includes(x)) notes.push(`提案: ${r[0]}: つながる前の行の ${x} が、この表の ID にない`);
   if ((r[col('準備')] ?? '') === '') notes.push(`提案: ${r[0]}: 準備が空`);
 }
 const kh = cells(src[kari.start]);
+// 見出しの行と区切りの行を除き、節「仮に決めた点」の本体の行だけを見るため
 for (const r of src.slice(kari.start + 2, kari.end + 1).map(cells)) {
+  // 仮-番号で値を決めていない行を見つける後の step が誤らないため
   if (!/^仮-[0-9]+$/.test(r[kh.indexOf('番号')] ?? '')) errors.push(`仮に決めた点の ${r[0]}: 番号が「仮-<数>」の形でない`);
   if ((r[kh.indexOf('仮に決めた中身')] ?? '') === '') errors.push(`仮に決めた点の ${r[0]}: 仮に決めた中身が空`);
 }

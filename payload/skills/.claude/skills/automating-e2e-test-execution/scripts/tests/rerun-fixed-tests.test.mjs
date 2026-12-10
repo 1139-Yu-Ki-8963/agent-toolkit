@@ -39,12 +39,14 @@ process.exit(ok ? 0 : 1);
 `;
 const SORT_HEAD = '# 結合の失敗の仕分け\n\n| ID | 落ちた実行 | 分類 | 原因 | 直したファイル | 直したか |\n|---|---|---|---|---|---|\n';
 const OLD = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } });
+// サンドボックスの中でも書けるフォルダに置くため、TMPDIR の下に一時フォルダを作る。
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'rerun-fixed-tests-'));
 let failures = 0;
 const check = (name, ok, diff) => { console.log(ok ? `合格: ${name}` : `失敗: ${name}: ${diff}`); if (!ok) failures++; };
 let count = 0;
 // e2e のフォルダを作る。files は、パスと中身の組(null はそのパスを作らない)。
 function setup(files = {}) {
+  // 見本ごとに分けるため、番号を 1 つ進めたフォルダを作る。
   const dir = path.join(root, `e2e-${++count}`);
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run', e2e: 'e2e', 'prep:check': 'e2e run --tag prep' } }),
@@ -61,28 +63,35 @@ function setup(files = {}) {
   };
   for (const [p, s] of Object.entries(base)) {
     if (s === null) continue;
+    // 元の md を e2e のフォルダの外に置く形にするため、「元/」で始まるパスは <見本>-docs/ に置く。
     const to = p.startsWith('元/') ? path.join(`${dir}-docs`, p.slice(2)) : path.join(dir, p);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, s);
+    // 元の md を置いたときは、その絶対パスを、場所のファイルの 1 行目に書く。
     if (p.startsWith('元/')) { fs.mkdirSync(path.join(dir, 'cases/結合'), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases/結合/テストケースの場所.txt'), `${to}\n`); }
   }
   return dir;
 }
 function run(dir, args, mode = {}) {
   const log = path.join(dir, 'npm-args.log');
+  // 本物の npm を動かさずに、スクリプトが呼ぶ npm を確かめるため、PATH の先頭に偽の npm のフォルダを置き、記録のファイルとモードを環境変数で渡す。
   const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
+  // npm を呼ばなかった形も 0 件として確かめるため、記録のファイルがあるときだけ、行ごとに JSON として読む。
   r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   r.first = r.stdout.split('\n')[0];
   return r;
 }
+// output ごとの合否と落ちたままのテストの ID を確かめるため、標準出力の最後の行を JSON として読み、読めなければ null を返す。
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
 const F1 = 'cases/結合/結合-TC-001.e2e.ts';
 const F2 = 'cases/結合/結合-TC-002.e2e.ts';
+// --last-failed のときに、output ごとに実行し直すテストのファイル。
 const LAST = { 'work/results/all-2': [F2], 'work/results/single/結合-TC-001': [F1] };
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
   fs.writeFileSync(path.join(root, 'bin', 'npm'), FAKE_NPM);
+  // PATH から起動できるようにするため、偽の npm を実行可能にする。
   fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
 
   let dir = setup();
@@ -138,6 +147,7 @@ try {
   r = run(setup({ 'cases/結合/仕分け.md': bug }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('最後の行がアプリの不具合の ID は、落ちても落ちたままのテストに数えない', r.status === 0 && j && j.outputs[0].passed === true && j.outputs[0].failedIds.length === 0, r.stdout);
+  // 最後の行の分類をコードの誤りにし、直したファイルと直したかを、コードの誤りの行の値に置き換える。
   r = run(setup({ 'cases/結合/仕分け.md': bug.replace('アプリの不具合 | 取り消した', 'コードの誤り | 取り消した').replace('| なし | 不要 |', '| cases/結合/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('最後の行がコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
@@ -146,6 +156,7 @@ try {
   r = run(setup({ 'cases/結合/仕分け.md': roles('保留(テストケースの修正の提案)') }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('同じ回の行のすべてがアプリの不具合か保留の ID は、落ちても数えない', r.status === 0 && j && j.outputs[0].failedIds.length === 0, r.stdout);
+  // 店長の行の、直したファイルと直したかを、コードの誤りの行の値に置き換える。
   r = run(setup({ 'cases/結合/仕分け.md': roles('コードの誤り').replace('| 役割 店長: 返金の欄が出ない | なし | 不要 |', '| 役割 店長: 返金の欄が出ない | cases/結合/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('同じ回の行の 1 つがコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);

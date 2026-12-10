@@ -17,8 +17,11 @@ try { text = fs.readFileSync(mdPath, 'utf8'); } catch { stop(`読めない: ${md
 const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
 if (git.status !== 0) stop(`git のリポジトリでない: ${appPath}`);
 
+// 列「結果」の新しい名前と古い名前の、どちらの md も受けるため
 const RESULT_NAMES = ['結果(合格、不合格、保留)', '結果(合格、不合格、未実施)'];
+// 列「結果」を除く必須の列のうち、ないものを足りないものに数えるため
 const NEED_COLS = ['ID', '前提条件', '準備', '手順', '期待結果', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
+// 両端の | を除き、逆斜線で逃がした \| をセルの中の字として残して、列の区切りの | だけで分けるため
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 function tables(src) {
   const lines = src.split('\n');
@@ -27,14 +30,19 @@ function tables(src) {
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
+    // ``` か ~~~ のコードの囲みの中の表を数えないため
     if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
     if (fence) continue;
+    // 見出しの行から節の名前を取り出し、次の表がどの節のものかを知るため
     const h = l.match(/^#{1,6}\s+(.*)$/);
     if (h) { head = h[1].trim(); continue; }
+    // 次の行が | と - と : と空白だけの区切りの行のときだけを、表の始まりとするため
     if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
       const t = { head, cols: cells(l), rows: [] };
+      // 見出しの行と区切りの行を飛ばし、本体の行から読むため
       i += 2;
       while (i < lines.length && lines[i].trim().startsWith('|')) { t.rows.push(cells(lines[i])); i++; }
+      // 繰り返しの i++ で、表のあとの行を読み飛ばさないため
       i--;
       out.push(t);
     }
@@ -43,15 +51,18 @@ function tables(src) {
 }
 
 const missing = [];
+// 1 行目の見出し「# <工程>のテストケース」から工程の語を取り出し、場所のファイルのパスを決めるため
 const stage = text.split('\n')[0].match(/^#\s+(.+)のテストケース\s*$/)?.[1] ?? '';
 if (!stage) missing.push('1 行目の見出し「# <工程>のテストケース」');
 const all = tables(text);
+// テストケースの md の決まりで、最初の表がテストケースの表のため
 const main = all[0] ?? { cols: [], rows: [] };
 if (!RESULT_NAMES.some((n) => main.cols.includes(n))) missing.push(`列「${RESULT_NAMES[0]}」`);
 for (const c of NEED_COLS) if (!main.cols.includes(c)) missing.push(`列「${c}」`);
 if (!all.some((t) => t.head === '仮に決めた点')) missing.push('節「仮に決めた点」の表');
 const ids = main.cols.includes('ID') ? main.rows.map((r) => r[main.cols.indexOf('ID')]) : [];
 const formProblem = main.cols.includes('つながる前の行') ? 'なし' : '列「つながる前の行」を持たない 14 列の古い形である';
+// 冒頭の行「- テストベース:」の、読点で並んだパスを 1 つずつ集めるため
 const testBase = (text.match(/^- テストベース:\s*(.*)$/m)?.[1] ?? '').split('、').map((s) => s.trim()).filter(Boolean);
 
 // 準備の検査と automating-e2e-test-execution が元の md を見つけるための、元の md の絶対パスと、それを 1 行で書く場所のファイルのパス。

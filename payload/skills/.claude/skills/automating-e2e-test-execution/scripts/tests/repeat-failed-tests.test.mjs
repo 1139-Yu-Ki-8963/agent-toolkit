@@ -43,12 +43,14 @@ fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ run: { status: ok ? 'passed' : 'failed', summary: { selected: results.length, passed: n('passed'), failed: n('failed'), flaky: n('flaky'), interrupted: 0, skipped: 0 }, errors: [], results } }));
 process.exit(ok ? 0 : 1);
 `;
+// サンドボックスの中でも書けるフォルダに置くため、TMPDIR の下に一時フォルダを作る。
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'repeat-failed-tests-'));
 let failures = 0;
 const check = (name, ok, diff) => { console.log(ok ? `合格: ${name}` : `失敗: ${name}: ${diff}`); if (!ok) failures++; };
 let count = 0;
 // e2e のフォルダを作る。files は、パスと中身の組(null はそのパスを作らない)。
 function setup(files = {}) {
+  // 前のテストのファイルと混ぜないため、番号を付けたフォルダを作る。
   const dir = path.join(root, `e2e-${++count}`);
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run' } }),
@@ -65,21 +67,26 @@ function setup(files = {}) {
 }
 function run(dir, args, mode = {}) {
   const log = path.join(dir, 'npm-args.log');
+  // 本物の npm の代わりに偽の npm を呼ばせるため、PATH の先頭に偽の npm のフォルダを置き、記録のパスと動きを環境変数で渡す。
   const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
+  // 呼び出しの引数と回数を比べるため、記録を行ごとの JSON にして、npm の呼び出しの一覧にする。
   r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   r.first = r.stdout.split('\n')[0];
   return r;
 }
+// 最後の行の JSON を確かめるため、標準出力の最後の行を JSON として読み、読めないときは null を返す。
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
 const F2 = 'cases/結合/結合-TC-002.e2e.ts';
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
   fs.writeFileSync(path.join(root, 'bin', 'npm'), FAKE_NPM);
+  // PATH から起動できるようにするため、偽の npm を実行可能にする。
   fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
 
   let dir = setup();
   let r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { repeatPass: { [F2]: 3 }, flaky: [F2] });
+  // ID ごとの 5 回続けての実行の引数と、retries の実行の引数を、この順に呼ぶことを確かめる。
   const want = [
     ['run', 'test:e2e', '--', F2, '--repeat-each', '5', '--output', 'work/results/repeat/結合-TC-002'],
     ['run', 'test:e2e', '--', '--retries', '2', '--output', 'work/results/retry'],
@@ -109,6 +116,7 @@ try {
   r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { roles: { [F2]: ['利用者', '司書', '館長'] }, repeatPass: { [`${F2}(司書)`]: 2 }, flaky: [`${F2}(司書)`] });
   j = last(r);
   const lib = j ? j.tests.find((t) => t.title === `${F2}(司書)`) : null;
+  // 標準出力に、司書の題名と、続けて実行した output のフォルダがあることも確かめる。
   check('時々落ちる役割だけを、題名ごとの合格の回数と retries の status で出す', j && j.tests.length === 3 && lib && lib.passed === 2 && lib.retryStatus === 'flaky' && j.tests.filter((t) => t.title !== `${F2}(司書)`).every((t) => t.passed === 5 && t.retryStatus === 'passed') && /TC-002\(cases\/結合\/結合-TC-002\.e2e\.ts\(司書\)\): work\/results\/repeat/.test(r.stdout), r.stdout);
 
   r = run(setup(), ['結合']);
@@ -117,6 +125,7 @@ try {
   check('知らない引数は終了コード 2', r.status === 2 && /--all/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--ids', 'TC-003']);
   check('テストのファイルがなければ終了コード 2', r.status === 2 && /結合-TC-003/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  // 古い report.json しかない形を作るため、前の実行の report.json を置く。
   dir = setup({ 'work/results/repeat/結合-TC-001/report.json': JSON.stringify({ run: { status: 'passed', summary: {}, errors: [], results: [] } }) });
   r = run(dir, ['結合', '--ids', 'TC-001'], { noReport: ['work/results/repeat/結合-TC-001'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);

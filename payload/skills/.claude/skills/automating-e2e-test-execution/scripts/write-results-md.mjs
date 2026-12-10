@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { e2ePath } from './e2e-layout.mjs';
 
 const RESULT = '結果(合格、不合格、保留)';
+// 前の版の designing-black-box-test-cases が書いた列の名前の md も、テストケースの表として受けるため。
 const OLD_RESULT = '結果(合格、不合格、未実施)';
 const REST = ['実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 const FIVE = [RESULT, ...REST];
@@ -17,10 +18,13 @@ const OUT_COLS = ['ID', ...FIVE];
 const ALL1 = 'work/results/all-1/report.json';
 const ALL2 = 'work/results/all-2/report.json';
 const PROPOSAL = 'テストケースの修正の提案';
+// 期待結果の欄から、設計書の矛盾のために外した項目を見つけるため。
 const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/;
+// 書いたあとに、列「結果」の値が決まった 5 つの形のどれかかを確かめるため。
 const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
 const [stage, ...extra] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+// 工程の名前が区切りの字を持たず . で始まらないことを確かめ、決まった名前のファイルだけを読み書きするため。
 if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('write-results-md.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const readJson = (p) => { try { return JSON.parse(read(p)); } catch { return stop(`JSON として読めない: ${p}`); } };
@@ -33,14 +37,19 @@ function tables(lines) {
   let title = '';
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
+    // コードの囲みの中の表を数えないため、囲みの始まりと終わりの行で、囲みの中かを切り替える。
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
     if (fence) continue;
+    // 表がどの節のものかを知るため、見出しの文を次の表に付ける。
     const h = lines[i].match(/^#{1,6}\s+(.*)$/);
     if (h) { title = h[1].trim(); continue; }
+    // 表の始まりを、次の行が区切りの行(縦棒、横棒、コロンだけの行)であることで見分けるため。
     if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
+      // 列の名前の行と区切りの行を飛ばし、本体の行から表の行の終わりを探すため。
       let j = i + 2;
       while (j < lines.length && lines[j].trim().startsWith('|')) j++;
       out.push({ title, cols: cells(lines[i]), rows: lines.slice(i + 2, j).map(cells) });
+      // 外の繰り返しが i を 1 つ進めるので、表の次の行を読み飛ばさないため。
       i = j - 1;
     }
   }
@@ -49,6 +58,7 @@ function tables(lines) {
 
 // 工程ごとのファイルは cases/<工程>/ に置く。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+// 定義のフォルダのパスは末尾に / を持つので、ファイルの名前を / でつなぐために末尾の / を外す。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const mdPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
 const matchPath = `${CASES}/突き合わせ.md`;
@@ -71,8 +81,10 @@ const pIdx = Object.fromEntries(['ID', '元の文', '直す案', '承認'].map((
 for (const [n, c] of Object.entries(pIdx)) if (c < 0) errors.push(`${matchPath}: 表「${PROPOSAL}」に、列「${n}」がない`);
 const sIdx = Object.fromEntries(['ID', '分類', '原因', '根拠', '4 点の点検'].map((n) => [n, s.cols.indexOf(n)]));
 for (const [n, c] of Object.entries(sIdx)) if (c < 0) errors.push(`${sortPath}: 列「${n}」がない`);
+// 2 回目の全行の実行を始めた日を、実施日に使うため。
 const date = String(reps[ALL2].startedAt ?? '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
 if (!date) errors.push(`${ALL2}: run.startedAt が YYYY-MM-DD で始まらない`);
+// e2e の版を実施者に書くため。
 const version = pkg.devDependencies?.e2e ?? pkg.dependencies?.e2e;
 if (!version) errors.push('package.json: e2e の版がない');
 if (errors.length > 0) finish(null);
@@ -88,6 +100,7 @@ function sameRound(id) {
   const group = [s.rows[last]];
   const role = (r) => String(r[sIdx['原因']] ?? '').match(ROLE)?.[1];
   if (!role(s.rows[last])) return group;
+  // 同じ回に書いた役割ごとの行だけを集め、同じ役割が出たところで止めて前の回の行を入れないため。
   for (let k = last - 1; k >= 0 && s.rows[k][sIdx.ID] === id && role(s.rows[k]) && !group.some((g) => role(g) === role(s.rows[k])); k--) group.unshift(s.rows[k]);
   return group;
 }
@@ -124,6 +137,7 @@ function failedIn(id) {
     const mine = (run.results ?? []).filter((x) => x.selected && x.kind === 'test' && x.file === file);
     if (mine.length === 0) { errors.push(`${id}: ${path} の中の ${file} のテストが 0 件(1 件以上のはず)`); return null; }
     const bad = mine.filter((x) => x.status !== 'passed');
+    // 証跡に最初に落ちた実行を書き、実際の結果に、題名の末尾の半角か全角の括弧の中の役割を、落ちた役割として書くため。
     if (bad.length > 0) return { path, roles: mine.length > 1 ? bad.map((x) => (x.titlePath ?? []).at(-1)?.match(/[((]([^()()]+)[))]$/)?.[1] ?? (x.titlePath ?? []).at(-1) ?? '') : [] };
   }
   return null;
@@ -152,14 +166,19 @@ function fill(id, expected) {
   const notes = [];
   if (open.length > 0) notes.push(`直す案の値が決まっていない(${matchPath} の表「${PROPOSAL}」の ${id} の、直す案が <決める値: …> を持つ提案 ${open.length} 件)`);
   if (ask) notes.push(`テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)`);
+  // 判定者を足しても同数のまま残った行(はいの数の 2 倍が人数か、人数が 2 より少ない行)を見つけるため。
   const split = voteCol < 0 ? [] : group.map((r) => String(r[voteCol] ?? '').match(/^(\d+)\/(\d+)$/)).filter((m) => m && (2 * m[1] === +m[2] || +m[2] < 2));
   if (split.length > 0) notes.push(`${SPLIT}(はいの数/人数 ${split.map((m) => m[0]).join('、')}。判定者ごとの答えは ${sortPath} の列「根拠」)`);
+  // 設計書への質問の置き場を示すため、期待結果の欄の指摘の番号を並べ、ないときは仕分けを書く。
   if (doubt) notes.push(`設計書への質問(${[...expected.matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`);
   if (failed && classes.includes('アプリの不具合')) notes.push(`アプリの不具合の候補(${sortPath})`);
   const proof = `\`${failed ?? ALL2}\``;
+  // アプリの振る舞いと、どの役割で落ちたかと、それを確かめた場所を示すため。
   const actual = failed ? `${hit.roles.length > 0 ? `落ちた役割: ${hit.roles.join('、')}。` : ''}${group.length > 0 ? group.map((r) => `${r[sIdx['原因']] || 'なし'}${r[sIdx['根拠']] && r[sIdx['根拠']] !== 'なし' ? `(${r[sIdx['根拠']]})` : ''}`).join('。') : 'なし'}` : '期待結果のとおり';
   if (ask || doubt) return [`保留(${[ask && 'テストケースの修正の提案がある', doubt && '設計書への質問がある'].filter(Boolean).join('、')})`, actual, `${notes.join('。')}。${proof}`];
+  // 同じ回の行がすべてアプリの不具合で、保留が 1 つもないときだけ不合格にするため。
   if (failed && app) return ['不合格(アプリの不具合の候補)', actual, `${notes.join('。')}。${proof}`];
+  // 直していない役割を残したまま、結果を書かないため。
   if (failed) return errors.push(`${id}: ${failed} で落ちたが、同じ回の仕分けの行の分類が「${classes.join('、') || 'なし'}」で、アプリの不具合か保留に分かれていない`) && null;
   return ['合格', actual, proof];
 }
@@ -172,6 +191,7 @@ function fill(id, expected) {
 function heldRows(t, p, sortName, matchName) {
   const ALL_PASSED = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
   const NO_ROLE = 'テストケースが役割か所属を決めていない';
+  // 列の並びによらずに読むため、列の名前で位置を引く。
   const [idc, cls, four] = ['ID', '分類', '4 点の点検'].map((n) => t.cols.indexOf(n));
   const [pid, why] = ['ID', '根拠'].map((n) => p.cols.indexOf(n));
   const out = [];
@@ -180,6 +200,7 @@ function heldRows(t, p, sortName, matchName) {
     const v = cls >= 0 ? r[cls] ?? '' : '';
     const held = v === '保留(テストケースの修正の提案)';
     const role = pid >= 0 && why >= 0 && p.rows.some((x) => x[pid] === id && String(x[why] ?? '').startsWith(NO_ROLE));
+    // 点検を通っていない行を保留にして結果を決めないため。役割か所属を決めていない提案を持つ行だけは、1 点目が外れてもよい。
     if (v.startsWith('保留(') && four >= 0 && r[four] !== ALL_PASSED && !(held && /^操作する人 外れた、/.test(r[four] ?? '') && role)) out.push(`${sortName}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
     if (held && pid >= 0 && !p.rows.some((x) => x[pid] === id)) out.push(`${sortName}: ${id}: 分類が保留(テストケースの修正の提案)で、${matchName} の表「テストケースの修正の提案」にこの ID の行がない`);
   }
@@ -200,18 +221,22 @@ for (const r of t.rows) {
 if (errors.length > 0) finish(null);
 
 // 番号を 2 から 1 ずつ足し、まだない最初の名前に書く。元のテストケースの md は書き換えない。
+// 番号 1 は元の md に当たるので、結果のファイルの番号は 2 から始める。
 let n = 2;
 while (fs.existsSync(`${CASES}/結果-${n}.md`)) n++;
 const outPath = `${CASES}/結果-${n}.md`;
 const text = `# ${stage}の結果\n\n- テストケース: ${mdPath}\n\n| ${OUT_COLS.join(' | ')} |\n|${OUT_COLS.map(() => '---').join('|')}|\n${outRows.join('\n')}\n`;
+// 同時に書かれたファイルを上書きしないため、ないときだけ書く。
 try { fs.writeFileSync(outPath, text, { flag: 'wx' }); } catch (e) { stop(`書けない: ${outPath}: ${e.message}`); }
 
 // 書いたファイルを読み直し、列、行の ID の順、結果の 5 列の値の形を確かめる。元の md が変わっていないことも確かめる。
 const got = tables(fs.readFileSync(outPath, 'utf8').split('\n'))[0];
+// 書いたあとに形を確かめるため、列ごとの値の形を決める(証跡は work/results/ の下の report.json)。
 const checks = { [RESULT]: VALUE, '実際の結果': /./u, '実施日': /^\d{4}-\d{2}-\d{2}$/u, '実施者': /^AI\(e2e /u, '証跡と不具合の番号': /work\/results\/\S+\/report\.json/u };
 if (!got || got.cols.join(',') !== OUT_COLS.join(',')) errors.push(`${outPath}: 列が「${OUT_COLS.join('、')}」でない`);
 else {
   const gotIds = got.rows.map((r) => r[0]);
+  // ID に現れない字でつないで比べ、行の抜けと増えと並びの違いを見つけるため。
   if (gotIds.join('\u0000') !== ids.join('\u0000')) errors.push(`${outPath}: 行の ID が、元の md の行の ID と、同じ順で 1 行ずつ同じでない`);
   for (const r of got.rows) {
     if (r.length !== OUT_COLS.length) { errors.push(`${r[0]}: 列の数が ${r.length}(${OUT_COLS.length} のはず)`); continue; }

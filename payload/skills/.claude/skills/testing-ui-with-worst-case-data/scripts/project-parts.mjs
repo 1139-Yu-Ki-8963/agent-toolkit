@@ -16,10 +16,13 @@ const USAGE = '使い方: node project-parts.mjs compare --kit "<準備の一式
 
 // 頭の 1 行「// 雛形: <雛形の名前> <版>」から、名前と版を取る。版は <整数>.<整数>.<整数> とする。
 export function headerOf(text) {
+  // 頭の 1 行だけを見て、雛形の名前と、点で区切った 3 つの整数の版を取り出すため。
   const m = String(text).split('\n')[0].match(/^\/\/ 雛形: (\S+) (\d+)\.(\d+)\.(\d+)$/);
+  // 2〜4 番目の取り出した値を、版の 3 つの数として比べられる形にするため。
   return m ? { template: m[1], version: `${m[2]}.${m[3]}.${m[4]}`, parts: [+m[2], +m[3], +m[4]] } : null;
 }
 
+// 版の 3 つの数を、先頭から順に比べて新しいかを決めるため。
 const newer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
 
 // 行ごとの差分。同じ行を前から順に合わせる簡単な形で、消す行に「-」、足す行に「+」を付ける。
@@ -50,6 +53,7 @@ export function compare(kit, screen) {
 }
 
 export function record(kit, screen, wrote, check) {
+  // --check の値を、合格、未確認、理由付きの不合格の 3 つの形だけに限るため。
   if (!wrote || !/^(合格|未確認|不合格: .+)$/.test(check || '')) throw new Error('--wrote は空でない 1 行、--check は「合格」か「不合格: <理由>」か「未確認」にする。');
   const info = e2ePath(kit, 'info/準備情報.json');
   const rel = `screens/${screen}/adapter.ts`;
@@ -58,6 +62,7 @@ export function record(kit, screen, wrote, check) {
   if (!h) throw new Error(`${file} の 1 行目が「// 雛形: <名前> <版>」の形でない。`);
   const data = JSON.parse(fs.readFileSync(info, 'utf8'));
   const list = Array.isArray(data[KEY]) ? data[KEY] : [];
+  // --wrote の改行を空白に変え、記録の 1 項目を 1 行に保つため。
   const item = { file: rel, template: h.template, version: h.version, wrote: wrote.replace(/\s*\n\s*/g, ' '), lastCheck: check };
   const k = list.findIndex((x) => x && x.file === rel);
   if (k >= 0) list[k] = item; else list.push(item);

@@ -15,6 +15,7 @@ const { check, render, loadTemplate, refParts, whereText } = require('../render-
 const M = require('../measure-breaks.js');
 
 const SCRIPT = path.join(__dirname, '..', 'render-report.js');
+// playwright と Chromium の置き場を、呼び出す側が変えられるようにするため。
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '.tools'));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const IMG = 'data:image/png;base64,' + PNG.toString('base64');
@@ -23,20 +24,25 @@ let failed = 0;
 async function t(name, fn) { try { await fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
 const run = args => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: tmp, encoding: 'utf8' });
 const fix = (no, weight, viewpoint, title) => ({ no, weight, kind: '切れる', viewpoint, viewpointLabel: viewpoint === '画面の条件' ? '値によらない崩れ' : viewpoint, place: 'div.a', conditions: ['ふだんの幅', '暗い配色'], states: ['点検用のデータ'], values: viewpoint === '画面の条件' ? [] : [{ item: 'name', label: '<長い名前>' }], photo: { condition: 'normal', state: 'worst', conditionLabel: 'ふだんの幅', stateLabel: '点検用のデータ', frames: [[0]] }, title, expected: '全文が出る。', actual: '後ろが切れる。', frameLabel: '会社名', fix: '直すところ 1 と同じ。', where: [{ file: '一覧.html', line: 12, text: '会社名の span' }] });
+// 5 つの結果の語と、数を付けない対象外をすべて試すため。
 const results = { 日付と金額: { kind: '対象外', n: 0 }, 長い文字: { kind: '直す', n: 2 }, 短い文字: { kind: '問題なし', n: 0 }, 値がない: { kind: '決める', n: 1 }, 大きな数: { kind: '対象外', n: 1 }, '1 件': { kind: '別の観点に記載', n: 1 }, 画面の条件: { kind: '直す', n: 1 } };
 const report = () => ({
   name: '会員の一覧', target: '見本/一覧.html', targetLabel: 'ページのパス', scope: 'main', conclusion: '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件です。',
+  // 標準出力とまとめの画面の数を試すため。
   counts: { fixes: 3, byValue: 2, byLayout: 1, decisions: 1, okValues: 4 }, data: { worstRows: 7, stopRows: 3 },
   conditions: M.CONDITIONS.map((c, i) => ({ id: c.id, label: c.label, fixes: i })),
   viewpoints: M.VIEWPOINTS.map(v => ({ id: v.id, label: v.label, question: v.question, result: results[v.id] || { kind: '問題なし', n: 0 }, answer: v.ok, values: v.id === '大きな数' ? [] : [{ item: 'name', label: '乙' }], rejected: v.id === '大きな数' ? [{ item: 'price', label: '99999999999999', reason: 'DB に入らない値(範囲の外)' }] : [], fixes: [], decisions: [] })),
+  // 重さの順の並べ替えと、値によらない崩れを試すため。
   fixes: [fix(1, '読みにくい', '長い文字', '名前が行の外に出て読みにくい'), fix(2, '使う人が困る', '長い文字', '名前が切れて見分けられない'), fix(3, '気になる', '画面の条件', '一覧の下に線が残る')],
   decisions: [{ no: 1, weight: '決める', kind: '値がないときの文字', viewpoint: '値がない', viewpointLabel: '値がない', conditions: ['ふだんの幅'], values: [], title: '「null」と出て迷う', expected: '出さない。', actual: '「null」と出る。', candidates: '省く、「—」', recommend: '省く。目立たせないため。' }],
 });
+// テストごとに新しい写真の一覧を作るため。
 const photos = () => ({ overview: { sample: 's.png', worst: 'w.png' }, fixes: Object.fromEntries([1, 2, 3].map(n => [n, { sample: { full: 'sf.png', crop: 's.png' }, worst: { full: 'wf.png', crop: 'w.png' } }])) });
 for (const f of ['s.png', 'w.png', 'sf.png', 'wf.png']) fs.writeFileSync(path.join(tmp, f), PNG);
 fs.writeFileSync(path.join(tmp, 'r.json'), JSON.stringify(report()));
 fs.writeFileSync(path.join(tmp, 'p.json'), JSON.stringify(photos()));
 const section = (html, id) => { const a = html.indexOf('<section class="view" id="' + id + '"'); return html.slice(a, html.indexOf('</section>', a)); };
+// HTML の中の並びの順を確かめるため。
 const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok(at.every(n => n >= 0), parts[at.indexOf(-1)]); assert.deepStrictEqual([...at].sort((a, b) => a - b), at); };
 
 (async () => {
@@ -47,7 +53,9 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     await t('目次は、まとめ、観点ごとの 12 の観点と結果、そのほかの条件ごとの数を、この順に持ち、右にはまとめの画面だけを出す', () => {
       const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
       order(nav, ['>まとめ<', '<p>観点ごと</p>', ...M.VIEWPOINTS.map(v => '<span>' + v.label + '</span>'), '<p>そのほか</p>', '>条件ごとの数<']);
+      // 開いたときに、まとめの画面だけを出すことを確かめるため。
       assert.strictEqual((html.match(/<section class="view" id="[^"]+">/g) || []).length, 1);
+      // ほかの画面を隠して持つことを確かめるため。
       assert.strictEqual((html.match(/<section class="view" id="[^"]+" hidden>/g) || []).length, 13);
     });
     await t('目次と表の結果は、観点ごとに「直す N」「決める N」「問題なし」「対象外 N」「別の観点に記載 N」の 1 つだけ', () => {
@@ -101,6 +109,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       order(s, ['この観点の直すところは 2 件です(まとめの一覧の 1、2 番)。1 件ずつ出します。', 'class="prev"', 'aria-label="直すところ 1" data-no="1">1</button>', 'aria-label="直すところ 2" data-no="2">2</button>', 'class="next"', '<span class="pos">1 / 2 件目</span>']);
       const one = section(html, 'vp12');
       assert.ok(!one.includes('class="pager"') && !one.includes('この観点の直すところは') && !one.includes('class="prev"') && one.includes('data-no="3"'));
+      // 通し番号が、観点の中の順番と別になる場合を作るため。
       const a = report(); a.fixes[0].no = 5; a.fixes[0].photo.frames = [[0]]; const p = photos(); p.fixes[5] = p.fixes[1]; delete p.fixes[1];
       fs.writeFileSync(path.join(tmp, 'n.json'), JSON.stringify(a)); fs.writeFileSync(path.join(tmp, 'np.json'), JSON.stringify(p));
       assert.strictEqual(run(['n.json', 'np.json', 'n.html']).status, 0);
@@ -115,6 +124,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     });
     await t('赤い枠がないときは、frameLabel が空でも、画面の全体のときは「赤い枠なし(画面の全体)」、描けなかったときは「赤い枠なし(隠れて写らない所)」と出し、描いた枠の数が 1 以上なら frameLabel を出す', () => {
       const a = report(); a.fixes[0].photo.frames = []; a.fixes[0].frameLabel = ''; a.fixes[1].frameLabel = ''; a.fixes[2].frameLabel = '一覧の下';
+      // 描けなかった場合と、描いた場合を作るため。
       const p = photos(); p.fixes[2].frames = 0; p.fixes[3].frames = 1;
       fs.writeFileSync(path.join(tmp, 'f.json'), JSON.stringify(a)); fs.writeFileSync(path.join(tmp, 'fp.json'), JSON.stringify(p));
       assert.strictEqual(run(['f.json', 'fp.json', 'f.html']).status, 0);
@@ -126,6 +136,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     });
     await t('画面写真は、まとめの 1 組と、直すところの 1 組ずつだけを埋め込み、直すところのない観点には貼らない', () => {
       assert.strictEqual(section(html, 'summary').split('src="' + IMG + '"').length - 1, 2);
+      // ほかの場所に写真を貼っていないことを確かめるため。
       assert.strictEqual(html.split('<img ').length - 1, 2 + 3 * 2);
       for (const id of ['vp2', 'vp6', 'vp7', 'conds']) assert.ok(!section(html, id).includes('<img'), id);
       assert.ok(html.includes('data-full="' + IMG + '"'));
@@ -142,7 +153,9 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const z = fs.readFileSync(path.join(tmp, 'z.html'), 'utf8'); assert.ok(z.includes('0 件、1 件、1,000 件の組を入れ') && !z.includes('処理が止まる値の組'));
     });
     await t('この点検でしたことは、作れなかった状態を組から外して「作れないので測っていません」と書き、1,000 件の状態で画面に出た件数を書く。目次と表の「一部だけ点検」は数を付けない', () => {
+      // 入れた 1000 件より少ない 100 件だけが画面に出た、一部だけ点検の場合を作るため。
       const a = report(); Object.assign(a.data, { made: ['1,000 件'], unmade: ['0 件', '1 件'], limit: { state: '1,000 件', reason: M.LIMIT_REASON, inserted: 1000, shown: 100 } });
+      // 入れた 1000 件より少ない 100 件だけが画面に出た、一部だけ点検の場合を作るため。
       a.viewpoints.find(v => v.id === '1,000 件').result = { kind: '一部だけ点検', n: 100 };
       fs.writeFileSync(path.join(tmp, 'u.json'), JSON.stringify(a));
       assert.strictEqual(run(['u.json', 'p.json', 'u.html']).status, 0);
@@ -174,23 +187,29 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     });
     await t('雛形のファイル 4 つ(html、refs、css、js)がないと止まり、スクリプトは HTML の文字列を持たない', () => {
       const bad = path.join(tmp, 'bad'); fs.mkdirSync(bad); fs.writeFileSync(path.join(bad, 'report.html'), '<p></p>\n');
+      // 誤りの文に、欠けた部品のファイルの名前が出ることを確かめるため。
       assert.throws(() => loadTemplate(bad), /refs のファイル refs.html がない/);
       assert.deepStrictEqual(refParts('a直すところ 2とb決めてほしいこと 3'), [{ text: 'a', isRef: false, n: '' }, { text: '直すところ 2', isRef: true, n: '2' }, { text: 'とb', isRef: false, n: '' }, { text: '決めてほしいこと 3', isRef: false, n: '3' }]);
+      // HTML を雛形に置き、スクリプトの文字列にタグを書かせないため。
       assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !l.startsWith('//')).join('\n')));
     });
     await t('決めた色を使う', () => {
       for (const c of ['#F3F5F8', '#1B1F24', '#DDE1E7', '#1F2A37', '#D5DAE1', '#E8F0FA', '#173B6C', '#1F4E8C', '#A3260F', '#17573A', '#1D4E9E', '#5A6472', '#FBE1DC', '#8C1D0A', '#FDF1E3', '#8A4B08', '#EEF0F3', '#3A424E', '#F0F2F5', '#EEF6F1']) assert.ok(html.includes(c), c);
     });
+    // 値をタグとして読ませず、外のファイルと書体を読まない 1 ファイルの HTML であることを確かめるため。
     await t('値の中の < と > を文字の参照にし、外の URL と外の書体を読まない', () => { assert.ok(html.includes('&lt;長い名前&gt;') && !html.includes('<長い名前>')); assert.ok(!/(src|href)="https?:/.test(html) && !/@import|@font-face|url\(/.test(html)); });
     await t('文の欄が空の直すところ、写真のない直すところ、12 でない観点は、形の誤りとする', () => {
       const a = report(); a.fixes[0].where = []; assert.throws(() => check(a, photos()), /直すところ 1 の文の欄/);
       const w = report(); w.fixes[0].where = '一覧.html:12'; assert.throws(() => check(w, photos()), /直すところ 1 の文の欄/);
+      // 写真のない直すところを受け付けないことを確かめるため。
       const p = photos(); delete p.fixes[2]; assert.throws(() => check(report(), p), /直すところ 2 の写真/);
       const b = report(); b.viewpoints.pop(); assert.throws(() => check(b, photos()), /12 の観点/);
     });
     await t('読めない画面写真と引数の数の誤りは、終了コード 2 で止まる', () => {
       const p = photos(); p.overview.sample = 'ない.png'; fs.writeFileSync(path.join(tmp, 'lost.json'), JSON.stringify(p));
+      // 読めない写真のパスを、誤りの理由に出すことを確かめるため。
       const a = run(['r.json', 'lost.json', 'x.html']); assert.strictEqual(a.status, 2); assert.match(a.stderr, /^失敗: .*ない\.png/);
+      // 引数の数の誤りを、終了コード 2 で伝えることを確かめるため。
       const b = run(['r.json']); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^使い方:/);
     });
 
@@ -199,6 +218,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     const browser = await chromium.launch();
     try {
       await t('幅 320px でも横にはみ出さず、壊れた画像とページのエラーがなく、目次と前へ次へと全体を見るボタンが動く', async () => {
+        // スマホの狭い幅で確かめるため。
         const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));

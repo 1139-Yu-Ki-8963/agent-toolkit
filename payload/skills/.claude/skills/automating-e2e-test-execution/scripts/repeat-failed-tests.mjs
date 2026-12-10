@@ -16,11 +16,13 @@ const USAGE = 'repeat-failed-tests.mjs <工程> --ids <ID,ID,...> [--retries]';
 let ids = [];
 let retries = false;
 for (let k = 0; k < rest.length; k++) {
+  // --ids の値を「,」で分け、空の値を除いて、落ちたテストの ID の一覧にする。
   if (rest[k] === '--ids' && rest[k + 1] !== undefined) ids = rest[++k].split(',').map((s) => s.trim()).filter((s) => s !== '');
   else if (rest[k] === '--retries') retries = true;
   else stop(`知らない引数: ${rest[k]}(${USAGE})`);
 }
 if (!stage || stage.startsWith('--') || ids.length === 0) stop(USAGE);
+// 秘密の語(KEY、SECRET、TOKEN、PASSWORD、JWT)と、鍵の形の文字列(eyJ で始まる長い文字列、sk_test_ か sk_live_ で始まる文字列)を持つ行を、ログに書かないための正規表現。
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
 let pkg;
 try { pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); } catch { stop('package.json を読めない'); }
@@ -31,10 +33,12 @@ for (const id of ids) if (!fs.existsSync(fileOf(id))) stop(`テストのファ�
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
 function npm(args) {
+  // 標準入力を閉じて、実行が入力を待たずに進むようにし、標準出力と標準エラーを文字列で受けてログに書く。
   const opts = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024 };
   if (process.platform === 'win32') return spawnSync(process.execPath, [path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'), ...args], opts);
   return spawnSync('npm', args, opts);
 }
+// report.json がこの実行で新しく書かれたかを、実行の前と後の更新の時刻で見分ける。ないときは null を返す。
 const mtime = (p) => { try { return fs.statSync(p, { bigint: true }).mtimeNs; } catch { return null; } };
 
 // テストを 1 回実行し、出力を秘密の行を除いてログに書き、この実行で新しく書かれた report.json の選んだテストを返す。
@@ -44,11 +48,14 @@ function run(name, output, args) {
   const r = npm(['run', 'test:e2e', '--', ...args, '--output', output]);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
   fs.mkdirSync('work/logs', { recursive: true });
+  // 実行の出力から、秘密の語と鍵の形を持つ行を除いて書き、秘密の値をログに残さない。
   fs.writeFileSync(`work/logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
+  // 前の実行の report.json を、この実行の結果と取り違えないため、実行の前から変わっていない report.json では止める。
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
   let rep;
   try { rep = JSON.parse(fs.readFileSync(file, 'utf8')).run ?? {}; } catch { stop(`JSON として読めない: ${file}`); }
+  // setup の結果を数えないため、選んだテストのうち種類が test のものだけを返す。
   return (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
 }
 
@@ -58,18 +65,23 @@ const tests = [];
 for (const id of ids) {
   const file = fileOf(id);
   const output = `work/results/repeat/${stage}-${id}`;
+  // 同じファイルを 5 回続けて実行し、時々落ちるかを見る。
   const mine = run(`repeat-${stage}-${id}`, output, [file, '--repeat-each', '5']).filter((x) => x.file === file);
   if (mine.length === 0) stop(`${output}/report.json に ${file} のテストがない`);
+  // 「A か B」の行の役割ごとのテストを見分けるため、題名を重ねずに集める。
   const titles = [...new Set(mine.map(titleOf))];
   for (const title of titles) {
     const one = mine.filter((x) => titleOf(x) === title);
+    // 題名は 2 つ以上のときだけ持たせ、毎回落ちる役割を、ほかの役割の合格で時々落ちるに見せない。
     tests.push({ id, file, title: titles.length > 1 ? title : null, output, passed: one.filter((x) => x.status === 'passed').length, total: one.length, retryStatus: null });
   }
 }
 if (retries) {
+  // 時々落ちるかを retries の status で見るため、retries 2 で全行を実行する。
   const all = run('retry', 'work/results/retry', ['--retries', '2']);
   for (const t of tests) {
     const mine = all.filter((x) => x.file === t.file && (t.title === null || titleOf(x) === t.title));
+    // 次の step が status が flaky かを見るため、ないときは「ない」、2 件以上は「,」でつないで記録する。
     t.retryStatus = mine.length === 0 ? 'ない' : mine.map((x) => x.status).join(',');
   }
 }

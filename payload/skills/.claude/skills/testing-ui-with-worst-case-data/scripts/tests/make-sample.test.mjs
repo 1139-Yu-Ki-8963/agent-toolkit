@@ -23,6 +23,7 @@ test('見本を 1 つ書き、2 回流しても同じ中身で、引数の誤り
     assert.deepEqual(fs.readdirSync(a), ['会員の一覧.崩れのレポート.html']);
     const html = fs.readFileSync(path.join(a, '会員の一覧.崩れのレポート.html'), 'utf8');
     assert.equal(html, fs.readFileSync(path.join(b, '会員の一覧.崩れのレポート.html'), 'utf8'));
+    // 書いた見本が、ファイルの先頭から HTML の文書の宣言で始まることを見るため。
     assert.match(html, /^<!doctype html>/);
     assert.equal(spawnSync(process.execPath, [script]).status, 2);
   } finally {

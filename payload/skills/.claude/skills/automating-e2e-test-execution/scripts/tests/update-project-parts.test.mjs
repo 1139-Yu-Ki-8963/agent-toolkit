@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'update-project-parts.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'update-project-parts-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// 部品の頭の 2 行を、定義の projectHeader の形(雛形の行と持ち主の行)にする。
 const HEAD = '// 雛形: fixtures の雛形 1.0.0\n// プロジェクトが持つ。スキルは上書きしない\n';
 const make = () => {
   const e2e = fs.mkdtempSync(path.join(tmp, 'e2e-'));
@@ -23,6 +24,7 @@ const make = () => {
   fs.writeFileSync(path.join(e2e, 'info', '準備情報.json'), JSON.stringify({ meta: {}, プロジェクトが持つ部品: [{ file: 'lib/fixtures.ts', template: 'fixtures の雛形', version: '1.0.0', wrote: '雛形のまま', lastCheck: '合格' }] }));
   fs.writeFileSync(path.join(e2e, 'lib', 'fixtures.ts'), `${HEAD}export const x = 1;\n`);
   fs.writeFileSync(path.join(e2e, 'lib', 'orders.ts'), `${HEAD}export const y = 1;\n`);
+  // lib/data.ts は、持ち主の行を持たず、定義で持ち主がプロジェクトでない置き場の部品として置く。
   fs.writeFileSync(path.join(e2e, 'lib', 'data.ts'), 'export const z = 1;\n');
   return e2e;
 };

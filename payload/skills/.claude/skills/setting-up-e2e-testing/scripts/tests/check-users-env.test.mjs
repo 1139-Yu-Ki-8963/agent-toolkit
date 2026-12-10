@@ -27,6 +27,7 @@ const e2e = (users, generated = null) => {
 };
 const three = (key, role, id = `Fake-${key}-id`, pw = `Fake-${key}-pw01`) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 見本の ID とパスワードの値が持つ字 Fake- が、出力に出ないことを確かめるため
 const quiet = (r) => assert.ok(!/Fake-/.test(r.stdout + r.stderr), `ID かパスワードの値が出力に出た:\n${r.stdout}`);
 const md = (rows) => { const p = path.join(tmp, `md-${n++}.md`); fs.writeFileSync(p, `# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n${rows.map(([id, who]) => `| ${id} | だれ: ${who}。画面: 一覧(/list)。データ: なし。 |`).join('\n')}\n`); return p; };
 

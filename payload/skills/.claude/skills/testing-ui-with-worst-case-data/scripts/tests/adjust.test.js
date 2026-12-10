@@ -21,6 +21,7 @@ const dir = () => { const d = path.join(root, 'w' + (n++)); fs.mkdirSync(d); ret
 const put = (d, name, v) => fs.writeFileSync(path.join(d, name), typeof v === 'string' ? v : JSON.stringify(v));
 const get = (d, name) => { const f = path.join(d, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined; };
 const run = (d, mode) => { const r = spawnSync(process.execPath, [SCRIPT].concat(mode ? [mode] : [], ['--tmp', d]), { encoding: 'utf8' }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+// 子の表 clients(文字の主キー code)と親の表 groups(数の主キー id)を持たせ、all-rejected と --summary の入力にするため。
 const KIT = { built: false, row: { code: 'C-1', memo: null, name: '見本 一郎' }, child: { table: 'clients', row: { code: 'C-1', memo: null, name: '見本 一郎', rank: 2 } }, parent: { table: 'groups', row: { id: 1, title: '見本の組' } }, columns: { code: { nullable: false, primaryKey: true, type: 'TEXT' }, memo: { nullable: false, primaryKey: false, type: 'TEXT' }, name: { nullable: false, primaryKey: false, type: 'TEXT' }, groups__id: { nullable: false, primaryKey: true, type: 'INTEGER' } } };
 // 失敗の種類ごとに、failure.json と probe.json(と kit-rows.json)を置いたフォルダを作る。
 function setup(tag, detail, probe, extra) {
@@ -37,20 +38,25 @@ const headings = (hs, columns) => setup('unknown-headings', { headings: hs, scop
 
 // 見本の画面 1
 t('見本の画面 1: 2 回目の絞り込みで出たときは、narrow が { tries: 3, waitMs: 5000, reopen: false }', () => {
+  // 2 回目の絞り込みで、短い秒で出た場合を作るため。
   const d = notShown([{ way: 'narrow', shown: false, seconds: 5 }, { way: 'narrow', shown: true, seconds: 1.2 }]);
   const r = run(d); assert.strictEqual(r.code, 0, r.out + r.err);
+  // 出た回が早くても、回数 3 と待ち 5000 ミリ秒の下限を使うことを見るため。
   assert.deepStrictEqual(get(d, 'adjust.json'), { narrow: { tries: 3, waitMs: 5000, reopen: false } });
   assert.ok(r.out.startsWith('書いた: ' + path.join(d, 'adjust.json') + '(narrow)'), r.out);
 });
 t('見本の画面 1: 開き直しで出たときは reopen が true。回数は way の中の何回目か、待ちは秒の 2 倍', () => {
+  // 絞り込み 6 回のあと、開き直しの 4 回目に 3.4 秒で出た場合を作るため。
   const tries = Array.from({ length: 6 }, () => ({ way: 'narrow', shown: false, seconds: 5 })).concat([{ way: 'reopen', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }, { way: 'reopen', shown: true, seconds: 3.4 }]);
   const d = notShown(tries); assert.strictEqual(run(d).code, 0);
+  // 回数が開き直しの中の 4 回目、待ちが 3.4 秒の 2 倍の 6800 ミリ秒になることを見るため。
   assert.deepStrictEqual(get(d, 'adjust.json'), { narrow: { tries: 4, waitMs: 6800, reopen: true } });
 });
 t('見本の画面 1: どの回も出ないときと、DB が受け付けなかったときは、終了コード 4 で adjust.json を書かない', () => {
   const d = notShown([{ way: 'narrow', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }]);
   const r = run(d); assert.strictEqual(r.code, 4); assert.ok(r.out.startsWith('合わせ方がない: '), r.out); assert.strictEqual(get(d, 'adjust.json'), undefined);
   const e = notShown([], true); assert.strictEqual(run(e).code, 4); assert.strictEqual(get(e, 'adjust.json'), undefined);
+  // 0.4 秒で出たときも、回数と待ちの下限を使うことを見るため。
   assert.deepStrictEqual(decideNarrow({ tries: [{ way: 'narrow', shown: true, seconds: 0.4 }] }).set, { narrow: { tries: 3, waitMs: 5000, reopen: false } });
 });
 
@@ -166,24 +172,33 @@ t('--summary: 測る前の段で書き直した記入 fills を、「記入で�
 const values = () => ({ sets: { sample: [{ code: 'C-1', name: '見本 一郎', rank: 12 }], worst: [{}, {}, {}] }, values: [{ state: 'worst', row: 0, search: ['あ'] }, { state: 'worst', row: 1, search: ['い'] }, { state: 'worst', row: 2, search: ['う'] }, { state: 'worst', row: 2, search: [] }, { state: 'empty', search: [] }] });
 const facts = (rowsFound, sampleTexts, rejectedRows) => ({ runs: [{ condition: 'normal', state: 'sample', texts: sampleTexts, errors: [] }, { condition: 'normal', state: 'worst', rowsFound, texts: [], errors: [] }], rejected: (rejectedRows || []).map(row => ({ state: 'worst', row })), db: true });
 t('--check-result: 受け付けた点検用の行がすべて出て、ふだんの 1 行の値が出たら合格', () => {
+  // 点検用の 3 行のうち 1 行を DB が受け付けなかったので、2 行が出れば全部が出たことになるため。
   const d = dir(); put(d, 'values.json', values()); put(d, 'facts.json', facts(2, ['div:0\t見本 一郎', 'td:列0\tC-0'], [1]));
   const r = run(d, '--check-result'); assert.strictEqual(r.code, 0, r.out + r.err); assert.ok(r.out.startsWith('合格: '), r.out);
 });
 t('--check-result: 一部だけ出たときと、ふだんの 1 行の値が出ないときは不合格', () => {
+  // 受け付けた 3 行のうち 2 行だけが出た、一部だけの場合を作るため。
   const d = dir(); put(d, 'values.json', values()); put(d, 'facts.json', facts(2, ['div:0\t見本 一郎']));
   const r = run(d, '--check-result'); assert.strictEqual(r.code, 1); assert.ok(r.out.includes('一部だけ出た'), r.out);
+  // 数字だけの文字「0」で合格にしないことも確かめるため。
   assert.strictEqual(checkResult(facts(3, ['div:0\t別の文字', 'td:0\t0']), values()).problems.length, 1);
   assert.strictEqual(checkResult(facts(3, ['td:0\tC-0']), values()).problems.length, 0);
 });
 t('--check-result: 1,000 件の状態で、画面の一覧の行(listRows)が DB が受け付けた行より少ないときは、外れにせず、合格の行のあとに「一部だけ:」の 1 行で、受け付けた行と画面に出た行の数と理由を出す', () => {
   const many = (listRows, rejectedIndexes) => { const f = facts(3, ['td:0\tC-0']); f.runs.push({ condition: 'normal', state: 'many', listRows, texts: [], errors: [] }); f.rejected = f.rejected.concat((rejectedIndexes || []).map(index => ({ state: 'many', index }))); return f; };
+  // 1,000 件の状態の行の数を、make-values.js の 1,000 件の組と同じにするため。
   const v = values(); v.sets.many = Array.from({ length: 1000 }, () => ({}));
+  // 受け付けた 1000 行より少ない 100 行だけが画面に出た場合を作るため。
   const d = dir(); put(d, 'values.json', v); put(d, 'facts.json', many(100));
   const r = run(d, '--check-result'); assert.strictEqual(r.code, 0, r.out + r.err);
   assert.deepStrictEqual(r.out.split('\n'), ['合格: 点検用の行 3 行がすべて画面に出て、ふだんの 1 行の値の文字も出た', '一部だけ: 1,000 件の状態は、DB が受け付けた 1000 行のうち、画面に 100 行だけが出た(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに件数と理由を載せる)', '']);
+  // 受け付けなかった行の番号の重なり(2 が 2 回)を 1 回と数え、受け付けた行を 998 とすることを見るため。
   assert.deepStrictEqual(checkResult(many(100, [1, 2, 2]), v).limit, { inserted: 998, shown: 100 });
+  // 受け付けた 998 行がすべて出たときは、上限なしとすることを見るため。
   assert.strictEqual(checkResult(many(998, [1, 2]), v).limit, null);
+  // 数えていないときに上限があると決めないため。
   assert.strictEqual(checkResult(facts(3, ['td:0\tC-0']), v).limit, null);
+  // 受け付けた行より多く出たときは、一部だけにしないことを見るため。
   const d2 = dir(); put(d2, 'values.json', v); put(d2, 'facts.json', many(1002));
   assert.ok(!run(d2, '--check-result').out.includes('一部だけ'));
 });

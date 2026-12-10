@@ -156,6 +156,7 @@ try {
   check('link は「合わない」と提案の行の組を合格にする', run('link', '元/テストケース-結合.md', M('結合')).status === 0);
   w(M('単体'), `| ID | 種類 | つながり |\n|---|---|---|\n| TC-001 | 一致 | なし |\n| TC-002 | 一致 | 合う |\n| TC-003 | 一致 | 合う |\n| TC-004 | 一致 | 合わない |\n\n${PROPOSAL}`);
   const ln = run('link', '元/テストケース-結合.md', M('単体'));
+  // 出力の行を、一部の字「TC-004: つながりが「合わない」」で見分けるため
   check('link は提案の行のない「合わない」を出す', ln.status === 1 && /TC-004: つながりが「合わない」/.test(ln.stdout));
   // link の「割れたまま」(例 1 の続き): 判定者を足しても同数のまま残った、つながりの件(TC-002)と不具合の候補の件(TC-003)。
   const SPLIT2 = '| TC-002 | データ: 注文が 2 件ある。 | データ: <決める値: TC-001 の期待結果のあとの注文の件数>。 | 判定が割れたまま(判定者 1: 合う、判定者 2: 数えない、判定者 3: 合わない)。判定者 1: docs/設計.md:10、判定者 3: docs/設計.md:12 | |\n';
@@ -164,8 +165,10 @@ try {
   w(M('割れ'), splitMatch(SPLIT2 + SPLIT3));
   check('link は「割れたまま」のつながりと不具合の候補が、根拠が「判定が割れたまま」の提案を持つ突き合わせを合格にする', run('link', '元/テストケース-結合.md', M('割れ')).status === 0);
   check('table は列「つながり」の「割れたまま」を受ける', run('table', M('割れ'), '-', 'つながり=^(合う|なし|合わない|割れたまま)$', '不具合の候補=^(はい|いいえ|割れたまま)$').status === 0);
+  // 提案の根拠を「判定が割れたまま」でない字に置き換え、根拠の合う提案のない「割れたまま」を作るため
   w(M('割れ-抜け'), splitMatch(SPLIT2.replace('判定が割れたまま', 'docs/設計.md:10')));
   const sp = run('link', '元/テストケース-結合.md', M('割れ-抜け'));
+  // 出力の行を、一部の字「TC-002: つながりが「割れたまま」で」で見分けるため
   check('link は根拠が「判定が割れたまま」の提案のない「割れたまま」を出す', sp.status === 1 && /TC-002: つながりが「割れたまま」で/.test(sp.stdout) && /TC-003: 不具合の候補が「割れたまま」で/.test(sp.stdout), sp.stdout);
 
   // ── accounts: 準備情報の アカウント の 2 つの欄、e2e.config.ts、lib/users.mjs、secrets/ の 2 つのファイルの形、呼び名ごとの利用者。──
@@ -175,8 +178,10 @@ try {
   // 準備情報の アカウント の欄の形。
   wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-2)'));
   const af = run('accounts', '-', 'info/準備情報-欄.json');
+  // 出力の行を、一部の字「アカウント.usersFile」で見分けるため
   check('accounts は usersFile が e2e/secrets/users.env でない値と、addMethod が決まった 4 つの頭で始まらない値を出す', af.status === 1 && /アカウント\.usersFile が「secrets\/users\.env」で、e2e\/secrets\/users\.env でない/.test(af.stdout) && /アカウント\.addMethod が「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: 」のどれでも始まらない/.test(af.stdout), af.stdout);
   const afNo = run('accounts', '-', wi('info/準備情報-足せない-理由なし.json', addBy('足せない:')));
+  // 出力の行を、一部の字「アカウント.addMethod が」で見分けるため
   check('accounts は addMethod が理由のない「足せない:」を出す', afNo.status === 1 && /アカウント\.addMethod が/.test(afNo.stdout), afNo.stdout);
   for (const m of ['サービスが起動のときに足す', '足せない: 本番の管理画面しかない']) check(`accounts は addMethod「${m}」を受ける`, run('accounts', '-', wi('info/準備情報-足し方.json', addBy(m))).status === 0);
   // addMethod が「テストの中で作る」のときは、lib/users.mjs の loginUsers と、それを回すログインの setup を求める(テストの中で作る利用者の setup を作らない)。
@@ -185,16 +190,21 @@ try {
     const AUTH_IN = "import { test } from 'e2e';\nimport { loginUsers } from './users.mjs';\nfor (const u of loginUsers) test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async () => {});\n";
     rm('lib/auth.setup.e2e.ts');
     const t0 = run('accounts', '-', inTest);
+    // 出力の行を、一部の字「lib/auth.setup.e2e.ts が」で見分けるため
     check('accounts は「テストの中で作る」で、loginUsers を回すログインの setup がないと出す', t0.status === 1 && /lib\/auth\.setup\.e2e\.ts が、\.\/users\.mjs の loginUsers を回さない/.test(t0.stdout), t0.stdout);
     w('lib/auth.setup.e2e.ts', AUTH_IN);
     const t1 = run('accounts', '-', inTest);
     check('accounts は「テストの中で作る」で、loginUsers を回すログインの setup を受ける', t1.status === 0, t1.stdout);
+    // loginUsers でなく users を回すログインの setup を作るため
     w('lib/auth.setup.e2e.ts', AUTH_IN.replace('of loginUsers', 'of users').replace('{ loginUsers }', '{ loginUsers, users }'));
     const t2 = run('accounts', '-', inTest);
+    // 出力の行を、一部の字「loginUsers を回さない」で見分けるため
     check('accounts は「テストの中で作る」で、users を回すログインの setup を出す', t2.status === 1 && /loginUsers を回さない/.test(t2.stdout), t2.stdout);
     w('lib/auth.setup.e2e.ts', AUTH_IN);
+    // loginUsers を export しない lib/users.mjs を作るため
     usersLib(USERS_LIB.replace('export const loginUsers', 'const loginUsers'));
     const t3 = run('accounts', '-', inTest);
+    // 出力の行を、一部の字「lib/users.mjs が、loginUsers を」で見分けるため
     check('accounts は「テストの中で作る」で、loginUsers を export しない lib/users.mjs を出す', t3.status === 1 && /lib\/users\.mjs が、loginUsers を export しない/.test(t3.stdout), t3.stdout);
     check('accounts は「テストの中で作る」でない足し方では、loginUsers を求めない', run('accounts', '-', wi('info/準備情報-足し方.json', addBy('e2e の seed で足す'))).status === 0);
     usersLib();
@@ -202,24 +212,34 @@ try {
   }
   // e2e.config.ts の形。
   const cf = (s) => { conf(s); const r = run('accounts', '-', 'info/準備情報.json'); conf(); return r; };
+  // e2e.config.ts に process.loadEnvFile の呼び出しを足すため
   const cfLoad = cf(CONF.replace("export default", "process.loadEnvFile(new URL('./secrets/users.env', import.meta.url));\nexport default"));
+  // 出力の行を、一部の字「e2e.config.ts が」で見分けるため
   check('accounts は e2e.config.ts の process.loadEnvFile を出す', cfLoad.status === 1 && /e2e\.config\.ts が、process\.loadEnvFile を持つ/.test(cfLoad.stdout), cfLoad.stdout);
+  // ./lib/users.mjs からの import を注記にし、別のパスから import する e2e.config.ts を作るため
   const cfImp = cf(CONF.replace("import { credentialsFromSecrets } from './lib/users.mjs';", "// import { credentialsFromSecrets } from './lib/users.mjs';\nimport { credentialsFromSecrets } from './users.mjs';"));
+  // 出力の行を、一部の字「e2e.config.ts が」で見分けるため
   check('accounts は ./lib/users.mjs から credentialsFromSecrets を import しない e2e.config.ts を出す(注記の中の import は数えない)', cfImp.status === 1 && /e2e\.config\.ts が、\.\/lib\/users\.mjs から credentialsFromSecrets を import しない/.test(cfImp.stdout) && !/credentials: credentialsFromSecrets\(\) を持たない/.test(cfImp.stdout), cfImp.stdout);
+  // credentials を、credentialsFromSecrets() でなく字で書いた e2e.config.ts を作るため
   const cfCred = cf(CONF.replace('credentials: credentialsFromSecrets(),', "credentials: { clerk: { username: process.env.E2E_USER_CLERK_ID } },"));
+  // 出力の行を、一部の字「e2e.config.ts が、credentials」で見分けるため
   check('accounts は credentials: credentialsFromSecrets() を持たない e2e.config.ts を出す', cfCred.status === 1 && /e2e\.config\.ts が、credentials: credentialsFromSecrets\(\) を持たない/.test(cfCred.stdout), cfCred.stdout);
   rm('e2e.config.ts');
   const cfNone = run('accounts', '-', 'info/準備情報.json');
+  // 出力の行を、一部の字「e2e.config.ts がない」で見分けるため
   check('accounts は e2e.config.ts がないと出す', cfNone.status === 1 && /e2e\.config\.ts がない/.test(cfNone.stdout), cfNone.stdout);
   conf();
   // lib/users.mjs の 5 つの export。
   usersLib(USERS_LIB.replace('export function userFor(role)', 'function userFor(role)').replace('export async function removeUsers(db)', 'async function removeUsers(db)'));
   const ul = run('accounts', '-', 'info/準備情報.json');
+  // 出力の行を、一部の字「lib/users.mjs が、userFor を」で見分けるため
   check('accounts は lib/users.mjs が export しない部品を出す', ul.status === 1 && /lib\/users\.mjs が、userFor を export しない/.test(ul.stdout) && /lib\/users\.mjs が、removeUsers を export しない/.test(ul.stdout) && !/users を export しない/.test(ul.stdout) && !/addUser を export しない/.test(ul.stdout), ul.stdout);
+  // 5 つの部品の export を外し、末尾の export { … } でまとめて書き出す形の lib/users.mjs を作るため
   usersLib(`${USERS_LIB.replace(/export (const|function|async function) (users|userFor|credentialsFromSecrets|addUser|removeUsers)/g, '$1 $2')}export { users, userFor, credentialsFromSecrets, addUser, removeUsers };\n`);
   check('accounts は export { … } で 5 つを書き出す lib/users.mjs を合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
   rm('lib/users.mjs');
   const ulNone = run('accounts', '-', 'info/準備情報.json');
+  // 出力の行を、一部の字「lib/users.mjs がない」で見分けるため
   check('accounts は lib/users.mjs がないと出す', ulNone.status === 1 && /lib\/users\.mjs がない/.test(ulNone.stdout), ulNone.stdout);
   usersLib();
   // secrets/ の 2 つのファイルの形の問題。出すのは <名前> と行の種類と数だけで、値は出さない。
@@ -228,15 +248,19 @@ try {
     sec(null);
     w('secrets/users.env', `E2E_USER_ADMIN_ID=admin.r5t1\nE2E_USER_ADMIN_PASSWORD=Zq9-admin-Hh3\nE2E_USER_CLERK_ROLE=店員\nE2E_USER_CLERK_PASSWORD=Zq9-clerk-Xw7\nE2E_USER_SHORT_ID=short.m2n4\nE2E_USER_SHORT_ROLE=店長\nE2E_USER_SHORT_PASSWORD=ab12\nAPP_TOKEN=Zq9-token-Kk8\n`);
     const p1 = run('accounts', '-', 'info/準備情報.json');
+    // 出力の行を、一部の字「secrets/users.env の ADMIN」で見分けるため
     check('accounts は secrets の 3 行がそろわない利用者と、6 字より短いパスワードと、形の違う変数を、名前と数だけで出す', p1.status === 1 && /secrets\/users\.env の ADMIN: _ROLE の行がない/.test(p1.stdout) && /secrets\/users\.env の CLERK: _ID の行がない/.test(p1.stdout) && /secrets\/users\.env の SHORT: パスワードが 6 字より短い/.test(p1.stdout) && /secrets\/users\.env: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が 1 個/.test(p1.stdout) && noValues(p1.stdout, ['admin.r5t1', 'Zq9-admin-Hh3', 'Zq9-clerk-Xw7', 'short.m2n4', 'ab12', 'Zq9-token-Kk8']), p1.stdout);
     sec(S1);
   }
   const p2 = sx([U_CLERK], [['CLERK', '店員', 'e2e-clerk', 'Zq9-gen-Cc1'], ['MANAGER', '店長', 'e2e-manager', 'Zq9-gen-Mm2'], ['E2E_BOSS', '店長', 'boss.w9e3', 'Zq9-gen-Bb3']]);
+  // 出力の行を、一部の字「secrets/CLERK: users.env と」で見分けるため
   check('accounts は 2 つのファイルの同じ <名前> と、generated.env の E2E_ で始まらない名前と、e2e- で始まらない ID を出し、値を出さない', p2.status === 1 && /secrets\/CLERK: users\.env と generated\.env の両方にある/.test(p2.stdout) && /secrets\/generated\.env の MANAGER: 名前が E2E_ で始まらない/.test(p2.stdout) && /secrets\/generated\.env の E2E_BOSS: ID が e2e- で始まらない/.test(p2.stdout) && noValues(p2.stdout, ['e2e-clerk', 'Zq9-gen-Cc1', 'Zq9-gen-Mm2', 'boss.w9e3', 'Zq9-gen-Bb3', ...VALUES]), p2.stdout);
   const p3 = sx(null, null);
+  // 出力の行を、一部の字「secrets/users.env と」で見分けるため
   check('accounts は secrets の 2 つのファイルに利用者が 0 人のときを出す', p3.status === 1 && /secrets\/users\.env と secrets\/generated\.env に、利用者が 1 人もいない\(users\.env がない、generated\.env がない\)/.test(p3.stdout), p3.stdout);
   // md ありの呼び名: 店長の利用者がいないと、呼び名「店員か店長」の役割「店長」を出す。generated.env の足した店長で通る。
   const r1 = sx([U_CLERK], null, '元/テストケース-結合.md');
+  // 出力の行を、一部の字「呼び名「店長」: _ROLE がこの呼び名の利用者が」で見分けるため
   check('accounts は md ありで、呼び名に当たる利用者のいない役割を出す(「A か B」は役割ごとに見る)', r1.status === 1 && /呼び名「店長」: _ROLE がこの呼び名の利用者が、secrets\/users\.env にも secrets\/generated\.env にもいない/.test(r1.stdout) && !/呼び名「店員」/.test(r1.stdout) && !/呼び名「店員か店長」/.test(r1.stdout) && noValues(r1.stdout), r1.stdout);
   check('accounts は md ありで、generated.env に足した利用者の役割も、呼び名に当たる利用者とする', sx([U_CLERK], [['E2E_MANAGER', '店長', 'e2e-manager', 'Zq9-gen-Mm2']], '元/テストケース-結合.md').status === 0);
   {
@@ -244,6 +268,7 @@ try {
     sec([U_CLERK]);
     const r2 = run('accounts', '元/テストケース-結合.md', 'info/準備情報-足せない.json');
     sec(S1);
+    // 出力の行を、一部の字「利用者のいない呼び名」で見分けるため
     check('accounts は addMethod が「足せない: 」のとき、利用者のいない呼び名を違反にせず「利用者のいない呼び名」として出す', r2.status === 0 && /利用者のいない呼び名: 店長\(アカウント\.addMethod が「足せない」\)/.test(r2.stdout) && noValues(r2.stdout), r2.stdout);
   }
   // 所属を持つ呼び名(例 2: 注文の店の北店の店員)は、_ROLE の字のままで引く。括弧の中の「、」は呼び名を分けない。仮-番号の呼び名は除く。
@@ -254,8 +279,10 @@ try {
   w('元/テストケース-所属.md', MD_TEAM);
   const TEAM = [['STORE_NORTH', '北店の店員', 'north.q8w1', 'Zq9-north-Pp2'], ['CLERK_SOUTH', '店員(南店の担当、レジを持たない)', 'south.z4x6', 'Zq9-south-Rr5'], U_MANAGER];
   const t1 = sx(TEAM, null, '元/テストケース-所属.md');
+  // 出力の行を、一部の字「利用者」で見分けるため
   check('accounts は所属を持つ呼び名を _ROLE の字のままで引き、括弧の中の「、」で分けず、仮-番号の呼び名を除いて合格にする', t1.status === 0 && !/利用者/.test(t1.stdout), t1.stdout);
   const t2 = sx([['CLERK_SOUTH', '店員', 'south.z4x6', 'Zq9-south-Rr5'], U_MANAGER], null, '元/テストケース-所属.md');
+  // 出力の行を、一部の字「呼び名「北店の店員」」で見分けるため
   check('accounts は所属を持つ呼び名に、所属のない _ROLE の利用者を当てない', t2.status === 1 && /呼び名「北店の店員」/.test(t2.stdout) && /呼び名「店員\(南店の担当、レジを持たない\)」/.test(t2.stdout) && !/仮-7/.test(t2.stdout) && !/呼び名「店長」/.test(t2.stdout), t2.stdout);
   // 「A か B」(例 3: 図書の貸し出しと返却。3 つの役割と 2 つの役割をつないだ呼び名)。
   w('元/テストケース-図書.md', '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
@@ -264,6 +291,7 @@ try {
   const LIB = [['READER', '利用者', 'reader.a1b2', 'Zq9-reader-Aa1'], ['LIBRARIAN', '司書', 'librarian.c3d4', 'Zq9-librarian-Bb2'], ['DIRECTOR', '館長', 'director.e5f6', 'Zq9-director-Cc3']];
   check('accounts は 3 つと 2 つの役割をつないだ呼び名を、役割ごとの利用者で合格にする', sx(LIB, null, '元/テストケース-図書.md').status === 0);
   const lb = sx(LIB.slice(0, 2), null, '元/テストケース-図書.md');
+  // 出力の行を、一部の字「呼び名「司書」」で見分けるため
   check('accounts は「A か B」の呼び名の役割のうち、利用者のいない役割だけを 1 回出す', lb.status === 1 && lb.stdout.split('\n').filter((l) => l.startsWith('呼び名「館長」')).length === 1 && !/呼び名「司書」/.test(lb.stdout) && !/呼び名「利用者」/.test(lb.stdout), lb.stdout);
   w('元/テストケース-図書-2.md', '| ID | 前提条件 |\n|---|---|\n| BK-12 | だれ: 司書か館長。画面: 貸し出しの一覧(/loans)。データ: 貸し出し中の本が 1 冊ある。 |\n');
   check('accounts は「A か B」の呼び名のままの _ROLE の利用者も受ける', sx([['ANY', '司書か館長', 'any.g7h8', 'Zq9-any-Dd4']], null, '元/テストケース-図書-2.md').status === 0);
@@ -271,20 +299,25 @@ try {
   // needs: 前提条件の形と、データ.requiredData だけを見る(利用者は accounts が見る)。
   check('needs はテストケースの md から作った要るデータに合い、形に合わない行が提案を持つ準備情報を合格にする', run('needs', '元/テストケース-結合.md', 'info/準備情報.json', M('結合')).status === 0);
   const nd0 = run('needs', '元/テストケース-結合.md', 'info/準備情報.json', M('単体'));
+  // 出力の行を、一部の字「TC-004: 前提条件が」で見分けるため
   check('needs は形に合わない前提条件の行で、提案の表にその ID の行がないと出す', nd0.status === 1 && /TC-004: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく/.test(nd0.stdout));
   w('元/テストケース-単体.md', '| ID | 前提条件 |\n|---|---|\n| BK-01 | 本が 1 冊ある |\n| BK-02 | 利用者がいる |\n');
   w(M('図書'), `| ID | 種類 |\n|---|---|\n\n${PROPOSAL}| BK-01 | 本が 1 冊ある | だれ: 利用者。画面: 貸し出し(/loans)。データ: 本が 1 冊ある。 | docs/x.md:1 | |\n| BK-02 | 利用者がいる | だれ: 利用者。画面: 貸し出し(/loans)。データ: なし。 | docs/x.md:2 | |\n`);
   wi('info/準備情報-空.json', datas([]));
   const nd1 = run('needs', '元/テストケース-単体.md', 'info/準備情報-空.json', M('図書'));
+  // 出力の行を、一部の字「テストケースの md に、前提条件が」で見分けるため
   check('needs は形に合う前提条件の行が 0 行のテストケースの md を出す', nd1.status === 1 && /テストケースの md に、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない/.test(nd1.stdout));
   wi('info/準備情報-抜け.json', datas([need('注文が 1 件ある', ['TC-001'])]));
   const nd = run('needs', '元/テストケース-結合.md', 'info/準備情報-抜け.json', M('結合'));
+  // 出力の行を、一部の字「要るデータの条件(データ.requiredData)」で見分けるため
   check('needs は 要るデータの行の抜けを出し、呼び名と利用者を見ない', nd.status === 1 && /要るデータの条件\(データ\.requiredData\)「注文が 2 件ある」の行がない/.test(nd.stdout) && !/呼び名/.test(nd.stdout), nd.stdout);
   wi('info/準備情報-ID違い.json', datas([need('注文が 1 件ある', ['TC-001']), need('注文が 2 件ある', ['TC-002'])]));
   const ndi = run('needs', '元/テストケース-結合.md', 'info/準備情報-ID違い.json', M('結合'));
+  // 出力の行を、一部の字「「注文が 2 件ある」の欄 caseIds が」で見分けるため
   check('needs は欄 caseIds の抜けと、md にない条件と、同じ条件の 2 行を出す', ndi.status === 1 && /「注文が 2 件ある」の欄 caseIds が TC-002 で、テストケースの md から作った TC-002、TC-003 と違う/.test(ndi.stdout), ndi.stdout);
   wi('info/準備情報-余り.json', datas([...DS1(), need('注文が 1 件ある', ['TC-001']), need('在庫が 1 つある', ['TC-001'])]));
   const ndx = run('needs', '元/テストケース-結合.md', 'info/準備情報-余り.json', M('結合'));
+  // 出力の行を、一部の字「「注文が 1 件ある」の行が 2 行ある」で見分けるため
   check('needs は md にない条件の行と、同じ条件の 2 行を出す', ndx.status === 1 && /「注文が 1 件ある」の行が 2 行ある/.test(ndx.stdout) && /「在庫が 1 つある」は、テストケースの md の前提条件にない/.test(ndx.stdout), ndx.stdout);
   // needs は「データ:」を、括弧と鉤括弧の外の「。」で文に分ける(step 4-1 と同じ分け方)。例 4(予約と確定): 2 つの文を持つ RS-01 と、括弧の中に「。」を持つ RS-02。
   w('元/テストケース-文.md', '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
@@ -296,6 +329,7 @@ try {
   check('needs は「データ:」の文ごとの データ.requiredData の行を合格にする(括弧の中の「。」では分けない)', ns.status === 0, ns.stdout);
   wi('info/準備情報-文-1行.json', datas([need('部屋が 1 つある。確定前の予約が 1 件ある', ['RS-01']), need('「済。」の印の予約が 1 件ある', ['RS-02'])]));
   const ns1 = run('needs', '元/テストケース-文.md', 'info/準備情報-文-1行.json', M('文'));
+  // 出力の行を、一部の字「要るデータの条件(データ.requiredData)」で見分けるため
   check('needs は 2 つの文を 1 行にまとめた データ.requiredData を出す', ns1.status === 1 && /要るデータの条件\(データ\.requiredData\)「部屋が 1 つある」の行がない/.test(ns1.stdout), ns1.stdout);
   // 括弧の中の「、」は呼び名を分けない(needs は前提条件の形だけを見る)。
   w('元/テストケース-括弧の中.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
@@ -316,11 +350,13 @@ try {
   check('undecided は仮-番号と文言のない期待結果の行が、種類と提案の行を持てば合格にする', run('undecided', '元/テストケース-値.md', M('値')).status === 0);
   w(M('値-埋めた'), `| ID | 種類 |\n|---|---|\n| TC-011 | 一致 |\n| TC-012 | 値を決めていない |\n\n${PROPOSAL}| TC-012 | 1. 注文の状態の表示が変わる。 | 1. 注文の状態が「返金済み」と出る。 | docs/設計/注文.md:91 | |\n`);
   const un1 = run('undecided', '元/テストケース-値.md', M('値-埋めた'));
+  // 出力の行を、一部の字「TC-011: 列「準備」に」で見分けるため
   check('undecided は仮-番号をアプリから埋めて種類を「一致」にした行と、根拠が「テストケースが値を決めていない」で始まらない提案を出す', un1.status === 1 && /TC-011: 列「準備」に、テストケースが決めていない値か画面の URL があり、種類が「値を決めていない」を持たない/.test(un1.stdout) && /TC-011: テストケースが値を決めていない行で/.test(un1.stdout) && /TC-012: テストケースが値を決めていない行で/.test(un1.stdout), un1.stdout);
   // undecided: 例 4(予約と確定)は、手順の仮-番号を古い種類「埋める」で持ち、提案の行を持たない。
   w('元/テストケース-予約.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| RS-11 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 部屋が 1 つある。 | なし | 1. 日付に 仮-1 を入れる。 2. 「予約する」を押す。 | 2. 「予約しました」と出る。 |\n');
   w(M('予約-値'), `| ID | 種類 |\n|---|---|\n| RS-11 | 埋める |\n\n${PROPOSAL}`);
   const un2 = run('undecided', '元/テストケース-予約.md', M('予約-値'));
+  // 出力の行を、一部の字「RS-11: 列「手順」に」で見分けるため
   check('undecided は手順の仮-番号を種類「埋める」で持ち、提案の行のない行を出す', un2.status === 1 && /RS-11: 列「手順」に、テストケースが決めていない値か画面の URL があり/.test(un2.stdout) && /RS-11: テストケースが値を決めていない行で/.test(un2.stdout), un2.stdout);
 
   // undecided: 前提条件の「画面:」の仮-番号。例 3(注文の決済)は、画面の URL の提案を持つ行と、値の根拠の提案しか持たない行。
@@ -330,11 +366,13 @@ try {
     + '| TC-023 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n');
   w(M('画面'), `| ID | 種類 |\n|---|---|\n| TC-021 | 値を決めていない |\n| TC-022 | 一致 |\n| TC-023 | 値を決めていない |\n\n${PROPOSAL}| TC-021 | 画面: 決済(仮-4)。 | 画面: 決済(<決める値: 決済の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-4)。決める値がない | |\n| TC-023 | 画面: 決済(仮-4)。 | 画面: 決済(/orders/:id/pay)。 | テストケースが値を決めていない(仮-4)。docs/設計/決済.md:5 | |\n`);
   const us = run('undecided', '元/テストケース-画面.md', M('画面'));
+  // 出力の行を、一部の字「TC-021」で見分けるため
   check('undecided は画面の URL の提案を持つ行を合格にし、括弧の頭が URL の行を見ず、画面の URL の根拠の提案のない行を出す', us.status === 1 && !/TC-021/.test(us.stdout) && !/TC-022/.test(us.stdout) && /TC-023: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(us.stdout), us.stdout);
   // undecided: 例 5(図書の返却)は、画面の仮-番号を種類「一致」で持ち、提案の行を持たない行と、前提条件の「データ:」の仮-番号。
   w('元/テストケース-返却.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| BK-21 | だれ: 司書。画面: 返却の一覧(仮-1)。データ: 貸し出し中の本が 仮-2 冊ある。 | なし | 1. 「返す」を押す。 | 1. 「返却済み」と出る。 |\n');
   w(M('返却'), `| ID | 種類 |\n|---|---|\n| BK-21 | 一致 |\n\n${PROPOSAL}`);
   const ub = run('undecided', '元/テストケース-返却.md', M('返却'));
+  // 出力の行を、一部の字「BK-21: 列「前提条件」「前提条件の「画面:」」に」で見分けるため
   check('undecided は画面と「データ:」の仮-番号を種類「一致」で持ち、提案のない行を、値と画面の URL の両方で出す', ub.status === 1 && /BK-21: 列「前提条件」「前提条件の「画面:」」に、テストケースが決めていない値か画面の URL があり/.test(ub.stdout) && /BK-21: テストケースが値を決めていない行で/.test(ub.stdout) && /BK-21: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ub.stdout), ub.stdout);
 
   // undecided: 括弧のない画面。例 6(注文の決済)は画面の URL の提案を持つので合格、例 7(図書の返却)は種類「一致」で提案を持たないので違反。
@@ -346,12 +384,15 @@ try {
   w('work/.e2e/try-files/試し-TC-021.e2e.ts', "await screen.getByRole('link', '決済').tap();\n");
   w('work/.e2e/try-files/試し-TC-022.e2e.ts', "await app.open('/refunds');\n");
   const ut = run('undecided', '元/テストケース-画面.md', M('画面'));
+  // 出力の行を、一部の字「TC-021: 前提条件の「画面:」の URL」で見分けるため
   check('undecided は画面の URL を決めていない行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ut.status === 1 && /TC-021: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-TC-021\.e2e\.ts がある/.test(ut.stdout) && !/TC-022: 前提条件/.test(ut.stdout), ut.stdout);
   rm('work/.e2e/try-files');
   w('cases/単体/試し-BK-22.e2e.ts', "await screen.getByRole('link', '返却').tap();\n");
   const ut2 = run('undecided', '元/テストケース-括弧.md', M('括弧'));
+  // 出力の行を、一部の字「BK-22: 前提条件の「画面:」の URL」で見分けるため
   check('undecided は括弧のない画面の行の、cases/<工程>/ の下の試しのテストのファイルも出す', /BK-22: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル cases\/単体\/試し-BK-22\.e2e\.ts がある/.test(ut2.stdout), ut2.stdout);
   rm('cases/単体/試し-BK-22.e2e.ts');
+  // 出力の行を、一部の字「TC-024」で見分けるため
   check('undecided は括弧のない画面の行に、画面の URL の提案を求め、API だけの行は見ない', ubr.status === 1 && !/TC-024/.test(ubr.stdout) && !/BK-23/.test(ubr.stdout) && /BK-22: 列「前提条件の「画面:」」に、テストケースが決めていない値か画面の URL があり/.test(ubr.stdout) && /BK-22: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ubr.stdout), ubr.stdout);
 
   // proposals: 人が <決める値: …> を書き直した直す案は、元の文が同じなら残す。例 1(在庫の引き当て)と例 2(会議室の予約)。
@@ -362,10 +403,12 @@ try {
   check('proposals は人が書き直した直す案と承認を残した行を合格にする', run('proposals', M('在庫'), P('在庫'), '元/テストケース-在庫.md').status === 0);
   w(M('在庫'), `${PROPOSAL}| ST-04 | 引き当てる数: 仮-3 | 引き当てる数: <決める値: 引き当てる在庫の数> | テストケースが値を決めていない(仮-3)。決める値がない | |\n`);
   const ph1 = run('proposals', M('在庫'), P('在庫'), '元/テストケース-在庫.md');
+  // 出力の行を、一部の字「ST-04: 前の突き合わせで人が書き直した直す案」で見分けるため
   check('proposals は人が書き直した直す案を <決める値: …> に戻した行を出す', ph1.status === 1 && /ST-04: 前の突き合わせで人が書き直した直す案「引き当てる数: 2」を/.test(ph1.stdout), ph1.stdout);
   w(P('会議室'), `${PROPOSAL}| RM-06 | だれ: 社員。 | だれ: 総務部の社員。 | テストケースが役割か所属を決めていない。決める値がない | |\n| RM-07 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
   w(M('会議室'), `${PROPOSAL}| RM-06 | だれ: 社員。 | だれ: <決める値: 会議室を持つ部>の社員。 | テストケースが役割か所属を決めていない。決める値がない | |\n| RM-07 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
   const ph2 = run('proposals', M('会議室'), P('会議室'), '元/テストケース-会議室.md');
+  // 出力の行を、一部の字「RM-06: 前の突き合わせで人が書き直した直す案」で見分けるため
   check('proposals は承認が空でも、人が書き直した直す案を戻した行を出し、書き直していない行は出さない', ph2.status === 1 && /RM-06: 前の突き合わせで人が書き直した直す案「だれ: 総務部の社員。」を/.test(ph2.stdout) && !/RM-07/.test(ph2.stdout), ph2.stdout);
 
   // ── prep と verified: secrets の利用者と、呼び名に当たる利用者のいない行。例 1(注文の一覧と詳細)。──
@@ -377,6 +420,7 @@ try {
   check('verified は secrets の利用者ごとのログインのテストと、要るデータの行ごとの根拠のテストが合格した準備情報を合格にする', v0.status === 0, v0.stdout);
   w('work/results/setup/report-抜け.json', report([[['clerk でログインする'], 'passed'], [['manager でログインする'], 'failed'], [['店長のアカウント でログインする'], 'passed']]));
   const vl = run('verified', 'info/準備情報.json', '結合', 'work/results/setup/report-抜け.json', PREP);
+  // 出力の行を、一部の字「users.env の MANAGER」で見分けるため
   check('verified は落ちたログインのテストと、利用者の名前でない題名のテストを根拠にせず、<名前> だけを出す', vl.status === 1 && /users\.env の MANAGER: 合格した「manager でログインする」のテストが report にない/.test(vl.stdout) && !/CLERK/.test(vl.stdout) && noValues(vl.stdout), vl.stdout);
   // 利用者の名前は、<名前> を英小文字にし、_ を - にした字。generated.env の利用者も同じ。
   {
@@ -385,6 +429,7 @@ try {
     check('verified は <名前> を英小文字にし _ を - にした利用者の名前の題名を、users.env と generated.env の利用者の根拠にする', run('verified', 'info/準備情報.json', '結合', 'work/results/setup/report-名前.json', PREP).status === 0);
     w('work/results/setup/report-名前-違う.json', report([[['STORE_NORTH でログインする'], 'passed'], [['e2e_store_south でログインする'], 'passed']]));
     const vn = run('verified', 'info/準備情報.json', '結合', 'work/results/setup/report-名前-違う.json', PREP);
+    // 出力の行を、一部の字「users.env の STORE_NORTH」で見分けるため
     check('verified は <名前> の字のままの題名を根拠にしない', vn.status === 1 && /users\.env の STORE_NORTH: 合格した「store-north でログインする」/.test(vn.stdout) && /generated\.env の E2E_STORE_SOUTH: 合格した「e2e-store-south でログインする」/.test(vn.stdout) && noValues(vn.stdout, ['north.q8w1', 'Zq9-north-Pp2', 'Zq9-south-Rr5']), vn.stdout);
     // addMethod が「テストの中で作る」のときは、generated.env の利用者(テストの中で作る利用者)のログインの setup を求めない。users.env の利用者は求める。
     w('work/results/setup/report-北だけ.json', report([[['ログイン', 'store-north でログインする'], 'passed']]));
@@ -392,12 +437,15 @@ try {
     const vi = run('verified', inTestInfo, '結合', 'work/results/setup/report-北だけ.json', PREP);
     check('verified は「テストの中で作る」のとき、generated.env の利用者のログインのテストを求めない', vi.status === 0, vi.stdout);
     const vs = run('verified', 'info/準備情報.json', '結合', 'work/results/setup/report-北だけ.json', PREP);
+    // 出力の行を、一部の字「generated.env の」で見分けるため
     check('verified は「テストの中で作る」でないとき、generated.env の利用者のログインのテストを求める', vs.status === 1 && /generated\.env の E2E_STORE_SOUTH: 合格した「e2e-store-south でログインする」/.test(vs.stdout), vs.stdout);
     w('work/results/setup/report-南だけ.json', report([[['ログイン', 'e2e-store-south でログインする'], 'passed']]));
     const vu = run('verified', inTestInfo, '結合', 'work/results/setup/report-南だけ.json', PREP);
+    // 出力の行を、一部の字「users.env の STORE_NORTH」で見分けるため
     check('verified は「テストの中で作る」のときも、users.env の利用者のログインのテストを求める', vu.status === 1 && /users\.env の STORE_NORTH: 合格した「store-north でログインする」/.test(vu.stdout), vu.stdout);
     sec(null);
     const v00 = run('verified', 'info/準備情報.json', '結合', SETUP, PREP);
+    // 出力の行を、一部の字「secrets/users.env と」で見分けるため
     check('verified は secrets の利用者が 0 人のときを出す', v00.status === 1 && /secrets\/users\.env と secrets\/generated\.env に、利用者が 1 人もいない/.test(v00.stdout), v00.stdout);
     sec(S1);
   }
@@ -405,15 +453,18 @@ try {
   wi('info/準備情報-まだ.json', datas([need('注文が 1 件ある', ['TC-001']), need('注文が 2 件ある', ['TC-002', 'TC-003'], { status: 'まだ' })]));
   w('work/results/prep/report-落ちた.json', report([[['[準備] 結合-TC-001', '作ったデータを読める'], 'passed'], [['[準備] 結合-TC-001', '手順の最初の画面に対象のデータが出る'], 'failed']]));
   const vf = run('verified', 'info/準備情報-まだ.json', '結合', SETUP, 'work/results/prep/report-落ちた.json');
+  // 出力の行を、一部の字「データ.requiredData TC-002」で見分けるため
   check('verified は要るデータの行の「まだ」と、落ちた群を出す', vf.status === 1 && /データ\.requiredData TC-002、TC-003: 状態が「まだ」/.test(vf.stdout) && /データ\.requiredData TC-001: 状態が「できている」で、群「\[準備\] 結合-TC-001」に/.test(vf.stdout), vf.stdout);
   // 条件が仮-番号を持つ行は欄 notCreated を受け、仮-番号のない行の notCreated は出す。
   wi('info/準備情報-作らない.json', datas([need('注文が 1 件ある', ['TC-001']), need('注文が 2 件ある', ['TC-002', 'TC-003']), need('返品が 仮-9 件ある', ['TC-009'], { status: 'まだ', notCreated: 'テストケースがデータを決めていない(仮-9)' })]));
   check('verified は条件が仮-番号を持ち、notCreated を持つ行を受ける', run('verified', 'info/準備情報-作らない.json', '結合', SETUP, PREP).status === 0);
   wi('info/準備情報-作らない-違う.json', datas([need('注文が 1 件ある', ['TC-001'], { notCreated: 'テストケースがデータを決めていない' }), need('注文が 2 件ある', ['TC-002', 'TC-003'])]));
   const vc = run('verified', 'info/準備情報-作らない-違う.json', '結合', SETUP, PREP);
+  // 出力の行を、一部の字「データ.requiredData TC-001: 欄」で見分けるため
   check('verified は条件が仮-番号を持たない行の notCreated を出す', vc.status === 1 && /データ\.requiredData TC-001: 欄 notCreated を持ち、条件「注文が 1 件ある」が仮-番号を持たない/.test(vc.stdout), vc.stdout);
   wi('info/準備情報-配列なし.json', (d) => { delete d.categories.データ.requiredData; });
   const vt = run('verified', 'info/準備情報-配列なし.json', '結合', SETUP, PREP);
+  // 出力の行を、一部の字「配列 データ.requiredData がない」で見分けるため
   check('verified は配列 データ.requiredData がないと出す', vt.status === 1 && /配列 データ\.requiredData がない/.test(vt.stdout), vt.stdout);
   w('info/準備情報-壊れ.json', '{ "meta": ');
   check('verified は JSON でない準備情報を 2 にする', run('verified', 'info/準備情報-壊れ.json', '結合', SETUP, PREP).status === 2);
@@ -424,18 +475,22 @@ try {
     w('work/results/prep/report-店員.json', report([[['clerk でログインする'], 'passed'], [['[準備] 結合-TC-001', '手順の最初の画面に対象のデータが出る'], 'passed']]));
     sec([U_CLERK]);
     const p0 = run('prep', 'cases/結合/テストデータの計画.md', '結合', 'work/results/prep/report-店員.json');
+    // 出力の行を、一部の字「TC-002」で見分けるため
     check('prep は md を渡さないとき、すべての行の群を求める', p0.status === 1 && /TC-002: 「\[準備\] 結合-TC-002」のテストがない/.test(p0.stdout), p0.stdout);
     const p1 = run('prep', 'cases/結合/テストデータの計画.md', '結合', 'work/results/prep/report-店員.json', '元/テストケース-利用者.md');
     check('prep は md を渡したとき、呼び名に当たる利用者のいない行の ID の群を求めない', p1.status === 0 && noValues(p1.stdout), p1.stdout);
     w('work/results/prep/report-店員-抜け.json', report([[['clerk でログインする'], 'passed']]));
     const p2 = run('prep', 'cases/結合/テストデータの計画.md', '結合', 'work/results/prep/report-店員-抜け.json', '元/テストケース-利用者.md');
+    // 出力の行を、一部の字「TC-001」で見分けるため
     check('prep は md を渡しても、利用者のいる行の群がないと出す', p2.status === 1 && /TC-001: 「\[準備\] 結合-TC-001」のテストがない/.test(p2.stdout) && !/TC-002/.test(p2.stdout), p2.stdout);
     sec(S1);
     const p3 = run('prep', 'cases/結合/テストデータの計画.md', '結合', 'work/results/prep/report-店員.json', '元/テストケース-利用者.md');
+    // 出力の行を、一部の字「TC-002」で見分けるため
     check('prep は呼び名の利用者がいれば、その行の群を求める', p3.status === 1 && /TC-002:/.test(p3.stdout), p3.stdout);
     sec([U_CLERK]);
     wi('info/準備情報-利用者.json', datas([need('注文が 1 件ある', ['TC-001']), need('確定した注文が 1 件ある', ['TC-002'], { status: 'まだ' })]));
     const v1 = run('verified', 'info/準備情報-利用者.json', '結合', 'work/results/prep/report-店員.json', 'work/results/prep/report-店員.json');
+    // 出力の行を、一部の字「データ.requiredData TC-002」で見分けるため
     check('verified は md を渡さないとき、利用者のいない呼び名の行の要るデータの状態も求める', v1.status === 1 && /データ\.requiredData TC-002: 状態が「まだ」/.test(v1.stdout), v1.stdout);
     const v2 = run('verified', 'info/準備情報-利用者.json', '結合', 'work/results/prep/report-店員.json', 'work/results/prep/report-店員.json', '元/テストケース-利用者.md');
     check('verified は md を渡したとき、利用者のいない呼び名の ID だけの要るデータの行に、状態と群を求めない', v2.status === 0, v2.stdout);
@@ -454,20 +509,24 @@ try {
     w('cases/単体/テストデータの計画-図書.md', '| ID | 作るデータ | 消し方 |\n|---|---|---|\n| BK-11 | 本 1 冊 | 目印で消す |\n| BK-12 | 貸し出し中の本 1 冊 | 目印で消す |\n');
     sec([['READER', '利用者', 'reader.a1b2', 'Zq9-reader-Aa1'], ['LIBRARIAN', '司書', 'librarian.c3d4', 'Zq9-librarian-Bb2'], ['ANY', '司書か館長', 'any.g7h8', 'Zq9-any-Dd4']]);
     const p5 = run('prep', 'cases/単体/テストデータの計画-図書.md', '単体', 'work/results/prep/report-店員-抜け.json', '元/テストケース-図書-群.md');
+    // 出力の行を、一部の字「BK-12: 「[準備] 単体-BK-12」のテストがない」で見分けるため
     check('prep は呼び名のままの _ROLE の利用者がいる「A か B」の行(BK-12)の群を、ほかの呼び名の利用者のいない役割(館長)で外さない', p5.status === 1 && /BK-12: 「\[準備\] 単体-BK-12」のテストがない/.test(p5.stdout) && !/BK-11/.test(p5.stdout), p5.stdout);
     sec(S1);
   }
 
   // proposals: 例 1 は初回(見出しと列の行だけの前の写し)、例 2(予約と確定)は前の写しの承認を残すか、外したか、消したか。
   const np = run('proposals', M('結合'), P('結合'), '元/テストケース-結合.md');
+  // 出力の行を、一部の字「前の突き合わせの写しがない」で見分けるため
   check('proposals は前の写しがないと出す', np.status === 1 && /前の突き合わせの写しがない/.test(np.stdout));
   w(P('結合'), '# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n');
   const nt = run('proposals', M('結合'), P('結合'), '元/テストケース-結合.md');
+  // 出力の行を、一部の字「見出し「テストケースの修正の提案」の下に」で見分けるため
   check('proposals は提案の表を持たない前の写しを出す', nt.status === 1 && /見出し「テストケースの修正の提案」の下に/.test(nt.stdout));
   w(P('結合'), PROPOSAL);
   check('proposals は見出しと列の行だけの前の写しで、承認が空なら合格にする', run('proposals', M('結合'), P('結合'), '元/テストケース-結合.md').status === 0);
   w(M('承認'), `${PROPOSAL}| TC-004 | 注文が 1 件ある | だれ: 店員。 | docs/設計.md:120 | する |\n`);
   const pr1 = run('proposals', M('承認'), P('結合'), '元/テストケース-結合.md');
+  // 出力の行を、一部の字「TC-004: 承認が「する」で、前の突き合わせに ID」で見分けるため
   check('proposals は前の写しにない行の承認を出す', pr1.status === 1 && /TC-004: 承認が「する」で、前の突き合わせに ID、元の文、直す案が同じ行がない/.test(pr1.stdout));
   const RS = `${PROPOSAL}| RS-03 | データ: 確定前の予約が 1 件ある。 | データ: 確定した予約が 1 件ある。 | docs/設計/予約.md:40 | しない |\n`;
   const RS4 = '| RS-04 | 2. 「確定」と出る。 | 2. 「確定済み」と出る。 | docs/設計/予約.md:52 | する |\n';
@@ -476,26 +535,34 @@ try {
   w(P('予約'), `${RS}${RS4}`);
   w(M('予約'), `${RS}${RS4}| RS-05 | 1. 押す。 | 1. 「確定」を押す。 | docs/設計/予約.md:60 | |\n`);
   check('proposals は前の写しと同じ行の承認を合格にする', run('proposals', M('予約'), P('予約'), '元/テストケース-予約確定.md').status === 0);
+  // 直す案を、前の突き合わせの直す案と違う字に置き換えるため
   w(M('予約'), `${RS.replace('データ: 確定した予約が 1 件ある。', 'データ: 確定して 1 日たった予約が 1 件ある。')}${RS4}`);
   check('proposals は直す案が変わった行に残った承認を出す', run('proposals', M('予約'), P('予約'), '元/テストケース-予約確定.md').status === 1);
+  // 直す案を置き換え、承認「しない」を空にするため
   w(M('予約'), `${RS.replace('データ: 確定した予約が 1 件ある。', 'データ: 確定して 1 日たった予約が 1 件ある。').replace('| しない |', '| |')}${RS4}`);
   const pr2 = run('proposals', M('予約'), P('予約'), '元/テストケース-予約確定.md');
+  // 出力の行を、一部の字「承認が外れた提案: RS-03」で見分けるため
   check('proposals は直す案が変わって承認が空になった行を、違反にせず「承認が外れた提案」に出す', pr2.status === 0 && /承認が外れた提案: RS-03/.test(pr2.stdout));
+  // 直す案を変えずに、承認「しない」を空にするため
   w(M('予約'), `${RS.replace('| しない |', '| |')}`);
   const pr3 = run('proposals', M('予約'), P('予約'), '元/テストケース-予約確定.md');
+  // 出力の行を、一部の字「RS-03: 前の突き合わせの承認「しない」の行が」で見分けるため
   check('proposals は承認を空に戻した行と、消した行を出す', pr3.status === 1 && /RS-03: 前の突き合わせの承認「しない」の行が、承認を空か別の値にして/.test(pr3.stdout) && /RS-04: 前の突き合わせの承認「する」の行が、消されて/.test(pr3.stdout));
   // proposals: 人が designing-black-box-test-cases で元の md を直したあとの実行し直し。例 2(予約と確定)は、承認が「する」の RS-04 を元の md に入れた。
   w('元/テストケース-予約確定-直した.md', MD_RS.replace('| 2. 「確定」と出る。 |', '| 2. 「確定済み」と出る。 |'));
   w(M('予約'), RS);
   const pr4 = run('proposals', M('予約'), P('予約'), '元/テストケース-予約確定-直した.md');
+  // 出力の行を、一部の字「元の md で片づいた提案: RS-04」で見分けるため
   check('proposals は元の md で片づいた承認の行が消えたのを、違反にせず「元の md で片づいた提案」に出す', pr4.status === 0 && /元の md で片づいた提案: RS-04/.test(pr4.stdout), pr4.stdout);
   w(M('予約'), `${RS}${RS4}`);
   const pr5 = run('proposals', M('予約'), P('予約'), '元/テストケース-予約確定-直した.md');
+  // 出力の行を、一部の字「RS-04: 承認が「する」で、元の文が」で見分けるため
   check('proposals は元の md で片づいた提案に承認「する」を残した行を出す', pr5.status === 1 && /RS-04: 承認が「する」で、元の文が 元\/テストケース-予約確定-直した\.md の同じ ID の行にない/.test(pr5.stdout), pr5.stdout);
   // 例 3(在庫の引き当て)は、元の md から行 ST-04 を消したので、承認「する」の行が消えてよい。
   w('元/テストケース-在庫-消した.md', '# 在庫のテストケース\n\n| ID | 準備 |\n|---|---|\n| ST-05 | 引き当てる数: 1 |\n');
   w(M('在庫'), PROPOSAL);
   const pr6 = run('proposals', M('在庫'), P('在庫'), '元/テストケース-在庫-消した.md');
+  // 出力の行を、一部の字「元の md で片づいた提案: ST-04」で見分けるため
   check('proposals は元の md から行を消した提案を「元の md で片づいた提案」に出す', pr6.status === 0 && /元の md で片づいた提案: ST-04/.test(pr6.stdout), pr6.stdout);
   // 例 4(図書の貸し出しと返却): 元の文のパスワードの字を「<パスワードの字>」に置き換えた提案は、元の md の同じ ID の行にあるものとして扱い、承認を残す。
   const MD_PW = '# 単体のテストケース\n\n| ID | 準備 |\n|---|---|\n| BK-05 | ユーザー名: librarian01、パスワード: Lib-Pass-77。 |\n';
@@ -504,10 +571,13 @@ try {
   w(P('字の提案'), `${PROPOSAL}${PW_ROW}`);
   w(M('字の提案'), `${PROPOSAL}${PW_ROW}`);
   const pw1 = run('proposals', M('字の提案'), P('字の提案'), '元/テストケース-字の提案.md');
+  // 出力の行を、一部の字「片づいた」で見分けるため
   check('proposals は元の文の <パスワードの字> を、元の md の字に当てて、承認の行を合格にする', pw1.status === 0 && !/片づいた/.test(pw1.stdout), pw1.stdout);
+  // 元の md の、<パスワードの字> のほかの字を変えるため
   w('元/テストケース-字の提案-直した.md', MD_PW.replace('ユーザー名: librarian01', 'ユーザー名: librarian02'));
   w(M('字の提案'), PROPOSAL);
   const pw2 = run('proposals', M('字の提案'), P('字の提案'), '元/テストケース-字の提案-直した.md');
+  // 出力の行を、一部の字「元の md で片づいた提案: BK-05」で見分けるため
   check('proposals は <パスワードの字> のほかの字が元の md と違うとき、「元の md で片づいた提案」に出す', pw2.status === 0 && /元の md で片づいた提案: BK-05/.test(pw2.stdout), pw2.stdout);
 
   // ── urls: lib/、cases/、work/.e2e/try-files/ のコード。例 1(注文の一覧と詳細)は合格の形。──
@@ -529,6 +599,7 @@ try {
   check('urls は credentials.user( も clearState( もないログインの画面を出す', uf2.status === 1 && uf2.stdout.includes('cases/結合/結合-TC-002.e2e.ts:3: /login'), uf2.stdout);
   // 前提条件の「画面:」が仮-番号の行は、準備情報の画面.screens に同じ名前の画面があっても、URL を開かせない。例 1(注文の決済、仮-2)と例 2(図書の貸し出しの一覧、仮-1)。
   const tmp1 = urls(MD1, GUIDE_URL, { 'cases/結合/結合-TC-003.e2e.ts': "await app.open('/orders/5/pay');\n" });
+  // 出力の行を、一部の字「TC-003: 画面: … の URL を決められない」で見分けるため
   check('urls は「画面:」が仮-番号の行(決済(仮-2))が、準備情報の画面.screens の URL を開くと出し、URL を決められない行として出さない', tmp1.status === 1 && tmp1.stdout.includes('cases/結合/結合-TC-003.e2e.ts:1: /orders/5/pay(TC-003 が開いてよい URL: なし)') && !/TC-003: 画面: .* の URL を決められない/.test(tmp1.stdout), tmp1.stdout);
   // 例 1 の違反: 途中で別の行の始まりの画面、クエリ、clearState のないログイン、共有の部品、注記と文字列の目印、helper。
   const u = urls(MD1, GUIDE_URL, {
@@ -546,6 +617,7 @@ try {
   check('urls は注記と文字列の中の目印を ID にせず、lib/ の部品の呼び出しと参照と角括弧の呼び出しを出す', ['lib/helpers/nav.ts:3:', 'lib/helpers/nav.ts:4: const o = app.open;', 'lib/helpers/nav.ts:5: /x', 'cases/結合/準備の確かめ.e2e.ts:2: /orders/5/pay(テストケースの ID を持たない'].every((x) => u.stdout.includes(x)), u.stdout);
   // 例 2(図書の貸し出しと返却): 拾い方と比べ方と読むファイルの違反。
   const MD2 = '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 図書の一覧。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 利用者。画面: なし(API: 貸し出しの API)。データ: 本が 1 冊ある。 |\n| BK-03 | だれ: 利用者。画面: 貸し出し(/loans/:id)。データ: 本が 1 冊ある。 |\n';
+  // md の ID の頭 BK- を、すべて TC- に置き換えるため
   const u2 = urls(MD2.replace(/BK-/g, 'TC-'), (d) => { d.categories.画面.screens = [scr('返却', '/returns')]; }, {
     'cases/結合/結合-TC-02.e2e.ts': "await app.open('/books');\n",
     'cases/結合/結合-TC-03.e2e.ts': [
@@ -568,6 +640,7 @@ try {
     'lib/sessions/x.mjs': "await page.goto('/admin');\n",
   });
   const has = (x) => u2.stdout.includes(x);
+  // 出力の行を、一部の字「TC-01: 画面」で見分けるため
   check('urls は括弧のない画面の行を、URL を決められない行として出さず、API だけの行が開く URL を出す', u2.status === 1 && !/TC-01: 画面:/.test(u2.stdout) && has('cases/結合/結合-TC-02.e2e.ts:1: /books(TC-02 が開いてよい URL: なし)'), u2.stdout);
   // 括弧のない画面(例 2 の図書の一覧)は、準備情報の画面.screens に同じ名前の画面があっても、その URL を開かせない。
   const bareScreen = urls(MD2.replace(/BK-/g, 'TC-'), (d) => { d.categories.画面.screens = [scr('図書の一覧', '/books')]; }, { 'cases/結合/結合-TC-01.e2e.ts': "await app.open('/books');\n" });
@@ -602,10 +675,12 @@ try {
   // 例 2(図書の貸し出しと返却。DB のサービスがなく、件数を数えるだけのサービスと、積み重ねた fixture と、API だけの行を持つ)。
   const MD3 = '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 貸し出しの一覧(仮-1)。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 利用者。画面: なし(API: 貸し出しの API)。データ: 本が 1 冊ある。 |\n| BK-03 | だれ: 司書。画面: 返却(https://lib.example.test/returns?shelf=a、仮-2)。データ: 貸し出し中の本が 1 冊ある。 |\n';
   const t2u = urls(MD3, (d) => { d.categories.画面.screens = [scr('貸し出しの一覧', '/loans')]; }, {
+    // 注文の表の名前 Order を、本の表の名前 Book に置き換えるため
     'lib/data.ts': PREP_DATA.replace(/Order/g, 'Book'),
     'lib/services/seed.ts': "import { defineService } from 'e2e';\nimport { countRows, listTables, type Conn } from '../data.ts';\nexport const seed = defineService({\n  async *start() {\n    const conn: Conn = { url: 'file:work/.e2e-db/test.db' };\n    const tables = await listTables(conn);\n    yield { countRows: () => countRows(conn, tables) };\n  },\n});\n",
     'lib/fixtures.ts': "import { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Book } from './data.ts';\nexport const test = base.extend<{ oneBook: Book; lentBook: Book }, {}, typeof config>({\n  oneBook: async ({ services }, use) => { await use({ id: newTestId('単体-BK-01') }); },\n  lentBook: async ({ oneBook, request }, use) => { await request.post('/api/loans', { data: { id: oneBook.id } }); await use(oneBook); },\n});\n",
     'cases/単体/準備の確かめ.e2e.ts': "import { describe, expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\ndescribe('[準備] 単体-BK-02', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', async ({ services, oneBook }) => {\n    expect(await services.seed.countRows()).toBeTruthy();\n  });\n});\ndescribe(\"[準備] 単体-BK-03\", { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'librarian' }, async ({ app, lentBook }) => {\n    await app.open('/returns?shelf=a');\n  });\n});\n",
+    // 結合の試しのファイルを、単体の BK-01 の、前提条件の画面を開かない試しのファイルに置き換えるため
     'cases/単体/試し-BK-01.e2e.ts': TRY.replace(/結合-TC-001/g, '単体-BK-01').replace(/TC-001/g, 'BK-01').replace("  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n", "  // 前提条件の画面は仮-1 で、テストケースが URL を決めていないので開かない。\n").replace(/oneOrder/g, 'oneBook'),
     'work/.e2e/try-files/試し-BK-03.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.test/returns?shelf=a');\n});\n",
   }, '単体');
@@ -668,6 +743,7 @@ try {
     'lib/auth.setup.e2e.ts': "await page.goto('/signin');\nawait page.goto('/loans');\nawait page.goto('/books');\n",
     'cases/単体/単体-BK-03.e2e.ts': "import { userFor } from '../../lib/users.mjs';\nawait app.open('https://lib.example.test/returns?shelf=a');\nawait credentials.user(userFor('司書'));\nawait app.open('/signin');\n",
   }, '単体');
+  // 出力の行を、一部の字「単体-BK-03」で見分けるため
   check('urls は準備情報のログインの画面(/signin)を、auth.setup とテストの入り直しに許し、auth.setup が開く途中の画面を出す', a2.status === 1 && a2.stdout.includes('lib/auth.setup.e2e.ts:2: /loans(auth.setup が開いてよい URL: /signin、/books)') && !/単体-BK-03/.test(a2.stdout), a2.stdout);
   const a3 = urls(MD1, (d) => { d.categories.ログイン.urls = {}; }, { 'cases/結合/結合-TC-001.e2e.ts': "await app.open('/orders?status=open');\n" });
   check('urls は準備情報のログイン.urls の URL の欄の抜けを出す', a3.status === 1 && a3.stdout.includes('準備情報.json に、ログイン.urls.loginUrl の値がない') && a3.stdout.includes('準備情報.json に、ログイン.urls.homeUrl の値がない'), a3.stdout);
@@ -730,10 +806,12 @@ try {
   w('元/テストケース-外部.md', EXT);
   w(M('外部'), `| ID | 種類 |\n|---|---|\n| BK-31 | 一致 |\n| BK-32 | 一致 |\n| MB-05 | 値を決めていない |\n\n${PROPOSAL}| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 確認メールのリンクの用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | |\n`);
   const ue1 = run('undecided', '元/テストケース-外部.md', M('外部'));
+  // 出力の行を、一部の字「BK-3[12]」で見分けるため
   check('undecided は URL を決めた「なし(外部: …)」の行を見ず、URL を決めていない行に、画面の URL の根拠の提案を求める', ue1.status === 1 && !/BK-3[12]/.test(ue1.stdout) && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ue1.stdout), ue1.stdout);
   w(M('外部'), `| ID | 種類 |\n|---|---|\n| BK-31 | 一致 |\n| BK-32 | 一致 |\n| MB-05 | 値を決めていない |\n\n${PROPOSAL}| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 確認メールのリンクの用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | |\n| MB-05 | 1. 準備した確認メールのリンクを押す。 | 1. ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。 | テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない | |\n`);
   w('work/.e2e/try-files/試し-MB-05.e2e.ts', "await screen.getByRole('link', '登録').tap();\n");
   const ue2 = run('undecided', '元/テストケース-外部.md', M('外部'));
+  // 出力の行を、一部の字「MB-05: 前提条件の「画面:」の URL」で見分けるため
   check('undecided は URL を決めていない「なし(外部: …)」の行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ue2.status === 1 && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-MB-05\.e2e\.ts がある/.test(ue2.stdout) && !/BK-3[12]/.test(ue2.stdout) && !/提案の行がない|行で、表/.test(ue2.stdout), ue2.stdout);
   rm('work/.e2e/try-files');
 
@@ -742,6 +820,7 @@ try {
   w('work/.e2e/try-files/試し-BK-41.e2e.ts', "await app.open('/books');\n");
   w('work/.e2e/try-files/試し-TC-041.e2e.ts', "await app.open('/orders');\n");
   const pt = run('undecided', '元/テストケース-括弧の中.md', M('括弧の中'));
+  // 出力の行を、一部の字「BK-41: 前提条件の「だれ:」の呼び名か「データ:」が仮」で見分けるため
   check('undecided は「だれ:」の呼び名が仮-番号を持つ行の試しのテストのファイルを出し、ほかの行の試しは出さない', pt.status === 1 && /BK-41: 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行\(テストケースが利用者かデータを決めていない行\)に、試しのテストのファイル/.test(pt.stdout) && !/TC-041/.test(pt.stdout), pt.stdout);
   rm('work/.e2e/try-files');
   // 例 3(予約と確定): 「データ:」が仮-番号を持つ行も、試しを書かない。
@@ -749,12 +828,14 @@ try {
   w(M('データの仮'), `| ID | 種類 |\n|---|---|\n| RS-21 | 値を決めていない |\n\n${PROPOSAL}| RS-21 | データ: 確定前の予約が 仮-8 件ある。 | データ: 確定前の予約が <決める値: 予約の件数> 件ある。 | テストケースが値を決めていない(仮-8)。決める値がない | |\n`);
   w('cases/予約/試し-RS-21.e2e.ts', "await app.open('/reservations');\n");
   const pd = run('undecided', '元/テストケース-データの仮.md', M('データの仮'));
+  // 出力の行を、一部の字「RS-21: 前提条件の「だれ:」の呼び名か「データ:」が仮」で見分けるため
   check('undecided は「データ:」が仮-番号を持つ行の試しのテストのファイルを出す', pd.status === 1 && /RS-21: 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行/.test(pd.stdout), pd.stdout);
   rm('cases/予約');
 
   rmCode();
   w('元/見出しなし.md', MD1);
   const nh = run('urls', '元/見出しなし.md', 'info/準備情報-URL.json');
+  // 出力の行を、一部の字「1 行目が「# <工程>のテストケース」でない」で見分けるため
   check('urls は 1 行目が「# <工程>のテストケース」でない md を 2 にする', nh.status === 2 && /1 行目が「# <工程>のテストケース」でない/.test(nh.stdout));
 
   // counts: 例 1 は表の一覧と前と後が同じで、実行の中の時刻。例 2 は数の違う表と、一覧の抜けと、一覧にない表と、整数でない件数と、別の実行の時刻。
@@ -776,6 +857,7 @@ try {
   check('counts は実行の中の時刻で、表の一覧と前と後が同じで、問い合わせの文が lib/ にあり、消した行が準備情報に合えば合格', c1.status === 0, c1.stdout);
   w('work/results/try/counts.json', JSON.stringify({ ...C1, startedAt: '2026-11-30T00:00:00.000Z', tables: ['loans', 'books', 'stock_holds', 'notes', 'sessions', 'login_logs'], before: { loans: 1, books: 4, notes: -1, sessions: 0, login_logs: 0 }, after: { loans: 3, books: 4, audit_logs: 2, notes: -1, sessions: 0, login_logs: 0 } }));
   const cn = run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', 'info/準備情報-数.json');
+  // 出力の行を、一部の字「loans: 前 1、後 3」で見分けるため
   check('counts は数の違う表と、数えていない表と、一覧にない表と、整数でない件数と、実行の外の時刻を出す', cn.status === 1 && /loans: 前 1、後 3/.test(cn.stdout) && /stock_holds: 表の一覧にあり、before にない/.test(cn.stdout) && /audit_logs: before か after にあり、表の一覧にない/.test(cn.stdout) && /notes: before の件数「-1」が 0 以上の整数でない/.test(cn.stdout) && /startedAt「2026-11-30T00:00:00.000Z」が/.test(cn.stdout), cn.stdout);
   w('work/results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', before: { orders: 3 }, after: { orders: 3 } }));
   check('counts は表の一覧がないと 1', run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', 'info/準備情報-数.json').status === 1);
@@ -784,6 +866,7 @@ try {
   // 確認の方法(レビュー 3): 表 1 つだけを手で書いた counts.json を違反にする。例 1 は、サーバーの DB で、問い合わせの文と消した行の記録がない。
   w('work/results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', tables: ['orders'], before: { orders: 3 }, after: { orders: 3 } }));
   const ch1 = run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', 'info/準備情報-数.json');
+  // 出力の行を、一部の字「listQuery「」が、準備情報の」で見分けるため
   check('counts は表 1 つだけを手で書いた counts.json(サーバーの DB)を、問い合わせの文と消した行がないとして出す', ch1.status === 1 && /listQuery「」が、準備情報の データ\.counting\.listQuery と違う/.test(ch1.stdout) && /removed\(removeLoginRows が表ごとに消した行の数\)がない/.test(ch1.stdout) && /sessions: 準備情報の データ\.cleanupRows の表が/.test(ch1.stdout), ch1.stdout);
   // 例 2(図書の貸し出しと返却。ファイルの DB): 準備の検査が DB のファイルから表の一覧を読み、表 1 つだけの counts.json を出す。
   rm('lib/data.ts');
@@ -801,6 +884,7 @@ try {
   check('counts はファイルの DB の表の一覧と同じ tables と、lib/services/ の問い合わせの文を合格にする', c2.status === 0, c2.stdout);
   w('work/results/try/counts.json', JSON.stringify({ ...C2, tables: ['books'], before: { books: 2 }, after: { books: 2 }, removed: { tokens: 2, loans: 1 } }));
   const ch2 = run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', 'info/準備情報-数-図書.json');
+  // 出力の行を、一部の字「loans: DB のファイルにあり」で見分けるため
   check('counts は表 1 つだけを手で書いた counts.json(ファイルの DB)と、準備情報にない表の removed を出す', ch2.status === 1 && /loans: DB のファイルにあり、/.test(ch2.stdout) && /tokens: DB のファイルにあり、/.test(ch2.stdout) && /loans: work\/results\/try\/counts\.json の removed にあり、準備情報の データ\.cleanupRows にない/.test(ch2.stdout), ch2.stdout);
   // 準備情報の欄の抜けと、表の名前を書き並べた問い合わせと、lib/ にない問い合わせの文。例 3(在庫の引き当て)。問い合わせの文が lib/ の外(work/)にあっても、lib/ にないとする。
   rm('lib/services/seed.ts');
@@ -808,6 +892,7 @@ try {
   wi('info/準備情報-数-抜け.json', counting("SELECT 'stocks' AS name UNION SELECT 'holds'", 'なし', []), (d) => { delete d.categories.データ.counting.dbFile; delete d.categories.データ.cleanupRows; });
   w('work/results/try/counts.json', JSON.stringify({ startedAt: '2026-12-01T00:00:01.000Z', tables: ['stocks', 'holds'], listQuery: "SELECT 'stocks' AS name UNION SELECT 'holds'", before: { stocks: 1, holds: 0 }, after: { stocks: 1, holds: 0 }, removed: {} }));
   const ch3 = run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', 'info/準備情報-数-抜け.json');
+  // 出力の行を、一部の字「データ.counting.dbFile がない」で見分けるため
   check('counts は準備情報の欄の抜けと、表の名前を書き並べた問い合わせと、lib/ のコードにない問い合わせの文を出す', ch3.status === 1 && /データ\.counting\.dbFile がない/.test(ch3.stdout) && /データ\.cleanupRows がない/.test(ch3.stdout) && /stocks: 準備情報の データ\.counting\.listQuery が、表の名前を書き並べている/.test(ch3.stdout) && /lib\/ のコードの中にない/.test(ch3.stdout), ch3.stdout);
   rm('work/.e2e-db'); rm('work/logs');
 
@@ -821,15 +906,18 @@ try {
   check('準備の検査 6 の種類と扱いの正規表現が合う', run('table', M('種類'), '-', KIND, '扱い=^期待結果のまま書く$').status === 0);
   w(M('古い'), '| ID | 種類 | 扱い |\n|---|---|---|\n| TC-001 | 食い違う | アプリの実際に合わせて書く |\n');
   const old = run('table', M('古い'), '-', KIND, '扱い=^期待結果のまま書く$');
+  // 出力の行を、一部の字「列「種類」」で見分けるため
   check('準備の検査 6 は古い種類と扱いの値を 1 にする', old.status === 1 && /列「種類」/.test(old.stdout) && /列「扱い」/.test(old.stdout));
   w(M('埋める'), '| ID | 種類 | 扱い |\n|---|---|---|\n| ST-01 | 埋める | 期待結果のまま書く |\n| ST-02 | 一致、埋める | 期待結果のまま書く |\n');
   const fl = run('table', M('埋める'), '-', KIND);
+  // 出力の行を、一部の字「ST-01」で見分けるため
   check('準備の検査 6 は、アプリから値を埋めた種類「埋める」を 1 にする', fl.status === 1 && /ST-01/.test(fl.stdout) && /ST-02/.test(fl.stdout));
 
   w('package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '^0.17.2' } }));
   w('package-lock.json', JSON.stringify({ packages: { 'node_modules/e2e': { version: '0.26.1' }, 'node_modules/@e2e-dev/web': { version: '0.17.2' } } }));
   w('.npmrc', 'save-exact=true\n');
   const pins = run('pins');
+  // 出力の行を、一部の字「0.17.2」で見分けるため
   check('pins は ^ の版と .npmrc の足りない行を出す', pins.status === 1 && /\^0\.17\.2/.test(pins.stdout) && /engine-strict/.test(pins.stdout));
   // 環境に既に入っている e2e を使う形: node_modules が環境の node_modules へのリンクで、package-lock.json がない。リンク先の版を比べる。
   {
@@ -843,6 +931,7 @@ try {
     check('pins は node_modules が環境の node_modules へのリンクのとき、package-lock.json を求めず、リンク先の版が同じなら合格にする', pl.status === 0, pl.stdout);
     w('package.json', JSON.stringify({ devDependencies: { e2e: '0.26.2', '@e2e-dev/web': '0.17.2' } }));
     const pl2 = run('pins');
+    // 出力の行を、一部の字「node_modules(環境の node_modules」で見分けるため
     check('pins は リンク先の版が package.json と違うと出す', pl2.status === 1 && /node_modules\(環境の node_modules へのリンク\): e2e の版が 0\.26\.1/.test(pl2.stdout), pl2.stdout);
     fs.unlinkSync(path.join(tmp, 'node_modules'));
     rm('環境');
@@ -869,9 +958,11 @@ try {
     w('e2e.config.ts', `${before}// ${U_MANAGER[2]} ${U_MANAGER[3]}\n`);
     const r = run('secrets');
     conf();
+    // 出力の行を、一部の字「e2e.config.ts: 秘密の値が 2 種類ある」で見分けるため
     check('secrets は e2e.config.ts の ID とパスワードの値を、2 種類として出す', r.status === 1 && /e2e\.config\.ts: 秘密の値が 2 種類ある/.test(r.stdout) && noValues(r.stdout), r.stdout);
   }
   const rid = sw('reports/結果-結合-1.html', `<p>${U_CLERK[2]}</p>`);
+  // 出力の行を、一部の字「reports/結果-結合-1.html: 秘密の値が 1」で見分けるため
   check('secrets は ID の値も秘密の値として探す', rid.status === 1 && /reports\/結果-結合-1\.html: 秘密の値が 1 種類ある/.test(rid.stdout) && noValues(rid.stdout), rid.stdout);
   check('secrets は探す先の外(work/results/、work/logs/、e2e のフォルダの直下の md)の値を見ない', (() => { w('work/results/x/log.txt', U_CLERK[3]); w('work/logs/app.log', U_CLERK[3]); w('メモ.md', U_CLERK[3]); const r = run('secrets'); rm('work/results/x'); rm('work/logs'); rm('メモ.md'); return r.status === 0; })());
   {
@@ -882,14 +973,17 @@ try {
     sec([['SHORT', '店員', 'e2e-ab', 'Pw-12']]);
     w('lib/a.ts', "const a = 'e2e-ab';\n");
     const r6s = run('secrets');
+    // 出力の行を、一部の字「lib/a.ts: 秘密の値が 1 種類ある」で見分けるため
     check('secrets はちょうど 6 字の値を探す', r6s.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(r6s.stdout) && !r6s.stdout.includes('e2e-ab'), r6s.stdout);
     sec([['SHORT', '店員', 'e2e-a', 'Pw-12']], [['E2E_GEN', '店長', 'e2e-gen', 'Zq9-gen-Gg7']]);
     w('lib/a.ts', "const c = 'Zq9-gen-Gg7';\n");
     const r2s = run('secrets');
+    // 出力の行を、一部の字「lib/a.ts: 秘密の値が 1 種類ある」で見分けるため
     check('secrets は generated.env の値も探す', r2s.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(r2s.stdout) && !r2s.stdout.includes('Zq9-gen-Gg7'), r2s.stdout);
     rm('lib/a.ts');
     sec([U_CLERK], [['CLERK', '店員', 'e2e-clerk-2', 'Zq9-gen-Cc1']]);
     const r3s = run('secrets');
+    // 出力の行を、一部の字「CLERK: secrets/users.env と」で見分けるため
     check('secrets は 2 つのファイルの同じ <名前> を、名前だけで出す', r3s.status === 1 && /CLERK: secrets\/users\.env と secrets\/generated\.env の両方にある/.test(r3s.stdout) && noValues(r3s.stdout, ['e2e-clerk-2', 'Zq9-gen-Cc1', ...VALUES]), r3s.stdout);
     sec(S1);
   }
@@ -899,9 +993,11 @@ try {
     w('cases/結合/テストケース-字.md', '# 結合のテストケース\n\n| ID | 準備 |\n|---|---|\n| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 |\n');
     check('secrets は渡した元の md そのものを探す先から外す', run('secrets', 'cases/結合/テストケース-字.md').status === 0);
     const r0 = run('secrets');
+    // 出力の行を、一部の字「cases/結合/テストケース-字.md: 秘密の値が 1」で見分けるため
     check('secrets は元の md を渡さないと、cases/ の下の md の値を出す', r0.status === 1 && /cases\/結合\/テストケース-字\.md: 秘密の値が 1 種類ある/.test(r0.stdout) && !r0.stdout.includes('Shop-Pass-01'), r0.stdout);
     w(M('字'), `${PROPOSAL}| TC-051 | パスワードの欄に入れる値: Shop-Pass-01。 | パスワードの欄に入れる値: <決める値: 店員のパスワード>。 | docs/x.md:1 | |\n`);
     const rm1 = run('secrets', 'cases/結合/テストケース-字.md');
+    // 出力の行を、一部の字「cases/字/突き合わせ.md: 秘密の値が 1 種類ある」で見分けるため
     check('secrets は元の md の値が突き合わせに写っていれば出し、値は出さない', rm1.status === 1 && /cases\/字\/突き合わせ\.md: 秘密の値が 1 種類ある/.test(rm1.stdout) && !/テストケース-字/.test(rm1.stdout) && !rm1.stdout.includes('Shop-Pass-01'), rm1.stdout);
     w(M('字'), `${PROPOSAL}| TC-051 | パスワードの欄に入れる値: <パスワードの字>。 | パスワードの欄に入れる値: <決める値: 店員のパスワード>。 | docs/x.md:1 | |\n`);
     check('secrets は突き合わせでは <パスワードの字> に置き換わり、ほかに写っていないとき合格にする', run('secrets', 'cases/結合/テストケース-字.md').status === 0);
@@ -910,6 +1006,7 @@ try {
   }
   // git の除外: git のリポジトリの中では、.git/info/exclude か .gitignore で e2e/secrets/ を除外していないと違反。リポジトリの外では見ない。
   {
+    // 出力の行を、一部の字「git の除外」で見分けるため
     check('secrets は git のリポジトリの外では、git の除外を見ない', !/git の除外/.test(run('secrets').stdout));
     const repo = path.join(tmp, 'app-git');
     const e2e = path.join(repo, 'e2e');
@@ -918,6 +1015,7 @@ try {
     fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), env3(U_CLERK));
     const inRepo = () => spawnSync(process.execPath, [script, e2e, 'secrets'], { encoding: 'utf8', env: gitEnv });
     const g0 = inRepo();
+    // 出力の行を、一部の字「secrets/ が git の除外にない」で見分けるため
     check('secrets は git のリポジトリの中で、e2e/secrets/ が git の除外にないと出し、値は出さない', g0.status === 1 && /secrets\/ が git の除外にない/.test(g0.stdout) && noValues(g0.stdout), g0.stdout);
     fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'e2e/secrets/\ne2e/work/\n');
     const g1s = inRepo();
@@ -929,21 +1027,26 @@ try {
   const pr = (users, gen = null, info = 'info/準備情報.json') => { sec(users, gen); const r = run('passwords', info); sec(S1); return r; };
   check('passwords はどこにも含まれないとき 0', pr(S1).status === 0);
   const pwa = pr([['STORE_MANAGER_X', '店長', 'boss.u1i2', 'manager']]);
+  // 出力の行を、一部の字「パスワードの変数」で見分けるため
   check('passwords は利用者の名前に含まれる値を、<名前> と場所だけで出す(当たった字も値も出さない)', pwa.status === 1 && /パスワードの変数 E2E_USER_STORE_MANAGER_X_PASSWORD の値が、users\.env の STORE_MANAGER_X の利用者の名前 に含まれる/.test(pwa.stdout) && !/manager/.test(pwa.stdout) && !pwa.stdout.includes('boss.u1i2'), pwa.stdout);
   const pwb = pr([U_CLERK], [['E2E_SHOP', 'shopper-role', 'e2e-shop', 'shopper']]);
+  // 出力の行を、一部の字「E2E_USER_E2E_SHOP_PASSWORD」で見分けるため
   check('passwords は generated.env の _ROLE に含まれる値を、<名前> と場所だけで出す', pwb.status === 1 && /E2E_USER_E2E_SHOP_PASSWORD の値が、generated\.env の E2E_SHOP の _ROLE に含まれる/.test(pwb.stdout) && !/shopper/.test(pwb.stdout), pwb.stdout);
   w('cases/結合/p.e2e.ts', "import { test } from 'e2e';\ntest('shopper の注文が出る', async () => {});\n");
   w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) test.setup(`${u.name} でログインする`, async () => {});\ntest.describe('shopper のログイン', () => {});\n");
   const pwc = pr([['CLERK', '店員', 'clerk.k7q2', 'shopper']]);
+  // 出力の行を、一部の字「cases/結合/p.e2e.ts:2 のテストの題名」で見分けるため
   check('passwords は cases/ と lib/ のテストの題名に含まれる値を、ファイルと行だけで出す', pwc.status === 1 && /cases\/結合\/p\.e2e\.ts:2 のテストの題名 に含まれる/.test(pwc.stdout) && /lib\/auth\.setup\.e2e\.ts:4 のテストの題名 に含まれる/.test(pwc.stdout) && !/lib\/auth\.setup\.e2e\.ts:3/.test(pwc.stdout) && !/shopper/.test(pwc.stdout), pwc.stdout);
   rm('cases/結合/p.e2e.ts'); rm('lib/auth.setup.e2e.ts');
   wi('info/準備情報-pw.json', (d) => { d.meta.subtitle = 'shopper の画面'; });
   const pwd = pr([['CLERK', '店員', 'clerk.k7q2', 'shopper']], null, 'info/準備情報-pw.json');
+  // 出力の行を、一部の字「準備情報の文字 $.meta.subtitle に含まれる」で見分けるため
   check('passwords は準備情報の文字に含まれる値を、欄の道筋だけで出す', pwd.status === 1 && /準備情報の文字 \$\.meta\.subtitle に含まれる/.test(pwd.stdout) && !/shopper/.test(pwd.stdout), pwd.stdout);
   check('passwords は準備情報の引数がないと 2', run('passwords').status === 2);
 
   w('cases/結合/試し-TC-001.e2e.ts', '');
   const tf = run('tryfiles');
+  // 出力の行を、一部の字「cases/結合/試し-TC-001.e2e.ts」で見分けるため
   check('tryfiles は cases/<工程>/ の試しのファイルを出す', tf.status === 1 && /cases\/結合\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている/.test(tf.stdout), tf.stdout);
   rm('cases/結合/試し-TC-001.e2e.ts');
   w('work/.e2e/try-files/試し-TC-001.e2e.ts', '');
@@ -960,34 +1063,45 @@ try {
   const in0 = run('info', 'info/準備情報-土台.json');
   check('info は SCHEMA の形に合う準備情報.json を合格にする(E2E-<…>- の目印を、山かっこのままとしない)', in0.status === 0, in0.stdout);
   const in1 = gi('info/準備情報-欄.json', (d) => { delete d.categories.画面.language.configSpec; delete d.meta.subtitle; delete d.categories.用語; });
+  // 出力の行を、一部の字「欄 configSpec がない」で見分けるため
   check('info は欄が欠けた準備情報.json を出す', in1.status === 1 && /欄 configSpec がない/.test(in1.stdout) && /欄 subtitle がない/.test(in1.stdout) && /欄 用語 がない/.test(in1.stdout), in1.stdout);
   const in2 = gi('info/準備情報-部品.json', (d) => { d.categories.画面の部品.components = d.categories.画面の部品.components.filter((r) => !r.name.startsWith('確認のダイアログ')); });
+  // 出力の行を、一部の字「name が「確認のダイアログ」を持つ行がない」で見分けるため
   check('info は部品の 5 つの行の欠けを出す', in2.status === 1 && /name が「確認のダイアログ」を持つ行がない/.test(in2.stdout) && !/「マウスを重ねると出る操作」を持つ行がない/.test(in2.stdout), in2.stdout);
   const in3 = gi('info/準備情報-言語.json', (d) => { d.categories.画面.language.locale = v('日本語'); });
+  // 出力の行を、一部の字「画面.language.locale が「日本語」で」で見分けるため
   check('info は BCP 47 でない画面の言語を出す', in3.status === 1 && /画面\.language\.locale が「日本語」で、ja-JP のような BCP 47 の語でない/.test(in3.stdout), in3.stdout);
   const in4 = gi('info/準備情報-言語の指定.json', (d) => { d.categories.画面.language.configSpec = v("web({ browser: 'chromium', locale: 'en-US' })"); });
+  // 出力の行を、一部の字「locale: 'ja-JP' を持たない」で見分けるため
   check('info は configSpec が画面の言語の locale を持たないと出す', in4.status === 1 && /locale: 'ja-JP' を持たない/.test(in4.stdout), in4.stdout);
   const in5 = gi('info/準備情報-山.json', (d) => {
     d.categories.アプリの前提.premises = [{ id: 'p1', name: '非同期の処理', value: '<中身>', evidence: EV }];
     d.categories.環境.shape.runningUrl = v('<URL か「なし」>');
   });
+  // 出力の行を、一部の字「premises[0].value: 中身が「<…>」のまま」で見分けるため
   check('info は「<…>」の雛形の字のままの値を、欄の場所とともに出す', in5.status === 1 && /premises\[0\]\.value: 中身が「<…>」のまま/.test(in5.stdout) && /runningUrl\.value: 中身が「<…>」のまま/.test(in5.stdout), in5.stdout);
   const in6 = gi('info/準備情報-コード.json', (d) => {
     d.categories.アプリの前提.premises = [['画面の言語の設定', '<html lang="ja">'], ['入力の欄', '<input placeholder="名前">'], ['一覧の型', '<T>'], ['ログインのボタン', '<button>ログイン</button>']].map(([name, value], i) => ({ id: `p${i}`, name, value, evidence: EV }));
   });
   check('info は HTML のタグと型のようなコードの字の値を、「<…>」のままと見ない', in6.status === 0, in6.stdout);
   const in7 = gi('info/準備情報-状態.json', datas([need('注文が 1 件ある', ['TC-001'], { status: '通った' })]));
+  // 出力の行を、一部の字「requiredData[0].status: "通った"」で見分けるため
   check('info は状態が 3 つの値のほかの行を出す', in7.status === 1 && /requiredData\[0\]\.status: "通った" は できている、まだ、確かめていない のどれでもない/.test(in7.stdout), in7.stdout);
   const in8 = gi('info/準備情報-値.json', (d) => { d.categories.データ.db.checkColumn = v('orders'); d.categories.データ.db.marker = v('TEST-'); });
+  // 出力の行を、一部の字「checkColumn が「orders」」で見分けるため
   check('info は形に合わない確かめに使う表と列と、E2E- で始まらない目印を出す', in8.status === 1 && /checkColumn が「orders」/.test(in8.stdout) && /marker が「TEST-」で、E2E- で始まらない/.test(in8.stdout), in8.stdout);
   const in9 = gi('info/準備情報-選択肢.json', (d) => { d.categories.環境.shape.shape = v('その都度'); d.categories.データ.db.kind = v('oracle'); });
+  // 出力の行を、一部の字「"その都度" は」で見分けるため
   check('info は閉じた選択肢に合わない形と DB の種類を出す', in9.status === 1 && /"その都度" は/.test(in9.stdout) && /"oracle" は sqlite、postgres、mysql、sqlserver のどれでもない/.test(in9.stdout), in9.stdout);
   for (const k of ['postgres', 'mysql', 'sqlserver']) { const g = gi(`info/準備情報-${k}.json`, (d) => { d.categories.データ.db.kind = v(k); }); check(`info は DB の種類の ${k} を受け付ける`, g.status === 0, g.stdout); }
   const in10 = gi('info/準備情報-題名.json', (d) => { d.meta.title = '注文の店の準備'; });
+  // 出力の行を、一部の字「「注文の店 E2E テスト準備情報」でない」で見分けるため
   check('info は題名が「<アプリの名前> E2E テスト準備情報」でないと出す', in10.status === 1 && /「注文の店 E2E テスト準備情報」でない/.test(in10.stdout), in10.stdout);
   const in11 = gi('info/準備情報-前の欄.json', (d) => { d.categories.アカウント.accounts = []; d.categories.アカウント.passwordFile = v('ない'); });
+  // 出力の行を、一部の字「アカウント: 決まっていない欄 accounts」で見分けるため
   check('info は アカウント の前の形の欄(accounts、passwordFile)を出す', in11.status === 1 && /アカウント: 決まっていない欄 accounts/.test(in11.stdout) && /アカウント: 決まっていない欄 passwordFile/.test(in11.stdout), in11.stdout);
   const in12 = gi('info/準備情報-足し方.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); d.categories.アカウント.addMethod = v('ユーザーが足した'); });
+  // 出力の行を、一部の字「usersFile.value」で見分けるため
   check('info は アカウント.usersFile と addMethod の形に合わない値を出す', in12.status === 1 && /usersFile\.value: "secrets\/users\.env" は e2e\/secrets\/users\.env のどれでもない/.test(in12.stdout) && /addMethod\.value: 形 .* に合わない/.test(in12.stdout), in12.stdout);
   check('info は JSON でないファイルを 2 にする', run('info', 'info/準備情報-壊れ.json').status === 2);
   check('info は準備情報.json の引数がないと 2', run('info').status === 2);
@@ -1007,6 +1121,7 @@ try {
   w('lib/準備の確かめ-土台.e2e.ts', "import { test } from 'e2e';\ntest.describe('[準備] テスト用の DB の操作', () => {\n  test('作成: 極端な値の行を足して読める', async ({ app }) => {\n    await app.goto('/orders');\n  });\n});\n");
   w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\ntest('clerk でログインする', async ({ app }) => {\n  await app.goto('/admin');\n});\n");
   const uu = run('urls', '-', 'info/準備情報-土台.json');
+  // 出力の行を、一部の字「lib/準備の確かめ-土台.e2e.ts:4」で見分けるため
   check('urls - は、テストのファイルが開く URL と、auth.setup が開く準備情報にない URL を出す', uu.status === 1 && /lib\/準備の確かめ-土台\.e2e\.ts:4: \/orders\(テストケースの ID を持たない部品は URL を開かない\)/.test(uu.stdout) && /lib\/auth\.setup\.e2e\.ts:3: \/admin\(auth\.setup が開いてよい URL: \/login、\/orders\)/.test(uu.stdout), uu.stdout);
   rmCode();
 
@@ -1017,6 +1132,7 @@ try {
   check('crud は群「[準備] テスト用の DB の操作」の 5 つのテストがすべて合格した report を合格にする', run('crud', 'work/results/prep/report-crud.json').status === 0);
   w('work/results/prep/report-crud-違う.json', report([...CRUD.slice(1).map((t, i) => [[G, t], i === 0 ? 'failed' : 'passed']), [['[準備] 結合-TC-001', CRUD[0]], 'passed']]));
   const cr = run('crud', 'work/results/prep/report-crud-違う.json');
+  // 出力の行を、一部の字「テスト「作成: 極端な値の行を足して読める」がない」で見分けるため
   check('crud は、ないテスト(別の群の同じ題名は数えない)と、落ちたテストを出す', cr.status === 1 && /テスト「作成: 極端な値の行を足して読める」がない/.test(cr.stdout) && /読み取り: 行を読み、数え、表と列の一覧を調べられる: failed/.test(cr.stdout), cr.stdout);
   check('crud は report の引数がないと 2', run('crud').status === 2);
   const SIX = '作成: 値なしの行を作らない(値なしを許す列が、主キーと確かめに使う列とほかの必須の列のほかにない)';
@@ -1053,49 +1169,66 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     cdb.exec('DELETE FROM users');
     cdb.close();
     const tdMid = run('teardown', tdInfo());
+    // 出力の行を、一部の字「テスト用の DB のファイルが、止めたあとに残っている」で見分けるため
     check('teardown は、止めたあとに DB のファイルが残っていると違反にする', tdMid.status === 1 && /テスト用の DB のファイルが、止めたあとに残っている/.test(tdMid.stdout), tdMid.stdout);
     fs.rmSync(live);
     const tdOk = run('teardown', tdInfo());
+    // 出力の行を、一部の字「KEEP_USERS」で見分けるため
     check('teardown は、lib/users.mjs の 2 つの部品を持ち、after のあとで removeUsers を呼び、写しを残して DB のファイルを消したサービスを合格にする(KEEP_USERS は見ない)', tdOk.status === 0 && !/KEEP_USERS/.test(tdOk.stdout), tdOk.stdout);
     const tdNoCopy = run('teardown', tdInfo({ copy: 'なし' }));
+    // 出力の行を、一部の字「表の写し(例」で見分けるため
     check('teardown は、sqlite で表の写しを指さない dbFile を違反にする', tdNoCopy.status === 1 && /表の写し\(例: work\/logs\/counts-db\.sqlite\)/.test(tdNoCopy.stdout), tdNoCopy.stdout);
     w('lib/services/db.ts', 'const after = 1; /* after */\nwriteCounts({ after });\n// await removeUsers();\n');
     const tdNoCall = run('teardown', tdInfo());
+    // 出力の行を、一部の字「lib/services/: removeUsers」で見分けるため
     check('teardown は、removeUsers を呼ばないサービスを違反にする(注記の中の呼び出しは数えない)', tdNoCall.status === 1 && /lib\/services\/: removeUsers を呼ぶサービスがない/.test(tdNoCall.stdout), tdNoCall.stdout);
     w('lib/services/db.ts', 'await removeUsers(db);\nconst after = 1;\nwriteCounts({ after });\n');
     const tdEarly = run('teardown', tdInfo());
+    // 出力の行を、一部の字「lib/services/db.ts」で見分けるため
     check('teardown は、after を書く前に removeUsers を呼ぶサービスを違反にする', tdEarly.status === 1 && /lib\/services\/db\.ts: removeUsers を、終わりの件数\(after\)を書く前に呼んでいる/.test(tdEarly.stdout), tdEarly.stdout);
+    // DB の接続を渡さずに addUser と removeUsers を呼ぶサービスを作るため
     w('lib/services/db.ts', SVC.replace('addUser(db)', 'addUser()').replace('removeUsers(db)', 'removeUsers( )'));
     const tdNoArg = run('teardown', tdInfo());
+    // 出力の行を、一部の字「lib/services/db.ts: addUser を」で見分けるため
     check('teardown は、DB の接続を渡さずに addUser と removeUsers を呼ぶサービスを違反にする', tdNoArg.status === 1 && /lib\/services\/db\.ts: addUser を、DB の接続を渡さずに呼んでいる/.test(tdNoArg.stdout) && /lib\/services\/db\.ts: removeUsers を、DB の接続を渡さずに呼んでいる/.test(tdNoArg.stdout), tdNoArg.stdout);
     w('lib/services/db.ts', SVC);
+    // DB の接続を受ける引数を持たない addUser を作るため
     usersLib(USERS_LIB.replace('addUser(db)', 'addUser()'));
     const tdNoParam = run('teardown', tdInfo());
+    // 出力の行を、一部の字「lib/users.mjs: addUser が、DB」で見分けるため
     check('teardown は、DB の接続を受ける引数を持たない addUser を違反にする', tdNoParam.status === 1 && /lib\/users\.mjs: addUser が、DB の接続を受ける引数を持たない/.test(tdNoParam.stdout) && !/removeUsers が、DB の接続/.test(tdNoParam.stdout), tdNoParam.stdout);
+    // addUser と removeUsers の export を外すため
     usersLib(USERS_LIB.replace('export async function addUser(db)', 'async function addUser(db)').replace('export async function removeUsers(db)', 'async function removeUsers(db)'));
     const tdNoFn = run('teardown', tdInfo());
+    // 出力の行を、一部の字「lib/users.mjs: 足した利用者を足す関数」で見分けるため
     check('teardown は、lib/users.mjs が addUser と removeUsers を export しないと違反にする', tdNoFn.status === 1 && /lib\/users\.mjs: 足した利用者を足す関数 addUser を export しない/.test(tdNoFn.stdout) && /lib\/users\.mjs: 足した利用者を消す関数 removeUsers を export しない/.test(tdNoFn.stdout), tdNoFn.stdout);
     rm('lib/users.mjs');
     const tdNoLib = run('teardown', tdInfo());
+    // 出力の行を、一部の字「removeUsers を export しない」で見分けるため
     check('teardown は、lib/users.mjs がないと違反にする', tdNoLib.status === 1 && /removeUsers を export しない/.test(tdNoLib.stdout), tdNoLib.stdout);
     usersLib();
     rm('lib/services');
     w('lib/db.ts', SVC);
     const tdOut = run('teardown', tdInfo({ kind: 'postgres' }));
+    // 出力の行を、一部の字「removeUsers を呼ぶサービスがない」で見分けるため
     check('teardown は、lib/services/ の外の removeUsers の呼び出しを数えない', tdOut.status === 1 && /removeUsers を呼ぶサービスがない/.test(tdOut.stdout), tdOut.stdout);
     rm('lib/db.ts');
     w('lib/services/db.ts', SVC);
     check('teardown は、コンテナの DB で down -v を持つサービスを合格にする', run('teardown', tdInfo({ kind: 'postgres' })).status === 0);
+    // down の -v を外し、ボリュームを消さないサービスを作るため
     w('lib/services/db.ts', SVC.replace("'down', '-v'", "'down'"));
     const tdKeep = run('teardown', tdInfo({ kind: 'postgres' }));
+    // 出力の行を、一部の字「ボリュームごと消す」で見分けるため
     check('teardown は、コンテナの DB をボリュームごと消さないサービスを違反にする', tdKeep.status === 1 && /ボリュームごと消す/.test(tdKeep.stdout), tdKeep.stdout);
     check('teardown は、起動済みのテスト専用の環境では DB を消すことを求めない', run('teardown', tdInfo({ kind: 'postgres', shape: '起動済みのテスト専用の環境を使う' })).status === 0);
     // supabase のテスト用の環境(例: 予約の受付)は、supabase stop --no-backup でボリュームごと消す。
     w('lib/services/db.ts', SVC.replace("docker(['compose', '-p', 'shop-e2e', 'down', '-v']);", "run('npx', ['supabase', 'stop', '--project-id', 'shop-e2e', '--no-backup']);"));
     const tdSb = run('teardown', tdInfo({ kind: 'postgres' }));
     check('teardown は、supabase stop … --no-backup を持つサービスを合格にする', tdSb.status === 0, tdSb.stdout);
+    // docker compose の down -v を、--no-backup のない supabase stop に置き換えるため
     w('lib/services/db.ts', SVC.replace("docker(['compose', '-p', 'shop-e2e', 'down', '-v']);", "run('npx', ['supabase', 'stop', '--project-id', 'shop-e2e']);"));
     const tdSbKeep = run('teardown', tdInfo({ kind: 'postgres' }));
+    // 出力の行を、一部の字「ボリュームごと消す」で見分けるため
     check('teardown は、--no-backup のない supabase stop を違反にする', tdSbKeep.status === 1 && /ボリュームごと消す/.test(tdSbKeep.stdout), tdSbKeep.stdout);
     check('teardown は、準備情報の引数がないと 2', run('teardown').status === 2);
     rm('lib/services'); rm('work/.e2e-db'); rm('work/logs');
@@ -1110,9 +1243,11 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const ok = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '管理の API で足す形に書いた', lastCheck: '合格' }]));
     check('parts は、一覧のファイルが頭の 2 行と同じ版を持つと合格にする', ok.status === 0, ok.stdout);
     const ver = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.1.0', wrote: 'x', lastCheck: 'たぶん' }]));
+    // 出力の行を、一部の字「頭の版 1.0.0 が、一覧の版 1.1.0 と違う」で見分けるため
     check('parts は、版の違いと lastCheck の形の違いを出す', ver.status === 1 && /頭の版 1\.0\.0 が、一覧の版 1\.1\.0 と違う/.test(ver.stdout) && /最後に確かめた結果「たぶん」/.test(ver.stdout), ver.stdout);
     w('screens/members/adapter.ts', '// 雛形: screens/<画面>/adapter.ts の雛形 1.0.0\n// プロジェクトが持つ。スキルは上書きしない\n');
     const miss = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }, { file: 'lib/auth.setup.e2e.ts', template: 'x', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }]));
+    // 出力の行を、一部の字「screens/members/adapter.ts」で見分けるため
     check('parts は、一覧にないプロジェクトのファイルと、ないファイルを出す', miss.status === 1 && /screens\/members\/adapter\.ts: プロジェクトが持つファイルなのに/.test(miss.stdout) && /lib\/auth\.setup\.e2e\.ts: 一覧にあるのに、ファイルがない/.test(miss.stdout), miss.stdout);
     check('parts は、準備情報の引数がないと 2', run('parts').status === 2);
     rm('lib'); rm('screens');

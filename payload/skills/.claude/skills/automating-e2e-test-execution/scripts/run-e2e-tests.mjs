@@ -16,18 +16,25 @@ const [stage, ...extra] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (!stage || extra.length > 0) stop('run-e2e-tests.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
+// 秘密の語(KEY、SECRET、TOKEN、PASSWORD、JWT)と、鍵の形の文字列(eyJ で始まる長い文字列、sk_test_ か sk_live_ で始まる文字列)を持つ行を、ログに書かないための正規表現。
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+// 定義のパスの末尾の / を外し、後ろに「/<ファイルの名前>」をつないで使う。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+// 人が承認した元の md を読むため、場所のファイルの 1 行目を元の md のパスにする。
 const mdPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
 
+// 前に \ がある | は区切りにせず、セルの中のエスケープした | で列がずれないようにする。
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 // md の最初の表(コードの囲みの外)の、列「ID」の値と列「前提条件」の値と行の字の組を上から順に取り出す。
 function firstTableRows(text) {
+  // 行末の CR を除いて行に分け、Windows の改行の md も同じに読む。
   const lines = text.split(/\r?\n/);
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
+    // コードの囲みの始めと終わりの行で、囲みの中かを切り替え、囲みの中の表を読まない。
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    // 次の行が区切りの行(|、-、:、空白だけの行)の、| で始まる行だけを、表の見出しの行とする。
     if (fence || !lines[i].trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) continue;
     const c = cells(lines[i]).indexOf('ID');
     const pc = cells(lines[i]).indexOf('前提条件');
@@ -49,14 +56,19 @@ const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそ
 function notRunIds(matchPath) {
   if (!fs.existsSync(matchPath)) return new Set();
   const lines = read(matchPath).split(/\r?\n/);
+  // 提案の表だけを読むため、見出し「テストケースの修正の提案」の行を探す。見出しの # の数は 1〜6 のどれでもよい。
   const at = lines.findIndex((l) => /^#{1,6}\s+テストケースの修正の提案\s*$/.test(l));
   if (at < 0) return new Set();
+  // 見出しのあとの最初の | で始まる行を、提案の表の見出しの行とする。
   const h = lines.findIndex((l, k) => k > at && l.trim().startsWith('|'));
   if (h < 0) return new Set();
   const cols = cells(lines[h]);
   const out = new Set();
+  // 見出しの行の次の区切りの行を飛ばし、| で始まる行が続く間を、提案の行として見る。
   for (let k = h + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) {
+    // 列の並びによらずに値を引くため、行を、列の名前を鍵にした組にする。
     const p = Object.fromEntries(cols.map((c, n) => [c, cells(lines[k])[n] ?? '']));
+    // このスキルは提案をどのファイルにも入れず、提案を持つ行の手順は元の文のままで実行できないので、承認の値にかかわらず、根拠が頭の語のどれかで始まる行の ID を足す。
     if (NOT_RUN.some((w) => String(p['根拠'] ?? '').startsWith(w))) out.add(p.ID);
   }
   return out;
@@ -67,6 +79,7 @@ const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
 const notRun = new Set([...notRunIds(`${CASES}/突き合わせ.md`), ...mdRows.filter((r) => undecidedPerson(r.pre)).map((r) => r.id)]);
 const runIds = ids.filter((id) => !notRun.has(id));
+// 実行する行が 0 行のときは、step 3-5 で中止するはずの状態なので止める。
 if (runIds.length === 0) stop(`${mdPath} の行がすべて実行しない行で、実行する行が 0 行`);
 let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
@@ -75,10 +88,12 @@ if (!fs.existsSync(CASES)) stop(`${CASES}/ がない`);
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
 function npm(args) {
+  // 標準入力を閉じて、実行が入力を待たずに進むようにし、標準出力と標準エラーを文字列で受けてログに書く。
   const opts = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024 };
   if (process.platform === 'win32') return spawnSync(process.execPath, [path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'), ...args], opts);
   return spawnSync('npm', args, opts);
 }
+// report.json がこの実行で新しく書かれたかを、実行の前と後の更新の時刻で見分ける。ないときは null を返す。
 const mtime = (p) => { try { return fs.statSync(p, { bigint: true }).mtimeNs; } catch { return null; } };
 
 // テストを 1 回実行し、出力を秘密の行を除いてログに書き、この実行で新しく書かれた report.json の run を返す。
@@ -88,8 +103,10 @@ function run(name, output, args) {
   const r = npm(['run', 'test:e2e', '--', ...args, '--output', output]);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
   fs.mkdirSync('work/logs', { recursive: true });
+  // 実行の出力から、秘密の語と鍵の形を持つ行を除いて書き、秘密の値をログに残さない。
   fs.writeFileSync(`work/logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
+  // 前の実行の report.json を、この実行の結果と取り違えないため、実行の前から変わっていない report.json では止める。
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).run ?? {}; } catch { return stop(`JSON として読めない: ${file}`); }
 }
@@ -100,10 +117,13 @@ function check(name, output, rep, want, all) {
   const failed = [];
   const s = rep.summary ?? {};
   if (rep.status !== 'passed') violations.push(`run.status が ${rep.status}`);
+  // 落ちたテスト、止まったテスト、時々落ちたテスト、飛ばしたテストがないことを確かめる。
   for (const k of ['failed', 'interrupted', 'flaky', 'skipped']) if (s[k] !== 0) violations.push(`summary.${k} が ${s[k]}`);
   if (!(s.selected > 0) || s.passed !== s.selected) violations.push(`summary.passed が ${s.passed}、selected が ${s.selected}`);
   if ((rep.errors ?? []).length > 0) violations.push(`run.errors が ${rep.errors.length} 件`);
+  // setup の結果を行のテストと数えないため、選んだテストのうち種類が test のものだけを取り出す。
   const tests = (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
+  // その工程の行ごとのテストのファイルを確かめるため、名前が <工程>- で始まり .e2e.ts で終わるファイルを集める。
   const files = fs.readdirSync(CASES).filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
   for (const id of want) {
     const file = `${CASES}/${stage}-${id}.e2e.ts`;
@@ -113,13 +133,16 @@ function check(name, output, rep, want, all) {
     else {
       // 「A か B」の行は、1 つのファイルが役割ごとのテストを持つ。すべてが合格のときだけ合格とし、落ちたテストの題名を残す。
       const bad = mine.filter((x) => x.status !== 'passed');
+      // 2 件以上のテストを持つファイルは、どの役割が落ちたかを残すため、落ちたテストの題名を添える。
       if (bad.length > 0) failed.push({ id, file, status: bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、') });
     }
   }
+  // 全行の実行のときは、古いファイルと書いてはいけないファイルを見つけるため、md にない行のファイルと、実行しない行のファイルを落ちたとする。
   if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `${CASES}/${f}`, status: 'MD にない行' }); else if (notRun.has(id)) failed.push({ id, file: `${CASES}/${f}`, status: '実行しない行のファイル' }); }
   return { name, output, passed: violations.length === 0 && failed.length === 0, failed, violations };
 }
 
+// 全行の 1 回目、全行の 2 回目、1 ファイルずつの順に実行し、続けて 2 回と 1 ファイルずつで確かめる。
 const plan = [
   ['all-1', 'work/results/all-1', [], runIds, true],
   ['all-2', 'work/results/all-2', [], runIds, true],
@@ -129,6 +152,7 @@ const runs = [];
 for (const [name, output, args, want, all] of plan) {
   const one = check(name, output, run(name, output, args), want, all);
   runs.push(one);
+  // アプリの不具合の行で毎回落ちても、すべての実行の結果をそろえるため、落ちた理由を行で示せないときだけ止める。
   if (!one.passed && one.failed.length === 0) stop(`実行 ${name} が落ちたが、落ちたテストの行の ID がない(${one.violations.join('、')})`);
 }
 for (const r of runs) {

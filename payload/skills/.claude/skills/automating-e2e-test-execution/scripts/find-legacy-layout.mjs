@@ -16,6 +16,7 @@ try { ({ layout } = await import('./e2e-layout.mjs')); } catch (e) { stop(`定�
 if (!Array.isArray(layout.legacy) || !Array.isArray(layout.rootFiles)) stop('定義 assets/e2e-layout.json が legacy と rootFiles を持たない');
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+// 前の形の一式は、直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs があるフォルダとする。
 const legacy = isFile('e2e.config.ts') && !isFile('info/準備情報.json') && (isFile('準備情報.json') || isFile('tools/run-e2e.mjs'));
 if (!legacy) { console.log('前の形の一式でない'); process.exit(0); }
 
@@ -23,23 +24,29 @@ if (!legacy) { console.log('前の形の一式でない'); process.exit(0); }
 const HOLE = /<[^>]+>/g;
 function patternOf(from) {
   const names = from.match(HOLE) ?? [];
+  // 置き換えのほかの字は、. や - をそのままの字として比べるため、正規表現の字としてエスケープする。
   const src = from.split(HOLE).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  // tests/<工程>-<ID>.e2e.ts の「結合-TC-001」を、工程「結合」と ID「TC-001」に分けられるようにする。
   const body = src.map((x, i) => x + (i < names.length ? (names[i] === '<番号>' ? '(\\d+)' : names[i] === '<工程>' ? '(.+?)' : '(.+)') : '')).join('');
   return { names, re: new RegExp(`^${body}$`, 'u') };
 }
+// cases/<工程>/<工程>-<ID>.e2e.ts のように同じ置き換えが 2 回あるパスも埋めるため、置き換えのすべてを取り出した字にする。
 const fill = (to, names, got) => names.reduce((x, n, i) => x.split(n).join(got[i]), to);
 // 直下のファイルを、表の行ごとに、置き換えのない行、置き換えの少ない行の順に当てる。1 つのファイルは、最初に当たった行にだけ数える。
 // <補助の設定ファイル> の行は、ほかの行に当たらない直下のファイル(直下の 4 ファイルと、名前が . で始まるファイルを除く)とする。
 // tests/ の 試し-<ID>.e2e.* は、試しの間だけのファイルで、移す表に当たらないので数えない。
 const AUX = '<補助の設定ファイル>';
 const rows = layout.legacy.map((r, at) => ({ ...r, at, ...patternOf(r.from) })).filter((r) => r.from !== AUX);
+// 記録-土台.md を 記録-<工程>.md より先に当て、tests/準備の確かめ-<工程>.e2e.ts を tests/<工程>-<ID>.e2e.ts より先に当てる。
 rows.sort((a, b) => a.names.length - b.names.length || b.from.length - a.from.length);
 const list = (d) => { try { return fs.readdirSync(d === '' ? '.' : d); } catch { return []; } };
 const used = new Set();
 const moves = [];
 for (const r of rows) {
+  // フォルダの行(services/、results/ ほか)は、フォルダごと移すので、そのフォルダがあるかだけを見る。
   if (r.from.endsWith('/')) { if (isDir(r.from)) { moves.push([r.at, r.from, r.to]); used.add(r.from); } continue; }
   const dir = path.posix.dirname(r.from) === '.' ? '' : path.posix.dirname(r.from);
+  // 出す順を決まった順にするため、フォルダの中の名前を名前の順に回す。
   for (const n of list(dir).sort()) {
     const p = dir ? `${dir}/${n}` : n;
     if (used.has(p) || !isFile(p) || (dir === 'tests' && n.startsWith('試し-'))) continue;

@@ -18,9 +18,12 @@ export const LONG_ID = 'TC-002_Benachrichtigungseinstellungen_und_Datenschutzric
 export const LONG_URL = 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved';
 export const LONG_MARK = '🦊 Fox の <script>alert(1)</script> と &amp; の扱い';
 
+// 元のテストケースの md を、スキルの表の 15 列の形で作るため。
 const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(15);
+// 仕分け.md を、スキルの表の 11 列の形で作るため。
 const SORT_HEAD = '| ID | 落ちた実行 | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|';
 const PASS4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
+// 結果を持つ件だけ実施日と実施者を埋め、前提条件と結果の 5 列を件ごとに変えられるようにするため。
 const row = (c) => `| ${c.id} | 画面：一覧 | 観点 | ${c.check} | 技法 | ${c.pre ?? 'だれ: 係。画面: 一覧(/list)。データ: なし。'} | なし | 値 | 1. 押す。 | ${c.expected} | ${c.result ?? ''} | ${c.actual ?? ''} | ${c.result ? '2026-12-05' : ''} | ${c.result ? 'AI(e2e 1.2.3)' : ''} | ${c.evidence ?? ''} |`;
 const mdText = (stage, cs) => `# ${stage}のテストケース\n\n- テストベース: docs/設計.md\n\n${HEAD}\n${cs.map(row).join('\n')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n`;
 const proposalMd = (stage, ps) => `# ${stage}の突き合わせ\n\n| ID | 種類 | 扱い | 根拠 |\n|---|---|---|---|\n| TC-1 | 一致 | 期待結果のまま書く | a.ts:1 |\n\n## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n${ps.map((p) => `| ${p.join(' | ')} |`).join('\n')}${ps.length ? '\n' : ''}`;
@@ -50,6 +53,7 @@ function put(dir, files) {
 
 // 見本 1: 図書の貸し出し(結合)。前の回の節を持つ記録で、最後の節だけを読むことを確かめる。
 function loans(e2e) {
+  // 証跡の列のリンクを、バッククォートで囲んだ report.json のパスとして件ごとに作るため。
   const ev = (r) => `\`work/results/${r}/report.json\``;
   const cs = [
     { id: 'TC-101', check: '図書の貸し出しを登録すると、貸し出しの一覧に 1 行増える', expected: '1. 一覧に 1 行増える。', result: '合格', actual: '期待結果のとおり', evidence: ev('all-2') },
@@ -66,6 +70,7 @@ function loans(e2e) {
     { id: 'TC-114', check: '2 人が同時に同じ図書を返すと、片方だけが返却になる', expected: '1. 片方に「返却しました」と出る。', result: '保留(テストケースの修正の提案がある)', actual: '実行していない(テストケースの手順を、この e2e の道具ではそのまま行えない)', evidence: 'テストケースの修正の提案(cases/結合/突き合わせ.md の表「テストケースの修正の提案」)。`cases/結合/突き合わせ.md`' },
   ];
   const src = putSource(e2e, '結合', cs);
+  // 前の回の節を先に置き、記録の最後の節だけを読むことを確かめるため。
   const old = section([['09:00', 'node <skill>/scripts/run-e2e-tests.mjs 結合 TC-999', '外', '1']]);
   put(e2e, {
     'cases/結合/結果-2.md': resultText('結合', cs, src),
@@ -89,6 +94,7 @@ function loans(e2e) {
     'work/results/all-2/report.json': report,
     'work/results/all-1/results/結合-TC-104-chromium/trace.md': '# trace\n',
   });
+  // 期待する件数は、上の件、提案、仕分け、記録の最後の節の行の数と同じにし、テストがレポートの件数と比べるため。
   return { stage: '結合', md: 'cases/結合/結果-2.md', report: 'reports/結果-結合-2.html', counts: { cases: 11, pass: 3, fail: 2, hold: 6, prop: 5, sort: 6, log: 3 } };
 }
 
@@ -110,8 +116,11 @@ function reservations(e2e) {
 function long(e2e) {
   const cs = [];
   for (let i = 1; i <= 1000; i++) {
+    // 2 件目だけを長い ID にし、長い ID と 4 桁の番号の多くの ID を両方持つため。
     const id = i === 2 ? LONG_ID : `TC-${String(i).padStart(4, '0')}`;
+    // 3 件に 1 件を長い文字列の件にし、長い文字列の件と短い件を混ぜるため。
     const w = i % 3 === 1;
+    // 合格 550、不合格 300、保留 150 の件数にするため。
     const result = i <= 550 ? '合格' : i <= 850 ? '不合格(アプリの不具合の候補)' : '保留(テストケースの修正の提案がある、設計書への質問がある)';
     cs.push({ id, check: w ? `${LONG_MARK}を、${LONG_JA}と、Aleksandra Wiśniewska-Kowalczyk の名前で登録が終わる` : `年齢 ${i} を確かめる`,
       pre: w ? `だれ: 管理者。画面: 申請の画面(${LONG_URL}、仮-1)。データ: 申請が 1 件ある。` : undefined,
@@ -122,8 +131,11 @@ function long(e2e) {
   const sorts = cs.filter((c) => c.result.startsWith('不合格')).map((c, k) => [c.id, 'work/results/all-1', 'アプリの不具合', `${LONG_URL} に移る`, PASS4, '2/2', `${LONG_PATH(k % 10)}:120`, 'なし', '不要']);
   // 保留のうち 30 件は、仕分けの最後の行がアプリの不具合で、アプリの不具合の候補でもある。
   sorts.push(...cs.filter((c) => c.result.startsWith('保留')).slice(0, 30).map((c, k) => [c.id, 'work/results/all-1', 'アプリの不具合', `${LONG_JA}`, PASS4, '2/3', `${LONG_PATH(k % 10)}:120`, 'なし', '不要', `期待結果 2: await expect(screen.getByText('${LONG_JA}')).toBeVisible()`, `期待結果 2: await expect(screen.getByRole('alert', '${LONG_URL}')).toBeVisible()`]));
+  // 提案の表の行数と、セルの中の \| の扱いを確かめるため、120 行に長い文字列と表の区切りの字を入れる。
   const props = cs.filter((c) => c.result.startsWith('保留')).slice(0, 120).map((c, k) => [c.id, `だれ: 管理者。画面: 申請の画面(${LONG_URL}、仮-1)。データ: 申請が 1 件ある。`, `${LONG_JA}。「年齢 \\| 生年月日」は 🦊 の会員だけが入れる。`, `${LONG_PATH(k % 10)}:120`, '']);
+  // 提案の表の長い ID を確かめるため。
   props[0][0] = LONG_ID;
+  // 記録の表「実行したコマンド」の行数と折り返しを、長い ID を持つ 60 行で確かめるため。
   const cmds = Array.from({ length: 60 }, (_, k) => [`${String(10 + Math.floor(k / 60)).padStart(2, '0')}:${String(k).padStart(2, '0')}`, `node <skill>/scripts/rerun-fixed-tests.mjs 結合 --outputs work/results/single/結合-${LONG_ID},work/results/all-1`, '外', '0']);
   const src = putSource(e2e, '結合', cs);
   put(e2e, {
@@ -143,11 +155,13 @@ export function write(root) {
   const out = {};
   for (const [name, make] of Object.entries(SETS)) {
     const e2e = path.join(root, name, 'e2e');
+    // 前の回のファイルを残さないため。
     fs.rmSync(path.join(root, name), { recursive: true, force: true });
     out[name] = { e2e, ...make(e2e) };
   }
   return out;
 }
+// コマンドとして呼ばれたときだけ動かし、テストが関数と値だけを読み込めるようにするため。
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.length !== 3) { console.log('使い方: node report-fixtures.mjs <書くフォルダ>'); process.exit(2); }
   console.log(JSON.stringify(write(process.argv[2]), null, 1));

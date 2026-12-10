@@ -35,12 +35,14 @@ fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ run: { status: ok ? 'passed' : 'failed', startedAt: '2026-12-05T00:00:00.000Z', summary: { selected: results.length, passed: n('passed'), failed: n('failed'), flaky: 0, interrupted: 0, skipped: 0 }, errors, results } }));
 process.exit(ok ? 0 : 1);
 `;
+// サンドボックスの中でも書けるフォルダに置くため、TMPDIR の下に一時フォルダを作る。
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'run-e2e-tests-'));
 let failures = 0;
 const check = (name, ok, diff) => { console.log(ok ? `合格: ${name}` : `失敗: ${name}: ${diff}`); if (!ok) failures++; };
 let count = 0;
 // e2e のフォルダを作る。files は、パスと中身の組。
 function setup(files = {}) {
+  // 前のテストのファイルと混ぜないため、番号を付けたフォルダを作る。
   const dir = path.join(root, `e2e-${++count}`);
   // 元の md は、e2e のフォルダの外(docs-<番号>/)に置き、e2e のフォルダの場所のファイルに、その絶対パスを書く。
   const src = path.join(root, `docs-${count}`, 'テストケース-結合.md');
@@ -54,6 +56,7 @@ function setup(files = {}) {
   };
   for (const [p, s] of Object.entries(base)) {
     if (s === null) continue;
+    // キー MD の中身は、e2e のフォルダの外の元の md のパスに書く。
     const to = p === MD ? src : path.join(dir, p);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, s);
@@ -62,11 +65,14 @@ function setup(files = {}) {
 }
 function run(dir, args, mode = {}) {
   const log = path.join(dir, 'npm-args.log');
+  // 本物の npm の代わりに偽の npm を呼ばせるため、PATH の先頭に偽の npm のフォルダを置き、記録のパスと動きを環境変数で渡す。
   const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
+  // npm を呼ばなかった形も 0 件として確かめるため、記録のファイルがあるときだけ、行ごとに JSON として読む。
   r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   r.first = r.stdout.split('\n')[0];
   return r;
 }
+// 最後の行の JSON を確かめるため、標準出力の最後の行を JSON として読み、読めないときは null を返す。
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
 // setup の files で、元の md の中身を渡すときのキー。
 const MD = '<元の md>';
@@ -74,10 +80,12 @@ const MD = '<元の md>';
 try {
   fs.mkdirSync(path.join(root, 'bin'));
   fs.writeFileSync(path.join(root, 'bin', 'npm'), FAKE_NPM);
+  // PATH から起動できるようにするため、偽の npm を実行可能にする。
   fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
 
   let dir = setup();
   let r = run(dir, ['結合']);
+  // 全行の 1 回目、全行の 2 回目、行ごとの 1 ファイルずつの順に、npm を呼ぶことを確かめる。
   const want = [
     ['run', 'test:e2e', '--', '--output', 'work/results/all-1'],
     ['run', 'test:e2e', '--', '--output', 'work/results/all-2'],
@@ -122,6 +130,7 @@ try {
 
   // 実行しない行: 例 1(注文の保存。承認が空の、2 つのブラウザの手順の提案)は、TC-002 を実行しない。
   const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
+  // 見出し「テストケースの修正の提案」と、ID、元の文、直す案、根拠、承認の列を持つ突き合わせを、渡した行で作る。
   const prop = (rows) => `# 結合の突き合わせ\n\n## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n${rows.map((x) => `| ${x.join(' | ')} |`).join('\n')}\n`;
   dir = setup({ 'cases/結合/結合-TC-002.e2e.ts': null, 'cases/結合/突き合わせ.md': prop([['TC-002', '1. 別のブラウザで保存する。', '<決める値: 1 つのブラウザで確かめる手順>', `${NR}(別のブラウザを 2 つ持つ機能がない)`, '']]) });
   r = run(dir, ['結合']);

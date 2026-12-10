@@ -17,8 +17,10 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'render-resul
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// レポートの id summary の JSON の塊を読み、件数を見本と比べるため。
 const summaryOf = (html) => JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
 // 2 つの文字列の定数を、ファイルの文の中から取り出して値にする。
+// STYLE と CSS_EXTRA を、エスケープを戻した文字の値で比べるため、1 行の定数の文字列を取り出して評価する。
 const consts = (src, names) => names.map((n) => { const m = src.match(new RegExp(`^const ${n} = ([\`"][\\s\\S]*?[\`"]);$`, 'm')); return m ? vm.runInNewContext(m[1]) : null; });
 
 try {
@@ -43,6 +45,7 @@ try {
     check(`${name}: 件数が見本と同じ`, Object.entries(s.counts).every(([k, v]) => sum[k] === v), JSON.stringify(sum));
     check(`${name}: 7 つの画面を持ち、元の md に反映が要る変更の画面を持たない`, ['now', 'cases', 'fail', 'hold', 'prop', 'sort', 'log'].every((v) => html[name].includes(`<section class="view" id="${v}"`)) && !html[name].includes('id="back"') && !html[name].includes('反映'), '画面が違う');
     if (name === '貸し出し') roleCheck.push(html[name]);
+    // CSS の決まりの .pill.r-none を数えないよう、style の後ろだけを見て、結果の値を 3 つだけにすることを確かめるため。
     check(`${name}: 結果の値は 3 つだけを出す`, !/実行前|pill r-none/.test(html[name].split('</style>')[1] ?? ''), '3 つのほかの値がある');
     const again = run(s.e2e, s.stage, s.md);
     check(`${name}: 同じ名前のファイルがあると、上書きせずに終了コード 1`, again.status === 1 && /^既にある: /.test(again.stdout) && fs.readFileSync(path.join(s.e2e, out), 'utf8') === html[name], `終了コード ${again.status}: ${again.stdout}`);
@@ -58,11 +61,13 @@ try {
   check('保留の表の ID から、テストケースのカードへ移る', /<a class="mono" href="#case-\d+">TC-109<\/a>/.test(a), '保留の ID のリンクがない');
   check('外した項目の文を、カードに出す', a.includes('返却のあとの図書の状態の名前(設計書の矛盾。指摘-3)'), '外した項目がない');
   // 保留の画面: 次にすることを、提案の行の状態(承認が空、しない、行がない)で分け、アプリの不具合の候補を出す。
+  // 保留の画面の表を行ごとに分け、ID のリンクを持つ行を取り出すため。
   const holdRow = (id) => (a.match(/<section class="view" id="hold"[\s\S]*?<\/section>/)?.[0] ?? '').split('<tr class="r">').find((x) => x.includes(`>${id}</a>`)) ?? '';
   check('承認が空の提案の行は、承認を書く文', holdRow('TC-109').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-109'));
   check('承認が「しない」の提案の行は、アプリの担当者に確かめる文で、アプリの不具合の候補が「はい」', holdRow('TC-111').includes('提案を採らないと決めた。テストケースの期待結果を正とし') && holdRow('TC-111').includes('はい(判定 2 対 1)'), holdRow('TC-111'));
   check('提案の行がない行は、提案の行を足す文', holdRow('TC-112').includes('この ID の承認を待つ行がない') && holdRow('TC-112').includes('<td class="w">いいえ</td>'), holdRow('TC-112'));
   check('承認が空の提案の行(例 2)も、承認を書く文', holdRow('TC-113').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-113'));
+  // リンクの先のパスは URL の形でエスケープされるので、突き合わせ.md をエスケープした字で探すため。
   check('実行しない行は保留の画面に出て、カードの証跡が突き合わせへのリンクになる', holdRow('TC-114') !== '' && /TC-114[\s\S]*?実行していない[\s\S]*?<a href="[^"]*%E7%AA%81%E3%81%8D%E5%90%88%E3%82%8F%E3%81%9B\.md">/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), holdRow('TC-114'));
   check('設計書への質問の行は、指摘の番号を確かめる文', holdRow('TC-107').includes('指摘-3 を設計書の作成者に確かめる'), holdRow('TC-107'));
   check('保留のカードに、アプリの不具合の候補の判定と根拠を出す', /TC-111[\s\S]*?<dt>アプリの不具合の候補<\/dt><dd>判定 2 対 1。根拠: docs\/設計\.md:95<\/dd>/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), 'カードにない');
@@ -77,6 +82,7 @@ try {
   // 見本 3(長い文字列): 文字をエスケープし、1,000 件のカードを 50 枚ごとの組にし、40 行を超える表は開くと出る形にする。
   const c = html['長い文字列'];
   check('文字をすべてエスケープする', !c.includes('<script>alert(1)</script>') && c.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && c.includes('&amp;amp;'), 'エスケープされていない');
+  // 1,000 件と 300 件を 50 枚ごとに分けると 20 と 6 の組になるため。
   check('1,000 件と 300 件のカードを、50 枚ごとの 20 と 6 の組にする', (c.match(/<details class="tgroup"/g) || []).length === 20 + 6, `組の数 ${(c.match(/<details class="tgroup"/g) || []).length}`);
   check('40 行を超える 4 つの表(保留、提案、仕分け、実行したコマンド)は、41 行目から先を開くと出る形にする', (c.match(/<details class="tmore">/g) || []).length === 4, '開くと出る形の表の数が違う');
   check('長い ID のカードを持つ', c.includes(`<span class="mono">${LONG_ID}</span>`), '長い ID がない');
@@ -89,12 +95,14 @@ try {
   // 形が違う入力の確かめの前に、ループで書いたレポートを消す(書かないことを確かめるため)。
   fs.rmSync(path.join(s.e2e, s.report));
   const bad = (file, edit) => { const p = path.join(s.e2e, file); const before = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, edit(before)); const r = run(s.e2e, '結合', s.md); fs.writeFileSync(p, before); return r; };
+  // 合格の行の値を、3 つの形のどれでもない「未実施」に置き換えるため。
   let r = bad(s.md, (t) => t.replace('| 合格 | 期待結果のとおり |', '| 未実施 | 期待結果のとおり |'));
   check('結果の値が 3 つのどれでもないと終了コード 2', r.status === 2 && /結果「未実施」/.test(r.stdout), r.stdout);
   r = bad('cases/結合/仕分け.md', (t) => t.replace('| 判定(はいの数/人数) ', ''));
   check('仕分けに列「判定(はいの数/人数)」がないと終了コード 2', r.status === 2 && /列「判定\(はいの数\/人数\)」がない/.test(r.stdout), r.stdout);
   r = bad('cases/結合/テストケースの場所.txt', () => '/ない/テストケース-結合.md\n');
   check('場所のファイルが指す元の md を読めないと終了コード 2', r.status === 2 && /読めない: \/ない\/テストケース-結合\.md/.test(r.stdout), r.stdout);
+  // 結果のファイルから TC-114 の行を消し、行の ID の食い違いを起こすため。
   r = bad(s.md, (t) => t.replace(/\| TC-114 \|[^\n]*\n/, ''));
   check('結果のファイルの行の ID が元の md と違うと終了コード 2', r.status === 2 && /行の ID が/.test(r.stdout), r.stdout);
   r = bad('cases/結合/記録.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
@@ -109,6 +117,7 @@ try {
   const srcMd = fs.readFileSync(path.join(s.e2e, 'cases/結合/テストケースの場所.txt'), 'utf8').split('\n')[0].trim();
   const keep = [srcMd, path.join(s.e2e, s.md), path.join(s.e2e, 'cases/結合/突き合わせ.md')].map((p) => [p, fs.readFileSync(p, 'utf8')]);
   const inject = (p, f) => fs.writeFileSync(p, f(fs.readFileSync(p, 'utf8')));
+  // TC-104 の行の期待結果の頭「1. 」に、パスワードを書いた文を入れるため。
   inject(srcMd, (t) => t.replace(/(\| TC-104 \|[^\n]*?)\| 1\. /, `$1| 1. パスワード「${PW}」で入る。 `));
   inject(path.join(s.e2e, s.md), (t) => t.replace('行に何も出ない。', `行に何も出ない(${PW}、${UID})。`));
   inject(path.join(s.e2e, 'cases/結合/突き合わせ.md'), (t) => t.replace('データ: 借りている図書が 4 冊。', `データ: 借りている図書が 4 冊。合言葉 ${PW}。`));
@@ -118,6 +127,7 @@ try {
   check('secrets/ のパスワードと ID は、レポートのどこにも書かず「<パスワードの字>」に伏せる', r.status === 0 && body.includes('&lt;パスワードの字&gt;') && !body.includes(PW) && !body.includes(UID) && !r.stdout.includes(PW), `終了コード ${r.status}: ${r.stdout.replaceAll(PW, '<見張りの値>')}`);
   fs.rmSync(pwHtml, { force: true });
   fs.rmSync(path.join(s.e2e, 'secrets/users.env'));
+  // 同じ名前のフォルダを作り、ファイルとして読めない形を起こすため。
   fs.mkdirSync(path.join(s.e2e, 'secrets/users.env'));
   r = run(s.e2e, '結合', s.md);
   check('secrets/users.env を読めないときは終了コード 2 で書かない', r.status === 2 && r.stdout.includes('secrets/users.env を読めない(EISDIR)') && !fs.existsSync(pwHtml), r.stdout);

@@ -113,6 +113,7 @@ t('答えの語: 答えがないとき、2 つ以上の答えを付けたとき�
 t('作業の開始の宣言: 見出し、目的、開始時の入力の 6 項目、成果物の行が、全スキル共通の決まりの形で、スキルの SKILL.md の目的の 1 文目を使う', () => {
   const tmp = mk({ 'confirmed-input.json': INPUT });
   const md = fs.readFileSync(path.join(SK, 'SKILL.md'), 'utf8');
+  // SKILL.md の目的の 1 文を、期待値にするため。
   const purpose = /^- 目的: (.*)$/m.exec(md)[1];
   const first = purpose.slice(0, purpose.indexOf('。') + 1);
   const out = call('declare', tmp).split('\n');
@@ -195,6 +196,7 @@ t('step 7-7 の崩れの一覧: 見出しと 4 行で、3 つの数は render-re
 
 // ---- 完了の報告 ----
 t('完了の報告: 見出しの題名は SKILL.md の最初の「# 」の見出しで、その実行で作るファイルとフォルダの行を出し、書く中身と同じファイルには「(変更なし)」、違うファイルには「(書き換えた)」を添える', () => {
+  // front matter を除いた SKILL.md の題名を、期待の見出しにするため。
   const title = /^# (.+)$/m.exec(fs.readFileSync(path.join(SK, 'SKILL.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, ''))[1];
   const tmp = mk({ 'confirmed-input.json': INPUT, 'compare.json': {
     '点検用のデータ': [{ path: 'd/members.worst-case.js', result: '同じ' }],
@@ -283,8 +285,10 @@ t('compare.json への記録: 書く先がないときは「なし」、同じ�
 // ---- 呼び出しの誤り ----
 t('呼び出しの誤り: 種類が違う、一時フォルダの入力がないときは、標準エラーに「失敗:」か「使い方:」を出して終了コード 2', () => {
   const a = spawnSync(process.execPath, [SCRIPT, 'ない種類', '--tmp', root], { encoding: 'utf8' });
+  // 使い方の誤りの形を見るため。
   assert.strictEqual(a.status, 2); assert.match(a.stderr, /^使い方:/);
   const b = spawnSync(process.execPath, [SCRIPT, 'declare', '--tmp', path.join(root, 'ない')], { encoding: 'utf8' });
+  // 失敗の形を見るため。
   assert.strictEqual(b.status, 2); assert.match(b.stderr, /^失敗: confirmed-input\.json を読めない/);
   const c = spawnSync(process.execPath, [SCRIPT, 'target-question', '--tmp', root], { encoding: 'utf8' });
   assert.strictEqual(c.status, 0);

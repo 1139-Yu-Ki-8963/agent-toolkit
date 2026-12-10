@@ -74,10 +74,14 @@ function review(draft, report, photos, index) {
         }
         for (const w of UNSURE) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ');
         for (const w of OLD) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ(「点検用のデータ」「ふだんのデータ」と書く)');
+        // 画面の文字の引用を除き、使う人が読む欄の作りの言葉だけを知らせるため。
         if (!FREE.includes(k)) for (const w of INNER) if (v.replace(/「[^」]*」/g, '').includes(w)) add(at, NAMES[k] + 'が、直し方と直す場所のほかに書かない語「' + w + '」を持つ');
+        // ほかの項目を指す番号を確かめるため。
         for (const m of v.matchAll(/(直すところ|決めてほしいこと)( ?)(\d+)/g)) {
           const target = m[1] === LABELS.fixes ? 'fixes' : 'decisions';
+          // 参照の書き方を、語と番号の間に空白を置く形に揃えるため。
           if (m[2] === '') add(at, NAMES[k] + 'が、空白のない「' + m[0] + '」を持つ(「' + m[1] + ' ' + m[3] + '」と書く)');
+          // ない項目を指す参照を残さないため。
           else if (!nos[target].has(Number(m[3]))) add(at, NAMES[k] + 'が、ない「' + m[1] + ' ' + m[3] + '」を指す');
         }
       }
@@ -85,6 +89,7 @@ function review(draft, report, photos, index) {
         const rec = typeof x.recommend === 'string' ? x.recommend : '', can = typeof x.candidates === 'string' ? x.candidates : '';
         if (rec.trim() !== '' && !rec.includes('。')) add(base + '.recommend', NAMES.recommend + 'が「。」を持たない(勧めを 1 文で言い切り、続けて理由を書く)');
         const first = rec.split('。')[0].trim();
+        // 候補を読点で並べさせ、候補が 1 つで勧めと同じときだけ許すため。
         if (can.trim() !== '' && !can.includes('、') && can.trim().replace(/。$/, '') !== first) add(base + '.candidates', NAMES.candidates + 'が読点「、」を持たない(候補を読点で並べる)');
       }
       if (typeof x.title === 'string') {

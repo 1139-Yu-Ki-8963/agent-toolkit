@@ -63,14 +63,17 @@ const USAGE = '使い方: node measure-breaks.js --config <一時フォルダ> (
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
+// 測る設定に幅と高さがないときも、よくある画面の大きさで測れるようにするため。
 const WIDTH = { actualWidth: 1280, maxWidth: 1920, height: 900 };
 
 function check(c, facts) {
   need(c && str(c.tools) && str(c.outDir) && str(c.values), 'tools、outDir、values のどれかがない');
   for (const k of Object.keys(WIDTH)) if (c[k] === undefined) c[k] = WIDTH[k];
   need(c.scope === undefined || str(c.scope), 'scope が空でない文字列でない');
+  // API の道の測る設定が、ページを開けない形で渡らないようにするため。
   need(c.api === undefined || (c.api && /^\/[^?#\s]*$/.test(c.api.path) && (c.api.rows === undefined || typeof c.api.rows === 'string') && str(c.url)), 'api が、/ で始まる path を持つ url の設定でない');
   need(c.storageState === undefined || str(c.storageState), 'storageState が空でない文字列でない');
+  // ブラウザの画面の大きさにできない値で測らないため。
   need(Number.isInteger(c.actualWidth) && c.actualWidth >= 320 && Number.isInteger(c.maxWidth) && c.maxWidth >= 320 && Number.isInteger(c.height) && c.height >= 200, 'actualWidth、maxWidth か height が整数でないか小さすぎる');
   need(c.file === undefined || str(c.file), 'file が空でない文字列でない');
   if (facts) { need(str(c.url) || str(c.page) || str(c.name) || str(c.file), 'DB に入れる道の測る設定が、画面の名前 name も対象のファイルの名前 file も持たない'); return; }
@@ -79,6 +82,7 @@ function check(c, facts) {
 }
 
 function contextOptions(c0, cond) { const c = Object.assign({}, WIDTH, clean(c0));
+  // 狭い画面は 320 の幅に、広い画面は上限の幅にし、ほかの条件はふだんの幅で測るため。
   const w = { normal: c.actualWidth, narrow: 320, wide: c.maxWidth }[cond] || c.actualWidth;
   const o = { viewport: { width: w, height: c.height }, colorScheme: cond === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' };
   if (c.storageState) o.storageState = c.storageState;
@@ -95,13 +99,16 @@ async function collect(o) {
   const rect = e => { if (!boxes.has(e)) boxes.set(e, e.getBoundingClientRect()); return boxes.get(e); };
   const seg = e => {
     let s = e.tagName.toLowerCase();
+    // 行ごとに変わる番号を名前に入れないため。
     if (e.id && !/\d/.test(e.id)) s += '#' + e.id;
+    // 行ごとに変わる番号を除き、class の並びの違いで名前が変わらないようにするため。
     const cls = [...e.classList].filter(c => !/^\D*\d+$/.test(c)).sort();
     if (cls.length) s += '.' + cls.join('.');
     if (e.tagName === 'TD' || e.tagName === 'TH') s += ':列' + (e.cellIndex + 1);
     return s;
   };
   const mkKey = top => { const keys = new Map(); const f = e => { if (!keys.has(e)) keys.set(e, e === top || !e.parentElement ? seg(e) : f(e.parentElement) + ' > ' + seg(e)); return keys.get(e); }; return f; };
+  // nodeType 3 は文字の節で、要素が自分で文字を持つかを見分けるため。
   const own = e => [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim() !== '');
   // 目に見えない部品は、測る相手から外す。不透明度 0 の要素(祖先が 0 の要素も)と、位置を画面に固定した要素(祖先が固定のものも)のうち画面の外にすべてあるもの。
   const vh = document.documentElement.clientHeight, clear = new Map(), fixed = new Map();
@@ -110,8 +117,10 @@ async function collect(o) {
   const away = (e, r) => pinned(e) && (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw);
   const shown = e => { const s = st(e), r = rect(e); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && !seeThrough(e) && !away(e, r); };
   const usable = e => !SKIP.includes(e.tagName) && !e.closest('[data-worst-case-switch]') && !(e.parentElement && e.parentElement.closest('svg'));
+  // 空白を 1 つにまとめ、数字を 0 に置き換え、先頭の 200 字で切って、行ごとの違いで名前が分かれないようにするため。
   const ownText = e => own(e).map(n => n.data).join('').replace(/[ \t\r\n]+/g, ' ').trim().replace(/\d+/g, '0').slice(0, 200);
   let pageTexts = [];
+  // 0 件のときに出る代わりの文字が、点検する範囲の外にあるかを調べるため。
   if (o.pageTexts) { const pk = mkKey(document.body); pageTexts = [...new Set([document.body, ...document.body.querySelectorAll('*')].filter(e => usable(e) && own(e).length && shown(e)).map(e => pk(e) + '\t' + ownText(e)))].sort(); }
   const root = o.scope ? document.querySelector(o.scope) : document.body;
   if (!root) return { noScope: true, width: vw, shapes: {}, rowsFound: 0, hits: [], crossing: [], texts: [], all: {}, missing: [], pageTexts };
@@ -119,6 +128,7 @@ async function collect(o) {
   const els = [root, ...root.querySelectorAll('*')].filter(usable);
   const loc = e => { const a = []; for (let x = e; x && x !== root; x = x.parentElement) a.unshift([...x.parentElement.children].indexOf(x)); return a; };
   const inScroller = e => { for (let p = e.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (['auto', 'scroll'].includes(st(p).overflowX) || ['auto', 'scroll'].includes(st(p).overflowY)) return true; return false; };
+  // 行の高さが文字の高さより小さい要素で、文字の描画の箱だけが要素の箱の外に出るのを、枠の外に出る崩れにしないため。
   const textRects = e => own(e).flatMap(n => { const r = document.createRange(), lh = parseFloat(st(e).lineHeight); r.selectNodeContents(n); return [...r.getClientRects()].map(x => { const d = lh > 0 && x.height > lh ? (x.height - lh) / 2 : 0; return d ? { left: x.left, right: x.right, top: x.top + d, bottom: x.bottom - d, width: x.width, height: lh } : x; }); });
   const ext = e => { const b = rect(e); let l = b.left, t = b.top, r = b.right, d = b.bottom; for (const x of textRects(e)) { l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); d = Math.max(d, x.bottom); } return { left: l, top: t, right: r, bottom: d }; };
   const lines = e => new Set(textRects(e).filter(r => r.width > 0).map(r => Math.round(r.top))).size;
@@ -131,12 +141,15 @@ async function collect(o) {
     const rs = [...r.getClientRects()].filter(x => x.width > 0);
     if (rs.length !== 1) return null;
     cv.font = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(' ');
+    // 空白をまとめた、画面に描かれるままの文字で幅と高さを測るため。
     const m = cv.measureText(ns[0].data.replace(/[ \t\r\n]+/g, ' ').trim());
+    // 行の高さに左右されずに、絵の上下の位置を決めるため。
     const x = rs[0], base = x.top + (x.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
     const l = x.left - m.actualBoundingBoxLeft, rt = x.left + m.actualBoundingBoxRight;
     if (!(rt > l)) return null;
     return { left: l, right: rt, top: base - m.actualBoundingBoxAscent, bottom: base + m.actualBoundingBoxDescent };
   };
+  // 背景や枠が見える要素は、箱が見えるので、絵だけで測らないため。
   const plain = e => { const s = st(e); return /^rgba\(.*, 0\)$|^transparent$/.test(s.backgroundColor) && s.backgroundImage === 'none' && ['Top', 'Right', 'Bottom', 'Left'].every(d => parseFloat(s['border' + d + 'Width']) === 0 || s['border' + d + 'Style'] === 'none') && s.boxShadow === 'none'; };
   // 文字の箱 x が枠 f の外に出るときだけ、枠や背景を持たない 1 行の文字の絵の範囲で測り直し、絵が枠の中にあれば、外に出ないとする。
   // 要素自身の箱との比べ(own が true)は絵だけで測り、枠との比べは、要素の箱が文字の箱だけで決まるとき(幅が文字の幅と同じ)だけ絵だけで測り、幅などを決めた箱は、箱も測る。
@@ -177,6 +190,7 @@ async function collect(o) {
     cuts.push({ e, cx, cy, has });
   }
   const scrollers = vis.filter(e => ['auto', 'scroll'].includes(st(e).overflowX) && e.scrollWidth > e.clientWidth + 1);
+  // スクロールのあとの画面の変化が終わってから測るため。
   const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
   const linked = new Set();
   for (const s of scrollers) {
@@ -196,13 +210,16 @@ async function collect(o) {
     const e = n.parentElement;
     if (!e || !vis.includes(e)) continue;
     const t = n.data;
+    // 文字化けと記号の重ね書きと、途中で切れた絵文字を見つけるため。
     if ((/�|([円%％件人個点歳¥￥$＄])\1|[%％]{2}|[¥￥][\s\d,.]*\d[\s\d,.]*円/.test(t) || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(t)) && !seenText.has('誤' + key(e))) { seenText.add('誤' + key(e)); hit('誤った文字', e); }
+    // 値がないときに、プログラムの値や区切りの記号だけが画面に残ったことを見つけるため。
     if ((/(^|[^A-Za-z0-9_])(undefined|null|NaN|\[object Object\]|Invalid Date)(?![A-Za-z0-9_])/.test(t) || /\(\s*\)|（\s*）|「\s*」|^\s*[\/／・:：,、]|[\/／・:：,、]\s*$|[\/／]\s*[\/／]/.test(t)) && !seenText.has('値' + key(e))) { seenText.add('値' + key(e)); hit('値がないときの文字', e); }
   }
 
   const parents = new Map();
   for (const e of vis) if (e !== root && e.parentElement) { if (!parents.has(e.parentElement)) parents.set(e.parentElement, []); parents.get(e.parentElement).push(e); }
   for (const kids of parents.values()) {
+    // 上にある要素から順に、下の要素と重なるかを見るため。
     kids.sort((a, b) => rect(a).top - rect(b).top);
     for (let i = 0; i < kids.length; i++) {
       const a = rect(kids[i]);
@@ -229,15 +246,20 @@ async function collect(o) {
   const HEAD = '、。，．,.」』)）】ー!！?？';
   for (const e of vis) {
     if (!own(e).length) continue;
+    // 文字の大きさが読めないときは 16 とし、文字を置ける幅を文字の数で比べるため。
     const s = st(e), size = parseFloat(s.fontSize) || 16;
     const width = s.display.startsWith('inline') ? rect(e).width : e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     const n = lines(e);
+    // 列が狭くなりすぎて、数文字ずつに折り返した崩れを見つけるため。
     if (width < size * 4 && n >= 3) hit('つぶれる', e, { amt: size * 4 - width });
+    // 折り返しのない文字には、2 行目からの先頭がないため。
     if (n < 2) continue;
     let top = null, fresh = false, found = '';
     for (const t of own(e)) {
       const r = document.createRange();
+      // サロゲートの対の文字は 2 つ分進み、絵文字を 1 文字として扱うため。
       for (let i = 0; i < t.data.length && !found; i += t.data.codePointAt(i) > 0xffff ? 2 : 1) {
+        // サロゲートの対の文字も 1 文字の枠で取るため。
         r.setStart(t, i); r.setEnd(t, i + (t.data.codePointAt(i) > 0xffff ? 2 : 1));
         const b = r.getClientRects()[0];
         if (!b) continue;
@@ -266,6 +288,7 @@ async function collect(o) {
     return null;
   };
   const rowOf = e => { const c = container(e); if (!c) return null; const tr = c.tagName === 'TABLE' && e.closest('tr'); if (tr && tr.closest('table') === c) return tr; for (let x = e; x && x !== c; x = x.parentElement) if (x.parentElement === c) return x; return null; };
+  // 行の文字を、点検用の値と比べられる形で持つため。
   const flat = x => (x.innerText || x.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim();
   const groups = new Map();
   for (const h of hits) {
@@ -279,22 +302,27 @@ async function collect(o) {
     const row = rowOf(h.src);
     const b = rect(h.e);
     g.picks.push([h.amt || 0, loc(h.e), row ? flat(row).slice(0, 500) : '', b.left >= vw - 1, [b.left, b.top, b.width, b.height].map(Math.round)]);
+    // 空白をまとめて先頭の 300 字で切り、記録を短く、同じ文字を 1 つにまとめられるようにするため。
     const t = (h.src.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim().slice(0, 300);
     if (g.texts.length < 200 && !g.texts.includes(t)) g.texts.push(t);
     if (h.kind !== '切れる' || h.has) g.has = true;
     if (h.ch && !g.ch) g.ch = h.ch;
   }
+  // 画面写真で崩れのいちばん大きい箇所から囲み、ふだんの状態からある見た目と、点検用の行で大きく崩れたかを見分けるため。
   for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; g.boxes = [...new Map(g.picks.map(p => [p[4].join(','), p[4]])).values()].slice(0, 100); g.rowAmts = g.picks.filter(p => p[2]).slice(0, 50).map(p => [p[2], p[0]]); delete g.picks; }
   const shapes = {};
   for (const e of vis) {
     if (e.children.length || ['TD', 'TH', 'INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) || [...flat(e)].length > 1) continue;
     const s = st(e);
+    // 目に見える形を持つ要素だけを比べるため。
     if (!(['IMG', 'svg', 'SVG', 'CANVAS'].includes(e.tagName) || s.backgroundImage !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) > 0 || parseFloat(s.borderLeftWidth) > 0)) continue;
     const r = rect(e), k = key(e);
     if (!shapes[k] || r.width < shapes[k].w) { const row = rowOf(e); shapes[k] = { w: r.width, h: r.height, loc: loc(e), left: r.left, row: row ? flat(row).slice(0, 500) : '' }; }
   }
+  // 点検用の行の値が画面に出たかを探すため。
   const shown2 = (root.innerText || '').replace(/[ \t\r\n]+/g, ' ');
   const rowsFound = (o.probes || []).filter(group => group.some(p => shown2.includes(p))).length;
+  // ふだんのデータと 0 件の画面を、要素と文字の両方で比べて、何も出ないかを見るため。
   const texts = [...new Set(vis.filter(e => own(e).length).map(e => key(e) + '\t' + ownText(e)))].sort();
   const all = {};
   for (const e of vis) if (!(key(e) in all)) all[key(e)] = loc(e);
@@ -304,20 +332,25 @@ async function collect(o) {
     const n = new Map();
     for (const k of x.children) if (!SKIP.includes(k.tagName) && shown(k)) n.set(k.tagName, (n.get(k.tagName) || 0) + 1);
     const most = [...n.values()].reduce((a, b) => Math.max(a, b), 0);
+    // 1 つしかない子を一覧として数えないため。
     return most >= 2 ? most : 0;
   };
   const listRows = vis.reduce((a, x) => Math.max(a, rowsIn(x)), 0);
+  // 崩れの記録を種類と場所の順に並べ、実行ごとに同じ並びの結果にするため。
   const out = { width: vw, shapes, rowsFound, listRows, pageTexts, hits: [...groups.values()].sort((a, b) => (a.kind + a.key < b.kind + b.key ? -1 : 1)), crossing: [...new Set(cross.map(key))].sort(), texts, all, missing: [] };
   // o.rowTexts が真のとき(ふだんのデータの状態)は、一覧の行ごとの文字を返す。点検用のデータの崩れた行が、ふだんの行か点検用の行かを見分けるため。
   if (o.rowTexts) out.rowTexts = [...new Set(vis.map(rowOf).filter(Boolean).map(r => flat(r).slice(0, 500)).filter(Boolean))].sort();
   if (o.glyphs) {
+    // 文字を描いて、その画素を比べるため。
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const g2 = cv.getContext('2d', { willReadFrequently: true });
+    // 2 つの文字の描かれた形が同じかを、同じ大きさと位置で描いて比べるため。
     const pic = (ch, f) => { g2.clearRect(0, 0, 64, 64); g2.font = '40px ' + f; g2.fillText(ch, 4, 48); return g2.getImageData(0, 0, 64, 64).data.join(''); };
     const byFont = new Map();
     for (const e of vis) for (const t of own(e)) for (const ch of t.data) if (ch.trim() !== '') { const f = st(e).fontFamily; if (!byFont.has(f)) byFont.set(f, new Set()); byFont.get(f).add(ch); }
     const miss = new Set();
     for (const [f, chars] of byFont) { const ref = pic('͸', f); for (const ch of chars) if (pic(ch, f) === ref) miss.add(ch); }
+    // 結果を実行ごとに同じ並びにするため。
     out.missing = [...miss].sort();
   }
   return out;
@@ -325,8 +358,11 @@ async function collect(o) {
 
 // 値なし(undefined)の項目を落とす。E2E の道具の browser.evaluate は、引数と戻り値に値なしがあると止まるため。
 const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+// 親の class の違いで、同じ崩れが別の崩れに分かれないようにするため。
 const strip = k => k.split(' > ').map((s, i, a) => (i === a.length - 1 ? s : s.replace(/\..*$/, ''))).join(' > ');
+// レポートに出す場所の名前を、末尾の 3 つの要素に短くするため。
 const name = k => k.split(' > ').slice(-3).join(' > ');
+// 値が単語の途中で一致したのかを見分けるため。
 const word = ch => ch !== undefined && /[\p{L}\p{N}._@+-]/u.test(ch);
 const holds = (t, s) => { if (t !== '' && s.startsWith(t)) return true; if ([...s].length >= 4) return t.includes(s); for (let i = t.indexOf(s); i >= 0; i = t.indexOf(s, i + 1)) if (!word(t[i - 1]) && !word(t[i + s.length])) return true; return false; };
 const commonKey = ks => { const parts = ks.map(k => k.split(' > ')); const out = []; for (let i = 0; parts.every(p => i < p.length && p[i] === parts[0][i]); i++) out.push(parts[0][i]); return out.join(' > '); };
@@ -336,6 +372,7 @@ function scopeOf(facts, c) {
   need(scopes.length <= 1, '設定ごとに点検する範囲が違う(' + scopes.join(' と ') + ')');
   return scopes[0] || (c && c.scope) || 'body';
 }
+// 絶対パスから、ファイルの名前だけを取るため。
 const baseOf = p => String(p).split(/[\\/]/).pop();
 // 画面の名前の最後の手がかり。対象のファイルの名前、ページのパスの末尾、URL の末尾の語かホストの順。
 function fallbackName(c) {
@@ -358,6 +395,7 @@ const idx = (list, id) => list.findIndex(x => x.id === id);
 
 // 測った結果から、崩れの一覧と、観点ごとの結果と、レポートの下書きを決める。ブラウザを使わない。
 function decide(facts, doc, c) {
+  // 描けない文字があるかを 1 回で見るため。
   const missing = [...new Set(facts.runs.flatMap(r => r.missing || []))].sort();
   if (missing.length) { const e = new Error('描けない文字: ' + missing.join(' ')); e.missing = missing; throw e; }
   const scope = scopeOf(facts, c);
@@ -370,8 +408,10 @@ function decide(facts, doc, c) {
   need(w && !bad && (probeRows.size ? w.rowsFound > 0 : w.texts.length > 0), '点検用のデータの画面が描かれない' + (bad ? '(' + bad.errors[0] + ')' : '(点検用の行の値の文字が、ふだんの幅の画面に 1 つも出ていない)'));
   if (facts.db) {
     const rejRows = new Set((facts.rejected || []).filter(r => r.state === 'worst').map(r => r.row));
+    // 点検用の値の大半が画面に出ないまま、崩れを決めないため。
     need(rejRows.size * 2 <= doc.sets.worst.length, 'DB が、入れた点検用の行の半分を超える ' + rejRows.size + ' 行を受け付けなかった');
     const can = [...probeRows].filter(r => !rejRows.has(r)).length;
+    // 点検用の値の大半が画面に描かれないまま、崩れを決めないため。
     need(w.rowsFound * 2 >= can, '画面に出た点検用の行が、入れた行の半分より少ない(' + w.rowsFound + ' 行 / ' + can + ' 行)');
   }
   let occs = [];
@@ -381,10 +421,12 @@ function decide(facts, doc, c) {
     const base = r.state !== 'sample' && r.shapes && facts.runs.find(x => x.condition === r.condition && x.state === 'sample');
     if (base && base.shapes) for (const [k, v] of Object.entries(r.shapes)) {
       const b = base.shapes[k];
+      // 文字の長い値に押されて、飾りやアイコンの幅だけが縮んだ崩れを見つけ、画面の外でも赤い枠を付けられるようにするため。
       if (b && v.w < b.w * 0.75 && Math.abs(v.h - b.h) <= b.h * 0.1) occs.push({ kind: 'つぶれる', key: k, cond: r.condition, state: r.state, texts: [], rows: v.row ? [v.row] : [], locs: [v.loc], off: !!r.width && v.left >= r.width - 1, has: true, container: null, amt: b.w - v.w });
     }
   }
   if (doc.values.some(v => v.state === 'worst' && v.viewpoint === '値がない')) {
+    // 要素の文字に、読める文字があるかを見るため。
     const WORD = /[\p{L}\p{N}]/u;
     const known = doc.values.filter(v => v.state === 'worst' && v.viewpoint !== '値がない').flatMap(v => v.search).filter(x => x.trim() !== '');
     const split = x => [x.slice(0, x.indexOf('\t')), x.slice(x.indexOf('\t') + 1)];
@@ -436,18 +478,24 @@ function decide(facts, doc, c) {
     for (const o of list) { const k = split ? o.key : 'one'; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
     for (const p of parts.values()) breaks.push(p);
   }
+  // 記録を条件の順、状態の順に並べるため。
   const order = o => idx(CONDITIONS, o.cond) * 10 + idx(STATES, o.state);
   const photoOrder = ['worst', 'empty', 'one', 'many', 'stop', 'sample'];
   const out = breaks.map(list => {
+    // 実行ごとに同じ順で示すため。
     list.sort((a, b) => order(a) - order(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    // 崩れの種類と場所を 1 つに決めるため。
     const kind = list[0].kind, key = list.map(o => o.key).sort()[0];
     const layout = list.every(o => list.some(x => x.cond === o.cond && x.state === 'sample'));
     let weight = weightOf(kind);
     if (kind === '切れる' && list.every(o => !o.has)) weight = '気になる';
+    // 赤い枠が画面の中に入る写真を先に選び、なければ横へスクロールして撮る写真を選ぶため。
     const seen = o => !o.locs.some(l => l.length) ? 2 : o.off ? 1 : 0;
+    // 崩れがよく見え、赤い枠が入る 1 枚をレポートに使うため。
     const shot = [...list].sort((a, b) => seen(a) - seen(b) || photoOrder.indexOf(a.state) - photoOrder.indexOf(b.state) || idx(CONDITIONS, a.cond) - idx(CONDITIONS, b.cond))[0];
     return { kind, key, name: key === 'ページ' ? 'ページ' : name(key), weight, layout, occs: list, shot: shot.state === 'sample' ? Object.assign({}, shot, { state: 'worst' }) : shot, values: [] };
   });
+  // レポートで重い崩れから示すため。
   out.sort((a, b) => WEIGHTS.indexOf(a.weight) - WEIGHTS.indexOf(b.weight) || KINDS.findIndex(k => k[0] === a.kind) - KINDS.findIndex(k => k[0] === b.kind) || order(a.occs[0]) - order(b.occs[0]) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   // ふだんの状態からある見た目: ふだんのデータのふだんの幅で出て、ほかのすべての記録が、同じ条件のふだんのデータの同じ要素の同じ場所(縦横 1px の中)の崩れと同じもの。入れた値の崩れに数えず、レポートの別の節に載せる。
@@ -466,6 +514,7 @@ function decide(facts, doc, c) {
   const rowNos = [...new Set(live.map(v => v.row))];
   const bare = rowNos.filter(i => live.filter(v => v.row === i).every(v => !v.search.length));
   const rowValues = (t, cond) => {
+    // 一意の項目の列の値の末尾 4 文字を行ごとの番号に置き換えた行も、どの点検用の行かを行の文字で決めるため。
     const hit = rowNos.filter(i => live.some(v => v.row === i && v.search.some(s => holds(t, s) || ([...s].length >= 8 && holds(t, [...s].slice(0, -4).join(''))))));
     if (hit.length) return live.filter(v => hit.includes(v.row));
     const sr = (facts.runs.find(r => r.condition === cond && r.state === 'sample') || {}).rowTexts;
@@ -598,6 +647,7 @@ function pageUrl(base, state) { const u = new URL(base); u.searchParams.set('dat
 
 async function prepare(page, cond) {
   await page.evaluate(css => { const st = document.createElement('style'); st.setAttribute('data-worst-case-still', ''); st.textContent = css; document.head.appendChild(st); }, conditionCss(cond));
+  // px で決めた文字も含めて、すべての文字を 2 倍にするため。
   if (cond === 'text') await page.evaluate(() => { const all = [document.documentElement, ...document.documentElement.querySelectorAll('*')]; const size = all.map(e => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => e.style.setProperty('font-size', size[i] * 2 + 'px', 'important')); });
   await page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
 }
@@ -610,6 +660,7 @@ function findRows(json) {
     if (v && typeof v === 'object') for (const k of Object.keys(v)) if (!k.includes('.')) walk(v[k], p ? p + '.' + k : k);
   };
   walk(json, '');
+  // 行の配列が 2 つ以上あるときに、いつも同じ 1 つを選ぶため。
   found.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return found.length ? found[0][0] : null;
 }
@@ -621,6 +672,7 @@ function replaceRows(json, rowsPath, rows) {
   const real = keys.length ? (holder && typeof holder === 'object' ? holder[keys[keys.length - 1]] : undefined) : json;
   if (!Array.isArray(real)) return null;
   const first = real[0] && typeof real[0] === 'object' ? real[0] : {};
+  // 画面に描かれない id が全行で同じ値になり、React の key が重なるのを防ぐため。
   const ids = Object.keys(first).filter(k => /^id$|_id$|[a-z]Id$/.test(k) && ['number', 'string'].includes(typeof first[k]));
   const top = k => Math.max(...real.filter(x => x && typeof x[k] === 'number').map(x => x[k]));
   const out = rows.map((r, i) => Object.assign({}, first, Object.fromEntries(ids.filter(k => !(k in r)).map(k => [k, typeof first[k] === 'number' ? top(k) + i + 1 : first[k] + '-wc' + (i + 1)])), r));
@@ -652,8 +704,10 @@ async function openPage(browser, c, base, cond, state, fn, sets) {
     page.on('pageerror', e => errors.push(String(e.message).split('\n')[0]));
     if (c.api) { need(sets && Array.isArray(sets[state]), 'values.json の sets に ' + state + ' の行の配列がない'); await routeApi(page, c.api, sets[state], errors); }
     const url = c.api ? base : pageUrl(base, state);
+    // 開けないページで長く止まらないため。
     const res = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
     need(!res || res.ok(), url + ' を開けない(HTTP ' + (res && res.status()) + ')');
+    // あとから読み込むデータを待ちつつ、通信が続くページでも止まらないため。
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
     need(!c.api || new URL(page.url()).pathname === new URL(base).pathname, 'ログインの状態で画面を開けない(' + page.url() + ' に移った)');
     await prepare(page, cond);
@@ -689,6 +743,7 @@ function listTexts() {
     if (SKIP.includes(e.tagName) || e.hasAttribute('data-worst-case-switch') || e.tagName.toLowerCase() === 'svg') return;
     const s = getComputedStyle(e), r = e.getBoundingClientRect();
     if (s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0) {
+      // 要素が自分で持つ文字の節だけを、空白をまとめた形で取るため。
       const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').replace(/[ \t\r\n]+/g, ' ').trim();
       if (t) items.push([path, t]);
     }
@@ -737,6 +792,7 @@ async function decideScope(visit, probes, conditions, rejectedRows) {
 
 // ブラウザの中で動く。最初の <h1> の中の子要素の文字の並びと、o.diff の番号の子要素を空にした <h1> の中身と、ページの <title> の文字を返す。o.text が真なら、画面に見えている文字 text も返す。
 function headingOf(o) {
+  // 対象のファイルの title 属性の文字が、画面に見えているかを確かめるため。
   const text = o.text ? { text: (document.body.innerText || '').replace(/\s+/g, ' ') } : {};
   const h = document.querySelector('h1');
   if (!h) return Object.assign({ kids: [], html: '', title: document.title || '' }, text);
@@ -750,6 +806,7 @@ function titleAttrs(file) {
   if (!str(file) || !path.isAbsolute(file)) return [];
   let text = '';
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return []; }
+  // 画面に出る固定の見出しだけを使うため。
   return [...text.matchAll(/(?<![\w-])title=(?:"([^"{}<>\n]+)"|'([^'{}<>\n]+)')/g)].map(m => (m[1] || m[2]).replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 
@@ -768,6 +825,7 @@ async function nameWith(c, visit, conditions) {
   }
   const seen = titleAttrs(c.file).find(t => a.text.includes(t));
   if (seen) return seen;
+  // どれも見つからない画面にも名前を付け、title の文字の中の山括弧をタグと読ませないため。
   return screenName('<title>' + String(a.title).replace(/</g, '&lt;') + '</title>', fallbackName(c));
 }
 
@@ -777,13 +835,16 @@ function listHeadings(o) {
   if (!root) return [];
   const els = [root, ...root.querySelectorAll('*')].filter(e => e.matches('th, [role="columnheader"]'));
   const shown = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  // 見出しの文字を items.json の label と同じ形で比べるため。
   return [...new Set(els.filter(shown).map(e => (e.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim()).filter(Boolean))];
 }
 // 項目の型の一覧 items.json の、画面に出す名前 label の一覧と、項目にしない見出し others の text の一覧。ファイルがないか読めないときは undefined。
 function readLabels(outDir) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(outDir, 'items.json'), 'utf8'));
+    // 項目にしない見出しを、画面にあっても止まらない見出しとして扱うため。
     const others = Array.isArray(d.others) ? d.others.map(o => String(o.text).replace(/\s+/g, ' ').trim()) : [];
+    // 見出しと同じ形の文字で比べるため。
     return Array.isArray(d.items) ? d.items.map(it => String(it.label).replace(/\s+/g, ' ').trim()).concat(others) : undefined;
   } catch (e) { return undefined; }
 }
@@ -827,17 +888,24 @@ function readFacts(dir) {
 
 // 見出しの中身の HTML から、中身が空の子要素(スクリプトが埋める所)を除く。それを含む括弧(半角と全角)の組は、括弧ごと除く。
 function emptyChildless(html) {
+  // スクリプトが埋める前の子要素を見つけるため。
   const EMPTY = /<([a-zA-Z][\w-]*)\b[^>]*>(?:\s|&nbsp;)*<\/\1\s*>/g, MARK = '\u0001';
+  // 空の子要素を含む括弧を括弧ごと除くため。
   const GROUP = /[(（][^()（）\u0001]*\u0001[^()（）]*[)）]/g;
   let h = html;
+  // 空の子要素を内側から順に見つけるため。
   for (let g = h.replace(EMPTY, MARK); g !== h; g = h.replace(EMPTY, MARK)) h = g;
+  // 入れ子の括弧も除くため。
   for (let g = h.replace(GROUP, ''); g !== h; g = h.replace(GROUP, '')) h = g;
+  // 括弧の外の空の子要素は、その要素だけを除くため。
   return h.replace(/\u0001/g, '');
 }
 
 // 対象のファイルの中身から、画面の名前を決める。いちばん上の見出し <h1> の文字、ないときは <title> の文字、どちらもないときは fallback。見出しの中の中身が空の子要素は、名前に入れない。
 function screenName(text, fallback) {
+  // h1 を先に、なければ title を探し、タグの中の改行を含む中身を取るため。
   for (const tag of ['h1', 'title']) for (const m of text.matchAll(new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)</' + tag + '>', 'gi'))) {
+    // スクリプトが埋める所を名前に入れないため。
     const t = emptyChildless(m[1]).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     if (t) return t;
   }
@@ -856,13 +924,16 @@ async function capture(file, waitMs = 15000) {
     let hit = null, wake = null;
     const got = new Promise(r => { wake = r; });
     page.on('response', r => { if (!hit && new URL(r.url()).pathname === c.api.path && r.request().method() !== 'OPTIONS') { hit = r; wake(); } });
+    // 開けないページで長く止まらないため。
     const res = await page.goto(c.url, { waitUntil: 'load', timeout: 30000 });
     need(!res || res.ok(), c.url + ' を開けない(HTTP ' + (res && res.status()) + ')');
+    // あとから読み込むデータを待ちつつ、通信が続くページでも止まらないため。
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
     need(new URL(page.url()).pathname === new URL(c.url).pathname, 'ログインの状態で画面を開けない(' + page.url() + ' に移った)');
     let timer = null;
     if (!hit) await Promise.race([got, new Promise(r => { timer = setTimeout(r, waitMs); })]);
     clearTimeout(timer);
+    // 待つ時間をミリ秒から秒に直して伝えるため。
     need(hit, c.api.path + ' に当たる応答が ' + waitMs / 1000 + ' 秒で来ない');
     need(hit.ok(), c.api.path + ' の応答が HTTP ' + hit.status());
     let json = null;
@@ -881,6 +952,7 @@ async function capture(file, waitMs = 15000) {
 // --config の引数から measure.json を書く。戻り値は終了コード。
 async function writeConfig(argv) {
   const opt = {};
+  // --config と書く先のパスの 2 つのあとから、名前と値の対を 2 つずつ読むため。
   for (let i = 2; i < argv.length; i += 2) {
     const k = argv[i];
     if (!['--url', '--page', '--root', '--db', '--file', '--api', '--storage-state', '--width', '--max-width'].includes(k) || argv[i + 1] === undefined || opt[k] !== undefined) { process.stderr.write(USAGE); return 2; }
@@ -940,6 +1012,7 @@ function buildConfig(dir, opt) {
       c.file = posix(opt['--file']);
     }
     if (opt['--api'] !== undefined) {
+      // クエリのない、/ で始まる path だけを応答の待ち先にするため。
       need(/^\/[^?#\s]*$/.test(opt['--api']), '--api が、/ で始まるクエリのない path でない');
       c.api = { path: opt['--api'] };
     }
@@ -962,6 +1035,7 @@ function buildConfig(dir, opt) {
     c.file = posix(target);
   }
   if (opt['--scope'] !== undefined) { need(opt['--scope'].trim() !== '', 'scope が空'); c.scope = opt['--scope']; }
+  // 数字だけの文字を、整数の幅として受け取るため。
   const int = (k, d) => { if (opt[k] === undefined) return d; need(/^\d+$/.test(opt[k]), k + ' が整数でない'); return Number(opt[k]); };
   c.actualWidth = int('--width', WIDTH.actualWidth); c.maxWidth = int('--max-width', WIDTH.maxWidth); c.height = WIDTH.height;
   check(Object.assign({}, c), opt['--db'] !== undefined);
@@ -992,6 +1066,7 @@ function manyLimit(facts, doc) {
 
 // 行を入れる前とあとの、表ごとの件数の違いを返す。
 function countDiff(before, after) {
+  // 件数が変わった表だけを、表の名前の順に報告するため。
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].sort().filter(t => before[t] !== after[t]).map(t => t + ' ' + before[t] + ' 件から ' + after[t] + ' 件');
 }
 

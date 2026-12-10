@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { layout, e2ePath } from './e2e-layout.mjs';
 
 const PREP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'prep');
+// データベースの用意の形ごとに、lib/services/db.ts に写す雛形を決めるため
 const SHAPES = { '実行のたびに立てて止める': 'services/db-start-stop.ts', '起動済みのテスト専用の環境を使う': 'services/db-running.ts' };
 // 雛形ごとの版。雛形の中身を変えたときは、その雛形の版を上げる(プロジェクトが持つファイルに、差分と直す提案を出すため)。
 export const TEMPLATES = [
@@ -27,6 +28,7 @@ export const TEMPLATES = [
   { src: 'cases-準備の確かめ.e2e.ts', to: 'cases/<工程>/準備の確かめ.e2e.ts', version: '1.0.0', caseOnly: true },
 ];
 const PROJECT_LINE = layout.projectHeader[1];
+// 雛形の名前と版を頭の 1 行目に入れ、2 行目に持ち主の行を置くため
 const headOf = (name, version) => [layout.projectHeader[0].replace('<雛形の名前> <版>', `${name} ${version}`), PROJECT_LINE];
 const ownerOf = (t) => layout.places.find((p) => p.path === (t.place ?? t.to)).owner;
 // 版の大小を、数の組で比べる(1.10.0 は 1.9.0 より新しい)。
@@ -65,9 +67,11 @@ export function main(argv) {
         for (const l of before.split('\n')) if (l.trim() && !tpl.has(l) && !l.startsWith('// 雛形: ') && l !== PROJECT_LINE) console.log(`- ${l}`);
         continue;
       }
+      // package.json の <アプリの名前> だけを、アプリのリポジトリのフォルダの名前で埋めるため
       const after = t.src === 'package.json' ? body.replace('<アプリの名前>', app) : body;
       if (before === after) { console.log(`変更なし: ${rel}`); continue; }
       fs.writeFileSync(target, after);
+      // 改行を含まない山かっこがあるかで、埋める所が残るかを知らせるため
       console.log(`書いた: ${rel}(スキルが作り直してよい。${/<[^<>\n]+>/.test(after) ? '<…> を、準備情報の値で埋める' : '埋める所はない'})`);
     } catch (e) {
       return usage(`${rel} を書けない(${e.message})`);

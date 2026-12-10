@@ -41,18 +41,24 @@ try {
   const old2 = path.join(tmp, 'old2.md');
   fs.writeFileSync(old2, `# 単体のテストケース\n\n- テスト環境:\n\n| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| BK-01 | 貸し出し | 観点 | こと | 技法 | だれ: 利用者。画面: 貸し出し(/loans)。データ: 本が 2 冊ある。 | なし | 1. 押す | 2. 出る | | | | | |\n| BK-02 | 返却 | 観点 | こと | 技法 | だれ: 利用者。画面: 返却(/returns)。データ: 貸し出し中の本が 1 冊ある。 | なし | 1. 押す | 2. 出る | | | | | |\n${kari}`);
   r = run(old2, app);
+  // 14 列の古い形を、形の問題の文で知らせることを確かめるため
   check('14 列の例 2 も終了コード 1 で形の問題を返す', r.status === 1 && /14 列の古い形/.test(JSON.parse(r.stdout).形の問題) && JSON.parse(r.stdout).行の数 === 2);
   const md2 = path.join(tmp, 'new.md');
+  // 列「結果」の古い名前を新しい名前に置き換えた md を作るため
   fs.writeFileSync(md2, `# 単体のテストケース\n\n- テスト環境:\n\n${head.replace('結果(合格、不合格、未実施)', '結果(合格、不合格、保留)')}${row}${kari}`);
   r = run(md2, app);
   check('新しい名前の列「結果」も受ける', r.status === 0 && JSON.parse(r.stdout).足りない列と節.length === 0);
   const nores = path.join(tmp, 'nores.md');
+  // 列「結果」の見出しと区切りとセルを 1 つずつ除いた md を作るため
   fs.writeFileSync(nores, `# 単体のテストケース\n\n${head.replace('| 結果(合格、不合格、未実施) ', '').replace('|---|\n', '\n')}${row.replace('| | | | | |', '| | | | |')}${kari}`);
   r = run(nores, app);
+  // 足りない列「結果」を、新しい名前で知らせることを確かめるため
   check('列「結果」がないときは新しい名前で出す', r.status === 1 && /列「結果\(合格、不合格、保留\)」/.test(r.stdout));
   const bad = path.join(tmp, 'bad.md');
+  // 列「前提条件」を除き、節「仮に決めた点」もない md を作るため
   fs.writeFileSync(bad, `# 結合のテストケース\n\n${head.replace('| 前提条件 ', '')}${row}`);
   r = run(bad, app);
+  // 足りない列と節の名前を、出力に出すことを確かめるため
   check('足りない列があると終了コード 1', r.status === 1 && /前提条件/.test(r.stdout) && /仮に決めた点/.test(r.stdout));
   // 結果は e2e のフォルダの結果のファイルに書くので、e2e/ に前の結果のファイルがあっても止めない。テストケースの md は書き換えない。
   fs.mkdirSync(path.join(app, 'e2e'), { recursive: true });

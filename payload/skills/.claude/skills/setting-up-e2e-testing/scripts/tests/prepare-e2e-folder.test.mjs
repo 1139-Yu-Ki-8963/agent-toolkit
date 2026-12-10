@@ -28,10 +28,12 @@ try {
   const text = fs.readFileSync(ex, 'utf8');
   check('1 回目は終了コード 0', r.status === 0);
   check('元の行を残す', text.startsWith('# 元の行\ne2e/work/\n'));
+  // ない 4 行だけを足し、git の除外の e2e/ の行が、並びの順によらずに 5 行になることを確かめるため
   check('ない 4 行を足し、git の除外の行が 5 行になる', /足した行の数: 4/.test(r.stdout) && text.split('\n').filter((l) => l.startsWith('e2e/')).sort().join(',') === ['e2e/.config/', 'e2e/.npm-cache/', 'e2e/node_modules', 'e2e/secrets/', 'e2e/work/'].join(','));
   check('e2e/work/.e2e/ を作り、写しのフォルダ e2e/テストケース/ を作らない', fs.existsSync(path.join(app, 'e2e', 'work', '.e2e')) && !fs.existsSync(path.join(app, 'e2e', 'テストケース')));
   check('secrets/ と work/ の下のファイルが git の除外に入る', ['e2e/secrets/users.env', 'e2e/work/results/x/report.json'].every((p) => spawnSync('git', ['-C', app, 'check-ignore', '-q', p]).status === 0));
   const prev = path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md');
+  // 突き合わせがないときの前の写しの作り方を、出力の字で確かめるため
   check('突き合わせがないときは、見出しと列の行だけの前の写しを作る', fs.readFileSync(prev, 'utf8') === HEAD && /見出しと列の行だけで作った/.test(r.stdout));
   // 環境に既に入っている e2e を使うときは、e2e/node_modules を環境の node_modules へのリンクにする。末尾に / のない行 e2e/node_modules は、フォルダもリンクも git の除外に入れる。
   fs.mkdirSync(path.join(app, 'e2e', 'node_modules', 'e2e'), { recursive: true });
@@ -41,8 +43,10 @@ try {
   check('e2e/node_modules がリンクのときも、git の除外に入る', spawnSync('git', ['-C', app, 'check-ignore', '-q', 'e2e/node_modules']).status === 0);
   fs.unlinkSync(path.join(app, 'e2e', 'node_modules'));
   r = run(app, '結合');
+  // 2 回目の呼び出しが、行を足さないことを確かめるため
   check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
   r = run(app, '土台');
+  // 土台の実行で写しを作らないことを、出力の字で確かめるため
   check('工程が「土台」のときは、前の突き合わせの写しを作らない', r.status === 0 && /作らない\(土台の実行\)/.test(r.stdout) && !fs.existsSync(path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-土台.前.md')));
   r = run(app);
   check('工程がないと終了コード 2', r.status === 2);
@@ -68,6 +72,7 @@ try {
     const g1 = gate();
     fs.writeFileSync(matchPath, `${HEAD}${c.wrong}`);
     const g2 = gate();
+    // 準備の検査 6 の出力が、承認の違反を持つことを確かめるため
     check(`${c.stage}: skill が「する」を書いた突き合わせは、phase 8 に戻って同じ「する」のまま書き直しても、準備の検査 6 が 2 回とも落ちる`, g1.status === 1 && g2.status === 1 && /承認が「する」で/.test(g2.stdout), g2.stdout);
   }
 } finally {

@@ -32,7 +32,9 @@ const items = (title, props) => ({ type: 'object', title, 'x-items': true, requi
 const row = (required, properties) => ({ type: 'object', required: ['id', 'name', ...required, 'evidence'], additionalProperties: false, properties: { id, ...properties, evidence } });
 const cat = (properties) => ({ type: 'object', required: Object.keys(properties), additionalProperties: false, properties });
 
+// SCHEMA と HTML と check-e2e-setup.mjs が、同じ 16 のカテゴリーを同じ順で使うため
 export const CATEGORY_NAMES = ['環境', 'ログイン', 'アカウント', '画面', '画面の部品', 'データ', 'アプリの前提', 'テストの実行', '根拠', '情報の置き場所', '初回の準備', '依存と外部サービス', '既知の初期状態', '確認の方法', 'つまずきやすい点', '用語'];
+// 副題を、HTML と SCHEMA の enum で同じ 1 つの字にするため
 export const SUBTITLE = 'テスト用の環境、アカウント、画面、データ、実行の方法';
 export const NOT_WRITTEN = 'リポジトリに書かれていない';
 // アカウント.usersFile の value(利用者の定義のファイルのパス。字のまま)。
@@ -57,6 +59,7 @@ export const SCHEMA = {
       items: {
         type: 'object', required: ['file', 'template', 'version', 'wrote', 'lastCheck'], additionalProperties: false,
         properties: {
+          // 雛形の版を、write-prep-files.mjs が数の組で比べる <数>.<数>.<数> の形に限るため
           file: str('ファイル(e2e/ からの相対パス)'), template: str('雛形の名前'), version: str('雛形の版', { pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$' }),
           wrote: str('何を調べて書いたか'), lastCheck: str('最後に確かめた結果', { pattern: LAST_CHECK }),
         },
@@ -94,6 +97,7 @@ export const SCHEMA = {
         アカウント: cat({
           // 利用者の ID、役割、変数の名前、パスワードは持たない。利用者は、secrets/ の 2 つのファイルだけが持つ。
           usersFile: item('利用者の定義のファイル', { type: 'string', 'x-code': true, enum: [USERS_FILE] }),
+          // 足し方を ADD_METHODS の初めの 3 つか、空白でない理由を持つ「足せない: 」の 4 つの形に限るため
           addMethod: item('テスト専用の利用者の足し方', { type: 'string', pattern: `^(${ADD_METHODS.slice(0, 3).join('|')}|足せない: \\S)` }),
         }),
         画面: cat({
@@ -141,6 +145,7 @@ export const SCHEMA = {
     },
   },
   $defs: {
+    // id を、HTML の行のアンカーと検索の id に使える英小文字と数字と - の字に限るため
     id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' },
     status: { type: 'string', enum: STATUS },
     ref: { type: 'string', title: 'ファイル', description: 'リポジトリのいちばん上からの相対パスか、絶対パス。中身は写さない。' },
@@ -188,6 +193,7 @@ export const SCHEMA = {
 // ── 形の確かめ(内部の $ref、type、enum、pattern、minimum、required、additionalProperties、items、minItems、oneOf を読む) ──
 export function resolveRef(node) {
   while (node && node.$ref) {
+    // $ref の #/ のあとを / で分けて SCHEMA の中をたどり、内部の $ref だけを読むため
     const target = node.$ref.slice(2).split('/').reduce((o, k) => o[k], SCHEMA);
     const { $ref, ...rest } = node;
     node = { ...target, ...rest };
@@ -205,6 +211,7 @@ function check(value, node, path, errors) {
   const t = typeOf(value);
   if (node.type && !(t === node.type || (node.type === 'number' && t === 'integer'))) { errors.push(`${path}: 型が ${node.type} でない(${t})`); return; }
   if (node.enum && !node.enum.includes(value)) errors.push(`${path}: ${JSON.stringify(value)} は ${node.enum.join('、')} のどれでもない`);
+  // pattern を持つ欄の字の形を、日本語の字も 1 字として読む u の指定で確かめるため
   if (node.pattern && t === 'string' && !new RegExp(node.pattern, 'u').test(value)) errors.push(`${path}: 形 ${node.pattern} に合わない`);
   if (node.minimum !== undefined && typeof value === 'number' && value < node.minimum) errors.push(`${path}: ${node.minimum} より小さい`);
   if (t === 'object') {
@@ -223,6 +230,7 @@ export function validate(data) {
   check(data, SCHEMA, '$', errors);
   // 人が読む欄に、手順書の step の番号を書かない。
   (function walk(v, path) {
+    // 手順書の番号「step <数>-<数>」を人が読む欄に残さず、何で確かめるかを書かせるため
     if (typeof v === 'string') { const m = v.match(/step \d+-\d+/); if (m) errors.push(`${path}: 人が読む欄に手順書の番号「${m[0]}」がある(番号を消し、何で確かめるかを書く)`); }
     else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`));
     else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, `${path}.${k}`));
@@ -232,12 +240,14 @@ export function validate(data) {
 }
 
 // ── 人が読む HTML ──
+// ページのアンカーの名前を英字の決まった名前にし、ページを 16 のカテゴリーの順で並べるため
 const CATS = [
   ['環境', 'environment'], ['ログイン', 'login'], ['アカウント', 'accounts'], ['画面', 'screens'],
   ['画面の部品', 'components'], ['データ', 'data'], ['アプリの前提', 'app-premises'], ['テストの実行', 'running'],
   ['根拠', 'sources'], ['情報の置き場所', 'locations'], ['初回の準備', 'first-setup'], ['依存と外部サービス', 'dependencies'],
   ['既知の初期状態', 'initial-state'], ['確認の方法', 'checks'], ['つまずきやすい点', 'pitfalls'], ['用語', 'glossary'],
 ];
+// 左の目次を、読む人が探す順の 5 つのまとまりにするため
 export const GROUPS = [
   { label: '準備の状態', categories: ['確認の方法', '既知の初期状態'] },
   { label: '実行と環境', categories: ['初回の準備', 'テストの実行', '環境', 'ログイン'] },
@@ -577,7 +587,9 @@ const TOKENIZE_SRC = `function (text) {
   return out;
 }`;
 
+// 状態ごとに、バッジの色の class を分けるため
 const STATUS_CLASS = { できている: 'ok', まだ: 'todo', 確かめていない: 'unk' };
+// id と根拠を、表の列に並べないため
 const SKIP = new Set(['id', 'evidence']);
 
 // 1 つの節の表を作る。配列の節は、要素ごとに 1 行。欄の集まりの節(x-items)は、欄ごとに 1 行の「項目」と「中身」の表。
@@ -611,8 +623,10 @@ function buildSection(slug, key, secSchema, value, refHref) {
   const rows = value.map((r) => ({ id: r.id, anchor: `${sectionAnchor}-${r.id}`, evidence: r.evidence, cells: columns.map((c) => cellOf(c.key, c.prop, r[c.key])) }));
   const docs = value.map((r) => ({
     anchor: `${sectionAnchor}-${r.id}`, name: r.name,
+    // 検索の本文に、id と名前と根拠を重ねて入れないため
     text: Object.entries(r).filter(([k]) => !['id', 'name', 'evidence'].includes(k)).map(([, v]) => (Array.isArray(v) ? v.join(' ') : String(v))).join(' '),
   }));
+  // 列が 5 つより多い節を、縦に並べて読めるようにするため
   return { key, anchor: sectionAnchor, title: secSchema.title, mode: columns.length > 5 ? 'list' : 'table', columns: columns.map(({ key: k, title }) => ({ key: k, title })), rows, docs };
 }
 
@@ -678,12 +692,14 @@ async function main() {
   }));
 
   const tokenize = new Function(`return ${TOKENIZE_SRC}`)();
+  // 名前と本文を検索の対象にし、ブラウザの検索も同じ欄を使うため
   const FIELDS = ['name', 'text'];
   const ms = new MiniSearch({ fields: FIELDS, storeFields: ['name', 'category', 'url'], tokenize });
   const docs = pages.flatMap((p) => p.sections.flatMap((s) => s.docs.map((d) => ({ id: d.anchor, name: d.name, text: d.text, category: p.name, url: `#${d.anchor}` }))));
   ms.addAll(docs);
   const searchData = `window.SEARCH_TOKENIZE = ${TOKENIZE_SRC};\nwindow.SEARCH_FIELDS = ${JSON.stringify(FIELDS)};\nwindow.SEARCH_INDEX = ${JSON.stringify(ms.toJSON())};\n`;
 
+  // 準備情報の値の字を、HTML の中でそのままの字で見せるため
   const eta = new Eta({ autoEscape: true, autoTrim: false });
   for (const [k, v] of Object.entries(TEMPLATES)) eta.loadTemplate(k, v);
   const withCls = (xs) => xs.map((c) => ({ ...c, cls: STATUS_CLASS[c.status] }));

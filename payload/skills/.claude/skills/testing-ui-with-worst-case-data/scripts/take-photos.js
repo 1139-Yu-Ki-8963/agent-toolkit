@@ -13,8 +13,11 @@ const fs = require('fs');
 const path = require('path');
 const { check, withPages, clean } = require('./measure-breaks.js');
 
+// 長いページでも、写真のファイルを大きくしすぎないため。
 const MAX_HEIGHT = 2400;
+// 崩れた要素のまわりの様子も写すため。
 const PAD = 80;
+// 小さな要素でも、まわりと見比べられる幅で写すため。
 const MIN_WIDTH = 360;
 const USAGE = '使い方: node take-photos.js <測る設定の JSON のパス>\n';
 
@@ -25,15 +28,18 @@ function frames(o) {
   if (!root) return { rects, width: document.documentElement.clientWidth, pageWidth: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight };
   for (const l of o.locs.slice(0, 3)) {
     let e = l.reduce((x, i) => x && x.children[i], root);
+    // 幅のない要素にも、見える赤い枠を付けるため。
     while (e && e.parentElement && e.getBoundingClientRect().width < 2) e = e.parentElement;
     if (!e) continue;
     const r = e.getBoundingClientRect();
+    // 高さのない要素(0 件の状態の空の一覧)にも見える赤い枠を付け、高さのある要素は箱の高さのまま囲むため。
     let L = r.left, T = r.top, R = r.right, B = r.height < 2 ? r.top + 40 : r.bottom;
     for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       const s = getComputedStyle(p), q = p.getBoundingClientRect();
       if (s.overflowX !== 'visible') { L = Math.max(L, q.left); R = Math.min(R, q.right); }
       if (s.overflowY !== 'visible') { T = Math.max(T, q.top); B = Math.min(B, q.bottom); }
     }
+    // 見えない要素に枠を描かないため。
     if (R - L < 2 || B - T < 2) continue;
     const box = { x: L + scrollX, y: T + scrollY, w: R - L, h: B - T };
     if (o.draw) {
@@ -50,24 +56,30 @@ function frames(o) {
 // ブラウザの中で動く。渡した範囲に、文字か、画像か、地の色を持つ要素が見えるかを返す。
 function filled(r) {
   const hit = e => { const b = e.getBoundingClientRect(), x = b.left + scrollX, y = b.top + scrollY; return b.width > 0 && b.height > 0 && x < r.x + r.width && x + b.width > r.x && y < r.y + r.height && y + b.height > r.y; };
+  // 背景の色が透明でない要素だけを、何かが写る要素として数えるため(文字を持つ要素と画像や入力の要素は、背景によらず数える)。
   return [...document.body.querySelectorAll('*')].some(e => { const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || e.closest('[data-worst-case-switch]')) return false; const own = [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim() !== ''); return (own || ['IMG', 'svg', 'CANVAS', 'VIDEO', 'INPUT', 'BUTTON'].includes(e.tagName) || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor)) && hit(e); });
 }
 
 function regions(f) {
   const H = Math.min(f.height, MAX_HEIGHT);
+  // 枠のない場面でも撮る範囲を決められるようにするため。
   if (!f.rects.length) return { full: { x: 0, y: 0, width: f.width, height: H }, crop: { x: 0, y: 0, width: f.width, height: Math.min(f.height, 600) } };
   const L = Math.min(...f.rects.map(r => r.x)), T = Math.min(...f.rects.map(r => r.y)), R = Math.max(...f.rects.map(r => r.x + r.w)), B = Math.max(...f.rects.map(r => r.y + r.h));
+  // 赤い枠を全体の写真から外さないため。
   const y0 = Math.max(0, Math.min(f.height - H, Math.round((T + B) / 2 - H / 2)));
   const MW = Math.min(MIN_WIDTH, f.width), CAP = L < f.width ? f.width : Math.max(f.width, f.pageWidth || f.width);
   let x0 = Math.max(0, Math.floor(L - PAD)), x1 = Math.min(CAP, Math.ceil(R + PAD), x0 + f.width);
+  // 小さい要素の写真でも、まわりの様子が分かるようにするため。
   if (x1 - x0 < MW) { x0 = Math.max(0, Math.round((x0 + x1) / 2 - MW / 2)); x1 = Math.min(CAP, x0 + MW); x0 = Math.max(0, x1 - MW); }
   let c0 = Math.max(0, Math.floor(T - PAD)), c1 = Math.min(f.height, Math.ceil(B + PAD));
+  // 低い要素でも、まわりが分かる高さにするため。
   if (c1 - c0 < 200) { c0 = Math.max(0, c0 - (200 - (c1 - c0)) / 2); c1 = Math.min(f.height, c0 + 200); }
   return { full: { x: Math.max(0, x1 - f.width), y: y0, width: f.width, height: H }, crop: { x: x0, y: Math.round(c0), width: Math.max(1, x1 - x0), height: Math.max(1, Math.round(c1 - c0)) } };
 }
 
 // 同じ範囲を撮っても、Chromium の描画が負荷のときに、ときどき 1 画素だけ違う写真(丸い角の縁の濃さが 1 段違う)になる。同じ写真が SAME 回そろうまで撮り直し、そろった写真を書く(TRIES 回で足りないときは、いちばん多く出た写真を書く)。
 const SAME = 3;
+// 同じ写真が SAME 回そろわないときも、撮り直しを決まった回数で終えるため。
 const TRIES = 12;
 async function shoot(page, file, clip) {
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
@@ -91,6 +103,7 @@ async function photosWith(c, draft, visit) {
   const out = { overview: {}, fixes: {} };
   const look = (cond, state, locs, draw, fn) => visit(cond, state, async page => fn(page, await page.evaluate(frames, clean({ scope: draft.scope || c.scope, locs, draw }))));
   for (const state of ['sample', 'worst']) {
+    // レポートのまとめの画面に貼れる大きさにするため。
     out.overview[state] = await look('normal', state, [], false, (page, f) => shoot(page, path.join(dir, 'まとめ-' + state + '.png'), { x: 0, y: 0, width: f.width, height: Math.min(f.height, 1600) }));
   }
   for (const fix of draft.fixes) {
@@ -116,6 +129,7 @@ async function cropper(tools) {
   const browser = await require(path.join(tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
   return {
     async crop(src, dst, clip, scale) {
+      // 写真と同じ大きさのページを開くため(PNG の 16 バイト目と 20 バイト目に幅と高さがある)。
       const png = fs.readFileSync(src), w = png.readUInt32BE(16), h = png.readUInt32BE(20);
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       try {

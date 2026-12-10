@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-legacy-layout.mjs');
+// サンドボックスの中でも書けるフォルダに置くため、TMPDIR の下に一時フォルダを作る。
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'find-legacy-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // フォルダを作り、ファイル(名前が / で終わるものはフォルダ)を置く。
@@ -25,9 +26,11 @@ const make = (name, files) => {
   return dir;
 };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// 移す手順を比べるため、出力から「移す: 」の行だけを取る。
 const moves = (out) => out.split('\n').filter((l) => l.startsWith('移す: '));
 
 test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を直下に持つ)は、一式にある行を、表の行の順に出して終了コード 1', () => {
+  // 直下の 4 ファイル、名前が . で始まるファイル、表の行に当たるファイルと補助の設定ファイル、tests/ の試しのファイル、フォルダの行を並べ、出すものと出さないものの両方を持たせる。
   const dir = make('old-orders', [
     'package.json', 'package-lock.json', '.npmrc', 'e2e.config.ts', '準備情報.json', '準備情報.html', '記録-土台.md', '記録-結合.md', '結果-結合-2.md',
     'テストケースの場所-結合.txt', 'テストデータの計画-結合.md', '突き合わせ-結合.md', '仕分け-結合.md', '.env.local', 'seed.config.json', '.gitignore',
@@ -37,6 +40,7 @@ test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を
   const r = run(dir);
   assert.equal(r.status, 1, r.stdout);
   assert.ok(r.stdout.startsWith('前の形の一式: '), r.stdout);
+  // 期待する移す手順は、定義の表の行の順に、置き換えを埋めたパスで並べる。
   assert.deepEqual(moves(r.stdout), [
     '移す: 準備情報.json → info/準備情報.json',
     '移す: 記録-土台.md → info/記録-土台.md',
@@ -80,10 +84,12 @@ test('前の形の一式(例 2: 図書の貸し出しと返却。tools/run-e2e.m
 });
 
 test('新しい形の一式と、e2e.config.ts のないフォルダは、前の形の一式でなく終了コード 0', () => {
+  // 新しい形を先に見分けるかを確かめるため、info/準備情報.json と、直下の前の形のファイルの両方を持たせる。
   const now = make('new', ['e2e.config.ts', 'info/準備情報.json', '準備情報.json', 'tools/run-e2e.mjs']);
   const r = run(now);
   assert.equal(r.status, 0, r.stdout);
   assert.equal(r.stdout.trim(), '前の形の一式でない');
+  // 一式の抜けはほかの段落が中止するので、e2e.config.ts のないフォルダは前の形にしない。
   const none = make('none', ['準備情報.json']);
   assert.equal(run(none).status, 0);
 });

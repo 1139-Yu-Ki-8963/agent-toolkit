@@ -25,9 +25,11 @@ test('足す利用者ごとに 3 行を書き、ID は e2e- で始まり、パ�
   const dir = e2e();
   const r = run(dir, 'E2E_ADMIN', '管理者', 'E2E_STORE_NORTH', '北店の店員');
   assert.equal(r.status, 0, r.stdout);
+  // 2 人の利用者を書いたことを確かめるため
   assert.match(r.stdout, /書いた利用者の数: 2/);
   const env = parseEnv(fs.readFileSync(file(dir), 'utf8'));
   assert.deepEqual([env.E2E_USER_E2E_ADMIN_ID, env.E2E_USER_E2E_ADMIN_ROLE, env.E2E_USER_E2E_STORE_NORTH_ID, env.E2E_USER_E2E_STORE_NORTH_ROLE], ['e2e-admin', '管理者', 'e2e-store-north', '北店の店員']);
+  // パスワードが、E2e- と 12 バイトの乱数の base64url の 16 字の形であることを確かめるため
   assert.match(env.E2E_USER_E2E_ADMIN_PASSWORD, /^E2e-[A-Za-z0-9_-]{16}$/);
   assert.notEqual(env.E2E_USER_E2E_ADMIN_PASSWORD, env.E2E_USER_E2E_STORE_NORTH_PASSWORD);
   assert.ok(!r.stdout.includes(env.E2E_USER_E2E_ADMIN_PASSWORD));
@@ -40,6 +42,7 @@ test('すでにある <名前> は書き直さず、空白を持つ呼び名は�
   run(dir, 'E2E_ADMIN', '管理者');
   const before = fs.readFileSync(file(dir), 'utf8');
   const r = run(dir, 'E2E_ADMIN', '管理者', 'E2E_GUEST', 'ゲスト 利用者');
+  // 前からある利用者を書き直さずに、新しい利用者だけを書いたことを確かめるため
   assert.ok(r.status === 0 && /書いた利用者の数: 1/.test(r.stdout) && /前からあった利用者の数: 1/.test(r.stdout), r.stdout);
   const text = fs.readFileSync(file(dir), 'utf8');
   assert.ok(text.startsWith(before));
@@ -51,6 +54,7 @@ test('users.env にある <名前> を渡したときは、どの行も書かず
   fs.mkdirSync(path.join(dir, 'secrets'));
   fs.writeFileSync(path.join(dir, 'secrets', 'users.env'), 'E2E_USER_E2E_ADMIN_ID=Fake-x\nE2E_USER_E2E_ADMIN_ROLE=管理者\nE2E_USER_E2E_ADMIN_PASSWORD=Fake-pw01\n');
   const r = run(dir, 'E2E_GUEST', 'ゲスト', 'E2E_ADMIN', '管理者');
+  // users.env にある <名前> を足さず、値の字 Fake- を出さないことを確かめるため
   assert.ok(r.status === 2 && /users\.env にある <名前> は足さない: E2E_ADMIN/.test(r.stdout) && !/Fake-/.test(r.stdout), r.stdout);
   assert.ok(!fs.existsSync(file(dir)));
 });

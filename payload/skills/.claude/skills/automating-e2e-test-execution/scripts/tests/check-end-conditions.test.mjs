@@ -19,10 +19,12 @@ const w = (dir, p, s) => {
   const to = at(dir, p);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, s);
+  // キーが元の md のときだけ、工程の名前を取り出して場所のファイルを書くため。
   const m = p.match(/^元\/テストケース-(.+)\.md$/);
   if (m) { fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.txt'), `${to}\n`); }
 };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// 出力から「終わりの条件 <名前>: 終了コード <数>」の数を取り、条件ごとの終了コードを比べるため。
 const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
 const SECRET = 'secret-value-123';
 // secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
@@ -40,6 +42,7 @@ function report(dir, out, ids, status = 'passed') {
 }
 // 仕分けの表を作る。行は、列 ID から直したかまでの 9 つの値と、変える前と後の確かめる文(渡さないときは「なし」)の配列。
 const SORT_HEAD = '| ID | 落ちた実行 | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
+// 9 つの値だけを渡した行は、変える前と後の確かめる文を「なし」で埋め、行ごとに 11 の列を書かずに済むようにするため。
 const sortMd = (...rows) => `# 結合の失敗の仕分け\n\n${SORT_HEAD}${rows.map((r) => `| ${[...r, ...['なし', 'なし'].slice(r.length - 9)].join(' | ')} |\n`).join('')}`;
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 // 終わりの条件がすべて合格する e2e のフォルダを作る。
@@ -129,9 +132,11 @@ try {
   makeOk(given);
   w(given, 'secrets/users.env', USERS);
   const mdIn = path.join(given, 'cases', '結合', 'テストケース-結合.md');
+  // 元の md の期待結果に、パスワードを字のまま書いた見本を作るため。
   fs.writeFileSync(mdIn, fs.readFileSync(path.join(`${given}-docs`, 'テストケース-結合.md'), 'utf8').replace('| 1. 「合計」が「1,200 円」と出る。 |', `| 1. 「合計」が「1,200 円」と出る。パスワードは「${PW}」。 |`));
   fs.writeFileSync(path.join(given, 'cases/結合/テストケースの場所.txt'), `${mdIn}\n`);
   const rgv0 = run(given, '結合');
+  // 失敗のときに出す出力にも、パスワードの値を出さないため。
   check('元の md が字のまま書いたパスワードは、元の md そのものでは探さず、秘密の値が 0', code(rgv0.stdout, '秘密の値') === '0', rgv0.stdout.trim().replaceAll(PW, '<見張りの値>'));
   w(given, 'cases/結合/結合-TC-001.e2e.ts', `${fs.readFileSync(path.join(given, 'cases/結合/結合-TC-001.e2e.ts'), 'utf8')}// 1. パスワードの欄に「${PW}」を入れる。\n`);
   w(given, 'cases/結合/結果-2.md', `# 結合の結果\n\n| ID | 実際の結果 |\n|---|---|\n| TC-002 | パスワード「${PW}」で入った |\n`);
@@ -157,6 +162,7 @@ try {
   const who = path.join(tmp, 'who');
   makeOk(who);
   const whoMd = at(who, '元/テストケース-結合.md');
+  // 「だれ:」の呼び名を仮-番号に変え、テストケースが利用者を決めていない行を作るため。
   fs.writeFileSync(whoMd, fs.readFileSync(whoMd, 'utf8').replace('だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。', 'だれ: 仮-1 の店員。画面: 注文の一覧(/orders)。データ: なし。'));
   w(who, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 仮-1 の店員。 | だれ: <決める値: 店員の所属>の店員。 | テストケースが値を決めていない(仮-1) | |\n`);
   const rwh1 = run(who, '結合');

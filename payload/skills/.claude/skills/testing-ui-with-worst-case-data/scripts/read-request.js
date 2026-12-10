@@ -19,18 +19,24 @@ const { checkFacts, finish, readJson } = require('./facts.js');
 const USAGE = '使い方: node read-request.js --tmp <一時フォルダ>\n';
 const FIELDS = ['target', 'writeTo', 'devUrl', 'scope', 'normalWidth', 'wideWidth'];
 const PATH_CHAR = '[^\\s"\'`、。，,;；:：()（）「」『』<>]';
+// 引用を、パスに使える字の続きごとの語に分けてパスを探すため。
 const PATH_TOKEN = new RegExp(PATH_CHAR + '+', 'g');
 
 function pathIn(q) {
+  // 文末のピリオドをパスに含めないため。
   const tokens = (q.match(PATH_TOKEN) || []).map(s => s.replace(/[.]+$/, ''));
   const slash = tokens.find(s => s.includes('/'));
   if (slash) return slash;
+  // / を持たない語は、1〜5 字の拡張子で終わるものだけをファイルの名前とみなすため。
   return tokens.find(s => /\.[A-Za-z0-9]{1,5}$/.test(s));
 }
 // パスの最後の部分(末尾の「/」を除く)が拡張子を持つとき、ファイルの名前に見えるとする。
 function looksLikeFile(p) { const last = String(p).replace(/\/+$/, '').split('/').pop(); return /[^.]\.[A-Za-z0-9]{1,5}$/.test(last); }
+// URL を空白、引用符、句読点、閉じ括弧の手前で切り、末尾の句読点を URL に含めないため。
 function urlIn(q) { const m = /https?:\/\/[^\s"'`、。，)）」』<>]+/.exec(q); return m ? m[0].replace(/[.,;]+$/, '') : undefined; }
+// 引用の中の 2〜5 桁の数と px を、画面の幅の値として取るため。
 function widthIn(q) { const m = /(\d{2,5})\s*px/i.exec(q); return m ? Number(m[1]) : undefined; }
+// バッククォートで囲んだ部分があれば、それを範囲の書き方とし、なければ引用の全体を使うため。
 function scopeIn(q) { const m = /`([^`]+)`/.exec(q); return (m ? m[1] : q).trim(); }
 
 const EXTRACT = {
@@ -54,6 +60,7 @@ function confirm(data, text) {
     const [fn, why] = EXTRACT[k];
     const got = fn(v.quote);
     if (got === undefined || got === '') { problems.push({ path: k + '.quote', reason: '引用から値を取り出せない(' + why + ')' }); continue; }
+    // スマホの最小幅 320 より狭い値を通さないため。
     if ((k === 'normalWidth' || k === 'wideWidth') && got < 320) { problems.push({ path: k + '.quote', reason: '幅 ' + got + ' は 320 以上の整数でない' }); continue; }
     if (k === 'writeTo' && looksLikeFile(got)) { problems.push({ path: k, reason: 'フォルダのパスでない(' + got + ')。書く先は、フォルダのパスを書く' }); continue; }
     confirmed[k] = got;

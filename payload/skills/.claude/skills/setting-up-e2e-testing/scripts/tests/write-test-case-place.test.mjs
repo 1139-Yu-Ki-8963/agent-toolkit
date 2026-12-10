@@ -36,6 +36,7 @@ try {
   check('場所のファイルに、元の md の絶対パスを 1 行で書く', fs.readFileSync(place1, 'utf8') === `${srcPath}\n` && r.stdout.includes(`場所のファイル: ${place1}`));
   check('元の md を書き換えない', fs.readFileSync(srcPath, 'utf8') === src1);
   check('写しを作らない', !fs.existsSync(path.join(e2e1, 'テストケース')));
+  // 形に合わない前提条件の行だけを、提案で出すことを確かめるため
   check('形に合わない前提条件は違反にせず提案で出す', /提案: TC-001: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でない/.test(r.stdout) && !/提案: TC-002/.test(r.stdout));
   // 相対のパスで渡しても、場所のファイルは絶対パスを持つ。
   r = spawnSync(process.execPath, [script, path.join('docs', 'テスト', 'テストケース-結合.md'), path.join('my-web-app', 'e2e')], { encoding: 'utf8', cwd: tmp });
@@ -45,28 +46,38 @@ try {
   fs.mkdirSync(path.dirname(src2Path), { recursive: true });
   fs.writeFileSync(src2Path, src2);
   r = run(src2Path, path.join(app2, 'e2e'));
+  // 列「つながる前の行」の形を、提案で出すことを確かめるため
   check('元の列「つながる前の行」の形は提案で出し終了コード 0', r.status === 0 && /提案: BK-01: つながる前の行が「なし」か「、」で並べた ID でない/.test(r.stdout));
   check('例 2 の場所のファイルも書く', fs.readFileSync(path.join(app2, 'e2e', 'cases', '単体', 'テストケースの場所.txt'), 'utf8') === `${src2Path}\n`);
+  // つながる前の行に、表にない ID BK-09 を指させるため
   fs.writeFileSync(src2Path, src2.replace('| 前の行 |', '| BK-09 |'));
   r = run(src2Path, path.join(app2, 'e2e'));
+  // 表にない ID を指すつながる前の行を、提案で出すことを確かめるため
   check('元の列「つながる前の行」が表にない ID を指すときは提案で出し終了コード 0', r.status === 0 && /提案: BK-01: つながる前の行の BK-09 が、この表の ID にない/.test(r.stdout));
   // 違反は、元の md を直すほかに消せないので、場所のファイルを書かずに終了コード 1 で出す。
   const dup = path.join(tmp, '重なり.md');
+  // ID の重なる行と、形の違う番号「仮1」を持つ md を作るため
   fs.writeFileSync(dup, `# 総合のテストケース\n\n${H15}\n${rows1}${rows1.split('\n')[0]}\n${tail.replace('| 仮-1 |', '| 仮1 |')}`);
   r = run(dup, path.join(tmp, 'e2e-dup'));
+  // ID の重なりと仮-番号の形の違反を出すことを確かめるため
   check('ID の重なりと仮-番号の形は終了コード 1 で、場所のファイルを書かない', r.status === 1 && /TC-001: 行が 2 行ある/.test(r.stdout) && /番号が「仮-<数>」の形でない/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'e2e-dup', 'cases', '総合', 'テストケースの場所.txt')));
   const order = path.join(tmp, '並び.md');
+  // 列「対象」と「テスト観点」の順を入れ替えた md を作るため
   fs.writeFileSync(order, `# 結合のテストケース\n\n${H15.replace('| 対象 | テスト観点 |', '| テスト観点 | 対象 |')}\n${rows1}${tail}`);
   r = run(order, path.join(tmp, 'e2e-order'));
+  // 列の並びの違反を出すことを確かめるため
   check('列の並びが違うと終了コード 1', r.status === 1 && /列の並びが違う/.test(r.stdout));
   // 14 列の元は、場所のファイルを書かずに終了コード 2 で止める(例 1: 注文、例 2: 図書)。
   const old1 = path.join(tmp, '古い1.md');
   fs.writeFileSync(old1, `# 結合のテストケース\n\n- テスト環境:\n\n${H14}\n| OD-01 | 画面 | 観点 | こと | 技法 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 押す | 2. 出る | | | | | |\n${tail}`);
   r = run(old1, path.join(tmp, 'e2e-old1'));
+  // 14 列の古い形の中止の理由を出すことを確かめるため
   check('14 列の元の例 1 は場所のファイルを書かずに終了コード 2', r.status === 2 && /14 列の古い形/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'e2e-old1')));
   const old2 = path.join(tmp, '古い2.md');
+  // 列「結果」の古い名前の「未実施」を「保留」に置き換えた 14 列の md を作るため
   fs.writeFileSync(old2, `# 単体のテストケース\n\n${H14.replace('未実施', '保留')}\n| BK-01 | 貸し出し | 観点 | こと | 技法 | 本が 2 冊ある | なし | 1. 押す | 2. 出る | | | | | |\n| BK-02 | 返却 | 観点 | こと | 技法 | 本が 1 冊ある | なし | 1. 押す | 2. 出る | | | | | |\n${tail}`);
   r = run(old2, path.join(tmp, 'e2e-old2'));
+  // 列「つながる前の行」を持たない md の中止の理由を出すことを確かめるため
   check('14 列の元の例 2 も場所のファイルを書かずに終了コード 2', r.status === 2 && /列「つながる前の行」を持たない/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'e2e-old2')));
   const nohead = path.join(tmp, '見出しなし.md');
   fs.writeFileSync(nohead, `${H15}\n${rows1}${tail}`);

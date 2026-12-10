@@ -35,6 +35,7 @@ test('前の形の一式は、一式にある行だけを、工程と ID と番�
   const dir = e2e(files);
   const r = run(dir);
   assert.equal(r.status, 0, r.stdout);
+  // 出力の 1 行目で、前の形の一式と見分けたことを確かめるため
   assert.match(r.stdout, /^前の形の一式: ある/);
   const want = ['準備情報.json を info/準備情報.json に移す', '準備情報.html を reports/準備情報.html に移す', '記録-土台.md を info/記録-土台.md に移す', '記録-結合.md を cases/結合/記録.md に移す',
     'テストケースの場所-結合.txt を cases/結合/テストケースの場所.txt に移す', 'テストデータの計画-結合.md を cases/結合/テストデータの計画.md に移す', '突き合わせ-結合.md を cases/結合/突き合わせ.md に移す',
@@ -42,7 +43,9 @@ test('前の形の一式は、一式にある行だけを、工程と ID と番�
     'tests/fixtures.ts を lib/fixtures.ts に移す', 'tests/auth.setup.e2e.ts を lib/auth.setup.e2e.ts に移す', 'tests/準備の確かめ-土台.e2e.ts を lib/準備の確かめ-土台.e2e.ts に移す',
     'tests/準備の確かめ-結合.e2e.ts を cases/結合/準備の確かめ.e2e.ts に移す', 'tests/結合-TC-001.e2e.ts を cases/結合/結合-TC-001.e2e.ts に移す', 'vite.e2e.config.ts を lib/vite.e2e.config.ts に移す',
     '.env.local を secrets/generated.env に移す', 'results/ を work/results/ に移す', 'logs/ を work/logs/ に移す', '.e2e/ を work/.e2e/ に移す', '.e2e-db/ を work/.e2e-db/ に移す'];
+  // 移す手順を、出す順によらずに比べるため
   assert.deepEqual(steps(r).sort(), want.sort());
+  // 最後の行が、移す手順の数を持つことを確かめるため
   assert.match(r.stdout, new RegExp(`移す手順の数: ${want.length}\n$`));
   for (const f of files) assert.ok(fs.existsSync(path.join(dir, f)), `${f} を動かした`);
 });

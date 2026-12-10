@@ -20,6 +20,7 @@ const { tool } = require('./tool.js');
 
 const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts'];
 const SCHEMA_DIR = path.join(__dirname, '..', 'assets', 'schemas');
+// 3 回目の外れで止めるため。
 const MAX_FAILS = 3;
 const USAGE = '使い方: node facts.js <記入の種類(' + KINDS.join('、') + ')> <記入の JSON のパス> --tmp <一時フォルダ> [--base <基準のフォルダ>]\n';
 
@@ -35,8 +36,10 @@ function validatorFor(kind) {
 
 // ajv の instancePath(/items/0/draw)を、記入の JSON の道(items[0].draw)に直す。
 function dotted(instancePath, extra) {
+  // JSON Pointer で逃がしたキー名の中の「/」と「~」を正しく戻すため。
   const parts = instancePath.split('/').slice(1).map(s => s.replace(/~1/g, '/').replace(/~0/g, '~'));
   let out = '';
+  // 数だけの部分を添字にして、items[0].draw の形にするため。
   for (const p of parts) out += /^\d+$/.test(p) ? '[' + p + ']' : (out ? '.' : '') + p;
   if (extra) out += (out ? '.' : '') + extra;
   return out || '$';
@@ -84,6 +87,7 @@ function evidenceViolations(data, baseDir) {
     const abs = path.isAbsolute(file) ? file : path.resolve(baseDir, file);
     if (!cache.has(abs)) {
       let lines = null;
+      // 行の数と中身を CRLF に左右されないようにし、読めないときは null のままにするため。
       try { lines = fs.readFileSync(abs, 'utf8').split('\n').map(l => l.replace(/\r$/, '')); } catch (e) { lines = null; }
       cache.set(abs, lines);
     }
@@ -94,6 +98,7 @@ function evidenceViolations(data, baseDir) {
     if (!v || typeof v !== 'object') return;
     if (typeof v.file === 'string' && Number.isInteger(v.line) && v.line >= 1 && (typeof v.quote === 'string' || typeof v.text === 'string')) {
       const isWhere = typeof v.quote !== 'string';
+      // 絶対パス、ドライブ名、.. で、作業フォルダの外を指させないため。
       if (isWhere && (path.isAbsolute(v.file) || /^[A-Za-z]:/.test(v.file) || v.file.split(/[\\/]/).includes('..'))) {
         out.push({ path: at, reason: 'file「' + v.file + '」が、作業フォルダからの相対パスでない(絶対パスと「..」は使えない)' });
         for (const k of Object.keys(v)) walk(v[k], at === '$' ? k : at + '.' + k);
@@ -103,6 +108,7 @@ function evidenceViolations(data, baseDir) {
       if (!lines) out.push({ path: at, reason: 'ファイル ' + v.file + ' を読めない' });
       else if (v.line > lines.length) out.push({ path: at, reason: v.file + ' は ' + lines.length + ' 行までで、' + v.line + ' 行目がない' });
       else if (typeof v.quote === 'string') {
+        // 引用を 1 行の部分一致で確かめるため。
         if (/[\r\n]/.test(v.quote)) out.push({ path: at, reason: '引用が 2 行以上にまたがる(1 行の中の文字だけを書く)' });
         else if (!lines[v.line - 1].includes(v.quote)) out.push({ path: at, reason: v.file + ' の ' + v.line + ' 行目に引用「' + v.quote + '」がない' });
       }

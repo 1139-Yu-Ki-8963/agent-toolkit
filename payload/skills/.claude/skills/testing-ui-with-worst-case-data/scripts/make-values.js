@@ -12,6 +12,7 @@
 const fs = require('fs');
 
 const TYPES = ['氏名', '文字', '住所', '日付', '数', 'メール', 'そのほか'];
+// メールアドレスの形の値を、ファイルに直に書かずに、実行のときに作るため。
 const AT = String.fromCharCode(64);
 const NONE = Symbol('値なし');
 const EMPTY = Symbol('空の文字列');
@@ -28,7 +29,9 @@ const ROWS = [
   ['折り返す位置', { 文字: '「お客さまの声」窓口担当' }],
   ['折り返す位置', { 文字: 'サポートセンター' }],
   ['値がない', { 氏名: NONE, 文字: EMPTY, 住所: EMPTY, 日付: NONE, 数: NONE, メール: EMPTY }],
+  // けたの多い数で表示が崩れるかを見るため。
   ['大きな数', { 数: 99999999999 }],
+  // 負の符号とけたの区切りで表示が崩れるかを見るため。
   ['大きな数', { 数: -42500 }],
 ];
 // ふだんの 1 行の値が null か値なしの項目に入れる、型ごとの架空のふだんの値。日付は、ふだんの 1 行のほかの日付の項目の書き方に合わせる。
@@ -40,6 +43,7 @@ function need(ok, msg) { if (!ok) throw new Error(msg); }
 
 // 英字だけの括弧(項目の名前)と、列の番号は、画面の名前に書かない。日本語の見出しの括弧(「金額(税込)」)は通す。
 const ASCII_PAREN = /[(（]\s*[A-Za-z_][A-Za-z0-9_.\-]*\s*[)）]/;
+// 画面の名前に「3 列目」「第2列」のような番号が入ったことを見つけるため。
 const COLUMN_NO = /(第\s*[0-9０-９]+\s*列|[0-9０-９]+\s*列目)/;
 const SCOPE_MSG = '項目の型の一覧に scope がある(点検する範囲は measure.json が決める。依頼の文が範囲を書くときだけ、measure.json に手で足す)';
 
@@ -61,7 +65,9 @@ function check(d) {
 function fillDate(d) {
   for (const it of d.items) {
     const v = it.type === '日付' ? d.normal[it.name] : null;
+    // 日付の区切りと桁数を、その書き方のまま写すため。
     const m = typeof v === 'string' && /^(\d{4})(\D*?)(\d{1,2})(\D+?)(\d{1,2})(\D*)$/.exec(v);
+    // 区切りと終わりの文字を元の値のまま残し、月と日を、元が 2 桁なら 0 を付けた 2 桁にするため。
     if (m) return '2026' + m[2] + (m[3].length === 2 ? '04' : '4') + m[4] + (m[5].length === 2 ? '01' : '1') + m[6];
   }
   return FILL.日付;
@@ -107,11 +113,13 @@ function make(d) {
   values.push({ viewpoint: '0 件', item: 'すべての行', label: '0 件', search: [], state: 'empty' });
   values.push({ viewpoint: '1 件', item: 'すべての行', label: '1 件', search: [], state: 'one' });
   values.push({ viewpoint: '1,000 件', item: 'すべての行', label: '1,000 件', search: [], state: 'many' });
+  // 画面の状態ごとに入れるデータを決め、1,000 件の組で件数の多い画面を見るため。
   const sets = { sample: [normal, normal, normal], worst, empty: [], one: [normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };
   return { normal, sets, rows, values };
 }
 
 const FORMS = ['--window', '--module', '--json'];
+// window. や export const の後に置ける名前だけを使うため。
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/;
 
 // values.json の sets を、値を変えずに、書き方ごとの文字列にする。

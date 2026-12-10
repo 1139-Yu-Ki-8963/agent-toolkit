@@ -31,6 +31,7 @@ const rows = [
   row('TC-006', '1. 押す。', '2. 注文の一覧に「取り消し済み」と出る。'),
   row('TC-007', '1. 押す。', '1. 合計が 3,000 円になる 外した項目: 送料の名前(設計書の矛盾。指摘-7)'),
 ];
+// 行の 2 つ目のセルの ID を取り、report.json の行と結果のファイルの行の数を決めるため。
 const IDS = rows.map((r) => r.split('|')[1].trim());
 const md = (name = RESULT) => `# 結合のテストケース\n\n- テストベース: 設計書.md\n- テスト環境:\n\n${head(name)}\n${rows.join('\n')}\n\n## 仮に決めた点\n\n| 番号 | 仮に決めた中身 | 確かめる相手 |\n|---|---|---|\n| 仮-1 | 値 | 人 |\n\n## 読んだ範囲\n\n本文はそのまま。\n`;
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
@@ -212,12 +213,14 @@ try {
   r = run(d, '結合');
   check('4 点の点検が「なし」の保留(設計書への質問)の行があると、終了コード 1 で、結果の md を書かない', r.status === 1 && /cases\/結合\/仕分け\.md: TC-004: 分類が「保留\(設計書への質問\)」で、4 点の点検が「なし」/.test(r.stdout) && !fs.existsSync(path.join(d, 'cases/結合/結果-2.md')), `終了コード ${r.status}: ${r.stdout}`);
   // 指摘あり(レビュー 3 の 5): 提案の行がない保留(テストケースの修正の提案)の行も、終了コード 1 で、結果の md を書かない。
+  // 提案の表から TC-005 の行を 1 行ごと消し、提案の行がない保留の行を作るため。
   d = setup('held-noproposal', { 'cases/結合/突き合わせ.md': matchMd.replace(/\| TC-005 \|[^\n]*\n/, '') });
   r = run(d, '結合');
   check('提案の行がない保留(テストケースの修正の提案)の行があると、終了コード 1 で、結果の md を書かない', r.status === 1 && /cases\/結合\/仕分け\.md: TC-005: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r.stdout) && !fs.existsSync(path.join(d, 'cases/結合/結果-2.md')), `終了コード ${r.status}: ${r.stdout}`);
   // heldRows の写しが、同じフォルダの check-end-conditions.mjs と同じかを比べる。
   const part = (file) => {
     const s = fs.readFileSync(file, 'utf8').split('\n');
+    // 写した範囲を、始まりと終わりの区切りのコメントの行で見つけるため。
     const a = s.findIndex((l) => l.startsWith('// ── 保留の行の確かめ。'));
     const b = s.findIndex((l) => l.startsWith('// ── 保留の行の確かめ、ここまで'));
     return a < 0 || b < 0 ? null : s.slice(a, b + 1).join('\n');
@@ -233,6 +236,7 @@ try {
   d = setup('noreport', { 'work/results/all-2/report.json': null });
   r = run(d, '結合');
   check('report.json がないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: work\/results\/all-2\/report\.json/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  // 節「テストケースの修正の提案」から後ろを切り落とし、提案の表のない突き合わせを作るため。
   d = setup('noproposal', { 'cases/結合/突き合わせ.md': matchMd.split(PROPOSAL)[0] });
   r = run(d, '結合');
   check('表「テストケースの修正の提案」がないと終了コード 2', r.status === 2 && /見出し「テストケースの修正の提案」の下の表がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);

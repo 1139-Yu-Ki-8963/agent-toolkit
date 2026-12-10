@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// lib/data.ts を書ける DB の種類を、汎用の操作を持つ 4 つに決めるため
 const KINDS = ['sqlite', 'postgres', 'mysql', 'sqlserver'];
 const [dir, kind] = process.argv.slice(2);
 const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
@@ -264,7 +265,9 @@ function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) =>
   return Number(crudRun(db, 'DECLARE @e2e_n int;\n' + s.head + s.where + ';\nSET @e2e_n = @@ROWCOUNT;\nSELECT (SELECT @e2e_n AS n FOR JSON PATH) AS j')[0].n);
 }`;
 
+// RETURNING を持つ sqlite と postgres だけに、二重引用符の名前と RETURNING の部分を足すため
 const PARTS = { sqlite: [SQLITE, RETURNING], postgres: [POSTGRES, RETURNING], mysql: [MYSQL], sqlserver: [SQLSERVER] };
+// 頭の 2 行、DB の種類ごとの部分、DB の種類によらない部分の順に並べ、頭の行で持ち主を見分けられるようにするため
 const after = [...HEAD, ...PARTS[kind], COMMON].join('\n') + '\n';
 const file = path.join(dir, 'lib', 'data.ts');
 const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';

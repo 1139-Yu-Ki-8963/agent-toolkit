@@ -95,6 +95,7 @@ t('フォルダを対象にすると、test、tests、__tests__ のフォルダ�
 });
 t('集めたファイルが 101 件のときは、中止の 3 行を出して終了コード 2', () => {
   const sb = sandbox([]);
+  // 上限の 100 件を 1 件だけ超える数のファイルを作り、中止の境目を見るため。
   for (let i = 0; i < 101; i++) write(sb.root, `big/f${String(i).padStart(3, '0')}.txt`, 'x\n');
   const r = collect(sb, { target: 'big' });
   expectAbort(r, '集めたファイルが 101 件あり、上限の 100 件を超える。');
@@ -102,6 +103,7 @@ t('集めたファイルが 101 件のときは、中止の 3 行を出して終
 });
 t('集めたファイルが 100 件のときは、中止しない', () => {
   const sb = sandbox([]);
+  // 上限ちょうどの 100 件のファイルを作り、中止しない側の境目を見るため。
   for (let i = 0; i < 100; i++) write(sb.root, `big/f${String(i).padStart(3, '0')}.txt`, 'x\n');
   assert.strictEqual(collect(sb, { target: 'big' }).code, 0);
 });
@@ -122,6 +124,7 @@ t('読めないファイルがあるときは、そのパスを挙げて中止�
   write(sb.root, 'locked/b.js', 'y\n');
   fs.chmodSync(path.join(sb.root, 'locked/b.js'), 0o000);
   const r = collect(sb, { target: 'locked' });
+  // 作業場の後始末で削除できるように、読めなくした権限を元に戻すため。
   fs.chmodSync(path.join(sb.root, 'locked/b.js'), 0o644);
   expectAbort(r, 'locked/b.js を読めない。');
 });
@@ -193,6 +196,7 @@ t('http(s) の URL と、パッケージの名前と、API の URL は、探さ�
   write(sb.root, 'u/a.html', '<script src="https://cdn.example.test/x.js"></script>\n<script>\n  fetch("/api/rows");\n  import("lodash");\n</script>\n');
   collect(sb, { target: 'u/a.html' });
   const s = jr(sb, 'target-scan.json');
+  // edges の並びに頼らずに、読み込み先の種類の集まりだけを比べるため。
   assert.deepStrictEqual(s.edges.map((e) => e.status).sort(), ['package', 'url']);
   assert.deepStrictEqual(s.apiCandidates.map((a) => a.path), ['/api/rows']);
   assert.deepStrictEqual(s.packages, ['lodash']);
@@ -233,6 +237,7 @@ t('require と、fetch の固定の文字列の .json と、動的 import をた
   collect(sb, { target: 'r/a.js' });
   const s = jr(sb, 'target-scan.json');
   assert.deepStrictEqual(s.tracedFiles, ['r/d.js', 'r/lazy.js', 'r/rows.json']);
+  // edges の並びに頼らずに、3 種類の読み込みが記録されたことだけを比べるため。
   assert.deepStrictEqual(s.edges.map((e) => e.kind).sort(), ['dynamic-import', 'fetch', 'require']);
 });
 t('node_modules の下とプロジェクトのフォルダの外の読み込み先のファイルは、読み込み先がたどらない', () => {
@@ -483,6 +488,7 @@ t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けた�
 });
 t('lib/data.ts の 6 つの関数のうち 1 つがないときと、info/準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
   const sb = sandbox(['kit-app']);
+  // 6 つの関数のうち deleteRows だけを消して、関数が欠けた一式を作るため。
   write(sb.root, 'kit-app/e2e/lib/data.ts', fs.readFileSync(path.join(sb.root, 'kit-app/e2e/lib/data.ts'), 'utf8').replace('export function deleteRows() {}\n', ''));
   collect(sb, { target: 'kit-app/public/members.html' });
   assert.strictEqual(jr(sb, 'target-scan.json').kit.items.missing.length, 1);
@@ -738,6 +744,7 @@ t('画面のファイルと、画面が読み込む API の呼び出しの部品
 });
 t('API のパスの頭の区切りまでの形だけを持つファイル(APIRouter(prefix="/members") と @router.get("/active") の組み合わせ)も、サーバー側のスクリプトにする', () => {
   const sb = splitApp();
+  // 画面が呼ぶパスを /members/active に変え、サーバーのコードが道筋の全体を 1 つの字で持たない状態を作るため。
   write(sb.root, 'split-app/frontend/src/api/client.ts', fs.readFileSync(path.join(sb.root, 'split-app/frontend/src/api/client.ts'), 'utf8').replace("req<Member[]>('/members')", "req<Member[]>('/members/active')"));
   fs.rmSync(path.join(sb.root, 'split-app/backend/app/routers/members.py'));
   write(sb.root, 'split-app/backend/app/routers/roster.py', 'from fastapi import APIRouter\n\nrouter = APIRouter(prefix="/members", tags=["roster"])\n\n\n@router.get("/active")\ndef list_active():\n    return []\n');
@@ -868,6 +875,7 @@ t('一式があるときは、API の条件も満たしていても、「DB」�
 // ---- 測るページの道の値と dataVar ----
 t('target.json の measure は、ブラウザ側で開発サーバーがないときは page と root(プロジェクトのフォルダ)の絶対パス、dataVar はデータの変数の名前、幅は依頼の数', () => {
   const sb = sandbox(['plain-html']);
+  // 既定と違う幅を依頼に書き、その幅が measure にそのまま渡ることを見るため。
   collect(sb, { target: 'plain-html/public/members.html', normalWidth: 1000, wideWidth: 1600 });
   answer(sb, yesNames('MEMBER_ROWS'));
   assert.strictEqual(decide(sb).code, 0);

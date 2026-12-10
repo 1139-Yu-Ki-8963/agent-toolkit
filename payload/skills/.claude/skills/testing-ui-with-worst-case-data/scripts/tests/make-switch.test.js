@@ -103,6 +103,7 @@ t('--window: 書く先が入口と別のフォルダのとき、パスは入口�
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data', entries: [] }, MEM, MEM_N);
   const html = c.read('index.html');
   fs.mkdirSync(path.join(c.work, 'window', 'pages'));
+  // 入口と別のフォルダ pages/ の HTML から、データを相対パスで読む場合を作るため。
   fs.writeFileSync(path.join(c.work, 'window', 'pages', 'p.html'), html.replace('data/members.js', '../data/members.js'));
   writeSwitch(c, [{ file: c.abs('pages/p.html'), line: lineOf(html, 'data/members.js'), quote: 'src="../data/members.js"' }]);
   const r = await runSwitch(c);
@@ -144,6 +145,7 @@ t('--module: import の文 1 つを 4 行に替え、点検用のデータは ex
     '',
     'render(ITEMS);',
     '',
+  // 期待の全文の引用符を、書き換えたファイルの引用符の形に合わせるため。
   ].join('\n').replace('import "./worst-case-switch.js";', "import './worst-case-switch.js';").replace('"./items.worst-case.js"', "'./items.worst-case.js'"));
   assert.ok(wr(c, '1-items.worst-case.js').startsWith('export const ITEMS_WORST_CASE = {'));
 });
@@ -163,6 +165,7 @@ t('--json の import: 既定の import を 4 行に替え、点検用のデー�
     '',
     'document.body.textContent = cards.length;',
     '',
+  // 期待の全文の引用符を、書き換えたファイルの引用符の形に合わせるため(この行では同じ文字への置き換え)。
   ].join('\n').replace('"./worst-case-switch.js"', '"./worst-case-switch.js"'));
   assert.strictEqual(js.split('\n').length, 4);
   assert.ok(wr(c, '1-cards.worst-case.json').startsWith('{"sample":'));
@@ -176,6 +179,7 @@ t('--json の fetch(素の script): fetch の式 1 つを書き換え、それ�
   const E = HOST;
   assert.strictEqual(wr(c, '2-app.js').split('\n')[0], 'fetch(' + u + ').then(function (r) { worstCasePick(r, null, ' + E + '); if (window.worstCaseState === null || window.worstCaseState === "sample" || !(' + E + ')) { return r; } return fetch(worstCaseUrl(' + u + ')).then(function (w) { return w.json(); }).then(function (sets) { return new Response(JSON.stringify(sets[window.worstCaseState])); }); })');
   assert.deepStrictEqual(wr(c, '2-app.js').split('\n').slice(1), c.read('app.js').split('\n').slice(1));
+  // 期待の HTML を、元の HTML の入口の script の直前に切り替えの script の 1 行を足した形にするため。
   assert.strictEqual(wr(c, '3-index.html'), c.read('index.html').replace('  <script src="app.js">', '  <script src="data/worst-case-switch.js"></script>\n  <script src="app.js">'));
 });
 t('--json の fetch(ES モジュール): 先頭に worst-case-switch.js の import を 1 行足し、enabled は next の式', async () => {
@@ -185,8 +189,10 @@ t('--json の fetch(ES モジュール): 先頭に worst-case-switch.js の impo
   assert.strictEqual(r.code, 0, r.out.join('\n'));
   const out = wr(c, '2-app.mjs').split('\n');
   assert.strictEqual(out[0], 'import "./worst-case-switch.js";');
+  // 足した import の 1 行と元の 2 行のあとの、4 行目が書き換えた fetch の行のため。
   assert.ok(out[3].startsWith("const res = await fetch('./cards.json').then(") && out[3].includes('process.env.NODE_ENV !== "production"'));
   assert.deepStrictEqual(out.slice(1, 3), c.read('app.mjs').split('\n').slice(0, 2));
+  // 書き換えた fetch の行のあとの行が、元のまま残ることを見るため。
   assert.strictEqual(out[4], 'show(await res.json());');
 });
 t('--json の fetch(HTML の素の <script> の中): 全文を JavaScript として読まず、fetch の式を書き換え、その <script> の直前に script を 1 行足す', async () => {
@@ -238,8 +244,10 @@ t('プロジェクトがない(const の定義): 右辺の式 1 つを worstCase
 });
 t('右辺の式の終わり: 深さ 0 の ; までと、; がない行末までを式とし、文字列の中の ; と括弧は数えない', () => {
   const a = "x = [1, ';', (2)];\nz";
+  // 「x = 」の 4 文字のあとから、右辺の式が始まるため。
   assert.strictEqual(a.slice(4, ms.rhsEnd(a, 4)), "[1, ';', (2)]");
   const b = 'x = [\n 1,\n 2\n]\nnext()';
+  // 「x = 」の 4 文字のあとから、右辺の式が始まるため。
   assert.strictEqual(b.slice(4, ms.rhsEnd(b, 4)), '[\n 1,\n 2\n]');
 });
 
@@ -251,6 +259,7 @@ t('中止: ふだんのデータが const のとき(--window、プロジェク�
   writeSwitch(c, [{ file: c.abs('index.html'), line: 5, quote: '<script src="data/items.js">' }]);
   const r = await runCli(c);
   assert.strictEqual(r.status, 2);
+  // 中止の 3 行の形を、ファイルの名前と次にすることの中身によらずに確かめるため。
   assert.match(r.stdout, /^理由: .*に、切り替えを置く場所を決められない\(ふだんのデータが `const` で、`window\.ITEMS` に読めない\)。\nユーザーが次にすること: .*\n中止までの成果物: なし\n$/);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(c.tmp, 'stop.json'), 'utf8')).step, '4-2');
 });
@@ -266,6 +275,7 @@ t('中止: import の読み込み先がふだんのデータのファイルで�
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 1, quote: "import { render } from './render.js';" }]);
   const r = await runCli(c);
   assert.strictEqual(r.status, 1);
+  // 外れの 1 行だけが出ることを、行の頭と終わりで確かめるため。
   assert.match(r.stdout, /^外れ: edits\[0\]\.quote: import の読み込み先が、ふだんのデータのファイル items\.js でない\n$/);
 });
 t('中止: import の名前が 2 つあり、ふだんのデータの変数を決められないときは、外れとして出す', async () => {
@@ -283,6 +293,7 @@ t('外れ: 形が違う記入(edits がない、line が数でない)は、外�
   fs.writeFileSync(path.join(c.tmp, 'switch.json'), JSON.stringify({ edits: [{ file: c.abs('index.html'), line: 'ここ', quote: '<script src="data/members.js">' }] }));
   const r = await runCli(c);
   assert.strictEqual(r.status, 1);
+  // 複数行の出力の中の、行の頭の外れの行を合わせるため。
   assert.match(r.stdout, /^外れ: edits\[0\]\.line: 型が違う/m);
   fs.writeFileSync(path.join(c.tmp, 'switch.json'), JSON.stringify({}));
   const r2 = await runCli(c);
@@ -294,6 +305,7 @@ t('外れ: 引用がその行にない記入は、外れて終了コード 1 に
   writeSwitch(c, [{ file: c.abs('index.html'), line: 1, quote: '<script src="data/members.js">' }]);
   const r1 = await runCli(c), r2 = await runCli(c), r3 = await runCli(c);
   assert.deepStrictEqual([r1.status, r2.status, r3.status], [1, 1, 3]);
+  // 根拠のファイルのパスによらずに、1 行目に引用がない外れの行を確かめるため。
   assert.match(r1.stdout, /外れ: edits\[0\]: .*の 1 行目に引用「<script src="data\/members\.js">」がない/);
   assert.match(r3.stdout, /止まる: switch を 2 回直しても外れた/);
 });
@@ -326,13 +338,18 @@ t('外れ: <script src> がふだんのデータのファイルを指さない�
 // ---- 変わった行の確かめ ----
 t('変わった行の確かめ: 決まった行のほかが変わった全文、決まっていない行を足した全文は、止まる', () => {
   const orig = 'a\nb\nc\nd\n';
+  // 「a\n」の 4 文字のあとに 2 行を足す書き換えと、1 文字目を書き換える書き換えを、後ろから並べた順で作るため。
   const edits = [{ start: 4, end: 4, text: 'X\nY\n' }, { start: 0, end: 1, text: 'A' }];
   const next = ms.applyEdits(orig, edits);
   assert.strictEqual(next, 'A\nb\nX\nY\nc\nd\n');
   ms.verifyEdits(orig, next, edits);
+  // 決まった行のほかの d を変えた全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('d', 'D'), edits), /決まっていない行が変わった/);
+  // 決まった行の数を変える、足していない行 Z を入れた全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('Y\n', 'Y\nZ\n'), edits), /決まった行/);
+  // 書き換えた行 A を、決まった文字と違う文字にした全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('A', 'a2'), edits), /書き換えた行が違う/);
+  // 足した行 X を、決まった文字と違う文字にした全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('X', 'x'), edits), /足した行が違う/);
 });
 t('変わった行の確かめ: 実際の書き換えで、元と書き換えた全文は、決まった行のほかが 1 行も違わない', async () => {
@@ -344,11 +361,13 @@ t('変わった行の確かめ: 実際の書き換えで、元と書き換えた
   assert.strictEqual(b.length, a.length + 3);
   const k = lineOf(html, 'data/members.js');
   assert.deepStrictEqual(b.slice(0, k), a.slice(0, k));
+  // 書き換えた行のあとは、足した 3 行の分だけずれて元と同じになるため。
   assert.deepStrictEqual(b.slice(k + 3), a.slice(k));
 });
 t('同じ入力で、同じ出力(2 回実行した write/ と switch-plan.json が 1 字も変わらない)', async () => {
   const c = setup('module', { dataFile: 'src/items.js', hasProject: true, componentName: 'main', targetPath: 'src/main.js', dest: 'src' }, [it('title', '文字', '題')], { title: '架空' });
   writeSwitch(c, [{ file: c.abs('src/main.js'), line: 2, quote: "import { ITEMS } from './items.js';" }]);
+  // ファイルの一覧の順を、OS の読み出しの順によらずに決めるため。
   const snap = () => fs.readdirSync(path.join(c.tmp, 'write')).sort().map(n => n + '\n' + wr(c, n)).join('\n') + fs.readFileSync(path.join(c.tmp, 'switch-plan.json'), 'utf8');
   assert.strictEqual((await runSwitch(c)).code, 0);
   const s1 = snap();
@@ -383,6 +402,7 @@ t('根拠の行から始まる import の文がないときは、外れとして
 t('入口の <script> は parse5 で読む: src を持つ script の開始の行と、日本語の文字のあとの位置が合い、src がない行は外れる', async () => {
   const html = '<!doctype html>\n<title>架空の題名と日本語</title>\n<body>\n<script src="a/b.js?v=1"></script>\n<script>\nvar x = 1;\n</script>\n';
   const list = await ms.scriptsOf(html);
+  // 見本の HTML で、src を持つ script が 4 行目、中身を持つ script が 5 行目から 7 行目にあるため。
   assert.deepStrictEqual(list.map(s => [s.src, s.startLine, s.endLine]), [['a/b.js?v=1', 4, 4], [null, 5, 7]]);
   assert.strictEqual(html.slice(list[1].contentStart, list[1].contentEnd), '\nvar x = 1;\n');
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);

@@ -15,12 +15,14 @@ const VERBS = [['create', '作る'], ['read', '読む'], ['rewrite', '書き換�
 const HEADING = '## e2e フォルダの置き場';
 const HEAD = '| 置き場 | 中身 | 持ち主 | このスキルの扱い |';
 
+// 断片は guide.html の中に字のまま入るので、HTML の記号として読まれる 3 字を置き換える。
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const code = (s) => `<code>${esc(s)}</code>`;
 
 // 定義の置き場のパス(e2e/ からの相対)を、山かっこの値で埋めて e2e のフォルダの下のパスにする。定義にないパスは誤りとして投げる。
 export function e2ePath(e2eDir, pattern, values = {}) {
   if (!layout.places.some((p) => p.path === pattern)) throw new Error(`置き場 ${pattern} が assets/e2e-layout.json にない。定義の places の path を使ってください。`);
+  // 末尾の「/**」は「その下のすべて」の印なので、フォルダのパスにする。
   const rel = pattern.replace(/\/\*\*$/, '/').replace(/<([^<>]+)>/g, (m, name) => {
     if (!(name in values)) throw new Error(`置き場 ${pattern} の <${name}> の値がない。`);
     return values[name];
@@ -45,6 +47,7 @@ function readSection(text) {
   const start = lines.findIndex((l) => l.trim() === HEADING);
   if (start < 0) return null;
   const out = [];
+  // 節は、次の「# 」か「## 」の見出しで終わる。「### 」の小見出しは、節の中に含める。
   for (let i = start + 1; i < lines.length && !/^#{1,2} /.test(lines[i]); i++) if (lines[i].startsWith('|')) out.push(lines[i]);
   return out.join('\n');
 }

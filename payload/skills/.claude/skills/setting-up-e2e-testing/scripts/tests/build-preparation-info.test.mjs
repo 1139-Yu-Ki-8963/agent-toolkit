@@ -69,24 +69,29 @@ try {
   delete d1.categories.画面.language.configSpec;
   delete d1.meta.app;
   const e1 = validate(d1);
+  // 欠けた欄を、欄の道と名前を持つ違反の文で返すことを確かめるため
   check('validate は欄が欠けると違反を返す', e1.some((x) => /\$\.categories\.画面\.language: 欄 configSpec がない/.test(x)) && e1.some((x) => /\$\.meta: 欄 app がない/.test(x)), e1.join('\n'));
   const d2 = minimal();
   d2.categories.テストの実行.commands[0].status = '通った';
   d2.categories.確認の方法.checks[0].status = '作らない';
   const e2 = validate(d2);
+  // 決まっていない状態の値を、選べる値を並べた違反の文で返すことを確かめるため
   check('validate は状態が「できている」「まだ」「確かめていない」のほかだと違反を返す', e2.some((x) => /commands\[0\]\.status: "通った" は できている、まだ、確かめていない のどれでもない/.test(x)) && e2.some((x) => /checks\[0\]\.status: "作らない"/.test(x)), e2.join('\n'));
   const d3 = minimal();
   d3.meta.title = '注文の店の準備';
   const e3 = validate(d3);
+  // 題名の違反を、今の題名と求める題名を持つ 1 件の文で返すことを確かめるため
   check('validate は題名が「<app> E2E テスト準備情報」でないと違反を返す', e3.length === 1 && /\$\.meta\.title: 「注文の店の準備」が「注文の店 E2E テスト準備情報」でない/.test(e3[0]), e3.join('\n'));
   const d4 = minimal();
   d4.categories.根拠.files[0].evidence = [{ source: { file: 'README.md', line: 1 }, verified: { command: 'npm ci', exitCode: 0, at: '2026-12-01' } }];
   const e4 = validate(d4);
+  // 根拠の形の違反を、根拠の道を持つ文で返すことを確かめるため
   check('validate は根拠が source と verified の両方を持つと違反を返す', e4.some((x) => /files\[0\]\.evidence\[0\]: source か verified のどちらか 1 つだけを持つ形に合わない/.test(x)), e4.join('\n'));
 
   const d5 = minimal();
   d5.categories.確認の方法.checks[0].result = 'まだ(step 5-2 で確かめる)';
   const e5 = validate(d5);
+  // 手順書の番号を、見つけた番号を持つ 1 件の違反の文で返すことを確かめるため
   check('validate は文字の欄に「step <数>-<数>」があると違反を返す', e5.length === 1 && /checks\[0\]\.result: 人が読む欄に手順書の番号「step 5-2」がある/.test(e5[0]), e5.join('\n'));
 
   // アカウントは usersFile と addMethod だけを持ち、利用者の ID、役割、変数の名前を持たない。
@@ -94,21 +99,25 @@ try {
   delete d6.categories.アカウント.usersFile;
   delete d6.categories.アカウント.addMethod;
   const e6 = validate(d6);
+  // アカウントの 2 つの欄の欠けを、欄ごとの違反の文で返すことを確かめるため
   check('validate は アカウント.usersFile と アカウント.addMethod の欠けを違反にする', e6.some((x) => /\$\.categories\.アカウント: 欄 usersFile がない/.test(x)) && e6.some((x) => /\$\.categories\.アカウント: 欄 addMethod がない/.test(x)), e6.join('\n'));
   const d7 = minimal();
   d7.categories.アカウント.accounts = [{ id: 'clerk', name: '店員', e2eName: 'clerk', evidence: EV }];
   d7.categories.アカウント.passwordFile = v('ない');
   const e7 = validate(d7);
+  // 前の形の欄を、決まっていない欄の違反の文で返すことを確かめるため
   check('validate は前の形の欄 accounts と passwordFile を違反にする', e7.some((x) => /決まっていない欄 accounts/.test(x)) && e7.some((x) => /決まっていない欄 passwordFile/.test(x)), e7.join('\n'));
   for (const p of ['secrets/users.env', '/Users/someone/e2e-passwords.txt', 'e2e/secrets/generated.env']) {
     const d = minimal();
     d.categories.アカウント.usersFile = v(p);
+    // usersFile の値の違反を、選べる値を並べた文で返すことを確かめるため
     check(`validate は e2e/secrets/users.env でない usersFile「${p}」を違反にする`, validate(d).some((x) => /usersFile\.value: .* のどれでもない/.test(x)));
   }
   for (const [m, ok] of [['サービスが起動のときに、管理の API で足す', true], ['テストの中で作る', true], ['足せない: アプリの標準の文書が利用者を足すことを禁じる', true], ['足せない: ', false], ['手で足す', false], ['', false]]) {
     const d = minimal();
     d.categories.アカウント.addMethod = v(m);
     const e = validate(d);
+    // addMethod の値の違反を、形の違反の文で返すことを確かめるため
     check(`validate は addMethod「${m}」を${ok ? '受け付ける' : '違反にする'}`, ok ? e.length === 0 : e.some((x) => /addMethod\.value: 形 .* に合わない/.test(x)), e.join('\n'));
   }
 
@@ -116,9 +125,11 @@ try {
   d8.プロジェクトが持つ部品[0].lastCheck = 'たぶん合格';
   d8.プロジェクトが持つ部品[0].version = '1.0';
   const e8 = validate(d8);
+  // lastCheck と version の形の違反を、欄ごとの文で返すことを確かめるため
   check('validate はプロジェクトが持つ部品の lastCheck と version の形の違反を返す', e8.some((x) => /lastCheck: 形/.test(x)) && e8.some((x) => /version: 形/.test(x)), e8.join('\n'));
   const d9 = minimal();
   delete d9.プロジェクトが持つ部品;
+  // プロジェクトが持つ部品の欠けを、欄の違反の文で返すことを確かめるため
   check('validate はプロジェクトが持つ部品の欠けを違反にする', validate(d9).some((x) => /欄 プロジェクトが持つ部品 がない/.test(x)));
 
   // スクリプトの実行
@@ -126,6 +137,7 @@ try {
   const bad = minimal();
   delete bad.categories.用語;
   const r1 = run(e2eDir(bad));
+  // 違反の欄の文と、違反の件数の行を出すことを確かめるため
   check('形に合わない準備情報.json のフォルダで終了コード 1', r1.status === 1 && /欄 用語 がない/.test(r1.stdout) && /問題あり: 準備情報\.json が形に合わない欄 1 件/.test(r1.stdout), r1.stdout);
   const r2 = run(e2eDir('{ "meta": '));
   check('JSON でない準備情報.json のフォルダで終了コード 1', r2.status === 1, r2.stdout);
@@ -143,15 +155,20 @@ try {
     const r3 = run(dir);
     const htmlPath = path.join(dir, 'reports', '準備情報.html');
     check('HTML を書くと終了コード 0', r3.status === 0, r3.stdout + r3.stderr);
+    // e2e のフォルダの直下の名前を、並びの順によらずに比べるため
     check('書くのは reports/準備情報.html の 1 ファイルだけ(e2e のフォルダの直下に HTML を置かない)', fs.readdirSync(dir).sort().join(',') === 'info,package.json,reports' && fs.readdirSync(path.join(dir, 'reports')).join(',') === '準備情報.html', fs.readdirSync(dir).join(' '));
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
     check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
     check('HTML は利用者の定義のファイルのパスとテスト専用の利用者の足し方の節を持ち、前の形の欄の名前を持たない', ['利用者の定義のファイル', 'e2e/secrets/users.env', 'テスト専用の利用者の足し方'].every((x) => html.includes(x)) && !['パスワードのファイルの場所', 'パスワードの変数'].some((x) => html.includes(x)));
     check('相対パスの ref のリンクは、reports/ からリポジトリのいちばん上へ ../../ で戻る', html.includes('href="../../README.md"'));
+    // HTML が、外のファイルを読む script、link、@import、url( を持たないことを確かめるため
     check('HTML は外のファイルを読まない(script src、link href、@import、url(http を持たない)', !/<script[^>]*\ssrc=/i.test(html) && !/<link[^>]*\shref=/i.test(html) && !/@import|url\(\s*['"]?https?:/i.test(html));
     check('HTML は minisearch と索引と切り替えの JS を中に持つ', html.includes('MiniSearch') && html.includes('window.SEARCH_INDEX') && html.includes('hashchange'));
+    // 画面の id を、HTML の page の div から集めるため
     const pageIds = [...html.matchAll(/<div class="page" id="page-([a-z-]+)"/g)].map((m) => m[1]);
+    // 「はじめに」のほかの 16 の画面が、hidden で始まることを数えるため
     check('HTML は「はじめに」と 16 のカテゴリーの画面を持ち、「はじめに」以外は hidden で始まる', pageIds.length === 17 && (html.match(/<div class="page"[^>]*\shidden>/g) || []).length === 16, pageIds.join(' '));
+    // HTML のすべての id を集め、重なりを数えるため
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
     check('HTML の id は重ならない', ids.length === new Set(ids).size, ids.filter((x, i) => ids.indexOf(x) !== i).join(' '));
     check('絶対パスの根拠は絶対パスのまま出て、ref のリンクは file:// になる', html.includes(`${abs}:2`) && html.includes(`href="${pathToFileURL(abs).href}"`));

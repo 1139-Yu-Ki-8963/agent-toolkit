@@ -85,6 +85,7 @@ t('選ばれた状態のボタンだけが白い背景と aria-pressed を持つ
 });
 t('ボタンを押すと、選んだ状態が URL の ?data= に残る', () => {
   const c = load('?data=worst'); const s = sw(c);
+  // children[2] は、状態のボタンの並びの 3 つ目の empty のボタンのため。
   s.children[2].listeners.click();
   assert.strictEqual(c.window.location.href, 'http://localhost/page.html?data=empty');
 });

@@ -36,8 +36,11 @@ try {
     assert.strictEqual(run(p('a.txt'), p('same.txt')).stdout, '同じ\n');
   });
   t('引数の数の誤りは「使い方:」、書く中身のファイルがないか書く先がフォルダのときは「失敗:」で、終了コード 2', () => {
+    // 標準エラーの頭の語で、使い方の誤りと見分けるため。
     const a = run(p('a.txt')); assert.strictEqual(a.status, 2); assert.match(a.stderr, /^使い方:/);
+    // 標準エラーの頭の語で、読めないことの誤りと見分けるため。
     const b = run(p('ない.txt'), p('a.txt')); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^失敗:/);
+    // 標準エラーの頭の語で、読めないことの誤りと見分けるため。
     const c = run(p('a.txt'), tmp); assert.strictEqual(c.status, 2); assert.match(c.stderr, /^失敗:/);
   });
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

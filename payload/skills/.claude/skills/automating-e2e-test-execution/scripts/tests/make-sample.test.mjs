@@ -26,6 +26,7 @@ test('見本のフォルダに結果-結合-2.html だけを書き、2 回流し
     assert.equal(spawnSync(process.execPath, [script, a]).status, 0);
     assert.equal(fs.readFileSync(path.join(a, '結果-結合-2.html'), 'utf8'), first);
     assert.match(first, /<html/);
+    // 見本に、パスワードを書いた形(password: か password=)の字がないことを確かめる。
     assert.doesNotMatch(first, /password\s*[:=]/i);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

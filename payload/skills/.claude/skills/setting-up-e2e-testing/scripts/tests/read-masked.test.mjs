@@ -20,10 +20,12 @@ const S1 = 'Sentinel1-Pw9f';
 const S2 = 'Sentinel2-Qx7k';
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const write = (name, text) => { const f = path.join(tmp, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
+// 見張りの値の字 Sentinel と Fake- が、標準出力にも標準エラーにも出ないことを確かめるため
 const quiet = (r) => assert.ok(!/Sentinel|Fake-/.test(r.stdout) && !/Sentinel|Fake-/.test(r.stderr), `見張りの値が出力に出た:\n${r.stdout}`);
 // 行の番号 n の、伏せたあとの字を返す。
 const lineOf = (r, n) => (r.stdout.split('\n').find((l) => l.startsWith(`${String(n).padStart(6)}\t`)) ?? '').split('\t').slice(1).join('\t');
 const masked = (name, text, n = 1) => { const r = run(write(name, text)); assert.equal(r.status, 0, r.stdout); quiet(r); return lineOf(r, n); };
+// ファイルのパスの字を、正規表現の特別な字として読まずにそのままの字で当てるため
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const lastLine = (r) => r.stdout.trim().split('\n').pop();
 
@@ -120,6 +122,7 @@ test('伏せない形: ラベルの字、日本語の文言、型の注釈、説
   ].join('\n') + '\n'));
   assert.equal(r.status, 0);
   assert.ok(!r.stdout.includes(MASK), r.stdout);
+  // コードのファイルの型と変数の名前を伏せないことを、伏せた行の一覧で確かめるため
   assert.match(r.stdout, /伏せた行: .*keep\.tsx: なし/);
   const md = run(write('keep.md', [
     '| 5 | パスワード | テキスト入力(type=password、id=login-password) |',
@@ -179,7 +182,9 @@ test('伏せた行の一覧は、行の番号と値の番号を持ち、渡し�
   const r = run(a, b);
   quiet(r);
   assert.ok(r.stdout.includes(`==> ${a} <==`) && r.stdout.includes(`==> ${b} <==`), r.stdout);
+  // 2 つのファイルを通して、同じ値に同じ番号を付けることを確かめるため
   assert.match(r.stdout, new RegExp(`伏せた行: ${esc(a)}: 1\\(値 1\\)、3\\(値 2\\)`));
+  // 2 つ目のファイルの値にも、1 つ目のファイルと同じ番号を付けることを確かめるため
   assert.match(r.stdout, new RegExp(`伏せた行: ${esc(b)}: 2\\(値 1\\)`));
 });
 
@@ -188,6 +193,7 @@ test('--lines は範囲の行だけを出し、--grep は伏せたあとの行�
   const r1 = run('--lines', '3-4', f);
   quiet(r1);
   assert.ok(!r1.stdout.includes('\ta\n') && r1.stdout.includes('     3\tc') && r1.stdout.includes('     4\td'), r1.stdout);
+  // --lines の範囲の外の行も、伏せた行の一覧に入ることを確かめるため
   assert.match(r1.stdout, /: 2\(値 1\)/);
   const r2 = run('--grep', 'パスワード', f);
   quiet(r2);
@@ -216,8 +222,11 @@ test('--secrets のファイルがないときは飛ばし、--secrets のあと
 test('secrets/ の下のファイルと、名前が .env で始まり見本でないファイルと、名前が .env で終わるファイルは、どのファイルも読まずに終了コード 2', () => {
   const ok = write('ok.md', 'ok\n');
   const cases = [
+    // 名前が .env で始まり見本でないファイルを止める理由の字を確かめるため
     [path.join(tmp, '.env.local'), /2 番目のファイル: 名前が \.env で始まり/],
+    // パスの段に secrets を持つファイルを止める理由の字を確かめるため
     [write('app/e2e/secrets/memo.txt', 'x\n'), /2 番目のファイル: パスの段に secrets/],
+    // 名前が .env で終わるファイルを止める理由の字を確かめるため
     [write('app/e2e/users.env', 'x\n'), /2 番目のファイル: 名前が \.env で終わる/],
   ];
   for (const [f, re] of cases) {
@@ -233,6 +242,7 @@ test('secrets/ の下のファイルと、名前が .env で始まり見本で�
 test('ないファイルは「読めない」を出して終了コード 1、引数がないときは終了コード 2', () => {
   const r = run(path.join(tmp, 'none.md'));
   assert.equal(r.status, 1);
+  // ないファイルを、読めないことを知らせる行で出すことを確かめるため
   assert.match(r.stdout, /^読めない: /);
   assert.equal(run().status, 2);
   assert.equal(run('--lines', 'x', 'a.md').status, 2);
@@ -253,7 +263,9 @@ test('2 周目: 「1 回目は…、2 回目は <値>」の値を、同じファ
   const cases = write('twice2.md', twice);
   const r = run(cases, base);
   quiet(r);
+  // 2 周目で、ほかのファイルの値も同じ番号で伏せることを確かめるため
   assert.match(r.stdout, new RegExp(`伏せた行: ${esc(cases)}: 1\\(値 1、値 2\\)`));
+  // 1 周目の値を、ファイルをまたいで同じ番号で伏せることを確かめるため
   assert.match(r.stdout, new RegExp(`伏せた行: ${esc(base)}: 1\\(値 2\\)`));
   const alone = run(cases);
   assert.ok(alone.stdout.includes(S2), '別に渡すと 2 周目は効かない(1 回の呼び出しにまとめて渡す決まりの根拠)');
@@ -312,7 +324,9 @@ test('--stdin は、CLI の出力の URL の「://名前:値@」と鍵の欄と�
   assert.ok(r.stdout.startsWith('==> <標準入力> <==\n'), r.stdout);
   assert.equal(lineOf(r, 8), 'API URL: http://127.0.0.1:54321');
   assert.equal(lineOf(r, 9), '│ 🔑 Authentication Keys │');
+  // 標準入力の値を、伏せた行の一覧に入れることを確かめるため
   assert.match(r.stdout, /伏せた行: <標準入力>: 1\(値 1\)/);
+  // 標準入力で伏せた値を、ファイルでも同じ番号で伏せることを確かめるため
   assert.match(r.stdout, new RegExp(`伏せた行: ${esc(f)}: 1\\(値 1\\)`));
   const none = spawnSync(process.execPath, [script, '--stdin'], { input: 'ok\n', encoding: 'utf8' });
   assert.equal(none.status, 0);

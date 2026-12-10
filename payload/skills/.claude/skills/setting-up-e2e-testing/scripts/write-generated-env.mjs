@@ -17,13 +17,17 @@ const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2
 if (!dir || pairs.length === 0 || pairs.length % 2 !== 0) stop('write-generated-env.mjs <e2e のフォルダ> <名前> <呼び名> [<名前> <呼び名> ...]');
 if (pairs.some((a) => a.includes('='))) stop('引数は <名前> と呼び名だけを受ける。「=」を含む引数(パスワードの字)は渡さない');
 const want = [];
+// 引数を <名前> と呼び名の組ごとに読むため
 for (let i = 0; i < pairs.length; i += 2) {
   const [key, role] = [pairs[i], pairs[i + 1].trim()];
+  // 足した利用者を名前で見分け、check-users-env.mjs の確かめを通るようにするため
   if (!/^E2E_[A-Z0-9_]+$/.test(key)) stop(`${i + 2} 番目の引数: <名前> は E2E_ で始まる英大文字と数字と _ だけの字`);
+  // .env の 1 行の値として崩れずに書けるようにするため
   if (role === '' || /["\n\r\\]/.test(role)) stop(`${i + 3} 番目の引数: 呼び名が空か、" か \\ か改行を持つ`);
   if (!want.some((w) => w.key === key)) want.push({ key, role });
 }
 const file = path.join(dir, 'secrets', 'generated.env');
+// 2 つのファイルにある利用者を、_ID の変数の名前から <名前> だけで知るため
 const keysIn = (p) => (fs.existsSync(p) ? Object.keys(parseEnv(fs.readFileSync(p, 'utf8'))).map((k) => k.match(/^E2E_USER_([A-Za-z0-9_]+)_ID$/)?.[1]).filter(Boolean) : []);
 try {
   const inUsers = new Set(keysIn(path.join(dir, 'secrets', 'users.env')));
@@ -31,14 +35,18 @@ try {
   if (clash.length > 0) stop(`users.env にある <名前> は足さない: ${clash.join('、')}`);
   const have = new Set(keysIn(file));
   const add = want.filter((w) => !have.has(w.key));
+  // 空白か #、一重引用符、逆引用符を持つ呼び名を、parseEnv が同じ字で読めるようにするため
   const quote = (v) => (/[\s#'`]/.test(v) ? `"${v}"` : v);
   const lines = add.flatMap(({ key, role }) => [
+    // アプリの中で、足した利用者を ID で見分けられるようにするため(slice(4) で E2E_ を除く)
     `E2E_USER_${key}_ID=e2e-${key.slice(4).toLowerCase().replaceAll('_', '-')}`,
     `E2E_USER_${key}_ROLE=${quote(role)}`,
+    // 英大文字と英小文字と数字と記号を持つ、推し量れないパスワードにするため(12 バイトの乱数の base64url)
     `E2E_USER_${key}_PASSWORD=E2e-${randomBytes(12).toString('base64url')}`,
   ]);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const now = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  // 前からある行を変えずに、ほかの利用者に読ませない権限 600 で足すため
   if (lines.length > 0) fs.appendFileSync(file, (now === '' || now.endsWith('\n') ? '' : '\n') + lines.join('\n') + '\n', { mode: 0o600 });
   if (fs.existsSync(file)) fs.chmodSync(file, 0o600);
   console.log(`書いた利用者の数: ${add.length}`);

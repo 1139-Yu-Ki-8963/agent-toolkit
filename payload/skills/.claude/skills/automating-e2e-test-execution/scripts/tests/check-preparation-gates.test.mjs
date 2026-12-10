@@ -54,6 +54,7 @@ const run = (cwd, extra, ...a) => {
   });
 };
 const calls = () => (fs.existsSync(callLog) ? fs.readFileSync(callLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+// 出力の「準備の検査 <名前>: 終了コード <値>」の行から、終了コードの数字を取り出す。
 const code = (out, name) => out.match(new RegExp(`^準備の検査 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
 const MATCH_HEAD = '| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |\n|---|---|---|---|---|---|---|\n';
@@ -94,6 +95,7 @@ function makeOk(dir) {
   w(dir, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n${MATCH_HEAD}| TC-001 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |\n| TC-002 | 値を決めていない、不一致 | 期待結果のまま書く | 「取り消し済み」と出る | いいえ | 合う | a.ts:2 |\n\n${PROPOSAL}${UNDECIDED}`);
   w(dir, 'info/準備情報.json', JSON.stringify(INFO_OK(), null, 2));
   w(dir, 'work/results/try/report.json', JSON.stringify({ run: { status: 'passed', startedAt: '2026-12-08T01:00:00Z', summary: {}, results: [] } }));
+  // report.json を書いた時刻を counts.json の startedAt よりあとに固定し、件数の確かめの時刻の範囲に入れる。
   fs.utimesSync(path.join(dir, 'work/results/try/report.json'), new Date('2026-12-08T01:10:00Z'), new Date('2026-12-08T01:10:00Z'));
   w(dir, 'work/results/try/counts.json', JSON.stringify({ startedAt: '2026-12-08T01:00:05Z', tables: ['orders', 'order_items', 'sessions'], listQuery: QUERY, before: { orders: 3, order_items: 5, sessions: 0 }, after: { orders: 3, order_items: 5, sessions: 0 }, removed: { sessions: 2 } }));
   w(dir, 'package.json', JSON.stringify({ devDependencies: { e2e: '0.26.1', '@e2e-dev/web': '0.17.2' } }));
@@ -116,6 +118,7 @@ try {
   const r0 = run(ok, {}, '結合');
   const names = ['pins', 'telemetry', 'doctor', 'setup', '計画と prep', '突き合わせ', 'つながり', 'アカウント', '秘密の値', '試しのファイル', 'URL で開く'];
   check('すべて合格なら 0', r0.status === 0, `終了コード ${r0.status}、出力 ${r0.stdout.trim()}`);
+  // 準備の検査の行が 11 行であることも見て、準備の検査の抜けと重なりを見つける。
   check('準備の検査 11 個ごとに終了コード 0 を出す', names.every((n) => code(r0.stdout, n) === '0') && (r0.stdout.match(/^準備の検査 /gm) ?? []).length === 11, r0.stdout.trim());
   const want = [
     ['run', 'e2e', '--', 'telemetry'],
@@ -154,6 +157,7 @@ try {
   check('「合わない」と提案の行の組は、つながりも突き合わせも 0', code(rl.stdout, 'つながり') === '0' && code(rl.stdout, '突き合わせ') === '0', rl.stdout.trim());
   // 指摘あり(例 1 の続き): 承認が「する」の提案は、元の md に入れてから実行し直すもので、突き合わせは 1。承認が「しない」は 0。
   const keep = fs.readFileSync(path.join(ok, 'cases/結合/突き合わせ.md'), 'utf8');
+  // 末尾の提案の行の空の列「承認」を「する」に置き換え、根拠の行の番号は元のまま残す。
   w(ok, 'cases/結合/突き合わせ.md', keep.replace(/\| docs\/設計\/注文\.md:(\d+) \| \|\n$/, '| docs/設計/注文.md:$1 | する |\n'));
   const ra = run(ok, {}, '結合');
   check('承認が「する」の提案があると、突き合わせは 1', code(ra.stdout, '突き合わせ') === '1' && /列「承認」/.test(ra.stdout), ra.stdout.trim());
@@ -261,6 +265,7 @@ try {
   const LOGINS = { FAKE_LOGINS: 'admin,e2e-clerk,e2e-manager' };
   const rx = run(ex, LOGINS, '結合');
   const outX = `${rx.stdout}${rx.stderr}`;
+  // 失敗の表示にもパスワードを出さないように、見張りの値に置き換える。
   check('既にある利用者が呼び名に当たるときは、すべて 0 で、ID とパスワードを出さない', rx.status === 0 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0' && !outX.includes(PW) && !outX.includes(ADMIN_ID), outX.trim().replaceAll(PW, '<見張りの値>'));
   // 指摘あり: 既にある利用者のパスワードと ID が、テストのファイルと、テストの題名にある。題名は、ほかのパスワード(generated.env の値)も持つ。値も当たった字も出さない。
   w(ex, 'cases/結合/leak.e2e.ts', `test('${PW} と ${SECRET} でログインする', async () => {});\nconst id = '${ADMIN_ID}';\n`);
@@ -433,6 +438,7 @@ try {
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());
   // checkCounts の写しが、隣のフォルダの setting-up-e2e-testing の check-e2e-setup.mjs と同じかを比べる。
   {
+    // このテストのフォルダから 3 つ上のスキルの並びにある、setting-up-e2e-testing の写し元を指す。
     const second = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');
     const part = (file) => {
       const t = fs.readFileSync(file, 'utf8').split('\n');

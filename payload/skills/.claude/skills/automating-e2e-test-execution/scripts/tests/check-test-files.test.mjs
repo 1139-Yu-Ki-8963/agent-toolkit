@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'check-test-files.mjs');
+// TMPDIR の下に一時フォルダを作るのは、サンドボックスの中でも書けるフォルダに置くため。
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-test-files-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
@@ -21,9 +22,12 @@ const w = (dir, p, s) => {
   const to = at(dir, p);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, s);
+  // 元の md のときだけ工程を取り出すのは、場所のファイルを作るかを決めるため。
   const m = p.match(/^元\/テストケース-(.+)\.md$/);
+  // cases/<工程>/テストケースの場所.txt に元の md の絶対パスを書くのは、スクリプトが場所のファイルから元の md を読むため。
   if (m) { fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.txt'), `${to}\n`); }
 };
+// 行を改行でつなぎ末尾に改行を足すのは、テストのファイルの中身を行の並びで書くため。
 const L = (...xs) => `${xs.join('\n')}\n`;
 // 準備情報.json の、このスクリプトが読む欄を作る。ログイン.urls は、準備の検査 11 と同じ確かめが、auth.setup とログインのしなおしで開いてよい URL を読む。
 // kinds は データ.kinds の [欄 name, 欄 asyncWork] の配列、screens は 画面.screens の [欄 name, 欄 url] の配列。アカウント は usersFile と addMethod だけを持つ(利用者は secrets/ の 2 つのファイル)。
@@ -40,6 +44,7 @@ const INFO = ({ kinds = [], screens = [], login = true } = {}) => JSON.stringify
 }, null, 2);
 const HEAD = '| ID | 前提条件 | 準備 | 期待結果 |\n|---|---|---|---|\n';
 // 出力に「<ファイル>:<行>: 」で始まり、語を持つ行があるかを見る。
+// 「<ファイル>:<行>: 」で始まる行を探すのは、違反を出したファイルと行と中身を合わせて確かめるため。
 const has = (out, where, word) => out.split('\n').some((l) => l.startsWith(`${where}: `) && l.includes(word));
 
 // 例 1(予約と確定): references/テストの書き方.md の雛形と例のとおりのテスト。TC-001 は予約の一覧から、TC-002 は予約の詳細(/reservations/:id)から始まる。
@@ -621,6 +626,7 @@ try {
   const r20 = run(roles, '結合');
   check('役割ごとのテストを持つ「A か B」の行と、URL を開かない画面の仮-番号の行を合格にする', r20.status === 0, r20.stdout);
   w(roles, 'cases/結合/結合-TC-031.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-031 受付', { session: userFor('店長') }, async ({ app, screen }) => {\n" + body('/orders', 1, '受付') + '});\n');
+  // TC-032 の館長のテストの session を司書にするのは、session の違う役割を起こすため。
   w(roles, 'cases/結合/結合-TC-032.e2e.ts', fs.readFileSync(path.join(roles, 'cases/結合/結合-TC-032.e2e.ts'), 'utf8').replace("棚(館長)', { session: userFor('館長') }", "棚(館長)', { session: userFor('司書') }"));
   w(roles, 'cases/結合/結合-TC-033.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-033 返却', { session: userFor('受付係') }, async ({ app, screen }) => {\n" + body('/returns', 1, '返却済み') + '});\n');
   w(roles, 'cases/結合/結合-TC-034.e2e.ts', "import { expect } from 'e2e';\ntest('結合-TC-034 返却', { session: userFor('受付係') }, async ({ app, screen }) => {\n" + body('/returns', 1, '返却済み') + '});\n');
@@ -655,13 +661,17 @@ try {
   check('session の字と、前提条件にない呼び名の userFor と、userFor でない credentials.user( の引数を出す', r24.status === 1 && has(o24, 'cases/結合/結合-TC-031.e2e.ts:2', "session が「'shop-clerk'」で、userFor('<呼び名>') の形でない") && has(o24, 'cases/結合/結合-TC-031.e2e.ts:6', "credentials.user( の引数が「'shop-clerk'」で") && has(o24, 'cases/結合/結合-TC-031.e2e.ts:8', 'session の呼び名「倉庫係」が、TC-031 の前提条件の「だれ:」の呼び名'), o24);
 
   // 比べる範囲は、「── URL を開く呼び出しの確かめ。」の行の次の行から、「── URL を開く呼び出しの確かめ、ここまで ──」の行の前まで(CODE_EXT から checkOpenUrls まで)。
+  // 3 つ上のフォルダ(スキルの並び)の setting-up-e2e-testing の check-e2e-setup.mjs を指すのは、写しの元と比べるため。
   const second = path.join(here, '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');
   const part = (file) => {
     const s = fs.readFileSync(file, 'utf8').split('\n');
+    // 区切りのコメントの行で範囲の始まりと終わりを探すのは、URL の確かめの関数だけを比べるため。
     const a = s.findIndex((l) => l.startsWith('// ── URL を開く呼び出しの確かめ。'));
     const b = s.findIndex((l) => l.startsWith('// ── URL を開く呼び出しの確かめ、ここまで'));
+    // どちらかの区切りがなければ null を返すのは、目印の抜けも違いとして出すため。
     return a < 0 || b < 0 ? null : s.slice(a + 1, b).join('\n');
   };
+  // 隣のフォルダに写しの元があるときだけ比べるのは、スキルを 1 つだけ入れた環境でもテストを動かすため。
   if (fs.existsSync(second)) {
     const a = part(second);
     for (const f of ['check-test-files.mjs', 'check-preparation-gates.mjs']) check(`${f} の URL の確かめの関数が、2 本目の check-e2e-setup.mjs と同じ`, a !== null && part(path.join(here, '..', f)) === a, `2 本目 ${a?.length} 文字、写し ${part(path.join(here, '..', f))?.length} 文字`);

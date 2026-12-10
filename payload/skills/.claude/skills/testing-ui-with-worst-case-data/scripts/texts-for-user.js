@@ -37,8 +37,10 @@ function readJson(p, what) {
 const none = v => v === undefined || v === null || v === 'ない' || v === 'なし' || v === '';
 const list = a => (a.length ? a.join('、') : 'なし');
 const posix = p => p.split(path.sep).join('/');
+// 先頭の ./ を除き、パスの比較と表示をそろえるため。
 const norm = p => posix(path.normalize(p)).replace(/^\.\//, '');
 const rel = (cwd, p) => norm(path.isAbsolute(p) ? path.relative(cwd, p) || '.' : p);
+// 末尾の / を除いて、表示用のパスを / 区切りで作るため。
 const joinDisp = (dir, name) => dir.replace(/\/+$/, '') + '/' + name;
 
 function parseArgs(argv) {
@@ -49,6 +51,7 @@ function parseArgs(argv) {
     if (k === '--from-file') { a.fromFile = true; continue; }
     if (!withValue.includes(k) || argv[i + 1] === undefined) fail('使い方: 知らない引数か、値がない引数: ' + k);
     const v = argv[++i];
+    // --answer だけを複数回付けられるようにし、ほかの引数の名前を camelCase のキーにするため。
     if (k === '--answer') a.answers.push(v); else a[k.slice(2).replace(/-([a-z])/g, (m, c) => c.toUpperCase())] = v;
   }
   if (!a.tmp) fail('使い方: --tmp <一時フォルダ> がない');
@@ -71,6 +74,7 @@ function loadCtx(a, need) {
 function targetDir(ctx) {
   const t = ctx.req.target;
   let isDir;
+  // まだないパスは、拡張子がなければフォルダとして扱うため。
   try { isDir = fs.statSync(path.resolve(ctx.cwd, t)).isDirectory(); } catch (e) { isDir = !/\.[A-Za-z0-9]+$/.test(t); }
   return norm(isDir ? t : path.posix.dirname(posix(t)));
 }
@@ -89,7 +93,9 @@ function placeItems(ctx) {
   const out = {};
   // 書く先のパス
   if (route === 'API') out.dest = { how: 'decided', value: 'なし' };
+  // 点検のテストの置き場が e2e/ の規約で決まっていて、末尾の / を除いて名前をつなぐため。
   else if (route === 'DB') out.dest = { how: 'decided', value: joinDisp(target.kitDir && !none(target.kitDir) ? norm(target.kitDir) : '.', 'work/worst-case').replace(/^\.\//, '') };
+  // JSON のデータと並べて置く決まりのため。
   else if (target.dataFile && !none(target.dataFile) && /\.json$/i.test(target.dataFile)) out.dest = { how: 'decided', value: norm(path.posix.dirname(posix(target.dataFile))) };
   else if (!none(req.writeTo)) out.dest = { how: 'request', value: req.writeTo };
   else out.dest = { how: 'ask' };
@@ -122,6 +128,7 @@ function placeAnswer(ctx, answers) {
   const value = k => {
     const it = items[k];
     if (it.how !== 'ask') return it.value;
+    // 前の形の「項目の名前=答え」の付け方も受けるため。
     const ans = answers[0] === undefined ? fail('答えがない: 書く先のパス') : answers[0].replace(/^書く先のパス=/, '').trim();
     if (!ans) fail('答えが空: 書く先のパス');
     return Object.hasOwn(dirs, ans) ? dirs[ans] : ans;
@@ -152,13 +159,16 @@ function placeAnswer(ctx, answers) {
 
 // ---- SKILL.md から ----
 function skillPurpose() {
+  // SKILL.md の目的の 1 文を取り出すため。
   const m = /^- 目的: (.*)$/m.exec(fs.readFileSync(path.join(SK, 'SKILL.md'), 'utf8'));
   if (!m) fail('SKILL.md に「- 目的: 」の行がない');
   const i = m[1].indexOf('。');
   return i < 0 ? m[1] : m[1].slice(0, i + 1);
 }
 function skillTitle() {
+  // 先頭の front matter を除き、本文の見出しだけを探すため。
   const body = fs.readFileSync(path.join(SK, 'SKILL.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+  // スキルの題名を取るため。
   const m = /^# (.+)$/m.exec(body);
   if (!m) fail('SKILL.md に「# 」の見出しがない');
   return m[1].trim();
@@ -178,6 +188,7 @@ function outputPaths(ctx, name) {
       return [{ path: (r === '..' || r.startsWith('../') ? posix(path.join(SK, '.tools')) : r) + '/' }];
     }
     case '点検用のデータ': {
+      // 拡張子の前に .worst-case を入れ、ふだんのデータと対にするため。
       const base = df !== 'なし' ? path.posix.basename(df).replace(/(\.[^.]+)$/, '.worst-case$1') : comp + '.worst-case.js';
       return [{ path: joinDisp(dest, hasProject ? base : comp + '.worst-case.js') }];
     }
@@ -247,10 +258,12 @@ function summaryList(ctx, a) {
   let n;
   if (a.counts) n = a.counts.split(',').map(s => s.trim());
   else if (a.renderLine) {
+    // render-report.js の出した行から、3 つの数を取り出すため。
     const m = /直すところ (\d+) 件、決めてほしいこと (\d+) 件、問題がなかった値 (\d+) 件/.exec(a.renderLine);
     if (!m) fail('--render-line が render-report.js の「書いた:」の行の形でない');
     n = [m[1], m[2], m[3]];
   } else fail('使い方: --render-line か --counts がない');
+  // 不正な件数を出さないため。
   if (n.length !== 3 || n.some(x => !/^\d+$/.test(x))) fail('件数が 3 つの数でない');
   return ['**崩れの一覧**', '- 直すところ: ' + n[0] + ' 件', '- 決めてほしいこと: ' + n[1] + ' 件', '- 問題がなかった値: ' + n[2] + ' 件', '- 崩れのレポート: ' + reportPath(ctx.input)].join('\n') + '\n';
 }
@@ -268,6 +281,7 @@ function done(ctx) {
   return lines.join('\n') + '\n' + migrateBlock(inp);
 }
 const PRESETS = {
+  // 全角と半角の区切りを読点にそろえて、不足がある旨を伝えるため。
   'tools-declined': (a) => ({ step: '1-4', reason: (a.missing ? a.missing.split(/[、,]/).map(s => s.trim()).join('、') : fail('使い方: --missing がない')) + ' がないか、版が表と違う。', next: 'インストールしてから、もう一度実行する。', artifacts: 'なし' }),
   'overwrite-declined': () => ({ step: '4-6', reason: 'ユーザーが既存のファイルの書き換えをやめた。', next: '組み込むときは、もう一度実行する。', artifacts: 'なし' }),
   'db-declined': () => ({ step: '3-15', reason: 'ユーザーがテスト用の DB に行を入れることをやめた。', next: '入れる表と環境を確かめてから、もう一度実行する。', artifacts: 'なし' }),
@@ -283,6 +297,7 @@ function stop(ctx, a) {
 }
 function toolsQuestion(a) {
   if (!a.missing || !a.toolsDir) fail('使い方: --missing と --tools-dir がない');
+  // 全角と半角の区切りを読点にそろえるため。
   const miss = a.missing.split(/[、,]/).map(s => s.trim()).filter(Boolean).join('、');
   return miss + ' がないか、版が表と違います。インストールしますか。\n'
     + 'スキルごとのツールは、"' + a.toolsDir + '" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/、.npm-cache/ ができます。\n'
@@ -332,6 +347,7 @@ function run(argv) {
 
 function main(argv) {
   try { process.stdout.write(run(argv)); return 0; }
+  // 使い方の誤りには「失敗:」を付けず、誤りの種類を伝えるため。
   catch (e) { process.stderr.write((e.fail && /^使い方/.test(e.message) ? '' : '失敗: ') + e.message + '\n'); return 2; }
 }
 

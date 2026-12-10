@@ -12,7 +12,9 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
+// users.env を先に読む順を 1 か所で決め、check-e2e-setup.mjs も同じ名前を使うため
 export const SECRET_FILES = ['users.env', 'generated.env'];
+// 変数の名前から <名前> と行の種類(ID、ROLE、PASSWORD)を取り出すため
 const VAR = /^E2E_USER_([A-Za-z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 
 // <名前> を英小文字にし、_ を - にした字(利用者の名前。ログインの状態の名前)。
@@ -36,6 +38,7 @@ export function readSecrets(e2eDir) {
       byKey.get(m[1])[m[2]] = v;
     }
     files[file] = { exists: true, other };
+    // 利用者の順を、ファイルの中の <名前> の順に決めるため
     for (const key of [...byKey.keys()].sort()) {
       const x = byKey.get(key);
       users.push({ file, key, name: userName(key), id: x.ID, role: x.ROLE, password: x.PASSWORD });
@@ -49,6 +52,7 @@ function splitOutside(s, sep) {
   const out = [''];
   let depth = 0;
   for (const c of s) {
+    // 「店員(北店、南店)」の中の「、」で呼び名を分けないように、括弧と鉤括弧の深さを数えるため
     if ('(（「'.includes(c)) depth++;
     else if (')）」'.includes(c) && depth > 0) depth--;
     if (c === sep && depth === 0) out.push(''); else out[out.length - 1] += c;
@@ -58,19 +62,24 @@ function splitOutside(s, sep) {
 
 // 前提条件の「だれ:」の語を、括弧と鉤括弧の外の「、」で分けた呼び名の配列(空の語と「ログインしていない」を除く)。
 export function rolesOf(pre) {
+  // 前提条件の「だれ: 〜。」の語から呼び名を取り出し、check-e2e-setup.mjs も同じ分け方を使うため
   return splitOutside(pre.match(/だれ: ([^。]+)。/)?.[1] ?? '', '、').filter((s) => s && s !== 'ログインしていない');
 }
 
 // md の最初の表の列「前提条件」の、すべての行の呼び名を集める。
 function namesInMd(text) {
   const lines = text.split('\n');
+  // 両端の | を除き、逆斜線で逃がした \| では分けずにセルにするため
   const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
+    // ``` か ~~~ のコードの囲みの中の表を読まないため
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    // 次の行が区切りの行の、表の見出しの行だけで止まるため
     if (fence || !lines[i].trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) continue;
     const pc = cells(lines[i]).indexOf('前提条件');
     const names = new Set();
+    // 見出しの行と区切りの行を飛ばし、テストケースの表の全行の呼び名を集めるため
     for (let j = i + 2; j < lines.length && lines[j].trim().startsWith('|'); j++) if (pc >= 0) rolesOf(cells(lines[j])[pc] ?? '').forEach((n) => names.add(n));
     return [...names];
   }
@@ -84,8 +93,10 @@ export function inspectSecrets(e2eDir, mdPath) {
   for (const file of SECRET_FILES) if (files[file].other > 0) problems.push(`${file}: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が ${files[file].other} 個`);
   for (const u of users) {
     const where = `${u.file} の ${u.key}`;
+    // 利用者の名前とログインの状態の名前を決まった字にするため
     if (!/^[A-Z0-9_]+$/.test(u.key)) problems.push(`${where}: 名前が英大文字と数字と _ だけの字でない`);
     for (const [k, v] of [['ID', u.id], ['ROLE', u.role], ['PASSWORD', u.password]]) if (v === undefined) problems.push(`${where}: _${k} の行がない`); else if (v === '') problems.push(`${where}: _${k} の値が空`);
+    // 短いパスワードを使わないため
     if (u.password && u.password.length < 6) problems.push(`${where}: パスワードが 6 字より短い`);
     if (u.file === 'generated.env' && !u.key.startsWith('E2E_')) problems.push(`${where}: 名前が E2E_ で始まらない`);
     if (u.file === 'generated.env' && u.id && !u.id.startsWith('e2e-')) problems.push(`${where}: ID が e2e- で始まらない`);
@@ -106,6 +117,7 @@ export function inspectSecrets(e2eDir, mdPath) {
   const undecidedRoles = [];
   const keysFor = (role) => users.filter((u) => u.role === role).map((u) => u.key);
   for (const name of namesInMd(fs.readFileSync(mdPath, 'utf8'))) {
+    // 仮-<番号> を持つ、決めていない呼び名に利用者を足さないため
     if (/仮-\d+/.test(name)) { undecidedRoles.push(name); continue; }
     // 呼び名のままの _ROLE の利用者がいないときは、「A か B」の呼び名を、括弧の外の「か」で分けた役割ごとに見る。
     const parts = keysFor(name).length > 0 ? [name] : splitOutside(name, 'か').filter(Boolean);

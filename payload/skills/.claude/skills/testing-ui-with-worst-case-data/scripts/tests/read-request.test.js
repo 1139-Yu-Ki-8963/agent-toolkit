@@ -58,6 +58,7 @@ t('同じ入力からは、同じ出力を書く', () => assert.strictEqual(JSON
 
 t('わざと外した記入: 引用が依頼の文にない', () => {
   const d = full(); d.target = { quote: 'ない画面.html を' };
+  // 外れの行が、出力の行頭から、引用と項目の名前を持つ形で出ることを見るため。
   const r = run(d); assert.strictEqual(r.code, 1); assert.match(r.out, /^外れ: target\.quote: 引用「ない画面\.html を」が依頼の文/);
   assert.strictEqual(r.confirmed, undefined);
 });
@@ -99,6 +100,7 @@ t('2 回直しても外れたら、3 回目で止まる', () => {
   const dir = path.join(tmpRoot, 'again'); fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'request.txt'), TEXT);
   fs.writeFileSync(path.join(dir, 'request.json'), '{');
+  // 同じ外れで 3 回続けて流し、3 回目だけが終了コード 3 で止まることを見るため。
   const codes = [1, 2, 3].map(() => spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8' }).status);
   assert.deepStrictEqual(codes, [1, 1, 3]);
 });

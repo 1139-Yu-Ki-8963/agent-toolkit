@@ -8,11 +8,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { layout, e2ePath } from './e2e-layout.mjs';
 
+// 持ち主の行は、定義 assets/e2e-layout.json の projectHeader の 2 行目「// プロジェクトが持つ。スキルは上書きしない」とする。
 const OWNER_LINE = layout.projectHeader[1];
 const KEY = 'プロジェクトが持つ部品';
 const stop = (code, m) => { console.error(m); process.exit(code); };
 const [dir, file, wrote, lastCheck] = process.argv.slice(2);
 if (process.argv.length !== 6 || !wrote.trim()) stop(2, '使い方: node scripts/update-project-parts.mjs "<e2e のフォルダ>" "<部品のパス>" "<何を調べて書いたかの 1 行>" "<合格、不合格: <理由>、未確認のどれか>"');
+// 最後に確かめた結果は、lastCheck に書ける 3 つの形(合格、未確認、「不合格: <理由>」)だけを受ける。
 if (!/^(合格|未確認|不合格: \S.*)$/.test(lastCheck)) stop(2, `最後に確かめた結果 ${lastCheck} が「合格」「不合格: <理由>」「未確認」のどれでもない。値を直して実行してください。`);
 // 部品のパスが、定義で持ち主がプロジェクトの置き場に当たるかを見る。<…> は / を含まない 1 つ以上の字、末尾の ** はその下のすべてに当たる。
 const owned = layout.places.filter((p) => p.owner === 'プロジェクト').some((p) => {
@@ -22,15 +24,18 @@ const owned = layout.places.filter((p) => p.owner === 'プロジェクト').some
 if (!owned) stop(1, `${file} は、定義 assets/e2e-layout.json で持ち主がプロジェクトの置き場にない。プロジェクトが持つ部品のパスを渡してください。`);
 const full = path.join(dir, file);
 let head;
+// 持ち主の行は部品の頭の 5 行に置く決まりなので、頭の 5 行だけを見る。
 try { head = fs.readFileSync(full, 'utf8').split('\n').slice(0, 5); } catch { stop(2, `${full} を読めない。部品のパスを確かめてください。`); }
 if (!head.some((l) => l.trim() === OWNER_LINE)) stop(1, `${full} の頭の 5 行に「${OWNER_LINE}」がない。改造するときも、この行を残してください。`);
 const info = e2ePath(dir, 'info/準備情報.json');
 let json;
 try { json = JSON.parse(fs.readFileSync(info, 'utf8')); } catch { stop(2, `${info} を JSON として読めない。setting-up-e2e-testing で準備情報を作り直してください。`); }
+// 欄がないか配列でないときは、空の配列にして、件を足せるようにする。
 const list = Array.isArray(json[KEY]) ? json[KEY] : (json[KEY] = []);
 let item = list.find((x) => x.file === file);
 if (!item) list.push((item = { file, template: 'なし', version: 'なし', wrote: '', lastCheck: '' }));
 item.wrote = wrote.trim();
 item.lastCheck = lastCheck;
+// 人が読めるように、字下げ 2 の JSON に末尾の改行を付けて書く。
 fs.writeFileSync(info, JSON.stringify(json, null, 2) + '\n');
 console.log(`${info}: ${file} の wrote と lastCheck を書いた`);

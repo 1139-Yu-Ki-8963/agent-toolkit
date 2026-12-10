@@ -34,6 +34,7 @@ const placeStop = (target, cause) => new Stop(target + ' に、切り替えを�
 function skipLiteral(text, i) {
   const c = text[i], n = text[i + 1];
   if (c === '/' && n === '/') { const e = text.indexOf('\n', i); return e < 0 ? text.length : e; }
+  // コメントの中の括弧を数えないため。
   if (c === '/' && n === '*') { const e = text.indexOf('*/', i + 2); return e < 0 ? text.length : e + 2; }
   if (c === '"' || c === "'" || c === '`') {
     let j = i + 1;
@@ -79,9 +80,12 @@ function rhsEnd(text, start) {
     if (c === '(' || c === '[' || c === '{') depth++;
     else if (c === ')' || c === ']' || c === '}') depth--;
     if (c === '\n' && depth === 0) {
+      // 次の行が演算子などで始まる続きの行かを見るため。
       const next = /^\s*(\S)/.exec(text.slice(i + 1));
+      // 直前の文字も次の行の頭も演算子でないときだけ、式がその行で終わっているとするため。
       if (!/[+\-*/%&|?:,=<>(.]/.test(lastSig) && !(next && /[.?:+\-*/|&,]/.test(next[1]))) return i;
     }
+    // 次の改行の判定で、空白でない直前の文字を使うため。
     if (!/\s/.test(c)) lastSig = c;
     i++;
   }
@@ -90,15 +94,20 @@ function rhsEnd(text, start) {
 
 // ---- 名前と式 ----
 function nameFromFile(name) {
+  // 識別子に使える文字だけにするため。
   const n = String(name).replace(/[^A-Za-z0-9]/g, '_');
+  // 識別子が数字で始まらないようにするため。
   return /^[0-9]/.test(n) ? '_' + n : n;
 }
 // ふだんのデータのファイルの、最初のグローバルの定義(window.X =、var X、const X、let X)。
 function firstDefinition(text) {
+  // window への代入、var、const と let のグローバルの定義の形を 1 回で見分けるため。
   const m = /^(?:window\.([A-Za-z_$][\w$]*)\s*=|(var)\s+([A-Za-z_$][\w$]*)|(const|let)\s+([A-Za-z_$][\w$]*))/m.exec(text);
   if (!m) return null;
   if (m[1]) return { name: m[1], kind: 'window' };
+  // グローバルの var は window の変数として読めるため。
   if (m[2]) return { name: m[3], kind: 'var' };
+  // const と let は window の変数に読めないため。
   return { name: m[5], kind: m[4] };
 }
 // package.json から、<enabled の式> を決める。kind は 'plain'(素の script)か 'bundler'(import と fetch の書き換え)。
@@ -134,6 +143,7 @@ function lineIndexOf(starts, off) {
 }
 // edits: [{ start, end, text }](元の文字の位置)。start === end で行の頭の位置は、その行の前に text(改行で終わる)を足す。
 function applyEdits(text, edits) {
+  // 後ろから適用して、前の書き換えの位置がずれないようにするため。
   const sorted = edits.slice().sort((a, b) => b.start - a.start);
   let out = text;
   for (const e of sorted) out = out.slice(0, e.start) + e.text + out.slice(e.end);
@@ -178,6 +188,7 @@ function readJson(p, what) {
 }
 const rel = (fromFile, toFile) => path.relative(path.dirname(fromFile), toFile).split(path.sep).join('/');
 const relImport = (fromFile, toFile) => { const r = rel(fromFile, toFile); return r.startsWith('.') ? r : './' + r; };
+// 出力に載せるパスの形を揃えるため。
 const disp = (cwd, p) => (path.isAbsolute(p) ? path.relative(cwd, p) : p.replace(/^\.\//, ''));
 
 // es-module-lexer で import と export を読む。読めないときは Error を投げる。
@@ -211,8 +222,10 @@ async function buildWindowProject(ev, text, ctx) {
   const lines = text.split('\n'), line = lines[ev.line - 1];
   const sc = (await scriptsOf(text)).find(s => s.src && s.startLine === ev.line);
   if (!sc) return { error: '<script src> の行でない(parse5 で、その行から始まる src を持つ <script> がない)' };
+  // クエリと # を除いて読み込み先を比べるため。
   const base = path.basename(sc.src.split(/[?#]/)[0]);
   if (base !== path.basename(ctx.dataFile)) return { error: '<script src> が、ふだんのデータのファイル ' + path.basename(ctx.dataFile) + ' を指さない' };
+  // 足す行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(line)[0];
   const abs = path.resolve(ctx.cwd, ev.file);
   const N = ctx.name, E = ctx.enabled('plain');
@@ -234,9 +247,11 @@ async function parseImport(text, lineStart) {
   const im = lex.imports.find(i => i.type === 'static' && i.importStart >= lineStart && i.importStart < lineEnd);
   if (!im) return { error: '根拠の行から始まる import の文がない(es-module-lexer が見つけた import の文の中にない)' };
   if (im.typeOnly) return { error: 'import type は書き換えない' };
+  // import と from の間の、読み込む名前を調べるため。
   const m = /^import\s+([\s\S]*?)\s*from\s*$/.exec(text.slice(im.importStart, im.start - 1));
   if (!m) return { error: 'import の文が、import ... from "..." の形でない' };
   let end = im.importEnd;
+  // セミコロンまで書き換えの範囲に入れるため。
   const semi = /^[ \t]*;/.exec(text.slice(end));
   if (semi) end += semi[0].length;
   return { start: im.importStart, end, clause: m[1], quote: text[im.start - 1], spec: im.specifier, attrs: text.slice(im.end + 1, im.importEnd) };
@@ -246,17 +261,21 @@ async function buildImport(ev, text, ctx, form) {
   const starts = lineStarts(text);
   const st = await parseImport(text, starts[ev.line - 1]);
   if (st.error) return { error: st.error };
+  // 拡張子を除いた名前で比べ、別のファイルの import を根拠にしていないか確かめるため。
   if (path.basename(st.spec).replace(/\.[^.]+$/, '') !== path.basename(ctx.dataFile).replace(/\.[^.]+$/, '')) return { error: 'import の読み込み先が、ふだんのデータのファイル ' + path.basename(ctx.dataFile) + ' でない' };
   const clause = st.clause.trim();
   let nameImported, binding, normalClause, worstClause;
   const q = st.quote;
+  // 既定の import の書き換えを分けるため。
   const d = /^([A-Za-z_$][\w$]*)$/.exec(clause);
+  // 名前付きの import の書き換えを分けるため。
   const nm = /^\{([^}]*)\}$/.exec(clause);
   if (d) {
     nameImported = binding = d[1];
     normalClause = d[1] + '_NORMAL';
     worstClause = form === '--json' ? d[1] + '_WORST_CASE' : '{ ' + d[1] + '_WORST_CASE }';
   } else if (nm) {
+    // 「a as b」の形の名前も扱うため。
     const specs = nm[1].split(',').map(s => s.trim()).filter(Boolean).map(s => { const a = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(s); return a ? { imported: a[1], binding: a[2] || a[1], raw: s } : null; });
     if (specs.some(s => !s)) return { error: '名前付きの import の中身を読めない' };
     const pick = specs.length === 1 ? specs[0] : specs.find(s => s.imported === ctx.dataVar) || null;
@@ -265,6 +284,7 @@ async function buildImport(ev, text, ctx, form) {
     normalClause = '{ ' + specs.map(s => (s === pick ? s.imported + ' as ' + binding + '_NORMAL' : s.raw)).join(', ') + ' }';
     worstClause = form === '--json' ? nameImported + '_WORST_CASE' : '{ ' + nameImported + '_WORST_CASE }';
   } else return { error: 'import の中身が、既定の import か名前付きの import でない' };
+  // 足す行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(text.slice(starts[ev.line - 1]))[0];
   const semi = ';';
   const E = ctx.enabled('bundler');
@@ -297,6 +317,7 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
     host = (await scriptsOf(text)).find(s => s.contentStart <= idx && idx < s.contentEnd);
     if (!host) return { error: 'fetch が <script> の中にない(parse5)' };
     if (host.type === 'module') isModule = true;
+    // type がないか JavaScript の MIME の型の script だけを、module でない script として扱うため。
     else if (host.type === '' || /^(text|application)\/(x-)?(java|ecma)script$/.test(host.type)) isModule = false;
     else return { error: 'fetch を持つ <script> の type「' + host.type + '」が、module でも JavaScript でもない' };
   }
@@ -309,6 +330,7 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
     const q = '"';
     const nl = text[host.contentStart] === '\n';
     const at = host.contentStart + (nl ? 1 : 0);
+    // 足す import の行を、script の中身の最初の行と同じ字下げにするため。
     const indent = nl ? /^[ \t]*/.exec(text.slice(at))[0] : '';
     extra.push({ file: abs, edit: { start: at, end: at, text: indent + 'import ' + q + relImport(abs, ctx.switchPath) + q + ';\n' } });
   } else if (isModule) {
@@ -316,13 +338,16 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
     extra.push({ file: abs, edit: { start: 0, end: 0, text: 'import ' + q + relImport(abs, ctx.switchPath) + q + ';\n' } });
   } else if (host) {
     const at = starts[host.startLine - 1];
+    // 切り替えのスクリプトを同じ字下げで読み込み、worstCasePick を使えるようにするため。
     edits.push({ start: at, end: at, text: /^[ \t]*/.exec(text.slice(at))[0] + '<script src="' + rel(abs, ctx.switchPath) + '"></script>\n' });
   } else {
     let found = null;
     for (const entry of entries) {
       let html; try { html = fs.readFileSync(entry, 'utf8'); } catch (e) { continue; }
       const hs = lineStarts(html);
+      // クエリと # を除いた名前で、読み込む入口を特定するため。
       const hit = (await scriptsOf(html)).find(s => s.src && path.basename(s.src.split(/[?#]/)[0]) === path.basename(abs));
+      // 最初に見つかった入口だけを使い、足す行をその行の字下げに揃えるため。
       if (hit) { const at = hs[hit.startLine - 1]; found = { entry, at, indent: /^\s*/.exec(html.slice(at))[0] }; break; }
     }
     if (!found) return { error: 'fetch を持つファイルを読み込む入口の <script src> が見つからない' };
@@ -330,6 +355,7 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
   }
   return { edits, extra, change: '行 ' + ev.line + ' の fetch の式 1 つを、点検用のデータを読む式に替える' + (isModule ? '。先頭に worst-case-switch.js の import を 1 行足す' : '。読み込む <script src> の直前に worst-case-switch.js の script を 1 行足す') };
 }
+// 拡張子 .htm と .html を大文字小文字によらず HTML のファイルとするため。
 function isHtml(abs) { return /\.html?$/i.test(abs); }
 function hasTopLevelComma(s) {
   let depth = 0;
@@ -350,6 +376,7 @@ async function buildNoProject(ev, text, ctx) {
   const lineText = text.slice(ls, le);
   const def = firstDefinition(lineText.trim());
   if (!def) return { error: '行が window.<名前> =、var、const、let のどれかの定義の行でない' };
+  // 行の最初の空白でない文字の位置で、どの script の中かを調べるため。
   const pos = ls + lineText.search(/\S/);
   const host = (await scriptsOf(text)).find(s => s.contentStart <= pos && pos < s.contentEnd);
   if (!host) return { error: '行が <script> の中にない(parse5)' };
@@ -361,6 +388,7 @@ async function buildNoProject(ev, text, ctx) {
   if (def.kind === 'window' || (def.kind === 'var' && global)) {
     const tagLine = lineIndexOf(starts, closeTag);
     const at = tagLine + 1 < starts.length ? starts[tagLine + 1] : text.length;
+    // 足す行を同じ字下げで揃えるため。
     const indent = /^\s*/.exec(text.slice(starts[tagLine]))[0];
     const added = ['<script src="' + swRel + '"></script>', '<script src="' + dtRel + '"></script>', '<script>window.' + N + ' = worstCasePick(window.' + N + ', window.' + N + '_WORST_CASE, ' + E + ');</script>'].map(l => indent + l).join('\n') + '\n';
     return { edits: [{ start: at, end: at, text: added }], dataName: N, change: '行 ' + (lineIndexOf(starts, closeTag) + 1) + ' の </script> の直後に、worst-case-switch.js と点検用のデータと worstCasePick の 3 行を足す' };
@@ -369,11 +397,14 @@ async function buildNoProject(ev, text, ctx) {
   const eq = text.indexOf('=', text.indexOf(def.name, pos) + def.name.length);
   if (eq < 0 || eq >= closeTag) return { error: '定義の右辺の式がない' };
   let rs = eq + 1;
+  // 空白を飛ばして式の先頭を決めるため。
   while (/\s/.test(text[rs])) rs++;
   const re = Math.min(rhsEnd(text, rs), closeTag);
+  // 末尾の空白を除いて worstCasePick の引数に使うため。
   const rhs = text.slice(rs, re).replace(/\s+$/, '');
   if (!rhs) return { error: '定義の右辺の式がない' };
   const tagStartLine = lineIndexOf(starts, openTag);
+  // 足す行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(text.slice(starts[tagStartLine]))[0];
   return {
     edits: [
@@ -497,6 +528,7 @@ async function run(opts) {
 
   // 書き換えた全文と、元との比べ
   const plan = [];
+  // 点検用のデータの 1 の次の番号から付けるため。
   let seq = 2;
   const compare = { '点検用のデータ': [], '切り替えの組み込み': [] };
   const push = (output, item) => { plan.push(Object.assign({ output }, item)); compare[output].push({ path: item.path, writePath: item.writePath, result: item.result, change: item.change }); };

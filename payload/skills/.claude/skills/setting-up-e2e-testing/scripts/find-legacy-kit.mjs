@@ -30,27 +30,36 @@ console.log('前の形の一式: ある');
 function toRegExp(pattern) {
   const names = [];
   let src = '';
+  // 末尾の / を除いてフォルダの行もファイルの行と同じ形で当て、山かっこの部分とほかの部分に分けるため
   for (const part of pattern.replace(/\/$/, '').split(/(<[^>]+>)/)) {
+    // 「結果-<工程>-<番号>.md」で、<工程> が <番号> の字まで取らないように、<工程> だけを短い方から当てるため
     if (/^<[^>]+>$/.test(part)) { names.push(part); src += `(${part === '<工程>' ? '[^/]+?' : '[^/]+'})`; }
+    // パスの字を、正規表現の特別な字として読まずにそのままの字で当てるため
     else src += part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
+  // パスの全体だけに当てるため
   return { re: new RegExp(`^${src}$`, 'u'), names };
 }
+// 名前の決まっていない補助の設定ファイルの行を、legacy の表から除くため
 const SPARE = '<補助の設定ファイル>';
 const rows = layout.legacy.filter((r) => r.from !== SPARE).map((r) => ({ ...r, ...toRegExp(r.from) }));
 // 調べる先: 直下のファイルとフォルダと、legacy のファイルの行の頭のフォルダ(tools/、prep/、tests/)の下のファイル。
 const list = (d) => (has(d) && fs.statSync(path.join(dir, d)).isDirectory() ? fs.readdirSync(path.join(dir, d)).map((n) => (d === '.' ? n : `${d}/${n}`)) : []);
+// legacy のフォルダの下のファイルの行から頭のフォルダを重ねずに集め、tools/、prep/、tests/ の下も調べるため
 const subDirs = [...new Set(rows.filter((r) => /^[^/]+\/./.test(r.from)).map((r) => r.from.split('/')[0]))];
 const found = [];
 for (const p of [...list('.'), ...subDirs.flatMap(list)]) {
   const row = rows.find((r) => r.re.test(p));
   if (row) {
+    // 新しいパスに、実際の工程、ID、番号の字を入れるため
     const m = p.match(row.re);
     let to = row.to;
+    // 新しいパスの山かっこを、前のパスから取り出した字に置き換えるため
     row.names.forEach((n, i) => { to = to.replaceAll(n, m[i + 1]); });
     const isDir = row.from.endsWith('/');
     found.push([isDir ? `${p}/` : p, to]);
   } else if (!p.includes('/') && !p.startsWith('.') && !layout.rootFiles.includes(p) && fs.statSync(path.join(dir, p)).isFile()) {
+    // リファレンスの <補助の設定ファイル> の行のとおり、lib/ に置くため
     found.push([p, `lib/${p}`]);
   }
 }

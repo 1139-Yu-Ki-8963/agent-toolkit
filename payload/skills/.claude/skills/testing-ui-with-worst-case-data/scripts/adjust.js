@@ -27,10 +27,15 @@ const TAGS = ['not-shown', 'all-rejected', 'unknown-headings'];
 const HOOKS = ['afterOpen', 'narrow', 'waitShown', 'patchRow'];
 // 測る前の段で呼ばれた調べて合わせるサブエージェントが書き直してよい記入。
 const FILL_FILES = ['kit.json', 'kit-db.json', 'target-fix.json'];
+// 採番なしの主キーを、目印と番号の文字で作る型か見分けるため。
 const TEXT_TYPE = /char|text|clob|string|uuid/i;
+// 採番なしの主キーを今ある最大の番号の次から作る型か見分け、値なしの列に入れる 0 を決めるため。
 const NUM_TYPE = /int|num|dec|real|float|double|serial/i;
+// 値なしの列に入れる false を決めるため。
 const BOOL_TYPE = /bool|bit/i;
+// 最初に出た回が早いときも、やり直しの余裕を残すため。
 const DEFAULT_TRIES = 3;
+// 最初に出た回の秒が短いときも、表示を待つ余裕を残すため。
 const MIN_WAIT_MS = 5000;
 
 class Fail extends Error {}
@@ -54,6 +59,7 @@ function decideNarrow(probe) {
   const hit = tries[at];
   const p = tries.slice(0, at + 1).filter(t => plain(t) && t.way === hit.way).length;
   const seconds = typeof hit.seconds === 'number' && hit.seconds > 0 ? hit.seconds : 0;
+  // 出た回と同じ条件に余裕(秒の 2 倍)を足して、測るテストで行が出るようにするため。
   return { set: { narrow: { tries: Math.max(p, DEFAULT_TRIES), waitMs: Math.max(MIN_WAIT_MS, Math.round(seconds * 2 * 1000)), reopen: hit.way === 'reopen' } }, none: [] };
 }
 
@@ -142,6 +148,7 @@ function runDecide(tmp) {
   const d = decide(failure, probe, kit);
   const lines = [];
   if (d.tag === 'unknown-headings') {
+    // 合わせ方がない見出しが残ったことを、終了コード 4 で呼び出す側に伝えるため。
     if (d.none.length) { for (const x of d.none) lines.push('合わせ方がない: ' + x); process.stdout.write(lines.join('\n') + '\n'); return 4; }
     process.stdout.write('書く: 項目にしない見出し ' + d.headings.map(h => '「' + h + '」').join('、') + '(step 5-8)\n');
     return 0;
@@ -154,6 +161,7 @@ function runDecide(tmp) {
   }
   for (const x of d.none) lines.push('合わせ方がない: ' + x);
   process.stdout.write(lines.join('\n') + '\n');
+  // 合わせられる分を書いたうえで、残りを次の step に渡すため。
   return d.none.length ? 4 : 0;
 }
 
@@ -306,6 +314,7 @@ const tableOf = (kit, side) => {
   const part = plain(kit) ? (side === 'child' ? kit.child : kit.parent) : null;
   return plain(part) && str(part.table) ? part.table : side === 'child' ? '子の表' : '親の表';
 };
+// 合わせた所の行で、待ちを小数 1 けたの秒で出すため。
 const secondsOf = ms => String(Math.round(ms / 100) / 10);
 const KEY_WAYS = { mark: '目印と番号の文字', max: '今ある最大の番号の次からの番号' };
 

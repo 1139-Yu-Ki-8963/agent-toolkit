@@ -24,10 +24,12 @@ test('初回は全部を書き、2 回目はプロジェクトが持つファイ
     assert.equal(r1.status, 0, r1.stderr);
     const users = fs.readFileSync(path.join(e2e, 'lib/users.mjs'), 'utf8');
     assert.ok(users.startsWith('// 雛形: lib/users.mjs の雛形 1.0.0\n// プロジェクトが持つ。スキルは上書きしない\n'), users.slice(0, 120));
+    // users.mjs の雛形の addUser と removeUsers が、DB の接続を受けることを確かめるため
     assert.ok(/export async function addUser\(role, db\)/.test(users) && /export async function removeUsers\(db\)/.test(users));
     assert.ok(fs.readFileSync(path.join(e2e, 'package.json'), 'utf8').includes('"name": "shop-app-e2e"'));
     assert.ok(fs.existsSync(path.join(e2e, 'cases/結合/準備の確かめ.e2e.ts')));
     assert.ok(fs.readFileSync(path.join(e2e, 'lib/services/db.ts'), 'utf8').includes('立てて止める'));
+    // プロジェクトが持つ部品の行を、JSON の字のまま出すことを確かめるため
     assert.ok(/部品: \{"file":"lib\/users\.mjs","template":"lib\/users\.mjs の雛形","version":"1\.0\.0"\}/.test(r1.stdout));
 
     // プロジェクトが改造したファイルは、2 回目に上書きしない。スキルが作り直してよいファイルは書き直す。
@@ -37,6 +39,7 @@ test('初回は全部を書き、2 回目はプロジェクトが持つファイ
     const r2 = run(e2e, '起動済みのテスト専用の環境を使う');
     assert.equal(r2.status, 0, r2.stderr);
     assert.equal(fs.readFileSync(path.join(e2e, 'lib/users.mjs'), 'utf8'), mine);
+    // プロジェクトが持つファイルを上書きしないことを確かめるため
     assert.ok(/そのまま: lib\/users\.mjs/.test(r2.stdout));
     assert.notEqual(fs.readFileSync(path.join(e2e, 'lib/run-e2e.mjs'), 'utf8'), '// 手で直した\n');
     assert.ok(fs.readFileSync(path.join(e2e, 'lib/services/db.ts'), 'utf8').includes('立てて止める'), '起動済みの形に変えても、プロジェクトが持つ db.ts は上書きしない');
@@ -44,7 +47,9 @@ test('初回は全部を書き、2 回目はプロジェクトが持つファイ
     // 頭の行の版が古いファイルは、上書きせずに差分を出す。
     fs.writeFileSync(path.join(e2e, 'lib/fixtures.ts'), '// 雛形: lib/fixtures.ts の雛形 0.9.0\n// プロジェクトが持つ。スキルは上書きしない\nexport const mine = 1;\n');
     const r3 = run(e2e, '実行のたびに立てて止める');
+    // 雛形の版が新しいときに、書いたときの版と今の版を出すことを確かめるため
     assert.ok(/雛形が新しい: lib\/fixtures\.ts\(書いたときの版 0\.9\.0、今の雛形の版 1\.0\.0\)/.test(r3.stdout), r3.stdout);
+    // 差分を、ファイルにだけある行の - と、雛形にだけある行の + で出すことを確かめるため
     assert.ok(/^- export const mine = 1;$/m.test(r3.stdout) && /^\+ /m.test(r3.stdout));
     assert.ok(fs.readFileSync(path.join(e2e, 'lib/fixtures.ts'), 'utf8').includes('export const mine = 1;'));
   } finally {

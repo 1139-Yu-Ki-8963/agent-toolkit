@@ -54,15 +54,21 @@ function loadRows(file, dataVar) {
     if (!rowsOk(v)) throw new Stop(file + ' が、オブジェクトの行の並びでない(1 件のオブジェクトか、行が 0 件)');
     return v;
   }
+  // TypeScript のファイルだけ、vm で読む前に型を除くため。
   if (/\.(ts|tsx|mts|cts)$/.test(file)) {
     try { src = require('module').stripTypeScriptTypes(src); } catch (e) { throw new Stop(file + ' の型を除けない(' + e.message.split('\n')[0] + ')'); }
   }
+  // vm が export の構文を読めないため、export default を変数への代入に置き換える。
   src = src.replace(/^\s*export\s+default\s+/m, 'var __default = ')
+    // vm が読めない export { … } の行を消すため。
     .replace(/^\s*export\s*\{[^}]*\};?\s*$/gm, '')
+    // 宣言の前の export だけを外し、宣言は残すため。
     .replace(/^export\s+(?=(const|let|var|function|class|async)\b)/gm, '')
+    // vm の中の宣言が sandbox のプロパティとして残るようにするため。
     .replace(/^(const|let)\s/gm, 'var ');
   const sandbox = {};
   sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
+  // 終わらないコードで止まらないように、読むのを 2 秒で打ち切るため。
   try { vm.runInNewContext(src, sandbox, { timeout: 2000, filename: file }); } catch (e) { throw new Stop(file + ' を vm で読めない(' + e.message.split('\n')[0] + ')'); }
   const names = Object.keys(sandbox).filter(k => !['window', 'globalThis', 'self'].includes(k) && rowsOk(sandbox[k]));
   if (dataVar) { if (!names.includes(dataVar)) throw new Stop(file + ' に、行の配列 ' + dataVar + ' がない'); return sandbox[dataVar]; }
@@ -149,7 +155,9 @@ function problemsOf(data, ctx) {
 }
 
 const readTmpJson = (tmp, name) => { try { return JSON.parse(fs.readFileSync(path.join(tmp, name), 'utf8')); } catch (e) { return null; } };
+// 見出しと項目の画面に出す名前を、同じ形の文字で比べるため。
 const squeeze = s => String(s).replace(/\s+/g, ' ').trim();
+// 列の名前を、そのままの文字として引用の中から探すため。
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // 項目にしない見出し otherHeadings を、failure.json の tag、ふだんの 1 行の列の名前、probe.json の columns、項目の画面に出す名前と照らす。
@@ -164,6 +172,7 @@ function otherProblems(data, ctx) {
   const labels = data.items.map(it => squeeze(it.heading === 'ない' ? it.name : it.heading.text));
   data.otherHeadings.forEach((o, i) => {
     const at = 'otherHeadings[' + i + ']';
+    // 英数字の語の一部ではなく列の名前そのものが引用にあるときだけ、行の値を描く列とするため。
     const words = columns.filter(c => new RegExp('(?<![A-Za-z0-9_])' + escapeRe(c) + '(?![A-Za-z0-9_])').test(o.evidence.quote));
     if (words.length) out.push({ path: at + '.evidence.quote', reason: '引用が、ふだんの 1 行の列の名前(' + words.join('、') + ')を含む(行の値を描く列は、項目にする)' });
     const p = pcols.find(c => c && c.heading === o.text);

@@ -25,6 +25,7 @@ test('見本を書き、2 回流しても同じ中身になる', { skip: hasTool
     const html = fs.readFileSync(path.join(a, 'e2e', 'reports', '準備情報.html'), 'utf8');
     assert.ok(html.includes('注文の店 E2E テスト準備情報') && html.includes('プロジェクトが持つ部品'));
     assert.equal(html, fs.readFileSync(path.join(b, 'e2e', 'reports', '準備情報.html'), 'utf8'));
+    // 見本の HTML が、パスワードの欄と値を持たないことを確かめるため
     assert.ok(!/パスワード: |password":/i.test(html));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
