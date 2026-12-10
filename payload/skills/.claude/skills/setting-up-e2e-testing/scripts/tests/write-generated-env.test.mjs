@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// write-generated-env.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+import { inspectSecrets } from '../check-users-env.mjs';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-generated-env.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'generated-env-test-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+let n = 0;
+const e2e = () => { const d = path.join(tmp, `app-${n++}`, 'e2e'); fs.mkdirSync(d, { recursive: true }); return d; };
+const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const file = (dir) => path.join(dir, 'secrets', 'generated.env');
+
+test('足す利用者ごとに 3 行を書き、ID は e2e- で始まり、パスワードは乱数で、値を出力に出さない', () => {
+  const dir = e2e();
+  const r = run(dir, 'E2E_ADMIN', '管理者', 'E2E_STORE_NORTH', '北店の店員');
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /書いた利用者の数: 2/);
+  const env = parseEnv(fs.readFileSync(file(dir), 'utf8'));
+  assert.deepEqual([env.E2E_USER_E2E_ADMIN_ID, env.E2E_USER_E2E_ADMIN_ROLE, env.E2E_USER_E2E_STORE_NORTH_ID, env.E2E_USER_E2E_STORE_NORTH_ROLE], ['e2e-admin', '管理者', 'e2e-store-north', '北店の店員']);
+  assert.match(env.E2E_USER_E2E_ADMIN_PASSWORD, /^E2e-[A-Za-z0-9_-]{16}$/);
+  assert.notEqual(env.E2E_USER_E2E_ADMIN_PASSWORD, env.E2E_USER_E2E_STORE_NORTH_PASSWORD);
+  assert.ok(!r.stdout.includes(env.E2E_USER_E2E_ADMIN_PASSWORD));
+  assert.equal(fs.statSync(file(dir)).mode & 0o777, 0o600);
+  assert.deepEqual(inspectSecrets(dir).problems, [], '書いた 3 行は、check-users-env の形の確かめを通る');
+});
+
+test('すでにある <名前> は書き直さず、空白を持つ呼び名は引用符で囲む', () => {
+  const dir = e2e();
+  run(dir, 'E2E_ADMIN', '管理者');
+  const before = fs.readFileSync(file(dir), 'utf8');
+  const r = run(dir, 'E2E_ADMIN', '管理者', 'E2E_GUEST', 'ゲスト 利用者');
+  assert.ok(r.status === 0 && /書いた利用者の数: 1/.test(r.stdout) && /前からあった利用者の数: 1/.test(r.stdout), r.stdout);
+  const text = fs.readFileSync(file(dir), 'utf8');
+  assert.ok(text.startsWith(before));
+  assert.equal(parseEnv(text).E2E_USER_E2E_GUEST_ROLE, 'ゲスト 利用者');
+});
+
+test('users.env にある <名前> を渡したときは、どの行も書かずに終了コード 2', () => {
+  const dir = e2e();
+  fs.mkdirSync(path.join(dir, 'secrets'));
+  fs.writeFileSync(path.join(dir, 'secrets', 'users.env'), 'E2E_USER_E2E_ADMIN_ID=Fake-x\nE2E_USER_E2E_ADMIN_ROLE=管理者\nE2E_USER_E2E_ADMIN_PASSWORD=Fake-pw01\n');
+  const r = run(dir, 'E2E_GUEST', 'ゲスト', 'E2E_ADMIN', '管理者');
+  assert.ok(r.status === 2 && /users\.env にある <名前> は足さない: E2E_ADMIN/.test(r.stdout) && !/Fake-/.test(r.stdout), r.stdout);
+  assert.ok(!fs.existsSync(file(dir)));
+});
+
+test('呼び出しの誤りは、引数の字を出さずに終了コード 2', () => {
+  const dir = e2e();
+  for (const a of [[], [dir], [dir, 'E2E_ADMIN'], [dir, 'ADMIN', '管理者'], [dir, 'E2E_admin', '管理者'], [dir, 'E2E_ADMIN', '']]) assert.equal(run(...a).status, 2, a.join(' '));
+  const r = run(dir, 'E2E_ADMIN', 'PASSWORD=Fake-pw99');
+  assert.ok(r.status === 2 && !r.stdout.includes('Fake-pw99'), r.stdout);
+  assert.ok(!fs.existsSync(file(dir)));
+});

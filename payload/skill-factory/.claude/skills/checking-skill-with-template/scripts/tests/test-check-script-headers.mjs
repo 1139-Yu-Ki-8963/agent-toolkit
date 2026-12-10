@@ -32,6 +32,23 @@ try {
   assert.ok(r.stdout.includes('b.test.mjs:2 | 「// 目的: <値>」の行がない'));
   assert.ok(r.stdout.includes('c.mjs:3 | 「// 引数: <値>」の行がない'));
 
+  const e = path.join(tmp, 'calls');
+  fs.mkdirSync(path.join(e, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(e, 'scripts', 'a.mjs'), HEAD);
+  fs.writeFileSync(path.join(e, 'SKILL.md'), '# 架空\n\n`node "<SKILL.md があるフォルダ>/scripts/a.mjs" "<x>"` を実行する。\n\n見本を作るコマンド: `node scripts/a.mjs "<見本のフォルダ>"`\n');
+  assert.equal(run(path.join(e, 'SKILL.md')).status, 0, '二重引用符の形と見本を作るコマンドの行は 0');
+  fs.appendFileSync(path.join(e, 'SKILL.md'), '`node <SKILL.md があるフォルダ>/scripts/a.mjs` を実行する。\n`node scripts/a.mjs` を実行する。\n');
+  const r2 = run(path.join(e, 'SKILL.md'));
+  assert.equal(r2.status, 1, '二重引用符のない形と相対パスの形は 1');
+  assert.equal(r2.stdout.trim().split('\n').length, 2, '外れは 2 行');
+  assert.ok(r2.stdout.includes('SKILL.md:6 |') && r2.stdout.includes('SKILL.md:7 |'));
+  fs.appendFileSync(path.join(e, 'SKILL.md'), '```bash\nnode scripts/a.mjs x\n```\n`node --test scripts/*.mjs` を実行する。\n`node scripts/sync-payload.mjs` を配布リポジトリで実行する。\n形は「node scripts/<名前>」とする。\n');
+  const r3 = run(path.join(e, 'SKILL.md'));
+  assert.equal(r3.stdout.trim().split('\n').length, 4, 'コードブロックの中と node --test も外れにし、同梱していないスクリプトとかぎ括弧の中の説明は外れにしない');
+  assert.ok(r3.stdout.includes('SKILL.md:9 |') && r3.stdout.includes('SKILL.md:11 |'));
+  fs.appendFileSync(path.join(e, 'SKILL.md'), '`node "scripts/a.mjs"` を実行する。\n');
+  assert.equal(run(path.join(e, 'SKILL.md')).stdout.trim().split('\n').length, 5, '二重引用符があっても相対パスの形は外れにする');
+
   assert.equal(run().status, 2, '引数がないときは 2');
   console.log('test-check-script-headers.mjs: すべて合格');
 } finally {

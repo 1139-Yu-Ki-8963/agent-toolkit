@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e2e フォルダの規約</title>
+<style>
+:root {
+  --bg: #fbfbf9; --panel: #ffffff; --text: #1f2328; --muted: #5d6470;
+  --line: #e2e2dc; --accent: #2f5d8a; --accent-bg: #e8eff6; --code-bg: #f3f3ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17191c; --panel: #1f2226; --text: #e6e6e3; --muted: #a2a8b0;
+    --line: #33373d; --accent: #8db8e3; --accent-bg: #233344; --code-bg: #26292e; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text);
+  font: 15px/1.75 "Hiragino Sans", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif; }
+.layout { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
+nav { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 20px 12px; }
+nav h1 { font-size: 15px; margin: 0 8px 14px; }
+nav ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
+nav li { counter-increment: toc; }
+nav button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text);
+  font: inherit; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+nav button::before { content: counter(toc) ". "; color: var(--muted); }
+nav button:hover { background: var(--code-bg); }
+nav button[aria-current="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+main { overflow-y: auto; padding: 28px 40px 60px; }
+section { display: none; max-width: 860px; }
+section.shown { display: block; }
+h2 { font-size: 20px; margin: 0 0 16px; }
+h3 { font-size: 16px; margin: 26px 0 8px; }
+pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px;
+  overflow-x: auto; font: 13px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+code { background: var(--code-bg); border-radius: 4px; padding: 1px 5px; font: 13px ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; vertical-align: top; text-align: left; }
+th { background: var(--code-bg); font-weight: 600; }
+.note { color: var(--muted); font-size: 14px; }
+@media (max-width: 720px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+  nav { border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 20px 16px 48px; }
+  .scroll { overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav aria-label="目次">
+  <h1>e2e フォルダの規約</h1>
+  <ol id="toc"></ol>
+</nav>
+<main id="main">
+
+<section id="intro" data-title="このリファレンスについて">
+  <h2>このリファレンスについて</h2>
+  <p>このリファレンスは、アプリのリポジトリの <code>e2e/</code> フォルダの設計と規約を決めるリファレンスです。<code>e2e/</code> は、3 つのスキル(setting-up-e2e-testing、testing-ui-with-worst-case-data、automating-e2e-test-execution)が使う、E2E の準備のフォルダです。</p>
+  <p>3 つのスキルは、それぞれの <code>references/</code> に、同じ名前で 1 字も違わないこのファイルを持ちます。どれか 1 つを直したときは、3 つとも同じに直します。各スキルのテストが、3 つが同じ中身であることと、各スキルの置き場の表のパスがこのリファレンスのフォルダの決まりに合うことを確かめます。</p>
+  <p>各スキルの実行者は、最初の step の前に、このリファレンスを全文読みます。ファイルを書く step は、このリファレンスの置き場に従います。</p>
+  <p class="note">左の目次で選んだ 1 つの節だけを、右に出します。</p>
+</section>
+
+<section id="tree" data-title="フォルダの図">
+  <h2>フォルダの図</h2>
+  <p><code>e2e/</code> は、アプリ 1 つに 1 つです。消さずに使い回します。</p>
+<pre><code>e2e/
+├── package.json、package-lock.json、.npmrc、e2e.config.ts
+│     npm と e2e が直下を探すので、直下に置くのはこの 4 つだけ
+├── info/                 準備の情報(AI が読む)。準備情報.json、記録-土台.md
+├── lib/                  アプリ共通の部品(画面が増えても増えない)
+│     run-e2e.mjs(e2e を呼ぶ)、services/(テスト用の環境の立ち上げと片付け)、
+│     data.ts(汎用の DB の操作)、users.mjs(このアプリでの利用者の足し方と消し方)、
+│     fixtures.ts、auth.setup.e2e.ts(役割ごとのログイン)
+├── secrets/              秘密はここだけ
+│     users.env(既にある利用者。使う人が置く)、generated.env(足した利用者の乱数のパスワード。スクリプトが書く)
+├── cases/&lt;工程&gt;/         テストケースの md 1 つにつき 1 フォルダ
+│     テストケースの場所.txt、テストデータの計画.md、突き合わせ.md、記録.md、準備の確かめ.e2e.ts
+├── screens/&lt;画面&gt;/       UI を壊すスキルの、画面 1 つにつき 1 フォルダ
+│     adapter.ts、adapter-notes.json、adjust.json(合わせたときだけ)
+├── reports/              人が見る HTML は、すべてここ
+│     準備情報.html、&lt;画面&gt;.崩れのレポート.html
+├── work/                 実行のたびに入れ替わる
+│     results/、logs/、.e2e/、worst-case/(UI を壊すスキルの点検のテスト。実行中だけ)
+└── node_modules/、.npm-cache/、.config/    道具</code></pre>
+</section>
+
+<section id="rules" data-title="規約">
+  <h2>規約</h2>
+  <ul>
+    <li>直下には、<code>package.json</code>、<code>package-lock.json</code>、<code>.npmrc</code>、<code>e2e.config.ts</code> の 4 つのファイルのほかに、ファイルを置かない。ほかのファイルは、必ずどれかのフォルダに入れる。</li>
+    <li>人が見る HTML は、<code>reports/</code> に置く。UI を壊すスキルは、レポートの置き場を依頼で聞かずに、<code>reports/</code> を使う。</li>
+    <li>git の除外: 準備のスキルが、<code>secrets/</code>、<code>work/</code>、<code>node_modules/</code>、<code>.npm-cache/</code>、<code>.config/</code> を、git の除外(<code>.git/info/exclude</code>)に足す。<code>node_modules</code> の行は、リンクの <code>node_modules</code> にも効くように、末尾の / を付けない。</li>
+    <li>テストの設定(<code>e2e.config.ts</code>)の tests の探す先は、<code>lib/</code> と <code>cases/</code> とする。</li>
+    <li>UI を壊すスキルは、準備の一式を、<code>e2e/</code> の直下の <code>e2e.config.ts</code> と <code>info/準備情報.json</code> で見分け、スキル自身の見本とテストを拾わない。</li>
+  </ul>
+  <h3>git の除外に足す行</h3>
+<pre><code>e2e/secrets/
+e2e/work/
+e2e/node_modules
+e2e/.npm-cache/
+e2e/.config/</code></pre>
+</section>
+
+<section id="growth" data-title="画面やテストケースが増えるときの増え方">
+  <h2>画面やテストケースが増えるときの増え方</h2>
+  <table>
+    <tr><th>増えるもの</th><th>増えるフォルダとファイル</th></tr>
+    <tr><td>画面が 1 つ</td><td><code>screens/&lt;画面&gt;/</code> と <code>reports/&lt;画面&gt;.崩れのレポート.html</code> が 1 組増える</td></tr>
+    <tr><td>テストケースの md が 1 つ</td><td><code>cases/&lt;工程&gt;/</code> が 1 つ増える</td></tr>
+    <tr><td>どちらが増えても</td><td><code>info/</code>、<code>lib/</code>、<code>secrets/</code> は増えない</td></tr>
+  </table>
+</section>
+
+<section id="secrets" data-title="パスワードの扱い">
+  <h2>パスワードの扱い</h2>
+  <ul>
+    <li>秘密は <code>secrets/</code> だけに置く。ほかのフォルダ、準備情報、記録、レポート、チャットに、パスワードの値を書かない。</li>
+    <li>既にある利用者は、使う人が <code>secrets/users.env</code> に、決まった形で置いたときだけ使う。形は、利用者ごとに次の 3 行。</li>
+  </ul>
+<pre><code>E2E_USER_&lt;名前&gt;_ID=&lt;ログインのユーザー名&gt;
+E2E_USER_&lt;名前&gt;_ROLE=&lt;役割の名前&gt;
+E2E_USER_&lt;名前&gt;_PASSWORD=&lt;パスワード&gt;</code></pre>
+  <ul>
+    <li>準備情報(JSON と HTML)に書くのは、利用者の定義のファイルのパス(<code>e2e/secrets/users.env</code>)だけ。ID、役割、変数の名前、パスワードは書かない。</li>
+    <li><code>secrets/</code> のファイルは、スクリプトだけが読む(テストの設定が、テストを実行するときに読む)。AI は開かない。スクリプトは、パスワードの値を出力に出さない。</li>
+    <li>準備のスキルは、使う人が権限の設定に足す読み取り禁止の 1 行(<code>Read(./e2e/secrets/**)</code>)を、完了の報告に出す。スキルは、権限の設定を書き換えない。</li>
+    <li>足した利用者は、名前の頭を <code>e2e-</code> にする。パスワードは、スクリプトが乱数で作り、<code>secrets/generated.env</code> に書く。使い終わったら、<code>lib/users.mjs</code> の消す部品で消す。</li>
+  </ul>
+</section>
+
+<section id="users" data-title="利用者の引き方">
+  <h2>利用者の引き方</h2>
+  <p>準備情報は、利用者の ID、役割、変数の名前を持たないので、テストは、実行するときに <code>lib/users.mjs</code> が <code>secrets/</code> の 2 つのファイルから利用者を引きます。この節の決まりは、パスワードの扱いの決まりから決めた推測です。</p>
+  <ul>
+    <li><code>secrets/users.env</code> と <code>secrets/generated.env</code> は、どちらも利用者ごとに <code>E2E_USER_&lt;名前&gt;_ID</code>、<code>_ROLE</code>、<code>_PASSWORD</code> の 3 行を持つ。<code>&lt;名前&gt;</code> は英大文字と数字と <code>_</code> とする。足した利用者の <code>&lt;名前&gt;</code> は <code>E2E_</code> で始まり、ID は <code>e2e-</code> で始まる。</li>
+    <li><code>_ROLE</code> の値は、テストケースの前提条件の「だれ:」の呼び名(例: <code>管理者</code>、<code>北店の店員</code>)とする。所属を持つ呼び名も、呼び名のまま書く。</li>
+    <li>利用者の名前(ログインの状態の名前)は、<code>&lt;名前&gt;</code> を英小文字にし、<code>_</code> を <code>-</code> にした字とする(例: <code>E2E_USER_STORE_NORTH_ID</code> の名前は <code>store-north</code>)。</li>
+    <li>2 つのファイルに同じ <code>&lt;名前&gt;</code> を置かない。</li>
+    <li>パスワードは 6 字以上とする(e2e は 6 字より短いパスワードを止める)。</li>
+  </ul>
+  <h3><code>lib/users.mjs</code> が持つ部品</h3>
+  <table>
+    <tr><th>部品</th><th>働き</th></tr>
+    <tr><td><code>users</code></td><td>2 つのファイルを読み込みのときに読み、利用者ごとの <code>{ name, role }</code> の配列にしたもの(<code>users.env</code> が先、各ファイルの中は名前の順)。ID とパスワードを持たない</td></tr>
+    <tr><td><code>userFor(呼び名)</code></td><td><code>_ROLE</code> が呼び名と同じ最初の利用者の名前を返す。いないときは、呼び名だけを持つ誤りを投げる</td></tr>
+    <tr><td><code>credentialsFromSecrets()</code></td><td><code>e2e.config.ts</code> の <code>credentials</code> に渡す <code>{ &lt;名前&gt;: { username, password } }</code> を返す</td></tr>
+    <tr><td><code>loginUsers</code></td><td>ログインの setup がログインする利用者。準備情報の <code>アカウント.addMethod</code> が「テストの中で作る」で始まるときは <code>users.env</code> の利用者だけ、ほかのときは <code>users</code> と同じ</td></tr>
+    <tr><td><code>addTestUsers(db)</code>、<code>removeTestUsers(db)</code></td><td>このアプリで、<code>generated.env</code> の利用者を足す部品と消す部品。<code>db</code> は <code>lib/data.ts</code> の DB の操作と同じ接続</td></tr>
+  </table>
+  <ul>
+    <li>ログインの setup は、<code>loginUsers</code> の利用者ごとに、題名「&lt;名前&gt; でログインする」で、名前のログインの状態を保存する。</li>
+    <li>テストは、<code>session: userFor('&lt;呼び名&gt;')</code> と <code>credentials.user(userFor('&lt;呼び名&gt;'))</code> で利用者を受ける。</li>
+    <li>スクリプトの出力とチャットには、<code>&lt;名前&gt;</code> と呼び名だけを出し、ID とパスワードを出さない。</li>
+  </ul>
+</section>
+
+<section id="skills" data-title="スキルごとの責務">
+  <h2>スキルごとの責務</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>スキル</th><th>作る</th><th>読む</th><th>消す</th></tr>
+    <tr><td>setting-up-e2e-testing</td><td>直下の 4 ファイル、<code>info/</code>、<code>lib/</code>、<code>cases/&lt;工程&gt;/</code>、<code>reports/準備情報.html</code>、git の除外の行</td><td><code>secrets/</code> の変数の名前がそろっているか(値は読まない)</td><td>なし</td></tr>
+    <tr><td>testing-ui-with-worst-case-data</td><td><code>work/worst-case/</code>、<code>screens/&lt;画面&gt;/</code>、<code>reports/&lt;画面&gt;.崩れのレポート.html</code></td><td><code>info/</code>、<code>lib/</code></td><td><code>work/worst-case/</code>(終わりに消す)</td></tr>
+    <tr><td>automating-e2e-test-execution</td><td><code>work/results/</code>、<code>work/logs/</code></td><td><code>info/</code>、<code>lib/</code>、<code>cases/&lt;工程&gt;/</code></td><td>なし</td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="places" data-title="置き場の一覧">
+  <h2>置き場の一覧</h2>
+  <p>この表は、<code>e2e/</code> の中のすべての置き場と、3 つのスキルの扱い(作る、読む、書き換える、消す)の一覧です。パスは <code>e2e/</code> からの相対です。<code>&lt;工程&gt;</code> はテストケースの md の 1 行目の見出しの工程の語、<code>&lt;画面&gt;</code> は UI を壊すスキルが決める部品の名前、<code>**</code> はその下のすべてです。各スキルの SKILL.md の節「e2e フォルダの置き場」の表は、この表の行に当たるパスだけを持ち、テストがそれを確かめます。</p>
+  <p class="note">節「スキルごとの責務」の表にない扱い(automating-e2e-test-execution が <code>cases/&lt;工程&gt;/</code> にテストのファイルと結果を書くこと、<code>lib/</code> の部品を直すこと、<code>reports/</code> にテスト結果のレポートを書くこと、<code>work/.e2e/try-files/</code> を消すことなど)は、スキルの今の手順から決めた推測です。</p>
+  <div class="scroll">
+  <table>
+    <tr><th>置き場</th><th>中身</th><th>setting-up-e2e-testing</th><th>testing-ui-with-worst-case-data</th><th>automating-e2e-test-execution</th></tr>
+    <tr><td><code>package.json</code></td><td>直下の 4 ファイル(npm と e2e が直下を探す)</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>package-lock.json</code></td><td>直下の 4 ファイル(npm と e2e が直下を探す)</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>.npmrc</code></td><td>直下の 4 ファイル(npm と e2e が直下を探す)</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>e2e.config.ts</code></td><td>直下の 4 ファイル(npm と e2e が直下を探す)</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>info/</code></td><td>準備の情報のフォルダ</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>info/準備情報.json</code></td><td>準備情報(AI が読む元のデータ)</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>info/記録-土台.md</code></td><td>テストケースの md がない土台の実行の記録</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>lib/</code></td><td>アプリ共通の部品のフォルダ</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>lib/run-e2e.mjs</code></td><td>e2e を呼ぶスクリプト</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>lib/services/**</code></td><td>テスト用の環境の立ち上げと片付け(サービス、state.ts、共通の部品)</td><td>作る</td><td>読む</td><td>読む、書き換える</td></tr>
+    <tr><td><code>lib/data.ts</code></td><td>汎用の DB の操作とデータの関数</td><td>作る</td><td>読む</td><td>読む、書き換える</td></tr>
+    <tr><td><code>lib/users.mjs</code></td><td>このアプリでの利用者の足し方と消し方と、secrets/ の利用者を役割で引く部品</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>lib/fixtures.ts</code></td><td>テストデータの fixture</td><td>作る</td><td>―</td><td>読む、書き換える</td></tr>
+    <tr><td><code>lib/auth.setup.e2e.ts</code></td><td>役割ごとのログイン</td><td>作る</td><td>読む</td><td>読む、書き換える</td></tr>
+    <tr><td><code>lib/準備の確かめ-土台.e2e.ts</code></td><td>テスト用の DB の操作の準備の確かめ</td><td>作る</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>lib/&lt;補助の設定ファイル&gt;</code></td><td>起動の補助の設定ファイル(要るアプリだけ)</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>lib/&lt;部品&gt;.ts</code></td><td>テストが使うアプリ共通の部品(画面をたどる部品ほか)</td><td>―</td><td>―</td><td>作る、書き換える</td></tr>
+    <tr><td><code>secrets/</code></td><td>秘密のフォルダ</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>secrets/users.env</code></td><td>既にある利用者(使う人が置く。スクリプトだけが読む)</td><td>読む</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>secrets/generated.env</code></td><td>足した利用者の乱数のパスワード(スクリプトが書く)</td><td>作る</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/</code></td><td>テストケースの md 1 つにつき 1 フォルダ</td><td>作る</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/テストケースの場所.txt</code></td><td>元のテストケースの md の絶対パスの 1 行</td><td>作る</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/テストデータの計画.md</code></td><td>テストデータの計画</td><td>作る</td><td>―</td><td>読む、書き換える</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/突き合わせ.md</code></td><td>突き合わせ</td><td>作る</td><td>―</td><td>読む、書き換える</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/記録.md</code></td><td>記録</td><td>作る</td><td>―</td><td>作る、読む、書き換える</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/準備の確かめ.e2e.ts</code></td><td>行ごとの準備の確かめ</td><td>作る</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/試し-&lt;ID&gt;.e2e.ts</code></td><td>試しのテストのファイル(試しの間だけ)</td><td>作る、消す</td><td>―</td><td>―</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/&lt;工程&gt;-&lt;ID&gt;.e2e.ts</code></td><td>テストケースの 1 行ごとのテストのファイル</td><td>―</td><td>―</td><td>作る、消す</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/仕分け.md</code></td><td>落ちたテストの仕分け</td><td>―</td><td>―</td><td>作る</td></tr>
+    <tr><td><code>cases/&lt;工程&gt;/結果-&lt;番号&gt;.md</code></td><td>行ごとの結果のファイル</td><td>―</td><td>―</td><td>作る</td></tr>
+    <tr><td><code>screens/&lt;画面&gt;/</code></td><td>UI を壊すスキルの、画面 1 つにつき 1 フォルダ</td><td>―</td><td>作る</td><td>―</td></tr>
+    <tr><td><code>screens/&lt;画面&gt;/adapter.ts</code></td><td>アダプタ</td><td>―</td><td>作る、読む</td><td>―</td></tr>
+    <tr><td><code>screens/&lt;画面&gt;/adapter-notes.json</code></td><td>調べて合わせた記録</td><td>―</td><td>作る、読む</td><td>―</td></tr>
+    <tr><td><code>screens/&lt;画面&gt;/adjust.json</code></td><td>合わせ方(合わせたときだけ)</td><td>―</td><td>作る、読む</td><td>―</td></tr>
+    <tr><td><code>reports/</code></td><td>人が見る HTML のフォルダ</td><td>作る</td><td>作る</td><td>作る</td></tr>
+    <tr><td><code>reports/準備情報.html</code></td><td>E2E テスト準備情報</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>reports/&lt;画面&gt;.崩れのレポート.html</code></td><td>崩れのレポート</td><td>―</td><td>作る</td><td>―</td></tr>
+    <tr><td><code>reports/結果-&lt;工程&gt;-&lt;番号&gt;.html</code></td><td>テスト結果のレポート</td><td>―</td><td>―</td><td>作る</td></tr>
+    <tr><td><code>work/</code></td><td>実行のたびに入れ替わるもののフォルダ</td><td>作る</td><td>作る</td><td>作る</td></tr>
+    <tr><td><code>work/results/**</code></td><td>e2e の実行の結果</td><td>作る</td><td>―</td><td>作る、読む</td></tr>
+    <tr><td><code>work/logs/**</code></td><td>実行の出力とアプリのログと件数</td><td>作る</td><td>―</td><td>作る、読む</td></tr>
+    <tr><td><code>work/.e2e/**</code></td><td>e2e の output(ログインの状態、trace)</td><td>作る</td><td>―</td><td>読む</td></tr>
+    <tr><td><code>work/.e2e/try-files/**</code></td><td>試しのテストのファイル</td><td>作る</td><td>―</td><td>消す</td></tr>
+    <tr><td><code>work/.e2e/突き合わせ-&lt;工程&gt;.前.md</code></td><td>突き合わせを書く前の写し</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>work/.e2e-db/**</code></td><td>テスト用の DB のファイルと設定の写し</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>work/実行の方法の確認/**</code></td><td>実行の方法を確かめる一時のフォルダ</td><td>作る、消す</td><td>―</td><td>―</td></tr>
+    <tr><td><code>work/worst-case/**</code></td><td>UI を壊すスキルの点検のテスト(実行中だけ)</td><td>―</td><td>作る、消す</td><td>―</td></tr>
+    <tr><td><code>node_modules/**</code></td><td>道具</td><td>作る</td><td>読む</td><td>読む</td></tr>
+    <tr><td><code>.npm-cache/**</code></td><td>道具</td><td>作る</td><td>―</td><td>―</td></tr>
+    <tr><td><code>.config/**</code></td><td>道具(e2e の利用データの送信の設定)</td><td>作る</td><td>―</td><td>読む</td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="migrate" data-title="前の形から移す手順">
+  <h2>前の形から移す手順</h2>
+  <p>前の形は、<code>e2e/</code> の直下に <code>準備情報.json</code> を置き、<code>tools/</code>、<code>tests/</code>、<code>prep/</code>、<code>services/</code> を並べた形です。<code>e2e/</code> の直下に <code>e2e.config.ts</code> があり、<code>info/準備情報.json</code> がなく、直下に <code>準備情報.json</code> か <code>tools/run-e2e.mjs</code> があるものを、前の形の一式とします。</p>
+  <ul>
+    <li>スキルは、前の形の一式を見つけても止めずに、次の表のうち、一式に実際にある行を、移す手順として出す。</li>
+    <li>スキルは、使う人の書いたものを消さず、移しもしない。移すのは使う人とする。</li>
+    <li>リポジトリの外に置いた前のパスワードのファイルは、使う人が中身を <code>secrets/users.env</code> の 3 行の形に書き直して置く。</li>
+    <li>移したあとは、<code>e2e.config.ts</code> の読み込み(<code>./services/</code> を <code>./lib/services/</code>)と tests の探す先(<code>lib/</code> と <code>cases/</code>)を、準備のスキルを実行し直して書き直す。</li>
+  </ul>
+  <table>
+    <tr><th>前の形</th><th>新しい形</th></tr>
+    <tr><td><code>準備情報.json</code></td><td><code>info/準備情報.json</code></td></tr>
+    <tr><td><code>記録-土台.md</code></td><td><code>info/記録-土台.md</code></td></tr>
+    <tr><td><code>記録-&lt;工程&gt;.md</code></td><td><code>cases/&lt;工程&gt;/記録.md</code></td></tr>
+    <tr><td><code>テストケースの場所-&lt;工程&gt;.txt</code></td><td><code>cases/&lt;工程&gt;/テストケースの場所.txt</code></td></tr>
+    <tr><td><code>テストデータの計画-&lt;工程&gt;.md</code></td><td><code>cases/&lt;工程&gt;/テストデータの計画.md</code></td></tr>
+    <tr><td><code>突き合わせ-&lt;工程&gt;.md</code></td><td><code>cases/&lt;工程&gt;/突き合わせ.md</code></td></tr>
+    <tr><td><code>仕分け-&lt;工程&gt;.md</code></td><td><code>cases/&lt;工程&gt;/仕分け.md</code></td></tr>
+    <tr><td><code>結果-&lt;工程&gt;-&lt;番号&gt;.md</code></td><td><code>cases/&lt;工程&gt;/結果-&lt;番号&gt;.md</code></td></tr>
+    <tr><td><code>準備情報.html</code></td><td><code>reports/準備情報.html</code></td></tr>
+    <tr><td><code>tools/run-e2e.mjs</code></td><td><code>lib/run-e2e.mjs</code></td></tr>
+    <tr><td><code>services/</code></td><td><code>lib/services/</code></td></tr>
+    <tr><td><code>prep/data.ts</code></td><td><code>lib/data.ts</code></td></tr>
+    <tr><td><code>tests/fixtures.ts</code></td><td><code>lib/fixtures.ts</code></td></tr>
+    <tr><td><code>tests/auth.setup.e2e.ts</code></td><td><code>lib/auth.setup.e2e.ts</code></td></tr>
+    <tr><td><code>tests/準備の確かめ-土台.e2e.ts</code></td><td><code>lib/準備の確かめ-土台.e2e.ts</code></td></tr>
+    <tr><td><code>tests/準備の確かめ-&lt;工程&gt;.e2e.ts</code></td><td><code>cases/&lt;工程&gt;/準備の確かめ.e2e.ts</code></td></tr>
+    <tr><td><code>tests/&lt;工程&gt;-&lt;ID&gt;.e2e.ts</code></td><td><code>cases/&lt;工程&gt;/&lt;工程&gt;-&lt;ID&gt;.e2e.ts</code></td></tr>
+    <tr><td><code>&lt;補助の設定ファイル&gt;</code></td><td><code>lib/&lt;補助の設定ファイル&gt;</code></td></tr>
+    <tr><td><code>.env.local</code></td><td><code>secrets/generated.env</code></td></tr>
+    <tr><td><code>results/</code></td><td><code>work/results/</code></td></tr>
+    <tr><td><code>logs/</code></td><td><code>work/logs/</code></td></tr>
+    <tr><td><code>.e2e/</code></td><td><code>work/.e2e/</code></td></tr>
+    <tr><td><code>.e2e-db/</code></td><td><code>work/.e2e-db/</code></td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script type="application/json" id="e2e-layout">
+{
+ "rootFiles": [
+  "package.json",
+  "package-lock.json",
+  ".npmrc",
+  "e2e.config.ts"
+ ],
+ "gitExclude": [
+  "e2e/secrets/",
+  "e2e/work/",
+  "e2e/node_modules",
+  "e2e/.npm-cache/",
+  "e2e/.config/"
+ ],
+ "kitMarks": [
+  "e2e.config.ts",
+  "info/準備情報.json"
+ ],
+ "places": [
+  {
+   "path": "package.json",
+   "what": "直下の 4 ファイル(npm と e2e が直下を探す)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "package-lock.json",
+   "what": "直下の 4 ファイル(npm と e2e が直下を探す)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": ".npmrc",
+   "what": "直下の 4 ファイル(npm と e2e が直下を探す)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "e2e.config.ts",
+   "what": "直下の 4 ファイル(npm と e2e が直下を探す)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "info/",
+   "what": "準備の情報のフォルダ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "info/準備情報.json",
+   "what": "準備情報(AI が読む元のデータ)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "info/記録-土台.md",
+   "what": "テストケースの md がない土台の実行の記録",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": "lib/",
+   "what": "アプリ共通の部品のフォルダ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "lib/run-e2e.mjs",
+   "what": "e2e を呼ぶスクリプト",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "lib/services/**",
+   "what": "テスト用の環境の立ち上げと片付け(サービス、state.ts、共通の部品)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む、書き換える",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "lib/data.ts",
+   "what": "汎用の DB の操作とデータの関数",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む、書き換える",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "lib/users.mjs",
+   "what": "このアプリでの利用者の足し方と消し方と、secrets/ の利用者を役割で引く部品",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "lib/fixtures.ts",
+   "what": "テストデータの fixture",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む、書き換える"
+  },
+  {
+   "path": "lib/auth.setup.e2e.ts",
+   "what": "役割ごとのログイン",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む、書き換える",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": "lib/準備の確かめ-土台.e2e.ts",
+   "what": "テスト用の DB の操作の準備の確かめ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "lib/<補助の設定ファイル>",
+   "what": "起動の補助の設定ファイル(要るアプリだけ)",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": "lib/<部品>.ts",
+   "what": "テストが使うアプリ共通の部品(画面をたどる部品ほか)",
+   "automating-e2e-test-execution": "作る、書き換える"
+  },
+  {
+   "path": "secrets/",
+   "what": "秘密のフォルダ",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": "secrets/users.env",
+   "what": "既にある利用者(使う人が置く。スクリプトだけが読む)",
+   "setting-up-e2e-testing": "読む",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "secrets/generated.env",
+   "what": "足した利用者の乱数のパスワード(スクリプトが書く)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "cases/<工程>/",
+   "what": "テストケースの md 1 つにつき 1 フォルダ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "cases/<工程>/テストケースの場所.txt",
+   "what": "元のテストケースの md の絶対パスの 1 行",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "cases/<工程>/テストデータの計画.md",
+   "what": "テストデータの計画",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む、書き換える"
+  },
+  {
+   "path": "cases/<工程>/突き合わせ.md",
+   "what": "突き合わせ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む、書き換える"
+  },
+  {
+   "path": "cases/<工程>/記録.md",
+   "what": "記録",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "作る、読む、書き換える"
+  },
+  {
+   "path": "cases/<工程>/準備の確かめ.e2e.ts",
+   "what": "行ごとの準備の確かめ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "cases/<工程>/試し-<ID>.e2e.ts",
+   "what": "試しのテストのファイル(試しの間だけ)",
+   "setting-up-e2e-testing": "作る、消す"
+  },
+  {
+   "path": "cases/<工程>/<工程>-<ID>.e2e.ts",
+   "what": "テストケースの 1 行ごとのテストのファイル",
+   "automating-e2e-test-execution": "作る、消す"
+  },
+  {
+   "path": "cases/<工程>/仕分け.md",
+   "what": "落ちたテストの仕分け",
+   "automating-e2e-test-execution": "作る"
+  },
+  {
+   "path": "cases/<工程>/結果-<番号>.md",
+   "what": "行ごとの結果のファイル",
+   "automating-e2e-test-execution": "作る"
+  },
+  {
+   "path": "screens/<画面>/",
+   "what": "UI を壊すスキルの、画面 1 つにつき 1 フォルダ",
+   "testing-ui-with-worst-case-data": "作る"
+  },
+  {
+   "path": "screens/<画面>/adapter.ts",
+   "what": "アダプタ",
+   "testing-ui-with-worst-case-data": "作る、読む"
+  },
+  {
+   "path": "screens/<画面>/adapter-notes.json",
+   "what": "調べて合わせた記録",
+   "testing-ui-with-worst-case-data": "作る、読む"
+  },
+  {
+   "path": "screens/<画面>/adjust.json",
+   "what": "合わせ方(合わせたときだけ)",
+   "testing-ui-with-worst-case-data": "作る、読む"
+  },
+  {
+   "path": "reports/",
+   "what": "人が見る HTML のフォルダ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "作る",
+   "testing-ui-with-worst-case-data": "作る"
+  },
+  {
+   "path": "reports/準備情報.html",
+   "what": "E2E テスト準備情報",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": "reports/<画面>.崩れのレポート.html",
+   "what": "崩れのレポート",
+   "testing-ui-with-worst-case-data": "作る"
+  },
+  {
+   "path": "reports/結果-<工程>-<番号>.html",
+   "what": "テスト結果のレポート",
+   "automating-e2e-test-execution": "作る"
+  },
+  {
+   "path": "work/",
+   "what": "実行のたびに入れ替わるもののフォルダ",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "作る",
+   "testing-ui-with-worst-case-data": "作る"
+  },
+  {
+   "path": "work/results/**",
+   "what": "e2e の実行の結果",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "作る、読む"
+  },
+  {
+   "path": "work/logs/**",
+   "what": "実行の出力とアプリのログと件数",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "作る、読む"
+  },
+  {
+   "path": "work/.e2e/**",
+   "what": "e2e の output(ログインの状態、trace)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  },
+  {
+   "path": "work/.e2e/try-files/**",
+   "what": "試しのテストのファイル",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "消す"
+  },
+  {
+   "path": "work/.e2e/突き合わせ-<工程>.前.md",
+   "what": "突き合わせを書く前の写し",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": "work/.e2e-db/**",
+   "what": "テスト用の DB のファイルと設定の写し",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": "work/実行の方法の確認/**",
+   "what": "実行の方法を確かめる一時のフォルダ",
+   "setting-up-e2e-testing": "作る、消す"
+  },
+  {
+   "path": "work/worst-case/**",
+   "what": "UI を壊すスキルの点検のテスト(実行中だけ)",
+   "testing-ui-with-worst-case-data": "作る、消す"
+  },
+  {
+   "path": "node_modules/**",
+   "what": "道具",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む",
+   "testing-ui-with-worst-case-data": "読む"
+  },
+  {
+   "path": ".npm-cache/**",
+   "what": "道具",
+   "setting-up-e2e-testing": "作る"
+  },
+  {
+   "path": ".config/**",
+   "what": "道具(e2e の利用データの送信の設定)",
+   "setting-up-e2e-testing": "作る",
+   "automating-e2e-test-execution": "読む"
+  }
+ ],
+ "legacy": [
+  {
+   "from": "準備情報.json",
+   "to": "info/準備情報.json"
+  },
+  {
+   "from": "記録-土台.md",
+   "to": "info/記録-土台.md"
+  },
+  {
+   "from": "記録-<工程>.md",
+   "to": "cases/<工程>/記録.md"
+  },
+  {
+   "from": "テストケースの場所-<工程>.txt",
+   "to": "cases/<工程>/テストケースの場所.txt"
+  },
+  {
+   "from": "テストデータの計画-<工程>.md",
+   "to": "cases/<工程>/テストデータの計画.md"
+  },
+  {
+   "from": "突き合わせ-<工程>.md",
+   "to": "cases/<工程>/突き合わせ.md"
+  },
+  {
+   "from": "仕分け-<工程>.md",
+   "to": "cases/<工程>/仕分け.md"
+  },
+  {
+   "from": "結果-<工程>-<番号>.md",
+   "to": "cases/<工程>/結果-<番号>.md"
+  },
+  {
+   "from": "準備情報.html",
+   "to": "reports/準備情報.html"
+  },
+  {
+   "from": "tools/run-e2e.mjs",
+   "to": "lib/run-e2e.mjs"
+  },
+  {
+   "from": "services/",
+   "to": "lib/services/"
+  },
+  {
+   "from": "prep/data.ts",
+   "to": "lib/data.ts"
+  },
+  {
+   "from": "tests/fixtures.ts",
+   "to": "lib/fixtures.ts"
+  },
+  {
+   "from": "tests/auth.setup.e2e.ts",
+   "to": "lib/auth.setup.e2e.ts"
+  },
+  {
+   "from": "tests/準備の確かめ-土台.e2e.ts",
+   "to": "lib/準備の確かめ-土台.e2e.ts"
+  },
+  {
+   "from": "tests/準備の確かめ-<工程>.e2e.ts",
+   "to": "cases/<工程>/準備の確かめ.e2e.ts"
+  },
+  {
+   "from": "tests/<工程>-<ID>.e2e.ts",
+   "to": "cases/<工程>/<工程>-<ID>.e2e.ts"
+  },
+  {
+   "from": "<補助の設定ファイル>",
+   "to": "lib/<補助の設定ファイル>"
+  },
+  {
+   "from": ".env.local",
+   "to": "secrets/generated.env"
+  },
+  {
+   "from": "results/",
+   "to": "work/results/"
+  },
+  {
+   "from": "logs/",
+   "to": "work/logs/"
+  },
+  {
+   "from": ".e2e/",
+   "to": "work/.e2e/"
+  },
+  {
+   "from": ".e2e-db/",
+   "to": "work/.e2e-db/"
+  }
+ ]
+}
+</script>
+<script>
+(function () {
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main section'));
+  var toc = document.getElementById('toc');
+  function show(id) {
+    sections.forEach(function (s) { s.classList.toggle('shown', s.id === id); });
+    Array.prototype.forEach.call(toc.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-current', b.dataset.target === id ? 'true' : 'false');
+    });
+    document.getElementById('main').scrollTop = 0;
+    if (history.replaceState) history.replaceState(null, '', '#' + id);
+  }
+  sections.forEach(function (s) {
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s.dataset.title;
+    b.dataset.target = s.id;
+    b.addEventListener('click', function () { show(s.id); });
+    li.appendChild(b);
+    toc.appendChild(li);
+  });
+  var first = location.hash.slice(1);
+  show(sections.some(function (s) { return s.id === first; }) ? first : sections[0].id);
+})();
+</script>
+</body>
+</html>

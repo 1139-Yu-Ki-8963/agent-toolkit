@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: スキルの scripts/ と scripts/tests/ のスクリプトが、2 行目から 6 行目に、決まった見出しの頭の説明を持つかを確かめる。
+// 目的: スキルの scripts/ と scripts/tests/ のスクリプトが、2 行目から 6 行目に、決まった見出しの頭の説明を持つかと、SKILL.md がスクリプトをパスを二重引用符で囲む形で実行するかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
-// 読むもの: <対象のスキルのフォルダ>/scripts/ の下の .mjs、.js、.cjs のファイル
+// 読むもの: <対象のスキルのフォルダ>/scripts/ の下の .mjs、.js、.cjs のファイルと、<対象のスキルのフォルダ>/SKILL.md
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、SKILL.md がない
 import fs from 'node:fs';
@@ -36,4 +36,21 @@ for (const file of files) {
     }
   });
 }
+// SKILL.md のコマンドは、node "<SKILL.md があるフォルダ>/scripts/<名前>" の形で、パスを二重引用符で囲む。
+// 二重引用符のない node <...>/scripts/ と、相対パスの node scripts/(node --test を含む)を外れにする。
+// 行の頭か、空白かバッククォートの直後に書いたコマンドだけを見る。かぎ括弧の中の形の説明は見ない。
+// 見本を作るコマンドの行は相対パスの形と決まっているので外す。このスキルの scripts/ にないスクリプト(別のリポジトリで流すもの)は、同梱したスクリプトでないので外す。
+// 二重引用符で囲んでいても、相対パスの node "scripts/..." は、スキルのフォルダから書いた形でないので外れにする。
+const CALL = /(?:^|[\s`])node (?:--test )?(?:<[^>]+>\/|"(?=scripts\/))?scripts\/([^\s"`]+)/g;
+const bundled = (rel) => {
+  const p = path.join(scripts, rel);
+  return rel.includes('*') ? fs.existsSync(path.dirname(p)) : fs.existsSync(p);
+};
+fs.readFileSync(F, 'utf8').replace(/\r\n/g, '\n').split('\n').forEach((l, i) => {
+  if (l.startsWith('見本を作るコマンド:')) return;
+  if ([...l.matchAll(CALL)].some((m) => bundled(m[1]))) {
+    console.log(`| スクリプトの呼び方 | 規約集 skill-writing-rule の規則「実行系は node」 | ${F}:${i + 1} | スクリプトを実行するコマンドが、node "<SKILL.md があるフォルダ>/scripts/<名前>" の形(パスを二重引用符で囲む形)でない |`);
+    n++;
+  }
+});
 process.exit(n ? 1 : 0);

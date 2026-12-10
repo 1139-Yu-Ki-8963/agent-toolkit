@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 5-9)。
-// 仕分け-<工程>.md で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
+// cases/<工程>/仕分け.md で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node rerun-fixed-tests.mjs <工程> --outputs <output,output,...> [--prep]
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
-// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/rerun-<実行の名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
+// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/rerun-<実行の名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -25,14 +25,16 @@ let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
 for (const s of prep ? ['test:e2e', 'e2e', 'prep:check'] : ['test:e2e']) if (!pkg.scripts?.[s]) stop(`package.json の scripts に ${s} がない`);
 for (const o of outputs) {
-  if (!/^results\/[^\s]+$/.test(o) || o.split('/').includes('..')) stop(`output が results/ の下のパスでない: ${o}`);
+  if (!/^work\/results\/[^\s]+$/.test(o) || o.split('/').includes('..')) stop(`output が work/results/ の下のパスでない: ${o}`);
   if (!fs.existsSync(`${o}/report.json`)) stop(`落ちたテストを選ぶ report.json がない: ${o}/report.json`);
 }
-const planPath = `テストデータの計画-${stage}.md`;
-// 元のテストケースの md のパスは、setting-up-e2e-testing が e2e のフォルダに書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
-const PLACE = `テストケースの場所-${stage}.txt`;
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
+// 元の md は読むだけで、書き換えない。
+const CASES = `cases/${stage}`;
+const planPath = `${CASES}/テストデータの計画.md`;
+const PLACE = `${CASES}/テストケースの場所.txt`;
 const mdPath = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
-if (prep) for (const p of [planPath, mdPath, 'tests/auth.setup.e2e.ts']) if (!fs.existsSync(p)) stop(`読むファイルがない: ${p}`);
+if (prep) for (const p of [planPath, mdPath, 'lib/auth.setup.e2e.ts']) if (!fs.existsSync(p)) stop(`読むファイルがない: ${p}`);
 
 // md の最初の表(コードの囲みの外)の、列の名前と行を取り出す。
 function firstTable(file) {
@@ -62,15 +64,15 @@ function run(name, file, args) {
   const before = mtime(file);
   const r = npm(args);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
-  fs.mkdirSync('logs', { recursive: true });
-  fs.writeFileSync(`logs/rerun-${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
+  fs.mkdirSync('work/logs', { recursive: true });
+  fs.writeFileSync(`work/logs/rerun-${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).run ?? {}; } catch { return stop(`JSON として読めない: ${file}`); }
 }
 
 const selected = (rep) => (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
-const pre = `tests/${stage}-`;
+const pre = `${CASES}/${stage}-`;
 const idOf = (f) => (typeof f === 'string' && f.startsWith(pre) && f.endsWith('.e2e.ts') ? f.slice(pre.length, -'.e2e.ts'.length) : null);
 // report の確かめ: 選んだテストのすべてが合格し、flaky、interrupted、skipped、run.errors が 0 件。
 // except の ID(仕分けで、アプリの不具合か保留に分かれた行)のテストは、落ちても違反にしない。
@@ -93,11 +95,12 @@ function report(file, rep, except = new Set()) {
 }
 // 仕分けの表の、ID ごとの同じ回の行(最後の行と、最後の行の原因が「役割 <役割>: 」で始まるときは、その直前に続く、原因が「役割 」で始まる違う役割の同じ ID の行)の
 // 分類のすべてが、アプリの不具合か保留(…)の ID を集める。
-const sort = firstTable(`仕分け-${stage}.md`);
+const sortPath = `${CASES}/仕分け.md`;
+const sort = firstTable(sortPath);
 const sid = sort.cols.indexOf('ID');
 const scl = sort.cols.indexOf('分類');
 const swhy = sort.cols.indexOf('原因');
-if (sid < 0 || scl < 0) stop(`仕分け-${stage}.md の最初の表に、列「ID」か「分類」がない`);
+if (sid < 0 || scl < 0) stop(`${sortPath} の最初の表に、列「ID」か「分類」がない`);
 const roleOf = (r) => (swhy < 0 ? undefined : String(r[swhy] ?? '').match(/^役割 ([^:]+):/)?.[1]);
 const roundOf = (id) => {
   const last = sort.rows.map((r, k) => (r[sid] === id ? k : -1)).filter((k) => k >= 0).pop();
@@ -112,7 +115,7 @@ if (prep) {
   const violations = [];
   const failedIds = [];
   // 準備の検査 4 setup: setup と、保存したログインの状態を戻すテストが合格する。
-  violations.push(...report('results/setup/report.json', run('setup', 'results/setup/report.json', ['run', 'e2e', '--', 'run', 'tests/auth.setup.e2e.ts', '--output', 'results/setup'])));
+  violations.push(...report('work/results/setup/report.json', run('setup', 'work/results/setup/report.json', ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'])));
   // 準備の検査 5 計画と prep: 計画の ID がテストケースの md と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
   const planT = firstTable(planPath);
   const md = firstTable(mdPath);
@@ -124,22 +127,22 @@ if (prep) {
   for (const id of mdIds) { const n = planIds.filter((x) => x === id).length; if (n !== 1) violations.push(`${planPath}: ${id} の行が ${n} 行ある(1 行のはず)`); }
   for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの md にない行`);
   for (const r of planT.rows) for (const n of ['作るデータ', '消し方', '読むデータ', 'fixture']) if (c[n] >= 0 && !(r[c[n]] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「${n}」が空`);
-  const prepRep = run('prep', 'results/prep/report.json', ['run', 'prep:check']);
-  violations.push(...report('results/prep/report.json', prepRep));
+  const prepRep = run('prep', 'work/results/prep/report.json', ['run', 'prep:check']);
+  violations.push(...report('work/results/prep/report.json', prepRep));
   for (const r of c.ID < 0 || c['作るデータ'] < 0 ? [] : planT.rows) {
     if (r[c['作るデータ']] === 'なし') continue;
     const name = `[準備] ${stage}-${r[c.ID]}`;
     const mine = selected(prepRep).filter((x) => (x.titlePath ?? [])[0] === name);
     if (mine.length === 0 || mine.some((x) => x.status !== 'passed')) failedIds.push(r[c.ID]);
-    if (mine.length === 0) violations.push(`results/prep/report.json: 「${name}」のテストがない`);
-    for (const x of mine) if (x.status !== 'passed') violations.push(`results/prep/report.json: 「${name}」が ${x.status}`);
+    if (mine.length === 0) violations.push(`work/results/prep/report.json: 「${name}」のテストがない`);
+    for (const x of mine) if (x.status !== 'passed') violations.push(`work/results/prep/report.json: 「${name}」が ${x.status}`);
   }
   prepResult = { passed: violations.length === 0, failedIds, violations };
 }
 
 const runs = [];
 for (const output of outputs) {
-  const name = output.replace(/^results\//, '').replace(/\//g, '-');
+  const name = output.replace(/^work\/results\//, '').replace(/\//g, '-');
   // 前の実行で落ちたテストが、すべて仕分けでアプリの不具合か保留に分かれているときは、実行せずに合格にする。
   let old;
   try { old = JSON.parse(read(`${output}/report.json`)).run ?? {}; } catch { stop(`JSON として読めない: ${output}/report.json`); }

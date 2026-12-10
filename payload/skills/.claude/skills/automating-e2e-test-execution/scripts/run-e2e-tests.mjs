@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 実行しない行を除く全行を 2 回続けて実行し、1 ファイルずつ実行して、実行ごとに report と rows を確かめる(step 4-1)。落ちた実行があっても、すべての実行を最後まで行う。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程>
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
+// 元の md は読むだけで、書き換えない。
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
-// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/<実行の名前>.txt に書く。標準出力の最後の行は、実行の結果の要約の JSON とする。
+// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/<実行の名前>.txt に書く。e2e の実行の結果は work/results/ の下に書く。標準出力の最後の行は、実行の結果の要約の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -13,7 +14,8 @@ const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2
 if (!stage || extra.length > 0) stop('run-e2e-tests.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
-const mdPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
+const CASES = `cases/${stage}`;
+const mdPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
 
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 // md の最初の表(コードの囲みの外)の、列「ID」の値と列「前提条件」の値と行の字の組を上から順に取り出す。
@@ -59,13 +61,13 @@ function notRunIds(matchPath) {
 const mdRows = firstTableRows(read(mdPath));
 const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
-const notRun = new Set([...notRunIds(`突き合わせ-${stage}.md`), ...mdRows.filter((r) => undecidedPerson(r.pre)).map((r) => r.id)]);
+const notRun = new Set([...notRunIds(`${CASES}/突き合わせ.md`), ...mdRows.filter((r) => undecidedPerson(r.pre)).map((r) => r.id)]);
 const runIds = ids.filter((id) => !notRun.has(id));
 if (runIds.length === 0) stop(`${mdPath} の行がすべて実行しない行で、実行する行が 0 行`);
 let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
-if (!fs.existsSync('tests')) stop('tests/ がない');
+if (!fs.existsSync(CASES)) stop(`${CASES}/ がない`);
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
 function npm(args) {
@@ -81,8 +83,8 @@ function run(name, output, args) {
   const before = mtime(file);
   const r = npm(['run', 'test:e2e', '--', ...args, '--output', output]);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
-  fs.mkdirSync('logs', { recursive: true });
-  fs.writeFileSync(`logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
+  fs.mkdirSync('work/logs', { recursive: true });
+  fs.writeFileSync(`work/logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).run ?? {}; } catch { return stop(`JSON として読めない: ${file}`); }
@@ -98,9 +100,9 @@ function check(name, output, rep, want, all) {
   if (!(s.selected > 0) || s.passed !== s.selected) violations.push(`summary.passed が ${s.passed}、selected が ${s.selected}`);
   if ((rep.errors ?? []).length > 0) violations.push(`run.errors が ${rep.errors.length} 件`);
   const tests = (rep.results ?? []).filter((x) => x.selected && x.kind === 'test');
-  const files = fs.readdirSync('tests').filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
+  const files = fs.readdirSync(CASES).filter((f) => f.startsWith(`${stage}-`) && f.endsWith('.e2e.ts'));
   for (const id of want) {
-    const file = `tests/${stage}-${id}.e2e.ts`;
+    const file = `${CASES}/${stage}-${id}.e2e.ts`;
     const mine = tests.filter((x) => x.file === file);
     if (!files.includes(`${stage}-${id}.e2e.ts`)) failed.push({ id, file, status: 'ファイルがない' });
     else if (mine.length === 0) failed.push({ id, file, status: 'report の件数 0' });
@@ -110,14 +112,14 @@ function check(name, output, rep, want, all) {
       if (bad.length > 0) failed.push({ id, file, status: bad.map((x) => (mine.length > 1 ? `${x.status}(${(x.titlePath ?? []).at(-1) ?? ''})` : x.status)).join('、') });
     }
   }
-  if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `tests/${f}`, status: 'MD にない行' }); else if (notRun.has(id)) failed.push({ id, file: `tests/${f}`, status: '実行しない行のファイル' }); }
+  if (all) for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!ids.includes(id)) failed.push({ id, file: `${CASES}/${f}`, status: 'MD にない行' }); else if (notRun.has(id)) failed.push({ id, file: `${CASES}/${f}`, status: '実行しない行のファイル' }); }
   return { name, output, passed: violations.length === 0 && failed.length === 0, failed, violations };
 }
 
 const plan = [
-  ['all-1', 'results/all-1', [], runIds, true],
-  ['all-2', 'results/all-2', [], runIds, true],
-  ...runIds.map((id) => [`single-${stage}-${id}`, `results/single/${stage}-${id}`, [`tests/${stage}-${id}.e2e.ts`], [id], false]),
+  ['all-1', 'work/results/all-1', [], runIds, true],
+  ['all-2', 'work/results/all-2', [], runIds, true],
+  ...runIds.map((id) => [`single-${stage}-${id}`, `work/results/single/${stage}-${id}`, [`${CASES}/${stage}-${id}.e2e.ts`], [id], false]),
 ];
 const runs = [];
 for (const [name, output, args, want, all] of plan) {

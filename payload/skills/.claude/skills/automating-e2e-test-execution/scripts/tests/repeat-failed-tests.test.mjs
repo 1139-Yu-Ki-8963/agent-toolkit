@@ -22,10 +22,10 @@ console.error('標準エラーの普通の行');
 const at = args.indexOf('--output');
 const output = at >= 0 ? args[at + 1] : null;
 if (!output || (mode.noReport || []).includes(output)) process.exit(1);
-const pick = args.find((a) => /^tests\\/.+\\.e2e\\.ts$/.test(a));
+const pick = args.find((a) => /^(cases|lib)\\/.+\\.e2e\\.ts$/.test(a));
 const ri = args.indexOf('--repeat-each');
 const rep = ri >= 0 ? Number(args[ri + 1]) : 1;
-const files = pick ? [pick] : fs.readdirSync('tests').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'tests/' + f);
+const files = pick ? [pick] : fs.readdirSync('cases/結合').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'cases/結合/' + f);
 // mode.roles のファイルは、役割ごとのテスト(題名 <ファイル>(<役割>))を持ち、repeatPass と flaky は題名でも引く。
 const st = (f, i) => {
   if (args.includes('--retries') && (mode.flaky || []).includes(f)) return 'flaky';
@@ -48,8 +48,8 @@ function setup(files = {}) {
   const dir = path.join(root, `e2e-${++count}`);
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run' } }),
-    'tests/結合-TC-001.e2e.ts': 'expect(1);\n',
-    'tests/結合-TC-002.e2e.ts': 'expect(1);\n',
+    'cases/結合/結合-TC-001.e2e.ts': 'expect(1);\n',
+    'cases/結合/結合-TC-002.e2e.ts': 'expect(1);\n',
     ...files,
   };
   for (const [p, s] of Object.entries(base)) {
@@ -67,7 +67,7 @@ function run(dir, args, mode = {}) {
   return r;
 }
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
-const F2 = 'tests/結合-TC-002.e2e.ts';
+const F2 = 'cases/結合/結合-TC-002.e2e.ts';
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
@@ -77,17 +77,17 @@ try {
   let dir = setup();
   let r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { repeatPass: { [F2]: 3 }, flaky: [F2] });
   const want = [
-    ['run', 'test:e2e', '--', F2, '--repeat-each', '5', '--output', 'results/repeat/結合-TC-002'],
-    ['run', 'test:e2e', '--', '--retries', '2', '--output', 'results/retry'],
+    ['run', 'test:e2e', '--', F2, '--repeat-each', '5', '--output', 'work/results/repeat/結合-TC-002'],
+    ['run', 'test:e2e', '--', '--retries', '2', '--output', 'work/results/retry'],
   ];
   check('実行できたら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
   check('npm を repeat-each 5 と retries 2 の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify(want), JSON.stringify(r.calls));
   let j = last(r);
-  check('最後の行の JSON が 5 回のうち合格した回数と retries の status を持つ', j && j.tests.length === 1 && j.tests[0].passed === 3 && j.tests[0].total === 5 && j.tests[0].retryStatus === 'flaky' && j.retryOutput === 'results/retry', r.stdout);
-  const log = fs.readFileSync(path.join(dir, 'logs', 'repeat-結合-TC-002.txt'), 'utf8');
+  check('最後の行の JSON が 5 回のうち合格した回数と retries の status を持つ', j && j.tests.length === 1 && j.tests[0].passed === 3 && j.tests[0].total === 5 && j.tests[0].retryStatus === 'flaky' && j.retryOutput === 'work/results/retry', r.stdout);
+  const log = fs.readFileSync(path.join(dir, 'work/logs', 'repeat-結合-TC-002.txt'), 'utf8');
   check('ログは普通の行を標準出力と標準エラーから残す', log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
   check('ログは秘密の語と鍵の形の文字列の行を除く', !/DB_SECRET|eyJ|sk_live_/.test(log), log);
-  check('retries の実行のログを書く', fs.existsSync(path.join(dir, 'logs', 'retry.txt')), fs.readdirSync(path.join(dir, 'logs')).join(','));
+  check('retries の実行のログを書く', fs.existsSync(path.join(dir, 'work/logs', 'retry.txt')), fs.readdirSync(path.join(dir, 'work/logs')).join(','));
 
   dir = setup();
   r = run(dir, ['結合', '--ids', 'TC-001,TC-002'], { repeatPass: { [F2]: 0 } });
@@ -105,7 +105,7 @@ try {
   r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { roles: { [F2]: ['利用者', '司書', '館長'] }, repeatPass: { [`${F2}(司書)`]: 2 }, flaky: [`${F2}(司書)`] });
   j = last(r);
   const lib = j ? j.tests.find((t) => t.title === `${F2}(司書)`) : null;
-  check('時々落ちる役割だけを、題名ごとの合格の回数と retries の status で出す', j && j.tests.length === 3 && lib && lib.passed === 2 && lib.retryStatus === 'flaky' && j.tests.filter((t) => t.title !== `${F2}(司書)`).every((t) => t.passed === 5 && t.retryStatus === 'passed') && /TC-002\(tests\/結合-TC-002\.e2e\.ts\(司書\)\): results\/repeat/.test(r.stdout), r.stdout);
+  check('時々落ちる役割だけを、題名ごとの合格の回数と retries の status で出す', j && j.tests.length === 3 && lib && lib.passed === 2 && lib.retryStatus === 'flaky' && j.tests.filter((t) => t.title !== `${F2}(司書)`).every((t) => t.passed === 5 && t.retryStatus === 'passed') && /TC-002\(cases\/結合\/結合-TC-002\.e2e\.ts\(司書\)\): work\/results\/repeat/.test(r.stdout), r.stdout);
 
   r = run(setup(), ['結合']);
   check('--ids がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
@@ -113,8 +113,8 @@ try {
   check('知らない引数は終了コード 2', r.status === 2 && /--all/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--ids', 'TC-003']);
   check('テストのファイルがなければ終了コード 2', r.status === 2 && /結合-TC-003/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
-  dir = setup({ 'results/repeat/結合-TC-001/report.json': JSON.stringify({ run: { status: 'passed', summary: {}, errors: [], results: [] } }) });
-  r = run(dir, ['結合', '--ids', 'TC-001'], { noReport: ['results/repeat/結合-TC-001'] });
+  dir = setup({ 'work/results/repeat/結合-TC-001/report.json': JSON.stringify({ run: { status: 'passed', summary: {}, errors: [], results: [] } }) });
+  r = run(dir, ['結合', '--ids', 'TC-001'], { noReport: ['work/results/repeat/結合-TC-001'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

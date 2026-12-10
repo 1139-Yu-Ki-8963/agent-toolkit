@@ -2,7 +2,7 @@
 // 落ちたテストを 1 ファイルずつ 5 回続けて実行し、--retries のときは全行を retries 2 で実行する(step 5-1)。
 // 使い方: <e2e のフォルダ> をカレントのフォルダにして node repeat-failed-tests.mjs <工程> --ids <ID,ID,...> [--retries]
 // 終了コード: 0 は実行できた、2 は呼び出しの誤りか、読むファイルがない。
-// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて logs/ に書く。標準出力の最後の行は、ID ごとの合格の回数と retries の status の JSON とする。
+// 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/ に書く。e2e の実行の結果は work/results/ の下に書く。標準出力の最後の行は、ID ごとの合格の回数と retries の status の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -22,7 +22,8 @@ const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|liv
 let pkg;
 try { pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); } catch { stop('package.json を読めない'); }
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
-const fileOf = (id) => `tests/${stage}-${id}.e2e.ts`;
+// テストのファイルは cases/<工程>/<工程>-<ID>.e2e.ts。
+const fileOf = (id) => `cases/${stage}/${stage}-${id}.e2e.ts`;
 for (const id of ids) if (!fs.existsSync(fileOf(id))) stop(`テストのファイルがない: ${fileOf(id)}`);
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
@@ -39,8 +40,8 @@ function run(name, output, args) {
   const before = mtime(file);
   const r = npm(['run', 'test:e2e', '--', ...args, '--output', output]);
   if (r.error) stop(`npm を起動できない: ${r.error.message}`);
-  fs.mkdirSync('logs', { recursive: true });
-  fs.writeFileSync(`logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
+  fs.mkdirSync('work/logs', { recursive: true });
+  fs.writeFileSync(`work/logs/${name}.txt`, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
   const after = mtime(file);
   if (after === null || (before !== null && after <= before)) stop(`report.json が書かれていない: ${file}`);
   let rep;
@@ -53,7 +54,7 @@ const titleOf = (x) => (x.titlePath ?? []).at(-1) ?? '';
 const tests = [];
 for (const id of ids) {
   const file = fileOf(id);
-  const output = `results/repeat/${stage}-${id}`;
+  const output = `work/results/repeat/${stage}-${id}`;
   const mine = run(`repeat-${stage}-${id}`, output, [file, '--repeat-each', '5']).filter((x) => x.file === file);
   if (mine.length === 0) stop(`${output}/report.json に ${file} のテストがない`);
   const titles = [...new Set(mine.map(titleOf))];
@@ -63,7 +64,7 @@ for (const id of ids) {
   }
 }
 if (retries) {
-  const all = run('retry', 'results/retry', ['--retries', '2']);
+  const all = run('retry', 'work/results/retry', ['--retries', '2']);
   for (const t of tests) {
     const mine = all.filter((x) => x.file === t.file && (t.title === null || titleOf(x) === t.title));
     t.retryStatus = mine.length === 0 ? 'ない' : mine.map((x) => x.status).join(',');
@@ -72,7 +73,7 @@ if (retries) {
 for (const t of tests) {
   const name = t.title === null ? t.id : `${t.id}(${t.title})`;
   console.log(`${name}: ${t.output} で ${t.total} 回のうち ${t.passed} 回合格`);
-  if (t.retryStatus !== null) console.log(`${name}: results/retry の status ${t.retryStatus}`);
+  if (t.retryStatus !== null) console.log(`${name}: work/results/retry の status ${t.retryStatus}`);
 }
-console.log(JSON.stringify({ tests, retryOutput: retries ? 'results/retry' : null }));
+console.log(JSON.stringify({ tests, retryOutput: retries ? 'work/results/retry' : null }));
 process.exit(0);
