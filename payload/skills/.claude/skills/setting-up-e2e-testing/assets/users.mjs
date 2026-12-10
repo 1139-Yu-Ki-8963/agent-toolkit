@@ -6,13 +6,15 @@ import { parseEnv } from 'node:util';
 const FILES = ['../secrets/users.env', '../secrets/generated.env'].map((p) => new URL(p, import.meta.url));
 // <名前> を英小文字にし、_ を - にした字が、利用者の名前(ログインの状態の名前)。
 const nameOf = (key) => key.toLowerCase().replaceAll('_', '-');
-function readUsers(file) {
+// 既存の利用者(users.env)のうち、ID、ROLE、PASSWORD の 3 行がそろわない利用者は、使わないので除く。generated.env の利用者は、このスキルが 3 行そろえて書くので除かない。
+function readUsers(file, dropIncomplete) {
   if (!existsSync(file)) return [];
   const env = parseEnv(readFileSync(file, 'utf8'));
-  const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).sort();
+  const whole = (k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '');
+  const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).filter((k) => !dropIncomplete || whole(k)).sort();
   return keys.map((key) => ({ name: nameOf(key), role: env[`E2E_USER_${key}_ROLE`] ?? '', username: env[`E2E_USER_${key}_ID`], password: env[`E2E_USER_${key}_PASSWORD`] ?? '' }));
 }
-const [existing, added] = FILES.map(readUsers);
+const [existing, added] = FILES.map((f, i) => readUsers(f, i === 0));
 
 export const users = [...existing, ...added].map(({ name, role }) => ({ name, role }));
 

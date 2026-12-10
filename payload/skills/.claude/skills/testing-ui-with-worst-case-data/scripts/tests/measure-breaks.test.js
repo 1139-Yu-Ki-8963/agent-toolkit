@@ -223,9 +223,9 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const labels = d.fixes[0].values.map(v => v.label);
       assert.ok(labels.length > 0 && labels.every(l => l !== '乙'));
     });
-    await t('DB に入れる点検のテストの雛形(assets/db-tests/)は、measureWith に条件と行ごとの値の文字(共通の部品の rowProbes が作る)と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
+    await t('DB に入れる点検のテストの雛形(assets/)は、measureWith に条件と行ごとの値の文字(共通の部品の rowProbes が作る)と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
       // 雛形のファイルを読む順を、OS によらず同じにするため。
-      const md = fs.readdirSync(path.join(__dirname, '..', '..', 'assets', 'db-tests')).sort().map(f => fs.readFileSync(path.join(path.join(__dirname, '..', '..', 'assets', 'db-tests'), f), 'utf8')).join('\n');
+      const md = fs.readdirSync(path.join(__dirname, '..', '..', 'assets')).filter(f => f.endsWith('.ts')).sort().map(f => fs.readFileSync(path.join(path.join(__dirname, '..', '..', 'assets'), f), 'utf8')).join('\n');
       assert.ok(md.includes('M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })'));
       assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
     });
@@ -525,7 +525,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       assert.deepStrictEqual([c.name, c.file, 'url' in c, 'root' in c, 'page' in c], [undefined, t1, false, false, false]);
       M.check(Object.assign({}, c), true);
       assert.strictEqual(run(['--config', dir, '--db', dir]).status, 2);
-      for (const a of [['--config', dir], ['--config', dir, '--url', 'http://a.test/', '--db', t1], ['--config', dir, '--page', t1], ['--config', dir, '--db', t1, '--width', '100']]) assert.strictEqual(run(a).status, 2, a.join(' '));
+      for (const a of [['--config', dir], ['--config', dir, '--url', 'http://a.example.com/', '--db', t1], ['--config', dir, '--page', t1], ['--config', dir, '--db', t1, '--width', '100']]) assert.strictEqual(run(a).status, 2, a.join(' '));
     });
     await t('--config-from は、target.json の項目(url、page、root、db、api、storageState、file、width、maxWidth)から、--config と同じ measure.json を target.json のフォルダに書き、組が合わない target.json と項目の誤りは終了コード 2 にする', () => {
       const dir = fs.mkdtempSync(path.join(tmp, 'cf-')), root = fs.mkdtempSync(path.join(tmp, 'cr-'));
@@ -540,7 +540,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       same({ db: t1, url: null }, ['--db', t1]);
       same({ url: 'http://127.0.0.1:1/x', file: t1, width: '900' }, ['--url', 'http://127.0.0.1:1/x', '--file', t1, '--width', '900']);
       // 幅が 320 より小さい値など、誤った設定の組を並べるため。
-      for (const o of [{}, { url: 'http://a.test/', db: t1 }, { page: t1 }, { url: 'http://a.test/', storageState: t1 }, { db: t1, width: 100 }, { db: dir }, { db: t1, width: 'x' }]) assert.strictEqual(cfg(o).status, 2, JSON.stringify(o));
+      for (const o of [{}, { url: 'http://a.example.com/', db: t1 }, { page: t1 }, { url: 'http://a.example.com/', storageState: t1 }, { db: t1, width: 100 }, { db: dir }, { db: t1, width: 'x' }]) assert.strictEqual(cfg(o).status, 2, JSON.stringify(o));
       assert.strictEqual(run(['--config-from', path.join(dir, 'ない.json')]).status, 2); assert.strictEqual(run(['--config-from']).status, 2); fs.writeFileSync(path.join(dir, 'target.json'), JSON.stringify({ db: t1 })); assert.strictEqual(run(['--config-from', path.join(dir, 'target.json')]).status, 2);
     });
     await t('--config-from は、worstCaseHtml があるとき、confirmed-input.json の書く先のパスと部品の名前から page を決め、root を page を含む祖先まで広げる。scope は measure.json の scope に書く', () => {
@@ -710,7 +710,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         const page = await browser.newPage();
         await page.setContent('<p style="font-size:14px">あ<span style="font-size:0.5em">い</span></p>');
         await M.prepare(page, 'text');
-        assert.deepStrictEqual(await page.$$eval('p, span', es => es.map(e => getComputedStyle(e).fontSize)), ['28px', '14px']);
+        assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll('p, span')].map(e => getComputedStyle(e).fontSize)), ['28px', '14px']);
         await page.close();
       });
       await t('文字を持たないか 1 文字で、子を持たず、地の色か枠線を持つ要素の大きさを、要素の名前ごとに返す(表のセルと入力の欄は除く)', async () => {
@@ -811,7 +811,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         assert.strictEqual(M.decide(facts([]), doc, { file: '/a/b/Server.mjs' }).name, 'Server.mjs');
         const du = M.decide(fr, doc, { url: 'http://localhost:8001/master/fields', file: '/a/Page.tsx' });
         assert.deepStrictEqual([du.name, du.target, du.targetLabel], ['ログイン', 'http://localhost:8001/master/fields', 'URL']);
-        assert.deepStrictEqual([M.decide(fr, doc, { page: 'sub/a.html' }).target, M.decide(fr, doc, { page: 'sub/a.html' }).targetLabel, M.decide(fr, doc, { name: '手で', url: 'http://x.test/' }).name], ['sub/a.html', 'ページのパス', '手で']);
+        assert.deepStrictEqual([M.decide(fr, doc, { page: 'sub/a.html' }).target, M.decide(fr, doc, { page: 'sub/a.html' }).targetLabel, M.decide(fr, doc, { name: '手で', url: 'http://x.example.com/' }).name], ['sub/a.html', 'ページのパス', '手で']);
       });
       await t('<h1> がない画面の名前は、対象のファイルの title="…" のうち画面に見えている最初のもの、<title>、ファイルの名前の順に決める', async () => {
         const site4 = path.join(tmp, 'site4'); fs.mkdirSync(site4);
@@ -1037,7 +1037,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         await runAsync(['--capture', path.join(dir, 'measure.json')]);
         const c = JSON.parse(fs.readFileSync(path.join(dir, 'measure.json'), 'utf8'));
         const got = {};
-        await M.withPages(c, async visit => { for (const s of M.STATES) got[s.id] = await visit('normal', s.id, async (page, errors) => ({ url: page.url(), errors, rows: await page.$$eval('li', ls => ls.map(l => l.textContent)) })); });
+        await M.withPages(c, async visit => { for (const s of M.STATES) got[s.id] = await visit('normal', s.id, async (page, errors) => ({ url: page.url(), errors, rows: await page.evaluate(() => [...document.querySelectorAll('li')].map(l => l.textContent)) })); });
         for (const s of M.STATES) {
           // 本当の行の id の最大の次の値から、行ごとに 1 ずつ振った id を期待するため。
           assert.deepStrictEqual(got[s.id].rows, apiDoc.sets[s.id].map((r, i) => (9 + i) + ':' + r.name + ':' + r.note + ':R1'), s.id);

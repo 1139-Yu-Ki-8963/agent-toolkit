@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: assets/prep/ の雛形から、e2e のフォルダの準備のファイルを書く。スキルが作り直してよいファイルは毎回書き直し、プロジェクトが持つファイルは、ないときだけ頭の 2 行(雛形の名前と版、持ち主)を付けて書き、あるときは上書きせずに、雛形の版が新しければ差分と直す提案を出す
+// 目的: assets/ の雛形から、e2e のフォルダの準備のファイルを書く。スキルが作り直してよいファイルは毎回書き直し、プロジェクトが持つファイルは、ないときだけ頭の 2 行(雛形の名前と版、持ち主)を付けて書き、あるときは上書きせずに、雛形の版が新しければ差分と直す提案を出す
 // 引数: "<e2e のフォルダ>" <実行のたびに立てて止める か 起動済みのテスト専用の環境を使う> [--case <工程>]
-// 読むもの: このスクリプトの 1 つ上の assets/prep/ の雛形、assets/e2e-layout.json(scripts/e2e-layout.mjs から)、<e2e のフォルダ> の書く先の今の中身
+// 読むもの: このスクリプトの 1 つ上の assets/ の雛形、assets/e2e-layout.json(scripts/e2e-layout.mjs から)、<e2e のフォルダ> の書く先の今の中身
 // 書くもの: <e2e のフォルダ> の package.json、.npmrc、e2e.config.ts、lib/run-e2e.mjs、lib/準備の確かめ-土台.e2e.ts、lib/users.mjs、lib/auth.setup.e2e.ts、lib/fixtures.ts、lib/services/db.ts、lib/services/state.ts、lib/services/app-data.ts、--case のときは cases/<工程>/準備の確かめ.e2e.ts
 // 終了コード: 0 は書けた(プロジェクトが持つファイルを残したときも 0)。2 は呼び出しの誤りか、雛形を読めないか、書けない
 import fs from 'node:fs';
@@ -9,9 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { layout, e2ePath } from './e2e-layout.mjs';
 
-const PREP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'prep');
+const PREP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 // データベースの用意の形ごとに、lib/services/db.ts に写す雛形を決めるため
-const SHAPES = { '実行のたびに立てて止める': 'services/db-start-stop.ts', '起動済みのテスト専用の環境を使う': 'services/db-running.ts' };
+const SHAPES = { '実行のたびに立てて止める': 'db-start-stop.ts', '起動済みのテスト専用の環境を使う': 'db-running.ts' };
 // 雛形ごとの版。雛形の中身を変えたときは、その雛形の版を上げる(プロジェクトが持つファイルに、差分と直す提案を出すため)。
 export const TEMPLATES = [
   { src: 'package.json', to: 'package.json', version: '1.0.0' },
@@ -23,8 +23,8 @@ export const TEMPLATES = [
   { src: 'auth.setup.e2e.ts', to: 'lib/auth.setup.e2e.ts', version: '1.0.0' },
   { src: 'fixtures.ts', to: 'lib/fixtures.ts', version: '1.0.0' },
   { src: 'shape', to: 'lib/services/db.ts', place: 'lib/services/**', version: '1.0.0' },
-  { src: 'services/state.ts', to: 'lib/services/state.ts', place: 'lib/services/**', version: '1.0.0' },
-  { src: 'services/app-data.ts', to: 'lib/services/app-data.ts', place: 'lib/services/**', version: '1.0.0' },
+  { src: 'state.ts', to: 'lib/services/state.ts', place: 'lib/services/**', version: '1.0.0' },
+  { src: 'app-data.ts', to: 'lib/services/app-data.ts', place: 'lib/services/**', version: '1.0.0' },
   { src: 'cases-準備の確かめ.e2e.ts', to: 'cases/<工程>/準備の確かめ.e2e.ts', version: '1.0.0', caseOnly: true },
 ];
 const PROJECT_LINE = layout.projectHeader[1];

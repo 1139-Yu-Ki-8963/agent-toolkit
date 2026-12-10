@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: lib/data.ts の全体を、info/準備情報.json の データ.db.kind に合う 4 つの DB(sqlite、postgres、mysql、sqlserver)の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)で作り直す。プロジェクトが持つ lib/data.ts は上書きしない
-// 引数: "<e2e のフォルダ>" <sqlite か postgres か mysql か sqlserver>
-// 読むもの: <e2e のフォルダ>/lib/data.ts(あるときだけ。頭にプロジェクトが持つ行があるかと、中身が同じかを見る)
+// 引数: "<e2e のフォルダ>" <sqlite か postgres か mysql か sqlserver>。4 つ以外の DB は、スキルは lib/data.ts を書かず、プロジェクトが書く
+// 読むもの: <e2e のフォルダ>/lib/data.ts(あるときだけ。頭にプロジェクトが持つ行があるか、前の版の印があるか、中身が同じかを見る)
 // 書くもの: <e2e のフォルダ>/lib/data.ts
-// 終了コード: 0 は書けたか、中身が同じで書かなかった。3 はプロジェクトが持つ lib/data.ts なので書かなかった。2 は呼び出しの誤りか、書けない
+// 終了コード: 0 は書けたか、中身が同じで書かなかった。2 は呼び出しの誤りか、書けない。3 はプロジェクトが持つ lib/data.ts なので書かなかった。4 は lib/data.ts に前の版の印があるので書かなかった。2 と 3 と 4 は、標準エラーに理由と直し方を出す
 // 書く TypeScript は、node が型を外してそのまま実行できる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,13 +11,15 @@ import path from 'node:path';
 // lib/data.ts を書ける DB の種類を、汎用の操作を持つ 4 つに決めるため
 const KINDS = ['sqlite', 'postgres', 'mysql', 'sqlserver'];
 const [dir, kind] = process.argv.slice(2);
-const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-if (!dir || !KINDS.includes(kind)) usage(`write-db-crud.mjs <e2e のフォルダ> <${KINDS.join(' か ')}>`);
+const usage = (m) => { console.error(`呼び出しの誤り: ${m}`); process.exit(2); };
+if (!dir || !KINDS.includes(kind)) usage(`write-db-crud.mjs <e2e のフォルダ> <${KINDS.join(' か ')}>(4 つ以外の DB は、スキルが lib/data.ts を書かないので、プロジェクトが書き、頭の 2 行目を「// プロジェクトが持つ。スキルは上書きしない」にする)`);
 if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`フォルダがない: ${dir}`);
-// 頭の 2 行。1 行目は雛形の名前と版、2 行目は持ち主。2 行目がプロジェクトの行のファイルは、プロジェクトが書いたので上書きしない(4 つ以外の DB のとき)。
+// 頭の 2 行。1 行目は雛形の名前と版、2 行目は持ち主。2 行目がプロジェクトの行のファイルは、プロジェクトが書いたので上書きしない。4 つ以外の DB は、スキルが書かず、プロジェクトが書いて 2 行目をプロジェクトの行にする。
 export const VERSION = '2.0.0';
-export const HEAD = ['// 雛形: lib/data.ts(write-db-crud.mjs) ' + VERSION, '// スキルが作り直す。手で直さない。4 つ以外の DB のときは、プロジェクトが書き、この行を「// プロジェクトが持つ。スキルは上書きしない」にする'];
+export const HEAD = ['// 雛形: lib/data.ts(write-db-crud.mjs) ' + VERSION, '// スキルが作り直す。手で直さない。4 つ以外の DB は、スキルが書かず、プロジェクトが書き、この行を「// プロジェクトが持つ。スキルは上書きしない」にする'];
 export const PROJECT_LINE = '// プロジェクトが持つ。スキルは上書きしない';
+// 前の版が lib/data.ts の中に書いた区間の始めと終わりの印。印の外の行は前の版が変えなかったので、アプリ用の関数が残っている
+export const OLD_MARKS = ['// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──', '// ── 汎用の DB の操作、ここまで ──'];
 
 // DB の種類によらない型と、値の確かめと、where の組み立てと、7 つの操作。
 // DB の種類ごとの部分は、crudName(列の名前の逃がし)、crudTable(表の名前の逃がし。「<スキーマ>.<表>」は「.」で分けて 1 つずつ逃がす)、crudStarts(頭の一致)、CRUD_COLUMNS_SQL(表と列の一覧。列ごとに、既定の値を持つか dflt と、文字の長さの上限 len も読む)、crudRows(読む文)、crudInsert(1 行の作成)、crudChange(1 つの更新か削除)を持つ。
@@ -273,8 +275,14 @@ const file = path.join(dir, 'lib', 'data.ts');
 const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 // 頭の 5 行のどれかにプロジェクトの行があれば、プロジェクトが持つファイルとして書かない。
 if (before.split('\n').slice(0, 5).some((l) => l.trim() === PROJECT_LINE)) {
-  console.log('書かなかった: lib/data.ts はプロジェクトが持つ(頭に「' + PROJECT_LINE + '」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる');
+  console.error('書かなかった: lib/data.ts はプロジェクトが持つ(頭に「' + PROJECT_LINE + '」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる');
   process.exit(3);
+}
+// 前の版の印があると、全体を作り直すときに印の外のアプリ用の関数が消えるので、書かずに止める。
+const oldMark = before.split('\n').map((l) => l.trim()).find((l) => OLD_MARKS.includes(l));
+if (oldMark !== undefined) {
+  console.error('前の版の印: ' + oldMark + '。印の外の行を lib/services/app-data.ts に移してから流し直す');
+  process.exit(4);
 }
 if (before === after) { console.log(`変更なし: lib/data.ts(${kind})`); process.exit(0); }
 try {

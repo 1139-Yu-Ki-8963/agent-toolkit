@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 実行者が文の欄だけを書いた texts.json を、形(facts.js の checkFacts('texts') と assets/schemas/texts.schema.json。where の file と line があるかも facts.js が確かめる)で確かめたあと、レポートの下書き draft.json と照らし合わせ、番号と欄の名前の違いと、文の決まりに合わない文を挙げる。指摘がないときは、draft.json と texts.json からレポートの中身 report.json を、draft.json と同じフォルダに書く。
+// 目的: 実行者が文の欄だけを書いた texts.json を、形(facts.js の checkFacts('texts') と assets/texts.schema.json。where の file と line があるかも facts.js が確かめる)で確かめたあと、レポートの下書き draft.json と照らし合わせ、番号と欄の名前の違いと、文の決まりに合わない文を挙げる。指摘がないときは、draft.json と texts.json からレポートの中身 report.json を、draft.json と同じフォルダに書く。
 // 引数: <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <作業フォルダ>] [--tmp <一時フォルダ>]
-// 読むもの: draft.json、texts.json、assets/schemas/texts.schema.json、texts.json の where が指すファイル
+// 読むもの: draft.json、texts.json、assets/texts.schema.json、texts.json の where が指すファイル
 // 書くもの: 下書きと同じフォルダの report.json(外れがないときだけ)と、<一時フォルダ>/attempts/texts
 // 終了コード: 0 は正常、1 は外れあり、3 は止まる(2 回直しても外れた)、2 は呼び出しの誤り
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]

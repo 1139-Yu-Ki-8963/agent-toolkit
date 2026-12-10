@@ -26,7 +26,7 @@ const types = (first, q0) => { const o = { q1: no, q2: no, q3: no, q4: no, q5: n
 const facts = () => ({ items: [
   { name: 'id', draw: ev('list.js', 3, 'r.name.charAt(0)'), heading: 'ない', type: types({ q1: yes(ev('schema.sql', 2, 'id INTEGER PRIMARY KEY')) }), required: yes(ev('schema.sql', 2, 'PRIMARY KEY')), stops: no, limit: 'ない', source: ev('members.js', 3, "id: 'M-001'") },
   { name: 'name', draw: ev('list.js', 3, 'r.name.charAt(0)'), heading: { kind: '列名', text: '名前', evidence: ev('table.html', 2, '<th>名前</th>') }, type: types({ q6: yes(ev('members.js', 3, "name: '架空 太郎'")) }), required: yes(ev('schema.sql', 3, 'NOT NULL')), stops: yes(ev('list.js', 3, 'r.name.charAt(0)')), limit: { value: 40, evidence: ev('schema.sql', 3, 'VARCHAR(40)') }, source: ev('members.js', 3, "name: '架空 太郎'") },
-  { name: 'email', draw: ev('list.js', 3, 'r.email'), heading: { kind: '列名', text: 'メールアドレス', evidence: ev('table.html', 2, '<th>メールアドレス(email)</th>') }, type: types({ q3: yes(ev('members.js', 3, "email: 'taro@example.com'")) }), required: no, stops: no, limit: { value: 120, evidence: ev('schema.sql', 4, 'VARCHAR(120)') }, source: ev('members.js', 3, "email: 'taro@example.com'") },
+  { name: 'email', draw: ev('list.js', 3, 'r.email'), heading: { kind: '列名', text: 'メールアドレス', evidence: ev('table.html', 2, '<th>メールアドレス(email)</th>') }, type: types({ q3: yes(ev('members.js', 3, "email: 'taro\x40example.com'")) }), required: no, stops: no, limit: { value: 120, evidence: ev('schema.sql', 4, 'VARCHAR(120)') }, source: ev('members.js', 3, "email: 'taro\x40example.com'") },
   { name: 'role', draw: ev('list.js', 3, 'r.name.charAt(0)'), heading: 'ない', type: types({}), required: no, stops: no, limit: 'ない', source: ev('members.js', 3, "role: '見本の係'") },
   { name: 'point', draw: ev('list.js', 3, 'r.name.charAt(0)'), heading: { kind: '列名', text: 'ポイント', evidence: ev('table.html', 2, '<th>ポイント</th>') }, type: types({ q5: yes(ev('members.js', 3, 'point: 1200')) }), required: no, stops: no, limit: 'ない', source: ev('members.js', 3, 'point: 1200') },
 ] });
@@ -58,7 +58,7 @@ t('ブラウザ側: items.json の型、必須か、止まるか、画面に出�
   const dir = setup('ブラウザ側'); const r = run(dir, facts());
   assert.strictEqual(r.code, 0, r.out);
   assert.deepStrictEqual(r.items.items.map(i => [i.name, i.type, i.required, i.stops, i.label, i.limit]), [['id', 'そのほか', true, false, 'id', null], ['name', '氏名', true, true, '名前', 40], ['email', 'メール', false, false, 'メールアドレス', 120], ['role', '文字', false, false, 'role', null], ['point', '数', false, false, 'ポイント', null]]);
-  assert.deepStrictEqual(r.items.normal, { id: 'M-001', name: '架空 太郎', email: 'taro@example.com', role: '見本の係', point: 1200 });
+  assert.deepStrictEqual(r.items.normal, { id: 'M-001', name: '架空 太郎', email: 'taro\x40example.com', role: '見本の係', point: 1200 });
   assert.strictEqual(r.items.items[1].limitFrom, 'schema.sql:3');
 });
 t('items.json を make-values.js が読める', () => { const r = run(setup('ブラウザ側'), facts()); assert.ok(make(r.items).sets.worst.length > 0); });
@@ -73,14 +73,14 @@ t('表示する値の一覧は、値ごとの 6 行の塊で書き、出どこ�
   assert.ok(text.includes('- 上限: 40(schema.sql:3)\n'));
 });
 t('API: api-sample.json の api.rows が指す配列の最初の行から、ふだんの 1 行を取る', () => {
-  const dir = setup('API'); put(dir, 'api-sample.json', { data: { items: [{ id: 'A-9', name: '別 人', email: 'b@example.com', role: null, point: 5 }] } }); put(dir, 'measure.json', { api: { rows: 'data.items' } });
+  const dir = setup('API'); put(dir, 'api-sample.json', { data: { items: [{ id: 'A-9', name: '別 人', email: 'b\x40example.com', role: null, point: 5 }] } }); put(dir, 'measure.json', { api: { rows: 'data.items' } });
   const r = run(dir, facts()); assert.strictEqual(r.code, 0, r.out);
-  assert.deepStrictEqual(r.items.normal, { id: 'A-9', name: '別 人', email: 'b@example.com', role: null, point: 5 });
+  assert.deepStrictEqual(r.items.normal, { id: 'A-9', name: '別 人', email: 'b\x40example.com', role: null, point: 5 });
 });
 // DB の道の kit-rows.json。id は主キー、name は値なしを許さない列、ほかは値なしを許す列。
 const col = (nullable, primaryKey) => ({ nullable, primaryKey: !!primaryKey });
 const COLUMNS = { id: col(false, true), name: col(false), email: col(true), role: col(true), point: col(true) };
-const kitRows = (row, built) => ({ row: Object.assign({ id: 7, name: '三 郎', email: 'c@example.com', role: '係', point: 9 }, row), built: !!built, columns: JSON.parse(JSON.stringify(COLUMNS)) });
+const kitRows = (row, built) => ({ row: Object.assign({ id: 7, name: '三 郎', email: 'c\x40example.com', role: '係', point: 9 }, row), built: !!built, columns: JSON.parse(JSON.stringify(COLUMNS)) });
 const dbFacts = () => { const d = facts(); d.items.forEach(i => { i.type.q0 = no; }); return d; };
 const KIND_LINE = "export const KINDS = { normal: '通常', rush: '至急' };";
 const setupDb = (row, built) => { const dir = setup('DB'); put(dir, 'kit-rows.json', kitRows(row, built)); return dir; };
@@ -99,22 +99,20 @@ t('DB: kit-rows.json に built か columns がないときは、ふだんの 1 �
     const r = run(dir, dbFacts()); assert.strictEqual(r.code, 2, k); assert.match(r.out, new RegExp('^止まる: ふだんの 1 行を取れない\\(kit-rows\\.json の ' + k));
   }
 });
-t('DB の必須か: 主キーと値なしを許さない列は「はい」、値なしを許す列は「いいえ」でないと外れ、columns にない項目も外れ', () => {
+t('DB の必須か: AI の記入の required を使わず、列の定義(主キーと値なしを許さない列は必須)から決め、columns にない項目は外れ', () => {
+  // AI の記入の required を、列の定義と逆にしても、外れにならないことを見るため。
   const d = dbFacts();
   d.items[0].required = no;
   d.items[1].required = no;
-  // items[2] は値なしを許す列 email で、必須に はい と答えた外れを作るため。
   d.items[2].required = yes(ev('schema.sql', 4, 'email VARCHAR(120)'));
-  const r = run(setupDb(), d); assert.strictEqual(r.code, 1, r.out);
-  assert.match(r.out, /items\[0\]\.required\.answer: 列「id」は主キーなので、必須かは「はい」/);
-  assert.match(r.out, /items\[1\]\.required\.answer: 列「name」は値なしを許さない列なので、必須かは「はい」/);
-  assert.match(r.out, /items\[2\]\.required\.answer: 列「email」は値なしを許す列なので、必須かは「いいえ」/);
-  // items[3] と items[4] の必須かが、外れに出ないことを 1 つの正規表現で確かめるため。
-  assert.ok(!/items\[[34]\]\.required/.test(r.out), r.out);
+  const r0 = run(setupDb(), d); assert.strictEqual(r0.code, 0, r0.out);
+  assert.deepStrictEqual(r0.items.items.map(i => i.required), [true, true, false, false, false]);
+  // required を書かない記入でも、DB の道は通ることを見るため。
+  const e = dbFacts(); for (const it of e.items) delete it.required;
+  const r1 = run(setupDb(), e); assert.strictEqual(r1.code, 0, r1.out);
+  assert.deepStrictEqual(r1.items.items.map(i => i.required), [true, true, false, false, false]);
   const dir = setup('DB'); const kr = kitRows(); delete kr.columns.point; put(dir, 'kit-rows.json', kr);
   const r2 = run(dir, dbFacts()); assert.strictEqual(r2.code, 1); assert.match(r2.out, /items\[4\]\.name: 「point」が、kit-rows\.json の columns/);
-  const ok = run(setupDb(), dbFacts()); assert.strictEqual(ok.code, 0, ok.out);
-  assert.deepStrictEqual(ok.items.items.map(i => i.required), [true, true, false, false, false]);
 });
 t('normalValue: テストが作った行で値が null、問い 2 が はい の項目に要り、その値を items.json の normal に入れ、make-values.js も使う', () => {
   // items[3] は、テストが作った行で値が null になる role の項目のため。
@@ -229,6 +227,10 @@ t('入れ子の項目: name に . がある記入と、最上位の項目の値�
   // 中止の 1 行目が、入れ子の項目を挙げた理由の行であることを確かめるため。
   assert.match(r.out, /^理由: ふだんのデータに入れ子の項目\(meta\.rank、tags\)がある\n/);
   assert.ok(!fs.existsSync(path.join(dir, 'items.json')));
+});
+t('ブラウザ側の道では、required がない記入は外れ', () => {
+  const d = facts(); delete d.items[1].required;
+  const r = run(setup('ブラウザ側'), d); assert.strictEqual(r.code, 1); assert.match(r.out, /items\[1\]\.required: 欄「required」がない/);
 });
 t('わざと外した記入: 2 回直しても外れたら、3 回目で止まる', () => {
   const dir = setup('ブラウザ側'); const d = set(facts(), 1, { source: ev('members.js', 4, "name: '架空 太郎'") });

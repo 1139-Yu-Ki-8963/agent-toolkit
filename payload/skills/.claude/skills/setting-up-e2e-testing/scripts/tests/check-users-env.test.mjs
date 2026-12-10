@@ -53,7 +53,20 @@ test('形の問題を、<名前> と行の種類と数だけで出す', () => {
   const r = run(dir);
   quiet(r);
   const p = JSON.parse(r.stdout).problems;
-  for (const want of ['users.env: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が 1 個', 'users.env の ADMIN: _ROLE の行がない', 'users.env の SHORT: パスワードが 6 字より短い', 'users.env の ONLY: _ID の行がない', 'users.env の ONLY: _PASSWORD の行がない', 'generated.env の CLERK: 名前が E2E_ で始まらない', 'generated.env の CLERK: ID が e2e- で始まらない', 'BOTH: users.env と generated.env の両方にある']) assert.ok(p.includes(want), `${want}\n${p.join('\n')}`);
+  for (const want of ['users.env: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が 1 個', 'users.env の SHORT: パスワードが 6 字より短い', 'generated.env の CLERK: 名前が E2E_ で始まらない', 'generated.env の CLERK: ID が e2e- で始まらない', 'BOTH: users.env と generated.env の両方にある']) assert.ok(p.includes(want), `${want}\n${p.join('\n')}`);
+});
+
+test('3 行がそろわない既存の利用者は除き、除いた利用者ごとに足りない行を出す(値は出さない)', () => {
+  const dir = e2e('E2E_USER_ADMIN_ID=Fake-a\nE2E_USER_ADMIN_PASSWORD=Fake-12345\n' + three('OK', '店員') + 'E2E_USER_ONLY_ROLE=店員\nE2E_USER_EMPTY_ID=Fake-e\nE2E_USER_EMPTY_ROLE=店員\nE2E_USER_EMPTY_PASSWORD=\n');
+  const r = run(dir);
+  quiet(r);
+  const j = JSON.parse(r.stdout);
+  assert.deepEqual(j.users, ['OK']);
+  assert.deepEqual(j.excluded, ['除いた利用者: ADMIN。足りない行: E2E_USER_ADMIN_ROLE', '除いた利用者: EMPTY。足りない行: E2E_USER_EMPTY_PASSWORD', '除いた利用者: ONLY。足りない行: E2E_USER_ONLY_ID、E2E_USER_ONLY_PASSWORD']);
+  assert.deepEqual(j.problems.filter((x) => /ADMIN|EMPTY|ONLY/.test(x)), []);
+  assert.ok(r.stderr.includes('除いた利用者: ADMIN。足りない行: E2E_USER_ADMIN_ROLE'), r.stderr);
+  // 除いた利用者の呼び名は、利用者のいない役割になる
+  assert.deepEqual(inspectSecrets(dir, md([['TC-1', '店員']])).roleUsers, { 店員: ['OK'] });
 });
 
 test('md を渡すと、呼び名ごとに利用者を引き、利用者のいない役割と仮-番号の呼び名を出す', () => {

@@ -47,7 +47,6 @@ export const PARTS_KEY = 'プロジェクトが持つ部品';
 export const LAST_CHECK = '^(合格|未確認|不合格: .+)$';
 
 export const SCHEMA = {
-  $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'E2E テスト準備情報',
   description: 'AI が読む E2E テストの準備情報。16 のカテゴリーを持ち、すべての項目は根拠(source か verified)を 1 つ以上持つ。アプリの標準のファイルは中身を写さず ref で指す。',
   type: 'object',
@@ -113,7 +112,8 @@ export const SCHEMA = {
         データ: cat({
           kinds: list('データの作り方', 'dataKind'),
           db: items('テスト用の DB の操作', {
-            kind: item('DB の種類', { type: 'string', enum: ['sqlite', 'postgres', 'mysql', 'sqlserver'] }),
+            // 4 つ以外の DB は、スキルが lib/data.ts を書かず、プロジェクトが書くので、値を project にする
+            kind: item('DB の種類', { type: 'string', enum: ['sqlite', 'postgres', 'mysql', 'sqlserver', 'project'] }),
             command: item('DB に入るコマンド', { type: 'string', 'x-code': true }),
             checkColumn: item('確かめに使う表と列', { type: 'string', 'x-code': true }),
             marker: item('目印', { type: 'string', 'x-code': true }),
@@ -574,9 +574,9 @@ const APP_JS = `(function () {
 `;
 
 // 日本語は 2 文字ずつ、英数字は語ごとに区切る。ブラウザの検索も、search-index.js に書いた同じ関数を使う。
-const TOKENIZE_SRC = `function (text) {
+const tokenize = function (text) {
   var out = [];
-  var parts = String(text).match(/[A-Za-z0-9_]+|[^\\sA-Za-z0-9_!-\\/:-@\\[-\\x60{-~、。，．・「」『』（）［］｛｝〈〉《》【】…—―〜]+/g) || [];
+  var parts = String(text).match(/[A-Za-z0-9_]+|[^\sA-Za-z0-9_!-\/:-@\[-\x60{-~、。，．・「」『』（）［］｛｝〈〉《》【】…—―〜]+/g) || [];
   for (var i = 0; i < parts.length; i++) {
     var w = parts[i];
     if (/^[A-Za-z0-9_]/.test(w)) { out.push(w.toLowerCase()); continue; }
@@ -585,8 +585,9 @@ const TOKENIZE_SRC = `function (text) {
     for (var j = 0; j < ch.length - 1; j++) out.push(ch[j] + ch[j + 1]);
   }
   return out;
-}`;
-
+};
+// ブラウザには、この関数の字をそのまま写し、node の検索の索引と同じ区切りにするため
+const TOKENIZE_SRC = tokenize.toString();
 // 状態ごとに、バッジの色の class を分けるため
 const STATUS_CLASS = { できている: 'ok', まだ: 'todo', 確かめていない: 'unk' };
 // id と根拠を、表の列に並べないため
@@ -691,7 +692,6 @@ async function main() {
     sections: Object.entries(catSchemas[name].properties).map(([key, s]) => buildSection(slug, key, s, data.categories[name][key], refHref)),
   }));
 
-  const tokenize = new Function(`return ${TOKENIZE_SRC}`)();
   // 名前と本文を検索の対象にし、ブラウザの検索も同じ欄を使うため
   const FIELDS = ['name', 'text'];
   const ms = new MiniSearch({ fields: FIELDS, storeFields: ['name', 'category', 'url'], tokenize });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 架空のアプリ「注文の店」の準備情報(assets/sample/準備情報.json)で build-preparation-info.mjs を流し、最終出力の見本(準備情報と、準備情報の HTML)を書く。日時と乱数を持たないので、流すたびに同じ中身になる
+// 目的: 架空のアプリ「注文の店」の準備情報(assets/準備情報.json)で build-preparation-info.mjs を流し、最終出力の見本(準備情報と、準備情報の HTML)を書く。日時と乱数を持たないので、流すたびに同じ中身になる
 // 引数: "<見本のフォルダ>"
-// 読むもの: このスクリプトの 1 つ上の assets/sample/準備情報.json、scripts/build-preparation-info.mjs が読むもの
+// 読むもの: このスクリプトの 1 つ上の assets/準備情報.json、scripts/build-preparation-info.mjs が読むもの
 // 書くもの: <見本のフォルダ>/e2e/info/準備情報.json、<見本のフォルダ>/e2e/reports/準備情報.html
 // 終了コード: 0 は見本を書いた。2 は引数の誤りか、build-preparation-info.mjs が 0 で終わらなかった
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ if (!out || extra.length > 0) {
 }
 const e2e = path.join(out, 'e2e');
 fs.mkdirSync(path.join(e2e, 'info'), { recursive: true });
-fs.copyFileSync(path.join(here, '..', 'assets', 'sample', '準備情報.json'), path.join(e2e, 'info', '準備情報.json'));
+fs.copyFileSync(path.join(here, '..', 'assets', '準備情報.json'), path.join(e2e, 'info', '準備情報.json'));
 const r = spawnSync(process.execPath, [path.join(here, 'build-preparation-info.mjs'), e2e], { encoding: 'utf8' });
 if (r.status !== 0) {
   console.error(`build-preparation-info.mjs が終了コード ${r.status} で終わった(${(r.stdout + r.stderr).split('\n')[0]})。章「前提ツール」の eta と minisearch が入っているかを確かめてください。`);

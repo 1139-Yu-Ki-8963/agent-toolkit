@@ -107,7 +107,7 @@ try {
   const e7 = validate(d7);
   // 前の形の欄を、決まっていない欄の違反の文で返すことを確かめるため
   check('validate は前の形の欄 accounts と passwordFile を違反にする', e7.some((x) => /決まっていない欄 accounts/.test(x)) && e7.some((x) => /決まっていない欄 passwordFile/.test(x)), e7.join('\n'));
-  for (const p of ['secrets/users.env', '/Users/someone/e2e-passwords.txt', 'e2e/secrets/generated.env']) {
+  for (const p of ['secrets/users.env', '/srv/someone/e2e-passwords.txt', 'e2e/secrets/generated.env']) {
     const d = minimal();
     d.categories.アカウント.usersFile = v(p);
     // usersFile の値の違反を、選べる値を並べた文で返すことを確かめるため

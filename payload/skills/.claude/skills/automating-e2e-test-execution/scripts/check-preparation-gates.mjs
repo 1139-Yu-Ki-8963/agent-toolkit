@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
@@ -32,6 +33,8 @@ const TRY_REPORT = 'work/results/try/report.json';
 class Unreadable extends Error {}
 let errors = [];
 const fail = (m) => errors.push(m);
+// 表の一覧を取り直さなかった理由のような、違反にしない知らせ。終わりにまとめて出す。
+const notes = [];
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { throw new Unreadable(`読めない: ${p}(${e.code})`); } };
 const readJson = (p) => { const s = read(p); try { return JSON.parse(s); } catch { throw new Unreadable(`JSON の形でない: ${p}`); } };
 const list = (d) => { try { return fs.readdirSync(d); } catch (e) { throw new Unreadable(`読めない: ${d}(${e.code})`); } };
@@ -730,10 +733,34 @@ function runAndReport(args, report) {
 // 引数: file は counts.json、report は試しを全件実行したときの report.json、infoFile は準備情報.json(どれも e2e のフォルダからのパス)。
 // startedAt が report.json の実行(run.startedAt から report.json を書いた時刻まで)の中の時刻で、tables(DB のカタログから取った表の一覧)が 1 つ以上あり、
 // before と after の表の集まりが tables と同じで、件数が 0 以上の整数で、表ごとに同じ。準備情報の データ.counting.dbFile がファイルを指すときは、
-// そのファイルの表の一覧を node:sqlite で読み、tables と比べる。データ.counting.listQuery の文が、counts.json の listQuery と同じで、lib/ の
+// そのファイルの表の一覧を node:sqlite で読み、tables と比べる。dbFile が「なし」のとき(サーバーの DB、コンテナの DB、起動済みの環境)は、
+// lib/data.ts の listColumns で、データ.db.kind と データ.db.command の DB から表の一覧を取り直し、tables と比べる。データ.counting.listQuery の文が、counts.json の listQuery と同じで、lib/ の
 // コードの中にあり、tables の表の名前を引用符で囲んで持たない。データ.cleanupRows(消す行がないときは空の配列)の行の表(name)が
 // tables にあり、counts.json の removed(removeLoginRows の戻り値。表ごとの消した行の数)の表が、cleanupRows の表で、数が 0 以上の整数である。counts.json がないときも違反にする。
 // 戻り値: 違反の行の配列。
+// DB がファイルでないときに、lib/data.ts の listColumns で、表の一覧を DB から取り直す。戻り値は { names }(表の名前の配列)、{ error }(取り直せない理由)、{ skip }(取り直さない理由)のどれか。
+async function listTablesFromDb(info) {
+  const db = info?.categories?.データ?.db ?? {};
+  const kind = db.kind?.value;
+  const command = String(db.command?.value ?? '').trim();
+  // DB の種類ごとの、listColumns に渡す db の形(write-db-crud.mjs が書く Db の型)に合わせるため
+  const FIELD = { postgres: 'psql', mysql: 'mysql', sqlserver: 'sqlcmd' };
+  if (kind === 'project') return { skip: 'データ.db.kind が project(プロジェクトが lib/data.ts を書く DB)で、接続の形が決まらない' };
+  let conn;
+  if (kind === 'sqlite') conn = { kind, file: command };
+  else if (FIELD[kind]) {
+    let argv = null;
+    try { argv = JSON.parse(command); } catch { /* 配列でないときは、下で理由を返す */ }
+    if (!Array.isArray(argv) || argv.length === 0 || !argv.every((x) => typeof x === 'string')) return { error: `データ.db.command が、コマンドと引数の JSON の配列(${kind} のクライアント)でない` };
+    conn = { kind, [FIELD[kind]]: argv };
+  } else return { error: `データ.db.kind「${kind}」が、sqlite、postgres、mysql、sqlserver、project のどれでもない` };
+  if (!fs.existsSync('lib/data.ts')) return { error: 'lib/data.ts がない' };
+  try {
+    const mod = await import(pathToFileURL(path.resolve('lib/data.ts')).href);
+    if (typeof mod.listColumns !== 'function') return { error: 'lib/data.ts が、listColumns を export しない' };
+    return { names: Object.keys(mod.listColumns(conn)) };
+  } catch (e) { return { error: `DB の表の一覧を取り直せない(${String(e.message ?? e).split('\n')[0].slice(0, 200)})` }; }
+}
 async function checkCounts(file, report, infoFile) {
   const out = [];
   const fail = (m) => out.push(m);
@@ -789,6 +816,16 @@ async function checkCounts(file, report, infoFile) {
       }
     }
   }
+  else if (dbFile === 'なし') {
+    const got = await listTablesFromDb(info);
+    if (got.names) {
+      for (const n of got.names) if (!tb.includes(n)) fail(`${n}: DB から取り直した表の一覧にあり、${file} の tables にない`);
+      for (const n of tb) if (!got.names.includes(n)) fail(`${n}: ${file} の tables にあり、DB から取り直した表の一覧にない`);
+    } else if (got.skip) notes.push(`表の一覧を取り直さなかった: ${got.skip}`);
+    // 実行のたびに立てて止める環境は、止めたあとの DB に入れないので、取り直せないことを違反にしない
+    else if (d?.db && info?.categories?.環境?.shape?.shape?.value === '実行のたびに立てて止める') notes.push(`表の一覧を取り直さなかった: ${got.error}(実行のたびに立てて止める環境は、実行のあとに DB がない)`);
+    else fail(`${got.error}(データ.counting.dbFile が「なし」のときは、DB から表の一覧を取り直して tables と比べる)`);
+  }
   if (removes) {
     const condTables = removes.map((r) => String(r?.name ?? ''));
     for (const t of condTables) if (!tb.includes(t)) fail(`${t}: 準備情報の データ.cleanupRows の表が、${file} の tables にない`);
@@ -805,9 +842,9 @@ async function checkCounts(file, report, infoFile) {
 
 // setting-up-e2e-testing が作る実行の結果のファイルと、それを作る setting-up-e2e-testing の step。
 const MADE_BY = {
-  'work/results/setup/report.json': 'step 7-5 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
-  'work/results/prep/report.json': 'step 7-5 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
-  'work/results/try/report.json': 'step 8-5 の npm run e2e -- run --tag try --output work/results/try',
+  'work/results/setup/report.json': 'step 7-7 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
+  'work/results/prep/report.json': 'step 7-7 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
+  'work/results/try/report.json': 'step 8-7 の npm run e2e -- run --tag try --output work/results/try',
 };
 // 実行の結果のファイルがないときは、ないファイルの名前と、それを作る setting-up-e2e-testing の step を持つ誤りを投げる(終了コード 2)。
 // secrets/generated.env もないときは、テストのログインが落ちて report.json が書かれなかったことがあるので、generated.env を書くことも出す。
@@ -1082,6 +1119,7 @@ for (const [name, gate] of GATES) {
 const total = codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 if (total === 2) console.log(`呼び出しの誤りか読むファイルがない: ${reason}`);
 for (const l of lines) console.log(l);
+for (const n of notes) console.log(n);
 // 「A か B」の呼び名は、step 3-4 で役割ごとのテストを書くので、呼び名と役割を出す。当たる利用者のいない呼び名の行は、step 2-4 で未完了にするので、ID と呼び名を出す
 // (どちらも、利用者の ID とパスワードを持たない)。
 for (const [name, roles] of splitNames()) console.log(`呼び名の役割: ${name}: ${roles.join('、')}`);

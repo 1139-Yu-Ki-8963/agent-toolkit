@@ -61,5 +61,6 @@ if (ax >= 0) for (const n of list('').sort()) if (isFile(n) && !used.has(n) && !
 // 移す手順は、定義の表の行の順に出す。
 moves.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 console.log(`前の形の一式: ${process.cwd()}`);
-for (const [, from, to] of moves) console.log(`移す: ${from} → ${to}`);
+// 定義の行が note を持つときは、ファイルを移すだけで済まない手順として、移す行の次に出す。
+for (const [at, from, to] of moves) { console.log(`移す: ${from} → ${to}`); if (layout.legacy[at].note) console.log(`  あわせて: ${layout.legacy[at].note}`); }
 process.exit(1);

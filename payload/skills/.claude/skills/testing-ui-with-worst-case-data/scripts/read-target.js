@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。
+// 目的: 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 対象の集め(--collect)と、答えの決め(--decide)を 1 本で受け持つ。どちらも同じ対象のファイルの読み方(構文の読みと準備の一式の見分け)を共有するので、引数で分けるほうが、同じ読み方を 2 本に写さずに済む。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
 // 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
 // 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json
@@ -29,6 +29,7 @@ const cp = require('child_process');
 
 // ツールは scripts/tool.js(parse5 と es-module-lexer を、入れた版で読む)から受け取る。
 const { parse5: loadParse5, lexer: loadLexer } = require('./tool.js');
+const { e2ePath } = require('./e2e-path.js');
 
 class Abort extends Error {
   constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
@@ -273,7 +274,7 @@ function findValueCandidates(rel, text, chunks) {
   const ext = path.extname(rel).toLowerCase();
   if (ext === '.json') {
     // 先頭の BOM を外して、最初の文字で配列かオブジェクトかを判定するため。
-    const t = text.replace(/^﻿/, '').trimStart();
+    const t = text.replace(/^\uFEFF/, '').trimStart();
     if (t[0] === '[' || t[0] === '{') out.push({ line: 1, name: path.basename(rel) });
     return out;
   }
@@ -633,7 +634,7 @@ function fixedServerScripts(args, searchAbs, kitAbs, screenSet) {
 // 準備の一式の形。新しい形は e2e/ の直下の e2e.config.ts と info/準備情報.json で見分け、前の形は info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs を持つ。どちらでもないときは null(一式に数えない)。
 function kitLayout(dir) {
   if (!isFile(path.join(dir, 'e2e.config.ts'))) return null;
-  if (isFile(path.join(dir, 'info', '準備情報.json'))) return '新しい形';
+  if (isFile(e2ePath(dir, 'info/準備情報.json'))) return '新しい形';
   if (isFile(path.join(dir, '準備情報.json')) || isFile(path.join(dir, 'tools', 'run-e2e.mjs'))) return '前の形';
   return null;
 }
@@ -1153,7 +1154,7 @@ function decide(args) {
   };
   // 崩れのレポートは、依頼で聞かずに e2e/ の reports/ に書く。一式が 1 つ見つかったとき(道がブラウザ側か API でも)はその一式の reports/、ないときは <リポジトリのいちばん上か、ないときはプロジェクトのフォルダ>/e2e/reports とする。
   const kitOne = scan.kit.configs.length === 1 && scan.kit.items ? scan.kit.items : null;
-  out.reportsDir = posix(path.join(kitOne ? kitOne.dir : path.join(scan.repoRoot || scan.projectDir, 'e2e'), 'reports'));
+  out.reportsDir = posix(e2ePath(kitOne ? kitOne.dir : path.join(scan.repoRoot || scan.projectDir, 'e2e'), 'reports/').replace(/\/$/, ''));
   if (kitOne) { out.kitLayout = kitOne.layout; out.kitMigrate = kitOne.migrate; }
   const finish = () => {
     out.measure = measureFields(out, scan, req, root);
@@ -1219,7 +1220,7 @@ function decide(args) {
   const kit = kitInfo.items;
   out.kitDir = kit.dir;
   out.e2eTestDirs = kit.testsDirs;
-  out.screensDir = posix(path.join(kit.dir, 'screens', scan.componentName));
+  out.screensDir = posix(e2ePath(kit.dir, 'screens/<画面>/', { 画面: scan.componentName }).replace(/\/$/, ''));
   if (isDir(path.resolve(root, req.targetPath))) abort('DB に入れる道では、対象のパスがフォルダで、点検する画面のファイルを 1 つに決められない。', '点検する画面のファイルのパスを書いて、もう一度実行する。');
   if (req.dataOnly) abort('DB の道は、点検用のデータと切り替えのファイルを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
   const kitAbs = path.resolve(root, kit.dir);
@@ -1233,7 +1234,7 @@ function decide(args) {
   }
   // 前の形の一式に、前のスキルの点検が残した主キーの控え(.e2e/worst-case/inserted-keys.json)があるときは、残りとして挙げ、新しい置き場へ移す手順を出す。移した控えは、次の実行の点検のテストが、初めにその主キーで点検用の行を消す。
   const oldKeys = path.join(kitAbs, '.e2e', 'worst-case', 'inserted-keys.json');
-  if (kit.layout === '前の形' && isFile(oldKeys)) abort(`${rel(oldKeys)} に、前の実行の点検用の行の主キーの控えが残っている。`, `${rel(oldKeys)} を ${posix(path.join(kit.dir, 'work', 'worst-case', 'inserted-keys.json'))} に移してから、もう一度実行する。次の実行の点検のテストが、初めにその主キーで点検用の行を消す。`);
+  if (kit.layout === '前の形' && isFile(oldKeys)) abort(`${rel(oldKeys)} に、前の実行の点検用の行の主キーの控えが残っている。`, `${rel(oldKeys)} を ${posix(path.join(e2ePath(kit.dir, 'work/worst-case/**'), 'inserted-keys.json'))} に移してから、もう一度実行する。次の実行の点検のテストが、初めにその主キーで点検用の行を消す。`);
   // 中止の文面に挙げるファイルの順を一定にするため。
   if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, `前の実行が書いた点検のテスト(\`*.worst-case.*.e2e.ts\`)と、${kit.layout === '前の形' ? '`prep/` と `services/`' : '`lib/`'} に足した点検用の関数とサービス \`worstCase\` を消してから、もう一度実行する。`);
 

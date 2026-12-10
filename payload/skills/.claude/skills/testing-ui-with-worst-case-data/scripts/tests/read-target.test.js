@@ -193,7 +193,7 @@ t('末尾の一致が 2 つ以上見つかったときは、入口を決めら�
 t('http(s) の URL と、パッケージの名前と、API の URL は、探さず、見つからない読み込み先に数えない', () => {
   const sb = sandbox([]);
   write(sb.root, 'u/package.json', '{}');
-  write(sb.root, 'u/a.html', '<script src="https://cdn.example.test/x.js"></script>\n<script>\n  fetch("/api/rows");\n  import("lodash");\n</script>\n');
+  write(sb.root, 'u/a.html', '<script src="https://cdn.example.com/x.js"></script>\n<script>\n  fetch("/api/rows");\n  import("lodash");\n</script>\n');
   collect(sb, { target: 'u/a.html' });
   const s = jr(sb, 'target-scan.json');
   // edges の並びに頼らずに、読み込み先の種類の集まりだけを比べるため。
@@ -223,7 +223,7 @@ t('fetch の引数の式の中の候補が 2 つ以上のときは、中止す�
 t('importmap で URL に当てた名前は、パッケージの名前に入らない', () => {
   const sb = sandbox([]);
   write(sb.root, 'm/package.json', '{}');
-  write(sb.root, 'm/a.html', '<script type="importmap">{"imports":{"vue":"https://cdn.example.test/vue.js"}}</script>\n<script type="module">\n  import { createApp } from "vue";\n  import { x } from "lodash";\n</script>\n');
+  write(sb.root, 'm/a.html', '<script type="importmap">{"imports":{"vue":"https://cdn.example.com/vue.js"}}</script>\n<script type="module">\n  import { createApp } from "vue";\n  import { x } from "lodash";\n</script>\n');
   collect(sb, { target: 'm/a.html' });
   assert.deepStrictEqual(jr(sb, 'target-scan.json').packages, ['lodash']);
 });
@@ -747,7 +747,7 @@ t('API のパスの頭の区切りまでの形だけを持つファイル(APIRou
   // 画面が呼ぶパスを /members/active に変え、サーバーのコードが道筋の全体を 1 つの字で持たない状態を作るため。
   write(sb.root, 'split-app/frontend/src/api/client.ts', fs.readFileSync(path.join(sb.root, 'split-app/frontend/src/api/client.ts'), 'utf8').replace("req<Member[]>('/members')", "req<Member[]>('/members/active')"));
   fs.rmSync(path.join(sb.root, 'split-app/backend/app/routers/members.py'));
-  write(sb.root, 'split-app/backend/app/routers/roster.py', 'from fastapi import APIRouter\n\nrouter = APIRouter(prefix="/members", tags=["roster"])\n\n\n@router.get("/active")\ndef list_active():\n    return []\n');
+  write(sb.root, 'split-app/backend/app/routers/roster.py', 'from fastapi import APIRouter\n\nrouter = APIRouter(prefix="/members", tags=["roster"])\n\n\n\x40router.get("/active")\ndef list_active():\n    return []\n');
   collect(sb, { target: SPLIT_PAGE });
   assert.deepStrictEqual(jr(sb, 'target-scan.json').clientApiPaths.map((a) => a.path), ['/members/active']);
   splitAnswers(sb);

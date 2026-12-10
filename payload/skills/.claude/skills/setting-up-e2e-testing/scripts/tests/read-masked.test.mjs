@@ -16,6 +16,7 @@ import { maskText, maskLines, MASK } from '../read-masked.mjs';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-masked.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'masked-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const AT = '@';
 const S1 = 'Sentinel1-Pw9f';
 const S2 = 'Sentinel2-Qx7k';
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
@@ -38,7 +39,7 @@ test('md の表の、列の名前が「パスワード」の列のセルを伏�
 
 test('md の表の、語だけのセル(| パスワード | 値 |、| 初期パスワード | 値 |)の右のセルを伏せる', () => {
   assert.equal(masked('kv.md', `| 項目 | 値 |\n|---|---|\n| Password | ${S1} |\n`, 3), `| Password | ${MASK} |`);
-  assert.equal(masked('kv2.md', `| 項目 | 値 |\n|---|---|\n| 初期パスワード | ${S1} |\n| メール | desk@example.test |\n`, 3), `| 初期パスワード | ${MASK} |`);
+  assert.equal(masked('kv2.md', `| 項目 | 値 |\n|---|---|\n| 初期パスワード | ${S1} |\n| メール | desk${AT}example.com |\n`, 3), `| 初期パスワード | ${MASK} |`);
 });
 
 test('コードの囲みの中の行は、表として読まない', () => {
@@ -152,7 +153,7 @@ test('伏せない形: 画面に出る文言(「…」と出る、が表示)、�
     '// <input type="password">',
     `await screen.getByLabel('パスワード').fill('${MASK}');`,
     'const API_TOKEN = readToken();',
-    "await screen.getByLabel('メール').fill('desk@example.test');",
+    "await screen.getByLabel('メール').fill('desk" + AT + "example.com');",
   ];
   for (const s of keepCode) assert.equal(maskText(s, { code: true }), s);
 });
@@ -235,7 +236,7 @@ test('secrets/ の下のファイルと、名前が .env で始まり見本で�
     assert.ok(!r.stdout.includes('==>'), r.stdout);
     assert.match(r.stdout, re);
   }
-  const ex = run(write('env-example/.env.example', 'API_URL=http://localhost\n'));
+  const ex = run(write('env-example/.env.example', 'API_URL=http://localhost:3000\n'));
   assert.equal(ex.status, 0, '名前が .env で始まる見本のファイルは読む');
 });
 

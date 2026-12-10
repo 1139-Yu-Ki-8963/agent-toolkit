@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
@@ -555,10 +556,34 @@ function untriedRows(a) {
 // 引数: file は counts.json、report は試しを全件実行したときの report.json、infoFile は準備情報.json(どれも e2e のフォルダからのパス)。
 // startedAt が report.json の実行(run.startedAt から report.json を書いた時刻まで)の中の時刻で、tables(DB のカタログから取った表の一覧)が 1 つ以上あり、
 // before と after の表の集まりが tables と同じで、件数が 0 以上の整数で、表ごとに同じ。準備情報の データ.counting.dbFile がファイルを指すときは、
-// そのファイルの表の一覧を node:sqlite で読み、tables と比べる。データ.counting.listQuery の文が、counts.json の listQuery と同じで、lib/ の
+// そのファイルの表の一覧を node:sqlite で読み、tables と比べる。dbFile が「なし」のとき(サーバーの DB、コンテナの DB、起動済みの環境)は、
+// lib/data.ts の listColumns で、データ.db.kind と データ.db.command の DB から表の一覧を取り直し、tables と比べる。データ.counting.listQuery の文が、counts.json の listQuery と同じで、lib/ の
 // コードの中にあり、tables の表の名前を引用符で囲んで持たない。データ.cleanupRows(消す行がないときは空の配列)の行の表(name)が
 // tables にあり、counts.json の removed(removeLoginRows の戻り値。表ごとの消した行の数)の表が、cleanupRows の表で、数が 0 以上の整数である。counts.json がないときも違反にする。
 // 戻り値: 違反の行の配列。
+// DB がファイルでないときに、lib/data.ts の listColumns で、表の一覧を DB から取り直す。戻り値は { names }(表の名前の配列)、{ error }(取り直せない理由)、{ skip }(取り直さない理由)のどれか。
+async function listTablesFromDb(info) {
+  const db = info?.categories?.データ?.db ?? {};
+  const kind = db.kind?.value;
+  const command = String(db.command?.value ?? '').trim();
+  // DB の種類ごとの、listColumns に渡す db の形(write-db-crud.mjs が書く Db の型)に合わせるため
+  const FIELD = { postgres: 'psql', mysql: 'mysql', sqlserver: 'sqlcmd' };
+  if (kind === 'project') return { skip: 'データ.db.kind が project(プロジェクトが lib/data.ts を書く DB)で、接続の形が決まらない' };
+  let conn;
+  if (kind === 'sqlite') conn = { kind, file: command };
+  else if (FIELD[kind]) {
+    let argv = null;
+    try { argv = JSON.parse(command); } catch { /* 配列でないときは、下で理由を返す */ }
+    if (!Array.isArray(argv) || argv.length === 0 || !argv.every((x) => typeof x === 'string')) return { error: `データ.db.command が、コマンドと引数の JSON の配列(${kind} のクライアント)でない` };
+    conn = { kind, [FIELD[kind]]: argv };
+  } else return { error: `データ.db.kind「${kind}」が、sqlite、postgres、mysql、sqlserver、project のどれでもない` };
+  if (!fs.existsSync('lib/data.ts')) return { error: 'lib/data.ts がない' };
+  try {
+    const mod = await import(pathToFileURL(path.resolve('lib/data.ts')).href);
+    if (typeof mod.listColumns !== 'function') return { error: 'lib/data.ts が、listColumns を export しない' };
+    return { names: Object.keys(mod.listColumns(conn)) };
+  } catch (e) { return { error: `DB の表の一覧を取り直せない(${String(e.message ?? e).split('\n')[0].slice(0, 200)})` }; }
+}
 async function checkCounts(file, report, infoFile) {
   const out = [];
   const fail = (m) => out.push(m);
@@ -613,6 +638,16 @@ async function checkCounts(file, report, infoFile) {
         for (const n of tb) if (!names.includes(n)) fail(`${n}: ${file} の tables にあり、DB のファイルにない`);
       }
     }
+  }
+  else if (dbFile === 'なし') {
+    const got = await listTablesFromDb(info);
+    if (got.names) {
+      for (const n of got.names) if (!tb.includes(n)) fail(`${n}: DB から取り直した表の一覧にあり、${file} の tables にない`);
+      for (const n of tb) if (!got.names.includes(n)) fail(`${n}: ${file} の tables にあり、DB から取り直した表の一覧にない`);
+    } else if (got.skip) notes.push(`表の一覧を取り直さなかった: ${got.skip}`);
+    // 実行のたびに立てて止める環境は、止めたあとの DB に入れないので、取り直せないことを違反にしない
+    else if (d?.db && info?.categories?.環境?.shape?.shape?.value === '実行のたびに立てて止める') notes.push(`表の一覧を取り直さなかった: ${got.error}(実行のたびに立てて止める環境は、実行のあとに DB がない)`);
+    else fail(`${got.error}(データ.counting.dbFile が「なし」のときは、DB から表の一覧を取り直して tables と比べる)`);
   }
   if (removes) {
     const condTables = removes.map((r) => String(r?.name ?? ''));
@@ -738,7 +773,8 @@ const COMMANDS = {
   },
   // link <テストケースの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
-  // つながりか不具合の候補が「割れたまま」(判定者を足しても同数のまま)の行は、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
+  // 「割れたまま」(判定者を足しても同数のまま)は、SKILL.md の step 8-10 が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
+  // 許すときは、その行が、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   link() {
     const [md, match] = args;
     if (!md || !match) usage('link <テストケースの md> <突き合わせ>');
@@ -780,7 +816,7 @@ const COMMANDS = {
   // addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す。
   // md を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「足せない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
   // 仮-番号を持つ呼び名(テストケースが利用者を決めていない呼び名)は、この確かめから除く。出すのは、<名前>、呼び名、数だけ。
-  accounts() {
+  async accounts() {
     const [md, infoFile] = args;
     if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json>');
     const a = infoOf(infoFile)?.categories?.アカウント ?? {};
@@ -812,6 +848,13 @@ const COMMANDS = {
     let found;
     try { found = inspectSecrets('.', md === '-' ? undefined : md); } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
     for (const p of found.problems) fail(`secrets/${p}`);
+    // 3 行がそろわない既存の利用者は、lib/users.mjs の users から除かれている。除いた利用者そのものは、違反にしない。
+    if (found.excluded.length > 0 && fs.existsSync('lib/users.mjs')) {
+      let loaded = null;
+      try { loaded = (await import(pathToFileURL(path.resolve('lib/users.mjs')).href)).users; } catch { /* 読み込めないときは、5 つの export の確かめだけを違反にする */ }
+      const left = readSecrets('.').excluded.filter((x) => Array.isArray(loaded) && loaded.some((u) => u?.name === x.name));
+      for (const x of left) fail(`lib/users.mjs の users に、3 行がそろわない既存の利用者 ${x.key} がいる(ID、ROLE、PASSWORD の 3 行がそろわない利用者は、lib/users.mjs の readUsers が除く)`);
+    }
     if (found.users.length + found.generated.length === 0) fail(`secrets/users.env と secrets/generated.env に、利用者が 1 人もいない(users.env が${found.usersFile === 'ない' ? 'ない' : 'ある'}、generated.env が${found.generatedFile === 'ない' ? 'ない' : 'ある'})`);
     if (md === '-') return;
     for (const role of found.missingRoles) {
@@ -878,9 +921,9 @@ const COMMANDS = {
       }
     }
   },
-  // proposals <突き合わせ> <前の突き合わせの写し>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
+  // proposals <突き合わせ> <前の突き合わせの写し> <テストケースの md>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
   // 前の写しで承認を持つ行は、今の表に同じ 3 つの組と同じ承認の行を持つ。同じ ID の行の元の文か直す案が変わったときは、違反にせず「承認が外れた提案」として出す。
-  // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(step 8-10 は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
+  // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(step 3-3 は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
   // 前の写しで直す案が <決める値: …> を持たない行と、ID と元の文が同じ今の行が、直す案に <決める値: …> を持つときは、人の直す案を消したので違反とする。
   // 元の文が、テストケースの md の同じ ID の行にない提案(人が designing-black-box-test-cases で元の md を直したか、行を消した提案)を「元の md で片づいた提案」と呼ぶ。
   // 前の写しで承認を持つ行が、元の md で片づいた提案なら、今の表から消えてよく、違反にせず「元の md で片づいた提案」として出す。
@@ -902,7 +945,7 @@ const COMMANDS = {
     const inMd = (text, from) => new RegExp(from.split(PASSWORD_MARK).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(text);
     const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); return !row || !inMd(row.join(' | '), r[tb.cols.indexOf('元の文')] ?? ''); };
     for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${md} の同じ ID の行にない(元の md で片づいた提案は、今の突き合わせから消す)`);
-    if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(step 8-10 が、cp か、見出しと列の行だけで作る)`); return; }
+    if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(step 3-3 の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
     const p = tables(read(prev)).find((x) => x.head === H);
     if (!p || ![...KEY, '承認'].every((n) => p.cols.includes(n))) { fail(`${prev}: 見出し「${H}」の下に、列 ID、元の文、直す案、承認の表がない`); return; }
     const pa = p.cols.indexOf('承認');

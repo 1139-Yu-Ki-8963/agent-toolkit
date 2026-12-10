@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストの架空の入力(scripts/tests/.fixtures/render-report-sample/ のレポートの中身と写真)で render-report.js を流し、崩れのレポートの見本を書く。guide.html の章「skill出力の見本」の元にする。
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/.fixtures/render-report-sample/ の report.json、photos.json と画面写真、assets/report/ の雛形、ツールのフォルダの mustache
+// 読むもの: scripts/tests/.fixtures/render-report-sample/ の report.json、photos.json と画面写真、assets/ の雛形、ツールのフォルダの mustache
 // 書くもの: <見本のフォルダ>/会員の一覧.崩れのレポート.html(日時と乱数を持たず、同じ入力からいつも同じ中身)
 // 終了コード: 0 は書けた。2 は引数の誤りか、入力を読めないか、書けない
 import fs from 'node:fs';

@@ -6,9 +6,9 @@
 // 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤りかふだんの 1 行を取れない
 // 使い方: node make-items.js --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
 // 入力:
-//   <一時フォルダ>/items-facts.json(形は assets/schemas/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
+//   <一時フォルダ>/items-facts.json(形は assets/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
 //   normalValue: kit-rows.json の built が true で、ふだんの 1 行のその項目の値が null で、問い 2 が「はい」の項目だけに書く(要る項目にないときと、ほかの項目に書いたときは外れ)。value は問い 2 の根拠の行の決まった値の一覧の最初の値(DB に入る側の値)。evidence は問い 2 の根拠と同じファイルの同じ行で、引用が value を含む。items.json の normal のその項目に入れる。
-//   DB の道の必須か: kit-rows.json の columns で、主キーの列と値なしを許さない列は「はい」、値なしを許す列は「いいえ」でないと外れ。columns にない項目も外れ。
+//   DB の道の必須か: AI は書かない(書いても使わない)。kit-rows.json の columns で、主キーの列と値なしを許さない列は必須、値なしを許す列は必須でないと、このスクリプトが決める。columns にない項目は外れ。ブラウザ側と API の道は、AI の記入の required を使い、ないと外れ。
 //   根拠のファイルのパス: items.json の source と limitFrom、表示する値の一覧の「出どころ」は、作業フォルダ(--base を渡されたときは、そのフォルダ)からの相対(/ 区切り)にそろえ、その外のファイルは絶対パスで書く。
 //   target.json の route("ブラウザ側" か "DB" か "API")と dataFile(route が「ブラウザ側」のときのふだんのデータのファイル)。
 //   ふだんの 1 行の取り方: ブラウザ側は dataFile を Node の vm で読んで最初の行(.json は JSON.parse、.ts は stripTypeScriptTypes で型を除く。export と const/let は vm で読める形に直す。行の配列が 2 つ以上あるときは target.json の dataVar の名前の配列)、API は <一時フォルダ>/api-sample.json の measure.json の api.rows が指す配列の最初の行、DB は <一時フォルダ>/kit-rows.json の { "row": { <項目>: <値> }, "built": <テストが作った行か>, "columns": { <列>: { "nullable": <真偽>, "primaryKey": <真偽> } } } の row。
@@ -145,10 +145,8 @@ function problemsOf(data, ctx) {
       const c = ctx.columns[it.name];
       if (!c) out.push({ path: at + '.name', reason: '「' + it.name + '」が、kit-rows.json の columns(列の定義)にない' });
       else {
-        const want = c.primaryKey || !c.nullable ? 'はい' : 'いいえ';
-        if (it.required.answer !== want) out.push({ path: at + '.required.answer', reason: '列「' + it.name + '」は' + (c.primaryKey ? '主キー' : c.nullable ? '値なしを許す列' : '値なしを許さない列') + 'なので、必須かは「' + want + '」(DB の道は、列の定義だけで決める)' });
       }
-    }
+    } else if (!it.required) out.push({ path: at + '.required', reason: '欄「required」がない(DB の道以外は、必須かを答える)' });
   });
   if (Array.isArray(data.otherHeadings)) out.push(...otherProblems(data, ctx));
   return out;
@@ -184,11 +182,12 @@ function otherProblems(data, ctx) {
 }
 
 // 確かめを通った記入から、items.json の中身を作る。
-function build(data, row, isDb, base) {
+function build(data, row, isDb, base, columns) {
   const items = data.items.map(it => ({
     name: it.name,
     type: decideType(it.type, isDb),
-    required: it.required.answer === 'はい',
+    // DB の道は、列の定義(主キーか、値なしを許さない)だけで必須かを決めるため。
+    required: columns ? !!(columns[it.name].primaryKey || !columns[it.name].nullable) : it.required.answer === 'はい',
     stops: it.stops.answer === 'はい',
     label: it.heading === 'ない' ? it.name : it.heading.text,
     limit: it.limit === 'ない' ? null : it.limit.value,
@@ -256,7 +255,7 @@ function main(argv) {
     : checkFacts('items', fj.data, { baseDir: base, extra: d => problemsOf(d, { row, isDb, base, tmp, built: !!(kit && kit.built), columns: kit ? kit.columns : null }) });
   const out = finish('items', result, tmp);
   if (out.code === 0) {
-    const built = build(fj.data, row, isDb, base);
+    const built = build(fj.data, row, isDb, base, kit ? kit.columns : null);
     fs.writeFileSync(path.join(tmp, 'items.json'), JSON.stringify(built, null, 2) + '\n');
     fs.writeFileSync(path.join(tmp, 'items-list.md'), listText(built, fj.data, base));
     out.lines.push('書いた: ' + path.join(tmp, 'items.json') + '(項目 ' + built.items.length + ' 件)と ' + path.join(tmp, 'items-list.md'));

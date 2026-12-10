@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-prep-files.mjs が、スキルが作り直してよいファイルを毎回書き直し、プロジェクトが持つファイルを初回だけ頭の 2 行を付けて書いて上書きせず、雛形の版が新しいときだけ差分を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-prep-files.mjs と、assets/prep/ の雛形
+// 読むもの: このテストの 1 つ上の write-prep-files.mjs と、assets/ の雛形
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';

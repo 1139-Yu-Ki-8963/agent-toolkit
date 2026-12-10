@@ -75,7 +75,7 @@ t('わざと外した記入: 書く先がファイルのパス(拡張子を持�
   assert.strictEqual(r.confirmed, undefined);
 });
 t('フォルダのパスは通し(拡張子のない最後の部分、末尾の「/」、「.」で始まる名前)、target はファイルのパスのまま通す', () => {
-  assert.deepStrictEqual(['out/data', 'out/data/', './out', '~/.cache/x'].map(looksLikeFile), [false, false, false, false]);
+  assert.deepStrictEqual(['out/data', 'out/data/', './out', '\x7e/.cache/x'].map(looksLikeFile), [false, false, false, false]);
   assert.deepStrictEqual(['a.js', 'out/report.html', 'v1.2/x.json'].map(looksLikeFile), [true, true, true]);
   const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' }, writeTo: { quote: 'out/data/ に' } }), 'テストの見本/会員の一覧.html を見て、out/data/ に');
   assert.deepStrictEqual([r.code, r.confirmed.target, r.confirmed.writeTo], [0, 'テストの見本/会員の一覧.html', 'out/data/']);

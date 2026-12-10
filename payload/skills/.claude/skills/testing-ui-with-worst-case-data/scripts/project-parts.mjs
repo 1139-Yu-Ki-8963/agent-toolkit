@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // 目的: プロジェクトが持つ部品 screens/<画面>/adapter.ts の、雛形との版の比べと、info/準備情報.json の欄「プロジェクトが持つ部品」への記録を行う。スキルはプロジェクトの adapter.ts を上書きせず、雛形が新しいときは差分と直す提案だけを出す。
 // 引数: compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<何を調べて書いたかの 1 行>" --check "<合格 か 不合格: <理由> か 未確認>"
-// 読むもの: このスクリプトの 1 つ上のフォルダの assets/db-tests/adapter.ts(雛形)と assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts、<準備の一式のフォルダ>/info/準備情報.json
-// 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を足すか直す。ほかの欄は変えない)
-// 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けた。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか形が違う
+// 読むもの: このスクリプトの 1 つ上のフォルダの assets/adapter.ts(雛形)と assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts、<準備の一式のフォルダ>/info/準備情報.json
+// 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を足すか直す。ほかの欄は変えない)。前の形の一式(info/準備情報.json がなく、直下に 準備情報.json がある)では直下の 準備情報.json に書く。どちらもないときは書かず、「記録しない: 前の形」を標準出力に出す。アダプタの 1 行目に「// 雛形: <名前> <版>」の行がないときは、版を「なし」として記録する
+// 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けたか記録しない。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか形が違う
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const TEMPLATE = path.join(here, '..', 'assets', 'db-tests', 'adapter.ts');
+export const TEMPLATE = path.join(here, '..', 'assets', 'adapter.ts');
 const KEY = 'プロジェクトが持つ部品';
 const USAGE = '使い方: node project-parts.mjs compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<1 行>" --check "<合格 か 不合格: <理由> か 未確認>"';
 
@@ -56,19 +56,23 @@ export function record(kit, screen, wrote, check) {
   // --check の値を、合格、未確認、理由付きの不合格の 3 つの形だけに限るため。
   if (!wrote || !/^(合格|未確認|不合格: .+)$/.test(check || '')) throw new Error('--wrote は空でない 1 行、--check は「合格」か「不合格: <理由>」か「未確認」にする。');
   const info = e2ePath(kit, 'info/準備情報.json');
+  // 前の形の一式は info/ を持たず、直下の 準備情報.json に記録するため。どちらもないときは記録しない。
+  const oldInfo = path.join(kit, '準備情報.json');
+  const target = fs.existsSync(info) ? info : fs.existsSync(oldInfo) ? oldInfo : null;
+  if (!target) return { code: 0, lines: ['記録しない: 前の形'] };
   const rel = `screens/${screen}/adapter.ts`;
   const file = e2ePath(kit, 'screens/<画面>/adapter.ts', { 画面: screen });
-  const h = headerOf(fs.readFileSync(file, 'utf8'));
-  if (!h) throw new Error(`${file} の 1 行目が「// 雛形: <名前> <版>」の形でない。`);
-  const data = JSON.parse(fs.readFileSync(info, 'utf8'));
+  // 1 行目の版の行がない adapter.ts(前の版の雛形から作られたもの)は、版を「なし」として記録し、止めないため。
+  const h = headerOf(fs.readFileSync(file, 'utf8')) || { template: headerOf(fs.readFileSync(TEMPLATE, 'utf8')).template, version: 'なし' };
+  const data = JSON.parse(fs.readFileSync(target, 'utf8'));
   const list = Array.isArray(data[KEY]) ? data[KEY] : [];
   // --wrote の改行を空白に変え、記録の 1 項目を 1 行に保つため。
   const item = { file: rel, template: h.template, version: h.version, wrote: wrote.replace(/\s*\n\s*/g, ' '), lastCheck: check };
   const k = list.findIndex((x) => x && x.file === rel);
   if (k >= 0) list[k] = item; else list.push(item);
   data[KEY] = list;
-  fs.writeFileSync(info, JSON.stringify(data, null, 2) + '\n');
-  return { code: 0, lines: [`書いた: ${info} の ${KEY} の ${rel}(${h.version}、${check})`] };
+  fs.writeFileSync(target, JSON.stringify(data, null, 2) + '\n');
+  return { code: 0, lines: [`書いた: ${target} の ${KEY} の ${rel}(${h.version}、${check})`] };
 }
 
 function opt(argv, name) { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; }

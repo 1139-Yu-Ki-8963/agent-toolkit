@@ -147,9 +147,9 @@ t('finish: 外れの回数は種類ごとに数える', () => {
   const w = path.join(tmp, 'work-fin');
   assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 3]);
 });
-t('CLI: --form は、記入の種類ごとの形(assets/schemas/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
+t('CLI: --form は、記入の種類ごとの形(assets/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--form', 'texts'], { encoding: 'utf8' });
-  assert.deepStrictEqual([r.status, r.stdout], [0, fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'schemas', 'texts.schema.json'), 'utf8')]);
+  assert.deepStrictEqual([r.status, r.stdout], [0, fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'texts.schema.json'), 'utf8')]);
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--form', 'nai']).status, 2);
 });
 

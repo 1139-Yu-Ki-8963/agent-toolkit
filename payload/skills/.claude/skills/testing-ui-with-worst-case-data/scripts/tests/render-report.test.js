@@ -226,16 +226,16 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
         for (const id of ['summary', ...M.VIEWPOINTS.map((v, i) => 'vp' + (i + 1)), 'conds']) {
           await page.click('nav button[data-view="' + id + '"]');
           assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, id);
-          assert.strictEqual(await page.$eval('.view:not([hidden])', e => e.id), id);
-          assert.strictEqual(await page.$$eval('.view:not([hidden]) img', is => is.filter(i => !i.complete || i.naturalWidth === 0).length), 0, id);
+          assert.strictEqual(await page.evaluate(() => document.querySelector('.view:not([hidden])').id), id);
+          assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('.view:not([hidden]) img')].filter(i => !i.complete || i.naturalWidth === 0).length), 0, id);
         }
         await page.click('nav button[data-view="summary"]');
         await page.click('tr[data-fix="2"]');
-        assert.strictEqual(await page.$eval('.view:not([hidden]) .fix:not([hidden])', e => e.dataset.no), '2');
+        assert.strictEqual(await page.evaluate(() => document.querySelector('.view:not([hidden]) .fix:not([hidden])').dataset.no), '2');
         await page.click('.view:not([hidden]) .prev');
-        assert.strictEqual(await page.$eval('.view:not([hidden]) .fix:not([hidden])', e => e.dataset.no), '1');
+        assert.strictEqual(await page.evaluate(() => document.querySelector('.view:not([hidden]) .fix:not([hidden])').dataset.no), '1');
         await page.click('.view:not([hidden]) .fix:not([hidden]) .whole');
-        assert.ok(await page.$eval('.view:not([hidden]) .fix:not([hidden]) img', i => i.src === i.dataset.full));
+        assert.ok(await page.evaluate(() => { const i = document.querySelector('.view:not([hidden]) .fix:not([hidden]) img'); return i.src === i.dataset.full; }));
         assert.deepStrictEqual(errors, []);
         await page.close();
       });

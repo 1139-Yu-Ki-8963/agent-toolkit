@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: レポートの中身の JSON と写真の一覧の JSON を、雛形(assets/report/ の mustache の雛形)に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。スクリプトは、HTML の文字列を組み立てず、値(文字列、数、真偽、配列)の組を作って雛形に渡す。
+// 目的: レポートの中身の JSON と写真の一覧の JSON を、雛形(assets/ の mustache の雛形)に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。スクリプトは、HTML の文字列を組み立てず、値(文字列、数、真偽、配列)の組を作って雛形に渡す。
 // 引数: <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
-// 読むもの: report.json、photos.json、写真のファイル、assets/report/ の雛形
+// 読むもの: report.json、photos.json、写真のファイル、assets/ の雛形
 // 書くもの: <書き出す HTML のパス>(崩れのレポート)
 // 終了コード: 0 は正常、2 は呼び出しの誤り
 // 使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { tool } = require('./tool.js');
 
-const TEMPLATE = path.join(__dirname, '..', 'assets', 'report');
+const TEMPLATE = path.join(__dirname, '..', 'assets');
 const WEIGHT = { '使う人が困る': 'w1', '読みにくい': 'w2', '気になる': 'w3' };
 const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out', '一部だけ点検': 'r-out' };
 const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
@@ -23,7 +23,7 @@ const screenName = d => (typeof d.name === 'string' && d.name.trim() !== '' ? d.
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
-// 雛形のフォルダ(assets/report/)の 4 つのファイルを読む。どのファイルも末尾に改行を 1 つ持つ。html はその改行を残し、
+// assets/ の下の雛形の 4 つのファイルを読む。どのファイルも末尾に改行を 1 つ持つ。html はその改行を残し、
 // refs と css と js は、本体の 1 行に埋めるので末尾の改行を外す。
 const PARTS = { html: 'report.html', refs: 'refs.html', css: 'report.css', js: 'report-page.js' };
 function loadTemplate(dir) {

@@ -97,7 +97,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
         await page.setContent('<body><p>a</p><p>b</p><p>c</p><p>d</p></body>');
         // 3 か所を超える場所を渡すため。
         const f = await page.evaluate(P.frames, { locs: [[0], [1], [2], [3]], draw: true });
-        assert.strictEqual(f.rects.length, 3); assert.strictEqual(await page.$$eval('[data-worst-case-frame]', d => d.length), 3);
+        assert.strictEqual(f.rects.length, 3); assert.strictEqual(await page.evaluate(() => document.querySelectorAll('[data-worst-case-frame]').length), 3);
         await page.close();
       });
     await t('赤い枠は、#D92D20 の 3px の線で、渡した要素ごとに重ね、はみ出しを隠す外側の要素の箱の中で止める', async () => {
@@ -107,7 +107,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
         const f = await page.evaluate(P.frames, { locs: [[0, 0], [1]], draw: true });
         // 1 つ目の枠が隠す親の幅 100px で止まり、2 つ目の枠がページの幅に広がることを確かめるため。
         assert.deepStrictEqual(f.rects.map(r => [r.x, r.w]), [[0, 100], [0, 400]]);
-        const st = await page.$$eval('[data-worst-case-frame]', ds => ds.map(d => [getComputedStyle(d).borderTopWidth, getComputedStyle(d).borderTopColor]));
+        const st = await page.evaluate(() => [...document.querySelectorAll('[data-worst-case-frame]')].map(d => [getComputedStyle(d).borderTopWidth, getComputedStyle(d).borderTopColor]));
         assert.deepStrictEqual(st, [['3px', 'rgb(217, 45, 32)'], ['3px', 'rgb(217, 45, 32)']]);
         await page.close();
       });

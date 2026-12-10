@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: ユーザーに見せる文面(質問、確認、宣言、中止の表示、完了の報告、崩れの一覧)を、一時フォルダの JSON から作る。値は、スクリプトが埋める。実行者は、標準出力の文を、そのままチャットに出す。
+// 目的: ユーザーに見せる文面(質問、確認、宣言、中止の表示、完了の報告、崩れの一覧)を、一時フォルダの JSON から作る。値は、スクリプトが埋める。実行者は、標準出力の文を、そのままチャットに出す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): ユーザーに見せる文面のすべてを 1 本で作る。最初の引数(サブコマンド。質問、確認、宣言、中止の表示、完了の報告、崩れの一覧など)で文面の種類を決め、文面ごとに step が違う。文面の作り方(一時フォルダの JSON を読み、置き場を e2ePath で取り、同じ言い回しで書く)が共通なので、サブコマンドごとにスクリプトを分けると、同じ処理を引数だけ変えて何本も書くことになる。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
 // 引数: <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ>] [種類ごとの引数]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target.json、confirmed-input.json、compare.json ほか
 // 書くもの: 標準出力の文面。place-answer のときは confirmed-input.json、record-compare のときは compare.json
@@ -21,6 +21,8 @@
 // 終了コード: 0 は正常、2 は呼び出しの誤りか入力を読めない(標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
+const { e2ePath } = require('./e2e-path.js');
+const { compare } = require('./compare-files.js');
 const path = require('path');
 
 const SK = path.resolve(__dirname, '..');
@@ -94,7 +96,7 @@ function placeItems(ctx) {
   // 書く先のパス
   if (route === 'API') out.dest = { how: 'decided', value: 'なし' };
   // 点検のテストの置き場が e2e/ の規約で決まっていて、末尾の / を除いて名前をつなぐため。
-  else if (route === 'DB') out.dest = { how: 'decided', value: joinDisp(target.kitDir && !none(target.kitDir) ? norm(target.kitDir) : '.', 'work/worst-case').replace(/^\.\//, '') };
+  else if (route === 'DB') out.dest = { how: 'decided', value: joinDisp(target.kitDir && !none(target.kitDir) ? norm(target.kitDir) : '.', e2ePath('', 'work/worst-case/**').replace(/\/$/, '')).replace(/^\.\//, '') };
   // JSON のデータと並べて置く決まりのため。
   else if (target.dataFile && !none(target.dataFile) && /\.json$/i.test(target.dataFile)) out.dest = { how: 'decided', value: norm(path.posix.dirname(posix(target.dataFile))) };
   else if (!none(req.writeTo)) out.dest = { how: 'request', value: req.writeTo };
@@ -237,7 +239,7 @@ function migrateBlock(inp) {
   const lines = ['', '**準備の一式を新しい形へ移す手順**', '- 一式のフォルダ: ' + kit];
   for (const m of inp['移す手順'] || []) lines.push('- ' + m.from + ' → ' + m.to);
   lines.push('- 移し方: 使う人が、書いたファイルを消さずに上の行のとおりに移し、setting-up-e2e-testing を実行し直して e2e.config.ts の読み込み(./services/ を ./lib/services/)と tests の探す先(lib/ と cases/)を書き直す。リポジトリの外に置いた前のパスワードのファイルは、中身を secrets/users.env の利用者ごとの 3 行の形に書き直して置く。');
-  lines.push('- この実行: 前の形のパスのまま点検し、点検のテストを ' + kit + '/work/worst-case/ に、アダプタを ' + kit + '/screens/ に、崩れのレポートを ' + kit + '/reports/ に書く。');
+  lines.push('- この実行: 前の形のパスのまま点検し、点検のテストを ' + kit + '/' + e2ePath('', 'work/worst-case/**') + ' に、アダプタを ' + kit + '/' + e2ePath('', 'screens/<画面>/', { 画面: '' }) + ' に、崩れのレポートを ' + kit + '/' + e2ePath('', 'reports/') + ' に書く。');
   return lines.join('\n') + '\n';
 }
 function overwriteFiles(ctx) {
@@ -305,13 +307,8 @@ function toolsQuestion(a) {
 }
 function recordCompare(ctx, a) {
   if (!a.output || !a.path || !a.write) fail('使い方: --output、--path、--write がない');
-  const content = fs.readFileSync(a.write);
-  let result;
-  try {
-    const st = fs.statSync(path.resolve(ctx.cwd, a.path));
-    if (!st.isFile()) fail('書く先がファイルでない: ' + a.path);
-    result = content.equals(fs.readFileSync(path.resolve(ctx.cwd, a.path))) ? '同じ' : '違う';
-  } catch (e) { if (e.code === 'ENOENT') result = 'なし'; else throw e; }
+  // 書く先がないときは「なし」、中身が同じなら「同じ」、違えば「違う」。比べ方は compare-files.js と 1 つにそろえるため。
+  const result = compare(a.write, path.resolve(ctx.cwd, a.path));
   const file = path.join(ctx.tmp, 'compare.json');
   const cmp = fs.existsSync(file) ? readJson(file, 'compare.json') : {};
   const arr = (cmp[a.output] || []).filter(e => e.path !== a.path);

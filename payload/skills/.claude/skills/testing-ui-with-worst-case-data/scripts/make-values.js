@@ -114,6 +114,7 @@ function make(d) {
   values.push({ viewpoint: '1 件', item: 'すべての行', label: '1 件', search: [], state: 'one' });
   values.push({ viewpoint: '1,000 件', item: 'すべての行', label: '1,000 件', search: [], state: 'many' });
   // 画面の状態ごとに入れるデータを決め、1,000 件の組で件数の多い画面を見るため。
+  // sets の 6 つの組は、sample(ふだんのデータ)、worst(点検用のデータ)、empty(0 件)、one(1 件)、many(1,000 件)、stop(処理が止まる値)とする。実行者はデータの全文を書かず、--data がこの sets を値を変えずにそのまま入れて書く。
   const sets = { sample: [normal, normal, normal], worst, empty: [], one: [normal], many: Array.from({ length: 1000 }, (_, i) => worst[i % worst.length]), stop };
   return { normal, sets, rows, values };
 }

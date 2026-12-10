@@ -72,6 +72,7 @@ const INFO_OK = () => ({
     ログイン: { urls: { loginUrl: val('/login'), homeUrl: val('/orders') } },
     アカウント: { usersFile: val('e2e/secrets/users.env'), addMethod: val('e2e の seed で足す(seed.ts の addTestUsers)') },
     データ: {
+      db: { kind: val('project') },
       counting: { listQuery: val(QUERY), dbFile: val('なし') },
       cleanupRows: [{ id: 'sessions', name: 'sessions', value: 'ユーザー名の頭が e2e- の行', evidence: EV }],
       requiredData: [
@@ -326,7 +327,7 @@ try {
   makeOk(noTry);
   fs.rmSync(path.join(noTry, 'work/results/try/report.json'));
   const rnt = run(noTry, {}, '結合');
-  check('試しの実行の report.json がないと、計画と prep が 2 で、ないファイルと作る step を出す', code(rnt.stdout, '計画と prep') === '2' && rnt.stdout.includes('work/results/try/report.json がない(setting-up-e2e-testing の step 8-5 の') && !rnt.stdout.includes('generated.env もない'), rnt.stdout.trim());
+  check('試しの実行の report.json がないと、計画と prep が 2 で、ないファイルと作る step を出す', code(rnt.stdout, '計画と prep') === '2' && rnt.stdout.includes('work/results/try/report.json がない(setting-up-e2e-testing の step 8-7 の') && !rnt.stdout.includes('generated.env もない'), rnt.stdout.trim());
   fs.rmSync(path.join(noTry, 'secrets/generated.env'));
   const rnt2 = run(noTry, {}, '結合');
   check('secrets/generated.env もないときは、generated.env を書くことも出す', code(rnt2.stdout, '計画と prep') === '2' && rnt2.stdout.includes('secrets/generated.env もない(足した利用者の乱数のパスワードは、setting-up-e2e-testing で'), rnt2.stdout.trim());

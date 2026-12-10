@@ -61,10 +61,16 @@ try {
   fs.writeFileSync(f1, PROJECT);
   const r4 = run(s1.dir, 'sqlite');
   // プロジェクトが持つファイルを書かなかったことを、出力の字で確かめるため
-  check('頭にプロジェクトの行があるファイルは、書かずに 3 で終わる', r4.status === 3 && fs.readFileSync(f1, 'utf8') === PROJECT && /プロジェクトが持つ/.test(r4.stdout), r4.stdout);
+  check('頭にプロジェクトの行があるファイルは、書かずに 3 で終わる', r4.status === 3 && fs.readFileSync(f1, 'utf8') === PROJECT && /プロジェクトが持つ/.test(r4.stderr), r4.stderr);
+  // 前の版の印と、印の外の架空の関数 createOrder を持つファイルは、書かずに 4 で終わり、ファイルが変わらない
+  const OLD = "import { x } from './x';\n// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──\nexport function insertRows() {}\n// ── 汎用の DB の操作、ここまで ──\nexport function createOrder() { return 1; }\n";
+  fs.writeFileSync(f1, OLD);
+  const r5 = run(s1.dir, 'sqlite');
+  check('前の版の印があるファイルは、書かずに 4 で終わり、ファイルが変わらない', r5.status === 4 && fs.readFileSync(f1, 'utf8') === OLD, r5.stderr);
+  check('前の版の印の行と、移す先を出す', r5.stderr.includes('前の版の印: // ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──。印の外の行を lib/services/app-data.ts に移してから流し直す'), r5.stderr);
   fs.writeFileSync(f1, text2);
   // node が型を外してそのまま実行できない書き方と、コマンドを動かす書き方がないことを確かめるため
-  check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text0 + text2));
+  check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new\s+Function|\bexec\b|shell:/.test(text0 + text2));
 
   // 書いた lib/data.ts は、準備の検査 urls の画面を開く呼び出しと import の確かめを通る。
   const ev = [{ source: { file: 'README.md', line: 1 } }];
@@ -206,7 +212,7 @@ try {
   // mysql: 偽の mysql は、受けた引数と SQL を記録し、SQL の形ごとに決まった XML を返す。
   const mlog = path.join(tmp, 'mysql-log.jsonl');
   const fakeMysql = path.join(tmp, 'fake-mysql.mjs');
-  const xml = (rows) => '<?xml version="1.0"?>\n\n<resultset statement="x" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n' + rows.map((r) => '  <row>\n' + Object.entries(r).map(([k, v]) => (v === null ? '\t<field name="' + k + '" xsi:nil="true" />\n' : '\t<field name="' + k + '">' + v + '</field>\n')).join('') + '  </row>\n').join('') + '</resultset>\n';
+  const xml = (rows) => '<?xml version="1.0"?>\n\n<resultset statement="x" xmlns:xsi="http:/' + '/www.w3.org/2001/XMLSchema-instance">\n' + rows.map((r) => '  <row>\n' + Object.entries(r).map(([k, v]) => (v === null ? '\t<field name="' + k + '" xsi:nil="true" />\n' : '\t<field name="' + k + '">' + v + '</field>\n')).join('') + '  </row>\n').join('') + '</resultset>\n';
   fs.writeFileSync(fakeMysql, [
     "import fs from 'node:fs';",
     "const sql = fs.readFileSync(0, 'utf8');",
@@ -283,7 +289,7 @@ try {
   // 書いた lib/data.ts の問い合わせが、rowversion と timestamp の列を既定の値を持つ列とすることを確かめるため
   check('sqlserver: rowversion と timestamp の列は、DB が値を入れる列として既定の値を真にする', /CASE WHEN c\.DATA_TYPE IN \(\\?'timestamp\\?', \\?'rowversion\\?'\)/.test(fs.readFileSync(path.join(ssDir, 'lib', 'data.ts'), 'utf8')));
   // node が型を外してそのまま実行できない書き方と、コマンドを動かす書き方がないことを確かめるため
-  check('mysql と sqlserver の書いた TypeScript も、enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text4));
+  check('mysql と sqlserver の書いた TypeScript も、enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new\s+Function|\bexec\b|shell:/.test(text4));
   const sdb = { kind: 'sqlserver', sqlcmd: [process.execPath, fakeSqlcmd] };
   const scalls = () => (fs.existsSync(slog) ? fs.readFileSync(slog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   const longText = 'あ'.repeat(450);

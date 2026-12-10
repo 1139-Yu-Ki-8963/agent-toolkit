@@ -88,13 +88,14 @@ const USERS_LIB = [
   "import { parseEnv } from 'node:util';",
   "const FILES = ['../secrets/users.env', '../secrets/generated.env'].map((p) => new URL(p, import.meta.url));",
   "const nameOf = (key) => key.toLowerCase().replaceAll('_', '-');",
-  'function readUsers(file) {',
+  'function readUsers(file, dropIncomplete) {',
   '  if (!existsSync(file)) return [];',
   "  const env = parseEnv(readFileSync(file, 'utf8'));",
-  '  const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).sort();',
+  "  const whole = (k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '');",
+  '  const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).filter((k) => !dropIncomplete || whole(k)).sort();',
   "  return keys.map((key) => ({ name: nameOf(key), role: env[`E2E_USER_${key}_ROLE`] ?? '', username: env[`E2E_USER_${key}_ID`], password: env[`E2E_USER_${key}_PASSWORD`] ?? '' }));",
   '}',
-  'const [existing, added] = FILES.map(readUsers);',
+  'const [existing, added] = FILES.map((f, i) => readUsers(f, i === 0));',
   'export const users = [...existing, ...added].map(({ name, role }) => ({ name, role }));',
   'export function userFor(role) {',
   '  const u = users.find((x) => x.role === role);',
@@ -143,7 +144,7 @@ try {
   // 例 1(注文の一覧と詳細): 呼び名「店員か店長」は役割ごとの利用者(店員と店長)で、呼び名「店員」は店員の利用者で引く。TC-004 は前提条件が形に合わない。
   const MD1 = '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
     + '| TC-001 | だれ: 店員か店長。画面: 注文の一覧(/orders?status=open)。データ: 注文が 1 件ある。 | なし |\n'
-    + '| TC-002 | だれ: 店員。画面: 注文の詳細(https://shop.example.test/orders/:id、仮-1)。データ: 注文が 2 件ある。 | TC-001 |\n'
+    + '| TC-002 | だれ: 店員。画面: 注文の詳細(https://shop.example.com/orders/:id、仮-1)。データ: 注文が 2 件ある。 | TC-001 |\n'
     + '| TC-003 | だれ: 店員。画面: 決済(仮-2)。データ: 注文が 2 件ある。 | TC-002 |\n'
     + '| TC-004 | 注文が 1 件ある | TC-003 |\n';
   w('元/テストケース-結合.md', MD1);
@@ -249,7 +250,12 @@ try {
     w('secrets/users.env', `E2E_USER_ADMIN_ID=admin.r5t1\nE2E_USER_ADMIN_PASSWORD=Zq9-admin-Hh3\nE2E_USER_CLERK_ROLE=店員\nE2E_USER_CLERK_PASSWORD=Zq9-clerk-Xw7\nE2E_USER_SHORT_ID=short.m2n4\nE2E_USER_SHORT_ROLE=店長\nE2E_USER_SHORT_PASSWORD=ab12\nAPP_TOKEN=Zq9-token-Kk8\n`);
     const p1 = run('accounts', '-', 'info/準備情報.json');
     // 出力の行を、一部の字「secrets/users.env の ADMIN」で見分けるため
-    check('accounts は secrets の 3 行がそろわない利用者と、6 字より短いパスワードと、形の違う変数を、名前と数だけで出す', p1.status === 1 && /secrets\/users\.env の ADMIN: _ROLE の行がない/.test(p1.stdout) && /secrets\/users\.env の CLERK: _ID の行がない/.test(p1.stdout) && /secrets\/users\.env の SHORT: パスワードが 6 字より短い/.test(p1.stdout) && /secrets\/users\.env: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が 1 個/.test(p1.stdout) && noValues(p1.stdout, ['admin.r5t1', 'Zq9-admin-Hh3', 'Zq9-clerk-Xw7', 'short.m2n4', 'ab12', 'Zq9-token-Kk8']), p1.stdout);
+    check('accounts は 3 行がそろわない既存の利用者を違反にせず、6 字より短いパスワードと、形の違う変数を、名前と数だけで出す', p1.status === 1 && !/ADMIN|CLERK/.test(p1.stdout) && /secrets\/users\.env の SHORT: パスワードが 6 字より短い/.test(p1.stdout) && /secrets\/users\.env: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が 1 個/.test(p1.stdout) && noValues(p1.stdout, ['admin.r5t1', 'Zq9-admin-Hh3', 'Zq9-clerk-Xw7', 'short.m2n4', 'ab12', 'Zq9-token-Kk8']), p1.stdout);
+    // 3 行がそろわない既存の利用者が lib/users.mjs の users に残る(除かない)形の lib/users.mjs を作るため
+    usersLib(USERS_LIB.replace('.filter((k) => !dropIncomplete || whole(k))', ''));
+    const p1b = run('accounts', '-', 'info/準備情報.json');
+    check('accounts は、3 行がそろわない既存の利用者を lib/users.mjs が除かないときに、その利用者の名前を出す', p1b.status === 1 && /lib\/users\.mjs の users に、3 行がそろわない既存の利用者 ADMIN がいる/.test(p1b.stdout) && noValues(p1b.stdout, ['admin.r5t1', 'Zq9-admin-Hh3', 'Zq9-clerk-Xw7']), p1b.stdout);
+    usersLib();
     sec(S1);
   }
   const p2 = sx([U_CLERK], [['CLERK', '店員', 'e2e-clerk', 'Zq9-gen-Cc1'], ['MANAGER', '店長', 'e2e-manager', 'Zq9-gen-Mm2'], ['E2E_BOSS', '店長', 'boss.w9e3', 'Zq9-gen-Bb3']]);
@@ -362,7 +368,7 @@ try {
   // undecided: 前提条件の「画面:」の仮-番号。例 3(注文の決済)は、画面の URL の提案を持つ行と、値の根拠の提案しか持たない行。
   w('元/テストケース-画面.md', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
     + '| TC-021 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n'
-    + '| TC-022 | だれ: 店長。画面: 返金(https://shop.example.test/refunds、仮-5)。データ: 注文が 1 件ある。 | なし | 1. 「返金する」を押す。 | 1. 「返金済み」と出る。 |\n'
+    + '| TC-022 | だれ: 店長。画面: 返金(https://shop.example.com/refunds、仮-5)。データ: 注文が 1 件ある。 | なし | 1. 「返金する」を押す。 | 1. 「返金済み」と出る。 |\n'
     + '| TC-023 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n');
   w(M('画面'), `| ID | 種類 |\n|---|---|\n| TC-021 | 値を決めていない |\n| TC-022 | 一致 |\n| TC-023 | 値を決めていない |\n\n${PROPOSAL}| TC-021 | 画面: 決済(仮-4)。 | 画面: 決済(<決める値: 決済の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-4)。決める値がない | |\n| TC-023 | 画面: 決済(仮-4)。 | 画面: 決済(/orders/:id/pay)。 | テストケースが値を決めていない(仮-4)。docs/設計/決済.md:5 | |\n`);
   const us = run('undecided', '元/テストケース-画面.md', M('画面'));
@@ -585,17 +591,17 @@ try {
   const ok = urls(MD1, GUIDE_URL, {
     'lib/auth.setup.e2e.ts': "await app.open('/login');\nawait app.open('/home');\n",
     'cases/結合/結合-TC-001.e2e.ts': "import { test } from '../../lib/fixtures.ts';\nimport { make } from '../../lib/data.ts';\n// app.open('/orders/9') はコメントなので拾わない\ntest('結合-TC-002 の名前を持つ題名', async () => {\n  await app.open('/orders?status=open');\n  await app.open(`/orders?status=open`);\n  await clearState();\n  await app.open('/login');\n});\n",
-    'work/.e2e/try-files/試し-TC-002.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\nawait page.goto(`https://shop.example.test/orders/${order.id}`);\n",
+    'work/.e2e/try-files/試し-TC-002.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\nawait page.goto(`https://shop.example.com/orders/${order.id}`);\n",
     'cases/結合/準備の確かめ.e2e.ts': "describe('[準備] 結合-TC-003', () => {\n  test('読む手段で対象のデータを読める', async ({ services }) => { await services.db.countRows(); });\n});\n",
     'lib/fixtures.ts': "export const f = async ({ request }) => { await request.post('/api/orders'); };\n",
   });
   check('urls は ID ごとの始まりの画面と、clearState のあとのログインの画面と、準備の確かめの群を合格にし、lib/users.mjs の雛形を違反にしない', ok.status === 0, ok.stdout);
   // テストは userFor で利用者の名前を引き、credentials.user(userFor('店員')) のあとにログインの画面を開いてよい。
   const uf = urls(MD1, GUIDE_URL, {
-    'cases/結合/結合-TC-002.e2e.ts': "import { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\ntest('結合-TC-002', { session: userFor('店員') }, async ({ app, credentials }) => {\n  await app.open('https://shop.example.test/orders/12');\n  const user = credentials.user(userFor('店員'));\n  await app.open('/login');\n});\n",
+    'cases/結合/結合-TC-002.e2e.ts': "import { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\ntest('結合-TC-002', { session: userFor('店員') }, async ({ app, credentials }) => {\n  await app.open('https://shop.example.com/orders/12');\n  const user = credentials.user(userFor('店員'));\n  await app.open('/login');\n});\n",
   });
   check('urls は lib/users.mjs の userFor の import と、credentials.user(userFor(…)) のあとのログインの画面を合格にする', uf.status === 0, uf.stdout);
-  const uf2 = urls(MD1, GUIDE_URL, { 'cases/結合/結合-TC-002.e2e.ts': "import { userFor } from '../../lib/users.mjs';\nawait app.open('https://shop.example.test/orders/12');\nawait app.open('/login');\n" });
+  const uf2 = urls(MD1, GUIDE_URL, { 'cases/結合/結合-TC-002.e2e.ts': "import { userFor } from '../../lib/users.mjs';\nawait app.open('https://shop.example.com/orders/12');\nawait app.open('/login');\n" });
   check('urls は credentials.user( も clearState( もないログインの画面を出す', uf2.status === 1 && uf2.stdout.includes('cases/結合/結合-TC-002.e2e.ts:3: /login'), uf2.stdout);
   // 前提条件の「画面:」が仮-番号の行は、準備情報の画面.screens に同じ名前の画面があっても、URL を開かせない。例 1(注文の決済、仮-2)と例 2(図書の貸し出しの一覧、仮-1)。
   const tmp1 = urls(MD1, GUIDE_URL, { 'cases/結合/結合-TC-003.e2e.ts': "await app.open('/orders/5/pay');\n" });
@@ -628,7 +634,7 @@ try {
       "window.location.assign('/admin');",
       "await page.navigate('/admin');",
       "await page.visit('/admin');",
-      "await app.open('https://other.example.test/loans/3');",
+      "await app.open('https://other.example.com/loans/3');",
       "await app.open(`/loans/${a ? '1' : '2'}`);",
       "await app.open(`/loans/${id}?x=1&y=2`);",
       "await app.open('/loans/4', { wait: true });",
@@ -669,11 +675,11 @@ try {
   const t1u = urls(MD1, GUIDE_URL, {
     'lib/data.ts': PREP_DATA, 'lib/services/db.ts': SERVICE, 'lib/services/state.ts': STATE, 'lib/fixtures.ts': FIXTURES,
     'lib/auth.setup.e2e.ts': AUTH, 'cases/結合/準備の確かめ.e2e.ts': PREPCHECK, 'cases/結合/試し-TC-001.e2e.ts': TRY,
-    'cases/結合/結合-TC-002.e2e.ts': "import { expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\ntest('結合-TC-002', { session: userFor('店員') }, async ({ app, screen }) => {\n  await app.open('https://shop.example.test/orders/12');\n  await clearState();\n  await app.open('/login');\n});\n",
+    'cases/結合/結合-TC-002.e2e.ts': "import { expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\ntest('結合-TC-002', { session: userFor('店員') }, async ({ app, screen }) => {\n  await app.open('https://shop.example.com/orders/12');\n  await clearState();\n  await app.open('/login');\n});\n",
   });
   check('urls は雛形のとおりに作った e2e のフォルダ(例 1)を合格にする', t1u.status === 0, t1u.stdout);
   // 例 2(図書の貸し出しと返却。DB のサービスがなく、件数を数えるだけのサービスと、積み重ねた fixture と、API だけの行を持つ)。
-  const MD3 = '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 貸し出しの一覧(仮-1)。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 利用者。画面: なし(API: 貸し出しの API)。データ: 本が 1 冊ある。 |\n| BK-03 | だれ: 司書。画面: 返却(https://lib.example.test/returns?shelf=a、仮-2)。データ: 貸し出し中の本が 1 冊ある。 |\n';
+  const MD3 = '| ID | 前提条件 |\n|---|---|\n| BK-01 | だれ: 利用者。画面: 貸し出しの一覧(仮-1)。データ: 本が 1 冊ある。 |\n| BK-02 | だれ: 利用者。画面: なし(API: 貸し出しの API)。データ: 本が 1 冊ある。 |\n| BK-03 | だれ: 司書。画面: 返却(https://lib.example.com/returns?shelf=a、仮-2)。データ: 貸し出し中の本が 1 冊ある。 |\n';
   const t2u = urls(MD3, (d) => { d.categories.画面.screens = [scr('貸し出しの一覧', '/loans')]; }, {
     // 注文の表の名前 Order を、本の表の名前 Book に置き換えるため
     'lib/data.ts': PREP_DATA.replace(/Order/g, 'Book'),
@@ -682,7 +688,7 @@ try {
     'cases/単体/準備の確かめ.e2e.ts': "import { describe, expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\ndescribe('[準備] 単体-BK-02', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', async ({ services, oneBook }) => {\n    expect(await services.seed.countRows()).toBeTruthy();\n  });\n});\ndescribe(\"[準備] 単体-BK-03\", { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'librarian' }, async ({ app, lentBook }) => {\n    await app.open('/returns?shelf=a');\n  });\n});\n",
     // 結合の試しのファイルを、単体の BK-01 の、前提条件の画面を開かない試しのファイルに置き換えるため
     'cases/単体/試し-BK-01.e2e.ts': TRY.replace(/結合-TC-001/g, '単体-BK-01').replace(/TC-001/g, 'BK-01').replace("  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n", "  // 前提条件の画面は仮-1 で、テストケースが URL を決めていないので開かない。\n").replace(/oneOrder/g, 'oneBook'),
-    'work/.e2e/try-files/試し-BK-03.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.test/returns?shelf=a');\n});\n",
+    'work/.e2e/try-files/試し-BK-03.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.com/returns?shelf=a');\n});\n",
   }, '単体');
   check('urls は雛形のとおりに作った e2e のフォルダ(例 2)を合格にする', t2u.status === 0, t2u.stdout);
   const tmp2 = urls(MD3, (d) => { d.categories.画面.screens = [scr('貸し出しの一覧', '/loans')]; }, { 'work/.e2e/try-files/試し-BK-01.e2e.ts': "await app.open('/loans');\n", 'cases/単体/試し-BK-01.e2e.ts': "await app.open('/loans');\n" }, '単体');
@@ -716,7 +722,7 @@ try {
     'cases/単体/sub/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
     'cases/結合/単体-BK-01.e2e.ts': "await app.open('/loans');\n",
     'lib/helpers/run.ts': "import '../../cases/単体/単体-BK-01.e2e.ts';\nimport x from '/tmp/x.mjs';\nimport y from '#internal/y';\nimport { createRequire } from 'node:module';\nconst req = createRequire(import.meta.url);\nimport z from 'file:///tmp/z.mjs';\n",
-    'cases/単体/単体-BK-03.e2e.ts': "await app.open('https://lib.example.test/returns?shelf=a');\n",
+    'cases/単体/単体-BK-03.e2e.ts': "await app.open('https://lib.example.com/returns?shelf=a');\n",
   }, '単体');
   const h2 = (x) => pq.stdout.includes(x);
   check('urls は cases/<工程>/ の直下でないテストの名前のファイルと、別の工程のフォルダのファイルを、ID を持たない部品として出す', pq.status === 1 && h2('lib/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && h2('cases/単体/sub/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && h2('cases/結合/単体-BK-01.e2e.ts:1: /loans(テストケースの ID を持たない') && !h2('cases/単体/単体-BK-03.e2e.ts:1:'), pq.stdout);
@@ -741,7 +747,7 @@ try {
   const LIB_LOGIN = (d) => { d.categories.ログイン.urls = { loginUrl: v('/signin'), homeUrl: v('/books') }; };
   const a2 = urls(MD3, LIB_LOGIN, {
     'lib/auth.setup.e2e.ts': "await page.goto('/signin');\nawait page.goto('/loans');\nawait page.goto('/books');\n",
-    'cases/単体/単体-BK-03.e2e.ts': "import { userFor } from '../../lib/users.mjs';\nawait app.open('https://lib.example.test/returns?shelf=a');\nawait credentials.user(userFor('司書'));\nawait app.open('/signin');\n",
+    'cases/単体/単体-BK-03.e2e.ts': "import { userFor } from '../../lib/users.mjs';\nawait app.open('https://lib.example.com/returns?shelf=a');\nawait credentials.user(userFor('司書'));\nawait app.open('/signin');\n",
   }, '単体');
   // 出力の行を、一部の字「単体-BK-03」で見分けるため
   check('urls は準備情報のログインの画面(/signin)を、auth.setup とテストの入り直しに許し、auth.setup が開く途中の画面を出す', a2.status === 1 && a2.stdout.includes('lib/auth.setup.e2e.ts:2: /loans(auth.setup が開いてよい URL: /signin、/books)') && !/単体-BK-03/.test(a2.stdout), a2.stdout);
@@ -868,6 +874,41 @@ try {
   const ch1 = run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', 'info/準備情報-数.json');
   // 出力の行を、一部の字「listQuery「」が、準備情報の」で見分けるため
   check('counts は表 1 つだけを手で書いた counts.json(サーバーの DB)を、問い合わせの文と消した行がないとして出す', ch1.status === 1 && /listQuery「」が、準備情報の データ\.counting\.listQuery と違う/.test(ch1.stdout) && /removed\(removeLoginRows が表ごとに消した行の数\)がない/.test(ch1.stdout) && /sessions: 準備情報の データ\.cleanupRows の表が/.test(ch1.stdout), ch1.stdout);
+  // dbFile が「なし」のとき、DB から表の一覧を取り直して tables と比べる(例 1 の続き。コンテナの DB は、起動済みの環境)。
+  {
+    // 受けた SQL にかかわらず、表 orders と order_items の列を JSON で返す偽の psql(DB を取り直す部品が、実際に DB のコマンドを実行することを見るため)
+    const fake = path.join(tmp, 'fake-psql.mjs');
+    fs.writeFileSync(fake, "#!/usr/bin/env node\nprocess.stdin.resume(); process.stdin.on('end', () => { const col = (tbl) => ({ tbl, name: 'id', type: 'text', nullable: false, pk: true, dflt: false, len: null }); console.log(JSON.stringify([col('orders'), col('order_items'), col('jobs'), col('sessions'), col('login_logs')])); });\n");
+    fs.chmodSync(fake, 0o755);
+    const live = (d) => { d.categories.環境.shape.shape = v('起動済みのテスト専用の環境を使う'); d.categories.データ.db = { kind: v('postgres'), command: v(JSON.stringify([fake])), checkColumn: v('orders: note'), marker: v('E2E-土台-') }; };
+    const crudSrc = spawnSync(process.execPath, [path.join(path.dirname(script), 'write-db-crud.mjs'), tmp, 'postgres'], { encoding: 'utf8' });
+    const counts = (info) => run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', info);
+    w('work/results/try/counts.json', JSON.stringify(C1));
+    wi('info/準備情報-数-取り直し.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), live);
+    // listQuery の文は、lib/ のコードに要るので、write-db-crud.mjs が書いた lib/data.ts の後ろに足す
+    fs.appendFileSync(path.join(tmp, 'lib', 'data.ts'), `\nexport const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
+    check('counts は、DB から取り直した表の一覧が tables と同じなら、dbFile が「なし」でも合格にする', crudSrc.status === 0 && counts('info/準備情報-数-取り直し.json').status === 0, counts('info/準備情報-数-取り直し.json').stdout);
+    w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: ['orders', 'order_items', 'jobs', 'sessions'], before: { orders: 3, order_items: 5, jobs: 0, sessions: 0 }, after: { orders: 3, order_items: 5, jobs: 0, sessions: 0 } }));
+    const gap = counts('info/準備情報-数-取り直し.json');
+    // 出力の行を、一部の字「DB から取り直した表の一覧にあり」で見分けるため
+    check('counts は、DB から取り直した表の一覧にあり tables にない表を出す', gap.status === 1 && /login_logs: DB から取り直した表の一覧にあり、work\/results\/try\/counts\.json の tables にない/.test(gap.stdout), gap.stdout);
+    w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: [...C1.tables, 'audit_logs'], before: { ...C1.before, audit_logs: 0 }, after: { ...C1.after, audit_logs: 0 } }));
+    const extra = counts('info/準備情報-数-取り直し.json');
+    check('counts は、tables にあり DB から取り直した表の一覧にない表を出す', extra.status === 1 && /audit_logs: work\/results\/try\/counts\.json の tables にあり、DB から取り直した表の一覧にない/.test(extra.stdout), extra.stdout);
+    // DB のコマンドを実行できないとき: 起動済みの環境は違反、実行のたびに立てて止める環境は、実行のあとに DB がないので違反にしない。
+    w('work/results/try/counts.json', JSON.stringify(C1));
+    const gone = (d) => { live(d); d.categories.データ.db.command = v(JSON.stringify([path.join(tmp, 'ない-psql')])); };
+    const down = counts(wi('info/準備情報-数-つながらない.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), gone));
+    check('counts は、起動済みの環境の DB の表の一覧を取り直せないときを出す', down.status === 1 && /DB の表の一覧を取り直せない/.test(down.stdout), down.stdout);
+    const stopped = counts(wi('info/準備情報-数-止めた.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), (d) => { gone(d); d.categories.環境.shape.shape = v('実行のたびに立てて止める'); }));
+    check('counts は、実行のたびに立てて止める環境の DB の表の一覧を取り直せないときを、違反にせず「取り直さなかった」で出す', stopped.status === 0 && /表の一覧を取り直さなかった: DB の表の一覧を取り直せない/.test(stopped.stdout), stopped.stdout);
+    const noList = counts(wi('info/準備情報-数-不明.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), (d) => { live(d); d.categories.データ.db.command = v('psql'); }));
+    check('counts は、データ.db.command が JSON の配列でないときを出す', noList.status === 1 && /データ\.db\.command が、コマンドと引数の JSON の配列/.test(noList.stdout), noList.stdout);
+    w('lib/data.ts', `export const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
+    const noFn = counts('info/準備情報-数-取り直し.json');
+    check('counts は、lib/data.ts が listColumns を export しないときを出す', noFn.status === 1 && /lib\/data\.ts が、listColumns を export しない/.test(noFn.stdout), noFn.stdout);
+    rm('lib/data.ts');
+  }
   // 例 2(図書の貸し出しと返却。ファイルの DB): 準備の検査が DB のファイルから表の一覧を読み、表 1 つだけの counts.json を出す。
   rm('lib/data.ts');
   const { DatabaseSync } = await import('node:sqlite');
@@ -1092,7 +1133,7 @@ try {
   check('info は形に合わない確かめに使う表と列と、E2E- で始まらない目印を出す', in8.status === 1 && /checkColumn が「orders」/.test(in8.stdout) && /marker が「TEST-」で、E2E- で始まらない/.test(in8.stdout), in8.stdout);
   const in9 = gi('info/準備情報-選択肢.json', (d) => { d.categories.環境.shape.shape = v('その都度'); d.categories.データ.db.kind = v('oracle'); });
   // 出力の行を、一部の字「"その都度" は」で見分けるため
-  check('info は閉じた選択肢に合わない形と DB の種類を出す', in9.status === 1 && /"その都度" は/.test(in9.stdout) && /"oracle" は sqlite、postgres、mysql、sqlserver のどれでもない/.test(in9.stdout), in9.stdout);
+  check('info は閉じた選択肢に合わない形と DB の種類を出す', in9.status === 1 && /"その都度" は/.test(in9.stdout) && /"oracle" は sqlite、postgres、mysql、sqlserver、project のどれでもない/.test(in9.stdout), in9.stdout);
   for (const k of ['postgres', 'mysql', 'sqlserver']) { const g = gi(`info/準備情報-${k}.json`, (d) => { d.categories.データ.db.kind = v(k); }); check(`info は DB の種類の ${k} を受け付ける`, g.status === 0, g.stdout); }
   const in10 = gi('info/準備情報-題名.json', (d) => { d.meta.title = '注文の店の準備'; });
   // 出力の行を、一部の字「「注文の店 E2E テスト準備情報」でない」で見分けるため

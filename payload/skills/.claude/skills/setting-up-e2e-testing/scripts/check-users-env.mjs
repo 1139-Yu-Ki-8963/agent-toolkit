@@ -2,10 +2,11 @@
 // 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの md の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
 // 引数: "<e2e のフォルダ>" ["<テストケースの md>"]
 // 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの md
-// 書くもの: なし(<名前>、呼び名、ファイルの名前、数だけを JSON で標準出力に出す)
+// 書くもの: なし(<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけを JSON で標準出力に出し、除いた利用者の行を標準エラーにも出す)
 // 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
 // テストケースの md を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
-// 出力に出すのは、<名前>、呼び名、ファイルの名前、数だけとする。ID とパスワードの値は出さない。
+// users.env の利用者のうち、ID、ROLE、PASSWORD の 3 行がそろわない(行がないか、値が空の)利用者は、使わないので除く。除いた利用者ごとに、「除いた利用者: <名前>。足りない行: <E2E_USER_<名前>_ID などを読点で並べたもの>」の行を出す。
+// 出力に出すのは、<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけとする。ID とパスワードの値は出さない。
 // check-e2e-setup.mjs は、関数 readSecrets、inspectSecrets、rolesOf を import して使う。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,8 +23,10 @@ export const userName = (key) => key.toLowerCase().replaceAll('_', '-');
 
 // secrets の 2 つのファイルを読み、利用者ごとの { file, key, name, role, id, password } の配列と、ファイルごとの読み取りの結果を返す。値を持つので、出力に出さない。
 // 利用者は、users.env が先で、ファイルの中は <名前> の順。ファイルがないときは、そのファイルの利用者を 0 人とする。
+// users.env の利用者のうち 3 行がそろわないものは、users に入れず、excluded に { key, name, missing(足りない変数の名前の配列) } で入れる。
 export function readSecrets(e2eDir) {
   const users = [];
+  const excluded = [];
   const files = {};
   for (const file of SECRET_FILES) {
     const p = path.join(e2eDir, 'secrets', file);
@@ -41,11 +44,17 @@ export function readSecrets(e2eDir) {
     // 利用者の順を、ファイルの中の <名前> の順に決めるため
     for (const key of [...byKey.keys()].sort()) {
       const x = byKey.get(key);
+      const missing = ['ID', 'ROLE', 'PASSWORD'].filter((k) => (x[k] ?? '') === '').map((k) => `E2E_USER_${key}_${k}`);
+      // 既存の利用者(users.env)の 3 行がそろわない利用者を使わないため
+      if (file === 'users.env' && missing.length > 0) { excluded.push({ key, name: userName(key), missing }); continue; }
       users.push({ file, key, name: userName(key), id: x.ID, role: x.ROLE, password: x.PASSWORD });
     }
   }
-  return { users, files };
+  return { users, files, excluded };
 }
+
+// 除いた利用者 1 人の、出力の行。
+export const excludedLine = (x) => `除いた利用者: ${x.key}。足りない行: ${x.missing.join('、')}`;
 
 // 括弧(半角と全角)と鉤括弧の外の字で区切る。
 function splitOutside(s, sep) {
@@ -88,7 +97,7 @@ function namesInMd(text) {
 
 // secrets の 2 つのファイルの形と、md を渡したときは呼び名ごとの利用者を調べる。戻り値は、出力の JSON の中身(値を持たない)。
 export function inspectSecrets(e2eDir, mdPath) {
-  const { users, files } = readSecrets(e2eDir);
+  const { users, files, excluded } = readSecrets(e2eDir);
   const problems = [];
   for (const file of SECRET_FILES) if (files[file].other > 0) problems.push(`${file}: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が ${files[file].other} 個`);
   for (const u of users) {
@@ -108,6 +117,7 @@ export function inspectSecrets(e2eDir, mdPath) {
     generatedFile: files['generated.env'].exists ? 'ある' : 'ない',
     users: users.filter((u) => u.file === 'users.env').map((u) => u.key),
     generated: users.filter((u) => u.file === 'generated.env').map((u) => u.key),
+    excluded: excluded.map(excludedLine),
     problems,
   };
   if (mdPath === undefined) return out;
@@ -136,7 +146,9 @@ function main(args) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`);
   if (md !== undefined && !fs.existsSync(md)) stop(`テストケースの md がない: ${md}`);
   try {
-    console.log(JSON.stringify(inspectSecrets(dir, md), null, 2));
+    const found = inspectSecrets(dir, md);
+    console.log(JSON.stringify(found, null, 2));
+    for (const l of found.excluded) console.error(l);
   } catch (e) {
     stop(`読めない(${e.code ?? 'ファイルの形が .env の形でない'})`);
   }

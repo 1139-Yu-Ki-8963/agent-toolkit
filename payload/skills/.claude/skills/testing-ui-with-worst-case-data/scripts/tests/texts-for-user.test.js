@@ -38,7 +38,7 @@ const INPUT = {
   '準備の一式のフォルダ': 'なし', '準備の一式の形': 'なし', '移す手順': [], 'アダプタの置き場': 'なし',
 };
 
-// ---- step 1-4 と 2-2 ----
+// ---- step 1-4 と 2-5 ----
 t('step 1-4 の質問の文は、手順書の文面と同じで、不足しているツールの一覧を読点で区切る', () => {
   const tmp = mk({});
   assert.strictEqual(call('tools-question', tmp, '--missing', 'playwright,mustache', '--tools-dir', '/work/skill/.tools'),
@@ -47,7 +47,7 @@ t('step 1-4 の質問の文は、手順書の文面と同じで、不足して�
     + 'playwright と @playwright/browser-chromium(Chromium)は、画面の要素ごとの数を測り、崩れのレポートに埋め込む画面写真を撮るためだけに使います。Chromium の本体は、利用者のホームのフォルダの下の playwright のキャッシュのフォルダに入ります。\n');
   throwsFail(() => call('tools-question', tmp), /使い方/);
 });
-t('step 2-2 の質問の文は、手順書の文面と同じ', () => assert.strictEqual(call('target-question', mk({})), '確かめる部品のファイルか、画面のフォルダのパスを教えてください。\n'));
+t('step 2-5 の質問の文は、手順書の文面と同じ', () => assert.strictEqual(call('target-question', mk({})), '確かめる部品のファイルか、画面のフォルダのパスを教えてください。\n'));
 
 // ---- step 2-4 の置き場の質問 ----
 const DEST_Q = ['点検用のデータを書くフォルダを教えてください。', '候補 1(推奨): ふだんのデータのファイルと同じフォルダ。理由: ふだんのデータと並べて置くと、切り替えからふだんのデータと同じ形で読み込めるため。', '候補 2: 確かめる部品のファイルと同じフォルダ。'];

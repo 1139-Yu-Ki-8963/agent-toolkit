@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: project-parts.mjs が、プロジェクトの adapter.ts を上書きせず、雛形が新しいときだけ差分と直す提案を出し、info/準備情報.json の欄「プロジェクトが持つ部品」の 1 件を足すか直すかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/project-parts.mjs、assets/db-tests/adapter.ts
+// 読むもの: scripts/project-parts.mjs、assets/adapter.ts
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -65,6 +65,40 @@ test('record: 1 件を足し、同じファイルの件は直し、ほかの欄�
     assert.deepEqual(info['プロジェクトが持つ部品'], [{ file: 'screens/会員/adapter.ts', template: 'testing-ui-with-worst-case-data/adapter.ts', version: '1.0.0', wrote: 'afterOpen に待ちを書いた', lastCheck: '合格' }]);
     assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', 'x', '--check', 'たぶん').status, 2);
     assert.equal(run('compare').status, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('record: 前の形の一式は直下の 準備情報.json に記録し、どちらもないときは「記録しない: 前の形」で 0', () => {
+  const dir = kit();
+  try {
+    const f = path.join(dir, 'screens', '会員', 'adapter.ts');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, fs.readFileSync(TEMPLATE, 'utf8'));
+    // 前の形に直す: info/ を消し、直下に 準備情報.json を置く。
+    fs.rmSync(path.join(dir, 'info'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '準備情報.json'), JSON.stringify({ meta: { y: 2 } }));
+    const r = run('record', '--kit', dir, '--screen', '会員', '--wrote', '雛形から作った', '--check', '未確認');
+    assert.equal(r.status, 0);
+    const info = JSON.parse(fs.readFileSync(path.join(dir, '準備情報.json'), 'utf8'));
+    assert.deepEqual(info.meta, { y: 2 });
+    assert.equal(info['プロジェクトが持つ部品'][0].file, 'screens/会員/adapter.ts');
+    assert.equal(fs.existsSync(path.join(dir, 'info')), false);
+    fs.rmSync(path.join(dir, '準備情報.json'));
+    const r2 = run('record', '--kit', dir, '--screen', '会員', '--wrote', '雛形から作った', '--check', '未確認');
+    assert.equal(r2.status, 0);
+    assert.match(r2.stdout, /記録しない: 前の形/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('record: アダプタの 1 行目に雛形の行がないときは、版を「なし」として記録し、0', () => {
+  const dir = kit();
+  try {
+    const f = path.join(dir, 'screens', '会員', 'adapter.ts');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, 'export {};\n');
+    assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', '前の版の雛形から作った', '--check', '未確認').status, 0);
+    const info = JSON.parse(fs.readFileSync(path.join(dir, 'info', '準備情報.json'), 'utf8'));
+    assert.equal(info['プロジェクトが持つ部品'][0].version, 'なし');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

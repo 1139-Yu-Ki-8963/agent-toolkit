@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、見本のフォルダに準備情報と準備情報の HTML を書き、2 回流しても 1 字も違わないことと、引数の誤りで 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の make-sample.mjs と、assets/sample/準備情報.json
+// 読むもの: このテストの 1 つ上の make-sample.mjs と、assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';

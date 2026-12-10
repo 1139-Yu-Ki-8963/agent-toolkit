@@ -5,7 +5,7 @@
 // 書くもの: <一時フォルダ> の write/ の書く中身、switch-plan.json、compare.json
 // 終了コード: 0 は正常、1 は記入の外れ、2 は中止か呼び出しの誤り、3 は止まる
 // 使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <根拠のパスの基準のフォルダ(既定は今のフォルダ)>]
-// 入力(一時フォルダ): target.json(read-target.js が書く。route、dataFile、project(「プロジェクトがある」か「プロジェクトがない」)、projectDir、componentName、entryFiles(入口の HTML のパスの一覧)、dataVar(任意))、confirmed-input.json(書く先のパス、対象のパス)、values.json(make-values.js が書いた点検用の値)、switch.json({ "edits": [{ file, line, quote }] }。形は assets/schemas/switch.schema.json)。
+// 入力(一時フォルダ): target.json(read-target.js が書く。route、dataFile、project(「プロジェクトがある」か「プロジェクトがない」)、projectDir、componentName、entryFiles(入口の HTML のパスの一覧)、dataVar(任意))、confirmed-input.json(書く先のパス、対象のパス)、values.json(make-values.js が書いた点検用の値)、switch.json({ "edits": [{ file, line, quote }] }。形は assets/switch.schema.json)。
 //   edits の 1 件は、ふだんのデータを読み込む箇所の根拠とする。--window は、ふだんのデータの <script src> の行(入口の HTML の中。プロジェクトがないときは、対象のファイルの中のふだんのデータを定義する行)。--module と --json は、import の文を持つ行か、fetch( を持つ行。
 // 出力(一時フォルダ): write/1-<点検用のデータのファイルの名前>、write/2- 以降の<書き換えたファイルの名前>(書き換えた全文)、switch-plan.json(書き方、変数の名前、enabled の式、ファイルごとのパスと変える箇所と書く中身のパスと比べた結果)、compare.json の「点検用のデータ」と「切り替えの組み込み」(texts-for-user.js が読む)、中止のときは stop.json。
 // 構文の読み: import と export は es-module-lexer、入口の HTML の <script> は parse5(tool.js)で読む。読めないときは外れか中止にする。fetch の式と右辺の式は、文字列とコメントを飛ばす括弧の走査で読む。
@@ -93,6 +93,8 @@ function rhsEnd(text, start) {
 }
 
 // ---- 名前と式 ----
+// 点検用のデータの変数の名前は、ふだんのデータの変数の名前(例: MEMBERS)に _WORST_CASE を付けた名前(例: MEMBERS_WORST_CASE)とする。ふだんのデータが変数の名前を持たないとき(「プロジェクトがない」を含む)は、ふだんのデータのファイルの名前(「プロジェクトがない」は部品の名前)の、英数字以外の文字を _ に替え、数字で始まるときは先頭に _ を足した名前に、_WORST_CASE を付ける。この関数は、_WORST_CASE を付ける前の名前を作る。
+// この文書の「プロジェクトがある」は、ふだんのデータを別のファイルに持つことを指し、「プロジェクトがない」は、ふだんのデータを対象のファイルの中に持つことを指す。package.json があるかどうかとは関係しない。
 function nameFromFile(name) {
   // 識別子に使える文字だけにするため。
   const n = String(name).replace(/[^A-Za-z0-9]/g, '_');
@@ -121,6 +123,10 @@ function enabledExpr(hasProject, pkg, kind) {
   if (['webpack', 'next', 'react-scripts', 'parcel'].some(k => deps[k])) return 'process.env.NODE_ENV !== "production"';
   return HOST_EXPR;
 }
+// 点検用のデータの書き方は、ふだんのデータの形で決める。
+//   ふだんのデータのファイルが .json のとき: --json(sets の JSON を全文として書く。--name を付けない)。
+//   export を持つモジュール(.mjs、.ts、.tsx、.jsx、export を持つ .js)のとき: --module(export const <変数の名前> = <sets>; を書く)。
+//   それ以外のとき(グローバルの変数か window の変数を持つ .js のときと、プロジェクトがないとき): --window(window.<変数の名前> = <sets>; を書く)。
 // hasModule は、ふだんのデータのファイルが import か export を持つか(hasModuleSyntax の結果。.js のときだけ見る)。
 function dataForm(hasProject, dataFile, hasModule) {
   if (!hasProject) return '--window';
