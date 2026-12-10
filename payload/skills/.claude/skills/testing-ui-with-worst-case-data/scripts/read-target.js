@@ -3,7 +3,7 @@
 // 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
 // 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json
-// 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止か呼び出しの誤り、3 は決まらない
+// 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り、3 は決まらない
 // 使い方:
 //   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
@@ -1307,7 +1307,8 @@ async function main() {
     else decide(args);
   } catch (e) {
     if (e instanceof Abort) {
-      process.stdout.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n中止までの成果物: なし\n`);
+      // 中止の理由とユーザーが次にすることは、全スキル共通の決まりの中止の表示に写すため、標準エラーに 2 行で出す。
+      process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
       process.exit(2);
     }
     if (e instanceof Route) {

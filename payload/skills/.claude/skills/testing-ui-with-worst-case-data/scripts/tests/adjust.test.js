@@ -94,7 +94,7 @@ t('見本の画面 2: columns が空なら終了コード 4', () => { const d = 
 t('見本の画面 3: 値を持たない列の見出しだけなら、終了コード 0 で「書く: 項目にしない見出し」(adjust.json は書かない)', () => {
   const d = headings(['操作', '★'], [{ heading: '名前', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }, { heading: '★', holdsRowValue: false }]);
   const r = run(d); assert.strictEqual(r.code, 0, r.out + r.err);
-  assert.strictEqual(r.out, '書く: 項目にしない見出し 「操作」、「★」(step 6-13)\n');
+  assert.strictEqual(r.out, '書く: 項目にしない見出し 「操作」、「★」(step 6-2)\n');
   assert.strictEqual(get(d, 'adjust.json'), undefined);
 });
 t('見本の画面 3: 値を持つ列か、probe にない見出しが混ざれば終了コード 4', () => {
@@ -117,7 +117,7 @@ t('同じ入力から 2 回流すと、同じ adjust.json になる', () => {
 });
 t('tag の食い違い、読めないファイル、引数の誤りは終了コード 2', () => {
   const d = notShown([]); put(d, 'probe.json', { tag: 'all-rejected', columns: [] });
-  const r = run(d); assert.strictEqual(r.code, 2); assert.ok(r.err.startsWith('失敗: '), r.err);
+  const r = run(d); assert.strictEqual(r.code, 2); assert.ok(r.err.startsWith('失敗: '), r.err); assert.match(r.err, /\n理由: 合わせ方を決められない\(.*\)\nユーザーが次にすること: /);
   const e = notShown([]); put(e, 'probe.json', '{ 壊れた');
   assert.strictEqual(run(e).code, 2);
   const u = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }); assert.strictEqual(u.status, 2); assert.ok(u.stderr.startsWith('使い方: '));

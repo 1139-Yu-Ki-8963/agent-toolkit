@@ -47,6 +47,8 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
     });
     // 呼び出しの誤りを、終了コード 2 と、行の頭の「使い方:」で伝えることを確かめるため。
     await t('引数の数の誤りは、終了コード 2 と「使い方:」で止まる', () => { const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^使い方:/); });
+    // 中止の表示に写す 2 行を、行の頭の「理由: 」と「ユーザーが次にすること: 」で出すことを確かめるため。
+    await t('測る設定の JSON を読めないときは、終了コード 2 と、標準エラーの「理由:」「ユーザーが次にすること:」の 2 行で止まる', () => { const r = spawnSync(process.execPath, [SCRIPT, path.join(os.tmpdir(), 'ない-take-photos-' + process.pid + '.json')], { encoding: 'utf8' }); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^理由: 画面写真を撮れない\(.*\)。\nユーザーが次にすること: 開発サーバーの URL を添えたときは/); });
     if (!M.hasTool(TOOLS, 'chromium')) { process.stdout.write('不合格: 実際の Chromium での確かめ(' + TOOLS + ' に playwright と chromium がない)\n'); failed++; process.exitCode = 1; return; }
     const { chromium } = require(path.join(TOOLS, 'node_modules', 'playwright'));
     const browser = await chromium.launch();

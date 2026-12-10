@@ -163,7 +163,7 @@ test('add: 利用者のいない役割に secrets にない名前を足し、足
   // 土台の実行は、足す利用者も要るデータも持たずに合格する
   const base = runAdd({ 足す利用者: [], 足さない役割: [], 足すもの: [addOk().足すもの[1]] }, false);
   assert.equal(base.status, 0, base.stderr);
-  // step 7-47 か 8-12 から戻った土台の実行の、環境の不足の足した利用者の件は合格し、generated.env にない名前は外れる
+  // step 7-34 か 8-6 から戻った土台の実行の、環境の不足の足した利用者の件は合格し、generated.env にない名前は外れる
   const back = { 足す利用者: [], 足さない役割: [], 足すもの: [{ 種類: '足した利用者', 中身: 'E2E_OLD', ID: [], 手段: 'アプリの管理の画面', コマンド: 'node e2e/lib/users.mjs', 根拠: addEv }] };
   assert.equal(runAdd(back, false).status, 0, runAdd(back, false).stderr);
   back.足すもの[0].中身 = 'E2E_NONE';
@@ -219,8 +219,9 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
 
 test('SHAPES の閉じた選択肢は、リファレンスの章の形と同じ語を持つ', () => {
   const ref = fs.readFileSync(path.join(path.dirname(script), '..', 'references', '決めた結果の JSON の形.md'), 'utf8');
-  const chapters = ref.split(/^## /m).slice(1);
-  assert.equal(chapters.length, 9);
+  // 結果の JSON の形の章(見出しが「の形」で終わる章)だけが、閉じた選択肢「決まらない」を持つ。決め方の章は、判定の基準だけを持つ
+  const chapters = ref.split(/^## /m).slice(1).filter((c) => /の形\n/.test(c.split('\n')[0] + '\n'));
+  assert.equal(chapters.length, 10);
   for (const c of chapters) assert.ok(c.includes(UNDECIDED), c.split('\n')[0]);
   for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, ...SHAPES.add.種類, ...SHAPES.add.手段, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭, ...SHAPES.matching.種類, SHAPES.matching.扱い, ...SHAPES.matching.不具合の候補, ...SHAPES.matching.つながり]) assert.ok(ref.includes(`「${v}」`), v);
 });

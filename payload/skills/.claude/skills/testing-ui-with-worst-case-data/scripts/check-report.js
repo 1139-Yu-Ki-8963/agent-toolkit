@@ -3,13 +3,13 @@
 // 引数: <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <作業フォルダ>] [--tmp <一時フォルダ>]
 // 読むもの: draft.json、texts.json、assets/texts.schema.json、texts.json の where が指すファイル
 // 書くもの: 下書きと同じフォルダの report.json(外れがないときだけ)と、<一時フォルダ>/attempts/texts
-// 終了コード: 0 は正常か、直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は呼び出しの誤り
+// 終了コード: 0 は合格(report.json を書く)、1 は直せる外れ(「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、3 は決まらない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]
 // where は [{ "file": "<作業フォルダからの相対パス(絶対パスと「..」は外れ)>", "line": <1 から始まる行番号>, "text": "<直す場所の言い回し>" }] の配列(1 件以上)とする。facts.js が、file がその作業フォルダにあり、line がその行数以内かを確かめる。このスクリプトは、text が「最悪」「見本」「確かめていない」「未確認」を持たないかを確かめる(file のパスの中は確かめない)。line は、切り替えを組み込む前の元のファイルの行とする。
-// 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「進展なし: texts を 2 回直しても外れた」を出して終了コード 0 で終わる。合うと数を消す。
+// 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「進展なし: texts を 2 回直しても外れた」を出して終了コード 1 で終わる。合うと数を消す。
 // texts.json の形: { "fixes": [{ "no": 1, "title", "expected", "actual", "frameLabel", "fix", "where" }], "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }] }。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
 // draft.json と同じフォルダに photos.json があり、その fixes.<番号>.frames が 0 の直すところは、frameLabel を空でよいとする(photo.frames が空でないのに写真で枠が描けなかったとき)。photos.json がないときは、photo.frames が空の直すところだけが空でよい。
-// 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)か、直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、3 は決まらない(texts.json に文字列「決まらない」がある。「決まらない: <道>」を 1 行ずつ)、2 は呼び出しの誤り(標準エラーに「失敗:」か「使い方:」)。
+// 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)、1 は直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、3 は決まらない(texts.json に文字列「決まらない」がある。標準出力に「決まらない: <道>」を 1 行ずつ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 文の欄を確かめられない(…)」と「ユーザーが次にすること: 」の 2 行)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -128,20 +128,26 @@ function build(draft, texts) {
   return { problems, report, index };
 }
 
+// 中止の理由とユーザーが次にすることを、中止の表示に写せる 2 行で標準エラーに出すため。
+function stop(why) {
+  process.stderr.write('理由: 文の欄を確かめられない(' + why.replace(/\n+$/, '') + ')。\nユーザーが次にすること: texts.json が JSON の形かを確かめてから、もう一度実行する。\n');
+  return 2;
+}
+
 function main(args) {
   const opt = {}, argv = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--base' || args[i] === '--tmp') { if (args[i + 1] === undefined || opt[args[i]] !== undefined) { process.stderr.write(USAGE); return 2; } opt[args[i]] = args[++i]; }
+    if (args[i] === '--base' || args[i] === '--tmp') { if (args[i + 1] === undefined || opt[args[i]] !== undefined) return stop(USAGE); opt[args[i]] = args[++i]; }
     else argv.push(args[i]);
   }
-  if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
+  if (argv.length !== 2) return stop(USAGE);
   const tmp = opt['--tmp'] || path.dirname(path.resolve(argv[0]));
   let draft, texts;
   try {
     draft = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
     texts = JSON.parse(fs.readFileSync(argv[1], 'utf8'));
     if (!Array.isArray(draft.fixes) || !Array.isArray(draft.decisions)) throw new Error('下書きが fixes と decisions の配列を持たない。draft.json に fixes と decisions の配列を書いてください。');
-  } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
+  } catch (e) { return stop(e.message); }
   let photos;
   try { photos = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(argv[0])), 'photos.json'), 'utf8')); } catch (e) { photos = undefined; }
   let built;
@@ -155,13 +161,18 @@ function main(args) {
       },
     });
     const raw = finish('texts', result, tmp);
-    // 外れと進展がないときは、終了コード 0 と頭の語の行で返し、report.json を書かない。
+    // 外れと進展がないときは、終了コード 1 と頭の語の行(「外れ:」、2 回直しても外れたときは「進展なし:」)で返し、report.json を書かない。
+    // 決まらないときは、終了コード 3 と「決まらない:」の行を標準出力に出し、中止の理由を標準エラーに出す。
     const out = soften(raw);
     if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
-    if (raw.code !== 0) return out.code;
-  } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
+    if (raw.code !== 0 && out.code === 0) return 1;
+    if (raw.code !== 0) {
+      process.stderr.write('理由: ' + out.lines.filter(l => l.startsWith('決まらない: ')).join('、') + '\nユーザーが次にすること: その行が挙げた欄を、リファレンス references/記入の書き方.md の「文の欄の書き方」の章で確かめて書き直してから、もう一度実行する。\n');
+      return out.code;
+    }
+  } catch (e) { return stop(e.message); }
   const out = path.join(path.dirname(path.resolve(argv[0])), 'report.json');
-  try { fs.writeFileSync(out, JSON.stringify(built.report, null, 2) + '\n'); } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
+  try { fs.writeFileSync(out, JSON.stringify(built.report, null, 2) + '\n'); } catch (e) { return stop(e.message); }
   process.stdout.write('合っている: 直すところ ' + built.report.fixes.length + ' 件、決めてほしいこと ' + built.report.decisions.length + ' 件(書いた: ' + out.split(path.sep).join('/') + ')\n');
   return 0;
 }

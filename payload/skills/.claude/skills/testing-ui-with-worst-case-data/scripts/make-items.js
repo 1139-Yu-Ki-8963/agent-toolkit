@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]。--keys を足すと、ふだんの 1 行のキー(項目の候補)だけを出す
 // 読むもの: <一時フォルダ> の items-facts.json、target.json、kit-rows.json、api-sample.json、probe.json、failure.json と根拠のファイル
 // 書くもの: <一時フォルダ> の items.json と items-list.md(--keys のときは書かず、標準出力に「項目の候補: <キー>」を 1 行ずつ出す)
-// 終了コード: 0 は合格か、直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は呼び出しの誤りかふだんの 1 行を取れない
+// 終了コード: 0 は合格か、直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は呼び出しの誤りかふだんの 1 行を取れない。3 と 2(使い方の誤りを除く)は、中止の表示に写す「理由: 」と「ユーザーが次にすること: 」の 2 行を標準エラーに出す
 // 使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json のパス(既定は <一時フォルダ>/target.json)>] [--base <根拠の相対パスの基準のフォルダ(渡さないときは作業フォルダ(今のフォルダ))>]
 // 入力:
 //   <一時フォルダ>/items-facts.json(形は assets/items.schema.json): 項目ごとに { name(ふだんの 1 行のキー)、draw(描く所の根拠)、heading("ない" か { kind、text、evidence })、type({ q0 から q7: { answer, evidence } }。q0 は DB の道だけ)、required、stops({ answer, evidence })、limit("ない" か { value, evidence })、source(出どころの根拠)、normalValue(要る項目だけ { value, evidence }) }。
@@ -20,7 +20,7 @@
 //   <一時フォルダ>/probe.json の columns の、heading が text と同じ組の holdsRowValue が false でない(組がないときも外れ)。
 //   text が、項目の画面に出す名前(heading の text。heading が "ない" の項目は name)と同じ。
 // 出力: <一時フォルダ>/items.json = { items: [{ name, type, required, stops, label, limit(数か null)、limitFrom("<ファイル>:<行>" か null)、source("<ファイル>:<行>") }], normal, others(otherHeadings を書いたときだけ [{ text, reason, source("<ファイル>:<行>") }]) }、<一時フォルダ>/items-list.md(表示する値の一覧と、others があるときは項目にしない見出しの一覧。チャットにそのまま出す)。
-// 入れ子の項目(items-facts.json の name に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)があるときは、中止(理由、ユーザーが次にすること、中止までの成果物の 3 行、終了コード 2)。
+// 入れ子の項目(items-facts.json の name に . がある、または画面が描く最上位の項目の値がオブジェクトか配列)があるときは、中止(終了コード 2)。
 // 終了コード: 0 は合格(標準出力に「書いた:」の行)か、直せる外れ(「外れ: <道>: <理由>」を 1 行ずつ。items.json を書かない)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: items を 2 回直しても外れた」。items.json を書かない)、3 は決まらないがある(「決まらない: <道>」を 1 行ずつ)、2 は呼び出しの誤りか、ふだんの 1 行を取れない(標準エラーか標準出力に「止まる:」か「失敗:」)。
 'use strict';
 const fs = require('fs');
@@ -230,35 +230,61 @@ function nestedNames(fj, row) {
   return out;
 }
 
+// 中止するときに、実行者が中止の表示に写す「理由: 」と「ユーザーが次にすること: 」の 2 行を、標準エラーに出す。
+function explain(reason, next) { process.stderr.write('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n'); }
+// 中止の文は、確かめる記入で変わる。項目にしない見出し otherHeadings を持つ記入(phase 6 の確かめ)と、項目の記入(phase 4 の確かめ)で、ユーザーが次に確かめる所が違うため。
+const NEXT = {
+  keys: 'ふだんのデータのファイルか、API の応答か、ふだんの 1 行を読むテストの結果を確かめてから、もう一度実行する',
+  items: { fail: ['項目の型の一覧を作れない', '項目を 1 段の値にした行の並びのデータを持つ画面のパスを確かめてから、もう一度実行する'], undecided: 'その行が挙げた項目の事実を、対象のファイルと references/問いの例.md で確かめて書き直してから、もう一度実行する' },
+  headings: { fail: ['項目にしない見出しを確かめられない', '理由の行が挙げたファイルを確かめてから、もう一度実行する'], undecided: 'その行が挙げた項目にしない見出しを、対象のファイルと、測るテストの失敗の見出しで確かめてから、もう一度実行する' },
+};
+
 function main(argv) {
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const tmp = opt('--tmp');
   if (!tmp || argv.some(a => a.startsWith('--') && !['--tmp', '--target', '--base', '--keys'].includes(a))) { process.stderr.write(USAGE); return 2; }
   const base = opt('--base') || process.cwd();
+  const keysMode = argv.includes('--keys');
   const tj = readJson(opt('--target') || path.join(tmp, 'target.json'));
-  if (tj.error || !ROUTES.includes(tj.data.route)) { process.stderr.write('失敗: target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない\n'); return 2; }
+  if (tj.error || !ROUTES.includes(tj.data.route)) {
+    const why = 'target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない';
+    process.stderr.write('失敗: ' + why + '\n');
+    explain((keysMode ? '項目の候補を取れない' : '項目の型の一覧を作れない') + '(' + why + ')', '理由の行が挙げたファイルを確かめてから、もう一度実行する');
+    return 2;
+  }
   const target = tj.data;
-  // step 4-17 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
-  if (argv.includes('--keys')) {
+  // step 4-6 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
+  if (keysMode) {
     let first;
     try { first = target.route === 'DB' ? readKitRows(tmp).row : readFirstRow(target, tmp); }
-    catch (e) { process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n'); return e instanceof Stop ? 2 : (process.stderr.write('失敗: ' + e.message + '\n'), 2); }
-    if (!plain(first)) { process.stdout.write('止まる: ふだんの 1 行を取れない(最初の行がオブジェクトでない)\n'); return 2; }
+    catch (e) {
+      process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n');
+      if (!(e instanceof Stop)) process.stderr.write('失敗: ' + e.message + '\n');
+      explain('項目の候補を取れない(ふだんの 1 行を取れない(' + e.message + '))', NEXT.keys);
+      return 2;
+    }
+    if (!plain(first)) { process.stdout.write('止まる: ふだんの 1 行を取れない(最初の行がオブジェクトでない)\n'); explain('項目の候補を取れない(ふだんの 1 行を取れない(最初の行がオブジェクトでない))', NEXT.keys); return 2; }
     const keys = Object.keys(first);
     if (keys.length) process.stdout.write(keys.map(k => '項目の候補: ' + k).join('\n') + '\n');
     return 0;
   }
   const fj = readJson(path.join(tmp, 'items-facts.json'));
+  const stage = !fj.error && fj.data && Array.isArray(fj.data.otherHeadings) && fj.data.otherHeadings.length ? NEXT.headings : NEXT.items;
   let row, kit = null;
   try {
     if (target.route === 'DB') kit = readKitRows(tmp);
     row = JSON.parse(JSON.stringify(kit ? kit.row : readFirstRow(target, tmp)));
   }
-  catch (e) { process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n'); return e instanceof Stop ? 2 : (process.stderr.write('失敗: ' + e.message + '\n'), 2); }
+  catch (e) {
+    process.stdout.write('止まる: ふだんの 1 行を取れない(' + e.message + ')\n');
+    if (!(e instanceof Stop)) process.stderr.write('失敗: ' + e.message + '\n');
+    explain(stage.fail[0] + '(ふだんの 1 行を取れない(' + e.message + '))', stage.fail[1]);
+    return 2;
+  }
   const isDb = target.route === 'DB';
   const nested = nestedNames(fj, row);
   if (nested.length) {
-    process.stdout.write('理由: ふだんのデータに入れ子の項目(' + nested.join('、') + ')がある\nユーザーが次にすること: 項目を 1 段の値にした行の並びのデータを持つ画面のパスを確かめてから、もう一度実行する\n中止までの成果物: なし\n');
+    explain('ふだんのデータに入れ子の項目(' + nested.join('、') + ')がある', NEXT.items.fail[1]);
     return 2;
   }
   const result = fj.error ? { ok: false, violations: [fj.error], undecided: [] }
@@ -273,6 +299,8 @@ function main(argv) {
     out.lines.push('書いた: ' + path.join(tmp, 'items.json') + '(項目 ' + built.items.length + ' 件)と ' + path.join(tmp, 'items-list.md'));
   }
   if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
+  // 「決まらない」があるときは中止なので、決まらない行を理由にする。
+  if (out.code === 3) explain(out.lines.filter(l => l.startsWith('決まらない: ')).join('、'), stage.undecided);
   return out.code;
 }
 

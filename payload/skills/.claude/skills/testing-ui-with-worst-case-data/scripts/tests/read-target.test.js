@@ -66,13 +66,13 @@ function answer(sb, fn) {
 const yesNames = (...names) => (q) => (q.kind === 'q1' && names.includes(q.name) ? 'はい' : 'いいえ');
 const decide = (sb) => run(sb, ['--decide']);
 function expectAbort(r, reasonPart) {
-  assert.strictEqual(r.code, 2, `終了コードが 2 でない: ${r.code} ${r.out}`);
-  const lines = r.out.trim().split('\n');
-  assert.strictEqual(lines.length, 3, '中止の文面が 3 行でない: ' + r.out);
+  assert.strictEqual(r.code, 2, `終了コードが 2 でない: ${r.code} ${r.err}`);
+  // 中止の理由とユーザーが次にすることは、標準エラーの 2 行で出る。
+  const lines = r.err.trim().split('\n');
+  assert.strictEqual(lines.length, 2, '中止の文面が 2 行でない: ' + r.err);
   assert.ok(lines[0].startsWith('理由: '), lines[0]);
   assert.ok(lines[1].startsWith('ユーザーが次にすること: '), lines[1]);
-  assert.strictEqual(lines[2], '中止までの成果物: なし');
-  if (reasonPart) assert.ok(r.out.includes(reasonPart), `「${reasonPart}」がない: ${r.out}`);
+  if (reasonPart) assert.ok(r.err.includes(reasonPart), `「${reasonPart}」がない: ${r.err}`);
 }
 
 // ---- 集め方 ----
@@ -99,7 +99,7 @@ t('集めたファイルが 101 件のときは、中止の 3 行を出して終
   for (let i = 0; i < 101; i++) write(sb.root, `big/f${String(i).padStart(3, '0')}.txt`, 'x\n');
   const r = collect(sb, { target: 'big' });
   expectAbort(r, '集めたファイルが 101 件あり、上限の 100 件を超える。');
-  assert.ok(r.out.includes('ユーザーが次にすること: 確かめる部品か画面のファイルを 1 つに絞ったパスを書いて、もう一度実行する。'));
+  assert.ok(r.err.includes('ユーザーが次にすること: 確かめる部品か画面のファイルを 1 つに絞ったパスを書いて、もう一度実行する。'));
 });
 t('集めたファイルが 100 件のときは、中止しない', () => {
   const sb = sandbox([]);
@@ -331,7 +331,7 @@ t('Q1 が「いいえ」だけのときは、ブラウザ側のデータを持�
   answer(sb, () => 'いいえ');
   const r = decide(sb);
   assert.strictEqual(r.code, 2);
-  assert.ok(r.out.includes('設定のファイル e2e.config.ts が 0 個あり、一式のフォルダを 1 つに決められない。'));
+  assert.ok(r.err.includes('設定のファイル e2e.config.ts が 0 個あり、一式のフォルダを 1 つに決められない。'));
 });
 t('ふだんのデータを対象のファイルの中に持つときは、「プロジェクトがない」「ブラウザ側」にする', () => {
   const sb = sandbox(['inline-data']);
@@ -362,7 +362,7 @@ t('開発サーバーの URL がなく、パッケージの名前で import す�
   answer(sb, yesNames('members'));
   const r = decide(sb);
   expectAbort(r, 'react-like/src/pages/MemberList.jsx は、パッケージの名前で react を import するので、開発サーバーがないと画面を開いて測れない。');
-  assert.ok(r.out.includes('ユーザーが次にすること: 開発サーバーを起動して、その URL を依頼の文に添えて、もう一度実行する。'));
+  assert.ok(r.err.includes('ユーザーが次にすること: 開発サーバーを起動して、その URL を依頼の文に添えて、もう一度実行する。'));
   assert.ok(!fs.existsSync(path.join(sb.tmp, 'target.json')));
 });
 t('作る範囲が「点検用のデータと切り替えだけ」のときは、開発サーバーの URL がなくても中止しない', () => {
@@ -377,7 +377,7 @@ t('前の実行の切り替えが残っているときは、残っているフ�
   answer(sb, yesNames('ROWS'));
   const r = decide(sb);
   expectAbort(r, 'residue/page.html に、前の実行の切り替えか、点検用のデータの読み込みが残っている。');
-  assert.ok(r.out.includes('前の実行が書き換えた箇所を元に戻し'));
+  assert.ok(r.err.includes('前の実行が書き換えた箇所を元に戻し'));
 });
 t('前の実行の残りの中止は、ふだんのデータのファイルが 2 つ以上ある中止より先に出す', () => {
   const sb = sandbox(['two-data']);
@@ -400,7 +400,7 @@ t('ふだんのデータのファイルが 2 つ以上あるときは、両方�
   answer(sb, yesNames('DATA_A', 'DATA_B'));
   const r = decide(sb);
   expectAbort(r, 'ふだんのデータのファイルが 2 つ以上ある(two-data/data-a.js、two-data/data-b.js)。');
-  assert.ok(r.out.includes('点検する画面が読むふだんのデータのファイルを 1 つにしてから、もう一度実行する。'));
+  assert.ok(r.err.includes('点検する画面が読むふだんのデータのファイルを 1 つにしてから、もう一度実行する。'));
 });
 t('ふだんのデータを読み込む入口が 2 つ以上あるときは、入口のパスを挙げて中止する', () => {
   const sb = sandbox(['two-entries']);
@@ -408,7 +408,7 @@ t('ふだんのデータを読み込む入口が 2 つ以上あるときは、�
   answer(sb, yesNames('ITEMS'));
   const r = decide(sb);
   expectAbort(r, 'two-entries/pages/a.html、two-entries/pages/b.html が 2 つ以上あり、切り替えを置く場所を 1 つに決められない。');
-  assert.ok(r.out.includes('入口か公開用のフォルダの読み込み先を 1 つにしてから、もう一度実行する。'));
+  assert.ok(r.err.includes('入口か公開用のフォルダの読み込み先を 1 つにしてから、もう一度実行する。'));
 });
 t('Q2 が「はい」のファイルの中の値の候補は、ブラウザ側のデータに数えない', () => {
   const sb = sandbox(['inline-data']);
@@ -416,7 +416,7 @@ t('Q2 が「はい」のファイルの中の値の候補は、ブラウザ側�
   answer(sb, (q) => (q.kind === 'q1' ? 'はい' : q.kind === 'q2' ? ['はい', lineWith(sb, 'inline-data/page.html', 'const CARDS')] : 'いいえ'));
   const r = decide(sb);
   assert.strictEqual(r.code, 2);
-  assert.ok(r.out.includes('設定のファイル e2e.config.ts が 0 個あり'));
+  assert.ok(r.err.includes('設定のファイル e2e.config.ts が 0 個あり'));
   assert.deepStrictEqual(Object.keys(JSON.parse('{}')), []);
 });
 t('見つからない読み込み先があり、データも一式も API もないときは、探したパスを挙げて中止する', () => {
@@ -425,7 +425,7 @@ t('見つからない読み込み先があり、データも一式も API もな
   answer(sb, () => 'いいえ');
   const r = decide(sb);
   expectAbort(r, './nowhere.js を見つけられない(探したパス: unresolved/nowhere.js、');
-  assert.ok(r.out.includes('に、そのファイルを置くか写してから、もう一度実行する。'));
+  assert.ok(r.err.includes('に、そのファイルを置くか写してから、もう一度実行する。'));
 });
 t('見つからない読み込み先があっても、Q2 が「はい」(サーバーで値を埋める画面)のときは、この中止を出さない', () => {
   const sb = sandbox(['unresolved']);
@@ -434,7 +434,7 @@ t('見つからない読み込み先があっても、Q2 が「はい」(サー�
   answer(sb, (q) => (q.kind === 'q2' ? ['はい', lineWith(sb, 'unresolved/page.html', '<%= name %>')] : 'いいえ'));
   const r = decide(sb);
   assert.ok(!r.out.includes('を見つけられない'), r.out);
-  assert.ok(r.out.includes('設定のファイル e2e.config.ts が 0 個あり'));
+  assert.ok(r.err.includes('設定のファイル e2e.config.ts が 0 個あり'));
 });
 
 // ---- 準備の一式と DB の道 ----
@@ -483,7 +483,7 @@ t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けた�
     kitAnswers(sb);
     const r = decide(sb);
     expectAbort(r, name);
-    assert.ok(r.out.includes('の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、'), r.out);
+    assert.ok(r.err.includes('の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、'), r.err);
   }
 });
 t('lib/data.ts の 6 つの関数のうち 1 つがないときと、info/準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
@@ -515,7 +515,7 @@ t('e2e.config.ts が 2 個あるときは、個数を挙げて中止する。.e2
   kitAnswers(sb);
   const r = decide(sb);
   expectAbort(r, '設定のファイル e2e.config.ts が 2 個あり、一式のフォルダを 1 つに決められない。');
-  assert.ok(r.out.includes('一式のフォルダを依頼の文に書いてから、もう一度実行する。'));
+  assert.ok(r.err.includes('一式のフォルダを依頼の文に書いてから、もう一度実行する。'));
 });
 t('依頼の文が書く先のフォルダも、一式を探す範囲に入れる', () => {
   const sb = sandbox(['kit-app']);
@@ -537,7 +537,7 @@ t('DB の道で、対象のパスがフォルダのときは、中止する', ()
   kitAnswers(sb);
   const r = decide(sb);
   expectAbort(r, 'DB に入れる道では、対象のパスがフォルダで、点検する画面のファイルを 1 つに決められない。');
-  assert.ok(r.out.includes('点検する画面のファイルのパスを書いて、もう一度実行する。'));
+  assert.ok(r.err.includes('点検する画面のファイルのパスを書いて、もう一度実行する。'));
 });
 t('DB の道で、前の実行の点検のテストか点検用の関数が残っているときは、中止する', () => {
   const sb = sandbox(['kit-app']);
@@ -551,7 +551,7 @@ t('DB の道で、前の実行の点検のテストか点検用の関数が残�
   kitAnswers(sb2);
   const r2 = decide(sb2);
   expectAbort(r2, 'kit-app/e2e/lib/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
-  assert.ok(r2.out.includes('`lib/` に足した点検用の関数'), r2.out);
+  assert.ok(r2.err.includes('`lib/` に足した点検用の関数'), r2.err);
 });
 // 前の形の見本(kit-app-legacy)の答え。kit-app と同じ画面を持つ。
 function legacyAnswers(sb) {
@@ -600,7 +600,7 @@ t('前の形の一式に、前のスキルの点検が残した .e2e/worst-case/
   legacyAnswers(sb);
   const r = decide(sb);
   expectAbort(r, 'kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json に、前の実行の点検用の行の主キーの控えが残っている。');
-  assert.ok(r.out.includes('ユーザーが次にすること: kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json を kit-app-legacy/e2e/work/worst-case/inserted-keys.json に移してから、もう一度実行する。'), r.out);
+  assert.ok(r.err.includes('ユーザーが次にすること: kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json を kit-app-legacy/e2e/work/worst-case/inserted-keys.json に移してから、もう一度実行する。'), r.err);
   fs.mkdirSync(path.join(sb.root, 'kit-app-legacy/e2e/work/worst-case'), { recursive: true });
   fs.renameSync(path.join(sb.root, 'kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json'), path.join(sb.root, 'kit-app-legacy/e2e/work/worst-case/inserted-keys.json'));
   assert.strictEqual(decide(sb).code, 0);
@@ -692,7 +692,7 @@ t('DB の道で、Q3 が「いいえ」(1 件だけを出す画面)のときは�
   answer(sb, (q) => (q.kind === 'q2' ? ['はい', lineWith(sb, 'kit-app/public/members.html', '<%= row.name %>')] : 'いいえ'));
   const r = decide(sb);
   expectAbort(r, '入れた行のうち、画面に出るのは 1 件だけなので、点検できない。');
-  assert.ok(r.out.includes('行を並べて出す画面のパスを書いて、もう一度実行する。'));
+  assert.ok(r.err.includes('行を並べて出す画面のパスを書いて、もう一度実行する。'));
 });
 t('画面に値を渡すサーバーのコードの候補に、部品の名前を持つサーバーのファイルと SQL を入れ、テストのフォルダと一式のフォルダは入れない', () => {
   const sb = sandbox(['kit-app']);
@@ -809,7 +809,7 @@ t('API の道の条件は、開発サーバーの URL と API の読み込みの
   const sb = apiSample();
   collect(sb, { target: 'api-app/src/Members.jsx' });
   answer(sb, () => 'いいえ');
-  assert.ok(decide(sb).out.includes('設定のファイル e2e.config.ts が 0 個あり'));
+  assert.ok(decide(sb).err.includes('設定のファイル e2e.config.ts が 0 個あり'));
 });
 t('API のクライアントの関数(api.get(...)、apiClient.get(...)、fetchJson(...))を通す呼び出しも、API の候補にする', () => {
   const sb = sandbox([]);
@@ -839,7 +839,7 @@ t('API の道で、ログインの状態のファイルがないときは、そ�
   answer(sb, () => 'いいえ');
   const r = decide(sb);
   expectAbort(r, 'ログインの状態のファイル api-app/.auth/user.json がない。');
-  assert.ok(r.out.includes('プロジェクトの E2E の準備(global setup など)を実行して、ログインの状態のファイルを作ってから、もう一度実行する。'));
+  assert.ok(r.err.includes('プロジェクトの E2E の準備(global setup など)を実行して、ログインの状態のファイルを作ってから、もう一度実行する。'));
 });
 t('ログインの状態のファイルの指し方: 文字列、定数、別のファイルの定数、use と projects の両方にあるときは use、設定がないときは「なし」', () => {
   const cases = [

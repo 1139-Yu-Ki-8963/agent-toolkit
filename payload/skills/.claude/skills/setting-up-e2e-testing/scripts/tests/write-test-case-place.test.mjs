@@ -38,9 +38,16 @@ try {
   check('書いたあとの --compare は「同じ」を出す', run('--compare', srcPath, e2e1).stdout.includes(`同じ: ${place1}`));
   fs.writeFileSync(place1, '/別の/md\n');
   check('中身の違う場所のファイルは、--compare で「違う」を出し、書き換えない', run('--compare', srcPath, e2e1).stdout.includes(`違う: ${place1}`) && fs.readFileSync(place1, 'utf8') === '/別の/md\n');
+  r = run('--ask', srcPath, e2e1);
+  check('--ask は、中身の違う場所のファイルを書かずに終了コード 3 と上書きするファイルの行を出す', r.status === 3 && r.stdout.includes(`上書きするファイル: ${place1}`) && fs.readFileSync(place1, 'utf8') === '/別の/md\n');
   r = run(srcPath, e2e1);
   check('元の文のままの md は終了コード 0', r.status === 0);
   check('場所のファイルに、元の md の絶対パスを 1 行で書く', fs.readFileSync(place1, 'utf8') === `${srcPath}\n` && r.stdout.includes(`場所のファイル: ${place1}`));
+  r = run('--ask', srcPath, e2e1);
+  check('--ask は、中身が同じなら書かずに終了コード 0', r.status === 0 && r.stdout.includes(`同じ: ${place1}`) && !r.stdout.includes('書いた: '));
+  const e2eAsk = path.join(tmp, 'e2e-ask');
+  r = run('--ask', srcPath, e2eAsk);
+  check('--ask は、ない場所のファイルを書いて終了コード 0', r.status === 0 && /^書いた: /m.test(r.stdout) && fs.existsSync(path.join(e2eAsk, 'cases', path.basename(path.dirname(place1)), 'テストケースの場所.txt')));
   check('元の md を書き換えない', fs.readFileSync(srcPath, 'utf8') === src1);
   check('写しを作らない', !fs.existsSync(path.join(e2e1, 'テストケース')));
   // 形に合わない前提条件の行だけを、提案で出すことを確かめるため
@@ -90,6 +97,10 @@ try {
   fs.writeFileSync(nohead, `${H15}\n${rows1}${tail}`);
   check('1 行目が「# <工程>のテストケース」でないと終了コード 2', run(nohead, path.join(tmp, 'e2e-nohead')).status === 2);
   check('ない md は終了コード 2', run(path.join(tmp, 'ない.md'), e2e1).status === 2);
+  r = run('--ask', path.join(tmp, 'ない.md'), e2e1);
+  check('--ask で読めない md は終了コード 2 と理由の 2 行', r.status === 2 && /^理由: 元のテストケースの md /m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr));
+  r = run('--ask', dup, path.join(tmp, 'e2e-dup'));
+  check('--ask で表の形が違うと終了コード 1 と理由の 2 行', r.status === 1 && /^理由: 元のテストケースの md .*の表の形が違う/m.test(r.stderr));
   check('引数が足りないと終了コード 2', run(srcPath).status === 2);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

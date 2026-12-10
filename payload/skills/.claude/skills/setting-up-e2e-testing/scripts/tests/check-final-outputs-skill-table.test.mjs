@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 最終出力の表の見分け方の山かっこの名前ごとに「<名前>=<値>」を渡して check-final-outputs.mjs を流し、土台の実行の形とテストケースありの実行の形の e2e/ が、終了コード 0 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-final-outputs.mjs と、スキルの SKILL.md の step 10-1 と最終出力の表
+// 読むもの: 1 つ上の check-final-outputs.mjs と、スキルの SKILL.md の最終出力の表と、開始時の入力の表と受け渡す値の表
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillMd = path.join(skillDir, 'SKILL.md');
 const script = path.join(skillDir, 'scripts', 'check-final-outputs.mjs');
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'step-10-1-test-'));
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-final-outputs-skill-table-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // 最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行の見分け方から、3 つ目からの引数の名前を取り出すため
@@ -30,17 +30,14 @@ function argNamesOfTable() {
   }
   return [...need];
 }
-// step 10-1 の情報の入力の行から、渡す値の名前(かぎ括弧で囲んだ語)を取り出すため
-function namesOfStep() {
+// 開始時の入力の表と受け渡す値の表の文を取り出すため(最終出力の確認で渡す値は、確定した入力と受け渡す値から取る)
+function tablesText() {
   const text = fs.readFileSync(skillMd, 'utf8');
-  const start = text.indexOf('#### ── step 10-1 の情報 ──');
-  const line = text.slice(start, text.indexOf('\n### ', start)).split('\n').find((l) => l.startsWith('- 入力: '));
-  assert.ok(line, 'step 10-1 の情報に入力の行がない');
-  return [...line.matchAll(/「([^「」]+)」/g)].map((m) => m[1]);
+  return text.slice(text.indexOf('### 開始時の入力'), text.indexOf('### 中間成果物'));
 }
 const touch = (p, s = 'x\n') => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 
-// 実行の形ごとに、アプリのリポジトリと e2e/ とツールのフォルダを作り、step 10-1 と同じ引数で流した結果を返す
+// 実行の形ごとに、アプリのリポジトリと e2e/ とツールのフォルダを作り、最終出力の確認と同じ引数で流した結果を返す
 function build(stage, { drop } = {}) {
   const dir = fs.mkdtempSync(path.join(tmp, 'case-'));
   const repo = path.join(dir, 'app');
@@ -72,8 +69,9 @@ test('テストケースありの実行の形の e2e/ は、最終出力の確�
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('step 10-1 の入力の行は、最終出力の表の見分け方の山かっこの名前をすべて、かぎ括弧で囲んで挙げる', () => {
-  assert.deepEqual(argNamesOfTable().filter((n) => !namesOfStep().includes(n)), []);
+test('最終出力の表の見分け方の山かっこの名前は、すべて、開始時の入力の表か受け渡す値の表の文にある', () => {
+  const text = tablesText();
+  assert.deepEqual(argNamesOfTable().filter((n) => !text.includes(n)), []);
 });
 
 test('いいえの行のファイルがないと、終了コード 1 で、その行の名前を標準エラーに出す', () => {

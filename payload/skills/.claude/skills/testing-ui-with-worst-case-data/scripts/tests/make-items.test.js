@@ -192,6 +192,7 @@ t('わざと外した記入: 引用がその行にない', () => {
 t('わざと外した記入: 決まらない が 1 つでもあれば、場所を挙げて終了コード 3', () => {
   const d = facts(); d.items[3].type.q5 = { answer: '決まらない' };
   const r = run(setup('ブラウザ側'), d); assert.deepStrictEqual([r.code, r.out, r.items], [3, '決まらない: items[3].type.q5.answer\n', undefined]);
+  assert.strictEqual(r.err, '理由: 決まらない: items[3].type.q5.answer\nユーザーが次にすること: その行が挙げた項目の事実を、対象のファイルと references/問いの例.md で確かめて書き直してから、もう一度実行する\n');
 });
 t('わざと外した記入: ふだんの 1 行にない項目の名前、heading の文字が引用にない、英字の括弧、列の番号、上限が引用にない', () => {
   const d = facts();
@@ -216,16 +217,16 @@ t('わざと外した記入: 項目の名前が 2 回ある、値が入れ子', 
   const dir = setup('API'); put(dir, 'api-sample.json', [{ id: 1, name: { a: 1 }, email: 'x', role: 'y', point: 1 }]); put(dir, 'measure.json', { api: { rows: '' } });
   const r2 = run(dir, facts());
   assert.strictEqual(r2.code, 2);
-  assert.strictEqual(r2.out, '理由: ふだんのデータに入れ子の項目(name)がある\nユーザーが次にすること: 項目を 1 段の値にした行の並びのデータを持つ画面のパスを確かめてから、もう一度実行する\n中止までの成果物: なし\n');
+  assert.strictEqual(r2.out, ''); assert.strictEqual(r2.err, '理由: ふだんのデータに入れ子の項目(name)がある\nユーザーが次にすること: 項目を 1 段の値にした行の並びのデータを持つ画面のパスを確かめてから、もう一度実行する\n');
 });
-t('入れ子の項目: name に . がある記入と、最上位の項目の値が配列の行は、外れでなく中止(終了コード 2、3 行)', () => {
+t('入れ子の項目: name に . がある記入と、最上位の項目の値が配列の行は、外れでなく中止(終了コード 2、標準エラーに 2 行)', () => {
   const dir = setup('API'); put(dir, 'api-sample.json', [{ id: 1, name: 'a', meta: { rank: 'R1' }, tags: ['x'] }]); put(dir, 'measure.json', { api: { rows: '' } });
   const d = facts(); d.items = [Object.assign({}, d.items[0], { name: 'meta.rank' }), Object.assign({}, d.items[1], { name: 'tags' })];
   const r = run(dir, d);
   assert.strictEqual(r.code, 2);
-  assert.strictEqual(r.out.trim().split('\n').length, 3);
+  assert.strictEqual(r.err.trim().split('\n').length, 2);
   // 中止の 1 行目が、入れ子の項目を挙げた理由の行であることを確かめるため。
-  assert.match(r.out, /^理由: ふだんのデータに入れ子の項目\(meta\.rank、tags\)がある\n/);
+  assert.match(r.err, /^理由: ふだんのデータに入れ子の項目\(meta\.rank、tags\)がある\n/);
   assert.ok(!fs.existsSync(path.join(dir, 'items.json')));
 });
 t('ブラウザ側の道では、required がない記入は外れ', () => {
@@ -317,6 +318,7 @@ t('--keys: 道ごとのふだんの 1 行のキーを「項目の候補:」の�
   const d = setupDb(); assert.deepStrictEqual([keys(d).status, keys(d).stdout.split('\n')[0]], [0, '項目の候補: ' + Object.keys(kitRows().row)[0]]);
   const x = setup('ブラウザ側', { dataFile: path.join(SAMPLE, 'ない.js') }); const rx = keys(x);
   assert.deepStrictEqual([rx.status, /^止まる: ふだんの 1 行を取れない/.test(rx.stdout)], [2, true]);
+  assert.ok(/^理由: 項目の候補を取れない/m.test(rx.stderr) && /^ユーザーが次にすること: ふだんのデータのファイルか/m.test(rx.stderr), rx.stderr);
 });
 
 fs.rmSync(root, { recursive: true, force: true });

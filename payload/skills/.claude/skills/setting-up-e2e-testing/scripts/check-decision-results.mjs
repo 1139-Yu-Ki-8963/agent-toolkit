@@ -184,7 +184,7 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
         idList(errors, where, x.ID, ids);
       }
     } else {
-      // 利用者の件の ID は、step 7-47 か 8-12 から戻ったときの環境の不足の行の ID か、空の配列
+      // 利用者の件の ID は、step 7-34 か 8-6 から戻ったときの環境の不足の行の ID か、空の配列
       if (!Array.isArray(x.ID) || (ids !== null && x.ID.some((v) => !ids.includes(v))) || (ids === null && x.ID.length > 0)) ng(errors, where, '欄「ID」が、元の md の ID の配列か空の配列でない', '欄「ID」を、その利用者を使う行の ID の配列か空の配列にする');
       if (x.種類 === '既にある利用者') {
         if (!found.users.includes(x.中身)) ng(errors, where, `既にある利用者 ${x.中身} が、secrets/users.env の利用者にない`, '中身を、secrets/users.env の利用者の <名前> にする');

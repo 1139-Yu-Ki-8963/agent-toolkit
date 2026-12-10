@@ -89,10 +89,10 @@ try {
   check('validate は根拠が source と verified の両方を持つと違反を返す', e4.some((x) => /files\[0\]\.evidence\[0\]: source か verified のどちらか 1 つだけを持つ形に合わない/.test(x)), e4.join('\n'));
 
   const d5 = minimal();
-  d5.categories.確認の方法.checks[0].result = 'まだ(step 5-2 で確かめる)';
+  d5.categories.確認の方法.checks[0].result = 'まだ(step 5-1 で確かめる)';
   const e5 = validate(d5);
   // 手順書の番号を、見つけた番号を持つ 1 件の違反の文で返すことを確かめるため
-  check('validate は文字の欄に「step <数>-<数>」があると違反を返す', e5.length === 1 && /checks\[0\]\.result: 人が読む欄に手順書の番号「step 5-2」がある/.test(e5[0]), e5.join('\n'));
+  check('validate は文字の欄に「step <数>-<数>」があると違反を返す', e5.length === 1 && /checks\[0\]\.result: 人が読む欄に手順書の番号「step 5-1」がある/.test(e5[0]), e5.join('\n'));
 
   // アカウントは usersFile と addMethod だけを持ち、利用者の ID、役割、変数の名前を持たない。
   const d6 = minimal();

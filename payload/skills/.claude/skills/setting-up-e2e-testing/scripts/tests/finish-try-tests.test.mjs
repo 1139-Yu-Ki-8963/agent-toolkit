@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// 目的: finish-try-tests.mjs が、全件の実行と件数の写しのあとに、試しのファイルの import のパスの頭を直して try-files に書き、cases/ から消すことと、上書きするファイルがあるときの終了コード 3 と、--write と --written と、report.json か counts.json がないときの止まり方を確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の finish-try-tests.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'finish-try-tests.mjs');
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'finish-try-tests-')));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// 偽の npm は、環境変数 FAKE_REPORT と FAKE_COUNTS が 1 のときだけ、report.json と counts.json を書く
+const fakeNpm = path.join(tmp, 'fake-npm.mjs');
+fs.writeFileSync(fakeNpm, "import fs from 'node:fs';if(process.env.FAKE_REPORT==='1'){fs.mkdirSync('work/results/try',{recursive:true});fs.writeFileSync('work/results/try/report.json','{}');}if(process.env.FAKE_COUNTS==='1'){fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/counts.json','{\"startedAt\":\"t\"}');}console.log('最後の行');process.exit(1);\n");
+const run = (env, ...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_NPM_CLI: fakeNpm, FAKE_REPORT: '1', FAKE_COUNTS: '1', ...env } });
+const TRY = "import { test } from '../../lib/fixtures.ts';\nimport { userFor } from \"../../lib/users.mjs\";\n";
+const MOVED = "import { test } from '../../../lib/fixtures.ts';\nimport { userFor } from \"../../../lib/users.mjs\";\n";
+const setup = (name) => {
+  const e2e = path.join(tmp, name, 'e2e');
+  fs.mkdirSync(path.join(e2e, 'cases', '結合'), { recursive: true });
+  fs.writeFileSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts'), TRY);
+  fs.writeFileSync(path.join(e2e, 'cases', '結合', '記録.md'), '# 記録\n');
+  return e2e;
+};
+const tryFile = (e2e) => path.join(e2e, 'work', '.e2e', 'try-files', '試し-TC-001.e2e.ts');
+
+test('全件を実行し、件数を写し、import のパスの頭を直して try-files に書き、cases/ の試しのファイルだけを消す', () => {
+  const e2e = setup('a');
+  const r = run({}, e2e, '結合');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(tryFile(e2e), 'utf8'), MOVED);
+  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'results', 'try', 'counts.json'), 'utf8'), '{"startedAt":"t"}');
+  assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts')), false);
+  assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '記録.md')), true);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.比べた結果, [{ パス: 'work/.e2e/try-files/試し-TC-001.e2e.ts', 結果: 'ない' }]);
+});
+
+test('中身が同じ try-files は書かずに「同じ」とする', () => {
+  const e2e = setup('b');
+  fs.mkdirSync(path.dirname(tryFile(e2e)), { recursive: true });
+  fs.writeFileSync(tryFile(e2e), MOVED);
+  const r = run({}, e2e, '結合');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).書いた, []);
+});
+
+test('この実行の前からあり中身が違う try-files は、書かずに終了コード 3 とパスを出し、--write か --written で書く', () => {
+  const e2e = setup('c');
+  fs.mkdirSync(path.dirname(tryFile(e2e)), { recursive: true });
+  fs.writeFileSync(tryFile(e2e), '前の実行\n');
+  let r = run({}, e2e, '結合');
+  assert.equal(r.status, 3);
+  assert.deepEqual(JSON.parse(r.stdout).上書きするファイル, ['work/.e2e/try-files/試し-TC-001.e2e.ts']);
+  assert.equal(fs.readFileSync(tryFile(e2e), 'utf8'), '前の実行\n');
+  assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts')), true);
+  r = run({ FAKE_REPORT: '0', FAKE_COUNTS: '0' }, e2e, '結合', '--write');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(tryFile(e2e), 'utf8'), MOVED);
+  const e2e2 = setup('c2');
+  fs.mkdirSync(path.dirname(tryFile(e2e2)), { recursive: true });
+  fs.writeFileSync(tryFile(e2e2), 'この実行で書いた\n');
+  assert.equal(run({}, e2e2, '結合', '--written', 'work/.e2e/try-files/試し-TC-001.e2e.ts').status, 0);
+});
+
+test('report.json か counts.json がないときは、終了コード 1 と理由の 2 行で止まり、引数の誤りは 2', () => {
+  let r = run({ FAKE_REPORT: '0' }, setup('d'), '結合');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: 試しのテストの結果 work\/results\/try\/report.json がない\(最後の行\)$/m);
+  r = run({ FAKE_COUNTS: '0' }, setup('e'), '結合');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: 件数を数えるサービスが work\/logs\/counts.json を書いていない/m);
+  assert.match(r.stderr, /^ユーザーが次にすること: /m);
+  assert.equal(run({}, setup('f')).status, 2);
+});

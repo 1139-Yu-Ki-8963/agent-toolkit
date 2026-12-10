@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+// 目的: write-switch-files.js のテスト。比べた結果が「なし」の行を書き、「同じ」の行を書かないこと、「違う」の行があるときは --overwrite がなければ 1 つも書かずに終了コード 5 と書き換える既存のファイルの一覧を出すこと、--overwrite で書き換えること、書けないときと compare.json がないときに終了コード 2 と理由の 2 行で止まることを確かめる。
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプト
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const SCRIPT = path.join(__dirname, '..', 'write-switch-files.js');
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'write-switch-files-test-'));
+let failed = 0, seq = 0;
+function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
+
+// 作業フォルダと一時フォルダを作り、書く中身と compare.json を置く。existing は、書く先に先に置く中身。
+function setup(existing) {
+  const base = path.join(root, 'c' + (seq++)), tmp = path.join(base, 'tmp'), work = path.join(base, 'work');
+  fs.mkdirSync(path.join(tmp, 'write'), { recursive: true });
+  fs.mkdirSync(work, { recursive: true });
+  const w1 = path.join(tmp, 'write', '1-members.worst-case.js'), w2 = path.join(tmp, 'write', '2-index.html');
+  fs.writeFileSync(w1, 'window.M_WORST_CASE = {};\n');
+  fs.writeFileSync(w2, '<p>書き換えた全文</p>\n');
+  for (const [p, body] of Object.entries(existing)) { fs.mkdirSync(path.dirname(path.join(work, p)), { recursive: true }); fs.writeFileSync(path.join(work, p), body); }
+  const result = (p, body) => (existing[p] === undefined ? 'なし' : existing[p] === body ? '同じ' : '違う');
+  const cmp = {
+    '点検用のデータ': [{ path: 'data/members.worst-case.js', writePath: w1, result: result('data/members.worst-case.js', 'window.M_WORST_CASE = {};\n'), change: '新しく書く' }],
+    '切り替えの組み込み': [{ path: 'index.html', writePath: w2, result: result('index.html', '<p>書き換えた全文</p>\n'), change: '読み込む行の直後に 3 行を足す' }],
+    'ほかの最終出力': [{ path: 'ほか.html', writePath: w2, result: 'なし', change: '' }],
+  };
+  fs.writeFileSync(path.join(tmp, 'compare.json'), JSON.stringify(cmp));
+  return { tmp, work, run: (...a) => spawnSync(process.execPath, [SCRIPT, '--tmp', tmp, '--cwd', work, ...a], { encoding: 'utf8' }) };
+}
+
+try {
+  t('「なし」の行は、書く先のフォルダを作って書き、「同じ」の行は書かずに「変更なし:」を出す(終了コード 0)。ほかの最終出力の行は書かない', () => {
+    const c = setup({ 'index.html': '<p>書き換えた全文</p>\n' });
+    const r = c.run();
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.strictEqual(r.stdout, '書いた: data/members.worst-case.js\n変更なし: index.html\n');
+    assert.strictEqual(fs.readFileSync(path.join(c.work, 'data/members.worst-case.js'), 'utf8'), 'window.M_WORST_CASE = {};\n');
+    assert.ok(!fs.existsSync(path.join(c.work, 'ほか.html')));
+  });
+  t('「違う」の行があるときは、--overwrite がなければ 1 つも書かずに、終了コード 5 と書き換える既存のファイルの一覧を出す', () => {
+    const c = setup({ 'index.html': '<p>元の全文</p>\n' });
+    const r = c.run();
+    assert.strictEqual(r.status, 5);
+    assert.strictEqual(r.stdout, '**書き換える既存のファイル**\n- index.html: 読み込む行の直後に 3 行を足す\n');
+    assert.ok(!fs.existsSync(path.join(c.work, 'data/members.worst-case.js')));
+    assert.strictEqual(fs.readFileSync(path.join(c.work, 'index.html'), 'utf8'), '<p>元の全文</p>\n');
+  });
+  t('--overwrite では、「違う」の行も書き換え、終了コード 0 で終える', () => {
+    const c = setup({ 'index.html': '<p>元の全文</p>\n' });
+    const r = c.run('--overwrite');
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.strictEqual(fs.readFileSync(path.join(c.work, 'index.html'), 'utf8'), '<p>書き換えた全文</p>\n');
+    assert.ok(fs.existsSync(path.join(c.work, 'data/members.worst-case.js')));
+  });
+  t('書けないとき(書く中身のファイルがない)は、終了コード 2 と、書けなかったパスを持つ理由の 2 行で止まる', () => {
+    const c = setup({});
+    fs.rmSync(path.join(c.tmp, 'write', '2-index.html'));
+    const r = c.run();
+    assert.strictEqual(r.status, 2);
+    assert.match(r.stderr, /^理由: index\.html を書けない\(この実行で書いたファイル: data\/members\.worst-case\.js\)。\nユーザーが次にすること: そのファイルのフォルダの権限を確かめてから、もう一度実行する。\n$/);
+  });
+  t('compare.json がないときは、終了コード 2 と理由の 2 行で止まる', () => {
+    const c = setup({});
+    fs.rmSync(path.join(c.tmp, 'compare.json'));
+    const r = c.run();
+    assert.strictEqual(r.status, 2);
+    assert.match(r.stderr, /^理由: .*compare\.json を読めない/);
+  });
+  t('引数の誤りは、終了コード 2 と「使い方:」で止まる', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, '--force'], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 2);
+    assert.match(r.stderr, /^使い方:/);
+  });
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

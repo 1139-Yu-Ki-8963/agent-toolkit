@@ -22,7 +22,7 @@
 //       --clean は、<準備の一式>/work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので消さない。
 //       主キーの控え inserted-keys.json に主キーが残っているときは、控えのファイルだけを残し、標準出力に「残した:」の行を出す。
 //       終了コード 2 と 4 で止まるときと、終了コード 0 で「進展なし:」か「回す: 調べて合わせる」の行を出すときは、<準備の一式>/work/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
-// 終了コード: 0 は正常か、直せる記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ。外れと「決まらない」が一緒にあるときは、外れの行だけ)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: <kit か kit-db> を 2 回直しても外れた」)か、目印の列も主キーの控えも使えない(「回す: 調べて合わせる」と「理由:」の行)、1 は --verify の外れ、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ。外れと「決まらない」が一緒にあるときは、外れの行だけ)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: <kit か kit-db> を 2 回直しても外れた」)か、目印の列も主キーの控えも使えない(「回す: 調べて合わせる」と「理由:」の行)、1 は --verify の外れ、2 は呼び出しの誤りか、準備の一式が足りないときの中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)、
 //       4 は調べて合わせるに回す(kit.json か kit-db.json の欄が「決まらない」だけのとき。「回す: 調べて合わせる」と「理由:」の行と、「決まらない: <場所>」の行を出す)。
 'use strict';
 const fs = require('fs');
@@ -58,7 +58,8 @@ const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumn
 const KEYS_FILE = 'inserted-keys.json';
 
 class Stop extends Error {}
-const stop = (reason, next, made) => new Stop('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n中止までの成果物: ' + (made || 'なし'));
+// 中止の理由と、ユーザーが次にすることの 2 行。実行者が中止の表示に写すので、標準エラーに出す。
+const stop = (reason, next) => new Stop('理由: ' + reason + '\nユーザーが次にすること: ' + next);
 // 調べて合わせるに回す止まり方。アプリの作りの違いで、記入の値では進めないが、調べて合わせるサブエージェントが記入を書き直せば進めるときに使う。
 class Route extends Error {}
 const ROUTE_HEAD = '回す: 調べて合わせる';
@@ -430,10 +431,12 @@ function main(argv) {
     return 0;
   } catch (e) {
     clean(kitDir);
-    if (e instanceof Stop) { process.stdout.write(e.message + '\n'); return 2; }
+    if (e instanceof Stop) { process.stderr.write(e.message + '\n'); return 2; }
     // 調べて合わせるに回す止まり方を、終了コード 0 と頭の行「回す: 調べて合わせる」で呼び出す側に伝えるため。
     if (e instanceof Route) { process.stdout.write(e.message + '\n'); return 0; }
-    process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n');
+    // 実行者が中止の表示に写せるよう、失敗の 1 行目を「理由: 」の行に入れて、標準エラーに出す。
+    const first = String(e.message).split('\n')[0];
+    process.stderr.write('失敗: ' + first + '\n理由: ' + (opt.planOnly ? 'テスト用の DB に入れる行の計画を書けない' : '点検用の設定とテストを書けない') + '(' + first + ')\nユーザーが次にすること: 理由の行が挙げたファイルと記入を確かめてから、もう一度実行する\n');
     return 2;
   }
 }

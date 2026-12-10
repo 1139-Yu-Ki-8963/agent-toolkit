@@ -3,11 +3,11 @@
 // 引数: <測る設定の JSON のパス>
 // 読むもの: measure.json、draft.json、values.json と、測る画面
 // 書くもの: 一時フォルダの photos/ と photos.json
-// 終了コード: 0 は正常、2 は呼び出しの誤り
+// 終了コード: 0 は正常、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り(標準エラーに「使い方:」)
 // 赤い枠の根は、draft.json の scope(measure-breaks.js が決めた点検する範囲。photo.frames の添字は、この根から子の番号でたどる)とする。
 // 使い方: node take-photos.js <測る設定の JSON のパス>
 // 測る設定に api があるとき(API の道)は、ページを開く所(measure-breaks.js の withPages)が、storageState で開き、api.path に当たる要求の応答の行を、条件の状態の行に替える。
-// 終了コード: 0 は正常(標準出力に「撮った:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「失敗:」か「使い方:」)。
+// 終了コード: 0 は正常(標準出力に「撮った:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「理由:」「ユーザーが次にすること:」の 2 行か「使い方:」)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -20,6 +20,7 @@ const PAD = 80;
 // 小さな要素でも、まわりと見比べられる幅で写すため。
 const MIN_WIDTH = 360;
 const USAGE = '使い方: node take-photos.js <測る設定の JSON のパス>\n';
+const PHOTO_NEXT = '開発サーバーの URL を添えたときは、そのサーバーが動いているかを確かめてから、もう一度実行する。点検の道が「API」で、理由が「ログインの状態で画面を開けない」のときは、プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。Claude Code の サンドボックス の中で「listen EPERM」か Chromium の起動の失敗が出るときは、サンドボックス の外で実行してから、もう一度実行する。';
 
 // ブラウザの中で動く。点検する範囲の根から子の番号でたどった要素に、赤い枠を重ねる。はみ出しを隠す外側の要素の箱で枠を止める。
 function frames(o) {
@@ -155,7 +156,11 @@ async function main(argv) {
     fs.writeFileSync(list, JSON.stringify(out, null, 2) + '\n');
     process.stdout.write('撮った: ' + (2 + draft.fixes.length * 4) + ' 枚(' + list.split(path.sep).join('/') + ')\n');
     return 0;
-  } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
+  } catch (e) {
+    // 中止の表示の理由とユーザーが次にすることを、実行者が標準エラーから写せるように出す。
+    process.stderr.write('理由: 画面写真を撮れない(' + String(e.message).split('\n')[0] + ')。\nユーザーが次にすること: ' + PHOTO_NEXT + '\n');
+    return 2;
+  }
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));

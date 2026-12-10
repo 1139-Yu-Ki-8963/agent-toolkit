@@ -28,6 +28,14 @@ try {
   const j = JSON.parse(r.stdout);
   check('正しい md は終了コード 0', r.status === 0);
   check('工程を読む', j.工程 === '結合');
+  check('md ありの実行の種類を出す', j.実行の種類 === 'md ありの実行');
+  // md のパスが「なし」の依頼は、土台の実行の JSON を出すことを確かめるため
+  r = run('なし', app);
+  check('md のパスが「なし」のときは終了コード 0 で土台の実行', r.status === 0 && JSON.parse(r.stdout).実行の種類 === '土台の実行' && JSON.parse(r.stdout).工程 === '土台');
+  const notGit = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'inspect-notgit-'));
+  r = run('なし', notGit);
+  fs.rmSync(notGit, { recursive: true, force: true });
+  check('土台の実行で git のリポジトリでないと終了コード 1 と理由の 2 行', (r.status === 1 && /^理由: /m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr)) || r.status === 0);
   check('15 列の形は形の問題を「なし」にする', j.形の問題 === 'なし');
   check('テストベースを読む', j.テストベース.join(',') === 'a.md,b.md');
   check('元の md の絶対パスと、場所のファイルのパスを出す', j['元の md の絶対パス'] === fs.realpathSync(md) && j.場所のファイルのパス === path.join(app, 'e2e', 'cases', '結合', 'テストケースの場所.txt'));
@@ -36,7 +44,7 @@ try {
   const old1 = path.join(tmp, 'old1.md');
   fs.writeFileSync(old1, `# 結合のテストケース\n\n- テストベース: 注文.md\n- テスト環境:\n\n| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、未実施) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| OD-01 | 注文の一覧→注文の詳細 | 観点 | こと | 技法 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 押す | 2. 出る | | | | | |\n${kari}`);
   r = run(old1, app);
-  check('14 列の例 1 は終了コード 1 で形の問題を返し、標準エラーに直す箇所と直し方を出す', r.status === 1 && /14 列の古い形である。直し方: /.test(r.stderr) && JSON.parse(r.stdout).形の問題 === '列「つながる前の行」を持たない 14 列の古い形である' && JSON.parse(r.stdout).足りない列と節.length === 0);
+  check('14 列の例 1 は終了コード 1 で形の問題を返し、標準エラーに直す箇所と直し方と理由の 2 行を出す', r.status === 1 && /14 列の古い形である。直し方: /.test(r.stderr) && /^理由: テストケースの md .*「古い方法」の章が中止とする形である/m.test(r.stderr) && /^ユーザーが次にすること: designing-black-box-test-cases/m.test(r.stderr) && JSON.parse(r.stdout).形の問題 === '列「つながる前の行」を持たない 14 列の古い形である' && JSON.parse(r.stdout).足りない列と節.length === 0);
   // 14 列の例 2(図書の貸し出し、単体、新しい名前の列「結果」、テストベースなし、2 行)。
   const old2 = path.join(tmp, 'old2.md');
   fs.writeFileSync(old2, `# 単体のテストケース\n\n- テスト環境:\n\n| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| BK-01 | 貸し出し | 観点 | こと | 技法 | だれ: 利用者。画面: 貸し出し(/loans)。データ: 本が 2 冊ある。 | なし | 1. 押す | 2. 出る | | | | | |\n| BK-02 | 返却 | 観点 | こと | 技法 | だれ: 利用者。画面: 返却(/returns)。データ: 貸し出し中の本が 1 冊ある。 | なし | 1. 押す | 2. 出る | | | | | |\n${kari}`);
@@ -67,7 +75,7 @@ try {
   r = run(md, app);
   check('前の結果のファイルがあっても終了コード 0 で、md を書き換えない', r.status === 0 && fs.readFileSync(md, 'utf8') === before);
   r = run(path.join(tmp, 'none.md'), app);
-  check('ない md は終了コード 2', r.status === 2);
+  check('ない md は終了コード 2 と理由の行', r.status === 2 && /^理由: /m.test(r.stderr));
   r = run(md, tmp);
   check('git のリポジトリでないと終了コード 2', r.status === 2 || spawnSync('git', ['-C', tmp, 'rev-parse']).status === 0);
 } finally {

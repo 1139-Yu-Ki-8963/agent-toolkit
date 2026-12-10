@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 元のテストケースの md の表の形を確かめ、違反がないときだけ、元の md の絶対パスを 1 行で書いた場所のファイルを e2e のフォルダに書く。--compare のときは、場所のファイルを書かずに、今の中身と比べた結果だけを出す
-// 引数: [--compare] "<元の md のパス>" "<e2e のフォルダ>"
-// 読むもの: <元の md のパス>(読むだけで、書き換えず、写しも作らない)
-// 書くもの: <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt(--compare のときは書かず、違反がないときに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を標準出力に出す)
-// 終了コード: 0 は違反なし。1 は違反あり。2 は呼び出しの誤りか、読めないか書けない
+// 目的: 元のテストケースの md の表の形を確かめ、違反がないときだけ、元の md の絶対パスを 1 行で書いた場所のファイルを e2e のフォルダに書く。--compare のときは、書かずに今の中身と比べた結果を出す。--ask のときは、中身が同じなら書かず、ないなら書き、この実行の前からあり中身が違うなら書かずに終了コード 3 で知らせる
+// 引数: [--compare か --ask] "<元の md のパス>" "<e2e のフォルダ>"(引数なしの形は、上書きしてよいと決まったあとに書く)
+// 読むもの: <元の md のパス>(読むだけで、書き換えず、写しも作らない)、<e2e のフォルダ>/cases/<工程>/テストケースの場所.txt
+// 書くもの: <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt(--compare のときと、--ask で「同じ」か「違う」のときは書かない)。標準出力に「提案: 」の行と、「同じ: <パス>」「違う: <パス>」「ない: <パス>」「書いた: <パス>」「上書きするファイル: <パス>」の行を出す。--ask と引数なしの形で中止するときは、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す
+// 終了コード: 0 は違反なし(--ask では、同じで書かなかったか、なかったので書いた)。1 は違反あり。2 は呼び出しの誤りか、読めないか書けない。3 は --ask で、場所のファイルがこの実行の前からあり中身が違う(書いていない)
 // 元の md は読むだけで、書き換えず、写しも作らない。場所のファイルは <e2e のフォルダ>/cases/<工程>/テストケースの場所.txt とし、違反がないときだけ書く。
 // 前提条件の形と、準備と、列「つながる前の行」の形は、人が承認した元の文なので違反にせず、「提案: 」で始まる行で出す。元が 14 列の古い形のときは、場所のファイルを書かずに止める。
 import fs from 'node:fs';
@@ -16,9 +16,19 @@ const OLD_RESULT = '結果(合格、不合格、未実施)';
 const COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', RESULT, '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
 // --compare は、書く前に比べる step が、表の形を確かめ、書かずに比べた結果だけを得るため
 const compare = process.argv[2] === '--compare';
-const [srcPath, e2eDir, ...extra] = process.argv.slice(compare ? 3 : 2);
-const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-if (!srcPath || !e2eDir || extra.length > 0) stop('引数の数が違う', 'node write-test-case-place.mjs [--compare] "<元の md のパス>" "<e2e のフォルダ>" の形で実行し直す');
+// --ask は、比べて書く step が、上書きの前だけユーザーに聞くため
+const ask = process.argv[2] === '--ask';
+const [srcPath, e2eDir, ...extra] = process.argv.slice(compare || ask ? 3 : 2);
+// 中止の表示の「理由」と「ユーザーが次にすること」を、実行者が写せる 2 行で出すため(--compare は、ほかのスクリプトの部品として使うので出さない)
+const reason = (code, detail) => {
+  if (compare) return;
+  if (!ask) { console.error(`理由: 場所のファイル ${path.join(e2eDir ?? '', 'cases', '<工程>', 'テストケースの場所.txt')} を書けない(${detail})。`); console.error(`ユーザーが次にすること: ${e2eDir} に書けるかを確かめてから、もう一度依頼する。`); return; }
+  if (code === 1) { console.error(`理由: 元のテストケースの md ${srcPath} の表の形が違う(${detail})。`); console.error('ユーザーが次にすること: designing-black-box-test-cases で元のテストケースの md を直し、ユーザーが承認してから、もう一度依頼する。'); return; }
+  console.error(`理由: 元のテストケースの md ${srcPath} を読めないか、場所のファイルを今の中身と比べられない(${detail})。`);
+  console.error(`ユーザーが次にすること: 元のテストケースの md の 1 行目と表と、${e2eDir} を読めるかを確かめてから、もう一度依頼する。`);
+};
+const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); reason(2, m); process.exit(2); };
+if (!srcPath || !e2eDir || extra.length > 0) stop('引数の数が違う', 'node write-test-case-place.mjs [--compare か --ask] "<元の md のパス>" "<e2e のフォルダ>" の形で実行し直す');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`, 'パスと読み取りの権限を直して実行し直す'); } };
 const text = read(srcPath);
 const src = text.split('\n');
@@ -95,10 +105,14 @@ for (const r of src.slice(kari.start + 2, kari.end + 1).map(cells)) {
 
 // 違反がないときだけ、元の md の絶対パスを場所のファイルに書き、読み直して確かめる。元の md が書き換わっていないことも確かめる。
 const place = path.join(e2eDir, 'cases', stage, 'テストケースの場所.txt');
-if (errors.length === 0 && compare) {
+let askResult = null;
+if (errors.length === 0 && (compare || ask)) {
   const abs = fs.realpathSync(srcPath);
-  console.log(`${!fs.existsSync(place) ? 'ない' : read(place) === `${abs}\n` ? '同じ' : '違う'}: ${place}`);
-} else if (errors.length === 0) {
+  askResult = !fs.existsSync(place) ? 'ない' : read(place) === `${abs}\n` ? '同じ' : '違う';
+  console.log(`${askResult}: ${place}`);
+}
+if (askResult === '違う' && ask) console.log(`上書きするファイル: ${place}`);
+if (errors.length === 0 && !compare && !(ask && askResult !== 'ない')) {
   const abs = fs.realpathSync(srcPath);
   try {
     fs.mkdirSync(path.dirname(place), { recursive: true });
@@ -106,11 +120,12 @@ if (errors.length === 0 && compare) {
   } catch (e) { stop(`書けない: ${place}(${e.message})`, 'e2e のフォルダの書き込みの権限を直して実行し直す'); }
   if (read(place) !== `${abs}\n`) errors.push(`${place}: 中身が、元の md の絶対パスの 1 行でない`);
   if (read(srcPath) !== text) errors.push(`${srcPath}: 確かめの間に、元の md が変わった`);
-  if (errors.length === 0) console.log(`場所のファイル: ${place}`);
+  if (errors.length === 0) console.log(`${ask ? '書いた' : '場所のファイル'}: ${place}`);
 }
 // 失敗の文は標準エラーに、提案の行と結果の行は標準出力に出すため
 for (const e of errors) console.error(e);
 for (const n of notes) console.log(n);
 if (errors.length > 0) console.error(`問題あり: ${errors.length} 件(提案 ${notes.length} 件)。直し方: 上の行が挙げた箇所を、designing-black-box-test-cases で元の md の側で直し、人が承認してから、もう一度依頼してもらう`);
 else console.log(`問題なし(提案 ${notes.length} 件)`);
-process.exit(errors.length > 0 ? 1 : 0);
+if (errors.length > 0) reason(1, errors.join('、'));
+process.exit(errors.length > 0 ? 1 : askResult === '違う' && ask ? 3 : 0);

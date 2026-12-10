@@ -109,7 +109,7 @@ function needsOf(md) {
   return { who, data, loose, formed };
 }
 // 前提条件の「データ:」のあとの字を、括弧(半角と全角)と鉤括弧の外の「。」で文に分け、末尾の「。」を除いた文の配列を返す(「なし」と空の文を除く)。
-// step 4-2 が「データ:」を文ごとに分け、準備情報の データ.requiredData が文ごとに 1 行を持つのと同じ分け方。
+// step 4-1 が「データ:」を文ごとに分け、準備情報の データ.requiredData が文ごとに 1 行を持つのと同じ分け方。
 function dataSentences(pre) {
   const out = [''];
   let depth = 0;
@@ -784,7 +784,7 @@ const COMMANDS = {
   },
   // link <テストケースの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
-  // 「割れたまま」(判定者を足しても同数のまま)は、SKILL.md の step 8-22 が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
+  // 「割れたまま」(判定者を足しても同数のまま)は、SKILL.md の step 8-12 が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
   // 許すときは、その行が、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   link() {
     const [md, match] = args;
@@ -934,7 +934,7 @@ const COMMANDS = {
   },
   // proposals <突き合わせ> <前の突き合わせの写し> <テストケースの md>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
   // 前の写しで承認を持つ行は、今の表に同じ 3 つの組と同じ承認の行を持つ。同じ ID の行の元の文か直す案が変わったときは、違反にせず「承認が外れた提案」として出す。
-  // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(step 3-5 は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
+  // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(step 3-3 は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
   // 前の写しで直す案が <決める値: …> を持たない行と、ID と元の文が同じ今の行が、直す案に <決める値: …> を持つときは、人の直す案を消したので違反とする。
   // 元の文が、テストケースの md の同じ ID の行にない提案(人が designing-black-box-test-cases で元の md を直したか、行を消した提案)を「元の md で片づいた提案」と呼ぶ。
   // 前の写しで承認を持つ行が、元の md で片づいた提案なら、今の表から消えてよく、違反にせず「元の md で片づいた提案」として出す。
@@ -956,7 +956,7 @@ const COMMANDS = {
     const inMd = (text, from) => new RegExp(from.split(PASSWORD_MARK).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(text);
     const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); return !row || !inMd(row.join(' | '), r[tb.cols.indexOf('元の文')] ?? ''); };
     for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${md} の同じ ID の行にない(元の md で片づいた提案は、今の突き合わせから消す)`);
-    if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(step 3-5 の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
+    if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(step 3-3 の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
     const p = tables(read(prev)).find((x) => x.head === H);
     if (!p || ![...KEY, '承認'].every((n) => p.cols.includes(n))) { fail(`${prev}: 見出し「${H}」の下に、列 ID、元の文、直す案、承認の表がない`); return; }
     const pa = p.cols.indexOf('承認');
@@ -1075,7 +1075,7 @@ const COMMANDS = {
     }
   },
   // pins: 版が固定の形で、lockfile と同じで、.npmrc が 2 つの設定を持つ。
-  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(step 7-8 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
+  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(step 7-6 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
   // リンク先の node_modules/<名前>/package.json の版が、package.json の版と同じかを見る(package-lock.json があるときは、それとも比べる)。
   pins() {
     const p = JSON.parse(read('package.json'));

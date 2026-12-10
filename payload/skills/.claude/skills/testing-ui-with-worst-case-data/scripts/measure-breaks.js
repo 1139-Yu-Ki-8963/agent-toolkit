@@ -3,7 +3,7 @@
 // 引数: --config-from <target.json のパス>、--capture <measure.json のパス>、<measure.json のパス>、--facts <measure.json のパス>、--check <ツールのフォルダ> <道具の名前> のどれか
 // 読むもの: target.json、measure.json、items.json、values.json、facts.json と、測る画面のファイル。--check のときは assets/tools.package.json とツールのフォルダ
 // 書くもの: measure.json、api-sample.json、facts.json、draft.json(一時フォルダの中)
-// 終了コード: 0 は正常、1 は描けない文字があるか --check でツールがない、2 は呼び出しの誤り
+// 終了コード: 0 は正常、1 は描けない文字があるか --check でツールがない、2 は呼び出しの誤りか止まった(1 の描けない文字と 2 の止まったときは、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
 // 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--file <対象のファイルの絶対パス>(--url の道だけ)] [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <道具の名前(playwright、chromium、@playwright/browser-chromium、mustache、ajv、parse5、es-module-lexer)>
 // --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。測る設定に name(画面の名前)がないときは、測り始めに、開いた画面から画面の名前を決める。--file は、画面の名前を決めるときに読む対象のファイルの絶対パスを、measure.json の file に書く。--api は API の道で、measure.json に api と storageState を書く。
 // --config-from <一時フォルダ>/target.json は、確定した入力 target.json から、--config と同じ測る設定 measure.json を、target.json と同じフォルダに書く。target.json の形: { "measure": { "url": "<URL>", "scope": "<点検する範囲のセレクタ>", "worstCaseHtml": "<部品の名前>.worst-case.html(page の代わり。base と root を伴い、page は confirmed-input.json の書く先のパスから決める)", "base": "<絶対パス>", "page": "<絶対パス>", "root": "<絶対パス>", "db": "<絶対パス>", "api": "<API のパス>", "storageState": "<絶対パス>", "file": "<絶対パス>", "width": <px>, "maxWidth": <px> } }(measure の外の route などの項目は読まない。--url、--page、--root、--db、--api、--storage-state、--file、--width、--max-width と 1 対 1。使わない項目は書かないか null)。
@@ -1085,20 +1085,36 @@ function hasTool(tools, which) {
   } catch (e) { return false; }
 }
 
+// 中止するときに、実行者が中止の表示の「理由」と「ユーザーが次にすること」を写せるように、その 2 行を標準エラーに出す。
+const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
+const NEXT_SANDBOX = 'Claude Code の サンドボックス の中で「listen EPERM」か Chromium の起動の失敗が出るときは、サンドボックス の外で実行してから、もう一度実行する。';
+const NEXT_FONT = '`SKILL.md` の「## 前提ツール」の章の「書体の入れ方:」の表の、実行している OS の行を読み、行にコマンドがあれば、そのコマンドで日本語と絵文字の書体を入れる。行が「なし」の OS では、描けない文字が、画面のどの値から来たかを対象のファイルで確かめる。そのあとで、もう一度実行する。';
+const NEXT_MEASURE = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に足して step 4-5 から実行し直す。標準エラーが「点検用のデータの画面が描かれない」のときは、`items-facts.json` の `stops` の答えを、値なしで描く処理が止まる行の根拠で確かめ直して step 4-5 から実行し直すか、部品がその値の形で止まらないように直すか、その画面を対象のパスから外してから、もう一度実行する。開発サーバーの URL を添えたときは、そのサーバーが動いていて URL を開けるかを確かめ、ふだんのデータで画面が描かれることをブラウザで確かめてから、もう一度実行する。点検の道が「API」で、標準エラーが「ログインの状態で画面を開けない」のときは、プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。' + NEXT_SANDBOX;
+const NEXT_FACTS = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に足して step 4-5 から実行し直す。「設定ごとに点検する範囲が違う」のときは、依頼の文に点検する範囲を書く。そのあとで、もう一度実行する。';
+function stopLines(reason, next) { process.stderr.write('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n'); }
+function firstLine(e) { return String(e.message).split('\n')[0]; }
+// --capture の止まり方ごとの理由とユーザーが次にすること。止まり方は、capture が投げる Error の文で見分ける。
+function captureStop(msg) {
+  if (msg.includes('ログインの状態で画面を開けない')) return ['ログインの状態で画面を開けない(' + msg + ')', 'プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。ログインの状態のファイルが「なし」のときは、プロジェクトの Playwright の設定の `storageState` にログインの状態のファイルを決めてから、もう一度実行する。'];
+  if (/秒で来ない/.test(msg)) return [msg, '開発サーバーと API のサーバーと開発 DB が動いているかと、依頼の文の URL が、その API を呼ぶ画面の URL かを確かめてから、もう一度実行する。'];
+  if (msg.includes('オブジェクトの配列がない')) return [msg, '開発 DB に、この画面が描く行を 1 件以上入れてから、もう一度実行する。'];
+  return ['API の応答を取れない(' + msg + ')', NEXT_CHECK + NEXT_SANDBOX];
+}
+
 async function main(argv) {
   if (argv[0] === '--check') {
     if (argv.length !== 3 || !['chromium', ...Object.keys(toolVersions())].includes(argv[2])) { process.stderr.write(USAGE); return 2; }
     return hasTool(argv[1], argv[2]) ? 0 : 1;
   }
   if (argv[0] === '--config') {
-    try { return await writeConfig(argv); } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
+    try { return await writeConfig(argv); } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines('測る設定を書けない(' + firstLine(e) + ')', NEXT_CHECK); return 2; }
   }
   if (argv[0] === '--config-from') {
-    try { return configFrom(argv); } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
+    try { return configFrom(argv); } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines('測る設定を書けない(' + firstLine(e) + ')', NEXT_CHECK); return 2; }
   }
   if (argv[0] === '--capture') {
     if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
-    try { const r = await capture(argv[1]); process.stdout.write('書いた: ' + r.sample + '(行の配列の場所: ' + (r.rows === '' ? '応答そのもの' : r.rows) + ')\n'); return 0; } catch (e) { process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n'); return 2; }
+    try { const r = await capture(argv[1]); process.stdout.write('書いた: ' + r.sample + '(行の配列の場所: ' + (r.rows === '' ? '応答そのもの' : r.rows) + ')\n'); return 0; } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines(...captureStop(firstLine(e))); return 2; }
   }
   const facts = argv[0] === '--facts';
   if (argv.length !== (facts ? 2 : 1)) { process.stderr.write(USAGE); return 2; }
@@ -1111,11 +1127,15 @@ async function main(argv) {
     if (facts) f = readFacts(c.outDir);
     else { const runs = await withPages(c, visit => measureWith(c, visit, { rows: rowStrings(doc) })); f = { runs, rejected: [], scope: runs[0].scope }; fs.writeFileSync(factsPath, JSON.stringify(f) + '\n'); }
     let d;
-    try { d = decide(f, doc, c); } catch (e) { if (e.missing) { process.stdout.write('描けない文字: ' + e.missing.join(' ') + '\n'); return 1; } throw e; }
+    try { d = decide(f, doc, c); } catch (e) { if (e.missing) { process.stdout.write('描けない文字: ' + e.missing.join(' ') + '\n'); stopLines('点検に使うブラウザが描けない文字(' + e.missing.join(' ') + ')があり、崩れを決められない。', NEXT_FONT); return 1; } throw e; }
     fs.writeFileSync(path.join(c.outDir, 'draft.json'), JSON.stringify(d, null, 2) + '\n');
     process.stdout.write('決めた: 直すところ ' + d.counts.fixes + ' 件、決めてほしいこと ' + d.counts.decisions + ' 件、問題がなかった値 ' + d.counts.okValues + ' 件(' + path.join(c.outDir, 'draft.json').split(path.sep).join('/') + ')\n');
     return 0;
-  } catch (e) { process.stderr.write((e.stop ? '' : '失敗: ') + String(e.message).split('\n')[0] + '\n'); return 2; }
+  } catch (e) {
+    process.stderr.write((e.stop ? '' : '失敗: ') + firstLine(e) + '\n');
+    stopLines((facts ? '崩れを決められない(' : '画面を測れない(') + firstLine(e) + ')', facts ? NEXT_FACTS : NEXT_MEASURE);
+    return 2;
+  }
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));

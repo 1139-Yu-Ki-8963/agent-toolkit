@@ -44,6 +44,8 @@ t('すべてを書いた依頼から、確定した依頼を書く(終了コー�
   const r = run(full());
   assert.strictEqual(r.code, 0);
   assert.deepStrictEqual(r.confirmed, { target: 'テストの見本/会員の一覧.html', writeTo: 'out/data', devUrl: 'http://localhost:5173/members', scope: '#member-list', normalWidth: 1024, wideWidth: 1600, range: 'すべての流れ' });
+  // 後の step のスクリプトが書く中身を置く write/ を、一時フォルダの中に作る。
+  assert.ok(fs.statSync(path.join(r.dir, 'write')).isDirectory());
 });
 t('書かれていない項目は「ない」のまま残し、既定の値で埋めない', () => {
   const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' } }));
@@ -104,9 +106,12 @@ t('2 回直しても外れたら、3 回目で止まる', () => {
   const codes = [1, 2, 3].map(() => spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8' }).status);
   assert.deepStrictEqual(codes, [1, 1, 3]);
 });
-t('引数の誤りと request.txt がないときは終了コード 2', () => {
+t('引数の誤りと request.txt がないときは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の行を出す', () => {
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
-  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--tmp', path.join(tmpRoot, 'none')], { encoding: 'utf8' }).status, 2);
+  const r = spawnSync(process.execPath, [SCRIPT, '--tmp', path.join(tmpRoot, 'none')], { encoding: 'utf8' });
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /^理由: 依頼を読み取れない\(request\.txt を読めない/m);
+  assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 
 fs.rmSync(tmpRoot, { recursive: true, force: true });

@@ -149,7 +149,7 @@ try {
   t('DB の操作を 1 つ持たないサービスは、「setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する」で中止する', () => {
     const k = makeKit('kit-noops', { ops: ['insertRows', 'selectRows', 'deleteRows'] });
     // 理由の行の頭から始まり、足りない操作名を含む中止の文だけを合格にするため。
-    assert.throws(() => M.preflight(k, 'db'), e => /^理由: .*countWhere/.test(e.message) && e.message.includes('ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する') && e.message.includes('中止までの成果物: なし'));
+    assert.throws(() => M.preflight(k, 'db'), e => /^理由: .*countWhere/.test(e.message) && e.message.includes('ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する'));
   });
   t('設定の targets が 2 つ以上のときと、setup がないときは中止する', () => {
     assert.throws(() => M.preflight(makeKit('kit-two', { twoTargets: true }), 'db'), /targets が 1 つに決まらない/);
@@ -369,8 +369,8 @@ try {
     const k = makeKit('kit-noops2', { ops: ['selectRows'] });
     const r = run(['--tmp', setTmp('t6', goodKit(), goodDb()), '--kit', k]);
     assert.strictEqual(r.status, 2);
-    // 中止の 3 行が、それぞれ 1 行として出ることを、行の頭と行の終わりで確かめるため。
-    assert.ok(/^理由: /m.test(r.stdout) && /^ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する$/m.test(r.stdout) && /^中止までの成果物: なし$/m.test(r.stdout), r.stdout);
+    // 中止の 2 行が、それぞれ 1 行として出ることを、行の頭と行の終わりで確かめるため。
+    assert.ok(/^理由: /m.test(r.stderr) && /^ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する$/m.test(r.stderr) && !r.stdout.includes("理由: "), r.stderr);
     assert.ok(!fs.existsSync(path.join(k, 'work', 'worst-case')));
   });
   t('呼び出しの誤り(引数が足りない、知らない引数、kit-db.json がない)は、終了コード 2', () => {
@@ -571,8 +571,8 @@ console.log(JSON.stringify(out));
     const k = makeKit('kit-same');
     const r = run(['--tmp', setTmp('tsame', goodKit(), d), '--kit', k]);
     assert.strictEqual(r.status, 2, r.stdout + r.stderr);
-    // 中止の 3 行を、行の頭と行の終わりで確かめるため(理由の行は、列 group_id と扱えない理由を含む)。
-    assert.ok(/^理由: .*group_id.*DB の道では扱えない$/m.test(r.stdout) && /^ユーザーが次にすること: /m.test(r.stdout) && /^中止までの成果物: なし$/m.test(r.stdout), r.stdout);
+    // 中止の 2 行を、行の頭と行の終わりで確かめるため(理由の行は、列 group_id と扱えない理由を含む)。
+    assert.ok(/^理由: .*group_id.*DB の道では扱えない$/m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr) && !r.stdout.includes("理由: "), r.stderr);
     assert.ok(!fs.existsSync(path.join(k, 'work', 'worst-case')) && !fs.existsSync(path.join(path.join(tmp, 'tsame'), 'db-plan.json')));
   });
 

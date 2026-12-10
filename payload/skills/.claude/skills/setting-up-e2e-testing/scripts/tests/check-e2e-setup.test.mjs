@@ -179,7 +179,7 @@ try {
   check('accounts は「A か B」の呼び名を役割ごとの利用者(店員と店長)で、呼び名「店員」を店員の利用者で引ける形を合格にし、ID とパスワードを出さない', acc0.status === 0 && noValues(acc0.stdout), acc0.stdout);
   check('accounts - は md なし(土台の実行)で、呼び名を見ずに合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
   // 準備情報の アカウント の欄の形。
-  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-25)'));
+  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(step 5-22)'));
   const af = run('accounts', '-', 'info/準備情報-欄.json');
   // 出力の行を、一部の字「アカウント.usersFile」で見分けるため
   check('accounts は usersFile が e2e/secrets/users.env でない値と、addMethod が決まった 4 つの頭で始まらない値を出す', af.status === 1 && /アカウント\.usersFile が「secrets\/users\.env」で、e2e\/secrets\/users\.env でない/.test(af.stdout) && /アカウント\.addMethod が「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: 」のどれでも始まらない/.test(af.stdout), af.stdout);
@@ -327,7 +327,7 @@ try {
   const ndx = run('needs', '元/テストケース-結合.md', 'info/準備情報-余り.json', M('結合'));
   // 出力の行を、一部の字「「注文が 1 件ある」の行が 2 行ある」で見分けるため
   check('needs は md にない条件の行と、同じ条件の 2 行を出す', ndx.status === 1 && /「注文が 1 件ある」の行が 2 行ある/.test(ndx.stdout) && /「在庫が 1 つある」は、テストケースの md の前提条件にない/.test(ndx.stdout), ndx.stdout);
-  // needs は「データ:」を、括弧と鉤括弧の外の「。」で文に分ける(step 4-2 と同じ分け方)。例 4(予約と確定): 2 つの文を持つ RS-01 と、括弧の中に「。」を持つ RS-02。
+  // needs は「データ:」を、括弧と鉤括弧の外の「。」で文に分ける(step 4-1 と同じ分け方)。例 4(予約と確定): 2 つの文を持つ RS-01 と、括弧の中に「。」を持つ RS-02。
   w('元/テストケース-文.md', '| ID | 前提条件 | つながる前の行 |\n|---|---|---|\n'
     + '| RS-01 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 部屋が 1 つある。確定前の予約が 1 件ある。 | なし |\n'
     + '| RS-02 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 「済。」の印の予約が 1 件ある。 | なし |\n');

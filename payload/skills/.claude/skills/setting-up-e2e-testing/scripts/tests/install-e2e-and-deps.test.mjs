@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// 目的: install-e2e-and-deps.mjs が、使う node のフォルダの偽の npm で、アプリの依存と npm ci と利用データの送信を止めるコマンドを順に実行し、リンクの形で node_modules をリンクにし、コマンドが落ちたときに終了コード 1 と理由の行を出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の install-e2e-and-deps.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'install-e2e-and-deps.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'install-e2e-and-deps-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// 受けた引数を log に 1 行で書き、引数が fail のときだけ 1 で終わる偽のコマンド
+const fake = (bin, name, log) => {
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, name), `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(log)}, ${JSON.stringify(name)} + ' ' + process.argv.slice(2).join(' ') + '\\n');process.exit(process.argv.includes('fail') ? 1 : 0);\n`);
+  fs.chmodSync(path.join(bin, name), 0o755);
+};
+let k = 0;
+const setup = (plan) => {
+  const base = path.join(tmp, `c${k++}`); const e2e = path.join(base, 'e2e'); fs.mkdirSync(e2e, { recursive: true });
+  const bin = path.join(base, 'node-bin'); const log = path.join(base, 'log.txt');
+  fake(bin, 'npm', log); fake(bin, 'pip', log);
+  const file = path.join(base, 'plan.json'); fs.writeFileSync(file, JSON.stringify(plan));
+  return { base, e2e, bin, log, file };
+};
+const run = (s) => spawnSync(process.execPath, [script, s.file, s.e2e, s.bin], { encoding: 'utf8' });
+
+test('アプリの依存、npm ci、利用データの送信を止めるコマンドを順に実行する', { skip: process.platform === 'win32' }, () => {
+  const s = setup({ 'アプリの依存の入れ方': 'pip install -r "../req s.txt"', 'e2e の入れ方': 'npm ci', 'リンク先の node_modules': 'なし' });
+  const r = run(s);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(s.log, 'utf8'), 'pip install -r ../req s.txt\nnpm ci --cache ./.npm-cache\nnpm run e2e -- telemetry disable\n');
+});
+
+test('リンクの形は node_modules をリンクにし、npm で e2e を入れない', { skip: process.platform === 'win32' }, () => {
+  const s = setup({ 'アプリの依存の入れ方': '入れない', 'e2e の入れ方': 'リンク', 'リンク先の node_modules': '' });
+  const target = path.join(s.base, 'shared-nm'); fs.mkdirSync(target);
+  fs.writeFileSync(s.file, JSON.stringify({ 'アプリの依存の入れ方': '入れない', 'e2e の入れ方': 'リンク', 'リンク先の node_modules': target }));
+  assert.equal(run(s).status, 0);
+  assert.equal(fs.realpathSync(path.join(s.e2e, 'node_modules')), fs.realpathSync(target));
+  assert.equal(fs.readFileSync(s.log, 'utf8'), 'npm run e2e -- telemetry disable\n');
+});
+
+test('コマンドが落ちたときは 1、入れ方の値が違うときと引数の誤りは 2', { skip: process.platform === 'win32' }, () => {
+  let s = setup({ 'アプリの依存の入れ方': 'pip fail', 'e2e の入れ方': '入れ済み' });
+  let r = run(s);
+  assert.equal(r.status, 1); assert.match(r.stderr, /^理由: pip fail の終了コードが 1 だった。$/m); assert.match(r.stderr, /^ユーザーが次にすること: /m);
+  s = setup({ 'アプリの依存の入れ方': '入れない', 'e2e の入れ方': 'ほか' });
+  assert.equal(run(s).status, 2);
+  assert.equal(spawnSync(process.execPath, [script]).status, 2);
+});

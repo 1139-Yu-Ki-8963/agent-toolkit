@@ -3,14 +3,14 @@
 // 引数: --tmp <一時フォルダ> [--cwd <根拠の基準のフォルダ>]
 // 読むもの: <一時フォルダ> の target.json、switch.json、values.json、confirmed-input.json と、書き換える元のファイルと assets/worst-case-switch.js
 // 書くもの: <一時フォルダ> の write/ の書く中身、switch-plan.json、compare.json
-// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)、3 は決まらない、2 は中止か呼び出しの誤り
+// 終了コード: 0 は正常、1 は直せる記入の外れ(「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、3 は決まらない、2 は中止か呼び出しの誤り(3 と 2 は、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す)
 // 使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <根拠のパスの基準のフォルダ(既定は今のフォルダ)>]
 // 入力(一時フォルダ): target.json(read-target.js が書く。route、dataFile、project(「プロジェクトがある」か「プロジェクトがない」)、projectDir、componentName、entryFiles(入口の HTML のパスの一覧)、dataVar(任意))、confirmed-input.json(書く先のパス、対象のパス)、values.json(make-values.js が書いた点検用の値)、switch.json({ "edits": [{ file, line, quote }] }。形は assets/switch.schema.json)。
 //   edits の 1 件は、ふだんのデータを読み込む箇所の根拠とする。--window は、ふだんのデータの <script src> の行(入口の HTML の中。プロジェクトがないときは、対象のファイルの中のふだんのデータを定義する行)。--module と --json は、import の文を持つ行か、fetch( を持つ行。
-// 出力(一時フォルダ): write/1-<点検用のデータのファイルの名前>、write/2- 以降の<書き換えたファイルの名前>(書き換えた全文)、switch-plan.json(書き方、変数の名前、enabled の式、ファイルごとのパスと変える箇所と書く中身のパスと比べた結果)、compare.json の「点検用のデータ」と「切り替えの組み込み」(texts-for-user.js が読む)、中止のときは stop.json。
+// 出力(一時フォルダ): write/1-<点検用のデータのファイルの名前>、write/2- 以降の<書き換えたファイルの名前>(書き換えた全文)、switch-plan.json(書き方、変数の名前、enabled の式、ファイルごとのパスと変える箇所と書く中身のパスと比べた結果)、compare.json の「点検用のデータ」と「切り替えの組み込み」(write-switch-files.js が読む)。
 // 構文の読み: import と export は es-module-lexer、入口の HTML の <script> は parse5(tool.js)で読む。読めないときは外れか中止にする。fetch の式と右辺の式は、文字列とコメントを飛ばす括弧の走査で読む。
-// 標準出力: 書いた行。外れは `外れ: <JSON の道>: <理由>`、2 回直しても外れたときは、そのあとに `進展なし: switch を 2 回直しても外れた`、決まらないは `決まらない: <JSON の道>`(facts.js と同じ)。中止は「理由:」「ユーザーが次にすること:」「中止までの成果物:」の 3 行。
-// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行。外れた所だけ直して実行し直す。write/ と compare.json を書かない)か、2 回直しても外れた(「外れ:」の行と「進展なし:」の行)、2 は中止(切り替えを置く場所を決められない、点検用のデータを作れない、変わった行が決まった行だけでない)と呼び出しの誤り、3 は決まらないがある。
+// 標準出力: 書いた行。外れは `外れ: <JSON の道>: <理由>`、2 回直しても外れたときは、そのあとに `進展なし: switch を 2 回直しても外れた`、決まらないは `決まらない: <JSON の道>`(facts.js と同じ)。中止と決まらないは、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行。
+// 終了コードの詳しい意味: 0 は正常、1 は直せる記入の外れ(「外れ:」の行。外れた所だけ直して実行し直す。write/ と compare.json を書かない)か、2 回直しても外れた(「外れ:」の行と「進展なし:」の行)、2 は中止(切り替えを置く場所を決められない、点検用のデータを作れない、変わった行が決まった行だけでない)と呼び出しの誤り、3 は決まらないがある。関数 run の code は、直せる外れでも 0 のまま(終了コード 1 は main が決める)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -562,6 +562,8 @@ async function run(opts) {
   return { code: 0, out };
 }
 
+const UNDECIDED_NEXT = 'その行が挙げた根拠を、対象のファイルと「切り替えの組み込み方」の章で確かめて書き直してから、もう一度実行する。';
+
 async function main(argv) {
   const ti = argv.indexOf('--tmp'), ci = argv.indexOf('--cwd');
   if (ti < 0 || !argv[ti + 1] || (ci >= 0 && !argv[ci + 1])) { process.stderr.write('使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <基準のフォルダ>]\n'); return 2; }
@@ -569,14 +571,20 @@ async function main(argv) {
   try {
     const r = await run({ tmp, cwd: ci >= 0 ? argv[ci + 1] : undefined });
     if (r.out.length) process.stdout.write(r.out.join('\n') + '\n');
+    // 直せる外れは、[AI] の step がやり直しの step へ進めるように、終了コード 1 で返す。
+    if (r.code === 0 && r.out.some(l => l.startsWith('外れ: '))) return 1;
+    // 決まらないは中止なので、中止の表示に写す理由とユーザーが次にすることを標準エラーに出す。
+    if (r.code === 3) {
+      const u = r.out.find(l => l.startsWith('決まらない: ')) || '決まらない: switch';
+      process.stderr.write('理由: ' + u + '\nユーザーが次にすること: ' + UNDECIDED_NEXT + '\n');
+    }
     return r.code;
   } catch (e) {
     if (e instanceof Stop) {
-      process.stdout.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n中止までの成果物: ' + e.artifacts + '\n');
-      try { fs.writeFileSync(path.join(tmp, 'stop.json'), JSON.stringify({ step: '5-5', reason: e.reason, next: e.next, artifacts: e.artifacts }, null, 2) + '\n'); } catch (e2) { /* 書けないだけ */ }
+      process.stderr.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n');
       return 2;
     }
-    process.stderr.write('失敗: ' + e.message + '\n');
+    process.stderr.write('理由: 切り替えの組み込みの案を作れない(' + String(e.message).split('\n')[0] + ')。\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n');
     return 2;
   }
 }

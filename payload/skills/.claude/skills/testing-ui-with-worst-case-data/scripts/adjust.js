@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダ> か、--check-notes、--check-result、--summary のどれかと --tmp <一時フォルダ>
 // 読むもの: <一時フォルダ> の failure.json、probe.json、kit-rows.json、kit-db.json、adapter-notes.json、facts.json、draft.json
 // 書くもの: <一時フォルダ> の adjust.json(合わせ方)か、draft.json の adjusted
-// 終了コード: 0 は書いた・合格、1 は外れ(--check-notes と --check-result)、4 は機械の合わせ方がない、2 は読めないか引数の誤り
+// 終了コード: 0 は書いた・合格、1 は外れ(--check-notes と --check-result)、4 は機械の合わせ方がない、2 は読めないか引数の誤り(読めないときは、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
 // 使い方:
 //   node adjust.js --tmp <一時フォルダ>                 合わせ方を決めて adjust.json に書く
 //   node adjust.js --check-notes --tmp <一時フォルダ>   adapter-notes.json の形を確かめる(hooks と、測る前の段で書き直した記入 fills を合わせて 1 つ以上)
@@ -150,7 +150,7 @@ function runDecide(tmp) {
   if (d.tag === 'unknown-headings') {
     // 合わせ方がない見出しが残ったことを、終了コード 4 で呼び出す側に伝えるため。
     if (d.none.length) { for (const x of d.none) lines.push('合わせ方がない: ' + x); process.stdout.write(lines.join('\n') + '\n'); return 4; }
-    process.stdout.write('書く: 項目にしない見出し ' + d.headings.map(h => '「' + h + '」').join('、') + '(step 6-13)\n');
+    process.stdout.write('書く: 項目にしない見出し ' + d.headings.map(h => '「' + h + '」').join('、') + '(step 6-2)\n');
     return 0;
   }
   const names = Object.keys(d.set);
@@ -392,6 +392,9 @@ function main(argv) {
     return runDecide(tmp);
   } catch (e) {
     process.stderr.write('失敗: ' + e.message + '\n');
+    // 中止するときに、実行者が中止の表示の「理由」と「ユーザーが次にすること」を写せるように、その 2 行を出す。
+    const what = { '--check-notes': '調べて合わせた記録を確かめられない', '--check-result': '合わせたあとの測った結果を確かめられない', '--summary': '合わせた所を下書きに書けない' }[modes[0]] || '合わせ方を決められない';
+    process.stderr.write('理由: ' + what + '(' + String(e.message).split('\n')[0] + ')\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n');
     return 2;
   }
 }

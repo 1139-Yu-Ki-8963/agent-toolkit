@@ -2,8 +2,8 @@
 // 目的: 依頼の文の写し(request.txt)と、AI が項目ごとに依頼の文の引用を書いた request.json から、引用が request.txt の中にあるかを確かめ、引用から値を取り出して confirmed-request.json を書く。
 // 引数: --tmp <一時フォルダ>
 // 読むもの: <一時フォルダ> の request.txt と request.json、assets/request.schema.json
-// 書くもの: <一時フォルダ>/confirmed-request.json
-// 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤り
+// 書くもの: <一時フォルダ>/confirmed-request.json と、空のフォルダ <一時フォルダ>/write/(後の step のスクリプトが、書く前に比べる中身を置く)
+// 終了コード: 0 は合格、1 は外れあり、3 は止まる(2 回直しても外れたか、決まらない)、2 は呼び出しの誤りか request.txt を読めない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 // 使い方: node read-request.js --tmp <一時フォルダ>
 // 入力: <一時フォルダ>/request.txt(依頼の文の全文そのまま)、<一時フォルダ>/request.json
 //   request.json の形(assets/request.schema.json): { target、writeTo、devUrl、scope、normalWidth、wideWidth: { "quote": "<依頼の文の引用>" } か "ない"、noReport: { "answer": "はい"|"いいえ"|"決まらない", "quote": "<引用。はいのとき要る>" } }
@@ -74,12 +74,17 @@ function confirm(data, text) {
   return { problems, confirmed: ordered };
 }
 
+// 中止の理由とユーザーが次にすることを、全スキル共通の決まりの中止の表示に写せる 2 行で、標準エラーに出すため。
+function stop(reason, next) { process.stderr.write('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n'); }
+
 function main(argv) {
   const ti = argv.indexOf('--tmp');
-  if (argv.length !== 2 || ti !== 0 || !argv[1]) { process.stderr.write(USAGE); return 2; }
+  if (argv.length !== 2 || ti !== 0 || !argv[1]) { stop("依頼を読み取れない(引数が --tmp <一時フォルダ> の形でない)", "step の引数の形を確かめてから、もう一度実行する。"); process.stderr.write(USAGE); return 2; }
   const tmp = argv[1];
+  // 後の step のスクリプトが、書く前に比べる中身を置く write/ を、一時フォルダを作った直後のこの step で用意するため。
+  try { fs.mkdirSync(path.join(tmp, 'write'), { recursive: true }); } catch (e) { stop('依頼を読み取れない(一時フォルダに write/ を作れない(' + e.message + '))', 'OS の一時フォルダに書けるかを確かめてから、もう一度実行する。'); return 2; }
   let text;
-  try { text = fs.readFileSync(path.join(tmp, 'request.txt'), 'utf8'); } catch (e) { process.stderr.write('失敗: request.txt を読めない(' + e.message + ')\n'); return 2; }
+  try { text = fs.readFileSync(path.join(tmp, 'request.txt'), 'utf8'); } catch (e) { stop('依頼を読み取れない(request.txt を読めない(' + e.message + '))', '一時フォルダに request.txt があり、読めるかを確かめてから、もう一度実行する。'); return 2; }
   const r = readJson(path.join(tmp, 'request.json'));
   let result, confirmed;
   if (r.error) result = { ok: false, violations: [r.error], undecided: [] };

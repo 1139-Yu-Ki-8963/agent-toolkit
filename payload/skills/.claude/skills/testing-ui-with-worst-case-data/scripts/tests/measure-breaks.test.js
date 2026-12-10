@@ -229,11 +229,12 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       assert.ok(md.includes('M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })'));
       assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
     });
-    await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集め、見つからないスクリプトをパスの末尾で探し、画面の名前を見出しか <title> から取る', () => {
+    await t('手順書は、題を「極端なデータでの画面の崩れの確かめ」とし、リファレンスが、DB に入れる道の列名を対象のファイルから、出どころをサーバーのコードと SQL から集めると書く(画面の名前の決め方と、見つからないスクリプトの探し方は、step の本文でなくスクリプトが持つ)', () => {
       const md = fs.readFileSync(path.join(__dirname, '..', '..', 'SKILL.md'), 'utf8');
       // SKILL.md の題の行を、行の頭から終わりまでの一致で見るため。
       assert.match(md, /^# 極端なデータでの画面の崩れの確かめ$/m);
-      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める', '書かれたパスの末尾', '次の 4 段の最初に当たるもので決める', '1 段目: 開いた画面の最初の `<h1>` の文字', '2 段目: `<h1>` がないときは、対象のファイル', '3 段目: それもないときは、開いた画面の `<title>` の文字']) assert.ok(md.includes(w), w);
+      const ref = fs.readFileSync(path.join(__dirname, '..', '..', 'references', '点検用のデータの作り方.md'), 'utf8');
+      for (const w of ['画面の列名を対象のファイルから集め', 'サーバーのコードと SQL から集める']) assert.ok(ref.includes(w), w);
     });
     await t('1,000 件の状態で DB が受け付けなかった行は数えず、1,000 件の観点を対象外にしない', () => {
       const f = facts([]); f.rejected = M.rejectedFor(doc, 'many', 0, 'date'); const d = M.decide(f, doc, cfg);
@@ -514,7 +515,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       assert.deepStrictEqual([w.status, c2.name, c2.actualWidth, c2.maxWidth], [0, undefined, 800, 1600]);
       const out = run(['--config', dir, '--page', path.join(tmp, 'm.json'), '--root', root]);
       // 呼び出しの誤りを、決めた形で伝えるため。
-      assert.strictEqual(out.status, 2); assert.match(out.stderr, /^失敗: /);
+      assert.strictEqual(out.status, 2); assert.match(out.stderr, /^失敗: /); assert.match(out.stderr, /\n理由: 測る設定を書けない\(.*\)\nユーザーが次にすること: /);
     });
     await t('--config の DB の道は、対象のファイルの絶対パスを file に書き、name、url、root、page を持たない measure.json を書き、フォルダと引数の誤りは終了コード 2 にする', () => {
       const dir = fs.mkdtempSync(path.join(tmp, 'd-')), t1 = path.join(dir, 'Members.tsx');
@@ -901,6 +902,8 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       fs.writeFileSync(path.join(tmp, 'bad.json'), JSON.stringify(Object.assign({}, conf, { page: undefined })));
       // 設定のどの項目が誤りかを、呼び出す側に示すため。
       const r = run(['bad.json']); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^失敗: url と page/);
+      // 実行者が中止の表示に写す 2 行を、標準エラーに出すため。
+      assert.match(r.stderr, /\n理由: 画面を測れない\(url と page.*\)\nユーザーが次にすること: /);
     });
     // tests/members-sample の見本の画面(固定の「DEV」ボタン、見えない「背景を閉じる」ボタン、画面の下に閉じた編集のシート、下のメニュー、名前の一覧。1,000 件の状態では 100 件だけを出す)を、本当のブラウザで 30 通りに測る。
     const mem = fs.mkdtempSync(path.join(tmp, 'members-'));
@@ -989,6 +992,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         const a = await runAsync(['--capture', path.join(dir, 'measure.json')]);
         // ログインの状態で開けないことを、標準エラーの行の頭で見るため。
         assert.strictEqual(a.status, 2); assert.match(a.stderr, /^失敗: ログインの状態で画面を開けない/);
+        assert.match(a.stderr, /\n理由: ログインの状態で画面を開けない\(.*\)\nユーザーが次にすること: プロジェクトの E2E の準備/);
         assert.ok(!fs.existsSync(path.join(dir, 'api-sample.json')));
         for (const [api, re] of [['/api/text', /JSON でない/], ['/api/none', /オブジェクトの配列がない/]]) {
           const d = apiDir('a5');

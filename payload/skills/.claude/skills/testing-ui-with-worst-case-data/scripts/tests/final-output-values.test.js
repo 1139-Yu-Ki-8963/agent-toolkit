@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: final-output-values.js のテスト。点検の道ごと(ブラウザ側のプロジェクトがあるときとないとき、API、DB、作る範囲が短いとき)に、最終出力の見分け方の値の 7 行が、前の版の step 8-1 の手順に書いていた道ごとのコマンドの値と一字ずつ同じになることと、呼び出しの誤りで終了コード 2 になることを、架空の値で確かめる。
+// 目的: final-output-values.js のテスト。点検の道ごと(ブラウザ側のプロジェクトがあるときとないとき、API、DB、作る範囲が短いとき)に、最終出力の見分け方の値の 7 行が、前の版の手順に書いていた道ごとのコマンドの値と一字ずつ同じになることと、呼び出しの誤りで終了コード 2 になることを、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/final-output-values.js
-// 書くもの: なし
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(--tmp の形を確かめるテストが作り、終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
 const assert = require('assert');
@@ -69,4 +69,24 @@ test('呼び出しの誤りは終了コード 2 になる', () => {
   assert.equal(run({ '--tools-dir': '/s/skill/tools' }).status, 2, '/.tools で終わらないツールのフォルダのパス');
   assert.equal(run({ '--data-file': 'なし' }).status, 2, 'ブラウザ側でプロジェクトがあり、ふだんのデータのファイルがない');
   assert.equal(run({ '--kit-dir': null }).status, 2, '引数が足りない');
+});
+
+test('--tmp の形は、一時フォルダの confirmed-input.json から値を取り、引数の形と同じ 7 行を出す', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'final-output-values-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'confirmed-input.json'), JSON.stringify({
+      '書く先のパス': 'src', 'レポートの置き場': 'e2e/reports', '作る範囲': 'すべての流れ', '点検の道': 'ブラウザ側',
+      'ふだんのデータのファイルのパス': 'src/data/members.list.js', 'プロジェクトの有無': 'プロジェクトがある', '部品の名前': '会員の一覧', '準備の一式のフォルダ': 'なし',
+    }));
+    const r = spawnSync(process.execPath, [SCRIPT, '--tmp', tmp, '--tools-dir', '/s/skill/.tools'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), lines(run()));
+    const bad = spawnSync(process.execPath, [SCRIPT, '--tmp', path.join(tmp, 'ない'), '--tools-dir', '/s/skill/.tools'], { encoding: 'utf8' });
+    assert.equal(bad.status, 2);
+    assert.match(bad.stderr, /^理由: 最終出力の見分け方の値を決められない\(.*\)。\nユーザーが次にすること: /);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

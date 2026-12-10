@@ -85,7 +85,7 @@ test('--only は、--compare の行のパスの 1 本だけを書き、プロジ
   try {
     const e2e = path.join(tmp, 'shop-app', 'e2e');
     fs.mkdirSync(e2e, { recursive: true });
-    // step 7-4 は、書くファイルごとに 1 件ずつ回すので、1 本だけを書き、ほかのファイルを書かないことを確かめるため
+    // step 7-1 は、書くファイルごとに 1 件ずつ回すので、1 本だけを書き、ほかのファイルを書かないことを確かめるため
     const r1 = run(e2e, '実行のたびに立てて止める', '--case', '結合', '--only', 'cases/結合/準備の確かめ.e2e.ts');
     assert.equal(r1.status, 0, r1.stderr);
     assert.ok(fs.existsSync(path.join(e2e, 'cases/結合/準備の確かめ.e2e.ts')));
