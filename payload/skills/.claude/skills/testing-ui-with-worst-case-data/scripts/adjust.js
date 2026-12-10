@@ -2,12 +2,12 @@
 // DB に入れる道の測るテストが失敗したときに、調べるテストが書いた probe.json から、合わせ方(adjust.json)を機械で決める。アダプタのメモ(adapter-notes.json)の形と、合わせたあとの合格と、合わせた所の一覧も、ここで扱う。AI は決めない。
 // 使い方:
 //   node adjust.js --tmp <一時フォルダ>                 合わせ方を決めて adjust.json に書く
-//   node adjust.js --check-notes --tmp <一時フォルダ>   adapter-notes.json の形を確かめる
+//   node adjust.js --check-notes --tmp <一時フォルダ>   adapter-notes.json の形を確かめる(hooks と、測る前の段で書き直した記入 fills を合わせて 1 つ以上)
 //   node adjust.js --check-result --tmp <一時フォルダ>  facts.json と values.json から、合わせたあとの合格を決める
 //   node adjust.js --summary --tmp <一時フォルダ>       draft.json に adjusted(合わせた所の 1 行ずつ)を書く
 // 入力(一時フォルダの中):
 //   failure.json: { tag: "not-shown"|"all-rejected"|"unknown-headings", detail }。probe.json: { tag(failure.json と同じ), tries?, rejected?, columns? }。
-//   kit-rows.json: { row, child: { table, row }, parent: null|{ table, row }, columns }(all-rejected と --summary で読む)。kit-db.json(--summary で、一意の列のうち項目の列を見るために読む)。adjust.json があれば、その項目を残し、決めた項目だけ上書きする(keys は表ごと、fill は side と column の組ごとに上書きする)。
+//   kit-rows.json: { row, child: { table, row }, parent: null|{ table, row }, columns, marks }(all-rejected と --summary で読む。marks は --summary で、目印の列がなく主キーの控えで見分けたかを見るために読む)。kit-db.json(--summary で、一意の列のうち項目の列を見るために読む)。values.json(--summary で、項目の列の名前を足すために読む)。adjust.json があれば、その項目を残し、決めた項目だけ上書きする(keys は表ごと、fill は side と column の組ごとに上書きする)。
 // 合わせ方の決め方:
 //   not-shown: probe.json の rejected が真か、tries に shown が真の回がないときは、合わせ方がない。最初に出た回の way の中の何回目か p から、narrow = { tries: p と 3 の大きい方, waitMs: 5000 とその回の秒の 2 倍のミリ秒の大きい方, reopen: way が reopen か }。
 //   all-rejected: 採番なしの主キーは、型が文字の型なら mark、数の型なら max(表が子の表なら keys.child、親の表なら keys.parent)。値なしは fill に、ふだんの 1 行のその列の値(null でないとき)か、型ごとの決まった値(数 0、真偽 false、ほかは空の文字)を足す。長さと、一意の重なりと、型を決められない主キーは、合わせ方がない。
@@ -21,6 +21,8 @@ const USAGE = '使い方: node adjust.js [--check-notes|--check-result|--summary
 const MODES = ['--check-notes', '--check-result', '--summary'];
 const TAGS = ['not-shown', 'all-rejected', 'unknown-headings'];
 const HOOKS = ['afterOpen', 'narrow', 'waitShown', 'patchRow'];
+// 測る前の段で呼ばれた調べて合わせるサブエージェントが書き直してよい記入。
+const FILL_FILES = ['kit.json', 'kit-db.json', 'target-fix.json'];
 const TEXT_TYPE = /char|text|clob|string|uuid/i;
 const NUM_TYPE = /int|num|dec|real|float|double|serial/i;
 const BOOL_TYPE = /bool|bit/i;
@@ -182,7 +184,19 @@ function checkNotes(notes, tmp) {
     }
     if (!str(c.found)) bad(at + '.found', '分かったことの文字がない');
   });
-  if (!Array.isArray(notes.hooks) || !notes.hooks.length) bad('hooks', '1 つ以上の配列でない');
+  // hooks(アダプタの差し込み口に書いた処理)と fills(測る前に呼ばれて書き直した記入)を合わせて、1 つ以上を持つ。fills は、測る前の段で呼ばれたときだけ持つ。
+  const fills = notes.fills === undefined ? [] : notes.fills;
+  if (!Array.isArray(fills)) bad('fills', '配列でない');
+  else fills.forEach((f, i) => {
+    const at = 'fills[' + i + ']';
+    if (!plain(f)) { bad(at, 'オブジェクトでない'); return; }
+    if (!FILL_FILES.includes(f.file)) bad(at + '.file', '「' + f.file + '」が ' + FILL_FILES.join('、') + ' のどれでもない');
+    if (!str(f.path)) bad(at + '.path', '書き直した欄の道の文字がない');
+    if (!str(f.what)) bad(at + '.what', '書き直したことの文字がない');
+    if (!str(f.why)) bad(at + '.why', '理由の文字がない');
+  });
+  if (!Array.isArray(notes.hooks)) bad('hooks', '配列でない');
+  else if (!notes.hooks.length && !(Array.isArray(fills) && fills.length)) bad('hooks', 'hooks と fills のどちらも空(差し込み口に書いた処理か、書き直した記入を 1 つ以上書く)');
   else notes.hooks.forEach((h, i) => {
     const at = 'hooks[' + i + ']';
     if (!plain(h)) { bad(at, 'オブジェクトでない'); return; }
@@ -293,9 +307,18 @@ function uniqueItems(kitDb, items, kit) {
   return out;
 }
 
-// adjust.json、items.json の others、adapter-notes.json と kit-rows.json と kit-db.json から、合わせた所の 1 行ずつを返す。kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせた所に載せる。
-function summaryLines(adjust, items, notes, kit, kitDb) {
+// kit-rows.json の marks(目印の列の候補)が、すべて項目の列(items.json の name と values.json の値の組のキー)か空か。真のときは、共通の部品が、目印の列の代わりに主キーの控えで点検用の行を見分けた。marks を持たないとき(DB の道でないとき)は偽。
+function keyedRows(kit, items, values) {
+  if (!plain(kit) || !Array.isArray(kit.marks)) return false;
+  const names = new Set(plain(items) && Array.isArray(items.items) ? items.items.filter(plain).map(it => it.name) : []);
+  if (plain(values) && plain(values.sets)) for (const rows of Object.values(values.sets)) if (Array.isArray(rows)) for (const r of rows) if (plain(r)) for (const k of Object.keys(r)) names.add(k);
+  return !kit.marks.some(m => plain(m) && str(m.name) && !names.has(m.name));
+}
+
+// adjust.json、items.json の others、adapter-notes.json と kit-rows.json と kit-db.json と values.json から、合わせた所の 1 行ずつを返す。kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせた所に載せる。目印の列がなく、主キーの控えで点検用の行を見分けたときも、合わせた所に載せる。
+function summaryLines(adjust, items, notes, kit, kitDb, values) {
   const out = [];
+  if (keyedRows(kit, items, values)) out.push('点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(.e2e/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した');
   if (plain(adjust)) {
     const n = adjust.narrow;
     if (plain(n)) out.push('絞り込みのやり直し: ' + n.tries + ' 回まで、1 回 ' + secondsOf(n.waitMs) + ' 秒待つ(' + (n.reopen ? '開き直す' : '開き直さない') + ')');
@@ -310,6 +333,7 @@ function summaryLines(adjust, items, notes, kit, kitDb) {
   for (const u of uniqueItems(kitDb, items, kit)) out.push('一意の項目の列の値: ' + u.table + '.' + u.column + ' は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた');
   if (plain(items) && Array.isArray(items.others)) for (const o of items.others) if (plain(o)) out.push('項目にしない見出し: 「' + o.text + '」(' + o.reason + ')');
   if (plain(notes)) {
+    if (Array.isArray(notes.fills)) for (const f of notes.fills) if (plain(f)) out.push('記入で合わせた所: ' + f.file + ' の ' + f.path + '(' + f.what + '。' + f.why + ')');
     if (Array.isArray(notes.hooks)) for (const h of notes.hooks) if (plain(h)) out.push('アダプタで合わせた所: ' + h.name + '(' + h.what + '。' + h.why + ')');
     if (Array.isArray(notes.checks)) for (const c of notes.checks) if (plain(c)) out.push('アダプタの前に調べたこと: ' + c.found);
   }
@@ -319,7 +343,7 @@ function summaryLines(adjust, items, notes, kit, kitDb) {
 function runSummary(tmp) {
   const draft = readIn(tmp, 'draft.json', true);
   if (!plain(draft)) throw new Fail('draft.json がオブジェクトでない');
-  const adjusted = summaryLines(readIn(tmp, 'adjust.json', false), readIn(tmp, 'items.json', false), readIn(tmp, 'adapter-notes.json', false), readIn(tmp, 'kit-rows.json', false), readIn(tmp, 'kit-db.json', false));
+  const adjusted = summaryLines(readIn(tmp, 'adjust.json', false), readIn(tmp, 'items.json', false), readIn(tmp, 'adapter-notes.json', false), readIn(tmp, 'kit-rows.json', false), readIn(tmp, 'kit-db.json', false), readIn(tmp, 'values.json', false));
   draft.adjusted = adjusted;
   const file = path.join(tmp, 'draft.json');
   fs.writeFileSync(file, JSON.stringify(draft, null, 2) + '\n');
@@ -345,4 +369,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { decide, decideNarrow, decideRejected, decideHeadings, defaultOf, merge, checkNotes, sameTail, checkResult, sampleNeedles, uniqueItems, summaryLines, keyColumn, main };
+module.exports = { decide, decideNarrow, decideRejected, decideHeadings, defaultOf, merge, checkNotes, sameTail, checkResult, sampleNeedles, uniqueItems, keyedRows, summaryLines, keyColumn, main };

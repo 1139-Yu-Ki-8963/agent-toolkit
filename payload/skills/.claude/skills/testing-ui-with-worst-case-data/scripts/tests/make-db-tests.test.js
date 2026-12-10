@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない、選択肢の外、2 回直しても外れる)、
-// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup、目印の列の選び方(項目の列を使わず、子の表になければ親の表の列にし、どちらにもなければ止まる)、親の表の一意の列 parent.unique と、項目の一意の列の行ごとに違う値を確かめる。
+// make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない(終了コード 4 で調べて合わせるに回す)、選択肢の外、2 回直しても外れる)、
+// 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup、目印の列の選び方(項目の列を使わず、子の表になければ親の表の列にし、どちらにもなければ null)、目印の列がないときの主キーの控え(書く、消す、前の実行の控えを初めに消す、主キーを返さない insertRows、--plan-only と --clean)、親の表の一意の列 parent.unique と、項目の一意の列の行ごとに違う値を確かめる。
 // 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。見本の画面を測る 1 件だけが、ツールのフォルダの Chromium を使う(サンドボックスの外で実行する)。
 'use strict';
 const assert = require('assert');
@@ -289,12 +289,19 @@ try {
     const r = run(['--tmp', setTmp('t3', goodKit(), bad), '--kit', kit]);
     assert.strictEqual(r.status, 1); assert.ok(/^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
   });
-  t('決まらないを書いた記入は、「決まらない: <場所>」で終了コード 3 になり、ファイルを書かない', () => {
-    const k = goodKit(); k.filter.submit = '決まらない';
+  t('決まらないを書いた記入(外れはない)は、中止せずに、「回す: 調べて合わせる」と「理由:」と「決まらない: <場所>」の行で終了コード 4 になり、ファイルを書かない', () => {
     const bad = goodKit(); bad.authState.value = '決まらない';
     const r = run(['--tmp', setTmp('t4', bad, goodDb()), '--kit', kit]);
-    assert.strictEqual(r.status, 3); assert.ok(/^決まらない: authState\.value/m.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 4, r.stdout + r.stderr);
+    assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(authState.value)', '決まらない: authState.value']);
     assert.ok(!fs.existsSync(path.join(kit, '.e2e')));
+  });
+  t('決まらないと外れが一緒にあるときは、調べて合わせるに回さずに、外れ(終了コード 1)を先に直させる', () => {
+    const bad = goodKit(); bad.authState.value = '決まらない';
+    const d = goodDb(); d.service.evidence.quote = 'この文字は行にない';
+    const r = run(['--tmp', setTmp('t4b', bad, d), '--kit', kit]);
+    assert.strictEqual(r.status, 1, r.stdout);
+    assert.ok(!r.stdout.includes('回す:') && /^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
   });
   t('選択肢の外(submit が enter と click のどちらでもない)は、外れとして出す', () => {
     const k = goodKit(); k.filter.submit = 'tab';
@@ -447,22 +454,24 @@ console.log(JSON.stringify(out));
     return JSON.parse(r.stdout);
   };
   const C = [{ name: 'id', type: 'integer', primaryKey: true }, { name: 'name', type: 'character varying' }, { name: 'code', type: 'text' }, { name: 'memo', type: 'text' }, { name: 'group_id', type: 'integer' }];
-  t('目印の列は、項目の列を避け、子の表の一意でない列、子の表の一意の列、親の表の列の順に選ぶ。項目の列は、ほかに候補がなくても目印の列にせず、止まる', () => {
+  t('目印の列は、項目の列を避け、子の表の一意でない列、子の表の一意の列、親の表の列の順に選ぶ。項目の列は、ほかに候補がなくても目印の列にせず、null を返す(主キーの控えで見分ける)', () => {
     assert.strictEqual(pick({ sets: { worst: [{ name: 'a' }] } }, C).col.column, 'memo');
     assert.deepStrictEqual(pick({ sets: { worst: [{ name: 'a', memo: 'b' }] } }, C).col, { side: 'child', column: 'code', name: 'code' });
     assert.deepStrictEqual(pick({ sets: { worst: [{ name: 'a', memo: 'b', code: 'c' }] } }, C).col, { side: 'parent', column: 'gname', name: 'gname' });
     const P = pick({ sets: { worst: [{ name: 'a', memo: 'b', code: 'c', gname: 'd' }] } }, C);
-    assert.strictEqual(P.col, undefined);
-    assert.match(P.err, /^目印を入れられる文字の列\(clients\.name、clients\.memo、clients\.code、groups\.gname\)が、すべて項目の列で、点検用の行を見分けられない/);
+    assert.strictEqual(P.err, undefined);
+    assert.strictEqual(P.col, null);
   });
-  t('子の表の文字の型の候補がないときは、一意の文字の列を使い、子の表にも親の表にもないときは止まる', () => {
+  t('子の表の文字の型の候補がないときは、一意の文字の列を使い、子の表にも親の表にもないときは、止まらずに null を返す', () => {
     const only = [{ name: 'id', type: 'integer', primaryKey: true }, { name: 'code', type: 'text' }, { name: 'n', type: 'integer' }, { name: 'group_id', type: 'integer' }];
     assert.strictEqual(pick({ sets: {} }, only).col.column, 'code');
-    assert.match(pick({ sets: {} }, only.filter(c => c.name !== 'code'), []).err, /^子の表 clients にも親の表 groups にも、目印を入れられる文字の列\(主キー、親に結ぶ列、ログインした人に結ぶ列でない、文字の型の列\)がなく、点検用の行を見分けられない/);
+    const P = pick({ sets: {} }, only.filter(c => c.name !== 'code'), []);
+    assert.strictEqual(P.err, undefined);
+    assert.strictEqual(P.col, null);
   });
-  t('測るテストの雛形は、絞り込みの欄がないときの 0 件と 1 件を、測らずに「作れない」にする', () => {
+  t('測るテストの雛形は、絞り込みの欄がないときと、目印で絞り込めないとき(canNarrow が偽)の 0 件と 1 件を、測らずに「作れない」にする', () => {
     const m = M.templates()['測るテストの雛形'];
-    for (const x of ['const unmakeable = !KIT.filter', "['empty', 'one']", 'if (unmakeable.includes(state)) return null;', '.filter((r: unknown) => r !== null)', 'を作れない']) assert.ok(m.includes(x), x);
+    for (const x of ['await markColumnOf(svc);', 'const unmakeable = !canNarrow()', '絞り込みの欄が探す項目の列に目印を持たず', "['empty', 'one']", 'if (unmakeable.includes(state)) return null;', '.filter((r: unknown) => r !== null)', 'を作れない']) assert.ok(m.includes(x), x);
   });
 
   // login と parent の引用、login と親に結ぶ列が同じとき(依頼の 2 と 3)
@@ -687,7 +696,7 @@ console.log(JSON.stringify(out));
     assert.strictEqual(normalOf(noParentLogin(), rows, COLS, 'cnt1').shown, 0);
     assert.strictEqual(normalOf(goodDb(), rows, COLS, 'cnt2').shown, 2);
     const m = M.templates()['測るテストの雛形'];
-    assert.ok(m.includes('const shown = await shownCount(svc);') && m.includes('!KIT.filter && shown > 0') && !m.includes('Object.values(before).some'));
+    assert.ok(m.includes('const shown = await shownCount(svc);') && m.includes('!canNarrow() && shown > 0') && !m.includes('Object.values(before).some'));
   });
   t('columns は、列ごとの nullable と primaryKey を持つ(主キーは listColumns の primaryKey か kit-db.json の primaryKey で見分け、親の列に子の列を重ねる)', () => {
     const c = normalOf(loginDb(), { clients: [{ id: 1, owner_id: 42, group_id: 3 }], groups: [{ gid: 3, gname: 'G' }] }, COLS, 'cols').columns;
@@ -905,7 +914,7 @@ console.log(JSON.stringify(out));
     const r = checkExtra(u);
     assert.deepStrictEqual([r.violations, r.undecided], [[], ['login.lookup.where.name']]);
   });
-  t('CLI: lookup の記入で 8 つのファイルを書き、共通の部品は lookup を持ち、--verify は合格する。where の値の決まらないは終了コード 3', () => {
+  t('CLI: lookup の記入で 8 つのファイルを書き、共通の部品は lookup を持ち、--verify は合格する。where の値の決まらない(ログインした人の値が決まらない)は、終了コード 4 で調べて合わせるに回す', () => {
     const k = makeKit('kit-lookup'); w(path.join(k, 'prep', 'data.ts'), "INSERT INTO team (name) VALUES ('e2e-team-a') RETURNING id\n");
     const T = setTmp('tlookup', goodKit(), lookupDb());
     const r = run(['--tmp', T, '--kit', k]);
@@ -916,7 +925,7 @@ console.log(JSON.stringify(out));
     assert.strictEqual(v.status, 0, v.stdout + v.stderr);
     const u = lookupDb(); u.login.lookup.where.name = '決まらない'; u.login.valueEvidence = ev('prep/data.ts', 1, 'INSERT INTO team');
     const x = run(['--tmp', setTmp('tlookup3', goodKit(), u), '--kit', k]);
-    assert.strictEqual(x.status, 3, x.stdout); assert.ok(/^決まらない: login\.lookup\.where\.name$/m.test(x.stdout), x.stdout);
+    assert.strictEqual(x.status, 4, x.stdout); assert.ok(/^回す: 調べて合わせる$/m.test(x.stdout) && /^決まらない: login\.lookup\.where\.name$/m.test(x.stdout), x.stdout);
   });
   // 共通の部品が lookup で引いた値を、画面に出る行の数、ふだんの 1 行、点検用の行の login の列に使うかを、偽の DB のサービスで確かめる。
   const probe8 = String.raw`
@@ -972,6 +981,8 @@ console.log(JSON.stringify(out));
 
   // 子の表に項目でない文字の列がなく、親の表の一意の列が項目の列の画面(子の表 members の項目 role に CHECK の制約、親の表 players の項目 player_name が一意)。偽の DB のサービスは、CHECK の制約と一意の制約で行を拒む。
   const probe9 = String.raw`
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 const lib = await import(process.argv[2]);
 const tables = JSON.parse(process.argv[3]);
 const cols = JSON.parse(process.argv[4]);
@@ -985,7 +996,9 @@ const svc = {
     rows.forEach((r, index) => {
       if (t === 'members' && !['ボス', '幹部', 'メンバー'].includes(r.role)) { failed.push({ index, row: r, reason: 'CHECK の制約' }); return; }
       if (t === 'players' && tables.players.some((p) => p.player_name === r.player_name)) { failed.push({ index, row: r, reason: 'player_name が重なる' }); return; }
-      const row = { ...r, id: ++seq }; tables[t].push(row); inserted.push(row);
+      const row = { ...r, id: ++seq }; tables[t].push(row);
+      // STRIP が 1 のときは、主キーを返さない insertRows にする。
+      inserted.push(process.env.STRIP === '1' ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'id')) : row);
     });
     return { inserted, failed };
   },
@@ -995,8 +1008,11 @@ const svc = {
   listColumns: async () => cols,
 };
 const out = {};
+// 主キーの控えは、共通の部品と同じフォルダの inserted-keys.json。
+const keysFile = join(dirname(process.argv[2]), 'inserted-keys.json');
+const parentIds = [];
 try {
-  if (mode === 'leftover') { await lib.leftover(svc); out.leftover = 'なし'; }
+  if (mode === 'leftover') { await lib.leftover(svc); out.leftover = 'なし'; out.tables = tables; out.keys = lib.readKeys(); }
   else {
     const normal = await lib.normalRow(svc);
     out.marks = await lib.markCandidates(svc);
@@ -1004,16 +1020,25 @@ try {
     if (mode === 'probe') out.columns = await lib.probeRejected(svc, normal, values, 'WCabc123');
     else {
       const before = await lib.counts(svc);
-      const parentIds = [];
+      out.before = before;
       out.rejected = await lib.insertState(svc, normal, values, 'WCabc123', parentIds);
       out.players = tables.players.filter((p) => p.id > 100);
       out.members = tables.members.filter((m) => m.id > 100);
+      out.kept = existsSync(keysFile) ? lib.readKeys() : null;
+      out.canNarrow = lib.canNarrow();
       await lib.removeMarked(svc, 'WCabc123', parentIds);
+      out.keptAfter = existsSync(keysFile) ? lib.readKeys() : null;
       out.same = JSON.stringify(before) === JSON.stringify(await lib.counts(svc));
       out.probes = lib.rowProbes(JSON.parse(process.argv[7]), normal);
     }
   }
-} catch (e) { out.err = e.message; }
+} catch (e) {
+  out.err = e.message;
+  // 止まったときの主キーの控えと、その控えで消したあとの表。
+  out.keptOnErr = existsSync(keysFile) ? lib.readKeys() : null;
+  try { await lib.removeMarked(svc, 'WCabc123', parentIds); out.afterErr = { players: tables.players.length, members: tables.members.length }; } catch (e2) { out.cleanErr = e2.message; }
+  out.tablesOnErr = tables;
+}
 console.log(JSON.stringify(out));
 `;
   w(path.join(tmp, 'lib', 'probe9.mjs'), probe9);
@@ -1025,12 +1050,14 @@ console.log(JSON.stringify(out));
   const MC = (extra) => ({ members: [{ name: 'id', type: 'integer', primaryKey: true }, { name: 'player_id', type: 'integer', nullable: false }, { name: 'role', type: 'text', nullable: false }], players: [{ name: 'id', type: 'integer', primaryKey: true }, { name: 'player_name', type: 'varchar(10)', maxLength: 10 }].concat(extra || []) });
   const MT = () => ({ players: [{ id: 1, player_name: 'e2e-member-a', nickname: 'n' }, { id: 2, player_name: 'e2e-me0001', nickname: 'x' }], members: [{ id: 1, player_id: 1, role: 'ボス' }] });
   const MV = [{ role: 'ボス', player_name: 'e2e-member-a' }, { role: 'メンバー', player_name: 'e2e-member-a' }, { role: '幹部', player_name: 'e2e-member-a' }];
-  const run9 = (name, db, tables, cols, mode, values, items, valuesDoc) => {
+  // opt.kit は kit.json(ないときは絞り込みの欄がない記入)、opt.keys は前の実行が残した主キーの控え、opt.strip は主キーを返さない insertRows にするか。
+  const run9 = (name, db, tables, cols, mode, values, items, valuesDoc, opt = {}) => {
     const dir = path.join(tmp, 'lib9-' + name); const lib = path.join(dir, 'worst-case-lib.ts');
-    writeLib(lib, JSON.stringify(M.buildKit(noFilter(), db), null, 2));
+    writeLib(lib, JSON.stringify(M.buildKit(opt.kit || noFilter(), db), null, 2));
     w(path.join(dir, 'values.json'), JSON.stringify({ sets: { sample: values || MV } }));
     if (items) w(path.join(dir, 'items.json'), JSON.stringify({ items }));
-    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe9.mjs'), lib, JSON.stringify(tables), JSON.stringify(cols), JSON.stringify(values || MV), mode, JSON.stringify(valuesDoc || { sets: { worst: [] }, values: [] })], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    if (opt.keys) w(path.join(dir, 'inserted-keys.json'), JSON.stringify(opt.keys));
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe9.mjs'), lib, JSON.stringify(tables), JSON.stringify(cols), JSON.stringify(values || MV), mode, JSON.stringify(valuesDoc || { sets: { worst: [] }, values: [] })], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir, STRIP: opt.strip ? '1' : '' }) });
     try { return JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
   };
   const ITEMS = [{ name: 'role', label: '役割' }, { name: 'player_name', label: '名前' }];
@@ -1057,13 +1084,70 @@ console.log(JSON.stringify(out));
   });
   t('目印が親の表にあるときは、目印を持つ親の行に結ぶ子の行を消してから、親の行を消し、件数が入れる前と同じになる', () => assert.strictEqual(P9.same, true));
   t('測る道具に渡す値の文字は、一意の項目の列の文字の値だけを、置き換えない頭の文字にする(頭が 3 文字に足りない短い値と、数の値と、ほかの項目はそのまま)', () => assert.deepStrictEqual(P9.probes, [['ＡＢＣ', 'ボス'], ['42'], ['あ']]));
-  t('目印の列がないとき: 子の表にも親の表にも文字の列がなければ、ふだんの 1 行を読む前の確かめ(leftover)で止まり、すべて項目の列なら、行を入れる前に止まる', () => {
+  t('目印の列があるときは、今までどおり目印で見分け、主キーの控えを書かない', () => {
+    assert.strictEqual(P9.kept, null);
+    assert.strictEqual(P9.keptAfter, null);
+  });
+  t('目印の列がないとき(子の表にも親の表にも文字の列がない): ふだんの 1 行を読む前の確かめ(leftover)で止まらない', () => {
     const none = MC(); none.members = none.members.filter(c => c.name !== 'role'); none.players = none.players.filter(c => c.name !== 'player_name');
     const a = run9('none', mDb(10), MT(), none, 'leftover');
-    assert.match(a.err || '', /^子の表 members にも親の表 players にも、目印を入れられる文字の列/);
-    const b = run9('items', mDb(10), MT(), MC(), 'insert', null, ITEMS);
-    assert.match(b.err || '', /^目印を入れられる文字の列\(members\.role、players\.player_name\)が、すべて項目の列で/);
-    assert.strictEqual(b.rejected, undefined);
+    assert.ok(!a.err, a.err);
+    assert.strictEqual(a.leftover, 'なし');
+  });
+  // 目印の列の候補(子の表の role、親の表の player_name)がすべて項目の列の画面(MembersPage と同じ形)。
+  const PK = run9('keys', mDb(10), MT(), MC(), 'insert', null, ITEMS);
+  const EMPTY_KEYS = { child: [], parent: [], rows: { child: [], parent: [] } };
+  t('目印の列がないとき(候補がすべて項目の列): 中止せずに、入った行の主キーを子の表と親の表ごとに主キーの控えに書き、項目の値は状態の値のまま入れる', () => {
+    assert.ok(!PK.err, PK.err);
+    assert.strictEqual(PK.markColumn, null);
+    assert.deepStrictEqual(PK.rejected, []);
+    assert.deepStrictEqual(PK.members.map(m => m.role), ['ボス', 'メンバー', '幹部']);
+    assert.ok(PK.players.every(p => !String(p.player_name).startsWith('WC')));
+    assert.deepStrictEqual(PK.kept, { child: PK.members.map(m => m.id), parent: PK.players.map(p => p.id), rows: { child: PK.members, parent: PK.players } });
+    assert.deepStrictEqual(PK.members.map(m => m.player_id), PK.players.map(p => p.id));
+  });
+  t('目印の列がないとき: 控えの主キーで子から親の順に消し、控えを空にし、表ごとの件数が入れる前と同じになる', () => {
+    assert.deepStrictEqual(PK.keptAfter, EMPTY_KEYS);
+    assert.strictEqual(PK.same, true);
+  });
+  t('目印の列がないとき: 前の実行の控えが残っていれば、初めの確かめ(leftover)が、その主キーの行(子の表と親の表)を消し、控えを空にする。ほかの行は残す', () => {
+    const tb = MT(); tb.players.push({ id: 201, player_name: '残り' }); tb.members.push({ id: 202, player_id: 201, role: 'ボス' }, { id: 203, player_id: 201, role: 'メンバー' });
+    const P = run9('left', mDb(10), tb, MC(), 'leftover', null, ITEMS, null, { keys: { child: [202], parent: [201] } });
+    assert.ok(!P.err, P.err);
+    assert.deepStrictEqual(P.tables.players.map(p => p.id), [1, 2]);
+    assert.deepStrictEqual(P.tables.members.map(m => m.id), [1]);
+    assert.deepStrictEqual(P.keys, EMPTY_KEYS);
+  });
+  t('目印の列がないとき: 前の実行の控えの主キーの行が、控えに書いた行の値と違う(テスト用の DB を立て直した)ときは、消さずに止まる。値が同じときは消す', () => {
+    const tb = MT(); tb.players.push({ id: 201, player_name: '別の人', nickname: 'x' });
+    const P = run9('left-bad', mDb(10), tb, MC(), 'leftover', null, ITEMS, null, { keys: { child: [], parent: [201], rows: { child: [], parent: [{ id: 201, player_name: '前の行' }] } } });
+    assert.match(P.err || '', /players\.id が 201 の行が、控えに書いた点検用の行と違う/);
+    assert.deepStrictEqual(P.tablesOnErr.players.map(p => p.id), [1, 2, 201]);
+    const Q = run9('left-ok', mDb(10), tb, MC(), 'leftover', null, ITEMS, null, { keys: { child: [], parent: [201], rows: { child: [], parent: [{ id: 201, player_name: '別の人' }] } } });
+    assert.ok(!Q.err, Q.err);
+    assert.deepStrictEqual(Q.tables.players.map(p => p.id), [1, 2]);
+  });
+  t('目印の列がないとき: insertRows が主キーを返さなくても、1 行の状態は、入れる前とあとの selectRows の主キーの差で控えに書いて消せる', () => {
+    const P = run9('strip1', mDb(10), MT(), MC(), 'insert', MV.slice(0, 1), ITEMS, null, { strip: true });
+    assert.ok(!P.err, P.err);
+    assert.deepStrictEqual([P.kept.child, P.kept.parent], [P.members.map(m => m.id), P.players.map(p => p.id)]);
+    assert.strictEqual(P.members[0].player_id, P.players[0].id);
+    assert.strictEqual(P.same, true);
+  });
+  t('目印の列がないとき: 主キーを返り値から取れず、2 行以上の子の行をどの親の行に結ぶかが決まらないときだけ止まり、止まる前に親の行の主キーを控えに書くので、その控えで消せる', () => {
+    const P = run9('strip3', mDb(10), MT(), MC(), 'insert', null, ITEMS, null, { strip: true });
+    assert.match(P.err || '', /^親の表 players に入れた点検用の行の主キー id を insertRows の返り値から取れず、子の行をどの親の行に結ぶかが決まらない/);
+    assert.strictEqual(P.keptOnErr.parent.length, 3);
+    assert.deepStrictEqual(P.afterErr, { players: 2, members: 1 });
+  });
+  t('目印の列がなく、絞り込みの欄が探す列が項目の列のときは、その列に目印-行の番号を入れず、画面を絞り込まない(canNarrow が偽)', () => {
+    const db = mDb(10); db.filterColumn = { table: 'players', column: 'player_name', evidence: goodDb().child.evidence };
+    const P = run9('filter', db, MT(), MC(), 'insert', null, ITEMS, null, { kit: goodKit() });
+    assert.ok(!P.err, P.err);
+    assert.strictEqual(P.canNarrow, false);
+    assert.ok(P.players.every(p => !String(p.player_name).startsWith('WC')), JSON.stringify(P.players));
+    const Q = run9('filter2', db, MT(), MC([{ name: 'nickname', type: 'text' }]), 'insert', null, ITEMS, null, { kit: goodKit() });
+    assert.strictEqual(Q.canNarrow, true);
   });
   t('調べる道具(DB が受け付けない)は、子の表の親に結ぶ列を値なしに数えず、一意の列で DB に同じ値がある列を「一意の重なり」として挙げる', () => {
     const db = mDb(10); db.parent.unique.push({ column: 'no', maxLength: 'ない', evidence: goodDb().child.evidence });
@@ -1072,14 +1156,34 @@ console.log(JSON.stringify(out));
     assert.ok(!P.err, P.err);
     assert.deepStrictEqual(P.columns, [{ table: 'players', column: 'no', why: '一意の重なり', type: 'integer' }]);
   });
-  t('make-db-tests.js --plan-only: kit-rows.json の目印の列の候補 marks がすべて項目の列のときは、中止の 3 行で終了コード 2。項目でない候補があれば 0', () => {
+  t('make-db-tests.js --plan-only: 目印の列の候補 marks がすべて項目の列か空でも、ふだんの 1 行が子の表と親の表の主キーの列を持てば(主キーの控えを使える)、終了コード 0', () => {
+    const k = makeKit('kit-marks0');
+    const T = setTmp('tmarks0', goodKit(), joinDb());
+    w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }, { name: 'gname' }] }));
+    const rows = { child: { table: 'clients', row: { id: 1, name: 'a', group_id: 3 } }, parent: { table: 'groups', row: { gid: 3, gname: 'g' } }, marks: [{ side: 'child', column: 'name', name: 'name' }, { side: 'parent', column: 'gname', name: 'gname' }] };
+    w(path.join(T, 'kit-rows.json'), JSON.stringify(rows));
+    const r = run(['--plan-only', '--tmp', T, '--kit', k]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    const files = () => JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8')).files.map(f => f.path);
+    assert.deepStrictEqual(files().slice(8), ['.e2e/worst-case/inserted-keys.json']);
+    w(path.join(T, 'kit-rows.json'), JSON.stringify(Object.assign(rows, { marks: [] })));
+    assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', k]).status, 0);
+    assert.strictEqual(files().length, 9);
+    w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }] }));
+    w(path.join(T, 'kit-rows.json'), JSON.stringify(Object.assign(rows, { marks: [{ side: 'parent', column: 'gname', name: 'gname' }] })));
+    assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', k]).status, 0);
+    assert.ok(files().length === 8 && !files().includes('.e2e/worst-case/inserted-keys.json'));
+  });
+  t('make-db-tests.js --plan-only: 目印の列の候補 marks がすべて項目の列で、ふだんの 1 行が主キーの列を持たない(目印の列も主キーの控えも使えない)ときだけ、中止せずに、「回す: 調べて合わせる」と「理由:」の 2 行で終了コード 4 にし、worst-case/ を消す。項目でない候補があれば 0', () => {
     const k = makeKit('kit-marks');
     const T = setTmp('tmarks', goodKit(), joinDb());
+    w(path.join(k, '.e2e', 'worst-case', 'old.txt'), 'x');
     w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }, { name: 'gname' }] }));
     w(path.join(T, 'kit-rows.json'), JSON.stringify({ child: { table: 'clients', row: { id: 1, name: 'a' } }, marks: [{ side: 'child', column: 'name', name: 'name' }, { side: 'parent', column: 'gname', name: 'gname' }] }));
     const r = run(['--plan-only', '--tmp', T, '--kit', k]);
-    assert.strictEqual(r.status, 2, r.stdout + r.stderr);
-    assert.ok(/^理由: 目印を入れられる文字の列\(clients\.name、groups\.gname\)が、すべて項目の列で/m.test(r.stdout) && /^ユーザーが次にすること: ブラウザ側か API の道で/m.test(r.stdout) && /^中止までの成果物: なし$/m.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 4, r.stdout + r.stderr);
+    assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 目印を入れられる文字の列(clients.name、groups.gname)が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(groups.gid)を持たないので、主キーの控えでも点検用の行を見分けられない']);
+    assert.strictEqual(fs.existsSync(path.join(k, '.e2e', 'worst-case')), false);
     w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }] }));
     assert.strictEqual(run(['--plan-only', '--tmp', T, '--kit', k]).status, 0);
   });
@@ -1121,12 +1225,35 @@ console.log(JSON.stringify(out));
       assert.deepStrictEqual([fs.existsSync(path.join(k, '.e2e')), fs.existsSync(path.join(k, '.e2e', 'worst-case'))], [pre, false]);
     }
   });
-  t('決まらない(終了コード 3)で止まるときも、前の実行が書いた worst-case/ を消し、前からあった .e2e/ は残る', () => {
+  t('--clean は、主キーの控えに主キーが残っているときは、控えと印のファイルだけを残して「残した:」を出し、空の控えのときは .e2e/ まで消す', () => {
+    const k = makeKit('kit-keys');
+    assert.strictEqual(run(['--tmp', setTmp('tkeys', goodKit(), goodDb()), '--kit', k]).status, 0);
+    const dir = path.join(k, '.e2e', 'worst-case');
+    w(path.join(dir, 'inserted-keys.json'), JSON.stringify({ child: [5], parent: [] }));
+    const r = run(['--clean', '--kit', k]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^残した: .*\/\.e2e\/worst-case\/inserted-keys\.json/);
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['.made-e2e-dir', 'inserted-keys.json']);
+    w(path.join(dir, 'inserted-keys.json'), JSON.stringify({ child: [], parent: [] }));
+    assert.match(run(['--clean', '--kit', k]).stdout, /^消した: /);
+    assert.ok(!fs.existsSync(path.join(k, '.e2e')));
+  });
+  t('決まらない(終了コード 4 で調べて合わせるに回す)で止まるときも、前の実行が書いた worst-case/ を消し、前からあった .e2e/ は残る', () => {
     const k = makeKit('kit-stop3'); w(path.join(k, '.e2e', 'worst-case', 'old.txt'), 'x');
     const d = goodDb(); d.parent = '決まらない';
     const r = run(['--tmp', setTmp('tstop3', goodKit(), d), '--kit', k]);
-    assert.strictEqual(r.status, 3, r.stdout);
+    assert.strictEqual(r.status, 4, r.stdout);
     assert.deepStrictEqual([fs.existsSync(path.join(k, '.e2e')), fs.existsSync(path.join(k, '.e2e', 'worst-case'))], [true, false]);
+  });
+  t('2 回直しても外れた(終了コード 3)ときは、調べて合わせるに回さずに止まり、worst-case/ を消す', () => {
+    const k = makeKit('kit-stop3b'); w(path.join(k, '.e2e', 'worst-case', 'old.txt'), 'x');
+    const d = goodDb(); d.service.evidence.quote = 'この文字は行にない';
+    const T = setTmp('tstop3b', goodKit(), d);
+    for (let i = 0; i < 2; i++) assert.strictEqual(run(['--tmp', T, '--kit', k]).status, 1);
+    const r = run(['--tmp', T, '--kit', k]);
+    assert.strictEqual(r.status, 3, r.stdout);
+    assert.ok(/^止まる: kit-db を 2 回直しても外れた$/m.test(r.stdout) && !r.stdout.includes('回す:'), r.stdout);
+    assert.strictEqual(fs.existsSync(path.join(k, '.e2e', 'worst-case')), false);
   });
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

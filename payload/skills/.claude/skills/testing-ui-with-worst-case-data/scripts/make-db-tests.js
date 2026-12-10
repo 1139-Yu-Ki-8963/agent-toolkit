@@ -7,17 +7,19 @@
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
 //       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
-//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列のときと、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
+//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 4 で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
 // 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
 //       --verify は、測る前に、.e2e/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
-//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)。
+//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)。目印の列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/.e2e/worst-case/ を消す。.e2e/ は、この実行が作ったとき(worst-case/ の中の印 .made-e2e-dir がある)で、空になったときだけ消し、前からあった .e2e/ は残す。
-//       終了コード 2 と 3 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
+//       主キーの控え inserted-keys.json に主キーが残っているときは、控えと印のファイルだけを残し、標準出力に「残した:」の行を出す。
+//       終了コード 2、3、4 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
 // 終了コード: 0 は正常、1 は記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ)、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
-//       3 は「決まらない: <場所>」か、2 回直しても外れた(止まる: kit を 2 回直しても外れた)。
+//       3 は 2 回直しても外れた(止まる: kit を 2 回直しても外れた)、
+//       4 は調べて合わせるに回す(kit.json か kit-db.json の欄が「決まらない」だけのときと、目印の列も主キーの控えも使えないとき。「回す: 調べて合わせる」と「理由:」の行と、「決まらない: <場所>」の行を出す)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -47,9 +49,15 @@ const COMPARE = /=|<|>|\bLIKE\b|\bIN\b/i;
 const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
 // 点検用の行を見分ける目印を入れた .e2e/ を、この実行が作ったときに、worst-case/ の中に置く印のファイル。--clean は、この印があるときだけ、空になった .e2e/ を消す。
 const MADE_MARK = '.made-e2e-dir';
+// 主キーの控え。目印の列がないときに、共通の部品が、入れた点検用の行の主キーを書く .e2e/worst-case/ の下のファイル。--clean は、主キーが残っているときは、このファイルを残す。
+const KEYS_FILE = 'inserted-keys.json';
 
 class Stop extends Error {}
 const stop = (reason, next, made) => new Stop('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n中止までの成果物: ' + (made || 'なし'));
+// 調べて合わせるに回す止まり方。アプリの作りの違いで、記入の値では進めないが、調べて合わせるサブエージェントが記入を書き直せば進めるときに使う。
+class Route extends Error {}
+const ROUTE_HEAD = '回す: 調べて合わせる';
+const route = reason => new Route(ROUTE_HEAD + '\n理由: ' + reason);
 const posix = p => p.split(path.sep).join('/');
 const readJson = (file, what) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(what + ' を JSON として読めない(' + file + ')'); }
@@ -184,17 +192,29 @@ function itemNamesIn(tmp) {
   return { known: !!(items || values), names };
 }
 
-// 項目が決まったあと(items.json か values.json があるとき)に、目印の列と一意の列を確かめる。kit-rows.json の marks(ふだんの 1 行を読むテストが書いた、目印の列の候補)がすべて項目の列のときと、項目でない一意の列(子の表と親の表)の連番の桁が 3 に足りないときは、行を入れて測る前に中止する。
+// kit-rows.json のふだんの 1 行が、子の表と親の表の主キーの列を持つか。目印の列がないときに、入れた行の主キーを控えに書いて見分けられるか(主キーの控えを使えるか)を決める。持たない列の「<表>.<列>」の並びを返す。
+function keyMissing(rows, KIT) {
+  const has = (part, key) => part && typeof part === 'object' && part.row && typeof part.row === 'object' && Object.hasOwn(part.row, key);
+  const out = [];
+  if (!has(rows.child, KIT.child.primaryKey)) out.push(KIT.child.table + '.' + KIT.child.primaryKey);
+  if (KIT.parent && !has(rows.parent, KIT.parent.primaryKey)) out.push(KIT.parent.table + '.' + KIT.parent.primaryKey);
+  return out;
+}
+
+// 項目が決まったあと(items.json か values.json があるとき)に、目印の列と一意の列を確かめる。kit-rows.json の marks(ふだんの 1 行を読むテストが書いた、目印の列の候補)がすべて項目の列か空(目印の列がない)で、主キーの控えも使えない(ふだんの 1 行が主キーの列を持たない)ときは、行を入れて測る前に、調べて合わせるに回す(kit-db.json の主キーの列 primaryKey の誤りは、調べて合わせるサブエージェントが記入を書き直して直せるため)。項目でない一意の列(子の表と親の表)の連番の桁が 3 に足りないときは、行を入れて測る前に中止する。目印の列がなくても、主キーの控えを使えるときは止まらない(テストが、入れた行の主キーを控えに書いて見分ける)。
+// 戻り値は、主キーの控えで見分けるか(目印の列がなく、主キーの控えを使えるとき true)。db-plan.json の足すファイルに、控えを載せるため。
 function markStop(tmp, KIT) {
   const { known, names } = itemNamesIn(tmp);
-  if (!known) return;
-  const other = 'ブラウザ側か API の道で点検できる画面を選ぶか、別の画面を選んで、もう一度実行する';
+  if (!known) return false;
+  let keyed = false;
   const rowsFile = path.join(tmp, 'kit-rows.json');
   const rows = fs.existsSync(rowsFile) ? readJson(rowsFile, 'kit-rows.json') : null;
   if (rows && Array.isArray(rows.marks)) {
     const marks = rows.marks.filter(m => m && typeof m.name === 'string' && typeof m.column === 'string');
     const tableOf = m => (m.side === 'parent' && KIT.parent ? KIT.parent.table : KIT.child.table);
-    if (!marks.some(m => !names.has(m.name))) throw stop('目印を入れられる文字の列(' + (marks.map(m => tableOf(m) + '.' + m.column).join('、') || 'なし') + ')が、すべて項目の列で、点検用の行を見分けられない。DB の道では扱えない', other);
+    const missing = keyMissing(rows, KIT);
+    keyed = !marks.some(m => !names.has(m.name));
+    if (keyed && missing.length) throw route('目印を入れられる文字の列(' + (marks.map(m => tableOf(m) + '.' + m.column).join('、') || 'なし') + ')が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(' + missing.join('、') + ')を持たないので、主キーの控えでも点検用の行を見分けられない');
   }
   const childCols = rows && rows.child && rows.child.row && typeof rows.child.row === 'object' ? new Set(Object.keys(rows.child.row)) : null;
   const named = KIT.parent ? nameOf(KIT.parent.table) + '__' : '';
@@ -202,6 +222,7 @@ function markStop(tmp, KIT) {
   for (const [side, us] of [['child', KIT.child.unique], ['parent', KIT.parent ? KIT.parent.unique : []]]) {
     for (const u of us) if (!isItem(side, u.column) && u.digits < 3) throw stop('一意の列 ' + u.column + ' の長さが ' + u.maxLength + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + u.digits + ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する');
   }
+  return keyed;
 }
 
 // 雛形に値を入れる。⟦名前⟧ の印を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
@@ -226,7 +247,8 @@ function commands(tmp, kitDir) {
 }
 
 // 行を入れる前の確認の文面(texts-for-user.js db-confirm)が読む db-plan.json を書く。主キーは DB に振らせるので、入れる表の採番が、入れた行の数だけ進む。
-function writePlan(tmp, kitDir, KIT) {
+// keyed が真(主キーの控えで見分ける)のときは、テストが書く主キーの控えも、足すファイルに載せる。
+function writePlan(tmp, kitDir, KIT, keyed) {
   const valuesFile = path.join(tmp, 'values.json');
   if (!fs.existsSync(valuesFile)) throw new Error('values.json がない(' + tmp + ')');
   const values = readJson(valuesFile, 'values.json');
@@ -236,7 +258,7 @@ function writePlan(tmp, kitDir, KIT) {
   // 足すファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)で書く。
   const plan = {
     tables, rowCount, env: '準備の一式の準備情報.json が決めるテスト用の DB',
-    files: FILES.map(([, name]) => ({ path: posix(path.join(WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
+    files: FILES.map(([, name]) => name).concat(keyed ? [KEYS_FILE] : []).map(name => ({ path: posix(path.join(WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
     seqTables: tables,
   };
   fs.writeFileSync(path.join(tmp, 'db-plan.json'), JSON.stringify(plan, null, 2) + '\n');
@@ -253,14 +275,18 @@ function generate(tmp, kitDir, planOnly) {
   const apply = (kind, r) => { const f = facts.finish(kind, r, tmp); if (f.code !== 0) { result.code = result.code || f.code; result.lines.push(...f.lines); } };
   apply('kit', facts.checkFacts('kit', kit, { baseDir: kitDir }));
   apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir, extra: d => dbExtra(d, kit, kitDir) }));
+  // 外れがなく、「決まらない」の欄だけがあるときは、実行者が準備情報.json とコードから決められなかった事実なので、中止せずに、調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。
+  // 外れと「決まらない」が一緒にあるときは、外れを先に直させる(終了コード 1)。
+  if (result.code === 3 && result.lines.some(l => l.startsWith('外れ: ')) && !result.lines.some(l => l.startsWith('止まる: '))) result.code = 1;
+  if (result.code === 3 && result.lines.every(l => l.startsWith('決まらない: '))) return { code: 4, lines: [ROUTE_HEAD, '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(' + result.lines.map(l => l.slice('決まらない: '.length)).join('、') + ')', ...result.lines] };
   if (result.code) return result;
   sameColumnStop(db);
   preflight(kitDir, dbName);
   const KIT = buildKit(kit, db);
-  markStop(tmp, KIT);
+  const keyed = markStop(tmp, KIT);
   const t = templates();
   const dir = path.join(kitDir, WORST_DIR);
-  if (planOnly || fs.existsSync(path.join(tmp, 'values.json'))) writePlan(tmp, kitDir, KIT);
+  if (planOnly || fs.existsSync(path.join(tmp, 'values.json'))) writePlan(tmp, kitDir, KIT, keyed);
   if (planOnly) { result.planOnly = true; result.kit = KIT; return result; }
   const madeE2e = !fs.existsSync(path.dirname(dir));
   fs.mkdirSync(dir, { recursive: true });
@@ -302,13 +328,29 @@ function verify(tmp, kitDir) {
   return out;
 }
 
+// 主キーの控え(目印の列がないときに、テストが入れた点検用の行の主キーを書くファイル)に、主キーが残っているか。読めないときも、残っているとする(消すと、入れた行を見分けられなくなるため)。
+function keysLeft(dir) {
+  const file = path.join(dir, KEYS_FILE);
+  if (!fs.existsSync(file)) return false;
+  try {
+    const k = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return ['child', 'parent'].some(s => Array.isArray(k && k[s]) && k[s].length > 0);
+  } catch (e) { return true; }
+}
+
 // .e2e/worst-case/ を消す。.e2e/ は、この実行が作った(worst-case/ の中に印がある)ときで、空になったときだけ消す。前からあった .e2e/ は残す。
+// 主キーの控えに主キーが残っているときは、控えのファイルと印のファイルだけを残し、ほかを消して true を返す。次の実行のテストが、初めにその主キーで点検用の行を消す。
 function clean(kitDir) {
   const dir = path.join(kitDir, WORST_DIR);
   const made = fs.existsSync(path.join(dir, MADE_MARK));
+  if (keysLeft(dir)) {
+    for (const n of fs.readdirSync(dir)) if (n !== KEYS_FILE && n !== MADE_MARK) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
+    return true;
+  }
   fs.rmSync(dir, { recursive: true, force: true });
   const up = path.dirname(dir);
   try { if (made && fs.existsSync(up) && fs.readdirSync(up).length === 0) fs.rmdirSync(up); } catch (e) { /* 空でないときは残す */ }
+  return false;
 }
 
 function main(argv) {
@@ -324,7 +366,11 @@ function main(argv) {
   if (!opt['--kit'] || (opt.clean ? opt['--tmp'] !== undefined : !opt['--tmp'])) { process.stderr.write(USAGE); return 2; }
   const kitDir = path.resolve(opt['--kit']);
   if (!fs.existsSync(kitDir) || !fs.statSync(kitDir).isDirectory()) { process.stderr.write('失敗: 準備の一式のフォルダがない(' + kitDir + ')\n'); return 2; }
-  if (opt.clean) { clean(kitDir); process.stdout.write('消した: ' + posix(path.join(kitDir, WORST_DIR)) + '\n'); return 0; }
+  if (opt.clean) {
+    if (clean(kitDir)) { process.stdout.write('残した: ' + posix(path.join(kitDir, WORST_DIR, KEYS_FILE)) + '(点検用の行の主キーが残っている。次の実行のテストが、初めにその主キーで消す)\n'); return 0; }
+    process.stdout.write('消した: ' + posix(path.join(kitDir, WORST_DIR)) + '\n');
+    return 0;
+  }
   if (opt.verify) {
     try {
       const bad = verify(path.resolve(opt['--tmp']), kitDir);
@@ -336,17 +382,18 @@ function main(argv) {
   try {
     const tmpDir = path.resolve(opt['--tmp']);
     const r = generate(tmpDir, kitDir, opt.planOnly);
-    if (r.code) { if (r.code === 3) clean(kitDir); process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
+    if (r.code) { if (r.code === 3 || r.code === 4) clean(kitDir); process.stdout.write(r.lines.join('\n') + '\n'); return r.code; }
     if (r.planOnly) { process.stdout.write('書いた: ' + posix(path.join(tmpDir, 'db-plan.json')) + '\n'); return 0; }
     process.stdout.write('書いた: ' + posix(path.join(kitDir, WORST_DIR)) + '(' + r.files.map(f => path.basename(f)).join('、') + ')\n');
     return 0;
   } catch (e) {
     clean(kitDir);
     if (e instanceof Stop) { process.stdout.write(e.message + '\n'); return 2; }
+    if (e instanceof Route) { process.stdout.write(e.message + '\n'); return 4; }
     process.stderr.write('失敗: ' + String(e.message).split('\n')[0] + '\n');
     return 2;
   }
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, markStop, render, commands, writePlan, generate, verify, clean };
+module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, KEYS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, keyMissing, markStop, render, commands, writePlan, generate, verify, clean, keysLeft };

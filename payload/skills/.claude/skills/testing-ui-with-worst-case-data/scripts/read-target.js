@@ -13,7 +13,10 @@
 // target.json の欄: route("ブラウザ側"|"DB"|"API")、dataFile、dataVar(データの変数の名前。JSON のときと、ないときは null)、project、projectDir、repoRoot、componentName、entryFiles、e2eTestDir、kitDir、apiPath、storageStatePath、targetFiles、tracedFiles、readFiles、serverTemplateFiles、serverCode、serverScripts、packages、
 //   measure({ url、page、root、db、api、storageState、file、width、maxWidth、scope、worstCaseHtml、base のうち使うものだけ。パスは絶対パス。measure-breaks.js --config-from の入力と同じ名前。scope は依頼の「点検する範囲」。
 //     ブラウザ側で、プロジェクトがなく、開発サーバーの URL がないときは、page を書かず、worstCaseHtml(<部品の名前>.worst-case.html)と base(作業フォルダの絶対パス)と root(元のページを配るフォルダ)を書く。書く先のパスは confirmed-input.json に入るので、--config-from が page を決める })。
-// 終了コード: 0 は正常、1 は答えが確かめに外れた、2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、3 は答えに「決まらない」がある(「決まらない: <場所>」を出す)か、2 回直しても外れた。
+//   DB の道で、画面に値を渡すサーバー側のスクリプトを自分で見つけられないときだけ、<一時フォルダ>/target-fix.json(調べて合わせるサブエージェントが書く記入。形: { "serverScripts": [ { "file", "line", "quote" } ] }。
+//   file は作業フォルダからの相対パスで、サーバーの言語のファイル。quote は、その行の文字そのまま 4 文字以上で、画面の行を返す経路か問い合わせの行)を確かめ、そのファイルをサーバー側のスクリプトにする。
+// 終了コード: 0 は正常、1 は答えが確かめに外れた、2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、3 は答えに「決まらない」がある(「決まらない: <場所>」を出す)か、2 回直しても外れた、
+//   4 は調べて合わせるに回す(アプリの作りの違いで、サーバー側のスクリプトを見つけられないときか、target-fix.json が確かめに外れたとき。「回す: 調べて合わせる」と「理由:」の行と、外れの行を出す)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -27,6 +30,11 @@ class Abort extends Error {
   constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
 }
 const abort = (reason, next) => { throw new Abort(reason, next); };
+// 調べて合わせるに回す止まり方。アプリの作りの違いで、スクリプトが値を決められないが、調べて合わせるサブエージェントが記入を書けば決められるときに使う。
+class Route extends Error {
+  constructor(reason, lines) { super(reason); this.reason = reason; this.lines = lines || []; }
+}
+const route = (reason, lines) => { throw new Route(reason, lines); };
 
 const MAX_FILES = 100;
 const SKIP_DIRS = new Set(['node_modules', '.git']);
@@ -529,6 +537,36 @@ function sqlUsesTable(text, tables) {
   let m;
   while ((m = re.exec(text))) if (tables.has(m[1].toLowerCase())) return true;
   return false;
+}
+
+// 調べて合わせるサブエージェントが書いた <一時フォルダ>/target-fix.json の serverScripts を確かめ、サーバー側のスクリプトのパス(作業フォルダからの相対)の一覧を返す。ファイルがないときは null を返す。
+// 根拠は、探す範囲の下の、サーバーの言語のファイル(画面のファイルと、画面が読み込むファイルと、準備の一式のフォルダの下と、パスに auth、seed、secret、credential、password を含むファイルを除く)の、その行の文字そのまま(4 文字以上)とする。外れたときは、外れの行を持って、調べて合わせるに回す。
+function fixedServerScripts(args, searchAbs, kitAbs, screenSet) {
+  const file = path.join(args.tmp, 'target-fix.json');
+  if (!isFile(file)) return null;
+  const root = args.root;
+  const data = readJson(file, 'target-fix.json');
+  const list = data && Array.isArray(data.serverScripts) ? data.serverScripts : null;
+  const errs = [];
+  const out = [];
+  if (!list || list.length === 0) errs.push('外れ: target-fix.json の serverScripts: 1 つ以上の配列でない');
+  (list || []).forEach((ev, i) => {
+    const at = `target-fix.json の serverScripts[${i}]`;
+    if (!ev || typeof ev.file !== 'string' || !Number.isInteger(ev.line) || ev.line < 1 || typeof ev.quote !== 'string') { errs.push(`外れ: ${at}: file、line(1 以上の整数)、quote の形でない`); return; }
+    if ([...ev.quote].length < 4) { errs.push(`外れ: ${at}.quote: 4 文字未満`); return; }
+    const abs = path.resolve(root, ev.file);
+    const inSearch = posix(path.relative(searchAbs, abs));
+    if (inSearch.startsWith('..') || path.isAbsolute(inSearch) || abs === kitAbs || abs.startsWith(kitAbs + path.sep)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーのコードを探す範囲の下にないか、準備の一式のフォルダの下にある`); return; }
+    if (!SERVER_EXT.has(path.extname(abs).toLowerCase()) || screenSet.has(abs)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーの言語のファイルでないか、画面のファイルか画面が読み込むファイル`); return; }
+    if (SECRET_PATH.test(inSearch)) { errs.push(`外れ: ${at}.file: ${ev.file} のパスが、auth、seed、secret、credential、password のどれかを含む`); return; }
+    let lines;
+    try { lines = fs.readFileSync(abs, 'utf8').split('\n'); } catch (e) { errs.push(`外れ: ${at}.file: ${ev.file} を読めない`); return; }
+    if (ev.line > lines.length) { errs.push(`外れ: ${at}.line: ${ev.file} は ${lines.length} 行しかない`); return; }
+    if (!lines[ev.line - 1].replace(/\r$/, '').includes(ev.quote)) { errs.push(`外れ: ${at}.quote: ${ev.file}:${ev.line} の行にその文字がない`); return; }
+    out.push(posix(path.relative(root, abs)));
+  });
+  if (errs.length > 0) route('調べて合わせるサブエージェントが書いた target-fix.json が、確かめに外れた。', errs);
+  return [...new Set(out)];
 }
 
 // ---- 準備の一式 ----
@@ -1061,12 +1099,23 @@ function decide(args) {
     if (ext === '.sql') sqlFiles.push({ fl, t });
     else if (t.includes(name) || t.includes(baseName)) serverCode.push(rel(fl));
   }
+  if (!yes('q3')) abort('入れた行のうち、画面に出るのは 1 件だけなので、点検できない。', '行を並べて出す画面のパスを書いて、もう一度実行する。');
+  // 同じ名前のファイルも、経路の道筋も持たないアプリ(経路を別の書き方で決めるアプリ)は、調べて合わせるサブエージェントが target-fix.json に書いたサーバー側のスクリプトを使う。まだ書いていないときは、調べて合わせるに回す。
+  if (sameName.length === 0) {
+    const fixed = fixedServerScripts(args, searchAbs, kitAbs, screenSet);
+    if (!fixed) route(`${req.targetPath} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`);
+    for (const r of fixed) {
+      const t = fs.readFileSync(path.resolve(root, r), 'utf8');
+      sameName.push(r);
+      scriptTexts.set(r, t);
+      serverCode.push(r);
+      if (path.extname(r).toLowerCase() === '.py') modelTables(t, models);
+    }
+  }
   // SQL のファイルは、部品の名前か、サーバー側のスクリプトが使う表の名前を持つものだけを候補にする。画面と関係のない表の SQL を読まないため。
   const tables = new Set();
   for (const t of scriptTexts.values()) for (const tb of usedTables(t, models)) tables.add(tb);
   for (const s of sqlFiles) if (sqlUsesTable(s.t, tables)) serverCode.push(rel(s.fl));
-  if (sameName.length === 0) abort(`${req.targetPath} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`, '画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトがあるかを確かめてから、もう一度実行する。');
-  if (!yes('q3')) abort('入れた行のうち、画面に出るのは 1 件だけなので、点検できない。', '行を並べて出す画面のパスを書いて、もう一度実行する。');
   out.serverCode = [...new Set(serverCode)].sort();
   out.serverScripts = [...new Set(sameName)].sort();
   return finish();
@@ -1081,6 +1130,10 @@ async function main() {
     if (e instanceof Abort) {
       process.stdout.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n中止までの成果物: なし\n`);
       process.exit(2);
+    }
+    if (e instanceof Route) {
+      process.stdout.write(['回す: 調べて合わせる', `理由: ${e.reason}`, ...e.lines].join('\n') + '\n');
+      process.exit(4);
     }
     throw e;
   }

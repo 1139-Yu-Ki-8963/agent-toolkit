@@ -2,7 +2,7 @@
 // read-target.js のテスト。read-target-samples/ の架空の見本を一時フォルダに写し、--collect と --decide を実行して、
 // ファイルの集め方、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
 // パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、DB の道のサーバー側のスクリプトの探し方
-// (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、ログインの状態のファイル、部品の名前、
+// (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、見つけられないときに終了コード 4 で調べて合わせるに回すことと、調べて合わせるサブエージェントの記入 target-fix.json の確かめ、ログインの状態のファイル、部品の名前、
 // 準備の一式の見分け方、わざと外した答え(形が違う、引用がその行にない、決まらない、選択肢の外)で止まること、同じ入力から同じ出力になることを確かめる。
 // 使い方: node read-target.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
@@ -530,14 +530,66 @@ t('DB の道で、前の実行の点検のテストか点検用の関数が残�
   kitAnswers(sb2);
   expectAbort(decide(sb2), 'kit-app/e2e/prep/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
 });
-t('DB の道で、画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件のときは、中止する', () => {
+t('DB の道で、画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件のときは、中止せずに、終了コード 4 で調べて合わせるに回し、target.json を書かない', () => {
   const sb = sandbox(['kit-app']);
   fs.rmSync(path.join(sb.root, 'kit-app/server/members.py'));
   collect(sb, { target: 'kit-app/public/members.html' });
   kitAnswers(sb);
   const r = decide(sb);
-  expectAbort(r, 'kit-app/public/members.html と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。');
-  assert.ok(r.out.includes('ユーザーが次にすること: 画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトがあるかを確かめてから、もう一度実行する。'), r.out);
+  assert.strictEqual(r.code, 4, r.out + r.err);
+  assert.deepStrictEqual(r.out.trim().split('\n'), ['回す: 調べて合わせる', '理由: kit-app/public/members.html と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。']);
+  assert.ok(!fs.existsSync(path.join(sb.tmp, 'target.json')), 'target.json を書かない');
+});
+// サーバー側のスクリプトを、名前でも経路の道筋でも見つけられない見本(経路を辞書で決めるアプリ)。調べて合わせるサブエージェントが target-fix.json に書いたファイルを使う。
+function noRouteApp() {
+  const sb = sandbox(['kit-app']);
+  fs.rmSync(path.join(sb.root, 'kit-app/server/members.py'));
+  write(sb.root, 'kit-app/server/routes.py', "ROUTES = {'list': 'members_list'}\ndef members_list(db):\n    return db.execute('SELECT name FROM members')\n");
+  write(sb.root, 'kit-app/db/schema.sql', 'CREATE TABLE members (name TEXT);\n');
+  collect(sb, { target: 'kit-app/public/members.html' });
+  kitAnswers(sb);
+  return sb;
+}
+t('DB の道で、target-fix.json の serverScripts の根拠が確かめに合うときは、そのファイルをサーバー側のスクリプトとサーバーのコードの候補にし、そのファイルが使う表の SQL も候補にする', () => {
+  const sb = noRouteApp();
+  write(sb.tmp, 'target-fix.json', JSON.stringify({ serverScripts: [{ file: 'kit-app/server/routes.py', line: 3, quote: "SELECT name FROM members" }] }));
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out + r.err);
+  const o = jr(sb, 'target.json');
+  assert.deepStrictEqual(o.serverScripts, ['kit-app/server/routes.py']);
+  assert.deepStrictEqual(o.serverCode, ['kit-app/db/schema.sql', 'kit-app/server/routes.py']);
+});
+t('DB の道で、target-fix.json が確かめに外れる(引用がその行にない、サーバーの言語のファイルでない、画面のファイル、準備の一式の下、パスに auth を含む、形が違う)ときは、外れの行を持って終了コード 4 で調べて合わせるに回す', () => {
+  const cases = [
+    [{ file: 'kit-app/server/routes.py', line: 1, quote: 'SELECT name' }, 'serverScripts[0].quote: kit-app/server/routes.py:1 の行にその文字がない'],
+    [{ file: 'kit-app/db/schema.sql', line: 1, quote: 'CREATE TABLE' }, 'serverScripts[0].file: kit-app/db/schema.sql が、サーバーの言語のファイルでないか'],
+    [{ file: 'kit-app/public/members.html', line: 1, quote: 'html' }, 'サーバーの言語のファイルでないか、画面のファイルか画面が読み込むファイル'],
+    [{ file: 'kit-app/e2e/prep/data.ts', line: 1, quote: '汎用の DB の操作' }, '準備の一式のフォルダの下にある'],
+    [{ file: 'kit-app/server/auth/list.py', line: 1, quote: 'members' }, 'のパスが、auth、seed、secret、credential、password のどれかを含む'],
+    [{ file: 'kit-app/server/routes.py', line: 3, quote: 'SEL' }, 'serverScripts[0].quote: 4 文字未満'],
+  ];
+  for (const [ev, part] of cases) {
+    const sb = noRouteApp();
+    write(sb.root, 'kit-app/server/auth/list.py', "members = 1\n");
+    write(sb.tmp, 'target-fix.json', JSON.stringify({ serverScripts: [ev] }));
+    const r = decide(sb);
+    assert.strictEqual(r.code, 4, r.out + r.err);
+    const lines = r.out.trim().split('\n');
+    assert.strictEqual(lines[0], '回す: 調べて合わせる');
+    assert.strictEqual(lines[1], '理由: 調べて合わせるサブエージェントが書いた target-fix.json が、確かめに外れた。');
+    assert.ok(lines[2].startsWith('外れ: target-fix.json の ') && lines[2].includes(part), lines[2]);
+    assert.ok(!fs.existsSync(path.join(sb.tmp, 'target.json')));
+  }
+  const sb = noRouteApp();
+  write(sb.tmp, 'target-fix.json', JSON.stringify({ serverScripts: [] }));
+  assert.ok(decide(sb).out.includes('外れ: target-fix.json の serverScripts: 1 つ以上の配列でない'));
+});
+t('DB の道で、サーバー側のスクリプトが 0 件でも、Q3 が「いいえ」(1 件だけを出す画面)のときは、調べて合わせるに回さずに中止する(記入で直せない止まり方のため)', () => {
+  const sb = sandbox(['kit-app']);
+  fs.rmSync(path.join(sb.root, 'kit-app/server/members.py'));
+  collect(sb, { target: 'kit-app/public/members.html' });
+  answer(sb, (q) => (q.kind === 'q2' ? ['はい', lineWith(sb, 'kit-app/public/members.html', '<%= row.name %>')] : 'いいえ'));
+  expectAbort(decide(sb), '入れた行のうち、画面に出るのは 1 件だけなので、点検できない。');
 });
 t('DB の道で、Q3 が「いいえ」(1 件だけを出す画面)のときは、中止する', () => {
   const sb = sandbox(['kit-app']);
@@ -591,7 +643,9 @@ t('画面のファイルと、画面が読み込む API の呼び出しの部品
   collect(sb, { target: SPLIT_PAGE });
   assert.ok(jr(sb, 'target-scan.json').tracedFiles.includes('split-app/frontend/src/api/client.ts'));
   splitAnswers(sb);
-  expectAbort(decide(sb), `${SPLIT_PAGE} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 4, r.out + r.err);
+  assert.ok(r.out.includes(`理由: ${SPLIT_PAGE} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`), r.out);
 });
 t('API のパスの頭の区切りまでの形だけを持つファイル(APIRouter(prefix="/members") と @router.get("/active") の組み合わせ)も、サーバー側のスクリプトにする', () => {
   const sb = splitApp();

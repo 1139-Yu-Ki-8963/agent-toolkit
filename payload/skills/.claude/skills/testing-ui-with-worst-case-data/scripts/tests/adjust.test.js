@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes、--check-result、--summary(kit-db.json の一意の項目の列を含む)、同じ入力から同じ adjust.json を書くことを確かめる。
+// adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
 // 使い方: node adjust.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -137,6 +137,26 @@ t('--check-notes: 外れは「外れ: <道>: <理由>」を 1 行ずつで終了
   put(d, 'adapter-notes.json', Object.assign(goodNotes(d), { hooks: [] }));
   assert.strictEqual(run(d, '--check-notes').code, 1);
 });
+// 測る前の段で呼ばれたときの記録。調べるテストを流さず、記入だけを書き直すので、checks と hooks が空で、fills を持つ。
+const preNotes = () => ({ failure: 'kit-app/public/members.html と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。', probe: 'なし', checks: [], hooks: [], fills: [{ file: 'target-fix.json', path: 'serverScripts', what: 'server/routes.py をサーバー側のスクリプトに書いた', why: '経路を辞書 ROUTES で決めていて、名前でも経路の道筋でも見つからない' }], attempts: ['A'] });
+t('--check-notes: 測る前の段の記録(hooks が空で、fills が 1 つ以上)は合格。fills の file が kit.json、kit-db.json、target-fix.json のどれでもないか、欄がないときと、hooks と fills がどちらも空のときは外れ', () => {
+  const d = dir(); put(d, 'adapter-notes.json', preNotes());
+  const r = run(d, '--check-notes'); assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.ok(r.out.endsWith('同じ失敗が続いた回数: 1\n'), r.out);
+  put(d, 'adapter-notes.json', Object.assign(preNotes(), { fills: [{ file: 'items.json', path: '', what: 'a', why: '' }] }));
+  const b = run(d, '--check-notes'); assert.strictEqual(b.code, 1);
+  for (const p of ['fills[0].file', 'fills[0].path', 'fills[0].why']) assert.ok(b.out.includes('外れ: ' + p + ': '), p + ' がない: ' + b.out);
+  put(d, 'adapter-notes.json', Object.assign(preNotes(), { fills: [] }));
+  const c = run(d, '--check-notes'); assert.strictEqual(c.code, 1); assert.ok(c.out.includes('外れ: hooks: hooks と fills のどちらも空'), c.out);
+  put(d, 'adapter-notes.json', Object.assign(preNotes(), { fills: 'x' }));
+  assert.ok(run(d, '--check-notes').out.includes('外れ: fills: 配列でない'));
+});
+t('--summary: 測る前の段で書き直した記入 fills を、「記入で合わせた所:」の行で、アダプタで合わせた所の前に書く', () => {
+  assert.deepStrictEqual(summaryLines(undefined, undefined, Object.assign(preNotes(), { hooks: [{ name: 'afterOpen', what: 'a', why: 'b' }] })), [
+    '記入で合わせた所: target-fix.json の serverScripts(server/routes.py をサーバー側のスクリプトに書いた。経路を辞書 ROUTES で決めていて、名前でも経路の道筋でも見つからない)',
+    'アダプタで合わせた所: afterOpen(a。b)',
+  ]);
+});
 
 // --check-result
 const values = () => ({ sets: { sample: [{ code: 'C-1', name: '見本 一郎', rank: 12 }], worst: [{}, {}, {}] }, values: [{ state: 'worst', row: 0, search: ['あ'] }, { state: 'worst', row: 1, search: ['い'] }, { state: 'worst', row: 2, search: ['う'] }, { state: 'worst', row: 2, search: [] }, { state: 'empty', search: [] }] });
@@ -189,6 +209,18 @@ t('--summary: kit-db.json の一意の列(子の表と親の表)のうち項目�
     '一意の項目の列の値: app.groups.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた',
   ]);
   assert.deepStrictEqual(summaryLines(undefined, { items: [{ name: 'name' }] }, undefined, undefined, { child: { table: 'clients', unique: [u('name')] }, parent: 'ない' }), ['一意の項目の列の値: clients.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた']);
+});
+t('--summary: kit-rows.json の目印の列の候補 marks がすべて項目の列(items.json の name と values.json の値の組のキー)か空のときは、主キーの控えで点検用の行を見分けたことを 1 行目に書く。項目でない候補があるときと、marks がないときは書かない', () => {
+  const KEYED = '点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(.e2e/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した';
+  const d = dir(); put(d, 'draft.json', {});
+  put(d, 'kit-rows.json', Object.assign({}, KIT, { marks: [{ side: 'child', column: 'role', name: 'role' }, { side: 'parent', column: 'player_name', name: 'player_name' }] }));
+  put(d, 'items.json', { items: [{ name: 'role' }] });
+  put(d, 'values.json', { sets: { sample: [{ role: 'ボス', player_name: 'a' }] } });
+  assert.strictEqual(run(d, '--summary').code, 0);
+  assert.deepStrictEqual(get(d, 'draft.json').adjusted, [KEYED]);
+  assert.deepStrictEqual(summaryLines(undefined, undefined, undefined, { marks: [] }), [KEYED]);
+  assert.deepStrictEqual(summaryLines(undefined, { items: [{ name: 'role' }] }, undefined, { marks: [{ side: 'child', column: 'memo', name: 'memo' }] }), []);
+  assert.deepStrictEqual(summaryLines(undefined, undefined, undefined, KIT), []);
 });
 
 fs.rmSync(root, { recursive: true, force: true });
