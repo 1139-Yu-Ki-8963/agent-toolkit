@@ -19,7 +19,7 @@ const payload = path.join(root, "payload");
 const conf = JSON.parse(fs.readFileSync(path.join(root, "scripts/skill-catalog.json"), "utf8"));
 const OUT_WEB = "Web開発の工程とスキル.html";
 const OUT_LIST = "スキルと規約の一覧.html";
-// 各スキルの説明の図。スキル drawing-skill-mindmap が、この名前で references/ に書く。
+// 各スキルの説明の図。新しい形に移す前のスキルが、この名前で references/ に持つ。
 const MINDMAP = "references/スキルの構成.html";
 const SRC = { 自作: "j", 本体: "h", 公式: "k", 補助: "s", 未作成: "m" };
 const ORDER = Object.keys(SRC);

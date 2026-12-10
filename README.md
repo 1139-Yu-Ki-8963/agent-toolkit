@@ -78,7 +78,7 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 `skills/` の 18 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
 
-隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。図は、スキル drawing-skill-mindmap が、SKILL.md とフォルダのファイルから作る。`Web開発の工程とスキル.html` と `スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
+隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。新しい形に移したスキルは、この図の代わりに、スキル generating-skill-guide がスクリプトで作る `guide.html`(章「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」)を持つ。`Web開発の工程とスキル.html` と `スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
 
 `隔離/` の 16 本は、ほかの作品(pstack、gstack)を訳した形のままで、スキルの雛形(phase と step、全スキル共通の決まり.md)で作り直していないものである。作り直したら、`skills/` に移す。もとにした作品のライセンスは、`隔離/engineering-handbook/LICENSE`、`隔離/test-skills/LICENSE`、`隔離/test-skills/NOTICE.md`、`隔離/test-skills/third-party/` にある。`隔離/engineering-handbook/` の README と NOTICE は、2026-12-03 の時点の公開の版のまま止めている(対応表の manual)。
 
