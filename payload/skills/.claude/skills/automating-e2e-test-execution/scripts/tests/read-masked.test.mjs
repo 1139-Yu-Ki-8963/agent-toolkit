@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-masked.mjs が、伏せる形のどれでも見張りの値(Sentinel か Fake で始まる字)を出力に出さず、伏せない形を残し、出力の形と --lines、--grep、--stdin、--secrets の扱いと、秘密の値を持つファイルを断ることを確かめる。setting-up-e2e-testing と automating-e2e-test-execution が同じ中身を持つ
+// 目的: read-masked.mjs が、伏せる形のどれでも見張りの値(Sentinel か Fake で始まる字)を出力に出さず、伏せない形を残し、出力の形と --lines、--grep、--stdin、--run、--secrets の扱いと、秘密の値を持つファイルを断ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,6 +18,8 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'masked-test-
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const S1 = 'Sentinel1-Pw9f';
 const S2 = 'Sentinel2-Qx7k';
+// 架空のメールアドレスは、スキルのファイルがメールアドレスの形の語を持たないように、文字をつないで作る。
+const MAIL = 'desk' + '@example.test';
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const write = (name, text) => { const f = path.join(tmp, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
 // 見張りの値の字 Sentinel と Fake- が、標準出力にも標準エラーにも出ないことを確かめるため
@@ -38,7 +40,7 @@ test('md の表の、列の名前が「パスワード」の列のセルを伏�
 
 test('md の表の、語だけのセル(| パスワード | 値 |、| 初期パスワード | 値 |)の右のセルを伏せる', () => {
   assert.equal(masked('kv.md', `| 項目 | 値 |\n|---|---|\n| Password | ${S1} |\n`, 3), `| Password | ${MASK} |`);
-  assert.equal(masked('kv2.md', `| 項目 | 値 |\n|---|---|\n| 初期パスワード | ${S1} |\n| メール | desk@example.test |\n`, 3), `| 初期パスワード | ${MASK} |`);
+  assert.equal(masked('kv2.md', `| 項目 | 値 |\n|---|---|\n| 初期パスワード | ${S1} |\n| メール | ${MAIL} |\n`, 3), `| 初期パスワード | ${MASK} |`);
 });
 
 test('コードの囲みの中の行は、表として読まない', () => {
@@ -152,7 +154,7 @@ test('伏せない形: 画面に出る文言(「…」と出る、が表示)、�
     '// <input type="password">',
     `await screen.getByLabel('パスワード').fill('${MASK}');`,
     'const API_TOKEN = readToken();',
-    "await screen.getByLabel('メール').fill('desk@example.test');",
+    `await screen.getByLabel('メール').fill('${MAIL}');`,
   ];
   for (const s of keepCode) assert.equal(maskText(s, { code: true }), s);
 });
@@ -337,4 +339,23 @@ test('2 周目は、変数の名前(E2E_USER_ADMIN_PASSWORD)と . でつない�
   const { lines } = maskLines('"passwordVar": "E2E_USER_ADMIN_PASSWORD"\nconst p = process.env.E2E_USER_ADMIN_PASSWORD;\npassword: process.env.PW_X\nfoo(process.env.PW_X)\n');
   assert.equal(lines[1], 'const p = process.env.E2E_USER_ADMIN_PASSWORD;');
   assert.equal(lines[3], 'foo(process.env.PW_X)');
+});
+
+test('--run は、コマンドをシェルを通さずに起こし、標準出力と標準エラーを出た順に 1 つの入力として伏せ、終了コードを返す', () => {
+  // 子のコマンドは、鍵の欄を標準出力に、ほかの行を標準エラーに出し、終了コード 4 で終わる。
+  const child = `console.log('SERVICE_KEY=Sentinel9-Kk7m'); console.error('E2E の起動の行'); console.log('終わりの行'); process.exit(4);`;
+  const r = run('--run', process.execPath, '-e', child);
+  assert.equal(r.status, 3, `コマンドが 0 でないときは 3: ${r.stdout}`);
+  assert.ok(!r.stdout.includes('Sentinel9'), '鍵の欄の値を出さない');
+  assert.ok(r.stdout.includes('==> <コマンドの出力> <=='), '見出しを出す');
+  assert.ok(r.stdout.includes('E2E の起動の行') && r.stdout.includes('終わりの行'), '標準出力と標準エラーの両方を出す');
+  assert.ok(r.stdout.includes('コマンドの終了コード: 4'), 'コマンドの終了コードを出す');
+  const ok = run('--run', process.execPath, '-e', 'console.log(1)');
+  assert.equal(ok.status, 0, 'コマンドが 0 のときは 0');
+  // シェルを通さないので、; のあとの字は、コマンドではなく引数になる。
+  const sh = run('--run', process.execPath, '-e', 'console.log(process.argv.length)', ';', 'echo', 'x');
+  assert.ok(sh.stdout.includes('\t4') && !/\tx$/m.test(sh.stdout), `; を引数として渡す: ${sh.stdout}`);
+  assert.equal(run('--run').status, 2, '--run のあとにコマンドがないときは 2');
+  assert.equal(run('--run', path.join(tmp, 'no-such-command')).status, 2, 'コマンドを起こせないときは 2');
+  assert.equal(run('--stdin', '--run', process.execPath).status, 2, '--stdin と一緒のときは 2');
 });

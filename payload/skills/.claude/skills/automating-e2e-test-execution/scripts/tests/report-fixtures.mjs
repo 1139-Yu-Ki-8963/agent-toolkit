@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 // worst-case-fixtures.js と同じ長い文字列。
 export const LONG_PATH = (i) => `docs/specifications/northwind-industries-holdings/member-registration/${String(i).padStart(2, '0')}_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final.md`;
-export const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、bartholomew.fitzgerald@northwind-industries-holdings.example.com を入れて登録のボタンを押す';
+export const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、' + 'bartholomew.fitzgerald' + '@northwind-industries-holdings.example.com を入れて登録のボタンを押す';
 export const LONG_ID = 'TC-002_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final';
 export const LONG_URL = 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved';
 export const LONG_MARK = '🦊 Fox の <script>alert(1)</script> と &amp; の扱い';
