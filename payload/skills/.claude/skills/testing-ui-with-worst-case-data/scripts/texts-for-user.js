@@ -9,7 +9,7 @@
 //   target-question     step 2-2 の質問の文(確かめる部品のファイルか、画面のフォルダのパス)。
 //   place-question      step 3-7 の、書く先のパスを聞く文(依頼の文になく、スクリプトが決められないときだけ)。質問が要らないときは標準出力を空にする。<一時フォルダ>/place-question.json に { needed, items: [{ key, words }] } を書く。
 //                       崩れのレポートを書くフォルダは聞かず、target.json の reportsDir(e2e/ の reports/)にする。
-//   place-answer        step 3-8 で、答えの語(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。書く先のパスを質問したときだけ --answer <答え> を 1 つ付ける。質問が要らなかったときは --answer なし。
+//   place-answer        step 3-10 で、答えの語(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。書く先のパスを質問したときだけ --answer <答え> を 1 つ付ける。質問が要らなかったときは --answer なし。
 //   declare             作業の開始の宣言(step 2-2 の最後)。一時フォルダを作る前に出すので、依頼の記入の引用(欄がないときは「ない」)を --target、--write-to、--dev-url、--scope で、noReport の答えを --no-report で受け、read-request.js と同じ取り出し方で値にする。
 //                       書く先のパスがないときは「依頼の文にない(対象のファイルを読んだあとに決める)」と書く。成果物の行は、最終出力の表の見分け方の書き方(山かっこのまま)と、作る点検の道の条件で書く。
 //   overwrite-files     step 5-6 の、書き換える既存のファイルの一覧と質問の文(compare.json の比べた結果が「違う」のファイル)。
