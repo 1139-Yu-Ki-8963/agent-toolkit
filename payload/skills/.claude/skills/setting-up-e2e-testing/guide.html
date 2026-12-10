@@ -55,7 +55,7 @@
 <p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 34 行を足す。足すと、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>足す 34 行を開く</summary><pre class="copy">"Bash(node --version)",
 "Bash(npm --version)",
 "Bash(git --version)",
-"Bash(node -e \"const p=process.argv[1]+'/node_modules/eta/';process.exit(require('fs').existsSync(p+'dist/esm/index.js')&amp;&amp;require(p+'package.json').version==='4.6.1'?0:1)\":*)",
+"Bash(node -e \"const p=process.argv[1]+'/node_modules/eta/';process.exit(require('fs').existsSync(p+'dist/index.cjs')&amp;&amp;require(p+'package.json').version==='4.6.1'?0:1)\":*)",
 "Bash(node -e \"const p=process.argv[1]+'/node_modules/minisearch/';process.exit(require('fs').existsSync(p+'dist/umd/index.js')&amp;&amp;require(p+'package.json').version==='7.2.0'?0:1)\":*)",
 "Bash(node -p \"require('fs').realpathSync(process.argv[1]).split(require('path').sep).join('/')+'/.tools'\" \"&lt;SKILL.md があるフォルダ&gt;\")",
 "Bash(node -e \"const fs=require('fs');fs.mkdirSync(process.argv[1],{recursive:true});fs.writeFileSync(process.argv[1]+'/.gitignore','*\\n')\":*)",

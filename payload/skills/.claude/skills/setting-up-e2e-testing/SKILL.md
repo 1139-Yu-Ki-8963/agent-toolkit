@@ -555,7 +555,7 @@ e2e/work/.e2e/try-files/、e2e/work/.e2e/sessions/、e2e/work/.e2e/突き合わ�
 | node | 前提 | なし | なし | `node --version` | 2-3、2-4、2-6、3-1、3-3、4-1、4-2、5-1、5-2、5-3、6-3、7-1、7-2、7-3、7-5、7-6、7-7、8-1、8-3、8-6、8-7、8-9、9-1、9-5、10-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-5、7-2、7-7、8-5、8-6、8-7、9-1 |
 | git | 前提 | なし | なし | `git --version` | 2-4、3-1、3-3、5-1 |
-| eta | スキルごとのツール | 4.6.1 | dist/esm/index.js | `node -e "const p=process.argv[1]+'/node_modules/eta/';process.exit(require('fs').existsSync(p+'dist/esm/index.js')&&require(p+'package.json').version==='4.6.1'?0:1)" "<ツールのフォルダ>"` | 5-3、7-7、8-6 |
+| eta | スキルごとのツール | 4.6.1 | dist/index.cjs | `node -e "const p=process.argv[1]+'/node_modules/eta/';process.exit(require('fs').existsSync(p+'dist/index.cjs')&&require(p+'package.json').version==='4.6.1'?0:1)" "<ツールのフォルダ>"` | 5-3、7-7、8-6 |
 | minisearch | スキルごとのツール | 7.2.0 | dist/umd/index.js | `node -e "const p=process.argv[1]+'/node_modules/minisearch/';process.exit(require('fs').existsSync(p+'dist/umd/index.js')&&require(p+'package.json').version==='7.2.0'?0:1)" "<ツールのフォルダ>"` | 5-3、7-7、8-6 |
 
 インストールの方法:
