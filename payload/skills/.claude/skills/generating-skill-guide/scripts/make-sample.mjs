@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空のスキル(ログの要約)を一時フォルダに書き、generate-guide.mjs でその guide.html を作って、見本として書く。テストも、この架空のスキルを使う。
+// 目的: 架空のスキル(ログの要約)を一時フォルダに書き、generate-guide.mjs を実行してその guide.html を作り、見本として書く。テストも、この架空のスキルを使う。
 // 引数: "<見本のフォルダ>"
 // 読むもの: なし
 // 書くもの: <見本のフォルダ>/guide.html。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -129,7 +129,7 @@ const FILES = {
     '',
     '#### 手順',
     '',
-    'コマンドを実行するツールで `node scripts/count-log-levels.mjs` を実行する。',
+    'コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/count-log-levels.mjs" "<ログファイルのパス>"` を実行する。',
     '',
     '#### ── step 3-2 の情報 ──',
     '',

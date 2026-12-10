@@ -19,7 +19,8 @@ const payload = path.join(root, "payload");
 const conf = JSON.parse(fs.readFileSync(path.join(root, "scripts/skill-catalog.json"), "utf8"));
 const OUT_WEB = "Web開発の工程とスキル.html";
 const OUT_LIST = "スキルと規約の一覧.html";
-// 各スキルの説明の図。新しい形に移す前のスキルが、この名前で references/ に持つ。
+// 各スキルの説明の図。スキルのフォルダに guide.html があればそれを指し、なければ、新しい形に移す前のスキルが references/ に持つ図を指す。
+const GUIDE = "guide.html";
 const MINDMAP = "references/スキルの構成.html";
 const SRC = { 自作: "j", 本体: "h", 公式: "k", 補助: "s", 未作成: "m" };
 const ORDER = Object.keys(SRC);
@@ -140,7 +141,8 @@ const folders = conf.folders.map((f) => {
   if (f.groups) f.skills.filter((s) => !f.groups.some((g) => g.name === s.cat)).forEach((s) => errors.push(`skill-catalog.json の folders のスキル ${s.name} の cat「${s.cat}」が、${f.dir} の groups にありません。`));
   const skills = f.skills.filter((s) => onDisk.includes(s.name)).map((s) => {
     const dir = path.join(skillsDir, s.name);
-    const fig = fs.existsSync(path.join(dir, MINDMAP)) ? `${f.dir}/.claude/skills/${s.name}/${MINDMAP}` : "";
+    const figFile = [GUIDE, MINDMAP].find((p) => fs.existsSync(path.join(dir, p)));
+    const fig = figFile ? `${f.dir}/.claude/skills/${s.name}/${figFile}` : "";
     const info = { ...s, folder: f.dir, desc: description(path.join(dir, "SKILL.md")), loc: `payload/${f.dir}/.claude/skills/${s.name}/`, fig };
     skillInfo[s.name] = info;
     return info;

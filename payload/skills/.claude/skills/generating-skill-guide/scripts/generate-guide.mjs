@@ -129,18 +129,43 @@ function splitArgs(s) {
   return out;
 }
 
-// 見本を作るコマンドを、シェルを通さずに node で流し、書かれたファイルを集める。
-function runSample(skillDir, body) {
-  const line = body.find((l) => !l.code && l.s.startsWith(SAMPLE_LABEL));
-  if (!line) return null;
-  const m = line.s.match(/`([^`]+)`/);
-  const args = m ? splitArgs(m[1]) : [];
-  if (args[0] !== 'node' || !args[1] || !args[1].startsWith('scripts/') || args.filter((a) => a === SAMPLE_HOLE).length !== 1) {
-    throw new UsageError(`${SAMPLE_LABEL} の行が「node scripts/<名前> "${SAMPLE_HOLE}"」の形でない。SKILL.md のその行を直してください。`);
+// 見本を作るコマンドの行を、SKILL.md の全文から読み取る。点検のスキル checking-skill-with-template も、この関数を import して同じ読み方で確かめる。
+// 行は、コードブロックの外で「見本を作るコマンド: 」で始まる行とし、コードブロックの中の行は数えない。
+// 戻り値は、{ ok: true, line: <行の番号(1 から)>, args: [<node のあとの引数>] } か、行がないときの { ok: true, line: null, args: null } か、{ ok: false, reason: '<文>' }。
+export function findSampleCommand(skillMdText) {
+  const lines = String(skillMdText).replace(/\r\n/g, '\n').split('\n');
+  const found = [];
+  let fence = '';
+  lines.forEach((s, k) => {
+    if (!fence && /^(`{3,})/.test(s)) { fence = s.match(/^`+/)[0]; return; }
+    if (fence) { if (s === fence) fence = ''; return; }
+    if (s.startsWith(`${SAMPLE_LABEL} `)) found.push({ s, line: k + 1 });
+  });
+  if (!found.length) return { ok: true, line: null, args: null };
+  const form = `「${SAMPLE_LABEL} \`node scripts/<名前> "${SAMPLE_HOLE}"\`」の形`;
+  if (found.length > 1) return { ok: false, reason: `${SAMPLE_LABEL} の行が ${found.length} 行ある(${found.map((x) => x.line).join('、')} 行目)。1 行だけにしてください。` };
+  const { s, line } = found[0];
+  const spans = [...s.matchAll(/`([^`]*)`/g)];
+  if (s.replace(/`[^`]*`/g, '').includes(SAMPLE_HOLE)) return { ok: false, reason: `${line} 行目の ${SAMPLE_HOLE} が、バッククォートの外にある。${form}にしてください。` };
+  if (spans.length !== 1) return { ok: false, reason: `${line} 行目が、バッククォートで囲んだコマンドを 1 つだけ持つ形でない。${form}にしてください。` };
+  const cmd = spans[0][1];
+  const holes = cmd.split(SAMPLE_HOLE).length - 1;
+  if (holes !== 1) return { ok: false, reason: `${line} 行目のコマンドが、${SAMPLE_HOLE} を ${holes} つ持つ。${form}にしてください。` };
+  const args = splitArgs(cmd);
+  if (args[0] !== 'node' || !/^scripts\/[A-Za-z0-9._/-]+$/.test(args[1] || '') || !cmd.includes(`"${SAMPLE_HOLE}"`)) {
+    return { ok: false, reason: `${line} 行目のコマンドが、${form}でない。` };
   }
+  return { ok: true, line, args: args.slice(1) };
+}
+
+// 見本を作るコマンドを、シェルを通さずに node で流し、書かれたファイルを集める。
+function runSample(skillDir, skillText) {
+  const found = findSampleCommand(skillText);
+  if (!found.ok) throw new UsageError(`SKILL.md の${found.reason}`);
+  if (!found.args) return null;
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'skill-guide-sample-'));
   try {
-    const real = args.slice(1).map((a) => (a === SAMPLE_HOLE ? tmp : a));
+    const real = found.args.map((a) => (a === SAMPLE_HOLE ? tmp : a));
     real[0] = path.join(skillDir, real[0]);
     try {
       execFileSync(process.execPath, real, { cwd: skillDir, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -207,28 +232,84 @@ function list(items) {
   return items.length ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p>なし</p>';
 }
 
-// node はどのコマンドも動かせるので、node 全体を通す形にせず、step が実行するスクリプトごとに 1 つの形にする。
-// step が実行するスクリプトは、使用するスクリプトの表で、使う step に step の番号を持つ scripts/ の直下のスクリプトとする。
-// SKILL.md の手順はパスを二重引用符で囲んで実行するので、権限の形も同じ文字の並びにする。
-function permissions(names, files, scriptRows) {
-  const used = files.filter((f) => /^scripts\/[^/]+\.(mjs|cjs|js)$/.test(f)
-    && scriptRows.some((r) => unTick(r['パス']) === f && /[0-9]+-[0-9]+/.test(r['使う step'] || '')));
+// 権限の形の山かっこのうち、使う人が 1 つの絶対パスに置き換えられるものは、切らずに残す。
+const KEPT_HOLES = {
+  '<SKILL.md があるフォルダ>': '&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。',
+  '<ツールのフォルダのパス>': '&lt;ツールのフォルダのパス&gt; は、このスキルのツールのフォルダの絶対パスに置き換える。',
+};
+
+// 表の行を、バッククォートの中の「|」で切らずに、生のままの列に分ける。
+function rawCells(s) {
   const out = [];
-  for (const x of names) {
-    if (x === 'node') out.push(...used.map((f) => `<code>Bash(node "&lt;SKILL.md があるフォルダ&gt;/${esc(f)}":*)</code>`));
-    else out.push(`<code>Bash(${esc(x)}:*)</code>`);
+  let cur = '';
+  let tick = false;
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k];
+    if (c === '\\' && s[k + 1] === '|') { cur += '|'; k++; continue; }
+    if (c === '`') tick = !tick;
+    if (c === '|' && !tick) { out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
   }
-  if (names.includes('node') && used.length) out.push('&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。');
+  out.push(cur.trim());
+  return out.slice(1, -1);
+}
+
+const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+
+// コマンド 1 つを権限の形にする。残す山かっこのほかの最初の山かっこの手前までを前方一致の形にし、山かっこがなければコマンド全体の形にする。
+// ツールの名前とオプションだけの広い形(node、node -e、node " など)は、どのコマンドも動かせるので出さない。
+function permissionOf(cmd) {
+  let cut = -1;
+  for (let k = cmd.indexOf('<'); k >= 0; k = cmd.indexOf('<', k + 1)) {
+    const kept = Object.keys(KEPT_HOLES).find((h) => cmd.startsWith(h, k));
+    if (!kept) { cut = k; break; }
+    k += kept.length - 1;
+  }
+  if (cut < 0) return /^\S+$/.test(cmd) ? null : { prefix: false, s: cmd };
+  let s = cmd.slice(0, cut).trimEnd();
+  if (/["']$/.test(s)) s = s.slice(0, -1).trimEnd();
+  if (/^\S+(\s+-{1,2}[A-Za-z][\w-]*)*\s*["']?$/.test(s)) return null;
+  return { prefix: true, s };
+}
+
+// 権限は、前提ツールの表の「ツールの有無を確かめるコマンド」と、step の「#### 手順」と全スキル共通の決まりの、バッククォートの中の node で始まるコマンドから作る。
+// パッケージの名前は、スキルがコマンドとして呼ばないので、権限に出さない。
+function permissions(body, stepList, commonText) {
+  const cmds = [];
+  const prereq = section(body, '## 前提ツール') || [];
+  const rows = prereq.filter((l) => !l.code && l.s.startsWith('|')).map((l) => rawCells(l.s));
+  const col = rows.length >= 2 ? rows[0].indexOf('ツールの有無を確かめるコマンド') : -1;
+  if (col >= 0) for (const r of rows.slice(2)) cmds.push(...ticks(r[col] || ''));
+  const isNode = (c) => /^node(\s|$)/.test(c);
+  for (const st of stepList) {
+    let head = '';
+    for (const l of st.lines) {
+      if (!l.code && /^#### /.test(l.s)) { head = l.s; continue; }
+      if (!l.code && head === '#### 手順') cmds.push(...ticks(l.s).filter(isNode));
+    }
+  }
+  let fence = '';
+  for (const s of (commonText || '').replace(/\r\n/g, '\n').split('\n')) {
+    if (!fence && /^(`{3,})/.test(s)) { fence = s.match(/^`+/)[0]; continue; }
+    if (fence) { if (s === fence) fence = ''; continue; }
+    cmds.push(...ticks(s).filter(isNode));
+  }
+  const perms = [];
+  for (const p of cmds.map(permissionOf).filter(Boolean)) if (!perms.some((q) => q.prefix === p.prefix && q.s === p.s)) perms.push(p);
+  // 前方一致の形が、ほかの形をすでに通すときは、通される側を出さない。
+  const kept = perms.filter((p) => !perms.some((q) => q !== p && q.prefix && p.s !== q.s && p.s.startsWith(q.s)));
+  // 本文の中なので、二重引用符は、設定に写す文字のまま残す。
+  const out = kept.map((p) => `<code>Bash(${esc(p.s).replace(/&quot;/g, '"')}${p.prefix ? ':*' : ''})</code>`);
+  for (const [h, note] of Object.entries(KEPT_HOLES)) if (kept.some((p) => p.s.includes(h))) out.push(note);
   return out;
 }
 
-function beforeUse(body, stepList, files, scriptRows) {
+function beforeUse(body, stepList, commonText) {
   const tools = table(section(body, '## 前提ツール')).filter((r) => r['ツール']);
   const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => plain(x.trim())).filter(Boolean);
   const finals = table(section(body, '### 最終出力'));
   const temps = table(section(body, '### 中間成果物'));
   const inputs = table(section(body, '### 開始時の入力'));
-  const names = [...tools.map((r) => r['ツール']), ...always].map((x) => x.split(/[ (（]/)[0]);
   const writes = finals.filter((r) => /^(ファイル|フォルダ|外部への書き込み)/.test(r['出力の種類']));
   const stops = [];
   for (const st of stepList) {
@@ -238,7 +319,7 @@ function beforeUse(body, stepList, files, scriptRows) {
   }
   return [
     '<h3>用意するもの</h3>', list([...tools.map((r) => `${esc(r['ツール'])}(${esc(r['区分'] || '')}${r['版'] && r['版'] !== 'なし' ? `、版 ${esc(r['版'])}` : ''})`), ...always.map((x) => `${esc(x)}(その場面に必ずあるツール)`)]),
-    '<h3>権限の設定に足すもの</h3>', list(permissions([...new Set(names)], files, scriptRows)),
+    '<h3>権限の設定に足すもの</h3>', list(permissions(body, stepList, commonText)),
     '<h3>スキルが書くもの</h3>', list(writes.map((r) => `${esc(r['名前'])}: ${esc(r['見分け方'])}`)),
     '<h3>スキルが消すもの</h3>', list(temps.map((r) => `${esc(r['名前'])}(中間成果物): ${esc(r['置き場'] || '')}`)),
     '<h3>スキルが触らないもの</h3>', list([...inputs.filter((r) => r['入力の種類'] === '既存のファイル').map((r) => `${esc(r['項目'])}(読むだけ)`), '上の「スキルが書くもの」と「スキルが消すもの」のほかのファイルとフォルダ']),
@@ -275,19 +356,22 @@ export function generate(dirArg) {
   const skillDir = path.resolve(dirArg);
   const skillPath = path.join(skillDir, 'SKILL.md');
   if (!fs.existsSync(skillPath)) throw new UsageError(`${skillPath} がない。SKILL.md があるフォルダを渡してください。`);
-  const skill = parseSkill(fs.readFileSync(skillPath, 'utf8'));
+  const skillText = fs.readFileSync(skillPath, 'utf8');
+  const skill = parseSkill(skillText);
   const files = listFiles(skillDir).filter((f) => !NOT_SKILL.includes(f.split('/')[0]));
+  const commonPath = path.join(skillDir, 'references', '全スキル共通の決まり.md');
+  const commonText = fs.existsSync(commonPath) ? fs.readFileSync(commonPath, 'utf8') : '';
   const headers = {};
   for (const f of files) if (f.startsWith('scripts/') && /\.(mjs|cjs|js)$/.test(f)) headers[f] = scriptHeader(path.join(skillDir, f));
   const refRows = table(section(skill.body, '## 使用するリファレンス'));
   const scriptRows = table(section(skill.body, '## 使用するスクリプト'));
   const stepList = steps(skill.body);
-  const samples = runSample(skillDir, skill.body);
+  const samples = runSample(skillDir, skillText);
   const tree = buildTree(skill, files, refRows, scriptRows, headers, stepList);
   const chapters = [['skill構成のマインドマップ', '<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>']];
   if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
   chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
-  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, files, scriptRows)]);
+  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, commonText)]);
   for (const f of files.filter((x) => /^assets\/guide\/[^/]+\.html$/.test(x))) {
     chapters.push([path.basename(f, '.html'), fs.readFileSync(path.join(skillDir, f), 'utf8').replace(/\r\n/g, '\n')]);
   }

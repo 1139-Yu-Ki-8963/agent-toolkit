@@ -31,6 +31,12 @@ try {
   assert.equal(run(skill, work, '出力先=out').status, 1, '表にないファイルがあるときは 1');
   assert.equal(run(skill, work).status, 2, '山かっこの値がないときは 2');
   assert.equal(run(skill).status, 2, '引数が足りないときは 2');
+  const piped = path.join(tmp, 'SKILL-piped.md');
+  fs.writeFileSync(piped, [
+    '### 最終出力', '', '| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |', '|---|---|---|---|',
+    '| 一覧 | ファイル | `<出力先>/一覧.md`(列「A \\| B」を持つ) | いいえ |', '',
+  ].join('\n'));
+  assert.equal(run(piped, work, '出力先=out').status, 1, '見分け方に \\| を含む行で、ファイルがないときは 1');
   console.log('check-final-outputs.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

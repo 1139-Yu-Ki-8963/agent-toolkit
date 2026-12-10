@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFixtureSkill } from '../make-sample.mjs';
+import { findSampleCommand } from '../generate-guide.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'generate-guide.mjs');
@@ -98,6 +99,87 @@ try {
     assert.equal(run([s5, path.join(s5, 'guide.html')]).status, 0);
     writeFixtureSkill(s5, { 'tests/テスト計画書.md': '# テスト計画書\n', 'LICENSE': 'MIT\n' });
     assert.equal(run(['--check', s5]).status, 0);
+  });
+
+  test('findSampleCommand は、行がないとき、正しい行、コードブロックの中だけの行を、決まりどおりに返す', () => {
+    const front = '---\nname: x\ndescription: y\n---\n\n# 題\n\n';
+    assert.deepEqual(findSampleCommand(front + '本文\n'), { ok: true, line: null, args: null });
+    assert.deepEqual(findSampleCommand(front + '見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n'),
+      { ok: true, line: 8, args: ['scripts/sample.mjs', '<見本のフォルダ>'] });
+    assert.deepEqual(findSampleCommand(front + '```text\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n```\n'), { ok: true, line: null, args: null });
+    assert.deepEqual(findSampleCommand(front + '```text\n見本を作るコマンド: `node scripts/a.mjs "<見本のフォルダ>"`\n```\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n'),
+      { ok: true, line: 11, args: ['scripts/sample.mjs', '<見本のフォルダ>'] }, 'コードブロックの中の行は数えない');
+    assert.deepEqual(findSampleCommand('見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\r\n'), { ok: true, line: 1, args: ['scripts/sample.mjs', '<見本のフォルダ>'] });
+  });
+
+  test('findSampleCommand は、決まりの形でない行に ok: false を返す', () => {
+    const bad = {
+      '2 行ある': '見本を作るコマンド: `node scripts/a.mjs "<見本のフォルダ>"`\n見本を作るコマンド: `node scripts/b.mjs "<見本のフォルダ>"`\n',
+      '山かっこがバッククォートの外にある': '見本を作るコマンド: `node scripts/a.mjs` "<見本のフォルダ>"\n',
+      '山かっこが 2 つある': '見本を作るコマンド: `node scripts/a.mjs "<見本のフォルダ>" "<見本のフォルダ>"`\n',
+      '山かっこがない': '見本を作るコマンド: `node scripts/a.mjs "out"`\n',
+      '山かっこを二重引用符で囲まない': '見本を作るコマンド: `node scripts/a.mjs <見本のフォルダ>`\n',
+      'node で始まらない': '見本を作るコマンド: `sh scripts/a.sh "<見本のフォルダ>"`\n',
+      'scripts/ で始まらない': '見本を作るコマンド: `node tools/a.mjs "<見本のフォルダ>"`\n',
+      'バッククォートがない': '見本を作るコマンド: node scripts/a.mjs "<見本のフォルダ>"\n',
+      'バッククォートが 2 つある': '見本を作るコマンド: `node scripts/a.mjs "<見本のフォルダ>"` と `node scripts/b.mjs`\n',
+    };
+    for (const [name, text] of Object.entries(bad)) {
+      const r = findSampleCommand(text);
+      assert.equal(r.ok, false, name);
+      assert.ok(typeof r.reason === 'string' && r.reason.length > 0, name);
+    }
+  });
+
+  test('見本を作るコマンドの山かっこがバッククォートの外にあるときと、行が 2 つあるときは 2', () => {
+    for (const [k, line] of [['f', '見本を作るコマンド: `node scripts/sample.mjs` "<見本のフォルダ>"\n'],
+      ['g', '見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n']]) {
+      const s = writeFixtureSkill(path.join(tmp, k, 'summarizing-logs'));
+      fs.appendFileSync(path.join(s, 'SKILL.md'), `\n${line}`);
+      assert.equal(run([s, path.join(tmp, `${k}.html`)]).status, 2, k);
+    }
+  });
+
+  test('権限は、確かめのコマンドと手順の node のコマンドから作り、パッケージの名前と広い形を出さない', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'h', 'summarizing-logs'));
+    const md = path.join(s, 'SKILL.md');
+    const text = fs.readFileSync(md, 'utf8')
+      .replace('## 前提ツール\n\nなし\n', [
+        '## 前提ツール', '',
+        '| ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |',
+        '|---|---|---|---|---|---|',
+        '| node | 前提 | なし | なし | `node --version` | 3-2 |',
+        '| git | 前提 | なし | なし | `git --version` | 3-2 |',
+        '| sample-pkg | スキルごとのツール | 1.2.3 | `bin/sample` | `node -e "const f=\'<ツールのフォルダのパス>/node_modules/sample-pkg\';process.exit(require(\'fs\').existsSync(f+\'/bin/a\')||require(\'fs\').existsSync(f+\'/bin/b\')?0:1)"` | 3-2 |',
+        '',
+      ].join('\n'))
+      .replace('ログファイルを読めないときは、中止する。', 'コマンドを実行するツールで `node -e "console.log(require(\'fs\').realpathSync(process.argv[1]))" "<ログファイルのパス>"` を実行する。\nコマンドを実行するツールで `node "<ツールのフォルダのパス>/node_modules/sample-pkg/bin/a" "<ログファイルのパス>"` を実行する。\nコマンドを実行するツールで `node -e "<コード>"` を実行する。\n`node` で始まる 1 行のコマンドで探す。\nログファイルを読めないときは、中止する。');
+    fs.writeFileSync(md, text);
+    assert.equal(run([s, path.join(tmp, 'h.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'h.html'), 'utf8');
+    const part = html.slice(html.indexOf('<h3>権限の設定に足すもの</h3>'), html.indexOf('<h3>スキルが書くもの</h3>'));
+    const perms = [...part.matchAll(/<code>(.*?)<\/code>/g)].map((m) => m[1]);
+    assert.deepEqual(perms, [
+      'Bash(node --version)',
+      'Bash(git --version)',
+      'Bash(node -e "const f=\'&lt;ツールのフォルダのパス&gt;/node_modules/sample-pkg\';process.exit(require(\'fs\').existsSync(f+\'/bin/a\')||require(\'fs\').existsSync(f+\'/bin/b\')?0:1)")',
+      'Bash(node -e "console.log(require(\'fs\').realpathSync(process.argv[1]))":*)',
+      'Bash(node "&lt;ツールのフォルダのパス&gt;/node_modules/sample-pkg/bin/a":*)',
+      'Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)',
+    ]);
+    assert.ok(part.includes('&lt;SKILL.md があるフォルダ&gt; は、'), '残した山かっこの置き換え方を書く');
+    assert.ok(part.includes('&lt;ツールのフォルダのパス&gt; は、'), '残した山かっこの置き換え方を書く');
+    assert.ok(!part.includes('Bash(sample-pkg'), 'パッケージの名前を出さない');
+  });
+
+  test('前方一致の形がほかの形を通すときは、通される側を出さない', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'i', 'summarizing-logs'));
+    const md = path.join(s, 'SKILL.md');
+    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('選択肢を提示するツールで提示し、回答を待つ。', 'コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/count-log-levels.mjs" --check "<ログファイルのパス>"` を実行する。\n選択肢を提示するツールで提示し、回答を待つ。'));
+    assert.equal(run([s, path.join(tmp, 'i.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'i.html'), 'utf8');
+    assert.ok(html.includes('<code>Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)</code>'));
+    assert.ok(!html.includes('count-log-levels.mjs" --check'));
   });
 
   test('引数の誤りと SKILL.md がないときは 2', () => {

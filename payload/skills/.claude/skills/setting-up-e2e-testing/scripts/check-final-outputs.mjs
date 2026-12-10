@@ -25,7 +25,8 @@ const lines = fs.readFileSync(skillPath, 'utf8').split(/\r?\n/);
 const start = lines.findIndex((l) => l.trim() === '### 最終出力');
 const rows = [];
 for (let i = start + 1; start >= 0 && i < lines.length && !lines[i].startsWith('#'); i++) {
-  const cells = lines[i].split('|').slice(1, -1).map((c) => c.trim());
+  // 表のセルの中の `\|` は縦線の文字なので、前に `\` のない `|` だけで区切り、区切ったあとに `\|` を `|` に戻す。
+  const cells = lines[i].split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
   if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) rows.push(cells);
 }
 const fill = (text) => text.replace(/<([^<>]+)>/g, (m, name) => (values.has(name) ? values.get(name) : m));
