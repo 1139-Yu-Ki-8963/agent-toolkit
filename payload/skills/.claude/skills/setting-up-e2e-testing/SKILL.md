@@ -696,7 +696,7 @@ OS ごとのインストールのコマンド:
 |---|---|---|
 | `scripts/check-final-outputs.mjs` | 最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | 10-1 |
 | `scripts/inspect-test-case-md.mjs` | テストケースの md の工程、形の問題、足りない列と節、元の md の絶対パス、場所のファイルのパスを JSON で出す | 2-4 |
-| `scripts/read-masked.mjs` | パスワードを持ちうるファイルと CLI の出力を、パスワードの字を伏せて、行の番号付きで出す(automating-e2e-test-execution の同じ名前のスクリプトと同じ中身) | 7-32(--secrets と work/実行の方法の確認/results/実行の方法/report.json)、8-6(--secrets と work/results/try/report.json) |
+| `scripts/read-masked.mjs` | パスワードを持ちうるファイルと CLI の出力を、パスワードの字を伏せて、行の番号付きで出す | 5-8(--stdin と --secrets と 環境.processes の欄 start のコマンドの出力)、5-9(--stdin と --secrets とマイグレーションと土台の seed のコマンドの出力)、5-10(--stdin と --secrets と データ.kinds の欄 read の手段の出力)、5-14(--stdin と --secrets といま足している件のコマンドの出力)、5-20(--stdin と --secrets と 1 万字の行を足して消す DB のコマンドの出力)、5-22(--stdin と --secrets と 環境.processes の欄 stop のコマンドの出力)、7-32(--secrets と work/実行の方法の確認/results/実行の方法/report.json)、8-6(--secrets と work/results/try/report.json) |
 | `scripts/find-legacy-kit.mjs` | `e2e/` が前の形の一式かを見分け、一式に実際にあるファイルの移す手順を出し、このスキルが作る置き場ごとに、上書きか新しく作るかを出す | 3-1 |
 | `scripts/prepare-e2e-folder.mjs` | e2e/ と `work/.e2e/` を作り、git の除外のファイルにない行を足し、突き合わせを書く前の写しを作る。`--only` は、書く先を 1 つ(`work`、`exclude`、`prev`)に絞って書く。`--compare` は、書かずに、書く先ごとに今の中身と比べた結果を出す | 3-2(--compare)、3-5(--only <書く先の名前>) |
 | `scripts/write-test-case-place.mjs` | 元のテストケースの md の形を確かめ、違反がないときだけ場所のファイルを書く。`--compare` は、形を確かめ、場所のファイルを書かずに、今の中身と比べた結果を出す | 4-5(--compare)、4-9(元の md と作業のフォルダ) |
