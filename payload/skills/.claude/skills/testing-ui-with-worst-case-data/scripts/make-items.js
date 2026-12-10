@@ -238,7 +238,7 @@ function main(argv) {
   const tj = readJson(opt('--target') || path.join(tmp, 'target.json'));
   if (tj.error || !ROUTES.includes(tj.data.route)) { process.stderr.write('失敗: target.json を読めないか、route が ' + ROUTES.join('、') + ' のどれでもない\n'); return 2; }
   const target = tj.data;
-  // step 4-16 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
+  // step 4-17 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
   if (argv.includes('--keys')) {
     let first;
     try { first = target.route === 'DB' ? readKitRows(tmp).row : readFirstRow(target, tmp); }
