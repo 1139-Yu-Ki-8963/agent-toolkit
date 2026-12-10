@@ -678,7 +678,7 @@ function secretUsers() {
 // 利用者 u の ID と _ROLE の字。
 const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !== '');
 // 字 text が秘密の値 v を含むかを返す。v を含む同じ利用者の ID と _ROLE の字(own)を text から除いてから探す。
-// パスワード manager と同じ利用者の役割 tenant_manager のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は今までどおり見つけるため
+// パスワード keeper と同じ利用者の役割 shop_keeper のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は今までどおり見つけるため
 const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
 // テストケースの md の行のうち、利用者のいない役割を持つ呼び名(inspectSecrets の missingByName の呼び名)を持つ行の ID の集まりを返す。md がないときは空。
 // その ID のテストは、ログインできないので保留か未完了になり、prep と verified は、その ID の群を求めない。

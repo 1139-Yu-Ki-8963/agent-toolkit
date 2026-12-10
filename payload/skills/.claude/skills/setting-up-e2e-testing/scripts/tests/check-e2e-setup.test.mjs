@@ -1030,14 +1030,14 @@ try {
     check('secrets は 2 つのファイルの同じ <名前> を、名前だけで出す', r3s.status === 1 && /CLERK: secrets\/users\.env と secrets\/generated\.env の両方にある/.test(r3s.stdout) && noValues(r3s.stdout, ['e2e-clerk-2', 'Zq9-gen-Cc1', ...VALUES]), r3s.stdout);
     sec(S1);
   }
-  // 同じ利用者の役割の字の中の一致(パスワード manager、役割 tenant_manager)は違反にせず、ほかの所に出たパスワードは違反にする。
+  // 同じ利用者の役割の字の中の一致(パスワード keeper、役割 shop_keeper)は違反にせず、ほかの所に出たパスワードは違反にする。
   {
-    sec([['TENANT_MANAGER', 'tenant_manager', 'tm.u8k3', 'manager']]);
-    w('info/役割.txt', '役割 tenant_manager の利用者でログインする\n');
+    sec([['SHOP_KEEPER', 'shop_keeper', 'sk.u8k3', 'keeper']]);
+    w('info/役割.txt', '役割 shop_keeper の利用者でログインする\n');
     check('secrets は同じ利用者の役割の字の中のパスワードの一致を違反にしない', run('secrets').status === 0);
-    w('lib/a.ts', "const p = 'manager';\n");
+    w('lib/a.ts', "const p = 'keeper';\n");
     const rro = run('secrets');
-    check('secrets は同じ利用者の役割の字の外に出たパスワードを違反にする', rro.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(rro.stdout) && !/info\/役割\.txt/.test(rro.stdout) && !/manager/.test(rro.stdout), rro.stdout);
+    check('secrets は同じ利用者の役割の字の外に出たパスワードを違反にする', rro.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(rro.stdout) && !/info\/役割\.txt/.test(rro.stdout) && !/keeper/.test(rro.stdout), rro.stdout);
     rm('info/役割.txt'); rm('lib/a.ts');
     sec(S1);
   }
@@ -1086,17 +1086,17 @@ try {
   const pwb = pr([U_CLERK], [['E2E_SHOP', 'shopper-role', 'e2e-shop', 'Zq9-shop-Ss4'], ['E2E_BUY', '買い手', 'e2e-buy', 'shopper']]);
   // 出力の行を、一部の字「E2E_USER_E2E_BUY_PASSWORD」で見分けるため
   check('passwords はほかの利用者の generated.env の _ROLE に含まれる値を、<名前> と場所だけで出す', pwb.status === 1 && /E2E_USER_E2E_BUY_PASSWORD の値が、generated\.env の E2E_SHOP の _ROLE に含まれる/.test(pwb.stdout) && !/shopper/.test(pwb.stdout), pwb.stdout);
-  // 同じ利用者の役割の字の中の一致(パスワード manager、役割 tenant_manager)は、_ROLE の欄でも、準備情報の文字の中でも違反にしない。
-  wi('info/準備情報-role.json', (d) => { d.meta.subtitle = '役割 tenant_manager の画面'; });
-  const pwr = pr([['TENANT_A', 'tenant_manager', 'tm.u8k3', 'manager']], null, 'info/準備情報-role.json');
+  // 同じ利用者の役割の字の中の一致(パスワード keeper、役割 shop_keeper)は、_ROLE の欄でも、準備情報の文字の中でも違反にしない。
+  wi('info/準備情報-role.json', (d) => { d.meta.subtitle = '役割 shop_keeper の画面'; });
+  const pwr = pr([['SHOP_A', 'shop_keeper', 'sk.u8k3', 'keeper']], null, 'info/準備情報-role.json');
   check('passwords は同じ利用者の _ROLE と、準備情報の中のその役割の字に含まれる値を違反にしない', pwr.status === 0, pwr.stdout);
-  wi('info/準備情報-role2.json', (d) => { d.meta.subtitle = '役割 tenant_manager の画面。パスワードは manager'; });
-  const pwr2 = pr([['TENANT_A', 'tenant_manager', 'tm.u8k3', 'manager']], null, 'info/準備情報-role2.json');
+  wi('info/準備情報-role2.json', (d) => { d.meta.subtitle = '役割 shop_keeper の画面。パスワードは keeper'; });
+  const pwr2 = pr([['SHOP_A', 'shop_keeper', 'sk.u8k3', 'keeper']], null, 'info/準備情報-role2.json');
   // 出力の行を、一部の字「準備情報の文字 $.meta.subtitle に含まれる」で見分けるため
-  check('passwords は同じ利用者の役割の字の外に出た値を、今までどおり違反にする', pwr2.status === 1 && /E2E_USER_TENANT_A_PASSWORD の値が、準備情報の文字 \$\.meta\.subtitle に含まれる/.test(pwr2.stdout) && !/_ROLE に含まれる/.test(pwr2.stdout) && !/manager/.test(pwr2.stdout.replace(/TENANT_A/g, '')), pwr2.stdout);
+  check('passwords は同じ利用者の役割の字の外に出た値を、今までどおり違反にする', pwr2.status === 1 && /E2E_USER_SHOP_A_PASSWORD の値が、準備情報の文字 \$\.meta\.subtitle に含まれる/.test(pwr2.stdout) && !/_ROLE に含まれる/.test(pwr2.stdout) && !/keeper/.test(pwr2.stdout.replace(/SHOP_A/g, '')), pwr2.stdout);
   rm('info/準備情報-role.json'); rm('info/準備情報-role2.json');
-  w('cases/結合/r.e2e.ts', "import { test } from 'e2e';\ntest('tenant_manager の一覧が出る', async () => {});\n");
-  const pwr3 = pr([['TENANT_A', 'tenant_manager', 'tm.u8k3', 'manager']]);
+  w('cases/結合/r.e2e.ts', "import { test } from 'e2e';\ntest('shop_keeper の一覧が出る', async () => {});\n");
+  const pwr3 = pr([['SHOP_A', 'shop_keeper', 'sk.u8k3', 'keeper']]);
   // 出力の行を、一部の字「cases/結合/r.e2e.ts:2 のテストの題名」で見分けるため
   check('passwords はテストの題名だけは、同じ利用者の役割の字の中の一致も違反にする(e2e が題名の字を伏せ字にするため)', pwr3.status === 1 && /cases\/結合\/r\.e2e\.ts:2 のテストの題名 に含まれる/.test(pwr3.stdout), pwr3.stdout);
   rm('cases/結合/r.e2e.ts');
