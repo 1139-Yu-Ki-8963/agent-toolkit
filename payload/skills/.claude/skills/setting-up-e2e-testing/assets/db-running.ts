@@ -2,7 +2,7 @@
 import { defineService } from 'e2e';
 import { countRows, listTables, LIST_TABLES_QUERY, removeLoginRows, type Conn } from './app-data.ts';
 import { countWhere, deleteRows, insertRows, listColumns, maxOf, selectRows, updateRows, type Db, type Row, type Where } from '../data.ts';
-import { addedRoles, addUser, removeUsers } from '../users.mjs';
+import { addedRoles, addUser, credentialsFromSecrets, removeUsers } from '../users.mjs';
 
 export const <サービスの名前> = defineService({
   startupTimeout: 60_000,
@@ -32,7 +32,7 @@ export const <サービスの名前> = defineService({
       deleteRows: (table: string, wheres: Where[]) => deleteRows(db, table, wheres),
     };
     // 5. 立てて止める形のサービスの 6. と同じく、removeLoginRows で消し、after と removed を work/logs/counts.json に書く。
-    const removed = await removeLoginRows(conn);
+    const removed = await removeLoginRows(db, startedAt, Object.values(credentialsFromSecrets()).map((u) => u.username));
     /* work/logs/counts.json に { startedAt, tables, listQuery: LIST_TABLES_QUERY, before, after: await countRows(conn, tables), removed } を書く */
     // 6. 立てて止める形のサービスの 7. と同じく、after を書いたあとに、テスト専用の利用者を removeUsers で消す(db を渡す)。環境は止めず、テスト用の DB も消さない。
     await removeUsers(db);

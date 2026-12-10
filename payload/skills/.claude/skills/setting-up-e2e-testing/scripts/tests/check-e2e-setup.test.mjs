@@ -600,7 +600,7 @@ try {
   check('urls は ID ごとの始まりの画面と、clearState のあとのログインの画面と、準備の確かめの群を合格にし、lib/users.mjs の雛形を違反にしない', ok.status === 0, ok.stdout);
   // テストは userFor で利用者の名前を引き、credentials.user(userFor('店員')) のあとにログインの画面を開いてよい。
   const uf = urls(MD1, GUIDE_URL, {
-    'cases/結合/結合-TC-002.e2e.ts': "import { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\ntest('結合-TC-002', { session: userFor('店員') }, async ({ app, credentials }) => {\n  await app.open('https://shop.example.com/orders/12');\n  const user = credentials.user(userFor('店員'));\n  await app.open('/login');\n});\n",
+    'cases/結合/結合-TC-002.e2e.ts': "import { credentials } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\ntest('結合-TC-002', { session: userFor('店員') }, async ({ app }) => {\n  await app.open('https://shop.example.com/orders/12');\n  const user = credentials.user(userFor('店員'));\n  await app.open('/login');\n});\n",
   });
   check('urls は lib/users.mjs の userFor の import と、credentials.user(userFor(…)) のあとのログインの画面を合格にする', uf.status === 0, uf.stdout);
   const uf2 = urls(MD1, GUIDE_URL, { 'cases/結合/結合-TC-002.e2e.ts': "import { userFor } from '../../lib/users.mjs';\nawait app.open('https://shop.example.com/orders/12');\nawait app.open('/login');\n" });
@@ -671,8 +671,8 @@ try {
   const SERVICE = "// テスト用の環境の DB を立てて止める。\nimport { defineService } from 'e2e';\nimport { countRows, createOrder, listTables, readOrder, removeLoginRows, removeOrder, type Conn } from '../data.ts';\nimport { addUser, removeUsers } from '../users.mjs';\nimport { shared } from './state.ts';\nexport const db = defineService({\n  startupTimeout: 240_000,\n  async *start({ signal }) {\n    const conn: Conn = { url: 'http://127.0.0.1:54329' };\n    shared.conn = conn;\n    await addUser();\n    const tables = await listTables(conn);\n    const before = await countRows(conn, tables);\n    yield {\n      url: conn.url,\n      createOrder: (id: string) => createOrder(conn, id),\n      readOrder: (id: string) => readOrder(conn, id),\n      removeOrder: (id: string) => removeOrder(conn, id),\n      countRows: () => countRows(conn, tables),\n    };\n    await removeLoginRows(conn);\n    const after = await countRows(conn, tables);\n    await removeUsers();\n  },\n});\n";
   const STATE = "import type { Conn } from '../data.ts';\nexport const shared: { conn?: Conn } = {};\n";
   const FIXTURES = "// テストデータの fixture。\nimport { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Order } from './data.ts';\n\nexport const test = base.extend<{ oneOrder: Order }, {}, typeof config>({\n  /** 注文が 1 件ある。 */\n  oneOrder: async ({ services }, use) => {\n    const id = newTestId('結合-TC-001');\n    const data = await services.db.createOrder(id);\n    try {\n      await use(data);\n    } finally {\n      await services.db.removeOrder(id);\n    }\n  },\n});\n";
-  const AUTH = "import { test } from '@e2e-dev/web';\nimport { expect } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) {\n  test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, screen, session, credentials }) => {\n    const user = credentials.user(u.name);\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n    await session.save(u.name);\n  });\n}\ntest('店長のログインの状態を戻すと最初の画面が出る', { session: 'manager' }, async ({ app, screen }) => {\n  await app.open('/home');\n});\n";
-  const PREPCHECK = "// テストデータの計画の行ごとに、fixture でデータを作って消し、前とあとの件数が同じかを確かめる。\nimport { describe, expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\n\ndescribe('[準備] 結合-TC-001', { tags: ['prep'] }, () => {\n  let before: Record<string, number> = {};\n  test.beforeAll(async ({ services }) => {\n    before = await services.db.countRows();\n  });\n  test('作ったデータを読める', { session: userFor('店長') }, async ({ services, oneOrder }) => {\n    expect(await services.db.readOrder(oneOrder.id)).toBeTruthy();\n  });\n  test('手順の最初の画面に対象のデータが出る', { session: userFor('店長') }, async ({ app, screen, oneOrder }) => {\n    await app.open('/orders?status=open');\n    await expect(screen.getByText(oneOrder.id)).toBeVisible();\n  });\n  test.afterAll(async ({ services }) => {\n    expect(await services.db.countRows()).toEqual(before);\n  });\n});\n\ndescribe('[準備] 結合-TC-003', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', { session: userFor('店員') }, async ({ services }) => {\n    expect(await services.db.countRows()).toBeTruthy();\n  });\n  test('店員でログインし直す', async ({ app, screen, credentials }) => {\n    const user = credentials.user(userFor('店員'));\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n  });\n});\n";
+  const AUTH = "import { test } from '@e2e-dev/web';\nimport { credentials, expect } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) {\n  test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, screen, session }) => {\n    const user = credentials.user(u.name);\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n    await session.save(u.name);\n  });\n}\ntest('店長のログインの状態を戻すと最初の画面が出る', { session: 'manager' }, async ({ app, screen }) => {\n  await app.open('/home');\n});\n";
+  const PREPCHECK = "// テストデータの計画の行ごとに、fixture でデータを作って消し、前とあとの件数が同じかを確かめる。\nimport { credentials, describe, expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\n\ndescribe('[準備] 結合-TC-001', { tags: ['prep'] }, () => {\n  let before: Record<string, number> = {};\n  test.beforeAll(async ({ services }) => {\n    before = await services.db.countRows();\n  });\n  test('作ったデータを読める', { session: userFor('店長') }, async ({ services, oneOrder }) => {\n    expect(await services.db.readOrder(oneOrder.id)).toBeTruthy();\n  });\n  test('手順の最初の画面に対象のデータが出る', { session: userFor('店長') }, async ({ app, screen, oneOrder }) => {\n    await app.open('/orders?status=open');\n    await expect(screen.getByText(oneOrder.id)).toBeVisible();\n  });\n  test.afterAll(async ({ services }) => {\n    expect(await services.db.countRows()).toEqual(before);\n  });\n});\n\ndescribe('[準備] 結合-TC-003', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', { session: userFor('店員') }, async ({ services }) => {\n    expect(await services.db.countRows()).toBeTruthy();\n  });\n  test('店員でログインし直す', async ({ app, screen }) => {\n    const user = credentials.user(userFor('店員'));\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n  });\n});\n";
   const TRY = "// 試し-TC-001: 注文の一覧を開くと、注文が出る\n// 突き合わせ: 種類 一致、扱い 期待結果のまま書く。根拠: src/pages/Orders.tsx:12\nimport { expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\nimport { userFor } from '../../lib/users.mjs';\n\ntest('試し 結合-TC-001 注文の一覧を開くと、注文が出る', { tags: ['try'], session: userFor('店長') }, async ({ app, screen, oneOrder }) => {\n  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n  // 1. 「注文」を押す。\n  await screen.getByRole('button', '注文').tap();\n  // 期待結果 1. 注文が出る。\n  await expect(screen.getByText(oneOrder.id)).toBeVisible();\n});\n";
   const t1u = urls(MD1, GUIDE_URL, {
     'lib/data.ts': PREP_DATA, 'lib/services/db.ts': SERVICE, 'lib/services/state.ts': STATE, 'lib/fixtures.ts': FIXTURES,
@@ -1030,6 +1030,17 @@ try {
     check('secrets は 2 つのファイルの同じ <名前> を、名前だけで出す', r3s.status === 1 && /CLERK: secrets\/users\.env と secrets\/generated\.env の両方にある/.test(r3s.stdout) && noValues(r3s.stdout, ['e2e-clerk-2', 'Zq9-gen-Cc1', ...VALUES]), r3s.stdout);
     sec(S1);
   }
+  // 同じ利用者の役割の字の中の一致(パスワード manager、役割 tenant_manager)は違反にせず、ほかの所に出たパスワードは違反にする。
+  {
+    sec([['TENANT_MANAGER', 'tenant_manager', 'tm.u8k3', 'manager']]);
+    w('info/役割.txt', '役割 tenant_manager の利用者でログインする\n');
+    check('secrets は同じ利用者の役割の字の中のパスワードの一致を違反にしない', run('secrets').status === 0);
+    w('lib/a.ts', "const p = 'manager';\n");
+    const rro = run('secrets');
+    check('secrets は同じ利用者の役割の字の外に出たパスワードを違反にする', rro.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(rro.stdout) && !/info\/役割\.txt/.test(rro.stdout) && !/manager/.test(rro.stdout), rro.stdout);
+    rm('info/役割.txt'); rm('lib/a.ts');
+    sec(S1);
+  }
   // テストケースが字のまま書いたパスワード(例 1: 注文の一覧と詳細の店員)を secrets に置いたとき、渡した元の md そのものだけを探す先から外す。
   {
     sec([['CLERK', '店員', 'clerk.k7q2', 'Shop-Pass-01']]);
@@ -1072,9 +1083,23 @@ try {
   const pwa = pr([['STORE_MANAGER_X', '店長', 'boss.u1i2', 'manager']]);
   // 出力の行を、一部の字「パスワードの変数」で見分けるため
   check('passwords は利用者の名前に含まれる値を、<名前> と場所だけで出す(当たった字も値も出さない)', pwa.status === 1 && /パスワードの変数 E2E_USER_STORE_MANAGER_X_PASSWORD の値が、users\.env の STORE_MANAGER_X の利用者の名前 に含まれる/.test(pwa.stdout) && !/manager/.test(pwa.stdout) && !pwa.stdout.includes('boss.u1i2'), pwa.stdout);
-  const pwb = pr([U_CLERK], [['E2E_SHOP', 'shopper-role', 'e2e-shop', 'shopper']]);
-  // 出力の行を、一部の字「E2E_USER_E2E_SHOP_PASSWORD」で見分けるため
-  check('passwords は generated.env の _ROLE に含まれる値を、<名前> と場所だけで出す', pwb.status === 1 && /E2E_USER_E2E_SHOP_PASSWORD の値が、generated\.env の E2E_SHOP の _ROLE に含まれる/.test(pwb.stdout) && !/shopper/.test(pwb.stdout), pwb.stdout);
+  const pwb = pr([U_CLERK], [['E2E_SHOP', 'shopper-role', 'e2e-shop', 'Zq9-shop-Ss4'], ['E2E_BUY', '買い手', 'e2e-buy', 'shopper']]);
+  // 出力の行を、一部の字「E2E_USER_E2E_BUY_PASSWORD」で見分けるため
+  check('passwords はほかの利用者の generated.env の _ROLE に含まれる値を、<名前> と場所だけで出す', pwb.status === 1 && /E2E_USER_E2E_BUY_PASSWORD の値が、generated\.env の E2E_SHOP の _ROLE に含まれる/.test(pwb.stdout) && !/shopper/.test(pwb.stdout), pwb.stdout);
+  // 同じ利用者の役割の字の中の一致(パスワード manager、役割 tenant_manager)は、_ROLE の欄でも、準備情報の文字の中でも違反にしない。
+  wi('info/準備情報-role.json', (d) => { d.meta.subtitle = '役割 tenant_manager の画面'; });
+  const pwr = pr([['TENANT_A', 'tenant_manager', 'tm.u8k3', 'manager']], null, 'info/準備情報-role.json');
+  check('passwords は同じ利用者の _ROLE と、準備情報の中のその役割の字に含まれる値を違反にしない', pwr.status === 0, pwr.stdout);
+  wi('info/準備情報-role2.json', (d) => { d.meta.subtitle = '役割 tenant_manager の画面。パスワードは manager'; });
+  const pwr2 = pr([['TENANT_A', 'tenant_manager', 'tm.u8k3', 'manager']], null, 'info/準備情報-role2.json');
+  // 出力の行を、一部の字「準備情報の文字 $.meta.subtitle に含まれる」で見分けるため
+  check('passwords は同じ利用者の役割の字の外に出た値を、今までどおり違反にする', pwr2.status === 1 && /E2E_USER_TENANT_A_PASSWORD の値が、準備情報の文字 \$\.meta\.subtitle に含まれる/.test(pwr2.stdout) && !/_ROLE に含まれる/.test(pwr2.stdout) && !/manager/.test(pwr2.stdout.replace(/TENANT_A/g, '')), pwr2.stdout);
+  rm('info/準備情報-role.json'); rm('info/準備情報-role2.json');
+  w('cases/結合/r.e2e.ts', "import { test } from 'e2e';\ntest('tenant_manager の一覧が出る', async () => {});\n");
+  const pwr3 = pr([['TENANT_A', 'tenant_manager', 'tm.u8k3', 'manager']]);
+  // 出力の行を、一部の字「cases/結合/r.e2e.ts:2 のテストの題名」で見分けるため
+  check('passwords はテストの題名だけは、同じ利用者の役割の字の中の一致も違反にする(e2e が題名の字を伏せ字にするため)', pwr3.status === 1 && /cases\/結合\/r\.e2e\.ts:2 のテストの題名 に含まれる/.test(pwr3.stdout), pwr3.stdout);
+  rm('cases/結合/r.e2e.ts');
   w('cases/結合/p.e2e.ts', "import { test } from 'e2e';\ntest('shopper の注文が出る', async () => {});\n");
   w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) test.setup(`${u.name} でログインする`, async () => {});\ntest.describe('shopper のログイン', () => {});\n");
   const pwc = pr([['CLERK', '店員', 'clerk.k7q2', 'shopper']]);
@@ -1157,7 +1182,7 @@ try {
 
   // urls の土台の実行(md なし): auth.setup は準備情報の 2 つの URL だけを開き、ほかのファイルは URL を開かない。
   rmCode();
-  w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, credentials }) => {\n  credentials.user(u.name);\n  await app.goto('/login');\n  await app.goto('/orders');\n});\n");
+  w('lib/auth.setup.e2e.ts', "import { credentials, test } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app }) => {\n  credentials.user(u.name);\n  await app.goto('/login');\n  await app.goto('/orders');\n});\n");
   w('lib/data.ts', "import { DatabaseSync as CrudDatabaseSync } from 'node:sqlite';\nexport const kind = typeof CrudDatabaseSync;\n");
   const ub0 = run('urls', '-', 'info/準備情報-土台.json');
   check('urls - は、auth.setup が準備情報の 2 つの URL だけを開き、lib/users.mjs の雛形を持つ土台を合格にする', ub0.status === 0, ub0.stdout);

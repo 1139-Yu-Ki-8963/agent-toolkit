@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { defineService } from 'e2e';
 import { countRows, create<データ>, listTables, LIST_TABLES_QUERY, read<データ>, remove<データ>, removeLoginRows, type Conn } from './app-data.ts';
 import { countWhere, deleteRows, insertRows, listColumns, maxOf, selectRows, updateRows, type Db, type Row, type Where } from '../data.ts';
-import { addedRoles, addUser, removeUsers } from '../users.mjs';
+import { addedRoles, addUser, credentialsFromSecrets, removeUsers } from '../users.mjs';
 
 export const <サービスの名前> = defineService({
   startupTimeout: 240_000,
@@ -51,7 +51,7 @@ export const <サービスの名前> = defineService({
     };
     // 6. ログインの setup とテストのログインが書いた行(info/準備情報.json の データ.cleanupRows の条件の行)を removeLoginRows で消し、消した表ごとの行の数を removed に、
     //    あとの件数を countRows で数えて after に、work/logs/counts.json に書く。
-    const removed = await removeLoginRows(conn);
+    const removed = await removeLoginRows(db, startedAt, Object.values(credentialsFromSecrets()).map((u) => u.username));
     /* work/logs/counts.json に { startedAt, tables, listQuery: LIST_TABLES_QUERY, before, after: await countRows(conn, tables), removed } を書く */
     // 7. after を書いたあとに、4. で足したテスト専用の利用者(secrets/generated.env の利用者)と、その利用者に紐づく行を removeUsers で消す(4. と同じ db を渡す)。
     await removeUsers(db);

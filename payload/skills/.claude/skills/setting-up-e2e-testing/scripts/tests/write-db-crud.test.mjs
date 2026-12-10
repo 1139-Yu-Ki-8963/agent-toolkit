@@ -163,6 +163,43 @@ try {
   // db の形の誤りを、sqlite の形を求める理由の字で確かめるため
   check('db の形が違うと止める', (() => { try { q.selectRows({ kind: 'postgres', psql: ['x'] }, 'notes'); return false; } catch (e) { return /sqlite/.test(e.message); } })());
 
+  // 雛形 assets/app-data.ts の removeLoginRows を、時刻の列が日時の型(DATETIME)の表と文字の型(TEXT)の表の、2 つの見本の表で確かめる。
+  // 雛形の印「ログインが書いた行の片づけ」から後ろを、書いた lib/data.ts の隣の lib/services/app-data.ts に写し、LOGIN_ROWS の山かっこだけを架空の値で埋める。
+  {
+    const tpl = fs.readFileSync(path.join(here, '..', '..', 'assets', 'app-data.ts'), 'utf8');
+    const block = tpl.slice(tpl.indexOf('// ── ログインが書いた行の片づけ(removeLoginRows) ──'));
+    const rowsLine = /export const LOGIN_ROWS[\s\S]*?\n\];\n/;
+    check('雛形 app-data.ts が removeLoginRows の区間と LOGIN_ROWS を持つ', block.length > 100 && rowsLine.test(block));
+    const filled = block.replace(rowsLine, `export const LOGIN_ROWS = [
+  { table: 'login_dt', userColumn: 'user_name', timeColumn: 'created_at', naiveZone: 'Z' },
+  { table: 'login_tx', userColumn: 'user_name', timeColumn: 'logged_at', naiveZone: '+09:00' },
+];\n`);
+    fs.mkdirSync(path.join(s0.dir, 'lib', 'services'), { recursive: true });
+    const appData = path.join(s0.dir, 'lib', 'services', 'app-data.ts');
+    fs.writeFileSync(appData, `import { deleteRows, listColumns, selectRows, type Db, type Value } from '../data.ts';\n${filled}`);
+    const { removeLoginRows } = await import(pathToFileURL(appData).href);
+    const loginFile = path.join(tmp, 'login.db');
+    const lr = new DatabaseSync(loginFile);
+    lr.exec('CREATE TABLE login_dt (id INTEGER PRIMARY KEY, user_name TEXT, created_at DATETIME)');
+    lr.exec('CREATE TABLE login_tx (id INTEGER PRIMARY KEY, user_name TEXT, logged_at TEXT)');
+    // 起動の時刻は 2026-01-02T03:00:00Z。日時の型の表の字は、時差を持たない UTC の字(SQLite の CURRENT_TIMESTAMP の形)。
+    lr.exec(`INSERT INTO login_dt (id, user_name, created_at) VALUES
+      (1, 'e2e-clerk', '2026-01-01 00:00:00'), (2, 'clerk01', '2026-01-02 02:59:59'), (3, 'clerk01', '2026-01-02 03:00:01.500'), (4, 'stranger', '2026-01-02 04:00:00')`);
+    // 文字の型の表は、アプリが書いた字。時差を持たない字は +09:00 で読む(3 の 11:59 は 02:59Z で、Z で読むと後になってしまう)。
+    lr.exec(`INSERT INTO login_tx (id, user_name, logged_at) VALUES
+      (1, 'clerk01', '2026-01-02T02:59:00Z'), (2, 'clerk01', '2026-01-02 12:00:30'), (3, 'clerk01', '2026-01-02 11:59:00'), (4, 'clerk01', '${Date.parse('2026-01-02T03:10:00Z')}'), (5, 'e2e-x', 'あとで')`);
+    lr.close();
+    const ldb = { kind: 'sqlite', file: loginFile };
+    const got = await removeLoginRows(ldb, '2026-01-02T03:00:00.000Z', ['clerk01', 'e2e-clerk']);
+    const ids = (t) => q.selectRows(ldb, t).map((r) => Number(r.id)).sort();
+    check('removeLoginRows は日時の型の表で、e2e- の行と起動の時刻より後の行だけを消す', got.login_dt === 2 && same(ids('login_dt'), [2, 4]), JSON.stringify({ got, left: ids('login_dt') }));
+    check('removeLoginRows は文字の型の表で、ISO の字、時差のない字、ミリ秒の字を比べて消す', got.login_tx === 3 && same(ids('login_tx'), [1, 3]), JSON.stringify({ got, left: ids('login_tx') }));
+    // 日時の型でも文字の型でもない時刻の列は、消す行を決められないので、片づけを止めて知らせることを、理由の字で確かめるため
+    const { timeOf } = await import(pathToFileURL(appData).href);
+    check('timeOf は日時の型でも文字の型でもない列を例外にする', (() => { try { timeOf(1767322800, 'INTEGER', 'Z'); return false; } catch (e) { return /日時の型でも文字の型でもない/.test(e.message); } })());
+    check('timeOf は日時の型の時差付きの字(PostgreSQL の +00 の形)を読む', timeOf('2026-01-02 03:00:00.123456+00', 'timestamp with time zone', '+09:00') === Date.parse('2026-01-02T03:00:00.123Z'));
+  }
+
   // postgres: 偽の psql は、受けた引数と SQL を記録し、SQL の形ごとに決まった出力を返す。
   const log = path.join(tmp, 'psql-log.jsonl');
   const fake = path.join(tmp, 'fake-psql.mjs');

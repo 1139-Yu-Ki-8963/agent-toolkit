@@ -1,10 +1,11 @@
 // ログインの setup。テストの前にいる利用者(loginUsers)ごとにログインし、利用者の名前でログインの状態を保存する。テストは session: userFor('<呼び名>') で戻す。
 import { test } from '@e2e-dev/web';
-import { expect } from 'e2e';
+// credentials は、e2e 0.26.1 が test の引数でなく、パッケージ e2e から export するので、import で受ける。
+import { credentials, expect } from 'e2e';
 import { loginUsers } from './users.mjs';
 
 for (const u of loginUsers) {
-  test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, screen, session, credentials }) => {
+  test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, screen, session }) => {
     const user = credentials.user(u.name);
     await app.open('<ログインの画面の URL>');
     await screen.getByLabel('<ユーザー名の欄のラベル>').fill(user.username);

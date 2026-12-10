@@ -675,6 +675,11 @@ const infoOf = (file) => { try { return JSON.parse(read(file)); } catch { return
 function secretUsers() {
   try { return readSecrets('.').users; } catch (e) { return usage(`secrets/ のファイルを読めない(${e.code ?? '.env の形でない'})`); }
 }
+// 利用者 u の ID と _ROLE の字。
+const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !== '');
+// 字 text が秘密の値 v を含むかを返す。v を含む同じ利用者の ID と _ROLE の字(own)を text から除いてから探す。
+// パスワード manager と同じ利用者の役割 tenant_manager のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は今までどおり見つけるため
+const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
 // テストケースの md の行のうち、利用者のいない役割を持つ呼び名(inspectSecrets の missingByName の呼び名)を持つ行の ID の集まりを返す。md がないときは空。
 // その ID のテストは、ログインできないので保留か未完了になり、prep と verified は、その ID の群を求めない。
 function unusedIds(md) {
@@ -1026,24 +1031,24 @@ const COMMANDS = {
     const inRepo = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).status === 0;
     if (inRepo && spawnSync('git', ['check-ignore', '-q', 'secrets/users.env']).status !== 0) fail('secrets/ が git の除外にない(git の除外に e2e/secrets/ を足す)');
     // 足した利用者の ID は、利用者の名前と同じ字になる(E2E_ADMIN の ID と名前は e2e-admin)。名前は出してよい字なので、名前と同じ ID は探さない。
-    const vals = [...new Set(users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password]).filter((v) => typeof v === 'string' && v.length >= 6))];
+    const vals = users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
     for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', path.join('work', '.e2e', 'try-files')])) {
       if (skip && real(f) === skip) continue;
       let s;
       try { s = fs.readFileSync(f, 'utf8'); } catch { continue; }
-      const n = vals.filter((v) => s.includes(v)).length;
+      const n = new Set(vals.filter(([v, own]) => hasSecret(s, v, own)).map(([v]) => v)).size;
       if (n > 0) fail(`${f}: 秘密の値が ${n} 種類ある`);
     }
   },
   // passwords <準備情報.json>: secrets/users.env と secrets/generated.env の E2E_USER_<名前>_PASSWORD の値(空でないもの)が、
   // 利用者の名前と _ROLE の値、lib/ と cases/ の下の *.e2e.ts のテストの題名(test(、test.setup(、describe( の最初の文字列)、準備情報のすべての文字の値のどれかに、
-  // 部分の字として含まれるときに、<名前> と、当たった場所(利用者の名前か役割か、準備情報の欄の道筋か、ファイルと行)だけを出して不合格にする。当たった字は、パスワードを含むので出さない。
+  // 部分の字として含まれるときに(テストの題名のほかの場所では、同じ利用者の ID と _ROLE の字の中の一致を、hasSecret で数えない)、<名前> と、当たった場所(利用者の名前か役割か、準備情報の欄の道筋か、ファイルと行)だけを出して不合格にする。当たった字は、パスワードを含むので出さない。
   passwords() {
     const [infoFile] = args;
     if (!infoFile) usage('passwords <準備情報.json>');
     const info = infoOf(infoFile);
     const users = secretUsers();
-    const pws = users.filter((u) => typeof u.password === 'string' && u.password !== '').map((u) => [`E2E_USER_${u.key}_PASSWORD`, u.password]);
+    const pws = users.filter((u) => typeof u.password === 'string' && u.password !== '').map((u) => [`E2E_USER_${u.key}_PASSWORD`, u.password, ownOf(u)]);
     const places = [];
     for (const u of users) {
       places.push([`${u.file} の ${u.key} の利用者の名前`, u.name]);
@@ -1052,7 +1057,8 @@ const COMMANDS = {
     for (const f of walk(['lib', 'cases']).filter((x) => x.endsWith('.e2e.ts'))) {
       const text = fs.readFileSync(f, 'utf8');
       // テストの題名にパスワードの値が含まれていないかを見て、当たった字でなくファイルと行を出すため
-      for (const m of text.matchAll(/\b(?:test(?:\.setup|\.describe)?|describe)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) places.push([`${f}:${text.slice(0, m.index).split('\n').length} のテストの題名`, m[2]]);
+      // e2e は、題名の中のパスワードと同じ字を伏せ字にして題名が合わなくなるので、題名は同じ利用者の字を除かずに見る(3 つ目の値 true)
+      for (const m of text.matchAll(/\b(?:test(?:\.setup|\.describe)?|describe)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) places.push([`${f}:${text.slice(0, m.index).split('\n').length} のテストの題名`, m[2], true]);
     }
     (function strings(v, p) {
       if (typeof v === 'string') { if (v) places.push([`準備情報の文字 ${p}`, v]); }
@@ -1060,9 +1066,9 @@ const COMMANDS = {
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) strings(x, `${p}.${k}`);
     })(info, '$');
     const seen = new Set();
-    for (const [name, val] of pws) {
-      for (const [where, text] of places) {
-        if (!text.includes(val)) continue;
+    for (const [name, val, own] of pws) {
+      for (const [where, text, title] of places) {
+        if (!(title ? text.includes(val) : hasSecret(text, val, own))) continue;
         const msg = `パスワードの変数 ${name} の値が、${where} に含まれる(当たった字は出さない。そのパスワードか、名前か役割か題名を変える)`;
         if (!seen.has(msg)) { seen.add(msg); fail(msg); }
       }

@@ -522,7 +522,8 @@ export const test = base.extend({ emptyTeam: async ({ services }, use) => { ... 
 準備のファイル(lib/auth.setup.e2e.ts)の例:
 
 ```text
-for (const u of loginUsers) test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, credentials }) => { ... credentials.user(u.name) ... });
+import { credentials, expect } from 'e2e';
+for (const u of loginUsers) test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, screen, session }) => { ... credentials.user(u.name) ... });
 ```
 
 準備のファイル(準備の確かめ)の例:
@@ -3009,6 +3010,7 @@ e2e の API の呼び方(`defineConfig`、`defineService`、`test.extend`、`cre
 利用者の ID とパスワードは、`process.loadEnvFile` を使わずに、`lib/users.mjs` から引く(値は、テストを実行するときに `lib/users.mjs` が secrets の 2 つのファイルから読む)。
 `lib/users.mjs` を初めて書くときは、`ADDED_IN_TEST` の値と、`addUser(role, db)` と `removeUsers(db)` の中身だけを、準備情報の `アカウント.addMethod` の手段と、このアプリの利用者の消し方で決める(足すのも消すのも、`secrets/generated.env` の利用者だけとする。`addUser` は足した利用者の `{ id }` を返し、`removeUsers` は消した利用者の数を返す。`db` は `lib/data.ts` の DB の操作に渡すのと同じ接続で、サービスが渡す。足し方が、step 5-1 と 5-11 で見つからなかったときは、2 つの関数の中身を書かずに雛形の注記のまま残し、step 7-45 の、利用者の足し方を調べて書く委任に回す。`ADDED_IN_TEST` は、`アカウント.addMethod` が「テストの中で作る」で始まるときだけ `true` にする)。
 `lib/auth.setup.e2e.ts` は、`lib/users.mjs` の `loginUsers` を for で回し、利用者ごとに題名「<利用者の名前> でログインする」、`sessions: [<利用者の名前>]` の setup を持ち、`credentials.user(<利用者の名前>)` でログインする。
+`credentials` は、e2e 0.26.1 が test の引数で渡さないので、準備のファイルとテストのファイルが `import { credentials } from 'e2e'` で受ける。
 `アカウント.addMethod` が「テストの中で作る」で始まるときの利用者は、テストの中でログインする。
 `lib/準備の確かめ-土台.e2e.ts` は、どちらの実行でも、群「[準備] テスト用の DB の操作」の 5 つのテストを、章の雛形の題名のまま持ち(値なしを入れる列が表にないときだけ、6 つ目のテスト「作成: 値なしの行を作らない(値なしを許す列が、主キーと確かめに使う列とほかの必須の列のほかにない)」も持つ)、準備情報の `データ.db.checkColumn` の表と列を使う。
 表のほかの必須の列の値は、章の雛形の関数 `required(head, n)` で、行ごとに作る(一意の索引を持つ必須の列は、目印と行の番号から行ごとに違う値にする)。

@@ -7,7 +7,7 @@
 // 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。
 // 2. このスキルの .tools/node_modules の eta で 1 枚の HTML を組む(HTML の作り方はスキル本体なので、道具も e2e/ でなくスキルの側に置く)。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
 // 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
-// 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出し、ref のリンクは file:// にする。ファイルがないときは警告を出す。
+// 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出す。ref は、HTML を別のフォルダに写してもリンクが切れないように、リンクにせず、パスを文字(code)で出す。ファイルがないときは警告を出す。
 // check-e2e-setup.mjs の確かめ info は、このファイルの SCHEMA と validate を import して使う(HTML は作らない)。
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -419,7 +419,7 @@ const TEMPLATES = {
   <% } %>
 </section>
 `,
-  '@cell': `<% const c = it.cell; %><% if (!c || c.text === undefined || c.text === '') { %><span class="none">—</span><% } else if (c.kind === 'status') { %><span class="badge <%= c.cls %>"><%= c.text %></span><% } else if (c.kind === 'link') { %><a class="ref" href="<%= c.href %>"><%= c.text %></a><% } else if (c.kind === 'code') { %><code><%= c.text %></code><% } else { %><%= c.text %><% } %>`,
+  '@cell': `<% const c = it.cell; %><% if (!c || c.text === undefined || c.text === '') { %><span class="none">—</span><% } else if (c.kind === 'status') { %><span class="badge <%= c.cls %>"><%= c.text %></span><% } else if (c.kind === 'code') { %><code><%= c.text %></code><% } else { %><%= c.text %><% } %>`,
   '@evidence': `<% if (it.evidence && it.evidence.length) { %><span class="evidence">根拠: <% it.evidence.forEach(function (e, i) { %><%= i ? '、' : '' %><% if (e.source) { %><span class="src"><%= e.source.file %>:<%= e.source.line %></span><% } else { %><span class="src">実行した結果: <%= e.verified.command %>(終了コード <%= e.verified.exitCode %>、<%= e.verified.at %>)</span><% } %><% }) %></span><% } %>`,
 };
 
@@ -488,7 +488,6 @@ dt { color: var(--muted); }
 dd { margin: 0; min-width: 0; }
 .evidence { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 .src { font-family: var(--mono); }
-a.ref { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 .badge { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: 10px; white-space: nowrap; }
 .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
 .badge.todo { background: var(--todo-bg); color: var(--todo-text); }
@@ -595,14 +594,14 @@ const SKIP = new Set(['id', 'evidence']);
 
 // 1 つの節の表を作る。配列の節は、要素ごとに 1 行。欄の集まりの節(x-items)は、欄ごとに 1 行の「項目」と「中身」の表。
 // アンカーは、カテゴリーの id を頭に付け(<カテゴリーの id>--<節>-<行の id>)、カテゴリーが違っても重ならない。
-function buildSection(slug, key, secSchema, value, refHref) {
+function buildSection(slug, key, secSchema, value) {
   const sectionAnchor = `${slug}--${key}`;
   const cellOf = (k, prop, v) => {
     if (v === undefined) return { text: '' };
     const p = resolveRef(prop);
     if (Array.isArray(v)) return { text: v.join('、') };
     if (p.enum && STATUS.includes(v)) return { kind: 'status', text: v, cls: STATUS_CLASS[v] };
-    if (k === 'ref') return v === NOT_WRITTEN ? { text: v } : { kind: 'link', text: v, href: refHref(v) };
+    if (k === 'ref') return v === NOT_WRITTEN ? { text: v } : { kind: 'code', text: v };
     if (p['x-code']) return { kind: 'code', text: v };
     return { text: v };
   };
@@ -689,12 +688,10 @@ async function main() {
   const slugOf = Object.fromEntries(CATS);
   const groupOf = Object.fromEntries(GROUPS.flatMap((g) => g.categories.map((c) => [c, g.label])));
   const groups = GROUPS.map((g) => ({ label: g.label, categories: g.categories.map((name) => ({ name, slug: slugOf[name] })) }));
-  // HTML は <e2e のフォルダ>/reports/準備情報.html にあるので、相対パスはリポジトリのいちばん上へ ../../ で戻る。絶対パスは file:// にする。
-  const refHref = (p) => (isAbsolute(p) ? pathToFileURL(p).href : `../../${p.split('/').map(encodeURIComponent).join('/')}`);
   const catSchemas = SCHEMA.properties.categories.properties;
   const pages = CATS.map(([name, slug]) => ({
     name, slug, group: groupOf[name],
-    sections: Object.entries(catSchemas[name].properties).map(([key, s]) => buildSection(slug, key, s, data.categories[name][key], refHref)),
+    sections: Object.entries(catSchemas[name].properties).map(([key, s]) => buildSection(slug, key, s, data.categories[name][key])),
   }));
 
   // 名前と本文を検索の対象にし、ブラウザの検索も同じ欄を使うため
