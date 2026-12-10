@@ -4,7 +4,7 @@
 //   a. 末尾(末尾の空白を除く)が「。」で終わる。
 //   b. 「<」と「>」で囲んだ空欄が残っていない。空欄は、「<」の直後が空白、数字、「/」でなく、中身が半角だけでなく、
 //      中身に「 か 」を持たず、改行を含まない <…> とする(不等号、数字で始まる値の引用、決める項目を示す書き方、
-//      <script> と </script> のような HTML のタグは空欄としない。<SKILL.md があるフォルダ>、<TC-番号> は空欄とする)。
+//      <script> と </script> のような HTML のタグと、read-masked.mjs が伏せた字 <パスワードの字> は空欄としない。<SKILL.md があるフォルダ>、<TC-番号> は空欄とする)。
 //   c. 「。」で区切り、空白を除いた隣り合う 2 文が同じでない(空の文は比べない)。
 //   d. impact が、「」で囲んだ引用のほかに、部品を画面の上の位置で指す語句(「1 つ目の入力欄」)を持たない。
 // 使い方: node check-findings.js <指摘の材料の JSON のパス>
@@ -51,7 +51,7 @@ for (const f of input.findings) {
     if (!text.trimEnd().endsWith('。')) add('末尾が「。」で終わらない', pieces.filter(p => p.trim()).pop() || text);
     // b. 空欄が残っていない
     for (const m of text.matchAll(PLACEHOLDER)) {
-      if (m[0].includes(' か ') || ASCII_TAG.test(m[0])) continue;
+      if (m[0] === '<パスワードの字>' || m[0].includes(' か ') || ASCII_TAG.test(m[0])) continue;
       const start = text.lastIndexOf('。', m.index - 1) + 1;
       const end = text.indexOf('。', m.index + m[0].length);
       add('空欄 ' + m[0] + ' が残っている', text.slice(start, end < 0 ? undefined : end));

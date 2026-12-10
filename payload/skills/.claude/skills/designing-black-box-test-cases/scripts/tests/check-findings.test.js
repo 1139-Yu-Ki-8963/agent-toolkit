@@ -98,6 +98,11 @@ test('影響が部品を画面の上の位置で指す語句を持つと違反�
   assert.strictEqual(ok.status, 0, ok.stdout + ok.stderr);
 });
 
+test('read-masked.mjs が伏せた字「<パスワードの字>」を引いた問題は、空欄としない', () => {
+  const r = run(write(finding({ problem: '「初期のパスワードは <パスワードの字> とする」とあり、どのアカウントのパスワードかがない。' })));
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+});
+
 test('引数なし、壊れた JSON、読めないパス、形の違う JSON は、終了コード 2 を返す', () => {
   const none = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
   assert.strictEqual(none.status, 2);

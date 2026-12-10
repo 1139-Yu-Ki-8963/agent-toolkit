@@ -1,97 +1,82 @@
-// e2e フォルダの規約のリファレンスのテスト。3 つのスキル(setting-up-e2e-testing、testing-ui-with-worst-case-data、automating-e2e-test-execution)が同じ中身で持つ。
-// 確かめること: 3 つのスキルの references/e2eフォルダの規約.html が 1 字も違わない。このスキルの SKILL.md の節「e2e フォルダの置き場」の表のパスが、リファレンスの置き場の決まりに合う。
+#!/usr/bin/env node
+// 目的: 3 つのスキルの assets/e2e-layout.json と scripts/e2e-layout.mjs が 1 字も違わないか、このスキルの SKILL.md の置き場の表が定義と合うか、assets/guide/e2e フォルダ.html が定義から作り直したものと 1 字も違わないか、定義の形が正しいかを確かめる。
+// 引数: なし(node --test で実行する)
+// 読むもの: 3 つのスキルの assets/e2e-layout.json、scripts/e2e-layout.mjs、このスキルの SKILL.md と assets/guide/e2e フォルダ.html
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
-import { dirname, join, basename } from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { layout, guideFragment, placeTable, e2ePath } from '../e2e-layout.mjs';
 
-const skillDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const skillName = basename(skillDir);
-const skillsDir = dirname(skillDir);
-const SKILLS = ['setting-up-e2e-testing', 'testing-ui-with-worst-case-data', 'automating-e2e-test-execution'];
-const REF = join('references', 'e2eフォルダの規約.html');
+const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const skillName = path.basename(skillDir);
+const skillsDir = path.dirname(skillDir);
+const SHARED = ['assets/e2e-layout.json', 'scripts/e2e-layout.mjs', 'scripts/tests/e2e-layout.test.mjs', 'assets/guide/e2e フォルダ.html'];
+const script = path.join(skillDir, 'scripts', 'e2e-layout.mjs');
 
-// リファレンスの中のスクリプトが読む塊(置き場の決まり)を取り出す。
-function readLayout(html) {
-  const m = html.match(/<script type="application\/json" id="e2e-layout">([\s\S]*?)<\/script>/);
-  assert.ok(m, 'リファレンスが id="e2e-layout" の JSON の塊を持たない');
-  return JSON.parse(m[1]);
-}
-
-// 山かっこの置き換えを持つパスの形を、正規表現にする。<工程>、<画面>、<ID>、<番号> は / を含まない 1 つ以上の字、末尾の ** はその下のすべてに当たる。
-function patternToRegExp(pattern) {
-  let src = '';
-  for (const part of pattern.split(/(<[^>]+>|\*\*)/)) {
-    if (part === '**') src += '.*';
-    else if (/^<[^>]+>$/.test(part)) src += '[^/]+';
-    else src += part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-  return new RegExp(`^${src}$`);
-}
-
-// SKILL.md の節「e2e フォルダの置き場」の表を、行ごとの { path, use } にする。
-function readPlaceTable(md) {
-  const lines = md.split('\n');
-  const start = lines.findIndex((l) => /^##+ e2e フォルダの置き場\s*$/.test(l));
-  assert.ok(start >= 0, `${skillName}/SKILL.md が節「e2e フォルダの置き場」を持たない`);
-  const rows = [];
-  let header = null;
-  for (let i = start + 1; i < lines.length && !/^##+ /.test(lines[i]); i++) {
-    const l = lines[i];
-    if (!l.startsWith('|')) continue;
-    const cells = l.slice(1, -1).split('|').map((c) => c.trim());
-    if (!header) { header = cells; continue; }
-    if (cells.every((c) => /^-+$/.test(c))) continue;
-    const row = Object.fromEntries(header.map((h, k) => [h, cells[k] ?? '']));
-    const paths = [...row['置き場'].matchAll(/`([^`]+)`/g)].map((x) => x[1]);
-    for (const path of paths) rows.push({ path, use: row['このスキルの扱い'] });
-  }
-  assert.ok(rows.length > 0, `${skillName}/SKILL.md の節「e2e フォルダの置き場」の表が行を持たない`);
-  return rows;
-}
-
-test('3 つのスキルの e2eフォルダの規約.html が 1 字も違わない', () => {
-  const mine = readFileSync(join(skillDir, REF));
-  for (const other of SKILLS) {
-    const p = join(skillsDir, other, REF);
-    assert.ok(existsSync(p), `${other}/${REF} がない`);
-    assert.ok(mine.equals(readFileSync(p)), `${skillName} と ${other} の ${REF} の中身が違う`);
+test('3 つのスキルの定義と、定義を読むスクリプトとテストと断片が 1 字も違わない', () => {
+  for (const rel of SHARED) {
+    const mine = fs.readFileSync(path.join(skillDir, rel));
+    for (const other of Object.keys(layout.skills)) {
+      const p = path.join(skillsDir, other, rel);
+      assert.ok(fs.existsSync(p), `${other}/${rel} がない`);
+      assert.ok(mine.equals(fs.readFileSync(p)), `${skillName} と ${other} の ${rel} の中身が違う`);
+    }
   }
 });
 
-test('リファレンスは外のファイルを読まない', () => {
-  const html = readFileSync(join(skillDir, REF), 'utf8');
-  assert.doesNotMatch(html, /<script[^>]+src=/, 'script の src で外のファイルを読む');
-  assert.doesNotMatch(html, /<link[^>]+href=/, 'link で外のファイルを読む');
-  assert.doesNotMatch(html, /@import|url\(\s*['"]?(https?:|\/\/)/, 'CSS で外のファイルを読む');
+test('SKILL.md の置き場の表が、定義のこのスキルの行と合う', () => {
+  const r = spawnSync(process.execPath, [script, 'check', path.join(skillDir, 'SKILL.md')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
 });
 
-test('SKILL.md が最初の step の前にリファレンスを読む決まりを持つ', () => {
-  const md = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
-  const phase1 = md.search(/^## phase 1 /m);
-  const firstStep = md.search(/^### step 1-1 /m);
-  assert.ok(phase1 > 0 && firstStep > phase1, 'phase 1 か step 1-1 の見出しがない');
-  assert.ok(md.slice(phase1, firstStep).includes('`references/e2eフォルダの規約.html`'), 'phase 1 の見出しと step 1-1 の間に、references/e2eフォルダの規約.html を読む決まりがない');
+test('assets/guide/e2e フォルダ.html が、定義から作り直したものと 1 字も違わない', () => {
+  assert.equal(fs.readFileSync(path.join(skillDir, 'assets', 'guide', 'e2e フォルダ.html'), 'utf8'), guideFragment());
 });
 
-test('置き場の表のパスが、リファレンスの置き場の決まりとこのスキルの責務に合う', () => {
-  const layout = readLayout(readFileSync(join(skillDir, REF), 'utf8'));
-  const places = layout.places.map((p) => ({ ...p, re: patternToRegExp(p.path) }));
-  const rows = readPlaceTable(readFileSync(join(skillDir, 'SKILL.md'), 'utf8'));
-  const errors = [];
-  for (const { path, use } of rows) {
-    const rel = path.replace(/^e2e\//, '');
-    if (rel === path) { errors.push(`${path}: e2e/ で始まらない`); continue; }
-    if (!rel.includes('/') && !layout.rootFiles.includes(rel)) { errors.push(`${path}: 直下に置けるのは ${layout.rootFiles.join('、')} だけ`); continue; }
-    // 置き場の一覧の行のうち、パスに当たる行(** の行より、字が同じ行を先に選ぶ)。
-    const hits = places.filter((p) => p.re.test(rel));
-    const hit = hits.find((p) => p.path === rel) ?? hits.find((p) => !p.path.endsWith('**')) ?? hits[0];
-    if (!hit) { errors.push(`${path}: リファレンスの置き場の一覧にない`); continue; }
-    const allowed = (hit[skillName] ?? '').split('、').filter(Boolean);
-    const verbs = use.split('、').map((v) => v.trim()).filter(Boolean);
-    if (verbs.length === 0) errors.push(`${path}: このスキルの扱いが空`);
-    for (const v of verbs) if (!allowed.includes(v)) errors.push(`${path}: 扱い「${v}」は、リファレンスの ${hit.path} の ${skillName} の扱い(${allowed.join('、') || 'なし'})にない`);
+test('定義の形: 持ち主と扱いのスキルが決まった値で、プロジェクトの部品が置き場にあり、直下のファイルが 4 つ', () => {
+  const owners = layout.owners.map((o) => o.name);
+  const skills = Object.keys(layout.skills);
+  assert.deepEqual(layout.rootFiles, ['package.json', 'package-lock.json', '.npmrc', 'e2e.config.ts']);
+  for (const p of layout.places) {
+    assert.ok(owners.includes(p.owner), `${p.path} の持ち主 ${p.owner} が owners にない`);
+    for (const k of ['create', 'read', 'rewrite', 'delete']) for (const s of p[k]) assert.ok(skills.includes(s), `${p.path} の ${k} の ${s} が skills にない`);
+    if (!p.path.includes('/')) assert.ok(layout.rootFiles.includes(p.path), `${p.path} は直下に置けない`);
   }
-  assert.deepEqual(errors, []);
+  for (const part of layout.projectParts) {
+    const hit = layout.places.find((p) => p.path === part.path || p.path === part.path + '**');
+    assert.ok(hit, `プロジェクトの部品 ${part.path} が places にない`);
+    assert.equal(hit.owner, 'プロジェクト', `${part.path} の持ち主がプロジェクトでない`);
+  }
+  assert.equal(new Set(layout.places.map((p) => p.path)).size, layout.places.length, 'places に同じ path が 2 つある');
+});
+
+test('e2ePath は定義の置き場だけを埋め、ないものは投げる', () => {
+  assert.equal(e2ePath('/x/e2e', 'cases/<工程>/記録.md', { 工程: '結合' }), path.join('/x/e2e', 'cases/結合/記録.md'));
+  assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/無い.md', { 工程: '結合' }));
+  assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/記録.md'));
+});
+
+test('table と check と guide のコマンドが表と断片を出し、表が違えば 1、引数の誤りは 2 で終わる', () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'e2e-layout-'));
+  try {
+    const t = spawnSync(process.execPath, [script, 'table', skillName], { encoding: 'utf8' });
+    assert.equal(t.stdout.trimEnd(), placeTable(skillName));
+    const dir = path.join(tmp, skillName);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), `# x\n\n## e2e フォルダの置き場\n\n${placeTable(skillName)}\n| \`e2e/余分\` | x | x | 読む |\n`);
+    assert.equal(spawnSync(process.execPath, [script, 'check', path.join(dir, 'SKILL.md')]).status, 1);
+    const out = path.join(tmp, 'g.html');
+    assert.equal(spawnSync(process.execPath, [script, 'guide', out]).status, 0);
+    assert.equal(fs.readFileSync(out, 'utf8'), guideFragment());
+    assert.equal(spawnSync(process.execPath, [script]).status, 2);
+    assert.equal(spawnSync(process.execPath, [script, 'table', 'no-such-skill']).status, 2);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

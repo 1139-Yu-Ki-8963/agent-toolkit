@@ -260,4 +260,36 @@ test('結合の md で、部品を画面の上の位置で指す期待結果を�
   assert.strictEqual(run(write('テストケース-結合-18.md', ok)).status, 0, '部品を呼び名と仮-番号で指す期待結果は、違反にしない');
 });
 
+// パスワードの字の確かめ: 見本の md の行「- テストベース: docs/会員登録の仕様.md」が指すテストベースを、別のフォルダに書く。見張りの値(Fake- で始まる字)は、違反の行にも出さない
+const pwDir = path.join(tmp, 'pw');
+fs.mkdirSync(path.join(pwDir, 'docs'), { recursive: true });
+fs.writeFileSync(path.join(pwDir, 'docs', '会員登録の仕様.md'), '# 会員登録の仕様\n\n| アカウント | ユーザー名 | パスワード |\n|---|---|---|\n| 一般利用者 | dev-user | Fake-Pw12345 |\n');
+const writePw = (name, text) => { const p = path.join(pwDir, name); fs.writeFileSync(p, text); return p; };
+
+test('テストベースが書いたパスワードの字を持つ準備と手順を、値を出さずに違反とする', () => {
+  const t = setCell(setCell(sample('単体'), 'TC-001', 7, '「パスワード」欄に入れる値: Fake-Pw12345。'), 'TC-001', 8, '1. 「パスワード」欄に Fake-Pw12345 を入れる。');
+  const r = run(writePw('テストケース-単体.md', t));
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes('違反: 単体 の TC-001: 列「準備」が、テストベース docs/会員登録の仕様.md の 5 行のパスワードの字を持つ'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 単体 の TC-001: 列「手順」が、テストベース docs/会員登録の仕様.md の 5 行のパスワードの字を持つ'), r.stdout);
+  const outside = run(writePw('テストケース-単体-4.md', sample('単体').replace('## 今回の状態', 'メモ: Fake-Pw12345\n\n## 今回の状態')));
+  assert.strictEqual(outside.status, 1, outside.stdout + outside.stderr);
+  assert.ok(/違反: 単体 の \d+ 行: テストベース docs\/会員登録の仕様.md の 5 行のパスワードの字を持つ/.test(outside.stdout), 'テストケースの表の外の行も、行の番号で違反とする: ' + outside.stdout);
+  assert.ok(!/Fake-/.test(outside.stdout + outside.stderr), '違反の行に、パスワードの字を出さない');
+  assert.ok(!/Fake-/.test(r.stdout + r.stderr), '違反の行に、パスワードの字を出さない');
+});
+
+test('伏せた字「<パスワードの字>」を写した準備を、違反とする', () => {
+  const r = run(writePw('テストケース-単体-2.md', setCell(sample('単体'), 'TC-001', 7, '「パスワード」欄に入れる値: <パスワードの字>。')));
+  assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes('違反: 単体 の TC-001: 列「準備」が、伏せた字「<パスワードの字>」を持つ'), r.stdout);
+});
+
+test('アカウントの参照で書いた正しいパスワードと、字のまま書いた不正な値は、違反にしない', () => {
+  const t = setCell(setCell(sample('単体'), 'TC-001', 7, '「パスワード」欄に入れる値: 一般利用者 のパスワード。'), 'TC-002', 7, '「パスワード」欄に入れる値(短すぎる値): ab1。');
+  const r = run(writePw('テストケース-単体-3.md', t));
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes('パスワードの字を比べたテストベース 1 件(行「- テストベース:」の 1 件のうち)'), r.stdout);
+});
+
 console.log(n + ' 件が成功');

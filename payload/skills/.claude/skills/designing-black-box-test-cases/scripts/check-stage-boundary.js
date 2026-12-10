@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まり、テストケースの表の 15 列と、列「前提条件」「つながる前の行」「準備」の書き方の決まりに合うかを確かめる。テストケースの ID は欠番を持ってよく、「TC-<番号>〜TC-<番号>」の範囲が欠番をまたがないかを確かめる。ブラックボックスの md が、作業用の矛-番号を持たないかと、テストケースの表の列「前提条件」「準備」「手順」と列「期待結果」の外した項目の文のほかが指摘-番号を持たないかと、列「準備」「手順」と列「期待結果」の外した項目の文のほかが部品を画面の上の位置で指す語句(「1 つ目の入力欄」)を持たないかを確かめる。
+// テストケースの md が、references/テストケースの作り方.md の章「工程ごとの責務の境界」の、機械で見分けられる工程の範囲の決まりと、章「テストケースの md の雛形」の、節「仕様のトレーサビリティ」と節「見出しの分け方」を持つ決まり、節「仕様のトレーサビリティ」の扱いと節「網羅」の種類「工程の単位」の × の行の決まり、テストケースの表の 15 列と、列「前提条件」「つながる前の行」「準備」の書き方の決まりに合うかを確かめる。テストケースの ID は欠番を持ってよく、「TC-<番号>〜TC-<番号>」の範囲が欠番をまたがないかを確かめる。ブラックボックスの md が、作業用の矛-番号を持たないかと、テストケースの表の列「前提条件」「準備」「手順」と列「期待結果」の外した項目の文のほかが指摘-番号を持たないかと、列「準備」「手順」と列「期待結果」の外した項目の文のほかが部品を画面の上の位置で指す語句(「1 つ目の入力欄」)を持たないかを確かめる。テストケースの表の列「前提条件」「準備」「手順」「期待結果」が伏せた字「<パスワードの字>」を持たないかと、md のどの行も、行「- テストベース:」のファイルを同じフォルダの read-masked.mjs で伏せたときに伏せる 4 字以上の値(テストベースが書いたパスワードの字)を持たないかを確かめる。
 // 使い方: node check-stage-boundary.js <テストケースの md のパス>
 // md の名前は テストケース-<工程>.md か テストケース-<工程>-<番号>.md(ブラックボックス)、
 // テストケース-<工程>-経験ベース.md か テストケース-<工程>-経験ベース-<番号>.md(経験ベース)。
@@ -140,9 +140,48 @@ if (!experience && cases.rows.length && cases.head.join('|') === COLS.join('|'))
   for (const x of new Set(v.match(/指摘-\d+/g) || [])) where(r[0], '列「' + col + '」が' + (k === 9 ? '、外した項目の文のほかに' : '') + '指摘-番号「' + x + '」を持つ(矛盾の項目の部品と値は、役割の呼び名と仮-番号で指し、指摘-番号は列「期待結果」の外した項目の文だけに書く)');
   if (k >= 7) for (const x of new Set(v.match(POS) || [])) where(r[0], '列「' + col + '」が、部品を画面の上の位置「' + x + '」で指す(部品は、役割の呼び名と仮-番号で指す)');
 }
-
-if (problems.length) {
-  for (const p of problems) process.stdout.write('違反: ' + p + '\n');
-  process.exit(1);
+// テストケースの表(15 列): 列「前提条件」「準備」「手順」「期待結果」は、read-masked.mjs が伏せた字「<パスワードの字>」を写さない(正しいログインの情報は、アカウントの参照で書く)
+const MASK = '<パスワードの字>';
+const REF = '(正しいログインの情報は、字を書かず、「<アカウントの種類> のパスワード」のようにアカウントの参照で書く)';
+if (cases.head.join('|') === COLS.join('|')) for (const r of cases.rows) for (const [k, col] of [[5, '前提条件'], [7, '準備'], [8, '手順'], [9, '期待結果']]) if ((r[k] || '').includes(MASK)) where(r[0], '列「' + col + '」が、伏せた字「' + MASK + '」を持つ' + REF);
+// どの md にも: 行「- テストベース:」のファイルを read-masked.mjs の maskLines で伏せたときに伏せる 4 字以上の値(テストベースが書いたパスワードの字)を、md のどの行も持たない。違反の行には、値を書かず、テストベースの行の番号だけを書く
+const baseLine = lines.find(l => /^- テストベース:/.test(l));
+const bases = baseLine ? baseLine.replace(/^- テストベース:\s*/, '').split(/、|,\s*/).map(s => s.trim().replace(/^`(.*)`$/, '$1')).filter(Boolean) : [];
+// テストベースのパスは、絶対のパスか、今のフォルダか、md のフォルダとその上のフォルダのどれかからの相対のパスとして探す
+function findBase(f) {
+  const dirs = [process.cwd()];
+  for (let d = path.dirname(path.resolve(mdPath)); ; d = path.dirname(d)) { dirs.push(d); if (path.dirname(d) === d) break; }
+  for (const p of path.isAbsolute(f) ? [f] : dirs.map(d => path.join(d, f))) { try { if (fs.statSync(p).isFile()) return p; } catch (e) { /* 次の候補を見る */ } }
+  return null;
 }
-process.stdout.write('問題なし: ' + mdPath + '(' + stage + (experience ? '、経験ベース' : '') + '、テストケース ' + cases.rows.length + ' 件)\n');
+const firstHead = lines.findIndex(l => /^## /.test(l));
+const caseIds = new Set(cases.rows.map(r => r[0]));
+import(require('url').pathToFileURL(path.join(__dirname, 'read-masked.mjs')).href).then(({ maskLines }) => {
+  let compared = 0;
+  const seen = new Set();
+  for (const b of bases) {
+    const p = findBase(b);
+    let t;
+    try { t = p && fs.readFileSync(p, 'utf8'); } catch (e) { t = null; }
+    if (t == null) continue;
+    compared++;
+    for (const [n, vs] of maskLines(t).values) for (const v of vs) {
+      if (v.length < 4 || v.includes(MASK)) continue;
+      lines.forEach((l, k) => {
+        if (!l.includes(v)) return;
+        const c = /^\|/.test(l) && (firstHead < 0 || k < firstHead) ? cells(l) : null;
+        const ats = c && caseIds.has(c[0]) ? c.map((x, j) => x.includes(v) ? [c[0], '列「' + cases.head[j] + '」が、'] : null).filter(Boolean) : [[(k + 1) + ' 行', '']];
+        for (const [id, col] of ats) {
+          if (seen.has(id + col + '\n' + v)) continue;
+          seen.add(id + col + '\n' + v);
+          where(id, col + 'テストベース ' + b + ' の ' + n + ' 行のパスワードの字を持つ' + REF);
+        }
+      });
+    }
+  }
+  if (problems.length) {
+    for (const p of problems) process.stdout.write('違反: ' + p + '\n');
+    process.exit(1);
+  }
+  process.stdout.write('問題なし: ' + mdPath + '(' + stage + (experience ? '、経験ベース' : '') + '、テストケース ' + cases.rows.length + ' 件、パスワードの字を比べたテストベース ' + compared + ' 件(行「- テストベース:」の ' + bases.length + ' 件のうち))\n');
+}, e => fail(path.join(__dirname, 'read-masked.mjs') + ' を読み込めない(' + e.message + ')'));
