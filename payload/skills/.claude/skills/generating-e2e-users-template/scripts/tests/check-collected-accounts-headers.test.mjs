@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 見出しの言語と書き方が違う架空の表 3 つから見出しと値の意味で決めた ID、権限、所属が、check-collected-accounts.mjs の確かめ(欄の名前の語でなく、根拠の行に値があるか)に合うことと、ログインに使うかが読めない表の「決まらない」の行で 1 になることと、権限の欄が値の欠けの書き方の行で ROLE が所属だけになり、記号だけの権限で 1 になることと、同じファイルの別の行の同じ ID(権限が viewer と、viewer と approver)が merge-accounts.mjs で 1 件にまとまり権限が 2 つになることと、区分の欄(見出し「区分」)を持つ架空の表で、同じ所属の同じ権限(viewer)の 2 人(区分「店長」「店員」)の ROLE が区分を足して違う値になり、足した欄が根拠に書かれることと、区分の値か欄の名前が根拠の行にない結果で 1 になることと、区分の欄を持たない架空の表で、ROLE が同じ利用者の数が一覧と merge-accounts.mjs の標準出力に出ることを確かめる。
+// 目的: 見出しの言語と書き方が違う架空の表 3 つから見出しと値の意味で決めた ID、権限、所属が、check-collected-accounts.mjs の確かめ(欄の名前の語でなく、根拠の行に値があるか)に合うことと、ログインに使うかが読めない表の「決まらない」の行で 1 になることと、権限の欄が値の欠けの書き方の行で ROLE が所属だけになり、記号だけの権限で 1 になることと、同じファイルの別の行の同じ ID(権限が viewer と、viewer と approver)が merge-accounts.mjs で 1 件にまとまり権限が 2 つになることと、区分の欄(見出し「区分」)を持つ架空の表で、同じ所属の同じ権限(viewer)の 2 人(区分「店長」「店員」)の ROLE が区分を足して違う値になり、足した欄が根拠に書かれることと、区分の値か欄の名前が根拠の行にない結果で 1 になることと、区分の欄を持たない架空の表で、ROLE が同じ利用者の数が一覧と merge-accounts.mjs の標準出力に出ることと、権限か所属を 2 組以上持つ利用者が片方の組で別の人と重なるときに区分が足されることと、権限の値がなく所属だけを持つ 2 人には区分を足さずに数に入れることと、区分の値が同じ利用者と区分の値を持たない利用者が数に入ることを確かめる。
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs と merge-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空のアプリのリポジトリ。終わる前に消す)
@@ -121,6 +121,44 @@ try {
   assert.deepEqual(noTitleList.accounts.map((a) => a.role), ['北店のviewer', '北店のviewer'], '区分の欄がないときは ROLE を変えない');
   assert.equal(noTitleList.sameRoleCount, 2, 'ROLE が同じ利用者の数を一覧に入れる');
   assert.ok(mg.stdout.includes('ROLE が同じ利用者: 2 人'), 'ROLE が同じ利用者の数を標準出力に出す');
+  // 権限か所属を 2 組以上持つ利用者が、片方の組で別の人と重なるときも、組ごとに比べて区分を足す
+  const multi = mergeAccounts({
+    accounts: [
+      { ...account('kake-a', ['viewer', 'editor'], ['北店', '南店'], []), title: '店長', titleField: '区分' },
+      { ...account('kake-b', 'viewer', '北店', []), title: '店員', titleField: '区分' },
+      { ...account('kake-c', 'editor', '東店', []), title: '店員', titleField: '区分' },
+    ],
+    db: null,
+  }, null, '2026-01-01 09:00').list;
+  const multiRole = Object.fromEntries(multi.accounts.map((a) => [a.id, a.role]));
+  assert.equal(multiRole['kake-a'], '北店のviewer、南店のeditor(店長)', '2 組を持つ利用者は、北店の viewer の組が重なるので区分を足す');
+  assert.equal(multiRole['kake-b'], '北店のviewer(店員)', '重なる相手の利用者にも区分を足す');
+  assert.equal(multiRole['kake-c'], '東店のeditor', 'どの組も重ならない利用者は、区分を足さない');
+  assert.equal(multi.sameRoleCount, 0, '区分を足したあとに ROLE が同じ利用者は 0 人');
+
+  // 権限の値がなく所属だけを持つ 2 人は、(所属, 権限) の組を持たないので区分を足さず、ROLE が同じ利用者の数に入る
+  const noPerm = mergeAccounts({
+    accounts: [
+      { ...account('nashi-a', null, '北店', []), title: '店長', titleField: '区分' },
+      { ...account('nashi-b', null, '北店', []), title: '店員', titleField: '区分' },
+    ],
+    db: null,
+  }, null, '2026-01-01 09:00').list;
+  assert.deepEqual(noPerm.accounts.map((a) => a.role), ['北店', '北店'], '権限の値がない利用者には区分を足さない');
+  assert.equal(noPerm.sameRoleCount, 2, '権限の値がなく ROLE が同じ 2 人を、ROLE が同じ利用者の数に入れる');
+
+  // 区分の値が同じ 2 人と、区分の値を持たない 2 人は、区分を足しても ROLE が同じなので、数に入る
+  const sameTitle = mergeAccounts({
+    accounts: [
+      { ...account('onaji-a', 'viewer', '北店', []), title: '店員', titleField: '区分' },
+      { ...account('onaji-b', 'viewer', '北店', []), title: '店員', titleField: '区分' },
+      { ...account('onaji-c', 'editor', '北店', []), title: null, titleField: null },
+      { ...account('onaji-d', 'editor', '北店', []), title: null, titleField: null },
+    ],
+    db: null,
+  }, null, '2026-01-01 09:00').list;
+  assert.deepEqual(sameTitle.accounts.map((a) => a.role), ['北店のviewer(店員)', '北店のviewer(店員)', '北店のeditor', '北店のeditor'], '区分が同じ 2 人は同じ区分を足し、区分を持たない 2 人は ROLE を変えない');
+  assert.equal(sameTitle.sameRoleCount, 4, '区分の値が同じ利用者と、区分の値を持たない利用者を、ROLE が同じ利用者の数に入れる');
   console.log('check-collected-accounts-headers.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

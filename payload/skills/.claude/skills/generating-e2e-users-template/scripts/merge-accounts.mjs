@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。ROLE が 2 人以上で同じになるアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE が同じ利用者の数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
+// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。同じ所属の同じ権限((所属, 権限) の組)をほかのアカウントも持つアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE がほかのアカウントと同じアカウントの数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
 // 引数: "<一時フォルダのパス>" [--at "<集めた日時>"](--at がないときは、今の日時を YYYY-MM-DD HH:MM で入れる)
 // 読むもの: <一時フォルダのパス>/集めたアカウントの結果.json、<一時フォルダのパス>/DB の利用者の行.json(あるときだけ)
 // 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に件数と、ROLE が同じ利用者の数(1 人以上のとき)と、DB を読まなかった理由を出す)
@@ -26,19 +26,35 @@ export function pairsOf(permission, belong) {
 // ROLE は、組ごとの「<所属>の<権限>」(所属がないときは権限だけ、権限がないときは所属だけ)を、重ねずに読点で並べたもの
 export const roleOf = (pairs) => [...new Set(pairs.map(([b, p]) => (b && p ? `${b}の${p}` : p || b)))].join('、');
 
-// ROLE が 2 人以上で同じアカウントのうち、区分の値を持つものの ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書く。足したあとも ROLE が同じ利用者の数を返す
-// (同じ所属の同じ権限の利用者を、テストで役割ごとに見分けるため。ROLE が 1 人だけのアカウントは、前の ROLE のまま残す)
-export function addTitles(accounts) {
-  const countOf = (list) => list.reduce((m, a) => m.set(a.role, (m.get(a.role) || 0) + 1), new Map());
-  const before = countOf(accounts);
+// (所属, 権限) の組ごとに、その組を持つアカウントの ID を数える。権限がない組(所属だけ)は数えない。所属がない組は、所属がない同じ権限どうしを 1 つの組とする
+export function sharedPairs(accounts) {
+  const ids = new Map();
   for (const a of accounts) {
-    if (before.get(a.role) < 2 || a.titles.length === 0) continue;
+    for (const [b, p] of a.pairs) {
+      if (!p) continue;
+      const key = `${b || ''}\u0000${p}`;
+      if (!ids.has(key)) ids.set(key, new Set());
+      ids.get(key).add(a.id);
+    }
+  }
+  return ids;
+}
+
+// 権限の値が同じ所属の中で 2 人以上に同じになる(同じ (所属, 権限) の組をほかのアカウントも持つ)アカウントのうち、区分の値を持つものの ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書く。
+// 足したあとの ROLE が、ほかのアカウントの ROLE と同じアカウントの数(ROLE で役割を区別できない利用者の数)を返す
+// (同じ所属の同じ権限の利用者を、テストで役割ごとに見分けるため。権限か所属を 2 組以上持つアカウントも、組ごとに比べる。
+//  権限の値がないアカウントは (所属, 権限) の組を持たないので区分を足さず、ROLE が同じなら数に入れる。区分の値が同じ利用者と、区分の値を持たない利用者も、ROLE が同じなら数に入れる)
+export function addTitles(accounts) {
+  const ids = sharedPairs(accounts);
+  const shares = (a) => a.pairs.some(([b, p]) => p && ids.get(`${b || ''}\u0000${p}`).size > 1);
+  for (const a of accounts) {
+    if (!shares(a) || a.titles.length === 0) continue;
     const value = a.titles.join('、');
     a.role = `${a.role}(${value})`;
     a.evidence.push({ note: `ROLE に足した区分の欄: ${a.titleFields.join('、')}(値: ${value})` });
   }
-  const after = countOf(accounts);
-  return accounts.filter((a) => after.get(a.role) > 1).length;
+  const count = accounts.reduce((m, a) => m.set(a.role, (m.get(a.role) || 0) + 1), new Map());
+  return accounts.filter((a) => count.get(a.role) > 1).length;
 }
 
 // <名前> は、ID を英大文字にし、英数字でない字を _ にしたもの。重なるときは末尾に _2 から番号を足す
@@ -90,13 +106,14 @@ export function mergeAccounts(result, dbRows, collectedAt) {
       belong: [...new Set(e.pairs.map(([b]) => b).filter(Boolean))].join('、'),
       assignments: [...new Set(e.assignments)],
       evidence: e.evidence,
+      pairs: e.pairs,
       titles: [...new Set(e.titles)],
       titleFields: [...new Set(e.titleFields.filter(Boolean))],
     };
   });
   const sameRoleCount = addTitles(accounts);
   // 区分を足すために持った値は、一覧に書かない(ROLE と根拠に入れたため)
-  for (const a of accounts) { delete a.titles; delete a.titleFields; }
+  for (const a of accounts) { delete a.pairs; delete a.titles; delete a.titleFields; }
   const files = [...new Set((result.accounts || []).flatMap((a) => (a.evidence || []).map((x) => x.path)).filter(Boolean))].sort(byText);
   // DB を読まなかった理由は、step 3-9 の結果(利用者の表が決まらない)か、step 3-13 の行(上限を超え、条件がない)のどちらかから取る
   const dbNotRead = result.dbNotRead
