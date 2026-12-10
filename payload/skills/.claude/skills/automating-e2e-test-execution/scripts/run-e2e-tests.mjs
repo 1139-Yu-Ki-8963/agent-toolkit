@@ -4,6 +4,10 @@
 // 読むもの: cases/<工程>/ のテストのファイルと突き合わせ.md と、テストケースの場所.txt が指す元の md(読むだけで書き換えない)、package.json の scripts
 // 書くもの: work/results/all-1/、all-2/、single/<工程>-<ID>/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、実行の結果の要約の JSON を出す。呼び出しの誤りは標準エラーに出す
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
+// ── 確かめる中身(SKILL.md の手順から移した説明) ──
+// スクリプトは、実行しない行(突き合わせの表「テストケースの修正の提案」に、根拠が「テストケースの手順を、この e2e の道具ではそのまま行えない」か「テストケースが画面の URL を決めていない」で始まる行を持つ行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行。承認の値にかかわらない)を除き、`npm run test:e2e -- --output work/results/all-1`、`work/results/all-2`、テストケースの表の行ごとの `npm run test:e2e -- cases/<工程>/<工程>-<ID>.e2e.ts --output work/results/single/<工程>-<ID>` の順に実行し、実行ごとに report と rows を確かめ(rows は、実行しない行のテストのファイルが残っていれば、その行を落ちたとし、行ごとのファイルのテストが 1 件以上で、「A か B」の行の役割ごとのテストがすべて合格のときだけ、その行を合格とし、落ちたテストの題名を出す)、落ちた実行があってもすべての実行を最後まで実行し、実行の出力を `work/logs/<実行の名前>.txt` に書く。
+// 期待結果のまま書いたテストは、アプリの不具合の行で毎回落ちるので、スクリプトは落ちた実行で止めない。
+// ── 確かめる中身の終わり ──
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
 // 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/<実行の名前>.txt に書く。e2e の実行の結果は work/results/ の下に書く。標準出力の最後の行は、実行の結果の要約の JSON とする。
@@ -81,7 +85,7 @@ const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
 const notRun = new Set([...notRunIds(`${CASES}/突き合わせ.md`), ...mdRows.filter((r) => undecidedPerson(r.pre)).map((r) => r.id)]);
 const runIds = ids.filter((id) => !notRun.has(id));
-// 実行する行が 0 行のときは、step 3-5 で中止するはずの状態なので止める。
+// 実行する行が 0 行のときは、step 3-7 で中止するはずの状態なので止める。
 if (runIds.length === 0) stop(`${mdPath} の行がすべて実行しない行で、実行する行が 0 行`);
 let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }

@@ -4,7 +4,7 @@
 // 読むもの: このテストの 1 つ上の check-results-html.mjs と render-results-html.mjs、report-fixtures.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-// (幅の確かめは、スキルの step 7-4 と、見本で実行する手作業の確かめで行う)。
+// (幅の確かめは、スキルの step 7-8 と、見本で実行する手作業の確かめで行う)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

@@ -95,7 +95,7 @@ try {
   r = run(d, '結合');
   const old = out(d, 2);
   check('古い列の名前の md は終了コード 0 で、結果のファイルの見出しを新しい名前で書く', r.status === 0 && old.includes(OUT_HEAD) && !old.includes('未実施'), `終了コード ${r.status}: ${r.stdout}`);
-  // 承認が「する」の提案は、step 2-3 で中止するもので、ここに来たら書かずに終了コード 1 にする。
+  // 承認が「する」の提案は、step 2-6 で中止するもので、ここに来たら書かずに終了コード 1 にする。
   d = setup('approved', { 'cases/結合/突き合わせ.md': `${matchMd}| TC-006 | 1. 本の「返す」を押す。 | 1. 本の行の「返す」を押す。 | docs/設計/貸し出し.md:12 | する |\n` });
   r = run(d, '結合');
   check('承認が「する」の提案があると、書かずに終了コード 1', r.status === 1 && /TC-006: cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(r.stdout) && !fs.existsSync(path.join(d, 'cases/結合/結果-2.md')), `終了コード ${r.status}: ${r.stdout}`);

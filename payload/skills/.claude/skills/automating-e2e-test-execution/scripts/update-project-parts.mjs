@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: このスキルが改造したプロジェクトが持つ部品(定義 assets/e2e-layout.json で、このスキルに作るか書き換えるの扱いがある置き場の部品。lib/auth.setup.e2e.ts、lib/services/ の下、lib/fixtures.ts、lib/<部品>.ts)が、頭に持ち主の行を残しているかを確かめ、info/準備情報.json の欄「プロジェクトが持つ部品」の、その件の wrote と lastCheck を書き換える(step 3-8、3-10、5-13、5-15)
+// 目的: このスキルが改造したプロジェクトが持つ部品(定義 assets/e2e-layout.json で、このスキルに作るか書き換えるの扱いがある置き場の部品。lib/auth.setup.e2e.ts、lib/services/ の下、lib/fixtures.ts、lib/<部品>.ts)が、頭に持ち主の行を残しているかを確かめ、info/準備情報.json の欄「プロジェクトが持つ部品」の、その件の wrote と lastCheck を書き換える(step 3-17、3-19、5-18、5-20)
 // 引数: "<e2e のフォルダ>" "<部品のパス(e2e のフォルダからの相対)>" "<何を調べて書いたかの 1 行>" "<最後に確かめた結果。合格、不合格: <理由>、未確認のどれか>"
 // 読むもの: <e2e のフォルダ>/<部品のパス> の頭の 5 行、<e2e のフォルダ>/info/準備情報.json、定義 assets/e2e-layout.json(check-triage-results.mjs の writable で読む)
 // 書くもの: <e2e のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の、その件だけ。件がないときは、雛形を「なし」、版を「なし」にして末尾に足す)

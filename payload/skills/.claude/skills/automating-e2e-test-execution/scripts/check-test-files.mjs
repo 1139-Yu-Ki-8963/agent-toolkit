@@ -1,9 +1,37 @@
 #!/usr/bin/env node
-// 目的: テストのファイルと、テストが呼ぶ準備の部品を静的に確かめる(行ごとの始まりの画面だけを開くこと、確かめる文が期待結果のままであること、パスワードを字のまま持たないこと、session と credentials.user( の引数を userFor(<呼び名>) で書くこと、screen.locator( を呼ばないことを含む)(step 3-11)
+// 目的: テストのファイルと、テストが呼ぶ準備の部品を静的に確かめる(行ごとの始まりの画面だけを開くこと、確かめる文が期待結果のままであること、パスワードを字のまま持たないこと、session と credentials.user( の引数を userFor(<呼び名>) で書くこと、screen.locator( を呼ばないことを含む)(step 3-20)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/ と lib/ のコードのファイル、e2e.config.ts、info/準備情報.json、テストケースの場所.txt が指す元の md、突き合わせ.md、secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: なし(違反を 1 行 1 件で標準出力に、呼び出しの誤りを標準エラーに出す。秘密の値は伏せる)
 // 終了コード: 0 は合格、1 は違反あり、2 は呼び出しの誤りか、読むファイルがない
+// ── 確かめる中身(SKILL.md の手順から移した説明) ──
+// スクリプトは、`cases/<工程>/<工程>-*.e2e.ts` のすべてが `expect(` を持ち、`cases/<工程>/`、`lib/`、`e2e.config.ts` のコードのファイル(`.ts`、`.mts`、`.cts`、`.tsx`、`.js`、`.mjs`、`.cjs`、`.jsx`)が AI の手順(`agent`)を使わず、パスワードを文字列で書かず(`password: '…'` の形と、`secrets/` の 2 つのファイルの利用者のパスワードを、注記を含めて字のまま持つ形。6 文字より短い値は、元の md にあり、引用符か鉤括弧で囲んだ字のときだけ)、e2e の screen が持たない `screen.locator(` を呼ばず、`e2e.config.ts` が `agents` を持たないかを確かめる。
+// スクリプトは、`secrets/users.env` と `secrets/generated.env` を node:util の parseEnv で読み(ないファイルは利用者のいないファイルとし、読めないときは終了コード 2)、違反の行に変数の名前だけを出し、出力のすべての行の、利用者の `_ID` と `_PASSWORD` の 4 文字以上の値と、read-masked.mjs の決まり(関数 maskText)で伏せる字を「<パスワードの字>」に伏せる。
+// スクリプトは、`cases/<工程>/` と `lib/` の中の、node_modules と sessions も含めたコードの拡張子のすべてのファイル(`lib/auth.setup.e2e.ts` を含む)の画面を開く呼び出しと読む部品のパスを、準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)とともに、準備の検査 11 と同じ処理(setting-up-e2e-testing の `check-e2e-setup.mjs` の関数の写し)で確かめる。
+// 画面を開く呼び出しは、受け手が画面の操作の受け手(`app`、`page`、`window`、`location` と、それを分割代入か代入で受けた名前)の `.open(`、`.goto(`、`.navigate(`、`.visit(` と、画面の受け手から受けた名前の `open(` と `goto(` と、`location.assign(`、`location.replace(` とし、画面の受け手でないものの項目と呼び出し(`order.open`、`services.account.open(x)`、`fs.open(...)`)と、部品から読んだ関数の `open({...})` は拾わない。
+// URL の頭の `process.env.<名前> +` と `${process.env.<名前>}` は外して照らす。
+// テストのファイルには、その行の始まりの URL(関数 startOf の区分。前提条件の「画面:」の括弧の頭が / か origin 付きの URL の行は、その URL 1 つ。「画面:」が「なし(…)」で「外部:」でない行と、「画面:」のない行は、API だけの行で、どの URL も許さない。「なし(外部: …)」の行は、手順の「」の中か準備の「<名前>URL: <URL>。」の、/ か origin 付きの URL。URL を持たない「なし(外部: …)」の行と、括弧の中が仮-番号の行と、括弧のない画面の行は、どの URL も許さない)だけを許し(準備の確かめのファイルは、`describe('[準備] <工程>-<ID>'` の呼び出しの括弧の中だけをその ID のものとし、群の外の最上段の呼び出しは、どの ID のものでもない)、`lib/auth.setup.e2e.ts` には `ログイン.urls.loginUrl` と `ログイン.urls.homeUrl` の 2 つの URL だけを許し、ほかの部品には URL を開く呼び出しを許さない。
+// 準備情報.json が loginUrl と homeUrl の 2 つを持たないときは、その抜けを違反にする。
+// ログインの画面の URL は、同じファイルの、注記と文字列を除いた呼び出しより前に `clearState(` か `credentials.user(` があるときだけ許す。
+// クエリと origin も比べ、第 2 引数を持つ呼び出しと、`${…}` の中に引用符か ? か # か & を持つ URL は違反にする(複数行の呼び出しの末尾のカンマは許す)。
+// 画面の `location` への代入、`history.pushState(`、`.setContent(`、`.route(`、画面の受け手の文字列でない添字の呼び出し、`evaluate(` で画面を動かす字、画面の受け手から `open`、`goto`、`location` を受ける分割代入は、いつも違反にする。
+// 相対の import の先が `cases/<工程>/` と `lib/` の外か、テストのファイルなら違反にし、e2e のフォルダの直下は `e2e.config.ts` の型の `import type` だけを許し、パッケージは node: の組み込みと `e2e` と `@e2e-dev/web` だけを許す。
+// 違反は `<ファイル>:<行>: <URL>(<開いてよい URL>)` の行で、ファイルの 1 行に 1 つだけ出す。
+// 画面の受け手(`app`、`page` と、それを受けた名前)を、関数の呼び出しの引数、オブジェクトや配列の要素、代入の右辺に置く形(`f(app)`、`{ s: app }`、`[app][0]`、`const ui = page`)も、渡した先で開く URL を名前で追えないので、違反にする(`expect(page)` と、fixture の引数の分割 `({ app, page })` は違反にしない)。
+// スクリプトは、テストのファイルの確かめる文が期待結果のままかも確かめる。
+// 違反にするのは、次の形である。
+// - 確かめる文を実行しないか、失敗を捨てる形(`test.fixme`、`test.skip`、`test.only`、`expect` の別名と `expect.configure(`、角括弧のマッチャー、確かめる文より前の `return`、`await` のない `expect`、`try`、`catch`、`if`、`&&`、縦棒 2 つ、`?` の中の `expect`、`.catch(` を続けた `expect`、最初の引数がリテラルだけの `expect`)
+// - テストのファイルでない部品の中の `expect`
+// - 照合値(マッチャーの引数、`getByText`、`getByLabel`、`getByPlaceholder`、`getByTestId` の引数、`getByRole` の名前、`locator` の `text=` と `:has-text()` の字、`filter` の `hasText`、`toEqual` と `toMatchObject` の値、`expect` に渡した変数を作った文のこれらの値)が、変数か式か、錨のない正規表現か、`exact: false` を持つ形と、照合の値が文字列(文字列の配列を含む)の `toContainText`
+// - 照合値が、その番号の期待結果の「」の値と文、その行の準備と前提条件の「」の値と欄の全体、準備の「<名前>: <値>」の値のどれとも一字一句同じでない形(「」の値を持たない番号の期待結果では、マッチャーでない部品の取り方の照合値に、その番号の期待結果の文の中の 2 文字以上の字も許す。準備情報.json の `データ.kinds` の欄 asyncWork の「終わったことが分かる値」は、照合値に許さず、その値のときは、待つ処理にだけ使うことを違反の行に添える)(`toHaveURL` は、その行の始まりの画面の URL と、その番号の期待結果の文の中の URL だけを許す。`toHaveCount` の数は、その番号の期待結果の文にある数だけを許す)
+// - 期待結果が「出ない」「表示されない」「ない」「消える」で終わるか「が出ない」を持つ番号のほかで、打ち消す形(`.not.`、`toBeHidden`、`toHaveCount(0)`、`toBe(false)`、`visible: false`)が期待結果の値を打ち消す形
+// - 期待結果の番号ごとの注記 `// 期待結果 <番号>. <期待結果の文>`(元の md が字のまま書いたパスワードの字を、`secrets/` の値か read-masked.mjs の決まりで「<パスワードの字>」に伏せた形も許す。AI が read-masked.mjs の出力から写した注記は、この形になる)がないか、次の注記までに `expect` の文がないか、その番号の「」の値(`secrets/` の利用者のパスワードと、read-masked.mjs の決まりで伏せる値を除く)のどれかを、その範囲の `expect` の文の照合値に持たない形(「A か B」の行は、役割ごとのテストの注記のそれぞれを範囲にする。期待結果の欄の外した項目の文は、行の頭か、空白か「。」のすぐあとの「外した項目: 」から後ろとし、期待結果に数えない)
+// - 期待結果の文を「」の外の読点で区切った 1 つの節の「」の値(ラベルと値)を、範囲の 1 つの `expect` の文(`expect` に渡した変数を作った文を含む)の照合値に揃えて持たず、別々の `expect` の文に分けた形
+// - `session` が `userFor('<呼び名>')` の形でないか、その呼び名が、その行の前提条件の「だれ:」の呼び名か、それを括弧と鉤括弧の外の「か」で分けた役割でない形と、`credentials.user(` の引数が `userFor('<呼び名>')` の形でない形
+// - 「A か B」の呼び名の行(`secrets/` の 2 つのファイルに、呼び名と `_ROLE` が同じ利用者がなく、括弧と鉤括弧の外の「か」で分けた役割の利用者がいる行)で、役割ごとに、題名の末尾が「(<役割>)」で `session` が `userFor('<役割>')` のテストを持たない形
+// - 照合値の一致を弱める形(期待結果の確かめる文の、マッチャーと部品の取り方の引数の `ignoreCase` と `useInnerText`、フラグ `i` の正規表現のリテラル(例: `toHaveText(/^受付$/i)`))
+// - 期待結果の注記の範囲の `expect` の文が、テストの本体(`test(` に渡した関数)の最上段にない形(呼ばない関数、`setTimeout(` の関数、アロー関数の本体の式、ブロックの中)
+// ── 確かめる中身の終わり ──
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
@@ -81,7 +109,8 @@ const objs = (t) => (t ? t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) 
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 // .ts のほかの .mts、.js のような部品からの呼び出しも見るため
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
-const URL_ROOTS = ['lib', 'cases', 'work/.e2e/try-files'];
+// 読むフォルダは、assets/e2e-layout.json の定義の置き場から作り、末尾の / を外す。cases は、工程のフォルダの 1 つ上のフォルダとする。
+const URL_ROOTS = [e2ePath('.', 'lib/'), path.dirname(e2ePath('.', 'cases/<工程>/', { 工程: '工程' })), e2ePath('.', 'work/.e2e/try-files/**')].map((p) => p.replace(/\/$/, ''));
 // 画面の操作の受け手の名前(e2e の fixture の名前と、ブラウザの大域の名前)と、location を持つ大域の名前。
 const SCREEN = ['app', 'page', 'window', 'location'];
 const GLOBALS = ['window', 'document', 'globalThis', 'self'];
@@ -412,10 +441,13 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const ids = cases.map((c) => c.id);
   // 長い ID から並べ、短い ID が長い ID の頭に当たらないようにするため
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
+  // テストのファイルの置き場を、assets/e2e-layout.json の定義から作り、末尾の / を外すため
+  const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+  const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
-  const byName = new RegExp(`^(?:cases/${esc(stage)}/(?:${esc(stage)}|試し)|work/\\.e2e/try-files/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^(?:${esc(caseDir)}/(?:${esc(stage)}|試し)|${esc(tryDir)}/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
   // ファイルの名前に ID を持たないファイルのうち、群ごとに ID を決めてよいファイルを限るため
-  const prepFile = new RegExp(`^cases/${esc(stage)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
+  const prepFile = new RegExp(`^${esc(caseDir)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
   // 準備の確かめの群の ID を、群を作る呼び出しだけから決めるため(注記と文字列の中の字を目印にしない)
   const mark = new RegExp(`\\bdescribe\\s*\\(\\s*(['"\`])\\[準備\\] ${esc(stage)}-(${alt})\\1`, 'gu');
   const list = (us) => (us.length > 0 ? us.join('、') : 'なし');
@@ -423,7 +455,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   for (const f of files) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
-    const auth = f.path === 'lib/auth.setup.e2e.ts';
+    const auth = f.path === e2ePath('.', 'lib/auth.setup.e2e.ts');
     const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
     // 群を閉じたあとの最上段の呼び出しを、直前の群の ID のものとしないため
     const groups = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => { const [a, b] = argsSpan(bare, s.indexOf('(', m.index)); return { a, b, id: m[2] }; }) : [];
