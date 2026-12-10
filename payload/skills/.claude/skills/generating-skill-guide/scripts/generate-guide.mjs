@@ -23,6 +23,8 @@ const NOT_SKILL = ['tests', 'ui', '要件定義書.md', '分割設計書.md', '�
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const unTick = (s) => s.replace(/^`|`$/g, '');
+// SKILL.md とスクリプトの頭から取った文は、Markdown の記号(バッククォート、太字の **、リンクの [文](先)、表の \|)を除いて、人が読む文にする。
+const plain = (s) => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`/g, '').replace(/\\\|/g, '|');
 
 class UsageError extends Error {}
 
@@ -47,7 +49,7 @@ function parseSkill(text) {
   if (lines[0] === '---') {
     for (i = 1; i < lines.length && lines[i] !== '---'; i++) {
       const m = lines[i].match(/^([A-Za-z_]+):\s*(.*)$/);
-      if (m) front[m[1]] = m[2].trim();
+      if (m) front[m[1]] = plain(m[2].trim());
     }
     i++;
   }
@@ -59,7 +61,7 @@ function parseSkill(text) {
     if (fence) { if (s === fence) fence = ''; body.push({ s, code: true }); continue; }
     body.push({ s, code: false });
   }
-  const title = (body.find((l) => !l.code && /^# [^#]/.test(l.s)) || { s: '# ' + (front.name || '') }).s.slice(2).trim();
+  const title = plain((body.find((l) => !l.code && /^# [^#]/.test(l.s)) || { s: '# ' + (front.name || '') }).s.slice(2).trim());
   return { front, body, title };
 }
 
@@ -79,7 +81,7 @@ function section(body, heading) {
 
 function table(lines) {
   if (!lines) return [];
-  const rows = lines.filter((l) => !l.code && l.s.startsWith('|')).map((l) => l.s.split('|').slice(1, -1).map((c) => c.trim()));
+  const rows = lines.filter((l) => !l.code && l.s.startsWith('|')).map((l) => l.s.split(/(?<!\\)\|/).slice(1, -1).map((c) => plain(c.trim())));
   if (rows.length < 2) return [];
   const head = rows[0];
   return rows.slice(2).map((r) => Object.fromEntries(head.map((h, k) => [h, r[k] ?? ''])));
@@ -91,18 +93,18 @@ function steps(body) {
   for (const l of body) {
     if (l.code) { if (cur) cur.lines.push(l); continue; }
     const m = l.s.match(/^### step ([0-9]+)-([0-9]+) (.*)$/);
-    if (m) { cur = { phase: m[1], num: `${m[1]}-${m[2]}`, name: m[3].trim(), lines: [] }; out.push(cur); continue; }
+    if (m) { cur = { phase: m[1], num: `${m[1]}-${m[2]}`, name: plain(m[3].trim()), lines: [] }; out.push(cur); continue; }
     if (/^## /.test(l.s)) { cur = null; continue; }
     if (cur) cur.lines.push(l);
   }
   for (const st of out) {
     const kind = st.lines.find((l) => !l.code && /^- 種別:/.test(l.s));
-    st.kind = kind ? kind.s.replace(/^- 種別:\s*/, '') : '';
+    st.kind = kind ? plain(kind.s.replace(/^- 種別:\s*/, '')) : '';
     st.stops = [];
     st.lines.forEach((l, k) => {
       if (l.code || !/^(- )?理由: /.test(l.s)) return;
       const next = st.lines.slice(k + 1, k + 3).find((x) => /^(- )?ユーザーが次にすること: /.test(x.s));
-      st.stops.push({ why: l.s.replace(/^(- )?理由: /, ''), next: next ? next.s.replace(/^(- )?ユーザーが次にすること: /, '') : '' });
+      st.stops.push({ why: plain(l.s.replace(/^(- )?理由: /, '')), next: next ? plain(next.s.replace(/^(- )?ユーザーが次にすること: /, '')) : '' });
     });
     st.asks = st.lines.some((l) => !l.code && /^ユーザーへの聞き取り。/.test(l.s));
   }
@@ -114,7 +116,7 @@ function scriptHeader(file) {
   const h = {};
   for (const [k, label] of HEADER_LABELS.entries()) {
     const m = (lines[k + 1] || '').match(new RegExp(`^// ${label}: (.+)$`));
-    h[label] = m ? m[1].trim() : '';
+    h[label] = m ? plain(m[1].trim()) : '';
   }
   return h;
 }
@@ -161,7 +163,7 @@ function node(n, s, t, k = []) { return { n, s: s || '', t: t || '', k }; }
 function buildTree(skill, files, refRows, scriptRows, headers, stepList) {
   const { front, body, title } = skill;
   const desc = front.description || '';
-  const purpose = (body.find((l) => !l.code && /^- 目的:/.test(l.s)) || { s: '' }).s.replace(/^- 目的:\s*/, '');
+  const purpose = plain((body.find((l) => !l.code && /^- 目的:/.test(l.s)) || { s: '' }).s.replace(/^- 目的:\s*/, ''));
   const iUse = desc.indexOf('発動する場面は');
   const iNot = desc.indexOf('発動しない場面は');
   const what = iUse > 0 ? desc.slice(0, iUse).trim() : desc;
@@ -205,7 +207,19 @@ function list(items) {
   return items.length ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p>なし</p>';
 }
 
-function beforeUse(body, stepList) {
+// node はどのコマンドも動かせるので、node 全体を通す形にせず、このスキルの scripts/ の直下のスクリプトごとに 1 つの形にする。
+function permissions(names, files) {
+  const scripts = files.filter((f) => /^scripts\/[^/]+\.(mjs|cjs|js)$/.test(f));
+  const out = [];
+  for (const x of names) {
+    if (x === 'node') out.push(...scripts.map((f) => `<code>Bash(node &lt;このスキルのフォルダ&gt;/${esc(f)}:*)</code>`));
+    else out.push(`<code>Bash(${esc(x)}:*)</code>`);
+  }
+  if (names.includes('node') && scripts.length) out.push('&lt;このスキルのフォルダ&gt; は、このスキルを置いたフォルダの絶対パスに置き換える。');
+  return out;
+}
+
+function beforeUse(body, stepList, files) {
   const tools = table(section(body, '## 前提ツール')).filter((r) => r['ツール']);
   const always = ((section(body, '## 前提ツール') || []).find((l) => !l.code && l.s.startsWith('その場面に必ずあるツール:')) || { s: '' }).s.replace('その場面に必ずあるツール:', '').split('、').map((x) => x.trim()).filter(Boolean);
   const finals = table(section(body, '### 最終出力'));
@@ -221,7 +235,7 @@ function beforeUse(body, stepList) {
   }
   return [
     '<h3>用意するもの</h3>', list([...tools.map((r) => `${esc(r['ツール'])}(${esc(r['区分'] || '')}${r['版'] && r['版'] !== 'なし' ? `、版 ${esc(r['版'])}` : ''})`), ...always.map((x) => `${esc(x)}(その場面に必ずあるツール)`)]),
-    '<h3>権限の設定に足すもの</h3>', list([...new Set(names)].map((x) => `<code>Bash(${esc(x)}:*)</code>`)),
+    '<h3>権限の設定に足すもの</h3>', list(permissions([...new Set(names)], files)),
     '<h3>スキルが書くもの</h3>', list(writes.map((r) => `${esc(r['名前'])}: ${esc(r['見分け方'])}`)),
     '<h3>スキルが消すもの</h3>', list(temps.map((r) => `${esc(r['名前'])}(中間成果物): ${esc(r['置き場'] || '')}`)),
     '<h3>スキルが触らないもの</h3>', list([...inputs.filter((r) => r['入力の種類'] === '既存のファイル').map((r) => `${esc(r['項目'])}(読むだけ)`), '上の「スキルが書くもの」と「スキルが消すもの」のほかのファイルとフォルダ']),
@@ -270,7 +284,7 @@ export function generate(dirArg) {
   const chapters = [['skill構成のマインドマップ', '<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>']];
   if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
   chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
-  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList)]);
+  chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, files)]);
   for (const f of files.filter((x) => /^assets\/guide\/[^/]+\.html$/.test(x))) {
     chapters.push([path.basename(f, '.html'), fs.readFileSync(path.join(skillDir, f), 'utf8').replace(/\r\n/g, '\n')]);
   }
