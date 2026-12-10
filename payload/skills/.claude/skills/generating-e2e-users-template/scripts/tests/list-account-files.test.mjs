@@ -35,6 +35,12 @@ try {
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(empty);
   assert.deepEqual(JSON.parse(run(empty).stdout), { files: [], tables: [] }, '当たるファイルがないときは空の一覧');
+  assert.equal(run(empty).status, 0, '3 つ目の引数がないときは、0 件でも 0');
+  const none = run(empty, path.join(empty, 'e2e'), 'なし');
+  assert.equal(none.status, 1, '0 件で、DB の接続の方法が「なし」のときは 1');
+  assert.ok(none.stderr.includes('理由: 既存のアカウントが見つからない。') && none.stderr.includes('ユーザーが次にすること: '), '1 のときは、理由とユーザーが次にすることの 2 行を出す');
+  assert.equal(run(empty, path.join(empty, 'e2e'), 'SQLite').status, 3, '0 件で、DB の種類を渡したときは 3');
+  assert.equal(run(path.join(tmp, 'app'), path.join(tmp, 'app', 'e2e'), 'なし').status, 0, '1 件以上のときは、DB の接続の方法によらず 0');
   assert.equal(run(path.join(tmp, 'none')).status, 2, 'フォルダでないパスは 2');
   assert.equal(run().status, 2, '引数がないときは 2');
   console.log('list-account-files.test.mjs: すべて合格');

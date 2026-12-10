@@ -142,42 +142,49 @@ export async function runQuery(kind, url, sql, params, toolsDir) {
 async function main(args) {
   const [kindText, envName, resultPath, toolsDir, repo, condition = '', ...extra] = args;
   if (!kindText || !envName || !resultPath || !toolsDir || !repo || extra.length > 0) {
-    console.error('使い方: node scripts/read-db-users.mjs "<DB の種類>" "<環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"]。5 つか 6 つの引数を渡してください。');
+    console.error('理由: 引数が、node scripts/read-db-users.mjs "<DB の種類>" "<環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"] の形でない。');
+    console.error('ユーザーが次にすること: 5 つか 6 つの引数を渡して、もう一度実行する。');
     process.exit(2);
   }
   const kind = kindOf(kindText);
   if (!kind) {
-    console.error(`DB の種類 ${kindText} は PostgreSQL、MySQL、SQLite のどれでもない。3 つのどれかを渡してください。`);
+    console.error(`理由: DB の種類 ${kindText} は PostgreSQL、MySQL、SQLite のどれでもない。`);
+    console.error('ユーザーが次にすること: DB の種類を PostgreSQL、MySQL、SQLite のどれかにした接続の方法を渡して、もう一度依頼する。');
     process.exit(2);
   }
   if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) {
-    console.error(`${repo} はフォルダでない。アプリのリポジトリのフォルダのパスを渡してください。`);
+    console.error(`理由: ${repo} はフォルダでない。`);
+    console.error('ユーザーが次にすること: アプリのリポジトリのフォルダのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
   const url = process.env[envName];
   if (!url) {
-    console.error(`環境変数 ${envName} がない。接続の文字列を環境変数 ${envName} に入れてから、もう一度実行してください。`);
+    console.error(`理由: 環境変数 ${envName} がない。`);
+    console.error(`ユーザーが次にすること: 接続の文字列を環境変数 ${envName} に入れてから、もう一度実行する。`);
     process.exit(1);
   }
   let result;
   try { result = JSON.parse(fs.readFileSync(resultPath, 'utf8')); } catch (e) {
-    console.error(`${resultPath} を JSON として読めない(${e.message})。集めたアカウントの結果の JSON のパスを確かめてください。`);
+    console.error(`理由: ${resultPath} を JSON として読めない(${e.message})。`);
+    console.error('ユーザーが次にすること: 集めたアカウントの結果の JSON のパスを確かめてから、もう一度実行する。');
     process.exit(2);
   }
   let sql;
   let params;
   try {
-    // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-8 のカタログの一覧を足したもの
+    // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-7 のカタログの一覧を足したもの
     const table = tablesWithCatalog(repo, path.dirname(resultPath)).find((t) => t.table === result.db?.table);
     ({ sql, params } = buildQuery(kind, result.db, condition, table ? table.columns : []));
   } catch (e) {
-    console.error(`問い合わせを作れない(${e.message})。集めたアカウントの結果の db の欄か、問い合わせの条件を直してください。`);
+    console.error(`理由: 問い合わせの条件か列の対応が、表と列の一覧と形に合わない(${e.message})。`);
+    console.error('ユーザーが次にすること: 「<列の名前> = \'<値>\'」か「<列の名前> <> \'<値>\'」を AND でつないだ、表の列の一覧にある列の問い合わせの条件を渡して、もう一度依頼する。');
     process.exit(1);
   }
   let rows;
   try { rows = await runQuery(kind, url, sql, params, toolsDir); } catch (e) {
     // エラーの文は接続の文字列を持ちうるので出さず、エラーの種類の名前と番号だけを出す
-    console.error(`DB に接続できないか、問い合わせに失敗した(${e.code || e.name})。環境変数 ${envName} と DB の接続と、ツールのフォルダのドライバを確かめてください。`);
+    console.error(`理由: DB に接続できないか、問い合わせに失敗した(${e.code || e.name})。`);
+    console.error(`ユーザーが次にすること: 環境変数 ${envName} と DB の接続と、ツールのフォルダのドライバを確かめてから、もう一度実行する。`);
     process.exit(1);
   }
   const active = activeRows(rows, result.db.inactiveValues, sql);

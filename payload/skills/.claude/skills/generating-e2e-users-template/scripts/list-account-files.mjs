@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role を持つファイルを、除くフォルダとファイルを除いて列挙し、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。ほかのスクリプトは、関数 tablesWithCatalog で、この一覧に read-db-catalog.mjs が書いた DB のカタログの一覧を足して使う。
-// 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"](出力先のフォルダは、列挙から除く)
+// 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] ["<DB の種類か なし>"](出力先のフォルダは、列挙から除く。3 つ目は、確定した依頼の読んでよい DB の接続の方法の DB の種類か「なし」で、0 件のときの終了コードを決める)
 // 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、SQL のファイルからは表と列の名前だけを取る)
 // 書くもの: なし(標準出力に {"files":[<アプリのリポジトリからの相対パス>...],"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]} を出す)
-// 終了コード: 0 は列挙した(0 件を含む)。2 は呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない
+// 終了コード: 0 は列挙した(3 つ目の引数がないときは 0 件を含む)。1 は 0 件で、3 つ目の引数が「なし」(標準エラーに理由とユーザーが次にすることを出す)。3 は 0 件で、3 つ目の引数が DB の種類(DB だけから集める)。2 は呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -121,7 +121,7 @@ export function mergeTables(a, b) {
   return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText) }));
 }
 
-// アプリのリポジトリの SQL のファイルの表と列の一覧に、フォルダ dir にカタログのファイルがあれば、その表と列の一覧を足す(閉じた選択肢を、step 3-2 と step 3-8 の一覧の和にするため)
+// アプリのリポジトリの SQL のファイルの表と列の一覧に、フォルダ dir にカタログのファイルがあれば、その表と列の一覧を足す(閉じた選択肢を、step 3-2 と step 3-7 の一覧の和にするため)
 export function tablesWithCatalog(repo, dir) {
   const fromFiles = listTables(repo, listAccountFiles(repo));
   const file = dir ? path.join(dir, CATALOG_FILE) : null;
@@ -131,15 +131,23 @@ export function tablesWithCatalog(repo, dir) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  const [repo, outDir, ...extra] = process.argv.slice(2);
+  const [repo, outDir, db, ...extra] = process.argv.slice(2);
   if (!repo || extra.length > 0) {
-    console.error('使い方: node scripts/list-account-files.mjs "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"]。アプリのリポジトリのパスを渡してください。');
+    console.error('理由: 引数が、node scripts/list-account-files.mjs "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] ["<DB の種類か なし>"] の形でない。');
+    console.error('ユーザーが次にすること: アプリのリポジトリのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
   if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) {
-    console.error(`${repo} はフォルダでない。アプリのリポジトリのフォルダのパスを渡してください。`);
+    console.error(`理由: ${repo} はフォルダでない。`);
+    console.error('ユーザーが次にすること: アプリのリポジトリのフォルダのパスを確かめてから、もう一度実行する。');
     process.exit(2);
   }
   const files = listAccountFiles(repo, outDir);
   console.log(JSON.stringify({ files, tables: listTables(repo, files) }, null, 2));
+  if (files.length === 0 && db === 'なし') {
+    console.error('理由: 既存のアカウントが見つからない。');
+    console.error('ユーザーが次にすること: seed か fixture か設計書にアカウントを持つリポジトリのパスか、DB の接続の方法を渡してから、もう一度実行する。');
+    process.exit(1);
+  }
+  if (files.length === 0 && db !== undefined) process.exit(3);
 }

@@ -64,7 +64,8 @@ export function htmlOf(list, template) {
 function main(args) {
   const [listPath, outDir, ...extra] = args;
   if (!listPath || !outDir || extra.length > 0) {
-    console.error('使い方: node scripts/build-outputs.mjs "<集めたアカウントの一覧の JSON のパス>" "<書く先のフォルダ>"。2 つのパスを渡してください。');
+    console.error('理由: 引数が、node scripts/build-outputs.mjs "<集めたアカウントの一覧の JSON のパス>" "<書く先のフォルダ>" の形でない。');
+    console.error('ユーザーが次にすること: 2 つのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
   let list;
@@ -75,17 +76,23 @@ function main(args) {
     fill = fs.readFileSync(path.join(assets, 'fill-users-env.mjs'), 'utf8');
     html = fs.readFileSync(path.join(assets, '既存のアカウント.html'), 'utf8');
   } catch (e) {
-    console.error(`一覧か型のファイルを読めない(${e.message})。一覧のパスと、スキルの assets/ の 2 つのファイルを確かめてください。`);
+    console.error(`理由: 一覧か型のファイルを読めない(${e.message})。`);
+    console.error('ユーザーが次にすること: 一覧のパスと、スキルの assets/ の 2 つのファイルを確かめてから、もう一度実行する。');
     process.exit(2);
   }
   if (!Array.isArray(list.accounts) || list.accounts.length === 0) {
-    console.error(`${listPath} に accounts がない。merge-accounts.mjs で一覧を作り直してください。`);
+    console.error(`理由: ${listPath} に accounts がない。`);
+    console.error('ユーザーが次にすること: merge-accounts.mjs で一覧を作り直してから、もう一度実行する。');
     process.exit(2);
   }
   const template = templateOf(list);
   const errors = checkTemplate(template, list);
   for (const m of errors) console.error(m);
-  if (errors.length > 0) process.exit(1);
+  if (errors.length > 0) {
+    console.error(`理由: 書いた雛形が、アカウントごとの ID、ROLE、空の PASSWORD の 3 行を持たない(${errors.length} か所。上の行)。`);
+    console.error('ユーザーが次にすること: 上の行が指す利用者の ID と ROLE を、集めたアカウントの一覧で確かめてから、もう一度実行する。');
+    process.exit(1);
+  }
   fs.mkdirSync(path.join(outDir, 'info'), { recursive: true });
   fs.writeFileSync(path.join(outDir, 'users.env.template'), template);
   fs.writeFileSync(path.join(outDir, 'fill-users-env.mjs'), fill, { mode: 0o755 });

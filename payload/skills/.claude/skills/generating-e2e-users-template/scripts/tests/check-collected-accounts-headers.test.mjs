@@ -120,7 +120,7 @@ try {
   const noTitleList = JSON.parse(fs.readFileSync(path.join(noTitleDir, '集めたアカウントの一覧.json'), 'utf8'));
   assert.deepEqual(noTitleList.accounts.map((a) => a.role), ['北店のviewer', '北店のviewer'], '区分の欄がないときは ROLE を変えない');
   assert.equal(noTitleList.sameRoleCount, 2, 'ROLE が同じ利用者の数を一覧に入れる');
-  assert.ok(mg.stdout.includes('ROLE が同じ利用者: 2 人'), 'ROLE が同じ利用者の数を標準出力に出す');
+  assert.equal(JSON.parse(mg.stdout).sameRoleCount, 2, 'ROLE が同じ利用者の数を、標準出力の一覧に出す');
   // 権限か所属を 2 組以上持つ利用者が、片方の組で別の人と重なるときも、組ごとに比べて区分を足す
   const multi = mergeAccounts({
     accounts: [

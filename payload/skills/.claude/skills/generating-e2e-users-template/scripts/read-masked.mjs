@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。setting-up-e2e-testing の同じ名前のスクリプトの写しで、このスキルにないスクリプトを指す 2 か所の文を、このスキルの中の名前に直し、2 周目の前後の字の判定に _ を含めたもの
+// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>...
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: なし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)
@@ -284,7 +284,7 @@ export function maskLines(text, { code = false, known = [], seen = [], stdin = f
 }
 
 function main(args) {
-  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); console.error(`理由: 呼び出しの誤り(${m})。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
   let range = null;
   let grep = null;
   let secretsDir = '';
@@ -361,6 +361,10 @@ function main(args) {
     summary.push(`伏せた行: ${file}: ${marks.length > 0 ? marks.join('、') : 'なし'}`);
   }
   for (const s of summary) console.log(s);
+  if (unreadable) {
+    console.error('理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。');
+    console.error('ユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。');
+  }
   process.exit(unreadable ? 1 : 0);
 }
 

@@ -14,7 +14,7 @@ export const ACTIVE = ['有効', '無効', '決まらない'];
 const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title'];
 const ACCOUNT_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title', 'titleField', 'active', 'exclude', 'evidence'];
 const RESULT_KEYS = ['accounts', 'db', 'dbNotRead', 'undecided'];
-// ユーザーが step 4-2 で除くと決めたかの選択肢。欄がないときは「いいえ」とする
+// ユーザーが step 4-1 の「直す」で除くと決めたかの選択肢。欄がないときは「いいえ」とする
 export const EXCLUDE = ['はい', 'いいえ'];
 // 問い 7 で、DB の接続の方法を渡したのに DB の利用者の表を読まないときの理由の選択肢と、ユーザーに見せる直し方
 export const DB_NOT_READ = {
@@ -186,17 +186,23 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [file, repo, ...extra] = process.argv.slice(2);
   if (!file || !repo || extra.length > 0) {
-    console.error('使い方: node scripts/check-collected-accounts.mjs "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"。2 つのパスを渡してください。');
+    console.error('理由: 引数が、node scripts/check-collected-accounts.mjs "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>" の形でない。');
+    console.error('ユーザーが次にすること: 2 つのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
   let result;
   try { result = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
-    console.error(`${file} を JSON として読めない(${e.message})。JSON の形で書き直してください。`);
+    console.error(`理由: ${file} を JSON として読めない(${e.message})。`);
+    console.error('ユーザーが次にすること: リファレンスの「集めたアカウントの結果の形」の章の形の JSON で書き直してから、もう一度実行する。');
     process.exit(2);
   }
-  // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-8 のカタログの一覧を足したもの
+  // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-7 のカタログの一覧を足したもの
   const errors = checkCollected(result, repo, tablesWithCatalog(repo, path.dirname(path.resolve(file))));
   for (const m of errors) console.error(m);
+  if (errors.length > 0) {
+    console.error(`理由: 集めたアカウントの結果が確かめに合わない(直す箇所は上の ${errors.length} 行)。`);
+    console.error('ユーザーが次にすること: 直す箇所が指すアプリのリポジトリのファイルか、直す点を見直してから、もう一度依頼する。');
+  }
   const count = (v) => (Array.isArray(result.accounts) ? result.accounts.filter((a) => a && a.active === v).length : 0);
   if (errors.length === 0) console.log(`集めたアカウントの結果: ${result.accounts.length} 件(有効 ${count('有効')} 件、無効 ${count('無効')} 件)、確かめに合う${result.dbNotRead ? `。DB を読まなかった理由: ${result.dbNotRead}` : ''}`);
   process.exit(errors.length > 0 ? 1 : 0);

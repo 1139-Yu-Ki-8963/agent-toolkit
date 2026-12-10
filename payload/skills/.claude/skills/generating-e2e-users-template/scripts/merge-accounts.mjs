@@ -2,7 +2,7 @@
 // 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。同じ所属の同じ権限((所属, 権限) の組)をほかのアカウントも持つアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE がほかのアカウントと同じアカウントの数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
 // 引数: "<一時フォルダのパス>" [--at "<集めた日時>"](--at がないときは、今の日時を YYYY-MM-DD HH:MM で入れる)
 // 読むもの: <一時フォルダのパス>/集めたアカウントの結果.json、<一時フォルダのパス>/DB の利用者の行.json(あるときだけ)
-// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に件数と、ROLE が同じ利用者の数(1 人以上のとき)と、DB を読まなかった理由を出す)
+// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に、書いた一覧と同じ JSON を出す)
 // 終了コード: 0 は書いた。1 はまとめたアカウントが 0 件か、active が「有効」「無効」のどちらでもない件がある。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -115,7 +115,7 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   // 区分を足すために持った値は、一覧に書かない(ROLE と根拠に入れたため)
   for (const a of accounts) { delete a.pairs; delete a.titles; delete a.titleFields; }
   const files = [...new Set((result.accounts || []).flatMap((a) => (a.evidence || []).map((x) => x.path)).filter(Boolean))].sort(byText);
-  // DB を読まなかった理由は、step 3-9 の結果(利用者の表が決まらない)か、step 3-13 の行(上限を超え、条件がない)のどちらかから取る
+  // DB を読まなかった理由は、step 3-8 の結果(利用者の表が決まらない)か、step 3-9 の行(上限を超え、条件がない)のどちらかから取る
   const dbNotRead = result.dbNotRead
     ? { reason: result.dbNotRead, fix: DB_NOT_READ[result.dbNotRead] || '' }
     : dbRows?.notRead ? { reason: dbRows.notRead.reason, fix: dbRows.notRead.fix } : null;
@@ -131,14 +131,16 @@ function main(args) {
   }
   const [tmp, ...extra] = rest;
   if (!tmp || extra.length > 0 || at === undefined) {
-    console.error('使い方: node scripts/merge-accounts.mjs "<一時フォルダのパス>" [--at "<集めた日時>"]。一時フォルダのパスを渡してください。');
+    console.error('理由: 引数が、node scripts/merge-accounts.mjs "<一時フォルダのパス>" [--at "<集めた日時>"] の形でない。');
+    console.error('ユーザーが次にすること: 一時フォルダのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
   const read = (name, must) => {
     const f = path.join(tmp, name);
     if (!must && !fs.existsSync(f)) return null;
     try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {
-      console.error(`${f} を JSON として読めない(${e.message})。前の step がこのファイルを書いたかを確かめてください。`);
+      console.error(`理由: ${f} を JSON として読めない(${e.message})。`);
+      console.error('ユーザーが次にすること: 前の step がこのファイルを書いたかを確かめてから、もう一度実行する。');
       process.exit(2);
     }
   };
@@ -146,13 +148,18 @@ function main(args) {
   const dbRows = read('DB の利用者の行.json', false);
   const { errors, list } = mergeAccounts(result, dbRows, at || nowText());
   for (const m of errors) console.error(m);
-  if (errors.length > 0) process.exit(1);
+  if (errors.length > 0) {
+    console.error(`理由: 集めたアカウントをまとめられない(${errors.length} か所。上の行)。`);
+    console.error('ユーザーが次にすること: 上の行が指すアカウントの active の値を確かめてから、もう一度実行する。');
+    process.exit(1);
+  }
   if (list.count === 0) {
-    console.error('まとめたアカウントが 0 件。seed か fixture か設計書にアカウントを持つリポジトリのパスか、DB の接続の方法を渡してください。');
+    console.error('理由: 既存のアカウントが見つからない(まとめたアカウントが 0 件)。');
+    console.error('ユーザーが次にすること: seed か fixture か設計書にアカウントを持つリポジトリのパスか、DB の接続の方法を渡してから、もう一度実行する。');
     process.exit(1);
   }
   fs.writeFileSync(path.join(tmp, '集めたアカウントの一覧.json'), JSON.stringify(list, null, 2) + '\n');
-  console.log(`集めたアカウントの一覧: ${list.count} 件${list.sameRoleCount > 0 ? `(ROLE が同じ利用者: ${list.sameRoleCount} 人)` : ''}${list.scope.dbNotRead ? `(DB を読まなかった理由: ${list.scope.dbNotRead.reason})` : ''}`);
+  console.log(JSON.stringify(list, null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main(process.argv.slice(2));

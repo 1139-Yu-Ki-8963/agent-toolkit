@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 目的: 読み取り専用の接続で DB のカタログ(PostgreSQL と MySQL は information_schema の columns、SQLite は sqlite_master と pragma table_info)を読み、表の名前と、表ごとの列の名前(パスワード、ハッシュ、トークン、秘密の値の名前の列を除く)の一覧を、DB の利用者の表と列の対応の閉じた選択肢に足すために書く。
-// 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<ツールのフォルダ>" "<一時フォルダのパス>"
+// 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<ツールのフォルダ>" "<一時フォルダのパス>" ["<アプリのリポジトリのパス>"]
 // 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB のカタログ(表と列の名前だけで、行の値は読まない)
-// 書くもの: <一時フォルダのパス>/DB の表と列の一覧.json({"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]})。標準出力にも同じ JSON を出す
+// 書くもの: <一時フォルダのパス>/DB の表と列の一覧.json({"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]})。標準出力には、アプリのリポジトリのパスがないときは同じ JSON を、あるときは、リポジトリの SQL のファイルの表と列の一覧にカタログの一覧を足した JSON を出す
 // 終了コード: 0 は読んだ(0 件を含む)。1 は環境変数がないか、接続かカタログの問い合わせに失敗した。2 は呼び出しの誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { kindOf, loadDriver } from './read-db-users.mjs';
-import { IDENT, SECRET_NAME, CATALOG_FILE } from './list-account-files.mjs';
+import { IDENT, SECRET_NAME, CATALOG_FILE, tablesWithCatalog } from './list-account-files.mjs';
 
 // 文字の並びをコードポイントの順で比べる(2 回流したときに同じ並びにするため)
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -71,18 +71,21 @@ export async function readCatalog(kind, url, toolsDir) {
 }
 
 async function main(args) {
-  const [kindText, envName, toolsDir, tmp, ...extra] = args;
+  const [kindText, envName, toolsDir, tmp, repo, ...extra] = args;
   if (!kindText || !envName || !toolsDir || !tmp || extra.length > 0) {
-    console.error('使い方: node scripts/read-db-catalog.mjs "<DB の種類>" "<環境変数の名前>" "<ツールのフォルダ>" "<一時フォルダのパス>"。4 つの引数を渡してください。');
+    console.error('理由: 引数が、node scripts/read-db-catalog.mjs "<DB の種類>" "<環境変数の名前>" "<ツールのフォルダ>" "<一時フォルダのパス>" ["<アプリのリポジトリのパス>"] の形でない。');
+    console.error('ユーザーが次にすること: 4 つか 5 つの引数を渡して、もう一度実行する。');
     process.exit(2);
   }
   const kind = kindOf(kindText);
   if (!kind) {
-    console.error(`DB の種類 ${kindText} は PostgreSQL、MySQL、SQLite のどれでもない。3 つのどれかを渡してください。`);
+    console.error(`理由: DB の種類 ${kindText} は PostgreSQL、MySQL、SQLite のどれでもない。`);
+    console.error('ユーザーが次にすること: DB の種類を PostgreSQL、MySQL、SQLite のどれかにした接続の方法を渡して、もう一度依頼する。');
     process.exit(2);
   }
   if (!fs.existsSync(tmp) || !fs.statSync(tmp).isDirectory()) {
-    console.error(`${tmp} はフォルダでない。一時フォルダのパスを渡してください。`);
+    console.error(`理由: ${tmp} はフォルダでない。`);
+    console.error('ユーザーが次にすること: 一時フォルダのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
   const url = process.env[envName];
@@ -100,7 +103,8 @@ async function main(args) {
   }
   const text = JSON.stringify({ tables }, null, 2);
   fs.writeFileSync(path.join(tmp, CATALOG_FILE), text + '\n');
-  console.log(text);
+  // アプリのリポジトリのパスがあるときは、実行者が 2 つの一覧を手で足さずに済むように、足した一覧を出す
+  console.log(repo ? JSON.stringify({ tables: tablesWithCatalog(repo, tmp) }, null, 2) : text);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) await main(process.argv.slice(2));
