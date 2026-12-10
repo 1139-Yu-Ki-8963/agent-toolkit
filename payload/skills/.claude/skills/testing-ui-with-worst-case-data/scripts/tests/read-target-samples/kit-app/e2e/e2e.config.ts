@@ -1,6 +1,9 @@
 import { defineConfig } from 'e2e';
+import { credentialsFromSecrets } from './lib/users.mjs';
 export default defineConfig({
-  tests: 'tests/**/*.e2e.ts',
-  output: '.e2e',
+  tests: ['lib/**/*.e2e.ts', 'cases/**/*.e2e.ts'],
+  output: 'work/.e2e',
+  log: 'work/logs/app.log',
+  credentials: credentialsFromSecrets(),
   targets: [],
 });

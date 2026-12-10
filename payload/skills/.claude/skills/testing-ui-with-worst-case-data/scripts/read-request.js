@@ -2,10 +2,10 @@
 // 依頼の文の写し(request.txt)と、AI が項目ごとに依頼の文の引用を書いた request.json から、引用が request.txt の中にあるかを確かめ、引用から値を取り出して confirmed-request.json を書く。
 // 使い方: node read-request.js --tmp <一時フォルダ>
 // 入力: <一時フォルダ>/request.txt(依頼の文の全文そのまま)、<一時フォルダ>/request.json
-//   request.json の形(references/schemas/request.schema.json): { target、writeTo、reportTo、devUrl、scope、normalWidth、wideWidth: { "quote": "<依頼の文の引用>" } か "ない"、noReport: { "answer": "はい"|"いいえ"|"決まらない", "quote": "<引用。はいのとき要る>" } }
+//   request.json の形(references/schemas/request.schema.json): { target、writeTo、devUrl、scope、normalWidth、wideWidth: { "quote": "<依頼の文の引用>" } か "ない"、noReport: { "answer": "はい"|"いいえ"|"決まらない", "quote": "<引用。はいのとき要る>" } }
 //   noReport は、問い「依頼の文が、レポートは要らず、点検用のデータと切り替えだけを作ると書いているか」の答え。
-// 値の取り出し方: target、writeTo、reportTo は引用の中の最初のパス(「/」を持つ語か、拡張子を持つ語。~/ ./ ../ / で始まってよい)、devUrl は最初の http(s) の URL、normalWidth と wideWidth は最初の「<数>px」の数(320 以上の整数)、scope は引用に`でくくった語があればその中、なければ引用そのまま。取り出せないときは外れにする。writeTo と reportTo は、フォルダのパスとする。取り出したパスの最後の部分が拡張子を持つ(ファイルの名前に見える)ときは、外れ「<項目>: フォルダのパスでない(<パス>)。書く先とレポートの置き場は、フォルダのパスを書く」にする。
-// 出力: <一時フォルダ>/confirmed-request.json = { target, writeTo, reportTo, devUrl, scope, normalWidth, wideWidth, range }。依頼の文に書かれていない項目は "ない"。range は "点検用のデータと切り替えだけ"(noReport が はい)か "すべての流れ"。noReport が はい のとき reportTo は "なし"。devUrl が "ない" のときも "ない" のまま(既定の値で埋めない)。
+// 値の取り出し方: target と writeTo は引用の中の最初のパス(「/」を持つ語か、拡張子を持つ語。~/ ./ ../ / で始まってよい)、devUrl は最初の http(s) の URL、normalWidth と wideWidth は最初の「<数>px」の数(320 以上の整数)、scope は引用に`でくくった語があればその中、なければ引用そのまま。取り出せないときは外れにする。writeTo は、フォルダのパスとする。取り出したパスの最後の部分が拡張子を持つ(ファイルの名前に見える)ときは、外れ「writeTo: フォルダのパスでない(<パス>)。書く先は、フォルダのパスを書く」にする。崩れのレポートを書くフォルダは、依頼から読まず、read-target.js が e2e/ の reports/ に決める。
+// 出力: <一時フォルダ>/confirmed-request.json = { target, writeTo, devUrl, scope, normalWidth, wideWidth, range }。依頼の文に書かれていない項目は "ない"。range は "点検用のデータと切り替えだけ"(noReport が はい)か "すべての流れ"。devUrl が "ない" のときも "ない" のまま(既定の値で埋めない)。
 // 終了コード: 0 は合格(標準出力に「書いた:」の 1 行)、1 は外れあり(標準出力に「外れ: <道>: <理由>」を 1 行ずつ。2 回直しても外れた 3 回目は「止まる:」で 3)、3 は止まる(決まらない)、2 は呼び出しの誤り。
 'use strict';
 const fs = require('fs');
@@ -13,7 +13,7 @@ const path = require('path');
 const { checkFacts, finish, readJson } = require('./facts.js');
 
 const USAGE = '使い方: node read-request.js --tmp <一時フォルダ>\n';
-const FIELDS = ['target', 'writeTo', 'reportTo', 'devUrl', 'scope', 'normalWidth', 'wideWidth'];
+const FIELDS = ['target', 'writeTo', 'devUrl', 'scope', 'normalWidth', 'wideWidth'];
 const PATH_CHAR = '[^\\s"\'`、。，,;；:：()（）「」『』<>]';
 const PATH_TOKEN = new RegExp(PATH_CHAR + '+', 'g');
 
@@ -32,7 +32,6 @@ function scopeIn(q) { const m = /`([^`]+)`/.exec(q); return (m ? m[1] : q).trim(
 const EXTRACT = {
   target: [pathIn, 'パスの形(「/」か拡張子を持つ語)の語がない'],
   writeTo: [pathIn, 'パスの形(「/」か拡張子を持つ語)の語がない'],
-  reportTo: [pathIn, 'パスの形(「/」か拡張子を持つ語)の語がない'],
   devUrl: [urlIn, 'http か https の URL がない'],
   scope: [scopeIn, '範囲の文字がない'],
   normalWidth: [widthIn, '「<数>px」の形の数がない'],
@@ -52,13 +51,12 @@ function confirm(data, text) {
     const got = fn(v.quote);
     if (got === undefined || got === '') { problems.push({ path: k + '.quote', reason: '引用から値を取り出せない(' + why + ')' }); continue; }
     if ((k === 'normalWidth' || k === 'wideWidth') && got < 320) { problems.push({ path: k + '.quote', reason: '幅 ' + got + ' は 320 以上の整数でない' }); continue; }
-    if ((k === 'writeTo' || k === 'reportTo') && looksLikeFile(got)) { problems.push({ path: k, reason: 'フォルダのパスでない(' + got + ')。書く先とレポートの置き場は、フォルダのパスを書く' }); continue; }
+    if (k === 'writeTo' && looksLikeFile(got)) { problems.push({ path: k, reason: 'フォルダのパスでない(' + got + ')。書く先は、フォルダのパスを書く' }); continue; }
     confirmed[k] = got;
   }
   const nr = data.noReport;
   if (nr.answer === 'はい') inText('noReport.quote', nr.quote);
   const noReport = nr.answer === 'はい';
-  if (noReport) confirmed.reportTo = 'なし';
   confirmed.range = noReport ? '点検用のデータと切り替えだけ' : 'すべての流れ';
   const ordered = {};
   for (const k of FIELDS.concat('range')) ordered[k] = confirmed[k];

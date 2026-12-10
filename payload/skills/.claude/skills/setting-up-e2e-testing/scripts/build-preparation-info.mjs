@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// e2e の準備情報(<e2e のフォルダ>/準備情報.json)の形を確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/準備情報.html の 1 ファイルに作る(step 5-1、5-3、7-5)。
+// e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)の形を確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る(step 5-1、5-3、7-5)。
 // 使い方: node build-preparation-info.mjs <e2e のフォルダ>
 // 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。
 // 2. <e2e のフォルダ>/node_modules の eta で 1 枚の HTML を組む。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
@@ -7,7 +7,7 @@
 // 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出し、ref のリンクは file:// にする。ファイルがないときは警告を出す。
 // 終了コード: 0 は HTML を書いた、1 は準備情報.json が形に合わないか、読めない、2 は呼び出しの誤りか、eta か minisearch を読めない。
 // check-e2e-setup.mjs の確かめ info は、このファイルの SCHEMA と validate を import して使う(HTML は作らない)。
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -33,10 +33,10 @@ const cat = (properties) => ({ type: 'object', required: Object.keys(properties)
 export const CATEGORY_NAMES = ['環境', 'ログイン', 'アカウント', '画面', '画面の部品', 'データ', 'アプリの前提', 'テストの実行', '根拠', '情報の置き場所', '初回の準備', '依存と外部サービス', '既知の初期状態', '確認の方法', 'つまずきやすい点', '用語'];
 export const SUBTITLE = 'テスト用の環境、アカウント、画面、データ、実行の方法';
 export const NOT_WRITTEN = 'リポジトリに書かれていない';
-// アカウント.accounts の欄 kind の値。check-e2e-setup.mjs の accounts も、この 2 つを使う。
-export const ACCOUNT_KINDS = ['テスト専用の利用者', '既にある利用者'];
-// アカウント.passwordFile の value の形。「ない」か、絶対のパス(/ で始まるか、Windows のドライブの字と \ か / で始まる)。
-export const PASSWORD_FILE = '^(ない|/.+|[A-Za-z]:[\\\\/].+)$';
+// アカウント.usersFile の value(利用者の定義のファイルのパス。字のまま)。
+export const USERS_FILE = 'e2e/secrets/users.env';
+// アカウント.addMethod の value の頭(テスト専用の利用者の足し方)。check-e2e-setup.mjs の accounts も、この 4 つを使う。
+export const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
 
 export const SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -76,11 +76,9 @@ export const SCHEMA = {
           elements: list('ログインで使う部品', 'element'),
         }),
         アカウント: cat({
-          accounts: list('テスト用のアカウントの全体', 'account'),
-          // パスワードのファイル(使う人がリポジトリの外に置く)の場所。値は持たない。「ない」か絶対のパス(check-password-file.mjs が出す path)とする。
-          passwordFile: item('パスワードのファイルの場所', { type: 'string', 'x-code': true, pattern: PASSWORD_FILE }),
-          usages: list('テストケースが使うアカウント', 'usage'),
-          facts: list('アカウントの決まり', 'fact'),
+          // 利用者の ID、役割、変数の名前、パスワードは持たない。利用者は、secrets/ の 2 つのファイルだけが持つ。
+          usersFile: item('利用者の定義のファイル', { type: 'string', 'x-code': true, enum: [USERS_FILE] }),
+          addMethod: item('テスト専用の利用者の足し方', { type: 'string', pattern: `^(${ADD_METHODS.slice(0, 3).join('|')}|足せない: \\S)` }),
         }),
         画面: cat({
           language: items('画面の言語', {
@@ -145,18 +143,6 @@ export const SCHEMA = {
       ports: str('使うポート'), envVars: str('要る環境変数'), healthUrl: code('応答を確かめる URL'), ref,
     }),
     element: row(['locator', 'how'], { name: str('部品'), locator: code('ロケーター'), how: str('作りと探し方') }),
-    account: row(['e2eName', 'kind', 'use', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'howToAdd', 'status'], {
-      name: str('名前'), e2eName: code('e2e の名前'), kind: str('利用者の種類', { enum: ACCOUNT_KINDS }), use: str('使うか', { pattern: '^(使う|使わない: \\S.*)$' }),
-      session: code('ログインの状態'), role: str('役割'), team: str('所属'),
-      username: code('ユーザー名'), passwordVar: code('パスワードの変数'), howCreated: str('作り方'), howToAdd: str('ないときの足し方'),
-      screens: str('開ける画面'), status: status('ログインの確かめ'),
-      caseIds: ids('「データ:」か準備か手順でこの利用者を使う ID(アカウント.usages に行のない ID)'),
-    }),
-    usage: row(['caseName', 'e2eName', 'role', 'team', 'username', 'passwordVar', 'howCreated', 'caseIds', 'status'], {
-      name: str('名前'), caseName: str('テストケースでの呼び名'), e2eName: code('e2e の名前'), role: str('役割'), team: str('所属'),
-      username: code('ユーザー名'), passwordVar: code('パスワードの変数'), howCreated: str('作り方'), caseIds: ids('使う ID'),
-      status: status('ログインの確かめ'), notCreated: str('作らない理由(テストケースが決めていない仮-番号)'),
-    }),
     screen: row(['url', 'howToReach', 'paramSource', 'opened'], {
       name: str('画面'), url: code('URL'), howToReach: str('ログインのあとの最初の画面からのたどり方'),
       paramSource: str('開くのに要る値の作り方'), opened: status('テストで開いたか'),
@@ -581,7 +567,7 @@ function buildSection(slug, key, secSchema, value, refHref) {
     if (p['x-code']) return { kind: 'code', text: v };
     return { text: v };
   };
-  // 1 つの値の節(item。例: アカウント.passwordFile)は、「項目」と「中身」の 1 行の表。
+  // 1 つの値の節(item。例: アカウント.usersFile)は、「項目」と「中身」の 1 行の表。
   if (!secSchema['x-items'] && !secSchema.items && secSchema.properties?.value) {
     const r = { id: key, anchor: `${sectionAnchor}-${key}`, evidence: value.evidence, cells: [{ text: secSchema.title }, cellOf('value', secSchema.properties.value, value.value)] };
     return { key, anchor: sectionAnchor, title: secSchema.title, mode: 'table', columns: [{ title: '項目' }, { title: '中身' }], rows: [r], docs: [{ anchor: r.anchor, name: r.cells[0].text, text: r.cells[1].text }] };
@@ -611,7 +597,7 @@ async function main() {
   const [dirArg] = process.argv.slice(2);
   if (!dirArg) { console.log('呼び出しの誤り: build-preparation-info.mjs <e2e のフォルダ>'); process.exit(2); }
   const e2e = resolve(dirArg);
-  const file = join(e2e, '準備情報.json');
+  const file = join(e2e, 'info', '準備情報.json');
   let data;
   try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.log(`${file}: 読めないか、JSON でない(${e.message})`); process.exit(1); }
   const errors = validate(data);
@@ -656,8 +642,8 @@ async function main() {
   const slugOf = Object.fromEntries(CATS);
   const groupOf = Object.fromEntries(GROUPS.flatMap((g) => g.categories.map((c) => [c, g.label])));
   const groups = GROUPS.map((g) => ({ label: g.label, categories: g.categories.map((name) => ({ name, slug: slugOf[name] })) }));
-  // HTML は <e2e のフォルダ>/準備情報.html にあるので、相対パスはリポジトリのいちばん上へ ../ で戻る。絶対パスは file:// にする。
-  const refHref = (p) => (isAbsolute(p) ? pathToFileURL(p).href : `../${p.split('/').map(encodeURIComponent).join('/')}`);
+  // HTML は <e2e のフォルダ>/reports/準備情報.html にあるので、相対パスはリポジトリのいちばん上へ ../../ で戻る。絶対パスは file:// にする。
+  const refHref = (p) => (isAbsolute(p) ? pathToFileURL(p).href : `../../${p.split('/').map(encodeURIComponent).join('/')}`);
   const catSchemas = SCHEMA.properties.categories.properties;
   const pages = CATS.map(([name, slug]) => ({
     name, slug, group: groupOf[name],
@@ -686,7 +672,8 @@ async function main() {
     shapeNote: c.環境.shape.shape.value === '実行のたびに立てて止める' ? 'テスト用の環境は、実行のたびに立てて、終わったら止めます。' : '起動済みのテスト専用の環境を使い、起動も停止もしません。',
     links: { checks: `#${slugOf['確認の方法']}`, first: `#${slugOf['初回の準備']}` },
   });
-  const out = join(e2e, '準備情報.html');
+  const out = join(e2e, 'reports', '準備情報.html');
+  mkdirSync(join(e2e, 'reports'), { recursive: true });
   writeFileSync(out, html);
 
   console.log(`${out} を 1 ファイルで書いた(カテゴリー ${pages.length} 件と「はじめに」)。検索の項目は ${docs.length} 件。`);

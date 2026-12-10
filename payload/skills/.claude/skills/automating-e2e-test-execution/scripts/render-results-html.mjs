@@ -1,13 +1,77 @@
 #!/usr/bin/env node
 // 結果のファイル、元のテストケースの md、仕分け、突き合わせの表「テストケースの修正の提案」、記録の最後の節から、テスト結果のレポートの HTML を書く(step 7-3)。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node render-results-html.mjs <工程> <結果のファイルのパス> <レポートの出力先のフォルダ>
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(テストケースの場所-<工程>.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
-// 書く先: <レポートの出力先のフォルダ>/結果-<工程>-<番号>.html(番号は結果のファイル 結果-<工程>-<番号>.md と同じ)。1 行目に書いたパスを出す。
-// 準備情報.json の アカウント.passwordFile(「ない」か絶対のパス)が指すパスワードのファイルの値は、HTML に書くすべての字で「<パスワードの字>」に伏せる。
+// 使い方: <e2e のフォルダ> をカレントのフォルダにして node render-results-html.mjs <工程> <結果のファイルのパス>
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
+// 元の md は読むだけで、書き換えない。
+// 書く先: reports/結果-<工程>-<番号>.html(番号は結果のファイル cases/<工程>/結果-<番号>.md と同じ。人が見る HTML は reports/ に置く)。1 行目に書いたパスを出す。
+// secrets/ の 2 つのファイルの利用者の _ID と _PASSWORD の値は、HTML に書くすべての字で「<パスワードの字>」に伏せる。
 // 終了コード: 0 は書けた、1 は同じ名前のファイルが既にある(上書きしない)、2 は呼び出しの誤りか、読むファイルがないか形が違うか、書けない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
+
+// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
+// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
+// どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
+const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
+const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
+// 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
+// (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。
+// 戻り値: { files: [{ file, exists, pairs }](pairs は [変数の名前, 値] の配列)、users: [{ key, name, role, id, password, file }] }。
+// users は users.env が先、ファイルの中は <名前> の順。name は <名前> を英小文字にし、_ を - にした利用者の名前(ログインの状態の名前)。
+function readSecrets() {
+  const files = [];
+  const users = [];
+  for (const file of SECRET_FILES) {
+    let text;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (e.code === 'ENOENT') { files.push({ file, exists: false, pairs: [] }); continue; }
+      throw new Error(`${file} を読めない(${e.code})`);
+    }
+    const pairs = Object.entries(parseEnv(text));
+    files.push({ file, exists: true, pairs });
+    const get = (key, k) => pairs.find(([n]) => n === `E2E_USER_${key}_${k}`)?.[1] ?? '';
+    const keys = [...new Set(pairs.map(([n]) => n.match(USER_VAR)?.[1]).filter(Boolean))].sort();
+    for (const key of keys) users.push({ key, name: key.toLowerCase().replaceAll('_', '-'), role: get(key, 'ROLE'), id: get(key, 'ID'), password: get(key, 'PASSWORD'), file });
+  }
+  return { files, users };
+}
+// 利用者の _ID と _PASSWORD の、min 文字以上の値を、長い順に返す(伏せる値は 4 文字以上、探す値は 6 文字以上)。
+const secretValues = (s, min) => [...new Set(s.users.flatMap((u) => [u.id, u.password]).filter((v) => v.length >= min))].sort((a, b) => b.length - a.length);
+// 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
+// 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
+// generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
+function secretProblems(s) {
+  const out = [];
+  for (const { file, pairs } of s.files) for (const [n] of pairs) if (!USER_VAR.test(n)) out.push(`${file}: 変数 ${n} が、E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれの形でもない`);
+  const where = new Map();
+  for (const u of s.users) {
+    if (where.has(u.key) && where.get(u.key) !== u.file) out.push(`利用者 ${u.key}: ${where.get(u.key)} と ${u.file} の両方にある(1 つのファイルだけに置く)`);
+    where.set(u.key, u.file);
+    for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
+    if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
+    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 足した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
+  }
+  return out;
+}
+// 呼び名ごとに、当たる利用者を引く役割の一覧を返す。_ROLE が呼び名と同じ利用者がいれば、呼び名だけ。いなくて、括弧(半角と全角)と鉤括弧の外の「か」で
+// 2 つ以上に分かれ、分けた役割のどれかに _ROLE が同じ利用者がいる呼び名(「A か B」)は、分けた役割ごと。ほかは、呼び名だけ。
+// 戻り値: [{ role, users }] の配列(users は _ROLE が role と同じ利用者。いないときは空)。
+function rolesOf(name, users) {
+  const has = (r) => users.filter((u) => u.role === r);
+  if (has(name).length > 0) return [{ role: name, users: has(name) }];
+  const parts = [''];
+  let depth = 0;
+  for (const c of name) {
+    if ('(（「'.includes(c)) depth++;
+    else if (')）」'.includes(c) && depth > 0) depth--;
+    if (c === 'か' && depth === 0) parts.push(''); else parts[parts.length - 1] += c;
+  }
+  const roles = parts.map((x) => x.trim()).filter(Boolean);
+  if (roles.length >= 2 && roles.some((r) => has(r).length > 0)) return roles.map((r) => ({ role: r, users: has(r) }));
+  return [{ role: name, users: [] }];
+}
+// ── secrets の利用者の読み取り、ここまで ──
 
 const STYLE = ":root{--bg:#f4f5f7;--card:#ffffff;--fg:#1f2933;--muted:#5b6573;--faint:#6b7480;--line:#d6dae0;--head:#eef0f3;--accent:#1f3a5f;--accent-bg:#e9eef5;--ng:#a12a2a;--ng-bg:#f7ecec;--on-accent:#ffffff;--off-bg:#f0f1f4}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--bg:#181b20;--card:#20242b;--fg:#e5e7eb;--muted:#a7b0bc;--faint:#9aa3af;--line:#343a44;--head:#2a2f37;--accent:#9cb8db;--accent-bg:#1e2a3a;--ng:#f0a3a3;--ng-bg:#3a2224;--on-accent:#181b20;--off-bg:#22262d;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#181b20;--card:#20242b;--fg:#e5e7eb;--muted:#a7b0bc;--faint:#9aa3af;--line:#343a44;--head:#2a2f37;--accent:#9cb8db;--accent-bg:#1e2a3a;--ng:#f0a3a3;--ng-bg:#3a2224;--on-accent:#181b20;--off-bg:#22262d;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 \"Hiragino Sans\",\"Hiragino Kaku Gothic ProN\",\"Noto Sans JP\",\"Yu Gothic\",Meiryo,sans-serif}\na{color:var(--accent)}\n.page{max-width:1180px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px}\n.view{display:flex;flex-direction:column;gap:20px}.view[hidden]{display:none}\nh1{margin:0;font-size:28px;line-height:1.3}h2{margin:0 0 8px;font-size:20px}h3{margin:12px 0 6px;font-size:15px}\n.sub{color:var(--muted);font-size:14px}.small{font-size:12px}.faint{color:var(--faint)}.dim{color:var(--muted)}.b{font-weight:700;margin-bottom:4px}\n.lbl{font-size:12px;color:var(--muted);letter-spacing:.04em}.lbl.warn{color:var(--ng);font-weight:500}\n.mono{font-family:ui-monospace,\"SF Mono\",Menlo,monospace;font-size:13px;white-space:nowrap}\n.box,.card{background:var(--card);border:1px solid var(--line);border-radius:6px}.box{padding:14px 18px}.card{overflow:hidden}\n.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 24px}\n.tmp{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--accent-bg);color:var(--accent);border-radius:4px;padding:0 4px;white-space:nowrap}\n.off{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:4px;white-space:nowrap}\n.pill{display:inline-block;max-width:100%;font-size:12px;font-weight:500;line-height:1.5;padding:1px 8px;border-radius:4px;border:1px solid var(--line);background:var(--head);color:var(--fg);white-space:nowrap}\n.pill.r-pass{background:var(--card);color:var(--fg)}.pill.r-fail{background:var(--ng-bg);border-color:var(--ng-bg);color:var(--ng)}.pill.r-hold{background:var(--card);border-color:var(--accent);color:var(--accent)}.pill.r-none{background:var(--card);border-style:dashed;color:var(--muted)}\ndl dt{font-size:12px;color:var(--muted)}dl dd{margin:2px 0 0}\n.scroll{overflow-x:auto}\n.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;background:var(--head);padding:8px 14px;border-bottom:1px solid var(--line)}.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;min-width:7em}\n.card header{display:flex;gap:12px;align-items:baseline;padding:14px 20px;border-bottom:1px solid var(--line)}.card h3{margin:0;font-size:17px;flex:1}\n.card>dl{margin:0;padding:14px 20px}\n.tmpbox{background:var(--head);border-top:1px solid var(--line);padding:12px 20px;font-size:14px}.tmpbox ul{margin:4px 0 0;padding-left:1.2em}\n.res{border-top:1px dashed var(--line);font-size:14px}\n.num{font-size:24px;font-weight:700;line-height:1.2}.num small{font-size:14px;font-weight:400;color:var(--muted)}.gone{color:var(--fg)}.new{color:var(--ng)}\n.note{font-size:12px;color:var(--muted)}\n.mx{border-collapse:collapse;font-size:13.5px;background:var(--card);width:100%}.mx.wide{min-width:1000px}\n.mx th,.mx td{border:1px solid var(--line);padding:7px 10px;vertical-align:top;text-align:left}.mx td{min-width:6em}.mx td.ln{min-width:0}.mx td.ids{min-width:18em}.mx thead th{background:var(--head);font-size:12px;font-weight:500;color:var(--muted)}\n.ln{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted);text-align:right}.src{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n.k-rule{color:var(--fg);font-weight:700}.k-other{color:var(--accent)}.k-none{color:var(--faint)}\n.covered,.use{background:var(--accent-bg)}.nospec{background:var(--head);color:var(--muted)}.skip{color:var(--muted)}.offc{background:var(--off-bg);color:var(--muted)}\n.miss{color:var(--ng);font-weight:500}\n@media (max-width:760px){.grid3,.grid4{grid-template-columns:minmax(0,1fr)}}";
 const CSS_EXTRA = "\n.layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}\n.side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--card);border-right:1px solid var(--line);padding:18px 12px 24px max(12px,env(safe-area-inset-left,0px))}\n.side[hidden]{display:none}.tocbtn{display:none}\n.stitle{font-size:18px;font-weight:700;padding:0 8px}.ssub{font-size:12px;color:var(--muted);padding:2px 8px 10px}\n.swrow{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:0 4px 12px}.sw{flex:1;text-align:center;padding:6px 0;font-size:14px;color:var(--muted);text-decoration:none}.sw.on{background:var(--accent);color:var(--on-accent);font-weight:700}.sw.none{color:var(--faint)}\n.grp{font-size:12px;color:var(--muted);letter-spacing:.04em;padding:14px 8px 4px;font-weight:500}\n.item{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:6px 10px;border-radius:4px;color:var(--fg);text-decoration:none;font-size:14px}.item>span:first-child{min-width:0}.item:hover{background:var(--head)}.item.on{background:var(--accent-bg);color:var(--accent);font-weight:700}\n.item .cnt{font-size:12px;color:var(--muted);white-space:nowrap}.item.sub2{padding-left:22px;font-size:13px}.item .ask{min-width:0;overflow-wrap:anywhere}\n.page{max-width:1120px;width:100%;margin:0;padding:24px max(16px,env(safe-area-inset-right,0px)) 64px 28px}\n.view{gap:12px}.view>p{margin:0}.crumb{font-size:12px;color:var(--muted)}.view>h1{margin:0}.lead{color:var(--fg);font-size:15px}\n.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 16px;min-width:0}.kpi.warn .num{color:var(--ng)}\n.diff{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.dchip{background:var(--head);border-radius:6px;padding:4px 10px;font-size:13px}.dchip.gone b{color:var(--fg)}.dchip.new b{color:var(--ng)}\n.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}.grid2 ol{margin:4px 0 0;padding-left:1.4em;font-size:14px}\n.rec{display:grid;gap:10px;margin:12px 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:12px}.baselist{margin:0;padding-left:1.2em;max-height:24em;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font-size:14px}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:8px}.page{padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}.kpis,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.rec>div{grid-template-columns:minmax(0,1fr);gap:2px}}\n.side,.side *,.page,.page *{overflow-wrap:anywhere}\n.pill,.mono,.tmp,.off,.role,.chip,.kind{white-space:normal}\n.topnav nav{flex-wrap:wrap}.topnav nav[hidden]{display:none}.topnav a,.topnav span{white-space:nowrap}.topnav span.none{padding:6px 16px;color:var(--faint)}\n.bases summary{cursor:pointer}.bases ul{margin:6px 0 0;padding-left:1.2em;max-height:16em;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\ntr.file th{background:var(--accent-bg);color:var(--accent);font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:500}\n.mx.fx{min-width:1120px}\n.grid21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;font-size:14px}\n.col{display:flex;flex-direction:column;gap:6px}.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}\n.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--head);border-radius:4px;padding:0 6px;text-decoration:none;white-space:nowrap}\n.box ul{margin:4px 0 0;padding-left:1.2em}.num-r{text-align:right;white-space:nowrap}\n.kind{font-size:12px;font-weight:500;border-radius:4px;border:1px solid var(--line);padding:1px 8px;white-space:nowrap}\n.k-欠落{background:var(--head);color:var(--fg)}.k-矛盾{background:var(--ng-bg);border-color:var(--ng-bg);color:var(--ng)}.k-曖昧{background:var(--card);border-color:var(--accent);color:var(--accent)}\n.imp{margin-bottom:4px}.stg{font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}\ndetails.card>summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:7px 16px;font-size:14px;cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary .mono{max-width:16em}\ndetails.card>summary .ck{flex:1 1 8em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details.card[open]>summary{border-bottom:1px solid var(--line)}details.card[open]>summary .ck{white-space:normal;font-weight:700}\ndetails.card:target,details.frow:target{outline:2px solid var(--accent)}\n.cardlist{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}.cardlist>details.card{border:0;border-radius:0;border-top:1px solid var(--line)}.cardlist>details.card:first-child{border-top:0}.cardlist>details.card[open]{box-shadow:inset 3px 0 0 var(--accent)}\n.full{grid-column:1/-1}\n.mx td.nw,.mx td.nw *{white-space:nowrap;overflow-wrap:normal}\n.path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}.pdir{flex:0 100 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbase{flex:0 1 auto;min-width:0}\ndetails.tgroup{margin-top:8px}details.tgroup>summary{padding:8px 4px;cursor:pointer;font-size:14px}details.tgroup>summary .gt{font-weight:700}\ndetails.tmore>summary{padding:6px 4px;cursor:pointer;color:var(--accent);font-size:14px}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}\n.mono-w{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}\n.cards-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.cards-head h2{margin:0}\ndetails.tfile{background:var(--card);border:1px solid var(--line);border-radius:6px;margin-top:8px}details.tfile>summary{padding:8px 14px;cursor:pointer}\n.flist{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}\n.fhead,details.frow>summary{display:grid;grid-template-columns:5.5em 4em minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr);gap:10px;padding:8px 14px;align-items:baseline}\n.fhead{background:var(--head);font-size:12px;color:var(--muted)}details.frow{border-top:1px solid var(--line)}details.frow>summary{cursor:pointer;list-style:none;font-size:13.5px}details.frow>summary::-webkit-details-marker{display:none}\n.fplace,.fprob,.fask{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fplace{color:var(--muted);font-size:12.5px}details.frow[open]>summary .fprob{white-space:normal}\n.fbody{margin:0;padding:6px 14px 12px;display:grid;gap:6px;font-size:14px;background:var(--head)}\n@media (max-width:760px){.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}}\ndetails.fgroup{border-top:1px solid var(--line)}details.fgroup>summary{padding:8px 14px;cursor:pointer;color:var(--accent);font-size:14px;background:var(--head)}\n.empty{padding:24px;text-align:center}\n.hk{font-size:12px;font-weight:500;border-radius:4px;border:1px solid var(--line);padding:1px 8px}.hk-range{background:var(--card);color:var(--fg)}.hk-ref{background:var(--head);border-color:var(--head);color:var(--muted)}.hk-other{background:var(--card);border-style:dashed;color:var(--muted)}\n@media (max-width:760px){.grid21{grid-template-columns:1fr}.topnav{flex-direction:column}.topnav nav{flex-wrap:nowrap}.topnav a,.topnav span.none{flex:1 1 auto;text-align:center;padding:6px 8px;font-size:13px}h1{font-size:24px}}";
@@ -19,18 +83,17 @@ const RESULT = '結果(合格、不合格、保留)';
 const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/g;
 const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テストケースの修正の提案がある|設計書への質問がある|テストケースの修正の提案がある、設計書への質問がある)\))$/u;
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
-const [stage, mdArg, outDir, ...extra] = process.argv.slice(2);
-if (!stage || !mdArg || !outDir || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('render-results-html.mjs <工程> <結果のファイルのパス> <レポートの出力先のフォルダ>');
-const no = path.basename(mdArg).match(new RegExp(`^結果-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.md$`))?.[1];
-if (!no) stop(`結果のファイルの名前が 結果-${stage}-<番号>.md の形でない: ${mdArg}`);
+const [stage, mdArg, ...extra] = process.argv.slice(2);
+if (!stage || !mdArg || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('render-results-html.mjs <工程> <結果のファイルのパス>');
+const CASES = `cases/${stage}`;
+const OUT_DIR = 'reports';
+const no = path.basename(mdArg).match(/^結果-(\d+)\.md$/)?.[1];
+if (!no) stop(`結果のファイルの名前が 結果-<番号>.md の形でない: ${mdArg}`);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
-// 準備情報.json の アカウント.passwordFile が指すパスワードのファイルを node:util の parseEnv で読み、4 文字以上の値を長い順に集める(準備情報.json がないときと、
-// 値が「ない」のときは読まない。「ない」でも絶対のパスでもない値と、ファイルがないか読めないときは 2 で終える)。元の md が字のまま書いたパスワードを、レポートに写さないため。
-let info = null;
-try { info = JSON.parse(fs.readFileSync('準備情報.json', 'utf8')); } catch { info = null; }
-const pwPath = String(info?.categories?.アカウント?.passwordFile?.value ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
-if (pwPath && pwPath !== 'ない' && !path.isAbsolute(pwPath) && !/^[A-Za-z]:[\\/]/.test(pwPath)) stop('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない(check-password-file.mjs が出す path を書く)');
-const hidden = pwPath && pwPath !== 'ない' ? [...new Set(Object.values(parseEnv(read(pwPath))).filter((v) => v.length >= 4))].sort((a, b) => b.length - a.length) : [];
+// secrets/ の 2 つのファイルの利用者の _ID と _PASSWORD の 4 文字以上の値を、長い順に集める(ないファイルは読まない。読めないときは 2 で終える)。
+// 元の md が字のまま書いたパスワードを、レポートに写さないため。
+let hidden = [];
+try { hidden = secretValues(readSecrets(), 4); } catch (e) { stop(e.message); }
 const mask = (s) => hidden.reduce((x, v) => x.split(v).join('<パスワードの字>'), s);
 const esc = (s) => mask(String(s ?? '')).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
@@ -65,7 +128,7 @@ function need(t, names, where) {
 const rt = tables(read(mdArg))[0];
 if (!rt) stop(`${mdArg} に、結果の表がない`);
 need(rt, ['ID', RESULT, '実際の結果', '証跡と不具合の番号'], mdArg);
-const srcPath = read(`テストケースの場所-${stage}.txt`).split('\n')[0].trim();
+const srcPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
 const src = tables(read(srcPath))[0];
 if (!src) stop(`${srcPath} に、テストケースの表がない`);
 need(src, ['ID', '確かめること', '期待結果'], srcPath);
@@ -74,12 +137,12 @@ const results = objs(rt);
 if (results.map((r) => r.ID).join('\u0000') !== objs(src).map((r) => r.ID).join('\u0000')) stop(`${mdArg} の行の ID が、${srcPath} の行の ID と、同じ順で 1 行ずつ同じでない`);
 const cases = results.map((r) => ({ ID: r.ID, 確かめること: srcRows.get(r.ID)['確かめること'], 期待結果: srcRows.get(r.ID)['期待結果'], [RESULT]: r[RESULT], 実際の結果: r['実際の結果'], 証跡と不具合の番号: r['証跡と不具合の番号'] }));
 for (const c of cases) if (!VALUE.test(c[RESULT])) stop(`${mdArg}: ${c.ID} の結果「${c[RESULT]}」が、合格、不合格(アプリの不具合の候補)、保留(理由)のどれでもない`);
-const matchPath = `突き合わせ-${stage}.md`;
+const matchPath = `${CASES}/突き合わせ.md`;
 const pt = tables(read(matchPath)).find((x) => x.title === PROPOSAL);
 if (!pt) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない`);
 need(pt, ['ID', '元の文', '直す案', '根拠', '承認'], matchPath);
 const proposals = objs(pt);
-const sortPath = `仕分け-${stage}.md`;
+const sortPath = `${CASES}/仕分け.md`;
 const st = tables(read(sortPath))[0];
 if (!st) stop(`${sortPath} に、表がない`);
 need(st, ['ID', '分類', '原因', '4 点の点検', '判定(はいの数/人数)', '根拠', '直したか'], sortPath);
@@ -95,7 +158,7 @@ function roundOf(id) {
   return group;
 }
 // 記録は、同じ見出しの節が足されていくので、最後の節だけを読む。
-const recPath = `記録-${stage}.md`;
+const recPath = `${CASES}/記録.md`;
 const recText = read(recPath);
 const at = recText.lastIndexOf(`\n## ${RECORD}`);
 if (at < 0 && !recText.startsWith(`## ${RECORD}`)) stop(`${recPath} に、見出し「${RECORD}」の節がない`);
@@ -104,8 +167,8 @@ const logT = recTables.find((x) => x.title === '実行したコマンド');
 if (!logT) stop(`${recPath} の最後の節に、節「実行したコマンド」の表がない`);
 need(logT, ['時刻', 'コマンド'], `${recPath} の節「実行したコマンド」`);
 
-// 証跡のリンクを、出力先のフォルダから見た相対パスで作る。ないファイルへのリンクは作らない。
-const rel = (p) => path.relative(path.resolve(outDir), path.resolve(p)).split(path.sep).map(encodeURIComponent).join('/');
+// 証跡のリンクを、reports/ から見た相対パスで作る。ないファイルへのリンクは作らない。
+const rel = (p) => path.relative(path.resolve(OUT_DIR), path.resolve(p)).split(path.sep).map(encodeURIComponent).join('/');
 const pathHtml = (p) => { const k = p.lastIndexOf('/') + 1; return `<span class="path"><span class="pdir">${esc(p.slice(0, k))}</span><span class="pbase">${esc(p.slice(k))}</span></span>`; };
 const link = (p) => (fs.existsSync(p) ? `<a href="${esc(rel(p))}">${pathHtml(p)}</a>` : pathHtml(p));
 function evidence(c) {
@@ -217,9 +280,9 @@ const summary = JSON.stringify({ stage, no: +no, md: path.basename(mdArg), ...co
 const script = "var VIEWS=['now','cases','fail','hold','prop','sort','log'];function show(){var h=decodeURIComponent(location.hash.slice(1)),v=h,t=null;if(VIEWS.indexOf(v)<0){var e=h?document.getElementById(h):null,s=e&&e.closest?e.closest('.view'):null;v=s?s.id:'now';t=s?e:null;}document.querySelectorAll('.view').forEach(function(x){x.hidden=x.id!==v;});document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===v);});var sd=document.querySelector('.side');sd.classList.remove('open');sd.querySelector('.tocbtn').setAttribute('aria-expanded','false');if(t){for(var p=t;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;t.scrollIntoView();}else window.scrollTo(0,0);}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tocbtn');if(!b)return;var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');});window.addEventListener('hashchange',show);show();";
 const html = `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(`E2E テストの結果 ${stage} ${no}`)}</title>\n<style>\n${STYLE}${CSS_EXTRA}${CSS_REPORT}\n</style></head><body>\n<div class="layout">\n${side}\n<main class="page">\n${views.join('\n')}\n</main></div>\n<script id="summary" type="application/json">${summary}</script>\n<script>${script}</script></body></html>\n`;
 
-// 出力先のフォルダを作り、同じ名前のファイルが既にあるときは、上書きせずに終了コード 1 で終える。
-const out = path.join(outDir, `結果-${stage}-${no}.html`);
-try { fs.mkdirSync(outDir, { recursive: true }); } catch (e) { stop(`フォルダを作れない: ${outDir}(${e.code})`); }
+// reports/ を作り、同じ名前のファイルが既にあるときは、上書きせずに終了コード 1 で終える。
+const out = `${OUT_DIR}/結果-${stage}-${no}.html`;
+try { fs.mkdirSync(OUT_DIR, { recursive: true }); } catch (e) { stop(`フォルダを作れない: ${OUT_DIR}(${e.code})`); }
 try { fs.writeFileSync(out, html, { flag: 'wx' }); } catch (e) {
   if (e.code === 'EEXIST') { console.log(`既にある: ${out}(上書きしない)`); process.exit(1); }
   stop(`書けない: ${out}(${e.code})`);

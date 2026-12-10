@@ -3,15 +3,15 @@
 // 使い方: node texts-for-user.js <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ(既定は今のフォルダ)>] [種類ごとの引数]
 //   tools-question      step 1-4 の質問の文。--missing <不足しているツールの名前の一覧(読点かカンマ区切り)> --tools-dir <ツールのフォルダ>。
 //   target-question     step 2-5 の質問の文(確かめる部品のファイルか、画面のフォルダのパス)。
-//   place-question      step 2-10 の、置き場を聞く文(書く先のパスとレポートの置き場のうち、依頼の文にないものだけ)。質問が要らないときは標準出力を空にする。<一時フォルダ>/place-question.json に { needed, items: [{ key, words }] } を書く。
-//   place-answer        答えの語(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。--answer <答え> を、質問した項目の数だけ付ける(2 項目なら「書く先のパス=<答え>」と「レポートの置き場=<答え>」)。質問が要らなかったときは --answer なし。
-//   declare             作業の開始の宣言(step 2-10 の最後)。
+//   place-question      step 2-10 の、書く先のパスを聞く文(依頼の文になく、スクリプトが決められないときだけ)。質問が要らないときは標準出力を空にする。<一時フォルダ>/place-question.json に { needed, items: [{ key, words }] } を書く。
+//                       崩れのレポートを書くフォルダは聞かず、target.json の reportsDir(e2e/ の reports/)にする。
+//   place-answer        答えの語(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。書く先のパスを質問したときだけ --answer <答え> を 1 つ付ける。質問が要らなかったときは --answer なし。
+//   declare             作業の開始の宣言(step 2-10 の最後)。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
 //   overwrite-files     step 4-6 の、書き換える既存のファイルの一覧と質問の文(compare.json の比べた結果が「違う」のファイル)。
 //   db-confirm          step 3-15 の、テスト用の DB に入れる行の表示と質問の文(<一時フォルダ>/db-plan.json)。
-//   report-overwrite    step 7-8 の質問の文。
-//   summary-list        step 7-10 の崩れの一覧。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
-//   done                step 7-10 のユーザーへの完了の報告。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、レポートの置き場にあるか、一時フォルダに step 7-14 が写す元があるものだけ足す。
-//   stop                中止の表示。--step <番号> と、--reason <文> --next <文> --artifacts <パスの一覧か なし>、または --preset <tools-declined | overwrite-declined | db-declined | report-declined>(--missing は tools-declined だけ)、または --from-file(<一時フォルダ>/stop.json の reason、next、artifacts)。
+//   summary-list        step 7-7 の崩れの一覧。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
+//   done                step 7-7 のユーザーへの完了の報告。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 7-11 が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
+//   stop                中止の表示。--step <番号> と、--reason <文> --next <文> --artifacts <パスの一覧か なし>、または --preset <tools-declined | overwrite-declined | db-declined>(--missing は tools-declined だけ)、または --from-file(<一時フォルダ>/stop.json の reason、next、artifacts)。
 //   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に足す。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
 // 入力(一時フォルダ): confirmed-request.json(read-request.js)、target.json(read-target.js)、confirmed-input.json(place-answer)、compare.json({ "<最終出力の名前>": [{ path, writePath, result, change }] }。make-switch.js と record-compare が書く)、db-plan.json({ tables, rowCount, env, files: [{ path, result, change }], seqTables。make-db-tests.js が書く)。
 // 終了コード: 0 は正常、2 は呼び出しの誤りか入力を読めない(標準エラーに「失敗:」か「使い方:」)。
@@ -85,14 +85,13 @@ function placeItems(ctx) {
   const out = {};
   // 書く先のパス
   if (route === 'API') out.dest = { how: 'decided', value: 'なし' };
-  else if (route === 'DB') out.dest = { how: 'decided', value: joinDisp(target.kitDir && !none(target.kitDir) ? norm(target.kitDir) : '.', '.e2e/worst-case').replace(/^\.\//, '') };
+  else if (route === 'DB') out.dest = { how: 'decided', value: joinDisp(target.kitDir && !none(target.kitDir) ? norm(target.kitDir) : '.', 'work/worst-case').replace(/^\.\//, '') };
   else if (target.dataFile && !none(target.dataFile) && /\.json$/i.test(target.dataFile)) out.dest = { how: 'decided', value: norm(path.posix.dirname(posix(target.dataFile))) };
   else if (!none(req.writeTo)) out.dest = { how: 'request', value: req.writeTo };
   else out.dest = { how: 'ask' };
-  // レポートの置き場
+  // レポートの置き場。依頼で聞かずに、read-target.js が決めた e2e/ の reports/ にする。
   if (range === DATA_ONLY) out.report = { how: 'decided', value: 'なし' };
-  else if (!none(req.reportTo)) out.report = { how: 'request', value: req.reportTo };
-  else out.report = { how: 'ask' };
+  else out.report = { how: 'decided', value: norm(target.reportsDir) };
   return out;
 }
 const DEST_Q = {
@@ -100,20 +99,14 @@ const DEST_Q = {
   c1: '候補 1(推奨): ' + W_DATA + '。理由: ふだんのデータと並べて置くと、切り替えからふだんのデータと同じ形で読み込めるため。',
   c2: '候補 2: ' + W_COMP + '。',
 };
-const REPORT_Q = {
-  head: '崩れのレポートを書くフォルダを教えてください。',
-  c1: '候補 1(推奨): ' + W_DATA + '。理由: 点検用のデータと同じ場所にまとまり、レポートを探しやすいため。',
-  c2: '候補 2: ' + W_COMP + '。',
-};
 function placeQuestion(ctx) {
   const items = placeItems(ctx), dirs = wordsToDirs(ctx);
   const same = dirs[W_DATA] === dirs[W_COMP];
   const lines = [], asked = [];
-  for (const [key, q, jp] of [['dest', DEST_Q, '書く先のパス'], ['report', REPORT_Q, 'レポートの置き場']]) {
-    if (items[key].how !== 'ask') continue;
-    lines.push(q.head, q.c1);
-    if (!same) lines.push(q.c2);
-    asked.push({ key: jp, words: same ? [W_DATA] : [W_DATA, W_COMP] });
+  if (items.dest.how === 'ask') {
+    lines.push(DEST_Q.head, DEST_Q.c1);
+    if (!same) lines.push(DEST_Q.c2);
+    asked.push({ key: '書く先のパス', words: same ? [W_DATA] : [W_DATA, W_COMP] });
   }
   const doc = { needed: asked.length > 0, items: asked, text: lines.join('\n') };
   fs.writeFileSync(path.join(ctx.tmp, 'place-question.json'), JSON.stringify(doc, null, 2) + '\n');
@@ -121,19 +114,12 @@ function placeQuestion(ctx) {
 }
 function placeAnswer(ctx, answers) {
   const items = placeItems(ctx), dirs = wordsToDirs(ctx);
-  const asked = ['dest', 'report'].filter(k => items[k].how === 'ask');
-  const byKey = {};
-  for (const s of answers) {
-    const m = /^(書く先のパス|レポートの置き場)=([\s\S]*)$/.exec(s);
-    if (m) byKey[m[1] === '書く先のパス' ? 'dest' : 'report'] = m[2];
-    else if (asked.length === 1) byKey[asked[0]] = s;
-    else fail('使い方: 質問が 2 項目のときは、--answer を「書く先のパス=<答え>」「レポートの置き場=<答え>」の形で付ける');
-  }
+  if (answers.length > 1) fail('使い方: --answer は、書く先のパスの答えの 1 つだけを付ける');
   const value = k => {
     const it = items[k];
     if (it.how !== 'ask') return it.value;
-    const ans = byKey[k] === undefined ? fail('答えがない: ' + (k === 'dest' ? '書く先のパス' : 'レポートの置き場')) : byKey[k].trim();
-    if (!ans) fail('答えが空: ' + (k === 'dest' ? '書く先のパス' : 'レポートの置き場'));
+    const ans = answers[0] === undefined ? fail('答えがない: 書く先のパス') : answers[0].replace(/^書く先のパス=/, '').trim();
+    if (!ans) fail('答えが空: 書く先のパス');
     return Object.hasOwn(dirs, ans) ? dirs[ans] : ans;
   };
   const { req, target } = ctx;
@@ -151,6 +137,10 @@ function placeAnswer(ctx, answers) {
     'プロジェクトのフォルダ': target.projectDir || null,
     '部品の名前': target.componentName,
     '対象のファイル': Array.isArray(target.readFiles) ? target.readFiles : [],
+    '準備の一式のフォルダ': none(target.kitDir) ? 'なし' : norm(target.kitDir),
+    '準備の一式の形': target.kitLayout || 'なし',
+    '移す手順': Array.isArray(target.kitMigrate) ? target.kitMigrate : [],
+    'アダプタの置き場': none(target.screensDir) ? 'なし' : norm(target.screensDir),
   };
   fs.writeFileSync(path.join(ctx.tmp, 'confirmed-input.json'), JSON.stringify(input, null, 2) + '\n');
   return '書いた: ' + path.join(ctx.tmp, 'confirmed-input.json') + '\n';
@@ -190,16 +180,17 @@ function outputPaths(ctx, name) {
     case '切り替えの組み込み': return [{ path: joinDisp(dest, 'worst-case-switch.js') }].concat(hasProject ? [] : [{ path: joinDisp(dest, comp + '.worst-case.html') }]);
     case '崩れのレポート': return [{ path: reportPath(inp) }];
     case 'アダプタ': case '調べて合わせた記録': case '合わせ方': {
-      // done は step 7-14 の写しより前に走るので、レポートの置き場に既にあるか、step 7-14 が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
-      const [suffix, src] = DB_FILES[name];
-      const p = joinDisp(inp['レポートの置き場'], comp + suffix);
+      // done は step 7-11 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、step 7-11 が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
+      const [file, src] = DB_FILES[name];
+      if (none(inp['アダプタの置き場'])) return [];
+      const p = joinDisp(inp['アダプタの置き場'], file);
       return fs.existsSync(path.resolve(ctx.cwd, p)) || fs.existsSync(path.join(ctx.tmp, src)) ? [{ path: p }] : [];
     }
     default: return [];
   }
 }
-// DB の道で step 7-14 がレポートの置き場に写す最終出力の、名前の後ろと、写すかを決める一時フォルダのファイル。
-const DB_FILES = { 'アダプタ': ['.adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['.adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['.adjust.json', 'adjust.json'] };
+// DB の道で step 7-11 が準備の一式の screens/<部品の名前>/ に写す最終出力の、ファイルの名前と、写すかを決める一時フォルダのファイル。
+const DB_FILES = { 'アダプタ': ['adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['adjust.json', 'adjust.json'] };
 function reportPath(inp) { return joinDisp(inp['レポートの置き場'], inp['部品の名前'] + '.崩れのレポート.html'); }
 // その実行で作る最終出力の行(最終出力の表の順)。chat は、チャットへの表示の行。
 function outputRows(inp) {
@@ -217,12 +208,21 @@ function declare(ctx) {
   const v = x => (none(x) ? 'なし' : x);
   lines.push('- 対象のパス: ' + v(inp['対象のパス']));
   lines.push('- 書く先のパス: ' + v(inp['書く先のパス']));
-  lines.push('- レポートの置き場: ' + v(inp['レポートの置き場']));
   lines.push('- 作る範囲: ' + inp['作る範囲']);
   lines.push('- 開発サーバーの URL: ' + v(inp['開発サーバーの URL']));
   lines.push('- 点検する範囲: ' + (inp['点検する範囲'] === null || none(inp['点検する範囲']) ? 'スクリプトが決める' : inp['点検する範囲']));
   lines.push('- 対象のファイル: ' + list(inp['対象のファイル']));
   for (const r of outputRows(inp)) lines.push('- 成果物: ' + r.name + '(' + (r.chat ? 'チャットに表示' : outputPaths(ctx, r.name).map(p => p.path).join('、')) + ')');
+  return lines.join('\n') + '\n' + migrateBlock(inp);
+}
+// 準備の一式が前の形のときの、新しい形へ移す手順の塊。前の形でないときは空の文字。スキルは使う人のファイルを消さず、移さない。
+function migrateBlock(inp) {
+  if (inp['準備の一式の形'] !== '前の形') return '';
+  const kit = inp['準備の一式のフォルダ'];
+  const lines = ['', '**準備の一式を新しい形へ移す手順**', '- 一式のフォルダ: ' + kit];
+  for (const m of inp['移す手順'] || []) lines.push('- ' + m.from + ' → ' + m.to);
+  lines.push('- 移し方: 使う人が、書いたファイルを消さずに上の行のとおりに移し、setting-up-e2e-testing を実行し直して e2e.config.ts の読み込み(./services/ を ./lib/services/)と tests の探す先(lib/ と cases/)を書き直す。リポジトリの外に置いた前のパスワードのファイルは、中身を secrets/users.env の利用者ごとの 3 行の形に書き直して置く。');
+  lines.push('- この実行: 前の形のパスのまま点検し、点検のテストを ' + kit + '/work/worst-case/ に、アダプタを ' + kit + '/screens/ に、崩れのレポートを ' + kit + '/reports/ に書く。');
   return lines.join('\n') + '\n';
 }
 function overwriteFiles(ctx) {
@@ -239,7 +239,6 @@ function dbConfirm(ctx) {
   const seqText = seq.length ? seq.join('、') + ' の採番が、入れた行の数だけ進む' : '進まない';
   return ['**テスト用の DB に入れる行**', '- 入れる表: ' + list(p.tables || []), '- 行の数: ' + p.rowCount, '- 使う環境: ' + p.env, '- 足すファイル: ' + list(add), '- 書き換えるファイル: ' + list(rewrite), '- 採番: ' + seqText].join('\n') + '\n\nこの表に、点検用の行を入れてよいですか。入れた行は、テストの終わりに消し、件数が入れる前と同じかを確かめます。\n';
 }
-function reportOverwrite(ctx) { return reportPath(ctx.input) + ' が既にあり、中身が違います。上書きしてよいですか。\n'; }
 function summaryList(ctx, a) {
   let n;
   if (a.counts) n = a.counts.split(',').map(s => s.trim());
@@ -260,18 +259,14 @@ function done(ctx) {
   for (const r of rows) {
     if (r.chat) continue;
     if (r.optional && !outputPaths(ctx, r.name).length) continue;
-    lines.push('- ' + r.name + ': ' + outputPaths(ctx, r.name).map(p => p.path + (p.result === '同じ' ? '(変更なし)' : '')).join('、'));
+    lines.push('- ' + r.name + ': ' + outputPaths(ctx, r.name).map(p => p.path + (p.result === '同じ' ? '(変更なし)' : p.result === '違う' ? '(書き換えた)' : '')).join('、'));
   }
-  return lines.join('\n') + '\n';
+  return lines.join('\n') + '\n' + migrateBlock(inp);
 }
 const PRESETS = {
   'tools-declined': (a) => ({ step: '1-4', reason: (a.missing ? a.missing.split(/[、,]/).map(s => s.trim()).join('、') : fail('使い方: --missing がない')) + ' がないか、版が表と違う。', next: 'インストールしてから、もう一度実行する。', artifacts: 'なし' }),
   'overwrite-declined': () => ({ step: '4-6', reason: 'ユーザーが既存のファイルの書き換えをやめた。', next: '組み込むときは、もう一度実行する。', artifacts: 'なし' }),
   'db-declined': () => ({ step: '3-15', reason: 'ユーザーがテスト用の DB に行を入れることをやめた。', next: '入れる表と環境を確かめてから、もう一度実行する。', artifacts: 'なし' }),
-  'report-declined': (a, ctx) => {
-    const written = ['点検用のデータ', '切り替えの組み込み'].flatMap(k => ctx.compare[k] || []).filter(e => e.result === 'なし' || e.result === '違う').map(e => e.path);
-    return { step: '7-8', reason: 'ユーザーが崩れのレポートのファイルの上書きをやめた。', next: '既にあるファイルを残すときは、レポートの置き場に別のフォルダを書いて、もう一度実行する。', artifacts: list([...new Set(written)]) };
-  },
 };
 function stop(ctx, a) {
   let s;
@@ -312,7 +307,7 @@ function run(argv) {
   const k = a.kind;
   const needs = {
     'tools-question': [], 'target-question': [], 'place-question': ['request', 'target'], 'place-answer': ['request', 'target'],
-    declare: ['input'], 'overwrite-files': [], 'db-confirm': [], 'report-overwrite': ['input'], 'summary-list': ['input'], done: ['input'], stop: [], 'record-compare': [],
+    declare: ['input'], 'overwrite-files': [], 'db-confirm': [], 'summary-list': ['input'], done: ['input'], stop: [], 'record-compare': [],
   };
   if (!Object.hasOwn(needs, k)) fail('使い方: 種類が ' + Object.keys(needs).join('、') + ' のどれでもない');
   const ctx = loadCtx(a, needs[k]);
@@ -324,7 +319,6 @@ function run(argv) {
     case 'declare': return declare(ctx);
     case 'overwrite-files': return overwriteFiles(ctx);
     case 'db-confirm': return dbConfirm(ctx);
-    case 'report-overwrite': return reportOverwrite(ctx);
     case 'summary-list': return summaryList(ctx, a);
     case 'done': return done(ctx);
     case 'stop': return stop(ctx, a);

@@ -6,7 +6,6 @@
   "required": [
     "target",
     "writeTo",
-    "reportTo",
     "devUrl",
     "scope",
     "normalWidth",
@@ -18,9 +17,6 @@
       "$ref": "#/$defs/quoteOrNone"
     },
     "writeTo": {
-      "$ref": "#/$defs/quoteOrNone"
-    },
-    "reportTo": {
       "$ref": "#/$defs/quoteOrNone"
     },
     "devUrl": {

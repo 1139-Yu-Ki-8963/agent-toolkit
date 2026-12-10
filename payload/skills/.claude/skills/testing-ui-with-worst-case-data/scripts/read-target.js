@@ -6,11 +6,11 @@
 //     入口、パッケージの名前、API の候補、API の呼び出しの部品(api.members.list(...) の先)の道筋の文字、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
 //   node read-target.js --decide --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     <一時フォルダ>/target-answers.json(実行者が target-questions.json の問いに書いた答え)を確かめ、点検の道、ふだんのデータのファイル、部品の名前などを決めて、<一時フォルダ>/target.json を書く。
-// 入力: confirmed-request.json(read-request.js が書く形。項目 target、writeTo、reportTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
+// 入力: confirmed-request.json(read-request.js が書く形。項目 target、writeTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
 //   target-answers.json の形: { "answers": [ { "id": "q1-1", "answer": "はい"|"いいえ"|"決まらない", "evidence": { "file", "line", "quote" } } ] }
 //   「はい」の答えは evidence(ファイル、行、その行の文字そのまま 4 文字以上)を持つ。問いの id は target-questions.json の questions の id。
 // 出力: 標準出力に書いたファイルの名前か、外れた所(`外れ: <JSON の道>: <理由>`)か、中止の 3 行(理由、ユーザーが次にすること、中止までの成果物)。
-// target.json の欄: route("ブラウザ側"|"DB"|"API")、dataFile、dataVar(データの変数の名前。JSON のときと、ないときは null)、project、projectDir、repoRoot、componentName、entryFiles、e2eTestDir、kitDir、apiPath、storageStatePath、targetFiles、tracedFiles、readFiles、serverTemplateFiles、serverCode、serverScripts、packages、
+// target.json の欄: route("ブラウザ側"|"DB"|"API")、dataFile、dataVar(データの変数の名前。JSON のときと、ないときは null)、project、projectDir、repoRoot、componentName、entryFiles、e2eTestDirs、kitDir、kitLayout("新しい形"|"前の形"|null)、kitMigrate(前の形の一式を新しい形へ移す手順 [{ from, to }])、reportsDir(崩れのレポートを書く e2e/ の reports/。一式があればその reports/、なければ <repoRoot か projectDir>/e2e/reports)、screensDir(DB の道だけ。<一式>/screens/<部品の名前>)、apiPath、storageStatePath、targetFiles、tracedFiles、readFiles、serverTemplateFiles、serverCode、serverScripts、packages、
 //   measure({ url、page、root、db、api、storageState、file、width、maxWidth、scope、worstCaseHtml、base のうち使うものだけ。パスは絶対パス。measure-breaks.js --config-from の入力と同じ名前。scope は依頼の「点検する範囲」。
 //     ブラウザ側で、プロジェクトがなく、開発サーバーの URL がないときは、page を書かず、worstCaseHtml(<部品の名前>.worst-case.html)と base(作業フォルダの絶対パス)と root(元のページを配るフォルダ)を書く。書く先のパスは confirmed-input.json に入るので、--config-from が page を決める })。
 //   DB の道で、画面に値を渡すサーバー側のスクリプトを自分で見つけられないときだけ、<一時フォルダ>/target-fix.json(調べて合わせるサブエージェントが書く記入。形: { "serverScripts": [ { "file", "line", "quote" } ] }。
@@ -96,7 +96,6 @@ function readRequest(p) {
     targetPath: pick(r, ['target']),
     devUrl: pick(r, ['devUrl']),
     writePath: pick(r, ['writeTo']),
-    reportPath: pick(r, ['reportTo']),
     scope: pick(r, ['scope']),
     dataOnly: r.range === '点検用のデータと切り替えだけ',
     width: Number.isInteger(r.normalWidth) ? r.normalWidth : null,
@@ -570,19 +569,80 @@ function fixedServerScripts(args, searchAbs, kitAbs, screenSet) {
 }
 
 // ---- 準備の一式 ----
+// 準備の一式の形。新しい形は e2e/ の直下の e2e.config.ts と info/準備情報.json で見分け、前の形は info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs を持つ。どちらでもないときは null(一式に数えない)。
+function kitLayout(dir) {
+  if (!isFile(path.join(dir, 'e2e.config.ts'))) return null;
+  if (isFile(path.join(dir, 'info', '準備情報.json'))) return '新しい形';
+  if (isFile(path.join(dir, '準備情報.json')) || isFile(path.join(dir, 'tools', 'run-e2e.mjs'))) return '前の形';
+  return null;
+}
+// 形ごとの、一式が持つファイルの置き場(一式のフォルダからの相対)。
+const KIT_PATHS = {
+  '新しい形': { run: 'lib/run-e2e.mjs', info: 'info/準備情報.json', auth: 'lib/auth.setup.e2e.ts', data: 'lib/data.ts', users: 'lib/users.mjs' },
+  '前の形': { run: 'tools/run-e2e.mjs', info: '準備情報.json', auth: 'tests/auth.setup.e2e.ts', data: 'prep/data.ts', users: null },
+};
+// e2e.config.ts の tests の値(文字か、文字の配列)から、探す先のフォルダ(glob の字の前まで)の一覧を取る。tests がないときは ['tests'](e2e の既定)。
+function testsDirsOf(cfg) {
+  const m = cfg ? /\btests\s*:\s*(\[[^\]]*\]|(['"`])[^'"`]+\2)/.exec(cfg) : null;
+  if (!m) return ['tests'];
+  const pats = [...m[1].matchAll(/(['"`])([^'"`]+)\1/g)].map((x) => x[2]);
+  const dirs = pats.map((p) => {
+    const segs = p.split('/');
+    const keep = [];
+    for (const s of segs) { if (/[*?{[]/.test(s) || /\.[A-Za-z0-9]+$/.test(s) && s === segs[segs.length - 1]) break; keep.push(s); }
+    return keep.join('/') || '.';
+  });
+  return [...new Set(dirs)];
+}
+// 前の形から新しい形へ移す表。リファレンス e2eフォルダの規約.html の JSON の legacy を読む。
+const LAYOUT_REF = path.join(__dirname, '..', 'references', 'e2eフォルダの規約.html');
+function legacyTable() {
+  const m = /<script type="application\/json" id="e2e-layout">([\s\S]*?)<\/script>/.exec(fs.readFileSync(LAYOUT_REF, 'utf8'));
+  return JSON.parse(m[1]).legacy;
+}
+// 前の形の一式に実際にあるファイルとフォルダを、legacy の表の行に当て、移す手順 [{ from, to }] を作る。<工程> などの置き換えは、当たった字を to に入れる。
+// <補助の設定ファイル> の行は、直下のファイルのうち、直下に置ける 4 つのファイルと、ほかの行に当たるファイルを除いたものに当てる。
+function migrateSteps(dir) {
+  const rows = legacyTable();
+  const names = fs.readdirSync(dir, { withFileTypes: true });
+  const here = names.map((e) => e.name + (e.isDirectory() ? '/' : ''));
+  for (const d of ['tools', 'prep', 'tests']) if (isDir(path.join(dir, d))) for (const n of fs.readdirSync(path.join(dir, d))) here.push(d + '/' + n);
+  const out = [];
+  const used = new Set();
+  for (const r of rows) {
+    if (r.from === '<補助の設定ファイル>') continue;
+    const re = new RegExp('^' + r.from.split(/(<[^>]+>)/).map((s) => (/^<[^>]+>$/.test(s) ? '([^/]+)' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('') + '$');
+    const holes = r.from.match(/<[^>]+>/g) || [];
+    for (const h of here) {
+      const x = re.exec(h);
+      if (!x || used.has(h)) continue;
+      let to = r.to;
+      holes.forEach((name, i) => { to = to.split(name).join(x[i + 1]); });
+      out.push({ from: h, to });
+      used.add(h);
+    }
+  }
+  const aux = rows.find((r) => r.from === '<補助の設定ファイル>');
+  const ROOT_FILES = new Set(['package.json', 'package-lock.json', '.npmrc', 'e2e.config.ts']);
+  if (aux) for (const e of names) if (e.isFile() && !ROOT_FILES.has(e.name) && !used.has(e.name)) out.push({ from: e.name, to: aux.to.replace('<補助の設定ファイル>', e.name) });
+  return out;
+}
 function inspectKit(configAbs, root) {
   const dir = path.dirname(configAbs);
   const rel = (p) => posix(path.relative(root, p));
+  const layout = kitLayout(dir);
+  const P = KIT_PATHS[layout];
   const missing = [];
   const readSafe = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return null; } };
   const cfg = readSafe(configAbs);
   if (!cfg || !/\bdefineConfig\s*\(/.test(cfg)) missing.push('設定のファイル(e2e.config.ts の defineConfig)');
-  if (!isFile(path.join(dir, 'tools', 'run-e2e.mjs'))) missing.push('e2e を呼ぶスクリプト(tools/run-e2e.mjs)');
-  let db = null; try { db = JSON.parse(readSafe(path.join(dir, '準備情報.json'))).categories['データ'].db; } catch (e) { db = null; }
-  if (!db || !db.kind || typeof db.kind.value !== 'string') missing.push('準備情報(準備情報.json の `データ.db`)');
-  const auth = readSafe(path.join(dir, 'tests', 'auth.setup.e2e.ts'));
-  if (!auth || !/session\.save\(/.test(auth)) missing.push('ログインの状態を保存する setup(tests/auth.setup.e2e.ts の session.save)');
-  const data = readSafe(path.join(dir, 'prep', 'data.ts'));
+  if (!isFile(path.join(dir, P.run))) missing.push(`e2e を呼ぶスクリプト(${P.run})`);
+  let db = null; try { db = JSON.parse(readSafe(path.join(dir, P.info))).categories['データ'].db; } catch (e) { db = null; }
+  if (!db || !db.kind || typeof db.kind.value !== 'string') missing.push(`準備情報(${P.info} の \`データ.db\`)`);
+  const auth = readSafe(path.join(dir, P.auth));
+  if (!auth || !/session\.save\(/.test(auth)) missing.push(`ログインの状態を保存する setup(${P.auth} の session.save)`);
+  if (P.users && !/\buserFor\b/.test(readSafe(path.join(dir, P.users)) || '')) missing.push(`利用者を役割で引く部品(${P.users} の userFor)`);
+  const data = readSafe(path.join(dir, P.data));
   let crudOk = false;
   if (data) {
     const a = data.indexOf(CRUD_BEGIN);
@@ -592,40 +652,44 @@ function inspectKit(configAbs, root) {
       crudOk = DB_FUNCS.every((f) => new RegExp(`export\\s+function\\s+${f}\\s*\\(`).test(mid));
     }
   }
-  if (!crudOk) missing.push('汎用の DB の操作の 6 つの関数(prep/data.ts の印の間の insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)');
-  let testsDir = 'tests';
-  if (cfg) {
-    const m = /\btests\s*:\s*(['"`])([^'"`]+)\1/.exec(cfg);
-    if (m) {
-      const segs = m[2].split('/');
-      const keep = [];
-      for (const s of segs) { if (/[*?{[]/.test(s) || /\.[A-Za-z0-9]+$/.test(s) && s === segs[segs.length - 1]) break; keep.push(s); }
-      testsDir = keep.join('/') || '.';
-    }
-  }
+  if (!crudOk) missing.push(`汎用の DB の操作の 6 つの関数(${P.data} の印の間の insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)`);
   return {
     dir: rel(dir) || '.',
     config: rel(configAbs),
-    preparationInfo: rel(path.join(dir, '準備情報.json')),
-    authSetup: rel(path.join(dir, 'tests', 'auth.setup.e2e.ts')),
-    prepData: rel(path.join(dir, 'prep', 'data.ts')),
-    testsDir: rel(path.resolve(dir, testsDir)) || '.',
+    layout,
+    preparationInfo: rel(path.join(dir, P.info)),
+    authSetup: rel(path.join(dir, P.auth)),
+    prepData: rel(path.join(dir, P.data)),
+    users: P.users ? rel(path.join(dir, P.users)) : null,
+    testsDirs: testsDirsOf(cfg).map((d) => rel(path.resolve(dir, d)) || '.'),
     missing,
+    migrate: layout === '前の形' ? migrateSteps(dir) : [],
   };
+}
+// 準備の一式の e2e.config.ts を集める。SKILL.md を直下に持つフォルダ(スキルのフォルダ)は、歩き始めのフォルダでないときに下りない。スキル自身の見本とテストを拾わないため。
+function walkKits(dirAbs, out, top) {
+  let ents;
+  try { ents = fs.readdirSync(dirAbs, { withFileTypes: true }); } catch (e) { return out; }
+  if (!top && ents.some((e) => e.isFile() && e.name === 'SKILL.md')) return out;
+  ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const e of ents) {
+    const p = path.join(dirAbs, e.name);
+    if (e.isDirectory()) { if (!KIT_SKIP_DIRS.has(e.name)) walkKits(p, out, false); }
+    else if (e.isFile() && e.name === 'e2e.config.ts' && kitLayout(dirAbs)) out.push(p);
+  }
+  return out;
 }
 function findKits(root, request) {
   const roots = [root];
-  for (const wp of [request.writePath, request.reportPath]) {
-    if (!wp) continue;
-    const a = path.resolve(root, wp);
+  if (request.writePath) {
+    const a = path.resolve(root, request.writePath);
     const d = isDir(a) ? a : isFile(a) ? path.dirname(a) : null;
     if (d) roots.push(d);
   }
   const seen = new Set();
   const configs = [];
   for (const r of roots) {
-    for (const f of walk(r, KIT_SKIP_DIRS)) {
-      if (path.basename(f) !== 'e2e.config.ts') continue;
+    for (const f of walkKits(r, [], true)) {
       let real = f;
       try { real = fs.realpathSync(f); } catch (e) { /* そのまま */ }
       if (seen.has(real)) continue;
@@ -848,6 +912,7 @@ async function collect(args) {
   // 準備の一式。
   const kitConfigs = findKits(root, request).map((c) => posix(path.relative(root, c)));
   const kit = { configs: kitConfigs, items: null };
+  // 準備の一式は、e2e/ の直下の e2e.config.ts と info/準備情報.json(前の形は直下の 準備情報.json か tools/run-e2e.mjs)で見分ける。
   if (kitConfigs.length === 1) kit.items = inspectKit(path.resolve(root, kitConfigs[0]), root);
 
   const storage = findStorageState(projectAbs, targetDirAbs, root);
@@ -993,9 +1058,13 @@ function decide(args) {
   const out = {
     version: 1,
     route: null, dataFile: null, dataVar: null, project: null, projectDir: scan.projectDir, repoRoot: scan.repoRoot, componentName: scan.componentName,
-    entryFiles: [], e2eTestDir: null, kitDir: null, apiPath: null, storageStatePath: null,
+    entryFiles: [], e2eTestDirs: null, kitDir: null, kitLayout: null, kitMigrate: [], reportsDir: null, screensDir: null, apiPath: null, storageStatePath: null,
     targetFiles: scan.targetFiles, tracedFiles: scan.tracedFiles, serverTemplateFiles: [...q2yes].sort(), serverCode: [], packages: scan.packages,
   };
+  // 崩れのレポートは、依頼で聞かずに e2e/ の reports/ に書く。一式が 1 つ見つかったとき(道がブラウザ側か API でも)はその一式の reports/、ないときは <リポジトリのいちばん上か、ないときはプロジェクトのフォルダ>/e2e/reports とする。
+  const kitOne = scan.kit.configs.length === 1 && scan.kit.items ? scan.kit.items : null;
+  out.reportsDir = posix(path.join(kitOne ? kitOne.dir : path.join(scan.repoRoot || scan.projectDir, 'e2e'), 'reports'));
+  if (kitOne) { out.kitLayout = kitOne.layout; out.kitMigrate = kitOne.migrate; }
   const finish = () => {
     out.measure = measureFields(out, scan, req, root);
     out.readFiles = [...new Set([...scan.targetFiles, ...scan.tracedFiles.filter((t) => !scan.unreadableTraced.includes(t)), ...(out.dataFile ? [out.dataFile] : [])])].sort();
@@ -1055,7 +1124,8 @@ function decide(args) {
   out.project = 'プロジェクトがある';
   const kit = kitInfo.items;
   out.kitDir = kit.dir;
-  out.e2eTestDir = kit.testsDir;
+  out.e2eTestDirs = kit.testsDirs;
+  out.screensDir = posix(path.join(kit.dir, 'screens', scan.componentName));
   if (isDir(path.resolve(root, req.targetPath))) abort('DB に入れる道では、対象のパスがフォルダで、点検する画面のファイルを 1 つに決められない。', '点検する画面のファイルのパスを書いて、もう一度実行する。');
   if (req.dataOnly) abort('DB の道は、点検用のデータと切り替えのファイルを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
   const kitAbs = path.resolve(root, kit.dir);
@@ -1064,9 +1134,12 @@ function decide(args) {
     const r = rel(fl);
     if (path.basename(fl).includes('worst-case')) { left.push(r); continue; }
     const k = posix(path.relative(kitAbs, fl));
-    if (/^(prep|services)\//.test(k)) { try { if (DB_LEFTOVER_WORDS.test(fs.readFileSync(fl, 'utf8'))) left.push(r); } catch (e) { /* 読めないファイルは数えない */ } }
+    if ((kit.layout === '前の形' ? /^(prep|services)\// : /^lib\//).test(k)) { try { if (DB_LEFTOVER_WORDS.test(fs.readFileSync(fl, 'utf8'))) left.push(r); } catch (e) { /* 読めないファイルは数えない */ } }
   }
-  if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, '前の実行が書いた点検のテスト(`*.worst-case.*.e2e.ts`)と、`prep/` と `services/` に足した点検用の関数とサービス `worstCase` を消してから、もう一度実行する。');
+  // 前の形の一式に、前のスキルの点検が残した主キーの控え(.e2e/worst-case/inserted-keys.json)があるときは、残りとして挙げ、新しい置き場へ移す手順を出す。移した控えは、次の実行の点検のテストが、初めにその主キーで点検用の行を消す。
+  const oldKeys = path.join(kitAbs, '.e2e', 'worst-case', 'inserted-keys.json');
+  if (kit.layout === '前の形' && isFile(oldKeys)) abort(`${rel(oldKeys)} に、前の実行の点検用の行の主キーの控えが残っている。`, `${rel(oldKeys)} を ${posix(path.join(kit.dir, 'work', 'worst-case', 'inserted-keys.json'))} に移してから、もう一度実行する。次の実行の点検のテストが、初めにその主キーで点検用の行を消す。`);
+  if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, `前の実行が書いた点検のテスト(\`*.worst-case.*.e2e.ts\`)と、${kit.layout === '前の形' ? '`prep/` と `services/`' : '`lib/`'} に足した点検用の関数とサービス \`worstCase\` を消してから、もう一度実行する。`);
 
   // 画面に値を渡すサーバーのコードと SQL。
   // 探す範囲は、リポジトリのいちばん上(ないときはプロジェクトのフォルダ)の下の全体とする。画面が frontend/ にあり、サーバーが backend/ にあるアプリも探せるようにするため。

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>メンバー</title>
+<!-- measure-breaks.test.js の見本の画面。固定の「DEV」ボタン、見えない「背景を閉じる」ボタン、画面の下に閉じた編集のシート、下のメニュー、切り替え、名前の一覧を持ち、1,000 件の状態では、一度に 100 件だけを出す。 -->
+<style>
+body{margin:0;font:16px sans-serif}
+#app{width:320px;margin:0 auto;min-height:100vh;box-sizing:border-box;padding-bottom:64px}
+.tabs{display:flex;gap:8px}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:8px;width:120px;min-height:40px}
+.nm{white-space:nowrap;margin-left:-3px}
+.badge{background:#eee;border-radius:4px;padding:0 4px;white-space:nowrap}
+.badge.lonely{position:relative;top:-14px}
+.foot{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;gap:8px;background:#fff}
+.fab{position:fixed;right:calc(50% - 100px);bottom:72px;width:44px;height:44px;border:0;border-radius:50%;background:#36f;color:#fff;font-size:8px}
+.overlay{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;border:0}
+.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,100%);width:100%;max-width:430px;height:300px;background:#fff}
+</style></head><body>
+<div id="app"><h1>メンバー</h1><div class="tabs"><span>現役メンバー</span><span>過去メンバー</span></div><div class="list" id="l"></div></div>
+<button class="overlay" type="button" aria-label="背景を閉じる"></button>
+<aside class="sheet"><p>編集</p><input value="名前"></aside>
+<button class="fab" type="button">DEV</button>
+<nav class="foot"><span>TOP</span><span>履歴</span><span>設定</span></nav>
+<script>
+fetch('/values.json').then(r => r.json()).then(v => {
+  const s = new URLSearchParams(location.search).get('data') || 'sample';
+  const rows = v.sets[s].slice(0, 100);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  document.getElementById('l').innerHTML = rows.length ? rows.map(x => x.name ? '<div class="row"><span class="nm">' + esc(x.name) + '</span><span class="badge">メンバー</span></div>' : '<div class="row"><span class="badge lonely">メンバー</span></div>').join('') : '<p>メンバーはいません</p>';
+});
+</script>
+</body></html>

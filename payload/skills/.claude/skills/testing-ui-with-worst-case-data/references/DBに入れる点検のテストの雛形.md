@@ -6,16 +6,20 @@
 
 ## テストの準備の一式の見分け方
 
-実行者は、同じ skill の集まりの E2E のテストの準備の skill(setting-up-e2e-testing)が作る一式(以下、準備の一式)を、次の 6 つともそろえて持つときだけ、テスト用の DB に点検用の行を入れて点検する道へ進む。1 つでも欠けるときは、中止する。見分けは、スクリプト `scripts/read-target.js` と `scripts/make-db-tests.js` が行う。
+準備の一式は、リファレンス `references/e2eフォルダの規約.html` の決まりのとおり、`e2e/` の直下の `e2e.config.ts` と `info/準備情報.json` で見分ける(新しい形)。`info/準備情報.json` がなく、直下に `準備情報.json` か `tools/run-e2e.mjs` を持つ一式は、前の形とし、止めずに、下の表の括弧の中の前の形のパスで同じことを確かめて進み、新しい形へ移す手順を、作業の開始の宣言と完了の報告に出す(使う人のファイルを消さず、移さない)。どちらでもない `e2e.config.ts`(点検の実行中の `work/worst-case/e2e.config.ts` など)と、`SKILL.md` を直下に持つフォルダ(スキル自身の見本とテスト)の下の一式は、一式に数えない。
+
+実行者は、同じ skill の集まりの E2E のテストの準備の skill(setting-up-e2e-testing)が作る一式(以下、準備の一式)を、次の 7 つともそろえて持つときだけ、テスト用の DB に点検用の行を入れて点検する道へ進む。1 つでも欠けるときは、中止する。見分けは、スクリプト `scripts/read-target.js` と `scripts/make-db-tests.js` が行う。
 
 | 持つもの | 見分け方 |
 |---|---|
 | 設定のファイル | `e2e.config.ts`。`defineConfig` を呼び、画面を開く設定の一覧 `targets` を 1 つだけ持つ |
 | テストの道具 | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち、`node_modules/e2e/package.json` がある |
-| 準備情報 | `画面.screens`、`アカウント.accounts`、`画面の部品.components`、`データ.db` の欄を持つ `準備情報.json`。スクリプト `read-target.js` は、`データ.db` の欄 `kind` があるかを見る |
-| ログインの状態を保存する setup | `tests/auth.setup.e2e.ts`。`test.setup` の中で `session.save` を呼ぶ |
-| DB のサービス | 設定の `services` に書かれ、`services/` の `defineService` が yield する値に、DB の操作 `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を持つサービス |
-| DB の操作を書いた区間 | 準備情報.json の `データ.db` と `データ.dbAccess` が決める操作。準備の一式の `prep/data.ts` の印の間に、スクリプト `write-db-crud.mjs` が書いた区間 |
+| e2e を呼ぶスクリプト | `lib/run-e2e.mjs`(前の形は `tools/run-e2e.mjs`) |
+| 準備情報 | `画面.screens`、`画面の部品.components`、`データ.db` の欄を持つ `info/準備情報.json`(前の形は直下の `準備情報.json`)。スクリプト `read-target.js` は、`データ.db` の欄 `kind` があるかを見る |
+| ログインの状態を保存する setup | `lib/auth.setup.e2e.ts`(前の形は `tests/auth.setup.e2e.ts`)。`test.setup` の中で `session.save` を呼ぶ |
+| 利用者を役割で引く部品 | `lib/users.mjs`。`userFor` を持つ(新しい形だけ。前の形は持たない) |
+| DB のサービス | 設定の `services` に書かれ、`lib/services/`(前の形は `services/`)の `defineService` が yield する値に、DB の操作 `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を持つサービス |
+| DB の操作を書いた区間 | 準備情報の `データ.db` と `データ.dbAccess` が決める操作。準備の一式の `lib/data.ts`(前の形は `prep/data.ts`)の印の間に、スクリプト `write-db-crud.mjs` が書いた区間 |
 
 - 準備の一式が DB の操作を持たないときの中止の表示は、「ユーザーが次にすること」を「setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する」とする。
 - 対象の画面が、表の行を 1 つの画面に並べて出す画面(一覧、カードの並び)でないときは、行を入れる前に中止する。理由は「入れた行のうち、画面に出るのは 1 件だけなので、点検できない」とする。
@@ -23,31 +27,32 @@
 ## 準備の一式を書き換えない
 
 - 実行者とスクリプトは、準備の一式のファイルを 1 つも書き換えない。
-- 点検のテストと点検用の設定は、準備の一式のフォルダの `.e2e/worst-case/` に置き、レポートを書き終えたあとに、スクリプト `make-db-tests.js --clean` が `.e2e/worst-case/` を消す。`--clean` は、自分が作ったフォルダだけを消す。`.e2e/` は、点検のテストを書いたときに作ったとき(`.e2e/worst-case/` の中の印のファイル `.made-e2e-dir` がある)で、空になったときだけ消し、前からあった `.e2e/` は残す。`make-db-tests.js` は、終了コード 2 か 3 で止まるときに、`.e2e/worst-case/` を自分で消してから終わる。
+- 点検のテストと点検用の設定は、準備の一式のフォルダの `work/worst-case/` に置き(前の形の一式も同じ)、レポートを書き終えたあとに、スクリプト `make-db-tests.js --clean` が `work/worst-case/` を消す。`work/` は、e2e/ の決まったフォルダで、ほかのスキルも使うので消さない。`make-db-tests.js` は、終了コード 2、3、4 で止まるときに、`work/worst-case/` を自分で消してから終わる。
+- アダプタ、調べて合わせた記録、合わせ方は、準備の一式の `screens/<部品の名前>/` に、崩れのレポートは `reports/<部品の名前>.崩れのレポート.html` に置く。この 2 つは、準備の一式のファイルではなく、このスキルが作るファイルとする。
 - 準備の一式が置く行の数(ふだんの 1 行を除く)は、点検のテストが入れる行と同じ目印で消す。目印の頭 `WC` は、この文書が決め、実行者は変えない。目印の 6 桁の 16 進は、`values.json` の中身から決める。
-- 目印の列がないとき(下の「目印の列の選び方」で、候補がすべて項目の列か、候補がないとき)は、共通の部品が、点検用の行を主キーの控えで見分ける。共通の部品は、点検用の行を入れるたびに、`insertRows` が返す行(入った行)の主キーの値を、子の表と親の表ごとに、主キーの控え `.e2e/worst-case/inserted-keys.json`(`{ "child": [<主キー>…], "parent": [<主キー>…], "rows": { "child": [<入った行>…], "parent": [<入った行>…] } }`。`rows` は、主キーと同じ並びの、入った行の値)に足す。返す行が主キーを持たないときは、合わせ方の `keys` が入れた主キーの値を使い(行の値は、その主キーで `selectRows` で読む)、それもないときは、入れる前とあとの `selectRows` の主キーの差で決める。差の数が入った行の数と違うときと、親の行の主キーを差でしか決められず、2 行以上の子の行をどの親の行に結ぶかが決まらないときは、控えを書いてからテストが止まる。消すときは、控えの主キーで子の行を消し、控えの親の行に `joinColumn` で結ぶ子の行と、控えの親の行を消してから、控えを空にする。初めに前の実行の点検用の行を確かめる処理は、控えに主キーが残っていれば、その主キーで消す。前の実行が書いた主キーの行が、控えの `rows` の値と違うとき(テスト用の DB を立て直して、同じ主キーがほかの行に使われたとき)は、消さずにテストが止まる。`make-db-tests.js --clean` は、控えに主キーが残っているときは、控えのファイルを残す。`make-db-tests.js` は、主キーの控えで見分けるときは、控えを `db-plan.json` の足すファイルに載せる。
+- 目印の列がないとき(下の「目印の列の選び方」で、候補がすべて項目の列か、候補がないとき)は、共通の部品が、点検用の行を主キーの控えで見分ける。共通の部品は、点検用の行を入れるたびに、`insertRows` が返す行(入った行)の主キーの値を、子の表と親の表ごとに、主キーの控え `work/worst-case/inserted-keys.json`(`{ "child": [<主キー>…], "parent": [<主キー>…], "rows": { "child": [<入った行>…], "parent": [<入った行>…] } }`。`rows` は、主キーと同じ並びの、入った行の値)に足す。返す行が主キーを持たないときは、合わせ方の `keys` が入れた主キーの値を使い(行の値は、その主キーで `selectRows` で読む)、それもないときは、入れる前とあとの `selectRows` の主キーの差で決める。差の数が入った行の数と違うときと、親の行の主キーを差でしか決められず、2 行以上の子の行をどの親の行に結ぶかが決まらないときは、控えを書いてからテストが止まる。消すときは、控えの主キーで子の行を消し、控えの親の行に `joinColumn` で結ぶ子の行と、控えの親の行を消してから、控えを空にする。初めに前の実行の点検用の行を確かめる処理は、控えに主キーが残っていれば、その主キーで消す。前の実行が書いた主キーの行が、控えの `rows` の値と違うとき(テスト用の DB を立て直して、同じ主キーがほかの行に使われたとき)は、消さずにテストが止まる。`make-db-tests.js --clean` は、控えに主キーが残っているときは、控えのファイルを残す。`make-db-tests.js` は、主キーの控えで見分けるときは、控えを `db-plan.json` の足すファイルに載せる。
 
 ## 記入 kit.json と kit-db.json の書き方
 
-実行者は、準備の一式の `準備情報.json` とコードを読み、次の事実を、根拠付きで 2 つの JSON に書く。根拠 `evidence` は、`{ "file": "<ファイルのパス>", "line": <1 から始まる行番号>, "quote": "<その行の文字そのまま。4 文字以上>" }` の形とし、スクリプトが、その行にその文字があるかを確かめる。ファイルのパスは、絶対パスか、準備の一式のフォルダからの相対パスとする。決まらない事実には、語「決まらない」を書き(`login` のその人の値は、`value` と `lookup` のどちらでも根拠を示せないときだけ「決まらない」とする)、スクリプトは、外れがないときは「決まらない: <場所>」を出して、終了コード 4 で調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。既定の値で埋めない。外れた所は 1 行ずつ出し、2 回直しても外れたときは止まる。
+実行者は、準備の一式の `info/準備情報.json`(前の形は直下の `準備情報.json`。以下、準備情報)とコードを読み、次の事実を、根拠付きで 2 つの JSON に書く。根拠 `evidence` は、`{ "file": "<ファイルのパス>", "line": <1 から始まる行番号>, "quote": "<その行の文字そのまま。4 文字以上>" }` の形とし、スクリプトが、その行にその文字があるかを確かめる。ファイルのパスは、絶対パスか、準備の一式のフォルダからの相対パスとする。準備の一式の `secrets/` の下のファイルと、名前が `.env` で始まるか `.env` で終わるファイルは、開かず、根拠にしない(スクリプト `make-db-tests.js` が、ファイルを読まずに外れにする)。決まらない事実には、語「決まらない」を書き(`login` のその人の値は、`value` と `lookup` のどちらでも根拠を示せないときだけ「決まらない」とする)、スクリプトは、外れがないときは「決まらない: <場所>」を出して、終了コード 4 で調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。既定の値で埋めない。外れた所は 1 行ずつ出し、2 回直しても外れたときは止まる。
 
 `<一時フォルダ>/kit.json`(形は `references/schemas/kit.schema.json`。`scripts/facts.js` が確かめる)は、画面と操作の事実を持つ。
 
 | 項目 | 値 | 取る場所 |
 |---|---|---|
-| `screenPath` | `{ "value": "<画面のパス>", "evidence": … }`。パスは `/` で始まる | 準備情報.json の `画面.screens` の欄 `url` |
-| `authState` | `{ "value": "<ログインの状態の名前>", "evidence": … }` | 準備情報.json の `アカウント.accounts` の欄 `e2eName` |
-| `filter` | `{ "inputSelector": "<入れる欄のセレクタ>", "submit": "enter" か "click", "buttonSelector": "<押すボタンのセレクタ>" か "ない", "evidence": … }`。`submit` が `click` のときだけ `buttonSelector` がセレクタ。準備情報.json の `画面の部品.components` の name「一覧を絞り込む操作」の行が「なし」で、画面に絞り込む欄がないときは、`inputSelector`、`submit`、`buttonSelector` の 3 つとも `"ない"` と書き、根拠 `evidence` を準備情報.json のその行にする。このときは、目印の行だけに絞り込まずに測る | 準備情報.json の `画面の部品.components` の name「一覧を絞り込む操作」の行(欄 structure、locator、wait、quirk)と、画面のコード |
-| `readyCheck` | `{ "waitFor": "visible" か "hidden", "selector": "<部品のセレクタ>", "evidence": … }`。`visible` は、行の表示のあとに出る部品が出るまで、`hidden` は、読み込み中の部品が消えるまで待つ | 準備情報.json の `画面の部品.components` の name「表示し終わったことの見分け方」の行(欄 locator と wait) |
+| `screenPath` | `{ "value": "<画面のパス>", "evidence": … }`。パスは `/` で始まる | 準備情報の `画面.screens` の欄 `url` |
+| `authState` | `{ "value": "最初の利用者" か "<呼び名>", "evidence": … }`。新しい形の一式では、画面を開けるログインの状態が 1 つあれば点検できるので、ふつうは値を「最初の利用者」とし、根拠を `lib/users.mjs` の `users` を書き出す行(`export const users` の行)にする。テストは `users[0]?.name` でログインの状態の名前を引き、利用者が 0 人のときは「利用者がいない: secrets/users.env か secrets/generated.env を置く」で止まる。決まった呼び名の利用者が要る画面だけ、値は、画面を開く利用者の役割の呼び名(テストケースの前提条件の「だれ:」の呼び名で、`secrets/` の利用者の `_ROLE` の値)とし、テストが `lib/users.mjs` の `userFor(<呼び名>)` でログインの状態の名前を引く。根拠は、`lib/users.mjs` の `userFor` の行か、`lib/auth.setup.e2e.ts` の `users` の利用者ごとにログインの状態を保存する行とする(`secrets/` の下のファイルは根拠にしない)。前の形の一式では、値はログインの状態の名前とし、根拠は準備情報の `アカウント.accounts` の欄 `e2eName` の行とする | 新しい形: `lib/auth.setup.e2e.ts`(`users` の利用者ごとにログインの状態を保存する行)と `lib/users.mjs`(`userFor` の行)。前の形: 準備情報の `アカウント.accounts` の欄 `e2eName` |
+| `filter` | `{ "inputSelector": "<入れる欄のセレクタ>", "submit": "enter" か "click", "buttonSelector": "<押すボタンのセレクタ>" か "ない", "evidence": … }`。`submit` が `click` のときだけ `buttonSelector` がセレクタ。準備情報の `画面の部品.components` の name「一覧を絞り込む操作」の行が「なし」で、画面に絞り込む欄がないときは、`inputSelector`、`submit`、`buttonSelector` の 3 つとも `"ない"` と書き、根拠 `evidence` を準備情報のその行にする。このときは、目印の行だけに絞り込まずに測る | 準備情報の `画面の部品.components` の name「一覧を絞り込む操作」の行(欄 structure、locator、wait、quirk)と、画面のコード |
+| `readyCheck` | `{ "waitFor": "visible" か "hidden", "selector": "<部品のセレクタ>", "evidence": … }`。`visible` は、行の表示のあとに出る部品が出るまで、`hidden` は、読み込み中の部品が消えるまで待つ | 準備情報の `画面の部品.components` の name「表示し終わったことの見分け方」の行(欄 locator と wait) |
 
 `<一時フォルダ>/kit-db.json`(形は `references/schemas/kit-db.schema.json`。`scripts/facts.js` が確かめる)は、DB の事実を持つ。
 
 | 項目 | 値 | 取る場所 |
 |---|---|---|
 | `service` | `{ "name": "<DB のサービスの名前>", "evidence": … }` | 準備の一式の `e2e.config.ts` の `services` |
-| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。`unique` は、子の表の一意の列(主キーを除く。一意の制約か一意の索引を持つ列)のすべてを書き、ないときは `[]` とする。目印を入れる列は、書かない(下の「目印の列の選び方」で、スクリプトが選ぶ) | 準備情報.json の `データ.kinds` と、DB の定義のコード |
+| `child` | `{ "table": "<入れる表>", "primaryKey": "<主キーの列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。`unique` は、子の表の一意の列(主キーを除く。一意の制約か一意の索引を持つ列)のすべてを書き、ないときは `[]` とする。目印を入れる列は、書かない(下の「目印の列の選び方」で、スクリプトが選ぶ) | 準備情報の `データ.kinds` と、DB の定義のコード |
 | `parent` | 画面の行を読む問い合わせが、子の表と親の表を結ぶときだけ `{ "table": "<親の表>", "primaryKey": "<親の主キーの列>", "joinColumn": "<子の表の、親の主キーに結ぶ列>", "unique": [ { "column": "<一意の列>", "maxLength": <長さ> か "ない", "evidence": … } ], "evidence": … }`。ないときは `"ない"`。`unique` は、`child` の `unique` と同じ形で、親の表の一意の列(主キーを除く)のすべてを書き、ないときは `[]` とする。`unique` の根拠 `evidence` は、DB の定義のコードの、その列の一意の制約か一意の索引の行とし、スクリプト `facts.js` が、その行にその文字があるかを確かめる。根拠 `evidence` の引用は、親の表の名前を含む行(複数の行に書いた問い合わせでは、JOIN の行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。`<スキーマ>.<表>` の名前は、表の名前の部分で照らし合わせる。表の定義の行は、根拠にしない | 画面の行を読む問い合わせ(サーバーのコードと SQL) |
-| `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }` か、`value` の代わりに `"lookup": { "table": "<その人の値を持つ表>", "where": { "<列>": "<固定の値>" }, "pick": "<その人の値の列>" }` を持つ形。ないときは `"ない"`。その人の値が、ファイルに書いた固定の値のときは `value` を、テスト用の環境を立てるたびに DB が振る値(`INSERT … RETURNING id` で振る id のように、どのファイルにも書いていない値)のときは `lookup` を書く。`value` と `lookup` は、一緒に書かない。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、`value` のときはその人の値を含む行、`lookup` のときは `where` のすべての値を含む行(準備情報.json か、その行を足す準備の一式のコードの行)とし、スクリプトが確かめる。`where` の値は、その行の文字そのままの固定の値とする。テストは、`lookup` の表と `where` と `pick` の列が、準備の一式の `listColumns` の列の一覧にあるかを確かめてから、準備の一式の `selectRows` で `where` に合う 1 行を引き、`pick` の列の値をその人の値にする。表か列がないときと、引けた行が 1 行でないときは、テストが、失敗の種類を持たない失敗で止まる | 画面の行を読む問い合わせと、準備情報.json の `アカウント.accounts` のテスト専用の利用者の行と、その利用者を足す準備の一式のファイル(事前準備のアカウントの行は読まない) |
+| `login` | 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞るときだけ `{ "column": "<子の表の、ログインした人に結ぶ列>", "value": <ログインの状態 authState の人の、その列の値>, "evidence": …, "valueEvidence": … }` か、`value` の代わりに `"lookup": { "table": "<その人の値を持つ表>", "where": { "<列>": "<固定の値>" }, "pick": "<その人の値の列>" }` を持つ形。ないときは `"ない"`。その人の値が、ファイルに書いた固定の値のときは `value` を、テスト用の環境を立てるたびに DB が振る値(`INSERT … RETURNING id` で振る id のように、どのファイルにも書いていない値)のときは `lookup` を書く。`value` と `lookup` は、一緒に書かない。`evidence` の引用は、問い合わせのその列の名前を含む行、`valueEvidence` の引用は、`value` のときはその人の値を含む行、`lookup` のときは `where` のすべての値を含む行(準備情報か、`lib/users.mjs`、`lib/data.ts` の、その行を足す準備の一式のコードの行。`secrets/` の下のファイルは根拠にしない)とし、スクリプトが確かめる。`where` の値は、その行の文字そのままの固定の値とする。テストは、`lookup` の表と `where` と `pick` の列が、準備の一式の `listColumns` の列の一覧にあるかを確かめてから、準備の一式の `selectRows` で `where` に合う 1 行を引き、`pick` の列の値をその人の値にする。表か列がないときと、引けた行が 1 行でないときは、テストが、失敗の種類を持たない失敗で止まる | 画面の行を読む問い合わせと、テスト専用の利用者を足す準備の一式のファイル(`lib/users.mjs` の `addTestUsers` と `lib/data.ts`。前の形は `prep/data.ts`)。`secrets/` の下のファイルは開かない |
 | `filterColumn` | 画面に絞り込みの欄があるとき(`kit.json` の `filter` の `inputSelector` が「ない」でないとき)だけ `{ "table": "<子の表か親の表>", "column": "<絞り込みの欄が探す列>", "evidence": … }`。絞り込みの欄がないとき(`inputSelector` が「ない」のとき)は `"ない"`。`evidence` の引用は、画面の行を読む問い合わせの、その列で絞る行(列の名前と、比べる式 `=`、`LIKE`、`IN`、`<`、`>` のどれかを含む行)とし、そのファイルが子の表の名前を含むことを、スクリプトが確かめる。絞り込みの欄があるのに「ない」と書いたとき、ないのに書いたとき、表が子の表でも親の表でもないときは、外れになる。絞り込みの欄が 2 つ以上あるときは、画面のコードで最初に出る、文字を入れる欄(`maxlength` がないか 8 以上の `input`)が探す列を書く | 画面の行を読む問い合わせ(サーバーのコードと SQL)と、画面のコード |
 
 - 目印の列の選び方: 共通の部品が、準備の一式の `listColumns` が返す列の一覧から、文字の型の列(型の名前が `char`、`text`、`clob`、`string` のどれかを含む列)を、次の 4 段の順に候補に並べる(同じ段の中は表の定義の順)。1 段目は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 段目は子の表の一意の列(主キー、親に結ぶ列、ログインした人に結ぶ列を除く)、3 段目は親の表の、主キーでも一意の列でもない列、4 段目は親の表の一意の列(主キーを除く)。候補のうち、項目の列(`items.json` の `name` と `values.json` の値の組のキー)でない最初の列を、目印の列とする。項目の列は、画面に出す点検用の値を目印で潰すので、どの段でも目印の列にしない。
@@ -55,8 +60,8 @@
 - 目印の列がないとき(候補がすべて項目の列か、子の表にも親の表にも候補がないとき)は、中止せずに、主キーの控えで点検用の行を見分ける(上の「準備の一式を書き換えない」)。項目の列には目印を入れず、状態の値のまま入れる(一意の項目の列は、下の「一意の列の値」の扱いのまま)。絞り込みの欄が探す列が項目の列のときは、その列にも目印-行の番号を入れず、画面を絞り込まずに測る。
 - 目印の列も主キーの控えも使えないとき: `make-db-tests.js --plan-only` は、テスト「ふだんの 1 行を読む」が `kit-rows.json` に書いた候補 `marks` と `items.json` から、目印の列がないことを見分け、`kit-rows.json` のふだんの 1 行(`child.row`、親の表があるときは `parent.row`)が主キーの列(`child.primaryKey`、`parent.primaryKey`)を持たないときだけ、行を入れる前に、終了コード 4 で調べて合わせるに回す(step 3-14)。この止まり方は、`kit-db.json` の主キーの列が表の主キーと違うときに起き、調べて合わせるサブエージェントが記入を書き直す。項目は step 3-11 で決まるので、この見分けは step 3-8 より前にはできない。
 - 一意の列の値: 項目でない一意の列(子の表と親の表)には、目印-行の番号(長さから決めた桁)を入れる。桁は min(6, 長さ - 9)(長さが「ない」ときは 6)で、3 に足りない項目でない一意の列があるときは、`make-db-tests.js --plan-only` が中止する。項目の一意の列は、状態の値を保ったまま行ごとに違う値にするため、値が同じ状態の前の行か、テスト用の DB にすでにある行と重なるときだけ、値の末尾 4 文字を、行の番号の 4 桁に置き換える(長さの上限を超えるときは頭を詰め、上限が 4 文字に足りないときは止まる)。重ならない値は、そのまま入れる。番号は 1 から振り、置き換えた値も重なれば進める。文字でない値と値なしは変えない(重なると DB が受け付けず、調べるテストが「一意の重なり」と挙げる)。測る道具は、その項目の値を、置き換えない頭の文字(3 文字以上のとき。短い値は値のまま)で画面から探す。この扱いは、`adjust.js --summary` がレポートの「合わせた所」に載せる。
-- 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "準備情報.json", "line": 61, "quote": "\"url\": \"/clients\"" } }`
-- `lookup` の例(架空の値): `"login": { "column": "team_id", "lookup": { "table": "team", "where": { "name": "e2e-team-a" }, "pick": "id" }, "evidence": { "file": "../backend/app/routers/members.py", "line": 60, "quote": "TeamMembership.team_id == our_team_id" }, "valueEvidence": { "file": "prep/data.ts", "line": 70, "quote": "'e2e-team-a'" } }`
+- 例(架空の値): `"screenPath": { "value": "/clients", "evidence": { "file": "info/準備情報.json", "line": 61, "quote": "\"url\": \"/clients\"" } }`
+- `lookup` の例(架空の値): `"login": { "column": "team_id", "lookup": { "table": "team", "where": { "name": "e2e-team-a" }, "pick": "id" }, "evidence": { "file": "../backend/app/routers/members.py", "line": 60, "quote": "TeamMembership.team_id == our_team_id" }, "valueEvidence": { "file": "lib/data.ts", "line": 70, "quote": "'e2e-team-a'" } }`
 - `lookup` の値は、ふだんの 1 行を読むテストが行を読む前に引き、行を入れるテスト(測る、赤い枠を撮る、調べる)が点検用の行を組み立てる前に引き、点検用の行のログインした人に結ぶ列に入れる。ふだんの 1 行を読むテストで引けないときは step 3-8 が調べて合わせるに回し、測るテストで引けないときは、測るテストが `failure.json` を書かずに失敗するので、調べて合わせる step へ進む。
 - `login.column` が `parent.joinColumn` と同じときは、点検用の行ごとに作る親の行が、ログインした人に結ばれないので、スクリプトは、DB の道では扱えないとして終了コード 2 で止まる。
 - ふだんの 1 行は、テスト「ふだんの 1 行を読む」が、準備の一式の `selectRows` で、画面に出る子の表の行(`login` があるときは、その列がその人の値の行)のうち主キーが最小の行と、その行が `joinColumn` で結ぶ親の行から取り、`kit-rows.json` に書く。
@@ -86,7 +91,7 @@
 
 ## 設定のファイルの雛形
 
-スクリプトは、次のコードブロックの全文を、準備の一式の `.e2e/worst-case/e2e.config.ts` に書く。設定は、準備の一式の `e2e.config.ts` を読み込み、テストのファイルの場所と出力の置き場を `.e2e/worst-case/` の中にし、画面のサーバーを起動するフォルダを、準備の一式の設定と同じ場所を指すように直す。e2e の設定のテストの場所は、設定のあるフォルダからの相対で、`..` を書けないので、準備の一式のテストは、`auth.setup.e2e.ts` が読み込む。
+スクリプトは、次のコードブロックの全文を、準備の一式の `work/worst-case/e2e.config.ts` に書く。設定は、準備の一式の `e2e.config.ts` を読み込み、テストのファイルの場所と出力の置き場を `work/worst-case/` の中にし、画面のサーバーを起動するフォルダを、準備の一式の設定と同じ場所を指すように直す。e2e の設定のテストの場所は、設定のあるフォルダからの相対で、`..` を書けないので、準備の一式のテストは、`auth.setup.e2e.ts` が読み込む。
 
 ```ts
 // 点検用の設定。スキル testing-ui-with-worst-case-data が書いた。準備の一式の設定を読み込み、テストの場所と出力の置き場だけをこのフォルダの中にする。
@@ -116,15 +121,15 @@ export default {
 
 ## ログインの setup のファイルの雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/auth.setup.e2e.ts` に書く。点検用の設定のテストの場所に `..` を書けないので、準備の一式のログインの setup を、この 1 行で読み込む。
+スクリプトは、次のコードブロックの全文を、`work/worst-case/auth.setup.e2e.ts` に書く。点検用の設定のテストの場所に `..` を書けないので、準備の一式のログインの setup を、この 1 行で読み込む。`⟦AUTH_SETUP⟧` は、新しい形の一式では `../../lib/auth.setup.e2e.ts`、前の形の一式では `../../tests/auth.setup.e2e.ts` とし、スクリプトが準備の一式の形から決める。
 
 ```ts
-import '../../tests/auth.setup.e2e.ts';
+import '⟦AUTH_SETUP⟧';
 ```
 
 ## 共通の部品の雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/worst-case-lib.ts` に書く。4 つのテストが読み込む。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
+スクリプトは、次のコードブロックの全文を、`work/worst-case/worst-case-lib.ts` に書く。4 つのテストが読み込む。ログインの状態の名前 `SESSION` は、`KIT.role`(新しい形の一式の呼び名)があるときは、準備の一式の `lib/users.mjs` の `userFor` が `secrets/` の利用者から引き、ないとき(前の形の一式)は `KIT.session` とする。行を入れる、読む、消す、数える処理は、準備の一式の DB のサービスの `insertRows`、`selectRows`、`deleteRows`、`countWhere`、`listColumns` を呼び、この部品は DB に触る処理を書かない。スキルのフォルダと一時フォルダのパスは、環境変数 `WORST_CASE_SKILL` と `WORST_CASE_OUT` から読むので、雛形にパスを書かない。
 
 絞り込みの欄がない画面(`KIT.filter` が `null`)では、`narrow` は何も操作せずに `false` を返し、画面を絞り込まずに測る。
 
@@ -138,7 +143,7 @@ import '../../tests/auth.setup.e2e.ts';
 
 共通の部品は、アダプタ `adapter.ts` の 4 つの差し込み口を、画面を開いた直後(`afterOpen`)、絞り込む所(`narrow`)、行が出るのを待つ所(`waitShown`)、DB に入れる前の 1 行ごと(`patchRow`)で呼ぶ。`patchRow` が、項目の列(`items.json` の `name` と `values.json` の値の組のキー)、目印の列(目印の列があるとき)と絞り込みの列(その列がある表の行)、一意の列(子の表と親の表)、主キー、親に結ぶ列、ログインした人に結ぶ列の値を変えたときは、止まる。共通の部品は、測るテストの失敗の種類を決める関数(`failureOf`、`allRejectedError`)と、調べるテストの 3 つの道具(`probeShown`、`probeRejected`、`probeHeadings`)も持つ。
 
-行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、準備情報.json の `画面の部品.components` の name「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。`waitRows` は、行が出たら `true`、待ちの上限までに出なければ `false` を返し、待ちの上限を引数で受ける。絞り込みの欄がある画面で行を見る状態は、`show` が、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直し、やり直しは 3 回までとする(開き直した画面の初期化が、絞り込みのあとに一覧を初めの表示に戻すことがある)。絞り込みの欄がない画面と、0 行の状態は、15 秒まで待つ。15 秒か、やり直しの 3 回で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
+行が出るまでの待ちは、`waitReady` と `waitRows` が行う。`narrow` のあと、準備情報の `画面の部品.components` の name「表示し終わったことの見分け方」の部品を待ち(行が 0 の状態は、`visible` の部品を待たない)、300 ミリ秒ごとに画面の文字を読み、点検する状態の行の値の文字のどれかが出るまで見る。0 行の状態は、画面の文字が 3 回続けて変わらなくなるまで見る。`waitRows` は、行が出たら `true`、待ちの上限までに出なければ `false` を返し、待ちの上限を引数で受ける。絞り込みの欄がある画面で行を見る状態は、`show` が、絞り込んだあと 5 秒で行が出なければ、絞り込みをやり直し、やり直しは 3 回までとする(開き直した画面の初期化が、絞り込みのあとに一覧を初めの表示に戻すことがある)。絞り込みの欄がない画面と、0 行の状態は、15 秒まで待つ。15 秒か、やり直しの 3 回で出なければ、待たずにそのまま測る。画面の部品が出すイベントでは待たない。
 
 ```ts
 // 点検用の行をテスト用の DB に入れて消す部品と、画面を目印の行に絞り込んで待つ部品。スキル testing-ui-with-worst-case-data が書いた。
@@ -151,7 +156,17 @@ import * as ADAPTER from './adapter.ts';
 // 値の組を、中まで書き換えられないようにする。アダプタが、絞り込みの欄や列の決まりを変えられないようにするため。
 const deepFreeze = <T,>(o: T): T => { if (o && typeof o === 'object') { for (const v of Object.values(o)) deepFreeze(v); Object.freeze(o); } return o; };
 export const KIT = deepFreeze(⟦KIT⟧);
-// KIT: screen(画面のパス)、session(ログインの状態の名前)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child と parent(表、主キー、一意の列 unique(列、連番の桁 digits、長さの上限 maxLength)。parent は親に結ぶ列 joinColumn も持つ)、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// KIT: screen(画面のパス)、session(前の形の一式のログインの状態の名前。新しい形は null)、role(新しい形の一式の、画面を開く利用者の呼び名。前の形は null)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child と parent(表、主キー、一意の列 unique(列、連番の桁 digits、長さの上限 maxLength)。parent は親に結ぶ列 joinColumn も持つ)、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// ログインの状態の名前。KIT.role があるときは、準備の一式の lib/users.mjs が secrets/ の利用者から引く(テストは secrets/ のファイルの値を持たない)。ないときは KIT.session。
+export const SESSION: string = KIT.role ? await sessionOf(KIT.role) : KIT.session;
+// 呼び名が「最初の利用者」のときは users の最初の利用者の名前、ほかの呼び名のときは userFor の名前を返す。利用者が 0 人のときは止まる。
+async function sessionOf(role: string): Promise<string> {
+  const U = await import(new URL('../../lib/users.mjs', import.meta.url).href);
+  if (role !== '最初の利用者') return U.userFor(role);
+  const name = U.users[0]?.name;
+  if (!name) throw new Error('利用者がいない: secrets/users.env か secrets/generated.env を置く');
+  return name;
+}
 export const SKILL = process.env.WORST_CASE_SKILL ?? '';
 export const OUT = process.env.WORST_CASE_OUT ?? '';
 export const FACTS_FILE = ⟦FACTS_FILE⟧;
@@ -260,7 +275,7 @@ export async function markColumnOf(svc: any): Promise<MarkCol | null> {
 // 画面を目印の行に絞り込めるか。絞り込みの欄がない画面は偽。目印の列があるとき(目印の列をまだ決めていないときを含む)と、絞り込みの欄が探す列が項目の列でないときは真。主キーの控えで見分け、絞り込みの欄が探す列が項目の列のときは、その列に目印を入れないので偽。
 export const canNarrow = (): boolean => !!KIT.filter && (!markColumnDone || markColumnCache !== null || filterHoldsMark);
 
-// 主キーの控え。目印の列がないときに、入れた点検用の行の主キーを、子の表と親の表ごとに書くファイル(.e2e/worst-case/inserted-keys.json)。消すときと、前の実行の点検用の行を消すときに、この主キーで消す。
+// 主キーの控え。目印の列がないときに、入れた点検用の行の主キーを、子の表と親の表ごとに書くファイル(work/worst-case/inserted-keys.json)。消すときと、前の実行の点検用の行を消すときに、この主キーで消す。
 const KEYS_FILE = fileURLToPath(new URL('./inserted-keys.json', import.meta.url));
 // child と parent は主キーの並び、rows は表ごとに、入った行の値(主キーと同じ並び)。
 type Keys = { child: unknown[]; parent: unknown[]; rows: { child: Row[]; parent: Row[] } };
@@ -686,7 +701,7 @@ export async function narrow(browser: any, mark: string): Promise<boolean> {
   }, { field: F.field, submit: F.submit, button: F.button, mark });
 }
 
-// 準備情報.json の画面の部品「表示し終わったことの見分け方」の部品を待つ。visible は出るまで、hidden は消えるまで、15 秒まで見る。行が 0 の状態では、visible の部品(行の表示のあとに出る部品)を待たない。
+// 準備情報の画面の部品「表示し終わったことの見分け方」の部品を待つ。visible は出るまで、hidden は消えるまで、15 秒まで見る。行が 0 の状態では、visible の部品(行の表示のあとに出る部品)を待たない。
 async function waitReady(browser: any, rows: Row[]): Promise<void> {
   const appear = KIT.ready.kind === 'visible';
   if (appear && rows.length === 0) return;
@@ -840,16 +855,16 @@ export async function probeHeadings(app: any, browser: any, mark: string, rows: 
 
 ## ふだんの 1 行を読むテストの雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/normal-row.e2e.ts` に書く。テストは、準備の一式の読み取りの処理だけで、ふだんの 1 行を読み(画面に出る子の表の行がないときは、列の一覧から作り)、列ごとの `nullable` と `primaryKey` と一緒に、一時フォルダの `kit-rows.json` に書く。行を入れない。
+スクリプトは、次のコードブロックの全文を、`work/worst-case/normal-row.e2e.ts` に書く。テストは、準備の一式の読み取りの処理だけで、ふだんの 1 行を読み(画面に出る子の表の行がないときは、列の一覧から作り)、列ごとの `nullable` と `primaryKey` と一緒に、一時フォルダの `kit-rows.json` に書く。行を入れない。
 
 ```ts
 // 画面に出る子の表の行のうち主キーが最小の行と、その行が結ぶ親の行を読み(行がないときは列の一覧から作り)、kit-rows.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT, OUT, columnsOf, dbOf, flatRow, leftover, markCandidates, normalRow } from './worst-case-lib.ts';
+import { KIT, OUT, SESSION, columnsOf, dbOf, flatRow, leftover, markCandidates, normalRow } from './worst-case-lib.ts';
 
-test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services }) => {
+test('ふだんの 1 行を読む', { session: SESSION }, async ({ services }) => {
   test.skip(!OUT, '環境変数 WORST_CASE_OUT がない(スキルの実行の間だけ実行する)');
   const svc = dbOf(services);
   await leftover(svc);
@@ -868,9 +883,9 @@ test('ふだんの 1 行を読む', { session: KIT.session }, async ({ services 
 
 ## 測るテストの雛形
 
-絞り込みの欄がない画面で、画面に出る子の表の行(`login` があるときは、ログインした人に結ぶ列がその人の値の行。表の全部の件数ではない)がテスト用の DB にあるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」とする。テストは、この 2 つの状態で行を入れず、画面を開かず、測った結果 `runs` に入れない。`rejected` に、この 2 つの状態の値を、理由「この画面には絞り込む欄がなく、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない」で置く。絞り込みの欄があっても、目印の列がなく、絞り込みの欄が探す列が項目の列のとき(共通の部品の `canNarrow` が偽のとき)は、点検用の行がその列に目印を持たないので、同じく 2 つの状態を「作れない」とし、理由を「点検用の行は、絞り込みの欄が探す項目の列に目印を持たず、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない」とする。レポートは、`rejected` を今までと同じ扱いで、該当の観点を「対象外」にし、理由を載せる。ほかの 4 つの状態は、絞り込まずに測る。
+絞り込みの欄がない画面で、画面に出る子の表の行(`login` があるときは、ログインした人に結ぶ列がその人の値の行。表の全部の件数ではない)がテスト用の DB にあるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」とする。テストは、この 2 つの状態で行を入れず、画面を開かず、測った結果 `runs` に入れない。`rejected` に、この 2 つの状態の値を、`measure-breaks.js` の `unmakeableFor` で、作れない状態の印 `unmakeable: true` と、使う人が読む理由の文を付けて置く。理由の文は、`login` があるときは「この画面は、ログインした人に結ぶ行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない」、ないときは「この画面は、表の行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない」とする。絞り込みの欄があっても、目印の列がなく、絞り込みの欄が探す列が項目の列のとき(共通の部品の `canNarrow` が偽のとき)は、点検用の行がその列に目印を持たないので、同じく 2 つの状態を「作れない」とし、理由の文を「この画面の絞り込む欄は、点検用の行だけを選び出せない(欄が探す列が項目の列で、点検用の目印を入れられない)ので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない」とする。絞り込みの欄で目印の行だけに絞り込めなかったときは、理由の文を「絞り込む欄で点検用の行だけに絞り込めず、テスト用の DB にあるほかの行が一緒に出たので、0 件と 1 件の状態は作れない」とする。レポートは、作れない状態の値を DB に入らない値と分け、該当の観点を「対象外」にし、理由の文をそのまま答えにする。ほかの 4 つの状態は、絞り込まずに測る。
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/measure.e2e.ts` に書く。テストは、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、5 つの条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。実行する前に、主キーの控えに前の実行の主キーが残っていれば、その主キーで消し、そのあと頭が `WC` の行があれば、テストは行を入れずに止まる。入れる前の件数は、控えの主キーで消したあとに数える。
+スクリプトは、次のコードブロックの全文を、`work/worst-case/measure.e2e.ts` に書く。テストは、データの状態ごとに、前の状態の行を消してから、その状態の行を入れ、5 つの条件で画面を測り、最後に入れた行を消し、表ごとの件数が入れる前と同じかを確かめる。実行する前に、主キーの控えに前の実行の主キーが残っていれば、その主キーで消し、そのあと頭が `WC` の行があれば、テストは行を入れずに止まる。入れる前の件数は、控えの主キーで消したあとに数える。
 
 テストは、初めに一時フォルダの前の `failure.json` を消す。次の 3 つの失敗のときだけ、失敗の種類 `tag` と中身 `detail` を `failure.json` に書いてから失敗する。ほかの失敗では、`failure.json` を書かない。
 
@@ -886,9 +901,9 @@ import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONDITIONS, FACTS_FILE, KIT, OUT, SKILL, allRejectedError, canNarrow, counts, dbOf, failureOf, insertState, leftover, markColumnOf, newMark, read, removeMarked, rowProbes, show, shownCount } from './worst-case-lib.ts';
+import { CONDITIONS, FACTS_FILE, KIT, OUT, SESSION, SKILL, allRejectedError, canNarrow, counts, dbOf, failureOf, insertState, leftover, markColumnOf, newMark, read, removeMarked, rowProbes, show, shownCount } from './worst-case-lib.ts';
 
-test('点検用の行を入れて画面を測る', { session: KIT.session }, async ({ app, browser, services }) => {
+test('点検用の行を入れて画面を測る', { session: SESSION }, async ({ app, browser, services }) => {
   test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'measure.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの measure.json と kit-rows.json がない(スキルの実行の間だけ実行する)');
   test.setTimeout(3_600_000);
   // 前の実行の failure.json を消す。手順が、前の実行の失敗の種類で分かれないようにするため。
@@ -934,8 +949,9 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
   };
   try {
     const runs = (await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })).filter((r: unknown) => r !== null);
-    for (const st of unmakeable) rejected.push(...M.rejectedFor(VALUES, st, 0, KIT.filter ? '点検用の行は、絞り込みの欄が探す項目の列に目印を持たず、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない' : 'この画面には絞り込む欄がなく、画面に出る子の表の行がテスト用の DB にほかにあるため、この状態を作れない'));
-    if (canNarrow() && !narrowed && shown > 0) for (const st of ['empty', 'one']) rejected.push(...M.rejectedFor(VALUES, st, 0, '画面に出る子の表の行がテスト用の DB にほかにあり、目印の行だけに絞り込めない'));
+    // 作れない理由は、レポートの答えにそのまま出るので、使う人が読む文で書く。
+    for (const st of unmakeable) rejected.push(...M.unmakeableFor(VALUES, st, KIT.filter ? 'この画面の絞り込む欄は、点検用の行だけを選び出せない(欄が探す列が項目の列で、点検用の目印を入れられない)ので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない' : KIT.login ? 'この画面は、ログインした人に結ぶ行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない' : 'この画面は、表の行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない'));
+    if (canNarrow() && !narrowed && shown > 0) for (const st of ['empty', 'one']) rejected.push(...M.unmakeableFor(VALUES, st, '絞り込む欄で点検用の行だけに絞り込めず、テスト用の DB にあるほかの行が一緒に出たので、0 件と 1 件の状態は作れない'));
     writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
   } catch (e) {
     // 3 つの種類の失敗のときだけ、種類と中身を failure.json に書いてから失敗する。
@@ -952,7 +968,7 @@ test('点検用の行を入れて画面を測る', { session: KIT.session }, asy
 
 ## 赤い枠を撮るテストの雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/photos.e2e.ts` に書く。テストは、レポートの下書き `draft.json` の直すところごとに、その状態の行を入れ、測った条件のまま赤い枠を重ねて撮り、最後に入れた行を消し、件数を確かめる。画面写真は、画面の幅を変えずに高さだけをページの高さ(2400px まで)に合わせ、赤い枠を重ねてから、e2e の `app.screenshot` で画面の全体を撮り(切り出す場所が画面の右の外か下の外にあるときは、幅を変えずにスクロールしてから撮り)、スキルのツールのフォルダのブラウザで枠のまわりを切り出す。切り出す場所は、写真の画素の幅を CSS の幅(`window.innerWidth`)で割った比で合わせ、画面の倍率の値は使わない。切り出す場所は、左上も含めて写真の中に収める。ブラウザ側の道と同じく、切り出しと全体の 2 枚を写真の一覧に書く。写真の一覧の `fixes.<番号>` は、`sample`、`worst` と、描いた赤い枠の数 `frames`(下書きの `photo.frames` が空の直すところは、枠を描かず 0)を持つ。後片付けは、入れた行を消してから、切り出しのブラウザを閉じる。行を消すのが落ちても、ブラウザは閉じる。
+スクリプトは、次のコードブロックの全文を、`work/worst-case/photos.e2e.ts` に書く。テストは、レポートの下書き `draft.json` の直すところごとに、その状態の行を入れ、測った条件のまま赤い枠を重ねて撮り、最後に入れた行を消し、件数を確かめる。画面写真は、画面の幅を変えずに高さだけをページの高さ(2400px まで)に合わせ、赤い枠を重ねてから、e2e の `app.screenshot` で画面の全体を撮り(切り出す場所が画面の右の外か下の外にあるときは、幅を変えずにスクロールしてから撮り)、スキルのツールのフォルダのブラウザで枠のまわりを切り出す。切り出す場所は、写真の画素の幅を CSS の幅(`window.innerWidth`)で割った比で合わせ、画面の倍率の値は使わない。切り出す場所は、左上も含めて写真の中に収める。ブラウザ側の道と同じく、切り出しと全体の 2 枚を写真の一覧に書く。写真の一覧の `fixes.<番号>` は、`sample`、`worst` と、描いた赤い枠の数 `frames`(下書きの `photo.frames` が空の直すところは、枠を描かず 0)を持つ。後片付けは、入れた行を消してから、切り出しのブラウザを閉じる。行を消すのが落ちても、ブラウザは閉じる。
 
 ```ts
 // 点検用の行をテスト用の DB に入れ、直すところごとに、崩れた要素へ赤い枠を重ねた画面写真を撮る。スキル testing-ui-with-worst-case-data が書いたテスト。
@@ -960,9 +976,9 @@ import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONDITIONS, KIT, OUT, PHOTOS_FILE, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show } from './worst-case-lib.ts';
+import { CONDITIONS, KIT, OUT, PHOTOS_FILE, SESSION, SKILL, counts, dbOf, insertState, leftover, newMark, read, removeMarked, show } from './worst-case-lib.ts';
 
-test('直すところに赤い枠を重ねて撮る', { session: KIT.session }, async ({ app, browser, services }) => {
+test('直すところに赤い枠を重ねて撮る', { session: SESSION }, async ({ app, browser, services }) => {
   test.skip(!SKILL || !OUT || !existsSync(join(OUT, 'draft.json')) || !existsSync(join(OUT, 'kit-rows.json')), '環境変数 WORST_CASE_SKILL と WORST_CASE_OUT か、点検の一時フォルダの draft.json と kit-rows.json がない(スキルの実行の間だけ実行する)');
   test.setTimeout(3_600_000);
   const req = createRequire(import.meta.url);
@@ -1041,7 +1057,7 @@ test('直すところに赤い枠を重ねて撮る', { session: KIT.session }, 
 
 ## 調べるテストの雛形
 
-スクリプトは、次のコードブロックの全文を、`.e2e/worst-case/probe.e2e.ts` に書く。テストは、環境変数 `WORST_CASE_PROBE` が `1` で、一時フォルダに `failure.json` があるときだけ動く。測るテストが書いた失敗の種類(`failure.json` の `tag`)ごとに、次のことを測り、一時フォルダの `probe.json` に書く。初めに、頭が目印の行(目印の列がないときは、主キーの控えの主キーの行)を消し、終わりに、入れた行を必ず消して、表ごとの件数が入れる前と同じかを確かめる。
+スクリプトは、次のコードブロックの全文を、`work/worst-case/probe.e2e.ts` に書く。テストは、環境変数 `WORST_CASE_PROBE` が `1` で、一時フォルダに `failure.json` があるときだけ動く。測るテストが書いた失敗の種類(`failure.json` の `tag`)ごとに、次のことを測り、一時フォルダの `probe.json` に書く。初めに、頭が目印の行(目印の列がないときは、主キーの控えの主キーの行)を消し、終わりに、入れた行を必ず消して、表ごとの件数が入れる前と同じかを確かめる。
 
 | 失敗の種類 | 測ること | probe.json に書く値 |
 |---|---|---|
@@ -1055,9 +1071,9 @@ import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT, OUT, SKILL, counts, dbOf, insertState, leftover, newMark, probeHeadings, probeRejected, probeShown, read, removeMarked } from './worst-case-lib.ts';
+import { KIT, OUT, SESSION, SKILL, counts, dbOf, insertState, leftover, newMark, probeHeadings, probeRejected, probeShown, read, removeMarked } from './worst-case-lib.ts';
 
-test('失敗の原因を測る', { session: KIT.session }, async ({ app, browser, services }) => {
+test('失敗の原因を測る', { session: SESSION }, async ({ app, browser, services }) => {
   test.skip(process.env.WORST_CASE_PROBE !== '1' || !SKILL || !OUT || !existsSync(join(OUT, 'failure.json')), '環境変数 WORST_CASE_PROBE が 1 でないか、点検の一時フォルダに failure.json がない(測るテストが失敗したあとだけ実行する)');
   test.setTimeout(600_000);
   const M = createRequire(import.meta.url)(join(SKILL, 'scripts', 'measure-breaks.js'));
@@ -1095,7 +1111,7 @@ test('失敗の原因を測る', { session: KIT.session }, async ({ app, browser
 
 ## アダプタの雛形
 
-スクリプトは、`<一時フォルダ>/adapter.ts` がないときは、次のコードブロックの全文を、`.e2e/worst-case/adapter.ts` に書く。あるときは(前の実行で合格したアダプタを、一時フォルダに写したとき)、そのファイルを写す。アダプタは、そのアプリに合わせる処理を、4 つの差し込み口にだけ持つ。共通の部品は、4 つの差し込み口を、決まった所で呼ぶ。
+スクリプトは、`<一時フォルダ>/adapter.ts` がないときは、次のコードブロックの全文を、`work/worst-case/adapter.ts` に書く。あるときは(前の実行で合格したアダプタを、一時フォルダに写したとき)、そのファイルを写す。アダプタは、そのアプリに合わせる処理を、4 つの差し込み口にだけ持つ。共通の部品は、4 つの差し込み口を、決まった所で呼ぶ。
 
 | 差し込み口 | 呼ぶ所 | 返す値 |
 |---|---|---|
@@ -1127,13 +1143,13 @@ export async function patchRow(row: Row, ctx: { side: 'child' | 'parent'; table:
 
 ## 実行の方法
 
-実行者は、4 つのテストを、準備の一式の準備情報.json の `テストの実行.commands` と `テストの実行.rules` の形で、次のコマンドで実行する。コマンドは、スクリプトが一時フォルダの `db-run.json` に書き、実行者は、ほかの指定を足さない。コマンドは、準備の一式の `package.json` があるフォルダで実行する。`<スキルのフォルダ>` は SKILL.md があるフォルダ、`<一時フォルダ>` は点検の一時フォルダとする。
+実行者は、4 つのテストを、準備の一式の準備情報の `テストの実行.commands` と `テストの実行.rules` の形で、次のコマンドで実行する。コマンドは、スクリプトが一時フォルダの `db-run.json` に書き、実行者は、ほかの指定を足さない。コマンドは、準備の一式の `package.json` があるフォルダで実行する。`<スキルのフォルダ>` は SKILL.md があるフォルダ、`<一時フォルダ>` は点検の一時フォルダとする。
 
-- ふだんの 1 行を読むテスト: `WORST_CASE_SKILL="<スキルのフォルダ>" WORST_CASE_OUT="<一時フォルダ>" npm run e2e -- run --config .e2e/worst-case/e2e.config.ts normal-row.e2e.ts`
+- ふだんの 1 行を読むテスト: `WORST_CASE_SKILL="<スキルのフォルダ>" WORST_CASE_OUT="<一時フォルダ>" npm run e2e -- run --config work/worst-case/e2e.config.ts normal-row.e2e.ts`
 - 測るテスト: 同じコマンドの最後を `measure.e2e.ts` にする。
 - 赤い枠を撮るテスト: 同じコマンドの最後を `photos.e2e.ts` にする。
 - 調べるテスト: 同じコマンドの頭の環境変数に `WORST_CASE_PROBE="1"` を足し、最後を `probe.e2e.ts` にする。
 
 - 順は、ふだんの 1 行を読むテスト、`values.json` を作る処理、測るテスト、`measure-breaks.js --facts` の下書き、赤い枠を撮るテストとする。調べるテストは、測るテストが `failure.json` を書いて失敗したときだけ実行する。
-- `.env.local` を読む実行とブラウザの起動は、サンドボックスが止めることが多い。止めたときは、サンドボックスの外で実行し直す。
+- 準備の一式の設定が `secrets/` の `.env` のファイルを読む実行とブラウザの起動は、サンドボックスが止めることが多い。止めたときは、サンドボックスの外で実行し直す。
 - 測るテストは `facts.json` を、赤い枠を撮るテストは `photos.json` を、一時フォルダに書く。

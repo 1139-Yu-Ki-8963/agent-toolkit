@@ -193,7 +193,7 @@ function listText(built, data, base) {
   const blocks = built.items.map((it, i) => {
     const src = data.items[i].source;
     return ['**' + it.label + '**',
-      '- 出どころ: ' + normPath(src.file, base || process.cwd()) + ' の ' + it.name,
+      '- 出どころ: ' + loc(src, base || process.cwd()) + ' の ' + it.name,
       '- 画面に出す名前: ' + it.label,
       '- 型: ' + it.type,
       '- 必須か: ' + (it.required ? '必須' : '必須でない'),

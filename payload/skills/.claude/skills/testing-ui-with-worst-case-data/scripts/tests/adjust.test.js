@@ -171,6 +171,24 @@ t('--check-result: 一部だけ出たときと、ふだんの 1 行の値が出�
   assert.strictEqual(checkResult(facts(3, ['div:0\t別の文字', 'td:0\t0']), values()).problems.length, 1);
   assert.strictEqual(checkResult(facts(3, ['td:0\tC-0']), values()).problems.length, 0);
 });
+t('--check-result: 1,000 件の状態で、画面の一覧の行(listRows)が DB が受け付けた行より少ないときは、外れにせず、合格の行のあとに「一部だけ:」の 1 行で、受け付けた行と画面に出た行の数と理由を出す', () => {
+  const many = (listRows, rejectedIndexes) => { const f = facts(3, ['td:0\tC-0']); f.runs.push({ condition: 'normal', state: 'many', listRows, texts: [], errors: [] }); f.rejected = f.rejected.concat((rejectedIndexes || []).map(index => ({ state: 'many', index }))); return f; };
+  const v = values(); v.sets.many = Array.from({ length: 1000 }, () => ({}));
+  const d = dir(); put(d, 'values.json', v); put(d, 'facts.json', many(100));
+  const r = run(d, '--check-result'); assert.strictEqual(r.code, 0, r.out + r.err);
+  assert.deepStrictEqual(r.out.split('\n'), ['合格: 点検用の行 3 行がすべて画面に出て、ふだんの 1 行の値の文字も出た', '一部だけ: 1,000 件の状態は、DB が受け付けた 1000 行のうち、画面に 100 行だけが出た(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに件数と理由を載せる)', '']);
+  assert.deepStrictEqual(checkResult(many(100, [1, 2, 2]), v).limit, { inserted: 998, shown: 100 });
+  assert.strictEqual(checkResult(many(998, [1, 2]), v).limit, null);
+  assert.strictEqual(checkResult(facts(3, ['td:0\tC-0']), v).limit, null);
+  const d2 = dir(); put(d2, 'values.json', v); put(d2, 'facts.json', many(1002));
+  assert.ok(!run(d2, '--check-result').out.includes('一部だけ'));
+});
+t('--summary: 記録の what が句点で終わっても、what と why の間の句点を重ねない(「。。」を出さない)', () => {
+  assert.deepStrictEqual(summaryLines(undefined, undefined, { hooks: [{ name: 'patchRow', what: '行の列を値なしにする。', why: '外部キーの違反だった。' }], fills: [{ file: 'kit.json', path: 'screen', what: '画面のパスを書き直した。 ', why: '経路が違った' }] }), [
+    '記入で合わせた所: kit.json の screen(画面のパスを書き直した。経路が違った)',
+    'アダプタで合わせた所: patchRow(行の列を値なしにする。外部キーの違反だった。)',
+  ]);
+});
 
 // --summary
 t('--summary: adjust.json、items.json の others、adapter-notes.json から adjusted を書く', () => {
@@ -211,7 +229,7 @@ t('--summary: kit-db.json の一意の列(子の表と親の表)のうち項目�
   assert.deepStrictEqual(summaryLines(undefined, { items: [{ name: 'name' }] }, undefined, undefined, { child: { table: 'clients', unique: [u('name')] }, parent: 'ない' }), ['一意の項目の列の値: clients.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた']);
 });
 t('--summary: kit-rows.json の目印の列の候補 marks がすべて項目の列(items.json の name と values.json の値の組のキー)か空のときは、主キーの控えで点検用の行を見分けたことを 1 行目に書く。項目でない候補があるときと、marks がないときは書かない', () => {
-  const KEYED = '点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(.e2e/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した';
+  const KEYED = '点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(work/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した';
   const d = dir(); put(d, 'draft.json', {});
   put(d, 'kit-rows.json', Object.assign({}, KIT, { marks: [{ side: 'child', column: 'role', name: 'role' }, { side: 'parent', column: 'player_name', name: 'player_name' }] }));
   put(d, 'items.json', { items: [{ name: 'role' }] });

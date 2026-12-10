@@ -27,7 +27,7 @@ try {
   fs.writeFileSync(srcPath, src1);
   const e2e1 = path.join(tmp, 'my-web-app', 'e2e');
   let r = run(srcPath, e2e1);
-  const place1 = path.join(e2e1, 'テストケースの場所-結合.txt');
+  const place1 = path.join(e2e1, 'cases', '結合', 'テストケースの場所.txt');
   check('元の文のままの md は終了コード 0', r.status === 0);
   check('場所のファイルに、元の md の絶対パスを 1 行で書く', fs.readFileSync(place1, 'utf8') === `${srcPath}\n` && r.stdout.includes(`場所のファイル: ${place1}`));
   check('元の md を書き換えない', fs.readFileSync(srcPath, 'utf8') === src1);
@@ -42,7 +42,7 @@ try {
   fs.writeFileSync(src2Path, src2);
   r = run(src2Path, path.join(app2, 'e2e'));
   check('元の列「つながる前の行」の形は提案で出し終了コード 0', r.status === 0 && /提案: BK-01: つながる前の行が「なし」か「、」で並べた ID でない/.test(r.stdout));
-  check('例 2 の場所のファイルも書く', fs.readFileSync(path.join(app2, 'e2e', 'テストケースの場所-単体.txt'), 'utf8') === `${src2Path}\n`);
+  check('例 2 の場所のファイルも書く', fs.readFileSync(path.join(app2, 'e2e', 'cases', '単体', 'テストケースの場所.txt'), 'utf8') === `${src2Path}\n`);
   fs.writeFileSync(src2Path, src2.replace('| 前の行 |', '| BK-09 |'));
   r = run(src2Path, path.join(app2, 'e2e'));
   check('元の列「つながる前の行」が表にない ID を指すときは提案で出し終了コード 0', r.status === 0 && /提案: BK-01: つながる前の行の BK-09 が、この表の ID にない/.test(r.stdout));
@@ -50,7 +50,7 @@ try {
   const dup = path.join(tmp, '重なり.md');
   fs.writeFileSync(dup, `# 総合のテストケース\n\n${H15}\n${rows1}${rows1.split('\n')[0]}\n${tail.replace('| 仮-1 |', '| 仮1 |')}`);
   r = run(dup, path.join(tmp, 'e2e-dup'));
-  check('ID の重なりと仮-番号の形は終了コード 1 で、場所のファイルを書かない', r.status === 1 && /TC-001: 行が 2 行ある/.test(r.stdout) && /番号が「仮-<数>」の形でない/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'e2e-dup', 'テストケースの場所-総合.txt')));
+  check('ID の重なりと仮-番号の形は終了コード 1 で、場所のファイルを書かない', r.status === 1 && /TC-001: 行が 2 行ある/.test(r.stdout) && /番号が「仮-<数>」の形でない/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'e2e-dup', 'cases', '総合', 'テストケースの場所.txt')));
   const order = path.join(tmp, '並び.md');
   fs.writeFileSync(order, `# 結合のテストケース\n\n${H15.replace('| 対象 | テスト観点 |', '| テスト観点 | 対象 |')}\n${rows1}${tail}`);
   r = run(order, path.join(tmp, 'e2e-order'));

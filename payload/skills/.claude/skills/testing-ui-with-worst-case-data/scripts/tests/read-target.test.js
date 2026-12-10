@@ -33,7 +33,7 @@ function run(sb, args) {
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 function request(sb, o) {
-  const req = Object.assign({ target: 'ない', writeTo: 'ない', reportTo: 'ない', devUrl: 'ない', scope: 'ない', normalWidth: 'ない', wideWidth: 'ない', range: 'すべての流れ' }, o);
+  const req = Object.assign({ target: 'ない', writeTo: 'ない', devUrl: 'ない', scope: 'ない', normalWidth: 'ない', wideWidth: 'ない', range: 'すべての流れ' }, o);
   fs.writeFileSync(path.join(sb.tmp, 'confirmed-request.json'), JSON.stringify(req));
   return path.join(sb.tmp, 'confirmed-request.json');
 }
@@ -311,7 +311,8 @@ t('ふだんのデータが別のファイルにあるときは、「プロジ�
   assert.deepStrictEqual(o.entryFiles, ['plain-html/public/members.html']);
   assert.strictEqual(o.componentName, 'members');
   assert.strictEqual(o.projectDir, 'plain-html');
-  assert.strictEqual(o.e2eTestDir, null);
+  assert.strictEqual(o.e2eTestDirs, null);
+  assert.strictEqual(o.reportsDir, 'e2e/reports');
   assert.strictEqual(o.apiPath, null);
   assert.deepStrictEqual(o.readFiles, ['plain-html/public/members-data.js', 'plain-html/public/members.html', 'plain-html/public/render.js']);
 });
@@ -435,14 +436,16 @@ function kitAnswers(sb) {
     return 'いいえ';
   });
 }
-t('準備の一式(設定、e2e を呼ぶスクリプト、準備情報の DB の操作、ログインの setup、6 つの関数の印)がそろうときは、点検の道を「DB」にする', () => {
+t('準備の一式(設定、e2e を呼ぶスクリプト、準備情報の DB の操作、ログインの setup、利用者を引く部品、6 つの関数の印)がそろうときは、点検の道を「DB」にし、tests の配列から探す先を読み、レポートとアダプタの置き場を一式の reports/ と screens/<部品の名前>/ にする', () => {
   const sb = sandbox(['kit-app']);
   assert.strictEqual(collect(sb, { target: 'kit-app/public/members.html' }).code, 0);
   const kit = jr(sb, 'target-scan.json').kit;
   assert.deepStrictEqual(kit.configs, ['kit-app/e2e/e2e.config.ts']);
   assert.deepStrictEqual(kit.items.missing, []);
   assert.strictEqual(kit.items.dir, 'kit-app/e2e');
-  assert.strictEqual(kit.items.testsDir, 'kit-app/e2e/tests');
+  assert.strictEqual(kit.items.layout, '新しい形');
+  assert.deepStrictEqual(kit.items.testsDirs, ['kit-app/e2e/lib', 'kit-app/e2e/cases']);
+  assert.deepStrictEqual(kit.items.migrate, []);
   kitAnswers(sb);
   const r = decide(sb);
   assert.strictEqual(r.code, 0, r.out);
@@ -450,7 +453,8 @@ t('準備の一式(設定、e2e を呼ぶスクリプト、準備情報の DB �
   assert.strictEqual(o.route, 'DB');
   assert.strictEqual(o.project, 'プロジェクトがある');
   assert.strictEqual(o.kitDir, 'kit-app/e2e');
-  assert.strictEqual(o.e2eTestDir, 'kit-app/e2e/tests');
+  assert.deepStrictEqual(o.e2eTestDirs, ['kit-app/e2e/lib', 'kit-app/e2e/cases']);
+  assert.deepStrictEqual([o.kitLayout, o.kitMigrate, o.reportsDir, o.screensDir], ['新しい形', [], 'kit-app/e2e/reports', 'kit-app/e2e/screens/members']);
   assert.strictEqual(o.componentName, 'members');
   assert.deepStrictEqual(o.serverScripts, ['kit-app/server/members.py']);
   assert.deepStrictEqual(o.serverCode, ['kit-app/server/members.py']);
@@ -458,10 +462,10 @@ t('準備の一式(設定、e2e を呼ぶスクリプト、準備情報の DB �
 });
 t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けたものの名前を挙げて中止する(開発サーバーの URL も API もないとき)', () => {
   const cases = [
-    ['kit-app/e2e/tools/run-e2e.mjs', 'e2e を呼ぶスクリプト(tools/run-e2e.mjs)'],
-    ['kit-app/e2e/準備情報.json', '準備情報(準備情報.json の `データ.db`)'],
-    ['kit-app/e2e/tests/auth.setup.e2e.ts', 'ログインの状態を保存する setup(tests/auth.setup.e2e.ts の session.save)'],
-    ['kit-app/e2e/prep/data.ts', '汎用の DB の操作の 6 つの関数'],
+    ['kit-app/e2e/lib/run-e2e.mjs', 'e2e を呼ぶスクリプト(lib/run-e2e.mjs)'],
+    ['kit-app/e2e/lib/auth.setup.e2e.ts', 'ログインの状態を保存する setup(lib/auth.setup.e2e.ts の session.save)'],
+    ['kit-app/e2e/lib/users.mjs', '利用者を役割で引く部品(lib/users.mjs の userFor)'],
+    ['kit-app/e2e/lib/data.ts', '汎用の DB の操作の 6 つの関数'],
   ];
   for (const [rm, name] of cases) {
     const sb = sandbox(['kit-app']);
@@ -473,23 +477,26 @@ t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けた�
     assert.ok(r.out.includes('の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、'), r.out);
   }
 });
-t('prep/data.ts の 6 つの関数のうち 1 つが印の外にあるときと、準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
+t('lib/data.ts の 6 つの関数のうち 1 つが印の外にあるときと、info/準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
   const sb = sandbox(['kit-app']);
-  write(sb.root, 'kit-app/e2e/prep/data.ts', fs.readFileSync(path.join(sb.root, 'kit-app/e2e/prep/data.ts'), 'utf8').replace('export function deleteRows() {}\n', '').replace('ここまで ──', 'ここまで ──\nexport function deleteRows() {}'));
+  write(sb.root, 'kit-app/e2e/lib/data.ts', fs.readFileSync(path.join(sb.root, 'kit-app/e2e/lib/data.ts'), 'utf8').replace('export function deleteRows() {}\n', '').replace('ここまで ──', 'ここまで ──\nexport function deleteRows() {}'));
   collect(sb, { target: 'kit-app/public/members.html' });
   assert.strictEqual(jr(sb, 'target-scan.json').kit.items.missing.length, 1);
   const sb2 = sandbox(['kit-app']);
-  write(sb2.root, 'kit-app/e2e/準備情報.json', '{ "categories": { "データ": { "kinds": [] } } }\n');
+  write(sb2.root, 'kit-app/e2e/info/準備情報.json', '{ "categories": { "データ": { "kinds": [] } } }\n');
   collect(sb2, { target: 'kit-app/public/members.html' });
-  assert.strictEqual(jr(sb2, 'target-scan.json').kit.items.missing.length, 1);
+  assert.deepStrictEqual(jr(sb2, 'target-scan.json').kit.items.missing, ['準備情報(info/準備情報.json の `データ.db`)']);
 });
-t('e2e.config.ts が 2 個あるときは、個数を挙げて中止する。.e2e/ の下の設定は数えない', () => {
+t('e2e.config.ts が 2 個あるときは、個数を挙げて中止する。.e2e/ と work/worst-case/ の下の設定と、準備情報を持たない設定は数えない', () => {
   const sb = sandbox(['kit-app']);
   write(sb.root, 'kit-app/e2e/.e2e/worst-case/e2e.config.ts', 'export default {};\n');
+  write(sb.root, 'kit-app/e2e/work/worst-case/e2e.config.ts', 'export default {};\n');
+  write(sb.root, 'kit-app/other/e2e.config.ts', 'export default {};\n');
   collect(sb, { target: 'kit-app/public/members.html' });
   assert.strictEqual(jr(sb, 'target-scan.json').kit.configs.length, 1);
   fs.cpSync(path.join(sb.root, 'kit-app/e2e'), path.join(sb.root, 'kit-app/e2e-copy'), { recursive: true });
   fs.rmSync(path.join(sb.root, 'kit-app/e2e-copy/.e2e'), { recursive: true });
+  fs.rmSync(path.join(sb.root, 'kit-app/e2e-copy/work'), { recursive: true });
   collect(sb, { target: 'kit-app/public/members.html' });
   kitAnswers(sb);
   const r = decide(sb);
@@ -520,15 +527,89 @@ t('DB の道で、対象のパスがフォルダのときは、中止する', ()
 });
 t('DB の道で、前の実行の点検のテストか点検用の関数が残っているときは、中止する', () => {
   const sb = sandbox(['kit-app']);
-  write(sb.root, 'kit-app/e2e/tests/members.worst-case.e2e.ts', '// 残り\n');
+  write(sb.root, 'kit-app/e2e/work/worst-case/worst-case-lib.ts', '// 残り\n');
   collect(sb, { target: 'kit-app/public/members.html' });
   kitAnswers(sb);
-  expectAbort(decide(sb), 'kit-app/e2e/tests/members.worst-case.e2e.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
+  expectAbort(decide(sb), 'kit-app/e2e/work/worst-case/worst-case-lib.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
   const sb2 = sandbox(['kit-app']);
-  write(sb2.root, 'kit-app/e2e/prep/data.ts', fs.readFileSync(path.join(sb2.root, 'kit-app/e2e/prep/data.ts'), 'utf8') + 'export function insertWorstCaseRows() {}\n');
+  write(sb2.root, 'kit-app/e2e/lib/data.ts', fs.readFileSync(path.join(sb2.root, 'kit-app/e2e/lib/data.ts'), 'utf8') + 'export function insertWorstCaseRows() {}\n');
   collect(sb2, { target: 'kit-app/public/members.html' });
   kitAnswers(sb2);
-  expectAbort(decide(sb2), 'kit-app/e2e/prep/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
+  const r2 = decide(sb2);
+  expectAbort(r2, 'kit-app/e2e/lib/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
+  assert.ok(r2.out.includes('`lib/` に足した点検用の関数'), r2.out);
+});
+// 前の形の見本(kit-app-legacy)の答え。kit-app と同じ画面を持つ。
+function legacyAnswers(sb) {
+  answer(sb, (q) => {
+    if (q.kind === 'q2') return ['はい', lineWith(sb, 'kit-app-legacy/public/members.html', '<%= row.name %>')];
+    if (q.kind === 'q3') return ['はい', lineWith(sb, 'kit-app-legacy/public/members.html', 'rows.forEach')];
+    return 'いいえ';
+  });
+}
+t('前の形の一式(直下の 準備情報.json と tools/、tests/、prep/)を見つけたときは、止めずに、前の形のパスで確かめて DB の道を続け、一式にある行だけの移す手順を target.json に書く', () => {
+  const sb = sandbox(['kit-app-legacy']);
+  write(sb.root, 'kit-app-legacy/e2e/記録-会員.md', '# 記録\n');
+  write(sb.root, 'kit-app-legacy/e2e/playwright-extra.json', '{}\n');
+  assert.strictEqual(collect(sb, { target: 'kit-app-legacy/public/members.html' }).code, 0);
+  const kit = jr(sb, 'target-scan.json').kit;
+  assert.deepStrictEqual([kit.configs, kit.items.layout, kit.items.missing, kit.items.testsDirs], [['kit-app-legacy/e2e/e2e.config.ts'], '前の形', [], ['kit-app-legacy/e2e/tests']]);
+  legacyAnswers(sb);
+  const r = decide(sb);
+  assert.strictEqual(r.code, 0, r.out);
+  const o = jr(sb, 'target.json');
+  assert.deepStrictEqual([o.route, o.kitLayout, o.reportsDir, o.screensDir], ['DB', '前の形', 'kit-app-legacy/e2e/reports', 'kit-app-legacy/e2e/screens/members']);
+  assert.deepStrictEqual(o.kitMigrate, [
+    { from: '準備情報.json', to: 'info/準備情報.json' },
+    { from: '記録-会員.md', to: 'cases/会員/記録.md' },
+    { from: 'tools/run-e2e.mjs', to: 'lib/run-e2e.mjs' },
+    { from: 'prep/data.ts', to: 'lib/data.ts' },
+    { from: 'tests/auth.setup.e2e.ts', to: 'lib/auth.setup.e2e.ts' },
+    { from: 'playwright-extra.json', to: 'lib/playwright-extra.json' },
+  ]);
+});
+t('前の形の一式の欠けたものは、前の形のパスで挙げ、前の実行の残りは prep/ と services/ で探す', () => {
+  const sb = sandbox(['kit-app-legacy']);
+  fs.rmSync(path.join(sb.root, 'kit-app-legacy/e2e/tests/auth.setup.e2e.ts'));
+  collect(sb, { target: 'kit-app-legacy/public/members.html' });
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').kit.items.missing, ['ログインの状態を保存する setup(tests/auth.setup.e2e.ts の session.save)']);
+  const sb2 = sandbox(['kit-app-legacy']);
+  write(sb2.root, 'kit-app-legacy/e2e/prep/data.ts', fs.readFileSync(path.join(sb2.root, 'kit-app-legacy/e2e/prep/data.ts'), 'utf8') + 'export function insertWorstCaseRows() {}\n');
+  collect(sb2, { target: 'kit-app-legacy/public/members.html' });
+  legacyAnswers(sb2);
+  expectAbort(decide(sb2), 'kit-app-legacy/e2e/prep/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
+});
+t('前の形の一式に、前のスキルの点検が残した .e2e/worst-case/inserted-keys.json があるときは、残りとして挙げ、work/worst-case/ へ移す手順を出して中止する。新しい形の一式の .e2e/ の下は見ない', () => {
+  const sb = sandbox(['kit-app-legacy']);
+  write(sb.root, 'kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json', '{ "child": [5], "parent": [] }\n');
+  collect(sb, { target: 'kit-app-legacy/public/members.html' });
+  legacyAnswers(sb);
+  const r = decide(sb);
+  expectAbort(r, 'kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json に、前の実行の点検用の行の主キーの控えが残っている。');
+  assert.ok(r.out.includes('ユーザーが次にすること: kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json を kit-app-legacy/e2e/work/worst-case/inserted-keys.json に移してから、もう一度実行する。'), r.out);
+  fs.mkdirSync(path.join(sb.root, 'kit-app-legacy/e2e/work/worst-case'), { recursive: true });
+  fs.renameSync(path.join(sb.root, 'kit-app-legacy/e2e/.e2e/worst-case/inserted-keys.json'), path.join(sb.root, 'kit-app-legacy/e2e/work/worst-case/inserted-keys.json'));
+  assert.strictEqual(decide(sb).code, 0);
+  const sb2 = sandbox(['kit-app']);
+  write(sb2.root, 'kit-app/e2e/.e2e/worst-case/inserted-keys.json', '{ "child": [5], "parent": [] }\n');
+  collect(sb2, { target: 'kit-app/public/members.html' });
+  kitAnswers(sb2);
+  assert.strictEqual(decide(sb2).code, 0);
+});
+t('SKILL.md を直下に持つフォルダ(スキルのフォルダ)の下の一式は、歩き始めのフォルダでないときに拾わない', () => {
+  const sb = sandbox(['plain-html']);
+  fs.cpSync(path.join(SAMPLES, 'kit-app/e2e'), path.join(sb.root, 'skills/x/scripts/tests/read-target-samples/kit-app/e2e'), { recursive: true });
+  write(sb.root, 'skills/x/SKILL.md', '# x\n');
+  collect(sb, { target: 'plain-html/public/members.html' });
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').kit.configs, []);
+  collect({ root: path.join(sb.root, 'skills/x'), tmp: sb.tmp }, { target: '../../plain-html/public/members.html' });
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').kit.configs, ['scripts/tests/read-target-samples/kit-app/e2e/e2e.config.ts']);
+});
+t('tests が 1 つの文字のときも、探す先のフォルダを 1 つ読む', () => {
+  const sb = sandbox(['kit-app']);
+  write(sb.root, 'kit-app/e2e/e2e.config.ts', "import { defineConfig } from 'e2e';\nexport default defineConfig({ tests: 'cases/**/*.e2e.ts', targets: [] });\n");
+  collect(sb, { target: 'kit-app/public/members.html' });
+  assert.deepStrictEqual(jr(sb, 'target-scan.json').kit.items.testsDirs, ['kit-app/e2e/cases']);
 });
 t('DB の道で、画面と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件のときは、中止せずに、終了コード 4 で調べて合わせるに回し、target.json を書かない', () => {
   const sb = sandbox(['kit-app']);

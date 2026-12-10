@@ -259,7 +259,17 @@ function checkResult(facts, values) {
     const texts = (Array.isArray(s.texts) ? s.texts : []).map(t => { const i = String(t).indexOf('\t'); return i >= 0 ? String(t).slice(i + 1) : String(t); });
     if (!texts.some(t => needles.some(n => t.includes(n)))) bad('facts.json', 'ふだんのデータの画面に、ふだんの 1 行の値の文字(' + needles.slice(0, 3).map(n => '「' + n + '」').join('、') + ')が出ていない');
   }
-  return { problems: out, found, can };
+  return { problems: out, found, can, limit: manyLimit(facts, values) };
+}
+
+// 1,000 件の状態(状態 many)で、画面の一覧に出た行の数(facts.json の listRows)が、DB が受け付けた行より少ないときの { inserted, shown }。少なくないときと、数えていないときは null。
+function manyLimit(facts, values) {
+  const r = plain(facts) && Array.isArray(facts.runs) ? facts.runs.find(x => plain(x) && x.condition === 'normal' && x.state === 'many') : undefined;
+  const rows = plain(values) && plain(values.sets) && Array.isArray(values.sets.many) ? values.sets.many : null;
+  if (!r || typeof r.listRows !== 'number' || !rows) return null;
+  const rej = (Array.isArray(facts.rejected) ? facts.rejected : []).filter(x => plain(x) && x.state === 'many' && !x.unmakeable);
+  const inserted = rows.length - new Set(rej.map((x, i) => (x.index === undefined ? 'n' + i : x.index))).size;
+  return r.listRows < inserted ? { inserted, shown: r.listRows } : null;
 }
 
 function runCheckResult(tmp) {
@@ -268,6 +278,8 @@ function runCheckResult(tmp) {
   const r = checkResult(facts, values);
   if (r.problems.length) { process.stdout.write(r.problems.map(x => '外れ: ' + x.path + ': ' + x.reason).join('\n') + '\n'); return 1; }
   process.stdout.write('合格: 点検用の行 ' + r.can + ' 行がすべて画面に出て、ふだんの 1 行の値の文字も出た\n');
+  // 1,000 件の状態の上限は、合わせても変わらないアプリの作りなので、外れにせず、合格にも含めずに、事実の 1 行を出す。レポートは measure-breaks.js が書く。
+  if (r.limit) process.stdout.write('一部だけ: 1,000 件の状態は、DB が受け付けた ' + r.limit.inserted + ' 行のうち、画面に ' + r.limit.shown + ' 行だけが出た(画面が一度に出す数に上限がある(ページ分けか API の上限)。崩れではないので合わせず、レポートに件数と理由を載せる)\n');
   return 0;
 }
 
@@ -315,10 +327,13 @@ function keyedRows(kit, items, values) {
   return !kit.marks.some(m => plain(m) && str(m.name) && !names.has(m.name));
 }
 
+// 文の末尾の空白を除き、句点で終わらないときだけ句点を足す。記録の what が句点で終わっても、「。。」にしないため。
+const sentence = s => { const t = String(s).trim(); return t === '' || t.endsWith('。') ? t : t + '。'; };
+
 // adjust.json、items.json の others、adapter-notes.json と kit-rows.json と kit-db.json と values.json から、合わせた所の 1 行ずつを返す。kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせた所に載せる。目印の列がなく、主キーの控えで点検用の行を見分けたときも、合わせた所に載せる。
 function summaryLines(adjust, items, notes, kit, kitDb, values) {
   const out = [];
-  if (keyedRows(kit, items, values)) out.push('点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(.e2e/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した');
+  if (keyedRows(kit, items, values)) out.push('点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(work/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した');
   if (plain(adjust)) {
     const n = adjust.narrow;
     if (plain(n)) out.push('絞り込みのやり直し: ' + n.tries + ' 回まで、1 回 ' + secondsOf(n.waitMs) + ' 秒待つ(' + (n.reopen ? '開き直す' : '開き直さない') + ')');
@@ -333,8 +348,8 @@ function summaryLines(adjust, items, notes, kit, kitDb, values) {
   for (const u of uniqueItems(kitDb, items, kit)) out.push('一意の項目の列の値: ' + u.table + '.' + u.column + ' は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた');
   if (plain(items) && Array.isArray(items.others)) for (const o of items.others) if (plain(o)) out.push('項目にしない見出し: 「' + o.text + '」(' + o.reason + ')');
   if (plain(notes)) {
-    if (Array.isArray(notes.fills)) for (const f of notes.fills) if (plain(f)) out.push('記入で合わせた所: ' + f.file + ' の ' + f.path + '(' + f.what + '。' + f.why + ')');
-    if (Array.isArray(notes.hooks)) for (const h of notes.hooks) if (plain(h)) out.push('アダプタで合わせた所: ' + h.name + '(' + h.what + '。' + h.why + ')');
+    if (Array.isArray(notes.fills)) for (const f of notes.fills) if (plain(f)) out.push('記入で合わせた所: ' + f.file + ' の ' + f.path + '(' + sentence(f.what) + f.why + ')');
+    if (Array.isArray(notes.hooks)) for (const h of notes.hooks) if (plain(h)) out.push('アダプタで合わせた所: ' + h.name + '(' + sentence(h.what) + h.why + ')');
     if (Array.isArray(notes.checks)) for (const c of notes.checks) if (plain(c)) out.push('アダプタの前に調べたこと: ' + c.found);
   }
   return out;

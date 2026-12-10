@@ -21,10 +21,13 @@
 }}{{#hasFixes}}<div class="tbl"><table><thead><tr><th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th></tr></thead><tbody>{{!
 }}{{#sortedFixes}}<tr class="go" data-fix="{{no}}" tabindex="0"><td class="no">{{no}}</td><td><span class="tag {{weightClass}}">{{weight}}</span></td><td>{{title}}</td><td>{{conditionsText}}</td><td>{{viewpointLabel}}</td></tr>{{/sortedFixes}}{{!
 }}</tbody></table></div>{{/hasFixes}}{{^hasFixes}}<p>なし</p>{{/hasFixes}}</div>{{!
+}}{{#hasBaseline}}<div class="box"><h3>ふだんの状態からある見た目</h3><p>ふだんのデータのふだんの幅でも、同じ所に同じ形で出ています。入れた値で起きたものではないので、直すところに数えていません。</p><div class="tbl"><table><thead><tr><th>起きること</th><th>出た所</th><th>出る条件</th></tr></thead><tbody>{{!
+}}{{#baseline}}<tr><td>{{kind}}</td><td>{{where}}</td><td>{{conditionsText}}</td></tr>{{/baseline}}{{!
+}}</tbody></table></div></div>{{/hasBaseline}}{{!
 }}<div class="box"><h3>点検の観点と結果</h3><div class="tbl"><table><thead><tr><th>観点</th><th>問い</th><th>答え</th><th>結果</th></tr></thead><tbody>{{!
 }}{{#viewpoints}}<tr class="go" data-view="{{viewId}}" tabindex="0"><td>{{label}}</td><td>{{question}}</td><td>{{answerText}}</td><td class="{{resultClass}}">{{resultText}}</td></tr>{{/viewpoints}}{{!
 }}</tbody></table></div></div>{{!
-}}<div class="box"><h3>この点検でしたこと</h3><p>ふだんのデータは、画面がふだん読むデータです。点検用のデータは、観点ごとに決まった値を入れた {{worstRows}} 行のデータです。このほかに、0 件、1 件、1,000 件{{#hasStopRows}}と、値がない行 {{stopRows}} 行の処理が止まる値{{/hasStopRows}}の組を入れ、{{conditionCount}} つの条件で、画面の要素ごとの位置と大きさを測りました。</p>{{!
+}}<div class="box"><h3>この点検でしたこと</h3><p>{{didText}}</p>{{!
 }}<div class="two"><figure><figcaption><span class="tag d-sample">ふだんのデータ</span>ふだんの幅</figcaption><img alt="ふだんのデータの画面写真" src="{{overviewSample}}"></figure><figure><figcaption><span class="tag d-worst">点検用のデータ</span>ふだんの幅</figcaption><img alt="点検用のデータの画面写真" src="{{overviewWorst}}"></figure></div></div></section>{{!
 }}{{#viewpoints}}<section class="view" id="{{viewId}}" hidden><h2>{{label}}</h2><div class="box"><dl><dt>問い</dt><dd>{{question}}</dd><dt>答え</dt><dd><span class="{{resultClass}}">{{#answer}}{{>refs}}{{/answer}}</span></dd><dt>入れた値</dt><dd>{{!
 }}{{#valuesNoneLayout}}<p>なし(値によらない)</p>{{/valuesNoneLayout}}{{#valuesList}}<ul class="vals">{{#valueItems}}<li>{{.}}</li>{{/valueItems}}</ul>{{/valuesList}}{{#valuesNone}}<p>なし</p>{{/valuesNone}}{{!

@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 // パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのリポジトリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)を、
 // パスワードの字を伏せて、行の番号付きで出す。AI がパスワードの字を読まずにファイルを読むために使う。setting-up-e2e-testing と automating-e2e-test-execution が同じ中身を持つ。
-// 使い方: node read-masked.mjs [--password-file <絶対のパス>] [--lines <開始>-<終わり>] [--grep <正規表現>] <ファイル>...
+// 使い方: node read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>...
+//   --stdin は、標準入力(`set -o pipefail; <コマンド> 2>&1 | node read-masked.mjs --stdin` の形で渡す CLI の出力)を、見出し「==> <標準入力> <==」の 1 つの入力として、ファイルより先に伏せて出す。
+//   標準入力では、ファイルの決まりに加えて、名前に key、secret、token、jwt を持つ欄の値と、鍵の形の字(eyJ で始まる JWT、sk_、rk_、sb_secret_、sb_publishable_ で始まる鍵)も伏せる。
 // 出力: ファイルごとに見出し「==> <ファイル> <==」と、cat -n と同じ形の行(6 桁に右寄せした行の番号、タブ、伏せたあとの行)を出し、
 //   最後に、ファイルごとに「伏せた行: <ファイル>: <行>(値 <番号>)、…」か「伏せた行: <ファイル>: なし」を出す。
 // 伏せた字は、<パスワードの字> に置き換える。値の番号は、1 回の呼び出しで渡したすべてのファイルを通して、同じ値に同じ番号を付ける(比べたいファイルは 1 回でまとめて渡す)。
+// 2 周目: 1 回の呼び出しで、字の形の決まりで伏せた 4 字以上の値(型と属性の語を除く)を集め、渡したすべての入力のすべての行で、同じ字の並び(前後が英数字でないもの)も伏せる。
 // --lines は出す行の範囲を、--grep は伏せたあとの行が当たる行だけを出す(伏せる判断と、伏せた行の一覧は、ファイルの全体で決める)。
-// --password-file は、パスワードのファイル(.env の形)の 4 字以上の値を、どの行でも伏せる(値が空か「ない」のときは読まない)。
+// --secrets は、<e2e のフォルダ>/secrets/users.env と secrets/generated.env の E2E_USER_<名前>_ID と _PASSWORD の 4 字以上の値を、どの行でも伏せる(ないファイルは飛ばす)。
 // 終了コード: 0 は全部のファイルを出した、1 は読めないファイルがあった、
-//   2 は呼び出しの誤りか、名前が .env で始まる見本でないファイルを渡したときか、パスワードのファイルを読めないとき(どのファイルも読まない)。
-// ほかのスクリプトは、関数 maskText(1 行を伏せる)と maskLines(全文を行ごとに伏せる)と定数 MASK を読み込んで使う。
+//   2 は呼び出しの誤りか、パスの段に secrets を持つファイルか、名前が .env で始まる見本でないファイルか、名前が .env で終わるファイルを渡したときか、
+//   secrets のファイルを読めないとき(どのファイルも読まない)。
+// ほかのスクリプトは、関数 maskText(1 行を伏せる)と maskLines(全文を行ごとに伏せる)と定数 MASK を読み込んで使う。関数 valuesOf は、2 周目で伏せる値を集める。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
@@ -24,7 +28,11 @@ const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|rb|go|java|kt|php|cs|rs|vue|sv
 const LIT = /「([^」]*)」|『([^』]*)』|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`]*)`/g;
 const ENV_LINE = /^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN|_KEY|JWT)[A-Za-z0-9_]*\s*=\s*)(.*?)\s*$/i;
 const ENV_ANY = /(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|_KEY|JWT)[ \t]*=[ \t]*/g;
-const URL_CRED = /[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:([^@\s/]+)@/gi;
+const URL_CRED = /[a-z][a-z0-9+.-]*:\/\/([^/\s:@]+):([^@\s/]+)@/gi;
+// 標準入力だけの形: 名前に key、secret、token、jwt を持つ欄のあとの区切り(:、=、│、|)に続く値と、鍵の形の字。
+const STDIN_LABEL = /(?<![A-Za-z])(?:key|secret|token|jwt)(?![A-Za-z])[^:=│|\n]{0,20}?[ \t]*[:=│|][ \t]*/gi;
+const STDIN_SHAPE = /eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2}|(?<![A-Za-z0-9])(?:sk|rk)_[A-Za-z0-9_]{8,}|(?<![A-Za-z0-9])sb_(?:secret|publishable)_[A-Za-z0-9_-]+/g;
+const ALNUM = /[A-Za-z0-9]/;
 const CALL_FILL = /\b(?:fill|type|pressSequentially)\s*\(/g;
 const CALL_HASH = /[A-Za-z_.]*(?:crypt|hash|password|passwd)[A-Za-z0-9_]*\s*\(/gi;
 // 値として伏せてよい字か。空、日本語を持つ字、置き場の字(<…>、{…}、${…})と、URL の道は伏せない。
@@ -37,6 +45,13 @@ const PLAIN = /^(string|number|boolean|null|undefined|true|false|required|option
 const labelLike = (v) => HAS_KEY.test(v) && (/\s/.test(v) || /^[#.[]/.test(v) || /[=[\]]/.test(v) || new RegExp(`^\\W*${WORD}\\W*$`, 'i').test(v));
 // 文字列のあとに「と出る」「が出る」「と表示」「が表示」が続くか(画面に出る文言で、入れる値でない)。
 const shown = (line, lit) => /^[ \t]*(?:と|が)[ \t]*(?:出|表示)/.test(line.slice(lit.e));
+
+// 位置 at が、要素の中身(=> でない > のあとで、次の < の前で、{ と } を間に持たない字)の中にあるか。
+function inText(line, at) {
+  const gt = line.lastIndexOf('>', at);
+  if (gt < 0 || line[gt - 1] === '=' || line.lastIndexOf('<', at) > gt) return false;
+  return !/[{}]/.test(line.slice(gt + 1, at)) && line.indexOf('<', at) > at;
+}
 
 // 1 行の中の文字列の字の位置(中身の始まりと終わり)の一覧を返す。
 function literals(line) {
@@ -58,17 +73,27 @@ function argsOf(line, open, lits) {
   return { inside, comma };
 }
 
-// 1 行の伏せる範囲を集める。spans は { s, e, v }(e は含まない)。known は、パスワードのファイルの 4 字以上の値。
-function spansOf(line, { code = false, cells = [], known = [] } = {}) {
+// 1 行の伏せる範囲を集める。spans は { s, e, v }(e は含まない)。known は、--secrets の 2 つのファイル(secrets/users.env と secrets/generated.env)の _ID と _PASSWORD の 4 字以上の値。
+// seen は、2 周目で伏せる、1 周目に字の形の決まりで伏せた 4 字以上の値。stdin は、標準入力だけの形も使うか。
+function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin = false } = {}) {
   const spans = [];
-  const add = (s, e, force = false) => {
+  // local は、その場だけで伏せ、2 周目で広げない値(URL の名前と同じ字のパスワード)。
+  const add = (s, e, force = false, local = false) => {
     const v = line.slice(s, e);
     if (v === MASK || (!force && !valueLike(v))) return;
     if (spans.some((x) => s < x.e && x.s < e)) return;
-    spans.push({ s, e, v });
+    spans.push({ s, e, v, local });
   };
-  // パスワードのファイルの値は、語のない行(trace.md の入れた字)でも伏せる。
+  // --secrets の 2 つのファイルの値は、語のない行(trace.md の入れた字)でも伏せる。
   for (const v of known) for (let at = line.indexOf(v); at >= 0; at = line.indexOf(v, at + v.length)) add(at, at + v.length, true);
+  // 1 周目に伏せた値は、語のない行(同じ行のほかのセル、ほかのファイル、「2 回目は <値>」)でも伏せる。英数字の中の字の並び(postgresql の postgres)は伏せない。
+  for (const v of seen) {
+    for (let at = line.indexOf(v); at >= 0; at = line.indexOf(v, at + 1)) {
+      const before = at > 0 && ALNUM.test(v[0]) && ALNUM.test(line[at - 1]);
+      const behind = ALNUM.test(v[v.length - 1]) && ALNUM.test(line[at + v.length] ?? '');
+      if (!before && !behind) add(at, at + v.length, true);
+    }
+  }
   const lits = literals(line);
   if (!code) {
     const env = ENV_LINE.exec(line);
@@ -85,7 +110,17 @@ function spansOf(line, { code = false, cells = [], known = [] } = {}) {
       else { const w = /^[^\s`|]+/.exec(line.slice(at)); if (w) add(at, at + w[0].length); }
     }
   }
-  for (const m of line.matchAll(URL_CRED)) { const s = m.index + m[0].length - 1 - m[1].length; add(s, s + m[1].length); }
+  // 名前と同じ字のパスワード(postgres:postgres@)は、同じ行に名前の字が残るので、2 周目で広げない(postgres の語を持つほかの行を読めるようにするため)。
+  for (const m of line.matchAll(URL_CRED)) { const s = m.index + m[0].length - 1 - m[2].length; add(s, s + m[2].length, false, m[1] === m[2]); }
+  if (stdin) {
+    for (const m of line.matchAll(STDIN_SHAPE)) add(m.index, m.index + m[0].length);
+    for (const m of line.matchAll(STDIN_LABEL)) {
+      const at = m.index + m[0].length;
+      const lit = lits.find((l) => l.s === at);
+      if (lit) add(lit.is, lit.ie);
+      else { const w = /^[^\s│|"'`]+/.exec(line.slice(at)); if (w) add(at, at + w[0].length); }
+    }
+  }
   for (const c of cells) add(c.s, c.e);
   for (const m of line.matchAll(CALL_HASH)) {
     const { inside, comma } = argsOf(line, m.index + m[0].length - 1, lits);
@@ -111,6 +146,11 @@ function spansOf(line, { code = false, cells = [], known = [] } = {}) {
       const vs = after + sep[0].length;
       const lit = lits.find((l) => l.s === vs);
       if (lit) { if (!shown(line, lit)) add(lit.is, lit.ie); continue; }
+      // コードのファイルの、JSX と HTML の要素の中身(> と < の間)の「PW: <値>」「パスワード: <値>」。{…} の式と、次の要素は伏せない。
+      if (code && !soft && inText(line, m.index)) {
+        const word = /^[^\s<>{}]+/.exec(line.slice(vs));
+        if (word) { add(vs, vs + word[0].length); continue; }
+      }
       if (!code) {
         const word = soft ? /^[!-~]{3,}/.exec(line.slice(vs).replace(/\|[\s\S]*$/, '')) : /^[^\s、。，,;|)）」』`]+/.exec(line.slice(vs));
         // 語を持つ値(type=password、id=login-password)と、「は」のあとの数字も記号も持たない英語の語と、関数の呼び出しの「(」を持つ字は、値でないので伏せない。
@@ -173,22 +213,38 @@ function tableCells(lines, code) {
 const replace = (line, spans) => [...spans].reverse().reduce((t, sp) => t.slice(0, sp.s) + MASK + t.slice(sp.e), line);
 
 // 1 行(か 1 つの文)を、表の決まりを使わずに伏せる。check-test-files.mjs と check-end-conditions.mjs が、期待結果の文と出力の行を伏せるために使う。
-export function maskText(s, { code = false, known = [] } = {}) {
+export function maskText(s, { code = false, known = [], seen = [], stdin = false } = {}) {
   const line = String(s);
-  return replace(line, spansOf(line, { code, known }));
+  return replace(line, spansOf(line, { code, known, seen, stdin }));
+}
+
+// 2 周目で伏せる値か(4 字以上で、伏せた字を含まず、型と属性の語でも、_ でつないだ名前(E2E_USER_ADMIN_PASSWORD、lower_upper_letters_digits)でも、. でつないだ名前(process.env.X)でもない)。
+const NAME_LIKE = /^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[a-z][a-z0-9]*(?:_[a-z0-9]+)+|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+)$/;
+const spread = (v) => v.length >= 4 && !v.includes(MASK) && !PLAIN.test(v) && !NAME_LIKE.test(v);
+const longFirst = (vs) => [...new Set(vs)].sort((a, b) => b.length - a.length);
+
+// 全文の 1 周目で、字の形の決まりで伏せた値のうち、2 周目で伏せる値の配列を返す。main は、渡したすべての入力の値を集めて、maskLines の seen に渡す。
+export function valuesOf(text, { code = false, known = [], stdin = false } = {}) {
+  const lines = String(text).split(/\r?\n/);
+  const cells = tableCells(lines, code);
+  const out = new Set();
+  lines.forEach((line, i) => { for (const sp of spansOf(line, { code, cells: cells[i], known, stdin })) if (!sp.local && spread(sp.v) && !known.includes(sp.v)) out.add(sp.v); });
+  return [...out];
 }
 
 // 全文を行ごとに伏せる。返り値は、伏せたあとの行の配列と、伏せた行の番号(1 から)の配列と、行の番号ごとの伏せた値の配列。
-export function maskLines(text, { code = false, known = [] } = {}) {
+// 2 周目として、この全文の 1 周目で伏せた値と seen の値を、どの行でも伏せる。
+export function maskLines(text, { code = false, known = [], seen = [], stdin = false } = {}) {
   const lines = String(text).split(/\r?\n/);
   // 末尾の改行のあとの空の行は、行に数えない。
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
   const cells = tableCells(lines, code);
+  const again = longFirst([...seen, ...valuesOf(lines.join('\n'), { code, known, stdin })]).filter((v) => !known.includes(v));
   const out = [];
   const masked = [];
   const values = new Map();
   lines.forEach((line, i) => {
-    const spans = spansOf(line, { code, cells: cells[i], known });
+    const spans = spansOf(line, { code, cells: cells[i], known, seen: again, stdin });
     out.push(replace(line, spans));
     if (spans.length > 0) { masked.push(i + 1); values.set(i + 1, [...new Set(spans.map((sp) => sp.v))]); }
   });
@@ -199,7 +255,8 @@ function main(args) {
   const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
   let range = null;
   let grep = null;
-  let pwFile = '';
+  let secretsDir = '';
+  let stdin = false;
   const files = [];
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--lines') {
@@ -211,32 +268,51 @@ function main(args) {
       if (!args[i + 1]) stop('--grep のあとに正規表現がない');
       try { grep = new RegExp(args[i + 1], 'i'); } catch { stop('--grep の正規表現が読めない'); }
       i += 1;
-    } else if (args[i] === '--password-file') {
-      if (i + 1 >= args.length) stop('--password-file のあとにパスがない');
-      pwFile = args[i + 1].trim().replace(/^`(.*)`$/u, '$1').trim();
+    } else if (args[i] === '--secrets') {
+      if (!args[i + 1]) stop('--secrets のあとに e2e のフォルダがない');
+      secretsDir = args[i + 1];
       i += 1;
-    } else files.push(args[i]);
+    } else if (args[i] === '--stdin') stdin = true;
+    else files.push(args[i]);
   }
-  if (files.length === 0) stop('read-masked.mjs [--password-file <絶対のパス>] [--lines <開始>-<終わり>] [--grep <正規表現>] <ファイル>...');
-  files.forEach((f, i) => { if (/^\.env/i.test(path.basename(f)) && !/(example|sample|template)/i.test(path.basename(f))) stop(`${i + 1} 番目のファイル: 名前が .env で始まり見本でないファイルは読まない`); });
-  // パスワードのファイル(空か「ない」のときは読まない。囲む ` は外す)の 4 字以上の値を、長い順に集める。値は出さない。
+  if (files.length === 0 && !stdin) stop('read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>...');
+  files.forEach((f, i) => {
+    const name = path.basename(f);
+    if (path.resolve(f).split(path.sep).includes('secrets')) stop(`${i + 1} 番目のファイル: パスの段に secrets を持つファイルは読まない`);
+    if (/^\.env/i.test(name) && !/(example|sample|template)/i.test(name)) stop(`${i + 1} 番目のファイル: 名前が .env で始まり見本でないファイルは読まない`);
+    if (/\.env$/i.test(name)) stop(`${i + 1} 番目のファイル: 名前が .env で終わるファイルは読まない`);
+  });
+  // secrets の 2 つのファイル(ないファイルは飛ばす)の _ID と _PASSWORD の 4 字以上の値を、長い順に集める。値は出さない。
   let known = [];
-  if (pwFile && pwFile !== 'ない') {
-    if (!path.isAbsolute(pwFile)) stop(`--password-file が絶対のパスでない: ${pwFile}`);
-    let t;
-    try { t = fs.readFileSync(pwFile, 'utf8'); } catch (e) { stop(`パスワードのファイルを読めない: ${pwFile}(${e.code ?? e.message})`); }
-    known = [...new Set(Object.values(parseEnv(t)).filter((v) => v.length >= 4))].sort((a, b) => b.length - a.length);
+  if (secretsDir) {
+    for (const name of ['users.env', 'generated.env']) {
+      const p = path.join(secretsDir, 'secrets', name);
+      if (!fs.existsSync(p)) continue;
+      let t;
+      try { t = fs.readFileSync(p, 'utf8'); } catch (e) { stop(`secrets のファイルを読めない: ${p}(${e.code ?? 'エラー'})`); }
+      // 足した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
+      const sameAsName = (k, v) => /_ID$/.test(k) && v === k.slice(9, -3).toLowerCase().replaceAll('_', '-');
+      known.push(...Object.entries(parseEnv(t)).filter(([k, v]) => /^E2E_USER_[A-Za-z0-9_]+_(ID|PASSWORD)$/.test(k) && v.length >= 4 && !sameAsName(k, v)).map(([, v]) => v));
+    }
+    known = [...new Set(known)].sort((a, b) => b.length - a.length);
   }
   const ids = new Map();
   const idOf = (v) => { if (!ids.has(v)) ids.set(v, ids.size + 1); return ids.get(v); };
+  // 先に、標準入力とすべてのファイルを読み、1 周目で伏せた値を、すべての入力から集める(2 周目は、ファイルをまたいで伏せる)。
+  const inputs = [];
+  if (stdin) inputs.push({ name: '<標準入力>', buf: fs.readFileSync(0), stdin: true });
+  for (const file of files) {
+    try { inputs.push({ name: file, buf: fs.readFileSync(file), code: CODE.test(file) }); } catch (e) { inputs.push({ name: file, error: e.code ?? e.message }); }
+  }
+  const texts = inputs.filter((x) => x.buf && !x.buf.includes(0));
+  const seen = longFirst(texts.flatMap((x) => valuesOf(x.buf.toString('utf8'), { code: x.code, known, stdin: x.stdin })));
   let unreadable = false;
   const summary = [];
-  for (const file of files) {
-    let buf;
-    try { buf = fs.readFileSync(file); } catch (e) { console.log(`読めない: ${file}(${e.code ?? e.message})`); unreadable = true; continue; }
+  for (const { name: file, buf, error, code, stdin: fromStdin } of inputs) {
+    if (error) { console.log(`読めない: ${file}(${error})`); unreadable = true; continue; }
     console.log(`==> ${file} <==`);
     if (buf.includes(0)) { console.log('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
-    const { lines, masked, values } = maskLines(buf.toString('utf8'), { code: CODE.test(file), known });
+    const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin });
     lines.forEach((text, i) => {
       const n = i + 1;
       if (range && (n < range[0] || n > range[1])) return;

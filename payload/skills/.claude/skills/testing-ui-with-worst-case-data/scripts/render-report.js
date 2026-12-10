@@ -10,7 +10,7 @@ const { tool } = require('./tool.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'references', '崩れのレポートの HTML の雛形.md');
 const WEIGHT = { '使う人が困る': 'w1', '読みにくい': 'w2', '気になる': 'w3' };
-const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out' };
+const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out', '一部だけ点検': 'r-out' };
 const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -46,7 +46,17 @@ const whereText = w => w.map(x => x.file + ':' + x.line + (x.text !== '' ? '(' +
 // 赤い枠が 0 のとき(下書きの photo.frames が空か、描けなかったとき)は、frameLabel を持たなくてよい。
 const noFrame = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) || (s && s.frames === 0);
 const frameText = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) ? '赤い枠なし(画面の全体)' : s && s.frames === 0 ? '赤い枠なし(隠れて写らない所)' : f.frameLabel;
-const resultText = r => (r.kind === '問題なし' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
+const resultText = r => (r.kind === '問題なし' || r.kind === '一部だけ点検' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
+// まとめの「この点検でしたこと」の文。作れなかった状態(data.unmade)と、1,000 件の状態で画面に出た件数(data.limit)があるときだけ、その文を足す。
+function didText(d, n) {
+  const data = d.data || {};
+  const made = Array.isArray(data.made) ? data.made : ['0 件', '1 件', '1,000 件'];
+  const sets = made.join('、') + (data.stopRows ? (made.length ? 'と、' : '') + '値がない行 ' + data.stopRows + ' 行の処理が止まる値' : '');
+  let t = 'ふだんのデータは、画面がふだん読むデータです。点検用のデータは、観点ごとに決まった値を入れた ' + data.worstRows + ' 行のデータです。' + (sets ? 'このほかに、' + sets + 'の組を入れ、' : '') + n + ' つの条件で、画面の要素ごとの位置と大きさを測りました。';
+  if (Array.isArray(data.unmade) && data.unmade.length) t += data.unmade.join('と ') + 'の状態は、作れないので測っていません(理由は、その観点の答えに書きました)。';
+  if (data.limit) t += data.limit.state + 'の組は、画面が' + data.limit.reason + 'ため、画面に出た ' + data.limit.shown.toLocaleString('ja-JP') + ' 件の行を測りました。';
+  return t;
+}
 const valueList = (vs, layout) => {
   if (layout) return 'なし(値によらない)';
   if (!vs.length) return 'なし';
@@ -100,7 +110,10 @@ function view(d, p, read, tpl) {
     showTarget: d.target !== screenName(d), targetLabel: d.targetLabel || '場所', target: d.target, scope: d.scope, conditionLabels: d.conditions.map(c => c.label).join('、'),
     hasFixes: sorted.length > 0,
     sortedFixes: sorted.map(f => ({ no: f.no, weight: f.weight, weightClass: WEIGHT[f.weight], title: f.title, conditionsText: f.conditions.join('、'), viewpointLabel: f.viewpointLabel })),
-    viewpoints, worstRows: d.data.worstRows, hasStopRows: Boolean(d.data.stopRows), stopRows: d.data.stopRows, conditionCount: d.conditions.length,
+    viewpoints, didText: didText(d, d.conditions.length),
+    // ふだんの状態からある見た目(下書きの baseline)は、空でないときだけ、直すところの一覧の次に別の節で出す。
+    hasBaseline: Array.isArray(d.baseline) && d.baseline.length > 0,
+    baseline: (Array.isArray(d.baseline) ? d.baseline : []).map(b => ({ kind: b.kind, where: (b.texts && b.texts.length ? b.texts.map(t => '「' + t + '」').join('、') + '(' + b.place + ')' : b.place), conditionsText: b.conditions.join('、') })),
     overviewSample: img(p.overview.sample), overviewWorst: img(p.overview.worst),
     conditions: d.conditions.map(c => ({ label: c.label, fixCount: c.fixes })),
     hasAdjusted: adjusted.length > 0, adjusted,

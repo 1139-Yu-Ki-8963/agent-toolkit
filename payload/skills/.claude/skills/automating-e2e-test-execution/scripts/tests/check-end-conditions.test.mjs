@@ -9,18 +9,20 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ch
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-end-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-// 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、e2e のフォルダの場所のファイルに、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
+// 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイル cases/<工程>/テストケースの場所.txt に、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
 const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
 const w = (dir, p, s) => {
   const to = at(dir, p);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, s);
   const m = p.match(/^元\/テストケース-(.+)\.md$/);
-  if (m) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `テストケースの場所-${m[1]}.txt`), `${to}\n`); }
+  if (m) { fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.txt'), `${to}\n`); }
 };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
 const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
 const SECRET = 'secret-value-123';
+// secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
+const user = (key, id, role, pw) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
 const IDS = ['TC-001', 'TC-002'];
 const PASS4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
 const AFTER = "await expect(screen.getByRole('row', { name: '注文の行' })).toHaveText('受付')";
@@ -28,7 +30,7 @@ const BEFORE = "await expect(screen.getByText('受付')).toBeVisible()";
 
 // report.json を書く。status を渡すと、1 件目のテストとその実行を落ちた形にする。
 function report(dir, out, ids, status = 'passed') {
-  const results = ids.map((id, i) => ({ kind: 'test', selected: true, file: `tests/結合-${id}.e2e.ts`, status: i === 0 ? status : 'passed' }));
+  const results = ids.map((id, i) => ({ kind: 'test', selected: true, file: `cases/結合/結合-${id}.e2e.ts`, status: i === 0 ? status : 'passed' }));
   const bad = status === 'passed' ? 0 : 1;
   w(dir, `${out}/report.json`, JSON.stringify({ run: { status: bad ? 'failed' : 'passed', startedAt: '2026-12-05T00:00:00Z', summary: { selected: ids.length, passed: ids.length - bad, failed: bad, interrupted: 0, flaky: 0, skipped: 0 }, errors: [], results } }));
 }
@@ -39,16 +41,16 @@ const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 
 // 終わりの条件がすべて合格する e2e のフォルダを作る。
 function makeOk(dir) {
   w(dir, '元/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 | 1. 「合計」が「1,200 円」と出る。 |\n');
-  w(dir, 'tests/結合-TC-001.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「注文の行」に「受付」と出る。\n${AFTER};\n`);
-  w(dir, 'tests/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toHaveText('1,200 円');\n");
+  w(dir, 'cases/結合/結合-TC-001.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「注文の行」に「受付」と出る。\n${AFTER};\n`);
+  w(dir, 'cases/結合/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toHaveText('1,200 円');\n");
   w(dir, 'e2e.config.ts', "export default { cache: 'off' };\n");
-  report(dir, 'results/all-1', IDS);
-  report(dir, 'results/all-2', IDS);
-  for (const id of IDS) report(dir, `results/single/結合-${id}`, [id]);
-  w(dir, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'コードの誤り', '部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-001.e2e.ts:2', 'tests/結合-TC-001.e2e.ts', 'はい', `期待結果 1: ${BEFORE}`, `期待結果 1: ${AFTER}`]));
-  w(dir, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}`);
-  w(dir, '.env.local', `E2E_USER_ADMIN_PASSWORD=${SECRET}\n`);
-  w(dir, '準備情報.json', JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login' }, homeUrl: { value: '/orders' } } }, 画面: { screens: [{ id: 'orders', name: '注文の一覧', url: '/orders', howToReach: 'メニューの「注文」' }] }, アカウント: { usages: [] }, データ: { kinds: [] } } }));
+  report(dir, 'work/results/all-1', IDS);
+  report(dir, 'work/results/all-2', IDS);
+  for (const id of IDS) report(dir, `work/results/single/結合-${id}`, [id]);
+  w(dir, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', 'コードの誤り', '部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'cases/結合/結合-TC-001.e2e.ts:2', 'cases/結合/結合-TC-001.e2e.ts', 'はい', `期待結果 1: ${BEFORE}`, `期待結果 1: ${AFTER}`]));
+  w(dir, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}`);
+  w(dir, 'secrets/generated.env', user('E2E_ADMIN', 'e2e-admin', '店員', SECRET));
+  w(dir, 'info/準備情報.json', JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login' }, homeUrl: { value: '/orders' } } }, 画面: { screens: [{ id: 'orders', name: '注文の一覧', url: '/orders', howToReach: 'メニューの「注文」' }] }, アカウント: { usages: [] }, データ: { kinds: [] } } }));
 }
 const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '試しのファイル'];
 
@@ -61,18 +63,18 @@ try {
   check('条件ごとに終了コード 0 を出す', NAMES.every((n) => code(r0.stdout, n) === '0'), r0.stdout.trim());
 
   // 正常: 仕分けが 0 行の表でも合格する。
-  w(ok, '仕分け-結合.md', SORT_HEAD);
+  w(ok, 'cases/結合/仕分け.md', SORT_HEAD);
   const r1 = run(ok, '結合');
   check('0 行の仕分けは合格', code(r1.stdout, '仕分け') === '0', r1.stdout.trim());
 
   // 指摘あり: all-2 が落ち、仕分けが直していない行を持ち、expect がなく、秘密の値があり、試しのファイルの置き場が残る。
   const ng = path.join(tmp, 'ng');
   makeOk(ng);
-  report(ng, 'results/all-2', IDS, 'failed');
-  w(ng, '仕分け-結合.md', sortMd(['TC-001', 'results/all-2', 'わからない', 'a', '操作する人 通る', '3', 'a.ts:1', 'なし', 'いいえ']));
-  w(ng, 'tests/結合-TC-002.e2e.ts', `const p = '${SECRET}';\n`);
-  w(ng, 'tests/結合-TC-009.e2e.ts', "expect(1);\n");
-  fs.mkdirSync(path.join(ng, '.e2e/try-files'), { recursive: true });
+  report(ng, 'work/results/all-2', IDS, 'failed');
+  w(ng, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-2', 'わからない', 'a', '操作する人 通る', '3', 'a.ts:1', 'なし', 'いいえ']));
+  w(ng, 'cases/結合/結合-TC-002.e2e.ts', `const p = '${SECRET}';\n`);
+  w(ng, 'cases/結合/結合-TC-009.e2e.ts', "expect(1);\n");
+  fs.mkdirSync(path.join(ng, 'work/.e2e/try-files'), { recursive: true });
   const r2 = run(ng, '結合');
   check('不合格があれば 1', r2.status === 1, `終了コード ${r2.status}`);
   check('all-2 の report と rows は 1', code(r2.stdout, 'all-2 の report') === '1' && code(r2.stdout, 'all-2 の rows') === '1', r2.stdout.trim());
@@ -84,86 +86,66 @@ try {
   check('試しのファイルは 1', code(r2.stdout, '試しのファイル') === '1', r2.stdout.trim());
   check('4 点の点検と判定の形が違えば出す', /TC-001: 4 点の点検が「操作する人 通る」/.test(r2.stdout) && /TC-001: 判定が「3」/.test(r2.stdout), r2.stdout.trim());
 
-  // 指摘あり(例 8: 注文の一覧と詳細。既にある利用者): 準備情報.json の アカウント.passwordFile が指すパスワードのファイルの値がテストのファイルにある。値は出さない。
-  // パスワードのファイルは、絶対のパスで渡し、node:util の parseEnv で読む(注記の行と引用符を外す)。この一時フォルダは git のリポジトリの外。
+  // 指摘あり(例 8: 注文の一覧と詳細。既にある利用者): secrets/users.env の利用者のパスワードと ID がテストのファイルにある。値は出さない。
+  // users.env は node:util の parseEnv で読む(注記の行と引用符を外す)。この一時フォルダは git のリポジトリの外。
   const PW = 'Sentinel-PW-9f3a';
-  const pwFile = path.join(tmp, 'secrets', 'shop-e2e.txt');
-  const setPwFile = (dir, value) => { const j = JSON.parse(fs.readFileSync(path.join(dir, '準備情報.json'), 'utf8')); j.categories.アカウント.passwordFile = { value }; w(dir, '準備情報.json', JSON.stringify(j)); };
-  fs.mkdirSync(path.dirname(pwFile), { recursive: true });
-  fs.writeFileSync(pwFile, `# 既にある利用者\nE2E_USER_SHOP_PASSWORD="${PW}" # 店の管理者\n`);
-  const pw = path.join(tmp, 'pw-abs');
+  const SHOP_ID = 'shop-admin-77';
+  const USERS = `# 既にある利用者\nE2E_USER_SHOP_ID=${SHOP_ID}\nE2E_USER_SHOP_ROLE=店の管理者\nE2E_USER_SHOP_PASSWORD="${PW}" # 店の管理者\n`;
+  const pw = path.join(tmp, 'pw-users');
   makeOk(pw);
-  setPwFile(pw, pwFile);
+  w(pw, 'secrets/users.env', USERS);
   const rp0 = run(pw, '結合');
-  check('パスワードのファイル(絶対のパス)の値がどこにもないときは、秘密の値が 0', code(rp0.stdout, '秘密の値') === '0', rp0.stdout.trim());
-  w(pw, 'tests/結合-TC-002.e2e.ts', `const p = '${PW}';\n`);
+  check('users.env の値がどこにもないときは、秘密の値が 0', code(rp0.stdout, '秘密の値') === '0', rp0.stdout.trim());
+  w(pw, 'cases/結合/結合-TC-002.e2e.ts', `const p = '${PW}';\nconst u = '${SHOP_ID}';\n`);
   const rp = run(pw, '結合');
-  check('パスワードのファイル(絶対のパス)の値の漏れは、秘密の値が 1 で、ファイルの名前を出し、値を出さない', code(rp.stdout, '秘密の値') === '1' && rp.stdout.includes('tests/結合-TC-002.e2e.ts: 秘密の値が 1 種類ある') && !`${rp.stdout}${rp.stderr}`.includes(PW), `${rp.stdout}${rp.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
-  // 指摘あり(例 8 の続き): パスワードのファイルがないときは秘密の値が 1、アカウント.passwordFile が「ない」でも絶対のパスでもないときは 2。
+  check('users.env のパスワードと ID の漏れは、秘密の値が 1 で、ファイルの名前と種類の数を出し、値を出さない', code(rp.stdout, '秘密の値') === '1' && rp.stdout.includes('cases/結合/結合-TC-002.e2e.ts: 秘密の値が 2 種類ある') && !`${rp.stdout}${rp.stderr}`.includes(PW) && !`${rp.stdout}${rp.stderr}`.includes(SHOP_ID), `${rp.stdout}${rp.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
+  // 指摘あり(例 8 の続き): users.env を読めないとき(フォルダ)は、秘密の値が 2。
   const pwBad = path.join(tmp, 'pw-bad');
   makeOk(pwBad);
-  setPwFile(pwBad, path.join(tmp, 'secrets', 'missing.txt'));
-  const rpb = run(pwBad, '結合');
-  check('パスワードのファイルがないときは、秘密の値が 1 で、パスを出す', code(rpb.stdout, '秘密の値') === '1' && /missing\.txt\(準備情報の アカウント\.passwordFile\)がない/.test(rpb.stdout), rpb.stdout.trim());
-  setPwFile(pwBad, 'secrets/shop-e2e.txt');
+  fs.mkdirSync(path.join(pwBad, 'secrets/users.env'), { recursive: true });
   const rpb2 = run(pwBad, '結合');
-  check('アカウント.passwordFile が「ない」でも絶対のパスでもないときは、秘密の値が 2', code(rpb2.stdout, '秘密の値') === '2' && rpb2.stdout.includes('準備情報の アカウント.passwordFile が「ない」でも絶対のパスでもない'), rpb2.stdout.trim());
-  // 指摘あり(例 8 の続き): 準備の検査 9 と同じく、tools/ と 準備情報.html と 準備情報/ の中の値も探し、同じ変数の名前が .env.local とパスワードのファイルの両方にあれば、名前だけを出す。
+  check('secrets/users.env を読めないときは、秘密の値が 2', code(rpb2.stdout, '秘密の値') === '2' && rpb2.stdout.includes('secrets/users.env を読めない(EISDIR)'), rpb2.stdout.trim());
+  // 指摘あり(例 8 の続き): 準備の検査 9 と同じく、lib/ と reports/ と info/ の中の値も探し、同じ <名前> が 2 つのファイルの両方にあれば、名前だけを出す。
   const wide = path.join(tmp, 'pw-wide');
   makeOk(wide);
-  setPwFile(wide, pwFile);
-  w(wide, 'tools/seed.mjs', `export const p = '${PW}';\n`);
-  w(wide, '準備情報.html', `<p>${SECRET}</p>\n`);
-  w(wide, '準備情報/前の流し.html', `<p>${PW}</p>\n`);
+  w(wide, 'secrets/users.env', USERS);
+  w(wide, 'lib/seed.mjs', `export const p = '${PW}';\n`);
+  w(wide, 'reports/準備情報.html', `<p>${SECRET}</p>\n`);
+  w(wide, 'info/記録-土台.md', `${PW}\n`);
   const rwd = run(wide, '結合');
-  check('秘密の値は、tools/ と 準備情報.html と 準備情報/ の値の漏れを出し、値を出さない', code(rwd.stdout, '秘密の値') === '1' && rwd.stdout.includes('tools/seed.mjs: 秘密の値が 1 種類ある') && rwd.stdout.includes('準備情報.html: 秘密の値が 1 種類ある') && rwd.stdout.includes('準備情報/前の流し.html: 秘密の値が 1 種類ある') && !rwd.stdout.includes(PW) && !rwd.stdout.includes(SECRET), rwd.stdout.trim().replaceAll(PW, '<見張りの値>'));
-  fs.writeFileSync(path.join(tmp, 'secrets', 'dup.txt'), `E2E_USER_ADMIN_PASSWORD=${PW}\n`);
+  check('秘密の値は、lib/ と reports/ と info/ の値の漏れを出し、値を出さない', code(rwd.stdout, '秘密の値') === '1' && rwd.stdout.includes('lib/seed.mjs: 秘密の値が 1 種類ある') && rwd.stdout.includes('reports/準備情報.html: 秘密の値が 1 種類ある') && rwd.stdout.includes('info/記録-土台.md: 秘密の値が 1 種類ある') && !rwd.stdout.includes(PW) && !rwd.stdout.includes(SECRET), rwd.stdout.trim());
   const dup = path.join(tmp, 'pw-dup');
   makeOk(dup);
-  setPwFile(dup, path.join(tmp, 'secrets', 'dup.txt'));
+  w(dup, 'secrets/users.env', user('E2E_ADMIN', 'admin-login', '管理者', PW));
   const rdp = run(dup, '結合');
-  check('同じ変数の名前が .env.local とパスワードのファイルの両方にあると、秘密の値が 1 で、名前だけを出す', code(rdp.stdout, '秘密の値') === '1' && rdp.stdout.includes('変数 E2E_USER_ADMIN_PASSWORD が、.env.local とパスワードのファイル') && !rdp.stdout.includes(PW) && !rdp.stdout.includes(SECRET), rdp.stdout.trim());
-  // 指摘あり(例 8 の続き): 元の md が字のまま書いたパスワード(パスワードのファイルにある値)が、テストのファイルの注記と結果のファイルに写っていると、秘密の値が 1。
+  check('同じ <名前> が 2 つのファイルの両方にあると、秘密の値が 1 で、名前だけを出す', code(rdp.stdout, '秘密の値') === '1' && rdp.stdout.includes('利用者 E2E_ADMIN: secrets/users.env と secrets/generated.env の両方にある') && !rdp.stdout.includes(PW) && !rdp.stdout.includes(SECRET), rdp.stdout.trim());
+  // 指摘あり(例 8 の続き): 元の md が字のまま書いたパスワード(users.env にある値)が、テストのファイルの注記と結果のファイルに写っていると、秘密の値が 1。
   // 元の md そのものは、e2e のフォルダの中にあっても(実のパスで比べて)探さない。
   const given = path.join(tmp, 'pw-given');
   makeOk(given);
-  setPwFile(given, pwFile);
-  const mdIn = path.join(given, 'テストケース-結合.md');
+  w(given, 'secrets/users.env', USERS);
+  const mdIn = path.join(given, 'cases', '結合', 'テストケース-結合.md');
   fs.writeFileSync(mdIn, fs.readFileSync(path.join(`${given}-docs`, 'テストケース-結合.md'), 'utf8').replace('| 1. 「合計」が「1,200 円」と出る。 |', `| 1. 「合計」が「1,200 円」と出る。パスワードは「${PW}」。 |`));
-  fs.writeFileSync(path.join(given, 'テストケースの場所-結合.txt'), `${mdIn}\n`);
+  fs.writeFileSync(path.join(given, 'cases/結合/テストケースの場所.txt'), `${mdIn}\n`);
   const rgv0 = run(given, '結合');
   check('元の md が字のまま書いたパスワードは、元の md そのものでは探さず、秘密の値が 0', code(rgv0.stdout, '秘密の値') === '0', rgv0.stdout.trim().replaceAll(PW, '<見張りの値>'));
-  w(given, 'tests/結合-TC-001.e2e.ts', `${fs.readFileSync(path.join(given, 'tests/結合-TC-001.e2e.ts'), 'utf8')}// 1. パスワードの欄に「${PW}」を入れる。\n`);
-  w(given, '結果-結合-2.md', `# 結合の結果\n\n| ID | 実際の結果 |\n|---|---|\n| TC-002 | パスワード「${PW}」で入った |\n`);
+  w(given, 'cases/結合/結合-TC-001.e2e.ts', `${fs.readFileSync(path.join(given, 'cases/結合/結合-TC-001.e2e.ts'), 'utf8')}// 1. パスワードの欄に「${PW}」を入れる。\n`);
+  w(given, 'cases/結合/結果-2.md', `# 結合の結果\n\n| ID | 実際の結果 |\n|---|---|\n| TC-002 | パスワード「${PW}」で入った |\n`);
   const rgv = run(given, '結合');
-  check('元の md が字のまま書いたパスワードがテストの注記と結果のファイルに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('tests/結合-TC-001.e2e.ts: 秘密の値が 1 種類ある') && rgv.stdout.includes('結果-結合-2.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
-  // 正常(例 10: 図書の貸し出しと返却。テスト専用の利用者を作らないアプリ): .env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0。
-  // use が「使う」のアカウントがあるときは 1。
-  const noenv = path.join(tmp, 'noenv');
-  makeOk(noenv);
-  fs.rmSync(path.join(noenv, '.env.local'));
-  const jn = JSON.parse(fs.readFileSync(path.join(noenv, '準備情報.json'), 'utf8'));
-  jn.categories.アカウント.accounts = [{ e2eName: 'admin', use: '使わない: パスワードのファイルが渡されていない' }];
-  w(noenv, '準備情報.json', JSON.stringify(jn));
-  const rv0 = run(noenv, '結合');
-  check('.env.local がなく、use が「使う」のアカウントもないときは、秘密の値が 0', code(rv0.stdout, '秘密の値') === '0', rv0.stdout.trim());
-  jn.categories.アカウント.accounts[0].use = '使う';
-  w(noenv, '準備情報.json', JSON.stringify(jn));
-  const rv1 = run(noenv, '結合');
-  check('.env.local がなく、use が「使う」のアカウントがあるときは、秘密の値が 1', code(rv1.stdout, '秘密の値') === '1' && /6 文字以上の値がない/.test(rv1.stdout), rv1.stdout.trim());
+  check('元の md が字のまま書いたパスワードがテストの注記と結果のファイルに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('cases/結合/結合-TC-001.e2e.ts: 秘密の値が 1 種類ある') && rgv.stdout.includes('cases/結合/結果-2.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
 
   // 正常(実行しない行。例 1: 注文の合計の、2 つのブラウザの手順。承認が空): TC-002 はテストのファイルと実行した結果を持たないが、根拠の決まった提案の行を持つ。
   const NR = 'テストケースの手順を、この e2e の道具ではそのまま行えない';
   const skip = path.join(tmp, 'skip');
   makeOk(skip);
-  fs.rmSync(path.join(skip, 'tests/結合-TC-002.e2e.ts'));
-  fs.rmSync(path.join(skip, 'results/single/結合-TC-002'), { recursive: true });
-  for (const out of ['results/all-1', 'results/all-2']) report(skip, out, ['TC-001']);
-  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | |\n`);
+  fs.rmSync(path.join(skip, 'cases/結合/結合-TC-002.e2e.ts'));
+  fs.rmSync(path.join(skip, 'work/results/single/結合-TC-002'), { recursive: true });
+  for (const out of ['work/results/all-1', 'work/results/all-2']) report(skip, out, ['TC-001']);
+  w(skip, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | |\n`);
   const rs = run(skip, '結合');
   check('実行しない行はファイルと実行した結果がなくても、すべて 0', rs.status === 0 && NAMES.every((n) => code(rs.stdout, n) === '0'), rs.stdout.trim());
   // 正常(実行しない行。例 3: 予約の確認の、画面の仮-番号。承認が空): 根拠が「テストケースが画面の URL を決めていない」の提案の行も、実行しない行にする。
-  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
+  w(skip, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | 画面: 予約の確認(仮-2)。 | 画面: 予約の確認(<決める値: 予約の確認の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-2)。決める値がない | |\n`);
   const rsu = run(skip, '結合');
   check('画面の URL を決めていない提案を持つ行は、ファイルと実行した結果がなくても、すべて 0', rsu.status === 0 && NAMES.every((n) => code(rsu.stdout, n) === '0'), rsu.stdout.trim());
   // 正常(実行しない行。例 5: 注文の一覧の、「だれ:」の呼び名の仮-番号): 前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行は、根拠が
@@ -172,29 +154,29 @@ try {
   makeOk(who);
   const whoMd = at(who, '元/テストケース-結合.md');
   fs.writeFileSync(whoMd, fs.readFileSync(whoMd, 'utf8').replace('だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。', 'だれ: 仮-1 の店員。画面: 注文の一覧(/orders)。データ: なし。'));
-  w(who, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 仮-1 の店員。 | だれ: <決める値: 店員の所属>の店員。 | テストケースが値を決めていない(仮-1) | |\n`);
+  w(who, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 仮-1 の店員。 | だれ: <決める値: 店員の所属>の店員。 | テストケースが値を決めていない(仮-1) | |\n`);
   const rwh1 = run(who, '結合');
-  check('「だれ:」の呼び名が仮-番号の行のテストのファイルが残っていれば、rows は 1 で出す', code(rwh1.stdout, 'all-1 の rows') === '1' && /TC-002: 実行しない行\([^\n]*「だれ:」の呼び名か「データ:」が仮-番号を持つ行\)なのに、tests\/結合-TC-002\.e2e\.ts がある/.test(rwh1.stdout), rwh1.stdout.trim());
-  fs.rmSync(path.join(who, 'tests/結合-TC-002.e2e.ts'));
-  fs.rmSync(path.join(who, 'results/single/結合-TC-002'), { recursive: true });
-  for (const out of ['results/all-1', 'results/all-2']) report(who, out, ['TC-001']);
+  check('「だれ:」の呼び名が仮-番号の行のテストのファイルが残っていれば、rows は 1 で出す', code(rwh1.stdout, 'all-1 の rows') === '1' && /TC-002: 実行しない行\([^\n]*「だれ:」の呼び名か「データ:」が仮-番号を持つ行\)なのに、cases\/結合\/結合-TC-002\.e2e\.ts がある/.test(rwh1.stdout), rwh1.stdout.trim());
+  fs.rmSync(path.join(who, 'cases/結合/結合-TC-002.e2e.ts'));
+  fs.rmSync(path.join(who, 'work/results/single/結合-TC-002'), { recursive: true });
+  for (const out of ['work/results/all-1', 'work/results/all-2']) report(who, out, ['TC-001']);
   const rwh = run(who, '結合');
   check('「だれ:」の呼び名が仮-番号の行は、ファイルと実行した結果がなくても、すべて 0', rwh.status === 0 && NAMES.every((n) => code(rwh.stdout, n) === '0'), rwh.stdout.trim());
   // 指摘あり(例 2: 返却の、同時に送る手順。承認が「しない」): 実行しない行のファイルが残っていれば、rows は 1。
-  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 「注文の行」に「受付」と出る。 | 1. 2 人が同時に返却を押す。 | ${NR}(2 つのブラウザから同時に送れない) | しない |\n| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR} | |\n`);
+  w(skip, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 「注文の行」に「受付」と出る。 | 1. 2 人が同時に返却を押す。 | ${NR}(2 つのブラウザから同時に送れない) | しない |\n| TC-002 | だれ: 店員。 | <決める値: 1 つのブラウザで行える手順> | ${NR} | |\n`);
   const rs2 = run(skip, '結合');
   // 指摘あり(例 4: 会議室の予約の、承認が「する」の提案): step 2-3 で中止するはずの提案が突き合わせに残っていれば、rows は 1 で出す。
-  w(skip, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 社員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | する |\n`);
+  w(skip, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 社員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | する |\n`);
   const rs3 = run(skip, '結合');
-  check('承認が「する」の提案が残っていれば、rows は 1 で出す', code(rs3.stdout, 'all-1 の rows') === '1' && /TC-002: 突き合わせ-結合\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(rs3.stdout), rs3.stdout.trim());
-  check('実行しない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 実行しない行\([^\n]*\)なのに、tests\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
+  check('承認が「する」の提案が残っていれば、rows は 1 で出す', code(rs3.stdout, 'all-1 の rows') === '1' && /TC-002: cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(rs3.stdout), rs3.stdout.trim());
+  check('実行しない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 実行しない行\([^\n]*\)なのに、cases\/結合\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
 
   // 正常(例 1: 注文の一覧と詳細): TC-001 は、どの実行でも落ちるが、仕分けの最後の行がアプリの不具合。
   const bug = path.join(tmp, 'bug');
   makeOk(bug);
-  for (const out of ['results/all-1', 'results/all-2']) report(bug, out, IDS, 'failed');
-  report(bug, 'results/single/結合-TC-001', ['TC-001'], 'failed');
-  w(bug, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'コードの誤り', 'ボタンの名前の誤り', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'tests/結合-TC-001.e2e.ts:5', 'tests/結合-TC-001.e2e.ts', 'はい'], ['TC-001', 'results/all-1', 'アプリの不具合', '取り消した注文が一覧に残る', PASS4, '2/2', 'src/orders.ts:40', 'なし', '不要']));
+  for (const out of ['work/results/all-1', 'work/results/all-2']) report(bug, out, IDS, 'failed');
+  report(bug, 'work/results/single/結合-TC-001', ['TC-001'], 'failed');
+  w(bug, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', 'コードの誤り', 'ボタンの名前の誤り', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'cases/結合/結合-TC-001.e2e.ts:5', 'cases/結合/結合-TC-001.e2e.ts', 'はい'], ['TC-001', 'work/results/all-1', 'アプリの不具合', '取り消した注文が一覧に残る', PASS4, '2/2', 'src/orders.ts:40', 'なし', '不要']));
   const r5 = run(bug, '結合');
   check('落ちたテストの最後の行がアプリの不具合なら、すべて 0', r5.status === 0 && NAMES.every((n) => code(r5.stdout, n) === '0'), r5.stdout.trim());
 
@@ -202,57 +184,57 @@ try {
   // TC-001 は保留(テストケースの修正の提案)で、提案の表に同じ ID の行を持つ。
   const held = path.join(tmp, 'held');
   makeOk(held);
-  report(held, 'results/single/結合-TC-002', ['TC-002'], 'failed');
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 本の状態が「棚にある」と出る。 | 1. 本の状態が「返却済み」と出る。 | docs/設計/貸し出し.md:61 | |\n`);
-  w(held, '仕分け-結合.md', sortMd(['TC-002', 'results/single/結合-TC-002', '保留(設計書への質問)', '返却の期限の日数が設計書に書かれていない', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'results/all-1', '保留(テストケースの修正の提案)', '本の状態が「棚にある」と出る', PASS4, '0/2', 'docs/設計/貸し出し.md:61', 'なし', '不要']));
+  report(held, 'work/results/single/結合-TC-002', ['TC-002'], 'failed');
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 本の状態が「棚にある」と出る。 | 1. 本の状態が「返却済み」と出る。 | docs/設計/貸し出し.md:61 | |\n`);
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '返却の期限の日数が設計書に書かれていない', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '本の状態が「棚にある」と出る', PASS4, '0/2', 'docs/設計/貸し出し.md:61', 'なし', '不要']));
   const r6 = run(held, '結合');
   check('落ちたテストの最後の行が保留で、提案の行を持てば、すべて 0', r6.status === 0, r6.stdout.trim());
 
   // 判定が割れたまま(例 3: 予約の確定。判定 1/2 の行が、根拠が「判定が割れたまま」の提案を持つ): すべて 0。
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 予約の状態が「確定」と出る。 | 1. 予約の状態が「<決める値: 確定のあとの状態の名前>」と出る。 | 判定が割れたまま(判定者 1: はい、判定者 2: いいえ、判定者 3: 数えない)。docs/設計/予約.md:40 | |\n`);
-  w(held, '仕分け-結合.md', sortMd(['TC-002', 'results/single/結合-TC-002', '保留(設計書への質問)', '返却の期限の日数が設計書に書かれていない', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'results/all-1', '保留(テストケースの修正の提案)', '予約の状態が「仮押さえ」のまま', PASS4, '1/2', '判定者 1: docs/設計/予約.md:40、判定者 2: docs/設計/予約.md:52、判定者 3: 数えない', 'なし', '不要']));
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 予約の状態が「確定」と出る。 | 1. 予約の状態が「<決める値: 確定のあとの状態の名前>」と出る。 | 判定が割れたまま(判定者 1: はい、判定者 2: いいえ、判定者 3: 数えない)。docs/設計/予約.md:40 | |\n`);
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '返却の期限の日数が設計書に書かれていない', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '予約の状態が「仮押さえ」のまま', PASS4, '1/2', '判定者 1: docs/設計/予約.md:40、判定者 2: docs/設計/予約.md:52、判定者 3: 数えない', 'なし', '不要']));
   const rt = run(held, '結合');
   check('判定が同数のまま残った行が、保留(テストケースの修正の提案)で、根拠が「判定が割れたまま」の提案を持てば、すべて 0', rt.status === 0, rt.stdout.trim());
   // 指摘あり(例 4: 会議室の予約。判定 2/4 の行が、アプリの不具合のままか、根拠の違う提案だけを持つ)。
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | データ: 取り消した予約が 1 件ある。 | データ: 確定した予約が 1 件ある。 | docs/設計/会議室.md:31 | |\n`);
-  w(held, '仕分け-結合.md', sortMd(['TC-002', 'results/single/結合-TC-002', 'アプリの不具合', '取り消しの欄が出ない', PASS4, '2/4', 'docs/設計/会議室.md:20', 'なし', '不要'], ['TC-001', 'results/all-1', '保留(テストケースの修正の提案)', '取り消しのボタンが出ない', PASS4, '2/4', 'docs/設計/会議室.md:31', 'なし', '不要']));
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | データ: 取り消した予約が 1 件ある。 | データ: 確定した予約が 1 件ある。 | docs/設計/会議室.md:31 | |\n`);
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/single/結合-TC-002', 'アプリの不具合', '取り消しの欄が出ない', PASS4, '2/4', 'docs/設計/会議室.md:20', 'なし', '不要'], ['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '取り消しのボタンが出ない', PASS4, '2/4', 'docs/設計/会議室.md:31', 'なし', '不要']));
   const rt2 = run(held, '結合');
   // 判定が割れたまま(例 5: 図書の返却。2 人の答えが数えない答えで、数えた答えが 1 つの 1/1): 保留で、割れたままの提案を持てば仕分けは 0、アプリの不具合なら 1。
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 本の状態が「返却済み」と出る。 | 1. 本の状態が「<決める値: 返却のあとの本の状態>」と出る。 | 判定が割れたまま(判定者 1: 数えない、判定者 2: 数えない、判定者 3: はい)。docs/設計/返却.md:8 | |\n`);
-  w(held, '仕分け-結合.md', sortMd(['TC-002', 'results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'results/all-1', '保留(テストケースの修正の提案)', '本の状態が「貸し出し中」のまま', PASS4, '1/1', '判定者 3: docs/設計/返却.md:8', 'なし', '不要']));
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 本の状態が「返却済み」と出る。 | 1. 本の状態が「<決める値: 返却のあとの本の状態>」と出る。 | 判定が割れたまま(判定者 1: 数えない、判定者 2: 数えない、判定者 3: はい)。docs/設計/返却.md:8 | |\n`);
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '本の状態が「貸し出し中」のまま', PASS4, '1/1', '判定者 3: docs/設計/返却.md:8', 'なし', '不要']));
   const rt3 = run(held, '結合');
   check('数えた答えが 2 つより少ない行が、保留で、根拠が「判定が割れたまま」の提案を持てば、仕分けは 0', code(rt3.stdout, '仕分け') === '0', rt3.stdout.trim());
-  w(held, '仕分け-結合.md', sortMd(['TC-002', 'results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'results/all-1', 'アプリの不具合', '本の状態が「貸し出し中」のまま', PASS4, '1/1', '判定者 3: docs/設計/返却.md:8', 'なし', '不要']));
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'work/results/all-1', 'アプリの不具合', '本の状態が「貸し出し中」のまま', PASS4, '1/1', '判定者 3: docs/設計/返却.md:8', 'なし', '不要']));
   const rt4 = run(held, '結合');
   check('数えた答えが 1 つの判定で、アプリの不具合にした行は、仕分けは 1', code(rt4.stdout, '仕分け') === '1' && /TC-001: 判定が「1\/1」/.test(rt4.stdout), rt4.stdout.trim());
   // 役割か所属を決めていない行(例 6: 注文の詳細。前提条件「だれ: 店員。」で、店で画面が分かれ、1 点目が外れた): 根拠が「テストケースが役割か所属を決めていない」の提案を持てば仕分けは 0。
   const ROLEP = `${PROPOSAL}| TC-001 | だれ: 店員。 | だれ: 北店の店員。 | テストケースが役割か所属を決めていない。docs/設計/注文.md:30 | |\n`;
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${ROLEP}`);
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${ROLEP}`);
   const OUT1 = '操作する人 外れた、事前データと場面 見ていない、手順のとおり 見ていない、確かめる文 見ていない';
-  w(held, '仕分け-結合.md', sortMd(['TC-002', 'results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'results/all-1', '保留(テストケースの修正の提案)', '注文の詳細で「この店の注文ではありません」と出る', OUT1, 'なし', 'docs/設計/注文.md:30', 'なし', '不要']));
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', PASS4, 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要'], ['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '注文の詳細で「この店の注文ではありません」と出る', OUT1, 'なし', 'docs/設計/注文.md:30', 'なし', '不要']));
   const rr = run(held, '結合');
   check('1 点目が外れた保留(テストケースの修正の提案)の行が、役割か所属を決めていない提案を持てば、仕分けは 0', code(rr.stdout, '仕分け') === '0', rr.stdout.trim());
   // 指摘あり(例 7: 予約の取り消し。1 点目が外れた保留の行が、ほかの根拠の提案だけを持つ)。
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 予約の一覧に「取り消し」と出る。 | 1. 予約の一覧に「取り消し済み」と出る。 | docs/設計/会議室.md:31 | |\n`);
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-001 | 1. 予約の一覧に「取り消し」と出る。 | 1. 予約の一覧に「取り消し済み」と出る。 | docs/設計/会議室.md:31 | |\n`);
   const rr2 = run(held, '結合');
   check('1 点目が外れた保留の行が、役割か所属を決めていない提案を持たないと、仕分けは 1', code(rr2.stdout, '仕分け') === '1' && /TC-001: 分類が「保留\(テストケースの修正の提案\)」で、4 点の点検が「操作する人 外れた/.test(rr2.stdout), rr2.stdout.trim());
   check('判定が同数のまま残った行が、アプリの不具合のままか、根拠が「判定が割れたまま」の提案を持たないと、仕分けは 1', code(rt2.stdout, '仕分け') === '1' && /TC-002: 判定が「2\/4」で同数のまま、分類が「アプリの不具合」/.test(rt2.stdout) && /TC-001: 判定が「2\/4」で同数のまま、分類が「保留\(テストケースの修正の提案\)」か、/.test(rt2.stdout), rt2.stdout.trim());
 
   // 指摘あり(例 2): 保留の行の 4 点の点検が外れているか「なし」で、保留(提案)の行が提案の表に同じ ID の行を持たない。
-  w(held, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-009 | a | b | c.md:1 | |\n`);
-  w(held, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', '保留(テストケースの修正の提案)', '返却の画面に本が出ない', '操作する人 通った、事前データと場面 外れた、手順のとおり 見ていない、確かめる文 見ていない', 'なし', 'prep/data.ts:14', 'なし', '不要'], ['TC-002', 'results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', 'なし', 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要']));
+  w(held, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-009 | a | b | c.md:1 | |\n`);
+  w(held, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '返却の画面に本が出ない', '操作する人 通った、事前データと場面 外れた、手順のとおり 見ていない、確かめる文 見ていない', 'なし', 'lib/data.ts:14', 'なし', '不要'], ['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', 'なし', 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要']));
   const r9 = run(held, '結合');
   check('保留の行の 4 点の点検が外れているか「なし」なら、仕分けは 1', code(r9.stdout, '仕分け') === '1' && /TC-001: 分類が「保留\(テストケースの修正の提案\)」で、4 点の点検が「操作する人 通った、事前データと場面 外れた/.test(r9.stdout) && /TC-002: 分類が「保留\(設計書への質問\)」で、4 点の点検が「なし」/.test(r9.stdout), r9.stdout.trim());
-  check('保留(テストケースの修正の提案)の行が提案の表に同じ ID の行を持たないと出す', /TC-001: 分類が保留\(テストケースの修正の提案\)で、突き合わせ-結合\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout), r9.stdout.trim());
+  check('保留(テストケースの修正の提案)の行が提案の表に同じ ID の行を持たないと出す', /TC-001: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout), r9.stdout.trim());
 
   // 指摘あり(例 1): 最後の行がコードの誤りのまま落ちている。保留の行の直したかが「はい」。
-  w(bug, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'コードの誤り', 'ボタンの名前の誤り', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'tests/結合-TC-001.e2e.ts:5', 'tests/結合-TC-001.e2e.ts', 'はい'], ['TC-002', 'results/all-2', '保留(テストケースの修正の提案)', 'a', PASS4, '0/2', 'b.md:1', 'なし', 'はい']));
+  w(bug, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', 'コードの誤り', 'ボタンの名前の誤り', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'cases/結合/結合-TC-001.e2e.ts:5', 'cases/結合/結合-TC-001.e2e.ts', 'はい'], ['TC-002', 'work/results/all-2', '保留(テストケースの修正の提案)', 'a', PASS4, '0/2', 'b.md:1', 'なし', 'はい']));
   const r7 = run(bug, '結合');
-  check('最後の行がコードの誤りのまま落ちていると、仕分けと report は 1', code(r7.stdout, '仕分け') === '1' && code(r7.stdout, 'all-1 の report') === '1' && code(r7.stdout, 'all-1 の rows') === '1' && /TC-001: 同じ回の行の分類が「コードの誤り」のまま、results\/all-1\/report\.json で落ちている/.test(r7.stdout), r7.stdout.trim());
+  check('最後の行がコードの誤りのまま落ちていると、仕分けと report は 1', code(r7.stdout, '仕分け') === '1' && code(r7.stdout, 'all-1 の report') === '1' && code(r7.stdout, 'all-1 の rows') === '1' && /TC-001: 同じ回の行の分類が「コードの誤り」のまま、work\/results\/all-1\/report\.json で落ちている/.test(r7.stdout), r7.stdout.trim());
   check('保留の行の直したかが「はい」なら出す', /TC-002: 分類が「保留\(テストケースの修正の提案\)」で、直したかが「はい」/.test(r7.stdout), r7.stdout.trim());
 
   // 指摘あり(例 1): アプリの不具合の行で、4 点の点検が外れているか、判定のはいが多数でない。
-  w(bug, '仕分け-結合.md', sortMd(['TC-001', 'results/all-1', 'アプリの不具合', '取り消した注文が一覧に残る', '操作する人 通った、事前データと場面 外れた、手順のとおり 通った、確かめる文 通った', '2/2', 'src/orders.ts:40', 'なし', '不要'], ['TC-002', 'results/all-1', 'アプリの不具合', '合計が違う', PASS4, '1/2', 'src/orders.ts:9', 'なし', '不要']));
+  w(bug, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', 'アプリの不具合', '取り消した注文が一覧に残る', '操作する人 通った、事前データと場面 外れた、手順のとおり 通った、確かめる文 通った', '2/2', 'src/orders.ts:40', 'なし', '不要'], ['TC-002', 'work/results/all-1', 'アプリの不具合', '合計が違う', PASS4, '1/2', 'src/orders.ts:9', 'なし', '不要']));
   const r8 = run(bug, '結合');
   check('アプリの不具合の行が 4 点を通っていないか、はいが多数でないと、仕分けは 1', code(r8.stdout, '仕分け') === '1' && /TC-001: 分類がアプリの不具合で、4 点の点検が/.test(r8.stdout) && /TC-002: 分類がアプリの不具合で、[^\n]*判定が「1\/2」/.test(r8.stdout), r8.stdout.trim());
 
@@ -260,33 +242,33 @@ try {
   // 変える前の文が残り、番号が期待結果にない。確かめる文を変えた行の分類がアプリの不具合。
   const chg = path.join(tmp, 'chg');
   makeOk(chg);
-  w(chg, 'tests/結合-TC-001.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「注文の行」に「受付」と出る。\n${BEFORE};\n`);
-  w(chg, '仕分け-結合.md', sortMd(
-    ['TC-001', 'results/all-1', 'コードの誤り', '引き当ての数の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-001.e2e.ts:4', 'tests/結合-TC-001.e2e.ts', 'はい', `期待結果 1: ${BEFORE} / 期待結果 3: x`, `期待結果 1: ${AFTER}`],
-    ['TC-002', 'results/all-1', 'アプリの不具合', '合計が違う', PASS4, '2/2', 'src/pay.ts:9', 'なし', '不要', '期待結果 1: a', '期待結果 1: b'],
-    ['TC-002', 'results/all-2', 'コードの誤り', '決済の待ち方', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'tests/結合-TC-002.e2e.ts:3', 'tests/結合-TC-002.e2e.ts', 'はい', 'なし', '期待結果 1: c'],
+  w(chg, 'cases/結合/結合-TC-001.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「注文の行」に「受付」と出る。\n${BEFORE};\n`);
+  w(chg, 'cases/結合/仕分け.md', sortMd(
+    ['TC-001', 'work/results/all-1', 'コードの誤り', '引き当ての数の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'cases/結合/結合-TC-001.e2e.ts:4', 'cases/結合/結合-TC-001.e2e.ts', 'はい', `期待結果 1: ${BEFORE} / 期待結果 3: x`, `期待結果 1: ${AFTER}`],
+    ['TC-002', 'work/results/all-1', 'アプリの不具合', '合計が違う', PASS4, '2/2', 'src/pay.ts:9', 'なし', '不要', '期待結果 1: a', '期待結果 1: b'],
+    ['TC-002', 'work/results/all-2', 'コードの誤り', '決済の待ち方', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'cases/結合/結合-TC-002.e2e.ts:3', 'cases/結合/結合-TC-002.e2e.ts', 'はい', 'なし', '期待結果 1: c'],
   ));
   const r10 = run(chg, '結合');
-  check('変えた後の文がファイルになく、変える前の文が残ると、仕分けは 1', code(r10.stdout, '仕分け') === '1' && r10.stdout.includes(`TC-001: 変えた後の確かめる文「${AFTER}」が tests/結合-TC-001.e2e.ts にない`) && r10.stdout.includes(`TC-001: 変える前の確かめる文「${BEFORE}」が tests/結合-TC-001.e2e.ts に残っている`), r10.stdout.trim());
+  check('変えた後の文がファイルになく、変える前の文が残ると、仕分けは 1', code(r10.stdout, '仕分け') === '1' && r10.stdout.includes(`TC-001: 変えた後の確かめる文「${AFTER}」が cases/結合/結合-TC-001.e2e.ts にない`) && r10.stdout.includes(`TC-001: 変える前の確かめる文「${BEFORE}」が cases/結合/結合-TC-001.e2e.ts に残っている`), r10.stdout.trim());
   check('期待結果にない番号と、コードの誤りでない行の変更と、片方が「なし」の形を出す', /TC-001: 確かめる文の「期待結果 3」が、テストケースの期待結果の番号にない/.test(r10.stdout) && /TC-002: 確かめる文を変えたのに、分類が「アプリの不具合」/.test(r10.stdout) && /TC-002: 変える前の確かめる文が「なし」、変えた後の確かめる文が「期待結果 1: c」/.test(r10.stdout), r10.stdout.trim());
 
   // 指摘あり(例 4: 在庫の引き当てと決済の順): 仕分けの列の並びが違い(列「ID」が 1 列目でない)、提案の表のほかの列の値が保留の ID と同じでも、
   // 列「ID」に同じ ID がなければ出す。提案の行の元の文か直す案が空なら出す。4 点目が外れた行の、変える前と後の文が「なし」なら出す。
   const col4 = path.join(tmp, 'col4');
   makeOk(col4);
-  report(col4, 'results/all-1', IDS, 'failed');
-  w(col4, '突き合わせ-結合.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| ST-09 | TC-001 | 1. 在庫が 1 減る。 | docs/在庫.md:4 | |\n| ST-08 |  | 1. 在庫が 2 減る。 | docs/在庫.md:5 | |\n`);
-  w(col4, '仕分け-結合.md', `# 結合の失敗の仕分け\n\n| 落ちた実行 | ID | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| results/all-1 | TC-001 | 保留(テストケースの修正の提案) | 引き当てが残る | ${PASS4} | 0/2 | docs/在庫.md:4 | なし | 不要 | なし | なし |\n| results/all-1 | TC-002 | コードの誤り | 引き当ての数を見出しから読んだ | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた | なし | tests/結合-TC-002.e2e.ts:4 | tests/結合-TC-002.e2e.ts | はい | なし | なし |\n`);
+  report(col4, 'work/results/all-1', IDS, 'failed');
+  w(col4, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| ST-09 | TC-001 | 1. 在庫が 1 減る。 | docs/在庫.md:4 | |\n| ST-08 |  | 1. 在庫が 2 減る。 | docs/在庫.md:5 | |\n`);
+  w(col4, 'cases/結合/仕分け.md', `# 結合の失敗の仕分け\n\n| 落ちた実行 | ID | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| work/results/all-1 | TC-001 | 保留(テストケースの修正の提案) | 引き当てが残る | ${PASS4} | 0/2 | docs/在庫.md:4 | なし | 不要 | なし | なし |\n| work/results/all-1 | TC-002 | コードの誤り | 引き当ての数を見出しから読んだ | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた | なし | cases/結合/結合-TC-002.e2e.ts:4 | cases/結合/結合-TC-002.e2e.ts | はい | なし | なし |\n`);
   const r12 = run(col4, '結合');
-  check('列「ID」で提案の表を引き、ほかの列の値に当たっても出す', /仕分け-結合\.md: TC-001: 分類が保留\(テストケースの修正の提案\)で、突き合わせ-結合\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r12.stdout), r12.stdout.trim());
-  check('提案の行の元の文が空なら出す', /突き合わせ-結合\.md: 表「テストケースの修正の提案」の ST-08 の行の、元の文か直す案が空/.test(r12.stdout), r12.stdout.trim());
-  check('4 点目が外れた行の、変える前と後の文が「なし」なら出す', /仕分け-結合\.md: TC-002: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」/.test(r12.stdout), r12.stdout.trim());
+  check('列「ID」で提案の表を引き、ほかの列の値に当たっても出す', /cases\/結合\/仕分け\.md: TC-001: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r12.stdout), r12.stdout.trim());
+  check('提案の行の元の文が空なら出す', /cases\/結合\/突き合わせ\.md: 表「テストケースの修正の提案」の ST-08 の行の、元の文か直す案が空/.test(r12.stdout), r12.stdout.trim());
+  check('4 点目が外れた行の、変える前と後の文が「なし」なら出す', /cases\/結合\/仕分け\.md: TC-002: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」/.test(r12.stdout), r12.stdout.trim());
 
   // 指摘あり(例 5: 予約と確定): 変えた後の確かめる文が、その番号の期待結果の「」の値をすべては持たない(値を持たない形に弱めた)。
   const weak = path.join(tmp, 'weak');
   makeOk(weak);
-  w(weak, 'tests/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toBeVisible();\n");
-  w(weak, '仕分け-結合.md', sortMd(['TC-002', 'results/all-1', 'コードの誤り', '合計の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-002.e2e.ts:4', 'tests/結合-TC-002.e2e.ts', 'はい', "期待結果 1: await expect(screen.getByText('合計')).toHaveText('1,200 円')", "期待結果 1: await expect(screen.getByLabel('合計')).toBeVisible()"]));
+  w(weak, 'cases/結合/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toBeVisible();\n");
+  w(weak, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/all-1', 'コードの誤り', '合計の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'cases/結合/結合-TC-002.e2e.ts:4', 'cases/結合/結合-TC-002.e2e.ts', 'はい', "期待結果 1: await expect(screen.getByText('合計')).toHaveText('1,200 円')", "期待結果 1: await expect(screen.getByLabel('合計')).toBeVisible()"]));
   const r13 = run(weak, '結合');
   check('変えた後の確かめる文が、期待結果の「」の値を持たないと出す', /TC-002: 変えた後の確かめる文「await expect\(screen\.getByLabel\('合計'\)\)\.toBeVisible\(\)」が、期待結果 1 の「1,200 円」を持たない/.test(r13.stdout) && !/期待結果 1 の「合計」を持たない/.test(r13.stdout), r13.stdout.trim());
 
@@ -296,8 +278,8 @@ try {
   w(weak2, '元/テストケース-結合.md', '# 結合のテストケース\n\n| ID | 前提条件 | 期待結果 |\n|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 1. 「注文の行」に「受付」と出る。 |\n| TC-002 | だれ: 利用者。画面: 返却の一覧(/returns)。データ: 本が 1 冊ある。 | 1. 「返却日」が出る。 2. 「延滞料」が「0 円」と出る。 |\n');
   const A1 = "await expect(screen.getByText('返却日')).toBeVisible()";
   const A2 = "await expect(screen.getByLabel('延滞料')).toBeVisible()";
-  w(weak2, 'tests/結合-TC-002.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/returns');\n// 期待結果 1. 「返却日」が出る。\n${A1};\n// 期待結果 2. 「延滞料」が「0 円」と出る。\n${A2};\n`);
-  w(weak2, '仕分け-結合.md', sortMd(['TC-002', 'results/all-1', 'コードの誤り', '延滞料の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'tests/結合-TC-002.e2e.ts:6', 'tests/結合-TC-002.e2e.ts', 'はい', "期待結果 2: await expect(screen.getByText('延滞料')).toHaveText('0 円')", `期待結果 1: ${A1} / 期待結果 2: ${A2}`]));
+  w(weak2, 'cases/結合/結合-TC-002.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/returns');\n// 期待結果 1. 「返却日」が出る。\n${A1};\n// 期待結果 2. 「延滞料」が「0 円」と出る。\n${A2};\n`);
+  w(weak2, 'cases/結合/仕分け.md', sortMd(['TC-002', 'work/results/all-1', 'コードの誤り', '延滞料の部品の取り方', '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた', 'なし', 'cases/結合/結合-TC-002.e2e.ts:6', 'cases/結合/結合-TC-002.e2e.ts', 'はい', "期待結果 2: await expect(screen.getByText('延滞料')).toHaveText('0 円')", `期待結果 1: ${A1} / 期待結果 2: ${A2}`]));
   const r14 = run(weak2, '結合');
   check('2 つの番号の変えた後の文のうち、「」の値を落とした番号だけを出す', /TC-002: 変えた後の確かめる文「await expect\(screen\.getByLabel\('延滞料'\)\)\.toBeVisible\(\)」が、期待結果 2 の「0 円」を持たない/.test(r14.stdout) && !/期待結果 1 の「返却日」を持たない/.test(r14.stdout) && !/期待結果 2 の「延滞料」を持たない/.test(r14.stdout), r14.stdout.trim());
 
@@ -308,30 +290,30 @@ try {
   // 読むファイルがない: all-1 の report.json と、1 ファイルずつ実行した結果。
   const miss = path.join(tmp, 'miss');
   makeOk(miss);
-  fs.rmSync(path.join(miss, 'results/all-1'), { recursive: true });
-  fs.rmSync(path.join(miss, 'results/single'), { recursive: true });
-  fs.mkdirSync(path.join(miss, 'results/single'));
+  fs.rmSync(path.join(miss, 'work/results/all-1'), { recursive: true });
+  fs.rmSync(path.join(miss, 'work/results/single'), { recursive: true });
+  fs.mkdirSync(path.join(miss, 'work/results/single'));
   const r4 = run(miss, '結合');
   const first = r4.stdout.split('\n')[0];
-  check('report.json がないと 2 で、1 行目に理由', r4.status === 2 && first.includes('all-1 の report') && first.includes('results/all-1/report.json'), `終了コード ${r4.status}、1 行目 ${first}`);
+  check('report.json がないと 2 で、1 行目に理由', r4.status === 2 && first.includes('all-1 の report') && first.includes('work/results/all-1/report.json'), `終了コード ${r4.status}、1 行目 ${first}`);
   check('1 ファイルずつの結果が 0 件なら 2', code(r4.stdout, 'single の report') === '2' && code(r4.stdout, 'single の rows') === '2', r4.stdout.trim());
   check('ほかの条件は 0', code(r4.stdout, 'all-2 の report') === '0' && code(r4.stdout, '仕分け') === '0', r4.stdout.trim());
 
   // 読むファイルがない: 突き合わせ。
-  fs.rmSync(path.join(ok, '突き合わせ-結合.md'));
+  fs.rmSync(path.join(ok, 'cases/結合/突き合わせ.md'));
   const r11 = run(ok, '結合');
-  check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /突き合わせ-結合\.md/.test(r11.stdout.split('\n')[0]), r11.stdout.trim());
+  check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /cases\/結合\/突き合わせ\.md/.test(r11.stdout.split('\n')[0]), r11.stdout.trim());
   // 「A か B」の行(例 1: 注文の店員か店長): 1 つのファイルの役割ごとのテストがすべて合格なら rows は 0。例 2(図書の司書か館長): 館長だけが落ち、仕分けがない行は、落ちた役割の題名を出す。
   const roles = path.join(tmp, 'roles');
   makeOk(roles);
   const rolesReport = (statuses) => JSON.stringify({ run: { status: statuses.every((x) => x === 'passed') ? 'passed' : 'failed', startedAt: '2026-12-05T00:00:00Z', summary: {}, errors: [], results: [
-    { kind: 'test', selected: true, file: 'tests/結合-TC-001.e2e.ts', titlePath: ['結合-TC-001'], status: 'passed' },
-    ...statuses.map((st, k) => ({ kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: [`結合-TC-002 合計(${['司書', '館長'][k]})`], status: st })),
+    { kind: 'test', selected: true, file: 'cases/結合/結合-TC-001.e2e.ts', titlePath: ['結合-TC-001'], status: 'passed' },
+    ...statuses.map((st, k) => ({ kind: 'test', selected: true, file: 'cases/結合/結合-TC-002.e2e.ts', titlePath: [`結合-TC-002 合計(${['司書', '館長'][k]})`], status: st })),
   ] } });
-  w(roles, 'results/all-1/report.json', rolesReport(['passed', 'passed']));
+  w(roles, 'work/results/all-1/report.json', rolesReport(['passed', 'passed']));
   const r20 = run(roles, '結合');
   check('役割ごとの 2 件のテストがすべて合格なら、all-1 の rows は 0', code(r20.stdout, 'all-1 の rows') === '0', r20.stdout.trim());
-  w(roles, 'results/all-1/report.json', rolesReport(['passed', 'failed']));
+  w(roles, 'work/results/all-1/report.json', rolesReport(['passed', 'failed']));
   const r21 = run(roles, '結合');
   check('役割ごとのテストの 1 つが落ち、仕分けのない行は、all-1 の rows を 1 にし、落ちた役割の題名を出す', code(r21.stdout, 'all-1 の rows') === '1' && /TC-002: failed\(結合-TC-002 合計\(館長\)\)/.test(r21.stdout), r21.stdout.trim());
 
@@ -341,16 +323,16 @@ try {
   makeOk(round);
   const P4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
   const failTwo = JSON.stringify({ run: { status: 'failed', startedAt: '2026-12-05T00:00:00Z', summary: {}, errors: [], results: [
-    { kind: 'test', selected: true, file: 'tests/結合-TC-001.e2e.ts', titlePath: ['結合-TC-001'], status: 'passed' },
-    { kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: ['結合-TC-002 合計(店員)'], status: 'failed' },
-    { kind: 'test', selected: true, file: 'tests/結合-TC-002.e2e.ts', titlePath: ['結合-TC-002 合計(店長)'], status: 'failed' },
+    { kind: 'test', selected: true, file: 'cases/結合/結合-TC-001.e2e.ts', titlePath: ['結合-TC-001'], status: 'passed' },
+    { kind: 'test', selected: true, file: 'cases/結合/結合-TC-002.e2e.ts', titlePath: ['結合-TC-002 合計(店員)'], status: 'failed' },
+    { kind: 'test', selected: true, file: 'cases/結合/結合-TC-002.e2e.ts', titlePath: ['結合-TC-002 合計(店長)'], status: 'failed' },
   ] } });
-  w(round, 'results/all-1/report.json', failTwo);
-  const sortWith = (a, b) => sortMd(['TC-002', 'results/all-1', 'コードの誤り', '前の回の原因', P4, 'なし', 'なし', 'tests/結合-TC-002.e2e.ts', 'はい'], ['TC-002', 'results/all-1', a, '役割 店員: 合計が違う', P4, '2/2', 'src/total.ts:3', 'なし', '不要'], ['TC-002', 'results/all-1', b, '役割 店長: 合計が違う', P4, '2/2', 'src/total.ts:3', 'なし', '不要']);
-  w(round, '仕分け-結合.md', sortWith('アプリの不具合', 'アプリの不具合'));
+  w(round, 'work/results/all-1/report.json', failTwo);
+  const sortWith = (a, b) => sortMd(['TC-002', 'work/results/all-1', 'コードの誤り', '前の回の原因', P4, 'なし', 'なし', 'cases/結合/結合-TC-002.e2e.ts', 'はい'], ['TC-002', 'work/results/all-1', a, '役割 店員: 合計が違う', P4, '2/2', 'src/total.ts:3', 'なし', '不要'], ['TC-002', 'work/results/all-1', b, '役割 店長: 合計が違う', P4, '2/2', 'src/total.ts:3', 'なし', '不要']);
+  w(round, 'cases/結合/仕分け.md', sortWith('アプリの不具合', 'アプリの不具合'));
   const r30 = run(round, '結合');
   check('同じ回の行のすべてがアプリの不具合なら、役割ごとのテストが落ちても all-1 の rows は 0 で、前の回のコードの誤りの行を見ない', code(r30.stdout, 'all-1 の rows') === '0' && !/TC-002: 同じ回の行の分類が/.test(r30.stdout), r30.stdout.trim());
-  w(round, '仕分け-結合.md', sortWith('アプリの不具合', 'コードの誤り'));
+  w(round, 'cases/結合/仕分け.md', sortWith('アプリの不具合', 'コードの誤り'));
   const r31 = run(round, '結合');
   check('同じ回の行の 1 つがコードの誤りのまま残れば、all-1 の rows と仕分けは 1', code(r31.stdout, 'all-1 の rows') === '1' && code(r31.stdout, '仕分け') === '1' && /TC-002: 同じ回の行の分類が「コードの誤り」のまま/.test(r31.stdout), r31.stdout.trim());
 

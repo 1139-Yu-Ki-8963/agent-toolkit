@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'rerun-fixed-tests.mjs');
 // 偽の npm: 引数を記録し、秘密の行と普通の行を出し、report.json を書く。
-// --last-failed のときは lastFailed の output のファイルを実行し、prep:check のときは prepGroups の群を results/prep に書く。
+// --last-failed のときは lastFailed の output のファイルを実行し、prep:check のときは prepGroups の群を work/results/prep に書く。
 const FAKE_NPM = `#!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
@@ -20,12 +20,12 @@ console.error('値 eyJ' + 'c'.repeat(30));
 console.error('sk_test_abc');
 console.error('標準エラーの普通の行');
 const at = args.indexOf('--output');
-const output = at >= 0 ? args[at + 1] : args[1] === 'prep:check' ? 'results/prep' : null;
+const output = at >= 0 ? args[at + 1] : args[1] === 'prep:check' ? 'work/results/prep' : null;
 if (!output || (mode.noReport || []).includes(output)) process.exit(1);
-const pick = args.find((a) => /^tests\\/.+\\.e2e\\.ts$/.test(a));
+const pick = args.find((a) => /^(cases|lib)\\/.+\\.e2e\\.ts$/.test(a));
 let results;
-if (args[1] === 'prep:check') results = (mode.prepGroups || []).map((g) => ({ kind: 'test', selected: true, file: 'tests/準備の確かめ-結合.e2e.ts', titlePath: [g, '作ったデータを読める'], status: (mode.prepFail || []).includes(g) ? 'failed' : 'passed' }));
-else if (pick === 'tests/auth.setup.e2e.ts') results = [{ kind: 'setup', selected: true, file: pick, titlePath: ['setup'], status: mode.setupFail ? 'failed' : 'passed' }, { kind: 'test', selected: true, file: pick, titlePath: ['戻す'], status: 'passed' }];
+if (args[1] === 'prep:check') results = (mode.prepGroups || []).map((g) => ({ kind: 'test', selected: true, file: 'cases/結合/準備の確かめ.e2e.ts', titlePath: [g, '作ったデータを読める'], status: (mode.prepFail || []).includes(g) ? 'failed' : 'passed' }));
+else if (pick === 'lib/auth.setup.e2e.ts') results = [{ kind: 'setup', selected: true, file: pick, titlePath: ['setup'], status: mode.setupFail ? 'failed' : 'passed' }, { kind: 'test', selected: true, file: pick, titlePath: ['戻す'], status: 'passed' }];
 else results = ((mode.lastFailed || {})[output] || []).map((f) => ({ kind: 'test', selected: true, file: f, titlePath: [f], status: (mode.fail || []).includes(f) ? 'failed' : 'passed' }));
 const n = (s) => results.filter((x) => x.status === s).length;
 const ok = results.length > 0 && n('passed') === results.length;
@@ -46,13 +46,13 @@ function setup(files = {}) {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run', e2e: 'e2e', 'prep:check': 'e2e run --tag prep' } }),
     // 元の md は e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイルにその絶対パスを書く。
     '元/テストケース-結合.md': '| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
-    'テストデータの計画-結合.md': '# 結合のテストデータの計画\n\n| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n',
-    'tests/auth.setup.e2e.ts': 'setup();\n',
-    'tests/結合-TC-001.e2e.ts': 'expect(1);\n',
-    'tests/結合-TC-002.e2e.ts': 'expect(1);\n',
-    'results/all-2/report.json': OLD,
-    'results/single/結合-TC-001/report.json': OLD,
-    '仕分け-結合.md': SORT_HEAD,
+    'cases/結合/テストデータの計画.md': '# 結合のテストデータの計画\n\n| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n',
+    'lib/auth.setup.e2e.ts': 'setup();\n',
+    'cases/結合/結合-TC-001.e2e.ts': 'expect(1);\n',
+    'cases/結合/結合-TC-002.e2e.ts': 'expect(1);\n',
+    'work/results/all-2/report.json': OLD,
+    'work/results/single/結合-TC-001/report.json': OLD,
+    'cases/結合/仕分け.md': SORT_HEAD,
     ...files,
   };
   for (const [p, s] of Object.entries(base)) {
@@ -60,7 +60,7 @@ function setup(files = {}) {
     const to = p.startsWith('元/') ? path.join(`${dir}-docs`, p.slice(2)) : path.join(dir, p);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, s);
-    if (p.startsWith('元/')) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'テストケースの場所-結合.txt'), `${to}\n`); }
+    if (p.startsWith('元/')) { fs.mkdirSync(path.join(dir, 'cases/結合'), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases/結合/テストケースの場所.txt'), `${to}\n`); }
   }
   return dir;
 }
@@ -72,9 +72,9 @@ function run(dir, args, mode = {}) {
   return r;
 }
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
-const F1 = 'tests/結合-TC-001.e2e.ts';
-const F2 = 'tests/結合-TC-002.e2e.ts';
-const LAST = { 'results/all-2': [F2], 'results/single/結合-TC-001': [F1] };
+const F1 = 'cases/結合/結合-TC-001.e2e.ts';
+const F2 = 'cases/結合/結合-TC-002.e2e.ts';
+const LAST = { 'work/results/all-2': [F2], 'work/results/single/結合-TC-001': [F1] };
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
@@ -82,80 +82,80 @@ try {
   fs.chmodSync(path.join(root, 'bin', 'npm'), 0o755);
 
   let dir = setup();
-  let r = run(dir, ['結合', '--outputs', 'results/all-2,results/single/結合-TC-001'], { lastFailed: LAST });
+  let r = run(dir, ['結合', '--outputs', 'work/results/all-2,work/results/single/結合-TC-001'], { lastFailed: LAST });
   check('実行し直しがすべて合格なら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
   check('npm を output ごとに --last-failed の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify([
-    ['run', 'test:e2e', '--', '--last-failed', '--output', 'results/all-2'],
-    ['run', 'test:e2e', '--', '--last-failed', '--output', 'results/single/結合-TC-001'],
+    ['run', 'test:e2e', '--', '--last-failed', '--output', 'work/results/all-2'],
+    ['run', 'test:e2e', '--', '--last-failed', '--output', 'work/results/single/結合-TC-001'],
   ]), JSON.stringify(r.calls));
   let j = last(r);
-  check('最後の行の JSON が output ごとの合否を持ち、prep が null', j && j.prep === null && j.outputs.map((o) => `${o.output}|${o.passed}|${o.failedIds.length}`).join(',') === 'results/all-2|true|0,results/single/結合-TC-001|true|0', r.stdout);
-  const log = fs.readFileSync(path.join(dir, 'logs', 'rerun-single-結合-TC-001.txt'), 'utf8');
-  check('ログを logs/rerun-<実行の名前>.txt に書き、普通の行を残す', fs.existsSync(path.join(dir, 'logs', 'rerun-all-2.txt')) && log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
+  check('最後の行の JSON が output ごとの合否を持ち、prep が null', j && j.prep === null && j.outputs.map((o) => `${o.output}|${o.passed}|${o.failedIds.length}`).join(',') === 'work/results/all-2|true|0,work/results/single/結合-TC-001|true|0', r.stdout);
+  const log = fs.readFileSync(path.join(dir, 'work/logs', 'rerun-single-結合-TC-001.txt'), 'utf8');
+  check('ログを work/logs/rerun-<実行の名前>.txt に書き、普通の行を残す', fs.existsSync(path.join(dir, 'work/logs', 'rerun-all-2.txt')) && log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
   check('ログは秘密の語と鍵の形の文字列の行を除く', !/PASSWORD|eyJ|sk_test_/.test(log), log);
 
-  r = run(setup(), ['結合', '--outputs', 'results/all-2'], { lastFailed: LAST, fail: [F2] });
+  r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: LAST, fail: [F2] });
   j = last(r);
   check('落ちたままのテストがあれば終了コード 1', r.status === 1, `終了コード ${r.status}`);
   check('落ちたままのテストの ID を出す', j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]' && j.outputs[0].passed === false, r.stdout);
 
   dir = setup();
-  r = run(dir, ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  r = run(dir, ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
   j = last(r);
   check('--prep で準備の検査 4 と 5 が合格なら終了コード 0', r.status === 0 && j && j.prep && j.prep.passed === true, `${r.status} ${r.stdout}`);
   check('--prep は setup、prep:check、実行し直しの順の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify([
-    ['run', 'e2e', '--', 'run', 'tests/auth.setup.e2e.ts', '--output', 'results/setup'],
+    ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'],
     ['run', 'prep:check'],
-    ['run', 'test:e2e', '--', '--last-failed', '--output', 'results/all-2'],
+    ['run', 'test:e2e', '--', '--last-failed', '--output', 'work/results/all-2'],
   ]), JSON.stringify(r.calls));
-  check('--prep のログを書く', ['rerun-setup.txt', 'rerun-prep.txt'].every((n) => fs.existsSync(path.join(dir, 'logs', n))), fs.readdirSync(path.join(dir, 'logs')).join(','));
+  check('--prep のログを書く', ['rerun-setup.txt', 'rerun-prep.txt'].every((n) => fs.existsSync(path.join(dir, 'work/logs', n))), fs.readdirSync(path.join(dir, 'work/logs')).join(','));
 
-  r = run(setup(), ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'], prepFail: ['[準備] 結合-TC-001'] });
+  r = run(setup(), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'], prepFail: ['[準備] 結合-TC-001'] });
   j = last(r);
   check('準備の群が落ちれば終了コード 1 で、計画の行の ID を出す', r.status === 1 && j && j.prep.passed === false && JSON.stringify(j.prep.failedIds) === '["TC-001"]', r.stdout);
-  r = run(setup({ 'テストデータの計画-結合.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n' }), ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  r = run(setup({ 'cases/結合/テストデータの計画.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n' }), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
   check('計画にテストケースの md の行がなければ終了コード 1', r.status === 1 && /TC-002 の行が 0 行/.test(r.stdout), r.stdout);
 
   r = run(setup(), ['結合']);
   check('--outputs がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
-  r = run(setup(), ['結合', '--outputs', 'results/all-1']);
+  r = run(setup(), ['結合', '--outputs', 'work/results/all-1']);
   check('output に report.json がなければ終了コード 2', r.status === 2 && /results\/all-1\/report\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', '../all-2']);
-  check('output が results/ の下でなければ終了コード 2', r.status === 2 && r.calls.length === 0, `${r.status} ${r.first}`);
-  r = run(setup({ 'テストデータの計画-結合.md': null }), ['結合', '--outputs', 'results/all-2', '--prep']);
-  check('--prep で計画がなければ終了コード 2', r.status === 2 && /テストデータの計画-結合\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
-  r = run(setup(), ['結合', '--outputs', 'results/all-2'], { noReport: ['results/all-2'] });
+  check('output が work/results/ の下でなければ終了コード 2', r.status === 2 && r.calls.length === 0, `${r.status} ${r.first}`);
+  r = run(setup({ 'cases/結合/テストデータの計画.md': null }), ['結合', '--outputs', 'work/results/all-2', '--prep']);
+  check('--prep で計画がなければ終了コード 2', r.status === 2 && /cases\/結合\/テストデータの計画\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { noReport: ['work/results/all-2'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
-  r = run(setup(), ['結合', '--outputs', 'results/all-2'], { lastFailed: {} });
+  r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: {} });
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
 
   // 例 1(注文の一覧と詳細): TC-002 は、前の回のコードの誤りの行のあとに、最後の行がアプリの不具合になった。落ちても数えない。
-  const bug = `${SORT_HEAD}| TC-002 | results/all-2 | コードの誤り | ボタンの名前の誤り | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-2 | アプリの不具合 | 取り消した注文が一覧に残る(src/orders.ts:40) | なし | 不要 |\n`;
-  r = run(setup({ '仕分け-結合.md': bug }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  const bug = `${SORT_HEAD}| TC-002 | work/results/all-2 | コードの誤り | ボタンの名前の誤り | cases/結合/結合-TC-002.e2e.ts | はい |\n| TC-002 | work/results/all-2 | アプリの不具合 | 取り消した注文が一覧に残る(src/orders.ts:40) | なし | 不要 |\n`;
+  r = run(setup({ 'cases/結合/仕分け.md': bug }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('最後の行がアプリの不具合の ID は、落ちても落ちたままのテストに数えない', r.status === 0 && j && j.outputs[0].passed === true && j.outputs[0].failedIds.length === 0, r.stdout);
-  r = run(setup({ '仕分け-結合.md': bug.replace('アプリの不具合 | 取り消した', 'コードの誤り | 取り消した').replace('| なし | 不要 |', '| tests/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  r = run(setup({ 'cases/結合/仕分け.md': bug.replace('アプリの不具合 | 取り消した', 'コードの誤り | 取り消した').replace('| なし | 不要 |', '| cases/結合/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('最後の行がコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
   // 候補 A の同じ回の行(例 3: 注文の店員か店長): 原因が「役割 <役割>: 」で続く行のすべてがアプリの不具合か保留なら数えず、1 つがコードの誤りなら数える。
-  const roles = (b) => `${SORT_HEAD}| TC-002 | results/all-2 | コードの誤り | 前の回の原因 | tests/結合-TC-002.e2e.ts | はい |\n| TC-002 | results/all-2 | アプリの不具合 | 役割 店員: 一覧に残る | なし | 不要 |\n| TC-002 | results/all-2 | ${b} | 役割 店長: 返金の欄が出ない | なし | 不要 |\n`;
-  r = run(setup({ '仕分け-結合.md': roles('保留(テストケースの修正の提案)') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  const roles = (b) => `${SORT_HEAD}| TC-002 | work/results/all-2 | コードの誤り | 前の回の原因 | cases/結合/結合-TC-002.e2e.ts | はい |\n| TC-002 | work/results/all-2 | アプリの不具合 | 役割 店員: 一覧に残る | なし | 不要 |\n| TC-002 | work/results/all-2 | ${b} | 役割 店長: 返金の欄が出ない | なし | 不要 |\n`;
+  r = run(setup({ 'cases/結合/仕分け.md': roles('保留(テストケースの修正の提案)') }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('同じ回の行のすべてがアプリの不具合か保留の ID は、落ちても数えない', r.status === 0 && j && j.outputs[0].failedIds.length === 0, r.stdout);
-  r = run(setup({ '仕分け-結合.md': roles('コードの誤り').replace('| 役割 店長: 返金の欄が出ない | なし | 不要 |', '| 役割 店長: 返金の欄が出ない | tests/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'results/all-2'], { lastFailed: { 'results/all-2': [F1, F2] }, fail: [F2] });
+  r = run(setup({ 'cases/結合/仕分け.md': roles('コードの誤り').replace('| 役割 店長: 返金の欄が出ない | なし | 不要 |', '| 役割 店長: 返金の欄が出ない | cases/結合/結合-TC-002.e2e.ts | はい |') }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: { 'work/results/all-2': [F1, F2] }, fail: [F2] });
   j = last(r);
   check('同じ回の行の 1 つがコードの誤りの ID は、落ちたままのテストに数える', r.status === 1 && j && JSON.stringify(j.outputs[0].failedIds) === '["TC-002"]', r.stdout);
 
   // 例 2(図書の貸し出しと返却): 前の実行で落ちたテストが、すべて保留に分かれた output は、実行せずに合格にする。
   const held = JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [{ kind: 'test', selected: true, file: F2, status: 'failed' }, { kind: 'test', selected: true, file: F1, status: 'passed' }] } });
-  r = run(setup({ 'results/all-2/report.json': held, '仕分け-結合.md': `${SORT_HEAD}| TC-002 | results/all-2 | 保留(テストケースの修正の提案) | 返却のあとの本の状態の名前が設計書と違う(docs/設計/貸し出し.md:61) | なし | 不要 |\n` }), ['結合', '--outputs', 'results/all-2'], { lastFailed: LAST, fail: [F2] });
+  r = run(setup({ 'work/results/all-2/report.json': held, 'cases/結合/仕分け.md': `${SORT_HEAD}| TC-002 | work/results/all-2 | 保留(テストケースの修正の提案) | 返却のあとの本の状態の名前が設計書と違う(docs/設計/貸し出し.md:61) | なし | 不要 |\n` }), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: LAST, fail: [F2] });
   j = last(r);
   check('落ちたテストがすべて保留の output は、npm を呼ばずに合格にする', r.status === 0 && r.calls.length === 0 && j && j.outputs[0].skipped === true, r.stdout);
 
-  r = run(setup({ 'テストデータの計画-結合.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 |  | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  r = run(setup({ 'cases/結合/テストデータの計画.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 |  | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
   check('--prep で消し方が空なら終了コード 1', r.status === 1 && /TC-001 の列「消し方」が空/.test(r.stdout), r.stdout);
-  r = run(setup({ '仕分け-結合.md': null }), ['結合', '--outputs', 'results/all-2']);
-  check('仕分けがなければ終了コード 2', r.status === 2 && /仕分け-結合\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  r = run(setup({ 'cases/結合/仕分け.md': null }), ['結合', '--outputs', 'work/results/all-2']);
+  check('仕分けがなければ終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

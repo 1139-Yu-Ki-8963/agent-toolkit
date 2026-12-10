@@ -14,7 +14,7 @@ const tmpRoot = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/
 let failed = 0, n = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
 const TEXT = 'テストの見本/会員の一覧.html の画面の崩れを、最悪のデータで確かめて。http://localhost:5173/members を開く。ふだんの幅は 1024px、広い画面は 1600px。書く先は out/data、範囲は `#member-list` で。';
-const none = () => ({ target: 'ない', writeTo: 'ない', reportTo: 'ない', devUrl: 'ない', scope: 'ない', normalWidth: 'ない', wideWidth: 'ない', noReport: { answer: 'いいえ' } });
+const none = () => ({ target: 'ない', writeTo: 'ない', devUrl: 'ない', scope: 'ない', normalWidth: 'ない', wideWidth: 'ない', noReport: { answer: 'いいえ' } });
 const full = () => Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html の画面' }, devUrl: { quote: 'http://localhost:5173/members を開く' }, normalWidth: { quote: 'ふだんの幅は 1024px' }, wideWidth: { quote: '広い画面は 1600px' }, writeTo: { quote: '書く先は out/data、' }, scope: { quote: '範囲は `#member-list` で' } });
 const run = (data, text) => {
   const dir = path.join(tmpRoot, 'w' + (n++)); fs.mkdirSync(dir);
@@ -39,16 +39,16 @@ t('パス、URL、幅、範囲の取り出し', () => {
 t('すべてを書いた依頼から、確定した依頼を書く(終了コード 0)', () => {
   const r = run(full());
   assert.strictEqual(r.code, 0);
-  assert.deepStrictEqual(r.confirmed, { target: 'テストの見本/会員の一覧.html', writeTo: 'out/data', reportTo: 'ない', devUrl: 'http://localhost:5173/members', scope: '#member-list', normalWidth: 1024, wideWidth: 1600, range: 'すべての流れ' });
+  assert.deepStrictEqual(r.confirmed, { target: 'テストの見本/会員の一覧.html', writeTo: 'out/data', devUrl: 'http://localhost:5173/members', scope: '#member-list', normalWidth: 1024, wideWidth: 1600, range: 'すべての流れ' });
 });
 t('書かれていない項目は「ない」のまま残し、既定の値で埋めない', () => {
   const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' } }));
   assert.deepStrictEqual([r.code, r.confirmed.devUrl, r.confirmed.normalWidth, r.confirmed.scope, r.confirmed.range], [0, 'ない', 'ない', 'ない', 'すべての流れ']);
 });
-t('作る範囲の問いが はい なら、範囲は「点検用のデータと切り替えだけ」で、レポートの置き場は「なし」', () => {
+t('作る範囲の問いが はい なら、範囲は「点検用のデータと切り替えだけ」で、確定した依頼はレポートの置き場の欄を持たない', () => {
   const d = Object.assign(none(), { noReport: { answer: 'はい', quote: 'ふだんの幅' } });
   const r = run(d, 'レポートは要らず、点検用のデータと切り替えだけ作って。ふだんの幅');
-  assert.deepStrictEqual([r.code, r.confirmed.range, r.confirmed.reportTo], [0, '点検用のデータと切り替えだけ', 'なし']);
+  assert.deepStrictEqual([r.code, r.confirmed.range, Object.hasOwn(r.confirmed, 'reportTo')], [0, '点検用のデータと切り替えだけ', false]);
 });
 t('同じ入力からは、同じ出力を書く', () => assert.strictEqual(JSON.stringify(run(full()).confirmed), JSON.stringify(run(full()).confirmed)));
 
@@ -62,11 +62,11 @@ t('わざと外した記入: 引用から値を取り出せない(パス、URL�
   const r = run(d, '画面の崩れを。開く。ふだんの幅は広い');
   assert.deepStrictEqual(r.out.trim().split('\n').map(l => l.split(':')[1].trim()), ['target.quote', 'devUrl.quote', 'normalWidth.quote']);
 });
-t('わざと外した記入: 書く先とレポートの置き場がファイルのパス(拡張子を持つ最後の部分)', () => {
-  const d = Object.assign(none(), { writeTo: { quote: 'members.worst-case.js に書き' }, reportTo: { quote: 'out/report.html に出して' } });
-  const r = run(d, 'members.worst-case.js に書き、out/report.html に出して');
-  assert.strictEqual(r.code, 1);
-  assert.deepStrictEqual(r.out.trim().split('\n'), ['外れ: writeTo: フォルダのパスでない(members.worst-case.js)。書く先とレポートの置き場は、フォルダのパスを書く', '外れ: reportTo: フォルダのパスでない(out/report.html)。書く先とレポートの置き場は、フォルダのパスを書く']);
+t('わざと外した記入: 書く先がファイルのパス(拡張子を持つ最後の部分)と、依頼で聞かないレポートの置き場の欄 reportTo', () => {
+  const r = run(Object.assign(none(), { writeTo: { quote: 'members.worst-case.js に書き' } }), 'members.worst-case.js に書き、out/report に出して');
+  const r2 = run(Object.assign(none(), { reportTo: { quote: 'out/report に出して' } }), 'members.worst-case.js に書き、out/report に出して');
+  assert.deepStrictEqual([r.code, r2.code, r2.confirmed], [1, 1, undefined]);
+  assert.deepStrictEqual([r.out.trim(), r2.out.trim()], ['外れ: writeTo: フォルダのパスでない(members.worst-case.js)。書く先は、フォルダのパスを書く', '外れ: reportTo: 決まっていない欄「reportTo」がある']);
   assert.strictEqual(r.confirmed, undefined);
 });
 t('フォルダのパスは通し(拡張子のない最後の部分、末尾の「/」、「.」で始まる名前)、target はファイルのパスのまま通す', () => {

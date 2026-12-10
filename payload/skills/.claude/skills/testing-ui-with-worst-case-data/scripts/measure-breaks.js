@@ -42,7 +42,7 @@ const VIEWPOINTS = [
   ['特殊な文字', '異体字、絵文字、半角カナ、全角の英数字が、欠けたり化けたりしないか', ['誤った文字'], '異体字、絵文字、半角カナ、全角の英数字は、欠けず、化けもしませんでした。'],
   ['日付と金額', '和暦や、億と万の書き方でも、列に収まるか', [...SHAPE, '誤った文字'], '和暦や、億と万の書き方でも、列に収まりました。'],
   ['折り返す位置', '行の先頭に、句点、閉じかぎ、長音の記号が来ないか', ['行の先頭の記号'], '行の先頭に、句点、閉じかぎ、長音の記号は来ませんでした。'],
-  ['値がない', '値のない行で、変な文字や取り残された記号が出ないか', ['値がないときの文字'], '値のない行でも、変な文字は出ませんでした。'],
+  ['値がない', '値のない行で、変な文字や取り残された記号が出たり、行の形が崩れたりしないか', ['値がないときの文字', ...SHAPE], '値のない行でも、変な文字は出ず、行の形も保たれました。'],
   ['大きな数', '桁の多い数が読めるか', [...SHAPE, '誤った文字'], '桁の多い数も、読める形で出ました。'],
   ['0 件', '1 件もないことが、読む人に伝わるか', ['何も出ない'], '1 件もないときも、そのことが画面の文字で伝わりました。'],
   ['1 件', '1 件だけでも、形が保たれるか', SHAPE, '1 件だけでも、形は保たれました。'],
@@ -50,6 +50,8 @@ const VIEWPOINTS = [
   ['処理が止まる値', 'その値が入っても、画面が描かれるか', ['処理が止まる'], 'その値が入っても、画面は描かれました。'],
   ['画面の条件', 'データによらず、狭い画面、広い画面、文字の拡大、暗い配色で、形が保たれるか', KINDS.map(k => k[0]), 'データによらず、どの条件でも形は保たれました。'],
 ].map(([id, question, kinds, ok]) => ({ id, label: id === '画面の条件' ? '値によらない崩れ' : id, question, kinds, ok }));
+// 1,000 件の状態で、画面に出た行が入れた行より少ない理由。崩れではなく、点検の範囲の事実として書く。
+const LIMIT_REASON = '一度に出す数に上限がある(ページ分けか API の上限)';
 const STILL = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}[data-worst-case-switch]{display:none!important}';
 const MIME = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2' };
 const USAGE = '使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--width <px>] [--max-width <px>] か、node measure-breaks.js --config-from <一時フォルダ>/target.json か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <道具の名前(playwright、chromium、@playwright/browser-chromium、mustache、ajv、parse5、es-module-lexer)>\n';
@@ -97,7 +99,12 @@ async function collect(o) {
   };
   const mkKey = top => { const keys = new Map(); const f = e => { if (!keys.has(e)) keys.set(e, e === top || !e.parentElement ? seg(e) : f(e.parentElement) + ' > ' + seg(e)); return keys.get(e); }; return f; };
   const own = e => [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim() !== '');
-  const shown = e => { const s = st(e), r = rect(e); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  // 目に見えない部品は、測る相手から外す。不透明度 0 の要素(祖先が 0 の要素も)と、位置を画面に固定した要素(祖先が固定のものも)のうち画面の外にすべてあるもの。
+  const vh = document.documentElement.clientHeight, clear = new Map(), fixed = new Map();
+  const seeThrough = e => { if (!e || e === document.documentElement) return false; if (!clear.has(e)) clear.set(e, parseFloat(st(e).opacity) === 0 || seeThrough(e.parentElement)); return clear.get(e); };
+  const pinned = e => { if (!e || e === document.documentElement) return false; if (!fixed.has(e)) fixed.set(e, st(e).position === 'fixed' || pinned(e.parentElement)); return fixed.get(e); };
+  const away = (e, r) => pinned(e) && (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw);
+  const shown = e => { const s = st(e), r = rect(e); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && !seeThrough(e) && !away(e, r); };
   const usable = e => !SKIP.includes(e.tagName) && !e.closest('[data-worst-case-switch]') && !(e.parentElement && e.parentElement.closest('svg'));
   const ownText = e => own(e).map(n => n.data).join('').replace(/[ \t\r\n]+/g, ' ').trim().replace(/\d+/g, '0').slice(0, 200);
   let pageTexts = [];
@@ -266,13 +273,14 @@ async function collect(o) {
     }
     const g = groups.get(k);
     const row = rowOf(h.src);
-    g.picks.push([h.amt || 0, loc(h.e), row ? flat(row).slice(0, 500) : '', rect(h.e).left >= vw - 1]);
+    const b = rect(h.e);
+    g.picks.push([h.amt || 0, loc(h.e), row ? flat(row).slice(0, 500) : '', b.left >= vw - 1, [b.left, b.top, b.width, b.height].map(Math.round)]);
     const t = (h.src.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim().slice(0, 300);
     if (g.texts.length < 200 && !g.texts.includes(t)) g.texts.push(t);
     if (h.kind !== '切れる' || h.has) g.has = true;
     if (h.ch && !g.ch) g.ch = h.ch;
   }
-  for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; delete g.picks; }
+  for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; g.boxes = [...new Map(g.picks.map(p => [p[4].join(','), p[4]])).values()].slice(0, 100); g.rowAmts = g.picks.filter(p => p[2]).slice(0, 50).map(p => [p[2], p[0]]); delete g.picks; }
   const shapes = {};
   for (const e of vis) {
     if (e.children.length || ['TD', 'TH', 'INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) || [...flat(e)].length > 1) continue;
@@ -286,7 +294,18 @@ async function collect(o) {
   const texts = [...new Set(vis.filter(e => own(e).length).map(e => key(e) + '\t' + ownText(e)))].sort();
   const all = {};
   for (const e of vis) if (!(key(e) in all)) all[key(e)] = loc(e);
-  const out = { width: vw, shapes, rowsFound, pageTexts, hits: [...groups.values()].sort((a, b) => (a.kind + a.key < b.kind + b.key ? -1 : 1)), crossing: [...new Set(cross.map(key))].sort(), texts, all, missing: [] };
+  // 一覧の行の数。表の行(見出しと足の行を除く)と、同じ種類の子の要素が 2 つ以上並ぶ所の、いちばん多い数。1,000 件の状態で、画面が一度に出す数を確かめるため。
+  const rowsIn = x => {
+    if (x.tagName === 'TABLE') return [...x.querySelectorAll('tr')].filter(r => r.closest('table') === x && !r.closest('thead, tfoot') && r.querySelector('td') && shown(r)).length;
+    const n = new Map();
+    for (const k of x.children) if (!SKIP.includes(k.tagName) && shown(k)) n.set(k.tagName, (n.get(k.tagName) || 0) + 1);
+    const most = [...n.values()].reduce((a, b) => Math.max(a, b), 0);
+    return most >= 2 ? most : 0;
+  };
+  const listRows = vis.reduce((a, x) => Math.max(a, rowsIn(x)), 0);
+  const out = { width: vw, shapes, rowsFound, listRows, pageTexts, hits: [...groups.values()].sort((a, b) => (a.kind + a.key < b.kind + b.key ? -1 : 1)), crossing: [...new Set(cross.map(key))].sort(), texts, all, missing: [] };
+  // o.rowTexts が真のとき(ふだんのデータの状態)は、一覧の行ごとの文字を返す。点検用のデータの崩れた行が、ふだんの行か点検用の行かを見分けるため。
+  if (o.rowTexts) out.rowTexts = [...new Set(vis.map(rowOf).filter(Boolean).map(r => flat(r).slice(0, 500)).filter(Boolean))].sort();
   if (o.glyphs) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const g2 = cv.getContext('2d', { willReadFrequently: true });
@@ -390,7 +409,7 @@ function decide(facts, doc, c) {
     const s = facts.runs.find(r => r.condition === cond && r.state === 'sample');
     const base = new Set(s ? s.crossing : []);
     if (!base.size) continue;
-    for (const o of occs) if (o.cond === cond && o.kind === '画面の外に出る' && base.has(o.key)) Object.assign(o, { key: 'ページ', locs: [[]], texts: [] });
+    for (const o of occs) if (o.cond === cond && o.kind === '画面の外に出る' && base.has(o.key)) Object.assign(o, { key: 'ページ', locs: [[]], texts: [], boxes: [], rowAmts: [] });
   }
   const boxOf = new Map();
   for (const o of occs) if (o.container && !boxOf.has(o.key)) boxOf.set(o.key, [o.container, o.containerLoc]);
@@ -427,12 +446,42 @@ function decide(facts, doc, c) {
   });
   out.sort((a, b) => WEIGHTS.indexOf(a.weight) - WEIGHTS.indexOf(b.weight) || KINDS.findIndex(k => k[0] === a.kind) - KINDS.findIndex(k => k[0] === b.kind) || order(a.occs[0]) - order(b.occs[0]) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
+  // ふだんの状態からある見た目: ふだんのデータのふだんの幅で出て、ほかのすべての記録が、同じ条件のふだんのデータの同じ要素の同じ場所(縦横 1px の中)の崩れと同じもの。入れた値の崩れに数えず、レポートの別の節に載せる。
+  const sameBox = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1);
+  const asSample = (o, list) => list.some(s => s.state === 'sample' && s.cond === o.cond && s.key === o.key && (o.boxes || []).every(x => (s.boxes || []).some(y => sameBox(x, y))));
+  const base = out.filter(b => b.occs.some(o => o.state === 'sample' && o.cond === 'normal') && b.occs.every(o => o.state === 'sample' || asSample(o, b.occs)));
+  for (const b of base) out.splice(out.indexOf(b), 1);
+
   const vp = id => VIEWPOINTS.find(v => v.id === id);
   const rejected = (facts.rejected || []).filter(r => r.state !== 'many');
-  const isRejected = v => rejected.some(r => r.viewpoint === v.viewpoint && r.item === v.item && (r.row === undefined || r.row === v.row));
+  const rejectOf = v => rejected.find(r => r.viewpoint === v.viewpoint && r.item === v.item && (r.row === undefined || r.row === v.row));
   const values = doc.values.map((v, i) => Object.assign({ i }, v));
+  for (const v of values) { const r = rejectOf(v); if (r) { v.rejected = r.reason; if (r.unmakeable) v.unmade = true; } }
+  // 崩れた行の文字から、その行に入れた点検用の値を返す。値の文字を持つ行は、その行の値。値の文字を持たず、同じ条件のふだんのデータのどの行とも違う行は、値の文字を持たない点検用の行(値がない行)の値。
+  const live = values.filter(v => v.state === 'worst' && !v.rejected);
+  const rowNos = [...new Set(live.map(v => v.row))];
+  const bare = rowNos.filter(i => live.filter(v => v.row === i).every(v => !v.search.length));
+  const rowValues = (t, cond) => {
+    const hit = rowNos.filter(i => live.some(v => v.row === i && v.search.some(s => holds(t, s) || ([...s].length >= 8 && holds(t, [...s].slice(0, -4).join(''))))));
+    if (hit.length) return live.filter(v => hit.includes(v.row));
+    const sr = (facts.runs.find(r => r.condition === cond && r.state === 'sample') || {}).rowTexts;
+    return Array.isArray(sr) && !sr.includes(t) ? live.filter(v => bare.includes(v.row)) : [];
+  };
+  // ふだんのデータでも同じ条件で出る崩れでも、点検用のデータで、同じ条件のふだんのデータより 1px を超えて大きく崩れた行が点検用の行なら、値によらない崩れにせず、その行の値の崩れにする。
+  for (const b of out) {
+    if (!b.layout) continue;
+    const got = [];
+    for (const o of b.occs.filter(x => x.state === 'worst')) {
+      const top = Math.max(...b.occs.filter(s => s.state === 'sample' && s.cond === o.cond).map(s => s.amt || 0));
+      for (const [t, amt] of o.rowAmts || []) if (amt > top + 1) for (const v of rowValues(t, o.cond)) if (!got.includes(v)) got.push(v);
+    }
+    if (!got.length) continue;
+    // 値がほかの崩れに付いたときも、直すところには、その行に入れた値として出す。
+    b.layout = false; b.sameRow = got; b.fromRows = true;
+    for (const v of got) if (!v.at) { v.at = b; b.values.push(v); if (v.search.length && !b.occs.some(o => o.texts.some(t => v.search.some(s => holds(t, s) && t.includes(s))))) v.byRow = true; }
+  }
   for (const v of values) {
-    if (isRejected(v)) { v.rejected = rejected.find(r => r.viewpoint === v.viewpoint && r.item === v.item && (r.row === undefined || r.row === v.row)).reason; continue; }
+    if (v.rejected || v.at) continue;
     const inState = b => !b.layout && b.occs.some(o => o.state === v.state);
     let b;
     const own = x => x.occs.filter(o => o.state === 'worst' && !x.occs.some(y => y.state === 'sample' && y.cond === o.cond));
@@ -440,13 +489,17 @@ function decide(facts, doc, c) {
       b = out.find(x => inState(x) && vp(v.viewpoint).kinds.includes(x.kind) && own(x).some(o => o.texts.some(t => v.search.some(s => holds(t, s)))));
       if (b && !own(b).some(o => o.texts.some(t => v.search.some(s => holds(t, s) && t.includes(s))))) v.byRow = true;
     }
-    else if (v.state === 'worst') b = out.find(x => inState(x) && vp(v.viewpoint).kinds.includes(x.kind));
+    else if (v.state === 'worst') b = out.find(x => inState(x) && vp(v.viewpoint).kinds.filter(k => !SHAPE.includes(k)).includes(x.kind));
     else b = out.find(x => !x.layout && x.occs.some(o => o.state === v.state && !x.occs.some(w => w.state === 'worst' && w.cond === o.cond)));
     if (b) { b.values.push(v); v.at = b; }
   }
   for (const b of out) {
-    if (b.layout || b.values.length) continue;
-    const rowTexts = b.occs.filter(o => o.state === 'worst' && !b.occs.some(y => y.state === 'sample' && y.cond === o.cond)).flatMap(o => o.rows || []);
+    if (b.layout || b.values.length || b.fromRows) continue;
+    const mine = b.occs.filter(o => o.state === 'worst' && !b.occs.some(y => y.state === 'sample' && y.cond === o.cond));
+    // 値の文字を持たない点検用の行(値がない行)で崩れたときは、その行の値を付ける。
+    for (const o of mine) for (const [t] of o.rowAmts || []) for (const v of rowValues(t, o.cond).filter(x => !x.search.length)) if (!v.at) { v.at = b; b.values.push(v); }
+    if (b.values.length) continue;
+    const rowTexts = mine.flatMap(o => o.rows || []);
     b.sameRow = values.filter(v => v.state === 'worst' && v.search.length && !v.rejected && rowTexts.some(t => v.search.some(x => holds(t, x))));
     if (b.kind === '誤った文字') for (const v of b.sameRow) if (!v.at && vp(v.viewpoint).kinds.includes('誤った文字')) { v.at = b; v.byRow = true; b.values.push(v); }
   }
@@ -455,7 +508,7 @@ function decide(facts, doc, c) {
     const only = ['empty', 'one', 'many', 'stop'].find(st => b.occs.some(o => o.state === st));
     const byKind = () => VIEWPOINTS.find(p => p.id !== '画面の条件' && p.kinds.includes(b.kind)) || VIEWPOINTS[VIEWPOINTS.length - 1];
     if (!b.occs.some(o => o.state === 'worst') && only) { const p = VIEWPOINTS.find(p => values.some(v => v.viewpoint === p.id && v.state === only)); b.viewpoint = (p || byKind()).id; continue; }
-    const own = b.values.find(v => vp(v.viewpoint).kinds.includes(b.kind));
+    const own = (b.values.length || !b.fromRows ? b.values : b.sameRow).find(v => vp(v.viewpoint).kinds.includes(b.kind));
     const states = new Set(b.occs.map(o => o.state));
     const near = VIEWPOINTS.find(p => p.id !== '画面の条件' && p.kinds.includes(b.kind) && values.some(v => v.viewpoint === p.id && states.has(v.state)));
     b.viewpoint = own ? own.viewpoint : near ? near.id : VIEWPOINTS.find(p => p.kinds.includes(b.kind)).id;
@@ -465,6 +518,7 @@ function decide(facts, doc, c) {
   fixes.forEach((b, i) => { b.no = i + 1; });
   decisions.forEach((b, i) => { b.no = i + 1; });
   const ref = b => (b.weight === '決める' ? '決めてほしいこと ' : '直すところ ') + b.no;
+  const limit = manyLimit(facts, doc);
   const views = VIEWPOINTS.map(p => {
     const mine = values.filter(v => v.viewpoint === p.id);
     const f = fixes.filter(b => b.viewpoint === p.id), d = decisions.filter(b => b.viewpoint === p.id);
@@ -474,9 +528,16 @@ function decide(facts, doc, c) {
     if (f.length) { result = { kind: '直す', n: f.length }; answer = '直すところが ' + f.length + ' 件見つかりました。'; }
     else if (d.length) { result = { kind: '決める', n: d.length }; answer = '決めてほしいことが ' + d.length + ' 件あります。'; }
     else if (elsewhere.length) { result = { kind: '別の観点に記載', n: elsewhere.length }; answer = 'この観点の値で起きた崩れは、' + elsewhere.map(ref).join('、') + ' に載せています。'; }
-    else if (p.id !== '画面の条件' && (!mine.length || rej.length === mine.length)) { result = { kind: '対象外', n: rej.length }; answer = rej.length ? 'この観点の値は、テスト用の DB に入らないため、画面に出ていません(' + rej[0].rejected + ')。' : 'この画面には、この観点で値を入れる項目がありません。'; }
+    else if (p.id !== '画面の条件' && (!mine.length || rej.length === mine.length)) { result = { kind: '対象外', n: rej.length }; answer = !rej.length ? 'この画面には、この観点で値を入れる項目がありません。' : rej.every(v => v.unmade) ? rej[0].rejected + '。' : 'この観点の値は、テスト用の DB に入らないため、画面に出ていません(' + rej[0].rejected + ')。'; }
     else { result = { kind: '問題なし', n: 0 }; answer = p.ok; }
-    return { id: p.id, label: p.label, question: p.question, result, answer, values: mine.filter(v => !v.rejected).map(v => ({ item: v.item, label: v.label })), rejected: rej.map(v => ({ item: v.item, label: v.label, reason: 'DB に入らない値(' + v.rejected + ')' })), fixes: f.map(b => b.no), decisions: d.map(b => b.no) };
+    let shownValues = mine.filter(v => !v.rejected).map(v => ({ item: v.item, label: v.label }));
+    // 1,000 件の状態で、画面に出た行が入れた行より少ないときは、上限そのものを崩れにせず、点検の範囲の事実として、実際に画面に出た件数と理由を書く。問題なしにはしない。
+    if (p.id === '1,000 件' && limit) {
+      shownValues = [{ item: '入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のうち', label: '画面に出た ' + limit.shown.toLocaleString('ja-JP') + ' 件' }];
+      const note = 'この画面は、' + LIMIT_REASON + 'ため、入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のうち ' + limit.shown.toLocaleString('ja-JP') + ' 件だけが画面に出ました。';
+      if (result.kind === '問題なし') { result = { kind: '一部だけ点検', n: limit.shown }; answer = '画面に出た ' + limit.shown.toLocaleString('ja-JP') + ' 件の行では、形は保たれました。' + note; } else answer += note;
+    }
+    return { id: p.id, label: p.label, question: p.question, result, answer, values: shownValues, rejected: rej.map(v => ({ item: v.item, label: v.label, reason: v.unmade ? '測っていない' : 'DB に入らない値(' + v.rejected + ')' })), fixes: f.map(b => b.no), decisions: d.map(b => b.no) };
   });
   const labelOf = (list, id) => list.find(x => x.id === id).label;
   const sampleAt = b => { const sr = facts.runs.find(r => r.condition === b.shot.cond && r.state === 'sample'), k = b.shot.origKey || b.shot.key; return sr && sr.all && k !== 'ページ' && sr.all[k] ? [sr.all[k]] : []; };
@@ -493,13 +554,18 @@ function decide(facts, doc, c) {
   });
   const okValues = views.filter(v => v.result.kind === '問題なし').reduce((n, v) => n + v.values.length, 0);
   const byValue = fixes.filter(b => !b.layout).length, byLayout = fixes.length - byValue;
+  const baseline = base.map(b => ({ kind: b.kind, place: b.name, conditions: [...new Set(b.occs.map(o => labelOf(CONDITIONS, o.cond)))], texts: [...new Set(b.occs.flatMap(o => o.texts).map(t => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 3) }));
+  // 0 件、1 件、1,000 件のうち、作れない状態(値が unmakeable を持つ)と、作って測った状態の名前。
+  const unmade = ['empty', 'one', 'many'].filter(s => values.some(v => v.state === s && v.unmade)).map(s => labelOf(STATES, s));
+  const madeStates = ['empty', 'one', 'many'].filter(s => facts.runs.some(r => r.state === s) && !unmade.includes(labelOf(STATES, s))).map(s => labelOf(STATES, s));
   return {
     name: screenOf(facts, c), target: place.value, targetLabel: place.label, scope, width: { actual: c.actualWidth, max: c.maxWidth },
     conditions: CONDITIONS.map(x => ({ id: x.id, label: x.label, fixes: fixes.filter(b => b.occs.some(o => o.cond === x.id)).length })),
     counts: { fixes: fixes.length, byValue, byLayout, decisions: decisions.length, okValues },
-    conclusion: '直すところが ' + fixes.length + ' 件見つかりました。入れた値で起きる崩れが ' + byValue + ' 件、値によらず画面の作りで起きる崩れが ' + byLayout + ' 件です。決めてほしいことは ' + decisions.length + ' 件です。',
-    data: { worstRows: doc.sets.worst.length, stopRows: doc.sets.stop.length },
+    conclusion: '直すところが ' + fixes.length + ' 件見つかりました。入れた値で起きる崩れが ' + byValue + ' 件、値によらず画面の作りで起きる崩れが ' + byLayout + ' 件です。決めてほしいことは ' + decisions.length + ' 件です。' + (baseline.length ? 'このほかに、ふだんのデータでも同じ所に同じ形で出る、ふだんの状態からある見た目が ' + baseline.length + ' 件あり、直すところとは別に載せています。' : ''),
+    data: Object.assign({ worstRows: doc.sets.worst.length, stopRows: doc.sets.stop.length }, unmade.length ? { made: madeStates, unmade } : {}, limit ? { limit: Object.assign({ state: '1,000 件', reason: LIMIT_REASON }, limit) } : {}),
     viewpoints: views,
+    baseline,
     fixes: fixes.map(b => Object.assign(item(b), { title: '', expected: '', actual: '', frameLabel: '', fix: '', where: '' })),
     decisions: decisions.map(b => Object.assign(item(b), { title: '', expected: '', actual: actualOf(b), candidates: '', recommend: '' })),
   };
@@ -737,7 +803,7 @@ async function measureWith(c, visit, opt) {
   const name = str(c.name) ? undefined : await nameWith(c, visit, conditions);
   for (const s of STATES) for (const k of CONDITIONS) {
     if (conditions && !conditions.includes(k.id)) continue;
-    runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors], scope }, name === undefined ? {} : { name }, await page.evaluate(collect, clean({ scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes, pageTexts: ['sample', 'empty'].includes(s.id) })))));
+    runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors], scope }, name === undefined ? {} : { name }, await page.evaluate(collect, clean({ scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes, pageTexts: ['sample', 'empty'].includes(s.id), rowTexts: s.id === 'sample' })))));
   }
   return runs;
 }
@@ -901,9 +967,23 @@ function buildConfig(dir, opt) {
   return 0;
 }
 
-// DB に入らなかった行の値を、DB に入らない値として返す。
+// DB に入らなかった行の値を、DB に入らない値として返す。行を持たない値(0 件、1 件、1,000 件)は、DB に入らなかった行の番号 index を持つ(1,000 件の状態で、DB が受け付けた行を数えるため)。
 function rejectedFor(doc, state, index, reason) {
-  return doc.values.filter(v => v.state === state && (v.row === undefined || v.row === index)).map(v => ({ viewpoint: v.viewpoint, item: v.item, reason, state, row: v.row }));
+  return doc.values.filter(v => v.state === state && (v.row === undefined || v.row === index)).map(v => Object.assign({ viewpoint: v.viewpoint, item: v.item, reason, state, row: v.row }, v.row === undefined ? { index } : {}));
+}
+
+// 作れない状態(絞り込めず、ほかの行も一緒に出るので作れない 0 件と 1 件)の値を返す。reason は、使う人が読む理由の文(句点なし)。レポートは、DB に入らない値と分けて、この理由を答えにする。
+function unmakeableFor(doc, state, reason) {
+  return doc.values.filter(v => v.state === state).map(v => ({ viewpoint: v.viewpoint, item: v.item, reason, state, row: v.row, unmakeable: true }));
+}
+
+// 1,000 件の状態で、画面の一覧に出た行の数が、入れた行(DB が受け付けなかった行を除く)より少ないときの { inserted, shown }。少なくないときと、数えていないときは null。
+function manyLimit(facts, doc) {
+  const r = (facts.runs || []).find(x => x.condition === 'normal' && x.state === 'many');
+  if (!r || typeof r.listRows !== 'number' || !doc.sets || !Array.isArray(doc.sets.many)) return null;
+  const rej = (facts.rejected || []).filter(x => x.state === 'many' && !x.unmakeable);
+  const inserted = doc.sets.many.length - new Set(rej.map((x, i) => (x.index === undefined ? 'n' + i : x.index))).size;
+  return r.listRows < inserted ? { inserted, shown: r.listRows } : null;
 }
 
 // 行を入れる前とあとの、表ごとの件数の違いを返す。
@@ -960,4 +1040,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { titleAttrs, fallbackName, screenOf, placeOf, findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, readFacts, listHeadings, readLabels, configFrom, clean, rejectedFor, countDiff, hasTool };
+module.exports = { LIMIT_REASON, unmakeableFor, manyLimit, titleAttrs, fallbackName, screenOf, placeOf, findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, readFacts, listHeadings, readLabels, configFrom, clean, rejectedFor, countDiff, hasTool };

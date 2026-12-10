@@ -62,10 +62,10 @@ t('同じ入力からは、同じ items.json と表示する値の一覧を書�
   const a = setup('ブラウザ側'), b = setup('ブラウザ側'); run(a, facts()); run(b, facts());
   for (const f of ['items.json', 'items-list.md']) assert.strictEqual(fs.readFileSync(path.join(a, f), 'utf8'), fs.readFileSync(path.join(b, f), 'utf8'));
 });
-t('表示する値の一覧は、値ごとの 6 行の塊で書く', () => {
+t('表示する値の一覧は、値ごとの 6 行の塊で書き、出どころは「<ファイル>:<行> の <項目の名前>」とする', () => {
   const dir = setup('ブラウザ側'); run(dir, facts());
   const text = fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8');
-  assert.ok(text.startsWith('**表示する値の一覧**\n\n**id**\n- 出どころ: members.js の id\n- 画面に出す名前: id\n- 型: そのほか\n- 必須か: 必須\n- 止まる項目か: 止まらない\n- 上限: 上限なし\n\n**名前**\n'));
+  assert.ok(text.startsWith('**表示する値の一覧**\n\n**id**\n- 出どころ: members.js:3 の id\n- 画面に出す名前: id\n- 型: そのほか\n- 必須か: 必須\n- 止まる項目か: 止まらない\n- 上限: 上限なし\n\n**名前**\n'));
   assert.ok(text.includes('- 上限: 40(schema.sql:3)\n'));
 });
 t('API: api-sample.json の api.rows が指す配列の最初の行から、ふだんの 1 行を取る', () => {
@@ -138,7 +138,7 @@ t('--base を渡さないときは、作業フォルダを基準にし、出ど�
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   const it = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'));
   assert.strictEqual(it.items[0].source.split(':')[0], 'members.js');
-  assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js の id'));
+  assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js:3 の id'));
   const r2 = spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8', cwd: path.dirname(SAMPLE) });
   assert.strictEqual(r2.status, 1, r2.stdout);
 });
@@ -148,7 +148,7 @@ t('根拠のファイルのパス: 絶対パスで書いた出どころと上限
   const rel = run(setup('ブラウザ側'), facts());
   assert.deepStrictEqual(r.items, rel.items);
   assert.deepStrictEqual([r.items.items[1].source, r.items.items[1].limitFrom], ['members.js:3', 'schema.sql:3']);
-  assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js の name\n'));
+  assert.ok(fs.readFileSync(path.join(dir, 'items-list.md'), 'utf8').includes('- 出どころ: members.js:3 の name\n'));
   const out = path.join(root, 'outside.js'); fs.writeFileSync(out, "// 外\nconst x = { name: '架空 太郎' };\n");
   const d2 = facts(); d2.items[1].source = ev(path.relative(SAMPLE, out), 2, "name: '架空 太郎'");
   const r2 = run(setup('ブラウザ側'), d2); assert.strictEqual(r2.code, 0, r2.out);

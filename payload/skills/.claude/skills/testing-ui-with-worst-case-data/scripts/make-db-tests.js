@@ -1,22 +1,23 @@
 #!/usr/bin/env node
-// DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の .e2e/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。
+// DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の work/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。
+// 準備の一式の形は、info/準備情報.json があれば新しい形(lib/ の部品を使う)、なければ前の形(tests/、services/ を使う)とし、ディスクから見分ける。前の形の一式も止めずに扱う。
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
-//       facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
+//       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
 //       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 4 で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
-// 出力: <準備の一式>/.e2e/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
+// 出力: <準備の一式>/work/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
-//       --verify は、測る前に、.e2e/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
-//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)。目印の列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
+//       --verify は、測る前に、work/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
+//       <一時フォルダ>/db-plan.json(texts-for-user.js db-confirm が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(work/worst-case/<名前>)。目印の列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
-//       --clean は、<準備の一式>/.e2e/worst-case/ を消す。.e2e/ は、この実行が作ったとき(worst-case/ の中の印 .made-e2e-dir がある)で、空になったときだけ消し、前からあった .e2e/ は残す。
-//       主キーの控え inserted-keys.json に主キーが残っているときは、控えと印のファイルだけを残し、標準出力に「残した:」の行を出す。
-//       終了コード 2、3、4 で止まるときは、<準備の一式>/.e2e/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
+//       --clean は、<準備の一式>/work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので消さない。
+//       主キーの控え inserted-keys.json に主キーが残っているときは、控えのファイルだけを残し、標準出力に「残した:」の行を出す。
+//       終了コード 2、3、4 で止まるときは、<準備の一式>/work/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
 // 終了コード: 0 は正常、1 は記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ)、2 は呼び出しの誤りか、準備の一式が足りないときの中止(理由、ユーザーが次にすること、中止までの成果物の 3 行)、
 //       3 は 2 回直しても外れた(止まる: kit を 2 回直しても外れた)、
 //       4 は調べて合わせるに回す(kit.json か kit-db.json の欄が「決まらない」だけのときと、目印の列も主キーの控えも使えないとき。「回す: 調べて合わせる」と「理由:」の行と、「決まらない: <場所>」の行を出す)。
@@ -27,7 +28,7 @@ const { tool } = require('./tool.js');
 const facts = require('./facts.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'references', 'DBに入れる点検のテストの雛形.md');
-const WORST_DIR = path.join('.e2e', 'worst-case');
+const WORST_DIR = path.join('work', 'worst-case');
 const FACTS_FILE = 'facts.json';
 const PHOTOS_FILE = 'photos.json';
 const USAGE = '使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --clean --kit <準備の一式のフォルダ>\n';
@@ -47,9 +48,7 @@ const FILES = [
 const ADAPTER = 'adapter.ts';
 const COMPARE = /=|<|>|\bLIKE\b|\bIN\b/i;
 const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
-// 点検用の行を見分ける目印を入れた .e2e/ を、この実行が作ったときに、worst-case/ の中に置く印のファイル。--clean は、この印があるときだけ、空になった .e2e/ を消す。
-const MADE_MARK = '.made-e2e-dir';
-// 主キーの控え。目印の列がないときに、共通の部品が、入れた点検用の行の主キーを書く .e2e/worst-case/ の下のファイル。--clean は、主キーが残っているときは、このファイルを残す。
+// 主キーの控え。目印の列がないときに、共通の部品が、入れた点検用の行の主キーを書く work/worst-case/ の下のファイル。--clean は、主キーが残っているときは、このファイルを残す。
 const KEYS_FILE = 'inserted-keys.json';
 
 class Stop extends Error {}
@@ -62,6 +61,33 @@ const posix = p => p.split(path.sep).join('/');
 const readJson = (file, what) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(what + ' を JSON として読めない(' + file + ')'); }
 };
+// 準備の一式の形。info/準備情報.json があれば新しい形、なければ前の形。
+const layoutOf = kitDir => (fs.existsSync(path.join(kitDir, 'info', '準備情報.json')) ? '新しい形' : '前の形');
+// 形ごとの、ログインの setup と、サービスを読み込むフォルダ(一式のフォルダからの相対)。
+const KIT_PATHS = { '新しい形': { auth: 'lib/auth.setup.e2e.ts', services: './lib/services/' }, '前の形': { auth: 'tests/auth.setup.e2e.ts', services: './services/' } };
+// 根拠のファイルが secrets/ の下か .env のファイル(名前が .env で始まるか .env で終わる)のときの外れ。秘密のファイルを開かないため、facts.js が読む前に見る。
+const SECRET_FILE = /(^|\/)secrets\/|(^|\/)\.env[^/]*$|\.env$/;
+function secretEvidence(data) {
+  const out = [];
+  const walk = (v, at) => {
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, at + '[' + i + ']')); return; }
+    if (!v || typeof v !== 'object') return;
+    if (typeof v.file === 'string' && SECRET_FILE.test(v.file.split('\\').join('/'))) out.push({ path: at, reason: '根拠のファイル ' + v.file + ' が secrets/ の下か .env のファイル(秘密のファイルは開かず、根拠にしない)' });
+    for (const k of Object.keys(v)) walk(v[k], at === '$' ? k : at + '.' + k);
+  };
+  walk(data, '$');
+  return out;
+}
+// kit.json の authState が「最初の利用者」のときの確かめ。新しい形の一式だけで使え、根拠の引用が lib/users.mjs の users を書き出す行(users の字を含む行)であることを見る。
+const FIRST_USER = '最初の利用者';
+function kitExtra(kit, layout) {
+  const A = kit && kit.authState;
+  if (!A || A.value !== FIRST_USER) return [];
+  if (layout === '前の形') return [{ path: 'authState.value', reason: '「' + FIRST_USER + '」は新しい形の一式(lib/users.mjs を持つ)だけで使える。前の形は、準備情報の アカウント.accounts の e2eName を書く' }];
+  if (!/(^|\/)lib\/users\.mjs$/.test(String(A.evidence.file)) || !/\busers\b/.test(A.evidence.quote)) return [{ path: 'authState.evidence', reason: '「' + FIRST_USER + '」の根拠は、lib/users.mjs の users を書き出す行(例: export const users)にする' }];
+  return [];
+}
+const checkSafe = (kind, data, opts) => { const s = secretEvidence(data); return s.length ? { ok: false, violations: s, undecided: [] } : facts.checkFacts(kind, data, opts); };
 
 // ふだんの 1 行を取る処理が呼ぶ DB の操作の名前を、準備の一式の設定とサービスのファイルから確かめる。足りないときは中止する。
 function preflight(kitDir, serviceName) {
@@ -77,10 +103,11 @@ function preflight(kitDir, serviceName) {
   try { pkg = JSON.parse(fs.readFileSync(path.join(kitDir, 'package.json'), 'utf8')); } catch (e) { pkg = null; }
   const dev = (pkg && pkg.devDependencies) || {};
   need(dev.e2e && dev['@e2e-dev/web'] && fs.existsSync(path.join(kitDir, 'node_modules', 'e2e', 'package.json')), '準備の一式の package.json か node_modules が、e2e と @e2e-dev/web を持たない');
-  const setup = path.join(kitDir, 'tests', 'auth.setup.e2e.ts');
-  need(fs.existsSync(setup) && /test\.setup\s*\(/.test(fs.readFileSync(setup, 'utf8')) && /session\.save\s*\(/.test(fs.readFileSync(setup, 'utf8')), 'tests/auth.setup.e2e.ts がないか、test.setup と session.save を持たない');
-  const imp = new RegExp('import\\s*\\{[^}]*\\b' + serviceName + '\\b[^}]*\\}\\s*from\\s*[\'"](\\./services/[^\'"]+)[\'"]').exec(cfg);
-  need(imp, 'e2e.config.ts が、サービス ' + serviceName + ' を ./services/ から読み込んでいない');
+  const P = KIT_PATHS[layoutOf(kitDir)];
+  const setup = path.join(kitDir, P.auth);
+  need(fs.existsSync(setup) && /test\.setup\s*\(/.test(fs.readFileSync(setup, 'utf8')) && /session\.save\s*\(/.test(fs.readFileSync(setup, 'utf8')), P.auth + ' がないか、test.setup と session.save を持たない');
+  const imp = new RegExp('import\\s*\\{[^}]*\\b' + serviceName + '\\b[^}]*\\}\\s*from\\s*[\'"](' + P.services.replace(/[./]/g, '\\$&') + '[^\'"]+)[\'"]').exec(cfg);
+  need(imp, 'e2e.config.ts が、サービス ' + serviceName + ' を ' + P.services + ' から読み込んでいない');
   const svcFile = path.join(kitDir, imp[1]);
   need(fs.existsSync(svcFile), imp[1] + ' がない');
   const svc = fs.readFileSync(svcFile, 'utf8');
@@ -105,14 +132,17 @@ function templates() {
 }
 
 // 記入から、テストのファイルに入れる値(KIT)を作る。一意の列は、列と、項目でない列に入れる目印-連番の桁 digits と、長さの上限 maxLength(ないときは null)を持つ。桁が 3 に足りないかは、項目が決まってから markStop が見る。
-function buildKit(kit, db) {
+// layout が新しい形のときは、kit.json の authState の値を、テストケースの「だれ:」の呼び名 role とし、テストが lib/users.mjs の userFor でログインの状態の名前を引く(session は null)。前の形のときは、値をログインの状態の名前 session とする。
+function buildKit(kit, db, layout) {
+  const fresh = (layout || '新しい形') === '新しい形';
   const uniqueOf = us => us.map(u => {
     const len = u.maxLength === 'ない' ? null : u.maxLength;
     return { column: u.column, digits: len === null ? 6 : Math.min(6, len - 9), maxLength: len };
   });
   return {
     screen: kit.screenPath.value,
-    session: kit.authState.value,
+    session: fresh ? null : kit.authState.value,
+    role: fresh ? kit.authState.value : null,
     service: db.service.name,
     // 絞り込みの欄がない画面は null。目印の行だけに絞り込まずに測る。
     filter: kit.filter.inputSelector === 'ない' ? null : { field: kit.filter.inputSelector, submit: kit.filter.submit, button: kit.filter.submit === 'click' ? kit.filter.buttonSelector : null },
@@ -154,7 +184,7 @@ function dbExtra(db, kit, baseDir) {
     // lookup は、where の値の根拠の行を、value と同じく確かめる。表と列が listColumns にあるかは、記入を確かめるときに DB の列の一覧がないので、テストを実行するときに共通の部品が確かめる。
     const Q = L.lookup;
     if (Q && typeof Q === 'object') {
-      for (const [c, v] of Object.entries(Q.where || {})) if (set(v) && !L.valueEvidence.quote.includes(String(v))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、lookup の where の列「' + c + '」の値「' + v + '」を含まない(準備情報.json か準備の一式のコードの、その値を含む行を引く)' });
+      for (const [c, v] of Object.entries(Q.where || {})) if (set(v) && !L.valueEvidence.quote.includes(String(v))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、lookup の where の列「' + c + '」の値「' + v + '」を含まない(準備情報か、lib/users.mjs、lib/data.ts の、その値を含む行を引く。secrets/ の下のファイルは根拠にしない)' });
     }
   }
   const P = db.parent;
@@ -255,9 +285,9 @@ function writePlan(tmp, kitDir, KIT, keyed) {
   if (!values || typeof values.sets !== 'object' || values.sets === null || Array.isArray(values.sets)) throw new Error('values.json に sets がない');
   const rowCount = Object.values(values.sets).reduce((n, rows) => n + (Array.isArray(rows) ? rows.length : 0), 0);
   const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
-  // 足すファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(.e2e/worst-case/<名前>)で書く。
+  // 足すファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(work/worst-case/<名前>)で書く。
   const plan = {
-    tables, rowCount, env: '準備の一式の準備情報.json が決めるテスト用の DB',
+    tables, rowCount, env: '準備の一式の準備情報が決めるテスト用の DB',
     files: FILES.map(([, name]) => name).concat(keyed ? [KEYS_FILE] : []).map(name => ({ path: posix(path.join(WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
     seqTables: tables,
   };
@@ -273,25 +303,24 @@ function generate(tmp, kitDir, planOnly) {
   const dbName = db && db.service && typeof db.service.name === 'string' ? db.service.name : '';
   const result = { lines: [], code: 0 };
   const apply = (kind, r) => { const f = facts.finish(kind, r, tmp); if (f.code !== 0) { result.code = result.code || f.code; result.lines.push(...f.lines); } };
-  apply('kit', facts.checkFacts('kit', kit, { baseDir: kitDir }));
-  apply('kit-db', facts.checkFacts('kit-db', db, { baseDir: kitDir, extra: d => dbExtra(d, kit, kitDir) }));
-  // 外れがなく、「決まらない」の欄だけがあるときは、実行者が準備情報.json とコードから決められなかった事実なので、中止せずに、調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。
+  apply('kit', checkSafe('kit', kit, { baseDir: kitDir, extra: d => kitExtra(d, layoutOf(kitDir)) }));
+  apply('kit-db', checkSafe('kit-db', db, { baseDir: kitDir, extra: d => dbExtra(d, kit, kitDir) }));
+  // 外れがなく、「決まらない」の欄だけがあるときは、実行者が準備情報とコードから決められなかった事実なので、中止せずに、調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。
   // 外れと「決まらない」が一緒にあるときは、外れを先に直させる(終了コード 1)。
   if (result.code === 3 && result.lines.some(l => l.startsWith('外れ: ')) && !result.lines.some(l => l.startsWith('止まる: '))) result.code = 1;
   if (result.code === 3 && result.lines.every(l => l.startsWith('決まらない: '))) return { code: 4, lines: [ROUTE_HEAD, '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(' + result.lines.map(l => l.slice('決まらない: '.length)).join('、') + ')', ...result.lines] };
   if (result.code) return result;
   sameColumnStop(db);
   preflight(kitDir, dbName);
-  const KIT = buildKit(kit, db);
+  const layout = layoutOf(kitDir);
+  const KIT = buildKit(kit, db, layout);
   const keyed = markStop(tmp, KIT);
   const t = templates();
   const dir = path.join(kitDir, WORST_DIR);
   if (planOnly || fs.existsSync(path.join(tmp, 'values.json'))) writePlan(tmp, kitDir, KIT, keyed);
   if (planOnly) { result.planOnly = true; result.kit = KIT; return result; }
-  const madeE2e = !fs.existsSync(path.dirname(dir));
   fs.mkdirSync(dir, { recursive: true });
-  if (madeE2e) fs.writeFileSync(path.join(dir, MADE_MARK), '点検のテストが .e2e/ を作った印。--clean は、この印があるときだけ、空になった .e2e/ を消す\n');
-  const vars = varsOf(KIT);
+  const vars = varsOf(KIT, layout);
   const written = [];
   for (const [head, name] of FILES) {
     const file = path.join(dir, name);
@@ -308,13 +337,14 @@ function generate(tmp, kitDir, planOnly) {
   return result;
 }
 
-// 雛形に入れる値。KIT と、測った結果と写真の一覧のファイルの名前。
-const varsOf = KIT => ({ KIT: JSON.stringify(KIT, null, 2), FACTS_FILE: JSON.stringify(FACTS_FILE), PHOTOS_FILE: JSON.stringify(PHOTOS_FILE) });
+// 雛形に入れる値。KIT と、測った結果と写真の一覧のファイルの名前と、準備の一式の形で決まるログインの setup のパス(work/worst-case/ からの相対)。
+const varsOf = (KIT, layout) => ({ KIT: JSON.stringify(KIT, null, 2), FACTS_FILE: JSON.stringify(FACTS_FILE), PHOTOS_FILE: JSON.stringify(PHOTOS_FILE), AUTH_SETUP: '../../' + KIT_PATHS[layout || '新しい形'].auth });
 
-// 測る前の確かめ。.e2e/worst-case/ の、アダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイル(*.e2e.ts)がないかを見る。外れの一覧を返す。
+// 測る前の確かめ。work/worst-case/ の、アダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイル(*.e2e.ts)がないかを見る。外れの一覧を返す。
 function verify(tmp, kitDir) {
   const kit = readJson(path.join(tmp, 'kit.json'), 'kit.json'), db = readJson(path.join(tmp, 'kit-db.json'), 'kit-db.json');
-  const vars = varsOf(buildKit(kit, db));
+  const layout = layoutOf(kitDir);
+  const vars = varsOf(buildKit(kit, db, layout), layout);
   const t = templates();
   const dir = path.join(kitDir, WORST_DIR);
   const out = [];
@@ -338,18 +368,15 @@ function keysLeft(dir) {
   } catch (e) { return true; }
 }
 
-// .e2e/worst-case/ を消す。.e2e/ は、この実行が作った(worst-case/ の中に印がある)ときで、空になったときだけ消す。前からあった .e2e/ は残す。
-// 主キーの控えに主キーが残っているときは、控えのファイルと印のファイルだけを残し、ほかを消して true を返す。次の実行のテストが、初めにその主キーで点検用の行を消す。
+// work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので残す。
+// 主キーの控えに主キーが残っているときは、控えのファイルだけを残し、ほかを消して true を返す。次の実行のテストが、初めにその主キーで点検用の行を消す。
 function clean(kitDir) {
   const dir = path.join(kitDir, WORST_DIR);
-  const made = fs.existsSync(path.join(dir, MADE_MARK));
   if (keysLeft(dir)) {
-    for (const n of fs.readdirSync(dir)) if (n !== KEYS_FILE && n !== MADE_MARK) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
+    for (const n of fs.readdirSync(dir)) if (n !== KEYS_FILE) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
     return true;
   }
   fs.rmSync(dir, { recursive: true, force: true });
-  const up = path.dirname(dir);
-  try { if (made && fs.existsSync(up) && fs.readdirSync(up).length === 0) fs.rmdirSync(up); } catch (e) { /* 空でないときは残す */ }
   return false;
 }
 
@@ -396,4 +423,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, KEYS_FILE, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, keyMissing, markStop, render, commands, writePlan, generate, verify, clean, keysLeft };
+module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, KEYS_FILE, FIRST_USER, layoutOf, secretEvidence, kitExtra, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, keyMissing, markStop, render, commands, writePlan, generate, verify, clean, keysLeft };
