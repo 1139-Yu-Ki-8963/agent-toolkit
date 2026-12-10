@@ -69,7 +69,7 @@ test('table と check と guide のコマンドが表と断片を出し、表が
     assert.equal(t.stdout.trimEnd(), placeTable(skillName));
     const dir = path.join(tmp, skillName);
     fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, 'SKILL.md'), `# x\n\n## e2e フォルダの置き場\n\n${placeTable(skillName)}\n| \`e2e/余分\` | x | x | 読む |\n`);
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), `# x\n\ne2e フォルダの置き場:\n\n${placeTable(skillName)}\n| \`e2e/余分\` | x | x | 読む |\n`);
     assert.equal(spawnSync(process.execPath, [script, 'check', path.join(dir, 'SKILL.md')]).status, 1);
     const out = path.join(tmp, 'g.html');
     assert.equal(spawnSync(process.execPath, [script, 'guide', out]).status, 0);

@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const LAYOUT_PATH = path.join(here, '..', 'assets', 'e2e-layout.json');
 export const layout = JSON.parse(fs.readFileSync(LAYOUT_PATH, 'utf8'));
 const VERBS = [['create', '作る'], ['read', '読む'], ['rewrite', '書き換える'], ['delete', '消す']];
-const HEADING = '## e2e フォルダの置き場';
+const LABEL = 'e2e フォルダの置き場:';
 const HEAD = '| 置き場 | 中身 | 持ち主 | このスキルの扱い |';
 
 // 断片は guide.html の中に字のまま入るので、HTML の記号として読まれる 3 字を置き換える。
@@ -34,7 +34,7 @@ export function verbsOf(place, skill) {
   return VERBS.filter(([key]) => place[key].includes(skill)).map(([, word]) => word);
 }
 
-// SKILL.md の節「e2e フォルダの置き場」の表を、定義の places の順で作る。スキルが 1 つも扱いを持たない置き場は入れない。
+// SKILL.md の全体像の「e2e フォルダの置き場:」の表を、定義の places の順で作る。スキルが 1 つも扱いを持たない置き場は入れない。
 export function placeTable(skill) {
   if (!layout.skills[skill]) throw new Error(`スキル ${skill} が assets/e2e-layout.json の skills にない。`);
   const rows = layout.places.map((p) => [p, verbsOf(p, skill)]).filter(([, v]) => v.length)
@@ -44,11 +44,11 @@ export function placeTable(skill) {
 
 function readSection(text) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
-  const start = lines.findIndex((l) => l.trim() === HEADING);
+  const start = lines.findIndex((l) => l.trim() === LABEL);
   if (start < 0) return null;
   const out = [];
-  // 節は、次の「# 」か「## 」の見出しで終わる。「### 」の小見出しは、節の中に含める。
-  for (let i = start + 1; i < lines.length && !/^#{1,2} /.test(lines[i]); i++) if (lines[i].startsWith('|')) out.push(lines[i]);
+  // 表は、行の頭の語のあとから、次の見出し(全体像の「### 開始時の入力」)の手前までにある。
+  for (let i = start + 1; i < lines.length && !/^#/.test(lines[i]); i++) if (lines[i].startsWith('|')) out.push(lines[i]);
   return out.join('\n');
 }
 
@@ -109,7 +109,7 @@ export function main(argv) {
       const got = readSection(fs.readFileSync(arg, 'utf8'));
       const want = placeTable(skill);
       if (got === want) return 0;
-      if (got === null) { console.error(`${arg} が節「e2e フォルダの置き場」を持たない。node scripts/e2e-layout.mjs table ${skill} の出力を、その節に置いてください。`); return 1; }
+      if (got === null) { console.error(`${arg} が「e2e フォルダの置き場:」の行を持たない。全体像の「### 開始時の入力」の前に、その行と、node scripts/e2e-layout.mjs table ${skill} の出力を置いてください。`); return 1; }
       const g = got.split('\n'), w = want.split('\n');
       for (let i = 0; i < Math.max(g.length, w.length); i++) if (g[i] !== w[i]) console.error(`${arg} の置き場の表の ${i + 1} 行目が定義と違う(今: ${g[i] ?? 'なし'} / 定義: ${w[i] ?? 'なし'})。node scripts/e2e-layout.mjs table ${skill} の出力に置き換えてください。`);
       return 1;
