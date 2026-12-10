@@ -18,7 +18,7 @@ export const OVER_LIMIT = {
 
 export const LIMIT = 200;
 export const KINDS = { postgresql: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite' };
-const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status'];
+const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title'];
 // 表と列の名前の形。問い合わせの文に埋めるので、英数字と _ と、スキーマを区切る . だけを通す
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/;
 // パスワードと秘密の値の列の名前。選ばない
@@ -98,6 +98,7 @@ export function activeRows(rows, inactiveValues, query) {
       belong: r.belong === null || r.belong === undefined ? null : String(r.belong),
       assignments: listOf(r.assignments),
       status,
+      title: r.title === null || r.title === undefined || r.title === '' ? null : String(r.title),
       evidence: [{ query, row: i + 1 }],
     });
   });

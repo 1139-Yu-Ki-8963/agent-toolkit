@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 見出しの言語と書き方が違う架空の表 3 つから見出しと値の意味で決めた ID、権限、所属が、check-collected-accounts.mjs の確かめ(欄の名前の語でなく、根拠の行に値があるか)に合うことと、ログインに使うかが読めない表の「決まらない」の行で 1 になることと、権限の欄が値の欠けの書き方の行で ROLE が所属だけになり、記号だけの権限で 1 になることと、同じファイルの別の行の同じ ID(権限が viewer と、viewer と approver)が merge-accounts.mjs で 1 件にまとまり権限が 2 つになることを確かめる。
+// 目的: 見出しの言語と書き方が違う架空の表 3 つから見出しと値の意味で決めた ID、権限、所属が、check-collected-accounts.mjs の確かめ(欄の名前の語でなく、根拠の行に値があるか)に合うことと、ログインに使うかが読めない表の「決まらない」の行で 1 になることと、権限の欄が値の欠けの書き方の行で ROLE が所属だけになり、記号だけの権限で 1 になることと、同じファイルの別の行の同じ ID(権限が viewer と、viewer と approver)が merge-accounts.mjs で 1 件にまとまり権限が 2 つになることと、区分の欄(見出し「区分」)を持つ架空の表で、同じ所属の同じ権限(viewer)の 2 人(区分「店長」「店員」)の ROLE が区分を足して違う値になり、足した欄が根拠に書かれることと、区分の値か欄の名前が根拠の行にない結果で 1 になることと、区分の欄を持たない架空の表で、ROLE が同じ利用者の数が一覧と merge-accounts.mjs の標準出力に出ることを確かめる。
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs と merge-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空のアプリのリポジトリ。終わる前に消す)
@@ -74,6 +74,53 @@ try {
   assert.equal(merged[0].role, 'viewer、approver', '権限が viewer と approver の 2 つになる');
   const sameLine = { accounts: [dup.accounts[0], { ...dup.accounts[0] }], db: null };
   assert.ok(checkCollected(sameLine, repo).some((m) => m.includes('重ねて書いている')), '同じ行から同じ ID を 2 件書いた結果は指摘がある');
+  // 区分の欄を持つ架空の表: 同じ店舗の viewer の 2 人は、区分を足して ROLE が違う値になる
+  put('docs/店員.md', '| ログイン名 | 区分 | 権限 | 店舗 |\n|---|---|---|---|\n| ten-a | 店長 | viewer | 北店 |\n| ten-b | 店員 | viewer | 北店 |\n| ten-c | 店員 | viewer | 南店 |\n');
+  const head = ev('docs/店員.md', 1, '| ログイン名 | 区分 | 権限 | 店舗 |');
+  const titled = (id, title, line, quote) => ({ ...account(id, 'viewer', title === null ? null : quote.split(' | ')[3].replace(/ \|$/, ''), [ev('docs/店員.md', line, quote), head]), title, titleField: '区分' });
+  const withTitle = {
+    accounts: [
+      titled('ten-a', '店長', 3, '| ten-a | 店長 | viewer | 北店 |'),
+      titled('ten-b', '店員', 4, '| ten-b | 店員 | viewer | 北店 |'),
+      titled('ten-c', '店員', 5, '| ten-c | 店員 | viewer | 南店 |'),
+    ],
+    db: null,
+  };
+  assert.deepEqual(checkCollected(withTitle, repo), [], '区分と区分の欄の名前を根拠の行から写した結果は、確かめに合う');
+  const titledList = mergeAccounts(withTitle, null, '2026-01-01 09:00').list;
+  const roleById = Object.fromEntries(titledList.accounts.map((a) => [a.id, a.role]));
+  assert.equal(roleById['ten-a'], '北店のviewer(店長)', '同じ所属の同じ権限の利用者は、ROLE の後ろに区分を足す');
+  assert.equal(roleById['ten-b'], '北店のviewer(店員)', '区分が違う 2 人の ROLE は違う値になる');
+  assert.notEqual(roleById['ten-a'], roleById['ten-b'], '店長と店員の ROLE が違う');
+  assert.equal(roleById['ten-c'], '南店のviewer', 'ROLE がほかと重ならない利用者は、区分を足さない');
+  assert.ok(titledList.accounts.find((a) => a.id === 'ten-a').evidence.some((e) => e.note && e.note.includes('区分') && e.note.includes('店長')), '足した区分の欄の名前と値を根拠に書く');
+  assert.equal(titledList.sameRoleCount, 0, '区分を足したあとに ROLE が同じ利用者は 0 人');
+  const wrongTitle = { accounts: [{ ...withTitle.accounts[0], title: '部長' }], db: null };
+  assert.ok(checkCollected(wrongTitle, repo).some((m) => m.includes('.title')), '根拠の行にない区分の値は指摘がある');
+  const wrongField = { accounts: [{ ...withTitle.accounts[0], titleField: '役職' }], db: null };
+  assert.ok(checkCollected(wrongField, repo).some((m) => m.includes('.titleField')), '根拠の行にない区分の欄の名前は指摘がある');
+  const halfTitle = { accounts: [{ ...withTitle.accounts[0], titleField: null }], db: null };
+  assert.ok(checkCollected(halfTitle, repo).some((m) => m.includes('片方だけ')), '区分と区分の欄の名前の片方だけを持つ結果は指摘がある');
+
+  // 区分の欄を持たない架空の表: 同じ店舗の viewer の 2 人は ROLE が同じで、その数が一覧と標準出力に出る
+  put('docs/区分なし.md', '| ログイン名 | 権限 | 店舗 |\n|---|---|---|\n| mise-a | viewer | 北店 |\n| mise-b | viewer | 北店 |\n');
+  const noTitle = {
+    accounts: [
+      account('mise-a', 'viewer', '北店', [ev('docs/区分なし.md', 3, '| mise-a | viewer | 北店 |')]),
+      account('mise-b', 'viewer', '北店', [ev('docs/区分なし.md', 4, '| mise-b | viewer | 北店 |')]),
+    ],
+    db: null,
+  };
+  assert.deepEqual(checkCollected(noTitle, repo), [], '区分の欄を持たない結果は、確かめに合う');
+  const noTitleDir = path.join(tmp, 'no-title');
+  fs.mkdirSync(noTitleDir);
+  fs.writeFileSync(path.join(noTitleDir, '集めたアカウントの結果.json'), JSON.stringify(noTitle));
+  const mg = spawnSync(process.execPath, [path.join(here, '..', 'merge-accounts.mjs'), noTitleDir, '--at', '2026-01-01 09:00'], { encoding: 'utf8' });
+  assert.equal(mg.status, 0, 'まとめは 0 で終わる');
+  const noTitleList = JSON.parse(fs.readFileSync(path.join(noTitleDir, '集めたアカウントの一覧.json'), 'utf8'));
+  assert.deepEqual(noTitleList.accounts.map((a) => a.role), ['北店のviewer', '北店のviewer'], '区分の欄がないときは ROLE を変えない');
+  assert.equal(noTitleList.sameRoleCount, 2, 'ROLE が同じ利用者の数を一覧に入れる');
+  assert.ok(mg.stdout.includes('ROLE が同じ利用者: 2 人'), 'ROLE が同じ利用者の数を標準出力に出す');
   console.log('check-collected-accounts-headers.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

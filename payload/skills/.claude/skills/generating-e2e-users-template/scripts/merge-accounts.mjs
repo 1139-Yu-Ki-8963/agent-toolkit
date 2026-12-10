@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。DB を読まなかったときは、その理由と直し方を一覧に入れる。
+// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。ROLE が 2 人以上で同じになるアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE が同じ利用者の数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
 // 引数: "<一時フォルダのパス>" [--at "<集めた日時>"](--at がないときは、今の日時を YYYY-MM-DD HH:MM で入れる)
 // 読むもの: <一時フォルダのパス>/集めたアカウントの結果.json、<一時フォルダのパス>/DB の利用者の行.json(あるときだけ)
-// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に件数と、DB を読まなかった理由を出す)
+// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に件数と、ROLE が同じ利用者の数(1 人以上のとき)と、DB を読まなかった理由を出す)
 // 終了コード: 0 は書いた。1 はまとめたアカウントが 0 件か、active が「有効」「無効」のどちらでもない件がある。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +26,21 @@ export function pairsOf(permission, belong) {
 // ROLE は、組ごとの「<所属>の<権限>」(所属がないときは権限だけ、権限がないときは所属だけ)を、重ねずに読点で並べたもの
 export const roleOf = (pairs) => [...new Set(pairs.map(([b, p]) => (b && p ? `${b}の${p}` : p || b)))].join('、');
 
+// ROLE が 2 人以上で同じアカウントのうち、区分の値を持つものの ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書く。足したあとも ROLE が同じ利用者の数を返す
+// (同じ所属の同じ権限の利用者を、テストで役割ごとに見分けるため。ROLE が 1 人だけのアカウントは、前の ROLE のまま残す)
+export function addTitles(accounts) {
+  const countOf = (list) => list.reduce((m, a) => m.set(a.role, (m.get(a.role) || 0) + 1), new Map());
+  const before = countOf(accounts);
+  for (const a of accounts) {
+    if (before.get(a.role) < 2 || a.titles.length === 0) continue;
+    const value = a.titles.join('、');
+    a.role = `${a.role}(${value})`;
+    a.evidence.push({ note: `ROLE に足した区分の欄: ${a.titleFields.join('、')}(値: ${value})` });
+  }
+  const after = countOf(accounts);
+  return accounts.filter((a) => after.get(a.role) > 1).length;
+}
+
 // <名前> は、ID を英大文字にし、英数字でない字を _ にしたもの。重なるときは末尾に _2 から番号を足す
 export function namesOf(ids) {
   const used = new Map();
@@ -47,19 +62,21 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   const errors = [];
   const byId = new Map();
   const inactive = new Set();
-  const add = (id, pairs, assignments, evidence) => {
-    const e = byId.get(id) || { id, pairs: [], assignments: [], evidence: [] };
+  const add = (id, pairs, assignments, evidence, title, titleField) => {
+    const e = byId.get(id) || { id, pairs: [], assignments: [], evidence: [], titles: [], titleFields: [] };
     e.pairs.push(...pairs);
     e.assignments.push(...assignments);
     e.evidence.push(...evidence);
+    if (title) { e.titles.push(String(title)); e.titleFields.push(String(titleField || '')); }
     byId.set(id, e);
   };
   for (const a of result.accounts || []) {
     if (a.active === '無効' || a.exclude === 'はい') { inactive.add(String(a.id)); continue; }
     if (a.active !== '有効') { errors.push(`ID ${a.id} の active が「${a.active}」で、「有効」「無効」のどちらでもない。check-collected-accounts.mjs の確かめを通してから、もう一度実行してください。`); continue; }
-    add(String(a.id), pairsOf(a.permission, a.belong), listOf(a.assignments), a.evidence || []);
+    add(String(a.id), pairsOf(a.permission, a.belong), listOf(a.assignments), a.evidence || [], a.title, a.titleField);
   }
-  for (const r of dbRows?.rows || []) add(String(r.id), pairsOf(r.permission, r.belong), listOf(r.assignments), r.evidence || []);
+  // DB の行の区分の欄の名前は、集めたアカウントの結果の db の列の対応の title の列とする
+  for (const r of dbRows?.rows || []) add(String(r.id), pairsOf(r.permission, r.belong), listOf(r.assignments), r.evidence || [], r.title, result.db?.columns?.title);
   // どれかの出どころで無効か削除済みかロックのアカウントと、ユーザーが除いたアカウントは、ほかの出どころにあっても除く
   for (const id of inactive) byId.delete(id);
   const ids = [...byId.keys()].sort(byText);
@@ -73,15 +90,20 @@ export function mergeAccounts(result, dbRows, collectedAt) {
       belong: [...new Set(e.pairs.map(([b]) => b).filter(Boolean))].join('、'),
       assignments: [...new Set(e.assignments)],
       evidence: e.evidence,
+      titles: [...new Set(e.titles)],
+      titleFields: [...new Set(e.titleFields.filter(Boolean))],
     };
   });
+  const sameRoleCount = addTitles(accounts);
+  // 区分を足すために持った値は、一覧に書かない(ROLE と根拠に入れたため)
+  for (const a of accounts) { delete a.titles; delete a.titleFields; }
   const files = [...new Set((result.accounts || []).flatMap((a) => (a.evidence || []).map((x) => x.path)).filter(Boolean))].sort(byText);
   // DB を読まなかった理由は、step 3-9 の結果(利用者の表が決まらない)か、step 3-13 の行(上限を超え、条件がない)のどちらかから取る
   const dbNotRead = result.dbNotRead
     ? { reason: result.dbNotRead, fix: DB_NOT_READ[result.dbNotRead] || '' }
     : dbRows?.notRead ? { reason: dbRows.notRead.reason, fix: dbRows.notRead.fix } : null;
   const query = dbNotRead ? null : dbRows?.query || null;
-  return { errors, list: { count: accounts.length, collectedAt, scope: { files, query, dbNotRead }, accounts } };
+  return { errors, list: { count: accounts.length, collectedAt, scope: { files, query, dbNotRead }, sameRoleCount, accounts } };
 }
 
 function main(args) {
@@ -113,7 +135,7 @@ function main(args) {
     process.exit(1);
   }
   fs.writeFileSync(path.join(tmp, '集めたアカウントの一覧.json'), JSON.stringify(list, null, 2) + '\n');
-  console.log(`集めたアカウントの一覧: ${list.count} 件${list.scope.dbNotRead ? `(DB を読まなかった理由: ${list.scope.dbNotRead.reason})` : ''}`);
+  console.log(`集めたアカウントの一覧: ${list.count} 件${list.sameRoleCount > 0 ? `(ROLE が同じ利用者: ${list.sameRoleCount} 人)` : ''}${list.scope.dbNotRead ? `(DB を読まなかった理由: ${list.scope.dbNotRead.reason})` : ''}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main(process.argv.slice(2));

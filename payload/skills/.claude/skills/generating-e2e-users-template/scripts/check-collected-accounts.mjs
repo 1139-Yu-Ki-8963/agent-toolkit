@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違いを確かめる。
+// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違いを確かめる。
 // 引数: "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <集めたアカウントの結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)
 // 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合うときは全体と有効と無効の件数を標準出力に出す)
@@ -11,8 +11,8 @@ import { maskLines, MASK } from './read-masked.mjs';
 import { tablesWithCatalog } from './list-account-files.mjs';
 
 export const ACTIVE = ['有効', '無効', '決まらない'];
-const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status'];
-const ACCOUNT_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'active', 'exclude', 'evidence'];
+const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title'];
+const ACCOUNT_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title', 'titleField', 'active', 'exclude', 'evidence'];
 const RESULT_KEYS = ['accounts', 'db', 'dbNotRead', 'undecided'];
 // ユーザーが step 4-2 で除くと決めたかの選択肢。欄がないときは「いいえ」とする
 export const EXCLUDE = ['はい', 'いいえ'];
@@ -22,7 +22,7 @@ export const DB_NOT_READ = {
   '利用者の表が 2 つ以上あり 1 つに決まらない': 'ファイルのアカウントだけで足りるかを一覧で確かめる。DB のアカウントも要るときは、利用者の表が 1 つだけ見える DB の接続の方法を渡して、もう一度依頼する',
 };
 // 「決まらない」とした問いの選択肢(問い 7 は、決まらないときに DB を読まなかった理由で表す)
-export const QUESTIONS = ['問い 1', '問い 2', '問い 3', '問い 4', '問い 5', '問い 6'];
+export const QUESTIONS = ['問い 1', '問い 2', '問い 3', '問い 4', '問い 5', '問い 6', '問い 8'];
 // パスワードと秘密の値を持つ欄と列の名前。結果に入れない
 const SECRET_NAME = /pass|pwd|secret|token|hash|salt|credential/i;
 // DB の表と列の名前の形。問い合わせの文に埋めるので、英数字と _ だけを通す
@@ -95,10 +95,16 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
     if (listOf(a.permission).length === 0 && listOf(a.belong).length === 0) errors.push(`${at}: ID ${a.id} は、権限も所属も持たない。権限か所属の欄を、根拠の行から写してください。`);
     if (!Array.isArray(a.assignments) || !a.assignments.every(isText)) errors.push(`${at}.assignments: 文字列の配列でない。割り当てがなければ [] を入れてください。`);
     if (!(a.status === null || typeof a.status === 'string')) errors.push(`${at}.status: 文字列か null でない。状態の欄の値を写してください。`);
+    // 区分と区分の欄の名前は、どちらも持つか、どちらも持たない(ROLE に足した欄を根拠に書くため)
+    const hasTitle = a.title !== undefined && a.title !== null;
+    const hasTitleField = a.titleField !== undefined && a.titleField !== null;
+    if (hasTitle && !isText(a.title)) errors.push(`${at}.title: 文字列か null でない。区分の欄の値を写すか、区分の欄がないときは null を入れてください。`);
+    if (hasTitleField && !isText(a.titleField)) errors.push(`${at}.titleField: 文字列か null でない。区分の欄の見出しか列の名前を写してください。`);
+    if (hasTitle !== hasTitleField) errors.push(`${at}: ID ${a.id} は、title と titleField の片方だけを持つ。区分の値と、その欄の見出しか列の名前の両方を入れるか、両方を null にしてください。`);
     if (!ACTIVE.includes(a.active)) errors.push(`${at}.active: 「${a.active}」は選択肢(${ACTIVE.join('、')})にない。選択肢の 1 つを入れてください。`);
     if (a.exclude !== undefined && !EXCLUDE.includes(a.exclude)) errors.push(`${at}.exclude: 「${a.exclude}」は選択肢(${EXCLUDE.join('、')})にない。選択肢の 1 つを入れてください。`);
     // ID、権限、所属が伏せた字を持つ件は、パスワードと同じ字の並びで値が欠けているので「決まらない」として止める
-    for (const [k, v] of [['id', a.id], ...listOf(a.permission).map((x) => ['permission', x]), ...listOf(a.belong).map((x) => ['belong', x])]) {
+    for (const [k, v] of [['id', a.id], ...listOf(a.permission).map((x) => ['permission', x]), ...listOf(a.belong).map((x) => ['belong', x]), ['title', a.title]]) {
       if (isText(v) && v.includes(MASK)) errors.push(`${at}.${k}: ${where(a)} の件は、${k} が ${MASK} を持ち、値が「決まらない」。read-masked.mjs が伏せた行を、アプリのリポジトリのファイルで確かめてください。`);
       else if (k !== 'id' && isText(v) && SYMBOL_ONLY.test(v.trim())) errors.push(`${at}.${k}: 値「${v}」は記号だけで、表の中で値がないことを表す書き方に見える。値がないときは、permission と belong を null にしてください。`);
     }
@@ -127,7 +133,7 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
     });
     // 写した値は、根拠の行のどれかの伏せたあとの字にあるものだけを許す(根拠と食い違う値を書いた結果を通さないため)
     if (evLines.length === a.evidence.length) {
-      const copied = [['id', a.id], ...listOf(a.permission).map((v) => ['permission', v]), ...listOf(a.belong).map((v) => ['belong', v]), ...listOf(a.assignments).map((v) => ['assignments', v]), ['status', a.status]];
+      const copied = [['id', a.id], ...listOf(a.permission).map((v) => ['permission', v]), ...listOf(a.belong).map((v) => ['belong', v]), ...listOf(a.assignments).map((v) => ['assignments', v]), ['status', a.status], ['title', a.title], ['titleField', a.titleField]];
       for (const [k, v] of copied) {
         if (!isText(v) || v.includes(MASK)) continue;
         if (!evLines.some((l) => l.includes(v))) errors.push(`${at}.${k}: 値「${v}」が、根拠の行のどれにもない。値を根拠の行の字から写すか、値を持つ行(所属を引いた表の行など)を evidence に足してください。`);
