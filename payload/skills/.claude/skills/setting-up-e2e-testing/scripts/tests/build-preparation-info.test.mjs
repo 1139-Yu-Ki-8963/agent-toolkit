@@ -174,7 +174,7 @@ try {
     const noMods = e2eDir(minimal());
     check('eta と minisearch を読めないと終了コード 2', run(noMods).status === 2);
   } else {
-    console.log(`飛ばした: HTML の書き出しのテスト(${MODULES} がない)`);
+    console.log(`飛ばした: HTML の書き出しのテスト(環境変数 E2E_TEST_NODE_MODULES が、eta と minisearch を持つ node_modules を指していない)`);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
