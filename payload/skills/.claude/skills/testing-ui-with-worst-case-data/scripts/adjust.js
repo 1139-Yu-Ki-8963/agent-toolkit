@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// DB に入れる道の測るテストが失敗したときに、調べるテストが書いた probe.json から、合わせ方(adjust.json)を機械で決める。アダプタのメモ(adapter-notes.json)の形と、合わせたあとの合格と、合わせた所の一覧も、ここで扱う。AI は決めない。
+// 目的: DB に入れる道の測るテストが失敗したときに、調べるテストが書いた probe.json から、合わせ方(adjust.json)を機械で決める。アダプタのメモ(adapter-notes.json)の形と、合わせたあとの合格と、合わせた所の一覧も、ここで扱う。AI は決めない。
+// 引数: --tmp <一時フォルダ> か、--check-notes、--check-result、--summary のどれかと --tmp <一時フォルダ>
+// 読むもの: <一時フォルダ> の failure.json、probe.json、kit-rows.json、kit-db.json、adapter-notes.json、facts.json、draft.json
+// 書くもの: <一時フォルダ> の adjust.json(合わせ方)か、draft.json の adjusted
+// 終了コード: 0 は書いた・合格、1 は外れ(--check-notes と --check-result)、4 は機械の合わせ方がない、2 は読めないか引数の誤り
 // 使い方:
 //   node adjust.js --tmp <一時フォルダ>                 合わせ方を決めて adjust.json に書く
 //   node adjust.js --check-notes --tmp <一時フォルダ>   adapter-notes.json の形を確かめる(hooks と、測る前の段で書き直した記入 fills を合わせて 1 つ以上)

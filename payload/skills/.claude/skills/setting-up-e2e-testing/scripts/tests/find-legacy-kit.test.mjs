@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// find-legacy-kit.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: find-legacy-kit.mjs が、前の形の一式を見分け、一式に実際にあるものだけの移す手順を出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の find-legacy-kit.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, after } from 'node:test';

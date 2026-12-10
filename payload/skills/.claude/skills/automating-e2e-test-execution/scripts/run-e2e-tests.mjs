@@ -1,20 +1,24 @@
 #!/usr/bin/env node
-// 実行しない行を除く全行を 2 回続けて実行し、1 ファイルずつ実行して、実行ごとに report と rows を確かめる(step 4-1)。落ちた実行があっても、すべての実行を最後まで行う。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node run-e2e-tests.mjs <工程>
+// 目的: 実行しない行を除く全行を 2 回続けて実行し、1 ファイルずつ実行して、実行ごとに report と rows を確かめる。落ちた実行があっても、すべての実行を最後まで行う(step 4-1)
+// 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: cases/<工程>/ のテストのファイルと突き合わせ.md と、テストケースの場所.txt が指す元の md(読むだけで書き換えない)、package.json の scripts
+// 書くもの: work/results/all-1/、all-2/、single/<工程>-<ID>/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、実行の結果の要約の JSON を出す
+// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
-// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
 // 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/<実行の名前>.txt に書く。e2e の実行の結果は work/results/ の下に書く。標準出力の最後の行は、実行の結果の要約の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...extra] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (!stage || extra.length > 0) stop('run-e2e-tests.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|JWT|eyJ[A-Za-z0-9_-]{20,}|sk_(test|live)_/;
-const CASES = `cases/${stage}`;
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const mdPath = read(`${CASES}/テストケースの場所.txt`).split('\n')[0].trim();
 
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());

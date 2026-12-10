@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// 測る設定の JSON 1 本から、5 つの条件(ふだんの幅、幅 320px、最大の幅、文字だけ 200%、暗い配色)と 6 つのデータの状態の 30 通りで、画面の要素ごとの数をブラウザの中で測り、崩れの種類と重さと観点を決め、測った結果の facts.json と、レポートの下書きの draft.json を書く。
+// 目的: 測る設定の JSON 1 本から、5 つの条件(ふだんの幅、幅 320px、最大の幅、文字だけ 200%、暗い配色)と 6 つのデータの状態の 30 通りで、画面の要素ごとの数をブラウザの中で測り、崩れの種類と重さと観点を決め、測った結果の facts.json と、レポートの下書きの draft.json を書く。
+// 引数: --config-from <target.json のパス>、--capture <measure.json のパス>、<measure.json のパス>、--facts <measure.json のパス>、--check <ツールのフォルダ> <道具の名前> のどれか
+// 読むもの: target.json、measure.json、items.json、values.json、facts.json と、測る画面のファイル。--check のときは assets/tools.package.json とツールのフォルダ
+// 書くもの: measure.json、api-sample.json、facts.json、draft.json(一時フォルダの中)
+// 終了コード: 0 は正常、1 は描けない文字があるか --check でツールがない、2 は呼び出しの誤り
 // 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--file <対象のファイルの絶対パス>(--url の道だけ)] [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <道具の名前(playwright、chromium、@playwright/browser-chromium、mustache、ajv、parse5、es-module-lexer)>
 // --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。測る設定に name(画面の名前)がないときは、測り始めに、開いた画面から画面の名前を決める。--file は、画面の名前を決めるときに読む対象のファイルの絶対パスを、measure.json の file に書く。--api は API の道で、measure.json に api と storageState を書く。
 // --config-from <一時フォルダ>/target.json は、確定した入力 target.json から、--config と同じ測る設定 measure.json を、target.json と同じフォルダに書く。target.json の形: { "measure": { "url": "<URL>", "scope": "<点検する範囲のセレクタ>", "worstCaseHtml": "<部品の名前>.worst-case.html(page の代わり。base と root を伴い、page は confirmed-input.json の書く先のパスから決める)", "base": "<絶対パス>", "page": "<絶対パス>", "root": "<絶対パス>", "db": "<絶対パス>", "api": "<API のパス>", "storageState": "<絶対パス>", "file": "<絶対パス>", "width": <px>, "maxWidth": <px> } }(measure の外の route などの項目は読まない。--url、--page、--root、--db、--api、--storage-state、--file、--width、--max-width と 1 対 1。使わない項目は書かないか null)。
@@ -992,7 +996,7 @@ function countDiff(before, after) {
 }
 
 // tools.package.json(固定の版の一覧)の道具の名前。chromium は @playwright/browser-chromium の別名。
-function toolVersions() { return JSON.parse(fs.readFileSync(path.join(__dirname, 'tools.package.json'), 'utf8')).dependencies; }
+function toolVersions() { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'tools.package.json'), 'utf8')).dependencies; }
 function toolName(which) { return which === 'chromium' ? '@playwright/browser-chromium' : which; }
 function hasTool(tools, which) {
   const name = toolName(which), want = toolVersions()[name];

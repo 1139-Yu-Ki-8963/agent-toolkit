@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// write-results-md.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: write-results-md.mjs が、行ごとの結果の値を決めて結果のファイルに書き、元の md を書き換えないかを確かめる
+// 引数: なし
+// 読むもの: このテストの 1 つ上の write-results-md.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

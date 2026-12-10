@@ -1,4 +1,9 @@
-// スキルの道具(.tools/node_modules に固定の版で入れた ajv、mustache、parse5、es-module-lexer、playwright)を読む関数を置く。
+#!/usr/bin/env node
+// 目的: スキルの道具(.tools/node_modules に固定の版で入れた ajv、mustache、parse5、es-module-lexer、playwright)を読む関数を置く。
+// 引数: なし(ほかのスクリプトが require で読む)
+// 読むもの: <SKILL.md があるフォルダの実体>/.tools/node_modules の道具
+// 書くもの: なし
+// 終了コード: なし(ライブラリ。道具がないときは Error を投げる)
 // 使い方: const { tool, parse5, lexer } = require('./tool.js');
 //   tool('ajv') は CommonJS の道具を同期で読む(ajv、mustache、playwright)。
 //   await parse5() は ESM の parse5 を動的 import で読み、await lexer() は es-module-lexer を読んで init を済ませた上で { parse } を返す。

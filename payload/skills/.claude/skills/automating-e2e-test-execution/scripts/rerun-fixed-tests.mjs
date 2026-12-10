@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 5-9)。
+// 目的: 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 5-9)
+// 引数: <工程> --outputs <output,output,...> [--prep](<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: cases/<工程>/仕分け.md、テストデータの計画.md、テストケースの場所.txt が指す元の md、lib/auth.setup.e2e.ts、落ちた実行の report.json
+// 書くもの: 実行し直した work/results/ の output、work/logs/rerun-<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、output ごとの合否と落ちたままのテストの ID の JSON を出す
+// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
 // cases/<工程>/仕分け.md で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node rerun-fixed-tests.mjs <工程> --outputs <output,output,...> [--prep]
-// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない。
 // 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/rerun-<実行の名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...rest] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
@@ -30,7 +33,8 @@ for (const o of outputs) {
 }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
-const CASES = `cases/${stage}`;
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const planPath = `${CASES}/テストデータの計画.md`;
 const PLACE = `${CASES}/テストケースの場所.txt`;
 const mdPath = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;

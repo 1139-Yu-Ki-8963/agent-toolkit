@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-users-env.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: check-users-env.mjs が、secrets の 2 つのファイルの形の問題と、呼び名に当たる利用者を JSON で出し、見張りの値(Fake- で始まる ID とパスワード)を出力に出さないことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の check-users-env.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 見張りの値(Fake- で始まる ID とパスワード)が、出力に出ないことも確かめる。
 import fs from 'node:fs';
 import path from 'node:path';

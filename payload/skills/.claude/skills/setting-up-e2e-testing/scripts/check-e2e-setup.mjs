@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// 準備の検査で実行する確かめを、確かめの名前ごとに行う(step 9-1)。秘密の値は出さない(secrets は、ファイルの名前と種類の数だけを出す)。
-// 使い方: node check-e2e-setup.mjs <e2e のフォルダ> <確かめの名前> [引数...]
-// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info。
+// 目的: 準備の検査で実行する確かめ(pins、telemetry、table、report、prep、crud、teardown、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info、parts)を、確かめの名前ごとに行う。秘密の値は出さない
+// 引数: "<e2e のフォルダ>" <確かめの名前> [<確かめごとの引数>...]
+// 読むもの: <e2e のフォルダ> の下の info/準備情報.json、cases/<工程>/ のファイル、lib/ のファイル、work/ の記録、secrets/ の 2 つのファイル(値は出さない)、テストケースの md
+// 書くもの: なし(確かめの結果を標準出力に出す)
+// 終了コード: 0 は合格。1 は不合格。2 は呼び出しの誤りか、読むファイルがない
+// 確かめの名前: table、report、prep、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
 // accounts、needs、verified、urls、counts、passwords、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
 // accounts、verified、secrets、passwords は、secrets/users.env と secrets/generated.env を check-users-env.mjs の readSecrets と inspectSecrets で読む(値は出さず、<名前>、呼び名、場所、数だけを出す)。
 // accounts と urls は、テストケースの md の引数に - を受け、md なし(土台の実行)の形で確かめる。
 // prep と verified は、任意の最後の引数でテストケースの md を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。
-// 終了コード: 0 は合格、1 は不合格、2 は呼び出しの誤りか、読むファイルがない(counts は、counts.json がないときも 1。proposals は、前の写しがないときも 1)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -588,7 +590,7 @@ const PASSWORD_MARK = '<パスワードの字>';
 const USERS_FILE = 'e2e/secrets/users.env';
 const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
 // lib/users.mjs が書き出す部品。
-const USER_PARTS = ['users', 'userFor', 'credentialsFromSecrets', 'addTestUsers', 'removeTestUsers'];
+const USER_PARTS = ['users', 'userFor', 'credentialsFromSecrets', 'addUser', 'removeUsers'];
 // アカウント.addMethod の頭のうち、足した利用者をテストの中で作る足し方。その利用者は、ログインの setup と verified の対象にしない。
 const IN_TEST = 'テストの中で作る';
 // ファイルのコード(注記を除いた字)が、名前を書き出す(export の const、let、function、async function か、export { … } の中の名前)かを見る。
@@ -971,9 +973,9 @@ const COMMANDS = {
     for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1] === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
-  // teardown <準備情報.json>: lib/users.mjs が addTestUsers と removeTestUsers を書き出し、lib/services/ のコードが、終わりの件数(after)を書いたあとで removeTestUsers を呼ぶ。
-  // removeTestUsers は、secrets/generated.env の利用者(足した利用者)だけを消す(lib/users.mjs の雛形のとおり)。
-  // 2 つの関数は、lib/data.ts の DB の操作と同じ接続を 1 つ目の引数で受け、サービスは、その接続を渡して呼ぶ(addTestUsers(db)、removeTestUsers(db))。
+  // teardown <準備情報.json>: lib/users.mjs が addUser と removeUsers を書き出し、lib/services/ のコードが、終わりの件数(after)を書いたあとで removeUsers を呼ぶ。
+  // removeUsers は、secrets/generated.env の利用者(足した利用者)だけを消す(lib/users.mjs の雛形のとおり)。
+  // 2 つの関数は、lib/data.ts の DB の操作と同じ接続を 1 つ目の引数で受け、サービスは、その接続を渡して呼ぶ(addUser(db)、removeUsers(db))。
   // 環境.shape.shape が「実行のたびに立てて止める」のときは、テスト用の DB を消す。sqlite は、試しを実行したあとに DB のファイル(データ.db.command)が残っていず、
   // 表の写し(データ.counting.dbFile)を持つ。ほかの DB は、lib/services/ のコードが、ボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)を持つ。
   teardown() {
@@ -981,15 +983,15 @@ const COMMANDS = {
     if (!file) usage('teardown <準備情報.json>');
     const c = infoOf(file).categories ?? {};
     const users = fs.existsSync('lib/users.mjs') ? blankCode(read('lib/users.mjs')) : '';
-    for (const n of ['addTestUsers', 'removeTestUsers']) {
-      if (!exports(users, n)) fail(`lib/users.mjs: 足した利用者を${n === 'addTestUsers' ? '足す' : '消す'}関数 ${n} を export しない`);
+    for (const n of ['addUser', 'removeUsers']) {
+      if (!exports(users, n)) fail(`lib/users.mjs: 足した利用者を${n === 'addUser' ? '足す' : '消す'}関数 ${n} を export しない`);
       else if (!new RegExp(`\\bfunction\\s+${n}\\s*\\(\\s*[A-Za-z_$]|\\b${n}\\s*=\\s*(?:async\\s*)?\\(\\s*[A-Za-z_$]`).test(users)) fail(`lib/users.mjs: ${n} が、DB の接続を受ける引数を持たない(lib/data.ts の DB の操作と同じ接続を受ける)`);
     }
     const svc = walk([path.join('lib', 'services')]).filter((f) => CODE_EXT.test(f)).map((f) => [f.split(path.sep).join('/'), blankCode(read(f))]);
-    const calls = svc.filter(([, s]) => /removeTestUsers\s*\(/.test(s));
-    if (calls.length === 0) fail('lib/services/: removeTestUsers を呼ぶサービスがない(止まるときに、足した利用者を消す)');
-    for (const [f, s] of svc) for (const m of s.matchAll(/\b(addTestUsers|removeTestUsers)\s*\(\s*\)/g)) fail(`${f}: ${m[1]} を、DB の接続を渡さずに呼んでいる(${m[1]}(db) の形で呼ぶ)`);
-    for (const [f, s] of calls) if (s.lastIndexOf('removeTestUsers(') < s.lastIndexOf('after')) fail(`${f}: removeTestUsers を、終わりの件数(after)を書く前に呼んでいる(件数の確かめの前と後がずれる)`);
+    const calls = svc.filter(([, s]) => /removeUsers\s*\(/.test(s));
+    if (calls.length === 0) fail('lib/services/: removeUsers を呼ぶサービスがない(止まるときに、足した利用者を消す)');
+    for (const [f, s] of svc) for (const m of s.matchAll(/\b(addUser|removeUsers)\s*\(\s*\)/g)) fail(`${f}: ${m[1]} を、DB の接続を渡さずに呼んでいる(${m[1]}(db) の形で呼ぶ)`);
+    for (const [f, s] of calls) if (s.lastIndexOf('removeUsers(') < s.lastIndexOf('after')) fail(`${f}: removeUsers を、終わりの件数(after)を書く前に呼んでいる(件数の確かめの前と後がずれる)`);
     if (c.環境?.shape?.shape?.value !== '実行のたびに立てて止める') return;
     const kind = c.データ?.db?.kind?.value;
     if (kind === 'sqlite') {
@@ -1027,6 +1029,27 @@ const COMMANDS = {
       else if (Array.isArray(v)) v.forEach((x, i) => walkValue(x, `${p}[${i}]`));
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walkValue(x, `${p}.${k}`);
     })(data, '$');
+  },
+  // parts <準備情報.json>: 欄「プロジェクトが持つ部品」の 1 件ごとに、ファイルがあり、頭に雛形の名前と版の行とプロジェクトの行を持ち、版が欄 version と同じで、
+  // lastCheck が決まった形であることと、lib/ と screens/ の下の、頭にプロジェクトの行を持つファイルが、すべて一覧にあることを確かめる。
+  parts() {
+    const [file] = args;
+    if (!file) usage('parts <準備情報.json>');
+    const list = infoOf(file)['プロジェクトが持つ部品'];
+    if (!Array.isArray(list)) { fail(`${file}: 欄「プロジェクトが持つ部品」がない`); return; }
+    const PROJECT = '// プロジェクトが持つ。スキルは上書きしない';
+    const head = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').slice(0, 5) : null);
+    for (const x of list) {
+      const h = head(x.file);
+      if (!h) { fail(`${x.file}: 一覧にあるのに、ファイルがない`); continue; }
+      if (!h.includes(PROJECT)) fail(`${x.file}: 頭に行「${PROJECT}」がない`);
+      const m = h.join('\n').match(/^\/\/ 雛形: (.*) ([0-9]+\.[0-9]+\.[0-9]+)$/m);
+      if (!m) fail(`${x.file}: 頭に行「// 雛形: <雛形の名前> <版>」がない`);
+      else if (m[2] !== x.version) fail(`${x.file}: 頭の版 ${m[2]} が、一覧の版 ${x.version} と違う`);
+      if (!/^(合格|未確認|不合格: .+)$/.test(x.lastCheck ?? '')) fail(`${x.file}: 最後に確かめた結果「${x.lastCheck}」が、合格、未確認、「不合格: <理由>」のどれでもない`);
+    }
+    const listed = new Set(list.map((x) => x.file));
+    for (const root of ['lib', 'screens']) for (const p of walk([root])) if ((head(p) || []).includes(PROJECT) && !listed.has(p.split(path.sep).join('/'))) fail(`${p}: プロジェクトが持つファイルなのに、欄「プロジェクトが持つ部品」にない`);
   },
 };
 

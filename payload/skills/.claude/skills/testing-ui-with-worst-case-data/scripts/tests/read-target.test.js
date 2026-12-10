@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// read-target.js のテスト。read-target-samples/ の架空の見本を一時フォルダに写し、--collect と --decide を実行して、
+// 目的: read-target.js のテスト。.fixtures/read-target-samples/ の架空の見本を一時フォルダに写し、--collect と --decide を実行して、
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // ファイルの集め方、除外、100 件、読み込み先のたどり方、import type、末尾の一致、前の実行の残り、入口が 2 つ以上、ふだんのデータが 2 つ以上、
 // パッケージの名前と開発サーバーの URL、サーバーで値を埋める画面、DB の道と API の道の条件と中止、DB の道のサーバー側のスクリプトの探し方
 // (リポジトリのいちばん上の下、同じ名前か画面が呼ぶ API のパス)、見つけられないときに終了コード 4 で調べて合わせるに回すことと、調べて合わせるサブエージェントの記入 target-fix.json の確かめ、ログインの状態のファイル、部品の名前、
@@ -13,7 +17,7 @@ const path = require('path');
 const cp = require('child_process');
 
 const SCRIPT = path.join(__dirname, '..', 'read-target.js');
-const SAMPLES = path.join(__dirname, 'read-target-samples');
+const SAMPLES = path.join(__dirname, '.fixtures', 'read-target-samples');
 let failed = 0;
 let count = 0;
 function t(name, fn) { count++; try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
@@ -196,7 +200,7 @@ t('http(s) の URL と、パッケージの名前と、API の URL は、探さ�
 t('fetch の引数が式のときは、式の中の / で始まる文字列の定数(.json でないもの。クエリは除く)を API の候補にする', () => {
   const sb = sandbox([]);
   write(sb.root, 'x/package.json', '{}');
-  write(sb.root, 'x/a.html', fs.readFileSync(path.join(__dirname, 'api-sample/index.html'), 'utf8'));
+  write(sb.root, 'x/a.html', fs.readFileSync(path.join(__dirname, '.fixtures', 'api-sample/index.html'), 'utf8'));
   collect(sb, { target: 'x/a.html' });
   assert.deepStrictEqual(jr(sb, 'target-scan.json').apiCandidates.map((a) => [a.path, a.via]), [['/api/members', 'fetch']]);
   const sb2 = sandbox([]);
@@ -477,11 +481,15 @@ t('一式の 5 つのもののどれか 1 つが欠けるときは、欠けた�
     assert.ok(r.out.includes('の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、'), r.out);
   }
 });
-t('lib/data.ts の 6 つの関数のうち 1 つが印の外にあるときと、info/準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
+t('lib/data.ts の 6 つの関数のうち 1 つがないときと、info/準備情報.json が `データ.db` を持たないときは、欠けるとする', () => {
   const sb = sandbox(['kit-app']);
-  write(sb.root, 'kit-app/e2e/lib/data.ts', fs.readFileSync(path.join(sb.root, 'kit-app/e2e/lib/data.ts'), 'utf8').replace('export function deleteRows() {}\n', '').replace('ここまで ──', 'ここまで ──\nexport function deleteRows() {}'));
+  write(sb.root, 'kit-app/e2e/lib/data.ts', fs.readFileSync(path.join(sb.root, 'kit-app/e2e/lib/data.ts'), 'utf8').replace('export function deleteRows() {}\n', ''));
   collect(sb, { target: 'kit-app/public/members.html' });
   assert.strictEqual(jr(sb, 'target-scan.json').kit.items.missing.length, 1);
+  const sb3 = sandbox(['kit-app']);
+  write(sb3.root, 'kit-app/e2e/lib/data.ts', fs.readFileSync(path.join(sb3.root, 'kit-app/e2e/lib/data.ts'), 'utf8').split('\n').filter((l) => !l.includes(' ──')).join('\n'));
+  collect(sb3, { target: 'kit-app/public/members.html' });
+  assert.strictEqual(jr(sb3, 'target-scan.json').kit.items.missing.length, 0);
   const sb2 = sandbox(['kit-app']);
   write(sb2.root, 'kit-app/e2e/info/準備情報.json', '{ "categories": { "データ": { "kinds": [] } } }\n');
   collect(sb2, { target: 'kit-app/public/members.html' });

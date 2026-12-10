@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// measure-breaks.js のテスト。ブラウザの中で測る 10 の崩れの種類と除く場合、3 つのまとめ方、要素の名前、点検する範囲、描けない文字を、実際の Chromium で確かめ、崩れの決め方(ページへのまとめ、値によらない崩れ、文字だけ 200% のまとめ、クラスだけ違う要素のまとめ、値の付け方、観点の問い、DB に入らない値、重さ、結論の文、同じ結果)を、合成した測った結果で確かめ、コマンドの終了コードを確かめ、API の道(--config の --api と --storage-state、--capture、行の置き換え、storageState)を、tests/api-sample の見本の画面で確かめ、見えない部品を測らないこと、ふだんの状態からある見た目、点検用の行の値の観点、1,000 件の状態の画面に出た件数を、tests/members-sample の見本の画面で確かめる。
+// 目的: measure-breaks.js のテスト。ブラウザの中で測る 10 の崩れの種類と除く場合、3 つのまとめ方、要素の名前、点検する範囲、描けない文字を、実際の Chromium で確かめ、崩れの決め方(ページへのまとめ、値によらない崩れ、文字だけ 200% のまとめ、クラスだけ違う要素のまとめ、値の付け方、観点の問い、DB に入らない値、重さ、結論の文、同じ結果)を、合成した測った結果で確かめ、コマンドの終了コードを確かめ、API の道(--config の --api と --storage-state、--capture、行の置き換え、storageState)を、tests/api-sample の見本の画面で確かめ、見えない部品を測らないこと、ふだんの状態からある見た目、点検用の行の値の観点、1,000 件の状態の画面に出た件数を、tests/members-sample の見本の画面で確かめる。
+// 引数: [<ツールのフォルダ>](node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node measure-breaks.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -173,8 +177,8 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const labels = d.fixes[0].values.map(v => v.label);
       assert.ok(labels.length > 0 && labels.every(l => l !== '乙'));
     });
-    await t('DB に入れる点検のテストの雛形は、measureWith に条件と行ごとの値の文字(共通の部品の rowProbes が作る)と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
-      const md = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'DBに入れる点検のテストの雛形.md'), 'utf8');
+    await t('DB に入れる点検のテストの雛形(assets/db-tests/)は、measureWith に条件と行ごとの値の文字(共通の部品の rowProbes が作る)と弾かれた行を渡し、引数のない evaluate に値なしを渡さない', () => {
+      const md = fs.readdirSync(path.join(__dirname, '..', '..', 'assets', 'db-tests')).sort().map(f => fs.readFileSync(path.join(path.join(__dirname, '..', '..', 'assets', 'db-tests'), f), 'utf8')).join('\n');
       assert.ok(md.includes('M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })'));
       assert.strictEqual((md.match(/arg === undefined \? browser\.evaluate\(fn\) : browser\.evaluate\(fn, arg\)/g) || []).length, 2);
     });
@@ -480,7 +484,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       tj({ db: path.join(dir, 'target.json'), scope: 'table' }); assert.strictEqual(run(['--config-from', path.join(dir, 'target.json')]).status, 0); assert.strictEqual(read().scope, 'table');
     });
     await t('--check は、tools.package.json の 6 つの道具のどれでも、入っていて版が一致するかを見る。版が違う、ないものは終了コード 1、一覧にない名前は 2', () => {
-      const fake = fs.mkdtempSync(path.join(tmp, 'ck-')), vers = require('../tools.package.json').dependencies;
+      const fake = fs.mkdtempSync(path.join(tmp, 'ck-')), vers = require('../../assets/tools.package.json').dependencies;
       for (const n of ['mustache', 'ajv', 'parse5', 'es-module-lexer']) {
         assert.strictEqual(run(['--check', fake, n]).status, 1, n + ' ない');
         fs.mkdirSync(path.join(fake, 'node_modules', n), { recursive: true });
@@ -804,7 +808,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     });
     // tests/members-sample の見本の画面(固定の「DEV」ボタン、見えない「背景を閉じる」ボタン、画面の下に閉じた編集のシート、下のメニュー、名前の一覧。1,000 件の状態では 100 件だけを出す)を、本当のブラウザで 30 通りに測る。
     const mem = fs.mkdtempSync(path.join(tmp, 'members-'));
-    fs.copyFileSync(path.join(__dirname, 'members-sample', 'members.html'), path.join(mem, 'members.html'));
+    fs.copyFileSync(path.join(__dirname, '.fixtures', 'members-sample', 'members.html'), path.join(mem, 'members.html'));
     const mdoc = make({ items: [{ name: 'name', type: '氏名', required: true, stops: false, label: '名前' }], normal: { name: '架空 太郎' } });
     fs.writeFileSync(path.join(mem, 'values.json'), JSON.stringify(mdoc));
     fs.writeFileSync(path.join(mem, 'm.json'), JSON.stringify({ tools: TOOLS, outDir: mem, values: path.join(mem, 'values.json'), root: mem, page: 'members.html', scope: 'body', name: 'メンバー', actualWidth: 800, maxWidth: 1280, height: 600 }));
@@ -828,7 +832,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     });
     const http = require('http');
     const { spawn } = require('child_process');
-    const SAMPLE = path.join(__dirname, 'api-sample');
+    const SAMPLE = path.join(__dirname, '.fixtures', 'api-sample');
     const runAsync = args => new Promise(done => { const p = spawn(process.execPath, [SCRIPT, ...args], { cwd: tmp }); let out = '', err = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; }); p.on('close', code => done({ status: code, stdout: out, stderr: err })); });
     const seen = [];
     const app = http.createServer((req, res) => {

@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// render-report.js のテスト。左の目次と右の 1 つの画面、まとめの画面の並び、観点ごとの結果の語、直すところ 1 件の並びと送り、写真をまとめの 1 組と直すところの 1 組だけ埋め込むこと、値によらない崩れの名前、決めた色、文字の参照、外の URL を読まないこと、形の誤りでの失敗を確かめ、ツールのフォルダがあるときは、Chromium で幅 320px のはみ出しとページのエラーと送りを確かめる。
+// 目的: render-report.js のテスト。左の目次と右の 1 つの画面、まとめの画面の並び、観点ごとの結果の語、直すところ 1 件の並びと送り、写真をまとめの 1 組と直すところの 1 組だけ埋め込むこと、値によらない崩れの名前、決めた色、文字の参照、外の URL を読まないこと、形の誤りでの失敗を確かめ、ツールのフォルダがあるときは、Chromium で幅 320px のはみ出しとページのエラーと送りを確かめる。
+// 引数: [<ツールのフォルダ>](node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node render-report.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -162,15 +166,15 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     });
     await t('この点検でしたことの条件の数は、レポートの条件の数と同じにする', () => assert.ok(section(html, 'summary').includes('の組を入れ、5 つの条件で、')));
     await t('置き換え前の出力と 1 字も違わない(見本の入力 2 通りを、置き換え前の render-report.js の出力の保存と比べる)', () => {
-      const D = path.join(__dirname, 'render-report-sample');
+      const D = path.join(__dirname, '.fixtures', 'render-report-sample');
       for (const [r, p, g] of [['report.json', 'photos.json', 'golden.html'], ['report-edge.json', 'photos-edge.json', 'golden-edge.html']]) {
         const out = render(JSON.parse(fs.readFileSync(path.join(D, r), 'utf8')), JSON.parse(fs.readFileSync(path.join(D, p), 'utf8')), f => fs.readFileSync(path.join(D, f)));
         assert.ok(out === fs.readFileSync(path.join(D, g), 'utf8'), g);
       }
     });
-    await t('雛形のコードブロック 4 つ(html、refs、css、js)がないと止まり、スクリプトは HTML の文字列を持たない', () => {
-      const bad = path.join(tmp, 'bad.md'); fs.writeFileSync(bad, '```html\n<p></p>\n```\n');
-      assert.throws(() => loadTemplate(bad), /refs のコードブロックがない/);
+    await t('雛形のファイル 4 つ(html、refs、css、js)がないと止まり、スクリプトは HTML の文字列を持たない', () => {
+      const bad = path.join(tmp, 'bad'); fs.mkdirSync(bad); fs.writeFileSync(path.join(bad, 'report.html'), '<p></p>\n');
+      assert.throws(() => loadTemplate(bad), /refs のファイル refs.html がない/);
       assert.deepStrictEqual(refParts('a直すところ 2とb決めてほしいこと 3'), [{ text: 'a', isRef: false, n: '' }, { text: '直すところ 2', isRef: true, n: '2' }, { text: 'とb', isRef: false, n: '' }, { text: '決めてほしいこと 3', isRef: false, n: '3' }]);
       assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !l.startsWith('//')).join('\n')));
     });

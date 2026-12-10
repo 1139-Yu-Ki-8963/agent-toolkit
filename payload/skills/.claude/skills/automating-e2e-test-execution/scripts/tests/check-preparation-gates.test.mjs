@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-preparation-gates.mjs のテスト。npm は、PATH の先頭に置いた偽の npm で置き換える。
+// 目的: check-preparation-gates.mjs の準備の検査ごとの合否と終了コードを、PATH の先頭に置いた偽の npm と見本の e2e のフォルダで確かめる
+// 引数: なし
+// 読むもの: このテストの 1 つ上の check-preparation-gates.mjs と、setting-up-e2e-testing の check-e2e-setup.mjs(写した関数が同じかを比べる)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 一時ファイルは TMPDIR の下に作り、終わりに消す。
 import fs from 'node:fs';
 import path from 'node:path';

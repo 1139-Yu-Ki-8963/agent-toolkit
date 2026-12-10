@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-// DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の work/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。
+// 目的: DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の work/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。
+// 引数: --tmp <一時フォルダ> --kit <準備の一式のフォルダ>(--verify、--plan-only、--clean を付けることがある)
+// 読むもの: <一時フォルダ> の kit.json、kit-db.json、items.json、values.json、adapter.ts、<準備の一式のフォルダ> の e2e.config.ts、info/準備情報.json、lib/、assets/db-tests/ の雛形
+// 書くもの: <準備の一式のフォルダ>/work/worst-case/ の 8 ファイル、<一時フォルダ> の db-run.json、db-plan.json、kit-rows.json
+// 終了コード: 0 は正常、1 は記入の外れ、2 は中止か呼び出しの誤り、3 は止まる、4 は調べて合わせるに回す
 // 準備の一式の形は、info/準備情報.json があれば新しい形(lib/ の部品を使う)、なければ前の形(tests/、services/ を使う)とし、ディスクから見分ける。前の形の一式も止めずに扱う。
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
-// 入力: <一時フォルダ>/kit.json(形は references/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は references/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
+// 入力: <一時フォルダ>/kit.json(形は assets/schemas/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は assets/schemas/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
 //       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
 //       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 4 で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
-//       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は references/DBに入れる点検のテストの雛形.md のコードブロック。
+//       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は assets/db-tests/ のコードブロック。
 // 出力: <準備の一式>/work/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
 //       --verify は、測る前に、work/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
@@ -27,7 +31,7 @@ const path = require('path');
 const { tool } = require('./tool.js');
 const facts = require('./facts.js');
 
-const TEMPLATE = path.join(__dirname, '..', 'references', 'DBに入れる点検のテストの雛形.md');
+const TEMPLATE = path.join(__dirname, '..', 'assets', 'db-tests');
 const WORST_DIR = path.join('work', 'worst-case');
 const FACTS_FILE = 'facts.json';
 const PHOTOS_FILE = 'photos.json';
@@ -115,18 +119,13 @@ function preflight(kitDir, serviceName) {
   for (const op of OPS) need(new RegExp('\\b' + op + '\\b\\s*[:,}]').test(svc), imp[1] + ' が yield する値に ' + op + ' がない');
 }
 
-// 雛形の md から、見出しの下の最初のコードブロックを取る。
+// 雛形のフォルダ(assets/db-tests/)から、書くファイルと同じ名前の雛形を読む。
 function templates() {
-  const text = fs.readFileSync(TEMPLATE, 'utf8');
   const out = {};
-  for (const [head] of FILES) {
-    const i = text.indexOf('\n## ' + head + '\n');
-    if (i < 0) throw new Error('雛形の見出しがない: ' + head);
-    const open = text.indexOf('\n```ts\n', i);
-    const next = text.indexOf('\n## ', i + 4);
-    if (open < 0 || (next >= 0 && open > next)) throw new Error('雛形のコードブロックがない: ' + head);
-    const close = text.indexOf('\n```\n', open + 7);
-    out[head] = text.slice(open + 7, close + 1);
+  for (const [head, file] of FILES) {
+    const p = path.join(TEMPLATE, file);
+    if (!fs.existsSync(p)) throw new Error('雛形のファイルがない: ' + p);
+    out[head] = fs.readFileSync(p, 'utf8');
   }
   return out;
 }

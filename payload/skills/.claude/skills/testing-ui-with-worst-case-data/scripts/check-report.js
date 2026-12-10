@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// 実行者が文の欄だけを書いた texts.json を、形(facts.js の checkFacts('texts') と references/schemas/texts.schema.json。where の file と line があるかも facts.js が確かめる)で確かめたあと、レポートの下書き draft.json と照らし合わせ、番号と欄の名前の違いと、文の決まりに合わない文を挙げる。指摘がないときは、draft.json と texts.json からレポートの中身 report.json を、draft.json と同じフォルダに書く。
+// 目的: 実行者が文の欄だけを書いた texts.json を、形(facts.js の checkFacts('texts') と assets/schemas/texts.schema.json。where の file と line があるかも facts.js が確かめる)で確かめたあと、レポートの下書き draft.json と照らし合わせ、番号と欄の名前の違いと、文の決まりに合わない文を挙げる。指摘がないときは、draft.json と texts.json からレポートの中身 report.json を、draft.json と同じフォルダに書く。
+// 引数: <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <作業フォルダ>] [--tmp <一時フォルダ>]
+// 読むもの: draft.json、texts.json、assets/schemas/texts.schema.json、texts.json の where が指すファイル
+// 書くもの: 下書きと同じフォルダの report.json(外れがないときだけ)と、<一時フォルダ>/attempts/texts
+// 終了コード: 0 は正常、1 は外れあり、3 は止まる(2 回直しても外れた)、2 は呼び出しの誤り
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]
 // where は [{ "file": "<作業フォルダからの相対パス(絶対パスと「..」は外れ)>", "line": <1 から始まる行番号>, "text": "<直す場所の言い回し>" }] の配列(1 件以上)とする。facts.js が、file がその作業フォルダにあり、line がその行数以内かを確かめる。このスクリプトは、text が「最悪」「見本」「確かめていない」「未確認」を持たないかを確かめる(file のパスの中は確かめない)。line は、切り替えを組み込む前の元のファイルの行とする。
 // 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「止まる: texts を 2 回直しても外れた」を出して終了コード 3 で止まる。合うと数を消す。

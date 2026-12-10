@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// make-items.js のテスト。型を最初の はい で決めること、画面に出す名前(heading の text、ないときはキー)、英字の括弧と列の番号の外れ、ふだんの 1 行の 3 つの取り方(ブラウザ側の vm、API、DB の kit-rows.json)、表示する値の一覧、わざと外した記入(形、引用がその行にない、決まらない、選択肢の外)での止まり、make-values.js が items.json を読めること、項目にしない見出し otherHeadings の合格と外れ(failure.json の tag、引用の列の名前、probe.json の holdsRowValue、項目の画面に出す名前と同じ)と items.json の others を確かめる。
+// 目的: make-items.js のテスト。型を最初の はい で決めること、画面に出す名前(heading の text、ないときはキー)、英字の括弧と列の番号の外れ、ふだんの 1 行の 3 つの取り方(ブラウザ側の vm、API、DB の kit-rows.json)、表示する値の一覧、わざと外した記入(形、引用がその行にない、決まらない、選択肢の外)での止まり、make-values.js が items.json を読めること、項目にしない見出し otherHeadings の合格と外れ(failure.json の tag、引用の列の名前、probe.json の holdsRowValue、項目の画面に出す名前と同じ)と items.json の others を確かめる。
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node make-items.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -11,7 +15,7 @@ const { decideType, loadRows, ORDER } = require('../make-items.js');
 const { make } = require('../make-values.js');
 
 const SCRIPT = path.join(__dirname, '..', 'make-items.js');
-const SAMPLE = path.join(__dirname, 'facts-sample');
+const SAMPLE = path.join(__dirname, '.fixtures', 'facts-sample');
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'make-items-test-'));
 let failed = 0, n = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }

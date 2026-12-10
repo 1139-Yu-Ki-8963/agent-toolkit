@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// write-generated-env.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: write-generated-env.mjs が、ない <名前> の利用者の 3 行を乱数のパスワードで足し、値を出さず、users.env にある <名前> を断ることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の write-generated-env.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, after } from 'node:test';

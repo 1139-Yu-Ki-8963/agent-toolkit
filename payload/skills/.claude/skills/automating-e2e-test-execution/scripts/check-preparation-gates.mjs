@@ -1,25 +1,29 @@
 #!/usr/bin/env node
-// 準備の検査 11 個を実行して、テストの準備を確かめる(step 2-4)。カレントのフォルダは <e2e のフォルダ>。
-// 使い方: node check-preparation-gates.mjs <工程>
+// 目的: 準備の検査 11 個を実行して、テストの準備を確かめ、「A か B」の呼び名の役割と、当たる利用者のいない呼び名の行を出す(step 2-4)
+// 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: package.json、package-lock.json、e2e.config.ts、info/準備情報.json、lib/、cases/<工程>/ の計画と突き合わせとテストケースの場所.txt が指す元の md、work/results/ の setup と prep と try の report.json と counts.json、secrets/users.env と secrets/generated.env(値は出さない)
+// 書くもの: work/results/setup/ と work/results/prep/(npm run の実行の結果)。標準出力に、準備の検査ごとの違反の行と「準備の検査 <名前>: 終了コード <値>」の行と、「呼び名の役割: …」「当たる利用者のいない呼び名の行: …」の行を出す。秘密の値と npm の出力は出さない
+// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)
 // 準備の検査ごとに、違反の行と「準備の検査 <名前>: 終了コード <値>」の行を出す。秘密の値と npm の出力は出さない。
 // 準備の検査 5 と 8 は、secrets/ の 2 つのファイルに当たる利用者(_ROLE が呼び名と同じ利用者)のいない呼び名を持つ行の、群と状態を求めない。
 // 準備の検査のあとに、「A か B」の呼び名ごとに「呼び名の役割: <呼び名>: <役割>、<役割>」の行と、当たる利用者のいない呼び名の行の ID ごとに
 // 「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の行を出す(終了コードは変えない)。利用者の ID とパスワードは出さない。
-// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-preparation-gates.mjs <工程>'); process.exit(2); }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
-const CASES = `cases/${stage}`;
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const PLACE = `${CASES}/テストケースの場所.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 const PLAN = `${CASES}/テストデータの計画.md`;
 const MATCH = `${CASES}/突き合わせ.md`;
-const INFO = 'info/準備情報.json';
+const INFO = e2ePath('.', 'info/準備情報.json');
 const PROPOSAL = 'テストケースの修正の提案';
 const COUNTS = 'work/results/try/counts.json';
 const TRY_REPORT = 'work/results/try/report.json';
@@ -532,7 +536,7 @@ const infoOrNull = () => { try { return JSON.parse(fs.readFileSync(INFO, 'utf8')
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
+const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 // 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
 // (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。

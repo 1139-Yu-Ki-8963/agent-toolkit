@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// render-results-html.mjs と check-results-html.mjs のテストに渡す、e2e のフォルダの見本を作る。
+// 目的: render-results-html.mjs と check-results-html.mjs のテストと、見本を作るコマンドに渡す、架空の e2e のフォルダの見本を作る(図書の貸し出し、予約の受付、長い文字列の 3 つ)
+// 引数: <書くフォルダ>
+// 読むもの: なし
+// 書くもの: <書くフォルダ>/<見本の名前>/e2e/ と <書くフォルダ>/<見本の名前>/docs/。標準出力に、見本ごとの工程と結果のファイルのパスの JSON を出す
+// 終了コード: 0 は書けた。0 でないときは書けなかった
 // 見本は 3 つ: 図書の貸し出し(結合。不合格、保留、提案、仕分けを持つ)、予約の受付(単体。すべて合格で、提案と仕分けが 0 行)、
 // 長い文字列(結合。1,000 件。値は designing-black-box-test-cases の scripts/tests/worst-case-fixtures.js と同じ長い文字列)。
 // 元のテストケースの md は <書くフォルダ>/<見本の名前>/docs/ に置き(結果の 5 列は空)、場所のファイル cases/<工程>/テストケースの場所.txt にその絶対パスを書く。結果は結果のファイル cases/<工程>/結果-<番号>.md に置き、レポートは reports/結果-<工程>-<番号>.html に書く。
-// 使い方: node report-fixtures.mjs <書くフォルダ>   → <書くフォルダ>/<見本の名前>/e2e/ に書き、見本ごとの工程と結果のファイルのパスを JSON で出す
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

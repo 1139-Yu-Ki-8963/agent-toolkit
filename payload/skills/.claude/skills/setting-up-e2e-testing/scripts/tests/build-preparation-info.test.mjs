@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-// build-preparation-info.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
-// HTML を作るテストは、試作の e2e のフォルダの node_modules(eta と minisearch)があるときだけ、一時の e2e のフォルダにシンボリックリンクを張って実行する。
+// 目的: build-preparation-info.mjs が、準備情報.json を形で確かめ、合わない欄ごとに 1 行を出して止まり、合うときだけ準備情報の HTML を書くことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の build-preparation-info.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+// HTML を作るテストは、このスキルのツールのフォルダ .tools/node_modules に eta と minisearch があるときだけ実行する。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -9,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CATEGORY_NAMES, SUBTITLE, validate } from '../build-preparation-info.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'build-preparation-info.mjs');
-const MODULES = process.env.E2E_TEST_NODE_MODULES ?? '';
+const MODULES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.tools', 'node_modules');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'build-info-test-'));
 const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
@@ -21,6 +25,7 @@ const v = (value) => ({ value, evidence: EV });
 const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 const minimal = () => ({
   meta: { title: '注文の店 E2E テスト準備情報', subtitle: SUBTITLE, app: '注文の店', sources: ['README.md'] },
+  プロジェクトが持つ部品: [{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '利用者を管理の API で足す形に書いた', lastCheck: '合格' }],
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
@@ -107,6 +112,15 @@ try {
     check(`validate は addMethod「${m}」を${ok ? '受け付ける' : '違反にする'}`, ok ? e.length === 0 : e.some((x) => /addMethod\.value: 形 .* に合わない/.test(x)), e.join('\n'));
   }
 
+  const d8 = minimal();
+  d8.プロジェクトが持つ部品[0].lastCheck = 'たぶん合格';
+  d8.プロジェクトが持つ部品[0].version = '1.0';
+  const e8 = validate(d8);
+  check('validate はプロジェクトが持つ部品の lastCheck と version の形の違反を返す', e8.some((x) => /lastCheck: 形/.test(x)) && e8.some((x) => /version: 形/.test(x)), e8.join('\n'));
+  const d9 = minimal();
+  delete d9.プロジェクトが持つ部品;
+  check('validate はプロジェクトが持つ部品の欠けを違反にする', validate(d9).some((x) => /欄 プロジェクトが持つ部品 がない/.test(x)));
+
   // スクリプトの実行
   check('引数なしで実行すると終了コード 2', run().status === 2);
   const bad = minimal();
@@ -126,11 +140,10 @@ try {
     data.categories.根拠.files.push({ id: 'main', name: abs, what: 'アプリのコード', ref: abs, evidence: [{ source: { file: abs, line: 1 } }] });
     data.categories.画面の部品.components[0].ref = '/no/such/where.ts';
     const dir = e2eDir(data);
-    fs.symlinkSync(MODULES, path.join(dir, 'node_modules'), 'dir');
     const r3 = run(dir);
     const htmlPath = path.join(dir, 'reports', '準備情報.html');
     check('HTML を書くと終了コード 0', r3.status === 0, r3.stdout + r3.stderr);
-    check('書くのは reports/準備情報.html の 1 ファイルだけ(e2e のフォルダの直下に HTML を置かない)', fs.readdirSync(dir).sort().join(',') === 'info,node_modules,package.json,reports' && fs.readdirSync(path.join(dir, 'reports')).join(',') === '準備情報.html', fs.readdirSync(dir).join(' '));
+    check('書くのは reports/準備情報.html の 1 ファイルだけ(e2e のフォルダの直下に HTML を置かない)', fs.readdirSync(dir).sort().join(',') === 'info,package.json,reports' && fs.readdirSync(path.join(dir, 'reports')).join(',') === '準備情報.html', fs.readdirSync(dir).join(' '));
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
     check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
     check('HTML は利用者の定義のファイルのパスとテスト専用の利用者の足し方の節を持ち、前の形の欄の名前を持たない', ['利用者の定義のファイル', 'e2e/secrets/users.env', 'テスト専用の利用者の足し方'].every((x) => html.includes(x)) && !['パスワードのファイルの場所', 'パスワードの変数'].some((x) => html.includes(x)));
@@ -171,10 +184,9 @@ try {
     check('#<カテゴリー>--<行> でそのカテゴリーだけが出て、その行へ移る', shown() === 'sources' && row.scrolled, shown());
     win.location.hash = '#no-such'; listeners.hashchange();
     check('知らないアンカーは「はじめに」を出す', shown() === 'intro', shown());
-    const noMods = e2eDir(minimal());
-    check('eta と minisearch を読めないと終了コード 2', run(noMods).status === 2);
+    check('HTML はプロジェクトが持つ部品の一覧を出す', html.includes('プロジェクトが持つ部品') && html.includes('lib/users.mjs') && html.includes('最後に確かめた結果: 合格'));
   } else {
-    console.log(`飛ばした: HTML の書き出しのテスト(環境変数 E2E_TEST_NODE_MODULES が、eta と minisearch を持つ node_modules を指していない)`);
+    console.log(`飛ばした: HTML の書き出しのテスト(${MODULES} に eta と minisearch がない。SKILL.md の章「前提ツール」のコマンドで入れる)`);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

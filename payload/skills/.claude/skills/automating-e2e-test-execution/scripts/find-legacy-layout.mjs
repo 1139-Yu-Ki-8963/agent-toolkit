@@ -1,25 +1,19 @@
 #!/usr/bin/env node
-// e2e のフォルダが前の形の一式かを見分け、前の形のときは、リファレンス references/e2eフォルダの規約.html の表 legacy のうち、一式に実際にある行を、移す手順として出す(step 2-3)。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node find-legacy-layout.mjs
-// 前の形の一式: 直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs がある(リファレンスの節「前の形から移す手順」)。
-// 出力: 前の形のときは、1 行目「前の形の一式: <e2e のフォルダ>」と、移すものごとの「移す: <前の形のパス> → <新しい形のパス>」の行。前の形でないときは「前の形の一式でない」の 1 行。
-// スクリプトは、ファイルの名前だけを見て、中身を読まず、動かさず、消さない(移すのは使う人)。
-// 終了コード: 0 は前の形の一式でない、1 は前の形の一式(移す手順を出した)、2 はリファレンスを読めない。
+// 目的: e2e のフォルダが前の形の一式かを見分け、前の形のときは、定義 assets/e2e-layout.json の表 legacy のうち、一式に実際にある行を、移す手順として出す(step 2-3)。ファイルの名前だけを見て、中身を読まず、動かさず、消さない(移すのは使う人)
+// 引数: なし(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: カレントのフォルダの直下と、定義の legacy の行のフォルダの名前の一覧。scripts/e2e-layout.mjs が読む assets/e2e-layout.json
+// 書くもの: なし(前の形のときは、1 行目「前の形の一式: <e2e のフォルダ>」と、移すものごとの「移す: <前の形のパス> → <新しい形のパス>」の行を標準出力に出す。前の形でないときは「前の形の一式でない」の 1 行)
+// 終了コード: 0 は前の形の一式でない、1 は前の形の一式(移す手順を出した)、2 は引数の誤りか、定義を読めない
+// 前の形の一式: 直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs がある。
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (process.argv.length > 2) stop('find-legacy-layout.mjs(引数を取らない)');
-// リファレンスの中の JSON の塊(置き場の決まり)から、直下の 4 ファイルと、前の形から移す表を読む。
-const REF = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'e2eフォルダの規約.html');
+// 直下の 4 ファイルと、前の形から移す表は、3 つのスキルが同じ中身で持つ定義から読む。定義を読めないときは import が投げるので、2 で終える。
 let layout;
-try {
-  const m = fs.readFileSync(REF, 'utf8').match(/<script type="application\/json" id="e2e-layout">([\s\S]*?)<\/script>/);
-  layout = JSON.parse(m[1]);
-} catch { stop(`リファレンスの置き場の決まりを読めない: ${REF}`); }
-if (!Array.isArray(layout.legacy) || !Array.isArray(layout.rootFiles)) stop(`リファレンスが legacy と rootFiles を持たない: ${REF}`);
-
+try { ({ layout } = await import('./e2e-layout.mjs')); } catch (e) { stop(`定義 assets/e2e-layout.json を読めない: ${e.message}`); }
+if (!Array.isArray(layout.legacy) || !Array.isArray(layout.rootFiles)) stop('定義 assets/e2e-layout.json が legacy と rootFiles を持たない');
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const legacy = isFile('e2e.config.ts') && !isFile('info/準備情報.json') && (isFile('準備情報.json') || isFile('tools/run-e2e.mjs'));
@@ -57,7 +51,7 @@ for (const r of rows) {
 }
 const ax = layout.legacy.findIndex((r) => r.from === AUX);
 if (ax >= 0) for (const n of list('').sort()) if (isFile(n) && !used.has(n) && !layout.rootFiles.includes(n) && !n.startsWith('.')) moves.push([ax, n, layout.legacy[ax].to.split(AUX).join(n)]);
-// 移す手順は、リファレンスの表の行の順に出す。
+// 移す手順は、定義の表の行の順に出す。
 moves.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 console.log(`前の形の一式: ${process.cwd()}`);
 for (const [, from, to] of moves) console.log(`移す: ${from} → ${to}`);

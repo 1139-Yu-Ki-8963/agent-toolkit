@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// render-results-html.mjs のテスト。見本の e2e のフォルダは TMPDIR の下に作り、終わりに消す。
+// 目的: render-results-html.mjs が、report-fixtures.mjs の見本から、件数と伏せ字の合うレポートを書くかと、上書きしないかを確かめる
+// 引数: なし
+// 読むもの: このテストの 1 つ上の render-results-html.mjs と report-fixtures.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';

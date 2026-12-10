@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// AI が書いた記入の JSON を、形(ajv と references/schemas/<記入の種類>.schema.json)、根拠(ファイルのその行に、その文字そのままがあるか)、決まらない(答えが「決まらない」か)の順で確かめ、外れた所を 1 行ずつ出す。
+// 目的: AI が書いた記入の JSON を、形(ajv と assets/schemas/<記入の種類>.schema.json)、根拠(ファイルのその行に、その文字そのままがあるか)、決まらない(答えが「決まらない」か)の順で確かめ、外れた所を 1 行ずつ出す。
+// 引数: <記入の種類> <記入の JSON のパス> --tmp <一時フォルダ> [--base <根拠の基準のフォルダ>] か、--form <記入の種類>(記入の形を出す)。ほかのスクリプトが require でも読む
+// 読むもの: <記入の JSON のパス>、assets/schemas/<記入の種類>.schema.json、根拠のファイル
+// 書くもの: <一時フォルダ>/attempts/<記入の種類>(外れた回数)。--form のときは標準出力に記入の形の JSON
+// 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤り
 // 使い方: node facts.js <記入の種類> <記入の JSON のパス> --tmp <一時フォルダ> [--base <根拠のファイルの相対パスの基準のフォルダ(既定は今のフォルダ)>]
 //   記入の種類: request、target-answers、items、switch、kit、kit-db、texts。
 //   ほかのスクリプトは、関数 checkFacts(kind, data, opts) と finish(kind, result, tmp) を require して使ってよい。
@@ -15,7 +19,7 @@ const path = require('path');
 const { tool } = require('./tool.js');
 
 const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts'];
-const SCHEMA_DIR = path.join(__dirname, '..', 'references', 'schemas');
+const SCHEMA_DIR = path.join(__dirname, '..', 'assets', 'schemas');
 const MAX_FAILS = 3;
 const USAGE = '使い方: node facts.js <記入の種類(' + KINDS.join('、') + ')> <記入の JSON のパス> --tmp <一時フォルダ> [--base <基準のフォルダ>]\n';
 
@@ -184,6 +188,12 @@ function questionIds(tmp) {
 }
 
 function main(argv) {
+  // --form は、記入の形(assets/schemas/ の JSON Schema)を標準出力に出す。実行者は assets/ を読まず、この出力で記入の形を知る。
+  if (argv[0] === '--form') {
+    if (argv.length !== 2 || !KINDS.includes(argv[1])) { process.stderr.write(USAGE); return 2; }
+    process.stdout.write(fs.readFileSync(path.join(SCHEMA_DIR, argv[1] + '.schema.json'), 'utf8'));
+    return 0;
+  }
   const ti = argv.indexOf('--tmp'), bi = argv.indexOf('--base');
   const rest = argv.filter((a, i) => a !== '--tmp' && a !== '--base' && !(ti >= 0 && i === ti + 1) && !(bi >= 0 && i === bi + 1));
   if (rest.length !== 2 || ti < 0 || !argv[ti + 1] || !KINDS.includes(rest[0]) || (bi >= 0 && !argv[bi + 1])) { process.stderr.write(USAGE); return 2; }

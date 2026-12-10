@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// rerun-fixed-tests.mjs のテスト。npm は、PATH の先頭に置いた偽の npm で置き換える。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: rerun-fixed-tests.mjs の実行し直しの数え方と --prep を、PATH の先頭に置いた偽の npm で確かめる
+// 引数: なし
+// 読むもの: このテストの 1 つ上の rerun-fixed-tests.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

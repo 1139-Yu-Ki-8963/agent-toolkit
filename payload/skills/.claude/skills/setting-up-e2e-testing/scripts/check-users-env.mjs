@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// e2e のフォルダの secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかを確かめ、結果を JSON 1 つで出す(step 5-1、5-2、10-2)。
-// 使い方: node check-users-env.mjs <e2e のフォルダ> [<テストケースの md>]
+// 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの md の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
+// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]
+// 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの md
+// 書くもの: なし(<名前>、呼び名、ファイルの名前、数だけを JSON で標準出力に出す)
+// 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
 // テストケースの md を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
 // 出力に出すのは、<名前>、呼び名、ファイルの名前、数だけとする。ID とパスワードの値は出さない。
 // check-e2e-setup.mjs は、関数 readSecrets、inspectSecrets、rolesOf を import して使う。
-// 終了コード: 0 はどの状態でも(止めない)、2 は呼び出しの誤りだけ。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';

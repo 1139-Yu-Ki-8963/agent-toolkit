@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない(終了コード 4 で調べて合わせるに回す)、選択肢の外、2 回直しても外れる)、
+// 目的: make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない(終了コード 4 で調べて合わせるに回す)、選択肢の外、2 回直しても外れる)、
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup、目印の列の選び方(項目の列を使わず、子の表になければ親の表の列にし、どちらにもなければ null)、目印の列がないときの主キーの控え(書く、消す、前の実行の控えを初めに消す、主キーを返さない insertRows、--plan-only と --clean)、親の表の一意の列 parent.unique と、項目の一意の列の行ごとに違う値を確かめる。
 // 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。見本の画面を測る 1 件だけが、ツールのフォルダの Chromium を使う(サンドボックスの外で実行する)。
 'use strict';
@@ -1243,7 +1247,7 @@ console.log(JSON.stringify(out));
     const r = run(['--tmp', setTmp('tfirst', first(), goodDb()), '--kit', k]);
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     assert.ok(fs.readFileSync(path.join(k, 'work', 'worst-case', 'worst-case-lib.ts'), 'utf8').includes('"role": "最初の利用者"'));
-    const sample = path.join(__dirname, 'read-target-samples', 'kit-app', 'e2e');
+    const sample = path.join(__dirname, '.fixtures', 'read-target-samples', 'kit-app', 'e2e');
     const f = require('../facts.js').checkFacts('kit', Object.assign(first(), { authState: { value: M.FIRST_USER, evidence: ev('lib/users.mjs', 2, 'export const users') } }), { baseDir: sample, extra: d => M.kitExtra(d, M.layoutOf(sample)) });
     assert.deepStrictEqual([f.violations.filter(v => v.path.startsWith('authState')), f.undecided], [[], []]);
     assert.deepStrictEqual(M.kitExtra(first(), '前の形').map(x => x.path), ['authState.value']);

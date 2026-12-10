@@ -1,6 +1,10 @@
 #!/usr/bin/env node
+// 目的: 測る設定の JSON 1 本と、レポートの下書き draft.json から、まとめの 1 組と、直すところごとに崩れた要素へ赤い枠を重ねた 1 組の画面写真を、測った条件の画面の幅のまま撮り、写真の一覧を photos.json に書く。写真の一覧の fixes.<番号> は、sample、worst と、描いた赤い枠の数 frames(下書きの photo.frames が空のときは枠を描かず 0)を持つ。
+// 引数: <測る設定の JSON のパス>
+// 読むもの: measure.json、draft.json、values.json と、測る画面
+// 書くもの: 一時フォルダの photos/ と photos.json
+// 終了コード: 0 は正常、2 は呼び出しの誤り
 // 赤い枠の根は、draft.json の scope(measure-breaks.js が決めた点検する範囲。photo.frames の添字は、この根から子の番号でたどる)とする。
-// 測る設定の JSON 1 本と、レポートの下書き draft.json から、まとめの 1 組と、直すところごとに崩れた要素へ赤い枠を重ねた 1 組の画面写真を、測った条件の画面の幅のまま撮り、写真の一覧を photos.json に書く。写真の一覧の fixes.<番号> は、sample、worst と、描いた赤い枠の数 frames(下書きの photo.frames が空のときは枠を描かず 0)を持つ。
 // 使い方: node take-photos.js <測る設定の JSON のパス>
 // 測る設定に api があるとき(API の道)は、ページを開く所(measure-breaks.js の withPages)が、storageState で開き、api.path に当たる要求の応答の行を、条件の状態の行に替える。
 // 終了コード: 0 は正常(標準出力に「撮った:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON を読めないか形が違うか、ブラウザを起動できないか、ページを開けないか、画面写真を書けないこと。標準エラーに「失敗:」か「使い方:」)。

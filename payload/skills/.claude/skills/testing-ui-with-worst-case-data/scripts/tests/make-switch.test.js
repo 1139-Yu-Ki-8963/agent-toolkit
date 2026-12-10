@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// make-switch.js のテスト。書き方の決め方(--window、--module、--json、プロジェクトがない)、変数の名前、enabled の式の表、入口の HTML への 3 行の足し込み、import の 4 行、fetch の式、右辺の式の書き換え、中止(const か let、2 か所以上、決められない import)、元との比べ(変わった行が決まった行だけか)、わざと外した記入(形が違う、引用がその行にない、2 回直しても外れる)で止まること、同じ入力で同じ出力を確かめる。
+// 目的: make-switch.js のテスト。書き方の決め方(--window、--module、--json、プロジェクトがない)、変数の名前、enabled の式の表、入口の HTML への 3 行の足し込み、import の 4 行、fetch の式、右辺の式の書き換え、中止(const か let、2 か所以上、決められない import)、元との比べ(変わった行が決まった行だけか)、わざと外した記入(形が違う、引用がその行にない、2 回直しても外れる)で止まること、同じ入力で同じ出力を確かめる。
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node make-switch.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -10,7 +14,7 @@ const { spawnSync } = require('child_process');
 const ms = require('../make-switch.js');
 const { make } = require('../make-values.js');
 
-const SAMPLE = path.join(__dirname, 'switch-sample');
+const SAMPLE = path.join(__dirname, '.fixtures', 'switch-sample');
 const SCRIPT = path.join(__dirname, '..', 'make-switch.js');
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'make-switch-test-'));
 let failed = 0, pending = Promise.resolve();

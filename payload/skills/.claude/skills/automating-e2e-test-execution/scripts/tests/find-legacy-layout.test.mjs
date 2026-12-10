@@ -1,5 +1,9 @@
-// find-legacy-layout.mjs のテスト。一時フォルダは TMPDIR の下に作り、終わりに消す。
-// 確かめること: 前の形の一式を見分け、リファレンスの表 legacy のうち一式にある行だけを、表の行の順に、移す手順として出す。新しい形と、e2e.config.ts のないフォルダは前の形にしない。
+#!/usr/bin/env node
+// 目的: find-legacy-layout.mjs が、前の形の一式を見分け、定義の表 legacy のうち一式にある行だけを、表の行の順に、移す手順として出すかと、新しい形と e2e.config.ts のないフォルダを前の形にしないかを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の find-legacy-layout.mjs と、それが読む assets/e2e-layout.json
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

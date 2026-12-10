@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// 目的: プロジェクトが持つ部品 screens/<画面>/adapter.ts の、雛形との版の比べと、info/準備情報.json の欄「プロジェクトが持つ部品」への記録を行う。スキルはプロジェクトの adapter.ts を上書きせず、雛形が新しいときは差分と直す提案だけを出す。
+// 引数: compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<何を調べて書いたかの 1 行>" --check "<合格 か 不合格: <理由> か 未確認>"
+// 読むもの: このスクリプトの 1 つ上のフォルダの assets/db-tests/adapter.ts(雛形)と assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts、<準備の一式のフォルダ>/info/準備情報.json
+// 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を足すか直す。ほかの欄は変えない)
+// 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けた。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか形が違う
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { e2ePath } from './e2e-layout.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const TEMPLATE = path.join(here, '..', 'assets', 'db-tests', 'adapter.ts');
+const KEY = 'プロジェクトが持つ部品';
+const USAGE = '使い方: node project-parts.mjs compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<1 行>" --check "<合格 か 不合格: <理由> か 未確認>"';
+
+// 頭の 1 行「// 雛形: <雛形の名前> <版>」から、名前と版を取る。版は <整数>.<整数>.<整数> とする。
+export function headerOf(text) {
+  const m = String(text).split('\n')[0].match(/^\/\/ 雛形: (\S+) (\d+)\.(\d+)\.(\d+)$/);
+  return m ? { template: m[1], version: `${m[2]}.${m[3]}.${m[4]}`, parts: [+m[2], +m[3], +m[4]] } : null;
+}
+
+const newer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
+
+// 行ごとの差分。同じ行を前から順に合わせる簡単な形で、消す行に「-」、足す行に「+」を付ける。
+export function lineDiff(before, after) {
+  const a = before.split('\n'), b = after.split('\n');
+  const n = a.length, m = b.length;
+  const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n || j < m) {
+    // 同じ行の数が減らない側を選び、同じときは消す行を先に出す。
+    if (i < n && j < m && a[i] === b[j]) { i++; j++; } else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) out.push('-' + a[i++]); else out.push('+' + b[j++]);
+  }
+  return out;
+}
+
+export function compare(kit, screen) {
+  const file = e2ePath(kit, 'screens/<画面>/adapter.ts', { 画面: screen });
+  if (!fs.existsSync(file)) return { code: 0, lines: [`なし: ${file}(初回なので、雛形から作る)`] };
+  const tpl = fs.readFileSync(TEMPLATE, 'utf8');
+  const cur = fs.readFileSync(file, 'utf8');
+  const t = headerOf(tpl), c = headerOf(cur);
+  if (!t) throw new Error(`雛形 ${TEMPLATE} の 1 行目が「// 雛形: <名前> <版>」の形でない。`);
+  if (!c) return { code: 1, lines: [`雛形が新しい: ${file} の 1 行目に雛形の名前と版がない(雛形は ${t.template} ${t.version})`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に足す。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
+  if (!newer(t.parts, c.parts)) return { code: 0, lines: [`同じか新しい: ${file}(${c.version}。雛形は ${t.version})`] };
+  return { code: 1, lines: [`雛形が新しい: ${file} は ${c.version}、雛形は ${t.version}`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に足し、頭の版の行を雛形の版にする。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
+}
+
+export function record(kit, screen, wrote, check) {
+  if (!wrote || !/^(合格|未確認|不合格: .+)$/.test(check || '')) throw new Error('--wrote は空でない 1 行、--check は「合格」か「不合格: <理由>」か「未確認」にする。');
+  const info = e2ePath(kit, 'info/準備情報.json');
+  const rel = `screens/${screen}/adapter.ts`;
+  const file = e2ePath(kit, 'screens/<画面>/adapter.ts', { 画面: screen });
+  const h = headerOf(fs.readFileSync(file, 'utf8'));
+  if (!h) throw new Error(`${file} の 1 行目が「// 雛形: <名前> <版>」の形でない。`);
+  const data = JSON.parse(fs.readFileSync(info, 'utf8'));
+  const list = Array.isArray(data[KEY]) ? data[KEY] : [];
+  const item = { file: rel, template: h.template, version: h.version, wrote: wrote.replace(/\s*\n\s*/g, ' '), lastCheck: check };
+  const k = list.findIndex((x) => x && x.file === rel);
+  if (k >= 0) list[k] = item; else list.push(item);
+  data[KEY] = list;
+  fs.writeFileSync(info, JSON.stringify(data, null, 2) + '\n');
+  return { code: 0, lines: [`書いた: ${info} の ${KEY} の ${rel}(${h.version}、${check})`] };
+}
+
+function opt(argv, name) { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; }
+
+export function main(argv) {
+  try {
+    const kit = opt(argv, '--kit'), screen = opt(argv, '--screen');
+    if (!kit || !screen) throw new TypeError(USAGE);
+    const r = argv[0] === 'compare' ? compare(kit, screen)
+      : argv[0] === 'record' ? record(kit, screen, opt(argv, '--wrote'), opt(argv, '--check'))
+        : (() => { throw new TypeError(USAGE); })();
+    if (r.lines.length) process.stdout.write(r.lines.join('\n') + '\n');
+    return r.code;
+  } catch (e) {
+    process.stderr.write((e instanceof TypeError ? '' : '失敗: ') + e.message + '\n');
+    return 2;
+  }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));

@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// render-results-html.mjs が書いたテスト結果のレポートの HTML を確かめる(step 7-3)。
+// 目的: render-results-html.mjs が書いたテスト結果のレポートの HTML の件数とリンクを確かめ、Playwright があるときは幅 375px と 1280px で崩れないかを測る(step 7-3)
+// 引数: <工程> <レポートの HTML のパス>(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: レポートの HTML、cases/<工程>/ の結果-<番号>.md と仕分け.md と突き合わせ.md と記録.md、Playwright のパッケージ
+// 書くもの: なし(問題を 1 行 1 件で標準出力に出す。幅の確かめを飛ばしたときは「幅の確かめを飛ばした: Playwright がない」の行を出す)
+// 終了コード: 0 は問題なし、1 は問題あり、2 は呼び出しの誤りか読めない、5 はブラウザを起動できない、6 は時間切れかブラウザが落ちた
 // 1. 件数が md と同じか(結果のファイル cases/<工程>/結果-<番号>.md の行と結果の値ごとの数、仕分けの行、提案の行、記録の最後の節の行、目次の件数、画面のカードと表の行)
 // 2. リンクの先が、すべてあるか(# のリンクはページの中の id、ほかのリンクは HTML のフォルダから見たファイル)
 // 3. 幅 375px と 1280px で、7 つの画面(375px では目次を開いた形も)が、ページの幅が画面の幅を超えず、横に動く枠の外の要素がはみ出さず、
 //    高さが 20,000px を超えないか(Playwright で測る。designing-black-box-test-cases の check-html.js と同じ測り方)
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node check-results-html.mjs <工程> <レポートの HTML のパス>
 // Playwright がないときは、3 を飛ばし、「幅の確かめを飛ばした: Playwright がない」の行を出して、1 と 2 の結果で終える。
-// 終了コード: 0 は問題なし、1 は問題あり(1 行 1 件)、2 は呼び出しの誤りか読めない、5 はブラウザを起動できない、6 は時間切れかブラウザが落ちた。
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { e2ePath } from './e2e-layout.mjs';
 
 const WIDTHS = [375, 1280];
 const MAX_HEIGHT = 20000;
@@ -52,7 +55,8 @@ let summary;
 try { summary = JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)[1]); } catch { stop(`${htmlPath} に、summary の欄がないか JSON として読めない`); }
 
 // ---------- 1. 件数 ----------
-const CASES = `cases/${stage}`;
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const md = tables(read(`${CASES}/結果-${no}.md`))[0];
 const rc = md ? md.cols.indexOf(RESULT) : -1;
 if (rc < 0) stop(`${CASES}/結果-${no}.md に、列「${RESULT}」を持つ表がない`);
@@ -96,7 +100,7 @@ function loadPlaywright() {
   if (process.env.CHECK_RESULTS_HTML_NO_PLAYWRIGHT === '1') return null;
   const req = createRequire(import.meta.url);
   const dirs = (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean);
-  try { dirs.push(execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* npm がないときは、ほかの場所だけを探す */ }
+  try { dirs.push(execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* npm がないときは、ほかの場所だけを探す */ }
   for (const id of ['playwright', 'playwright-core', ...dirs.flatMap((d) => [path.join(d, 'playwright'), path.join(d, 'playwright-core')])]) { try { return req(id); } catch { /* 次の場所を探す */ } }
   return null;
 }

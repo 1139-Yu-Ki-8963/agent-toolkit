@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。
+// 目的: 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。
+// 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
+// 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
+// 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json
+// 終了コード: 0 は正常、1 は外れ、2 は中止か呼び出しの誤り、3 は止まる、4 は調べて合わせるに回す
 // 使い方:
 //   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
@@ -49,8 +53,6 @@ const SERVER_EXT = new Set(['.py', '.rb', '.php', '.js', '.mjs', '.cjs', '.ts', 
 const IMPORT_EXTS = ['.js', '.mjs', '.ts', '.jsx', '.tsx', '.json'];
 const RESIDUE_WORDS = ['worstCasePick', 'worst-case-switch', '.worst-case.'];
 const DB_FUNCS = ['insertRows', 'selectRows', 'countWhere', 'listColumns', 'updateRows', 'deleteRows'];
-const CRUD_BEGIN = '// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──';
-const CRUD_END = '// ── 汎用の DB の操作、ここまで ──';
 const DB_LEFTOVER_WORDS = /worstCaseMark|insertWorstCaseRows|removeWorstCaseRows|countLeftoverWorstCaseRows|countWorstCaseTables|\bworstCase\b/;
 
 const posix = (p) => p.split(path.sep).join('/');
@@ -594,11 +596,10 @@ function testsDirsOf(cfg) {
   });
   return [...new Set(dirs)];
 }
-// 前の形から新しい形へ移す表。リファレンス e2eフォルダの規約.html の JSON の legacy を読む。
-const LAYOUT_REF = path.join(__dirname, '..', 'references', 'e2eフォルダの規約.html');
+// 前の形から新しい形へ移す表。e2e/ の決まりの定義 assets/e2e-layout.json(scripts/e2e-layout.mjs が読むのと同じファイル)の legacy を読む。
+// このスクリプトは CommonJS で、ほかの関数が同期で呼ぶので、ES モジュールの e2e-layout.mjs を import せず、同じ JSON を require で読む。
 function legacyTable() {
-  const m = /<script type="application\/json" id="e2e-layout">([\s\S]*?)<\/script>/.exec(fs.readFileSync(LAYOUT_REF, 'utf8'));
-  return JSON.parse(m[1]).legacy;
+  return require('../assets/e2e-layout.json').legacy;
 }
 // 前の形の一式に実際にあるファイルとフォルダを、legacy の表の行に当て、移す手順 [{ from, to }] を作る。<工程> などの置き換えは、当たった字を to に入れる。
 // <補助の設定ファイル> の行は、直下のファイルのうち、直下に置ける 4 つのファイルと、ほかの行に当たるファイルを除いたものに当てる。
@@ -643,16 +644,10 @@ function inspectKit(configAbs, root) {
   if (!auth || !/session\.save\(/.test(auth)) missing.push(`ログインの状態を保存する setup(${P.auth} の session.save)`);
   if (P.users && !/\buserFor\b/.test(readSafe(path.join(dir, P.users)) || '')) missing.push(`利用者を役割で引く部品(${P.users} の userFor)`);
   const data = readSafe(path.join(dir, P.data));
-  let crudOk = false;
-  if (data) {
-    const a = data.indexOf(CRUD_BEGIN);
-    const b = data.indexOf(CRUD_END);
-    if (a >= 0 && b > a) {
-      const mid = data.slice(a, b);
-      crudOk = DB_FUNCS.every((f) => new RegExp(`export\\s+function\\s+${f}\\s*\\(`).test(mid));
-    }
-  }
-  if (!crudOk) missing.push(`汎用の DB の操作の 6 つの関数(${P.data} の印の間の insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)`);
+  // lib/data.ts は、準備のスキルが作り直すか(4 つの DB)、プロジェクトが書く(ほかの DB)。どちらでも、ファイルの中に 6 つの関数を書き出していればよい。
+  // 前の形の印(CRUD_BEGIN と CRUD_END)の間に書いた一式も、同じ見方で当たる。
+  const crudOk = Boolean(data) && DB_FUNCS.every((f) => new RegExp(`export\\s+(async\\s+)?function\\s+${f}\\s*\\(`).test(data));
+  if (!crudOk) missing.push(`汎用の DB の操作の 6 つの関数(${P.data} の insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)`);
   return {
     dir: rel(dir) || '.',
     config: rel(configAbs),

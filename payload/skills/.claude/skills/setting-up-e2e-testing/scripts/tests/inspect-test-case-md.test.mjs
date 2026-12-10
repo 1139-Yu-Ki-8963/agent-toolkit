@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// inspect-test-case-md.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: inspect-test-case-md.mjs が、テストケースの md の工程、形の問題、足りない列と節を JSON で出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の inspect-test-case-md.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

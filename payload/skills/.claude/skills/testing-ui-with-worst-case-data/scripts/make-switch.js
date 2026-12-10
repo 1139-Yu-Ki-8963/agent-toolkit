@@ -1,7 +1,11 @@
 #!/usr/bin/env node
-// 切り替えの組み込み。AI が switch.json に書いた「ふだんのデータを読み込む式の根拠(file、line、quote)」から、点検用のデータの書き方、変数の名前、enabled の式、書き換えた全文を決めて一時フォルダの write/ に書き、元と比べて、変わった行が決まった行だけかを確かめる。
+// 目的: 切り替えの組み込み。AI が switch.json に書いた「ふだんのデータを読み込む式の根拠(file、line、quote)」から、点検用のデータの書き方、変数の名前、enabled の式、書き換えた全文を決めて一時フォルダの write/ に書き、元と比べて、変わった行が決まった行だけかを確かめる。
+// 引数: --tmp <一時フォルダ> [--cwd <根拠の基準のフォルダ>]
+// 読むもの: <一時フォルダ> の target.json、switch.json、values.json、confirmed-input.json と、書き換える元のファイルと assets/worst-case-switch.js
+// 書くもの: <一時フォルダ> の write/ の書く中身、switch-plan.json、compare.json
+// 終了コード: 0 は正常、1 は記入の外れ、2 は中止か呼び出しの誤り、3 は止まる
 // 使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <根拠のパスの基準のフォルダ(既定は今のフォルダ)>]
-// 入力(一時フォルダ): target.json(read-target.js が書く。route、dataFile、project(「プロジェクトがある」か「プロジェクトがない」)、projectDir、componentName、entryFiles(入口の HTML のパスの一覧)、dataVar(任意))、confirmed-input.json(書く先のパス、対象のパス)、values.json(make-values.js が書いた点検用の値)、switch.json({ "edits": [{ file, line, quote }] }。形は references/schemas/switch.schema.json)。
+// 入力(一時フォルダ): target.json(read-target.js が書く。route、dataFile、project(「プロジェクトがある」か「プロジェクトがない」)、projectDir、componentName、entryFiles(入口の HTML のパスの一覧)、dataVar(任意))、confirmed-input.json(書く先のパス、対象のパス)、values.json(make-values.js が書いた点検用の値)、switch.json({ "edits": [{ file, line, quote }] }。形は assets/schemas/switch.schema.json)。
 //   edits の 1 件は、ふだんのデータを読み込む箇所の根拠とする。--window は、ふだんのデータの <script src> の行(入口の HTML の中。プロジェクトがないときは、対象のファイルの中のふだんのデータを定義する行)。--module と --json は、import の文を持つ行か、fetch( を持つ行。
 // 出力(一時フォルダ): write/1-<点検用のデータのファイルの名前>、write/2- 以降の<書き換えたファイルの名前>(書き換えた全文)、switch-plan.json(書き方、変数の名前、enabled の式、ファイルごとのパスと変える箇所と書く中身のパスと比べた結果)、compare.json の「点検用のデータ」と「切り替えの組み込み」(texts-for-user.js が読む)、中止のときは stop.json。
 // 構文の読み: import と export は es-module-lexer、入口の HTML の <script> は parse5(tool.js)で読む。読めないときは外れか中止にする。fetch の式と右辺の式は、文字列とコメントを飛ばす括弧の走査で読む。
@@ -15,6 +19,8 @@ const { checkFacts, finish } = require('./facts.js');
 const { lexer, parse5 } = require('./tool.js');
 
 const SKILL_SCRIPTS = __dirname;
+// 写す切り替えの JS は、スクリプトが出力に使う型なので、assets/ に置く。
+const SWITCH_SRC = path.join(__dirname, '..', 'assets', 'worst-case-switch.js');
 const HOST_EXPR = 'location.hostname === "localhost" || location.hostname === "127.0.0.1"';
 
 class Stop extends Error {
@@ -495,7 +501,7 @@ async function run(opts) {
   const compare = { '点検用のデータ': [], '切り替えの組み込み': [] };
   const push = (output, item) => { plan.push(Object.assign({ output }, item)); compare[output].push({ path: item.path, writePath: item.writePath, result: item.result, change: item.change }); };
   push('点検用のデータ', { path: disp(cwd, path.relative(cwd, dataPath)), writePath: dataWrite, existing: fs.existsSync(dataPath) ? '既存' : '新規', change: '新しく書く', result: compareResult(fs.readFileSync(dataWrite), dataPath) });
-  push('切り替えの組み込み', { path: disp(cwd, path.relative(cwd, swPath)), writePath: path.join(SKILL_SCRIPTS, 'worst-case-switch.js'), existing: fs.existsSync(swPath) ? '既存' : '新規', change: 'worst-case-switch.js の写し', result: compareResult(fs.readFileSync(path.join(SKILL_SCRIPTS, 'worst-case-switch.js')), swPath) });
+  push('切り替えの組み込み', { path: disp(cwd, path.relative(cwd, swPath)), writePath: SWITCH_SRC, existing: fs.existsSync(swPath) ? '既存' : '新規', change: 'worst-case-switch.js の写し', result: compareResult(fs.readFileSync(SWITCH_SRC), swPath) });
   for (const [abs, f] of files) {
     if (!f.edits.length) continue;
     const next = applyEdits(f.orig, f.edits);

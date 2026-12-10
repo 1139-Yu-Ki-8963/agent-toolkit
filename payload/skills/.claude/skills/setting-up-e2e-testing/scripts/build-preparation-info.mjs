@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)の形を確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る(step 5-1、5-3、7-5)。
-// 使い方: node build-preparation-info.mjs <e2e のフォルダ>
+// 目的: e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)を形 SCHEMA で確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る
+// 引数: "<e2e のフォルダ>"
+// 読むもの: <e2e のフォルダ>/info/準備情報.json、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
+// 書くもの: <e2e のフォルダ>/reports/準備情報.html
+// 終了コード: 0 は HTML を書いた。1 は準備情報.json が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
 // 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。
-// 2. <e2e のフォルダ>/node_modules の eta で 1 枚の HTML を組む。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
+// 2. このスキルの .tools/node_modules の eta で 1 枚の HTML を組む(HTML の作り方はスキル本体なので、道具も e2e/ でなくスキルの側に置く)。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
 // 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
 // 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出し、ref のリンクは file:// にする。ファイルがないときは警告を出す。
-// 終了コード: 0 は HTML を書いた、1 は準備情報.json が形に合わないか、読めない、2 は呼び出しの誤りか、eta か minisearch を読めない。
 // check-e2e-setup.mjs の確かめ info は、このファイルの SCHEMA と validate を import して使う(HTML は作らない)。
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // ── 準備情報.json の形 ──
@@ -37,15 +39,29 @@ export const NOT_WRITTEN = 'リポジトリに書かれていない';
 export const USERS_FILE = 'e2e/secrets/users.env';
 // アカウント.addMethod の value の頭(テスト専用の利用者の足し方)。check-e2e-setup.mjs の accounts も、この 4 つを使う。
 export const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
+// 最上位の欄「プロジェクトが持つ部品」の名前。準備のスキルが作り、UI を壊すスキルが screens/ の件を足す(改造の跡)。
+export const PARTS_KEY = 'プロジェクトが持つ部品';
+// lastCheck の値: 合格、未確認、「不合格: <理由>」のどれか。
+export const LAST_CHECK = '^(合格|未確認|不合格: .+)$';
 
 export const SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'E2E テスト準備情報',
   description: 'AI が読む E2E テストの準備情報。16 のカテゴリーを持ち、すべての項目は根拠(source か verified)を 1 つ以上持つ。アプリの標準のファイルは中身を写さず ref で指す。',
   type: 'object',
-  required: ['meta', 'categories'],
+  required: ['meta', PARTS_KEY, 'categories'],
   additionalProperties: false,
   properties: {
+    [PARTS_KEY]: {
+      type: 'array', title: 'プロジェクトが持つ部品',
+      items: {
+        type: 'object', required: ['file', 'template', 'version', 'wrote', 'lastCheck'], additionalProperties: false,
+        properties: {
+          file: str('ファイル(e2e/ からの相対パス)'), template: str('雛形の名前'), version: str('雛形の版', { pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$' }),
+          wrote: str('何を調べて書いたか'), lastCheck: str('最後に確かめた結果', { pattern: LAST_CHECK }),
+        },
+      },
+    },
     meta: {
       type: 'object', required: ['title', 'subtitle', 'app', 'sources'], additionalProperties: false,
       properties: {
@@ -318,6 +334,16 @@ const TEMPLATES = {
     <pre><code><%= c.command %></code></pre>
   </div>
   <% }) %>
+</section>
+
+<section class="section">
+  <h2>プロジェクトが持つ部品</h2>
+  <p>スキルが初回だけ雛形から作り、以後は上書きしない部品です。アプリに合わせて改造してよく、合否はスキルの確かめで決めます。</p>
+  <% if (it.parts.length === 0) { %><p class="empty">なし</p><% } else { %>
+  <ul class="plain">
+    <% it.parts.forEach(function (p) { %><li><code><%= p.file %></code>(雛形 <%= p.template %> <%= p.version %>)。<%= p.wrote %>。最後に確かめた結果: <%= p.lastCheck %></li><% }) %>
+  </ul>
+  <% } %>
 </section>
 
 <section class="section">
@@ -607,17 +633,18 @@ async function main() {
     process.exit(1);
   }
 
-  const req = createRequire(join(e2e, 'package.json'));
+  const tools = join(dirname(realpathSync(fileURLToPath(import.meta.url))), '..', '.tools');
+  const req = createRequire(join(tools, 'package.json'));
   let Eta;
   let MiniSearch;
   let umdSource;
   try {
     ({ Eta } = await import(pathToFileURL(req.resolve('eta')).href));
     MiniSearch = req('minisearch');
-    const umd = join(e2e, 'node_modules/minisearch/dist/umd/index.js');
+    const umd = join(tools, 'node_modules/minisearch/dist/umd/index.js');
     if (!existsSync(umd)) throw new Error(`${umd} がない`);
     umdSource = readFileSync(umd, 'utf8');
-  } catch (e) { console.log(`呼び出しの誤り: ${e2e}/node_modules の eta か minisearch を読めない(npm ci を実行する。${e.message})`); process.exit(2); }
+  } catch (e) { console.log(`呼び出しの誤り: ${tools}/node_modules の eta か minisearch を読めない(SKILL.md の章「前提ツール」のコマンドで、スキルのツールのフォルダに入れる。${e.message})`); process.exit(2); }
 
   // 根拠の source.file と、行の ref が指す先を確かめる。絶対パスはそのまま、相対パスはリポジトリ(e2e のフォルダの親)の下から探す。ないときは警告だけを出す。
   const repo = join(e2e, '..');
@@ -668,6 +695,7 @@ async function main() {
     minisearch: safeScript(umdSource),
     searchData: safeScript(searchData),
     appJs: safeScript(APP_JS),
+    parts: data[PARTS_KEY],
     checks: withCls(c.確認の方法.checks), commands: withCls(c.テストの実行.commands), next: c.確認の方法.next,
     shapeNote: c.環境.shape.shape.value === '実行のたびに立てて止める' ? 'テスト用の環境は、実行のたびに立てて、終わったら止めます。' : '起動済みのテスト専用の環境を使い、起動も停止もしません。',
     links: { checks: `#${slugOf['確認の方法']}`, first: `#${slugOf['初回の準備']}` },

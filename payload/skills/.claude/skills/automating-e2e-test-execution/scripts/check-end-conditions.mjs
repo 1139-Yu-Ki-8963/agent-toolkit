@@ -1,20 +1,24 @@
 #!/usr/bin/env node
-// 終わりの条件 10 本を確かめる(step 7-1)。カレントのフォルダは <e2e のフォルダ>。
-// 使い方: node check-end-conditions.mjs <工程>
+// 目的: 終わりの条件 10 本(all-1 の report と rows、all-2 の report と rows、single の report と rows、仕分けの表、静的な確かめ、秘密の値、試しのファイルの置き場)を確かめる(step 7-1)
+// 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: cases/<工程>/ のテストのファイル、仕分け.md、突き合わせ.md、テストケースの場所.txt が指す元の md、work/results/ の report.json、secrets/users.env と secrets/generated.env(値は出さない)、info/、lib/、reports/、e2e.config.ts
+// 書くもの: なし(条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を標準出力に出す。秘密の値は出さない)
+// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない
 // 条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を出す。秘密の値は出さない。
-// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { maskText } from './read-masked.mjs';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
-const CASES = `cases/${stage}`;
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const PLACE = `${CASES}/テストケースの場所.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 const SORT = `${CASES}/仕分け.md`;
@@ -87,7 +91,7 @@ const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? [])
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
+const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 // 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
 // (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// e2e のフォルダの secrets/generated.env に、足す利用者ごとの E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を、乱数のパスワードで足す(step 7-4。使う人が実行する)。値は画面に出さない。
-// 使い方: node write-generated-env.mjs <e2e のフォルダ> <名前> <呼び名> [<名前> <呼び名> ...]
+// 目的: secrets/generated.env に、足す利用者ごとの E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を、乱数のパスワードで足す。使う人が実行する。値は画面に出さない
+// 引数: "<e2e のフォルダ>" <名前> <呼び名> [<名前> <呼び名> ...]
+// 読むもの: <e2e のフォルダ>/secrets/users.env と secrets/generated.env(<名前> だけを見る)
+// 書くもの: <e2e のフォルダ>/secrets/generated.env(権限 600)
+// 終了コード: 0 は書けた。2 は呼び出しの誤りか、書けない
 // <名前> は E2E_ で始まる英大文字と数字と _ の字。ID は e2e- と、<名前> の E2E_ のあとを英小文字にし _ を - にした字。_ROLE は呼び名の字のまま。
 // generated.env にすでにある <名前> は書かない。users.env にある <名前> を渡したときは、どの行も書かずに止める(2 つのファイルに同じ <名前> を置かない)。
 // 引数は <名前> と呼び名だけを受ける。「=」を含む引数は、パスワードの字を渡す呼び出しの誤りで、その引数を画面に出さずに止める。
-// 終了コード: 0 は書けた、2 は呼び出しの誤りか、書けない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';

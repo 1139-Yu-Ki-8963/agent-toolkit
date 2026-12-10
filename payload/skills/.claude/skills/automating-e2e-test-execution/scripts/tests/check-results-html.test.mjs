@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// check-results-html.mjs のテスト。見本の e2e のフォルダは TMPDIR の下に作り、終わりに消す。
-// 幅の確かめは、このマシンに Playwright があるかで結果が変わるので、環境変数で Playwright がない形にして実行する
+// 目的: check-results-html.mjs の件数とリンクの確かめを、report-fixtures.mjs の見本で確かめる。幅の確かめは、このマシンに Playwright があるかで結果が変わるので、環境変数で Playwright がない形にして実行する
+// 引数: なし
+// 読むもの: このテストの 1 つ上の check-results-html.mjs と render-results-html.mjs、report-fixtures.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // (幅の確かめは、スキルの step 7-3 と、見本で実行する手作業の確かめで行う)。
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// 目的: project-parts.mjs が、プロジェクトの adapter.ts を上書きせず、雛形が新しいときだけ差分と直す提案を出し、info/準備情報.json の欄「プロジェクトが持つ部品」の 1 件を足すか直すかを確かめる。
+// 引数: なし(node --test で実行する)
+// 読むもの: scripts/project-parts.mjs、assets/db-tests/adapter.ts
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { TEMPLATE, headerOf, lineDiff } from '../project-parts.mjs';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'project-parts.mjs');
+const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+
+function kit() {
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'project-parts-'));
+  fs.mkdirSync(path.join(dir, 'info'));
+  fs.writeFileSync(path.join(dir, 'info', '準備情報.json'), JSON.stringify({ meta: { x: 1 } }));
+  return dir;
+}
+
+test('雛形は頭に名前と版と持ち主の行を持つ', () => {
+  const t = fs.readFileSync(TEMPLATE, 'utf8');
+  assert.deepEqual(headerOf(t).version, '1.0.0');
+  assert.equal(t.split('\n')[1], '// プロジェクトが持つ。スキルは上書きしない');
+});
+
+test('compare: ファイルがないときと版が同じときは 0、古い版か頭の行がないときは 1 で差分を出し、ファイルを変えない', () => {
+  const dir = kit();
+  try {
+    assert.equal(run('compare', '--kit', dir, '--screen', '会員').status, 0);
+    const f = path.join(dir, 'screens', '会員', 'adapter.ts');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, fs.readFileSync(TEMPLATE, 'utf8'));
+    assert.equal(run('compare', '--kit', dir, '--screen', '会員').status, 0);
+    const old = fs.readFileSync(TEMPLATE, 'utf8').replace(/ 1\.0\.0\n/, ' 0.9.0\n') + '// プロジェクトが足した行\n';
+    fs.writeFileSync(f, old);
+    const r = run('compare', '--kit', dir, '--screen', '会員');
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /雛形が新しい: .* 0\.9\.0、雛形は 1\.0\.0/);
+    assert.match(r.stdout, /^-\/\/ プロジェクトが足した行$/m);
+    assert.equal(fs.readFileSync(f, 'utf8'), old);
+    fs.writeFileSync(f, 'export {};\n');
+    assert.equal(run('compare', '--kit', dir, '--screen', '会員').status, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('record: 1 件を足し、同じファイルの件は直し、ほかの欄を変えない。形の誤りは 2', () => {
+  const dir = kit();
+  try {
+    const f = path.join(dir, 'screens', '会員', 'adapter.ts');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, fs.readFileSync(TEMPLATE, 'utf8'));
+    assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', '雛形から作った', '--check', '未確認').status, 0);
+    assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', 'afterOpen に待ちを書いた', '--check', '合格').status, 0);
+    const info = JSON.parse(fs.readFileSync(path.join(dir, 'info', '準備情報.json'), 'utf8'));
+    assert.deepEqual(info.meta, { x: 1 });
+    assert.deepEqual(info['プロジェクトが持つ部品'], [{ file: 'screens/会員/adapter.ts', template: 'testing-ui-with-worst-case-data/adapter.ts', version: '1.0.0', wrote: 'afterOpen に待ちを書いた', lastCheck: '合格' }]);
+    assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', 'x', '--check', 'たぶん').status, 2);
+    assert.equal(run('compare').status, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('lineDiff は、消す行に - を、足す行に + を付ける', () => {
+  assert.deepEqual(lineDiff('a\nb\nc', 'a\nx\nc'), ['-b', '+x']);
+});

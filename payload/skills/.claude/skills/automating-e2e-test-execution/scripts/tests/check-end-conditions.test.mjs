@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-end-conditions.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: check-end-conditions.mjs の終わりの条件ごとの合否と終了コードを、見本の e2e のフォルダで確かめる
+// 引数: なし
+// 読むもの: このテストの 1 つ上の check-end-conditions.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

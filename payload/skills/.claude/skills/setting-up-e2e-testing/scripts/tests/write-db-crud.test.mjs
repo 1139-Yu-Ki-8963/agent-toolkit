@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// write-db-crud.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: write-db-crud.mjs が書いた lib/data.ts を import し、4 つの DB の汎用の操作が動くことと、プロジェクトが持つ lib/data.ts を上書きしないことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の write-db-crud.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 書き出した lib/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres、mysql、sqlserver は、受けた SQL を記録して決まった出力を返す偽の psql、mysql、sqlcmd で確かめる。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +18,8 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'crud-test-')
 const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
 const run = (dir, kind) => spawnSync(process.execPath, [script, dir, kind], { encoding: 'utf8' });
-const BEGIN = '// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──';
-const END = '// ── 汎用の DB の操作、ここまで ──';
+// 書いたファイルの頭の 2 行。
+const HEAD = '// 雛形: lib/data.ts(write-db-crud.mjs) 2.0.0\n// スキルが作り直す。';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 4 つの DB の listColumns の列が、同じキーの並びと同じ値の型を持つかを確かめる。
 const COLUMN_KEYS = ['name', 'type', 'nullable', 'primaryKey', 'hasDefault', 'maxLength'];
@@ -37,26 +41,25 @@ try {
   check('DB の種類が sqlite、postgres、mysql、sqlserver のどれでもないと 2', run(tmp, 'oracle').status === 2);
   check('フォルダがないと 2', run(path.join(tmp, 'ない'), 'sqlite').status === 2);
 
-  // 書く場所: ないファイルは作り、印のないファイルは末尾に足し、印のあるファイルは間だけを書き換える。
-  const USER = "// 例 1(注文の一覧と詳細)のアプリごとの処理。\nimport { DatabaseSync } from 'node:sqlite';\nexport const newTestId = (s: string): string => 'E2E-' + s + '-';\nexport function createOrder(id: string): string { return id + typeof DatabaseSync; }";
+  // 書く場所: lib/data.ts の全体を作り直す。プロジェクトが持つファイルは上書きせずに 3 で終わる。
+  const USER = "// 例 1(注文の一覧と詳細)の、前の形の手で書いた行。\nexport const old = 1;\n";
   const s0 = await load('sqlite');
   const text0 = fs.readFileSync(path.join(s0.dir, 'lib', 'data.ts'), 'utf8');
-  check('ないファイルを作り、印の 1 組で始まり終わる', text0.startsWith(BEGIN) && text0.endsWith(`${END}\n`) && /作った|足した/.test(s0.r.stdout));
+  check('ないファイルを作り、頭の 2 行(雛形の名前と版、持ち主)で始まる', text0.startsWith(HEAD) && /全体を作り直した/.test(s0.r.stdout), text0.slice(0, 200));
   const s1 = await load('sqlite', USER);
-  const text1 = fs.readFileSync(path.join(s1.dir, 'lib', 'data.ts'), 'utf8');
-  check('印のないファイルは、元の行をそのまま残して末尾に足す', text1.startsWith(`${USER}\n\n${BEGIN}`) && s1.r.stdout.includes('末尾に足した'));
-  check('同じ名前を import する元の行があっても読み込めて、元の関数が残る', typeof s1.mod.createOrder === 'function' && typeof s1.mod.insertRows === 'function' && s1.mod.newTestId('土台-T1') === 'E2E-土台-T1-');
   const f1 = path.join(s1.dir, 'lib', 'data.ts');
-  fs.writeFileSync(f1, text1.replace(BEGIN, `${BEGIN}\n// 手で書いた行`) + '\nexport const after = 1;\n');
+  const text1 = fs.readFileSync(f1, 'utf8');
+  check('スキルが作り直すファイルは、前の行を残さずに全体を作り直す', text1 === text0 && !text1.includes('export const old'));
   const r2 = run(s1.dir, 'postgres');
   const text2 = fs.readFileSync(f1, 'utf8');
-  check('印のあるファイルは、間だけを書き換え、印の外の行を変えない', r2.status === 0 && r2.stdout.includes('印の間を書き換えた') && text2.startsWith(`${USER}\n\n${BEGIN}`) && text2.endsWith(`${END}\n\nexport const after = 1;\n`) && !text2.includes('手で書いた行') && text2.includes("kind: 'postgres'") && !text2.includes('node:sqlite\';\nexport type DbTarget'), text2.slice(-200));
+  check('DB の種類を変えると、その種類の中身で全体を作り直す', r2.status === 0 && text2.startsWith(HEAD) && text2.includes("kind: 'postgres'") && !text2.includes("kind: 'sqlite'"), text2.slice(0, 300));
   const r3 = run(s1.dir, 'postgres');
-  check('2 回実行しても同じ中身になる', r3.status === 0 && fs.readFileSync(f1, 'utf8') === text2);
-  fs.writeFileSync(f1, `${USER}\n${BEGIN}\n`);
-  check('印が片方だけのときは書かずに 2', run(s1.dir, 'sqlite').status === 2 && fs.readFileSync(f1, 'utf8') === `${USER}\n${BEGIN}\n`);
-  fs.writeFileSync(f1, `${END}\n${BEGIN}\n`);
-  check('印の順が逆のときは 2', run(s1.dir, 'sqlite').status === 2);
+  check('2 回実行しても同じ中身になり、変更なしと出す', r3.status === 0 && fs.readFileSync(f1, 'utf8') === text2 && /変更なし/.test(r3.stdout));
+  const PROJECT = "// 雛形: lib/data.ts(write-db-crud.mjs) 2.0.0\n// プロジェクトが持つ。スキルは上書きしない\nexport const mine = 1;\n";
+  fs.writeFileSync(f1, PROJECT);
+  const r4 = run(s1.dir, 'sqlite');
+  check('頭にプロジェクトの行があるファイルは、書かずに 3 で終わる', r4.status === 3 && fs.readFileSync(f1, 'utf8') === PROJECT && /プロジェクトが持つ/.test(r4.stdout), r4.stdout);
+  fs.writeFileSync(f1, text2);
   check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new Function|\bexec\b|shell:/.test(text0 + text2));
 
   // 書いた lib/data.ts は、準備の検査 urls の画面を開く呼び出しと import の確かめを通る。

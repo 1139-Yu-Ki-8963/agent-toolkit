@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
+// 目的: adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node adjust.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');

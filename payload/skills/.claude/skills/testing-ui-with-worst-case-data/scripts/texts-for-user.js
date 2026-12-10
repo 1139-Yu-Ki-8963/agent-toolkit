@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// ユーザーに見せる文面(質問、確認、宣言、中止の表示、完了の報告、崩れの一覧)を、一時フォルダの JSON から作る。値は、スクリプトが埋める。実行者は、標準出力の文を、そのままチャットに出す。
+// 目的: ユーザーに見せる文面(質問、確認、宣言、中止の表示、完了の報告、崩れの一覧)を、一時フォルダの JSON から作る。値は、スクリプトが埋める。実行者は、標準出力の文を、そのままチャットに出す。
+// 引数: <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ>] [種類ごとの引数]
+// 読むもの: <一時フォルダ> の confirmed-request.json、target.json、confirmed-input.json、compare.json ほか
+// 書くもの: 標準出力の文面。place-answer のときは confirmed-input.json、record-compare のときは compare.json
+// 終了コード: 0 は正常、2 は呼び出しの誤りか入力を読めない
 // 使い方: node texts-for-user.js <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ(既定は今のフォルダ)>] [種類ごとの引数]
 //   tools-question      step 1-4 の質問の文。--missing <不足しているツールの名前の一覧(読点かカンマ区切り)> --tools-dir <ツールのフォルダ>。
 //   target-question     step 2-5 の質問の文(確かめる部品のファイルか、画面のフォルダのパス)。

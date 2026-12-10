@@ -1,19 +1,22 @@
 #!/usr/bin/env node
-// 結果のファイル、元のテストケースの md、仕分け、突き合わせの表「テストケースの修正の提案」、記録の最後の節から、テスト結果のレポートの HTML を書く(step 7-3)。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node render-results-html.mjs <工程> <結果のファイルのパス>
+// 目的: 結果のファイル、元のテストケースの md、仕分け、突き合わせの表「テストケースの修正の提案」、記録の最後の節から、7 つの画面を持つテスト結果のレポートの HTML を書く(step 7-3)
+// 引数: <工程> <結果のファイルのパス>(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: 結果のファイル、cases/<工程>/ のテストケースの場所.txt が指す元の md と仕分け.md と突き合わせ.md と記録.md、secrets/users.env と secrets/generated.env(値は HTML に書かずに伏せる)
+// 書くもの: reports/結果-<工程>-<番号>.html(番号は結果のファイルと同じ。既にあるときは書かない)。1 行目に書いたパスを標準出力に出す
+// 終了コード: 0 は書けた、1 は同じ名前のファイルが既にある(上書きしない)、2 は呼び出しの誤りか、読むファイルがないか形が違うか、書けない
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
 // 書く先: reports/結果-<工程>-<番号>.html(番号は結果のファイル cases/<工程>/結果-<番号>.md と同じ。人が見る HTML は reports/ に置く)。1 行目に書いたパスを出す。
 // secrets/ の 2 つのファイルの利用者の _ID と _PASSWORD の値は、HTML に書くすべての字で「<パスワードの字>」に伏せる。
-// 終了コード: 0 は書けた、1 は同じ名前のファイルが既にある(上書きしない)、2 は呼び出しの誤りか、読むファイルがないか形が違うか、書けない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
+import { e2ePath } from './e2e-layout.mjs';
 
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
+const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 // 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
 // (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。
@@ -85,7 +88,8 @@ const VALUE = /^(合格|不合格\(アプリの不具合の候補\)|保留\((テ
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 const [stage, mdArg, ...extra] = process.argv.slice(2);
 if (!stage || !mdArg || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('render-results-html.mjs <工程> <結果のファイルのパス>');
-const CASES = `cases/${stage}`;
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const OUT_DIR = 'reports';
 const no = path.basename(mdArg).match(/^結果-(\d+)\.md$/)?.[1];
 if (!no) stop(`結果のファイルの名前が 結果-<番号>.md の形でない: ${mdArg}`);

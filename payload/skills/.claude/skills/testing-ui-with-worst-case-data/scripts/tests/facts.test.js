@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// facts.js のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
+// 目的: facts.js のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node facts.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -10,7 +14,7 @@ const { spawnSync } = require('child_process');
 const { checkFacts, finish, KINDS } = require('../facts.js');
 
 const SCRIPT = path.join(__dirname, '..', 'facts.js');
-const BASE = path.join(__dirname, 'facts-sample');
+const BASE = path.join(__dirname, '.fixtures', 'facts-sample');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'facts-test-'));
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
@@ -133,6 +137,11 @@ t('finish: 外れの回数は種類ごとに数える', () => {
   const v = { ok: false, violations: [{ path: 'a', reason: 'b' }], undecided: [] };
   const w = path.join(tmp, 'work-fin');
   assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 3]);
+});
+t('CLI: --form は、記入の種類ごとの形(assets/schemas/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--form', 'texts'], { encoding: 'utf8' });
+  assert.deepStrictEqual([r.status, r.stdout], [0, fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'schemas', 'texts.schema.json'), 'utf8')]);
+  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--form', 'nai']).status, 2);
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

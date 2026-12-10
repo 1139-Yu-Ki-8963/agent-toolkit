@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// prepare-e2e-folder.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。
+// 目的: prepare-e2e-folder.mjs が、work/.e2e/ を作り、git の除外にない行だけを足し、前の突き合わせの写しを 1 回だけ作ることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の prepare-e2e-folder.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

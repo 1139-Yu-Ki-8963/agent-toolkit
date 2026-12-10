@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>崩れのレポート</title><style>{{{style}}}</style></head><body>{{!
+}}<div class="app">{{!
+}}<nav aria-label="目次"><h1>{{screenName}} の崩れのレポート</h1><button type="button" data-view="summary" aria-current="true">まとめ</button><p>観点ごと</p>{{!
+}}{{#viewpoints}}<button type="button" data-view="{{viewId}}"><span>{{label}}</span><span class="r {{resultClass}}">{{resultText}}</span></button>{{/viewpoints}}{{!
+}}<p>そのほか</p><button type="button" data-view="conds">条件ごとの数</button></nav>{{!
+}}<main>{{!
+}}<section class="view" id="summary"><p class="lead">{{conclusion}}</p>{{!
+}}<div class="stats"><div class="stat on">直すところ<b>{{fixCount}} 件</b></div><div class="stat">決めてほしいこと<b>{{decisionCount}} 件</b></div><div class="stat">問題がなかった値<b>{{okValues}} 件</b></div></div>{{!
+}}<div class="box"><h3>点検した画面</h3><dl><dt>画面の名前</dt><dd>{{screenName}}</dd>{{#showTarget}}<dt>{{targetLabel}}</dt><dd class="mono">{{target}}</dd>{{/showTarget}}<dt>点検した範囲</dt><dd class="mono">{{scope}}</dd><dt>条件</dt><dd>{{conditionLabels}}</dd>{{#hasAdjusted}}<dt>合わせた所</dt><dd><ul style="margin:0;padding-left:1.2em">{{#adjusted}}<li>{{.}}</li>{{/adjusted}}</ul></dd>{{/hasAdjusted}}</dl></div>{{!
+}}<div class="box"><h3>直すところの一覧</h3>{{!
+}}{{#hasFixes}}<div class="tbl"><table><thead><tr><th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th></tr></thead><tbody>{{!
+}}{{#sortedFixes}}<tr class="go" data-fix="{{no}}" tabindex="0"><td class="no">{{no}}</td><td><span class="tag {{weightClass}}">{{weight}}</span></td><td>{{title}}</td><td>{{conditionsText}}</td><td>{{viewpointLabel}}</td></tr>{{/sortedFixes}}{{!
+}}</tbody></table></div>{{/hasFixes}}{{^hasFixes}}<p>なし</p>{{/hasFixes}}</div>{{!
+}}{{#hasBaseline}}<div class="box"><h3>ふだんの状態からある見た目</h3><p>ふだんのデータのふだんの幅でも、同じ所に同じ形で出ています。入れた値で起きたものではないので、直すところに数えていません。</p><div class="tbl"><table><thead><tr><th>起きること</th><th>出た所</th><th>出る条件</th></tr></thead><tbody>{{!
+}}{{#baseline}}<tr><td>{{kind}}</td><td>{{where}}</td><td>{{conditionsText}}</td></tr>{{/baseline}}{{!
+}}</tbody></table></div></div>{{/hasBaseline}}{{!
+}}<div class="box"><h3>点検の観点と結果</h3><div class="tbl"><table><thead><tr><th>観点</th><th>問い</th><th>答え</th><th>結果</th></tr></thead><tbody>{{!
+}}{{#viewpoints}}<tr class="go" data-view="{{viewId}}" tabindex="0"><td>{{label}}</td><td>{{question}}</td><td>{{answerText}}</td><td class="{{resultClass}}">{{resultText}}</td></tr>{{/viewpoints}}{{!
+}}</tbody></table></div></div>{{!
+}}<div class="box"><h3>この点検でしたこと</h3><p>{{didText}}</p>{{!
+}}<div class="two"><figure><figcaption><span class="tag d-sample">ふだんのデータ</span>ふだんの幅</figcaption><img alt="ふだんのデータの画面写真" src="{{overviewSample}}"></figure><figure><figcaption><span class="tag d-worst">点検用のデータ</span>ふだんの幅</figcaption><img alt="点検用のデータの画面写真" src="{{overviewWorst}}"></figure></div></div></section>{{!
+}}{{#viewpoints}}<section class="view" id="{{viewId}}" hidden><h2>{{label}}</h2><div class="box"><dl><dt>問い</dt><dd>{{question}}</dd><dt>答え</dt><dd><span class="{{resultClass}}">{{#answer}}{{>refs}}{{/answer}}</span></dd><dt>入れた値</dt><dd>{{!
+}}{{#valuesNoneLayout}}<p>なし(値によらない)</p>{{/valuesNoneLayout}}{{#valuesList}}<ul class="vals">{{#valueItems}}<li>{{.}}</li>{{/valueItems}}</ul>{{/valuesList}}{{#valuesNone}}<p>なし</p>{{/valuesNone}}{{!
+}}</dd></dl></div>{{!
+}}{{#hasPager}}<p>この観点の直すところは {{pagerCount}} 件です(まとめの一覧の {{pagerNos}} 番)。1 件ずつ出します。</p><div class="pager"><button class="prev" type="button">前へ</button>{{#pagerButtons}}<button type="button" aria-label="直すところ {{no}}" data-no="{{no}}">{{index}}</button>{{/pagerButtons}}<button class="next" type="button">次へ</button><span class="pos">1 / {{pagerCount}} 件目</span></div>{{/hasPager}}{{!
+}}{{#fixCards}}<article class="box fix" data-no="{{no}}"><div class="pager-head" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h4 style="font-size:15px;color:var(--ink)">直すところ {{no}}</h4><span class="tag {{weightClass}}">{{weight}}</span></div>{{!
+}}<h3>{{title}}</h3><div class="two"><div class="want"><h4>本来の表示</h4><p>{{#expected}}{{>refs}}{{/expected}}</p></div><div class="got"><h4>実際の表示</h4><p>{{#actual}}{{>refs}}{{/actual}}</p></div></div>{{!
+}}<dl><dt>入れた値(項目)</dt><dd>{{valueText}}</dd></dl>{{!
+}}<div class="photos" style="display:flex;flex-direction:column;gap:10px"><div class="two">{{!
+}}<figure><figcaption><span class="tag d-sample">ふだんのデータ</span>{{conditionLabel}}</figcaption><img alt="{{sampleAlt}}" src="{{sampleCrop}}" data-crop="{{sampleCrop}}" data-full="{{sampleFull}}"></figure>{{!
+}}<figure><figcaption><span class="tag d-worst">{{worstTag}}</span>{{conditionLabel}}</figcaption><img alt="{{worstAlt}}" src="{{worstCrop}}" data-crop="{{worstCrop}}" data-full="{{worstFull}}"></figure>{{!
+}}</div><button class="whole" type="button">画面の全体を見る</button></div>{{!
+}}<dl><dt>赤い枠が囲んでいる所</dt><dd>{{frameText}}</dd><dt>直し方</dt><dd>{{#fix}}{{>refs}}{{/fix}}</dd><dt>直す場所</dt><dd class="mono">{{whereText}}</dd></dl></article>{{/fixCards}}{{!
+}}{{#decisionCards}}<article class="box"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h4 style="font-size:15px;color:var(--ink)">決めてほしいこと {{no}}</h4><span class="tag decide">決める</span></div><h3>{{title}}</h3>{{!
+}}<div class="two"><div class="want"><h4>本来の表示</h4><p>{{#expected}}{{>refs}}{{/expected}}</p></div><div class="got"><h4>実際の表示</h4><p>{{#actual}}{{>refs}}{{/actual}}</p></div></div>{{!
+}}<dl><dt>入れた値(項目)</dt><dd>{{valueText}}</dd><dt>出る条件</dt><dd>{{conditionsText}}</dd><dt>候補</dt><dd>{{#candidates}}{{>refs}}{{/candidates}}</dd><dt>勧めと理由</dt><dd>{{#recommend}}{{>refs}}{{/recommend}}</dd></dl></article>{{/decisionCards}}{{!
+}}</section>{{/viewpoints}}{{!
+}}<section class="view" id="conds" hidden><h2>条件ごとの数</h2><div class="box"><div class="tbl"><table style="min-width:320px"><thead><tr><th>条件</th><th>直すところ</th></tr></thead><tbody>{{!
+}}{{#conditions}}<tr><td>{{label}}</td><td class="no">{{fixCount}} 件</td></tr>{{/conditions}}{{!
+}}</tbody></table></div></div></section>{{!
+}}</main></div><script>{{{script}}}</script></body></html>

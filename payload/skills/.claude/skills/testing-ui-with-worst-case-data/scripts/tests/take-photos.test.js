@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// take-photos.js のテスト。切り出しと全体の範囲の決め方、赤い枠の色と太さと 3 か所までの数、はみ出しを隠す外側の要素の箱で枠を止めること、測った条件の画面の幅のまま撮ること、まとめの 1 組と直すところごとの 1 組だけを撮ることと、引数の誤りを確かめ、API の道(storageState で開き、?data= を付けず、行を状態の行に替えて撮ること)を、tests/api-sample の見本の画面で確かめる。
+// 目的: take-photos.js のテスト。切り出しと全体の範囲の決め方、赤い枠の色と太さと 3 か所までの数、はみ出しを隠す外側の要素の箱で枠を止めること、測った条件の画面の幅のまま撮ること、まとめの 1 組と直すところごとの 1 組だけを撮ることと、引数の誤りを確かめ、API の道(storageState で開き、?data= を付けず、行を状態の行に替えて撮ること)を、tests/api-sample の見本の画面で確かめる。
+// 引数: [<ツールのフォルダ>](node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node take-photos.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -146,7 +150,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
         const d = fs.mkdtempSync(path.join(tmp, 'same-'));
         dirs.push(d);
         fs.writeFileSync(path.join(d, 'values.json'), '{}');
-        fs.writeFileSync(path.join(d, 'm.json'), JSON.stringify({ tools: TOOLS, outDir: d, values: path.join(d, 'values.json'), root: path.join(__dirname, 'photos-sample'), page: 'list.html', actualWidth: 1280, maxWidth: 1920, height: 900 }));
+        fs.writeFileSync(path.join(d, 'm.json'), JSON.stringify({ tools: TOOLS, outDir: d, values: path.join(d, 'values.json'), root: path.join(__dirname, '.fixtures', 'photos-sample'), page: 'list.html', actualWidth: 1280, maxWidth: 1920, height: 900 }));
         fs.writeFileSync(path.join(d, 'draft.json'), JSON.stringify({ fixes: Array.from({ length: 12 }, (_, k) => fix(k + 1, ['normal', 'narrow', 'wide'][k % 3], [[0, k % 3]], [[0, k % 3]])) }));
         runs.push(new Promise(done => { const p = require('child_process').spawn(process.execPath, [SCRIPT, path.join(d, 'm.json')], { cwd: d }); let err = ''; p.stderr.on('data', x => { err += x; }); p.on('close', code => done({ code, err })); }));
       }
@@ -174,7 +178,7 @@ const pngWidth = f => fs.readFileSync(f).readUInt32BE(16);
     });
     const http = require('http');
     const { spawn } = require('child_process');
-    const SAMPLE = path.join(__dirname, 'api-sample');
+    const SAMPLE = path.join(__dirname, '.fixtures', 'api-sample');
     const seen = [];
     const app = http.createServer((req, res) => {
       const u = new URL(req.url, 'http://127.0.0.1'); seen.push(req.url);

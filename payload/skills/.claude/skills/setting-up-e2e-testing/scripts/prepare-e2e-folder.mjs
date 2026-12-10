@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// アプリのリポジトリに e2e/work/.e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る(step 3-3)。
+// 目的: アプリのリポジトリに e2e/work/.e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る
+// 引数: "<アプリのリポジトリのパス>" <工程>(工程が「土台」のときは、前の突き合わせの写しを作らない)
+// 読むもの: <アプリのリポジトリ>/.git/info/exclude、e2e/cases/<工程>/突き合わせ.md、このスクリプトの 1 つ上の assets/e2e-layout.json(scripts/e2e-layout.mjs から)
+// 書くもの: e2e/work/.e2e/、.git/info/exclude に足す行、e2e/work/.e2e/突き合わせ-<工程>.前.md
+// 終了コード: 0 は書けた。2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した
 // 前の突き合わせの写しは、e2e/cases/<工程>/突き合わせ.md を e2e/work/.e2e/突き合わせ-<工程>.前.md に写したもの。
-// 使い方: node prepare-e2e-folder.mjs <アプリのリポジトリのパス> <工程>(工程が「土台」のときは、前の突き合わせの写しを作らない)
-// 終了コード: 0 は書けた、2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

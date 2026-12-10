@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// lib/data.ts の印の間に、テスト用の DB の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)を書く。
-// 使い方: node write-db-crud.mjs <e2e のフォルダ> <sqlite か postgres か mysql か sqlserver>
-// 終了コード: 0 は書けた、2 は呼び出しの誤りか、印が片方だけか順が逆か 2 組以上あるか、書けないとき。印の外の行は変えない。
+// 目的: lib/data.ts の全体を、info/準備情報.json の データ.db.kind に合う 4 つの DB(sqlite、postgres、mysql、sqlserver)の汎用の操作(insertRows、selectRows、countWhere、listColumns、maxOf、updateRows、deleteRows)で作り直す。プロジェクトが持つ lib/data.ts は上書きしない
+// 引数: "<e2e のフォルダ>" <sqlite か postgres か mysql か sqlserver>
+// 読むもの: <e2e のフォルダ>/lib/data.ts(あるときだけ。頭にプロジェクトが持つ行があるかと、中身が同じかを見る)
+// 書くもの: <e2e のフォルダ>/lib/data.ts
+// 終了コード: 0 は書けたか、中身が同じで書かなかった。3 はプロジェクトが持つ lib/data.ts なので書かなかった。2 は呼び出しの誤りか、書けない
 // 書く TypeScript は、node が型を外してそのまま実行できる形(enum、namespace、引数のプロパティを使わない)で、テンプレートの文字列を使わない。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,8 +13,10 @@ const [dir, kind] = process.argv.slice(2);
 const usage = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
 if (!dir || !KINDS.includes(kind)) usage(`write-db-crud.mjs <e2e のフォルダ> <${KINDS.join(' か ')}>`);
 if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`フォルダがない: ${dir}`);
-const BEGIN = '// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──';
-const END = '// ── 汎用の DB の操作、ここまで ──';
+// 頭の 2 行。1 行目は雛形の名前と版、2 行目は持ち主。2 行目がプロジェクトの行のファイルは、プロジェクトが書いたので上書きしない(4 つ以外の DB のとき)。
+export const VERSION = '2.0.0';
+export const HEAD = ['// 雛形: lib/data.ts(write-db-crud.mjs) ' + VERSION, '// スキルが作り直す。手で直さない。4 つ以外の DB のときは、プロジェクトが書き、この行を「// プロジェクトが持つ。スキルは上書きしない」にする'];
+export const PROJECT_LINE = '// プロジェクトが持つ。スキルは上書きしない';
 
 // DB の種類によらない型と、値の確かめと、where の組み立てと、7 つの操作。
 // DB の種類ごとの部分は、crudName(列の名前の逃がし)、crudTable(表の名前の逃がし。「<スキーマ>.<表>」は「.」で分けて 1 つずつ逃がす)、crudStarts(頭の一致)、CRUD_COLUMNS_SQL(表と列の一覧。列ごとに、既定の値を持つか dflt と、文字の長さの上限 len も読む)、crudRows(読む文)、crudInsert(1 行の作成)、crudChange(1 つの更新か削除)を持つ。
@@ -261,17 +265,19 @@ function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) =>
 }`;
 
 const PARTS = { sqlite: [SQLITE, RETURNING], postgres: [POSTGRES, RETURNING], mysql: [MYSQL], sqlserver: [SQLSERVER] };
-const block = [BEGIN, ...PARTS[kind], COMMON, END].join('\n');
+const after = [...HEAD, ...PARTS[kind], COMMON].join('\n') + '\n';
 const file = path.join(dir, 'lib', 'data.ts');
+const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+// 頭の 5 行のどれかにプロジェクトの行があれば、プロジェクトが持つファイルとして書かない。
+if (before.split('\n').slice(0, 5).some((l) => l.trim() === PROJECT_LINE)) {
+  console.log('書かなかった: lib/data.ts はプロジェクトが持つ(頭に「' + PROJECT_LINE + '」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる');
+  process.exit(3);
+}
+if (before === after) { console.log(`変更なし: lib/data.ts(${kind})`); process.exit(0); }
 try {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const a = before.indexOf(BEGIN);
-  const b = before.indexOf(END);
-  if ((a < 0) !== (b < 0) || b < a || before.indexOf(BEGIN, a + 1) >= 0 || before.indexOf(END, b + 1) >= 0) usage('lib/data.ts の印が、片方だけか、順が逆か、2 組以上ある(印を 1 組に直してから実行する)');
-  const after = a < 0 ? before + (before === '' ? '' : before.endsWith('\n') ? '\n' : '\n\n') + block + '\n' : before.slice(0, a) + block + before.slice(b + END.length);
   fs.writeFileSync(file, after);
-  console.log(`書いた: lib/data.ts(${kind}。${a < 0 ? '末尾に足した' : '印の間を書き換えた'})`);
+  console.log(`書いた: lib/data.ts(${kind}。全体を作り直した)`);
 } catch (e) {
   usage(`lib/data.ts を書けない: ${e.message}`);
 }

@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// 落ちたテストを 1 ファイルずつ 5 回続けて実行し、--retries のときは全行を retries 2 で実行する(step 5-1)。
-// 使い方: <e2e のフォルダ> をカレントのフォルダにして node repeat-failed-tests.mjs <工程> --ids <ID,ID,...> [--retries]
-// 終了コード: 0 は実行できた、2 は呼び出しの誤りか、読むファイルがない。
+// 目的: 落ちたテストを 1 ファイルずつ 5 回続けて実行し、--retries のときは全行を retries 2 で実行する(step 5-1)
+// 引数: <工程> --ids <ID,ID,...> [--retries](<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: cases/<工程>/<工程>-<ID>.e2e.ts、package.json の scripts
+// 書くもの: work/results/repeat/<工程>-<ID>/、work/results/retry/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、ID ごとの合格の回数と retries の status の JSON を出す
+// 終了コード: 0 は実行できた、2 は呼び出しの誤りか、読むファイルがない
 // 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/ に書く。e2e の実行の結果は work/results/ の下に書く。標準出力の最後の行は、ID ごとの合格の回数と retries の status の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...rest] = process.argv.slice(2);
 const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
@@ -23,7 +26,7 @@ let pkg;
 try { pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); } catch { stop('package.json を読めない'); }
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
 // テストのファイルは cases/<工程>/<工程>-<ID>.e2e.ts。
-const fileOf = (id) => `cases/${stage}/${stage}-${id}.e2e.ts`;
+const fileOf = (id) => e2ePath('.', 'cases/<工程>/<工程>-<ID>.e2e.ts', { 工程: stage, ID: id });
 for (const id of ids) if (!fs.existsSync(fileOf(id))) stop(`テストのファイルがない: ${fileOf(id)}`);
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。

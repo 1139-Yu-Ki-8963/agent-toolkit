@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// テストのファイルを静的に確かめる(step 3-7)。カレントのフォルダは <e2e のフォルダ>。
-// 使い方: node check-test-files.mjs <工程>
-// 終了コード: 0 は合格、1 は違反あり、2 は呼び出しの誤りか、読むファイルがない。
+// 目的: テストのファイルと、テストが呼ぶ準備の部品を静的に確かめる(行ごとの始まりの画面だけを開くこと、確かめる文が期待結果のままであること、パスワードを字のまま持たないこと、session と credentials.user( の引数を userFor(<呼び名>) で書くこと、screen.locator( を呼ばないことを含む)(step 3-7)
+// 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
+// 読むもの: cases/<工程>/ と lib/ のコードのファイル、e2e.config.ts、info/準備情報.json、テストケースの場所.txt が指す元の md、突き合わせ.md、secrets/users.env と secrets/generated.env(値は出さない)
+// 書くもの: なし(違反を 1 行 1 件で標準出力に出す。秘密の値は伏せる)
+// 終了コード: 0 は合格、1 は違反あり、2 は呼び出しの誤りか、読むファイルがない
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { maskText } from './read-masked.mjs';
+import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 const errors = [];
@@ -15,8 +18,9 @@ let mask = (m) => maskText(m);
 const usage = (m) => { console.log(`呼び出しの誤り: ${mask(m)}`); process.exit(2); };
 if (!stage) usage('check-test-files.mjs <工程>');
 // 工程ごとのファイル(テストのファイル、場所のファイル)は cases/<工程>/ に、準備情報は info/ に置く。
-const CASES = `cases/${stage}`;
-const INFO = 'info/準備情報.json';
+// 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+const INFO = e2ePath('.', 'info/準備情報.json');
 if (!fs.existsSync(CASES)) usage(`フォルダがない: ${CASES}`);
 if (!fs.existsSync('e2e.config.ts')) usage('ファイルがない: e2e.config.ts');
 if (!fs.existsSync(INFO)) usage(`ファイルがない: ${INFO}`);
@@ -555,7 +559,7 @@ try { info = JSON.parse(read(INFO)); } catch { usage(`${INFO} が JSON でない
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = ['secrets/users.env', 'secrets/generated.env'];
+const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 // 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
 // (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。

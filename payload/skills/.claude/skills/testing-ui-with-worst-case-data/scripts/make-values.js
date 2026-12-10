@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// 項目ごとの型、必須か、止まる項目か、画面の名前と、ふだんの 1 行から、型ごとの決まった値を、観点ごとの 14 行の決まった並びにして、点検用のデータの組と、入れた値の一覧を書く。
+// 目的: 項目ごとの型、必須か、止まる項目か、画面の名前と、ふだんの 1 行から、型ごとの決まった値を、観点ごとの 14 行の決まった並びにして、点検用のデータの組と、入れた値の一覧を書く。
+// 引数: <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス> か、--data <values.json のパス> <書くパス> (--window | --module | --json) [--name <変数の名前>]
+// 読むもの: items.json か values.json
+// 書くもの: 点検用の値の JSON(values.json)か、点検用のデータのファイル
+// 終了コード: 0 は正常、2 は呼び出しの誤り
 // 使い方: node make-values.js <項目の型の一覧の JSON のパス> <点検用の値の JSON を書くパス>
 //         node make-values.js --data <values.json のパス> <点検用のデータのファイルを書くパス> (--window | --module | --json) [--name <変数の名前>]
 // --data: values.json の sets を、値を変えずに入れた点検用のデータのファイルを書く。--window は「window.<変数の名前> = <sets>;」、--module は「export const <変数の名前> = <sets>;」、--json は sets の JSON だけを書く。--window と --module は --name を要る(--json は要らない)。

@@ -1,0 +1,164 @@
+{
+  "version": "2.0.0",
+  "skills": {
+    "setting-up-e2e-testing": "準備のスキル",
+    "testing-ui-with-worst-case-data": "UI を壊すスキル",
+    "automating-e2e-test-execution": "実行のスキル"
+  },
+  "owners": [
+    { "name": "スキル本体", "meaning": "スキルの scripts/ と assets/ にあり、e2e/ に写さない。スキルを入れ直すと新しくなる" },
+    { "name": "スキルが作り直してよい", "meaning": "スキルが、実行のたびに、決まった手順で作り直す。人が直しても、次の実行で消える" },
+    { "name": "プロジェクト", "meaning": "スキルが初回だけ雛形から作り、以後は上書きしない。アプリに合わせて誰が改造してもよく、合否はスキルの確かめのスクリプトが決める" },
+    { "name": "使う人", "meaning": "使う人が置くか、使う人が実行するコマンドが書く。スキルは中身を開かない" }
+  ],
+  "skillBody": [
+    "崩れを起こす値",
+    "崩れの測り方",
+    "画面写真の撮り方",
+    "崩れのレポートと結果のレポートと準備情報の HTML の作り方",
+    "準備の検査",
+    "プロジェクトが持つ部品の合否の確かめ"
+  ],
+  "projectHeader": [
+    "// 雛形: <雛形の名前> <版>",
+    "// プロジェクトが持つ。スキルは上書きしない"
+  ],
+  "rootFiles": ["package.json", "package-lock.json", ".npmrc", "e2e.config.ts"],
+  "gitExclude": ["e2e/secrets/", "e2e/work/", "e2e/node_modules", "e2e/.npm-cache/", "e2e/.config/"],
+  "kitMarks": ["e2e.config.ts", "info/準備情報.json"],
+  "places": [
+    { "path": "package.json", "what": "e2e の道具の版を決めるファイル(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "package-lock.json", "what": "e2e の道具の版の固定(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": ".npmrc", "what": "npm の設定(npm が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "e2e.config.ts", "what": "e2e の設定(e2e が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "info/", "what": "準備の情報のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "info/準備情報.json", "what": "準備情報(AI とスクリプトが読む元のデータ。プロジェクトが持つ部品の一覧を含む)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "delete": [] },
+    { "path": "info/記録-土台.md", "what": "テストケースの md がない土台の実行の記録", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "lib/", "what": "アプリ共通の部品のフォルダ", "owner": "プロジェクト", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "lib/run-e2e.mjs", "what": "e2e を呼ぶスクリプト", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "lib/data.ts", "what": "4 つの DB(sqlite、postgres、mysql、sqlserver)の汎用の操作。ほかの DB のときは、プロジェクトが書き、頭の行で持ち主をプロジェクトに変える", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "lib/準備の確かめ-土台.e2e.ts", "what": "テスト用の DB の操作の準備の確かめ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "lib/auth.setup.e2e.ts", "what": "役割ごとのログインの setup", "owner": "プロジェクト", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "lib/users.mjs", "what": "このアプリでの利用者の足し方と消し方と、secrets/ の利用者を役割で引く部品", "owner": "プロジェクト", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "lib/services/**", "what": "テスト用の環境の立ち上げと片付け", "owner": "プロジェクト", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "lib/fixtures.ts", "what": "テストデータの fixture", "owner": "プロジェクト", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "lib/<補助の設定ファイル>", "what": "起動の補助の設定ファイル(要るアプリだけ)", "owner": "プロジェクト", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "lib/<部品>.ts", "what": "テストが使うアプリ共通のほかの部品(画面をたどる部品ほか)", "owner": "プロジェクト", "create": ["automating-e2e-test-execution"], "read": [], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "secrets/", "what": "秘密のフォルダ", "owner": "使う人", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "secrets/users.env", "what": "既にある利用者(使う人が置く。スクリプトだけが読む)", "owner": "使う人", "create": [], "read": ["setting-up-e2e-testing", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "secrets/generated.env", "what": "足した利用者の乱数のパスワード(使う人が実行するスクリプトが書く)", "owner": "使う人", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "cases/<工程>/", "what": "テストケースの md 1 つにつき 1 フォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "cases/<工程>/テストケースの場所.txt", "what": "元のテストケースの md の絶対パスの 1 行", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "cases/<工程>/テストデータの計画.md", "what": "テストデータの計画", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "cases/<工程>/突き合わせ.md", "what": "突き合わせ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "cases/<工程>/記録.md", "what": "記録", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing", "automating-e2e-test-execution"], "read": ["automating-e2e-test-execution"], "rewrite": ["automating-e2e-test-execution"], "delete": [] },
+    { "path": "cases/<工程>/準備の確かめ.e2e.ts", "what": "行ごとの準備の確かめ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "cases/<工程>/試し-<ID>.e2e.ts", "what": "試しのテストのファイル(試しの間だけ)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": ["setting-up-e2e-testing"] },
+    { "path": "cases/<工程>/<工程>-<ID>.e2e.ts", "what": "テストケースの 1 行ごとのテストのファイル", "owner": "スキルが作り直してよい", "create": ["automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": ["automating-e2e-test-execution"] },
+    { "path": "cases/<工程>/仕分け.md", "what": "落ちたテストの仕分け", "owner": "スキルが作り直してよい", "create": ["automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "cases/<工程>/結果-<番号>.md", "what": "行ごとの結果のファイル", "owner": "スキルが作り直してよい", "create": ["automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "screens/<画面>/", "what": "画面 1 つにつき 1 フォルダ", "owner": "プロジェクト", "create": ["testing-ui-with-worst-case-data"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "screens/<画面>/adapter.ts", "what": "画面の振る舞いに合わせる 4 つの差し込み口", "owner": "プロジェクト", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": ["testing-ui-with-worst-case-data"], "delete": [] },
+    { "path": "screens/<画面>/adapter-notes.json", "what": "調べて合わせた記録", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
+    { "path": "screens/<画面>/adjust.json", "what": "合わせ方(合わせたときだけ)", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
+    { "path": "reports/", "what": "人が見る HTML のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "reports/準備情報.html", "what": "E2E テスト準備情報", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "reports/<画面>.崩れのレポート.html", "what": "崩れのレポート", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "reports/結果-<工程>-<番号>.html", "what": "テスト結果のレポート", "owner": "スキルが作り直してよい", "create": ["automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "work/", "what": "実行のたびに入れ替わるもののフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "work/results/**", "what": "e2e の実行の結果", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing", "automating-e2e-test-execution"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "work/logs/**", "what": "実行の出力とアプリのログと、件数の前後", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing", "automating-e2e-test-execution"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "work/.e2e/**", "what": "e2e の output(ログインの状態、trace)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": "work/.e2e/try-files/**", "what": "試しのテストのファイル", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": ["automating-e2e-test-execution"] },
+    { "path": "work/.e2e/突き合わせ-<工程>.前.md", "what": "突き合わせを書く前の写し", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "work/.e2e-db/**", "what": "テスト用の DB のファイルと設定の写し", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "work/実行の方法の確認/**", "what": "実行の方法を確かめる一時のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": ["setting-up-e2e-testing"] },
+    { "path": "work/worst-case/**", "what": "UI を壊すスキルの点検のテスト(実行中だけ)", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": [], "rewrite": [], "delete": ["testing-ui-with-worst-case-data"] },
+    { "path": "node_modules/**", "what": "道具", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
+    { "path": ".npm-cache/**", "what": "道具の取得の写し", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": [], "rewrite": [], "delete": [] },
+    { "path": ".config/**", "what": "道具の設定(e2e の利用データの送信の設定)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-testing"], "read": ["automating-e2e-test-execution"], "rewrite": [], "delete": [] }
+  ],
+  "projectParts": [
+    { "path": "lib/auth.setup.e2e.ts", "form": "役割ごとの setup。ログインの状態を work/ に残す", "functions": [], "check": "役割ごとにログインできる", "firstSkill": "setting-up-e2e-testing" },
+    { "path": "lib/users.mjs", "form": "addUser(役割, db) が { id } を返す。removeUsers(db) が消した数を返す。db は lib/data.ts と同じ接続", "functions": [
+      { "name": "addUser", "args": "役割, db", "returns": "{ id }" },
+      { "name": "removeUsers", "args": "db", "returns": "消した数" },
+      { "name": "addedRoles", "args": "なし(値)", "returns": "サービスが足す利用者の役割の配列" },
+      { "name": "users", "args": "なし(値)", "returns": "{ name, role } の配列" },
+      { "name": "userFor", "args": "呼び名", "returns": "利用者の名前" },
+      { "name": "loginUsers", "args": "なし(値)", "returns": "ログインの setup がログインする利用者の配列" },
+      { "name": "credentialsFromSecrets", "args": "なし", "returns": "{ <名前>: { username, password } }" }
+    ], "check": "足した利用者でログインでき、その役割で画面が開き、消したら件数が戻る", "firstSkill": "setting-up-e2e-testing" },
+    { "path": "lib/services/", "form": "立ち上げと片付け。件数の前後を work/logs/ に書く", "functions": [], "check": "応答がある。件数が戻る", "firstSkill": "setting-up-e2e-testing" },
+    { "path": "lib/fixtures.ts", "form": "テストデータを作って消す fixture", "functions": [], "check": "上の部品の確かめを通す", "firstSkill": "setting-up-e2e-testing" },
+    { "path": "screens/<画面>/adapter.ts", "form": "4 つの差し込み口", "functions": [
+      { "name": "afterOpen", "args": "画面を開いた直後", "returns": "なし" },
+      { "name": "narrow", "args": "絞り込む所", "returns": "なし" },
+      { "name": "waitShown", "args": "行が出るのを待つ所", "returns": "なし" },
+      { "name": "patchRow", "args": "DB に入れる前の 1 行", "returns": "直した 1 行" }
+    ], "check": "受け付けた行が、すべて画面に出る", "firstSkill": "testing-ui-with-worst-case-data" },
+    { "path": "lib/<部品>.ts", "form": "自由", "functions": [], "check": "上の部品の確かめを通す", "firstSkill": "誰でも" }
+  ],
+  "growth": [
+    { "when": "画面が 1 つ増える", "adds": ["screens/<画面>/", "reports/<画面>.崩れのレポート.html"] },
+    { "when": "テストケースの md が 1 つ増える", "adds": ["cases/<工程>/", "reports/結果-<工程>-<番号>.html"] },
+    { "when": "どちらが増えても", "adds": [], "note": "info/、lib/、secrets/ は増えない" }
+  ],
+  "layers": [
+    { "name": "汎用", "decidedBy": "スキルのスクリプトが決め、改造しない", "items": [
+      { "what": "e2e の道具と e2e/ の決まり" },
+      { "what": "4 つの DB の汎用の操作" },
+      { "what": "件数を数えて戻ったかを確かめること" },
+      { "what": "崩れを起こす値と測り方と写真とレポート" },
+      { "what": "パスワードの扱いの決まり" },
+      { "what": "合否の決め方" }
+    ] },
+    { "name": "調べて書く", "decidedBy": "アプリや画面ごとに違う。AI が調べて決まった場所に書き、スクリプトが合否を決める", "items": [
+      { "what": "ログインの仕組み", "where": "lib/auth.setup.e2e.ts" },
+      { "what": "利用者の足し方と消し方と権限の付け方", "where": "lib/users.mjs" },
+      { "what": "テスト環境の形", "where": "lib/services/" },
+      { "what": "DB の作り", "where": "info/準備情報.json の記入" },
+      { "what": "画面が行を読む作り", "where": "screens/<画面>/ の記入" },
+      { "what": "画面の振る舞い", "where": "screens/<画面>/adapter.ts" },
+      { "what": "項目にならない列", "where": "項目の記入" }
+    ] },
+    { "name": "プロジェクトが用意する", "decidedBy": "スキルでは越えられない。欠けて越えられないときだけ止まり、用意してもらうものを示す", "items": [
+      { "what": "既にある利用者", "where": "secrets/users.env" },
+      { "what": "コードの外の仕組みで利用者が決まるもの(製品のライセンス、外部の認証、多要素認証)" },
+      { "what": "テスト環境に利用者やデータを足してよいかの決まり" },
+      { "what": "権限の設定に足す読み取り禁止の 1 行", "where": "Read(./e2e/secrets/**)" }
+    ] }
+  ],
+  "passwords": [
+    "秘密は secrets/ だけに置く。ほかのフォルダ、準備情報、記録、レポート、チャットに、パスワードの値を書かない。",
+    "既にある利用者は、使う人が secrets/users.env に、利用者ごとに E2E_USER_<名前>_ID、E2E_USER_<名前>_ROLE、E2E_USER_<名前>_PASSWORD の 3 行で置く。",
+    "secrets/ のファイルは、スクリプトだけが読む。AI は開かない。スクリプトは、パスワードの値を出力に出さない。",
+    "足した利用者の ID は e2e- で始まり、パスワードは、使う人が実行するスクリプトが乱数で作って secrets/generated.env に書く。",
+    "使う人は、権限の設定に読み取り禁止の 1 行 Read(./e2e/secrets/**) を足す。スキルは、権限の設定を書き換えない。"
+  ],
+  "legacy": [
+    { "from": "準備情報.json", "to": "info/準備情報.json" },
+    { "from": "記録-土台.md", "to": "info/記録-土台.md" },
+    { "from": "記録-<工程>.md", "to": "cases/<工程>/記録.md" },
+    { "from": "テストケースの場所-<工程>.txt", "to": "cases/<工程>/テストケースの場所.txt" },
+    { "from": "テストデータの計画-<工程>.md", "to": "cases/<工程>/テストデータの計画.md" },
+    { "from": "突き合わせ-<工程>.md", "to": "cases/<工程>/突き合わせ.md" },
+    { "from": "仕分け-<工程>.md", "to": "cases/<工程>/仕分け.md" },
+    { "from": "結果-<工程>-<番号>.md", "to": "cases/<工程>/結果-<番号>.md" },
+    { "from": "準備情報.html", "to": "reports/準備情報.html" },
+    { "from": "tools/run-e2e.mjs", "to": "lib/run-e2e.mjs" },
+    { "from": "services/", "to": "lib/services/" },
+    { "from": "prep/data.ts", "to": "lib/data.ts" },
+    { "from": "tests/fixtures.ts", "to": "lib/fixtures.ts" },
+    { "from": "tests/auth.setup.e2e.ts", "to": "lib/auth.setup.e2e.ts" },
+    { "from": "tests/準備の確かめ-土台.e2e.ts", "to": "lib/準備の確かめ-土台.e2e.ts" },
+    { "from": "tests/準備の確かめ-<工程>.e2e.ts", "to": "cases/<工程>/準備の確かめ.e2e.ts" },
+    { "from": "tests/<工程>-<ID>.e2e.ts", "to": "cases/<工程>/<工程>-<ID>.e2e.ts" },
+    { "from": "<補助の設定ファイル>", "to": "lib/<補助の設定ファイル>" },
+    { "from": ".env.local", "to": "secrets/generated.env" },
+    { "from": "results/", "to": "work/results/" },
+    { "from": "logs/", "to": "work/logs/" },
+    { "from": ".e2e/", "to": "work/.e2e/" },
+    { "from": ".e2e-db/", "to": "work/.e2e-db/" }
+  ]
+}

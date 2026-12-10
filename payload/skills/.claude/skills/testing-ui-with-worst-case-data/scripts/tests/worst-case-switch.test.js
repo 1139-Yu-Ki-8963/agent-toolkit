@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// worst-case-switch.js のテスト。最小の偽の document の上で、?data= の読み取り、worstCasePick、worstCaseUrl、切り替えの出し方(6 つの状態の名前、属性、下の中央の固定、動きなし、選んだ状態)、?data= がないときと enabled が false のときに出さないこと、DOMContentLoaded で出ること、クリックで URL に状態が残ることを確かめる。
+// 目的: worst-case-switch.js のテスト。最小の偽の document の上で、?data= の読み取り、worstCasePick、worstCaseUrl、切り替えの出し方(6 つの状態の名前、属性、下の中央の固定、動きなし、選んだ状態)、?data= がないときと enabled が false のときに出さないこと、DOMContentLoaded で出ること、クリックで URL に状態が残ることを確かめる。
+// 引数: なし(node で直接実行する)
+// 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
+// 書くもの: なし
+// 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node worst-case-switch.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 const assert = require('assert');
@@ -7,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'worst-case-switch.js'), 'utf8');
+const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'worst-case-switch.js'), 'utf8');
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
 

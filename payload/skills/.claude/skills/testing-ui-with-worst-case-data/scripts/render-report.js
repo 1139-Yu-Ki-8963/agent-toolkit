@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// レポートの中身の JSON と写真の一覧の JSON を、雛形(references/崩れのレポートの HTML の雛形.md の mustache の雛形)に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。スクリプトは、HTML の文字列を組み立てず、値(文字列、数、真偽、配列)の組を作って雛形に渡す。
+// 目的: レポートの中身の JSON と写真の一覧の JSON を、雛形(assets/report/ の mustache の雛形)に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。スクリプトは、HTML の文字列を組み立てず、値(文字列、数、真偽、配列)の組を作って雛形に渡す。
+// 引数: <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
+// 読むもの: report.json、photos.json、写真のファイル、assets/report/ の雛形
+// 書くもの: <書き出す HTML のパス>(崩れのレポート)
+// 終了コード: 0 は正常、2 は呼び出しの誤り
 // 使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
 // 入力: レポートの中身の任意の欄 adjusted(合わせた所の文字列の配列)が空でないときだけ、まとめの「点検した画面」に「合わせた所」を 1 行ずつ出す。fixes の where は [{ file, line, text }] の配列とし、HTML には「file:line(text)」を読点で並べて出す(text が空のときは「file:line」)。
 // 終了コード: 0 は正常(標準出力に「書いた:」で始まる 1 行)、2 は呼び出しの誤り(引数の数の誤りと、JSON か画面写真か雛形を読めないか形が違うか HTML を書けないこと。標準エラーに「失敗:」か「使い方:」)。
@@ -8,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { tool } = require('./tool.js');
 
-const TEMPLATE = path.join(__dirname, '..', 'references', '崩れのレポートの HTML の雛形.md');
+const TEMPLATE = path.join(__dirname, '..', 'assets', 'report');
 const WEIGHT = { '使う人が困る': 'w1', '読みにくい': 'w2', '気になる': 'w3' };
 const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out', '一部だけ点検': 'r-out' };
 const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
@@ -18,13 +22,18 @@ const screenName = d => (typeof d.name === 'string' && d.name.trim() !== '' ? d.
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
-// 雛形のファイルの、言語名ごとのコードブロックの中身を返す。html の雛形の末尾には、改行を 1 つ足す。
-function loadTemplate(file) {
-  const md = fs.readFileSync(file || TEMPLATE, 'utf8');
-  const blocks = {};
-  for (const m of md.matchAll(/^```(\w+)\n([\s\S]*?)\n```$/gm)) blocks[m[1]] = m[2];
-  for (const k of ['html', 'refs', 'css', 'js']) need(typeof blocks[k] === 'string', '雛形に ' + k + ' のコードブロックがない');
-  return { html: blocks.html + '\n', refs: blocks.refs, css: blocks.css, js: blocks.js };
+// 雛形のフォルダ(assets/report/)の 4 つのファイルを読む。どのファイルも末尾に改行を 1 つ持つ。html はその改行を残し、
+// refs と css と js は、本体の 1 行に埋めるので末尾の改行を外す。
+const PARTS = { html: 'report.html', refs: 'refs.html', css: 'report.css', js: 'report-page.js' };
+function loadTemplate(dir) {
+  const out = {};
+  for (const [k, f] of Object.entries(PARTS)) {
+    const p = path.join(dir || TEMPLATE, f);
+    need(fs.existsSync(p), '雛形に ' + k + ' のファイル ' + f + ' がない');
+    const s = fs.readFileSync(p, 'utf8');
+    out[k] = k === 'html' ? s : s.replace(/\n$/, '');
+  }
+  return out;
 }
 
 function check(d, p) {

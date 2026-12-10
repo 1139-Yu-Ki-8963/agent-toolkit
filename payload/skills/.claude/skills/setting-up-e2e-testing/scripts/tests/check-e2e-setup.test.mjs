@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// 目的: check-e2e-setup.mjs の確かめごとに、合格と不合格の形と、ID とパスワードの値が出力に出ないことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の check-e2e-setup.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // check-e2e-setup.mjs のテスト。一時のフォルダを e2e のフォルダ(info/、lib/、cases/<工程>/、secrets/、work/ の置き場)として作り、終わりに消す。
 // 利用者は secrets/users.env と secrets/generated.env に E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行で置き、ID とパスワードの値が出力に出ないかも確かめる。
 import fs from 'node:fs';
@@ -43,6 +48,7 @@ const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイア�
 const Q0 = "SELECT name FROM sqlite_master WHERE type = 'table'";
 const infoBase = () => ({
   meta: { title: '注文の店 E2E テスト準備情報', subtitle: 'テスト用の環境、アカウント、画面、データ、実行の方法', app: '注文の店', sources: ['README.md'] },
+  プロジェクトが持つ部品: [],
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/home') }, facts: [], elements: [] },
@@ -100,10 +106,10 @@ const USERS_LIB = [
   '}',
   'const ADDED_IN_TEST = false;',
   'export const loginUsers = (ADDED_IN_TEST ? existing : [...existing, ...added]).map(({ name, role }) => ({ name, role }));',
-  'export async function addTestUsers(db) {',
+  'export async function addUser(db) {',
   '  for (const u of added) { /* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で足す> */ }',
   '}',
-  'export async function removeTestUsers(db) {',
+  'export async function removeUsers(db) {',
   '  for (const u of added) { /* <このアプリから u.username の利用者を、db で消す> */ }',
   '}',
   '',
@@ -207,10 +213,10 @@ try {
   check('accounts は e2e.config.ts がないと出す', cfNone.status === 1 && /e2e\.config\.ts がない/.test(cfNone.stdout), cfNone.stdout);
   conf();
   // lib/users.mjs の 5 つの export。
-  usersLib(USERS_LIB.replace('export function userFor(role)', 'function userFor(role)').replace('export async function removeTestUsers(db)', 'async function removeTestUsers(db)'));
+  usersLib(USERS_LIB.replace('export function userFor(role)', 'function userFor(role)').replace('export async function removeUsers(db)', 'async function removeUsers(db)'));
   const ul = run('accounts', '-', 'info/準備情報.json');
-  check('accounts は lib/users.mjs が export しない部品を出す', ul.status === 1 && /lib\/users\.mjs が、userFor を export しない/.test(ul.stdout) && /lib\/users\.mjs が、removeTestUsers を export しない/.test(ul.stdout) && !/users を export しない/.test(ul.stdout) && !/addTestUsers を export しない/.test(ul.stdout), ul.stdout);
-  usersLib(`${USERS_LIB.replace(/export (const|function|async function) (users|userFor|credentialsFromSecrets|addTestUsers|removeTestUsers)/g, '$1 $2')}export { users, userFor, credentialsFromSecrets, addTestUsers, removeTestUsers };\n`);
+  check('accounts は lib/users.mjs が export しない部品を出す', ul.status === 1 && /lib\/users\.mjs が、userFor を export しない/.test(ul.stdout) && /lib\/users\.mjs が、removeUsers を export しない/.test(ul.stdout) && !/users を export しない/.test(ul.stdout) && !/addUser を export しない/.test(ul.stdout), ul.stdout);
+  usersLib(`${USERS_LIB.replace(/export (const|function|async function) (users|userFor|credentialsFromSecrets|addUser|removeUsers)/g, '$1 $2')}export { users, userFor, credentialsFromSecrets, addUser, removeUsers };\n`);
   check('accounts は export { … } で 5 つを書き出す lib/users.mjs を合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
   rm('lib/users.mjs');
   const ulNone = run('accounts', '-', 'info/準備情報.json');
@@ -581,7 +587,7 @@ try {
 
   // urls: 雛形のとおりに作った e2e のフォルダは、準備の検査 11 を通る。例 1(注文の一覧と詳細。DB のサービスと、secrets の利用者でログインする setup)。
   const PREP_DATA = "import { randomBytes } from 'node:crypto';\nexport type Conn = { url: string };\nexport type Order = { id: string };\nexport function newTestId(slug: string): string {\n  return `${slug}-${randomBytes(3).toString('hex')}`;\n}\nexport async function createOrder(conn: Conn, id: string): Promise<Order> { return { id }; }\nexport async function readOrder(conn: Conn, id: string) { return null; }\nexport async function removeOrder(conn: Conn, id: string): Promise<Record<string, number>> { return {}; }\nexport async function listTables(conn: Conn): Promise<string[]> { return []; }\nexport async function countRows(conn: Conn, tables: string[]): Promise<Record<string, number>> { return {}; }\nexport async function removeLoginRows(conn: Conn): Promise<Record<string, number>> { return {}; }\n";
-  const SERVICE = "// テスト用の環境の DB を立てて止める。\nimport { defineService } from 'e2e';\nimport { countRows, createOrder, listTables, readOrder, removeLoginRows, removeOrder, type Conn } from '../data.ts';\nimport { addTestUsers, removeTestUsers } from '../users.mjs';\nimport { shared } from './state.ts';\nexport const db = defineService({\n  startupTimeout: 240_000,\n  async *start({ signal }) {\n    const conn: Conn = { url: 'http://127.0.0.1:54329' };\n    shared.conn = conn;\n    await addTestUsers();\n    const tables = await listTables(conn);\n    const before = await countRows(conn, tables);\n    yield {\n      url: conn.url,\n      createOrder: (id: string) => createOrder(conn, id),\n      readOrder: (id: string) => readOrder(conn, id),\n      removeOrder: (id: string) => removeOrder(conn, id),\n      countRows: () => countRows(conn, tables),\n    };\n    await removeLoginRows(conn);\n    const after = await countRows(conn, tables);\n    await removeTestUsers();\n  },\n});\n";
+  const SERVICE = "// テスト用の環境の DB を立てて止める。\nimport { defineService } from 'e2e';\nimport { countRows, createOrder, listTables, readOrder, removeLoginRows, removeOrder, type Conn } from '../data.ts';\nimport { addUser, removeUsers } from '../users.mjs';\nimport { shared } from './state.ts';\nexport const db = defineService({\n  startupTimeout: 240_000,\n  async *start({ signal }) {\n    const conn: Conn = { url: 'http://127.0.0.1:54329' };\n    shared.conn = conn;\n    await addUser();\n    const tables = await listTables(conn);\n    const before = await countRows(conn, tables);\n    yield {\n      url: conn.url,\n      createOrder: (id: string) => createOrder(conn, id),\n      readOrder: (id: string) => readOrder(conn, id),\n      removeOrder: (id: string) => removeOrder(conn, id),\n      countRows: () => countRows(conn, tables),\n    };\n    await removeLoginRows(conn);\n    const after = await countRows(conn, tables);\n    await removeUsers();\n  },\n});\n";
   const STATE = "import type { Conn } from '../data.ts';\nexport const shared: { conn?: Conn } = {};\n";
   const FIXTURES = "// テストデータの fixture。\nimport { test as base } from '@e2e-dev/web';\nimport type config from '../e2e.config.ts';\nimport { newTestId, type Order } from './data.ts';\n\nexport const test = base.extend<{ oneOrder: Order }, {}, typeof config>({\n  /** 注文が 1 件ある。 */\n  oneOrder: async ({ services }, use) => {\n    const id = newTestId('結合-TC-001');\n    const data = await services.db.createOrder(id);\n    try {\n      await use(data);\n    } finally {\n      await services.db.removeOrder(id);\n    }\n  },\n});\n";
   const AUTH = "import { test } from '@e2e-dev/web';\nimport { expect } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) {\n  test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app, screen, session, credentials }) => {\n    const user = credentials.user(u.name);\n    await app.open('/login');\n    await screen.getByLabel('ユーザー名').fill(user.username);\n    await session.save(u.name);\n  });\n}\ntest('店長のログインの状態を戻すと最初の画面が出る', { session: 'manager' }, async ({ app, screen }) => {\n  await app.open('/home');\n});\n";
@@ -1020,15 +1026,15 @@ try {
   const c6 = run('crud', 'work/results/prep/report-crud-6-落ちた.json');
   check('crud は、落ちた 6 つ目のテストを出す', c6.status === 1 && c6.stdout.includes(SIX), c6.stdout);
 
-  // teardown: lib/users.mjs の addTestUsers と removeTestUsers の export と、lib/services/ のサービスが終わりの件数(after)を書いたあとで removeTestUsers を呼ぶこと。
-  // 雛形の順(addTestUsers → before → removeLoginRows → after → removeTestUsers → 写しを作って DB を消す)のサービスと、node:sqlite のファイルの DB で確かめる。
+  // teardown: lib/users.mjs の addUser と removeUsers の export と、lib/services/ のサービスが終わりの件数(after)を書いたあとで removeUsers を呼ぶこと。
+  // 雛形の順(addUser → before → removeLoginRows → after → removeUsers → 写しを作って DB を消す)のサービスと、node:sqlite のファイルの DB で確かめる。
   {
-    const SVC = `import { addTestUsers, removeTestUsers } from '../users.mjs';
-await addTestUsers(db);
+    const SVC = `import { addUser, removeUsers } from '../users.mjs';
+await addUser(db);
 const before = 1; /* work/logs/counts.json に before を書く */
 const after = 1; /* work/logs/counts.json に after を書く */
 writeCounts({ before, after });
-await removeTestUsers(db);
+await removeUsers(db);
 docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
 `;
     const tdInfo = (o = {}) => { const i = infoBase(); i.categories.データ.db.command = v(o.live ?? 'work/.e2e-db/test.db'); i.categories.データ.counting.dbFile = v(o.copy ?? 'work/logs/counts-db.sqlite'); if (o.kind) i.categories.データ.db.kind = v(o.kind); if (o.shape) i.categories.環境.shape.shape = v(o.shape); w('info/準備情報-td.json', JSON.stringify(i)); return 'info/準備情報-td.json'; };
@@ -1050,33 +1056,33 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     check('teardown は、止めたあとに DB のファイルが残っていると違反にする', tdMid.status === 1 && /テスト用の DB のファイルが、止めたあとに残っている/.test(tdMid.stdout), tdMid.stdout);
     fs.rmSync(live);
     const tdOk = run('teardown', tdInfo());
-    check('teardown は、lib/users.mjs の 2 つの部品を持ち、after のあとで removeTestUsers を呼び、写しを残して DB のファイルを消したサービスを合格にする(KEEP_USERS は見ない)', tdOk.status === 0 && !/KEEP_USERS/.test(tdOk.stdout), tdOk.stdout);
+    check('teardown は、lib/users.mjs の 2 つの部品を持ち、after のあとで removeUsers を呼び、写しを残して DB のファイルを消したサービスを合格にする(KEEP_USERS は見ない)', tdOk.status === 0 && !/KEEP_USERS/.test(tdOk.stdout), tdOk.stdout);
     const tdNoCopy = run('teardown', tdInfo({ copy: 'なし' }));
     check('teardown は、sqlite で表の写しを指さない dbFile を違反にする', tdNoCopy.status === 1 && /表の写し\(例: work\/logs\/counts-db\.sqlite\)/.test(tdNoCopy.stdout), tdNoCopy.stdout);
-    w('lib/services/db.ts', 'const after = 1; /* after */\nwriteCounts({ after });\n// await removeTestUsers();\n');
+    w('lib/services/db.ts', 'const after = 1; /* after */\nwriteCounts({ after });\n// await removeUsers();\n');
     const tdNoCall = run('teardown', tdInfo());
-    check('teardown は、removeTestUsers を呼ばないサービスを違反にする(注記の中の呼び出しは数えない)', tdNoCall.status === 1 && /lib\/services\/: removeTestUsers を呼ぶサービスがない/.test(tdNoCall.stdout), tdNoCall.stdout);
-    w('lib/services/db.ts', 'await removeTestUsers(db);\nconst after = 1;\nwriteCounts({ after });\n');
+    check('teardown は、removeUsers を呼ばないサービスを違反にする(注記の中の呼び出しは数えない)', tdNoCall.status === 1 && /lib\/services\/: removeUsers を呼ぶサービスがない/.test(tdNoCall.stdout), tdNoCall.stdout);
+    w('lib/services/db.ts', 'await removeUsers(db);\nconst after = 1;\nwriteCounts({ after });\n');
     const tdEarly = run('teardown', tdInfo());
-    check('teardown は、after を書く前に removeTestUsers を呼ぶサービスを違反にする', tdEarly.status === 1 && /lib\/services\/db\.ts: removeTestUsers を、終わりの件数\(after\)を書く前に呼んでいる/.test(tdEarly.stdout), tdEarly.stdout);
-    w('lib/services/db.ts', SVC.replace('addTestUsers(db)', 'addTestUsers()').replace('removeTestUsers(db)', 'removeTestUsers( )'));
+    check('teardown は、after を書く前に removeUsers を呼ぶサービスを違反にする', tdEarly.status === 1 && /lib\/services\/db\.ts: removeUsers を、終わりの件数\(after\)を書く前に呼んでいる/.test(tdEarly.stdout), tdEarly.stdout);
+    w('lib/services/db.ts', SVC.replace('addUser(db)', 'addUser()').replace('removeUsers(db)', 'removeUsers( )'));
     const tdNoArg = run('teardown', tdInfo());
-    check('teardown は、DB の接続を渡さずに addTestUsers と removeTestUsers を呼ぶサービスを違反にする', tdNoArg.status === 1 && /lib\/services\/db\.ts: addTestUsers を、DB の接続を渡さずに呼んでいる/.test(tdNoArg.stdout) && /lib\/services\/db\.ts: removeTestUsers を、DB の接続を渡さずに呼んでいる/.test(tdNoArg.stdout), tdNoArg.stdout);
+    check('teardown は、DB の接続を渡さずに addUser と removeUsers を呼ぶサービスを違反にする', tdNoArg.status === 1 && /lib\/services\/db\.ts: addUser を、DB の接続を渡さずに呼んでいる/.test(tdNoArg.stdout) && /lib\/services\/db\.ts: removeUsers を、DB の接続を渡さずに呼んでいる/.test(tdNoArg.stdout), tdNoArg.stdout);
     w('lib/services/db.ts', SVC);
-    usersLib(USERS_LIB.replace('addTestUsers(db)', 'addTestUsers()'));
+    usersLib(USERS_LIB.replace('addUser(db)', 'addUser()'));
     const tdNoParam = run('teardown', tdInfo());
-    check('teardown は、DB の接続を受ける引数を持たない addTestUsers を違反にする', tdNoParam.status === 1 && /lib\/users\.mjs: addTestUsers が、DB の接続を受ける引数を持たない/.test(tdNoParam.stdout) && !/removeTestUsers が、DB の接続/.test(tdNoParam.stdout), tdNoParam.stdout);
-    usersLib(USERS_LIB.replace('export async function addTestUsers(db)', 'async function addTestUsers(db)').replace('export async function removeTestUsers(db)', 'async function removeTestUsers(db)'));
+    check('teardown は、DB の接続を受ける引数を持たない addUser を違反にする', tdNoParam.status === 1 && /lib\/users\.mjs: addUser が、DB の接続を受ける引数を持たない/.test(tdNoParam.stdout) && !/removeUsers が、DB の接続/.test(tdNoParam.stdout), tdNoParam.stdout);
+    usersLib(USERS_LIB.replace('export async function addUser(db)', 'async function addUser(db)').replace('export async function removeUsers(db)', 'async function removeUsers(db)'));
     const tdNoFn = run('teardown', tdInfo());
-    check('teardown は、lib/users.mjs が addTestUsers と removeTestUsers を export しないと違反にする', tdNoFn.status === 1 && /lib\/users\.mjs: 足した利用者を足す関数 addTestUsers を export しない/.test(tdNoFn.stdout) && /lib\/users\.mjs: 足した利用者を消す関数 removeTestUsers を export しない/.test(tdNoFn.stdout), tdNoFn.stdout);
+    check('teardown は、lib/users.mjs が addUser と removeUsers を export しないと違反にする', tdNoFn.status === 1 && /lib\/users\.mjs: 足した利用者を足す関数 addUser を export しない/.test(tdNoFn.stdout) && /lib\/users\.mjs: 足した利用者を消す関数 removeUsers を export しない/.test(tdNoFn.stdout), tdNoFn.stdout);
     rm('lib/users.mjs');
     const tdNoLib = run('teardown', tdInfo());
-    check('teardown は、lib/users.mjs がないと違反にする', tdNoLib.status === 1 && /removeTestUsers を export しない/.test(tdNoLib.stdout), tdNoLib.stdout);
+    check('teardown は、lib/users.mjs がないと違反にする', tdNoLib.status === 1 && /removeUsers を export しない/.test(tdNoLib.stdout), tdNoLib.stdout);
     usersLib();
     rm('lib/services');
     w('lib/db.ts', SVC);
     const tdOut = run('teardown', tdInfo({ kind: 'postgres' }));
-    check('teardown は、lib/services/ の外の removeTestUsers の呼び出しを数えない', tdOut.status === 1 && /removeTestUsers を呼ぶサービスがない/.test(tdOut.stdout), tdOut.stdout);
+    check('teardown は、lib/services/ の外の removeUsers の呼び出しを数えない', tdOut.status === 1 && /removeUsers を呼ぶサービスがない/.test(tdOut.stdout), tdOut.stdout);
     rm('lib/db.ts');
     w('lib/services/db.ts', SVC);
     check('teardown は、コンテナの DB で down -v を持つサービスを合格にする', run('teardown', tdInfo({ kind: 'postgres' })).status === 0);
@@ -1093,6 +1099,23 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     check('teardown は、--no-backup のない supabase stop を違反にする', tdSbKeep.status === 1 && /ボリュームごと消す/.test(tdSbKeep.stdout), tdSbKeep.stdout);
     check('teardown は、準備情報の引数がないと 2', run('teardown').status === 2);
     rm('lib/services'); rm('work/.e2e-db'); rm('work/logs');
+  }
+
+  // parts: 欄「プロジェクトが持つ部品」の件ごとのファイルと頭の行と版と、一覧にないプロジェクトのファイル。
+  {
+    rm('lib'); rm('screens');
+    const HEAD = '// 雛形: lib/users.mjs の雛形 1.0.0\n// プロジェクトが持つ。スキルは上書きしない\nexport const users = [];\n';
+    w('lib/users.mjs', HEAD);
+    const pinfo = (parts) => { w('info/準備情報-部品の一覧.json', JSON.stringify({ プロジェクトが持つ部品: parts })); return 'info/準備情報-部品の一覧.json'; };
+    const ok = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '管理の API で足す形に書いた', lastCheck: '合格' }]));
+    check('parts は、一覧のファイルが頭の 2 行と同じ版を持つと合格にする', ok.status === 0, ok.stdout);
+    const ver = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.1.0', wrote: 'x', lastCheck: 'たぶん' }]));
+    check('parts は、版の違いと lastCheck の形の違いを出す', ver.status === 1 && /頭の版 1\.0\.0 が、一覧の版 1\.1\.0 と違う/.test(ver.stdout) && /最後に確かめた結果「たぶん」/.test(ver.stdout), ver.stdout);
+    w('screens/members/adapter.ts', '// 雛形: screens/<画面>/adapter.ts の雛形 1.0.0\n// プロジェクトが持つ。スキルは上書きしない\n');
+    const miss = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }, { file: 'lib/auth.setup.e2e.ts', template: 'x', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }]));
+    check('parts は、一覧にないプロジェクトのファイルと、ないファイルを出す', miss.status === 1 && /screens\/members\/adapter\.ts: プロジェクトが持つファイルなのに/.test(miss.stdout) && /lib\/auth\.setup\.e2e\.ts: 一覧にあるのに、ファイルがない/.test(miss.stdout), miss.stdout);
+    check('parts は、準備情報の引数がないと 2', run('parts').status === 2);
+    rm('lib'); rm('screens');
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
