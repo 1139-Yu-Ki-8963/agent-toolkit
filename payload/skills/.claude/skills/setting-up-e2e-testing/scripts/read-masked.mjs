@@ -1,21 +1,24 @@
 #!/usr/bin/env node
 // 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。
-// 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>...
-// 読むもの: 引数のファイル、--stdin のときは標準入力、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
+// 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
+// 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: なし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)
-// 終了コード: 0 は全部のファイルを出した。1 は読めないファイルがあった。2 は呼び出しの誤りか、secrets の下のファイルか .env のファイルを渡したか、secrets のファイルを読めない
+// 終了コード: 0 は全部のファイルを出した。1 は読めないファイルがあった。2 は呼び出しの誤りか、secrets の下のファイルか .env のファイルを渡したか、secrets のファイルを読めないか、--run のコマンドを起こせない。3 は --run のコマンドが 0 でない終了コードで終わった(伏せた出力は出す)
+//   --run は、残りの引数をコマンドとその引数として、シェルを通さずに起こし、標準出力と標準エラーを出た順に 1 つにまとめた出力を、見出し「==> <コマンドの出力> <==」の 1 つの入力として、--stdin と同じ決まりで伏せて出す。--run は最後の選択肢とし、ファイルと --stdin と一緒には渡さない。
 //   --stdin は、標準入力(`set -o pipefail; <コマンド> 2>&1 | node read-masked.mjs --stdin` の形で渡す CLI の出力)を、見出し「==> <標準入力> <==」の 1 つの入力として、ファイルより先に伏せて出す。
 //   標準入力では、ファイルの決まりに加えて、名前に key、secret、token、jwt を持つ欄の値と、鍵の形の字(eyJ で始まる JWT、sk_、rk_、sb_secret_、sb_publishable_ で始まる鍵)も伏せる。
 // 出力: ファイルごとに見出し「==> <ファイル> <==」と、cat -n と同じ形の行(6 桁に右寄せした行の番号、タブ、伏せたあとの行)を出し、
 //   最後に、ファイルごとに「伏せた行: <ファイル>: <行>(値 <番号>)、…」か「伏せた行: <ファイル>: なし」を出す。
 // 伏せた字は、<パスワードの字> に置き換える。値の番号は、1 回の呼び出しで渡したすべてのファイルを通して、同じ値に同じ番号を付ける(比べたいファイルは 1 回でまとめて渡す)。
-// 2 周目: 1 回の呼び出しで、字の形の決まりで伏せた 4 字以上の値(型と属性の語を除く)を集め、渡したすべての入力のすべての行で、同じ字の並び(前後が英数字でないもの)も伏せる。
+// 2 周目: 1 回の呼び出しで、字の形の決まりで伏せた 4 字以上の値(型と属性の語を除く)を集め、渡したすべての入力のすべての行で、同じ字の並び(前後が英数字と _ でないもの)も伏せる。
 // --lines は出す行の範囲を、--grep は伏せたあとの行が当たる行だけを出す(伏せる判断と、伏せた行の一覧は、ファイルの全体で決める)。
 // --secrets は、<e2e のフォルダ>/secrets/users.env と secrets/generated.env の E2E_USER_<名前>_ID と _PASSWORD の 4 字以上の値を、どの行でも伏せる(ないファイルは飛ばす)。
 // 終了コード 2 の .env のファイルは、名前が .env で始まる見本でないファイルと、名前が .env で終わるファイルで、どのファイルも読まずに止まる。
 // ほかのスクリプトは、関数 maskText(1 行を伏せる)と maskLines(全文を行ごとに伏せる)と定数 MASK を読み込んで使う。関数 valuesOf は、2 周目で伏せる値を集める。
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
@@ -42,8 +45,8 @@ const URL_CRED = /[a-z][a-z0-9+.-]*:\/\/([^/\s:@]+):([^@\s/]+)@/gi;
 const STDIN_LABEL = /(?<![A-Za-z])(?:key|secret|token|jwt)(?![A-Za-z])[^:=│|\n]{0,20}?[ \t]*[:=│|][ \t]*/gi;
 // 欄の名前を持たない行の、JWT と鍵の形の字も伏せるため
 const STDIN_SHAPE = /eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2}|(?<![A-Za-z0-9])(?:sk|rk)_[A-Za-z0-9_]{8,}|(?<![A-Za-z0-9])sb_(?:secret|publishable)_[A-Za-z0-9_-]+/g;
-// 2 周目で、英数字の中の字の並び(postgresql の postgres)を伏せないため
-const ALNUM = /[A-Za-z0-9]/;
+// 2 周目で、英数字と _ の中の字の並び(postgresql の postgres、team_blue7 の blue7)を伏せないため。_ でつないだ ID と権限の一部を伏せると、ID と権限が欠けるため
+const ALNUM = /[A-Za-z0-9_]/;
 // 画面の欄に入れる字を見つけるため
 const CALL_FILL = /\b(?:fill|type|pressSequentially)\s*\(/g;
 // seed の `crypt('…', …)` のような、パスワードを渡す関数の字を見つけるため
@@ -100,7 +103,7 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
   };
   // --secrets の 2 つのファイルの値は、語のない行(trace.md の入れた字)でも伏せる。
   for (const v of known) for (let at = line.indexOf(v); at >= 0; at = line.indexOf(v, at + v.length)) add(at, at + v.length, true);
-  // 1 周目に伏せた値は、語のない行(同じ行のほかのセル、ほかのファイル、「2 回目は <値>」)でも伏せる。英数字の中の字の並び(postgresql の postgres)は伏せない。
+  // 1 周目に伏せた値は、語のない行(同じ行のほかのセル、ほかのファイル、「2 回目は <値>」)でも伏せる。英数字と _ の中の字の並び(postgresql の postgres、team_blue7 の blue7)は伏せない。
   for (const v of seen) {
     for (let at = line.indexOf(v); at >= 0; at = line.indexOf(v, at + 1)) {
       const before = at > 0 && ALNUM.test(v[0]) && ALNUM.test(line[at - 1]);
@@ -241,7 +244,7 @@ function tableCells(lines, code) {
 // 前の範囲の位置がずれないように、後ろの範囲から置き換えるため
 const replace = (line, spans) => [...spans].reverse().reduce((t, sp) => t.slice(0, sp.s) + MASK + t.slice(sp.e), line);
 
-// 1 行(か 1 つの文)を、表の決まりを使わずに伏せる。check-test-files.mjs と check-end-conditions.mjs が、期待結果の文と出力の行を伏せるために使う。
+// 1 行(か 1 つの文)を、表の決まりを使わずに伏せる。ほかのスクリプトとテストが、1 行を伏せるために使う。
 export function maskText(s, { code = false, known = [], seen = [], stdin = false } = {}) {
   const line = String(s);
   return replace(line, spansOf(line, { code, known, seen, stdin }));
@@ -284,11 +287,12 @@ export function maskLines(text, { code = false, known = [], seen = [], stdin = f
 }
 
 function main(args) {
-  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); console.error(`理由: 呼び出しの誤り(${m})。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
   let range = null;
   let grep = null;
   let secretsDir = '';
   let stdin = false;
+  let run = null;
   const files = [];
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--lines') {
@@ -306,13 +310,18 @@ function main(args) {
       if (!args[i + 1]) stop('--secrets のあとに e2e のフォルダがない', '--secrets のすぐあとに e2e のフォルダのパスを渡し直す');
       secretsDir = args[i + 1];
       i += 1;
+    } else if (args[i] === '--run') {
+      if (!args[i + 1]) stop('--run のあとにコマンドがない', '--run のすぐあとに、実行するコマンドとその引数を渡し直す');
+      run = args.slice(i + 1);
+      break;
     } else if (args[i] === '--stdin') stdin = true;
     else files.push(args[i]);
   }
-  if (files.length === 0 && !stdin) stop('読むファイルが渡されていない', 'node read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--stdin] <ファイル>... の形で、ファイルを 1 つ以上渡して実行し直す');
+  if (run && (files.length > 0 || stdin)) stop('--run を、ファイルか --stdin と一緒に渡した', '--run を使うときは、ファイルと --stdin を除き、--run を最後の選択肢にして実行し直す');
+  if (files.length === 0 && !stdin && !run) stop('読むファイルが渡されていない', 'node read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...]) の形で、ファイルを 1 つ以上か、--run のコマンドを渡して実行し直す');
   files.forEach((f, i) => {
     const name = path.basename(f);
-    if (path.resolve(f).split(path.sep).includes('secrets')) stop(`${i + 1} 番目のファイルは、パスの段に secrets を持つので読めない`, 'secrets/ の下のファイルを引数から除いて実行し直す(利用者は check-users-env.mjs で確かめる)');
+    if (path.resolve(f).split(path.sep).includes('secrets')) stop(`${i + 1} 番目のファイルは、パスの段に secrets を持つので読めない`, 'secrets/ の下のファイルを引数から除いて実行し直す');
     // 秘密の値を持つ .env のファイルを読まず、example、sample、template の見本だけを読むため
     if (/^\.env/i.test(name) && !/(example|sample|template)/i.test(name)) stop(`${i + 1} 番目のファイルは、名前が .env で始まり見本でないので読めない`, '.env.example のような見本のファイルだけを渡して実行し直す');
     // 名前が .env で終わる秘密の値のファイルを読まないため
@@ -342,6 +351,20 @@ function main(args) {
   for (const file of files) {
     try { inputs.push({ name: file, buf: fs.readFileSync(file), code: CODE.test(file) }); } catch (e) { inputs.push({ name: file, error: e.code ?? e.message }); }
   }
+  let runStatus = 0;
+  if (run) {
+    // 標準出力と標準エラーを出た順にまとめるため、同じ一時ファイルに 2 つを書かせ、読んだら消す。
+    const tmpDir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-masked-'));
+    const out = path.join(tmpDir, 'out');
+    const fd = fs.openSync(out, 'w');
+    let r;
+    try { r = spawnSync(run[0], run.slice(1), { stdio: ['ignore', fd, fd] }); } finally { fs.closeSync(fd); }
+    const buf = fs.readFileSync(out);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (r.error) stop(`--run のコマンドを起こせない: ${run[0]}(${r.error.code ?? r.error.message})`, 'コマンドの名前とパスを直して実行し直す');
+    runStatus = r.status ?? 1;
+    inputs.push({ name: '<コマンドの出力>', buf, stdin: true });
+  }
   const texts = inputs.filter((x) => x.buf && !x.buf.includes(0));
   const seen = longFirst(texts.flatMap((x) => valuesOf(x.buf.toString('utf8'), { code: x.code, known, stdin: x.stdin })));
   let unreadable = false;
@@ -361,6 +384,11 @@ function main(args) {
     summary.push(`伏せた行: ${file}: ${marks.length > 0 ? marks.join('、') : 'なし'}`);
   }
   for (const s of summary) console.log(s);
+  if (unreadable) {
+    console.error('理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。');
+    console.error('ユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。');
+  }
+  if (run && runStatus !== 0) { console.log(`コマンドの終了コード: ${runStatus}`); process.exit(3); }
   process.exit(unreadable ? 1 : 0);
 }
 

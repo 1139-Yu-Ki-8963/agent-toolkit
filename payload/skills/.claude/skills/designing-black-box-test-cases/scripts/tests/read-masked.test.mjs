@@ -212,15 +212,16 @@ test('--secrets のファイルがないときは飛ばし、--secrets のあと
 test('secrets/ の下のファイルと、名前が .env で始まり見本でないファイルと、名前が .env で終わるファイルは、どのファイルも読まずに終了コード 2', () => {
   const ok = write('ok.md', 'ok\n');
   const cases = [
-    [path.join(tmp, '.env.local'), /2 番目のファイル: 名前が \.env で始まり/],
-    [write('app/e2e/secrets/memo.txt', 'x\n'), /2 番目のファイル: パスの段に secrets/],
-    [write('app/e2e/users.env', 'x\n'), /2 番目のファイル: 名前が \.env で終わる/],
+    [path.join(tmp, '.env.local'), /2 番目のファイルは、名前が \.env で始まり/],
+    [write('app/e2e/secrets/memo.txt', 'x\n'), /2 番目のファイルは、パスの段に secrets/],
+    [write('app/e2e/users.env', 'x\n'), /2 番目のファイルは、名前が \.env で終わる/],
   ];
   for (const [f, re] of cases) {
     const r = run(ok, f);
-    assert.equal(r.status, 2, r.stdout);
-    assert.ok(!r.stdout.includes('==>'), r.stdout);
-    assert.match(r.stdout, re);
+    assert.equal(r.status, 2, r.stderr);
+    assert.ok(!r.stdout.includes('==>') && r.stdout === '', r.stdout);
+    assert.match(r.stderr, re);
+    assert.match(r.stderr, /。直し方: /);
   }
   const ex = run(write('env-example/.env.example', 'API_URL=http://localhost\n'));
   assert.equal(ex.status, 0, '名前が .env で始まる見本のファイルは読む');
@@ -229,7 +230,7 @@ test('secrets/ の下のファイルと、名前が .env で始まり見本で�
 test('ないファイルは「読めない」を出して終了コード 1、引数がないときは終了コード 2', () => {
   const r = run(path.join(tmp, 'none.md'));
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /^読めない: /);
+  assert.match(r.stderr, /^読めない: .+。直し方: /);
   assert.equal(run().status, 2);
   assert.equal(run('--lines', 'x', 'a.md').status, 2);
 });
