@@ -2,7 +2,7 @@
 // 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
-// 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
+// 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
 // 終了コード: 0 は全部のファイルを出した。1 は読めないファイルがあった。2 は呼び出しの誤りか、secrets の下のファイルか .env のファイルを渡したか、secrets のファイルを読めないか、--run のコマンドを起こせない。3 は --run のコマンドが 0 でない終了コードで終わった(伏せた出力は出す)
 //   --run は、残りの引数をコマンドとその引数として、シェルを通さずに起こし、標準出力と標準エラーを出た順に 1 つにまとめた出力を、見出し「==> <コマンドの出力> <==」の 1 つの入力として、--stdin と同じ決まりで伏せて出す。--run は最後の選択肢とし、ファイルと --stdin と一緒には渡さない。
 //   --stdin は、標準入力(`set -o pipefail; <コマンド> 2>&1 | node read-masked.mjs --stdin` の形で渡す CLI の出力)を、見出し「==> <標準入力> <==」の 1 つの入力として、ファイルより先に伏せて出す。
@@ -292,33 +292,38 @@ export const PART_LINES = 1000;
 // --out のときの、分けたファイルの名前の頭
 export const PART_PREFIX = '伏せて読んだ中身-';
 
-// 出す行の配列を、1 つ PART_BYTES 以下で PART_LINES 行以下の部分の配列に分ける。行は途中で切らず、1 行だけで上限を超える行だけを字の境目で切る。
-// 2 つ目からの部分は、前の部分の最後の見出し「==> <ファイル> <==」を、「(続き)」を付けて頭に置く(どのファイルの行かを、部分ごとに読めるようにするため)
+// 出す行の配列を、1 つ PART_BYTES 以下で PART_LINES 行以下の部分の配列に分ける。行は途中で切らず、1 行で上限の半分(20 KB)を超える行だけを字の境目で切る。
+// 2 つ目からの部分は、前の部分の最後の見出し「==> <ファイル> <==」を、「(続き)」を付けて頭に置く(どのファイルの行かを、部分ごとに読めるようにするため)。「伏せた行:」の行のあとは、見出しを置かない(まとめの行を、最後のファイルの行と読み違えないため)
+// 切った 1 行の 2 つ目からの断片は、頭に「(<ファイル> の <行の番号> 行目の続き)」か、行の番号のない行では「(<元の行の頭の 20 字> の続き)」を付ける(どの行の続きかを読めるようにするため)
 export function splitParts(lines, maxBytes = PART_BYTES, maxLines = PART_LINES) {
   const bytes = (s) => Buffer.byteLength(s, 'utf8') + 1;
+  const half = maxBytes / 2;
   const pieces = [];
+  let heading = null;
   for (const line of lines) {
-    if (bytes(line) <= maxBytes / 2) { pieces.push(line); continue; }
-    // 1 行が上限の半分を超えるときは、見出しの行を足しても上限に収まるように、字の境目で上限の半分ずつに切る
+    if (/^==> .* <==$/.test(line)) heading = line;
+    else if (line.startsWith('伏せた行: ')) heading = null;
+    if (bytes(line) <= half) { pieces.push({ text: line, heading }); continue; }
+    // 断片の頭に付ける、どの行の続きかの字(行の番号の行は「<見出し> の <番号> 行目」、ほかは元の行の頭の 20 字)
+    const num = /^\s*(\d+)\t/.exec(line);
+    const mark = num && heading ? `(${heading.slice(4, -4)} の ${num[1]} 行目の続き)` : `(${[...line].slice(0, 20).join('')} の続き)`;
     let cur = '';
     for (const ch of line) {
-      if (bytes(cur + ch) > maxBytes / 2) { pieces.push(cur); cur = ''; }
+      if (bytes(cur + ch) > half - bytes(mark)) { pieces.push({ text: cur, heading }); cur = mark; }
       cur += ch;
     }
-    pieces.push(cur);
+    pieces.push({ text: cur, heading });
   }
   const parts = [];
   let part = [];
   let size = 0;
-  let heading = null;
-  for (const p of pieces) {
+  for (const { text: p, heading: h } of pieces) {
     if (part.length > 0 && (size + bytes(p) > maxBytes || part.length + 1 > maxLines)) {
       parts.push(part);
       part = [];
       size = 0;
-      if (heading && !p.startsWith('==> ') && !p.startsWith('伏せた行: ')) { const h = `${heading}(続き)`; part.push(h); size += bytes(h); }
+      if (h && !p.startsWith('==> ')) { const c = `${h}(続き)`; part.push(c); size += bytes(c); }
     }
-    if (/^==> .* <==$/.test(p)) heading = p;
     part.push(p);
     size += bytes(p);
   }
@@ -436,6 +441,8 @@ function main(args) {
   if (run && runStatus !== 0) emit(`コマンドの終了コード: ${runStatus}`);
   if (outDir) {
     // 分けたファイルに書き、標準出力には、書いたファイルのパスだけを出す(標準出力が大きくなり、1 回で読み切れなくなるのを防ぐため)
+    // 前の回に同じフォルダへ書いた分けたファイルは、今の回のファイルと混ざらないように先に消す
+    for (const f of fs.readdirSync(outDir)) if (f.startsWith(PART_PREFIX) && f.endsWith('.txt')) fs.rmSync(path.join(outDir, f), { force: true });
     splitParts(emitted).forEach((part, i) => {
       const file = path.join(outDir, `${PART_PREFIX}${String(i + 1).padStart(3, '0')}.txt`);
       fs.writeFileSync(file, part.join('\n') + '\n');

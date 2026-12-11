@@ -71,12 +71,15 @@ try {
     assert.equal(chk.status, 0, `結果は確かめに合う(${chk.stderr})`);
     const rd = run('read-db-users.mjs', ['SQLite', 'E2E_TEST_READ_DB_URL', path.join(dir, '集めたアカウントの結果.json'), tools, repo], { E2E_TEST_READ_DB_URL: file });
     assert.equal(rd.status, 0, `権限の表をつないで読む(${rd.stderr})`);
-    const rows = JSON.parse(fs.readFileSync(path.join(dir, 'DB の利用者の行.json'), 'utf8')).rows;
-    assert.deepEqual(rows.map((r) => [r.id, r.permission]), [['kita-clerk', 'clerk'], ['kita-clerk', 'manager'], ['no-role', null]], '有効な利用者の行を、権限の行ごとに読み、権限の行がない利用者も残す');
+    const read = JSON.parse(fs.readFileSync(path.join(dir, 'DB の利用者の行.json'), 'utf8'));
+    assert.deepEqual(read.rows.map((r) => [r.id, r.permission]), [['kita-clerk', 'clerk'], ['kita-clerk', 'manager']], '有効な利用者の行を、権限の行ごとに読む');
+    assert.deepEqual(read.noRoleIds, ['no-role'], '権限の行がなく所属もない利用者は除き、その ID を書く');
+    assert.ok(rd.stdout.includes('2 件(利用者 1 人)') && rd.stdout.includes('除いた利用者: no-role'), `標準出力は行の数と人の数と、除いた利用者を持つ(${rd.stdout})`);
     assert.equal(run('merge-accounts.mjs', [dir, '--at', '2026-01-01 09:00']).status, 0, 'まとめは 0');
     const list = JSON.parse(fs.readFileSync(path.join(dir, '集めたアカウントの一覧.json'), 'utf8'));
     const kita = list.accounts.find((a) => a.id === 'kita-clerk');
     assert.ok(kita && kita.role.includes('clerk') && kita.role.includes('manager'), `2 つの権限の行を持つ利用者は 1 人にまとまり、権限が 2 つになる(${kita && kita.role})`);
+    assert.ok(!list.accounts.some((a) => a.id === 'no-role'), '権限の行がない利用者は、一覧に入らない(雛形に ROLE が空の行を作らない)');
   }
   console.log('read-db-users-permission-table.test.mjs: すべて合格');
 } finally {

@@ -2,7 +2,7 @@
 // 目的: 読み取り専用の接続で DB のカタログ(PostgreSQL と MySQL は information_schema の columns、SQLite は sqlite_master と pragma table_info)を読み、表の名前と、表ごとの列の名前(パスワード、ハッシュ、トークン、秘密の値の名前の列を除く)の一覧を、DB の利用者の表と列の対応の閉じた選択肢に足すために書き、標準出力には、表の件数と、利用者の表の候補とその列の名前だけの要約を出す。
 // 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<ツールのフォルダ>" "<一時フォルダのパス>" ["<アプリのリポジトリのパス>"]
 // 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB のカタログ(表と列の名前だけで、行の値は読まない)、アプリのリポジトリのパスがあるときは、list-account-files.mjs と同じ決まりで列挙した SQL のファイル(表と列の名前だけを取る)
-// 書くもの: <一時フォルダのパス>/DB の表と列の一覧.json({"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]}。表と列の一覧の全文は、このファイルにだけ書く)。標準出力には、要約の JSON({"tableCount":<表の件数>,"candidates":[{"table":<表の名前>,"columns":[<列の名前>...]}...],"fullList":<DB の表と列の一覧.json のパス>})を出す。表の件数と候補は、アプリのリポジトリのパスがないときはカタログの一覧から、あるときは、リポジトリの SQL のファイルの表と列の一覧にカタログの一覧を足した一覧から決める。候補は、表の名前か列の名前がログインする人を表す表とする
+// 書くもの: <一時フォルダのパス>/DB の表と列の一覧.json({"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]}。表と列の一覧の全文は、このファイルにだけ書く)。標準出力には、要約の JSON({"tableCount":<表の件数>,"candidates":[{"table":<表の名前>,"columns":[<列の名前>...]}...],"fullList":<DB の表と列の一覧.json のパス>})を出す。候補が 30 件を超えるときは、候補の表の名前だけを出し、"columnsOmitted":true を足す。表の件数と候補は、アプリのリポジトリのパスがないときはカタログの一覧から、あるときは、リポジトリの SQL のファイルの表と列の一覧にカタログの一覧を足した一覧から決める。候補は、表の名前か列の名前がログインする人を表す表とする
 // 終了コード: 0 は読んだ(0 件を含む)。1 は環境変数がないか、接続かカタログの問い合わせに失敗した。2 は呼び出しの誤り
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,18 +26,25 @@ export function tablesOfCatalog(pairs) {
   return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText) }));
 }
 
-// ログインする人を表す表の名前の語(スキーマを除いた表の名前で見る)と、ログインに使う識別子の列の名前の語
-const USER_TABLE = /user|account|member|staff|login|auth|person|people|employee|operator|admin|customer|profile/i;
-const LOGIN_COLUMN = /login|user_?name|e_?mail|sign_?in|account/i;
+// ログインする人を表す表の名前の語。スキーマを除いた表の名前を . と _ で区切った語の 1 つが、この語と同じときに当たる(authors や account_id を持つ表を候補にしないため)
+const USER_TABLE_WORD = /^(users?|accounts?|members?|staff|staffs|logins?|auth|persons?|people|employees?|operators?|admins?|customers?|profiles?)$/i;
+// ログインに使う識別子の列の名前。_id で終わる、ほかの表を指す列は除く
+const LOGIN_COLUMN = /^(login.*|.*_login|.*user_?name|sign_?in.*|e_?mail|e_?mail_address)$/i;
+// 標準出力に列の名前まで出す候補の件数の上限。超えるときは、候補の表の名前だけを出す(標準出力を小さく保つため)
+export const CANDIDATE_LIMIT = 30;
 
 // 表と列の一覧から、表の名前か列の名前がログインする人を表す表(利用者の表の候補)を選ぶ(標準出力に全文を出さずに、問い 7 で見る表を絞るため)
 export function candidateTables(tables) {
-  return (tables || []).filter((t) => USER_TABLE.test(String(t.table).split('.').pop()) || (t.columns || []).some((c) => LOGIN_COLUMN.test(c)));
+  const userTable = (name) => String(name).split('.').pop().split('_').some((w) => USER_TABLE_WORD.test(w));
+  return (tables || []).filter((t) => userTable(t.table) || (t.columns || []).some((c) => !/_id$/i.test(c) && LOGIN_COLUMN.test(c)));
 }
 
 // 標準出力に出す要約。表の件数と、利用者の表の候補とその列の名前と、全文のファイルのパス
+// 候補が上限を超えるときは、候補の表の名前だけを出し、columnsOmitted を true にする
 export function summaryOf(tables, fullList) {
-  return { tableCount: tables.length, candidates: candidateTables(tables), fullList };
+  const candidates = candidateTables(tables);
+  if (candidates.length > CANDIDATE_LIMIT) return { tableCount: tables.length, candidates: candidates.map((t) => ({ table: t.table })), columnsOmitted: true, fullList };
+  return { tableCount: tables.length, candidates, fullList };
 }
 
 // PostgreSQL の表の名前。既定のスキーマ public の表は名前だけ、ほかのスキーマの表は「<スキーマ>.<表>」にする(基盤が持つ auth.users のような表を見分けるため)

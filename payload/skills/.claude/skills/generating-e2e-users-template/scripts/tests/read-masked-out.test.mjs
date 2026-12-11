@@ -27,10 +27,13 @@ try {
   }
   assert.equal(parts[1][0], '==> a.txt <==(続き)', '2 つ目の部分の頭に、続きの見出しを置く');
   assert.deepEqual(parts.flat().filter((l) => !l.endsWith('<==(続き)')), lines, '続きの見出しを除くと、元の行と同じ並び');
-  const long = 'あ'.repeat(30000);
-  const longParts = splitParts(['==> b.txt <==', long]);
-  for (const p of longParts) assert.ok(Buffer.byteLength(p.join('\n') + '\n', 'utf8') <= PART_BYTES, '上限を超える 1 行も、字の境目で切って 40 KB 以下にする');
-  assert.equal(longParts.flat().filter((l) => !l.endsWith('<==(続き)')).slice(1).join(''), long, '切った 1 行をつなぐと元の行になる');
+  const long = `     1\t${'あ'.repeat(30000)}`;
+  const longParts = splitParts(['==> b.txt <==', long, '伏せた行: a.txt: ' + '1(値 1)、'.repeat(3000), '伏せた行: b.txt: なし']);
+  for (const p of longParts) assert.ok(Buffer.byteLength(p.join('\n') + '\n', 'utf8') <= PART_BYTES, '20 KB を超える 1 行は、字の境目で切って 40 KB 以下にする');
+  const flat = longParts.flat();
+  assert.ok(flat.some((l) => l.startsWith('(b.txt の 1 行目の続き)')), '切った行の続きの断片は、どの行の続きかを頭に持つ');
+  assert.equal(flat.slice(1, flat.findIndex((l) => l.startsWith('伏せた行: '))).filter((l) => !l.endsWith('<==(続き)')).map((l) => l.replace(/^\(b\.txt の 1 行目の続き\)/, '')).join(''), long, '続きの字を外してつなぐと元の行になる');
+  assert.ok(!flat.slice(flat.findIndex((l) => l.startsWith('伏せた行: '))).some((l) => l.startsWith('==> ')), '「伏せた行:」のまとめの行のあとに、ファイルの見出しを置かない');
 
   // 2. --out のときの CLI
   const app = path.join(tmp, 'app');
@@ -57,6 +60,9 @@ try {
   const joined = paths.flatMap((p) => fs.readFileSync(p, 'utf8').replace(/\n$/, '').split('\n')).filter((l) => !l.endsWith('<==(続き)'));
   assert.deepEqual(joined, plain.stdout.replace(/\n$/, '').split('\n'), '分けたファイルを合わせると、--out なしの標準出力と同じ行');
   assert.equal(run(['--out', path.join(tmp, 'ない'), files[0]]).status, 2, '--out のフォルダがないときは 2');
+  const again = run(['--out', outDir, files[0]]);
+  assert.equal(again.status, 0, '同じフォルダにもう一度書くと 0');
+  assert.deepEqual(fs.readdirSync(outDir).filter((f) => f.startsWith(PART_PREFIX)).length, again.stdout.trim().split('\n').length, '前の回の分けたファイルを残さない');
   console.log('read-masked-out.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

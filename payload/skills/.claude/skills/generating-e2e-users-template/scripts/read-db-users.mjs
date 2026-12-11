@@ -2,7 +2,7 @@
 // 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、先に有効な行の件数だけを数え(COUNT)、200 件以下のときだけ行を読み、問い合わせの条件がなく、有効な行が 200 件を超え、結果の JSON がファイルから集めたアカウントを持つときは、その ID だけを ID の列で絞る条件(IN とプレースホルダ)を自動で付けて、ID を 500 件ずつに分けて読み直し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由と、使える列と条件の例を持つ直し方を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。結果の JSON の db が権限の表の対応(permissionTable)を持つときは、利用者の表に権限の表を ID の列でつないで(LEFT JOIN)、権限を権限の表の列から読み、件数は利用者の表の行で数える。
 // 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"](条件は「<列の名前> = '<値>'」か「<列の名前> <> '<値>'」を AND でつないだもの)
 // 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<集めたアカウントの結果の JSON のパス> の db の欄、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB の利用者の表と、db の権限の表の対応が指す権限の表
-// 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号。200 件を超えて問い合わせの条件がないときは、空の行と、DB を読まなかった理由と直し方と件数)
+// 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号。権限も所属も持たない行は除き、その ID を noRoleIds に書く。200 件を超えて問い合わせの条件がないときは、空の行と、DB を読まなかった理由と直し方と件数)
 // 終了コード: 0 は読んだ(0 行と、200 件を超えて問い合わせの条件がないときを含む)。1 は環境変数がないか、接続か問い合わせに失敗したか、問い合わせの条件で絞った有効な行が 200 件を超えたか、列の対応か問い合わせの条件の形が違う。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -316,8 +316,11 @@ async function main(args) {
     console.error(`ユーザーが次にすること: 問い合わせの条件を足して、行を ${LIMIT} 件以下に絞った DB の接続の方法を渡して、もう一度依頼する。`);
     process.exit(1);
   }
-  fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: active }, null, 2) + '\n');
-  console.log(`DB の利用者の行: ${active.length} 件`);
+  // 権限も所属も持たない行(権限の表に行がない利用者など)は、ROLE が空の雛形の行になるので除き、その ID を noRoleIds に書く(ファイルのアカウントと同じく、権限か所属の 1 つを持つ人だけを使うため)
+  const rows = active.filter((r) => r.permission !== null || r.belong !== null);
+  const noRoleIds = [...new Set(active.filter((r) => r.permission === null && r.belong === null).map((r) => r.id))].filter((id) => !rows.some((r) => r.id === id));
+  fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows, ...(noRoleIds.length > 0 ? { noRoleIds } : {}) }, null, 2) + '\n');
+  console.log(`DB の利用者の行: ${rows.length} 件(利用者 ${peopleOf(rows)} 人)${noRoleIds.length > 0 ? `。権限も所属も持たないので除いた利用者: ${noRoleIds.join('、')}` : ''}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) await main(process.argv.slice(2));

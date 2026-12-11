@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { candidateTables, summaryOf } from '../read-db-catalog.mjs';
+import { candidateTables, summaryOf, CANDIDATE_LIMIT } from '../read-db-catalog.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tools = process.env.E2E_USERS_TOOLS_DIR || path.join(here, '..', '..', '.tools');
@@ -22,11 +22,16 @@ try {
     { table: 'app_members', columns: ['access', 'login_name'] },
     { table: 'auth.users', columns: ['id', 'status'] },
     { table: 'people_log', columns: ['note'] },
-    { table: 'shops', columns: ['id', 'owner_email'] },
+    { table: 'shops', columns: ['id', 'email'] },
+    { table: 'invoices', columns: ['id', 'account_id', 'customer_email'] },
+    { table: 'authors', columns: ['id', 'name'] },
   ];
-  assert.deepEqual(candidateTables(tables).map((t) => t.table), ['app_members', 'auth.users', 'people_log', 'shops'], '表の名前か列の名前がログインする人を表す表を候補にする');
+  assert.deepEqual(candidateTables(tables).map((t) => t.table), ['app_members', 'auth.users', 'people_log', 'shops'], '表の名前の語か列の名前がログインする人を表す表を候補にし、account_id と customer_email の列と authors の表は候補にしない');
+  const many = Array.from({ length: CANDIDATE_LIMIT + 1 }, (_, i) => ({ table: `user_${i}`, columns: ['login_id'] }));
+  const sm = summaryOf(many, '/tmp/x.json');
+  assert.ok(sm.columnsOmitted === true && sm.candidates.every((t) => !t.columns), '候補が上限を超えるときは、表の名前だけを出す');
   const s = summaryOf(tables, '/tmp/x/DB の表と列の一覧.json');
-  assert.equal(s.tableCount, 5, '要約は表の件数を持つ');
+  assert.equal(s.tableCount, 7, '要約は表の件数を持つ');
   assert.deepEqual(s.candidates[0], { table: 'app_members', columns: ['access', 'login_name'] }, '要約の候補は列の名前を持つ');
   assert.deepEqual(Object.keys(s), ['tableCount', 'candidates', 'fullList'], '要約は 3 つの欄だけを持つ');
 
@@ -37,7 +42,8 @@ try {
   } else {
     const file = path.join(tmp, 'many.sqlite');
     const d = new Database(file);
-    for (let i = 0; i < 300; i += 1) d.exec(`CREATE TABLE log_${i} (id INTEGER, ${Array.from({ length: 20 }, (_, k) => `c${k} TEXT`).join(', ')});`);
+    // 表の多い SaaS の DB のように、どの表もほかの表を指す account_id を持つ
+    for (let i = 0; i < 300; i += 1) d.exec(`CREATE TABLE log_${i} (id INTEGER, account_id INTEGER, ${Array.from({ length: 20 }, (_, k) => `c${k} TEXT`).join(', ')});`);
     d.exec('CREATE TABLE staff (login_id TEXT, role TEXT, pw_hash TEXT);');
     d.close();
     const r = spawnSync(process.execPath, [path.join(here, '..', 'read-db-catalog.mjs'), 'SQLite', 'E2E_TEST_READ_DB_URL', tools, tmp], { encoding: 'utf8', env: { ...process.env, E2E_TEST_READ_DB_URL: file } });
