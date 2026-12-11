@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、問い合わせの条件がなく、有効な行が 200 件を超え、結果の JSON がファイルから集めたアカウントを持つときは、その ID だけを ID の列で絞る条件(IN とプレースホルダ)を自動で付けて、ID を 500 件ずつに分けて読み直し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由と、使える列と条件の例を持つ直し方を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
+// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、先に有効な行の件数だけを数え(COUNT)、200 件以下のときだけ行を読み、問い合わせの条件がなく、有効な行が 200 件を超え、結果の JSON がファイルから集めたアカウントを持つときは、その ID だけを ID の列で絞る条件(IN とプレースホルダ)を自動で付けて、ID を 500 件ずつに分けて読み直し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由と、使える列と条件の例を持つ直し方を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
 // 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"](条件は「<列の名前> = '<値>'」か「<列の名前> <> '<値>'」を AND でつないだもの)
 // 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<集めたアカウントの結果の JSON のパス> の db の欄、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB の利用者の表
 // 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号。200 件を超えて問い合わせの条件がないときは、空の行と、DB を読まなかった理由と直し方と件数)
@@ -101,6 +101,23 @@ export function buildQuery(kind, db, condition, columns, ids = []) {
   }
   const where = clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '';
   return { sql: `SELECT ${picked.join(', ')} FROM ${quote(kind, db.table)}${where} ORDER BY ${quote(kind, cols.id)}`, params };
+}
+
+// 有効な行の件数だけを数える問い合わせの文と、プレースホルダに渡す値の一覧を作る(行を読まずに、上限を超えるかを決めるため)
+// 有効な行は、activeRows と同じく、状態の列が null か、状態の値を字にしたものが無効の状態の値の一覧にない行とする
+export function buildCountQuery(kind, db, condition, columns) {
+  // 列の対応と条件の形は、buildQuery と同じ決まりで確かめる
+  const { params } = buildQuery(kind, db, condition, columns);
+  const ph = () => (kind === 'PostgreSQL' ? `$${params.length}` : '?');
+  const clauses = parseCondition(condition).map(({ column, op }, i) => `${quote(kind, column)} ${op} ${kind === 'PostgreSQL' ? `$${i + 1}` : '?'}`);
+  const inactive = (db.inactiveValues || []).map(String);
+  if (db.columns.status && inactive.length > 0) {
+    const col = `CAST(${quote(kind, db.columns.status)} AS ${kind === 'MySQL' ? 'CHAR' : 'TEXT'})`;
+    const phs = inactive.map((v) => { params.push(v); return ph(); });
+    clauses.push(`(${quote(kind, db.columns.status)} IS NULL OR ${col} NOT IN (${phs.join(', ')}))`);
+  }
+  const where = clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '';
+  return { sql: `SELECT COUNT(*) AS ${quote(kind, 'n')} FROM ${quote(kind, db.table)}${where}`, params };
 }
 
 const listOf = (v) => {
@@ -210,13 +227,23 @@ async function main(args) {
     console.error('ユーザーが次にすること: 「<列の名前> = \'<値>\'」か「<列の名前> <> \'<値>\'」を AND でつないだ、表の列の一覧にある列の問い合わせの条件を渡して、もう一度依頼する。');
     process.exit(1);
   }
-  let active;
+  let active = [];
+  let count;
   try {
-    active = activeRows(await runQuery(kind, url, sql, params, toolsDir), result.db.inactiveValues, sql);
+    // 先に有効な行の件数だけを数え、上限の中のときだけ行を読む(行の多い表の全部の行を読まないため)
+    const c = buildCountQuery(kind, result.db, condition, columns);
+    const counted = await runQuery(kind, url, c.sql, c.params, toolsDir);
+    count = Number(counted[0]?.n);
+    if (count <= LIMIT) {
+      active = activeRows(await runQuery(kind, url, sql, params, toolsDir), result.db.inactiveValues, sql);
+      // 数えたあとに行が増えたときも上限を守るため、読んだ有効な行の数で決め直す
+      count = active.length;
+    }
+    else if (userCondition || ids.length === 0) sql = c.sql;
     // 問い合わせの条件がなく、有効な行が上限を超え、ファイルから集めたアカウントがあるときは、その ID だけを ID の列で絞って読み直す
     // (利用者の情報が別の表に分かれ、権限の列を持つ表の行が多い DB でも、ファイルのアカウントが DB にあり有効かを確かめられるようにするため)
     // ID は ID_CHUNK 件ずつに分けて読む。2 回以上に分けたときの問い合わせの文は、IN の中のプレースホルダの列を短い説明に置き換えた 1 つの文とし、行ごとの根拠は、何回目の分の何行目かを持つ
-    if (!userCondition && ids.length > 0 && active.length > LIMIT) {
+    if (!userCondition && ids.length > 0 && count > LIMIT) {
       const parts = chunksOf(ids, ID_CHUNK);
       const first = buildQuery(kind, result.db, condition, columns, parts[0]).sql;
       sql = parts.length === 1 ? first : first.replace(/ IN \([^)]*\)/, ` IN (<ファイルから集めた ID ${ids.length} 件を ${ID_CHUNK} 件ずつ ${parts.length} 回に分けて渡した>)`);
@@ -226,6 +253,7 @@ async function main(args) {
         const got = activeRows(await runQuery(kind, url, q.sql, q.params, toolsDir), result.db.inactiveValues, sql);
         active.push(...got.map((r) => ({ ...r, evidence: r.evidence.map((e) => ({ ...e, part: i + 1 })) })));
       }
+      count = active.length;
     }
   } catch (e) {
     // エラーの文は接続の文字列を持ちうるので出さず、エラーの種類の名前と番号だけを出す
@@ -234,14 +262,14 @@ async function main(args) {
     process.exit(1);
   }
   const out = path.join(path.dirname(resultPath), 'DB の利用者の行.json');
-  if (active.length > LIMIT && !userCondition) {
+  if (count > LIMIT && !userCondition) {
     // 問い合わせの条件がないときは止めずに、行を書かずに、DB を読まなかった理由と直し方を書く(ファイルのアカウントだけで進めるため)
-    fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: [], notRead: { ...OVER_LIMIT, fix: overLimitFix(result.db, columns), count: active.length } }, null, 2) + '\n');
-    console.log(`DB の利用者の行: 読まなかった(有効な行が ${active.length} 件で、${LIMIT} 件を超え、問い合わせの条件がない)`);
+    fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: [], notRead: { ...OVER_LIMIT, fix: overLimitFix(result.db, columns), count } }, null, 2) + '\n');
+    console.log(`DB の利用者の行: 読まなかった(有効な行が ${count} 件で、${LIMIT} 件を超え、問い合わせの条件がない)`);
     return;
   }
-  if (active.length > LIMIT) {
-    console.error(`理由: DB の利用者の表の、問い合わせの条件で絞った有効な行が ${active.length} 件で、${LIMIT} 件を超える。`);
+  if (count > LIMIT) {
+    console.error(`理由: DB の利用者の表の、問い合わせの条件で絞った有効な行が ${count} 件で、${LIMIT} 件を超える。`);
     console.error(`ユーザーが次にすること: 問い合わせの条件を足して、行を ${LIMIT} 件以下に絞った DB の接続の方法を渡して、もう一度依頼する。`);
     process.exit(1);
   }
