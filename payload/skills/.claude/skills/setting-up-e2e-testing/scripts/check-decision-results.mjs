@@ -2,7 +2,7 @@
 // 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、起動済みの環境の使い方の答え、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
 // 引数: <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](running は 4 つ目に、元の md の代わりに準備情報の下書き <一時フォルダのパス>/準備情報.json を渡す。needs と plan と draft と inspect と matching は元の md が要る。add と status は md ありの実行だけ元の md を渡す)
 // 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(起動済みの環境の URL)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
-// 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出す。running は、外れたときと答えが「聞けない」のときに、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す)
+// 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出し、外れたときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す。running は、答えが「聞けない」のときにも、この 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つか、running の答えが「聞けない」。2 は呼び出しの誤りか、読むファイルがない
 // 結果の形は、このファイルの定数 SHAPES が決め、同じ形をリファレンス references/決めた結果の JSON の形.md が書く(テストが 2 つの選択肢の一致を確かめる)。形は、閉じた選択肢の欄、根拠(file、line、quote)の欄、文の欄のどれかだけを持つ。
 import fs from 'node:fs';
@@ -53,7 +53,20 @@ export const REPORTS = { setup: 'work/results/setup/report.json', prep: 'work/re
 export const STANDARD_DOCS = ['CLAUDE.md', 'AGENTS.md', 'README.md'];
 const PASSWORD_MARK = '<パスワードの字>';
 
-const usage = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+// 外れたときに標準エラーに出す中止の 2 行の中身(種類ごとの、確かめた結果の名前と、ユーザーが確かめるもの)。running は、答えの扱いが違うので別に出す
+const ABORTS = {
+  survey: ['調べた結果', 'テストケースの md か、アプリの標準の文書の置き場'],
+  needs: ['要る利用者とデータの決定', '元のテストケースの md の行の前提条件'],
+  add: ['足す利用者とデータの決定', 'secrets/users.env の利用者か、元のテストケースの md の前提条件か、アプリの seed のファイル'],
+  plan: ['テストデータの計画の結果', '元のテストケースの md の行か、アプリのコード'],
+  prep: ['準備のファイルの決定', '準備のファイル'],
+  status: ['準備の確かめの結果の決定', 'work/results/setup/ と work/results/prep/ の report.json と trace.md'],
+  draft: ['突き合わせの下書き', '元のテストケースの md の行か、アプリのコード'],
+  inspect: ['いま処理している落ちた試しの点検の決定', 'trace.md と試しのテストのファイルと、元のテストケースの md の行'],
+  matching: ['突き合わせの決定', '元のテストケースの md の行か、テストベースの箇所'],
+};
+// 呼び出しの誤りも、中止の表示に写せるように「理由: 」「ユーザーが次にすること: 」の 2 行で出す
+const usage = (m, fix) => { console.error(`理由: 呼び出しの誤り: ${m}。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
 const exists = (p) => fs.existsSync(p);
 
 // 元の md の最初の表の列「ID」の値を上から集める。ID の列を持たない md は、呼び出しの誤りとする
@@ -467,5 +480,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('ユーザーが次にすること: 依頼の文に、その環境をテストに使ってよいかを書いて、もう一度依頼する。');
     process.exit(1);
   }
-  process.exit(errors.length > 0 ? 1 : 0);
+  if (errors.length > 0) {
+    // 中止の表示に写す 2 行を出す。行の中身は、SKILL.md の決める step の中止の文
+    const [what, next] = ABORTS[kind];
+    console.error(`理由: ${what}が確かめに合わない(${errors.join('、')})。`);
+    console.error(`ユーザーが次にすること: 標準エラーの行が指す、${next}を確かめてから、もう一度実行する。`);
+    process.exit(1);
+  }
+  process.exit(0);
 }

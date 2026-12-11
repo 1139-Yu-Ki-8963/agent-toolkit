@@ -446,7 +446,9 @@ export function generate(dirArg) {
   const skillDir = path.resolve(dirArg);
   const skillPath = path.join(skillDir, 'SKILL.md');
   if (!fs.existsSync(skillPath)) throw new UsageError(`${skillPath} がない。SKILL.md があるフォルダを渡してください。`);
-  const skillText = fs.readFileSync(skillPath, 'utf8');
+  // 人向けにだけ使う表(assets/guide/構成.md)と、進め役のスクリプトが行う step(assets/進め役/流れ.md)は、SKILL.md の外に置くので、あるときは SKILL.md の後ろにつないで読む。
+  const extras = ['assets/guide/構成.md', 'assets/進め役/流れ.md'].map((f) => path.join(skillDir, f)).filter((f) => fs.existsSync(f));
+  const skillText = [fs.readFileSync(skillPath, 'utf8'), ...extras.map((f) => fs.readFileSync(f, 'utf8').replace(/^# .*\n/, ''))].join('\n');
   const skill = parseSkill(skillText);
   const files = listFiles(skillDir).filter((f) => !NOT_SKILL.includes(f.split('/')[0]));
   const commonPath = path.join(skillDir, 'references', '全スキル共通の決まり.md');
@@ -456,7 +458,8 @@ export function generate(dirArg) {
   for (const f of files) if (f.startsWith('scripts/') && /\.(mjs|cjs|js)$/.test(f)) headers[f] = scriptHeader(path.join(skillDir, f));
   const refRows = table(section(skill.body, '## 使用するリファレンス'));
   const scriptRows = table(section(skill.body, '## 使用するスクリプト'));
-  const stepList = steps(skill.body);
+  // SKILL.md の step と進め役の流れの step を、番号の順に並べる。
+  const stepList = steps(skill.body).sort((a, b) => { const [p, q] = [a.num, b.num].map((n) => n.split('-').map(Number)); return p[0] - q[0] || p[1] - q[1]; });
   const samples = runSample(skillDir, skillText);
   const tree = buildTree(skill, files, refRows, scriptRows, headers, stepList);
   const chapters = [['skill構成のマインドマップ', '<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>']];

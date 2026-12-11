@@ -24,6 +24,7 @@ if (!draft || !e2e || !proc) abort('write-checked-preparation-info.mjs の引数
 const base = proc === '土台';
 const firstLine = (r) => `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/)[0] || '出力なし';
 const lines = (text) => (text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
+// maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const node = (script, list, cwd) => spawnSync(process.execPath, [script, ...list], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const toolsNext = 'このスキルのツールのフォルダに eta と minisearch があるかを、章「前提ツール」のコマンドで確かめてから、もう一度依頼する。';
 const out = { '警告': [], '書く先の比べた結果': [], '準備情報の形の違反': [], '準備の確かめの違反': [] };

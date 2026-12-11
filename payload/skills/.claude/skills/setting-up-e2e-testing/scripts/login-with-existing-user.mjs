@@ -32,6 +32,7 @@ try {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ [userField]: user.id, [passField]: user.password }),
+    // 待ちの上限 15 秒: ログインはパスワードの検証と状態の書き込みで応答の確かめより遅いので、応答の確かめの 10 秒より長くする
     signal: AbortSignal.timeout(15000),
   });
   console.log(res.status);

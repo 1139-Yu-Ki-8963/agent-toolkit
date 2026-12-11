@@ -25,6 +25,7 @@ const lastLine = (r) => `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n
 // 置き場を渡すときだけ PLAYWRIGHT_BROWSERS_PATH を足し、ほかの環境変数はそのまま渡す。
 const envWith = (where) => (where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : process.env);
 const doctor = (where) => {
+  // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
   const r = spawnSync('npm', ['run', 'e2e', '--', 'doctor', '--json'], { cwd: e2e, encoding: 'utf8', env: envWith(where), maxBuffer: 64 * 1024 * 1024 });
   const out = r.stdout || '';
   // npm run は JSON の前に実行するコマンドの行を出すので、最初の「{」から読む。

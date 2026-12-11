@@ -27,7 +27,7 @@ const rows = cmp.stdout.split('\n').map((l) => l.match(/^(同じ|違う|ない):
 const written = readWritten(listFile);
 const overwrite = rows.filter((r) => r.state === '違う' && !written.includes(r.rel)).map((r) => r.rel);
 if (overwrite.length > 0 && !yes) { for (const r of overwrite) console.log(`上書き: ${r}`); process.exit(3); }
-const result = { compared: Object.fromEntries(rows.map((r) => [r.rel, r.state])), written: [], parts: [], templateNewer: [] };
+const result = { compared: Object.fromEntries(rows.map((r) => [r.rel, r.project ? `${r.state}(プロジェクトが持つ。書かない)` : r.state])), written: [], parts: [], templateNewer: [] };
 for (const r of rows) {
   // 中身が同じスキルが作り直すファイルは書かない。プロジェクトが持つファイルは、部品の行と差分を得るため、同じでも流す
   if (r.state === '同じ' && !r.project) continue;

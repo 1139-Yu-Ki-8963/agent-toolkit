@@ -15,6 +15,7 @@ if (!e2e || !command) {
   process.exit(2);
 }
 // シェルを通さずに起動し、組み立てた文字列をシェルに渡さないため、コマンドの名前と引数の配列を渡す。
+// maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const ran = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 if (ran.error) {
   console.error(`理由: コマンド ${command} を起動できない(${ran.error.code || ran.error.message})。`);

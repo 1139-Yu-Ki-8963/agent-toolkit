@@ -214,7 +214,18 @@ test('結果が「決まらない」を持つと、終了コード 1 と、決�
 test('失敗の文は、直す箇所と直し方を持つ', () => {
   const r = run('plan', { 行: [row('TC-001'), { ...row('TC-002', '会員'), 根拠: { ...ev, quote: '存在しない字' } }] });
   assert.equal(r.status, 1);
-  for (const line of r.stderr.trim().split('\n')) assert.match(line, /^行 TC-002 の根拠: .+\(直し方: .+\)$/);
+  const lines = r.stderr.trim().split('\n');
+  for (const line of lines.slice(0, -2)) assert.match(line, /^行 TC-002 の根拠: .+\(直し方: .+\)$/);
+  // 最後の 2 行は、中止の表示に写す「理由: 」と「ユーザーが次にすること: 」
+  assert.match(lines.at(-2), /^理由: テストデータの計画の結果が確かめに合わない\(行 TC-002 の根拠: .+\)。$/);
+  assert.match(lines.at(-1), /^ユーザーが次にすること: 標準エラーの行が指す、元のテストケースの md の行か、アプリのコードを確かめてから、もう一度実行する。$/);
+});
+
+test('running のほかの 8 つの種類も、外れたときに中止の 2 行を出す', () => {
+  const r = run('plan', { 行: [] });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: テストデータの計画の結果が確かめに合わない\(.+\)。$/m);
+  assert.match(r.stderr, /^ユーザーが次にすること: .+もう一度実行する。$/m);
 });
 
 // running は、4 つ目の引数に準備情報の下書きを受け、起動済みの環境の URL を中止の理由に書く

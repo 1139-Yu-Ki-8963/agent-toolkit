@@ -28,6 +28,7 @@ try { fs.rmSync(trial, { recursive: true, force: true }); } catch {
   abort(`${trial}/ を消せない`, `${trial}/ を自分で消してから、もう一度依頼する。`);
 }
 const env = where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : process.env;
+// maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const r = spawnSync('npm', ['run', 'prep:check'], { cwd: e2e, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
 const last = `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/).pop() || '出力なし';
 if (!fs.existsSync(path.join(e2e, 'work', 'results', 'prep', 'report.json'))) abort(`準備の確かめの結果 work/results/prep/report.json がない(${last})`, 'e2e のコマンドがサンドボックスの外で実行されるかを確かめてから、もう一度依頼する。');
@@ -41,6 +42,7 @@ if (proc === '土台') {
   }
 }
 // 2 つの report.json を 1 回の呼び出しで渡し、2 周目で同じ値を両方のファイルで伏せる。
+// maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const m = spawnSync(process.execPath, [path.join(here, 'read-masked.mjs'), '--secrets', e2e, 'work/results/setup/report.json', 'work/results/prep/report.json'], { cwd: e2e, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 if (m.status !== 0) abort(`ログインの setup と準備の確かめの結果を伏せて読めない(${(m.stderr || m.stdout || '').trim().split(/\r?\n/)[0]})`, `${path.join(e2e, 'work', 'results')}/ の setup と prep の report.json を読めるかを確かめてから、もう一度依頼する。`);
 console.log(JSON.stringify({ 'prep:check の終了コード': r.status ?? 1 }));

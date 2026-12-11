@@ -94,6 +94,7 @@ for (const row of rows) {
       cmd = toks[0] === 'node' ? process.execPath : toks[0];
       args = toks.slice(1).map(fill);
     }
+    // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
     const r = spawnSync(cmd, args, { cwd: e2e, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const code = r.status ?? 1;
     const shown = fill(text).replace('<確かめ>', `node "<SKILL.md があるフォルダ>/scripts/check-e2e-setup.mjs" "${e2e}"`);

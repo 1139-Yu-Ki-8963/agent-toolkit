@@ -148,6 +148,7 @@ function crudLiteral(v: Value): string {
 function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
   if (db?.kind !== 'postgres' || !Array.isArray(db.psql) || db.psql.length === 0) throw new Error('db は { kind: \'postgres\', psql: [コマンド, ...引数] } の形にする');
   const sql = 'SET client_encoding = \'UTF8\';\nWITH x AS (' + build(crudLiteral) + ') SELECT coalesce(json_agg(t), \'[]\'::json) FROM (SELECT * FROM x) t;\n';
+  // maxBuffer(1 << 28 = 256 MB): DB の CLI は選んだ行を全部出すので、テストの行が多い表でも Node の既定の 1 MB で切れないようにする
   const r = crudSpawnSync(db.psql[0], [...db.psql.slice(1), '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(String(r.stderr || 'psql の終了コード ' + r.status).trim());
@@ -181,6 +182,7 @@ const crudXml = (s: string): string => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[
 // SQL の文を実行し、最後の結果の表の行を返す。値は、文字か null で返る。
 function crudRun(db: Db, sql: string): Row[] {
   if (db?.kind !== 'mysql' || !Array.isArray(db.mysql) || db.mysql.length === 0) throw new Error('db は { kind: \'mysql\', mysql: [コマンド, ...引数] } の形にする');
+  // maxBuffer(1 << 28 = 256 MB): DB の CLI は選んだ行を全部出すので、テストの行が多い表でも Node の既定の 1 MB で切れないようにする
   const r = crudSpawnSync(db.mysql[0], [...db.mysql.slice(1), '--batch', '--xml', '--default-character-set=utf8mb4'], { input: sql + ';\n', encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.error) throw r.error;
   if (r.status !== 0) {
@@ -249,6 +251,7 @@ const CRUD_COLUMNS_SQL = 'SELECT (CASE WHEN c.TABLE_SCHEMA = SCHEMA_NAME() THEN 
 // SQL の文を実行し、最後の文が返した FOR JSON の値を行の配列にする。
 function crudRun(db: Db, sql: string): Row[] {
   if (db?.kind !== 'sqlserver' || !Array.isArray(db.sqlcmd) || db.sqlcmd.length === 0) throw new Error('db は { kind: \'sqlserver\', sqlcmd: [コマンド, ...引数] } の形にする');
+  // maxBuffer(1 << 28 = 256 MB): DB の CLI は選んだ行を全部出すので、テストの行が多い表でも Node の既定の 1 MB で切れないようにする
   const r = crudSpawnSync(db.sqlcmd[0], [...db.sqlcmd.slice(1), '-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'], { input: 'SET NOCOUNT ON;\nSET XACT_ABORT ON;\n' + sql + ';\n', encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(String(r.stderr || r.stdout || 'sqlcmd の終了コード ' + r.status).trim());

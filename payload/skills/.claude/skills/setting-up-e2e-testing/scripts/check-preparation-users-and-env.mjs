@@ -42,6 +42,7 @@ if (shape === '実行のたびに立てて止める') {
 // 応答がないときも止めずに、終了コードを結果に入れる(手で立てた結果を見る step が判断する)
 let exitCode = 1;
 try {
+  // 待ちの上限 10 秒: 起動済みの環境の応答の確かめは 1 回の GET なので、これを超えて返らないときは、応答しない環境として扱う
   const res = await fetch(runningUrl, { signal: AbortSignal.timeout(10000) });
   exitCode = res.ok ? 0 : 1;
 } catch {
