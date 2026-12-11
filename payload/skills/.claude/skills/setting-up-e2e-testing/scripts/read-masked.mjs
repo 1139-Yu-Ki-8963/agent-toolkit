@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。
-// 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
+// 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
-// 書くもの: なし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)
+// 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
 // 終了コード: 0 は全部のファイルを出した。1 は読めないファイルがあった。2 は呼び出しの誤りか、secrets の下のファイルか .env のファイルを渡したか、secrets のファイルを読めないか、--run のコマンドを起こせない。3 は --run のコマンドが 0 でない終了コードで終わった(伏せた出力は出す)
 //   --run は、残りの引数をコマンドとその引数として、シェルを通さずに起こし、標準出力と標準エラーを出た順に 1 つにまとめた出力を、見出し「==> <コマンドの出力> <==」の 1 つの入力として、--stdin と同じ決まりで伏せて出す。--run は最後の選択肢とし、ファイルと --stdin と一緒には渡さない。
 //   --stdin は、標準入力(`set -o pipefail; <コマンド> 2>&1 | node read-masked.mjs --stdin` の形で渡す CLI の出力)を、見出し「==> <標準入力> <==」の 1 つの入力として、ファイルより先に伏せて出す。
@@ -286,6 +286,51 @@ export function maskLines(text, { code = false, known = [], seen = [], stdin = f
   return { lines: out, masked, values };
 }
 
+// --out のときの、分けたファイル 1 つの大きさ(UTF-8 のバイト)と行の数の上限。ファイルを読むツールが 1 回で最後の行まで返せる大きさに収めるため
+export const PART_BYTES = 40 * 1024;
+export const PART_LINES = 1000;
+// --out のときの、分けたファイルの名前の頭
+export const PART_PREFIX = '伏せて読んだ中身-';
+
+// 出す行の配列を、1 つ PART_BYTES 以下で PART_LINES 行以下の部分の配列に分ける。行は途中で切らず、1 行で上限の半分(20 KB)を超える行だけを字の境目で切る。
+// 2 つ目からの部分は、前の部分の最後の見出し「==> <ファイル> <==」を、「(続き)」を付けて頭に置く(どのファイルの行かを、部分ごとに読めるようにするため)。「伏せた行:」の行のあとは、見出しを置かない(まとめの行を、最後のファイルの行と読み違えないため)
+// 切った 1 行の 2 つ目からの断片は、頭に「(<ファイル> の <行の番号> 行目の続き)」か、行の番号のない行では「(<元の行の頭の 20 字> の続き)」を付ける(どの行の続きかを読めるようにするため)
+export function splitParts(lines, maxBytes = PART_BYTES, maxLines = PART_LINES) {
+  const bytes = (s) => Buffer.byteLength(s, 'utf8') + 1;
+  const half = maxBytes / 2;
+  const pieces = [];
+  let heading = null;
+  for (const line of lines) {
+    if (/^==> .* <==$/.test(line)) heading = line;
+    else if (line.startsWith('伏せた行: ')) heading = null;
+    if (bytes(line) <= half) { pieces.push({ text: line, heading }); continue; }
+    // 断片の頭に付ける、どの行の続きかの字(行の番号の行は「<見出し> の <番号> 行目」、ほかは元の行の頭の 20 字)
+    const num = /^\s*(\d+)\t/.exec(line);
+    const mark = num && heading ? `(${heading.slice(4, -4)} の ${num[1]} 行目の続き)` : `(${[...line].slice(0, 20).join('')} の続き)`;
+    let cur = '';
+    for (const ch of line) {
+      if (bytes(cur + ch) > half - bytes(mark)) { pieces.push({ text: cur, heading }); cur = mark; }
+      cur += ch;
+    }
+    pieces.push({ text: cur, heading });
+  }
+  const parts = [];
+  let part = [];
+  let size = 0;
+  for (const { text: p, heading: h } of pieces) {
+    if (part.length > 0 && (size + bytes(p) > maxBytes || part.length + 1 > maxLines)) {
+      parts.push(part);
+      part = [];
+      size = 0;
+      if (h && !p.startsWith('==> ')) { const c = `${h}(続き)`; part.push(c); size += bytes(c); }
+    }
+    part.push(p);
+    size += bytes(p);
+  }
+  if (part.length > 0) parts.push(part);
+  return parts;
+}
+
 function main(args) {
   const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); console.error(`理由: 呼び出しの誤り(${m})。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
   let range = null;
@@ -293,6 +338,7 @@ function main(args) {
   let secretsDir = '';
   let stdin = false;
   let run = null;
+  let outDir = '';
   const files = [];
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--lines') {
@@ -310,6 +356,10 @@ function main(args) {
       if (!args[i + 1]) stop('--secrets のあとに e2e のフォルダがない', '--secrets のすぐあとに e2e のフォルダのパスを渡し直す');
       secretsDir = args[i + 1];
       i += 1;
+    } else if (args[i] === '--out') {
+      if (!args[i + 1]) stop('--out のあとに書くフォルダがない', '--out のすぐあとに、分けたファイルを書くフォルダのパスを渡し直す');
+      outDir = args[i + 1];
+      i += 1;
     } else if (args[i] === '--run') {
       if (!args[i + 1]) stop('--run のあとにコマンドがない', '--run のすぐあとに、実行するコマンドとその引数を渡し直す');
       run = args.slice(i + 1);
@@ -318,7 +368,11 @@ function main(args) {
     else files.push(args[i]);
   }
   if (run && (files.length > 0 || stdin)) stop('--run を、ファイルか --stdin と一緒に渡した', '--run を使うときは、ファイルと --stdin を除き、--run を最後の選択肢にして実行し直す');
-  if (files.length === 0 && !stdin && !run) stop('読むファイルが渡されていない', 'node read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...]) の形で、ファイルを 1 つ以上か、--run のコマンドを渡して実行し直す');
+  if (files.length === 0 && !stdin && !run) stop('読むファイルが渡されていない', 'node read-masked.mjs [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...]) の形で、ファイルを 1 つ以上か、--run のコマンドを渡して実行し直す');
+  if (outDir && (!fs.existsSync(outDir) || !fs.statSync(outDir).isDirectory())) stop('--out のフォルダがない', '--out に、今あるフォルダのパスを渡し直す');
+  // --out のときは、標準出力に出す行を集めて、最後に分けたファイルに書く
+  const emitted = [];
+  const emit = (line) => { if (outDir) emitted.push(line); else console.log(line); };
   files.forEach((f, i) => {
     const name = path.basename(f);
     if (path.resolve(f).split(path.sep).includes('secrets')) stop(`${i + 1} 番目のファイルは、パスの段に secrets を持つので読めない`, 'secrets/ の下のファイルを引数から除いて実行し直す');
@@ -371,24 +425,35 @@ function main(args) {
   const summary = [];
   for (const { name: file, buf, error, code, stdin: fromStdin } of inputs) {
     if (error) { console.error(`読めない: ${file}(${error})。直し方: パスと読み取りの権限を直して実行し直す。EPERM か Operation not permitted のときは、サンドボックスの外で実行し直す`); unreadable = true; continue; }
-    console.log(`==> ${file} <==`);
-    if (buf.includes(0)) { console.log('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
+    emit(`==> ${file} <==`);
+    if (buf.includes(0)) { emit('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
     const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin });
     lines.forEach((text, i) => {
       const n = i + 1;
       if (range && (n < range[0] || n > range[1])) return;
       if (grep && !grep.test(text)) return;
-      console.log(`${String(n).padStart(6)}\t${text}`);
+      emit(`${String(n).padStart(6)}\t${text}`);
     });
     const marks = masked.map((n) => `${n}(${values.get(n).map((v) => `値 ${idOf(v)}`).join('、')})`);
     summary.push(`伏せた行: ${file}: ${marks.length > 0 ? marks.join('、') : 'なし'}`);
   }
-  for (const s of summary) console.log(s);
+  for (const s of summary) emit(s);
+  if (run && runStatus !== 0) emit(`コマンドの終了コード: ${runStatus}`);
+  if (outDir) {
+    // 分けたファイルに書き、標準出力には、書いたファイルのパスだけを出す(標準出力が大きくなり、1 回で読み切れなくなるのを防ぐため)
+    // 前の回に同じフォルダへ書いた分けたファイルは、今の回のファイルと混ざらないように先に消す
+    for (const f of fs.readdirSync(outDir)) if (f.startsWith(PART_PREFIX) && f.endsWith('.txt')) fs.rmSync(path.join(outDir, f), { force: true });
+    splitParts(emitted).forEach((part, i) => {
+      const file = path.join(outDir, `${PART_PREFIX}${String(i + 1).padStart(3, '0')}.txt`);
+      fs.writeFileSync(file, part.join('\n') + '\n');
+      console.log(path.resolve(file).split(path.sep).join('/'));
+    });
+  }
   if (unreadable) {
     console.error('理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。');
     console.error('ユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。');
   }
-  if (run && runStatus !== 0) { console.log(`コマンドの終了コード: ${runStatus}`); process.exit(3); }
+  if (run && runStatus !== 0) process.exit(3);
   process.exit(unreadable ? 1 : 0);
 }
 
