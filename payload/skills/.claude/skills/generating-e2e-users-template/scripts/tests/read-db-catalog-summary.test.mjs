@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-db-catalog.mjs の candidateTables と summaryOf が、表の名前か列の名前がログインする人を表す表だけを利用者の表の候補に選び、表の件数と候補とその列の名前と全文のファイルのパスだけの要約を作ることと、ツールのフォルダに better-sqlite3 があるときは、表の多い SQLite の見本の DB で、標準出力が要約だけで、全文が一時フォルダの「DB の表と列の一覧.json」にあることを、架空の値で確かめる。
+// 目的: read-db-catalog.mjs の candidateTables と summaryOf が、表の名前か列の名前がログインする人を表す表だけを利用者の表の候補に選び、表の件数と候補とその列の名前と全文のファイルのパスだけの要約を作ることと、候補が上限を超えるときは、候補の表と列の名前を 40 KB 以下で 1000 行以下のファイルに分けて書き、そのパスを要約に出すことと、ツールのフォルダに better-sqlite3 があるときは、表の多い SQLite の見本の DB で、標準出力が要約だけで、全文が一時フォルダの「DB の表と列の一覧.json」にあることを、架空の値で確かめる。
 // 引数: なし
 // 読むもの: 1 つ上の read-db-catalog.mjs、ツールのフォルダ(環境変数 E2E_USERS_TOOLS_DIR か、スキルのフォルダの .tools/)の better-sqlite3(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { candidateTables, summaryOf, CANDIDATE_LIMIT } from '../read-db-catalog.mjs';
+import { candidateTables, summaryOf, CANDIDATE_LIMIT, CANDIDATE_PREFIX, CANDIDATE_BYTES, CANDIDATE_LINES } from '../read-db-catalog.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tools = process.env.E2E_USERS_TOOLS_DIR || path.join(here, '..', '..', '.tools');
@@ -30,6 +30,20 @@ try {
   const many = Array.from({ length: CANDIDATE_LIMIT + 1 }, (_, i) => ({ table: `user_${i}`, columns: ['login_id'] }));
   const sm = summaryOf(many, '/tmp/x.json');
   assert.ok(sm.columnsOmitted === true && sm.candidates.every((t) => !t.columns), '候補が上限を超えるときは、表の名前だけを出す');
+  // 候補が上限を超えるときも、候補の表と列の名前を、全文のファイルより小さい分けたファイルで読める
+  const wide = Array.from({ length: 400 }, (_, i) => ({ table: `b_m_account_${i}_b`, columns: Array.from({ length: 30 }, (__, k) => `column_name_${k}`) }));
+  const cdir = path.join(tmp, 'cand');
+  fs.mkdirSync(cdir);
+  fs.writeFileSync(path.join(cdir, `${CANDIDATE_PREFIX}099.json`), '[]\n');
+  const sw = summaryOf(wide, '/tmp/x.json', cdir);
+  assert.ok(sw.columnsOmitted && sw.candidateFiles.length >= 2, `候補の表と列の名前を 2 つ以上のファイルに分ける(${sw.candidateFiles.length} 個)`);
+  const back = sw.candidateFiles.flatMap((f) => {
+    assert.ok(fs.statSync(f).size <= CANDIDATE_BYTES, '分けたファイルは 40 KB 以下');
+    assert.ok(fs.readFileSync(f, 'utf8').split('\n').length <= CANDIDATE_LINES, '分けたファイルは 1000 行以下');
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  });
+  assert.deepEqual(back, wide, '分けたファイルを合わせると、候補の表と列の名前のすべてになる');
+  assert.ok(!fs.existsSync(path.join(cdir, `${CANDIDATE_PREFIX}099.json`)), '前の回の分けたファイルを消す');
   const s = summaryOf(tables, '/tmp/x/DB の表と列の一覧.json');
   assert.equal(s.tableCount, 7, '要約は表の件数を持つ');
   assert.deepEqual(s.candidates[0], { table: 'app_members', columns: ['access', 'login_name'] }, '要約の候補は列の名前を持つ');

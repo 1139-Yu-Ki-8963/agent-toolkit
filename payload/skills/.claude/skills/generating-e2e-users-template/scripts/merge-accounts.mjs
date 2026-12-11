@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。同じ所属の同じ権限((所属, 権限) の組)をほかのアカウントも持つアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE がほかのアカウントと同じアカウントの数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
+// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、ROLE と <名前> を付けた集めたアカウントの一覧を書く。同じ人の所属と権限の組のうち、ほかの組に含まれる組(同じ権限で所属を持つ組がある、権限だけの組と、同じ所属で権限を持つ組がある、所属だけの組)は ROLE に並べない。同じ所属の同じ権限((所属, 権限) の組)をほかのアカウントも持つアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE がほかのアカウントと同じアカウントの数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
 // 引数: "<一時フォルダのパス>" [--at "<集めた日時>"](--at がないときは、今の日時を YYYY-MM-DD HH:MM で入れる)
 // 読むもの: <一時フォルダのパス>/集めたアカウントの結果.json、<一時フォルダのパス>/DB の利用者の行.json(あるときだけ)
 // 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json(標準出力に、書いた一覧と同じ JSON を出す)
@@ -21,6 +21,16 @@ export function pairsOf(permission, belong) {
   if (belongs.length === 0) return perms.map((p) => [null, p]);
   if (perms.length > 1 && perms.length === belongs.length) return perms.map((p, i) => [belongs[i], p]);
   return belongs.flatMap((b) => perms.map((p) => [b, p]));
+}
+
+// 同じ人の組から、ほかの組に含まれる組を除く。所属だけの組 (b, null) は同じ所属で権限を持つ組 (b, p) があれば除き、権限だけの組 (null, p) は同じ権限で所属を持つ組 (b, p) があれば除く
+// (ファイルの「所属と権限」の行と DB の「権限だけ」の行がまとまったときに、ROLE が「北店のclerk、clerk」のように同じ権限を重ねて並べないため)
+export function tidyPairs(pairs) {
+  return pairs.filter(([b, p]) => {
+    if (b && p) return true;
+    if (b) return !pairs.some(([b2, p2]) => b2 === b && p2);
+    return !pairs.some(([b2, p2]) => b2 && p2 === p);
+  });
 }
 
 // ROLE は、組ごとの「<所属>の<権限>」(所属がないときは権限だけ、権限がないときは所属だけ)を、重ねずに読点で並べたもの
@@ -99,6 +109,7 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   const names = namesOf(ids);
   const accounts = ids.map((id, i) => {
     const e = byId.get(id);
+    e.pairs = tidyPairs(e.pairs);
     return {
       name: names[i],
       id,
