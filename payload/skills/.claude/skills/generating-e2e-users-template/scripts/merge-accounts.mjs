@@ -125,8 +125,11 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   // DB の行の区分の欄の名前は、集めたアカウントの結果の db の列の対応の title の列とする
   // 宣言したファイルがあるときは、宣言したファイルにない ID の DB の行を、足すと決めた ID のほかは一覧の外に置く
   const dbPerms = new Map();
+  // DB に行がある利用者の ID。read-db-users.mjs が「権限も所属も持たない」として除いた ID(noRoleIds)も入れる(権限の表に行が 1 つもない利用者を、DB に権限がない利用者として扱うため)
+  const dbSeen = new Set(listOf(dbRows?.noRoleIds));
   for (const r of dbRows?.rows || []) {
     const id = String(r.id);
+    dbSeen.add(id);
     for (const p of listOf(r.permission)) dbPerms.set(id, (dbPerms.get(id) || new Set()).add(p));
     if (declared && !declaredIds.has(id) && !includeIds.has(id)) {
       outside.push({ id, source: 'DB', permission: textOf(r.permission), belong: textOf(r.belong), title: textOf(r.title), active: '有効' });
@@ -140,11 +143,13 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   const names = namesOf(ids);
   const accounts = ids.map((id, i) => {
     const e = byId.get(id);
-    // DB で権限を読めた利用者は、ファイルの権限のうち DB のその利用者の権限にないものを ROLE に並べず、「ファイルにだけある権限」に置く
+    // DB に行がある利用者は、ファイルの権限のうち DB のその利用者の権限にないものを ROLE に並べず、「ファイルにだけある権限」に置く
     // (雛形の ROLE を、実際にログインしたときの権限に合わせるため。所属は残し、DB の権限と組み合わせる)
-    const known = dbPerms.get(id);
+    // DB に行があり、DB の権限が 1 つもない利用者(権限の表に行がない利用者など)は、ファイルの権限をすべて「ファイルにだけある権限」に置き、「DB に権限がない」とする
+    const known = dbPerms.get(id) || new Set();
+    const noDbPermission = dbSeen.has(id) && known.size === 0;
     const fileOnlyPermissions = [];
-    const filePairs = known && known.size > 0
+    const filePairs = dbSeen.has(id)
       ? e.file.map(([b, p]) => {
         if (!p || known.has(p)) return [b, p];
         fileOnlyPermissions.push(p);
@@ -159,6 +164,7 @@ export function mergeAccounts(result, dbRows, collectedAt) {
       belong: [...new Set(pairs.map(([b]) => b).filter(Boolean))].join('、'),
       assignments: [...new Set(e.assignments)],
       fileOnlyPermissions: [...new Set(fileOnlyPermissions)],
+      noDbPermission,
       evidence: e.evidence,
       pairs,
       titles: [...new Set(e.titles)],
@@ -212,6 +218,7 @@ export function displayBlocks(list) {
       `- ROLE: ${a.role}`,
       `- 所属: ${a.belong || 'なし'}`,
       `- 割り当て: ${a.assignments.length > 0 ? a.assignments.join('、') : 'なし'}`,
+      ...(a.noDbPermission ? ['- DB に権限がない(DB に行があるが、権限が 1 つもない。ファイルの権限をすべてファイルにだけある権限に置いた)'] : []),
       ...(a.fileOnlyPermissions.length > 0 ? [`- ファイルにだけある権限: ${a.fileOnlyPermissions.join('、')}`] : []),
       `- 根拠: ${a.evidence.map(evidenceText).join('、')}`,
       '',

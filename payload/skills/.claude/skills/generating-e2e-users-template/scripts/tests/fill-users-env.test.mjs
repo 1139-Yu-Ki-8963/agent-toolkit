@@ -62,6 +62,8 @@ try {
     ['Esc キーを単独で押す', (t) => { for (const p of expected) { t.type(`${p.slice(0, 2)}\u001b`); t.type(`${p.slice(2)}\n`); } }],
     // Delete キー(ESC [3~)は、値に入れずに、使えないキーと知らせる
     ['Delete キーを途中で押す', (t) => t.type(expected.map((p) => `${p.slice(0, 1)}\u001b[3~${p.slice(1)}\n`).join('')), 'key'],
+    // Esc キーを押した直後に [ と 1 字を打つと、並びとして読み飛ばし、直前の字が入っていない可能性を知らせる。知らせのとおりに Backspace で消して打ち直すと、値は打ち直した字と同じ
+    ['Esc キーの直後に [ を打って打ち直す', (t) => { for (const p of expected) { t.type(`${p.slice(0, 2)}\u001b`); t.type('[x'); t.type(`\u007f\u007f${p.slice(0, 2)}${p.slice(2)}\n`); } }, 'key'],
   ];
   for (const [i, [name, feed, arrows]] of cases.entries()) {
     const dir = path.join(tmp, `case-${i}`);
@@ -85,6 +87,7 @@ try {
     assert.equal(tty.raw, false, `終わったあとは raw mode を戻す(${name})`);
     assert.equal(err.text.includes(mod.ARROW_NOTICE), arrows === true, `矢印キーを受けたときだけ、矢印キーは使えないと知らせる(${name})`);
     assert.equal(err.text.includes(mod.KEY_NOTICE), arrows === 'key', `編集のキーを受けたときだけ、使えないキーと知らせる(${name})`);
+    if (arrows) assert.ok(err.text.includes('直前の字が入っていない可能性がある。Backspace で消してから打ち直す。'), `並びを読み飛ばしたときは、直前の字が入っていない可能性を知らせる(${name})`);
   }
   console.log('fill-users-env.test.mjs: すべて合格(擬似の画面の入力で確かめた。本物の端末では流していない)');
 } finally {

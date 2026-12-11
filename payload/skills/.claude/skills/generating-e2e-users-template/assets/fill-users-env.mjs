@@ -110,8 +110,11 @@ let skipLf = false;
 let escState = '';
 // CSI の並びの、終わりの字の前の字(括弧付き貼り付けの記号 200 と 201 を見分けるため)
 let csiBody = '';
-export const ARROW_NOTICE = '矢印キーは使えない。Backspace で直す。';
-export const KEY_NOTICE = 'このキー(Delete、Home、End など)は使えない。Backspace で直す。';
+// 並びを読み飛ばしたときの知らせ。Esc キーを押した直後に [ か O を打つと、その字と次の 1 字も並びとして読み飛ばすので、直前の字が入っていない可能性も知らせる
+// (届いた字の塊の境目で切れた矢印キーの並びを、値に入れずに読み飛ばす作りを保つため)
+const RETYPE = '直前の字が入っていない可能性がある。Backspace で消してから打ち直す。';
+export const ARROW_NOTICE = `矢印キーは使えない。Backspace で直す。${RETYPE}`;
+export const KEY_NOTICE = `このキー(Delete、Home、End など)は使えない。Backspace で直す。${RETYPE}`;
 
 // 画面のときの入力。raw mode で 1 字ずつ読み、hidden のときは字を表示しない。取っておいた字は、hidden によらず表示しない
 export function readTty(hidden, input = process.stdin, out = process.stderr) {

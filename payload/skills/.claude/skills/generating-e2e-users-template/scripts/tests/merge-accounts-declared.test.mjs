@@ -84,6 +84,18 @@ try {
   assert.equal(s3.declared, null, '宣言がないときは null');
   assert.ok(!s3.displayFiles.map((f) => fs.readFileSync(f, 'utf8')).join('').includes('宣言したファイルの外にある ID の一覧'), '宣言がないときは、外の一覧を出さない');
 
+  // DB に行があり権限が 1 つもない利用者(read-db-users.mjs が noRoleIds に書いた ID)は、ファイルの権限をすべてファイルにだけある権限に置き、「DB に権限がない」と出す
+  const noPerm = path.join(tmp, 'no-perm');
+  fs.mkdirSync(noPerm);
+  fs.writeFileSync(path.join(noPerm, '集めたアカウントの結果.json'), JSON.stringify({ accounts: [acc('kita-clerk', 'clerk', '北店', 'db/seed.sql', 1), acc('other', 'admin', null, 'db/seed.sql', 2)], db: result.db }));
+  fs.writeFileSync(path.join(noPerm, 'DB の利用者の行.json'), JSON.stringify({ query: 'q', rows: [{ id: 'other', permission: 'admin', belong: null, assignments: [], status: null, evidence: [{ query: 'q', row: 1 }] }], noRoleIds: ['kita-clerk'] }));
+  const s5 = JSON.parse(run(noPerm).stdout);
+  const l5 = JSON.parse(fs.readFileSync(s5.listFile, 'utf8'));
+  const k5 = l5.accounts.find((a) => a.id === 'kita-clerk');
+  assert.deepEqual([k5.role, k5.fileOnlyPermissions, k5.noDbPermission], ['北店', ['clerk'], true], `DB に権限がない利用者は、ファイルの権限を ROLE に並べない(${JSON.stringify(k5)})`);
+  assert.equal(l5.accounts.find((a) => a.id === 'other').noDbPermission, false, 'DB の権限を持つ利用者は「DB に権限がない」にしない');
+  assert.ok(s5.displayFiles.map((f) => fs.readFileSync(f, 'utf8')).join('').includes('- DB に権限がない'), '表示に「DB に権限がない」を出す');
+
   // 表示のファイルは、塊を分けずに 1000 行以下と 40 KB 以下に分ける
   const blocks = Array.from({ length: 300 }, (_, i) => [`**A${i}**`, '- ID: x', '- ROLE: y', '']);
   const parts = splitBlocks(blocks);
