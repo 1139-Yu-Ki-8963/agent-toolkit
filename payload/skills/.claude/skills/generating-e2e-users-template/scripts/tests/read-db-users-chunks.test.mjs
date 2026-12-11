@@ -47,8 +47,9 @@ if (!Database) {
     assert.equal(r.status, 0, `ID を分けて読み直したときは 0 で終わる(${r.stderr})`);
     const out = JSON.parse(fs.readFileSync(path.join(tmp, 'DB の利用者の行.json'), 'utf8'));
     assert.deepEqual(out.rows.map((x) => x.id), ['db-0000', 'db-0001', 'db-0002', 'zz-last'], '最初の分と最後の分の ID の行を読む');
-    assert.ok(out.query.includes('ほか 2 回'), `問い合わせの文が、3 回に分けて読んだことを持つ(${out.query})`);
-    assert.ok(out.rows.every((x) => x.evidence[0].query.includes(' IN (')), '行ごとの根拠の問い合わせの文は、その行を読んだ分の文');
+    assert.ok(out.query.includes(`IN (<ファイルから集めた ID ${ids.length} 件を ${ID_CHUNK} 件ずつ 3 回に分けて渡した>)`) && !out.query.includes('?'), `問い合わせの文が、プレースホルダの列でなく、3 回に分けて読んだことを持つ(${out.query})`);
+    assert.deepEqual(out.rows.map((x) => [x.evidence[0].part, x.evidence[0].row]), [[1, 1], [1, 2], [1, 3], [3, 1]], '行ごとの根拠は、何回目の分の何行目かを持つ');
+    assert.ok(out.rows.every((x) => x.evidence[0].query === out.query), '行ごとの根拠の問い合わせの文は、上の段の文と同じ');
     assert.equal(out.notRead, undefined, '読み直して 200 件以下になったときは、DB を読まなかった理由を書かない');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

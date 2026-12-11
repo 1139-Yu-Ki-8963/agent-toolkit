@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、問い合わせの条件がなく、有効な行が 200 件を超え、結果の JSON がファイルから集めたアカウントを持つときは、その ID だけを ID の列で絞る条件(IN とプレースホルダ)を自動で付けて読み直し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由と、使える列と条件の例を持つ直し方を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
+// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、問い合わせの条件がなく、有効な行が 200 件を超え、結果の JSON がファイルから集めたアカウントを持つときは、その ID だけを ID の列で絞る条件(IN とプレースホルダ)を自動で付けて、ID を 500 件ずつに分けて読み直し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由と、使える列と条件の例を持つ直し方を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
 // 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"](条件は「<列の名前> = '<値>'」か「<列の名前> <> '<値>'」を AND でつないだもの)
 // 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<集めたアカウントの結果の JSON のパス> の db の欄、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB の利用者の表
 // 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号。200 件を超えて問い合わせの条件がないときは、空の行と、DB を読まなかった理由と直し方と件数)
@@ -215,16 +215,17 @@ async function main(args) {
     active = activeRows(await runQuery(kind, url, sql, params, toolsDir), result.db.inactiveValues, sql);
     // 問い合わせの条件がなく、有効な行が上限を超え、ファイルから集めたアカウントがあるときは、その ID だけを ID の列で絞って読み直す
     // (利用者の情報が別の表に分かれ、権限の列を持つ表の行が多い DB でも、ファイルのアカウントが DB にあり有効かを確かめられるようにするため)
-    // ID は ID_CHUNK 件ずつに分けて読み、根拠の問い合わせの文は、その行を読んだ分の文とする
+    // ID は ID_CHUNK 件ずつに分けて読む。2 回以上に分けたときの問い合わせの文は、IN の中のプレースホルダの列を短い説明に置き換えた 1 つの文とし、行ごとの根拠は、何回目の分の何行目かを持つ
     if (!userCondition && ids.length > 0 && active.length > LIMIT) {
+      const parts = chunksOf(ids, ID_CHUNK);
+      const first = buildQuery(kind, result.db, condition, columns, parts[0]).sql;
+      sql = parts.length === 1 ? first : first.replace(/ IN \([^)]*\)/, ` IN (<ファイルから集めた ID ${ids.length} 件を ${ID_CHUNK} 件ずつ ${parts.length} 回に分けて渡した>)`);
       active = [];
-      const queries = [];
-      for (const part of chunksOf(ids, ID_CHUNK)) {
+      for (const [i, part] of parts.entries()) {
         const q = buildQuery(kind, result.db, condition, columns, part);
-        queries.push(q.sql);
-        active.push(...activeRows(await runQuery(kind, url, q.sql, q.params, toolsDir), result.db.inactiveValues, q.sql));
+        const got = activeRows(await runQuery(kind, url, q.sql, q.params, toolsDir), result.db.inactiveValues, sql);
+        active.push(...got.map((r) => ({ ...r, evidence: r.evidence.map((e) => ({ ...e, part: i + 1 })) })));
       }
-      sql = queries.length === 1 ? queries[0] : `${queries[0]}(ほか ${queries.length - 1} 回。ID を ${ID_CHUNK} 件ずつに分けて読んだ)`;
     }
   } catch (e) {
     // エラーの文は接続の文字列を持ちうるので出さず、エラーの種類の名前と番号だけを出す

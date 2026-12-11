@@ -50,7 +50,7 @@ export function checkTemplate(text, list) {
 // HTML で意味を持つ & < > " を文字参照に置き換える。ID と根拠の引用を、HTML の要素や属性として読ませずに字のまま出すため。& を最初に置き換えて、置き換えた後の & を二重に置き換えない
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // 根拠の引用が伏せた字を持つときは、パスワードの位置を HTML に残さないように、引用を出さずにパスと行の番号だけを出す。merge-accounts.mjs が ROLE に区分を足した根拠(note)は、その文を出す
-const evidenceText = (e) => (e.note ? e.note : e.query ? `DB: ${e.query} の結果の ${e.row} 行目` : String(e.quote).includes(MASK) ? `${e.path}:${e.line}` : `${e.path}:${e.line}「${e.quote}」`);
+const evidenceText = (e) => (e.note ? e.note : e.query ? `DB: ${e.query} の${e.part ? ` ${e.part} 回目の` : ''}結果の ${e.row} 行目` : String(e.quote).includes(MASK) ? `${e.path}:${e.line}` : `${e.path}:${e.line}「${e.quote}」`);
 
 export function htmlOf(list, template) {
   const rows = list.accounts.map((a) => `<tr><td><code>${esc(a.id)}</code></td><td>${esc(a.role)}</td><td>${esc(a.belong || 'なし')}</td><td>${esc(a.assignments.length > 0 ? a.assignments.join('、') : 'なし')}</td><td>${a.evidence.map((e) => `<code>${esc(evidenceText(e))}</code>`).join('<br>')}</td></tr>`);
