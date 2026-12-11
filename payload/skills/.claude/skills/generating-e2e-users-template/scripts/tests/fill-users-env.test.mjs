@@ -64,8 +64,10 @@ try {
     ['Delete キーを途中で押す', (t) => t.type(expected.map((p) => `${p.slice(0, 1)}\u001b[3~${p.slice(1)}\n`).join('')), 'key'],
     // Esc キーを押した直後に [ と 1 字を打つと、並びとして読み飛ばし、直前の字が入っていない可能性を知らせる。知らせのとおりに Backspace で消して打ち直すと、値は打ち直した字と同じ
     ['Esc キーの直後に [ を打って打ち直す', (t) => { for (const p of expected) { t.type(`${p.slice(0, 2)}\u001b`); t.type('[x'); t.type(`\u007f\u007f${p.slice(0, 2)}${p.slice(2)}\n`); } }, 'key'],
+    // Esc キーの直後に [ と数字だけを打って Enter を押しても、Enter で入力を終え、知らせを出す(続けて正しい値を入れ直す)
+    ['Esc キーの直後に [ と数字を打って Enter を押す', (t) => { for (const p of expected) { t.type(`${p.slice(0, 2)}\u001b[12\n`); } }, 'key', 'cut'],
   ];
-  for (const [i, [name, feed, arrows]] of cases.entries()) {
+  for (const [i, [name, feed, arrows, cut]] of cases.entries()) {
     const dir = path.join(tmp, `case-${i}`);
     fs.writeFileSync(path.join(tmp, `list-${i}.json`), JSON.stringify(three));
     const b = spawnSync(process.execPath, [path.join(here, '..', 'build-outputs.mjs'), path.join(tmp, `list-${i}.json`), dir], { encoding: 'utf8' });
@@ -81,7 +83,8 @@ try {
     feed(tty);
     await done;
     const env = parseEnv(fs.readFileSync(path.join(dir, 'secrets', 'users.env'), 'utf8'));
-    for (const a of three.accounts) assert.equal(env[`E2E_USER_${a.name}_PASSWORD`], pwById.get(a.id), `${a.id} のパスワードを期待の値で書く(${name})`);
+    // cut のケースは、並びに飲まれた字を除いた、Enter の前の 2 字を期待の値にする
+    for (const a of three.accounts) assert.equal(env[`E2E_USER_${a.name}_PASSWORD`], cut ? pwById.get(a.id).slice(0, 2) : pwById.get(a.id), `${a.id} のパスワードを期待の値で書く(${name})`);
     assert.ok(!expected.some((p) => err.text.includes(p) || out.text.includes(p)), `画面への出力にパスワードの字が出ない(${name})`);
     assert.equal((err.text.match(/のパスワード\(画面に出ません\)/g) || []).length, 3, `3 人分の質問を出す(${name})`);
     assert.equal(tty.raw, false, `終わったあとは raw mode を戻す(${name})`);

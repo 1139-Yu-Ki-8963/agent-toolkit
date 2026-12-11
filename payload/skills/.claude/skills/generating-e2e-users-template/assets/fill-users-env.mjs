@@ -133,6 +133,10 @@ export function readTty(hidden, input = process.stdin, out = process.stderr) {
           // ESC のあとが [ か O のときだけ並びとして読み、ほかの字のときは ESC だけを捨てて、その字をふだんの字として読む(単独で押した Esc キーのあとの字を捨てないため)
           if (ch === '[' || ch === 'O') { escState = ch === '[' ? 'csi' : 'ss3'; csiBody = ''; continue; }
           escState = '';
+        } else if ((escState === 'csi' || escState === 'ss3') && ch < ' ') {
+          // 並びの途中で改行などの制御の字が来たときは、並びをそこで終えて知らせ、その字はふだんの扱いにする(Esc キーの直後に [ と数字を打って Enter を押した入力で、Enter まで飲まれて入力が終わらないのを防ぐため)
+          escState = '';
+          other();
         } else if (escState === 'csi') {
           // CSI の終わりの字は @ から ~ のどれか。それまでの字(並びの中の数と区切りの字)は読み飛ばす
           if (ch >= '@' && ch <= '~') {
