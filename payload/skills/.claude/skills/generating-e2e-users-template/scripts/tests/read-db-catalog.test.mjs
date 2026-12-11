@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-db-catalog.mjs が DB のカタログから秘密の値の列を除いた表と列の一覧を書き、その一覧を閉じた選択肢に足して、利用者の表の定義を持たないリポジトリでも DB の行とファイルの行を合わせた一覧ができることと、利用者の表が 1 つに決まらないときと、有効な行が 200 件を超えて問い合わせの条件がないときに、止めずにファイルのアカウントだけで進み、DB を読まなかった理由が一覧と HTML に出ることを、架空の値で確かめる。ツールのフォルダ(環境変数 E2E_USERS_TOOLS_DIR か、スキルのフォルダの .tools/)に better-sqlite3 があるときだけ、SQLite の見本の DB で流す
+// 目的: read-db-catalog.mjs が DB のカタログから秘密の値の列を除いた表と列の一覧を書き、その一覧を閉じた選択肢に足して、利用者の表の定義を持たないリポジトリでも DB の行とファイルの行を合わせた一覧ができることと、利用者の表が 1 つに決まらないときに、止めずにファイルのアカウントだけで進み、DB を読まなかった理由が一覧と HTML に出ることと、有効な行が 200 件を超えて問い合わせの条件がないときに、ファイルから集めた ID だけを ID の列で絞って読み直し、ファイルのアカウントがなければ、使える列と条件の例を持つ直し方を書くことを、架空の値で確かめる。ツールのフォルダ(環境変数 E2E_USERS_TOOLS_DIR か、スキルのフォルダの .tools/)に better-sqlite3 があるときだけ、SQLite の見本の DB で流す
 // 引数: なし
 // 読むもの: 1 つ上の read-db-catalog.mjs、check-collected-accounts.mjs、read-db-users.mjs、merge-accounts.mjs、build-outputs.mjs、ツールのフォルダの better-sqlite3(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空のアプリのリポジトリと SQLite の見本の DB。終わる前に消す)
@@ -97,7 +97,7 @@ try {
     fs.writeFileSync(path.join(two, '理由が選択肢にない.json'), JSON.stringify({ accounts: fileAccounts, db: null, dbNotRead: 'たぶんない' }));
     assert.equal(run('check-collected-accounts.mjs', [path.join(two, '理由が選択肢にない.json'), repo]).status, 1, '選択肢にない理由は 1');
 
-    // 3. 有効な行が 200 件を超え、問い合わせの条件がないときは、止めずにファイルのアカウントだけで進み、条件を足す直し方が出る
+    // 3. 有効な行が 200 件を超え、問い合わせの条件がないときは、ファイルから集めた ID だけを ID の列で絞って読み直す。ファイルのアカウントがないときは、止めずに進み、使える列と条件の例を持つ直し方が出る
     const big = path.join(tmp, 'big');
     fs.mkdirSync(big);
     const rows = Array.from({ length: 201 }, (_, i) => `('bulk-${String(i).padStart(3, '0')}', 'clerk', 'active', 'h')`).join(', ');
@@ -106,13 +106,21 @@ try {
     fs.writeFileSync(path.join(big, '集めたアカウントの結果.json'), JSON.stringify({ accounts: fileAccounts, db }));
     assert.equal(run('check-collected-accounts.mjs', [path.join(big, '集めたアカウントの結果.json'), repo]).status, 0, '結果は確かめに合う');
     const rd3 = run('read-db-users.mjs', ['SQLite', 'E2E_TEST_READ_DB_URL', path.join(big, '集めたアカウントの結果.json'), tools, repo], { E2E_TEST_READ_DB_URL: bigDb });
-    assert.equal(rd3.status, 0, '200 件を超え、問い合わせの条件がないときは、止めずに 0');
-    assert.equal(run('merge-accounts.mjs', [big, '--at', '2026-01-01 09:00']).status, 0, 'まとめは 0');
-    const list3 = readJson(path.join(big, '集めたアカウントの一覧.json'));
-    assert.deepEqual(list3.accounts.map((a) => a.id), ['file-only-clerk', 'shared-user'], 'ファイルのアカウントだけの一覧');
-    assert.ok(list3.scope.dbNotRead.reason.includes('200 件を超え'), '一覧が、上限を超えた理由を持つ');
-    assert.ok(list3.scope.dbNotRead.fix.includes('問い合わせの条件を足した'), '一覧が、条件を足す直し方を持つ');
-    assert.equal(list3.scope.query, null, 'DB を読まなかったときは、読んだ範囲に問い合わせを入れない');
+    assert.equal(rd3.status, 0, '200 件を超え、問い合わせの条件がないときも 0');
+    const idRows = readJson(path.join(big, 'DB の利用者の行.json'));
+    assert.ok(/"login_name" IN \(\?, \?\)/.test(idRows.query), `ファイルから集めた 2 つの ID を、ID の列の IN とプレースホルダで絞って読み直す(${idRows.query})`);
+    assert.ok(!idRows.query.includes('shared-user') && !idRows.query.includes('file-only-clerk'), 'ID の値を問い合わせの文に埋めない');
+    assert.equal(idRows.notRead, undefined, 'ID で絞って読めたときは、DB を読まなかった理由を持たない');
+    // ID で絞った行は 0 行(見本の DB は bulk の行だけを持つ)なので、一覧はファイルのアカウントだけになる
+    const big2 = path.join(tmp, 'big2');
+    fs.mkdirSync(big2);
+    fs.copyFileSync(path.join(big, 'DB の表と列の一覧.json'), path.join(big2, 'DB の表と列の一覧.json'));
+    fs.writeFileSync(path.join(big2, '集めたアカウントの結果.json'), JSON.stringify({ accounts: [], db }));
+    assert.equal(run('check-collected-accounts.mjs', [path.join(big2, '集めたアカウントの結果.json'), repo]).status, 0, 'ファイルのアカウントがなく DB の対応を持つ結果は確かめに合う');
+    assert.equal(run('read-db-users.mjs', ['SQLite', 'E2E_TEST_READ_DB_URL', path.join(big2, '集めたアカウントの結果.json'), tools, repo], { E2E_TEST_READ_DB_URL: bigDb }).status, 0, 'ファイルのアカウントがなく 200 件を超えるときは、止めずに 0');
+    const notRead = readJson(path.join(big2, 'DB の利用者の行.json')).notRead;
+    assert.ok(notRead.reason.includes('200 件を超え'), 'DB を読まなかった理由を持つ');
+    assert.ok(notRead.fix.includes('問い合わせの条件を足した') && notRead.fix.includes('使える列: access、login_name、status') && notRead.fix.includes("条件の例: status <> '<除く値>'"), `直し方が、使える列(秘密の値の列を除く)と条件の例を持つ(${notRead.fix})`);
   }
   console.log('read-db-catalog.test.mjs: すべて合格');
 } finally {

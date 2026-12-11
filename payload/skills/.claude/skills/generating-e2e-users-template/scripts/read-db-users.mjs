@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
+// 目的: DB の利用者の表を読む問い合わせ(SELECT)だけを読み取り専用の接続で流し、集めたアカウントの結果の JSON の列の対応の列だけを選び、問い合わせの条件(列の名前と値の組)をプレースホルダで渡し、問い合わせの条件がなく、有効な行が 200 件を超え、結果の JSON がファイルから集めたアカウントを持つときは、その ID だけを ID の列で絞る条件(IN とプレースホルダ)を自動で付けて読み直し、条件で絞った有効な行が 200 件を超えるときは、問い合わせの条件がなければ行を書かずに DB を読まなかった理由と、使える列と条件の例を持つ直し方を書いて終了コード 0 で終わり、問い合わせの条件があれば終了コード 1 で終わる。
 // 引数: "<DB の種類(PostgreSQL、MySQL、SQLite)>" "<接続の文字列を持つ環境変数の名前>" "<集めたアカウントの結果の JSON のパス>" "<ツールのフォルダ>" "<アプリのリポジトリのパス>" ["<問い合わせの条件>"](条件は「<列の名前> = '<値>'」か「<列の名前> <> '<値>'」を AND でつないだもの)
 // 読むもの: 環境変数 <接続の文字列を持つ環境変数の名前>(値は出さない)、<集めたアカウントの結果の JSON のパス> の db の欄、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)、<ツールのフォルダ>/node_modules/ の DB のドライバ、DB の利用者の表
 // 書くもの: <集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の利用者の行.json」(有効な行の、列の対応の値と、流した問い合わせの文と結果の行の番号。200 件を超えて問い合わせの条件がないときは、空の行と、DB を読まなかった理由と直し方と件数)
@@ -17,6 +17,13 @@ export const OVER_LIMIT = {
 };
 
 export const LIMIT = 200;
+
+// DB を読まなかったときの直し方に、使える列と条件の例を足す(どの列で絞ればよいかを、使う人が見て決められるようにするため)
+export function overLimitFix(db, columns) {
+  const usable = (columns || []).filter((c) => !SECRET_NAME.test(c));
+  const col = db?.columns?.status || db?.columns?.permission || usable[0] || '<列の名前>';
+  return `${OVER_LIMIT.fix}。表 ${db?.table} の使える列: ${usable.join('、') || 'なし'}。条件の例: ${col} <> '<除く値>'`;
+}
 export const KINDS = { postgresql: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite' };
 const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title'];
 // 表と列の名前の形。問い合わせの文に埋めるので、英数字と _ と、スキーマを区切る . だけを通す
@@ -53,7 +60,8 @@ export function parseCondition(condition) {
 }
 
 // 問い合わせの文と、プレースホルダに渡す値の一覧を作る。条件の列は、表の列の一覧(columns)にあるものだけを許す
-export function buildQuery(kind, db, condition, columns) {
+// ids は、ID の列で絞る値の一覧(空のときは絞らない)
+export function buildQuery(kind, db, condition, columns, ids = []) {
   if (!db || typeof db !== 'object' || !IDENT.test(db.table || '')) throw new Error('db.table が英数字と _ の表の名前でない');
   const cols = db.columns || {};
   if (!cols.id || !cols.permission) throw new Error('db.columns の id か permission の列の名前がない');
@@ -75,6 +83,11 @@ export function buildQuery(kind, db, condition, columns) {
     const ph = kind === 'PostgreSQL' ? `$${params.length}` : '?';
     return `${quote(kind, column)} ${op} ${ph}`;
   });
+  if (ids.length > 0) {
+    // ファイルから集めた ID を、1 つずつプレースホルダで渡す(値を問い合わせの文に埋めないため)
+    const phs = ids.map((id) => { params.push(id); return kind === 'PostgreSQL' ? `$${params.length}` : '?'; });
+    clauses.push(`${quote(kind, cols.id)} IN (${phs.join(', ')})`);
+  }
   const where = clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '';
   return { sql: `SELECT ${picked.join(', ')} FROM ${quote(kind, db.table)}${where} ORDER BY ${quote(kind, cols.id)}`, params };
 }
@@ -171,17 +184,31 @@ async function main(args) {
   }
   let sql;
   let params;
+  let columns = [];
+  let ids = [];
+  let userCondition = false;
   try {
     // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-7 のカタログの一覧を足したもの
     const table = tablesWithCatalog(repo, path.dirname(resultPath)).find((t) => t.table === result.db?.table);
-    ({ sql, params } = buildQuery(kind, result.db, condition, table ? table.columns : []));
+    columns = table ? table.columns : [];
+    userCondition = parseCondition(condition).length > 0;
+    ids = userCondition ? [] : [...new Set((result.accounts || []).filter((a) => a && a.id).map((a) => String(a.id)))].sort();
+    ({ sql, params } = buildQuery(kind, result.db, condition, columns));
   } catch (e) {
     console.error(`理由: 問い合わせの条件か列の対応が、表と列の一覧と形に合わない(${e.message})。`);
     console.error('ユーザーが次にすること: 「<列の名前> = \'<値>\'」か「<列の名前> <> \'<値>\'」を AND でつないだ、表の列の一覧にある列の問い合わせの条件を渡して、もう一度依頼する。');
     process.exit(1);
   }
   let rows;
-  try { rows = await runQuery(kind, url, sql, params, toolsDir); } catch (e) {
+  try {
+    rows = await runQuery(kind, url, sql, params, toolsDir);
+    // 問い合わせの条件がなく、有効な行が上限を超え、ファイルから集めたアカウントがあるときは、その ID だけを ID の列で絞って読み直す
+    // (利用者の情報が別の表に分かれ、権限の列を持つ表の行が多い DB でも、ファイルのアカウントが DB にあり有効かを確かめられるようにするため)
+    if (!userCondition && ids.length > 0 && activeRows(rows, result.db.inactiveValues, sql).length > LIMIT) {
+      ({ sql, params } = buildQuery(kind, result.db, condition, columns, ids));
+      rows = await runQuery(kind, url, sql, params, toolsDir);
+    }
+  } catch (e) {
     // エラーの文は接続の文字列を持ちうるので出さず、エラーの種類の名前と番号だけを出す
     console.error(`理由: DB に接続できないか、問い合わせに失敗した(${e.code || e.name})。`);
     console.error(`ユーザーが次にすること: 環境変数 ${envName} と DB の接続と、ツールのフォルダのドライバを確かめてから、もう一度実行する。`);
@@ -189,9 +216,9 @@ async function main(args) {
   }
   const active = activeRows(rows, result.db.inactiveValues, sql);
   const out = path.join(path.dirname(resultPath), 'DB の利用者の行.json');
-  if (active.length > LIMIT && params.length === 0) {
+  if (active.length > LIMIT && !userCondition) {
     // 問い合わせの条件がないときは止めずに、行を書かずに、DB を読まなかった理由と直し方を書く(ファイルのアカウントだけで進めるため)
-    fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: [], notRead: { ...OVER_LIMIT, count: active.length } }, null, 2) + '\n');
+    fs.writeFileSync(out, JSON.stringify({ kind, query: sql, rows: [], notRead: { ...OVER_LIMIT, fix: overLimitFix(result.db, columns), count: active.length } }, null, 2) + '\n');
     console.log(`DB の利用者の行: 読まなかった(有効な行が ${active.length} 件で、${LIMIT} 件を超え、問い合わせの条件がない)`);
     return;
   }
