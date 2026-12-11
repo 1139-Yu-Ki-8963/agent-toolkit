@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-results.mjs が、9 つの結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
+// 目的: check-decision-results.mjs が、10 の結果の JSON の形、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-decision-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -217,13 +217,49 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
   for (const line of r.stderr.trim().split('\n')) assert.match(line, /^行 TC-002 の根拠: .+\(直し方: .+\)$/);
 });
 
+// running は、4 つ目の引数に準備情報の下書きを受け、起動済みの環境の URL を中止の理由に書く
+const draftInfo = w(path.join(tmp, '準備情報.json'), JSON.stringify({ categories: { 環境: { shape: { shape: { value: '許す文がない' }, runningUrl: { value: 'http://127.0.0.1:4100/health' } } } } }));
+const runR = (obj, withDraft = true) => {
+  const j = w(path.join(tmp, `r-${Math.random()}.json`), JSON.stringify(obj));
+  return spawnSync(process.execPath, [script, 'running', repo, j, ...(withDraft ? [draftInfo] : [])], { encoding: 'utf8' });
+};
+
+test('running: 「聞く」は引用なしで、「使う」「使わない」は引用つきで合格し、引用の抜けと選択肢の外れと「決まらない」は外れる', () => {
+  for (const r of [{ 答え: '聞く' }, { 答え: '使う', 引用: '検証用の環境で E2E を流して' }, { 答え: '使わない', 引用: 'テスト用の環境は毎回立てて' }]) assert.equal(runR(r).status, 0, JSON.stringify(r));
+  const noQuote = runR({ 答え: '使う' });
+  assert.equal(noQuote.status, 1);
+  assert.match(noQuote.stderr, /引用: 答えが「使う」なのに、引用がない\(直し方: .+\)/);
+  assert.match(noQuote.stderr, /^理由: 起動済みの環境の使い方の答えが確かめに合わない/m);
+  assert.match(noQuote.stderr, /^ユーザーが次にすること: /m);
+  const extra = runR({ 答え: '聞く', 引用: 'あいう' });
+  assert.equal(extra.status, 1);
+  assert.match(extra.stderr, /答えが「聞く」なのに、引用がある/);
+  const other = runR({ 答え: 'たぶん使う' });
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /答え: 答えが 使う、使わない、聞く、聞けない のどれでもない/);
+  const undecided = runR({ 答え: UNDECIDED });
+  assert.equal(undecided.status, 1);
+  assert.match(undecided.stderr, /答え: 値が「決まらない」/);
+});
+
+test('running: 「聞けない」は、起動済みの環境の URL を持つ理由とユーザーが次にすることを出して 1 で終わる', () => {
+  const r = runR({ 答え: '聞けない' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: 起動済みの環境 http:\/\/127\.0\.0\.1:4100\/health をテストに使ってよいかを許す文がなく、ユーザーに聞けないので使わずに止まった。$/m);
+  assert.match(r.stderr, /^ユーザーが次にすること: 依頼の文に、その環境をテストに使ってよいかを書いて、もう一度依頼する。$/m);
+});
+
+test('running: 準備情報の下書きを渡さないと 2', () => {
+  assert.equal(runR({ 答え: '聞く' }, false).status, 2);
+});
+
 test('SHAPES の閉じた選択肢は、リファレンスの章の形と同じ語を持つ', () => {
   const ref = fs.readFileSync(path.join(path.dirname(script), '..', 'references', '決めた結果の JSON の形.md'), 'utf8');
   // 結果の JSON の形の章(見出しが「の形」で終わる章)だけが、閉じた選択肢「決まらない」を持つ。決め方の章は、判定の基準だけを持つ
   const chapters = ref.split(/^## /m).slice(1).filter((c) => /の形\n/.test(c.split('\n')[0] + '\n'));
-  assert.equal(chapters.length, 10);
+  assert.equal(chapters.length, 11);
   for (const c of chapters) assert.ok(c.includes(UNDECIDED), c.split('\n')[0]);
-  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.draft.種類, ...SHAPES.add.種類, ...SHAPES.add.手段, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭, ...SHAPES.matching.種類, SHAPES.matching.扱い, ...SHAPES.matching.不具合の候補, ...SHAPES.matching.つながり]) assert.ok(ref.includes(`「${v}」`), v);
+  for (const v of [...SHAPES.survey.実行の種類, ...SHAPES.running.答え, ...SHAPES.draft.種類, ...SHAPES.add.種類, ...SHAPES.add.手段, SHAPES.needs.所属なしの値, SHAPES.needs.決めていない行の根拠の頭, ...SHAPES.status.合格, ...SHAPES.status.確認の状態, ...SHAPES.status.委任, SHAPES.status.DBの群, ...SHAPES.status.データのテスト, ...SHAPES.inspect.答え, ...SHAPES.inspect.種類, ...SHAPES.inspect.直しの種類, ...SHAPES.inspect.点, SHAPES.inspect.役割の提案の根拠の頭, ...SHAPES.matching.種類, SHAPES.matching.扱い, ...SHAPES.matching.不具合の候補, ...SHAPES.matching.つながり]) assert.ok(ref.includes(`「${v}」`), v);
 });
 
 // status と inspect が読む report.json と trace.md と準備情報.json を、架空のアプリの e2e/ に置く

@@ -114,7 +114,7 @@ try {
   const er0 = running(null);
   check('validate は、起動済みの環境を使う形で、許しの行がないときを出す', er0.length === 1 && /環境\.facts: 起動済みのテスト専用の環境を使う形なのに.*直し方:/.test(er0[0]), er0.join('\n'));
   check('validate は、許しの行が引用かユーザーの答えを持たないときを出す', running('許されていると思う').length === 1);
-  check('validate は、依頼の文、決まりのファイルの行、ユーザーの答えの許しを合格にする', running('依頼の文: 「テストには、立ち上がっている検証用の環境を使って」').length === 0 && running('docs/開発の手順.md:20: 「E2E テストは、検証用の環境を使ってよい」').length === 0 && running('ユーザーの答え: 使う').length === 0);
+  check('validate は、依頼の文、決まりのファイルの行、会話、ユーザーの答えの許しを合格にする', running('依頼の文: 「テストには、立ち上がっている検証用の環境を使って」').length === 0 && running('docs/開発の手順.md:20: 「E2E テストは、検証用の環境を使ってよい」').length === 0 && running('会話: 「立ち上がっている検証用の環境で E2E を流して」').length === 0 && running('ユーザーの答え: 使う').length === 0);
   const d4 = minimal();
   d4.categories.根拠.files[0].evidence = [{ source: { file: 'README.md', line: 1 }, verified: { command: 'npm ci', exitCode: 0, at: '2026-12-01' } }];
   const e4 = validate(d4);

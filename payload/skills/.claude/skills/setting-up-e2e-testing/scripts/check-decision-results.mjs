@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
-// 引数: <survey か needs か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](needs と plan と draft と inspect と matching は元の md が要る。add と status は md ありの実行だけ元の md を渡す)
-// 読むもの: 結果の JSON、結果の根拠が指すファイル、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
-// 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出す)
-// 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つ。2 は呼び出しの誤りか、読むファイルがない
+// 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、起動済みの環境の使い方の答え、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
+// 引数: <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](running は 4 つ目に、元の md の代わりに準備情報の下書き <一時フォルダのパス>/準備情報.json を渡す。needs と plan と draft と inspect と matching は元の md が要る。add と status は md ありの実行だけ元の md を渡す)
+// 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(起動済みの環境の URL)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
+// 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出す。running は、外れたときと答えが「聞けない」のときに、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す)
+// 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つか、running の答えが「聞けない」。2 は呼び出しの誤りか、読むファイルがない
 // 結果の形は、このファイルの定数 SHAPES が決め、同じ形をリファレンス references/決めた結果の JSON の形.md が書く(テストが 2 つの選択肢の一致を確かめる)。形は、閉じた選択肢の欄、根拠(file、line、quote)の欄、文の欄のどれかだけを持つ。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { inspectSecrets } from './check-users-env.mjs';
 
 // 決める step が、値を決められないときに書く語。結果がこの語を 1 つでも持つと、確かめる step が中止する
 export const UNDECIDED = '決まらない';
-// 9 つの結果の形を 1 か所で決め、SKILL.md の step と、このスクリプトのテストが同じ形を使うため。閉じた選択肢は、決められないときの語を持つ
+// 10 の結果の形を 1 か所で決め、SKILL.md の step と、このスクリプトのテストが同じ形を使うため。閉じた選択肢は、決められないときの語を持つ
 export const SHAPES = {
   survey: { 実行の種類: ['md ありの実行', '土台の実行', UNDECIDED] },
   needs: { 所属なしの値: 'なし', 決めていない行の根拠の頭: 'テストケースが役割か所属を決めていない。' },
@@ -21,6 +21,7 @@ export const SHAPES = {
     手段: ['アプリの管理の画面', '初期データの仕組み', 'データベース', '足せない', UNDECIDED],
     名前の形: '^E2E_[A-Z0-9_]+$',
   },
+  running: { 答え: ['使う', '使わない', '聞く', '聞けない', UNDECIDED], 引用の要る答え: ['使う', '使わない'] },
   plan: { 作るデータなしの値: 'なし' },
   prep: {},
   status: {
@@ -84,6 +85,17 @@ function checkEvidence(ev, baseDir, where, errors) {
 }
 
 const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// 起動済みの環境の使い方の答えを、閉じた選択肢と、「使う」「使わない」の引用で確かめる
+function checkRunning(r, errors) {
+  const S = SHAPES.running;
+  const choices = S.答え.filter((k) => k !== UNDECIDED);
+  for (const k of Object.keys(r)) if (!['答え', '引用'].includes(k)) ng(errors, k, `決まっていない欄 ${k} がある`, `欄 ${k} を消し、欄「答え」と欄「引用」だけにする`);
+  if (!S.答え.includes(r.答え)) { ng(errors, '答え', `答えが ${choices.join('、')} のどれでもない`, `答えを、${choices.join('、')} のどれか 1 つにする`); return; }
+  const needQuote = S.引用の要る答え.includes(r.答え);
+  if (needQuote && !(typeof r.引用 === 'string' && r.引用.trim().length >= 2)) ng(errors, '引用', `答えが「${r.答え}」なのに、引用がない`, '引用に、依頼の文か会話の、その答えを書いた文の字そのまま(2 字以上)を書く');
+  if (!needQuote && r.引用 !== undefined) ng(errors, '引用', `答えが「${r.答え}」なのに、引用がある`, '引用を消す(引用は、答えが「使う」か「使わない」のときだけ書く)');
+}
 
 function checkSurvey(r, repo, errors) {
   const kinds = SHAPES.survey.実行の種類.filter((k) => k !== UNDECIDED);
@@ -417,6 +429,7 @@ export function check(kind, repo, result, ids, md = '', mdPath = undefined) {
   }
   if (kind === 'survey') checkSurvey(result, repo, errors);
   else if (kind === 'needs') checkNeeds(result, ids, md, errors);
+  else if (kind === 'running') checkRunning(result, errors);
   else if (kind === 'add') checkAdd(result, repo, ids, md, mdPath, errors);
   else if (kind === 'plan') checkPlan(result, repo, ids, errors);
   else if (kind === 'prep') checkPrep(result, repo, errors);
@@ -429,7 +442,7 @@ export function check(kind, repo, result, ids, md = '', mdPath = undefined) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [kind, repo, jsonPath, mdPath] = process.argv.slice(2);
-  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"] の形で実行し直す');
+  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"] の形で実行し直す');
   let result;
   try { result = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { usage(`結果の JSON を読めない: ${jsonPath}(${e.message})`, '結果の JSON を、リファレンス「決めた結果の JSON の形」の形で書き直して、パスを渡し直す'); }
   let ids = null;
@@ -439,7 +452,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try { md = fs.readFileSync(mdPath, 'utf8'); ids = mdIds(md); } catch { usage(`元の md を読めない: ${mdPath}`, '元の md のパスを直して実行し直す'); }
     if (!ids) usage(`元の md に列「ID」の表がない: ${mdPath}`, 'designing-black-box-test-cases で、列「ID」を持つテストケースの表を持つ md に作り直してから実行し直す');
   }
+  // running の 4 つ目の引数は、準備情報の下書き(起動済みの環境の URL を、中止の理由に書くため)
+  let runningUrl = null;
+  if (kind === 'running') {
+    if (!mdPath) usage('running は準備情報の下書きが要る', '4 つ目の引数に <一時フォルダのパス>/準備情報.json を渡して実行し直す');
+    try { runningUrl = JSON.parse(fs.readFileSync(mdPath, 'utf8'))?.categories?.環境?.shape?.runningUrl?.value ?? 'なし'; } catch { usage(`準備情報の下書きを読めない: ${mdPath}`, '準備情報の下書きのパスを直して実行し直す'); }
+  }
   const errors = check(kind, path.resolve(repo), result, ids, md, mdPath);
   for (const m of errors) console.error(m);
+  if (kind === 'running' && (errors.length > 0 || result.答え === '聞けない')) {
+    // 中止の表示に写す 2 行を出す。答えが「聞けない」のときは、起動済みの環境を使わずに止まる
+    if (errors.length > 0) console.error(`理由: 起動済みの環境の使い方の答えが確かめに合わない(${errors.join('、')})。`);
+    else console.error(`理由: 起動済みの環境 ${runningUrl} をテストに使ってよいかを許す文がなく、ユーザーに聞けないので使わずに止まった。`);
+    console.error('ユーザーが次にすること: 依頼の文に、その環境をテストに使ってよいかを書いて、もう一度依頼する。');
+    process.exit(1);
+  }
   process.exit(errors.length > 0 ? 1 : 0);
 }
