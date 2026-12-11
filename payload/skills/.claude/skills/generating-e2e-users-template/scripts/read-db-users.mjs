@@ -18,6 +18,17 @@ export const OVER_LIMIT = {
 
 export const LIMIT = 200;
 
+// ID の列で絞って読み直すときに、1 回の問い合わせに渡す ID の数の上限
+// (SQLite の 1 文のプレースホルダの上限は 32766 で、3.32.0 より前は 999。PostgreSQL は 65535。どの DB の上限も超えないように、500 件ずつに分けて読む)
+export const ID_CHUNK = 500;
+
+// 一覧を、size 件ずつの一覧の一覧に分ける
+export function chunksOf(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
 // DB を読まなかったときの直し方に、使える列と条件の例を足す(どの列で絞ればよいかを、使う人が見て決められるようにするため)
 export function overLimitFix(db, columns) {
   const usable = (columns || []).filter((c) => !SECRET_NAME.test(c));
@@ -199,14 +210,21 @@ async function main(args) {
     console.error('ユーザーが次にすること: 「<列の名前> = \'<値>\'」か「<列の名前> <> \'<値>\'」を AND でつないだ、表の列の一覧にある列の問い合わせの条件を渡して、もう一度依頼する。');
     process.exit(1);
   }
-  let rows;
+  let active;
   try {
-    rows = await runQuery(kind, url, sql, params, toolsDir);
+    active = activeRows(await runQuery(kind, url, sql, params, toolsDir), result.db.inactiveValues, sql);
     // 問い合わせの条件がなく、有効な行が上限を超え、ファイルから集めたアカウントがあるときは、その ID だけを ID の列で絞って読み直す
     // (利用者の情報が別の表に分かれ、権限の列を持つ表の行が多い DB でも、ファイルのアカウントが DB にあり有効かを確かめられるようにするため)
-    if (!userCondition && ids.length > 0 && activeRows(rows, result.db.inactiveValues, sql).length > LIMIT) {
-      ({ sql, params } = buildQuery(kind, result.db, condition, columns, ids));
-      rows = await runQuery(kind, url, sql, params, toolsDir);
+    // ID は ID_CHUNK 件ずつに分けて読み、根拠の問い合わせの文は、その行を読んだ分の文とする
+    if (!userCondition && ids.length > 0 && active.length > LIMIT) {
+      active = [];
+      const queries = [];
+      for (const part of chunksOf(ids, ID_CHUNK)) {
+        const q = buildQuery(kind, result.db, condition, columns, part);
+        queries.push(q.sql);
+        active.push(...activeRows(await runQuery(kind, url, q.sql, q.params, toolsDir), result.db.inactiveValues, q.sql));
+      }
+      sql = queries.length === 1 ? queries[0] : `${queries[0]}(ほか ${queries.length - 1} 回。ID を ${ID_CHUNK} 件ずつに分けて読んだ)`;
     }
   } catch (e) {
     // エラーの文は接続の文字列を持ちうるので出さず、エラーの種類の名前と番号だけを出す
@@ -214,7 +232,6 @@ async function main(args) {
     console.error(`ユーザーが次にすること: 環境変数 ${envName} と DB の接続と、ツールのフォルダのドライバを確かめてから、もう一度実行する。`);
     process.exit(1);
   }
-  const active = activeRows(rows, result.db.inactiveValues, sql);
   const out = path.join(path.dirname(resultPath), 'DB の利用者の行.json');
   if (active.length > LIMIT && !userCondition) {
     // 問い合わせの条件がないときは止めずに、行を書かずに、DB を読まなかった理由と直し方を書く(ファイルのアカウントだけで進めるため)
