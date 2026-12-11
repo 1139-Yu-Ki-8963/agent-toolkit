@@ -75,13 +75,16 @@ assert.ok(stepText('6-1').includes('ROLE が同じ利用者の数: <ROLE が同�
 {
   const row = text.split('\n').find((l) => l.startsWith('| node | 前提 |'));
   const cells = row.split(/(?<!\\)\|/).map((c) => c.trim());
-  assert.equal(cells[3], '20.12.0 以上', '前提ツールの表の node の版は 20.12.0 以上');
+  assert.equal(cells[3], '20.12.0 以上(21 系は 21.7.0 以上)', '前提ツールの表の node の版は、parseEnv を持つ 20.12.0 以上(21 系は 21.7.0 以上)');
   const cmd = cells[5].replace(/^`|`$/g, '');
   const m = /^node -e "(.*)"$/.exec(cmd);
   assert.ok(m && !cmd.includes('\\|'), `node の行のコマンドは、表の区切りの字を逃がす \\| を持たない node -e の形(${cmd})`);
   const r = spawnSync(process.execPath, ['-e', m[1]]);
   assert.equal(r.status, 0, `node の行のコマンドを表の字のまま流すと 0(${r.stderr})`);
-  const old = spawnSync(process.execPath, ['-e', m[1].replace('process.versions.node', "'20.11.1'")]);
-  assert.equal(old.status, 1, '版が 20.11.1 のときは 1');
+  // parseEnv は 20.12.0 と 21.7.0 で入ったので、20.11 系と 21.0〜21.6 系は 1、ほかは 0
+  for (const [v, want] of [['20.11.1', 1], ['20.12.0', 0], ['21.6.2', 1], ['21.7.0', 0], ['22.0.0', 0], ['18.20.0', 1], ['24.1.0', 0]]) {
+    const r2 = spawnSync(process.execPath, ['-e', m[1].replace('process.versions.node', `'${v}'`)]);
+    assert.equal(r2.status, want, `版が ${v} のときは ${want}`);
+  }
 }
 console.log('skill-md-rules.test.mjs: すべて合格');

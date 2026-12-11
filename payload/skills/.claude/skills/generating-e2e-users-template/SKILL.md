@@ -169,7 +169,7 @@ node "projects/sample-shop/e2e/fill-users-env.mjs" --same
 
 | ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
 |---|---|---|---|---|---|
-| node | 前提 | 20.12.0 以上 | なし | `node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a*1000+b>=20012?0:1)"` | 1-2、3-1、3-2、3-3、3-4、3-6、3-7、3-8、3-9、3-10、4-2、4-3、5-1、5-2、5-4、6-2、7-1 |
+| node | 前提 | 20.12.0 以上(21 系は 21.7.0 以上) | なし | `node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit((a>=22)+(a===21&&b>=7)+(a===20&&b>=12)?0:1)"` | 1-2、3-1、3-2、3-3、3-4、3-6、3-7、3-8、3-9、3-10、4-2、4-3、5-1、5-2、5-4、6-2、7-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-4、3-6 |
 | pg | スキルごとのツール | 8.13.1 | lib/index.js | `node -e "const d=process.argv[1]+'/node_modules/pg/';process.exit(require('fs').existsSync(d+'lib/index.js')&&require(d+'package.json').version==='8.13.1'?0:1)" "<ツールのフォルダ>"` | 3-4、3-6、3-7、3-9 |
 | mysql2 | スキルごとのツール | 3.24.6 | index.js | `node -e "const d=process.argv[1]+'/node_modules/mysql2/';process.exit(require('fs').existsSync(d+'index.js')&&require(d+'package.json').version==='3.24.6'?0:1)" "<ツールのフォルダ>"` | 3-4、3-6、3-7、3-9 |
