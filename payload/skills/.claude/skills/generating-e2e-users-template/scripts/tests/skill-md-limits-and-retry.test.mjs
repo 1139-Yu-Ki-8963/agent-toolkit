@@ -29,7 +29,7 @@ assert.ok(text.includes(`読むのは ${MAX_READ_FILES} 件と 300 KB までで�
 assert.ok(stepText('3-3').includes('read-masked.mjs" --out "<一時フォルダのパス>"') && stepText('3-3').includes('ファイルを読むツールで 1 つずつ最後の行まで読み'), 'step 3-3 が、出力を一時フォルダの複数のファイルに分けて書かせ、1 つずつ最後の行まで読む手順を持つ');
 assert.ok(stepText('3-3').includes('実行者は、分けたファイルの一部か、ファイルの一部の行を読まずに、step 3-4 へ進まない。'), 'step 3-3 が、一部を読まずに先へ進むことを禁じる行を持つ');
 assert.ok(text.includes('| 伏せて読んだ中身のファイル | `<一時フォルダのパス>/伏せて読んだ中身-<3 桁の番号>.txt`'), '中間成果物の表が、伏せて読んだ中身のファイルの行を持つ');
-assert.ok(stepText('3-7').includes('を「表と列の一覧」として受け取る') && stepText('3-7').includes('ファイルを読むツールで行の範囲を区切って全文読む'), 'step 3-7 が、要約を表と列の一覧として受け取り、候補の外の表は一覧のファイルを全文読む手順を持つ');
+assert.ok(stepText('3-7').includes('を「表と列の一覧」として受け取る') && stepText('3-7').includes('要約の columnsOmitted が true のとき') && stepText('3-7').includes('nameFiles のファイルを、ファイルを読むツールで 1 つずつ最後の行まで読んで表を選び') && stepText('3-7').includes('read-db-catalog.mjs" --tables'), 'step 3-7 が、要約を表と列の一覧として受け取り、columnsOmitted のときと候補の外の表は、表の名前の一覧から選んだ表の列の名前を --tables で得る手順を持つ');
 assert.ok(overview.includes('実行者は、依頼の文を、ユーザー確認の step の回答とみなさない。回答を待てないとき(サブエージェントとして動き、ターンを終えると呼び出し元へ戻るとき)は、質問と選択肢と一時フォルダの 1 行を最後の報告に書いて止まる。'), '全体の決まりが、依頼の文をユーザー確認の回答とみなさない文を持つ');
 // 点 2: 長い出力は一時フォルダに書かせ、要約を読む
 assert.ok(stepText('3-2').includes('--out "<一時フォルダのパス>"') && stepText('3-2').includes('標準出力の要約の JSON の files の一覧'), 'step 3-2 が、一覧の全文を一時フォルダに書かせ、要約の files を使う');
