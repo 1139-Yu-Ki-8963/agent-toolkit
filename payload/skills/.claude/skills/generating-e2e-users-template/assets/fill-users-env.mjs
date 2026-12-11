@@ -124,7 +124,7 @@ export function readTty(hidden, input = process.stdin, out = process.stderr) {
     const feed = (text, live) => {
       for (let i = 0; i < text.length; i += 1) {
         const ch = text[i];
-        // ESC で始まる制御の並び(CSI の ESC [ … 終わりの字、SS3 の ESC O と 1 字、ほかの ESC と 1 字)は、並び全体を読み飛ばす
+        // ESC で始まる制御の並び(CSI の ESC [ … 終わりの字、SS3 の ESC O と 1 字)は、並び全体を読み飛ばす。ESC のあとが [ か O でないときは、ESC だけを捨てる
         // 括弧付き貼り付けの記号(ESC [200~ と ESC [201~)も CSI の並びなので、記号だけを読み飛ばし、間の中身は値に入れる
         if (escState === 'esc') {
           // ESC のあとが [ か O のときだけ並びとして読み、ほかの字のときは ESC だけを捨てて、その字をふだんの字として読む(単独で押した Esc キーのあとの字を捨てないため)
