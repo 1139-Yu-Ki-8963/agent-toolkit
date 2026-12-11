@@ -1,4 +1,10 @@
-import { test } from 'node:test';
+#!/usr/bin/env node
+// 目的: show-prep-result.mjs が、md ありの実行と土台の実行で、進め役の値と準備情報と突き合わせから準備の検査の結果の表示の行を出すことと、値のファイルか準備の検査の結果がないときに中止の 2 行で終了コード 2 になることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の show-prep-result.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,8 +13,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'show-prep-result.mjs');
+const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-prep-'));
+after(() => fs.rmSync(base, { recursive: true, force: true }));
 const make = (values, matching) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'show-prep-'));
+  const root = fs.mkdtempSync(path.join(base, 'case-'));
   const tmp = path.join(root, 'tmp');
   const repo = path.join(root, 'app');
   fs.mkdirSync(tmp, { recursive: true });
@@ -61,7 +69,7 @@ test('土台の実行: 土台のあとにすることの 1 行を出し、提案
 });
 
 test('値のファイルがないときと、準備の検査の結果がないときは、中止の 2 行で終了コード 2', () => {
-  const none = run(fs.mkdtempSync(path.join(os.tmpdir(), 'show-prep-none-')));
+  const none = run(fs.mkdtempSync(path.join(base, 'none-')));
   assert.equal(none.status, 2);
   assert.match(none.stderr, /^理由: .+\nユーザーが次にすること: .+/);
   const tmp = make({ 工程: '結合' });
