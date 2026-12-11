@@ -3,7 +3,7 @@
 // 引数: --same(画面に出さずに 1 回聞いて全員に入れる)、--from-file "<パスワードのファイル>"(E2E_USER_<名前>_ID と _PASSWORD を持つ .env の形のファイルから、ID で突き合わせて写す)、--each(利用者ごとに画面に出さずに順に聞く)の 3 つのどれか 1 つ
 // 読むもの: このスクリプトと同じフォルダの users.env.template、--from-file のときは <パスワードのファイル>、画面からの入力(画面でないときは標準入力の行)
 // 書くもの: このスクリプトと同じフォルダの secrets/users.env、secrets/.gitignore(ないときだけ。中身は * の 1 行)
-// 終了コード: 0 は書いた。1 は上書きをやめたか、パスワードが空か、入力が足りないか、埋まらない利用者が残った(埋まらない利用者が残ったときは、埋まった分を書いた)。2 は呼び出しの誤りか、雛形かパスワードのファイルを読めない
+// 終了コード: 0 は書いた。1 は上書きをやめたか、パスワードが空か、入力が足りないか、埋まらない利用者が残った(埋まらない利用者が残ったときは、埋まった分を書いた)。2 は呼び出しの誤りか、雛形かパスワードのファイルを読めないか、パスワードのファイルが、引用符で囲まない値で # を持つ行を持つ(.env の読み方では、# から後ろが捨てられるので、何も書かずに止まる)
 //   画面(TTY)のときは、字を表示しない形(raw mode)で読む。画面でないとき(パイプとテスト)は、標準入力の行を順に読む。
 //   画面に 2 人分以上を一度に貼り付けたときは、改行より後ろの字を次の質問の入力として取っておき、取っておいた字も表示しない。\r\n は 1 つの行の終わりとして読む。
 //   secrets/users.env が既にあるときは、パスワードより先に、上書きするかを聞く(y で上書きする)。
@@ -48,6 +48,22 @@ function envValue(v) {
   if (!v.includes('"') && !v.includes('\\')) return `"${v}"`;
   if (!v.includes('`')) return `\`${v}\``;
   return stop(1, "パスワードが ' と \" と ` の 3 つを同時に持つので、users.env に書けない。別のパスワードにしてから、もう一度実行してください。");
+}
+
+// パスワードのファイルの、引用符で囲まない値で # を持つ行を、行の番号と変数の名前と利用者の ID の組の一覧にする(値は返さない)
+// .env の読み方(parseEnv)は、引用符で囲まない値の # から後ろを捨てるので、# を持つパスワードが欠けたまま写るのを防ぐため
+export function hashLines(text, env) {
+  const out = [];
+  String(text).split(/\r?\n/).forEach((line, i) => {
+    // 行の頭の変数の名前と = のあとの値を取るため
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!m || /^["'`]/.test(m[2]) || !m[2].includes('#')) return;
+    // E2E_USER_<名前>_<欄> の <名前> の ID の行から ID を引くため
+    const u = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/.exec(m[1]);
+    const id = u && u[2] !== 'ID' ? env[`E2E_USER_${u[1]}_ID`] : '';
+    out.push({ line: i + 1, key: m[1], id: id || '' });
+  });
+  return out;
 }
 
 // 画面でないときの入力。標準入力を最後まで読み、1 行ずつ渡す
@@ -150,10 +166,17 @@ export async function main(args = process.argv.slice(2), io = { stdin: process.s
       u.password = pw;
     }
   } else {
-    let given;
-    try { given = usersOf(parseEnv(fs.readFileSync(opt.file, 'utf8'))); } catch (e) {
+    let text;
+    let env;
+    try { text = fs.readFileSync(opt.file, 'utf8'); env = parseEnv(text); } catch (e) {
       stop(2, `${opt.file} を読めない(${e.code || e.name})。パスワードのファイルのパスを確かめてください。`);
     }
+    const hashed = hashLines(text, env);
+    if (hashed.length > 0) {
+      const where = hashed.map((h) => `${h.line} 行目の ${h.key}${h.id ? `(ID ${h.id})` : ''}`).join('、');
+      stop(2, `${opt.file} の次の行は、引用符で囲まない値に # を持つ: ${where}。.env の読み方では # から後ろが捨てられるので、何も書かずに終わります。値を引用符で囲んで(' か ")から、もう一度実行してください。`);
+    }
+    const given = usersOf(env);
     const byId = new Map(given.filter((g) => g.id !== '' && g.password !== '').map((g) => [g.id, g.password]));
     for (const u of users) u.password = byId.get(u.id) || '';
   }

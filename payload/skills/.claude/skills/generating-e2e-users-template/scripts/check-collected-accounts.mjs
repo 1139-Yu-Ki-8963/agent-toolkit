@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違いを確かめる。
+// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違いを確かめる。
 // 引数: "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <集めたアカウントの結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」(あるときだけ)
 // 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合うときは全体と有効と無効の件数を標準出力に出す)
@@ -20,7 +20,11 @@ export const EXCLUDE = ['はい', 'いいえ'];
 export const DB_NOT_READ = {
   '利用者の表がない': '利用者の表を持つ DB の接続の方法を渡して、もう一度依頼する',
   '利用者の表が 2 つ以上あり 1 つに決まらない': 'ファイルのアカウントだけで足りるかを一覧で確かめる。DB のアカウントも要るときは、利用者の表が 1 つだけ見える DB の接続の方法を渡して、もう一度依頼する',
+  '利用者の表に権限の列がなく、権限が別の表にある': 'ファイルのアカウントだけで足りるかを一覧で確かめる。DB のアカウントも要るときは、権限の名前の列を持つ表が利用者の表と ID の列で直接つながる DB の接続の方法(権限の名前を引いたビューを見せる接続など)を渡して、もう一度依頼する',
 };
+// 権限が利用者の表になく、ID でつながる別の表にあるときの、権限の表の対応の欄(権限の表の名前、その表の利用者の ID の列、利用者の表のつなぐ列、権限の列)
+const PERMISSION_TABLE_KEYS = ['table', 'idColumn', 'userIdColumn', 'permissionColumn'];
+const DB_KEYS = ['table', 'columns', 'inactiveValues', 'permissionTable'];
 // 「決まらない」とした問いの選択肢(問い 7 は、決まらないときに DB を読まなかった理由で表す)
 export const QUESTIONS = ['問い 1', '問い 2', '問い 3', '問い 4', '問い 5', '問い 6', '問い 8'];
 // パスワードと秘密の値を持つ欄と列の名前。結果に入れない
@@ -162,11 +166,35 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
       if (!isText(d.table) || !IDENT.test(d.table)) errors.push('$.db.table: 表の名前が英数字と _ の名前でない。DB の利用者の表の名前を入れてください。');
       const choice = tables.find((t) => t.table === d.table);
       if (isText(d.table) && IDENT.test(d.table) && !choice) errors.push(`$.db.table: 表 ${d.table} は、表と列の一覧(${tables.map((t) => t.table).join('、') || 'なし'})にない。一覧の表の名前を入れてください。`);
+      for (const k of Object.keys(d)) if (!DB_KEYS.includes(k)) errors.push(`$.db.${k}: 形にない欄。消してください。`);
       const c = d.columns || {};
+      const pt = d.permissionTable;
+      const hasPt = pt !== undefined && pt !== null;
       for (const k of Object.keys(c)) if (!COLUMN_KEYS.includes(k)) errors.push(`$.db.columns.${k}: 形にない列の対応。消してください。`);
+      // 権限は、利用者の表の列(columns.permission)か、ID でつながる別の表(permissionTable)のどちらか 1 つから読む
+      if (hasPt && isText(c.permission)) errors.push('$.db: columns.permission と permissionTable の両方を持つ。権限が利用者の表にあるときは permissionTable を null に、別の表にあるときは columns.permission を null にしてください。');
+      if (!hasPt && !isText(c.permission)) errors.push('$.db.columns.permission: 列の名前がない。DB の利用者の表の権限の列の名前を入れるか、権限が ID でつながる別の表にあるときは permissionTable を入れてください。');
+      if (hasPt) {
+        if (typeof pt !== 'object' || Array.isArray(pt)) errors.push('$.db.permissionTable: オブジェクトか null でない。形を直してください。');
+        else {
+          for (const k of Object.keys(pt)) if (!PERMISSION_TABLE_KEYS.includes(k)) errors.push(`$.db.permissionTable.${k}: 形にない欄。消してください。`);
+          const ptChoice = tables.find((t) => t.table === pt.table);
+          if (!isText(pt.table) || !IDENT.test(pt.table)) errors.push('$.db.permissionTable.table: 表の名前が英数字と _ の名前でない。権限の表の名前を入れてください。');
+          else if (pt.table === d.table) errors.push('$.db.permissionTable.table: 利用者の表と同じ表。権限が利用者の表にあるときは、columns.permission に権限の列を入れ、permissionTable を null にしてください。');
+          else if (!ptChoice) errors.push(`$.db.permissionTable.table: 表 ${pt.table} は、表と列の一覧(${tables.map((t) => t.table).join('、') || 'なし'})にない。一覧の表の名前を入れてください。`);
+          for (const k of PERMISSION_TABLE_KEYS.slice(1)) {
+            const v = pt[k];
+            // userIdColumn は利用者の表の列、ほかは権限の表の列
+            const [owner, name] = k === 'userIdColumn' ? [choice, d.table] : [ptChoice, pt.table];
+            if (!isText(v) || !IDENT.test(v)) errors.push(`$.db.permissionTable.${k}: 列の名前がないか、英数字と _ の名前でない。列の名前を入れてください。`);
+            else if (SECRET_NAME.test(v)) errors.push(`$.db.permissionTable.${k}: 列 ${v} はパスワードか秘密の値の列の名前に見える。パスワードの列を選ばずに、別の列を入れてください。`);
+            else if (owner && !owner.columns.includes(v)) errors.push(`$.db.permissionTable.${k}: 列 ${v} は、表 ${name} の列の一覧(${owner.columns.join('、')})にない。一覧の列の名前を入れてください。`);
+          }
+        }
+      }
       for (const k of COLUMN_KEYS) {
         const v = c[k];
-        if ((k === 'id' || k === 'permission') && !isText(v)) errors.push(`$.db.columns.${k}: 列の名前がない。DB の利用者の表の列の名前を入れてください。`);
+        if (k === 'id' && !isText(v)) errors.push(`$.db.columns.${k}: 列の名前がない。DB の利用者の表の列の名前を入れてください。`);
         if (v !== null && v !== undefined && (!isText(v) || !IDENT.test(v))) errors.push(`$.db.columns.${k}: 列の名前が英数字と _ の名前でない。列の名前を直してください。`);
         if (choice && isText(v) && IDENT.test(v) && !choice.columns.includes(v)) errors.push(`$.db.columns.${k}: 列 ${v} は、表 ${d.table} の列の一覧(${choice.columns.join('、')})にない。一覧の列の名前を入れてください。`);
         if (isText(v) && SECRET_NAME.test(v)) errors.push(`$.db.columns.${k}: 列 ${v} はパスワードか秘密の値の列の名前に見える。パスワードの列を選ばずに、別の列を入れてください。`);
