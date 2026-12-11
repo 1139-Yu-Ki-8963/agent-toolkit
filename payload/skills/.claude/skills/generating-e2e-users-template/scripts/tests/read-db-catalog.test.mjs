@@ -84,7 +84,7 @@ try {
     assert.ok(chk2.stdout.includes('DB を読まなかった理由: 利用者の表が 2 つ以上あり 1 つに決まらない'), '確かめの出力に、DB を読まなかった理由が出る');
     const mg2 = run('merge-accounts.mjs', [two, '--at', '2026-01-01 09:00']);
     assert.equal(mg2.status, 0, 'ファイルのアカウントだけでまとめは 0');
-    assert.equal(JSON.parse(mg2.stdout).scope.dbNotRead.reason, '利用者の表が 2 つ以上あり 1 つに決まらない', 'まとめの出力の一覧に、DB を読まなかった理由が出る');
+    assert.equal(JSON.parse(mg2.stdout).dbNotRead.reason, '利用者の表が 2 つ以上あり 1 つに決まらない', 'まとめの出力の要約に、DB を読まなかった理由が出る');
     const list2 = readJson(path.join(two, '集めたアカウントの一覧.json'));
     assert.deepEqual(list2.accounts.map((a) => a.id), ['file-only-clerk', 'shared-user'], 'ファイルのアカウントだけの一覧');
     assert.equal(list2.scope.dbNotRead.reason, '利用者の表が 2 つ以上あり 1 つに決まらない', '一覧が、DB を読まなかった理由を持つ');

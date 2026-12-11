@@ -11,9 +11,11 @@ import { maskLines, MASK } from './read-masked.mjs';
 import { tablesWithCatalog } from './list-account-files.mjs';
 
 export const ACTIVE = ['有効', '無効', '決まらない'];
-const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title'];
+// 利用者の表の列の対応。削除のフラグ(deletedFlag)と有効期間の開始と終わり(validFrom、validTo)は、有効な行を絞る条件にだけ使う
+const COLUMN_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title', 'deletedFlag', 'validFrom', 'validTo'];
 const ACCOUNT_KEYS = ['id', 'permission', 'belong', 'assignments', 'status', 'title', 'titleField', 'active', 'exclude', 'evidence'];
-const RESULT_KEYS = ['accounts', 'db', 'dbNotRead', 'undecided'];
+// declared は問い 9 の宣言の行、outsideDeclared は宣言したファイルの外のアカウントの行、includeIds はユーザーが step 4-1 の「直す」で足すと決めた ID の一覧
+const RESULT_KEYS = ['accounts', 'db', 'dbNotRead', 'undecided', 'declared', 'outsideDeclared', 'includeIds'];
 // ユーザーが step 4-1 の「直す」で除くと決めたかの選択肢。欄がないときは「いいえ」とする
 export const EXCLUDE = ['はい', 'いいえ'];
 // 問い 7 で、DB の接続の方法を渡したのに DB の利用者の表を読まないときの理由の選択肢と、ユーザーに見せる直し方
@@ -24,9 +26,10 @@ export const DB_NOT_READ = {
 };
 // 権限が利用者の表になく、ID でつながる別の表にあるときの、権限の表の対応の欄(権限の表の名前、その表の利用者の ID の列、利用者の表のつなぐ列、権限の列)
 const PERMISSION_TABLE_KEYS = ['table', 'idColumn', 'userIdColumn', 'permissionColumn'];
-const DB_KEYS = ['table', 'columns', 'inactiveValues', 'permissionTable'];
+// notChecked は、削除のフラグか有効期間の意味を持つが、deletedFlag、validFrom、validTo で扱えない列の名前の一覧(step 4-1 で「削除のフラグと有効期間を見ていない」と見せるため)
+const DB_KEYS = ['table', 'columns', 'inactiveValues', 'permissionTable', 'notChecked'];
 // 「決まらない」とした問いの選択肢(問い 7 は、決まらないときに DB を読まなかった理由で表す)
-export const QUESTIONS = ['問い 1', '問い 2', '問い 3', '問い 4', '問い 5', '問い 6', '問い 8'];
+export const QUESTIONS = ['問い 1', '問い 2', '問い 3', '問い 4', '問い 5', '問い 6', '問い 8', '問い 9'];
 // パスワードと秘密の値を持つ欄と列の名前。結果に入れない
 const SECRET_NAME = /pass|pwd|secret|token|hash|salt|credential/i;
 // DB の表と列の名前の形。問い合わせの文に埋めるので、英数字と _ だけを通す
@@ -46,7 +49,8 @@ const listOf = (v) => (v === null || v === undefined ? [] : Array.isArray(v) ? v
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const where = (a) => (Array.isArray(a.evidence) ? a.evidence.filter((e) => e && isText(e.path)).map((e) => `${e.path}:${e.line}`).join('、') : 'なし');
 
-export function checkCollected(result, repo, tables = tablesWithCatalog(repo, null)) {
+// resultDir は、結果の JSON があるフォルダ(足す ID を、同じフォルダの DB の利用者の行と比べるため)
+export function checkCollected(result, repo, tables = tablesWithCatalog(repo, null), resultDir = null) {
   const errors = [];
   const walkKeys = (v, at) => {
     if (Array.isArray(v)) v.forEach((x, i) => walkKeys(x, `${at}[${i}]`));
@@ -89,8 +93,38 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
       });
     }
   }
-  result.accounts.forEach((a, i) => {
-    const at = `$.accounts[${i}]`;
+  // 問い 9 の宣言の行は、アカウントの根拠と同じく、そのファイルの行の伏せたあとの字に引用がある
+  const hasDeclared = result.declared !== undefined && result.declared !== null;
+  const d9 = result.declared;
+  if (hasDeclared) {
+    if (!d9 || typeof d9 !== 'object' || !isText(d9.path) || !Number.isInteger(d9.line) || d9.line < 1 || !isText(d9.quote)) errors.push('$.declared: path、line(1 以上の整数)、quote のどれかがない。宣言の行の 3 つを入れるか、宣言がないときは null にしてください。');
+    else if (badPath(d9.path)) errors.push(`$.declared.path: ${d9.path} は、アプリのリポジトリからの相対パスでないか、読まないファイルを指す。read-masked.mjs で読んだファイルの相対パスを入れてください。`);
+    else {
+      const lines = maskedLinesOf(d9.path);
+      if (!lines) errors.push(`$.declared.path: ${d9.path} を読めない。アプリのリポジトリからの相対パスを確かめてください。`);
+      else if (d9.line > lines.length || !lines[d9.line - 1].includes(d9.quote)) errors.push(`$.declared.quote: ${d9.path} の ${d9.line} 行目の伏せたあとの字に、引用がない。宣言の行の字をそのまま写してください。`);
+    }
+  }
+  const outside = result.outsideDeclared === undefined ? [] : result.outsideDeclared;
+  if (!Array.isArray(outside)) errors.push('$.outsideDeclared: 配列でない。宣言したファイルの外の行がなければ [] にしてください。');
+  else if (!hasDeclared && outside.length > 0) errors.push('$.outsideDeclared: 宣言の行(declared)がないのに、宣言したファイルの外の行を持つ。宣言がないときは、すべての行を accounts に書いてください。');
+  // 宣言したファイルがあるときは、accounts の行は宣言したファイルの行、outsideDeclared の行はほかのファイルの行とする(1 つ目の根拠がアカウントの行)
+  const firstPath = (a) => (a && Array.isArray(a.evidence) && a.evidence[0] ? a.evidence[0].path : null);
+  if (hasDeclared && d9 && isText(d9.path)) {
+    result.accounts.forEach((a, i) => { if (firstPath(a) && firstPath(a) !== d9.path) errors.push(`$.accounts[${i}]: ID ${a.id} の行 ${firstPath(a)} は、宣言したファイル ${d9.path} の外の行。outsideDeclared に移してください。`); });
+    if (Array.isArray(outside)) outside.forEach((a, i) => { if (firstPath(a) === d9.path) errors.push(`$.outsideDeclared[${i}]: ID ${a.id} の行は、宣言したファイル ${d9.path} の行。accounts に移してください。`); });
+  }
+  if (result.includeIds !== undefined && result.includeIds !== null) {
+    if (!isList(result.includeIds)) errors.push('$.includeIds: 文字列の配列でない。ユーザーが足すと決めた ID がなければ [] にしてください。');
+    else {
+      // 足す ID は、宣言したファイルの外の行か、DB の利用者の行(step 3-9 が書いたとき)にある ID とする
+      let dbIds = [];
+      try { dbIds = (JSON.parse(fs.readFileSync(path.join(resultDir || '.', 'DB の利用者の行.json'), 'utf8')).rows || []).map((r) => String(r.id)); } catch { dbIds = []; }
+      const known = new Set([...(Array.isArray(outside) ? outside.map((a) => a && String(a.id)) : []), ...dbIds]);
+      for (const id of result.includeIds) if (!known.has(id)) errors.push(`$.includeIds: ID ${id} は、宣言したファイルの外の行にも DB の利用者の行にもない。step 4-1 の「宣言したファイルの外にある ID の一覧」の ID を入れてください。`);
+    }
+  }
+  const checkAccount = (a, at) => {
     if (!a || typeof a !== 'object') { errors.push(`${at}: オブジェクトでない。形を直してください。`); return; }
     for (const k of Object.keys(a)) if (!ACCOUNT_KEYS.includes(k)) errors.push(`${at}.${k}: 形にない欄。消してください。`);
     if (!isText(a.id)) errors.push(`${at}.id: 空か文字列でない。ログインのユーザー名を入れてください。`);
@@ -143,7 +177,9 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
         if (!evLines.some((l) => l.includes(v))) errors.push(`${at}.${k}: 値「${v}」が、根拠の行のどれにもない。値を根拠の行の字から写すか、値を持つ行(所属を引いた表の行など)を evidence に足してください。`);
       }
     }
-  });
+  };
+  result.accounts.forEach((a, i) => checkAccount(a, `$.accounts[${i}]`));
+  if (Array.isArray(outside)) outside.forEach((a, i) => checkAccount(a, `$.outsideDeclared[${i}]`));
   // 同じ ID を同じファイルの同じ行から 2 件書いた件を探す(同じファイルの別の行の同じ ID は、行ごとに書き、merge-accounts.mjs がまとめる)
   const seen = new Map();
   result.accounts.forEach((a, i) => {
@@ -204,6 +240,13 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
         const first = used.find(([, w]) => w === v);
         if (first[0] !== k) errors.push(`$.db.columns.${k}: 列 ${v} を $.db.columns.${first[0]} と重ねて使っている。欄ごとに別の列を入れるか、null にしてください。`);
       }
+      if (d.notChecked !== undefined && d.notChecked !== null) {
+        if (!isList(d.notChecked)) errors.push('$.db.notChecked: 文字列の配列でない。扱えない削除のフラグか有効期間の列がなければ [] にしてください。');
+        else for (const v of d.notChecked) {
+          if (choice && !choice.columns.includes(v)) errors.push(`$.db.notChecked: 列 ${v} は、表 ${d.table} の列の一覧(${choice.columns.join('、')})にない。一覧の列の名前を入れてください。`);
+          if (Object.values(c).includes(v)) errors.push(`$.db.notChecked: 列 ${v} は、columns の対応に入れた列。扱えない列だけを入れてください。`);
+        }
+      }
       if (!Array.isArray(d.inactiveValues) || !d.inactiveValues.every((v) => typeof v === 'string')) errors.push('$.db.inactiveValues: 文字列の配列でない。無効の状態の値がなければ [] を入れてください。');
       else for (const v of d.inactiveValues) if (!INACTIVE_STATUS.includes(v.toLowerCase())) errors.push(`$.db.inactiveValues: 「${v}」は、リファレンスの問い 6 の「無効」の状態の値(${INACTIVE_STATUS.join('、')})にない。問い 6 の値だけを入れてください。`);
     }
@@ -225,7 +268,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     process.exit(2);
   }
   // 閉じた選択肢は、SQL のファイルの表と列の一覧に、step 3-7 のカタログの一覧を足したもの
-  const errors = checkCollected(result, repo, tablesWithCatalog(repo, path.dirname(path.resolve(file))));
+  const errors = checkCollected(result, repo, tablesWithCatalog(repo, path.dirname(path.resolve(file))), path.dirname(path.resolve(file)));
   for (const m of errors) console.error(m);
   if (errors.length > 0) {
     console.error(`理由: 集めたアカウントの結果が確かめに合わない(直す箇所は上の ${errors.length} 行)。`);

@@ -5,12 +5,35 @@
 // 書くもの: このスクリプトと同じフォルダの secrets/users.env、secrets/.gitignore(ないときだけ。中身は * の 1 行)
 // 終了コード: 0 は書いた。1 は上書きをやめたか、パスワードが空か、入力が足りないか、埋まらない利用者が残った(埋まらない利用者が残ったときは、埋まった分を書いた)。2 は呼び出しの誤りか、雛形かパスワードのファイルを読めないか、パスワードのファイルが、引用符で囲まない値で # を持つ行を持つ(.env の読み方では、# から後ろが捨てられるので、何も書かずに止まる)
 //   画面(TTY)のときは、字を表示しない形(raw mode)で読む。画面でないとき(パイプとテスト)は、標準入力の行を順に読む。
+//   画面の入力の、ESC で始まる制御の並び(矢印キーの CSI と SS3、括弧付き貼り付けの記号 ESC [200~ と ESC [201~)は、並び全体を値に入れずに読み飛ばし、括弧付き貼り付けの中身は値に入れる。矢印キーを受けたときは「矢印キーは使えない。Backspace で直す。」と知らせ、ほかの編集のキー(Delete、Home、End など)を受けたときは、使えないキーと知らせる。ESC のあとが [ か O でないときは、ESC だけを捨てて、あとの字を値に入れる。
+//   .env の形のファイル(雛形とパスワードのファイル)は、node:util の parseEnv を使わずに、このスクリプトの parseEnvText で読む(使う人の Node.js の版によらずに動かすため)。
 //   画面に 2 人分以上を一度に貼り付けたときは、改行より後ろの字を次の質問の入力として取っておき、取っておいた字も表示しない。\r\n は 1 つの行の終わりとして読む。
 //   secrets/users.env が既にあるときは、パスワードより先に、上書きするかを聞く(y で上書きする)。
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseEnv } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// .env の形の文を、変数の名前と値の組にする(node:util の parseEnv は Node.js 20.12.0 より前の版にないので、使う人の Node.js の版によらずに読むため)
+// 読み方: 行ごとに「<名前>=<値>」(頭の export は読み飛ばす)。値が ' か " か ` で始まり、同じ字で閉じるときは、その間の字を値とし、" のときは \n を改行にする。ほかは、# から後ろを捨てて前後の空白を除く。# で始まる行と空の行は読み飛ばす
+export function parseEnvText(text) {
+  const out = {};
+  for (const line of String(text).split(/\r?\n/)) {
+    // 行の頭の変数の名前と = のあとの値を取るため
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const raw = m[2];
+    const q = raw[0];
+    const end = q === "'" || q === '"' || q === '`' ? raw.indexOf(q, 1) : -1;
+    if (end > 0) {
+      const inner = raw.slice(1, end);
+      out[m[1]] = q === '"' ? inner.replace(/\\n/g, '\n') : inner;
+    } else {
+      const hash = raw.indexOf('#');
+      out[m[1]] = (hash >= 0 ? raw.slice(0, hash) : raw).trim();
+    }
+  }
+  return out;
+}
 
 const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
 const templatePath = path.join(here, 'users.env.template');
@@ -40,9 +63,9 @@ function usersOf(env) {
   return [...users.values()];
 }
 
-// parseEnv で同じ値に読み戻せる形で値を書く(引用符の要らない値は引用符なし、ほかは ' か " か ` で囲む)
+// parseEnvText で同じ値に読み戻せる形で値を書く(引用符の要らない値は引用符なし、ほかは ' か " か ` で囲む)
 function envValue(v) {
-  // 空白、#、引用符、\、$ を持たない値は、引用符なしで書いても parseEnv が同じ値に読み戻す
+  // 空白、#、引用符、\、$ を持たない値は、引用符なしで書いても parseEnvText が同じ値に読み戻す
   if (/^[^\s#'"`\\$]*$/.test(v)) return v;
   if (!v.includes("'")) return `'${v}'`;
   if (!v.includes('"') && !v.includes('\\')) return `"${v}"`;
@@ -51,7 +74,7 @@ function envValue(v) {
 }
 
 // パスワードのファイルの、引用符で囲まない値で # を持つ行を、行の番号と変数の名前と利用者の ID の組の一覧にする(値は返さない)
-// .env の読み方(parseEnv)は、引用符で囲まない値の # から後ろを捨てるので、# を持つパスワードが欠けたまま写るのを防ぐため
+// .env の読み方(parseEnvText)は、引用符で囲まない値の # から後ろを捨てるので、# を持つパスワードが欠けたまま写るのを防ぐため
 export function hashLines(text, env) {
   const out = [];
   String(text).split(/\r?\n/).forEach((line, i) => {
@@ -82,15 +105,47 @@ async function nextPipedLine() {
 let pending = '';
 // 前の質問の入力が \r で終わったか。続く \n を、同じ行の終わりとして読み飛ばすため(\r\n を 1 つの行の終わりとして読む)
 let skipLf = false;
+// ESC で始まる制御の並びの、読み途中の状態(届いた字の塊の境目で並びが切れても、並び全体を読み飛ばすため)
+// '' は並びの外、'esc' は ESC の次の字を待つ、'csi' は ESC [ の終わりの字を待つ、'ss3' は ESC O の次の 1 字を待つ
+let escState = '';
+// CSI の並びの、終わりの字の前の字(括弧付き貼り付けの記号 200 と 201 を見分けるため)
+let csiBody = '';
+export const ARROW_NOTICE = '矢印キーは使えない。Backspace で直す。';
+export const KEY_NOTICE = 'このキー(Delete、Home、End など)は使えない。Backspace で直す。';
 
 // 画面のときの入力。raw mode で 1 字ずつ読み、hidden のときは字を表示しない。取っておいた字は、hidden によらず表示しない
 export function readTty(hidden, input = process.stdin, out = process.stderr) {
   return new Promise((resolve) => {
     let buf = [];
     let done = false;
+    // 矢印キーの並びを受けたときに、値に入れずに知らせる(入力は表示しないので、知らせの行のあとに入力を続ける)
+    const arrow = () => out.write(`\n${ARROW_NOTICE}\n`);
+    const other = () => out.write(`\n${KEY_NOTICE}\n`);
     const feed = (text, live) => {
       for (let i = 0; i < text.length; i += 1) {
         const ch = text[i];
+        // ESC で始まる制御の並び(CSI の ESC [ … 終わりの字、SS3 の ESC O と 1 字、ほかの ESC と 1 字)は、並び全体を読み飛ばす
+        // 括弧付き貼り付けの記号(ESC [200~ と ESC [201~)も CSI の並びなので、記号だけを読み飛ばし、間の中身は値に入れる
+        if (escState === 'esc') {
+          // ESC のあとが [ か O のときだけ並びとして読み、ほかの字のときは ESC だけを捨てて、その字をふだんの字として読む(単独で押した Esc キーのあとの字を捨てないため)
+          if (ch === '[' || ch === 'O') { escState = ch === '[' ? 'csi' : 'ss3'; csiBody = ''; continue; }
+          escState = '';
+        } else if (escState === 'csi') {
+          // CSI の終わりの字は @ から ~ のどれか。それまでの字(並びの中の数と区切りの字)は読み飛ばす
+          if (ch >= '@' && ch <= '~') {
+            escState = '';
+            // 括弧付き貼り付けの記号(200~ と 201~)は黙って除く。矢印キーとほかの編集のキー(Delete、Home、End など)は、値に入れずに知らせる
+            if ('ABCD'.includes(ch)) arrow();
+            else if (!(ch === '~' && (csiBody === '200' || csiBody === '201'))) other();
+          } else csiBody += ch;
+          continue;
+        } else if (escState === 'ss3') {
+          escState = '';
+          if ('ABCD'.includes(ch)) arrow();
+          else other();
+          continue;
+        }
+        if (ch === '\u001b') { escState = 'esc'; continue; }
         if (skipLf) { skipLf = false; if (ch === '\n') continue; }
         if (ch === '\r' || ch === '\n') {
           let rest = text.slice(i + 1);
@@ -144,7 +199,7 @@ async function ask(prompt, hidden, io) {
 export async function main(args = process.argv.slice(2), io = { stdin: process.stdin, stderr: process.stderr, stdout: process.stdout }) {
   const opt = parseArgs(args);
   let template;
-  try { template = parseEnv(fs.readFileSync(templatePath, 'utf8')); } catch (e) {
+  try { template = parseEnvText(fs.readFileSync(templatePath, 'utf8')); } catch (e) {
     stop(2, `${templatePath} を読めない(${e.code || e.name})。このスクリプトと同じフォルダに users.env.template があるかを確かめてください。`);
   }
   const users = usersOf(template).filter((u) => u.id !== '');
@@ -168,7 +223,7 @@ export async function main(args = process.argv.slice(2), io = { stdin: process.s
   } else {
     let text;
     let env;
-    try { text = fs.readFileSync(opt.file, 'utf8'); env = parseEnv(text); } catch (e) {
+    try { text = fs.readFileSync(opt.file, 'utf8'); env = parseEnvText(text); } catch (e) {
       stop(2, `${opt.file} を読めない(${e.code || e.name})。パスワードのファイルのパスを確かめてください。`);
     }
     const hashed = hashLines(text, env);

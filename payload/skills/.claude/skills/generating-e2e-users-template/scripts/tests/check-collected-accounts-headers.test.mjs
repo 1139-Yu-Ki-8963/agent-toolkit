@@ -45,7 +45,7 @@ try {
   const r = spawnSync(process.execPath, [script, f, repo], { encoding: 'utf8' });
   assert.equal(r.status, 1, '「決まらない」の行があるときは 1');
   assert.ok(r.stderr.includes('docs/名簿.md:3') && r.stderr.includes('問い 2'), '標準エラーに、ファイルと行の番号と問いを出す');
-  assert.ok(checkCollected({ ...undecided, undecided: [{ path: 'docs/名簿.md', line: 3, question: '問い 9' }] }, repo).some((m) => m.includes('question')), '選択肢にない問いは指摘がある');
+  assert.ok(checkCollected({ ...undecided, undecided: [{ path: 'docs/名簿.md', line: 3, question: '問い 10' }] }, repo).some((m) => m.includes('question')), '選択肢にない問いは指摘がある');
 
   // 権限の欄が、その表で値の欠けとして使う書き方(-)の行は、権限を null にし、ROLE が所属だけになる
   put('docs/欠け.md', '| ログイン名 | 権限 | 店舗 |\n|---|---|---|\n| jiro-s | - | 北店 |\n| aki-t | clerk | - |\n');

@@ -43,7 +43,7 @@ try {
   assert.ok(template.includes('E2E_USER_KITA_CLERK_ROLE=北店のclerk'), 'ROLE は「<所属>の<権限>」');
   assert.ok(template.includes('E2E_USER_ADMIN_ROLE=admin\n'), '所属がないときの ROLE は権限だけ');
   const html = htmlOf(list, fs.readFileSync(path.join(here, '..', '..', 'assets', '既存のアカウント.html'), 'utf8'));
-  assert.equal((html.match(/<tr><td>/g) || []).length, list.count, 'HTML の表の行の数は一覧の件数と同じ');
+  assert.equal((html.match(/<tr><td class="id">/g) || []).length, list.count, 'HTML の表の行の数は一覧の件数と同じ');
   assert.ok(!html.includes('{{'), 'HTML の型の欄がすべて埋まる');
 
   // 4 人(パスワードの見本に ID がある人)だけの一覧と、5 人の一覧で作る
