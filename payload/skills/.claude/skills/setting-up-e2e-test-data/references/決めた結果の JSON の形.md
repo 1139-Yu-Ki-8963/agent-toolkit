@@ -253,6 +253,7 @@ step 7-20 が、ログインの setup と準備の確かめの report.json と t
 - `確認の方法.checks` の行ごとに、通った行の欄 status を「できている」、欄 result を実行した結果、欄 evidence を `verified`(実行したコマンドと終了コードと時刻)にし、通らなかった行の欄 status を「まだ」、欄 result を通らなかった理由にする。
 - `確認の方法.next` は、setting-up-e2e-test-harness が書いた行を残し、突き合わせ `<e2e>/cases/<工程>/突き合わせ.md` があるときは、その表「テストケースの修正の提案」の行ごとに 1 行を足す。
   - 例(注文の一覧と詳細): `{ "id": "ask-tc005", "name": "TC-005 の店を決めてもらう", "value": "TC-005 の前提条件が店を書いていないので、テストケースの修正の提案を、テストケースを書いた人に渡す", "evidence": [{ "source": { "file": "docs/テストケース/注文.md", "line": 52 } }] }`
+- `情報の置き場所.locations` は、リファレンス `references/準備情報の雛形.md` の章「16 のカテゴリー」の節「情報の置き場所」の「調べ方」のとおりに、`<e2e>/cases/<工程>/` の下のファイルの行を書く。
 - 欄「プロジェクトが持つ部品」の、`lib/users.mjs`、`lib/auth.setup.e2e.ts`、`lib/services/` のファイルの件の欄 lastCheck は、setup と prep:check の終了コードがどちらも 0 で、secrets の 2 つのファイルのすべての利用者の根拠のテストが合格したときは「合格」、ほかのときは「不合格: <落ちたテストの名前か、0 でないコマンド>」にする。`lib/fixtures.ts` とほかの件の欄 lastCheck は、prep:check の終了コードが 0 のときは「合格」、ほかのときは「不合格: <落ちたテストの名前>」にする。
 - 欄 lastCheck と欄 status は、setup と prep:check の結果がどれでも、行ごとの根拠のテストの結果から、行ごとに書く。
 - ユーザーが読む欄(result、howToReach、value)には、「まだ(ログインのテストで確かめる)」のように、ユーザーが分かる語で書く。
