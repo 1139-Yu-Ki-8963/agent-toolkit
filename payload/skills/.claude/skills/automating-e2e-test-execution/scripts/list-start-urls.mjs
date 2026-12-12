@@ -16,8 +16,8 @@ if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('呼び�
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const PLACE = `${CASES}/テストケースの場所.txt`;
 const read = (p, fix) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`${p} を読めない`, fix); } };
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイルの 1 行目とする。
-const MD = read(PLACE, 'setting-up-e2e-testing で、このテストケースの md のテスト準備をしてから、もう一度実行する').split(/\r?\n/)[0].trim();
+// 元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイルの 1 行目とする。
+const MD = read(PLACE, 'setting-up-e2e-test-data で、このテストケースの md のテスト準備をしてから、もう一度実行する').split(/\r?\n/)[0].trim();
 const text = read(MD, '場所のファイルの 1 行目が指す元の md があるかを確かめる');
 
 // 最初の表の列と行を返す。逃がした縦棒(\|)はセルの区切りと見ず、| に戻す(check-test-files.mjs の tables の cells と同じ)。コードの囲みの中は読まない。

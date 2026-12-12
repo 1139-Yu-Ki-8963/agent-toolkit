@@ -5,11 +5,11 @@
 // 書くもの: work/results/setup/ と work/results/prep/(npm run の実行の結果)。標準出力に、準備の検査ごとの違反の行と「準備の検査 <名前>: 終了コード <値>」の行と、「呼び名の役割: …」「当たる利用者のいない呼び名の行: …」の行を出す。秘密の値と npm の出力は出さない
 // 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
-// 準備の検査は、setting-up-e2e-testing の準備の検査 11 個と同じ確かめを、check-preparation-gates.mjs で実行し直す(準備の検査 1 は、`node_modules` が環境の node_modules へのリンクで `package-lock.json` がないときは、リンク先の `node_modules/<名前>/package.json` の版を `package.json` の版と比べ、準備の検査 5 は空でない消し方と、準備情報.json を読む setting-up-e2e-testing の確かめ counts(`counts <counts.json> <report.json> <準備情報.json>`)と同じ確かめ(check-e2e-setup.mjs の関数 checkCounts の写し)で、`work/results/try/counts.json` の、`work/results/try/report.json` の実行の中の時刻、表の一覧、0 以上の整数の件数と、準備情報.json の `データ.counting.listQuery`(表の一覧を取る問い合わせ)が counts.json の listQuery と同じで `lib/` のコードの中にあり表の名前を書き並べないことと、`データ.counting.dbFile`(DB のファイル)がファイルを指すときはそのファイルから node:sqlite で読んだ表の一覧が tables と同じことと、`データ.cleanupRows`(数える前に消す行。欄 name が表)の表が tables にあり counts.json の removed がその表だけを 0 以上の整数で持つことを見て、群「[準備] <工程>-<ID>」を当たる利用者のいない呼び名の行の ID では求めず、準備の検査 6 は表「テストケースの修正の提案」と、setting-up-e2e-testing の確かめ undecided(仮-番号の行と、画面の URL を決めていない行(仮-番号の画面と、括弧のない画面)が、種類「値を決めていない」と根拠の合う提案の行を持つ)、準備の検査 7 は「合わない」の行の提案、準備の検査 8 は、元の md の前提条件(形に合う行)から作った「データ:」の文(括弧と鉤括弧の外の「。」で分けた文)ごとの ID と、準備情報.json の `データ.requiredData` の欄 caseIds が同じことと、準備情報.json の `アカウント` が、`usersFile`(字のまま `e2e/secrets/users.env`)と `addMethod`(「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: <理由>」のどれかで始まる文)を持ち、前の形の欄(`passwordFile`、`accounts`、`usages`)を持たないことと、`e2e.config.ts` があり、`import { credentialsFromSecrets } from './lib/users.mjs'` と `credentials: credentialsFromSecrets()` を持ち、`process.loadEnvFile` を呼ばないことと、形に合わない行が提案の表に同じ ID の行を持つことと、`secrets/` の 2 つのファイルの利用者ごとに(`アカウント.addMethod` が「テストの中で作る」で始まるときは、テストの中で作る `generated.env` の利用者を除く)、題名「<名前> でログインする」のテストが合格したことと、`データ.requiredData` の欄 status が「できている」で、その根拠のテスト(群「[準備] <工程>-<ID>」)が合格したこと(当たる利用者のいない呼び名の行の ID だけを持つ `データ.requiredData` の行は、状態と根拠のテストを求めない)、準備の検査 9 は、setting-up-e2e-testing の確かめ secrets と passwords に当たる確かめで、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは準備の検査 9 を終了コード 2 にする)が、利用者ごとに `E2E_USER_<名前>_ID`、`_ROLE`、`_PASSWORD` の 3 行を空でない値で持ち、同じ `<名前>` が 2 つのファイルの両方になく、パスワードが 6 字以上で、`generated.env` の利用者は `<名前>` が `E2E_` で、ID が `e2e-` で始まることと、利用者の `_ID` と `_PASSWORD` の 6 文字以上の値が、元の md のほかの、`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/` のファイルにないこと(元の md は実のパスで比べて探す先から外す。元の md が字のまま書いたパスワードも、突き合わせのようなほかのファイルに写っていれば違反にする)と、e2e のフォルダが git のリポジトリの中にあるときは、git の除外が `secrets/` のファイルに効いていることと、パスワードの値が利用者の名前、呼び名、テストの題名、準備情報の字に含まれないことを、値も当たった字も出さずに(ファイルの名前と種類の数と、利用者の `<名前>` と、準備情報の欄の道筋か、テストのファイルと行だけを出して)見て、準備の検査 11 は、テストのファイルごとに、その行の前提条件の「画面:」の括弧の中の URL だけを開き(括弧の中が仮-番号の行と、括弧のない画面の行は、どの URL も開かず)、`lib/auth.setup.e2e.ts` は準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)だけを開き、共有の部品とほかの部品は URL を開かず、`cases/<工程>/`、`lib/`、`work/.e2e/try-files/` の外の部品と、e2e のフォルダの直下のファイル(`e2e.config.ts` の型の `import type` を除く)と、node: の組み込みと `e2e` と `@e2e-dev/web` のほかのパッケージを読まないことと、準備情報.json が `ログイン.urls.loginUrl` と `ログイン.urls.homeUrl` を持つことを見る)。
-// 準備の検査 6 は、人がこのスキルを呼ぶ前に列「承認」を書くので、承認の値が空か「しない」であることだけを見て(「する」は違反)、setting-up-e2e-testing の確かめ proposals(承認が空か、前の突き合わせの写しと同じ)は実行しない。
+// 準備の検査は、setting-up-e2e-test-data の準備の検査 11 個と同じ確かめを、check-preparation-gates.mjs で実行し直す(準備の検査 1 は、`node_modules` が環境の node_modules へのリンクで `package-lock.json` がないときは、リンク先の `node_modules/<名前>/package.json` の版を `package.json` の版と比べ、準備の検査 5 は空でない消し方と、準備情報.json を読む setting-up-e2e-test-data の確かめ counts(`counts <counts.json> <report.json> <準備情報.json>`)と同じ確かめ(check-e2e-setup.mjs の関数 checkCounts の写し)で、`work/results/try/counts.json` の、`work/results/try/report.json` の実行の中の時刻、表の一覧、0 以上の整数の件数と、準備情報.json の `データ.counting.listQuery`(表の一覧を取る問い合わせ)が counts.json の listQuery と同じで `lib/` のコードの中にあり表の名前を書き並べないことと、`データ.counting.dbFile`(DB のファイル)がファイルを指すときはそのファイルから node:sqlite で読んだ表の一覧が tables と同じことと、`データ.cleanupRows`(数える前に消す行。欄 name が表)の表が tables にあり counts.json の removed がその表だけを 0 以上の整数で持つことを見て、群「[準備] <工程>-<ID>」を当たる利用者のいない呼び名の行の ID では求めず、準備の検査 6 は表「テストケースの修正の提案」と、setting-up-e2e-test-data の確かめ undecided(仮-番号の行と、画面の URL を決めていない行(仮-番号の画面と、括弧のない画面)が、種類「値を決めていない」と根拠の合う提案の行を持つ)、準備の検査 7 は「合わない」の行の提案、準備の検査 8 は、元の md の前提条件(形に合う行)から作った「データ:」の文(括弧と鉤括弧の外の「。」で分けた文)ごとの ID と、準備情報.json の `データ.requiredData` の欄 caseIds が同じことと、準備情報.json の `アカウント` が、`usersFile`(字のまま `e2e/secrets/users.env`)と `addMethod`(「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: <理由>」のどれかで始まる文)を持ち、前の形の欄(`passwordFile`、`accounts`、`usages`)を持たないことと、`e2e.config.ts` があり、`import { credentialsFromSecrets } from './lib/users.mjs'` と `credentials: credentialsFromSecrets()` を持ち、`process.loadEnvFile` を呼ばないことと、形に合わない行が提案の表に同じ ID の行を持つことと、`secrets/` の 2 つのファイルの利用者ごとに(`アカウント.addMethod` が「テストの中で作る」で始まるときは、テストの中で作る `generated.env` の利用者を除く)、題名「<名前> でログインする」のテストが合格したことと、`データ.requiredData` の欄 status が「できている」で、その根拠のテスト(群「[準備] <工程>-<ID>」)が合格したこと(当たる利用者のいない呼び名の行の ID だけを持つ `データ.requiredData` の行は、状態と根拠のテストを求めない)、準備の検査 9 は、setting-up-e2e-test-data の確かめ secrets と passwords に当たる確かめで、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは準備の検査 9 を終了コード 2 にする)が、利用者ごとに `E2E_USER_<名前>_ID`、`_ROLE`、`_PASSWORD` の 3 行を空でない値で持ち、同じ `<名前>` が 2 つのファイルの両方になく、パスワードが 6 字以上で、`generated.env` の利用者は `<名前>` が `E2E_` で、ID が `e2e-` で始まることと、利用者の `_ID` と `_PASSWORD` の 6 文字以上の値が、元の md のほかの、`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/` のファイルにないこと(元の md は実のパスで比べて探す先から外す。元の md が字のまま書いたパスワードも、突き合わせのようなほかのファイルに写っていれば違反にする)と、e2e のフォルダが git のリポジトリの中にあるときは、git の除外が `secrets/` のファイルに効いていることと、パスワードの値が利用者の名前、呼び名、テストの題名、準備情報の字に含まれないことを、値も当たった字も出さずに(ファイルの名前と種類の数と、利用者の `<名前>` と、準備情報の欄の道筋か、テストのファイルと行だけを出して)見て、準備の検査 11 は、テストのファイルごとに、その行の前提条件の「画面:」の括弧の中の URL だけを開き(括弧の中が仮-番号の行と、括弧のない画面の行は、どの URL も開かず)、`lib/auth.setup.e2e.ts` は準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)だけを開き、共有の部品とほかの部品は URL を開かず、`cases/<工程>/`、`lib/`、`work/.e2e/try-files/` の外の部品と、e2e のフォルダの直下のファイル(`e2e.config.ts` の型の `import type` を除く)と、node: の組み込みと `e2e` と `@e2e-dev/web` のほかのパッケージを読まないことと、準備情報.json が `ログイン.urls.loginUrl` と `ログイン.urls.homeUrl` を持つことを見る)。
+// 準備の検査 6 は、人がこのスキルを呼ぶ前に列「承認」を書くので、承認の値が空か「しない」であることだけを見て(「する」は違反)、setting-up-e2e-test-data の確かめ proposals(承認が空か、前の突き合わせの写しと同じ)は実行しない。
 // スクリプトは、元の md を、場所のファイル `cases/<工程>/テストケースの場所.txt` の 1 行目のパスで読む。
 // スクリプトは、準備の検査のあとに、「A か B」の呼び名(`_ROLE` が呼び名と同じ利用者がなく、括弧と鉤括弧の外の「か」で分けた役割の利用者がいる呼び名)ごとの行「呼び名の役割: <呼び名>: <役割>、<役割>」と、当たる利用者のいない呼び名の行の ID ごとの行「当たる利用者のいない呼び名の行: <ID>: <呼び名>」を出す(利用者の ID とパスワードは出さない)。
-// スクリプトは、準備の検査が読む実行の結果のファイル(`work/results/setup/report.json`、`work/results/prep/report.json`、`work/results/try/report.json`)がないときは、その準備の検査を終了コード 2 にし、ないファイルの名前と、それを作る setting-up-e2e-testing の step(`secrets/generated.env` もないときは、generated.env を書くことも)を、出力の 1 行目の理由に出す。
+// スクリプトは、準備の検査が読む実行の結果のファイル(`work/results/setup/report.json`、`work/results/prep/report.json`、`work/results/try/report.json`)がないときは、その準備の検査を終了コード 2 にし、ないファイルの名前と、それを作る setting-up-e2e-test-data の step(`secrets/generated.env` もないときは、generated.env を書くことも)を、出力の 1 行目の理由に出す。
 // ── 確かめる中身の終わり ──
 // 準備の検査ごとに、違反の行と「準備の検査 <名前>: 終了コード <値>」の行を出す。秘密の値と npm の出力は出さない。
 // 準備の検査 5 と 8 は、secrets/ の 2 つのファイルに当たる利用者(_ROLE が呼び名と同じ利用者)のいない呼び名を持つ行の、群と状態を求めない。
@@ -24,7 +24,7 @@ import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.log('呼び出しの誤り: check-preparation-gates.mjs <工程>'); process.exit(2); }
-// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のパスの末尾の / を外し、下のファイルの名前を / でつなげるようにする。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
@@ -134,7 +134,7 @@ function needsOf() {
 }
 
 // 前提条件の「データ:」のあとの字を、括弧(半角と全角)と鉤括弧の外の「。」で文に分け、末尾の「。」を除いた文の配列を返す(「なし」と空の文を除く)。
-// setting-up-e2e-testing の check-e2e-setup.mjs の dataSentences と同じ分け方(準備情報の データ.requiredData は、文ごとに 1 行を持つ)。
+// setting-up-e2e-test-data の check-e2e-setup.mjs の dataSentences と同じ分け方(準備情報の データ.requiredData は、文ごとに 1 行を持つ)。
 function dataSentences(pre) {
   const out = [''];
   let depth = 0;
@@ -162,7 +162,7 @@ function checkTable(t, label, keys, conds, allowEmpty = false) {
   }
 }
 
-// ── URL を開く呼び出しの確かめ。setting-up-e2e-testing の check-e2e-setup.mjs の CODE_EXT から checkOpenUrls までの写し。──
+// ── URL を開く呼び出しの確かめ。setting-up-e2e-test-data の check-e2e-setup.mjs の CODE_EXT から checkOpenUrls までの写し。──
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 // .ts のほかの .mts、.js のような部品からの呼び出しも見るため
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
@@ -544,7 +544,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
 }
 // ── URL を開く呼び出しの確かめ、ここまで ──
 
-// ── 値と画面の URL を決めていない行の確かめ。setting-up-e2e-testing の check-e2e-setup.mjs と automating-e2e-test-execution の check-preparation-gates.mjs に、ここから undecidedRows までを同じ形で写す。──
+// ── 値と画面の URL を決めていない行の確かめ。setting-up-e2e-test-harness と setting-up-e2e-test-data の check-e2e-setup.mjs と automating-e2e-test-execution の check-preparation-gates.mjs に、ここから undecidedRows までを同じ形で写す。──
 // 引数: a はテストケースの md の最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
 // 値を決めていない行: 列「準備」「手順」「期待結果」と、前提条件の「画面:」のほかに仮-番号を持つ行。画面の URL を決めていない行: startOf の kind が
 // undecided の行(仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」)。どちらも種類に「値を決めていない」を持ち、
@@ -576,7 +576,7 @@ function undecidedRows(a, b, p) {
 }
 // ── 値と画面の URL を決めていない行の確かめ、ここまで ──
 
-// setting-up-e2e-testing の確かめ undecided の untriedRows と同じ確かめ。前提条件の「画面:」の URL をテストケースが決めていない行(startOf の kind が
+// setting-up-e2e-test-data の確かめ undecided の untriedRows と同じ確かめ。前提条件の「画面:」の URL をテストケースが決めていない行(startOf の kind が
 // undecided の行)と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行が、試しのテストのファイル(cases/<工程>/ と work/.e2e/try-files/ の 試し-<ID>.e2e.*)を持たないかを見る。戻り値: 違反の行の配列。
 function untriedRows(a) {
   const [ic, pc, sc, rc] = ['ID', '前提条件', '手順', '準備'].map((n) => a.cols.indexOf(n));
@@ -607,9 +607,9 @@ const listOf = (info, cat, key) => { const v = info?.categories?.[cat]?.[key]; i
 // 行が欄 notCreated(作らない理由)を持ち、key(呼び名か条件)が仮-番号を持つか。テストケースが利用者かデータを決めていない行は、作らずに残してよい。
 const unmade = (key, r) => typeof r?.notCreated === 'string' && r.notCreated.trim() !== '' && /仮-\d+/.test(key ?? '');
 const DONE = 'できている';
-// 値を囲む ` を外した字を返す関数。決まりは setting-up-e2e-testing の check-e2e-setup.mjs と同じ。
+// 値を囲む ` を外した字を返す関数。決まりは setting-up-e2e-test-data の check-e2e-setup.mjs と同じ。
 const bareValue = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
-// 準備情報の アカウント の欄。usersFile は既にある利用者のファイルのパスの字、addMethod はテスト専用の利用者の足し方の文(setting-up-e2e-testing が書く)。
+// 準備情報の アカウント の欄。usersFile は既にある利用者のファイルのパスの字、addMethod はテスト専用の利用者の足し方の文(setting-up-e2e-test-harness が書く)。
 // 利用者の ID、役割、変数の名前、パスワードは準備情報に書かず、前の形の欄(passwordFile、accounts、usages)は持たない。
 const USERS_FILE = e2ePath('e2e', 'secrets/users.env');
 // 足し方の文の頭の語の 4 つ。ADD_METHODS[2] を「テストの中で作る」として使う。
@@ -857,23 +857,23 @@ async function checkCounts(file, report, infoFile) {
 }
 // ── 件数の確かめ、ここまで ──
 
-// setting-up-e2e-testing が作る実行の結果のファイルと、それを作る setting-up-e2e-testing の step。
+// setting-up-e2e-test-data が作る実行の結果のファイルと、それを作るスキルと step。
 const MADE_BY = {
-  [SETUP_REPORT]: 'step 7-29 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
-  [PREP_REPORT]: 'step 7-34 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
-  [TRY_REPORT]: 'step 8-13 の npm run e2e -- run --tag try --output work/results/try',
+  [SETUP_REPORT]: 'setting-up-e2e-test-data の step 7-18 の npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup(この準備の検査 4 も同じコマンドで作る)',
+  [PREP_REPORT]: 'setting-up-e2e-test-data の step 7-19 の npm run prep:check(この準備の検査 5 も同じコマンドで作る)',
+  [TRY_REPORT]: 'setting-up-e2e-test-data の step 8-7 の npm run e2e -- run --tag try --output work/results/try',
 };
-// 実行の結果のファイルがないときは、ないファイルの名前と、それを作る setting-up-e2e-testing の step を持つ誤りを投げる(終了コード 2)。
+// 実行の結果のファイルがないときは、ないファイルの名前と、それを作るスキルと step を持つ誤りを投げる(終了コード 2)。
 // secrets/generated.env もないときは、テストのログインが落ちて report.json が書かれなかったことがあるので、generated.env を書くことも出す。
 function needResult(file) {
   if (fs.existsSync(file)) return;
-  const env = fs.existsSync(SECRET_FILES[1]) ? '' : '。secrets/generated.env もない(足した利用者の乱数のパスワードは、setting-up-e2e-testing で、使う人が generated.env を書くスクリプトのコマンドを実行して書く)';
-  throw new Unreadable(`${file} がない(setting-up-e2e-testing の ${MADE_BY[file]} で作る${env})`);
+  const env = fs.existsSync(SECRET_FILES[1]) ? '' : '。secrets/generated.env もない(足した利用者の乱数のパスワードは、setting-up-e2e-test-data で、使う人が generated.env を書くスクリプトのコマンドを実行して書く)';
+  throw new Unreadable(`${file} がない(${MADE_BY[file]} で作る${env})`);
 }
 
 const GATES = [
-  // 準備の検査 1: 版が固定の形で、lockfile の版と同じで、.npmrc が 2 つの設定を持つ(setting-up-e2e-testing の確かめ pins と同じ)。
-  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(setting-up-e2e-testing の step 7-8 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
+  // 準備の検査 1: 版が固定の形で、lockfile の版と同じで、.npmrc が 2 つの設定を持つ(setting-up-e2e-test-data の確かめ pins と同じ)。
+  // node_modules が、環境に既に入っている e2e の node_modules へのリンクのとき(setting-up-e2e-test-harness の step 5-6 の、既に入っている e2e を使う形)は、package-lock.json を求めず、
   // リンク先の node_modules/<名前>/package.json の版が、package.json の版と同じかを見る(package-lock.json があるときは、それとも比べる)。
   ['pins', () => {
     const p = readJson('package.json');
@@ -933,9 +933,9 @@ const GATES = [
     (await checkCounts(COUNTS, TRY_REPORT, INFO)).forEach(fail);
   }],
   // 準備の検査 6: 突き合わせのすべての行が種類と扱いを持ち、表「テストケースの修正の提案」が決まった列を持つ。テストケースが決めていない値をアプリから埋めた種類「埋める」は違反。
-  // このスキルは、人が setting-up-e2e-testing のあとに列「承認」を書いてから実行するので、確かめ proposals(承認が空か前の写しと同じ)は実行せず、
+  // このスキルは、人が setting-up-e2e-test-data のあとに列「承認」を書いてから実行するので、確かめ proposals(承認が空か前の写しと同じ)は実行せず、
   // 承認が空か「しない」であることを確かめる。承認が「する」の提案は、元の md に入れてから実行し直すもので、このスキルは提案をどのファイルにも入れないので、違反とする。
-  // setting-up-e2e-testing の確かめ undecided と同じ確かめ(undecidedRows)も実行する。
+  // setting-up-e2e-test-data の確かめ undecided と同じ確かめ(undecidedRows)も実行する。
   ['突き合わせ', () => {
     checkTable(table(MATCH, '-'), MATCH, ['ID', table(MD, '-'), 'ID'], {
       // 種類は「一致」か、ほかの 3 つの語を読点でつないだ字とする。
@@ -977,7 +977,7 @@ const GATES = [
     }
     checkTable(b, MATCH, null, { つながり: '^(合う|なし|合わない|割れたまま)$' });
   }],
-  // 準備の検査 8: setting-up-e2e-testing の確かめ accounts、needs、verified に当たる確かめ。準備情報.json と、secrets/ の 2 つのファイルを読む。
+  // 準備の検査 8: setting-up-e2e-test-data の確かめ accounts、needs、verified に当たる確かめ。準備情報.json と、secrets/ の 2 つのファイルを読む。
   // accounts: 準備情報の アカウント が、usersFile(字のまま e2e/secrets/users.env)と、addMethod(ADD_METHODS のどれかで始まる文)を持ち、前の形の欄(OLD_ACCOUNT_KEYS)を持たない。
   // e2e.config.ts が、lib/users.mjs の credentialsFromSecrets を読んで呼び、process.loadEnvFile を呼ばない(パスワードは lib/users.mjs が secrets/ から読む)。
   // needs: データ.requiredData が、テストケースの md の前提条件(形に合う行)から作った「データ:」の文ごとの ID と同じ。
@@ -1005,7 +1005,7 @@ const GATES = [
       if (!/\bimport\s*\{[^}]*\bcredentialsFromSecrets\b[^}]*\}\s*from\s*(['"])\.\/lib\/users\.mjs\1/.test(conf) || !/\bcredentialsFromSecrets\s*\(\s*\)/.test(conf)) fail("e2e.config.ts が、import { credentialsFromSecrets } from './lib/users.mjs' と credentials: credentialsFromSecrets() を持たない(準備のファイルの雛形のとおりに書く)");
       if (/\bloadEnvFile\s*\(/.test(conf)) fail('e2e.config.ts が、process.loadEnvFile を呼ぶ(パスワードは lib/users.mjs が secrets/ から読む)');
     }
-    // アカウント.addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す(setting-up-e2e-testing の accounts と同じ確かめ)。
+    // アカウント.addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す(setting-up-e2e-test-data の accounts と同じ確かめ)。
     // ADD_METHODS[2] は「テストの中で作る」。
     const inTest = am.startsWith(ADD_METHODS[2]);
     if (inTest) {
@@ -1036,7 +1036,7 @@ const GATES = [
     // データができている証とする、群の中のテストの題名の 2 つ。
     const EVIDENCE = ['手順の最初の画面に対象のデータが出る', '読む手段で対象のデータを読める'];
     // 利用者の名前と呼び名だけを出し、ID とパスワードは出さない。
-    // アカウント.addMethod が「テストの中で作る」で始まるときは、generated.env の利用者はテストの中で作るので、ログインを求めない(setting-up-e2e-testing の verified と同じ)。
+    // アカウント.addMethod が「テストの中で作る」で始まるときは、generated.env の利用者はテストの中で作るので、ログインを求めない(setting-up-e2e-test-data の verified と同じ)。
     for (const u of readSecrets().users.filter((x) => !(inTest && x.file === SECRET_FILES[1]))) if (!rs.some((x) => title(x) === `${u.name} でログインする` && x.status === 'passed')) fail(`利用者 ${u.name}(呼び名「${u.role}」): 合格した「${u.name} でログインする」のテストが work/results/setup/report.json にない`);
     const skip = missingIds();
     for (const r of need) {
@@ -1051,7 +1051,7 @@ const GATES = [
       }
     }
   }],
-  // 準備の検査 9: setting-up-e2e-testing の確かめ secrets と passwords に当たる確かめ。値も当たった字も出さず、ファイルの名前と種類の数と、場所の種類と利用者の <名前> だけを出す。
+  // 準備の検査 9: setting-up-e2e-test-data の確かめ secrets と passwords に当たる確かめ。値も当たった字も出さず、ファイルの名前と種類の数と、場所の種類と利用者の <名前> だけを出す。
   // secrets: secrets/ の 2 つのファイル(ないファイルは、利用者のいないファイル)が secretProblems の形に合い、利用者の _ID と _PASSWORD の 6 文字以上の値が、
   // 元の md のほかの、info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ のファイルにない(元の md が字のまま書いたパスワードも、元の md から写したファイルにあれば見つける)。
   // 元の md は、実のパスで比べて探す先から外す。secrets/ のファイルがあり、e2e のフォルダが git のリポジトリの中にあるときは、git の除外がそのファイルに効いている。
@@ -1070,7 +1070,7 @@ const GATES = [
       const n = vals.filter((v) => text.includes(v)).length;
       if (n > 0) fail(`${f.split(path.sep).join('/')}: 秘密の値が ${n} 種類ある`);
     }
-    if (repoTop()) for (const { file, exists } of s.files) if (exists && spawnSync('git', ['check-ignore', '-q', file]).status !== 0) fail(`${file} が、git の除外にない(setting-up-e2e-testing が .git/info/exclude に e2e/secrets/ を足す)`);
+    if (repoTop()) for (const { file, exists } of s.files) if (exists && spawnSync('git', ['check-ignore', '-q', file]).status !== 0) fail(`${file} が、git の除外にない(setting-up-e2e-test-harness が .git/info/exclude に e2e/secrets/ を足す)`);
     const places = [];
     for (const u of s.users) { places.push([`利用者の名前 ${u.name}`, u.name]); if (u.role) places.push([`利用者 ${u.key} の呼び名`, u.role]); }
     for (const f of walk(['cases', 'lib']).filter((x) => x.endsWith('.e2e.ts'))) {
@@ -1098,7 +1098,7 @@ const GATES = [
   ['試しのファイル', () => {
     for (const f of list(CASES).filter((n) => n.startsWith('試し-'))) fail(`${CASES}/${f}: 試しのファイルが残っている`);
   }],
-  // 準備の検査 11: setting-up-e2e-testing の確かめ urls と同じ確かめ。この工程の cases/<工程>/ と、lib/ と、work/.e2e/try-files/ の中の、node_modules と sessions も含めた
+  // 準備の検査 11: setting-up-e2e-test-data の確かめ urls と同じ確かめ。この工程の cases/<工程>/ と、lib/ と、work/.e2e/try-files/ の中の、node_modules と sessions も含めた
   // コードの拡張子のすべてのファイル(lib/auth.setup.e2e.ts を含む)の、画面を開く呼び出しと読む部品のパスを、準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。
   ['URL で開く', () => {
     const t = table(MD, '-');

@@ -7,7 +7,7 @@
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // スクリプトは、`cases/<工程>/<工程>-*.e2e.ts` のすべてが `expect(` を持ち、`cases/<工程>/`、`lib/`、`e2e.config.ts` のコードのファイル(`.ts`、`.mts`、`.cts`、`.tsx`、`.js`、`.mjs`、`.cjs`、`.jsx`)が AI の手順(`agent`)を使わず、パスワードを文字列で書かず(`password: '…'` の形と、`secrets/` の 2 つのファイルの利用者のパスワードを、注記を含めて字のまま持つ形。6 文字より短い値は、元の md にあり、引用符か鉤括弧で囲んだ字のときだけ)、e2e の screen が持たない `screen.locator(` を呼ばず、`e2e.config.ts` が `agents` を持たないかを確かめる。
 // スクリプトは、`secrets/users.env` と `secrets/generated.env` を node:util の parseEnv で読み(ないファイルは利用者のいないファイルとし、読めないときは終了コード 2)、違反の行に変数の名前だけを出し、出力のすべての行の、利用者の `_ID` と `_PASSWORD` の 4 文字以上の値と、read-masked.mjs の決まり(関数 maskText)で伏せる字を「<パスワードの字>」に伏せる。
-// スクリプトは、`cases/<工程>/` と `lib/` の中の、node_modules と sessions も含めたコードの拡張子のすべてのファイル(`lib/auth.setup.e2e.ts` を含む)の画面を開く呼び出しと読む部品のパスを、準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)とともに、準備の検査 11 と同じ処理(setting-up-e2e-testing の `check-e2e-setup.mjs` の関数の写し)で確かめる。
+// スクリプトは、`cases/<工程>/` と `lib/` の中の、node_modules と sessions も含めたコードの拡張子のすべてのファイル(`lib/auth.setup.e2e.ts` を含む)の画面を開く呼び出しと読む部品のパスを、準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)とともに、準備の検査 11 と同じ処理(setting-up-e2e-test-data の `check-e2e-setup.mjs`(setting-up-e2e-test-harness と同じ中身)の関数の写し)で確かめる。
 // 画面を開く呼び出しは、受け手が画面の操作の受け手(`app`、`page`、`window`、`location` と、それを分割代入か代入で受けた名前)の `.open(`、`.goto(`、`.navigate(`、`.visit(` と、画面の受け手から受けた名前の `open(` と `goto(` と、`location.assign(`、`location.replace(` とし、画面の受け手でないものの項目と呼び出し(`order.open`、`services.account.open(x)`、`fs.open(...)`)と、部品から読んだ関数の `open({...})` は拾わない。
 // URL の頭の `process.env.<名前> +` と `${process.env.<名前>}` は外して照らす。
 // テストのファイルには、その行の始まりの URL(関数 startOf の区分。前提条件の「画面:」の括弧の頭が / か origin 付きの URL の行は、その URL 1 つ。「画面:」が「なし(…)」で「外部:」でない行と、「画面:」のない行は、API だけの行で、どの URL も許さない。「なし(外部: …)」の行は、手順の「」の中か準備の「<名前>URL: <URL>。」の、/ か origin 付きの URL。URL を持たない「なし(外部: …)」の行と、括弧の中が仮-番号の行と、括弧のない画面の行は、どの URL も許さない)だけを許し(準備の確かめのファイルは、`describe('[準備] <工程>-<ID>'` の呼び出しの括弧の中だけをその ID のものとし、群の外の最上段の呼び出しは、どの ID のものでもない)、`lib/auth.setup.e2e.ts` には `ログイン.urls.loginUrl` と `ログイン.urls.homeUrl` の 2 つの URL だけを許し、ほかの部品には URL を開く呼び出しを許さない。
@@ -53,7 +53,7 @@ const INFO = e2ePath('.', 'info/準備情報.json');
 if (!fs.existsSync(CASES)) usage(`フォルダがない: ${CASES}`);
 if (!fs.existsSync('e2e.config.ts')) usage('ファイルがない: e2e.config.ts');
 if (!fs.existsSync(INFO)) usage(`ファイルがない: ${INFO}`);
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+// 元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 const PLACE = `${CASES}/テストケースの場所.txt`;
 const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
 if (!fs.existsSync(MD)) usage(`ファイルがない: ${MD}`);
@@ -105,7 +105,7 @@ function tables(text) {
 // 表の行を、列の名前を鍵にした組にする。
 const objs = (t) => (t ? t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? '']))) : []);
 
-// ── URL を開く呼び出しの確かめ。setting-up-e2e-testing の check-e2e-setup.mjs の CODE_EXT から checkOpenUrls までの写し。──
+// ── URL を開く呼び出しの確かめ。setting-up-e2e-test-data の check-e2e-setup.mjs の CODE_EXT から checkOpenUrls までの写し。──
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 // .ts のほかの .mts、.js のような部品からの呼び出しも見るため
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
@@ -833,7 +833,7 @@ for (const f of code) {
   for (const x of blankCode(t).matchAll(/\bscreen\s*\.\s*locator\s*\(/g)) if (b[x.index] !== ' ') fail(`${f.split(path.sep).join('/')}:${t.slice(0, x.index).split('\n').length}: screen.locator( を呼んでいる(e2e の screen は locator を持たない。getByRole、getByLabel、getByText で取る)`);
 }
 
-// テストケースの md の表と、準備情報.json(形は setting-up-e2e-testing の build-preparation-info.mjs の SCHEMA)を読む。
+// テストケースの md の表と、準備情報.json(形は setting-up-e2e-test-harness の build-preparation-info.mjs の SCHEMA)を読む。
 const mdT = tables(read(MD))[0];
 // 表か列がないときは 2 で終えるのは、読む列がないことを、違反と分けて返すため。
 if (!mdT || !mdT.cols.includes('ID') || !mdT.cols.includes('前提条件') || !mdT.cols.includes('期待結果')) usage(`${MD} の最初の表に、列「ID」「前提条件」「期待結果」がない`);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-preparation-gates.mjs の準備の検査ごとの合否と終了コードを、PATH の先頭に置いた偽の npm と見本の e2e のフォルダで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の check-preparation-gates.mjs と、setting-up-e2e-testing の check-e2e-setup.mjs(写した関数が同じかを比べる)
+// 読むもの: このテストの 1 つ上の check-preparation-gates.mjs と、setting-up-e2e-test-data の check-e2e-setup.mjs(写した関数が同じかを比べる)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 一時ファイルは TMPDIR の下に作り、終わりに消す。
@@ -130,7 +130,7 @@ try {
   check('npm の引数の並び', JSON.stringify(calls()) === JSON.stringify(want), JSON.stringify(calls()));
   check('「A か B」の呼び名を、呼び名と役割だけで出し、当たる利用者のいない呼び名の行を出さない', r0.stdout.includes('呼び名の役割: 店員か店長: 店員、店長') && !r0.stdout.includes('当たる利用者のいない呼び名の行') && !r0.stdout.includes(SECRET), r0.stdout.trim());
 
-  // 正常(例 1 の続き): 「だれ:」の括弧の中の「、」は呼び名を分けない(setting-up-e2e-testing の whoNames の写しで分ける)。
+  // 正常(例 1 の続き): 「だれ:」の括弧の中の「、」は呼び名を分けない(setting-up-e2e-test-data の whoNames の写しで分ける)。
   const paren = path.join(tmp, 'paren');
   makeOk(paren);
   replace(paren, '元/テストケース-結合.md', /だれ: 店員か店長。/g, 'だれ: 店員(北店の担当、レジを持つ)。');
@@ -321,16 +321,16 @@ try {
   const rh = run(half, { FAKE_LOGINS: 'e2e-clerk' }, '結合');
   check('「A か B」の役割の 1 つの利用者がいないときは、その役割を ID ごとに出す', rh.stdout.includes('当たる利用者のいない呼び名の行: TC-001: 店長') && rh.stdout.includes('当たる利用者のいない呼び名の行: TC-002: 店長') && !rh.stdout.includes('呼び名の行: TC-001: 店員'), rh.stdout.trim());
 
-  // 指摘あり(例 9 の続き): 試しの実行の report.json がないときは、計画と prep が 2 で、ないファイルと、それを作る setting-up-e2e-testing の step を出す。
+  // 指摘あり(例 9 の続き): 試しの実行の report.json がないときは、計画と prep が 2 で、ないファイルと、それを作る setting-up-e2e-test-data の step を出す。
   // secrets/generated.env もないときは、generated.env を書くことも出す。
   const noTry = path.join(tmp, 'no-try');
   makeOk(noTry);
   fs.rmSync(path.join(noTry, 'work/results/try/report.json'));
   const rnt = run(noTry, {}, '結合');
-  check('試しの実行の report.json がないと、計画と prep が 2 で、ないファイルと作る step を出す', code(rnt.stdout, '計画と prep') === '2' && rnt.stdout.includes('work/results/try/report.json がない(setting-up-e2e-testing の step 8-13 の') && !rnt.stdout.includes('generated.env もない'), rnt.stdout.trim());
+  check('試しの実行の report.json がないと、計画と prep が 2 で、ないファイルと作る step を出す', code(rnt.stdout, '計画と prep') === '2' && rnt.stdout.includes('work/results/try/report.json がない(setting-up-e2e-test-data の step 8-7 の') && !rnt.stdout.includes('generated.env もない'), rnt.stdout.trim());
   fs.rmSync(path.join(noTry, 'secrets/generated.env'));
   const rnt2 = run(noTry, {}, '結合');
-  check('secrets/generated.env もないときは、generated.env を書くことも出す', code(rnt2.stdout, '計画と prep') === '2' && rnt2.stdout.includes('secrets/generated.env もない(足した利用者の乱数のパスワードは、setting-up-e2e-testing で'), rnt2.stdout.trim());
+  check('secrets/generated.env もないときは、generated.env を書くことも出す', code(rnt2.stdout, '計画と prep') === '2' && rnt2.stdout.includes('secrets/generated.env もない(足した利用者の乱数のパスワードは、setting-up-e2e-test-data で'), rnt2.stdout.trim());
 
   // 指摘あり(例 4: 会議室の予約): 種類「埋める」(テストケースが決めていない値をアプリから埋めた行)は違反にし、
   // 古い表「仮に決めた点ごとの扱い」の埋めた値があっても合格にしない。表「仮に決めた点ごとの扱い」がないことは違反にしない(makeOk が持たない)。
@@ -437,10 +437,10 @@ try {
   w(one, 'work/results/try/counts.json', JSON.stringify({ ...C2, tables: ['books'], before: { books: 2 }, after: { books: 2 } }));
   const r22 = run(one, {}, '結合');
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());
-  // checkCounts の写しが、隣のフォルダの setting-up-e2e-testing の check-e2e-setup.mjs と同じかを比べる。
+  // checkCounts の写しが、隣のフォルダの setting-up-e2e-test-data の check-e2e-setup.mjs と同じかを比べる。
   {
-    // このテストのフォルダから 3 つ上のスキルの並びにある、setting-up-e2e-testing の写し元を指す。
-    const second = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');
+    // このテストのフォルダから 3 つ上のスキルの並びにある、setting-up-e2e-test-data の写し元を指す。
+    const second = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'setting-up-e2e-test-data', 'scripts', 'check-e2e-setup.mjs');
     const part = (file) => {
       const t = fs.readFileSync(file, 'utf8').split('\n');
       const a = t.findIndex((l) => l.startsWith('// ── 件数の確かめ。'));
@@ -451,9 +451,9 @@ try {
     else console.log('比べない: 2 本目の check-e2e-setup.mjs が隣のフォルダにない');
   }
 
-  // undecidedRows の写しが、隣のフォルダの setting-up-e2e-testing の check-e2e-setup.mjs と同じかを比べる。
+  // undecidedRows の写しが、隣のフォルダの setting-up-e2e-test-data の check-e2e-setup.mjs と同じかを比べる。
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const second = path.join(here, '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');
+  const second = path.join(here, '..', '..', '..', 'setting-up-e2e-test-data', 'scripts', 'check-e2e-setup.mjs');
   const part = (file) => {
     const s = fs.readFileSync(file, 'utf8').split('\n');
     const a = s.findIndex((l) => l.startsWith('// ── 値と画面の URL を決めていない行の確かめ。'));
@@ -469,7 +469,7 @@ try {
   check('counts.json がないと、計画と prep は 1', code(r5.stdout, '計画と prep') === '1' && /work\/results\/try\/counts\.json: 読めないか、JSON でない/.test(r5.stdout), r5.stdout.trim());
 
   // 呼び出しの誤り: 工程がない。読むファイルがない(準備情報.json、表「テストケースの修正の提案」)。
-  // 件数の確かめ(setting-up-e2e-testing と同じ形の写し)は、準備情報.json を読めないときを違反の 1 にする。
+  // 件数の確かめ(setting-up-e2e-test-data と同じ形の写し)は、準備情報.json を読めないときを違反の 1 にする。
   const r2 = run(ok, {});
   check('工程がないと 2', r2.status === 2 && r2.stdout.split('\n')[0].startsWith('呼び出しの誤り'), `終了コード ${r2.status}`);
   const miss = path.join(tmp, 'miss');

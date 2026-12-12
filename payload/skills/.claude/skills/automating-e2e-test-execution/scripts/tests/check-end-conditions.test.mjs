@@ -118,9 +118,9 @@ try {
   w(wide, 'secrets/users.env', USERS);
   w(wide, 'lib/seed.mjs', `export const p = '${PW}';\n`);
   w(wide, 'reports/準備情報.html', `<p>${SECRET}</p>\n`);
-  w(wide, 'info/記録-土台.md', `${PW}\n`);
+  w(wide, 'info/記録.md', `${PW}\n`);
   const rwd = run(wide, '結合');
-  check('秘密の値は、lib/ と reports/ と info/ の値の漏れを出し、値を出さない', code(rwd.stdout, '秘密の値') === '1' && rwd.stdout.includes('lib/seed.mjs: 秘密の値が 1 種類ある') && rwd.stdout.includes('reports/準備情報.html: 秘密の値が 1 種類ある') && rwd.stdout.includes('info/記録-土台.md: 秘密の値が 1 種類ある') && !rwd.stdout.includes(PW) && !rwd.stdout.includes(SECRET), rwd.stdout.trim());
+  check('秘密の値は、lib/ と reports/ と info/ の値の漏れを出し、値を出さない', code(rwd.stdout, '秘密の値') === '1' && rwd.stdout.includes('lib/seed.mjs: 秘密の値が 1 種類ある') && rwd.stdout.includes('reports/準備情報.html: 秘密の値が 1 種類ある') && rwd.stdout.includes('info/記録.md: 秘密の値が 1 種類ある') && !rwd.stdout.includes(PW) && !rwd.stdout.includes(SECRET), rwd.stdout.trim());
   const dup = path.join(tmp, 'pw-dup');
   makeOk(dup);
   w(dup, 'secrets/users.env', user('E2E_ADMIN', 'admin-login', '管理者', PW));

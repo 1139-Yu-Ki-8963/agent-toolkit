@@ -146,10 +146,10 @@ try {
   });
 
   t('準備の一式が合うとき、見分けは通る', () => M.preflight(kit, 'db'));
-  t('DB の操作を 1 つ持たないサービスは、「setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する」で中止する', () => {
+  t('DB の操作を 1 つ持たないサービスは、「setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する」で中止する', () => {
     const k = makeKit('kit-noops', { ops: ['insertRows', 'selectRows', 'deleteRows'] });
     // 理由の行の頭から始まり、足りない操作名を含む中止の文だけを合格にするため。
-    assert.throws(() => M.preflight(k, 'db'), e => /^理由: .*countWhere/.test(e.message) && e.message.includes('ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する'));
+    assert.throws(() => M.preflight(k, 'db'), e => /^理由: .*countWhere/.test(e.message) && e.message.includes('ユーザーが次にすること: setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する'));
   });
   t('設定の targets が 2 つ以上のときと、setup がないときは中止する', () => {
     assert.throws(() => M.preflight(makeKit('kit-two', { twoTargets: true }), 'db'), /targets が 1 つに決まらない/);
@@ -370,7 +370,7 @@ try {
     const r = run(['--tmp', setTmp('t6', goodKit(), goodDb()), '--kit', k]);
     assert.strictEqual(r.status, 2);
     // 中止の 2 行が、それぞれ 1 行として出ることを、行の頭と行の終わりで確かめるため。
-    assert.ok(/^理由: /m.test(r.stderr) && /^ユーザーが次にすること: setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する$/m.test(r.stderr) && !r.stdout.includes("理由: "), r.stderr);
+    assert.ok(/^理由: /m.test(r.stderr) && /^ユーザーが次にすること: setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する$/m.test(r.stderr) && !r.stdout.includes("理由: "), r.stderr);
     assert.ok(!fs.existsSync(path.join(k, 'work', 'worst-case')));
   });
   t('呼び出しの誤り(引数が足りない、知らない引数、kit-db.json がない)は、終了コード 2', () => {
@@ -452,7 +452,7 @@ console.log(JSON.stringify(out));
       assert.ok(/項目 nothing が、表の列にない/.test(P.unknownKey), P.unknownKey);
       assert.ok(/頭が WC の行が 2 行残っている/.test(P.leftover), P.leftover);
       // 足りない操作がどれでも、その名前が止まりの文にあることを確かめるため。
-      assert.ok(/countWhere\b|deleteRows|selectRows/.test(P.ops) && P.ops.includes('setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する'), P.ops);
+      assert.ok(/countWhere\b|deleteRows|selectRows/.test(P.ops) && P.ops.includes('setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する'), P.ops);
     });
   }
   // 1 回目の絞り込みのあとに一覧を初めの表示に戻す画面で、2 回目の絞り込みで行が出る(待ちの 5 秒は、テストの中で短くする)

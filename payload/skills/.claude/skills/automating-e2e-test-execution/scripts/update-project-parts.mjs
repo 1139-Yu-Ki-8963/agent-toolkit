@@ -28,7 +28,7 @@ try { head = fs.readFileSync(full, 'utf8').split('\n').slice(0, 5); } catch { st
 if (!head.some((l) => l.trim() === OWNER_LINE)) stop(1, `${full} の頭の 5 行に「${OWNER_LINE}」がない。改造するときも、この行を残してください。`);
 const info = e2ePath(dir, 'info/準備情報.json');
 let json;
-try { json = JSON.parse(fs.readFileSync(info, 'utf8')); } catch { stop(2, `${info} を JSON として読めない。setting-up-e2e-testing で準備情報を作り直してください。`); }
+try { json = JSON.parse(fs.readFileSync(info, 'utf8')); } catch { stop(2, `${info} を JSON として読めない。setting-up-e2e-test-harness で準備情報を作り直してください。`); }
 // 欄がないか配列でないときは、空の配列にして、件を足せるようにする。
 const list = Array.isArray(json[KEY]) ? json[KEY] : (json[KEY] = []);
 let item = list.find((x) => x.file === file);

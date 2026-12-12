@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// read-masked.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。setting-up-e2e-testing と automating-e2e-test-execution が同じ中身を持つ。
+// read-masked.mjs のテスト。一時ファイルは TMPDIR の下に作り、終わりに消す。setting-up-e2e-test-harness、setting-up-e2e-test-data、automating-e2e-test-execution が同じ中身を持つ。
 // 見張りの値(Sentinel か Fake で始まる字)が、伏せる形のどれでも、出力に出ないことを確かめる。.env の形の見本は、名前を sample-env.txt にする。
 import fs from 'node:fs';
 import path from 'node:path';

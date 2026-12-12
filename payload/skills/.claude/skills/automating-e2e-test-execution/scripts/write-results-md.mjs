@@ -20,7 +20,7 @@
 // 元の md の列「結果」の見出しが古い名前 `結果(合格、不合格、未実施)` のときも、結果のファイルの列は新しい名前 `結果(合格、不合格、保留)` で書く。
 // ── 確かめる中身の終わり ──
 // e2e のフォルダの結果のファイル cases/<工程>/結果-<番号>.md(列は ID と結果の 5 列)に書いて確かめる(step 6-1)。
-// 元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
+// 元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { e2ePath } from './e2e-layout.mjs';
@@ -124,7 +124,7 @@ function sameRound(id) {
 const why = p.cols.indexOf('根拠');
 const proposals = p.rows.map((r) => ({ id: r[pIdx.ID], from: r[pIdx['元の文']], to: r[pIdx['直す案']], ok: r[pIdx['承認']], why: why < 0 ? '' : r[why] ?? '' }));
 // このスキルは、提案を元の md にもほかのファイルにも入れない。承認が「する」の提案は、step 2-6 で中止するので、ここに来たら違反にして書かない。
-for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}: ${matchPath} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から実行し直す)`);
+for (const x of proposals.filter((y) => y.ok === 'する')) errors.push(`${x.id}: ${matchPath} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-test-data から実行し直す)`);
 // step 7-1 の終わりの条件(check-end-conditions.mjs の仕分け)と同じ heldRows で、4 点が外れた保留の行と、提案の行がない保留(テストケースの修正の提案)の行を確かめ、あれば結果の md を書かない。
 errors.push(...heldRows(s, p, sortPath, matchPath));
 if (errors.length > 0) finish(null);

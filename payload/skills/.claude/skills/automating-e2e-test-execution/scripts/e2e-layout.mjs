@@ -73,13 +73,14 @@ function treeLines() {
   return out;
 }
 
-// guide.html に足す章「e2e フォルダ」の断片。定義だけから作るので、3 つのスキルで同じ中身になる。
+// guide.html に足す章「e2e フォルダ」の断片。定義だけから作るので、定義の skills のすべてのスキルで同じ中身になる。
 export function guideFragment() {
   const names = (list) => list.map((s) => esc(layout.skills[s] || s)).join('、') || 'なし';
+  const count = Object.keys(layout.skills).length;
   const parts = [];
-  parts.push(`<p>${code('e2e/')} は、アプリのリポジトリに 1 つ置く E2E の準備のフォルダで、${names(Object.keys(layout.skills))}の 3 つが使う。中身の決まりは、3 つのスキルが同じ中身で持つ ${code('assets/e2e-layout.json')}(版 ${esc(layout.version)})が決め、この章はそこから作る。</p>`);
+  parts.push(`<p>${code('e2e/')} は、アプリのリポジトリに 1 つ置く E2E の準備のフォルダで、${names(Object.keys(layout.skills))}の ${count} つが使う。中身の決まりは、${count} つのスキルが同じ中身で持つ ${code('assets/e2e-layout.json')}(版 ${esc(layout.version)})が決め、この章はそこから作る。</p>`);
   parts.push('<h3>フォルダの図</h3>', `<pre>${esc(treeLines().join('\n'))}</pre>`);
-  parts.push(`<p>直下に置いてよいファイルは ${layout.rootFiles.map(code).join('、')} の 4 つだけとする。準備のスキルが git の除外に足す行は、次のとおり。</p>`, `<pre>${esc(layout.gitExclude.join('\n'))}</pre>`);
+  parts.push(`<p>直下に置いてよいファイルは ${layout.rootFiles.map(code).join('、')} の 4 つだけとする。${names([layout.projectParts[0].firstSkill])}が git の除外に足す行は、次のとおり。</p>`, `<pre>${esc(layout.gitExclude.join('\n'))}</pre>`);
   parts.push('<h3>増え方</h3>', `<ul>${layout.growth.map((g) => `<li>${esc(g.when)}: ${g.adds.length ? g.adds.map(code).join('、') + ' が増える' : esc(g.note || '')}</li>`).join('')}</ul>`);
   parts.push('<h3>持ち主</h3>', `<ul>${layout.owners.map((o) => `<li>${esc(o.name)}: ${esc(o.meaning)}</li>`).join('')}</ul>`);
   parts.push(`<p>スキル本体にあり、${code('e2e/')} に写さないもの: ${layout.skillBody.map(esc).join('、')}。</p>`);

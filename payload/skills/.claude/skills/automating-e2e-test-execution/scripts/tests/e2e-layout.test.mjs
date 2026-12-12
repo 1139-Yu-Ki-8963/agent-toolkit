@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 3 つのスキルの assets/e2e-layout.json と scripts/e2e-layout.mjs が 1 字も違わないか、このスキルの SKILL.md の置き場の表が定義と合うか、assets/guide/e2e フォルダ.html が定義から作り直したものと 1 字も違わないか、定義の形が正しいかを確かめる。
+// 目的: 定義の skills のすべてのスキルの assets/e2e-layout.json と scripts/e2e-layout.mjs が 1 字も違わないか、このスキルの SKILL.md の置き場の表が定義と合うか、assets/guide/e2e フォルダ.html が定義から作り直したものと 1 字も違わないか、定義の形が正しいかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 3 つのスキルの assets/e2e-layout.json、scripts/e2e-layout.mjs、このスキルの SKILL.md と assets/guide/e2e フォルダ.html
+// 読むもの: 定義の skills のすべてのスキルの assets/e2e-layout.json、scripts/e2e-layout.mjs、このスキルの SKILL.md と assets/guide/e2e フォルダ.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -19,7 +19,7 @@ const skillsDir = path.dirname(skillDir);
 const SHARED = ['assets/e2e-layout.json', 'scripts/e2e-layout.mjs', 'scripts/tests/e2e-layout.test.mjs', 'assets/guide/e2e フォルダ.html'];
 const script = path.join(skillDir, 'scripts', 'e2e-layout.mjs');
 
-test('3 つのスキルの定義と、定義を読むスクリプトとテストと断片が 1 字も違わない', () => {
+test('定義の skills のすべてのスキルの定義と、定義を読むスクリプトとテストと断片が 1 字も違わない', () => {
   for (const rel of SHARED) {
     const mine = fs.readFileSync(path.join(skillDir, rel));
     for (const other of Object.keys(layout.skills)) {
@@ -54,6 +54,16 @@ test('定義の形: 持ち主と扱いのスキルが決まった値で、プロ
     assert.equal(hit.owner, 'プロジェクト', `${part.path} の持ち主がプロジェクトでない`);
   }
   assert.equal(new Set(layout.places.map((p) => p.path)).size, layout.places.length, 'places に同じ path が 2 つある');
+});
+
+test('renamed は、from と to を持つ組の配列で、to が places にあり、from が places にない', () => {
+  assert.ok(Array.isArray(layout.renamed) && layout.renamed.length > 0, 'renamed が空でない配列でない');
+  const paths = layout.places.map((p) => p.path);
+  for (const r of layout.renamed) {
+    assert.deepEqual(Object.keys(r).sort(), ['from', 'to'], `renamed の ${JSON.stringify(r)} が from と to だけを持たない`);
+    assert.ok(paths.includes(r.to), `renamed の to ${r.to} が places にない`);
+    assert.ok(!paths.includes(r.from), `renamed の from ${r.from} が places にある`);
+  }
 });
 
 test('e2ePath は定義の置き場だけを埋め、ないものは投げる', () => {

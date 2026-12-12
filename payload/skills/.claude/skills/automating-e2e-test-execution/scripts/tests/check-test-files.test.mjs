@@ -604,7 +604,7 @@ try {
   const rp = run(ok, '結合');
   check('場所のファイルがないと 2', rp.status === 2 && /cases\/結合\/テストケースの場所\.txt/.test(rp.stderr.split('\n')[0]), `終了コード ${rp.status}`);
 
-  // 写した URL の確かめの関数が、隣のフォルダの setting-up-e2e-testing の check-e2e-setup.mjs と同じかを比べる。
+  // 写した URL の確かめの関数が、隣のフォルダの setting-up-e2e-test-data の check-e2e-setup.mjs と同じかを比べる。
   // 「A か B」の呼び名(例 6: 注文の一覧と詳細の店員か店長、例 7: 図書の利用者か司書か館長)は、役割ごとのテストを持つ。前提条件の「画面:」が仮-番号の行は URL を開かない。
   const roles = path.join(tmp, 'roles');
   w(roles, 'e2e.config.ts', 'export default {};\n');
@@ -765,8 +765,8 @@ try {
   check('戻り値の型、do-while のあとの expect、test.step( の中の expect、describe の中の test(、受け手でない location の値は違反にしない', r52.status === 0, r52.stdout);
 
   // 比べる範囲は、「── URL を開く呼び出しの確かめ。」の行の次の行から、「── URL を開く呼び出しの確かめ、ここまで ──」の行の前まで(CODE_EXT から checkOpenUrls まで)。
-  // 3 つ上のフォルダ(スキルの並び)の setting-up-e2e-testing の check-e2e-setup.mjs を指すのは、写しの元と比べるため。
-  const second = path.join(here, '..', '..', '..', 'setting-up-e2e-testing', 'scripts', 'check-e2e-setup.mjs');
+  // 3 つ上のフォルダ(スキルの並び)の setting-up-e2e-test-data の check-e2e-setup.mjs を指すのは、写しの元と比べるため。
+  const second = path.join(here, '..', '..', '..', 'setting-up-e2e-test-data', 'scripts', 'check-e2e-setup.mjs');
   const part = (file) => {
     const s = fs.readFileSync(file, 'utf8').split('\n');
     // 区切りのコメントの行で範囲の始まりと終わりを探すのは、URL の確かめの関数だけを比べるため。

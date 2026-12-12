@@ -16,7 +16,7 @@ if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('呼び�
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const matchPath = `${CASES}/突き合わせ.md`;
 let text;
-try { text = fs.readFileSync(matchPath, 'utf8'); } catch { stop(`${matchPath} を読めない`, 'setting-up-e2e-testing でテスト準備をしてから、もう一度実行する'); }
+try { text = fs.readFileSync(matchPath, 'utf8'); } catch { stop(`${matchPath} を読めない`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度実行する'); }
 
 // 行を、エスケープしていない | で区切る(write-results-md.mjs の cells の写し)。
 const cells = (line) => line.trim().split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
@@ -45,10 +45,10 @@ function tables(lines) {
 }
 
 const p = tables(text.split(/\r?\n/)).find((x) => x.title === PROPOSAL);
-if (!p) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない`, 'setting-up-e2e-testing で突き合わせを作り直してから、もう一度実行する');
+if (!p) stop(`${matchPath} に、見出し「${PROPOSAL}」の下の表がない`, 'setting-up-e2e-test-data で突き合わせを作り直してから、もう一度実行する');
 const id = p.cols.indexOf('ID');
 const ok = p.cols.indexOf('承認');
-if (id < 0 || ok < 0) stop(`${matchPath} の表「${PROPOSAL}」に、列「ID」か「承認」がない`, 'setting-up-e2e-testing で突き合わせを作り直してから、もう一度実行する');
+if (id < 0 || ok < 0) stop(`${matchPath} の表「${PROPOSAL}」に、列「ID」か「承認」がない`, 'setting-up-e2e-test-data で突き合わせを作り直してから、もう一度実行する');
 // 承認の値は、前後の空白を除いた字が「する」と同じ行だけを数える(「しない」と空は数えない)。
 const ids = p.rows.filter((r) => (r[ok] ?? '').trim() === 'する').map((r) => (r[id] ?? '').trim());
 console.log(`承認が「する」の行: ${ids.length} 件`);

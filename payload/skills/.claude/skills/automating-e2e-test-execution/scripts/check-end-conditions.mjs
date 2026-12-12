@@ -23,7 +23,7 @@ import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 if (!stage) { console.error('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
-// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-testing が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のフォルダのパスは末尾に / を持つので、ファイルの名前を / でつなぐために末尾の / を外す。
@@ -268,7 +268,7 @@ function notRunIds() {
   try { p = tables(fs.readFileSync(MATCH, 'utf8')).find((x) => x.head === PROPOSAL); } catch { return out; }
   if (!p) return out;
   for (const x of objs(p)) {
-    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-testing から実行し直す)`);
+    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-test-data から実行し直す)`);
     if (NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) out.add(x.ID);
   }
   return out;

@@ -37,7 +37,7 @@ const WORST_DIR = e2ePath('', 'work/worst-case/**').replace(/\/$/, '');
 const FACTS_FILE = 'facts.json';
 const PHOTOS_FILE = 'photos.json';
 const USAGE = '使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ> か、node make-db-tests.js --clean --kit <準備の一式のフォルダ>\n';
-const NEED_OPS = 'setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する';
+const NEED_OPS = 'setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する';
 // 雛形の見出しと、書く先のファイル。
 const FILES = [
   ['設定のファイルの雛形', 'e2e.config.ts'],

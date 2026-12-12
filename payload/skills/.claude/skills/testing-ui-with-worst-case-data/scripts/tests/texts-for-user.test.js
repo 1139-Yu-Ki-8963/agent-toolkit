@@ -138,7 +138,7 @@ t('作業の開始の宣言: 引用の引数がそろわないときは、使い
   throwsFail(() => tu.run(['declare', '--tmp', root, '--target', 'a.html']), /使い方/);
 });
 const LEGACY_INPUT = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/e2e/work/worst-case', 'レポートの置き場': 'k/e2e/reports', '準備の一式のフォルダ': 'k/e2e', '準備の一式の形': '前の形', '移す手順': [{ from: '準備情報.json', to: 'info/準備情報.json' }, { from: 'prep/data.ts', to: 'lib/data.ts' }], 'アダプタの置き場': 'k/e2e/screens/list' });
-const MIGRATE = '\n**準備の一式を新しい形へ移す手順**\n- 一式のフォルダ: k/e2e\n- 準備情報.json → info/準備情報.json\n- prep/data.ts → lib/data.ts\n- 移し方: 使う人が、書いたファイルを消さずに上の行のとおりに移し、setting-up-e2e-testing を実行し直して e2e.config.ts の読み込み(./services/ を ./lib/services/)と tests の探す先(lib/ と cases/)を書き直す。リポジトリの外に置いた前のパスワードのファイルは、中身を secrets/users.env の利用者ごとの 3 行の形に書き直して置く。\n- この実行: 前の形のパスのまま点検し、点検のテストを k/e2e/work/worst-case/ に、アダプタを k/e2e/screens/ に、崩れのレポートを k/e2e/reports/ に書く。\n';
+const MIGRATE = '\n**準備の一式を新しい形へ移す手順**\n- 一式のフォルダ: k/e2e\n- 準備情報.json → info/準備情報.json\n- prep/data.ts → lib/data.ts\n- 移し方: 使う人が、書いたファイルを消さずに上の行のとおりに移し、setting-up-e2e-test-harness を実行し直して e2e.config.ts の読み込み(./services/ を ./lib/services/)と tests の探す先(lib/ と cases/)を書き直す。リポジトリの外に置いた前のパスワードのファイルは、中身を secrets/users.env の利用者ごとの 3 行の形に書き直して置く。\n- この実行: 前の形のパスのまま点検し、点検のテストを k/e2e/work/worst-case/ に、アダプタを k/e2e/screens/ に、崩れのレポートを k/e2e/reports/ に書く。\n';
 t('準備の一式が前の形のときは、完了の報告の最後に、一式にある行だけの移す手順の塊を出し、新しい形のときは出さない。宣言は、一式を読む前に出すので、塊を持たない', () => {
   const tmp = mk({ 'confirmed-input.json': LEGACY_INPUT });
   assert.ok(call('done', tmp).endsWith('list.崩れのレポート.html\n' + MIGRATE));

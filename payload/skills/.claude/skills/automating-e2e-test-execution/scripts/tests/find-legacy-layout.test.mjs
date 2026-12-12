@@ -43,7 +43,7 @@ test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を
   // 期待する移す手順は、定義の表の行の順に、置き換えを埋めたパスで並べる。
   assert.deepEqual(moves(r.stdout), [
     '移す: 準備情報.json → info/準備情報.json',
-    '移す: 記録-土台.md → info/記録-土台.md',
+    '移す: 記録-土台.md → info/記録.md',
     '移す: 記録-結合.md → cases/結合/記録.md',
     '移す: テストケースの場所-結合.txt → cases/結合/テストケースの場所.txt',
     '移す: テストデータの計画-結合.md → cases/結合/テストデータの計画.md',
@@ -56,7 +56,7 @@ test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を
     '移す: prep/data.ts → lib/data.ts',
     '移す: tests/fixtures.ts → lib/fixtures.ts',
     '移す: tests/auth.setup.e2e.ts → lib/auth.setup.e2e.ts',
-    '移す: tests/準備の確かめ-土台.e2e.ts → lib/準備の確かめ-土台.e2e.ts',
+    '移す: tests/準備の確かめ-土台.e2e.ts → lib/準備の確かめ.e2e.ts',
     '移す: tests/準備の確かめ-結合.e2e.ts → cases/結合/準備の確かめ.e2e.ts',
     '移す: tests/結合-TC-001.e2e.ts → cases/結合/結合-TC-001.e2e.ts',
     '移す: seed.config.json → lib/seed.config.json',

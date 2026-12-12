@@ -65,7 +65,7 @@ async function lookupLogin(svc: any, q: { table: string; where: Row; pick: strin
 export function dbOf(services: any): any {
   const svc = services?.[KIT.service];
   for (const n of ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns']) {
-    if (typeof svc?.[n] !== 'function') throw new Error('サービス ' + KIT.service + ' が ' + n + ' を持たない。setting-up-e2e-testing で、テスト用の DB の操作を用意してから、もう一度実行する');
+    if (typeof svc?.[n] !== 'function') throw new Error('サービス ' + KIT.service + ' が ' + n + ' を持たない。setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する');
   }
   return svc;
 }
