@@ -107,6 +107,14 @@ test('スクリプトが中止の 2 行を出して 0 でない終了コード�
   assert.equal(JSON.parse(r.stdout)['次の step'], '中止');
 });
 
+test('step 8-4 は、read-masked.mjs が標準エラーに出した中止の 2 行を写して終了コード 1 で終わる', () => {
+  const c = setup({ 'read-masked.mjs': [{ code: 2, stderr: '読めない: trace.md(ENOENT)。\n理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。\nユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。\n' }] });
+  const r = run(c, '8-4', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', 'いま処理している落ちた試しの trace.md のパス=/none/trace.md');
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, '理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。\nユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。\n');
+  assert.equal(JSON.parse(r.stdout)['次の step'], '中止');
+});
+
 test('スクリプトが中止の 2 行を出さないときは、step の番号とスクリプトの名前と終了コードの 2 行を出す', () => {
   const c = setup({ 'route-preparation-env.mjs': [{ code: 2, stderr: '読めない\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);

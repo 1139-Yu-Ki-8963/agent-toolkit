@@ -361,7 +361,6 @@ export const STEPS = {
     args: (c) => ['--secrets', c.e2e, c.need('いま処理している落ちた試しの trace.md のパス')],
     read: (c, r) => { if (r.status === 0) c.set('伏せて読んだ落ちた試しの trace.md', r.stdout); },
     next: { 0: '8-5' },
-    stopText: (c, r) => [`理由: いま処理している落ちた試しの trace.md を伏せて読めない(${firstLine(r.stdout || r.stderr)})。`, `ユーザーが次にすること: ${c.values['いま処理している落ちた試しの trace.md のパス']} があり、読めるかを確かめてから、もう一度依頼する。`],
   },
   '8-7': {
     script: 'finish-try-tests.mjs',
