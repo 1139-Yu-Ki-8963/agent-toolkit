@@ -60,6 +60,18 @@ r = variant("empty-head", "name: NAME\n" + DESC, NODE, s => s, { "scripts/tests/
 t("値が空の頭の説明の行を持つテストのスクリプトも、「スクリプトの頭の説明とテスト」で指摘する", items(r).includes("スクリプトの頭の説明とテスト"));
 r = variant("extra-dir", "name: NAME\n" + DESC, NODE, s => s, { "notes/x.txt": "x\n" });
 t("木の図にないフォルダは、「スキルのフォルダが持つもの」で指摘する", items(r).includes("スキルのフォルダが持つもの"));
+r = variant("dot-in-scripts", "name: NAME\n" + DESC, NODE, s => s, { "scripts/.claude/.keep": "" });
+t("scripts/ の下の名前が . で始まるフォルダ(実行環境が作るもの)は、「スキルのフォルダが持つもの」に入れない", r.code === 0 && !items(r).includes("スキルのフォルダが持つもの"));
+const SCRIPTS_SEC = /## 使用するスクリプト\n\n\| パス \| 役割[^]*?2-1 \|\n/;
+const LAYOUT = "# guide.html の元のデータ\n\n## 目次\n\n- 使用するスクリプト\n\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n| scripts/run.mjs | 数える | 2-1 |\n";
+r = variant("layout-scripts", "name: NAME\n" + DESC, NODE, s => s.replace(SCRIPTS_SEC, ""), { "assets/guide/構成.md": LAYOUT });
+t("「## 使用するスクリプト」の章を assets/guide/構成.md に置いたスキルは、指摘が 0 件", r.code === 0 && r.j && r.j.findings.length === 0);
+r = variant("layout-scripts-empty", "name: NAME\n" + DESC, NODE, s => s.replace(SCRIPTS_SEC, ""), { "assets/guide/構成.md": LAYOUT.replace(/\| パス[^]*$/, "") });
+t("構成.md の章が表を持たないときは、指摘「「## 使用するスクリプト」の章の中身」の場所が構成.md", r.j && r.j.findings.some(f => f.item === "「## 使用するスクリプト」の章の中身" && f.file === "assets/guide/構成.md"));
+r = variant("no-scripts-sec", "name: NAME\n" + DESC, NODE, s => s.replace(SCRIPTS_SEC, ""));
+t("「## 使用するスクリプト」の章が SKILL.md にも構成.md にもないときは、指摘「「## 使用するスクリプト」の章」がある", items(r).includes("「## 使用するスクリプト」の章"));
+r = variant("layout-pre", "name: NAME\n" + DESC, NODE, s => s.replace(/## 前提ツール\n\n[^]*?\n\n(?=## 使用するスクリプト)/, ""), { "assets/guide/構成.md": "# 構成\n\n## 前提ツール\n\nなし\n" });
+t("「## 前提ツール」の章は、構成.md にあっても SKILL.md になければ指摘する", items(r).includes("「## 前提ツール」の章"));
 t("引数がないときは、終了コード 2", run([]).code === 2);
 t("SKILL.md のないフォルダは、終了コード 2", run([D]).code === 2);
 process.exit(fail);

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-flow-step-numbers.mjs が、番号が合う SKILL.md で 0 を、step と phase の番号の空きと流れの表の範囲の違いで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 目的: check-flow-step-numbers.mjs が、SKILL.md と流れ.md を合わせた番号が合うスキル(流れの表を SKILL.md か構成.md に置く形)で 0 を、step と phase の番号の空きと重なり、流れの表の範囲の違い、ない step を指す行き先で 1 を、引数の誤りで 2 を返すかを確かめる。
 // 引数: なし
-// 読むもの: なし(架空の SKILL.md を一時フォルダに書いて使う)
+// 読むもの: なし(架空の SKILL.md と assets/ のファイルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +12,8 @@ const S = join(dirname(fileURLToPath(import.meta.url)), "..", "check-flow-step-n
 const D = mkdtempSync(join(process.env.TMPDIR || "/tmp", "test-check-flow-step-numbers-"));
 process.on("exit", () => rmSync(D, { recursive: true, force: true }));
 let f = 0;
-const t = (code, args, want, name) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); const out = r.stdout + r.stderr; if (r.status !== code || (want && !out.includes(want))) { console.log(`失敗: ${name}(終了コード ${r.status})`); f = 1; } else console.log(`成功: ${name}`); };
-const w = (name, body) => { const p = join(D, name); writeFileSync(p, body); return p; };
+const t = (code, args, want, name) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); const out = r.stdout + r.stderr; if (r.status !== code || (want && !out.includes(want))) { console.log(`失敗: ${name}(終了コード ${r.status}): ${out}`); f = 1; } else console.log(`成功: ${name}`); };
+const w = (name, body, extra = {}) => { const d = join(D, name); mkdirSync(d, { recursive: true }); writeFileSync(join(d, "SKILL.md"), body); for (const [rel, c] of Object.entries(extra)) { mkdirSync(dirname(join(d, rel)), { recursive: true }); writeFileSync(join(d, rel), c); } return join(d, "SKILL.md"); };
 const ok = `---
 name: trying-fixture
 description: 試しの SKILL.md。
@@ -25,54 +25,11 @@ description: 試しの SKILL.md。
 
 - 目的: スクリプトを試す。
 
-### 開始時の入力
-
-| 項目 | 入力の種類 | 必須か任意か | 受け取り方 | 読み取れないときの動作 |
-|---|---|---|---|---|
-| パス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 中止する(step 2-1) |
-
-### 受け渡す値
-
-| 名前 | 出す step | 使う step |
-|---|---|---|
-| 読んだパス | 2-1 | 2-2、3-1 |
-| 直したい点 | 2-2 | 2-1(step 2-2 から戻ったときだけ) |
-
-### 中間成果物
-
-なし
-
-### 最終出力
-
-| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |
-|---|---|---|---|
-| ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行 | いいえ |
-
-### 流れ
-
-| phase | 名前 | step |
-|---|---|---|
-| 1 | 全スキル共通の決まりの読み込み | 1-1 |
-| 2 | 入力の確定 | 2-1 から 2-2 |
-| 3 | 最終出力の確認とユーザーへの完了の報告 | 3-1 |
-
-## 前提ツール
-
-なし
-
-## 使用するスクリプト
-
-なし
-
-## 使用するリファレンス
-
-なし
-
 ## phase 1 全スキル共通の決まりの読み込み
 
-### step 1-1 全スキル共通の決まりを読む
+合格の条件: \`assets/合格の条件.md\` の章「phase 1」
 
-#### 手順
+### step 1-1 全スキル共通の決まりを読む [固定]
 
 \`\`\`\`markdown
 \`\`\`text
@@ -80,56 +37,39 @@ description: 試しの SKILL.md。
 \`\`\`
 \`\`\`\`
 
-#### ── step 1-1 の情報 ──
-
-- 入力: なし
-- 出力: なし
-
 ## phase 2 入力の確定
 
-### step 2-1 依頼を読み取る
+合格の条件: \`assets/合格の条件.md\` の章「phase 2」
 
-#### 手順
+### step 2-1 依頼を読み取る [AI]
 
-パスを読み取る。
+パスを読み取る → step 2-3。
 
-#### ── step 2-1 の情報 ──
+### step 2-3 確かめる [ユーザー確認]
 
-- 入力: 開始時の入力のパスを受け取る。step 2-2 から戻ったときだけ、step 2-2 で受け取った直したい点も受け取る
-- 出力: 読んだパスを step 2-2 と 3-1 へ渡す
-
-### step 2-2 パスを確かめる [ユーザー確認]
-
-#### ユーザーに見せる文面
-
-確かめる。
-
-#### 手順
-
-確かめる。
-
-#### ── step 2-2 の情報 ──
-
-- 入力: 読んだパスを step 2-1 から受け取る
-- 出力: 直したい点を step 2-1 へ渡す
+質問: 進めますか。
+- 進める(推奨)→ step 3-1。理由: 進めるため。
 
 ## phase 3 最終出力の確認とユーザーへの完了の報告
 
-### step 3-1 ユーザーに完了を報告する
+合格の条件: \`assets/合格の条件.md\` の章「phase 3」
 
-#### 手順
+### step 3-1 最終出力を確かめて完了を報告する [固定]
 
 報告する。
-
-#### ── step 3-1 の情報 ──
-
-- 入力: step 2-1 で作った読んだパスを受け取る
-- 出力: ユーザーへの完了の報告をチャットに表示する
 `;
-t(0, [w("ok.md", ok)], "", "正しい SKILL.md は指摘なし");
-t(1, [w("gap.md", ok.replace(/^### step 2-2 /m, "### step 2-3 "))], "並びでは step 2-2 の位置", "step の番号の空き");
-t(1, [w("phase.md", ok.replace(/^## phase 3 /m, "## phase 4 "))], "phase 4 の前の phase が 2", "phase の番号の空き");
-t(1, [w("range.md", ok.replace("| 2 | 入力の確定 | 2-1 から 2-2 |", "| 2 | 入力の確定 | 2-1 から 2-3 |"))], "流れの表の step は 2-1 から 2-3、見出しの step は 2-1 から 2-2", "流れの表の範囲と見出しの違い");
+const FLOW = "# 進め役のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 2-2 書く [固定]\n\n### step 2-2 書く [固定]\n\n`node \"<SKILL.md があるフォルダ>/scripts/write.mjs\"` を実行する。\n終了コード 0 → step 2-3、ほか → 中止。\n";
+const LAYOUT = "# guide.html の元のデータ\n\n## 目次\n\n- 流れ\n\n### 流れ\n\n| phase | 名前 | step |\n|---|---|---|\n| 1 | 全スキル共通の決まりの読み込み | 1-1 |\n| 2 | 入力の確定 | 2-1 から 2-3 |\n| 3 | 最終出力の確認とユーザーへの完了の報告 | 3-1 |\n";
+const both = { "assets/進め役/流れ.md": FLOW, "assets/guide/構成.md": LAYOUT };
+t(0, [w("ok", ok, both)], "", "SKILL.md と流れ.md を合わせた番号と、構成.md の流れの表が合えば指摘なし");
+const tableInSkill = ok.replace("## phase 1 ", "### 流れ\n\n| phase | 名前 | step |\n|---|---|---|\n| 1 | 読み込み | 1-1 |\n| 2 | 入力の確定 | 2-1 から 2-3 |\n| 3 | 報告 | 3-1 |\n\n## phase 1 ");
+t(0, [w("table-in-skill", tableInSkill, { "assets/進め役/流れ.md": FLOW })], "", "流れの表を SKILL.md に置く形も指摘なし");
+t(1, [w("no-flow", ok, { "assets/guide/構成.md": LAYOUT })], "見出しの step 2-3 の前の step が 2-1", "流れ.md がないと step 2-2 が空く");
+t(1, [w("dup", ok.replace("### step 2-3 確かめる", "### step 2-2 確かめる").replace("→ step 2-3", "→ step 2-2"), both)], "step 2-2 の見出しが 2 つある", "SKILL.md と流れ.md で同じ番号");
+t(1, [w("phase", ok.replace(/^## phase 3 /m, "## phase 4 ").replace(/### step 3-1/, "### step 4-1"), both)], "phase 4 の前の phase が 2", "phase の番号の空き");
+t(1, [w("range", ok, { ...both, "assets/guide/構成.md": LAYOUT.replace("2-1 から 2-3", "2-1 から 2-4") })], "流れの表の step は 2-1 から 2-4、見出しの step は 2-1 から 2-3", "構成.md の流れの表の範囲の違い");
+t(1, [w("dest", ok.replace("- 進める(推奨)→ step 3-1", "- 進める(推奨)→ step 3-2"), both)], "行き先の step 3-2 の見出しが", "ない step を指す行き先");
+t(1, [w("no-table", ok, { "assets/進め役/流れ.md": FLOW })], "流れの表の行がない", "流れの表がどこにもない");
 t(2, [join(D, "none.md")], "使い方", "ないファイルは呼び出しの誤り");
 t(2, [], "使い方", "引数なしは呼び出しの誤り");
 process.exit(f);

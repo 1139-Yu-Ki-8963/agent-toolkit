@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-intermediate-names.mjs が、受け渡す値の表と情報の欄の文が合う SKILL.md で 0 を、名前と step の番号の食い違いで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 目的: check-intermediate-names.mjs が、中間成果物の表を SKILL.md か構成.md の一方に正しい形で持つスキルで 0 を、表がない、両方にある、列が足りない、見出しにない step の番号、一時フォルダか進め役の値の行の抜けで 1 を、引数の誤りで 2 を返すかを確かめる。
 // 引数: なし
-// 読むもの: なし(架空の SKILL.md を一時フォルダに書いて使う)
+// 読むもの: なし(架空の SKILL.md と assets/ のファイルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,126 +12,44 @@ const S = join(dirname(fileURLToPath(import.meta.url)), "..", "check-intermediat
 const D = mkdtempSync(join(process.env.TMPDIR || "/tmp", "test-check-intermediate-names-"));
 process.on("exit", () => rmSync(D, { recursive: true, force: true }));
 let f = 0;
-const t = (code, args, want, name) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); const out = r.stdout + r.stderr; if (r.status !== code || (want && !out.includes(want))) { console.log(`失敗: ${name}(終了コード ${r.status})`); f = 1; } else console.log(`成功: ${name}`); };
-const w = (name, body) => { const p = join(D, name); writeFileSync(p, body); return p; };
-const ok = `---
-name: trying-fixture
-description: 試しの SKILL.md。
----
-
-# 試しの確認
+const t = (code, args, want, name) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); const out = r.stdout + r.stderr; if (r.status !== code || (want && !out.includes(want))) { console.log(`失敗: ${name}(終了コード ${r.status}): ${out}`); f = 1; } else console.log(`成功: ${name}`); };
+const w = (name, body, extra = {}) => { const d = join(D, name); mkdirSync(d, { recursive: true }); writeFileSync(join(d, "SKILL.md"), body); for (const [rel, c] of Object.entries(extra)) { mkdirSync(dirname(join(d, rel)), { recursive: true }); writeFileSync(join(d, rel), c); } return join(d, "SKILL.md"); };
+const skill = `# 試しの確認
 
 ## 全体像
 
 - 目的: スクリプトを試す。
 
-### 開始時の入力
-
-| 項目 | 入力の種類 | 必須か任意か | 受け取り方 | 読み取れないときの動作 |
-|---|---|---|---|---|
-| パス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 中止する(step 2-1) |
-
-### 受け渡す値
-
-| 名前 | 出す step | 使う step |
-|---|---|---|
-| 読んだパス | 2-1 | 2-2、3-1 |
-| 直したい点 | 2-2 | 2-1(step 2-2 から戻ったときだけ) |
-
-### 中間成果物
-
-なし
-
-### 最終出力
-
-| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |
-|---|---|---|---|
-| ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行 | いいえ |
-
-### 流れ
-
-| phase | 名前 | step |
-|---|---|---|
-| 1 | 全スキル共通の決まりの読み込み | 1-1 |
-| 2 | 入力の確定 | 2-1 から 2-2 |
-| 3 | 最終出力の確認とユーザーへの完了の報告 | 3-1 |
-
-## 前提ツール
-
-なし
-
-## 使用するスクリプト
-
-なし
-
-## 使用するリファレンス
-
-なし
-
-## phase 1 全スキル共通の決まりの読み込み
-
-### step 1-1 全スキル共通の決まりを読む
-
-#### 手順
-
-\`\`\`\`markdown
-\`\`\`text
-### step 9-9 コードブロックの中の見出し
-\`\`\`
-\`\`\`\`
-
-#### ── step 1-1 の情報 ──
-
-- 入力: なし
-- 出力: なし
-
 ## phase 2 入力の確定
 
-### step 2-1 依頼を読み取る
+### step 2-1 依頼を読み取る [AI]
 
-#### 手順
+読み取る。
 
-パスを読み取る。
+### step 2-2 一時フォルダを作る [固定]
 
-#### ── step 2-1 の情報 ──
+作る。
 
-- 入力: 開始時の入力のパスを受け取る。step 2-2 から戻ったときだけ、step 2-2 で受け取った直したい点も受け取る
-- 出力: 読んだパスを step 2-2 と 3-1 へ渡す
+### step 2-3 結果を決める [AI]
 
-### step 2-2 パスを確かめる [ユーザー確認]
+決める。
 
-#### ユーザーに見せる文面
+### step 2-5 中間成果物を消す [固定]
 
-確かめる。
-
-#### 手順
-
-確かめる。
-
-#### ── step 2-2 の情報 ──
-
-- 入力: 読んだパスを step 2-1 から受け取る
-- 出力: 直したい点を step 2-1 へ渡す
-
-## phase 3 最終出力の確認とユーザーへの完了の報告
-
-### step 3-1 ユーザーに完了を報告する
-
-#### 手順
-
-報告する。
-
-#### ── step 3-1 の情報 ──
-
-- 入力: step 2-1 で作った読んだパスを受け取る
-- 出力: ユーザーへの完了の報告をチャットに表示する
+消す。
 `;
-t(0, [w("ok.md", ok)], "", "正しい SKILL.md は指摘なし");
-t(1, [w("use.md", ok.replace("| 読んだパス | 2-1 | 2-2、3-1 |", "| 読んだパス | 2-1 | 2-2 |"))], "step 3-1 の入力の文に「読んだパス」があるが、受け渡す値の表の使う step に 3-1 がない", "表の使う step にない入力");
-t(1, [w("to.md", ok.replace("- 出力: 読んだパスを step 2-2 と 3-1 へ渡す", "- 出力: 読んだパスを step 2-2 と 3-2 へ渡す"))], "「読んだパス」の step 3-2 が、受け渡す値の表の使う step にない", "出力の文の step の番号の違い");
-t(1, [w("miss.md", ok.replace("- 入力: 読んだパスを step 2-1 から受け取る", "- 入力: なし"))], "「読んだパス」の使う step 2-2 の入力の文に、この名前がない", "入力の文にない名前");
-t(0, [w("sub.md", ok.replace("| ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行 | いいえ |", "| 読んだパスの表 | チャットへの表示(成果物の表示) | 見出し「読んだパスの表」 | いいえ |\n| ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行 | いいえ |").replace("- 入力: 読んだパスを step 2-1 から受け取る\n- 出力: なし", "- 入力: 読んだパスの表を step 2-2 から受け取る\n- 出力: なし"))], "", "受け渡す値の名前が最終出力の名前の一部でも指摘なし");
-t(0, [w("in.md", ok.replace("| パス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 中止する(step 2-1) |", "| パス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 中止する(step 2-1) |\n| 読んだパスの元 | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: なし、step 2-1) |").replace("- 入力: 開始時の入力のパスを受け取る。", "- 入力: 開始時の入力のパスと読んだパスの元を受け取る。"))], "", "受け渡す値の名前が開始時の入力の項目の一部でも指摘なし");
+const FLOW = "# 進め役\n\n## 目次\n\n- step 2-4 書く [固定]\n\n### step 2-4 書く [固定]\n\n書く。\n";
+const TABLE = "### 中間成果物\n\n| 名前 | 置き場 | 作る step | 消す step |\n|---|---|---|---|\n| 一時フォルダ | `<OS の一時フォルダ>/x-<乱数>/` | 2-2 | 2-5。中止のときも消す |\n| 結果の JSON | `<一時フォルダのパス>/結果.json`(step 2-9 の補足) | 2-3 | 2-5。中止のときも消す |\n| 進め役の値 | `<一時フォルダのパス>/進め役の値.json` | 2-4 | 2-5。中止のときも消す |\n";
+const layout = (tb) => `# guide.html の元のデータ\n\n## 目次\n\n- 中間成果物\n\n${tb}`;
+t(0, [w("ok", skill, { "assets/guide/構成.md": layout(TABLE), "assets/進め役/流れ.md": FLOW })], "", "構成.md の表が正しい形なら指摘なし(流れ.md の step の番号と、丸括弧の中の番号を数えない形を含む)");
+t(0, [w("in-skill", skill.replace("## phase 2", TABLE + "\n## phase 2"), { "assets/進め役/流れ.md": FLOW })], "", "SKILL.md の全体像に表を置く形も指摘なし");
+t(0, [w("none", skill.replace("### step 2-2 一時フォルダを作る [固定]", "### step 2-2 数える [固定]"), { "assets/guide/構成.md": layout("### 中間成果物\n\nなし\n") })], "", "中間成果物がないスキルの「なし」は指摘なし");
+t(1, [w("missing", skill)], "SKILL.md にも assets/guide/構成.md にもない", "表がどこにもない");
+t(1, [w("both", skill.replace("## phase 2", TABLE + "\n## phase 2"), { "assets/guide/構成.md": layout(TABLE), "assets/進め役/流れ.md": FLOW })], "両方にある", "表が両方にある");
+t(1, [w("column", skill, { "assets/guide/構成.md": layout(TABLE.replace("| 消す step |\n|---|---|---|---|", "|\n|---|---|---|").replace(/ \| 2-5。中止のときも消す \|/g, " |")), "assets/進め役/流れ.md": FLOW })], "列「消す step」を持たない", "列が足りない");
+t(1, [w("step", skill, { "assets/guide/構成.md": layout(TABLE.replace("| 2-3 | 2-5", "| 2-8 | 2-5")), "assets/進め役/流れ.md": FLOW })], "step 2-8 の見出しが", "見出しにない step の番号");
+t(1, [w("tmp-row", skill, { "assets/guide/構成.md": layout(TABLE.replace(/\| 一時フォルダ \|.*\n/, "")), "assets/進め役/流れ.md": FLOW })], "「一時フォルダ」の行がない", "一時フォルダの行の抜け");
+t(1, [w("next-row", skill, { "assets/guide/構成.md": layout(TABLE.replace(/\| 進め役の値 \|.*\n/, "")), "assets/進め役/流れ.md": FLOW })], "「進め役の値」の行がない", "進め役の値の行の抜け");
 t(2, [join(D, "none.md")], "使い方", "ないファイルは呼び出しの誤り");
 t(2, [], "使い方", "引数なしは呼び出しの誤り");
 process.exit(f);

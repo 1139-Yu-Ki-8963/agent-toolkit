@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例と最終出力(ユーザーへの完了の報告とツールのフォルダを除く)の名前ごとの例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の段落の 3 行と中止の語、前提ツールの表か「なし」と、その表の列と値とインストールの方法の 3 つの行を持つかを確かめる。
+// 目的: SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の語と、phase の章と assets/進め役/流れ.md の中止の文と行き先の形、前提ツールの表か「なし」と、その表の列と値とインストールの方法の 3 つの行を持つかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
-// 読むもの: <SKILL.md のパス>、使用するリファレンスの表で章が「なし(ファイル全体)」のリファレンス
+// 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/進め役/流れ.md(あるときだけ)、使用するリファレンスの表で章が「なし(ファイル全体)」のリファレンス
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import fs from 'node:fs';
@@ -46,19 +46,13 @@ for (const label of ['- 扱わない依頼:', '- 扱えない入力:']) {
   if (!v || /<[^<>]+>/.test(v) || /TODO|未定|あとで書く/.test(v)) row(hit.i + 1, `「${label}」の値が、文か「なし」でない(空、山かっこの欄、TODO、未定、あとで書く のどれかを持つ)`);
 }
 
+// 章「## 使い方の例」は、「依頼の文の例:」で始まる行を 1 つ以上持つ。最終出力ごとの例の行は求めない(2026-12-11 の決定)。
 const ex = section('## 使い方の例');
 const exAt = ex ? lines.findIndex((l) => l.s === '## 使い方の例') + 1 : 1;
 if (!ex || !ex.some((l) => l.s.startsWith('依頼の文の例:'))) row(exAt, '章「## 使い方の例」に「依頼の文の例:」で始まる行がない');
-const fo = section('### 最終出力') || [];
-for (const l of fo) {
-  const c = l.s.split('|').slice(1, -1).map((x) => x.trim());
-  if (c.length < 2 || c[0] === '名前' || /^-+$/.test(c[0])) continue;
-  if (c[1].includes('ユーザーへの完了の報告') || c[0] === 'ツールのフォルダ') continue;
-  if (!ex || !ex.some((x) => x.s.startsWith(`${c[0]}の例:`))) row(exAt, `章「## 使い方の例」に、最終出力「${c[0]}」の「${c[0]}の例:」で始まる行がない`);
-}
 
 // 見出し「開始時の入力」「最終出力」の下は、表か「なし」の 1 行とする(規約集 skill-writing-rule の規則「スキルが受け取るものと出すものの書き方」)。
-const other = (rule, line, what) => { console.log(`| SKILL.md の決まった行 | 規約集 ${rule} | ${F}:${line} | ${what} |`); n++; };
+const other = (rule, line, what, file = F) => { console.log(`| SKILL.md の決まった行 | 規約集 ${rule} | ${file}:${line} | ${what} |`); n++; };
 const firstLine = (h) => {
   const a = lines.findIndex((l) => l.s === h);
   if (a === -1) return null;
@@ -71,19 +65,48 @@ for (const h of ['### 開始時の入力', '### 最終出力']) {
 }
 
 // 文「実行の途中のどの時点でも、ユーザーからの質問に回答する。」は、SKILL.md か、ファイル全体を読むリファレンスにある。
+// 使用するリファレンスの表は、SKILL.md か assets/guide/構成.md の一方にあるので、両方の表の行を読む。
 const ASK = '実行の途中のどの時点でも、ユーザーからの質問に回答する。';
 const dir = F.replace(/[^/\\]+$/, '');
-const whole = all.filter((l) => /^\|.*\|\s*なし\(ファイル全体\)\s*\|/.test(l)).map((l) => (l.match(/`(references\/[^`]+)`/) || [])[1]).filter(Boolean);
-const hasAsk = text.includes(ASK) || whole.some((rel) => { try { return fs.readFileSync(dir + rel, 'utf8').includes(ASK); } catch { return false; } });
+const readIf = (rel) => { try { return fs.readFileSync(dir + rel, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
+const layout = readIf('assets/guide/構成.md');
+const flow = readIf('assets/進め役/流れ.md');
+const tableLines = [...all, ...(layout ? layout.split('\n') : [])];
+const whole = tableLines.filter((l) => /^\|.*\|\s*なし\(ファイル全体\)\s*\|/.test(l)).map((l) => (l.match(/`(references\/[^`]+)`/) || [])[1]).filter(Boolean);
+const hasAsk = text.includes(ASK) || whole.some((rel) => (readIf(rel) || '').includes(ASK));
 if (!hasAsk) other('skill-writing-rule の規則「ユーザーからの質問に回答する文」', 1, `SKILL.md とファイル全体を読むリファレンスが、文「${ASK}」を持たない`);
 
-// 「〜中止する。」で終わる手順の行の次の 3 行は、「理由:」「ユーザーが次にすること:」「中止までの成果物:」(頭に「- 」があってもよい)で始まる。
-const HEADS = ['理由:', 'ユーザーが次にすること:', '中止までの成果物:'];
+// 中止の文と行き先の形(規約集 skill-template-rule の規則「中止の文の形」と規則「step の中に置く中止」)。
+// SKILL.md は、phase の章の、表とコードブロックの外の行だけを見る(全体像の決まりの文は、中止の文でない)。
+// - 「中止する。」の文は、同じ行の後ろに「理由: 」と「ユーザーが次にすること: 」を持つ。
+// - [ユーザー確認] の中止の選択肢(「- 」で始まり「→ 中止」を持つ行)は、同じ行に「理由: 」と「ユーザーが次にすること: 」を持つ。
+// - ほかの「→ 中止」は、SKILL.md では「→ 中止(理由と次にすることは、スクリプトが標準エラーに出す)」、流れ.md では括弧を持たない「→ 中止」とする。
+const STOP = 'skill-template-rule の規則「中止の文の形」';
+const DEST = 'skill-template-rule の規則「step の中に置く中止」';
+const SCRIPT_STOP = '→ 中止(理由と次にすることは、スクリプトが標準エラーに出す)';
+const hasReason = (s) => s.includes('理由: ') && s.includes('ユーザーが次にすること: ');
+let inPhase = false;
 lines.forEach((l, k) => {
-  if (l.s.startsWith('|') || !/中止する。$/.test(l.s.trim())) return;
-  const next = lines.slice(k + 1, k + 4).map((x) => x.s.replace(/^- /, ''));
-  if (!HEADS.every((h, j) => (next[j] || '').startsWith(h))) other('skill-template-rule の規則「中止の段落の形」', l.i + 1, '「中止する。」の行の次の 3 行が、「理由:」「ユーザーが次にすること:」「中止までの成果物:」で始まらない');
+  if (/^## /.test(l.s)) inPhase = /^## phase /.test(l.s);
+  const s = l.s;
+  if (!inPhase || s.startsWith('|')) return;
+  if (s.includes('中止する。') && !hasReason(s.slice(s.lastIndexOf('中止する。')))) { other(STOP, l.i + 1, '「中止する。」の文が、同じ行に「理由: 」と「ユーザーが次にすること: 」を持たない'); return; }
+  if (!s.includes('→ 中止')) return;
+  if (/^\s*- /.test(s)) {
+    if (!hasReason(s.slice(s.indexOf('→ 中止')))) other(STOP, l.i + 1, '中止の選択肢の行が、「理由: 」と「ユーザーが次にすること: 」を持たない');
+    return;
+  }
+  if ([...s.matchAll(/→ 中止/g)].some((m) => !s.startsWith(SCRIPT_STOP, m.index))) other(DEST, l.i + 1, `行き先「→ 中止」が、「${SCRIPT_STOP}」の形でない`);
 });
+if (flow !== null) {
+  const FLOW = `${dir}assets/進め役/流れ.md`;
+  let fe = '';
+  flow.split('\n').forEach((s, k) => {
+    if (!fe && /^`{3,}/.test(s)) { fe = s.match(/^`+/)[0]; return; }
+    if (fe) { if (s === fe) fe = ''; return; }
+    if (/→ 中止[(（]/.test(s)) other(DEST, k + 1, '流れ.md の行き先「→ 中止」が括弧を持つ(流れ.md の step の中止は「ほか → 中止」と書く)', FLOW);
+  });
+}
 if (!/中止|失敗|エラー/.test(text)) other('skill-writing-rule の規則「中止の表示が持つ行と中止の語」', 1, 'SKILL.md が、語「中止」「失敗」「エラー」のどれも持たない');
 
 // 章「## 前提ツール」は、表か「なし」の 1 行を持ち、表は列「区分」「版」「有無を見るファイル」と、インストールの方法の 3 つの行を持つ。

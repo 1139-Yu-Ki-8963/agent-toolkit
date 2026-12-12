@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-folder-and-references.mjs が、木の図に合うスキルで 0 を、フォルダ、リファレンス、assets を読ませる文、見本を作るコマンドの行の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 目的: check-folder-and-references.mjs が、木の図に合うスキル(assets/guide/構成.md と assets/進め役/ を持つ形を含む)で 0 を、フォルダ、リファレンス、目次、assets を読ませる文、見本を作るコマンドの行の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: このスキルのフォルダと、スキル generating-skill-guide のフォルダ(check-guide.mjs と同じ探し方で見つけ、一時フォルダに写して使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(公開の置き場の形の 2 つの木と、架空のスキルを置き、終わる前に消す)
@@ -48,7 +48,7 @@ const rows = (r) => r.stdout.trim().split('\n').filter(Boolean);
 try {
   const base = path.join(tmp, 'skills');
   const okFiles = {
-    'references/見本.md': many(100, '# 見本\n\n## 見本\n\n'),
+    'references/見本.md': many(100, '# 見本\n\n## 目次\n\n- 見本\n\n## 見本\n\n'),
     'references/基準.md': '# 基準\n\n## 判定の基準\n\n- 基準: 架空\n',
     'scripts/a.mjs': HEAD, 'scripts/tests/test-a.mjs': HEAD, 'scripts/tests/見本のアプリ/index.js': 'x\n',
     'assets/型.html': '<p></p>\n', 'assets/guide/用語.html': '<p></p>\n', '.tools/.gitignore': '*\n', 'LICENSE': 'MIT\n',
@@ -72,7 +72,7 @@ try {
 
   const bad = skill(base, 'bad', `${common}\n| \`references/短い.md\` | 短い | 判定の基準 | 読まない実行がある資料 | 短い | すべて |\n| \`references/理由なし.md\` | 理由なし | 判定の基準 | 便利だから | x | 3-1 |\n| \`references/読まれない.md\` | 読まれない | 完成例 | 真似る完成例 | x | なし |\n| \`references/基準.md\` | 違う章 | 対応表 | 判断の基準と結果の形 | x | 3-1 |`,
     {
-      'references/短い.md': many(10, '## 短い\n'), 'references/理由なし.md': many(100, '## 理由なし\n'), 'references/読まれない.md': many(100, '## 読まれない\n'),
+      'references/短い.md': many(10, '## 短い\n'), 'references/理由なし.md': many(99, '## 理由なし\n'), 'references/読まれない.md': many(99, '## 読まれない\n'),
       'references/基準.md': '## 基準\n', 'references/表にない.md': '#\n', 'references/図.html': '<p></p>\n', 'README.md': '#\n',
       'scripts/a.mjs': HEAD, 'scripts/lib/b.mjs': HEAD, 'assets/other/c.json': '{}\n', 'assets/guide/d.txt': 'x\n', '.tools/x': '',
     },
@@ -80,7 +80,7 @@ try {
   const r2 = run(bad);
   assert.equal(r2.status, 1, '外れがあれば 1');
   const want = [
-    'README.md', 'scripts/ の下に tests/ のほかのフォルダがある', 'assets/ の下に guide/ のほかのフォルダがある', 'assets/guide/ に .html でないファイルかフォルダがある',
+    'README.md', 'scripts/ の下に tests/ のほかのフォルダがある', 'assets/ の下に guide/ と 進め役/ のほかのフォルダがある', 'assets/guide/ に、.html と 構成.md のほかのファイルかフォルダがある',
     '.gitignore がない', '「違う章」が', '章の種類が「判定の基準」か「雛形」でない', '.md でないファイル', '行の数が 100 より少ない(11 行)', '使う step が「すべて」の行がある',
     'のどれでもない(便利だから)', 'どの step からも読まれていない', '表に、このファイルの行がない', 'assets/ のファイルを読ませている',
   ];
@@ -91,8 +91,38 @@ try {
   const bad2 = skill(base, 'bad2', `${common}\n| \`references/全スキル共通の決まり.md\` | 1. ツールの呼び方 | 全スキル共通の決まり | 全スキル共通の決まり | x | 3-1 |\n| \`references/メモ.md\` | 目次 | 図表 | 委任の指示文 | x | 3-1 |`,
     { 'references/メモ.md': '## 目次\n\n[戻る](../README.md)\n' }, '[説明](README.md) を読む。\n');
   const r5 = run(bad2);
-  for (const w of ['章ごとの行も持つ', '列「章の種類」の値「図表」', '主題の名前「メモ」', '目次の章がある', 'リンクの先「../README.md」が ../SKILL.md でない', 'リンクの先「README.md」が', '章の種類が「委任の指示文」でない行がある']) assert.ok(r5.stdout.includes(w), `外れ「${w}」を出す: ${r5.stdout}`);
-  assert.equal(rows(r5).length, 7, `外れは 7 行: ${r5.stdout}`);
+  for (const w of ['「なし(ファイル全体)」とした 1 行だけでない', '列「章の種類」の値「図表」', '主題の名前「メモ」', '「## 目次」が、題名の次の章でない', '「## 」の章がない', 'リンクの先「../README.md」が ../SKILL.md でない', 'リンクの先「README.md」が', '章の種類が「委任の指示文」でない行がある']) assert.ok(r5.stdout.includes(w), `外れ「${w}」を出す: ${r5.stdout}`);
+  assert.equal(rows(r5).length, 8, `外れは 8 行: ${r5.stdout}`);
+  // 全スキル共通の決まり.md のほかのリファレンスは、列「章」に「なし(ファイル全体)」を持てない。
+  const r7 = run(skill(base, 'whole-other', `${common}\n| \`references/基準.md\` | なし(ファイル全体) | 判定の基準 | 判断の基準と結果の形 | 基準 | 3-2 |`, { 'references/基準.md': '# 基準\n\n## 判定の基準\n' }));
+  assert.ok(r7.stdout.includes('全スキル共通の決まり.md の行だけが持つ'), `ほかのリファレンスの「なし(ファイル全体)」は外れ: ${r7.stdout}`);
+  assert.equal(rows(r7).length, 1, `外れは 1 行: ${r7.stdout}`);
+
+  // 目次: 100 行を超える references/ と assets/ の .md は、題名の次に、「## 」の見出しをすべて順に並べた「## 目次」を持つ。100 行以下は任意。
+  const toc = (name, files) => run(skill(base, name, common, files));
+  const rT1 = toc('toc-missing', { 'assets/合格の条件.md': many(100, '# 合格の条件\n\n## phase 1\n\n') });
+  assert.ok(rT1.stdout.includes('「## 目次」の章がない'), `100 行を超える assets の .md の目次の抜けは外れ: ${rT1.stdout}`);
+  const rT2 = toc('toc-order', { 'assets/合格の条件.md': many(100, '# 合格の条件\n\n## 目次\n\n- phase 2\n- phase 1\n\n## phase 1\n\n## phase 2\n\n') });
+  assert.ok(rT2.stdout.includes('目次の行が、見出しの文の並びと合わない'), `見出しの順と違う目次は外れ: ${rT2.stdout}`);
+  assert.equal(toc('toc-all', { 'assets/合格の条件.md': many(100, '# 合格の条件\n\n## 目次\n\n- phase 1\n- 細目\n- phase 2\n\n全文を読む。\n\n## phase 1\n\n### 細目\n\n## phase 2\n\n') }).status, 0, 'すべての見出しを順に持ち、一覧のあとに文を持つ目次は 0');
+  assert.equal(toc('toc-deep', { 'assets/合格の条件.md': many(100, '# 合格の条件\n\n## 目次\n\n- phase 1\n- phase 2\n\n## phase 1\n\n### 細目\n\n## phase 2\n\n') }).status, 0, '「### 」の見出しを省き、「## 」の見出しをすべて順に持つ目次は 0');
+  const rT3 = toc('toc-lack', { 'assets/合格の条件.md': many(100, '# 合格の条件\n\n## 目次\n\n- phase 1\n- 細目\n\n## phase 1\n\n### 細目\n\n## phase 2\n\n') });
+  assert.ok(rT3.stdout.includes('目次に「phase 2」がない'), `「## 」の見出しを省いた目次は外れ: ${rT3.stdout}`);
+  const rT4 = toc('toc-skip', { 'assets/合格の条件.md': many(100, '# 合格の条件\n\n## 目次\n\n- phase 1\n- 細目\n\n## phase 1\n\n## phase 2\n\n### 細目\n\n') });
+  assert.ok(rT4.stdout.includes('目次に「phase 2」がない'), `「### 」の見出しの前の「## 」の見出しを飛ばした目次は外れ: ${rT4.stdout}`);
+  assert.equal(toc('toc-short', { 'assets/合格の条件.md': '# 合格の条件\n\n## phase 1\n\n- 条件。\n' }).status, 0, '100 行以下の目次は任意');
+
+  // assets/guide/構成.md と assets/進め役/ を持つ形。使用するリファレンスの表と見本を作るコマンドは、構成.md に置いてよい。
+  const layout = `# guide.html の元のデータ\n\n## 目次\n\n- 見本を作るコマンド\n- 使用するリファレンス\n\n## 見本を作るコマンド\n\n見本を作るコマンド: \`node scripts/make-sample.mjs "<見本のフォルダ>"\`\n\n## 使用するリファレンス\n\n| パス | 章 | 章の種類 | 外に出す理由 | 内容 | 使う step |\n|---|---|---|---|---|---|\n${common}\n`;
+  const moved = skill(base, 'moved', '', { 'assets/guide/構成.md': layout, 'assets/進め役/流れ.md': '# 進め役\n\n## 目次\n\n- step 2-2 書く [固定]\n\n### step 2-2 書く [固定]\n', 'assets/進め役/結果の表示.md': '# 表示\n\n## 結果の表示\n' }, '', '| 報告書 | ファイル | `<出力先>/報告書.md` | いいえ |\n');
+  fs.writeFileSync(moved, fs.readFileSync(moved, 'utf8').replace(/\n## 使用するリファレンス\n[\s\S]*?\n\n## phase/, '\n## phase'));
+  const rM = run(moved);
+  assert.equal(rM.status, 0, `表と見本を作るコマンドを構成.md に移した形は 0: ${rM.stdout}`);
+  const both = skill(base, 'both', common, { 'assets/guide/構成.md': layout });
+  const rB = run(both);
+  assert.ok(rB.stdout.includes('SKILL.md と assets/guide/構成.md の両方にある'), `表が両方にあれば外れ: ${rB.stdout}`);
+  const rN = run(skill(base, 'flow-not-md', common, { 'assets/進め役/x.json': '{}\n' }));
+  assert.ok(rN.stdout.includes('assets/進め役/ に、.md でないファイルかフォルダがある'), `進め役/ の .md でないファイルは外れ: ${rN.stdout}`);
   const noCol = skill(base, 'no-col', '', {});
   fs.writeFileSync(noCol, fs.readFileSync(noCol, 'utf8').replace('| パス | 章 | 章の種類 | 外に出す理由 | 内容 | 使う step |\n|---|---|---|---|---|---|\n', '| パス | 章 | 内容 | 使う step |\n|---|---|---|---|\n| \`references/全スキル共通の決まり.md\` | なし(ファイル全体) | 決まり | すべて |\n'));
   const r6 = run(noCol);

@@ -60,6 +60,12 @@ try {
   }));
   assert.equal(code.status, 1, '組み立てた文字列の実行と、テストの秘密の値は 1');
   assert.equal(rows(code).length, 5, `スクリプトの 4 行とテストの 1 行: ${code.stdout}`);
+  // スクリプトの文字列のエスケープ(\n)の直後の @ と、URL の直後のエスケープは、外れにしない。
+  const esc = run(put('escape', {
+    'SKILL.md': '# 架空\n',
+    'scripts/a.mjs': '#!/usr/bin/env node\nconst css = "a{}\\n@media (max-width:1px){}";\nconst env = "API_URL=http://localhost\\n";\n',
+  }));
+  assert.equal(esc.status, 0, `エスケープの直後の @ と、localhost の直後のエスケープは 0: ${esc.stdout}`);
   // 文書の中の関数の名前は、スクリプトの書き方の確かめに当てない。
   assert.equal(run(put('doc-words', { 'SKILL.md': '# 架空\n\n' + 'ev' + 'al( を使わない。\n' })).status, 0, '文書の中の関数の名前は外れにしない');
 

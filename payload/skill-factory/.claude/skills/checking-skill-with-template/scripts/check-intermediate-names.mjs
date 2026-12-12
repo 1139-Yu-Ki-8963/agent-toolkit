@@ -1,52 +1,58 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の受け渡す値の表の名前、出す step、使う step が、「#### ── step <番号> の情報 ──」の入力と出力の文に出る名前と step の番号と合うかを確かめる。
+// 目的: 中間成果物の表(SKILL.md の全体像か assets/guide/構成.md の一方の「### 中間成果物」)が、表か「なし」の 1 行を持ち、列「名前」「置き場」「作る step」「消す step」を持ち、作る step と消す step の番号が SKILL.md か assets/進め役/流れ.md の step の見出しにあるかと、一時フォルダを作る step と進め役を持つスキルが、一時フォルダと進め役の値の行を持つかを確かめる。
 // 引数: "<SKILL.md のパス>"
-// 読むもの: <SKILL.md のパス>
+// 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/進め役/流れ.md(あるときだけ)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 const F = process.argv[2];
 let text;
 try { if (process.argv.length !== 3) throw new Error(`引数が 1 個でない(${process.argv.length - 2} 個)`); text = readFileSync(F, "utf8"); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: node "<SKILL.md があるフォルダ>/scripts/check-intermediate-names.mjs" "<SKILL.md のパス>"`); process.exit(2); }
-// 名前を長い順(UTF-8 のバイト数)に探し、見つけた名前を同じ長さの別の文字で隠す。短い名前が長い名前の一部として見つかるのを防ぐため。
-// 「<名前>を step <番号>」と「step <番号> で〜<名前>」の形で、文の中の step の番号を名前に結び付ける。
-// 表の値の丸括弧の部分(「3-1(step 3-2 から戻ったときだけ)」)の番号は数えない。
-const lines = text.split("\n"); if (lines.at(-1) === "") lines.pop();
 let n = 0;
-const T = "「#### ── step <番号> の情報 ──」の入力と出力の文に含まれる名前と step の番号は、受け渡す値の表の「名前」「出す step」「使う step」と、最終出力の表の「名前」と一致する。", W = { 出力: "出す", 入力: "使う" };
-const row = (l, d) => { console.log(`| この雛形で作るスキルが守ること | ${T} | ${F}:${l} | ${d} |`); n++; };
-let R = [], E = 0;
-function run(s) { R = []; E = 0; let g = false;
-  for (let m; (m = s.match(/^[0-9]+-[0-9]+/));) { const p = m[0]; E += p.length; s = s.slice(p.length);
-    if (g) { const a = R.at(-1).split("-"), b = p.split("-"); for (let i = Number(a[1]) + 1; i < Number(b[1]); i++) R.push(`${a[0]}-${i}`); }
-    R.push(p); g = /^ から [0-9]/.test(s);
-    const d = s.match(/^( から |、| と |と)[0-9]/); if (!d) break;
-    E += d[0].length - 1; s = s.slice(d[0].length - 1); }
-  return R.length; }
-const TB = new Map(), M = new Map(), key = (kd, nm, st) => `${kd}\u001f${nm}\u001f${st}`;
-function cell(x, kd, nm, NR) { x = x.replace(/[((][^))]*[))]/g, "").replace(/^ +/, ""); const k = run(x); for (let i = 0; i < k; i++) TB.set(key(kd, nm, R[i]), NR); }
-let fe = "", it = false, io = false, cur = "", NR = 0; const N = [], O = [], L = [], LS = [], LK = [], LN = [];
-for (const s of lines) { NR++;
-  if (!fe && s.startsWith("```")) { fe = s.match(/^`+/)[0]; continue; }
-  if (fe) { if (s === fe) fe = ""; continue; }
-  if (s === "### 受け渡す値") { it = true; continue; }
-  if (s === "### 最終出力" || s === "### 開始時の入力") { io = true; continue; }
-  if (s.startsWith("#")) { it = false; io = false; cur = ""; }
-  if (io && s.startsWith("| ") && !s.startsWith("| 名前 |") && !s.startsWith("| 項目 |") && !s.startsWith("|-")) { const c = s.split(/ *\| */); if (!N.includes(c[1])) O.push(c[1]); }
-  if (it && s.startsWith("| ") && !s.startsWith("| 名前 |") && !s.startsWith("|-")) { const c = s.split(/ *\| */); N.push(c[1]); cell(c[2], "出力", c[1], NR); cell(c[3], "入力", c[1], NR); }
-  if (/^#### ── step [0-9]+-[0-9]+ の情報 ──$/.test(s)) cur = s.trim().split(/[ \t]+/)[3];
-  if (cur !== "" && /^- (入力|出力): /.test(s)) { L.push(s); LS.push(cur); LK.push(s.slice(2, 4)); LN.push(NR); }
+const T = "規約集 skill-template-rule の規則「開始時の入力の表と、受け渡す値の書き方と、中間成果物の表」";
+const row = (file, l, d) => { console.log(`| この雛形で作るスキルが守ること | ${T} | ${file}:${l} | ${d} |`); n++; };
+// 行を、コードブロックの中を空にして返す。
+const plain = (body) => { const ls = body.replace(/\r\n/g, "\n").split("\n"); if (ls.at(-1) === "") ls.pop(); let fe = ""; return ls.map((s) => { if (!fe && s.startsWith("```")) { fe = s.match(/^`+/)[0]; return ""; } if (fe) { if (s === fe) fe = ""; return ""; } return s; }); };
+const base = dirname(F);
+const LAYOUT = join(base, "assets", "guide", "構成.md"), FLOW = join(base, "assets", "進め役", "流れ.md");
+const S = plain(text), L = existsSync(LAYOUT) ? plain(readFileSync(LAYOUT, "utf8")) : null, W = existsSync(FLOW) ? plain(readFileSync(FLOW, "utf8")) : null;
+
+// SKILL.md と流れ.md の step の見出しの番号と名前を集める。
+const steps = new Map();
+for (const ls of [S, W]) if (ls) ls.forEach((s) => { const m = s.match(/^### step ([0-9]+-[0-9]+) (.*)$/); if (m) steps.set(m[1], m[2]); });
+
+// 「### 中間成果物」の章を、見出しの行の番号と、次の見出しまでの行で返す。
+const sec = (ls) => { const a = ls.indexOf("### 中間成果物"); if (a === -1) return null; let b = a + 1; while (b < ls.length && !ls[b].startsWith("#")) b++; return { at: a + 1, body: ls.slice(a + 1, b).map((s, i) => ({ s, l: a + 2 + i })) }; };
+const inSkill = sec(S), inLayout = L ? sec(L) : null;
+if (inSkill && inLayout) row(LAYOUT, inLayout.at, "中間成果物の表が、SKILL.md と構成.md の両方にある(どちらか一方に置く)");
+if (!inSkill && !inLayout) { row(L ? LAYOUT : F, 1, "中間成果物の表(「### 中間成果物」)が、SKILL.md にも assets/guide/構成.md にもない"); process.exit(1); }
+const [file, sc] = inSkill ? [F, inSkill] : [LAYOUT, inLayout];
+const first = sc.body.find((x) => x.s.trim() !== "");
+if (!first || (!first.s.startsWith("|") && first.s.trim() !== "なし")) { row(file, sc.at, "「### 中間成果物」の下に、表か「なし」の 1 行がない"); process.exit(1); }
+const cells = (s) => s.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
+const rows = [];
+if (first.s.startsWith("|")) {
+  const head = cells(first.s);
+  const miss = ["名前", "置き場", "作る step", "消す step"].filter((h) => !head.includes(h));
+  if (miss.length) row(file, first.l, `中間成果物の表が列「${miss.join("」「")}」を持たない`);
+  for (const x of sc.body) {
+    if (x === first || !x.s.startsWith("|")) continue;
+    const c = cells(x.s);
+    if (/^-+$/.test(c[0] || "")) continue;
+    const r = Object.fromEntries(head.map((h, k) => [h, c[k] ?? ""]));
+    rows.push({ ...r, l: x.l });
+    // 丸括弧の中は補足の文なので、番号を数えない。
+    for (const col of ["作る step", "消す step"]) {
+      if (!(col in r)) continue;
+      const nums = [...r[col].replace(/[(（][^)）]*[)）]/g, "").matchAll(/[0-9]+-[0-9]+/g)].map((m) => m[0]);
+      if (!nums.length) row(file, x.l, `「${r["名前"]}」の列「${col}」が step の番号を持たない`);
+      for (const st of nums) if (!steps.has(st)) row(file, x.l, `「${r["名前"]}」の列「${col}」の step ${st} の見出しが、SKILL.md にも流れ.md にもない`);
+    }
+  }
 }
-const bl = (x) => Buffer.byteLength(x, "utf8");
-const A = N.concat(O.filter((o) => !N.includes(o)));
-for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) if (bl(A[j]) > bl(A[i])) { const t = A[i]; A[i] = A[j]; A[j] = t; }
-for (let x = 0; x < L.length; x++) { let m = L[x]; const s = LS[x], k = LK[x], o = k === "入力" ? "出力" : "入力", P = {};
-  for (const nm of A) { if (nm === "") continue; for (let p; (p = m.indexOf(nm)) !== -1;) { if (N.includes(nm)) { M.set(key(k, nm, s), LN[x]); P[p + 1] = nm; } m = m.slice(0, p) + "\u0001".repeat(nm.length) + m.slice(p + nm.length); } }
-  for (let q = 0, p; (p = L[x].slice(q).indexOf("step ")) !== -1;) { const st = q + p + 1; q = st + 4; const h = run(L[x].slice(q)); let nm = "";
-    if (L[x].substr(q + E, 2) === " で") { let b = 0; const zi = L[x].slice(q + E).indexOf("step "), z = zi !== -1 ? q + E + zi + 1 : L[x].length + 1;
-      for (const p of Object.keys(P).map(Number)) if (p > q && p < z && (!b || p < b)) b = p; if (b) nm = P[b]; }
-    else if (L[x].substr(st - 3, 2) === "を ") for (const p of Object.keys(P).map(Number)) if (p + P[p].length === st - 2) nm = P[p];
-    for (let j = 0; nm !== "" && j < h; j++) if (!TB.has(key(o, nm, R[j]))) row(LN[x], `step ${s} の${k}の文の「${nm}」の step ${R[j]} が、受け渡す値の表の${W[o]} step にない`); } }
-for (const [kk, l] of TB) if (!M.has(kk)) { const a = kk.split("\u001f"); row(l, `受け渡す値の表の「${a[1]}」の${W[a[0]]} step ${a[2]} の${a[0]}の文に、この名前がない`); }
-for (const [kk, l] of M) if (!TB.has(kk)) { const a = kk.split("\u001f"); row(l, `step ${a[2]} の${a[0]}の文に「${a[1]}」があるが、受け渡す値の表の${W[a[0]]} step に ${a[2]} がない`); }
+// 一時フォルダを作る step を持つスキルは、一時フォルダの行を持ち、進め役を持つスキルは、進め役の値の行を持つ(雛形の「guide の構成の雛形」の中間成果物の表)。
+const tmpStep = [...steps].find(([, name]) => name.startsWith("一時フォルダを作る "));
+if (tmpStep && !rows.some((r) => r["名前"] === "一時フォルダ")) row(file, first.l, `step ${tmpStep[0]} が一時フォルダを作るのに、中間成果物の表に「一時フォルダ」の行がない`);
+if (W && !rows.some((r) => (r["置き場"] || "").includes("進め役の値.json"))) row(file, first.l, "assets/進め役/流れ.md があるのに、中間成果物の表に、置き場が `<一時フォルダのパス>/進め役の値.json` の「進め役の値」の行がない");
 process.exit(n > 0 ? 1 : 0);

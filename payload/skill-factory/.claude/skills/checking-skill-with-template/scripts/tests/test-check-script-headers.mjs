@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-script-headers.mjs が、決まりに合うスクリプトと呼び方で 0 を、頭の説明、シェバン、実行の権限、テスト、一時フォルダを消すコード、使用するスクリプトの章と使う step、呼び方の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 目的: check-script-headers.mjs が、決まりに合うスクリプトと呼び方(使用するスクリプトの章を assets/guide/構成.md に置き、assets/進め役/流れ.md の step を持つ形を含む)で 0 を、頭の説明、シェバン、実行の権限、テスト、一時フォルダを消すコード、使用するスクリプトの章と使う step、呼び方の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: なし(架空のスキルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,7 +18,7 @@ const rows = (r) => r.stdout.trim().split('\n').filter(Boolean);
 const HEAD = '#!/usr/bin/env node\n// 目的: 数える。\n// 引数: なし\n// 読むもの: なし\n// 書くもの: なし\n// 終了コード: 0 は数えた\n';
 const put = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); fs.chmodSync(p, 0o755); };
 const TBL = '\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n';
-const STEPS = '### step 3-1 数える\n\n#### 手順\n\n数える。\n\n#### ── step 3-1 の情報 ──\n\n- 種別: 固定の手順\n\n### step 3-2 決める\n\n#### 手順\n\n決める。\n\n#### ── step 3-2 の情報 ──\n\n- 種別: AI による推論\n';
+const STEPS = '### step 3-1 数える [固定]\n\n数える。\n\n### step 3-2 決める [AI]\n\n決める。\n\n### step 3-4 結果を決める [AI]\n\n決めた結果を書き、`node "<SKILL.md があるフォルダ>/scripts/a.mjs" "<結果>"` を実行する。\n';
 try {
   // 頭の説明、シェバン、実行の権限、テスト
   const d = path.join(tmp, 'skill');
@@ -43,11 +43,68 @@ try {
   put(path.join(t, 'scripts', 'a.mjs'), HEAD);
   put(path.join(t, 'scripts', 'tests', 'test-a.mjs'), HEAD);
   const table = (v) => `# 架空\n\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n${v.map((x) => `| \`scripts/a.mjs\` | 数える | ${x} |`).join('\n')}\n\n## phase 3 数える\n\n${STEPS}`;
-  put(path.join(t, 'SKILL.md'), table(['3-1', 'なし(見本を作るコマンド)', '3-1(--check)、3-1(--write)']));
-  assert.equal(run(path.join(t, 'SKILL.md')).status, 0, '1 つの固定の手順の step、見本を作るコマンド、step ごとの引数の形は 0');
-  put(path.join(t, 'SKILL.md'), table(['3-2', '3-1、3-3', '3-9']));
+  put(path.join(t, 'SKILL.md'), table(['3-1', 'なし(見本を作るコマンド)', '3-1(--check)、3-1(--write)', '3-4']));
+  const r1 = run(path.join(t, 'SKILL.md'));
+  assert.equal(r1.status, 0, `1 つの [固定] の step、見本を作るコマンド、step ごとの引数の形、そのスクリプトを実行する [AI] の step は 0: ${r1.stdout}`);
+  put(path.join(t, 'SKILL.md'), table(['3-2', '3-1、3-3', '3-9', 'SKILL.md にない番号の step のすべて']));
   const r2 = run(path.join(t, 'SKILL.md'));
-  assert.equal(rows(r2).length, 3, `AI による推論の step、引数のない 2 つの step、ない step は外れ: ${r2.stdout}`);
+  assert.equal(rows(r2).length, 4, `スクリプトを実行しない [AI] の step、引数のない 2 つの step、ない step、next.mjs でない行の「SKILL.md にない番号の step のすべて」は外れ: ${r2.stdout}`);
+
+  // 使用するスクリプトの章を assets/guide/構成.md に置き、進め役 next.mjs と assets/進め役/流れ.md の step を持つ形
+  const v = path.join(tmp, 'moved');
+  for (const n of ['a', 'next']) { put(path.join(v, 'scripts', `${n}.mjs`), HEAD); put(path.join(v, 'scripts', 'tests', `test-${n}.mjs`), HEAD); }
+  const FLOW = '# 進め役\n\n## 目次\n\n- step 3-3 書く [固定]\n\n### step 3-3 書く [固定]\n\n`node "<SKILL.md があるフォルダ>/scripts/a.mjs" "<x>"` を実行する。\n終了コード 0 → step 3-4、ほか → 中止。\n';
+  const layout = (rowsL) => `# guide.html の元のデータ\n\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n${rowsL.join('\n')}\n`;
+  put(path.join(v, 'SKILL.md'), `# 架空\n\n## phase 3 数える\n\n${STEPS}`);
+  put(path.join(v, 'assets', '進め役', '流れ.md'), FLOW);
+  put(path.join(v, 'assets', 'guide', '構成.md'), layout(['| `scripts/a.mjs` | 数える | 3-3 |', '| `scripts/next.mjs` | 進め役 | SKILL.md にない番号の step のすべて |']));
+  const r7 = run(path.join(v, 'SKILL.md'));
+  assert.equal(r7.status, 0, `構成.md の表と、流れ.md の [固定] の step と、next.mjs の行は 0: ${r7.stdout}`);
+  put(path.join(v, 'assets', '進め役', '流れ.md'), FLOW.replace('`node "<SKILL.md があるフォルダ>/scripts/a.mjs"', '`node scripts/a.mjs'));
+  const r8 = run(path.join(v, 'SKILL.md'));
+  assert.ok(rows(r8).length === 1 && r8.stdout.includes('流れ.md:9 |'), `流れ.md の外れた呼び方は外れ: ${r8.stdout}`);
+  put(path.join(v, 'assets', '進め役', '流れ.md'), FLOW);
+  put(path.join(v, 'SKILL.md'), `# 架空\n\n## 使用するスクリプト\n\nなし\n\n## phase 3 数える\n\n${STEPS}`);
+  const r9 = run(path.join(v, 'SKILL.md'));
+  assert.ok(r9.stdout.includes('両方にある'), `章が SKILL.md と構成.md の両方にあれば外れ: ${r9.stdout}`);
+
+  // ほかのスクリプトが読む部品
+  const k = path.join(tmp, 'parts');
+  put(path.join(k, 'scripts', 'a.mjs'), HEAD + "import { x } from './lib.mjs';\n");
+  put(path.join(k, 'scripts', 'lib.mjs'), HEAD + 'export const x = 1;\n');
+  put(path.join(k, 'scripts', 'free.mjs'), HEAD);
+  for (const n of ['a', 'lib', 'free']) put(path.join(k, 'scripts', 'tests', `test-${n}.mjs`), HEAD);
+  const parts = (rows2) => `# 架空\n\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n${rows2.join('\n')}\n\n## phase 3 数える\n\n${STEPS}`;
+  put(path.join(k, 'SKILL.md'), parts(['| `scripts/a.mjs` | 数える | 3-1 |', '| `scripts/lib.mjs` | 部品 | なし(ほかのスクリプトが読む) |']));
+  assert.equal(run(path.join(k, 'SKILL.md')).status, 0, 'ほかのスクリプトが import する部品の「なし(ほかのスクリプトが読む)」は 0');
+  put(path.join(k, 'SKILL.md'), parts(['| `scripts/a.mjs` | 数える | 3-1 |', '| `scripts/free.mjs` | 部品 | なし(ほかのスクリプトが読む) |']));
+  const r6 = run(path.join(k, 'SKILL.md'));
+  assert.ok(rows(r6).length === 1 && r6.stdout.includes('import しない'), `どのスクリプトも import しない部品は外れ: ${r6.stdout}`);
+  // 動的な import(new URL('./<名前>', import.meta.url).href) で読む部品は 0、子のプロセスで実行するだけの部品は外れ。
+  put(path.join(k, 'scripts', 'a.mjs'), HEAD + "const { y } = await import(new URL('./free.mjs', import.meta.url).href);\n");
+  put(path.join(k, 'SKILL.md'), parts(['| `scripts/a.mjs` | 数える | 3-1 |', '| `scripts/free.mjs` | 部品 | なし(ほかのスクリプトが読む) |']));
+  assert.equal(run(path.join(k, 'SKILL.md')).status, 0, '動的な import で読む部品は 0');
+  put(path.join(k, 'scripts', 'a.mjs'), HEAD + "spawnSync(process.execPath, [path.join(here, 'free.mjs')]);\n");
+  assert.equal(run(path.join(k, 'SKILL.md')).status, 1, '子のプロセスで実行するだけの部品は外れ');
+  // 子のプロセスで実行する部品の「なし(ほかのスクリプトが実行する)」は、ファイルの名前だけの文字列で実行するときだけ 0。
+  put(path.join(k, 'scripts', 'a.mjs'), HEAD + "import { spawnSync } from 'node:child_process';\nspawnSync(process.execPath, [path.join(here, 'free.mjs')]);\n");
+  put(path.join(k, 'SKILL.md'), parts(['| `scripts/a.mjs` | 数える | 3-1 |', '| `scripts/free.mjs` | 部品 | なし(ほかのスクリプトが実行する) |']));
+  assert.equal(run(path.join(k, 'SKILL.md')).status, 0, '子のプロセスで実行する部品の「なし(ほかのスクリプトが実行する)」は 0');
+  put(path.join(k, 'scripts', 'a.mjs'), HEAD + "import { spawnSync } from 'node:child_process';\n// free.mjs を呼ぶ\nconsole.error('scripts/free.mjs があるかを確かめる');\n");
+  const r10 = run(path.join(k, 'SKILL.md'));
+  assert.ok(rows(r10).length === 1 && r10.stdout.includes('子のプロセスで実行しない'), `コメントと長い文字列の中にだけ名前がある部品は外れ: ${r10.stdout}`);
+
+  // 全体の決まりが使うスクリプトと、ユーザーに実行してもらうスクリプト
+  const q = path.join(tmp, 'overview');
+  for (const n of ['a', 'u']) { put(path.join(q, 'scripts', `${n}.mjs`), HEAD); put(path.join(q, 'scripts', 'tests', `test-${n}.mjs`), HEAD); }
+  const USER = '### step 3-5 ユーザーに書いてもらう [ユーザー確認]\n\n```bash\nnode "<SKILL.md があるフォルダ>/scripts/u.mjs" "<x>"\n```\n';
+  const ov = (rule, rowsQ) => `# 架空\n\n## 全体像\n\n${rule}\n\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n${rowsQ.join('\n')}\n\n## phase 3 数える\n\n${STEPS}\n${USER}`;
+  put(path.join(q, 'SKILL.md'), ov('- 読むときは、`node "<SKILL.md があるフォルダ>/scripts/a.mjs" "<x>"` を実行する。', ['| `scripts/a.mjs` | 読む | なし(全体の決まりが使う) |', '| `scripts/u.mjs` | 書く | 3-5 |']));
+  const r11 = run(path.join(q, 'SKILL.md'));
+  assert.equal(r11.status, 0, `全体像が書くスクリプトの「なし(全体の決まりが使う)」と、コマンドを見せる [ユーザー確認] の step は 0: ${r11.stdout}`);
+  put(path.join(q, 'SKILL.md'), ov('- 読むときは、ファイルを読むツールで読む。', ['| `scripts/a.mjs` | 読む | なし(全体の決まりが使う) |', '| `scripts/u.mjs` | 書く | 3-5(ユーザーが実行する) |']));
+  const r12 = run(path.join(q, 'SKILL.md'));
+  assert.ok(rows(r12).length === 2 && r12.stdout.includes('全体像が「scripts/a.mjs」を書かない') && r12.stdout.includes('使う step「3-5(ユーザーが実行する)」'), `全体像が書かないスクリプトの「なし(全体の決まりが使う)」と、括弧の添え書きを 1 つだけ持つ step は外れ: ${r12.stdout}`);
 
   // 呼び方
   const e = path.join(tmp, 'calls');
