@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の step 7-1 のコマンドを、依頼の出力先のフォルダが相対パス(使い方の例の projects/sample-shop/e2e/ の形)のときに、依頼を受けたフォルダで流すと、終了コード 0 になることを確かめる(作業フォルダにアプリのリポジトリのパスを渡すと、相対パスが二重につながって中止したため)
+// 目的: SKILL.md の全体の決まりが決める step 7-1 のコマンドを、依頼の出力先のフォルダが相対パス(使い方の例の projects/sample-shop/e2e/ の形)のときに、依頼を受けたフォルダで流すと、終了コード 0 になることを確かめる(作業フォルダにアプリのリポジトリのパスを渡すと、相対パスが二重につながって中止したため)
 // 引数: なし
 // 読むもの: スキルのフォルダの SKILL.md と scripts/check-final-outputs.mjs と scripts/make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -14,10 +14,10 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = path.join(here, '..', '..');
 const text = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
-const step = text.slice(text.indexOf('### step 7-1 '));
-// step 7-1 のコマンドの行(バッククォートで囲んだ node の行)を取る
+const step = text.slice(text.indexOf('## 全体像'), text.indexOf('### 開始時の入力'));
+// 全体の決まりの、step 7-1 のコマンドの行(バッククォートで囲んだ node の行)を取る
 const cmd = /`(node "<SKILL\.md があるフォルダ>\/scripts\/check-final-outputs\.mjs"[^`]*)`/.exec(step);
-assert.ok(cmd, 'step 7-1 が check-final-outputs.mjs のコマンドを持つ');
+assert.ok(cmd, '全体の決まりが、step 7-1 の check-final-outputs.mjs のコマンドを持つ');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-final-outputs-relative-test-'));
 try {
   const repo = path.join(tmp, 'projects', 'sample-shop');

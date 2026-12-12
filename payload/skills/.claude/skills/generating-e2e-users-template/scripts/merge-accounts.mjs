@@ -199,18 +199,31 @@ export const DISPLAY_NAME = /^集めたアカウントの一覧-\d{3}\.txt$/;
 
 // step 4-1 で質問の前に見せる文面を、行の一覧にする。前置きの行、アカウントごとの塊、宣言したファイルの外にある ID の一覧の順に並べ、塊ごとの行の一覧の一覧を返す
 export function displayBlocks(list) {
+  const s = list.scope;
+  const head = headLines(list, true);
+  const blocks = head.length > 0 ? [[...head, '']] : [];
+  return [...blocks, ...accountBlocks(list, s)];
+}
+
+// step 4-1 の前置きの行。step 6-1 の show-user-command.mjs も同じ字の行を出すために使う。withScope が偽のときは、読んだ問い合わせの行と宣言したファイルの行を出さない(step 6-1 の表示はこの 2 行を持たないため)
+export function headLines(list, withScope) {
   const head = [];
   const s = list.scope;
   if (s.dbNotRead) head.push(`DB を読まなかった理由: ${s.dbNotRead.reason}`, `直し方: ${s.dbNotRead.fix}`);
   // 根拠の「DB の <何回目> 回目の結果の <行の番号> 行目」が、どの問い合わせの結果かを、表示の中で分かるようにするため
-  if (s.query) head.push(`読んだ問い合わせ: ${s.query}`);
+  if (withScope && s.query) head.push(`読んだ問い合わせ: ${s.query}`);
   if (list.sameRoleCount > 0) head.push(`ROLE が同じ利用者の数: ${list.sameRoleCount} 人(区分を足したあとも ROLE がほかの利用者と同じで、ROLE で役割を区別できない利用者)`);
   if (list.dbCount && list.dbCount.rows !== list.dbCount.people) head.push(`DB の行の数と利用者の数が合わない: 行 ${list.dbCount.rows}、利用者 ${list.dbCount.people} 人(利用者の表に、同じ利用者の行が 2 つ以上ある。有効期間ごとの行など)`);
   if (list.notChecked && list.notChecked.length > 0) head.push(`削除のフラグと有効期間を見ていない: 列 ${list.notChecked.join('、')}(この列の値で無効の利用者を除いていない)`);
   const fileOnly = list.accounts.filter((a) => a.fileOnlyPermissions.length > 0).length;
   if (fileOnly > 0) head.push(`ファイルにだけある権限を持つ利用者の数: ${fileOnly} 人(ファイルの権限が、DB のその利用者の権限にないので、ROLE に並べていない)`);
-  if (s.declared) head.push(`宣言したファイル: ${s.declared.path}:${s.declared.line}「${s.declared.quote}」`);
-  const blocks = head.length > 0 ? [[...head, '']] : [];
+  if (withScope && s.declared) head.push(`宣言したファイル: ${s.declared.path}:${s.declared.line}「${s.declared.quote}」`);
+  return head;
+}
+
+// アカウントごとの塊と、宣言したファイルの外にある ID の一覧の塊
+function accountBlocks(list, s) {
+  const blocks = [];
   for (const a of list.accounts) {
     blocks.push([
       `**${a.name}**`,
