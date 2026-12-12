@@ -2,13 +2,18 @@
 // 目的: e2e のフォルダが前の形の一式かを見分け、前の形のときは、定義 assets/e2e-layout.json の表 legacy のうち、一式に実際にある行を、移す手順として出す(step 2-3)。ファイルの名前だけを見て、中身を読まず、動かさず、消さない(移すのは使う人)
 // 引数: なし(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: カレントのフォルダの直下と、定義の legacy の行のフォルダの名前の一覧。scripts/e2e-layout.mjs が読む assets/e2e-layout.json
-// 書くもの: なし(前の形のときは、1 行目「前の形の一式: <e2e のフォルダ>」と、移すものごとの「移す: <前の形のパス> → <新しい形のパス>」の行を標準出力に出す。前の形でないときは「前の形の一式でない」の 1 行)
+// 書くもの: なし(前の形のときは、1 行目「前の形の一式: <e2e のフォルダ>」と、移すものごとの「移す: <前の形のパス> → <新しい形のパス>」の行を標準出力に出す。前の形でないときは「前の形の一式でない」の 1 行。終了コード 1 と 2 のときは、標準エラーに、中止の表示に写す「理由: <起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す)
 // 終了コード: 0 は前の形の一式でない、1 は前の形の一式(移す手順を出した)、2 は引数の誤りか、定義を読めない
 // 前の形の一式: 直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs がある。
 import fs from 'node:fs';
 import path from 'node:path';
 
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+// 中止するときに、中止の表示に写す理由と、ユーザーが次にすることの 2 行を標準エラーに出して終える。
+const abort = (code, reason, next) => { console.error(`理由: ${reason}\nユーザーが次にすること: ${next}`); process.exit(code); };
+const stop = (m) => {
+  console.log(`呼び出しの誤り: ${m}`);
+  abort(2, `前の形の一式を見分けるスクリプトの呼び出しが誤っているか、定義を読めない(呼び出しの誤り: ${m})。`, 'スキルのフォルダに `assets/e2e-layout.json` があるかを確かめ、なければ、スキルを入れ直してから、もう一度依頼する。');
+};
 if (process.argv.length > 2) stop('find-legacy-layout.mjs(引数を取らない)');
 // 直下の 4 ファイルと、前の形から移す表は、3 つのスキルが同じ中身で持つ定義から読む。定義を読めないときは import が投げるので、2 で終える。
 let layout, e2ePath;
@@ -37,7 +42,7 @@ const fill = (to, names, got) => names.reduce((x, n, i) => x.split(n).join(got[i
 // tests/ の 試し-<ID>.e2e.* は、試しの間だけのファイルで、移す表に当たらないので数えない。
 const AUX = '<補助の設定ファイル>';
 const rows = layout.legacy.map((r, at) => ({ ...r, at, ...patternOf(r.from) })).filter((r) => r.from !== AUX);
-// 記録-土台.md を 記録-<工程>.md より先に当て、tests/準備の確かめ-<工程>.e2e.ts を tests/<工程>-<ID>.e2e.ts より先に当てる。
+// 工程によらない前の記録のファイル(定義の legacy の、info/記録.md へ移す行)を 記録-<工程>.md より先に当て、工程によらない前の準備の確かめのファイル(lib/準備の確かめ.e2e.ts へ移す行)を tests/準備の確かめ-<工程>.e2e.ts より先に当て、tests/準備の確かめ-<工程>.e2e.ts を tests/<工程>-<ID>.e2e.ts より先に当てる。
 rows.sort((a, b) => a.names.length - b.names.length || b.from.length - a.from.length);
 const list = (d) => { try { return fs.readdirSync(d === '' ? '.' : d); } catch { return []; } };
 const used = new Set();
@@ -63,4 +68,7 @@ moves.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 console.log(`前の形の一式: ${process.cwd()}`);
 // 定義の行が note を持つときは、ファイルを移すだけで済まない手順として、移す行の次に出す。
 for (const [at, from, to] of moves) { console.log(`移す: ${from} → ${to}`); if (layout.legacy[at].note) console.log(`  あわせて: ${layout.legacy[at].note}`); }
-process.exit(1);
+// 中止の表示の移す手順は、標準出力の「移す:」の行のすべてとし、note を持つ行は、その note を括弧で添える。
+const steps = moves.map(([at, from, to]) => `移す: ${from} → ${to}${layout.legacy[at].note ? `(あわせて: ${layout.legacy[at].note})` : ''}`).join('、');
+abort(1, `${process.cwd()} が前の形の一式で、このスキルの置き場(info/、lib/、cases/<工程>/、secrets/、work/、reports/)と違う。`,
+  `次の移す手順のとおりに、ファイルとフォルダを新しい置き場に移し(このスキルは移さず、消さない)、リポジトリの外に前のパスワードのファイルがあるときは、その中身を \`secrets/users.env\` の利用者ごとの 3 行(\`E2E_USER_<名前>_ID\`、\`_ROLE\`、\`_PASSWORD\`)の形に書き直して置いてから、setting-up-e2e-test-harness から実行し直し、もう一度依頼する。移す手順: ${steps || 'なし'}`);

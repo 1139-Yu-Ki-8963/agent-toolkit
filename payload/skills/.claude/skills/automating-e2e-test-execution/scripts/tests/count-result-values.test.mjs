@@ -50,6 +50,14 @@ test('5 つの値のどれでもない値の行は、その ID を出して終�
   assert.equal(r.status, 1);
   assert.match(r.stdout, /- 結果の件数: 合格 2 件、不合格\(アプリの不具合の候補\) 1 件、保留 3 件/);
   assert.match(r.stderr, /5 つの値のどれでもない行: TC-007、TC-008。直し方: /);
+  assert.match(r.stderr, /^理由: 結果のファイル `.+結果-\d+\.md` の列「結果\(合格、不合格、保留\)」の値ごとの行の数を数えられない\(.*TC-007、TC-008\)。$/m);
+  assert.match(r.stderr, /^ユーザーが次にすること: 結果のファイル `.+結果-\d+\.md` の列「結果\(合格、不合格、保留\)」の値を確かめてから、もう一度依頼する。$/m);
+});
+
+test('終了コード 0 のときは、中止の 2 行を出さない', () => {
+  const r = run(file(`${head}${ROWS.join('\n')}\n`));
+  assert.equal(r.status, 0);
+  assert.doesNotMatch(r.stderr, /^(理由|ユーザーが次にすること): /m);
 });
 
 test('表か列がないファイルと、ないファイルと、引数の誤りは、終了コード 2 で直し方を出す', () => {
@@ -61,4 +69,10 @@ test('表か列がないファイルと、ないファイルと、引数の誤�
   assert.match(oldCol.stderr, /列「ID」か「結果\(合格、不合格、保留\)」がない/);
   assert.equal(run(path.join(tmp, 'ない.md')).status, 2);
   assert.equal(run().status, 2);
+  // 終了コード 2 のときも、理由とユーザーが次にすることの 2 行を出す。
+  for (const r of [noTable, oldCol, run(path.join(tmp, 'ない.md')), run()]) {
+    assert.match(r.stderr, /^理由: 結果のファイル.*の値ごとの行の数を数えられない\(.+\)。$/m);
+    assert.match(r.stderr, /^ユーザーが次にすること: .+/m);
+  }
+  assert.match(noTable.stderr, /^理由: .*\(.*表がない\)。$/m);
 });

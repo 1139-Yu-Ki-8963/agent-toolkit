@@ -77,6 +77,8 @@ function run(dir, args, mode = {}) {
 // 最後の行の JSON を確かめるため、標準出力の最後の行を JSON として読み、読めないときは null を返す。
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
 const F2 = 'cases/結合/結合-TC-002.e2e.ts';
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
@@ -121,14 +123,17 @@ try {
 
   r = run(setup(), ['結合']);
   check('--ids がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
+  check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
   r = run(setup(), ['結合', '--ids', 'TC-001', '--all']);
   check('知らない引数は終了コード 2', r.status === 2 && /--all/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--ids', 'TC-003']);
   check('テストのファイルがなければ終了コード 2', r.status === 2 && /結合-TC-003/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  check('読むファイルがないときの中止は、理由に誤りの中身を持つ', aborts(r) && /^理由: .*結合-TC-003/m.test(r.stderr), r.stderr);
   // 古い report.json しかない形を作るため、前の実行の report.json を置く。
   dir = setup({ 'work/results/repeat/結合-TC-001/report.json': JSON.stringify({ run: { status: 'passed', summary: {}, errors: [], results: [] } }) });
   r = run(dir, ['結合', '--ids', 'TC-001'], { noReport: ['work/results/repeat/結合-TC-001'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
+  check('実行のあとの中止も、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

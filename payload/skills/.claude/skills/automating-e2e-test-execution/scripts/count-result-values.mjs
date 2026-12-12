@@ -1,16 +1,23 @@
 #!/usr/bin/env node
-// 目的: 結果のファイル cases/<工程>/結果-<番号>.md の列「結果(合格、不合格、保留)」の値ごとの行の数を数え、終わりの条件の結果の行「- 結果の件数: …」を作る(step 7-12)
+// 目的: 結果のファイル cases/<工程>/結果-<番号>.md の列「結果(合格、不合格、保留)」の値ごとの行の数を数え、終わりの条件の結果の行「- 結果の件数: …」を作る(step 7-9)
 // 引数: "<結果のファイルのパス>"
 // 読むもの: 結果のファイルの最初の表の、列「ID」と「結果(合格、不合格、保留)」だけ
 // 書くもの: なし(標準出力に、5 つの結果の値ごとの「<値>: <数> 件」の行と、「- 結果の件数: 合格 <数> 件、不合格(アプリの不具合の候補) <数> 件、保留 <数> 件」の行を出す。ID と数のほかの字は出さない)
-// 終了コード: 0 は数えられた、1 は 5 つの値のどれでもない値の行がある(その行の ID を標準エラーに出す)、2 は呼び出しの誤りか、ファイルを読めないか、表か列がない
+// 終了コード: 0 は数えられた、1 は 5 つの値のどれでもない値の行がある(その行の ID を標準エラーに出す)、2 は呼び出しの誤りか、ファイルを読めないか、表か列がない。0 でないときは中止し、標準エラーに「理由: 」の行と「ユーザーが次にすること: 」の行を出す
 import fs from 'node:fs';
+import path from 'node:path';
 
 const RESULT = '結果(合格、不合格、保留)';
 // 結果の値は、write-results-md.mjs が書く 5 つの形だけとする。
 const VALUES = ['合格', '不合格(アプリの不具合の候補)', '保留(テストケースの修正の提案がある)', '保留(設計書への質問がある)', '保留(テストケースの修正の提案がある、設計書への質問がある)'];
 const [file, ...extra] = process.argv.slice(2);
-const stop = (m, fix) => { console.error(`${m}。直し方: ${fix}`); process.exit(2); };
+// 中止するときは、誤りの行のあとに、理由とユーザーが次にすることの 2 行を標準エラーに出す。結果のファイルのパスは、引数の値で埋める。
+const abortLines = (first) => {
+  const at = file ? ` \`${path.resolve(file)}\` ` : '';
+  console.error(`理由: 結果のファイル${at}の列「${RESULT}」の値ごとの行の数を数えられない(${first})。`);
+  console.error(`ユーザーが次にすること: 結果のファイル${at}の列「${RESULT}」の値を確かめてから、もう一度依頼する。`);
+};
+const stop = (m, fix) => { console.error(`${m}。直し方: ${fix}`); abortLines(m); process.exit(2); };
 if (!file || extra.length > 0) stop('呼び出しの誤り: 引数が <結果のファイルのパス> の 1 つでない', 'node "<SKILL.md があるフォルダ>/scripts/count-result-values.mjs" "<結果のファイルのパス>" の形で実行する');
 let text;
 try { text = fs.readFileSync(file, 'utf8'); } catch { stop(`${file} を読めない`, 'step 6-1 の標準出力の 1 行目の結果のファイルのパスを渡す'); }
@@ -47,5 +54,6 @@ const held = VALUES.filter((v) => v.startsWith('保留')).reduce((n, v) => n + c
 console.log(`- 結果の件数: 合格 ${count['合格']} 件、不合格(アプリの不具合の候補) ${count['不合格(アプリの不具合の候補)']} 件、保留 ${held} 件`);
 if (odd.length) {
   console.error(`列「${RESULT}」が 5 つの値のどれでもない行: ${odd.join('、')}。直し方: step 6-1 の write-results-md.mjs で結果のファイルを書き直す`);
+  abortLines(`列「${RESULT}」が 5 つの値のどれでもない行: ${odd.join('、')}`);
   process.exit(1);
 }

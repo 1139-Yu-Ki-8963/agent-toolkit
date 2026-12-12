@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 目的: テストの架空の入力(scripts/tests/report-fixtures.mjs の見本「図書の貸し出し」)で render-results-html.mjs を流し、テスト結果のレポートの見本を書く。guide.html の章「skill出力の見本」に使う
+// 目的: テストの架空の入力(scripts/tests/report-sample/report-fixtures.mjs の見本「図書の貸し出し」)で render-results-html.mjs を流し、テスト結果のレポートの見本を書く。guide.html の章「skill出力の見本」に使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/report-fixtures.mjs、scripts/render-results-html.mjs
+// 読むもの: scripts/tests/report-sample/report-fixtures.mjs、scripts/render-results-html.mjs
 // 書くもの: <見本のフォルダ>/結果-結合-2.html。途中で <見本のフォルダ>/.work/ に架空の e2e のフォルダを作り、終わる前に消す
 // 終了コード: 0 は書けた、1 はレポートを書けなかった、2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SETS } from './tests/report-fixtures.mjs';
+import { SETS } from './tests/report-sample/report-fixtures.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 if (process.argv.length !== 3) {

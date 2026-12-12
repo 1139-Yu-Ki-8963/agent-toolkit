@@ -3,7 +3,7 @@
 // 引数: <工程> --ids <ID,ID,...> [--retries](<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/<工程>-<ID>.e2e.ts、package.json の scripts
 // 書くもの: work/results/repeat/<工程>-<ID>/、work/results/retry/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、ID ごとの合格の回数と retries の status の JSON を出す
-// 終了コード: 0 は実行できた、2 は呼び出しの誤りか、読むファイルがない
+// 終了コード: 0 は実行できた、2 は呼び出しの誤りか、読むファイルがない(中止する。標準出力の 1 行目に呼び出しの誤りの行を出し、標準エラーに「理由: 」の行と「ユーザーが次にすること: 」の行を出す)
 // 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/ に書く。e2e の実行の結果は work/results/ の下に書く。標準出力の最後の行は、ID ごとの合格の回数と retries の status の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,13 @@ import { spawnSync } from 'node:child_process';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...rest] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+// 中止するときは、呼び出しの誤りの行を標準出力に出し、理由とユーザーが次にすることの 2 行を標準エラーに出す。
+const stop = (m) => {
+  console.log(`呼び出しの誤り: ${m}`);
+  console.error(`理由: 続けて実行するスクリプトの呼び出しが誤っているか、読むファイルがない(${m})。`);
+  console.error('ユーザーが次にすること: 実行の結果の要約の落ちたテストの ID を確かめてから、もう一度依頼する。');
+  process.exit(2);
+};
 const USAGE = 'repeat-failed-tests.mjs <工程> --ids <ID,ID,...> [--retries]';
 let ids = [];
 let retries = false;

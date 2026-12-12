@@ -74,6 +74,8 @@ function run(dir, args, mode = {}) {
 }
 // 最後の行の JSON を確かめるため、標準出力の最後の行を JSON として読み、読めないときは null を返す。
 const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return null; } };
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 // setup の files で、元の md の中身を渡すときのキー。
 const MD = '<元の md>';
 
@@ -108,6 +110,39 @@ try {
   check('落ちた実行のあとも、4 つの実行を最後まで行う', JSON.stringify(r.calls) === JSON.stringify(want) && j && j.runs.length === 4, `呼び出し ${r.calls.length} 回`);
   check('落ちたテストの ID、ファイル、status を出す', j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'cases/結合/結合-TC-002.e2e.ts', status: 'failed' }]), r.stdout);
   check('実行ごとの合否を出す(all-1、all-2、TC-002 の single が不合格、TC-001 の single が合格)', j && j.runs.map((x) => x.passed).join(',') === 'false,false,true,false', r.stdout);
+  check('仕分け.md がないときは、remaining が落ちたテストの ID のすべてを重ねずに持つ', j && JSON.stringify(j.remaining) === JSON.stringify(['TC-002']), r.stdout);
+
+  // remaining: 仕分けの ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)の ID を除く。
+  // 仕分けの表を、ID、落ちた実行、分類、原因の列と、渡した行で作る。
+  const sorting = (rows) => `# 結合の失敗の仕分け\n\n| ID | 落ちた実行 | 分類 | 原因 |\n|---|---|---|---|\n${rows.map((x) => `| ${x.join(' | ')} |`).join('\n')}\n`;
+  const both = { fail: ['cases/結合/結合-TC-001.e2e.ts', 'cases/結合/結合-TC-002.e2e.ts'] };
+  // 例 1(注文の一覧): TC-001 はアプリの不具合、TC-002 は前の回がアプリの不具合で最後の行がコードの誤り。
+  dir = setup({ 'cases/結合/仕分け.md': sorting([['TC-001', 'work/results/all-1', 'アプリの不具合', '状態が「受付」のまま'], ['TC-002', 'work/results/all-1', 'アプリの不具合', '保存のボタンが出ない'], ['TC-002', 'work/results/all-1', 'コードの誤り', 'ロケーターが違う']]) });
+  r = run(dir, ['結合'], both);
+  j = last(r);
+  check('remaining は、最後の行がアプリの不具合の ID を除き、最後の行がコードの誤りの ID を残す', r.status === 1 && j && JSON.stringify(j.remaining) === JSON.stringify(['TC-002']), r.stdout);
+  // 例 2(返却の一覧): 保留(テストケースの修正の提案)と保留(設計書への質問)の ID は除き、すべて除くと remaining は空。
+  dir = setup({ 'cases/結合/仕分け.md': sorting([['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '返金の欄が出ない'], ['TC-002', 'work/results/all-1', '保留(設計書への質問)', '並び順が設計書と違う']]) });
+  r = run(dir, ['結合'], both);
+  j = last(r);
+  check('落ちた ID のすべてが保留なら、終了コード 1 で remaining が空', r.status === 1 && j && JSON.stringify(j.remaining) === JSON.stringify([]), r.stdout);
+  // 例 3(注文の店員か店長): 同じ回の役割の行の 1 つが時々落ちるなら残し、すべてがアプリの不具合か保留なら除く。前の回の、原因が「役割 」で始まらない行は同じ回に入れない。
+  dir = setup({ 'cases/結合/仕分け.md': sorting([['TC-001', 'work/results/all-1', 'アプリの不具合', '役割 店員: 状態が「受付」のまま'], ['TC-001', 'work/results/all-1', '時々落ちる', '役割 店長: 一覧の読み込みが遅い'], ['TC-002', 'work/results/all-1', 'コードの誤り', 'ロケーターが違う'], ['TC-002', 'work/results/all-1', 'アプリの不具合', '役割 店員: 返金できない'], ['TC-002', 'work/results/all-1', '保留(テストケースの修正の提案)', '役割 店長: 返金の欄が出ない']]) });
+  r = run(dir, ['結合'], both);
+  j = last(r);
+  check('同じ回の役割の行に直す行が残る ID は remaining に残し、すべてがアプリの不具合か保留の ID は除く', r.status === 1 && j && JSON.stringify(j.remaining) === JSON.stringify(['TC-001']), r.stdout);
+  // 仕分けに落ちていない ID の行があっても、remaining は落ちたテストの ID だけを持つ。
+  dir = setup({ 'cases/結合/仕分け.md': sorting([['TC-001', 'work/results/all-1', 'コードの誤り', 'ロケーターが違う']]) });
+  r = run(dir, ['結合'], { fail: ['cases/結合/結合-TC-002.e2e.ts'] });
+  j = last(r);
+  check('remaining は落ちたテストの ID だけを持つ', r.status === 1 && j && JSON.stringify(j.remaining) === JSON.stringify(['TC-002']), r.stdout);
+  dir = setup({ 'cases/結合/仕分け.md': sorting([]) });
+  r = run(dir, ['結合']);
+  j = last(r);
+  check('すべて合格なら remaining は空', r.status === 0 && j && JSON.stringify(j.remaining) === JSON.stringify([]), r.stdout);
+  dir = setup({ 'cases/結合/仕分け.md': '# 結合の失敗の仕分け\n\n| ID | 原因 |\n|---|---|\n' });
+  r = run(dir, ['結合']);
+  check('仕分けの表に列「分類」がなければ、テストを実行せずに終了コード 2', r.status === 2 && /分類/.test(r.first) && r.calls.length === 0 && aborts(r), `${r.status} ${r.stderr}`);
 
   dir = setup({ 'cases/結合/結合-TC-009.e2e.ts': 'expect(1);\n' });
   r = run(dir, ['結合']);
@@ -169,8 +204,14 @@ try {
   r = run(dir, ['結合']);
   check('すべての行が実行しない行なら終了コード 2', r.status === 2 && /実行する行が 0 行/.test(r.first), `${r.status} ${r.first}`);
 
+  check('実行する行が 0 行の中止は、理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
+
   r = run(setup(), []);
   check('引数がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
+  check('引数の誤りの中止は、理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
+  dir = setup();
+  r = run(dir, ['結合', '余り']);
+  check('ユーザーが次にすることは、e2e のフォルダの package.json と、工程の場所のファイルのパスを持つ', r.status === 2 && r.stderr.includes(`ユーザーが次にすること: \`${path.join(fs.realpathSync(dir), 'package.json')}\``) && r.stderr.includes(path.join(fs.realpathSync(dir), 'cases', '結合', 'テストケースの場所.txt')), r.stderr);
   r = run(setup({ [MD]: '| 番号 | 確かめること |\n|---|---|\n| 1 | a |\n' }), ['結合']);
   check('列「ID」がなければ終了コード 2', r.status === 2 && /ID/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup({ 'package.json': '{"scripts":{}}' }), ['結合']);
@@ -180,6 +221,7 @@ try {
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合'], { runErrors: ['work/results/all-1'] });
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
+  check('落ちたが行の ID がないときの中止は、理由に誤りの中身を持つ', aborts(r) && /^理由: .*行の ID がない/m.test(r.stderr), r.stderr);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

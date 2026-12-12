@@ -26,6 +26,8 @@ const w = (dir, p, s) => {
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
 // 出力から「終わりの条件 <名前>: 終了コード <数>」の数を取り、条件ごとの終了コードを比べるため。
 const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 const SECRET = 'secret-value-123';
 // secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
 const user = (key, id, role, pw) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
@@ -88,6 +90,9 @@ try {
   check('all-1 の report は 0', code(r2.stdout, 'all-1 の report') === '0', r2.stdout.trim());
   check('表にない行のファイルを出す', /結合-TC-009\.e2e\.ts: テストケースの md にない行のファイル/.test(r2.stdout), r2.stdout.trim());
   check('仕分けは 1', code(r2.stdout, '仕分け') === '1', r2.stdout.trim());
+  // 終了コードが 0 でなかった条件の名前を、出力の行から集め、理由の行の一覧と比べる。
+  const badNames = [...r2.stdout.matchAll(/^終わりの条件 (.+): 終了コード [12]$/gm)].map((m) => m[1]);
+  check('終了コード 1 の中止は、標準エラーに、0 でなかった条件の名前の一覧を持つ理由と、ユーザーが次にすることの 2 行を出す', aborts(r2) && r2.stderr.includes(`理由: 終わりの条件 ${badNames.join('、')} の終了コードが 0 でない。`) && !badNames.includes('all-1 の report') && !r2.stderr.includes(SECRET), r2.stderr);
   check('静的な確かめは 1 で、違反の行を出す', code(r2.stdout, '静的な確かめ') === '1' && /結合-TC-002\.e2e\.ts: expect がない/.test(r2.stdout), r2.stdout.trim());
   check('秘密の値は 1 で、値を出さない', code(r2.stdout, '秘密の値') === '1' && !r2.stdout.includes(SECRET), r2.stdout.trim());
   check('試しのファイルは 1', code(r2.stdout, '試しのファイル') === '1', r2.stdout.trim());
@@ -296,6 +301,7 @@ try {
   // 呼び出しの誤り: 工程がない。
   const r3 = run(ok);
   check('工程がないと 2', r3.status === 2 && r3.stderr.split('\n')[0].startsWith('呼び出しの誤り') && r3.stdout === '', `終了コード ${r3.status}`);
+  check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r3), r3.stderr);
 
   // 読むファイルがない: all-1 の report.json と、1 ファイルずつ実行した結果。
   const miss = path.join(tmp, 'miss');
@@ -306,6 +312,7 @@ try {
   const r4 = run(miss, '結合');
   const first = r4.stderr.split('\n')[0];
   check('report.json がないと 2 で、1 行目に理由', r4.status === 2 && first.includes('all-1 の report') && first.includes('work/results/all-1/report.json'), `終了コード ${r4.status}、1 行目 ${first}`);
+  check('終了コード 2 の中止は、理由に、0 でなかった条件の名前と、読めなかった理由を持つ', aborts(r4) && /^理由: 終わりの条件 all-1 の report、.*single の report.* の終了コードが 0 でない\(終わりの条件 all-1 の report: .*work\/results\/all-1\/report\.json/m.test(r4.stderr), r4.stderr);
   check('1 ファイルずつの結果が 0 件なら 2', code(r4.stdout, 'single の report') === '2' && code(r4.stdout, 'single の rows') === '2', r4.stdout.trim());
   check('ほかの条件は 0', code(r4.stdout, 'all-2 の report') === '0' && code(r4.stdout, '仕分け') === '0', r4.stdout.trim());
 

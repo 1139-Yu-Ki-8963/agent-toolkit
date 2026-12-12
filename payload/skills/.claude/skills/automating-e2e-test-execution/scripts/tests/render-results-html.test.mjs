@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-results-html.mjs が、report-fixtures.mjs の見本から、件数と伏せ字の合うレポートを書くかと、上書きしないかを確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の render-results-html.mjs と report-fixtures.mjs
+// 読むもの: このテストの 1 つ上の render-results-html.mjs と、見本のフォルダ report-sample/ の report-fixtures.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { write, LONG_ID } from './report-fixtures.mjs';
+import { write, LONG_ID } from './report-sample/report-fixtures.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'render-results-html.mjs');
@@ -17,6 +17,8 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'render-resul
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 // レポートの id summary の JSON の塊を読み、件数を見本と比べるため。
 const summaryOf = (html) => JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
 // 2 つの文字列の定数を、ファイルの文の中から取り出して値にする。
@@ -49,6 +51,7 @@ try {
     check(`${name}: 結果の値は 3 つだけを出す`, !/実行前|pill r-none/.test(html[name].split('</style>')[1] ?? ''), '3 つのほかの値がある');
     const again = run(s.e2e, s.stage, s.md);
     check(`${name}: 同じ名前のファイルがあると、上書きせずに終了コード 1`, again.status === 1 && /^既にある: /.test(again.stdout) && fs.readFileSync(path.join(s.e2e, out), 'utf8') === html[name], `終了コード ${again.status}: ${again.stdout}`);
+    check(`${name}: 終了コード 1 の中止は、標準エラーに、既にあるレポートのパスを持つ理由と、ユーザーが次にすることの 2 行を出す`, aborts(again) && again.stderr.includes(`理由: ${path.join(fs.realpathSync(s.e2e), out)} が既にあり、上書きしない。`) && /^ユーザーが次にすること: 前のレポートを別の場所に写して消してから/m.test(again.stderr), again.stderr);
   }
 
   // 見本 1(図書の貸し出し): 記録の最後の節だけを読み、提案、判定、trace.md のリンクを出す。確かめることと期待結果は、元の md から引く。
@@ -90,6 +93,7 @@ try {
   // 呼び出しの誤りと、形が違う入力は、終了コード 2 で書かない。
   const s = sets['貸し出し'];
   check('引数がないと終了コード 2', run(s.e2e).status === 2, '終了コードが 2 でない');
+  check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(run(s.e2e)), '2 行がない');
   check('結果のファイルの名前が 結果-<番号>.md の形でないと終了コード 2', run(s.e2e, '結合', 'cases/結合/テストケース-結合-2.md').status === 2, '終了コードが 2 でない');
   check('レポートの出力先の 3 つ目の引数を受けず、終了コード 2', run(s.e2e, '結合', s.md, 'レポート').status === 2, '終了コードが 2 でない');
   // 形が違う入力の確かめの前に、ループで書いたレポートを消す(書かないことを確かめるため)。
@@ -107,6 +111,7 @@ try {
   check('結果のファイルの行の ID が元の md と違うと終了コード 2', r.status === 2 && /行の ID が/.test(r.stderr), r.stderr);
   r = bad('cases/結合/記録.md', (t) => t.replaceAll('## E2E テストの作成と実行', '## 別の節'));
   check('記録に見出し「E2E テストの作成と実行」の節がないと終了コード 2', r.status === 2 && /節がない/.test(r.stderr), r.stderr);
+  check('形が違う入力の中止は、理由に誤りの中身を持ち、ユーザーが次にすることに工程の場所のファイルのパスを持つ', aborts(r) && /^理由: テスト結果のレポートの HTML を書けないか、読むファイルの形が違う\(.*節がない/m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(s.e2e), 'cases', '結合', 'テストケースの場所.txt')), r.stderr);
   check('終了コード 2 のときは書かない', !fs.existsSync(path.join(s.e2e, s.report)), '書いた');
   // 元の md が字のまま書いたパスワード(secrets/users.env の利用者のパスワード)と利用者の ID は、確かめること、期待結果、実際の結果、提案の元の文の
   // どこにあっても、レポートに書かず「<パスワードの字>」に伏せる。secrets/ のファイルを読めないときは終了コード 2 で書かない。

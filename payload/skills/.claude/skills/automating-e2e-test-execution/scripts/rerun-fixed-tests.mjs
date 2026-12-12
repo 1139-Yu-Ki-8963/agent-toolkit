@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 3-18、5-19)。--outputs なしの --prep は、準備の検査 4 と 5 だけを実行する
+// 目的: 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 3-12、5-13)。--outputs なしの --prep は、準備の検査 4 と 5 だけを実行する
 // 引数: <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける。<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/仕分け.md、テストデータの計画.md、テストケースの場所.txt が指す元の md、lib/auth.setup.e2e.ts、落ちた実行の report.json
 // 書くもの: 実行し直した work/results/ の output、work/logs/rerun-<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、output ごとの合否と落ちたままのテストの ID の JSON を出す
-// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
+// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない(中止する。標準出力の 1 行目に呼び出しの誤りの行を出し、標準エラーに「理由: 」の行と「ユーザーが次にすること: 」の行を出す)
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // スクリプトは、`cases/<工程>/仕分け.md` の ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)のテストを、落ちても落ちたままのテストに数えず、前の実行で落ちたテストがすべてその ID の output は、実行せずに合格にする。
 // ── 確かめる中身の終わり ──
@@ -15,7 +15,19 @@ import { spawnSync } from 'node:child_process';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...rest] = process.argv.slice(2);
-const stop = (m) => { console.log(`呼び出しの誤り: ${m}`); process.exit(2); };
+// 中止するときは、呼び出しの誤りの行を標準出力に出し、理由とユーザーが次にすることの 2 行を標準エラーに出す。
+// ユーザーが次にすることは、--outputs のとき(step 5-13)は output のパスの確かめ、--prep のとき(step 3-12 と、step 5-13 の --prep)は準備の検査 4 と 5 が読むものの確かめとし、
+// <e2e のフォルダ> はカレントのフォルダで埋める。--outputs も --prep もないときは、両方を出す。
+const stop = (m) => {
+  console.log(`呼び出しの誤り: ${m}`);
+  const cwd = process.cwd();
+  const toDo = [];
+  if (outputs.length > 0 || !prep) toDo.push('実行の結果の要約の output のパス');
+  if (prep || outputs.length === 0) toDo.push(`\`${path.join(cwd, 'package.json')}\` の scripts に \`e2e\` と \`prep:check\` があるかと、テストデータの計画、場所のファイルが指す元の md、\`${path.join(cwd, 'lib', 'auth.setup.e2e.ts')}\` があるか`);
+  console.error(`理由: 実行し直しのスクリプトの呼び出しが誤っているか、読むファイルがない(${m})。`);
+  console.error(`ユーザーが次にすること: ${toDo.join('と、')}を確かめてから、もう一度依頼する。`);
+  process.exit(2);
+};
 const USAGE = 'rerun-fixed-tests.mjs <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける)';
 let outputs = [];
 let prep = false;

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: render-results-html.mjs が書いたテスト結果のレポートの HTML の件数とリンクを確かめ、Playwright があるときは幅 375px と 1280px で崩れないかを測る(step 7-8)
+// 目的: render-results-html.mjs が書いたテスト結果のレポートの HTML の件数とリンクを確かめ、Playwright があるときは幅 375px と 1280px で崩れないかを測る(step 7-6)
 // 引数: <工程> <レポートの HTML のパス>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: レポートの HTML、cases/<工程>/ の結果-<番号>.md と仕分け.md と突き合わせ.md と記録.md、Playwright のパッケージ
 // 書くもの: なし(問題を 1 行 1 件で標準出力に出す。幅の確かめを飛ばしたときは「幅の確かめを飛ばした: Playwright がない」の行を出す)
-// 終了コード: 0 は問題なし、1 は問題あり、2 は呼び出しの誤りか読めない、5 はブラウザを起動できない、6 は時間切れかブラウザが落ちた
+// 終了コード: 0 は問題なし、1 は問題あり、2 は呼び出しの誤りか読めない、5 はブラウザを起動できない、6 は時間切れかブラウザが落ちた。1 と 2 は中止し、標準エラーに「理由: 」の行と「ユーザーが次にすること: 」の行を出す(5 と 6 は中止しない)
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // スクリプトは、レポートの件数が md と合うか、リンクの先がすべてあるかを確かめ、Playwright が見つかるときは、幅 375px と 1280px で、7 つの画面(375px では目次を開いた形も)のページの幅、はみ出す要素、高さを測り、画面ごとの測った値を 1 行ずつ出す。
 // スクリプトは、Playwright を、node の `require`、環境変数 `NODE_PATH` のフォルダ、`npm root -g` のフォルダの順に探し、どの場所でも、パッケージ playwright と playwright-core の順に探す。
@@ -30,8 +30,17 @@ const PW_MS = STEP_MS + 5000;
 // render-results-html.mjs の 7 つの画面と同じ順の id で、画面ごとに件数と幅を確かめるため。
 const VIEWS = ['now', 'cases', 'fail', 'hold', 'prop', 'sort', 'log'];
 const RESULT = '結果(合格、不合格、保留)';
-const stop = (m, code = 2) => { console.log(`${code === 2 ? '呼び出しの誤り' : '失敗'}: ${m}`); process.exit(code); };
 const [stage, htmlPath, ...extra] = process.argv.slice(2);
+// 中止する終了コード(1 と 2)のときに、理由とユーザーが次にすることの 2 行を標準エラーに出す。5 と 6 は中止しないので出さない。
+const abortLines = (why, next) => { console.error(`理由: ${why}`); console.error(`ユーザーが次にすること: ${next}`); };
+const stop = (m, code = 2) => {
+  console.log(`${code === 2 ? '呼び出しの誤り' : '失敗'}: ${m}`);
+  // <e2e のフォルダ> はカレントのフォルダで埋め、結果のファイルは、レポートの名前の番号から決まるときだけパスで示す。
+  const no = path.basename(htmlPath ?? '').match(/-(\d+)\.html$/)?.[1];
+  const md = stage && no ? `結果のファイル \`${path.join(process.cwd(), 'cases', stage, `結果-${no}.md`)}\`` : '結果のファイル';
+  if (code === 2) abortLines(`テスト結果のレポートの確かめのスクリプトの呼び出しが誤っているか、読むファイルがない(${m})。`, `レポートのパス${htmlPath ? ` \`${path.resolve(htmlPath)}\`` : ''}と、${md}があるかを確かめてから、もう一度依頼する。`);
+  process.exit(code);
+};
 if (!stage || !htmlPath || extra.length > 0) stop('check-results-html.mjs <工程> <レポートの HTML のパス>');
 // レポートの名前から番号を取り出し、同じ番号の結果のファイルを読むため。
 const no = path.basename(htmlPath).match(/-(\d+)\.html$/)?.[1];
@@ -130,6 +139,7 @@ function loadPlaywright() {
 const finish = () => {
   problems.forEach((p) => console.log(p));
   console.log(problems.length ? `問題あり: ${problems.length} 件` : `問題なし: ${htmlPath}`);
+  if (problems.length) abortLines(`テスト結果のレポートが確かめに合わない(${problems.join('、')})。`, `違反の行とレポート \`${path.resolve(htmlPath)}\` を、このスキルの作成者に渡す。`);
   process.exit(problems.length ? 1 : 0);
 };
 class Timeout extends Error {}

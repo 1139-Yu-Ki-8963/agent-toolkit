@@ -72,11 +72,18 @@ test('場所のファイルがないときと、列「前提条件」がない�
   const noPlace = run(make(ROWS, false).e2e, '結合');
   assert.equal(noPlace.status, 2);
   assert.match(noPlace.stderr, /テストケースの場所\.txt を読めない。直し方: /);
+  // 中止の表示に写す 2 行を、誤りの 1 行を括弧に入れ、<工程> を引数の工程で埋めて出す。
+  assert.match(noPlace.stderr, /^理由: 始まりの URL を並べるスクリプトの呼び出しが誤っているか、場所のファイルか元の md を読めない\(.*テストケースの場所\.txt を読めない\)。$/m);
+  assert.match(noPlace.stderr, /^ユーザーが次にすること: 場所のファイル `cases\/結合\/テストケースの場所\.txt` と、その 1 行目が指す元の md があるかを確かめてから、もう一度依頼する。$/m);
   const { e2e, md } = make();
   fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('| 前提条件 |', '| 条件 |'));
   const noCol = run(e2e, '結合');
   assert.equal(noCol.status, 2);
   assert.match(noCol.stderr, /列「ID」か「前提条件」がない。直し方: /);
   assert.equal(run(e2e).status, 2);
-  assert.equal(run(e2e, '../結合').status, 2);
+  // 工程が名前の形でない引数の誤りは、<工程> を埋めずに 2 行を出す。
+  const badArg = run(e2e, '../結合');
+  assert.equal(badArg.status, 2);
+  assert.match(badArg.stderr, /^理由: .*\(呼び出しの誤り: 引数が <工程> の 1 つでない\)。$/m);
+  assert.match(badArg.stderr, /^ユーザーが次にすること: 場所のファイル `cases\/<工程>\/テストケースの場所\.txt` と/m);
 });

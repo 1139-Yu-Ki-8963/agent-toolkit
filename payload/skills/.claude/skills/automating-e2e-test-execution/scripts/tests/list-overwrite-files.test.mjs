@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// 目的: list-overwrite-files.mjs が、テストのファイルの案から、上書き、削除、作り直しの件を、探す範囲の中だけで見分けて 1 件 1 行で出し、削除があれば 3、上書きか作り直しだけなら 4、0 件なら 0、呼び出しの誤りと読めないファイルは 2 で終わり、2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の list-overwrite-files.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'list-overwrite-files.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'list-overwrite-files-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const w = (p, s = 'x\n') => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
+// 例(図書の貸し出しと返却): 元の md は BK-01、BK-08、BK-22 の 3 行。BK-08 と BK-22 は実行しない行。
+const make = () => {
+  const repo = fs.mkdtempSync(path.join(tmp, 'app-'));
+  const e2e = path.join(repo, 'e2e');
+  const md = path.join(repo, 'テストケース-結合.md');
+  w(md, '# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| BK-01 | 画面: 貸し出し(/loans)。 |\n| BK-08 | 画面: 返却(/returns)。 |\n| BK-22 | 画面: 返却の一覧。 |\n');
+  w(path.join(e2e, 'cases', '結合', 'テストケースの場所.txt'), `${md}\n`);
+  return e2e;
+};
+const plan = (e2e, obj) => { const p = path.join(e2e, '..', `plan-${Math.random().toString(36).slice(2)}.json`); w(p, typeof obj === 'string' ? obj : JSON.stringify(obj)); return p; };
+const PLAN = { 工程: '結合', 戻ったとき: false, テストのファイル: [], 部品: [], 実行しない行: ['BK-08', 'BK-22'], 実行しない行の提案: [], 決まらない: [] };
+const run = (e2e, ...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', cwd: e2e });
+const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
+
+test('戻ったときが false: テストのファイルを上書きか削除に分け、試しのファイルの置き場、仕分け、実行の結果の 5 つのフォルダを出し、削除があるので 3', () => {
+  const e2e = make();
+  for (const f of ['cases/結合/結合-BK-01.e2e.ts', 'cases/結合/結合-BK-08.e2e.ts', 'cases/結合/結合-BK-99.e2e.ts', 'cases/結合/仕分け.md', 'cases/結合/準備の確かめ.e2e.ts', 'cases/結合/試し-BK-01.e2e.ts', 'cases/単体/単体-BK-01.e2e.ts', 'work/.e2e/try-files/試し-BK-01.e2e.ts', 'work/results/all-1/report.json', 'work/results/retry/report.json', 'work/results/setup/report.json', 'work/results/prep/report.json']) w(path.join(e2e, f));
+  const r = run(e2e, '結合', plan(e2e, PLAN));
+  assert.equal(r.status, 3, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n'), [
+    '上書き: cases/結合/結合-BK-01.e2e.ts',
+    '削除: cases/結合/結合-BK-08.e2e.ts',
+    '削除: cases/結合/結合-BK-99.e2e.ts',
+    '削除: work/.e2e/try-files/',
+    '作り直し: cases/結合/仕分け.md',
+    '上書き: work/results/all-1/',
+    '上書き: work/results/retry/',
+  ]);
+});
+
+test('戻ったときが false: 削除が 0 件で、上書きか作り直しがあれば 4', () => {
+  const e2e = make();
+  w(path.join(e2e, 'cases/結合/結合-BK-01.e2e.ts'));
+  w(path.join(e2e, 'work/results/single/結合-BK-01/report.json'));
+  const r = run(e2e, '結合', plan(e2e, PLAN));
+  assert.equal(r.status, 4, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n'), ['上書き: cases/結合/結合-BK-01.e2e.ts', '上書き: work/results/single/']);
+});
+
+test('どの件もないときは 0 で、何も出さない', () => {
+  const e2e = make();
+  const r = run(e2e, '結合', plan(e2e, PLAN));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+});
+
+test('戻ったときが true: 実行しない行のテストのファイルだけを削除にし、ほかの件を出さない', () => {
+  const e2e = make();
+  for (const f of ['cases/結合/結合-BK-01.e2e.ts', 'cases/結合/結合-BK-22.e2e.ts', 'cases/結合/仕分け.md', 'work/.e2e/try-files/a.ts', 'work/results/all-1/report.json']) w(path.join(e2e, f));
+  let r = run(e2e, '結合', plan(e2e, { ...PLAN, 戻ったとき: true }));
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.stdout, '削除: cases/結合/結合-BK-22.e2e.ts\n');
+  fs.rmSync(path.join(e2e, 'cases/結合/結合-BK-22.e2e.ts'));
+  r = run(e2e, '結合', plan(e2e, { ...PLAN, 戻ったとき: true, 実行しない行: ['BK-22', '../x'] }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+});
+
+test('引数の誤り、読めない JSON、工程の食い違い、欄の形の誤り、読めない場所のファイルは 2 で、2 行を出す', () => {
+  const e2e = make();
+  let r = run(e2e, '結合');
+  assert.equal(r.status, 2);
+  twoLines(r);
+  r = run(e2e, '../x', plan(e2e, PLAN));
+  assert.equal(r.status, 2);
+  twoLines(r);
+  r = run(e2e, '結合', plan(e2e, '{ 壊れた'));
+  assert.equal(r.status, 2);
+  twoLines(r);
+  r = run(e2e, '単体', plan(e2e, PLAN));
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: .*欄「工程」/m);
+  r = run(e2e, '結合', plan(e2e, { ...PLAN, 戻ったとき: 'no' }));
+  assert.equal(r.status, 2);
+  twoLines(r);
+  fs.rmSync(path.join(e2e, 'cases/結合/テストケースの場所.txt'));
+  r = run(e2e, '結合', plan(e2e, PLAN));
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: .*テストケースの場所\.txt/m);
+  twoLines(r);
+});

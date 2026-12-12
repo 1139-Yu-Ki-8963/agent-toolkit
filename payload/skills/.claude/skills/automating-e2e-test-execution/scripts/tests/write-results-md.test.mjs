@@ -17,6 +17,8 @@ const check = (name, ok, diff) => {
   else { failed++; console.log(`失敗: ${name}: ${diff}`); }
 };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 
 const RESULT = '結果(合格、不合格、保留)';
 const head = (name) => `| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | ${name} | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|`;
@@ -197,6 +199,7 @@ try {
   check('仕分けで分かれていない落ちた行があると終了コード 1', r.status === 1, `終了コード ${r.status}`);
   check('違反の行を出す', /TC-002: work\/results\/all-1\/report\.json で落ちたが、同じ回の仕分けの行の分類が「コードの誤り」/.test(r.stdout) && !/TC-005/.test(r.stdout), r.stdout);
   check('終了コード 1 のときは書かない', !fs.existsSync(path.join(d, 'cases/結合/結果-2.md')), '-2 を書いた');
+  check('終了コード 1 の中止は、標準エラーに、違反の行を括弧に持つ理由と、ユーザーが次にすることの 2 行を出す', aborts(r) && /^理由: .*TC-002: work\/results\/all-1\/report\.json で落ちたが/m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(d), 'work', 'results')), r.stderr);
   d = setup('nover', { 'package.json': JSON.stringify({ devDependencies: {} }) });
   r = run(d, '結合');
   check('e2e の版がないと終了コード 1', r.status === 1 && /e2e の版がない/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
@@ -231,6 +234,7 @@ try {
   // 呼び出しの誤り: 引数がない、読むファイルがない、提案の表がない。
   r = run(d);
   check('引数がないと終了コード 2', r.status === 2 && r.stderr.startsWith('呼び出しの誤り: ') && r.stdout === '', `終了コード ${r.status}: ${r.stdout}`);
+  check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
   r = run(d, '../結合');
   check('工程にパスの区切りがあると終了コード 2', r.status === 2, `終了コード ${r.status}`);
   d = setup('noreport', { 'work/results/all-2/report.json': null });
@@ -243,6 +247,7 @@ try {
   d = setup('nosort', { 'cases/結合/仕分け.md': null });
   r = run(d, '結合');
   check('仕分けがないと終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.md/.test(r.stderr), `終了コード ${r.status}: ${r.stderr}`);
+  check('読むファイルがないときの中止は、理由に誤りの中身を持ち、ユーザーが次にすることに工程の場所のファイルのパスを持つ', aborts(r) && /^理由: .*仕分け\.md/m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(d), 'cases', '結合', 'テストケースの場所.txt')), r.stderr);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

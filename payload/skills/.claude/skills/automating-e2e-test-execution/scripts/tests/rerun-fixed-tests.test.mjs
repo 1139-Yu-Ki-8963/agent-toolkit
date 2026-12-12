@@ -87,6 +87,8 @@ const F1 = 'cases/結合/結合-TC-001.e2e.ts';
 const F2 = 'cases/結合/結合-TC-002.e2e.ts';
 // --last-failed のときに、output ごとに実行し直すテストのファイル。
 const LAST = { 'work/results/all-2': [F2], 'work/results/single/結合-TC-001': [F1] };
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 
 try {
   fs.mkdirSync(path.join(root, 'bin'));
@@ -139,16 +141,22 @@ try {
 
   r = run(setup(), ['結合']);
   check('--outputs も --prep もなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
+  check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-1']);
   check('output に report.json がなければ終了コード 2', r.status === 2 && /results\/all-1\/report\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  check('--outputs の中止は、ユーザーが次にすることに output のパスの確かめを持ち、準備の検査の確かめを持たない', aborts(r) && /^ユーザーが次にすること: 実行の結果の要約の output のパスを確かめてから/m.test(r.stderr) && !/prep:check/.test(r.stderr), r.stderr);
   r = run(setup(), ['結合', '--outputs', '../all-2']);
   check('output が work/results/ の下でなければ終了コード 2', r.status === 2 && r.calls.length === 0, `${r.status} ${r.first}`);
+  dir = setup({ 'lib/auth.setup.e2e.ts': null });
+  r = run(dir, ['結合', '--prep']);
+  check('--outputs なしの --prep の中止は、ユーザーが次にすることに e2e のフォルダの package.json と lib/auth.setup.e2e.ts のパスを持つ', r.status === 2 && aborts(r) && /^理由: .*auth\.setup\.e2e\.ts/m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(dir), 'package.json')) && r.stderr.includes(path.join(fs.realpathSync(dir), 'lib', 'auth.setup.e2e.ts')) && !/output のパス/.test(r.stderr), r.stderr);
   r = run(setup({ 'cases/結合/テストデータの計画.md': null }), ['結合', '--outputs', 'work/results/all-2', '--prep']);
   check('--prep で計画がなければ終了コード 2', r.status === 2 && /cases\/結合\/テストデータの計画\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { noReport: ['work/results/all-2'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: {} });
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
+  check('実行のあとの中止も、理由に誤りの中身を持つ', aborts(r) && /^理由: .*行の ID がない/m.test(r.stderr), r.stderr);
 
   // 例 1(注文の一覧と詳細): TC-002 は、前の回のコードの誤りの行のあとに、最後の行がアプリの不具合になった。落ちても数えない。
   const bug = `${SORT_HEAD}| TC-002 | work/results/all-2 | コードの誤り | ボタンの名前の誤り | cases/結合/結合-TC-002.e2e.ts | はい |\n| TC-002 | work/results/all-2 | アプリの不具合 | 取り消した注文が一覧に残る(src/orders.ts:40) | なし | 不要 |\n`;

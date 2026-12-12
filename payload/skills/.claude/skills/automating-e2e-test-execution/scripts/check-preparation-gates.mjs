@@ -3,7 +3,7 @@
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: package.json、package-lock.json、e2e.config.ts、info/準備情報.json、lib/、cases/<工程>/ の計画と突き合わせとテストケースの場所.txt が指す元の md、work/results/ の setup と prep と try の report.json と counts.json、secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: work/results/setup/ と work/results/prep/(npm run の実行の結果)。標準出力に、準備の検査ごとの違反の行と「準備の検査 <名前>: 終了コード <値>」の行と、「呼び名の役割: …」「当たる利用者のいない呼び名の行: …」の行を出す。秘密の値と npm の出力は出さない
-// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)
+// 終了コード: 準備の検査がすべて合格のときは、準備情報.json の データ.counting.dbFile があるファイルを指して、当たる利用者のいない呼び名の行が 0 件なら 0、1 件以上なら 4、dbFile がファイルを指さない(「なし」を含む)なら 3(当たる利用者のいない呼び名の行の件数によらない)。1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)。1 と 2 のときは、標準エラーに、中止の表示に写す「理由: <不合格の準備の検査の名前の一覧を持つ起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // 準備の検査は、setting-up-e2e-test-data の準備の検査 11 個と同じ確かめを、check-preparation-gates.mjs で実行し直す(準備の検査 1 は、`node_modules` が環境の node_modules へのリンクで `package-lock.json` がないときは、リンク先の `node_modules/<名前>/package.json` の版を `package.json` の版と比べ、準備の検査 5 は空でない消し方と、準備情報.json を読む setting-up-e2e-test-data の確かめ counts(`counts <counts.json> <report.json> <準備情報.json>`)と同じ確かめ(check-e2e-setup.mjs の関数 checkCounts の写し)で、`work/results/try/counts.json` の、`work/results/try/report.json` の実行の中の時刻、表の一覧、0 以上の整数の件数と、準備情報.json の `データ.counting.listQuery`(表の一覧を取る問い合わせ)が counts.json の listQuery と同じで `lib/` のコードの中にあり表の名前を書き並べないことと、`データ.counting.dbFile`(DB のファイル)がファイルを指すときはそのファイルから node:sqlite で読んだ表の一覧が tables と同じことと、`データ.cleanupRows`(数える前に消す行。欄 name が表)の表が tables にあり counts.json の removed がその表だけを 0 以上の整数で持つことを見て、群「[準備] <工程>-<ID>」を当たる利用者のいない呼び名の行の ID では求めず、準備の検査 6 は表「テストケースの修正の提案」と、setting-up-e2e-test-data の確かめ undecided(仮-番号の行と、画面の URL を決めていない行(仮-番号の画面と、括弧のない画面)が、種類「値を決めていない」と根拠の合う提案の行を持つ)、準備の検査 7 は「合わない」の行の提案、準備の検査 8 は、元の md の前提条件(形に合う行)から作った「データ:」の文(括弧と鉤括弧の外の「。」で分けた文)ごとの ID と、準備情報.json の `データ.requiredData` の欄 caseIds が同じことと、準備情報.json の `アカウント` が、`usersFile`(字のまま `e2e/secrets/users.env`)と `addMethod`(「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: <理由>」のどれかで始まる文)を持ち、前の形の欄(`passwordFile`、`accounts`、`usages`)を持たないことと、`e2e.config.ts` があり、`import { credentialsFromSecrets } from './lib/users.mjs'` と `credentials: credentialsFromSecrets()` を持ち、`process.loadEnvFile` を呼ばないことと、形に合わない行が提案の表に同じ ID の行を持つことと、`secrets/` の 2 つのファイルの利用者ごとに(`アカウント.addMethod` が「テストの中で作る」で始まるときは、テストの中で作る `generated.env` の利用者を除く)、題名「<名前> でログインする」のテストが合格したことと、`データ.requiredData` の欄 status が「できている」で、その根拠のテスト(群「[準備] <工程>-<ID>」)が合格したこと(当たる利用者のいない呼び名の行の ID だけを持つ `データ.requiredData` の行は、状態と根拠のテストを求めない)、準備の検査 9 は、setting-up-e2e-test-data の確かめ secrets と passwords に当たる確かめで、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは準備の検査 9 を終了コード 2 にする)が、利用者ごとに `E2E_USER_<名前>_ID`、`_ROLE`、`_PASSWORD` の 3 行を空でない値で持ち、同じ `<名前>` が 2 つのファイルの両方になく、パスワードが 6 字以上で、`generated.env` の利用者は `<名前>` が `E2E_` で、ID が `e2e-` で始まることと、利用者の `_ID` と `_PASSWORD` の 6 文字以上の値が、元の md のほかの、`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/` のファイルにないこと(元の md は実のパスで比べて探す先から外す。元の md が字のまま書いたパスワードも、突き合わせのようなほかのファイルに写っていれば違反にする)と、e2e のフォルダが git のリポジトリの中にあるときは、git の除外が `secrets/` のファイルに効いていることと、パスワードの値が利用者の名前、呼び名、テストの題名、準備情報の字に含まれないことを、値も当たった字も出さずに(ファイルの名前と種類の数と、利用者の `<名前>` と、準備情報の欄の道筋か、テストのファイルと行だけを出して)見て、準備の検査 11 は、テストのファイルごとに、その行の前提条件の「画面:」の括弧の中の URL だけを開き(括弧の中が仮-番号の行と、括弧のない画面の行は、どの URL も開かず)、`lib/auth.setup.e2e.ts` は準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)だけを開き、共有の部品とほかの部品は URL を開かず、`cases/<工程>/`、`lib/`、`work/.e2e/try-files/` の外の部品と、e2e のフォルダの直下のファイル(`e2e.config.ts` の型の `import type` を除く)と、node: の組み込みと `e2e` と `@e2e-dev/web` のほかのパッケージを読まないことと、準備情報.json が `ログイン.urls.loginUrl` と `ログイン.urls.homeUrl` を持つことを見る)。
 // 準備の検査 6 は、人がこのスキルを呼ぶ前に列「承認」を書くので、承認の値が空か「しない」であることだけを見て(「する」は違反)、setting-up-e2e-test-data の確かめ proposals(承認が空か、前の突き合わせの写しと同じ)は実行しない。
@@ -14,7 +14,7 @@
 // 準備の検査ごとに、違反の行と「準備の検査 <名前>: 終了コード <値>」の行を出す。秘密の値と npm の出力は出さない。
 // 準備の検査 5 と 8 は、secrets/ の 2 つのファイルに当たる利用者(_ROLE が呼び名と同じ利用者)のいない呼び名を持つ行の、群と状態を求めない。
 // 準備の検査のあとに、「A か B」の呼び名ごとに「呼び名の役割: <呼び名>: <役割>、<役割>」の行と、当たる利用者のいない呼び名の行の ID ごとに
-// 「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の行を出す(終了コードは変えない)。利用者の ID とパスワードは出さない。
+// 「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の行を出す(準備の検査がすべて合格のときは、この行の件数で終了コード 0 と 4 を分ける)。利用者の ID とパスワードは出さない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
@@ -23,7 +23,14 @@ import { pathToFileURL } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
-if (!stage) { console.log('呼び出しの誤り: check-preparation-gates.mjs <工程>'); process.exit(2); }
+// 中止するときに、中止の表示に写す理由と、ユーザーが次にすることの 2 行を標準エラーに出して終える。
+const NEXT = 'setting-up-e2e-test-data で、理由が挙げた step からテスト準備をしてから、もう一度依頼する。';
+const abort = (code, reason, next) => { console.error(`理由: ${reason}\nユーザーが次にすること: ${next}`); process.exit(code); };
+if (!stage) {
+  console.log('呼び出しの誤り: check-preparation-gates.mjs <工程>');
+  // 準備の検査を 1 つも実行していないので、不合格の準備の検査の名前の一覧の代わりに、実行できないことを理由にする。
+  abort(2, '準備の検査を実行できない(呼び出しの誤り: check-preparation-gates.mjs <工程>)。', NEXT);
+}
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。元の md は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のパスの末尾の / を外し、下のファイルの名前を / でつなげるようにする。
@@ -1137,8 +1144,18 @@ const total = codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 if (total === 2) console.log(`呼び出しの誤りか読むファイルがない: ${reason}`);
 for (const l of lines) console.log(l);
 for (const n of notes) console.log(n);
-// 「A か B」の呼び名は、step 3-1 で役割ごとのテストを書くので、呼び名と役割を出す。当たる利用者のいない呼び名の行は、step 2-12 から 2-18 で未完了にするので、ID と呼び名を出す
+// 「A か B」の呼び名は、step 3-1 で役割ごとのテストを書くので、呼び名と役割を出す。当たる利用者のいない呼び名の行は、step 2-12 から 2-16 で未完了にするので、ID と呼び名を出す
 // (どちらも、利用者の ID とパスワードを持たない)。
 for (const [name, roles] of splitNames()) console.log(`呼び名の役割: ${name}: ${roles.join('、')}`);
-for (const [id, role] of missingRows()) console.log(`当たる利用者のいない呼び名の行: ${id}: ${role}`);
-process.exit(total);
+const missing = missingRows();
+for (const [id, role] of missing) console.log(`当たる利用者のいない呼び名の行: ${id}: ${role}`);
+// 不合格の準備の検査の名前を、準備の検査の順に並べて、中止の理由に入れる。終了コードが 2 のときは、標準出力の 1 行目の理由を括弧に添える。
+const failedNames = GATES.filter((_, k) => codes[k] !== 0).map(([name]) => name).join('、');
+if (total !== 0) abort(total, `準備の検査 ${failedNames} の終了コードが 0 でない${total === 2 ? `(呼び出しの誤りか読むファイルがない: ${reason})` : ''}。`, NEXT);
+// 準備の検査 5 が件数の値を DB のファイルと照らしたか(dbFile があるファイルを指すか)で、step 2-8 のあとの行き先を分ける。
+// 照らしていないときは 3(件数を数えるサービスのコードを読む step へ)、照らして当たる利用者のいない呼び名の行がないときは 0、あるときは 4(未完了にする step へ)とする。
+// 3 と 4 は中止でないので、標準エラーに何も出さない。
+const dbFile = infoOrNull()?.categories?.データ?.counting?.dbFile?.value;
+let isDbFile = false;
+try { isDbFile = typeof dbFile === 'string' && dbFile.trim() !== 'なし' && fs.statSync(dbFile.trim()).isFile(); } catch { isDbFile = false; }
+process.exit(!isDbFile ? 3 : missing.length > 0 ? 4 : 0);

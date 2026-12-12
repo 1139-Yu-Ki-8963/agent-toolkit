@@ -2,8 +2,8 @@
 // 目的: 終わりの条件 10 本(all-1 の report と rows、all-2 の report と rows、single の report と rows、仕分けの表、静的な確かめ、秘密の値、試しのファイルの置き場)を確かめる(step 7-1)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/ のテストのファイル、仕分け.md、突き合わせ.md、テストケースの場所.txt が指す元の md、work/results/ の report.json、secrets/users.env と secrets/generated.env(値は出さない)、info/、lib/、reports/、e2e.config.ts
-// 書くもの: なし(条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を標準出力に、呼び出しの誤りを標準エラーに出す。秘密の値は出さない)
-// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない
+// 書くもの: なし(条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を標準出力に、呼び出しの誤りを標準エラーに出す。終了コードが 0 でないときは、標準エラーに「理由: 」の行(終了コードが 0 でなかった条件の名前の一覧を持つ)と「ユーザーが次にすること: 」の行を出す。秘密の値は出さない)
+// 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない。0 でないときは中止する
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // report と rows の条件は、仕分けの ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)のテストが落ちていることを、違反にしない。
 // rows の条件は、実行しない行(提案の根拠で決まる行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行)にテストのファイルと実行した結果がないことを違反にせず、実行しない行のテストのファイルがあることを違反にする。
@@ -22,7 +22,12 @@ import { maskText } from './read-masked.mjs';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
-if (!stage) { console.error('呼び出しの誤り: check-end-conditions.mjs <工程>'); process.exit(2); }
+// 中止するときに、理由とユーザーが次にすることの 2 行を標準エラーに出す。
+function abortLines(why) {
+  console.error(`理由: ${why}。`);
+  console.error('ユーザーが次にすること: スクリプトの出力の違反の行を見て、テストのファイルかテスト準備の一式を直してから、もう一度依頼する。');
+}
+if (!stage) { console.error('呼び出しの誤り: check-end-conditions.mjs <工程>'); abortLines('終わりの条件のスクリプトの呼び出しが誤っている(引数に工程がない)'); process.exit(2); }
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
@@ -452,4 +457,9 @@ const total = codes.includes(2) ? 2 : codes.includes(1) ? 1 : 0;
 if (total === 2) console.error(`呼び出しの誤りか読むファイルがない: ${maskText(reason)}`);
 // 仕分けや確かめる文から写した字にパスワードがあっても出さないため。
 for (const l of lines) console.log(maskText(l));
+// 中止の理由に、終了コードが 0 でなかった条件の名前を並べ、終了コードが 2 のときは、読めなかった理由を添える。
+if (total !== 0) {
+  const bad = CONDITIONS.map(([name], k) => [name, codes[k]]).filter(([, c]) => c !== 0).map(([name]) => name);
+  abortLines(`終わりの条件 ${bad.join('、')} の終了コードが 0 でない${total === 2 ? `(${maskText(reason)})` : ''}`);
+}
 process.exit(total);

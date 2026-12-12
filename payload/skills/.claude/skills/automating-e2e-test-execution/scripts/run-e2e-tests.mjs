@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // 目的: 実行しない行を除く全行を 2 回続けて実行し、1 ファイルずつ実行して、実行ごとに report と rows を確かめる。落ちた実行があっても、すべての実行を最後まで行う(step 4-1)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
-// 読むもの: cases/<工程>/ のテストのファイルと突き合わせ.md と、テストケースの場所.txt が指す元の md(読むだけで書き換えない)、package.json の scripts
-// 書くもの: work/results/all-1/、all-2/、single/<工程>-<ID>/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、実行の結果の要約の JSON を出す。呼び出しの誤りは標準エラーに出す
-// 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない
+// 読むもの: cases/<工程>/ のテストのファイルと突き合わせ.md と仕分け.md(あるときだけ)と、テストケースの場所.txt が指す元の md(読むだけで書き換えない)、package.json の scripts
+// 書くもの: work/results/all-1/、all-2/、single/<工程>-<ID>/、work/logs/<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、実行の結果の要約の JSON(runs、notRun、remaining)を出す。終了コード 2 のときは、標準エラーに、呼び出しの誤りの行と、「理由: 」の行と「ユーザーが次にすること: 」の行を出す
+// 終了コード: 0 はすべて合格、1 は落ちたテストがある(要約の remaining が空なら step 6-1、1 件以上なら step 5-1 へ進む)、2 は呼び出しの誤りか、読むファイルがない(中止する)
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // スクリプトは、実行しない行(突き合わせの表「テストケースの修正の提案」に、根拠が「テストケースの手順を、この e2e の道具ではそのまま行えない」か「テストケースが画面の URL を決めていない」で始まる行を持つ行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行。承認の値にかかわらない)を除き、`npm run test:e2e -- --output work/results/all-1`、`work/results/all-2`、テストケースの表の行ごとの `npm run test:e2e -- cases/<工程>/<工程>-<ID>.e2e.ts --output work/results/single/<工程>-<ID>` の順に実行し、実行ごとに report と rows を確かめ(rows は、実行しない行のテストのファイルが残っていれば、その行を落ちたとし、行ごとのファイルのテストが 1 件以上で、「A か B」の行の役割ごとのテストがすべて合格のときだけ、その行を合格とし、落ちたテストの題名を出す)、落ちた実行があってもすべての実行を最後まで実行し、実行の出力を `work/logs/<実行の名前>.txt` に書く。
 // 期待結果のまま書いたテストは、アプリの不具合の行で毎回落ちるので、スクリプトは落ちた実行で止めない。
+// 要約の JSON の remaining は、落ちたテストの行の ID のうち、`cases/<工程>/仕分け.md` の ID ごとの同じ回の行(`references/書くファイルの形.md` の「仕分けの雛形」の章の語の定義)の分類のすべてがアプリの不具合か保留(テストケースの修正の提案)か保留(設計書への質問)の ID を除いた ID の配列(重ならない。仕分け.md がないときは、落ちたテストの ID のすべて)とする。
 // ── 確かめる中身の終わり ──
 // 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
 // 元の md は読むだけで、書き換えない。
@@ -17,7 +18,13 @@ import { spawnSync } from 'node:child_process';
 import { e2ePath } from './e2e-layout.mjs';
 
 const [stage, ...extra] = process.argv.slice(2);
-const stop = (m) => { console.error(`呼び出しの誤り: ${m}`); process.exit(2); };
+// 中止するときは、誤りの行のあとに、理由とユーザーが次にすることの 2 行を標準エラーに出す。<e2e のフォルダ> はカレントのフォルダ、<工程> は引数の値で埋める。
+const stop = (m) => {
+  console.error(`呼び出しの誤り: ${m}`);
+  console.error(`理由: テストの実行のスクリプトの呼び出しが誤っているか、読むファイルがない(${m})。`);
+  console.error(`ユーザーが次にすること: \`${path.join(process.cwd(), 'package.json')}\` の scripts に \`test:e2e\` があるかと、場所のファイル \`${path.join(process.cwd(), 'cases', stage ?? '<工程>', 'テストケースの場所.txt')}\` が元の md を指すかを確かめてから、もう一度依頼する。`);
+  process.exit(2);
+};
 if (!stage || extra.length > 0) stop('run-e2e-tests.mjs <工程>');
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return stop(`読めない: ${p}`); } };
 // 秘密の語(KEY、SECRET、TOKEN、PASSWORD、JWT)と、鍵の形の文字列(eyJ で始まる長い文字列、sk_test_ か sk_live_ で始まる文字列)を持つ行を、ログに書かないための正規表現。
@@ -85,12 +92,50 @@ const ids = mdRows.map((r) => r.id);
 if (ids.length === 0) stop(`${mdPath} の最初の表が 0 行`);
 const notRun = new Set([...notRunIds(`${CASES}/突き合わせ.md`), ...mdRows.filter((r) => undecidedPerson(r.pre)).map((r) => r.id)]);
 const runIds = ids.filter((id) => !notRun.has(id));
-// 実行する行が 0 行のときは、step 3-7 で中止するはずの状態なので止める。
+// 実行する行が 0 行のときは、step 3-5 で中止するはずの状態なので止める。
 if (runIds.length === 0) stop(`${mdPath} の行がすべて実行しない行で、実行する行が 0 行`);
 let pkg;
 try { pkg = JSON.parse(read('package.json')); } catch { stop('package.json を JSON として読めない'); }
 if (!pkg.scripts?.['test:e2e']) stop('package.json の scripts に test:e2e がない');
 if (!fs.existsSync(CASES)) stop(`${CASES}/ がない`);
+
+// 仕分けの表の、ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)の ID を集める(rerun-fixed-tests.mjs の except と roundOf と同じ決め方)。
+// 仕分け.md がないときは、空にする。仕分けの形の誤りで実行のあとに止まらないように、テストを実行する前に読む。
+const sortPath = `${CASES}/仕分け.md`;
+function settledIds() {
+  if (!fs.existsSync(sortPath)) return new Set();
+  // 仕分けの最初の表(コードの囲みの外)の、列の名前と行を取り出す。
+  const lines = read(sortPath).split(/\r?\n/);
+  let fence = false;
+  let sort = null;
+  for (let i = 0; i < lines.length && !sort; i++) {
+    // コードの囲みの始めと終わりの行で、囲みの中かを切り替え、囲みの中の表を読まない。
+    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    // 次の行が区切りの行(|、-、:、空白だけの行)の、| で始まる行だけを、表の見出しの行とする。
+    if (fence || !lines[i].trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) continue;
+    const rows = [];
+    for (let k = i + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) rows.push(cells(lines[k]));
+    sort = { cols: cells(lines[i]), rows };
+  }
+  if (!sort) return stop(`${sortPath} に表がない`);
+  const sid = sort.cols.indexOf('ID');
+  const scl = sort.cols.indexOf('分類');
+  const swhy = sort.cols.indexOf('原因');
+  if (sid < 0 || scl < 0) stop(`${sortPath} の最初の表に、列「ID」か「分類」がない`);
+  // 同じ回の、役割ごとの行を見分けるため、原因の頭の「役割 <役割>: 」から役割を取り出す。
+  const roleOf = (r) => (swhy < 0 ? undefined : String(r[swhy] ?? '').match(/^役割 ([^:]+):/)?.[1]);
+  const roundOf = (id) => {
+    // 同じ回の行の終わりを決めるため、ID の最後の行の位置を探す。
+    const last = sort.rows.map((r, k) => (r[sid] === id ? k : -1)).filter((k) => k >= 0).pop();
+    const group = [sort.rows[last]];
+    // 最後の行が役割の行なら、直前に続く違う役割の同じ ID の役割の行だけを前に足し、前の回の行を入れない。
+    if (roleOf(sort.rows[last])) for (let k = last - 1; k >= 0 && sort.rows[k][sid] === id && roleOf(sort.rows[k]) && !group.some((g) => roleOf(g) === roleOf(sort.rows[k])); k--) group.unshift(sort.rows[k]);
+    return group.map((r) => r[scl]);
+  };
+  // 同じ回の行の分類のすべてがアプリの不具合か保留(…)の ID だけを集め、1 つでも直す役割が残る ID は入れない。
+  return new Set([...new Set(sort.rows.map((r) => r[sid]))].filter((id) => roundOf(id).every((c) => /^(アプリの不具合|保留\(テストケースの修正の提案\)|保留\(設計書への質問\))$/.test(c))));
+}
+const settled = settledIds();
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
 function npm(args) {
@@ -167,5 +212,7 @@ for (const r of runs) {
   for (const f of r.failed) console.log(`${r.name}: ${f.id} ${f.file} ${f.status}`);
 }
 if (notRun.size > 0) console.log(`実行しない行:${[...notRun].join('、')}`);
-console.log(JSON.stringify({ runs, notRun: [...notRun] }));
+// 次に直す落ちたテストを決めるため、落ちたテストの行の ID を重ねずに集め、仕分けでアプリの不具合か保留に分かれた ID を除く。
+const remaining = [...new Set(runs.flatMap((r) => r.failed.map((f) => f.id)))].filter((id) => !settled.has(id));
+console.log(JSON.stringify({ runs, notRun: [...notRun], remaining }));
 process.exit(runs.every((r) => r.passed) ? 0 : 1);

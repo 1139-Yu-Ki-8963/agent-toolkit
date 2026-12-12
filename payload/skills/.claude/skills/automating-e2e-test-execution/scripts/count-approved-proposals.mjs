@@ -2,14 +2,19 @@
 // 目的: 突き合わせの表「テストケースの修正の提案」の列「承認」が「する」の行の ID と数を出し、承認が「する」の提案があるかを終了コードで伝える(step 2-6)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: cases/<工程>/突き合わせ.md(見出し「テストケースの修正の提案」の下の表の、列「ID」と「承認」だけ)
-// 書くもの: なし(標準出力に「承認が「する」の行: <数> 件」と「承認が「する」の ID: <ID の一覧か なし>」の 2 行を出す。ID のほかのセルの字は出さない)
+// 書くもの: なし(標準出力に「承認が「する」の行: <数> 件」と「承認が「する」の ID: <ID の一覧か なし>」の 2 行を出す。ID のほかのセルの字は出さない。終了コード 1 と 2 のときは、標準エラーに、中止の表示に写す「理由: <起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す)
 // 終了コード: 0 は承認が「する」の行が 0 件、1 は 1 件以上、2 は呼び出しの誤りか、突き合わせがないか、表か列がない
 import fs from 'node:fs';
 import { e2ePath } from './e2e-layout.mjs';
 
 const PROPOSAL = 'テストケースの修正の提案';
 const [stage, ...extra] = process.argv.slice(2);
-const stop = (m, fix) => { console.error(`${m}。直し方: ${fix}`); process.exit(2); };
+// 中止するときに、中止の表示に写す理由と、ユーザーが次にすることの 2 行を標準エラーに出して終える。
+const abort = (code, reason, next) => { console.error(`理由: ${reason}\nユーザーが次にすること: ${next}`); process.exit(code); };
+const stop = (m, fix) => {
+  console.error(`${m}。直し方: ${fix}`);
+  abort(2, `承認を数えるスクリプトの呼び出しが誤っているか、突き合わせの表「テストケースの修正の提案」を読めない(${m})。`, 'setting-up-e2e-test-data で突き合わせを作り直してから、もう一度依頼する。');
+};
 // 工程の名前が区切りの字を持たず . で始まらないことを確かめ、cases/<工程>/ の外のファイルを読まないため。
 if (!stage || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) stop('呼び出しの誤り: 引数が <工程> の 1 つでない', 'node "<SKILL.md があるフォルダ>/scripts/count-approved-proposals.mjs" <工程> を、<e2e のフォルダ> をカレントのフォルダにして実行する');
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。末尾の / を外すのは、ファイルの名前を / でつなぐため。
@@ -53,4 +58,5 @@ if (id < 0 || ok < 0) stop(`${matchPath} の表「${PROPOSAL}」に、列「ID�
 const ids = p.rows.filter((r) => (r[ok] ?? '').trim() === 'する').map((r) => (r[id] ?? '').trim());
 console.log(`承認が「する」の行: ${ids.length} 件`);
 console.log(`承認が「する」の ID: ${ids.length ? ids.join('、') : 'なし'}`);
-process.exit(ids.length ? 1 : 0);
+if (ids.length) abort(1, `突き合わせの表「テストケースの修正の提案」に、承認が「する」の提案 ${ids.join('、')} がある。このスキルは提案をどのファイルにも入れないので、このまま実行すると、人が承認した中身と違う中身を確かめることになる。`, 'designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-test-data から実行し直してから、もう一度依頼する。');
+process.exit(0);

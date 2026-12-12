@@ -179,6 +179,8 @@ try {
   w(ng, 'lib/services/db.ts', "const u = { password: 'abc123' };\n");
   const r1 = run(ng, '結合');
   check('違反があると 1', r1.status === 1, `終了コード ${r1.status}`);
+  // 違反の 1 は、次の step で直すので中止せず、中止の 2 行を出さない。
+  check('違反の 1 のときは、中止の 2 行を出さない', !/^(理由|ユーザーが次にすること): /m.test(r1.stderr), r1.stderr);
   check('expect がないファイルを出す', /結合-TC-001\.e2e\.ts: expect がない/.test(r1.stdout), r1.stdout.trim());
   check('agent を使うファイルを出す', /結合-TC-001\.e2e\.ts: AI の手順/.test(r1.stdout), r1.stdout.trim());
   check('パスワードの文字列を出す', /services\/db\.ts: パスワードを文字列で書いている/.test(r1.stdout), r1.stdout.trim());
@@ -594,6 +596,11 @@ try {
   fs.mkdirSync(none);
   const r4 = run(none, '結合');
   check('cases/<工程>/ がないと 2', r4.status === 2 && /cases\/結合/.test(r4.stderr.split('\n')[0]), `終了コード ${r4.status}`);
+  // 終了コード 2 のときは、呼び出しの誤りの行のあとに、中止の表示に写す 2 行を、カレントのフォルダと引数の工程で埋めて出す。
+  const err4 = r4.stderr.split('\n');
+  check('終了コード 2 のときは、標準エラーに理由とユーザーが次にすることの 2 行を出す', err4[1] === `理由: 静的な確かめのスクリプトの呼び出しが誤っているか、読むファイルがない(${err4[0]})。` && err4[2] === `ユーザーが次にすること: \`${fs.realpathSync(none)}/cases/結合/\` と \`e2e.config.ts\` と \`info/準備情報.json\` と、場所のファイル \`cases/結合/テストケースの場所.txt\` と、その 1 行目が指す元の md があるかと、\`secrets/\` のファイルを読めるかを確かめてから、もう一度実行する。`, r4.stderr);
+  const err3 = r3.stderr.split('\n');
+  check('工程がないときも 2 行を出し、<工程> を埋めない', err3[1].startsWith('理由: 静的な確かめのスクリプトの呼び出しが誤っているか、読むファイルがない(呼び出しの誤り: ') && err3[2].includes('`cases/<工程>/テストケースの場所.txt`'), r3.stderr);
   fs.rmSync(path.join(url, 'info/準備情報.json'));
   const r7 = run(url, '結合');
   check('準備情報.json がないと 2', r7.status === 2 && /準備情報\.json/.test(r7.stderr.split('\n')[0]), `終了コード ${r7.status}`);

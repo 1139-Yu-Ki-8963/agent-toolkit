@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // 目的: check-results-html.mjs の件数とリンクの確かめを、report-fixtures.mjs の見本で確かめる。幅の確かめは、このマシンに Playwright があるかで結果が変わるので、環境変数で Playwright がない形にして実行する
 // 引数: なし
-// 読むもの: このテストの 1 つ上の check-results-html.mjs と render-results-html.mjs、report-fixtures.mjs
+// 読むもの: このテストの 1 つ上の check-results-html.mjs と render-results-html.mjs、見本のフォルダ report-sample/ の report-fixtures.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-// (幅の確かめは、スキルの step 7-8 と、見本で実行する手作業の確かめで行う)。
+// (幅の確かめは、スキルの step 7-6 と、見本で実行する手作業の確かめで行う)。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { write } from './report-fixtures.mjs';
+import { write } from './report-sample/report-fixtures.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const render = path.join(here, '..', 'render-results-html.mjs');
@@ -20,6 +20,8 @@ const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else
 // このマシンに Playwright があるかで結果が変わらないようにするため。
 const env = { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '1' };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8', env });
+// 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
+const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 
 try {
   const sets = write(tmp);
@@ -30,6 +32,7 @@ try {
     const r = run(s.e2e, s.stage, html[name]);
     check(`${name}: 件数とリンクが合えば終了コード 0`, r.status === 0 && r.stdout.includes(`問題なし: ${html[name]}`), `終了コード ${r.status}: ${r.stdout}`);
     check(`${name}: Playwright がないときは、決まった行を出して幅の確かめを飛ばす`, r.stdout.split('\n')[0] === '幅の確かめを飛ばした: Playwright がない', r.stdout);
+    check(`${name}: 終了コード 0 のときは、中止の 2 行を出さない`, !aborts(r), r.stderr);
   }
 
   // 指摘あり(見本 1): 証跡の trace.md を消し、仕分けに行を足すと、リンクと件数の違反を出して終了コード 1。
@@ -40,6 +43,7 @@ try {
   let r = run(s.e2e, '結合', html['貸し出し']);
   check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/work\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);
   check('md と HTML の件数が違うと、その行を出す', /件数: sort は md 7 件、HTML 6 件/.test(r.stdout), r.stdout);
+  check('終了コード 1 の中止は、標準エラーに、違反の行を括弧に持つ理由と、レポートのパスを持つユーザーが次にすることの 2 行を出す', aborts(r) && /^理由: テスト結果のレポートが確かめに合わない\(.*件数: sort は md 7 件、HTML 6 件/m.test(r.stderr) && r.stderr.includes(`ユーザーが次にすること: 違反の行とレポート \`${path.join(fs.realpathSync(s.e2e), html['貸し出し'])}\``), r.stderr);
 
   // 指摘あり(見本 2): ページの中のリンクの先の id がない。
   const t = sets['予約'];
@@ -57,6 +61,7 @@ try {
   const u = sets['長い文字列'];
   r = spawnSync(process.execPath, [script, u.stage, html['長い文字列']], { cwd: u.e2e, encoding: 'utf8', env: { ...process.env, CHECK_RESULTS_HTML_NO_PLAYWRIGHT: '', NODE_PATH: path.dirname(fake) } });
   check('NODE_PATH の Playwright を見つけ、ブラウザを起動できないと終了コード 5', r.status === 5 && /ブラウザを起動できない\(起動できない部品\)/.test(r.stdout), `終了コード ${r.status}: ${r.stdout}`);
+  check('中止しない終了コード 5 のときは、中止の 2 行を出さない', !aborts(r), r.stderr);
 
   // NODE_PATH のフォルダに playwright がなく playwright-core だけがあるときも、playwright-core を探して使う。
   const core = path.join(tmp, 'node_modules-core', 'playwright-core');
@@ -71,6 +76,8 @@ try {
   check('レポートの名前が 結果-<工程>-<番号>.html の形でないと終了コード 2', run(t.e2e, '単体', 'レポート.html').status === 2, '終了コードが 2 でない');
   r = run(t.e2e, '単体', 'reports/結果-単体-9.html');
   check('レポートを読めないと終了コード 2', r.status === 2 && /^呼び出しの誤り: 読めない: /.test(r.stdout), r.stdout);
+  check('終了コード 2 の中止は、標準エラーに、理由と、レポートと結果のファイルのパスを持つユーザーが次にすることの 2 行を出す', aborts(r) && /^理由: .*読めない: /m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(t.e2e), 'reports', '結果-単体-9.html')) && r.stderr.includes(path.join(fs.realpathSync(t.e2e), 'cases', '単体', '結果-9.md')), r.stderr);
+  check('引数の誤りの中止も、2 行を出す', aborts(run(t.e2e)), '2 行がない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

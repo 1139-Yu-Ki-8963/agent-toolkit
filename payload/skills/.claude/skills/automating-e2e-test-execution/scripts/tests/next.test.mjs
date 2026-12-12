@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、e2e のフォルダをカレントのフォルダにして続けて実行して SKILL.md の step で止まること、終了コードと標準出力の値(欄 remaining)で行き先を分けること、値を次の step に渡すこと、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/進め役/流れ.md
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { STEPS } from '../next.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'next.mjs');
+const skill = path.join(here, '..', '..');
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
+
+// 偽のスクリプトは、受けた引数とカレントのフォルダを <スキル>/calls.jsonl に 1 行ずつ足し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
+const FAKE = `import fs from 'node:fs'; import path from 'node:path';
+const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
+fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2), cwd: process.cwd() }) + '\\n');
+const b = JSON.parse(fs.readFileSync(path.join(dir, 'behavior.json'), 'utf8'));
+const cf = path.join(dir, 'count-' + name + '.txt'); const n = fs.existsSync(cf) ? Number(fs.readFileSync(cf, 'utf8')) : 0; fs.writeFileSync(cf, String(n + 1));
+const list = b[name] || []; const x = list[Math.min(n, list.length - 1)] || { code: 0 };
+if (x.stdout) process.stdout.write(x.stdout); if (x.stderr) process.stderr.write(x.stderr); process.exit(x.code || 0);
+`;
+let count = 0;
+const setup = (behavior) => {
+  const root = path.join(tmp, `case-${++count}`);
+  const dir = path.join(root, 'skill');
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  for (const d of Object.values(STEPS)) fs.writeFileSync(path.join(dir, 'scripts', d.script), FAKE);
+  fs.writeFileSync(path.join(dir, 'behavior.json'), JSON.stringify(behavior));
+  const work = path.join(root, 'work'); fs.mkdirSync(work);
+  const e2e = path.join(root, 'app', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
+  return { dir, work, root, e2e };
+};
+const BASE = (c) => ['--set', 'e2e のフォルダ=app/e2e', '--set', '工程=結合', '--set', '準備の検査の結果=["準備の検査 pins: 終了コード 0"]'];
+const run = (c, step, ...a) => spawnSync(process.execPath, [script, c.work, step, ...BASE(c), ...a], { encoding: 'utf8', cwd: c.root, env: { ...process.env, AUTOMATING_E2E_TEST_EXECUTION_SKILL_DIR: c.dir } });
+const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '進め役の値.json'), 'utf8'));
+const outOf = (r) => JSON.parse(r.stdout);
+const ran = (r) => outOf(r)['実行したコマンド'].map((x) => [x.step, x.終了コード]);
+
+test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
+  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  assert.equal(flow.length, 6);
+  assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
+});
+
+test('step の定義の行き先は、すべて流れ.md の step か SKILL.md の step で、SKILL.md の step と流れ.md の step は重ならない', () => {
+  const inSkill = new Set(headings(path.join(skill, 'SKILL.md')));
+  for (const [n, d] of Object.entries(STEPS)) {
+    assert.equal(inSkill.has(n), false, `step ${n} が SKILL.md にもある`);
+    if (typeof d.next === 'function') continue;
+    for (const to of Object.values(d.next)) assert.ok(STEPS[to] || inSkill.has(to), `step ${n} の行き先 ${to} が、どちらにもない`);
+  }
+  // 関数で行き先を決める step 4-1 の行き先も、どちらかにある
+  for (const to of ['5-1', '6-1']) assert.ok(STEPS[to] || inSkill.has(to), `行き先 ${to} が、どちらにもない`);
+});
+
+test('3-12 は e2e のフォルダで --prep を付けて実行し、終了コード 1 でも最後の行の JSON を実行し直しの結果にして 3-13 で止まる', () => {
+  const c = setup({ 'rerun-fixed-tests.mjs': [{ code: 1, stdout: '準備の検査 4: 不合格\n{"prep":{"passed":false}}\n' }] });
+  const r = run(c, '3-12');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(outOf(r)['次の step'], '3-13');
+  assert.deepEqual(calls(c)[0].args, ['結合', '--prep']);
+  assert.equal(fs.realpathSync(calls(c)[0].cwd), fs.realpathSync(c.e2e));
+  assert.deepEqual(values(c)['実行し直しの結果'], { prep: { passed: false } });
+  assert.equal(values(c)['工程'], '結合');
+});
+
+test('3-14 は、終了コード 1 で違反の行を、0 で空の一覧を持って 3-15 で止まる', () => {
+  const c = setup({ 'check-test-files.mjs': [{ code: 1, stdout: 'cases/結合/結合-TC-001.e2e.ts:3: screen.locator( を呼ぶ\n' }, { code: 0 }] });
+  let r = run(c, '3-14');
+  assert.equal(outOf(r)['次の step'], '3-15', r.stderr);
+  assert.deepEqual(values(c)['静的な確かめの違反の一覧'], ['cases/結合/結合-TC-001.e2e.ts:3: screen.locator( を呼ぶ']);
+  r = run(c, '3-14');
+  assert.deepEqual(values(c)['静的な確かめの違反の一覧'], []);
+});
+
+test('4-1 は、欄 remaining が 1 件以上なら 5-1 で止まる', () => {
+  const c = setup({ 'run-e2e-tests.mjs': [{ code: 1, stdout: '実行 all-1: 不合格\n{"runs":[],"notRun":[],"remaining":["TC-003"]}\n' }] });
+  const r = run(c, '4-1');
+  assert.equal(outOf(r)['次の step'], '5-1', r.stderr);
+  assert.deepEqual(values(c)['実行の結果の要約'].remaining, ['TC-003']);
+});
+
+test('4-1 は、終了コード 1 でも remaining が空なら、6-1、7-1 と続けて 7-2 で止まり、結果のファイルのパスと終わりの条件の行を持つ', () => {
+  const c = setup({
+    'run-e2e-tests.mjs': [{ code: 1, stdout: '{"runs":[],"notRun":[],"remaining":[]}\n' }],
+    'write-results-md.mjs': [{ code: 0, stdout: 'cases/結合/結果-2.md\n問題なし\n' }],
+    'check-end-conditions.mjs': [{ code: 0, stdout: '終わりの条件 all-1 の report: 終了コード 0\n' }],
+  });
+  const r = run(c, '4-1');
+  assert.deepEqual(ran(r), [['4-1', 1], ['6-1', 0], ['7-1', 0]]);
+  assert.equal(outOf(r)['次の step'], '7-2');
+  assert.equal(values(c)['結果のファイルのパス'], 'cases/結合/結果-2.md');
+  assert.deepEqual(values(c)['終わりの条件のコマンドの結果'], ['終わりの条件 all-1 の report: 終了コード 0']);
+});
+
+test('7-5 は結果のファイルのパスを渡し、1 行目をレポートのパスにして 7-6 で止まる', () => {
+  const c = setup({ 'render-results-html.mjs': [{ code: 0, stdout: 'reports/結果-結合-2.html\nテストケース 3 件\n' }] });
+  const r = run(c, '7-5', '--set', '結果のファイルのパス=cases/結合/結果-2.md');
+  assert.equal(outOf(r)['次の step'], '7-6', r.stderr);
+  assert.deepEqual(calls(c)[0].args, ['結合', 'cases/結合/結果-2.md']);
+  assert.equal(values(c)['レポートのパス'], 'reports/結果-結合-2.html');
+});
+
+test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
+  const c = setup({ 'write-results-md.mjs': [{ code: 1, stderr: '理由: 結果のファイルを書けない。\nユーザーが次にすること: 仕分けを確かめる。\n' }] });
+  const r = run(c, '6-1');
+  assert.equal(r.status, 1);
+  assert.equal(outOf(r)['次の step'], '中止');
+  assert.equal(r.stderr, '理由: 結果のファイルを書けない。\nユーザーが次にすること: 仕分けを確かめる。\n');
+});
+
+test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
+  const c = setup({ 'run-e2e-tests.mjs': [{ code: 2, stderr: '呼び出しの誤り: x\n' }] });
+  const r = run(c, '4-1');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: step 4-1 の run-e2e-tests\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
+});
+
+test('SKILL.md の step の番号、足りない値、一時フォルダがないときは、終了コード 2', () => {
+  const c = setup({});
+  let r = run(c, '3-15');
+  assert.equal(r.status, 2);
+  r = run(c, '7-5');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^足りない値: 結果のファイルのパス。/);
+  // 値のファイルを持たない新しい一時フォルダで、e2e のフォルダと工程を渡さずに呼ぶ
+  const fresh = setup({});
+  r = spawnSync(process.execPath, [script, fresh.work, '3-14'], { encoding: 'utf8', cwd: fresh.root, env: { ...process.env, AUTOMATING_E2E_TEST_EXECUTION_SKILL_DIR: fresh.dir } });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^足りない値: (準備の検査の結果|工程|e2e のフォルダ)。/);
+  // e2e のフォルダと工程だけを渡し、準備の検査の結果を渡し忘れた最初の呼び出しも、終了コード 2 で止まり、スクリプトを実行しない
+  const noGates = setup({});
+  r = spawnSync(process.execPath, [script, noGates.work, '3-14', '--set', 'e2e のフォルダ=app/e2e', '--set', '工程=結合'], { encoding: 'utf8', cwd: noGates.root, env: { ...process.env, AUTOMATING_E2E_TEST_EXECUTION_SKILL_DIR: noGates.dir } });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^足りない値: 準備の検査の結果。/);
+  assert.equal(fs.existsSync(path.join(noGates.dir, 'calls.jsonl')), false);
+  r = spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-14'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  r = spawnSync(process.execPath, [script, c.work, '3-14', '--set', 'x'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+});

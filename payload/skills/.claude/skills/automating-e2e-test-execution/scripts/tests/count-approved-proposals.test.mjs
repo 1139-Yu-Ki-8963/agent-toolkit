@@ -45,6 +45,9 @@ test('承認が「する」の行の ID と数だけを出し、終了コード 
   assert.equal(r.status, 1, r.stderr);
   assert.equal(r.stdout, '承認が「する」の行: 2 件\n承認が「する」の ID: BK-03、BK-30\n');
   assert.ok(!r.stdout.includes('Zq7#kd92'));
+  // 中止の表示に写す 2 行を、承認が「する」の ID の一覧で埋めて標準エラーに出し、ほかのセルの字を出さない。
+  assert.equal(r.stderr, '理由: 突き合わせの表「テストケースの修正の提案」に、承認が「する」の提案 BK-03、BK-30 がある。このスキルは提案をどのファイルにも入れないので、このまま実行すると、人が承認した中身と違う中身を確かめることになる。\nユーザーが次にすること: designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-test-data から実行し直してから、もう一度依頼する。\n');
+  assert.ok(!r.stderr.includes('Zq7#kd92'));
 });
 
 test('承認が「する」の行がないときは、0 件と「なし」を出し、終了コード 0 で終わる', () => {
@@ -67,7 +70,13 @@ test('表「テストケースの修正の提案」がないときと、突き�
   const noFile = run(make(null), '結合');
   assert.equal(noFile.status, 2);
   assert.match(noFile.stderr, /突き合わせ\.md を読めない。直し方: /);
-  assert.equal(run(make(MATCH)).status, 2);
+  // 中止の表示に写す 2 行を、標準エラーの 1 行目の理由を括弧に入れて出す。
+  assert.match(noFile.stderr, /^理由: 承認を数えるスクリプトの呼び出しが誤っているか、突き合わせの表「テストケースの修正の提案」を読めない\(.*突き合わせ\.md を読めない\)。$/m);
+  assert.match(noFile.stderr, /^ユーザーが次にすること: setting-up-e2e-test-data で突き合わせを作り直してから、もう一度依頼する。$/m);
+  const noArg = run(make(MATCH));
+  assert.equal(noArg.status, 2);
+  assert.match(noArg.stderr, /^理由: .*\(呼び出しの誤り: 引数が <工程> の 1 つでない\)。$/m);
+  assert.match(noArg.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run(make(MATCH), '../結合').status, 2);
 });
 

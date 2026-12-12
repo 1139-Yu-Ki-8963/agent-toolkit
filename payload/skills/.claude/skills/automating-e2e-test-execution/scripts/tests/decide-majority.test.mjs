@@ -34,6 +34,8 @@ test('判定者 2 人で多数が決まった件と同数の件を分け、同�
   // 数えた答えが 1 つだけの件は、同数と同じに扱う。
   assert.equal(lines[2], 'TC-003: 多数 判定者を 1 人足す(はいの数/人数 0/1)。判定者 1: いいえ(docs/設計/注文.md:30)、判定者 2: 数えない');
   assert.deepEqual(lines.slice(3), ['多数が「はい」: TC-001', '同数: TC-002、TC-003', '「決まらない」を返した判定者: なし']);
+  // 同数の件だけのときは中止しないので、中止の 2 行を出さない。
+  assert.equal(r.stderr, '');
 });
 
 test('判定者を足したあとに同数のまま残る件は「判定が割れたまま」にし、決まった件は多数の答えにする', () => {
@@ -65,6 +67,15 @@ test('「決まらない」は数えない答えと分けて出し、それを�
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stdout, /^BK-11: 多数 判定者を 1 人足す\(はいの数\/人数 1\/1\)。判定者 1: 決まらない\(docs\/設計\/返却\.md:5\)、判定者 2: はい\(a\.ts:3\)$/m);
   assert.match(r.stdout, /^「決まらない」を返した判定者: 判定者 1\(BK-11\)$/m);
+  // 中止の表示に写す 2 行を、bug の文で、「決まらない」を返した判定者と件の一覧で埋めて出す。
+  assert.equal(r.stderr, '理由: 判定者が、答え「決まらない」を返した(判定者 1(BK-11))。\nユーザーが次にすること: 判定者の根拠が指すテストベースとアプリのコードを見て、テストケースの期待結果を designing-black-box-test-cases で直すか、アプリの担当者に確かめてから、もう一度依頼する。\n');
+});
+
+test('URL の判定で「決まらない」を返した判定者がいるときは、url の文の 2 行を出して、終了コード 3 で終わる', () => {
+  const f = 'cases/結合/結合-TC-001.e2e.ts';
+  const r = run('url', file(table('ファイル', [[f, '決まらない', 'lib/nav.ts:4']])), file(table('ファイル', [[f, 'いいえ', '呼び出しがない']])));
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.stderr, `理由: URL の判定者が、答え「決まらない」を返した(判定者 1(${f}))。\nユーザーが次にすること: 判定者の根拠が指すテストのファイルと \`lib/\` の部品の行を見て、画面を開く呼び出しが開く URL を、ファイルから読み取れる形に直してから、もう一度依頼する。\n`);
 });
 
 test('根拠にパスワードになりうる字があるときは、伏せて出す', () => {
@@ -86,6 +97,14 @@ test('表の形が違う返り値と、判定者の間で件が食い違う返�
   const differ = run('bug', ok, other);
   assert.equal(differ.status, 2);
   assert.match(differ.stderr, /判定者 2 の返り値の ID が、判定者 1 と食い違う\(ない: TC-001。多い: TC-002\)/);
+  // 中止の表示に写す 2 行を、bug の文で、誤りの 1 行を括弧に入れて出す。
+  assert.match(differ.stderr, /^理由: 判定者の返り値が決めた形と違うか、判定者の間で行の ID が食い違う\(判定者 2 の返り値の ID が、判定者 1 と食い違う\(ない: TC-001。多い: TC-002\)\)。$/m);
+  assert.match(differ.stderr, /^ユーザーが次にすること: サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度依頼する。$/m);
+  // url のときは、url の文の理由にする。
+  const urlWrong = run('url', urlCols, ok);
+  assert.equal(urlWrong.status, 2);
+  assert.match(urlWrong.stderr, /^理由: URL の判定者の返り値が決めた形と違うか、判定者の間でテストのファイルが食い違う\(判定者 2 の返り値 .* に、列が ファイル、答え、根拠の 3 列の表がない\)。$/m);
+  assert.match(urlWrong.stderr, /^ユーザーが次にすること: /m);
   const dup = file(table('ID', [['TC-001', 'はい', 'a.ts:1'], ['TC-001', 'いいえ', 'a.ts:1']]));
   assert.equal(run('bug', ok, dup).status, 2);
   assert.equal(run('bug', ok).status, 2);

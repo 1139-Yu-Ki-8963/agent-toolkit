@@ -118,7 +118,8 @@ try {
   makeOk(ok);
   const r0 = run(ok, {}, '結合');
   const names = ['pins', 'telemetry', 'doctor', 'setup', '計画と prep', '突き合わせ', 'つながり', 'アカウント', '秘密の値', '試しのファイル', 'URL で開く'];
-  check('すべて合格なら 0', r0.status === 0, `終了コード ${r0.status}、出力 ${r0.stdout.trim()}`);
+  // makeOk の準備情報の データ.counting.dbFile は「なし」なので、すべて合格のときの終了コードは 3。
+  check('すべて合格で、dbFile が「なし」なら 3', r0.status === 3, `終了コード ${r0.status}、出力 ${r0.stdout.trim()}`);
   // 準備の検査の行が 11 行であることも見て、準備の検査の抜けと重なりを見つける。
   check('準備の検査 11 個ごとに終了コード 0 を出す', names.every((n) => code(r0.stdout, n) === '0') && (r0.stdout.match(/^準備の検査 /gm) ?? []).length === 11, r0.stdout.trim());
   const want = [
@@ -192,6 +193,10 @@ try {
   check('試しのファイルは 1', code(r1.stdout, '試しのファイル') === '1', r1.stdout.trim());
   check('秘密の値は 1 で、値を出さない', code(r1.stdout, '秘密の値') === '1' && /cases\/結合\/a\.e2e\.ts: 秘密の値が 1 種類ある/.test(r1.stdout) && !r1.stdout.includes(SECRET), r1.stdout.trim());
   check('ほかの準備の検査は 0', code(r1.stdout, 'pins') === '0' && code(r1.stdout, 'setup') === '0', r1.stdout.trim());
+  // 中止の表示に写す 2 行を、不合格の準備の検査の名前の一覧を準備の検査の順に埋めて、標準エラーに出す。
+  const failed1 = names.filter((n) => code(r1.stdout, n) !== '0').join('、');
+  check('終了コード 1 のときは、標準エラーに理由とユーザーが次にすることの 2 行を出す', r1.stderr === `理由: 準備の検査 ${failed1} の終了コードが 0 でない。\nユーザーが次にすること: setting-up-e2e-test-data で、理由が挙げた step からテスト準備をしてから、もう一度依頼する。\n` && !r1.stderr.includes(SECRET), r1.stderr);
+  check('すべて合格のときは、標準エラーに何も出さない', r0.stderr === '', r0.stderr);
 
   // 指摘あり(例 2: 図書の貸し出しと返却): 消し方が空で、件数が前と後で違い、表の一覧にない表があり、古い種類と扱いの値を持ち、
   // 提案の承認が決まった値でなく、準備情報にない呼び名と状態「まだ」の行があり、別のテストケースの始まりの画面を途中で開き、
@@ -267,7 +272,7 @@ try {
   const rx = run(ex, LOGINS, '結合');
   const outX = `${rx.stdout}${rx.stderr}`;
   // 失敗の表示にもパスワードを出さないように、見張りの値に置き換える。
-  check('既にある利用者が呼び名に当たるときは、すべて 0 で、ID とパスワードを出さない', rx.status === 0 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0' && !outX.includes(PW) && !outX.includes(ADMIN_ID), outX.trim().replaceAll(PW, '<見張りの値>'));
+  check('既にある利用者が呼び名に当たるときは、準備の検査がすべて 0 で、終了コードは dbFile が「なし」の 3 で、ID とパスワードを出さない', rx.status === 3 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0' && !outX.includes(PW) && !outX.includes(ADMIN_ID), outX.trim().replaceAll(PW, '<見張りの値>'));
   // 指摘あり: 既にある利用者のパスワードと ID が、テストのファイルと、テストの題名にある。題名は、ほかのパスワード(generated.env の値)も持つ。値も当たった字も出さない。
   w(ex, 'cases/結合/leak.e2e.ts', `test('${PW} と ${SECRET} でログインする', async () => {});\nconst id = '${ADMIN_ID}';\n`);
   const ry = run(ex, LOGINS, '結合');
@@ -308,7 +313,7 @@ try {
   replace(unused, '元/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の一覧', 'だれ: 管理者。画面: 注文の一覧');
   info(unused, (c) => { c.データ.requiredData[0].status = 'まだ'; });
   const ru = run(unused, { FAKE_PREP_IDS: 'TC-002' }, '結合');
-  check('当たる利用者のいない呼び名の行と、その ID の群と状態を求めず、すべて 0', ru.status === 0 && code(ru.stdout, 'アカウント') === '0' && code(ru.stdout, '計画と prep') === '0', ru.stdout.trim());
+  check('当たる利用者のいない呼び名の行と、その ID の群と状態を求めず、準備の検査がすべて 0 で、dbFile が「なし」なので、当たる利用者のいない呼び名の行があっても終了コード 3', ru.status === 3 && ru.stderr === '' && code(ru.stdout, 'アカウント') === '0' && code(ru.stdout, '計画と prep') === '0', ru.stdout.trim());
   check('当たる利用者のいない呼び名の行を、ID と呼び名で出す', ru.stdout.includes('当たる利用者のいない呼び名の行: TC-001: 管理者') && !/当たる利用者のいない呼び名の行: TC-002/.test(ru.stdout), ru.stdout.trim());
   // 指摘あり(例 9 の続き): 同じ準備で、users.env に管理者の利用者を置くと、群と状態とログインのテストを求める。
   w(unused, 'secrets/users.env', ADMIN);
@@ -434,6 +439,20 @@ try {
   w(one, 'work/results/try/counts.json', JSON.stringify(C2));
   const r21 = run(one, {}, '結合');
   check('ファイルの DB の表の一覧と同じ tables の counts.json は、計画と prep が 0', code(r21.stdout, '計画と prep') === '0', r21.stdout.trim());
+  // 正常(図書の貸し出しと返却。ファイルの DB): dbFile があるファイルを指し、当たる利用者のいない呼び名の行がないときは、終了コード 0 で、標準エラーに何も出さない。
+  check('すべて合格で、dbFile があるファイルを指し、当たる利用者のいない呼び名の行がないときは 0', r21.status === 0 && r21.stderr === '' && !r21.stdout.includes('当たる利用者のいない呼び名の行'), `終了コード ${r21.status}、${r21.stdout.trim()}${r21.stderr}`);
+  // 正常(ファイルの DB の続き): 同じ準備で、TC-001 の呼び名「管理者」に当たる利用者がいないときは、終了コード 4 で、標準エラーに何も出さず、その行を出す。
+  const fileDb = path.join(tmp, 'file-db');
+  // 元の md は e2e のフォルダの外(<e2e のフォルダ>-docs/)にあるので、それも写す。replace が場所のファイルを写した先の md に書き直す。
+  fs.cpSync(one, fileDb, { recursive: true });
+  fs.cpSync(`${one}-docs`, `${fileDb}-docs`, { recursive: true });
+  w(fileDb, 'work/results/try/counts.json', JSON.stringify(C2));
+  // 写したときに変わった report.json の時刻を、counts.json の startedAt のあとに戻す。
+  fs.utimesSync(path.join(fileDb, 'work/results/try/report.json'), new Date('2026-12-08T01:10:00Z'), new Date('2026-12-08T01:10:00Z'));
+  replace(fileDb, '元/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の一覧', 'だれ: 管理者。画面: 注文の一覧');
+  info(fileDb, (c) => { c.データ.requiredData[0].status = 'まだ'; });
+  const r21b = run(fileDb, { FAKE_PREP_IDS: 'TC-002' }, '結合');
+  check('すべて合格で、dbFile があるファイルを指し、当たる利用者のいない呼び名の行があるときは 4', r21b.status === 4 && r21b.stderr === '' && r21b.stdout.includes('当たる利用者のいない呼び名の行: TC-001: 管理者') && names.every((n) => code(r21b.stdout, n) === '0'), `終了コード ${r21b.status}、${r21b.stdout.trim()}${r21b.stderr}`);
   w(one, 'work/results/try/counts.json', JSON.stringify({ ...C2, tables: ['books'], before: { books: 2 }, after: { books: 2 } }));
   const r22 = run(one, {}, '結合');
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());
@@ -479,6 +498,12 @@ try {
   const first = r3.stdout.split('\n')[0];
   check('準備情報がないと 2 で、1 行目に理由', r3.status === 2 && first.includes('アカウント') && first.includes('準備情報.json'), `終了コード ${r3.status}、1 行目 ${first}`);
   check('準備情報を読む準備の検査のうち、アカウントと URL で開くが 2 で、計画と prep は 1', code(r3.stdout, '計画と prep') === '1' && code(r3.stdout, 'アカウント') === '2' && code(r3.stdout, 'URL で開く') === '2' && code(r3.stdout, 'pins') === '0', r3.stdout.trim());
+  // 終了コード 2 のときは、中止の理由に、不合格の準備の検査の名前の一覧と、標準出力の 1 行目を括弧で添える。
+  const err3 = r3.stderr.split('\n');
+  const failed3 = names.filter((n) => code(r3.stdout, n) !== '0').join('、');
+  check('終了コード 2 のときは、標準エラーに、標準出力の 1 行目を添えた理由とユーザーが次にすることの 2 行を出す', err3[0] === `理由: 準備の検査 ${failed3} の終了コードが 0 でない(${first})。` && err3[1].startsWith('ユーザーが次にすること: setting-up-e2e-test-data で、'), r3.stderr);
+  const err2 = r2.stderr.split('\n');
+  check('工程がないときも、標準エラーに理由とユーザーが次にすることの 2 行を出す', err2[0].startsWith('理由: 準備の検査を実行できない(呼び出しの誤り: ') && err2[1].startsWith('ユーザーが次にすること: '), r2.stderr);
   makeOk(miss);
   replace(miss, 'cases/結合/突き合わせ.md', PROPOSAL, '');
   const r6 = run(miss, {}, '結合');
