@@ -566,7 +566,7 @@ const UNDECIDED_NEXT = 'その行が挙げた根拠を、対象のファイル�
 
 async function main(argv) {
   const ti = argv.indexOf('--tmp'), ci = argv.indexOf('--cwd');
-  if (ti < 0 || !argv[ti + 1] || (ci >= 0 && !argv[ci + 1])) { process.stderr.write('使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <基準のフォルダ>]\n'); return 2; }
+  if (ti < 0 || !argv[ti + 1] || (ci >= 0 && !argv[ci + 1])) { process.stderr.write('使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <基準のフォルダ>]\n理由: make-switch.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
   const tmp = argv[ti + 1];
   try {
     const r = await run({ tmp, cwd: ci >= 0 ? argv[ci + 1] : undefined });

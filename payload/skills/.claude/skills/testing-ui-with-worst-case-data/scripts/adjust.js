@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DB に入れる道の測るテストが失敗したときに、調べるテストが書いた probe.json から、合わせ方(adjust.json)を機械で決める。アダプタのメモ(adapter-notes.json)の形と、合わせたあとの合格と、合わせた所の一覧も、ここで扱う。AI は決めない。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 合わせ方を決める(--tmp だけ)、--check-notes、--check-result、--summary を 1 本で受け持つ。どれも同じ failure.json と probe.json と kit-rows.json の読み方を共有するので、引数で分けるほうが、同じ読み方を何本にも写さずに済む。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
+// 目的: DB に入れる道の測るテストが失敗したときに、調べるテストが書いた probe.json から、合わせ方(adjust.json)を機械で決める。アダプタのメモ(adapter-notes.json)の形と、合わせたあとの合格と、合わせた所の一覧も、ここで扱う。AI は決めない。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 合わせ方を決める(--tmp だけ)、--check-notes、--check-result、--summary を 1 本で受け持つ。どれも同じ failure.json と probe.json と kit-rows.json の読み方を共有するので、引数で分けるほうが、同じ読み方を何本にも写さずに済む。
 // 引数: --tmp <一時フォルダ> か、--check-notes、--check-result、--summary のどれかと --tmp <一時フォルダ>
 // 読むもの: <一時フォルダ> の failure.json、probe.json、kit-rows.json、kit-db.json、adapter-notes.json、facts.json、draft.json
 // 書くもの: <一時フォルダ> の adjust.json(合わせ方)か、draft.json の adjusted

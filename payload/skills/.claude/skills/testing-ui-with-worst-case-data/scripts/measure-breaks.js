@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 測る設定の JSON 1 本から、5 つの条件(ふだんの幅、幅 320px、最大の幅、文字だけ 200%、暗い配色)と 6 つのデータの状態の 30 通りで、画面の要素ごとの数をブラウザの中で測り、崩れの種類と重さと観点を決め、測った結果の facts.json と、レポートの下書きの draft.json を書く。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 測る設定を書く(--config、--config-from)、API の応答を取る(--capture)、測る(測る設定の JSON を渡す)、下書きを決める(--facts)、道具を確かめる(--check)を 1 本で受け持つ。どれも同じ Chromium の起動と、崩れの判定の関数を共有するので、引数で分けるほうが、同じ関数を何本ものスクリプトに写さずに済む。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
+// 目的: 測る設定の JSON 1 本から、5 つの条件(ふだんの幅、幅 320px、最大の幅、文字だけ 200%、暗い配色)と 6 つのデータの状態の 30 通りで、画面の要素ごとの数をブラウザの中で測り、崩れの種類と重さと観点を決め、測った結果の facts.json と、レポートの下書きの draft.json を書く。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 測る設定を書く(--config、--config-from)、API の応答を取る(--capture)、測る(測る設定の JSON を渡す)、下書きを決める(--facts)、道具を確かめる(--check)を 1 本で受け持つ。どれも同じ Chromium の起動と、崩れの判定の関数を共有するので、引数で分けるほうが、同じ関数を何本ものスクリプトに写さずに済む。
 // 引数: --config-from <target.json のパス>、--capture <measure.json のパス>、<measure.json のパス>、--facts <measure.json のパス>、--check <ツールのフォルダ> <道具の名前> のどれか
 // 読むもの: target.json、measure.json、items.json、values.json、facts.json と、測る画面のファイル。--check のときは assets/tools.package.json とツールのフォルダ
 // 書くもの: measure.json、api-sample.json、facts.json、draft.json(一時フォルダの中)

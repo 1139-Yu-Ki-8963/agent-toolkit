@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: ユーザーに見せる文面(質問、確認、宣言、完了の報告、崩れの一覧)を、一時フォルダの JSON から作る。値は、スクリプトが埋める。実行者は、標準出力の文を、そのままチャットに出す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): ユーザーに見せる文面のすべてを 1 本で作る。最初の引数(サブコマンド。質問、確認、宣言、中止の表示、完了の報告、崩れの一覧など)で文面の種類を決め、文面ごとに step が違う。文面の作り方(一時フォルダの JSON を読み、置き場を e2ePath で取り、同じ言い回しで書く)が共通なので、サブコマンドごとにスクリプトを分けると、同じ処理を引数だけ変えて何本も書くことになる。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
-// 引数: <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ>] [種類ごとの引数(declare は --target、--write-to、--dev-url、--scope、--no-report)]
+// 目的: ユーザーに見せる文面(質問、確認、宣言、完了の報告、崩れの一覧)を、一時フォルダの JSON から作る。値は、スクリプトが埋める。実行者は、標準出力の文を、そのままチャットに出す。 ユーザーに見せる文面のすべてを 1 本で作り、最初の引数(サブコマンド)で文面の種類を決める。step 2-2 は宣言(declare)を実行し、ほかのサブコマンドは、confirm-write-to.js、check-db-kit.js、make-db-tests.js、write-report.js、show-results.js が使う。文面の作り方(一時フォルダの JSON を読み、置き場を e2ePath で取り、同じ言い回しで書く)が共通なので、サブコマンドごとにスクリプトを分けると、同じ処理を引数だけ変えて何本も書くことになる。
+// 引数: <種類> --tmp <一時フォルダ> [--cwd <作業フォルダ>] [種類ごとの引数(declare は --target、--write-to、--dev-url、--scope、--normal-width、--wide-width、--no-report)]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target.json、confirmed-input.json、compare.json ほか(declare は一時フォルダの中身を読まず、引数と SKILL.md だけを読む)
 // 書くもの: 標準出力の文面。place-answer のときは confirmed-input.json、record-compare のときは compare.json
 // 終了コード: 0 は正常、2 は呼び出しの誤りか入力を読めない(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
@@ -10,7 +10,7 @@
 //   place-answer        step 3-6 で、答えの語(confirm-write-to.js が実行する)(候補の語)か自分で入れたパスを、パスに直し、<一時フォルダ>/confirmed-input.json を書く。書く先のパスを質問したときだけ --answer <答え> を 1 つ付ける。質問が要らなかったときは --answer なし。
 //   declare             作業の開始の宣言(step 2-2)。一時フォルダを作る前に出すので、依頼の記入の引用(欄がないときは「ない」)を --target、--write-to、--dev-url、--scope で、noReport の答えを --no-report で受け、read-request.js と同じ取り出し方で値にする。
 //                       書く先のパスがないときは「依頼の文にない(対象のファイルを読んだあとに決める)」と書く。成果物の行は、最終出力の表の見分け方の書き方(山かっこのまま)と、作る点検の道の条件で書く。
-//   db-confirm          step 4-11 の、テスト用の DB に入れる行の表示と質問の文(check-db-kit.js が実行する)(<一時フォルダ>/db-plan.json)。
+//   db-confirm          step 4-9 の、テスト用の DB に入れる行の表示と質問の文(check-db-kit.js が実行する)(<一時フォルダ>/db-plan.json)。
 //   summary-list        step 8-11 の崩れの一覧(show-results.js が実行する)。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
 //   done                完了の報告の文面(show-results.js が、準備の一式を新しい形へ移す手順の塊を取るために実行する)。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-6 か 8-9 の save-adapter.mjs が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
 //   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に足す。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
@@ -44,7 +44,7 @@ const joinDisp = (dir, name) => dir.replace(/\/+$/, '') + '/' + name;
 
 function parseArgs(argv) {
   const a = { kind: argv[0], answers: [] };
-  const withValue = ['--tmp', '--cwd', '--answer', '--missing', '--tools-dir', '--step', '--reason', '--next', '--artifacts', '--preset', '--output', '--path', '--write', '--change', '--render-line', '--counts', '--target', '--write-to', '--dev-url', '--scope', '--no-report'];
+  const withValue = ['--tmp', '--cwd', '--answer', '--missing', '--tools-dir', '--step', '--reason', '--next', '--artifacts', '--preset', '--output', '--path', '--write', '--change', '--render-line', '--counts', '--target', '--write-to', '--dev-url', '--scope', '--normal-width', '--wide-width', '--no-report'];
   for (let i = 1; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--from-file') { a.fromFile = true; continue; }
@@ -188,7 +188,15 @@ function outputPaths(ctx, name) {
       return [{ path: joinDisp(dest, hasProject ? base : comp + '.worst-case.js') }];
     }
     case '切り替えの組み込み': return [{ path: joinDisp(dest, 'worst-case-switch.js') }].concat(hasProject ? [] : [{ path: joinDisp(dest, comp + '.worst-case.html') }]);
+    case '崩れのレポートの置き場': return [{ path: joinDisp(inp['レポートの置き場'], '') }];
     case '崩れのレポート': return [{ path: reportPath(inp) }];
+    // DB の道のフォルダは、done のときにあるものだけを出す。
+    case 'アダプタの置き場': case '点検の作業用のフォルダ': {
+      const p = name === 'アダプタの置き場' ? inp['アダプタの置き場'] : inp['準備の一式のフォルダ'];
+      if (none(p)) return [];
+      const d = name === 'アダプタの置き場' ? joinDisp(p, '') : joinDisp(p, 'work/');
+      return fs.existsSync(path.resolve(ctx.cwd, d)) ? [{ path: d }] : [];
+    }
     case 'アダプタ': case '調べて合わせた記録': case '合わせ方': {
       // done は step 8-6 と 8-9 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、save-adapter.mjs が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
       const [file, src] = DB_FILES[name];
@@ -212,7 +220,7 @@ function outputRows(inp) {
   const route = inp['点検の道'], full = inp['作る範囲'] === FULL;
   const rows = [{ name: 'ツールのフォルダ' }, { name: '表示する値の一覧', chat: true }];
   if (route === 'ブラウザ側') rows.push({ name: '点検用のデータ' }, { name: '切り替えの組み込み' });
-  if (full) rows.push({ name: '崩れのレポート' }, { name: '崩れの一覧', chat: true });
+  if (full) rows.push({ name: '崩れのレポートの置き場' }, { name: '崩れのレポート' }, { name: '崩れの一覧', chat: true });
   return rows;
 }
 
@@ -223,17 +231,20 @@ const DECL_ROWS = [
   { name: '表示する値の一覧', chat: true },
   { name: '点検用のデータ', at: '<書く先のパス>/<ふだんのデータのファイルの名前>.worst-case.<拡張子>', when: '点検の道が「ブラウザ側」のときだけ' },
   { name: '切り替えの組み込み', at: '<書く先のパス>/worst-case-switch.js', when: '点検の道が「ブラウザ側」のときだけ' },
+  { name: '崩れのレポートの置き場', at: '<レポートの置き場>/', full: true },
   { name: '崩れのレポート', at: '<レポートの置き場>/<部品の名前>.崩れのレポート.html', full: true },
+  { name: 'アダプタの置き場', at: '<準備の一式のフォルダ>/screens/<部品の名前>/', when: '点検の道が「DB」のときだけ', full: true },
   { name: 'アダプタ', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adapter.ts', when: '点検の道が「DB」のときだけ', full: true },
   { name: '調べて合わせた記録', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adapter-notes.json', when: '点検の道が「DB」のときだけ', full: true },
   { name: '合わせ方', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adjust.json', when: '点検の道が「DB」のときだけ', full: true },
+  { name: '点検の作業用のフォルダ', at: '<準備の一式のフォルダ>/work/', when: '点検の道が「DB」のときだけ', full: true },
   { name: 'プロジェクトが持つ部品の記録', at: '<準備の一式のフォルダ>/info/準備情報.json', when: '点検の道が「DB」のときだけ', full: true },
   { name: '崩れの一覧', chat: true, full: true },
 ];
 const NO_DEST = '依頼の文にない(対象のファイルを読んだあとに決める)';
 function declare(a) {
   // 一時フォルダを作る前に走り、ツールがない環境の declare を止めないように、ここでだけ読み込む。
-  const { pathIn, urlIn, scopeIn } = require('./read-request.js');
+  const { pathIn, urlIn, scopeIn, widthIn } = require('./read-request.js');
   for (const k of ['target', 'writeTo', 'devUrl', 'scope', 'noReport']) if (a[k] === undefined) fail('使い方: declare には --target、--write-to、--dev-url、--scope、--no-report が要る(引用がない欄は「ない」)');
   const quote = q => (none(q) ? null : q);
   const target = quote(a.target) && (pathIn(a.target) || a.target);
@@ -248,6 +259,10 @@ function declare(a) {
   lines.push('- 作る範囲: ' + range);
   lines.push('- 開発サーバーの URL: ' + (quote(a.devUrl) ? urlIn(a.devUrl) || a.devUrl : 'なし'));
   lines.push('- 点検する範囲: ' + (quote(a.scope) ? scopeIn(a.scope) : 'スクリプトが決める'));
+  // 幅の引用は、渡されないときも「ない」と同じに扱い、引用から「<数>px」の数を取り出す。
+  const width = q => (quote(q) && widthIn(q) ? widthIn(q) + 'px' : 'なし');
+  lines.push('- ふだんの幅: ' + width(a.normalWidth));
+  lines.push('- 広い画面の幅: ' + width(a.wideWidth));
   lines.push('- 対象のファイル: ' + targetFiles);
   for (const r of DECL_ROWS) {
     if (r.full && range === DATA_ONLY) continue;
@@ -296,8 +311,8 @@ function done(ctx) {
   const lines = ['**' + skillTitle() + ' が完了しました**'];
   const inp = ctx.input;
   const rows = outputRows(inp);
-  // DB の道の 3 つのファイルは、最終出力の表の順(崩れのレポートの後ろ)に、あるものだけを並べる。
-  if (inp['点検の道'] === 'DB' && inp['作る範囲'] === FULL) rows.splice(rows.findIndex(r => r.name === '崩れのレポート') + 1, 0, ...Object.keys(DB_FILES).map(name => ({ name, optional: true })));
+  // DB の道の 2 つのフォルダと 3 つのファイルは、最終出力の表の順(崩れのレポートの後ろ)に、あるものだけを並べる。
+  if (inp['点検の道'] === 'DB' && inp['作る範囲'] === FULL) rows.splice(rows.findIndex(r => r.name === '崩れのレポート') + 1, 0, ...['アダプタの置き場', ...Object.keys(DB_FILES), '点検の作業用のフォルダ'].map(name => ({ name, optional: true })));
   for (const r of rows) {
     if (r.chat) continue;
     if (r.optional && !outputPaths(ctx, r.name).length) continue;

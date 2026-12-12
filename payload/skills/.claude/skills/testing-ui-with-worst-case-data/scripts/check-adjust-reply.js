@@ -12,7 +12,7 @@ const cp = require('child_process');
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
 // 測る前の段の、止まった段の phase の最初の step で、点検の道から決め直す段。SKILL.md の step の番号を振り直したときは、ここも同じ番号に直す。
 const STAGE_READ_TARGET = '3-2';
-const STAGES = ['3-2', '4-2', '4-4', '4-11'];
+const STAGES = ['3-2', '4-2', '4-4', '4-9'];
 
 class Stop extends Error { constructor(reason, next) { super(reason); this.next = next; } }
 const stop = (reason, next) => { throw new Stop(reason, next || NEXT_CHECK); };

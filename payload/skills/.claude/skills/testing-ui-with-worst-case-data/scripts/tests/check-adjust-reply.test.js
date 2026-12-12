@@ -35,7 +35,7 @@ test('合格の返り値は、測る段では「合格」、測る前の段で�
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'adjust-rounds.json'), 'utf8')).rounds, [{ called: null, result: '合格' }]);
   const fill = Object.assign({}, NOTES, { hooks: [], fills: [{ file: 'kit-db.json', path: 'login', what: '列を直した', why: 'server.js:3' }] });
   assert.equal(json(run(tmp(PRE_PASS, fill), '3-2')).result, '点検の道を決め直す');
-  assert.equal(json(run(tmp(PRE_PASS, fill), '4-11')).result, '点検のテストを書き直す');
+  assert.equal(json(run(tmp(PRE_PASS, fill), '4-9')).result, '点検のテストを書き直す');
 });
 
 test('不合格の返り値は、同じ失敗が 3 回以上続いたら「続け方を聞く」、少なければ「やり直す」で、判断の材料を持つ', () => {

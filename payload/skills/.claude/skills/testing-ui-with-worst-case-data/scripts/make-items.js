@@ -29,7 +29,7 @@ const vm = require('vm');
 const { checkFacts, finish, soften, readJson } = require('./facts.js');
 const { ASCII_PAREN, COLUMN_NO } = require('./make-values.js');
 
-const USAGE = '使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json>] [--base <基準のフォルダ>]\n';
+const USAGE = '使い方: node make-items.js [--keys] --tmp <一時フォルダ> [--target <target.json>] [--base <基準のフォルダ>]\n理由: make-items.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n';
 const ORDER = [['q1', 'そのほか'], ['q2', 'そのほか'], ['q3', 'メール'], ['q4', '日付'], ['q5', '数'], ['q6', '氏名'], ['q7', '住所']];
 const ROUTES = ['ブラウザ側', 'DB', 'API'];
 
@@ -258,7 +258,7 @@ function main(argv) {
     return 2;
   }
   const target = tj.data;
-  // step 4-6 の繰り返しが、項目の候補の一覧を道によらず同じ形で受け取るため。
+  // step 4-6 が、項目の候補の一覧を道によらず同じ形で受け取るため。
   if (keysMode) {
     let first;
     try { first = target.route === 'DB' ? readKitRows(tmp).row : readFirstRow(target, tmp); }

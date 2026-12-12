@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の最後の phase が雛形の 1 文だけの step を 1 つ持ち、final-output-values.js を実行する step の標準出力(道ごとの最終出力の見分け方の値)を、全スキル共通の決まりの「5. 最終出力の確認とユーザーへの完了の報告」の章のコマンドの形に入れた check-final-outputs.mjs が、DB、ブラウザ側、API の道と作る範囲が短いときの e2e/ で終了コード 0 になり、作らない最終出力の「なし」が確かめを空にしないことを確かめる。step は、番号でなく、本文が実行するスクリプトと phase の並びで見つける。
+// 目的: SKILL.md の最後の phase が雛形の 1 文だけの step を 1 つ持ち、final-output-values.js を実行する step(SKILL.md か assets/進め役/流れ.md の step)の標準出力(道ごとの最終出力の見分け方の値)を、全スキル共通の決まりの「5. 最終出力の確認とユーザーへの完了の報告」の章のコマンドの形に入れた check-final-outputs.mjs が、DB、ブラウザ側、API の道と作る範囲が短いときの e2e/ で終了コード 0 になり、作らない最終出力の「なし」が確かめを空にしないことを確かめる。step は、番号でなく、本文が実行するスクリプトと phase の並びで見つける。
 // 引数: なし
-// 読むもの: ../../SKILL.md の受け渡す値の表と最終出力の表と、final-output-values.js を実行する step と最後の phase、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
+// 読むもの: ../../SKILL.md の最終出力の表と最後の phase、../../SKILL.md と ../../assets/進め役/流れ.md の final-output-values.js を実行する step、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -14,15 +14,16 @@ import { fileURLToPath } from 'node:url';
 
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const md = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
+const flowMd = fs.readFileSync(path.join(skillDir, 'assets', '進め役', '流れ.md'), 'utf8');
 const common = fs.readFileSync(path.join(skillDir, 'references', '全スキル共通の決まり.md'), 'utf8');
 const SENTENCE = 'リファレンス `references/全スキル共通の決まり.md` の「5. 最終出力の確認とユーザーへの完了の報告」の章を行う。';
 
-// SKILL.md の step を、見出しの番号と本文の組に分けるため。コードブロックの中の見出しは数えない。
-function steps() {
+// SKILL.md と流れ.md の step を、見出しの番号と本文の組に分けるため。コードブロックの中の見出しは数えない。
+function steps(text) {
   const out = [];
   let cur = null;
   let fence = false;
-  for (const line of md.split('\n')) {
+  for (const line of text.split('\n')) {
     if (/^(```|````)/.test(line)) fence = !fence;
     if (!fence && /^#{2,3} /.test(line)) {
       cur = null;
@@ -34,8 +35,11 @@ function steps() {
   }
   return out;
 }
-const all = steps();
-const decide = all.find((s) => s.body.some((l) => l.includes('scripts/final-output-values.js"')));
+const all = steps(md);
+// step の番号の並びで、SKILL.md と流れ.md の step を 1 つの並びにする
+const order = (s) => s.no.split('-').map(Number);
+const both = [...all, ...steps(flowMd)].sort((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
+const decide = both.find((s) => s.body.some((l) => l.includes('scripts/final-output-values.js"')));
 const last = all.at(-1);
 
 // 全スキル共通の決まりの 5 章のコマンドから、二重引用符で囲んだ引数を取り出し、最後の「<山かっこの名前>=<値>」の形の引数を除いた 3 つを返す。
@@ -109,13 +113,6 @@ function makeWork(root, { toolDir, files }) {
   return work;
 }
 
-// 受け渡す値の表の 1 行の列「出す step」と「使う step」を取り出すため。
-function passedRow(name) {
-  const table = md.slice(md.indexOf('### 受け渡す値'), md.indexOf('### 中間成果物'));
-  const row = table.split('\n').map((l) => l.split('|').map((c) => c.trim())).find((c) => c[1] === name);
-  assert.ok(row, `受け渡す値の表に「${name}」の行がある`);
-  return { from: row[2], to: row[3] };
-}
 
 test('最後の phase は、雛形の 1 文だけを持つ [固定] の step を 1 つ持ち、最終出力の見分け方の値を受け取る', () => {
   const lastPhase = md.slice(md.lastIndexOf('\n## phase '));
@@ -123,9 +120,9 @@ test('最後の phase は、雛形の 1 文だけを持つ [固定] の step を
   assert.equal(last.kind, '固定', '最後の step は [固定]');
   assert.deepEqual(last.body, [SENTENCE]);
   assert.ok(decide, 'final-output-values.js を実行する step がある');
-  const row = passedRow('最終出力の見分け方の値');
-  assert.equal(row.from, decide.no, '最終出力の見分け方の値を出す step が、final-output-values.js を実行する step である');
-  assert.equal(row.to, last.no, '最終出力の見分け方の値を使う step が、最後の step である');
+  // 表「受け渡す値」をなくしたので、値を出す step の文が値の名前を「」で囲んで持ち、その step が最後の step より前にあることを確かめる
+  assert.ok(decide.body.some((l) => l.includes('を「最終出力の見分け方の値」にする')), 'final-output-values.js を実行する step が、標準出力を「最終出力の見分け方の値」にする');
+  assert.ok(both.indexOf(decide) < both.indexOf(both.find((s) => s.no === last.no)), '最終出力の見分け方の値を出す step が、最後の step より前にある');
 });
 
 test('final-output-values.js の値を入れたコマンドが、道ごとの e2e/ で終了コード 0 になる', () => {
@@ -175,7 +172,7 @@ test('「なし」を入れても、作る行の確かめは空にならない',
 });
 
 test('final-output-values.js の 3 つの道の出力が、最終出力の表の山かっこの名前のすべてに値を決める', () => {
-  const table = md.slice(md.indexOf('### 最終出力'), md.indexOf('### 流れ'));
+  const table = md.slice(md.indexOf('### 最終出力'), md.indexOf('## できないこと'));
   const names = new Set();
   for (const l of table.split('\n')) {
     const cells = l.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());

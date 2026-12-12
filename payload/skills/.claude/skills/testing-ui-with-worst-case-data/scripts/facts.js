@@ -203,16 +203,26 @@ function questionIds(tmp) {
   } catch (e) { return undefined; }
 }
 
+// 記入の確かめを単独で実行した step が、中止の表示の理由とユーザーが次にすることを写せるように、0 でない終了コードのときに標準エラーに出す 2 行。
+function explain(code, lines) {
+  const first = (head) => lines.filter(l => l.startsWith(head)).join('、');
+  const [reason, next] = code === 1 ? ['記入が確かめに外れた(' + first('外れ: ') + ')', '外れの行が挙げた欄を直してから、もう一度実行する。']
+    : lines.some(l => l.startsWith('止まる: ')) ? ['記入を 2 回直しても外れた(' + first('外れ: ') + ')', '外れの行が挙げた欄の根拠のファイルと行を確かめてから、もう一度実行する。']
+    : ['記入の答えが決まらない(' + first('決まらない: ') + ')', 'その行が挙げた問いの答えを、依頼の文か会話で決めてから、もう一度実行する。'];
+  process.stderr.write('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n');
+}
+const USAGE_STOP = '理由: facts.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n';
+
 function main(argv) {
   // --form は、記入の形(assets/ の JSON Schema)を標準出力に出す。実行者は assets/ を読まず、この出力で記入の形を知る。
   if (argv[0] === '--form') {
-    if (argv.length !== 2 || !KINDS.includes(argv[1])) { process.stderr.write(USAGE); return 2; }
+    if (argv.length !== 2 || !KINDS.includes(argv[1])) { process.stderr.write(USAGE + USAGE_STOP); return 2; }
     process.stdout.write(fs.readFileSync(path.join(SCHEMA_DIR, argv[1] + '.schema.json'), 'utf8'));
     return 0;
   }
   const ti = argv.indexOf('--tmp'), bi = argv.indexOf('--base');
   const rest = argv.filter((a, i) => a !== '--tmp' && a !== '--base' && !(ti >= 0 && i === ti + 1) && !(bi >= 0 && i === bi + 1));
-  if (rest.length !== 2 || ti < 0 || !argv[ti + 1] || !KINDS.includes(rest[0]) || (bi >= 0 && !argv[bi + 1])) { process.stderr.write(USAGE); return 2; }
+  if (rest.length !== 2 || ti < 0 || !argv[ti + 1] || !KINDS.includes(rest[0]) || (bi >= 0 && !argv[bi + 1])) { process.stderr.write(USAGE + USAGE_STOP); return 2; }
   const tmp = argv[ti + 1];
   const kind = rest[0];
   let result;
@@ -226,8 +236,9 @@ function main(argv) {
     }
     const out = finish(kind, result, tmp);
     if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
+    if (out.code !== 0) explain(out.code, out.lines);
     return out.code;
-  } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }
+  } catch (e) { process.stderr.write('失敗: ' + e.message + '\n理由: 記入を確かめられない(' + e.message.split('\n')[0] + ')。\nユーザーが次にすること: 記入の JSON のファイルを確かめてから、もう一度実行する。\n'); return 2; }
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));

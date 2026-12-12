@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の work/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 点検のテストを書く(通常の実行)、--plan-only、--verify、--clean を 1 本で受け持つ。どれも同じ記入の確かめと準備の一式の形の見分け(layoutOf)と雛形の値の入れ方を共有するので、引数で分けるほうが、同じ処理を 4 本に写さずに済む。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
+// 目的: DB に入れる点検の道の、点検用の設定とテストのファイルを、雛形から値を入れて準備の一式の work/worst-case/ に書く。実行者はコードを書かない。準備の一式のファイルは書き換えない。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 点検のテストを書く(通常の実行)、--plan-only、--verify、--clean を 1 本で受け持つ。どれも同じ記入の確かめと準備の一式の形の見分け(layoutOf)と雛形の値の入れ方を共有するので、引数で分けるほうが、同じ処理を 4 本に写さずに済む。
 // 引数: --tmp <一時フォルダ> --kit <準備の一式のフォルダ>(--verify、--plan-only、--clean を付けることがある)
 // 読むもの: <一時フォルダ> の kit.json、kit-db.json、items.json、values.json、adapter.ts、<準備の一式のフォルダ> の e2e.config.ts、info/準備情報.json、lib/、assets/ の雛形
 // 書くもの: <準備の一式のフォルダ>/work/worst-case/ の 8 ファイル、<一時フォルダ> の db-run.json、db-plan.json、kit-rows.json

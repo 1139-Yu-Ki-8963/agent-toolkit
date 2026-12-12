@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): 対象の集め(--collect)と、答えの決め(--decide)を 1 本で受け持つ。どちらも同じ対象のファイルの読み方(構文の読みと準備の一式の見分け)を共有するので、引数で分けるほうが、同じ読み方を 2 本に写さずに済む。SKILL.md の「使用するスクリプト」の表の使う step には、step ごとの番号と引数を「<step の番号>(<引数>)」の形で書く。
+// 目的: 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。 対象の集め(--collect)は step 3-1 が実行し、答えの決め(--decide)は decide-target.js が子のプロセスで実行する。どちらも同じ対象のファイルの読み方(構文の読みと準備の一式の見分け)を共有するので、1 本で受け持つ。
 // 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
 // 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: texts-for-user.js のテスト。ユーザーに見せる文面(step 2-2 の宣言、3-4 の置き場の質問、4-11 の DB の確認、8-11 の崩れの一覧と移す手順の塊、完了の報告の文面)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、compare.json への記録を、架空の値で確かめる。
+// 目的: texts-for-user.js のテスト。ユーザーに見せる文面(step 2-2 の宣言、3-4 の置き場の質問、4-9 の DB の確認、8-11 の崩れの一覧と移す手順の塊、完了の報告の文面)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、compare.json への記録を、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -100,27 +100,30 @@ t('答えの語: 答えがないとき、2 つ以上の答えを付けたとき�
 
 // ---- 宣言 ----
 // 依頼の記入の引用を、step 2-2 の宣言のコマンドの引数の形で渡す。
-const decl = (o = {}, cwd = root) => tu.run(['declare', '--tmp', path.join(root, 'ない一時フォルダ'), '--cwd', cwd, '--target', o.target || 'sample/members/list.html の画面', '--write-to', o.writeTo || 'ない', '--dev-url', o.devUrl || 'ない', '--scope', o.scope || 'ない', '--no-report', o.noReport || 'いいえ']);
+const decl = (o = {}, cwd = root) => tu.run(['declare', '--tmp', path.join(root, 'ない一時フォルダ'), '--cwd', cwd, '--target', o.target || 'sample/members/list.html の画面', '--write-to', o.writeTo || 'ない', '--dev-url', o.devUrl || 'ない', '--scope', o.scope || 'ない', '--normal-width', o.normalWidth || 'ない', '--wide-width', o.wideWidth || 'ない', '--no-report', o.noReport || 'いいえ']);
 const TOOLS_ROW = () => '- 成果物: ツールのフォルダ(' + path.join(SK, '.tools').split(path.sep).join('/') + '/)';
-t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入の引用から、見出し、目的、開始時の入力の 6 項目と、最終出力の表の見分け方の書き方と点検の道の条件を持つ成果物の行を出す', () => {
+t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入の引用から、見出し、目的、開始時の入力の 8 項目と、最終出力の表の見分け方の書き方と点検の道の条件を持つ成果物の行を出す', () => {
   const md = fs.readFileSync(path.join(SK, 'SKILL.md'), 'utf8');
   // SKILL.md の目的の 1 文を、期待値にするため。
   const purpose = /^- 目的: (.*)$/m.exec(md)[1];
   const first = purpose.slice(0, purpose.indexOf('。') + 1);
   const out = decl().split('\n');
-  assert.deepStrictEqual(out.slice(0, 8), [
+  assert.deepStrictEqual(out.slice(0, 10), [
     '**次の内容で始めます**', '- 目的: ' + first, '- 対象のパス: sample/members/list.html', '- 書く先のパス: 依頼の文にない(対象のファイルを読んだあとに決める)', '- 作る範囲: すべての流れ',
-    '- 開発サーバーの URL: なし', '- 点検する範囲: スクリプトが決める', '- 対象のファイル: 対象のパスの中のファイル(対象のファイルを読んだあとに集める)',
+    '- 開発サーバーの URL: なし', '- 点検する範囲: スクリプトが決める', '- ふだんの幅: なし', '- 広い画面の幅: なし', '- 対象のファイル: 対象のパスの中のファイル(対象のファイルを読んだあとに集める)',
   ]);
-  assert.deepStrictEqual(out.slice(8).filter(Boolean), [
+  assert.deepStrictEqual(out.slice(10).filter(Boolean), [
     TOOLS_ROW(),
     '- 成果物: 表示する値の一覧(チャットに表示)',
     '- 成果物: 点検用のデータ(`<書く先のパス>/<ふだんのデータのファイルの名前>.worst-case.<拡張子>`。点検の道が「ブラウザ側」のときだけ)',
     '- 成果物: 切り替えの組み込み(`<書く先のパス>/worst-case-switch.js`。点検の道が「ブラウザ側」のときだけ)',
+    '- 成果物: 崩れのレポートの置き場(`<レポートの置き場>/`)',
     '- 成果物: 崩れのレポート(`<レポートの置き場>/<部品の名前>.崩れのレポート.html`)',
+    '- 成果物: アダプタの置き場(`<準備の一式のフォルダ>/screens/<部品の名前>/`。点検の道が「DB」のときだけ)',
     '- 成果物: アダプタ(`<準備の一式のフォルダ>/screens/<部品の名前>/adapter.ts`。点検の道が「DB」のときだけ)',
     '- 成果物: 調べて合わせた記録(`<準備の一式のフォルダ>/screens/<部品の名前>/adapter-notes.json`。点検の道が「DB」のときだけ)',
     '- 成果物: 合わせ方(`<準備の一式のフォルダ>/screens/<部品の名前>/adjust.json`。点検の道が「DB」のときだけ)',
+    '- 成果物: 点検の作業用のフォルダ(`<準備の一式のフォルダ>/work/`。点検の道が「DB」のときだけ)',
     '- 成果物: プロジェクトが持つ部品の記録(`<準備の一式のフォルダ>/info/準備情報.json`。点検の道が「DB」のときだけ)',
     '- 成果物: 崩れの一覧(チャットに表示)',
   ]);
@@ -147,19 +150,19 @@ t('準備の一式が前の形のときは、完了の報告の最後に、一�
   assert.ok(!decl().includes('移す手順'));
 });
 
-// ---- step 4-11 ----
+// ---- step 4-9 ----
 const DBP = { tables: ['members', 'teams'], rowCount: 30, env: 'テスト用の DB(sample.db)', files: [{ path: 'kit/work/worst-case/list.worst-case.measure.e2e.ts', result: 'なし', change: '新しく書く' }, { path: 'kit/work/worst-case/e2e.config.ts', result: 'なし', change: '新しく書く' }], seqTables: [] };
 const DB_Q = '\n\nこの表に、点検用の行を入れてよいですか。入れた行は、テストの終わりに消し、件数が入れる前と同じかを確かめます。\n';
-t('step 4-11 の文面: 入れる表、行の数、使う環境、足すファイル、書き換えるファイル(0 件は「なし」)、採番を、手順書の形で出す', () => {
+t('step 4-9 の文面: 入れる表、行の数、使う環境、足すファイル、書き換えるファイル(0 件は「なし」)、採番を、手順書の形で出す', () => {
   assert.strictEqual(call('db-confirm', mk({ 'db-plan.json': DBP })), '**テスト用の DB に入れる行**\n- 入れる表: members、teams\n- 行の数: 30\n- 使う環境: テスト用の DB(sample.db)\n- 足すファイル: kit/work/worst-case/list.worst-case.measure.e2e.ts、kit/work/worst-case/e2e.config.ts\n- 書き換えるファイル: なし\n- 採番: 進まない' + DB_Q);
 });
-t('step 4-11 の採番の行: 「<表の一覧> の採番が、入れた行の数だけ進む」の 1 通りで、旧方式の collideTables は読まない', () => {
+t('step 4-9 の採番の行: 「<表の一覧> の採番が、入れた行の数だけ進む」の 1 通りで、旧方式の collideTables は読まない', () => {
   const line = plan => call('db-confirm', mk({ 'db-plan.json': Object.assign({}, DBP, plan) })).split('\n').find(l => l.startsWith('- 採番: '));
   assert.strictEqual(line({ seqTables: ['members'] }), '- 採番: members の採番が、入れた行の数だけ進む');
   assert.strictEqual(line({ seqTables: ['members', 'teams'] }), '- 採番: members、teams の採番が、入れた行の数だけ進む');
   assert.strictEqual(line({ seqTables: ['members'], collideTables: ['members'] }), '- 採番: members の採番が、入れた行の数だけ進む');
 });
-t('step 4-11 の足すファイルと書き換えるファイル: 比べた結果が「なし」は足すファイル、「違う」は「<パス>: <変える箇所>」で書き換えるファイル', () => {
+t('step 4-9 の足すファイルと書き換えるファイル: 比べた結果が「なし」は足すファイル、「違う」は「<パス>: <変える箇所>」で書き換えるファイル', () => {
   const out = call('db-confirm', mk({ 'db-plan.json': Object.assign({}, DBP, { files: [{ path: 'k/a.ts', result: 'なし', change: 'x' }, { path: 'k/b.ts', result: '違う', change: '行 3 を書き換える' }, { path: 'k/c.ts', result: '同じ', change: 'x' }] }) }));
   assert.ok(out.includes('- 足すファイル: k/a.ts\n- 書き換えるファイル: k/b.ts: 行 3 を書き換える\n'));
 });
@@ -190,7 +193,7 @@ t('完了の報告: 見出しの題名は SKILL.md の最初の「# 」の見出
   } });
   const toolsDir = path.join(SK, '.tools').split(path.sep).join('/') + '/';
   assert.ok(!toolsDir.startsWith('..'));
-  assert.strictEqual(call('done', tmp), '**' + title + ' が完了しました**\n- ツールのフォルダ: ' + toolsDir + '\n- 点検用のデータ: d/members.worst-case.js(変更なし)\n- 切り替えの組み込み: d/worst-case-switch.js(変更なし)、d/index.html(書き換えた)\n- 崩れのレポート: d/list.崩れのレポート.html\n');
+  assert.strictEqual(call('done', tmp), '**' + title + ' が完了しました**\n- ツールのフォルダ: ' + toolsDir + '\n- 点検用のデータ: d/members.worst-case.js(変更なし)\n- 切り替えの組み込み: d/worst-case-switch.js(変更なし)、d/index.html(書き換えた)\n- 崩れのレポートの置き場: e2e/reports/\n- 崩れのレポート: d/list.崩れのレポート.html\n');
 });
 t('完了の報告: 作る範囲が切り替えだけのときは崩れのレポートの行を出さず、DB の道は点検用のデータと切り替えと点検のテストの行を出さない', () => {
   const only = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '作る範囲': '点検用のデータと切り替えだけ' }) }));
@@ -204,7 +207,7 @@ t('完了の報告: DB の道ですべての流れのときは、screens/<部品
   fs.mkdirSync(path.join(root, scr), { recursive: true });
   for (const f of ['adapter.ts', 'adapter-notes.json', 'adjust.json']) fs.writeFileSync(path.join(root, scr, f), '架空\n');
   const out = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': scr }) })).split('\n').filter(Boolean).slice(2);
-  assert.deepStrictEqual(out, ['- 崩れのレポート: e2e/reports/list.崩れのレポート.html', '- アダプタ: ' + scr + '/adapter.ts', '- 調べて合わせた記録: ' + scr + '/adapter-notes.json', '- 合わせ方: ' + scr + '/adjust.json']);
+  assert.deepStrictEqual(out, ['- 崩れのレポートの置き場: e2e/reports/', '- 崩れのレポート: e2e/reports/list.崩れのレポート.html', '- アダプタの置き場: ' + scr + '/', '- アダプタ: ' + scr + '/adapter.ts', '- 調べて合わせた記録: ' + scr + '/adapter-notes.json', '- 合わせ方: ' + scr + '/adjust.json']);
 });
 t('完了の報告: DB の道の 3 つのファイルは、screens/<部品の名前>/ になく、一時フォルダに step 8-6 か 8-9 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
   const inp = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': 'screens-none-' + (seq++) });
@@ -267,6 +270,11 @@ t('同じ入力で、同じ文面(2 回作った宣言と完了の報告が 1 �
   const tmp = mk({ 'confirmed-input.json': INPUT });
   assert.strictEqual(decl(), decl());
   assert.strictEqual(call('done', tmp), call('done', tmp));
+});
+
+t('作業の開始の宣言: 依頼の文のふだんの幅と広い画面の幅は、引用の「<数>px」の数で書く', () => {
+  const out = decl({ normalWidth: 'ふだんの幅は 1366px', wideWidth: '広い画面は 2560px で' });
+  assert.ok(out.includes('- ふだんの幅: 1366px\n') && out.includes('- 広い画面の幅: 2560px\n'));
 });
 
 fs.rmSync(root, { recursive: true, force: true });

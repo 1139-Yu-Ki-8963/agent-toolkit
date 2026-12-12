@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const USAGE = '使い方: node check-db-kit.js --tmp <一時フォルダ> [--kit <準備の一式のフォルダ>] [--plan]\n';
+const USAGE = '使い方: node check-db-kit.js --tmp <一時フォルダ> [--kit <準備の一式のフォルダ>] [--plan]\n理由: check-db-kit.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n';
 const run = (name, args) => spawnSync(process.execPath, [path.join(__dirname, name), ...args], { encoding: 'utf8' });
 
 function main(argv) {

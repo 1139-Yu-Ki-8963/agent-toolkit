@@ -12,7 +12,7 @@ const SKILL = path.resolve(__dirname, '..');
 const posix = p => String(p).split(path.sep).join('/');
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
 // 測る前の段の step の番号。SKILL.md の step の番号を振り直したときは、ここも同じ番号に直す。
-const STAGE_READ_TARGET = '3-2', STAGE_DB_TESTS = '4-2', STAGE_NORMAL_ROW = '4-4', STAGE_PLAN = '4-11';
+const STAGE_READ_TARGET = '3-2', STAGE_DB_TESTS = '4-2', STAGE_NORMAL_ROW = '4-4', STAGE_PLAN = '4-9';
 
 class Stop extends Error { constructor(reason, next) { super(reason); this.next = next; } }
 const stop = (reason, next) => { throw new Stop(reason, next || NEXT_CHECK); };

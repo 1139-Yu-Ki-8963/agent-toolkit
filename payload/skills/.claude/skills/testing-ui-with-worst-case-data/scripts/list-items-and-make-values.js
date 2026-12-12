@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const USAGE = '使い方: node list-items-and-make-values.js --tmp <一時フォルダ>\n';
+const USAGE = '使い方: node list-items-and-make-values.js --tmp <一時フォルダ>\n理由: list-items-and-make-values.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n';
 
 function main(argv) {
   if (argv.length !== 2 || argv[0] !== '--tmp') { process.stderr.write(USAGE); return 2; }
