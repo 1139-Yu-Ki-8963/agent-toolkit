@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// ルールの文書の題名と版を出し、強さの語を持つ行を重さとともに並べる(step 4-5、4-6)。
-// --draft と --excluded を渡したときは、強さの語を持つ行のうち、下書きの引用にも入れなかった決まりの引用にもない行を並べる(step 4-8)。
-// 終了コード 0 正常(--draft のときは、引用にない行が 0 行)、1 引用にない行がある、2 呼び出しの誤り。
+// 目的: ルールの文書のファイルか、ウェブのページの URL(--url。ページの HTML を、ファイルに保存せずにデータとして読む)を読み、題名と版(読んだファイルのバイトを渡した順につないだ sha256。URL のときはページの本文の sha256)と本文を出し、front matter とコードの塊を除いた本文の行のうち、強さの語を持つ行を重さとともに並べて、JSON の 1 行を出す。--project と --source を渡したときは出典の書き方の source を、--draft を渡したときは、強さの語を持つ行のうち、DESIGN.md の下書きと入れなかった決まりの引用にない行を出す。題名は、読んだファイルが 1 つのときは、front matter の name の値、HTML の <title> か最初の <h1> の文、最初の # の見出しの文の順に先にあるものとし、どれもないときとフォルダのときは --fallback の値とする
+// 引数: "<ルールの文書のファイルのパス>"...(1 つ以上)か --url "<ウェブのページの URL>" のどちらか --fallback "<既定の題名>" [--draft "<DESIGN.md の下書きのパス>"] [--excluded "<DESIGN.mdに入れなかった決まり.md のパス>"(ないときは引用を 0 件とする)] [--project "<プロジェクトのフォルダ>" --source "<ルールの場所のファイルかフォルダのパス>"(2 つそろえて渡す)]
+// 読むもの: 引数のファイルか URL のページ。--project のときは、プロジェクトのフォルダから上のフォルダの .git の有無
+// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /)、--draft のときの uncovered(引用にない sentences の行))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は正常(--draft のときは、引用にない行が 0 行)。1 は引用にない行がある。2 は呼び出しの誤りか、ファイルか URL のページを読めない
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -10,8 +12,10 @@ const STRONG_JA = ["必ず", "しなければならない", "してはいけな�
 const WEAK_JA = ["なるべく", "望ましい", "推奨", "原則"];
 const STRONG_EN = [/\bmust(?: not)?\b/i, /\bnever\b/i, /\bdon['’]t\b/i, /\bdo not\b/i, /\bshall(?: not)?\b/i, /\brequired\b/i];
 const WEAK_EN = [/\bshould(?: not)?\b/i, /\bavoid\b/i, /\bprefer\b/i, /\brecommended\b/i];
+// don't と、文の途中の do と document を当てないため、行の頭(箇条書きの記号の後ろ)の do だけを当てる。
 const LEADING_DO = /^(?:[-*+]\s+|\d+\.\s+)?do\b(?!['’]?n)/i;
 
+// **Do** を Do として照らすため、太字の記号と逆引用符を外す。
 function plain(line) {
   return line.replace(/\*\*|__|`/g, "").trim();
 }
@@ -26,11 +30,13 @@ function strengthOf(line) {
   for (const r of WEAK_EN) { const m = t.match(r); if (m) weak.push(m[0]); }
   const lead = t.match(LEADING_DO);
   if (lead) strong.push(lead[0].replace(/^(?:[-*+]\s+|\d+\.\s+)/, ""));
+  // 1 行に「直す」と「できれば直す」の両方の語があるときは「直す」とする決まりなので、「直す」の語を先に見る。
   if (strong.length) return { weight: "直す", words: [...strong, ...weak] };
   if (weak.length) return { weight: "できれば直す", words: weak };
   return null;
 }
 
+// YAML とコードの語を強さの語にしないため、front matter とコードの塊を除いた本文の行だけを出す。
 function bodyLines(text) {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const out = [];
@@ -53,6 +59,7 @@ function titleOf(text, ext) {
     const end = lines.indexOf("---", 1);
     for (const l of lines.slice(1, end > 0 ? end : 1)) {
       const m = l.match(/^name:\s*(.+?)\s*$/);
+      // front matter の name が文書の名前なので、前後の引用符を外して題名にする。
       if (m) return m[1].replace(/^(["'])(.*)\1$/, "$2");
     }
   }
@@ -61,6 +68,7 @@ function titleOf(text, ext) {
     if (m) return m[1].replace(/<[^>]+>/g, "").trim() || null;
     return null;
   }
+  // ## Overview のような 2 段目の見出しを題名にしないため、最初の「# 」の見出しだけを探す。
   const h1 = lines.find((l) => /^# \S/.test(l));
   return h1 ? h1.slice(2).trim() : null;
 }
@@ -68,6 +76,7 @@ function titleOf(text, ext) {
 function quotesOf(text) {
   const q = [];
   for (const l of text.split("\n")) {
+    // 「- 出典:」「- 採らなかった決まり:」「- 決まりの引用:」の行の「」の中か、「- 決まりの引用:」の後ろの文を、引用として取る。
     const m = l.match(/^- (?:出典|採らなかった決まり|決まりの引用): (?:S\d+ (?:\S+ )?)?「(.+)」/) || l.match(/^- 決まりの引用: (.+)$/);
     if (m) q.push(plain(m[1]));
   }
@@ -77,6 +86,7 @@ function quotesOf(text) {
 function uncovered(sentences, quotes) {
   return sentences.filter((s) => {
     const t = plain(s.text).replace(/^(?:[-*+]\s+|\d+\.\s+)/, "");
+    // 引用は中心の 1 文を写すため、引用が行の一部か、行が引用の一部なら、引用にある行とする。
     return !quotes.some((q) => q.length > 0 && (t.includes(q) || q.includes(t)));
   });
 }
@@ -92,6 +102,7 @@ function gitTop(dir) {
 }
 
 function sourceOf(projectDir, target) {
+  // OS で出典の書き方を変えないため、パスの区切りを / にする。
   const posix = (p) => p.split(path.sep).join("/");
   const abs = path.resolve(target);
   const rel = path.relative(path.resolve(projectDir), abs);
@@ -99,31 +110,56 @@ function sourceOf(projectDir, target) {
   const top = gitTop(projectDir);
   if (top) {
     const fromTop = path.relative(top, abs);
+    // プロジェクトのフォルダからの相対パスと見分けるため、git の最上位のフォルダの名前を頭に付ける。
     if (fromTop && !fromTop.startsWith("..") && !path.isAbsolute(fromTop)) return `${path.basename(top)}/${posix(fromTop)}`;
   }
   return posix(abs);
 }
 
+function sentencesOf(file, text, out) {
+  for (const l of bodyLines(text)) {
+    const s = strengthOf(l.text);
+    if (s) out.push({ file, line: l.line, text: l.text, weight: s.weight, words: s.words });
+  }
+}
+
 function read(files, fallback) {
   const hash = crypto.createHash("sha256");
   const sentences = [];
+  const texts = [];
   for (const f of files) {
     const buf = fs.readFileSync(f);
+    // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに足す。
     hash.update(buf);
-    for (const l of bodyLines(buf.toString("utf8"))) {
-      const s = strengthOf(l.text);
-      if (s) sentences.push({ file: f, line: l.line, text: l.text, weight: s.weight, words: s.words });
-    }
+    texts.push({ file: f, text: buf.toString("utf8") });
+    sentencesOf(f, buf.toString("utf8"), sentences);
   }
   let title = null;
+  // フォルダのときはフォルダの名前(既定の題名)を題名にするため、ファイルが 1 つのときだけ、そのファイルから題名を決める。
   if (files.length === 1) title = titleOf(fs.readFileSync(files[0], "utf8"), path.extname(files[0]).toLowerCase());
-  return { title: title || fallback, version: hash.digest("hex"), sentences };
+  return { title: title || fallback, version: hash.digest("hex"), texts, sentences };
+}
+
+// URL のページは、ファイルに保存せず、取った HTML をデータとして読む。版は、ページの本文の sha256 とする。
+async function readUrl(url, fallback) {
+  let r;
+  try {
+    r = await fetch(url);
+  } catch (e) {
+    throw new Error(`ルールのページ ${url} を取れない(${e.message})`);
+  }
+  if (!r.ok) throw new Error(`ルールのページ ${url} を取れない(HTTP ${r.status})`);
+  const text = await r.text();
+  const sentences = [];
+  sentencesOf(url, text, sentences);
+  return { title: titleOf(text, ".html") || fallback, version: crypto.createHash("sha256").update(text).digest("hex"), texts: [{ file: url, text }], sentences };
 }
 
 function parseArgs(argv) {
-  const a = { files: [], fallback: null, draft: null, excluded: null, project: null, source: null };
+  const a = { files: [], url: null, fallback: null, draft: null, excluded: null, project: null, source: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--fallback") a.fallback = argv[++i];
+    else if (argv[i] === "--url") a.url = argv[++i];
     else if (argv[i] === "--project") a.project = argv[++i];
     else if (argv[i] === "--source") a.source = argv[++i];
     else if (argv[i] === "--draft") a.draft = argv[++i];
@@ -131,25 +167,32 @@ function parseArgs(argv) {
     else if (argv[i].startsWith("--")) throw new Error(`知らない引数: ${argv[i]}`);
     else a.files.push(argv[i]);
   }
-  if (a.files.length === 0 || !a.fallback) throw new Error("ルールの文書のファイルを 1 つ以上と --fallback が要る");
+  if ((a.files.length === 0) === !a.url || !a.fallback) throw new Error("ルールの文書のファイルを 1 つ以上か --url のどちらか 1 つと、--fallback が要る");
   if (!a.project !== !a.source) throw new Error("--project と --source は 2 つそろえて渡す");
   return a;
 }
 
-function main() {
+async function main() {
   let a;
   let r;
   try {
     a = parseArgs(process.argv.slice(2));
-    r = read(a.files, a.fallback);
+    r = a.url ? await readUrl(a.url, a.fallback) : read(a.files, a.fallback);
     if (a.project) r.source = sourceOf(a.project, a.source);
     if (a.draft) {
       const quotes = quotesOf(fs.readFileSync(a.draft, "utf8"));
+      // 入れなかった決まりが 0 件のときはファイルがないため、ファイルがあるときだけ、その引用を足す。
       if (a.excluded && fs.existsSync(a.excluded)) quotes.push(...quotesOf(fs.readFileSync(a.excluded, "utf8")));
       r.uncovered = uncovered(r.sentences, quotes);
     }
   } catch (e) {
-    console.log(`呼び出しの誤り: ${e.message.split("\n")[0]}`);
+    if (a && a.url) {
+      console.error(`理由: ${e.message.split("\n")[0]}。`);
+      console.error("ユーザーが次にすること: ページを .html のファイルに保存し、そのファイルの場所を書いて、もう一度依頼する。");
+      process.exit(2);
+    }
+    console.error(`理由: 呼び出しの誤り: ${e.message.split("\n")[0]}`);
+    console.error("ユーザーが次にすること: ルールの文書のファイルがあり、読めるかと、スキルのフォルダに scripts/read-rule-document.js があるかを確かめてから、もう一度実行する。");
     process.exit(2);
   }
   console.log(JSON.stringify(r));
@@ -157,4 +200,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { plain, strengthOf, bodyLines, titleOf, quotesOf, uncovered, read, gitTop, sourceOf };
+module.exports = { plain, strengthOf, bodyLines, titleOf, quotesOf, uncovered, read, readUrl, gitTop, sourceOf };

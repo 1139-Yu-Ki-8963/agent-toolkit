@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-existing-lines-kept.js のテスト。
+// 目的: check-existing-lines-kept.js が、既にある行が同じ順で残っているかを比べ、終了コード 0、1、2 を返すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の check-existing-lines-kept.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");

@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// read-rule-document.js のテスト。
+// 目的: read-rule-document.js が、題名、版、本文、強さの語を持つ行と重さ、出典、引用にない行を出すことと、--url のページをファイルに保存せずに読むことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の read-rule-document.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -96,4 +100,32 @@ test("--project と --source を渡すと source を出し、片方だけなら�
   assert.strictEqual(a.status, 0);
   assert.strictEqual(JSON.parse(a.stdout).source, "docs/rule.md");
   assert.strictEqual(run([r, "--fallback", "rule", "--project", p]).status, 2);
+});
+
+test("--url は、ページをファイルに保存せずに読み、本文と本文の sha256 の版を出す", async () => {
+  const crypto = require("crypto");
+  const { readUrl } = require(S);
+  const page = "<html><head><title>色の決まり</title></head><body><p>本文の色は、必ず黒にする。</p></body></html>";
+  const saved = globalThis.fetch;
+  // ネットワークを使わずに確かめるため、fetch を、決まったページを返す関数に差し替える。
+  globalThis.fetch = async (url) => (url === "https://example.com/rule/" ? { ok: true, status: 200, text: async () => page } : { ok: false, status: 404, text: async () => "" });
+  try {
+    const before = fs.readdirSync(D).length;
+    const j = await readUrl("https://example.com/rule/", "rule");
+    assert.strictEqual(j.title, "色の決まり");
+    assert.strictEqual(j.version, crypto.createHash("sha256").update(page).digest("hex"));
+    assert.strictEqual(j.texts[0].text, page);
+    assert.strictEqual(j.sentences.length, 1);
+    assert.strictEqual(fs.readdirSync(D).length, before);
+    await assert.rejects(readUrl("https://example.com/none/", "rule"));
+  } finally {
+    globalThis.fetch = saved;
+  }
+});
+
+test("ファイルと --url の両方か、どちらもないときは終了コード 2", () => {
+  const f = path.join(D, "both.md");
+  fs.writeFileSync(f, "# a\n");
+  assert.strictEqual(spawnSync(process.execPath, [S, f, "--url", "http://127.0.0.1:9/", "--fallback", "x"]).status, 2);
+  assert.strictEqual(spawnSync(process.execPath, [S, "--fallback", "x"]).status, 2);
 });

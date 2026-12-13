@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-token-merge.js のテスト。check の関数は道具を使わずに試す。CLI のテストは、ツールのフォルダに道具があるときだけ流す。
+// 目的: check-token-merge.js の check の関数を道具を使わずに確かめ、CLI は、ツールのフォルダに道具があるときだけ流して終了コードを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の check-token-merge.js、2 つ上の .tools/(あるときだけ)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");

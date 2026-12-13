@@ -374,6 +374,19 @@ components:
 
 # デジタル庁デザインシステム のデザインの決まり
 
+## 目次
+
+- Overview
+- Colors
+- Typography
+- Layout
+- Elevation & Depth
+- Shapes
+- Components
+- Motion
+- Accessibility
+- Sources
+
 ## Overview
 
 デジタル庁デザインシステムの画面は、アクセシビリティを最優先事項とし、書体に Noto Sans JP を使い、テキストと背景色のコントラスト比を 4.5:1 以上に保つ見た目とする。
@@ -827,7 +840,7 @@ components:
 - 出典: S1 components/table/index.md 「行全体をリンクにすることはできません。」
 - 重さ: 直す
 - 確かめる場所: コード
-- 合格の例: `<tr><td><a href="/users/1">山田</a></td><td>03-0000-0000</td></tr>`
+- 合格の例: `<tr><td><a href="/users/1">山田</a></td><td>東京都千代田区</td></tr>`
 - 違反の例: `<tr onclick="location.href='/users/1'">`
 
 ### Components-18: 生年月日、履歴書の経歴年月、クレジットカードの有効期限を入れる日付ピッカーは、カレンダーボタンを持たない
@@ -1100,8 +1113,8 @@ components:
 - 出典: S1 components/checkbox/index.md 「複数の選択肢からひとつの項目しか選択できない場合は、必ずラジオボタンを使用してください。」
 - 重さ: 直す
 - 確かめる場所: コードと画面
-- 合格の例: 「あなたは申請者本人ですか？」の選択肢が `<input type="radio">`
-- 違反の例: 「あなたは申請者本人ですか？」の選択肢「はい」「いいえ」が `<input type="checkbox">`
+- 合格の例: 「申請者は本人ですか？」の選択肢が `<input type="radio">`
+- 違反の例: 「申請者は本人ですか？」の選択肢「はい」「いいえ」が `<input type="checkbox">`
 
 ### Components-57: チェックボックスは、`disabled` 属性を持たない
 - 出典: S1 components/checkbox/index.md 「原則としてチェックボックスを無効化しないでください。」
@@ -1379,8 +1392,8 @@ components:
 - 出典: S1 foundations/link-text/index.md 「新規タブで開くことを示すアイコンには「新しいタブを開きます」等の代替テキストを付与します。」
 - 重さ: 直す
 - 確かめる場所: コード
-- 合格の例: `<a href="https://example.jp" target="_blank">法令の検索<img src="external.svg" alt="新しいタブを開きます"></a>`
-- 違反の例: `<a href="https://example.jp" target="_blank">法令の検索<img src="external.svg" alt=""></a>`
+- 合格の例: `<a href="https://example.com" target="_blank">法令の検索<img src="external.svg" alt="新しいタブを開きます"></a>`
+- 違反の例: `<a href="https://example.com" target="_blank">法令の検索<img src="external.svg" alt=""></a>`
 
 ### Accessibility-08: アイコンは、ラベルと組み合わせて使う
 - 出典: S1 foundations/icon/index.md 「アクセシビリティの観点および適切な情報伝達の観点から、アイコンは必ずラベルと組み合わせて使用してください。」

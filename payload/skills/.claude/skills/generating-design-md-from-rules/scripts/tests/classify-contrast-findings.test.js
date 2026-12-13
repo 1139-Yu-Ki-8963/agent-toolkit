@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// classify-contrast-findings.js のテスト。npm とネットワークを使わない。
+// 目的: classify-contrast-findings.js が、contrast-ratio の warning を 4 つに分け、合否と終了コードを出すことを確かめる。npm とネットワークを使わない
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の classify-contrast-findings.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");

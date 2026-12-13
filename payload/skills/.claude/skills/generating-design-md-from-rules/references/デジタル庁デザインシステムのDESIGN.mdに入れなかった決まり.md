@@ -4,6 +4,11 @@
 
 この DESIGN.md は、デジタル庁デザインシステムのドキュメント(Markdown)(https://design.digital.go.jp/dads/)を、agent-toolkit の generating-design-md-from-rules が DESIGN.md の形に加工して作成したものです。デジタル庁が作成したものではありません。
 
+## 目次
+
+- 出典
+- 入れなかった決まり
+
 ## 出典
 
 - S1: デジタル庁デザインシステム ドキュメント(Markdown)(https://design.digital.go.jp/dads/dads-markdown-20261127.zip、版 a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9)

@@ -1,0 +1,121 @@
+#!/usr/bin/env node
+// 目的: check-extracted-rules.mjs が、決まりの取り出しの結果の JSON の選択肢、空の欄、引用の有無、重さの食い違い、「決まらない」を見つけ、合う結果で終了コード 0 を返すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の check-extracted-rules.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { problems } from '../check-extracted-rules.mjs';
+
+const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-extracted-rules.mjs');
+const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-check-extracted-'));
+after(() => fs.rmSync(D, { recursive: true, force: true }));
+
+const doc = {
+  texts: [{ file: 'button.md', text: '# ボタン\n\n- 塗りボタンは、原則として 1 画面に 1 つとします。\n- 本文のテキストには、Sumi-900 を使用します。\n' }],
+  sentences: [{ file: 'button.md', line: 3, text: '- 塗りボタンは、原則として 1 画面に 1 つとします。', weight: 'できれば直す', words: ['原則'] }],
+};
+const rule = (o = {}) => ({ 置く節: 'Components', 規則の文: '塗りのボタンは、1 つの画面に 1 つとする', 引用: '塗りボタンは、原則として 1 画面に 1 つとします。', 重さ: 'できれば直す', 確かめる場所: '画面', 合格の例: '塗りのボタン 1 つの画面', 違反の例: '塗りのボタンが 3 つの画面', トークン: [], ...o });
+const ok = { 規則: [rule(), rule({ 置く節: 'Colors', 引用: '本文のテキストには、Sumi-900 を使用します。', 重さ: '直す', 確かめる場所: 'コード' })], 入れなかった決まり: [], 食い違う決まりの組: [] };
+
+test('合う結果は、外れた箇所が 0 件', () => {
+  assert.deepEqual(problems(ok, doc), []);
+});
+
+test('選択肢にない値と「決まらない」と空の欄を見つける', () => {
+  const p = problems({ ...ok, 規則: [rule({ 置く節: 'Colours', 確かめる場所: '決まらない', 違反の例: '' })] }, doc);
+  assert.equal(p.length, 3);
+});
+
+test('本文にない引用と、強さの語で決まる重さと違う重さを見つける', () => {
+  assert.equal(problems({ ...ok, 規則: [rule({ 引用: 'ない文。' })] }, doc).length, 2);
+  assert.equal(problems({ ...ok, 規則: [rule({ 重さ: '直す' })] }, doc).length, 1);
+});
+
+test('外れたときは終了コード 1 と中止の 2 行、読めないときは 2', () => {
+  const r = path.join(D, 'rules-1.json');
+  const d = path.join(D, 'rule-1.json');
+  fs.writeFileSync(d, JSON.stringify(doc));
+  fs.writeFileSync(r, JSON.stringify(ok));
+  assert.equal(spawnSync(process.execPath, [S, r, d]).status, 0);
+  fs.writeFileSync(r, JSON.stringify({ ...ok, 規則: [rule({ 重さ: '決まらない' })] }));
+  const bad = spawnSync(process.execPath, [S, r, d], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /^理由: .*\nユーザーが次にすること: /);
+  assert.equal(spawnSync(process.execPath, [S, path.join(D, 'none.json'), d]).status, 2);
+});
+
+test('引用は、HTML のタグと文字の参照、リンクの記法、改行の違いを外して照らす', () => {
+  const html = { texts: [{ file: 'https://example.com/rule/', text: '<p>ボタンは<strong>原則として</strong>\n1 つ &amp; 青にする。<a href="x">詳しく</a></p>' }], sentences: [] };
+  const r = { 規則: [rule({ 引用: 'ボタンは原則として 1 つ & 青にする。詳しく', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] };
+  assert.deepEqual(problems(r, html), []);
+  const md = { texts: [{ file: 'a.md', text: '- 色は[色の決まり](color.md)の\n  とおりにする。' }], sentences: [] };
+  assert.deepEqual(problems({ 規則: [rule({ 引用: '色は色の決まりのとおりにする。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, md), []);
+});
+
+test('名前の参照と数の参照を戻し、表にない名前の参照は 1 字か 2 字に当てる', () => {
+  const html = { texts: [{ file: 'https://example.com/rule/', text: '<p>押す場所は 44&times;44 CSS px、44&#215;44、44&#xD7;44 以上にし、&Aring;の文字と&fjlig;も使う。</p>' }], sentences: [] };
+  const q = '押す場所は 44×44 CSS px、44×44、44×44 以上にし、Åの文字とfjも使う。';
+  assert.deepEqual(problems({ 規則: [rule({ 引用: q, 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, html), []);
+});
+
+test('単独の * と _ の強調の記号を外して比べる', () => {
+  const md = { texts: [{ file: 'a.md', text: '- 本文は *必ず* 黒にし、_原則_ として太字にしない。' }], sentences: [] };
+  assert.deepEqual(problems({ 規則: [rule({ 引用: '本文は 必ず 黒にし、原則 として太字にしない。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, md), []);
+});
+
+test('タグを消すのは 1 行の中で閉じるものだけで、< だけを持つ文は、次の行の > までを消さない', () => {
+  const md = { texts: [{ file: 'a.md', text: '- 幅が 320px < 画面の幅のとき、余白を 16px にする。\n- 見出しは 24px > 本文にする。' }], sentences: [] };
+  assert.deepEqual(problems({ 規則: [rule({ 引用: '幅が 320px < 画面の幅のとき、余白を 16px にする。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, md), []);
+});
+
+test('図や画像だけの決まりの引用(図「<説明>」(<ファイル>)の形)は、alt が空でも本文と照らさない', () => {
+  const md = { texts: [{ file: 'a.md', text: '![](button-layout.png)\n' }], sentences: [] };
+  const r = { 規則: [rule({ 引用: '図「ボタンの並びの良い例と悪い例」(button-layout.png)', 重さ: '直す' }), rule({ 引用: '図「」(button-layout.png)', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] };
+  assert.deepEqual(problems(r, md), []);
+});
+
+test('属性の途中で改行したタグも消し、< だけを持つ文は消さない', () => {
+  const html = { texts: [{ file: 'https://example.com/rule/', text: '<p>ボタンは<a\n  href="/x">リンク</a>を必ず置く。</p>\n<p>幅が 320px < 画面の幅のとき、余白を 16px にする。</p>\n<p>見出しは 24px > 本文にする。</p>' }], sentences: [] };
+  const r = { 規則: [rule({ 引用: 'ボタンはリンクを必ず置く。', 重さ: '直す' }), rule({ 引用: '幅が 320px < 画面の幅のとき、余白を 16px にする。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] };
+  assert.deepEqual(problems(r, html), []);
+});
+
+test('参照の形のリンク、エスケープ、2 行にまたがるタグの違いを照らさない', () => {
+  const md = { texts: [{ file: 'a.md', text: '- 色は[基準][wcag]に合わせる。\n- 余白は 8px\\*n にする。\n\n[wcag]: https://example.com/wcag\n' }], sentences: [] };
+  const r = { 規則: [rule({ 引用: '色は基準に合わせる。', 重さ: '直す' }), rule({ 引用: '余白は 8px*n にする。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] };
+  assert.deepEqual(problems(r, md), []);
+  const html = { texts: [{ file: 'https://example.com/rule/', text: '<p>本文は<span\n class="x"\n>黒</span>にする。</p>' }], sentences: [] };
+  assert.deepEqual(problems({ 規則: [rule({ 引用: '本文は黒にする。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, html), []);
+});
+
+test('照らし方を緩めても、本文にない引用は外れる', () => {
+  const md = { texts: [{ file: 'a.md', text: '- 本文は黒にする。\n' }], sentences: [] };
+  assert.equal(problems({ 規則: [rule({ 引用: '本文は白にする。', 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, md).length, 1);
+});
+
+test('画像の説明の文(Markdown の画像の記法と img の alt)から写した引用と、地の文の a<b … > の引用を照らす', () => {
+  const pass = (text, q) => assert.deepEqual(problems({ 規則: [rule({ 引用: q, 重さ: '直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, { texts: [{ file: 'a.md', text }], sentences: [] }), []);
+  pass('![ボタンの並びの良い例と悪い例](button-layout.png)', 'ボタンの並びの良い例と悪い例');
+  pass('<p><img src="b.png" alt="ボタンの並び"></p>', 'ボタンの並び');
+  pass('<p><img src="b.png" alt=""></p>', '<img src="b.png" alt="">');
+  pass('![](b.png)', '![](b.png)');
+  pass('- 幅は a<b となるように置き、c>d のときは詰める。', '幅は a<b となるように置き、c>d のときは詰める。');
+});
+
+test('短い強さの語の行は、それを文字の一部に持つ長い引用の重さに当てない', () => {
+  const d = { texts: [{ file: 'a.md', text: '- **Do**\n- Documents should use 8px spacing.\n' }], sentences: [{ file: 'a.md', line: 1, text: '- **Do**', weight: '直す', words: ['Do'] }, { file: 'a.md', line: 2, text: '- Documents should use 8px spacing.', weight: 'できれば直す', words: ['should'] }] };
+  assert.deepEqual(problems({ 規則: [rule({ 引用: 'Documents should use 8px spacing.', 重さ: 'できれば直す' })], 入れなかった決まり: [], 食い違う決まりの組: [] }, d), []);
+});
+
+test('同じ文が強さの語を持つ行と持たない行の両方にあるときは、どちらの重さでも通す', () => {
+  const d = { texts: [{ file: 'a.md', text: '- 推奨: 余白は 8px にする。\n\n余白は 8px にする。\n' }], sentences: [{ file: 'a.md', line: 1, text: '- 推奨: 余白は 8px にする。', weight: 'できれば直す', words: ['推奨'] }] };
+  const p = (w) => problems({ 規則: [rule({ 引用: '余白は 8px にする。', 重さ: w })], 入れなかった決まり: [], 食い違う決まりの組: [] }, d);
+  assert.deepEqual(p('直す'), []);
+  assert.deepEqual(p('できれば直す'), []);
+});

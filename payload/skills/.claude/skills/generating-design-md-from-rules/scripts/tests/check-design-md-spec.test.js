@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-design-md-spec.js のテスト。npm とネットワークを使わない。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: check-design-md-spec.js が、版と sha256 を読み、一致、不一致、最新版の仕様をまだ確かめていないとき、記録があるとき、--write-record のときの JSON と終了コードを出すことと、中止の 2 行を標準エラーに出すことを確かめる。npm とネットワークを使わない
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の check-design-md-spec.js、2 つ上の references/DESIGN.mdの形.md
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -127,15 +131,16 @@ test("形の版の道具で一致し、最新版が形の版なら、JSON を出
   assert.strictEqual(j.latest, "0.4.0");
 });
 
-test("sha256 が違えば終了コード 1", () => {
+test("sha256 が違えば終了コード 1 で、中止の 2 行を標準エラーに出す", () => {
   const r = run(["--tools", makeTools("tools-ng", "0.4.0"), "--form", writeForm("ng.md", "0.4.0", "c".repeat(64)), "--latest", "0.4.0"]);
   assert.strictEqual(r.status, 1);
   assert.strictEqual(JSON.parse(r.stdout).match, false);
+  assert.match(r.stderr, /^理由: ツールのフォルダの @google\/design\.md 0\.4\.0 の仕様の sha256 .+\nユーザーが次にすること: .+/);
 });
 
-test("最新版の仕様をまだ確かめていなければ終了コード 1", () => {
+test("最新版の仕様をまだ確かめていなければ終了コード 3", () => {
   const r = run(["--tools", makeTools("tools-old", "0.4.0"), "--form", writeForm("old.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0"]);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 3);
   assert.strictEqual(JSON.parse(r.stdout).latestCheckNeeded, true);
 });
 
@@ -153,8 +158,28 @@ test("最新版を入れた一時のフォルダで仕様が同じなら終了�
   assert.strictEqual(JSON.parse(r.stdout).specVersion, "0.5.0");
 });
 
-test("引数が足りないと終了コード 2", () => {
-  assert.strictEqual(run(["--tools", D]).status, 2);
+test("--write-record は、道具が最新版で仕様が同じときだけ記録を書いて終了コード 0", () => {
+  const rec = path.join(D, "written-record.json");
+  const r = run(["--tools", makeTools("tools-write", "0.5.0"), "--form", writeForm("write.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(rec, "utf8")), { version: "0.5.0", sha256: SPEC_SHA });
+});
+
+test("--write-record は、道具の版が最新版でないときと仕様が違うときに、記録を書かずに終了コード 1 と中止の 2 行", () => {
+  const rec = path.join(D, "not-written.json");
+  let r = run(["--tools", makeTools("tools-wrong", "0.4.0"), "--form", writeForm("wrong.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stderr, /^理由: @google\/design\.md の最新版 0\.5\.0 を一時フォルダに入れられなかった/);
+  r = run(["--tools", makeTools("tools-changed", "0.5.0"), "--form", writeForm("changed.md", "0.4.0", "d".repeat(64)), "--latest", "0.5.0", "--write-record", rec]);
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stderr, /Google の仕様が、DESIGN\.md の形を作った版から変わった。\nユーザーが次にすること: /);
+  assert.strictEqual(fs.existsSync(rec), false);
+});
+
+test("引数が足りないと終了コード 2 で、中止の 2 行を標準エラーに出す", () => {
+  const r = run(["--tools", D]);
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /^理由: 呼び出しの誤り: .+\nユーザーが次にすること: .+/);
 });
 
 test("形のファイルに版の章がないと終了コード 2", () => {
