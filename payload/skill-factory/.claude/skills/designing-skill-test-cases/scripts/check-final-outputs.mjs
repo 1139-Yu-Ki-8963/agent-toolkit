@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。
+// 目的: SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。
+// 引数: "<SKILL.md のパス>" "<作業フォルダ>" "<名前>=<値>"(最終出力の表の見分け方の山かっこの名前ごとに 1 つ)
+// 読むもの: <SKILL.md のパス>、<作業フォルダ> の下の、見分け方のパスのフォルダの中身
+// 書くもの: なし(合わない行を標準エラーに出す)
+// 終了コード: 0 は表のとおり。1 は合わない行がある。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -21,7 +25,8 @@ const lines = fs.readFileSync(skillPath, 'utf8').split(/\r?\n/);
 const start = lines.findIndex((l) => l.trim() === '### 最終出力');
 const rows = [];
 for (let i = start + 1; start >= 0 && i < lines.length && !lines[i].startsWith('#'); i++) {
-  const cells = lines[i].split('|').slice(1, -1).map((c) => c.trim());
+  // 表のセルの中の `\|` は縦線の文字なので、前に `\` のない `|` だけで区切り、区切ったあとに `\|` を `|` に戻す。
+  const cells = lines[i].split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
   if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) rows.push(cells);
 }
 const fill = (text) => text.replace(/<([^<>]+)>/g, (m, name) => (values.has(name) ? values.get(name) : m));
