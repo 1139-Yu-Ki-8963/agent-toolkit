@@ -1,8 +1,14 @@
 #!/usr/bin/env node
-// 決めてもらう指摘の直し方の案を、決めた基準で並べ、勧める案を決める(step 8-2)。
-// 終了コード 0 正常、2 呼び出しの誤り。
+// 目的: 決めてもらう指摘の直し方の案を次の順に並べ、最も前の案を勧める案(recommended)とする。(a) 定義のある CSS の変数か、DESIGN.md のトークンの色の値だけを使い、(b) DESIGN.md を書き換えない(案の文に語「DESIGN.md」がない)案を先にする。(c) 背景か文字の色を変える案は、変えたあとの色の組の比を、測った値の背景の色と文字の色、DESIGN.md のトークンの値、CSS の変数の一覧の値で計算し(半透明の色は下の色に重ねる)、4.5:1 以上の案を先に、比を出せない案をその次に、4.5:1 より低い案を後にする。ここまで同じなら、案の番号の小さい案を先にする
+// 引数: --findings "<指摘の一覧の JSON>" --design "<DESIGN.md のパス>" --css-vars "<CSS の変数の一覧の JSON>" [--measured "<測った値の JSON>"] --out "<勧める案の JSON>"
+// 読むもの: <指摘の一覧の JSON>、<DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<測った値の JSON>
+// 書くもの: <勧める案の JSON>(指摘ごとの number、recommended、options)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めない
 const fs = require("fs");
+// 画面で測った比と同じ式で案の比を出すため、measure-screen.js の比の式を使う。
 const { contrastRatio } = require("./measure-screen.js");
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/rank-options.js があるかを確かめてから、もう一度依頼する。`); };
 
 const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\btransparent\b/g;
 const BG_PROPS = ["background", "background-color"];
@@ -24,12 +30,14 @@ function parseColor(text) {
 }
 
 function sameColor(x, y) {
+  // 8 桁の 16 進と rgba() の丸めの差を違う色としないため、透明度は差が 0.01 より小さければ同じとする。
   return x && y && x.r === y.r && x.g === y.g && x.b === y.b && Math.abs(x.a - y.a) < 0.01;
 }
 
 function blend(top, under) {
   if (top.a >= 1) return top;
   const a = top.a;
+  // 半透明の色の比を見えている色で出すため、透明度の割合で上の色と下の色を混ぜる。
   return { r: top.r * a + under.r * (1 - a), g: top.g * a + under.g * (1 - a), b: top.b * a + under.b * (1 - a), a: 1 };
 }
 
@@ -51,16 +59,20 @@ function readTokenColors(designPath) {
 }
 
 function resolveVars(text, vars, depth = 0) {
+  // 互いを指す変数でも置き換えが終わるようにするため、置き換えは 5 段までとする。
   if (depth > 5) return String(text);
   return String(text).replace(/var\(\s*(--[A-Za-z0-9_-]+)\s*(?:,\s*([^()]*))?\)/g, (all, name, fallback) => {
     const defs = vars[name];
+    // 値がほかの変数を指すときも色にたどり着くため、定義の値をさらに置き換える。
     if (defs && defs.length > 0) return resolveVars(defs[0].value, vars, depth + 1);
     return fallback !== undefined ? fallback : all;
   });
 }
 
 function declsOf(option) {
+  // 宣言「名前: 値」の形。値は、括弧(2 段の入れ子まで)の中のカンマを含めて読み、前後の引用符を除く。「input::placeholder」のようなコロンが続く並びは宣言にしない。
   const re = /(?<![\w-])([A-Za-z][A-Za-z-]*)\s*:\s*['"`]?((?:[^;,'"`{}\n:()]|\((?:[^()]|\([^()]*\))*\))+?)['"`]?\s*(?=[;,}\n]|$)/g;
+  // CSS の書き方と style のオブジェクトの書き方を同じに扱うため、名前をハイフンの形の小文字にする。
   return [...String(option ?? "").matchAll(re)].map((m) => ({ prop: m[1].replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).toLowerCase(), value: m[2] }));
 }
 
@@ -72,6 +84,7 @@ function pageColors(measured) {
   const page = (measured.find((m) => m.page_background) || {}).page_background;
   const colors = page ? colorsIn(page) : [];
   return colors.length > 0 ? colors : [{ r: 255, g: 255, b: 255, a: 1 }];
+// ブラウザの既定の背景が白なので、ページの背景の色がないときは白とする。
 }
 
 function measuredFor(finding, option, measured, vars) {
@@ -92,6 +105,7 @@ function measuredFor(finding, option, measured, vars) {
   const bg0 = before.find((d) => BG_PROPS.includes(d.prop));
   const c0 = fg0 ? colorsIn(fg0.value)[0] : null;
   const b0 = bg0 ? colorsIn(bg0.value)[0] : null;
+  // コードの指摘を画面の文字に結び付けるため、文字の色か背景の色が直す前の色と同じ、測った値の文字を探す。
   const hit = entries.find((e) => (c0 && sameColor(parseColor(e.color), c0)) || (b0 && colorsIn(e.background).some((c) => sameColor(c, b0))));
   if (hit) return { fg: parseColor(hit.color), bg: colorsIn(hit.background), page };
   return { fg: null, bg: page, page };
@@ -99,9 +113,12 @@ function measuredFor(finding, option, measured, vars) {
 
 function judge(finding, option, ctx) {
   const resolved = resolveVars(option, ctx.vars);
+  // 置き換えたあとに var(-- が残る案は、定義のない変数を使う案とする。
   const undefinedVar = /var\(\s*--/.test(resolved);
+  // 変数の中の色は直に書いた色に数えないため、var(...) を除いてから色を集める。
   const literal = colorsIn(String(option).replace(/var\([^)]*\)/g, ""));
   const usesKnownValues = !undefinedVar && literal.every((c) => c.a === 0 || ctx.tokens.some((t) => sameColor(t, c)));
+  // DESIGN.md を書き換えることを前提にする案を見分けるため、案の文が語「DESIGN.md」を含むかを見る。
   const changesDesignMd = /DESIGN\.md/.test(String(option));
   const decls = declsOf(resolved);
   const fgDecl = decls.find((d) => d.prop === "color");
@@ -111,9 +128,11 @@ function judge(finding, option, ctx) {
     const m = measuredFor(finding, option, ctx.measured, ctx.vars);
     let fg = fgDecl ? colorsIn(fgDecl.value)[0] || null : m ? m.fg : null;
     let bgs = bgDecl ? colorsIn(bgDecl.value) : m ? m.bg : [];
+    // 半透明の背景はページの背景に、半透明のページの背景は白に重ねてから比を出すため、下の色を作る。
     const under = m ? blend(m.page[0], { r: 255, g: 255, b: 255, a: 1 }) : { r: 255, g: 255, b: 255, a: 1 };
     bgs = bgs.map((b) => blend(b, under));
     if (fg && bgs.length > 0) {
+      // 背景がグラデーションのときは、色のうち比が最も低い色との比にするため、背景の色ごとの比の最も低い比を取る。
       ratio = Math.round(Math.min(...bgs.map((b) => contrastRatio(blend(fg, b), b))) * 100) / 100;
     }
   }
@@ -146,6 +165,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--out") a.out = argv[++i];
     else throw new Error(`知らない引数: ${argv[i]}`);
   }
+  // 測った値は画面の URL がないときにはないので、--measured は求めない。
   if (!a.findings || !a.design || !a.cssVars || !a.out) throw new Error("--findings、--design、--css-vars、--out が要る");
   return a;
 }
@@ -161,7 +181,7 @@ function main() {
     fs.writeFileSync(a.out, JSON.stringify(result, null, 2));
     console.log(`並べた: ${result.length} 件の決めてもらう指摘`);
   } catch (e) {
-    console.log(`呼び出しの誤り: ${e.message}`);
+    stopWith(`呼び出しの誤り: ${e.message}`);
     process.exit(2);
   }
 }

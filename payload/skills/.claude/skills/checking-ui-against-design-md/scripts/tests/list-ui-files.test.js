@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// list-ui-files.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: list-ui-files.js の調べる範囲の画面のファイルの列挙と --changed の列挙と、画面のファイルが 0 件のときの終了コード 1 と標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の list-ui-files.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -30,7 +34,7 @@ const dir = run(["--root", D, "--range", "src"]);
 t("フォルダの範囲はその下だけを出す", dir.status === 0 && !dir.stdout.includes("tailwind.config.js") && dir.stdout.includes("index.html"));
 
 const none = run(["--root", D, "--range", "src/readme.md"]);
-t("画面のファイルでない範囲は 0 件で終了コード 0", none.status === 0 && none.stdout.trim() === "");
+t("画面のファイルが 0 件の範囲は終了コード 1 で、標準出力に何も出さず、標準エラーに範囲を持つ理由とユーザーが次にすることの 2 行を出す", none.status === 1 && none.stdout === "" && none.stderr === "理由: 範囲の中に、画面のファイルがありません。範囲: src/readme.md\nユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。\n");
 
 t("引数がないと終了コード 2", run([]).status === 2);
 t("ない範囲は終了コード 2", run(["--root", D, "--range", "nothing"]).status === 2);
@@ -56,6 +60,13 @@ if (git("init", "-q").status !== 0) {
   t("--changed は変えたファイルとステージ済みと新しいファイルを出す", ch.status === 0 && ["old.css", "new/n.tsx", "staged.html"].every((f) => c.includes(f)));
   t("--changed は変えていないファイルと秘密の情報のファイルと結果のフォルダのファイルを出さない", !c.includes("keep.css") && !c.includes(".env") && !c.some((l) => l.startsWith("ui-check-results")));
   t("--changed は 2 段目より下の飛ばすフォルダの下のファイルも出さない", !c.includes("pkg/dist/out.css"));
+  git("add", "-A"); git("commit", "-qm", "all");
+  const zero = run(["--root", G, "--changed"]);
+  t("--changed で変えたファイルが 0 件のときは終了コード 1 で、範囲を「変えたファイルだけ」とする 2 行を標準エラーに出す", zero.status === 1 && zero.stderr === "理由: 範囲の中に、画面のファイルがありません。範囲: 変えたファイルだけ\nユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。\n");
   t("--changed は git のないフォルダで終了コード 2", run(["--root", path.join(D, "src"), "--changed"]).status === 2);
+}
+{
+  const bad = run(["--知らない引数のテスト"]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
 process.exit(failed);

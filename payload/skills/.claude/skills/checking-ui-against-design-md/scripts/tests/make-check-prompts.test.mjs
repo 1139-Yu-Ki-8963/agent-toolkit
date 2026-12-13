@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// 目的: make-check-prompts.mjs が、照合の束ごとに照合者 2 人分の指示文を、references/照合の委任.md の空欄 11 個を埋めて章「照合者が返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の make-check-prompts.mjs、2 つ上の references/照合の委任.md
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const script = path.join(scripts, 'make-check-prompts.mjs');
+const reference = fs.readFileSync(path.join(scripts, '..', 'references', '照合の委任.md'), 'utf8');
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-check-prompts-'));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+const slash = (p) => p.split(path.sep).join('/');
+const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<返り値を書くファイルのパス>'];
+const RULES = [
+  { id: 'Colors-01', section: 'Colors', where: 'コード' },
+  { id: 'Colors-02', section: 'Colors', where: '画面' },
+  { id: 'Components-01', section: 'Components', where: 'コードと画面' },
+];
+const BUNDLES = [
+  { number: 1, code_rules: ['Colors-01', 'Colors-02', 'Components-01'], screen_rules: ['Colors-02', 'Components-01'], files: [{ file: '/app/src/a.tsx', sections: ['Colors', 'Components'] }], hits: [{ rule_id: 'Colors-01', file: '/app/src/a.tsx', line: 7, text: "const s = '$&$1';" }] },
+  { number: 2, code_rules: ['Components-01'], screen_rules: 'なし', files: [{ file: '/app/src/b.tsx', sections: ['Components'] }], hits: [] },
+];
+let n = 0;
+const setup = ({ bundles = BUNDLES, leader = { '置く先の CSS のファイル': 'src/app.css' }, measured = [{ url: 'http://localhost:3000/', number: 1, width: 1440, photo: '/w/写真/1-1440.png' }, { url: 'http://localhost:3000/', number: 1, width: 375, photo: '/w/写真/1-375.png' }], notFix = ['| `color: red` | Colors-01 | 残す |'], skip = [] } = {}) => {
+  const tmp = path.join(root, `t${++n}`);
+  fs.mkdirSync(tmp);
+  const w = (name, v) => { if (v !== null && !skip.includes(name)) fs.writeFileSync(path.join(tmp, name), JSON.stringify(v)); };
+  w('照合の束の一覧.json', bundles);
+  w('DESIGN.mdの規則の一覧.json', { rules: RULES, tokens: {}, mismatches: [] });
+  w('確定した入力.json', { 'DESIGN.md のパス': '/app/DESIGN.md', 直さないと決めた箇所の一覧: notFix });
+  w('進め役の値.json', leader);
+  w('測った値.json', measured);
+  return tmp;
+};
+const run = (tmp, s = script) => spawnSync(process.execPath, [s, tmp], { encoding: 'utf8' });
+const read = (tmp, name) => fs.readFileSync(path.join(tmp, '指示文', name), 'utf8');
+
+test('束ごとに照合者 2 人分の指示文を書き、空欄 11 個を埋めて返す書式の章を続ける', () => {
+  const tmp = setup();
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  const files = ['1-1', '1-2', '2-1', '2-2'].map((x) => slash(path.join(tmp, '指示文', `${x}.md`)));
+  assert.deepEqual(JSON.parse(r.stdout.trim().split('\n').at(-1)), { 指示文の数: 4, 指示文のファイル: files });
+  const p = read(tmp, '1-2.md');
+  for (const b of BLANKS) assert.ok(!p.includes(b), `${b} が残る`);
+  assert.ok(p.includes('\n   /app/DESIGN.md\n'));
+  assert.ok(p.includes('\n   Colors: Colors-01、Colors-02\nComponents: Components-01\n'));
+  assert.ok(p.includes('\n   /app/src/a.tsx(当てる節: Colors、Components)\n'));
+  // 行の文の「$&」と「$1」は、置き換えの記号として読まず、そのまま写す。
+  assert.ok(p.includes("\n   Colors-01: /app/src/a.tsx の 7 行目: const s = '$&$1';\n"));
+  assert.ok(p.includes('\n   | `color: red` | Colors-01 | 残す |\n'));
+  assert.ok(p.includes('\n   Colors: Colors-02\nComponents: Components-01\n'));
+  assert.ok(p.includes(`\n   ${slash(path.join(tmp, '測った値.json'))}\n`));
+  assert.ok(p.includes('\n   /w/写真/1-1440.png\n/w/写真/1-375.png\n'));
+  assert.ok(p.includes(`\n   ${slash(path.join(tmp, 'CSSの変数.json'))}\n`));
+  assert.ok(p.includes('\n   src/app.css\n'));
+  const ret = slash(path.join(tmp, '照合', '1-2.json'));
+  assert.ok(p.includes(`\n   ${ret}\n`));
+  assert.ok(p.includes(`「書いた: ${ret}」の 1 行だけ`));
+  const formatAt = reference.indexOf('## 照合者が返す書式');
+  assert.ok(p.trimEnd().endsWith(reference.slice(formatAt).trimEnd()));
+  assert.ok(read(tmp, '1-1.md').includes(slash(path.join(tmp, '照合', '1-1.json'))));
+  const q = read(tmp, '2-1.md');
+  // 束 2 は、測った値と写真と画面で確かめる規則を「なし」にし、下調べで当たった箇所が 0 件なら「なし」とする。
+  assert.ok(q.includes('\n   Components: Components-01\n3. '));
+  assert.equal(q.split('\n   なし\n').length - 1, 4, q);
+});
+
+test('測った値.json がないときは、束 1 でも測った値と写真を「なし」とし、直さないと決めた箇所が 0 件なら「なし」とする', () => {
+  const tmp = setup({ measured: null, notFix: [] });
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  const p = read(tmp, '1-1.md');
+  assert.ok(p.includes('指摘に当てます。\n   なし\n5. '));
+  assert.ok(p.match(/指摘にしないでください。\n {3}なし\n/));
+  assert.ok(p.match(/photo から引いてください。\n {3}なし\n8\. /));
+});
+
+const stop = (r, code, reason) => {
+  assert.equal(r.status, code, r.stderr);
+  const lines = r.stderr.trim().split('\n');
+  assert.equal(lines.length, 2, r.stderr);
+  assert.ok(lines[0].startsWith('理由: ') && lines[0].includes(reason), lines[0]);
+  assert.ok(lines[1].startsWith('ユーザーが次にすること: '), lines[1]);
+};
+
+test('空欄が埋まらないときは、終了コード 1 で中止する', () => {
+  const tmp = setup({ leader: {} });
+  stop(run(tmp), 1, '照合の委任の指示文の空欄が埋まらない(束 1 の空欄 <置く先の CSS のファイルか「なし」> の値が決まらない)');
+  assert.ok(!fs.existsSync(path.join(tmp, '指示文')));
+  // 規則の一覧にない番号は、節の名前が決まらないので、埋まらない空欄とする。
+  stop(run(setup({ bundles: [{ ...BUNDLES[1], code_rules: ['Motion-09'] }] })), 1, '<節の名前と規則の番号の一覧>');
+});
+
+test('束の一覧の形が違うときは、終了コード 1 で中止する', () => {
+  stop(run(setup({ bundles: [] })), 1, '照合の束の一覧の形が違う(照合の束の一覧が 1 件以上の配列でない)');
+  stop(run(setup({ bundles: [{ number: 1, code_rules: [], screen_rules: [], files: [], hits: [] }] })), 1, '1 件目の束の files が');
+});
+
+test('照合の委任.md の章がないときは、終了コード 1 で中止する', () => {
+  // 本物のリファレンスを変えないため、スクリプトの写しと、章を欠いたリファレンスを、一時フォルダの中に同じ並びで置く。
+  const skill = path.join(root, 'skill');
+  fs.mkdirSync(path.join(skill, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(skill, 'references'), { recursive: true });
+  const copy = path.join(skill, 'scripts', 'make-check-prompts.mjs');
+  fs.copyFileSync(script, copy);
+  const ref = path.join(skill, 'references', '照合の委任.md');
+  fs.writeFileSync(ref, reference.slice(0, reference.indexOf('## 照合者が返す書式')));
+  stop(run(setup(), copy), 1, '章「照合者が返す書式」がない');
+  fs.writeFileSync(ref, reference.replace('## 照合の委任の指示文', '## 別の章'));
+  stop(run(setup(), copy), 1, '章「照合の委任の指示文」がない');
+});
+
+test('読めないときと呼び出しの誤りは、終了コード 2', () => {
+  stop(run(setup({ skip: ['照合の束の一覧.json'] })), 2, '照合の束の一覧.json を読めない');
+  stop(run(setup({ skip: ['確定した入力.json'] })), 2, '確定した入力.json を読めない');
+  stop(spawnSync(process.execPath, [script], { encoding: 'utf8' }), 2, '引数が 1 つでない');
+});
+
+test('節の名前は、規則の一覧の section_title(DESIGN.md の節の見出しの全文)で書く', () => {
+  const tmp = setup({ bundles: [{ number: 1, code_rules: ['Elevation-01'], screen_rules: 'なし', files: [{ file: '/app/src/c.tsx', sections: ['Elevation'] }], hits: [] }] });
+  fs.writeFileSync(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), JSON.stringify({ rules: [{ id: 'Elevation-01', section: 'Elevation', section_title: 'Elevation & Depth', where: 'コード' }], tokens: {}, mismatches: [] }));
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  const p = read(tmp, '1-1.md');
+  assert.ok(p.includes('\n   Elevation & Depth: Elevation-01\n'));
+  assert.ok(p.includes('\n   /app/src/c.tsx(当てる節: Elevation & Depth)\n'));
+});

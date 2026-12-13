@@ -1,8 +1,18 @@
 # DESIGN.md の形
 
-このファイルは、generating-design-md-from-rules が書き、checking-ui-against-design-md が読む `DESIGN.md` の形を決めます。2 本のスキルは、同じ中身のこのファイルを、それぞれの `references/` に持ちます。片方を直したときは、もう片方も同じに直します。
+このファイルは、generating-design-md-from-rules が書き、checking-ui-against-design-md が読む `DESIGN.md` の形を決めます。2 本のスキルは、同じ中身のこのファイルを、それぞれの `references/` に持ちます。
 
 この形は、Google の DESIGN.md の仕様に従い、規則を番号で指すための規則の塊と、出典の一覧を、仕様が認める「仕様にない節」として足した形です。
+
+## 目次
+
+- 元にした Google の仕様の版
+- ファイルの置き場と名前
+- 全体の形
+- 規則の書き方
+- 食い違う規則の書き残し
+- Google の検査の道具での検査
+- DESIGN.md に入れない決まり
 
 ## 元にした Google の仕様の版
 
@@ -10,12 +20,12 @@
 - 仕様の版: `version: alpha`
 - 仕様の中身の sha256: `761c136e1fb4851a37cb23ad5cce54927bad8b97e9398350e02f8076e9e31524`(`design.md spec` が出す文の sha256)
 
-generating-design-md-from-rules は、最初の phase で、上の版の `@google/design.md` をスキルのフォルダの `.tools/` に入れて使う。npm の最新版が上の版と違うときは、最新版を一時フォルダに入れ、`design.md spec` が出す文の sha256 を、上の値と比べる。値が違うときは、Google の仕様がこの形を作った版から変わったので、スキルを中止する。この形のファイルを新しい仕様に合わせて直し、上の 3 つの値を書き換えてから、スキルを使う。値が同じときは、上の版のまま進める。
+generating-design-md-from-rules は、Google の DESIGN.md の仕様の版を確かめる phase で、上の版の `@google/design.md` をスキルのフォルダの `.tools/` に入れて使う。npm の最新版が上の版と違うときは、最新版を一時フォルダに入れ、`design.md spec` が出す文の sha256 を、上の値と比べる。値が違うときは、Google の仕様がこの形を作った版から変わったので、スキルを中止する。値が同じときは、上の版のまま進める。
 
 ## ファイルの置き場と名前
 
 - `DESIGN.md` は、プロジェクトの直下に置く。
-- ファイルの名前は `DESIGN.md` とする。Google Stitch や gstack-design-review のような、ほかのデザインの道具も、この名前を探す。
+- ファイルの名前は `DESIGN.md` とする。
 
 ## 全体の形
 

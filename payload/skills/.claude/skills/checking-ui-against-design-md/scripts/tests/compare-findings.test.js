@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// compare-findings.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: compare-findings.js の前の回の指摘と鍵で突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分けることと、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の compare-findings.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -71,4 +75,8 @@ const insF = (n, fa) => ({ ...f(n, "Colors-01", ""), kind: "insert", file: "src/
 const io = path.join(D, "ins.json");
 run(["--previous", w("ins/p.json", [insF(50, "#a::placeholder { color: var(--x); }")]), "--results", path.join(D, "ins"), "--out", io, "--design", design, "--checked", "src/app.css", w("ins/c.json", [insF(1, "  #a::placeholder {\n    color: var(--x);\n  }")])]);
 t("kind が insert の指摘は、置く先のファイルと insert_after で突き合わせ、残っているにする", JSON.parse(fs.readFileSync(io, "utf8")).remaining.length === 1);
+{
+  const bad = run(["--知らない引数のテスト"]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
 process.exit(failed);

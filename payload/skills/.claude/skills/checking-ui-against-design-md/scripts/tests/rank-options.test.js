@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// rank-options.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: rank-options.js の決めてもらう指摘の案の並べ方と勧める案と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の rank-options.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -19,7 +23,7 @@ t("CSS の変数を、変数の一覧の値でたどって置き換える", reso
 const design = w("DESIGN.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#d4af37\"", "  text: \"#1A1A1C\"", "  panel: rgba(255, 255, 255, 0.04)", "rounded:", "  sm: 4px", "---", "", "## Colors", ""].join("\n"));
 t("front matter の colors の値を読む", readTokenColors(design).length === 3);
 const vars = w("vars.json", { vars: { "--text": [{ value: "#1A1A1C" }], "--pale": [{ value: "#cccccc" }], "--ink": [{ value: "#1A1A1C" }] } });
-const measured = w("m.json", [{ url: "http://x/", width: 1440, page_background: "rgb(255, 255, 255)", contrast: [
+const measured = w("m.json", [{ url: "http://example.com/", width: 1440, page_background: "rgb(255, 255, 255)", contrast: [
   { selector: "p.note", text: "n", kind: "文字", color: "rgb(153, 153, 153)", background: "rgb(255, 255, 255)", ratio: 2.85 },
   { selector: "#name", text: "名前", kind: "placeholder", color: "rgb(170, 170, 170)", background: "rgb(255, 255, 255)", ratio: 2.32 },
 ] }]);
@@ -28,7 +32,7 @@ const findings = w("f.json", [
   { ...base, number: 1, fix_after: ["color: 'var(--pale)',", "color: 'var(--text)',"] },
   { ...base, number: 2, fix_after: ["color: '#123456', // 先に DESIGN.md の colors に足す", "color: 'var(--ink)',"] },
   { ...base, number: 3, fix_after: ["padding: 4px,", "margin: 0,"] },
-  { ...base, number: 4, url: "http://x/", selector: "#name", fix_before: "", fix_after: ["#name::placeholder { color: var(--pale); }", "#name::placeholder { color: var(--text); }"] },
+  { ...base, number: 4, url: "http://example.com/", selector: "#name", fix_before: "", fix_after: ["#name::placeholder { color: var(--pale); }", "#name::placeholder { color: var(--text); }"] },
   { ...base, number: 5, decision_needed: false, fix_after: "color: 'var(--text)'," },
 ]);
 const out = path.join(D, "r.json");
@@ -44,4 +48,8 @@ t("画面の指摘は、セレクタと placeholder の測った値の背景で�
 const nm = run(["--findings", findings, "--design", design, "--css-vars", vars, "--out", path.join(D, "n.json")]);
 t("測った値がないときは、比を出さずに基準 (a) と (b) と案の順で決める", nm.status === 0 && JSON.parse(fs.readFileSync(path.join(D, "n.json"), "utf8")).find((y) => y.number === 1).recommended === 1);
 t("引数が足りないと終了コード 2", run(["--findings", findings]).status === 2);
+{
+  const bad = run(["--知らない引数のテスト"]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
 process.exit(failed);

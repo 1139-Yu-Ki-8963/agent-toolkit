@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// list-css-vars.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: list-css-vars.js のCSS の変数の定義を集めて置く先を決めることと、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の list-css-vars.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -38,4 +42,8 @@ t("置く先の CSS のファイルは、.css と .scss のうち変数の定義
 t("書いた JSON は insert_target を持つ", r.status === 0 && JSON.parse(fs.readFileSync(out, "utf8")).insert_target === "src/assets/base.css");
 t("引数がないと終了コード 2", run([]).status === 2);
 t("ないフォルダは終了コード 2", run(["--root", path.join(D, "none"), "--out", out]).status === 2);
+{
+  const bad = run(["--知らない引数のテスト"]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
 process.exit(failed);

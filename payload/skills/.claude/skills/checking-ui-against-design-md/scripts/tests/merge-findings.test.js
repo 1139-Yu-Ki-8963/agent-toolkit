@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// merge-findings.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: merge-findings.js の照合者の指摘のまとめ方、single(1 人だけが指摘なら true)、重さ、通し番号、件数と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の merge-findings.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -148,4 +152,8 @@ const ino = path.join(D, "ins.json");
 const inr = run(["--design", design, "--root", D, "--css-vars", vars, "--out", ino, w("7-1.json", [ins({})]), w("7-2.json", [ins({ fix_after: "  #name::placeholder {\n    color: var(--line);\n  }" })])]);
 const inx = inr.status === 0 ? JSON.parse(fs.readFileSync(ino, "utf8")) : [];
 t("kind が insert の画面の指摘をまとめ、kind、file、insert_after を残す", inx.length === 1 && inx[0].kind === "insert" && inx[0].file === "src/app.css" && inx[0].insert_after === "}" && inx[0].single === false);
+{
+  const bad = run(["--知らない引数のテスト"]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
 process.exit(failed);

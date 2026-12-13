@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-findings.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: check-findings.js の照合者の返り値の形、insert の置く先、定義のない CSS の変数、--merged の同じ直しの検証と、--retried で形の崩れたファイルがあるときの標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の check-findings.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -69,4 +73,19 @@ t("kind が insert で fix_before が空でないと終了コード 1", run([w("
 t("kind が insert で fix_after が空だと終了コード 1", run([w("i7.json", [{ ...ins, fix_after: " " }])]).stdout.includes("fix_after が空"));
 t("kind がないか replace と insert のほかの値だと終了コード 1", run([w("i8.json", [{ ...code, kind: undefined }])]).stdout.includes("kind が") && run([w("i9.json", [{ ...code, kind: "add" }])]).status === 1);
 t("--root で、相対パスの file をプロジェクトのフォルダから読む", run(["--root", D, w("i10.json", [{ ...ins, file: "app.css", insert_after: ".a { color: red; }" }])]).status === 0);
+{
+  const ok2 = w("r1.json", [code]);
+  const broken = w("r2.json", [missing]);
+  const rv = run(["--css-vars", vars, "--retried", w("r0.json", [{ ...code, fix_after: "color: var(--neutral);" }]), broken, ok2]);
+  const first = rv.stdout.split("\n")[0];
+  t("--retried で形の崩れたファイルがあると終了コード 1 で、標準エラーに標準出力の 1 行目を持つ理由とユーザーが次にすることの 2 行を出す", rv.status === 1 && first === `${path.join(D, "r0.json")}: 1 件目の fix_after の案 1 が、定義のない CSS の変数 --neutral を書く` && rv.stderr === `理由: 照合者の返り値が 2 回とも決めた形と違う(${first})。\nユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。\n`);
+  t("--retried がないときは、形の崩れたファイルがあっても標準エラーに何も出さない", (() => { const r = run([broken]); return r.status === 1 && r.stderr === ""; })());
+  const r3 = run(["--css-vars", vars, "--retried", w("r3.json", [{ ...code, fix_after: "color: var(--neutral);" }])]);
+  t("--retried で定義のない CSS の変数を書く案だけがあるときは、終了コード 3 のままで、標準エラーに何も出さない", r3.status === 3 && r3.stderr === "");
+  t("--retried で形が合うときは終了コード 0", run(["--retried", ok2]).status === 0);
+}
+{
+  const bad = run([]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
 process.exit(failed);

@@ -1,19 +1,30 @@
 #!/usr/bin/env node
-// 照合者の指摘をまとめ、1 人だけの印と重さと通し番号を付け、件数を数える(step 6-9)。
-// 終了コード 0 正常、2 呼び出しの誤り。
+// 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を足す指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則でも同じ箇所の同じ直しと、同じ箇所で fix_before が同じ直し(案の集まりが違っても、案を合わせる)を 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
+// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] "<照合者の返り値のファイルのパス>"...
+// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、照合者の返り値のファイル
+// 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>。標準出力に件数の JSON({total, excluded, dropped, by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
 const path = require("path");
 const { problemOf, squash, optionsOf, undefinedVars, optionKey, duplicates } = require("./check-findings.js");
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/merge-findings.js があるかと、DESIGN.md を読めるかを確かめてから、もう一度依頼する。`); };
 
+// 指摘を重さの重い順に並べるため、重さの並びを決める。
 const WEIGHT_ORDER = ["直す", "できれば直す"];
+// 同じ重さの指摘を DESIGN.md の節の順に並べるため、規則を置く 8 つの節の番号の頭の語を、DESIGN.md の形の順に並べる。
 const SECTIONS = ["Colors", "Typography", "Layout", "Elevation", "Shapes", "Components", "Motion", "Accessibility"];
 
 function keyOf(f) {
   if ("url" in f) {
+    // 1 つの数で書いた照合者と配列で書いた照合者の指摘を、同じ鍵にするため、幅を小さい順に並べる。
     const widths = (Array.isArray(f.width) ? f.width : [f.width]).slice().sort((a, b) => a - b);
+    // 推し量ったファイルは回によって変わるので鍵に入れない。セレクタのない写真の指摘どうしを写真の中の場所で見分けるため、selector が空のときだけ photo_area を鍵に入れる。
     return JSON.stringify(["screen", f.rule_id, f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
   }
+  // 足す直しは引用が空で、引用で見分けられないため、置く先のファイルと位置の行で鍵を作る。
   if (f.kind === "insert") return JSON.stringify(["insert", f.rule_id, f.file, f.insert_after]);
+  // 直すと行がずれるので行の番号を鍵に入れず、照合者ごとに写した quote の空白の並びが違っても同じ箇所を 1 件にまとめるため、空白の並びをそろえた quote と occurrence で鍵を作る。
   return JSON.stringify(["code", f.rule_id, f.file, squash(f.quote), f.occurrence]);
 }
 
@@ -23,7 +34,9 @@ function reindent(option, before) {
   const indent = String(before).split(/\r?\n/)[0].match(/^[ \t]*/)[0];
   const lines = text.split(/\r?\n/);
   const widths = lines.filter((l) => l.trim() !== "").map((l) => l.match(/^[ \t]*/)[0].length);
+  // 行どうしの字下げの差を残すため、最も浅い字下げだけを除く。
   const cut = Math.min(...widths);
+  // 照合者ごとに字下げが違う案を同じ書き方にするため、直す前のコードの 1 行目の字下げを足す。
   return lines.map((l) => (l.trim() === "" ? "" : indent + l.slice(cut))).join("\n");
 }
 
@@ -37,14 +50,19 @@ function readDesign(designPath) {
   let current = null;
   fs.readFileSync(designPath, "utf8").split(/\r?\n/).forEach((raw, i) => {
     const line = raw.trim();
+    // 「### 」の規則の見出しは、3 つ目の文字が空白でないので当たらない。
     const sec = line.match(/^##\s+(.+)$/);
     if (sec) {
+      // ## Elevation & Depth の節を、規則の番号の頭の語と同じ Elevation で数え、節の順に並べるため、見出しの最初の語を節とする。
       section = sec[1].trim().split(/\s+/)[0];
+      // 次の節の見出しの下の行を、前の規則の重さとして読まないため、いま読んでいる規則を空にする。
       current = null;
     }
     const rule = line.match(/^###\s+(\S+-\d+):\s*(.+)$/);
+    // 消した規則の番号を、今の DESIGN.md にない番号として扱うため、「(消した規則)」の見出しは規則に入れない。
     if (rule && rule[2].trim() === "(消した規則)") current = null;
     else if (rule) {
+      // DESIGN.md の形の既定の値に合わせるため、重さを「直す」、確かめる場所を「コードと画面」で始める。
       current = { id: rule[1], text: rule[2].trim(), line: i + 1, section, weight: "直す", where: "コードと画面", bad: "" };
       rules.push(current);
     }
@@ -60,10 +78,12 @@ function readDesign(designPath) {
 
 function sectionOrder(section) {
   const i = SECTIONS.indexOf(section);
+  // DESIGN.md の形にない節の名前でも並べ替えを止めないため、8 つの節にない節は最後にする。
   return i < 0 ? SECTIONS.length : i;
 }
 
 function ruleNumber(id) {
+  // Colors-02 を Colors-10 より前に並べるため、番号を数として取る。
   return Number(String(id).split("-").pop()) || 0;
 }
 
@@ -71,7 +91,9 @@ function toRel(file, root) {
   const f = String(file ?? "");
   if (!root || !f || !path.isAbsolute(f)) return f.split(path.sep).join("/");
   const r = path.relative(root, f);
+  // 「../」の長い相対パスにしないため、プロジェクトのフォルダの外のパスは、区切りを「/」にした絶対パスのまま返す。
   if (r.startsWith("..") || path.isAbsolute(r)) return f.split(path.sep).join("/");
+  // 照合者が絶対パスと相対パスのどちらで書いても同じ指摘にするため、区切りが「/」の相対パスにそろえる。
   return r.split(path.sep).join("/");
 }
 
@@ -89,6 +111,7 @@ function fullPath(f, root) {
 }
 
 function spanOf(f, root, cache) {
+  // 照合者が引いた行が違っても、同じ違反を 1 件にまとめるため、引用の行と、fix_before がある行を合わせた範囲を出す。
   let start = f.line;
   let end = f.line + lineCount(f.quote) - 1;
   if (!f.file || squash(f.fix_before) === "") return [start, end];
@@ -99,6 +122,7 @@ function spanOf(f, root, cache) {
   let best = -1;
   for (let s = 0; s + k <= lines.length; s++) {
     if (!squash(lines.slice(s, s + k).join("\n")).includes(want)) continue;
+    // 同じコードが 2 か所にあるときに、照合者が指した箇所を選ぶため、指摘の行に最も近い位置を残す。
     if (best < 0 || Math.abs(s + 1 - f.line) < Math.abs(best + 1 - f.line)) best = s;
   }
   if (best >= 0) {
@@ -109,9 +133,11 @@ function spanOf(f, root, cache) {
 }
 
 function objectBlocks(lines) {
+  // 同じオブジェクトに宣言を足す指摘を見つけるため、行の終わりで開いている、いちばん内側のオブジェクトの波括弧の行を行ごとに出す。
   const stack = [];
   return lines.map((text, i) => {
     for (let c = 0; c < text.length; c++) {
+      // 関数の本体や if の波括弧をオブジェクトにしないため、前が「=」「(」「:」「{」「,」「[」「return」の波括弧だけを、オブジェクトか style の値とする。
       if (text[c] === "{") stack.push({ line: i + 1, object: /([=(:{,[]|return)\s*$/.test(text.slice(0, c)) });
       else if (text[c] === "}") stack.pop();
     }
@@ -134,10 +160,12 @@ function blockOf(f, span, root, cache) {
 
 function isInsertion(f, options) {
   const before = squash(f.fix_before);
+  // 同じオブジェクトの違う値を書き換える指摘を 1 件にまとめないため、すべての案が直す前のコードを含んでそれより長いときだけ、足す直しとする。
   return before !== "" && options.length > 0 && options.every((o) => squash(o) !== before && squash(o).includes(before));
 }
 
 function groups(items, same) {
+  // 重なりは推移しないので、つながる組を 1 つの塊にするため、同じとする組をつないで塊に分ける。
   const parent = items.map((_, i) => i);
   const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   for (let i = 0; i < items.length; i++) {
@@ -172,6 +200,7 @@ function samePlaceOnScreen(a, b) {
   if (a.url !== b.url || !widthsOf(a).some((w) => widthsOf(b).includes(w))) return false;
   const sa = selectorsOf(a);
   const sb = selectorsOf(b);
+  // 「#a」「#b」「#a, #b」のように、セレクタの書き方だけが違う指摘をつなぐため、同じセレクタが 1 つでもあれば同じ場所とする。
   if (sa.length > 0 && sb.length > 0) return sa.some((x) => sb.includes(x));
   return sa.length === 0 && sb.length === 0 && squash(a.photo_area) === squash(b.photo_area);
 }
@@ -183,15 +212,19 @@ function unionList(values) {
 function combine(members) {
   const withOptions = members.filter((m) => m.options.length > 0);
   const who = new Set(members.flatMap((m) => [...m.who]));
+  // 調べ直しの突き合わせで、どの照合者の引き方でも同じ指摘とするため、塊の指摘の鍵をすべて残す。
   const keys = unionList(members.map((m) => m.key));
   const span = [Math.min(...members.map((m) => m.span[0])), Math.max(...members.map((m) => m.span[1]))];
   if (withOptions.length === 0) return { dropped: true, members, who, keys, span };
   const size = (m) => (isScreen(m.f) ? selectorsOf(m.f).length : m.span[1] - m.span[0]);
+  // 代表の直しが、ほかの照合者の直す箇所を覆うため、大きさが最も大きい指摘(同じ大きさなら先の指摘)を代表にする。
   const rep = withOptions.reduce((a, b) => (size(b) > size(a) ? b : a));
   const seen = new Set();
   const options = [];
   const sources = [];
+  // 代表の案を案 1 にするため、代表を先に回す。
   for (const m of [rep, ...withOptions.filter((x) => x !== rep)]) {
+    // 案は、その指摘の直す箇所に当てる文なので、直す箇所が代表と違う指摘の案は合わせない。
     if (!sameTarget(m.f, rep.f)) continue;
     for (const o of m.options) {
       if (seen.has(optionKey(o))) continue;
@@ -201,6 +234,7 @@ function combine(members) {
     }
   }
   let reason = rep.f.fix_reason;
+  // 代表の理由の文が、合わせたあとの案の数と食い違わないようにするため、案を 2 件以上の指摘から合わせたか、案の数が変わったときは、理由の文を作り直す。
   if (sources.length !== 1 || optionsOf(sources[0].f).length !== options.length) {
     reason = `直し方の案は ${options.length} つとする(照合者の案を合わせた)。${unionList(sources.map((m) => squash(m.f.fix_reason))).join(" ")}`;
   } else {
@@ -238,6 +272,7 @@ function merge(lists, rules, opts = {}) {
         if (!opts.defined) return true;
         const u = undefinedVars(o, opts.defined);
         undef.push(...u);
+        // 案を合わせる前に外し、ほかの照合者の正しい案を残すため、定義のない変数を書く案だけを外す。
         return u.length === 0;
       });
       const span = isScreen(f) ? [f.line, f.line] : spanOf(f, opts.root, cache);
@@ -250,7 +285,9 @@ function merge(lists, rules, opts = {}) {
     if (a.key === b.key) return true;
     if (isScreen(a.f)) return samePlaceOnScreen(a.f, b.f);
     if (a.f.file !== b.f.file) return false;
+    // 照合者が引いた行が違っても 2 件に分けないため、行の範囲が重なれば同じ違反とする。
     if (overlap(a, b)) return true;
+    // 足す位置(オブジェクトの 1 行目か途中の行か)だけが違う指摘を 1 件にするため、同じオブジェクトの中で両方が宣言を足す直しなら、同じ違反とする。
     return a.block !== null && a.block === b.block && isInsertion(a.f, a.options) && isInsertion(b.f, b.options);
   };
   const clusters = groups(items, sameRule).map(combine);
@@ -260,12 +297,15 @@ function merge(lists, rules, opts = {}) {
   }));
   const kept = clusters.filter((c) => !c.dropped);
   const optionSet = (c) => JSON.stringify(c.options.map(optionKey).sort());
+  // 1 つの箇所に 2 つの規則が当たっても、同じ直しを 2 件にしないため、違う規則の塊の案の集まりと場所を比べる。
   const sameFix = (a, b) => isScreen(a.rep.f) === isScreen(b.rep.f) && optionSet(a) === optionSet(b) &&
     (isScreen(a.rep.f) ? samePlaceOnScreen(a.rep.f, b.rep.f) : a.rep.f.file === b.rep.f.file && overlap(a, b));
+  // 案の集まりが違っても、同じ箇所の直しを 1 件にし、ユーザーが同じ箇所に 2 回答えないようにするため、直す箇所が同じ塊もまとめる。
   const sameBefore = (a, b) => !isScreen(a.rep.f) && !isScreen(b.rep.f) && a.rep.f.file === b.rep.f.file &&
     squash(a.rep.f.fix_before) !== "" && sameTarget(a.rep.f, b.rep.f) && overlap(a, b);
   const ruleOrder = (c) => [sectionOrder(byId.get(c.rep.f.rule_id).section), ruleNumber(c.rep.f.rule_id)];
   const merged = groups(kept, (a, b) => sameFix(a, b) || sameBefore(a, b)).map((group) => {
+    // DESIGN.md の節の順と規則の番号の順で最も前の規則を主の規則にするため、塊を並べる。
     group.sort((a, b) => ruleOrder(a)[0] - ruleOrder(b)[0] || ruleOrder(a)[1] - ruleOrder(b)[1]);
     const main = group[0];
     const seen = new Set();
@@ -302,7 +342,9 @@ function merge(lists, rules, opts = {}) {
       rule_viewpoint: `${rule.id}: ${rule.text}`,
       weight,
       single: who.size < 2,
+      // 同じ直しの確かめで重なりを見るため、行の範囲の終わりを付ける。
       line_end: isScreen(main.rep.f) ? main.rep.f.line : span[1],
+      // compare-findings.js が前の回と突き合わせるため、まとめたすべての指摘の鍵を付ける。
       match_keys: unionList(group.flatMap((c) => c.keys)),
       section: rule.section,
     };
@@ -310,6 +352,7 @@ function merge(lists, rules, opts = {}) {
     if (related.length > 0) finding.related_rules = related;
     return finding;
   });
+  // 重さの重い順は、ユーザーが先に直すべきものから読めるようにするため。残りの基準(節、規則の番号、ファイル、行)は、毎回同じ順にするため。
   merged.sort((a, b) =>
     WEIGHT_ORDER.indexOf(a.weight) - WEIGHT_ORDER.indexOf(b.weight) ||
     sectionOrder(a.section) - sectionOrder(b.section) ||
@@ -317,8 +360,10 @@ function merge(lists, rules, opts = {}) {
     a.file.localeCompare(b.file) ||
     a.line - b.line);
   const counts = { total: merged.length, excluded, dropped: dropped.length, by_weight: {}, by_section: {} };
+  // 0 件の重さも件数に出すため、重さごとの件数を 0 で始める。
   for (const w of WEIGHT_ORDER) counts.by_weight[w] = 0;
   const findings = merged.map((f, i) => {
+    // 指摘の一覧の項目を、照合者の返す項目と、まとめで付けた項目だけにするため、数えるためだけに持った節を外す。
     const { section, ...rest } = f;
     counts.by_weight[f.weight]++;
     counts.by_section[section] = (counts.by_section[section] || 0) + 1;
@@ -327,9 +372,11 @@ function merge(lists, rules, opts = {}) {
   const samePlace = (a, b) => (isScreen(a) !== isScreen(b) ? false : isScreen(a) ? samePlaceOnScreen(a, b) : a.file === b.file && a.line <= b.line_end && b.line <= a.line_end);
   for (const f of findings) {
     const others = findings.filter((g) => g !== f && samePlace(f, g)).map((g) => g.number);
+    // 同じ行に違う規則の違う直しがあることを、ユーザーと直しのスキルが見落とさないため、同じ箇所のほかの指摘の番号を書く。
     if (others.length > 0) f.same_place_numbers = others;
   }
   for (const f of findings) {
+    // まとめ方の誤りを、指摘の一覧に書く前に見つけるため、まとめた指摘を形の確かめにかける。
     const p = problemOf(f);
     if (p) throw new Error(`まとめた ${f.number} 件目の ${p}`);
   }
@@ -339,6 +386,7 @@ function merge(lists, rules, opts = {}) {
 }
 
 function whoOf(file, index) {
+  // SKILL.md は返り値を <束の番号>-<照合者の番号>.json に書くので、束が違っても同じ照合者の指摘を 2 人の指摘にしないため、名前の末尾の番号を照合者とする。
   const m = path.basename(file).match(/-(\d+)\.json$/);
   return m ? m[1] : `file-${index + 1}`;
 }
@@ -378,7 +426,7 @@ function main() {
     if (a.dropped) fs.writeFileSync(a.dropped, JSON.stringify(dropped, null, 2));
     console.log(JSON.stringify(counts));
   } catch (e) {
-    console.log(`呼び出しの誤り: ${e.message}`);
+    stopWith(`呼び出しの誤り: ${e.message}`);
     process.exit(2);
   }
 }

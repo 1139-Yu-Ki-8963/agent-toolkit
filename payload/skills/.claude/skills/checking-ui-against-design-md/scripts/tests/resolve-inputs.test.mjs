@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// 目的: resolve-inputs.mjs が、最初の照合で既定の値と結果の置き場と結果のフォルダと DESIGN.md の版を決め、調べ直しで前の回の照合の入力と回と前の回の一覧の json を読み、直さないと決めた箇所の一覧の行を読むことと、DESIGN.md がないとき、結果のフォルダが既にあるとき、前の回の一覧がないときに終了コード 1 と標準エラーの 2 行で止まることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の resolve-inputs.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readCheckInputs, readNotFixRows, resultPlace, startedAt } from '../resolve-inputs.mjs';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'resolve-inputs.mjs');
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'resolve-inputs-')));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', cwd });
+const proj = path.join(tmp, 'my-app');
+fs.mkdirSync(path.join(proj, 'ui-check-results'), { recursive: true });
+fs.writeFileSync(path.join(proj, 'DESIGN.md'), '---\nname: t\n---\n');
+fs.writeFileSync(path.join(proj, 'ui-check-results', '直さないと決めた箇所の一覧.md'), '# 直さないと決めた箇所の一覧\n\n| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| `margin: 0;` | Layout-01: x | 決まりの外の画面 |\n');
+
+test('部品の関数: 開始日時、結果の置き場、照合の入力、直さないと決めた箇所の行', () => {
+  assert.equal(startedAt(new Date(2026, 11, 4, 9, 5)), '2026-12-04-0905');
+  assert.equal(resultPlace('/w/repo/app', '/w/repo'), path.join('/w', 'ui-check-results', 'repo', 'app'));
+  assert.deepEqual(readCheckInputs('# x\n\n## 照合の入力\n\n- 範囲: src\n- 画面: なし\n\n## 件数のまとめ\n- 直す: 1 件\n'), { 範囲: 'src', 画面: 'なし' });
+  assert.deepEqual(readNotFixRows('| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| `a` | b | c |\n'), ['| `a` | b | c |']);
+});
+
+test('最初の照合は、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', () => {
+  const r = run(proj, '--project', proj, '--url', 'http://localhost:3000/login');
+  assert.equal(r.status, 0, r.stderr);
+  const x = JSON.parse(r.stdout);
+  assert.equal(x.調べる範囲, 'プロジェクト全体');
+  assert.equal(x.終わり方, '報告まで');
+  assert.equal(x.調べ直しか, '最初の照合');
+  assert.deepEqual(x['画面の URL の一覧'], ['http://localhost:3000/login']);
+  assert.equal(x['DESIGN.md のパス'], path.join(proj, 'DESIGN.md').split(path.sep).join('/'));
+  assert.match(x['DESIGN.md の版'], /^[0-9a-f]{64}$/);
+  assert.ok(x.結果のフォルダ.startsWith(x.結果の置き場 + '/'));
+  assert.equal(x.書く先のフォルダ, x.結果のフォルダ);
+  assert.equal(x.直さないと決めた箇所の一覧.length, 1);
+});
+
+test('調べ直しは、前の回の照合の入力を読み、回と前の回の一覧の json を決める', () => {
+  const results = path.join(tmp, 'results', '2026-12-04-1030');
+  fs.mkdirSync(path.join(results, '調べ直し-2'), { recursive: true });
+  fs.writeFileSync(path.join(results, '指摘の一覧.json'), '[]');
+  fs.writeFileSync(path.join(results, '指摘の一覧.md'), `# 指摘の一覧\n\n## 照合の入力\n\n- プロジェクトのフォルダ: ${proj}\n- DESIGN.md: DESIGN.md\n- DESIGN.md の版: aaa\n- 範囲: src\n- 入口のファイルか: 入口のファイルでない\n- 画面: http://localhost:3000/\n- 照合した画面のファイル: src/a.tsx、src/b.tsx\n`);
+  fs.writeFileSync(path.join(results, '調べ直し-2', '調べ直しの結果.json'), '[]');
+  fs.writeFileSync(path.join(results, '調べ直し-2', '調べ直しの結果.md'), '# 調べ直しの結果(2 回目)\n\n## 照合の入力\n\n- DESIGN.md: DESIGN.md\n- DESIGN.md の版: bbb(前の回の版: aaa)\n- 範囲: src/pages\n- 画面: なし\n- 照合した画面のファイル: src/a.tsx\n');
+  const r = run(tmp, '--results', results, '--fixed', 'src/a.tsx');
+  assert.equal(r.status, 0, r.stderr);
+  const x = JSON.parse(r.stdout);
+  assert.equal(x.プロジェクトのフォルダ, proj.split(path.sep).join('/'));
+  assert.equal(x.調べ直しか, '調べ直し');
+  assert.equal(x.調べ直しの回, 3);
+  assert.ok(x.書く先のフォルダ.endsWith('/調べ直し-3'));
+  assert.ok(x['前の回の一覧の json'].endsWith('/調べ直し-2/調べ直しの結果.json'));
+  assert.equal(x['前の回の DESIGN.md の版'], 'bbb');
+  assert.equal(x.調べる範囲, 'src/pages');
+  assert.deepEqual(x['画面の URL の一覧'], []);
+  assert.deepEqual(x.前の回の照合した画面のファイルの一覧, [path.join(proj, 'src', 'a.tsx').split(path.sep).join('/')]);
+});
+
+test('DESIGN.md がない、結果のフォルダが既にある、前の回の一覧がないときは、終了コード 1 と 2 行', () => {
+  for (const args of [['--project', proj, '--design', 'ない.md'], ['--project', proj, '--results', proj], ['--project', proj, '--recheck', '--results', path.join(tmp, 'ない')]]) {
+    const r = run(proj, ...args);
+    assert.equal(r.status, 1, args.join(' '));
+    assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+  }
+  const r = run(proj, '--end', 'x');
+  assert.equal(r.status, 2);
+});

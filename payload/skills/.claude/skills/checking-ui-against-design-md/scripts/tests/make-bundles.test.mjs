@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// 目的: make-bundles.mjs が、画面のファイルをパスの名前の順に 20 本ずつの束に区切り、コードで確かめる規則、画面で確かめる規則(画面の URL があるときの束 1 だけ)、下調べで当たった箇所(その規則の節をそのファイルに当てた件だけ)を添えることと、形の違いと 0 件で終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の make-bundles.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-bundles.mjs');
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-bundles-'));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+const RULES = [
+  { id: 'Components-01', section: 'Components', where: '画面' },
+  { id: 'Colors-10', section: 'Colors', where: 'コード' },
+  { id: 'Colors-02', section: 'Colors', where: 'コードと画面' },
+  { id: 'Motion-01', section: 'Motion', where: 'コード' },
+];
+const f = (name) => `/app/src/${name}.tsx`;
+let n = 0;
+const run = ({ pairs, rules = RULES, hits = [], urls = [], skip = [] }) => {
+  const tmp = path.join(root, `t${++n}`);
+  fs.mkdirSync(tmp);
+  const w = (name, v) => { if (!skip.includes(name)) fs.writeFileSync(path.join(tmp, name), JSON.stringify(v)); };
+  w('画面のファイルと当てる節の組.json', pairs);
+  w('DESIGN.mdの規則の一覧.json', { rules, tokens: {}, mismatches: [] });
+  w('下調べで当たった箇所.json', hits);
+  w('確定した入力.json', { 調べる範囲: 'src', '画面の URL の一覧': urls });
+  const r = spawnSync(process.execPath, [script, tmp], { encoding: 'utf8' });
+  const out = path.join(tmp, '照合の束の一覧.json');
+  return { ...r, bundles: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
+};
+const summary = (r) => JSON.parse(r.stdout.trim().split('\n').at(-1));
+
+test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で確かめる規則を添える', () => {
+  // 名前の順と逆に並べた 21 本を渡し、並べ直されることを確かめる。
+  const names = Array.from({ length: 21 }, (_, i) => `p${String(i).padStart(2, '0')}`).reverse();
+  const pairs = names.map((x) => ({ file: f(x), sections: ['Components'] }));
+  pairs[0].sections = ['Motion', 'Colors'];
+  const r = run({ pairs, urls: ['http://localhost:3000/'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(summary(r), { 束の数: 2, '画面の URL の数': 1 });
+  assert.deepEqual(r.bundles.map((b) => b.number), [1, 2]);
+  assert.equal(r.bundles[0].files.length, 20);
+  assert.equal(r.bundles[0].files[0].file, f('p00'));
+  assert.deepEqual(r.bundles[1].files, [{ file: f('p20'), sections: ['Motion', 'Colors'] }]);
+  assert.deepEqual(r.bundles[0].code_rules, ['Components-01']);
+  // 規則の一覧の節の順と番号の順に並べる(Colors-02 を Colors-10 より前に)。
+  assert.deepEqual(r.bundles[1].code_rules, ['Colors-02', 'Colors-10', 'Motion-01']);
+  assert.deepEqual(r.bundles[0].screen_rules, ['Colors-02', 'Components-01']);
+  assert.equal(r.bundles[1].screen_rules, 'なし');
+});
+
+test('画面の URL がないときは、どの束の画面で確かめる規則も「なし」', () => {
+  const r = run({ pairs: [{ file: f('a'), sections: ['Colors'] }] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(summary(r), { 束の数: 1, '画面の URL の数': 0 });
+  assert.equal(r.bundles[0].screen_rules, 'なし');
+  assert.deepEqual(r.bundles[0].hits, []);
+});
+
+test('下調べで当たった箇所は、その規則の節をそのファイルに当てた件だけを添える', () => {
+  const hits = [
+    { rule_id: 'Colors-02', file: f('a'), line: 3, text: 'color: #333;' },
+    { rule_id: 'Motion-01', file: f('a'), line: 4, text: 'transition: all 2s;' },
+    { rule_id: 'Colors-02', file: f('ほか'), line: 1, text: 'color: #333;' },
+    { rule_id: 'Colors-99', file: f('a'), line: 5, text: 'color: #000;' },
+  ];
+  const r = run({ pairs: [{ file: f('a'), sections: ['Colors'] }], hits });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.bundles[0].hits, [hits[0]]);
+});
+
+const stop = (r, code, reason) => {
+  assert.equal(r.status, code, r.stderr);
+  const lines = r.stderr.trim().split('\n');
+  assert.equal(lines.length, 2, r.stderr);
+  assert.ok(lines[0].startsWith('理由: ') && lines[0].includes(reason), lines[0]);
+  assert.ok(lines[1].startsWith('ユーザーが次にすること: '), lines[1]);
+  assert.equal(r.bundles, null);
+};
+
+test('形が違うときと 0 件のときは、終了コード 1 で中止する', () => {
+  stop(run({ pairs: [{ file: f('a') }] }), 1, '画面のファイルと当てる節の組の 1 件目が、file と 1 つ以上の sections を持たない');
+  stop(run({ pairs: [{ file: f('a'), sections: ['Colors'] }], rules: [{ id: 'Colors-01' }] }), 1, 'rules の 1 件目が、id、section、where を持たない');
+  stop(run({ pairs: [] }), 1, '範囲の中に、画面のファイルがありません。範囲: src');
+});
+
+test('読めないときと呼び出しの誤りは、終了コード 2', () => {
+  stop(run({ pairs: [{ file: f('a'), sections: ['Colors'] }], skip: ['下調べで当たった箇所.json'] }), 2, '下調べで当たった箇所.json を JSON として読めない');
+  stop(run({ pairs: [{ file: f('a'), sections: ['Colors'] }], skip: ['DESIGN.mdの規則の一覧.json'] }), 2, 'DESIGN.mdの規則の一覧.json を JSON として読めない');
+  const r = spawnSync(process.execPath, [script, 'a', 'b'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
+});

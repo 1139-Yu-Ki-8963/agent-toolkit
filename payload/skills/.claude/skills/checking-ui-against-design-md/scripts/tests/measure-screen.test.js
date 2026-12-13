@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// measure-screen.js のテスト。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
-// ブラウザを起動するケースは、ツールのフォルダに Playwright がないときと、ブラウザを起動できないとき(sandbox の中など)に、飛ばしたと出す。
+// 目的: measure-screen.js の画面を測って写真を撮ること(ツールのフォルダに Playwright がないときと、ブラウザを起動できないときは、そのケースを飛ばしたと出す)と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる。ブラウザを起動するケースは、ツールのフォルダに Playwright がないときと、ブラウザを起動できないとき(sandbox の中など)に、飛ばしたと出す。
+// 引数: なし(node で直接実行するか、node --test で実行する)
+// 読むもの: 1 つ上の measure-screen.js
+// 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -68,5 +71,9 @@ if (!fs.existsSync(path.join(tools, "node_modules", "playwright"))) {
     t("ページの背景(body の背景)を page_background に出す", data[0].page_background === "rgb(255, 255, 255)");
     t("グラデーションの上の文字の比を数で出す", data[0].contrast.some((x) => x.selector === "span.on" && typeof x.ratio === "number" && x.ratio > 10));
   }
+}
+{
+  const bad = run(["--知らない引数のテスト"]);
+  t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
 process.exit(failed);
