@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// 目的: select-findings.js が、返事のファイルの形ごとに直す番号、直さない番号と理由、選んだ案、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を読む md を直す対象の json の置き場から決めることと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルと md の誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 引数: なし
+// 読むもの: 1 つ上の select-findings.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -10,10 +15,14 @@ const J = path.join(D, "指摘の一覧.json");
 fs.writeFileSync(J, JSON.stringify([item(1, "できれば直す"), item(2, "直す"), item(3, "直す"), item(4, "直す"), item(9, "できれば直す", { fix_after: ["a", "b"], decision_needed: true })]));
 const P = path.join(D, "写真の指摘.json");
 fs.writeFileSync(P, JSON.stringify([item(1, "直す"), item(2, "できれば直す", { rule_id: "Components-02", url: "http://localhost:3000/", width: [375], selector: "", photo: "写真/1-375.png", photo_area: "上から 2 つ目のカードの右下のボタン", file: "", line: 0, quote: "", fix_before: "", file_guessed: true })]));
-let pass = 0, fail = 0;
-const t = (name, args, code, check) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); let ok = r.status === code; if (ok && check) { try { ok = check(r.stdout); } catch { ok = false; } } if (ok) { pass++; console.log(`成功: ${name}`); } else { fail++; console.log(`失敗: ${name}(終了コード ${r.status}、出力 ${(r.stdout + r.stderr).trim()})`); } };
+let pass = 0, fail = 0, k = 0;
+const OUT = path.join(D, "選んだ指摘.json");
+// 返事の文を返事のファイルに書き、選んだ指摘の JSON のパスを 3 つ目の引数にして実行する(引数が 1 つのときは、そのまま渡す)
+const call = (args) => { let a = args; if (args.length >= 2) { const f = path.join(D, `返事-${++k}.txt`); fs.writeFileSync(f, args[1]); a = [args[0], f, OUT, ...args.slice(2)]; } return spawnSync(process.execPath, [S, ...a], { encoding: "utf8" }); };
+const t = (name, args, code, check) => { const r = call(args); let ok = r.status === code; if (ok && check) { try { ok = check(r.stdout); } catch { ok = false; } } if (ok) { pass++; console.log(`成功: ${name}`); } else { fail++; console.log(`失敗: ${name}(終了コード ${r.status}、出力 ${(r.stdout + r.stderr).trim()})`); } };
 const is = (want) => (o) => JSON.stringify(JSON.parse(o)) === JSON.stringify(want);
 t("「全部直して」は、すべての番号を重さの順に並べる", [J, "全部直して"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: {} }));
+t("選んだ指摘の JSON のファイルに、標準出力と同じ JSON を書く", [J, "1、3 を直して"], 0, (o) => fs.readFileSync(OUT, "utf8").trim() === o.trim());
 t("「1、3 を直して。9 は案 2」は、番号と案を読み取る", [J, "1、3 を直して。9 は案 2"], 0, is({ fix: [3, 1, 9], skip: [], plans: { 9: 2 } }));
 t("「4 は直さない(理由)」は、直さない番号と理由を読み取る", [J, "4 は直さない(独自のフォーカスの表示を持つため)"], 0, is({ fix: [], skip: [{ number: 4, reason: "独自のフォーカスの表示を持つため" }], plans: {} }));
 t("「全部直して」と直さない番号を合わせると、直さない番号を除く", [J, "全部直して。4 は直さない（理由。）"], 0, is({ fix: [2, 3, 1, 9], skip: [{ number: 4, reason: "理由。" }], plans: {} }));
@@ -25,19 +34,34 @@ t("番号も「全部」もない返事は、終了コード 1", [J, "よろし�
 t("file と quote と selector が空の写真の指摘も、番号で選ぶ", [P, "全部直して"], 0, is({ fix: [1, 2], skip: [], plans: {} }));
 t("引数が 1 つは、終了コード 2", [J], 2);
 t("読めない json は、終了コード 2", [path.join(D, "none.json"), "全部直して"], 2);
+{ const r = spawnSync(process.execPath, [S, J, path.join(D, "none.txt"), OUT], { encoding: "utf8" }); if (r.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr)) { pass++; console.log("成功: ない返事のファイルは、終了コード 2 で 2 行を出す"); } else { fail++; console.log(`失敗: ない返事のファイル(終了コード ${r.status})`); } }
 const M = path.join(D, "指摘の一覧.md");
 fs.writeFileSync(M, "# 指摘の一覧\n\n## 指摘\n\n**9. できれば直す**\n- 勧める案と理由: 案 1。指摘の章の行は読まない\n\n## 決めてもらうこと\n\n**9. 枠の色**\n- 案 1: a\n- 案 2: b\n- 勧める案と理由: 案 2。合成の理由\n\n## 画面で確かめていない規則\n\nなし\n");
 const J2 = path.join(D, "決めてもらう指摘が 2 件.json");
-fs.writeFileSync(J2, JSON.stringify([item(1, "直す"), item(9, "直す", { fix_after: ["a", "b"], decision_needed: true }), item(10, "できれば直す", { fix_after: ["a", "b", "c"], decision_needed: true })]));
-const M2 = path.join(D, "調べ直しの結果.md");
-fs.writeFileSync(M2, "# 調べ直しの結果(2 回目)\n\n## 決めてもらうこと\n\n**10. 文字の色**\n- 案 1: a\n- 勧める案と理由: 案 3。合成の理由\n");
-t("「決めてもらう指摘は、勧める案で」は、md の章「決めてもらうこと」の勧める案を plans に入れる", [J, "全部直して。決めてもらう指摘は、勧める案で", M], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
-t("同じ文の「全部直して、勧める案で」も読む", [J, "全部直して、決めてもらう指摘は勧める案で", M], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
-t("番号で選んだ案は、勧める案より先に使う", [J, "全部直して。9 は案 1。ほかは勧める案で", M], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 1 }, no_recommended: [] }));
-t("勧める案が md にない指摘は、案 1 にして no_recommended に出す", [J2, "全部直して。決めてもらう指摘は、勧める案で", M], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 1 }, no_recommended: [10] }));
-t("後の md の勧める案は、前の md の勧める案より先に使う", [J2, "全部直して。決めてもらう指摘は、勧める案で", M, M2], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 3 }, no_recommended: [] }));
+const twoDecisions = JSON.stringify([item(1, "直す"), item(9, "直す", { fix_after: ["a", "b"], decision_needed: true }), item(10, "できれば直す", { fix_after: ["a", "b", "c"], decision_needed: true })]);
+fs.writeFileSync(J2, twoDecisions);
+// 調べ直しのフォルダの 調べ直しの結果.json は、1 つ上のフォルダの 指摘の一覧.md と、同じフォルダの 調べ直しの結果.md を、この順に読む
+const R = path.join(D, "調べ直し-1");
+fs.mkdirSync(R);
+const J3 = path.join(R, "調べ直しの結果.json");
+fs.writeFileSync(J3, twoDecisions);
+fs.writeFileSync(path.join(R, "調べ直しの結果.md"), "# 調べ直しの結果(2 回目)\n\n## 決めてもらうこと\n\n**10. 文字の色**\n- 案 1: a\n- 勧める案と理由: 案 3。合成の理由\n");
+t("「決めてもらう指摘は、勧める案で」は、同じフォルダの 指摘の一覧.md の章「決めてもらうこと」の勧める案を plans に入れる", [J, "全部直して。決めてもらう指摘は、勧める案で"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
+t("同じ文の「全部直して、勧める案で」も読む", [J, "全部直して、決めてもらう指摘は勧める案で"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
+t("番号で選んだ案は、勧める案より先に使う", [J, "全部直して。9 は案 1。ほかは勧める案で"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 1 }, no_recommended: [] }));
+t("勧める案が md にない指摘は、案 1 にして no_recommended に出す", [J2, "全部直して。決めてもらう指摘は、勧める案で"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 1 }, no_recommended: [10] }));
+t("調べ直しの結果.json のときは、調べ直しの結果.md の勧める案を、指摘の一覧.md の勧める案より先に使う", [J3, "全部直して。決めてもらう指摘は、勧める案で"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 3 }, no_recommended: [] }));
 t("「決めてもらう指摘は、案 2 で」は、決めてもらう指摘のすべてを案 2 にする", [J2, "全部直して。決めてもらう指摘は、案 2 で"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 2 } }));
 t("「決めてもらう指摘は、案 3 で」で案 3 がない指摘は、終了コード 1", [J2, "全部直して。決めてもらう指摘は、案 3 で"], 1, (o) => o.includes("読み取れない返事: 9 は案 3"));
-t("読めない md は、終了コード 2", [J, "全部直して。勧める案で", path.join(D, "none.md")], 2);
+// 読めない md は、名前が 指摘の一覧.md のフォルダで作る
+const B = path.join(D, "読めない md");
+fs.mkdirSync(path.join(B, "指摘の一覧.md"), { recursive: true });
+fs.copyFileSync(J, path.join(B, "指摘の一覧.json"));
+t("読めない md は、終了コード 2", [path.join(B, "指摘の一覧.json"), "全部直して。勧める案で"], 2);
+const two = (args, code) => { const r = call(args); const ok = r.status === code && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr); if (ok) { pass++; console.log(`成功: 終了コード ${code} で、標準エラーに 2 行を出す(${args.length} 個の引数)`); } else { fail++; console.log(`失敗: 終了コード ${code} の 2 行(終了コード ${r.status}、標準エラー ${r.stderr.trim()})`); } };
+two([J, "1、7 を直して"], 1);
+two([J, "よろしく"], 1);
+two([J], 2);
+two([path.join(D, "none.json"), "全部直して"], 2);
 console.log(`合格 ${pass} 件、不合格 ${fail} 件`);
 process.exit(fail ? 1 : 0);

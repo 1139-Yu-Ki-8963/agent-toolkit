@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+// 目的: make-sample.mjs が、見本のフォルダに直した画面のファイルと直さないと決めた箇所の一覧を、流すたびに同じ中身で書くことと、引数の誤りで終了コード 2 になることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の make-sample.mjs と apply-fixes.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
+const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
+after(() => fs.rmSync(base, { recursive: true, force: true }));
+const read = (d) => ['src/pages/login.css', 'ui-check-results/直さないと決めた箇所の一覧.md'].map((f) => fs.readFileSync(path.join(d, f), 'utf8'));
+
+test('直した画面のファイルと直さないと決めた箇所の一覧を、2 回とも同じ中身で書く', () => {
+  const a = path.join(base, 'a');
+  const b = path.join(base, 'b');
+  assert.equal(spawnSync(process.execPath, [script, a], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnSync(process.execPath, [script, b], { encoding: 'utf8' }).status, 0);
+  const [css, list] = read(a);
+  assert.match(css, /color: #1A1A1C;/);
+  assert.match(css, /border-radius: 8px;/);
+  assert.match(list, /^\| `outline: none;` \| Accessibility-03: /m);
+  assert.deepEqual(read(a), read(b));
+});
+
+test('引数がないときは、終了コード 2', () => {
+  assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
+});

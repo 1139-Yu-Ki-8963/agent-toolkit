@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで実行して SKILL.md の step で止まり、書いたファイルのパスを値に持つこと、中止の 2 行を写すこと、呼び出しの誤りで終了コード 2 になることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/進め役/流れ.md
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { STEPS } from '../next.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'next.mjs');
+const skill = path.join(here, '..', '..');
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
+
+// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ足し、<スキル>/behavior.json の、スクリプトの名前の {stdout, stderr, code} を返す
+const FAKE = `import fs from 'node:fs'; import path from 'node:path';
+const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
+fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
+const b = JSON.parse(fs.readFileSync(path.join(dir, 'behavior.json'), 'utf8'));
+const x = b[name] || { code: 0 };
+if (x.stdout) process.stdout.write(x.stdout); if (x.stderr) process.stderr.write(x.stderr); process.exit(x.code || 0);
+`;
+let count = 0;
+const setup = (behavior) => {
+  const root = path.join(tmp, `case-${++count}`);
+  const dir = path.join(root, 'skill');
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  for (const d of Object.values(STEPS)) fs.writeFileSync(path.join(dir, 'scripts', d.script), FAKE);
+  fs.writeFileSync(path.join(dir, 'behavior.json'), JSON.stringify(behavior));
+  const work = path.join(root, 'work'); fs.mkdirSync(work);
+  return { dir, work, root };
+};
+const run = (c, step, ...a) => spawnSync(process.execPath, [script, c.work, step, ...a], { encoding: 'utf8', cwd: c.root, env: { ...process.env, FIXING_UI_AGAINST_DESIGN_MD_SKILL_DIR: c.dir } });
+const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '進め役の値.json'), 'utf8'));
+const outOf = (r) => JSON.parse(r.stdout);
+
+test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
+  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  assert.equal(flow.length, 1);
+  assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
+});
+
+test('step の定義の行き先は、すべて流れ.md の step か SKILL.md の step で、SKILL.md の step と流れ.md の step は重ならない', () => {
+  const inSkill = new Set(headings(path.join(skill, 'SKILL.md')));
+  for (const [n, d] of Object.entries(STEPS)) {
+    assert.equal(inSkill.has(n), false, `step ${n} が SKILL.md にもある`);
+    for (const to of Object.values(d.next)) assert.ok(STEPS[to] || inSkill.has(to), `step ${n} の行き先 ${to} が、どちらにもない`);
+  }
+});
+
+test('3-4 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-5 で止まる', () => {
+  const c = setup({ 'write-fixes.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
+  const r = run(c, '3-4');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(outOf(r)['次の step'], '3-5');
+  assert.deepEqual(calls(c)[0].args, [c.work]);
+  assert.deepEqual(values(c)['直した画面のファイルのパスの一覧'], ['/p/a.css', '/p/b.tsx']);
+});
+
+test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
+  const c = setup({ 'write-fixes.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
+  const r = run(c, '3-4');
+  assert.equal(r.status, 1);
+  assert.equal(outOf(r)['次の step'], '中止');
+  assert.equal(r.stderr, '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n');
+});
+
+test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
+  const c = setup({ 'write-fixes.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
+  const r = run(c, '3-4');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: step 3-4 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
+});
+
+test('SKILL.md の step の番号、一時フォルダがない、--set の形が違うときは、終了コード 2', () => {
+  const c = setup({});
+  assert.equal(run(c, '3-5').status, 2);
+  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-4'], { encoding: 'utf8' }).status, 2);
+  assert.equal(run(c, '3-4', '--set', 'x').status, 2);
+  assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
+});

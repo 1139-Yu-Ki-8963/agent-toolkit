@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// 目的: apply-fixes.js が、直しの組の位置を直す前の中身で決め、同じ前の文、重なる前の文、同じキーを conflicts に出し、--write のときだけ全文を 1 回書くことと、引数と直しの組の json の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 引数: なし
+// 読むもの: 1 つ上の apply-fixes.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -74,5 +79,6 @@ check("直した後のファイルの行の番号を line_after に出す", [ed(
 check("insert_after を持たない insert と、知らない kind は、終了コード 2", [{ numbers: [1], kind: "insert", after: "a {}" }, { numbers: [2], kind: "move", quote: "a", occurrence: 1, before: "a", after: "b" }], 2, null);
 t("引数が 1 つは、終了コード 2", run([path.join(D, "画面-1.tsx")]).status === 2, "引数 1 つ");
 t("読めないファイルは、終了コード 2", run([path.join(D, "none.tsx"), path.join(D, "none.json")]).status === 2, "読めない");
+for (const [name, args] of [["引数が 1 つ", [path.join(D, "画面-1.tsx")]], ["読めないファイル", [path.join(D, "none.tsx"), path.join(D, "none.json")]]]) { const r = run(args); t(`${name}のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す`, r.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr), r.stderr.trim()); }
 console.log(`合格 ${pass} 件、不合格 ${fail} 件`);
 process.exit(fail ? 1 : 0);
