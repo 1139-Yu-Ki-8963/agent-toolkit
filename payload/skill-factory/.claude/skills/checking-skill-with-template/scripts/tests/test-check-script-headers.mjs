@@ -84,6 +84,8 @@ try {
   put(path.join(k, 'scripts', 'a.mjs'), HEAD + "const { y } = await import(new URL('./free.mjs', import.meta.url).href);\n");
   put(path.join(k, 'SKILL.md'), parts(['| `scripts/a.mjs` | 数える | 3-1 |', '| `scripts/free.mjs` | 部品 | なし(ほかのスクリプトが読む) |']));
   assert.equal(run(path.join(k, 'SKILL.md')).status, 0, '動的な import で読む部品は 0');
+  put(path.join(k, 'scripts', 'a.mjs'), HEAD + "const { y } = require('./free.mjs');\n");
+  assert.equal(run(path.join(k, 'SKILL.md')).status, 0, 'CommonJS の require で読む部品は 0');
   put(path.join(k, 'scripts', 'a.mjs'), HEAD + "spawnSync(process.execPath, [path.join(here, 'free.mjs')]);\n");
   assert.equal(run(path.join(k, 'SKILL.md')).status, 1, '子のプロセスで実行するだけの部品は外れ');
   // 子のプロセスで実行する部品の「なし(ほかのスクリプトが実行する)」は、ファイルの名前だけの文字列で実行するときだけ 0。

@@ -2,17 +2,17 @@
 // 目的: 3 体の検証者の返り値の表の行のうち、同じ箇所と同じ項目か規則を指す行が 2 体以上の返り値にあるものを 1 行にし、雛形の照合の表に写しの指摘とスクリプトの指摘の行を加え、比べたファイルの件数と 2 つの表の行の数を数えて、指摘の一覧の文を出す。
 // 引数: "<一時フォルダのパス>" "<対象のスキルのフォルダ>"
 // 読むもの: <一時フォルダのパス> の 検証者の返り値-1.md、検証者の返り値-2.md、検証者の返り値-3.md、写しの指摘.md、スクリプトの指摘.md と、<対象のスキルのフォルダ> の下のファイルの一覧(list-target-files.mjs と同じ数え方)
-// 書くもの: なし(指摘の一覧の文を標準出力に出す)
+// 書くもの: なし(指摘の一覧の文を標準出力に出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は出せた。2 は引数の誤りか、ファイルを読めないか、返り値が決めた形でない
 import fs from 'node:fs';
 import path from 'node:path';
 import { listTargetFiles } from './list-target-files.mjs';
 
 const [T, D] = process.argv.slice(2);
-const fail = (m) => { console.error(m); process.exit(2); };
-if (process.argv.length !== 4 || !fs.existsSync(T) || !fs.existsSync(D)) fail('使い方: node "<SKILL.md があるフォルダ>/scripts/compose-findings-list.mjs" "<一時フォルダのパス>" "<対象のスキルのフォルダ>"。2 つのパスを確かめてください。');
+const fail = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(2); };
+if (process.argv.length !== 4 || !fs.existsSync(T) || !fs.existsSync(D)) fail('指摘の一覧の文を作れない(引数が、ある一時フォルダのパスと、ある対象のスキルのフォルダの 2 つでない)。', 'node "<SKILL.md があるフォルダ>/scripts/compose-findings-list.mjs" "<一時フォルダのパス>" "<対象のスキルのフォルダ>" の 2 つのパスを確かめてから、もう一度実行する。');
 const read = (name) => {
-  try { return fs.readFileSync(path.join(T, name), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { fail(`${path.join(T, name)} を読めない(${e.code})。step 3-9 でこのファイルを書いたかを確かめてください。`); }
+  try { return fs.readFileSync(path.join(T, name), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { fail(`指摘の一覧の文を作れない(${path.join(T, name)} を読めない(${e.code}))。`, 'step 3-8 でこのファイルを書いたかを確かめてから、もう一度実行する。'); }
 };
 // 表のセルの中の `\|` は縦線の文字なので、前に `\` のない `|` だけで区切る。
 const cellsOf = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
@@ -25,7 +25,7 @@ const parse = (name) => {
   const lines = text.split('\n');
   const a = lines.findIndex((l) => l.trim() === '## 雛形の照合');
   const b = lines.findIndex((l) => l.trim() === '## 規約の照合');
-  if (a < 0 || b < a) fail(`${path.join(T, name)} が、「違反なし」か、見出し「## 雛形の照合」「## 規約の照合」をこの順に持つ形でない。step 3-8 の返り値の形を確かめてください。`);
+  if (a < 0 || b < a) fail(`指摘の一覧の文を作れない(${path.join(T, name)} が、「違反なし」か、見出し「## 雛形の照合」「## 規約の照合」をこの順に持つ形でない)。`, 'step 3-7 の返り値の形を確かめてから、もう一度実行する。');
   // 各表の 1 行目は列の名前の行なので、行として数えない。
   const rows = (from, to) => lines.slice(from + 1, to).filter((l) => l.startsWith('|')).filter(isRow).slice(1);
   return { tpl: rows(a, b), rule: rows(b, lines.length) };
@@ -76,7 +76,7 @@ const rowsOf = (name) => read(name).split('\n').map((l) => l.trim()).filter((l) 
 const tpl = [...merge('tpl', 2, keyTpl), ...rowsOf('写しの指摘.md'), ...rowsOf('スクリプトの指摘.md')];
 const rule = merge('rule', 1, keyRule);
 let count;
-try { count = listTargetFiles(D).length; } catch (e) { fail(`${D} の下を読めない(${e.code || e.message})。フォルダの権限を確かめてください。`); }
+try { count = listTargetFiles(D).length; } catch (e) { fail(`指摘の一覧の文を作れない(${D} の下を読めない(${e.code || e.message}))。`, `${D} の権限を確かめてから、もう一度実行する。`); }
 
 console.log([
   '# 指摘の一覧', '', '## 雛形の照合', '| 項目 | 雛形の該当行 | 対象の箇所 | 違い |', '|---|---|---|---|', ...tpl, '',

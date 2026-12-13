@@ -51,6 +51,7 @@ try {
 
   w('検証者の返り値-2.md', '決めた形でない返り値\n');
   assert.equal(run(work, skill).status, 2, '返り値が決めた形でないときは 2');
+  assert.match(run(work, skill).stderr, /^理由: 指摘の一覧の文を作れない\(.*\)。\nユーザーが次にすること: step 3-7 の返り値の形を確かめてから、もう一度実行する。\n$/, '止まるときは、理由とユーザーが次にすることの 2 行を出す');
   fs.rmSync(path.join(work, '検証者の返り値-3.md'));
   assert.equal(run(work, skill).status, 2, '返り値のファイルがないときは 2');
   assert.equal(run(work).status, 2, '引数が足りないときは 2');

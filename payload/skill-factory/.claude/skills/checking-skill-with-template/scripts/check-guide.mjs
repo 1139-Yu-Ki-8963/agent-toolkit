@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: スキル generating-skill-guide のスクリプト generate-guide.mjs で対象のスキルの guide.html を作り直し、今の guide.html と 1 字も違わないかを確かめる。作り直しでは、対象のスキルの見本を作るコマンドを実行する。
+// 目的: スキル generating-skill-guide のスクリプト generate-guide.mjs で対象のスキルの guide.html を作り直し、今の guide.html と 1 字も違わないかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
 // 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/、assets/guide/、guide.html。generate-guide.mjs(環境変数 SKILL_GUIDE_GENERATOR が指すファイル、このスキルと同じフォルダの generating-skill-guide、公開の置き場の形の順に探す)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(generate-guide.mjs が見本を作るコマンドの出力を置き、終わる前に消す)。外れた箇所を、雛形の照合の表の行の形で標準出力に出す

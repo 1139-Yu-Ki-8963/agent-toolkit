@@ -112,11 +112,11 @@ for (let i = st + 1; st >= 0 && i < TL.length && !TL[i].startsWith('## '); i++) 
     if (name !== 'next.mjs' || !flow) out('スクリプトの受け持つ step', STEP_RULE, where, `使う step「${v}」は、assets/進め役/流れ.md を持つスキルの scripts/next.mjs の行だけが持つ(${name || '名前なし'})`);
     continue;
   }
-  // ほかのスクリプトが読む部品は、同梱のほかのスクリプトが、その名前を import するとき(import 文の from と、import( の動的な読み込み。import(new URL('./<名前>', import.meta.url).href) の形を含む)だけ、「なし(ほかのスクリプトが読む)」とする。
+  // ほかのスクリプトが読む部品は、同梱のほかのスクリプトが、その名前を import するとき(import 文の from と、import( の動的な読み込み。import(new URL('./<名前>', import.meta.url).href) の形を含む)と、CommonJS の require('./<名前>') で読むときだけ、「なし(ほかのスクリプトが読む)」とする。
   // 子のプロセスとして実行するだけの部品は、import に当たらない(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の例外は、import して使う部品だけ)。
   if (v === 'なし(ほかのスクリプトが読む)') {
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const IMPORT = new RegExp(`(?:from\\s+|import\\s*\\(\\s*(?:new URL\\(\\s*)?)['"]\\./${esc}['"]`);
+    const IMPORT = new RegExp(`(?:from\\s+|import\\s*\\(\\s*(?:new URL\\(\\s*)?|require\\s*\\(\\s*)['"]\\./${esc}['"]`);
     const readers = direct(scripts).filter((p) => path.basename(p) !== name && /\.(mjs|cjs|js)$/.test(p) && IMPORT.test(fs.readFileSync(p, 'utf8')));
     if (!name || !readers.length) out('スクリプトの受け持つ step', STEP_RULE, where, `使う step が「なし(ほかのスクリプトが読む)」なのに、scripts/ のほかのスクリプトが「${name}」を import しない`);
     continue;
