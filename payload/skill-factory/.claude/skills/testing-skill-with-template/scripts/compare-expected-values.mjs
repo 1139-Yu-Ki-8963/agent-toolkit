@@ -3,7 +3,7 @@
 // 引数: "<テスト計画書のパス>" "<実行日時のフォルダ>"
 // 読むもの: <テスト計画書のパス>、<実行日時のフォルダ> の直下の *-実行の記録.md と、その実行のフォルダの下のファイル
 // 書くもの: なし(合否の JSON の配列を標準出力に、決まらないケースを標準エラーに出す)
-// 終了コード: 0 はすべてのケースの合否が決まった。1 は比べる形がないか形が違うケースがある(決まらない)。2 は引数の誤り
+// 終了コード: 0 はすべてのケースの合否が決まった。1 は比べる形がないか形が違うケースがある(決まらない。標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も出す)。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -101,5 +101,9 @@ for (const name of fs.readdirSync(runDir).sort()) {
   }
 }
 for (const message of undecided) console.error(message);
+if (undecided.length > 0) {
+  // 中止の表示に写す 2 行
+  console.error(`理由: 判定が「値を比べる」のケースの合否が決まらない(${undecided.map((m) => m.replace(/。$/, '')).join('、')})。\nユーザーが次にすること: 標準エラーの行が指すケースの期待する結果を、fixing-test-plan で「比べる{<場所>; <比べ方>; <値>}」の形に直してから、もう一度実行する。`);
+}
 console.log(JSON.stringify(results, null, 2));
 process.exit(undecided.length > 0 ? 1 : 0);

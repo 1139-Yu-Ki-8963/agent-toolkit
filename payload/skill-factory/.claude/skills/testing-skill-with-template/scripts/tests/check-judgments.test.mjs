@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-judgments.mjs が、2 体の一致を合否にし、割れた組を出し、3 体の多数で決め、引用がない答えと 3 つに割れた組と多数の「決まらない」で終了コード 1 になるかを確かめる。
+// 目的: check-judgments.mjs が、2 体の一致を合否にし、割れた組を出して終了コード 3 になり、3 体の多数で決め、引用がない答えと 3 つに割れた組と多数の「決まらない」で終了コード 1 になるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -38,7 +38,7 @@ try {
   };
 
   let r = run(planFile, dir, write('a.json', answer('合格', '合格')), write('b.json', answer('合格', '不合格')));
-  assert.equal(r.status, 0, '形が合えば 0');
+  assert.equal(r.status, 3, '2 体で割れた組があれば 3');
   let out = JSON.parse(r.stdout);
   assert.equal(out.判定.length, 1, '2 体が一致した組だけを判定にする');
   assert.deepEqual(out.割れた組, ['2:S1-1'], '割れた組を出す');
@@ -48,12 +48,19 @@ try {
   assert.equal(r.status, 0, '3 体の多数で決まれば 0');
   assert.equal(out.判定.find((j) => j.ケース === '2').合否, '不合格', '3 体の多数で決める');
 
+  r = run(planFile, dir, path.join(tmp, 'a.json'), write('a2.json', answer('合格', '合格')));
+  assert.equal(r.status, 0, '2 体の答えがすべて一致すれば 0');
+  assert.deepEqual(JSON.parse(r.stdout).割れた組, [], '割れた組がない');
+
   r = run(planFile, dir, path.join(tmp, 'a.json'), path.join(tmp, 'b.json'), write('d.json', [{ ...answer('合格', '決まらない')[1] }]));
   assert.equal(r.status, 1, '3 つに割れたら 1');
+  assert.match(r.stderr, /^理由: 3 体の答えが 3 つに割れたか/m, '3 体のときの理由の行を出す');
+  assert.match(r.stderr, /^ユーザーが次にすること: fixing-test-plan で/m, 'ユーザーが次にすることの行を出す');
 
   const noQuote = answer('合格', '合格').map((a) => ({ ...a, 根拠: { ...ref, 引用: 'ない文' } }));
   r = run(planFile, dir, write('e.json', noQuote), write('f.json', noQuote));
   assert.equal(r.status, 1, '引用がその行にない答えは決まらないとし、多数が決まらないなら 1');
+  assert.match(r.stderr, /^理由: 判定者の返り値の形が違うか、合否が決まらない組がある/m, '2 体のときの理由の行を出す');
 
   r = run(planFile, dir, write('g.json', [answer('合格', '合格')[0]]), path.join(tmp, 'a.json'));
   assert.equal(r.status, 1, '組が足りないときは 1');

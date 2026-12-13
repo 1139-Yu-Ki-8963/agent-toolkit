@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。
+// 目的: check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。
+// 引数: なし
+// 読むもの: なし
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,6 +31,12 @@ try {
   assert.equal(run(skill, work, '出力先=out').status, 1, '表にないファイルがあるときは 1');
   assert.equal(run(skill, work).status, 2, '山かっこの値がないときは 2');
   assert.equal(run(skill).status, 2, '引数が足りないときは 2');
+  const piped = path.join(tmp, 'SKILL-piped.md');
+  fs.writeFileSync(piped, [
+    '### 最終出力', '', '| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |', '|---|---|---|---|',
+    '| 一覧 | ファイル | `<出力先>/一覧.md`(列「A \\| B」を持つ) | いいえ |', '',
+  ].join('\n'));
+  assert.equal(run(piped, work, '出力先=out').status, 1, '見分け方に \\| を含む行で、ファイルがないときは 1');
   console.log('check-final-outputs.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

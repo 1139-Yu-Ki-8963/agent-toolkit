@@ -3,7 +3,7 @@
 // 引数: "<テスト計画書のパス>" "<実行日時のフォルダ>" "<1 体目の返り値の JSON>" "<2 体目の返り値の JSON>" ["<3 体目の返り値の JSON>"]
 // 読むもの: <テスト計画書のパス>、<実行日時のフォルダ> の直下の *-実行の記録.md と、引用が指すファイル、返り値の JSON
 // 書くもの: なし({ 判定, 割れた組 } の JSON を標準出力に、中止の理由を標準エラーに出す)
-// 終了コード: 0 は形が合い、多数が決まらない組がない。1 は返り値の形が違うか、組が足りないか、多数が「決まらない」か、3 体の答えが 3 つに割れた組がある。2 は引数の誤り
+// 終了コード: 0 は形が合い、多数が決まらない組がない。3 は返り値が 2 つで、2 体の答えが割れた組がある(欄「割れた組」に出す)。1 は返り値の形が違うか、組が足りないか、多数が「決まらない」か、3 体の答えが 3 つに割れた組がある(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も出す)。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -105,5 +105,12 @@ for (const key of expected) {
   judgments.push({ ケース, シナリオ, 何回目, 合否: majority, 各回: votes.map((v) => v.合否), 根拠: votes.map((v) => v.根拠) });
 }
 for (const message of errors) console.error(message);
+if (errors.length > 0) {
+  // 中止の表示に写す 2 行。2 体のときと 3 体のときで、起きたこととユーザーが次にすることが違う
+  const detail = errors.map((m) => m.replace(/。$/, '')).join('、');
+  console.error(third
+    ? `理由: 3 体の答えが 3 つに割れたか、多数が「決まらない」の組がある(${detail})。\nユーザーが次にすること: fixing-test-plan で、標準エラーの行が指すケースの期待する結果を、成り立つかが 1 つに決まる文に直してから、もう一度実行する。`
+    : `理由: 判定者の返り値の形が違うか、合否が決まらない組がある(${detail})。\nユーザーが次にすること: 標準エラーの行が「期待する結果」を指すときは、fixing-test-plan でそのケースの期待する結果を、成り立つかが 1 つに決まる文に直してから、もう一度実行する。ほかのときは、もう一度実行する。`);
+}
 console.log(JSON.stringify({ 判定: judgments, 割れた組: split }, null, 2));
-process.exit(errors.length > 0 ? 1 : 0);
+process.exit(errors.length > 0 ? 1 : split.length > 0 ? 3 : 0);

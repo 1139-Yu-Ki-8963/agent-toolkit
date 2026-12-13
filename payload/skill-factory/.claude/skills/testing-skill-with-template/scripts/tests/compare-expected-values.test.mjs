@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: compare-expected-values.mjs が、比べる形のケースで合否を出し、比べる形がないケースで終了コード 1 になり、上限を超えた実行を飛ばすかを確かめる。
+// 目的: compare-expected-values.mjs が、比べる形のケースで合否を出し、比べる形がないケースで終了コード 1 と中止の 2 行を出し、上限を超えた実行を飛ばすかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -44,6 +44,8 @@ try {
   r = run(planFile, dir);
   assert.equal(r.status, 1, '比べる形がないケースがあれば 1');
   assert.match(r.stderr, /ケース 2/, '決まらないケースの番号を出す');
+  assert.match(r.stderr, /^理由: 判定が「値を比べる」のケースの合否が決まらない\(/m, '中止の理由の行を出す');
+  assert.match(r.stderr, /^ユーザーが次にすること: /m, 'ユーザーが次にすることの行を出す');
 
   fs.writeFileSync(path.join(dir, 'S1-1-実行の記録.md'), record('上限を超えた(step 3-2)'));
   r = run(planFile, dir);
