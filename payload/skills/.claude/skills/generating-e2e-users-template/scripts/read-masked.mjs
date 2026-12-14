@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。
+// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。1 行の INSERT INTO <表> (<列>...) VALUES (<値>...) は、パスワードの語を持つ列と同じ位置の値を伏せる。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
@@ -90,6 +90,35 @@ function argsOf(line, open, lits) {
   return { inside, comma };
 }
 
+// 1 行の INSERT の列の並びと VALUES までを見つけるため
+const INSERT = /insert\s+into\s+[`"[\]\w.]+\s*\(([^)]*)\)\s*values\s*/gi;
+
+// VALUES のあとの値の組を、組ごとに、深さ 1 の値の位置({ s, e }、前後の空白を除く)の一覧にする。文字列の中の , と ( ) では分けない
+function tuplesAfter(line, from, lits) {
+  const tuples = [];
+  let i = from;
+  while (i < line.length) {
+    while (i < line.length && /[\s,]/.test(line[i])) i += 1;
+    if (line[i] !== '(') break;
+    const items = [];
+    let depth = 0;
+    let start = i + 1;
+    for (; i < line.length; i += 1) {
+      const lit = lits.find((l) => l.s === i);
+      if (lit) { i = lit.e - 1; continue; }
+      if (line[i] === '(') depth += 1;
+      else if (line[i] === ')') { depth -= 1; if (depth === 0) { items.push({ s: start, e: i }); i += 1; break; } }
+      else if (line[i] === ',' && depth === 1) { items.push({ s: start, e: i }); start = i + 1; }
+    }
+    tuples.push(items.map(({ s, e }) => {
+      const raw = line.slice(s, e);
+      const lead = raw.length - raw.trimStart().length;
+      return { s: s + lead, e: s + lead + raw.trim().length };
+    }));
+  }
+  return tuples;
+}
+
 // 1 行の伏せる範囲を集める。spans は { s, e, v }(e は含まない)。known は、--secrets の 2 つのファイル(secrets/users.env と secrets/generated.env)の _ID と _PASSWORD の 4 字以上の値。
 // seen は、2 周目で伏せる、1 周目に字の形の決まりで伏せた 4 字以上の値。stdin は、標準入力だけの形も使うか。
 function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin = false } = {}) {
@@ -154,8 +183,24 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
       if (last) add(last.is, last.ie);
     }
   }
+  // 1 行の INSERT INTO <表> (<列>...) VALUES (<値>...) は、パスワードの語を持つ列と同じ位置の値を伏せ、列の並びの中の語で、次の文字列(ID の値など)を伏せない
+  const colLists = [];
+  for (const ins of line.matchAll(INSERT)) {
+    const cols = ins[1].split(',').map((c) => c.trim().replace(/[`"[\]]/g, ''));
+    const pwIdx = cols.map((c, k) => (HAS_KEY.test(c) ? k : -1)).filter((k) => k >= 0);
+    colLists.push({ s: ins.index, e: ins.index + ins[0].length });
+    if (pwIdx.length === 0) continue;
+    for (const tuple of tuplesAfter(line, ins.index + ins[0].length, lits)) {
+      for (const k of pwIdx) {
+        const item = tuple[k];
+        const lit = item && lits.find((l) => l.s === item.s && l.e === item.e);
+        if (lit) add(lit.is, lit.ie, true);
+      }
+    }
+  }
   for (const m of line.matchAll(KEY)) {
     if (spans.some((x) => x.s <= m.index && m.index < x.e)) continue;
+    if (colLists.some((x) => x.s <= m.index && m.index < x.e)) continue;
     const end = m.index + m[0].length;
     const own = lits.find((l) => l.is <= m.index && end <= l.ie);
     const after = own ? own.e : end;
