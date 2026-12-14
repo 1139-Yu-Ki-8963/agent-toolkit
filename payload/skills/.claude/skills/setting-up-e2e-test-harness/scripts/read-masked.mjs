@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。
+// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。SQL は、行でなく文ごとに読み(行の分け方、1 行に 2 つの文、コメント、'' と \' と E'' を持つ値、INSERT と REPLACE の書き方、INSERT ... SELECT と UNION ALL によらない)、パスワードの列(password、pass_word、passphrase、pwd など)と同じ位置の値と、<パスワードの列> = <値> の値(UPDATE と ON CONFLICT の SET)と、pg_dump の COPY のデータの値を伏せる。INSERT の文の中では、パスワードの語のあとの文字列を伏せる決まりを使わない。列の並びを持たない INSERT は、渡したファイルの CREATE TABLE で列の位置を決め、表の定義がなく、表の名前がログインする人の表のときは、その INSERT の値をすべて伏せる(ほかのファイルには広げない)。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
@@ -90,6 +90,35 @@ function argsOf(line, open, lits) {
   return { inside, comma };
 }
 
+// 1 行の INSERT の列の並びと VALUES までを見つけるため
+const INSERT = /insert\s+into\s+[`"[\]\w.]+\s*\(([^)]*)\)\s*values\s*/gi;
+
+// VALUES のあとの値の組を、組ごとに、深さ 1 の値の位置({ s, e }、前後の空白を除く)の一覧にする。文字列の中の , と ( ) では分けない
+function tuplesAfter(line, from, lits) {
+  const tuples = [];
+  let i = from;
+  while (i < line.length) {
+    while (i < line.length && /[\s,]/.test(line[i])) i += 1;
+    if (line[i] !== '(') break;
+    const items = [];
+    let depth = 0;
+    let start = i + 1;
+    for (; i < line.length; i += 1) {
+      const lit = lits.find((l) => l.s === i);
+      if (lit) { i = lit.e - 1; continue; }
+      if (line[i] === '(') depth += 1;
+      else if (line[i] === ')') { depth -= 1; if (depth === 0) { items.push({ s: start, e: i }); i += 1; break; } }
+      else if (line[i] === ',' && depth === 1) { items.push({ s: start, e: i }); start = i + 1; }
+    }
+    tuples.push(items.map(({ s, e }) => {
+      const raw = line.slice(s, e);
+      const lead = raw.length - raw.trimStart().length;
+      return { s: s + lead, e: s + lead + raw.trim().length };
+    }));
+  }
+  return tuples;
+}
+
 // 1 行の伏せる範囲を集める。spans は { s, e, v }(e は含まない)。known は、--secrets の 2 つのファイル(secrets/users.env と secrets/generated.env)の _ID と _PASSWORD の 4 字以上の値。
 // seen は、2 周目で伏せる、1 周目に字の形の決まりで伏せた 4 字以上の値。stdin は、標準入力だけの形も使うか。
 function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin = false } = {}) {
@@ -141,7 +170,7 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
       else { const w = /^[^\s│|"'`]+/.exec(line.slice(at)); if (w) add(at, at + w[0].length); }
     }
   }
-  for (const c of cells) add(c.s, c.e);
+  for (const c of cells) if (!c.skip) add(c.s, c.e, false, Boolean(c.local));
   for (const m of line.matchAll(CALL_HASH)) {
     const { inside, comma } = argsOf(line, m.index + m[0].length - 1, lits);
     const first = inside[0];
@@ -154,8 +183,24 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
       if (last) add(last.is, last.ie);
     }
   }
+  // 1 行の INSERT INTO <表> (<列>...) VALUES (<値>...) は、パスワードの語を持つ列と同じ位置の値を伏せ、列の並びの中の語で、次の文字列(ID の値など)を伏せない
+  const colLists = cells.filter((c) => c.skip);
+  for (const ins of line.matchAll(INSERT)) {
+    const cols = ins[1].split(',').map((c) => c.trim().replace(/[`"[\]]/g, ''));
+    const pwIdx = cols.map((c, k) => (HAS_KEY.test(c) ? k : -1)).filter((k) => k >= 0);
+    colLists.push({ s: ins.index, e: ins.index + ins[0].length });
+    if (pwIdx.length === 0) continue;
+    for (const tuple of tuplesAfter(line, ins.index + ins[0].length, lits)) {
+      for (const k of pwIdx) {
+        const item = tuple[k];
+        const lit = item && lits.find((l) => l.s === item.s && l.e === item.e);
+        if (lit) add(lit.is, lit.ie, true);
+      }
+    }
+  }
   for (const m of line.matchAll(KEY)) {
     if (spans.some((x) => x.s <= m.index && m.index < x.e)) continue;
+    if (colLists.some((x) => x.s <= m.index && m.index < x.e)) continue;
     const end = m.index + m[0].length;
     const own = lits.find((l) => l.is <= m.index && end <= l.ie);
     const after = own ? own.e : end;
@@ -241,6 +286,255 @@ function tableCells(lines, code) {
   return out;
 }
 
+// ---- SQL の INSERT を、行でなく文ごとに読む(行をまたぐ形、1 行に 2 つの文、コメント、'' を持つ値も、同じ決まりで伏せるため) ----
+
+// CREATE TABLE の列でない定義の頭の語
+const NOT_COLUMN = /^(primary|foreign|unique|constraint|check|key|index)$/i;
+// パスワードの列の名前(password、passwd、pass_word、passphrase、pwd、_pw、pass と、それを語に持つ名前)。SQL の列の名前だけに使う
+const PW_COLUMN = /password|passwd|pass_?word|passphrase|pwd|(^|_)pw(_|$)|(^|_)pass(_|$)/i;
+// 列の並びも表の定義もない INSERT で、ログインする人の表と見なす表の名前の語(値をすべて伏せる表)
+const USER_TABLE = /user|account|member|staff|login|operator|employee|admin|customer|person|people|auth/i;
+// 表の名前を、スキーマを除いた小文字の名前にする(public.users と users を同じ表として扱うため)
+const tableName = (s) => String(s).split('.').pop().toLowerCase();
+const isWord = (t, re) => Boolean(t && t.t === 'word' && re.test(t.v));
+
+// 全文を、SQL の語、文字列、かっこと , と ; と = に分ける。コメント(-- と /* */)は飛ばす。
+// 文字列は '' の逃がしと、\' の逃がし(MySQL。\' のあとが区切りの字(, ) ; 空白)か終わりのときは、\ を字として読み、' で閉じる。PostgreSQL の 'C:\' を読むため)と、
+// E'…' と N'…' の前置きと、$$ と $<名前>$ の囲みを扱う。文字列の字の範囲は、s + qs から e - qe とする
+function sqlTokens(text) {
+  const out = [];
+  let i = 0;
+  const quoted = (start, qs) => {
+    let j = start + qs;
+    while (j < text.length) {
+      if (text[j] === '\\') {
+        if (text[j + 1] === '\\') { j += 2; continue; }
+        if (text[j + 1] === "'" && j + 2 < text.length && !/[,);\s]/.test(text[j + 2])) { j += 2; continue; }
+        j += 1;
+        continue;
+      }
+      if (text[j] === "'") { if (text[j + 1] === "'") { j += 2; continue; } break; }
+      j += 1;
+    }
+    return { t: 'str', s: start, e: Math.min(j + 1, text.length), qs, qe: 1 };
+  };
+  while (i < text.length) {
+    const c = text[i];
+    if (/\s/.test(c)) { i += 1; continue; }
+    if (c === '-' && text[i + 1] === '-') { const n = text.indexOf('\n', i); i = n < 0 ? text.length : n; continue; }
+    if (c === '/' && text[i + 1] === '*') { const n = text.indexOf('*/', i + 2); i = n < 0 ? text.length : n + 2; continue; }
+    if (c === "'") { const tok = quoted(i, 1); out.push(tok); i = tok.e; continue; }
+    if (/[EeNnBbXx]/.test(c) && text[i + 1] === "'" && !/[A-Za-z0-9_]/.test(text[i - 1] || '')) { const tok = quoted(i, 2); out.push(tok); i = tok.e; continue; }
+    const dollar = /^\$([A-Za-z_]*)\$/.exec(text.slice(i, i + 40));
+    if (dollar) {
+      const close = text.indexOf(dollar[0], i + dollar[0].length);
+      const e = close < 0 ? text.length : close + dollar[0].length;
+      out.push({ t: 'str', s: i, e, qs: dollar[0].length, qe: dollar[0].length });
+      i = e;
+      continue;
+    }
+    if (c === '"' || c === '`' || c === '[') {
+      const close = text.indexOf(c === '[' ? ']' : c, i + 1);
+      const e = close < 0 ? text.length : close + 1;
+      out.push({ t: 'word', v: text.slice(i + 1, e - 1), s: i, e });
+      i = e;
+      continue;
+    }
+    const w = /^[A-Za-z0-9_$]+/.exec(text.slice(i, i + 200));
+    if (w) { out.push({ t: 'word', v: w[0], s: i, e: i + w[0].length }); i += w[0].length; continue; }
+    out.push({ t: c, s: i, e: i + 1 });
+    i += 1;
+  }
+  return out;
+}
+
+// 語の並び(<スキーマ>.<表> のように . でつないだもの)を 1 つの名前として読み、名前と次の位置を返す
+function readName(tk, k) {
+  if (!tk[k] || tk[k].t !== 'word') return null;
+  let name = tk[k].v;
+  let j = k + 1;
+  while (tk[j] && tk[j].t === '.' && tk[j + 1] && tk[j + 1].t === 'word') { name = tk[j + 1].v; j += 2; }
+  return { name, next: j };
+}
+
+// かっこの中を、深さ 1 の , で分けた項目(トークンの並び)の配列と、閉じかっこの次の位置を返す
+function readGroup(tk, k) {
+  const items = [[]];
+  let depth = 0;
+  let j = k;
+  for (; j < tk.length; j += 1) {
+    const t = tk[j].t;
+    if (t === '(') { depth += 1; if (depth === 1) continue; }
+    else if (t === ')') { depth -= 1; if (depth === 0) return { items, next: j + 1, s: tk[k].s, e: tk[j].e }; }
+    else if (t === ',' && depth === 1) { items.push([]); continue; }
+    else if (t === ';' && depth <= 1) break;
+    items[items.length - 1].push(tk[j]);
+  }
+  return { items, next: j, s: tk[k].s, e: tk[Math.min(j, tk.length - 1)]?.e ?? tk[k].e };
+}
+
+// 全文の CREATE TABLE から、表の名前(スキーマを除いた小文字)ごとの列の名前の並びを返す(列の並びを持たない INSERT の、パスワードの列の位置を決めるため)
+export function tablesOf(text) {
+  const tk = sqlTokens(String(text));
+  const out = new Map();
+  for (let k = 0; k < tk.length; k += 1) {
+    if (!isWord(tk[k], /^create$/i)) continue;
+    let j = k + 1;
+    if (isWord(tk[j], /^(temporary|temp)$/i)) j += 1;
+    if (!isWord(tk[j], /^table$/i)) continue;
+    j += 1;
+    if (isWord(tk[j], /^if$/i)) j += 3;
+    const n = readName(tk, j);
+    if (!n || !tk[n.next] || tk[n.next].t !== '(') continue;
+    const g = readGroup(tk, n.next);
+    const cols = g.items.map((it) => (it[0] && it[0].t === 'word' ? it[0].v : '')).filter((h) => h && !NOT_COLUMN.test(h)).map((h) => h.toLowerCase());
+    out.set(tableName(n.name), cols);
+  }
+  return out;
+}
+
+// pg_dump の COPY <表> (<列>...) FROM stdin; のあとの、タブで区切ったデータの行(\. の行まで)の、パスワードの列の値の範囲を返し、データの行を空白に置き換えた全文を返す
+// (データの行を SQL として読まないため。値の \N は値がないことを表すので伏せない)
+function copyMasks(text) {
+  const masks = [];
+  const lines = text.split('\n');
+  let at = 0;
+  let idx = null;
+  const blank = [];
+  for (const line of lines) {
+    if (idx !== null) {
+      if (/^\\\.\s*$/.test(line)) idx = null;
+      else {
+        let pos = 0;
+        line.split('\t').forEach((f, k) => { if (idx.includes(k) && f !== '\\N' && f !== '') masks.push({ s: at + pos, e: at + pos + f.length, local: false }); pos += f.length + 1; });
+        blank.push([at, at + line.length]);
+      }
+    } else {
+      const m = /^\s*copy\s+[\w."]+\s*\(([^)]*)\)\s+from\s+stdin\b/i.exec(line);
+      if (m) idx = m[1].split(',').map((c, k) => (PW_COLUMN.test(c.replace(/["`]/g, '').trim()) ? k : -1)).filter((k) => k >= 0);
+    }
+    at += line.length + 1;
+  }
+  let out = text;
+  for (const [s, e] of blank) out = out.slice(0, s) + ' '.repeat(e - s) + out.slice(e);
+  return { masks, text: out };
+}
+
+// 全文の SQL の文ごとに、パスワードの値の範囲(伏せる範囲)と、INSERT の文の範囲(パスワードの語の決まりで、ほかの文字列を伏せない範囲)を返す。範囲は全文の中の位置
+// - INSERT と REPLACE(INTO なし、IGNORE、AS <別名>、OVERRIDING … VALUE、VALUES と VALUE、ROW(…)、SELECT と UNION ALL SELECT を含む): パスワードの列と同じ位置の項目の文字列を伏せる。
+//   列の並びがないときは、tables(CREATE TABLE の列の並び)で列の位置を決める。表の定義もなく、表の名前がログインする人の表のときは、パスワードの列を決められないので、
+//   その文の文字列の値をすべて伏せ、その場だけの伏せ方にする(ID も伏せるが、ほかのファイルの同じ字には広げない)。表の名前がログインする人の表でないときは伏せない
+// - <パスワードの列> = <値>(UPDATE の SET、ON CONFLICT DO UPDATE SET、WHERE): 値の文字列を伏せる
+// - pg_dump の COPY: パスワードの列のデータを伏せる
+export function sqlMasks(text, tables = new Map()) {
+  const copy = copyMasks(String(text));
+  const tk = sqlTokens(copy.text);
+  const masks = [...copy.masks];
+  const skips = [];
+  const strIn = (items, local) => { for (const t of items) if (t.t === 'str') masks.push({ s: t.s + t.qs, e: t.e - t.qe, local }); };
+  for (let k = 0; k < tk.length; k += 1) {
+    // <パスワードの列> = <値>: , ; ) か、次の語の区切り(WHERE、RETURNING、FROM)までの文字列を伏せる(INSERT の ON CONFLICT … SET の中も見るため、INSERT とは別に全文を見る)
+    if (tk[k].t === 'word' && PW_COLUMN.test(tk[k].v) && tk[k + 1] && tk[k + 1].t === '=') {
+      const items = [];
+      let depth = 0;
+      for (let j = k + 2; j < tk.length; j += 1) {
+        const t = tk[j];
+        if (depth === 0 && (t.t === ',' || t.t === ';' || t.t === ')' || isWord(t, /^(where|returning|from|and|or|set|on)$/i))) break;
+        if (t.t === '(') depth += 1;
+        if (t.t === ')') depth -= 1;
+        items.push(t);
+      }
+      strIn(items, false);
+    }
+  }
+  for (let k = 0; k < tk.length; k += 1) {
+    if (!isWord(tk[k], /^(insert|replace)$/i)) continue;
+    const start = tk[k].s;
+    let j = k + 1;
+    while (isWord(tk[j], /^(ignore|low_priority|delayed|high_priority|into)$/i)) j += 1;
+    const n = readName(tk, j);
+    if (!n) continue;
+    j = n.next;
+    if (isWord(tk[j], /^as$/i)) j += 2;
+    let cols = null;
+    if (tk[j] && tk[j].t === '(') {
+      const g = readGroup(tk, j);
+      cols = g.items.map((it) => (it[0] && it[0].t === 'word' ? it[0].v : ''));
+      j = g.next;
+    }
+    if (isWord(tk[j], /^overriding$/i)) j += 3;
+    if (!cols) cols = tables.get(tableName(n.name)) || null;
+    let idx;
+    let local = false;
+    if (cols) idx = cols.map((c, i) => (PW_COLUMN.test(c) ? i : -1)).filter((i) => i >= 0);
+    else if (USER_TABLE.test(tableName(n.name))) { idx = 'all'; local = true; } else idx = [];
+    // パスワードの列の項目は、項目の中のすべての文字列を伏せる('Pw' || 'x' と crypt('Pw', …) のため)
+    const mark = (items) => { for (const i of idx === 'all' ? items.map((_, x) => x) : idx) if (items[i]) strIn(items[i], local); };
+    if (isWord(tk[j], /^values?$/i)) {
+      j += 1;
+      for (;;) {
+        if (isWord(tk[j], /^row$/i)) j += 1;
+        if (!tk[j] || tk[j].t !== '(') break;
+        const g = readGroup(tk, j);
+        mark(g.items);
+        j = g.next;
+        if (tk[j] && tk[j].t === ',') j += 1; else break;
+      }
+    } else if (isWord(tk[j], /^select$/i)) {
+      // INSERT ... SELECT <値>, <値> は、FROM か WHERE か ; までの項目を、値の組として読む。UNION [ALL] SELECT のあとも、同じく読む
+      while (isWord(tk[j], /^select$/i)) {
+        const items = [[]];
+        let depth = 0;
+        for (j += 1; j < tk.length; j += 1) {
+          const t = tk[j];
+          if (t.t === ';' || (depth === 0 && isWord(t, /^(from|union|where)$/i))) break;
+          if (t.t === '(') depth += 1;
+          if (t.t === ')') depth -= 1;
+          if (t.t === ',' && depth === 0) { items.push([]); continue; }
+          items[items.length - 1].push(t);
+        }
+        mark(items);
+        if (isWord(tk[j], /^union$/i)) { j += 1; if (isWord(tk[j], /^all$/i)) j += 1; } else break;
+      }
+    }
+    // ON CONFLICT … SET password = … と RETURNING のあとも、; までを同じ文とする
+    while (tk[j] && tk[j].t !== ';') j += 1;
+    skips.push({ s: start, e: tk[j] ? tk[j].e : copy.text.length });
+    k = Math.max(k, j - 1);
+  }
+  return { masks, skips };
+}
+
+// 全文の中の範囲を、行ごとの範囲({ s, e }、行の中の位置)に分ける。範囲の始まりの行を、行の始まりの位置の二分探索で決める
+function perLine(lines, ranges, extra) {
+  const out = lines.map(() => []);
+  const starts = [];
+  let at = 0;
+  for (const l of lines) { starts.push(at); at += l.length + 1; }
+  const lineOf = (pos) => { let lo = 0; let hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= pos) lo = mid; else hi = mid - 1; } return lo; };
+  for (const r of ranges) {
+    for (let i = lineOf(r.s); i < lines.length && starts[i] <= r.e; i += 1) {
+      const ls = starts[i];
+      const le = ls + lines[i].length;
+      const s = Math.max(r.s, ls);
+      const e = Math.min(r.e, le);
+      if (s < e) out[i].push({ s: s - ls, e: e - ls, ...extra(r) });
+    }
+  }
+  return out;
+}
+
+// 表の行のセルと、SQL の伏せる範囲と、INSERT の文の範囲を、行ごとに合わせる。表の定義は、この全文と、ほかのファイルから渡された tables の両方から取る。コードのファイルは、SQL として読まない
+function cellsWithSql(lines, code, tables) {
+  const table = tableCells(lines, code);
+  if (code) return table;
+  const text = lines.join('\n');
+  const { masks, skips } = sqlMasks(text, new Map([...tables, ...tablesOf(text)]));
+  const m = perLine(lines, masks, (r) => ({ local: r.local }));
+  const k = perLine(lines, skips, () => ({ skip: true }));
+  return table.map((c, i) => [...c, ...m[i], ...k[i]]);
+}
+
 // 前の範囲の位置がずれないように、後ろの範囲から置き換えるため
 const replace = (line, spans) => [...spans].reverse().reduce((t, sp) => t.slice(0, sp.s) + MASK + t.slice(sp.e), line);
 
@@ -257,10 +551,10 @@ const spread = (v) => v.length >= 4 && !v.includes(MASK) && !PLAIN.test(v) && !N
 const longFirst = (vs) => [...new Set(vs)].sort((a, b) => b.length - a.length);
 
 // 全文の 1 周目で、字の形の決まりで伏せた値のうち、2 周目で伏せる値の配列を返す。main は、渡したすべての入力の値を集めて、maskLines の seen に渡す。
-export function valuesOf(text, { code = false, known = [], stdin = false } = {}) {
+export function valuesOf(text, { code = false, known = [], stdin = false, tables = new Map() } = {}) {
   // 改行が CRLF の入力も同じ行に分けるため
   const lines = String(text).split(/\r?\n/);
-  const cells = tableCells(lines, code);
+  const cells = cellsWithSql(lines, code, tables);
   const out = new Set();
   lines.forEach((line, i) => { for (const sp of spansOf(line, { code, cells: cells[i], known, stdin })) if (!sp.local && spread(sp.v) && !known.includes(sp.v)) out.add(sp.v); });
   return [...out];
@@ -268,13 +562,13 @@ export function valuesOf(text, { code = false, known = [], stdin = false } = {})
 
 // 全文を行ごとに伏せる。返り値は、伏せたあとの行の配列と、伏せた行の番号(1 から)の配列と、行の番号ごとの伏せた値の配列。
 // 2 周目として、この全文の 1 周目で伏せた値と seen の値を、どの行でも伏せる。
-export function maskLines(text, { code = false, known = [], seen = [], stdin = false } = {}) {
+export function maskLines(text, { code = false, known = [], seen = [], stdin = false, tables = new Map() } = {}) {
   // 改行が CRLF の入力も同じ行に分けるため
   const lines = String(text).split(/\r?\n/);
   // 末尾の改行のあとの空の行は、行に数えない。
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-  const cells = tableCells(lines, code);
-  const again = longFirst([...seen, ...valuesOf(lines.join('\n'), { code, known, stdin })]).filter((v) => !known.includes(v));
+  const cells = cellsWithSql(lines, code, tables);
+  const again = longFirst([...seen, ...valuesOf(lines.join('\n'), { code, known, stdin, tables })]).filter((v) => !known.includes(v));
   const out = [];
   const masked = [];
   const values = new Map();
@@ -420,14 +714,16 @@ function main(args) {
     inputs.push({ name: '<コマンドの出力>', buf, stdin: true });
   }
   const texts = inputs.filter((x) => x.buf && !x.buf.includes(0));
-  const seen = longFirst(texts.flatMap((x) => valuesOf(x.buf.toString('utf8'), { code: x.code, known, stdin: x.stdin })));
+  // 列の並びを持たない INSERT のために、渡したすべてのファイルの CREATE TABLE の列の並びを集める(表の定義と seed が別のファイルのときも伏せるため)
+  const tables = new Map(texts.filter((x) => !x.code && !x.stdin).flatMap((x) => [...tablesOf(x.buf.toString('utf8'))]));
+  const seen = longFirst(texts.flatMap((x) => valuesOf(x.buf.toString('utf8'), { code: x.code, known, stdin: x.stdin, tables })));
   let unreadable = false;
   const summary = [];
   for (const { name: file, buf, error, code, stdin: fromStdin } of inputs) {
     if (error) { console.error(`読めない: ${file}(${error})。直し方: パスと読み取りの権限を直して実行し直す。EPERM か Operation not permitted のときは、サンドボックスの外で実行し直す`); unreadable = true; continue; }
     emit(`==> ${file} <==`);
     if (buf.includes(0)) { emit('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
-    const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin });
+    const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin, tables });
     lines.forEach((text, i) => {
       const n = i + 1;
       if (range && (n < range[0] || n > range[1])) return;
