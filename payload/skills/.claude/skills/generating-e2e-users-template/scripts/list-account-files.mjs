@@ -2,7 +2,7 @@
 // 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role と、日本語の語(アカウント、ユーザー、利用者、ログイン、パスワード、権限、ロール)を持つファイルを、除くフォルダとファイルを除いて列挙し、アカウントの行らしさで点数を付け、読む件数と大きさの上限の中で読むファイルを選び、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。ほかのスクリプトは、関数 tablesWithCatalog で、この一覧に read-db-catalog.mjs が書いた DB のカタログの一覧を足して使う。
 // 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] ["<DB の種類か なし>"] [--out "<一時フォルダのパス>"](出力先のフォルダは、列挙から除く。3 つ目は、確定した依頼の読んでよい DB の接続の方法の DB の種類か「なし」で、0 件のときの終了コードを決める。--out があるときは、全文の JSON を一時フォルダに書き、標準出力に要約を出す)
 // 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、点数を付ける形と、SQL のファイルの表と列の名前だけを取る)
-// 書くもの: --out がないときは、なし(標準出力に {"files":[<読むファイルの相対パス>...],"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]} を出す。パスワードか秘密の値の列を持つ表は、その列の名前を出さずに "hasSecretColumn":true を持つ)。--out があるときは、<一時フォルダのパス>/読むファイルの一覧.json(files、選ばなかったファイルの点数と大きさと理由の notSelected、tables)と、標準出力の要約({"files","count","bytes","notSelectedByFolder","limits","fullList"})
+// 書くもの: --out がないときは、なし(標準出力に {"files":[<読むファイルの相対パス>...],"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]} を出す。パスワードかハッシュの列を持つ表は、その列の名前を出さずに "hasPasswordColumn":true を持つ)。--out があるときは、<一時フォルダのパス>/読むファイルの一覧.json(files、選ばなかったファイルの点数と大きさと理由の notSelected、tables)と、標準出力の要約({"files","count","bytes","notSelectedByFolder","limits","fullList"})
 // 終了コード: 0 は列挙した(3 つ目の引数がないときは 0 件を含む)。1 は 0 件で、3 つ目の引数が「なし」(標準エラーに理由とユーザーが次にすることを出す)。3 は 0 件で、3 つ目の引数が DB の種類(DB だけから集める)。2 は呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,8 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export const IDENT = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/;
 // パスワードと秘密の値の列の名前。選択肢に入れない
 export const SECRET_NAME = /pass|pwd|secret|token|hash|salt|credential/i;
+// パスワードとハッシュの列の名前。この名前の列を持つ表に hasPasswordColumn を付ける(問い 7 で、ログインのアカウントの表を見分けるため。トークンや秘密の値の列では付けない)
+export const PASSWORD_NAME = /pass|pwd|hash/i;
 // CREATE TABLE の括弧の中で、列でない定義の頭の語
 const NOT_COLUMN = /^(primary|foreign|unique|constraint|check|key|index)$/i;
 // 名前を囲む引用の字(" と ` と [ ])を外す
@@ -126,12 +128,12 @@ function splitTop(text) {
 }
 
 // SQL の文から、CREATE TABLE の列の定義と、INSERT INTO <表> (<列>...) の列の並びを取り、表ごとに列の名前を重ねずに集める
-// secret には、パスワードか秘密の値の列を持つ表の名前を集める(列の名前は一覧に出さない)
+// secret には、パスワードかハッシュの列を持つ表の名前を集める(列の名前は一覧に出さない)
 export function tablesOfSql(text, into = new Map(), secret = new Set()) {
   const add = (table, column) => {
     const t = unquote(table);
     const c = unquote(column);
-    if (IDENT.test(t) && IDENT.test(c) && SECRET_NAME.test(c)) secret.add(t);
+    if (IDENT.test(t) && IDENT.test(c) && PASSWORD_NAME.test(c)) secret.add(t);
     if (!IDENT.test(t) || !IDENT.test(c) || SECRET_NAME.test(c)) return;
     if (!into.has(t)) into.set(t, new Set());
     into.get(t).add(c);
@@ -169,10 +171,10 @@ export function listTables(repo, files) {
   return tableEntries(into, secret);
 }
 
-// 表ごとの列の名前の集まりを、表の名前の順に、列の名前を文字の順に並べた一覧にする。パスワードか秘密の値の列を持つ表は、
-// 列の名前を出さずに hasSecretColumn を true にする(問い 7 で、利用者の表の候補からログインのアカウントの表を選ぶため)
+// 表ごとの列の名前の集まりを、表の名前の順に、列の名前を文字の順に並べた一覧にする。パスワードかハッシュの列を持つ表は、
+// 列の名前を出さずに hasPasswordColumn を true にする(問い 7 で、利用者の表の候補からログインのアカウントの表を選ぶため)
 export function tableEntries(into, secret = new Set()) {
-  return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText), ...(secret.has(table) ? { hasSecretColumn: true } : {}) }));
+  return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText), ...(secret.has(table) ? { hasPasswordColumn: true } : {}) }));
 }
 
 // read-db-catalog.mjs が一時フォルダに書く、DB のカタログの表と列の一覧のファイルの名前
@@ -187,7 +189,7 @@ export function mergeTables(a, b) {
   for (const t of [...(a || []), ...(b || [])]) {
     if (!t || !IDENT.test(String(t.table))) continue;
     if (!into.has(t.table)) into.set(t.table, new Set());
-    if (t.hasSecretColumn === true) secret.add(t.table);
+    if (t.hasPasswordColumn === true) secret.add(t.table);
     for (const c of t.columns || []) if (IDENT.test(String(c)) && !SECRET_NAME.test(String(c))) into.get(t.table).add(c);
   }
   return tableEntries(into, secret);

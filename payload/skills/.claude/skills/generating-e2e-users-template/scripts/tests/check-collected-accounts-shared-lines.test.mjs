@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts の根拠にも outsideDeclared の根拠にも noAccountFiles にも書かなかった結果を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
+// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -54,6 +54,25 @@ try {
   r = run({ ...base, accounts: [...base.accounts, row(6, 'ten-a', '店長A', '北店')] });
   assert.equal(r.status, 1, '同じアカウントの行を 2 回書いた結果は 1');
   assert.ok(r.stderr.includes('docs/利用者.md:6 から') && r.stderr.includes('重ねて書いている'), `重なったアカウントの行の場所を出す(${r.stderr})`);
+  // 区分の欄を決めた文の行を、同じ ID の 2 件だけが共有するときも 0
+  r = run({ ...base, accounts: base.accounts.slice(0, 2) });
+  assert.equal(r.status, 0, `同じ ID の 2 件だけが区分の欄を決めた文の行を共有しても 0(${r.stderr})`);
+  // 1 行に 2 つの値の組を持つ INSERT の行は、ID ごとにアカウントの行とする
+  fs.writeFileSync(path.join(repo, 'docs', 'seed.sql'), "INSERT INTO users (login_id, role) VALUES ('m-1', 'viewer'), ('m-2', 'viewer');\n");
+  const tuple = (id) => ({ id, permission: 'viewer', belong: null, assignments: [], status: null, active: '有効', evidence: [{ path: 'docs/seed.sql', line: 1, quote: `('${id}', 'viewer')` }] });
+  r = run({ accounts: [tuple('m-1'), tuple('m-2')] });
+  assert.equal(r.status, 0, `1 行の 2 つの値の組の 2 件は 0(${r.stderr})`);
+  r = run({ accounts: [tuple('m-1'), tuple('m-2'), tuple('m-1')] });
+  assert.equal(r.status, 1, '1 行の値の組の同じ ID を 2 回書いた結果は 1');
+  fs.rmSync(path.join(repo, 'docs', 'seed.sql'));
+  // 終了コード 1 のときは、標準エラーの最後の行に、流し直してよいかを出す(選択肢を並べる指摘は語「決まらない」を持っても流し直せる)
+  const lastLine = (res) => res.stderr.trim().split('\n').pop();
+  r = run({ ...base, accounts: [{ ...base.accounts[0], active: 'たぶん有効' }, ...base.accounts.slice(1)] });
+  assert.equal(lastLine(r), '流し直し: できる', `選択肢にない active の値は、流し直せる(${r.stderr})`);
+  r = run({ ...base, undecided: [{ path: 'docs/利用者.md', line: 6, question: '問い 3' }] });
+  assert.ok(lastLine(r).startsWith('流し直し: できない'), `「決まらない」の行があるときは、流し直せない(${r.stderr})`);
+  r = run({ ...base, accounts: [{ ...base.accounts[0], active: '決まらない' }, ...base.accounts.slice(1)] });
+  assert.ok(lastLine(r).startsWith('流し直し: できない'), `active が「決まらない」の件があるときは、流し直せない(${r.stderr})`);
 
   // P: 読むファイルの一覧のファイルを、どこにも書かなかった結果は 1
   fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md'], notSelected: [], tables: [] }));
@@ -71,6 +90,14 @@ try {
   assert.equal(r.status, 1, 'アカウントの行を引くファイルを一覧に入れると 1');
   r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/ない.md'] });
   assert.equal(r.status, 1, '読むファイルの一覧にないファイルを一覧に入れると 1');
+  // 所属を引いた行だけを根拠に持つファイルは、アカウントの行を持たないので、出たことにしない
+  fs.writeFileSync(path.join(repo, 'docs', '店舗.md'), ['| 番号 | 店舗 |', '|---|---|', '| 1 | 北店 |', ''].join('\n'));
+  fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md', 'docs/店舗.md'], notSelected: [], tables: [] }));
+  const withStore = { ...base, noAccountFiles: ['docs/手順.md'], accounts: [{ ...base.accounts[0], evidence: [...base.accounts[0].evidence, { path: 'docs/店舗.md', line: 3, quote: '| 1 | 北店 |' }] }, ...base.accounts.slice(1)] };
+  r = run(withStore);
+  assert.ok(r.status === 1 && r.stderr.includes('読むファイル docs/店舗.md が'), `所属を引いた行だけを根拠に持つファイルは、出たことにしない(${r.stderr})`);
+  r = run({ ...withStore, noAccountFiles: ['docs/手順.md', 'docs/店舗.md'] });
+  assert.equal(r.status, 0, `所属を引いた行だけのファイルは、アカウントの行を持たないファイルの一覧に入れられる(${r.stderr})`);
   console.log('check-collected-accounts-shared-lines.test.mjs: すべて合格');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

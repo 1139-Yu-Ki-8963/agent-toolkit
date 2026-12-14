@@ -24,8 +24,9 @@ const put = (rel, text) => { const f = path.join(tmp, rel); fs.mkdirSync(path.di
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 try {
   // カタログの組から一覧を作る(DB に接続しない形)
-  assert.deepEqual(tablesOfCatalog([{ table: 'members', column: 'login_name' }, { table: 'members', column: 'pw_hash' }, { table: 'members', column: 'api_token' }, { table: 'x y', column: 'a' }]), [{ table: 'members', columns: ['login_name'], hasSecretColumn: true }], '秘密の値の列と形の違う名前を除き、秘密の値の列を持つ表は列の名前を出さずに hasSecretColumn を true にする');
-  assert.deepEqual(tablesOfCatalog([{ table: 'stores', column: 'name' }]), [{ table: 'stores', columns: ['name'] }], '秘密の値の列を持たない表は hasSecretColumn を持たない');
+  assert.deepEqual(tablesOfCatalog([{ table: 'members', column: 'login_name' }, { table: 'members', column: 'pw_hash' }, { table: 'members', column: 'api_token' }, { table: 'x y', column: 'a' }]), [{ table: 'members', columns: ['login_name'], hasPasswordColumn: true }], '秘密の値の列と形の違う名前を除き、パスワードかハッシュの列を持つ表は列の名前を出さずに hasPasswordColumn を true にする');
+  assert.deepEqual(tablesOfCatalog([{ table: 'stores', column: 'name' }]), [{ table: 'stores', columns: ['name'] }], '秘密の値の列を持たない表は hasPasswordColumn を持たない');
+  assert.deepEqual(tablesOfCatalog([{ table: 'profiles', column: 'login_id' }, { table: 'profiles', column: 'api_token' }]), [{ table: 'profiles', columns: ['login_id'] }], 'トークンの列だけを持つ表は、列を除き、hasPasswordColumn を持たない');
   assert.equal(pgName('public', 'members'), 'members', 'public の表は名前だけ');
   assert.equal(pgName('auth', 'users'), 'auth.users', 'ほかのスキーマの表は「<スキーマ>.<表>」');
   assert.equal(run('read-db-catalog.mjs', []).status, 2, '引数がないときは 2');
@@ -58,7 +59,7 @@ try {
     const cat = run('read-db-catalog.mjs', ['SQLite', 'E2E_TEST_READ_DB_URL', tools, one], { E2E_TEST_READ_DB_URL: dbFile });
     assert.equal(cat.status, 0, 'カタログを読むと 0');
     const catalog = readJson(path.join(one, 'DB の表と列の一覧.json'));
-    assert.deepEqual(catalog.tables, [{ table: 'app_members', columns: ['access', 'login_name', 'status'], hasSecretColumn: true }], 'カタログの表と列を、秘密の値の列を除いて書く');
+    assert.deepEqual(catalog.tables, [{ table: 'app_members', columns: ['access', 'login_name', 'status'], hasPasswordColumn: true }], 'カタログの表と列を、秘密の値の列を除いて書く');
     fs.writeFileSync(path.join(one, '集めたアカウントの結果.json'), JSON.stringify({ accounts: fileAccounts, db }));
     const chk = run('check-collected-accounts.mjs', [path.join(one, '集めたアカウントの結果.json'), repo]);
     assert.equal(chk.status, 0, `カタログの表を選んだ結果は確かめに合う(${chk.stderr})`);

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID の件が同じアカウントの行を重ねて引くか。アカウントの行は、ID の値を持ち、ほかの ID の件が引かない根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts の根拠か outsideDeclared の根拠かアカウントの行を持たないファイルの一覧(noAccountFiles)に出るかを確かめる。
+// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID の件が同じアカウントの行を重ねて引くか。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るかを確かめる。
 // 引数: "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <集めたアカウントの結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」と「DB の利用者の行.json」と「読むファイルの一覧.json」(あるときだけ)
-// 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合うときは全体と有効と無効の件数を標準出力に出す)
+// 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合わないときは最後の行に「流し直し: できる」か「流し直し: できない(…)」(「決まらない」の行か件があるとき)を出し、合うときは全体と有効と無効の件数を標準出力に出す)
 // 終了コード: 0 は確かめに合う。1 は合わない箇所があるか、「決まらない」の行か件があるか、DB の対応がなくアカウントが 0 件。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -77,16 +77,11 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
     }
     return masked.get(rel);
   };
-  // 根拠の行ごとに、その行を引いた件の ID を集める(区分の欄を決めた文の行や見出しの行のように、違う ID の件が共有する行を見分けるため)
   const outsideRows = Array.isArray(result.outsideDeclared) ? result.outsideDeclared : [];
   const evKey = (e) => `${e.path}\u0000${e.line}`;
-  const citedBy = new Map();
-  for (const a of [...result.accounts, ...outsideRows]) {
-    if (!a || !isText(a.id) || !Array.isArray(a.evidence)) continue;
-    for (const e of a.evidence) if (e && isText(e.path) && Number.isInteger(e.line)) citedBy.set(evKey(e), (citedBy.get(evKey(e)) || new Set()).add(a.id));
-  }
-  // アカウントの行は、根拠の行のうち、伏せたあとの字が ID の値を持ち、ほかの ID の件が引かない行とする
-  // (区分の欄を決めた文の行、見出しの行、所属や権限を引いた表の行は、アカウントの行に数えない)
+  // アカウントの行は、根拠の行のうち、伏せたあとの字がその件の ID の値を持つ行とする
+  // (区分の欄を決めた文の行、見出しの行、所属や権限を引いた表の行のように、ID の値を持たず多くの件が共有する行は、アカウントの行に数えない。
+  //  1 行に 2 つ以上の値の組を持つ INSERT の行は、ID ごとにアカウントの行とする)
   const accountLines = (a) => {
     if (!a || !isText(a.id) || !Array.isArray(a.evidence)) return [];
     const keys = new Set();
@@ -94,7 +89,7 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
       if (!e || !isText(e.path) || !Number.isInteger(e.line) || e.line < 1 || keys.has(evKey(e))) return false;
       if (badPath(e.path)) return false;
       const lines = maskedLinesOf(e.path);
-      if (!lines || e.line > lines.length || !lines[e.line - 1].includes(a.id) || citedBy.get(evKey(e)).size !== 1) return false;
+      if (!lines || e.line > lines.length || !lines[e.line - 1].includes(a.id)) return false;
       keys.add(evKey(e));
       return true;
     });
@@ -215,8 +210,8 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
     if (hit) { errors.push(`$.accounts[${i}]: ID ${a.id} を ${hit.path}:${hit.line} から $.accounts[${seen.get(`${a.id}\u0000${evKey(hit)}`)}] と重ねて書いている。1 件にまとめてください。`); return; }
     for (const e of own) seen.set(`${a.id}\u0000${evKey(e)}`, i);
   });
-  // 読むファイル(step 3-2 の読むファイルの一覧)のすべてが、accounts の根拠か、outsideDeclared の根拠か、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか
-  // (宣言したファイルの外の行を書かずに省いた結果を通さないため。読むファイルの一覧のファイルがないときは、一覧との比べを省く)
+  // 読むファイル(step 3-2 の読むファイルの一覧)のすべてが、accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか
+  // (宣言したファイルの外の行を書かずに省いた結果を通さないため。所属や権限を引いた行だけを根拠に持つファイルは、出たことにしない。読むファイルの一覧のファイルがないときは、一覧との比べを省く)
   const noAccount = result.noAccountFiles === undefined || result.noAccountFiles === null ? [] : result.noAccountFiles;
   if (!Array.isArray(noAccount) || !noAccount.every(isText)) errors.push('$.noAccountFiles: 文字列の配列でない。アカウントの行を持たないファイルがなければ [] にしてください。');
   else {
@@ -226,9 +221,9 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
     let readFiles = null;
     try { readFiles = resultDir ? JSON.parse(fs.readFileSync(path.join(resultDir, LIST_FILE), 'utf8')).files : null; } catch { readFiles = null; }
     if (Array.isArray(readFiles)) {
-      const listed = new Set([...noAccount, ...rows.flatMap((a) => (a && Array.isArray(a.evidence) ? a.evidence.filter((e) => e && isText(e.path)).map((e) => e.path) : []))]);
+      const listed = new Set([...noAccount, ...ownPaths]);
       for (const f of noAccount) if (!readFiles.includes(f)) errors.push(`$.noAccountFiles: ${f} は、読むファイルの一覧(${LIST_FILE} の files)にない。読むファイルの相対パスだけを入れてください。`);
-      for (const f of readFiles) if (!listed.has(f)) errors.push(`$.noAccountFiles: 読むファイル ${f} が、accounts の根拠にも、outsideDeclared の根拠にも、noAccountFiles にもない。そのファイルのアカウントの行を accounts か outsideDeclared に書くか、伏せて読んだ中身にアカウントの行がないときだけ noAccountFiles に入れてください。`);
+      for (const f of readFiles) if (!listed.has(f)) errors.push(`$.noAccountFiles: 読むファイル ${f} が、accounts と outsideDeclared の件のアカウントの行(ID の値を持つ根拠の行)にも、noAccountFiles にもない。そのファイルのアカウントの行を accounts か outsideDeclared に書くか、伏せて読んだ中身にアカウントの行がないときだけ noAccountFiles に入れてください。`);
     }
   }
   const hasDb = result.db !== undefined && result.db !== null;
@@ -314,6 +309,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   if (errors.length > 0) {
     console.error(`理由: 集めたアカウントの結果が確かめに合わない(直す箇所は上の ${errors.length} 行)。`);
     console.error('ユーザーが次にすること: 直す箇所が指すアプリのリポジトリのファイルか、直す点を見直してから、もう一度依頼する。');
+    // 「決まらない」の行と件(undecided、active の「決まらない」、伏せた字を持つ値)は、実行者が直さずに中止するので、流し直してよいかを最後の行に出す
+    const undecided = errors.some((m) => m.includes('が「決まらない」'));
+    console.error(`流し直し: ${undecided ? 'できない(「決まらない」の行か件がある)' : 'できる'}`);
   }
   const count = (v) => (Array.isArray(result.accounts) ? result.accounts.filter((a) => a && a.active === v).length : 0);
   if (errors.length === 0) console.log(`集めたアカウントの結果: ${result.accounts.length} 件(有効 ${count('有効')} 件、無効 ${count('無効')} 件)、確かめに合う${result.dbNotRead ? `。DB を読まなかった理由: ${result.dbNotRead}` : ''}`);
