@@ -27,10 +27,11 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export const IDENT = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/;
 // パスワードと秘密の値の列の名前。選択肢に入れない
 export const SECRET_NAME = /pass|pwd|secret|token|hash|salt|credential/i;
-// パスワードを表す語。列の名前を、英字でない字と、大文字の始まりと、英字と数字の境で語に分け、語のどれかがこの語の列を持つ表に hasPasswordColumn を付ける
+// パスワードを表す語。列の名前を、英字でない字と、大文字の始まりと、英字と数字の境で語に分け、語のどれかがこの語の列を持つ表に hasPasswordColumn を付ける。
+// 区切りのない名前(PASSWORDHASH、userpassword)のために、名前が password か passwd を含むときも付ける
 // (問い 7 で、ログインのアカウントの表を見分けるため。password_hash、encrypted_password、pw_hash、password2、HTTPPassword は当て、合格のフラグ passed_flag、旅券の番号 passport_no、方位 compass_dir、トークンの列は当てない)
 const PASSWORD_WORDS = new Set(['password', 'passwd', 'pwd', 'pass', 'pw']);
-export const isPasswordColumn = (name) => String(name).replace(/([a-z])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').toLowerCase().split(/[^a-z]+/).some((w) => PASSWORD_WORDS.has(w));
+export const isPasswordColumn = (name) => /passw(or)?d/i.test(String(name)) || String(name).replace(/([a-z])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').toLowerCase().split(/[^a-z]+/).some((w) => PASSWORD_WORDS.has(w));
 // CREATE TABLE の括弧の中で、列でない定義の頭の語
 const NOT_COLUMN = /^(primary|foreign|unique|constraint|check|key|index)$/i;
 // 名前を囲む引用の字(" と ` と [ ])を外す

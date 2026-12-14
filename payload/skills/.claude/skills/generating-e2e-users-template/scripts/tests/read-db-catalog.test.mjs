@@ -30,7 +30,7 @@ try {
   assert.deepEqual(tablesOfCatalog([{ table: 'profiles', column: 'login_id' }, { table: 'profiles', column: 'api_token' }]), [{ table: 'profiles', columns: ['login_id'] }], 'トークンの列だけを持つ表は、列を除き、hasPasswordColumn を持たない');
   // 名前の一部に pass を持つだけの、パスワードでない列(合格のフラグ、旅券の番号、方位)だけを持つ表は、hasPasswordColumn を持たない
   assert.deepEqual(tablesOfCatalog(['login_id', 'passed_flag', 'passport_no', 'compass_dir', 'bypassCount'].map((column) => ({ table: 'members', column }))).map((t) => t.hasPasswordColumn), [undefined], 'パスワードでない列だけを持つ表は、hasPasswordColumn を持たない');
-  for (const c of ['password', 'password_hash', 'encrypted_password', 'passwd', 'pwd', 'pass', 'pw_hash', 'passwordDigest', 'login_pass', 'password2', 'HTTPPassword', 'user-password']) assert.equal(isPasswordColumn(c), true, `${c} はパスワードの列`);
+  for (const c of ['password', 'password_hash', 'encrypted_password', 'passwd', 'pwd', 'pass', 'pw_hash', 'passwordDigest', 'login_pass', 'password2', 'HTTPPassword', 'user-password', 'PASSWORDHASH', 'userpassword']) assert.equal(isPasswordColumn(c), true, `${c} はパスワードの列`);
   for (const c of ['passed_flag', 'passport_no', 'compass_dir', 'bypassCount', 'passage', 'api_token', 'hash_tag']) assert.equal(isPasswordColumn(c), false, `${c} はパスワードの列でない`);
   assert.equal(pgName('public', 'members'), 'members', 'public の表は名前だけ');
   assert.equal(pgName('auth', 'users'), 'auth.users', 'ほかのスキーマの表は「<スキーマ>.<表>」');

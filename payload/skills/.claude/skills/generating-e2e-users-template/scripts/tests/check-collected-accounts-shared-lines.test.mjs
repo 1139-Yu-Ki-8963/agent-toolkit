@@ -83,9 +83,9 @@ try {
   const declaredAdmin = { declared: { path: 'docs/管理者.md', line: 1, quote: 'ログイン名' }, accounts: [3, 4].map((line) => { const a = adminRow(line, line === 3 ? '北店' : '南店'); return { ...a, evidence: [...a.evidence].reverse() }; }) };
   r = run(declaredAdmin);
   assert.equal(r.status, 0, `権限の行を先に置いても宣言したファイルの行とする(${r.stderr})`);
-  // ID の値を持つ行を持つファイルは、noAccountFiles に入れられない
+  // 件がアカウントの行として引く ID の行は、noAccountFiles のファイルにあっても止めない(結果に書かれているため)
   r = run({ ...declaredAdmin, noAccountFiles: ['docs/権限.md'] });
-  assert.ok(r.status === 1 && r.stderr.includes('docs/権限.md:3(ID admin)'), `ID の値を持つ行を持つファイルを noAccountFiles に入れると、パスと行の番号を出して 1(${r.stderr})`);
+  assert.equal(r.status, 0, `件が引く ID の行だけを持つファイルは、noAccountFiles に入れても 0(${r.stderr})`);
   fs.rmSync(path.join(repo, 'docs', '管理者.md'));
   fs.rmSync(path.join(repo, 'docs', '権限.md'));
   // 終了コード 1 のときは、標準エラーの最後の行に、流し直してよいかを出す(選択肢を並べる指摘は語「決まらない」を持っても流し直せる)
@@ -113,7 +113,7 @@ try {
   fs.writeFileSync(path.join(repo, 'docs', '古い一覧.json'), ['[', '  {"loginId": "ten-a", "role": "manager"}', ']', ''].join('\n'));
   fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md', 'docs/古い一覧.json'], notSelected: [], tables: [] }));
   r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/古い一覧.json'] });
-  assert.ok(r.status === 1 && r.stderr.includes('$.noAccountFiles: docs/古い一覧.json は、件の ID の値を持つ行を持つ(docs/古い一覧.json:2(ID ten-a))'), `アカウントの行を持つファイルを noAccountFiles に入れると、パスと行の番号を出して 1(${r.stderr})`);
+  assert.ok(r.status === 1 && r.stderr.includes('$.noAccountFiles: docs/古い一覧.json は、どの件もアカウントの行として引かない、件の ID の値を持つ行を持つ(docs/古い一覧.json:2(ID ten-a))'), `アカウントの行を持つファイルを noAccountFiles に入れると、パスと行の番号を出して 1(${r.stderr})`);
   fs.rmSync(path.join(repo, 'docs', '古い一覧.json'));
   fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md'], notSelected: [], tables: [] }));
   // ほかの語の一部の ID は当てない(手順.md の「ログイン」は ID ではない)
@@ -132,6 +132,11 @@ try {
   assert.equal(r.status, 0, `ID の言及の行を idLines に挙げると 0(${r.stderr})`);
   r = run({ ...base, noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [1] }] });
   assert.ok(r.status === 1 && r.stderr.includes('idLines の 1 行目は、件の ID の値を持たない'), `ID の値を持たない行を idLines に挙げると 1(${r.stderr})`);
+  // step 4-2 のとおり、idLines の 1 行(5 行目)をアカウントの行に直して outsideDeclared と includeIds に足し、idLines から外しても、ファイルは noAccountFiles に残せ、ほかの idLines の行(2 行目と 3 行目)を残せる
+  fs.appendFileSync(path.join(repo, 'docs', '案内.md'), '| ten-a | manager | 南店 |\n');
+  const promoted = { id: 'ten-a', permission: 'manager', belong: '南店', assignments: [], status: null, active: '有効', evidence: [{ path: 'docs/案内.md', line: 5, quote: '| ten-a | manager | 南店 |' }] };
+  r = run({ ...base, outsideDeclared: [outside, promoted], includeIds: ['ten-a'], noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [2, 3] }] });
+  assert.equal(r.status, 0, `アカウントの行に直した行は止めず、ほかの idLines の行を残せる(${r.stderr})`);
   fs.rmSync(path.join(repo, 'docs', '案内.md'));
   fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md'], notSelected: [], tables: [] }));
   // 読むファイルの一覧にないファイルは、この一覧に入れられない
