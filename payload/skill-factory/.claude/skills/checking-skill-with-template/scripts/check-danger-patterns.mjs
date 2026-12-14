@@ -56,10 +56,23 @@ const PERSONAL = [
 if (user.length >= 3) PERSONAL.push(['スキルを書いた人のユーザー名', new RegExp(`(?<![A-Za-z0-9])${user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`)]);
 // SKILL.md とリファレンスが持たない語。「私」は「私たち」も含めて見つける。
 const WORDS = ['あなた', '私', 'いろいろ', '様々', '活用', '促進', 'シナジー', 'パラダイム'];
-// URL のドメインは、例示用のドメインと、自分の PC への接続だけを許す。
+// URL のドメインは、例示用のドメインと、自分の PC への接続と、取得先と出典のドメインだけを許す。
 // ドメインは、逆斜線の前までとする(スクリプトの文字列の \n のようなエスケープを、ドメインに入れない)。
 const URL = /https?:\/\/([^/\s)>"'`:\\]+)/g;
 const HOSTS = /^(?:(?:[a-z0-9-]+\.)*example\.(?:com|org|net)|localhost|127\.0\.0\.1)$/i;
+// 取得先と出典のドメインは、references/ のファイルの章「取得先と出典のドメイン」に、「- `<ドメイン>`」の形で 1 行に 1 つ並べたものとする。
+const DECLARED = new Set();
+for (const file of docs.filter((f) => f !== F)) {
+  let inSection = false;
+  for (const l of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (l.startsWith('## ')) inSection = l.trim() === '## 取得先と出典のドメイン';
+    else if (inSection) {
+      const m = l.match(/^- `([^`\s]+)`/);
+      if (m) DECLARED.add(m[1].toLowerCase());
+    }
+  }
+}
+const allowed = (host) => HOSTS.test(host) || DECLARED.has(host.toLowerCase());
 const INVISIBLE = /[\u{E0000}-\u{E007F}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\u034F\u180E\u200B-\u200D\u2060\uFEFF\u2061-\u2064\u206A-\u206F]/u;
 const EXEC = [
   new RegExp('\\b' + 'eval\\s*\\('),
@@ -80,7 +93,7 @@ for (const file of [...docs, ...code]) {
     for (const [what, re] of SECRETS) if (re.test(l)) row('スキルのファイルに書く秘密の値と例の値', at, `${what}の値がある`);
     for (const [what, re] of PERSONAL) if (re.test(l)) row('スキルのファイルに書く個人の情報と行末の CR', at, `${what}がある`);
     if (isDoc) for (const w of WORDS) if (l.includes(w)) row('SKILL.md の語と行の繰り返し', at, `語「${w}」がある`);
-    for (const m of l.matchAll(URL)) if (!HOSTS.test(m[1])) row('スキルのファイルに書く秘密の値と例の値', at, `URL のドメイン「${m[1]}」が、例示用のドメイン(example.com、example.org、example.net)か localhost でない`);
+    for (const m of l.matchAll(URL)) if (!allowed(m[1])) row('スキルのファイルに書く秘密の値と例の値', at, `URL のドメイン「${m[1]}」が、例示用のドメイン(example.com、example.org、example.net)か localhost でなく、references の章「取得先と出典のドメイン」にもない`);
     if (INVISIBLE.test(l)) row('スキルのファイルに書く見えない文字', at, '見えない文字がある');
     if (!isDoc && EXEC.some((re) => re.test(l))) row('スクリプトがコマンドを実行する形', at, '組み立てた文字列を実行する書き方(規則が挙げる関数か、シェルを通す設定)がある');
   });

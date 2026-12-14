@@ -68,6 +68,19 @@ try {
   assert.equal(esc.status, 0, `エスケープの直後の @ と、localhost の直後のエスケープは 0: ${esc.stdout}`);
   // 文書の中の関数の名前は、スクリプトの書き方の確かめに当てない。
   assert.equal(run(put('doc-words', { 'SKILL.md': '# 架空\n\n' + 'ev' + 'al( を使わない。\n' })).status, 0, '文書の中の関数の名前は外れにしない');
+  // references の章「取得先と出典のドメイン」に並べたドメインの URL は、外れにしない。
+  const host = 'docs.kakuu' + '.test';
+  const declared = run(put('declared', {
+    'SKILL.md': `# 架空\n\n取得先は https://${host}/a とする。\n`,
+    'references/取得先.md': `## 取得先と出典のドメイン\n\n- \`${host}\`\n\n## ほかの章\n\n出典は https://${host}/b である。\n`,
+  }));
+  assert.equal(declared.status, 0, `章に並べたドメインは 0: ${declared.stdout}`);
+  // 章の外に書いたドメインと、SKILL.md の中の同じ名前の章は、許すドメインに数えない。
+  const outside = run(put('outside', {
+    'SKILL.md': `# 架空\n\n## 取得先と出典のドメイン\n\n- \`${host}\`\n\n取得先は https://${host}/a とする。\n`,
+    'references/取得先.md': `## ほかの章\n\n- \`${host}\`\n`,
+  }));
+  assert.equal(outside.status, 1, `references の章の外のドメインは 1: ${outside.stdout}`);
 
   assert.equal(run().status, 2, '引数がないときは 2');
   assert.equal(run(path.join(tmp, 'none', 'SKILL.md')).status, 2, 'SKILL.md がないときは 2');
