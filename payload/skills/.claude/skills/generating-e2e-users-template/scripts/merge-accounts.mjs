@@ -110,12 +110,19 @@ export function mergeAccounts(result, dbRows, collectedAt) {
     if (title) { e.titles.push(String(title)); e.titleFields.push(String(titleField || '')); }
     byId.set(id, e);
   };
+  // 根拠の行ごとに、その行を引く件の数(所属や権限を引いた表の行のように、多くの件が共有する行を見分けるため)
+  const citeCount = new Map();
+  for (const a of [...(result.accounts || []), ...(result.outsideDeclared || [])]) {
+    for (const x of new Set((a.evidence || []).filter((e) => e && e.path).map((e) => `${e.path}:${e.line}`))) citeCount.set(x, (citeCount.get(x) || 0) + 1);
+  }
   // 足すと決めなかった外の行は、有効か無効かによらず、状態を添えて一覧の外に置く(宣言したファイルの ID が、ほかのファイルで無効のときも、ユーザーが見て決められるようにするため)
   const fileRows = [...(result.accounts || []), ...(result.outsideDeclared || []).filter((a) => {
     if (includeIds.has(String(a.id)) || a.exclude === 'はい') return true;
-    // 出どころは、引用が ID の値を持つ根拠(アカウントの行)とし、ないときは 1 つ目の根拠とする(区分の欄を決めた文の行を出どころにしないため)
+    // 出どころは、引用が ID の値を持つ根拠(アカウントの行)のうち、引く件の数がいちばん少ない根拠とし、ないときは 1 つ目の根拠とする
+    // (区分の欄を決めた文の行と、ID と同じ字を持つ権限の表の行を、根拠の順によらずに出どころにしないため)
     const evs = a.evidence || [];
-    const ev = evs.find((x) => x && String(x.quote || '').includes(String(a.id))) || evs[0] || {};
+    const own = evs.filter((x) => x && String(x.quote || '').includes(String(a.id)));
+    const ev = own.reduce((best, x) => (!best || citeCount.get(`${x.path}:${x.line}`) < citeCount.get(`${best.path}:${best.line}`) ? x : best), null) || evs[0] || {};
     outside.push({ id: String(a.id), source: `${ev.path}:${ev.line}`, permission: textOf(a.permission), belong: textOf(a.belong), title: textOf(a.title), active: a.active });
     return false;
   })];

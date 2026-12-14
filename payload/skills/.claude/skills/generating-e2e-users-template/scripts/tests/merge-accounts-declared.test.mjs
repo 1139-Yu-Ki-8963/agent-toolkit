@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: merge-accounts.mjs が、標準出力に一覧の全文でなく要約(件数、ROLE が同じ利用者の数、DB を読まなかった理由、一覧のファイルと表示のファイルのパス)だけを出し、step 4-1 の文面を 1 つ 40 KB 以下で 1000 行以下の表示のファイルに分けて書くことと、宣言したファイルの外の行と DB の行を、足すと決めた ID のほかは「宣言したファイルの外にある ID の一覧」に置くことと、DB で権限を読めた利用者のファイルにだけある権限を ROLE に並べずに「ファイルにだけある権限」に置くことと、DB の行の数と利用者の数が合わないことを表示に出すことを、架空の結果の JSON と DB の利用者の行の JSON で確かめる
+// 目的: merge-accounts.mjs が、標準出力に一覧の全文でなく要約(件数、ROLE が同じ利用者の数、DB を読まなかった理由、一覧のファイルと表示のファイルのパス)だけを出し、step 4-1 の文面を 1 つ 40 KB 以下で 1000 行以下の表示のファイルに分けて書くことと、宣言したファイルの外の行と DB の行を、足すと決めた ID のほかは「宣言したファイルの外にある ID の一覧」に置くことと、DB で権限を読めた利用者のファイルにだけある権限を ROLE に並べずに「ファイルにだけある権限」に置くことと、DB の行の数と利用者の数が合わないことを表示に出すことと、宣言したファイルの外の行の出どころを、根拠の順によらず、その件だけが引く ID の値を持つ行にすることを、架空の結果の JSON と DB の利用者の行の JSON で確かめる
 // 引数: なし
 // 読むもの: 1 つ上の merge-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitBlocks } from '../merge-accounts.mjs';
+import { splitBlocks, mergeAccounts } from '../merge-accounts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'merge-accounts.mjs');
@@ -101,6 +101,14 @@ try {
   const parts = splitBlocks(blocks);
   assert.ok(parts.length >= 2 && parts.every((t) => t.split('\n').length - 1 <= 1000 && Buffer.byteLength(t) <= 40 * 1024), '1 つ 1000 行以下と 40 KB 以下に分ける');
   assert.ok(parts.every((t) => t.startsWith('**A')), '塊の途中で分けない');
+  // 宣言したファイルの外の行の出どころは、根拠の順によらず、ほかの件が共有しない、ID の値を持つ行とする(ID と同じ字を持つ権限の表の行を出どころにしない)
+  {
+    const lookup = { path: 'docs/権限.md', line: 3, quote: '| 1 | admin |' };
+    const inRow = { id: 'admin', permission: 'admin', belong: '北店', assignments: [], status: null, active: '有効', evidence: [{ path: 'docs/利用者.md', line: 5, quote: '| admin | 1 | 北店 |' }, lookup] };
+    const outRow = { id: 'admin', permission: 'admin', belong: null, assignments: [], status: null, active: '有効', evidence: [lookup, { path: 'docs/seed.json', line: 2, quote: '"loginId": "admin"' }] };
+    const { list } = mergeAccounts({ accounts: [inRow], outsideDeclared: [outRow], declared: { path: 'docs/利用者.md', line: 1, quote: 'x' } }, null, '2026-01-01 09:00');
+    assert.deepEqual(list.otherRowsOfDeclared.map((o) => o.source), ['docs/seed.json:2'], '権限の行を先に置いても、外の行の出どころは、その件だけが引く行');
+  }
   console.log('merge-accounts-declared.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
