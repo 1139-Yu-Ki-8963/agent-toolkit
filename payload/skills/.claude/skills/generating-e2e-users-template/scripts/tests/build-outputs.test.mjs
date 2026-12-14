@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: build-outputs.mjs が 3 つのファイルを作り、雛形の 3 行の形を確かめることと、作った fill-users-env.mjs が --same、--from-file、--each のどれでも secrets/users.env の PASSWORD を埋め、標準出力と標準エラーにパスワードの字を出さないことを、架空の値で確かめる。
+// 目的: build-outputs.mjs が 3 つのファイルを作り、雛形の 3 行の形を確かめることと、既存のアカウント.html が、step 4-1 の表示と同じ条件で、ファイルにだけある権限、DB に権限がないこと、宣言したファイル(伏せた字を持つ引用は出さない)、宣言したファイルの外にある ID の一覧と宣言したファイルの ID の、ほかのファイルの行、DB の行の数と利用者の数が合わないこと、削除のフラグと有効期間を見ていない列を持つことと、作った fill-users-env.mjs が --same、--from-file、--each のどれでも secrets/users.env の PASSWORD を埋め、標準出力と標準エラーにパスワードの字を出さないことを、架空の値で確かめる。
 // 引数: なし
 // 読むもの: このテストと同じフォルダの 見本/集めたアカウントの結果.json と 見本/パスワードの見本.txt(架空の値)、1 つ上の build-outputs.mjs と merge-accounts.mjs と assets/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,6 +13,7 @@ import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { templateOf, checkTemplate, htmlOf } from '../build-outputs.mjs';
 import { mergeAccounts } from '../merge-accounts.mjs';
+import { MASK } from '../read-masked.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'build-outputs.mjs');
@@ -45,6 +46,36 @@ try {
   const html = htmlOf(list, fs.readFileSync(path.join(here, '..', '..', 'assets', '既存のアカウント.html'), 'utf8'));
   assert.equal((html.match(/<tr><td class="id">/g) || []).length, list.count, 'HTML の表の行の数は一覧の件数と同じ');
   assert.ok(!html.includes('{{'), 'HTML の型の欄がすべて埋まる');
+  assert.ok(!html.includes('宣言したファイルの外にある ID の一覧') && !html.includes('DB の行の数と利用者の数が合わない'), '条件に当たらない情報は、HTML に出さない');
+
+  // step 4-1 の表示にある情報を持つ架空の一覧から作った HTML が、それぞれの情報を持つ
+  {
+    const [first, second] = list.accounts;
+    const rich = {
+      ...list,
+      dbCount: { rows: 7, people: 5 },
+      notChecked: ['end_on'],
+      scope: { ...list.scope, declared: { path: 'docs/利用者.md', line: 2, quote: 'ログインに使う利用者は、この表に載っているものだけ' } },
+      outsideDeclared: [{ id: 'extra-user', source: 'docs/seed.json:2', permission: 'viewer', belong: null, title: null, active: '有効' }, { id: 'extra-user', source: 'DB', permission: 'viewer', belong: '北店', title: null, active: '有効' }],
+      otherRowsOfDeclared: [{ id: first.id, source: 'db/old.sql:3', permission: 'manager', belong: '南店', title: '店長', active: '無効' }],
+      accounts: list.accounts.map((a) => (a === first ? { ...a, fileOnlyPermissions: ['approver'] } : a === second ? { ...a, noDbPermission: true, fileOnlyPermissions: ['viewer'] } : a)),
+    };
+    const h = htmlOf(rich, fs.readFileSync(path.join(here, '..', '..', 'assets', '既存のアカウント.html'), 'utf8'));
+    assert.equal((h.match(/<tr><td class="id">/g) || []).length, rich.count, '外の ID を足しても、表の行の数は一覧の件数と同じ');
+    assert.ok(h.includes('<th>ファイルにだけある権限</th>'), '表が「ファイルにだけある権限」の欄を持つ');
+    const rowOf = (id) => h.split('\n').find((l) => l.startsWith(`<tr><td class="id"><code>${id}</code>`)) || '';
+    assert.ok(rowOf(first.id).includes('<td>approver</td>'), 'アカウントの行が、ファイルにだけある権限を持つ');
+    assert.ok(rowOf(second.id).includes('DB に権限がない') && rowOf(second.id).includes('viewer'), 'DB に権限がないアカウントの行が、そのことと、ファイルにだけある権限を持つ');
+    assert.ok(rowOf(list.accounts[2].id).includes('<td>なし</td>'), 'ファイルにだけある権限がないアカウントの欄は「なし」');
+    assert.ok(h.includes('宣言したファイル: docs/利用者.md:2「ログインに使う利用者は、この表に載っているものだけ」'), '宣言したファイルのパスと行の番号と引用を持つ');
+    assert.ok(h.includes('DB の行の数と利用者の数が合わない: 行 7、利用者 5 人'), 'DB の行の数と利用者の数が合わないことを持つ');
+    assert.ok(h.includes('削除のフラグと有効期間を見ていない: 列 end_on'), '削除のフラグと有効期間を見ていない列を持つ');
+    assert.ok(h.includes('ファイルにだけある権限を持つ利用者の数: 2 人'), 'ファイルにだけある権限を持つ利用者の数を持つ');
+    assert.ok(h.includes('<h2>宣言したファイルの外にある ID の一覧</h2>') && h.includes('<li><code>extra-user</code>: docs/seed.json:2(有効、権限: viewer、所属: なし、区分: なし)、DB(有効、権限: viewer、所属: 北店、区分: なし)</li>'), '宣言したファイルの外にある ID を、出どころを並べた 1 行で持つ');
+    assert.ok(h.includes('<h2>宣言したファイルの ID の、ほかのファイルの行(ROLE と区分に入れていない)</h2>') && h.includes(`<li><code>${first.id}</code>: db/old.sql:3(無効、権限: manager、所属: 南店、区分: 店長)</li>`), '宣言したファイルの ID の、ほかのファイルの行を持つ');
+    const masked = htmlOf({ ...rich, scope: { ...rich.scope, declared: { path: 'docs/利用者.md', line: 2, quote: `利用者は ${MASK} を除く` } } }, fs.readFileSync(path.join(here, '..', '..', 'assets', '既存のアカウント.html'), 'utf8'));
+    assert.ok(masked.includes('<p>宣言したファイル: docs/利用者.md:2</p>') && !masked.includes(MASK.replace(/</g, '&lt;').replace(/>/g, '&gt;')), '伏せた字を持つ宣言の行の引用は出さず、パスと行の番号だけを出す');
+  }
 
   // 4 人(パスワードの見本に ID がある人)だけの一覧と、5 人の一覧で作る
   const four = { ...list, accounts: list.accounts.filter((a) => pwById.has(a.id)), count: 4 };

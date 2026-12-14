@@ -31,7 +31,7 @@ try {
   assert.equal(r.status, 0, '列挙は 0 で終わる');
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.files, ['db/schema-users.sql', 'db/seed.sql', 'src/config.ts', 'tests/fixtures/data.json'], '当たるファイルだけを、パスの文字の順に出す');
-  assert.deepEqual(out.tables, [{ table: 'users', columns: ['login_id', 'price', 'role', 'status'] }], '表ごとに、パスワードの列と列でない定義を除いた列の名前を、文字の順に出す');
+  assert.deepEqual(out.tables, [{ table: 'users', columns: ['login_id', 'price', 'role', 'status'], hasSecretColumn: true }], '表ごとに、パスワードの列と列でない定義を除いた列の名前を、文字の順に出し、パスワードの列を持つ表は hasSecretColumn を true にする');
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(empty);
   assert.deepEqual(JSON.parse(run(empty).stdout), { files: [], tables: [] }, '当たるファイルがないときは空の一覧');

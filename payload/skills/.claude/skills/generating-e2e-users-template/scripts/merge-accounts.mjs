@@ -113,7 +113,9 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   // 足すと決めなかった外の行は、有効か無効かによらず、状態を添えて一覧の外に置く(宣言したファイルの ID が、ほかのファイルで無効のときも、ユーザーが見て決められるようにするため)
   const fileRows = [...(result.accounts || []), ...(result.outsideDeclared || []).filter((a) => {
     if (includeIds.has(String(a.id)) || a.exclude === 'はい') return true;
-    const ev = (a.evidence || [])[0] || {};
+    // 出どころは、引用が ID の値を持つ根拠(アカウントの行)とし、ないときは 1 つ目の根拠とする(区分の欄を決めた文の行を出どころにしないため)
+    const evs = a.evidence || [];
+    const ev = evs.find((x) => x && String(x.quote || '').includes(String(a.id))) || evs[0] || {};
     outside.push({ id: String(a.id), source: `${ev.path}:${ev.line}`, permission: textOf(a.permission), belong: textOf(a.belong), title: textOf(a.title), active: a.active });
     return false;
   })];

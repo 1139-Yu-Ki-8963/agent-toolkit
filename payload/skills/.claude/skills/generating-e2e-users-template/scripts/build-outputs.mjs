@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの一覧から、users.env.template と fill-users-env.mjs と既存のアカウント.html(伏せた字を持つ根拠の引用は出さず、DB を読まなかったときはその理由を読んだ範囲に出す)を一時フォルダに作り、雛形がアカウントごとに ID、ROLE、空の PASSWORD の 3 行を持つかを確かめる。
+// 目的: 集めたアカウントの一覧から、users.env.template と fill-users-env.mjs と既存のアカウント.html(伏せた字を持つ根拠と宣言の行の引用は出さず、DB を読まなかったときはその理由を読んだ範囲に出し、step 4-1 の表示と同じ条件で、アカウントごとのファイルにだけある権限と DB に権限がないことを表の欄に、DB の行の数と利用者の数が合わないことと、削除のフラグと有効期間を見ていない列と、ファイルにだけある権限を持つ利用者の数と、宣言したファイルを表の前に、宣言したファイルの外にある ID の一覧と、宣言したファイルの ID の、ほかのファイルの行を表の後ろに出す)を一時フォルダに作り、雛形がアカウントごとに ID、ROLE、空の PASSWORD の 3 行を持つかを確かめる。
 // 引数: "<集めたアカウントの一覧の JSON のパス>" "<書く先のフォルダ>"
 // 読むもの: <集めたアカウントの一覧の JSON のパス>、このスクリプトの 1 つ上の assets/fill-users-env.mjs と assets/既存のアカウント.html
 // 書くもの: <書く先のフォルダ>/users.env.template、<書く先のフォルダ>/fill-users-env.mjs、<書く先のフォルダ>/info/既存のアカウント.html
@@ -53,13 +53,59 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // DB の行の根拠は、問い合わせの全文を「読んだ範囲」に 1 回だけ出すので、「DB の <何回目> 回目の結果の <行の番号> 行目」の短い形にする
 export const evidenceText = (e) => (e.note ? e.note : e.query ? `DB の ${e.part || 1} 回目の結果の ${e.row} 行目` : String(e.quote).includes(MASK) ? `${e.path}:${e.line}` : `${e.path}:${e.line}「${e.quote}」`);
 
+// アカウントごとの「ファイルにだけある権限」の欄。step 4-1 の塊と同じ条件で、DB に権限がないことと、ファイルにだけある権限を出す
+const fileOnlyCell = (a) => {
+  const lines = [
+    ...(a.noDbPermission ? ['DB に権限がない(DB に行があるが、権限が 1 つもない。ファイルの権限をすべてここに置いた)'] : []),
+    ...((a.fileOnlyPermissions || []).length > 0 ? [(a.fileOnlyPermissions || []).join('、')] : []),
+  ];
+  return lines.length > 0 ? lines.map(esc).join('<br>') : 'なし';
+};
+
+// step 4-1 の前置きの行のうち、HTML の「読んだ範囲」と表に出さない行(DB の行の数と利用者の数が合わないこと、削除のフラグと有効期間を見ていない列、宣言したファイル)を、step 4-1 と同じ条件と字で作る
+// (雛形の ROLE がファイルの記載より少ない理由と、雛形に入らなかった ID を、あとで HTML を見た人が知るため)
+export function htmlNotes(list) {
+  const notes = [];
+  if (list.dbCount && list.dbCount.rows !== list.dbCount.people) notes.push(`DB の行の数と利用者の数が合わない: 行 ${list.dbCount.rows}、利用者 ${list.dbCount.people} 人(利用者の表に、同じ利用者の行が 2 つ以上ある。有効期間ごとの行など)`);
+  if (list.notChecked && list.notChecked.length > 0) notes.push(`削除のフラグと有効期間を見ていない: 列 ${list.notChecked.join('、')}(この列の値で無効の利用者を除いていない)`);
+  const fileOnly = list.accounts.filter((a) => (a.fileOnlyPermissions || []).length > 0).length;
+  if (fileOnly > 0) notes.push(`ファイルにだけある権限を持つ利用者の数: ${fileOnly} 人(ファイルの権限が、DB のその利用者の権限にないので、ROLE に並べていない)`);
+  const d = list.scope.declared;
+  // 宣言の行の引用が伏せた字を持つときは、根拠の引用と同じく、引用を出さずにパスと行の番号だけを出す
+  if (d) notes.push(`宣言したファイル: ${d.path}:${d.line}${String(d.quote).includes(MASK) ? '' : `「${d.quote}」`}`);
+  return notes;
+}
+
+// 宣言したファイルがあるときの、宣言したファイルの外にある ID の一覧と、宣言したファイルの ID の、ほかのファイルの行(step 4-1 と同じ見出しと 1 行の形)
+export function htmlOutside(list) {
+  if (!list.scope.declared) return '';
+  const byIdOf = (rows) => [...(rows || []).reduce((m, o) => m.set(o.id, [...(m.get(o.id) || []), o]), new Map())];
+  const items = (rows) => {
+    const li = byIdOf(rows).map(([id, rs]) => `<li><code>${esc(id)}</code>: ${esc(rs.map((o) => `${o.source}(${o.active}、権限: ${o.permission || 'なし'}、所属: ${o.belong || 'なし'}、区分: ${o.title || 'なし'})`).join('、'))}</li>`);
+    return `<ul>\n${li.length > 0 ? li.join('\n') : '<li>なし</li>'}\n</ul>`;
+  };
+  return [
+    '<h2>宣言したファイルの外にある ID の一覧</h2>',
+    items(list.outsideDeclared),
+    '<h2>宣言したファイルの ID の、ほかのファイルの行(ROLE と区分に入れていない)</h2>',
+    items(list.otherRowsOfDeclared),
+  ].join('\n');
+}
+
 export function htmlOf(list, template) {
-  const rows = list.accounts.map((a) => `<tr><td class="id"><code>${esc(a.id)}</code></td><td>${esc(a.role)}</td><td>${esc(a.belong || 'なし')}</td><td>${esc(a.assignments.length > 0 ? a.assignments.join('、') : 'なし')}</td><td>${a.evidence.map((e) => `<code>${esc(evidenceText(e))}</code>`).join('<br>')}</td></tr>`);
+  const rows = list.accounts.map((a) => `<tr><td class="id"><code>${esc(a.id)}</code></td><td>${esc(a.role)}</td><td>${esc(a.belong || 'なし')}</td><td>${esc(a.assignments.length > 0 ? a.assignments.join('、') : 'なし')}</td><td>${fileOnlyCell(a)}</td><td>${a.evidence.map((e) => `<code>${esc(evidenceText(e))}</code>`).join('<br>')}</td></tr>`);
   const notRead = list.scope.dbNotRead ? [`DB: 読まなかった(${list.scope.dbNotRead.reason})`] : [];
   const scope = [...list.scope.files, ...(list.scope.query ? [`DB: ${list.scope.query}`] : []), ...notRead];
-  const values = { 集めた日時: esc(list.collectedAt), 読んだ範囲: esc(scope.length > 0 ? scope.join('、') : 'なし'), 件数: String(list.accounts.length), 行: rows.join('\n') };
+  const values = {
+    集めた日時: esc(list.collectedAt),
+    読んだ範囲: esc(scope.length > 0 ? scope.join('、') : 'なし'),
+    件数: String(list.accounts.length),
+    注記: htmlNotes(list).map((n) => `<p>${esc(n)}</p>`).join('\n'),
+    行: rows.join('\n'),
+    宣言したファイルの外: htmlOutside(list),
+  };
   // 型の {{名前}} を値に置き換える。値の中の {{ }} は置き換えない
-  return template.replace(/\{\{(集めた日時|読んだ範囲|件数|行)\}\}/g, (m, k) => values[k]);
+  return template.replace(/\{\{(集めた日時|読んだ範囲|件数|注記|行|宣言したファイルの外)\}\}/g, (m, k) => values[k]);
 }
 
 function main(args) {

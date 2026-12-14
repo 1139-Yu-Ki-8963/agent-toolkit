@@ -17,6 +17,9 @@ th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; ver
 th { background: var(--head); white-space: nowrap; }
 td code { font-size: 0.85rem; word-break: break-all; }
 td.id code { white-space: nowrap; word-break: normal; }
+h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+ul { margin: 0; padding-left: 1.5em; }
+li code { font-size: 0.85rem; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -25,15 +28,17 @@ td.id code { white-space: nowrap; word-break: normal; }
 <p>集めた日時: {{集めた日時}}</p>
 <p>読んだ範囲: {{読んだ範囲}}</p>
 <p>アカウントの数: {{件数}}</p>
+{{注記}}
 <p>この一覧は、パスワードを載せていません。パスワードは、fill-users-env.mjs で secrets/users.env に入れます。</p>
 <div class="wrap">
 <table>
-<thead><tr><th>ID</th><th>役割</th><th>所属</th><th>割り当て</th><th>根拠</th></tr></thead>
+<thead><tr><th>ID</th><th>役割</th><th>所属</th><th>割り当て</th><th>ファイルにだけある権限</th><th>根拠</th></tr></thead>
 <tbody>
 {{行}}
 </tbody>
 </table>
 </div>
+{{宣言したファイルの外}}
 </main>
 </body>
 </html>
