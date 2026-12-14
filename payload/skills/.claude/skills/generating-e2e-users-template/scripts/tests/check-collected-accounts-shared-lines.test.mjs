@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通し、同じアカウントの行を 2 回書いた件は、片方がほかの行を足していても件の並びによらずに止めることと、宣言したファイルの中か外かを根拠の順によらずに決めることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることと、件の ID の値を持つ行を持つファイルを noAccountFiles に入れた結果を、そのパスと行の番号を出して終了コード 1 にすることを、架空のリポジトリで確かめる
+// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通し、同じアカウントの行を 2 回書いた件は、片方がほかの行を足していても件の並びによらずに止めることと、宣言したファイルの中か外かを根拠の順によらずに決めることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることと、件の ID の値を持つ行を持つファイルを noAccountFiles に入れた結果を、そのパスと行の番号を出して終了コード 1 にし、ID の言及の行を idLines に挙げると終了コード 0 にすることを、架空のリポジトリで確かめる
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -119,6 +119,19 @@ try {
   // ほかの語の一部の ID は当てない(手順.md の「ログイン」は ID ではない)
   r = run({ ...base, accounts: [...base.accounts], noAccountFiles: ['docs/手順.md'] });
   assert.equal(r.status, 0, `ID の値を持たないファイルは noAccountFiles に入れられる(${r.stderr})`);
+  // アカウントの行でない、ID の言及の行(手順書の文)は、idLines に行の番号を挙げれば、noAccountFiles に入れられる
+  fs.writeFileSync(path.join(repo, 'docs', '案内.md'), ['# 案内', 'テストでは ten-a でログインする。', ''].join('\n'));
+  fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md', 'docs/案内.md'], notSelected: [], tables: [] }));
+  r = run({ ...base, noAccountFiles: ['docs/手順.md'] });
+  assert.ok(r.status === 1 && r.stderr.includes('読むファイル docs/案内.md が'), `ID の言及の行だけのファイルを書かないと 1(${r.stderr})`);
+  r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/案内.md'] });
+  assert.ok(r.status === 1 && r.stderr.includes('docs/案内.md:2(ID ten-a)') && r.stderr.includes('idLines に入れてください'), `idLines なしで入れると、行の番号と idLines の直し方を出して 1(${r.stderr})`);
+  r = run({ ...base, noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [2] }] });
+  assert.equal(r.status, 0, `ID の言及の行を idLines に挙げると 0(${r.stderr})`);
+  r = run({ ...base, noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [1] }] });
+  assert.ok(r.status === 1 && r.stderr.includes('idLines の 1 行目は、件の ID の値を持たない'), `ID の値を持たない行を idLines に挙げると 1(${r.stderr})`);
+  fs.rmSync(path.join(repo, 'docs', '案内.md'));
+  fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md'], notSelected: [], tables: [] }));
   // 読むファイルの一覧にないファイルは、この一覧に入れられない
   r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/ない.md'] });
   assert.equal(r.status, 1, '読むファイルの一覧にないファイルを一覧に入れると 1');

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID のほかの件が引かないアカウントの行を 1 つも持たない件があるか(件の並びによらない)。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか、noAccountFiles のファイルが件の ID の値を持つ行を持たないかを確かめる。
+// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID のほかの件が引かないアカウントの行を 1 つも持たない件があるか(件の並びによらない)。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか、noAccountFiles のファイルが、idLines に挙げた行のほかに件の ID の値を持つ行を持たないかを確かめる。
 // 引数: "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <集めたアカウントの結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」と「DB の利用者の行.json」と「読むファイルの一覧.json」(あるときだけ)
 // 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合わないときは最後の行に「流し直し: できる」か「流し直し: できない(…)」(「決まらない」の行か件があるとき)を出し、合うときは全体と有効と無効の件数を標準出力に出す)
@@ -216,23 +216,30 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
   });
   // 読むファイル(step 3-2 の読むファイルの一覧)のすべてが、accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか
   // (宣言したファイルの外の行を書かずに省いた結果を通さないため。所属や権限を引いた行だけを根拠に持つファイルは、出たことにしない。読むファイルの一覧のファイルがないときは、一覧との比べを省く)
-  const noAccount = result.noAccountFiles === undefined || result.noAccountFiles === null ? [] : result.noAccountFiles;
-  if (!Array.isArray(noAccount) || !noAccount.every(isText)) errors.push('$.noAccountFiles: 文字列の配列でない。アカウントの行を持たないファイルがなければ [] にしてください。');
+  // noAccountFiles の 1 件は、パスの文字列か、{ path, idLines }(idLines は、件の ID の値を持つが、アカウントの行でないと決めた行の番号の配列)とする
+  const rawNoAccount = result.noAccountFiles === undefined || result.noAccountFiles === null ? [] : result.noAccountFiles;
+  const entryOk = (x) => isText(x) || (x && typeof x === 'object' && !Array.isArray(x) && isText(x.path) && Object.keys(x).every((k) => k === 'path' || k === 'idLines') && (x.idLines === undefined || (Array.isArray(x.idLines) && x.idLines.every((n) => Number.isInteger(n) && n >= 1))));
+  const noAccountEntries = Array.isArray(rawNoAccount) && rawNoAccount.every(entryOk) ? rawNoAccount.map((x) => (isText(x) ? { path: x, idLines: [] } : { path: x.path, idLines: x.idLines || [] })) : null;
+  const noAccount = noAccountEntries ? noAccountEntries.map((x) => x.path) : [];
+  if (!noAccountEntries) errors.push('$.noAccountFiles: 1 件ずつが、パスの文字列か、path(パス)と idLines(1 以上の整数の配列)だけを持つオブジェクトの配列でない。アカウントの行を持たないファイルがなければ [] にしてください。');
   else {
     const rows = [...result.accounts, ...outsideRows];
     const ownPaths = new Set(rows.flatMap((a) => accountLines(a).map((e) => e.path)));
-    // noAccountFiles のファイルの伏せたあとの中身が、accounts か outsideDeclared の件の ID の値を持つ行を持つときは、その行を出して止める
-    // (アカウントの行を持つファイルを noAccountFiles に入れて、外の行を省いた結果を通さないため。ID の前後が英数字と _ . @ - のときは、ほかの語の一部なので当てない)
+    // noAccountFiles のファイルの伏せたあとの中身が、accounts か outsideDeclared の件の ID の値を持つ行を持つときは、idLines に挙げた行のほかは、その行を出して止める
+    // (アカウントの行を持つファイルを noAccountFiles に入れて、外の行を省いた結果を通さないため。手順書の ID の言及のように、アカウントの行でない行は、実行者が idLines に行の番号で挙げる。
+    //  ID の前後が英数字と _ . @ - のときは、ほかの語の一部なので当てない)
     const ids = [...new Set(rows.filter((a) => a && isText(a.id)).map((a) => a.id))];
     const idPattern = (id) => new RegExp(`(?<![A-Za-z0-9_.@-])${escape(id)}(?![A-Za-z0-9_.@-])`);
     const patterns = ids.map((id) => [id, idPattern(id)]);
-    for (const f of noAccount) {
+    for (const { path: f, idLines } of noAccountEntries) {
       if (badPath(f)) { errors.push(`$.noAccountFiles: ${f} は、アプリのリポジトリからの相対パスでないか、読まないファイルを指す。読むファイルの相対パスを入れてください。`); continue; }
       const lines = maskedLinesOf(f);
       if (!lines) continue;
+      const hitLines = new Set();
       const hits = [];
-      lines.forEach((l, n) => { const hit = patterns.find(([, re]) => re.test(l)); if (hit) hits.push(`${f}:${n + 1}(ID ${hit[0]})`); });
-      if (hits.length > 0) errors.push(`$.noAccountFiles: ${f} は、件の ID の値を持つ行を持つ(${hits.slice(0, 5).join('、')}${hits.length > 5 ? `、ほか ${hits.length - 5} 行` : ''})。その行がアカウントの行なら accounts か outsideDeclared に書き、このファイルを noAccountFiles から消してください。`);
+      lines.forEach((l, n) => { const hit = patterns.find(([, re]) => re.test(l)); if (hit) { hitLines.add(n + 1); if (!idLines.includes(n + 1)) hits.push(`${f}:${n + 1}(ID ${hit[0]})`); } });
+      if (hits.length > 0) errors.push(`$.noAccountFiles: ${f} は、件の ID の値を持つ行を持つ(${hits.slice(0, 5).join('、')}${hits.length > 5 ? `、ほか ${hits.length - 5} 行` : ''})。その行がアカウントの行なら accounts か outsideDeclared に書き、このファイルを noAccountFiles から消してください。アカウントの行でない(手順書の ID の言及などの)行なら、その行の番号を、このファイルの idLines に入れてください。`);
+      for (const n of idLines) if (!hitLines.has(n)) errors.push(`$.noAccountFiles: ${f} の idLines の ${n} 行目は、件の ID の値を持たない。件の ID の値を持つ行の番号だけを入れてください。`);
     }
     let readFiles = null;
     try { readFiles = resultDir ? JSON.parse(fs.readFileSync(path.join(resultDir, LIST_FILE), 'utf8')).files : null; } catch { readFiles = null; }
