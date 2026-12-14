@@ -153,6 +153,10 @@
         "when": "常に読み込む"
       },
       {
+        "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
+        "when": "SKILL.md かリファレンスを読むか書くとき"
+      },
+      {
         "name": "behavior-rule",
         "when": "常に読み込む"
       }
@@ -393,7 +397,7 @@
       {
         "name": "fixing-test-plan",
         "kind": "段階",
-        "purpose": "テスト計画書を直す(テストの期待の誤りのとき)。サブエージェント: なし"
+        "purpose": "テスト計画書を直す(テストの期待の誤りか判定の材料の不足のとき)。サブエージェント: なし"
       },
       {
         "name": "updating-skill-factory-ui-state",

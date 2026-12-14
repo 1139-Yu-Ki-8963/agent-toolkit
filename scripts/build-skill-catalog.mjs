@@ -410,8 +410,9 @@ const compact = (names) => {
   return out;
 };
 const shownSkills = new Set(), shownRules = new Set();
+const allGoals = goalsConf.domains.flatMap((d) => d.goals);
 const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals.map((g) => {
-  const items = g.flow.map((x) => typeof x === "string" ? { s: x } : { human: x.human, changes: x.changes || [] });
+  const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s]) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にありません。`); } });
   const numOf = (s) => { const it = items.find((x) => x.s === s); return it ? it.num : null; };
@@ -427,11 +428,11 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
         between = from ? rels.filter((r) => r.from === from.s && r.to === it.s) : [];
         const outs = between.filter((r) => r.kind === "受け渡し").map((r) => r.output);
         get = compact(outs).join("、"); getFull = uniq(outs).join("、");
-        if (prev.s && !between.length) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
+        if (prev.s && !between.length && !g.separate) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
       }
-      if (!get) dn = between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : "受け渡しなし";
+      if (!get) dn = between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : g.separate ? "受け渡しなし(別々に使う)" : "受け渡しなし";
     }
-    if (it.human) return { human: it.human, get, getFull, dn, outs: it.changes };
+    if (it.human) return { human: it.human, only: it.only, get, getFull, dn, outs: it.changes };
     shownSkills.add(it.s);
     const si = skillInfo[it.s] || { ja: it.s, fig: "" };
     if (!outConf.outputs[it.s]) errors.push(`スキルの出力.json に、スキル ${it.s} の出力がありません。`);
@@ -446,7 +447,7 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
     });
     const other = groups.map((gr) => `${compact(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
     const otherFull = groups.map((gr) => `${uniq(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
-    return { s: it.s, ja: si.ja, fig: si.fig, get, getFull, dn, other, otherFull, outs: outConf.outputs[it.s] || [] };
+    return { s: it.s, ja: si.ja, fig: si.fig, only: it.only, get, getFull, dn, other, otherFull, outs: outConf.outputs[it.s] || [] };
   });
   const rules = (g.rules || []).map((nm) => {
     const r = goalRuleInfo[nm], extra = (ruleConf.rules || {})[nm];
@@ -454,7 +455,14 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
     shownRules.add(nm);
     return { name: nm, ja: r.ja, line: extra.line, src: (ruleConf.srcLabels || {})[extra.src] || `${r.folder} の規約`, when: r.paths.length ? (extra.when || "触るファイルが次に当たるとき: " + r.paths.join("、")) : "常に", docs: r.docs.map((p) => `${r.folder}/.claude/rules/${p}`) };
   }).filter(Boolean);
-  return { name: g.name, line: g.line, steps, rules, rulesNote: "この目的の作業で守る規約です。" };
+  // 流れの外のスキルから受け取る関連(受け渡しと部品として使う)は、そのスキルを流れに持つ目的(つながる目的)を after に挙げる
+  const flowSkills = items.filter((x) => x.s).map((x) => x.s);
+  const after = g.after || [];
+  after.forEach((n) => { if (!allGoals.some((x) => x.name === n)) errors.push(`目的.json の目的「${g.name}」の after の目的「${n}」がありません。`); });
+  const covered = new Set(allGoals.filter((x) => after.includes(x.name)).flatMap((x) => x.flow.map((y) => typeof y === "string" ? y : y.s).filter(Boolean)));
+  rels.filter((r) => flowSkills.includes(r.to) && !flowSkills.includes(r.from) && (r.kind === "受け渡し" || r.kind === "部品として使う") && !covered.has(r.from))
+    .forEach((r) => errors.push(`目的「${g.name}」の ${r.to} は、流れの外の ${r.from} から「${r.output}」を受け取るが、${r.from} を流れに入れるか、${r.from} を持つ目的を after に挙げていません。`));
+  return { name: g.name, line: g.line, after, steps, rules, rulesNote: "この目的の作業で守る規約です。" };
 }) }));
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
@@ -510,7 +518,7 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .db{flex:1;min-height:0;overflow-y:auto}
 .flow{overflow-x:auto;padding:28px}
 .row{display:flex;align-items:flex-start;width:max-content}
-.arrow{flex:none;width:168px;height:150px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.arrow{flex:none;width:168px;height:170px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .arrow .up{min-height:51px;display:flex;align-items:flex-end;justify-content:center}
 .arrow .up span{font-size:12px;line-height:1.4;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
 .arrow .ln{display:flex;align-items:center}
@@ -518,12 +526,15 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .arrow.none .ln div{border-top-style:dashed}
 .arrow .dn{min-height:51px;font-size:12px;line-height:1.4;text-align:center;color:var(--sub)}
 .col{flex:none;width:248px;display:flex;flex-direction:column;gap:12px}
-.box{height:150px;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.box{height:170px;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;gap:6px}
 .box.human{border-style:dashed}
 .box .hd{display:flex;gap:10px;align-items:flex-start}
 .num{flex:none;width:28px;height:28px;border-radius:14px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .box .ja{font-size:15px;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .box .en{font-size:12px;line-height:1.4;color:var(--sub);word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.box .on{font-size:12px;line-height:1.4;color:var(--mid);font-weight:700}
+.after{padding:20px 28px 0;display:flex;flex-direction:column;gap:8px}.after .al{font-size:13px;font-weight:700;color:var(--mid)}.abtn{display:flex;flex-wrap:wrap;gap:8px}
+.ag{min-height:44px;padding:0 14px;font:inherit;font-size:14px;color:var(--ac);background:var(--sf);border:1px solid var(--line);border-radius:10px;cursor:pointer}.ag:hover{border-color:var(--ac)}
 .box .ot{margin-top:auto;font-size:12px;line-height:1.4;color:var(--other);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .outs{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .outs .oh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--mid)}
@@ -619,6 +630,12 @@ function open(di, gi) {
   document.getElementById("d-line").textContent = g.line;
   document.getElementById("d-count").textContent = counts(g, true);
   body.textContent = "";
+  if (g.after.length) {
+    var af = el("div", "after"); af.appendChild(el("span", "al", "つながる目的(この目的のスキルが受け取るものを、その目的のスキルが出す)"));
+    var ab = el("div", "abtn");
+    g.after.forEach(function (n) { var b = el("button", "ag", n); b.type = "button"; b.addEventListener("click", function () { D.forEach(function (d2, i2) { d2.goals.forEach(function (g2, j2) { if (g2.name === n) open(i2, j2); }); }); }); ab.appendChild(b); });
+    af.appendChild(ab); body.appendChild(af);
+  }
   if (g.steps.length) {
     var flow = el("div", "flow"), row = el("div", "row");
     g.steps.forEach(function (st, i) {
@@ -632,6 +649,7 @@ function open(di, gi) {
       var col = el("div", "col"), box = el("div", "box" + (st.human ? " human" : "")), hd = el("div", "hd");
       hd.appendChild(el("span", "num", st.human ? "人" : String(++n))); hd.appendChild(el("span", "ja", st.human || st.ja));
       box.appendChild(hd); box.appendChild(el("span", st.human ? "en" : "en mono", st.human ? "使う人の作業" : st.s));
+      if (st.only) box.appendChild(el("span", "on", st.only));
       if (st.other) { var o = el("span", "ot", "ほかに受け取る: " + st.other); o.title = "ほかに受け取る: " + st.otherFull; box.appendChild(o); }
       var outs = el("div", "outs"), oh = el("div", "oh");
       oh.appendChild(el("span", null, st.human ? "使う人が変えるもの" : "出力"));

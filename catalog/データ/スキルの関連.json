@@ -2,6 +2,7 @@
  "note": "スキル同士の関連の管理ファイル。1 件は 1 つのものの受け渡しか、使う順の決まり。項目の意味は catalog/設計書/05-データの設計.md。根拠は evidence の SKILL.md の行で確かめた。",
  "relations": [
   {
+   "id": "R-001",
    "from": "automating-e2e-test-execution",
    "output": null,
    "to": "designing-black-box-test-cases",
@@ -13,6 +14,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:37 「step 2-6 で中止し、designing-black-box-test-cases で元の md を直して承認し」、:515 「テストケースの期待結果を designing-black-box-test-cases で直す」"
   },
   {
+   "id": "R-002",
    "from": "automating-e2e-test-execution",
    "output": null,
    "to": "setting-up-e2e-test-data",
@@ -24,6 +26,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:3 「automating-e2e-test-execution が、場所のファイルか突き合わせがないことを理由に中止したとき」、automating-e2e-test-execution/SKILL.md:37 「setting-up-e2e-test-data から実行し直すことを出す」"
   },
   {
+   "id": "R-003",
    "from": "checking-markdown-document-with-rules",
    "output": "指摘の一覧",
    "to": "fixing-markdown-document",
@@ -35,6 +38,7 @@
    "evidence": "fixing-markdown-document/SKILL.md:17 「照合の指摘の一覧 | ユーザーのチャット入力 | 必須 | 依頼の文面か、会話の中の checking-markdown-document-with-rules の「指摘の一覧」の表示」"
   },
   {
+   "id": "R-004",
    "from": "checking-markdown-document-with-rules",
    "output": "指摘の一覧",
    "to": "fixing-skill",
@@ -46,6 +50,7 @@
    "evidence": "fixing-skill/SKILL.md:33 「出どころの文書 | … | 必須 | 依頼の文面(判定の記録のパス、checking-skill-with-template か checking-markdown-document-with-rules が出した指摘の一覧のパス、…)」"
   },
   {
+   "id": "R-005",
    "from": "checking-skill-with-template",
    "output": null,
    "to": "designing-skill-test-cases",
@@ -57,6 +62,7 @@
    "evidence": "designing-skill-test-cases/SKILL.md:3 「checking-skill-with-template の照合を通ったスキルのテストケースを作りたいとき」"
   },
   {
+   "id": "R-006",
    "from": "checking-skill-with-template",
    "output": "SKILL.md",
    "to": "designing-skill-test-cases",
@@ -68,6 +74,7 @@
    "evidence": "designing-skill-test-cases/SKILL.md:44 「checking-skill-with-template の SKILL.md|既存のファイル|必須」"
   },
   {
+   "id": "R-007",
    "from": "checking-skill-with-template",
    "output": "指摘の一覧",
    "to": "fixing-skill",
@@ -79,6 +86,7 @@
    "evidence": "fixing-skill/SKILL.md:33 「checking-skill-with-template か checking-markdown-document-with-rules が出した指摘の一覧のパス」"
   },
   {
+   "id": "R-008",
    "from": "checking-skill-with-template",
    "output": "指摘の一覧",
    "to": "updating-skill-factory-ui-state",
@@ -87,9 +95,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:62"
+   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:62 「`**指摘の一覧**` と、その下の「雛形の照合」「規約の照合」の表 … | checking-skill-with-template」"
   },
   {
+   "id": "R-009",
    "from": "checking-ui-against-design-md",
    "output": "結果のフォルダ",
    "to": "fixing-ui-against-design-md",
@@ -101,6 +110,7 @@
    "evidence": "fixing-ui-against-design-md/SKILL.md:31 「依頼の文面(checking-ui-against-design-md の step 9-1 の依頼の文の <結果のフォルダ> を含む)か、会話の中の checking-ui-against-design-md の調べ終わりの文の「一覧のファイル: 」の場所のフォルダ」"
   },
   {
+   "id": "R-010",
    "from": "checking-ui-against-design-md",
    "output": "指摘の一覧.json",
    "to": "fixing-ui-against-design-md",
@@ -112,6 +122,7 @@
    "evidence": "fixing-ui-against-design-md/SKILL.md:33 「| 指摘の一覧 | 既存のファイル | 必須 | `<指摘の一覧のフォルダ>/指摘の一覧.json` と …」"
   },
   {
+   "id": "R-011",
    "from": "checking-ui-against-design-md",
    "output": "指摘の一覧.md",
    "to": "fixing-ui-against-design-md",
@@ -123,6 +134,7 @@
    "evidence": "fixing-ui-against-design-md/SKILL.md:33 「`<指摘の一覧のフォルダ>/指摘の一覧.md`」、:163"
   },
   {
+   "id": "R-012",
    "from": "checking-ui-against-design-md",
    "output": "調べ直しの結果",
    "to": "fixing-ui-against-design-md",
@@ -134,6 +146,7 @@
    "evidence": "fixing-ui-against-design-md/SKILL.md:33 「`<指摘の一覧のフォルダ>/調べ直し-<回>/` の `調べ直しの結果.json` と `調べ直しの結果.md`」"
   },
   {
+   "id": "R-013",
    "from": "creating-claude-design-slides",
    "output": "資料のフォルダ",
    "to": "exporting-slides-to-html",
@@ -145,6 +158,7 @@
    "evidence": "exporting-slides-to-html/SKILL.md:23 「まとめるスライド(資料のフォルダか、Claude デザインの URL) | 必須」、creating-claude-design-slides/SKILL.md:30"
   },
   {
+   "id": "R-014",
    "from": "creating-claude-design-slides",
    "output": "Claude デザインの URL",
    "to": "exporting-slides-to-html",
@@ -156,6 +170,7 @@
    "evidence": "exporting-slides-to-html/SKILL.md:23、:31、creating-claude-design-slides/SKILL.md:12 「出力: Claude デザインの上のスライドと、その URL。」"
   },
   {
+   "id": "R-015",
    "from": "defining-skill-requirements",
    "output": "要件定義書",
    "to": "designing-skill-phases",
@@ -167,6 +182,7 @@
    "evidence": "designing-skill-phases/SKILL.md:34(入力の行)、:114 「defining-skill-requirements で要件定義書を作り直してから、もう一度実行する」"
   },
   {
+   "id": "R-016",
    "from": "defining-skill-requirements",
    "output": "聞き取りの記録",
    "to": "designing-skill-phases",
@@ -178,6 +194,7 @@
    "evidence": "designing-skill-phases/SKILL.md:117 「要件定義書と同じフォルダに、defining-skill-requirements が書いた聞き取りの記録があるかを確かめて」"
   },
   {
+   "id": "R-017",
    "from": "defining-skill-requirements",
    "output": "要件定義書",
    "to": "designing-skill-structure",
@@ -189,6 +206,7 @@
    "evidence": "designing-skill-structure/SKILL.md:23(入力の行)、:340 「defining-skill-requirements で要件定義書を直してから、もう一度 designing-skill-structure を依頼する」"
   },
   {
+   "id": "R-018",
    "from": "defining-skill-requirements",
    "output": "聞き取りの記録",
    "to": "designing-skill-structure",
@@ -200,6 +218,7 @@
    "evidence": "designing-skill-structure/SKILL.md:24 「要件定義書のパスのフォルダの `聞き取りの記録.md`」"
   },
   {
+   "id": "R-019",
    "from": "defining-skill-requirements",
    "output": "要件定義書",
    "to": "designing-skill-test-cases",
@@ -211,10 +230,11 @@
    "evidence": "designing-skill-test-cases/SKILL.md:39 「任意」、references/テスト計画書の書き方.md:14 「defining-skill-requirements が書く要件定義書の番号と章」"
   },
   {
+   "id": "R-020",
    "from": "defining-skill-requirements",
    "output": "要件定義書",
    "to": "drawing-skill-factory-figure",
-   "input": null,
+   "input": "添える成果物",
    "path": "<作業のフォルダ>/要件定義書.md",
    "kind": "受け渡し",
    "required": false,
@@ -222,6 +242,7 @@
    "evidence": "drawing-skill-factory-figure/references/図の種類ごとの描き方.md:88 「添える成果物は、図の描き方の欄「添える成果物」の構成の案と要件定義書とする。」"
   },
   {
+   "id": "R-021",
    "from": "defining-skill-requirements",
    "output": "ユーザーへの完了の報告",
    "to": "updating-skill-factory-ui-state",
@@ -230,9 +251,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/SKILL.md:22、references/段階のスキルの表示と state.json の値の対応表.md:37"
+   "evidence": "updating-skill-factory-ui-state/SKILL.md:22 「段階のスキルの最後の表示の文 | ユーザーのチャット入力 | 任意 | 依頼の文面(段階のスキルがチャットに出した最後の表示の全文)」、updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:37 「`**<題名> が完了しました**` と、その下の「- <最終出力の名前>: <パスの一覧>」(ユーザーへの完了の報告) | すべての段階のスキル」"
   },
   {
+   "id": "R-022",
    "from": "designing-black-box-test-cases",
    "output": "テストケースの md",
    "to": "automating-e2e-test-execution",
@@ -244,6 +266,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:110 「テストケースの md | 既存のファイル | 必須 | …(designing-black-box-test-cases の形の、人が承認した 15 列の元の md」"
   },
   {
+   "id": "R-023",
    "from": "designing-black-box-test-cases",
    "output": "テストケースの md",
    "to": "designing-experience-based-test-cases",
@@ -255,6 +278,7 @@
    "evidence": "designing-experience-based-test-cases/SKILL.md:20 「ブラックボックスの md | 既存のファイル | 必須 | 決まった場所 `<出力先のフォルダ>/テストケース-<工程>.md`」"
   },
   {
+   "id": "R-024",
    "from": "designing-black-box-test-cases",
    "output": "テストケースの md",
    "to": "setting-up-e2e-test-data",
@@ -266,17 +290,19 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:183 「テストケースの md | 既存のファイル | 必須 | …(designing-black-box-test-cases の形の Markdown。…15 列の形」"
   },
   {
+   "id": "R-025",
    "from": "designing-experience-based-test-cases",
    "output": "テストケースの md",
    "to": "automating-e2e-test-execution",
    "input": "テストケースの md",
    "path": "<出力先のフォルダ>/テストケース-<工程>-経験ベース.md",
    "kind": "受け渡し",
-   "required": true,
+   "required": false,
    "oneOf": null,
-   "evidence": "designing-experience-based-test-cases/SKILL.md:156 「automating-e2e-test-execution が結果を書いたあとに、この skill の `scripts/render-html.js` で作り直される」、references/テストケースの作り方.md:15 「受け手: テストを行う人と、automating-e2e-test-execution」"
+   "evidence": "designing-experience-based-test-cases/SKILL.md:156 「automating-e2e-test-execution が結果を書いたあとに、この skill の `scripts/render-html.js` で作り直される」、references/テストケースの作り方.md:15 「受け手: テストを行う人と、automating-e2e-test-execution」。受ける側の automating-e2e-test-execution の SKILL.md には、経験ベースの md を受ける行がない(:110 の入力は designing-black-box-test-cases の形の md、:136 は 1 行目が「# <工程>のテストケース」でない md を受けない)"
   },
   {
+   "id": "R-026",
    "from": "designing-skill-phases",
    "output": null,
    "to": "defining-skill-requirements",
@@ -288,6 +314,7 @@
    "evidence": "designing-skill-phases/SKILL.md:234 「defining-skill-requirements で要件定義書を直してから、却下の理由にこの文を書いて、もう一度実行する」"
   },
   {
+   "id": "R-027",
    "from": "designing-skill-phases",
    "output": null,
    "to": "designing-skill-structure",
@@ -299,6 +326,7 @@
    "evidence": "designing-skill-phases/SKILL.md:165 「designing-skill-structure で分割設計書を直してから、もう一度実行する」"
   },
   {
+   "id": "R-028",
    "from": "designing-skill-phases",
    "output": "構成の案",
    "to": "drafting-skill-with-template",
@@ -310,6 +338,7 @@
    "evidence": "drafting-skill-with-template/SKILL.md:35 「依頼の文面(designing-skill-phases が書いた構成の案)」"
   },
   {
+   "id": "R-029",
    "from": "designing-skill-phases",
    "output": "構成の案",
    "to": "drawing-skill-factory-figure",
@@ -321,6 +350,7 @@
    "evidence": "drawing-skill-factory-figure/SKILL.md:125 「元の成果物の段階の図(構成の案は phase と step の流れ図、…)」、skill-making-flow-rule.md:138-142"
   },
   {
+   "id": "R-030",
    "from": "designing-skill-phases",
    "output": "ユーザーへの完了の報告",
    "to": "updating-skill-factory-ui-state",
@@ -329,9 +359,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/SKILL.md:22、references/段階のスキルの表示と state.json の値の対応表.md:22"
+   "evidence": "updating-skill-factory-ui-state/SKILL.md:22 「段階のスキルの最後の表示の文 | ユーザーのチャット入力 | 任意 | 依頼の文面(段階のスキルがチャットに出した最後の表示の全文)」、updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:22 「| designing-skill-phases | 3 | 構成の案の設計 |」"
   },
   {
+   "id": "R-031",
    "from": "designing-skill-structure",
    "output": null,
    "to": "defining-skill-requirements",
@@ -343,6 +374,7 @@
    "evidence": "designing-skill-structure/SKILL.md:340 「defining-skill-requirements で要件定義書を直してから、もう一度 designing-skill-structure を依頼する」"
   },
   {
+   "id": "R-032",
    "from": "designing-skill-structure",
    "output": "分割設計書",
    "to": "designing-skill-phases",
@@ -354,6 +386,7 @@
    "evidence": "designing-skill-phases/SKILL.md:28、:33、designing-skill-structure/SKILL.md:320 「この分割設計書で、次の内部設計(designing-skill-phases)へ進んでよいですか」"
   },
   {
+   "id": "R-033",
    "from": "designing-skill-structure",
    "output": "分割設計書",
    "to": "designing-skill-test-cases",
@@ -365,6 +398,7 @@
    "evidence": "designing-skill-test-cases/SKILL.md:40(任意)、:131 「`分割設計書.md` を探し…」"
   },
   {
+   "id": "R-034",
    "from": "designing-skill-structure",
    "output": "ユーザーへの完了の報告",
    "to": "updating-skill-factory-ui-state",
@@ -373,9 +407,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/SKILL.md:22、references/段階のスキルの表示と state.json の値の対応表.md:21"
+   "evidence": "updating-skill-factory-ui-state/SKILL.md:22 「段階のスキルの最後の表示の文 | ユーザーのチャット入力 | 任意 | 依頼の文面(段階のスキルがチャットに出した最後の表示の全文)」、updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:21 「| designing-skill-structure | 2 | スキルの分割の設計 |」"
   },
   {
+   "id": "R-035",
    "from": "designing-skill-test-cases",
    "output": "テスト計画書",
    "to": "designing-skill-test-scenarios",
@@ -387,6 +422,7 @@
    "evidence": "designing-skill-test-scenarios/SKILL.md:3 「designing-skill-test-cases が書いたテスト計画書の…テストケースを」、:28"
   },
   {
+   "id": "R-036",
    "from": "designing-skill-test-cases",
    "output": "references/テスト計画書の書き方.md",
    "to": "fixing-test-plan",
@@ -398,6 +434,7 @@
    "evidence": "fixing-test-plan/SKILL.md:120 「リファレンス `../designing-skill-test-cases/references/テスト計画書の書き方.md` を…全文読み」"
   },
   {
+   "id": "R-037",
    "from": "designing-skill-test-cases",
    "output": "ユーザーへの完了の報告",
    "to": "updating-skill-factory-ui-state",
@@ -406,9 +443,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/SKILL.md:22、references/段階のスキルの表示と state.json の値の対応表.md:26"
+   "evidence": "updating-skill-factory-ui-state/SKILL.md:22 「段階のスキルの最後の表示の文 | ユーザーのチャット入力 | 任意 | 依頼の文面(段階のスキルがチャットに出した最後の表示の全文)」、updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:26 「| designing-skill-test-cases | 6 | スキルのテストケースの設計 |」"
   },
   {
+   "id": "R-038",
    "from": "designing-skill-test-scenarios",
    "output": "テスト計画書",
    "to": "drawing-skill-factory-figure",
@@ -420,6 +458,7 @@
    "evidence": "drawing-skill-factory-figure/SKILL.md:125 「テスト計画書はシナリオテストが受け持つテストケースとシナリオの経路の図」、skill-making-flow-rule.md:143"
   },
   {
+   "id": "R-039",
    "from": "designing-skill-test-scenarios",
    "output": "テスト計画書",
    "to": "fixing-skill",
@@ -431,6 +470,7 @@
    "evidence": "fixing-skill/SKILL.md:37、fixing-skill/references/スキルの修正の決まり.md:66 「designing-skill-test-cases が書き、designing-skill-test-scenarios が章を足した `テスト計画書.md`」"
   },
   {
+   "id": "R-040",
    "from": "designing-skill-test-scenarios",
    "output": "テスト計画書",
    "to": "fixing-test-plan",
@@ -439,9 +479,10 @@
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "fixing-test-plan/SKILL.md:29、:31"
+   "evidence": "fixing-test-plan/SKILL.md:29 「テスト計画書のパス | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: 判定の記録の「- テスト計画書のパス:」の行 …)」、:31 「テスト計画書 | 既存のファイル | 必須 | テスト計画書のパスのファイル | 中止する」"
   },
   {
+   "id": "R-041",
    "from": "designing-skill-test-scenarios",
    "output": "テスト計画書",
    "to": "testing-skill-with-template",
@@ -453,6 +494,7 @@
    "evidence": "testing-skill-with-template/SKILL.md:3 「designing-skill-test-scenarios が書いた「シナリオテストの表」で流すとしたシナリオを」、:32"
   },
   {
+   "id": "R-042",
    "from": "designing-skill-test-scenarios",
    "output": "ユーザーへの完了の報告",
    "to": "updating-skill-factory-ui-state",
@@ -461,9 +503,22 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/SKILL.md:22、references/段階のスキルの表示と state.json の値の対応表.md:27"
+   "evidence": "updating-skill-factory-ui-state/SKILL.md:22 「段階のスキルの最後の表示の文 | ユーザーのチャット入力 | 任意 | 依頼の文面(段階のスキルがチャットに出した最後の表示の全文)」、updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:27 「| designing-skill-test-scenarios | 7 | スキルのテストシナリオの設計 |」"
   },
   {
+   "id": "R-043",
+   "from": "drafting-skill-with-template",
+   "output": null,
+   "to": "checking-skill-with-template",
+   "input": null,
+   "path": null,
+   "kind": "次に使う",
+   "required": false,
+   "oneOf": null,
+   "evidence": "skill-factory/.claude/rules/skill-making-flow/skill-making-flow-rule.md:48-49(規約の段階の表) 「| 4 | drafting-skill-with-template | …」の次の行が「| 5 | checking-skill-with-template と fixing-skill | …」"
+  },
+  {
+   "id": "R-044",
    "from": "drafting-skill-with-template",
    "output": null,
    "to": "designing-skill-phases",
@@ -475,6 +530,7 @@
    "evidence": "drafting-skill-with-template/SKILL.md:259 「designing-skill-phases で構成の案を直してから、もう一度実行する」"
   },
   {
+   "id": "R-045",
    "from": "drafting-skill-with-template",
    "output": "ユーザーへの完了の報告",
    "to": "updating-skill-factory-ui-state",
@@ -483,9 +539,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/SKILL.md:22、references/段階のスキルの表示と state.json の値の対応表.md:23"
+   "evidence": "updating-skill-factory-ui-state/SKILL.md:22 「段階のスキルの最後の表示の文 | ユーザーのチャット入力 | 任意 | 依頼の文面(段階のスキルがチャットに出した最後の表示の全文)」、updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:23 「| drafting-skill-with-template | 4 | スキルの作成 |」"
   },
   {
+   "id": "R-046",
    "from": "drawing-skill-factory-figure",
    "output": "図のファイル",
    "to": "updating-skill-factory-ui-state",
@@ -497,6 +554,7 @@
    "evidence": "updating-skill-factory-ui-state/references/画面の状態のファイルの形.md:20 「drawing-skill-factory-figure が書く図のファイルのパスは、ui/figures/<段階の番号>-<作る順の番号>-<図の種類>.svg」"
   },
   {
+   "id": "R-047",
    "from": "fixing-markdown-document",
    "output": "修正の結果",
    "to": "checking-markdown-document-with-rules",
@@ -508,6 +566,7 @@
    "evidence": "checking-markdown-document-with-rules/SKILL.md:19 「直さないと決めた箇所の一覧 | … | 任意 | 依頼の文面か、会話の中の前回の「修正の結果」の表示」"
   },
   {
+   "id": "R-048",
    "from": "fixing-markdown-document",
    "output": "直した文書",
    "to": "checking-markdown-document-with-rules",
@@ -519,6 +578,7 @@
    "evidence": "fixing-markdown-document/SKILL.md:591 「<直しの記録にあるファイルのパスの一覧> を checking-markdown-document-with-rules でもう一度照合する」"
   },
   {
+   "id": "R-049",
    "from": "fixing-markdown-document",
    "output": "修正の結果",
    "to": "updating-skill-factory-ui-state",
@@ -527,9 +587,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:65"
+   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:65 「`**修正の結果**` と、その下の行(fixing-markdown-document の修正の結果の表示 …) | fixing-markdown-document」"
   },
   {
+   "id": "R-050",
    "from": "fixing-skill",
    "output": "修正の結果",
    "to": "checking-skill-with-template",
@@ -541,6 +602,7 @@
    "evidence": "checking-skill-with-template/SKILL.md:29 「依頼の文面(fixing-skill の修正の結果の保留と誤検知の指摘の一覧)」"
   },
   {
+   "id": "R-051",
    "from": "fixing-skill",
    "output": "修正の結果",
    "to": "fixing-test-plan",
@@ -552,6 +614,7 @@
    "evidence": "fixing-test-plan/SKILL.md:90 「fixing-skill の修正の結果が、テストの期待の誤りか判定の材料の不足とした番号です」"
   },
   {
+   "id": "R-052",
    "from": "fixing-skill",
    "output": "修正の結果",
    "to": "revising-skill-writing-rule",
@@ -563,6 +626,7 @@
    "evidence": "fixing-skill/assets/進め役/修正の結果の表示.md:92 「AI は、revising-skill-writing-rule に「ケース <…> は、規約か雛形の規則 <…> のとおりに書かれたスキルが、… その規則を直す必要があるかを調べて」と依頼する」"
   },
   {
+   "id": "R-053",
    "from": "fixing-skill",
    "output": "修正の結果",
    "to": "updating-skill-factory-ui-state",
@@ -571,9 +635,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:64"
+   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:64 「`**修正の結果**` と、その下の行(fixing-skill の修正の結果の表示 …) | fixing-skill」"
   },
   {
+   "id": "R-054",
    "from": "fixing-ui-against-design-md",
    "output": "直さないと決めた箇所の一覧",
    "to": "checking-ui-against-design-md",
@@ -585,6 +650,7 @@
    "evidence": "fixing-ui-against-design-md/SKILL.md:34 「(checking-ui-against-design-md が読む場所。…)」、checking-ui-against-design-md/SKILL.md:37"
   },
   {
+   "id": "R-055",
    "from": "fixing-ui-against-design-md",
    "output": "直しの報告",
    "to": "checking-ui-against-design-md",
@@ -596,6 +662,7 @@
    "evidence": "checking-ui-against-design-md/SKILL.md:38 「依頼の文面(fixing-ui-against-design-md の直しの報告にある、直したファイルのパスの一覧か「なし」)」、:3"
   },
   {
+   "id": "R-056",
    "from": "generating-design-md-from-rules",
    "output": "DESIGN.md",
    "to": "checking-ui-against-design-md",
@@ -607,6 +674,7 @@
    "evidence": "generating-design-md-from-rules/SKILL.md:47 「3 行目 checking-ui-against-design-md の案内」、checking-ui-against-design-md/SKILL.md:31 「既定の値を使う(値: `<プロジェクトのフォルダ>/DESIGN.md`」"
   },
   {
+   "id": "R-057",
    "from": "generating-e2e-users-template",
    "output": "利用者のファイル",
    "to": "automating-e2e-test-execution",
@@ -618,10 +686,11 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「利用者のファイル(`secrets/users.env` と `secrets/generated.env`。スクリプトだけが読む)」、:45 利用者のいない呼び名の行は「未完了の表示を出して終える」"
   },
   {
+   "id": "R-058",
    "from": "generating-e2e-users-template",
    "output": "利用者のファイル",
    "to": "setting-up-e2e-test-data",
-   "input": null,
+   "input": "利用者のファイル",
    "path": "e2e/secrets/users.env",
    "kind": "受け渡し",
    "required": false,
@@ -629,10 +698,11 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:158 「`e2e/secrets/users.env` | 既にある利用者(使う人が置く。スクリプトだけが読む) | 使う人 | 読む」、:76 「`users.env` がないときと…は、止めずに進め」"
   },
   {
+   "id": "R-059",
    "from": "generating-e2e-users-template",
    "output": "利用者のファイル",
    "to": "setting-up-e2e-test-harness",
-   "input": null,
+   "input": "利用者のファイル",
    "path": "e2e/secrets/users.env",
    "kind": "受け渡し",
    "required": false,
@@ -640,6 +710,7 @@
    "evidence": "generating-e2e-users-template/SKILL.md:10 「次のスキル setting-up-e2e-test-harness が読む利用者のファイル `<アプリのリポジトリのパス>/e2e/secrets/users.env`」、setting-up-e2e-test-harness/SKILL.md:70 「`users.env` がないときと、3 行の形に合わないときは、止めずに進め」"
   },
   {
+   "id": "R-060",
    "from": "generating-skill-guide",
    "output": "scripts/generate-guide.mjs",
    "to": "checking-skill-with-template",
@@ -651,6 +722,7 @@
    "evidence": "checking-skill-with-template/SKILL.md:14 「このスキルのフォルダと同じフォルダの直下に、スキル generating-skill-guide のフォルダを置いて使う」、:74"
   },
   {
+   "id": "R-061",
    "from": "revising-skill-writing-rule",
    "output": "全スキルとの照合の案内",
    "to": "checking-skill-with-template",
@@ -662,6 +734,7 @@
    "evidence": "revising-skill-writing-rule/SKILL.md:206 「書き換え後の規約の一式と全スキルと完成例との照合は、ユーザーがスキル checking-skill-with-template を呼んで行う。」"
   },
   {
+   "id": "R-062",
    "from": "setting-up-e2e-test-data",
    "output": "場所のファイル",
    "to": "automating-e2e-test-execution",
@@ -673,6 +746,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:111 「場所のファイル | 既存のファイル | 必須 | …(setting-up-e2e-test-data が書いた、元の md の絶対パスの 1 行) | 中止する(step 2-5)」"
   },
   {
+   "id": "R-063",
    "from": "setting-up-e2e-test-data",
    "output": "準備情報",
    "to": "automating-e2e-test-execution",
@@ -684,6 +758,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`info/準備情報.json`」、:263 「準備情報.json を読めない…setting-up-e2e-test-data でテスト準備をしてから」"
   },
   {
+   "id": "R-064",
    "from": "setting-up-e2e-test-data",
    "output": "テストデータの計画",
    "to": "automating-e2e-test-execution",
@@ -695,6 +770,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`cases/<工程>/テストデータの計画.md`」、:267 「テストデータの計画か突き合わせを読めない…setting-up-e2e-test-data でテスト準備をしてから」"
   },
   {
+   "id": "R-065",
    "from": "setting-up-e2e-test-data",
    "output": "突き合わせ",
    "to": "automating-e2e-test-execution",
@@ -706,6 +782,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`cases/<工程>/突き合わせ.md`(3 つ目の表「テストケースの修正の提案」の列「承認」は、このスキルを呼ぶ前に人が…書く」"
   },
   {
+   "id": "R-066",
    "from": "setting-up-e2e-test-data",
    "output": "準備のファイル(services)",
    "to": "automating-e2e-test-execution",
@@ -717,6 +794,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:290 「`lib/services/` のサービスのファイルを読めない…setting-up-e2e-test-data でテスト準備をしてから」"
   },
   {
+   "id": "R-067",
    "from": "setting-up-e2e-test-data",
    "output": "準備のファイル(lib/fixtures.ts)",
    "to": "automating-e2e-test-execution",
@@ -728,6 +806,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/fixtures.ts`」(setting-up-e2e-test-data/SKILL.md:201 「テストデータの計画の行の fixture を足す」)"
   },
   {
+   "id": "R-068",
    "from": "setting-up-e2e-test-data",
    "output": "準備のファイル(lib/users.mjs)",
    "to": "automating-e2e-test-execution",
@@ -739,6 +818,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/users.mjs`)」(setting-up-e2e-test-data/SKILL.md:200 「足す利用者の足し方を直すときだけ書き換える」)"
   },
   {
+   "id": "R-069",
    "from": "setting-up-e2e-test-data",
    "output": "足した利用者のファイル",
    "to": "automating-e2e-test-execution",
@@ -750,6 +830,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「利用者のファイル(`secrets/users.env` と `secrets/generated.env`。スクリプトだけが読む)」、setting-up-e2e-test-data/SKILL.md:203 「足すテスト専用の利用者がないときは作らない」"
   },
   {
+   "id": "R-070",
    "from": "setting-up-e2e-test-data",
    "output": "突き合わせ",
    "to": "designing-black-box-test-cases",
@@ -761,10 +842,11 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:96 「承認が「する」の提案は、ユーザーが designing-black-box-test-cases で元の md に入れて承認し直し、このスキルから実行し直す」"
   },
   {
+   "id": "R-071",
    "from": "setting-up-e2e-test-data",
    "output": "準備情報",
    "to": "setting-up-e2e-test-harness",
-   "input": null,
+   "input": "既にある準備情報",
    "path": "e2e/info/準備情報.json",
    "kind": "戻る",
    "required": false,
@@ -772,6 +854,7 @@
    "evidence": "setting-up-e2e-test-harness/SKILL.md:370 「`<e2e>/info/準備情報.json` があるときは、…`データ.requiredData` と `画面.caseScreens` の行(setting-up-e2e-test-data が書いた行)を、値を変えずに…残す(ないときは、空の配列にする)」"
   },
   {
+   "id": "R-072",
    "from": "setting-up-e2e-test-data",
    "output": null,
    "to": "setting-up-e2e-test-harness",
@@ -783,6 +866,7 @@
    "evidence": "setting-up-e2e-test-harness/SKILL.md:3 「setting-up-e2e-test-data が、準備情報がないことか古い名前のファイルを理由に中止したとき」、setting-up-e2e-test-data/SKILL.md:592 「setting-up-e2e-test-harness を実行し直してから、もう一度依頼する」"
   },
   {
+   "id": "R-073",
    "from": "setting-up-e2e-test-harness",
    "output": "準備情報",
    "to": "automating-e2e-test-execution",
@@ -794,6 +878,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「テスト準備の一式 | 既存のファイル | 必須 | `<e2e のフォルダ>` の `info/準備情報.json`」"
   },
   {
+   "id": "R-074",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(package.json)",
    "to": "automating-e2e-test-execution",
@@ -805,6 +890,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「準備のファイル(`package.json`、…」"
   },
   {
+   "id": "R-075",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(.npmrc)",
    "to": "automating-e2e-test-execution",
@@ -816,6 +902,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`.npmrc`」"
   },
   {
+   "id": "R-076",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(package-lock.json)",
    "to": "automating-e2e-test-execution",
@@ -827,6 +914,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`package-lock.json`(`node_modules` が環境に既に入っている e2e の node_modules へのリンクのときは、なくてよい)」"
   },
   {
+   "id": "R-077",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(e2e.config.ts)",
    "to": "automating-e2e-test-execution",
@@ -838,6 +926,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`e2e.config.ts`」"
   },
   {
+   "id": "R-078",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(services)",
    "to": "automating-e2e-test-execution",
@@ -849,6 +938,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/services/`」"
   },
   {
+   "id": "R-079",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/data.ts)",
    "to": "automating-e2e-test-execution",
@@ -860,6 +950,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/data.ts`」"
   },
   {
+   "id": "R-080",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/fixtures.ts)",
    "to": "automating-e2e-test-execution",
@@ -871,6 +962,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/fixtures.ts`」"
   },
   {
+   "id": "R-081",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/auth.setup.e2e.ts)",
    "to": "automating-e2e-test-execution",
@@ -882,6 +974,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/auth.setup.e2e.ts`」"
   },
   {
+   "id": "R-082",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/users.mjs)",
    "to": "automating-e2e-test-execution",
@@ -893,6 +986,7 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/users.mjs`)」"
   },
   {
+   "id": "R-083",
    "from": "setting-up-e2e-test-harness",
    "output": "準備情報",
    "to": "setting-up-e2e-test-data",
@@ -904,6 +998,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:185 「E2E テストを実行する仕組み | 既存のファイル | 必須 | …`info/準備情報.json`、…(setting-up-e2e-test-harness が作る) | 中止する(step 2-4)」"
   },
   {
+   "id": "R-084",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(e2e.config.ts)",
    "to": "setting-up-e2e-test-data",
@@ -915,6 +1010,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:185 「`e2e.config.ts`、…(setting-up-e2e-test-harness が作る)」"
   },
   {
+   "id": "R-085",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(package.json)",
    "to": "setting-up-e2e-test-data",
@@ -926,6 +1022,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:185 「`package.json`、…(setting-up-e2e-test-harness が作る)」"
   },
   {
+   "id": "R-086",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/users.mjs)",
    "to": "setting-up-e2e-test-data",
@@ -937,6 +1034,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:185 「`lib/users.mjs`、…(setting-up-e2e-test-harness が作る)」"
   },
   {
+   "id": "R-087",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(DB の操作の準備の確かめ)",
    "to": "setting-up-e2e-test-data",
@@ -948,6 +1046,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:185 「`lib/準備の確かめ.e2e.ts`、…(setting-up-e2e-test-harness が作る)」"
   },
   {
+   "id": "R-088",
    "from": "setting-up-e2e-test-harness",
    "output": "npm の部品のフォルダ",
    "to": "setting-up-e2e-test-data",
@@ -959,6 +1058,7 @@
    "evidence": "setting-up-e2e-test-data/SKILL.md:185 「`node_modules/`(setting-up-e2e-test-harness が作る)」"
   },
   {
+   "id": "R-089",
    "from": "setting-up-e2e-test-harness",
    "output": null,
    "to": "setting-up-e2e-test-data",
@@ -970,76 +1070,83 @@
    "evidence": "setting-up-e2e-test-harness/SKILL.md:603 「setting-up-e2e-test-data を、その工程のテストケースの md で実行し直してから、もう一度依頼する」"
   },
   {
+   "id": "R-090",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(e2e.config.ts)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/e2e.config.ts",
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "testing-ui-with-worst-case-data/SKILL.md:141 「準備の一式は、設定のファイル `e2e.config.ts`、…」(DB の道のときだけ。references/記入の書き方.md:21 「setting-up-e2e-test-harness が作る一式…を、次の 8 つともそろえて持つときだけ」)"
+   "evidence": "testing-ui-with-worst-case-data/SKILL.md:142 「準備の一式は、設定のファイル `e2e.config.ts`、…」(DB の道のときだけ。references/記入の書き方.md:21 「setting-up-e2e-test-harness が作る一式…を、次の 8 つともそろえて持つときだけ」)"
   },
   {
+   "id": "R-091",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(e2e を呼ぶスクリプト)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/lib/run-e2e.mjs",
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "testing-ui-with-worst-case-data/SKILL.md:141 「`lib/run-e2e.mjs`」"
+   "evidence": "testing-ui-with-worst-case-data/SKILL.md:142 「`lib/run-e2e.mjs`」"
   },
   {
+   "id": "R-092",
    "from": "setting-up-e2e-test-harness",
    "output": "準備情報",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/info/準備情報.json",
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "testing-ui-with-worst-case-data/SKILL.md:141 「`データ.db` を持つ `info/準備情報.json`」"
+   "evidence": "testing-ui-with-worst-case-data/SKILL.md:142 「`データ.db` を持つ `info/準備情報.json`」"
   },
   {
+   "id": "R-093",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/auth.setup.e2e.ts)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/lib/auth.setup.e2e.ts",
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "testing-ui-with-worst-case-data/SKILL.md:141 「ログインの状態を保存する setup」、references/記入の書き方.md:31 「`lib/auth.setup.e2e.ts`」"
+   "evidence": "testing-ui-with-worst-case-data/SKILL.md:142 「ログインの状態を保存する setup」、references/記入の書き方.md:31 「`lib/auth.setup.e2e.ts`」"
   },
   {
+   "id": "R-094",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/users.mjs)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/lib/users.mjs",
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "testing-ui-with-worst-case-data/SKILL.md:141 「利用者を役割で引く `lib/users.mjs`」"
+   "evidence": "testing-ui-with-worst-case-data/SKILL.md:142 「利用者を役割で引く `lib/users.mjs`」"
   },
   {
+   "id": "R-095",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(lib/data.ts)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/lib/data.ts",
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "testing-ui-with-worst-case-data/SKILL.md:141 「汎用の DB の操作を書いた `lib/data.ts`」"
+   "evidence": "testing-ui-with-worst-case-data/SKILL.md:142 「汎用の DB の操作を書いた `lib/data.ts`」"
   },
   {
+   "id": "R-096",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(services)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/lib/services/",
    "kind": "受け渡し",
    "required": false,
@@ -1047,10 +1154,11 @@
    "evidence": "testing-ui-with-worst-case-data/references/記入の書き方.md:33 「DB のサービス | …`lib/services/` の `defineService` が yield する値に、DB の操作…を持つサービス」"
   },
   {
+   "id": "R-097",
    "from": "setting-up-e2e-test-harness",
    "output": "準備のファイル(package.json)",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/package.json",
    "kind": "受け渡し",
    "required": false,
@@ -1058,10 +1166,11 @@
    "evidence": "testing-ui-with-worst-case-data/references/記入の書き方.md:28 「テストの道具 | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち」"
   },
   {
+   "id": "R-098",
    "from": "setting-up-e2e-test-harness",
    "output": "npm の部品のフォルダ",
    "to": "testing-ui-with-worst-case-data",
-   "input": null,
+   "input": "E2E テストの準備の一式",
    "path": "e2e/node_modules",
    "kind": "受け渡し",
    "required": false,
@@ -1069,6 +1178,7 @@
    "evidence": "testing-ui-with-worst-case-data/references/記入の書き方.md:28 「`node_modules/e2e/package.json` がある」"
   },
   {
+   "id": "R-099",
    "from": "testing-skill-with-template",
    "output": "判定の記録",
    "to": "designing-skill-test-cases",
@@ -1080,6 +1190,7 @@
    "evidence": "designing-skill-test-cases/SKILL.md:41 「`<出力先のフォルダ>/*/判定の記録.md`(実行日時のフォルダの直下)」"
   },
   {
+   "id": "R-100",
    "from": "testing-skill-with-template",
    "output": "判定の記録",
    "to": "drawing-skill-factory-figure",
@@ -1091,6 +1202,7 @@
    "evidence": "drawing-skill-factory-figure/SKILL.md:125 「判定の記録は判定の結果の図」、skill-making-flow-rule.md:144"
   },
   {
+   "id": "R-101",
    "from": "testing-skill-with-template",
    "output": "判定の記録",
    "to": "fixing-skill",
@@ -1102,6 +1214,7 @@
    "evidence": "fixing-skill/SKILL.md:3 「testing-skill-with-template が書いた判定の記録か」、:33 「判定の記録のパス」"
   },
   {
+   "id": "R-102",
    "from": "testing-skill-with-template",
    "output": "実行の記録",
    "to": "fixing-skill",
@@ -1113,6 +1226,7 @@
    "evidence": "fixing-skill/SKILL.md:38 「任意(出どころの文書が判定の記録のときだけ読む)」"
   },
   {
+   "id": "R-103",
    "from": "testing-skill-with-template",
    "output": "判定の記録",
    "to": "fixing-test-plan",
@@ -1124,6 +1238,7 @@
    "evidence": "fixing-test-plan/SKILL.md:89 「testing-skill-with-template が書いた判定の記録のパスを教えてください」"
   },
   {
+   "id": "R-104",
    "from": "testing-skill-with-template",
    "output": "実行の記録",
    "to": "fixing-test-plan",
@@ -1135,6 +1250,7 @@
    "evidence": "fixing-test-plan/SKILL.md:32 「判定の記録があるフォルダの `<シナリオの番号>-<何回目か>-実行の記録.md`…|中止する」"
   },
   {
+   "id": "R-105",
    "from": "testing-skill-with-template",
    "output": "シナリオテストの結果の表示",
    "to": "updating-skill-factory-ui-state",
@@ -1143,9 +1259,10 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:66"
+   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:66 「`**<テスト対象のスキルの名前> のシナリオテストを実行しました**` と、その下の「- 結果: …」 | testing-skill-with-template」"
   },
   {
+   "id": "R-106",
    "from": "testing-ui-with-worst-case-data",
    "output": "プロジェクトが持つ部品の記録",
    "to": "setting-up-e2e-test-data",
@@ -1157,10 +1274,11 @@
    "evidence": "setting-up-e2e-test-data/references/準備情報の雛形.md:28 「準備情報を作り直すときは、`file` が `screens/` で始まる件(testing-ui-with-worst-case-data が足す)を残す」"
   },
   {
+   "id": "R-107",
    "from": "testing-ui-with-worst-case-data",
    "output": "プロジェクトが持つ部品の記録",
    "to": "setting-up-e2e-test-harness",
-   "input": null,
+   "input": "既にある準備情報",
    "path": "e2e/info/準備情報.json",
    "kind": "戻る",
    "required": false,
@@ -1168,6 +1286,7 @@
    "evidence": "setting-up-e2e-test-harness/references/準備情報の雛形.md:28 「準備情報を作り直すときは、`file` が `screens/` で始まる件(testing-ui-with-worst-case-data が足す)を残す」"
   },
   {
+   "id": "R-108",
    "from": "testing-ui-with-worst-case-data",
    "output": null,
    "to": "setting-up-e2e-test-harness",

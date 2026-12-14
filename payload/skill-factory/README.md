@@ -76,7 +76,7 @@
 | パス | 中身 |
 |---|---|
 | `.claude/rules/` | 規約 8 フォルダ。text-writing、thinking、skill-or-rule、behavior、rule-writing、hook-writing、skill-writing(規約、雛形の規約、雛形、完成例)、skill-making-flow(8 段階の流れ)。規約ごとの責務は `docs/各規約の要件.md` にある |
-| `.claude/skills/` | スキル 15 本。段階が使う 10 本(defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan)と、hook と fixing-skill が呼ぶ補助の 3 本(checking-markdown-document-with-rules、fixing-markdown-document、rewrite-pink-elephants)と、確認と承認の画面のための 2 本(updating-skill-factory-ui-state、drawing-skill-factory-figure。実体は `output/` の下) |
+| `.claude/skills/` | 配布物では、スキル 18 本。段階が使う 10 本(defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan)と、checking-skill-with-template が使う generating-skill-guide と、スキル作成の規約を改訂する revising-skill-writing-rule と、本日の成果を報告する reporting-daily-results と、hook が呼ぶ補助の 3 本(checking-markdown-document-with-rules、fixing-markdown-document、rewrite-pink-elephants)と、確認と承認の画面のための 2 本(updating-skill-factory-ui-state、drawing-skill-factory-figure。実体は `output/` の下) |
 | `.claude/hooks/` | hook 3 本 |
 | `.claude/settings.json` | hook 3 本の登録 |
 | `output/` | 作業のフォルダ `output/<開始日時>/`。要件定義書.md、聞き取りの記録.md、テストの見本/、分割設計書.md、ui/ と、スキルごとのフォルダ `skills/<スキルの名前>/`(SKILL.md、references/、scripts/、構成の案.md、tests/)を持つ |

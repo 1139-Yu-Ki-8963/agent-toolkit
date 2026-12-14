@@ -59,3 +59,16 @@ test("種類「戻る」の輪は止めない", () => {
   });
   assert.notEqual(r.out.includes("輪になっています"), true, r.out);
 });
+
+test("流れの外から受け取るのに、つながる目的を挙げていない目的を止める", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catalog-data-"));
+  for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
+  const p = path.join(dir, "目的.json");
+  const j = JSON.parse(fs.readFileSync(p, "utf8"));
+  for (const d of j.domains) for (const g of d.goals) if (g.name === "E2E テストを流す") delete g.after;
+  fs.writeFileSync(p, JSON.stringify(j));
+  const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, CATALOG_DATA_DIR: dir }, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /after に挙げていません/);
+});
