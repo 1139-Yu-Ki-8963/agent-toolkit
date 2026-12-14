@@ -79,6 +79,11 @@ function optionKey(option) {
   return valueKey(option) ?? squash(option);
 }
 
+// 違う規則の案を比べる鍵。属性や要素を持つ案(「<」か「=」がある案)は、宣言が同じでも属性の違いで直る違反が違うので、全文で比べる。
+function strictKey(option) {
+  return /[<=]/.test(String(option ?? "")) ? squash(option) : optionKey(option);
+}
+
 function undefinedVars(option, defined) {
   // 案が変数を足して使う直しを、定義のない変数としないため、案の中で「--名前:」と定義している名前を集める。
   const own = new Set([...String(option ?? "").matchAll(/(?<![\w-])(--[A-Za-z0-9_-]+)\s*:/g)].map((m) => m[1]));
@@ -104,7 +109,9 @@ function placeKey(f) {
 function sameFix(a, b) {
   if (("url" in a) !== ("url" in b)) return false;
   // 案の順と、空白の並びと書き方の違いを、違う直しとしないため、案の鍵を並べ替えた集まりで比べる。
-  const set = (f) => JSON.stringify(optionsOf(f).map(optionKey).sort());
+  // 違う規則の 2 件の比べ方は、merge-findings.js のまとめ方にそろえる。
+  const key = a.rule_id === b.rule_id ? optionKey : strictKey;
+  const set = (f) => JSON.stringify(optionsOf(f).map(key).sort());
   if (set(a) !== set(b)) return false;
   if ("url" in a) return placeKey(a) === placeKey(b);
   // 照合者の返り値は line_end を持たないため、line_end がないときは line を行の範囲の終わりとする。
@@ -213,4 +220,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { problemOf, insertProblemOf, checkFile, squash, optionsOf, valueKey, optionKey, undefinedVars, varProblemOf, placeKey, duplicates };
+module.exports = { problemOf, insertProblemOf, checkFile, squash, optionsOf, valueKey, optionKey, strictKey, undefinedVars, varProblemOf, placeKey, duplicates };

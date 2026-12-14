@@ -36,6 +36,15 @@ t("直さないと決めた箇所の一覧の引用と規則の観点に当た�
 t("今の DESIGN.md にない規則と消した規則の指摘は規則が消えた", x.rule_removed.map((v) => v.number).join() === "6");
 t("両方にある指摘は残っているで、番号を前のまま変えない", x.remaining.length === 1 && x.remaining[0].number === 2 && x.remaining[0].status === "残っている");
 t("前になくて今ある指摘は新しく出たで、すべての回の最も大きい番号の続きを付ける", x.new.map((v) => v.number).join() === "11,12" && x.new.every((v) => v.status === "新しく出た"));
+{
+  const { compare } = require(S);
+  const scope = { ruleIds: new Set(["Colors-01", "Layout-01"]), checked: ["a.css"], urls: [], notFix: [] };
+  const one = (n, id, keys) => ({ ...f(n, id, "x"), line: 1, match_keys: keys });
+  const joined = compare([one(1, "Colors-01", ["a"]), one(2, "Layout-01", ["b"])], [one(1, "Colors-01", ["a", "b"])], 2, scope);
+  t("前の回の 2 件が 1 件にまとまっても、直ったにせず、前の回の番号を残す", joined.fixed.length === 0 && joined.remaining.length === 1 && joined.remaining[0].previous_numbers.join() === "2");
+  const split = compare([one(1, "Colors-01", ["a", "b"])], [one(1, "Colors-01", ["a"]), one(2, "Layout-01", ["b"])], 1, scope);
+  t("前の回の 1 件が 2 件に分かれたときは、新しく出たにせず、残っているにする", split.new.length === 0 && split.remaining.map((v) => v.number).join() === "1,2");
+}
 const s = r.status === 0 ? JSON.parse(r.stdout) : {};
 t("4 つに分けた番号と残りの件数を標準出力に出す", s.fixed.join() === "1,3,10" && s.out_of_range.join() === "4" && s.not_fix.join() === "5" && s.rule_removed.join() === "6" && s.remaining_count === 3);
 const scr = { ...f(8, "Colors-01", ""), url: "http://localhost/a", width: 375, selector: ".x", photo: "p.png", file_guessed: true };

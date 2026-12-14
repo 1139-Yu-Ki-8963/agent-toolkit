@@ -24,8 +24,8 @@ const arr = (o, name) => {
   ng(name, `欄「${name}」が配列でない`, `欄「${name}」を配列にする(0 件のときは [])`);
   return [];
 };
-// unresolved の reason は、この 4 つの閉じた選択肢から選ぶ
-const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない'];
+// unresolved の reason は、この 5 つの閉じた選択肢から選ぶ
+const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない', '直す前の文も直した後の文もファイルにない'];
 
 if (!plan || typeof plan !== 'object' || Array.isArray(plan)) stop(1, '直しの案.json がオブジェクトでない。', '「直しの案の JSON の形」の章の形で直しの案.json を書き直してから、もう一度実行する。');
 for (const k of ['folder', 'project']) if (!text(plan[k])) ng(k, `欄「${k}」が空でない文字の値でない`, `欄「${k}」に絶対パスを書く`);
@@ -55,7 +55,7 @@ unresolved.forEach((u, i) => {
   const w = `unresolved[${i}]`;
   if (!int(u?.number)) ng(`${w}.number`, 'number が整数でない', '指摘の番号を書く');
   else put(u.number, 'unresolved');
-  if (!REASONS.includes(u?.reason)) ng(`${w}.reason`, `reason「${u?.reason}」が決めた 4 つのどれでもない`, `reason を ${REASONS.map((r) => `「${r}」`).join('、')} のどれかにする`);
+  if (!REASONS.includes(u?.reason)) ng(`${w}.reason`, `reason「${u?.reason}」が決めた 5 つのどれでもない`, `reason を ${REASONS.map((r) => `「${r}」`).join('、')} のどれかにする`);
   for (const k of ['url', 'where', 'guessed_file']) if (typeof u?.[k] !== 'string') ng(`${w}.${k}`, `${k} が文字の値でない`, `${k} を書く`);
   if (!Array.isArray(u?.width)) ng(`${w}.width`, 'width が配列でない', '要素の width を写す');
 });

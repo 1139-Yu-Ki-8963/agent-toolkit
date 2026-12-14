@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を足す指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則でも同じ箇所の同じ直しと、同じ箇所で fix_before が同じ直し(案の集まりが違っても、案を合わせる)を 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
+// 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を足す指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
 // 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] "<照合者の返り値のファイルのパス>"...
 // 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、照合者の返り値のファイル
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>。標準出力に件数の JSON({total, excluded, dropped, by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
 const path = require("path");
-const { problemOf, squash, optionsOf, undefinedVars, optionKey, duplicates } = require("./check-findings.js");
+const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, duplicates } = require("./check-findings.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/merge-findings.js があるかと、DESIGN.md を読めるかを確かめてから、もう一度依頼する。`); };
 
@@ -296,30 +296,29 @@ function merge(lists, rules, opts = {}) {
     undefined_vars: unionList(c.members.flatMap((m) => m.undef)),
   }));
   const kept = clusters.filter((c) => !c.dropped);
-  const optionSet = (c) => JSON.stringify(c.options.map(optionKey).sort());
-  // 1 つの箇所に 2 つの規則が当たっても、同じ直しを 2 件にしないため、違う規則の塊の案の集まりと場所を比べる。
-  const sameFix = (a, b) => isScreen(a.rep.f) === isScreen(b.rep.f) && optionSet(a) === optionSet(b) &&
+  const samePlaceOfFix = (a, b) => isScreen(a.rep.f) === isScreen(b.rep.f) &&
     (isScreen(a.rep.f) ? samePlaceOnScreen(a.rep.f, b.rep.f) : a.rep.f.file === b.rep.f.file && overlap(a, b));
-  // 案の集まりが違っても、同じ箇所の直しを 1 件にし、ユーザーが同じ箇所に 2 回答えないようにするため、直す箇所が同じ塊もまとめる。
-  const sameBefore = (a, b) => !isScreen(a.rep.f) && !isScreen(b.rep.f) && a.rep.f.file === b.rep.f.file &&
-    squash(a.rep.f.fix_before) !== "" && sameTarget(a.rep.f, b.rep.f) && overlap(a, b);
   const ruleOrder = (c) => [sectionOrder(byId.get(c.rep.f.rule_id).section), ruleNumber(c.rep.f.rule_id)];
-  const merged = groups(kept, (a, b) => sameFix(a, b) || sameBefore(a, b)).map((group) => {
-    // DESIGN.md の節の順と規則の番号の順で最も前の規則を主の規則にするため、塊を並べる。
-    group.sort((a, b) => ruleOrder(a)[0] - ruleOrder(b)[0] || ruleOrder(a)[1] - ruleOrder(b)[1]);
-    const main = group[0];
-    const seen = new Set();
-    const options = [];
-    for (const c of group) {
-      for (const o of c.options) {
-        if (seen.has(optionKey(o))) continue;
-        seen.add(optionKey(o));
-        options.push(o);
-      }
+  // 違う規則の塊は、同じ箇所で、すべての塊に共通する案があるときだけ 1 件にする。片方の規則の違反だけを消す案が残ると、その案で直したあとに、もう片方の違反が残るため、まとめた指摘の案は共通の案だけにする。共通の案がない塊は、別の指摘にして same_place_numbers で結ぶ。
+  // DESIGN.md の節の順と規則の番号の順で最も前の規則を主の規則にするため、塊を、その順に見る。
+  const bundles = [];
+  for (const c of [...kept].sort((a, b) => ruleOrder(a)[0] - ruleOrder(b)[0] || ruleOrder(a)[1] - ruleOrder(b)[1])) {
+    // 宣言「名前: 値」だけを比べると、属性だけが違う案が同じ案になり、片方の違反を消す直しが消えるので、違う規則の案は strictKey で比べる。
+    const keys = new Set(c.options.map(strictKey));
+    const hit = bundles.find((g) => g.members.some((m) => samePlaceOfFix(m, c)) && [...g.common].some((k) => keys.has(k)));
+    if (hit) {
+      hit.members.push(c);
+      hit.common = new Set([...hit.common].filter((k) => keys.has(k)));
+    } else {
+      bundles.push({ members: [c], common: keys });
     }
+  }
+  const merged = bundles.map(({ members: group, common }) => {
+    const main = group[0];
+    const options = main.options.filter((o) => common.has(strictKey(o)));
     let reason = main.rep.f.fix_reason;
     if (options.length !== main.options.length) {
-      reason = `直し方の案は ${options.length} つとする(同じ箇所のほかの規則の案を合わせた)。${unionList(group.map((c) => squash(c.rep.f.fix_reason))).join(" ")}`;
+      reason = `直し方の案は ${options.length} つとする(まとめた規則のすべてに共通する案だけを残した)。${unionList(group.map((c) => squash(c.rep.f.fix_reason))).join(" ")}`;
     }
     const rule = byId.get(main.rep.f.rule_id);
     const related = [];

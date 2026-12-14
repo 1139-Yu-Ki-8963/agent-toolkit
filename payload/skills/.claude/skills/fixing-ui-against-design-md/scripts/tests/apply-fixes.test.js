@@ -77,6 +77,16 @@ check("1 行目にも字下げを持つ前の文と後の文も、ファイル�
 check("行頭の空白を除いても 2 回以上当たる前の文は、「ない」で終了コード 1", [ed([1], "  color: #333;\n}", "  color: #222;\n}", 1, "    }\n")], 1, (o, out) => o.edits[0].status === "ない" && out === CSS, { src: CSS, ext: ".css" });
 check("直した後のファイルの行の番号を line_after に出す", [ed([1], "<span style={{ fontWeight: 700 }}>b</span>", "<span style={{ fontWeight: 400 }}>b</span>"), ed([2], "  padding: '8px',", "  padding: '8px',\n  margin: 0,")], 0, (o) => o.edits[0].line === 11 && o.edits[0].line_after === 12 && o.edits[1].line_after === 2);
 check("insert_after を持たない insert と、知らない kind は、終了コード 2", [{ numbers: [1], kind: "insert", after: "a {}" }, { numbers: [2], kind: "move", quote: "a", occurrence: 1, before: "a", after: "b" }], 2, null);
+const crlf = (s) => s.replace(/\n/g, "\r\n");
+const CR = crlf("<div>\n  <p>a</p>\n  <p>b</p>\n</div>\n");
+const one = ed([1], "  <p>a</p>", "  <p>x</p>");
+const many = ed([2], "  <p>a</p>\n  <p>b</p>", "  <p>c</p>\n  <p>d</p>");
+check("CRLF のファイルの 1 行の直しは、CRLF のまま書く", [one], 0, (o, out) => out === CR.replace("<p>a", "<p>x") && o.written === true, { src: CR, ext: ".html" });
+check("CRLF のファイルの複数行の直しは、LF の前の文で当て、CRLF のまま書く", [many], 0, (o, out) => out === crlf("<div>\n  <p>c</p>\n  <p>d</p>\n</div>\n") && o.edits[0].line === 2 && o.edits[0].line_after === 2, { src: CR, ext: ".html" });
+check("CRLF のファイルで、直しの組の文が CRLF のときも当てる", [ed([2], crlf("  <p>a</p>\n  <p>b</p>"), crlf("  <p>c</p>\n  <p>d</p>"))], 0, (o, out) => out === crlf("<div>\n  <p>c</p>\n  <p>d</p>\n</div>\n"), { src: CR, ext: ".html" });
+check("CRLF のファイルで、字下げだけが違う複数行の前の文も当てる", [ed([2], "<p>a</p>\n<p>b</p>", "<p>c</p>\n<p>d</p>")], 0, (o, out) => out === crlf("<div>\n  <p>c</p>\n  <p>d</p>\n</div>\n"), { src: CR, ext: ".html" });
+check("CRLF のファイルに足す CSS も CRLF にする", [ins([1], "a {", "  color: red;")], 0, (o, out) => out === crlf("a {\n  color: red;\n}\n"), { src: crlf("a {\n}\n"), ext: ".css" });
+check("改行の混ざったファイルは、直していない行の改行を変えない", [ed([1], "c\nd", "C\nD")], 0, (o, out) => out === "a\nb\r\nC\r\nD\r\ne\n", { src: "a\nb\r\nc\r\nd\r\ne\n", ext: ".html" });
 t("引数が 1 つは、終了コード 2", run([path.join(D, "画面-1.tsx")]).status === 2, "引数 1 つ");
 t("読めないファイルは、終了コード 2", run([path.join(D, "none.tsx"), path.join(D, "none.json")]).status === 2, "読めない");
 for (const [name, args] of [["引数が 1 つ", [path.join(D, "画面-1.tsx")]], ["読めないファイル", [path.join(D, "none.tsx"), path.join(D, "none.json")]]]) { const r = run(args); t(`${name}のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す`, r.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr), r.stderr.trim()); }

@@ -93,6 +93,10 @@ const onlyNone = (ch) => ch.lines.filter((l) => l.trim() !== '').map((l) => l.tr
 const blocks = (ch) => ch.lines.map((l) => l.match(/^\*\*(\d+)\. (.*?)(\*\*)?\s*$/)).filter(Boolean).map((m) => ({ number: Number(m[1]), title: m[2] }));
 const listText = (xs) => (xs.length > 0 ? xs.join('、') : 'なし');
 
+const relatedIds = (f) => (f.related_rules ?? []).map((r) => r.rule_id);
+// Colors-1 が Colors-10 の行に当たらないように、番号の後ろに数字がないことを見る。
+const hasId = (line, id) => new RegExp(`${id}(?!\\d)`).test(line ?? '');
+
 export function check(md, input, list, ranks, dropped) {
   const errors = [];
   const re = input.調べ直しか === '調べ直し';
@@ -130,6 +134,18 @@ export function check(md, input, list, ranks, dropped) {
     if (b.length !== w.length || b.some((x, k) => x.number !== w[k])) errors.push(`章「${name}」の「**<通し番号>. <重さ>**」の塊の番号(${listText(b.map((x) => x.number))})を、一覧の JSON の番号(${w.join('、')})と同じ数と順にする`);
     const byNum = new Map(findings.map((f) => [f.number, f]));
     for (const x of b) if (byNum.has(x.number) && x.title !== byNum.get(x.number).weight) errors.push(`章「${name}」の塊 ${x.number} の重さ「${oneLine(x.title)}」を、一覧の JSON の weight「${byNum.get(x.number).weight}」にする`);
+    // まとめた規則の番号が一覧から抜けると、その違反がユーザーに見えなくなるので、塊の行「- 同じ直しで合う規則: 」がすべての番号を持つかを見る。
+    let cur = null;
+    const lineOf = new Map();
+    for (const l of ch.lines) {
+      const h = l.match(/^\*\*(\d+)\. /);
+      if (h) cur = Number(h[1]);
+      else if (cur !== null && l.startsWith('- 同じ直しで合う規則: ')) lineOf.set(cur, `${lineOf.get(cur) ?? ''}${l}`);
+    }
+    for (const f of findings) {
+      const lack = relatedIds(f).filter((id) => !hasId(lineOf.get(f.number), id));
+      if (lack.length > 0) errors.push(`章「${name}」の塊 ${f.number} に、行「- 同じ直しで合う規則: 」で ${lack.join('、')} を書く`);
+    }
   };
   if (re) {
     countBlocks('新しく出た', list.filter((f) => f.status === '新しく出た'));
@@ -143,6 +159,14 @@ export function check(md, input, list, ranks, dropped) {
         const got2 = ch.lines.map((l) => l.match(/^- (\d+)\. /)).filter(Boolean).map((m) => Number(m[1]));
         const w = sorted(rest);
         if (got2.length !== w.length || got2.some((x, k) => x !== w[k])) errors.push(`章「残っている」の「- <番号>. 」の行の番号(${listText(got2)})を、一覧の JSON の status が「残っている」の番号(${w.join('、')})と同じ数と順にする`);
+        for (const f of rest) {
+          const line = ch.lines.find((l) => l.startsWith(`- ${f.number}. `));
+          const lack = relatedIds(f).filter((id) => !hasId(line, id));
+          if (line && lack.length > 0) errors.push(`章「残っている」の番号 ${f.number} の行に、まとめた規則の番号 ${lack.join('、')} を書く`);
+          // まとめた前の回の番号が抜けると、その番号がどの章にも出なくなる。
+          const nums = f.previous_numbers ?? [];
+          if (line && nums.length > 0 && !line.includes(`前の回の番号 ${nums.join('、')} をまとめた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${nums.join('、')} をまとめた」を書く`);
+        }
       }
     }
   } else {

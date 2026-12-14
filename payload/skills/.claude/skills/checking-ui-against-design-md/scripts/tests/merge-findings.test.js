@@ -137,9 +137,24 @@ t("案を合わせたときは、理由の文が案の数を持つ", scr.length 
 t("checked_by を、まとめた指摘のすべての材料にする", scr.length === 1 && ["measure", "photo"].every((x) => scr[0].checked_by.includes(x)));
 const l11 = hm.filter((x) => x.line === 11);
 const c11 = l11.find((x) => x.rule_id === "Colors-01");
-t("同じ箇所の違う規則で fix_before が同じ 2 件は、案の集まりが違っても 1 件にまとめ、案を合わせ、related_rules に入れる", !!c11 && c11.related_rules && c11.related_rules[0].rule_id === "Colors-02" && Array.isArray(c11.fix_after) && c11.fix_after.length === 2 && c11.fix_reason.startsWith("直し方の案は 2 つとする"));
+const d11 = l11.find((x) => x.rule_id === "Colors-02");
+t("同じ箇所の違う規則で fix_before が同じでも、共通する案がない 2 件はまとめない", !!c11 && !!d11 && !c11.related_rules && !d11.related_rules && c11.fix_after !== d11.fix_after);
 const e11 = l11.find((x) => x.rule_id === "Elevation-01");
-t("同じ行の違う規則で fix_before が違う 2 件は、互いの番号を same_place_numbers に持つ", l11.length === 2 && !!e11 && c11.same_place_numbers.includes(e11.number) && e11.same_place_numbers.includes(c11.number));
+t("同じ行の違う規則の違う直しは、互いの番号を same_place_numbers に持つ", l11.length === 3 && !!e11 && c11.same_place_numbers.includes(e11.number) && c11.same_place_numbers.includes(d11.number) && e11.same_place_numbers.includes(c11.number));
+// アイコンだけの操作の 1 行に、名前がない違反と tabindex="-1" の違反が 2 つある。名前を足すだけの案は、tabindex の違反を残す。
+const iconLine = `<a><span class="icon-back" tabindex="-1" onclick="back()"></span></a>`;
+const named = iconLine.replace("<span ", '<span title="戻る" aria-label="戻る" ');
+const reachable = iconLine.replace(' tabindex="-1"', "");
+const both = named.replace(' tabindex="-1"', "");
+const icon = (rule_id, fix_after) => ({ ...k, file: "icon.html", rule_id, rule_viewpoint: rule_id, line: 1, quote: iconLine, fix_before: iconLine, fix_after });
+const mergeIcon = (name, x, y) => { const o = path.join(D, `${name}.json`); run(["--design", design, "--out", o, w(`${name}-1.json`, x), w(`${name}-2.json`, y)]); return JSON.parse(fs.readFileSync(o, "utf8")); };
+const split = mergeIcon("icon-split", [icon("Colors-01", named), icon("Colors-02", reachable)], [icon("Colors-01", named), icon("Colors-02", reachable)]);
+t("片方の違反だけを消す案の 2 つの規則は、2 件に分ける", split.length === 2 && split.map((x) => x.rule_id).join() === "Colors-01,Colors-02" && split.every((x) => !x.related_rules && x.decision_needed === false) && split[0].same_place_numbers.includes(split[1].number));
+const styled = (s) => s.replace("<span ", '<span style="width: 16px;" ');
+const sameDecl = mergeIcon("icon-style", [icon("Colors-01", styled(named)), icon("Colors-02", styled(reachable))], [icon("Colors-01", styled(named))]);
+t("宣言が同じで属性が違う案の 2 つの規則は、2 件に分ける", sameDecl.length === 2 && sameDecl.every((x) => !x.related_rules));
+const joined = mergeIcon("icon-both", [icon("Colors-01", [named, both]), icon("Colors-02", both)], [icon("Colors-01", named)]);
+t("両方の違反を消す共通の案があるときは、1 件にまとめ、共通の案だけを残す", joined.length === 1 && joined[0].fix_after === both && joined[0].decision_needed === false && joined[0].related_rules[0].rule_id === "Colors-02");
 const { reindent } = require(path.join(__dirname, "..", "merge-findings.js"));
 t("案の各行の字下げを、fix_before の 1 行目の字下げにそろえる", reindent("      border: 0,\n        color: red,", "    border: 1px,") === "    border: 0,\n      color: red,");
 const io = path.join(D, "indent.json");

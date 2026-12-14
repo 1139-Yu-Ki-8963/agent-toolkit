@@ -105,6 +105,16 @@ const DROPPED = [{ rule_id: 'Colors-02', file: 'src/a.css', line: 9, problem: 'p
 const DROP_LINE = '- Colors-02 `src/a.css:9` p(案が書いた定義のない CSS の変数: --x)';
 const first = (over = {}) => make({ list: LIST, ranks: RANKS, dropped: DROPPED, md: firstMd({ drops: DROP_LINE, ...over }) });
 
+test('まとめた規則の番号が塊にないときは、1 で番号を示し、あるときは 0', () => {
+  const list = [{ ...LIST[0], related_rules: [{ rule_id: 'Accessibility-10' }] }, LIST[1]];
+  const at = (line) => make({ list, ranks: RANKS, dropped: DROPPED, md: firstMd({ drops: DROP_LINE, findings: `${finding(1, '直す', line)}\n${finding(2, 'できれば直す')}` }) });
+  const ng = run(at(''));
+  assert.equal(ng.status, 1);
+  assert.ok(ng.stderr.includes('Accessibility-10'), ng.stderr);
+  const ok = run(at('\n- 同じ直しで合う規則: Accessibility-10(DESIGN.md の 40 行目)「x」'));
+  assert.equal(ok.status, 0, ok.stderr);
+});
+
 // 外れの 1 件ごとに、終了コード 1、標準エラーの 2 行、理由の行が当たる語を持つことを確かめる。
 const fails = (tmp, word) => {
   const r = run(tmp);

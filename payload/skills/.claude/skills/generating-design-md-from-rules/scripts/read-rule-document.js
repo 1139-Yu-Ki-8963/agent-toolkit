@@ -116,8 +116,18 @@ function sourceOf(projectDir, target) {
   return posix(abs);
 }
 
+// Markdown の表の区切りの行(| --- | :--: |)。水平線の「---」と区別するため、「|」を持つ行だけとする。
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+// 引用の中の表も外すため、行の頭の「>」を除いて見る。
+const isTableRule = (t) => { const s = t.replace(/^(?:\s*>)+/, ""); return s.includes("|") && TABLE_RULE.test(s); };
+
 function sentencesOf(file, text, out) {
-  for (const l of bodyLines(text)) {
+  const lines = bodyLines(text);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    // 表の見出しの行(次の行が区切りの行)の「推奨」などは列の名前で、決まりではないので、区切りの行とともに外す。
+    const next = lines[i + 1];
+    if (isTableRule(l.text) || (next && next.line === l.line + 1 && l.text.includes("|") && isTableRule(next.text))) continue;
     const s = strengthOf(l.text);
     if (s) out.push({ file, line: l.line, text: l.text, weight: s.weight, words: s.words });
   }

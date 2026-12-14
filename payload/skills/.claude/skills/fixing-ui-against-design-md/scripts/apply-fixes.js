@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 画面のファイル 1 つの直しの組(置き換えの組と、CSS を足す組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章
+// 目的: 画面のファイル 1 つの直しの組(置き換えの組と、CSS を足す組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章
 // 引数: "<画面のファイルのパス>" "<直しの組の json のパス>" [--write]
 // 読むもの: <画面のファイルのパス>、<直しの組の json のパス>
 // 書くもの: --write があり、重なりも位置の決まらない組もなく、「書く」の組が 1 つ以上あるときだけ <画面のファイルのパス>。標準出力に {"edits","conflicts","written"} の 1 行の JSON。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -11,9 +11,19 @@ const args = process.argv.slice(2), write = args.includes("--write"), [filePath,
 // 呼び出しの誤りを、直しの組の重なりの 1 と分けて、終了コード 2 で返す
 if (!filePath || !editsPath || args.length !== (write ? 3 : 2)) { console.error("使い方: node apply-fixes.js <画面のファイルのパス> <直しの組の json のパス> [--write]\n理由: apply-fixes.js の引数が、画面のファイルのパスと直しの組の json のパスと --write の形でない。\nユーザーが次にすること: もう一度返事をする。"); process.exit(2); }
 // 読んだものを次の行で入れる
-let text, edits;
+let raw, edits;
 // 読めないファイルを、直しの組の重なりの 1 と分けて、終了コード 2 で返す
-try { text = fs.readFileSync(filePath, "utf8"); edits = JSON.parse(fs.readFileSync(editsPath, "utf8")); } catch { console.error(`読めない: ${filePath} か ${editsPath}\n理由: ${editsPath} が直しの組の配列の形と違うか、${filePath} を読めない。\nユーザーが次にすること: もう一度返事をする。`); process.exit(2); }
+try { raw = fs.readFileSync(filePath, "utf8"); edits = JSON.parse(fs.readFileSync(editsPath, "utf8")); } catch { console.error(`読めない: ${filePath} か ${editsPath}\n理由: ${editsPath} が直しの組の配列の形と違うか、${filePath} を読めない。\nユーザーが次にすること: もう一度返事をする。`); process.exit(2); }
+// 指摘の文の改行は LF で、画面のファイルは CRLF のことがあるので、位置は、ファイルの中身も組の文も LF にそろえて決める。組の文の末尾に残った "\r" も除く
+const text = raw.replace(/\r\n/g, "\n");
+const toLf = (s) => s.replace(/\r\n/g, "\n").replace(/\r$/, "");
+if (Array.isArray(edits)) edits.forEach((e) => ["quote", "before", "after", "insert_after"].forEach((k) => { if (typeof e?.[k] === "string") e[k] = toLf(e[k]); }));
+// ファイルの元の改行を保って書くために、LF にした中身の位置から元の中身の位置を引く表を作る。CRLF の改行の位置は "\r" を指す
+const rawAt = [];
+for (let i = 0; i < raw.length; i++) { rawAt.push(i); if (raw[i] === "\r" && raw[i + 1] === "\n") i++; }
+rawAt.push(raw.length);
+// 後の文の改行を、置き換える箇所の行の改行(その行に改行がなければ、ファイルの最後の改行)にそろえる。改行の混ざったファイルで、直していない行を変えないため
+const eolAt = (i) => { let n = raw.indexOf("\n", i); if (n < 0) n = raw.lastIndexOf("\n"); return n > 0 && raw[n - 1] === "\r" ? "\r\n" : "\n"; };
 // 足す組と置き換えの組で、位置の決め方を分ける
 const isInsert = (e) => e.kind === "insert";
 // 位置を決められない組を、呼び出しの誤りとして返すために、組が numbers(1 つ以上の整数)と kind(省くか "replace" か "insert")を持ち、足す組なら文字列の insert_after(空でもよい)と空でない after を、置き換えの組なら空でない quote と before、1 以上の整数の occurrence、文字列の after を持つかを見る
@@ -48,10 +58,13 @@ const conflicts = [];
 const live = found.filter((f) => f.status === "書く").sort((a, b) => a.start - b.start || a.end - b.end || a.idx - b.idx);
 // 同じ箇所に 2 つの後の文を当てず、置き換える範囲の中に CSS を足さないために、並べた組の 2 つずつについて、後の組の始まりが前の組の終わりより前なら、位置が同じなら「同じ前の文」、ほかは「重なる前の文」を、2 つの組の番号と行の番号とともに conflicts に入れる
 for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length && live[j].start < live[i].end; j++) conflicts.push({ kind: live[i].start === live[j].start && live[i].end === live[j].end ? "同じ前の文" : "重なる前の文", numbers: [...live[i].e.numbers, ...live[j].e.numbers], line: lineAt(text, live[i].start) });
-// 次の行で組を当てるために、当てたあとの中身を、直す前の中身で始める
-let out = text;
+// 次の行で組を当てるために、当てたあとの中身(LF にそろえたもの)と、ファイルに書く中身(元の改行のまま)を、直す前の中身で始める
+let out = text, outRaw = raw;
 // 前の組の置き換えで、まだ当てていない組の位置がずれないために、並べた組を後ろから順に、位置の範囲を後の文か足す CSS に置き換える。前の組を当てたあとの中身で、後の組の位置を探し直さない
-for (const f of [...live].reverse()) out = out.slice(0, f.start) + f.put + out.slice(f.end);
+for (const f of [...live].reverse()) {
+  out = out.slice(0, f.start) + f.put + out.slice(f.end);
+  outRaw = outRaw.slice(0, rawAt[f.start]) + f.put.replace(/\n/g, eolAt(rawAt[f.start])) + outRaw.slice(rawAt[f.end]);
+}
 // 当てたあとの中身での後の文の位置を数えるために、位置のずれの量を 0 で始める
 let delta = 0;
 // 同じキーのどれが直しの組の後の文の中にあるかを見て、直した後の行の番号を出すために、並べた組の順に、ずれの量を足して、当てたあとの中身での後の文の始まりと終わりと番号と、after の 1 行目の位置を決める
@@ -95,7 +108,7 @@ const missing = found.some((f) => f.status === "ない");
 // 重なりを持つ中身と、変えない中身を書かないために、`--write` があり、conflicts も「ない」の組もなく、「書く」の組が 1 つ以上あるときだけ書くと決める
 const canWrite = write && !conflicts.length && !missing && live.length > 0;
 // 直しの組を 1 回の書き込みで当てるために、書くと決めたときは、当てたあとの全文をファイルに 1 回だけ書く
-if (canWrite) fs.writeFileSync(filePath, out);
+if (canWrite) fs.writeFileSync(filePath, outRaw);
 // 親が結果を JSON として読み、報告に直した後の行の番号を書けるように、組ごとの番号と種類と status と直す前と直した後の行の番号、conflicts、書いたかを、1 行の JSON で標準出力に出す。「書く」でない組の行の番号は 0 とする
 console.log(JSON.stringify({ edits: found.map((f) => ({ numbers: f.e.numbers, kind: isInsert(f.e) ? "insert" : "replace", status: f.status, line: f.start === undefined ? 0 : lineAt(text, f.start), line_after: f.after_at === undefined ? 0 : lineAt(out, f.after_at) })), conflicts, written: canWrite }));
 // 親が、まとめ直しの要否を終了コードで決めるために、conflicts か「ない」の組があれば終了コード 1、なければ 0 で終わる

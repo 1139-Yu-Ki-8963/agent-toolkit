@@ -90,6 +90,14 @@ test("出典は、プロジェクトの下ならプロジェクトからの相�
   assert.strictEqual(sourceOf(project, path.join(D, "elsewhere", "color.md")), path.join(D, "elsewhere", "color.md").split(path.sep).join("/"));
 });
 
+test("表の見出しの行と区切りの行は拾わず、表の中身の行は拾う", () => {
+  const f = path.join(D, "table.md");
+  fs.writeFileSync(f, "# 部品\n\n| 用途 | 推奨クラス |\n| --- | --- |\n| 登録 | btn-main を推奨 |\n\n用途 | 必ず使うクラス\n:---|---:\n取消 | btn-sub\n");
+  const r = spawnSync(process.execPath, [S, f, "--fallback", "x"], { encoding: "utf8" });
+  assert.strictEqual(r.status, 0);
+  assert.deepStrictEqual(JSON.parse(r.stdout).sentences.map((s) => s.line), [5]);
+});
+
 test("--project と --source を渡すと source を出し、片方だけなら終了コード 2", () => {
   const p = path.join(D, "proj");
   fs.mkdirSync(path.join(p, "docs"), { recursive: true });
