@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const HEAD_WORDS = ['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Components', 'Motion', 'Accessibility'];
+export const HEAD_WORDS = ['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Motion', 'Components', 'Accessibility'];
 // 照合者 1 人が 1 回で全文を読めるファイルの数として、束 1 つのファイルを 20 本までにする。
 export const BUNDLE_SIZE = 20;
 // 画面の写真と測った値で確かめる規則の、確かめる場所の値。

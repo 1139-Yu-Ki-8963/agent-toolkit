@@ -1,6 +1,6 @@
 ---
 name: generating-design-md-from-rules
-description: 渡されたルールの文書(デザインシステムの Markdown、テキスト、HTML のファイルかフォルダ、ウェブのページの URL)を読み、Google の DESIGN.md の仕様の形で、色、文字、余白、影、形、部品のトークンと、Colors、Typography、Layout、Elevation & Depth、Shapes、Components、Motion、Accessibility の規則と出典を持つ DESIGN.md を、Google の仕様の版と検査の道具で確かめ、照合者 2 人に照合させて直し、ユーザーの承認を得てから、プロジェクトの直下に書く。発動する場面は、「このデザインシステムから DESIGN.md を作って」「ルールの文書を DESIGN.md にして」と頼まれたときと、ルールの文書の版が変わって DESIGN.md を作り直すとき。発動しない場面は、DESIGN.md で画面を照合するとき(checking-ui-against-design-md を使う)、Markdown の文書を規約で照合する依頼、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
+description: 渡されたルールの文書(デザインシステムの Markdown、テキスト、HTML のファイルかフォルダ、ウェブのページの URL)を読み、Google の DESIGN.md の仕様の形で、色、文字、余白、影、形、部品のトークンと、Colors、Typography、Layout、Elevation & Depth、Shapes、Motion、Components、Accessibility の規則と出典を持つ DESIGN.md を、Google の仕様の版と検査の道具で確かめ、照合者 2 人に照合させて直し、ユーザーの承認を得てから、プロジェクトの直下に書く。発動する場面は、「このデザインシステムから DESIGN.md を作って」「ルールの文書を DESIGN.md にして」と頼まれたときと、ルールの文書の版が変わって DESIGN.md を作り直すとき。発動しない場面は、DESIGN.md で画面を照合するとき(checking-ui-against-design-md を使う)、Markdown の文書を規約で照合する依頼、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
 ---
 
 # ルールの文書からの DESIGN.md の作成
@@ -42,7 +42,7 @@ description: 渡されたルールの文書(デザインシステムの Markdown
 | DESIGN.md に入れなかった決まり | ファイル | `<結果のフォルダ>/DESIGN.mdに入れなかった決まり.md` | はい |
 | DESIGN.md | ファイル | `<プロジェクトのフォルダ>/DESIGN.md` | いいえ |
 | ツールのフォルダ | フォルダ | `<ツールのフォルダのパス>/`(直下に `.gitignore`、`package.json`、`package-lock.json`、`node_modules/`、`.npm-cache/`、`checked-spec.json`。`checked-spec.json` は、最新版の仕様を確かめたときだけある) | いいえ |
-| npm の新しい版の仕様が同じことの表示 | チャットへの表示(成果物の表示) | 「npm に @google/design.md の新しい版 <版> がありますが、仕様は DESIGN.md の形を作った版 <版> と同じです。」で始まる 1 行 | はい |
+| npm の新しい版の仕様の確かめの結果の表示 | チャットへの表示(成果物の表示) | 仕様が同じときは「npm に @google/design.md の新しい版 <版> がありますが、仕様は DESIGN.md の形を作った版 <版> と同じです。」で始まる 1 行。仕様が違うときは「npm の @google/design.md の新しい版 <版> は、仕様が DESIGN.md の形を作った版 <版> と違います。」で始まる 1 行 | はい |
 | DESIGN.md の作成の結果 | チャットへの表示(成果物の表示) | 1 行目「DESIGN.md を書きました。規則は <件数> 件です。DESIGN.md: <パス>」(書き換えなかったときは「DESIGN.md は、ルールの文書から変わる箇所がなく、書き換えませんでした。DESIGN.md: <パス>」)、2 行目「DESIGN.md に入れなかった決まり: <件数> 件(<パスか「なし」>)」、3 行目 checking-ui-against-design-md の案内 | いいえ |
 | ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス | いいえ |
 
@@ -65,7 +65,7 @@ https://example.com/design-system/button/ と docs/design-system/color.md から
 |---|---|---|---|---|---|
 | node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-2、3-1、3-3、3-6、3-7、4-1、4-5、4-6、4-7、4-9、4-13、4-15、4-17、4-18、4-19、5-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-4、3-2、3-5 |
-| @google/design.md | スキルごとのツール | 0.4.0 | dist/index.js | `node -e "const fs=require('fs'),p=process.argv[1]+'/node_modules/@google/design.md/';process.exit(fs.existsSync(p+'dist/index.js')&&require(p+'package.json').version==='0.4.0'?0:1)" "<ツールのフォルダ>"` | 3-3、4-13 |
+| @google/design.md | スキルごとのツール | 0.5.0 | dist/index.js | `node -e "const fs=require('fs'),p=process.argv[1]+'/node_modules/@google/design.md/';process.exit(fs.existsSync(p+'dist/index.js')&&require(p+'package.json').version==='0.5.0'?0:1)" "<ツールのフォルダ>"` | 3-3、4-13 |
 
 @google/design.md の版は、リファレンス `references/DESIGN.mdの形.md` の章「元にした Google の仕様の版」の検査の道具の版と同じにし、ツールのフォルダには、この版だけを入れる。
 
@@ -89,7 +89,7 @@ OS ごとのインストールのコマンド:
 | macOS | npm | `brew --version && brew install node` | なし |
 | Linux | npm | `brew --version && brew install node` | なし |
 | Windows | npm | `winget install OpenJS.NodeJS.LTS` | なし |
-| すべての OS | @google/design.md | `npm install --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache" @google/design.md@0.4.0` | なし |
+| すべての OS | @google/design.md | `npm install --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache" @google/design.md@0.5.0` | なし |
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 
@@ -171,18 +171,18 @@ OS ごとのインストールのコマンド:
 ```text
 npm の @google/design.md の最新版は <最新版> で、DESIGN.md の形を作った版は <仕様の版の確かめの結果の formVersion> です。
 ツールのフォルダ "<ツールのフォルダのパス>" の版は <仕様の版の確かめの結果の formVersion> のまま変えません。一時フォルダは、作業の終わりに消します。
-仕様が同じだったときは、<最新版> を "<ツールのフォルダのパス>/checked-spec.json" に記録し、次からは、この版で同じ質問をしません。
+仕様が同じだったときも違ったときも、<最新版> を "<ツールのフォルダのパス>/checked-spec.json" に記録し、次からは、この版で同じ質問をしません。仕様が違ったときも、中止せず、形を作った版の道具で検査して進めます。
 ```
 質問: Google の DESIGN.md の仕様が変わっていないかを確かめるために、最新版を一時フォルダに入れますか。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
-- 一時フォルダに入れる(推奨)→ step 3-5。理由: 最新の仕様と DESIGN.md の形が合うことを確かめてから DESIGN.md を書くため。
-- やめる → 中止。理由: @google/design.md の最新版 <最新版> を入れずに、Google の DESIGN.md の仕様が変わっていないかを確かめられない。ユーザーが次にすること: 最新版を一時フォルダに入れてよいときに、もう一度実行する。
+- 一時フォルダに入れる(推奨)→ step 3-5。理由: 最新の仕様と DESIGN.md の形が合うかを確かめて、違うときにスキルの更新が要ることを、DESIGN.md を書く前に知らせるため。
+- やめる → step 4-1。理由: 検査は、形を作った版の道具が行うので、最新版の仕様を確かめなくても、DESIGN.md を書ける。
 
 ### step 3-5 @google/design.md の最新版を一時フォルダに入れる [固定]
 
 コマンドを実行するツールで `npm install --prefix "<一時フォルダのパス>/spec" --cache "<ツールのフォルダのパス>/.npm-cache" @google/design.md@<最新版>` を実行する。
 終了コードが 0 でないときは、中止する。理由: @google/design.md の最新版 <最新版> を一時フォルダに入れられなかった。ユーザーが次にすること: <全体の決まりの、npm の出力の符号に当たる文>。
 
-### step 3-7 npm の新しい版の仕様が同じことを表示する [固定]
+### step 3-7 npm の新しい版の仕様の確かめの結果を表示する [固定]
 
 `node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" spec "<一時フォルダのパス>"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/進め役/結果の表示.md`。出力が空のときは、何も表示せず、ユーザーの返事を待たない)。
 終了コード 0 → step 4-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。

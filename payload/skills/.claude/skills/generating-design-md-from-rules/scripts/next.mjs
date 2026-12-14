@@ -70,7 +70,8 @@ export const STEPS = {
     // 最新版は、step 3-5 が一時フォルダの spec/ に入れる
     args: (c) => ['--tools', `${c.tmp}/spec`, '--form', c.form(), '--latest', c.need('最新版'), '--write-record', `${c.tools()}/checked-spec.json`],
     read: (c, r, j) => c.set('最新版の仕様の確かめの結果', j ?? null),
-    next: { 0: '3-7' },
+    // 終了コード 4 は、最新版の仕様が形と違い、違いを記録したこと。中止せず、違いを表示する step 3-7 へ進む
+    next: { 0: '3-7', 4: '3-7' },
   },
 };
 

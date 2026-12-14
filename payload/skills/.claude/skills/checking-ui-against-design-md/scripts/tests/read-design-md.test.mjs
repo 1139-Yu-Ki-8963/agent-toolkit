@@ -182,3 +182,24 @@ test('行の頭から始まり「: 」を持つ見出しだけを規則とし、
   assert.equal(r.json.tokens.spacing, 'なし');
   assert.equal(r.json.tokens.typography['body-md'].fontSize, '16px');
 });
+
+test('0.4.0 の見出しの順(Components が Motion の前)と、0.5.0 の見出しの順(Motion が Components の前)の、どちらも合わない点にしない', () => {
+  const v040 = run(FRONT + SECTIONS(RULE1));
+  assert.deepEqual(v040.json.mismatches, []);
+  const v050 = run(FRONT + SECTIONS(RULE1).replace('## Components\n規則なし\n## Motion\n規則なし\n', '## Motion\n規則なし\n## Components\n規則なし\n'));
+  assert.equal(v050.status, 0, v050.stderr);
+  assert.deepEqual(v050.json.mismatches, []);
+});
+
+test('別名の「Motion & Micro-interaction」と、Google の仕様の節「Voice & Content Strategy」を合わない点にしない', () => {
+  const r = run(FRONT + SECTIONS(RULE1).replace('## Motion\n', '## Motion & Micro-interaction\n').replace('## Accessibility\n', '## Voice & Content Strategy\n文の書き方。\n## Accessibility\n'));
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.json.mismatches, []);
+});
+
+test('front matter の motion のキーと、colors の入れ子の組を読み、入れ子の組の中の色でない値だけを合わない点にする', () => {
+  const front = FRONT.replace('  text: "#1A1A1C"\n', '  text: "#1A1A1C"\n  light:\n    surface: "#FFFFFF"\n    bad: "white"\n').replace('omitted:', 'motion:\n  state-change:\n    duration: 100ms\n    timingFunction: ease-out\nomitted:');
+  const r = run(front + SECTIONS(RULE1));
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.json.mismatches, ['front matter の colors.light.bad の値「white」が、DESIGN.md の形が認める色の書き方でない。']);
+});

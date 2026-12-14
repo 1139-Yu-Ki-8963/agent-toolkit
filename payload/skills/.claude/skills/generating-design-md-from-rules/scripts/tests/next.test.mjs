@@ -91,10 +91,10 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
 });
 
 test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
-  const c = setup({ 'check-design-md-spec.js': [{ code: 4, stderr: 'x\n' }] });
+  const c = setup({ 'check-design-md-spec.js': [{ code: 5, stderr: 'x\n' }] });
   const r = run(c, '3-6');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: step 3-6 の check-design-md-spec\.js が終了コード 4 で終わった\(x\)。\nユーザーが次にすること: /);
+  assert.match(r.stderr, /^理由: step 3-6 の check-design-md-spec\.js が終了コード 5 で終わった\(x\)。\nユーザーが次にすること: /);
 });
 
 test('SKILL.md の step の番号、足りない値、一時フォルダがないときは、終了コード 2', () => {
@@ -110,4 +110,12 @@ test('SKILL.md の step の番号、足りない値、一時フォルダがな�
   assert.equal(r.status, 2);
   r = spawnSync(process.execPath, [script, c.work, '3-3', '--set', 'x'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
+});
+
+test('3-6 は、最新版の仕様が形と違って終了コード 4 のときも、中止せずに 3-7 に止まり、JSON を最新版の仕様の確かめの結果にする', () => {
+  const c = setup({ 'check-design-md-spec.js': [{ code: 4, stdout: '{"latest":"0.6.0","match":false,"latestSpecDiffers":true}\n' }] });
+  const r = run(c, '3-6');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(outOf(r)['次の step'], '3-7');
+  assert.equal(values(c)['最新版の仕様の確かめの結果'].match, false);
 });

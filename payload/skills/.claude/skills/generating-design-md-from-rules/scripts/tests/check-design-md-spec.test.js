@@ -60,7 +60,7 @@ const FORM_OBJ = { formVersion: "0.4.0", formSha256: SPEC_SHA };
 
 test("最新版が形の版と同じで sha256 が合えば、一致し、最新版を確かめる要はない", () => {
   const r = compare("0.4.0", "0.4.0", FORM_OBJ, SPEC_SHA, null);
-  assert.deepStrictEqual(r, { latest: "0.4.0", formVersion: "0.4.0", formSha256: SPEC_SHA, specVersion: "0.4.0", sha256: SPEC_SHA, match: true, recordedVersion: null, latestCheckNeeded: false });
+  assert.deepStrictEqual(r, { latest: "0.4.0", formVersion: "0.4.0", formSha256: SPEC_SHA, specVersion: "0.4.0", sha256: SPEC_SHA, match: true, recordedVersion: null, latestSpecDiffers: false, latestCheckNeeded: false });
 });
 
 test("最新版が形の版と違い、記録もなければ、最新版を確かめる要がある", () => {
@@ -81,9 +81,16 @@ test("最新版が記録の版と同じで、記録の sha256 が形と同じな
   assert.strictEqual(r.latestCheckNeeded, false);
 });
 
-test("記録の sha256 が形と違えば、記録を使わない", () => {
+test("記録の版が最新版と同じで、記録の sha256 が形と違えば、最新版の仕様が形と違うと知らせ済みとして、確かめ直さない", () => {
   const r = compare("0.5.0", "0.4.0", FORM_OBJ, SPEC_SHA, { version: "0.5.0", sha256: "d".repeat(64) });
   assert.strictEqual(r.recordedVersion, null);
+  assert.strictEqual(r.latestSpecDiffers, true);
+  assert.strictEqual(r.latestCheckNeeded, false);
+});
+
+test("記録の版が最新版と違い、記録の sha256 が形と違えば、記録を使わず、最新版を確かめる要がある", () => {
+  const r = compare("0.5.1", "0.4.0", FORM_OBJ, SPEC_SHA, { version: "0.5.0", sha256: "d".repeat(64) });
+  assert.strictEqual(r.latestSpecDiffers, false);
   assert.strictEqual(r.latestCheckNeeded, true);
 });
 
@@ -165,15 +172,23 @@ test("--write-record は、道具が最新版で仕様が同じときだけ記�
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(rec, "utf8")), { version: "0.5.0", sha256: SPEC_SHA });
 });
 
-test("--write-record は、道具の版が最新版でないときと仕様が違うときに、記録を書かずに終了コード 1 と中止の 2 行", () => {
+test("--write-record は、道具の版が最新版でないときに、記録を書かずに終了コード 1 と中止の 2 行", () => {
   const rec = path.join(D, "not-written.json");
-  let r = run(["--tools", makeTools("tools-wrong", "0.4.0"), "--form", writeForm("wrong.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
+  const r = run(["--tools", makeTools("tools-wrong", "0.4.0"), "--form", writeForm("wrong.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
   assert.strictEqual(r.status, 1);
   assert.match(r.stderr, /^理由: @google\/design\.md の最新版 0\.5\.0 を一時フォルダに入れられなかった/);
-  r = run(["--tools", makeTools("tools-changed", "0.5.0"), "--form", writeForm("changed.md", "0.4.0", "d".repeat(64)), "--latest", "0.5.0", "--write-record", rec]);
-  assert.strictEqual(r.status, 1);
-  assert.match(r.stderr, /Google の仕様が、DESIGN\.md の形を作った版から変わった。\nユーザーが次にすること: /);
   assert.strictEqual(fs.existsSync(rec), false);
+});
+
+test("--write-record は、最新版の仕様が形と違うときに、中止せず、違いを記録に書いて終了コード 4 と、違いありの JSON を出す", () => {
+  const rec = path.join(D, "differs-record.json");
+  const r = run(["--tools", makeTools("tools-changed", "0.5.0"), "--form", writeForm("changed.md", "0.4.0", "d".repeat(64)), "--latest", "0.5.0", "--write-record", rec]);
+  assert.strictEqual(r.status, 4, r.stderr);
+  assert.strictEqual(r.stderr, "");
+  const j = JSON.parse(r.stdout);
+  assert.strictEqual(j.match, false);
+  assert.strictEqual(j.latestSpecDiffers, true);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(rec, "utf8")), { version: "0.5.0", sha256: SPEC_SHA });
 });
 
 test("引数が足りないと終了コード 2 で、中止の 2 行を標準エラーに出す", () => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 成果物の表示を作って標準出力に出す。spec は step 3-7 の npm の新しい版の仕様が同じことの表示を(npm の最新版が DESIGN.md の形を作った版と違うときだけ 1 行、同じときは何も出さない)、result は step 4-18 の DESIGN.md の作成の結果の 3 行を出す。表示の行の決まりは assets/進め役/結果の表示.md
+// 目的: 成果物の表示を作って標準出力に出す。spec は step 3-7 の npm の新しい版の仕様の確かめの結果の表示を(npm の最新版が DESIGN.md の形を作った版と違うときだけ 1 行。最新版の仕様が形と違うときは、違うこととスキルの更新が要ることを書き、同じときは、同じことを書く。版が同じときは何も出さない)、result は step 4-18 の DESIGN.md の作成の結果の 3 行を出す。表示の行の決まりは assets/進め役/結果の表示.md
 // 引数: spec "<一時フォルダのパス>" か、result --status <書く|変更なし> --design "<DESIGN.md のパス>" --draft "<DESIGN.md の下書きのパス>" --excluded "<DESIGN.mdに入れなかった決まり.md のパス>"(パスは、チャットに出す形で渡す)
-// 読むもの: spec のときは、<一時フォルダのパス>/進め役の値.json の「仕様の版の確かめの結果」の latest と formVersion。result のときは、--draft と --excluded のファイル(--excluded のファイルがないときは、入れなかった決まりを 0 件とする)
+// 読むもの: spec のときは、<一時フォルダのパス>/進め役の値.json の「仕様の版の確かめの結果」の latest と formVersion と latestSpecDiffers、「最新版の仕様の確かめの結果」の match。result のときは、--draft と --excluded のファイル(--excluded のファイルがないときは、入れなかった決まりを 0 件とする)
 // 書くもの: 標準出力に表示の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は表示を出した(spec で版が同じときは、何も出さずに 0)。2 は呼び出しの誤りか、値のファイルか下書きを読めない
 import fs from 'node:fs';
@@ -15,7 +15,14 @@ if (mode === 'spec') {
   let r;
   try { r = JSON.parse(fs.readFileSync(path.join(rest[0], '進め役の値.json'), 'utf8'))['仕様の版の確かめの結果']; } catch { r = null; }
   if (!r || !r.latest || !r.formVersion) stop(`${rest[0]}/進め役の値.json に、仕様の版の確かめの結果の latest と formVersion がない。`, '進め役の next.mjs を step 3-3 から実行してから、もう一度実行する。');
-  if (r.latest !== r.formVersion) console.log(`npm に @google/design.md の新しい版 ${r.latest} がありますが、仕様は DESIGN.md の形を作った版 ${r.formVersion} と同じです。${r.formVersion} のまま進めます。`);
+  if (r.latest !== r.formVersion) {
+    let other = null;
+    try { other = JSON.parse(fs.readFileSync(path.join(rest[0], "進め役の値.json"), "utf8"))["最新版の仕様の確かめの結果"] ?? null; } catch { other = null; }
+    // 最新版の仕様が形と違うことは、step 3-6 が見つけた(match が偽)か、前の実行の記録から step 3-3 が知った(latestSpecDiffers が真)。
+    const differs = r.latestSpecDiffers === true || (other !== null && other.match === false);
+    if (differs) console.log(`npm の @google/design.md の新しい版 ${r.latest} は、仕様が DESIGN.md の形を作った版 ${r.formVersion} と違います。${r.formVersion} の道具で検査して進めます。新しい版の仕様に合わせるには、スキルの更新が要ります。`);
+    else console.log(`npm に @google/design.md の新しい版 ${r.latest} がありますが、仕様は DESIGN.md の形を作った版 ${r.formVersion} と同じです。${r.formVersion} のまま進めます。`);
+  }
   process.exit(0);
 }
 

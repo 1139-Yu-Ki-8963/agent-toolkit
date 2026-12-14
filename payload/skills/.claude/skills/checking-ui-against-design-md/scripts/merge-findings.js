@@ -13,7 +13,7 @@ const stopWith = (line) => { console.log(line); console.error(`理由: ${line}�
 // 指摘を重さの重い順に並べるため、重さの並びを決める。
 const WEIGHT_ORDER = ["直す", "できれば直す"];
 // 同じ重さの指摘を DESIGN.md の節の順に並べるため、規則を置く 8 つの節の番号の頭の語を、DESIGN.md の形の順に並べる。
-const SECTIONS = ["Colors", "Typography", "Layout", "Elevation", "Shapes", "Components", "Motion", "Accessibility"];
+const SECTIONS = ["Colors", "Typography", "Layout", "Elevation", "Shapes", "Motion", "Components", "Accessibility"];
 
 function keyOf(f) {
   if ("url" in f) {

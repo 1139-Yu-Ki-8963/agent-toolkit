@@ -56,3 +56,12 @@ test('result は、引数が足りないときと下書きを読めないとき�
   r = run('other');
   assert.equal(r.status, 2);
 });
+
+test('spec は、最新版の仕様が形と違うときに、違うことと形のスキルの更新が要ることを 1 行で出す(step 3-6 が見つけたときも、前の実行の記録から知ったときも)', () => {
+  const want = 'npm の @google/design.md の新しい版 0.6.0 は、仕様が DESIGN.md の形を作った版 0.5.0 と違います。0.5.0 の道具で検査して進めます。新しい版の仕様に合わせるには、スキルの更新が要ります。\n';
+  let r = run('spec', values('differs-3-6', { 仕様の版の確かめの結果: { latest: '0.6.0', formVersion: '0.5.0' }, 最新版の仕様の確かめの結果: { match: false } }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, want);
+  r = run('spec', values('differs-record', { 仕様の版の確かめの結果: { latest: '0.6.0', formVersion: '0.5.0', latestSpecDiffers: true } }));
+  assert.equal(r.stdout, want);
+});

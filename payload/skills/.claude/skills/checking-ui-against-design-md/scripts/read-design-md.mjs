@@ -2,21 +2,25 @@
 // 目的: step 4-2 で、DESIGN.md の規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter のトークンの値と、DESIGN.md の形に合わない点を読み、JSON に書く。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは中止する
 // 引数: "<DESIGN.md のパス>" "<書く JSON のパス>"
 // 読むもの: <DESIGN.md のパス>
-// 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example"}], "tokens": {"colors", "typography", "rounded", "spacing", "components"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example"}], "tokens": {"colors", "typography", "rounded", "spacing", "components", "motion"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は DESIGN.md の形と違うので中止した(中止の 4 つの条件と、front matter に読めない行があるとき)。2 は呼び出しの誤りか、DESIGN.md を読めないか、JSON を書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // 規則を置く 8 つの節の、規則の番号の頭の語。DESIGN.md の形の節の順に並べる。
-export const HEAD_WORDS = ['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Components', 'Motion', 'Accessibility'];
-// DESIGN.md の形の 10 個の見出し。この順に並ぶ。
-export const TEN_HEADINGS = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Components', 'Motion', 'Accessibility', 'Sources'];
+export const HEAD_WORDS = ['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Motion', 'Components', 'Accessibility'];
+// DESIGN.md の形の 10 個の見出し。この順に並ぶ(@google/design.md 0.5.0 の節の順で、Motion は Components の前)。
+export const TEN_HEADINGS = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Components', 'Accessibility', 'Sources'];
+// @google/design.md 0.4.0 の DESIGN.md の形の見出しの順(Components が Motion の前)。0.4.0 で作った DESIGN.md を読めるように、この順も認める。
+export const TEN_HEADINGS_V040 = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Components', 'Motion', 'Accessibility', 'Sources'];
 // Google の仕様の別名。既にある DESIGN.md から残した見出しを、10 個の見出しの 1 つとして数えるために使う。
-export const ALIASES = { 'Brand & Style': 'Overview', 'Layout & Spacing': 'Layout', Elevation: 'Elevation & Depth' };
+export const ALIASES = { 'Brand & Style': 'Overview', 'Layout & Spacing': 'Layout', Elevation: 'Elevation & Depth', 'Motion & Micro-interaction': 'Motion', 'Motion & Micro-interactions': 'Motion' };
+// 10 個の見出しにない Google の仕様の節。あってもなくてもよく、順の確かめに数えない。
+export const OPTIONAL_HEADINGS = ['Voice & Content Strategy'];
 // front matter の Google の仕様のキー。
-export const SPEC_KEYS = ['version', 'name', 'description', 'colors', 'typography', 'rounded', 'spacing', 'components', 'omitted'];
+export const SPEC_KEYS = ['version', 'name', 'description', 'colors', 'typography', 'rounded', 'spacing', 'components', 'motion', 'omitted'];
 // トークンとして書き出すキー。
-export const TOKEN_KEYS = ['colors', 'typography', 'rounded', 'spacing', 'components'];
+export const TOKEN_KEYS = ['colors', 'typography', 'rounded', 'spacing', 'components', 'motion'];
 // typography の名前付きのトークンごとに書き出すキー。
 export const TYPO_PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'];
 // 規則の塊が持つ 5 つの行の頭の語。
@@ -225,7 +229,7 @@ export function readDesign(text) {
   if (stops.length > 0) throw formStop(stops);
 
   for (const h of headings) {
-    if (!canonical(h.title) && !isDosAndDonts(h.title)) mismatches.push(`${h.line} 行目の本文の見出し「## ${h.title}」が、DESIGN.md の形の 10 個の見出しと、その別名と、残した「## Do's and Don'ts」のどれでもない。`);
+    if (!canonical(h.title) && !isDosAndDonts(h.title) && !OPTIONAL_HEADINGS.includes(h.title)) mismatches.push(`${h.line} 行目の本文の見出し「## ${h.title}」が、DESIGN.md の形の 10 個の見出しと、その別名と、残した「## Do's and Don'ts」のどれでもない。`);
   }
   const seen = [];
   for (const h of headings) {
@@ -234,11 +238,14 @@ export function readDesign(text) {
   }
   for (const t of TEN_HEADINGS) if (!seen.includes(t)) mismatches.push(`DESIGN.md の形の見出し「## ${t}」がない。`);
   // 見出しどうしの順は、あった見出しを、DESIGN.md の形の順の番号に置き換えて、番号が増える順かで確かめる。
-  const order = seen.map((t) => TEN_HEADINGS.indexOf(t));
-  if (order.some((n, k) => k > 0 && n < order[k - 1])) mismatches.push(`10 個の見出しの順が、DESIGN.md の形の順と違う(${seen.map((t) => `## ${t}`).join('、')})。`);
+  const increasing = (list) => { const order = seen.map((t) => list.indexOf(t)); return !order.some((n, k) => k > 0 && n < order[k - 1]); };
+  // 0.4.0 の順(Components が Motion の前)と、0.5.0 の順(Motion が Components の前)の、どちらかの順なら合う。
+  if (!increasing(TEN_HEADINGS) && !increasing(TEN_HEADINGS_V040)) mismatches.push(`10 個の見出しの順が、DESIGN.md の形の順と違う(${seen.map((t) => `## ${t}`).join('、')})。`);
   for (const key of Object.keys(front)) if (!SPEC_KEYS.includes(key)) mismatches.push(`front matter に、Google の仕様のキーにないキー「${key}」がある。`);
   if (front.colors && typeof front.colors === 'object' && !Array.isArray(front.colors)) {
-    for (const [name, v] of Object.entries(front.colors)) if (!isColor(v)) mismatches.push(`front matter の colors.${name} の値「${typeof v === 'string' ? v : JSON.stringify(v)}」が、DESIGN.md の形が認める色の書き方でない。`);
+    // 0.5.0 の入れ子の組(colors.light.surface など)は、組の中の値を、組の名前をつないだ名前で確かめる。
+    const flat = (obj, prefix) => Object.entries(obj).flatMap(([name, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flat(v, `${prefix}${name}.`) : [[`${prefix}${name}`, v]]));
+    for (const [name, v] of flat(front.colors, '')) if (!isColor(v)) mismatches.push(`front matter の colors.${name} の値「${typeof v === 'string' ? v : JSON.stringify(v)}」が、DESIGN.md の形が認める色の書き方でない。`);
   }
   for (const r of rules) {
     for (const name of BLOCK_ROWS) if (!r.rows.has(name)) mismatches.push(`${r.line} 行目の規則 ${r.id} の塊が、「- ${name}:」の行を持たない。`);

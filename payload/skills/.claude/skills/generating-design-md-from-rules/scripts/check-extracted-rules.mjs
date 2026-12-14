@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const SECTIONS = ['Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Components', 'Motion', 'Accessibility'];
+export const SECTIONS = ['Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Components', 'Accessibility'];
 export const WEIGHTS = ['直す', 'できれば直す'];
 export const PLACES = ['コード', '画面', 'コードと画面'];
 const UNDECIDED = '決まらない';
