@@ -30,7 +30,7 @@ node scripts/build-skill-catalog.mjs             # payload/Web開発の工程と
 node scripts/build-skill-catalog.mjs --check     # 2 つの HTML が、payload の SKILL.md と規約の md と scripts/skill-catalog.json に合っているかを確かめる
 ```
 
-`payload/Web開発の工程とスキル.html` と `payload/スキルと規約の一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が作る。スキルの説明は SKILL.md の description から、規約の規則の見出しと本文は規約の md の「守ること」の下から、読み込み方(常にか条件付きか)は規約の md の `paths:` の有無から取る。日本語の一言、工程の割り当て、本体と公式と補助と未作成の項目は、`scripts/skill-catalog.json` の `web`(① の帯と工程の行)と `folders`(② の配布フォルダごとの規約とスキル)に手で書く。スキルか規約を足すか移したら、`skill-catalog.json` を直してから作り直す。直していないと、`--check` も作り直しも、足りない項目を出して止まる。各スキルの説明の図は、スキルのフォルダに `references/スキルの構成.html` があれば、2 つの HTML がリンクを出す。新しい形に移したスキルの案内 `guide.html` は、正本の側で、スキル generating-skill-guide で作る。
+`payload/Web開発の工程とスキル.html` と `payload/スキルと規約の一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が作る。スキルの説明は SKILL.md の description から、規約の読み込まれる場面は規約の md の `paths:` から取る。日本語の一言、工程の割り当て、本体と公式と補助と未作成の項目は、`scripts/skill-catalog.json` の `web`(① の帯と工程の行)と `folders`(配布フォルダごとの規約とスキル)に手で書く。② の目的、使う順、受け渡すもの、出力、規約の一言は、`scripts/skill-goals.json` に手で書く。スキルか規約を足すか移したら、`skill-catalog.json` と `skill-goals.json` を直してから作り直す。直していないと、`--check` も作り直しも、足りない項目を出して止まる。各スキルの説明の図は、スキルのフォルダに `references/スキルの構成.html` があれば、2 つの HTML がリンクを出す。新しい形に移したスキルの案内 `guide.html` は、正本の側で、スキル generating-skill-guide で作る。
 
 ### 1 つのスキルの公開
 

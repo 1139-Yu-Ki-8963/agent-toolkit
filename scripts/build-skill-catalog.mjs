@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // payload/ の SKILL.md と規約の md と scripts/skill-catalog.json から、次の 2 つの HTML を作る。
 //   payload/Web開発の工程とスキル.html: Web 開発の 9 工程の行に、使う規約とスキルと未作成の物を並べる
-//   payload/スキルと規約の一覧.html: 配布フォルダごとに、規約(中の規則の本文つき)とスキルを並べる
+//   payload/スキルと規約の一覧.html: 目的(scripts/skill-goals.json)ごとに、使うスキルの流れと出力と守る規約を並べる
 // 使い方: node scripts/build-skill-catalog.mjs [--check]
 //   --check: 書かずに、次のどれかに当たれば終了コード 1 で止まる
 //     1. 2 つの HTML のどちらかが、今の payload と skill-catalog.json から作ったものと違う
@@ -9,6 +9,7 @@
 //     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
 //     4. web の band と rows が指す項目が items にない。rows の数が phases の数と違う。src が 5 つの出どころのどれでもない。または、出どころが「自作」の項目が payload にない
 //     5. web の band と rows が指す項目の view(観点)が、空か、web の views にない語を持つ。または、items にあるのに band にも rows にも置いていない項目がある
+//     6. skill-goals.json の excludeFolders のほかの配布フォルダのスキルか規約が、どの目的にもない。または、目的が指すスキル、規約、出力が、folders か skill-goals.json にない
 //   folders にない配布フォルダが payload に増えても、検知しない。
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +28,6 @@ const ORDER = Object.keys(SRC);
 const errors = [];
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 const read = (p) => fs.readFileSync(p, "utf8");
 const splitFront = (text) => {
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
@@ -82,50 +82,6 @@ function about(text) {
   const para = [];
   for (const l of lines.slice(i + 1)) { if (/^#/.test(l)) break; if (l.trim()) para.push(l.trim()); else if (para.length) break; }
   return para.join("");
-}
-
-// 規則の本文の md を、段落、箇条書き、表の HTML にする。
-function bodyHtml(lines) {
-  const out = [];
-  let i = 0;
-  while (i < lines.length) {
-    const l = lines[i];
-    if (!l.trim()) { i++; continue; }
-    if (/^\s*```/.test(l)) {
-      const code = [];
-      i++;
-      while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i]); i++; }
-      i++;
-      out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
-      continue;
-    }
-    if (/^\s*\d+\. /.test(l)) {
-      const items = [];
-      while (i < lines.length && /^\s*\d+\. /.test(lines[i])) { items.push(`<li>${inline(lines[i].replace(/^\s*\d+\. /, ""))}</li>`); i++; }
-      out.push(`<ol class="num">${items.join("")}</ol>`);
-      continue;
-    }
-    if (/^\s*\|/.test(l)) {
-      const rows = [];
-      while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(lines[i]); i++; }
-      const cells = rows.filter((r) => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map((r) => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|")));
-      out.push(`<div class="tbl"><table><thead><tr>${cells[0].map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${cells.slice(1).map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
-      continue;
-    }
-    if (/^\s*- /.test(l)) {
-      const items = [];
-      while (i < lines.length && /^\s*- /.test(lines[i])) {
-        const m = lines[i].match(/^(\s*)- (.*)/);
-        items.push(`<li class="lv${Math.min(Math.floor(m[1].length / 2), 3)}">${inline(m[2])}</li>`);
-        i++;
-      }
-      out.push(`<ul>${items.join("")}</ul>`);
-      continue;
-    }
-    out.push(`<p>${inline(l.trim())}</p>`);
-    i++;
-  }
-  return out.join("");
 }
 
 // ---- 配布フォルダの中身を読み、skill-catalog.json と突き合わせる ----
@@ -380,18 +336,46 @@ show(${JSON.stringify(FIRST)}, false);
 </html>
 `;
 
-// ---- ② スキルと規約の一覧 ----
-const lower = (s) => s.toLowerCase();
-const ruleHtml = (r) => `<details class="rule" data-text="${esc(lower(r.ja + " " + r.name))}"><summary><span class="pill sq">規約</span><span class="ja">${esc(r.ja)}</span><span class="en">${esc(r.name)}</span><span class="lbl">${r.unit} ${r.count}</span></summary>
-<div class="in">${r.extra ? `<p class="lbl">${esc(r.extra)}</p>` : ""}${r.groups.map((g) => `<div class="grp" data-text="${esc(lower(g.label))}">${g.label ? `<p class="lbl">${esc(g.label)}</p>` : ""}<ol>${g.items.map((it) => `<li data-text="${esc(lower(it.title))}"><details><summary>${it.no ? `<span class="no">${esc(it.no)}</span>` : ""}<span>${esc(it.title)}</span></summary><div class="body">${bodyHtml(it.body)}</div></details></li>`).join("")}</ol></div>`).join("")}</div></details>`;
-const skillHtml = (s) => `<details class="skill" data-text="${esc(lower(s.ja + " " + s.name))}"><summary><span class="stg">${esc(s.stage || "")}</span><span class="ja">${esc(s.ja)}</span><span class="en">${esc(s.name)}</span><span class="pm" aria-hidden="true"></span></summary><div class="in"><p>${esc(s.desc)}</p><p class="en">${esc(s.loc)}</p>${s.fig ? `<a href="${esc(s.fig)}">スキルの構成の図を開く</a>` : ""}</div></details>`;
-const nRules = folders.reduce((a, f) => a + f.rules.length, 0), nSkills = folders.reduce((a, f) => a + f.skills.length, 0);
-const catHtml = (name, note, n, inner) => `<div class="cat"><div class="sh"><b>${esc(name)}</b><span>${note ? esc(note) + " ・ " : ""}${n}</span></div>${inner}</div>`;
-const sectionsHtml = folders.map((f) => `<section id="f-${f.dir}" class="folder" aria-labelledby="f-${f.dir}-h">
-<div class="fh"><h2 id="f-${f.dir}-h">${esc(f.title)}</h2><span class="en">payload/${f.dir}/</span></div>
-<div class="blk"><h3>規約 ${f.rules.length}</h3>${f.rules.length ? ["常に", "条件付き"].map((k) => { const m = f.rules.filter((r) => r.load === k); return m.length ? catHtml(k === "常に" ? "常に読み込む" : "条件付きで読み込む", k === "常に" ? "" : "決まったファイルを触るとき", m.length, `<div class="rules">${m.map(ruleHtml).join("\n")}</div>`) : ""; }).join("\n") : `<p class="empty">このフォルダには規約はありません。</p>`}</div>
-<div class="blk"><h3>スキル ${f.skills.length}</h3>${f.groups ? f.groups.map((g) => { const m = f.skills.filter((s) => s.cat === g.name); return catHtml(g.name, g.note, m.length, `<div class="list">${m.map(skillHtml).join("\n")}</div>`); }).join("\n") : `<div class="list">${f.skills.map(skillHtml).join("\n")}</div>`}</div>
-</section>`).join("\n");
+// ---- ② スキルと規約の一覧(目的から探すページ) ----
+// 目的と流れと出力は scripts/skill-goals.json が持つ。スキルの日本語名と案内の図は skill-catalog.json と payload から、
+// 規約の読み込まれる場面は、規約の md の paths の有無で決め、paths を持つ規約の文は skill-goals.json の rules の when を使う(ないときは paths を並べる)。excludeFolders のほかのフォルダのスキルと規約は、どれか 1 つの目的に入る。
+const goalsConf = JSON.parse(read(path.join(root, "scripts/skill-goals.json")));
+const rulePaths = (file) => {
+  const m = splitFront(read(file)).front.match(/^paths:\n((?:[ \t]+-.*(?:\n|$))+)/m);
+  return m ? m[1].split("\n").map((l) => l.replace(/^\s*-\s*/, "").replace(/^"|"$/g, "").trim()).filter(Boolean) : [];
+};
+const goalRuleInfo = {};
+folders.forEach((f) => f.rules.forEach((r) => {
+  goalRuleInfo[r.name] = { ...r, paths: r.docs.flatMap((p) => rulePaths(path.join(payload, f.dir, ".claude/rules", p))) };
+}));
+const SRC_LABEL = { always: "常に読み込む規約の写し", shared: "共通の規約の写し" };
+const shownSkills = new Set(), shownRules = new Set();
+const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals.map((g) => {
+  const steps = g.steps.map((st) => {
+    if (st.human) return { human: st.human, get: st.get || "", outs: st.outs || [] };
+    const si = skillInfo[st.s];
+    if (!si) { errors.push(`skill-goals.json の目的「${g.name}」のスキル ${st.s} が、skill-catalog.json の folders にありません。`); return null; }
+    if (!goalsConf.outputs[st.s]) errors.push(`skill-goals.json の outputs に、スキル ${st.s} がありません。`);
+    shownSkills.add(st.s);
+    return { s: st.s, ja: si.ja, fig: si.fig, get: st.get || "", other: st.other || "", outs: goalsConf.outputs[st.s] || [] };
+  }).filter(Boolean);
+  const folder = folders.find((f) => f.dir === g.folder);
+  if (!folder) errors.push(`skill-goals.json の目的「${g.name}」の folder「${g.folder}」が、skill-catalog.json の folders にありません。`);
+  const names = g.rules || goalsConf.ruleOrder[g.folder] || (folder ? folder.rules.map((r) => r.name) : []);
+  const rules = names.map((n) => {
+    const r = goalRuleInfo[n], extra = goalsConf.rules[n];
+    if (!r || !extra) { errors.push(`skill-goals.json の目的「${g.name}」の規約 ${n} が、skill-catalog.json の folders か skill-goals.json の rules にありません。`); return null; }
+    shownRules.add(n);
+    return { name: n, ja: r.ja, line: extra.line, src: SRC_LABEL[extra.src] || `${r.folder} の規約`, when: r.paths.length ? (extra.when || "触るファイルが次に当たるとき: " + r.paths.join("、")) : "常に", docs: r.docs.map((p) => `${r.folder}/.claude/rules/${p}`) };
+  }).filter(Boolean);
+  return { name: g.name, line: g.line, steps, rules, rulesNote: g.rulesNote || goalsConf.folderNote[g.folder] || "" };
+}) }));
+folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
+  f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、skill-goals.json のどの目的にもありません。`));
+  f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、skill-goals.json のどの目的の規約にもありません。`));
+});
+const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
+const pageJson = JSON.stringify(pageDomains).replace(/</g, "\\u003c");
 
 const htmlList = `<!doctype html>
 <html lang="ja">
@@ -399,106 +383,207 @@ const htmlList = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>スキルと規約の一覧</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <style>
-${BASE_CSS}
-header{flex-direction:column;align-items:stretch}
-.top-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px;align-items:flex-end;align-content:flex-start}
-.top-row .ttl{flex:1 1 420px}
-.search{display:flex;flex-direction:column;gap:4px;flex:0 1 360px;min-width:0}
-.search input{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
-#status{margin:0;font-size:12px;color:var(--sub)}
-.body-wrap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px}
-nav{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:8px}
-nav a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--sf);border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
-nav a .en{font-size:13px;color:var(--ink)}
-nav a .nc{font-size:12px;color:var(--sub)}
-main{flex:999 1 760px;min-width:0;display:flex;flex-direction:column;gap:28px}
-.folder{display:flex;flex-direction:column;gap:14px}
-.fh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;border-bottom:2px solid var(--ink);padding-bottom:8px}
-.fh h2{margin:0;font-size:20px}
-.blk{display:flex;flex-direction:column;gap:14px}
-.cat{display:flex;flex-direction:column;gap:6px}.rules{display:flex;flex-direction:column;gap:8px}
-.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.sh b{font-size:13px}.sh span{font-size:12px;color:var(--sub)}.blk h3{margin:0;font-size:14px;color:var(--sub)}
-summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px;min-height:44px}
-summary::-webkit-details-marker{display:none}
-summary::before{content:"＋";font-weight:700;color:var(--sub);width:1em;flex:0 0 1em}
-details[open]>summary::before{content:"−"}
-.ja{font-size:15px;font-weight:700;line-height:1.45}
-.pill{font-size:11px;font-weight:700;border:1px solid var(--sub);color:var(--sub);padding:0 8px;line-height:18px}
-.pill.sq{border-radius:0}.pill.rd{border-radius:9px}
-.rule{background:var(--sf);border:1px solid var(--ink);border-radius:2px}
-.in{border-top:1px solid var(--line);padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.7}
-.in p{margin:0}
-.grp{display:flex;flex-direction:column;gap:4px}
-.grp ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
-.grp li details{border:1px solid var(--line);border-radius:2px;background:var(--bg)}
-.grp li summary{padding:8px 12px;font-size:14px}
-.no{font-size:12px;color:var(--sub)}
-.body{padding:4px 14px 12px 36px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.75}
-.body p{margin:0}.body ul,.body ol.num{margin:0;padding-left:1.2em}
-.body pre{margin:0;padding:8px 10px;background:var(--sf);border:1px solid var(--line);border-radius:4px;overflow-x:auto;font-size:12px;line-height:1.5}
-.body li.lv1{margin-left:1.2em}.body li.lv2{margin-left:2.4em}.body li.lv3{margin-left:3.6em}
-.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;font-size:12px}.tbl th,.tbl td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
-code{font-size:.92em;overflow-wrap:anywhere}
-.list{background:var(--sf);border:1px solid var(--line);border-radius:6px}
-.skill:not([hidden])~.skill:not([hidden]){border-top:1px solid var(--line)}
-.skill>summary{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}
-.skill>summary::before{content:none}
-.skill .stg{font-size:12px;color:var(--sub)}
-.skill .ja{font-size:14px;font-weight:700;word-break:auto-phrase;line-break:strict}
-.skill .en{font-size:12.5px;overflow-wrap:anywhere}
-.skill .pm::before{content:"＋";font-weight:700;color:var(--sub)}
-.skill[open] .pm::before{content:"−"}
-@media (max-width:560px){.skill>summary{grid-template-columns:minmax(0,1fr) auto}.skill .stg,.skill .ja,.skill .en{grid-column:1}.skill .pm{grid-column:2;grid-row:1}.skill .stg:empty{display:none}}
-.empty,#none{margin:0;padding:12px 14px;border:1px dashed var(--sub);border-radius:2px;font-size:13px;color:var(--sub)}
-#none{padding:24px;text-align:center;border-radius:8px}
+:root{--bg:#F3F4F6;--sf:#FFFFFF;--ink:#1F2937;--sub:#4B5563;--mid:#374151;--line:#D1D5DB;--edge:#6B7280;--tag:#E5E7EB;--ac:#1D4ED8;--other:#1E40AF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",sans-serif}
+.mono{font-family:"JetBrains Mono",monospace}
+a{color:var(--ac)}
+.wrap{max-width:1200px;margin:0 auto;padding:40px 16px 64px;display:flex;flex-direction:column;gap:40px}
+header{display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:32px;line-height:1.3}
+.lead{margin:0;font-size:15px;line-height:1.7;color:var(--sub)}
+.search{display:flex;flex-direction:column;gap:6px;max-width:560px;margin-top:8px}
+.search label{font-size:13px;font-weight:700}
+#q{height:48px;padding:0 16px;font:inherit;font-size:15px;color:var(--ink);background:var(--sf);border:1px solid #9CA3AF;border-radius:10px}
+#q::placeholder{color:var(--edge);opacity:1}
+#status{margin:0;font-size:14px;font-weight:700}
+section{display:flex;flex-direction:column;gap:16px}
+h2{margin:0;font-size:20px;line-height:1.4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.card{height:140px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:12px;cursor:pointer;min-width:0}
+.card:hover{border-color:var(--ac)}
+.card .nm{width:100%;font-size:17px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ln{font-size:14px;line-height:1.6;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .ct{width:100%;margin-top:auto;font-size:13px;line-height:1.4;color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
+.ov[hidden]{display:none}
+.scrim{position:absolute;inset:0;border:0;padding:0;margin:0;background:rgba(17,24,39,.6);cursor:pointer}
+.dlg{position:relative;width:100%;max-width:1200px;max-height:100%;display:flex;flex-direction:column;background:var(--bg);border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.dh{display:flex;gap:16px;align-items:flex-start;padding:24px 28px 20px;background:var(--sf);border-bottom:1px solid var(--line)}
+.dh .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.dh h2{font-size:22px}
+.dh p{margin:0}
+#d-line{font-size:14px;line-height:1.7;color:var(--sub)}
+#d-count{font-size:13px;color:var(--mid)}
+.x{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.x:hover{background:var(--tag)}
+.db{flex:1;min-height:0;overflow-y:auto}
+.flow{overflow-x:auto;padding:28px}
+.row{display:flex;align-items:flex-start;width:max-content}
+.arrow{flex:none;width:168px;height:150px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.arrow .up{min-height:51px;display:flex;align-items:flex-end;justify-content:center}
+.arrow .up span{font-size:12px;line-height:1.4;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.arrow .ln{display:flex;align-items:center}
+.arrow .ln div{flex:1;border-top:2px solid #4B5563}
+.arrow.none .ln div{border-top-style:dashed}
+.arrow .dn{min-height:51px;font-size:12px;line-height:1.4;text-align:center;color:var(--sub)}
+.col{flex:none;width:248px;display:flex;flex-direction:column;gap:12px}
+.box{height:150px;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.box.human{border-style:dashed}
+.box .hd{display:flex;gap:10px;align-items:flex-start}
+.num{flex:none;width:28px;height:28px;border-radius:14px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.box .ja{font-size:15px;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.box .en{font-size:12px;line-height:1.4;color:var(--sub);word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.box .ot{margin-top:auto;font-size:12px;line-height:1.4;color:var(--other);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.outs{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.outs .oh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--mid)}
+.outs .oh a{font-weight:400;min-height:24px;display:inline-flex;align-items:center}
+.tag{flex:none;align-self:flex-start;font-size:11px;line-height:1;padding:4px 6px;border-radius:4px;background:var(--tag);color:var(--ink)}
+.out{display:flex;flex-direction:column;gap:4px}
+.out .p{display:flex;gap:6px;align-items:flex-start}
+.out .p span.mono{font-size:12px;line-height:1.5;word-break:break-all;color:#111827}
+.out .d{font-size:12px;line-height:1.5;color:var(--sub)}
+.nosteps{margin:0;padding:28px 28px 8px;font-size:14px;line-height:1.7;color:var(--mid)}
+.rules{padding:8px 28px 28px;display:flex;flex-direction:column;gap:12px}
+.rules h3{margin:0;font-size:15px}
+.rules .note{margin:0;font-size:13px;line-height:1.6;color:var(--sub)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.rule{padding:14px 16px;background:var(--sf);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:6px}
+.rule .ja{font-size:14px;font-weight:700;line-height:1.5}
+.rule .en{font-size:12px;color:var(--sub);word-break:break-all}
+.rule .ln{font-size:13px;line-height:1.6}
+.rule .wh{font-size:12px;line-height:1.5;color:var(--mid);word-break:break-all}
+.rule a{font-size:12px}
+@media (max-width:560px){.dh{padding:20px 16px 16px}.flow{padding:20px 16px}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
-<div class="top-row">
-<div class="ttl"><span class="lbl">配布フォルダ payload の案内 ②</span><h1>スキルと規約の一覧</h1><p>スキルは、呼ぶと決まった手順で作業する道具です。規約は、呼ばなくても読み込まれて守られる決まりで、常に読み込まれるものと、決まったファイルを触るときに読み込まれるものがあります。規約を開くと、中の規則が出ます。</p></div>
-<div class="search"><label class="lbl" for="q">名前、一言、規則の見出しで探す</label><input id="q" type="search" autocomplete="off" placeholder="例: コミット、テスト、design"></div>
-</div>
-<p id="status" aria-live="polite">${folders.length} つの配布フォルダに、規約 ${nRules} 本とスキル ${nSkills} 本があります。</p>
+<h1>スキルと規約の一覧</h1>
+<p class="lead">やりたいことから、使うスキルと守る規約を探せます。札を押すと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
+<div class="search"><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
+<p id="status" role="status" hidden></p>
 </header>
-<div class="body-wrap">
-<nav aria-label="配布フォルダ">${folders.map((f) => `<a href="#f-${f.dir}" data-f="f-${f.dir}"><span class="en">${f.dir}/</span><span class="nc">規約 <span class="nr">${f.rules.length}</span>・スキル <span class="ns">${f.skills.length}</span></span></a>`).join("")}</nav>
-<main>
-${sectionsHtml}
-<p id="none" hidden></p>
-</main>
+<div id="domains"></div>
 </div>
+<div class="ov" id="ov" hidden>
+<button type="button" class="scrim" id="scrim" aria-label="閉じる" tabindex="-1"></button>
+<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-name">
+<div class="dh"><div class="t"><h2 id="d-name"></h2><p id="d-line"></p><p id="d-count"></p></div>
+<button type="button" class="x" id="close" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="#1F2937" stroke-width="2" stroke-linecap="round" fill="none"></path></svg></button></div>
+<div class="db" id="d-body"></div>
+</div>
+</div>
+<script type="application/json" id="data">${pageJson}</script>
 <script>
-const INIT = document.getElementById("status").textContent;
-const q = document.getElementById("q");
-let saved = null; // 検索の前の開閉
-q.addEventListener("input", () => {
-  const v = q.value.trim().toLowerCase(); let n = 0;
-  if (v && !saved) saved = new Map([...document.querySelectorAll("details")].map((d) => [d, d.open]));
-  document.querySelectorAll(".folder").forEach((f) => {
-    let nr = 0, ns = 0;
-    f.querySelectorAll(".rule").forEach((r) => {
-      const self = !v || r.dataset.text.includes(v); let hit = 0;
-      r.querySelectorAll(".grp").forEach((g) => {
-        let gh = 0; const gl = v && g.dataset.text.includes(v);
-        g.querySelectorAll(":scope > ol > li").forEach((li) => { const own = v && li.dataset.text.includes(v); const ok = self || gl || own; li.hidden = !ok; if (ok) gh++; if (v) li.firstElementChild.open = saved.get(li.firstElementChild) || own; });
-        g.hidden = !gh; hit += gh;
-      });
-      const ok = self || hit > 0; r.hidden = !ok; if (ok) nr++;
-      if (v) r.open = ok;
+var D = JSON.parse(document.getElementById("data").textContent);
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function counts(g, withHuman) {
+  var s = 0, h = 0, out = [];
+  g.steps.forEach(function (st) { if (st.human) h++; else s++; });
+  if (s) out.push("スキル " + s + " 本");
+  if (withHuman && h) out.push("使う人の作業 " + h + " つ");
+  if (g.rules.length) out.push("規約 " + g.rules.length + " 本");
+  return out.join("・");
+}
+function names(g) {
+  var a = [];
+  g.steps.forEach(function (st) { if (!st.human) a.push([st.ja, st.s]); });
+  g.rules.forEach(function (r) { a.push([r.ja, r.name]); });
+  return a;
+}
+var lastCard = null;
+function render() {
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0;
+  var root = document.getElementById("domains"); root.textContent = "";
+  root.style.display = "flex"; root.style.flexDirection = "column"; root.style.gap = "40px";
+  D.forEach(function (d, di) {
+    var grid = el("div", "grid"), n = 0;
+    d.goals.forEach(function (g, gi) {
+      var line = counts(g, false);
+      if (q) {
+        var direct = (g.name + "\\n" + g.line).toLowerCase().indexOf(q) >= 0;
+        if (!direct) {
+          var hits = [];
+          names(g).forEach(function (p) { var h = p[0] && p[0].toLowerCase().indexOf(q) >= 0 ? p[0] : p[1].toLowerCase().indexOf(q) >= 0 ? p[1] : null; if (h && hits.indexOf(h) < 0) hits.push(h); });
+          if (!hits.length) return;
+          line = "当たった: " + hits[0] + (hits.length > 1 ? " ほか " + (hits.length - 1) : "");
+        }
+      }
+      var b = el("button", "card"); b.type = "button";
+      b.appendChild(el("span", "nm", g.name)); b.appendChild(el("span", "ln", g.line)); b.appendChild(el("span", "ct", line));
+      b.addEventListener("click", function () { lastCard = b; open(di, gi); });
+      grid.appendChild(b); n++;
     });
-    f.querySelectorAll(".skill").forEach((s) => { const ok = !v || s.dataset.text.includes(v); s.hidden = !ok; if (ok) ns++; });
-    f.querySelectorAll(".cat").forEach((c) => { c.hidden = !!v && !c.querySelector(".rule:not([hidden]), .skill:not([hidden])"); });
-    f.querySelectorAll(".blk").forEach((b) => { b.hidden = !!v && !b.querySelector(".rule:not([hidden]), .skill:not([hidden])"); });
-    f.hidden = !!v && nr + ns === 0; n += nr + ns;
-    const a = document.querySelector('nav a[data-f="' + f.id + '"]'); a.hidden = f.hidden;
-    a.querySelector(".nr").textContent = nr; a.querySelector(".ns").textContent = ns;
+    total += n;
+    if (!n) return;
+    var sec = el("section"); sec.appendChild(el("h2", null, d.name)); sec.appendChild(grid); root.appendChild(sec);
   });
-  if (!v && saved) { saved.forEach((o, d) => { d.open = o; }); saved = null; }
-  document.getElementById("status").textContent = v ? "「" + q.value.trim() + "」に当たる規約とスキル: " + n + " 件" : INIT;
-  const none = document.getElementById("none"); none.hidden = !v || n > 0; none.textContent = "「" + q.value.trim() + "」に当たる規約とスキルはありません。";
-});
+  var st = document.getElementById("status"); st.hidden = !q;
+  st.textContent = total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
+}
+function open(di, gi) {
+  var g = D[di].goals[gi], body = document.getElementById("d-body"), n = 0;
+  document.getElementById("d-name").textContent = g.name;
+  document.getElementById("d-line").textContent = g.line;
+  document.getElementById("d-count").textContent = counts(g, true);
+  body.textContent = "";
+  if (g.steps.length) {
+    var flow = el("div", "flow"), row = el("div", "row");
+    g.steps.forEach(function (st, i) {
+      if (i > 0) {
+        var a = el("div", "arrow" + (st.get ? "" : " none")), up = el("div", "up"), ln = el("div", "ln");
+        up.appendChild(el("span", null, st.get)); ln.appendChild(el("div"));
+        ln.insertAdjacentHTML("beforeend", '<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="#4B5563"></path></svg>');
+        a.appendChild(up); a.appendChild(ln); a.appendChild(el("div", "dn", st.get ? "" : "受け渡しなし"));
+        row.appendChild(a);
+      }
+      var col = el("div", "col"), box = el("div", "box" + (st.human ? " human" : "")), hd = el("div", "hd");
+      hd.appendChild(el("span", "num", st.human ? "人" : String(++n))); hd.appendChild(el("span", "ja", st.human || st.ja));
+      box.appendChild(hd); box.appendChild(el("span", st.human ? "en" : "en mono", st.human ? "使う人の作業" : st.s));
+      if (st.other) { var o = el("span", "ot", "ほかに受け取る: " + st.other); o.title = o.textContent; box.appendChild(o); }
+      var outs = el("div", "outs"), oh = el("div", "oh");
+      oh.appendChild(el("span", null, st.human ? "使う人が変えるもの" : "出力"));
+      if (st.fig) { var ga = el("a", null, "案内を開く"); ga.href = st.fig; oh.appendChild(ga); }
+      outs.appendChild(oh);
+      st.outs.forEach(function (x) {
+        var it = el("div", "out"), p = el("div", "p");
+        p.appendChild(el("span", "tag", x[0])); p.appendChild(el("span", "mono", x[1]));
+        it.appendChild(p); it.appendChild(el("span", "d", x[2])); outs.appendChild(it);
+      });
+      col.appendChild(box); col.appendChild(outs); row.appendChild(col);
+    });
+    flow.appendChild(row); body.appendChild(flow);
+  } else {
+    body.appendChild(el("p", "nosteps", "この目的は、スキルを使いません。下の規約を守ります。"));
+  }
+  if (g.rules.length) {
+    var rs = el("div", "rules"), rg = el("div", "rgrid");
+    rs.appendChild(el("h3", null, "守る規約")); rs.appendChild(el("p", "note", g.rulesNote));
+    g.rules.forEach(function (r) {
+      var c = el("div", "rule");
+      c.appendChild(el("span", "tag", r.src)); c.appendChild(el("span", "ja", r.ja)); c.appendChild(el("span", "en mono", r.name));
+      c.appendChild(el("span", "ln", r.line)); c.appendChild(el("span", "wh", "読み込まれる場面: " + r.when));
+      r.docs.forEach(function (p) { var a = el("a", null, "規約の md を開く(" + p.split("/").pop() + ")"); a.href = p; c.appendChild(a); });
+      rg.appendChild(c);
+    });
+    rs.appendChild(rg); body.appendChild(rs);
+  }
+  document.getElementById("ov").hidden = false;
+  body.scrollTop = 0;
+  document.getElementById("close").focus();
+}
+function shut() { document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("close").addEventListener("click", shut);
+document.getElementById("scrim").addEventListener("click", shut);
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden) shut(); });
+render();
 </script>
 </body>
 </html>
@@ -513,5 +598,5 @@ if (process.argv.includes("--check")) {
   console.log(`payload/${OUT_WEB} と payload/${OUT_LIST} は最新です。`);
 } else {
   outs.forEach(([name, html]) => fs.writeFileSync(path.join(payload, name), html));
-  console.log(`payload/${OUT_WEB}(使える ${total.use}、未作成 ${total.miss})と payload/${OUT_LIST}(規約 ${nRules}、スキル ${nSkills})を書きました。`);
+  console.log(`payload/${OUT_WEB}(使える ${total.use}、未作成 ${total.miss})と payload/${OUT_LIST}(目的 ${nGoals}、規約 ${shownRules.size}、スキル ${shownSkills.size})を書きました。`);
 }

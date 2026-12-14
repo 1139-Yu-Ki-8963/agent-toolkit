@@ -30,7 +30,7 @@ Web 開発のどの工程で何を使えるかは、[`payload/Web開発の工程
 ```
 payload/
 ├── Web開発の工程とスキル.html  Web 開発の 9 工程ごとの規約とスキルと未作成の物(scripts/build-skill-catalog.mjs が作る)
-├── スキルと規約の一覧.html    配布フォルダごとの規約(規則の本文つき)とスキル(scripts/build-skill-catalog.mjs が作る)
+├── スキルと規約の一覧.html    目的から探す、スキルの流れと出力と守る規約(scripts/build-skill-catalog.mjs が作る。ai-consulting-toolkit は載せない)
 ├── feature-devで進めるウォーターフォール開発.html  feature-dev を要件定義から製造まで使う形の 1 枚の資料(手で書いた HTML)
 ├── skills/                    単体で動くスキル 19 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
