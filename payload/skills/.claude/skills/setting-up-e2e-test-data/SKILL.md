@@ -185,6 +185,7 @@ e2e フォルダの置き場:
 | E2E テストを実行する仕組み | 既存のファイル | 必須 | `<アプリのリポジトリのパス>/e2e/` の `info/準備情報.json`、`e2e.config.ts`、`package.json`、`lib/users.mjs`、`lib/準備の確かめ.e2e.ts`、`node_modules/`(setting-up-e2e-test-harness が作る) | 中止する(step 2-4) |
 | アプリの標準の文書 | 既存のファイル | 任意 | `<アプリのリポジトリのパス>` の直下の `CLAUDE.md`、`AGENTS.md`、`README.md` | 既定の値を使う(値: 読まない、step 2-6) |
 | テストベース | 既存のファイル | 任意 | テストケースの md の冒頭の行「- テストベース:」が指すパス | 既定の値を使う(値: 読まない、step 2-6) |
+| 利用者のファイル | 既存のファイル | 任意 | `<アプリのリポジトリのパス>/e2e/secrets/users.env`(generating-e2e-users-template が書き、使う人がパスワードを書く。スクリプトだけが読む) | 既定の値を使う(値: なし、step 5-5) |
 
 ### 最終出力
 

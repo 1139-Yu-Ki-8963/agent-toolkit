@@ -102,17 +102,18 @@ t('答えの語: 答えがないとき、2 つ以上の答えを付けたとき�
 // 依頼の記入の引用を、step 2-2 の宣言のコマンドの引数の形で渡す。
 const decl = (o = {}, cwd = root) => tu.run(['declare', '--tmp', path.join(root, 'ない一時フォルダ'), '--cwd', cwd, '--target', o.target || 'sample/members/list.html の画面', '--write-to', o.writeTo || 'ない', '--dev-url', o.devUrl || 'ない', '--scope', o.scope || 'ない', '--normal-width', o.normalWidth || 'ない', '--wide-width', o.wideWidth || 'ない', '--no-report', o.noReport || 'いいえ']);
 const TOOLS_ROW = () => '- 成果物: ツールのフォルダ(' + path.join(SK, '.tools').split(path.sep).join('/') + '/)';
-t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入の引用から、見出し、目的、開始時の入力の 8 項目と、最終出力の表の見分け方の書き方と点検の道の条件を持つ成果物の行を出す', () => {
+t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入の引用から、見出し、目的、開始時の入力の 9 項目と、最終出力の表の見分け方の書き方と点検の道の条件を持つ成果物の行を出す', () => {
   const md = fs.readFileSync(path.join(SK, 'SKILL.md'), 'utf8');
   // SKILL.md の目的の 1 文を、期待値にするため。
   const purpose = /^- 目的: (.*)$/m.exec(md)[1];
   const first = purpose.slice(0, purpose.indexOf('。') + 1);
   const out = decl().split('\n');
-  assert.deepStrictEqual(out.slice(0, 10), [
+  assert.deepStrictEqual(out.slice(0, 11), [
     '**次の内容で始めます**', '- 目的: ' + first, '- 対象のパス: sample/members/list.html', '- 書く先のパス: 依頼の文にない(対象のファイルを読んだあとに決める)', '- 作る範囲: すべての流れ',
     '- 開発サーバーの URL: なし', '- 点検する範囲: スクリプトが決める', '- ふだんの幅: なし', '- 広い画面の幅: なし', '- 対象のファイル: 対象のパスの中のファイル(対象のファイルを読んだあとに集める)',
+    '- E2E テストの準備の一式: 点検の道が「DB」のときだけ読む(対象のファイルを読んだあとに見分ける)',
   ]);
-  assert.deepStrictEqual(out.slice(10).filter(Boolean), [
+  assert.deepStrictEqual(out.slice(11).filter(Boolean), [
     TOOLS_ROW(),
     '- 成果物: 表示する値の一覧(チャットに表示)',
     '- 成果物: 点検用のデータ(`<書く先のパス>/<ふだんのデータのファイルの名前>.worst-case.<拡張子>`。点検の道が「ブラウザ側」のときだけ)',

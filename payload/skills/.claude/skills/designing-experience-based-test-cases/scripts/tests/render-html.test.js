@@ -68,7 +68,7 @@ test('名前が経験ベースの形でない md は、終了コード 1 と「�
   assert.strictEqual(r.status, 1); assert.ok(r.stderr.startsWith('失敗:'), r.stderr);
 });
 
-test('テストケースの表が 14 列でない md は、終了コード 1 と「失敗:」を返す', () => {
+test('テストケースの表が 15 列でも古い 14 列でもない md は、終了コード 1 と「失敗:」を返す', () => {
   const r = run(RENDER, variant('cols', 'テストケース-結合-経験ベース.md', '| 証跡と不具合の番号 |', '|'));
   assert.strictEqual(r.status, 1); assert.ok(r.stderr.startsWith('失敗:'), r.stderr);
 });
@@ -104,6 +104,14 @@ test('check-html.js は、ツールのフォルダに Playwright がないとき
   if (c.status === 3) { console.log('  (グローバルに Playwright がないので、幅の確かめを飛ばした)'); return; }
   assert.strictEqual(c.status, 0, c.stdout + c.stderr);
   assert.ok(c.stdout.startsWith('問題なし:'), c.stdout);
+});
+
+test('15 列の md のカードは列「つながる前の行」を出し、列「つながる前の行」のない古い 14 列の md もカードにする', () => {
+  assert.ok(htmlOf(sets['worst-50-bases'].md).includes('<dt>つながる前の行</dt><dd><a class="mono" href="#単体-tc-001">TC-001</a></dd>'), 'つながる前の行の欄に、TC-001 のカードへのリンクがない');
+  const old = variant('old14', 'テストケース-結合-経験ベース.md', /^\|( ID | TC-|---).*$/gm, l => { const c = l.split('|'); c.splice(7, 1); return c.join('|').replace('保留', '未実施'); });
+  const r = run(RENDER, old);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.ok(htmlOf(old).includes('<dt>2. 前提条件</dt>') && !htmlOf(old).includes('<dt>つながる前の行</dt>'), '古い 14 列の md のカードが、前提条件の欄を持たないか、つながる前の行の欄を持つ');
 });
 
 console.log(passed + ' 件が成功、' + failed + ' 件が失敗');

@@ -7,8 +7,8 @@ const fs = require('fs');
 const path = require('path');
 
 const NAME_RE = /^テストケース-(単体|結合|総合)-経験ベース(?:-\d+)?\.md$/;
-const HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', '準備', '手順', '期待結果', '結果(合格、不合格、未実施)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
-const KEYS = ['id', 'target', 'viewpoint', 'check', 'technique', 'precondition', 'preparation', 'steps', 'expected', 'result', 'actual', 'date', 'tester', 'evidence'];
+const HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', '結果(合格、不合格、保留)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'], OLD_HEADER = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', '準備', '手順', '期待結果', '結果(合格、不合格、未実施)', '実際の結果', '実施日', '実施者', '証跡と不具合の番号'];
+const KEYS = ['id', 'target', 'viewpoint', 'check', 'technique', 'precondition', 'prev', 'preparation', 'steps', 'expected', 'result', 'actual', 'date', 'tester', 'evidence'];
 const HEADS = {
   '今回の状態': ['項目', '値'],
   '網羅': ['確かめるべきもの', '種類', 'テストケース', '網羅', '確かめていない理由'],
@@ -60,10 +60,10 @@ function parseMd(file) {
     i--;
   }
   const main = sections[0].tables[0];
-  if (!main || main.head.join('|') !== HEADER.join('|')) fail(file + ' のテストケースの表の見出しの行が 14 列の決まった形でない');
+  if (!main || ![HEADER, OLD_HEADER].some(h => main.head.join('|') === h.join('|'))) fail(file + ' のテストケースの表の見出しの行が 15 列(古い md は、列「つながる前の行」のない 14 列)の決まった形でない');
   const cases = main.rows.map(r => {
-    if (r.length !== HEADER.length) fail(file + ' の行「' + (r[0] || '') + '」のセルが ' + r.length + ' 個で、14 個でない');
-    return Object.fromEntries(KEYS.map((k, j) => [k, r[j]]));
+    if (r.length !== main.head.length) fail(file + ' の行「' + (r[0] || '') + '」のセルが ' + r.length + ' 個で、見出しの列の数 ' + main.head.length + ' 個でない');
+    return Object.fromEntries((main.head.length === HEADER.length ? KEYS : KEYS.filter(k => k !== 'prev')).map((k, j) => [k, r[j]]));
   });
   const sec = name => sections.find(s => s.heading === name);
   const table = name => {
@@ -110,7 +110,7 @@ function renderSpec(doc) {
     const tmpHtml = used.length ? '<div class="tmpbox"><div class="lbl warn">仕様に書かれていない点(このテストケースで仮に決めたこと)</div><ul>' + used.map(t => '<li><span class="tmp">' + t + '</span> ' + (tmpById[t] ? esc(tmpById[t][1]) + '。' + esc(tmpById[t][2]) + '。<span class="sub">確かめる相手: ' + esc(tmpById[t][3]) + '</span>' : '<span class="sub">節「仮に決めた点」にない</span>') + '</li>').join('') + '</ul></div>' : '';
     const dash = v => v ? esc(v) : '—';
     return '<article id="' + esc(tcId(c.id)) + '" class="card"><header><span class="mono">' + esc(c.id) + '</span><h3>' + esc(c.check) + '</h3><span class="pill r-' + esc(resultOf(c)) + '">' + esc(resultOf(c)) + '</span></header>'
-      + '<dl class="grid3"><div><dt>対象</dt><dd>' + esc(c.target.split('/').join(' / ')) + '</dd></div><div><dt>テスト観点</dt><dd>' + esc(c.viewpoint) + '</dd></div><div><dt>テスト技法</dt><dd>' + esc(c.technique) + '</dd></div><div><dt>1. 準備</dt><dd>' + R(c.preparation) + '</dd></div><div class="span2"><dt>2. 前提条件</dt><dd>' + R(c.precondition) + '</dd></div></dl>'
+      + '<dl class="grid3"><div><dt>対象</dt><dd>' + esc(c.target.split('/').join(' / ')) + '</dd></div><div><dt>テスト観点</dt><dd>' + esc(c.viewpoint) + '</dd></div><div><dt>テスト技法</dt><dd>' + esc(c.technique) + '</dd></div><div><dt>1. 準備</dt><dd>' + R(c.preparation) + '</dd></div><div class="span2"><dt>2. 前提条件</dt><dd>' + R(c.precondition) + '</dd></div>' + (c.prev === undefined ? '' : '<div class="span2"><dt>つながる前の行</dt><dd>' + R(c.prev) + '</dd></div>') + '</dl>'
       + '<table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody>' + rows + '</tbody></table>' + tmpHtml
       + '<dl class="grid4 res"><div><dt>実際の結果</dt><dd>' + dash(c.actual) + '</dd></div><div><dt>実施日</dt><dd>' + dash(c.date) + '</dd></div><div><dt>実施者</dt><dd>' + dash(c.tester) + '</dd></div><div><dt>証跡と不具合の番号</dt><dd>' + dash(c.evidence) + '</dd></div></dl></article>';
   }).join('\n');

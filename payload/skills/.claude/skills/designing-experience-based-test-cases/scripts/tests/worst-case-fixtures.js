@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、未実施) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(14);
+const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(15);
 const LONG_PATH = i => 'docs/specifications/northwind-industries-holdings/member-registration/' + String(i).padStart(2, '0') + '_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final.md';
 const MAIL = 'bartholomew.fitzgerald' + String.fromCharCode(64) + 'northwind-industries-holdings.example.com';
 const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、' + MAIL + ' を入れて登録のボタンを押す';
@@ -22,7 +22,7 @@ function md({ stage, bases, cases, worst }) {
     rows.push('| ' + [tc(i), w ? 'Benachrichtigungseinstellungen/IMG_20250914_183022_HDR_portrait_edited_edited.HEIC' : '会員登録の入力画面/氏名欄',
       w ? '🦊 Fox の <script>alert(1)</script> と &amp; の扱い' : '空の入力の扱い',
       w ? LONG_JA + 'と、Aleksandra Wiśniewska-Kowalczyk の名前で登録が終わる' : '氏名 ' + i + ' を空にすると、エラーになる',
-      tech, w ? 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved が開いている(仮-1)' : '入力画面が開いている(仮-1)', 'なし', steps,
+      tech, w ? 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved が開いている(仮-1)' : '入力画面が開いている(仮-1)', i === 2 ? tc(1) : 'なし', 'なし', steps,
       w ? '2. 「Paramètres de confidentialité et de sécurité」が出る。画面の外: 会員の状態が仮登録である' : '2. エラーの文言が出る', '', '', '', '', ''].join(' | ') + ' |');
   }
   const trace = bases.map((b, bi) => '| ' + b + ':1 | ' + (worst ? 'Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_sind_Pflichtfelder_und_dürfen_nicht_leer_sein' : '氏名は必須 ' + bi) + ' | ' + (cases ? 'テストケースにした' : 'テストケースにしていない') + ' | 空の入力 | エラー推測 | ' + (cases ? tc(1) : 'なし') + ' | 「必須」→ 空ではエラー |');

@@ -264,6 +264,8 @@ function declare(a) {
   lines.push('- ふだんの幅: ' + width(a.normalWidth));
   lines.push('- 広い画面の幅: ' + width(a.wideWidth));
   lines.push('- 対象のファイル: ' + targetFiles);
+  // 準備の一式は、点検の道が決まるまで読むかが決まらないので、読む条件を書く。
+  lines.push('- E2E テストの準備の一式: 点検の道が「DB」のときだけ読む(対象のファイルを読んだあとに見分ける)');
   for (const r of DECL_ROWS) {
     if (r.full && range === DATA_ONLY) continue;
     let where;
