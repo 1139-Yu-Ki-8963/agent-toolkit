@@ -1,0 +1,53 @@
+{
+  "note": "一覧の画面 2 の「守る規約」に出す、規約の一言と出どころと読み込まれる場面の文。src は own(そのフォルダの規約)、always(常に読み込む規約の写し)、shared(共通の規約の写し)のどれか。when は paths を持つ規約だけに書き、ないときは paths を並べる。",
+  "srcLabels": {
+    "always": "常に読み込む規約の写し",
+    "shared": "共通の規約の写し"
+  },
+  "rules": {
+    "commit-and-pr-writing-rule": {
+      "line": "コミットメッセージ、PR のタイトルと本文、ブランチ名と、コミットに入れるファイルの選び方を決める。",
+      "src": "own"
+    },
+    "skill-making-flow-rule": {
+      "line": "スキルを作る、直す、テストする依頼で、どのスキルをどの順に使い、1 つ終えたら何をするかを決める。",
+      "src": "own"
+    },
+    "skill-writing-rule": {
+      "line": "すべてのスキルが持つ情報と、書かれているべき事項を決める。",
+      "src": "own",
+      "when": "skills/、skills-pool/、output/ の下のスキルの SKILL.md、references/、scripts/ か、rules/skill-writing/ の下のファイルを触るとき"
+    },
+    "behavior-rule": {
+      "line": "AI がユーザーに見せる回答と、AI が変えるファイルの中身と、回答の前に読み直すものを決める。",
+      "src": "always"
+    },
+    "text-writing-rule": {
+      "line": "文書とチャットに書く日本語の文と名前の書き方を決める。",
+      "src": "always"
+    },
+    "thinking-rule": {
+      "line": "直す箇所の決め方、どこまで直すか、いつ終えるかのような、作業の進め方を決める。",
+      "src": "always"
+    },
+    "skill-or-rule": {
+      "line": "依頼をスキルにするか規約集にするかを決める。",
+      "src": "always"
+    },
+    "hook-writing-rule": {
+      "line": "settings.json に登録する hook と、hook が呼ぶスクリプトの書き方を決める。",
+      "src": "shared",
+      "when": "hooks/、settings.json、rules/hook-writing/ の下のファイルを触るとき"
+    },
+    "rule-writing-rule": {
+      "line": "rules/ の下に置くすべての規約集に共通する、章と規約と規則の形を決める。",
+      "src": "shared",
+      "when": "rules/ か rules-design/ の下のファイルを触るとき"
+    },
+    "slide-writing": {
+      "line": "スライドの見た目の原則と、言葉と数字と話の組み立ての原則を持つ。",
+      "src": "own",
+      "when": "design-systems/ か tools/ を触るとき(見た目の原則)と、output-slides/ を触るとき(中身の原則)"
+    }
+  }
+}

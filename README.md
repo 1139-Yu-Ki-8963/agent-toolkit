@@ -93,6 +93,7 @@ agent-toolkit/
 ├── README.md
 ├── CLAUDE.md                        このリポジトリで作業する AI 向けの手順書
 ├── .claude/settings.json            commit 時の同期検査 hook 2 本
+├── catalog/                         スキルと規約の一覧の設計書(設計書/)と、スキル同士の関連などのデータ(データ/)
 ├── payload/                         配布物(上の「payload 構成」)
 └── scripts/
     ├── sync-payload.mjs             乖離検知と同期(--list / --check / --check-artifacts / --apply)

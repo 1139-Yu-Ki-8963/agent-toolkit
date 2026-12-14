@@ -1,0 +1,35 @@
+{
+  "note": "一覧の分野と目的。目的は、名前、一言、規約の読み込まれる配布フォルダ、流れ(スキルの名前と、使う人の作業の順)、守る規約を持つ。流れの矢印の上の受け渡しと「ほかに受け取る」は、ここに書かず、スキルの関連.json から作る。excludeFolders の配布フォルダは一覧に載せない。",
+  "excludeFolders": ["ai-consulting-toolkit"],
+  "domains": [
+    { "name": "開発の設計とテスト", "goals": [
+      { "name": "設計書を AI に渡せるか確かめる", "line": "設計書が AI に推測させずに実装まで進めさせられるかと、基本設計が詳細設計に引き継がれたかを点検する。", "folder": "skills", "flow": ["checking-design-document-for-ai-input", "checking-detailed-design-against-basic-design"], "rules": [] },
+      { "name": "テストケースを作る", "line": "テストベースから、ブラックボックスと経験ベースの技法でテストケースの md と HTML を作る。", "folder": "skills", "flow": ["designing-black-box-test-cases", "designing-experience-based-test-cases"], "rules": [] },
+      { "name": "E2E テストを流す", "line": "利用者のファイルと実行の仕組みとテストデータを用意し、テストケースの全行を E2E テストで流す。", "folder": "skills", "flow": ["generating-e2e-users-template", { "human": "users.env にパスワードを入れる", "changes": [["ファイル", "e2e/secrets/users.env", "利用者ごとのパスワードを書き足す"]] }, "setting-up-e2e-test-harness", "setting-up-e2e-test-data", "automating-e2e-test-execution"], "rules": [] },
+      { "name": "画面を悪いデータで壊して、崩れを見る", "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにする。", "folder": "skills", "flow": ["testing-ui-with-worst-case-data"], "rules": [] },
+      { "name": "画面を DESIGN.md で照合して直す", "line": "ルールの文書から DESIGN.md を作り、画面を照合して、頼んだ指摘だけを直す。", "folder": "skills", "flow": ["generating-design-md-from-rules", "checking-ui-against-design-md", "fixing-ui-against-design-md"], "rules": [] },
+      { "name": "コミットと PR を作る", "line": "コミットの文面と PR の本文を決まった形で書く。", "folder": "skills", "flow": [], "rules": ["commit-and-pr-writing-rule"] }
+    ] },
+    { "name": "skill-factory(スキルを作る流れ)", "goals": [
+      { "name": "スキルを作る", "line": "要件定義から分割、phase と step の構成、雛形での執筆、点検と直しまでを段階ごとに進める。", "folder": "skill-factory", "flow": ["defining-skill-requirements", "designing-skill-structure", "designing-skill-phases", "drafting-skill-with-template", "checking-skill-with-template", "fixing-skill"], "rules": ["skill-making-flow-rule", "skill-writing-rule", "skill-or-rule"] },
+      { "name": "スキルをテストする", "line": "テスト計画書とシナリオを作ってスキルを流し、不合格からスキルとテスト計画書を直す。", "folder": "skill-factory", "flow": ["designing-skill-test-cases", "designing-skill-test-scenarios", "testing-skill-with-template", "fixing-skill", "fixing-test-plan"], "rules": ["skill-making-flow-rule", "skill-writing-rule"] },
+      { "name": "スキルを作る作業を画面で確かめる", "line": "段階の成果物を図にし、確認と承認の画面が読む状態のファイルを書く。", "folder": "skill-factory", "flow": ["drawing-skill-factory-figure", "updating-skill-factory-ui-state"], "rules": ["skill-making-flow-rule"] },
+      { "name": "スキルの案内を作る", "line": "スキルのフォルダから、人が読む案内の guide.html を作る。", "folder": "skill-factory", "flow": ["generating-skill-guide"], "rules": ["skill-writing-rule"] },
+      { "name": "スキル作成の規約を直す", "line": "スキルの書き方の規約の一式に、決まりを足す、直す、消す。", "folder": "skill-factory", "flow": ["revising-skill-writing-rule"], "rules": ["skill-writing-rule", "rule-writing-rule"] },
+      { "name": "hook を書く", "line": "settings.json に登録する hook と、hook が呼ぶスクリプトを、決まった形で書く。", "folder": "skill-factory", "flow": [], "rules": ["hook-writing-rule"] },
+      { "name": "文書を規約で照合して直す", "line": "Markdown の文書を規約集で照合し、指摘を多数の判定で仕分けて直す。", "folder": "skill-factory", "flow": ["checking-markdown-document-with-rules", "fixing-markdown-document"], "rules": ["thinking-rule", "text-writing-rule"] },
+      { "name": "文書から不要な言及を除く", "line": "文書の中の不要な対象への言及と、否定による再想起を除いて書き直す。", "folder": "skill-factory", "flow": ["rewrite-pink-elephants"], "rules": ["text-writing-rule"] },
+      { "name": "本日の成果を報告する", "line": "当日の作業から、調べて分かったことと決まったことを短く報告する。", "folder": "skill-factory", "flow": ["reporting-daily-results"], "rules": [] },
+      { "name": "AI の回答と文の書き方をそろえる", "line": "回答が持つもの、日本語の書き方、作業の進め方を常に読み込む規約で決める。", "folder": "skill-factory", "flow": [], "rules": ["behavior-rule", "text-writing-rule", "thinking-rule"] }
+    ] },
+    { "name": "スキルとセッションの管理", "goals": [
+      { "name": "スキルの重なりと危険を調べる", "line": "配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。", "folder": "skills", "flow": ["scoring-skill-structure-and-danger", "checking-skill-duplication"], "rules": [] },
+      { "name": "並行するセッションを見回る", "line": "セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。", "folder": "skills", "flow": ["triaging-sessions", "managing-session-tasks"], "rules": [] }
+    ] },
+    { "name": "文章と資料", "goals": [
+      { "name": "文章を textlint で検査する", "line": "禁止語の辞書を整え、md の文章を textlint で検査して HTML にする。", "folder": "skills", "flow": ["managing-textlint-banned-words", "reporting-textlint-findings"], "rules": [] },
+      { "name": "Mermaid の図を読める HTML にする", "line": "Mermaid の図を含む md を、拡大と移動ができる 1 ページの HTML にする。", "folder": "skills", "flow": ["converting-mermaid-md-to-html"], "rules": [] },
+      { "name": "スライドを作る", "line": "Claude デザインでスライドを作り、全ページを 1 つの HTML にまとめる。", "folder": "slide-creator-studio", "flow": ["creating-claude-design-slides", "exporting-slides-to-html"], "rules": ["slide-writing"] }
+    ] }
+  ]
+}

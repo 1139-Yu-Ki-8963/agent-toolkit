@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // payload/ の SKILL.md と規約の md と scripts/skill-catalog.json から、次の 2 つの HTML を作る。
 //   payload/Web開発の工程とスキル.html: Web 開発の 9 工程の行に、使う規約とスキルと未作成の物を並べる
-//   payload/スキルと規約の一覧.html: 目的(scripts/skill-goals.json)ごとに、使うスキルの流れと出力と守る規約を並べる
+//   payload/スキルと規約の一覧.html: 目的ごとに、使うスキルの流れと出力と守る規約を並べる(設計とデータは catalog/)
 // 使い方: node scripts/build-skill-catalog.mjs [--check]
 //   --check: 書かずに、次のどれかに当たれば終了コード 1 で止まる
 //     1. 2 つの HTML のどちらかが、今の payload と skill-catalog.json から作ったものと違う
@@ -9,7 +9,7 @@
 //     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
 //     4. web の band と rows が指す項目が items にない。rows の数が phases の数と違う。src が 5 つの出どころのどれでもない。または、出どころが「自作」の項目が payload にない
 //     5. web の band と rows が指す項目の view(観点)が、空か、web の views にない語を持つ。または、items にあるのに band にも rows にも置いていない項目がある
-//     6. skill-goals.json の excludeFolders のほかの配布フォルダのスキルか規約が、どの目的にもない。または、目的が指すスキル、規約、出力が、folders か skill-goals.json にない
+//     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪)
 //   folders にない配布フォルダが payload に増えても、検知しない。
 import fs from "node:fs";
 import path from "node:path";
@@ -337,9 +337,60 @@ show(${JSON.stringify(FIRST)}, false);
 `;
 
 // ---- ② スキルと規約の一覧(目的から探すページ) ----
-// 目的と流れと出力は scripts/skill-goals.json が持つ。スキルの日本語名と案内の図は skill-catalog.json と payload から、
-// 規約の読み込まれる場面は、規約の md の paths の有無で決め、paths を持つ規約の文は skill-goals.json の rules の when を使う(ないときは paths を並べる)。excludeFolders のほかのフォルダのスキルと規約は、どれか 1 つの目的に入る。
-const goalsConf = JSON.parse(read(path.join(root, "scripts/skill-goals.json")));
+// 設計は catalog/設計書/、データは catalog/データ/ が持つ。目的の流れの矢印と「ほかに受け取る」は、
+// catalog/データ/スキルの関連.json から作る(catalog/設計書/06-作り方と確かめ方.md)。
+// 環境変数 CATALOG_DATA_DIR を渡すと、データのフォルダをそこに替える(テストで使う)。
+const DATA = process.env.CATALOG_DATA_DIR || path.join(root, "catalog/データ");
+const readData = (n) => JSON.parse(read(path.join(DATA, n)));
+const goalsConf = readData("目的.json"), relConf = readData("スキルの関連.json"), outConf = readData("スキルの出力.json"), ruleConf = readData("規約の説明.json");
+const warnings = [];
+const KINDS = ["受け渡し", "戻る", "次に使う", "部品として使う"];
+
+// SKILL.md の「### <見出し>」の下の表の 1 列目(表がなければ null)
+const firstColumn = (md, head) => {
+  const lines = md.split("\n");
+  const i = lines.findIndex((l) => l.trim() === "### " + head);
+  if (i < 0) return null;
+  const rows = [];
+  for (const l of lines.slice(i + 1)) { if (/^#{1,3} /.test(l)) break; if (/^\|/.test(l)) rows.push(l); }
+  return rows.length > 2 ? rows.slice(2).map((l) => l.split("|")[1].trim()) : null;
+};
+const skillTables = {};
+Object.values(skillInfo).forEach((si) => {
+  const md = read(path.join(root, si.loc, "SKILL.md"));
+  skillTables[si.name] = { outs: firstColumn(md, "最終出力"), ins: firstColumn(md, "開始時の入力") };
+});
+
+// 関連の確かめ
+const rels = relConf.relations || [];
+rels.forEach((r, i) => {
+  const at = `スキルの関連.json の ${i + 1} 件目(${r.from} → ${r.to})`;
+  if (!skillInfo[r.from]) errors.push(`${at}: from のスキル ${r.from} が、skill-catalog.json の folders にありません。`);
+  if (!skillInfo[r.to]) errors.push(`${at}: to のスキル ${r.to} が、skill-catalog.json の folders にありません。`);
+  if (!KINDS.includes(r.kind)) errors.push(`${at}: kind「${r.kind}」が、${KINDS.join("、")} のどれでもありません。`);
+  const t = skillTables[r.from];
+  if (t && t.outs && r.output !== null && r.kind !== "部品として使う" && !t.outs.includes(r.output)) errors.push(`${at}: output「${r.output}」が、${r.from} の SKILL.md の表「最終出力」の名前にありません。`);
+  const u = skillTables[r.to];
+  if (u && r.kind === "受け渡し" && (r.input === null || (u.ins && !u.ins.includes(r.input)) || !u.ins)) warnings.push(`表にない入力: ${r.to} が ${r.from} の「${r.output}」を読むが、表「開始時の入力」に項目がない。`);
+});
+// 種類「戻る」のほかの関連が輪にならないか
+{
+  const next = {};
+  rels.filter((r) => r.kind !== "戻る" && r.from !== r.to).forEach((r) => { (next[r.from] = next[r.from] || new Set()).add(r.to); });
+  const state = {};
+  const visit = (n, trail) => {
+    if (state[n] === 2) return;
+    if (state[n] === 1) { errors.push(`スキルの関連.json の、種類「戻る」のほかの関連が輪になっています: ${[...trail.slice(trail.indexOf(n)), n].join(" → ")}`); return; }
+    state[n] = 1; (next[n] || []).forEach((m) => visit(m, [...trail, n])); state[n] = 2;
+  };
+  Object.keys(next).forEach((n) => visit(n, []));
+}
+
+// 出力と規約の説明のキーが、folders のスキルと規約にあるか
+Object.keys(outConf.outputs).filter((n) => !skillInfo[n]).forEach((n) => errors.push(`スキルの出力.json のスキル ${n} が、skill-catalog.json の folders にありません。`));
+{ const ruleNames = new Set(folders.flatMap((f) => f.rules.map((r) => r.name))); Object.keys(ruleConf.rules || {}).filter((n) => !ruleNames.has(n)).forEach((n) => errors.push(`規約の説明.json の規約 ${n} が、skill-catalog.json の folders にありません。`)); }
+
+// 規約の情報
 const rulePaths = (file) => {
   const m = splitFront(read(file)).front.match(/^paths:\n((?:[ \t]+-.*(?:\n|$))+)/m);
   return m ? m[1].split("\n").map((l) => l.replace(/^\s*-\s*/, "").replace(/^"|"$/g, "").trim()).filter(Boolean) : [];
@@ -348,31 +399,66 @@ const goalRuleInfo = {};
 folders.forEach((f) => f.rules.forEach((r) => {
   goalRuleInfo[r.name] = { ...r, paths: r.docs.flatMap((p) => rulePaths(path.join(payload, f.dir, ".claude/rules", p))) };
 }));
-const SRC_LABEL = { always: "常に読み込む規約の写し", shared: "共通の規約の写し" };
+
+// 目的ごとの流れ
+const uniq = (a) => [...new Set(a)];
+// 「準備のファイル(e2e.config.ts)」のように括弧の前が同じ名前が 2 つ以上あるときは、「準備のファイル 2 件」にまとめる
+const compact = (names) => {
+  const list = uniq(names), head = (s) => { const m = s.match(/^(.+?)\((.+)\)$/); return m ? m[1] : null; };
+  const count = {}; list.forEach((s) => { const h = head(s); if (h) count[h] = (count[h] || 0) + 1; });
+  const out = []; list.forEach((s) => { const h = head(s); const v = h && count[h] > 1 ? `${h} ${count[h]} 件` : s; if (!out.includes(v)) out.push(v); });
+  return out;
+};
 const shownSkills = new Set(), shownRules = new Set();
 const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals.map((g) => {
-  const steps = g.steps.map((st) => {
-    if (st.human) return { human: st.human, get: st.get || "", outs: st.outs || [] };
-    const si = skillInfo[st.s];
-    if (!si) { errors.push(`skill-goals.json の目的「${g.name}」のスキル ${st.s} が、skill-catalog.json の folders にありません。`); return null; }
-    if (!goalsConf.outputs[st.s]) errors.push(`skill-goals.json の outputs に、スキル ${st.s} がありません。`);
-    shownSkills.add(st.s);
-    return { s: st.s, ja: si.ja, fig: si.fig, get: st.get || "", other: st.other || "", outs: goalsConf.outputs[st.s] || [] };
+  const items = g.flow.map((x) => typeof x === "string" ? { s: x } : { human: x.human, changes: x.changes || [] });
+  let n = 0;
+  items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s]) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にありません。`); } });
+  const numOf = (s) => { const it = items.find((x) => x.s === s); return it ? it.num : null; };
+  const prevSkill = (i) => { for (let j = i - 1; j >= 0; j--) if (items[j].s) return items[j]; return null; };
+  const steps = items.map((it, i) => {
+    let get = "", dn = "", getFull = "";
+    if (i > 0) {
+      const prev = items[i - 1];
+      let between = [];
+      if (it.human) get = getFull = it.changes.map((c) => c[1]).join("、");
+      else {
+        const from = prev.s ? prev : prevSkill(i);
+        between = from ? rels.filter((r) => r.from === from.s && r.to === it.s) : [];
+        const outs = between.filter((r) => r.kind === "受け渡し").map((r) => r.output);
+        get = compact(outs).join("、"); getFull = uniq(outs).join("、");
+        if (prev.s && !between.length) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
+      }
+      if (!get) dn = between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : "受け渡しなし";
+    }
+    if (it.human) return { human: it.human, get, getFull, dn, outs: it.changes };
+    shownSkills.add(it.s);
+    const si = skillInfo[it.s] || { ja: it.s, fig: "" };
+    if (!outConf.outputs[it.s]) errors.push(`スキルの出力.json に、スキル ${it.s} の出力がありません。`);
+    const adj = i > 0 ? (items[i - 1].s ? items[i - 1].s : (prevSkill(i) || {}).s) : null;
+    const others = rels.filter((r) => r.to === it.s && r.kind === "受け渡し" && r.from !== adj);
+    const groups = [];
+    others.forEach((r) => {
+      const key = r.oneOf ? "oneOf:" + r.oneOf : "from:" + r.from;
+      let gr = groups.find((x) => x.key === key);
+      if (!gr) { gr = { key, outs: [], froms: [] }; groups.push(gr); }
+      gr.outs.push(r.output); gr.froms.push(numOf(r.from) || r.from);
+    });
+    const other = groups.map((gr) => `${compact(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
+    const otherFull = groups.map((gr) => `${uniq(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
+    return { s: it.s, ja: si.ja, fig: si.fig, get, getFull, dn, other, otherFull, outs: outConf.outputs[it.s] || [] };
+  });
+  const rules = (g.rules || []).map((nm) => {
+    const r = goalRuleInfo[nm], extra = (ruleConf.rules || {})[nm];
+    if (!r || !extra) { errors.push(`目的.json の目的「${g.name}」の規約 ${nm} が、skill-catalog.json の folders か 規約の説明.json にありません。`); return null; }
+    shownRules.add(nm);
+    return { name: nm, ja: r.ja, line: extra.line, src: (ruleConf.srcLabels || {})[extra.src] || `${r.folder} の規約`, when: r.paths.length ? (extra.when || "触るファイルが次に当たるとき: " + r.paths.join("、")) : "常に", docs: r.docs.map((p) => `${r.folder}/.claude/rules/${p}`) };
   }).filter(Boolean);
-  const folder = folders.find((f) => f.dir === g.folder);
-  if (!folder) errors.push(`skill-goals.json の目的「${g.name}」の folder「${g.folder}」が、skill-catalog.json の folders にありません。`);
-  const names = g.rules || goalsConf.ruleOrder[g.folder] || (folder ? folder.rules.map((r) => r.name) : []);
-  const rules = names.map((n) => {
-    const r = goalRuleInfo[n], extra = goalsConf.rules[n];
-    if (!r || !extra) { errors.push(`skill-goals.json の目的「${g.name}」の規約 ${n} が、skill-catalog.json の folders か skill-goals.json の rules にありません。`); return null; }
-    shownRules.add(n);
-    return { name: n, ja: r.ja, line: extra.line, src: SRC_LABEL[extra.src] || `${r.folder} の規約`, when: r.paths.length ? (extra.when || "触るファイルが次に当たるとき: " + r.paths.join("、")) : "常に", docs: r.docs.map((p) => `${r.folder}/.claude/rules/${p}`) };
-  }).filter(Boolean);
-  return { name: g.name, line: g.line, steps, rules, rulesNote: g.rulesNote || goalsConf.folderNote[g.folder] || "" };
+  return { name: g.name, line: g.line, steps, rules, rulesNote: "この目的の作業で守る規約です。" };
 }) }));
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
-  f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、skill-goals.json のどの目的にもありません。`));
-  f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、skill-goals.json のどの目的の規約にもありません。`));
+  f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
+  f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、目的.json のどの目的の規約にもありません。`));
 });
 const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
 const pageJson = JSON.stringify(pageDomains).replace(/</g, "\\u003c");
@@ -538,15 +624,15 @@ function open(di, gi) {
     g.steps.forEach(function (st, i) {
       if (i > 0) {
         var a = el("div", "arrow" + (st.get ? "" : " none")), up = el("div", "up"), ln = el("div", "ln");
-        up.appendChild(el("span", null, st.get)); ln.appendChild(el("div"));
+        up.appendChild(el("span", null, st.get)); up.title = st.getFull; ln.appendChild(el("div"));
         ln.insertAdjacentHTML("beforeend", '<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="#4B5563"></path></svg>');
-        a.appendChild(up); a.appendChild(ln); a.appendChild(el("div", "dn", st.get ? "" : "受け渡しなし"));
+        a.appendChild(up); a.appendChild(ln); a.appendChild(el("div", "dn", st.dn));
         row.appendChild(a);
       }
       var col = el("div", "col"), box = el("div", "box" + (st.human ? " human" : "")), hd = el("div", "hd");
       hd.appendChild(el("span", "num", st.human ? "人" : String(++n))); hd.appendChild(el("span", "ja", st.human || st.ja));
       box.appendChild(hd); box.appendChild(el("span", st.human ? "en" : "en mono", st.human ? "使う人の作業" : st.s));
-      if (st.other) { var o = el("span", "ot", "ほかに受け取る: " + st.other); o.title = o.textContent; box.appendChild(o); }
+      if (st.other) { var o = el("span", "ot", "ほかに受け取る: " + st.other); o.title = "ほかに受け取る: " + st.otherFull; box.appendChild(o); }
       var outs = el("div", "outs"), oh = el("div", "oh");
       oh.appendChild(el("span", null, st.human ? "使う人が変えるもの" : "出力"));
       if (st.fig) { var ga = el("a", null, "案内を開く"); ga.href = st.fig; oh.appendChild(ga); }
@@ -590,6 +676,7 @@ render();
 `;
 
 // ---- 書く、または確かめる ----
+if (warnings.length) console.log(`注意 ${warnings.length} 件(止めない):\n` + uniq(warnings).join("\n"));
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
 const outs = [[OUT_WEB, htmlWeb], [OUT_LIST, htmlList]];
 if (process.argv.includes("--check")) {
