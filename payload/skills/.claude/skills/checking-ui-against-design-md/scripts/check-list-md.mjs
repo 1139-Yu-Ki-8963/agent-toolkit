@@ -166,6 +166,7 @@ export function check(md, input, list, ranks, dropped) {
           // まとめた前の回の番号が抜けると、その番号がどの章にも出なくなる。
           const nums = f.previous_numbers ?? [];
           if (line && nums.length > 0 && !line.includes(`前の回の番号 ${nums.join('、')} をまとめた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${nums.join('、')} をまとめた」を書く`);
+          if (line && f.split_from !== undefined && !line.includes(`前の回の番号 ${f.split_from} から分かれた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${f.split_from} から分かれた」を書く`);
         }
       }
     }

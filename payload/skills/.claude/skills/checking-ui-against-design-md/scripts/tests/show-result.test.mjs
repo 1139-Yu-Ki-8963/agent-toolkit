@@ -54,6 +54,13 @@ test('調べ直しのときは、突き合わせた結果の番号と新しく�
   assert.equal(r.stdout, '調べ直しました。\n直った: 1、3\n直ったに入れなかった: 範囲の外 なし、直さないと決めた 4、規則が消えた なし\n新しく出た: 5. a.css:9 p5\n残り: 2 件\n続けて直すときは、番号を書いてください。\n');
 });
 
+test('分かれた指摘とまとめた指摘は、前の回の番号との対応を出す', () => {
+  const c = make({ 調べ直しか: '調べ直し' }, { '調べ直し-2/調べ直しの結果.json': [], '調べ直し-2/調べ直しの結果.md': MD, 'tmp/突き合わせた結果.json': { fixed: [], out_of_range: [], not_fix: [], rule_removed: [], remaining: [{ number: 1, previous_numbers: [2] }, { number: 5, split_from: 1 }], new: [] } });
+  const r = run(c.tmp);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('まとめた: 1 に前の回の 2\n分かれた: 5 は前の回の 1 から\n残り: 2 件'), r.stdout);
+});
+
 test('確定した入力がないときは 2、一覧を読めないときは 1 で、標準エラーに 2 行', () => {
   let r = run(path.join(base, 'ない'));
   assert.equal(r.status, 2);

@@ -115,6 +115,18 @@ test('まとめた規則の番号が塊にないときは、1 で番号を示し
   assert.equal(ok.status, 0, ok.stderr);
 });
 
+test('分かれた指摘とまとめた指摘の行に、前の回の番号がないときは、1', () => {
+  const list = [
+    { number: 1, weight: '直す', status: '残っている', decision_needed: false, previous_numbers: [2] },
+    { number: 5, weight: '直す', status: '残っている', decision_needed: false, split_from: 1 },
+  ];
+  const md = (a, b) => `# 調べ直しの結果(2 回目)\n\n## 残っている\n\n- 1. \`src/a.css:1\` x${a}\n- 5. \`src/a.css:1\` y${b}\n`;
+  const at = (a, b) => run(make({ recheck: true, list, md: md(a, b) })).stderr;
+  assert.ok(at('', '').includes('前の回の番号 2 をまとめた'));
+  assert.ok(at('', '').includes('前の回の番号 1 から分かれた'));
+  assert.ok(!at('、前の回の番号 2 をまとめた', '、前の回の番号 1 から分かれた').includes('前の回の番号'));
+});
+
 // 外れの 1 件ごとに、終了コード 1、標準エラーの 2 行、理由の行が当たる語を持つことを確かめる。
 const fails = (tmp, word) => {
   const r = run(tmp);

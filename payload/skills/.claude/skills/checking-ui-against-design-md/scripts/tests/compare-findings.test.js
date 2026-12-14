@@ -44,6 +44,23 @@ t("前になくて今ある指摘は新しく出たで、すべての回の最�
   t("前の回の 2 件が 1 件にまとまっても、直ったにせず、前の回の番号を残す", joined.fixed.length === 0 && joined.remaining.length === 1 && joined.remaining[0].previous_numbers.join() === "2");
   const split = compare([one(1, "Colors-01", ["a", "b"])], [one(1, "Colors-01", ["a"]), one(2, "Layout-01", ["b"])], 1, scope);
   t("前の回の 1 件が 2 件に分かれたときは、新しく出たにせず、残っているにする", split.new.length === 0 && split.remaining.map((v) => v.number).join() === "1,2");
+  t("分かれた 2 件目だけが、split_from に前の回の番号を持つ", split.remaining[0].split_from === undefined && split.remaining[1].split_from === 1);
+  // assets/合格の条件.md の phase 7 の、番号についての 2 つの条件を確かめる。
+  const passes = (previous, x) => {
+    const before = previous.map((v) => v.number);
+    const numbersOk = x.remaining.every((v) => (before.includes(v.number) && v.split_from === undefined) || before.includes(v.split_from));
+    const seen = [...x.fixed, ...x.out_of_range, ...x.not_fix, ...x.rule_removed].map((v) => v.number)
+      .concat(x.remaining.filter((v) => v.split_from === undefined).map((v) => v.number), x.remaining.flatMap((v) => v.previous_numbers || []));
+    return numbersOk && before.every((n) => seen.filter((m) => m === n).length === 1) && seen.length === before.length;
+  };
+  const pair = compare([one(7, "Colors-01", ["a", "b"])], [{ ...one(1, "Colors-01", ["a"]), same_place_numbers: [2] }, { ...one(2, "Layout-01", ["b"]), same_place_numbers: [1] }], 9, scope);
+  t("same_place_numbers を、付け直した番号に置き換える", pair.remaining.map((v) => `${v.number}:${v.same_place_numbers}`).join() === "7:10,10:7");
+  const p2 = [one(1, "Colors-01", ["a"]), one(2, "Layout-01", ["b"])];
+  t("2 件が 1 件にまとまる場合は、合格の条件に合う", passes(p2, joined));
+  t("1 件が 2 件に分かれる場合は、合格の条件に合う", passes([one(1, "Colors-01", ["a", "b"])], split));
+  const p3 = [one(1, "Colors-01", ["a", "b"]), one(2, "Layout-01", ["c"]), one(3, "Colors-01", ["d"]), one(4, "Layout-01", ["e"])];
+  const both = compare(p3, [one(1, "Colors-01", ["a"]), one(2, "Layout-01", ["b"]), one(3, "Colors-01", ["c", "d"])], 4, scope);
+  t("分かれる、まとまる、直ったが同時に起きても、合格の条件に合う", passes(p3, both) && both.remaining.map((v) => v.number).join() === "1,5,2" && both.fixed.map((v) => v.number).join() === "4");
 }
 const s = r.status === 0 ? JSON.parse(r.stdout) : {};
 t("4 つに分けた番号と残りの件数を標準出力に出す", s.fixed.join() === "1,3,10" && s.out_of_range.join() === "4" && s.not_fix.join() === "5" && s.rule_removed.join() === "6" && s.remaining_count === 3);

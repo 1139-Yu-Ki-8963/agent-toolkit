@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 前の回の指摘の一覧の JSON と今の回のまとめた指摘を突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分け、番号を付ける。前の回と今の回の file をプロジェクトのフォルダからの相対パスにそろえ、指摘の鍵の一覧(match_keys。ないときは鍵 1 つ)のどれかが重なる指摘を同じ指摘とする。前の回の 2 件が 1 件にまとまったときは previous_numbers に番号を残し、1 件が 2 件に分かれたときはどちらも残っているとする。前の回にあって今回ない指摘は、規則が消えた(今の DESIGN.md にない規則。related_rules の規則も見る)、範囲の外(今回照合していないファイルか URL)、直さないと決めた(直さないと決めた箇所の一覧の行に当たる)、直ったの順に 1 つに分け、直ったには、ほかの 3 つに当たらない指摘だけを入れる
+// 目的: 前の回の指摘の一覧の JSON と今の回のまとめた指摘を突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分け、番号を付ける。前の回と今の回の file をプロジェクトのフォルダからの相対パスにそろえ、指摘の鍵の一覧(match_keys。ないときは鍵 1 つ)のどれかが重なる指摘を同じ指摘とする。前の回の 2 件が 1 件にまとまったときは previous_numbers に番号を残し、1 件が 2 件に分かれたときはどちらも残っているとして、2 件目の split_from に前の回の番号を残す。前の回にあって今回ない指摘は、規則が消えた(今の DESIGN.md にない規則。related_rules の規則も見る)、範囲の外(今回照合していないファイルか URL)、直さないと決めた(直さないと決めた箇所の一覧の行に当たる)、直ったの順に 1 つに分け、直ったには、ほかの 3 つに当たらない指摘だけを入れる
 // 引数: --previous "<前の回の一覧の JSON>" --results "<結果のフォルダ>" --out "<突き合わせた結果の JSON>" --design "<DESIGN.md のパス>" [--root "<プロジェクトのフォルダ>"] [--not-fix "<直さないと決めた箇所の一覧.md>"] [--checked "<照合した画面のファイル>"]... [--url "<画面の URL>"]... "<まとめた指摘の JSON>"
 // 読むもの: <前の回の一覧の JSON>、<結果のフォルダ> の下の調べ直しの結果.json、<DESIGN.md のパス>、<直さないと決めた箇所の一覧.md>、<まとめた指摘の JSON>
 // 書くもの: <突き合わせた結果の JSON>。標準出力に、分けた番号と残りの件数の JSON。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
@@ -100,15 +100,23 @@ function compare(previous, current, startNumber, scope) {
   let next = startNumber;
   const remaining = [];
   const added = [];
-  current.forEach(({ previous_numbers, ...f }, i) => {
+  current.forEach(({ previous_numbers, split_from, ...f }, i) => {
     const old = matched[i];
     const more = absorbed.has(i) ? { previous_numbers: absorbed.get(i) } : {};
-    if (old) remaining.push({ ...f, ...more, number: old.number, status: "残っている" });
-    // 前の回の 1 件が今の回で 2 件に分かれたときの 2 件目は、新しい番号を付けて、残っているとする。
-    else if (previous.some((p) => shares(p, f))) remaining.push({ ...f, number: ++next, status: "残っている" });
-    else added.push({ ...f, number: ++next, status: "新しく出た" });
+    // 前の回の 1 件が今の回で 2 件に分かれたときの 2 件目は、新しい番号を付けて残っているとし、どの番号から分かれたかを split_from に残す。
+    const origin = old ? null : previous.find((p) => shares(p, f));
+    const from = f.number;
+    if (old) remaining.push({ ...f, ...more, from, number: old.number, status: "残っている" });
+    else if (origin) remaining.push({ ...f, ...more, from, number: ++next, split_from: origin.number, status: "残っている" });
+    else added.push({ ...f, from, number: ++next, status: "新しく出た" });
   });
-  return { ...gone, remaining, new: added };
+  // same_place_numbers は今の回のまとめの番号を指すので、付け直した番号に置き換える。
+  const renumber = new Map([...remaining, ...added].map((f) => [f.from, f.number]));
+  const clean = ({ from, same_place_numbers, ...f }) => {
+    const same = (same_place_numbers || []).map((n) => renumber.get(n)).filter((n) => n !== undefined);
+    return same.length > 0 ? { ...f, same_place_numbers: same } : f;
+  };
+  return { ...gone, remaining: remaining.map(clean), new: added.map(clean) };
 }
 
 function parseArgs(argv) {

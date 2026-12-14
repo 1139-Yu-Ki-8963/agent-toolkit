@@ -65,6 +65,11 @@ export function render(input, list, md, compared) {
       `直った: ${join(nums('fixed'))}`,
       `直ったに入れなかった: 範囲の外 ${join(nums('out_of_range'))}、直さないと決めた ${join(nums('not_fix'))}、規則が消えた ${join(nums('rule_removed'))}`,
       ...(added.length > 0 ? added.map((f) => `新しく出た: ${f.number}. ${place(f)} ${f.problem}`) : ['新しく出た: なし']),
+      // 番号が増えたり消えたりした指摘は、前の回の番号との対応を出す。
+      ...(compared.remaining || []).flatMap((f) => [
+        ...(f.split_from === undefined ? [] : [`分かれた: ${f.number} は前の回の ${f.split_from} から`]),
+        ...(f.previous_numbers ? [`まとめた: ${f.number} に前の回の ${join(f.previous_numbers)}`] : []),
+      ]),
       `残り: ${(compared.remaining || []).length + added.length} 件`,
       '続けて直すときは、番号を書いてください。',
     ].join('\n');
