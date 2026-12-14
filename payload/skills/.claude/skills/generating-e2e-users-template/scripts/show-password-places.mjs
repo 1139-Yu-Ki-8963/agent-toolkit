@@ -35,7 +35,8 @@ const wslToWindows = (p) => { try { return execFileSync('wslpath', ['-w', p], { 
 export function openCommand(platform, file, toWindows = wslToWindows) {
   // explorer は / で区切ったパスを開けないので、\ で区切る
   if (platform === 'windows') return `explorer "${String(file).replace(/\//g, '\\')}"`;
-  if (platform === 'wsl') return `explorer.exe ${single(toWindows(file))}`;
+  // 変換の関数が失敗したとき(wslpath がないときなど)は、パスをそのまま使う
+  if (platform === 'wsl') { let win = file; try { win = toWindows(file) || file; } catch { win = file; } return `explorer.exe ${single(win)}`; }
   if (platform === 'mac') return `open ${single(file)}`;
   if (platform === 'linux-gui') return `xdg-open ${single(file)}`;
   return null;

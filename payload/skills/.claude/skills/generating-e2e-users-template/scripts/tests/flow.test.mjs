@@ -141,7 +141,7 @@ try {
   r = run('show-password-places.mjs', [tmp, repo, '--platform', 'none']);
   assert.ok(!r.stdout.includes('開くコマンド:') && r.stdout.includes('画面のない環境'),'画面のない環境は、コマンドを出さずにパスだけを出す');
   // WSL は、Windows の形のパス(\\ で始まる)を ' で囲む
-  assert.equal(openCommand('wsl', '/home/u/b.env'), "explorer.exe '/home/u/b.env'", 'wslpath が失敗したとき(ない環境)は、パスをそのまま使う');
+  assert.equal(openCommand('wsl', '/home/u/b.env', () => { throw new Error('wslpath がない'); }), "explorer.exe '/home/u/b.env'", '変換の関数が失敗したとき(wslpath がないときなど)は、パスをそのまま使う(どの PC で流しても同じ結果になるように、必ず失敗する関数を渡して確かめる)');
   assert.ok(run('show-password-places.mjs', [tmp, repo, '--platform', 'mac']).stdout.includes("値に空白か # があるときは、値を ' で囲んでください"), '枠は、空白か # を持つ値を \' で囲む注意を持つ');
   assert.equal(openCommand('wsl', '/home/u/a.env', () =>'\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'), "explorer.exe '\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'", 'WSL は、wslpath -w の形を \' で囲む');
   assert.equal(openCommand('mac', "/a/b'c"), "open '/a/b'\\''c'", '\' を持つパスは \'\\\'\' にする');
