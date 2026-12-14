@@ -67,6 +67,36 @@ assert.deepEqual(masked(["-- insert into users values ('note-a', 'not-pw')", '/*
 // スキーマ付きの表の定義と、引用符で囲んだ表の名前を、同じ表として扱う
 assert.equal(masked(['CREATE TABLE public.accounts (login_id TEXT, password TEXT);', "INSERT INTO \"accounts\" VALUES ('k9', 'Sentinel-Pw-K9');"].join('\n'))[1], `INSERT INTO "accounts" VALUES ('k9', '${M}');`, 'スキーマ付きの表の定義でも、パスワードの列だけを伏せる');
 
+// 2 回目のレビューで見つかった形: \ で終わる値のあとの文、E'' と N''、UNION ALL SELECT、INSERT の別の書き方、ON CONFLICT と UPDATE の SET、pg_dump の COPY、passphrase、|| のつなぎ
+const more = masked([
+  "INSERT INTO users (login_id, path_dir, password) VALUES ('p1', 'C:\\', 'Sentinel-Pw-P1');",
+  "INSERT INTO users (login_id, password) VALUES ('p2', 'Sentinel-Pw-P2');",
+  "INSERT INTO users (login_id, password) VALUES ('p3', E'Sentinel-Pw-P3'), ('p4', N'Sentinel-Pw-P4');",
+  "INSERT INTO users (login_id, password) SELECT 'u1', 'Sentinel-Pw-U1' UNION ALL SELECT 'u2', 'Sentinel-Pw-U2';",
+  "INSERT users (login_id, password) VALUES ('m1', 'Sentinel-Pw-M1');",
+  "INSERT INTO users AS u (login_id, password) VALUES ('m2', 'Sentinel-Pw-M2');",
+  "REPLACE INTO users (login_id, password) VALUES ('m3', 'Sentinel-Pw-M3');",
+  "INSERT IGNORE INTO users (login_id, password) VALUE ('m4', 'Sentinel-Pw-M4');",
+  "INSERT INTO users (login_id, password) OVERRIDING SYSTEM VALUE VALUES ROW('m5', 'Sentinel-Pw-M5');",
+  "INSERT INTO users (login_id, password) VALUES ('m6', 'Sentinel-Pw-M6')",
+  'ON CONFLICT (login_id) DO UPDATE SET',
+  "  password = 'Sentinel-Pw-M7';",
+  'UPDATE users SET password =',
+  "  crypt('Sentinel-Pw-M8', gen_salt('bf')) WHERE login_id = 'm8';",
+  'COPY public.users (login_id, password, role) FROM stdin;',
+  'c1\tSentinel-Pw-C1\tadmin',
+  'c2\t\\N\tviewer',
+  '\\.',
+  "INSERT INTO users (login_id, passphrase) VALUES ('m9', 'Sentinel-Pw-M9');",
+  "INSERT INTO users (login_id, password) VALUES ('m10', 'Sentinel' || 'Pw-M10');",
+].join('\n'));
+assert.ok(!more.join('\n').includes('Sentinel'), `2 回目のレビューの形のどれでも、パスワードを伏せる(${more.filter((l) => l.includes('Sentinel')).join(' / ')})`);
+for (const id of ["'p2'", "'p3'", "'p4'", "'u1'", "'u2'", "'m1'", "'m2'", "'m3'", "'m4'", "'m5'", "'m6'", "login_id = 'm8'", 'c1\t', "'m9'", "'m10'"]) assert.ok(more.join('\n').includes(id), `ID ${id} は伏せない`);
+assert.ok(more.includes('c2\t\\N\tviewer'), 'COPY の \\N(値がない)は伏せない');
+// 値の中の password の語で、ほかの値(権限、店の ID)を伏せず、ほかのファイルにも広げない
+const words = masked(["INSERT INTO users (login_id, shop, password, role) VALUES ('shop-admin', 'password cafe', 'Sentinel-Pw-S1', 'admin');", "INSERT INTO shops (id, note) VALUES ('shop-1', 'password reset desk'), ('shop-2', 'x');", '| shop-admin | admin |'].join('\n'));
+assert.deepEqual(words, [`INSERT INTO users (login_id, shop, password, role) VALUES ('shop-admin', 'password cafe', '${M}', 'admin');`, "INSERT INTO shops (id, note) VALUES ('shop-1', 'password reset desk'), ('shop-2', 'x');", '| shop-admin | admin |'], '値の中の password の語で、ほかの値を伏せない');
+
 // 表の定義と seed が別のファイルのときも、同じ呼び出しで渡せば、パスワードの列だけを伏せる
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-masked-insert-test-'));
 try {

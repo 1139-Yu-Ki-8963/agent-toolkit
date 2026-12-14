@@ -100,7 +100,7 @@ export function checkUsers(result, repo, readFiles = null) {
     }
     if (isText(u.role)) roles.set(u.role, [...(roles.get(u.role) || []), i]);
   });
-  for (const [role, idx] of roles) if (idx.length > 1) errors.push(`$.users: 呼び名「${role}」を、${idx.map((i) => `$.users[${i}]`).join('、')} が持つ。呼び名が利用者ごとに違う欄を、references/利用者の決め方.md の問い 3 で選び直してください。`);
+  for (const [role, idx] of roles) if (idx.length > 1) errors.push(`$.users: 呼び名「${role}」を、${idx.map((i) => `$.users[${i}]`).join('、')} が持つ。呼び名が件ごとに違う欄を、references/利用者の決め方.md の問い 3 で選び直してください。`);
   (Array.isArray(result.outside) ? result.outside : []).forEach((o, i) => {
     const at = `$.outside[${i}]`;
     lineAt(o && o.evidence, `${at}.evidence`);

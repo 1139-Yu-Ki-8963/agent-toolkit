@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 利用者の一覧から、<アプリのリポジトリのパス>/e2e/secrets/users.env を、ファイルがないときだけ、雛形 assets/users.env.template を埋めて書く(PASSWORD は空、権限は 600)。既にあるときは開かず、書かず、足す行を標準出力に出す。git のリポジトリの中で、まだ除外されていないときだけ、git の除外のファイルに e2e/secrets/ の 1 行を足す。
+// 目的: 利用者の一覧から、<アプリのリポジトリのパス>/e2e/secrets/users.env を、ファイルがないときだけ、雛形 assets/users.env.template を埋めて書く(PASSWORD は空、権限は 600。secrets/ のフォルダを作るときは権限 700)。既にあるときは開かず、書かず、足す行を標準出力に出す。git のリポジトリの中で、まだ除外されていないときだけ、git の除外のファイルに e2e/secrets/ の 1 行を足す。
 // 引数: "<一時フォルダのパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <一時フォルダのパス>/利用者の一覧.json、このスクリプトの 1 つ上の assets/users.env.template、git の設定(git rev-parse と git check-ignore の結果だけ)
 // 書くもの: <アプリのリポジトリのパス>/e2e/secrets/users.env(ないときだけ)、git の除外のファイル(足すときだけ 1 行)、<一時フォルダのパス>/書いた結果.json。標準出力に、書いたかと、足す行(既にあるとき)と、git の除外の扱いを出す
@@ -53,7 +53,7 @@ export function writeUsersEnv(tmp, repo) {
     fs.chmodSync(file, 0o600);
     out.written = true;
     out.passwordLines = passwordLines;
-    report.push(`users.env を書いた: ${target.usersEnv}(${list.users.length} 人、PASSWORD は空、権限は 600)`);
+    report.push(`users.env を書いた: ${target.usersEnv}(${list.users.length} 人、PASSWORD は空、権限は 600。secrets/ のフォルダを作ったときは権限 700)`);
   }
   if (!target.inGit) report.push('git のリポジトリの外なので、git の除外の行を足さなかった。');
   else if (target.ignored) report.push('git の除外に e2e/secrets/ が既にあるので、足さなかった。');
