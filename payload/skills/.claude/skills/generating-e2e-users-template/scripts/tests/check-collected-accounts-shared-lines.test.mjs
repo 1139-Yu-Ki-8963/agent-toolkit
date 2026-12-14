@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通すことと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
+// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通し、同じアカウントの行を 2 回書いた件は、片方がほかの行を足していても件の並びによらずに止めることと、宣言したファイルの中か外かを根拠の順によらずに決めることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -73,6 +73,16 @@ try {
   assert.equal(r.status, 0, `ID と同じ字を持つ権限の行を、同じ ID の 2 行が共有しても 0(${r.stderr})`);
   r = run({ accounts: [adminRow(3, '北店'), adminRow(4, '南店'), adminRow(3, '北店')] });
   assert.equal(r.status, 1, '権限の行を共有する件でも、同じアカウントの行を 2 回書いた結果は 1');
+  // 同じアカウントの行を 2 回書いた件は、片方がほかの行を足していても、件の並びによらずに止まる
+  const twoLines = { ...adminRow(3, '北店'), evidence: [...adminRow(3, '北店').evidence, { path: 'docs/管理者.md', line: 4, quote: '| admin | 1 | 南店 |' }] };
+  r = run({ accounts: [adminRow(3, '北店'), twoLines] });
+  assert.ok(r.status === 1 && r.stderr.includes('$.accounts[0]: ID admin を docs/管理者.md:3 から $.accounts[1] と重ねて書いている'), `1 件目だけの行がない結果は 1(${r.stderr})`);
+  r = run({ accounts: [twoLines, adminRow(3, '北店')] });
+  assert.ok(r.status === 1 && r.stderr.includes('$.accounts[1]: ID admin を docs/管理者.md:3 から $.accounts[0] と重ねて書いている'), `並びを変えても 1(${r.stderr})`);
+  // 宣言したファイルの中か外かは、根拠の順によらない。ID と同じ字を持つ権限の行だけのファイルも、noAccountFiles に書いてよい
+  const declaredAdmin = { declared: { path: 'docs/管理者.md', line: 1, quote: 'ログイン名' }, accounts: [3, 4].map((line) => { const a = adminRow(line, line === 3 ? '北店' : '南店'); return { ...a, evidence: [...a.evidence].reverse() }; }) };
+  r = run({ ...declaredAdmin, noAccountFiles: ['docs/権限.md'] });
+  assert.equal(r.status, 0, `権限の行を先に置いても宣言したファイルの行とし、権限の行のファイルを noAccountFiles に書いても 0(${r.stderr})`);
   fs.rmSync(path.join(repo, 'docs', '管理者.md'));
   fs.rmSync(path.join(repo, 'docs', '権限.md'));
   // 終了コード 1 のときは、標準エラーの最後の行に、流し直してよいかを出す(選択肢を並べる指摘は語「決まらない」を持っても流し直せる)
@@ -95,9 +105,7 @@ try {
   // アカウントの行を持たないファイルの一覧に足すと 0
   r = run({ ...base, noAccountFiles: ['docs/手順.md'] });
   assert.equal(r.status, 0, `アカウントの行を持たないファイルの一覧に足すと 0(${r.stderr})`);
-  // アカウントの行を引くファイルと、読むファイルの一覧にないファイルは、この一覧に入れられない
-  r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/seed.json'] });
-  assert.equal(r.status, 1, 'アカウントの行を引くファイルを一覧に入れると 1');
+  // 読むファイルの一覧にないファイルは、この一覧に入れられない
   r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/ない.md'] });
   assert.equal(r.status, 1, '読むファイルの一覧にないファイルを一覧に入れると 1');
   // 所属を引いた行だけを根拠に持つファイルは、アカウントの行を持たないので、出たことにしない

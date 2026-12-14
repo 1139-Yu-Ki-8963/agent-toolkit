@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID の件が、前の同じ ID の件が引いていないアカウントの行を 1 つも持たないか。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るかを確かめる。
+// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID のほかの件が引かないアカウントの行を 1 つも持たない件があるか(件の並びによらない)。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るかを確かめる。
 // 引数: "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <集めたアカウントの結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」と「DB の利用者の行.json」と「読むファイルの一覧.json」(あるときだけ)
 // 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合わないときは最後の行に「流し直し: できる」か「流し直し: できない(…)」(「決まらない」の行か件があるとき)を出し、合うときは全体と有効と無効の件数を標準出力に出す)
@@ -125,15 +125,16 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
   const outside = result.outsideDeclared === undefined ? [] : result.outsideDeclared;
   if (!Array.isArray(outside)) errors.push('$.outsideDeclared: 配列でない。宣言したファイルの外の行がなければ [] にしてください。');
   else if (!hasDeclared && outside.length > 0) errors.push('$.outsideDeclared: 宣言の行(declared)がないのに、宣言したファイルの外の行を持つ。宣言がないときは、すべての行を accounts に書いてください。');
-  // 宣言したファイルがあるときは、accounts の行は宣言したファイルの行、outsideDeclared の行はほかのファイルの行とする(アカウントの行のパスで見る。アカウントの行がないときは、1 つ目の根拠で見る)
-  const firstPath = (a) => {
-    const own = accountLines(a)[0];
-    if (own) return own.path;
-    return a && Array.isArray(a.evidence) && a.evidence[0] ? a.evidence[0].path : null;
+  // 宣言したファイルがあるときは、accounts の行は宣言したファイルの行、outsideDeclared の行はほかのファイルの行とする
+  // (アカウントの行のどれかが宣言したファイルにあれば、宣言したファイルの行とする。根拠の順によらずに決めるため。アカウントの行がないときは、1 つ目の根拠で見る)
+  const pathsOf = (a) => {
+    const own = accountLines(a).map((e) => e.path);
+    if (own.length > 0) return own;
+    return a && Array.isArray(a.evidence) && a.evidence[0] && isText(a.evidence[0].path) ? [a.evidence[0].path] : [];
   };
   if (hasDeclared && d9 && isText(d9.path)) {
-    result.accounts.forEach((a, i) => { if (firstPath(a) && firstPath(a) !== d9.path) errors.push(`$.accounts[${i}]: ID ${a.id} の行 ${firstPath(a)} は、宣言したファイル ${d9.path} の外の行。outsideDeclared に移してください。`); });
-    if (Array.isArray(outside)) outside.forEach((a, i) => { if (firstPath(a) === d9.path) errors.push(`$.outsideDeclared[${i}]: ID ${a.id} の行は、宣言したファイル ${d9.path} の行。accounts に移してください。`); });
+    result.accounts.forEach((a, i) => { const ps = pathsOf(a); if (ps.length > 0 && !ps.includes(d9.path)) errors.push(`$.accounts[${i}]: ID ${a.id} の行 ${ps[0]} は、宣言したファイル ${d9.path} の外の行。outsideDeclared に移してください。`); });
+    if (Array.isArray(outside)) outside.forEach((a, i) => { if (pathsOf(a).includes(d9.path)) errors.push(`$.outsideDeclared[${i}]: ID ${a.id} の行は、宣言したファイル ${d9.path} の行。accounts に移してください。`); });
   }
   if (result.includeIds !== undefined && result.includeIds !== null) {
     if (!isList(result.includeIds)) errors.push('$.includeIds: 文字列の配列でない。ユーザーが足すと決めた ID がなければ [] にしてください。');
@@ -203,16 +204,15 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
   if (Array.isArray(outside)) outside.forEach((a, i) => checkAccount(a, `$.outsideDeclared[${i}]`));
   // 同じ ID を同じアカウントの行から 2 件書いた件を探す(同じファイルの別の行の同じ ID は、行ごとに書き、merge-accounts.mjs がまとめる)
   // 区分の欄を決めた文の行や見出しの行のように、ID の値を持たない行は、アカウントの行に数えないので、重なりにも数えない
-  // ID と同じ字を持つ権限の表の行のように、同じ ID の件が共有するアカウントの行もあるので、前の同じ ID の件が引いていないアカウントの行を 1 つも持たない件だけを、重なりとする
-  const seen = new Map();
+  // ID と同じ字を持つ権限の表の行のように、同じ ID の件が共有するアカウントの行もあるので、同じ ID のほかの件が引かないアカウントの行を 1 つも持たない件を、重なりとする(件の並びによらずに決まる)
+  const citing = new Map();
+  result.accounts.forEach((a, i) => { for (const e of accountLines(a)) { const k = `${a.id}\u0000${evKey(e)}`; citing.set(k, [...(citing.get(k) || []), i]); } });
   result.accounts.forEach((a, i) => {
     const own = accountLines(a);
-    if (own.length > 0 && own.every((e) => seen.has(`${a.id}\u0000${evKey(e)}`))) {
-      const hit = own[0];
-      errors.push(`$.accounts[${i}]: ID ${a.id} を ${hit.path}:${hit.line} から $.accounts[${seen.get(`${a.id}\u0000${evKey(hit)}`)}] と重ねて書いている。1 件にまとめてください。`);
-      return;
-    }
-    for (const e of own) if (!seen.has(`${a.id}\u0000${evKey(e)}`)) seen.set(`${a.id}\u0000${evKey(e)}`, i);
+    if (own.length === 0 || own.some((e) => citing.get(`${a.id}\u0000${evKey(e)}`).length === 1)) return;
+    const hit = own[0];
+    const others = citing.get(`${a.id}\u0000${evKey(hit)}`).filter((j) => j !== i).map((j) => `$.accounts[${j}]`).join('、');
+    errors.push(`$.accounts[${i}]: ID ${a.id} を ${hit.path}:${hit.line} から ${others} と重ねて書いている(この件だけが引くアカウントの行がない)。1 件にまとめてください。`);
   });
   // 読むファイル(step 3-2 の読むファイルの一覧)のすべてが、accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか
   // (宣言したファイルの外の行を書かずに省いた結果を通さないため。所属や権限を引いた行だけを根拠に持つファイルは、出たことにしない。読むファイルの一覧のファイルがないときは、一覧との比べを省く)
@@ -221,7 +221,6 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
   else {
     const rows = [...result.accounts, ...outsideRows];
     const ownPaths = new Set(rows.flatMap((a) => accountLines(a).map((e) => e.path)));
-    for (const f of noAccount) if (ownPaths.has(f)) errors.push(`$.noAccountFiles: ${f} は、accounts か outsideDeclared の件がアカウントの行として引くファイル。この一覧から消してください。`);
     let readFiles = null;
     try { readFiles = resultDir ? JSON.parse(fs.readFileSync(path.join(resultDir, LIST_FILE), 'utf8')).files : null; } catch { readFiles = null; }
     if (Array.isArray(readFiles)) {
