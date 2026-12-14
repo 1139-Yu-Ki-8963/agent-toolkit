@@ -32,13 +32,13 @@ payload/
 ├── Web開発の工程とスキル.html  Web 開発の 9 工程ごとの規約とスキルと未作成の物(scripts/build-skill-catalog.mjs が作る)
 ├── スキルと規約の一覧.html    配布フォルダごとの規約(規則の本文つき)とスキル(scripts/build-skill-catalog.mjs が作る)
 ├── feature-devで進めるウォーターフォール開発.html  feature-dev を要件定義から製造まで使う形の 1 枚の資料(手で書いた HTML)
-├── skills/                    単体で動くスキル 18 本
+├── skills/                    単体で動くスキル 19 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
 │   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
 │   └── .claude/
 │       ├── skills/
 │       └── rules/             単体で使う規約(commit-and-pr-writing: コミットと PR の書き方の規約)
-├── skill-factory/             スキルを作る流れのスキル 17 本と、その規約と hook
+├── skill-factory/             スキルを作る流れのスキル 18 本と、その規約と hook
 ├── slide-creator-studio/      スライドを作るスキル 2 本と、デザインシステム、tools、資料
 ├── ai-consulting-toolkit/     AI 推進コンサルのスキル 15 本と、docs、templates、portal
 └── 隔離/                      手直しが要るスキル 16 本(公開のまま)
@@ -76,7 +76,7 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 ## skills と 隔離
 
-`skills/` の 18 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
+`skills/` の 19 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
 
 隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。新しい形に移したスキルは、この図の代わりに、スキル generating-skill-guide がスクリプトで作る `guide.html`(章「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」)を持つ。`Web開発の工程とスキル.html` と `スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
 
