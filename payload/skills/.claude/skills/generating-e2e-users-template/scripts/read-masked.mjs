@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。1 行の INSERT INTO <表> (<列>...) VALUES (<値>...) は、パスワードの語を持つ列と同じ位置の値を伏せる。
+// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。SQL の INSERT は、1 行の形も、値の組が次の行に続く形も、パスワードの語を持つ列と同じ位置の値を伏せる。列の並びを持たない INSERT は、渡したファイルの CREATE TABLE で列の位置を決め、表の定義がないときは、その INSERT の値をすべて伏せる(ほかのファイルには広げない)。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
@@ -170,7 +170,7 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
       else { const w = /^[^\s│|"'`]+/.exec(line.slice(at)); if (w) add(at, at + w[0].length); }
     }
   }
-  for (const c of cells) add(c.s, c.e);
+  for (const c of cells) add(c.s, c.e, false, Boolean(c.local));
   for (const m of line.matchAll(CALL_HASH)) {
     const { inside, comma } = argsOf(line, m.index + m[0].length - 1, lits);
     const first = inside[0];
@@ -286,6 +286,72 @@ function tableCells(lines, code) {
   return out;
 }
 
+// CREATE TABLE の列でない定義の頭の語
+const NOT_COLUMN = /^(primary|foreign|unique|constraint|check|key|index)$/i;
+const bareName = (s) => String(s).trim().replace(/[`"[\]]/g, '').toLowerCase();
+
+// 全文の CREATE TABLE から、表の名前(小文字)ごとの列の名前の並びを返す(列の並びを持たない INSERT の、パスワードの列の位置を決めるため)
+export function tablesOf(text) {
+  const out = new Map();
+  const create = /create\s+table\s+(?:if\s+not\s+exists\s+)?([`"[\]\w.]+)\s*\(/gi;
+  for (let m = create.exec(text); m; m = create.exec(text)) {
+    let depth = 1;
+    let i = create.lastIndex;
+    let start = i;
+    const cols = [];
+    for (; i < text.length && depth > 0; i += 1) {
+      if (text[i] === '(') depth += 1;
+      else if (text[i] === ')') { depth -= 1; if (depth === 0) cols.push(text.slice(start, i)); }
+      else if (text[i] === ',' && depth === 1) { cols.push(text.slice(start, i)); start = i + 1; }
+    }
+    const names = cols.map((d) => d.trim().split(/\s+/)[0] || '').filter((h) => h && !NOT_COLUMN.test(h)).map(bareName);
+    out.set(bareName(m[1]), names);
+  }
+  return out;
+}
+
+// 行をまたぐ INSERT(値の組が次の行に続く形)と、列の並びを持たない INSERT の、パスワードの列と同じ位置の値の範囲を、行ごとに返す。
+// 列の並びを持たない INSERT は、tables(CREATE TABLE の列の並び)で列の位置を決める。表の定義がないときは、パスワードの列がどれかを決められないので、
+// その INSERT の文字列の値をすべて伏せ、その場だけの伏せ方にする(ID も伏せるが、ほかのファイルの同じ字には広げない)。1 行に列の並びと値の組を持つ INSERT は、spansOf が伏せる
+function sqlCells(lines, tables) {
+  const out = lines.map(() => []);
+  const head = /insert\s+into\s+([`"[\]\w.]+)\s*(?:\(([^)]*)\))?\s*values\s*/i;
+  // 続きの行を読んでいる INSERT の、伏せる列の位置の配列か、すべての値を伏せる 'all' か、INSERT の外の null
+  let pwIdx = null;
+  lines.forEach((line, i) => {
+    const lits = literals(line);
+    let from = 0;
+    const m = head.exec(line);
+    if (m) {
+      const cols = m[2] !== undefined ? m[2].split(',').map(bareName) : tables.get(bareName(m[1])) || null;
+      pwIdx = cols ? cols.map((c, k) => (HAS_KEY.test(c) ? k : -1)).filter((k) => k >= 0) : 'all';
+      // 列の並びと値の組を 1 行に持つ INSERT は、spansOf が伏せるので、ここでは次の行からだけを見る
+      if (m[2] !== undefined && /\(/.test(line.slice(m.index + m[0].length))) { pwIdx = /;\s*$/.test(line) ? null : pwIdx; return; }
+      from = m.index + m[0].length;
+    } else if (pwIdx === null || !/^\s*[(,]/.test(line)) { pwIdx = null; return; }
+    for (const tuple of tuplesAfter(line, from, lits)) {
+      const ks = pwIdx === 'all' ? tuple.map((_, k) => k) : pwIdx;
+      for (const k of ks) {
+        const item = tuple[k];
+        const lit = item && lits.find((l) => l.s === item.s && l.e === item.e);
+        if (lit) out[i].push({ s: lit.is, e: lit.ie, local: pwIdx === 'all' });
+      }
+    }
+    // ; で文が終わったら、次の行を INSERT の続きと見ない
+    if (/;\s*$/.test(line)) pwIdx = null;
+  });
+  return out;
+}
+
+// 表の行のセルと、行をまたぐ INSERT と列の並びを持たない INSERT の値の範囲を、行ごとに合わせる。表の定義は、この全文と、ほかのファイルから渡された tables の両方から取る
+function cellsWithSql(lines, code, text, tables) {
+  const table = tableCells(lines, code);
+  if (code) return table;
+  const all = new Map([...tables, ...tablesOf(String(text))]);
+  const sql = sqlCells(lines, all);
+  return table.map((c, i) => [...c, ...sql[i]]);
+}
+
 // 前の範囲の位置がずれないように、後ろの範囲から置き換えるため
 const replace = (line, spans) => [...spans].reverse().reduce((t, sp) => t.slice(0, sp.s) + MASK + t.slice(sp.e), line);
 
@@ -302,10 +368,10 @@ const spread = (v) => v.length >= 4 && !v.includes(MASK) && !PLAIN.test(v) && !N
 const longFirst = (vs) => [...new Set(vs)].sort((a, b) => b.length - a.length);
 
 // 全文の 1 周目で、字の形の決まりで伏せた値のうち、2 周目で伏せる値の配列を返す。main は、渡したすべての入力の値を集めて、maskLines の seen に渡す。
-export function valuesOf(text, { code = false, known = [], stdin = false } = {}) {
+export function valuesOf(text, { code = false, known = [], stdin = false, tables = new Map() } = {}) {
   // 改行が CRLF の入力も同じ行に分けるため
   const lines = String(text).split(/\r?\n/);
-  const cells = tableCells(lines, code);
+  const cells = cellsWithSql(lines, code, text, tables);
   const out = new Set();
   lines.forEach((line, i) => { for (const sp of spansOf(line, { code, cells: cells[i], known, stdin })) if (!sp.local && spread(sp.v) && !known.includes(sp.v)) out.add(sp.v); });
   return [...out];
@@ -313,13 +379,13 @@ export function valuesOf(text, { code = false, known = [], stdin = false } = {})
 
 // 全文を行ごとに伏せる。返り値は、伏せたあとの行の配列と、伏せた行の番号(1 から)の配列と、行の番号ごとの伏せた値の配列。
 // 2 周目として、この全文の 1 周目で伏せた値と seen の値を、どの行でも伏せる。
-export function maskLines(text, { code = false, known = [], seen = [], stdin = false } = {}) {
+export function maskLines(text, { code = false, known = [], seen = [], stdin = false, tables = new Map() } = {}) {
   // 改行が CRLF の入力も同じ行に分けるため
   const lines = String(text).split(/\r?\n/);
   // 末尾の改行のあとの空の行は、行に数えない。
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-  const cells = tableCells(lines, code);
-  const again = longFirst([...seen, ...valuesOf(lines.join('\n'), { code, known, stdin })]).filter((v) => !known.includes(v));
+  const cells = cellsWithSql(lines, code, text, tables);
+  const again = longFirst([...seen, ...valuesOf(lines.join('\n'), { code, known, stdin, tables })]).filter((v) => !known.includes(v));
   const out = [];
   const masked = [];
   const values = new Map();
@@ -465,14 +531,16 @@ function main(args) {
     inputs.push({ name: '<コマンドの出力>', buf, stdin: true });
   }
   const texts = inputs.filter((x) => x.buf && !x.buf.includes(0));
-  const seen = longFirst(texts.flatMap((x) => valuesOf(x.buf.toString('utf8'), { code: x.code, known, stdin: x.stdin })));
+  // 列の並びを持たない INSERT のために、渡したすべてのファイルの CREATE TABLE の列の並びを集める(表の定義と seed が別のファイルのときも伏せるため)
+  const tables = new Map(texts.filter((x) => !x.code && !x.stdin).flatMap((x) => [...tablesOf(x.buf.toString('utf8'))]));
+  const seen = longFirst(texts.flatMap((x) => valuesOf(x.buf.toString('utf8'), { code: x.code, known, stdin: x.stdin, tables })));
   let unreadable = false;
   const summary = [];
   for (const { name: file, buf, error, code, stdin: fromStdin } of inputs) {
     if (error) { console.error(`読めない: ${file}(${error})。直し方: パスと読み取りの権限を直して実行し直す。EPERM か Operation not permitted のときは、サンドボックスの外で実行し直す`); unreadable = true; continue; }
     emit(`==> ${file} <==`);
     if (buf.includes(0)) { emit('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
-    const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin });
+    const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin, tables });
     lines.forEach((text, i) => {
       const n = i + 1;
       if (range && (n < range[0] || n > range[1])) return;

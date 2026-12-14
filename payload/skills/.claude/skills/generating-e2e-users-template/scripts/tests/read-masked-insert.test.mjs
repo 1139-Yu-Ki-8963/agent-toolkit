@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// 目的: read-masked.mjs が、SQL の INSERT のパスワードの値を、形によらず伏せることを、架空の値で確かめる。1 行の INSERT(値の組が 1 つと 2 つ以上、パスワードの列が先頭と先頭でない、password_hash の列、長い列名)、値の組が次の行に続く INSERT、列の並びを持たない INSERT(同じファイルか、同じ呼び出しのほかのファイルの CREATE TABLE で列の位置を決める。表の定義がないときは、その INSERT の値をすべて伏せ、ほかのファイルには広げない)のどれでも、パスワードを伏せ、表の定義があるときは ID を伏せない。パスワードの列を持たない INSERT は伏せない
+// 引数: なし
+// 読むもの: 1 つ上の read-masked.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { maskLines, MASK } from '../read-masked.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'read-masked.mjs');
+const M = MASK;
+const masked = (text) => maskLines(text).lines;
+
+// 1 行の INSERT
+assert.equal(masked("INSERT INTO users (login_id, password) VALUES ('extra-user', 'Sentinel-Pw-A1');")[0], `INSERT INTO users (login_id, password) VALUES ('extra-user', '${M}');`, '1 行の INSERT は、パスワードを伏せ、ID を伏せない');
+assert.equal(masked("INSERT INTO users (login_id, password) VALUES ('u-one', 'Sentinel-Pw-B1'), ('u-two', 'Sentinel-Pw-B2');")[0], `INSERT INTO users (login_id, password) VALUES ('u-one', '${M}'), ('u-two', '${M}');`, '値の組が 2 つの行は、どの組のパスワードも伏せる');
+assert.equal(masked("INSERT INTO users (password, login_id) VALUES ('Sentinel-Pw-C1', 'u-three');")[0], `INSERT INTO users (password, login_id) VALUES ('${M}', 'u-three');`, 'パスワードの列が先頭でも伏せる');
+assert.equal(masked("INSERT INTO users (login_id, name, password_hash) VALUES ('u-four', 'Name', 'Sentinel-H1');")[0], `INSERT INTO users (login_id, name, password_hash) VALUES ('u-four', 'Name', '${M}');`, 'password_hash の列も伏せる');
+assert.equal(masked("INSERT INTO users (login_id, password, display_name, role_name, team_name) VALUES ('u-long', 'Sentinel-Pw-L1', 'Long Name', 'viewer', 'team');")[0], `INSERT INTO users (login_id, password, display_name, role_name, team_name) VALUES ('u-long', '${M}', 'Long Name', 'viewer', 'team');`, '列名が長くても伏せる');
+assert.equal(masked("INSERT INTO stores (id, name) VALUES (1, 'north');")[0], "INSERT INTO stores (id, name) VALUES (1, 'north');", 'パスワードの列を持たない INSERT は伏せない');
+
+// 値の組が次の行に続く INSERT
+const multi = masked(["INSERT INTO users (login_id, password) VALUES", "  ('kita-clerk', 'Sentinel-Pw-D1'),", "  ('minami-a', 'Sentinel-Pw-D2');", "SELECT 'after';"].join('\n'));
+assert.deepEqual(multi.slice(1), [`  ('kita-clerk', '${M}'),`, `  ('minami-a', '${M}');`, "SELECT 'after';"], '値の組が次の行に続く INSERT は、どの行のパスワードも伏せ、; のあとの行は伏せない');
+assert.deepEqual(masked(["INSERT INTO stores (id, name) VALUES", "  (1, 'north');"].join('\n')), ['INSERT INTO stores (id, name) VALUES', "  (1, 'north');"], '次の行に続く INSERT でも、パスワードの列がなければ伏せない');
+
+// 列の並びを持たない INSERT(同じファイルの CREATE TABLE で列の位置を決める)
+const withDef = masked(['CREATE TABLE users (', '  login_id TEXT PRIMARY KEY,', '  password TEXT', ');', "INSERT INTO users VALUES ('u-five', 'Sentinel-Pw-E1');"].join('\n'));
+assert.equal(withDef[4], `INSERT INTO users VALUES ('u-five', '${M}');`, '列の並びを持たない INSERT は、同じファイルの表の定義で、パスワードの列だけを伏せる');
+// 表の定義がないときは、その INSERT の値をすべて伏せ、ほかの行の同じ ID には広げない
+const noDef = masked(["INSERT INTO members VALUES ('u-seven', 'Sentinel-Pw-G1');", 'role: u-seven'].join('\n'));
+assert.deepEqual(noDef, [`INSERT INTO members VALUES ('${M}', '${M}');`, 'role: u-seven'], '表の定義がないときは、その INSERT の値をすべて伏せ、ほかの行の ID は伏せない');
+
+// 表の定義と seed が別のファイルのときも、同じ呼び出しで渡せば、パスワードの列だけを伏せる
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-masked-insert-test-'));
+try {
+  fs.writeFileSync(path.join(tmp, 'schema.sql'), 'CREATE TABLE users (login_id TEXT, password TEXT);\n');
+  fs.writeFileSync(path.join(tmp, 'seed.sql'), "INSERT INTO users VALUES ('u-six', 'Sentinel-Pw-F1');\n");
+  const r = spawnSync(process.execPath, [script, path.join(tmp, 'schema.sql'), path.join(tmp, 'seed.sql')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, 'read-masked.mjs は 0');
+  assert.ok(r.stdout.includes(`INSERT INTO users VALUES ('u-six', '${M}');`) && !r.stdout.includes('Sentinel-Pw-F1'), `ほかのファイルの表の定義で、パスワードの列だけを伏せる(${r.stdout})`);
+  console.log('read-masked-insert.test.mjs: すべて合格');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
