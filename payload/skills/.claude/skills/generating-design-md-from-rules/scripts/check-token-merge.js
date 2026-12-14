@@ -20,7 +20,7 @@ function frontMatterText(text) {
   return end > 0 ? lines.slice(1, end).join("\n") : "";
 }
 
-// 道具 0.4.0 は、単位のない lineHeight を解決した値に入れず、lineHeight だけが違う文字のトークンを同じ値と見るため、YAML の生の値で補う。
+// 道具 0.4.0 で確かめた挙動として、道具は、単位のない lineHeight を解決した値に入れず、lineHeight だけが違う文字のトークンを同じ値と見るため、YAML の生の値で補う。
 function fillTypography(state, frontMatter) {
   const raw = frontMatter && frontMatter.typography;
   if (!raw || typeof raw !== "object") return state;
