@@ -120,13 +120,15 @@ try {
   r = run({ ...base, accounts: [...base.accounts], noAccountFiles: ['docs/手順.md'] });
   assert.equal(r.status, 0, `ID の値を持たないファイルは noAccountFiles に入れられる(${r.stderr})`);
   // アカウントの行でない、ID の言及の行(手順書の文)は、idLines に行の番号を挙げれば、noAccountFiles に入れられる
-  fs.writeFileSync(path.join(repo, 'docs', '案内.md'), ['# 案内', 'テストでは ten-a でログインする。', ''].join('\n'));
+  fs.writeFileSync(path.join(repo, 'docs', '案内.md'), ['# 案内', 'テストでは ten-a でログインする。', 'Log in as ten-a.', 'See ten-a.example for details.', ''].join('\n'));
   fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md', 'docs/案内.md'], notSelected: [], tables: [] }));
   r = run({ ...base, noAccountFiles: ['docs/手順.md'] });
   assert.ok(r.status === 1 && r.stderr.includes('読むファイル docs/案内.md が'), `ID の言及の行だけのファイルを書かないと 1(${r.stderr})`);
   r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/案内.md'] });
   assert.ok(r.status === 1 && r.stderr.includes('docs/案内.md:2(ID ten-a)') && r.stderr.includes('idLines に入れてください'), `idLines なしで入れると、行の番号と idLines の直し方を出して 1(${r.stderr})`);
-  r = run({ ...base, noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [2] }] });
+  // ID のすぐ後ろが文の終わりの . の行(3 行目)は当て、. のあとに英数字が続く行(4 行目)は、ほかの語の一部なので当てない
+  assert.ok(r.stderr.includes('docs/案内.md:3(ID ten-a)') && !r.stderr.includes('docs/案内.md:4('), `文の終わりの . の前の ID は当て、ほかの語の一部は当てない(${r.stderr})`);
+  r = run({ ...base, noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [2, 3] }] });
   assert.equal(r.status, 0, `ID の言及の行を idLines に挙げると 0(${r.stderr})`);
   r = run({ ...base, noAccountFiles: ['docs/手順.md', { path: 'docs/案内.md', idLines: [1] }] });
   assert.ok(r.status === 1 && r.stderr.includes('idLines の 1 行目は、件の ID の値を持たない'), `ID の値を持たない行を idLines に挙げると 1(${r.stderr})`);

@@ -227,9 +227,9 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
     const ownPaths = new Set(rows.flatMap((a) => accountLines(a).map((e) => e.path)));
     // noAccountFiles のファイルの伏せたあとの中身が、accounts か outsideDeclared の件の ID の値を持つ行を持つときは、idLines に挙げた行のほかは、その行を出して止める
     // (アカウントの行を持つファイルを noAccountFiles に入れて、外の行を省いた結果を通さないため。手順書の ID の言及のように、アカウントの行でない行は、実行者が idLines に行の番号で挙げる。
-    //  ID の前後が英数字と _ . @ - のときは、ほかの語の一部なので当てない)
+    //  ID の前後が英数字と _ . @ - のときは、ほかの語の一部なので当てない。ただし、ID のすぐ後ろの . は、そのあとに英数字が続かないとき(文の終わり)は当てる)
     const ids = [...new Set(rows.filter((a) => a && isText(a.id)).map((a) => a.id))];
-    const idPattern = (id) => new RegExp(`(?<![A-Za-z0-9_.@-])${escape(id)}(?![A-Za-z0-9_.@-])`);
+    const idPattern = (id) => new RegExp(`(?<![A-Za-z0-9_.@-])${escape(id)}(?![A-Za-z0-9_@-]|\\.[A-Za-z0-9])`);
     const patterns = ids.map((id) => [id, idPattern(id)]);
     for (const { path: f, idLines } of noAccountEntries) {
       if (badPath(f)) { errors.push(`$.noAccountFiles: ${f} は、アプリのリポジトリからの相対パスでないか、読まないファイルを指す。読むファイルの相対パスを入れてください。`); continue; }
