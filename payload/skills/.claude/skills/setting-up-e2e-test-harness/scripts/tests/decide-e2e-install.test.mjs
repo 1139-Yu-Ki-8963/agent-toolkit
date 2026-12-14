@@ -26,7 +26,7 @@ const setup = (plan) => {
   const file = path.join(base, 'plan.json'); fs.writeFileSync(file, JSON.stringify(plan));
   return { base, e2e, file };
 };
-const run = (file, e2e, env = {}) => spawnSync(process.execPath, [script, file, e2e], { encoding: 'utf8', env: { ...process.env, NODE_PATH: '', PATH: path.join(tmp, 'empty'), ...env } });
+const run = (file, e2e, env = {}) => spawnSync(process.execPath, [script, file, e2e], { encoding: 'utf8', env: { ...process.env, NODE_PATH: '', PATH: path.join(tmp, 'empty'), E2E_VOLATILE_DIRS: path.join(tmp, 'volatile'), ...env } });
 
 test('e2e のフォルダの node_modules が同じ版なら入れ済みで、依存も入れないときは 3', () => {
   const { e2e, file } = setup({ 'アプリの依存の入れ方': '入れない' });
@@ -59,6 +59,19 @@ test('候補の node_modules を見て、版が違えば npm install、lock が�
   fs.writeFileSync(s.file, JSON.stringify({ 'アプリの依存の入れ方': 'npm ci' }));
   r = run(s.file, s.e2e);
   assert.equal(r.status, 0); assert.equal(JSON.parse(r.stdout)['e2e の入れ方'], 'npm ci');
+});
+
+test('一時フォルダの下の node_modules はリンク先にも入れ済みにもしない', () => {
+  const s = setup({ 'アプリの依存の入れ方': '入れない' });
+  const vol = path.join(tmp, 'volatile', `v${k}`); mods(vol);
+  const durableLink = path.join(s.base, 'durable-link'); fs.symlinkSync(vol, durableLink, 'junction');
+  for (const cand of [vol, durableLink]) {
+    fs.writeFileSync(s.file, JSON.stringify({ 'アプリの依存の入れ方': '入れない', '候補の node_modules': [cand] }));
+    assert.equal(JSON.parse(run(s.file, s.e2e).stdout)['e2e の入れ方'], 'npm install', cand);
+  }
+  fs.symlinkSync(vol, path.join(s.e2e, 'node_modules'), 'junction');
+  fs.writeFileSync(s.file, JSON.stringify({ 'アプリの依存の入れ方': '入れない' }));
+  assert.equal(JSON.parse(run(s.file, s.e2e).stdout)['e2e の入れ方'], 'npm install');
 });
 
 test('形に合わない JSON は 1、読めない JSON と引数の誤りは 2', () => {

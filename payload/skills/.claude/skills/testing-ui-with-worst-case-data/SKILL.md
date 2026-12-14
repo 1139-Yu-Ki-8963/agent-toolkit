@@ -23,6 +23,10 @@ description: ふだんのデータでは見えない画面の崩れを部品を�
   - <一時フォルダのパス> があれば、実行者は、中止のときは中止の表示の「ユーザーが次にすること」に <一時フォルダのパス> を自分で消すことを足し、step 8-12 のあとは step 8-12 の終了コードが 0 でないときと同じく中止する。
   - ユーザー確認の step(1-3、4-11、5-5、6-8、8-4、8-8)の先の step が書くファイルは、そのユーザー確認の回答を受けたあとに書く。
   - 回答を受けるまでに書いてよいファイルは、一時フォルダの中のファイルと、準備の一式の `work/worst-case/`(終わりに消す作業用のフォルダ)だけとする。
+  - 実行者は、ユーザーに聞く所(step 1-3、2-2、3-5、4-11、5-5、6-8、8-4、8-8 と、全スキル共通の決まり「8. やり直し」の質問)で、選択肢を提示するツールがないときは、質問の前に出す文面と、質問の文と、番号付きの選択肢(選択肢がある質問だけ)と、推奨する理由をチャットに出して回答を待ち、推奨の選択肢を自分で選んで進めない。依頼の文を、ユーザー確認の回答とみなさない。呼び出し元が、止まった報告の step 番号を挙げて依頼の文に足した回答は、その step の回答とする。step 8-7 が依頼の文と会話から決める答えは、この決まりの対象外とする。
+  - 実行者は、回答を待てないとき(サブエージェントとして動き、ターンを終えると呼び出し元へ戻るとき)は、質問と選択肢と「一時フォルダ: <一時フォルダのパス。まだないときは「なし」>(この step: step <番号>)」の 1 行を最後の報告に書いて止まり、一時フォルダと `work/worst-case/` を消さない。step 6-8 で止まるときは、判断の材料と、「測る前に呼んだ step」「測る前に止まった理由」「測るテストの失敗の 1 行目」のうち値があるものも書き、続きを行う実行者は、その値を使う。
+  - 一時フォルダがあるときは、実行者は、その最後の報告に、続きを行わないときに実行する片付けのコマンドも書く。一時フォルダを消す全スキル共通の決まり「4. 中止の決まり」のコマンドと、準備の一式の `work/worst-case/` があるときは `node "<SKILL.md があるフォルダ>/scripts/make-db-tests.js" --clean --kit "<準備の一式のフォルダ>"` を書く。
+  - 回答を受け取った実行者は、報告の 1 行の一時フォルダを使い、step 1-1 と 1-2 を行ってから、その step の回答の行き先から続ける。一時フォルダが「なし」のときは、依頼の文に回答を足して、最初から実行する。
   - 入力から一意に決まる項目(値、数、並び、置き場、ファイルの中身、質問と確認の文面、測る設定の引数、書き換えた全文、レポートの HTML、赤い枠、目印、待ち、実行するコマンド)は、スクリプトと雛形が決める。
   - 実行者は、これらをスクリプトと雛形が決めたまま使う。
   - 実行者が書くのは、対象のコードと文書を読まないと分からない事実だけとする。
@@ -66,7 +70,7 @@ e2e フォルダの置き場:
 `<画面>` は、このスキルの部品の名前(`target.json` の `componentName`)とする。
 持ち主が「プロジェクト」の置き場は、初回だけ作り、以後は既にある中身を残す(アダプタは、step 8-8 でユーザーが選んだときだけ、合格した中身を書く)。
 準備の一式が前の形のときも、このスキルが書く置き場(`work/worst-case/`、`screens/<画面>/`、`reports/`)は同じとし、読む置き場は、リファレンス `references/調べて合わせる.md` の「古い方法」の章の表に従って前の形のパスに読み替える。
-`secrets/` の下のファイルは、準備の一式のテストの設定だけが、テストを実行するときに読む。
+`secrets/` の下のファイルは、テストを実行するときに、準備の一式のテストの設定と `lib/users.mjs` だけが読み、実行者は読まない。
 人が見る HTML は `reports/` に置く。
 
 | 置き場 | 中身 | 持ち主 | このスキルの扱い |
@@ -168,7 +172,7 @@ src/pages/会員の一覧.tsx の画面の崩れを、最悪のデータで確�
 | node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-2 から 2-4、3-1、3-2、3-4、3-6、4-1、4-2、4-4、4-5、4-6、4-8、4-9、5-1、5-2、5-4、5-6、6-1、6-2、6-4、6-6、6-7、7-1 から 7-3、8-1、8-3、8-5 から 8-7、8-9 から 8-12、9-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-4、4-4、6-1、6-2、6-7、7-3 |
 | playwright | スキルごとのツール | 1.65.1 | cli.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" playwright cli.js 1.65.1` | 4-1、6-1、6-2、6-7、7-2 |
-| @playwright/browser-chromium | スキルごとのツール | 1.65.1 | install.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" @playwright/browser-chromium install.js 1.65.1` | 4-1、6-1、6-2、6-7、7-2 |
+| @playwright/browser-chromium | スキルごとのツール | 1.65.1 | install.js | `node -e "const f=require('fs'),p=require('path'),m=p.join(process.argv[1],'node_modules'),d=p.join(m,process.argv[2]),has=x=>!!x&&f.existsSync(x);process.exit(has(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]&&has(require(p.join(m,'playwright')).chromium.executablePath())&&has(require(p.join(m,'playwright-core','lib','coreBundle')).registry.registry.findExecutable('chromium-headless-shell').executablePath())?0:1)" "<ツールのフォルダ>" @playwright/browser-chromium install.js 1.65.1` | 4-1、6-1、6-2、6-7、7-2 |
 | ajv | スキルごとのツール | 8.20.0 | dist/ajv.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" ajv dist/ajv.js 8.20.0` | 2-4、3-2、4-2、4-6、4-9、5-2、6-2、8-1、8-7 |
 | mustache | スキルごとのツール | 4.2.0 | mustache.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" mustache mustache.js 4.2.0` | 4-2、8-3、8-5 |
 | parse5 | スキルごとのツール | 8.1.1 | dist/index.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" parse5 dist/index.js 8.1.1` | 3-1、5-2 |
@@ -188,9 +192,9 @@ OS ごとのインストールのコマンド:
 
 npm は、node と一緒に入るので、node の行のコマンドで入れる。
 スキルごとのツールの行の「先に書くファイル」の `package.json` は、版を `^` も `~` も付けない固定で書いた 6 つのツールの一覧で、`assets/tools.package.json` と同じ中身とする。最初の行の `npm install` が、この `package.json` の 6 つをまとめて入れる。
-`@playwright/browser-chromium` は、npm の install script `node install.js` が、Chromium のヘッドレス版を公式の配布元から取る。Chromium の本体は、利用者のホームのフォルダの下の playwright のキャッシュのフォルダに入る。
+`@playwright/browser-chromium` は、npm の install script `node install.js` が、Chromium の本体とヘッドレス版(画面を出さずに測るときに起動する版)と ffmpeg を公式の配布元から取る。Chromium の本体は、利用者のホームのフォルダの下の playwright のキャッシュのフォルダに入る。
 `--cache` は、npm のキャッシュをツールのフォルダの `.npm-cache/` に置き、利用者のホームのフォルダの npm のキャッシュに書かないようにする。
-Claude Code の サンドボックス の中で実行しているときは、スキルごとのツールのインストールのコマンドを サンドボックス の外で実行する。インストールできないときは、npm がネットワークにつながることと、`.npmrc` の install script を止める設定(`ignore-scripts`)が `false` であることを確かめる。
+Claude Code の サンドボックス の中で実行しているときは、スキルごとのツールのインストールのコマンドと、step 1-4 の承認と組み直しのコマンドを サンドボックス の外で実行する。インストールできないときは、npm がネットワークにつながることと、`.npmrc` の install script を止める設定(`ignore-scripts`)が `false` であることを確かめる。
 
 | OS | ツール | インストールのコマンド | 先に書くファイル |
 |---|---|---|---|
@@ -255,6 +259,10 @@ Linux の行のコマンドは、管理者の権限を求める。
 終了コードが 0 でないときは、中止する。理由: ツールのフォルダを作れない。ユーザーが次にすること: <ツールのフォルダ> に書けるかを確かめてから、もう一度実行する。
 区分が「スキルごとのツール」の 1 件ごとに、その行の「先に書くファイル」が「なし」でなければ、その名前と中身で、ファイルを書くツールで、ツールのフォルダの直下に書く。
 区分が「スキルごとのツール」の 1 件ごとに、その行の「インストールのコマンド」の `<ツールのフォルダ>` を「ツールのフォルダのパス」で置き換えて、コマンドを実行するツールで実行する。
+区分が「スキルごとのツール」の件が 1 件以上あるときは、すべての件の「インストールのコマンド」を実行したあとに、`@playwright/browser-chromium` の行の「ツールの有無を確かめるコマンド」を実行する。
+終了コードが 0 でないときは、次の 2 つのコマンドを、コマンドを実行するツールで、この順に実行する(npm の版によっては、依存の install script が承認するまで動かず、ブラウザの本体が入らないため)。1 つ目の終了コードが 0 でないときは、括弧の中の別名のコマンドを実行する。どの終了コードでも、2 つ目のコマンドを実行して次の行へ進む。
+- `npm install-scripts approve @playwright/browser-chromium --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache"`(`install-scripts` がない版の npm では、別名の `npm approve-scripts @playwright/browser-chromium --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache"`)
+- `npm rebuild @playwright/browser-chromium --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache"`
 すべての件を入れたあとに、「前提ツール」の章の表の 1 行ごとに「ツールの有無を確かめるコマンド」を実行する。
 終了コードが 0 でないツールがあるときは、中止する。理由: <インストールできなかったツールの名前の一覧> をインストールできなかった。ユーザーが次にすること: 自分でインストールしてから、もう一度実行する。
 すべての件の終了コードが 0 → step 2-1。
@@ -337,6 +345,7 @@ step 3-3 から戻ったときは、「記入の外れの一覧」の行が挙�
 リファレンス `references/記入の書き方.md` と `references/調べて合わせる.md` を、ファイルを読むツールで全文読む。
 リファレンス `references/記入の書き方.md` の「準備の一式の見分け方」「準備の一式を書き換えない決まり」「記入 kit.json と kit-db.json の書き方」の章と、リファレンス `references/調べて合わせる.md` の「古い方法」の章の基準で、「対象から決めた値」の準備の一式のフォルダの準備情報とコードから、準備の記入 `kit.json` と `kit-db.json` を決める。
 「測る前に呼んだ step」が 4-2、4-4、4-9 のどれかで、step 6-6 から戻ったときは、決め直さずに、調べて合わせるサブエージェントが書き直した `<一時フォルダのパス>/kit.json` と `<一時フォルダのパス>/kit-db.json` をそのまま使う。
+画面の行が、ログインした人の組織やスクールのような、利用者ごとに違う値で絞られ、その値がアプリのどのファイルにも固定で書かれておらず、準備の一式が新しい形で `lib/users.mjs` が `credentialsFromSecrets` を持つときは、`kit-db.json` の `login.lookup` の `where` の値に、語 `ログインする利用者の ID` を書き、実行者は `secrets/` のファイルを読まずに決める(書き方はリファレンス `references/記入の書き方.md` の `login` の行)。
 step 4-3 か 4-10 から戻ったときは、「記入の外れの一覧」の行が挙げた欄だけを直す。
 `node "<SKILL.md があるフォルダ>/scripts/facts.js" --form kit` と `node "<SKILL.md があるフォルダ>/scripts/facts.js" --form kit-db` の標準出力の形で、決めた記入を `<一時フォルダのパス>/kit.json` と `<一時フォルダのパス>/kit-db.json` に書き、`node "<SKILL.md があるフォルダ>/scripts/check-db-kit.js" --tmp "<一時フォルダのパス>"` を実行する。
 終了コード 0 → step 4-4(「測る前に呼んだ step」が 4-2 のときは、それと「測る前に止まった理由」を捨てる)、1 → step 4-3、4(「決まらない」を持つときを含む)→ step 6-4(「測る前に呼んだ step」を 4-2 にし、標準出力の「理由:」の行の値を「測る前に止まった理由」にする)、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。

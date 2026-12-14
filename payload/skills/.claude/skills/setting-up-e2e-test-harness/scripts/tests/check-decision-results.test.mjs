@@ -254,11 +254,11 @@ test('running: 「聞く」は引用なしで、「使う」「使わない」�
   assert.match(undecided.stderr, /答え: 値が「決まらない」/);
 });
 
-test('running: 「聞けない」は、起動済みの環境の URL を持つ理由とユーザーが次にすることを出して 1 で終わる', () => {
+test('running: 「聞けない」は、引用なしで 0 で終わり、引用があると 1 で終わる', () => {
   const r = runR({ 答え: '聞けない' });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: 起動済みの環境 http:\/\/127\.0\.0\.1:4100\/health をテストに使ってよいかを許す文がなく、ユーザーに聞けないので使わずに止まった。$/m);
-  assert.match(r.stderr, /^ユーザーが次にすること: 依頼の文に、その環境をテストに使ってよいかを書いて、もう一度依頼する。$/m);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, '');
+  assert.equal(runR({ 答え: '聞けない', 引用: 'あいう' }).status, 1);
 });
 
 test('running: 準備情報の下書きを渡さないと 2', () => {

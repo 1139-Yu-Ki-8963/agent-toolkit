@@ -28,9 +28,18 @@ const runCmd = (argv) => {
 const app = plan['アプリの依存の入れ方'];
 if (typeof app === 'string' && app !== '入れない' && app.trim() !== '') runCmd(words(app));
 const how = plan['e2e の入れ方'];
+const own = path.join(dir, 'node_modules');
+let stat = null;
+try { stat = fs.lstatSync(own); } catch { stat = null; }
+// 外す前に入れ方の値とリンク先を確かめ、呼び出しの誤りで今の node_modules を失わないようにする
+if (!['入れ済み', 'リンク', 'npm install', 'npm ci'].includes(how)) say(2, `欄「e2e の入れ方」の値「${how}」が、入れ済み、リンク、npm install、npm ci のどれでもない。`, '依存と e2e の入れ方を決める step からやり直す。');
+if (how === 'リンク' && !fs.existsSync(plan['リンク先の node_modules'])) say(1, `リンク先 ${plan['リンク先の node_modules']} がない。`, '依存と e2e の入れ方を決める step からやり直す。');
+// 古いリンクと切れたリンクは、張り直す前と npm の前に外す(リンクの先は消さない)
+if (how !== '入れ済み' && stat?.isSymbolicLink()) fs.unlinkSync(own);
 if (how === 'リンク') {
+  if (stat && !stat.isSymbolicLink()) fs.rmSync(own, { recursive: true, force: true });
   try { fs.symlinkSync(plan['リンク先の node_modules'], path.join(dir, 'node_modules'), 'junction'); }
-  catch (e) { if (e.code !== 'EEXIST') say(1, `node_modules を ${plan['リンク先の node_modules']} へのリンクにできなかった(${e.message})。`, 'コマンドの出力を確かめてから、もう一度依頼する。'); }
+  catch (e) { say(1, `node_modules を ${plan['リンク先の node_modules']} へのリンクにできなかった(${e.message})。`, 'コマンドの出力を確かめてから、もう一度依頼する。'); }
 } else if (how === 'npm install' || how === 'npm ci') runCmd(['npm', how.split(' ')[1], '--cache', './.npm-cache']);
 else if (how !== '入れ済み') say(2, `欄「e2e の入れ方」の値「${how}」が、入れ済み、リンク、npm install、npm ci のどれでもない。`, '依存と e2e の入れ方を決める step からやり直す。');
 runCmd(['npm', 'run', 'e2e', '--', 'telemetry', 'disable']);

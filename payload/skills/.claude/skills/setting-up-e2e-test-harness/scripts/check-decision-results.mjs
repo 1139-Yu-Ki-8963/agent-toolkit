@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、起動済みの環境の使い方の答え、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
 // 引数: <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](running は 4 つ目に、元の md の代わりに準備情報の下書き <一時フォルダのパス>/準備情報.json を渡す。needs と plan と draft と inspect と matching は元の md が要る。add と status は、テストケースの md を扱う呼び出し(setting-up-e2e-test-data)だけが元の md を渡す)
-// 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(起動済みの環境の URL)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
-// 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出し、外れたときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す。running は、答えが「聞けない」のときにも、この 2 行を出す)
-// 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つか、running の答えが「聞けない」。2 は呼び出しの誤りか、読むファイルがない
+// 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(JSON として読めることだけ)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
+// 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出し、外れたときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す)
+// 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つ。2 は呼び出しの誤りか、読むファイルがない
 // 結果の形は、このファイルの定数 SHAPES が決め、同じ形をリファレンス references/決めた結果の JSON の形.md が書く(テストが 2 つの選択肢の一致を確かめる)。形は、閉じた選択肢の欄、根拠(file、line、quote)の欄、文の欄のどれかだけを持つ。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -458,18 +458,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try { md = fs.readFileSync(mdPath, 'utf8'); ids = mdIds(md); } catch { usage(`元の md を読めない: ${mdPath}`, '元の md のパスを直して実行し直す'); }
     if (!ids) usage(`元の md に列「ID」の表がない: ${mdPath}`, 'designing-black-box-test-cases で、列「ID」を持つテストケースの表を持つ md に作り直してから実行し直す');
   }
-  // running の 4 つ目の引数は、準備情報の下書き(起動済みの環境の URL を、中止の理由に書くため)
-  let runningUrl = null;
+  // running の 4 つ目の引数は、準備情報の下書き
   if (kind === 'running') {
     if (!mdPath) usage('running は準備情報の下書きが要る', '4 つ目の引数に <一時フォルダのパス>/準備情報.json を渡して実行し直す');
-    try { runningUrl = JSON.parse(fs.readFileSync(mdPath, 'utf8'))?.categories?.環境?.shape?.runningUrl?.value ?? 'なし'; } catch { usage(`準備情報の下書きを読めない: ${mdPath}`, '準備情報の下書きのパスを直して実行し直す'); }
+    try { JSON.parse(fs.readFileSync(mdPath, 'utf8')); } catch { usage(`準備情報の下書きを読めない: ${mdPath}`, '準備情報の下書きのパスを直して実行し直す'); }
   }
   const errors = check(kind, path.resolve(repo), result, ids, md, mdPath);
   for (const m of errors) console.error(m);
-  if (kind === 'running' && (errors.length > 0 || result.答え === '聞けない')) {
-    // 中止の表示に写す 2 行を出す。答えが「聞けない」のときは、起動済みの環境を使わずに止まる
-    if (errors.length > 0) console.error(`理由: 起動済みの環境の使い方の答えが確かめに合わない(${errors.join('、')})。`);
-    else console.error(`理由: 起動済みの環境 ${runningUrl} をテストに使ってよいかを許す文がなく、ユーザーに聞けないので使わずに止まった。`);
+  if (kind === 'running' && errors.length > 0) {
+    // 中止の表示に写す 2 行を出す
+    console.error(`理由: 起動済みの環境の使い方の答えが確かめに合わない(${errors.join('、')})。`);
     console.error('ユーザーが次にすること: 依頼の文に、その環境をテストに使ってよいかを書いて、もう一度依頼する。');
     process.exit(1);
   }

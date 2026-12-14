@@ -10,7 +10,7 @@
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は assets/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は assets/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
-//       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
+//       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。値が語「ログインする利用者の ID」の列は、値の代わりに列の名前を含むかを見て、pick がその列でないことと、新しい形の一式の lib/users.mjs が credentialsFromSecrets を持つことも確かめる。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
 //       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は assets/ の下のファイル(e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts)。
@@ -87,6 +87,8 @@ function secretEvidence(data) {
 }
 // kit.json の authState が「最初の利用者」のときの確かめ。新しい形の一式だけで使え、根拠の引用が lib/users.mjs の users を書き出す行(users の字を含む行)であることを見る。
 const FIRST_USER = '最初の利用者';
+// lookup の where に書く、ログインする利用者の ID を指す語。値は、テストの実行中に共通の部品 worst-case-lib.ts(同じ語を持つ)が引く。
+const LOGIN_ID = 'ログインする利用者の ID';
 function kitExtra(kit, layout) {
   const A = kit && kit.authState;
   if (!A || A.value !== FIRST_USER) return [];
@@ -191,11 +193,24 @@ function dbExtra(db, kit, baseDir) {
   const L = db.login;
   if (L && typeof L === 'object') {
     if (set(L.column) && !L.evidence.quote.includes(L.column)) out.push({ path: 'login.evidence', reason: '引用「' + L.evidence.quote + '」が、ログインした人に結ぶ列の名前「' + L.column + '」を含まない(画面の行を読む問い合わせの、その列で行を絞る行を引く)' });
-    if (set(L.value) && !L.valueEvidence.quote.includes(String(L.value))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、ログインした人の値「' + L.value + '」を含まない(その人の値を含む行を引く)' });
+    if (L.value === LOGIN_ID) out.push({ path: 'login.value', reason: '語「' + LOGIN_ID + '」は、lookup の where の値にだけ書ける' });
+    else if (set(L.value) && !L.valueEvidence.quote.includes(String(L.value))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、ログインした人の値「' + L.value + '」を含まない(その人の値を含む行を引く)' });
     // lookup は、where の値の根拠の行を、value と同じく確かめる。表と列が listColumns にあるかは、記入を確かめるときに DB の列の一覧がないので、テストを実行するときに共通の部品が確かめる。
     const Q = L.lookup;
     if (Q && typeof Q === 'object') {
-      for (const [c, v] of Object.entries(Q.where || {})) if (set(v) && !L.valueEvidence.quote.includes(String(v))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、lookup の where の列「' + c + '」の値「' + v + '」を含まない(準備情報か、lib/users.mjs、lib/data.ts の、その値を含む行を引く。secrets/ の下のファイルは根拠にしない)' });
+      const own = [];
+      for (const [c, v] of Object.entries(Q.where || {})) {
+        if (v === LOGIN_ID) {
+          own.push(c);
+          // ID は値の根拠を持てないので、その列で利用者を引く行を根拠にする。
+          if (!L.valueEvidence.quote.includes(c)) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、lookup の where の列「' + c + '」の名前を含まない(ログインのコードの、この列で利用者を引く行を引く)' });
+        } else if (set(v) && !L.valueEvidence.quote.includes(String(v))) out.push({ path: 'login.valueEvidence', reason: '引用「' + L.valueEvidence.quote + '」が、lookup の where の列「' + c + '」の値「' + v + '」を含まない(準備情報か、lib/users.mjs、lib/data.ts の、その値を含む行を引く。secrets/ の下のファイルは根拠にしない)' });
+      }
+      if (own.length) {
+        if (own.includes(Q.pick)) out.push({ path: 'login.lookup.pick', reason: 'pick の列「' + Q.pick + '」が、where で語「' + LOGIN_ID + '」を書いた列と同じ(ID が書くファイルに出るので、ID でない列を引く)' });
+        if (layoutOf(base) === '前の形') out.push({ path: 'login.lookup.where', reason: '語「' + LOGIN_ID + '」は新しい形の一式(lib/users.mjs を持つ)だけで使える' });
+        else if (!/\bcredentialsFromSecrets\b/.test(fileText({ file: 'lib/users.mjs' }, base))) out.push({ path: 'login.lookup.where', reason: '準備の一式の lib/users.mjs が credentialsFromSecrets を持たないので、語「' + LOGIN_ID + '」を使えない' });
+      }
     }
   }
   const P = db.parent;

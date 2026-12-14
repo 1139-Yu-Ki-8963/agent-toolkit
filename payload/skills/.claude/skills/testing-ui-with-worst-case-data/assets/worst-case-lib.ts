@@ -50,15 +50,45 @@ export function loginValue(svc: any): Promise<unknown> {
   return loginCache.get(svc)!;
 }
 
+// lookup の where の値がこの語の列は、画面を開く利用者(SESSION)のログインの ID に置き換えて引く。ID は、テストの実行の中だけで持ち、失敗の文にも、書くファイルにも出さない。
+const LOGIN_ID = 'ログインする利用者の ID';
+async function loginId(): Promise<string> {
+  let id: unknown;
+  try {
+    const U = await import(new URL('../../lib/users.mjs', import.meta.url).href);
+    id = U.credentialsFromSecrets()[SESSION]?.username;
+  } catch {
+    // 元の失敗の文は、secrets/ の中身を含みうるので、引き継がない。
+    throw new Error('準備の一式の lib/users.mjs の credentialsFromSecrets で、ログインする利用者の ID を引けない');
+  }
+  if (typeof id !== 'string' || id === '') throw new Error('準備の一式の lib/users.mjs の credentialsFromSecrets に、利用者 ' + SESSION + ' の ID がない');
+  return id;
+}
+
 // lookup の表と、where と pick の列が、準備の一式の listColumns の列の一覧にあるかを確かめてから、行を引く。表か列がないときと、引けた行が 1 行でないときは止まる(失敗の種類 tag を持たない Error)。
 async function lookupLogin(svc: any, q: { table: string; where: Row; pick: string }): Promise<unknown> {
   const cols: { name: string }[] | undefined = (await allColumns(svc))[q.table];
   if (!cols) throw new Error('ログインした人の値を引く表 ' + q.table + ' が、準備の一式の listColumns が返す表にない');
   const names = new Set<string>(cols.map((c) => c.name));
   for (const c of [...Object.keys(q.where), q.pick]) if (!names.has(c)) throw new Error('ログインした人の値を引く列 ' + c + ' が、表 ' + q.table + ' の列にない');
-  const rows: Row[] = await svc.selectRows(q.table, { ...q.where });
+  const own = Object.keys(q.where).filter((c) => q.where[c] === LOGIN_ID);
+  const id = own.length ? await loginId() : null;
+  const where: Row = { ...q.where };
+  for (const c of own) where[c] = id;
+  let rows: Row[];
+  try {
+    rows = await svc.selectRows(q.table, where);
+  } catch (e) {
+    if (id === null) throw e;
+    // DB の失敗の文は、引いた条件の値を含みうるので、ID で引いたときは引き継がない。
+    throw new Error('ログインした人の値を引く表 ' + q.table + ' を selectRows で読めない(DB の失敗の文は、ログインする利用者の ID を含みうるので出さない)');
+  }
+  // 失敗の文の条件は、置き換える前の q.where を出す(ID を出さないため)。
   if (rows.length !== 1) throw new Error('ログインした人の値を引く表 ' + q.table + ' の、' + JSON.stringify(q.where) + ' に合う行が 1 行でない(' + rows.length + ' 行)');
-  return rows[0][q.pick];
+  const value = rows[0][q.pick];
+  // pick の値は、kit-rows.json のような書くファイルに出るので、ID と同じ値の列は使わない。
+  if (id !== null && String(value).toLowerCase() === id.toLowerCase()) throw new Error('ログインした人の値を引く列 ' + q.pick + ' の値が、ログインする利用者の ID と同じ。pick は、ID でない列にする');
+  return value;
 }
 
 // DB のサービスを返す。4 つの操作のどれかがないときは、準備の一式に操作を用意させるために止まる。

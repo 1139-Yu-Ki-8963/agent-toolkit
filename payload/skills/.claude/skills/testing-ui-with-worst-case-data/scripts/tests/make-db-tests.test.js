@@ -1086,6 +1086,107 @@ console.log(JSON.stringify(out));
     cases.forEach(([tb, cl, re], i) => { const P = lookupOf(tb, cl, 'bad' + i); assert.match(P.err || '', re); assert.strictEqual(P.tag, null); });
   });
 
+  // lookup の where の語「ログインする利用者の ID」。ID とパスワードは架空の値で、出力、失敗の文、書くファイルに出ないことを確かめる。
+  const LOGIN_ID = 'ログインする利用者の ID';
+  const FAKE_ID = 'Kakuu.Taro@example.test';
+  const FAKE_PW = 'kakuu-pass-9z8y7x';
+  const idDb = () => Object.assign(goodDb(), { login: { column: 'owner_id', lookup: { table: 'team', where: { login_name: LOGIN_ID }, pick: 'id' }, evidence: ev('client.html', 4, 'clients.owner_id = $1'), valueEvidence: ev('prep/login.sql', 1, 'WHERE login_name = $1') } });
+  const usersWith = (body) => "export const users = [];\nexport function userFor(role) { return 'admin'; }\n" + body;
+  const withCredentials = usersWith("export function credentialsFromSecrets() { return { admin: { username: '" + FAKE_ID + "', password: '" + FAKE_PW + "' } }; }\n");
+  const idKit = (name, users) => {
+    const k = makeKit(name);
+    w(path.join(k, 'prep', 'login.sql'), 'SELECT id FROM team WHERE login_name = $1\n');
+    if (users) w(path.join(k, 'lib', 'users.mjs'), users);
+    return k;
+  };
+  const checkId = (d, k) => require('../facts.js').checkFacts('kit-db', d, { baseDir: k, extra: x => M.dbExtra(x, goodKit(), k) });
+  const leaks = (text) => [FAKE_ID, FAKE_ID.toLowerCase(), FAKE_PW].filter((s) => text.includes(s));
+  t('lookup の where の語「ログインする利用者の ID」は、列の名前を含む引用で合格し、pick がその列、引用に列の名前がない、value に書いた、users.mjs に credentialsFromSecrets がない、前の形の一式は外れ', () => {
+    const k = idKit('kit-id', withCredentials);
+    assert.deepStrictEqual(checkId(idDb(), k).violations, []);
+    assert.deepStrictEqual(M.buildKit(goodKit(), idDb()).login, { column: 'owner_id', lookup: { table: 'team', where: { login_name: LOGIN_ID }, pick: 'id' } });
+    const pick = idDb(); pick.login.lookup.pick = 'login_name';
+    assert.deepStrictEqual(checkId(pick, k).violations.map(v => v.path), ['login.lookup.pick']);
+    const quote = idDb(); quote.login.valueEvidence = ev('prep/login.sql', 1, 'SELECT id FROM team');
+    assert.deepStrictEqual(checkId(quote, k).violations.map(v => v.path), ['login.valueEvidence']);
+    const value = idDb(); delete value.login.lookup; value.login.value = LOGIN_ID;
+    assert.deepStrictEqual(checkId(value, k).violations.map(v => v.path), ['login.value']);
+    assert.deepStrictEqual(checkId(idDb(), idKit('kit-id-nocred')).violations.map(v => v.path), ['login.lookup.where']);
+    const old = idKit('kit-id-old', withCredentials); fs.rmSync(path.join(old, 'info'), { recursive: true });
+    assert.deepStrictEqual(checkId(idDb(), old).violations.map(v => v.path), ['login.lookup.where']);
+  });
+  const probeId = String.raw`
+const lib = await import(process.argv[2]);
+const mode = process.argv[3];
+const where = [];
+const svc = {
+  selectRows: async (t, w) => {
+    where.push(w);
+    if (mode === 'throws') throw new Error('query failed: ' + JSON.stringify(w), { cause: new Error(JSON.stringify(w)) });
+    if (mode === 'zero') return [];
+    return [{ id: mode === 'same' ? w.login_name.toLowerCase() : 7 }];
+  },
+  listColumns: async () => ({ team: [{ name: 'id', type: 'INTEGER', primaryKey: true }, { name: 'login_name', type: 'TEXT' }] }),
+};
+try {
+  const value = await lib.loginValue(svc);
+  console.log(JSON.stringify({ value, asked: where.length === 1 && where[0].login_name.length > 0 && where[0].login_name !== 'ログインする利用者の ID' }));
+} catch (e) {
+  console.log(JSON.stringify({ err: e.message }));
+  console.error(e);
+}
+`;
+  w(path.join(tmp, 'lib', 'probe-id.mjs'), probeId);
+  // 共通の部品は ../../lib/users.mjs を読むので、架空の一式の下の 2 階層に置く。
+  const runId = (name, users, mode) => {
+    const k = idKit('kit-run-' + name, users);
+    const dir = path.join(k, 'work', 'worst-case'); const lib = path.join(dir, 'worst-case-lib.ts');
+    writeLib(lib, JSON.stringify(M.buildKit(goodKit(), idDb()), null, 2));
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe-id.mjs'), lib, mode], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    let out = null; try { out = JSON.parse(r.stdout); } catch (e) { throw new Error(r.stdout + r.stderr); }
+    return { out, all: r.stdout + r.stderr };
+  };
+  t('ログインする利用者の ID は、users.mjs の credentialsFromSecrets から引いて selectRows の条件にし、pick の値を使う。ID とパスワードは出力に出ない', () => {
+    const r = runId('ok', withCredentials, 'ok');
+    assert.deepStrictEqual(r.out, { value: 7, asked: true });
+    assert.deepStrictEqual(leaks(r.all), []);
+  });
+  t('ID で引く lookup が失敗するとき(selectRows の例外、0 行、pick の値が ID と同じ、credentialsFromSecrets の例外、利用者がない)は、ID もパスワードも失敗の文に出さずに止まる', () => {
+    const broken = usersWith("export function credentialsFromSecrets() { throw new Error('" + FAKE_ID + ' ' + FAKE_PW + "'); }\n");
+    const nobody = usersWith('export function credentialsFromSecrets() { return {}; }\n');
+    const cases = [['throws', withCredentials, 'throws', /selectRows で読めない/], ['zero', withCredentials, 'zero', /ログインする利用者の ID"\} に合う行が 1 行でない\(0 行\)/], ['same', withCredentials, 'same', /値が、ログインする利用者の ID と同じ/], ['broken', broken, 'ok', /ID を引けない/], ['nobody', nobody, 'ok', /利用者 admin の ID がない/]];
+    for (const [name, users, mode, re] of cases) {
+      const r = runId(name, users, mode);
+      assert.match(r.out.err || '', re, name);
+      assert.deepStrictEqual(leaks(r.all), [], name);
+    }
+  });
+  t('ID で引いた値で、画面に出る行の数、ふだんの 1 行、点検用の行を作っても、出力と書くファイルに ID とパスワードは出ない', () => {
+    const k = idKit('kit-run-rows', withCredentials);
+    const dir = path.join(k, 'work', 'worst-case'); const lib = path.join(dir, 'worst-case-lib.ts');
+    writeLib(lib, JSON.stringify(M.buildKit(goodKit(), idDb()), null, 2));
+    w(path.join(dir, 'values.json'), '{"sets":{"s":[{"name":"x"}]}}');
+    const tables = LT(); tables.team = [{ id: 7, login_name: FAKE_ID }];
+    const cols = Object.assign({}, LC, { team: [{ name: 'id', type: 'INTEGER', primaryKey: true }, { name: 'login_name', type: 'TEXT' }] });
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(tmp, 'lib', 'probe8.mjs'), lib, JSON.stringify(tables), JSON.stringify(cols)], { encoding: 'utf8', env: Object.assign({}, process.env, { WORST_CASE_OUT: dir }) });
+    const P = JSON.parse(r.stdout);
+    assert.ok(!P.err, P.err);
+    assert.deepStrictEqual([P.value, P.shown, P.inserted], [7, 2, [7, 7]]);
+    const texts = [r.stdout, r.stderr, ...Object.keys(hashes(dir)).map(f => fs.readFileSync(path.join(dir, f), 'utf8'))];
+    assert.deepStrictEqual(leaks(texts.join('\n')), []);
+  });
+  t('CLI: ID で引く記入で書いたファイルと標準出力に、ID とパスワードは出ない', () => {
+    const k = idKit('kit-id-cli', withCredentials);
+    const T = setTmp('tid', goodKit(), idDb());
+    const r = run(['--tmp', T, '--kit', k]);
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.ok(!/^外れ: /m.test(r.stdout), r.stdout);
+    const texts = [r.stdout, r.stderr];
+    for (const d of [path.join(k, 'work'), T]) for (const f of Object.keys(hashes(d))) texts.push(fs.readFileSync(path.join(d, f), 'utf8'));
+    assert.deepStrictEqual(leaks(texts.join('\n')), []);
+    assert.ok(fs.readFileSync(path.join(k, 'work', 'worst-case', 'worst-case-lib.ts'), 'utf8').includes('"login_name": "' + LOGIN_ID + '"'));
+  });
+
   // 子の表に項目でない文字の列がなく、親の表の一意の列が項目の列の画面(子の表 members の項目 role に CHECK の制約、親の表 players の項目 player_name が一意)。偽の DB のサービスは、CHECK の制約と一意の制約で行を拒む。
   const probe9 = String.raw`
 import { existsSync } from 'node:fs';

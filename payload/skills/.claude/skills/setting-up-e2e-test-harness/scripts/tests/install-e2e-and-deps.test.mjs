@@ -47,6 +47,21 @@ test('リンクの形は node_modules をリンクにし、npm で e2e を入れ
   assert.equal(fs.readFileSync(s.log, 'utf8'), 'npm run e2e -- telemetry disable\n');
 });
 
+test('古いリンクは張り替え、npm の前に外し、リンクの先は残す', { skip: process.platform === 'win32' }, () => {
+  const s = setup({});
+  const old = path.join(s.base, 'old-nm'); fs.mkdirSync(path.join(old, 'keep'), { recursive: true });
+  const next = path.join(s.base, 'new-nm'); fs.mkdirSync(next);
+  const own = path.join(s.e2e, 'node_modules');
+  fs.symlinkSync(old, own, 'junction');
+  fs.writeFileSync(s.file, JSON.stringify({ 'アプリの依存の入れ方': '入れない', 'e2e の入れ方': 'リンク', 'リンク先の node_modules': next }));
+  assert.equal(run(s).status, 0);
+  assert.equal(fs.realpathSync(own), fs.realpathSync(next));
+  fs.writeFileSync(s.file, JSON.stringify({ 'アプリの依存の入れ方': '入れない', 'e2e の入れ方': 'npm ci', 'リンク先の node_modules': 'なし' }));
+  assert.equal(run(s).status, 0);
+  assert.equal(fs.existsSync(own), false);
+  assert.ok(fs.existsSync(path.join(old, 'keep')));
+});
+
 test('コマンドが落ちたときは 1、入れ方の値が違うときと引数の誤りは 2', { skip: process.platform === 'win32' }, () => {
   let s = setup({ 'アプリの依存の入れ方': 'pip fail', 'e2e の入れ方': '入れ済み' });
   let r = run(s);
