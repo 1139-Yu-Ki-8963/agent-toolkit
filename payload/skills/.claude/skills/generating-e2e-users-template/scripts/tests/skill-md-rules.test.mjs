@@ -47,7 +47,7 @@ for (const no of ['3-8', '4-2']) {
   assert.ok(t.includes('references/アカウントの判定の基準と結果の形.md') && t.includes('ほか(「決まらない」を持つときと、2 回流し直しても 0 にならないときを含む)→ 中止'), `step ${no} が、結果の形のリファレンスを読み、「決まらない」で自分の判断で続けずに中止する文を持つ`);
   assert.ok(t.includes('終了コードが 1 で、標準エラーの最後の行が「流し直し: できる」のときは、標準エラーの行が指す欄だけを') && t.includes('同じコマンドを流し直す。流し直しは 2 回までとする。'), `step ${no} が、終了コード 1 のときに指摘どおりに直して流し直してよい回数を持つ`);
 }
-assert.ok(stepText('4-2').includes('アカウントの行でないとした、ID を持つ行(noAccountFiles の idLines)をアカウントの行とする直す点は、') && stepText('4-2').includes('その行の番号を idLines から外して直す') && stepText('4-1').includes('アカウントの行でないとした docs/案内.md:2 をアカウントの行にする'), 'step 4-1 の直すの例と step 4-2 が、idLines の行をアカウントの行にする直し方を持つ');
+assert.ok(stepText('4-2').includes('アカウントの行でないとした、ID を持つ行(noAccountFiles の idLines)をアカウントの行とする直す点は、') && stepText('4-2').includes('そのファイルを noAccountFiles から消して直す') && stepText('4-1').includes('アカウントの行でないとした docs/案内.md:2 をアカウントの行にする'), 'step 4-1 の直すの例と step 4-2 が、idLines の行をアカウントの行にする直し方を持つ');
 assert.ok(stepText('3-8').includes('伏せて読んだ中身にアカウントの行がないファイルのパスを noAccountFiles に入れる'),'step 3-8 が、アカウントの行を持たないファイルを noAccountFiles に入れる文を持つ');
 // step 3-2 より前の一覧を、step の本文で止める
 assert.ok(stepText('1-1').includes('step 1-1 から step 3-1 で流すコマンドは、各 step に書かれたコマンドだけとし、作業フォルダとアプリのリポジトリのファイルを一覧しない。'), 'step 1-1 の本文が、step 3-1 までのコマンドを各 step のコマンドに限り、一覧しない決まりを持つ');
