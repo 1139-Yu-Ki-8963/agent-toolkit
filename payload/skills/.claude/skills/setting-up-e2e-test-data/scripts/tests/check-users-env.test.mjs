@@ -81,6 +81,18 @@ test('md を渡すと、呼び名ごとに利用者を引き、利用者のい�
   assert.deepEqual(j.undecidedRoles, ['仮-1 の利用者']);
 });
 
+test('括弧の全角と半角だけが違う呼び名は、利用者のいない役割に入れず、widthByRole で知らせる', () => {
+  const dir = e2e(three('NORTH', '店員(北店)'));
+  const j = inspectSecrets(dir, md([['TC-1', '店員（北店）']]));
+  assert.deepEqual([j.missingRoles, j.widthByRole, j.missingByName], [[], { '店員（北店）': ['users.env の NORTH'] }, { '店員（北店）': ['店員（北店）'] }]);
+});
+
+test('「A か B」の呼び名の全体が括弧の幅だけ違うときは、役割に分けずに widthByRole で知らせる', () => {
+  const dir = e2e(three('EITHER', '店員か店長(北)'));
+  const j = inspectSecrets(dir, md([['TC-1', '店員か店長（北）']]));
+  assert.deepEqual([j.missingRoles, j.widthByRole], [[], { '店員か店長（北）': ['users.env の EITHER'] }]);
+});
+
 test('呼び名のままの _ROLE の利用者がいる「A か B」は、役割に分けない', () => {
   const dir = e2e(three('EITHER', '店員か店長'));
   const j = inspectSecrets(dir, md([['TC-1', '店員か店長']]));

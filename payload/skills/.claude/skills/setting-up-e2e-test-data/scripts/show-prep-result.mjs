@@ -61,6 +61,7 @@ for (const ex of list(users.excluded)) {
 const fixUsers = (prob) => `- users.env の直し方: ${prob}(ユーザーが、${e2e}/secrets/users.env を、利用者ごとに E2E_USER_<名前>_ID、E2E_USER_<名前>_ROLE、E2E_USER_<名前>_PASSWORD の 3 行の形に直し、_ROLE をテストケースの「だれ:」の呼び名にしてから、このスキルをもう一度呼ぶ。パスワードは 6 字以上にする)`;
 if (users.usersFile === 'ない') out.push(fixUsers('secrets/users.env がない'));
 for (const pr of list(users.problems)) out.push(fixUsers(pr));
+for (const [role, near] of Object.entries(users.widthByRole ?? {})) out.push(`- 利用者のいない呼び名: ${role}(括弧の全角と半角だけが違う _ROLE の利用者が ${list(near).join('、')} にいるので、利用者は足さない。ユーザーが、${e2e}/secrets/ の該当の _ROLE の括弧をこの呼び名の字に直してから、このスキルをもう一度呼ぶ)`);
 {
   // 足さない役割は、足す利用者とデータの決定(step 5-10)の欄「足さない役割」。使うテストケースの ID は、要る利用者とデータの決定(step 4-1)の同じ呼び名の行から引く
   const readTmp = (n) => { try { return JSON.parse(fs.readFileSync(path.join(tmp, n), 'utf8')); } catch { return {}; } };

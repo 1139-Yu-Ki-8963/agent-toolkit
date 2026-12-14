@@ -870,6 +870,7 @@ const COMMANDS = {
     }
     if (found.users.length + found.generated.length === 0) fail(`secrets/users.env と secrets/generated.env に、利用者が 1 人もいない(users.env が${found.usersFile === 'ない' ? 'ない' : 'ある'}、generated.env が${found.generatedFile === 'ない' ? 'ない' : 'ある'})`);
     if (md === '-') return;
+    for (const [role, near] of Object.entries(found.widthByRole ?? {})) notes.push(`利用者のいない呼び名: ${role}(括弧の全角と半角だけが違う _ROLE の利用者が ${near.join('、')} にいる。利用者は足さない)`);
     for (const role of found.missingRoles) {
       if (addMethod.startsWith('足せない: ')) notes.push(`利用者のいない呼び名: ${role}(アカウント.addMethod が「足せない」)`);
       else fail(`呼び名「${role}」: _ROLE がこの呼び名の利用者が、secrets/users.env にも secrets/generated.env にもいない(テスト専用の利用者を足す)`);

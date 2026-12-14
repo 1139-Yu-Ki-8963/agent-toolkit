@@ -127,17 +127,26 @@ export function inspectSecrets(e2eDir, mdPath) {
   const missingRoles = [];
   const undecidedRoles = [];
   const keysFor = (role) => users.filter((u) => u.role === role).map((u) => u.key);
+  // 括弧の全角と半角だけが違う _ROLE の利用者がいる役割は、利用者を足さずに知らせるため、missingRoles と分ける
+  const half = (s) => s.replaceAll('（', '(').replaceAll('）', ')');
+  const widthByRole = {};
   for (const name of namesInMd(fs.readFileSync(mdPath, 'utf8'))) {
     // 仮-<番号> を持つ、決めていない呼び名に利用者を足さないため
     if (/仮-\d+/.test(name)) { undecidedRoles.push(name); continue; }
     // 呼び名のままの _ROLE の利用者がいないときは、「A か B」の呼び名を、括弧の外の「か」で分けた役割ごとに見る。
-    const parts = keysFor(name).length > 0 ? [name] : splitOutside(name, 'か').filter(Boolean);
+    // 呼び名の全体が括弧の幅だけ違うときは、分けない。分けると、同じ利用者がいるのに役割ごとに足してしまう。
+    const whole = keysFor(name).length > 0 || users.some((u) => u.role && half(u.role) === half(name));
+    const parts = whole ? [name] : splitOutside(name, 'か').filter(Boolean);
     roleUsers[name] = [...new Set(parts.flatMap(keysFor))];
     const lacking = parts.filter((p) => keysFor(p).length === 0);
     if (lacking.length > 0) missingByName[name] = lacking;
-    for (const p of lacking) if (!missingRoles.includes(p)) missingRoles.push(p);
+    for (const p of lacking) {
+      const near = users.filter((u) => u.role && half(u.role) === half(p)).map((u) => `${u.file} の ${u.key}`);
+      if (near.length > 0) widthByRole[p] = near;
+      else if (!missingRoles.includes(p)) missingRoles.push(p);
+    }
   }
-  return { ...out, roleUsers, missingRoles, missingByName, undecidedRoles };
+  return { ...out, roleUsers, missingRoles, missingByName, undecidedRoles, widthByRole };
 }
 
 function main(args) {
