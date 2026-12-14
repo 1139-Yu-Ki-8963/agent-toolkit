@@ -26,11 +26,11 @@ node scripts/sync-payload.mjs --check-artifacts  # payload/ 配下の禁止ア�
 node scripts/sync-payload.mjs --apply            # 乖離を正本の内容で payload に反映(manual は書かない)
 node scripts/sync-payload.mjs --check --only payload/skills   # 1 つの配布物だけを対象にする
 node scripts/sync-payload.mjs --apply --only payload/skills/.claude/skills/<スキルの名前>   # 1 つのスキルのフォルダだけを写す(mirror の dst より深い prefix)
-node scripts/build-skill-catalog.mjs             # payload/Web開発の工程とスキル.html と payload/スキルと規約の一覧.html を作り直す(同期のあとに流す)
-node scripts/build-skill-catalog.mjs --check     # 2 つの HTML が、payload の SKILL.md と規約の md と scripts/skill-catalog.json に合っているかを確かめる
+node scripts/build-skill-catalog.mjs             # payload/スキルと規約の一覧.html を作り直す(同期のあとに流す)
+node scripts/build-skill-catalog.mjs --check     # HTML が、payload の SKILL.md と規約の md と scripts/skill-catalog.json と catalog/ に合っているかを確かめる
 ```
 
-`payload/Web開発の工程とスキル.html` と `payload/スキルと規約の一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が作る。スキルの説明は SKILL.md の description から、規約の読み込まれる場面は規約の md の `paths:` から取る。日本語の一言、工程の割り当て、本体と公式と補助と未作成の項目は、`scripts/skill-catalog.json` の `web`(① の帯と工程の行)と `folders`(配布フォルダごとの規約とスキル)に手で書く。② のスキルと規約の一覧の設計書とデータは `catalog/` が持つ(中身は `catalog/README.md`)。スキル同士の関連は `catalog/データ/スキルの関連.json` で管理し、目的の流れの受け渡しは、そこからスクリプトが作る。スキルか規約を足すか移したら、`skill-catalog.json` と `catalog/データ/` を直してから作り直す。直していないと、`--check` も作り直しも、足りない項目を出して止まる。各スキルの説明の図は、スキルのフォルダに `references/スキルの構成.html` があれば、2 つの HTML がリンクを出す。新しい形に移したスキルの案内 `guide.html` は、正本の側で、スキル generating-skill-guide で作る。
+`payload/スキルと規約の一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が作る。スキルの説明は SKILL.md の description から、規約の読み込まれる場面は規約の md の `paths:` から取る。配布フォルダごとの規約とスキルは、`scripts/skill-catalog.json` の `folders` に手で書く。「工程から探す」に載せる規約とスキルと、その種類、出どころ(自作、本体、公式、補助)、工程、カテゴリー、観点は、`catalog/データ/物.json` に手で書き、タグに使ってよい値は `catalog/データ/` の値を決める表(種類、出どころ、工程、カテゴリー、観点)が持つ。表の形は `catalog/schema.sql` が決め、スクリプトが作るたびにメモリの上の SQLite へ読み込んで確かめる。一覧の設計書とデータは `catalog/` が持つ(中身は `catalog/README.md`)。スキル同士の関連は `catalog/データ/スキルの関連.json` で管理し、目的の流れの受け渡しは、そこからスクリプトが作る。スキルか規約を足すか移したら、`skill-catalog.json` と `catalog/データ/` を直してから作り直す。直していないと、`--check` も作り直しも、足りない項目を出して止まる。`catalog/データ/物.json` への足し忘れは、`--check` も作り直しも止めないので、「工程から探す」に載せるかを自分で確かめる。各スキルの説明の図は、スキルのフォルダに `guide.html` か `references/スキルの構成.html` があれば、一覧がリンクを出す。新しい形に移したスキルの案内 `guide.html` は、正本の側で、スキル generating-skill-guide で作る。
 
 ### 1 つのスキルの公開
 
@@ -39,7 +39,7 @@ node scripts/build-skill-catalog.mjs --check     # 2 つの HTML が、payload �
 1. 正本のリポジトリで、直したスキルのフォルダのファイルだけをコミットする。
 2. `node scripts/sync-payload.mjs --apply --only <payload の中のスキルのフォルダ>` で写す(例: `payload/skills/.claude/skills/<スキルの名前>`)。
 3. `node scripts/build-skill-catalog.mjs` で一覧を作り直し、`node scripts/build-skill-catalog.mjs --check` で確かめる。
-4. スキルのフォルダと `payload/Web開発の工程とスキル.html` と `payload/スキルと規約の一覧.html` だけを `git add` してコミットする。
+4. スキルのフォルダと `payload/スキルと規約の一覧.html` だけを `git add` してコミットする。
 5. `git push origin main` で push する。
 
 ### manifest のモード
@@ -56,7 +56,7 @@ node scripts/build-skill-catalog.mjs --check     # 2 つの HTML が、payload �
 
 ### commit 時 block(`[PAYLOAD-SYNC-BLOCK]`)
 
-`scripts/check-payload-sync.sh`(PreToolUse(Bash))が `git commit` の前に `sync-payload.mjs --check` を走らせ、乖離があれば exit 2 で止める。staged に `payload/<name>/` 配下のファイルがあるときは、その `<name>` の mapping だけを検査する。staged のファイルが `.claude/skills/<スキルの名前>/` の下にあるときは、そのスキルのフォルダだけを検査し、`.claude/rules/<規約のフォルダ>/` の下にあるときは、その規約のフォルダだけを検査する。staged に `payload/Web開発の工程とスキル.html` か `payload/スキルと規約の一覧.html` があるときは、`build-skill-catalog.mjs --check` で 2 つの HTML を確かめる。受けたときの対応は次のとおり。
+`scripts/check-payload-sync.sh`(PreToolUse(Bash))が `git commit` の前に `sync-payload.mjs --check` を走らせ、乖離があれば exit 2 で止める。staged に `payload/<name>/` 配下のファイルがあるときは、その `<name>` の mapping だけを検査する。staged のファイルが `.claude/skills/<スキルの名前>/` の下にあるときは、そのスキルのフォルダだけを検査し、`.claude/rules/<規約のフォルダ>/` の下にあるときは、その規約のフォルダだけを検査する。staged に `payload/スキルと規約の一覧.html` があるときは、`build-skill-catalog.mjs --check` で HTML を確かめる。受けたときの対応は次のとおり。
 
 1. stderr に出た DRIFT の一覧を確かめる。
 2. `node scripts/sync-payload.mjs --apply` で乖離を解消する。

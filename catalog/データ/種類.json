@@ -1,0 +1,7 @@
+{
+  "note": "物の種類と、その札の見せ方の名前。",
+  "kinds": [
+    {"name":"規約","look":"kind-rule"},
+    {"name":"スキル","look":"kind-skill"}
+  ]
+}

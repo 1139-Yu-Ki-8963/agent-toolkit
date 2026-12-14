@@ -34,7 +34,7 @@ command -v node >/dev/null 2>&1 || exit 0
 staged=$(git -C "$cwd" -c core.quotepath=false diff --cached --name-only 2>/dev/null || true)
 # スキルのフォルダ(.claude/skills/<スキルの名前>)と規約のフォルダ(.claude/rules/<規約のフォルダ>)の下のファイルは、
 # そのフォルダを prefix にし、直したスキルか規約だけを公開するコミットを、ほかのスキルの乖離で止めない。
-# payload/ の直下のファイル(Web開発の工程とスキル.html と スキルと規約の一覧.html)は prefix にしない。
+# payload/ の直下のファイル(スキルと規約の一覧.html)は prefix にしない。
 payload_staged=$(printf '%s\n' "$staged" | grep '^payload/' || true)
 prefixes=$(printf '%s\n' "$payload_staged" | awk -F/ 'NF > 2 { for (i = 1; i < NF - 1; i++) if ($i == ".claude" && ($(i + 1) == "skills" || $(i + 1) == "rules")) { p = $1; for (j = 2; j <= i + 2; j++) p = p "/" $j; print p; next } print $1 "/" $2 }' | sort -u || true)
 
@@ -58,11 +58,11 @@ run_check() {
   return 0
 }
 
-# 一覧の 2 つの HTML のどちらかをコミットに入れるときは、2 つともスキルと規約の今の中身から作り直したものと同じかを確かめる
-if printf '%s\n' "$payload_staged" | grep -qxE 'payload/(Web開発の工程とスキル|スキルと規約の一覧)\.html'; then
+# 一覧の HTML をコミットに入れるときは、スキルと規約の今の中身から作り直したものと同じかを確かめる
+if printf '%s\n' "$payload_staged" | grep -qxE 'payload/スキルと規約の一覧\.html'; then
   if ! catalog_output=$(cd "$cwd" && node scripts/build-skill-catalog.mjs --check 2>&1); then
     {
-      echo "[PAYLOAD-SYNC-BLOCK] payload/Web開発の工程とスキル.html か payload/スキルと規約の一覧.html が、今のスキルと規約から作ったものと違います。node scripts/build-skill-catalog.mjs で作り直してから commit してください。"
+      echo "[PAYLOAD-SYNC-BLOCK] payload/スキルと規約の一覧.html が、今のスキルと規約から作ったものと違います。node scripts/build-skill-catalog.mjs で作り直してから commit してください。"
       echo "$catalog_output"
     } >&2
     exit 2

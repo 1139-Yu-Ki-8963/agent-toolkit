@@ -19,7 +19,7 @@ cp -R agent-toolkit/payload/skills/.claude/skills/<スキル名> <プロジェ�
 cp -R agent-toolkit/payload/skills/.claude/rules/<規約のフォルダ> <プロジェクト>/.claude/rules/
 ```
 
-Web 開発のどの工程で何を使えるかは、[`payload/Web開発の工程とスキル.html`](payload/Web開発の工程とスキル.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/Web開発の工程とスキル.html)で見る。項目を押すと、説明、使う工程、場所か入れ方、注意が出る。配布フォルダに何が入っていて、規約が何を決めているかは、[`payload/スキルと規約の一覧.html`](payload/スキルと規約の一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html)で見る。規約を開くと、中の規則の見出しと本文が出る。
+Web 開発のどの工程で何を使えるかは、[`payload/スキルと規約の一覧.html#工程`](payload/スキルと規約の一覧.html#工程)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html#工程)で見る。物を押すと、その物が入っている目的の流れか、説明と場所か入れ方が出る。目的ごとのスキルの流れと出力と守る規約は、[`payload/スキルと規約の一覧.html`](payload/スキルと規約の一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html)で見る。
 
 大型の受託案件のウォーターフォール開発で、feature-dev を要件定義から製造まで使う形は、[`payload/feature-devで進めるウォーターフォール開発.html`](payload/feature-devで進めるウォーターフォール開発.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/feature-devで進めるウォーターフォール開発.html)で見る。工程ごとに、feature-dev の Phase、承認の場面、足すひな形と規約を並べた 1 枚の資料である。
 
@@ -29,8 +29,7 @@ Web 開発のどの工程で何を使えるかは、[`payload/Web開発の工程
 
 ```
 payload/
-├── Web開発の工程とスキル.html  Web 開発の 9 工程ごとの規約とスキルと未作成の物(scripts/build-skill-catalog.mjs が作る)
-├── スキルと規約の一覧.html    目的から探す、スキルの流れと出力と守る規約(scripts/build-skill-catalog.mjs が作る。ai-consulting-toolkit は載せない)
+├── スキルと規約の一覧.html    目的か工程から探す、スキルの流れと出力と守る規約(scripts/build-skill-catalog.mjs が作る)
 ├── feature-devで進めるウォーターフォール開発.html  feature-dev を要件定義から製造まで使う形の 1 枚の資料(手で書いた HTML)
 ├── skills/                    単体で動くスキル 19 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
@@ -78,7 +77,7 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 `skills/` の 19 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
 
-隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。新しい形に移したスキルは、この図の代わりに、スキル generating-skill-guide がスクリプトで作る `guide.html`(章「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」)を持つ。`Web開発の工程とスキル.html` と `スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
+隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。新しい形に移したスキルは、この図の代わりに、スキル generating-skill-guide がスクリプトで作る `guide.html`(章「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」)を持つ。`スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
 
 `隔離/` の 16 本は、ほかの作品(pstack、gstack)を訳した形のままで、スキルの雛形(phase と step、全スキル共通の決まり.md)で作り直していないものである。作り直したら、`skills/` に移す。もとにした作品のライセンスは、`隔離/engineering-handbook/LICENSE`、`隔離/test-skills/LICENSE`、`隔離/test-skills/NOTICE.md`、`隔離/test-skills/third-party/` にある。`隔離/engineering-handbook/` の README と NOTICE は、2026-12-03 の時点の公開の版のまま止めている(対応表の manual)。
 
@@ -93,12 +92,12 @@ agent-toolkit/
 ├── README.md
 ├── CLAUDE.md                        このリポジトリで作業する AI 向けの手順書
 ├── .claude/settings.json            commit 時の同期検査 hook 2 本
-├── catalog/                         スキルと規約の一覧の設計書(設計書/)と、スキル同士の関連などのデータ(データ/)
+├── catalog/                         スキルと規約の一覧の設計書(設計書/)と、スキル同士の関連などのデータ(データ/)と、工程のデータの表の形(schema.sql)
 ├── payload/                         配布物(上の「payload 構成」)
 └── scripts/
     ├── sync-payload.mjs             乖離検知と同期(--list / --check / --check-artifacts / --apply)
-    ├── build-skill-catalog.mjs      payload の 2 つの一覧の HTML を作る(--check で古いかと、データの抜けを確かめる)
-    ├── skill-catalog.json           一覧の工程の行、日本語の一言、出どころ、配布フォルダごとの規約とスキル
+    ├── build-skill-catalog.mjs      payload の一覧の HTML を作る(--check で古いかと、データの抜けを確かめる)
+    ├── skill-catalog.json           配布フォルダごとの規約とスキルと、その日本語名
     ├── check-payload-sync.sh        commit 時に乖離を検知して止める hook
     ├── check-payload-artifacts.sh   commit 時に配布禁止の生成物を検知して止める hook
     └── payload-artifacts.json       配布禁止パターン(公開側は枠だけ)
@@ -109,6 +108,6 @@ agent-toolkit/
 ## 要件
 
 - 利用者: Claude Code。スキルごとの前提は各スキルの SKILL.md に書いてある。
-- 保守者: Node.js 18 以上(同期スクリプト)、bash と jq(commit 時の hook)。
+- 保守者: Node.js 18 以上(同期スクリプト)、Node.js 22.13 以上(一覧を作るスクリプト)、bash と jq(commit 時の hook)。
 
 ライセンスは現時点で指定されていない。再配布や利用条件が必要な場合はリポジトリ所有者へ確認すること。

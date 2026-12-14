@@ -1,30 +1,28 @@
 #!/usr/bin/env node
-// payload/ の SKILL.md と規約の md と scripts/skill-catalog.json から、次の 2 つの HTML を作る。
-//   payload/Web開発の工程とスキル.html: Web 開発の 9 工程の行に、使う規約とスキルと未作成の物を並べる
-//   payload/スキルと規約の一覧.html: 目的ごとに、使うスキルの流れと出力と守る規約を並べる(設計とデータは catalog/)
+// payload/ の SKILL.md と規約の md と scripts/skill-catalog.json と catalog/データ/ から、次の 1 つの HTML を作る。
+//   payload/スキルと規約の一覧.html: 「目的から探す」は、目的ごとに、使うスキルの流れと出力と守る規約を並べる。
+//     「工程から探す」は、Web 開発の工程ごとに、使う規約とスキルをカテゴリーと観点の表に並べる(設計とデータは catalog/)
 // 使い方: node scripts/build-skill-catalog.mjs [--check]
 //   --check: 書かずに、次のどれかに当たれば終了コード 1 で止まる
-//     1. 2 つの HTML のどちらかが、今の payload と skill-catalog.json から作ったものと違う
+//     1. HTML が、今の payload と skill-catalog.json と catalog/ から作ったものと違う
 //     2. 配布フォルダの SKILL.md を持つスキルと、skill-catalog.json の folders の skills が 1 対 1 で合わない
 //     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
-//     4. web の band と rows が指す項目が items にない。rows の数が phases の数と違う。src が 5 つの出どころのどれでもない。または、出どころが「自作」の項目が payload にない
-//     5. web の band と rows が指す項目の view(観点)が、空か、web の views にない語を持つ。または、items にあるのに band にも rows にも置いていない項目がある
+//     4. 物の表を catalog/schema.sql の表に読み込めない(id の重なり、値を決める表にない値)。または、出どころが「自作」の物が payload にない
+//     5. 物が全工程にもどの工程にもない。観点が空。工程に置いた物が cat を持たない
 //     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪)
 //   folders にない配布フォルダが payload に増えても、検知しない。
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const payload = path.join(root, "payload");
 const conf = JSON.parse(fs.readFileSync(path.join(root, "scripts/skill-catalog.json"), "utf8"));
-const OUT_WEB = "Web開発の工程とスキル.html";
 const OUT_LIST = "スキルと規約の一覧.html";
 // 各スキルの説明の図。スキルのフォルダに guide.html があればそれを指し、なければ、新しい形に移す前のスキルが references/ に持つ図を指す。
 const GUIDE = "guide.html";
 const MINDMAP = "references/スキルの構成.html";
-const SRC = { 自作: "j", 本体: "h", 公式: "k", 補助: "s", 未作成: "m" };
-const ORDER = Object.keys(SRC);
 const errors = [];
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -134,214 +132,76 @@ const folders = conf.folders.map((f) => {
   return { ...f, skills, rules };
 });
 
-// ---- ① Web 開発の工程とスキル ----
-const W = conf.web;
-const useIds = [...W.band, ...W.rows.flat()];
-useIds.filter((id) => !W.items[id]).forEach((id) => errors.push(`web の band か rows の ${id} が、web の items にありません。`));
-if (W.rows.length !== conf.phases.length) errors.push(`web の rows の数(${W.rows.length})が、phases の数(${conf.phases.length})と違います。`);
-Object.entries(W.items).forEach(([id, it]) => {
-  if (!SRC[it.src]) errors.push(`web の items の ${id} の src「${it.src}」は、${ORDER.join("、")} のどれでもありません。`);
-  if (it.src === "自作" && !(it.kind === "規約" ? ruleInfo[id] : skillInfo[id])) errors.push(`web の items の ${id} は「自作」ですが、payload の${it.kind}にありません。`);
-});
-
-W.rows.flat().forEach((id) => { if (W.items[id] && !W.cats.includes(W.items[id].cat)) errors.push(`web の items の ${id} の cat「${W.items[id].cat}」は、web の cats のどれでもありません。`); });
-useIds.forEach((id) => { const it = W.items[id]; if (it && (!Array.isArray(it.view) || !it.view.length || it.view.some((v) => !W.views.includes(v)))) errors.push(`web の items の ${id} の view は、${W.views.join("、")} から 1 つ以上を持つ配列にしてください。`); });
-Object.keys(W.items).filter((id) => !useIds.includes(id)).forEach((id) => errors.push(`web の items の ${id} が、band にも rows にも置かれていません。`));
-const viewOf = (id) => W.views.filter((v) => (W.items[id].view || []).includes(v));
-// 段の説明は、段の中の項目の観点から作る。観点ごとに、使える物の数と、未作成を含む全体の数を出す。
-const viewNote = (m) => W.views.map((v) => { const h = m.filter((id) => viewOf(id).includes(v)); return h.length ? `${v} ${h.filter((id) => W.items[id].src !== "未作成").length}/${h.length}` : ""; }).filter(Boolean).join("、");
-const where = {};
-W.band.forEach((id) => { where[id] = ["全工程"]; });
-W.rows.forEach((ids, i) => ids.forEach((id) => { (where[id] = where[id] || []).push(conf.phases[i]); }));
-const detail = {};
-Object.entries(W.items).forEach(([id, it]) => {
-  const mine = it.src === "自作" ? (it.kind === "規約" ? ruleInfo[id] : skillInfo[id]) : null;
-  const full = it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "");
-  const short = shortDesc(full);
-  detail[id] = {
-    kind: it.kind, src: it.src, ja: it.ja || id, en: it.src === "未作成" ? "" : id,
-    desc: short, full: short === full ? "" : full,
-    where: (where[id] || []).join("、"),
-    view: viewOf(id).join("、"),
-    locLabel: it.src === "自作" || it.src === "未作成" ? "場所" : "入れ方",
-    loc: mine ? mine.loc : it.src === "本体" ? "最初から入っている" : it.src === "未作成" ? "" : `/plugin install ${id}@claude-plugins-official`,
-    note: it.note || "",
-    fig: mine && mine.fig ? mine.fig : "",
-  };
-});
-const sortItems = (ids) => [...new Set(ids)].filter((id) => W.items[id]).sort((a, b) => W.views.indexOf(viewOf(a)[0]) - W.views.indexOf(viewOf(b)[0]) || ORDER.indexOf(W.items[a].src) - ORDER.indexOf(W.items[b].src));
-const count = (ids) => { const u = [...new Set(ids)].filter((id) => W.items[id]); const miss = u.filter((id) => W.items[id].src === "未作成").length; return { use: u.length - miss, miss }; };
-const FIRST = "designing-black-box-test-cases";
-const card = (id) => {
-  const it = W.items[id], d = detail[id];
-  const kd = `<span class="mk ${it.kind === "規約" ? (it.src === "未作成" ? "mk-rm" : "mk-r") : "mk-sk"}">${esc(it.kind)}</span>`;
-  const sr = it.src === "自作" ? "" : `<span class="mk mk-${SRC[it.src]}">${esc(it.src)}</span>`;
-  return `<button type="button" class="card s-${SRC[it.src]}" data-id="${esc(id)}" aria-pressed="${id === FIRST}"><span class="tg">${kd}${sr}<span class="vw">${esc(viewOf(id).join("・"))}</span></span><span class="ja">${esc(d.ja)}</span>${d.en ? `<span class="en">${esc(d.en)}</span>` : ""}</button>`;
-};
-// 規約の行とスキルの行。それぞれの中では、観点の順、同じ観点の中では出どころの順(未作成が最後)。
-const line = (m, kind) => { const ids = sortItems(m.filter((id) => W.items[id].kind === kind)); return ids.length ? `<div class="ln${kind === "規約" ? " r" : ""}"><span class="lh">${kind}</span><div class="cards">${ids.map(card).join("")}</div></div>` : ""; };
-const total = count(useIds);
-const rowsHtml = W.rows.map((ids, i) => {
-  const c = count(ids);
-  // どの行も、カテゴリーの段に分ける。段の順は web の cats の順。段の中は、規約の行とスキルの行に分ける。
-  const u = [...new Set(ids)].filter((id) => W.items[id]);
-  const cs = W.cats.filter((k) => u.some((id) => W.items[id].cat === k));
-  const body = `<div class="segs">${cs.map((k) => { const m = u.filter((id) => W.items[id].cat === k); return `<div class="seg"><div class="sh"><b>${esc(k)}</b><span>${esc(viewNote(m))} ・ ${m.length}</span></div>${line(m, "規約")}${line(m, "スキル")}</div>`; }).join("")}</div>`;
-  return `<li class="row box${c.use ? "" : " empty"}"><div class="ph"><span class="num">${i + 1}</span><div class="pt"><h3>${esc(conf.phases[i])}</h3><span class="cnt">使える ${c.use}・未作成 ${c.miss}</span>${c.use ? "" : `<span class="none">使える物がない</span>`}</div></div>${body}</li>`;
-}).join("\n");
-const emptyPhases = W.rows.filter((ids) => count(ids).use === 0).length;
-const bandCount = count(W.band);
-
-const DARK = "--bg:#10151D;--sf:#171E29;--ink:#E6EAF0;--sub:#A4AFBF;--line:#2E3948;--soft:#223047;--ac:#8DB2F0;--dk:#2A3A55;--xf:#1D2940;--xb:#3A4C68;--xmb:#2A3A55;--xmf:#C9D8F0;--amb:#222A36;--amf:#A4AFBF;--mb:#6B7688";
-const BASE_CSS = `:root{--bg:#F4F6F9;--sf:#FFFFFF;--ink:#1B2A41;--sub:#4A5466;--line:#CDD4DF;--soft:#E8EDF5;--ac:#1F4E8C;--dk:#1B2A41;--xf:#EEF3FA;--xb:#B9C7DC;--xmb:#DCE6F4;--xmf:#163A69;--amb:#EEF0F3;--amf:#4A5466;--mb:#8A95A8}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${DARK}}}
-:root[data-theme="dark"]{${DARK}}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
-a{color:var(--ac)}a:hover{color:var(--ink)}
-:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-.mono,.en,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.en{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
-.lbl{font-size:12px;font-weight:700;color:var(--sub)}
-header{background:var(--sf);border-bottom:1px solid var(--line);padding:20px 24px;display:flex;flex-wrap:wrap;gap:14px 32px;align-items:flex-end;justify-content:space-between}
-header .ttl{display:flex;flex-direction:column;gap:4px;min-width:0}
-header h1{margin:0;font-size:24px;line-height:1.3}
-header p{margin:0;font-size:13px;color:var(--sub);line-height:1.6}`;
-
-const htmlWeb = `<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Web 開発の工程とスキル</title>
-<style>
-${BASE_CSS}
-.stats{margin:0;display:flex;flex-wrap:wrap;gap:8px}
-.stats div{padding:8px 14px;border:1px solid var(--sub);border-radius:8px;min-width:96px}
-.stats div.miss{border:1.5px dashed var(--mb)}
-.stats dt{font-size:12px;color:var(--sub)}.stats dd{margin:0;font-size:22px;font-weight:700}
-.legend{padding:12px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:12px;color:var(--sub)}
-.legend b{color:var(--ink)}.legend .vdef{flex:1 1 100%;flex-wrap:wrap;gap:4px 16px}.vdef>span{display:inline-flex;gap:6px}.legend>span{display:flex;align-items:center;gap:6px}
-.mk{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;line-height:18px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
-.mk-r{background:var(--dk);border-color:var(--dk);color:#FFFFFF}
-.mk-sk{border-color:var(--ink);color:var(--ink)}
-.mk-rm,.mk-m{border:1px dotted var(--ink);color:var(--ink)}
-.mk-h,.mk-k{background:var(--xmb);color:var(--xmf)}
-.mk-s,.mk-j{background:var(--amb);color:var(--amf)}
-.wrap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px;max-width:1440px;margin:0 auto}
-main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px}
-.box{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.band{background:var(--soft);display:flex;flex-direction:column;gap:10px}
-.band .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
-.band h2{margin:0;font-size:15px;line-height:28px}
-.band.row{flex-direction:row;flex-wrap:wrap;gap:12px 20px}
-ol.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.row{display:flex;flex-wrap:wrap;gap:12px 20px}
-.row.empty{border:1.5px dashed var(--mb);background:transparent}
-.ph{flex:0 0 170px;display:flex;gap:10px;align-items:flex-start}
-.num{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--dk);color:#FFFFFF;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.pt{display:flex;flex-direction:column;gap:2px;min-width:0}
-.ph h3{margin:0;font-size:15px;font-weight:700;line-height:28px}
-.cnt{font-size:12px;color:var(--sub)}
-.none{margin-top:4px;font-size:13px;font-weight:700}
-.row>.cards,.segs{flex:999 1 380px;min-width:0}
-.seg{display:flex;flex-direction:column;gap:10px;padding:14px 0}
-.ln{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}.ln>.cards{flex:1 1 220px;min-width:0}
-.lh{flex:0 0 52px;box-sizing:border-box;text-align:center;font-size:12px;font-weight:700;line-height:28px;border-radius:4px;border:1px solid var(--ink);color:var(--ink)}
-.ln.r .lh{background:var(--dk);border-color:var(--dk);color:#FFFFFF}
-.ln.r>.cards{background:var(--soft);border-radius:8px;padding:8px}.seg:first-child{padding-top:0}.seg:last-child{padding-bottom:0}.seg+.seg{border-top:1px solid var(--line)}
-.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.sh b{font-size:13px}.sh span{font-size:12px;color:var(--sub)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-.card{display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:64px;cursor:pointer}
-.s-s{color:var(--sub)}
-.s-h,.s-k{background:var(--xf);border-color:var(--xb)}
-.s-m{border:1.5px dashed var(--mb);background:transparent}
-.card[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ac)}
-.tg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.vw{margin-left:auto;font-size:11px;color:var(--sub)}
-.card .ja{font-size:14px;font-weight:700;line-height:1.45;word-break:auto-phrase;line-break:strict}.card .en{font-size:11.5px}
-aside{flex:1 1 380px;min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
-@media (min-width:1000px){aside{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto}}
-aside .tags{display:flex;gap:6px}
-aside h2{margin:0;font-size:20px;line-height:1.4;word-break:auto-phrase;line-break:strict}
-aside .en{font-size:13px;margin:0}
-.desc{margin:0;font-size:14px;line-height:1.75}
-.full{font-size:13px;line-height:1.75}.full summary{cursor:pointer;color:var(--ac);font-weight:700;min-height:32px;display:flex;align-items:center}.full p{margin:6px 0 0}
-aside dl{margin:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px 12px;font-size:13px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
-aside dt{color:var(--sub);font-weight:700}aside dd{margin:0;overflow-wrap:anywhere}
-.fig{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--ac);border-radius:8px;font-size:13px;font-weight:700;text-decoration:none}
-@media print{.card,.mk,.num,.band{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style>
-</head>
-<body>
-<header>
-<div class="ttl"><span class="lbl">配布フォルダ payload の案内 ①</span><h1>Web 開発の工程とスキル</h1><p>工程ごとに、カテゴリーと観点で分けて、使える規約とスキルと、まだない物を並べています。項目を選ぶと、横に詳細が出ます(狭い画面では、詳細の欄へ移ります)。</p></div>
-<dl class="stats"><div><dt>使える物</dt><dd>${total.use}</dd></div><div class="miss"><dt>未作成</dt><dd>${total.miss}</dd></div><div><dt>使える物が 0 の工程</dt><dd>${emptyPhases}</dd></div></dl>
-</header>
-<section class="legend" aria-label="見分け方"><b>見分け方</b>
-<span><span class="mk mk-r">規約</span>規約</span>
-<span><span class="mk mk-rm">規約</span>未作成の規約</span>
-<span><span class="mk mk-sk">スキル</span>スキル(プラグインのコマンド、エージェント、hook、MCP を含む)</span>
-<span><span class="mk mk-h">本体</span>Claude Code 本体</span>
-<span><span class="mk mk-k">公式</span>公式のプラグイン</span>
-<span><span class="mk mk-s">補助</span>補助に使える物</span>
-<span><span class="mk mk-m">未作成</span>まだない物</span>
-<span>印のないものは自作</span>
-<span>カードの右上の語と、段の名前の横の語は、観点。段の横の「2/3」は、その観点の 3 つの物のうち 2 つが使えること。並んでいない観点は、その段では要らないと見た観点</span>
-<span class="vdef">${W.views.map((v) => `<span><b>${esc(v)}</b> ${esc(W.viewNotes[v] || "")}</span>`).join("")}</span>
-</section>
-<div class="wrap">
-<main>
-<section class="box band row" aria-labelledby="band-h"><div class="ph"><div class="pt"><h2 id="band-h">全工程で使う物</h2><span class="cnt">使える ${bandCount.use}・未作成 ${bandCount.miss}</span></div></div><div class="segs"><div class="seg">${line(W.band.filter((id) => W.items[id]), "規約")}${line(W.band.filter((id) => W.items[id]), "スキル")}</div></div></section>
-<ol class="rows" id="rows">
-${rowsHtml}
-</ol>
-</main>
-<aside aria-labelledby="dt-h">
-<span class="lbl">選んだ項目の詳細</span>
-<div class="tags"><span id="dt-kind"></span><span id="dt-src"></span></div>
-<h2 id="dt-h" tabindex="-1"></h2>
-<p class="en" id="dt-en"></p>
-<p class="desc" id="dt-desc"></p>
-<details class="full" id="dt-full"><summary>全文を見る</summary><p id="dt-fulltext"></p></details>
-<dl id="dt-dl"></dl>
-<a href="#rows" id="dt-back" style="align-self:flex-start;font-size:13px">選んだ項目へ戻る</a>
-<a class="fig" id="dt-fig" href="#" target="_blank" rel="noopener">構成の図を開く</a>
-</aside>
-</div>
-<script>
-const D = ${JSON.stringify(detail).replace(/</g, "\\u003c")};
-const $ = (id) => document.getElementById(id);
-function show(id, move) {
-  const d = D[id]; if (!d) return;
-  document.querySelectorAll(".card").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
-  const sc = { 自作: "j", 本体: "h", 公式: "k", 補助: "s", 未作成: "m" }[d.src];
-  $("dt-kind").className = "mk " + (d.kind === "規約" ? (d.src === "未作成" ? "mk-rm" : "mk-r") : "mk-sk"); $("dt-kind").textContent = d.kind;
-  $("dt-src").className = "mk mk-" + sc; $("dt-src").textContent = d.src;
-  $("dt-h").textContent = d.ja; $("dt-en").textContent = d.en; $("dt-en").hidden = !d.en;
-  $("dt-desc").textContent = d.desc; $("dt-desc").hidden = !d.desc;
-  $("dt-fulltext").textContent = d.full; $("dt-full").hidden = !d.full; $("dt-full").open = false;
-  const dl = $("dt-dl"); dl.textContent = "";
-  [["使う工程", d.where], ["観点", d.view], [d.locLabel, d.loc, "mono"], ["注意", d.note]].forEach(([k, v, c]) => { if (!v) return; const t = document.createElement("dt"); t.textContent = k; const e = document.createElement("dd"); e.textContent = v; if (c) { e.className = c; e.style.fontSize = "12px"; } dl.append(t, e); });
-  dl.hidden = !dl.children.length;
-  const f = $("dt-fig"); f.hidden = !d.fig; f.href = d.fig || "#";
-  if (move && window.innerWidth < 1000) { $("dt-h").scrollIntoView(); $("dt-h").focus(); }
+// ---- ① 工程から探す、のデータ ----
+// データは catalog/データ/ の物の表と、値を決める表(種類、出どころ、工程、カテゴリー、観点)が持つ。
+// 表の形は catalog/schema.sql。作るたびにメモリの上の SQLite へ読み込み、id の重なりと、値を決める表にない値を止める。
+// 環境変数 CATALOG_DATA_DIR を渡すと、データのフォルダをそこに替える(テストで使う)。
+const DATA = process.env.CATALOG_DATA_DIR || path.join(root, "catalog/データ");
+const readData = (n) => JSON.parse(read(path.join(DATA, n)));
+const T = { kinds: readData("種類.json").kinds, srcs: readData("出どころ.json").srcs, phases: readData("工程.json").phases, cats: readData("カテゴリー.json").cats, views: readData("観点.json").views, items: readData("物.json").items };
+{
+  const db = new DatabaseSync(":memory:");
+  db.exec(read(path.join(root, "catalog/schema.sql")));
+  const why = (e) => /UNIQUE|PRIMARY KEY/.test(e.message) ? "名前か id が重なっています" : /FOREIGN KEY/.test(e.message) ? "値を決める表にない値を持っています" : /NOT NULL/.test(e.message) ? "書かなければならない項目がありません" : /CHECK/.test(e.message) ? "項目の組み合わせが決まりに合いません" : e.message;
+  const put = (sql, args, at) => { try { db.prepare(sql).run(...args); } catch (e) { errors.push(`${at}: ${why(e)}。`); } };
+  T.kinds.forEach((k) => put("INSERT INTO kind (name, look) VALUES (?, ?)", [k.name, k.look ?? null], `種類.json の ${k.name}`));
+  T.srcs.forEach((s, i) => put("INSERT INTO src (name, seq, mark, look, line) VALUES (?, ?, ?, ?, ?)", [s.name, i + 1, s.mark ?? null, s.look ?? null, s.line ?? null], `出どころ.json の ${s.name}`));
+  T.phases.forEach((s, i) => put("INSERT INTO phase (name, seq) VALUES (?, ?)", [s.name, i + 1], `工程.json の ${s.name}`));
+  T.phases.forEach((s) => put("UPDATE phase SET pair = ? WHERE name = ?", [s.pair ?? null, s.name], `工程.json の ${s.name} の pair「${s.pair}」`));
+  T.cats.forEach((s, i) => put("INSERT INTO cat (name, seq) VALUES (?, ?)", [s.name, i + 1], `カテゴリー.json の ${s.name}`));
+  T.views.forEach((s, i) => put("INSERT INTO view (name, seq, line) VALUES (?, ?, ?)", [s.name, i + 1, s.line ?? null], `観点.json の ${s.name}`));
+  T.items.forEach((it, i) => {
+    put("INSERT INTO item (id, seq, kind, src, ja, desc, note, all_phases, cat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [it.id ?? null, i + 1, it.kind ?? null, it.src ?? null, it.ja ?? null, it.desc ?? null, it.note ?? null, it.allPhases === true ? 1 : it.allPhases === false ? 0 : null, it.cat ?? null],
+      `物.json の ${it.id}(kind「${it.kind}」、src「${it.src}」、cat「${it.cat}」)`);
+    (it.phases || []).forEach((ph) => put("INSERT INTO item_phase (item, phase) VALUES (?, ?)", [it.id, ph], `物.json の ${it.id} の phases の「${ph}」`));
+    (it.views || []).forEach((v, j) => put("INSERT INTO item_view (item, view, seq) VALUES (?, ?, ?)", [it.id, v, j + 1], `物.json の ${it.id} の views の「${v}」`));
+  });
+  db.close();
 }
-let last = null;
-document.querySelectorAll(".card").forEach((b) => b.addEventListener("click", () => { last = b; show(b.dataset.id, true); }));
-$("dt-back").addEventListener("click", (e) => { if (last) { e.preventDefault(); last.scrollIntoView({ block: "center" }); last.focus(); } });
-show(${JSON.stringify(FIRST)}, false);
-</script>
-</body>
-</html>
-`;
+T.items.forEach((it) => {
+  if (!it.allPhases && !(it.phases || []).length) errors.push(`物.json の ${it.id} が、全工程(allPhases)にも、どの工程(phases)にも置かれていません。`);
+  if (!(it.views || []).length) errors.push(`物.json の ${it.id} の views が空です。観点を 1 つ以上書いてください。`);
+  if ((it.phases || []).length && !it.cat) errors.push(`物.json の ${it.id} は工程に置かれていますが、cat がありません。`);
+  if (it.src === "自作" && !(it.kind === "規約" ? ruleInfo[it.id] : skillInfo[it.id]))
+    errors.push(`物.json の ${it.id} は「自作」ですが、payload の${it.kind}にありません。`);
+});
+
+// ページに埋める物。並びは、種類(規約が先)、出どころ、物の表の順。
+const rank = (list, name) => list.findIndex((x) => x.name === name);
+const pageItems = [...T.items]
+  .sort((a, b) => rank(T.kinds, a.kind) - rank(T.kinds, b.kind) || rank(T.srcs, a.src) - rank(T.srcs, b.src))
+  .map((it) => {
+    const mine = it.src === "自作" ? (it.kind === "規約" ? ruleInfo[it.id] : skillInfo[it.id]) : null;
+    const src = T.srcs[rank(T.srcs, it.src)] || {};
+    return {
+      id: it.id, kind: it.kind, look: (T.kinds[rank(T.kinds, it.kind)] || {}).look, mark: src.mark || "", markLook: src.look || "",
+      ja: it.ja, desc: shortDesc(it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "")), note: it.note || "",
+      allPhases: it.allPhases === true, phases: it.phases || [], cat: it.cat || "", views: it.views || [],
+      locLabel: it.src === "自作" ? "場所" : "入れ方",
+      loc: it.src === "自作" ? (mine ? mine.loc : "") : it.src === "本体" ? "最初から入っている" : `/plugin install ${it.id}@claude-plugins-official`,
+    };
+  });
+const work = { items: pageItems, phases: T.phases, cats: T.cats.map((c) => c.name), views: T.views };
+
+// V 字の図。工程のボタンの左上の位置(px)。ボタンは 128×56、枠は 1184×464。
+const POS = { 要件定義: [8, 8], 基本設計: [120, 132], 詳細設計: [232, 256], 製造: [344, 380], 単体テスト: [536, 380], 結合テスト: [648, 256], 総合テスト: [760, 132], 受け入れテスト: [872, 8], "運用・保守": [1048, 8] };
+T.phases.filter((p) => !POS[p.name]).forEach((p) => errors.push(`工程.json の ${p.name} の、V 字の図の位置がありません。scripts/build-skill-catalog.mjs の POS に足してください。`));
+const phaseButton = (name, attrs) => `<button type="button" class="pb" data-ph="${esc(name)}" aria-pressed="false"${attrs}>${esc(name)}</button>`;
+const FLOW_PATHS = ["M72 64 V160 H120", "M184 188 V284 H232", "M296 312 V408 H344", "M472 408 H536", "M664 408 H712 V312", "M776 284 H824 V188", "M888 160 H936 V64", "M1000 36 H1048"];
+const vmap = `<div class="vscroll"><div class="vmap">
+<svg width="1184" height="464" viewBox="0 0 1184 464" aria-hidden="true">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7A8599"></path></marker></defs>
+${FLOW_PATHS.map((d) => `<path d="${d}" fill="none" stroke="#7A8599" stroke-width="2" marker-end="url(#ah)"></path>`).join("\n")}
+${[[136, 872, 36], [248, 760, 160], [360, 648, 284]].map(([x1, x2, y]) => `<path d="M${x1} ${y} H${x2}" fill="none" stroke="#7A8599" stroke-width="2" stroke-dasharray="4 4"></path><text x="504" y="${y - 8}" text-anchor="middle" font-size="13" fill="#4B5563">確かめる</text>`).join("\n")}
+<text x="504" y="428" text-anchor="middle" font-size="13" fill="#4B5563">確かめる</text>
+</svg>
+${T.phases.filter((p) => POS[p.name]).map((p) => phaseButton(p.name, ` style="left:${POS[p.name][0]}px;top:${POS[p.name][1]}px"`)).join("\n")}
+</div></div>`;
 
 // ---- ② スキルと規約の一覧(目的から探すページ) ----
 // 設計は catalog/設計書/、データは catalog/データ/ が持つ。目的の流れの矢印と「ほかに受け取る」は、
 // catalog/データ/スキルの関連.json から作る(catalog/設計書/06-作り方と確かめ方.md)。
-// 環境変数 CATALOG_DATA_DIR を渡すと、データのフォルダをそこに替える(テストで使う)。
-const DATA = process.env.CATALOG_DATA_DIR || path.join(root, "catalog/データ");
-const readData = (n) => JSON.parse(read(path.join(DATA, n)));
 const goalsConf = readData("目的.json"), relConf = readData("スキルの関連.json"), outConf = readData("スキルの出力.json"), ruleConf = readData("規約の説明.json");
 const warnings = [];
 const KINDS = ["受け渡し", "戻る", "次に使う", "部品として使う"];
@@ -469,7 +329,7 @@ folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => 
   f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、目的.json のどの目的の規約にもありません。`));
 });
 const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
-const pageJson = JSON.stringify(pageDomains).replace(/</g, "\\u003c");
+const embed = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 const htmlList = `<!doctype html>
 <html lang="ja">
@@ -485,6 +345,45 @@ const htmlList = `<!doctype html>
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",sans-serif}
 .mono{font-family:"JetBrains Mono",monospace}
 a{color:var(--ac)}
+[hidden]{display:none!important}
+:root{--builtin-bg:#FCE7D2;--builtin-fg:#7A3410;--official-bg:#DCE6F4;--official-fg:#163A69;--helper-bg:#EEF0F3;--helper-fg:#4A5466}
+@media (prefers-color-scheme: dark){:root{--builtin-bg:#3A2A1E;--builtin-fg:#F2C9A8;--official-bg:#2A3A55;--official-fg:#C9D8F0;--helper-bg:#222A36;--helper-fg:#A4AFBF}}
+.kt,.mk{display:inline-block;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
+.kind-rule{background:#1B2A41;color:#FFFFFF}
+.kind-skill{border-color:#1B2A41;color:#1B2A41}
+.mark-builtin{background:var(--builtin-bg);color:var(--builtin-fg)}
+.mark-official{background:var(--official-bg);color:var(--official-fg)}
+.mark-helper{background:var(--helper-bg);color:var(--helper-fg)}
+.entry{display:flex;flex-wrap:wrap;gap:8px}
+.sw{min-height:44px;padding:0 20px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
+.sw[aria-pressed="true"]{background:#1F2937;border-color:#1F2937;color:#FFFFFF}
+#phase-view{display:flex;flex-direction:column;gap:16px}
+.vnote{margin:0;font-size:13px;color:var(--sub)}
+.vscroll{overflow-x:auto;margin:0 -8px}
+.vmap{position:relative;width:1184px;height:464px}
+.vmap svg{position:absolute;left:0;top:0}
+.pb{width:128px;height:56px;padding:0;font:inherit;font-size:15px;font-weight:700;white-space:nowrap;color:var(--ink);background:#FFFFFF;border:1.5px solid #4A5466;border-radius:10px;cursor:pointer}
+.pb[aria-pressed="true"]{background:#1B2A41;border-color:#1B2A41;color:#FFFFFF}
+.vmap .pb{position:absolute}
+.allrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
+.allrow .pb{width:auto;padding:0 20px}
+.plist{display:none}
+.phead{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px}
+.phead span{font-size:14px;color:var(--mid)}
+.pmsg{margin:0;font-size:14px;line-height:1.7;color:var(--mid)}
+.tbl{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--sf)}
+.tbl th,.tbl td{border:1px solid var(--line);padding:8px;vertical-align:top;text-align:left}
+.tbl thead th{font-size:14px}
+.tbl thead th span{display:block;font-size:11px;font-weight:400;line-height:1.5;color:var(--sub)}
+.tbl thead th:first-child{width:112px}
+.tbl tbody th{font-size:13px}
+.cell{display:flex;flex-direction:column;gap:8px}
+.chip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;min-height:44px;justify-content:center;padding:8px 10px;font:inherit;font-size:13px;font-weight:700;line-height:1.5;text-align:left;color:#1F2937;background:#FFFFFF;border:1px solid #6B7280;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
+.chip.is-rule{background:#E8EDF5;border-color:transparent}
+.chip:hover{border-color:var(--ac)}
+.chip .mk{margin-left:6px}
+.chip .kt{margin-right:6px}
+.chip small{font-size:11px;font-weight:400;color:var(--sub)}
 .wrap{max-width:1200px;margin:0 auto;padding:40px 16px 64px;display:flex;flex-direction:column;gap:40px}
 header{display:flex;flex-direction:column;gap:12px}
 h1{margin:0;font-size:32px;line-height:1.3}
@@ -518,15 +417,27 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .db{flex:1;min-height:0;overflow-y:auto}
 .flow{overflow-x:auto;padding:28px}
 .row{display:flex;align-items:flex-start;width:max-content}
-.arrow{flex:none;width:168px;height:170px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.arrow{flex:none;width:168px;height:210px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .arrow .up{min-height:51px;display:flex;align-items:flex-end;justify-content:center}
 .arrow .up span{font-size:12px;line-height:1.4;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
 .arrow .ln{display:flex;align-items:center}
 .arrow .ln div{flex:1;border-top:2px solid #4B5563}
 .arrow.none .ln div{border-top-style:dashed}
 .arrow .dn{min-height:51px;font-size:12px;line-height:1.4;text-align:center;color:var(--sub)}
+.multi{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:700}
+.ag[aria-pressed="true"]{border:2px solid var(--ac);font-weight:700}
+.box .wk{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--sub)}
+.box.hit,.rule.hit{background:#EEF3FA;border:3px solid #1D4ED8}
+.solo{padding:28px;display:flex;flex-direction:column;gap:16px}
+.sbox{align-self:flex-start;min-width:248px;max-width:100%;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.sbox .tags{display:flex;gap:6px}
+.sbox .ja{font-size:15px;font-weight:700}
+.sbox .en{font-size:12px;color:var(--sub);word-break:break-all}
+.solo dl{margin:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 12px;font-size:13px;line-height:1.7}
+.solo dt{font-weight:700;color:var(--sub)}
+.solo dd{margin:0;overflow-wrap:anywhere}
 .col{flex:none;width:248px;display:flex;flex-direction:column;gap:12px}
-.box{height:170px;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.box{height:210px;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;gap:6px}
 .box.human{border-style:dashed}
 .box .hd{display:flex;gap:10px;align-items:flex-start}
 .num{flex:none;width:28px;height:28px;border-radius:14px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
@@ -555,6 +466,19 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .rule .ln{font-size:13px;line-height:1.6}
 .rule .wh{font-size:12px;line-height:1.5;color:var(--mid);word-break:break-all}
 .rule a{font-size:12px}
+@media (max-width:860px){
+.vnote,.vscroll,.allrow{display:none}
+.plist{display:flex;flex-direction:column;gap:8px}
+.plist .pb{width:100%}
+.tbl,.tbl tbody,.tbl tr,.tbl th,.tbl td{display:block;width:100%}
+.tbl{background:transparent}
+.tbl thead,.tbl td.none{display:none}
+.tbl tr{margin-bottom:16px}
+.tbl tbody th{font-size:15px;border:0;padding:0 0 6px}
+.tbl td{background:var(--sf);border:1px solid var(--line);border-bottom:0}
+.tbl td::before{content:attr(data-view);display:block;font-size:12px;font-weight:700;color:var(--mid);margin-bottom:6px}
+.tbl tr{border-bottom:1px solid var(--line)}
+}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.flow{padding:20px 16px}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
 </head>
@@ -562,23 +486,35 @@ h2{margin:0;font-size:20px;line-height:1.4}
 <div class="wrap">
 <header>
 <h1>スキルと規約の一覧</h1>
-<p class="lead">やりたいことから、使うスキルと守る規約を探せます。札を押すと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
+<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。札かスキルを押すと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
+<div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">目的から探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
 <div class="search"><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
 <p id="status" role="status" hidden></p>
 </header>
 <div id="domains"></div>
+<div id="phase-view" hidden>
+<p class="vnote">点線は、左の設計を右のテストで確かめる組。</p>
+${vmap}
+<div class="allrow"><button type="button" class="pb" data-ph="*" aria-pressed="false">全工程で使う物</button><span>どの工程でも使う規約とスキル</span></div>
+<div class="plist">${T.phases.map((p) => phaseButton(p.name, "")).join("")}<button type="button" class="pb" data-ph="*" aria-pressed="false">全工程で使う物</button></div>
+<div id="phase-body" style="display:flex;flex-direction:column;gap:12px"></div>
+</div>
 </div>
 <div class="ov" id="ov" hidden>
 <button type="button" class="scrim" id="scrim" aria-label="閉じる" tabindex="-1"></button>
 <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-name">
-<div class="dh"><div class="t"><h2 id="d-name"></h2><p id="d-line"></p><p id="d-count"></p></div>
+<div class="dh"><div class="t"><div class="multi" id="d-multi" hidden></div><h2 id="d-name"></h2><p id="d-line"></p><p id="d-count"></p></div>
 <button type="button" class="x" id="close" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="#1F2937" stroke-width="2" stroke-linecap="round" fill="none"></path></svg></button></div>
 <div class="db" id="d-body"></div>
 </div>
 </div>
-<script type="application/json" id="data">${pageJson}</script>
+<script type="application/json" id="data">${embed(pageDomains)}</script>
+<script type="application/json" id="work">${embed(work)}</script>
 <script>
 var D = JSON.parse(document.getElementById("data").textContent);
+var W = JSON.parse(document.getElementById("work").textContent);
+var ITEM = {}; W.items.forEach(function (it) { ITEM[it.id] = it; });
+var mode = location.hash === "#工程" || location.hash === "#" + encodeURIComponent("工程") ? "phase" : "goal", phase = null;
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function counts(g, withHuman) {
   var s = 0, h = 0, out = [];
@@ -596,6 +532,112 @@ function names(g) {
 }
 var lastCard = null;
 function render() {
+  var goal = mode === "goal";
+  document.getElementById("sw-goal").setAttribute("aria-pressed", String(goal));
+  document.getElementById("sw-phase").setAttribute("aria-pressed", String(!goal));
+  document.getElementById("domains").hidden = !goal;
+  document.getElementById("phase-view").hidden = goal;
+  if (goal) renderGoals(); else renderPhase();
+}
+function phaseText(it) { return (it.allPhases ? ["全工程"] : []).concat(it.phases).join("・"); }
+function markOf(it) { return it.mark ? el("span", "mk " + it.markLook, it.mark) : null; }
+function chip(it) {
+  var b = el("button", "chip" + (it.kind === "規約" ? " is-rule" : "")); b.type = "button"; b.dataset.id = it.id;
+  var name = el("span");
+  if (it.kind === "規約") name.appendChild(el("span", "kt " + it.look, it.kind));
+  name.appendChild(document.createTextNode(it.ja));
+  if (it.mark) name.appendChild(markOf(it));
+  b.appendChild(name);
+  if (it.views.length > 1) b.appendChild(el("small", null, "＋" + it.views.slice(1).join("・")));
+  b.addEventListener("click", function () { lastCard = b; openItem(it.id); });
+  return b;
+}
+function pairText(name) {
+  var order = W.phases.map(function (p) { return p.name; }), i = order.indexOf(name), pair = i < 0 ? null : W.phases[i].pair;
+  if (!pair) return "";
+  return order.indexOf(pair) > i ? pair + " で確かめる" : pair + " を確かめる";
+}
+function renderPhase() {
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), st = document.getElementById("status");
+  var body = document.getElementById("phase-body"); body.textContent = "";
+  document.querySelectorAll("[data-ph]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.ph === phase)); });
+  st.hidden = !q;
+  if (phase === null) {
+    st.textContent = "工程を選ぶと、その工程の物から探します。";
+    body.appendChild(el("p", "pmsg", "上の図から工程を選んでください。"));
+    return;
+  }
+  var mine = W.items.filter(function (it) { return phase === "*" ? it.allPhases : it.phases.indexOf(phase) >= 0; });
+  var shown = mine.filter(function (it) { return !q || it.ja.toLowerCase().indexOf(q) >= 0 || it.id.toLowerCase().indexOf(q) >= 0; });
+  st.textContent = shown.length ? "この工程の " + shown.length + " 件が当たりました。" : "この工程に「" + raw + "」に当たる物はありません。";
+  var head = el("div", "phead"), rules = mine.filter(function (it) { return it.kind === "規約"; }).length;
+  head.appendChild(el("h2", null, phase === "*" ? "全工程で使う物" : phase));
+  head.appendChild(el("span", null, "スキル " + (mine.length - rules) + " 本・規約 " + rules + " 本"));
+  var pair = pairText(phase); if (pair) head.appendChild(el("span", null, pair));
+  body.appendChild(head);
+  if (!mine.length) { body.appendChild(el("p", "pmsg", "この工程で使う規約とスキルは、まだありません。")); return; }
+  if (!shown.length) return;
+  body.appendChild(el("p", "pmsg", "物を押すと、その物が入っている目的の流れが開きます。"));
+  var views = W.views.filter(function (v) { return shown.some(function (it) { return it.views[0] === v.name; }); });
+  var cats = W.cats.concat([""]).filter(function (c) { return shown.some(function (it) { return it.cat === c; }); });
+  var tbl = el("table", "tbl"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+  var corner = el("th", null, "カテゴリー"); corner.scope = "col"; hr.appendChild(corner);
+  views.forEach(function (v) { var th = el("th", null, v.name); th.scope = "col"; th.appendChild(el("span", null, v.line)); hr.appendChild(th); });
+  thead.appendChild(hr); tbl.appendChild(thead);
+  cats.forEach(function (c) {
+    var tr = el("tr"), th = el("th", null, c || "カテゴリーなし"); th.scope = "row"; tr.appendChild(th);
+    views.forEach(function (v) {
+      var list = shown.filter(function (it) { return it.cat === c && it.views[0] === v.name; });
+      var td = el("td", list.length ? null : "none"); td.dataset.view = v.name;
+      var cell = el("div", "cell"); list.forEach(function (it) { cell.appendChild(chip(it)); });
+      td.appendChild(cell); tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  tbl.appendChild(tb); body.appendChild(tbl);
+}
+function openItem(id) {
+  var found = [];
+  D.forEach(function (d, di) { d.goals.forEach(function (g, gi) {
+    if (g.steps.some(function (s) { return s.s === id; }) || g.rules.some(function (r) { return r.name === id; })) found.push([di, gi]);
+  }); });
+  if (found.length) open(found[0][0], found[0][1], { id: id, goals: found }); else openSolo(id);
+}
+function setMulti(di, gi, item) {
+  var m = document.getElementById("d-multi"); m.textContent = "";
+  m.hidden = !item || item.goals.length < 2;
+  if (m.hidden) return;
+  m.appendChild(el("span", null, "「" + ITEM[item.id].ja + "」は " + item.goals.length + " つの目的に入っています。"));
+  var row = el("div", "abtn");
+  item.goals.forEach(function (p) {
+    var b = el("button", "ag", D[p[0]].goals[p[1]].name); b.type = "button";
+    b.setAttribute("aria-pressed", String(p[0] === di && p[1] === gi));
+    b.addEventListener("click", function () { open(p[0], p[1], item); var on = m.querySelector('[aria-pressed="true"]'); if (on) on.focus(); });
+    row.appendChild(b);
+  });
+  m.appendChild(row);
+}
+function openSolo(id) {
+  var it = ITEM[id], body = document.getElementById("d-body");
+  setMulti(0, 0, null);
+  document.getElementById("d-name").textContent = it.ja;
+  document.getElementById("d-line").textContent = it.desc;
+  document.getElementById("d-count").textContent = it.kind;
+  body.textContent = "";
+  var solo = el("div", "solo"), box = el("div", "sbox"), tags = el("div", "tags"), dl = el("dl");
+  tags.appendChild(el("span", "kt " + it.look, it.kind)); if (it.mark) tags.appendChild(markOf(it));
+  box.appendChild(tags); box.appendChild(el("span", "ja", it.ja)); box.appendChild(el("span", "en mono", it.id));
+  [["使う工程", phaseText(it)], ["観点", it.views.join("、")], [it.locLabel, it.loc, "mono"], ["注意", it.note]].forEach(function (r) {
+    if (!r[1]) return;
+    dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", r[2], r[1]));
+  });
+  solo.appendChild(box); solo.appendChild(dl); solo.appendChild(el("p", "pmsg", "この物は、目的の流れに入っていません。"));
+  body.appendChild(solo);
+  document.getElementById("ov").hidden = false;
+  body.scrollTop = 0;
+  document.getElementById("close").focus();
+}
+function renderGoals() {
   var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0;
   var root = document.getElementById("domains"); root.textContent = "";
   root.style.display = "flex"; root.style.flexDirection = "column"; root.style.gap = "40px";
@@ -624,8 +666,9 @@ function render() {
   var st = document.getElementById("status"); st.hidden = !q;
   st.textContent = total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
 }
-function open(di, gi) {
+function open(di, gi, item) {
   var g = D[di].goals[gi], body = document.getElementById("d-body"), n = 0;
+  setMulti(di, gi, item);
   document.getElementById("d-name").textContent = g.name;
   document.getElementById("d-line").textContent = g.line;
   document.getElementById("d-count").textContent = counts(g, true);
@@ -649,6 +692,9 @@ function open(di, gi) {
       var col = el("div", "col"), box = el("div", "box" + (st.human ? " human" : "")), hd = el("div", "hd");
       hd.appendChild(el("span", "num", st.human ? "人" : String(++n))); hd.appendChild(el("span", "ja", st.human || st.ja));
       box.appendChild(hd); box.appendChild(el("span", st.human ? "en" : "en mono", st.human ? "使う人の作業" : st.s));
+      var it = st.human ? null : ITEM[st.s];
+      if (!st.human) box.dataset.id = st.s;
+      if (it) { var wk = el("span", "wk"); wk.appendChild(el("span", "tag", "工程")); wk.appendChild(el("span", null, phaseText(it))); box.appendChild(wk); }
       if (st.only) box.appendChild(el("span", "on", st.only));
       if (st.other) { var o = el("span", "ot", "ほかに受け取る: " + st.other); o.title = "ほかに受け取る: " + st.otherFull; box.appendChild(o); }
       var outs = el("div", "outs"), oh = el("div", "oh");
@@ -670,7 +716,7 @@ function open(di, gi) {
     var rs = el("div", "rules"), rg = el("div", "rgrid");
     rs.appendChild(el("h3", null, "守る規約")); rs.appendChild(el("p", "note", g.rulesNote));
     g.rules.forEach(function (r) {
-      var c = el("div", "rule");
+      var c = el("div", "rule"); c.dataset.id = r.name;
       c.appendChild(el("span", "tag", r.src)); c.appendChild(el("span", "ja", r.ja)); c.appendChild(el("span", "en mono", r.name));
       c.appendChild(el("span", "ln", r.line)); c.appendChild(el("span", "wh", "読み込まれる場面: " + r.when));
       r.docs.forEach(function (p) { var a = el("a", null, "規約の md を開く(" + p.split("/").pop() + ")"); a.href = p; c.appendChild(a); });
@@ -680,10 +726,18 @@ function open(di, gi) {
   }
   document.getElementById("ov").hidden = false;
   body.scrollTop = 0;
-  document.getElementById("close").focus();
+  var flowEl = body.querySelector(".flow"); if (flowEl) flowEl.scrollLeft = 0;
+  if (item) {
+    var hit = Array.prototype.filter.call(body.querySelectorAll(".box,.rule"), function (e) { return e.dataset.id === item.id; })[0];
+    if (hit) { hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest", inline: "center" }); }
+  }
+  document.getElementById("close").focus({ preventScroll: true });
 }
 function shut() { document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
 document.getElementById("q").addEventListener("input", render);
+document.getElementById("sw-goal").addEventListener("click", function () { mode = "goal"; render(); });
+document.getElementById("sw-phase").addEventListener("click", function () { mode = "phase"; render(); });
+document.querySelectorAll("[data-ph]").forEach(function (b) { b.addEventListener("click", function () { phase = b.dataset.ph; render(); }); });
 document.getElementById("close").addEventListener("click", shut);
 document.getElementById("scrim").addEventListener("click", shut);
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden) shut(); });
@@ -696,12 +750,11 @@ render();
 // ---- 書く、または確かめる ----
 if (warnings.length) console.log(`注意 ${warnings.length} 件(止めない):\n` + uniq(warnings).join("\n"));
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
-const outs = [[OUT_WEB, htmlWeb], [OUT_LIST, htmlList]];
+const outFile = path.join(payload, OUT_LIST);
 if (process.argv.includes("--check")) {
-  const stale = outs.filter(([name, html]) => { const p = path.join(payload, name); return !fs.existsSync(p) || read(p) !== html; });
-  if (stale.length) { console.error(stale.map(([n]) => `payload/${n} が古いです。`).join("\n") + "\nnode scripts/build-skill-catalog.mjs で作り直してください。"); process.exit(1); }
-  console.log(`payload/${OUT_WEB} と payload/${OUT_LIST} は最新です。`);
+  if (!fs.existsSync(outFile) || read(outFile) !== htmlList) { console.error(`payload/${OUT_LIST} が古いです。\nnode scripts/build-skill-catalog.mjs で作り直してください。`); process.exit(1); }
+  console.log(`payload/${OUT_LIST} は最新です。`);
 } else {
-  outs.forEach(([name, html]) => fs.writeFileSync(path.join(payload, name), html));
-  console.log(`payload/${OUT_WEB}(使える ${total.use}、未作成 ${total.miss})と payload/${OUT_LIST}(目的 ${nGoals}、規約 ${shownRules.size}、スキル ${shownSkills.size})を書きました。`);
+  fs.writeFileSync(outFile, htmlList);
+  console.log(`payload/${OUT_LIST}(目的 ${nGoals}、規約 ${shownRules.size}、スキル ${shownSkills.size}、工程の物 ${pageItems.length})を書きました。`);
 }

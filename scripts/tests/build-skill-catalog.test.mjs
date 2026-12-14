@@ -1,5 +1,5 @@
-// build-skill-catalog.mjs の --check が、catalog/データ/ の関連の食い違いを止めるかを確かめる。
-// データのフォルダを一時フォルダに写して 1 か所だけ壊し、環境変数 CATALOG_DATA_DIR で渡す。
+// --check が、catalog/データ/ の関連の食い違いと、物の表の食い違いを止めるかを確かめる。
+// データのフォルダを一時フォルダに写して 1 つのファイルの 1 か所だけ壊し、環境変数 CATALOG_DATA_DIR で渡す。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,11 +12,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const script = path.join(root, "scripts/build-skill-catalog.mjs");
 const dataDir = path.join(root, "catalog/データ");
 
-function checkWith(edit) {
+function checkWith(edit, file = "スキルの関連.json") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catalog-data-"));
   for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
   if (edit) {
-    const p = path.join(dir, "スキルの関連.json");
+    const p = path.join(dir, file);
     const j = JSON.parse(fs.readFileSync(p, "utf8"));
     edit(j);
     fs.writeFileSync(p, JSON.stringify(j));
@@ -71,4 +71,34 @@ test("流れの外から受け取るのに、つながる目的を挙げてい�
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 1);
   assert.match(r.stdout + r.stderr, /after に挙げていません/);
+});
+
+test("種類の表にない kind の物を止める", () => {
+  const r = checkWith((j) => { j.items[0].kind = "道具"; }, "物.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /物\.json の .+: 値を決める表にない値を持っています/);
+});
+
+test("工程の表にない工程に置いた物を止める", () => {
+  const r = checkWith((j) => { const it = j.items.find((x) => x.phases.length); it.phases.push("設計"); }, "物.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /phases の「設計」: 値を決める表にない値を持っています/);
+});
+
+test("重なる id の物を止める", () => {
+  const r = checkWith((j) => { j.items.push({ ...j.items[0] }); }, "物.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /名前か id が重なっています/);
+});
+
+test("全工程にも、どの工程にも置かれていない物を止める", () => {
+  const r = checkWith((j) => { const it = j.items.find((x) => x.src !== "自作"); it.allPhases = false; it.phases = []; }, "物.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /全工程\(allPhases\)にも、どの工程\(phases\)にも置かれていません/);
+});
+
+test("印の字を持つのに見せ方を持たない出どころを止める", () => {
+  const r = checkWith((j) => { j.srcs.find((s) => s.mark).look = null; }, "出どころ.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /出どころ\.json の .+: 項目の組み合わせが決まりに合いません/);
 });
