@@ -44,7 +44,11 @@ export function writeUsersEnv(tmp, repo) {
     report.push(`users.env は既にあるので、開かず、書かなかった: ${target.usersEnv}`, '足す行(このファイルにない利用者の行だけを、使う人が足す):', ...list.users.flatMap((u) => linesOf(u)));
   } else {
     const { text, passwordLines } = fillTemplate(fs.readFileSync(TEMPLATE, 'utf8'), list);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    // secrets/ のフォルダは、ほかの人が中を見られないように、権限 700 で作る(前からあるフォルダの権限は変えない)
+    const secretsDir = path.dirname(file);
+    const made = !fs.existsSync(secretsDir);
+    fs.mkdirSync(secretsDir, { recursive: true, mode: 0o700 });
+    if (made) fs.chmodSync(secretsDir, 0o700);
     fs.writeFileSync(file, text, { mode: 0o600 });
     fs.chmodSync(file, 0o600);
     out.written = true;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-masked.mjs が、SQL の INSERT のパスワードの値を、形によらず伏せることを、架空の値で確かめる。1 行の INSERT(値の組が 1 つと 2 つ以上、パスワードの列が先頭と先頭でない、password_hash の列、長い列名)、値の組が次の行に続く INSERT、列の並びを持たない INSERT(同じファイルか、同じ呼び出しのほかのファイルの CREATE TABLE で列の位置を決める。表の定義がないときは、その INSERT の値をすべて伏せ、ほかのファイルには広げない)のどれでも、パスワードを伏せ、表の定義があるときは ID を伏せない。パスワードの列を持たない INSERT は伏せない
+// 目的: read-masked.mjs が、SQL の INSERT のパスワードの値を、形によらず伏せることを、架空の値で確かめる。1 行の INSERT(値の組が 1 つと 2 つ以上、パスワードの列が先頭と先頭でない、password_hash の列、長い列名)、値の組が次の行に続く INSERT、列の並びを持たない INSERT(同じファイルか、同じ呼び出しのほかのファイルの CREATE TABLE で列の位置を決める。表の定義がないときは、その INSERT の値をすべて伏せ、ほかのファイルには広げない)、行の分け方(VALUES が次の行、列の並びが行をまたぐ、値の組が行をまたぐ、間にコメント)、INSERT ... SELECT、'' を持つ値、pass_word の列、スキーマ付きの表の定義のどれでも、パスワードを伏せ、表の定義があるときは ID を伏せない。パスワードの列を持たない INSERT、ログインする人の表でない表の INSERT、1 行に 2 つあるほかの表の INSERT、コメントの中の INSERT は伏せない
 // 引数: なし
 // 読むもの: 1 つ上の read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -36,6 +36,36 @@ assert.equal(withDef[4], `INSERT INTO users VALUES ('u-five', '${M}');`, '列の
 // 表の定義がないときは、その INSERT の値をすべて伏せ、ほかの行の同じ ID には広げない
 const noDef = masked(["INSERT INTO members VALUES ('u-seven', 'Sentinel-Pw-G1');", 'role: u-seven'].join('\n'));
 assert.deepEqual(noDef, [`INSERT INTO members VALUES ('${M}', '${M}');`, 'role: u-seven'], '表の定義がないときは、その INSERT の値をすべて伏せ、ほかの行の ID は伏せない');
+
+// 行の分け方によらず、文ごとに読んで伏せる
+const forms = masked([
+  "INSERT INTO users (login_id, password)",
+  "VALUES ('k1', 'Sentinel-Pw-K1');",
+  'INSERT INTO users (',
+  '  login_id,',
+  '  password',
+  ') VALUES',
+  "  ('k2', 'Sentinel-Pw-K2');",
+  'INSERT INTO users (login_id, password) VALUES (',
+  "  'k4',",
+  "  'Sentinel-Pw-K4'",
+  ');',
+  'INSERT INTO users (login_id, password) VALUES',
+  '  -- comment',
+  "  ('k5', 'Sentinel-Pw-K5');",
+  "INSERT INTO users (login_id, password) SELECT 'k7', 'Sentinel-Pw-K7';",
+  "INSERT INTO users (login_id, password) VALUES ('q1', 'It''s-Sentinel-Q1');",
+  "INSERT INTO users (login_id, pass_word) VALUES ('q2', 'Sentinel-Pw-Q2');",
+].join('\n'));
+assert.ok(!forms.join('\n').includes('Sentinel'), `行の分け方、コメント、SELECT、'' を持つ値、pass_word の列のどれでも、パスワードを伏せる(${forms.join(' / ')})`);
+for (const id of ["'k1'", "'k2'", "'k4'", "'k5'", "'k7'", "'q1'", "'q2'"]) assert.ok(forms.join('\n').includes(id), `ID ${id} は伏せない`);
+// 1 行に 2 つの INSERT は、それぞれの文で決める。パスワードの列も表の定義もない、ログインする人の表でない表は伏せない
+assert.equal(masked("INSERT INTO stores VALUES (1, 'north'); INSERT INTO accounts (login_id, password) VALUES ('k6', 'Sentinel-Pw-K6');")[0], `INSERT INTO stores VALUES (1, 'north'); INSERT INTO accounts (login_id, password) VALUES ('k6', '${M}');`, '1 行に 2 つの INSERT は、文ごとに決め、ほかの表の値を伏せない');
+assert.equal(masked("INSERT INTO roles VALUES ('admin', 'Administrator');")[0], "INSERT INTO roles VALUES ('admin', 'Administrator');", 'ログインする人の表でない表は、列の並びも表の定義もなくても伏せない');
+// コメントの中の INSERT は読まない
+assert.deepEqual(masked(["-- insert into users values ('note-a', 'not-pw')", '/* INSERT INTO users (login_id, password) VALUES */', "('foo', 'bar');"].join('\n')), ["-- insert into users values ('note-a', 'not-pw')", '/* INSERT INTO users (login_id, password) VALUES */', "('foo', 'bar');"], 'コメントの中の INSERT と、そのあとの値の組は伏せない');
+// スキーマ付きの表の定義と、引用符で囲んだ表の名前を、同じ表として扱う
+assert.equal(masked(['CREATE TABLE public.accounts (login_id TEXT, password TEXT);', "INSERT INTO \"accounts\" VALUES ('k9', 'Sentinel-Pw-K9');"].join('\n'))[1], `INSERT INTO "accounts" VALUES ('k9', '${M}');`, 'スキーマ付きの表の定義でも、パスワードの列だけを伏せる');
 
 // 表の定義と seed が別のファイルのときも、同じ呼び出しで渡せば、パスワードの列だけを伏せる
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-masked-insert-test-'));

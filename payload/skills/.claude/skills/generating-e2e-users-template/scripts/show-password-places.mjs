@@ -29,7 +29,10 @@ export function detectPlatform() {
 const single = (p) => `'${String(p).replace(/'/g, "'\\''")}'`;
 
 // ファイルを、使う人のパソコンで決まっているアプリで開くコマンド。画面のない環境は null(パスだけを出す)。toWindows は WSL のパスを Windows の形にする関数
-export function openCommand(platform, file, toWindows = (p) => execFileSync('wslpath', ['-w', p], { encoding: 'utf8' }).trim()) {
+// WSL のパスを Windows の形にする。wslpath が失敗したときは、パスをそのまま使う
+const wslToWindows = (p) => { try { return execFileSync('wslpath', ['-w', p], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || p; } catch { return p; } };
+
+export function openCommand(platform, file, toWindows = wslToWindows) {
   // explorer は / で区切ったパスを開けないので、\ で区切る
   if (platform === 'windows') return `explorer "${String(file).replace(/\//g, '\\')}"`;
   if (platform === 'wsl') return `explorer.exe ${single(toWindows(file))}`;
@@ -55,7 +58,7 @@ export function placesText(list, written, repo, platform, toWindows) {
   const pwFiles = [...new Set(withPw.map((u) => u.password.path))];
   // users.env が既にあったときは、スキルが書いていないので、先に足す行を枠の中に出す
   const add = written.written ? [] : ['users.env は前からあったので、スキルは書いていない。次の行のうち、users.env にない行を先に足してから書く:', '```', ...list.users.flatMap((u) => linesOf(u)), '```'];
-  const lines = ['━━ ここから、あなたがすること ━━', '', '1. users.env を開いて、利用者ごとの PASSWORD の行に、パスワードを書く。', ...openLines(platform, 'users.env', usersEnv, toWindows), ...add];
+  const lines = ['━━ ここから、あなたがすること ━━', '', '1. users.env を開いて、利用者ごとの PASSWORD の行に、パスワードを書く。値に空白か # があるときは、値を \' で囲んでください。', ...openLines(platform, 'users.env', usersEnv, toWindows), ...add];
   if (platform === 'mac') lines.push('テキストエディットで書くときは、メニューの「編集」>「自動置換」>「スマート引用符」を切ってから書く(切らないと、引用符が別の字に変わる)。');
   if (withPw.length > 0) {
     lines.push('', '2. パスワードは、次のファイルの行にある。');

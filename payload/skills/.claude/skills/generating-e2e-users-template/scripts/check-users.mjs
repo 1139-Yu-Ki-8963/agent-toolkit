@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 実行者が決めた利用者の結果(ID、呼び名、根拠の行、パスワードを見る行)が、根拠の行の伏せたあとの字にあるか(Markdown の表の行なら、呼び名が呼び名の欄のセルの字と同じか)、呼び名が利用者ごとに違うか、宣言したファイルの外の行を書いていないか、パスワードを見る行が <パスワードの字> を持つかを確かめ、users.env の名前を ID から作り(同じ名前の 2 つ目から _2)、利用者の一覧を書く。--show のときは、step 4-1 で見せる表示を標準出力に出す。
+// 目的: 実行者が決めた利用者の結果(ID、呼び名、根拠の行、パスワードを見る行)が、根拠の行の伏せたあとの字にあるか(Markdown の表の行なら、ID がセルの字と完全に同じか、呼び名が呼び名の欄の見出し(roleColumn)の位置のセルの字と同じか)、呼び名が件ごとに違うか、宣言したファイルの外の行を書いていないか、根拠のパスが読むファイルの一覧にあるか、パスワードを見る行が <パスワードの字> を持つかを確かめ、users.env の名前を ID から作り(同じ名前の 2 つ目から _2)、利用者の一覧を書く。--show のときは、step 4-1 で見せる表示を標準出力に出す。
 // 引数: "<利用者の結果の JSON のパス>" "<アプリのリポジトリのパス>" "<一時フォルダのパス>" か、--show "<一時フォルダのパス>"
 // 読むもの: <利用者の結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)。--show のときは、<一時フォルダのパス>/書く先.json と <一時フォルダのパス>/利用者の一覧.json
 // 書くもの: <一時フォルダのパス>/利用者の一覧.json。合わないときは、合わない箇所を標準エラーに 1 行ずつ出し、最後の行に「流し直し: できる」か「流し直し: できない(…)」を出す。--show のときは、書かずに標準出力に表示を出す
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { maskLines, MASK } from './read-masked.mjs';
 import { TARGET_FILE } from './inspect-target.mjs';
+import { LIST_FILE as READ_LIST_FILE } from './list-account-files.mjs';
 
 export const LIST_FILE = '利用者の一覧.json';
 const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/i;
@@ -30,7 +31,13 @@ export function namesOf(ids) {
   });
 }
 
-export function checkUsers(result, repo) {
+// ID が、ほかの語の一部でなく、その字のまま行にあるか(前後が英数字と _ . @ - でない)
+const idIn = (line, id) => new RegExp(`(?<![A-Za-z0-9_.@-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_@-]|\\.[A-Za-z0-9_@-])`).test(line);
+// 見出しのセルの字を、太字の印と ` を外して比べるため
+const bare = (t) => String(t).replace(/[*`]/g, '').trim();
+
+// readFiles は、step 3-3 の読むファイルの一覧(根拠のパスが、読んだファイルを指すかを確かめるため)。null のときは確かめない
+export function checkUsers(result, repo, readFiles = null) {
   const errors = [];
   let undecided = false;
   const cache = new Map();
@@ -46,6 +53,7 @@ export function checkUsers(result, repo) {
   const lineAt = (e, at) => {
     if (!isLineRef(e)) { errors.push(`${at}: path と line(1 以上の整数)がない。根拠の行のパスと行の番号を入れてください。`); return null; }
     if (badPath(e.path)) { errors.push(`${at}.path: ${e.path} は、アプリのリポジトリからの相対パスでないか、読まないファイルを指す。read-masked.mjs で読んだファイルの相対パスを入れてください。`); return null; }
+    if (readFiles && !readFiles.includes(e.path)) { errors.push(`${at}.path: ${e.path} は、読むファイルの一覧(step 3-3)にない。read-masked.mjs で読んだファイルの相対パスを入れてください。`); return null; }
     const lines = linesOf(e.path);
     if (!lines) { errors.push(`${at}.path: ${e.path} を読めない。アプリのリポジトリからの相対パスを確かめてください。`); return null; }
     if (e.line > lines.length) { errors.push(`${at}.line: ${e.path} は ${lines.length} 行で、${e.line} 行目がない。行の番号を直してください。`); return null; }
@@ -69,11 +77,20 @@ export function checkUsers(result, repo) {
     if (!isText(u.role)) errors.push(`${at}.role: 空か文字列でない。呼び名を入れてください。`);
     for (const k of ['id', 'role']) if (isText(u[k]) && u[k].includes(MASK)) { undecided = true; errors.push(`${at}.${k}: ${MASK} を持ち、値が「決まらない」。read-masked.mjs が伏せた行を、アプリのリポジトリのファイルで確かめてください。`); }
     const line = lineAt(u.evidence, `${at}.evidence`);
-    if (line !== null && isText(u.id) && !line.includes(u.id)) errors.push(`${at}.id: ID「${u.id}」が、根拠の行 ${u.evidence.path}:${u.evidence.line} の伏せたあとの字にない。根拠の行の字から写してください。`);
-    // 呼び名は、根拠の行の字にあるものとし、Markdown の表の行なら、呼び名の欄のセルの字と同じものとする
+    const cells = line !== null ? cellsOf(line) : null;
+    // ID は、Markdown の表の行ならセルの字と完全に同じもの、ほかの行なら、ほかの語の一部でない字とする
+    if (line !== null && isText(u.id) && (cells ? !cells.includes(u.id) : !idIn(line, u.id))) errors.push(`${at}.id: ID「${u.id}」が、根拠の行 ${u.evidence.path}:${u.evidence.line} の${cells ? 'セルの字と完全に同じでない' : '伏せたあとの字に、ほかの語の一部でない形でない'}。根拠の行の字から写してください。`);
+    // 呼び名は、Markdown の表の行なら、呼び名の欄の見出し(roleColumn)と同じ位置のセルの字と同じもの、ほかの行なら、根拠の行の字にあるものとする
     if (line !== null && isText(u.role)) {
-      const cells = cellsOf(line);
-      if (cells ? !cells.includes(u.role) : !line.includes(u.role)) errors.push(`${at}.role: 呼び名「${u.role}」が、根拠の行 ${u.evidence.path}:${u.evidence.line} の${cells ? 'セルの字' : '伏せたあとの字'}にない。呼び名の欄の字をそのまま写してください。`);
+      if (cells) {
+        const rc = u.roleColumn;
+        const head = rc && Number.isInteger(rc.line) && isText(rc.name) ? lineAt({ path: u.evidence.path, line: rc.line }, `${at}.roleColumn`) : null;
+        const headCells = head !== null ? cellsOf(head) : null;
+        const k = headCells ? headCells.findIndex((c) => bare(c) === rc.name) : -1;
+        if (!rc) errors.push(`${at}.roleColumn: Markdown の表の行なのに、呼び名の欄の見出し(line と name)がない。見出しの行の番号と、呼び名の欄の見出しの字を入れてください。`);
+        else if (k < 0) errors.push(`${at}.roleColumn: ${u.evidence.path}:${rc.line} の行に、見出し「${rc.name}」のセルがない。呼び名の欄の見出しの行と字を直してください。`);
+        else if (cells[k] !== u.role) errors.push(`${at}.role: 呼び名「${u.role}」が、根拠の行 ${u.evidence.path}:${u.evidence.line} の、見出し「${rc.name}」の位置のセルの字「${cells[k] ?? ''}」と同じでない。その欄の字をそのまま写してください。`);
+      } else if (!line.includes(u.role)) errors.push(`${at}.role: 呼び名「${u.role}」が、根拠の行 ${u.evidence.path}:${u.evidence.line} の伏せたあとの字にない。呼び名の欄の字をそのまま写してください。`);
     }
     if (declared && isLineRef(u.evidence) && isText(declared.path) && u.evidence.path !== declared.path) errors.push(`${at}: 根拠の行 ${u.evidence.path}:${u.evidence.line} は、宣言したファイル ${declared.path} の外の行。outside に移してください。`);
     // パスワードを見る行は、伏せたあとの字が <パスワードの字> を持つ行とする(パスワードのない行を、使う人に見せないため)
@@ -112,10 +129,15 @@ export function displayOf(target, list) {
     ...(target.inGit ? [`- git の除外の e2e/secrets/: ${target.ignored ? 'ある' : 'ない(足す)'}`] : []),
   ];
   if (list.declared) lines.push(`宣言したファイル: ${list.declared.path}:${list.declared.line}${isText(list.declared.quote) && !list.declared.quote.includes(MASK) ? `「${list.declared.quote}」` : ''}`);
+  // 利用者 1 人を 1 行の表にする。根拠のファイルとパスワードのファイルが 1 つのときは、パスを表の上に 1 回だけ出し、表には行の番号だけを書く
+  const evFiles = [...new Set(list.users.map((u) => u.evidence.path))];
+  const pwFiles = [...new Set(list.users.filter((u) => u.password).map((u) => u.password.path))];
+  const at = (e, files) => (files.length === 1 ? String(e.line) : `${e.path}:${e.line}`);
   lines.push('', `書く利用者: ${list.users.length} 人`);
-  for (const u of list.users) {
-    lines.push('', `**${u.name}**`, `- ID: ${u.id}`, `- ROLE(呼び名): ${u.role}`, `- 根拠: ${u.evidence.path}:${u.evidence.line}`, `- パスワードを見る行: ${u.password ? `${u.password.path}:${u.password.line}` : 'リポジトリにない'}`);
-  }
+  if (evFiles.length === 1) lines.push(`根拠のファイル: ${evFiles[0]}`);
+  if (pwFiles.length === 1) lines.push(`パスワードのファイル: ${pwFiles[0]}`);
+  lines.push('', '| 名前 | ID | 呼び名 | 根拠の行 | パスワードを見る行 |', '|---|---|---|---|---|');
+  for (const u of list.users) lines.push(`| ${u.name} | ${u.id} | ${u.role} | ${at(u.evidence, evFiles)} | ${u.password ? at(u.password, pwFiles) : 'リポジトリにない'} |`);
   if (list.outside.length > 0) {
     lines.push('', '**宣言したファイルの外の行(書かない)**');
     for (const o of list.outside) lines.push(`- ${o.id}: ${o.evidence.path}:${o.evidence.line}`);
@@ -145,7 +167,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const [file, repo, tmp, ...extra] = args;
   if (!file || !repo || !tmp || extra.length > 0) fail();
   const result = readJson(file);
-  const { errors, undecided } = checkUsers(result, repo);
+  // 根拠のパスを、step 3-3 で一時フォルダに書いた読むファイルの一覧と比べる(一覧がないときは比べない)
+  let readFiles = null;
+  try { readFiles = JSON.parse(fs.readFileSync(path.join(tmp, READ_LIST_FILE), 'utf8')).files; } catch { readFiles = null; }
+  const { errors, undecided } = checkUsers(result, repo, Array.isArray(readFiles) ? readFiles : null);
   if (errors.length > 0) {
     for (const m of errors) console.error(m);
     console.error(`理由: 利用者の結果が確かめに合わない(直す箇所は上の ${errors.length} 行)。`);

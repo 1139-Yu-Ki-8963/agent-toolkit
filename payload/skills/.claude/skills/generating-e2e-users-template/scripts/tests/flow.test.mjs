@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、check-users.mjs、write-users-env.mjs、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(呼び名の重なり、宣言したファイルの外の行、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、使う人がすることの枠(環境ごとの開くコマンドと囲み方、Windows の \\ の区切り、ないファイル、画面のない環境、表、users.env が前からあったときの足す行)と、*.env の規則だけでは e2e/secrets/ が除外されているとしないことを確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
+// 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、check-users.mjs、write-users-env.mjs、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(呼び名の重なり、宣言したファイルの外の行、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、使う人がすることの枠(環境ごとの開くコマンドと囲み方、Windows の \\ の区切り、ないファイル、画面のない環境、表、users.env が前からあったときの足す行)と、*.env の規則だけでは e2e/secrets/ が除外されているとしないことを確かめる。同じ ID で呼び名が違う 2 行が users.env の 2 組になること、Markdown の表で ID がセルの字と完全に同じか・呼び名が呼び名の欄の見出しの位置のセルの字か・根拠のパスが読むファイルの一覧にあるかの確かめ、step 4-1 の 1 人 1 行の表、secrets/ の権限 700、値を ' で囲む注意、wslpath がないときのパスも確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
 // 引数: なし
 // 読むもの: 1 つ上の scripts/ のスクリプトと、スキルの SKILL.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { namesOf } from '../check-users.mjs';
+import { namesOf, listOf } from '../check-users.mjs';
+import { fillTemplate } from '../write-users-env.mjs';
 import { openCommand, placesText } from '../show-password-places.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -19,7 +20,7 @@ const skillMd = path.join(here, '..', '..', 'SKILL.md');
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'users-flow-test-'));
 const run = (name, args) => spawnSync(process.execPath, [path.join(scripts, name), ...args], { encoding: 'utf8' });
 // 架空のパスワード。どの出力にも出ないことを確かめる
-const PASSWORDS = ['Sentinel-Pw-A1', 'Sentinel-Pw-B2', 'Sentinel-Pw-X3'];
+const PASSWORDS = ['Sentinel-Pw-A1', 'Sentinel-Pw-B2', 'Sentinel-Pw-X3', 'Sentinel-Pw-C3'];
 const leaks = (r) => PASSWORDS.some((p) => `${r.stdout}${r.stderr}`.includes(p));
 
 try {
@@ -37,6 +38,7 @@ try {
     '|---|---|---|---|',
     `| ten-a | 店長A | viewer | ${PASSWORDS[0]} |`,
     `| ten_a | 店長B | viewer | ${PASSWORDS[1]} |`,
+    `| ten-a | 南店の店長 | manager | ${PASSWORDS[3]} |`,
     '',
   ].join('\n'));
   fs.writeFileSync(path.join(repo, 'db', 'seed.sql'), `INSERT INTO users (login_id, password) VALUES ('extra-user', '${PASSWORDS[2]}');\n`);
@@ -63,8 +65,8 @@ try {
   const result = {
     declared: ev(2, 'ログインに使う利用者は、この表に載っているものだけです。'),
     users: [
-      { id: 'ten-a', role: '店長A', evidence: ev(6, '| ten-a | 店長A | viewer |'), password: { path: 'docs/利用者.md', line: 6 } },
-      { id: 'ten_a', role: '店長B', evidence: ev(7, '| ten_a | 店長B | viewer |'), password: { path: 'docs/利用者.md', line: 7 } },
+      { id: 'ten-a', role: '店長A', evidence: ev(6, '| ten-a | 店長A | viewer |'), roleColumn: { line: 4, name: '呼び名' }, password: { path: 'docs/利用者.md', line: 6 } },
+      { id: 'ten_a', role: '店長B', evidence: ev(7, '| ten_a | 店長B | viewer |'), roleColumn: { line: 4, name: '呼び名' }, password: { path: 'docs/利用者.md', line: 7 } },
     ],
     outside: [{ id: 'extra-user', evidence: { path: 'db/seed.sql', line: 1, quote: "'extra-user'" } }],
     undecided: [],
@@ -75,7 +77,24 @@ try {
   r = check({ ...result, users: [result.users[0], { ...result.users[1], role: '店長A' }] });
   assert.ok(r.status === 1 && r.stderr.includes('呼び名「店長A」を') && last(r) === '流し直し: できる', `呼び名が重なると 1 で、流し直せる(${r.stderr})`);
   r = check({ ...result, users: [result.users[0], { ...result.users[1], role: '店長' }] });
-  assert.ok(r.status === 1 && r.stderr.includes('セルの字にない'), `Markdown の表で、セルの字と違う呼び名は 1(${r.stderr})`);
+  assert.ok(r.status === 1 && r.stderr.includes('見出し「呼び名」の位置のセルの字「店長B」と同じでない'), `Markdown の表で、呼び名の欄のセルの字と違う呼び名は 1(${r.stderr})`);
+  // X: 呼び名がほかの欄(権限の欄)の字と同じでも、呼び名の欄の位置のセルでなければ 1
+  r = check({ ...result, users: [result.users[0], { ...result.users[1], role: 'viewer' }] });
+  assert.ok(r.status === 1 && r.stderr.includes('見出し「呼び名」の位置のセルの字'), `呼び名の欄でないセルの字を呼び名にすると 1(${r.stderr})`);
+  r = check({ ...result, users: [result.users[0], { ...result.users[1], roleColumn: undefined }] });
+  assert.ok(r.status === 1 && r.stderr.includes('$.users[1].roleColumn: Markdown の表の行なのに'), `Markdown の表の行で roleColumn がないと 1(${r.stderr})`);
+  r = check({ ...result, users: [{ ...result.users[0], id: 'ten' }, result.users[1]] });
+  assert.ok(r.status === 1 && r.stderr.includes('セルの字と完全に同じでない'), `ID がセルの字の一部だけのときは 1(${r.stderr})`);
+  fs.writeFileSync(path.join(repo, 'docs', '読まない.md'), `| ten-a | 店長A |\n`);
+  r = check({ ...result, users: [{ ...result.users[0], evidence: { path: 'docs/読まない.md', line: 1, quote: '| ten-a | 店長A |' }, roleColumn: undefined }, result.users[1]] });
+  assert.ok(r.status === 1 && r.stderr.includes('docs/読まない.md は、読むファイルの一覧(step 3-3)にない'), `読むファイルの一覧にないファイルを根拠にすると 1(${r.stderr})`);
+  fs.rmSync(path.join(repo, 'docs', '読まない.md'));
+  // V: 同じ ID で呼び名が違う 2 行は、2 件として通り、users.env に 2 組(名前の 2 つ目に _2)を書く
+  const twoRoles = { ...result, users: [result.users[0], { ...result.users[0], role: '南店の店長', evidence: ev(8, '| ten-a | 南店の店長 | manager |'), password: { path: 'docs/利用者.md', line: 8 } }] };
+  r = check(twoRoles);
+  assert.equal(r.status, 0, `同じ ID で呼び名が違う 2 行は通る(${r.stderr})`);
+  const two = fillTemplate(fs.readFileSync(path.join(scripts, '..', 'assets', 'users.env.template'), 'utf8'), listOf(twoRoles)).text;
+  for (const s of ['E2E_USER_TEN_A_ID=ten-a', 'E2E_USER_TEN_A_ROLE=店長A', 'E2E_USER_TEN_A_2_ID=ten-a', 'E2E_USER_TEN_A_2_ROLE=南店の店長']) assert.ok(two.includes(s), `同じ ID で呼び名が違う 2 行は、users.env の 2 組になる(${s})`);
   r = check({ ...result, users: [result.users[0], { ...result.users[1], password: { path: 'docs/利用者.md', line: 4 } }] });
   assert.ok(r.status === 1 && r.stderr.includes('$.users[1].password: docs/利用者.md:4 の伏せたあとの字は <パスワードの字> を持たない'), `パスワードのない行をパスワードを見る行にすると 1(${r.stderr})`);
   r = check({ ...result, users: [...result.users, { id: 'extra-user', role: 'その他', evidence: { path: 'db/seed.sql', line: 1, quote: "'extra-user'" }, password: null }] });
@@ -89,7 +108,8 @@ try {
   // step 4-1: 表示
   r = run('check-users.mjs', ['--show', tmp]);
   assert.equal(r.status, 0, '--show は 0');
-  for (const s of [`書く先: ${target.usersEnv}`, '- users.env: ない(書く)', '- git の除外の e2e/secrets/: ない(足す)', '**TEN_A_2**', '- ROLE(呼び名): 店長B', '- extra-user: db/seed.sql:1']) assert.ok(r.stdout.includes(s), `step 4-1 の表示が「${s}」を持つ`);
+  for (const s of [`書く先: ${target.usersEnv}`, '- users.env: ない(書く)', '- git の除外の e2e/secrets/: ない(足す)', '根拠のファイル: docs/利用者.md', 'パスワードのファイル: docs/利用者.md', '| 名前 | ID | 呼び名 | 根拠の行 | パスワードを見る行 |', '| TEN_A_2 | ten_a | 店長B | 7 | 7 |', '- extra-user: db/seed.sql:1']) assert.ok(r.stdout.includes(s), `step 4-1 の表示が「${s}」を持つ`);
+  assert.equal(r.stdout.split('docs/利用者.md').length - 1, 3, 'step 4-1 の表示は、根拠とパスワードのファイルのパスを表の上に 1 回ずつ出し、表の行で繰り返さない(宣言したファイルの行を含めて 3 回)');
 
   // step 5-1: users.env を書き、git の除外の行を足す
   r = run('write-users-env.mjs', [tmp, repo]);
@@ -97,6 +117,7 @@ try {
   const envFile = path.join(repo, 'e2e', 'secrets', 'users.env');
   const env = fs.readFileSync(envFile, 'utf8');
   assert.equal(fs.statSync(envFile).mode & 0o777, 0o600, 'users.env の権限は 600');
+  assert.equal(fs.statSync(path.dirname(envFile)).mode & 0o777, 0o700, 'secrets/ のフォルダの権限は 700');
   for (const s of ['E2E_USER_TEN_A_ID=ten-a', 'E2E_USER_TEN_A_ROLE=店長A', 'E2E_USER_TEN_A_PASSWORD=\n', 'E2E_USER_TEN_A_2_ID=ten_a', 'E2E_USER_TEN_A_2_ROLE=店長B']) assert.ok(env.includes(s), `users.env が「${s.trim()}」を持つ`);
   assert.ok(!env.includes('extra-user'), '宣言したファイルの外の利用者は書かない');
   const written = JSON.parse(fs.readFileSync(path.join(tmp, '書いた結果.json'), 'utf8'));
@@ -120,7 +141,9 @@ try {
   r = run('show-password-places.mjs', [tmp, repo, '--platform', 'none']);
   assert.ok(!r.stdout.includes('開くコマンド:') && r.stdout.includes('画面のない環境'),'画面のない環境は、コマンドを出さずにパスだけを出す');
   // WSL は、Windows の形のパス(\\ で始まる)を ' で囲む
-  assert.equal(openCommand('wsl', '/home/u/a.env', () => '\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'), "explorer.exe '\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'", 'WSL は、wslpath -w の形を \' で囲む');
+  assert.equal(openCommand('wsl', '/home/u/b.env'), "explorer.exe '/home/u/b.env'", 'wslpath が失敗したとき(ない環境)は、パスをそのまま使う');
+  assert.ok(run('show-password-places.mjs', [tmp, repo, '--platform', 'mac']).stdout.includes("値に空白か # があるときは、値を ' で囲んでください"), '枠は、空白か # を持つ値を \' で囲む注意を持つ');
+  assert.equal(openCommand('wsl', '/home/u/a.env', () =>'\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'), "explorer.exe '\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'", 'WSL は、wslpath -w の形を \' で囲む');
   assert.equal(openCommand('mac', "/a/b'c"), "open '/a/b'\\''c'", '\' を持つパスは \'\\\'\' にする');
   const list = JSON.parse(fs.readFileSync(path.join(tmp, '利用者の一覧.json'), 'utf8'));
   const gone = placesText({ ...list, users: list.users.map((u) => ({ ...u, password: { path: 'docs/ない.md', line: 3 } })) }, written, repo, 'mac');
