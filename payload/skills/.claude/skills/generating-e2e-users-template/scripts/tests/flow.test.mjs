@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、check-users.mjs、write-users-env.mjs、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(呼び名の重なり、宣言したファイルの外の行、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、使う人がすることの枠(環境ごとの開くコマンドと囲み方、ないファイル、画面のない環境、表)を確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
+// 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、check-users.mjs、write-users-env.mjs、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(呼び名の重なり、宣言したファイルの外の行、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、使う人がすることの枠(環境ごとの開くコマンドと囲み方、Windows の \\ の区切り、ないファイル、画面のない環境、表、users.env が前からあったときの足す行)と、*.env の規則だけでは e2e/secrets/ が除外されているとしないことを確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
 // 引数: なし
 // 読むもの: 1 つ上の scripts/ のスクリプトと、スキルの SKILL.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -76,6 +76,8 @@ try {
   assert.ok(r.status === 1 && r.stderr.includes('呼び名「店長A」を') && last(r) === '流し直し: できる', `呼び名が重なると 1 で、流し直せる(${r.stderr})`);
   r = check({ ...result, users: [result.users[0], { ...result.users[1], role: '店長' }] });
   assert.ok(r.status === 1 && r.stderr.includes('セルの字にない'), `Markdown の表で、セルの字と違う呼び名は 1(${r.stderr})`);
+  r = check({ ...result, users: [result.users[0], { ...result.users[1], password: { path: 'docs/利用者.md', line: 4 } }] });
+  assert.ok(r.status === 1 && r.stderr.includes('$.users[1].password: docs/利用者.md:4 の伏せたあとの字は <パスワードの字> を持たない'), `パスワードのない行をパスワードを見る行にすると 1(${r.stderr})`);
   r = check({ ...result, users: [...result.users, { id: 'extra-user', role: 'その他', evidence: { path: 'db/seed.sql', line: 1, quote: "'extra-user'" }, password: null }] });
   assert.ok(r.status === 1 && r.stderr.includes('宣言したファイル docs/利用者.md の外の行'), `宣言したファイルの外の行を users に書くと 1(${r.stderr})`);
   r = check({ ...result, undecided: [{ path: 'docs/利用者.md', line: 6, question: '問い 3' }] });
@@ -107,7 +109,7 @@ try {
   assert.equal(r.status, 0, `最終出力の表のとおり(${r.stderr})`);
 
   // step 7-1: 使う人がすることの枠
-  for (const [platform, want] of [['windows', `explorer "${envFile}"`], ['mac', `open '${envFile}'`], ['linux-gui', `xdg-open '${envFile}'`]]) {
+  for (const [platform, want] of [['windows', `explorer "${envFile.replace(/\//g, '\\')}"`], ['mac', `open '${envFile}'`], ['linux-gui', `xdg-open '${envFile}'`]]) {
     r = run('show-password-places.mjs', [tmp, repo, '--platform', platform]);
     assert.equal(r.status, 0, `show-password-places.mjs は 0(${platform})`);
     assert.ok(r.stdout.startsWith('━━ ここから、あなたがすること ━━') && r.stdout.includes(want), `${platform} の開くコマンドは ${want}`);
@@ -133,6 +135,16 @@ try {
   assert.ok(fs.readFileSync(envFile).equals(before), '既にある users.env の中身は変わらない');
   assert.ok(r.stdout.includes('既にあるので、足さなかった'), 'git の除外が既にあるときは足さない');
   assert.equal(fs.readFileSync(path.join(repo, '.git', 'info', 'exclude'), 'utf8').split('\n').filter((l) => l === 'e2e/secrets/').length, 1, 'git の除外の行は 1 つだけ');
+  r = run('show-password-places.mjs', [tmp, repo, '--platform', 'mac']);
+  assert.ok(r.stdout.includes('先に足してから書く') && r.stdout.includes('E2E_USER_TEN_A_2_ID=ten_a') && r.stdout.includes('| TEN_A | E2E_USER_TEN_A_PASSWORD | 6 |'), `users.env が前からあったときは、枠に足す行と変数の名前を出す(${r.stdout})`);
+
+  // .gitignore の *.env で users.env が除外されていても、e2e/secrets/ のフォルダが除外されていなければ、行を足す
+  const envIgnored = path.join(root, 'env-ignored');
+  fs.mkdirSync(envIgnored);
+  spawnSync('git', ['init', '-q', envIgnored]);
+  fs.writeFileSync(path.join(envIgnored, '.gitignore'), '*.env\n');
+  r = run('inspect-target.mjs', [envIgnored, tmp]);
+  assert.equal(JSON.parse(r.stdout).ignored, false, '*.env の規則だけでは、e2e/secrets/ が除外されているとしない');
 
   // git のリポジトリでないときは、止めずに、足さなかったことを出す
   const plain = path.join(root, 'plain');

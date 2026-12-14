@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { LIST_FILE } from './check-users.mjs';
-import { WRITTEN_FILE } from './write-users-env.mjs';
+import { WRITTEN_FILE, linesOf } from './write-users-env.mjs';
 
 export const PLATFORMS = ['windows', 'wsl', 'mac', 'linux-gui', 'none'];
 
@@ -30,7 +30,8 @@ const single = (p) => `'${String(p).replace(/'/g, "'\\''")}'`;
 
 // ファイルを、使う人のパソコンで決まっているアプリで開くコマンド。画面のない環境は null(パスだけを出す)。toWindows は WSL のパスを Windows の形にする関数
 export function openCommand(platform, file, toWindows = (p) => execFileSync('wslpath', ['-w', p], { encoding: 'utf8' }).trim()) {
-  if (platform === 'windows') return `explorer "${file}"`;
+  // explorer は / で区切ったパスを開けないので、\ で区切る
+  if (platform === 'windows') return `explorer "${String(file).replace(/\//g, '\\')}"`;
   if (platform === 'wsl') return `explorer.exe ${single(toWindows(file))}`;
   if (platform === 'mac') return `open ${single(file)}`;
   if (platform === 'linux-gui') return `xdg-open ${single(file)}`;
@@ -52,7 +53,9 @@ export function placesText(list, written, repo, platform, toWindows) {
   const withPw = list.users.filter((u) => u.password);
   const noPw = list.users.filter((u) => !u.password);
   const pwFiles = [...new Set(withPw.map((u) => u.password.path))];
-  const lines = ['━━ ここから、あなたがすること ━━', '', '1. users.env を開いて、利用者ごとの PASSWORD の行に、パスワードを書く。', ...openLines(platform, 'users.env', usersEnv, toWindows)];
+  // users.env が既にあったときは、スキルが書いていないので、先に足す行を枠の中に出す
+  const add = written.written ? [] : ['users.env は前からあったので、スキルは書いていない。次の行のうち、users.env にない行を先に足してから書く:', '```', ...list.users.flatMap((u) => linesOf(u)), '```'];
+  const lines = ['━━ ここから、あなたがすること ━━', '', '1. users.env を開いて、利用者ごとの PASSWORD の行に、パスワードを書く。', ...openLines(platform, 'users.env', usersEnv, toWindows), ...add];
   if (platform === 'mac') lines.push('テキストエディットで書くときは、メニューの「編集」>「自動置換」>「スマート引用符」を切ってから書く(切らないと、引用符が別の字に変わる)。');
   if (withPw.length > 0) {
     lines.push('', '2. パスワードは、次のファイルの行にある。');

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 実行者が決めた利用者の結果(ID、呼び名、根拠の行、パスワードを見る行)が、根拠の行の伏せたあとの字にあるか(Markdown の表の行なら、呼び名が呼び名の欄のセルの字と同じか)、呼び名が利用者ごとに違うか、宣言したファイルの外の行を書いていないかを確かめ、users.env の名前を ID から作り(同じ名前の 2 つ目から _2)、利用者の一覧を書く。--show のときは、step 4-1 で見せる表示を標準出力に出す。
+// 目的: 実行者が決めた利用者の結果(ID、呼び名、根拠の行、パスワードを見る行)が、根拠の行の伏せたあとの字にあるか(Markdown の表の行なら、呼び名が呼び名の欄のセルの字と同じか)、呼び名が利用者ごとに違うか、宣言したファイルの外の行を書いていないか、パスワードを見る行が <パスワードの字> を持つかを確かめ、users.env の名前を ID から作り(同じ名前の 2 つ目から _2)、利用者の一覧を書く。--show のときは、step 4-1 で見せる表示を標準出力に出す。
 // 引数: "<利用者の結果の JSON のパス>" "<アプリのリポジトリのパス>" "<一時フォルダのパス>" か、--show "<一時フォルダのパス>"
 // 読むもの: <利用者の結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)。--show のときは、<一時フォルダのパス>/書く先.json と <一時フォルダのパス>/利用者の一覧.json
 // 書くもの: <一時フォルダのパス>/利用者の一覧.json。合わないときは、合わない箇所を標準エラーに 1 行ずつ出し、最後の行に「流し直し: できる」か「流し直し: できない(…)」を出す。--show のときは、書かずに標準出力に表示を出す
@@ -76,7 +76,11 @@ export function checkUsers(result, repo) {
       if (cells ? !cells.includes(u.role) : !line.includes(u.role)) errors.push(`${at}.role: 呼び名「${u.role}」が、根拠の行 ${u.evidence.path}:${u.evidence.line} の${cells ? 'セルの字' : '伏せたあとの字'}にない。呼び名の欄の字をそのまま写してください。`);
     }
     if (declared && isLineRef(u.evidence) && isText(declared.path) && u.evidence.path !== declared.path) errors.push(`${at}: 根拠の行 ${u.evidence.path}:${u.evidence.line} は、宣言したファイル ${declared.path} の外の行。outside に移してください。`);
-    if (u.password !== null && u.password !== undefined) lineAt(u.password, `${at}.password`);
+    // パスワードを見る行は、伏せたあとの字が <パスワードの字> を持つ行とする(パスワードのない行を、使う人に見せないため)
+    if (u.password !== null && u.password !== undefined) {
+      const pw = lineAt(u.password, `${at}.password`);
+      if (pw !== null && !pw.includes(MASK)) errors.push(`${at}.password: ${u.password.path}:${u.password.line} の伏せたあとの字は ${MASK} を持たない。パスワードの欄の値がある行を入れるか、リポジトリにないときは null にしてください。`);
+    }
     if (isText(u.role)) roles.set(u.role, [...(roles.get(u.role) || []), i]);
   });
   for (const [role, idx] of roles) if (idx.length > 1) errors.push(`$.users: 呼び名「${role}」を、${idx.map((i) => `$.users[${i}]`).join('、')} が持つ。呼び名が利用者ごとに違う欄を、references/利用者の決め方.md の問い 3 で選び直してください。`);

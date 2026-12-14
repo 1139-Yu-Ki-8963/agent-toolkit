@@ -27,8 +27,9 @@ export function inspectTarget(repo) {
   if (inGit) {
     const p = git(full, ['rev-parse', '--git-path', 'info/exclude']);
     if (p.status === 0) excludeFile = path.resolve(full, p.stdout.trim());
-    // users.env が git の除外か .gitignore に当たるかを、ファイルを開かずに git に聞く
-    ignored = git(full, ['check-ignore', '-q', '--no-index', USERS_ENV]).status === 0;
+    // e2e/secrets/ のフォルダが git の除外か .gitignore に当たるかを、ファイルを開かずに git に聞く
+    // (users.env のファイルで聞くと、*.env のような規則にも当たり、secrets/ のほかのファイルが除外されないまま残るため)
+    ignored = git(full, ['check-ignore', '-q', '--no-index', EXCLUDE_LINE]).status === 0;
   }
   return {
     repo: full.split(path.sep).join('/'),
