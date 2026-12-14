@@ -122,9 +122,11 @@ function isForbiddenArtifact(relPath) {
   );
 }
 
-// symlinkRoot を渡したときだけ、symlink を指す先のファイルとして拾う。
-// 壊れたリンク、フォルダへのリンク、symlinkRoot の外を指すリンクは、エラーで止める。
+// symlinkRoot を渡したときだけ、symlink を指す先のファイルかフォルダとして拾う。
+// フォルダへのリンクは、リンクの名前のフォルダとしてたどる(--only で写すときと、全体を見るときで、同じファイルを拾う)。
+// 壊れたリンクと、symlinkRoot の外を指すリンクは、エラーで止める。
 // symlinkRoot を渡さないときは、これまでどおり symlink を拾わない。
+// 戻り値: "dir" か "file"
 function resolveLink(full, symlinkRoot) {
   let target;
   try {
@@ -132,13 +134,11 @@ function resolveLink(full, symlinkRoot) {
   } catch {
     throw new Error(`壊れた symlink です: ${full}`);
   }
-  if (fs.statSync(target).isDirectory()) {
-    throw new Error(`フォルダへの symlink は写せません: ${full}`);
-  }
   const root = fs.realpathSync(symlinkRoot);
   if (!target.startsWith(root + path.sep)) {
     throw new Error(`symlink が許した範囲 ${symlinkRoot} の外を指しています: ${full} -> ${target}`);
   }
+  return fs.statSync(target).isDirectory() ? "dir" : "file";
 }
 
 function walkFiles(dir, symlinkRoot) {
@@ -158,8 +158,8 @@ function walkFiles(dir, symlinkRoot) {
       } else if (entry.isFile()) {
         results.push(path.relative(dir, full));
       } else if (entry.isSymbolicLink() && symlinkRoot !== undefined) {
-        resolveLink(full, symlinkRoot);
-        results.push(path.relative(dir, full));
+        if (resolveLink(full, symlinkRoot) === "dir") recurse(full);
+        else results.push(path.relative(dir, full));
       }
     }
   }
