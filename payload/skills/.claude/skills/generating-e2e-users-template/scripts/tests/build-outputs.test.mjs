@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: build-outputs.mjs が 3 つのファイルを作り、雛形の 3 行の形を確かめることと、既存のアカウント.html が、step 4-1 の表示と同じ条件で、ファイルにだけある権限、DB に権限がないこと、宣言したファイル(伏せた字を持つ引用は出さない)、宣言したファイルの外にある ID の一覧と宣言したファイルの ID の、ほかのファイルの行、DB の行の数と利用者の数が合わないこと、削除のフラグと有効期間を見ていない列を持つことと、作った fill-users-env.mjs が --same、--from-file、--each のどれでも secrets/users.env の PASSWORD を埋め、標準出力と標準エラーにパスワードの字を出さないことを、架空の値で確かめる。
+// 目的: build-outputs.mjs が 3 つのファイルを作り、雛形の 3 行の形を確かめることと、既存のアカウント.html が、step 4-1 の表示と同じ条件で、ファイルにだけある権限、DB に権限がないこと、宣言したファイル(伏せた字を持つ引用は出さない)、アカウントの行でないとした ID を持つ行(noAccountFiles の idLines)、宣言したファイルの外にある ID の一覧と宣言したファイルの ID の、ほかのファイルの行、DB の行の数と利用者の数が合わないこと、削除のフラグと有効期間を見ていない列を持つことと、作った fill-users-env.mjs が --same、--from-file、--each のどれでも secrets/users.env の PASSWORD を埋め、標準出力と標準エラーにパスワードの字を出さないことを、架空の値で確かめる。
 // 引数: なし
 // 読むもの: このテストと同じフォルダの 見本/集めたアカウントの結果.json と 見本/パスワードの見本.txt(架空の値)、1 つ上の build-outputs.mjs と merge-accounts.mjs と assets/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -55,6 +55,7 @@ try {
       ...list,
       dbCount: { rows: 7, people: 5 },
       notChecked: ['end_on'],
+      notAccountIdLines: ['docs/案内.md:2'],
       scope: { ...list.scope, declared: { path: 'docs/利用者.md', line: 2, quote: 'ログインに使う利用者は、この表に載っているものだけ' } },
       outsideDeclared: [{ id: 'extra-user', source: 'docs/seed.json:2', permission: 'viewer', belong: null, title: null, active: '有効' }, { id: 'extra-user', source: 'DB', permission: 'viewer', belong: '北店', title: null, active: '有効' }],
       otherRowsOfDeclared: [{ id: first.id, source: 'db/old.sql:3', permission: 'manager', belong: '南店', title: '店長', active: '無効' }],
@@ -70,6 +71,7 @@ try {
     assert.ok(h.includes('宣言したファイル: docs/利用者.md:2「ログインに使う利用者は、この表に載っているものだけ」'), '宣言したファイルのパスと行の番号と引用を持つ');
     assert.ok(h.includes('DB の行の数と利用者の数が合わない: 行 7、利用者 5 人'), 'DB の行の数と利用者の数が合わないことを持つ');
     assert.ok(h.includes('削除のフラグと有効期間を見ていない: 列 end_on'), '削除のフラグと有効期間を見ていない列を持つ');
+    assert.ok(h.includes('アカウントの行でないとした、ID を持つ行: docs/案内.md:2'), 'アカウントの行でないとした、ID を持つ行(noAccountFiles の idLines)を持つ');
     assert.ok(h.includes('ファイルにだけある権限を持つ利用者の数: 2 人'), 'ファイルにだけある権限を持つ利用者の数を持つ');
     assert.ok(h.includes('<h2>宣言したファイルの外にある ID の一覧</h2>') && h.includes('<li><code>extra-user</code>: docs/seed.json:2(有効、権限: viewer、所属: なし、区分: なし)、DB(有効、権限: viewer、所属: 北店、区分: なし)</li>'), '宣言したファイルの外にある ID を、出どころを並べた 1 行で持つ');
     assert.ok(h.includes('<h2>宣言したファイルの ID の、ほかのファイルの行(ROLE と区分に入れていない)</h2>') && h.includes(`<li><code>${first.id}</code>: db/old.sql:3(無効、権限: manager、所属: 南店、区分: 店長)</li>`), '宣言したファイルの ID の、ほかのファイルの行を持つ');

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、宣言したファイルがあるときは、その外の行(ユーザーが足すと決めた ID のほか)を「宣言したファイルの外にある ID の一覧」に置き、DB に行がある利用者のファイルにだけある権限を ROLE に並べずに「ファイルにだけある権限」に置き(DB に行があり権限が 1 つもない利用者は、ファイルの権限をすべて置き、「DB に権限がない」と出す)、ROLE と <名前> を付けた集めたアカウントの一覧を書く。同じ人の所属と権限の組のうち、ほかの組に含まれる組(同じ権限で所属を持つ組がある、権限だけの組と、同じ所属で権限を持つ組がある、所属だけの組)は ROLE に並べず、所属だけの組と権限だけの組がどちらも残るときは、2 つを組み合わせる。同じ所属の同じ権限((所属, 権限) の組)をほかのアカウントも持つアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE がほかのアカウントと同じアカウントの数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。
+// 目的: ファイルと DB のアカウントを ID でまとめ、無効の行とユーザーが除いた行(exclude が「はい」)を除き、宣言したファイルがあるときは、その外の行(ユーザーが足すと決めた ID のほか)を「宣言したファイルの外にある ID の一覧」に置き、DB に行がある利用者のファイルにだけある権限を ROLE に並べずに「ファイルにだけある権限」に置き(DB に行があり権限が 1 つもない利用者は、ファイルの権限をすべて置き、「DB に権限がない」と出す)、ROLE と <名前> を付けた集めたアカウントの一覧を書く。同じ人の所属と権限の組のうち、ほかの組に含まれる組(同じ権限で所属を持つ組がある、権限だけの組と、同じ所属で権限を持つ組がある、所属だけの組)は ROLE に並べず、所属だけの組と権限だけの組がどちらも残るときは、2 つを組み合わせる。同じ所属の同じ権限((所属, 権限) の組)をほかのアカウントも持つアカウントは、区分の値を持てば ROLE の後ろに「(<区分>)」を足し、足した欄を根拠に書き、足したあとも ROLE がほかのアカウントと同じアカウントの数を一覧に入れる。DB を読まなかったときは、その理由と直し方を一覧に入れる。結果の noAccountFiles の idLines の行(アカウントの行でないとした ID を持つ行)を、一覧と step 4-1 の表示に入れる。
 // 引数: "<一時フォルダのパス>" [--at "<集めた日時>"](--at がないときは、今の日時を YYYY-MM-DD HH:MM で入れる)
 // 読むもの: <一時フォルダのパス>/集めたアカウントの結果.json、<一時フォルダのパス>/DB の利用者の行.json(あるときだけ)
-// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json、step 4-1 で見せる文面を 1 つ 40 KB 以下で 1000 行以下に分けた <一時フォルダのパス>/集めたアカウントの一覧-<3 桁の番号>.txt(前の回のものは消す)。標準出力には、件数、ROLE が同じ利用者の数、DB を読まなかった理由、DB の行の数と利用者の数、ファイルにだけある権限を持つ利用者の数、宣言したファイル、宣言したファイルの外にある ID の数、一覧のファイルと表示のファイルのパスの要約だけを出す
+// 書くもの: <一時フォルダのパス>/集めたアカウントの一覧.json、step 4-1 で見せる文面を 1 つ 40 KB 以下で 1000 行以下に分けた <一時フォルダのパス>/集めたアカウントの一覧-<3 桁の番号>.txt(前の回のものは消す)。標準出力には、件数、ROLE が同じ利用者の数、DB を読まなかった理由、DB の行の数と利用者の数、ファイルにだけある権限を持つ利用者の数、宣言したファイル、アカウントの行でないとした ID を持つ行、宣言したファイルの外にある ID の数、一覧のファイルと表示のファイルのパスの要約だけを出す
 // 終了コード: 0 は書いた。1 はまとめたアカウントが 0 件か、active が「有効」「無効」のどちらでもない件がある。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -199,7 +199,9 @@ export function mergeAccounts(result, dbRows, collectedAt) {
   const outsideIdCount = new Set(outsideDeclared.map((o) => o.id)).size;
   // 削除のフラグか有効期間の意味を持つが、絞る条件に使えなかった DB の列(DB を読んだときだけ)
   const notChecked = !dbNotRead && dbRows ? listOf(result.db?.notChecked) : [];
-  return { errors, list: { count: accounts.length, collectedAt, scope: { files, query, dbNotRead, declared: declaredScope }, sameRoleCount, dbCount, notChecked, outsideDeclared, outsideIdCount, otherRowsOfDeclared, accounts } };
+  // 実行者が、件の ID の値を持つがアカウントの行でないとした行(noAccountFiles の idLines)。step 4-1 と HTML で、ユーザーが見て直せるようにする
+  const notAccountIdLines = (Array.isArray(result.noAccountFiles) ? result.noAccountFiles : []).flatMap((x) => (x && typeof x === 'object' && Array.isArray(x.idLines) ? x.idLines.map((n) => `${x.path}:${n}`) : []));
+  return { errors, list: { count: accounts.length, collectedAt, scope: { files, query, dbNotRead, declared: declaredScope }, sameRoleCount, dbCount, notChecked, notAccountIdLines, outsideDeclared, outsideIdCount, otherRowsOfDeclared, accounts } };
 }
 
 // 表示のファイル 1 つの上限(read-masked.mjs の --out と同じ。ファイルを読むツールが省かずに読める大きさ)
@@ -227,6 +229,7 @@ export function headLines(list, withScope) {
   const fileOnly = list.accounts.filter((a) => a.fileOnlyPermissions.length > 0).length;
   if (fileOnly > 0) head.push(`ファイルにだけある権限を持つ利用者の数: ${fileOnly} 人(ファイルの権限が、DB のその利用者の権限にないので、ROLE に並べていない)`);
   if (withScope && s.declared) head.push(`宣言したファイル: ${s.declared.path}:${s.declared.line}「${s.declared.quote}」`);
+  if (withScope && list.notAccountIdLines && list.notAccountIdLines.length > 0) head.push(`アカウントの行でないとした、ID を持つ行: ${list.notAccountIdLines.join('、')}(この行のアカウントは、雛形に入れていない)`);
   return head;
 }
 

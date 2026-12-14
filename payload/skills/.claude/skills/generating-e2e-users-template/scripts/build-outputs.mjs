@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの一覧から、users.env.template と fill-users-env.mjs と既存のアカウント.html(伏せた字を持つ根拠と宣言の行の引用は出さず、DB を読まなかったときはその理由を読んだ範囲に出し、step 4-1 の表示と同じ条件で、アカウントごとのファイルにだけある権限と DB に権限がないことを表の欄に、DB の行の数と利用者の数が合わないことと、削除のフラグと有効期間を見ていない列と、ファイルにだけある権限を持つ利用者の数と、宣言したファイルを表の前に、宣言したファイルの外にある ID の一覧と、宣言したファイルの ID の、ほかのファイルの行を表の後ろに出す)を一時フォルダに作り、雛形がアカウントごとに ID、ROLE、空の PASSWORD の 3 行を持つかを確かめる。
+// 目的: 集めたアカウントの一覧から、users.env.template と fill-users-env.mjs と既存のアカウント.html(伏せた字を持つ根拠と宣言の行の引用は出さず、DB を読まなかったときはその理由を読んだ範囲に出し、step 4-1 の表示と同じ条件で、アカウントごとのファイルにだけある権限と DB に権限がないことを表の欄に、DB の行の数と利用者の数が合わないことと、削除のフラグと有効期間を見ていない列と、ファイルにだけある権限を持つ利用者の数と、宣言したファイルと、アカウントの行でないとした ID を持つ行(noAccountFiles の idLines)を表の前に、宣言したファイルの外にある ID の一覧と、宣言したファイルの ID の、ほかのファイルの行を表の後ろに出す)を一時フォルダに作り、雛形がアカウントごとに ID、ROLE、空の PASSWORD の 3 行を持つかを確かめる。
 // 引数: "<集めたアカウントの一覧の JSON のパス>" "<書く先のフォルダ>"
 // 読むもの: <集めたアカウントの一覧の JSON のパス>、このスクリプトの 1 つ上の assets/fill-users-env.mjs と assets/既存のアカウント.html
 // 書くもの: <書く先のフォルダ>/users.env.template、<書く先のフォルダ>/fill-users-env.mjs、<書く先のフォルダ>/info/既存のアカウント.html
@@ -73,6 +73,7 @@ export function htmlNotes(list) {
   const d = list.scope.declared;
   // 宣言の行の引用が伏せた字を持つときは、根拠の引用と同じく、引用を出さずにパスと行の番号だけを出す
   if (d) notes.push(`宣言したファイル: ${d.path}:${d.line}${String(d.quote).includes(MASK) ? '' : `「${d.quote}」`}`);
+  if (list.notAccountIdLines && list.notAccountIdLines.length > 0) notes.push(`アカウントの行でないとした、ID を持つ行: ${list.notAccountIdLines.join('、')}(この行のアカウントは、雛形に入れていない)`);
   return notes;
 }
 
