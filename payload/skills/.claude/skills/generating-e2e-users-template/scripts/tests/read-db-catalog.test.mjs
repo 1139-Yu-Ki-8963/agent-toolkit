@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-db-catalog.mjs が DB のカタログから秘密の値の列を除いた表と列の一覧を書き、その一覧を閉じた選択肢に足して、利用者の表の定義を持たないリポジトリでも DB の行とファイルの行を合わせた一覧ができることと、利用者の表が 1 つに決まらないときに、止めずにファイルのアカウントだけで進み、DB を読まなかった理由が一覧と HTML に出ることと、有効な行が 200 件を超えて問い合わせの条件がないときに、ファイルから集めた ID だけを ID の列で絞って読み直し、ファイルのアカウントがなければ、使える列と条件の例を持つ直し方を書くことを、架空の値で確かめる。ツールのフォルダ(環境変数 E2E_USERS_TOOLS_DIR か、スキルのフォルダの .tools/)に better-sqlite3 があるときだけ、SQLite の見本の DB で流す
+// 目的: read-db-catalog.mjs が DB のカタログから秘密の値の列を除いた表と列の一覧を書き(パスワードを表す語の列を持つ表だけに hasPasswordColumn を立て、名前の一部に pass を持つだけの列では立てない)、その一覧を閉じた選択肢に足して、利用者の表の定義を持たないリポジトリでも DB の行とファイルの行を合わせた一覧ができることと、利用者の表が 1 つに決まらないときに、止めずにファイルのアカウントだけで進み、DB を読まなかった理由が一覧と HTML に出ることと、有効な行が 200 件を超えて問い合わせの条件がないときに、ファイルから集めた ID だけを ID の列で絞って読み直し、ファイルのアカウントがなければ、使える列と条件の例を持つ直し方を書くことを、架空の値で確かめる。ツールのフォルダ(環境変数 E2E_USERS_TOOLS_DIR か、スキルのフォルダの .tools/)に better-sqlite3 があるときだけ、SQLite の見本の DB で流す
 // 引数: なし
 // 読むもの: 1 つ上の read-db-catalog.mjs、check-collected-accounts.mjs、read-db-users.mjs、merge-accounts.mjs、build-outputs.mjs、ツールのフォルダの better-sqlite3(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空のアプリのリポジトリと SQLite の見本の DB。終わる前に消す)
@@ -12,6 +12,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { tablesOfCatalog, pgName } from '../read-db-catalog.mjs';
+import { isPasswordColumn } from '../list-account-files.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..');
@@ -27,6 +28,10 @@ try {
   assert.deepEqual(tablesOfCatalog([{ table: 'members', column: 'login_name' }, { table: 'members', column: 'pw_hash' }, { table: 'members', column: 'api_token' }, { table: 'x y', column: 'a' }]), [{ table: 'members', columns: ['login_name'], hasPasswordColumn: true }], '秘密の値の列と形の違う名前を除き、パスワードかハッシュの列を持つ表は列の名前を出さずに hasPasswordColumn を true にする');
   assert.deepEqual(tablesOfCatalog([{ table: 'stores', column: 'name' }]), [{ table: 'stores', columns: ['name'] }], '秘密の値の列を持たない表は hasPasswordColumn を持たない');
   assert.deepEqual(tablesOfCatalog([{ table: 'profiles', column: 'login_id' }, { table: 'profiles', column: 'api_token' }]), [{ table: 'profiles', columns: ['login_id'] }], 'トークンの列だけを持つ表は、列を除き、hasPasswordColumn を持たない');
+  // 名前の一部に pass を持つだけの、パスワードでない列(合格のフラグ、旅券の番号、方位)だけを持つ表は、hasPasswordColumn を持たない
+  assert.deepEqual(tablesOfCatalog(['login_id', 'passed_flag', 'passport_no', 'compass_dir', 'bypassCount'].map((column) => ({ table: 'members', column }))).map((t) => t.hasPasswordColumn), [undefined], 'パスワードでない列だけを持つ表は、hasPasswordColumn を持たない');
+  for (const c of ['password', 'password_hash', 'encrypted_password', 'passwd', 'pwd', 'pass', 'pw_hash', 'passwordDigest', 'login_pass']) assert.equal(isPasswordColumn(c), true, `${c} はパスワードの列`);
+  for (const c of ['passed_flag', 'passport_no', 'compass_dir', 'bypassCount', 'passage', 'api_token', 'hash_tag']) assert.equal(isPasswordColumn(c), false, `${c} はパスワードの列でない`);
   assert.equal(pgName('public', 'members'), 'members', 'public の表は名前だけ');
   assert.equal(pgName('auth', 'users'), 'auth.users', 'ほかのスキーマの表は「<スキーマ>.<表>」');
   assert.equal(run('read-db-catalog.mjs', []).status, 2, '引数がないときは 2');

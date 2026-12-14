@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通し、同じアカウントの行を 2 回書いた件は、片方がほかの行を足していても件の並びによらずに止めることと、宣言したファイルの中か外かを根拠の順によらずに決めることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
+// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通し、同じアカウントの行を 2 回書いた件は、片方がほかの行を足していても件の並びによらずに止めることと、宣言したファイルの中か外かを根拠の順によらずに決めることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることと、件の ID の値を持つ行を持つファイルを noAccountFiles に入れた結果を、そのパスと行の番号を出して終了コード 1 にすることを、架空のリポジトリで確かめる
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -79,10 +79,13 @@ try {
   assert.ok(r.status === 1 && r.stderr.includes('$.accounts[0]: ID admin を docs/管理者.md:3 から $.accounts[1] と重ねて書いている'), `1 件目だけの行がない結果は 1(${r.stderr})`);
   r = run({ accounts: [twoLines, adminRow(3, '北店')] });
   assert.ok(r.status === 1 && r.stderr.includes('$.accounts[1]: ID admin を docs/管理者.md:3 から $.accounts[0] と重ねて書いている'), `並びを変えても 1(${r.stderr})`);
-  // 宣言したファイルの中か外かは、根拠の順によらない。ID と同じ字を持つ権限の行だけのファイルも、noAccountFiles に書いてよい
+  // 宣言したファイルの中か外かは、根拠の順によらない
   const declaredAdmin = { declared: { path: 'docs/管理者.md', line: 1, quote: 'ログイン名' }, accounts: [3, 4].map((line) => { const a = adminRow(line, line === 3 ? '北店' : '南店'); return { ...a, evidence: [...a.evidence].reverse() }; }) };
+  r = run(declaredAdmin);
+  assert.equal(r.status, 0, `権限の行を先に置いても宣言したファイルの行とする(${r.stderr})`);
+  // ID の値を持つ行を持つファイルは、noAccountFiles に入れられない
   r = run({ ...declaredAdmin, noAccountFiles: ['docs/権限.md'] });
-  assert.equal(r.status, 0, `権限の行を先に置いても宣言したファイルの行とし、権限の行のファイルを noAccountFiles に書いても 0(${r.stderr})`);
+  assert.ok(r.status === 1 && r.stderr.includes('docs/権限.md:3(ID admin)'), `ID の値を持つ行を持つファイルを noAccountFiles に入れると、パスと行の番号を出して 1(${r.stderr})`);
   fs.rmSync(path.join(repo, 'docs', '管理者.md'));
   fs.rmSync(path.join(repo, 'docs', '権限.md'));
   // 終了コード 1 のときは、標準エラーの最後の行に、流し直してよいかを出す(選択肢を並べる指摘は語「決まらない」を持っても流し直せる)
@@ -105,6 +108,17 @@ try {
   // アカウントの行を持たないファイルの一覧に足すと 0
   r = run({ ...base, noAccountFiles: ['docs/手順.md'] });
   assert.equal(r.status, 0, `アカウントの行を持たないファイルの一覧に足すと 0(${r.stderr})`);
+  // アカウントの行を持つファイルを noAccountFiles に入れて外の行を省いた結果は、そのファイルのパスと行の番号を出して 1
+  // (宣言したファイルの ID ten-a の、ほかのファイルの行を省いた結果)
+  fs.writeFileSync(path.join(repo, 'docs', '古い一覧.json'), ['[', '  {"loginId": "ten-a", "role": "manager"}', ']', ''].join('\n'));
+  fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md', 'docs/古い一覧.json'], notSelected: [], tables: [] }));
+  r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/古い一覧.json'] });
+  assert.ok(r.status === 1 && r.stderr.includes('$.noAccountFiles: docs/古い一覧.json は、件の ID の値を持つ行を持つ(docs/古い一覧.json:2(ID ten-a))'), `アカウントの行を持つファイルを noAccountFiles に入れると、パスと行の番号を出して 1(${r.stderr})`);
+  fs.rmSync(path.join(repo, 'docs', '古い一覧.json'));
+  fs.writeFileSync(path.join(work, '読むファイルの一覧.json'), JSON.stringify({ files: ['docs/seed.json', 'docs/利用者.md', 'docs/手順.md'], notSelected: [], tables: [] }));
+  // ほかの語の一部の ID は当てない(手順.md の「ログイン」は ID ではない)
+  r = run({ ...base, accounts: [...base.accounts], noAccountFiles: ['docs/手順.md'] });
+  assert.equal(r.status, 0, `ID の値を持たないファイルは noAccountFiles に入れられる(${r.stderr})`);
   // 読むファイルの一覧にないファイルは、この一覧に入れられない
   r = run({ ...base, noAccountFiles: ['docs/手順.md', 'docs/ない.md'] });
   assert.equal(r.status, 1, '読むファイルの一覧にないファイルを一覧に入れると 1');

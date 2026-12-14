@@ -98,12 +98,15 @@ assert.ok(stepText('4-1').includes('displayFiles のファイル(一覧のファ
 // ROLE が同じ利用者の数を、step 4-1 の一覧の前の表示と、step 6-1 の使う人が実行するコマンドの表示に出す(区分の欄がなく ROLE で役割を区別できないことを、ユーザーが見て直せるようにするため)
 assert.ok(listType.includes('ROLE が同じ利用者の数: <ROLE が同じ利用者の数> 人'), 'step 4-1 の表示の型が、一覧の前に ROLE が同じ利用者の数を出す文を持つ');
 assert.ok(stepText('6-1').includes('assets/進め役/使う人が実行するコマンドの表示.md') && commandType.includes('ROLE が同じ利用者の数: <ROLE が同じ利用者の数> 人'), 'step 6-1 の表示の型が、ROLE が同じ利用者の数を出す文を持つ');
-// 前提ツールの表の node の行の「ツールの有無を確かめるコマンド」を、表の字のまま流すと、テストを流す node(20.12.0 以上)で終了コード 0 になる
+// 前提ツールの表の node の行の版の欄が確かめのコマンドの版を持ち、「ツールの有無を確かめるコマンド」を、表の字のまま流すと、テストを流す node(20.12.0 以上)で終了コード 0 になる
 {
   const row = text.split('\n').find((l) => l.startsWith('| node | 前提 |'));
   const cells = row.split(/(?<!\\)\|/).map((c) => c.trim());
-  assert.equal(cells[3], 'なし', '前提ツールの表の node の版は、区分が「前提」なので「なし」');
-  assert.ok(overview.includes('parseEnv を持つ 20.12.0 以上(21 系は 21.7.0 以上)'), '全体の決まりが、node の版を parseEnv を持つ 20.12.0 以上(21 系は 21.7.0 以上)とする');
+  assert.equal(cells[3], '20.12.0 以上(21 系は 21.7.0 以上)', '前提ツールの表の node の版は、確かめのコマンドが確かめる版');
+  assert.ok(overview.includes('node は、read-masked.mjs が使う parseEnv を持つ 20.12.0 以上(21 系は 21.7.0 以上)'), '全体の決まりが、node の版を、read-masked.mjs が使う parseEnv を持つ 20.12.0 以上(21 系は 21.7.0 以上)とする');
+  // parseEnv を読み込むのは read-masked.mjs で、fill-users-env.mjs は読み込まない(全体の決まりの文を、今の作りに合わせるため)
+  assert.ok(/import \{[^}]*\bparseEnv\b[^}]*\} from 'node:util'/.test(read('scripts', 'read-masked.mjs')), 'read-masked.mjs は parseEnv を読み込む');
+  assert.ok(!/import \{[^}]*\bparseEnv\b[^}]*\} from 'node:util'/.test(read('assets', 'fill-users-env.mjs')), 'fill-users-env.mjs は parseEnv を読み込まない');
   const cmd = cells[5].replace(/^`|`$/g, '');
   const m = /^node -e "(.*)"$/.exec(cmd);
   assert.ok(m && !cmd.includes('\\|'), `node の行のコマンドは、表の区切りの字を逃がす \\| を持たない node -e の形(${cmd})`);
