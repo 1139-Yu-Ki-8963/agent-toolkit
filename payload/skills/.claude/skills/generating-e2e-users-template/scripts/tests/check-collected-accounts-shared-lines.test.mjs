@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
+// 目的: check-collected-accounts.mjs が、同じ ID の行を 2 つ持つ宣言したファイルで、区分の欄を決めた文の行と見出しの行を両方の件の根拠に入れた結果(文の行を 1 つ目の根拠に置く)を、重なりとせずに終了コード 0 で通し(文の行を同じ ID の 2 件だけが共有するときも同じ)、同じアカウントの行を 2 回書いた結果は終了コード 1 にすることと、1 行に 2 つの値の組を持つ INSERT の行を ID ごとのアカウントの行とすることと、ID と同じ字を持つ権限の表の行を同じ ID の 2 行が共有しても、それぞれが自分の行を持てば通すことと、終了コード 1 のときに標準エラーの最後の行に流し直してよいか(「決まらない」の行か件があるときは「できない」、選択肢にない値だけのときは「できる」)を出すことと、読むファイルの一覧(読むファイルの一覧.json)のファイルを、accounts と outsideDeclared の件のアカウントの行にも noAccountFiles にも書かなかった結果(所属を引いた行だけを根拠に持つときを含む)を終了コード 1 にし、noAccountFiles に足すと終了コード 0 にすることを、架空のリポジトリで確かめる
 // 引数: なし
 // 読むもの: 1 つ上の check-collected-accounts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -65,6 +65,16 @@ try {
   r = run({ accounts: [tuple('m-1'), tuple('m-2'), tuple('m-1')] });
   assert.equal(r.status, 1, '1 行の値の組の同じ ID を 2 回書いた結果は 1');
   fs.rmSync(path.join(repo, 'docs', 'seed.sql'));
+  // ID と同じ字を持つ権限の表の行を、同じ ID の 2 行が共有しても、それぞれが自分の行を持てば重ならない
+  fs.writeFileSync(path.join(repo, 'docs', '管理者.md'), ['| ログイン名 | 権限番号 | 店舗 |', '|---|---|---|', '| admin | 1 | 北店 |', '| admin | 1 | 南店 |', ''].join('\n'));
+  fs.writeFileSync(path.join(repo, 'docs', '権限.md'), ['| 番号 | 名前 |', '|---|---|', '| 1 | admin |', ''].join('\n'));
+  const adminRow = (line, store) => ({ id: 'admin', permission: 'admin', belong: store, assignments: [], status: null, active: '有効', evidence: [{ path: 'docs/管理者.md', line, quote: `| admin | 1 | ${store} |` }, { path: 'docs/権限.md', line: 3, quote: '| 1 | admin |' }] });
+  r = run({ accounts: [adminRow(3, '北店'), adminRow(4, '南店')] });
+  assert.equal(r.status, 0, `ID と同じ字を持つ権限の行を、同じ ID の 2 行が共有しても 0(${r.stderr})`);
+  r = run({ accounts: [adminRow(3, '北店'), adminRow(4, '南店'), adminRow(3, '北店')] });
+  assert.equal(r.status, 1, '権限の行を共有する件でも、同じアカウントの行を 2 回書いた結果は 1');
+  fs.rmSync(path.join(repo, 'docs', '管理者.md'));
+  fs.rmSync(path.join(repo, 'docs', '権限.md'));
   // 終了コード 1 のときは、標準エラーの最後の行に、流し直してよいかを出す(選択肢を並べる指摘は語「決まらない」を持っても流し直せる)
   const lastLine = (res) => res.stderr.trim().split('\n').pop();
   r = run({ ...base, accounts: [{ ...base.accounts[0], active: 'たぶん有効' }, ...base.accounts.slice(1)] });

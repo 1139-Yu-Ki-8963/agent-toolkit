@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID の件が同じアカウントの行を重ねて引くか。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るかを確かめる。
+// 目的: 集めたアカウントの結果の JSON の形、閉じた選択肢(active、DB を読まなかった理由、DB の表と列の名前と、権限の表の名前と列の名前)、「決まらない」の行、根拠の引用がそのファイルの行の伏せたあとの字にあり伏せた字を持たないか、パスワードの欄と列を持たないか、ID の空、写した値(ID、権限、所属、割り当て、状態、区分と区分の欄の名前)が根拠の行にあり伏せた字と記号だけの字を持たないか、件数、結果の間の食い違い(同じ ID の件が、前の同じ ID の件が引いていないアカウントの行を 1 つも持たないか。アカウントの行は、その件の ID の値を持つ根拠の行で、区分の欄を決めた文の行や見出しの行は数えない)、読むファイルのすべてが accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るかを確かめる。
 // 引数: "<集めたアカウントの結果の JSON のパス>" "<アプリのリポジトリのパス>"
 // 読むもの: <集めたアカウントの結果の JSON のパス>、根拠のパスが指す <アプリのリポジトリのパス> の下のファイル(伏せたあとの字だけを比べ、中身は出さない)、list-account-files.mjs と同じ決まりで列挙した <アプリのリポジトリのパス> の SQL のファイル(表と列の名前だけを取る)、<集めたアカウントの結果の JSON のパス> と同じフォルダの「DB の表と列の一覧.json」と「DB の利用者の行.json」と「読むファイルの一覧.json」(あるときだけ)
 // 書くもの: なし(合わない箇所と直し方を標準エラーに 1 行ずつ出し、合わないときは最後の行に「流し直し: できる」か「流し直し: できない(…)」(「決まらない」の行か件があるとき)を出し、合うときは全体と有効と無効の件数を標準出力に出す)
@@ -202,13 +202,17 @@ export function checkCollected(result, repo, tables = tablesWithCatalog(repo, nu
   result.accounts.forEach((a, i) => checkAccount(a, `$.accounts[${i}]`));
   if (Array.isArray(outside)) outside.forEach((a, i) => checkAccount(a, `$.outsideDeclared[${i}]`));
   // 同じ ID を同じアカウントの行から 2 件書いた件を探す(同じファイルの別の行の同じ ID は、行ごとに書き、merge-accounts.mjs がまとめる)
-  // 区分の欄を決めた文の行や見出しの行のように、多くの件が共有する行は、アカウントの行に数えないので、重なりにも数えない
+  // 区分の欄を決めた文の行や見出しの行のように、ID の値を持たない行は、アカウントの行に数えないので、重なりにも数えない
+  // ID と同じ字を持つ権限の表の行のように、同じ ID の件が共有するアカウントの行もあるので、前の同じ ID の件が引いていないアカウントの行を 1 つも持たない件だけを、重なりとする
   const seen = new Map();
   result.accounts.forEach((a, i) => {
     const own = accountLines(a);
-    const hit = own.find((e) => seen.has(`${a.id}\u0000${evKey(e)}`));
-    if (hit) { errors.push(`$.accounts[${i}]: ID ${a.id} を ${hit.path}:${hit.line} から $.accounts[${seen.get(`${a.id}\u0000${evKey(hit)}`)}] と重ねて書いている。1 件にまとめてください。`); return; }
-    for (const e of own) seen.set(`${a.id}\u0000${evKey(e)}`, i);
+    if (own.length > 0 && own.every((e) => seen.has(`${a.id}\u0000${evKey(e)}`))) {
+      const hit = own[0];
+      errors.push(`$.accounts[${i}]: ID ${a.id} を ${hit.path}:${hit.line} から $.accounts[${seen.get(`${a.id}\u0000${evKey(hit)}`)}] と重ねて書いている。1 件にまとめてください。`);
+      return;
+    }
+    for (const e of own) if (!seen.has(`${a.id}\u0000${evKey(e)}`)) seen.set(`${a.id}\u0000${evKey(e)}`, i);
   });
   // 読むファイル(step 3-2 の読むファイルの一覧)のすべてが、accounts か outsideDeclared の件のアカウントの行のファイルか、アカウントの行を持たないファイルの一覧(noAccountFiles)に出るか
   // (宣言したファイルの外の行を書かずに省いた結果を通さないため。所属や権限を引いた行だけを根拠に持つファイルは、出たことにしない。読むファイルの一覧のファイルがないときは、一覧との比べを省く)
