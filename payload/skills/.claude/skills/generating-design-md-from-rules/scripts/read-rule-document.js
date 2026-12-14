@@ -2,7 +2,7 @@
 // 目的: ルールの文書のファイルか、ウェブのページの URL(--url。ページの HTML を、ファイルに保存せずにデータとして読む)を読み、題名と版(読んだファイルのバイトを渡した順につないだ sha256。URL のときはページの本文の sha256)と本文を出し、front matter とコードの塊を除いた本文の行のうち、強さの語を持つ行を重さとともに並べて、JSON の 1 行を出す。--project と --source を渡したときは出典の書き方の source を、--draft を渡したときは、強さの語を持つ行のうち、DESIGN.md の下書きと入れなかった決まりの引用にない行を出す。題名は、読んだファイルが 1 つのときは、front matter の name の値、HTML の <title> か最初の <h1> の文、最初の # の見出しの文の順に先にあるものとし、どれもないときとフォルダのときは --fallback の値とする
 // 引数: "<ルールの文書のファイルのパス>"...(1 つ以上)か --url "<ウェブのページの URL>" のどちらか --fallback "<既定の題名>" [--draft "<DESIGN.md の下書きのパス>"] [--excluded "<DESIGN.mdに入れなかった決まり.md のパス>"(ないときは引用を 0 件とする)] [--project "<プロジェクトのフォルダ>" --source "<ルールの場所のファイルかフォルダのパス>"(2 つそろえて渡す)]
 // 読むもの: 引数のファイルか URL のページ。--project のときは、プロジェクトのフォルダから上のフォルダの .git の有無
-// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /)、--draft のときの uncovered(引用にない sentences の行))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、candidates(見出しと表の見出しの行を除く本文の 1 文ごとの 番号、file、line、text、weight)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /)、--draft のときの uncovered(引用にない sentences の行))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常(--draft のときは、引用にない行が 0 行)。1 は引用にない行がある。2 は呼び出しの誤りか、ファイルか URL のページを読めない
 const fs = require("fs");
 const path = require("path");
@@ -121,15 +121,34 @@ const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 // 引用の中の表も外すため、行の頭の「>」を除いて見る。
 const isTableRule = (t) => { const s = t.replace(/^(?:\s*>)+/, ""); return s.includes("|") && TABLE_RULE.test(s); };
 
-function sentencesOf(file, text, out) {
+// 表の見出しの行(次の行が区切りの行)の「推奨」などは列の名前で、決まりではないので、区切りの行とともに外す。
+function contentLines(text) {
   const lines = bodyLines(text);
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    // 表の見出しの行(次の行が区切りの行)の「推奨」などは列の名前で、決まりではないので、区切りの行とともに外す。
+  return lines.filter((l, i) => {
     const next = lines[i + 1];
-    if (isTableRule(l.text) || (next && next.line === l.line + 1 && l.text.includes("|") && isTableRule(next.text))) continue;
+    return !(isTableRule(l.text) || (next && next.line === l.line + 1 && l.text.includes("|") && isTableRule(next.text)));
+  });
+}
+
+function sentencesOf(file, text, out) {
+  for (const l of contentLines(text)) {
     const s = strengthOf(l.text);
     if (s) out.push({ file, line: l.line, text: l.text, weight: s.weight, words: s.words });
+  }
+}
+
+// 決まりが黙って落ちないように、見出しを除く本文の 1 文ずつを、番号を持つ候補にする。step 4-7 は、すべての候補を、規則か、入れなかった決まりか、決まりでない文のどれかに入れる。
+function candidatesOf(file, text, out) {
+  const html = /^https?:\/\/|\.html?$/i.test(file);
+  // HTML は、行の番号を保って、script と style の中身とタグを除く。
+  const src = html ? text.replace(/<(script|style|head)\b[\s\S]*?<\/\1>|<h[1-6]\b[\s\S]*?<\/h[1-6]>|<!--[\s\S]*?-->/gi, (m) => m.replace(/[^\n]/g, "")).replace(/<[^<>]*>/g, (m) => m.replace(/[^\n]/g, "")) : text;
+  for (const l of contentLines(src)) {
+    // 見出しと、リンクだけの行(目次)は、決まりの文でないので候補にしない。
+    if (/^\s*#{1,6}\s/.test(l.text) || /^\s*(?:[-*+]\s+|\d+\.\s+)?\[[^\]]*\]\([^)]*\)\s*$/.test(l.text)) continue;
+    for (const part of l.text.split(/(?<=。)/).map((x) => x.trim())) {
+      if (!/[\p{L}\p{N}]/u.test(part)) continue;
+      out.push({ 番号: out.length + 1, file, line: l.line, text: part, weight: strengthOf(part)?.weight ?? "" });
+    }
   }
 }
 
@@ -137,17 +156,19 @@ function read(files, fallback) {
   const hash = crypto.createHash("sha256");
   const sentences = [];
   const texts = [];
+  const candidates = [];
   for (const f of files) {
     const buf = fs.readFileSync(f);
     // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに足す。
     hash.update(buf);
     texts.push({ file: f, text: buf.toString("utf8") });
     sentencesOf(f, buf.toString("utf8"), sentences);
+    candidatesOf(f, buf.toString("utf8"), candidates);
   }
   let title = null;
   // フォルダのときはフォルダの名前(既定の題名)を題名にするため、ファイルが 1 つのときだけ、そのファイルから題名を決める。
   if (files.length === 1) title = titleOf(fs.readFileSync(files[0], "utf8"), path.extname(files[0]).toLowerCase());
-  return { title: title || fallback, version: hash.digest("hex"), texts, sentences };
+  return { title: title || fallback, version: hash.digest("hex"), texts, sentences, candidates };
 }
 
 // URL のページは、ファイルに保存せず、取った HTML をデータとして読む。版は、ページの本文の sha256 とする。
@@ -162,7 +183,9 @@ async function readUrl(url, fallback) {
   const text = await r.text();
   const sentences = [];
   sentencesOf(url, text, sentences);
-  return { title: titleOf(text, ".html") || fallback, version: crypto.createHash("sha256").update(text).digest("hex"), texts: [{ file: url, text }], sentences };
+  const candidates = [];
+  candidatesOf(url, text, candidates);
+  return { title: titleOf(text, ".html") || fallback, version: crypto.createHash("sha256").update(text).digest("hex"), texts: [{ file: url, text }], sentences, candidates };
 }
 
 function parseArgs(argv) {

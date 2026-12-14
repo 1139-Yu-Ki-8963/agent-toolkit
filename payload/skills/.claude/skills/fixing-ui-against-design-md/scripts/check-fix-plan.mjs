@@ -2,11 +2,14 @@
 // 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、選んだ指摘との件数と番号の食い違いで確かめる(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
 // 読むもの: <一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、直しの案の JSON の files の edits が指すファイル(あるかだけ)
-// 書くもの: なし(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
+// 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所がある。2 は呼び出しの誤りか、読むファイルを読めない
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const argv = process.argv.slice(2);
 if (argv.length !== 1 || !argv[0]) stop(2, 'check-fix-plan.mjs の引数が、一時フォルダのパス 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/check-fix-plan.mjs" "<一時フォルダのパス>" の形で、もう一度実行する。');
@@ -87,4 +90,31 @@ if (errors.length) {
   for (const e of errors) console.error(e);
   stop(1, `直しの案.json が確かめに合わない(${errors.length} 件)。`, '標準エラーの行が指す箇所を、選んだ指摘と「直しの案の JSON の形」の章で確かめ、直しの案.json を書き直してから、もう一度実行する。');
 }
+// 指摘の行の範囲の中に直す前の文があるのに直さない行を、書き換える前の中身で見つけて 残った箇所.json に書く。1 か所だけを直すと不具合が入ることがあるので、ユーザーに見せる。
+const trimmed = (s) => s.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).join('\n').trim();
+const left = [];
+for (const f of files) {
+  const wanted = (f.fixes ?? []).map((x) => x.number).filter((n) => sel?.places?.[n]);
+  if (!wanted.length) continue;
+  const r = spawnSync(process.execPath, [path.join(HERE, 'apply-fixes.js'), f.path, f.edits], { encoding: 'utf8' });
+  let applied = null;
+  try { applied = JSON.parse(r.stdout.trim().split('\n').at(-1)).edits; } catch { applied = null; }
+  if (!applied) stop(2, `${f.path} の直す行を確かめられない(apply-fixes.js の終了コード ${r.status})。`, 'step 3-2 から、もう一度返事をする。');
+  const lines = fs.readFileSync(f.path, 'utf8').split(/\r?\n/);
+  const edits = JSON.parse(fs.readFileSync(f.edits, 'utf8'));
+  const replaced = applied.map((a, i) => (a.status === '書く' && edits[i].kind !== 'insert' ? [a.line, a.line + trimmed(edits[i].before).split('\n').length - 1] : null)).filter(Boolean);
+  for (const n of wanted) {
+    const p = sel.places[n];
+    const before = trimmed(p.before);
+    const k = before.split('\n').length;
+    const rest = [];
+    for (let s = p.line; s <= p.line_end && s + k - 1 <= lines.length; s++) {
+      const hit = trimmed(lines.slice(s - 1, s - 1 + k).join('\n')).includes(before) && lines[s - 1].trim().includes(before.split('\n')[0]);
+      if (hit && !replaced.some(([a, b]) => s <= b && a <= s + k - 1)) rest.push(s);
+    }
+    if (rest.length) left.push({ number: n, file: f.file, line: p.line, line_end: p.line_end, rest });
+  }
+}
+fs.writeFileSync(path.join(tmp, '残った箇所.json'), JSON.stringify(left));
+for (const x of left) console.log(`残る箇所: 指摘 ${x.number} の範囲(${x.line}〜${x.line_end} 行目)の ${x.file} の ${x.rest.join('、')} 行目にも同じ文があり、直しません`);
 console.log(`合格: 画面のファイル ${files.length} 件、直す指摘 ${selFix.length} 件(決められない ${unresolved.length} 件)、直さない指摘 ${skip.length} 件`);

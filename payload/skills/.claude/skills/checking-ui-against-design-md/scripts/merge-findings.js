@@ -6,7 +6,7 @@
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
 const path = require("path");
-const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, duplicates } = require("./check-findings.js");
+const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates } = require("./check-findings.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/merge-findings.js があるかと、DESIGN.md を読めるかを確かめてから、もう一度依頼する。`); };
 
@@ -130,6 +130,23 @@ function spanOf(f, root, cache) {
     end = Math.max(end, best + k);
   }
   return [start, end];
+}
+
+// occurrence は照合者の書き違いがあり、違うと 2 か所が 1 件にまとまるか別の箇所を直すので、引用が line の行から始まるときは、ファイルから数え直す。
+function recountOccurrence(f, root, cache) {
+  const quote = String(f.quote ?? "").replace(/\r\n/g, "\n");
+  if (!f.file || quote === "" || !(f.line >= 1)) return;
+  const lines = readLines(fullPath(f, root), cache);
+  if (!lines) return;
+  const text = lines.join("\n");
+  let count = 0;
+  for (let i = text.indexOf(quote); i >= 0; i = text.indexOf(quote, i + 1)) {
+    count++;
+    if (text.slice(0, i).split("\n").length === f.line) {
+      f.occurrence = count;
+      return;
+    }
+  }
 }
 
 function objectBlocks(lines) {
@@ -275,16 +292,33 @@ function merge(lists, rules, opts = {}) {
         // 案を合わせる前に外し、ほかの照合者の正しい案を残すため、定義のない変数を書く案だけを外す。
         return u.length === 0;
       });
+      if (!isScreen(f)) recountOccurrence(f, opts.root, cache);
       const span = isScreen(f) ? [f.line, f.line] : spanOf(f, opts.root, cache);
       const block = blockOf(f, span, opts.root, cache);
       items.push({ f, who: new Set([who]), options, undef, span, block, key: keyOf(f) });
     }
   }
+  // 直す前の文が違う 2 件を 1 件にすると、代表でない指摘の直しは捨てられる。直す前の文に同じ行がない 2 件と、広い方の案が狭い方の文を書き換えない 2 件は、分ける。
+  const uncovered = (a, b) => {
+    const x = squash(a.f.fix_before);
+    const y = squash(b.f.fix_before);
+    if (x === "" || y === "" || x === y || (isInsertion(a.f, a.options) && isInsertion(b.f, b.options))) return false;
+    const [wide, narrow] = x.length >= y.length ? [a, b] : [b, a];
+    const before = squash(narrow.f.fix_before);
+    if (squash(wide.f.fix_before).includes(before)) return wide.options.length > 0 && wide.options.every((o) => squash(o).includes(before));
+    // 括弧だけの行を、同じ行と数えない。
+    const linesOf = (f) => String(f.fix_before).split(/\r?\n/).map(squash).filter((l) => /[\p{L}\p{N}]/u.test(l));
+    const other = linesOf(wide.f);
+    return !linesOf(narrow.f).some((l) => other.includes(l));
+  };
   const sameRule = (a, b) => {
     if (a.f.rule_id !== b.f.rule_id || isScreen(a.f) !== isScreen(b.f)) return false;
+    // 同じ文を別の行で直す 2 件は、まとめると片方が直らないので、分ける。
+    if (!isScreen(a.f) && a.f.file === b.f.file && otherPlace(a.f, b.f)) return false;
     if (a.key === b.key) return true;
     if (isScreen(a.f)) return samePlaceOnScreen(a.f, b.f);
     if (a.f.file !== b.f.file) return false;
+    if (uncovered(a, b)) return false;
     // 照合者が引いた行が違っても 2 件に分けないため、行の範囲が重なれば同じ違反とする。
     if (overlap(a, b)) return true;
     // 足す位置(オブジェクトの 1 行目か途中の行か)だけが違う指摘を 1 件にするため、同じオブジェクトの中で両方が宣言を足す直しなら、同じ違反とする。
@@ -297,7 +331,7 @@ function merge(lists, rules, opts = {}) {
   }));
   const kept = clusters.filter((c) => !c.dropped);
   const samePlaceOfFix = (a, b) => isScreen(a.rep.f) === isScreen(b.rep.f) &&
-    (isScreen(a.rep.f) ? samePlaceOnScreen(a.rep.f, b.rep.f) : a.rep.f.file === b.rep.f.file && overlap(a, b));
+    (isScreen(a.rep.f) ? samePlaceOnScreen(a.rep.f, b.rep.f) : a.rep.f.file === b.rep.f.file && overlap(a, b) && !otherPlace(a.rep.f, b.rep.f));
   const ruleOrder = (c) => [sectionOrder(byId.get(c.rep.f.rule_id).section), ruleNumber(c.rep.f.rule_id)];
   // 違う規則の塊は、同じ箇所で、すべての塊に共通する案があるときだけ 1 件にする。片方の規則の違反だけを消す案が残ると、その案で直したあとに、もう片方の違反が残るため、まとめた指摘の案は共通の案だけにする。共通の案がない塊は、別の指摘にして same_place_numbers で結ぶ。
   // DESIGN.md の節の順と規則の番号の順で最も前の規則を主の規則にするため、塊を、その順に見る。

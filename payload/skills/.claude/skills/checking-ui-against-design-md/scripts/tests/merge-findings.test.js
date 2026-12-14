@@ -150,6 +150,25 @@ const icon = (rule_id, fix_after) => ({ ...k, file: "icon.html", rule_id, rule_v
 const mergeIcon = (name, x, y) => { const o = path.join(D, `${name}.json`); run(["--design", design, "--out", o, w(`${name}-1.json`, x), w(`${name}-2.json`, y)]); return JSON.parse(fs.readFileSync(o, "utf8")); };
 const split = mergeIcon("icon-split", [icon("Colors-01", named), icon("Colors-02", reachable)], [icon("Colors-01", named), icon("Colors-02", reachable)]);
 t("片方の違反だけを消す案の 2 つの規則は、2 件に分ける", split.length === 2 && split.map((x) => x.rule_id).join() === "Colors-01,Colors-02" && split.every((x) => !x.related_rules && x.decision_needed === false) && split[0].same_place_numbers.includes(split[1].number));
+// 失敗のときと成功のときに消す同じ 1 行が、1 つの関数の 2 か所にある。
+w("src/save.js", "function save() {\n  post().fail(function () {\n    hideLoading(document.body);\n  });\n  done();\n  hideLoading(document.body);\n}\n");
+const hide = (line, occurrence, extra = {}) => ({ ...k, file: "src/save.js", rule_id: "Colors-01", line, occurrence, quote: "hideLoading(document.body);", fix_before: "hideLoading(document.body);", fix_after: "hideLoading('#main_form');", ...extra });
+const mergeHide = (name, x, y) => { const o = path.join(D, `${name}.json`); run(["--design", design, "--root", D, "--out", o, w(`${name}-1.json`, x), w(`${name}-2.json`, y)]); return JSON.parse(fs.readFileSync(o, "utf8")); };
+const two = mergeHide("hide", [hide(3, 1), hide(6, 2)], [hide(3, 1), hide(6, 2)]);
+t("同じ文を別の行で直す 2 件は、まとめない", two.length === 2 && two.map((x) => `${x.line}:${x.occurrence}`).join() === "3:1,6:2");
+const wrong = mergeHide("hide-wrong", [hide(3, 1)], [hide(6, 1)]);
+t("出現の番号の書き違いは、ファイルから数え直して、2 件にする", wrong.length === 2 && wrong[1].occurrence === 2);
+const wide = mergeHide("hide-wide", [hide(3, 1, { quote: "hideLoading(document.body);\n  });\n  done();\n" })], [hide(6, 2)]);
+t("広い引用の指摘があっても、別の行の指摘とまとめない", wide.length === 2);
+const body = "function save() {\n  showLoading(document.body);\n  post().fail(function () {\n    hideLoading(document.body);\n  });\n  done();\n  hideLoading(document.body);\n}";
+w("src/load.js", `${body}\n`);
+const load = (line, occurrence, before, after, quote = before) => ({ ...k, file: "src/load.js", rule_id: "Colors-01", line, occurrence, quote, fix_before: before, fix_after: after });
+const hidden = [load(4, 1, "hideLoading(document.body);", "hideLoading('#main_form');"), load(7, 2, "hideLoading(document.body);", "hideLoading('#main_form');")];
+const shown = mergeHide("show", [load(1, 1, "showLoading(document.body);", "showLoading('#main_form');", body)], hidden);
+t("広い引用の、違う文を直す指摘に、2 か所の指摘が吸収されない", shown.length === 3 && shown.filter((x) => x.fix_before === "hideLoading(document.body);").length === 2);
+const whole = mergeHide("whole", [load(1, 1, body, body.replace("showLoading(document.body)", "showLoading('#main_form')"))], hidden);
+t("関数全体を直す指摘が書き換えない文の指摘は、まとめない", whole.length === 3);
+t("引用の中の 2 行に直す前の文がある指摘は、形の誤りとする", require(path.join(__dirname, "..", "check-findings.js")).problemOf(hide(3, 1, { rule_line: 1, checked_by: ["code"], kind: "replace", quote: "hideLoading(document.body);\n  });\n  done();\n  hideLoading(document.body);" }))?.includes("2 行以上"));
 const styled = (s) => s.replace("<span ", '<span style="width: 16px;" ');
 const sameDecl = mergeIcon("icon-style", [icon("Colors-01", styled(named)), icon("Colors-02", styled(reachable))], [icon("Colors-01", styled(named))]);
 t("宣言が同じで属性が違う案の 2 つの規則は、2 件に分ける", sameDecl.length === 2 && sameDecl.every((x) => !x.related_rules));

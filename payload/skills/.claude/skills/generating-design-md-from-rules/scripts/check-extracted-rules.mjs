@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 4-7 で実行者が書いた、ルールの文書 1 件の決まりの取り出しの結果の JSON を、リファレンス DESIGN.mdの下書きの作り方.md の章「決まりの取り出しの結果の JSON の形」の形と選択肢で確かめ、引用がルールの文書の本文にあるか、重さが read-rule-document.js の重さと食い違わないかを確かめる
-// 引数: "<決まりの取り出しの結果の JSON のパス>" "<step 4-6 が書いた read-rule-document.js の出力の JSON のパス>"
+// 目的: step 4-7 で実行者が書いた、ルールの文書 1 件の決まりの取り出しの結果の JSON を、リファレンス DESIGN.mdの下書きの作り方.md の章「決まりの取り出しの結果の JSON の形」の形と選択肢で確かめ、引用がルールの文書の本文にあるか、重さが read-rule-document.js の重さと食い違わないか、本文のすべての候補が規則か入れなかった決まりか決まりでない文にあるかを確かめ、決まりでない文の一覧を書く
+// 引数: "<決まりの取り出しの結果の JSON のパス>" "<step 4-6 が書いた read-rule-document.js の出力の JSON のパス>" ["<決まりでない文の一覧を書くパス>"]
 // 読むもの: 引数の 2 つの JSON
-// 書くもの: 標準出力に JSON の 1 行(rules は規則の件数、excluded は入れなかった決まりの件数、conflicts は食い違う決まりの組の件数)。外れたときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: 3 つ目の引数のパスに、決まりでない文の一覧(0 件のときは、そのファイルを消す)。標準出力に JSON の 1 行(rules は規則の件数、excluded は入れなかった決まりの件数、conflicts は食い違う決まりの組の件数)。外れたときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は形と選択肢と引用と重さが合う。1 は外れた箇所があるか、「決まらない」を持つ。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -102,10 +102,55 @@ export function problems(result, doc) {
   return out;
 }
 
+// 決まりでない文の理由。決まりが黙って落ちないように、この中の理由だけで外せる。
+export const NOT_RULE_REASONS = ['背景・由来', '印象', '部品の名前の一覧', '使う場所だけ', 'トークンの説明の文', '例', '目次・案内'];
+
+// すべての候補が、規則か、入れなかった決まりか、決まりでない文のどれかにあるかを確かめる。候補を持たない JSON は確かめない。
+export function coverage(result, doc) {
+  if (!Array.isArray(doc.candidates)) return [];
+  const out = [];
+  if (!Array.isArray(result?.決まりでない)) return ['欄「決まりでない」が配列でない'];
+  const byNumber = new Map(doc.candidates.map((c) => [c.番号, c]));
+  const used = new Set();
+  for (const [k, list] of [['規則', result.規則], ['入れなかった決まり', result.入れなかった決まり]]) {
+    (list ?? []).forEach((r, i) => {
+      if (!Array.isArray(r.番号)) { out.push(`${k} ${i + 1} の「番号」が配列でない`); return; }
+      // 番号だけを書いて文が残らないことを防ぐため、番号の文は、引用か追加の引用のどれかと重なる。
+      const quotes = [r.引用, ...(Array.isArray(r.追加の引用) ? r.追加の引用 : [])].map((q) => norm(q)).filter(Boolean);
+      for (const n of r.番号) {
+        used.add(n);
+        const c = byNumber.get(n);
+        const t = c ? norm(c.text) : '';
+        if (c && !quotes.some((q) => t.includes(q) || q.includes(t))) out.push(`${k} ${i + 1} の番号 ${n} の文が、引用にも追加の引用にもない`);
+      }
+    });
+  }
+  const not = new Set();
+  result.決まりでない.forEach((r, i) => {
+    const at = `決まりでない ${i + 1}(番号 ${r.番号})`;
+    if (!NOT_RULE_REASONS.includes(r.理由)) out.push(`${at} の理由「${r.理由}」が、選択肢(${NOT_RULE_REASONS.join('、')})にない`);
+    if (byNumber.get(r.番号)?.weight) out.push(`${at} は強さの語を持つので、規則か入れなかった決まりにする`);
+    if (used.has(r.番号)) out.push(`${at} が、規則か入れなかった決まりにもある`);
+    not.add(r.番号);
+  });
+  const unknown = [...used, ...not].filter((n) => !byNumber.has(n));
+  if (unknown.length) out.push(`ない番号 ${unknown.slice(0, 30).join('、')} を書いている`);
+  const missing = [...byNumber.keys()].filter((n) => !used.has(n) && !not.has(n));
+  if (missing.length) out.push(`どの欄にもない番号が ${missing.length} 件ある(${missing.slice(0, 30).join('、')})`);
+  return out;
+}
+
+// 決まりでないと判断した文を、ユーザーが読めるように、原文と理由の一覧にする。
+export function notRuleList(result, doc) {
+  const byNumber = new Map((doc.candidates ?? []).map((c) => [c.番号, c]));
+  const lines = (result.決まりでない ?? []).map((r) => { const c = byNumber.get(r.番号); return c ? `- ${c.file}:${c.line} 「${c.text}」(理由: ${r.理由})` : null; }).filter(Boolean);
+  return lines.length ? `# 決まりでないと判断した文\n\n${lines.join('\n')}\n` : '';
+}
+
 function main() {
   const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
   const args = process.argv.slice(2);
-  if (args.length !== 2) stop(2, '引数が 2 つでない。', 'node scripts/check-extracted-rules.mjs "<決まりの取り出しの結果の JSON のパス>" "<read-rule-document.js の出力の JSON のパス>" の形で、もう一度実行する。');
+  if (args.length !== 2 && args.length !== 3) stop(2, '引数が 2 つか 3 つでない。', 'node scripts/check-extracted-rules.mjs "<決まりの取り出しの結果の JSON のパス>" "<read-rule-document.js の出力の JSON のパス>" "<決まりでない文の一覧を書くパス>" の形で、もう一度実行する。');
   let result;
   let doc;
   try {
@@ -115,7 +160,11 @@ function main() {
     stop(2, `JSON を読めない(${e.message.split('\n')[0]})。`, '一時フォルダの 2 つの JSON があり、JSON の形かを確かめてから、もう一度依頼する。');
   }
   const p = problems(result, doc);
+  if (!p.length) p.push(...coverage(result, doc));
   if (p.length) stop(1, `決まりの取り出しの結果が、決めた形と合わない(${p.join('。')})。`, 'ルールの文書の決まりの文を、決まりの値の決め方の章で決められる文に直すか、ルールの文書の場所を確かめてから、もう一度依頼する。');
+  const list = args[2] ? notRuleList(result, doc) : '';
+  if (list) fs.writeFileSync(args[2], list);
+  else if (args[2]) fs.rmSync(args[2], { force: true });
   console.log(JSON.stringify({ rules: result.規則.length, excluded: result.入れなかった決まり.length, conflicts: result.食い違う決まりの組.length }));
 }
 

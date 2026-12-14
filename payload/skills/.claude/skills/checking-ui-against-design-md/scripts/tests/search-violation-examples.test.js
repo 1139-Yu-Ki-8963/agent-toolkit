@@ -64,6 +64,12 @@ t("標準出力に件数を出す", r.stdout.includes(`当たった: ${hits.leng
   run(["--design", layout, "--out", o, foot, back, arrow]);
   const two = JSON.parse(fs.readFileSync(o, "utf8"));
   t("同じクラスの使う場所を、ボタンの文字ごとに並べ、コメントの中は拾わず、属性の => で切れない", two.length === 1 && two[0].text.includes("back.html:2 のボタン「戻る」") && two[0].text.includes("arrow.tsx:2 のボタン「登録」") && !two[0].text.includes("旧"));
+  const comp = w("Comp.md", fs.readFileSync(layout, "utf8").replace("## Layout", "## Components").replace("### Layout-13: 登録の主要操作ボタンは画面下部中央に置く", "### Components-01: 主要操作のボタンは画面下部中央に置く"));
+  run(["--design", comp, "--out", o, foot, arrow]);
+  t("規則が Components の節にあっても出す", JSON.parse(fs.readFileSync(o, "utf8")).some((x) => x.rule_id === "Components-01" && x.file === foot));
+  const size = w("Size.md", fs.readFileSync(layout, "utf8").replace("登録の主要操作ボタンは画面下部中央に置く", "ボタンの高さは 44px 以上とする"));
+  run(["--design", size, "--out", o, foot, arrow]);
+  t("位置の語がないボタンの規則では出さない", JSON.parse(fs.readFileSync(o, "utf8")).every((x) => !x.text.includes("ボタンを持つ要素")));
   t("規則の文にボタンがない DESIGN.md では出さない", (() => { run(["--design", design, "--out", o, css, form]); return !JSON.parse(fs.readFileSync(o, "utf8")).some((x) => x.text.includes("ボタンを持つ要素")); })());
 }
 t("引数が足りないと終了コード 2", run(["--design", design, page]).status === 2);

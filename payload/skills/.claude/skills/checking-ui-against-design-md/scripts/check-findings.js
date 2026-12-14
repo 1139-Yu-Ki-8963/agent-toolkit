@@ -33,6 +33,14 @@ function problemOf(item) {
     if (Array.isArray(item.fix_after) ? item.fix_after.some((x) => x.trim() === "") : item.fix_after.trim() === "") return "kind が insert の指摘の fix_after が空";
   }
   if (!Array.isArray(item.checked_by) || item.checked_by.length === 0 || item.checked_by.some((x) => !CHECKED_BY.includes(x))) return "checked_by が code、measure、photo の 1 つ以上の配列でない";
+  // 直すスキルは 1 件で 1 か所を直すので、引用の中の 2 つの行に直す前の文がある指摘は、1 か所ずつに分けて返させる。
+  const before = item.fix_before.replace(/\r\n/g, "\n").trim();
+  if (item.kind === "replace" && before !== "") {
+    const quote = item.quote.replace(/\r\n/g, "\n");
+    const lines = new Set();
+    for (let i = quote.indexOf(before); i >= 0; i = quote.indexOf(before, i + before.length)) lines.add(quote.slice(0, i).split("\n").length);
+    if (lines.size > 1) return "quote の中に fix_before が 2 行以上にある。1 か所につき 1 件に分ける";
+  }
   if (item.decision_needed) {
     if (!Array.isArray(item.fix_after) || item.fix_after.length < 2 || item.fix_after.some((x) => typeof x !== "string")) return "decision_needed が true なのに fix_after が 2 つ以上の文字列の配列でない";
   } else if (typeof item.fix_after !== "string") {
@@ -106,8 +114,30 @@ function placeKey(f) {
   return JSON.stringify([f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
 }
 
+// 直す前の文がある行。引用と直す前の文のどちらかがもう片方を含むときだけ決まる。
+function targetLine(f) {
+  const quote = String(f.quote ?? "").replace(/\r\n/g, "\n");
+  const before = String(f.fix_before ?? "").replace(/\r\n/g, "\n").trim();
+  if (before === "" || !Number.isInteger(f.line)) return null;
+  const linesBefore = (text, i) => text.slice(0, i).split("\n").length - 1;
+  const inQuote = quote.indexOf(before);
+  if (inQuote >= 0) return f.line + linesBefore(quote, inQuote);
+  const inBefore = quote.trim() === "" ? -1 : before.indexOf(quote.trim());
+  return inBefore >= 0 ? f.line - linesBefore(before, inBefore) : null;
+}
+
+// 同じ文を別の行で直す 2 件。1 件にまとめると、片方の行が直らずに残る。
+function otherPlace(a, b) {
+  const x = targetLine(a);
+  const y = targetLine(b);
+  // 引用が同じで出現の番号も同じ 2 件は、line の書き違いなので、同じ箇所とする。
+  if (squash(a.quote) === squash(b.quote) && a.occurrence === b.occurrence) return false;
+  return x !== null && y !== null && x !== y && squash(a.fix_before) === squash(b.fix_before);
+}
+
 function sameFix(a, b) {
   if (("url" in a) !== ("url" in b)) return false;
+  if (!("url" in a) && otherPlace(a, b)) return false;
   // 案の順と、空白の並びと書き方の違いを、違う直しとしないため、案の鍵を並べ替えた集まりで比べる。
   // 違う規則の 2 件の比べ方は、merge-findings.js のまとめ方にそろえる。
   const key = a.rule_id === b.rule_id ? optionKey : strictKey;
@@ -220,4 +250,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { problemOf, insertProblemOf, checkFile, squash, optionsOf, valueKey, optionKey, strictKey, undefinedVars, varProblemOf, placeKey, duplicates };
+module.exports = { problemOf, insertProblemOf, checkFile, squash, optionsOf, valueKey, optionKey, strictKey, otherPlace, undefinedVars, varProblemOf, placeKey, duplicates };

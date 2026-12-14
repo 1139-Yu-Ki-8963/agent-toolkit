@@ -40,6 +40,25 @@ test('正しい直しの案は 0 で、「合格: 」の 1 行を出す', () => 
   assert.match(r.stdout, /^合格: 画面のファイル 1 件、直す指摘 3 件\(決められない 1 件\)、直さない指摘 1 件/);
 });
 
+test('指摘の行の範囲の中に、直さない同じ文が残るときは、残る箇所を出して 残った箇所.json に書く', () => {
+  const d = make();
+  const page = path.join(d, 'save.js');
+  // 失敗のときと成功のときに、同じ 1 行がある関数。
+  fs.writeFileSync(page, 'function save() {\r\n  post().fail(function () {\r\n    hideLoading(document.body);\r\n  });\r\n  done();\r\n  hideLoading(document.body);\r\n}\r\n');
+  const edit = (occurrence) => ({ numbers: [1], quote: 'hideLoading(document.body);', occurrence, before: 'hideLoading(document.body);', after: "hideLoading('#main_form');" });
+  const plan = (edits) => { const e = path.join(d, 'e.json'); fs.writeFileSync(e, JSON.stringify(edits)); fs.writeFileSync(path.join(d, '直しの案.json'), JSON.stringify({ folder: '/r', project: d, files: [{ path: page, file: 'save.js', guessed: false, status: '書く', edits: e, fixes: [{ number: 1, line: 3, change: 'x' }] }], unresolved: [], skip: [], no_recommended: [], skip_rows: [] })); };
+  fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify({ fix: [1], skip: [], plans: {}, places: { 1: { line: 3, line_end: 6, before: 'hideLoading(document.body);' } } }));
+  plan([edit(1)]);
+  let r = run(d);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('残る箇所: 指摘 1 の範囲(3〜6 行目)の save.js の 6 行目'), r.stdout);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, '残った箇所.json'), 'utf8')).map((x) => x.rest), [[6]]);
+  plan([edit(1), edit(2)]);
+  r = run(d);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!r.stdout.includes('残る箇所'), r.stdout);
+});
+
 test('related_rules で同じ番号を 2 回持つ skip も、選んだ指摘の直さない番号と同じとみなす', () => {
   const d = make();
   const p = JSON.parse(fs.readFileSync(path.join(d, '直しの案.json'), 'utf8'));

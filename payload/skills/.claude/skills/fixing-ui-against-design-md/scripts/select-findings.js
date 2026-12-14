@@ -86,6 +86,9 @@ const rank = (n) => (byNumber.get(n).weight === "直す" ? 0 : 1);
 const out = { fix: [...fix].sort((a, b) => rank(a) - rank(b) || a - b), skip: [...skip].sort((a, b) => a[0] - b[0]).map(([number, reason]) => ({ number, reason })), plans: Object.fromEntries(Object.entries(plans).filter(([n]) => fix.has(Number(n)))) };
 // 親が直しの報告に、案 1 で直した番号を書けるように、「勧める案で」の印があれば、勧める案のない番号を小さい順に並べて no_recommended にする
 if (useRec) out.no_recommended = noRec.sort((a, b) => a - b);
+// 行の範囲が 2 行以上の指摘は、範囲の中に同じ文が残らないかを check-fix-plan.mjs が確かめるので、範囲と直す前の文を渡す
+const places = Object.fromEntries(out.fix.map((n) => byNumber.get(n)).filter((e) => e && e.line_end > e.line && typeof e.fix_before === "string" && e.fix_before.trim() !== "").map((e) => [e.number, { line: e.line, line_end: e.line_end, before: e.fix_before }]));
+if (Object.keys(places).length) out.places = places;
 // 親と結果を確かめるスクリプトが結果を JSON として読めるように、選んだ指摘の JSON のファイルに書き、標準出力にも 1 行で出す
 try { fs.writeFileSync(outPath, JSON.stringify(out) + "\n"); } catch { console.error(`選んだ指摘の JSON を書けない: ${outPath}\n理由: ${outPath} に書けない。\nユーザーが次にすること: 一時フォルダに書けるかを確かめてから、もう一度返事をする。`); process.exit(2); }
 console.log(JSON.stringify(out));

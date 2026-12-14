@@ -26,6 +26,10 @@ const fixes = p.files.flatMap((f) => arr(f.fixes).map((x) => ({ ...x, file: f.fi
 const out = [];
 out.push(fixes.length ? `${fixes.map((x) => x.number).join('、')} を直しました。` : '直した指摘は 0 件です。');
 for (const x of fixes) out.push(`${x.number}. ${x.file}:${x.line} ${x.change}${x.guessed ? '(推し量ったファイル)' : ''}`);
+// 指摘の行の範囲の中に直していない同じ文があるときは、ユーザーに決めてもらう。
+let left = [];
+try { left = JSON.parse(fs.readFileSync(path.join(tmp, '残った箇所.json'), 'utf8')); } catch { left = []; }
+for (const x of arr(left)) out.push(`指摘 ${x.number} は 1 か所だけを直しました。範囲(直す前の ${x.line}〜${x.line_end} 行目)の ${x.file} の ${join(x.rest)} 行目(直す前の行の番号)に同じ文が残っています。直すかどうかを決めてください。`);
 if (arr(p.no_recommended).length) out.push(`勧める案が指摘の一覧にないため案 1 で直した指摘: ${join(arr(p.no_recommended))}`);
 out.push(`変更なし(直し済み)のファイル: ${join(p.files.filter((f) => f.status === '変更なし').map((f) => f.path))}`);
 out.push(`確かめのコマンド: ${join(checks.map((c) => `\`${c.command}\`(終了コード ${c.code})`))}`);

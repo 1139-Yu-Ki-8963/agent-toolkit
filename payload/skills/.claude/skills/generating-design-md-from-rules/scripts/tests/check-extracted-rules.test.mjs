@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { problems } from '../check-extracted-rules.mjs';
+import { problems, coverage, notRuleList } from '../check-extracted-rules.mjs';
 
 const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-extracted-rules.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-check-extracted-'));
@@ -25,6 +25,20 @@ const ok = { 規則: [rule(), rule({ 置く節: 'Colors', 引用: '本文のテ�
 
 test('合う結果は、外れた箇所が 0 件', () => {
   assert.deepEqual(problems(ok, doc), []);
+});
+
+test('すべての候補が、規則か入れなかった決まりか決まりでない文にないと外れる', () => {
+  const c = (番号, text, weight = '') => ({ 番号, file: 'button.md', line: 番号, text, weight });
+  const d = { ...doc, candidates: [c(1, '塗りボタンは、原則として 1 画面に 1 つとします。', 'できれば直す'), c(2, '本文のテキストには、Sumi-900 を使用します。'), c(3, '権限のない操作は画面仕様に明記する。'), c(4, 'このページは色の説明です。')] };
+  const make = (extra = {}) => ({ 規則: [rule({ 番号: [1] }), rule({ 置く節: 'Colors', 引用: '本文のテキストには、Sumi-900 を使用します。', 重さ: '直す', 確かめる場所: 'コード', 番号: [2] })], 入れなかった決まり: [{ 引用: '権限のない操作は画面仕様に明記する。', 理由: 'x', 番号: [3] }], 食い違う決まりの組: [], 決まりでない: [{ 番号: 4, 理由: '背景・由来' }], ...extra });
+  assert.deepEqual(coverage(make(), d), []);
+  assert.match(coverage(make({ 入れなかった決まり: [] }), d).join(), /どの欄にもない番号が 1 件ある\(3\)/);
+  assert.match(coverage(make({ 決まりでない: [{ 番号: 4, 理由: '不要' }] }), d).join(), /理由「不要」/);
+  assert.match(coverage(make({ 規則: [], 決まりでない: [{ 番号: 4, 理由: '例' }, { 番号: 1, 理由: '例' }, { 番号: 2, 理由: '例' }] }), d).join(), /強さの語を持つ/);
+  assert.match(coverage(make({ 決まりでない: [{ 番号: 4, 理由: '例' }, { 番号: 9, 理由: '例' }] }), d).join(), /ない番号 9/);
+  assert.match(coverage(make({ 入れなかった決まり: [{ 引用: '権限のない操作は画面仕様に明記する。', 理由: 'x', 番号: [3, 4] }], 決まりでない: [] }), d).join(), /番号 4 の文が、引用にも追加の引用にもない/);
+  assert.deepEqual(coverage(make({ 入れなかった決まり: [{ 引用: '権限のない操作は画面仕様に明記する。', 追加の引用: ['このページは色の説明です。'], 理由: 'x', 番号: [3, 4] }], 決まりでない: [] }), d), []);
+  assert.ok(notRuleList(make(), d).includes('button.md:4 「このページは色の説明です。」(理由: 背景・由来)'));
 });
 
 test('選択肢にない値と「決まらない」と空の欄を見つける', () => {

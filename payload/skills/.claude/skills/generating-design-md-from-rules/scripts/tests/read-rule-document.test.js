@@ -98,6 +98,16 @@ test("表の見出しの行と区切りの行は拾わず、表の中身の行�
   assert.deepStrictEqual(JSON.parse(r.stdout).sentences.map((s) => s.line), [5]);
 });
 
+test("本文の 1 文ずつを、番号を持つ候補にし、見出しと表の見出しの行は外す", () => {
+  const f = path.join(D, "cand.md");
+  fs.writeFileSync(f, "# 権限\n\n権限がないときは非表示にする。サーバーのエラーは画面の上に出す。\n\n| 用途 | 推奨クラス |\n|---|---|\n| 登録 | btn |\n\n---\n");
+  const h = path.join(D, "cand.html");
+  fs.writeFileSync(h, "<head><title>t</title></head>\n<h2>見出し</h2>\n<p>画面仕様に明記する。</p>\n");
+  const run = (x) => JSON.parse(spawnSync(process.execPath, [S, x, "--fallback", "x"], { encoding: "utf8" }).stdout).candidates;
+  assert.deepStrictEqual(run(f).map((c) => [c.番号, c.line, c.text]), [[1, 3, "権限がないときは非表示にする。"], [2, 3, "サーバーのエラーは画面の上に出す。"], [3, 7, "| 登録 | btn |"]]);
+  assert.deepStrictEqual(run(h).map((c) => c.text), ["画面仕様に明記する。"]);
+});
+
 test("--project と --source を渡すと source を出し、片方だけなら終了コード 2", () => {
   const p = path.join(D, "proj");
   fs.mkdirSync(path.join(p, "docs"), { recursive: true });

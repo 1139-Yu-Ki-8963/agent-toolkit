@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、React の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px のない数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる。あわせて、ボタンの位置の決まり(規則の文に「ボタン」か button を持つ Layout の規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す
+// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、React の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px のない数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
 // 読むもの: <DESIGN.md のパス>、画面のファイル
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
@@ -134,10 +134,15 @@ function buttonUses(name, screens) {
   return [...found.values()];
 }
 
+// ボタンの位置の決まりは、DESIGN.md を作るたびに置く節が変わるので、節でなく規則の文で決める。ボタンの大きさや数の決まりを除くため、位置の語も見る。
+function isPlacementRule(rule) {
+  const text = rule.text ?? "";
+  return /ボタン|\bbutton/i.test(text) && /中央|左|右|端|上部|下部|配置|置く|揃え|そろえ|並べ|\b(?:center|left|right|align)/i.test(text);
+}
+
 function buttonPlacementHits(rules, files) {
   // 照合の束は、確かめる場所が「画面」の規則もコードの照合に渡すので、確かめる場所では絞らない。
-  // ボタンの大きさや数の決まりには行を付けないため、規則の文が位置の語を持つものに絞る。
-  const targets = rules.filter((r) => /^Layout/.test(r.id) && /ボタン|button/i.test(r.text) && /中央|左|右|端|上部|下部|配置|置く|揃え|そろえ|並べ|center|left|right|align/i.test(r.text));
+  const targets = rules.filter(isPlacementRule);
   if (targets.length === 0) return [];
   // コメントの中のボタンを拾わないため、HTML のコメントは、行の番号を保って改行だけにする。
   const read = (file) => ({ file, text: fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, "")) });
@@ -197,4 +202,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { patternsOf, search };
+module.exports = { patternsOf, search, isPlacementRule, STYLE_FILE };

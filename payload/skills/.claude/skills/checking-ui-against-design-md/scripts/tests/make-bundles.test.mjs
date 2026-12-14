@@ -76,6 +76,18 @@ test('下調べで当たった箇所は、その規則の節をそのファイ�
   assert.deepEqual(r.bundles[0].hits, [hits[0]]);
 });
 
+test('ボタンの位置の規則を持つ節は、見た目のファイルと、下調べで当たったファイルに足す', () => {
+  const rules = [...RULES, { id: 'Components-05', section: 'Components', where: 'コード', text: '主要操作のボタンは画面下部中央に置く' }];
+  const css = '/app/src/common.css';
+  const hits = [{ rule_id: 'Components-05', file: css, line: 4, text: 'x' }, { rule_id: 'Components-05', file: f('b'), line: 2, text: 'y' }];
+  const r = run({ pairs: [{ file: css, sections: ['Colors'] }, { file: f('b'), sections: ['Colors'] }, { file: f('c'), sections: ['Colors'] }], rules, hits });
+  assert.equal(r.status, 0, r.stderr);
+  const sections = Object.fromEntries(r.bundles[0].files.map((x) => [x.file, x.sections]));
+  assert.deepEqual(sections, { [css]: ['Colors', 'Components'], [f('b')]: ['Colors', 'Components'], [f('c')]: ['Colors'] });
+  assert.ok(r.bundles[0].code_rules.includes('Components-05'));
+  assert.equal(r.bundles[0].hits.length, 2);
+});
+
 const stop = (r, code, reason) => {
   assert.equal(r.status, code, r.stderr);
   const lines = r.stderr.trim().split('\n');
