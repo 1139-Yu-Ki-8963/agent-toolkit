@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、React の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px のない数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる
+// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、React の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px のない数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる。あわせて、ボタンの位置の決まり(規則の文に「ボタン」か button を持つ Layout の規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
 // 読むもの: <DESIGN.md のパス>、画面のファイル
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常(当たった箇所が 0 件のときも 0)。2 は呼び出しの誤りか、ファイルを読めない
 const fs = require("fs");
+const path = require("path");
 const { readDesign } = require("./merge-findings.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/search-violation-examples.js があるかと、DESIGN.md と画面のファイルを読めるかを確かめてから、もう一度依頼する。`); };
@@ -53,6 +54,113 @@ function patternsOf(bad) {
   return out;
 }
 
+// ボタンの位置の決まりは、違反の例のコードを持たないことが多く、CSS の行だけではその指定がボタンを入れる要素に当たると分からない。大きな CSS で照合者が見落とさないように、位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。
+const STYLE_FILE = /\.(?:css|scss|less)$/i;
+const PLACING = /(?<![\w-])(text-align|float|justify-content|justify-self|align-self|align-items|margin(?:-left|-right|-inline[\w-]*)?)\s*:\s*([^;{}]+)/gi;
+// 開きタグの属性。引用符、JSX の {}、<% %> の中の ">" (onClick={() => …} など)でタグが終わったとみなさないため、まとめて読む。
+const ATTR = `(?:"[^"]*"|'[^']*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|<%[\\s\\S]*?%>|[^<>"'{}])`;
+const BUTTON = new RegExp(`<button\\b${ATTR}*>([\\s\\S]*?)</button>|<input\\b${ATTR}*?\\btype\\s*=\\s*["'](?:submit|button|reset)["']${ATTR}*>|<Button\\b${ATTR}*?(?:/>|>([\\s\\S]*?)</Button>)`, "i");
+
+function places(prop, value) {
+  if (/^margin/i.test(prop)) return /\bauto\b/i.test(value);
+  if (/^text-align$/i.test(prop)) return /\b(?:left|right|center|start|end)\b/i.test(value);
+  return !/\b(?:none|inherit|initial|unset)\b/i.test(value);
+}
+
+// CSS の指定ごとに、セレクタと行を出す。コメントは、行の番号を保つため、改行を残して空白にする。
+function placingRules(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  const out = [];
+  const stack = [];
+  let from = 0;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    if (c !== "{" && c !== "}" && c !== ";" && i !== text.length) continue;
+    const part = text.slice(from, i);
+    if (c === "{") stack.push(part.trim());
+    else {
+      const selector = [...stack].reverse().find((s) => !s.startsWith("@"));
+      for (const m of part.matchAll(PLACING)) {
+        if (!selector || !places(m[1], m[2])) continue;
+        out.push({ selector: selector.replace(/\s+/g, " "), decl: `${m[1]}: ${m[2].trim()}`, line: text.slice(0, from + m.index).split("\n").length });
+      }
+      if (c === "}") stack.pop();
+    }
+    from = i + 1;
+  }
+  return out;
+}
+
+// セレクタが指す要素のクラスと id。最後の部分にないとき(「.foot td」)は、手前のクラスと id を使う。
+function namesOf(selector) {
+  return selector.split(",").flatMap((s) => {
+    const parts = s.trim().split(/[\s>+~]+/).reverse();
+    const hit = parts.map((p) => p.match(/[.#][\w-]+/g)).find(Boolean);
+    return hit ?? [];
+  });
+}
+
+// 開きタグの要素の中身(同じ名前の閉じタグまで)を返す。
+function elementAt(text, at, tag) {
+  const re = new RegExp(`<(/?)${tag}(?![\\w.-])${ATTR}*?(/?)>`, "g");
+  re.lastIndex = at;
+  let depth = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m[1]) depth--;
+    else if (!m[2]) depth++;
+    if (depth <= 0) return text.slice(at, re.lastIndex);
+  }
+  return text.slice(at, at + 2000);
+}
+
+// クラスか id を持つ要素のうち、中にボタンがある箇所を、ボタンの文字が違うものから 3 件まで返す。最初の 1 件だけだと、同じクラスを「戻る」と「登録」に使う共通の CSS で、「登録」の違反を照合者が見ないため。
+function buttonUses(name, screens) {
+  const found = new Map();
+  const attr = name[0] === "." ? "class(?:Name)?" : "id";
+  const word = esc(name.slice(1));
+  const open = new RegExp(`<([A-Za-z][\\w.-]*)\\b${ATTR}*?\\b${attr}\\s*=\\s*\\{?\\s*(["'\`])(?:(?!\\2)[^<>])*?(?<![\\w-])${word}(?![\\w-])`, "g");
+  // CSS Modules の className={styles.name} と className={styles['name']}。
+  const module = name[0] === "." ? new RegExp(`<([A-Za-z][\\w.-]*)\\b${ATTR}*?\\bclassName\\s*=\\s*\\{[^{}<>]*?(?:\\.|\\[["'])${word}(?![\\w-])`, "g") : null;
+  for (const { file, text } of screens) {
+    for (const m of [...text.matchAll(open), ...(module ? text.matchAll(module) : [])]) {
+      const button = elementAt(text, m.index, esc(m[1])).match(BUTTON);
+      if (!button) continue;
+      const value = button[0].match(/\bvalue\s*=\s*["']([^"']*)["']/);
+      const label = (button[1] ?? button[2] ?? value?.[1] ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
+      if (!found.has(label)) found.set(label, `${path.basename(file)}:${text.slice(0, m.index).split("\n").length} のボタン「${label}」`);
+      if (found.size === 3) return [...found.values()];
+    }
+  }
+  return [...found.values()];
+}
+
+function buttonPlacementHits(rules, files) {
+  // 照合の束は、確かめる場所が「画面」の規則もコードの照合に渡すので、確かめる場所では絞らない。
+  // ボタンの大きさや数の決まりには行を付けないため、規則の文が位置の語を持つものに絞る。
+  const targets = rules.filter((r) => /^Layout/.test(r.id) && /ボタン|button/i.test(r.text) && /中央|左|右|端|上部|下部|配置|置く|揃え|そろえ|並べ|center|left|right|align/i.test(r.text));
+  if (targets.length === 0) return [];
+  // コメントの中のボタンを拾わないため、HTML のコメントは、行の番号を保って改行だけにする。
+  const read = (file) => ({ file, text: fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, "")) });
+  const screens = files.filter((f) => !STYLE_FILE.test(f)).map(read);
+  const uses = new Map();
+  const hits = [];
+  // HTML や .vue の中の <style> も見る。行の番号を保つため、<style> の外は改行だけを残す。
+  const inline = screens.filter((s) => /<style\b/i.test(s.text)).map((s) => ({ file: s.file, text: s.text.split(/(<style\b[^>]*>[\s\S]*?<\/style>)/i).map((p, i) => (i % 2 ? p.replace(/^<style\b[^>]*>|<\/style>$/gi, "") : p.replace(/[^\n]/g, ""))).join("") }));
+  for (const { file, text } of [...files.filter((f) => STYLE_FILE.test(f)).map(read), ...inline]) {
+    for (const r of placingRules(text)) {
+      for (const name of namesOf(r.selector)) {
+        if (!uses.has(name)) uses.set(name, buttonUses(name, screens));
+        const use = uses.get(name);
+        if (use.length === 0) continue;
+        const note = `${r.selector.slice(0, 60)} { ${r.decl} } はボタンを持つ要素に当たる(${use.join("、")})`;
+        for (const t of targets) hits.push({ rule_id: t.id, file, line: r.line, text: note });
+        break;
+      }
+    }
+  }
+  return hits;
+}
+
 function search(rules, files) {
   // 画面だけで確かめる規則をコードで探さないため、確かめる場所に「コード」を含む規則だけを選ぶ。
   const targets = rules.filter((r) => /コード/.test(r.where)).map((r) => ({ id: r.id, res: patternsOf(r.bad) })).filter((t) => t.res.length > 0);
@@ -62,7 +170,7 @@ function search(rules, files) {
       for (const t of targets) if (t.res.some((re) => re.test(text))) hits.push({ rule_id: t.id, file, line: i + 1, text: text.trim().slice(0, 200) });
     });
   }
-  return hits;
+  return [...hits, ...buttonPlacementHits(rules, files)];
 }
 
 function parseArgs(argv) {

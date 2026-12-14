@@ -38,6 +38,34 @@ const hits = r.status === 0 ? JSON.parse(fs.readFileSync(out, "utf8")) : [];
 t("確かめる場所がコードの規則と、確かめる場所の行がない規則(コードと画面とする)の当たりを、規則の番号、ファイル、行、行の文で出す", hits.some((h) => h.rule_id === "Colors-01" && h.line === 3 && h.file === page && h.text === "color: '#a0522d',") && hits.some((h) => h.rule_id === "Shapes-01" && h.line === 2));
 t("確かめる場所が画面の規則は検索しない", !hits.some((h) => h.rule_id === "Colors-02"));
 t("標準出力に件数を出す", r.stdout.includes(`当たった: ${hits.length} 件`));
+{
+  const layout = w("Layout.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#0017C1\"", "---", "", "## Layout", "",
+    "### Layout-13: 登録の主要操作ボタンは画面下部中央に置く", "- 出典: S1 「x」", "- 重さ: 直す", "- 合格の例: a", "- 違反の例: ボタンを右に置く", ""].join("\n"));
+  // 数千行の CSS の冒頭の指定と、ボタンを持たない要素の指定と、ボタンに当たらない値を混ぜる。
+  const filler = Array.from({ length: 1000 }, (_, i) => `.list-${i} {\r\n  text-align: right;\r\n}`).join("\r\n");
+  const css = w("big/common.css", `/* a { float: right; } */\r\n.a1 {\r\n  margin-top: 8px;\r\n  text-align: right !important;\r\n}\r\n@media (max-width: 600px) {\r\n  .wrap > .a2 td { float: right }\r\n}\r\n#a3, .none { justify-content: flex-end; }\r\n.a1 { margin: 0; }\r\n${filler}\r\n`);
+  const form = w("big/edit.html", '<div class="x a1">\n  <div>\n    <span>a</span>\n  </div>\n  <button type="submit">登録</button>\n</div>\n<div class="list-1">文字</div>\n<table class="a2"><tr><td><input type="button" value="更新"></td></tr></table>\n');
+  const tsx = w("big/Edit.tsx", "export const E = () => (\n  <div id=\"a3\">\n    <Button onClick={() => save()}>保存</Button>\n  </div>\n)\n");
+  const o = path.join(D, "place.json");
+  const p = run(["--design", layout, "--out", o, css, form, tsx]);
+  const h = p.status === 0 ? JSON.parse(fs.readFileSync(o, "utf8")) : [];
+  t("大きな CSS の冒頭の、ボタンを持つ要素の位置の指定を、使う場所と一緒に出す", h.some((x) => x.rule_id === "Layout-13" && x.file === css && x.line === 4 && x.text.includes("text-align: right") && x.text.includes("edit.html:1") && x.text.includes("登録")));
+  t("@media の中と、id の指定も出し、ボタンを持たない要素とコメントと位置を決めない値は出さない", h.map((x) => x.line).join() === "4,7,9");
+  const vue = w("big/Form.vue", '<template>\n  <div class="foot">\n    <button>登録</button>\n  </div>\n</template>\n<style scoped>\n.foot { align-items: flex-end; }\n</style>\n');
+  const mod = w("big/a.module.css", ".actions {\n  justify-content: flex-end;\n}\n");
+  const jsx = w("big/Mod.tsx", 'export const M = () => (\n  <div className={styles.actions}>\n    <button type="submit">更新</button>\n  </div>\n)\n');
+  const screenRule = w("Screen.md", fs.readFileSync(layout, "utf8").replace("- 重さ: 直す", "- 重さ: 直す\n- 確かめる場所: 画面"));
+  run(["--design", screenRule, "--out", o, vue, mod, jsx]);
+  const more = JSON.parse(fs.readFileSync(o, "utf8"));
+  t("確かめる場所が画面の規則でも出し、ファイルの中の <style> と CSS Modules の指定も出す", more.some((x) => x.file === vue && x.line === 7) && more.some((x) => x.file === mod && x.line === 2 && x.text.includes("Mod.tsx:2")));
+  const foot = w("big/foot.css", ".foot { text-align: right; }\n");
+  const back = w("big/back.html", '<!-- <div class="foot"><button>旧</button></div> -->\n<div class="foot"><button>戻る</button></div>\n');
+  const arrow = w("big/arrow.tsx", 'export const A = () => (\n  <div onClick={() => x()} className="foot">\n    <button onClick={() => save()}>登録</button>\n  </div>\n)\n');
+  run(["--design", layout, "--out", o, foot, back, arrow]);
+  const two = JSON.parse(fs.readFileSync(o, "utf8"));
+  t("同じクラスの使う場所を、ボタンの文字ごとに並べ、コメントの中は拾わず、属性の => で切れない", two.length === 1 && two[0].text.includes("back.html:2 のボタン「戻る」") && two[0].text.includes("arrow.tsx:2 のボタン「登録」") && !two[0].text.includes("旧"));
+  t("規則の文にボタンがない DESIGN.md では出さない", (() => { run(["--design", design, "--out", o, css, form]); return !JSON.parse(fs.readFileSync(o, "utf8")).some((x) => x.text.includes("ボタンを持つ要素")); })());
+}
 t("引数が足りないと終了コード 2", run(["--design", design, page]).status === 2);
 t("ない画面のファイルは終了コード 2", run(["--design", design, "--out", out, path.join(D, "none.tsx")]).status === 2);
 {
