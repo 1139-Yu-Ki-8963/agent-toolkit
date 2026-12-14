@@ -75,7 +75,7 @@ skills/summarizing-logs を規約集と雛形に照合して。
 | `scripts/check-frontmatter.mjs` | SKILL.md のフロントマターが、規約集 skill-writing-rule の規則「SKILL.md のフロントマターが持つ情報」の機械で決まる行と、規則「スキルの名前の最初の語のあとの語」に合うかを確かめる。 | 3-5 |
 | `scripts/check-required-lines.mjs` | SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の語と、phase の章と assets/進め役/流れ.md の中止の文と行き先の形、前提ツールの表か「なし」と、その表の列と値とインストールの方法の 3 つの行を持つかを確かめる。 | 3-5 |
 | `scripts/check-fixed-phases.mjs` | SKILL.md の先頭の phase 1 と最後の phase「最終出力の確認とユーザーへの完了の報告」の名前と step の見出しと、【】の行を持たない固定の step の本文の文が雛形の本文と一致するかと、phase の見出しの直後の「合格の条件:」の 1 行と、assets/合格の条件.md の phase ごとの章と行の形と固定の phase の文と、step 2-1「依頼を読み取る」と聞き取りの step 2-2 の見出しと、作業の開始の宣言を出す step を確かめる。 | 3-5 |
-| `scripts/check-danger-patterns.mjs` | SKILL.md、references/ のファイル、scripts/ と scripts/tests/ の直下のスクリプトが、MCP のツールの内部の名前、使わない語、秘密の値、例示用でない URL のドメイン、個人の情報、行末の CR、見えない文字、組み立てた文字列を実行する書き方を持たないかを確かめる。 | 3-5 |
+| `scripts/check-danger-patterns.mjs` | SKILL.md、references/ のファイル、scripts/ と scripts/tests/ の直下のスクリプトが、MCP のツールの内部の名前、使わない語、秘密の値、例示用のドメインでも references の章「取得先と出典のドメイン」に並べたドメインでもない URL のドメイン、個人の情報、行末の CR、見えない文字、組み立てた文字列を実行する書き方を持たないかを確かめる。 | 3-5 |
 | `scripts/next.mjs` | 進め役として、`assets/進め役/流れ.md` の step を、渡された番号の step から順に実行し、`SKILL.md` にある step で止まる | SKILL.md にない番号の step のすべて |
 
 ## phase 1 全スキル共通の決まりの読み込み
