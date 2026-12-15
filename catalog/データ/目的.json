@@ -48,6 +48,11 @@
             "setting-up-e2e-test-data",
             "automating-e2e-test-execution"
           ],
+          "finals": [
+            "e2e/reports/結果-<工程>-<番号>.html",
+            "e2e/cases/<工程>/結果-<番号>.md",
+            "e2e/cases/<工程>/仕分け.md"
+          ],
           "rules": [],
           "after": [
             "テストケースを作る"

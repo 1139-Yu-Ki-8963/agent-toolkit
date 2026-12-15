@@ -322,7 +322,12 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
   const covered = new Set(allGoals.filter((x) => after.includes(x.name)).flatMap((x) => x.flow.map((y) => typeof y === "string" ? y : y.s).filter(Boolean)));
   rels.filter((r) => flowSkills.includes(r.to) && !flowSkills.includes(r.from) && (r.kind === "受け渡し" || r.kind === "部品として使う") && !covered.has(r.from))
     .forEach((r) => errors.push(`目的「${g.name}」の ${r.to} は、流れの外の ${r.from} から「${r.output}」を受け取るが、${r.from} を流れに入れるか、${r.from} を持つ目的を after に挙げていません。`));
-  return { name: g.name, line: g.line, after, steps, rules, rulesNote: "この目的の作業で守る規約です。" };
+  // できあがるもの: finals があれば、その名前を書いた順に出し、なければ、流れの最後のスキルの出力を出す
+  const skillOuts = steps.flatMap((s) => s.s ? s.outs : []);
+  (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
+  const lastStep = [...steps].reverse().find((s) => s.s);
+  const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
+  return { name: g.name, line: g.line, after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
 }) }));
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
@@ -340,7 +345,7 @@ const htmlList = `<!doctype html>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F3F4F6;--sf:#FFFFFF;--ink:#1F2937;--sub:#4B5563;--mid:#374151;--line:#D1D5DB;--edge:#6B7280;--tag:#E5E7EB;--ac:#1D4ED8;--other:#1E40AF}
+:root{--bg:#F3F4F6;--sf:#FFFFFF;--ink:#1F2937;--sub:#4B5563;--mid:#374151;--line:#D1D5DB;--edge:#6B7280;--tag:#E5E7EB;--ac:#1D4ED8}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",sans-serif}
 .mono{font-family:"JetBrains Mono",monospace}
@@ -415,19 +420,67 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .x{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .x:hover{background:var(--tag)}
 .db{flex:1;min-height:0;overflow-y:auto}
-.flow{overflow-x:auto;padding:28px}
-.row{display:flex;align-items:flex-start;width:max-content}
-.arrow{flex:none;width:168px;height:210px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.arrow .up{min-height:51px;display:flex;align-items:flex-end;justify-content:center}
-.arrow .up span{font-size:12px;line-height:1.4;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
-.arrow .ln{display:flex;align-items:center}
-.arrow .ln div{flex:1;border-top:2px solid #4B5563}
-.arrow.none .ln div{border-top-style:dashed}
-.arrow .dn{min-height:51px;font-size:12px;line-height:1.4;text-align:center;color:var(--sub)}
+.made{padding:24px 28px 0;display:flex;flex-direction:column;gap:12px}
+.shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.shead h3,.pcol h3{margin:0;font-size:18px}
+.shead span{font-size:13px;color:var(--sub)}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.fcard{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:2px solid var(--line);border-radius:12px;cursor:pointer}
+.fcard.sel{border-color:#1D4ED8;box-shadow:0 0 0 3px #DBEAFE}
+.pic{height:150px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:8px;color:#9CA3AF}
+.paper{width:78%;height:126px;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden;background:var(--sf);border:1px solid var(--line);border-radius:4px}
+.paper.bubble{height:auto;border:2px solid #9CA3AF;border-radius:16px}
+.bar{display:block;flex:none;height:6px;border-radius:3px;background:#E5E7EB}
+.bar.head{height:8px;background:#9CA3AF}
+.bar.wave{height:0;border-top:3px dotted #B45309}
+.tabs{display:flex;gap:4px}
+.tb{flex:1;max-width:48px;height:8px;border-radius:2px;background:#E5E7EB}
+.tb.on{background:#1D4ED8}
+.trow{display:flex;align-items:center;gap:8px}
+.trow .bar{flex:1}
+.res{flex:none;width:44px;text-align:center;font-size:10px;font-weight:700;line-height:16px;border-radius:3px;background:#E5E7EB;color:#374151}
+.res.ok{background:#DCFCE7;color:#14532D}
+.res.ng{background:#FEE2E2;color:#7F1D1D}
+.ic{display:inline-flex;flex:none}
+.kline{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kline .tag{align-self:center}
+.how,.fdesc{font-size:12px;line-height:1.5;color:var(--sub)}
+.fname{font-size:13px;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start;padding:24px 28px}
+.fcol,.pcol{display:flex;flex-direction:column;min-width:0}
+.pcol{gap:10px}
+.fcol .shead{margin-bottom:12px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px}
+.legend>span{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.after{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;color:var(--sub)}
+.step{display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:var(--sf);border:1.5px solid #6B7280;border-radius:12px}
+.step.human{border:2px dashed #6B7280}
+.stop{display:flex;gap:12px;align-items:flex-start}
+.no{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:#1F2937;color:#FFFFFF;font-size:14px;font-weight:700}
+.human .no{background:#FFFFFF;color:#1F2937;border:1px solid #6B7280}
+.snm{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.snm .ja{font-size:15px;font-weight:700;line-height:1.4}
+.snm .sid{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.snm .wk{display:flex;gap:6px;font-size:12px;line-height:1.4;color:var(--sub)}
+.snm .on{font-size:12px;font-weight:700;color:var(--mid)}
+.guide{flex:none;display:inline-flex;align-items:center;min-height:24px;font-size:12px}
+.ocs{display:flex;flex-wrap:wrap;gap:8px;padding-left:44px}
+.oc{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;padding:4px 10px;font:inherit;font-size:12px;text-align:left;overflow-wrap:anywhere;color:var(--ink);background:var(--sf);border:2px solid var(--line);border-radius:8px;cursor:pointer}
+.done{flex:none;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border-radius:4px;background:#1D4ED8;color:#FFFFFF}
+.link{margin-left:24px;padding:8px 0 8px 14px;border-left:2px solid #9CA3AF;font-size:12px;line-height:1.7;color:var(--sub)}
+.tree{display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--sf);border:1px solid var(--line);border-radius:12px}
+.prow{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 8px;font:inherit;font-size:13px;text-align:left;color:var(--ink);background:none;border:2px solid transparent;border-radius:8px}
+button.prow{cursor:pointer}
+.pn{flex:1;min-width:0;overflow-wrap:anywhere}
+.prow.final .pn{font-weight:700}
+.sno{flex:none;font-size:11px;line-height:18px;padding:0 8px;border-radius:9px;background:#E5E7EB;color:#374151}
+.pcol h4{margin:6px 0 0;font-size:13px}
+.pcol .foot{margin:0;font-size:12px;color:var(--sub)}
+.oc.sel,.prow.sel{background:#EEF3FA;border-color:#1D4ED8}
+.prow.sel .sno{background:#1D4ED8;color:#FFFFFF}
 .multi{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:700}
 .ag[aria-pressed="true"]{border:2px solid var(--ac);font-weight:700}
-.box .wk{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.4;color:var(--sub)}
-.box.hit,.rule.hit{background:#EEF3FA;border:3px solid #1D4ED8}
+.step.hit,.rule.hit{background:#EEF3FA;border:3px solid #1D4ED8}
 .solo{padding:28px;display:flex;flex-direction:column;gap:16px}
 .sbox{align-self:flex-start;min-width:248px;max-width:100%;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .sbox .tags{display:flex;gap:6px}
@@ -436,25 +489,9 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .solo dl{margin:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 12px;font-size:13px;line-height:1.7}
 .solo dt{font-weight:700;color:var(--sub)}
 .solo dd{margin:0;overflow-wrap:anywhere}
-.col{flex:none;width:248px;display:flex;flex-direction:column;gap:12px}
-.box{height:210px;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;gap:6px}
-.box.human{border-style:dashed}
-.box .hd{display:flex;gap:10px;align-items:flex-start}
-.num{flex:none;width:28px;height:28px;border-radius:14px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.box .ja{font-size:15px;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.box .en{font-size:12px;line-height:1.4;color:var(--sub);word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.box .on{font-size:12px;line-height:1.4;color:var(--mid);font-weight:700}
-.after{padding:20px 28px 0;display:flex;flex-direction:column;gap:8px}.after .al{font-size:13px;font-weight:700;color:var(--mid)}.abtn{display:flex;flex-wrap:wrap;gap:8px}
+.abtn{display:flex;flex-wrap:wrap;gap:8px}
 .ag{min-height:44px;padding:0 14px;font:inherit;font-size:14px;color:var(--ac);background:var(--sf);border:1px solid var(--line);border-radius:10px;cursor:pointer}.ag:hover{border-color:var(--ac)}
-.box .ot{margin-top:auto;font-size:12px;line-height:1.4;color:var(--other);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.outs{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
-.outs .oh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--mid)}
-.outs .oh a{font-weight:400;min-height:24px;display:inline-flex;align-items:center}
 .tag{flex:none;align-self:flex-start;font-size:11px;line-height:1;padding:4px 6px;border-radius:4px;background:var(--tag);color:var(--ink)}
-.out{display:flex;flex-direction:column;gap:4px}
-.out .p{display:flex;gap:6px;align-items:flex-start}
-.out .p span.mono{font-size:12px;line-height:1.5;word-break:break-all;color:#111827}
-.out .d{font-size:12px;line-height:1.5;color:var(--sub)}
 .nosteps{margin:0;padding:28px 28px 8px;font-size:14px;line-height:1.7;color:var(--mid)}
 .rules{padding:8px 28px 28px;display:flex;flex-direction:column;gap:12px}
 .rules h3{margin:0;font-size:15px}
@@ -479,7 +516,8 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .tbl td::before{content:attr(data-view);display:block;font-size:12px;font-weight:700;color:var(--mid);margin-bottom:6px}
 .tbl tr{border-bottom:1px solid var(--line)}
 }
-@media (max-width:560px){.dh{padding:20px 16px 16px}.flow{padding:20px 16px}.rules{padding:8px 16px 20px}.ov{padding:12px}}
+@media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
 </head>
 <body>
@@ -666,49 +704,194 @@ function renderGoals() {
   var st = document.getElementById("status"); st.hidden = !q;
   st.textContent = total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
 }
+// ---- 目的のモーダルの部品。出力 x は [種類, 名前かパス, 説明] ----
+var ICON = {
+  html: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M6 6.5h.01M8.5 6.5h.01"/><path d="M8 13l-2 2 2 2M16 13l2 2-2 2"/>',
+  md: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 11h6M9 14h6M9 17h4"/>',
+  json: '<path d="M9 4c-2 0-3 1-3 3v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3"/><path d="M15 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>',
+  txt: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'
+};
+// 種類の札の字と、開き方の文
+var OKIND = { html: ["ファイル HTML", "ブラウザで開く"], md: ["ファイル md", "エディターで読む"], json: ["ファイル JSON", ""], key: ["ファイル env", "秘密の値"], txt: ["ファイル", ""], folder: ["フォルダ", ""], chat: ["チャット", "ファイルに残らない"] };
+var LEGEND = [["html", "HTML"], ["md", "md"], ["json", "JSON"], ["key", "秘密の値"], ["folder", "フォルダ"], ["chat", "チャット"]];
+function icon(k, size) {
+  var s = el("span", "ic");
+  s.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + '</svg>';
+  return s;
+}
+function kindOf(x) {
+  if (x[0] === "フォルダ" || /\\/$/.test(x[1])) return "folder";
+  if (x[0] === "チャット") return "chat";
+  var m = x[1].match(/\\.(html|md|json|env)$/);
+  return m ? (m[1] === "env" ? "key" : m[1]) : "txt";
+}
+// 「references/ と scripts/」のように 2 つのフォルダを 1 つの名前にした出力は、区切らない
+function parts(name) { return / と /.test(name) ? [name] : name.replace(/\\/$/, "").split("/"); }
+function lastPart(name) { if (/ と /.test(name)) return name; var p = parts(name); return p[p.length - 1] + (/\\/$/.test(name) ? "/" : ""); }
+function bar(w, cls) { var b = el("span", "bar" + (cls ? " " + cls : "")); if (w) b.style.width = w; return b; }
+function picture(x) {
+  var k = kindOf(x), box = el("span", "pic"); box.setAttribute("aria-hidden", "true");
+  if (k === "folder") { box.appendChild(icon(k, 72)); return box; }
+  var paper = el("span", k === "chat" ? "paper bubble" : "paper"); box.appendChild(paper);
+  if (k === "chat") { ["80%", "65%", "45%"].forEach(function (w) { paper.appendChild(bar(w)); }); return box; }
+  if (k === "html") {
+    var m = x[2].match(/(\\d+) ?(画面|タブ)/), tabs = el("span", "tabs");
+    for (var i = 0; i < (m ? Number(m[1]) : 1); i++) tabs.appendChild(el("span", i ? "tb" : "tb on"));
+    paper.appendChild(tabs); paper.appendChild(bar("45%", "head"));
+    ["90%", "78%", "58%"].forEach(function (w, j) { paper.appendChild(bar(w, j === 1 && x[2].indexOf("波線") >= 0 ? "wave" : "")); });
+    return box;
+  }
+  paper.appendChild(bar("45%", "head"));
+  if (k === "md" && x[2].indexOf("行ごとの") === 0) {
+    x[2].slice(4).split("、").forEach(function (word) {
+      var r = el("span", "trow"); r.appendChild(bar(""));
+      r.appendChild(el("span", "res" + (word === "合格" ? " ok" : word === "不合格" ? " ng" : ""), word)); paper.appendChild(r);
+    });
+    return box;
+  }
+  ["85%", "80%", "70%", "55%"].forEach(function (w) { paper.appendChild(bar(w)); });
+  return box;
+}
+// 押すと、同じ名前の出力を指す場所(カード、流れの札、置き場所の行)をすべて目立たせる。もう一度押すと消える
+function mark(name) {
+  document.querySelectorAll("#d-body [data-out]").forEach(function (e) {
+    var on = e.dataset.out === name; e.classList.toggle("sel", on);
+    if (e.tagName === "BUTTON") e.setAttribute("aria-pressed", String(on));
+  });
+}
+function pickable(cls, name) {
+  var b = el("button", cls); b.type = "button"; b.dataset.out = name; b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", function () { mark(b.getAttribute("aria-pressed") === "true" ? null : name); });
+  return b;
+}
+function madeSection(g) {
+  var sec = el("div", "made"), head = el("div", "shead"), grid = el("div", "fgrid");
+  head.appendChild(el("h3", null, "できあがるもの")); head.appendChild(el("span", null, "最後の手順が出すもの。押すと、下の流れと置き場所で場所が分かります。"));
+  g.finals.forEach(function (x) {
+    var k = kindOf(x), b = pickable("fcard", x[1]), line = el("span", "kline");
+    b.appendChild(picture(x));
+    line.appendChild(icon(k, 22)); line.appendChild(el("span", "tag", OKIND[k][0])); if (OKIND[k][1]) line.appendChild(el("span", "how", OKIND[k][1]));
+    b.appendChild(line); b.appendChild(el("span", k === "chat" ? "fname" : "fname mono", x[1])); b.appendChild(el("span", "fdesc", x[2]));
+    grid.appendChild(b);
+  });
+  sec.appendChild(head); sec.appendChild(grid); return sec;
+}
+function flowColumn(g, finals) {
+  var col = el("div", "fcol"), head = el("div", "shead"), legend = el("span", "legend"), n = 0;
+  head.appendChild(el("h3", null, "流れ"));
+  LEGEND.forEach(function (l) { var s = el("span"); s.appendChild(icon(l[0], 16)); s.appendChild(document.createTextNode(l[1])); legend.appendChild(s); });
+  head.appendChild(legend); col.appendChild(head);
+  if (g.after.length) {
+    var af = el("div", "after"); af.appendChild(el("span", null, "この前に使う目的"));
+    g.after.forEach(function (name) { var b = el("button", "ag", name); b.type = "button"; b.addEventListener("click", function () { D.forEach(function (d2, i2) { d2.goals.forEach(function (g2, j2) { if (g2.name === name) open(i2, j2); }); }); }); af.appendChild(b); });
+    col.appendChild(af);
+  }
+  g.steps.forEach(function (st) {
+    var link = el("div", "link");
+    if (st.get) { var get = el("div"); get.appendChild(el("b", null, "受け取る")); get.appendChild(document.createTextNode(" " + st.get)); get.title = st.getFull; link.appendChild(get); }
+    else if (st.dn) link.appendChild(el("div", null, st.dn));
+    if (st.other) { var o = el("div", null, "ほかに受け取る: " + st.other); o.title = "ほかに受け取る: " + st.otherFull; link.appendChild(o); }
+    if (link.childNodes.length) col.appendChild(link);
+    var card = el("div", "step" + (st.human ? " human" : "")), top = el("div", "stop"), no = el("span", "no"), nm = el("div", "snm");
+    if (st.human) no.appendChild(icon("person", 18)); else no.textContent = String(++n);
+    nm.appendChild(el("span", "ja", st.human || st.ja)); nm.appendChild(el("span", st.human ? "sid" : "sid mono", st.human ? "使う人の作業" : st.s));
+    var it = st.human ? null : ITEM[st.s];
+    if (it) { var wk = el("span", "wk"); wk.appendChild(el("span", "tag", "工程")); wk.appendChild(el("span", null, phaseText(it))); nm.appendChild(wk); }
+    if (st.only) nm.appendChild(el("span", "on", st.only));
+    top.appendChild(no); top.appendChild(nm);
+    if (st.fig) { var ga = el("a", "guide", "案内を開く"); ga.href = st.fig; top.appendChild(ga); }
+    card.appendChild(top);
+    if (!st.human) card.dataset.id = st.s;
+    var ocs = el("div", "ocs"), rank = function (x) { var i = finals.indexOf(x[1]); return i < 0 ? finals.length : i; };
+    st.outs.slice().sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (x) {
+      var k = kindOf(x), b = pickable("oc", x[1]); b.title = x[2];
+      b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? null : "mono", k === "chat" ? x[1] : lastPart(x[1])));
+      if (finals.indexOf(x[1]) >= 0) b.appendChild(el("span", "done", "できあがり"));
+      ocs.appendChild(b);
+    });
+    card.appendChild(ocs); col.appendChild(card);
+  });
+  return col;
+}
+// 目的の全部の出力を、ファイルとフォルダは 1 つの木に、チャットは別の欄に並べる。右の札は、出す手順の番号
+function placeColumn(g, finals) {
+  var col = el("div", "pcol"), top = { kids: [] }, loose = [], chats = [], seen = {}, n = 0;
+  function child(node, label, dir) {
+    var k = node.kids.filter(function (c) { return c.label === label && c.dir === dir; })[0];
+    if (!k) { k = { label: label, dir: dir, kids: [], e: null }; node.kids.push(k); }
+    return k;
+  }
+  g.steps.forEach(function (st) {
+    var no = st.human ? "人" : String(++n);
+    st.outs.forEach(function (x) {
+      var k = kindOf(x), key = (k === "chat" ? "chat:" : "file:") + x[1], e = seen[key];
+      if (!e) {
+        e = seen[key] = { x: x, nos: [] };
+        if (k === "chat") chats.push(e);
+        else if (x[1].indexOf("/") < 0) loose.push(e);
+        else {
+          var p = parts(x[1]), node = top;
+          p.forEach(function (label, i) {
+            var dir = i < p.length - 1 || k === "folder";
+            node = child(node, dir && !/\\/$/.test(label) ? label + "/" : label, dir);
+          });
+          node.e = e;
+        }
+      }
+      if (e.nos.indexOf(no) < 0) e.nos.push(no);
+    });
+  });
+  var tree = el("div", "tree");
+  function fileRow(parent, e, label, depth) {
+    var k = kindOf(e.x), b = pickable("prow" + (finals.indexOf(e.x[1]) >= 0 ? " final" : ""), e.x[1]);
+    b.style.paddingLeft = (8 + depth * 20) + "px"; b.title = e.x[2];
+    b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? "pn" : "pn mono", label)); b.appendChild(el("span", "sno", e.nos.join("・")));
+    parent.appendChild(b);
+  }
+  function textRow(label, depth, e) {
+    var r = el("div", "prow"); r.style.paddingLeft = (8 + depth * 20) + "px";
+    if (e) r.dataset.out = e.x[1];
+    r.appendChild(icon("folder", 18)); r.appendChild(el("span", "pn mono", label)); tree.appendChild(r);
+  }
+  function draw(node, depth) {
+    node.kids.forEach(function (kid) {
+      if (!kid.dir) { fileRow(tree, kid.e, kid.label, depth); return; }
+      var cur = kid, label = kid.label;
+      while (!cur.e && cur.kids.length === 1 && cur.kids[0].dir) { cur = cur.kids[0]; label += cur.label; }
+      textRow(label, depth, cur.e); draw(cur, depth + 1);
+    });
+  }
+  draw(top, 0);
+  if (loose.length) {
+    tree.appendChild(el("div", "prow", "(置き場所の記載なし)"));
+    loose.forEach(function (e) { fileRow(tree, e, e.x[1], 1); });
+  }
+  col.appendChild(el("h3", null, "置き場所"));
+  if (tree.childNodes.length) col.appendChild(tree);
+  if (chats.length) {
+    var box = el("div", "tree"); col.appendChild(el("h4", null, "チャットに出るもの(ファイルに残らない)"));
+    chats.forEach(function (e) { fileRow(box, e, e.x[1], 0); });
+    col.appendChild(box);
+  }
+  col.appendChild(el("p", "foot", "右の数字は、出す手順の番号。「人」は使う人の作業。"));
+  return col;
+}
 function open(di, gi, item) {
-  var g = D[di].goals[gi], body = document.getElementById("d-body"), n = 0;
+  var g = D[di].goals[gi], body = document.getElementById("d-body");
   setMulti(di, gi, item);
   document.getElementById("d-name").textContent = g.name;
   document.getElementById("d-line").textContent = g.line;
   document.getElementById("d-count").textContent = counts(g, true);
   body.textContent = "";
-  if (g.after.length) {
-    var af = el("div", "after"); af.appendChild(el("span", "al", "つながる目的(この目的のスキルが受け取るものを、その目的のスキルが出す)"));
-    var ab = el("div", "abtn");
-    g.after.forEach(function (n) { var b = el("button", "ag", n); b.type = "button"; b.addEventListener("click", function () { D.forEach(function (d2, i2) { d2.goals.forEach(function (g2, j2) { if (g2.name === n) open(i2, j2); }); }); }); ab.appendChild(b); });
-    af.appendChild(ab); body.appendChild(af);
-  }
   if (g.steps.length) {
-    var flow = el("div", "flow"), row = el("div", "row");
-    g.steps.forEach(function (st, i) {
-      if (i > 0) {
-        var a = el("div", "arrow" + (st.get ? "" : " none")), up = el("div", "up"), ln = el("div", "ln");
-        up.appendChild(el("span", null, st.get)); up.title = st.getFull; ln.appendChild(el("div"));
-        ln.insertAdjacentHTML("beforeend", '<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="#4B5563"></path></svg>');
-        a.appendChild(up); a.appendChild(ln); a.appendChild(el("div", "dn", st.dn));
-        row.appendChild(a);
-      }
-      var col = el("div", "col"), box = el("div", "box" + (st.human ? " human" : "")), hd = el("div", "hd");
-      hd.appendChild(el("span", "num", st.human ? "人" : String(++n))); hd.appendChild(el("span", "ja", st.human || st.ja));
-      box.appendChild(hd); box.appendChild(el("span", st.human ? "en" : "en mono", st.human ? "使う人の作業" : st.s));
-      var it = st.human ? null : ITEM[st.s];
-      if (!st.human) box.dataset.id = st.s;
-      if (it) { var wk = el("span", "wk"); wk.appendChild(el("span", "tag", "工程")); wk.appendChild(el("span", null, phaseText(it))); box.appendChild(wk); }
-      if (st.only) box.appendChild(el("span", "on", st.only));
-      if (st.other) { var o = el("span", "ot", "ほかに受け取る: " + st.other); o.title = "ほかに受け取る: " + st.otherFull; box.appendChild(o); }
-      var outs = el("div", "outs"), oh = el("div", "oh");
-      oh.appendChild(el("span", null, st.human ? "使う人が変えるもの" : "出力"));
-      if (st.fig) { var ga = el("a", null, "案内を開く"); ga.href = st.fig; oh.appendChild(ga); }
-      outs.appendChild(oh);
-      st.outs.forEach(function (x) {
-        var it = el("div", "out"), p = el("div", "p");
-        p.appendChild(el("span", "tag", x[0])); p.appendChild(el("span", "mono", x[1]));
-        it.appendChild(p); it.appendChild(el("span", "d", x[2])); outs.appendChild(it);
-      });
-      col.appendChild(box); col.appendChild(outs); row.appendChild(col);
-    });
-    flow.appendChild(row); body.appendChild(flow);
+    var finals = g.finals.map(function (x) { return x[1]; }), two = el("div", "two");
+    body.appendChild(madeSection(g));
+    two.appendChild(flowColumn(g, finals)); two.appendChild(placeColumn(g, finals));
+    body.appendChild(two);
   } else {
     body.appendChild(el("p", "nosteps", "この目的は、スキルを使いません。下の規約を守ります。"));
   }
@@ -726,10 +909,9 @@ function open(di, gi, item) {
   }
   document.getElementById("ov").hidden = false;
   body.scrollTop = 0;
-  var flowEl = body.querySelector(".flow"); if (flowEl) flowEl.scrollLeft = 0;
   if (item) {
-    var hit = Array.prototype.filter.call(body.querySelectorAll(".box,.rule"), function (e) { return e.dataset.id === item.id; })[0];
-    if (hit) { hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest", inline: "center" }); }
+    var hit = Array.prototype.filter.call(body.querySelectorAll(".step,.rule"), function (e) { return e.dataset.id === item.id; })[0];
+    if (hit) { hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest" }); }
   }
   document.getElementById("close").focus({ preventScroll: true });
 }

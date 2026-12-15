@@ -168,12 +168,12 @@
     "managing-textlint-banned-words": [
       [
         "ファイル",
-        "ai-words-dict.json",
+        "<設定のフォルダ>/ai-words-dict.json",
         "禁止語の辞書"
       ],
       [
         "ファイル",
-        ".textlintrc.json",
+        "<設定のフォルダ>/.textlintrc.json",
         "textlint の設定"
       ],
       [

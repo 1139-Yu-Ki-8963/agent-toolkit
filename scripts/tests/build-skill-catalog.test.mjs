@@ -73,6 +73,12 @@ test("流れの外から受け取るのに、つながる目的を挙げてい�
   assert.match(r.stdout + r.stderr, /after に挙げていません/);
 });
 
+test("流れのスキルの出力にない名前を finals に持つ目的を止める", () => {
+  const r = checkWith((j) => { j.domains[0].goals.find((g) => g.name === "E2E テストを流す").finals = ["ない出力の名前"]; }, "目的.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /finals の/);
+});
+
 test("種類の表にない kind の物を止める", () => {
   const r = checkWith((j) => { j.items[0].kind = "道具"; }, "物.json");
   assert.equal(r.code, 1);
