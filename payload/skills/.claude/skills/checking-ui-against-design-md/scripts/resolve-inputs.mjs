@@ -139,7 +139,7 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
     if (a.urls.length === 0) out['画面の URL の一覧'] = list(inputs['画面']);
   }
   const design = a.design ? abs(project, a.design) : path.join(project, 'DESIGN.md');
-  if (!fs.existsSync(design)) throw new Stop(1, `DESIGN.md ${slash(design)} がない`, `generating-design-md-from-rules で、ルールの文書から ${slash(path.join(project, 'DESIGN.md'))} を作ってから、もう一度依頼する。`);
+  if (!fs.existsSync(design)) throw new Stop(1, `DESIGN.md ${slash(design)} がない`, `generating-design-md-from-inventory で、棚卸しとルールの文書から ${slash(path.join(project, 'DESIGN.md'))} を作ってから、もう一度依頼する。`);
   out['DESIGN.md のパス'] = slash(design);
   out['DESIGN.md の版'] = crypto.createHash('sha256').update(fs.readFileSync(design)).digest('hex');
   const notFix = path.join(project, 'ui-check-results', '直さないと決めた箇所の一覧.md');

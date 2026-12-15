@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// 目的: parse-css.mjs が、コメントを除き、行とセレクタを持つ宣言、@import、定義するクラスを出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の parse-css.mjs
+// 書くもの: なし
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCss } from '../parse-css.mjs';
+
+test('コメントの中は数えず、data の URL の中の「;」で区切らない', () => {
+  const r = parseCss('/* .no { color: red; } */\n@import url("base.css");\n.a {\n  background: url(data:image/png;base64,xx) #fff;\n}\n');
+  assert.deepEqual(r.クラス, ['a']);
+  assert.deepEqual(r.読み込み, [{ 先: 'base.css', 行: 2 }]);
+  assert.equal(r.宣言.length, 1);
+  assert.equal(r.宣言[0].行, 4);
+  assert.equal(r.宣言[0].セレクタ, '.a');
+});
+
+test('scss の入れ子の & と // のコメントと #{} を扱う', () => {
+  const r = parseCss('$gap: 8px; // .no {}\n.btn {\n  &-primary { margin: #{$gap}; }\n  .icon & { color: red }\n}\n', { lineComments: true });
+  assert.ok(r.クラス.includes('btn-primary'));
+  assert.ok(r.クラス.includes('icon'));
+  assert.ok(!r.クラス.includes('no'));
+  assert.equal(r.宣言[0].プロパティ, '$gap');
+});

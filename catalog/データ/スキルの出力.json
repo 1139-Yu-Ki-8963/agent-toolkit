@@ -23,16 +23,36 @@
         "HTML の点検の結果.txt"
       ]
     ],
-    "generating-design-md-from-rules": [
+    "reporting-repository-design-inventory": [
       [
         "ファイル",
-        "DESIGN.md",
-        "トークンと規則と出典を持つ"
+        "design-inventory-results/<日時>/棚卸し.json",
+        "値、部品、保留と、行と回数"
       ],
       [
         "ファイル",
-        "DESIGN.mdに入れなかった決まり.md",
-        "DESIGN.md に入らなかったルール"
+        "design-inventory-results/<日時>/棚卸し.html",
+        "人が読む棚卸しの報告",
+        "棚卸し.html"
+      ]
+    ],
+    "generating-design-md-from-inventory": [
+      [
+        "ファイル",
+        "DESIGN.md",
+        "トークンと規則と出典を持つ",
+        "DESIGN.md"
+      ],
+      [
+        "ファイル",
+        "DESIGN.mdの決定の記録.md",
+        "人が決めた値と部品の作り"
+      ],
+      [
+        "ファイル",
+        "design-md-results/<日時>/決定の選択.html",
+        "値の正本と部品の作りを人が選ぶ画面",
+        "決定の選択.html"
       ]
     ],
     "checking-ui-against-design-md": [

@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// 目的: make-sample.mjs が、架空のプロジェクトと棚卸しの見本を書くことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の make-sample.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'make-sample.mjs'), ...a], { encoding: 'utf8' });
+
+test('棚卸し.json と HTML と完了の報告の見本を書く', () => {
+  assert.equal(run(tmp).status, 0);
+  const out = path.join(tmp, 'project', 'design-inventory-results', '2026-01-15-0900');
+  for (const f of ['棚卸し.json', '棚卸し.html', '.gitignore']) assert.ok(fs.existsSync(path.join(out, f)), f);
+  assert.match(fs.readFileSync(path.join(tmp, '完了の報告.txt'), 'utf8'), /が完了しました/);
+});
+
+test('引数がないときは、終了コード 2', () => assert.equal(run().status, 2));

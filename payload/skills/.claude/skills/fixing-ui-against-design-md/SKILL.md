@@ -1,6 +1,6 @@
 ---
 name: fixing-ui-against-design-md
-description: DESIGN.md との画面の照合で出た指摘を、直す前と同じ物差しで調べ直せるようにするために、指摘の一覧から、ユーザーが番号で頼んだ指摘だけを、プロジェクトの今の書き方に合わせて小さく直し、直さないとした指摘を直さないと決めた箇所の一覧に残し、直しの報告と調べ直しの頼み方を出す。発動する場面は、checking-ui-against-design-md の指摘の一覧か調べ直しの結果に、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」と返事をしたときと、checking-ui-against-design-md の終わり方「修正まで」から、結果のフォルダの指摘を直す依頼で呼ばれたとき。発動しない場面は、画面を DESIGN.md と照合する依頼と調べ直す依頼(checking-ui-against-design-md)、ルールの文書から DESIGN.md を作る依頼(generating-design-md-from-rules)、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
+description: DESIGN.md との画面の照合で出た指摘を、直す前と同じ物差しで調べ直せるようにするために、指摘の一覧から、ユーザーが番号で頼んだ指摘だけを、プロジェクトの今の書き方に合わせて小さく直し、直さないとした指摘を直さないと決めた箇所の一覧に残し、直しの報告と調べ直しの頼み方を出す。発動する場面は、checking-ui-against-design-md の指摘の一覧か調べ直しの結果に、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」と返事をしたときと、checking-ui-against-design-md の終わり方「修正まで」から、結果のフォルダの指摘を直す依頼で呼ばれたとき。発動しない場面は、画面を DESIGN.md と照合する依頼と調べ直す依頼(checking-ui-against-design-md)、棚卸しとルールの文書から DESIGN.md を作る依頼(generating-design-md-from-inventory)、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
 ---
 
 # DESIGN.md との画面の照合の指摘の直し
@@ -47,7 +47,7 @@ description: DESIGN.md との画面の照合で出た指摘を、直す前と同
 
 ## できないこと
 
-- 扱わない依頼: 画面を DESIGN.md と照合する依頼と調べ直す依頼(checking-ui-against-design-md)、ルールの文書から DESIGN.md を作る依頼と DESIGN.md を直す依頼(generating-design-md-from-rules)、画面のファイルを新しく作る依頼、番号を書かれていない箇所を直す依頼
+- 扱わない依頼: 画面を DESIGN.md と照合する依頼と調べ直す依頼(checking-ui-against-design-md)、棚卸しとルールの文書から DESIGN.md を作る依頼と DESIGN.md を直す依頼(generating-design-md-from-inventory)、画面のファイルを新しく作る依頼、番号を書かれていない箇所を直す依頼
 - 扱えない入力: 決められないプロジェクトのフォルダ(step 2-3)、ないか指摘の一覧の形と違う指摘の一覧(step 2-4)、一覧にない番号か読み取れない返事(step 3-1)、版か印が合わない選択のファイル(step 2-2、3-1)、「修正まで」の一覧で、選択のファイルがない依頼と、文の返事(step 2-2、3-1)、読めない、推し量っていない画面のファイル(step 3-2)、5 回まとめ直しても同じ箇所の直しを 1 つにまとめられない指摘と、5 回書き直しても「まとめ直す: 」「書き直す: 」の行が残る直しの組(step 3-2)
 
 ## 使い方の例

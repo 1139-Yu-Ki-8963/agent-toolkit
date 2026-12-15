@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// 目的: step 3-1 が使う部品として、宣言 1 件(プロパティと値)を、色、書体、文字の大きさ、文字の太さ、行の高さ、字間、余白、角の丸み、影、動きの値に分け、値と書き方をそろえる
+// 引数: "<プロパティ>" "<値>"
+// 読むもの: なし
+// 書くもの: なし(標準出力に [{"分類", "値", "書き方"}] の 1 行の JSON)
+// 終了コード: 0 は分けた(当たる値がないときは空の配列)。2 は呼び出しの誤り
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export const CATEGORIES = ['色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '字間', '余白', '角の丸み', '影', '動き'];
+
+const NAMED = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
+const COLOR_PROP = /^(--|\$|@)|color|background|border|outline|shadow|^fill$|^stroke$|^column-rule|^text-decoration/;
+const IGNORE = /^(inherit|initial|unset|revert|revert-layer|none|auto|normal|transparent|currentcolor)$/i;
+
+// 括弧の中の区切りを残して、深さ 0 の区切りで分ける。
+export function splitTop(value, sep) {
+  const out = [''];
+  let depth = 0;
+  let quote = '';
+  for (const c of value) {
+    if (quote) { if (c === quote) quote = ''; }
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (depth === 0 && sep.test(c)) { out.push(''); continue; }
+    out[out.length - 1] += c;
+  }
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+export function colorsIn(prop, value) {
+  const out = [];
+  let v = value.replace(/url\([^)]*\)/gi, ' ').replace(/"[^"]*"|'[^']*'/g, ' ');
+  v = v.replace(/(?<![\w-])(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi, (m, fn, args) => {
+    if (!/var\(|\$|@/.test(args)) out.push({ 値: `${fn}(${args.trim().replace(/\s*([,/])\s*/g, '$1').replace(/\s+/g, ' ')})`.toLowerCase(), 書き方: fn.toLowerCase() });
+    return ' ';
+  });
+  v = v.replace(/(?<![\w&-])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g, (m, h) => {
+    const full = h.length <= 4 ? [...h].map((c) => c + c).join('') : h;
+    out.push({ 値: `#${full.toLowerCase()}`, 書き方: 'hex' });
+    return ' ';
+  });
+  if (COLOR_PROP.test(prop)) {
+    for (const m of v.matchAll(/(?<![\w$@.-])[A-Za-z]+(?![\w(-])/g)) {
+      if (NAMED.has(m[0].toLowerCase())) out.push({ 値: m[0].toLowerCase(), 書き方: 'name' });
+    }
+  }
+  return out;
+}
+
+export function notationOf(token) {
+  if (/^(calc|min|max|clamp)\(/i.test(token)) return '式';
+  const unit = token.match(/^-?(?:\d+\.?\d*|\.\d+)([a-z%]*)$/i);
+  if (unit) return unit[1] ? unit[1].toLowerCase() : '数値';
+  return '言葉';
+}
+
+const usable = (t) => t && !IGNORE.test(t) && !/^var\(/i.test(t) && !/^-?[$@]/.test(t);
+const measure = (分類, t) => ({ 分類, 値: /^(calc|min|max|clamp)\(/i.test(t) ? t : t.toLowerCase(), 書き方: notationOf(t) });
+
+function family(value) {
+  if (!usable(value)) return [];
+  return [{ 分類: '書体', 値: splitTop(value, /,/).map((f) => f.replace(/^["']|["']$/g, '')).join(', '), 書き方: '名前の並び' }];
+}
+
+function weight(t) {
+  if (!usable(t) && !/^normal$/i.test(t)) return [];
+  const word = { normal: '400', bold: '700' }[t.toLowerCase()];
+  return [{ 分類: '文字の太さ', 値: word ?? t.toLowerCase(), 書き方: word ? '言葉' : notationOf(t) }];
+}
+
+export function classifyDeclaration(prop, raw) {
+  const value = String(raw).trim();
+  const out = colorsIn(prop, value).map((c) => ({ 分類: '色', ...c }));
+  const whole = (分類, t) => (usable(t) ? [{ 分類, 値: t.replace(/\s+/g, ' ').replace(/\s*,\s*/g, ','), 書き方: '組み合わせ' }] : []);
+  const single = (分類, t) => (usable(t) ? [measure(分類, t)] : []);
+  if (prop === 'font-family') out.push(...family(value));
+  else if (prop === 'font-size') out.push(...single('文字の大きさ', value));
+  else if (prop === 'font-weight') out.push(...weight(value));
+  else if (prop === 'line-height') out.push(...single('行の高さ', value));
+  else if (prop === 'letter-spacing') out.push(...single('字間', value));
+  else if (prop === 'font') {
+    const m = value.match(/^(.*?)(?<![\w.])(-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|pt|%|vw|vh)|(?:x{1,2}-)?(?:small|large)|medium)(?:\s*\/\s*([\w.%]+))?\s+(.+)$/i);
+    if (m) {
+      out.push(...single('文字の大きさ', m[2]), ...(m[3] ? single('行の高さ', m[3]) : []), ...family(m[4]));
+      for (const t of m[1].split(/\s+/)) if (/^(bold|bolder|lighter|[1-9]00)$/i.test(t)) out.push(...weight(t));
+    }
+  } else if (/^(margin|padding)(-[a-z-]+)?$|^(grid-)?((row|column)-)?gap$/.test(prop)) {
+    for (const t of splitTop(value, /\s/)) if (!/^-?0[a-z%]*$/i.test(t)) out.push(...single('余白', t));
+  } else if (/^border(-[a-z]+)*-radius$/.test(prop)) {
+    for (const t of splitTop(value, /[\s/]/)) if (!/^-?0[a-z%]*$/i.test(t)) out.push(...single('角の丸み', t));
+  } else if (prop === 'box-shadow' || prop === 'text-shadow') out.push(...whole('影', value));
+  else if (/^(transition|animation)(-(duration|delay|timing-function))?$/.test(prop)) {
+    for (const t of splitTop(value, /,/)) if (!/^0m?s$/i.test(t)) out.push(...whole('動き', t));
+  }
+  return out;
+}
+
+function main(argv) {
+  if (argv.length !== 2) { process.stderr.write('理由: classify-values.mjs の引数が 2 つでない。\nユーザーが次にすること: プロパティと値を渡して、もう一度実行する。\n'); return 2; }
+  process.stdout.write(JSON.stringify(classifyDeclaration(argv[0], argv[1])) + '\n');
+  return 0;
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));

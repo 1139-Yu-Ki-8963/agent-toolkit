@@ -663,7 +663,7 @@
   },
   {
    "id": "R-056",
-   "from": "generating-design-md-from-rules",
+   "from": "generating-design-md-from-inventory",
    "output": "DESIGN.md",
    "to": "checking-ui-against-design-md",
    "input": "DESIGN.md のパス",
@@ -671,7 +671,31 @@
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "generating-design-md-from-rules/SKILL.md:47 「3 行目 checking-ui-against-design-md の案内」、checking-ui-against-design-md/SKILL.md:31 「既定の値を使う(値: `<プロジェクトのフォルダ>/DESIGN.md`」"
+   "evidence": "generating-design-md-from-inventory/SKILL.md:56 「4 行目 checking-ui-against-design-md の案内」、checking-ui-against-design-md/SKILL.md:31 「既定の値を使う(値: `<プロジェクトのフォルダ>/DESIGN.md`」"
+  },
+  {
+   "id": "R-109",
+   "from": "generating-design-md-from-inventory",
+   "output": "DESIGN.md",
+   "to": "generating-design-system-html",
+   "input": "DESIGN.md",
+   "path": "<プロジェクトのフォルダ>/DESIGN.md",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": null,
+   "evidence": "generating-design-md-from-inventory/SKILL.md:52 「| DESIGN.md | ファイル | `<プロジェクトのフォルダ>/DESIGN.md`」、generating-design-system-html/SKILL.md:25 「| DESIGN.md | 既存のファイル | 必須 |」"
+  },
+  {
+   "id": "R-110",
+   "from": "generating-design-md-from-inventory",
+   "output": "決定の記録",
+   "to": "generating-design-system-html",
+   "input": "決定の記録",
+   "path": "<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md",
+   "kind": "受け渡し",
+   "required": false,
+   "oneOf": null,
+   "evidence": "generating-design-md-from-inventory/SKILL.md:53 「| 決定の記録 | ファイル |」、generating-design-system-html/SKILL.md:26 「| 決定の記録 | 既存のファイル | 任意 |」"
   },
   {
    "id": "R-057",
@@ -720,6 +744,30 @@
    "required": true,
    "oneOf": null,
    "evidence": "checking-skill-with-template/SKILL.md:14 「このスキルのフォルダと同じフォルダの直下に、スキル generating-skill-guide のフォルダを置いて使う」、:74"
+  },
+  {
+   "id": "R-111",
+   "from": "reporting-repository-design-inventory",
+   "output": "棚卸しの JSON",
+   "to": "generating-design-md-from-inventory",
+   "input": "棚卸し.json",
+   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/棚卸し.json",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": null,
+   "evidence": "reporting-repository-design-inventory/SKILL.md:32 「| 棚卸しの JSON | ファイル | `<結果のフォルダ>/棚卸し.json`」、generating-design-md-from-inventory/SKILL.md:36 「| 棚卸し.json | 既存のファイル | 必須 |」"
+  },
+  {
+   "id": "R-112",
+   "from": "reporting-repository-design-inventory",
+   "output": "棚卸しの JSON",
+   "to": "generating-design-system-html",
+   "input": "棚卸し.json",
+   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/棚卸し.json",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": null,
+   "evidence": "reporting-repository-design-inventory/SKILL.md:32 「| 棚卸しの JSON | ファイル | `<結果のフォルダ>/棚卸し.json`」、generating-design-system-html/SKILL.md:27 「| 棚卸し.json | 既存のファイル | 必須 |」"
   },
   {
    "id": "R-061",

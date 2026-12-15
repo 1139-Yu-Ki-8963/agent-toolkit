@@ -1,6 +1,6 @@
 # DESIGN.md の形
 
-このファイルは、generating-design-md-from-rules が書き、checking-ui-against-design-md が読む `DESIGN.md` の形を決めます。2 本のスキルは、同じ中身のこのファイルを、それぞれの `references/` に持ちます。
+このファイルは、generating-design-md-from-inventory が書き、checking-ui-against-design-md が読む `DESIGN.md` の形を決めます。2 本のスキルは、同じ中身のこのファイルを、それぞれの `references/` に持ちます。
 
 この形は、Google の DESIGN.md の仕様に従い、規則を番号で指すための規則の塊と、出典の一覧を、仕様が認める「仕様にない節」として足した形です。
 
@@ -20,7 +20,7 @@
 - 仕様の版: `version: alpha`
 - 仕様の中身の sha256: `35232f2b714a4b74760e989d521da0a9ebb608f1a5ac3ae20e8853c3311bb113`(`design.md spec` が出す文の sha256)
 
-generating-design-md-from-rules は、Google の DESIGN.md の仕様の版を確かめる phase で、上の版の `@google/design.md` をスキルのフォルダの `.tools/` に入れて使う。npm の最新版が上の版と違うときは、最新版を一時フォルダに入れ、`design.md spec` が出す文の sha256 を、上の値と比べる。値が違うときは、Google の仕様がこの形を作った版から変わったので、最新版の版と、仕様が違うことをチャットに表示し、上の版のまま進める。ツールのフォルダの道具は上の版に固定で、検査はこの版が行うので、最新版の仕様の変更は、書く DESIGN.md の検査の結果を変えない。値が同じときも、上の版のまま進める。スキルを更新する人は、仕様の違いを `design.md spec` で確かめ、この形を新しい仕様に直し、上の 3 つの値と SKILL.md の「前提ツール」の版を書き換える。
+generating-design-md-from-inventory は、Google の DESIGN.md の仕様の版を確かめる phase で、上の版の `@google/design.md` をスキルのフォルダの `.tools/` に入れて使う。npm の最新版が上の版と違うときは、最新版を一時フォルダに入れ、`design.md spec` が出す文の sha256 を、上の値と比べる。値が違うときは、Google の仕様がこの形を作った版から変わったので、最新版の版と、仕様が違うことをチャットに表示し、上の版のまま進める。ツールのフォルダの道具は上の版に固定で、検査はこの版が行うので、最新版の仕様の変更は、書く DESIGN.md の検査の結果を変えない。値が同じときも、上の版のまま進める。スキルを更新する人は、仕様の違いを `design.md spec` で確かめ、この形を新しい仕様に直し、上の 3 つの値と SKILL.md の「前提ツール」の版を書き換える。
 
 ## ファイルの置き場と名前
 
@@ -81,7 +81,7 @@ components:
 ### front matter
 
 - front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`motion`、`omitted`)だけとする。`version` は `alpha` とする。トークンは、front matter の平らなキーで書く。`colors`、`typography`、`rounded`、`spacing` の中の入れ子の組(`light`、`sm` のような名前の組)と、本文の中の ` ```yaml ` のコードブロックでのトークンの定義は、この形が書かない。既にある `DESIGN.md` が持つ入れ子の組とコードブロックは、下の既にある `DESIGN.md` から残すものとして残す。コードブロックが定義したトップレベルのキー(例: `colors`)は、front matter に重ねて書かない(`design.md lint` が「front matter とコードブロックの両方に同じキーがある」警告を出す)。コードブロックに足すトークンは、そのコードブロックに足す。checking-ui-against-design-md は、front matter のトークンだけを読む。
-- 色の値は、ルールの文書か既にある `DESIGN.md` が書いた形のまま、Google の仕様が認める CSS の色(`#RRGGBB`、`#RRGGBBAA`、`rgba()`、`transparent` など)で書く。ルールの文書が色を言葉だけで書いたとき(例: 「4% white」)は、`#RRGGBB` か `rgba()` に書き直す。`colors` は、少なくとも `primary` を持つ。
+- 色の値は、ルールの文書か既にある `DESIGN.md` が書いた形のまま、Google の仕様が認める CSS の色(`#RRGGBB`、`#RRGGBBAA`、`rgba()`、`transparent` など)で書く。ルールの文書が色を言葉だけで書いたとき(例: 「4% white」)は、`#RRGGBB` か `rgba()` に書き直す。`colors` は、`primary` を持つ。ただし、`primary` の値が、既にある `DESIGN.md` にもルールの文書(デザインの文書と決定の記録)にもないときは、推測で埋めずに書かない(Google の検査の道具は `missing-primary` の warning を出す)。
 - グラデーション(`linear-gradient()`、`radial-gradient()`)は、色ではないので `colors` に置かない。部品の `backgroundColor` に置くときは、ルールの文書の文字の並びのまま書く。道具は、グラデーションの背景の比を出さない。
 - `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight`、`letterSpacing` のうち、ルールの文書か既にある `DESIGN.md` に値があるキーを持つ。値がないキーは書かない。
 - 大きさの値は、`px`、`em`、`rem` のどれかの単位を付けた文字列で書く(例: `16px`)。`lineHeight` は、単位のない倍率(例: `1.7`)でもよい。
@@ -149,7 +149,7 @@ components:
 
 - `DESIGN.md` は、`design.md lint --format json <DESIGN.md のパス>` の結果の `summary.errors` が 0 の状態とする。この道具は、`summary.errors` が 0 のときは終了コード 0 を、1 以上のときは終了コード 1 を返す。合否は `summary.errors` で決め、終了コードが 0 と 1 のどちらでもないときと、出力が JSON でないときは、検査ができなかったものとする。
 - `error` の指摘(例: 指したトークンがない `broken-ref`)は、すべて直す。
-- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-from-rules は、スクリプト `scripts/classify-contrast-findings.js` でこの 4 つに分ける。
+- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-from-inventory は、スクリプト `scripts/classify-contrast-findings.js` でこの 4 つに分ける。
   - `translucent`: 背景か文字の色が半透明で、`colors.surface`(`#RRGGBB` でないときは `#FFFFFF`)に重ねた比が 4.5:1 以上の warning。道具は半透明の色を下の色に重ねずに比を出すので、この warning は道具の誤りである。
   - `existing`: 既にある `DESIGN.md` を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。
   - `rule-document`: ルールの文書を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。
@@ -158,7 +158,7 @@ components:
 
 ## DESIGN.md に入れない決まり
 
-次の 3 種類の決まりは、`DESIGN.md` に入れない。generating-design-md-from-rules は、その決まりを、結果のフォルダの `DESIGN.mdに入れなかった決まり.md` に、出典と、入れなかった理由と一緒に書く。
+次の 3 種類の決まりは、`DESIGN.md` に入れない。generating-design-md-from-inventory は、その決まりを、結果のフォルダの `DESIGN.mdに入れなかった決まり.md` に、出典と、入れなかった理由と一緒に書く。
 
 - 図や画像だけで書かれていて、文で書き直せない決まり
 - 規則を置く 8 個の節のどれにも当たらない決まり(例: 開発の体制、文書の更新の手順)

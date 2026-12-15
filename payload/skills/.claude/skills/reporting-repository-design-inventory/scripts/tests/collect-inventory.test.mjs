@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// 目的: collect-inventory.mjs が、架空のプロジェクトから、決まった欄の 棚卸し.json を書くことと、画面のファイルがないときに止まることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の collect-inventory.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { collect } from '../collect-inventory.mjs';
+import { writeFixture } from '../make-sample.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const inv = collect(writeFixture(path.join(tmp, 'p')), '2026-01-15T09:00');
+
+test('値は、書き方と回数と出現を持つ', () => {
+  const c = inv.値.色.find((e) => e.値 === '#222222');
+  assert.equal(c.回数, 2);
+  assert.deepEqual(c.出現.map((o) => `${o.ファイル}:${o.行}`), ['app/css/main.css:6', 'src/order.html:10']);
+  assert.ok(!inv.値.色.some((e) => e.値 === '#123456' || e.値 === '#000000'));
+  assert.equal(inv.値.余白.find((e) => e.値 === '8px').回数, 4);
+});
+
+test('部品はタグとクラスの組で数え、引用は開きタグを持つ', () => {
+  const p = inv.部品.find((x) => x.タグ === 'button' && x.クラス.join() === 'btn');
+  assert.equal(p.回数, 2);
+  assert.match(p.出現[0].引用, /^<button className="btn"/);
+  assert.equal(inv.部品のまとまり.find((g) => g.タグ === 'button').回数, 3);
+});
+
+test('クラスを組み立てるだけの要素は、部品にせず、保留にする', () => {
+  const d = writeFixture(path.join(tmp, 'modules'));
+  fs.writeFileSync(path.join(d, 'src/Mod.jsx'), 'export const M = () => <button className={styles.btn}>x</button>;\n');
+  const r = collect(d, '2026-01-15T09:00');
+  assert.ok(!r.部品.some((x) => x.タグ === 'button' && x.クラス.length === 0));
+  assert.ok(r.保留.some((h) => h.何が === 'className={styles.btn}'));
+});
+
+test('クラスの定義の有無と、保留を出す', () => {
+  assert.equal(inv.クラス['ext-only'].定義がある, false);
+  assert.equal(inv.クラス.btn.定義がある, true);
+  assert.deepEqual(inv.外部.定義のないクラス, ['ext-only']);
+  const kinds = new Set(inv.保留.map((h) => h.種類));
+  for (const k of ['定義がリポジトリにないクラス', '組み立てるクラス', 'JS の中の値', '中を読んでいない外の読み込み']) assert.ok(kinds.has(k), k);
+});
+
+test('読み込みは、リポジトリの中の先の有無を持ち、DESIGN.md は sha256 の一覧に入らない', () => {
+  assert.equal(inv.外部.読み込み.find((l) => l.先 === '/css/main.css?v=1').リポジトリの中, true);
+  assert.equal(inv.外部.読み込み.find((l) => l.先 === 'https://cdn.example.com/ext.css').リポジトリの中, false);
+  assert.ok(!inv.調べた範囲.ファイル.some((f) => f.パス === 'DESIGN.md'));
+  assert.ok(inv.調べた範囲.ファイル.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)));
+});
+
+test('画面のファイルがないときは、終了コード 1 と標準エラーの 2 行', () => {
+  const d = path.join(tmp, 'empty');
+  fs.mkdirSync(d);
+  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, d, '2026-01-15T09:00'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+});

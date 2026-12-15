@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、棚卸し.json と報告の HTML を作って見本にする(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
+// 引数: "<見本のフォルダ>"
+// 読むもの: 同じフォルダの SKILL.md の題名(collect-inventory.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
+// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 棚卸し.json、棚卸し.html、.gitignore、<見本のフォルダ>/完了の報告.txt
+// 終了コード: 0 は書いた。1 は棚卸しを作れなかった。2 は引数の誤り
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+export const FILES = {
+  'app/css/main.css': `:root {
+  --color-primary: #1A5FB4;
+  --space-md: 16px;
+}
+/* .commented { color: #123456; } */
+body { font-family: "Noto Sans JP", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }
+.btn { padding: 8px var(--space-md); background: var(--color-primary); color: white; border-radius: 4px; transition: opacity 150ms ease; }
+.btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }
+.card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); letter-spacing: 0.02em; background-image: url(img/bg.png); }
+`,
+  'src/order.html': `<html>
+<head>
+  <link rel="stylesheet" href="/css/main.css?v=1">
+  <link rel="stylesheet" href="https://cdn.example.com/ext.css">
+  <script src="https://cdn.example.com/lib.js"></script>
+</head>
+<body>
+  <button class="btn"><%= label %></button>
+  <button class="btn btn-small">{{ small }}</button>
+  <div class="card ext-only" style="margin: 8px 0; color: #222222">
+    <a href="#">詳しく</a>
+  </div>
+  <span class="tag-<%= kind %>">札</span>
+</body>
+</html>
+`,
+  'src/App.jsx': `import React from 'react';
+import '../app/css/main.css';
+
+export function App({ on }) {
+  const accent = '#ff6600';
+  return (
+    <div className="card">
+      <button className="btn" style={{ marginTop: 8, color: '#fff' }}>送信</button>
+      <button className={on ? 'btn' : 'btn btn-small'}>切り替え</button>
+    </div>
+  );
+}
+`,
+  'src/List.vue': `<template>
+  <ul class="list">
+    <li :class="{ active: on }" class="item">行</li>
+  </ul>
+</template>
+
+<style scoped>
+.list { padding: 16px; }
+.item { border-bottom: 1px solid #ddd; }
+.item.active { background: #eef; }
+</style>
+`,
+  'docs/design-rule.md': `# 画面の決まり
+
+ボタンの色は、青にする。
+`,
+  'docs/mock.html': `<button class="mock">モック</button>
+`,
+  'README.md': `# sample-shop
+
+見本のお店。
+`,
+  'DESIGN.md': `---
+name: sample-shop
+---
+`,
+  'node_modules/lib/index.css': `.from-lib { color: #000; }
+`,
+};
+
+export function writeFixture(dir) {
+  for (const [rel, text] of Object.entries(FILES)) {
+    const f = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+  }
+  return dir;
+}
+
+// SKILL.md の題名と、references/全スキル共通の決まり.md の章 2 の書式で、完了の報告の見本を作る。
+export function reportSample() {
+  const title = fs.readFileSync(path.join(HERE, '..', 'SKILL.md'), 'utf8').match(/^# (.+)$/m)[1];
+  const dir = 'design-inventory-results/2026-01-15-0900/';
+  return `**${title} が完了しました**\n- 結果のフォルダ: ${dir}\n- 棚卸しの JSON: ${dir}棚卸し.json\n- 棚卸しの報告の HTML: ${dir}棚卸し.html\n`;
+}
+
+function main(argv) {
+  if (argv.length !== 1 || !argv[0]) { console.error('引数が足りない。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。'); return 2; }
+  const project = writeFixture(path.join(path.resolve(argv[0]), 'project'));
+  const out = path.join(project, 'design-inventory-results', '2026-01-15-0900');
+  const run = (name, ...a) => spawnSync(process.execPath, [path.join(HERE, name), ...a], { encoding: 'utf8' });
+  for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00'], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
+    const r = run(name, ...a);
+    if (r.status !== 0) { console.error(r.stderr); return 1; }
+  }
+  fs.writeFileSync(path.join(path.resolve(argv[0]), '完了の報告.txt'), reportSample());
+  console.log(`書いた: ${out}`);
+  return 0;
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
