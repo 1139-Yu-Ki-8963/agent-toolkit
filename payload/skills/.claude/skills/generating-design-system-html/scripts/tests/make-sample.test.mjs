@@ -37,6 +37,14 @@ test('架空のプロジェクトと HTML を、2 回とも同じ中身で書く
   assert.equal(fs.readFileSync(path.join(a, 'project', 'design-system-results', '2026-01-15-0900', '.gitignore'), 'utf8'), '*\n');
 });
 
+test('チャットに出す完了の報告の見本を書く', () => {
+  const d = path.join(tmp, 'c');
+  assert.equal(run('make-sample.mjs', d).status, 0);
+  const text = fs.readFileSync(path.join(d, '完了の報告.txt'), 'utf8');
+  assert.match(text, /^\*\*デザインシステムの HTML の作成 が完了しました\*\*\n- 結果のフォルダ: /);
+  assert.match(text, /デザインシステム\.html\n$/);
+});
+
 test('引数がないときは、終了コード 2', () => {
   assert.equal(run('make-sample.mjs').status, 2);
 });

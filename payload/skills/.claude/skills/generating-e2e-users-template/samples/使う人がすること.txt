@@ -1,0 +1,25 @@
+━━ ここから、あなたがすること ━━
+
+1. users.env を開いて、利用者ごとの PASSWORD の行に、パスワードを書く。値に空白か # があるときは、値を ' で囲んでください。
+users.env: /work/library-app/e2e/secrets/users.env
+開くコマンド:
+```
+open '/work/library-app/e2e/secrets/users.env'
+```
+テキストエディットで書くときは、メニューの「編集」>「自動置換」>「スマート引用符」を切ってから書く(切らないと、引用符が別の字に変わる)。
+
+2. パスワードは、次のファイルの行にある。
+パスワードが書いてあるファイル: /work/library-app/docs/test-users.md
+開くコマンド:
+```
+open '/work/library-app/docs/test-users.md'
+```
+
+| 利用者 | users.env の行 | 見る行の番号 |
+|---|---|---|
+| ADMIN | 4 | 5 |
+| STAFF | 8 | 6 |
+
+3. 次の利用者のパスワードは、リポジトリにない。アプリの管理者に確かめてから書く: MEMBER(users.env の行 12)
+
+━━━━━━━━━━━━━━━━━━━━

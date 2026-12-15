@@ -2,7 +2,7 @@
 // 目的: 架空の小さなプロジェクト(DESIGN.md、決定の記録、棚卸し.json、css 1 本、画面のファイル 1 本)を書き、デザインシステムの HTML を作って、見本を書く(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: なし(build-html.mjs を子のプロセスで実行する)
-// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-system-results/2026-01-15-0900/ の デザインシステム.html と .gitignore
+// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-system-results/2026-01-15-0900/ の デザインシステム.html と .gitignore、<見本のフォルダ>/完了の報告.txt(チャットに出す完了の報告の見本)
 // 終了コード: 0 は書いた。1 は HTML を作れなかった。2 は引数の誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -149,6 +149,13 @@ export function writeFixture(dir) {
   return dir;
 }
 
+// SKILL.md の題名と、references/全スキル共通の決まり.md の章 2 の書式で、完了の報告の見本を作る。
+export function reportSample() {
+  const title = fs.readFileSync(path.join(HERE, '..', 'SKILL.md'), 'utf8').match(/^# (.+)$/m)[1];
+  const dir = 'design-system-results/2026-01-15-0900/';
+  return `**${title} が完了しました**\n- 結果のフォルダ: ${dir}\n- デザインシステムの HTML: ${dir}デザインシステム.html\n`;
+}
+
 function main(argv) {
   if (argv.length !== 1 || !argv[0]) { console.error('引数が足りない。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。'); return 2; }
   const project = writeFixture(path.join(path.resolve(argv[0]), 'project'));
@@ -157,6 +164,7 @@ function main(argv) {
   fs.writeFileSync(path.join(out, '.gitignore'), '*\n');
   const r = spawnSync(process.execPath, [path.join(HERE, 'build-html.mjs'), project, out, '2026-01-15 09:00'], { encoding: 'utf8' });
   if (r.status !== 0) { console.error(r.stderr); return 1; }
+  fs.writeFileSync(path.join(path.resolve(argv[0]), '完了の報告.txt'), reportSample());
   console.log(r.stdout.trim());
   return 0;
 }

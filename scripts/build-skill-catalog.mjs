@@ -12,7 +12,9 @@
 //     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪)
 //   folders にない配布フォルダが payload に増えても、検知しない。
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
@@ -259,6 +261,36 @@ const goalRuleInfo = {};
 folders.forEach((f) => f.rules.forEach((r) => {
   goalRuleInfo[r.name] = { ...r, paths: r.docs.flatMap((p) => rulePaths(path.join(payload, f.dir, ".claude/rules", p))) };
 }));
+
+// 出力の見本。スキルの出力.json の 4 つ目の値があれば、そのスキルの scripts/make-sample.mjs を一時フォルダに流し、
+// 同じ名前のファイルを読んで HTML に埋め込む。4 つ目の値は、画面で引くためのキー「<スキル>/<ファイル名>」に替える。
+const samples = {};
+const findFile = (dir, name) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const p = path.join(dir, e.name);
+    const hit = e.isDirectory() ? findFile(p, name) : e.name === name ? p : null;
+    if (hit) return hit;
+  }
+  return null;
+};
+Object.entries(outConf.outputs).forEach(([skill, outs]) => {
+  const wanted = outs.filter((x) => x[3]);
+  if (!wanted.length || !skillInfo[skill]) return;
+  const dir = path.join(root, skillInfo[skill].loc);
+  const own = (x) => path.join(dir, "samples", x[3]);
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "catalog-sample-")));
+  // samples/ にない見本があるときだけ、見本を作るコマンドを流す
+  const r = wanted.every((x) => fs.existsSync(own(x))) ? null : spawnSync(process.execPath, [path.join(dir, "scripts/make-sample.mjs"), tmp], { encoding: "utf8" });
+  if (r && r.status !== 0) errors.push(`${skill} の見本を作るコマンドが失敗しました。\n${r.stderr}`);
+  else wanted.forEach((x) => {
+    const file = fs.existsSync(own(x)) ? own(x) : findFile(tmp, x[3]);
+    if (!file) { errors.push(`スキルの出力.json の ${skill} の見本「${x[3]}」が、samples/ にも scripts/make-sample.mjs の出力にもありません。`); return; }
+    const key = `${skill}/${x[3]}`;
+    samples[key] = { html: x[3].endsWith(".html"), text: read(file).split(tmp).join("<見本のフォルダ>") };
+    x[3] = key;
+  });
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
 
 // 目的ごとの流れ
 const uniq = (a) => [...new Set(a)];
@@ -515,6 +547,19 @@ button.prow{cursor:pointer}
 .tbl td::before{content:attr(data-view);display:block;font-size:12px;font-weight:700;color:var(--mid);margin-bottom:6px}
 .tbl tr{border-bottom:1px solid var(--line)}
 }
+.pv{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg)}
+.pv[hidden]{display:none}
+.pvh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--sf);border-bottom:1px solid var(--line)}
+.pvh .ag[aria-pressed="true"]{border:2px solid var(--ac);font-weight:700}
+.pv iframe{flex:1;width:100%;min-height:0;border:0;background:#FFFFFF}
+.doc{flex:1;overflow:auto;margin:0;padding:16px;background:var(--sf);font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat{flex:1;overflow:auto;padding:24px 16px;background:#111315}
+.turn{display:flex;align-items:flex-start;gap:12px;max-width:720px;margin:0 auto}
+.avatar{flex:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#2F6FED;color:#FFFFFF}
+.who{font-size:12px;font-weight:700;color:#9CA3AF;margin-bottom:6px}
+.say{flex:1;min-width:0}
+.bubble-ai{padding:14px 18px;background:#1E2126;color:#E8EAED;border:1px solid #30343B;border-radius:4px 16px 16px 16px;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.dlg.previewing{height:100%}
 @media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
@@ -547,6 +592,7 @@ ${vmap}
 </div>
 <script type="application/json" id="data">${embed(pageDomains)}</script>
 <script type="application/json" id="work">${embed(work)}</script>
+<script type="application/json" id="samples">${embed(samples)}</script>
 <script>
 var D = JSON.parse(document.getElementById("data").textContent);
 var W = JSON.parse(document.getElementById("work").textContent);
@@ -767,6 +813,47 @@ function pickable(cls, name) {
   b.addEventListener("click", function () { mark(b.getAttribute("aria-pressed") === "true" ? null : name); });
   return b;
 }
+// 出力の見本。モーダルの中身の上に重ねて出し、「一覧に戻る」で元の位置に戻る
+var SAMPLES = JSON.parse(document.getElementById("samples").textContent), pvBack = null;
+function behind(on) {
+  var dlg = document.querySelector(".dlg"); dlg.classList.toggle("previewing", on);
+  dlg.querySelector(".dh").inert = on; document.getElementById("d-body").inert = on;
+}
+function preview(x, finals) {
+  var dlg = document.querySelector(".dlg"), pv = document.getElementById("pv");
+  if (!pv) { pv = el("div", "pv"); pv.id = "pv"; pv.hidden = true; dlg.appendChild(pv); }
+  if (pv.hidden) pvBack = document.activeElement;
+  pv.hidden = false; pv.textContent = ""; behind(true);
+  var head = el("div", "pvh"), back = el("button", "ag", "← 一覧に戻る"); back.type = "button"; back.addEventListener("click", closePreview); head.appendChild(back);
+  finals.filter(function (y) { return SAMPLES[y[3]]; }).forEach(function (y) {
+    var b = el("button", "ag", y[1]); b.type = "button"; b.setAttribute("aria-pressed", String(y === x));
+    b.addEventListener("click", function () { mark(y[1]); preview(y, finals); }); head.appendChild(b);
+  });
+  pv.appendChild(head);
+  var sm = SAMPLES[x[3]];
+  if (sm.html) {
+    var f = el("iframe"); f.title = x[1] + " の見本"; f.setAttribute("sandbox", "allow-scripts"); f.srcdoc = sm.text; pv.appendChild(f);
+  } else if (kindOf(x) !== "chat") {
+    var doc = el("pre", "doc", sm.text); pv.appendChild(doc);
+  } else {
+    var chat = el("div", "chat"), bubble = el("div", "bubble-ai");
+    // 「**」で囲んだ所だけを太字にする
+    sm.text.split("**").forEach(function (part, i) { bubble.appendChild(i % 2 ? el("b", null, part) : document.createTextNode(part)); });
+    var turn = el("div", "turn"), avatar = el("span", "avatar"), say = el("div", "say");
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16h5M2 13v2M22 13v2"/></svg>';
+    say.appendChild(el("div", "who", "AI")); say.appendChild(bubble);
+    turn.appendChild(avatar); turn.appendChild(say); chat.appendChild(turn); pv.appendChild(chat);
+  }
+  back.focus();
+}
+function closePreview() {
+  var pv = document.getElementById("pv");
+  if (!pv || pv.hidden) return false;
+  pv.hidden = true; pv.textContent = ""; behind(false);
+  if (pvBack) pvBack.focus();
+  return true;
+}
 function madeSection(g) {
   var sec = el("div", "made"), head = el("div", "shead"), grid = el("div", "fgrid");
   head.appendChild(el("h3", null, "できあがるもの")); head.appendChild(el("span", null, "最後の手順が出すもの。押すと、下の流れと置き場所で場所が分かります。"));
@@ -775,6 +862,7 @@ function madeSection(g) {
     b.appendChild(picture(x));
     line.appendChild(icon(k, 22)); line.appendChild(el("span", "tag", OKIND[k][0])); if (OKIND[k][1]) line.appendChild(el("span", "how", OKIND[k][1]));
     b.appendChild(line); b.appendChild(el("span", k === "chat" ? "fname" : "fname mono", x[1])); b.appendChild(el("span", "fdesc", x[2]));
+    if (SAMPLES[x[3]]) { line.appendChild(el("span", "tag", "見本を見る")); b.addEventListener("click", function () { mark(x[1]); preview(x, g.finals); }); }
     grid.appendChild(b);
   });
   sec.appendChild(head); sec.appendChild(grid); return sec;
@@ -884,6 +972,7 @@ function placeColumn(g, finals) {
 }
 function open(di, gi, item) {
   var g = D[di].goals[gi], body = document.getElementById("d-body");
+  closePreview();
   setMulti(di, gi, item);
   document.getElementById("d-name").textContent = g.name;
   document.getElementById("d-line").textContent = g.line;
@@ -917,14 +1006,14 @@ function open(di, gi, item) {
   }
   document.getElementById("close").focus({ preventScroll: true });
 }
-function shut() { document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
+function shut() { closePreview(); document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("sw-goal").addEventListener("click", function () { mode = "goal"; render(); });
 document.getElementById("sw-phase").addEventListener("click", function () { mode = "phase"; render(); });
 document.querySelectorAll("[data-ph]").forEach(function (b) { b.addEventListener("click", function () { phase = b.dataset.ph; render(); }); });
 document.getElementById("close").addEventListener("click", shut);
 document.getElementById("scrim").addEventListener("click", shut);
-document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden) shut(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden && !closePreview()) shut(); });
 render();
 </script>
 </body>

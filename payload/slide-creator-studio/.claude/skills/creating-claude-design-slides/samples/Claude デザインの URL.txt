@@ -1,0 +1,5 @@
+- Claude デザインの URL: https://claude.example/artifact/sample-slides
+- 資料のフォルダ: output-slides/2026-12-16_社内勉強会の案内/。スライドのファイル: 01-cover.dc.html、02-agenda.dc.html、03-summary.dc.html。確認用の画像: output-slides/2026-12-16_社内勉強会の案内/確認用の画像/01-cover.png、02-agenda.png、03-summary.png
+- `check.js` の結果: `ok` は true、`errors` は 0 件。測った。手順 7 で直した所は、2 枚目の見出しの改行。足したテンプレートはない
+
+中身は、架空の資料で作った見本です。
