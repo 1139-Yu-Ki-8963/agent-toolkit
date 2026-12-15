@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// 目的: step 2-4 で、DESIGN.md、決定の記録、棚卸し.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影、値を入れていない項目、部品(部品の行ごとに 1 画面)、部品に結び付かない規則、保留の部品の章を切り替える
+// 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
+// 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、棚卸し.json、css
+// 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は書いた。1 は入力を読めない(find-inputs.mjs と同じ理由)。2 は呼び出しの誤りか、書けない
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findInputs, InputStop } from './find-inputs.mjs';
+import { parseDecisions } from './read-decisions.mjs';
+import { cleanCss, extractElement, parseBuild } from './sample-parts.mjs';
+
+export const SAMPLE_TEXT = 'あいうえお アイウエオ 漢字 ABC abc 0123';
+export const HTML_NAME = 'デザインシステム.html';
+// 決定の記録にあるはずの役割。DESIGN.md の colors にも決定の記録にもない役割を、保留の印で並べる。
+export const ROLES = [['主の色', 'primary'], ['副の色', 'secondary'], ['強調の色', 'accent'], ['背景の色', 'surface'], ['文字の色', 'text'], ['エラーの色', 'error']];
+const HOLD_KIND = '定義がリポジトリにないクラス';
+
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const safeCss = (v) => String(v).replace(/[;"'<>{}\\]/g, '');
+const isHex = (v) => typeof v === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v);
+
+// 入れ子の対応を、名前を「.」でつないだ葉の一覧にする。
+export function flatten(obj, prefix = '') {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
+  return Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v]]));
+}
+
+const lum = (hex) => {
+  let h = hex.slice(1);
+  if (h.length === 3) h = [...h].map((c) => c + c).join('');
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+// 規則を部品の行に結び付ける。規則の文がまとまりの id を含めばその部品、含まなければ合格の例の開きタグの作りが部品のどれかの作りと同じ部品、どちらでもなければ null。
+export function bindRule(rule, parts) {
+  let best = null;
+  for (const p of parts) {
+    const m = new RegExp(`(?<![A-Za-z0-9])${p.group}(?![0-9])`).exec(rule.text);
+    if (m && (best === null || m.index < best.index)) best = { part: p, index: m.index };
+  }
+  if (best) return { part: best.part, build: null };
+  const code = (rule.pass_example.match(/`([^`]+)`/) ?? [null, rule.pass_example])[1];
+  const open = code.match(/<([A-Za-z][\w-]*)\b([^>]*)>/);
+  if (!open) return null;
+  const cm = open[2].match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/);
+  const classes = cm ? (cm[1] ?? cm[2]).split(/\s+/).filter(Boolean) : [];
+  for (const p of parts) {
+    for (const b of p.builds) {
+      const pb = parseBuild(b.build);
+      if (pb.tag === open[1].toLowerCase() && pb.classes.length === classes.length && pb.classes.every((c) => classes.includes(c))) return { part: p, build: b.build };
+    }
+  }
+  return null;
+}
+
+const where = (occ) => `${occ['ファイル']}:${occ['行']}`;
+
+export function buildDocument(project, now) {
+  const { design, inventory, paths } = findInputs(project);
+  const front = design.front;
+  const decisions = paths['決定の記録'] ? parseDecisions(fs.readFileSync(paths['決定の記録'], 'utf8')) : null;
+  const rules = design.rules.filter((r) => r.section === 'Components');
+  let removed = 0;
+  let cssText = '';
+  for (const c of paths.css) { const r = cleanCss(fs.readFileSync(c, 'utf8')); removed += r.removed; cssText += `${r.css}\n`; }
+  const flatColors = Object.fromEntries(flatten(front.colors));
+  const invCounts = new Map();
+  for (const e of inventory['値']?.['色'] ?? []) invCounts.set(String(e['値']).toLowerCase().replace(/\s+/g, ''), (invCounts.get(String(e['値']).toLowerCase().replace(/\s+/g, '')) ?? 0) + (e['回数'] ?? 0));
+  const menu = [];
+  const screens = [];
+  const add = (id, title, body, group) => { menu.push({ id, title, group }); screens.push(`<section id="${id}" hidden><h2>${esc(title)}</h2>${body}</section>`); };
+
+  // 1 概要
+  add('ch-overview', '概要', `<dl><dt>名前</dt><dd>${esc(front.name ?? 'なし')}</dd><dt>説明</dt><dd>${esc(front.description ?? 'なし')}</dd>`
+    + `<dt>版(sha256 の先頭 12 桁)</dt><dd>DESIGN.md: ${esc(paths.版['DESIGN.md'])} / 決定の記録: ${esc(paths.版.決定の記録)} / 棚卸し.json: ${esc(paths.版['棚卸し.json'])}</dd>`
+    + `<dt>作った日時</dt><dd>${esc(now)}</dd><dt>消した外部参照の数(css の画像の指定と取り込みの規則)</dt><dd data-removed>__REMOVED__</dd></dl>`);
+
+  // 2 色
+  const decisionValues = decisions?.values ?? [];
+  const colorRows = Object.entries(flatColors).map(([name, v]) => {
+    const dv = decisionValues.find((d) => d.token === name || d.token === `colors.${name}`);
+    const n = invCounts.get(String(v).toLowerCase().replace(/\s+/g, ''));
+    const band = isHex(v) ? `<div class="band" style="background:${esc(v)}"></div>` : '<div class="band none">帯を描けない値</div>';
+    return `<li data-token="colors.${esc(name)}">${band}<b>${esc(name)}</b> <code>${esc(v)}</code><br>決定の記録の根拠: ${esc(dv ? dv.evidence : '決定の記録にない')}<br>棚卸しの回数: ${n === undefined ? '棚卸しに出現なし' : n}</li>`;
+  });
+  const pairs = [];
+  for (const [cname, comp] of Object.entries(front.components ?? {})) {
+    if (!comp || typeof comp !== 'object') continue;
+    const ref = (v) => { const m = String(v ?? '').match(/^\{colors\.([^}]+)\}$/); return m ? flatColors[m[1]] : v; };
+    const fg = ref(comp.textColor);
+    const bg = ref(comp.backgroundColor);
+    if (isHex(fg) && isHex(bg)) pairs.push(`<li>${esc(cname)}: 文字 <code>${esc(fg)}</code> と背景 <code>${esc(bg)}</code> の色の比 ${contrast(fg, bg).toFixed(2)}:1</li>`);
+  }
+  add('ch-colors', '色', `<ul class="tokens">${colorRows.join('') || '<li>colors のトークンがない</li>'}</ul><h3>文字の色と背景の色の組の色の比</h3><ul>${pairs.join('') || '<li>組がない</li>'}</ul>`);
+
+  // 3 文字
+  const typo = Object.entries(front.typography ?? {}).filter(([, t]) => t && typeof t === 'object').map(([name, t]) => {
+    const style = [['font-family', t.fontFamily], ['font-size', t.fontSize], ['font-weight', t.fontWeight], ['line-height', t.lineHeight]].filter(([, v]) => v !== undefined).map(([k, v]) => `${k}:${safeCss(v)}`).join(';');
+    return `<li data-token="typography.${esc(name)}"><b>${esc(name)}</b> <code>${esc(JSON.stringify(t))}</code><p style="${esc(style)}">${SAMPLE_TEXT}</p></li>`;
+  });
+  add('ch-typography', '文字', `<ul class="tokens">${typo.join('') || '<li>typography のトークンがない</li>'}</ul>`);
+
+  // 4 余白、角、影
+  const sp = flatten(front.spacing).map(([n, v]) => `<li data-token="spacing.${esc(n)}"><b>${esc(n)}</b> <code>${esc(v)}</code><div class="bar" style="width:${/^\d+(\.\d+)?(px|rem|em)$/.test(String(v)) ? esc(v) : '4px'}"></div></li>`);
+  const rd = flatten(front.rounded).map(([n, v]) => `<li data-token="rounded.${esc(n)}"><b>${esc(n)}</b> <code>${esc(v)}</code><div class="box" style="border-radius:${esc(safeCss(v))}"></div></li>`);
+  const el = flatten(front.elevation).map(([n, v]) => `<li data-token="elevation.${esc(n)}"><b>${esc(n)}</b> <code>${esc(v)}</code><div class="box" style="box-shadow:${esc(safeCss(v))}"></div></li>`);
+  add('ch-spacing', '余白、角、影', `<h3>余白</h3><ul class="tokens">${sp.join('') || '<li>なし</li>'}</ul><h3>角</h3><ul class="tokens">${rd.join('') || '<li>なし</li>'}</ul><h3>影</h3><ul class="tokens">${el.join('') || '<li>なし</li>'}</ul>`);
+
+  // 5 値を入れていない項目
+  const omitted = (Array.isArray(front.omitted) ? front.omitted : []).map((o) => (o && typeof o === 'object' ? `${o.section ?? ''}: ${o.reason ?? '理由なし'}` : String(o)));
+  const missing = ROLES.filter(([, token]) => flatColors[token] === undefined && !decisionValues.some((d) => d.token === token || d.token === `colors.${token}`));
+  add('ch-omitted', '値を入れていない項目', `<ul>${omitted.map((o) => `<li><span class="mark">保留</span> DESIGN.md の omitted: ${esc(o)}</li>`).join('')}${missing.map(([role, token]) => `<li><span class="mark">保留</span> 決定の記録にない役割: ${esc(role)}(${esc(token)})</li>`).join('')}</ul>${omitted.length + missing.length === 0 ? '<p>なし</p>' : ''}`);
+
+  // 6 部品
+  const parts = decisions?.parts ?? [];
+  const invParts = inventory['部品'] ?? [];
+  const holdIds = new Set((inventory['保留'] ?? []).filter((h) => h['種類'] === HOLD_KIND).map((h) => h['部品'] ?? h['部品の id'] ?? h.id));
+  const bound = new Map(rules.map((r) => [r.id, bindRule(r, parts)]));
+  let samples = 0;
+  const holds = [];
+  if (parts.length === 0) add('ch-parts', '部品', '<p>決定の記録がない</p>');
+  for (const p of parts) {
+    const ruleList = rules.filter((r) => bound.get(r.id)?.part === p);
+    const figures = p.builds.map((b) => {
+      const pb = parseBuild(b.build);
+      const matches = invParts.filter((c) => String(c['タグ']).toLowerCase() === pb.tag && (c['クラス'] ?? []).length === pb.classes.length && pb.classes.every((x) => (c['クラス'] ?? []).includes(x)));
+      const occs = matches.flatMap((c) => c['出現'] ?? []);
+      const places = occs.slice(0, 3).map(where).join('、') || 'なし';
+      const ruleNos = rules.filter((r) => { const x = bound.get(r.id); return x?.part === p && (x.build === null || x.build === b.build); }).map((r) => r.id).join('、') || 'なし';
+      let reason = null;
+      let sample = null;
+      if (matches.length === 0) reason = '棚卸し.json にこの作りの部品がない';
+      else if (matches.some((c) => holdIds.has(c.id))) reason = HOLD_KIND;
+      else {
+        for (const o of occs) { sample = extractElement(String(o['引用'] ?? ''), b.build); if (sample) break; }
+        if (!sample) reason = '引用から作りに当たる要素を取り出せない';
+        else removed += sample.removed;
+      }
+      const cap = `<figcaption>作り: <code>${esc(b.build)}</code> / ${esc(b.kind)}<br>使う場所の例: ${esc(places)}<br>当てる DESIGN.md の規則: ${esc(ruleNos)}</figcaption>`;
+      const id = `${p.id}|${b.build}`;
+      if (reason) {
+        holds.push({ build: b.build, reason, places });
+        return `<figure data-build-id="${esc(id)}" data-kind="${esc(b.kind)}" data-state="保留"><div class="hold"><span class="mark">保留</span> ${esc(reason)}</div>${cap}</figure>`;
+      }
+      samples++;
+      const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${cssText}</style></head><body style="margin:12px">${sample.html}</body></html>`;
+      return `<figure data-build-id="${esc(id)}" data-kind="${esc(b.kind)}" data-state="見本"><iframe sandbox title="${esc(b.build)}" srcdoc="${esc(doc)}"></iframe>${cap}</figure>`;
+    });
+    add(`part-${p.id}`, `部品 ${p.tag} ${p.group}(${p.id})`, `<p>根拠: ${esc(p.evidence)}</p><h3>この部品に当てる規則</h3><ul>${ruleList.map((r) => `<li data-rule-id="${esc(r.id)}">${esc(r.id)}: ${esc(r.text)}</li>`).join('') || '<li>なし</li>'}</ul>${figures.join('')}`, '部品');
+  }
+
+  // 7 部品に結び付かない規則
+  const unbound = rules.filter((r) => !bound.get(r.id));
+  add('ch-unbound', '部品に結び付かない規則', `<ul>${unbound.map((r) => `<li data-rule-id="${esc(r.id)}">${esc(r.id)}: ${esc(r.text)}</li>`).join('') || '<li>なし</li>'}</ul>`);
+
+  // 8 保留の部品
+  add('ch-hold', '保留の部品', `<ul>${holds.map((h) => `<li><code>${esc(h.build)}</code> 理由: ${esc(h.reason)} / 使う場所: ${esc(h.places)}</li>`).join('') || '<li>なし</li>'}</ul>`);
+
+  const nav = [];
+  let lastGroup = null;
+  for (const m of menu) {
+    if (m.group && m.group !== lastGroup) nav.push(`<div class="group">${esc(m.group)}</div>`);
+    lastGroup = m.group ?? null;
+    nav.push(`<button type="button" data-target="${m.id}">${esc(m.title)}</button>`);
+  }
+  const html = `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(front.name ?? 'デザインシステム')} デザインシステム</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1c;--line:#d0d0d6;--soft:#f4f4f7}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a1c;--fg:#f0f0f2;--line:#44444c;--soft:#26262a}}
+body{margin:0;display:flex;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
+nav{width:240px;flex:none;border-right:1px solid var(--line);padding:12px;background:var(--soft)}
+nav button{display:block;width:100%;text-align:left;margin:2px 0;padding:6px 10px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer}
+nav button[aria-current="true"]{background:var(--line);font-weight:700}
+nav .group{margin:12px 0 2px;font-size:12px;opacity:.7}
+main{flex:1;padding:16px 24px;min-width:0}
+ul.tokens{list-style:none;padding:0}ul.tokens li{margin:12px 0;padding:8px;border:1px solid var(--line);border-radius:6px}
+.band{height:28px;border:1px solid var(--line);border-radius:4px;margin-bottom:4px}.band.none{font-size:12px;line-height:28px;text-align:center}
+.bar{height:12px;background:#1a5fb4;margin-top:4px}.box{width:96px;height:56px;margin-top:8px;border:1px solid var(--line);background:var(--bg)}
+.mark{display:inline-block;padding:0 6px;border:1px solid var(--line);border-radius:4px;font-size:12px;background:var(--soft)}
+figure{margin:16px 0;padding:8px;border:1px solid var(--line);border-radius:6px}iframe{width:100%;height:140px;border:1px solid var(--line);background:#fff}.hold{padding:12px}
+@media (max-width:640px){body{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--line)}}
+</style></head><body>
+<nav aria-label="章">${nav.join('')}</nav>
+<main>${screens.join('\n')}</main>
+<script>
+(function(){
+var buttons=document.querySelectorAll('nav button[data-target]');
+function show(id){
+document.querySelectorAll('main > section').forEach(function(s){s.hidden=s.id!==id;});
+buttons.forEach(function(b){b.setAttribute('aria-current',b.getAttribute('data-target')===id?'true':'false');});
+}
+buttons.forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-target'));});});
+show('ch-overview');
+})();
+</script>
+</body></html>
+`;
+  return { html: html.replace('__REMOVED__', String(removed)), samples, holds: holds.length, removed };
+}
+
+function main(argv) {
+  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  if (argv.length !== 3 || argv.some((a) => !a)) return stop(2, 'build-html.mjs の引数が 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/build-html.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>" の形で、もう一度実行する。');
+  try {
+    const r = buildDocument(path.resolve(argv[0]), argv[2]);
+    const out = path.join(argv[1], HTML_NAME);
+    try { fs.writeFileSync(out, r.html); } catch (e) { return stop(2, `${out} を書けない(${e.code ?? e.message})`, '結果のフォルダに書けるかを確かめてから、もう一度実行する。'); }
+    process.stdout.write(JSON.stringify({ HTML: out.split(path.sep).join('/'), 見本の数: r.samples, 保留の数: r.holds, 消した数: r.removed }) + '\n');
+    return 0;
+  } catch (e) {
+    if (e instanceof InputStop) return stop(1, e.reason, e.next);
+    return stop(2, `build-html.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, '入力のファイルを確かめてから、もう一度実行する。');
+  }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
