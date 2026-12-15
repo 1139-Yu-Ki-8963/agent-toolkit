@@ -41,6 +41,7 @@
       "rules": [
         { "name": "behavior-rule", "ja": "回答とファイルが持つもの", "docs": ["behavior/behavior-rule.md"] },
         { "name": "skill-making-flow-rule", "ja": "スキルを作る段階と進み方", "docs": ["skill-making-flow/skill-making-flow-rule.md"] },
+        { "name": "skill-verification-rule", "ja": "作ったスキルのプロジェクトでの検証", "docs": ["skill-verification/skill-verification-rule.md"], "extra": "雛形と完成例が 1 つある" },
         { "name": "skill-or-rule", "ja": "スキルにするか規約にするか", "docs": ["skill-or-rule/skill-or-rule.md"] },
         { "name": "text-writing-rule", "ja": "日本語の文と名前の書き方", "docs": ["text-writing/text-writing-rule.md"] },
         { "name": "thinking-rule", "ja": "作業の進め方と考え方", "docs": ["thinking/thinking-rule.md"] },

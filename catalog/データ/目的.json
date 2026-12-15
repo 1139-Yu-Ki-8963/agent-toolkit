@@ -142,6 +142,7 @@
           ],
           "rules": [
             "skill-making-flow-rule",
+            "skill-verification-rule",
             "skill-writing-rule"
           ],
           "after": [
