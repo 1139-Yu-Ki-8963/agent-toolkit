@@ -36,12 +36,12 @@ test('spec は、値がないときに終了コード 2 と中止の 2 行', () 
 
 test('result は、消した規則を除いた規則の件数と、入れなかった決まりの件数で 3 行を出す', () => {
   const draft = path.join(tmp, 'draft.md');
-  fs.writeFileSync(draft, '## Colors\n### Colors-01: 本文の色\n### Colors-02: (消した規則)\n## Components\n### Components-01: 塗りのボタン\n');
+  fs.writeFileSync(draft, '## Colors\n### Colors-01: 本文の色\n### Colors-02: (消した規則)\n## Components\n### Components-01: 塗りのボタン\n### Components-100: 角丸のボタン\n');
   const excluded = path.join(tmp, 'excluded.md');
   fs.writeFileSync(excluded, '# DESIGN.md に入れなかった決まり\n\n## 入れなかった決まり\n\n**1. S1 図**\n- 決まりの引用: 図\n');
   let r = run('result', '--status', '書く', '--design', 'DESIGN.md', '--draft', draft, '--excluded', excluded);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.stdout.trim().split('\n'), ['DESIGN.md を書きました。規則は 2 件です。DESIGN.md: DESIGN.md', `DESIGN.md に入れなかった決まり: 1 件(${excluded})`, '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。']);
+  assert.deepEqual(r.stdout.trim().split('\n'), ['DESIGN.md を書きました。規則は 3 件です。DESIGN.md: DESIGN.md', `DESIGN.md に入れなかった決まり: 1 件(${excluded})`, '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。']);
   r = run('result', '--status', '変更なし', '--design', 'DESIGN.md', '--draft', draft, '--excluded', path.join(tmp, 'ない.md'));
   assert.deepEqual(r.stdout.trim().split('\n').slice(0, 2), ['DESIGN.md は、ルールの文書から変わる箇所がなく、書き換えませんでした。DESIGN.md: DESIGN.md', 'DESIGN.md に入れなかった決まり: 0 件(なし)']);
 });

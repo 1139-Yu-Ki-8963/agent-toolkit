@@ -69,3 +69,11 @@ test('引数の誤りと、読めない直しの案は 2', () => {
   assert.equal(r2.status, 2);
   twoLines(r2);
 });
+
+test('複数行の引用と観点と理由は、改行を 1 つの空白にして、表の 1 行に書く', () => {
+  const { work, list } = make([{ number: 4, quote: 'outline: none;\n  border: 0;', viewpoint: `${VIEW}\nただし例外あり`, reason: '独自の表示を持つ。\r\nbox-shadow で足りる', exists: false }]);
+  const r = run(work);
+  assert.equal(r.status, 0, r.stderr);
+  const row = fs.readFileSync(list, 'utf8').split('\n').find((l) => l.startsWith('| `outline'));
+  assert.equal(row, `| \`outline: none;   border: 0;\` | ${VIEW} ただし例外あり | 独自の表示を持つ。 box-shadow で足りる |`);
+});

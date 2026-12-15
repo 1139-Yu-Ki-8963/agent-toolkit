@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: step 2-1 で読み取った依頼の内容から、プロジェクトのフォルダ、結果の置き場、結果のフォルダ、書く先のフォルダ、DESIGN.md のパスと版、直さないと決めた箇所の一覧と、調べ直しのときの回と前の回の照合の入力を決め、確定した入力の JSON を標準出力に出す。依頼の文にない項目には、最初の照合では開始時の入力の表の既定の値(調べる範囲は「プロジェクト全体」、終わり方は「報告まで」、DESIGN.md のパスは <プロジェクトのフォルダ>/DESIGN.md)を入れ、調べ直しでは、DESIGN.md のパス、調べる範囲、画面の URL を、前の回の 調べ直し-<回>/調べ直しの結果.md(前の回が最初の照合のときは 指摘の一覧.md)の章「照合の入力」から読む。直したファイルが「なし」の調べ直しでも、依頼の文に調べる範囲がなければ、前の回の範囲を調べる範囲にする
-// 引数: [--design "<DESIGN.md のパス>"] [--range "<調べる範囲>"] [--url "<画面の URL>"]... [--end 報告まで|修正まで] [--results "<結果のフォルダ>"] [--project "<プロジェクトのフォルダ>"] [--fixed "<直したファイル>"]... [--fixed-none] [--recheck] [--entry](依頼の文にない項目は付けない。カレントのフォルダは、スキルを呼んだ作業のフォルダとする)
+// 引数: [--design "<DESIGN.md のパス>"] [--range "<調べる範囲>"] [--url "<画面の URL>"]... [--end 報告まで|修正まで] [--results "<結果のフォルダ>"] [--project "<プロジェクトのフォルダ>"] [--fixed "<直したファイル>"]... [--fixed-none] [--recheck] [--after-fix] [--entry](依頼の文にない項目は付けない。カレントのフォルダは、スキルを呼んだ作業のフォルダとする)
 // 読むもの: git rev-parse --show-toplevel の出力、<DESIGN.md のパス>、<結果のフォルダ>/指摘の一覧.md と 調べ直し-<回>/調べ直しの結果.md(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.md(あるときだけ)
 // 書くもの: なし(標準出力に確定した入力の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は確定した入力を出した。1 は中止(DESIGN.md がない、結果のフォルダが既にあるか、前の回の指摘の一覧がない、ファイルを読めない)。2 は呼び出しの誤り
+// 終了コード: 0 は確定した入力を出した。--after-fix を付けると、終わり方を「直した行の直しまで」にする(--fixed を付けたときだけ使え、--end と一緒には使えない)。1 は中止(DESIGN.md がない、結果のフォルダが既にあるか、前の回の指摘の一覧がない、ファイルを読めない)。2 は呼び出しの誤り
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +17,7 @@ class Stop extends Error {
 }
 
 export function parseArgs(argv) {
-  const a = { design: null, range: null, urls: [], end: null, results: null, project: null, fixed: [], fixedNone: false, recheck: false, entry: false };
+  const a = { design: null, range: null, urls: [], end: null, results: null, project: null, fixed: [], fixedNone: false, recheck: false, afterFix: false, entry: false };
   const one = (i) => {
     if (argv[i + 1] === undefined) throw new Stop(2, `${argv[i]} のあとに値がない`, 'node "<SKILL.md があるフォルダ>/scripts/resolve-inputs.mjs" に、値を持つ引数を「--<名前> "<値>"」の形で渡して、もう一度実行する。');
     return argv[i + 1];
@@ -33,10 +33,13 @@ export function parseArgs(argv) {
     else if (k === '--fixed') a.fixed.push(one(i++));
     else if (k === '--fixed-none') a.fixedNone = true;
     else if (k === '--recheck') a.recheck = true;
+    else if (k === '--after-fix') a.afterFix = true;
     else if (k === '--entry') a.entry = true;
     else throw new Stop(2, `知らない引数 ${k} がある`, 'step 2-1 の「依頼の内容」の項目だけを、決まった引数の名前で渡して、もう一度実行する。');
   }
   if (a.end !== null && a.end !== '報告まで' && a.end !== '修正まで') throw new Stop(2, `--end の値 ${a.end} が「報告まで」か「修正まで」でない`, '--end に「報告まで」か「修正まで」を渡して、もう一度実行する。');
+  if (a.afterFix && a.fixed.length === 0) throw new Stop(2, '--after-fix は、--fixed を付けたときだけ使える', '--fixed に直したファイルを付けるか、--after-fix を外して、もう一度実行する。');
+  if (a.afterFix && a.end !== null) throw new Stop(2, '--after-fix は、--end と一緒には使えない', '--after-fix か --end のどちらかを外して、もう一度実行する。');
   return a;
 }
 
@@ -99,7 +102,7 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
   const place = resultPlace(project);
   const out = {
     'DESIGN.md のパス': null, 調べる範囲: a.range, 入口のファイルか: a.entry ? '入口のファイル' : '入口のファイルでない',
-    '画面の URL の一覧': a.urls, 終わり方: a.end || '報告まで', プロジェクトのフォルダ: slash(project), 開始日時: started,
+    '画面の URL の一覧': a.urls, 終わり方: a.afterFix ? '直した行の直しまで' : a.end || '報告まで', プロジェクトのフォルダ: slash(project), 開始日時: started,
     結果の置き場: slash(place), 結果のフォルダ: null, 書く先のフォルダ: null, 直さないと決めた箇所の一覧: [],
     直した画面のファイルの一覧: a.fixed, 調べ直しか: recheck ? '調べ直し' : '最初の照合', 調べ直しの回: null,
     '前の回の一覧の json': null, '前の回の DESIGN.md の版': null, 前の回の照合した画面のファイルの一覧: [], 'DESIGN.md の版': null,

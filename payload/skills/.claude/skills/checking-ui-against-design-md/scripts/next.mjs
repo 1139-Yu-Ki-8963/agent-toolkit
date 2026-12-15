@@ -14,8 +14,8 @@ const skillDir = () => process.env.CHECKING_UI_AGAINST_DESIGN_MD_SKILL_DIR || pa
 const VALUES_FILE = '進め役の値.json';
 const INPUT_FILE = '確定した入力.json';
 const PAIRS_FILE = '画面のファイルと当てる節の組.json';
-// 1 回の呼び出しで実行する step の上限。流れ.md の step は 10 個なので、その 3 倍を超えたら、行き先が輪になっていると見て止める
-const MAX_STEPS = 30;
+// 1 回の呼び出しで実行する step の上限。流れ.md の step は 12 個なので、その 3 倍を超えたら、行き先が輪になっていると見て止める
+const MAX_STEPS = 36;
 
 // 値が足りないときに、終了コード 2 で止めるための誤り
 class Missing extends Error {
@@ -83,7 +83,7 @@ function makeCtx(tmp, values) {
 const s = (name) => path.join(skillDir(), 'scripts', name);
 const t = (c, name) => path.join(c.tmp, name);
 
-// ---- step の定義(assets/進め役/流れ.md の 10 個) ----
+// ---- step の定義(assets/進め役/流れ.md の 12 個) ----
 // script: 実行するスクリプト。args: 引数。read: 標準出力から値を決める。next: 終了コードごとの次の step か、(ctx, 結果, 最後の行の JSON) から次の step を返す関数(undefined は中止。中止の 2 行は、スクリプトの標準エラーから写す)
 
 export const STEPS = {
@@ -160,6 +160,22 @@ export const STEPS = {
       return ['--findings', c.listJson(), '--design', c.input('DESIGN.md のパス'), '--css-vars', t(c, 'CSSの変数.json'), ...(withMeasured ? ['--measured', measured] : []), '--out', t(c, '勧める案.json')];
     },
     next: { 0: '8-3' },
+  },
+  '8-3': {
+    script: 'write-list-md.mjs',
+    args: (c) => [c.tmp],
+    next: { 0: '8-4' },
+  },
+  '8-4': {
+    script: 'write-list-files.mjs',
+    args: (c) => [c.tmp],
+    // 標準出力の「書いた: <パス>」の行(Markdown、HTML の順)のうち、最後の行のパス(HTML)を、調べ終わりの文が示す一覧のファイルにする
+    read: (c, r) => {
+      const wrote = lines(r.stdout).map((l) => l.match(/^書いた: (.+)$/)).filter(Boolean).map((m) => m[1]);
+      if (wrote.length === 0) throw new Error('標準出力に「書いた: <パス>」の行がない');
+      c.set('一覧のファイル', wrote.at(-1));
+    },
+    next: { 0: '8-5' },
   },
 };
 

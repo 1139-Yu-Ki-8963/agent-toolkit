@@ -49,11 +49,17 @@ test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で�
   assert.equal(r.bundles[0].files.length, 20);
   assert.equal(r.bundles[0].files[0].file, f('p00'));
   assert.deepEqual(r.bundles[1].files, [{ file: f('p20'), sections: ['Motion', 'Colors'] }]);
-  assert.deepEqual(r.bundles[0].code_rules, ['Components-01']);
+  // 画面の URL があるときは、確かめる場所が「画面」だけの規則(Components-01)を、コードで確かめる規則から除く。
+  assert.deepEqual(r.bundles[0].code_rules, []);
   // 規則の一覧の節の順と番号の順に並べる(Colors-02 を Colors-10 より前に)。
   assert.deepEqual(r.bundles[1].code_rules, ['Colors-02', 'Colors-10', 'Motion-01']);
   assert.deepEqual(r.bundles[0].screen_rules, ['Colors-02', 'Components-01']);
   assert.equal(r.bundles[1].screen_rules, 'なし');
+});
+
+test('画面の URL がないときは、節の規則を、確かめる場所が「画面」だけの規則も含めて、コードで確かめる規則に入れる', () => {
+  const r = run({ pairs: [{ file: f('a'), sections: ['Components'] }] });
+  assert.deepEqual(r.bundles[0].code_rules, ['Components-01']);
 });
 
 test('画面の URL がないときは、どの束の画面で確かめる規則も「なし」', () => {

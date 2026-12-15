@@ -72,6 +72,28 @@ t("標準出力に件数を出す", r.stdout.includes(`当たった: ${hits.leng
   t("位置の語がないボタンの規則では出さない", JSON.parse(fs.readFileSync(o, "utf8")).every((x) => !x.text.includes("ボタンを持つ要素")));
   t("規則の文にボタンがない DESIGN.md では出さない", (() => { run(["--design", design, "--out", o, css, form]); return !JSON.parse(fs.readFileSync(o, "utf8")).some((x) => x.text.includes("ボタンを持つ要素")); })());
 }
+t("語 1 つだけの違反の例は、要素の名前、属性の名前、CSS の指定の名前として書かれた行だけに当たる", hit("`table`", "<table border=1>") && hit("`size`", '<input size="20">') && hit("`size`", ".a { size: 3 }") && hit("`size`", "<input size='4'>") && !hit("`table`", "the table is wide") && !hit("`size`", "const size = 3;") && !hit("`size`", "windowsize: 3"));
+{
+  const many = w("many/Many.css", Array.from({ length: 13 }, () => "  color: #999999;").join("\n") + "\n");
+  const mo = path.join(D, "many.json");
+  run(["--design", design, "--out", mo, many]);
+  const mh = JSON.parse(fs.readFileSync(mo, "utf8")).filter((h) => h.rule_id === "Colors-01");
+  t("1 つの規則が 1 つのファイルに当たる行は 10 行までにし、残りを 1 件にまとめる", mh.length === 11 && mh.slice(0, 10).every((h, i) => h.line === i + 1) && mh[10].text === "ほかに 3 行が同じ形に当たる(11、12、13 行目)");
+}
+{
+  const layout2 = w("Layout2.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#0017C1\"", "---", "", "## Layout", "", "### Layout-13: 登録の主要操作ボタンは画面下部中央に置く", "- 出典: S1 「x」", "- 重さ: 直す", "- 合格の例: a", "- 違反の例: ボタンを右に置く", ""].join("\n"));
+  const css2 = w("tpl/foot.css", ".foot { text-align: right; }\n");
+  const long = "あ".repeat(70);
+  const html = w("tpl/p.html", '<div class="foot"><input type="button" value="<tpl:msg key="login" />"></div>\n<div class="foot"><input type="submit" value="<%= t(\'save\') %>"></div>\n<div class="foot"><button>' + long + 'A</button></div>\n<div class="foot"><button>' + long + 'B</button></div>\n');
+  const to = path.join(D, "tpl.json");
+  run(["--design", layout2, "--out", to, css2, html]);
+  const th = JSON.parse(fs.readFileSync(to, "utf8"));
+  t("ボタンの value の中にテンプレートのタグがあっても、値の終わりの引用符まで読み、ボタンを持つ要素に当たる", th.length === 1 && th[0].text.includes('p.html:1 のボタン「<tpl:msg key="login" />」') && th[0].text.includes("p.html:2 のボタン「<%= t('save') %>」"));
+  const html2 = w("tpl2/q.html", '<div class="foot"><button>' + long + 'A</button></div>\n<div class="foot"><button>' + long + 'B</button></div>\n');
+  run(["--design", layout2, "--out", to, css2, html2]);
+  const t2 = JSON.parse(fs.readFileSync(to, "utf8"))[0].text;
+  t("ボタンの見分けは文字の全体で行い(先頭 60 文字が同じ 2 つを 2 件に数え)、表示だけを 60 文字に縮める", t2.includes("q.html:1 のボタン「" + long.slice(0, 60) + "」") && t2.includes("q.html:2 のボタン「" + long.slice(0, 60) + "」"));
+}
 t("引数が足りないと終了コード 2", run(["--design", design, page]).status === 2);
 t("ない画面のファイルは終了コード 2", run(["--design", design, "--out", out, path.join(D, "none.tsx")]).status === 2);
 {

@@ -85,6 +85,12 @@ t("--root で、相対パスの file をプロジェクトのフォルダから�
   t("--retried で形が合うときは終了コード 0", run(["--retried", ok2]).status === 0);
 }
 {
+  // sameFix は外から使え、案は全文で比べる(同じオブジェクトを持つだけの違うコードの直しを、同じ直しとしない)
+  const { sameFix } = require(path.join(__dirname, "..", "check-findings.js"));
+  const base = { rule_id: "Colors-01", file: "a.css", line: 1, line_end: 1, quote: "x", occurrence: 1, fix_before: "x" };
+  t("sameFix は、宣言だけが同じで全文の違う案を、同じ直しとしない", typeof sameFix === "function" && !sameFix({ ...base, fix_after: "const a = { color: 'red' };" }, { ...base, fix_after: "const b = { color: 'red' };" }) && sameFix({ ...base, fix_after: "color: red;" }, { ...base, fix_after: "  color:red" }));
+}
+{
   const bad = run([]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }

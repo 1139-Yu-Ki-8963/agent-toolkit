@@ -77,6 +77,17 @@ export function fill(template, values) {
   }).join('\n');
 }
 
+// 同じファイルの同じ行に 2 つ以上の規則が当たったときは、規則の番号を読点で並べた 1 行にまとめる。
+export function hitLines(hits) {
+  const groups = new Map();
+  for (const h of hits) {
+    const key = JSON.stringify([h.file, h.line]);
+    if (!groups.has(key)) groups.set(key, { file: h.file, line: h.line, text: h.text, ids: [] });
+    const g = groups.get(key);
+    if (!g.ids.includes(h.rule_id)) g.ids.push(h.rule_id);
+  }
+  return [...groups.values()].map((g) => `${g.ids.join('、')}: ${g.file} の ${g.line} 行目: ${g.text}`);
+}
 const lineOr = (list) => (list.length === 0 ? NONE : list.join('\n'));
 // 規則の番号の一覧を、規則の一覧の節ごとに「<節の名前>: <番号>、<番号>」の 1 行にする。節の並びは、番号の一覧に出た順とする。
 export function bySection(ids, sectionOf) {
@@ -142,7 +153,7 @@ export function makePrompts(tmp, reference) {
       '<DESIGN.md のパス>': input?.['DESIGN.md のパス'],
       '<節の名前と規則の番号の一覧>': bySection(b.code_rules, sectionOf),
       '<画面のファイルのパスの一覧>': lineOr(b.files.map((f) => `${f.file}(当てる節: ${f.sections.map((x) => titleOf.get(x) ?? x).join('、')})`)),
-      '<下調べで当たった箇所>': lineOr(b.hits.map((h) => `${h.rule_id}: ${h.file} の ${h.line} 行目: ${h.text}`)),
+      '<下調べで当たった箇所>': lineOr(hitLines(b.hits)),
       '<直さないと決めた箇所の一覧>': Array.isArray(notFix) ? lineOr(notFix) : undefined,
       '<画面で確かめる規則の番号の一覧か「なし」>': b.screen_rules === NONE ? NONE : bySection(b.screen_rules, sectionOf),
       '<測った値のパスか「なし」>': first && measured !== null ? slash(measuredFile) : NONE,

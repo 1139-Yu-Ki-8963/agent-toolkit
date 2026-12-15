@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 前の回の指摘の一覧の JSON と今の回のまとめた指摘を突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分け、番号を付ける。前の回と今の回の file をプロジェクトのフォルダからの相対パスにそろえ、指摘の鍵の一覧(match_keys。ないときは鍵 1 つ)のどれかが重なる指摘を同じ指摘とする。前の回の 2 件が 1 件にまとまったときは previous_numbers に番号を残し、1 件が 2 件に分かれたときはどちらも残っているとして、2 件目の split_from に前の回の番号を残す。前の回にあって今回ない指摘は、規則が消えた(今の DESIGN.md にない規則。related_rules の規則も見る)、範囲の外(今回照合していないファイルか URL)、直さないと決めた(直さないと決めた箇所の一覧の行に当たる)、直ったの順に 1 つに分け、直ったには、ほかの 3 つに当たらない指摘だけを入れる
+// 目的: 前の回の指摘の一覧の JSON と今の回のまとめた指摘を突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分け、番号を付ける。前の回と今の回の file をプロジェクトのフォルダからの相対パスにそろえ、指摘の鍵の一覧(match_keys。ないときは鍵 1 つ)のどれかが重なる指摘を同じ指摘とする。前の回の 2 件が 1 件にまとまったときは previous_numbers に番号を残し、1 件が 2 件に分かれたときはどちらも残っているとして、2 件目の split_from に前の回の番号を残す。前の回にあって今回ない指摘は、規則が消えた(今の DESIGN.md にない規則。related_rules の規則も見る)、範囲の外(今回照合していないファイルか URL)、直さないと決めた(直さないと決めた箇所の一覧の行に当たる)、直ったの順に 1 つに分け、直ったには、ほかの 3 つに当たらない指摘だけを入れる。直した行.json の target が前の回の一覧の JSON と同じときに限り、新しく出た指摘に fixed_line(行の範囲が直した行と 1 行でも重なれば true。file のない画面の指摘は false)を付け、new_on_fixed_lines と new_on_other_lines に番号を分ける。同じときは、前の回の指摘のうち、今回見つからず、範囲の外、直さないと決めた、規則が消えたのどれにも当たらず、fixed_numbers にもない指摘を、「直った」にせず、前の回の番号のまま「残っている」にして not_found_again: true を付ける(照合者が今回見落としただけのことがあるため)
 // 引数: --previous "<前の回の一覧の JSON>" --results "<結果のフォルダ>" --out "<突き合わせた結果の JSON>" --design "<DESIGN.md のパス>" [--root "<プロジェクトのフォルダ>"] [--not-fix "<直さないと決めた箇所の一覧.md>"] [--checked "<照合した画面のファイル>"]... [--url "<画面の URL>"]... "<まとめた指摘の JSON>"
-// 読むもの: <前の回の一覧の JSON>、<結果のフォルダ> の下の調べ直しの結果.json、<DESIGN.md のパス>、<直さないと決めた箇所の一覧.md>、<まとめた指摘の JSON>
+// 読むもの: <前の回の一覧の JSON>、<結果のフォルダ> の下の調べ直しの結果.json、<DESIGN.md のパス>、<直さないと決めた箇所の一覧.md>、<まとめた指摘の JSON>、前の回の一覧と同じフォルダか <結果のフォルダ> の 直した行.json(fixing-ui-against-design-md が書く。あるときだけ)
 // 書くもの: <突き合わせた結果の JSON>。標準出力に、分けた番号と残りの件数の JSON。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めない
 const fs = require("fs");
@@ -38,6 +38,28 @@ function readNotFix(file) {
     if (m) rows.push({ quote: squash(m[1].replace(/\\\|/g, "|")), viewpoint: m[2].trim() });
   }
   return rows;
+}
+
+// 直した行.json を、前の回の一覧と同じフォルダか結果のフォルダから読む。target が前の回の一覧の JSON と同じものだけを使う。
+function readFixedRecord(previousFile, resultsDir, root) {
+  const dirs = [...new Set([path.dirname(path.resolve(previousFile)), path.resolve(resultsDir)])];
+  for (const d of dirs) {
+    const file = path.join(d, "直した行.json");
+    if (!fs.existsSync(file)) continue;
+    let rec;
+    try { rec = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
+    if (!rec || typeof rec.target !== "string" || path.resolve(rec.target) !== path.resolve(previousFile)) continue;
+    const files = (Array.isArray(rec.files) ? rec.files : []).map((x) => ({ file: toRel(x.file || x.path || "", root), lines: Array.isArray(x.lines) ? x.lines : [] }));
+    return { numbers: new Set(Array.isArray(rec.fixed_numbers) ? rec.fixed_numbers : []), files };
+  }
+  return null;
+}
+
+// 指摘の行の範囲が、直した行の範囲と 1 行でも重なるか。file のない画面の指摘は重ならない。
+function onFixedLines(f, record) {
+  if (!record || !f.file) return false;
+  const end = f.line_end ?? f.line;
+  return record.files.some((x) => samePath(x.file, f.file) && x.lines.some(([a, b]) => f.line <= b && a <= end));
 }
 
 function maxNumber(resultsDir, previous) {
@@ -89,12 +111,18 @@ function compare(previous, current, startNumber, scope) {
   // 違う規則の指摘を 1 件にまとめるかは回ごとの案で変わるので、鍵が重なる指摘は、1 対 1 で当たらなくても直っていないとする。
   const shares = (f, g) => { const gk = new Set(keysOf(g)); return keysOf(f).some((k) => gk.has(k)); };
   const gone = { fixed: [], out_of_range: [], not_fix: [], rule_removed: [] };
+  const notFound = [];
   // 前の回の 2 件が今の回で 1 件にまとまったときは、まとめた指摘に、当たらなかった前の回の番号を残す。
   const absorbed = new Map();
   for (const f of previous) {
     if (used.has(f)) continue;
     const i = current.findIndex((g) => shares(f, g));
-    if (i < 0) gone[reasonGone(f, scope)].push(f);
+    if (i < 0) {
+      const why = reasonGone(f, scope);
+      // 直した行の記録が前の回の一覧に当たるときは、直した番号にない指摘を「直った」にせず、前の回の番号のまま残っているにする。
+      if (why === "fixed" && scope.record && !scope.record.numbers.has(f.number)) notFound.push(f);
+      else gone[why].push(f);
+    }
     else absorbed.set(i, [...(absorbed.get(i) || []), f.number]);
   }
   let next = startNumber;
@@ -108,7 +136,7 @@ function compare(previous, current, startNumber, scope) {
     const from = f.number;
     if (old) remaining.push({ ...f, ...more, from, number: old.number, status: "残っている" });
     else if (origin) remaining.push({ ...f, ...more, from, number: ++next, split_from: origin.number, status: "残っている" });
-    else added.push({ ...f, from, number: ++next, status: "新しく出た" });
+    else added.push({ ...f, from, number: ++next, status: "新しく出た", fixed_line: onFixedLines(f, scope.record) });
   });
   // same_place_numbers は今の回のまとめの番号を指すので、付け直した番号に置き換える。
   const renumber = new Map([...remaining, ...added].map((f) => [f.from, f.number]));
@@ -116,7 +144,10 @@ function compare(previous, current, startNumber, scope) {
     const same = (same_place_numbers || []).map((n) => renumber.get(n)).filter((n) => n !== undefined);
     return same.length > 0 ? { ...f, same_place_numbers: same } : f;
   };
-  return { ...gone, remaining: remaining.map(clean), new: added.map(clean) };
+  // 見つからなかった指摘は、前の回の項目から、前の回だけの印と番号の対応を除いて残す。
+  const kept = notFound.map(({ status, previous_numbers, split_from, same_place_numbers, fixed_line, from, ...f }) => ({ ...f, status: "残っている", not_found_again: true }));
+  const newOnes = added.map(clean);
+  return { ...gone, remaining: [...remaining.map(clean), ...kept], new: newOnes, new_on_fixed_lines: newOnes.filter((f) => f.fixed_line).map((f) => f.number), new_on_other_lines: newOnes.filter((f) => !f.fixed_line).map((f) => f.number) };
 }
 
 function parseArgs(argv) {
@@ -144,7 +175,7 @@ function main() {
     const rel = (list) => list.map((f) => ({ ...f, file: toRel(f.file, root) }));
     const previous = rel(readArray(a.previous));
     const current = rel(readArray(a.current));
-    const scope = { ruleIds: new Set(readDesign(a.design).map((r) => r.id)), checked: a.checked, urls: a.urls, notFix: readNotFix(a.notFix) };
+    const scope = { ruleIds: new Set(readDesign(a.design).map((r) => r.id)), checked: a.checked, urls: a.urls, notFix: readNotFix(a.notFix), record: readFixedRecord(a.previous, a.results, root) };
     const r = compare(previous, current, maxNumber(a.results, previous), scope);
     fs.writeFileSync(a.out, JSON.stringify(r, null, 2));
     const nums = (list) => list.map((f) => f.number);
@@ -154,6 +185,8 @@ function main() {
       not_fix: nums(r.not_fix),
       rule_removed: nums(r.rule_removed),
       new: nums(r.new),
+      new_on_fixed_lines: r.new_on_fixed_lines,
+      new_on_other_lines: r.new_on_other_lines,
       remaining: nums(r.remaining),
       remaining_count: r.remaining.length + r.new.length,
     }));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-fix-plan.mjs が、直しの案の JSON の形、status と reason の選択肢、直しの組の json があるか、選んだ指摘との番号の食い違いを見分け、合格は 0、外れは 1、呼び出しの誤りと読めないファイルは 2 で終わり、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: check-fix-plan.mjs が、直しの案の JSON の形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との番号の食い違いを見分け、まとめた組の前の文、同じイベントの処理、タグと括弧のつり合い、書くだけの名前で直しの組の書き直しを求め、合格は 0、外れは 1、呼び出しの誤りと読めないファイルは 2、書き直しは 3 で終わり、1 と 2 と 3 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-fix-plan.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,7 +19,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const make = (plan, sel) => {
   const d = fs.mkdtempSync(path.join(tmp, 'work-'));
   const edits = path.join(d, '直しの組-1.json');
-  fs.writeFileSync(edits, '[]');
+  fs.writeFileSync(edits, JSON.stringify([{ numbers: [1], quote: 'a', occurrence: 1, before: 'a', after: 'b' }, { numbers: [3], quote: 'c', occurrence: 1, before: 'c', after: 'd' }]));
   const p = plan ?? {
     folder: '/work/ui-check-results/my-app/2026-12-04-1030', project: '/work/my-app',
     files: [{ path: '/work/my-app/src/pages/login.tsx', file: 'src/pages/login.tsx', guessed: false, status: '書く', edits, fixes: [{ number: 1, line: 42, change: '本文の文字の色を colors.text にした' }, { number: 3, line: 58, change: 'ボタンの角の丸みを rounded.md にした' }] }],
@@ -114,4 +114,100 @@ test('JSON として読めない直しの案と、引数の誤りは 2', () => {
   const r2 = run();
   assert.equal(r2.status, 2);
   twoLines(r2);
+});
+
+// 直しを当てる画面のファイルと、直しの組と、直す前の文を持つケースを作る(例は架空の login 画面)
+const build = ({ name, content, edits, numbers, befores = {}, plan = {} }) => {
+  const d = fs.mkdtempSync(path.join(tmp, 'case-'));
+  const page = path.join(d, name);
+  fs.writeFileSync(page, content);
+  const e = path.join(d, '直しの組-1.json');
+  fs.writeFileSync(e, JSON.stringify(edits));
+  fs.writeFileSync(path.join(d, '直しの案.json'), JSON.stringify({ folder: '/r', project: d, files: [{ path: page, file: name, guessed: false, status: '書く', edits: e, fixes: numbers.map((n) => ({ number: n, line: 2, change: '変えた' })) }], unresolved: [], skip: [], no_recommended: [], skip_rows: [], ...plan }));
+  fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify({ fix: numbers, skip: [], plans: {} }));
+  fs.writeFileSync(path.join(d, '直す前の文.json'), JSON.stringify(befores));
+  return d;
+};
+const HTML = '<form>\n  <button class="btn" onclick="go()">送信</button>\n  <a href="#" class="link">戻る</a>\n</form>\n';
+const BTN = '<button class="btn" onclick="go()">送信</button>';
+const LINK = '<a href="#" class="link">戻る</a>';
+
+test('fixes の番号が、直しの組のどの numbers にもないときは 1', () => {
+  const d = build({ name: 'login.html', content: HTML, numbers: [1, 7], edits: [{ numbers: [1], quote: BTN, occurrence: 1, before: BTN, after: BTN.replace('btn', 'btn2') }] });
+  const r = run(d);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^files\[0\]\.fixes\[1\]\.number: 番号 7 が、直しの組の json .+ のどの組の numbers にもない/m);
+});
+
+test('まとめた組の前の文が、指摘の直す前の文を含まないときは 3 で、広げると 0', () => {
+  const befores = { 1: { line: 2, before: BTN }, 2: { line: 3, before: LINK } };
+  const short = { numbers: [1, 2], quote: BTN, occurrence: 1, before: `${BTN}\n  <a href="#" class="link">`, after: `${BTN}\n  <a href="#" class="link2">` };
+  let r = run(build({ name: 'login.html', content: HTML, numbers: [1, 2], befores, edits: [short] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^まとめ直す: .+ の 1 件目\(番号 1、2、2〜3 行目\)の前の文が、指摘 2 の直す前の文「<a href="#" class="link">戻る<\/a>」を含まない\(直し方: /m);
+  twoLines(r);
+  const wide = { ...short, before: `${BTN}\n  ${LINK}`, after: `${BTN}\n  ${LINK.replace('link', 'link2')}` };
+  r = run(build({ name: 'login.html', content: HTML, numbers: [1, 2], befores, edits: [wide] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('前の文の行の範囲の外にある番号を足しただけの組は、外れにしない', () => {
+  const befores = { 1: { line: 2, before: BTN }, 2: { line: 30, before: 'ずっと下の行にある別の文' } };
+  const r = run(build({ name: 'login.html', content: HTML, numbers: [1, 2], befores, edits: [{ numbers: [1, 2], quote: BTN, occurrence: 1, before: BTN, after: BTN.replace('btn', 'btn2') }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('同じイベントの処理を 2 か所以上に持ち、前の文より多いときは 3。新しく 1 か所に足すのは 0', () => {
+  const twice = { numbers: [1, 2], quote: BTN, occurrence: 1, before: BTN, after: '<button class="btn" onclick="go()" onclick="go()">送信</button>' };
+  let r = run(build({ name: 'login.html', content: HTML, numbers: [1, 2], edits: [twice] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^まとめ直す: .+の後の文が、同じイベントの処理 onclick="go\(\)" を 2 か所に持つ/m);
+  const plain = '<button class="btn">送信</button>';
+  r = run(build({ name: 'plain.html', content: HTML.replace(BTN, plain), numbers: [1, 2], edits: [{ numbers: [1, 2], quote: plain, occurrence: 1, before: plain, after: BTN }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('HTML のタグの開きと閉じのつり合いが変わるときは 3。前の文の断片が残るときも 3', () => {
+  const page = '<div class="old">本文</div>\n';
+  let r = run(build({ name: 'a.html', content: page, numbers: [1], edits: [{ numbers: [1], quote: '<div class="old">', occurrence: 1, before: '<div class="old">', after: '<section class="new">' }] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、a\.html のタグの開きと閉じのつり合いが変わる: div\(前 0、後 -1\)/m);
+  twoLines(r);
+  r = run(build({ name: 'b.html', content: page, numbers: [1], edits: [{ numbers: [1], quote: '<div class="old">', occurrence: 1, before: '<div class="old">本', after: '<div class="new">本文</div>' }] }));
+  assert.equal(r.status, 3);
+  r = run(build({ name: 'c.html', content: page, numbers: [1], edits: [{ numbers: [1], quote: '<div class="old">', occurrence: 1, before: '<div class="old">', after: '<div class="new">' }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('JavaScript の括弧のつり合いが変わるときは 3。try と finally で包む直しは 0', () => {
+  const js = 'function save() {\n  post();\n  done();\n}\n';
+  let r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'try { post();' }] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、save\.js の括弧の開きと閉じのつり合いが変わる: \{\}\(前 0、後 1\)/m);
+  r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();\n  done();', after: 'try {\n    post();\n  } finally {\n    done();\n  }' }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('直しが新しく持ち込んだ名前が、書くだけで読まれないときは 3', () => {
+  const js = 'function save() {\n  post();\n}\n';
+  let r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'const unused = 1;\n  post();' }] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、save\.js に、書くだけで一度も読まない名前 unused が増える/m);
+  r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'const used = 1;\n  post(used);' }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('unresolved の reason「直した後の文がつり合いを崩す」を受け付ける', () => {
+  const d = build({ name: 'a.html', content: '<p>x</p>\n', numbers: [], edits: [], plan: { files: [], unresolved: [{ number: 5, url: '', width: [], where: 'a.html:2', guessed_file: 'なし', reason: '直した後の文がつり合いを崩す' }] } });
+  fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify({ fix: [5], skip: [], plans: {} }));
+  const r = run(d);
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('括弧の名前を取り違えない: ] だけが増える直しは [] の差を出し、() の差を出さない', () => {
+  const js = 'const x = foo(arr[0]);\nlog(x);\n';
+  const r = run(build({ name: 'a.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'foo(arr[0]);', occurrence: 1, before: 'const x = foo(arr[0]);', after: 'const x = foo(arr[0);' }] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /括弧の開きと閉じのつり合いが変わる: \[\]\(前 0、後 1\)/);
+  assert.ok(!/変わる: \(\)/.test(r.stderr), r.stderr);
 });

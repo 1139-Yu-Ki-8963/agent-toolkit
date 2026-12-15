@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hitLines } from '../make-check-prompts.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(scripts, 'make-check-prompts.mjs');
@@ -133,4 +134,14 @@ test('節の名前は、規則の一覧の section_title(DESIGN.md の節の見�
   const p = read(tmp, '1-1.md');
   assert.ok(p.includes('\n   Elevation & Depth: Elevation-01\n'));
   assert.ok(p.includes('\n   /app/src/c.tsx(当てる節: Elevation & Depth)\n'));
+});
+
+test('同じファイルの同じ行に 2 つ以上の規則が当たった下調べの行は、規則の番号を読点で並べた 1 行にまとめる', () => {
+  const hits = [
+    { rule_id: 'Colors-01', file: '/app/a.css', line: 3, text: 'color: #999;' },
+    { rule_id: 'Colors-02', file: '/app/a.css', line: 3, text: 'color: #999;' },
+    { rule_id: 'Colors-01', file: '/app/a.css', line: 9, text: 'color: #888;' },
+    { rule_id: 'Colors-01', file: '/app/b.css', line: 3, text: 'color: #777;' },
+  ];
+  assert.deepEqual(hitLines(hits), ['Colors-01、Colors-02: /app/a.css の 3 行目: color: #999;', 'Colors-01: /app/a.css の 9 行目: color: #888;', 'Colors-01: /app/b.css の 3 行目: color: #777;']);
 });

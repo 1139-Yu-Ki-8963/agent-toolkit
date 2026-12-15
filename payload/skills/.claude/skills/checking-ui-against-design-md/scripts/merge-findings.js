@@ -244,8 +244,8 @@ function combine(members) {
     // 案は、その指摘の直す箇所に当てる文なので、直す箇所が代表と違う指摘の案は合わせない。
     if (!sameTarget(m.f, rep.f)) continue;
     for (const o of m.options) {
-      if (seen.has(optionKey(o))) continue;
-      seen.add(optionKey(o));
+      if (seen.has(strictKey(o))) continue;
+      seen.add(strictKey(o));
       options.push(o);
       if (!sources.includes(m)) sources.push(m);
     }
@@ -359,7 +359,7 @@ function merge(lists, rules, opts = {}) {
     for (const c of group.slice(1)) {
       const r = byId.get(c.rep.f.rule_id);
       if (r.id === rule.id || related.some((x) => x.rule_id === r.id)) continue;
-      related.push({ rule_id: r.id, rule_line: r.line, rule_viewpoint: `${r.id}: ${r.text}`, rule_quote: c.rep.f.rule_quote, weight: r.weight });
+      related.push({ rule_id: r.id, rule_line: r.line, rule_viewpoint: `${r.id}: ${r.text}`, rule_quote: c.rep.f.rule_quote, weight: r.weight, ...(c.rep.f.problem ? { problem: c.rep.f.problem } : {}) });
     }
     const weights = [rule.weight, ...related.map((r) => r.weight)];
     const weight = WEIGHT_ORDER.find((w) => weights.includes(w));

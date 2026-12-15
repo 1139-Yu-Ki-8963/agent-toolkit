@@ -12,7 +12,7 @@ const stopWith = (line) => { console.log(line); console.error(`理由: ${line}�
 
 const EXTS = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".js", ".ts", ".css", ".scss"]);
 // 依存の物と作った物と、このスキルが結果を書くフォルダ(ui-check-results)は、画面のファイルから外すため、飛ばす。
-const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "__pycache__", ".next", ".nuxt", "vendor", "coverage", "ui-check-results"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "__pycache__", ".next", ".nuxt", "vendor", "coverage", "ui-check-results", ".claude"]);
 
 function isSecret(name) {
   // .env で始まるファイル、鍵のファイル、認証の情報のファイルを、秘密の情報のファイルを読まない決まりに沿って、列挙から外すため。

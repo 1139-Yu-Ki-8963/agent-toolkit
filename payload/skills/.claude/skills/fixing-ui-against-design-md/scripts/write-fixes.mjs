@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめる
+// 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。apply-fixes.js の出力(子のプロセスで実行する)
-// 書くもの: files の status が「書く」の画面のファイル(apply-fixes.js が書く)。標準出力に、書いたファイルごとの「書いた: <パス>」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行
+// 読むもの: <一時フォルダのパス>/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。apply-fixes.js の出力(子のプロセスで実行する)。直しの案の folder の直下の 調べ直し-<回>/調べ直しの結果.json の名前(直す対象の一覧を決めるため)
+// 書くもの: files の status が「書く」の画面のファイル(apply-fixes.js が書く)と、1 件以上書いたときの <直しの案の folder>/直した行.json({"target", "fixed_numbers", "files": [{"path", "file", "lines": [[始め, 終わり], ...]}]}。lines は、直した後の中身での、前の文から実際に変わった行。同じ target の記録が既にあるときは、前の fixed_numbers と、今回書いていない画面のファイルの組を残す)。標準出力に、書いたファイルごとの「書いた: <パス>」の行と、直した行.json を書いたときの「直した行の記録: <パス>」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は「書く」のファイルをすべて書いた(0 件を含む)。1 は書けないファイルがあった。2 は呼び出しの誤りか、直しの案の JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +19,31 @@ try { plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); } catch { stop(2, `$
 if (!plan || !Array.isArray(plan.files) || plan.files.some((f) => !f || typeof f.path !== 'string' || !['書く', '変更なし'].includes(f.status) || (f.status === '書く' && typeof f.edits !== 'string'))) {
   stop(2, `${planPath} の files が、path と status(「書く」か「変更なし」)と、「書く」のときの edits を持つ配列でない。`, 'step 3-2 から、もう一度返事をする。');
 }
+// 行を、字下げと行末の空白を除いて比べる
+const key = (l) => l.trim();
+// 前の文の行と後の文の行を、最長の共通の部分の並びで比べ、後の文の行のうち、共通の並びに入らず、空でなく、前の文の行を中身を変えずに別の位置へ移しただけでもない行の番号(0 から)を返す
+const changedIndexes = (beforeLines, afterLines) => {
+  const b = beforeLines.map(key), a = afterLines.map(key);
+  const dp = Array.from({ length: b.length + 1 }, () => new Array(a.length + 1).fill(0));
+  for (let i = b.length - 1; i >= 0; i--) for (let j = a.length - 1; j >= 0; j--) dp[i][j] = b[i] === a[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const common = new Set();
+  const left = new Map();
+  b.forEach((l) => left.set(l, (left.get(l) || 0) + 1));
+  for (let i = 0, j = 0; i < b.length && j < a.length;) {
+    if (b[i] === a[j]) { common.add(j); left.set(b[i], left.get(b[i]) - 1); i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
+  }
+  const out = [];
+  a.forEach((l, j) => {
+    if (common.has(j) || l === '') return;
+    // 前の文にあった行が、共通の並びに入らずに残っているときは、別の位置へ移しただけの行とする
+    if ((left.get(l) || 0) > 0) { left.set(l, left.get(l) - 1); return; }
+    out.push(j);
+  });
+  return out;
+};
+// 直した番号と直した行を集める
+const fixedNumbers = new Set();
+const recordFiles = [];
 // 途中のファイルで止まったときに、中止の表示の「中止までの成果物」に書けるように、それまでに書いたファイルを覚える
 const written = [];
 for (const f of plan.files.filter((x) => x.status === '書く')) {
@@ -31,5 +56,39 @@ for (const f of plan.files.filter((x) => x.status === '書く')) {
   }
   written.push(f.path);
   console.log(`書いた: ${f.path}`);
+  // 書いた組の番号と、直した後の中身での、変わった行を、組ごとに集める
+  let edits = [];
+  try { edits = JSON.parse(fs.readFileSync(f.edits, 'utf8')); } catch { edits = []; }
+  const lines = new Set();
+  out.edits.forEach((a, i) => {
+    const e = edits[i];
+    if (!e || a.status !== '書く') return;
+    (e.numbers || []).forEach((n) => fixedNumbers.add(n));
+    const after = String(e.after ?? '').replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+    const idx = e.kind === 'insert' ? after.map((_, j) => j) : changedIndexes(String(e.before ?? '').replace(/\r\n/g, '\n').split('\n'), after);
+    idx.forEach((j) => lines.add(a.line_after + j));
+  });
+  // 続く行を 1 つの範囲にして、小さい順に並べる
+  const ranges = [];
+  for (const n of [...lines].sort((x, y) => x - y)) { const last = ranges.at(-1); if (last && n === last[1] + 1) last[1] = n; else ranges.push([n, n]); }
+  recordFiles.push({ path: f.path, file: f.file ?? '', lines: ranges });
+}
+// 1 件以上書いたときだけ、直した行.json を直しの案の folder に書く。target は、直す対象の一覧の JSON(回の数が最も大きい調べ直しの結果.json、なければ 指摘の一覧.json)の絶対パスとする
+if (written.length && typeof plan.folder === 'string' && plan.folder !== '') {
+  const folder = path.resolve(plan.folder);
+  let rounds = [];
+  try { rounds = fs.readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => /^調べ直し-(\d+)$/.exec(e.name)).filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1])); } catch { rounds = []; }
+  const latest = rounds.length ? path.join(folder, rounds[0][0], '調べ直しの結果.json') : null;
+  const target = latest && fs.existsSync(latest) ? latest : path.join(folder, '指摘の一覧.json');
+  const record = path.join(folder, '直した行.json');
+  // 同じ直す対象の一覧を直した記録が既にあるときは、前に直した番号と、今回書いていない画面のファイルの行を残す(直した番号を失うと、調べ直しが直した指摘を「残っている」にするため)。ほかの一覧の記録は引き継がない
+  let prev = null;
+  try { prev = JSON.parse(fs.readFileSync(record, 'utf8')); } catch { prev = null; }
+  if (prev && prev.target === target) {
+    (Array.isArray(prev.fixed_numbers) ? prev.fixed_numbers : []).forEach((n) => fixedNumbers.add(n));
+    for (const pf of Array.isArray(prev.files) ? prev.files : []) if (!recordFiles.some((x) => x.path === pf.path)) recordFiles.push(pf);
+  }
+  try { fs.writeFileSync(record, JSON.stringify({ target, fixed_numbers: [...fixedNumbers].sort((x, y) => x - y), files: recordFiles }, null, 2) + '\n'); } catch { stop(1, `${record} を書けない(それまでに書いたファイル: ${written.join('、')})。`, 'フォルダの権限を確かめてから、もう一度返事をする。'); }
+  console.log(`直した行の記録: ${record}`);
 }
 process.exit(0);

@@ -54,7 +54,8 @@ export function makeBundles(pairs, rules, hits, urlCount) {
     }
     const number = bundles.length + 1;
     const used = new Set(part.flatMap((p) => p.sections));
-    const code = ordered.filter((r) => used.has(r.section)).map((r) => r.id);
+    // 画面の URL があるときは、確かめる場所が「画面」だけの規則を、コードで確かめる規則から除く(画面で確かめる)。画面の URL がないときは、節の規則をすべて入れる。
+    const code = ordered.filter((r) => used.has(r.section) && !(urlCount > 0 && r.where === '画面')).map((r) => r.id);
     const screen = number === 1 && urlCount > 0 ? ordered.filter((r) => SCREEN_WHERE.includes(r.where)).map((r) => r.id) : NONE;
     const sectionsByFile = new Map(part.map((p) => [norm(p.file), p.sections]));
     // 下調べで当たった箇所のうち、その規則の節を、そのファイルに当てた件だけを束に添える。今の規則の一覧にない番号の件は、節が決まらないので添えない。

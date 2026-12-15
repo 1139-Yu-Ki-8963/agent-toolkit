@@ -30,7 +30,7 @@ export function chapterItems(md, name) {
   return out;
 }
 
-// 章「決めてもらうこと」の 1 件ごとに、通し番号、案の一覧、勧める案と理由、頼る指摘を読む。
+// 章「決めてもらうこと」の 1 件ごとに、通し番号、案の一覧、勧める案と理由を読む。
 export function decisions(md) {
   const lines = md.split(/\r?\n/);
   const at = lines.findIndex((l) => l.trim() === '## 決めてもらうこと');
@@ -39,14 +39,12 @@ export function decisions(md) {
   for (let i = at + 1; at >= 0 && i < lines.length && !lines[i].startsWith('## '); i++) {
     const l = lines[i];
     const h = l.match(/^\*\*(\d+)\. /);
-    if (h) { cur = { number: h[1], options: [], recommended: null, reason: '', depends: '' }; out.push(cur); continue; }
+    if (h) { cur = { number: h[1], options: [], recommended: null, reason: '' }; out.push(cur); continue; }
     if (!cur) continue;
     const o = l.match(/^- 案 (\d+): (.*)$/);
     if (o) cur.options.push([o[1], o[2]]);
     const r = l.match(/^- 勧める案と理由: 案 (\d+)。(.*)$/);
     if (r) { cur.recommended = r[1]; cur.reason = r[2].trim(); }
-    const d = l.match(/^- 頼る指摘\(depends_on\): (.*)$/);
-    if (d) cur.depends = d[1].trim();
   }
   return out;
 }
@@ -54,14 +52,15 @@ export function decisions(md) {
 const place = (f) => (f.file ? `${f.file}:${f.line}` : `${f.url || ''}`);
 
 export function render(input, list, md, compared) {
-  const mdPath = input.調べ直しか === '調べ直し' ? path.posix.join(input.書く先のフォルダ, '調べ直しの結果.md') : path.posix.join(input.結果のフォルダ, '指摘の一覧.md');
+  // 一覧のファイルは、人が読んで直す指摘を選べる HTML とする。
+  const htmlPath = input.調べ直しか === '調べ直し' ? path.posix.join(input.書く先のフォルダ, '調べ直しの結果.html') : path.posix.join(input.結果のフォルダ, '指摘の一覧.html');
   const noCode = chapterItems(md, '直し方の案を出せなかった箇所').length;
   const shape = chapterItems(md, 'DESIGN.md の形に合わない点').length;
   if (input.調べ直しか === '調べ直し') {
     const nums = (k) => (compared[k] || []).map((f) => f.number);
     const added = compared.new || [];
     return [
-      '調べ直しました。',
+      `調べ直しました。結果の HTML: ${htmlPath}`,
       `直った: ${join(nums('fixed'))}`,
       `直ったに入れなかった: 範囲の外 ${join(nums('out_of_range'))}、直さないと決めた ${join(nums('not_fix'))}、規則が消えた ${join(nums('rule_removed'))}`,
       ...(added.length > 0 ? added.map((f) => `新しく出た: ${f.number}. ${place(f)} ${f.problem}`) : ['新しく出た: なし']),
@@ -71,17 +70,17 @@ export function render(input, list, md, compared) {
         ...(f.previous_numbers ? [`まとめた: ${f.number} に前の回の ${join(f.previous_numbers)}`] : []),
       ]),
       `残り: ${(compared.remaining || []).length + added.length} 件`,
-      '続けて直すときは、番号を書いてください。',
+      '続けて直すときは、調べ直しの結果の HTML の「直す指摘を選ぶ」で選んで保存してから「直して」と頼むか、番号を書いてください。',
     ].join('\n');
   }
   if (list.length === 0) {
     return [
-      `調べ終わりました。範囲の中に、DESIGN.md の規則に合わない箇所はありませんでした。一覧のファイル: ${mdPath}`,
+      `調べ終わりました。範囲の中に、DESIGN.md の規則に合わない箇所はありませんでした。一覧のファイル: ${htmlPath}`,
       `直し方の案を出せなかった箇所: ${noCode} 件`,
       `DESIGN.md の形に合わない点: ${shape} 件`,
     ].join('\n');
   }
-  const out = [`調べ終わりました。指摘は ${list.length} 件です。一覧のファイル: ${mdPath}`];
+  const out = [`調べ終わりました。指摘は ${list.length} 件です。一覧のファイル: ${htmlPath}`];
   for (const w of ['直す', 'できれば直す']) {
     const xs = list.filter((f) => f.weight === w);
     out.push(`${w}(${xs.length} 件)`);
@@ -90,12 +89,12 @@ export function render(input, list, md, compared) {
   out.push('決めてもらうこと');
   for (const d of decisions(md)) {
     const opts = d.options.map(([n, t]) => `案 ${n}: ${t}。`).join('');
-    out.push(`${d.number}. ${opts}おすすめ: 案 ${d.recommended ?? 'なし'}(${d.reason})${d.depends ? `先に ${d.depends} を直す` : ''}`);
+    out.push(`${d.number}. ${opts}おすすめ: 案 ${d.recommended ?? 'なし'}(${d.reason})`);
   }
   out.push(`画面で確かめていない規則: ${chapterItems(md, '画面で確かめていない規則').length} 件`);
   out.push(`直し方の案を出せなかった箇所: ${noCode} 件`);
   out.push(`DESIGN.md の形に合わない点: ${shape} 件`);
-  out.push('直すときは、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」のように書いてください。');
+  out.push('直すときは、指摘の一覧の HTML の「直す指摘を選ぶ」で選び、「選んだ結果を保存」で同じフォルダに保存してから「直して」と頼むか、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」のように書いてください。');
   return out.join('\n');
 }
 

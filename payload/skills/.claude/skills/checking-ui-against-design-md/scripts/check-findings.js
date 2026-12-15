@@ -139,9 +139,8 @@ function sameFix(a, b) {
   if (("url" in a) !== ("url" in b)) return false;
   if (!("url" in a) && otherPlace(a, b)) return false;
   // 案の順と、空白の並びと書き方の違いを、違う直しとしないため、案の鍵を並べ替えた集まりで比べる。
-  // 違う規則の 2 件の比べ方は、merge-findings.js のまとめ方にそろえる。
-  const key = a.rule_id === b.rule_id ? optionKey : strictKey;
-  const set = (f) => JSON.stringify(optionsOf(f).map(key).sort());
+  // 案は、宣言だけでなく全文で比べる(strictKey)。同じオブジェクトを持つだけの違うコードの直しを、同じ直しとしないため。merge-findings.js のまとめ方にそろえる。
+  const set = (f) => JSON.stringify(optionsOf(f).map(strictKey).sort());
   if (set(a) !== set(b)) return false;
   if ("url" in a) return placeKey(a) === placeKey(b);
   // 照合者の返り値は line_end を持たないため、line_end がないときは line を行の範囲の終わりとする。
@@ -250,4 +249,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { problemOf, insertProblemOf, checkFile, squash, optionsOf, valueKey, optionKey, strictKey, otherPlace, undefinedVars, varProblemOf, placeKey, duplicates };
+module.exports = { problemOf, insertProblemOf, checkFile, squash, optionsOf, valueKey, optionKey, strictKey, otherPlace, undefinedVars, varProblemOf, placeKey, sameFix, duplicates };

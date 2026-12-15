@@ -16,7 +16,7 @@ const t = (name, ok) => { if (ok) console.log(`成功: ${name}`); else { console
 const w = (rel, body = "x") => { const p = path.join(D, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
 
 ["src/index.html", "src/a.tsx", "src/b.vue", "src/style.css", "src/c.scss", "src/tokens.json", "tailwind.config.js",
- "src/data.json", "src/readme.md", "node_modules/x/y.js", "dist/out.js", ".env.local", "src/secret.pem", "id_rsa", "credentials.json", "ui-check-results/2026-11-17-1200/theme.json"].forEach((f) => w(f));
+ "src/data.json", "src/readme.md", "node_modules/x/y.js", "dist/out.js", ".env.local", "src/secret.pem", "id_rsa", "credentials.json", "ui-check-results/2026-11-17-1200/theme.json", ".claude/skills/x/scripts/page.js", ".claude/skills/x/guide.html"].forEach((f) => w(f));
 
 const all = run(["--root", D]);
 const lines = all.stdout.trim().split("\n").map((l) => path.relative(D, l));
@@ -24,6 +24,7 @@ t("プロジェクト全体で終了コード 0", all.status === 0);
 t("画面のファイルを列挙する", ["src/index.html", "src/a.tsx", "src/b.vue", "src/style.css", "src/c.scss", "src/tokens.json", "tailwind.config.js"].every((f) => lines.includes(f)));
 t("名前に token か theme のない .json と .md を出さない", !lines.includes("src/data.json") && !lines.includes("src/readme.md"));
 t("飛ばすフォルダの下を出さない", !lines.some((l) => l.startsWith("node_modules") || l.startsWith("dist") || l.startsWith("ui-check-results")));
+t(".claude の下のスキルのスクリプトを画面のファイルにしない", !lines.some((l) => l.startsWith(".claude")));
 t("秘密の情報のファイルを出さない", !lines.some((l) => /\.env|\.pem|id_rsa|credentials/.test(l)));
 t("パスの名前の順に並ぶ", JSON.stringify(lines) === JSON.stringify([...lines].sort()));
 

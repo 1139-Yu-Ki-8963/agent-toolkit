@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: step 8-3 で実行者が雛形を埋めた一覧の Markdown が、雛形(references/指摘の一覧の形.md の「指摘の一覧.md の雛形」か「調べ直しの結果.md の雛形」)の題と章をその順に持つか、章「照合の入力」の DESIGN.md の行と版の行、指摘の塊の数と番号、決めてもらうことの番号と勧める案、直し方の案を出せなかった箇所の数が一覧の JSON と勧める案.json と外した指摘.json に合うか、山かっこの空欄が残っていないかを確かめる
-// 引数: "<一時フォルダのパス>"
+// 目的: step 8-3 で write-list-md.mjs が雛形を埋めて作った一覧の Markdown が、雛形(references/指摘の一覧の形.md の「指摘の一覧.md の雛形」か「調べ直しの結果.md の雛形」)の題と章をその順に持つか、章「照合の入力」の DESIGN.md の行と版の行、指摘の塊の数と番号、決めてもらうことの番号と勧める案、直し方の案を出せなかった箇所の数が一覧の JSON と勧める案.json と外した指摘.json に合うか、山かっこの空欄が残っていないかを確かめる
+// 引数: "<一時フォルダのパス>"(write-list-md.mjs が check を読み込んで使う。単独でも実行できる)
 // 読むもの: <一時フォルダのパス>/一覧の中身.md、<一時フォルダのパス>/確定した入力.json、一覧の JSON(最初の照合は <結果のフォルダ>/指摘の一覧.json、調べ直しは <書く先のフォルダ>/調べ直しの結果.json)、<一時フォルダのパス>/勧める案.json、<一時フォルダのパス>/外した指摘.json
 // 書くもの: なし(合格のときは、標準出力の最後の行に {"指摘の数", "決めてもらうことの数"} の JSON。外れたときと読めないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は合格。1 は一覧の中身.md に直す箇所がある。2 は呼び出しの誤りか、読むファイルを読めない
@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 // 雛形の章の見出しを、雛形の順に並べる。references/指摘の一覧の形.md の雛形と同じかは、テストが確かめる。
 export const FIRST_TITLE = '# 指摘の一覧';
 export const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
-export const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '規則が消えた', '新しく出た', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
+export const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
 // 雛形でバッククォートの中に置かれた山かっこの空欄の名前。コードの引用の中では、この名前だけを空欄の残りとみなす。
 export const CODE_PLACEHOLDERS = ['<ファイル>', '<行>', '<セレクタ>', '<insert_after>', '<file>', '<quote>', '<fix_before>', '<fix_after>'];
 
@@ -148,7 +148,17 @@ export function check(md, input, list, ranks, dropped) {
     }
   };
   if (re) {
-    countBlocks('新しく出た', list.filter((f) => f.status === '新しく出た'));
+    const added = list.filter((f) => f.status === '新しく出た');
+    const addedFixed = added.filter((f) => f.fixed_line === true);
+    const addedOther = added.filter((f) => f.fixed_line !== true);
+    countBlocks('新しく出た(直しで書き換えた行)', addedFixed);
+    countBlocks('新しく出た(書き換えていない行)', addedOther);
+    // 件数のまとめの 2 行は、章の塊の数と同じにする。
+    const summary = chapter('件数のまとめ');
+    for (const [label, n] of [['新しく出た(直しで書き換えた行)', addedFixed.length], ['新しく出た(書き換えていない行)', addedOther.length]]) {
+      const line = summary?.lines.find((l) => l.startsWith(`- ${label}: `));
+      if (summary && !(line && line.trim() === `- ${label}: ${n} 件`)) errors.push(`章「件数のまとめ」に、行「- ${label}: ${n} 件」を書く`);
+    }
     const ch = chapter('残っている');
     const rest = list.filter((f) => f.status === '残っている');
     if (ch) {
@@ -166,6 +176,7 @@ export function check(md, input, list, ranks, dropped) {
           // まとめた前の回の番号が抜けると、その番号がどの章にも出なくなる。
           const nums = f.previous_numbers ?? [];
           if (line && nums.length > 0 && !line.includes(`前の回の番号 ${nums.join('、')} をまとめた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${nums.join('、')} をまとめた」を書く`);
+          if (line && f.not_found_again === true && !line.includes('、直していないが、今回の照合では見つからなかった')) errors.push(`章「残っている」の番号 ${f.number} の行に、「、直していないが、今回の照合では見つからなかった」を書く`);
           if (line && f.split_from !== undefined && !line.includes(`前の回の番号 ${f.split_from} から分かれた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${f.split_from} から分かれた」を書く`);
         }
       }

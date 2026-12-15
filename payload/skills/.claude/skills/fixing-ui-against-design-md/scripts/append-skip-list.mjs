@@ -19,8 +19,9 @@ if (typeof plan?.project !== 'string' || plan.project === '' || !Array.isArray(p
 
 const rows = plan.skip_rows.filter((r) => r && r.exists === false);
 if (rows.length === 0) { console.log('書かなかった: 足す行が 0 件'); process.exit(0); }
-// 引用は、checking-ui-against-design-md が表のセルとして読むので、縦棒を \| にしてバッククォートで囲む
-const line = (r) => `| \`${String(r.quote).replace(/\|/g, '\\|')}\` | ${r.viewpoint} | ${r.reason} |`;
+// 引用と規則の観点と理由は、表の 1 行に書くので、改行を 1 つの空白にする。引用は、checking-ui-against-design-md が表のセルとして読むので、縦棒を \| にしてバッククォートで囲む
+const oneLine = (v) => String(v).replace(/\r?\n/g, ' ');
+const line = (r) => `| \`${oneLine(r.quote).replace(/\|/g, '\\|')}\` | ${oneLine(r.viewpoint)} | ${oneLine(r.reason)} |`;
 const target = path.join(plan.project, 'ui-check-results', '直さないと決めた箇所の一覧.md');
 const isHead = (l) => /^\|\s*引用\s*\|\s*規則の観点\s*\|\s*理由\s*\|\s*$/.test(l.trim());
 

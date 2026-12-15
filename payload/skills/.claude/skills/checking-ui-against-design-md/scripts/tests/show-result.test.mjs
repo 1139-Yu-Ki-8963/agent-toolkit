@@ -27,17 +27,17 @@ const make = (input, files) => {
   for (const [p, v] of Object.entries(files)) fs.writeFileSync(path.join(p.startsWith('tmp/') ? root : res, p), typeof v === 'string' ? v : JSON.stringify(v));
   return { tmp, res };
 };
-const MD = '# 指摘の一覧\n\n## 決めてもらうこと\n\n**2. 文字の色**\n- 案 1: `color: var(--text);`\n- 案 2: `color: #1A1A1C;`\n- 勧める案と理由: 案 1。(a) 定義のある CSS の変数だけを使う。\n- 頼る指摘(depends_on): 1\n\n## 画面で確かめていない規則\n\n- Motion-01: 動き\n\n## 直し方の案を出せなかった箇所\n\nなし\n\n## DESIGN.md の形に合わない点\n\n- ## Do\'s and Don\'ts の節がある\n';
+const MD = '# 指摘の一覧\n\n## 決めてもらうこと\n\n**2. 文字の色**\n- 案 1: `color: var(--text);`\n- 案 2: `color: #1A1A1C;`\n- 勧める案と理由: 案 1。(a) 定義のある CSS の変数だけを使う。\n\n## 画面で確かめていない規則\n\n- Motion-01: 動き\n\n## 直し方の案を出せなかった箇所\n\nなし\n\n## DESIGN.md の形に合わない点\n\n- ## Do\'s and Don\'ts の節がある\n';
 
 test('最初の照合で指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', () => {
   const c = make({ 調べ直しか: '最初の照合' }, { '指摘の一覧.json': [{ number: 1, weight: '直す', file: 'a.css', line: 3, problem: 'p1' }, { number: 2, weight: 'できれば直す', file: 'b.css', line: 5, problem: 'p2' }], '指摘の一覧.md': MD });
   const r = run(c.tmp);
   assert.equal(r.status, 0, r.stderr);
   const l = r.stdout.trim().split('\n');
-  assert.equal(l[0], `調べ終わりました。指摘は 2 件です。一覧のファイル: ${path.join(c.res, '指摘の一覧.md')}`);
+  assert.equal(l[0], `調べ終わりました。指摘は 2 件です。一覧のファイル: ${path.join(c.res, '指摘の一覧.html')}`);
   assert.deepEqual(l.slice(1, 6), ['直す(1 件)', '1. a.css:3 p1', 'できれば直す(1 件)', '2. b.css:5 p2', '決めてもらうこと']);
-  assert.equal(l[6], '2. 案 1: `color: var(--text);`。案 2: `color: #1A1A1C;`。おすすめ: 案 1((a) 定義のある CSS の変数だけを使う。)先に 1 を直す');
-  assert.deepEqual(l.slice(7, 10), ['画面で確かめていない規則: 1 件', '直し方の案を出せなかった箇所: 0 件', 'DESIGN.md の形に合わない点: 1 件']);
+  assert.equal(l[6], '2. 案 1: `color: var(--text);`。案 2: `color: #1A1A1C;`。おすすめ: 案 1((a) 定義のある CSS の変数だけを使う。)');
+  assert.deepEqual(l.slice(7, 11), ['画面で確かめていない規則: 1 件', '直し方の案を出せなかった箇所: 0 件', 'DESIGN.md の形に合わない点: 1 件', '直すときは、指摘の一覧の HTML の「直す指摘を選ぶ」で選び、「選んだ結果を保存」で同じフォルダに保存してから「直して」と頼むか、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」のように書いてください。']);
 });
 
 test('最初の照合で指摘が 0 件のときは、3 行だけを出す', () => {
@@ -51,7 +51,7 @@ test('調べ直しのときは、突き合わせた結果の番号と新しく�
   const c = make({ 調べ直しか: '調べ直し' }, { '調べ直し-2/調べ直しの結果.json': [], '調べ直し-2/調べ直しの結果.md': MD, 'tmp/突き合わせた結果.json': { fixed: [{ number: 1 }, { number: 3 }], out_of_range: [], not_fix: [{ number: 4 }], rule_removed: [], remaining: [{ number: 2 }], new: [{ number: 5, file: 'a.css', line: 9, problem: 'p5' }] } });
   const r = run(c.tmp);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, '調べ直しました。\n直った: 1、3\n直ったに入れなかった: 範囲の外 なし、直さないと決めた 4、規則が消えた なし\n新しく出た: 5. a.css:9 p5\n残り: 2 件\n続けて直すときは、番号を書いてください。\n');
+  assert.equal(r.stdout, `調べ直しました。結果の HTML: ${path.join(c.res, '調べ直し-2', '調べ直しの結果.html')}\n直った: 1、3\n直ったに入れなかった: 範囲の外 なし、直さないと決めた 4、規則が消えた なし\n新しく出た: 5. a.css:9 p5\n残り: 2 件\n続けて直すときは、調べ直しの結果の HTML の「直す指摘を選ぶ」で選んで保存してから「直して」と頼むか、番号を書いてください。\n`);
 });
 
 test('分かれた指摘とまとめた指摘は、前の回の番号との対応を出す', () => {

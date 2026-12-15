@@ -105,4 +105,25 @@ t("kind が insert の指摘は、置く先のファイルと insert_after で�
   const bad = run(["--知らない引数のテスト"]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
+{
+  // 直した行.json があるときの fixed_line、new_on_fixed_lines、not_found_again
+  const dir = path.join(D, "fx");
+  const pv = w("fx/指摘の一覧.json", [{ ...f(1, "Colors-01", "color: #999;", "a.css"), line: 10 }, { ...f(2, "Colors-01", "color: #888;", "a.css"), line: 40 }, { ...f(3, "Layout-01", "gap: 1px;", "a.css"), line: 60 }]);
+  const record = (target, numbers) => w("fx/直した行.json", { target, fixed_numbers: numbers, files: [{ path: path.join(D, "src", "a.css"), file: "a.css", lines: [[20, 22]] }] });
+  const cur2 = w("fx/cur.json", [{ ...f(1, "Colors-01", "new1;", "a.css"), line: 21, line_end: 21 }, { ...f(2, "Colors-01", "new2;", "a.css"), line: 30 }, { ...f(3, "Colors-01", "", "a.css"), url: "http://localhost/", file: "", line: 0 }]);
+  const o = path.join(D, "fx", "out.json");
+  const go = () => { const r2 = run(["--previous", pv, "--results", dir, "--out", o, "--design", design, "--checked", "a.css", "--url", "http://localhost/", cur2]); return { r2, x: JSON.parse(fs.readFileSync(o, "utf8")), out: r2.stdout }; };
+  record(pv, [1]);
+  let g = go();
+  t("新しく出た指摘は、行の範囲が直した行と重なるときだけ fixed_line が true で、file のない画面の指摘は false", g.x.new.length === 3 && g.x.new[0].fixed_line === true && g.x.new[1].fixed_line === false && g.x.new[2].fixed_line === false);
+  t("new_on_fixed_lines と new_on_other_lines に、新しく出た番号を分ける", JSON.stringify(g.x.new_on_fixed_lines) === JSON.stringify([g.x.new[0].number]) && g.x.new_on_other_lines.length === 2 && JSON.parse(g.out).new_on_fixed_lines.length === 1);
+  t("直した番号にない指摘は、直ったにせず、前の回の番号のまま残っているにして not_found_again を付ける", g.x.fixed.map((v) => v.number).join() === "1" && g.x.remaining.filter((v) => v.not_found_again === true).map((v) => v.number).join() === "2,3");
+  // 直しのスキルは、直しの案が file を持たないときに file を空の文字列で書く。そのときは path で行の範囲を比べる
+  w("fx/直した行.json", { target: pv, fixed_numbers: [1], files: [{ path: path.join(D, "a.css"), file: "", lines: [[20, 22]] }] });
+  g = go();
+  t("直した行.json の file が空のときは、path で比べて fixed_line を付ける", g.x.new[0].fixed_line === true);
+  record(path.join(D, "別の一覧.json"), [1]);
+  g = go();
+  t("target が前の回の一覧と違う記録は使わず、直した行を持たない扱いにする", g.x.new.every((v) => v.fixed_line === false) && g.x.fixed.length === 3 && g.x.remaining.every((v) => v.not_found_again === undefined));
+}
 process.exit(failed);

@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
+const { listVersion, selectionKey, fnv } = require("../reply-mark.js");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const S = path.join(__dirname, "..", "select-findings.js");
@@ -63,5 +64,26 @@ two([J, "1、7 を直して"], 1);
 two([J, "よろしく"], 1);
 two([J], 2);
 two([path.join(D, "none.json"), "全部直して"], 2);
+// 直す指摘の選択のファイル(一覧の版を持つ JSON)を返事のファイルにする
+const selection = (jsonFile, over) => { const fix = over.fix ?? [], skip = over.skip ?? [], plans = over.plans ?? {}; return JSON.stringify({ 一覧: path.basename(jsonFile), 一覧の版: listVersion(fs.readFileSync(jsonFile)), fix, skip, plans, 確かめの印: fnv(selectionKey(fix, skip.map((x) => x.number), plans)), ...over.extra }); };
+t("選択のファイルの fix と skip(理由つき)と plans を使う", [J, selection(J, { fix: [2, 9], skip: [{ number: 4, reason: "独自の表示のため" }], plans: { 9: 2 } })], 0, is({ fix: [2, 9], skip: [{ number: 4, reason: "独自の表示のため" }], plans: { 9: 2 } }));
+t("選択のファイルの「勧める案で」が true なら、md の勧める案を選んだ案にする", [J, selection(J, { fix: [9], extra: { 勧める案で: true } })], 0, is({ fix: [9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
+t("選択のファイルの確かめの印が違うと、終了コード 1", [J, selection(J, { fix: [2], extra: { 確かめの印: "00000000" } })], 1);
+t("選択のファイルの一覧の版が違うと、終了コード 1", [J, selection(J, { fix: [2], extra: { 一覧の版: "aaaaaaaaaaaa" } })], 1);
+t("選択のファイルに一覧にない番号があると、終了コード 1", [J, selection(J, { fix: [2, 7] })], 1, (o) => o.includes("一覧にない番号: 7"));
+t("文の返事は、今までどおり読む(終わり方の記録がないとき)", [J, "2 を直して"], 0, is({ fix: [2], skip: [], plans: {} }));
+// 終わり方が「修正まで」の一覧は、文の返事を受け付けず、選択のファイルを受け付ける
+const E = path.join(D, "修正まで");
+fs.mkdirSync(path.join(E, "照合の記録"), { recursive: true });
+fs.copyFileSync(J, path.join(E, "指摘の一覧.json"));
+fs.writeFileSync(path.join(E, "照合の記録", "確定した入力.json"), JSON.stringify({ 終わり方: "修正まで" }));
+const EJ = path.join(E, "指摘の一覧.json");
+two([EJ, "全部直して"], 1);
+t("「修正まで」の一覧でも、選択のファイルは受け付ける", [EJ, selection(EJ, { fix: [2] })], 0, is({ fix: [2], skip: [], plans: {} }));
+// 直す前の文.json は、選んだ指摘の JSON と同じフォルダに、直す番号の行と直す前の文を書く
+const BEFORE = path.join(D, "直す前の文.json");
+const IJ = path.join(D, "足す指摘.json");
+fs.writeFileSync(IJ, JSON.stringify([item(1, "直す"), item(2, "直す", { kind: "insert", fix_before: "" }), item(3, "直す", { fix_before: "" }), item(4, "直す")]));
+t("直す前の文.json に、直す番号の行と直す前の文を書き、insert と空の直す前の文を入れない", [IJ, "全部直して"], 0, () => JSON.stringify(JSON.parse(fs.readFileSync(BEFORE, "utf8"))) === JSON.stringify({ 1: { line: 1, before: "q1" }, 4: { line: 4, before: "q4" } }));
 console.log(`合格 ${pass} 件、不合格 ${fail} 件`);
 process.exit(fail ? 1 : 0);

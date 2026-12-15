@@ -38,7 +38,7 @@ if (!['書く', '変更なし'].includes(a.status) || !a.design || !a.draft || !
 let draft;
 try { draft = fs.readFileSync(a.draft, 'utf8'); } catch { stop(`${a.draft} を読めない。`, 'DESIGN.md の下書きのパスを確かめてから、もう一度実行する。'); }
 // 規則の件数は、8 つの頭の語の規則の見出しのうち、消した規則の見出しを除いた数とする。
-const rules = draft.split(/\r?\n/).filter((l) => /^### (Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-\d{2}: /.test(l) && !l.includes('(消した規則)')).length;
+const rules = draft.split(/\r?\n/).filter((l) => /^### (Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-\d{2,}: /.test(l) && !l.includes('(消した規則)')).length;
 // 入れなかった決まりの件数は、雛形の「**<番号>. 」で始まる行の数とする。
 const excluded = fs.existsSync(a.excluded) ? fs.readFileSync(a.excluded, 'utf8').split(/\r?\n/).filter((l) => /^\*\*\d+\. /.test(l)).length : 0;
 const out = [

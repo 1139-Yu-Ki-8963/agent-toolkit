@@ -74,3 +74,16 @@ test('DESIGN.md がない、結果のフォルダが既にある、前の回の�
   const r = run(proj, '--end', 'x');
   assert.equal(r.status, 2);
 });
+
+test('--after-fix は、終わり方を「直した行の直しまで」にし、--fixed なしと --end との組み合わせは終了コード 2', () => {
+  const results = path.join(tmp, 'results', '2026-12-04-1030');
+  const ok = run(tmp, '--recheck', '--after-fix', '--results', results, '--fixed', 'src/a.tsx');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).終わり方, '直した行の直しまで');
+  assert.equal(JSON.parse(run(tmp, '--recheck', '--results', results, '--fixed', 'src/a.tsx').stdout).終わり方, '報告まで');
+  for (const args of [['--recheck', '--after-fix', '--results', results], ['--recheck', '--after-fix', '--results', results, '--fixed', 'src/a.tsx', '--end', '修正まで']]) {
+    const r = run(tmp, ...args);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+  }
+});

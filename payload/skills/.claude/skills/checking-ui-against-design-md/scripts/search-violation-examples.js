@@ -36,6 +36,12 @@ function patternsOf(bad) {
   // 逆引用符の外の文は説明なので、逆引用符の中のコードだけを検索の形にする。
   for (const m of String(bad ?? "").matchAll(/`([^`]+)`/g)) {
     const code = m[1];
+    // 語 1 つだけの違反の例(table、size など)は、どの文にも出る語なので、要素の名前(<table)、属性の名前(size=" か size=')、CSS の指定の名前(size:)として書かれた行だけに当てる。
+    if (/^[A-Za-z][\w-]*$/.test(code.trim())) {
+      const w = esc(code.trim());
+      out.push(new RegExp(`<${w}(?![\\w-])`, "i"), new RegExp(`(?<![\\w-])${w}=["']`, "i"), new RegExp(`(?<![\\w-])${w}\\s*:`, "i"));
+      continue;
+    }
     const decls = [...code.matchAll(/(?<![\w-])([a-z][a-z-]*)\s*:\s*([^;]+);?/g)];
     if (decls.length === 0) {
       // 空白のあるなしで書き方が分かれても当てるため、空白の連なりを 0 個以上の空白にする。
@@ -58,7 +64,9 @@ function patternsOf(bad) {
 const STYLE_FILE = /\.(?:css|scss|less)$/i;
 const PLACING = /(?<![\w-])(text-align|float|justify-content|justify-self|align-self|align-items|margin(?:-left|-right|-inline[\w-]*)?)\s*:\s*([^;{}]+)/gi;
 // 開きタグの属性。引用符、JSX の {}、<% %> の中の ">" (onClick={() => …} など)でタグが終わったとみなさないため、まとめて読む。
-const ATTR = `(?:"[^"]*"|'[^']*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|<%[\\s\\S]*?%>|[^<>"'{}])`;
+// 引用符の中のテンプレートのタグ(<tpl:msg key="…" /> や <%= … %>)は、中に引用符を持つので、まとめて読む。
+const TPL = `<%[\\s\\S]*?%>|<[\\w:.-]+[^<>]*>`;
+const ATTR = `(?:"(?:${TPL}|[^"<]|<)*"|'(?:${TPL}|[^'<]|<)*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|<%[\\s\\S]*?%>|[^<>"'{}])`;
 const BUTTON = new RegExp(`<button\\b${ATTR}*>([\\s\\S]*?)</button>|<input\\b${ATTR}*?\\btype\\s*=\\s*["'](?:submit|button|reset)["']${ATTR}*>|<Button\\b${ATTR}*?(?:/>|>([\\s\\S]*?)</Button>)`, "i");
 
 function places(prop, value) {
@@ -125,9 +133,11 @@ function buttonUses(name, screens) {
     for (const m of [...text.matchAll(open), ...(module ? text.matchAll(module) : [])]) {
       const button = elementAt(text, m.index, esc(m[1])).match(BUTTON);
       if (!button) continue;
-      const value = button[0].match(/\bvalue\s*=\s*["']([^"']*)["']/);
-      const label = (button[1] ?? button[2] ?? value?.[1] ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
-      if (!found.has(label)) found.set(label, `${path.basename(file)}:${text.slice(0, m.index).split("\n").length} のボタン「${label}」`);
+      // value の値は、中にテンプレートのタグがあっても、値の終わりの引用符まで読む。
+      const value = button[0].match(new RegExp(`\\bvalue\\s*=\\s*(["'])((?:${TPL}|(?!\\1)[^<]|<)*)\\1`));
+      // ボタンの見分けは、文字の全体で行い、表示だけを 60 文字に縮める。テンプレートのタグは、ボタンを見分ける文字として残す。
+      const label = (button[1] ?? button[2] ?? value?.[2] ?? "").replace(/<(?![\w:.-]*:|%)[^>]*>/g, "").replace(/\s+/g, " ").trim();
+      if (!found.has(label)) found.set(label, `${path.basename(file)}:${text.slice(0, m.index).split("\n").length} のボタン「${label.slice(0, 60)}」`);
       if (found.size === 3) return [...found.values()];
     }
   }
@@ -175,7 +185,27 @@ function search(rules, files) {
       for (const t of targets) if (t.res.some((re) => re.test(text))) hits.push({ rule_id: t.id, file, line: i + 1, text: text.trim().slice(0, 200) });
     });
   }
-  return [...hits, ...buttonPlacementHits(rules, files)];
+  return capHits([...hits, ...buttonPlacementHits(rules, files)]);
+}
+
+// 1 つの規則が 1 つのファイルに当たる行は 10 行までにし、残りは「ほかに <数> 行が同じ形に当たる(<行の番号の並び> 行目)」の 1 件にまとめる。
+const HIT_LIMIT = 10;
+function capHits(hits) {
+  const count = new Map();
+  const rest = new Map();
+  const out = [];
+  for (const h of hits) {
+    const key = JSON.stringify([h.rule_id, h.file]);
+    const n = (count.get(key) ?? 0) + 1;
+    count.set(key, n);
+    if (n <= HIT_LIMIT) out.push(h);
+    else rest.set(key, [...(rest.get(key) ?? []), h]);
+  }
+  for (const [key, list] of rest) {
+    const [rule_id, file] = JSON.parse(key);
+    out.push({ rule_id, file, line: list[0].line, text: `ほかに ${list.length} 行が同じ形に当たる(${list.map((h) => h.line).join("、")} 行目)` });
+  }
+  return out;
 }
 
 function parseArgs(argv) {

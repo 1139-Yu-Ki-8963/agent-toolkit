@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、選んだ指摘との件数と番号の食い違いで確かめる(step 3-2)
+// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、タグと括弧のつり合い、書くだけの名前を確かめる(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
-// 読むもの: <一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、直しの案の JSON の files の edits が指すファイル(あるかだけ)
-// 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
-// 終了コード: 0 は合格。1 は外れた箇所がある。2 は呼び出しの誤りか、読むファイルを読めない
+// 読むもの: <一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
+// 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子>(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
+// 終了コード: 0 は合格。1 は外れた箇所がある。2 は呼び出しの誤りか、読むファイルを読めない。3 は直しの組を書き直す箇所がある(標準エラーの「まとめ直す: 」と「書き直す: 」の行)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -17,6 +17,8 @@ const tmp = argv[0];
 const read = (name) => { const p = path.join(tmp, name); try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return stop(2, `${p} を読めないか、JSON として読めない。`, 'step 3-1 から、もう一度返事をする。'); } };
 const plan = read('直しの案.json');
 const sel = read('選んだ指摘.json');
+// 直す前の文.json は、select-findings.js が書く。ないときは、まとめた組の前の文を比べない
+const befores = (() => { try { return JSON.parse(fs.readFileSync(path.join(tmp, '直す前の文.json'), 'utf8')); } catch { return {}; } })();
 
 const errors = [];
 const ng = (where, what, fix) => errors.push(`${where}: ${what}(直し方: ${fix})`);
@@ -27,8 +29,8 @@ const arr = (o, name) => {
   ng(name, `欄「${name}」が配列でない`, `欄「${name}」を配列にする(0 件のときは [])`);
   return [];
 };
-// unresolved の reason は、この 5 つの閉じた選択肢から選ぶ
-const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない', '直す前の文も直した後の文もファイルにない'];
+// unresolved の reason は、この 6 つの閉じた選択肢から選ぶ
+const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない', '直す前の文も直した後の文もファイルにない', '直した後の文がつり合いを崩す'];
 
 if (!plan || typeof plan !== 'object' || Array.isArray(plan)) stop(1, '直しの案.json がオブジェクトでない。', '「直しの案の JSON の形」の章の形で直しの案.json を書き直してから、もう一度実行する。');
 for (const k of ['folder', 'project']) if (!text(plan[k])) ng(k, `欄「${k}」が空でない文字の値でない`, `欄「${k}」に絶対パスを書く`);
@@ -37,6 +39,8 @@ const files = arr(plan, 'files'), unresolved = arr(plan, 'unresolved'), skip = a
 // 番号ごとに、files の fixes と unresolved のどちらに何回入ったかを数える
 const placed = new Map();
 const put = (n, where) => placed.set(n, [...(placed.get(n) || []), where]);
+// 直しの組の json を、ファイルごとに読んで持つ(読めないときは null)
+const editsOf = new Map();
 files.forEach((f, i) => {
   const w = `files[${i}]`;
   if (!text(f?.path)) ng(`${w}.path`, 'path が空でない文字の値でない', '直すファイルの絶対パスを書く');
@@ -45,11 +49,19 @@ files.forEach((f, i) => {
   if (!['書く', '変更なし'].includes(f?.status)) ng(`${w}.status`, `status「${f?.status}」が「書く」か「変更なし」でない`, 'apply-fixes.js の出力の edits の status から決める');
   if (!text(f?.edits)) ng(`${w}.edits`, 'edits が空でない文字の値でない', '直しの組の json のパスを書く');
   else if (!fs.existsSync(f.edits)) ng(`${w}.edits`, `直しの組の json ${f.edits} がない`, '直しの組の json を書いたパスを書く');
+  else {
+    try { const e = JSON.parse(fs.readFileSync(f.edits, 'utf8')); if (Array.isArray(e)) editsOf.set(i, e); else ng(`${w}.edits`, `直しの組の json ${f.edits} が配列でない`, '直しの組の配列を書く'); } catch { ng(`${w}.edits`, `直しの組の json ${f.edits} を JSON として読めない`, '直しの組の配列を書く'); }
+  }
   const fixes = Array.isArray(f?.fixes) ? f.fixes : (ng(`${w}.fixes`, 'fixes が配列でない', '直す指摘ごとの {number, line, change} の配列にする'), []);
   if (Array.isArray(f?.fixes) && fixes.length === 0) ng(`${w}.fixes`, 'fixes が 0 件', '直しの組が 0 件になったファイルは files に入れない');
   fixes.forEach((x, j) => {
     if (!int(x?.number)) ng(`${w}.fixes[${j}].number`, 'number が整数でない', '指摘の番号を書く');
-    else put(x.number, 'files');
+    else {
+      put(x.number, 'files');
+      // fixes の番号は、そのファイルの直しの組のどれかの numbers に入っている
+      const list = editsOf.get(i);
+      if (list && !list.some((e) => Array.isArray(e?.numbers) && e.numbers.includes(x.number))) ng(`${w}.fixes[${j}].number`, `番号 ${x.number} が、直しの組の json ${f.edits} のどの組の numbers にもない`, '直しの組の numbers に番号を入れるか、fixes の番号を直しの組の番号にそろえる');
+    }
     if (!int(x?.line) || x.line < 0) ng(`${w}.fixes[${j}].line`, 'line が 0 以上の整数でない', 'edits の line_after(変更なしの組は要素の line)を書く');
     if (!text(x?.change)) ng(`${w}.fixes[${j}].change`, 'change が空でない文字の値でない', '変えたことを書く');
   });
@@ -58,7 +70,7 @@ unresolved.forEach((u, i) => {
   const w = `unresolved[${i}]`;
   if (!int(u?.number)) ng(`${w}.number`, 'number が整数でない', '指摘の番号を書く');
   else put(u.number, 'unresolved');
-  if (!REASONS.includes(u?.reason)) ng(`${w}.reason`, `reason「${u?.reason}」が決めた 5 つのどれでもない`, `reason を ${REASONS.map((r) => `「${r}」`).join('、')} のどれかにする`);
+  if (!REASONS.includes(u?.reason)) ng(`${w}.reason`, `reason「${u?.reason}」が決めた ${REASONS.length} つのどれでもない`, `reason を ${REASONS.map((r) => `「${r}」`).join('、')} のどれかにする`);
   for (const k of ['url', 'where', 'guessed_file']) if (typeof u?.[k] !== 'string') ng(`${w}.${k}`, `${k} が文字の値でない`, `${k} を書く`);
   if (!Array.isArray(u?.width)) ng(`${w}.width`, 'width が配列でない', '要素の width を写す');
 });
@@ -90,19 +102,39 @@ if (errors.length) {
   for (const e of errors) console.error(e);
   stop(1, `直しの案.json が確かめに合わない(${errors.length} 件)。`, '標準エラーの行が指す箇所を、選んだ指摘と「直しの案の JSON の形」の章で確かめ、直しの案.json を書き直してから、もう一度実行する。');
 }
+
+// ファイルごとに、直しを一時フォルダの写しに当てて、当てる前と後の中身と、apply-fixes.js の出力を持つ(直しの組が 0 件か、画面のファイルがないときは null)
+const applied = new Map();
+const applyCopy = (f, i) => {
+  if (applied.has(i)) return applied.get(i);
+  let res = null;
+  const edits = editsOf.get(i);
+  if (Array.isArray(edits) && edits.length && fs.existsSync(f.path)) {
+    const copy = path.join(tmp, `写し-${i}${path.extname(f.path)}`);
+    try {
+      fs.copyFileSync(f.path, copy);
+      const r = spawnSync(process.execPath, [path.join(HERE, 'apply-fixes.js'), copy, f.edits, '--write'], { encoding: 'utf8' });
+      let out = null;
+      try { out = JSON.parse(r.stdout.trim().split('\n').at(-1)); } catch { out = null; }
+      res = { status: r.status, out, edits, before: fs.readFileSync(f.path, 'utf8'), after: fs.readFileSync(copy, 'utf8') };
+    } catch { res = null; } finally { fs.rmSync(copy, { force: true }); }
+  }
+  applied.set(i, res);
+  return res;
+};
+
 // 指摘の行の範囲の中に直す前の文があるのに直さない行を、書き換える前の中身で見つけて 残った箇所.json に書く。1 か所だけを直すと不具合が入ることがあるので、ユーザーに見せる。
 const trimmed = (s) => s.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).join('\n').trim();
 const left = [];
-for (const f of files) {
+files.forEach((f, fi) => {
   const wanted = (f.fixes ?? []).map((x) => x.number).filter((n) => sel?.places?.[n]);
-  if (!wanted.length) continue;
-  const r = spawnSync(process.execPath, [path.join(HERE, 'apply-fixes.js'), f.path, f.edits], { encoding: 'utf8' });
-  let applied = null;
-  try { applied = JSON.parse(r.stdout.trim().split('\n').at(-1)).edits; } catch { applied = null; }
-  if (!applied) stop(2, `${f.path} の直す行を確かめられない(apply-fixes.js の終了コード ${r.status})。`, 'step 3-2 から、もう一度返事をする。');
-  const lines = fs.readFileSync(f.path, 'utf8').split(/\r?\n/);
-  const edits = JSON.parse(fs.readFileSync(f.edits, 'utf8'));
-  const replaced = applied.map((a, i) => (a.status === '書く' && edits[i].kind !== 'insert' ? [a.line, a.line + trimmed(edits[i].before).split('\n').length - 1] : null)).filter(Boolean);
+  if (!wanted.length) return;
+  const R = applyCopy(f, fi);
+  const ap = R?.out?.edits;
+  if (!ap) stop(2, `${f.path} の直す行を確かめられない(apply-fixes.js の終了コード ${R?.status ?? 'なし'})。`, 'step 3-2 から、もう一度返事をする。');
+  const lines = R.before.split(/\r?\n/);
+  const edits = R.edits;
+  const replaced = ap.map((a, i) => (a.status === '書く' && edits[i].kind !== 'insert' ? [a.line, a.line + trimmed(edits[i].before).split('\n').length - 1] : null)).filter(Boolean);
   for (const n of wanted) {
     const p = sel.places[n];
     const before = trimmed(p.before);
@@ -114,7 +146,117 @@ for (const f of files) {
     }
     if (rest.length) left.push({ number: n, file: f.file, line: p.line, line_end: p.line_end, rest });
   }
-}
+});
 fs.writeFileSync(path.join(tmp, '残った箇所.json'), JSON.stringify(left));
 for (const x of left) console.log(`残る箇所: 指摘 ${x.number} の範囲(${x.line}〜${x.line_end} 行目)の ${x.file} の ${x.rest.join('、')} 行目にも同じ文があり、直しません`);
+
+// 直しの組を書き直す箇所を、「まとめ直す: 」と「書き直す: 」の行で集める
+const redo = [];
+const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
+const oneLine = (s) => norm(s).slice(0, 60);
+// イベントの処理(onclick="…"、onClick={…})を、同じ文ごとに数える
+const handlers = (s) => { const m = {}; for (const x of String(s).matchAll(/\bon[A-Za-z]+\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g)) { const k = x[0].replace(/\s+/g, ' '); m[k] = (m[k] || 0) + 1; } return m; };
+files.forEach((f, fi) => {
+  const list = editsOf.get(fi);
+  if (!Array.isArray(list)) return;
+  const R = applyCopy(f, fi);
+  list.forEach((e, k) => {
+    if (!Array.isArray(e?.numbers) || e.numbers.length < 2) return;
+    const a = R?.out?.edits?.[k];
+    const start = a && a.status === '書く' ? a.line : 0;
+    const end = start ? start + String(e.before ?? '').replace(/\r\n/g, '\n').split('\n').length - 1 : 0;
+    const where = `${f.edits} の ${k + 1} 件目(番号 ${e.numbers.join('、')}、${start ? `${start}〜${end} 行目` : '行は決まらない'})`;
+    // まとめた組の前の文が、まとめた指摘の直す前の文を含むかを、空白の並びの違いを無視して見る。含まない直す前の文が、組の前の文の行の範囲にあるときだけ外れとする
+    if (e.kind !== 'insert') {
+      for (const n of e.numbers) {
+        const b = befores[n];
+        if (!b || typeof b.before !== 'string' || norm(e.before ?? '').includes(norm(b.before))) continue;
+        const bEnd = b.line + b.before.replace(/\r\n/g, '\n').split('\n').length - 1;
+        if (start && b.line > 0 && b.line <= end && bEnd >= start) redo.push(`まとめ直す: ${where}の前の文が、指摘 ${n} の直す前の文「${oneLine(b.before)}」を含まない(直し方: 前の文を、指摘 ${n} の直す前の文を含む範囲に広げ、後の文にその指摘の直しを入れる)`);
+      }
+    }
+    // 後の文が同じイベントの処理を 2 か所以上に持ち、前の文より多いときは外れとする(0 か所から 1 か所に足すのは外れにしない)
+    const hb = handlers(e.before), ha = handlers(e.after);
+    for (const [key, n] of Object.entries(ha)) if (n >= 2 && n > (hb[key] || 0)) redo.push(`まとめ直す: ${where}の後の文が、同じイベントの処理 ${key} を ${n} か所に持つ(直し方: そのイベントの処理を 1 か所だけに書く)`);
+  });
+});
+
+// タグの開きと閉じの数の差(開き - 閉じ)を、名前ごとに数える。中身のない要素と自分で閉じる要素は数えない
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+const tagBalance = (src) => {
+  const s = src.replace(/<!--[\s\S]*?-->/g, '').replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/gi, '$1$3');
+  const bal = {};
+  let i = 0;
+  while ((i = s.indexOf('<', i)) >= 0) {
+    const m = /^<(\/?)([A-Za-z][\w.:-]*)/.exec(s.slice(i, i + 100));
+    if (!m) { i++; continue; }
+    const name = m[2];
+    if (m[1]) { bal[name] = (bal[name] || 0) - 1; i += m[0].length; continue; }
+    // 開きタグの終わりの「>」を、引用符の中と波括弧の中を飛ばして探す
+    let j = i + m[0].length, q = null, depth = 0;
+    for (; j < s.length; j++) {
+      const c = s[j];
+      if (q) { if (c === q) q = null; continue; }
+      if (c === '"' || c === "'") q = c;
+      else if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '>' && depth <= 0) break;
+    }
+    if (s[j - 1] !== '/' && !VOID.has(name.toLowerCase())) bal[name] = (bal[name] || 0) + 1;
+    i = j + 1;
+  }
+  return bal;
+};
+// { } ( ) [ ] の開きと閉じの数の差(開き - 閉じ)を数える。コメントと文字列の中は数えない
+const bracketBalance = (src, css) => {
+  const bal = { '{}': 0, '()': 0, '[]': 0 };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2); if (i < 0) break; i++; continue; }
+    if (!css && c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) break; continue; }
+    if (c === '"' || c === "'" || c === '`') { let j = i + 1; while (j < src.length && src[j] !== c && (c === '`' || src[j] !== '\n')) j += src[j] === '\\' ? 2 : 1; i = j; continue; }
+    // 開きの { ( [ と閉じの } ) ] を、同じ並びの添字で組の名前に引く
+    const open = '{(['.indexOf(c), close = '})]'.indexOf(c);
+    if (open >= 0) bal[['{}', '()', '[]'][open]] += 1;
+    else if (close >= 0) bal[['{}', '()', '[]'][close]] -= 1;
+  }
+  return bal;
+};
+// 書くだけの名前を見つけるために、名前を読む場所(宣言と代入の左辺を除く場所)の数を数える
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+const readCount = (src, name) => {
+  const esc = name.replace(/[$]/g, '\\$');
+  let n = 0;
+  for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${esc}(?![\\w$])`, 'g'))) {
+    const pre = src.slice(0, m.index), post = src.slice(m.index + name.length);
+    if (/export\s+(?:const|let|var)\s+$/.test(pre)) { n++; continue; }
+    if (/(?:const|let|var)\s+$/.test(pre)) continue;
+    if (/^\s*(?:=(?![=>])|(?:\+|-|\*|\/|%|\|\||&&|\?\?)=)/.test(post)) continue;
+    n++;
+  }
+  return n;
+};
+files.forEach((f, fi) => {
+  const R = applyCopy(f, fi);
+  if (!R || R.out?.written !== true) return;
+  const ext = path.extname(f.path).toLowerCase();
+  const diff = (b, a) => [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => (b[k] || 0) !== (a[k] || 0)).map((k) => ({ k, b: b[k] || 0, a: a[k] || 0 }));
+  if (['.html', '.vue', '.jsx', '.tsx', '.svelte'].includes(ext)) {
+    for (const d of diff(tagBalance(R.before), tagBalance(R.after))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} のタグの開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
+  } else {
+    for (const d of diff(bracketBalance(R.before, /\.(?:css|scss|less)$/.test(ext)), bracketBalance(R.after, /\.(?:css|scss|less)$/.test(ext)))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} の括弧の開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
+  }
+  // JavaScript と TypeScript のファイルで、直しが新しく持ち込んだ名前のうち、書くだけで一度も読まない名前を見つける
+  if (/^\.(?:[cm]?[jt]sx?)$/.test(ext)) {
+    const added = new Set();
+    for (const e of R.edits) for (const m of String(e.after ?? '').matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) if (!new RegExp(`(?<![\\w$])${m[1].replace(/[$]/g, '\\$')}(?![\\w$])`).test(R.before)) added.add(m[1]);
+    const body = stripComments(R.after);
+    for (const name of added) if (readCount(body, name) === 0) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} に、書くだけで一度も読まない名前 ${name} が増える(直し方: その名前を読む直しにするか、その名前を書かない直しにする)`);
+  }
+});
+
+if (redo.length) {
+  for (const x of redo) console.error(x);
+  stop(3, `直しの組を書き直す箇所がある(${redo.length} 件)。`, '標準エラーの「まとめ直す: 」と「書き直す: 」の行が指す直しの組を書き直し、apply-fixes.js と check-fix-plan.mjs をもう一度実行する。');
+}
 console.log(`合格: 画面のファイル ${files.length} 件、直す指摘 ${selFix.length} 件(決められない ${unresolved.length} 件)、直さない指摘 ${skip.length} 件`);

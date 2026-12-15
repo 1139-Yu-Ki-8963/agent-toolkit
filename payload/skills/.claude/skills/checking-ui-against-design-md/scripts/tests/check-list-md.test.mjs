@@ -127,6 +127,13 @@ test('分かれた指摘とまとめた指摘の行に、前の回の番号が�
   assert.ok(!at('、前の回の番号 2 をまとめた', '、前の回の番号 1 から分かれた').includes('前の回の番号'));
 });
 
+test('直していないが今回見つからなかった指摘の行に、その文がないときは 1', () => {
+  const list = [{ number: 1, weight: '直す', status: '残っている', decision_needed: false, not_found_again: true }];
+  const md = (a) => `# 調べ直しの結果(2 回目)\n\n## 残っている\n\n- 1. \`src/a.css:1\` x${a}\n`;
+  assert.ok(run(make({ recheck: true, list, md: md('') })).stderr.includes('直していないが、今回の照合では見つからなかった'));
+  assert.ok(!run(make({ recheck: true, list, md: md('、直していないが、今回の照合では見つからなかった') })).stderr.includes('見つからなかった'));
+});
+
 // 外れの 1 件ごとに、終了コード 1、標準エラーの 2 行、理由の行が当たる語を持つことを確かめる。
 const fails = (tmp, word) => {
   const r = run(tmp);
@@ -148,7 +155,7 @@ test('最初の照合で指摘が 0 件のときは、章「指摘」と章「�
   assert.deepEqual(JSON.parse(r.stdout.trim()), { 指摘の数: 0, 決めてもらうことの数: 0 });
 });
 
-const recheckMd = ({ newBlocks = finding(5, '直す'), remain = '- 2. `src/a.css:2` Colors-01: 本文の色の比', decisions = decision(2, 2) } = {}) => `# 調べ直しの結果(2 回目)
+const recheckMd = ({ newBlocks = finding(5, '直す'), newOther = 'なし\n', fixedCount = 1, otherCount = 0, remain = '- 2. `src/a.css:2` Colors-01: 本文の色の比', decisions = decision(2, 2) } = {}) => `# 調べ直しの結果(2 回目)
 
 ${HEAD.replace(`- DESIGN.md の版: ${VER}`, `- DESIGN.md の版: ${VER}(前の回の版: old999)`)}
 ## 件数のまとめ
@@ -157,7 +164,8 @@ ${HEAD.replace(`- DESIGN.md の版: ${VER}`, `- DESIGN.md の版: ${VER}(前の�
 - 範囲の外: 0 件
 - 直さないと決めた: 0 件
 - 規則が消えた: 0 件
-- 新しく出た: 1 件
+- 新しく出た(直しで書き換えた行): ${fixedCount} 件
+- 新しく出た(書き換えていない行): ${otherCount} 件
 - 残り: 2 件
 
 ## 直った
@@ -176,9 +184,12 @@ ${HEAD.replace(`- DESIGN.md の版: ${VER}`, `- DESIGN.md の版: ${VER}(前の�
 
 なし
 
-## 新しく出た
+## 新しく出た(直しで書き換えた行)
 
 ${newBlocks}
+## 新しく出た(書き換えていない行)
+
+${newOther}
 ## 残っている
 
 ${remain}
@@ -189,7 +200,7 @@ ${decisions}
 ${tail('なし')}`;
 const RLIST = [
   { number: 2, weight: 'できれば直す', status: '残っている', decision_needed: true, fix_after: ['a', 'b'] },
-  { number: 5, weight: '直す', status: '新しく出た', decision_needed: false, fix_after: 'c' },
+  { number: 5, weight: '直す', status: '新しく出た', fixed_line: true, decision_needed: false, fix_after: 'c' },
 ];
 
 test('調べ直しで、版の行が前の回の版を添え、新しく出たと残っているの件数が status ごとの件数に合うときは合格', () => {
@@ -199,7 +210,14 @@ test('調べ直しで、版の行が前の回の版を添え、新しく出た�
 });
 
 test('調べ直しで、新しく出たか残っているの件数が合わないときは 1', () => {
-  fails(make({ recheck: true, list: RLIST, ranks: RANKS, md: recheckMd({ newBlocks: 'なし\n' }) }), '章「新しく出た」');
+  fails(make({ recheck: true, list: RLIST, ranks: RANKS, md: recheckMd({ newBlocks: 'なし\n' }) }), '章「新しく出た(直しで書き換えた行)」');
+  fails(make({ recheck: true, list: RLIST, ranks: RANKS, md: recheckMd({ fixedCount: 0 }) }), '- 新しく出た(直しで書き換えた行): 1 件');
+  // fixed_line が true でない新しく出た指摘は、章「新しく出た(書き換えていない行)」に置く
+  const other = [RLIST[0], { ...RLIST[1], fixed_line: false }];
+  fails(make({ recheck: true, list: other, ranks: RANKS, md: recheckMd() }), '章「新しく出た(書き換えていない行)」');
+  const okMd = recheckMd({ newBlocks: 'なし\n', newOther: finding(5, '直す'), fixedCount: 0, otherCount: 1 });
+  const r = run(make({ recheck: true, list: other, ranks: RANKS, md: okMd }));
+  assert.equal(r.status, 0, r.stderr);
   fails(make({ recheck: true, list: RLIST, ranks: RANKS, md: recheckMd({ remain: 'なし' }) }), '章「残っている」');
 });
 

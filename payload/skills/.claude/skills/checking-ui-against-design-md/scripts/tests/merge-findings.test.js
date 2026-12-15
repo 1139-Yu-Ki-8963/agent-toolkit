@@ -173,6 +173,7 @@ const styled = (s) => s.replace("<span ", '<span style="width: 16px;" ');
 const sameDecl = mergeIcon("icon-style", [icon("Colors-01", styled(named)), icon("Colors-02", styled(reachable))], [icon("Colors-01", styled(named))]);
 t("宣言が同じで属性が違う案の 2 つの規則は、2 件に分ける", sameDecl.length === 2 && sameDecl.every((x) => !x.related_rules));
 const joined = mergeIcon("icon-both", [icon("Colors-01", [named, both]), icon("Colors-02", both)], [icon("Colors-01", named)]);
+t("違う規則をまとめた related_rules の 1 件ずつが、その規則の照合者の問題の文(problem)を持つ", joined.length === 1 && typeof joined[0].related_rules[0].problem === "string" && joined[0].related_rules[0].problem !== "");
 t("両方の違反を消す共通の案があるときは、1 件にまとめ、共通の案だけを残す", joined.length === 1 && joined[0].fix_after === both && joined[0].decision_needed === false && joined[0].related_rules[0].rule_id === "Colors-02");
 const { reindent } = require(path.join(__dirname, "..", "merge-findings.js"));
 t("案の各行の字下げを、fix_before の 1 行目の字下げにそろえる", reindent("      border: 0,\n        color: red,", "    border: 1px,") === "    border: 0,\n      color: red,");

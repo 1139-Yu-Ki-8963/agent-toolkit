@@ -58,7 +58,7 @@ const ran = (r) => outOf(r)['実行したコマンド'].map((x) => [x.step, x.�
 
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
   const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
-  assert.equal(flow.length, 10);
+  assert.equal(flow.length, 12);
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
 
@@ -105,16 +105,18 @@ test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先
   assert.equal(values(c)['置く先の CSS のファイル'], 'src/global.css');
 });
 
-test('6-4 は、終了コード 1 で形の崩れた照合者を値にして 6-5 で止まり、0 なら 6-7、8-1、8-2 と続けて 8-3 で止まる', () => {
+test('6-4 は、終了コード 1 で形の崩れた照合者を値にして 6-5 で止まり、0 なら 6-7、8-1、8-2、8-3、8-4 と続けて 8-5 で止まり、8-4 の書いた行の最後のパスを一覧のファイルにする', () => {
   let c = setup({ 'check-findings.js': [{ code: 1, stdout: `${'X'}/1-2.json: 項目 file がない\n` }] });
   let r = run(c, '6-4');
   assert.equal(outOf(r)['次の step'], '6-5', r.stderr);
   assert.deepEqual(values(c)['形の崩れた照合者'], [{ ファイル: 'X/1-2.json', 理由: '項目 file がない' }]);
   assert.deepEqual(calls(c)[0].args.slice(-2), [path.join(c.tmp, '照合', '1-1.json'), path.join(c.tmp, '照合', '1-2.json')]);
-  c = setup({ 'merge-findings.js': [{ code: 0, stdout: '{"total":3,"excluded":0,"dropped":0,"by_weight":{},"by_section":{}}\n' }] });
+  c = setup({ 'merge-findings.js': [{ code: 0, stdout: '{"total":3,"excluded":0,"dropped":0,"by_weight":{},"by_section":{}}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/指摘の一覧.md\n書いた: R/指摘の一覧.html\n' }] });
   r = run(c, '6-4');
-  assert.deepEqual(ran(r), [['6-4', 0], ['6-7', 0], ['8-1', 0], ['8-2', 0]]);
-  assert.equal(outOf(r)['次の step'], '8-3');
+  assert.deepEqual(ran(r), [['6-4', 0], ['6-7', 0], ['8-1', 0], ['8-2', 0], ['8-3', 0], ['8-4', 0]]);
+  assert.equal(outOf(r)['次の step'], '8-5');
+  assert.equal(values(c)['一覧のファイル'], 'R/指摘の一覧.html');
+  assert.deepEqual(calls(c)[4].args, [c.tmp]);
   assert.equal(values(c)['まとめた指摘'].total, 3);
   assert.deepEqual(calls(c)[2].args, ['first', path.join(c.tmp, 'まとめた指摘.json'), path.join(`${c.root}/res`, '指摘の一覧.json')]);
   assert.equal(calls(c)[3].args.includes('--measured'), false);
@@ -130,10 +132,10 @@ test('6-6 は、--retried を付けて形の崩れた照合者のファイルだ
 });
 
 test('調べ直しのときは、6-7 のあとに 7-1 で照合した画面のファイルと URL を渡し、調べ直しの結果.json を書く', () => {
-  const c = setup({ 'compare-findings.js': [{ code: 0, stdout: '{"fixed":[1],"remaining_count":0}\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面の URL の一覧': ['http://localhost:3000/'] });
+  const c = setup({ 'compare-findings.js': [{ code: 0, stdout: '{"fixed":[1],"remaining_count":0}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/a.md\n書いた: R/a.html\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面の URL の一覧': ['http://localhost:3000/'] });
   fs.writeFileSync(path.join(c.tmp, '測った値.json'), '[]');
   const r = run(c, '6-7');
-  assert.deepEqual(ran(r), [['6-7', 0], ['7-1', 0], ['8-1', 0], ['8-2', 0]]);
+  assert.deepEqual(ran(r), [['6-7', 0], ['7-1', 0], ['8-1', 0], ['8-2', 0], ['8-3', 0], ['8-4', 0]]);
   const cmp = calls(c)[1].args;
   assert.ok(cmp.includes('--checked') && cmp.includes(`${c.root}/app/src/a.tsx`));
   assert.ok(cmp.includes('--url') && cmp.includes('http://localhost:3000/'));
