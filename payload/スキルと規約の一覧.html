@@ -14,7 +14,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",s
 a{color:var(--ac)}
 [hidden]{display:none!important}
 :root{--builtin-bg:#FCE7D2;--builtin-fg:#7A3410;--official-bg:#DCE6F4;--official-fg:#163A69;--helper-bg:#EEF0F3;--helper-fg:#4A5466}
-@media (prefers-color-scheme: dark){:root{--builtin-bg:#3A2A1E;--builtin-fg:#F2C9A8;--official-bg:#2A3A55;--official-fg:#C9D8F0;--helper-bg:#222A36;--helper-fg:#A4AFBF}}
 .kt,.mk{display:inline-block;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
 .kind-rule{background:#1B2A41;color:#FFFFFF}
 .kind-skill{border-color:#1B2A41;color:#1B2A41}
@@ -304,15 +303,15 @@ function renderPhase() {
   if (!shown.length) return;
   body.appendChild(el("p", "pmsg", "物を押すと、その物が入っている目的の流れが開きます。"));
   var views = W.views.filter(function (v) { return shown.some(function (it) { return it.views[0] === v.name; }); });
-  var cats = W.cats.concat([""]).filter(function (c) { return shown.some(function (it) { return it.cat === c; }); });
+  var cats = phase === "*" ? ["*"] : W.cats.filter(function (c) { return shown.some(function (it) { return it.cat === c; }); });
   var tbl = el("table", "tbl"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
   var corner = el("th", null, "カテゴリー"); corner.scope = "col"; hr.appendChild(corner);
   views.forEach(function (v) { var th = el("th", null, v.name); th.scope = "col"; th.appendChild(el("span", null, v.line)); hr.appendChild(th); });
   thead.appendChild(hr); tbl.appendChild(thead);
   cats.forEach(function (c) {
-    var tr = el("tr"), th = el("th", null, c || "カテゴリーなし"); th.scope = "row"; tr.appendChild(th);
+    var tr = el("tr"), th = el("th", null, c === "*" ? "全体" : c); th.scope = "row"; tr.appendChild(th);
     views.forEach(function (v) {
-      var list = shown.filter(function (it) { return it.cat === c && it.views[0] === v.name; });
+      var list = shown.filter(function (it) { return (c === "*" || it.cat === c) && it.views[0] === v.name; });
       var td = el("td", list.length ? null : "none"); td.dataset.view = v.name;
       var cell = el("div", "cell"); list.forEach(function (it) { cell.appendChild(chip(it)); });
       td.appendChild(cell); tr.appendChild(td);
@@ -332,7 +331,7 @@ function setMulti(di, gi, item) {
   var m = document.getElementById("d-multi"); m.textContent = "";
   m.hidden = !item || item.goals.length < 2;
   if (m.hidden) return;
-  m.appendChild(el("span", null, "「" + ITEM[item.id].ja + "」は " + item.goals.length + " つの目的に入っています。"));
+  m.appendChild(el("span", null, "「" + ITEM[item.id].ja + "」は " + item.goals.length + " つの目的に入っています:"));
   var row = el("div", "abtn");
   item.goals.forEach(function (p) {
     var b = el("button", "ag", D[p[0]].goals[p[1]].name); b.type = "button";
@@ -542,7 +541,9 @@ function placeColumn(g, finals) {
   function textRow(label, depth, e) {
     var r = el("div", "prow"); r.style.paddingLeft = (8 + depth * 20) + "px";
     if (e) r.dataset.out = e.x[1];
-    r.appendChild(icon("folder", 18)); r.appendChild(el("span", "pn mono", label)); tree.appendChild(r);
+    r.appendChild(icon("folder", 18)); r.appendChild(el("span", "pn mono", label));
+    if (e) r.appendChild(el("span", "sno", e.nos.join("・")));
+    tree.appendChild(r);
   }
   function draw(node, depth) {
     node.kids.forEach(function (kid) {
@@ -554,7 +555,8 @@ function placeColumn(g, finals) {
   }
   draw(top, 0);
   if (loose.length) {
-    tree.appendChild(el("div", "prow", "(置き場所の記載なし)"));
+    var none = el("div", "prow"); none.style.paddingLeft = "8px";
+    none.appendChild(icon("folder", 18)); none.appendChild(el("span", "pn", "(置き場所の記載なし)")); tree.appendChild(none);
     loose.forEach(function (e) { fileRow(tree, e, e.x[1], 1); });
   }
   col.appendChild(el("h3", null, "置き場所"));
