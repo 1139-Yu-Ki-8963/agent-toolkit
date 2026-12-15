@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 2-2 と step 2-4 が使う部品として、DESIGN.md の規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter の全文と、front matter のトークンの値と、DESIGN.md の形に合わない点を読み、JSON に書く。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは中止する
+// 目的: step 2-2、3-1、3-2 が使う部品として、DESIGN.md の規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter の全文と、front matter のトークンの値と、DESIGN.md の形に合わない点を読み、JSON に書く。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは中止する
 // 引数: "<DESIGN.md のパス>" "<書く JSON のパス>"
 // 読むもの: <DESIGN.md のパス>
 // 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example"}], "front": <front matter の全文の対応>, "tokens": {"colors", "typography", "rounded", "spacing", "components", "motion"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行

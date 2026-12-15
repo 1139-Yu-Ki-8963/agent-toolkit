@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 2-4 で、DESIGN.md、決定の記録、棚卸し.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影、値を入れていない項目、部品(部品の行ごとに 1 画面)、部品に結び付かない規則、保留の部品の章を切り替える
+// 目的: step 3-1 で、DESIGN.md、決定の記録、棚卸し.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
 // 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、棚卸し.json、css
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -9,13 +9,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findInputs, InputStop } from './find-inputs.mjs';
 import { parseDecisions } from './read-decisions.mjs';
-import { cleanCss, extractElement, parseBuild } from './sample-parts.mjs';
+import { cleanCss, extractElement, matchesAttrs, parseBuild } from './sample-parts.mjs';
 
 export const SAMPLE_TEXT = 'あいうえお アイウエオ 漢字 ABC abc 0123';
 export const HTML_NAME = 'デザインシステム.html';
 // 決定の記録にあるはずの役割。DESIGN.md の colors にも決定の記録にもない役割を、保留の印で並べる。
 export const ROLES = [['主の色', 'primary'], ['副の色', 'secondary'], ['強調の色', 'accent'], ['背景の色', 'surface'], ['文字の色', 'text'], ['エラーの色', 'error']];
-const HOLD_KIND = '定義がリポジトリにないクラス';
+const HOLD_UNDEFINED = '外の CSS にしか定義のないクラスだけの作り';
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const safeCss = (v) => String(v).replace(/[;"'<>{}\\]/g, '');
@@ -51,7 +51,7 @@ export function bindRule(rule, parts) {
   for (const p of parts) {
     for (const b of p.builds) {
       const pb = parseBuild(b.build);
-      if (pb.tag === open[1].toLowerCase() && pb.classes.length === classes.length && pb.classes.every((c) => classes.includes(c))) return { part: p, build: b.build };
+      if (pb.tag === open[1].toLowerCase() && pb.classes.length === classes.length && pb.classes.every((c) => classes.includes(c)) && matchesAttrs(open[2], pb.attrs)) return { part: p, build: b.build };
     }
   }
   return null;
@@ -77,7 +77,7 @@ export function buildDocument(project, now) {
   // 1 概要
   add('ch-overview', '概要', `<dl><dt>名前</dt><dd>${esc(front.name ?? 'なし')}</dd><dt>説明</dt><dd>${esc(front.description ?? 'なし')}</dd>`
     + `<dt>版(sha256 の先頭 12 桁)</dt><dd>DESIGN.md: ${esc(paths.版['DESIGN.md'])} / 決定の記録: ${esc(paths.版.決定の記録)} / 棚卸し.json: ${esc(paths.版['棚卸し.json'])}</dd>`
-    + `<dt>作った日時</dt><dd>${esc(now)}</dd><dt>消した外部参照の数(css の画像の指定と取り込みの規則)</dt><dd data-removed>__REMOVED__</dd></dl>`);
+    + `<dt>作った日時</dt><dd>${esc(now)}</dd><dt>埋めた CSS</dt><dd>${paths.css.length} 本</dd><dt>消した外部参照の数(css の画像の指定と取り込みの規則)</dt><dd data-removed>__REMOVED__</dd></dl>`);
 
   // 2 色
   const decisionValues = decisions?.values ?? [];
@@ -104,11 +104,12 @@ export function buildDocument(project, now) {
   });
   add('ch-typography', '文字', `<ul class="tokens">${typo.join('') || '<li>typography のトークンがない</li>'}</ul>`);
 
-  // 4 余白、角、影
+  // 4 余白、角、影、動き
   const sp = flatten(front.spacing).map(([n, v]) => `<li data-token="spacing.${esc(n)}"><b>${esc(n)}</b> <code>${esc(v)}</code><div class="bar" style="width:${/^\d+(\.\d+)?(px|rem|em)$/.test(String(v)) ? esc(v) : '4px'}"></div></li>`);
   const rd = flatten(front.rounded).map(([n, v]) => `<li data-token="rounded.${esc(n)}"><b>${esc(n)}</b> <code>${esc(v)}</code><div class="box" style="border-radius:${esc(safeCss(v))}"></div></li>`);
   const el = flatten(front.elevation).map(([n, v]) => `<li data-token="elevation.${esc(n)}"><b>${esc(n)}</b> <code>${esc(v)}</code><div class="box" style="box-shadow:${esc(safeCss(v))}"></div></li>`);
-  add('ch-spacing', '余白、角、影', `<h3>余白</h3><ul class="tokens">${sp.join('') || '<li>なし</li>'}</ul><h3>角</h3><ul class="tokens">${rd.join('') || '<li>なし</li>'}</ul><h3>影</h3><ul class="tokens">${el.join('') || '<li>なし</li>'}</ul>`);
+  const mo = flatten(front.motion).map(([n, v]) => `<tr data-token="motion.${esc(n)}"><th>${esc(n)}</th><td><code>${esc(v)}</code></td></tr>`);
+  add('ch-spacing', '余白、角、影、動き', `<h3>余白</h3><ul class="tokens">${sp.join('') || '<li>なし</li>'}</ul><h3>角</h3><ul class="tokens">${rd.join('') || '<li>なし</li>'}</ul><h3>影</h3><ul class="tokens">${el.join('') || '<li>なし</li>'}</ul><h3>動き</h3>${mo.length ? `<table><tr><th>名前</th><th>値</th></tr>${mo.join('')}</table>` : '<p>なし</p>'}`);
 
   // 5 値を入れていない項目
   const omitted = (Array.isArray(front.omitted) ? front.omitted : []).map((o) => (o && typeof o === 'object' ? `${o.section ?? ''}: ${o.reason ?? '理由なし'}` : String(o)));
@@ -118,7 +119,7 @@ export function buildDocument(project, now) {
   // 6 部品
   const parts = decisions?.parts ?? [];
   const invParts = inventory['部品'] ?? [];
-  const holdIds = new Set((inventory['保留'] ?? []).filter((h) => h['種類'] === HOLD_KIND).map((h) => h['部品'] ?? h['部品の id'] ?? h.id));
+  const classInfo = inventory['クラス'] ?? {};
   const bound = new Map(rules.map((r) => [r.id, bindRule(r, parts)]));
   let samples = 0;
   const holds = [];
@@ -134,10 +135,11 @@ export function buildDocument(project, now) {
       let reason = null;
       let sample = null;
       if (matches.length === 0) reason = '棚卸し.json にこの作りの部品がない';
-      else if (matches.some((c) => holdIds.has(c.id))) reason = HOLD_KIND;
+      else if (pb.classes.length > 0 && pb.classes.every((x) => classInfo[x]?.['定義がある'] === false)) reason = HOLD_UNDEFINED;
       else {
         for (const o of occs) { sample = extractElement(String(o['引用'] ?? ''), b.build); if (sample) break; }
-        if (!sample) reason = '引用から作りに当たる要素を取り出せない';
+        // 属性の条件を外せば取り出せるときは、属性の条件が理由である。
+        if (!sample) reason = pb.attrs.length && occs.some((o) => extractElement(String(o['引用'] ?? ''), [pb.tag, ...pb.classes].join('.'))) ? '作りの属性の条件に合う要素が引用にない' : '引用から作りに当たる要素を取り出せない';
         else removed += sample.removed;
       }
       const cap = `<figcaption>作り: <code>${esc(b.build)}</code> / ${esc(b.kind)}<br>使う場所の例: ${esc(places)}<br>当てる DESIGN.md の規則: ${esc(ruleNos)}</figcaption>`;
@@ -173,17 +175,18 @@ export function buildDocument(project, now) {
 :root{--bg:#fff;--fg:#1a1a1c;--line:#d0d0d6;--soft:#f4f4f7}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1a1c;--fg:#f0f0f2;--line:#44444c;--soft:#26262a}}
 body{margin:0;display:flex;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
-nav{width:240px;flex:none;border-right:1px solid var(--line);padding:12px;background:var(--soft)}
+nav{width:240px;flex:none;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow-y:auto;box-sizing:border-box;border-right:1px solid var(--line);padding:12px;background:var(--soft)}
 nav button{display:block;width:100%;text-align:left;margin:2px 0;padding:6px 10px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer}
 nav button[aria-current="true"]{background:var(--line);font-weight:700}
 nav .group{margin:12px 0 2px;font-size:12px;opacity:.7}
 main{flex:1;padding:16px 24px;min-width:0}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}table{border-collapse:collapse}
 ul.tokens{list-style:none;padding:0}ul.tokens li{margin:12px 0;padding:8px;border:1px solid var(--line);border-radius:6px}
 .band{height:28px;border:1px solid var(--line);border-radius:4px;margin-bottom:4px}.band.none{font-size:12px;line-height:28px;text-align:center}
 .bar{height:12px;background:#1a5fb4;margin-top:4px}.box{width:96px;height:56px;margin-top:8px;border:1px solid var(--line);background:var(--bg)}
 .mark{display:inline-block;padding:0 6px;border:1px solid var(--line);border-radius:4px;font-size:12px;background:var(--soft)}
 figure{margin:16px 0;padding:8px;border:1px solid var(--line);border-radius:6px}iframe{width:100%;height:140px;border:1px solid var(--line);background:#fff}.hold{padding:12px}
-@media (max-width:640px){body{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--line)}}
+@media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--line)}}
 </style></head><body>
 <nav aria-label="章">${nav.join('')}</nav>
 <main>${screens.join('\n')}</main>

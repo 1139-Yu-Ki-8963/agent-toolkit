@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.md、DESIGN.mdの決定の記録.md、名前が最も新しい棚卸しのフォルダの 棚卸し.json を決め、DESIGN.md が読めるか、棚卸し.json のファイルごとの sha256 が今のファイルと合うかを確かめ、棚卸し.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中の css のパスを決める。step 2-4 も、同じ関数 findInputs を使う
+// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.md、DESIGN.mdの決定の記録.md、名前が最も新しい棚卸しのフォルダの 棚卸し.json を決め、DESIGN.md が読めるか、棚卸し.json のファイルごとの sha256 が今のファイルと合うかを確かめ、棚卸し.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスを決める。step 3-1 も、同じ関数 findInputs を使う
 // 引数: "<プロジェクトのフォルダ>"
 // 読むもの: <プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md、<プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 棚卸し.json、棚卸し.json が挙げるファイルと css
 // 書くもの: なし(標準出力に {"DESIGN.md", "決定の記録"(ないときは null), "棚卸し.json", "css"(パスの配列), "版"(3 つのファイルの sha256 の先頭 12 桁)} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は決めた。1 は DESIGN.md か棚卸しがないか読めない、棚卸しの sha256 が今のファイルと違う、css を読めない。2 は呼び出しの誤り
+// 終了コード: 0 は決めた。1 は DESIGN.md か棚卸しがないか読めない、棚卸しの sha256 が今のファイルと違う、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +17,27 @@ const slash = (p) => p.split(path.sep).join('/');
 export const sha12 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
 const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const REINVENTORY = 'reporting-repository-design-inventory で棚卸しを流し直してから、もう一度依頼する。';
+
+// プロジェクトの中の、node_modules と .git と結果のフォルダを除くすべてのファイル(プロジェクトからの相対パス、名前の順)。
+const SKIP = new Set(['node_modules', '.git', 'design-inventory-results', 'design-system-results']);
+function listFiles(root, rel = '') {
+  return fs.readdirSync(path.join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((d) => {
+    const r = rel ? `${rel}/${d.name}` : d.name;
+    if (d.isDirectory()) return SKIP.has(d.name) ? [] : listFiles(root, r);
+    return d.isFile() ? [r] : [];
+  });
+}
+
+// 読み込みの先(? と # の後ろを除く)のファイルを、読み込んだファイルのフォルダから、プロジェクトのフォルダから、パスの末尾の一致の順に探す。
+function findCss(project, from, to) {
+  const target = String(to).replace(/[?#].*$/, '');
+  const bare = target.replace(/^(?:\.\/|\/)+/, '');
+  const inside = (p) => !path.relative(project, p).startsWith('..') && fs.existsSync(p) && fs.statSync(p).isFile();
+  const direct = [path.join(project, path.dirname(String(from ?? '.')), target), path.join(project, bare)].find(inside);
+  if (direct || !bare) return direct ?? null;
+  const tail = listFiles(project).find((f) => `/${f}`.endsWith(`/${bare}`));
+  return tail ? path.join(project, tail) : null;
+}
 
 // プロジェクトのフォルダから入力を決める。決められないときは InputStop を投げる。
 export function findInputs(project) {
@@ -48,11 +69,9 @@ export function findInputs(project) {
   if (changed.length > 0) throw new InputStop(`棚卸し.json の sha256 が今のファイルと違う(${changed.slice(0, 5).join('、')}${changed.length > 5 ? `ほか ${changed.length - 5} 件` : ''})。`, REINVENTORY);
   const css = [];
   for (const r of inv['外部']?.['読み込み'] ?? []) {
-    if (r['種類'] !== 'stylesheet' || r['リポジトリの中か'] !== true) continue;
-    const target = String(r['先']).replace(/[?#].*$/, '');
-    const candidates = [path.resolve(project, path.dirname(String(r['ファイル'] ?? '.')), target), path.resolve(project, target.replace(/^\/+/, ''))];
-    const hit = candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
-    if (!hit) throw new InputStop(`css ${r['先']}(${r['ファイル']}:${r['行']})を読めない。`, REINVENTORY);
+    if (r['種類'] !== 'stylesheet' || r['リポジトリの中'] !== true) continue;
+    const hit = findCss(project, r['ファイル'], r['先']);
+    if (!hit) throw new InputStop(`css ${r['先']}(${r['ファイル']}:${r['行']})がプロジェクトの中に見つからない。`, `棚卸し.json の外部の読み込みの ${r['先']} と、そのファイルがプロジェクトの中にあるかを確かめる。`);
     if (!css.includes(slash(hit))) css.push(slash(hit));
   }
   return {

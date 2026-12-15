@@ -25,7 +25,7 @@ test('最も新しい棚卸しを読み、リポジトリの中の css だけを
   const r = run('find-inputs.mjs', p);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
-  assert.deepEqual(j.css, [`${p}/css/app.css`]);
+  assert.deepEqual(j.css, [`${p}/app/css/main.css`]);
   assert.match(j['棚卸し.json'], /2026-01-10-0900\/棚卸し\.json$/);
   assert.match(j.版['DESIGN.md'], /^[0-9a-f]{12}$/);
 });
@@ -48,10 +48,10 @@ test('棚卸しがないときは中止し、reporting-repository-design-invento
 
 test('棚卸しの sha256 が今のファイルと違うときは中止する', () => {
   const p = fixture();
-  fs.appendFileSync(path.join(p, 'css', 'app.css'), '.x{}\n');
+  fs.appendFileSync(path.join(p, 'app', 'css', 'main.css'), '.x{}\n');
   const r = run('find-inputs.mjs', p);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: 棚卸し\.json の sha256 が今のファイルと違う\(css\/app\.css\)/);
+  assert.match(r.stderr, /^理由: 棚卸し\.json の sha256 が今のファイルと違う\(app\/css\/main\.css\)/);
   assert.match(r.stderr, /棚卸しを流し直してから/);
 });
 
@@ -61,6 +61,29 @@ test('決定の記録がないときは、決定の記録を null にして続�
   const r = run('find-inputs.mjs', p);
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).決定の記録, null);
+});
+
+const editInventory = (p, edit) => {
+  const f = path.join(p, 'design-inventory-results', '2026-01-10-0900', '棚卸し.json');
+  const inv = JSON.parse(fs.readFileSync(f, 'utf8'));
+  edit(inv);
+  fs.writeFileSync(f, JSON.stringify(inv));
+};
+
+test('読み込みの先がプロジェクトの中にないときは中止し、先を確かめるよう案内する', () => {
+  const p = fixture();
+  editInventory(p, (inv) => { inv['外部']['読み込み'][0]['先'] = '/css/none.css'; });
+  const r = run('find-inputs.mjs', p);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /ユーザーが次にすること: 棚卸し\.json の外部の読み込みの \/css\/none\.css と、そのファイルがプロジェクトの中にあるかを確かめる/);
+});
+
+test('stylesheet の読み込みが 0 件のときは、css を空にして続ける', () => {
+  const p = fixture();
+  editInventory(p, (inv) => { inv['外部']['読み込み'] = []; });
+  const r = run('find-inputs.mjs', p);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).css, []);
 });
 
 test('引数がないときは、終了コード 2', () => {

@@ -43,7 +43,7 @@ test('外を読む要素がなく、css の url() が消える', () => {
   assert.ok(!/<link\b/.test(html) && !/\bsrc\s*=/.test(html.replace(/srcdoc="[^"]*"/g, '')));
   const docs = srcdocs(html);
   assert.equal(docs.length, 3);
-  for (const d of docs) { assert.ok(!d.includes('bg.png')); assert.ok(d.includes('background-image:none')); assert.ok(d.includes('.btn-small')); }
+  for (const d of docs) { assert.ok(!d.includes('bg.png')); assert.ok(d.includes('background-image:none')); assert.ok(d.includes('.btn-small')); assert.ok((d.match(/<style>([\s\S]*?)<\/style>/)[1].match(/\{[^{}]*\}/g) ?? []).length >= 1); }
 });
 
 test('テンプレートのタグが「(文言)」になる', () => {
@@ -55,8 +55,8 @@ test('テンプレートのタグが「(文言)」になる', () => {
 test('画面専用の作りにも見本があり、外の css だけのクラスの部品は保留になる', () => {
   const { html } = build();
   assert.match(html, /data-build-id="D1\|button\.btn\.order-only" data-kind="画面専用" data-state="見本"/);
-  assert.match(html, /data-build-id="D1\|button\.btn\.ext-only" data-kind="変種" data-state="保留"/);
-  assert.match(html, /<span class="mark">保留<\/span> 定義がリポジトリにないクラス/);
+  assert.match(html, /data-build-id="D1\|button\.ext-only" data-kind="変種" data-state="保留"/);
+  assert.match(html, /<span class="mark">保留<\/span> 外の CSS にしか定義のないクラスだけの作り/);
 });
 
 test('2 つの規則が、それぞれ部品に結び付き、結び付かない規則は 1 つだけ残る', () => {
@@ -73,7 +73,7 @@ test('2 つの規則が、それぞれ部品に結び付き、結び付かない
 test('値を入れていない項目の章に、omitted と決定の記録にない役割を保留の印で並べる', () => {
   const { html } = build();
   const s = html.match(/<section id="ch-omitted"[\s\S]*?<\/section>/)[0];
-  assert.match(s, /保留<\/span> DESIGN\.md の omitted: motion: 動きの値を決めていない/);
+  assert.match(s, /保留<\/span> DESIGN\.md の omitted: breakpoints: 画面の幅の値を決めていない/);
   assert.match(s, /決定の記録にない役割: 副の色\(secondary\)/);
   assert.ok(!s.includes('主の色(primary)'));
 });
@@ -97,6 +97,44 @@ test('DESIGN.md がない、棚卸しがない、棚卸しの sha256 が今の�
     assert.ok(x.r.stderr.split('\n')[0].startsWith('理由: ') && x.r.stderr.includes(word), x.r.stderr);
     assert.ok(!fs.existsSync(path.join(x.out, 'デザインシステム.html')));
   }
+});
+
+// 決定の記録の部品の行と棚卸しの部品とクラスを差し替えて HTML を作る。
+const withParts = (builds, comps, classes) => {
+  const p = fixture();
+  fs.writeFileSync(path.join(p, 'DESIGN.mdの決定の記録.md'), `## 部品\n\n- D1: th の部品 G001は、${builds.map((b) => `\`${b}\`(変種)`).join('、')} のどれかの作りにしなければならない(画面専用: なし)。根拠: src/order.html:1。決めた日: 2026-01-10。\n`);
+  const f = path.join(p, 'design-inventory-results', '2026-01-10-0900', '棚卸し.json');
+  const inv = JSON.parse(fs.readFileSync(f, 'utf8'));
+  inv['部品'] = comps.map(([tag, cls, quote], i) => ({ id: `C00${i + 1}`, タグ: tag, クラス: cls, 回数: 1, 出現: [{ ファイル: 'src/order.html', 行: 1, 引用: quote }] }));
+  inv['クラス'] = Object.fromEntries(Object.entries(classes).map(([n, d]) => [n, { 回数: 1, ファイルの数: 1, 定義がある: d }]));
+  fs.writeFileSync(f, JSON.stringify(inv));
+  return build(p);
+};
+const state = (html, b) => html.split(`data-build-id="D1|${b.replace(/"/g, '&quot;')}" data-kind="変種" data-state="`)[1]?.split('"')[0];
+
+test('クラスのすべてに定義がない作りだけを保留にし、定義のあるクラスを持つ作りとクラスのない作りは見本にする', () => {
+  const { r, html } = withParts(['th.cell', 'th.cell.vertical', 'th.cell.order-head', 'th'],
+    [['th', ['cell'], '<th class="cell">a</th>'], ['th', ['cell', 'vertical'], '<th class="cell vertical">b</th>'], ['th', ['cell', 'order-head'], '<th class="cell order-head">c</th>'], ['th', [], '<th>d</th>']],
+    { cell: false, vertical: false, 'order-head': true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(['th.cell', 'th.cell.vertical', 'th.cell.order-head', 'th'].map((b) => state(html, b)), ['保留', '保留', '見本', '見本']);
+  assert.ok(html.includes('<dt>埋めた CSS</dt><dd>1 本</dd>'));
+});
+
+test('属性の条件を持つ作りは、属性の値とクラスが合う要素を見本にし、合う要素がないときは属性を理由にする', () => {
+  const quote = '<input type="radio" class="field"><input type="text" class="field">';
+  const { r, html } = withParts(['input[type=text].field', 'input[type="date"].field'], [['input', ['field'], quote]], { field: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(state(html, 'input[type=text].field'), '見本');
+  assert.equal(state(html, 'input[type="date"].field'), '保留');
+  assert.ok(html.includes('作りの属性の条件に合う要素が引用にない'));
+  assert.ok(srcdocs(html)[0].includes('<input type="text" class="field">'));
+});
+
+test('motion のトークンを、名前と値の表にする', () => {
+  const s = build().html.match(/<section id="ch-spacing"[\s\S]*?<\/section>/)[0];
+  assert.match(s, /<h2>余白、角、影、動き<\/h2>/);
+  assert.match(s, /<tr data-token="motion\.fast"><th>fast<\/th><td><code>150ms ease-out<\/code>/);
 });
 
 test('引数が足りないときは、終了コード 2', () => {

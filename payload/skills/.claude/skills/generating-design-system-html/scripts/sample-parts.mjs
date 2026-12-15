@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 2-4 が使う部品として、css の url() と @import のうち data: でないものを消し、引用の中のテンプレートのタグを「(文言)」にし、作り(タグとクラスの組)に当たる要素を引用から取り出して見本の HTML にする。取り出せない引用は null にする
+// 目的: step 3-1 が使う部品として、css の url() と @import のうち data: でないものを消し、引用の中のテンプレートのタグを「(文言)」にし、作り(タグと属性の条件とクラスの組)に当たる要素を引用から取り出して見本の HTML にする。取り出せない引用は null にする
 // 引数: css "<css のパス>"(標準出力に {"css", "消した数"} の JSON)、または element "<作り。例: button.btn.btn-small>" "<引用>"(標準出力に見本の HTML。取り出せないときは何も出さず終了コード 1)
 // 読むもの: css のときだけ <css のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -49,11 +49,27 @@ export function sanitizeFragment(html) {
   return { html: c.css, removed: c.removed };
 }
 
-// 作り「タグ.クラス.クラス」を、タグとクラスの集まりにする。
+// 作り「タグ[属性=値].クラス.クラス」を、タグと属性の条件とクラスの集まりにする。属性の値は、引用符の有無を問わない。値のない属性の条件は value が null。
+const CONDITION = /\[\s*([^\]=\s]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\]]*?))\s*)?\]|\.([^.[\]]+)/g;
 export function parseBuild(build) {
-  const [tag, ...classes] = build.split('.');
-  return { tag: tag.toLowerCase(), classes };
+  const tag = build.match(/^[^.[]*/)[0];
+  const classes = [];
+  const attrs = [];
+  for (const m of build.slice(tag.length).matchAll(CONDITION)) {
+    if (m[5] !== undefined) classes.push(m[5]);
+    else attrs.push({ name: m[1].toLowerCase(), value: m[2] ?? m[3] ?? m[4] ?? null });
+  }
+  return { tag: tag.toLowerCase(), classes, attrs };
 }
+
+// 開きタグの属性の文が、すべての属性の条件に合うか。
+export function matchesAttrs(text, conditions) {
+  const found = new Map();
+  for (const m of text.matchAll(/([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) found.set(m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '');
+  return conditions.every((c) => found.has(c.name) && (c.value === null || found.get(c.name) === c.value));
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const classesOf = (attrs) => {
   const m = attrs.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
@@ -62,10 +78,10 @@ const classesOf = (attrs) => {
 
 // 引用から、作りに当たる要素(開きタグから閉じタグまで)を取り出す。クラスの集まりが同じ開きタグを先に探し、なければ作りのクラスをすべて含む開きタグを探す。ないときは null。
 export function extractElement(quote, build) {
-  const { tag, classes } = parseBuild(build);
+  const { tag, classes, attrs } = parseBuild(build);
   const text = neutralizeTemplates(quote);
-  const open = new RegExp(`<${tag}\\b((?:"[^"]*"|'[^']*'|[^>"'])*)>`, 'gi');
-  const found = [...text.matchAll(open)].map((m) => ({ m, cls: classesOf(m[1]) }));
+  const open = new RegExp(`<${escapeRe(tag)}\\b((?:"[^"]*"|'[^']*'|[^>"'])*)>`, 'gi');
+  const found = [...text.matchAll(open)].filter((m) => matchesAttrs(m[1], attrs)).map((m) => ({ m, cls: classesOf(m[1]) }));
   const same = (a, b) => a.length === b.length && a.every((c) => b.includes(c));
   const hit = found.find((f) => same(f.cls, classes)) ?? found.find((f) => classes.every((c) => f.cls.includes(c)));
   if (!hit) return null;
@@ -74,7 +90,7 @@ export function extractElement(quote, build) {
   let html;
   if (VOID.has(tag) || /\/\s*>$/.test(hit.m[0])) html = hit.m[0];
   else {
-    const scan = new RegExp(`<${tag}\\b[^>]*>|</${tag}\\s*>`, 'gi');
+    const scan = new RegExp(`<${escapeRe(tag)}\\b[^>]*>|</${escapeRe(tag)}\\s*>`, 'gi');
     scan.lastIndex = afterOpen;
     let depth = 1;
     let end = -1;

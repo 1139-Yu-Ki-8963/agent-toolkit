@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 2-5 で、書いたデザインシステムの HTML を 5 つの点で確かめる。外を読む要素と属性が srcdoc の中も含めて 0 件、front matter のすべてのトークンが色と文字と余白と角と影の章にある、決定の記録の部品の行のすべての作りが見本か保留の印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、埋めた script が node --check に通る
+// 目的: step 3-2 で、書いたデザインシステムの HTML を 5 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留の印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
 // 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -15,16 +15,23 @@ import { flatten, esc } from './build-html.mjs';
 
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
-// 外を読む要素と属性の数と、見つけたものの一覧を返す。srcdoc の中の HTML も同じ決まりで見る。
+// 読み込みが起きる所(タグの属性と style の中身)だけを取り出す。画面に出る文と、data- と title の属性の値は、何も読まない。
+function loadingParts(html) {
+  const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]);
+  const tags = [...html.matchAll(/<[A-Za-z](?:"[^"]*"|'[^']*'|[^>"'])*>/g)].map((m) => m[0].replace(/\s(?:data-[\w-]+|title)="[^"]*"/g, ''));
+  return [...tags, ...styles];
+}
+
+// 外を読む要素と属性の数と、見つけたものの一覧を返す。srcdoc の中の HTML も同じ決まりで見る。引用符は、あってもなくても同じに扱う。
 export function externalReferences(html) {
-  const texts = [html.replace(/\bsrcdoc="[^"]*"/g, 'srcdoc=""')];
-  for (const m of html.matchAll(/\bsrcdoc="([^"]*)"/g)) texts.push(unesc(m[1]));
+  const texts = loadingParts(html.replace(/\bsrcdoc="[^"]*"/g, 'srcdoc=""'));
+  for (const m of html.matchAll(/\bsrcdoc="([^"]*)"/g)) texts.push(...loadingParts(unesc(m[1])));
   const found = [];
   const rules = [
     [/<link\b/gi, 'link 要素'],
-    [/\bsrc(?:set)?\s*=\s*(["']?)(?!data:)/gi, 'data: でない src'],
-    [/\bhref\s*=\s*(["']?)(?!#)/gi, '# で始まらない href'],
-    [/url\(\s*(["']?)(?![#]|data:)/gi, 'data: でない url()'],
+    [/\bsrc(?:set)?\s*=(?!\s*["']?data:)/gi, 'data: でない src'],
+    [/\bhref\s*=(?!\s*["']?#)/gi, '# で始まらない href'],
+    [/url\((?!\s*["']?(?:#|data:))/gi, 'data: でない url()'],
     [/@import\b/gi, '@import'],
   ];
   for (const t of texts) for (const [re, label] of rules) for (const m of t.matchAll(re)) found.push(`${label}(${t.slice(m.index, m.index + 40).replace(/\s+/g, ' ')})`);
@@ -40,7 +47,7 @@ export function checkHtml(html, project) {
   const front = design.front;
   const section = (id) => (html.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`)) ?? [''])[0];
   const groups = [['ch-colors', 'colors', flatten(front.colors).map(([n]) => n)], ['ch-typography', 'typography', Object.keys(front.typography ?? {})],
-    ['ch-spacing', 'spacing', flatten(front.spacing).map(([n]) => n)], ['ch-spacing', 'rounded', flatten(front.rounded).map(([n]) => n)], ['ch-spacing', 'elevation', flatten(front.elevation).map(([n]) => n)]];
+    ['ch-spacing', 'spacing', flatten(front.spacing).map(([n]) => n)], ['ch-spacing', 'rounded', flatten(front.rounded).map(([n]) => n)], ['ch-spacing', 'elevation', flatten(front.elevation).map(([n]) => n)], ['ch-spacing', 'motion', flatten(front.motion).map(([n]) => n)]];
   for (const [id, key, names] of groups) {
     const s = section(id);
     for (const n of names) if (!s.includes(`data-token="${esc(`${key}.${n}`)}"`)) problems.push(`トークン ${key}.${n} が章 ${id} にない`);

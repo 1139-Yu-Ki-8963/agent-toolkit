@@ -45,8 +45,13 @@ test('閉じタグがない引用は、開きタグと「(文言)」と閉じタ
 
 test('th と td は table の中に入れ、外を読む属性と script は消す', () => {
   assert.equal(extractElement('<th class="h">x</th>', 'th.h').html, '<table><tbody><tr><th class="h">x</th></tr></tbody></table>');
-  const r = extractElement('<a class="l" href="https://x.example" onclick="f()"><img src="a.png">t</a>', 'a.l');
+  const r = extractElement('<a class="l" href="https://example.com" onclick="f()"><img src="a.png">t</a>', 'a.l');
   assert.equal(r.html, '<a class="l" href="#"><img>t</a>');
+});
+
+test('作りの属性の条件と、正規表現の記号を持つクラスを読む', () => {
+  assert.equal(extractElement('<input type=radio class="a(b)"><input type=text class="a(b)">', 'input[type=text].a(b)').html, '<input type=text class="a(b)">');
+  assert.equal(extractElement('<input type="radio">', 'input[type=text]'), null);
 });
 
 test('作りに当たる要素がない引用は null、コマンドは終了コード 1', () => {

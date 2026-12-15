@@ -36,9 +36,11 @@ components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.surface}"
+motion:
+  fast: 150ms ease-out
 omitted:
-  - section: motion
-    reason: 動きの値を決めていない
+  - section: breakpoints
+    reason: 画面の幅の値を決めていない
 ---
 
 # sample-shop
@@ -95,7 +97,7 @@ export const DECISIONS_MD = `# DESIGN.mdの決定の記録
 
 ## 部品
 
-- D1: button の部品 G001は、\`button.btn\`(基本)、\`button.btn.btn-small\`(変種)、\`button.btn.ext-only\`(変種) のどれかの作りにしなければならない(画面専用: \`button.btn.order-only\`)。根拠: src/order.html:3 \`<button class="btn">\`。決めた日: 2026-01-10。
+- D1: button の部品 G001は、\`button.btn\`(基本)、\`button.btn.btn-small\`(変種)、\`button.ext-only\`(変種) のどれかの作りにしなければならない(画面専用: \`button.btn.order-only\`)。根拠: src/order.html:3 \`<button class="btn">\`。決めた日: 2026-01-10。
 `;
 
 export const CSS = `.btn{display:inline-block;padding:8px 16px;background:#1A5FB4;color:#fff;border:0;border-radius:4px;background-image:url(img/bg.png)}
@@ -108,7 +110,7 @@ export const ORDER_HTML = `<html>
   <button class="btn"><%= label %></button>
   <button class="btn btn-small">{{ small }}</button>
   <button class="btn order-only"><imart:label key="a"/></button>
-  <button class="btn ext-only">外</button>
+  <button class="ext-only">外</button>
 </body>
 </html>
 `;
@@ -118,28 +120,29 @@ export function writeFixture(dir) {
   const w = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('DESIGN.md', DESIGN_MD);
   w('DESIGN.mdの決定の記録.md', DECISIONS_MD);
-  w('css/app.css', CSS);
+  w('app/css/main.css', CSS);
   w('src/order.html', ORDER_HTML);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
   const inventory = {
-    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], ファイル: [{ パス: 'css/app.css', sha256: sha('css/app.css') }, { パス: 'src/order.html', sha256: sha('src/order.html') }] },
-    値: { 色: [{ 値: '#1A5FB4', 書き方: 'hex', 回数: 5, 出現: [] }] },
+    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 4, 文書の候補の総数: 0, ファイル: [{ パス: 'app/css/main.css', sha256: sha('app/css/main.css') }, { パス: 'src/order.html', sha256: sha('src/order.html') }] },
+    値: { 色: [{ 値: '#1A5FB4', 書き方: 'hex', 回数: 5, 出現: [] }], 書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [], 余白: [], 角の丸み: [], 影: [], 動き: [] },
+    クラス: Object.fromEntries([['btn', 4, true], ['btn-small', 1, true], ['order-only', 1, true], ['ext-only', 1, false]].map(([name, count, defined]) => [name, { 回数: count, ファイルの数: 1, 定義がある: defined }])),
     CSS変数: [],
     部品: [
       { id: 'C001', タグ: 'button', クラス: ['btn'], 回数: 3, 出現: occ(3, '<button class="btn"><%= label %></button>') },
       { id: 'C002', タグ: 'button', クラス: ['btn', 'btn-small'], 回数: 1, 出現: occ(4, '<button class="btn btn-small">{{ small }}</button>') },
       { id: 'C003', タグ: 'button', クラス: ['btn', 'order-only'], 回数: 1, 出現: occ(5, '<button class="btn order-only"><imart:label key="a"/></button>') },
-      { id: 'C004', タグ: 'button', クラス: ['btn', 'ext-only'], 回数: 1, 出現: occ(6, '<button class="btn ext-only">外</button>') },
+      { id: 'C004', タグ: 'button', クラス: ['ext-only'], 回数: 1, 出現: occ(6, '<button class="ext-only">外</button>') },
     ],
     部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 6, 変種: ['C001', 'C002', 'C003', 'C004'] }],
     組: [],
     外部: { 読み込み: [
-      { 種類: 'stylesheet', 先: '../css/app.css', ファイル: 'src/order.html', 行: 1, 引用: '<link rel="stylesheet" href="../css/app.css">', リポジトリの中か: true },
-      { 種類: 'stylesheet', 先: 'https://cdn.example.com/ext.css', ファイル: 'src/order.html', 行: 1, 引用: '<link rel="stylesheet" href="https://cdn.example.com/ext.css">', リポジトリの中か: false },
-    ] },
+      { 種類: 'stylesheet', 先: '/css/main.css?v=1', ファイル: 'src/order.html', 行: 1, 引用: '<link rel="stylesheet" href="/css/main.css?v=1">', リポジトリの中: true },
+      { 種類: 'stylesheet', 先: 'https://cdn.example.com/ext.css', ファイル: 'src/order.html', 行: 1, 引用: '<link rel="stylesheet" href="https://cdn.example.com/ext.css">', リポジトリの中: false },
+    ], 定義のないクラス: ['ext-only'] },
     文書の候補: [],
-    保留: [{ 種類: '定義がリポジトリにないクラス', 部品: 'C004', クラス: 'ext-only', 理由: '外の css にしか定義がない' }],
+    保留: [{ 種類: '定義がリポジトリにないクラス', 何が: 'ext-only', ファイル: 'src/order.html', 行: 6, 引用: '<button class="ext-only">外</button>', なぜ: '外の css にしか定義がない', 人が渡すもの: 'クラスの定義', 回数: 1 }],
   };
   w('design-inventory-results/2026-01-10-0900/棚卸し.json', JSON.stringify(inventory, null, 2));
   w('design-inventory-results/2025-12-01-0900/棚卸し.json', '{ 古い棚卸し');
