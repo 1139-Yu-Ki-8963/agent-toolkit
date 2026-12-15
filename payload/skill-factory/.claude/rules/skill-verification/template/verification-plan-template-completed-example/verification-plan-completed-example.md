@@ -44,10 +44,10 @@ paths:
 |---|---|---|---|---|---|---|---|
 | 1 | listing-screens | 1 | skillが Skill のツールで呼ばれた | 会話の記録に、Skill のツールでこのskillを呼んだ行がある | 機械 | なし | なし |
 | 2 | listing-screens | 1 | 一覧が 1 画面を持つ | docs/画面の一覧.md の表の、見出しの行を除いた行が 1 行である | 機械 | なし | なし |
-| 3 | listing-screens | 1 | 名前と URL が合う | 表の画面の名前と URL が、画面のソースの値と一致する | 機械 | なし | なし |
+| 3 | listing-screens | 1 | 名前と URL が合う | 画面のソースから画面の名前と URL を取り出すコマンドの出力と、表の画面の名前と URL が、すべての行で一致する | 機械 | なし | なし |
 | 4 | listing-screens | 2 | skillが Skill のツールで呼ばれた | 会話の記録に、Skill のツールでこのskillを呼んだ行がある | 機械 | なし | なし |
 | 5 | listing-screens | 2 | 一覧が 3 画面を持つ | docs/画面の一覧.md の表の、見出しの行を除いた行が 3 行である | 機械 | なし | なし |
-| 6 | listing-screens | 2 | 名前と URL が合う | 表の画面の名前と URL が、画面のソースの値と一致する | 機械 | なし | なし |
+| 6 | listing-screens | 2 | 名前と URL が合う | 画面のソースから画面の名前と URL を取り出すコマンドの出力と、表の画面の名前と URL が、すべての行で一致する | 機械 | なし | なし |
 | 7 | writing-screen-guides | 1 | skillが Skill のツールで呼ばれた | 会話の記録に、Skill のツールでこのskillを呼んだ行がある | 機械 | なし | なし |
 | 8 | writing-screen-guides | 1 | 説明が画面の操作と合う | 説明の操作の手順は、貸出の画面のソースのボタンと入力の欄のすべてを持つか | AI の判断 | 3 | 3 |
 | 9 | writing-screen-guides | 2 | skillが Skill のツールで呼ばれた | 会話の記録に、Skill のツールでこのskillを呼んだ行がある | 機械 | なし | なし |

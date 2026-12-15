@@ -66,16 +66,22 @@
 2. ユーザーは、毎回流すテストとして、`bash ui/tests/run-auto.sh` を実行する。AI はモックを使うので、利用料はかからない。
 3. ユーザーは、本物の `claude` を使うテストとして、`node ui/tests/test-real.mjs <contract か hearing-screens か hearing-to-written か until-stage-3 か until-stage-8 か check-skill か session-lost> --yes` を実行する。時間がかかり、claude の使用量を使うので、AI は、ユーザーが指示したときだけこのテストを流す。
 
+## 作ったスキルをプロジェクトで検証するとき
+
+作ったスキルを、プロジェクトの実際の題材で流して確かめるときは、規約集 skill-verification-rule を、そのプロジェクトの `.claude/rules/` に、フォルダごとリンクで置きます。規約集は、同じフォルダの `template/` の検証計画の雛形を読むので、ファイル 1 本でなくフォルダをリンクします。
+
+`mkdir -p <プロジェクトのパス>/.claude/rules && ln -s <skill-factory のパス>/.claude/rules/skill-verification <プロジェクトのパス>/.claude/rules/skill-verification`
+
 ## 前提
 
 - Claude Code と Node.js が、claude を起動する PC に入っていること。
-- `.claude/` の下に、規約 8 フォルダ、スキル 15 本、hook 3 本と settings.json があること。
+- `.claude/` の下に、規約 9 フォルダ、スキル 15 本、hook 3 本と settings.json があること。
 
 ## フォルダの中身
 
 | パス | 中身 |
 |---|---|
-| `.claude/rules/` | 規約 8 フォルダ。text-writing、thinking、skill-or-rule、behavior、rule-writing、hook-writing、skill-writing(規約、雛形の規約、雛形、完成例)、skill-making-flow(8 段階の流れ)。規約ごとの責務は `docs/各規約の要件.md` にある |
+| `.claude/rules/` | 規約 9 フォルダ。text-writing、thinking、skill-or-rule、behavior、rule-writing、hook-writing、skill-writing(規約、雛形の規約、雛形、完成例)、skill-making-flow(8 段階の流れ)、skill-verification(作ったスキルをプロジェクトで検証する規約、検証計画の雛形、完成例)。規約ごとの責務は `docs/各規約の要件.md` にある |
 | `.claude/skills/` | 配布物では、スキル 18 本。段階が使う 10 本(defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan)と、checking-skill-with-template が使う generating-skill-guide と、スキル作成の規約を改訂する revising-skill-writing-rule と、本日の成果を報告する reporting-daily-results と、hook が呼ぶ補助の 3 本(checking-markdown-document-with-rules、fixing-markdown-document、rewrite-pink-elephants)と、確認と承認の画面のための 2 本(updating-skill-factory-ui-state、drawing-skill-factory-figure。実体は `output/` の下) |
 | `.claude/hooks/` | hook 3 本 |
 | `.claude/settings.json` | hook 3 本の登録 |
