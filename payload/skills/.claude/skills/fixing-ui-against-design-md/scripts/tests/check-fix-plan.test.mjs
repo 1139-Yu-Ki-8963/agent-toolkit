@@ -192,8 +192,20 @@ test('直しが新しく持ち込んだ名前が、書くだけで読まれな�
   const js = 'function save() {\n  post();\n}\n';
   let r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'const unused = 1;\n  post();' }] }));
   assert.equal(r.status, 3);
-  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、save\.js に、書くだけで一度も読まない名前 unused が増える/m);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、save\.js で、直しが新しく持ち込んだ名前 unused を書く\(代入する\)だけで、一度も読まない\(直し方: 同じ印や値を、別の直しと同じ名前で書く。名前を宣言して使う\)/m);
   r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'const used = 1;\n  post(used);' }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('別の直しが読む名前 busy と違う名前 isBusy に代入するだけの直しは 3。busy に代入する直しは 0', () => {
+  const js = 'function update() {\n  start();\n  finish();\n}\n';
+  const first = { numbers: [1], quote: 'start();', occurrence: 1, before: 'start();', after: 'let busy = false;\n  if (busy) return;\n  start();' };
+  const mk = (after) => build({ name: 'update.js', content: js, numbers: [1, 2], edits: [first, { numbers: [2], quote: 'finish();', occurrence: 1, before: 'finish();', after }] });
+  let r = run(mk('finish();\n  isBusy = false;'));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、update\.js で、直しが新しく持ち込んだ名前 isBusy を書く\(代入する\)だけで、一度も読まない/m);
+  assert.ok(!/名前 busy /.test(r.stderr), r.stderr);
+  r = run(mk('finish();\n  busy = false;'));
   assert.equal(r.status, 0, r.stderr);
 });
 

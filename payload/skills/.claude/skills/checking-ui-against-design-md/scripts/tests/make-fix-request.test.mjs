@@ -57,6 +57,23 @@ test('番号なしで、一覧の版か確かめの印が違うと終了コー�
   r = run(dir);
   assert.equal(r.status, 1);
   assert.match(r.stderr, TWO);
+  assert.match(r.stderr, /一覧の版\(aaaaaaaaaaaa\)が、直す対象の一覧 .+ の版\(.+\)と合わない。/);
+});
+
+test('番号なしで、「一覧」がない選択のファイルと、「一覧」の名前が違う選択のファイルは、一覧の名前が違う理由を出す', () => {
+  const dir = makeResults();
+  const sel = selection(dir, '指摘の一覧', [1], [], {});
+  const { 一覧, ...noName } = sel;
+  fs.writeFileSync(path.join(dir, '直す指摘の選択.json'), JSON.stringify(noName));
+  let r = run(dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, TWO);
+  assert.match(r.stderr, /直す指摘の選択\.json の一覧の名前\(なし\)が、直す対象の一覧の名前\(指摘の一覧\.json\)と違う。/);
+  assert.ok(!r.stderr.includes('一覧の版'), r.stderr);
+  fs.writeFileSync(path.join(dir, '直す指摘の選択.json'), JSON.stringify({ ...sel, 一覧: '調べ直しの結果.json' }));
+  r = run(dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /一覧の名前\(調べ直しの結果\.json\)が、直す対象の一覧の名前\(指摘の一覧\.json\)と違う。/);
 });
 
 test('直す対象の一覧は、調べ直しの回の数が最も大きいもので、10 回目を 2 回目より新しいとする', () => {

@@ -55,7 +55,8 @@ export function main(argv) {
       let sel;
       try { sel = JSON.parse(fs.readFileSync(selFile, 'utf8')); } catch { throw new Stop(1, `${slash(selFile)} が JSON の形でない。`, `${html} の「直す指摘を選ぶ」で選び直して、「選んだ結果を保存」で同じフォルダに保存してから、「直して」と頼む。`); }
       const next = `${html} の「直す指摘を選ぶ」で選び直して、「選んだ結果を保存」で同じフォルダに保存してから、「直して」と頼む。`;
-      if (sel.一覧 !== `${target.name}.json` || sel.一覧の版 !== version) throw new Stop(1, `${slash(selFile)} の一覧の版(${sel.一覧の版 ?? 'なし'})が、直す対象の一覧 ${slash(listFile)} の版(${version})と合わない。`, next);
+      if (sel.一覧 !== `${target.name}.json`) throw new Stop(1, `${slash(selFile)} の一覧の名前(${sel.一覧 ?? 'なし'})が、直す対象の一覧の名前(${target.name}.json)と違う。`, next);
+      if (sel.一覧の版 !== version) throw new Stop(1, `${slash(selFile)} の一覧の版(${sel.一覧の版 ?? 'なし'})が、直す対象の一覧 ${slash(listFile)} の版(${version})と合わない。`, next);
       if (sel.確かめの印 !== markOf(sel)) throw new Stop(1, `${slash(selFile)} の確かめの印が、fix と skip と plans から計算した値と合わない。`, next);
       process.stdout.write(`${request}\n`);
       return 0;

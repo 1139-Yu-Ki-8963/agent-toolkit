@@ -224,6 +224,7 @@ const bracketBalance = (src, css) => {
 };
 // 書くだけの名前を見つけるために、名前を読む場所(宣言と代入の左辺を除く場所)の数を数える
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+const RESERVED = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static async await of undefined NaN Infinity interface type implements package private protected public as from get set'.split(' '));
 const readCount = (src, name) => {
   const esc = name.replace(/[$]/g, '\\$');
   let n = 0;
@@ -246,12 +247,22 @@ files.forEach((f, fi) => {
   } else {
     for (const d of diff(bracketBalance(R.before, /\.(?:css|scss|less)$/.test(ext)), bracketBalance(R.after, /\.(?:css|scss|less)$/.test(ext)))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} の括弧の開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
   }
-  // JavaScript と TypeScript のファイルで、直しが新しく持ち込んだ名前のうち、書くだけで一度も読まない名前を見つける
+  // JavaScript と TypeScript のファイルで、直しの後の文に出て直す前のファイルにない名前のうち、書くだけで一度も読まない名前を見つける
   if (/^\.(?:[cm]?[jt]sx?)$/.test(ext)) {
+    const wordRe = (name) => new RegExp(`(?<![\\w$.])${name.replace(/[$]/g, '\\$')}(?![\\w$])`, 'g');
     const added = new Set();
-    for (const e of R.edits) for (const m of String(e.after ?? '').matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) if (!new RegExp(`(?<![\\w$])${m[1].replace(/[$]/g, '\\$')}(?![\\w$])`).test(R.before)) added.add(m[1]);
+    for (const e of R.edits) {
+      const after = stripComments(String(e.after ?? '')).replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""');
+      for (const m of after.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*(?![\w$])/g)) {
+        const name = m[0];
+        if (RESERVED.has(name) || /^\s*:/.test(after.slice(m.index + name.length))) continue;
+        if (!wordRe(name).test(R.before)) added.add(name);
+      }
+    }
     const body = stripComments(R.after);
-    for (const name of added) if (readCount(body, name) === 0) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} に、書くだけで一度も読まない名前 ${name} が増える(直し方: その名前を読む直しにするか、その名前を書かない直しにする)`);
+    for (const name of added) {
+      if (body.match(wordRe(name)) && readCount(body, name) === 0) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} で、直しが新しく持ち込んだ名前 ${name} を書く(代入する)だけで、一度も読まない(直し方: 同じ印や値を、別の直しと同じ名前で書く。名前を宣言して使う)`);
+    }
   }
 });
 

@@ -59,11 +59,14 @@ export function render(input, list, md, compared) {
   if (input.調べ直しか === '調べ直し') {
     const nums = (k) => (compared[k] || []).map((f) => f.number);
     const added = compared.new || [];
+    // 新しく出た指摘は、直しで書き換えた行(fixed_line が true)を先に、書き換えていない行をあとに、2 種類の行で出す。
+    const addedLines = (label, xs) => (xs.length > 0 ? xs.map((f) => `${label}: ${f.number}. ${place(f)} ${f.problem}`) : [`${label}: なし`]);
     return [
       `調べ直しました。結果の HTML: ${htmlPath}`,
       `直った: ${join(nums('fixed'))}`,
       `直ったに入れなかった: 範囲の外 ${join(nums('out_of_range'))}、直さないと決めた ${join(nums('not_fix'))}、規則が消えた ${join(nums('rule_removed'))}`,
-      ...(added.length > 0 ? added.map((f) => `新しく出た: ${f.number}. ${place(f)} ${f.problem}`) : ['新しく出た: なし']),
+      ...addedLines('新しく出た(直しで書き換えた行)', added.filter((f) => f.fixed_line === true)),
+      ...addedLines('新しく出た(書き換えていない行)', added.filter((f) => f.fixed_line !== true)),
       // 番号が増えたり消えたりした指摘は、前の回の番号との対応を出す。
       ...(compared.remaining || []).flatMap((f) => [
         ...(f.split_from === undefined ? [] : [`分かれた: ${f.number} は前の回の ${f.split_from} から`]),

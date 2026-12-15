@@ -51,7 +51,14 @@ test('調べ直しのときは、突き合わせた結果の番号と新しく�
   const c = make({ 調べ直しか: '調べ直し' }, { '調べ直し-2/調べ直しの結果.json': [], '調べ直し-2/調べ直しの結果.md': MD, 'tmp/突き合わせた結果.json': { fixed: [{ number: 1 }, { number: 3 }], out_of_range: [], not_fix: [{ number: 4 }], rule_removed: [], remaining: [{ number: 2 }], new: [{ number: 5, file: 'a.css', line: 9, problem: 'p5' }] } });
   const r = run(c.tmp);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, `調べ直しました。結果の HTML: ${path.join(c.res, '調べ直し-2', '調べ直しの結果.html')}\n直った: 1、3\n直ったに入れなかった: 範囲の外 なし、直さないと決めた 4、規則が消えた なし\n新しく出た: 5. a.css:9 p5\n残り: 2 件\n続けて直すときは、調べ直しの結果の HTML の「直す指摘を選ぶ」で選んで保存してから「直して」と頼むか、番号を書いてください。\n`);
+  assert.equal(r.stdout, `調べ直しました。結果の HTML: ${path.join(c.res, '調べ直し-2', '調べ直しの結果.html')}\n直った: 1、3\n直ったに入れなかった: 範囲の外 なし、直さないと決めた 4、規則が消えた なし\n新しく出た(直しで書き換えた行): なし\n新しく出た(書き換えていない行): 5. a.css:9 p5\n残り: 2 件\n続けて直すときは、調べ直しの結果の HTML の「直す指摘を選ぶ」で選んで保存してから「直して」と頼むか、番号を書いてください。\n`);
+});
+
+test('新しく出た指摘は、fixed_line が true のものと false のものを 2 つの行に分け、書き換えた行を先に出す', () => {
+  const c = make({ 調べ直しか: '調べ直し' }, { '調べ直し-2/調べ直しの結果.json': [], '調べ直し-2/調べ直しの結果.md': MD, 'tmp/突き合わせた結果.json': { fixed: [], out_of_range: [], not_fix: [], rule_removed: [], remaining: [], new: [{ number: 5, file: 'a.css', line: 9, problem: 'p5', fixed_line: false }, { number: 6, file: 'b.css', line: 3, problem: 'p6', fixed_line: true }] } });
+  const r = run(c.tmp);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('新しく出た(直しで書き換えた行): 6. b.css:3 p6\n新しく出た(書き換えていない行): 5. a.css:9 p5\n残り: 2 件'), r.stdout);
 });
 
 test('分かれた指摘とまとめた指摘は、前の回の番号との対応を出す', () => {
