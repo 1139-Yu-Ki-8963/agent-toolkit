@@ -19,6 +19,7 @@
         { "name": "generating-design-md-from-rules", "ja": "ルールから DESIGN.md を作る", "stage": "画面の照合 1", "cat": "UI" },
         { "name": "checking-ui-against-design-md", "ja": "画面を DESIGN.md と照合する", "stage": "画面の照合 2", "cat": "UI" },
         { "name": "fixing-ui-against-design-md", "ja": "照合の指摘を直す", "stage": "画面の照合 3", "cat": "UI" },
+        { "name": "generating-design-system-html", "ja": "デザインシステムの HTML を作る", "stage": "画面の照合 4", "cat": "UI" },
         { "name": "testing-ui-with-worst-case-data", "ja": "最悪のデータで画面の崩れを見る", "cat": "UI" },
         { "name": "designing-black-box-test-cases", "ja": "ブラックボックスのテストケースを作る", "stage": "テスト 1", "cat": "テスト" },
         { "name": "designing-experience-based-test-cases", "ja": "経験ベースのテストケースを作る", "stage": "テスト 2", "cat": "テスト" },

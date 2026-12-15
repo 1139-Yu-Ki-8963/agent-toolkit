@@ -93,7 +93,8 @@
           "flow": [
             "generating-design-md-from-rules",
             "checking-ui-against-design-md",
-            "fixing-ui-against-design-md"
+            "fixing-ui-against-design-md",
+            "generating-design-system-html"
           ],
           "rules": []
         },
