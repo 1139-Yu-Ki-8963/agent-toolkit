@@ -1,0 +1,12 @@
+output-slides/2026-12-09_備品の棚卸しの提案/
+├── 元の資料.md
+├── deck.json
+├── Main.data.json
+├── Main.dc.html
+├── Q2.data.json
+├── Q2.dc.html
+├── canvas.json
+├── 測った値.json
+└── 確認用の画像/
+    ├── Main.png
+    └── Q2.png

@@ -1,0 +1,29 @@
+[
+  {
+    "number": 1,
+    "rule_file": "DESIGN.md",
+    "rule_id": "Colors-01",
+    "rule_viewpoint": "Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする",
+    "rule_quote": "本文の文字と背景の色の比は 4.5:1 以上とする",
+    "file": "src/pages/login.tsx",
+    "line": 42,
+    "quote": "color: #999999;",
+    "occurrence": 1,
+    "problem": "白の背景に #999999 の本文で、比が 2.85:1 である。",
+    "fix_before": "color: #999999;",
+    "fix_after": "color: #1A1A1C;",
+    "fix_reason": "DESIGN.md の colors.text の値にそろえるため。",
+    "decision_needed": false,
+    "checked_by": [
+      "code"
+    ],
+    "kind": "replace",
+    "rule_line": 17,
+    "weight": "直す",
+    "single": false,
+    "line_end": 42,
+    "match_keys": [
+      "[\"code\",\"Colors-01\",\"src/pages/login.tsx\",\"color: #999999;\",1]"
+    ]
+  }
+]

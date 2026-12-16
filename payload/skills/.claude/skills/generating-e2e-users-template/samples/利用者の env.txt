@@ -1,0 +1,9 @@
+# E2E テストで使う既存の利用者。スキル generating-e2e-users-template が書いた。
+# PASSWORD は、使う人が手で書く。このファイルを git に入れない。
+E2E_USER_CLERK_ID=
+E2E_USER_CLERK_ROLE=
+E2E_USER_CLERK_PASSWORD=
+
+E2E_USER_MANAGER_ID=
+E2E_USER_MANAGER_ROLE=
+E2E_USER_MANAGER_PASSWORD=

@@ -1,0 +1,24 @@
+e2e/
+├── package.json
+├── package-lock.json
+├── .npmrc
+├── e2e.config.ts
+├── info/
+│   ├── 準備情報.json
+│   └── 記録.md
+├── lib/
+│   ├── run-e2e.mjs
+│   ├── data.ts
+│   ├── fixtures.ts
+│   ├── users.mjs
+│   ├── auth.setup.e2e.ts
+│   ├── 準備の確かめ.e2e.ts
+│   └── services/
+│       └── db.ts
+├── reports/
+│   └── 準備情報.html
+├── secrets/
+│   └── users.env
+└── work/
+    ├── logs/
+    └── results/

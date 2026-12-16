@@ -1,0 +1,44 @@
+{
+  "調べた範囲": {
+    "プロジェクトのフォルダ": "/work/sample-shop",
+    "開始日時": "2026-01-15T09:00",
+    "外したフォルダ": ["design-inventory-results","node_modules"],
+    "画面のファイルだけ外したフォルダ": ["docs"],
+    "画面のファイルの数": 4,
+    "部品の総数": 7,
+    "文書の候補の総数": 1,
+    "ファイル": [{"パス":"app/css/main.css","sha256":"2e46f21a1fd83e6947311cce47d0de45033657eafc918073926ec60dbfb4ee58"}]
+  },
+  "値": {
+    "色": [{"値":"#222222","書き方":"hex","回数":2,"出現":[{"ファイル":"app/css/main.css","行":6,"引用":"body { font-family: \"Noto Sans JP\", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }","プロパティ":"color","セレクタ":"body"},{"ファイル":"src/order.html","行":10,"引用":"<div class=\"card ext-only\" style=\"margin: 8px 0; color: #222222\">","プロパティ":"color","セレクタ":"div.card.ext-only"}]}],
+    "書体": [{"値":"Noto Sans JP, sans-serif","書き方":"名前の並び","回数":1,"出現":[{"ファイル":"app/css/main.css","行":6,"引用":"body { font-family: \"Noto Sans JP\", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }","プロパティ":"font-family","セレクタ":"body"}]}],
+    "文字の大きさ": [{"値":"12px","書き方":"px","回数":1,"出現":[{"ファイル":"app/css/main.css","行":8,"引用":".btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }","プロパティ":"font-size","セレクタ":".btn-small"}]}]
+  },
+  "CSS変数": [
+    {"名前":"--color-primary","値":"#1A5FB4","ファイル":"app/css/main.css","行":2,"引用":"--color-primary: #1A5FB4;","セレクタ":":root","使った回数":1}
+  ],
+  "部品": [
+    {"id":"C002","タグ":"button","クラス":["btn"],"回数":2,"出現":[{"ファイル":"src/App.jsx","行":8,"引用":"<button className=\"btn\" style={{ marginTop: 8, color: '#fff' }}>送信</button>"},{"ファイル":"src/order.html","行":8,"引用":"<button class=\"btn\"><%= label %></button>"}]},
+    {"id":"C005","タグ":"button","クラス":["btn","btn-small"],"回数":1,"出現":[{"ファイル":"src/order.html","行":9,"引用":"<button class=\"btn btn-small\">{{ small }}</button>"}]}
+  ],
+  "クラス": {
+    "btn": {"回数":3,"ファイルの数":2,"定義がある":true},
+    "btn-small": {"回数":1,"ファイルの数":1,"定義がある":true}
+  },
+  "組": [
+    {"id":"P002","部品":["C002","C005"],"重なり":["btn"],"答え":"はい","理由":"一方のクラスを、もう一方がすべて持つ"}
+  ],
+  "外部": {
+    "読み込み": [{"種類":"import","先":"react","ファイル":"src/App.jsx","行":1,"引用":"import React from 'react';","リポジトリの中":false}],
+    "定義のないクラス": ["ext-only"]
+  },
+  "文書の候補": [
+    {"パス":"docs/design-rule.md","行数":4,"一致した語":["色","ボタン","画面"]}
+  ],
+  "保留": [
+    {"種類":"組み立てるクラス","何が":"className={on ? 'btn' : 'btn btn-small'}","ファイル":"src/App.jsx","行":9,"引用":"<button className={on ? 'btn' : 'btn btn-small'}>切り替え</button>","なぜ":"クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない","人が渡すもの":"実行のときに付くクラスの一覧","回数":1}
+  ],
+  "部品のまとまり": [
+    {"id":"G001","タグ":"button","回数":3,"変種":["C002","C005"]}
+  ]
+}

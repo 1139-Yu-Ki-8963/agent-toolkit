@@ -354,7 +354,7 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
   const covered = new Set(allGoals.filter((x) => after.includes(x.name)).flatMap((x) => x.flow.map((y) => typeof y === "string" ? y : y.s).filter(Boolean)));
   rels.filter((r) => flowSkills.includes(r.to) && !flowSkills.includes(r.from) && (r.kind === "受け渡し" || r.kind === "部品として使う") && !covered.has(r.from))
     .forEach((r) => errors.push(`目的「${g.name}」の ${r.to} は、流れの外の ${r.from} から「${r.output}」を受け取るが、${r.from} を流れに入れるか、${r.from} を持つ目的を after に挙げていません。`));
-  // できあがるもの: finals があれば、その名前を書いた順に出し、なければ、流れの最後のスキルの出力を出す
+  // 主な出力: finals があれば、その名前を書いた順に出し、なければ、流れの最後のスキルの出力を出す
   const skillOuts = steps.flatMap((s) => s.s ? s.outs : []);
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
@@ -560,6 +560,9 @@ button.prow{cursor:pointer}
 .say{flex:1;min-width:0}
 .bubble-ai{padding:14px 18px;background:#1E2126;color:#E8EAED;border:1px solid #30343B;border-radius:4px 16px 16px 16px;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .dlg.previewing{height:100%}
+.has{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:4px;border:1px solid var(--ac);color:var(--ac)}
+html[data-export] .wrap,html[data-export] #close,html[data-export] #save{display:none}
+html[data-export] .scrim{background:var(--bg);cursor:default}
 @media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
@@ -586,6 +589,7 @@ ${vmap}
 <button type="button" class="scrim" id="scrim" aria-label="閉じる" tabindex="-1"></button>
 <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-name">
 <div class="dh"><div class="t"><div class="multi" id="d-multi" hidden></div><h2 id="d-name"></h2><p id="d-line"></p><p id="d-count"></p></div>
+<button type="button" class="ag" id="save">HTML で保存</button>
 <button type="button" class="x" id="close" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="#1F2937" stroke-width="2" stroke-linecap="round" fill="none"></path></svg></button></div>
 <div class="db" id="d-body"></div>
 </div>
@@ -701,6 +705,7 @@ function setMulti(di, gi, item) {
   m.appendChild(row);
 }
 function openSolo(id) {
+  curGoal = null; document.getElementById("save").hidden = true;
   var it = ITEM[id], body = document.getElementById("d-body");
   setMulti(0, 0, null);
   document.getElementById("d-name").textContent = it.ja;
@@ -819,15 +824,27 @@ function behind(on) {
   var dlg = document.querySelector(".dlg"); dlg.classList.toggle("previewing", on);
   dlg.querySelector(".dh").inert = on; document.getElementById("d-body").inert = on;
 }
-function preview(x, finals) {
+// 目的の見本を、流れの手順の順に並べる。no は手順の番号
+var curGoal = null;
+function goalSamples(g) {
+  var list = [], seen = {}, n = 0;
+  (g ? g.steps : []).forEach(function (st) {
+    var no = st.human ? "人" : String(++n);
+    st.outs.forEach(function (y) { if (SAMPLES[y[3]] && !seen[y[3]]) { seen[y[3]] = 1; list.push({ x: y, no: no }); } });
+  });
+  return list;
+}
+function openSample(x) { mark(x[1]); preview(x); }
+function sampleMark() { return el("span", "has", "見本"); }
+function preview(x) {
   var dlg = document.querySelector(".dlg"), pv = document.getElementById("pv");
   if (!pv) { pv = el("div", "pv"); pv.id = "pv"; pv.hidden = true; dlg.appendChild(pv); }
   if (pv.hidden) pvBack = document.activeElement;
   pv.hidden = false; pv.textContent = ""; behind(true);
   var head = el("div", "pvh"), back = el("button", "ag", "← 一覧に戻る"); back.type = "button"; back.addEventListener("click", closePreview); head.appendChild(back);
-  finals.filter(function (y) { return SAMPLES[y[3]]; }).forEach(function (y) {
-    var b = el("button", "ag", y[1]); b.type = "button"; b.setAttribute("aria-pressed", String(y === x));
-    b.addEventListener("click", function () { mark(y[1]); preview(y, finals); }); head.appendChild(b);
+  goalSamples(curGoal).forEach(function (s) {
+    var y = s.x, b = el("button", "ag", s.no + " " + y[1]); b.type = "button"; b.setAttribute("aria-pressed", String(y[3] === x[3]));
+    b.addEventListener("click", function () { openSample(y); var on = document.querySelector('#pv [aria-pressed="true"]'); if (on) on.focus(); }); head.appendChild(b);
   });
   pv.appendChild(head);
   var sm = SAMPLES[x[3]];
@@ -851,18 +868,20 @@ function closePreview() {
   var pv = document.getElementById("pv");
   if (!pv || pv.hidden) return false;
   pv.hidden = true; pv.textContent = ""; behind(false);
+  // 見本を切り替えたあとは、最後に見た出力の場所へ戻る
+  if (pvBack && pvBack.dataset.out !== undefined && !pvBack.classList.contains("sel")) pvBack = document.querySelector("#d-body button.sel") || pvBack;
   if (pvBack) pvBack.focus();
   return true;
 }
 function madeSection(g) {
   var sec = el("div", "made"), head = el("div", "shead"), grid = el("div", "fgrid");
-  head.appendChild(el("h3", null, "できあがるもの")); head.appendChild(el("span", null, "最後の手順が出すもの。押すと、下の流れと置き場所で場所が分かります。"));
+  head.appendChild(el("h3", null, "主な出力")); head.appendChild(el("span", null, "この目的で受け取るもの。「見本を見る」があるものは、押すと見本が開きます。"));
   g.finals.forEach(function (x) {
     var k = kindOf(x), b = pickable("fcard", x[1]), line = el("span", "kline");
     b.appendChild(picture(x));
     line.appendChild(icon(k, 22)); line.appendChild(el("span", "tag", OKIND[k][0])); if (OKIND[k][1]) line.appendChild(el("span", "how", OKIND[k][1]));
     b.appendChild(line); b.appendChild(el("span", k === "chat" ? "fname" : "fname mono", x[1])); b.appendChild(el("span", "fdesc", x[2]));
-    if (SAMPLES[x[3]]) { line.appendChild(el("span", "tag", "見本を見る")); b.addEventListener("click", function () { mark(x[1]); preview(x, g.finals); }); }
+    if (SAMPLES[x[3]]) { line.appendChild(el("span", "tag", "見本を見る")); b.addEventListener("click", function () { openSample(x); }); }
     grid.appendChild(b);
   });
   sec.appendChild(head); sec.appendChild(grid); return sec;
@@ -897,7 +916,8 @@ function flowColumn(g, finals) {
     st.outs.slice().sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (x) {
       var k = kindOf(x), b = pickable("oc", x[1]); b.title = x[2];
       b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? null : "mono", k === "chat" ? x[1] : lastPart(x[1])));
-      if (finals.indexOf(x[1]) >= 0) b.appendChild(el("span", "done", "できあがり"));
+      if (finals.indexOf(x[1]) >= 0) b.appendChild(el("span", "done", "主な出力"));
+      if (SAMPLES[x[3]]) { b.appendChild(sampleMark()); b.addEventListener("click", function () { openSample(x); }); }
       ocs.appendChild(b);
     });
     card.appendChild(ocs); col.appendChild(card);
@@ -936,13 +956,15 @@ function placeColumn(g, finals) {
   function fileRow(parent, e, label, depth) {
     var k = kindOf(e.x), b = pickable("prow" + (finals.indexOf(e.x[1]) >= 0 ? " final" : ""), e.x[1]);
     b.style.paddingLeft = (8 + depth * 20) + "px"; b.title = e.x[2];
-    b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? "pn" : "pn mono", label)); b.appendChild(el("span", "sno", e.nos.join("・")));
+    b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? "pn" : "pn mono", label)); if (SAMPLES[e.x[3]]) { b.appendChild(sampleMark()); b.addEventListener("click", function () { openSample(e.x); }); }
+    b.appendChild(el("span", "sno", e.nos.join("・")));
     parent.appendChild(b);
   }
   function textRow(label, depth, e) {
-    var r = el("div", "prow"); r.style.paddingLeft = (8 + depth * 20) + "px";
+    var has = e && SAMPLES[e.x[3]], r = has ? pickable("prow", e.x[1]) : el("div", "prow"); r.style.paddingLeft = (8 + depth * 20) + "px";
     if (e) r.dataset.out = e.x[1];
     r.appendChild(icon("folder", 18)); r.appendChild(el("span", "pn mono", label));
+    if (has) { r.appendChild(sampleMark()); r.addEventListener("click", function () { openSample(e.x); }); }
     if (e) r.appendChild(el("span", "sno", e.nos.join("・")));
     tree.appendChild(r);
   }
@@ -973,6 +995,7 @@ function placeColumn(g, finals) {
 function open(di, gi, item) {
   var g = D[di].goals[gi], body = document.getElementById("d-body");
   closePreview();
+  curGoal = g; document.getElementById("save").hidden = false;
   setMulti(di, gi, item);
   document.getElementById("d-name").textContent = g.name;
   document.getElementById("d-line").textContent = g.line;
@@ -1006,15 +1029,43 @@ function open(di, gi, item) {
   }
   document.getElementById("close").focus({ preventScroll: true });
 }
-function shut() { closePreview(); document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
+// 開いている目的のモーダルだけを持つ HTML を作って保存する。保存先で使えないリンクと、ほかの目的へのボタンは外す
+var EXPORTED = document.documentElement.hasAttribute("data-export");
+function saveGoal() {
+  var g = JSON.parse(JSON.stringify(curGoal)), used = {};
+  g.after = [];
+  g.rules.forEach(function (r) { r.docs = []; });
+  g.steps.forEach(function (st) { st.fig = ""; st.outs.forEach(function (y) { if (SAMPLES[y[3]]) used[y[3]] = SAMPLES[y[3]]; }); });
+  var page = document.documentElement.cloneNode(true), find = function (q) { return page.querySelector(q); };
+  var json = function (v) { return JSON.stringify(v).replace(/</g, "\\\\u003c"); };
+  page.setAttribute("data-export", "");
+  find("title").textContent = g.name;
+  page.querySelectorAll('link[href*="fonts.g"]').forEach(function (e) { e.remove(); });
+  ["#domains", "#phase-body", "#d-body", "#d-multi"].forEach(function (q) { find(q).textContent = ""; });
+  if (find("#pv")) find("#pv").remove();
+  find("#data").textContent = json([{ name: "", goals: [g] }]);
+  // 工程から探すの物は、この目的のスキルの分だけを残す
+  var work = JSON.parse(JSON.stringify(W)), mine = names(g).map(function (p) { return p[1]; });
+  work.items = work.items.filter(function (it) { return mine.indexOf(it.id) >= 0; });
+  find("#work").textContent = json(work);
+  find("#scrim").removeAttribute("aria-label"); find("#scrim").setAttribute("aria-hidden", "true");
+  find("#samples").textContent = json(used);
+  var a = el("a"), url = URL.createObjectURL(new Blob(["<!doctype html>\\n" + page.outerHTML], { type: "text/html" }));
+  a.href = url; a.download = g.name.replace(/[\\\\/:*?"<>|]/g, "_") + ".html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+function shut() { if (EXPORTED) return; closePreview(); document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("sw-goal").addEventListener("click", function () { mode = "goal"; render(); });
 document.getElementById("sw-phase").addEventListener("click", function () { mode = "phase"; render(); });
 document.querySelectorAll("[data-ph]").forEach(function (b) { b.addEventListener("click", function () { phase = b.dataset.ph; render(); }); });
 document.getElementById("close").addEventListener("click", shut);
+document.getElementById("save").addEventListener("click", saveGoal);
 document.getElementById("scrim").addEventListener("click", shut);
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden && !closePreview()) shut(); });
 render();
+if (EXPORTED) open(0, 0);
 </script>
 </body>
 </html>
