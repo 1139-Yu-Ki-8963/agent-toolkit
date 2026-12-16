@@ -12,9 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { writeFixture } from '../make-sample.mjs';
 import { build, renderHtml } from '../build-choices.mjs';
-import { buildCandidates, candidateValue, hasType, selectionProblems } from '../choices.mjs';
+import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha12 } from '../choices.mjs';
 import { parseDecisions } from '../read-decisions.mjs';
-import { buildRecord, unreadable } from '../write-decisions.mjs';
+import { buildRecord, unreadable, write } from '../write-decisions.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -264,4 +264,39 @@ test('閉じ括弧か逆引用符を含む作りも、4 つの区分のどれで
     const again = buildCandidates({ inventory, designText: '', recordText: r.text });
     assert.equal(again.parts[0].kinds[target.id], '使わない');
   }
+});
+
+test('前の記録の作りの一部だけが作り 1 つのまとまりに移ったときも、移った作りの前の区分を記録に残し、部品の規則は作らず、次の回に戻ると前の区分が初めの選択になる', () => {
+  const inventory = {
+    部品: [part('C001', 'button', ['a'], 9), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 9, 変種: ['C001'] }, { id: 'G002', タグ: 'button', 回数: 7, 変種: ['C002', 'C003'] }],
+  };
+  const recordText = '## 部品\n\n- D1: button の部品 G001は、`button.a`(基本)、`button.b`(変種) のどれかの作りにしなければならない(画面専用: `button.c`、使わない: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n';
+  const c = buildCandidates({ inventory, designText: '', recordText });
+  assert.deepEqual(c.parts[0].moved, ['button.a']);
+  const kinds = { C002: '基本', C003: '画面専用' };
+  const r = buildRecord(c, { 値: {}, 部品: { [c.parts[0].id]: kinds } }, recordText, '2026-02-01');
+  assert.ok(parseDecisions(r.text).parts[0].builds.some((b) => b.build === 'button.a' && b.kind === '基本'));
+  assert.deepEqual(unreadable(r.text, r.values, r.parts), []);
+  // write を通すと、決定.json の部品の規則の塊は、移った作りを持たない。
+  const project = fs.mkdtempSync(path.join(D, 'moved-p-'));
+  const result = fs.mkdtempSync(path.join(D, 'moved-r-'));
+  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), recordText);
+  const buf = Buffer.from(JSON.stringify(c));
+  fs.writeFileSync(path.join(result, '決定の候補.json'), buf);
+  const sel = { 版: sha12(buf), 値: {}, 部品: { [c.parts[0].id]: kinds }, 文: {} };
+  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify({ ...sel, 確かめの印: fnv(canonical(sel)) }));
+  write(project, result, '2026-02-01');
+  const summary = JSON.parse(fs.readFileSync(path.join(result, '決定.json'), 'utf8'));
+  assert.ok(!JSON.stringify(summary.部品).includes('button.a'));
+  assert.ok(fs.readFileSync(path.join(result, 'DESIGN.mdの決定の記録.md'), 'utf8').includes('`button.a`(基本)'));
+  const back = { 部品: inventory.部品, 部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 16, 変種: ['C001', 'C002', 'C003'] }] };
+  const again = buildCandidates({ inventory: back, designText: '', recordText: r.text });
+  assert.equal(again.parts[0].kinds.C001, '基本');
+});
+
+test('前から作り 1 つのまとまりの決定が、同じ作り 1 つのまとまりにあるときは、前の基本が移った知らせを出さない', () => {
+  const inventory = { 部品: [part('C001', 'a', ['link'], 3)], 部品のまとまり: [{ id: 'G001', タグ: 'a', 回数: 3, 変種: ['C001'] }] };
+  const recordText = '## 部品\n\n- D1: a の部品 G001は、`a.link`(基本) のどれかの作りにしなければならない(画面専用: なし、使わない: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n';
+  assert.deepEqual(buildCandidates({ inventory, designText: '', recordText }).notices, []);
 });

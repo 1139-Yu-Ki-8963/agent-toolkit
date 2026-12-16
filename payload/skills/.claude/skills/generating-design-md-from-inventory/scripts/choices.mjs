@@ -168,9 +168,11 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
     return { d, x, at, count: shared.length, base: shared.some((b) => b.kind === '基本') ? 1 : 0 };
   })).filter((c) => c.count > 0).sort((a, b) => b.count - a.count || b.base - a.base || a.at - b.at || (names(a.x) < names(b.x) ? -1 : 1));
   for (const c of candidates) if (!matched.has(c.x) && !usedParts.has(c.d.id)) { matched.set(c.x, c.d); usedParts.add(c.d.id); }
-  // 引き継ぐまとまりがなく、今の作りが作り 1 つのまとまりにだけある前の決定は、記録から消す。
+  // 引き継ぐまとまりがなく、今の作りが作り 1 つのまとまりにだけある前の決定は、drop に入れる。drop の行は、決定の記録に残す。
   const builtIn = (list, d) => d.builds.some((b) => list.some((x) => x.variants.some((v) => v.build === b.build)));
   const singles = allGroups.filter((x) => x.variants.length < 2);
+  const inGroups = new Set(groups.flatMap((x) => x.variants.map((v) => v.build)));
+  const inSingles = new Set(singles.flatMap((x) => x.variants.map((v) => v.build)));
   const drop = decided.parts.filter((d) => !usedParts.has(d.id) && builtIn(singles, d) && !builtIn(groups, d)).map((d) => ({ id: d.id, group: d.group, builds: d.builds.map((b) => b.build) }));
   // 棚卸しのまとまりの番号は回数の順で入れ替わるので、決定の記録があるときは、引き継ぐまとまりは前の番号を保ち、新しいまとまりは記録の最も大きい番号の次から振る。
   // DESIGN.md の規則に残る番号も、新しいまとまりに使わない。
@@ -205,11 +207,13 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
         else kinds[used[0].id] = '基本';
       }
     }
-    return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, note, from: d ? `決定の記録 ${d.id}` : carried.length ? '決定の記録の区分' : '棚卸しの回数' };
+    // 結び付いた前の決定の作りのうち、作り 1 つのまとまりに移った作りは、決定の記録の行に前の区分のまま残す(部品の規則は作らない)。
+    const moved = d ? d.builds.filter((b) => inSingles.has(b.build) && !inGroups.has(b.build)).map((b) => b.build) : [];
+    return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, note, moved, from: d ? `決定の記録 ${d.id}` : carried.length ? '決定の記録の区分' : '棚卸しの回数' };
   });
-  // 前の基本が作り 1 つのまとまりに移り、選ぶまとまりの知らせに入らなかったものは、選ぶ点を持たない知らせとして出す。
-  const inSingles = new Set(singles.flatMap((x) => x.variants.map((v) => v.build)));
-  const notices = [...new Set(decided.parts.flatMap((d) => d.builds.filter((b) => b.kind === '基本' && inSingles.has(b.build) && !movedBases.includes(b.build)).map((b) => b.build)))].map((b) => `前の基本 ${b} が別のまとまりに移った(作りが 1 つのまとまりなので、規則は作らず、前の区分を決定の記録に残す)`);
+  // 前の基本が作り 1 つのまとまりに移り、選ぶまとまりの知らせに入らなかったものは、選ぶ点を持たない知らせとして出す。前の決定の作りがすべて、同じ 1 つの作り 1 つのまとまりにあるときは、移っていないので出さない。
+  const stayed = (d) => singles.some((x) => d.builds.every((b) => x.variants.some((v) => v.build === b.build)));
+  const notices = [...new Set(decided.parts.filter((d) => !stayed(d)).flatMap((d) => d.builds.filter((b) => b.kind === '基本' && inSingles.has(b.build) && !movedBases.includes(b.build)).map((b) => b.build)))].map((b) => `前の基本 ${b} が別のまとまりに移った(作りが 1 つのまとまりなので、規則は作らず、前の区分を決定の記録に残す)`);
   const sentences = [];
   if (tmp && fs.existsSync(tmp)) {
     for (const f of fs.readdirSync(tmp).sort()) {

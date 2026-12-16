@@ -94,10 +94,12 @@ export function buildRecord(candidates, sel, oldText, date) {
     const adopted = g.variants.filter((v) => kinds[v.id] && kinds[v.id] !== '使わない');
     // 使わない作りも、次の回が前の区分を引き継げるように、決定の記録に書く。
     const order = { 基本: 0, 変種: 1, 画面専用: 2, 使わない: 3 };
-    const builds = g.variants.filter((v) => kinds[v.id]).map((v) => ({ build: v.build, kind: kinds[v.id] })).sort((a, b) => order[a.kind] - order[b.kind]);
-    if (builds.length === 0) continue;
     const fromId = g.from.match(/^決定の記録 (D\d+)$/)?.[1];
     const prev = old.parts.find((d) => d.id === fromId);
+    // 作り 1 つのまとまりに移った作りは、前の区分のまま行に残す(moved: true)。部品の規則と 決定.json には入れない。
+    const carried = (g.moved ?? []).map((name) => prev?.builds.find((b) => b.build === name)).filter(Boolean).map((b) => ({ build: b.build, kind: b.kind, moved: true }));
+    const builds = [...g.variants.filter((v) => kinds[v.id]).map((v) => ({ build: v.build, kind: kinds[v.id] })), ...carried].sort((a, b) => order[a.kind] - order[b.kind]);
+    if (builds.length === 0) continue;
     const id = prev?.id ?? nextId();
     const base = adopted.find((v) => kinds[v.id] === '基本');
     const d = { id, tag: String(g.tag).toLowerCase(), group: g.id, builds, evidence: evidence((base ?? g.variants[0]).place), date };
@@ -156,7 +158,7 @@ export function write(project, result, date) {
   if (bad.length > 0) throw new Stop(1, `書く決定の記録の ${bad.join('、')} の行が、決めた形で読み直せない。`, '役割、値、作りに、括弧や逆引用符がないかを確かめて、選び直す。');
   const version = crypto.createHash('sha256').update(r.text).digest('hex');
   fs.writeFileSync(path.join(result, RECORD_NAME), r.text);
-  const summary = { 値: r.values.map(({ id, role, token, value }) => ({ id, role, token, value })), 部品: r.parts.filter((d) => d.builds.some((b) => b.kind !== '使わない')).map(({ id, tag, group, builds: all }) => { const builds = all.filter((b) => b.kind !== '使わない'); return { id, tag, group, builds, 規則の塊: ruleBlock({ id, tag, group, builds }) }; }), 版: version };
+  const summary = { 値: r.values.map(({ id, role, token, value }) => ({ id, role, token, value })), 部品: r.parts.filter((d) => d.builds.some((b) => b.kind !== '使わない' && !b.moved)).map(({ id, tag, group, builds: all }) => { const builds = all.filter((b) => b.kind !== '使わない' && !b.moved); return { id, tag, group, builds, 規則の塊: ruleBlock({ id, tag, group, builds }) }; }), 版: version };
   fs.writeFileSync(path.join(result, '決定.json'), JSON.stringify(summary, null, 2) + '\n');
   return { 値: r.values.length, 部品: r.parts.length, 版: version };
 }
