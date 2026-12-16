@@ -401,7 +401,7 @@ const TEMPLATES = {
   <p>スキルが初回だけ雛形から作り、以後は上書きしない部品です。アプリに合わせて改造してよく、合否はスキルの確かめで決めます。</p>
   <% if (it.parts.length === 0) { %><p class="empty">なし</p><% } else { %>
   <ul class="plain">
-    <% it.parts.forEach(function (p) { %><li><code><%= p.file %></code>(雛形 <%= p.template %> <%= p.version %>)。<%= p.wrote %>。最後に確かめた結果: <%= p.lastCheck %></li><% }) %>
+    <% it.parts.forEach(function (p) { %><li><code class="so-code"><%= p.file %></code>(雛形 <%= p.template %> <%= p.version %>)。<%= p.wrote %>。最後に確かめた結果: <%= p.lastCheck %></li><% }) %>
   </ul>
   <% } %>
 </section>
@@ -496,7 +496,7 @@ code { overflow-wrap: anywhere; }
 .wrap { display: flex; align-items: flex-start; max-width: 1280px; margin: 0 auto; }
 .toc { width: 232px; flex: none; position: sticky; top: 73px; max-height: calc(100vh - 73px); overflow: auto; padding: var(--so-space-lg) var(--so-space-lg) var(--so-space-2xl) var(--so-space-2xl); border-right: 1px solid var(--so-line); }
 .toc summary { display: none; }
-.toc .home { display: block; font-weight: 600; margin-bottom: var(--so-space-sm); color: var(--so-fg); }
+.toc .home { display: block; margin-bottom: var(--so-space-sm); color: var(--so-fg); }
 .toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); letter-spacing: 0.04em; }
 .toc ul { list-style: none; margin: 0; padding: 0; }
 .toc li a { margin-left: calc(var(--so-space-sm) * -1); }
@@ -526,7 +526,7 @@ dd { margin: 0; min-width: 0; }
 .src { font-family: var(--so-mono); }
 .badge { white-space: nowrap; }
 .badge.ok { background: var(--so-ok-bg); color: var(--so-ok); }
-.badge.todo { background: var(--so-th); color: var(--so-sub); }
+.badge.todo { background: var(--so-fix-bg); color: var(--so-fix); }
 .badge.unk { background: var(--so-warn-bg); color: var(--so-warn); }
 .status-list { list-style: none; padding: 0; margin: 0; }
 .status-list li { display: grid; grid-template-columns: 8.5em 1fr; gap: var(--so-space-md); padding: var(--so-space-md) 0; border-bottom: 1px solid var(--so-line); }

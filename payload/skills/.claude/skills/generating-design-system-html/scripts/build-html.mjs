@@ -199,7 +199,7 @@ ul.tokens{list-style:none;padding:0}ul.tokens li{margin:var(--so-space-md) 0}
 .band{height:28px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);margin-bottom:var(--so-space-xs)}.band.none{line-height:28px;text-align:center}
 .bar{height:12px;background:var(--so-accent);margin-top:var(--so-space-xs)}.box{width:96px;height:56px;margin-top:var(--so-space-sm);border:1px solid var(--so-line);background:var(--so-surface)}
 .mark{color:var(--so-sub);background:var(--so-th)}
-figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#fff}.hold{padding:var(--so-space-md)}
+figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#ffffff}.hold{padding:var(--so-space-md)}
 @media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--so-line)}}
 </style></head><body>
 <nav aria-label="章">${nav.join('')}</nav>
