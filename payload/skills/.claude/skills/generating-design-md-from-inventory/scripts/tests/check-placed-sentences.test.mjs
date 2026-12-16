@@ -68,6 +68,32 @@ test('決定の候補か選択がないと、コマンドは 0 件で通さず�
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: /);
 });
 
+test('入れなかった決まりに振り分けた文の引用を 1 つ消すと、止まる', () => {
+  const c = { sentences: [sentence(1, '影は使わない。'), sentence(2, '角は丸めない。')] };
+  const s = { 文: { '1:1': '入れなかった決まり', '1:2': '入れなかった決まり' } };
+  const both = '- 決まりの引用: 「影は使わない。」\n- 決まりの引用: 「角は丸めない。」\n';
+  assert.deepEqual(unplaced(c, s, '', both), []);
+  const lost = unplaced(c, s, '', '- 決まりの引用: 「影は使わない。」\n');
+  assert.deepEqual(lost.map((u) => [u.line, u.found, u.kind]), [[2, 0, '入れなかった決まり']]);
+  assert.equal(unplaced(c, s, '', `${both}- 決まりの引用: 「角は丸めない。」\n`)[0].found, 2);
+});
+
+test('コマンドは、入れなかった決まりの引用が 1 つ足りないと終了コード 1', () => {
+  const { result, tmp } = setup('excluded');
+  fs.writeFileSync(path.join(result, '決定の候補.json'), JSON.stringify({ sentences: [sentence(1, '影は使わない。'), sentence(2, '角は丸めない。')] }));
+  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify({ 文: { '1:1': '入れなかった決まり', '1:2': '入れなかった決まり' } }));
+  const draft = path.join(tmp, 'd.md');
+  const excluded = path.join(tmp, 'e.md');
+  fs.writeFileSync(draft, '');
+  fs.writeFileSync(excluded, '- 決まりの引用: 「影は使わない。」\n- 決まりの引用: 「角は丸めない。」\n');
+  const run = () => spawnSync(process.execPath, [path.join(HERE, '..', 'check-placed-sentences.mjs'), result, draft, excluded], { encoding: 'utf8' });
+  assert.equal(run().status, 0);
+  fs.writeFileSync(excluded, '- 決まりの引用: 「影は使わない。」\n');
+  const r = run();
+  assert.equal(r.status, 1);
+  assert.equal(JSON.parse(r.stdout).unplaced[0].text, '角は丸めない。');
+});
+
 const TOOLS = path.join(HERE, '..', '..', '.tools');
 const HAS_TOOLS = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js'));
 

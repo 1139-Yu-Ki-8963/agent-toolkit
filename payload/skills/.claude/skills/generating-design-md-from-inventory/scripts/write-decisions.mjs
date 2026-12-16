@@ -25,13 +25,15 @@ export function valueLine(d) {
 }
 
 export function partLine(d) {
-  const list = d.builds.filter((b) => b.kind !== '画面専用').map((b) => `\`${b.build}\`(${b.kind})`).join('、');
-  const screen = d.builds.filter((b) => b.kind === '画面専用').map((b) => `\`${b.build}\``).join('、') || 'なし';
-  return `- ${d.id}: ${d.tag} の部品 ${d.group}は、${list} のどれかの作りにしなければならない(画面専用: ${screen})。根拠: ${d.evidence}。決めた日: ${d.date}。`;
+  const of = (k) => d.builds.filter((b) => b.kind === k).map((b) => `\`${b.build}\``).join('、') || 'なし';
+  const list = d.builds.filter((b) => b.kind === '基本' || b.kind === '変種').map((b) => `\`${b.build}\`(${b.kind})`).join('、');
+  const head = list ? `${list} のどれかの作りにしなければならない` : '使う作りがない';
+  return `- ${d.id}: ${d.tag} の部品 ${d.group}は、${head}(画面専用: ${of('画面専用')}、使わない: ${of('使わない')})。根拠: ${d.evidence}。決めた日: ${d.date}。`;
 }
 
 // 部品の決定 1 件を、DESIGN.md の規則の塊にする。実行者は、山かっこの 2 つの番号だけを埋める。合格の例は、generating-design-system-html が開きタグの作りで部品に結び付けられる形にする。
 export function ruleBlock(d) {
+  d = { ...d, builds: d.builds.filter((b) => b.kind !== '使わない') };
   const [tag, ...classes] = d.builds[0].build.split('.');
   const open = classes.length ? `<${tag} class="${classes.join(' ')}">` : `<${tag}>`;
   return [
@@ -90,14 +92,15 @@ export function buildRecord(candidates, sel, oldText, date) {
   for (const g of candidates.parts) {
     const kinds = sel['部品'][g.id] ?? {};
     const adopted = g.variants.filter((v) => kinds[v.id] && kinds[v.id] !== '使わない');
-    if (adopted.length === 0) continue;
-    const order = { 基本: 0, 変種: 1, 画面専用: 2 };
-    const builds = adopted.map((v) => ({ build: v.build, kind: kinds[v.id] })).sort((a, b) => order[a.kind] - order[b.kind]);
+    // 使わない作りも、次の回が前の区分を引き継げるように、決定の記録に書く。
+    const order = { 基本: 0, 変種: 1, 画面専用: 2, 使わない: 3 };
+    const builds = g.variants.filter((v) => kinds[v.id]).map((v) => ({ build: v.build, kind: kinds[v.id] })).sort((a, b) => order[a.kind] - order[b.kind]);
+    if (builds.length === 0) continue;
     const fromId = g.from.match(/^決定の記録 (D\d+)$/)?.[1];
     const prev = old.parts.find((d) => d.id === fromId);
     const id = prev?.id ?? nextId();
     const base = adopted.find((v) => kinds[v.id] === '基本');
-    const d = { id, tag: String(g.tag).toLowerCase(), group: g.id, builds, evidence: evidence(base.place), date };
+    const d = { id, tag: String(g.tag).toLowerCase(), group: g.id, builds, evidence: evidence((base ?? g.variants[0]).place), date };
     parts.push(d);
     const key = (bs) => bs.map((b) => `${b.kind}:${b.build}`).sort().join('|');
     if (prev && prev.group === g.id && key(prev.builds) === key(builds)) partLines.delete(id);
@@ -153,7 +156,7 @@ export function write(project, result, date) {
   if (bad.length > 0) throw new Stop(1, `書く決定の記録の ${bad.join('、')} の行が、決めた形で読み直せない。`, '役割、値、作りに、括弧や逆引用符がないかを確かめて、選び直す。');
   const version = crypto.createHash('sha256').update(r.text).digest('hex');
   fs.writeFileSync(path.join(result, RECORD_NAME), r.text);
-  const summary = { 値: r.values.map(({ id, role, token, value }) => ({ id, role, token, value })), 部品: r.parts.map(({ id, tag, group, builds }) => ({ id, tag, group, builds, 規則の塊: ruleBlock({ id, tag, group, builds }) })), 版: version };
+  const summary = { 値: r.values.map(({ id, role, token, value }) => ({ id, role, token, value })), 部品: r.parts.filter((d) => d.builds.some((b) => b.kind !== '使わない')).map(({ id, tag, group, builds: all }) => { const builds = all.filter((b) => b.kind !== '使わない'); return { id, tag, group, builds, 規則の塊: ruleBlock({ id, tag, group, builds }) }; }), 版: version };
   fs.writeFileSync(path.join(result, '決定.json'), JSON.stringify(summary, null, 2) + '\n');
   return { 値: r.values.length, 部品: r.parts.length, 版: version };
 }

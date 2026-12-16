@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-1 と step 5-5 が使う部品として、DESIGN.mdの決定の記録.md の章「値」と章「部品」の行を読み、値の行(役割、トークンの名前、値、根拠、使われた回数)と、部品の行(タグ、まとまりの id、基本と変種と画面専用の作り、根拠)にする
+// 目的: step 5-1 と step 5-5 が使う部品として、DESIGN.mdの決定の記録.md の章「値」と章「部品」の行を読み、値の行(役割、トークンの名前、値、根拠、使われた回数)と、部品の行(タグ、まとまりの id、基本と変種と画面専用と使わないの作り、根拠)にする
 // 引数: "<決定の記録.md のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.md のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -26,7 +26,11 @@ export function parseDecisions(text) {
       const rest = m[4];
       const builds = [...rest.matchAll(/`([^`]+)`\((基本|変種)\)/g)].map((b) => ({ build: b[1], kind: b[2] }));
       const screen = rest.match(/画面専用: ([^)]*)\)/);
-      if (screen) for (const b of screen[1].matchAll(/`([^`]+)`/g)) builds.push({ build: b[1], kind: '画面専用' });
+      if (screen) {
+        const at = screen[1].indexOf('使わない:');
+        for (const b of (at < 0 ? screen[1] : screen[1].slice(0, at)).matchAll(/`([^`]+)`/g)) builds.push({ build: b[1], kind: '画面専用' });
+        if (at >= 0) for (const b of screen[1].slice(at).matchAll(/`([^`]+)`/g)) builds.push({ build: b[1], kind: '使わない' });
+      }
       const ev = rest.match(/根拠: (.*?)。決めた日/);
       parts.push({ id: m[1], tag: m[2], group: m[3], builds, evidence: ev ? ev[1].trim() : 'なし' });
     }

@@ -84,6 +84,10 @@ export function candidateValue(kind, raw) {
   if (/var\(|calc\(|#\{|\$/i.test(v)) return null;
   if (kind === '書体') v = v.replace(/["']/g, '');
   if (['文字の大きさ', '角の丸み', '余白'].includes(kind) && !/^-?(\d+(\.\d+)?|\.\d+)(px|em|rem)$/i.test(v)) return null;
+  // 色は、#RRGGBB、#RGB、rgb()、rgba()、hsl()、hsla() の形だけを候補にする。inherit、currentColor、transparent、色の名前は候補にしない。
+  if (kind === '色' && !/^(#[0-9a-f]{3}|#[0-9a-f]{6}|(rgb|hsl)a?\([^()]*\))$/i.test(v)) return null;
+  // 行の高さは、数だけの値と px、em、rem の値だけを候補にする。% と normal は候補にしない。
+  if (kind === '行の高さ' && !/^-?(\d+(\.\d+)?|\.\d+)(px|em|rem)?$/i.test(v)) return null;
   if (kind === '文字の太さ') {
     v = { normal: '400', bold: '700' }[v.toLowerCase()] ?? v;
     if (!/^[1-9]00$/.test(v)) return null;
@@ -172,18 +176,35 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
   // DESIGN.md の規則に残る番号も、新しいまとまりに使わない。
   let last = Math.max(0, ...decided.parts.map((d) => Number(d.group.slice(1))), ...[...String(designText ?? '').matchAll(/部品 G(\d+)/g)].map((m) => Number(m[1])));
   const taken = new Set();
+  // 前の決定の作りごとの区分。同じ作りが 2 つの決定にあるときは、記録の先の決定とする。
+  const priors = new Map();
+  for (const d of decided.parts) for (const b of d.builds) if (!priors.has(b.build)) priors.set(b.build, { kind: b.kind, d });
   const parts = groups.map((x) => {
     const { g, variants } = x;
     const d = matched.get(x);
     const id = d && !taken.has(d.group) ? d.group : last > 0 ? `G${String(++last).padStart(3, '0')}` : g.id;
     taken.add(id);
-    // 2 つの決定のまとまりが 1 つになったときは、もう一方の決定の区分も引き継ぐ。基本は、引き継いだ決定の 1 つだけにする。
-    const other = (v) => { const k = decided.parts.flatMap((p) => p.builds).find((b) => b.build === v.build)?.kind; return k === '基本' ? '変種' : k; };
-    const kinds = d ? Object.fromEntries(variants.map((v) => [v.id, d.builds.find((b) => b.build === v.build)?.kind ?? other(v) ?? '変種'])) : proposeKinds(variants);
-    // 前の基本の作りがこのまとまりにないときは、使う作りのうち、並べ方で最初のものを基本にする。
-    const used = variants.filter((v) => kinds[v.id] !== '使わない').sort(byUse);
-    if (used.length && !used.some((v) => kinds[v.id] === '基本')) kinds[used[0].id] = '基本';
-    return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, from: d ? `決定の記録 ${d.id}` : '棚卸しの回数' };
+    // 前の決定の記録にある作りは、どのまとまりに移っても、前の区分を初めの選択にする。前の記録にない作りだけに、今の初めの選択の決まりを使う。
+    const prior = (v) => { const b = d?.builds.find((x) => x.build === v.build); return b ? { kind: b.kind, d } : priors.get(v.build); };
+    const carried = variants.filter((v) => prior(v));
+    let kinds;
+    let note = '';
+    if (carried.length === 0) kinds = proposeKinds(variants);
+    else {
+      kinds = Object.fromEntries(variants.map((v) => [v.id, prior(v)?.kind ?? '変種']));
+      // 基本が 2 つ以上になったときは、このまとまりに結び付いた決定の基本を残し、なければ並べ方で最初の基本を残す。ほかは変種にする。
+      const bases = variants.filter((v) => kinds[v.id] === '基本').sort((a, b) => (prior(b)?.d === d ? 1 : 0) - (prior(a)?.d === d ? 1 : 0) || byUse(a, b));
+      for (const v of bases.slice(1)) kinds[v.id] = '変種';
+      const used = variants.filter((v) => kinds[v.id] !== '使わない').sort(byUse);
+      if (used.length && !used.some((v) => kinds[v.id] === '基本')) {
+        // 前の基本の作りが別のまとまりに移ったときは、基本を黙って決めずに、人に選ばせる。前の基本の作りが棚卸しからなくなったときは、並べ方で最初の作りを基本にする。
+        const elsewhere = new Set(groups.filter((o) => o !== x).flatMap((o) => o.variants.map((v) => v.build)));
+        const moved = carried.some((v) => prior(v).d.builds.some((b) => b.kind === '基本' && elsewhere.has(b.build)));
+        if (moved) note = '前の基本が別のまとまりに移った';
+        else kinds[used[0].id] = '基本';
+      }
+    }
+    return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, note, from: d ? `決定の記録 ${d.id}` : carried.length ? '決定の記録の区分' : '棚卸しの回数' };
   });
   const sentences = [];
   if (tmp && fs.existsSync(tmp)) {
@@ -271,8 +292,8 @@ export function selectionProblems(candidates, sel) {
     const kinds = sel['部品']?.[g.id] ?? {};
     for (const v of g.variants) {
       if (!KINDS.includes(kinds[v.id])) out.push(`${g.id} の作り ${v.build} の区分がない`);
-      else if (kinds[v.id] !== '使わない' && /`/.test(v.build)) out.push(`${g.id} の作り ${v.build} に逆引用符があり、決定の記録に書けない`);
-      else if (kinds[v.id] === '画面専用' && /\)/.test(v.build)) out.push(`${g.id} の作り ${v.build} に閉じ括弧があるので、画面専用にできない`);
+      else if (/`/.test(v.build)) out.push(`${g.id} の作り ${v.build} に逆引用符があり、決定の記録に書けない`);
+      else if ((kinds[v.id] === '画面専用' || kinds[v.id] === '使わない') && /\)/.test(v.build)) out.push(`${g.id} の作り ${v.build} に閉じ括弧があるので、${kinds[v.id]}にできない`);
     }
     const adopted = g.variants.filter((v) => kinds[v.id] && kinds[v.id] !== '使わない');
     if (adopted.length > 0 && !adopted.some((v) => kinds[v.id] === '基本')) out.push(`${g.id} に基本の作りがない(基本を選ぶか、すべて使わないにする)`);

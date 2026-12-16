@@ -42,6 +42,12 @@ function download(text) {
   msg(FILE + ' をダウンロードした。この HTML と同じフォルダに、名前を変えずに置いてください。');
 }
 document.getElementById('save').addEventListener('click', function () {
+  var need = [];
+  document.querySelectorAll('[data-need-base]').forEach(function (sec) {
+    var checked = Array.prototype.map.call(sec.querySelectorAll('input:checked'), function (i) { return i.value; });
+    if (checked.some(function (k) { return k !== '使わない'; }) && checked.indexOf('基本') < 0) need.push(sec.getAttribute('data-need-base'));
+  });
+  if (need.length) { msg('前の基本が別のまとまりに移った ' + need.join('、') + ' の基本の作りを選んでください。'); return; }
   var text = JSON.stringify(collect(), null, 2);
   if (window.showSaveFilePicker) {
     window.showSaveFilePicker({ suggestedName: FILE, types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] })
@@ -53,7 +59,7 @@ document.getElementById('save').addEventListener('click', function () {
 `;
 
 // 部品の作りの初めの選択の決まり。画面に 1 行で出す。
-const PART_DEFAULT = '初めの選択: 回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にし、使わないと画面専用は選ばない(前の決定があるまとまりは、前の区分を引き継ぐ)。';
+const PART_DEFAULT = '初めの選択: 前の決定の記録にある作りは、どのまとまりに移っても、前の区分(基本、変種、画面専用、使わない)にする。前の記録にない作りだけ、回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にする。';
 const band = (kind, value) => (kind === '色' ? `<span class="band" style="background:${esc(value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '');
 
 // 値の役か段の 1 件。候補と、保留の選びを並べる。
@@ -70,7 +76,7 @@ function choiceItem(v) {
 
 export function renderHtml(c, version) {
   const values = c.values.map(choiceItem).join('');
-  const parts = c.parts.map((g) => `<h3>${esc(g.id)} ${esc(g.tag)}(${g.count} 回)</h3><p>勧める区分の出どころ: ${esc(g.from)}</p><ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul>`).join('');
+  const parts = c.parts.map((g) => `<div${g.note ? ` data-need-base="${esc(g.id)}"` : ''}><h3>${esc(g.id)} ${esc(g.tag)}(${g.count} 回)</h3><p>勧める区分の出どころ: ${esc(g.from)}</p>${g.note ? `<p><b>${esc(g.note)}</b>。このまとまりの基本の作りを選んでください(すべて使わないにしてもよい)。</p>` : ''}<ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul></div>`).join('');
   const sentences = c.sentences.map((s) => `<li data-sentence="${esc(s.key)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}<br>${esc(s.quote)}<br>${radios(`s-${s.key}`, CLASSES, s.kind, s.strong ? ['決まりでない'] : [])}</li>`).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
   const dropped = c.drop.length ? `<p>作りが 1 つになったため、記録から消す部品の決定: ${esc(c.drop.map((d) => `${d.id}(${d.group})`).join('、'))}</p>` : '';

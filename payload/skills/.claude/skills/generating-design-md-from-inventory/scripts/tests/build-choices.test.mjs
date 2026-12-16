@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeFixture } from '../make-sample.mjs';
-import { build } from '../build-choices.mjs';
+import { build, renderHtml } from '../build-choices.mjs';
 import { buildCandidates, candidateValue, hasType } from '../choices.mjs';
 import { buildRecord } from '../write-decisions.mjs';
 
@@ -43,7 +43,7 @@ test('決定の候補と選ぶ画面を書く', () => {
   fs.writeFileSync(script, html.match(/<script>([\s\S]*)<\/script>/)[1]);
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);
   assert.doesNotMatch(html, /<link |<script src|<img |url\(|<b>必ず/);
-  assert.match(html, /初めの選択: 回数が最も多い作りを基本/);
+  assert.match(html, /初めの選択: 前の決定の記録にある作りは、どのまとまりに移っても、前の区分/);
   assert.match(html, /<li data-choice="colors.error">[\s\S]*?value="保留" checked/);
 });
 
@@ -165,4 +165,50 @@ test('前の決定のまとまりは番号を保ち、新しいまとまりは�
   // 棚卸しのまとまりの並びを変えても、番号は変わらない。
   const reversed = buildCandidates({ inventory: { ...inventory, 部品のまとまり: [...inventory.部品のまとまり].reverse() }, designText: '', recordText });
   assert.deepEqual(reversed.parts.map((p) => [p.variants[0].build, p.id]).sort(), [['button.btn', 'G002'], ['button.link', 'G003'], ['div.card', 'G001']]);
+});
+
+test('色と行の高さは、決めた形の値だけを候補にする', () => {
+  for (const v of ['inherit', 'initial', 'unset', 'currentColor', 'transparent', 'red', '#12345678', 'rgb(var(--x))']) assert.equal(candidateValue('色', v), null, v);
+  for (const v of ['#1A5FB4', '#fff', 'rgb(1, 2, 3)', 'rgba(1,2,3,0.5)', 'hsl(10, 20%, 30%)', 'hsla(10,20%,30%,0.5)']) assert.equal(candidateValue('色', v), v, v);
+  for (const v of ['150%', 'normal', 'inherit', '1.5x']) assert.equal(candidateValue('行の高さ', v), null, v);
+  for (const v of ['1.6', '24px', '1.5em', '1.5rem']) assert.equal(candidateValue('行の高さ', v), v, v);
+  const body = (v) => ({ ...v, 出現: v.出現.map((o) => ({ ...o, プロパティ: 'color', セレクタ: 'body' })) });
+  const inventory = { 値: { 色: [body(times(3, 'red')), body(times(2, 'transparent')), body(times(1, '#111111'))], 行の高さ: [times(3, '150%'), times(2, 'normal'), times(1, '1.6')] } };
+  const c = buildCandidates({ inventory, designText: '', recordText: '' });
+  assert.deepEqual(valuesIn(c, 'colors.text'), ['#111111']);
+  assert.deepEqual(valuesIn(c, 'typography.body-md.lineHeight'), ['1.6']);
+});
+
+test('前の記録の作り 3 つ(基本、画面専用、使わない)が 3 つのまとまりに分かれても、3 つとも前の区分が初めの選択になる', () => {
+  const inventory = {
+    部品: [part('C001', 'button', ['a'], 5), part('C002', 'button', ['x1'], 1), part('C003', 'button', ['b'], 4), part('C004', 'button', ['x2'], 1), part('C005', 'button', ['c'], 3), part('C006', 'button', ['x3'], 1)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 6, 変種: ['C001', 'C002'] }, { id: 'G002', タグ: 'button', 回数: 5, 変種: ['C003', 'C004'] }, { id: 'G003', タグ: 'button', 回数: 4, 変種: ['C005', 'C006'] }],
+  };
+  const recordText = '## 部品\n\n- D1: button の部品 G001は、`button.a`(基本) のどれかの作りにしなければならない(画面専用: `button.b`、使わない: `button.c`)。根拠: a.html:1。決めた日: 2026-01-10。\n';
+  const c = buildCandidates({ inventory, designText: '', recordText });
+  const kindOf = (build) => { for (const g of c.parts) for (const v of g.variants) if (v.build === build) return g.kinds[v.id]; };
+  assert.deepEqual(['button.a', 'button.b', 'button.c'].map(kindOf), ['基本', '画面専用', '使わない']);
+  // 前の基本が別のまとまりに移ったまとまりは、基本を黙って決めずに、知らせを出して人に選ばせる。
+  const note = (id) => c.parts.find((g) => g.id === id)?.note;
+  assert.deepEqual(c.parts.map((g) => g.note).sort(), ['', '前の基本が別のまとまりに移った', '前の基本が別のまとまりに移った']);
+  for (const g of c.parts.filter((x) => x.note)) assert.ok(!g.variants.some((v) => g.kinds[v.id] === '基本'), g.id);
+  assert.equal(note('G001'), '');
+  const result = path.join(D, 'moved');
+  fs.mkdirSync(result);
+  const html = renderHtml(c, 'v');
+  assert.equal((html.match(/data-need-base="/g) ?? []).length, 2);
+  assert.match(html, /前の基本が別のまとまりに移った/);
+});
+
+test('使わない作りも決定の記録に書き、次の回が読み直せる', () => {
+  const inventory = {
+    部品: [part('C001', 'button', ['a'], 5), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 12, 変種: ['C001', 'C002', 'C003'] }],
+  };
+  const c = buildCandidates({ inventory, designText: '', recordText: '' });
+  const kinds = { C001: '基本', C002: '画面専用', C003: '使わない' };
+  const r = buildRecord(c, { 値: {}, 部品: { G001: kinds } }, null, '2026-02-01');
+  assert.match(r.text, /\(画面専用: `button\.b`、使わない: `button\.c`\)/);
+  const again = buildCandidates({ inventory, designText: '', recordText: r.text });
+  assert.deepEqual(again.parts[0].kinds, kinds);
 });

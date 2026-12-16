@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 人が規則に振り分けたすべての文が、DESIGN.md の下書きの「- 出典:」か「- 採らなかった決まり:」の引用か、入れなかった決まりの「- 決まりの引用:」に、ちょうど 1 回あるかを確かめる。同じ文がルールの文書に 2 つ以上あるときは、その数だけあることを求める。run-checks.mjs が読み込んで使う
+// 目的: 人が規則に振り分けたすべての文が、DESIGN.md の下書きの「- 出典:」か「- 採らなかった決まり:」の引用か、入れなかった決まりの「- 決まりの引用:」に、ちょうど 1 回あるかを確かめる。同じ文がルールの文書に 2 つ以上あるときは、その数だけあることを求める。入れなかった決まりに振り分けた文も、入れなかった決まりの「- 決まりの引用:」に、その数だけあることを求める(kind は「入れなかった決まり」)。run-checks.mjs が読み込んで使う
 // 引数: "<結果のフォルダ>" "<DESIGN.md の下書きのパス>" ["<DESIGN.mdに入れなかった決まり.md のパス>"]
 // 読むもの: <結果のフォルダ>/決定の候補.json と 決定の選択.json、引数の下書きと入れなかった決まり
 // 書くもの: 標準出力に JSON の 1 行({"unplaced": [{file, line, text, found(引用にある回数)}]})。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -28,24 +28,35 @@ function quotedIn(draft, excluded) {
   return out.map(key);
 }
 
+// 入れなかった決まりの「- 決まりの引用:」の行だけの引用の一覧。
+function quotedInExcluded(excluded) {
+  return excluded.split(/\r?\n/).flatMap((line) => { const m = line.match(/^- 決まりの引用: (.+?)\s*$/); return m ? [key(m[1].replace(/^「(.*)」$/, '$1'))] : []; });
+}
+
 export function unplaced(candidates, sel, draft, excluded) {
   const quotes = quotedIn(draft, excluded);
+  const excludedQuotes = quotedInExcluded(excluded);
   const texts = new Map();
   for (const s of candidates.sentences ?? []) {
     const kind = sel['文']?.[s.key];
     if (kind !== '規則' && kind !== '入れなかった決まり') continue;
     const k = key(s.text);
-    const x = texts.get(k) ?? { rules: [], excluded: 0 };
+    const x = texts.get(k) ?? { rules: [], excluded: 0, first: null };
     if (kind === '規則') x.rules.push(s);
-    else x.excluded += 1;
+    else { x.excluded += 1; x.first ??= s; }
     texts.set(k, x);
   }
   const out = [];
   for (const [k, x] of texts) {
-    if (x.rules.length === 0) continue;
-    const found = quotes.filter((q) => q === k).length;
-    if (found >= x.rules.length && found <= x.rules.length + x.excluded) continue;
-    out.push({ file: x.rules[0].file, line: x.rules[0].line, text: x.rules[0].quote ?? x.rules[0].text, found });
+    if (x.rules.length > 0) {
+      const found = quotes.filter((q) => q === k).length;
+      if (found < x.rules.length || found > x.rules.length + x.excluded) out.push({ file: x.rules[0].file, line: x.rules[0].line, text: x.rules[0].quote ?? x.rules[0].text, found });
+    }
+    // 入れなかった決まりに振り分けた文は、入れなかった決まりの引用に、その数だけある。
+    if (x.excluded > 0) {
+      const found = excludedQuotes.filter((q) => q === k).length;
+      if (found !== x.excluded) out.push({ file: x.first.file, line: x.first.line, text: x.first.quote ?? x.first.text, found, kind: '入れなかった決まり' });
+    }
   }
   return out;
 }
