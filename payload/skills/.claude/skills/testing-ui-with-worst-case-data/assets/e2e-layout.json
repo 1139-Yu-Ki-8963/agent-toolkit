@@ -62,7 +62,6 @@
     { "path": "screens/<画面>/adapter.ts", "what": "画面の振る舞いに合わせる 4 つの差し込み口", "owner": "プロジェクト", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": ["testing-ui-with-worst-case-data"], "delete": [] },
     { "path": "screens/<画面>/adapter-notes.json", "what": "調べて合わせた記録", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
     { "path": "screens/<画面>/adjust.json", "what": "合わせ方(合わせたときだけ)", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
-    { "path": "screens/<画面>/開く役割.json", "what": "画面を開けた役割と根拠(次の実行の初めの値になる)", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": ["testing-ui-with-worst-case-data"], "delete": [] },
     { "path": "reports/", "what": "人が見る HTML のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
     { "path": "reports/準備情報.html", "what": "E2E テスト準備情報", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": ["setting-up-e2e-test-data"], "delete": [] },
     { "path": "reports/<画面>.崩れのレポート.html", "what": "崩れのレポート", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": [], "rewrite": [], "delete": [] },

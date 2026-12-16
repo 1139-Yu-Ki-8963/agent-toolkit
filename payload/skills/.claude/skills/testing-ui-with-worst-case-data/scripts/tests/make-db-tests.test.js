@@ -31,10 +31,8 @@ const hashes = dir => {
 };
 
 // 架空の準備の一式(取引先の一覧)。o.legacy のときは前の形(直下の 準備情報.json、tests/、services/)、ほかは新しい形(info/、lib/)で書く。
-const kitDirs = [];
 function makeKit(name, o = {}) {
   const dir = path.join(tmp, name);
-  kitDirs.push(dir);
   const ops = o.ops || M.OPS;
   const L = o.legacy ? { info: '準備情報.json', auth: 'tests/auth.setup.e2e.ts', svc: 'services' } : { info: 'info/準備情報.json', auth: 'lib/auth.setup.e2e.ts', svc: 'lib/services' };
   w(path.join(dir, 'e2e.config.ts'), "import { defineConfig } from 'e2e';\nimport { web } from '@e2e-dev/web';\nimport { db } from './" + L.svc + "/db.ts';\nexport default defineConfig({\n  services: { db },\n  targets: [\n    {\n      name: 'web',\n      engine: web({ browser: 'chromium' }),\n    },\n" + (o.twoTargets ? "    {\n      name: 'mobile',\n    },\n" : '') + '  ],\n});\n');
@@ -43,17 +41,15 @@ function makeKit(name, o = {}) {
   w(path.join(dir, L.auth), "test.setup('admin でログインする', { sessions: ['admin'] }, async ({ session }) => {\n  await session.save('admin');\n});\n");
   if (!o.legacy) w(path.join(dir, 'lib', 'users.mjs'), "export const users = [];\nexport function userFor(role) { return role; }\n");
   w(path.join(dir, L.svc, 'db.ts'), "import { defineService } from 'e2e';\nexport const db = defineService({\n  async *start() {\n    yield {\n" + ops.map(n => '      ' + n + ': () => 1,\n').join('') + '    };\n  },\n});\n');
-  w(path.join(dir, L.info), '{ "categories": {\n  "画面": { "screens": [{ "id": "clients", "name": "取引先の一覧", "url": "/clients" }] },\n  "アカウント": ' + (o.legacy ? '{ "accounts": [{ "id": "admin", "name": "管理者", "e2eName": "admin" }] }' : '{ "usersFile": "e2e/secrets/users.env", "addMethod": "e2e の seed で足す", "roles": [{ "id": "role-1", "name": "管理者", "canDo": "取引先を見る", "evidence": [] }] }') + ' } }\n');
+  w(path.join(dir, L.info), '{ "categories": {\n  "画面": { "screens": [{ "id": "clients", "name": "取引先の一覧", "url": "/clients" }] },\n  "アカウント": ' + (o.legacy ? '{ "accounts": [{ "id": "admin", "name": "管理者", "e2eName": "admin" }] }' : '{ "usersFile": "e2e/secrets/users.env", "addMethod": "e2e の seed で足す" }') + ' } }\n');
   w(path.join(dir, 'client.html'), '<input id="q">\n<tbody id="rows">\nCREATE TABLE clients (code, memo)\nSELECT * FROM clients JOIN groups ON clients.group_id = groups.gid WHERE clients.owner_id = $1\nINSERT INTO users (id, name) VALUES (42, \'admin\')\n  AND clients.code LIKE $2\nSELECT clients.id, groups.gname\nFROM clients\nJOIN groups ON clients.group_id = groups.gid\nWHERE groups.gname = $3\n');
   w(path.join(dir, 'groups.sql'), 'SELECT gid FROM groups WHERE gid = 1\n');
   return dir;
 }
 const ev = (file, line, quote) => ({ file, line, quote });
-// 準備の一式 kit1 の info/準備情報.json の 3 行目(役割の名前を持つ行)の全文。役割の答えの根拠の引用に使う。
-const roleLine = () => fs.readFileSync(path.join(tmp, 'kit1', 'info', '準備情報.json'), 'utf8').split('\n')[2].trim();
 const goodKit = () => ({
   screenPath: { value: '/clients', evidence: ev('info/準備情報.json', 2, '"url": "/clients"') },
-  authState: { value: '管理者', evidence: ev('lib/users.mjs', 2, 'export function userFor'), roleAnswers: [{ role: '管理者', answer: 'はい', evidence: ev('info/準備情報.json', 3, roleLine()) }] },
+  authState: { value: '管理者', evidence: ev('lib/users.mjs', 2, 'export function userFor') },
   filter: { inputSelector: '#q', submit: 'enter', buttonSelector: 'ない', evidence: ev('client.html', 1, '<input id="q">') },
   readyCheck: { waitFor: 'visible', selector: '#rows tr', evidence: ev('client.html', 2, '<tbody id="rows">') },
 });
@@ -73,8 +69,6 @@ function setTmp(name, kit, db, opt) {
   const d = path.join(tmp, name);
   fs.mkdirSync(d, { recursive: true });
   if (kit) w(path.join(d, 'kit.json'), JSON.stringify(kit));
-  // 役割の根拠のファイルは、target.json の serverScripts にあるものだけが通るので、作った一式の準備情報を挙げる。
-  w(path.join(d, 'target.json'), JSON.stringify({ serverScripts: kitDirs.map(k => path.join(k, 'info', '準備情報.json')) }));
   if (db) w(path.join(d, 'kit-db.json'), JSON.stringify(db));
   // 1,000 件の状態の行の数を、本番の点検と同じ 1,000 行にするため。
   if (!opt || opt.values !== false) w(path.join(d, 'values.json'), JSON.stringify({ sets: { sample: [{}, {}, {}], worst: [{}, {}], empty: [], one: [{}], many: new Array(1000).fill({}), stop: [{}] } }));
@@ -356,111 +350,6 @@ try {
     assert.strictEqual(r.status, 4, r.stdout + r.stderr);
     assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(authState.value)', '決まらない: authState.value']);
     assert.ok(!fs.existsSync(path.join(kit, 'work', 'worst-case')));
-  });
-  t('役割の答えの「はい」より前に「決まらない」があるときは、終了コード 2 で止まり、理由に役割の名前を挙げ、worst-case/ を残さない', () => {
-    const bad = goodKit(); bad.authState.roleAnswers = [{ role: '管理者', answer: '決まらない' }];
-    const r = run(['--tmp', setTmp('r1', bad, goodDb()), '--kit', kit]);
-    assert.strictEqual(r.status, 2, r.stdout + r.stderr);
-    assert.ok(/^理由: 画面を開ける役割が決まらない\(役割「管理者」/m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr), r.stderr);
-    assert.ok(!fs.existsSync(path.join(kit, 'work', 'worst-case')));
-  });
-  t('役割の答えの順が準備情報の役割の一覧と違うときと、初めの値が答えと違うときは、外れの行を出す', () => {
-    const order = goodKit(); order.authState.roleAnswers = [{ role: '店員', answer: 'はい', evidence: ev('info/準備情報.json', 3, roleLine()) }];
-    const r1 = run(['--tmp', setTmp('r2', order, goodDb()), '--kit', kit]);
-    assert.strictEqual(r1.status, 0, r1.stderr); assert.ok(/^外れ: authState\.roleAnswers\[0\]: /m.test(r1.stdout), r1.stdout);
-    const val = goodKit(); val.authState.value = M.FIRST_USER; val.authState.evidence = ev('lib/users.mjs', 1, 'export const users');
-    const r2 = run(['--tmp', setTmp('r3', val, goodDb()), '--kit', kit]);
-    assert.ok(/^外れ: authState\.value: /m.test(r2.stdout), r2.stdout);
-    const noEv = goodKit(); delete noEv.authState.roleAnswers[0].evidence;
-    const r3 = run(['--tmp', setTmp('r4', noEv, goodDb()), '--kit', kit]);
-    assert.ok(/^外れ: authState\.roleAnswers\[0\]\.evidence: /m.test(r3.stdout), r3.stdout);
-  });
-  t('「はい」と「いいえ」の根拠は、serverScripts かメニューの定義のファイルの、その行に字のままある引用にする。行の一部の引用は通り、違う行と、どちらにもないファイルは外れ', () => {
-    const roleOut = (name, evidence, extra) => {
-      const k = goodKit(); k.authState.roleAnswers[0].evidence = evidence; Object.assign(k.authState, extra);
-      return run(['--tmp', setTmp(name, k, goodDb()), '--kit', kit]).stdout;
-    };
-    const bad = /^外れ: authState\.roleAnswers\[0\]\.evidence: /m;
-    assert.ok(!bad.test(roleOut('r7a', ev('info/準備情報.json', 3, '"name": "管理者"'))));
-    assert.ok(bad.test(roleOut('r7b', ev('info/準備情報.json', 2, '"name": "管理者"'))));
-    assert.ok(bad.test(roleOut('r7c', ev('client.html', 1, '<input id="q">'))));
-    assert.ok(!bad.test(roleOut('r7d', ev('client.html', 1, '<input id="q">'), { menuFiles: [path.join(kit, 'client.html')] })));
-  });
-  t('どの答えも根拠を持つ。「いいえ」の答えに根拠がないときは外れ。前の実行の 開く役割.json があるときは、値がその役割で、roleAnswers を書かない', () => {
-    const k = makeKit('kit-prev');
-    const line = roleLine();
-    const ans = Object.assign(goodKit(), { authState: { value: M.FIRST_USER, evidence: ev('lib/users.mjs', 1, 'export const users'), roleAnswers: [{ role: '管理者', answer: 'いいえ' }] } });
-    const kx = M.kitExtra(ans, '新しい形', k, setTmp('p1', ans, goodDb(), { roleEvidence: false }));
-    assert.ok(kx.some(x => x.path === 'authState.roleAnswers[0].evidence' && /根拠/.test(x.reason)), JSON.stringify(kx));
-    const d = setTmp('p2', null, goodDb(), { roleEvidence: false });
-    w(path.join(d, 'target.json'), JSON.stringify({ componentName: '取引先の一覧' }));
-    w(path.join(k, 'screens', '取引先の一覧', '開く役割.json'), JSON.stringify({ screen: '取引先の一覧', role: '管理者' }));
-    const prev = Object.assign(goodKit(), { authState: { value: '管理者' } });
-    assert.deepStrictEqual(M.kitExtra(prev, '新しい形', k, d).map(x => x.path).filter(x => x.startsWith('authState')), []);
-    const wrong = Object.assign(goodKit(), { authState: { value: '店員' } });
-    assert.deepStrictEqual(M.kitExtra(wrong, '新しい形', k, d).map(x => x.path).filter(x => x.startsWith('authState')), ['authState.value']);
-    const withAns = Object.assign(goodKit(), { authState: { value: '管理者', roleAnswers: [{ role: '管理者', answer: 'はい', evidence: ev('info/準備情報.json', 3, line) }] } });
-    assert.ok(M.kitExtra(withAns, '新しい形', k, d).some(x => x.path === 'authState.roleAnswers'));
-  });
-  t('「決まらない」の中止は、開く役割.json に役割を書くように案内する(置き場のパスと書き方を挙げる)', () => {
-    const bad = goodKit(); bad.authState.roleAnswers = [{ role: '管理者', answer: '決まらない', evidence: ev('info/準備情報.json', 3, roleLine()) }];
-    const d = setTmp('r9', bad, goodDb()); w(path.join(d, 'target.json'), JSON.stringify({ componentName: '取引先の一覧' }));
-    const r = run(['--tmp', d, '--kit', kit]);
-    assert.strictEqual(r.status, 2, r.stdout + r.stderr);
-    assert.ok(/^ユーザーが次にすること: .*screens\/取引先の一覧\/開く役割\.json に、画面を開ける役割を/m.test(r.stderr), r.stderr);
-  });
-  t('最初の「はい」より下の答えは見ない(「決まらない」でも、外れにも止まりにもならない)', () => {
-    const ok = goodKit(); ok.authState.roleAnswers.push({ role: '存在しない役割', answer: '決まらない' });
-    const r = run(['--tmp', setTmp('r5', ok, goodDb()), '--kit', kit]);
-    assert.ok(!/^外れ: authState/m.test(r.stdout) && r.status !== 2 && r.status !== 4, r.stdout + r.stderr);
-  });
-  t('screen-user.json があるときは、その役割が点検のテストの利用者(KIT.role)になり、ないときは初めの値になる', () => {
-    const d = setTmp('r6', goodKit(), goodDb());
-    const SU = require('../screen-user.js');
-    assert.strictEqual(M.buildKit(goodKit(), goodDb(), '新しい形', SU.fixedRole(d, kit, goodKit())).role, '管理者');
-    w(path.join(d, 'screen-user.json'), JSON.stringify({ role: '店長', source: 'ユーザーの指定' }));
-    assert.strictEqual(M.buildKit(goodKit(), goodDb(), '新しい形', SU.fixedRole(d, kit, goodKit())).role, '店長');
-  });
-  t('画面のパスは、引用がその行に字のままあり、公開パスの頭と引用の中の道を合わせた字にする。根拠が受けた画面のファイルのときは、頭だけを確かめる', () => {
-    const d = path.join(tmp, 'headkit'); w(path.join(d, 'info', '準備情報.json'), JSON.stringify({ categories: { 画面: { facts: [{ id: 'path-head', name: '公開パスの頭', value: '/shop', evidence: [] }] } } }));
-    let n = 0;
-    // 引用を 1 行目に持つファイルを作り、それを根拠にする。
-    const sp = (value, quote) => { const f = path.join(tmp, 'routes', 'r' + (n++) + '.ts'); w(f, quote + '\n'); return { screenPath: { value, evidence: ev(f, 1, quote) } }; };
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/orders', 'path: "/orders"'), '新しい形', d), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/orders', 'path: "/orders"'), '新しい形', d).map(x => x.path), ['screenPath.value']);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/orders', 'path: "/shop/orders"'), '新しい形', d), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/clients', 'path: "/client"'), '新しい形', d).map(x => x.path), ['screenPath.value']);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/client', 'path: "/client"'), '新しい形', d), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/x', 'name: x'), '新しい形', d).map(x => x.path), ['screenPath.evidence']);
-    assert.deepStrictEqual(M.screenExtra(sp('/orders', 'x'), '前の形', d), []);
-    assert.deepStrictEqual(M.pathsIn('{ "path": "/clients", "screen": "client_list", "back": "/clients/new" }'), ['/clients', '/clients/new']);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/clients/new', '{ "path": "/clients", "back": "/clients/new" }'), '新しい形', d), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/clients', '{ "path": "/clients", "back": "/clients/new" }'), '新しい形', d), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/shop/other', '{ "path": "/clients", "back": "/clients/new" }'), '新しい形', d).map(x => x.path), ['screenPath.value']);
-    // 頭が /app、引用が { "path": "/clients", "screen": "client_list" } なら、value は /app/clients。
-    const app = path.join(tmp, 'appkit'); w(path.join(app, 'info', '準備情報.json'), JSON.stringify({ categories: { 画面: { facts: [{ id: 'path-head', name: '公開パスの頭', value: '/app', evidence: [] }] } } }));
-    const q = '{ "path": "/clients", "screen": "client_list" }';
-    assert.deepStrictEqual(M.screenExtra(sp('/app/clients', q), '新しい形', app), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/clients', q), '新しい形', app).map(x => x.path), ['screenPath.value']);
-    // 頭なし(行がないか「なし」)のときは、道そのまま。
-    const none = path.join(tmp, 'nohead'); w(path.join(none, 'info', '準備情報.json'), JSON.stringify({ categories: { 画面: { facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: [] }] } } }));
-    assert.deepStrictEqual(M.screenExtra(sp('/clients', q), '新しい形', none), []);
-    assert.deepStrictEqual(M.screenExtra(sp('/app/clients', q), '新しい形', none).map(x => x.path), ['screenPath.value']);
-    // 引用がその行にないときは外れ。
-    const moved = sp('/app/clients', q); moved.screenPath.evidence.quote = '"path": "/members"';
-    assert.ok(M.screenExtra(moved, '新しい形', app).some(x => x.path === 'screenPath.evidence'));
-    // 根拠が受けた画面のファイル(targetFiles)のときは、道は見ず、頭だけを確かめる。
-    const own = path.join(app, 'src', 'client_list.tsx'); w(own, 'export function ClientList() {}\n');
-    const tj = path.join(tmp, 'screen-tmp'); w(path.join(tj, 'target.json'), JSON.stringify({ targetFiles: [own] }));
-    const sf = value => ({ screenPath: { value, evidence: ev('src/client_list.tsx', 1, 'function ClientList') } });
-    assert.deepStrictEqual(M.screenExtra(sf('/app/clients'), '新しい形', app, tj), []);
-    assert.deepStrictEqual(M.screenExtra(sf('/clients'), '新しい形', app, tj).map(x => x.path), ['screenPath.value']);
-    assert.strictEqual(M.withHead('/orders?page=2', '/shop'), '/shop/orders?page=2');
-    assert.strictEqual(M.withHead('/shop?x=1', '/shop'), '/shop?x=1');
-    assert.strictEqual(M.withHead('/shopping', '/shop'), '/shop/shopping');
-    assert.strictEqual(M.withHead('/orders', ''), '/orders');
-    for (const u of ['/shop', '/shop#top', '//cdn.example.com/x', 'https://app.example.com/orders']) assert.strictEqual(M.withHead(u, '/shop'), u);
-    for (const h of ['/shop/', 'shop', '/ shop', '/', ' /shop', 'なし']) assert.strictEqual(M.withHead('/orders', h), '/orders');
   });
   t('決まらないと外れが一緒にあるときは、調べて合わせるに回さずに、外れ(終了コード 0 と「外れ:」の行だけ)を先に直させる', () => {
     const bad = goodKit(); bad.authState.value = '決まらない';
@@ -1199,7 +1088,7 @@ console.log(JSON.stringify(out));
 
   // lookup の where の語「ログインする利用者の ID」。ID とパスワードは架空の値で、出力、失敗の文、書くファイルに出ないことを確かめる。
   const LOGIN_ID = 'ログインする利用者の ID';
-  const FAKE_ID = 'Kakuu.Taro';
+  const FAKE_ID = ['Kakuu.Taro', 'example.test'].join('@');
   const FAKE_PW = 'kakuu-pass-9z8y7x';
   const idDb = () => Object.assign(goodDb(), { login: { column: 'owner_id', lookup: { table: 'team', where: { login_name: LOGIN_ID }, pick: 'id' }, evidence: ev('client.html', 4, 'clients.owner_id = $1'), valueEvidence: ev('prep/login.sql', 1, 'WHERE login_name = $1') } });
   const usersWith = (body) => "export const users = [];\nexport function userFor(role) { return 'admin'; }\n" + body;
@@ -1529,7 +1418,7 @@ console.log(JSON.stringify(out));
     assert.strictEqual(r.stdout, 'name-for-管理者', r.stderr);
   });
   t('新しい形の authState の「最初の利用者」は、lib/users.mjs の users の行を根拠に通り(決まらないにならない)、SESSION は users[0]?.name で、利用者が 0 人のときは止まる', () => {
-    const first = () => Object.assign(goodKit(), { authState: { value: M.FIRST_USER, evidence: ev('lib/users.mjs', 1, 'export const users'), roleAnswers: [{ role: '管理者', answer: 'いいえ', evidence: ev('info/準備情報.json', 3, roleLine()) }] } });
+    const first = () => Object.assign(goodKit(), { authState: { value: M.FIRST_USER, evidence: ev('lib/users.mjs', 1, 'export const users') } });
     const k = makeKit('kit-first');
     const r = run(['--tmp', setTmp('tfirst', first(), goodDb()), '--kit', k]);
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);

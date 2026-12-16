@@ -639,26 +639,6 @@ const NARROW = Object.assign({ tries: 3, waitMs: RETRY_MS, reopen: false }, ADJU
 // アダプタの 4 つの差し込み口に渡す値。KIT は書き換えられない。
 const hookCtx = (app: any, browser: any, mark: string, rows: Row[]) => ({ app, browser, mark, rows: JSON.parse(JSON.stringify(rows)), kit: KIT });
 
-// 画面を開けたかの確かめ(ふだんの 1 行を読むテストの初めだけで使う)。絞り込みの欄(送る操作がボタンの押下のときは、そのボタンも)か、表示し終わったことの目印の部品(kind が visible のとき)のどちらかが、15 秒以内に画面に出なければ、その利用者で画面を開けないので、「画面を開く利用者で画面を開けない(画面の本文: <先頭 80 字>)」の Error を投げる。見る部品がない画面(絞り込みの欄がなく、目印が hidden)は確かめない。
-export async function assertScreenUsable(browser: any, limit = CONTROLS_MS): Promise<void> {
-  const F: any = KIT.filter, R: any = KIT.ready;
-  const spec = { field: F ? F.field : null, button: F && F.submit === 'click' ? F.button : null, mark: R && R.kind === 'visible' ? R.selector : null };
-  if (!spec.field && !spec.mark) return;
-  const end = Date.now() + limit;
-  for (;;) {
-    const ok: boolean = await browser.evaluate((s: string) => {
-      const a = JSON.parse(s);
-      const has = (q: string | null) => !!q && document.querySelector(q) !== null;
-      return (has(a.field) && (!a.button || has(a.button))) || has(a.mark);
-    }, JSON.stringify(spec));
-    if (ok) return;
-    if (Date.now() >= end) break;
-    await sleep(300);
-  }
-  const body: string = await browser.evaluate(() => document.body.innerText);
-  throw new Error('画面を開く利用者で画面を開けない(画面の本文: ' + [...body.replace(/\s+/g, ' ').trim()].slice(0, 80).join('') + ')');
-}
-
 // 画面を開く。開いたあとに、アダプタの afterOpen を呼ぶ。
 async function openScreen(app: any, browser: any, mark: string, rows: Row[]): Promise<void> {
   await app.open(KIT.screen);

@@ -7,7 +7,7 @@
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]
 // where は [{ "file": "<作業フォルダからの相対パス(絶対パスと「..」は外れ)>", "line": <1 から始まる行番号>, "text": "<直す場所の言い回し>" }] の配列(1 件以上)とする。facts.js が、file がその作業フォルダにあり、line がその行数以内かを確かめる。このスクリプトは、text が「最悪」「見本」「確かめていない」「未確認」を持たないかを確かめる(file のパスの中は確かめない)。line は、切り替えを組み込む前の元のファイルの行とする。
 // 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「進展なし: texts を 2 回直しても外れた」を出して終了コード 1 で終わる。合うと数を消す。
-// texts.json の形: { "fixes": [{ "no": 1, "trouble"(困りごと), "form"(下書きの forms の候補のどれか 1 つと字が全部同じ言い回し), "fix", "where" }](題 title と本来の表示 expected は、下書きの titleHead と expectedHead に trouble と form をつないで、このスクリプトが組み立てる。actual は下書きの measured から measure-breaks.js が書いたもの、frameLabel は下書きの measured.label から書く), "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }]。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
+// texts.json の形: { "fixes": [{ "no": 1, "title", "expected", "actual", "frameLabel", "fix", "where" }], "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }] }。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
 // draft.json と同じフォルダに photos.json があり、その fixes.<番号>.frames が 0 の直すところは、frameLabel を空でよいとする(photo.frames が空でないのに写真で枠が描けなかったとき)。photos.json がないときは、photo.frames が空の直すところだけが空でよい。
 // 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)、1 は直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、3 は決まらない(texts.json に文字列「決まらない」がある。標準出力に「決まらない: <道>」を 1 行ずつ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 文の欄を確かめられない(…)」と「ユーザーが次にすること: 」の 2 行)。
 'use strict';
@@ -15,34 +15,20 @@ const fs = require('fs');
 const path = require('path');
 const { checkFacts, finish, soften } = require('./facts.js');
 
-// 測った向きを直す語。fix は、測った向き(下書きの measured.direction)の語を 1 つ以上持つ(英字は大文字と小文字を区別しない)。右と横は幅の語、下と縦は高さの語、右と下と、横と縦は、両方の語のどれか。向きを持たない崩れ(direction が null)は確かめない。
-const WIDTH_WORDS = ['width', 'white-space', 'overflow-wrap', 'word-break', 'text-overflow', 'overflow-x', '幅', '折り返', '切り詰'];
-const HEIGHT_WORDS = ['height', 'overflow-y', 'line-clamp', '高さ', '行数'];
-const FIX_WORDS = { 横: WIDTH_WORDS, 右: WIDTH_WORDS, 縦: HEIGHT_WORDS, 下: HEIGHT_WORDS, 横と縦: WIDTH_WORDS.concat(HEIGHT_WORDS), 右と下: WIDTH_WORDS.concat(HEIGHT_WORDS) };
-// 赤い枠が囲んでいる所の、画面の文字による呼び名(下書きの measured.label)。呼び名がないときは、空の文字列。
-const frameLabelOf = fix => (fix && fix.measured && fix.measured.label) || '';
-// 題は「<titleHead>、<trouble>」、本来の表示は「<expectedHead><form>。」とする。titleHead と expectedHead は、measure-breaks.js が下書きに書いたもの、trouble と form は、AI が texts.json に書いたもの。
-const assembleTitle = (titleHead, trouble) => titleHead + '、' + trouble;
-const assembleExpected = (expectedHead, form) => expectedHead + form + '。';
-
-// 直すところの文の欄は、AI が書く 4 つ(困りごと trouble、本来の表示の言い回し form(下書きの forms から選ぶ)、直し方 fix、直す場所 where)だけとする。題 title(「<titleHead>、<trouble>」)と本来の表示 expected(「<expectedHead><言い回し>。」)は、このスクリプトが組み立て、実際の表示 actual と titleHead と forms は、下書きにスクリプトが書いたものを使い、赤い枠が囲んでいる所 frameLabel は、下書きの measured.label から書く。
-const TEXTS = { fixes: ['trouble', 'form', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
+const TEXTS = { fixes: ['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
 const FREE = ['fix', 'where'];
 const UNSURE = ['確かめていない', '未確認'];
 const OLD = ['最悪', '見本'];
 const INNER = ['入れ物', '箱', '帯', '要素', 'サロゲートペア', '禁則', 'null'];
 const CONDITION_WORDS = ['ふだんの幅', '320px', '狭い画面', '広い画面', '最大の幅', '拡大', '暗い配色'];
-const NAMES = { trouble: '困りごと', form: '本来の表示の言い回し', title: '題', expected: '本来の表示', actual: '実際の表示', frameLabel: '赤い枠が囲んでいる所', fix: '直し方', where: '直す場所', candidates: '候補', recommend: '勧めと理由' };
+const NAMES = { title: '題', expected: '本来の表示', actual: '実際の表示', frameLabel: '赤い枠が囲んでいる所', fix: '直し方', where: '直す場所', candidates: '候補', recommend: '勧めと理由' };
 const LABELS = { fixes: '直すところ', decisions: '決めてほしいこと' };
 const USAGE = '使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <作業フォルダ>] [--tmp <一時フォルダ>]\n';
-const TROUBLE_MAX = 20;
 const noFrame = x => Array.isArray(x.photo && x.photo.frames) && x.photo.frames.length === 0;
 
 function blank(d) {
   const c = JSON.parse(JSON.stringify(d));
   for (const part of Object.keys(TEXTS)) for (const x of c[part] || []) for (const k of TEXTS[part]) x[k] = '';
-  // スクリプトが組み立てる欄(題、本来の表示、赤い枠が囲んでいる所)も、数で決まる欄とは別に空にして比べる。実際の表示、titleHead、expectedHead、forms は、下書きのまま比べる。
-  for (const x of c.fixes || []) { x.title = ''; x.expected = ''; x.frameLabel = ''; }
   return c;
 }
 
@@ -86,22 +72,6 @@ function review(draft, report, photos, index) {
           if (!(part === 'fixes' && k === 'frameLabel' && (noFrame(x) || notDrawn(x)))) add(at, NAMES[k] + 'が空');
           continue;
         }
-        if (part === 'fixes' && k === 'form') {
-          const draftFix = (draft.fixes || []).find(d => d.no === x.no) || {};
-          const cands = Array.isArray(draftFix.forms) ? draftFix.forms : [];
-          // 候補は、下書きの forms の 1 つ 1 つ。候補が 2 つ以上の組でも、言い回しのどれか 1 つと字が全部同じなら通し、組の言い回しをつないだ 1 つの字とは比べない。
-          if (!cands.includes(v)) add(at, NAMES.form + 'が、候補(' + cands.map(c => '「' + c + '」').join('、') + ')のどれとも同じ字でない(候補から選び、そのままの字で書く)');
-        }
-        if (part === 'fixes' && k === 'trouble') {
-          if ([...v].length > TROUBLE_MAX) add(at, NAMES.trouble + 'が ' + TROUBLE_MAX + ' 字を超える(' + [...v].length + ' 字)');
-          for (const w of CONDITION_WORDS) if (v.includes(w)) add(at, NAMES.trouble + 'が条件の語「' + w + '」を持つ');
-          if (/px/i.test(v)) add(at, NAMES.trouble + 'が「px」を持つ(量は、実際の表示にスクリプトが書く)');
-        }
-        if (part === 'fixes' && k === 'fix') {
-          const dir = ((draft.fixes || []).find(d => d.no === x.no) || {}).measured;
-          const words = dir && FIX_WORDS[dir.direction];
-          if (words && !words.some(w => v.toLowerCase().includes(w))) add(at, NAMES.fix + 'が、測った向き(' + dir.direction + ')を直す語を持たない(' + words.map(w => '「' + w + '」').join('、') + 'のどれか 1 つ以上を書く)');
-        }
         for (const w of UNSURE) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ');
         for (const w of OLD) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ(「点検用のデータ」「ふだんのデータ」と書く)');
         // 画面の文字の引用を除き、使う人が読む欄の作りの言葉だけを知らせるため。
@@ -122,8 +92,7 @@ function review(draft, report, photos, index) {
         // 候補を読点で並べさせ、候補が 1 つで勧めと同じときだけ許すため。
         if (can.trim() !== '' && !can.includes('、') && can.trim().replace(/。$/, '') !== first) add(base + '.candidates', NAMES.candidates + 'が読点「、」を持たない(候補を読点で並べる)');
       }
-      // 直すところの題は、スクリプトが組み立てるので、困りごと trouble で確かめる。決めてほしいことの題は、ここで確かめる。
-      if (part === 'decisions' && typeof x.title === 'string') {
+      if (typeof x.title === 'string') {
         if ([...x.title].length > 40) add(base + '.title', '題が 40 字を超える(' + [...x.title].length + ' 字)');
         for (const w of CONDITION_WORDS) if (x.title.includes(w)) add(base + '.title', '題が条件の語「' + w + '」を持つ');
       }
@@ -154,14 +123,6 @@ function build(draft, texts) {
       if (!t) { problems.push({ path: part, reason: label + ' ' + x.no + ' の文の欄が、texts.json にない' }); continue; }
       const own = part === 'decisions' && typeof x.actual === 'string' && x.actual.trim() !== '';
       for (const k of TEXTS[part]) if (!(own && k === 'actual')) x[k] = t[k];
-      if (part === 'fixes') {
-        // 測った事実と、題の頭、本来の表示の頭、言い回しの候補は、スクリプトが下書きに書く。ないときは、外れにする。
-        if (!x.measured || typeof x.measured !== 'object' || typeof x.titleHead !== 'string' || typeof x.expectedHead !== 'string' || !Array.isArray(x.forms)) { problems.push({ path: part, reason: label + ' ' + x.no + ' の下書きに、測った事実 measured か titleHead、expectedHead、forms がない(measure-breaks.js を流し直す)' }); continue; }
-        // 題と本来の表示は、スクリプトが組み立てる。
-        x.title = typeof t.trouble === 'string' ? assembleTitle(x.titleHead, t.trouble) : '';
-        x.expected = typeof t.form === 'string' ? assembleExpected(x.expectedHead, t.form) : '';
-        x.frameLabel = frameLabelOf(x) || (noFrame(x) ? '' : x.kind + 'の所');
-      }
     }
   }
   return { problems, report, index };
@@ -217,4 +178,4 @@ function main(args) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { TEXTS, review, build, FIX_WORDS, frameLabelOf, assembleTitle, assembleExpected };
+module.exports = { TEXTS, review, build };

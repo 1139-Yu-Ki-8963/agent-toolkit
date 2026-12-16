@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-report.js のテスト。左の目次と右の 1 つの画面、まとめの画面の並び、観点ごとの結果の語、直すところ 1 件の並びと送り、写真をまとめの 1 組と直すところの 1 組だけ埋め込むこと、値によらない崩れの名前、決めた色(skill-output.css の値)、文字の参照、外の URL を読まないこと、形の誤りでの失敗を確かめ、ツールのフォルダがあるときは、Chromium で幅 320px のはみ出しとページのエラーと送りを確かめる。
+// 目的: render-report.js のテスト。左の目次と右の 1 つの画面、まとめの画面の並び、観点ごとの結果の語、直すところ 1 件の並びと送り、写真をまとめの 1 組と直すところの 1 組だけ埋め込むこと、値によらない崩れの名前、決めた色、文字の参照、外の URL を読まないこと、形の誤りでの失敗を確かめ、ツールのフォルダがあるときは、Chromium で幅 320px のはみ出しとページのエラーと送りを確かめる。
 // 引数: [<ツールのフォルダ>](node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -81,7 +81,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     await t('点検した画面は、adjusted が空でない配列のときだけ「合わせた所」と 1 行ずつを出し、ないときと空のときは出さない', () => {
       const a = report(); a.adjusted = ['絞り込みを 3 回やり直した', '子の表の name に <印> を入れた'];
       const s = section(render(a, photos(), f => fs.readFileSync(path.join(tmp, f))), 'summary');
-      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
+      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:1.2em"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
       assert.ok(!section(html, 'summary').includes('合わせた所'));
       const e = report(); e.adjusted = [];
       assert.ok(!render(e, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('合わせた所'));
@@ -120,7 +120,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const a = report(); a.fixes[1].photo.stateLabel = '0 件'; fs.writeFileSync(path.join(tmp, 'st.json'), JSON.stringify(a));
       assert.strictEqual(run(['st.json', 'p.json', 'st.html']).status, 0);
       const h = fs.readFileSync(path.join(tmp, 'st.html'), 'utf8');
-      assert.ok(h.includes('<span class="tag so-tag d-worst">0 件</span>ふだんの幅</figcaption>') && h.includes('<span class="tag so-tag d-worst">点検用のデータ</span>ふだんの幅</figcaption>') && !h.includes('ふだんの幅、点検用のデータ'));
+      assert.ok(h.includes('<span class="tag d-worst">0 件</span>ふだんの幅</figcaption>') && h.includes('<span class="tag d-worst">点検用のデータ</span>ふだんの幅</figcaption>') && !h.includes('ふだんの幅、点検用のデータ'));
     });
     await t('赤い枠がないときは、frameLabel が空でも、画面の全体のときは「赤い枠なし(画面の全体)」、描けなかったときは「赤い枠なし(隠れて写らない所)」と出し、描いた枠の数が 1 以上なら frameLabel を出す', () => {
       const a = report(); a.fixes[0].photo.frames = []; a.fixes[0].frameLabel = ''; a.fixes[1].frameLabel = ''; a.fixes[2].frameLabel = '一覧の下';
@@ -193,8 +193,8 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       // HTML を雛形に置き、スクリプトの文字列にタグを書かせないため。
       assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !l.startsWith('//')).join('\n')));
     });
-    await t('決めた色(skill-output.css の値)を使う', () => {
-      for (const c of ['#f5f6f8', '#1b1f24', '#dde1e7', '#1f4e8c', '#e8eef7', '#b42318', '#fdecea', '#8a5300', '#fff4e0', '#166c2f', '#e6f4ea', '#57606a', '#f0f2f5', '#ffffff']) assert.ok(html.includes(c), c);
+    await t('決めた色を使う', () => {
+      for (const c of ['#F3F5F8', '#1B1F24', '#DDE1E7', '#1F2A37', '#D5DAE1', '#E8F0FA', '#173B6C', '#1F4E8C', '#A3260F', '#17573A', '#1D4E9E', '#5A6472', '#FBE1DC', '#8C1D0A', '#FDF1E3', '#8A4B08', '#EEF0F3', '#3A424E', '#F0F2F5', '#EEF6F1']) assert.ok(html.includes(c), c);
     });
     // 値をタグとして読ませず、外のファイルと書体を読まない 1 ファイルの HTML であることを確かめるため。
     await t('値の中の < と > を文字の参照にし、外の URL と外の書体を読まない', () => { assert.ok(html.includes('&lt;長い名前&gt;') && !html.includes('<長い名前>')); assert.ok(!/(src|href)="https?:/.test(html) && !/@import|@font-face|url\(/.test(html)); });

@@ -15,8 +15,10 @@
         "additionalProperties": false,
         "required": [
           "no",
-          "trouble",
-          "form",
+          "title",
+          "expected",
+          "actual",
+          "frameLabel",
           "fix",
           "where"
         ],
@@ -25,13 +27,20 @@
             "type": "integer",
             "minimum": 1
           },
-          "trouble": {
+          "title": {
             "type": "string",
             "minLength": 1
           },
-          "form": {
+          "expected": {
             "type": "string",
             "minLength": 1
+          },
+          "actual": {
+            "type": "string",
+            "minLength": 1
+          },
+          "frameLabel": {
+            "type": "string"
           },
           "fix": {
             "type": "string",

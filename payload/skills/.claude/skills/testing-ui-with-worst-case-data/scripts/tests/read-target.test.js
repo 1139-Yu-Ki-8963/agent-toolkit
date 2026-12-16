@@ -101,17 +101,6 @@ t('集めたファイルが 101 件のときは、中止の 3 行を出して終
   expectAbort(r, '集めたファイルが 101 件あり、上限の 100 件を超える。');
   assert.ok(r.err.includes('ユーザーが次にすること: 確かめる部品か画面のファイルを 1 つに絞ったパスを書いて、もう一度実行する。'));
 });
-t('準備の一式が作業フォルダの下になく、対象が作業フォルダの外にあるときは、対象を持つリポジトリの根から流し直すよう知らせて、終了コード 2 で止まる。対象が作業フォルダの下なら止まらない', () => {
-  const sb = sandbox([]);
-  const other = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rt-other-'));
-  fs.mkdirSync(path.join(other, '.git')); write(other, 'src/a.html', '<p>x</p>\n');
-  const r = collect(sb, { target: path.join(other, 'src', 'a.html') });
-  expectAbort(r, '準備の一式が作業フォルダの下になく、対象');
-  assert.ok(r.err.includes('対象を持つリポジトリの根') && r.err.includes(fs.realpathSync(other)) || r.err.includes(other), r.err);
-  assert.ok(r.err.includes('最初から流し直す'), r.err);
-  write(sb.root, 'in/a.html', '<p>x</p>\n');
-  assert.strictEqual(collect(sb, { target: 'in/a.html' }).code, 0);
-});
 t('集めたファイルが 100 件のときは、中止しない', () => {
   const sb = sandbox([]);
   // 上限ちょうどの 100 件のファイルを作り、中止しない側の境目を見るため。

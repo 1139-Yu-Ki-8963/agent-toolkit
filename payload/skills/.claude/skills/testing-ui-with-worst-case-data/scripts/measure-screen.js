@@ -80,8 +80,6 @@ function rounds(tmp) {
 function saveRounds(tmp, s) { fs.writeFileSync(path.join(tmp, 'adjust-rounds.json'), JSON.stringify(s, null, 2) + '\n'); }
 
 const done = (o) => o;
-// 合わせたあとの測り直しが、項目にない見出しで失敗したとき(failure.json の tag が unknown-headings)。調べるテストを流し、通ったら項目にしない見出しの道(step 6-2)へ、通らなかったら合わせる道(step 6-4)へ回す。
-const unknownHeadings = (tmp) => { const f = path.join(tmp, 'failure.json'); if (!fs.existsSync(f)) return null; try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return j.tag === 'unknown-headings' ? ((j.detail && j.detail.headings) || []) : null; } catch (e) { return null; } };
 const adjustTo = (failure) => ({ result: '合わせる', failure });
 
 // 測るテストの結果から崩れを決め、DB の道では合わせた所を下書きに書く。
@@ -100,13 +98,6 @@ function decideBreaks(tmp, db) {
   return done({ result: '測った' });
 }
 
-// 項目にない見出しで落ちた測り直しの行き先。調べるテストを流し、通ったら「見出し」、通らなかったら tell(合わせる)を返す。
-function headingRoute(run, line, headings, tell) {
-  const p = runTest(run, 'probe');
-  if (p.code !== 0 && blocked(p)) stop('失敗の原因を調べるテストが失敗した(' + failureLine(p) + ')', NEXT_WC);
-  return p.code === 0 ? done({ result: '見出し', failure: line, headings }) : tell(line);
-}
-
 // 雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定。調べて合わせたあとと、機械の合わせ方のあとに通る。
 function verifyAndMeasure(tmp, target, run) {
   const kit = path.resolve(String(target.kitDir));
@@ -122,8 +113,6 @@ function verifyAndMeasure(tmp, target, run) {
   const m = runTest(run, 'measure');
   if (m.code !== 0) {
     if (blocked(m)) stop('測るテストが失敗した(' + failureLine(m) + ')', NEXT_WC);
-    const hs = unknownHeadings(tmp);
-    if (hs && hs.length) return headingRoute(run, failureLine(m), hs, tell);
     return tell(failureLine(m));
   }
   const c = node('adjust.js', ['--check-result', '--tmp', tmp]);
@@ -194,4 +183,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { splitCommand, failureLine, blocked, headingRoute };
+module.exports = { splitCommand, failureLine, blocked };

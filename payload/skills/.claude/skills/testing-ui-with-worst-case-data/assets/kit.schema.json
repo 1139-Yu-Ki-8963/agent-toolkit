@@ -31,7 +31,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "value"
+        "value",
+        "evidence"
       ],
       "properties": {
         "value": {
@@ -40,40 +41,6 @@
         },
         "evidence": {
           "$ref": "#/$defs/evidence"
-        },
-        "menuFiles": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "roleAnswers": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "role",
-              "answer"
-            ],
-            "properties": {
-              "role": {
-                "type": "string",
-                "minLength": 1
-              },
-              "answer": {
-                "enum": [
-                  "はい",
-                  "いいえ",
-                  "決まらない"
-                ]
-              },
-              "evidence": {
-                "$ref": "#/$defs/evidence"
-              }
-            }
-          }
         }
       }
     },
@@ -109,64 +76,29 @@
       "allOf": [
         {
           "if": {
-            "properties": {
-              "submit": {
-                "const": "click"
-              }
-            },
-            "required": [
-              "submit"
-            ]
+            "properties": { "submit": { "const": "click" } },
+            "required": ["submit"]
           },
           "then": {
-            "properties": {
-              "buttonSelector": {
-                "not": {
-                  "const": "ない"
-                }
-              }
-            }
+            "properties": { "buttonSelector": { "not": { "const": "ない" } } }
           }
         },
         {
           "if": {
-            "properties": {
-              "inputSelector": {
-                "const": "ない"
-              }
-            },
-            "required": [
-              "inputSelector"
-            ]
+            "properties": { "inputSelector": { "const": "ない" } },
+            "required": ["inputSelector"]
           },
           "then": {
-            "properties": {
-              "submit": {
-                "const": "ない"
-              },
-              "buttonSelector": {
-                "const": "ない"
-              }
-            }
+            "properties": { "submit": { "const": "ない" }, "buttonSelector": { "const": "ない" } }
           }
         },
         {
           "if": {
-            "properties": {
-              "submit": {
-                "const": "ない"
-              }
-            },
-            "required": [
-              "submit"
-            ]
+            "properties": { "submit": { "const": "ない" } },
+            "required": ["submit"]
           },
           "then": {
-            "properties": {
-              "inputSelector": {
-                "const": "ない"
-              }
-            }
+            "properties": { "inputSelector": { "const": "ない" } }
           }
         }
       ]

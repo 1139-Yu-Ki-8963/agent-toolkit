@@ -197,7 +197,7 @@ function outputPaths(ctx, name) {
       const d = name === 'アダプタの置き場' ? joinDisp(p, '') : joinDisp(p, 'work/');
       return fs.existsSync(path.resolve(ctx.cwd, d)) ? [{ path: d }] : [];
     }
-    case 'アダプタ': case '調べて合わせた記録': case '合わせ方': case '画面を開けた役割と根拠': {
+    case 'アダプタ': case '調べて合わせた記録': case '合わせ方': {
       // done は step 8-6 と 8-9 の写しより前に走るので、screens/<部品の名前>/ に既にあるか、save-adapter.mjs が写す元(一時フォルダの adapter-notes.json か adjust.json)があるときだけ出す。
       const [file, src] = DB_FILES[name];
       if (none(inp['アダプタの置き場'])) return [];
@@ -208,7 +208,7 @@ function outputPaths(ctx, name) {
   }
 }
 // DB の道で step 8-6 か 8-9 が準備の一式の screens/<部品の名前>/ に写す最終出力の、ファイルの名前と、写すかを決める一時フォルダのファイル。
-const DB_FILES = { 'アダプタ': ['adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['adjust.json', 'adjust.json'], '画面を開けた役割と根拠': ['開く役割.json', '開く役割.json'] };
+const DB_FILES = { 'アダプタ': ['adapter.ts', 'adapter-notes.json'], '調べて合わせた記録': ['adapter-notes.json', 'adapter-notes.json'], '合わせ方': ['adjust.json', 'adjust.json'] };
 // 作業フォルダの外にあるときは、長い ../ の列にせず絶対パスで出す。
 function toolsDirDisp(cwd) {
   const r = rel(cwd, path.join(SK, '.tools'));
@@ -237,7 +237,6 @@ const DECL_ROWS = [
   { name: 'アダプタ', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adapter.ts', when: '点検の道が「DB」のときだけ', full: true },
   { name: '調べて合わせた記録', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adapter-notes.json', when: '点検の道が「DB」のときだけ', full: true },
   { name: '合わせ方', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adjust.json', when: '点検の道が「DB」のときだけ', full: true },
-  { name: '画面を開けた役割と根拠', at: '<準備の一式のフォルダ>/screens/<部品の名前>/開く役割.json', when: '点検の道が「DB」で、画面を開く利用者が役割の名前のときだけ', full: true },
   { name: '点検の作業用のフォルダ', at: '<準備の一式のフォルダ>/work/', when: '点検の道が「DB」のときだけ', full: true },
   { name: 'プロジェクトが持つ部品の記録', at: '<準備の一式のフォルダ>/info/準備情報.json', when: '点検の道が「DB」のときだけ', full: true },
   { name: '崩れの一覧', chat: true, full: true },

@@ -42,18 +42,6 @@ function decideType(type, isDb) {
   return '文字';
 }
 
-// DB の列の型の名前を、数、日付、文字の 3 つに分ける。どれにも当たらない型(真偽、バイナリなど)は null で、照らさない。
-const KIND_NAME = { num: '数', date: '日付', text: '文字' };
-function dbKind(type) {
-  const s = String(type || '').toLowerCase();
-  if (/date|time/.test(s)) return 'date';
-  if (/char|text|clob|string/.test(s)) return 'text';
-  if (/int|serial|numeric|decimal|float|double|real|number|money/.test(s)) return 'num';
-  return null;
-}
-// 決めた型が、どの種類の列の型に入るか。
-const TYPE_KINDS = { 文字: ['text'], メール: ['text'], 氏名: ['text'], 住所: ['text'], 数: ['num'], 日付: ['date'], そのほか: ['num', 'date', 'text'] };
-
 const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const rowsOk = v => Array.isArray(v) && v.length > 0 && v.every(plain);
 
@@ -157,10 +145,6 @@ function problemsOf(data, ctx) {
       const c = ctx.columns[it.name];
       if (!c) out.push({ path: at + '.name', reason: '「' + it.name + '」が、kit-rows.json の columns(列の定義)にない' });
       else {
-        // 記入の型と上限を、準備の一式が測った列の定義(type と maxLength)と照らす。食い違う記入は外れ。
-        const ty = decideType(it.type, ctx.isDb), kind = dbKind(c.type);
-        if (kind && ty !== 'そのほか' && !TYPE_KINDS[ty].includes(kind)) out.push({ path: at + '.type', reason: '型「' + ty + '」が、kit-rows.json の columns の「' + it.name + '」の型(' + c.type + ': ' + KIND_NAME[kind] + ')と合わない(' + TYPE_KINDS[ty].map(k => KIND_NAME[k]).join('か') + 'の列の型にする)' });
-        if (it.limit !== 'ない' && typeof c.maxLength === 'number' && it.limit.value > c.maxLength) out.push({ path: at + '.limit.value', reason: '上限 ' + it.limit.value + ' が、kit-rows.json の columns の「' + it.name + '」の長さの上限 ' + c.maxLength + ' を超える(DB が受け付けない)' });
       }
     } else if (!it.required) out.push({ path: at + '.required', reason: '欄「required」がない(DB の道以外は、必須かを答える)' });
   });
@@ -201,7 +185,6 @@ function otherProblems(data, ctx) {
 const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 // 確かめを通った記入から、items.json の中身を作る。items と normal は、項目の名前の順に並べる。
-const colLen = (columns, name) => (columns && columns[name] && typeof columns[name].maxLength === 'number' ? columns[name].maxLength : null);
 function build(data, row, isDb, base, columns) {
   const list = [...data.items].sort(byName);
   const items = list.map(it => ({
@@ -211,9 +194,8 @@ function build(data, row, isDb, base, columns) {
     required: columns ? !!(columns[it.name].primaryKey || !columns[it.name].nullable) : it.required.answer === 'はい',
     stops: it.stops.answer === 'はい',
     label: it.heading === 'ない' ? it.name : it.heading.text,
-    // 上限が「ない」で、DB の道の列が長さの上限を持つときは、列の長さを上限にする(DB が受け付けない長さの値を作らないため)。
-    limit: it.limit === 'ない' ? colLen(columns, it.name) : it.limit.value,
-    limitFrom: it.limit === 'ない' ? (colLen(columns, it.name) === null ? null : 'DB の列の長さ') : loc(it.limit.evidence, base),
+    limit: it.limit === 'ない' ? null : it.limit.value,
+    limitFrom: it.limit === 'ない' ? null : loc(it.limit.evidence, base),
     source: loc(it.source, base),
   }));
   const normal = {};

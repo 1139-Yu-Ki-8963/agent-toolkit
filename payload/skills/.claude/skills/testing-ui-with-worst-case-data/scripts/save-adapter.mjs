@@ -1,24 +1,20 @@
 #!/usr/bin/env node
-// 目的: 点検の道が「DB」で作る範囲が「すべての流れ」のときに、合格したあとのアダプタと調べて合わせた記録と合わせ方と、画面を開けた役割と根拠(開く役割.json。画面を開く利用者が役割の名前のときだけ、このスクリプトが screen-user.js の関数 roleRecord の中身で一時フォルダに作る)を screens/<部品の名前>/ のファイルと比べ、プロジェクトが持つ部品の記録を準備情報の今の中身と比べ(project-parts.mjs record-preview)、中身の違うものがなければ、書く先にないファイルを写してから、準備の一式の work/worst-case/ を消す(make-db-tests.js --clean)。中身の違うものがあるときは、何も書かずに上書きするファイルの一覧を出す。--answer overwrite は、違うファイルも写して記録を書き、--answer keep は、何も写さず記録も書かない。--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに、準備情報にアダプタの記録を足す方法の塊を一時フォルダの adapter-unasked.txt に書く。どれも最後に work/worst-case/ を消す。点検の道が「DB」で作る範囲が「点検用のデータと切り替えだけ」のときは work/worst-case/ を消すだけにし、点検の道が「DB」でないときは何もしない。
+// 目的: 点検の道が「DB」で作る範囲が「すべての流れ」のときに、合格したあとのアダプタと調べて合わせた記録と合わせ方を screens/<部品の名前>/ のファイルと比べ、プロジェクトが持つ部品の記録を準備情報の今の中身と比べ(project-parts.mjs record-preview)、中身の違うものがなければ、書く先にないファイルを写してから、準備の一式の work/worst-case/ を消す(make-db-tests.js --clean)。中身の違うものがあるときは、何も書かずに上書きするファイルの一覧を出す。--answer overwrite は、違うファイルも写して記録を書き、--answer keep は、何も写さず記録も書かない。--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに、準備情報にアダプタの記録を足す方法の塊を一時フォルダの adapter-unasked.txt に書く。どれも最後に work/worst-case/ を消す。点検の道が「DB」で作る範囲が「点検用のデータと切り替えだけ」のときは work/worst-case/ を消すだけにし、点検の道が「DB」でないときは何もしない。
 // 引数: --tmp <一時フォルダのパス> [--answer overwrite か keep か unasked]
-// 読むもの: <一時フォルダ>/confirmed-input.json、adapter-notes.json、adjust.json、kit.json、target.json、<準備の一式のフォルダ>/work/worst-case/adapter.ts、<準備の一式のフォルダ>/screens/<部品の名前>/ のファイル、info/準備情報.json(project-parts.mjs が読む)、assets/e2e-layout.json(e2e-layout.mjs が読む)
-// 書くもの: <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json、開く役割.json と、info/準備情報.json の欄「プロジェクトが持つ部品」(project-parts.mjs record が書く)。--answer unasked のときは <一時フォルダ>/adapter-unasked.txt(show-results.js が読む)。<準備の一式のフォルダ>/work/worst-case/ を消す(make-db-tests.js --clean)
+// 読むもの: <一時フォルダ>/confirmed-input.json、adapter-notes.json、adjust.json、<準備の一式のフォルダ>/work/worst-case/adapter.ts、<準備の一式のフォルダ>/screens/<部品の名前>/ のファイル、info/準備情報.json(project-parts.mjs が読む)、assets/e2e-layout.json(e2e-layout.mjs が読む)
+// 書くもの: <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json と、info/準備情報.json の欄「プロジェクトが持つ部品」(project-parts.mjs record が書く)。--answer unasked のときは <一時フォルダ>/adapter-unasked.txt(show-results.js が読む)。<準備の一式のフォルダ>/work/worst-case/ を消す(make-db-tests.js --clean)
 // 終了コード: 0 は済んだ(標準出力に「写した: <書く先>」「記録した: …」「書いた: <adapter-unasked.txt のパス>」と、make-db-tests.js --clean の行か「対象外: …」の行)。3 は上書きするファイルがある(標準出力に見出し「上書きするアダプタと記録と準備情報」と「- <パス>: …」の行。書かず、消さない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const screenUser = createRequire(import.meta.url)('./screen-user.js');
 const FULL = 'すべての流れ';
 const NOTHING = '雛形の何もしない形から作った';
 // 使う人に聞けなかったときに書く、準備情報にアダプタの記録を足す方法の塊のファイルの名前(一時フォルダの中)。
 const UNASKED = 'adapter-unasked.txt';
-// 画面を開けた役割と根拠のファイルの名前(一時フォルダにも screens/<画面>/ にも同じ名前で置く)。
-const ROLE_FILE = '開く役割.json';
 
 class Stop extends Error {
   constructor(reason, next) { super(reason); this.next = next; }
@@ -65,7 +61,6 @@ function pairsOf(tmp, kit, screen) {
   if (notes || !fs.existsSync(at('adapter.ts'))) pairs.push([path.join(e2ePath(kit, 'work/worst-case/**'), 'adapter.ts'), at('adapter.ts')]);
   if (notes) pairs.push([path.join(tmp, 'adapter-notes.json'), at('adapter-notes.json')]);
   if (fs.existsSync(path.join(tmp, 'adjust.json'))) pairs.push([path.join(tmp, 'adjust.json'), at('adjust.json')]);
-  if (fs.existsSync(path.join(tmp, ROLE_FILE))) pairs.push([path.join(tmp, ROLE_FILE), at(ROLE_FILE)]);
   try {
     return pairs.map(([from, to]) => ({ from, to, result: fs.existsSync(to) ? (fs.readFileSync(to).equals(fs.readFileSync(from)) ? '同じ' : '違う') : 'なし' }));
   } catch (e) {
@@ -81,17 +76,6 @@ function clean(kit) {
   return r.stdout;
 }
 
-// すべての流れが合格したので、画面を開けた役割と根拠を、一時フォルダに 開く役割.json として作る(次の実行の初めの値になる。ほかのファイルと同じく、比べてから写す)。画面を開く利用者が役割の名前のときだけ作る。一時フォルダに kit.json と target.json があるときだけ。
-function makeRoleFile(tmp, kit, place) {
-  fs.rmSync(path.join(tmp, ROLE_FILE), { force: true });
-  if (!fs.existsSync(path.join(tmp, 'kit.json')) || !fs.existsSync(path.join(tmp, 'target.json'))) return;
-  let record;
-  try {
-    record = screenUser.roleRecord(path.resolve(kit), path.resolve(tmp));
-    if (record) fs.writeFileSync(path.join(tmp, ROLE_FILE), JSON.stringify(record, null, 2) + '\n');
-  } catch (e) { throw new Stop(`画面を開けた役割を作れない(${firstLine(e.message)})。`, `一時フォルダの kit.json と target.json を読めるかと、${place} のフォルダの権限を確かめてから、もう一度実行する。`); }
-}
-
 function run(argv) {
   const a = parseArgs(argv);
   const inp = readInput(a.tmp);
@@ -100,7 +84,6 @@ function run(argv) {
   if (inp['作る範囲'] !== FULL) return { code: 0, out: clean(kit) };
   const screen = inp['部品の名前'];
   const place = rel(e2ePath(kit, 'screens/<画面>/', { 画面: screen }));
-  makeRoleFile(a.tmp, kit, place);
   const pairs = pairsOf(a.tmp, kit, screen);
   const wrote = wroteOf(a.tmp);
   const adapterSrc = path.join(e2ePath(kit, 'work/worst-case/**'), 'adapter.ts');

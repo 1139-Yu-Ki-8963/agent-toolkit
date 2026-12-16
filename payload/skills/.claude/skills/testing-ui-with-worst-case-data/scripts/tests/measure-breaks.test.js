@@ -442,25 +442,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       assert.deepStrictEqual(d.fixes.map(f => [f.no, f.weight]), [[1, '使う人が困る'], [2, '読みにくい'], [3, '気になる']]);
       assert.strictEqual(d.conclusion, '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 0 件です。');
       assert.deepStrictEqual(d.conditions.map(c => c.fixes), [3, 0, 0, 0, 0]);
-      // AI が書く欄 trouble、form、fix、where と、スクリプトが組み立てる題と本来の表示と赤い枠の呼び名は空で、実際の表示と titleHead と expectedHead と forms は、スクリプトが書く。
-      assert.ok(d.fixes.every(f => ['trouble', 'form', 'title', 'expected', 'frameLabel', 'fix', 'where'].every(k => f[k] === '')));
-      assert.ok(d.fixes.every(f => f.actual !== '' && typeof f.titleHead === 'string' && f.expectedHead === f.titleHead + 'は、' && Array.isArray(f.forms) && f.forms.length >= 1 && !('expectedCandidates' in f)));
-    });
-    await t('測った事実 measured は、label、direction、x、y、box、hidden(全文と見えている所の組。3 件まで)を持ち、切れるとき hidden を書く', () => {
-      const clips = [1, 2, 3, 4].map(i => ({ full: '株式会社' + i, visible: '株式' }));
-      const d = M.decide(facts([['normal', 'worst', { hits: [H('切れる', 'body > p.a', [LONG], { amt: 40, cutXY: [40, 0], clips, boxes: [[0, 0, 120, 24]] })] }]]), doc, cfg);
-      const m = d.fixes[0].measured;
-      assert.deepStrictEqual(Object.keys(m), ['label', 'direction', 'x', 'y', 'box', 'hidden']);
-      assert.deepStrictEqual([m.direction, m.x, m.y, m.box], ['右', 40, 0, { w: 120, h: 24 }]);
-      assert.deepStrictEqual(m.hidden, clips.slice(0, 3));
-      assert.match(d.fixes[0].actual, /右に 40px 切れる、箱の大きさは幅 120px、高さ 24px、隠れた文字は、全文「株式会社1」のうち、見えているのは「株式」/);
-    });
-    await t('崩れの向きは、切れるでは右、下、右と下、枠の外に出るでは横、縦、横と縦になり、この 2 つの種類では null にならない', () => {
-      const dir = (kind, cutXY) => M.decide(facts([['normal', 'worst', { hits: [H(kind, 'body > p.a', [LONG], { amt: Math.max(...cutXY), cutXY })] }]]), doc, cfg).fixes[0].measured;
-      assert.deepStrictEqual([dir('切れる', [40, 0]).direction, dir('切れる', [0, 18]).direction, dir('切れる', [6, 18]).direction], ['右', '下', '右と下']);
-      assert.deepStrictEqual([dir('枠の外に出る', [8, 0]).direction, dir('枠の外に出る', [0, 5]).direction, dir('枠の外に出る', [8, 5]).direction], ['横', '縦', '横と縦']);
-      const m = dir('枠の外に出る', [8, 5]);
-      assert.deepStrictEqual([m.x, m.y], [8, 5]);
+      assert.ok(d.fixes.every(f => ['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'].every(k => f[k] === '')));
     });
     // 赤い枠を 1 件につき 3 か所までにして、写真を読めるようにするため。
     await t('赤い枠は、1 件につき 3 か所までにする', () => { const d = M.decide(facts([['normal', 'worst', { hits: [H('重なる', 'body > p', [], { locs: [[0], [1], [2], [3]] })] }]]), doc, cfg); assert.deepStrictEqual(d.fixes[0].photo.frames, [[0], [1], [2]]); });
@@ -629,14 +611,6 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         const r = await measure('<div class="a" style="width:80px;overflow:hidden;white-space:nowrap">ながいながいながいもじ</div><div class="b" style="width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">ながいながいながいもじ</div><div class="c" style="width:80px;height:24px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1">ながいながいながいもじながいながい</div>');
         assert.deepStrictEqual(r.hits.filter(h => h.kind === '切れる').map(h => h.key), ['body > div.a']);
         assert.strictEqual(r.hits.find(h => h.kind === '切れる').has, true);
-      });
-      await t('切れるは、隠れた文字の全文と見えている所の組(clips)と、横と縦の量(cutXY)を持つ', async () => {
-        const r = await measure('<div class="a" style="width:80px;overflow:hidden;white-space:nowrap">ながいながいながいもじ</div>');
-        const h = r.hits.find(x => x.kind === '切れる');
-        assert.strictEqual(h.clips.length, 1);
-        assert.strictEqual(h.clips[0].full, 'ながいながいながいもじ');
-        assert.ok(h.clips[0].visible.length >= 1 && h.clips[0].visible.length < h.clips[0].full.length && h.clips[0].full.startsWith(h.clips[0].visible));
-        assert.ok(h.cutXY[0] > 1 && h.cutXY[1] <= 1);
       });
       await t('切れるのうち、隠れた所に文字も画像も入力の部品もないものは、has を false にする', async () => {
         const r = await measure('<div class="a" style="width:100px;height:40px;overflow:hidden"><p style="margin:0">も</p><div style="height:200px;background:#eee"></div></div>');
