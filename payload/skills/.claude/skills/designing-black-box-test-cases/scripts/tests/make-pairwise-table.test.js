@@ -1,4 +1,10 @@
-// make-pairwise-table.js のテスト。流し方: node scripts/tests/make-pairwise-table.test.js
+#!/usr/bin/env node
+// 目的: make-pairwise-table.js のテスト。
+// 引数: なし
+// 読むもの: ../make-pairwise-table.js
+// 書くもの: 一時フォルダ(終わるときに消す)
+// 終了コード: 0 はすべて成功。0 でないときは失敗
+// 流し方: node scripts/tests/make-pairwise-table.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -39,7 +45,9 @@ test('水準の多い因子でも、すべての組を覆う', () => {
 });
 
 test('--input-file で JSON のファイルを読み、水準の中の | を \\| にする', () => {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pairwise-')), 'p.json');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairwise-'));
+  process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  const f = path.join(dir, 'p.json');
   fs.writeFileSync(f, JSON.stringify({ parameters: { a: ['1|2', '3'], b: ['x', 'y'] } }));
   const r = run('--input-file', f);
   assert.strictEqual(r.status, 0, r.stderr);

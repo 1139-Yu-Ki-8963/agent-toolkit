@@ -1,3 +1,10 @@
+#!/usr/bin/env node
+// 目的: render-html.js に渡す、見本の値と最悪の値の入力を作る。
+// 引数: <書くフォルダ>
+// 読むもの: なし
+// 書くもの: <書くフォルダ>/<入力の名前>/ の md と JSON(同じ名前のフォルダは、消してから作り直す)
+// 終了コード: 0 は書けた。2 は呼び出しの誤り
+//
 // render-html.js に渡す、見本の値と最悪の値の入力(テストケースの md と、指摘の材料の JSON)を作る。
 // 値は testing-ui-with-worst-case-data の `scripts/make-values.js` が型ごとに作る値と同じ種類から選んだ、実際にありうる値とする。
 // 使い方: node worst-case-fixtures.js <書くフォルダ>   → <書くフォルダ>/<入力の名前>/ に md と JSON を書く

@@ -1,4 +1,10 @@
-// check-findings.js のテスト。流し方: node scripts/tests/check-findings.test.js
+#!/usr/bin/env node
+// 目的: check-findings.js のテスト。
+// 引数: なし
+// 読むもの: ../check-findings.js
+// 書くもの: 一時フォルダ(終わるときに消す)
+// 終了コード: 0 はすべて成功。0 でないときは失敗
+// 流し方: node scripts/tests/check-findings.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -12,6 +18,7 @@ let n = 0;
 function test(name, fn) { fn(); n++; console.log('成功: ' + name); }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-findings-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 let count = 0;
 const writeRaw = text => { const p = path.join(tmp, 'findings-' + (++count) + '.json'); fs.writeFileSync(p, text); return p; };
 const finding = over => Object.assign({

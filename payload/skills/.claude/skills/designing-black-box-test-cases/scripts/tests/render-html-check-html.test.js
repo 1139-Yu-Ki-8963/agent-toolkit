@@ -1,4 +1,10 @@
-// render-html.js と check-html.js のテスト。流し方: node scripts/tests/render-html.test.js
+#!/usr/bin/env node
+// 目的: render-html.js と check-html.js のテスト。
+// 引数: なし
+// 読むもの: ../render-html.js、../check-html.js、./worst-case-fixtures.js、references/テストケースの作り方.md、references/テスト観点表.md、assets/skill-output.css
+// 書くもの: 一時フォルダ(終わるときに消す)
+// 終了コード: 0 はすべて成功。0 でないときは失敗
+// 流し方: node scripts/tests/render-html-check-html.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');

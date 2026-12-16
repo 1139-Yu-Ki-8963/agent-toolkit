@@ -1,4 +1,10 @@
-// check-stage-boundary.js のテスト。流し方: node scripts/tests/check-stage-boundary.test.js
+#!/usr/bin/env node
+// 目的: check-stage-boundary.js のテスト。
+// 引数: なし
+// 読むもの: ../check-stage-boundary.js と references/テストケースの作り方.md
+// 書くもの: 一時フォルダ(終わるときに消す)
+// 終了コード: 0 はすべて成功。0 でないときは失敗
+// 流し方: node scripts/tests/check-stage-boundary.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -20,6 +26,7 @@ assert.ok(exampleAt >= 0, 'テストケースの作り方.md が、章「テス�
 const blocks = exampleText.slice(exampleAt).split('````markdown\n').slice(1, 4).map(b => b.split('\n````')[0] + '\n');
 assert.deepStrictEqual(blocks.map(b => b.split('\n')[0]), ['# 単体のテストケース', '# 結合のテストケース', '# 総合のテストケース']);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-boundary-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 const write = (name, text) => { const p = path.join(tmp, name); fs.writeFileSync(p, text); return p; };
 const sample = st => blocks[STAGES.indexOf(st)];
 
