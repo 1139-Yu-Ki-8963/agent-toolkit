@@ -29,8 +29,8 @@ const minimal = () => ({
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
-    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [{ id: 'role-1', name: '店員', canDo: '注文を扱う', evidence: EV }] },
-    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], caseScreens: [] },
+    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [{ id: 'role-1', name: '店員', description: '注文を扱う', evidence: EV }] },
+    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k, i) => ({ id: `c${i}`, name: k, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
       kinds: [],
@@ -107,6 +107,24 @@ try {
   check('validate は、公開パスの頭が「なし」のとき、url の頭を求めない', eh3.length === 0, eh3.join('\n'));
   const eh4 = headed('/app/');
   check('validate は、公開パスの頭が / で終わるときを出す', eh4.length === 1 && /「\/app\/」が、\/ で始まり \/ で終わらないパス/.test(eh4[0]), eh4.join('\n'));
+
+  // 画面の一覧(画面.screens): 形に残す欄で、公開パスの頭で始まらない url を出す。# のあとの字は、頭のあとの / と ? と同じに扱う
+  const scrRow = (url) => ({ id: 'screen-1', name: '部屋の一覧', url, howToReach: 'メニュー', paramSource: 'なし', opened: 'できている', evidence: EV });
+  const es1 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/app/login'); c.ログイン.urls.homeUrl = v('/app/rooms'); c.画面.screens = [scrRow('/rooms')]; });
+  check('validate は、公開パスの頭で始まらない 画面.screens の url を、直し方を添えて出す', es1.length === 1 && /画面\.screens\[0\]\.url: 「\/rooms」が、公開パスの頭 \/app で始まらない。直し方: /.test(es1[0]), es1.join('\n'));
+  const es2 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/app#/login'); c.ログイン.urls.homeUrl = v('/app/rooms'); c.画面.screens = [scrRow('/app#/rooms'), scrRow('/app/rooms/:id')]; });
+  check('validate は、頭のあとが # の url と、頭で始まる 画面.screens の url を合格にする', es2.length === 0, es2.join('\n'));
+  const es3 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/apps/login'); c.ログイン.urls.homeUrl = v('/app/rooms'); });
+  check('validate は、/apps/login を、頭 /app で始まらない url として出す', es3.length === 1 && /loginUrl\.value: 「\/apps\/login」/.test(es3[0]), es3.join('\n'));
+  const noScreens = minimal();
+  delete noScreens.categories.画面.screens;
+  check('validate は、画面.screens の欄がないときを出す', validate(noScreens).some((x) => /\$\.categories\.画面: 欄 screens がない/.test(x)));
+  const roleOld = minimal();
+  roleOld.categories.アカウント.roles = [{ id: 'role-1', name: '店員', canDo: '注文を扱う', evidence: EV }];
+  check('validate は、役割の行の欄 description がなく canDo があるときを出す', validate(roleOld).some((x) => /roles\[0\]: 欄 description がない/.test(x)) && validate(roleOld).some((x) => /決まっていない欄 canDo/.test(x)));
+  const roleRef = minimal();
+  roleRef.categories.アカウント.roles = [{ id: 'role-1', name: '店員', description: '注文を扱う', ref: 'src/auth/roles.ts', evidence: EV }];
+  check('validate は、役割の行の ref(任意)を合格にする', validate(roleRef).length === 0, validate(roleRef).join('\n'));
 
   // 起動済みの環境をテストに使う許し
   const running = (allowed) => { const d = minimal(); d.categories.環境.shape.shape = v('起動済みのテスト専用の環境を使う'); d.categories.環境.shape.runningUrl = v('http://127.0.0.1:4100/health'); if (allowed) d.categories.環境.facts = [{ id: 'running-allowed', name: '起動済みの環境をテストに使う許し', value: allowed, evidence: EV }]; return validate(d); };
@@ -192,7 +210,7 @@ try {
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
     check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
     check('HTML は利用者の定義のファイルのパスとテスト専用の利用者の足し方の節を持ち、前の形の欄の名前を持たない', ['利用者の定義のファイル', 'e2e/secrets/users.env', 'テスト専用の利用者の足し方'].every((x) => html.includes(x)) && !['パスワードのファイルの場所', 'パスワードの変数'].some((x) => html.includes(x)));
-    check('相対パスの ref は、リンクにせず、リポジトリの中のパスを文字で出す', html.includes('<code>README.md</code>') && !html.includes('href="../../'));
+    check('相対パスの ref は、リンクにせず、リポジトリの中のパスを文字で出す', html.includes('<code class="so-code">README.md</code>') && !html.includes('href="../../'));
     // HTML を別のフォルダに写して開いても、壊れたリンクが 0 件(すべての href と索引の url が、ページの中の id を指す #…)になることを確かめるため
     {
       const moved = path.join(tmp, 'moved', 'どこか');
@@ -216,7 +234,7 @@ try {
     // HTML のすべての id を集め、重なりを数えるため
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
     check('HTML の id は重ならない', ids.length === new Set(ids).size, ids.filter((x, i) => ids.indexOf(x) !== i).join(' '));
-    check('絶対パスの根拠と ref は、絶対パスのまま文字で出て、リンクにしない', html.includes(`${abs}:2`) && html.includes(`<code>${abs}</code>`) && !html.includes('href="file:'));
+    check('絶対パスの根拠と ref は、絶対パスのまま文字で出て、リンクにしない', html.includes(`${abs}:2`) && html.includes(`<code class="so-code">${abs}</code>`) && !html.includes('href="file:'));
     check('絶対パスのファイルがあるときは警告を出さず、ない ref には警告を出す', !r3.stdout.includes(`根拠のファイルがない: ${abs}`) && r3.stdout.includes('警告: ref の行き先がない: /no/such/where.ts'), r3.stdout);
     // 索引の当たりの URL(#<カテゴリー>--...)が、HTML の中の行の id を指す
     const searchJs = html.match(/<script>\n(window\.SEARCH_TOKENIZE[\s\S]*?)<\/script>/);

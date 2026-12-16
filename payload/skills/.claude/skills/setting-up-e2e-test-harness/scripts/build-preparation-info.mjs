@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)を形 SCHEMA で確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る。--compare --from のときは、一時フォルダの準備情報の下書きを形で確かめ、何も書かずに、準備情報.json と準備情報.html を今の中身と比べた結果だけを出す
 // 引数: [--compare --from "<準備情報の下書きの JSON>"] "<e2e のフォルダ>"
-// 読むもの: <e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
+// 読むもの: このスキルの assets/skill-output.css(共通の見た目)、<e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
 // 書くもの: <e2e のフォルダ>/reports/準備情報.html(--compare のときは書かず、「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 2 行を標準出力に出す)
 // 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
 // 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。形に合ったときは、欄の間の決まり(DB の種類が postgres、mysql、sqlserver のときの データ.db.command が JSON の配列か、画面.facts の行「公開パスの頭」が 1 行あり、画面.screens の url と ログイン.urls がその頭で始まるか、起動済みの環境を使う形のときの 環境.facts の行「起動済みの環境をテストに使う許し」)も確かめ、外れた欄を直し方とともに出す。
@@ -319,7 +319,7 @@ const TEMPLATES = {
 </head>
 <body>
 <header class="top">
-  <a class="site" href="#intro"><%= it.site.title %><span class="site-sub"><%= it.site.subtitle %></span></a>
+  <a class="site" href="#intro"><%= it.site.title %><span class="site-sub so-sub"><%= it.site.subtitle %></span></a>
   <div class="search">
     <label class="sr-only" for="q">キーワードで探す</label>
     <input id="q" type="search" placeholder="キーワードで探す" autocomplete="off">
@@ -329,10 +329,10 @@ const TEMPLATES = {
 <div class="wrap">
   <details class="toc" id="toc" open>
     <summary>目次</summary>
-    <nav aria-label="目次">
+    <nav class="so-nav" aria-label="目次">
       <a class="home" href="#intro" data-page="intro">はじめに</a>
       <% it.groups.forEach(function (g) { %>
-      <p class="group"><%= g.label %></p>
+      <p class="group so-sub"><%= g.label %></p>
       <ul>
         <% g.categories.forEach(function (c) { %>
         <li><a href="#<%= c.slug %>" data-page="<%= c.slug %>"><%= c.name %></a></li>
@@ -365,7 +365,7 @@ const TEMPLATES = {
 </html>
 `,
   '@index': `<h1><%= it.site.title %></h1>
-<p class="subtitle"><%= it.site.subtitle %></p>
+<p class="subtitle so-sub"><%= it.site.subtitle %></p>
 <p class="lead"><%= it.site.app %> の E2E テスト(ブラウザで画面を操作して確かめるテスト)を行うために要る情報を、1 か所にまとめたものです。</p>
 
 <section class="section">
@@ -373,7 +373,7 @@ const TEMPLATES = {
   <ul class="status-list">
     <% it.checks.forEach(function (c) { %>
     <li>
-      <span class="badge <%= c.cls %>"><%= c.status %></span>
+      <span class="badge so-tag <%= c.cls %>"><%= c.status %></span>
       <div>
         <p class="status-name"><%= c.name %></p>
         <p class="status-result"><%= c.result %></p>
@@ -390,8 +390,8 @@ const TEMPLATES = {
   <p>e2e のフォルダで実行します。<%= it.shapeNote %>初めて実行するときは、先に<a href="<%= it.links.first %>">初回の準備</a>をします。</p>
   <% it.commands.forEach(function (c) { %>
   <div class="cmd">
-    <div class="cmd-head"><span><%= c.name %></span> <span class="badge <%= c.cls %>"><%= c.status %></span></div>
-    <pre><code><%= c.command %></code></pre>
+    <div class="cmd-head"><span><%= c.name %></span> <span class="badge so-tag <%= c.cls %>"><%= c.status %></span></div>
+    <pre class="so-card"><code class="so-code"><%= c.command %></code></pre>
   </div>
   <% }) %>
 </section>
@@ -417,11 +417,11 @@ const TEMPLATES = {
 
 <section class="section">
   <h2>状態のバッジ</h2>
-  <p class="legend"><span class="badge ok">できている</span> 実行して確かめた <span class="badge todo">まだ</span> まだ作っていない <span class="badge unk">確かめていない</span> ファイルから書いたが、実行していない</p>
+  <p class="legend"><span class="badge so-tag ok">できている</span> 実行して確かめた <span class="badge so-tag todo">まだ</span> まだ作っていない <span class="badge so-tag unk">確かめていない</span> ファイルから書いたが、実行していない</p>
 </section>
 `,
   '@category': `
-<p class="crumb"><%= it.category.group %></p>
+<p class="crumb so-sub"><%= it.category.group %></p>
 <h1><%= it.category.name %></h1>
 <% if (it.category.sections.length > 1) { %>
 <ul class="jump">
@@ -434,12 +434,12 @@ const TEMPLATES = {
 `,
   '@section': `<% const s = it.section; %>
 <section class="section" id="<%= s.anchor %>">
-  <h2><%= s.title %> <span class="count"><%= s.rows.length %> 件</span></h2>
+  <h2><%= s.title %> <span class="count so-sub"><%= s.rows.length %> 件</span></h2>
   <% if (s.rows.length === 0) { %>
   <p class="empty">行なし</p>
   <% } else if (s.mode === 'table') { %>
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <% s.columns.forEach(function (c) { %><th scope="col"><%= c.title %></th><% }) %>
     </tr></thead>
@@ -469,102 +469,88 @@ const TEMPLATES = {
   <% } %>
 </section>
 `,
-  '@cell': `<% const c = it.cell; %><% if (!c || c.text === undefined || c.text === '') { %><span class="none">—</span><% } else if (c.kind === 'status') { %><span class="badge <%= c.cls %>"><%= c.text %></span><% } else if (c.kind === 'code') { %><code><%= c.text %></code><% } else { %><%= c.text %><% } %>`,
-  '@evidence': `<% if (it.evidence && it.evidence.length) { %><span class="evidence">根拠: <% it.evidence.forEach(function (e, i) { %><%= i ? '、' : '' %><% if (e.source) { %><span class="src"><%= e.source.file %>:<%= e.source.line %></span><% } else { %><span class="src">実行した結果: <%= e.verified.command %>(終了コード <%= e.verified.exitCode %>、<%= e.verified.at %>)</span><% } %><% }) %></span><% } %>`,
+  '@cell': `<% const c = it.cell; %><% if (!c || c.text === undefined || c.text === '') { %><span class="none">—</span><% } else if (c.kind === 'status') { %><span class="badge so-tag <%= c.cls %>"><%= c.text %></span><% } else if (c.kind === 'code') { %><code class="so-code"><%= c.text %></code><% } else { %><%= c.text %><% } %>`,
+  '@evidence': `<% if (it.evidence && it.evidence.length) { %><span class="evidence so-sub">根拠: <% it.evidence.forEach(function (e, i) { %><%= i ? '、' : '' %><% if (e.source) { %><span class="src"><%= e.source.file %>:<%= e.source.line %></span><% } else { %><span class="src">実行した結果: <%= e.verified.command %>(終了コード <%= e.verified.exitCode %>、<%= e.verified.at %>)</span><% } %><% }) %></span><% } %>`,
 };
 
-const STYLE = `:root {
-  --bg: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --line: #e3e5e8;
-  --head: #f5f6f7;
-  --accent: #2f5f8f;
-  --accent-soft: #eef3f8;
-  --ok-bg: #e6f2ea; --ok-text: #1f6b3a;
-  --todo-bg: #eceef0; --todo-text: #4b5563;
-  --unk-bg: #fbf1d6; --unk-text: #7a5a0b;
-  --font: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { font-family: var(--font); font-size: 15px; line-height: 1.7; }
-a { color: var(--accent); text-decoration: none; }
+// 共通の見た目(skill-output.css の写し)を、外のファイルを読まない 1 ファイルの出力の先頭に入れるため
+const SKILL_OUTPUT_CSS = readFileSync(join(dirname(realpathSync(fileURLToPath(import.meta.url))), '..', 'assets', 'skill-output.css'), 'utf8');
+const STYLE = `* { box-sizing: border-box; }
+a { text-decoration: none; }
 a:hover { text-decoration: underline; }
-code, pre { font-family: var(--mono); font-size: 13px; }
-code { background: var(--head); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+code, pre { font-family: var(--so-mono); }
+code { overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.top { display: flex; align-items: center; gap: 24px; padding: 12px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 10; }
-.site { font-weight: 600; color: var(--text); white-space: nowrap; }
-.site-sub { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.top { display: flex; align-items: center; gap: var(--so-space-2xl); padding: var(--so-space-md) var(--so-space-2xl); border-bottom: 1px solid var(--so-line); position: sticky; top: 0; background: var(--so-surface); z-index: 10; }
+.site { font-weight: 600; color: var(--so-fg); white-space: nowrap; }
+.site-sub { display: block; }
 .search { position: relative; flex: 1; max-width: 480px; margin-left: auto; }
-.search input { width: 100%; font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
-.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
-.results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; max-height: 60vh; overflow: auto; }
-.results ul { list-style: none; margin: 0; padding: 4px 0; }
-.results a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; color: var(--text); }
-.results a:hover { background: var(--accent-soft); text-decoration: none; }
-.hit-cat { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.no-hit { margin: 0; padding: 8px 12px; color: var(--muted); }
+.search input { width: 100%; font: inherit; min-height: 44px; padding: var(--so-space-sm) var(--so-space-md); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); background: var(--so-surface); color: var(--so-fg); }
+.search input:focus { outline: 2px solid var(--so-accent); outline-offset: -1px; border-color: var(--so-accent); }
+.results { position: absolute; left: 0; right: 0; top: calc(100% + var(--so-space-xs)); background: var(--so-surface); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); max-height: 60vh; overflow: auto; }
+.results ul { list-style: none; margin: 0; padding: var(--so-space-xs) 0; }
+.results a { display: flex; justify-content: space-between; gap: var(--so-space-md); padding: var(--so-space-sm) var(--so-space-md); color: var(--so-fg); }
+.results a:hover { background: var(--so-accent-soft); text-decoration: none; }
+.hit-cat { color: var(--so-sub); white-space: nowrap; }
+.no-hit { margin: 0; padding: var(--so-space-sm) var(--so-space-md); color: var(--so-sub); }
 .wrap { display: flex; align-items: flex-start; max-width: 1280px; margin: 0 auto; }
-.toc { width: 232px; flex: none; position: sticky; top: 57px; max-height: calc(100vh - 57px); overflow: auto; padding: 16px 16px 24px 24px; border-right: 1px solid var(--line); }
+.toc { width: 232px; flex: none; position: sticky; top: 73px; max-height: calc(100vh - 73px); overflow: auto; padding: var(--so-space-lg) var(--so-space-lg) var(--so-space-2xl) var(--so-space-2xl); border-right: 1px solid var(--so-line); }
 .toc summary { display: none; }
-.toc .home { display: block; font-weight: 600; margin-bottom: 8px; color: var(--text); }
-.toc .group { margin: 16px 0 4px; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.toc .home { display: block; font-weight: 600; margin-bottom: var(--so-space-sm); color: var(--so-fg); }
+.toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); letter-spacing: 0.04em; }
 .toc ul { list-style: none; margin: 0; padding: 0; }
-.toc li a { display: block; padding: 2px 8px; margin-left: -8px; border-radius: 3px; color: var(--text); font-size: 14px; }
-.toc a.current { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-main { flex: 1; min-width: 0; padding: 24px 32px 64px; }
-h1 { font-size: 24px; line-height: 1.4; margin: 0 0 8px; }
-h2 { font-size: 18px; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-h3 { font-size: 15px; margin: 0 0 8px; }
-.subtitle { margin: -6px 0 12px; color: var(--muted); font-size: 15px; }
-.count { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
-.crumb { margin: 0; font-size: 13px; color: var(--muted); }
-.lead { color: var(--muted); margin: 0 0 24px; }
-.section { margin: 32px 0; }
-.jump { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
-.empty, .none { color: var(--muted); }
+.toc li a { margin-left: calc(var(--so-space-sm) * -1); }
+.toc a.current { color: var(--so-accent); background: var(--so-accent-soft); font-weight: 600; }
+main { flex: 1; min-width: 0; padding: var(--so-space-2xl) var(--so-space-3xl) 64px; }
+h1 { margin: 0 0 var(--so-space-sm); }
+h2 { margin: 0 0 var(--so-space-md); padding-bottom: var(--so-space-sm); border-bottom: 1px solid var(--so-line); }
+h3 { margin: 0 0 var(--so-space-sm); }
+.subtitle { margin: calc(var(--so-space-sm) * -1) 0 var(--so-space-md); }
+.count { font-weight: 400; margin-left: var(--so-space-sm); }
+.crumb { margin: 0; }
+.lead { color: var(--so-sub); margin: 0 0 var(--so-space-2xl); }
+.section { margin: var(--so-space-3xl) 0; }
+.jump { display: flex; flex-wrap: wrap; gap: var(--so-space-xs) var(--so-space-lg); list-style: none; padding: 0; margin: var(--so-space-sm) 0 0; }
+.empty, .none { color: var(--so-sub); }
 .table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-th { background: var(--head); font-weight: 600; white-space: nowrap; }
+.so-table { width: 100%; }
+.so-table th, .so-table td { border: 1px solid var(--so-line); vertical-align: top; }
+.so-table th { white-space: nowrap; }
 td.name { min-width: 12em; }
-.item { padding: 12px 0 16px; border-bottom: 1px solid var(--line); }
+.item { padding: var(--so-space-md) 0 var(--so-space-lg); border-bottom: 1px solid var(--so-line); }
 .item:last-child { border-bottom: none; }
-dl { display: grid; grid-template-columns: 11em 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
-dt { color: var(--muted); }
+dl { display: grid; grid-template-columns: 11em 1fr; gap: var(--so-space-xs) var(--so-space-lg); margin: 0; }
+dt { color: var(--so-sub); }
 dd { margin: 0; min-width: 0; }
-.evidence { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
-.src { font-family: var(--mono); }
-.badge { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: 10px; white-space: nowrap; }
-.badge.ok { background: var(--ok-bg); color: var(--ok-text); }
-.badge.todo { background: var(--todo-bg); color: var(--todo-text); }
-.badge.unk { background: var(--unk-bg); color: var(--unk-text); }
+.evidence { display: block; margin-top: var(--so-space-xs); overflow-wrap: anywhere; }
+.src { font-family: var(--so-mono); }
+.badge { white-space: nowrap; }
+.badge.ok { background: var(--so-ok-bg); color: var(--so-ok); }
+.badge.todo { background: var(--so-th); color: var(--so-sub); }
+.badge.unk { background: var(--so-warn-bg); color: var(--so-warn); }
 .status-list { list-style: none; padding: 0; margin: 0; }
-.status-list li { display: grid; grid-template-columns: 8.5em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.status-list .badge { justify-self: start; align-self: start; margin-top: 3px; }
+.status-list li { display: grid; grid-template-columns: 8.5em 1fr; gap: var(--so-space-md); padding: var(--so-space-md) 0; border-bottom: 1px solid var(--so-line); }
+.status-list .badge { justify-self: start; align-self: start; margin-top: var(--so-space-xs); }
 .status-name { margin: 0; font-weight: 600; }
-.status-result { margin: 0; color: var(--muted); font-size: 14px; }
-.more { margin: 12px 0 0; font-size: 14px; }
-.legend .badge { margin: 0 4px 0 12px; }
+.status-result { margin: 0; color: var(--so-sub); }
+.more { margin: var(--so-space-md) 0 0; }
+.legend .badge { margin: 0 var(--so-space-xs) 0 var(--so-space-md); }
 .legend .badge:first-child { margin-left: 0; }
 .plain { padding-left: 1.2em; }
-.cmd { margin: 12px 0; }
-.cmd-head { font-size: 14px; margin-bottom: 4px; }
-pre { margin: 0; padding: 10px 12px; background: var(--head); border: 1px solid var(--line); border-radius: 4px; overflow-x: auto; }
+.cmd { margin: var(--so-space-md) 0; }
+.cmd-head { margin-bottom: var(--so-space-xs); }
+pre.so-card { margin: 0; overflow-x: auto; }
 pre code { background: none; padding: 0; }
 @media (max-width: 800px) {
-  .top { flex-wrap: wrap; gap: 8px; padding: 10px 16px; position: static; }
+  .top { flex-wrap: wrap; gap: var(--so-space-sm); padding: var(--so-space-md) var(--so-space-lg); position: static; }
   .search { max-width: none; flex-basis: 100%; }
   .wrap { display: block; }
-  .toc { width: auto; position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--line); padding: 8px 16px; }
+  .toc { width: auto; position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--so-line); padding: var(--so-space-sm) var(--so-space-lg); }
   .toc summary { display: list-item; cursor: pointer; font-weight: 600; }
-  main { padding: 16px 16px 48px; }
+  main { padding: var(--so-space-lg) var(--so-space-lg) 48px; }
   dl { grid-template-columns: 1fr; gap: 0; }
-  dd { margin-bottom: 8px; }
-  .status-list li { grid-template-columns: 1fr; gap: 4px; }
+  dd { margin-bottom: var(--so-space-sm); }
+  .status-list li { grid-template-columns: 1fr; gap: var(--so-space-xs); }
 }
 `;
 const STYLE_EXTRA = `.page[hidden] { display: none; }
@@ -759,7 +745,7 @@ async function main() {
   const html = eta.render('@doc', {
     site: { title: data.meta.title, subtitle: data.meta.subtitle, app: data.meta.app },
     groups, pages,
-    style: STYLE + STYLE_EXTRA,
+    style: SKILL_OUTPUT_CSS + STYLE + STYLE_EXTRA,
     minisearch: safeScript(umdSource),
     searchData: safeScript(searchData),
     appJs: safeScript(APP_JS),

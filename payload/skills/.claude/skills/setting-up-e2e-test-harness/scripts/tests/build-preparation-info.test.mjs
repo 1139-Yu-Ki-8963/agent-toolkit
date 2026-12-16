@@ -210,7 +210,7 @@ try {
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
     check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
     check('HTML は利用者の定義のファイルのパスとテスト専用の利用者の足し方の節を持ち、前の形の欄の名前を持たない', ['利用者の定義のファイル', 'e2e/secrets/users.env', 'テスト専用の利用者の足し方'].every((x) => html.includes(x)) && !['パスワードのファイルの場所', 'パスワードの変数'].some((x) => html.includes(x)));
-    check('相対パスの ref は、リンクにせず、リポジトリの中のパスを文字で出す', html.includes('<code>README.md</code>') && !html.includes('href="../../'));
+    check('相対パスの ref は、リンクにせず、リポジトリの中のパスを文字で出す', html.includes('<code class="so-code">README.md</code>') && !html.includes('href="../../'));
     // HTML を別のフォルダに写して開いても、壊れたリンクが 0 件(すべての href と索引の url が、ページの中の id を指す #…)になることを確かめるため
     {
       const moved = path.join(tmp, 'moved', 'どこか');
@@ -234,7 +234,7 @@ try {
     // HTML のすべての id を集め、重なりを数えるため
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
     check('HTML の id は重ならない', ids.length === new Set(ids).size, ids.filter((x, i) => ids.indexOf(x) !== i).join(' '));
-    check('絶対パスの根拠と ref は、絶対パスのまま文字で出て、リンクにしない', html.includes(`${abs}:2`) && html.includes(`<code>${abs}</code>`) && !html.includes('href="file:'));
+    check('絶対パスの根拠と ref は、絶対パスのまま文字で出て、リンクにしない', html.includes(`${abs}:2`) && html.includes(`<code class="so-code">${abs}</code>`) && !html.includes('href="file:'));
     check('絶対パスのファイルがあるときは警告を出さず、ない ref には警告を出す', !r3.stdout.includes(`根拠のファイルがない: ${abs}`) && r3.stdout.includes('警告: ref の行き先がない: /no/such/where.ts'), r3.stdout);
     // 索引の当たりの URL(#<カテゴリー>--...)が、HTML の中の行の id を指す
     const searchJs = html.match(/<script>\n(window\.SEARCH_TOKENIZE[\s\S]*?)<\/script>/);

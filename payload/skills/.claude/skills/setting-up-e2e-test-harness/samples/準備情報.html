@@ -5,98 +5,270 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>注文の店 E2E テスト準備情報</title>
 <style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
 :root {
-  --bg: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --line: #e3e5e8;
-  --head: #f5f6f7;
-  --accent: #2f5f8f;
-  --accent-soft: #eef3f8;
-  --ok-bg: #e6f2ea; --ok-text: #1f6b3a;
-  --todo-bg: #eceef0; --todo-text: #4b5563;
-  --unk-bg: #fbf1d6; --unk-text: #7a5a0b;
-  --font: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1b1f24;
+  --so-sub: #57606a;
+  --so-bg: #f5f6f8;
+  --so-surface: #ffffff;
+  --so-line: #dde1e7;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #ffffff;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #16181c;
+    --so-surface: #1e2126;
+    --so-line: #343a42;
+    --so-th: #262a31;
+    --so-code: #2a2f37;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  background: var(--so-surface);
+  text-decoration: none;
+}
+
+.so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+  font-weight: 600;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { font-family: var(--font); font-size: 15px; line-height: 1.7; }
-a { color: var(--accent); text-decoration: none; }
+a { text-decoration: none; }
 a:hover { text-decoration: underline; }
-code, pre { font-family: var(--mono); font-size: 13px; }
-code { background: var(--head); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+code, pre { font-family: var(--so-mono); }
+code { overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.top { display: flex; align-items: center; gap: 24px; padding: 12px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 10; }
-.site { font-weight: 600; color: var(--text); white-space: nowrap; }
-.site-sub { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.top { display: flex; align-items: center; gap: var(--so-space-2xl); padding: var(--so-space-md) var(--so-space-2xl); border-bottom: 1px solid var(--so-line); position: sticky; top: 0; background: var(--so-surface); z-index: 10; }
+.site { font-weight: 600; color: var(--so-fg); white-space: nowrap; }
+.site-sub { display: block; }
 .search { position: relative; flex: 1; max-width: 480px; margin-left: auto; }
-.search input { width: 100%; font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
-.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
-.results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; max-height: 60vh; overflow: auto; }
-.results ul { list-style: none; margin: 0; padding: 4px 0; }
-.results a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; color: var(--text); }
-.results a:hover { background: var(--accent-soft); text-decoration: none; }
-.hit-cat { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.no-hit { margin: 0; padding: 8px 12px; color: var(--muted); }
+.search input { width: 100%; font: inherit; min-height: 44px; padding: var(--so-space-sm) var(--so-space-md); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); background: var(--so-surface); color: var(--so-fg); }
+.search input:focus { outline: 2px solid var(--so-accent); outline-offset: -1px; border-color: var(--so-accent); }
+.results { position: absolute; left: 0; right: 0; top: calc(100% + var(--so-space-xs)); background: var(--so-surface); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); max-height: 60vh; overflow: auto; }
+.results ul { list-style: none; margin: 0; padding: var(--so-space-xs) 0; }
+.results a { display: flex; justify-content: space-between; gap: var(--so-space-md); padding: var(--so-space-sm) var(--so-space-md); color: var(--so-fg); }
+.results a:hover { background: var(--so-accent-soft); text-decoration: none; }
+.hit-cat { color: var(--so-sub); white-space: nowrap; }
+.no-hit { margin: 0; padding: var(--so-space-sm) var(--so-space-md); color: var(--so-sub); }
 .wrap { display: flex; align-items: flex-start; max-width: 1280px; margin: 0 auto; }
-.toc { width: 232px; flex: none; position: sticky; top: 57px; max-height: calc(100vh - 57px); overflow: auto; padding: 16px 16px 24px 24px; border-right: 1px solid var(--line); }
+.toc { width: 232px; flex: none; position: sticky; top: 73px; max-height: calc(100vh - 73px); overflow: auto; padding: var(--so-space-lg) var(--so-space-lg) var(--so-space-2xl) var(--so-space-2xl); border-right: 1px solid var(--so-line); }
 .toc summary { display: none; }
-.toc .home { display: block; font-weight: 600; margin-bottom: 8px; color: var(--text); }
-.toc .group { margin: 16px 0 4px; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.toc .home { display: block; font-weight: 600; margin-bottom: var(--so-space-sm); color: var(--so-fg); }
+.toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); letter-spacing: 0.04em; }
 .toc ul { list-style: none; margin: 0; padding: 0; }
-.toc li a { display: block; padding: 2px 8px; margin-left: -8px; border-radius: 3px; color: var(--text); font-size: 14px; }
-.toc a.current { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-main { flex: 1; min-width: 0; padding: 24px 32px 64px; }
-h1 { font-size: 24px; line-height: 1.4; margin: 0 0 8px; }
-h2 { font-size: 18px; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-h3 { font-size: 15px; margin: 0 0 8px; }
-.subtitle { margin: -6px 0 12px; color: var(--muted); font-size: 15px; }
-.count { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
-.crumb { margin: 0; font-size: 13px; color: var(--muted); }
-.lead { color: var(--muted); margin: 0 0 24px; }
-.section { margin: 32px 0; }
-.jump { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
-.empty, .none { color: var(--muted); }
+.toc li a { margin-left: calc(var(--so-space-sm) * -1); }
+.toc a.current { color: var(--so-accent); background: var(--so-accent-soft); font-weight: 600; }
+main { flex: 1; min-width: 0; padding: var(--so-space-2xl) var(--so-space-3xl) 64px; }
+h1 { margin: 0 0 var(--so-space-sm); }
+h2 { margin: 0 0 var(--so-space-md); padding-bottom: var(--so-space-sm); border-bottom: 1px solid var(--so-line); }
+h3 { margin: 0 0 var(--so-space-sm); }
+.subtitle { margin: calc(var(--so-space-sm) * -1) 0 var(--so-space-md); }
+.count { font-weight: 400; margin-left: var(--so-space-sm); }
+.crumb { margin: 0; }
+.lead { color: var(--so-sub); margin: 0 0 var(--so-space-2xl); }
+.section { margin: var(--so-space-3xl) 0; }
+.jump { display: flex; flex-wrap: wrap; gap: var(--so-space-xs) var(--so-space-lg); list-style: none; padding: 0; margin: var(--so-space-sm) 0 0; }
+.empty, .none { color: var(--so-sub); }
 .table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-th { background: var(--head); font-weight: 600; white-space: nowrap; }
+.so-table { width: 100%; }
+.so-table th, .so-table td { border: 1px solid var(--so-line); vertical-align: top; }
+.so-table th { white-space: nowrap; }
 td.name { min-width: 12em; }
-.item { padding: 12px 0 16px; border-bottom: 1px solid var(--line); }
+.item { padding: var(--so-space-md) 0 var(--so-space-lg); border-bottom: 1px solid var(--so-line); }
 .item:last-child { border-bottom: none; }
-dl { display: grid; grid-template-columns: 11em 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
-dt { color: var(--muted); }
+dl { display: grid; grid-template-columns: 11em 1fr; gap: var(--so-space-xs) var(--so-space-lg); margin: 0; }
+dt { color: var(--so-sub); }
 dd { margin: 0; min-width: 0; }
-.evidence { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
-.src { font-family: var(--mono); }
-.badge { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: 10px; white-space: nowrap; }
-.badge.ok { background: var(--ok-bg); color: var(--ok-text); }
-.badge.todo { background: var(--todo-bg); color: var(--todo-text); }
-.badge.unk { background: var(--unk-bg); color: var(--unk-text); }
+.evidence { display: block; margin-top: var(--so-space-xs); overflow-wrap: anywhere; }
+.src { font-family: var(--so-mono); }
+.badge { white-space: nowrap; }
+.badge.ok { background: var(--so-ok-bg); color: var(--so-ok); }
+.badge.todo { background: var(--so-th); color: var(--so-sub); }
+.badge.unk { background: var(--so-warn-bg); color: var(--so-warn); }
 .status-list { list-style: none; padding: 0; margin: 0; }
-.status-list li { display: grid; grid-template-columns: 8.5em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.status-list .badge { justify-self: start; align-self: start; margin-top: 3px; }
+.status-list li { display: grid; grid-template-columns: 8.5em 1fr; gap: var(--so-space-md); padding: var(--so-space-md) 0; border-bottom: 1px solid var(--so-line); }
+.status-list .badge { justify-self: start; align-self: start; margin-top: var(--so-space-xs); }
 .status-name { margin: 0; font-weight: 600; }
-.status-result { margin: 0; color: var(--muted); font-size: 14px; }
-.more { margin: 12px 0 0; font-size: 14px; }
-.legend .badge { margin: 0 4px 0 12px; }
+.status-result { margin: 0; color: var(--so-sub); }
+.more { margin: var(--so-space-md) 0 0; }
+.legend .badge { margin: 0 var(--so-space-xs) 0 var(--so-space-md); }
 .legend .badge:first-child { margin-left: 0; }
 .plain { padding-left: 1.2em; }
-.cmd { margin: 12px 0; }
-.cmd-head { font-size: 14px; margin-bottom: 4px; }
-pre { margin: 0; padding: 10px 12px; background: var(--head); border: 1px solid var(--line); border-radius: 4px; overflow-x: auto; }
+.cmd { margin: var(--so-space-md) 0; }
+.cmd-head { margin-bottom: var(--so-space-xs); }
+pre.so-card { margin: 0; overflow-x: auto; }
 pre code { background: none; padding: 0; }
 @media (max-width: 800px) {
-  .top { flex-wrap: wrap; gap: 8px; padding: 10px 16px; position: static; }
+  .top { flex-wrap: wrap; gap: var(--so-space-sm); padding: var(--so-space-md) var(--so-space-lg); position: static; }
   .search { max-width: none; flex-basis: 100%; }
   .wrap { display: block; }
-  .toc { width: auto; position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--line); padding: 8px 16px; }
+  .toc { width: auto; position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--so-line); padding: var(--so-space-sm) var(--so-space-lg); }
   .toc summary { display: list-item; cursor: pointer; font-weight: 600; }
-  main { padding: 16px 16px 48px; }
+  main { padding: var(--so-space-lg) var(--so-space-lg) 48px; }
   dl { grid-template-columns: 1fr; gap: 0; }
-  dd { margin-bottom: 8px; }
-  .status-list li { grid-template-columns: 1fr; gap: 4px; }
+  dd { margin-bottom: var(--so-space-sm); }
+  .status-list li { grid-template-columns: 1fr; gap: var(--so-space-xs); }
 }
 .page[hidden] { display: none; }
 [id] { scroll-margin-top: 72px; }
@@ -105,7 +277,7 @@ pre code { background: none; padding: 0; }
 </head>
 <body>
 <header class="top">
-  <a class="site" href="#intro">注文の店 E2E テスト準備情報<span class="site-sub">テスト用の環境、アカウント、画面、データ、実行の方法</span></a>
+  <a class="site" href="#intro">注文の店 E2E テスト準備情報<span class="site-sub so-sub">テスト用の環境、アカウント、画面、データ、実行の方法</span></a>
   <div class="search">
     <label class="sr-only" for="q">キーワードで探す</label>
     <input id="q" type="search" placeholder="キーワードで探す" autocomplete="off">
@@ -115,10 +287,10 @@ pre code { background: none; padding: 0; }
 <div class="wrap">
   <details class="toc" id="toc" open>
     <summary>目次</summary>
-    <nav aria-label="目次">
+    <nav class="so-nav" aria-label="目次">
       <a class="home" href="#intro" data-page="intro">はじめに</a>
       
-      <p class="group">準備の状態</p>
+      <p class="group so-sub">準備の状態</p>
       <ul>
         
         <li><a href="#checks" data-page="checks">確認の方法</a></li>
@@ -127,7 +299,7 @@ pre code { background: none; padding: 0; }
         
       </ul>
       
-      <p class="group">実行と環境</p>
+      <p class="group so-sub">実行と環境</p>
       <ul>
         
         <li><a href="#first-setup" data-page="first-setup">初回の準備</a></li>
@@ -140,7 +312,7 @@ pre code { background: none; padding: 0; }
         
       </ul>
       
-      <p class="group">テストの対象</p>
+      <p class="group so-sub">テストの対象</p>
       <ul>
         
         <li><a href="#accounts" data-page="accounts">アカウント</a></li>
@@ -155,7 +327,7 @@ pre code { background: none; padding: 0; }
         
       </ul>
       
-      <p class="group">注意事項</p>
+      <p class="group so-sub">注意事項</p>
       <ul>
         
         <li><a href="#app-premises" data-page="app-premises">アプリの前提</a></li>
@@ -164,7 +336,7 @@ pre code { background: none; padding: 0; }
         
       </ul>
       
-      <p class="group">参考情報</p>
+      <p class="group so-sub">参考情報</p>
       <ul>
         
         <li><a href="#sources" data-page="sources">根拠</a></li>
@@ -180,7 +352,7 @@ pre code { background: none; padding: 0; }
   <main>
     <div class="page" id="page-intro" data-page="intro">
 <h1>注文の店 E2E テスト準備情報</h1>
-<p class="subtitle">テスト用の環境、アカウント、画面、データ、実行の方法</p>
+<p class="subtitle so-sub">テスト用の環境、アカウント、画面、データ、実行の方法</p>
 <p class="lead">注文の店 の E2E テスト(ブラウザで画面を操作して確かめるテスト)を行うために要る情報を、1 か所にまとめたものです。</p>
 
 <section class="section">
@@ -188,11 +360,11 @@ pre code { background: none; padding: 0; }
   <ul class="status-list">
     
     <li>
-      <span class="badge todo">まだ</span>
+      <span class="badge so-tag todo">まだ</span>
       <div>
         <p class="status-name">ログインできる</p>
         <p class="status-result">まだ実行していない</p>
-        <span class="evidence">根拠: <span class="src">README.md:1</span></span>
+        <span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span>
       </div>
     </li>
     
@@ -205,8 +377,8 @@ pre code { background: none; padding: 0; }
   <p>e2e のフォルダで実行します。テスト用の環境は、実行のたびに立てて、終わったら止めます。初めて実行するときは、先に<a href="#first-setup">初回の準備</a>をします。</p>
   
   <div class="cmd">
-    <div class="cmd-head"><span>すべてのテストを実行する</span> <span class="badge unk">確かめていない</span></div>
-    <pre><code>npm run e2e</code></pre>
+    <div class="cmd-head"><span>すべてのテストを実行する</span> <span class="badge so-tag unk">確かめていない</span></div>
+    <pre class="so-card"><code class="so-code">npm run e2e</code></pre>
   </div>
   
 </section>
@@ -228,14 +400,14 @@ pre code { background: none; padding: 0; }
 
 <section class="section">
   <h2>状態のバッジ</h2>
-  <p class="legend"><span class="badge ok">できている</span> 実行して確かめた <span class="badge todo">まだ</span> まだ作っていない <span class="badge unk">確かめていない</span> ファイルから書いたが、実行していない</p>
+  <p class="legend"><span class="badge so-tag ok">できている</span> 実行して確かめた <span class="badge so-tag todo">まだ</span> まだ作っていない <span class="badge so-tag unk">確かめていない</span> ファイルから書いたが、実行していない</p>
 </section>
 
     </div>
     
     <div class="page" id="page-environment" data-page="environment" hidden>
 
-<p class="crumb">実行と環境</p>
+<p class="crumb so-sub">実行と環境</p>
 <h1>環境</h1>
 
 <ul class="jump">
@@ -245,10 +417,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="environment--shape">
-  <h2>テスト用の環境の形 <span class="count">2 件</span></h2>
+  <h2>テスト用の環境の形 <span class="count so-sub">2 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -256,7 +428,7 @@ pre code { background: none; padding: 0; }
       
       <tr id="environment--shape-shape">
         
-        <td class="name">形<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">形<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>実行のたびに立てて止める</td>
         
@@ -264,9 +436,9 @@ pre code { background: none; padding: 0; }
       
       <tr id="environment--shape-runningUrl">
         
-        <td class="name">起動済みのときの応答を確かめる URL<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">起動済みのときの応答を確かめる URL<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>なし</code></td>
+        <td><code class="so-code">なし</code></td>
         
       </tr>
       
@@ -279,7 +451,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="environment--facts">
-  <h2>テスト用の環境の分け方 <span class="count">0 件</span></h2>
+  <h2>テスト用の環境の分け方 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -288,7 +460,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="environment--processes">
-  <h2>起動と停止 <span class="count">0 件</span></h2>
+  <h2>起動と停止 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -300,7 +472,7 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-login" data-page="login" hidden>
 
-<p class="crumb">実行と環境</p>
+<p class="crumb so-sub">実行と環境</p>
 <h1>ログイン</h1>
 
 <ul class="jump">
@@ -310,10 +482,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="login--urls">
-  <h2>ログインの URL <span class="count">2 件</span></h2>
+  <h2>ログインの URL <span class="count so-sub">2 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -321,17 +493,17 @@ pre code { background: none; padding: 0; }
       
       <tr id="login--urls-loginUrl">
         
-        <td class="name">ログインの画面の URL<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">ログインの画面の URL<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>/login</code></td>
+        <td><code class="so-code">/login</code></td>
         
       </tr>
       
       <tr id="login--urls-homeUrl">
         
-        <td class="name">ログインのあとの最初の画面の URL<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">ログインのあとの最初の画面の URL<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>/orders</code></td>
+        <td><code class="so-code">/orders</code></td>
         
       </tr>
       
@@ -344,7 +516,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="login--facts">
-  <h2>ログインの仕方 <span class="count">0 件</span></h2>
+  <h2>ログインの仕方 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -353,7 +525,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="login--elements">
-  <h2>ログインで使う部品 <span class="count">0 件</span></h2>
+  <h2>ログインで使う部品 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -365,20 +537,20 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-accounts" data-page="accounts" hidden>
 
-<p class="crumb">テストの対象</p>
+<p class="crumb so-sub">テストの対象</p>
 <h1>アカウント</h1>
 
 <ul class="jump">
-  <li><a href="#accounts--usersFile">利用者の定義のファイル</a></li><li><a href="#accounts--addMethod">テスト専用の利用者の足し方</a></li>
+  <li><a href="#accounts--usersFile">利用者の定義のファイル</a></li><li><a href="#accounts--addMethod">テスト専用の利用者の足し方</a></li><li><a href="#accounts--roles">役割の一覧</a></li>
 </ul>
 
 
 
 <section class="section" id="accounts--usersFile">
-  <h2>利用者の定義のファイル <span class="count">1 件</span></h2>
+  <h2>利用者の定義のファイル <span class="count so-sub">1 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -386,9 +558,9 @@ pre code { background: none; padding: 0; }
       
       <tr id="accounts--usersFile-usersFile">
         
-        <td class="name">利用者の定義のファイル<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">利用者の定義のファイル<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>e2e/secrets/users.env</code></td>
+        <td><code class="so-code">e2e/secrets/users.env</code></td>
         
       </tr>
       
@@ -401,10 +573,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="accounts--addMethod">
-  <h2>テスト専用の利用者の足し方 <span class="count">1 件</span></h2>
+  <h2>テスト専用の利用者の足し方 <span class="count so-sub">1 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -412,9 +584,43 @@ pre code { background: none; padding: 0; }
       
       <tr id="accounts--addMethod-addMethod">
         
-        <td class="name">テスト専用の利用者の足し方<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">テスト専用の利用者の足し方<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>e2e の seed で足す</td>
+        
+      </tr>
+      
+    </tbody>
+  </table>
+  </div>
+  
+</section>
+
+
+
+<section class="section" id="accounts--roles">
+  <h2>役割の一覧 <span class="count so-sub">2 件</span></h2>
+  
+  <div class="table-wrap">
+  <table class="so-table">
+    <thead><tr>
+      <th scope="col">役割</th><th scope="col">できる仕事</th>
+    </tr></thead>
+    <tbody>
+      
+      <tr id="accounts--roles-role-1">
+        
+        <td class="name">店員<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
+        
+        <td>注文の一覧を見て、注文を受け付ける</td>
+        
+      </tr>
+      
+      <tr id="accounts--roles-role-2">
+        
+        <td class="name">店長<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
+        
+        <td>店員の仕事に加えて、注文を取り消せる</td>
         
       </tr>
       
@@ -430,7 +636,7 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-screens" data-page="screens" hidden>
 
-<p class="crumb">テストの対象</p>
+<p class="crumb so-sub">テストの対象</p>
 <h1>画面</h1>
 
 <ul class="jump">
@@ -440,10 +646,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="screens--language">
-  <h2>画面の言語 <span class="count">2 件</span></h2>
+  <h2>画面の言語 <span class="count so-sub">2 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -451,17 +657,17 @@ pre code { background: none; padding: 0; }
       
       <tr id="screens--language-locale">
         
-        <td class="name">画面の言語<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">画面の言語<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>ja-JP</code></td>
+        <td><code class="so-code">ja-JP</code></td>
         
       </tr>
       
       <tr id="screens--language-configSpec">
         
-        <td class="name">e2e.config.ts での指定<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">e2e.config.ts での指定<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>web({ browser: &#39;chromium&#39;, locale: &#39;ja-JP&#39; })</code></td>
+        <td><code class="so-code">web({ browser: &#39;chromium&#39;, locale: &#39;ja-JP&#39; })</code></td>
         
       </tr>
       
@@ -474,10 +680,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="screens--facts">
-  <h2>画面の道筋 <span class="count">1 件</span></h2>
+  <h2>画面の道筋 <span class="count so-sub">1 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -485,7 +691,7 @@ pre code { background: none; padding: 0; }
       
       <tr id="screens--facts-path-head">
         
-        <td class="name">公開パスの頭<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">公開パスの頭<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>なし</td>
         
@@ -500,7 +706,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="screens--screens">
-  <h2>画面の一覧 <span class="count">0 件</span></h2>
+  <h2>画面の一覧 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -509,7 +715,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="screens--caseScreens">
-  <h2>テストケースに出る画面 <span class="count">0 件</span></h2>
+  <h2>テストケースに出る画面 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -521,16 +727,16 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-components" data-page="components" hidden>
 
-<p class="crumb">テストの対象</p>
+<p class="crumb so-sub">テストの対象</p>
 <h1>画面の部品</h1>
 
 
 
 <section class="section" id="components--components">
-  <h2>画面の標準の部品の作りと待ち方と注意すべき動き <span class="count">5 件</span></h2>
+  <h2>画面の標準の部品の作りと待ち方と注意すべき動き <span class="count so-sub">5 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">部品</th><th scope="col">作り</th><th scope="col">ロケーター</th><th scope="col">待ち方</th><th scope="col">注意すべき動き</th>
     </tr></thead>
@@ -538,11 +744,11 @@ pre code { background: none; padding: 0; }
       
       <tr id="components--components-c0">
         
-        <td class="name">マウスを重ねると出る操作<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">マウスを重ねると出る操作<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>画面の中の部品</td>
         
-        <td><code>getByRole(&#39;button&#39;)</code></td>
+        <td><code class="so-code">getByRole(&#39;button&#39;)</code></td>
         
         <td>出るまで待つ</td>
         
@@ -552,11 +758,11 @@ pre code { background: none; padding: 0; }
       
       <tr id="components--components-c1">
         
-        <td class="name">確認のダイアログ<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">確認のダイアログ<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>画面の中の部品</td>
         
-        <td><code>getByRole(&#39;button&#39;)</code></td>
+        <td><code class="so-code">getByRole(&#39;button&#39;)</code></td>
         
         <td>出るまで待つ</td>
         
@@ -566,11 +772,11 @@ pre code { background: none; padding: 0; }
       
       <tr id="components--components-c2">
         
-        <td class="name">遅れて出る表示<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">遅れて出る表示<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>画面の中の部品</td>
         
-        <td><code>getByRole(&#39;button&#39;)</code></td>
+        <td><code class="so-code">getByRole(&#39;button&#39;)</code></td>
         
         <td>出るまで待つ</td>
         
@@ -580,11 +786,11 @@ pre code { background: none; padding: 0; }
       
       <tr id="components--components-c3">
         
-        <td class="name">表示し終わったことの見分け方<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">表示し終わったことの見分け方<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>画面の中の部品</td>
         
-        <td><code>getByRole(&#39;button&#39;)</code></td>
+        <td><code class="so-code">getByRole(&#39;button&#39;)</code></td>
         
         <td>出るまで待つ</td>
         
@@ -594,11 +800,11 @@ pre code { background: none; padding: 0; }
       
       <tr id="components--components-c4">
         
-        <td class="name">一覧を絞り込む操作<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">一覧を絞り込む操作<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>画面の中の部品</td>
         
-        <td><code>getByRole(&#39;button&#39;)</code></td>
+        <td><code class="so-code">getByRole(&#39;button&#39;)</code></td>
         
         <td>出るまで待つ</td>
         
@@ -618,7 +824,7 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-data" data-page="data" hidden>
 
-<p class="crumb">テストの対象</p>
+<p class="crumb so-sub">テストの対象</p>
 <h1>データ</h1>
 
 <ul class="jump">
@@ -628,7 +834,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--kinds">
-  <h2>データの作り方 <span class="count">0 件</span></h2>
+  <h2>データの作り方 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -637,10 +843,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--db">
-  <h2>テスト用の DB の操作 <span class="count">4 件</span></h2>
+  <h2>テスト用の DB の操作 <span class="count so-sub">4 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -648,7 +854,7 @@ pre code { background: none; padding: 0; }
       
       <tr id="data--db-kind">
         
-        <td class="name">DB の種類<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">DB の種類<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>sqlite</td>
         
@@ -656,25 +862,25 @@ pre code { background: none; padding: 0; }
       
       <tr id="data--db-command">
         
-        <td class="name">DB に入るコマンド<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">DB に入るコマンド<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>sqlite3 work/.e2e-db/test.db</code></td>
+        <td><code class="so-code">sqlite3 work/.e2e-db/test.db</code></td>
         
       </tr>
       
       <tr id="data--db-checkColumn">
         
-        <td class="name">確かめに使う表と列<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">確かめに使う表と列<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>orders: note</code></td>
+        <td><code class="so-code">orders: note</code></td>
         
       </tr>
       
       <tr id="data--db-marker">
         
-        <td class="name">目印<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">目印<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>E2E-</code></td>
+        <td><code class="so-code">E2E-</code></td>
         
       </tr>
       
@@ -687,10 +893,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--counting">
-  <h2>件数の数え方 <span class="count">2 件</span></h2>
+  <h2>件数の数え方 <span class="count so-sub">2 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">項目</th><th scope="col">中身</th>
     </tr></thead>
@@ -698,17 +904,17 @@ pre code { background: none; padding: 0; }
       
       <tr id="data--counting-listQuery">
         
-        <td class="name">表の一覧を取る問い合わせ<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">表の一覧を取る問い合わせ<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>SELECT name FROM sqlite_master WHERE type = &#39;table&#39;</code></td>
+        <td><code class="so-code">SELECT name FROM sqlite_master WHERE type = &#39;table&#39;</code></td>
         
       </tr>
       
       <tr id="data--counting-dbFile">
         
-        <td class="name">DB のファイル<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">DB のファイル<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>なし</code></td>
+        <td><code class="so-code">なし</code></td>
         
       </tr>
       
@@ -721,7 +927,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--cleanupRows">
-  <h2>数える前に消す行 <span class="count">0 件</span></h2>
+  <h2>数える前に消す行 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -730,7 +936,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--dbAccess">
-  <h2>DB の操作の決まり <span class="count">0 件</span></h2>
+  <h2>DB の操作の決まり <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -739,7 +945,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--states">
-  <h2>データの状態の作り方 <span class="count">0 件</span></h2>
+  <h2>データの状態の作り方 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -748,7 +954,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="data--requiredData">
-  <h2>要るデータ <span class="count">0 件</span></h2>
+  <h2>要るデータ <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -760,13 +966,13 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-app-premises" data-page="app-premises" hidden>
 
-<p class="crumb">注意事項</p>
+<p class="crumb so-sub">注意事項</p>
 <h1>アプリの前提</h1>
 
 
 
 <section class="section" id="app-premises--premises">
-  <h2>製品の前提 <span class="count">0 件</span></h2>
+  <h2>製品の前提 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -778,7 +984,7 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-running" data-page="running" hidden>
 
-<p class="crumb">実行と環境</p>
+<p class="crumb so-sub">実行と環境</p>
 <h1>テストの実行</h1>
 
 <ul class="jump">
@@ -788,10 +994,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="running--commands">
-  <h2>テストを実行するコマンド <span class="count">1 件</span></h2>
+  <h2>テストを実行するコマンド <span class="count so-sub">1 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">すること</th><th scope="col">コマンド</th><th scope="col">実行するフォルダ</th><th scope="col">実行したか</th>
     </tr></thead>
@@ -799,13 +1005,13 @@ pre code { background: none; padding: 0; }
       
       <tr id="running--commands-run-all">
         
-        <td class="name">すべてのテストを実行する<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">すべてのテストを実行する<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><code>npm run e2e</code></td>
+        <td><code class="so-code">npm run e2e</code></td>
         
         <td>e2e</td>
         
-        <td><span class="badge unk">確かめていない</span></td>
+        <td><span class="badge so-tag unk">確かめていない</span></td>
         
       </tr>
       
@@ -818,7 +1024,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="running--rules">
-  <h2>実行するときの決まり <span class="count">0 件</span></h2>
+  <h2>実行するときの決まり <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -827,7 +1033,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="running--outsideSandbox">
-  <h2>サンドボックスの外で実行する操作 <span class="count">0 件</span></h2>
+  <h2>サンドボックスの外で実行する操作 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -839,16 +1045,16 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-sources" data-page="sources" hidden>
 
-<p class="crumb">参考情報</p>
+<p class="crumb so-sub">参考情報</p>
 <h1>根拠</h1>
 
 
 
 <section class="section" id="sources--files">
-  <h2>読んだファイルの一覧 <span class="count">1 件</span></h2>
+  <h2>読んだファイルの一覧 <span class="count so-sub">1 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">パス</th><th scope="col">書いてあること</th><th scope="col">ファイル</th>
     </tr></thead>
@@ -856,11 +1062,11 @@ pre code { background: none; padding: 0; }
       
       <tr id="sources--files-readme">
         
-        <td class="name">README.md<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">README.md<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
         <td>起動の手順</td>
         
-        <td><code>README.md</code></td>
+        <td><code class="so-code">README.md</code></td>
         
       </tr>
       
@@ -876,13 +1082,13 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-locations" data-page="locations" hidden>
 
-<p class="crumb">参考情報</p>
+<p class="crumb so-sub">参考情報</p>
 <h1>情報の置き場所</h1>
 
 
 
 <section class="section" id="locations--locations">
-  <h2>結果と設定のファイル <span class="count">0 件</span></h2>
+  <h2>結果と設定のファイル <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -894,7 +1100,7 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-first-setup" data-page="first-setup" hidden>
 
-<p class="crumb">実行と環境</p>
+<p class="crumb so-sub">実行と環境</p>
 <h1>初回の準備</h1>
 
 <ul class="jump">
@@ -904,7 +1110,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="first-setup--prerequisites">
-  <h2>前提 <span class="count">0 件</span></h2>
+  <h2>前提 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -913,7 +1119,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="first-setup--steps">
-  <h2>初めて実行する前に実行するコマンド <span class="count">0 件</span></h2>
+  <h2>初めて実行する前に実行するコマンド <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -925,13 +1131,13 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-dependencies" data-page="dependencies" hidden>
 
-<p class="crumb">テストの対象</p>
+<p class="crumb so-sub">テストの対象</p>
 <h1>依存と外部サービス</h1>
 
 
 
 <section class="section" id="dependencies--deps">
-  <h2>依存と外部サービス <span class="count">0 件</span></h2>
+  <h2>依存と外部サービス <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -943,13 +1149,13 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-initial-state" data-page="initial-state" hidden>
 
-<p class="crumb">準備の状態</p>
+<p class="crumb so-sub">準備の状態</p>
 <h1>既知の初期状態</h1>
 
 
 
 <section class="section" id="initial-state--facts">
-  <h2>実行を始めたときの DB とアカウント <span class="count">0 件</span></h2>
+  <h2>実行を始めたときの DB とアカウント <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -961,7 +1167,7 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-checks" data-page="checks" hidden>
 
-<p class="crumb">準備の状態</p>
+<p class="crumb so-sub">準備の状態</p>
 <h1>確認の方法</h1>
 
 <ul class="jump">
@@ -971,10 +1177,10 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="checks--checks">
-  <h2>準備の状況 <span class="count">1 件</span></h2>
+  <h2>準備の状況 <span class="count so-sub">1 件</span></h2>
   
   <div class="table-wrap">
-  <table>
+  <table class="so-table">
     <thead><tr>
       <th scope="col">確かめること</th><th scope="col">状態</th><th scope="col">確かめた結果</th>
     </tr></thead>
@@ -982,9 +1188,9 @@ pre code { background: none; padding: 0; }
       
       <tr id="checks--checks-login">
         
-        <td class="name">ログインできる<span class="evidence">根拠: <span class="src">README.md:1</span></span></td>
+        <td class="name">ログインできる<span class="evidence so-sub">根拠: <span class="src">README.md:1</span></span></td>
         
-        <td><span class="badge todo">まだ</span></td>
+        <td><span class="badge so-tag todo">まだ</span></td>
         
         <td>まだ実行していない</td>
         
@@ -999,7 +1205,7 @@ pre code { background: none; padding: 0; }
 
 
 <section class="section" id="checks--next">
-  <h2>このあとにすること <span class="count">0 件</span></h2>
+  <h2>このあとにすること <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -1011,13 +1217,13 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-pitfalls" data-page="pitfalls" hidden>
 
-<p class="crumb">注意事項</p>
+<p class="crumb so-sub">注意事項</p>
 <h1>つまずきやすい点</h1>
 
 
 
 <section class="section" id="pitfalls--pitfalls">
-  <h2>気を付けること <span class="count">0 件</span></h2>
+  <h2>気を付けること <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -1029,13 +1235,13 @@ pre code { background: none; padding: 0; }
     
     <div class="page" id="page-glossary" data-page="glossary" hidden>
 
-<p class="crumb">参考情報</p>
+<p class="crumb so-sub">参考情報</p>
 <h1>用語</h1>
 
 
 
 <section class="section" id="glossary--terms">
-  <h2>この準備情報で使う言葉 <span class="count">0 件</span></h2>
+  <h2>この準備情報で使う言葉 <span class="count so-sub">0 件</span></h2>
   
   <p class="empty">行なし</p>
   
@@ -3077,7 +3283,7 @@ window.SEARCH_TOKENIZE = function (text) {
   return out;
 };
 window.SEARCH_FIELDS = ["name","text"];
-window.SEARCH_INDEX = {"documentCount":23,"nextId":23,"documentIds":{"0":"environment--shape-shape","1":"environment--shape-runningUrl","2":"login--urls-loginUrl","3":"login--urls-homeUrl","4":"accounts--usersFile-usersFile","5":"accounts--addMethod-addMethod","6":"screens--language-locale","7":"screens--language-configSpec","8":"screens--facts-path-head","9":"components--components-c0","10":"components--components-c1","11":"components--components-c2","12":"components--components-c3","13":"components--components-c4","14":"data--db-kind","15":"data--db-command","16":"data--db-checkColumn","17":"data--db-marker","18":"data--counting-listQuery","19":"data--counting-dbFile","20":"running--commands-run-all","21":"sources--files-readme","22":"checks--checks-login"},"fieldIds":{"name":0,"text":1},"fieldLength":{"0":[1,11],"1":[15,1],"2":[8,1],"3":[14,1],"4":[10,4],"5":[12,5],"6":[4,2],"7":[6,6],"8":[5,1],"9":[11,14],"10":[7,14],"11":[6,14],"12":[13,14],"13":[8,14],"14":[3,1],"15":[7,5],"16":[8,2],"17":[1,1],"18":[11,7],"19":[5,1],"20":[11,9],"21":[2,6],"22":[6,8]},"averageFieldLength":[7.565217391304348,6.173913043478261],"storedFields":{"0":{"name":"形","category":"環境","url":"#environment--shape-shape"},"1":{"name":"起動済みのときの応答を確かめる URL","category":"環境","url":"#environment--shape-runningUrl"},"2":{"name":"ログインの画面の URL","category":"ログイン","url":"#login--urls-loginUrl"},"3":{"name":"ログインのあとの最初の画面の URL","category":"ログイン","url":"#login--urls-homeUrl"},"4":{"name":"利用者の定義のファイル","category":"アカウント","url":"#accounts--usersFile-usersFile"},"5":{"name":"テスト専用の利用者の足し方","category":"アカウント","url":"#accounts--addMethod-addMethod"},"6":{"name":"画面の言語","category":"画面","url":"#screens--language-locale"},"7":{"name":"e2e.config.ts での指定","category":"画面","url":"#screens--language-configSpec"},"8":{"name":"公開パスの頭","category":"画面","url":"#screens--facts-path-head"},"9":{"name":"マウスを重ねると出る操作","category":"画面の部品","url":"#components--components-c0"},"10":{"name":"確認のダイアログ","category":"画面の部品","url":"#components--components-c1"},"11":{"name":"遅れて出る表示","category":"画面の部品","url":"#components--components-c2"},"12":{"name":"表示し終わったことの見分け方","category":"画面の部品","url":"#components--components-c3"},"13":{"name":"一覧を絞り込む操作","category":"画面の部品","url":"#components--components-c4"},"14":{"name":"DB の種類","category":"データ","url":"#data--db-kind"},"15":{"name":"DB に入るコマンド","category":"データ","url":"#data--db-command"},"16":{"name":"確かめに使う表と列","category":"データ","url":"#data--db-checkColumn"},"17":{"name":"目印","category":"データ","url":"#data--db-marker"},"18":{"name":"表の一覧を取る問い合わせ","category":"データ","url":"#data--counting-listQuery"},"19":{"name":"DB のファイル","category":"データ","url":"#data--counting-dbFile"},"20":{"name":"すべてのテストを実行する","category":"テストの実行","url":"#running--commands-run-all"},"21":{"name":"README.md","category":"根拠","url":"#sources--files-readme"},"22":{"name":"ログインできる","category":"確認の方法","url":"#checks--checks-login"}},"dirtCount":0,"index":[["だ実",{"1":{"22":1}}],["まだ",{"1":{"22":2}}],["まで",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["きる",{"0":{"22":1}}],["きの",{"0":{"1":1}}],["手順",{"1":{"21":1}}],["動の",{"1":{"21":1}}],["動済",{"0":{"1":1}}],["md",{"0":{"21":1},"1":{"21":1}}],["readme",{"0":{"21":1},"1":{"21":1}}],["run",{"1":{"20":1}}],["ない",{"1":{"20":1,"22":1}}],["なし",{"1":{"1":1,"8":1,"9":1,"10":1,"11":1,"12":1,"13":1,"19":1}}],["いな",{"1":{"20":1,"22":1}}],["い合",{"0":{"18":1}}],["する",{"0":{"20":1}}],["すべ",{"0":{"20":1}}],["行し",{"1":{"22":1}}],["行す",{"0":{"20":1}}],["行の",{"1":{"0":1}}],["トを",{"0":{"20":1}}],["ト専",{"0":{"5":1}}],["べて",{"0":{"20":1}}],["from",{"1":{"18":1}}],["npm",{"1":{"20":1}}],["name",{"1":{"18":1}}],["note",{"1":{"16":1}}],["わせ",{"0":{"18":1}}],["わっ",{"0":{"12":1}}],["合わ",{"0":{"18":1}}],["問い",{"0":{"18":1}}],["取る",{"0":{"18":1}}],["目印",{"0":{"17":1}}],["表の",{"0":{"18":1}}],["表と",{"0":{"16":1}}],["表示",{"0":{"11":1,"12":1}}],["う表",{"0":{"16":1}}],["使う",{"0":{"16":1}}],["めて",{"1":{"20":1}}],["めに",{"0":{"16":1}}],["める",{"0":{"1":1},"1":{"0":1}}],["table",{"1":{"18":1}}],["type",{"1":{"18":1}}],["test",{"1":{"15":1}}],["ts",{"0":{"7":1}}],["where",{"1":{"18":1}}],["work",{"1":{"15":1}}],["web",{"1":{"7":1}}],["ンで",{"0":{"22":1}}],["ンド",{"0":{"15":1}}],["ンの",{"0":{"2":1,"3":1}}],["マン",{"0":{"15":1}}],["マウ",{"0":{"9":1}}],["コマ",{"0":{"15":1}}],["入る",{"0":{"15":1}}],["に使",{"0":{"16":1}}],["に入",{"0":{"15":1}}],["に立",{"1":{"0":1}}],["sqlite_master",{"1":{"18":1}}],["sqlite3",{"1":{"15":1}}],["sqlite",{"1":{"14":1}}],["select",{"1":{"18":1}}],["seed",{"1":{"5":1}}],["secrets",{"1":{"4":1}}],["種類",{"0":{"14":1}}],["db",{"0":{"14":1,"15":1,"19":1},"1":{"15":2}}],["む操",{"0":{"13":1}}],["込む",{"0":{"13":1}}],["り込",{"0":{"13":1}}],["絞り",{"0":{"13":1}}],["覧を",{"0":{"13":1,"18":1}}],["一覧",{"0":{"13":1,"18":1}}],["け方",{"0":{"12":1}}],["分け",{"0":{"12":1}}],["見分",{"0":{"12":1}}],["こと",{"0":{"12":1}}],["たこ",{"0":{"12":1}}],["たび",{"1":{"0":1}}],["った",{"0":{"12":1}}],["終わ",{"0":{"12":1}}],["して",{"1":{"22":1}}],["し終",{"0":{"12":1}}],["し方",{"0":{"5":1}}],["示し",{"0":{"12":1}}],["れて",{"0":{"11":1}}],["遅れ",{"0":{"11":1}}],["アロ",{"0":{"10":1}}],["ダイ",{"0":{"10":1}}],["認の",{"0":{"10":1}}],["確認",{"0":{"10":1}}],["確か",{"0":{"1":1,"16":1},"1":{"20":1}}],["待つ",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["button",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["browser",{"1":{"7":1}}],["getbyrole",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["部品",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["中の",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["操作",{"0":{"9":1,"13":1}}],["る問",{"0":{"18":1}}],["るコ",{"0":{"15":1}}],["る表",{"0":{"11":1}}],["るま",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["る操",{"0":{"9":1}}],["ると",{"0":{"9":1}}],["出る",{"0":{"9":1,"11":1},"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["ねる",{"0":{"9":1}}],["重ね",{"0":{"9":1}}],["を実",{"0":{"20":1}}],["を取",{"0":{"18":1}}],["を絞",{"0":{"13":1}}],["を重",{"0":{"9":1}}],["を確",{"0":{"1":1}}],["ウス",{"0":{"9":1}}],["スを",{"0":{"9":1}}],["スの",{"0":{"8":1}}],["スト",{"0":{"5":1,"20":1}}],["パス",{"0":{"8":1}}],["開パ",{"0":{"8":1}}],["公開",{"0":{"8":1}}],["locale",{"1":{"7":1}}],["login",{"1":{"2":1}}],["chromium",{"1":{"7":1}}],["config",{"0":{"7":1}}],["指定",{"0":{"7":1}}],["でき",{"0":{"22":1}}],["で待",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["での",{"0":{"7":1}}],["で足",{"1":{"5":1}}],["jp",{"1":{"6":1,"7":1}}],["ja",{"1":{"6":1,"7":1}}],["言語",{"0":{"6":1}}],["足す",{"1":{"5":1}}],["足し",{"0":{"5":1}}],["用の",{"0":{"5":1}}],["用者",{"0":{"4":1,"5":1}}],["専用",{"0":{"5":1}}],["テス",{"0":{"5":1,"20":1}}],["env",{"1":{"4":1}}],["e2e",{"0":{"7":1},"1":{"4":1,"5":1,"15":1,"17":1,"20":2}}],["users",{"1":{"4":1}}],["url",{"0":{"1":1,"2":1,"3":1}}],["イア",{"0":{"10":1}}],["イル",{"0":{"4":1,"19":1}}],["イン",{"0":{"2":1,"3":1,"22":1}}],["ァイ",{"0":{"4":1,"19":1}}],["ファ",{"0":{"4":1,"19":1}}],["義の",{"0":{"4":1}}],["定義",{"0":{"4":1}}],["者の",{"0":{"4":1,"5":1}}],["利用",{"0":{"4":1,"5":1}}],["orders",{"1":{"3":1,"16":1}}],["初の",{"0":{"3":1}}],["最初",{"0":{"3":1}}],["と列",{"0":{"16":1}}],["と出",{"0":{"9":1}}],["との",{"0":{"3":1,"12":1}}],["とき",{"0":{"1":1}}],["あと",{"0":{"3":1}}],["面の",{"0":{"2":1,"3":1,"6":1},"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["画面",{"0":{"2":1,"3":1,"6":1},"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["グイ",{"0":{"2":1,"3":1,"22":1}}],["ログ",{"0":{"2":1,"3":1,"10":1,"22":1}}],["かめ",{"0":{"1":1,"16":1},"1":{"20":1}}],["答を",{"0":{"1":1}}],["応答",{"0":{"1":1}}],["の手",{"1":{"21":1}}],["のテ",{"0":{"20":1}}],["の一",{"0":{"18":1}}],["の種",{"0":{"14":1}}],["の見",{"0":{"12":1}}],["のダ",{"0":{"10":1}}],["の部",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["の中",{"1":{"9":1,"10":1,"11":1,"12":1,"13":1}}],["の頭",{"0":{"8":1}}],["の指",{"0":{"7":1}}],["の言",{"0":{"6":1}}],["の",{"1":{"5":1}}],["の足",{"0":{"5":1}}],["の利",{"0":{"5":1}}],["のフ",{"0":{"4":1,"19":1}}],["の定",{"0":{"4":1}}],["の最",{"0":{"3":1}}],["のあ",{"0":{"3":1}}],["の画",{"0":{"2":1,"3":1}}],["の応",{"0":{"1":1}}],["のと",{"0":{"1":1}}],["のた",{"1":{"0":1}}],["みの",{"0":{"1":1}}],["済み",{"0":{"1":1}}],["起動",{"0":{"1":1},"1":{"21":1}}],["止め",{"1":{"0":1}}],["てい",{"1":{"20":1,"22":1}}],["ての",{"0":{"20":1}}],["て出",{"0":{"11":1}}],["て止",{"1":{"0":1}}],["てて",{"1":{"0":1}}],["立て",{"1":{"0":1}}],["びに",{"1":{"0":1}}],["実行",{"0":{"20":1},"1":{"0":1,"22":1}}],["形",{"0":{"0":1}}]],"serializationVersion":2};
+window.SEARCH_INDEX = {"documentCount":25,"nextId":25,"documentIds":{"0":"environment--shape-shape","1":"environment--shape-runningUrl","2":"login--urls-loginUrl","3":"login--urls-homeUrl","4":"accounts--usersFile-usersFile","5":"accounts--addMethod-addMethod","6":"accounts--roles-role-1","7":"accounts--roles-role-2","8":"screens--language-locale","9":"screens--language-configSpec","10":"screens--facts-path-head","11":"components--components-c0","12":"components--components-c1","13":"components--components-c2","14":"components--components-c3","15":"components--components-c4","16":"data--db-kind","17":"data--db-command","18":"data--db-checkColumn","19":"data--db-marker","20":"data--counting-listQuery","21":"data--counting-dbFile","22":"running--commands-run-all","23":"sources--files-readme","24":"checks--checks-login"},"fieldIds":{"name":0,"text":1},"fieldLength":{"0":[1,11],"1":[15,1],"2":[8,1],"3":[14,1],"4":[10,4],"5":[12,5],"6":[1,13],"7":[1,15],"8":[4,2],"9":[6,6],"10":[5,1],"11":[11,14],"12":[7,14],"13":[6,14],"14":[13,14],"15":[8,14],"16":[3,1],"17":[7,5],"18":[8,2],"19":[1,1],"20":[11,7],"21":[5,1],"22":[11,9],"23":[2,6],"24":[6,8]},"averageFieldLength":[7.04,6.8],"storedFields":{"0":{"name":"形","category":"環境","url":"#environment--shape-shape"},"1":{"name":"起動済みのときの応答を確かめる URL","category":"環境","url":"#environment--shape-runningUrl"},"2":{"name":"ログインの画面の URL","category":"ログイン","url":"#login--urls-loginUrl"},"3":{"name":"ログインのあとの最初の画面の URL","category":"ログイン","url":"#login--urls-homeUrl"},"4":{"name":"利用者の定義のファイル","category":"アカウント","url":"#accounts--usersFile-usersFile"},"5":{"name":"テスト専用の利用者の足し方","category":"アカウント","url":"#accounts--addMethod-addMethod"},"6":{"name":"店員","category":"アカウント","url":"#accounts--roles-role-1"},"7":{"name":"店長","category":"アカウント","url":"#accounts--roles-role-2"},"8":{"name":"画面の言語","category":"画面","url":"#screens--language-locale"},"9":{"name":"e2e.config.ts での指定","category":"画面","url":"#screens--language-configSpec"},"10":{"name":"公開パスの頭","category":"画面","url":"#screens--facts-path-head"},"11":{"name":"マウスを重ねると出る操作","category":"画面の部品","url":"#components--components-c0"},"12":{"name":"確認のダイアログ","category":"画面の部品","url":"#components--components-c1"},"13":{"name":"遅れて出る表示","category":"画面の部品","url":"#components--components-c2"},"14":{"name":"表示し終わったことの見分け方","category":"画面の部品","url":"#components--components-c3"},"15":{"name":"一覧を絞り込む操作","category":"画面の部品","url":"#components--components-c4"},"16":{"name":"DB の種類","category":"データ","url":"#data--db-kind"},"17":{"name":"DB に入るコマンド","category":"データ","url":"#data--db-command"},"18":{"name":"確かめに使う表と列","category":"データ","url":"#data--db-checkColumn"},"19":{"name":"目印","category":"データ","url":"#data--db-marker"},"20":{"name":"表の一覧を取る問い合わせ","category":"データ","url":"#data--counting-listQuery"},"21":{"name":"DB のファイル","category":"データ","url":"#data--counting-dbFile"},"22":{"name":"すべてのテストを実行する","category":"テストの実行","url":"#running--commands-run-all"},"23":{"name":"README.md","category":"根拠","url":"#sources--files-readme"},"24":{"name":"ログインできる","category":"確認の方法","url":"#checks--checks-login"}},"dirtCount":0,"index":[["だ実",{"1":{"24":1}}],["まだ",{"1":{"24":2}}],["まで",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["きる",{"0":{"24":1}}],["きの",{"0":{"1":1}}],["手順",{"1":{"23":1}}],["動の",{"1":{"23":1}}],["動済",{"0":{"1":1}}],["md",{"0":{"23":1},"1":{"23":1}}],["readme",{"0":{"23":1},"1":{"23":1}}],["run",{"1":{"22":1}}],["ない",{"1":{"22":1,"24":1}}],["なし",{"1":{"1":1,"10":1,"11":1,"12":1,"13":1,"14":1,"15":1,"21":1}}],["いな",{"1":{"22":1,"24":1}}],["い合",{"0":{"20":1}}],["する",{"0":{"22":1}}],["すべ",{"0":{"22":1}}],["行し",{"1":{"24":1}}],["行す",{"0":{"22":1}}],["行の",{"1":{"0":1}}],["トを",{"0":{"22":1}}],["ト専",{"0":{"5":1}}],["べて",{"0":{"22":1}}],["from",{"1":{"20":1}}],["npm",{"1":{"22":1}}],["name",{"1":{"20":1}}],["note",{"1":{"18":1}}],["わせ",{"0":{"20":1}}],["わっ",{"0":{"14":1}}],["合わ",{"0":{"20":1}}],["問い",{"0":{"20":1}}],["取る",{"0":{"20":1}}],["取り",{"1":{"7":1}}],["目印",{"0":{"19":1}}],["表の",{"0":{"20":1}}],["表と",{"0":{"18":1}}],["表示",{"0":{"13":1,"14":1}}],["う表",{"0":{"18":1}}],["使う",{"0":{"18":1}}],["めて",{"1":{"22":1}}],["めに",{"0":{"18":1}}],["める",{"0":{"1":1},"1":{"0":1}}],["table",{"1":{"20":1}}],["type",{"1":{"20":1}}],["test",{"1":{"17":1}}],["ts",{"0":{"9":1}}],["where",{"1":{"20":1}}],["work",{"1":{"17":1}}],["web",{"1":{"9":1}}],["ンで",{"0":{"24":1}}],["ンド",{"0":{"17":1}}],["ンの",{"0":{"2":1,"3":1}}],["マン",{"0":{"17":1}}],["マウ",{"0":{"11":1}}],["コマ",{"0":{"17":1}}],["入る",{"0":{"17":1}}],["sqlite_master",{"1":{"20":1}}],["sqlite3",{"1":{"17":1}}],["sqlite",{"1":{"16":1}}],["select",{"1":{"20":1}}],["seed",{"1":{"5":1}}],["secrets",{"1":{"4":1}}],["種類",{"0":{"16":1}}],["db",{"0":{"16":1,"17":1,"21":1},"1":{"17":2}}],["む操",{"0":{"15":1}}],["込む",{"0":{"15":1}}],["り込",{"0":{"15":1}}],["り消",{"1":{"7":1}}],["絞り",{"0":{"15":1}}],["分け",{"0":{"14":1}}],["見分",{"0":{"14":1}}],["見て",{"1":{"6":1}}],["こと",{"0":{"14":1}}],["たこ",{"0":{"14":1}}],["たび",{"1":{"0":1}}],["った",{"0":{"14":1}}],["終わ",{"0":{"14":1}}],["して",{"1":{"24":1}}],["し終",{"0":{"14":1}}],["し方",{"0":{"5":1}}],["示し",{"0":{"14":1}}],["れて",{"0":{"13":1}}],["遅れ",{"0":{"13":1}}],["アロ",{"0":{"12":1}}],["ダイ",{"0":{"12":1}}],["認の",{"0":{"12":1}}],["確認",{"0":{"12":1}}],["確か",{"0":{"1":1,"18":1},"1":{"22":1}}],["待つ",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["button",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["browser",{"1":{"9":1}}],["getbyrole",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["部品",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["中の",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["操作",{"0":{"11":1,"15":1}}],["る問",{"0":{"20":1}}],["るコ",{"0":{"17":1}}],["る表",{"0":{"13":1}}],["るま",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["る操",{"0":{"11":1}}],["ると",{"0":{"11":1}}],["出る",{"0":{"11":1,"13":1},"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["ねる",{"0":{"11":1}}],["重ね",{"0":{"11":1}}],["ウス",{"0":{"11":1}}],["スを",{"0":{"11":1}}],["スの",{"0":{"10":1}}],["スト",{"0":{"5":1,"22":1}}],["パス",{"0":{"10":1}}],["開パ",{"0":{"10":1}}],["公開",{"0":{"10":1}}],["locale",{"1":{"9":1}}],["login",{"1":{"2":1}}],["chromium",{"1":{"9":1}}],["config",{"0":{"9":1}}],["指定",{"0":{"9":1}}],["でき",{"0":{"24":1}}],["で待",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["での",{"0":{"9":1}}],["で足",{"1":{"5":1}}],["jp",{"1":{"8":1,"9":1}}],["ja",{"1":{"8":1,"9":1}}],["言語",{"0":{"8":1}}],["せる",{"1":{"7":1}}],["消せ",{"1":{"7":1}}],["えて",{"1":{"7":1}}],["加え",{"1":{"7":1}}],["に使",{"0":{"18":1}}],["に入",{"0":{"17":1}}],["に加",{"1":{"7":1}}],["に立",{"1":{"0":1}}],["事に",{"1":{"7":1}}],["仕事",{"1":{"7":1}}],["員の",{"1":{"7":1}}],["店長",{"0":{"7":1}}],["店員",{"0":{"6":1},"1":{"7":1}}],["け方",{"0":{"14":1}}],["ける",{"1":{"6":1}}],["け付",{"1":{"6":1}}],["付け",{"1":{"6":1}}],["受け",{"1":{"6":1}}],["文を",{"1":{"6":1,"7":1}}],["文の",{"1":{"6":1}}],["を実",{"0":{"22":1}}],["を絞",{"0":{"15":1}}],["を重",{"0":{"11":1}}],["を取",{"0":{"20":1},"1":{"7":1}}],["を受",{"1":{"6":1}}],["を見",{"1":{"6":1}}],["を確",{"0":{"1":1}}],["覧を",{"0":{"15":1,"20":1},"1":{"6":1}}],["一覧",{"0":{"15":1,"20":1},"1":{"6":1}}],["注文",{"1":{"6":2,"7":1}}],["足す",{"1":{"5":1}}],["足し",{"0":{"5":1}}],["用の",{"0":{"5":1}}],["用者",{"0":{"4":1,"5":1}}],["専用",{"0":{"5":1}}],["テス",{"0":{"5":1,"22":1}}],["env",{"1":{"4":1}}],["e2e",{"0":{"9":1},"1":{"4":1,"5":1,"17":1,"19":1,"22":2}}],["users",{"1":{"4":1}}],["url",{"0":{"1":1,"2":1,"3":1}}],["イア",{"0":{"12":1}}],["イル",{"0":{"4":1,"21":1}}],["イン",{"0":{"2":1,"3":1,"24":1}}],["ァイ",{"0":{"4":1,"21":1}}],["ファ",{"0":{"4":1,"21":1}}],["義の",{"0":{"4":1}}],["定義",{"0":{"4":1}}],["者の",{"0":{"4":1,"5":1}}],["利用",{"0":{"4":1,"5":1}}],["orders",{"1":{"3":1,"18":1}}],["初の",{"0":{"3":1}}],["最初",{"0":{"3":1}}],["と列",{"0":{"18":1}}],["と出",{"0":{"11":1}}],["との",{"0":{"3":1,"14":1}}],["とき",{"0":{"1":1}}],["あと",{"0":{"3":1}}],["面の",{"0":{"2":1,"3":1,"8":1},"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["画面",{"0":{"2":1,"3":1,"8":1},"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["グイ",{"0":{"2":1,"3":1,"24":1}}],["ログ",{"0":{"2":1,"3":1,"12":1,"24":1}}],["かめ",{"0":{"1":1,"18":1},"1":{"22":1}}],["答を",{"0":{"1":1}}],["応答",{"0":{"1":1}}],["の手",{"1":{"23":1}}],["のテ",{"0":{"22":1}}],["の種",{"0":{"16":1}}],["の見",{"0":{"14":1}}],["のダ",{"0":{"12":1}}],["の部",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["の中",{"1":{"11":1,"12":1,"13":1,"14":1,"15":1}}],["の頭",{"0":{"10":1}}],["の指",{"0":{"9":1}}],["の言",{"0":{"8":1}}],["の仕",{"1":{"7":1}}],["の一",{"0":{"20":1},"1":{"6":1}}],["の",{"1":{"5":1}}],["の足",{"0":{"5":1}}],["の利",{"0":{"5":1}}],["のフ",{"0":{"4":1,"21":1}}],["の定",{"0":{"4":1}}],["の最",{"0":{"3":1}}],["のあ",{"0":{"3":1}}],["の画",{"0":{"2":1,"3":1}}],["の応",{"0":{"1":1}}],["のと",{"0":{"1":1}}],["のた",{"1":{"0":1}}],["みの",{"0":{"1":1}}],["済み",{"0":{"1":1}}],["起動",{"0":{"1":1},"1":{"23":1}}],["止め",{"1":{"0":1}}],["てい",{"1":{"22":1,"24":1}}],["ての",{"0":{"22":1}}],["て出",{"0":{"13":1}}],["て止",{"1":{"0":1}}],["てて",{"1":{"0":1}}],["立て",{"1":{"0":1}}],["びに",{"1":{"0":1}}],["実行",{"0":{"22":1},"1":{"0":1,"24":1}}],["形",{"0":{"0":1}}]],"serializationVersion":2};
 
 </script>
 <script>
