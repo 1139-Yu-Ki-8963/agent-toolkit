@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 // 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、保存ボタンに当てる
 const skin = (html) => html
-  // class が 2 つになると後ろが捨てられるので、既にある class には追加し合わせる。
+  // class が 2 つになると後ろが捨てられるので、既にある class には足し合わせる。
   .replace(/<li(?: class="([^"]*)")?( |>)/g, (m, own, end) => `<li class="so-card${own ? ` ${own}` : ''}"${end}`)
   .replace(/<code>/g, '<code class="so-code">')
   .replace('<nav>', '<nav class="so-nav">')
@@ -152,8 +152,9 @@ nav{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-md)
 nav a{display:inline-flex;align-items:center;min-height:44px}
 .band{display:inline-block;width:40px;height:16px;border:1px solid var(--so-line);margin-right:var(--so-space-sm);vertical-align:middle}
 li.undecided{background:var(--so-warn-bg);border-color:var(--so-warn)}
-select{min-height:44px;max-width:100%;font:inherit}
-#bar{position:sticky;bottom:0;background:var(--so-bg);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
+.so-card .so-card:not(.undecided){background:var(--so-bg)}
+select{min-height:44px;max-width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
+#bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
 </style></head><body>
 <h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
