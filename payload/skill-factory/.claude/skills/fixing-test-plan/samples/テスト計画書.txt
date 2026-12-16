@@ -1,0 +1,21 @@
+# テスト計画書: summarizing-logs
+
+## テストケースの一覧
+
+| 番号 | 観点の番号 | 確かめ方 | 依頼の文 | 期待する結果 | 期待の根拠 | 判定 |
+|---|---|---|---|---|---|---|
+| TC-01 | V-1 | スキルを流して確かめる | logs/app.log を要約して。 | 見出し「ログの要約」の下のエラーの件数が 3 | SKILL.md の最終出力の表 | 値を比べる |
+
+## 前提の状況として置くファイルとコマンド
+
+### ログがある
+
+- パス: logs/app.log
+- 中身:
+```
+INFO start
+ERROR connect failed
+ERROR timeout
+ERROR retry limit
+WARN slow response
+```

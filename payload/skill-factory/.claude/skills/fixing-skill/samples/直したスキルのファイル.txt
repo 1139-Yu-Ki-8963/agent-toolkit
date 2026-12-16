@@ -1,0 +1,13 @@
+skills/summarizing-logs/SKILL.md
+
+## できないこと
+
+- 扱わない依頼: ログファイルを書き換える依頼
+- 扱えない入力: 読めないパスのログファイル
+
+skills/summarizing-logs/references/ログの要約の決まり.md
+
+## 数え方
+
+実行者は、ERROR を含む行を数える。
+実行者は、WARN を含む行を数える。

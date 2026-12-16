@@ -1,0 +1,9 @@
+.claude/rules/skill-writing/
+├── skill-writing-rule/
+│   └── skill-writing-rule.md
+├── skill-template-rule/
+│   └── skill-template-rule.md
+├── skill-template/
+│   └── skill-template.md
+└── skill-template-completed-example/
+    └── skill-completed-example.md
