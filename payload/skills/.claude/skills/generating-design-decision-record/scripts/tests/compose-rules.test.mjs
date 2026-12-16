@@ -60,6 +60,8 @@ test('食い違う組は画面の先頭に出て、選ばないと保存でき�
   const values = (確かめる場所) => fs.writeFileSync(path.join(s.tmp, 'values-1.json'), JSON.stringify({ 規則: [{ 番号: 2, 規則の文: '本文の色は赤とする', 確かめる場所, 合格の例: 'a', 違反の例: 'b', トークン: [] }], トークンの定義: [], 'Overview の文': [] }));
   const compose = () => spawnSync(process.execPath, [script, s.tmp, s.result], { encoding: 'utf8' });
 
+  fs.writeFileSync(path.join(s.tmp, 'values-1.json'), '{');
+  assert.equal(compose().status, 1, '壊れた値の JSON は中止にしない');
   values('決まらない');
   const bad = compose();
   assert.equal(bad.status, 1);

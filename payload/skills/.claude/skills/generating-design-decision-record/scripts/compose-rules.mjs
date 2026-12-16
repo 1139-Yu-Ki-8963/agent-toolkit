@@ -63,8 +63,9 @@ function main(argv) {
     candidates = read(path.join(tmp, CANDIDATES_NAME));
     sel = read(path.join(resultDir, SELECTION_NAME));
     classes = readClasses(tmp);
-    values = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `values-${n}.json`))]));
-    docs = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `rule-${n}.json`))]));
+    // 値の JSON は実行者が書くので、読めないときは、中止でなく値の誤り(終了コード 1)にする。
+    values = new Map([...classes.keys()].map((n) => { try { return [n, read(path.join(tmp, `values-${n}.json`))]; } catch { return [n, null]; } }));
+    docs =new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `rule-${n}.json`))]));
   } catch (e) {
     return stop(2, `組み立てる元の JSON を読めない(${e.code ?? 'JSON の形でない'})。`, '一時フォルダと結果のフォルダの JSON を確かめてから、もう一度実行する。');
   }
