@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: compare-common-rules.mjs が、3 つの写しが雛形の章と同じスキルで 0 を、違う写しとない写しで 1 と最初に違う行の番号を、引数の誤りと章のない雛形で 2 を返すかを確かめる。
+// 目的: compare-common-rules.mjs が、3 つの写しが雛形の章と同じスキルで 0 を、違う写しとない写しで 1 と最初に違う行の番号を、引数の誤りと章のない雛形で 2 を返すかと、出力の見た目の共通の CSS の写しが正本と同じで 0、違うか終わりの印がなくて 1、正本がない PC で飛ばして 0 を返すかを確かめる。
 // 引数: なし
 // 読むもの: なし(架空の雛形とスキルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -35,4 +35,16 @@ t(1, [T, skill("all", "x\n", "y\n", "z\n")], "", "3 つとも違えば 3 行", 3
 t(2, [w(join(D, "notpl.md"), "# 章のない雛形\n"), skill("same")], "章か、その章のコードブロックがない", "章のない雛形は呼び出しの誤り");
 t(2, [T, join(D, "none")], "使い方", "ないフォルダは呼び出しの誤り");
 t(2, [T], "使い方", "引数が 1 つは呼び出しの誤り");
+// 共通の CSS の写し(環境変数 SKILL_OUTPUT_CSS が指す skill-output.css と比べる)
+const css = ":root{--so-fg:#1b1f24}\nbody{color:var(--so-fg)}\n";
+const cssFile = w(join(D, "skill-output.css"), css);
+const tc = (code, dir, want, name, lines, env = { SKILL_OUTPUT_CSS: cssFile }) => { const r = spawnSync(process.execPath, [S, T, dir], { encoding: "utf8", env: { ...process.env, ...env } }); const out = r.stdout + r.stderr; const n = r.stdout.trim().split("\n").filter(Boolean).length; if (r.status !== code || (want && !out.includes(want)) || (lines !== undefined && n !== lines)) { console.log(`失敗: ${name}(終了コード ${r.status})\n${out}`); f = 1; } else console.log(`成功: ${name}`); };
+const withFiles = (name, files) => { const d = skill(name); for (const [rel, body] of Object.entries(files)) w(join(d, rel), body); return d; };
+tc(0, withFiles("css-same", { "assets/skill-output.css": css }), "", "assets/skill-output.css が正本と同じスキルは指摘なし");
+tc(1, withFiles("css-diff", { "assets/skill-output.css": css + "a{}\n" }), "skill-output.css と一字一句同じでない", "正本と違う assets/skill-output.css は指摘", 1);
+tc(0, withFiles("css-block-same", { "assets/report.css": `/* skill-output.css ここから */\n${css}/* skill-output.css ここまで */\n.x{}\n` }), "", "印の間の塊が正本と同じスキルは指摘なし");
+tc(1, withFiles("css-block-diff", { "assets/report.css": `/* skill-output.css ここから */\nbody{}\n/* skill-output.css ここまで */\n` }), "印の間の塊", "印の間の塊が違うスキルは指摘", 1);
+tc(1, withFiles("css-block-open", { "references/t.html": "/* skill-output.css ここから */\nbody{}\n" }), "終わりの印がない", "終わりの印がない塊は指摘", 1);
+tc(0, skill("css-none"), "", "共通の CSS の写しを持たないスキルは指摘なし");
+tc(0, withFiles("css-skip", { "assets/skill-output.css": "違う\n" }), "飛ばした", "skill-output.css がない PC では確かめを飛ばして 0", undefined, { SKILL_OUTPUT_CSS: join(D, "ない.css") });
 process.exit(f);

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: 雛形の「全スキル共通の決まり」「全スキル共通のスクリプト」「全スキル共通のスクリプトのテスト」の章のコードブロックの中身と、対象のスキルの 3 つの写しを 1 行ずつ比べ、違う写しごとに、最初に違う行の番号を出す。
+// 目的: 雛形の「全スキル共通の決まり」「全スキル共通のスクリプト」「全スキル共通のスクリプトのテスト」の章のコードブロックの中身と、対象のスキルの 3 つの写しを 1 行ずつ比べ、違う写しごとに、最初に違う行の番号を出す。対象のスキルが出力の見た目の共通の CSS の写し(assets/skill-output.css か、印の間の塊)を持つときは、その写しも design-systems/skill-output/skill-output.css と比べる。
 // 引数: "<雛形のパス>" "<対象のスキルのフォルダ>"
-// 読むもの: <雛形のパス>、<対象のスキルのフォルダ> の references/全スキル共通の決まり.md、scripts/check-final-outputs.mjs、scripts/tests/check-final-outputs.test.mjs
-// 書くもの: なし(違う写しとない写しを、雛形の照合の表の行の形で標準出力に出す)
-// 終了コード: 0 は 3 つとも同じ。1 は違うかない写しがある。2 は引数の誤りか、雛形を読めないか、雛形の章かコードブロックがない
-import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+// 読むもの: <雛形のパス>、<対象のスキルのフォルダ> の references/全スキル共通の決まり.md、scripts/check-final-outputs.mjs、scripts/tests/check-final-outputs.test.mjs、assets/skill-output.css、assets/ と references/ のファイルの印の間の塊と、環境変数 SKILL_OUTPUT_CSS(なければ skill-factory の design-systems/skill-output/skill-output.css)
+// 書くもの: なし(違う写しとない写しを、雛形の照合の表の行の形で標準出力に出す。skill-output.css がないときは、共通の CSS の写しを飛ばしたことを標準エラーに出す)
+// 終了コード: 0 は写しがすべて同じ。1 は違うかない写しがある。2 は引数の誤りか、雛形を読めないか、雛形の章かコードブロックがない
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 const [T, D] = process.argv.slice(2);
 let tpl;
 try { if (process.argv.length !== 4) throw new Error(`引数が 2 個でない(${process.argv.length - 2} 個)`); tpl = readFileSync(T, "utf8"); if (!existsSync(D)) throw new Error(`${D} がない`); } catch (e) { console.error(`${e.code ? `${e.path} を読めない(${e.code})` : e.message}。使い方: node "<SKILL.md があるフォルダ>/scripts/compare-common-rules.mjs" "<雛形のパス>" "<対象のスキルのフォルダ>"`); process.exit(2); }
@@ -37,5 +38,32 @@ for (const [chapter, rel] of COPIES) {
   if (d === want.length && d === cl.length) continue;
   // 片方だけに行があるときも、最初に違う行の番号を出す。
   console.log(`| ${chapter} | 章のコードブロックの中身 | ${C}:${d + 1} | 雛形の章と一字一句同じでない |`); n++;
+}
+// 共通の CSS の写し。正本の skill-output.css がない PC(公開先の利用者)では、確かめを飛ばして知らせる。
+const CSS = process.env.SKILL_OUTPUT_CSS || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "design-systems", "skill-output", "skill-output.css");
+const MARK = ["/* skill-output.css ここから */", "/* skill-output.css ここまで */"];
+if (!existsSync(CSS)) console.error(`共通の CSS の写しの確かめを飛ばした(${CSS} がない)`);
+else {
+  const want = split(readFileSync(CSS, "utf8")).join("\n").trim();
+  // assets/ と references/ の直下と assets/ の 1 段下のファイルを見る。名前が . で始まるものと、サブフォルダの tests は見ない。
+  const files = [];
+  for (const dir of ["assets", "references"]) {
+    const p = join(D, dir);
+    if (!existsSync(p)) continue;
+    for (const f of readdirSync(p, { withFileTypes: true })) { if (f.isFile() && !f.name.startsWith(".")) files.push(join(p, f.name)); }
+  }
+  for (const file of files) {
+    let text; try { text = readFileSync(file, "utf8"); } catch { continue; }
+    const whole = /[\\/]assets[\\/]skill-output\.css$/.test(file);
+    const a = text.indexOf(MARK[0]);
+    if (!whole && a === -1) continue;
+    let got;
+    if (whole) got = split(text).join("\n").trim();
+    else { const b = text.indexOf(MARK[1], a); if (b === -1) { console.log(`| 出力の見た目の共通の CSS | 印の間の塊 | ${file} | 終わりの印がない |`); n++; continue; } got = split(text.slice(a + MARK[0].length, b)).join("\n").trim(); }
+    if (got !== want) {
+      const g = got.split("\n"), w = want.split("\n"); let d = 0; while (d < w.length && d < g.length && w[d] === g[d]) d++;
+      console.log(`| 出力の見た目の共通の CSS | ${whole ? "ファイルの全文" : "印の間の塊"} | ${file}(塊の ${d + 1} 行目) | skill-output.css と一字一句同じでない |`); n++;
+    }
+  }
 }
 process.exit(n ? 1 : 0);
