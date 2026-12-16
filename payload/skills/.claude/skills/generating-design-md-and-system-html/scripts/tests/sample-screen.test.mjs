@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: sample-screen.mjs が、見本の画面のひな形の役と固定の表の役が一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の印が出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその印が出ることを確かめる
+// 目的: sample-screen.mjs が、見本の画面のひな形の役と固定の表の役が一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の点線の囲みが出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその点線の囲みが出ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の sample-screen.mjs と、スキルの assets/見本の画面.html
 // 書くもの: なし
@@ -27,7 +27,7 @@ test('決めた値は変数になり、基本の作りの部品はクラスと�
   assert.equal(r.tokenRows.find((t) => t.token === 'colors.text').state, MARK_UNDECIDED);
 });
 
-test('基本の作りがない部品と部品の決定がないタグは、中立の見た目で描き、決めていないの印を同じタグに 1 つ付ける', () => {
+test('基本の作りがない部品と部品の決定がないタグは、中立の見た目で描き、「決めていない」の点線の囲みを同じタグに 1 つ付ける', () => {
   const r = renderScreen({ decisions: { values: [], parts: [part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '変種' }])] }, inventory: {} });
   assert.equal(r.slots.every((s) => s.state === MARK_UNDECIDED), true);
   const marks = [...r.html.matchAll(/data-ds-mark="決めていない"/g)].length;
@@ -36,7 +36,7 @@ test('基本の作りがない部品と部品の決定がないタグは、中�
   assert.match(r.html, /<table data-ds-role="list-table"/);
 });
 
-test('決めていない部品ごとに 1 つずつ、部品の名前つきの印が、その部品の上か横に出る', () => {
+test('決めていない部品ごとに 1 つずつ、部品の名前つきの点線の囲みが、その部品の上か横に出る', () => {
   const r = renderScreen({ decisions: { values: [], parts: [] }, inventory: {} });
   const texts = [...r.html.matchAll(/data-ds-mark="決めていない">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(texts.sort(), [...new Set(r.slots.map((s) => s.tag))].map((t) => `${MARK_UNDECIDED}: ${TAG_NAMES[t]}`).sort());
@@ -45,14 +45,14 @@ test('決めていない部品ごとに 1 つずつ、部品の名前つきの�
   assert.match(r.html, /<th [^>]*>注文番号<span [^>]*>決めていない: 一覧の見出しのセル<\/span><\/th>/);
 });
 
-test('同じ種類の決めていない部品を 2 つ置くと、人に見せる印は 1 つで、data-undecided は両方に付く', () => {
+test('同じ種類の決めていない部品を 2 つ置くと、人に見せる点線の囲みは 1 つで、data-undecided は両方に付く', () => {
   const r = renderScreen({ decisions: { values: [], parts: [] }, inventory: {}, template: '{{search-submit|検索}} {{search-clear|クリア}}' });
   assert.equal([...r.html.matchAll(/data-ds-mark="決めていない"/g)].length, 1);
   assert.equal([...r.html.matchAll(/<button [^>]*data-undecided="ボタン"/g)].length, 2);
   assert.doesNotMatch(r.html, /data-external-style/);
 });
 
-test('定義のないクラスだけの基本の作りと、部品の仕組みのタグには、外の仕組みの CSS で決まる印が出る', () => {
+test('定義のないクラスだけの基本の作りと、部品の仕組みのタグには、外の仕組みの CSS で決まる点線の囲みが出る', () => {
   const inv = { 部品: [{ タグ: 'ui_button', クラス: ['btn-main'], 仕組みのタグ: true }], クラス: { 'x-field': { 定義がある: false }, 'btn-main': { 定義がある: true } } };
   const r = renderScreen({ decisions: { values: [], parts: [part('D3', 'input', 'G002', [{ build: 'input.x-field', kind: '基本' }]), part('D4', 'ui_button', 'G003', [{ build: 'ui_button.btn-main', kind: '基本' }])] }, inventory: inv });
   assert.match(r.html, /<input class="x-field" type="text" data-ds-role="search-text" data-ds-state="見た目は外の仕組みの CSS で決まる"/);

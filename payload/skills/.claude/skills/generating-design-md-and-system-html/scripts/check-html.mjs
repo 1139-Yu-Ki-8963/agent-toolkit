@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めていない部品と外の仕組みの CSS で決まる部品に印が出て、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
+// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めていない部品と外の仕組みの CSS で決まる部品の点線の囲みが出て、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
 // 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -40,7 +40,7 @@ export function externalReferences(html) {
   return found;
 }
 
-// 見本の画面の srcdoc を取り出して、決めた値と基本の作りと印を確かめる。
+// 見本の画面の srcdoc を取り出して、決めた値と基本の作りと点線の囲みを確かめる。
 export function checkScreen(html, project) {
   const out = [];
   const first = html.match(/<section id="([^"]+)"/)?.[1];
@@ -65,7 +65,7 @@ export function checkScreen(html, project) {
       if (!base.every((c) => e.classes.includes(c))) out.push(`役 ${e.role} のクラスが基本の作り ${part.builds.find((b) => b.kind === '基本').build} と違う`);
     }
   }
-  for (const state of new Set(elements.map((e) => e.state))) if (state !== '決めた' && !marks.has(state)) out.push(`状態「${state}」の部品に印が出ていない`);
+  for (const state of new Set(elements.map((e) => e.state))) if (state !== '決めた' && !marks.has(state)) out.push(`状態「${state}」の部品に点線の囲みが出ていない`);
   const template = fs.readFileSync(SCREEN_FILE, 'utf8');
   const wanted = [...template.matchAll(/\{\{(?:open:)?([a-z-]+)[|}]/g)].map((x) => x[1]);
   for (const role of new Set(wanted)) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-1 で、プロジェクトの直下の DESIGN.md、DESIGN.mdの決定の記録.md、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。1 枚目は、決定の記録の値と部品の基本の作りで描いた見本の画面(決めていない値と部品には「決めていない」の印、外の仕組みの CSS で見た目が決まる部品にはその印。見本の画面の部品から部品の説明へ移れる)で、2 枚目から、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
+// 目的: step 6-1 で、プロジェクトの直下の DESIGN.md、DESIGN.mdの決定の記録.md、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。1 枚目は、決定の記録の値と部品の基本の作りで描いた見本の画面(決めていない部品の上か横には「決めていない」の点線の囲み、外の仕組みの CSS で見た目が決まる部品の上か横にはその点線の囲みを置く。見本の画面の部品から部品の説明へ移れる)で、2 枚目から、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
 // 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css と assets/見本の画面.html
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -101,7 +101,7 @@ export function documentOf(project, now) {
   const missingTags = [...new Set(screen.slots.filter((x) => x.state === MARK_UNDECIDED).map((x) => x.tag))];
   const externalTags = [...new Set(screen.slots.filter((x) => x.state === MARK_EXTERNAL).map((x) => x.tag))];
   void kinds;
-  add('ch-screen', '見本の画面', `<p>決定の記録の値と、部品の基本の作りで描いた、全プロジェクトで同じ固定の見本の画面です。決めていない値と部品は、中立の見た目で描き、「${MARK_UNDECIDED}」の印を付けています。外の仕組みの CSS でしか見た目が決まらない部品には、「${MARK_EXTERNAL}」の印を付けています。</p><iframe class="screen" sandbox="allow-scripts" title="見本の画面" data-sample-screen srcdoc="${esc(screenDoc)}"></iframe><h3>この画面の部品の説明</h3><ul data-screen-parts>${partLinks.join('') || '<li>基本の作りを決めた部品がない</li>'}</ul><p data-screen-missing>${MARK_UNDECIDED}部品のタグ: ${esc(missingTags.join('、') || 'なし')} / ${MARK_EXTERNAL}部品のタグ: ${esc(externalTags.join('、') || 'なし')}</p><h3>この画面が使う決めた値</h3><ul class="tokens">${tokenList.join('')}</ul>`);
+  add('ch-screen', '見本の画面', `<p>決定の記録の値と、部品の基本の作りで描いた、全プロジェクトで同じ固定の見本の画面です。決めていない値と部品は、中立の見た目で描いています。決めていない部品の上か横には、「${MARK_UNDECIDED}」の点線の囲みを置いています。外の仕組みの CSS でしか見た目が決まらない部品の上か横には、「${MARK_EXTERNAL}」の点線の囲みを置いています。</p><iframe class="screen" sandbox="allow-scripts" title="見本の画面" data-sample-screen srcdoc="${esc(screenDoc)}"></iframe><h3>この画面の部品の説明</h3><ul data-screen-parts>${partLinks.join('') || '<li>基本の作りを決めた部品がない</li>'}</ul><p data-screen-missing>${MARK_UNDECIDED}部品のタグ: ${esc(missingTags.join('、') || 'なし')} / ${MARK_EXTERNAL}部品のタグ: ${esc(externalTags.join('、') || 'なし')}</p><h3>この画面が使う決めた値</h3><ul class="tokens">${tokenList.join('')}</ul>`);
 
   // 2 概要
   add('ch-overview', '概要', `<dl><dt>名前</dt><dd>${esc(front.name ?? 'なし')}</dd><dt>説明</dt><dd>${esc(front.description ?? 'なし')}</dd>`

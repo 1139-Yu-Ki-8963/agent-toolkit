@@ -36,12 +36,12 @@ test('1 枚目の章は見本の画面で、2 枚目から一覧の章が続く'
   assert.match(r.html, /show\('ch-screen'\)/);
 });
 
-test('見本の画面に、決めた値の変数と部品の基本の作りが出て、決めていない部品に印が出る', () => {
+test('見本の画面に、決めた値の変数と部品の基本の作りが出て、決めていない部品に点線の囲みが出る', () => {
   assert.match(screenDoc, /--ds-colors-primary:#1A5FB4/);
   assert.match(screenDoc, /--ds-colors-on-primary:#FFFFFF/);
   assert.match(screenDoc, /<button class="btn" type="button" data-ds-role="search-submit" data-ds-state="決めた" data-ds-part="D3">検索<\/button>/);
   assert.match(screenDoc, /data-ds-mark="決めていない">決めていない: [^<]+</);
-  assert.match(r.html, /<p>決定の記録の値と、部品の基本の作りで描いた.*「見た目は外の仕組みの CSS で決まる」の印を付けています。<\/p>/);
+  assert.match(r.html, /<p>決定の記録の値と、部品の基本の作りで描いた.*「見た目は外の仕組みの CSS で決まる」の点線の囲みを置いています。<\/p>/);
   assert.match(screenDoc, /\.btn\{background:#1A5FB4/);
 });
 
@@ -80,7 +80,7 @@ test('コマンドは、結果のフォルダに HTML を書き、入力がな�
   assert.equal(spawnSync(process.execPath, [S], { encoding: 'utf8' }).status, 2);
 });
 
-test('部品の仕組みのタグの部品は、見本の画面で外の仕組みの CSS の印を持ち、部品の画面は種類の属性が当たる部品の見本になる', () => {
+test('部品の仕組みのタグの部品は、見本の画面で外の仕組みの CSS の点線の囲みを持ち、部品の画面は種類の属性が当たる部品の見本になる', () => {
   const p = path.join(D, 'mech');
   fs.mkdirSync(p, { recursive: true });
   writeProject(p);

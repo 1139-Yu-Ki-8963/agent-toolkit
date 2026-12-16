@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いて「決めていない」の印を付け、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)は「見た目は外の仕組みの CSS で決まる」の印を付ける。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
+// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
 // 引数: なし(部品。実行しない)
 // 読むもの: スキルの assets/見本の画面.html
 // 書くもの: なし
@@ -39,7 +39,7 @@ export const ROLES = {
   'action-submit': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の登録ボタン' },
   'action-back': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の戻るボタン' },
 };
-// 印に書く部品の名前。印はタグごとに 1 つなので、タグから引く。
+// 点線の囲みに書く部品の名前。点線の囲みはタグごとに 1 つなので、タグから引く。
 export const TAG_NAMES = { h1: '画面の題名', button: 'ボタン', input: '入力欄', select: '選択欄', div: 'メッセージの欄', table: '一覧の表', th: '一覧の見出しのセル', td: '一覧のセル', a: 'ページ送りのリンク' };
 const STANDARD = new Set(['h1', 'button', 'input', 'select', 'div', 'table', 'th', 'td', 'a']);
 // 部品の仕組みのタグ(標準のタグでないタグ)の名前から、見本の画面の標準のタグへ対応させる固定の表。
@@ -132,16 +132,16 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
     const data = ` data-ds-role="${role}" data-ds-state="${esc(d.state)}"${d.part ? ` data-ds-part="${d.part.id}"` : ''}${forAi}`;
     const cls = classes.length ? ` class="${esc(classes.join(' '))}"` : '';
     slots.push({ role, tag: spec.tag, state: d.state, part: d.part?.id ?? null, build: d.build?.build ?? null });
-    // 印は、同じタグの最初の部品だけに付ける。
+    // 点線の囲みは、同じタグの最初の部品だけに付ける。
     const key = `${spec.tag}|${d.state}`;
     const needMark = d.state !== '決めた' && !marked.has(key);
     if (needMark) marked.add(key);
     const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(`${d.state}: ${TAG_NAMES[spec.tag]}`)}</span>` : '';
     return { tag, open: `<${tag}${cls}${attrText}${data}`, mark, spec };
   };
-  // 幅いっぱいに並ぶ部品の印は上の行に、ほかの部品の印はすぐ横(表のセルは中)に置く。
+  // 幅いっぱいに並ぶ部品の点線の囲みは上の行に、ほかの部品の点線の囲みはすぐ横(表のセルは中)に置く。
   const above = (mark) => (mark ? `<div class="ds-mark-row">${mark}</div>` : '');
-  // 入力欄と選択欄の印は、折り返しても離れないように、部品と縦にまとめる。
+  // 入力欄と選択欄の点線の囲みは、折り返しても離れないように、部品と縦にまとめる。
   const stacked = (mark, control) => (mark ? `<span class="ds-stack">${mark}${control}</span>` : control);
   const html = template.replace(/\{\{(open:|close:)?([a-z-]+)(?:\|([^}]*))?\}\}/g, (all, kind, role, content = '') => {
     if (kind === 'close:') return `${element(role, '', true)}`;

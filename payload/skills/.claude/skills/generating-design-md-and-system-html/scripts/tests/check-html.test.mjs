@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-html.mjs が、見本の画面の決めた値と基本の作りと印と、外を読む参照と、トークンと部品の作りと規則の画面を確かめ、外れたときに点を出すことを確かめる
+// 目的: check-html.mjs が、見本の画面の決めた値と基本の作りと点線の囲みと、外を読む参照と、トークンと部品の作りと規則の画面を確かめ、外れたときに点を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-html.mjs と make-sample.mjs と build-html.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -33,9 +33,9 @@ test('決めた値の変数が見本の画面にないときと、基本の作�
   assert.ok(checkScreen(noClass, project).some((x) => /役 search-submit のクラスが基本の作り/.test(x)), checkScreen(noClass, project).join('\n'));
 });
 
-test('決めていない部品の印がないときは、点として出す', () => {
+test('決めていない部品の点線の囲みがないときは、点として出す', () => {
   const noMark = good.replace(/data-ds-mark=&quot;決めていない&quot;/g, 'data-x=&quot;1&quot;');
-  assert.ok(checkScreen(noMark, project).some((x) => /状態「決めていない」の部品に印が出ていない/.test(x)));
+  assert.ok(checkScreen(noMark, project).some((x) => /状態「決めていない」の部品に点線の囲みが出ていない/.test(x)));
 });
 
 test('決めていない部品の要素が 1 つでも data-undecided を欠くときと、決めた部品に付くときは、点として出す', () => {
