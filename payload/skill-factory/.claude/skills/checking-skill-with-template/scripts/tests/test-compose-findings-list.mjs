@@ -24,11 +24,11 @@ try {
   fs.mkdirSync(work);
   const w = (name, body) => fs.writeFileSync(path.join(work, name), body);
   // 1 体目と 2 体目は、雛形の同じ行(括弧書きだけ違う)を 2 行差の箇所で指す。3 体目だけが指す行は残らない。
-  w('検証者の返り値-1.md', `${TPL}| 雛形の本文 | 届いた最終の報告の文を返り値とする。 | skills/x/SKILL.md:10 | 文が違う |\n| 雛形の本文 | 1 体だけの行 | skills/x/SKILL.md:50 | 違う |\n\n${RULE}| 規則「結果の形」 | skills/x/SKILL.md:20-22 | 形がない | 足す |\n`);
+  w('検証者の返り値-1.md', `${TPL}| 雛形の本文 | 届いた最終の報告の文を返り値とする。 | skills/x/SKILL.md:10 | 文が違う |\n| 雛形の本文 | 1 体だけの行 | skills/x/SKILL.md:50 | 違う |\n\n${RULE}| 規則「結果の形」 | skills/x/SKILL.md:20-22 | 形がない | 追加する |\n`);
   w('検証者の返り値-2.md', `${TPL}| 雛形の本文 | 届いた最終の報告の文を返り値とする。(委任の step) | /abs/skills/x/SKILL.md:12 | 文が雛形と違う |\n| 雛形の本文 | 返り値を次の step へ渡す。 | skills/x/SKILL.md:80 | 違う |\n\n${RULE}`);
-  // 3 体目は、2 体目と同じ行を、末尾に言い添えを足した文で指す。
+  // 3 体目は、2 体目と同じ行を、末尾に言い添えを追加した文で指す。
   const r3extra = '| 雛形の本文 | 返り値を次の step へ渡す。step 3-7 の最後の段落 | skills/x/SKILL.md:81 | 違う |\n';
-  w('検証者の返り値-3.md', `${TPL}${r3extra}\n${RULE}| 規約集 skill-template-rule の規則「結果の形」 | SKILL.md:25 | 形を持たない | 足す |\n| 規則「別の観点」 | SKILL.md:20 | x | y |\n`);
+  w('検証者の返り値-3.md', `${TPL}${r3extra}\n${RULE}| 規約集 skill-template-rule の規則「結果の形」 | SKILL.md:25 | 形を持たない | 追加する |\n| 規則「別の観点」 | SKILL.md:20 | x | y |\n`);
   w('写しの指摘.md', '| 全スキル共通の決まり | 章のコードブロックの中身 | references/全スキル共通の決まり.md:3 | 雛形の章と一字一句同じでない |\n');
   w('スクリプトの指摘.md', '');
   const r = run(work, skill);
