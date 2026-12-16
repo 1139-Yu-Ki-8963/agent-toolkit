@@ -102,7 +102,7 @@ function ligatureFont() {
   const dir = [], body = [];
   for (const t of tags) {
     const d = pad(tables[t]);
-    // 表ごとの検査の値を、4 バイトずつ追加した値で書くため。
+    // 表ごとの検査の値を、4 バイトずつ加えた値で書くため。
     let sum = 0; for (let i = 0; i < d.length; i += 4) sum = (sum + d.readUInt32BE(i)) >>> 0;
     // 目録に、4 文字の表の名前、検査の値、位置、長さを並べる形に合わせるため。
     dir.push(cat(Buffer.from(t.padEnd(4)), u32(sum, off, tables[t].length)));
