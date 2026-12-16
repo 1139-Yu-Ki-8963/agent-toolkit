@@ -53,6 +53,7 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
+// 差し込む値の中の `<` `>` `&` が、HTML の要素や実体参照として読まれないように、文字の代わりの表記へ置き換える。
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const spot = (s) => `<div class="spot"><div class="loc">${s.line} 行</div><div>
 <div class="text">${esc(s.before)}<mark>${esc(s.mark)}</mark>${esc(s.after)}</div>

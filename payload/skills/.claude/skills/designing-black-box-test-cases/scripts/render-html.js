@@ -149,7 +149,7 @@ function readProposals(file) {
 function parseMd(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { fail(file + ' を読めない(' + e.code + ')'); }
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   const titleLine = lines.find(l => /^# /.test(l));
   if (!titleLine) fail(file + ' が 1 行目の見出し「# <工程>のテストケース」を持たない');
   const stage = titleLine.slice(2).trim().replace(/のテストケース$/, '');

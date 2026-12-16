@@ -19,7 +19,7 @@ const RESULT_COLS = ['結果(合格、不合格、保留)', '結果(合格、不
 const WRITTEN_LINES = /^- (テスト環境|突き合わせの表):/;
 function fingerprint(text) {
   const cells = (l) => l.trim().split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
-  const lines = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   let drop = null;
   for (const line of lines) {
