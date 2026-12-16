@@ -142,15 +142,23 @@ function contentLines(text) {
   });
 }
 
-function sentencesOf(file, text, out) {
-  for (const l of contentLines(text)) {
-    const s = strengthOf(l.text);
-    // タグだけの行は、候補にしないので、強さの語の行にもしない。
-    if (s && /[\p{L}\p{N}]/u.test(quoteText(l.text))) out.push({ file, line: l.line, text: l.text, weight: s.weight, words: s.words });
+// 強さの語を持つ文は、候補の文と同じ単位で数える。単位が違うと、決定の記録の引用で当てられない行ができる。
+function sentencesOf(candidates, out) {
+  for (const c of candidates) {
+    const s = strengthOf(c.text);
+    if (s) out.push({ file: c.file, line: c.line, text: c.text, weight: s.weight, words: s.words });
   }
 }
 
-// 決まりが黙って落ちないように、見出しを除く本文の 1 文ずつを、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
+const LIST_ITEM = /^\s*(?:(?:[-*+]|\d+[.)])\s|[・•●○■□◆◇▪※①-⑳]|[(（]\d+[)）])/;
+const SENTENCE_END = /[。.!?！？]["'」』)）*_`]*$/;
+// 前の行とつながない行。箇条書き、見出し、HTML のタグで始まる行と、行の頭の Do(頭でなくなると強さの語でなくなる)。
+const startsBlock = (t) => LIST_ITEM.test(t) || /^\s*(?:#{1,6}\s|<\/?[A-Za-z])/.test(t) || LEADING_DO.test(plain(t));
+// 次の行とつながない行。見出し、タグで終わる行と、閉じていない「<」を持つ行(つなぐと、次の行の「>」までがタグに見える)。
+const endsBlock = (t) => SENTENCE_END.test(t) || /^\s*#{1,6}\s|<\/?[A-Za-z][^<>]*>\s*$|<[\/!]?[A-Za-z][^<>]*$/.test(t);
+
+// 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出しを、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
+// 途中で改行した文は、空行、箇条書き、見出し、表、HTML の段落の切れ目か、文の終わりの印まで、つないでから「。」で分ける。
 // 候補は、節を決めるために上の見出し(近い順。文書の題名の 1 段目は除く)と、表の行かの別を持つ。表の行は、欄をまとめて 1 つの候補にする。
 function candidatesOf(file, text, out) {
   const html = /^https?:\/\/|\.html?$/i.test(file);
@@ -163,6 +171,8 @@ function candidatesOf(file, text, out) {
         // 画像の説明の文は、引用の確かめと同じく、alt の文にする。
         .replace(/<img\b[^<>]*?\balt\s*=\s*(["'])([\s\S]*?)\1[^<>]*>/gi, (m, q, alt) => alt.replace(/\n/g, " ") + blank(m))
         .replace(/<(?:td|th)\b[^>]*>/gi, (m) => `\u0003${blank(m)}`)
+        // 段落を分けるタグは、つながないための印にする。
+        .replace(/<\/?(?:p|div|li|ul|ol|br|hr|tr|table|section|article|header|footer|nav|main|aside|blockquote|pre|dl|dt|dd|details|summary|figure|figcaption|button|label|option|select|form|caption|fieldset|legend)\b[^<>]*>/gi, (m) => `\u0004${blank(m)}`)
         .replace(/<[^<>]*>/g, blank)
     : text;
   let headings = [];
@@ -170,29 +180,62 @@ function candidatesOf(file, text, out) {
   let tableLine = 0;
   const lines = bodyLines(src);
   const content = new Set(contentLines(src).map((l) => l.line));
+  const add = (part, line, row) => {
+    // タグを除くと文字が残らない部分は、引用の確かめを通せないので、候補にしない。
+    if (!/[\p{L}\p{N}]/u.test(quoteText(part))) return;
+    const above = headings.filter((h) => h.level > 1).map((h) => h.title).reverse();
+    out.push({ 番号: out.length + 1, file, line, text: part, weight: strengthOf(part)?.weight ?? "", 見出し: above, 表: row });
+  };
+  // つなぎ途中の行。文の始まりの行の番号を出すため、行ごとの始まりの位置を持つ。
+  let pending = null;
+  const flush = () => {
+    if (!pending) return;
+    let at = 0;
+    for (const raw of pending.text.split(/(?<=。)/)) {
+      const start = at + raw.length - raw.trimStart().length;
+      at += raw.length;
+      if (raw.trim()) add(raw.trim(), pending.starts.filter((s) => s.at <= start).pop().line, false);
+    }
+    pending = null;
+  };
+  const join = (segment, line) => {
+    const quoted = /^\s*>/.test(segment);
+    const next = segment.replace(/^(?:\s*>)+/, "").trim();
+    const continues = pending && line === pending.last + 1 && quoted === pending.quoted && !startsBlock(next) && !endsBlock(pending.text.replace(/^(?:\s*>)+\s*/, ""));
+    if (!continues) {
+      flush();
+      pending = { text: segment.trim(), starts: [{ at: 0, line }], last: line, quoted };
+      return;
+    }
+    // 英単語がつながらないように、半角の字どうしは空白を挟む。
+    const space = /[!-~]$/.test(pending.text) && /^[!-~]/.test(next) ? " " : "";
+    pending.starts.push({ at: pending.text.length + space.length, line });
+    pending.text += space + next;
+    pending.last = line;
+  };
   for (const l of lines) {
     // 区切りの行より後ろの、「|」を持つ行が続く間は、表の行とする。
     if (isTableRule(l.text)) tableLine = l.line;
     else if (tableLine === l.line - 1 && l.text.includes("|")) tableLine = l.line;
     const md = !html && l.text.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
-    if (md) { heading(md[1].length, md[2]); continue; }
-    if (!content.has(l.line)) continue;
+    const title = (level, text) => { flush(); heading(level, text); if (strengthOf(text)) add(text, l.line, false); };
+    if (md) { title(md[1].length, md[2]); continue; }
+    if (!content.has(l.line)) { flush(); continue; }
     // HTML の行は、見出しの印の前後に分け、順に読む。
     const pieces = l.text.split(/\u0001(\d)\u0002([^\u0001]*)\u0001/);
     for (let i = 0; i < pieces.length; i += 3) {
-      if (i > 0) heading(Number(pieces[i - 2]), pieces[i - 1]);
+      if (i > 0) title(Number(pieces[i - 2]), pieces[i - 1]);
       const row = pieces[i].includes("\u0003") || /^\s*\|/.test(pieces[i]) || tableLine === l.line;
-      const body = pieces[i].replace(/\u0003/g, " ");
-      // リンクだけの行(目次)は、決まりの文でないので候補にしない。
-      if (/^\s*(?:[-*+]\s+|\d+\.\s+)?\[[^\]]*\]\([^)]*\)\s*$/.test(body)) continue;
-      for (const part of (row ? [body] : body.split(/(?<=。)/)).map((x) => x.trim())) {
-        // タグを除くと文字が残らない部分は、引用の確かめを通せないので、候補にしない。
-        if (!/[\p{L}\p{N}]/u.test(quoteText(part))) continue;
-        const above = headings.filter((h) => h.level > 1).map((h) => h.title).reverse();
-        out.push({ 番号: out.length + 1, file, line: l.line, text: part, weight: strengthOf(part)?.weight ?? "", 見出し: above, 表: row });
-      }
+      pieces[i].replace(/\u0003/g, " ").split("\u0004").forEach((body, at) => {
+        if (at > 0) flush();
+        // リンクだけの行(目次)は、決まりの文でないので候補にしない。空の行と水平線も、文の切れ目とする。
+        if (!/[\p{L}\p{N}]/u.test(body) || /^\s*(?:[-*+]\s+|\d+\.\s+)?\[[^\]]*\]\([^)]*\)\s*$/.test(body)) { flush(); return; }
+        if (row) { flush(); add(body.trim(), l.line, true); }
+        else join(body, l.line);
+      });
     }
   }
+  flush();
 }
 
 function read(files, fallback) {
@@ -205,8 +248,10 @@ function read(files, fallback) {
     // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに足す。
     hash.update(buf);
     texts.push({ file: f, text: buf.toString("utf8") });
-    sentencesOf(f, buf.toString("utf8"), sentences);
-    candidatesOf(f, buf.toString("utf8"), candidates);
+    const own = [];
+    candidatesOf(f, buf.toString("utf8"), own);
+    for (const c of own) candidates.push({ ...c, 番号: candidates.length + 1 });
+    sentencesOf(own, sentences);
   }
   let title = null;
   // フォルダのときはフォルダの名前(既定の題名)を題名にするため、ファイルが 1 つのときだけ、そのファイルから題名を決める。
@@ -225,9 +270,9 @@ async function readUrl(url, fallback) {
   if (!r.ok) throw new Error(`ルールのページ ${url} を取れない(HTTP ${r.status})`);
   const text = await r.text();
   const sentences = [];
-  sentencesOf(url, text, sentences);
   const candidates = [];
   candidatesOf(url, text, candidates);
+  sentencesOf(candidates, sentences);
   return { title: titleOf(text, ".html") || fallback, version: crypto.createHash("sha256").update(text).digest("hex"), texts: [{ file: url, text }], sentences, candidates };
 }
 

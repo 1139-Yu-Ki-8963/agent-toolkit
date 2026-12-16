@@ -108,6 +108,35 @@ test("本文の 1 文ずつを、番号を持つ候補にし、見出しと表�
   assert.deepStrictEqual(run(h).map((c) => c.text), ["画面仕様に明記する。"]);
 });
 
+test("途中で改行した文はつないでから分け、空行、箇条書き、文の終わりの印、HTML の段落ではつながない", () => {
+  const { read } = require(S);
+  const f = path.join(D, "wrap.md");
+  fs.writeFileSync(f, "# 色\n\n本文の色は、必ず\n黒にする。見出しの色は\n青にする。\n\n- 余白は\n  8px にする\n- 角は丸める\n\nUse blue.\nNever use red\nfor text\n");
+  const c = read([f], "x").candidates;
+  assert.deepStrictEqual(c.map((x) => [x.line, x.text]), [[3, "本文の色は、必ず黒にする。"], [4, "見出しの色は青にする。"], [7, "- 余白は8px にする"], [9, "- 角は丸める"], [11, "Use blue."], [12, "Never use red for text"]]);
+  const h = path.join(D, "wrap.html");
+  fs.writeFileSync(h, "<p>色は\n黒にする</p>\n<p>角は丸める</p>\n");
+  assert.deepStrictEqual(read([h], "x").candidates.map((x) => x.text), ["色は黒にする", "角は丸める"]);
+});
+
+test("引用の中の箇条書きと見出し、日本語の箇条書きの記号、タグの段落、行の頭の Do、閉じていない < の行はつながない", () => {
+  const { read } = require(S);
+  const f = path.join(D, "nojoin.md");
+  const lines = ["> ## 色", "> - 黒にする", "> - 丸める", "", "・色は黒", "※影は禁止", "① 余白は 8px", "", "<p>色は黒</p>", "<p>角は丸</p>", "", "Buttons", "Do use tokens", "", "幅が x<sm のとき", "y>lg は 3 列", "", "**色は黒にする。**", "角は丸める"];
+  fs.writeFileSync(f, lines.join("\n"));
+  assert.deepStrictEqual(read([f], "x").candidates.map((x) => x.line), [1, 2, 3, 5, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19]);
+  assert.strictEqual(read([f], "x").candidates.find((x) => x.line === 13).weight, "直す");
+});
+
+test("強さの語を持つ文は候補と同じ単位で数え、強さの語を持つ見出しも候補にする", () => {
+  const { read } = require(S);
+  const f = path.join(D, "strong.md");
+  fs.writeFileSync(f, "## 禁止事項\n\n黒にする。必ず次の色を\n使う。\n");
+  const r = read([f], "x");
+  assert.deepStrictEqual(r.sentences.map((s) => s.text), ["禁止事項", "必ず次の色を使う。"]);
+  assert.deepStrictEqual(r.candidates.map((x) => x.text), ["禁止事項", "黒にする。", "必ず次の色を使う。"]);
+});
+
 test("--project と --source を渡すと source を出し、片方だけなら終了コード 2", () => {
   const p = path.join(D, "proj");
   fs.mkdirSync(path.join(p, "docs"), { recursive: true });
