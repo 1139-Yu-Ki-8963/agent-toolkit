@@ -106,12 +106,31 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
   }
   const byId = new Map((inventory['部品'] ?? []).map((p) => [p.id, p]));
   const usedParts = new Set();
-  const parts = (inventory['部品のまとまり'] ?? []).map((g) => {
-    const variants = (g['変種'] ?? []).map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p.id, build: buildOf(p), classes: p['クラス'] ?? [], count: p['回数'] ?? 0, files: new Set((p['出現'] ?? []).map((o) => o['ファイル'])).size, place: occurrence((p['出現'] ?? [])[0]) }));
-    const d = decided.parts.find((x) => !usedParts.has(x.id) && x.builds.some((b) => variants.some((v) => v.build === b.build)));
-    if (d) usedParts.add(d.id);
-    const kinds = d ? Object.fromEntries(variants.map((v) => [v.id, d.builds.find((b) => b.build === v.build)?.kind ?? '使わない'])) : proposeKinds(variants, inventory['クラス'] ?? {});
-    return { id: g.id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, from: d ? `決定の記録 ${d.id}` : '棚卸しの回数' };
+  const groups = (inventory['部品のまとまり'] ?? []).map((g) => ({ g, variants: (g['変種'] ?? []).map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p.id, build: buildOf(p), classes: p['クラス'] ?? [], count: p['回数'] ?? 0, files: new Set((p['出現'] ?? []).map((o) => o['ファイル'])).size, place: occurrence((p['出現'] ?? [])[0]) })) }));
+  // 前の決定とまとまりの組を、同じ作りが多いもの、基本の作りを持つもの、記録の順の順に引き継ぐ。棚卸しのまとまりの並びで結果が変わらないように、同じときは作りの名前の順にする。
+  const matched = new Map();
+  const names = (x) => x.variants.map((v) => v.build).sort().join(' ');
+  const candidates = decided.parts.flatMap((d, order) => groups.map((x) => {
+    const shared = d.builds.filter((b) => x.variants.some((v) => v.build === b.build));
+    return { d, x, order, count: shared.length, base: shared.some((b) => b.kind === '基本') ? 1 : 0 };
+  })).filter((c) => c.count > 0).sort((a, b) => b.count - a.count || b.base - a.base || a.order - b.order || (names(a.x) < names(b.x) ? -1 : 1));
+  for (const c of candidates) if (!matched.has(c.x) && !usedParts.has(c.d.id)) { matched.set(c.x, c.d); usedParts.add(c.d.id); }
+  // 棚卸しのまとまりの番号は回数の順で入れ替わるので、決定の記録があるときは、引き継ぐまとまりは前の番号を保ち、新しいまとまりは記録の最も大きい番号の次から振る。
+  // DESIGN.md の規則に残る番号も、新しいまとまりに使わない。
+  let last = Math.max(0, ...decided.parts.map((d) => Number(d.group.slice(1))), ...[...String(designText ?? '').matchAll(/部品 G(\d+)/g)].map((m) => Number(m[1])));
+  const taken = new Set();
+  const parts = groups.map((x) => {
+    const { g, variants } = x;
+    const d = matched.get(x);
+    const id = d && !taken.has(d.group) ? d.group : last > 0 ? `G${String(++last).padStart(3, '0')}` : g.id;
+    taken.add(id);
+    // 2 つの決定のまとまりが 1 つになったときは、もう一方の決定の区分も引き継ぐ。基本は、引き継いだ決定の 1 つだけにする。
+    const other = (v) => { const k = decided.parts.flatMap((p) => p.builds).find((b) => b.build === v.build)?.kind; return k === '基本' ? '変種' : k; };
+    const kinds = d ? Object.fromEntries(variants.map((v) => [v.id, d.builds.find((b) => b.build === v.build)?.kind ?? other(v) ?? '使わない'])) : proposeKinds(variants, inventory['クラス'] ?? {});
+    // 前の基本の作りがこのまとまりにないときは、使う作りのうち回数が最も多いものを基本にする。
+    const used = variants.filter((v) => kinds[v.id] !== '使わない').sort((a, b) => b.count - a.count);
+    if (used.length && !used.some((v) => kinds[v.id] === '基本')) kinds[used[0].id] = '基本';
+    return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, from: d ? `決定の記録 ${d.id}` : '棚卸しの回数' };
   });
   const sentences = [];
   if (tmp && fs.existsSync(tmp)) {

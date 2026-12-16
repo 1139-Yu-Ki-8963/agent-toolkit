@@ -106,6 +106,13 @@ export function buildRecord(candidates, sel, oldText, date) {
     else if (prev) partLines.set(id, partLine(d));
     else added.部品.push(partLine(d));
   }
+  // ほかのまとまりにまとめられた決定(今の棚卸しにある作りがすべて今の決定にある)の行は消す。同じ作りが 2 つの行に残らないようにする。
+  const written = new Set(parts.flatMap((d) => d.builds.map((b) => b.build)));
+  const present = new Set(candidates.parts.flatMap((g) => g.variants.map((v) => v.build)));
+  for (const d of old.parts) {
+    const now = d.builds.filter((b) => present.has(b.build));
+    if (!partLines.has(d.id) && !parts.some((p) => p.id === d.id) && now.length && now.every((b) => written.has(b.build))) partLines.set(d.id, null);
+  }
   let lines = (oldText ?? '# DESIGN.mdの決定の記録\n').split(/\r?\n/);
   lines = updateSection(lines, '値', valueLines, added.値);
   lines = updateSection(lines, '部品', partLines, added.部品);

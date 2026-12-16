@@ -13,6 +13,7 @@ import path from 'node:path';
 import { writeFixture } from '../make-sample.mjs';
 import { build } from '../build-choices.mjs';
 import { buildCandidates } from '../choices.mjs';
+import { buildRecord } from '../write-decisions.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -48,6 +49,29 @@ test('定義のないクラスだけのまとまりは使える作りとして�
   const c = buildCandidates({ inventory, designText: '', recordText: '' });
   assert.deepEqual(c.values.map((v) => [v.name, v.adopt]), [['primary', true], ['', false]]);
   assert.deepEqual(c.parts[0].kinds, { C001: '基本' });
+});
+
+test('前の決定のまとまりは番号を保ち、新しいまとまりは記録の番号の次から振り、基本の作りを持たせる', () => {
+  const part = (id, タグ, c, 回数) => ({ id, タグ, クラス: [c], 回数, 出現: [] });
+  const inventory = {
+    値: {},
+    部品: [part('C001', 'button', 'btn', 9), part('C002', 'div', 'card', 3), part('C003', 'button', 'link', 1)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 9, 変種: ['C001'] }, { id: 'G002', タグ: 'div', 回数: 3, 変種: ['C002'] }, { id: 'G003', タグ: 'button', 回数: 1, 変種: ['C003'] }],
+  };
+  const recordText = '## 部品\n\n- D1: div の部品 G001は、`div.card`(基本) のどれかの作りにしなければならない(画面専用: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n- D2: button の部品 G002は、`button.old`(基本)、`button.btn`(変種) のどれかの作りにしなければならない(画面専用: なし)。根拠: a.html:2。決めた日: 2026-01-10。\n';
+  const c = buildCandidates({ inventory, designText: '', recordText });
+  assert.deepEqual(c.parts.map((p) => [p.id, p.kinds]), [['G002', { C001: '基本' }], ['G001', { C002: '基本' }], ['G003', { C003: '基本' }]]);
+  // 2 つの決定のまとまりが 1 つになったときは、両方の区分を引き継ぎ、まとめられた行は記録から消す。
+  const merged = { ...inventory, 部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 10, 変種: ['C001', 'C002'] }] };
+  const m = buildCandidates({ inventory: merged, designText: '- 部品 G007 の規則', recordText });
+  assert.deepEqual([m.parts[0].id, m.parts[0].kinds], ['G001', { C001: '変種', C002: '基本' }]);
+  const sel = { 値: {}, 部品: { G001: m.parts[0].kinds } };
+  const written = buildRecord(m, sel, recordText, '2026-02-01').text;
+  assert.ok(written.includes('部品 G001は、`div.card`(基本)、`button.btn`(変種)'));
+  assert.ok(!written.includes('部品 G002は'));
+  // 棚卸しのまとまりの並びを変えても、番号は変わらない。
+  const reversed = buildCandidates({ inventory: { ...inventory, 部品のまとまり: [...inventory.部品のまとまり].reverse() }, designText: '', recordText });
+  assert.deepEqual(reversed.parts.map((p) => [p.variants[0].build, p.id]).sort(), [['button.btn', 'G002'], ['button.link', 'G003'], ['div.card', 'G001']]);
 });
 
 test('CSS 変数の名前は、分類の頭の語を外して勧め、ほかの分類の変数は使わない', () => {
