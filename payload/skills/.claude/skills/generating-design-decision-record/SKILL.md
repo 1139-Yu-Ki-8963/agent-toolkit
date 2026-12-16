@@ -224,7 +224,7 @@ description: 画面の見た目の現状調査結果(画面の見た目の現状
 
 ### step 6-5 決定の記録の形を確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/check-decision-record.mjs" "<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md" --tmp "<一時フォルダのパス>"` を実行する。
+`node "<SKILL.md があるフォルダ>/scripts/check-decision-record.mjs" "<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md" --result "<結果のフォルダ>" --tmp "<一時フォルダのパス>"` を実行する。
 終了コード 0 → step 6-6。
 終了コード 1 のときは、中止せず、標準エラーの 2 行をチャットに出す → step 5-1。
 ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。

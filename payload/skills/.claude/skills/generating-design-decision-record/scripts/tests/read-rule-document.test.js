@@ -128,12 +128,13 @@ test("引用の中の箇条書きと見出し、日本語の箇条書きの記�
   assert.strictEqual(read([f], "x").candidates.find((x) => x.line === 13).weight, "直す");
 });
 
-test("強さの語を持つ文は候補と同じ単位で数え、強さの語を持つ見出しも候補にする", () => {
+test("強さの語を持つ文は候補と同じ単位で数え、強さの語を持つ見出しは見出し行の印を持つ候補にして強さの語の行にしない", () => {
   const { read } = require(S);
   const f = path.join(D, "strong.md");
   fs.writeFileSync(f, "## 禁止事項\n\n黒にする。必ず次の色を\n使う。\n");
   const r = read([f], "x");
-  assert.deepStrictEqual(r.sentences.map((s) => s.text), ["禁止事項", "必ず次の色を使う。"]);
+  assert.deepStrictEqual(r.sentences.map((s) => s.text), ["必ず次の色を使う。"]);
+  assert.deepStrictEqual(r.candidates.map((x) => [x.weight, Boolean(x.見出し行)]), [["", true], ["", false], ["直す", false]]);
   assert.deepStrictEqual(r.candidates.map((x) => x.text), ["禁止事項", "黒にする。", "必ず次の色を使う。"]);
 });
 

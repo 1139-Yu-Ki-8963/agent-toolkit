@@ -6,7 +6,7 @@
 // 終了コード: 0 は選択が合う。1 は版か印か中身が合わないか、--sentences で振り分けが選択と違う。2 は呼び出しの誤りか、候補を読めない。3 は選択のファイルがない
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonical, classOfSentences, CHOICE, fnv, rejectedOf, selectionProblems, sha12, CANDIDATES_NAME, HTML_NAME, SELECTION_NAME } from './choices.mjs';
+import { canonical, classOfSentences, CHOICE, fnv, rejectedOf, redoText, selectionProblems, sha12, targetsOf, CANDIDATES_NAME, REMAKE, SELECTION_NAME } from './choices.mjs';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [result, tmp, flag, extra] = process.argv.slice(2);
@@ -18,21 +18,23 @@ try {
   buf = fs.readFileSync(path.join(tmp, CANDIDATES_NAME));
   candidates = JSON.parse(buf);
 } catch {
-  stop(2, `${path.join(tmp, CANDIDATES_NAME)} を読めない。`, 'step 5-1 からもう一度実行して、決定の候補を作り直す。');
+  stop(2, `${path.join(tmp, CANDIDATES_NAME)} を読めない。`, REMAKE);
 }
-const HOW = `${path.join(result, HTML_NAME)} で選び、「選んだ結果を保存」で、同じフォルダに ${SELECTION_NAME} を保存してから、「保存した」と答える。`;
+const HOW = redoText(result);
 const selPath = path.join(result, SELECTION_NAME);
 if (!fs.existsSync(selPath)) stop(3, `選択のファイル ${selPath} がない。`, HOW);
 let sel;
 try { sel = JSON.parse(fs.readFileSync(selPath, 'utf8')); } catch { stop(1, `選択のファイル ${selPath} を JSON として読めない。`, HOW); }
 if (!sel || sel['版'] !== sha12(buf) || sel['確かめの印'] !== fnv(canonical(sel))) stop(1, `選択のファイル ${selPath} の版か確かめの印が、今の決定の候補と合わない。`, HOW);
 const problems = selectionProblems(candidates, sel);
-if (problems.length > 0) stop(1, `選択の中身が合わない(${problems.slice(0, 10).join('。')})。`, HOW);
+if (problems.length > 0) stop(1, `選択の中身が合わない(${problems.slice(0, 10).join('。')})。`, redoText(result, targetsOf(candidates, problems)));
 
 const changed = candidates.sentences.filter((s) => sel['文'][s.key] !== s.kind).map((s) => ({ key: s.key, file: s.file, line: s.line, text: s.text, from: s.kind, to: sel['文'][s.key] }));
 if (flag === '--sentences') {
   const docs = new Map();
   const wrong = [];
+  const targets = [];
+  const textOf = new Map(candidates.sentences.map((s) => [s.key, s.text]));
   const rejected = rejectedOf(candidates, sel);
   // 重複の文は前の文の振り分けと同じになり、食い違う組で採らなかった文は入れなかった決まりになる。
   const expected = [...candidates.sentences.map((s) => ({ key: s.key, from: s.key })), ...(candidates.duplicates ?? []).map((d) => ({ key: d.key, from: d.of }))];
@@ -40,11 +42,11 @@ if (flag === '--sentences') {
     const [doc, number] = s.key.split(':');
     const want = rejected.has(s.from) ? '入れなかった決まり' : CHOICE.get(sel['文'][s.from]).kind;
     if (!docs.has(doc)) {
-      try { docs.set(doc, classOfSentences(JSON.parse(fs.readFileSync(path.join(tmp, `rules-${doc}.json`), 'utf8')))); } catch { stop(2, `${path.join(tmp, `rules-${doc}.json`)} を読めない。`, '決まりの取り出しの結果の JSON を確かめてから、もう一度実行する。'); }
+      try { docs.set(doc, classOfSentences(JSON.parse(fs.readFileSync(path.join(tmp, `rules-${doc}.json`), 'utf8')))); } catch { stop(2, `${path.join(tmp, `rules-${doc}.json`)} を読めない。`, REMAKE); }
     }
-    if (docs.get(doc).get(Number(number)) !== want) wrong.push(`${s.key} は「${want}」`);
+    if (docs.get(doc).get(Number(number)) !== want) { wrong.push(`${s.key} は「${want}」`); targets.push(`文「${textOf.get(s.from)}」`); }
   }
-  if (wrong.length > 0) stop(1, `決まりの取り出しの結果の振り分けが、選択と違う(${wrong.slice(0, 20).join('、')})。`, 'rules-<番号>.json の欄を、選択のとおりに直してから、もう一度実行する。');
+  if (wrong.length > 0) stop(1, `決まりの取り出しの結果の振り分けが、選択と違う(${wrong.slice(0, 20).join('、')})。`, redoText(result, targets));
 }
 const adopted = Object.values(sel['部品'] ?? {}).flatMap((k) => Object.values(k)).filter((k) => k !== '使わない').length;
 const values = candidates.values.flatMap((v) => v.candidates.find((c) => c.id === sel['値'][v.key])?.tokens ?? []).length;

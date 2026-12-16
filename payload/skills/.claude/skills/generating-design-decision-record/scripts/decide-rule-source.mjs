@@ -69,7 +69,7 @@ async function main(argv) {
   if (argv.length !== 3 || argv.some((a) => !a) || !/^\d+$/.test(argv[2])) return stop(2, 'decide-rule-source.mjs の引数が、場所、一時フォルダ、番号の 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/decide-rule-source.mjs" "<ルールの場所>" "<一時フォルダのパス>" <番号> の形で、もう一度実行する。');
   const [location, tmp, number] = argv;
   let existing;
-  try { existing = JSON.parse(fs.readFileSync(path.join(tmp, EXISTING_NAME), 'utf8')); } catch (e) { return stop(2, `${path.join(tmp, EXISTING_NAME)} を読めない(${e.code ?? 'JSON の形でない'})。`, 'step 3-2 からもう一度実行する。'); }
+  try { existing = JSON.parse(fs.readFileSync(path.join(tmp, EXISTING_NAME), 'utf8')); } catch (e) { return stop(2, `${path.join(tmp, EXISTING_NAME)} を読めない(${e.code ?? 'JSON の形でない'})。`, '決定の記録を作るスキルをもう一度依頼する。'); }
   let r;
   try { r = await decide(location, existing); } catch (e) { if (e instanceof Stop) return stop(e.code, e.reason, e.next); throw e; }
   const out = { 番号: Number(number), ...r };

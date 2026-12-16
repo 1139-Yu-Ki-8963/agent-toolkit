@@ -101,6 +101,10 @@ export function applyPrevious(c, prev) {
   return c;
 }
 export const HTML_NAME = '決定の選択.html';
+// HTML に戻る終了コードの「次にすること」の文。利用者は step の番号を知らないので、行き先は HTML のパスで示す。
+export const redoText = (result, targets = []) => `${path.join(result, HTML_NAME)} で選び直して、もう一度保存する${targets.length ? `(直す所: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。`;
+// 中止する終了コードで、HTML の選び直しでは直らないときの「次にすること」の文。
+export const REMAKE = '決定の記録を作るスキルをもう一度依頼して、決定の選択の HTML を作り直す。';
 export const CANDIDATES_NAME = '決定の候補.json';
 export const SELECTION_NAME = '決定の選択.json';
 export const RECORD_NAME = 'DESIGN.mdの決定の記録.md';
@@ -259,6 +263,8 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
     for (const [n, list] of readClasses(tmp)) {
       for (const c of list) {
         const key = `${n}:${c['番号']}`;
+        // 見出しの行は決まりの文でないので、選ばせない。
+        if (c['順'] === 0) continue;
         if (c['重複元']) duplicates.push({ key, of: `${c['重複元'].doc}:${c['重複元']['番号']}` });
         else sentences.push({ key, file: c.file, line: c.line, text: c.text, quote: quoteText(c.text), strong: Boolean(c.weight), weight: c.weight || '直す', kind: c['案'] });
       }
@@ -308,6 +314,19 @@ export function fnv(s) {
   var h = 0x811c9dc5;
   for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return ('00000000' + h.toString(16)).slice(-8);
+}
+
+// 選択の中身の誤りの 1 件ごとに、直す文か値の名前を返す。
+export function targetsOf(candidates, problems) {
+  const text = new Map((candidates.sentences ?? []).map((s) => [s.key, s.text]));
+  return problems.flatMap((p) => {
+    let m;
+    if ((m = p.match(/^(?:文|食い違う組 \d+ で採る文) (\d+:\d+)/))) return [`文「${text.get(m[1])}」`];
+    if ((m = p.match(/^値 (\S+) の選び/)) || (m = p.match(/^(\S+) の値に/))) return [`値 ${m[1]}`];
+    if ((m = p.match(/^(G\d+)/))) return [`部品 ${m[1]}`];
+    if ((m = p.match(/^(食い違う組 \d+)/))) return [m[1]];
+    return [];
+  });
 }
 
 // 選択の中身の誤りの一覧。0 件なら、決定の記録を書ける。

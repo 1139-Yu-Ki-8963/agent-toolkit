@@ -66,6 +66,7 @@ const sectionOf = (tables, c) => {
 };
 
 const TESTS = {
+  見出しの行: (c) => Boolean(c.見出し行),
   点検の問い: (c, r) => !c.weight && r.値.some((w) => tail(c.表 ? lastCell(c.text) : c.text).endsWith(w)),
   画面の外: (c, r) => r.値.some((w) => flat(c.text).includes(flat(w))),
   背景: (c, r) => {
@@ -106,10 +107,11 @@ export function run(tmp, n, tables = readTables()) {
   const seen = new Map();
   const remember = (s, at) => { const key = bare(s.text); if (!seen.has(key)) seen.set(key, at); };
   const earlier = fs.readdirSync(tmp).map((f) => f.match(/^振り分け-(\d+)\.json$/)?.[1]).filter(Boolean).map(Number).filter((m) => m < n).sort((a, b) => a - b);
-  for (const m of earlier) for (const s of JSON.parse(fs.readFileSync(path.join(tmp, classFile(m)), 'utf8')).文) if (!s.重複元) remember(s, { doc: m, 番号: s.番号 });
+  for (const m of earlier) for (const s of JSON.parse(fs.readFileSync(path.join(tmp, classFile(m)), 'utf8')).文) if (!s.重複元 && s.順 !== 0) remember(s, { doc: m, 番号: s.番号 });
   const out = (doc.candidates ?? []).map((c) => {
     const r = classify(tables, c, seen);
-    if (!r.重複元) remember(c, { doc: n, 番号: c.番号 });
+    // 見出しの行は選ばせないので、後ろの同じ文の前の文にしない。
+    if (!r.重複元 && !c.見出し行) remember(c, { doc: n, 番号: c.番号 });
     return { 番号: c.番号, file: c.file, line: c.line, text: c.text, weight: c.weight ?? '', ...r };
   });
   fs.writeFileSync(path.join(tmp, classFile(n)), JSON.stringify({ 文: out }, null, 2) + '\n');

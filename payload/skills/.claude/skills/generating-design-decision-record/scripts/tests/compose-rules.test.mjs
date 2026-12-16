@@ -66,6 +66,11 @@ test('食い違う組は画面の先頭に出て、選ばないと保存でき�
   const bad = compose();
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /決まらない/);
+  assert.ok(bad.stderr.includes(`ユーザーが次にすること: ${path.join(s.result, '決定の選択.html')} で選び直して、もう一度保存する(直す所: 文「本文の色は赤にすること。」)`), bad.stderr);
+  assert.doesNotMatch(bad.stderr, /step\s*\d/);
+  const none = spawnSync(process.execPath, [script, s.tmp, path.join(D, 'ない')], { encoding: 'utf8' });
+  assert.equal(none.status, 2);
+  assert.doesNotMatch(none.stderr, /で選び直|step\s*\d/);
   assert.ok(fs.existsSync(path.join(s.result, '決定の選択.json')));
   // 流し直した新しい結果のフォルダでも、保存した選択が初めの選択になる。
   const next = path.join(s.project, 'design-decision-results', '2026-01-02-0000');
@@ -121,6 +126,6 @@ test('食い違う組で外した文は、決定の記録の「入れなかっ�
   assert.equal(w.status, 0, w.stderr);
   const record = path.join(tmp, 'DESIGN.mdの決定の記録.md');
   assert.match(fs.readFileSync(record, 'utf8'), /「本文の文字の色は、黒を使用すること。」\(入れなかった理由: 食い違う決まりで、人が「本文の文字の色は、Sumi-900 を使用すること。」を採った\(食い違い: 色が「黒」と違う\(本文\)\)\)/);
-  const checked = node('check-decision-record.mjs', record, '--tmp', tmp);
+  const checked = node('check-decision-record.mjs', record, '--result', result, '--tmp', tmp);
   assert.equal(checked.status, 0, checked.stderr);
 });

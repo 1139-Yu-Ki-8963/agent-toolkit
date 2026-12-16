@@ -90,3 +90,20 @@ test('HTML のページも、上の見出しと表の行を持つ', () => {
   const c = ruleDocument.read([html], 'a').candidates;
   assert.deepEqual(c.map((x) => [x.text.replace(/\s+/g, ' '), x.見出し, x.表]), [['1 つにすること。', ['余白'], false], ['あ 押せるか', ['余白'], true]]);
 });
+
+test('行 0: 見出しの行は、強さの語を持っていても決まりでない(目次・案内)にし、下の同じ文の重複元にしない', () => {
+  assert.equal(案('必須の項目の色', { 見出し行: true }), '決まりでない: 目次・案内');
+  const md = path.join(D, 'h.md');
+  fs.writeFileSync(md, '## ボタンの禁止事項\n\n- ボタンの禁止事項\n');
+  const html = path.join(D, 'h.html');
+  fs.writeFileSync(html, '<h2>ボタンの禁止事項</h2>\n<p>色を青にすること。</p>\n');
+  for (const [file, want] of [[md, ['決まりでない: 目次・案内', '規則: Components']], [html, ['決まりでない: 目次・案内', '規則: Colors']]]) {
+    const dir = path.join(D, `h-${path.extname(file).slice(1)}`);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'rule-1.json'), JSON.stringify(ruleDocument.read([file], 'h')));
+    assert.equal(spawnSync(process.execPath, [path.join(here, '..', 'classify-sentences.mjs'), dir, '1']).status, 0);
+    const out = JSON.parse(fs.readFileSync(path.join(dir, '振り分け-1.json'), 'utf8')).文;
+    assert.deepEqual(out.map((s) => s.案), want);
+    assert.deepEqual(out.map((s) => s.重複元), [null, null]);
+  }
+});

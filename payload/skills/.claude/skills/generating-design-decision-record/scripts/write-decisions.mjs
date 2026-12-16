@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codeSpan, parseDecisions } from './read-decisions.mjs';
-import { canonical, fnv, selectionProblems, sha12, CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { canonical, fnv, redoText, selectionProblems, sha12, targetsOf, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
 import { CHAPTERS, componentRule, frontTokensOf, parseRecord, PREFIXES, recordProblems, renderChapters, SECTION_PREFIX, splitChapters } from './decision-record.mjs';
 import { EXISTING_NAME } from './read-existing-design.mjs';
 import { isRejected, norm } from './check-extracted-rules.mjs';
@@ -20,7 +20,6 @@ export const LIST_NAME = '書く一覧.json';
 class Stop extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
 }
-const AGAIN = 'step 5-1 からもう一度実行して、選び直す。';
 const oneLine = (s) => String(s ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
 const pad2 = (n) => String(n).padStart(2, '0');
 // 根拠の引用は、逆引用符と、行の終わりの目印「。決めた日」を持たない形にする。
@@ -38,7 +37,7 @@ export function partLine(d) {
   return `- ${d.id}: ${d.tag} の部品 ${d.group}は、${head}(画面専用: ${of('画面専用')}、使わない: ${of('使わない')})。根拠: ${d.evidence}。決めた日: ${d.date}。`;
 }
 
-// 章の本文の行のうち、D 番号の行を、replace で置き換える(null は消す)。章がないときは作り、追加する行は章の終わりに置く。
+// 章の本文の行のうち、D 番号の行を、replace で置き換える(null は消す)。章がないときは作り、足す行は章の終わりに置く。
 function updateSection(lines, title, replace, added) {
   let start = lines.findIndex((l) => l.trimEnd() === `## ${title}`);
   if (start < 0) {
@@ -256,20 +255,25 @@ export function write(project, result, tmp, date) {
     sel = JSON.parse(fs.readFileSync(path.join(result, SELECTION_NAME), 'utf8'));
     existing = readJson(path.join(tmp, EXISTING_NAME));
   } catch (e) {
-    throw new Stop(2, `決定の候補か選択か既にある DESIGN.md.json を読めない(${e.code ?? 'JSON の形でない'})。`, AGAIN);
+    throw new Stop(2, `決定の候補か選択か既にある DESIGN.md.json を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE);
   }
-  if (sel['版'] !== sha12(buf) || sel['確かめの印'] !== fnv(canonical(sel)) || selectionProblems(candidates, sel).length > 0) throw new Stop(1, '選択の版か確かめの印か中身が、決定の候補と合わない。', AGAIN);
+  const wrong = selectionProblems(candidates, sel);
+  if (sel['版'] !== sha12(buf) || sel['確かめの印'] !== fnv(canonical(sel)) || wrong.length > 0) throw new Stop(1, '選択の版か確かめの印か中身が、決定の候補と合わない。', redoText(result, targetsOf(candidates, wrong)));
   const recordPath = path.join(project, RECORD_NAME);
   const oldText = fs.existsSync(recordPath) ? fs.readFileSync(recordPath, 'utf8') : null;
   const r = buildRecord(candidates, sel, oldText, date);
   const bad = unreadable(r.text, r.values, r.parts);
-  if (bad.length > 0) throw new Stop(1, `書く決定の記録の ${bad.join('、')} の行が、決めた形で読み直せない。`, '役割、値、作りに、括弧や逆引用符がないかを確かめて、選び直す。');
+  if (bad.length > 0) throw new Stop(1, `書く決定の記録の ${bad.join('、')} の行が、決めた形で読み直せない。`, redoText(result, [...r.values.filter((d) => bad.includes(d.id)).map((d) => `値 ${d.value}(${d.role})`), ...r.parts.filter((d) => bad.includes(d.id)).map((d) => `部品 ${d.group}`)]));
   const data = assemble({ projectName: path.basename(path.resolve(project)), candidates, existing, docs: collectDocs(tmp), parts: r.parts });
   // 決めた章のほかの章(人が書いたメモなど)は、決めた章の後ろに、そのまま残す。
   const kept = oldText ? [...splitChapters(oldText).chapters].filter(([name]) => !CHAPTERS.includes(name)).map(([name, body]) => `## ${name}\n\n${body}\n`) : [];
   const text = `${r.text}\n${renderChapters(data)}${kept.length ? `\n${kept.join('\n')}` : ''}`.replace(/\n{3,}/g, '\n\n');
   const problems = recordProblems(parseRecord(text));
-  if (problems.length > 0) throw new Stop(1, `組み立てた決定の記録が、決めた形と合わない(${problems.slice(0, 10).join('。')})。`, 'ルールの文書の取り出しの結果(rules-<番号>.json)と選択を確かめてから、step 4-1 か step 5-1 からもう一度実行する。');
+  if (problems.length > 0) throw new Stop(1, `組み立てた決定の記録が、決めた形と合わない(${problems.slice(0, 10).join('。')})。`, redoText(result, problems.flatMap((p) => {
+    const m = p.match(/規則 ([A-Za-z]+)-(\d+)/);
+    const hit = m && data.rules.find((x) => x.prefix === m[1] && x.number === Number(m[2]));
+    return hit ? [`文「${hit.quote}」`] : [];
+  })));
   const staged = path.join(tmp, RECORD_NAME);
   fs.writeFileSync(staged, text);
   const same = oldText === text;

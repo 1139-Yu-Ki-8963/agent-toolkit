@@ -2,7 +2,7 @@
 // 目的: ルールの文書のファイルか、ウェブのページの URL(--url。ページの HTML を、ファイルに保存せずにデータとして読む)を読み、題名と版(読んだファイルのバイトを渡した順につないだ sha256。URL のときはページの本文の sha256)と本文を出し、front matter とコードの塊を除いた本文の行のうち、強さの語を持つ行を重さとともに並べて、JSON の 1 行を出す。--project と --source を渡したときは出典の書き方の source を、--draft を渡したときは、強さの語を持つ行のうち、DESIGN.md の下書きと入れなかった決まりの引用にない行を出す。題名は、読んだファイルが 1 つのときは、front matter の name の値、HTML の <title> か最初の <h1> の文、最初の # の見出しの文の順に先にあるものとし、どれもないときとフォルダのときは --fallback の値とする
 // 引数: "<ルールの文書のファイルかフォルダのパス>"...(1 つ以上。フォルダは、その下の全階層の .md、.markdown、.txt、.html、.htm をパスの名前の順に読む)か --url "<ウェブのページの URL>" のどちらか --fallback "<既定の題名>" [--draft "<決定の記録のパス>"] [--project "<プロジェクトのフォルダ>" --source "<ルールの場所のファイルかフォルダのパス>"(2 つそろえて渡す)]
 // 読むもの: 引数のファイルか URL のページ。--project のときは、プロジェクトのフォルダから上のフォルダの .git の有無
-// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、candidates(見出しと表の見出しの行を除く本文の 1 文ごとの 番号、file、line、text、weight)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /)、--draft のときの uncovered(引用にない sentences の行))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、candidates(表の見出しの行を除く本文の 1 文ごとの 番号、file、line、text、weight と、強さの語を持つ見出しの行。見出しの行は、weight が空で、見出し行が true)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /)、--draft のときの uncovered(引用にない sentences の行))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常(--draft のときは、引用にない行が 0 行)。1 は引用にない行がある。2 は呼び出しの誤りか、ファイルか URL のページを読めない
 const fs = require("fs");
 const path = require("path");
@@ -145,6 +145,8 @@ function contentLines(text) {
 // 強さの語を持つ文は、候補の文と同じ単位で数える。単位が違うと、決定の記録の引用で当てられない行ができる。
 function sentencesOf(candidates, out) {
   for (const c of candidates) {
+    // 見出しは決まりの文でないので、強さの語の行にしない。
+    if (c.見出し行) continue;
     const s = strengthOf(c.text);
     if (s) out.push({ file: c.file, line: c.line, text: c.text, weight: s.weight, words: s.words });
   }
@@ -157,7 +159,7 @@ const startsBlock = (t) => LIST_ITEM.test(t) || /^\s*(?:#{1,6}\s|<\/?[A-Za-z])/.
 // 次の行とつながない行。見出し、タグで終わる行と、閉じていない「<」を持つ行(つなぐと、次の行の「>」までがタグに見える)。
 const endsBlock = (t) => SENTENCE_END.test(t) || /^\s*#{1,6}\s|<\/?[A-Za-z][^<>]*>\s*$|<[\/!]?[A-Za-z][^<>]*$/.test(t);
 
-// 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出しを、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
+// 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出し(見出し行の印を持つ)を、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
 // 途中で改行した文は、空行、箇条書き、見出し、表、HTML の段落の切れ目か、文の終わりの印まで、つないでから「。」で分ける。
 // 候補は、節を決めるために上の見出し(近い順。文書の題名の 1 段目は除く)と、表の行かの別を持つ。表の行は、欄をまとめて 1 つの候補にする。
 function candidatesOf(file, text, out) {
@@ -180,11 +182,11 @@ function candidatesOf(file, text, out) {
   let tableLine = 0;
   const lines = bodyLines(src);
   const content = new Set(contentLines(src).map((l) => l.line));
-  const add = (part, line, row) => {
+  const add = (part, line, row, isHeading = false) => {
     // タグを除くと文字が残らない部分は、引用の確かめを通せないので、候補にしない。
     if (!/[\p{L}\p{N}]/u.test(quoteText(part))) return;
     const above = headings.filter((h) => h.level > 1).map((h) => h.title).reverse();
-    out.push({ 番号: out.length + 1, file, line, text: part, weight: strengthOf(part)?.weight ?? "", 見出し: above, 表: row });
+    out.push({ 番号: out.length + 1, file, line, text: part, weight: isHeading ? "" : strengthOf(part)?.weight ?? "", 見出し: above, 表: row, ...(isHeading && { 見出し行: true }) });
   };
   // つなぎ途中の行。文の始まりの行の番号を出すため、行ごとの始まりの位置を持つ。
   let pending = null;
@@ -218,7 +220,7 @@ function candidatesOf(file, text, out) {
     if (isTableRule(l.text)) tableLine = l.line;
     else if (tableLine === l.line - 1 && l.text.includes("|")) tableLine = l.line;
     const md = !html && l.text.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
-    const title = (level, text) => { flush(); heading(level, text); if (strengthOf(text)) add(text, l.line, false); };
+    const title = (level, text) => { flush(); heading(level, text); if (strengthOf(text)) add(text, l.line, false, true); };
     if (md) { title(md[1].length, md[2]); continue; }
     if (!content.has(l.line)) { flush(); continue; }
     // HTML の行は、見出しの印の前後に分け、順に読む。
@@ -245,7 +247,7 @@ function read(files, fallback) {
   const candidates = [];
   for (const f of files) {
     const buf = fs.readFileSync(f);
-    // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに追加する。
+    // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに足す。
     hash.update(buf);
     texts.push({ file: f, text: buf.toString("utf8") });
     const own = [];

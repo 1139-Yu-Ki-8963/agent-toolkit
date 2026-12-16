@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coverage, problems } from './check-extracted-rules.mjs';
-import { CANDIDATES_NAME, CHOICE, SELECTION_NAME, readClasses, rejectedOf, selectionProblems } from './choices.mjs';
+import { CANDIDATES_NAME, CHOICE, REMAKE, SELECTION_NAME, readClasses, redoText, rejectedOf, selectionProblems } from './choices.mjs';
 
 // 組み立てた結果と、値の外れた箇所を返す。重複の文は、前の文の振り分けと値を写す。食い違う組で採らなかった文は、入れなかった決まりにする。
 export function compose(candidates, sel, classes, values) {
@@ -28,6 +28,8 @@ export function compose(candidates, sel, classes, values) {
     for (const s of list) {
       const key = `${doc}:${s.番号}`;
       const from = origin.get(key) ?? key;
+      // 見出しの行は、選ばせないので選択になく、振り分けの表の案のままにする。
+      if (s.順 === 0) { result.決まりでない.push({ 番号: s.番号, 理由: CHOICE.get(s.案).reason }); continue; }
       const c = CHOICE.get(sel['文'][from]);
       if (rejected.has(from)) result.入れなかった決まり.push({ 引用: s.text, 理由: rejected.get(from), 番号: [s.番号] });
       else if (c.kind === '決まりでない') result.決まりでない.push({ 番号: s.番号, 理由: c.reason });
@@ -49,6 +51,16 @@ export function compose(candidates, sel, classes, values) {
   return { results, problems: out };
 }
 
+// 外れた箇所の文から、直す文を取り出す。
+function targetsIn(found, results) {
+  return found.flatMap((p) => {
+    let m;
+    if ((m = p.match(/^文「(.*)」\(/))) return [`文「${m[1]}」`];
+    if ((m = p.match(/^rules-(\d+)\.json の 規則 (\d+) /))) return [`文「${results.get(Number(m[1])).規則[Number(m[2]) - 1].引用}」`];
+    return [];
+  });
+}
+
 function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
   if (argv.length !== 2 || argv.some((a) => !a)) return stop(2, 'compose-rules.mjs の引数が 2 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/compose-rules.mjs" "<一時フォルダのパス>" "<結果のフォルダ>" の形で、もう一度実行する。');
@@ -67,16 +79,16 @@ function main(argv) {
     values = new Map([...classes.keys()].map((n) => { try { return [n, read(path.join(tmp, `values-${n}.json`))]; } catch { return [n, null]; } }));
     docs =new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `rule-${n}.json`))]));
   } catch (e) {
-    return stop(2, `組み立てる元の JSON を読めない(${e.code ?? 'JSON の形でない'})。`, '一時フォルダと結果のフォルダの JSON を確かめてから、もう一度実行する。');
+    return stop(2, `組み立てる元の JSON を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE);
   }
-  if (selectionProblems(candidates, sel).length) return stop(2, '決定の選択が、決定の候補と合わない。', '決定の選択の画面で選び直す。');
+  if (selectionProblems(candidates, sel).length) return stop(2, '決定の選択が、決定の候補と合わない。', REMAKE);
   const { results, problems: found } = compose(candidates, sel, classes, values);
   if (!found.length) for (const [n, r] of results) {
     let p = problems(r, docs.get(n));
     if (!p.length) p = coverage(r, docs.get(n));
     found.push(...p.map((x) => `rules-${n}.json の ${x}`));
   }
-  if (found.length) return stop(1, `決まりの取り出しの結果が、決めた形と合わない(${found.slice(0, 10).join('。')})。`, '決定の選択の画面で、理由が挙げる文を「入れなかった決まり」にするか、ルールの文書を直す。');
+  if (found.length) return stop(1, `決まりの取り出しの結果が、決めた形と合わない(${found.slice(0, 10).join('。')})。`, redoText(resultDir, targetsIn(found, results)));
   for (const [n, r] of results) fs.writeFileSync(path.join(tmp, `rules-${n}.json`), JSON.stringify(r, null, 2) + '\n');
   const sum = (k) => [...results.values()].reduce((a, r) => a + r[k].length, 0);
   process.stdout.write(JSON.stringify({ 規則: sum('規則'), 入れなかった決まり: sum('入れなかった決まり') }) + '\n');

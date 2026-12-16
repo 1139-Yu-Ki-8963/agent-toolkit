@@ -22,14 +22,14 @@ try {
   list = JSON.parse(fs.readFileSync(listFile, 'utf8'))['書く一覧'];
   if (!Array.isArray(list) || list.some((x) => typeof x?.['書くパス'] !== 'string' || typeof x?.['一時フォルダの中のパス'] !== 'string')) throw new Error('欄「書く一覧」の形が違う');
 } catch (e) {
-  stop(2, `書く一覧のファイル ${listFile} を読めない(${e.code ?? e.message})。`, 'step 6-1 の write-decisions.mjs が終了コード 0 か 3 で終わったかを確かめてから、もう一度実行する。');
+  stop(2, `書く一覧のファイル ${listFile} を読めない(${e.code ?? e.message})。`, '決定の記録を作るスキルをもう一度依頼する。');
 }
 
 const bad = [];
 for (const { 書くパス: target, 一時フォルダの中のパス: staged } of list) {
   let want;
   try { want = fs.readFileSync(staged); } catch {
-    stop(2, `一時フォルダの中のパス ${staged} を読めない。`, 'step 6-1 からもう一度実行する。');
+    stop(2, `一時フォルダの中のパス ${staged} を読めない。`, '決定の記録を作るスキルをもう一度依頼する。');
   }
   // 中身はバイトの並びで比べる。行末の改行や文字の欠けも違いとして見つける
   if (!fs.existsSync(target)) bad.push(`${target}(ない)`);

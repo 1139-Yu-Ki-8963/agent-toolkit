@@ -18,7 +18,9 @@ const script = path.join(here, '..', 'check-decision-record.mjs');
 const sampleScript = path.join(here, '..', 'make-sample.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-decision-record-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const R = path.join(D, 'result');
+const run = (...a) => spawnSync(process.execPath, [script, ...a, ...(a.length ? ['--result', R] : [])], { encoding: 'utf8' });
+const back = new RegExp(`ユーザーが次にすること: ${path.join(R, '決定の選択.html')} で選び直して、もう一度保存する`);
 
 test('見本の決定の記録は、食い違いも引用にない行もなく、終了コード 0', () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, D]).status, 0);
@@ -41,6 +43,9 @@ test('--tmp を渡すと、新規のルールの文書の強さの語を持つ�
   const r = run(record, '--tmp', tmp);
   assert.equal(r.status, 1);
   assert.deepEqual(JSON.parse(r.stdout).uncovered, ['docs/button.md:9 「必ず確認ダイアログを出す。」']);
+  assert.match(r.stderr, back);
+  assert.match(r.stderr, /直す所: 文「必ず確認ダイアログを出す。」/);
+  assert.doesNotMatch(r.stderr, /step\s*\d/);
   assert.match(r.stderr, /^理由: .*引用にない強さの語の行.*\nユーザーが次にすること: .+/);
 });
 
@@ -51,6 +56,9 @@ test('記録の食い違いは、終了コード 1 と中止の 2 行で、引�
   const r = run(broken);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: .*重さ「大切」.*\nユーザーが次にすること: .+/);
+  assert.match(r.stderr, back);
+  assert.doesNotMatch(r.stderr, /step\s*\d/);
   assert.equal(run().status, 2);
+  assert.equal(spawnSync(process.execPath, [script, record]).status, 2, '--result がないときは呼び出しの誤り');
   assert.equal(run(path.join(D, 'ない.md')).status, 2);
 });

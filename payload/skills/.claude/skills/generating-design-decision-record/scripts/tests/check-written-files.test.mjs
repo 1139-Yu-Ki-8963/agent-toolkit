@@ -51,3 +51,9 @@ test('引数がないときと、書く一覧のファイルがないか形が�
   fs.writeFileSync(broken, JSON.stringify({ 書く一覧: [{ 書くパス: target }] }));
   assert.equal(run(broken).status, 2);
 });
+
+test('中止の「次にすること」は、step の番号も HTML の選び直しも言わない', () => {
+  const r = run(path.join(tmp, 'ない.json'));
+  assert.equal(r.status, 2);
+  assert.doesNotMatch(r.stderr, /で選び直|step\\s*\\d/);
+});

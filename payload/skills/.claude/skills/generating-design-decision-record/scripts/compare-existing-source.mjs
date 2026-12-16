@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 4-4 で、読んだルールの文書の出典の場所と version を、既にある DESIGN.md の出典の行と比べ、新規(行がない)、版更新(場所が同じで version が違う)、作り直さない(場所と version が同じ)のどれかを決めて、一時フォルダの source-<番号>.json に、題名、出典の場所、version、状態、既にある出典の番号を追加する
+// 目的: step 4-4 で、読んだルールの文書の出典の場所と version を、既にある DESIGN.md の出典の行と比べ、新規(行がない)、版更新(場所が同じで version が違う)、作り直さない(場所と version が同じ)のどれかを決めて、一時フォルダの source-<番号>.json に、題名、出典の場所、version、状態、既にある出典の番号を足す
 // 引数: "<一時フォルダのパス>" <ルールの文書の番号>
 // 読むもの: <一時フォルダのパス>/rule-<番号>.json(read-rule-document.js の出力。URL のときは、source の代わりに source-<番号>.json の場所を使う)、source-<番号>.json、既にある DESIGN.md.json
-// 書くもの: <一時フォルダのパス>/source-<番号>.json(題名、出典の場所、version、状態、既にある番号を追加する)。標準出力に同じ JSON の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <一時フォルダのパス>/source-<番号>.json(題名、出典の場所、version、状態、既にある番号を足す)。標準出力に同じ JSON の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は新規か版更新なので、決まりを取り出す。3 は作り直さないので、決まりを取り出さない。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +30,7 @@ function main(argv) {
     source = JSON.parse(fs.readFileSync(sourceFile(tmp, number), 'utf8'));
     doc = JSON.parse(fs.readFileSync(path.join(tmp, `rule-${number}.json`), 'utf8'));
     existing = JSON.parse(fs.readFileSync(path.join(tmp, EXISTING_NAME), 'utf8'));
-  } catch (e) { return stop(2, `一時フォルダの source-${number}.json、rule-${number}.json、${EXISTING_NAME} のどれかを読めない(${e.code ?? 'JSON の形でない'})。`, 'step 3-2、4-2、4-3 を終えてから、もう一度実行する。'); }
+  } catch (e) { return stop(2, `一時フォルダの source-${number}.json、rule-${number}.json、${EXISTING_NAME} のどれかを読めない(${e.code ?? 'JSON の形でない'})。`, '決定の記録を作るスキルをもう一度依頼する。'); }
   const r = compare(source, doc, existing);
   try { fs.writeFileSync(sourceFile(tmp, number), JSON.stringify(r, null, 2) + '\n'); } catch (e) { return stop(2, `${sourceFile(tmp, number)} を書けない(${e.code ?? e.message})。`, '一時フォルダに書けるかを確かめてから、もう一度実行する。'); }
   process.stdout.write(JSON.stringify(r) + '\n');

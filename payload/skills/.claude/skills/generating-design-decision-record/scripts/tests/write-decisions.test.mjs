@@ -88,7 +88,10 @@ test('次の回は、D 番号と前の行を保ち、選びを外した決定を
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.tmp, '書く一覧.json'), 'utf8')).上書きするパス, [path.join(s.project, 'DESIGN.mdの決定の記録.md')]);
 
   fs.writeFileSync(path.join(s.result, '決定の選択.json'), JSON.stringify({ ...sel, 版: 'x' }));
-  assert.equal(s.run('2026-02-02').status, 1);
+  const old = s.run('2026-02-02');
+  assert.equal(old.status, 1);
+  assert.ok(old.stderr.includes(`ユーザーが次にすること: ${path.join(s.result, '決定の選択.html')} で選び直して、もう一度保存する`), old.stderr);
+  assert.doesNotMatch(old.stderr, /step\s*\d/);
 });
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -134,7 +137,10 @@ test('引数の数が違うときは終了コード 2、選択がないときも
   const s = setup('noselect');
   s.choose();
   fs.rmSync(path.join(s.result, '決定の選択.json'));
-  assert.equal(s.run('2026-01-20').status, 2);
+  const none = s.run('2026-01-20');
+  assert.equal(none.status, 2);
+  assert.match(none.stderr, /ユーザーが次にすること: 決定の記録を作るスキルをもう一度依頼して/);
+  assert.doesNotMatch(none.stderr, /で選び直|step\s*\d/);
 });
 
 test('雛形を使うルールの文書は、規則を持たず、章「雛形」と出典の状態「雛形を使う」を書き、作り直さないときは状態を保つ', () => {
@@ -183,4 +189,22 @@ test('ルールの文書の front matter のトークンは、実行者が挙げ
   assert.equal(by['typography.body-md.fontSize'].value, '16px');
   // 実行者が挙げたトークンは、重ねて書かない。
   assert.equal(rec.tokens.filter((t) => t.name === 'colors.text').length, 1);
+});
+
+test('強さの語を持つ見出しは、決まりでない文(目次・案内)になって画面に出ず、引用にも要らず、下の文の節は見出しの語で決まる', () => {
+  const s = setup('heading');
+  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '# 色\n\n## 色の禁止事項\n\nSumi-900 を使用すること。\n\nSumi-900 は #1A1A1C です。\n');
+  const value = JSON.parse(fs.readFileSync(path.join(here, 'sample', 'values-2.json'), 'utf8'));
+  value.規則[0].番号 = 2;
+  assert.equal(readRuleDocuments(s.project, s.tmp, ['button', 'color'], { color: value }), null);
+  const classes = JSON.parse(fs.readFileSync(path.join(s.tmp, '振り分け-2.json'), 'utf8')).文;
+  assert.deepEqual(classes.slice(0, 2).map((c) => [c.text, c.案, c.順]), [['色の禁止事項', '決まりでない: 目次・案内', 0], ['Sumi-900 を使用すること。', '規則: Colors', 5]]);
+  s.choose();
+  assert.doesNotMatch(fs.readFileSync(path.join(s.result, '決定の選択.html'), 'utf8'), /色の禁止事項/);
+  const r = s.run('2026-05-03');
+  assert.equal(r.status, 0, r.stderr);
+  const record = path.join(s.tmp, 'DESIGN.mdの決定の記録.md');
+  assert.doesNotMatch(fs.readFileSync(record, 'utf8'), /色の禁止事項/);
+  const checked = spawnSync(process.execPath, [path.join(here, '..', 'check-decision-record.mjs'), record, '--result', s.result, '--tmp', s.tmp], { encoding: 'utf8' });
+  assert.equal(checked.status, 0, checked.stderr);
 });
