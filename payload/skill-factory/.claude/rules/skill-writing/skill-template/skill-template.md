@@ -81,7 +81,7 @@ paths:
 | リファレンスを外に出す理由 | 全スキル共通の決まり、委任の指示文、読まない実行がある資料、真似る完成例、判断の基準と結果の形(規約集 skill-writing-rule の規則「リファレンスに外に出してよい理由」の 5 つ) |
 | スクリプトの終了コード | 0 正常、1 指摘あり、2 呼び出しの誤り |
 | スクリプトの頭の見出し | 目的、引数、読むもの、書くもの、終了コード(シェバンの次の行から、この順に、1 行に 1 つ、「// <見出し>: <値>」の形で書く。値がないときは「なし」) |
-| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、guide.html に足す章の断片 `assets/guide/<章の名前>.html`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、進め役が行う step `assets/進め役/流れ.md` と、スクリプトが出す表示の型 `assets/進め役/<表示の型の名前>.md`(実行者は読まない)、スキルごとのツール `.tools/`、インストールの方法 `SKILL.md` の「## 前提ツール」の章、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
+| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、guide.html に追加する章の断片 `assets/guide/<章の名前>.html`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、進め役が行う step `assets/進め役/流れ.md` と、スクリプトが出す表示の型 `assets/進め役/<表示の型の名前>.md`(実行者は読まない)、スキルごとのツール `.tools/`、インストールの方法 `SKILL.md` の「## 前提ツール」の章、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
 | 対象を添えたときだけ使える語 | データ、ファイル、管理する、処理する、もの |
 
 チャットへの表示の種類:
@@ -270,7 +270,7 @@ const entries = rows.map(([name, kind, how, zeroOk]) => {
   const ticks = [...how.matchAll(/`([^`]+)`/g)].map((m) => fill(m[1]));
   const target = ticks.length > 0 ? ticks[0] : fill(how.split(/[(（]/)[0].trim());
   if (/<[^<>]+>/.test(target)) {
-    console.error(`最終出力の表の行「${name}」の見分け方 ${target} の山かっこを埋める値がない。その名前の「<名前>=<値>」を引数に足して実行してください。`);
+    console.error(`最終出力の表の行「${name}」の見分け方 ${target} の山かっこを埋める値がない。その名前の「<名前>=<値>」を引数に追加して実行してください。`);
     process.exit(2);
   }
   const full = path.resolve(workDir, target);
@@ -286,7 +286,7 @@ for (const e of entries) {
   if (e.kind !== 'フォルダ' || e.skipChildren || !fs.existsSync(e.full)) continue;
   for (const child of fs.readdirSync(e.full)) {
     const known = e.extra.includes(child) || entries.some((o) => o !== e && o.dir === e.full && o.re.test(child));
-    if (!known) errors.push(`最終出力の表の行「${e.name}」: ${path.join(e.full, child)} が最終出力の表のどの行にも当たらない。表の行を足すか、スキルがこのファイルを書く手順を直してください。`);
+    if (!known) errors.push(`最終出力の表の行「${e.name}」: ${path.join(e.full, child)} が最終出力の表のどの行にも当たらない。表の行を追加するか、スキルがこのファイルを書く手順を直してください。`);
   }
 }
 for (const message of errors) console.error(message);
@@ -367,7 +367,7 @@ description: <目的の 1 文、発動する場面の 1 文、発動しない場
     - SKILL.md にない番号の step(スクリプトを実行して終了コードで次へ進むだけの step。中身は `assets/進め役/流れ.md`)は、`node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...` が順に行い、SKILL.md にある step で止まる。next.mjs は、値を `<一時フォルダのパス>/進め役の値.json` に持ち、標準出力の JSON の欄「次の step」に止まった step の番号を、欄「値」にこの呼び出しで変わった値を、欄「表示」に次の step の質問の前に見せる行を出す。
     - 実行者は、次に行う step(「→ step <番号>」が指す step か、「→」がないときは次の番号の step)が SKILL.md にないときは、その番号で next.mjs を実行し、欄「次の step」の step へ進む。next.mjs の値のうち SKILL.md の step が使う値は、欄「値」か `進め役の値.json` から読む。
     - 実行者は、コロンの後ろに並べた、自分が決める値を、その値を決めたあとの next.mjs の呼び出しに `--set` で渡す: <値の名前と、その値を渡す呼び出しの step の番号の一覧>。
-    - next.mjs が終了コード 2 で止まったときは、標準エラーの「足りない値」の値を `--set` で足して、欄「次の step」の番号で next.mjs を呼び直す。
+    - next.mjs が終了コード 2 で止まったときは、標準エラーの「足りない値」の値を `--set` で追加して、欄「次の step」の番号で next.mjs を呼び直す。
 
 ### 開始時の入力
 
@@ -456,7 +456,7 @@ OS ごとのインストールのコマンド:
 【スキルごとのツールがあるときだけ】
 質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダ>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 【前提のインストールのコマンドが管理者の権限を求めるときだけ】
-質問の後ろに足す文: <管理者の権限を求めるコマンドを、「OS ごとのインストールのコマンド:」の表から写した一覧> は、管理者の権限を求めます。
+質問の後ろに追加する文: <管理者の権限を求めるコマンドを、「OS ごとのインストールのコマンド:」の表から写した一覧> は、管理者の権限を求めます。
 - インストールする(推奨)→ step 1-4。理由: <前提ツールの表の「そのツールのコマンドを実行する step」の列の step> の実行に、このツールが要るため。
 - やめる → 中止。理由: <不足しているツールの名前の一覧> がないか、版が表と違う。ユーザーが次にすること: インストールしてから、もう一度実行する。
 

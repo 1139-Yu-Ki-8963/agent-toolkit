@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 // 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、保存ボタンに当てる
 const skin = (html) => html
-  // class が 2 つになると後ろが捨てられるので、既にある class には足し合わせる。
+  // class が 2 つになると後ろが捨てられるので、既にある class には追加し合わせる。
   .replace(/<li(?: class="([^"]*)")?( |>)/g, (m, own, end) => `<li class="so-card${own ? ` ${own}` : ''}"${end}`)
   .replace(/<code>/g, '<code class="so-code">')
   .replace('<nav>', '<nav class="so-nav">')

@@ -55,7 +55,7 @@
 <p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
 <div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>その場面に必ずある</td><td>―</td></tr></table></div>
 <h3>2. 許すもの</h3>
-<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 2 行を足す。足すと、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>足す 2 行を開く</summary><pre class="copy">"Bash(node -e \"require('fs').rmSync(process.argv[1],{recursive:true,force:true})\":*)",
+<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 2 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 2 行を開く</summary><pre class="copy">"Bash(node -e \"require('fs').rmSync(process.argv[1],{recursive:true,force:true})\":*)",
 "Bash(node \"&lt;SKILL.md があるフォルダ&gt;/scripts/check-final-outputs.mjs\" \"&lt;SKILL.md があるフォルダ&gt;/SKILL.md\":*)"</pre><ul><li>&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。</li></ul></details>
 <h3>3. スキルが触るファイル</h3>
 <p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>

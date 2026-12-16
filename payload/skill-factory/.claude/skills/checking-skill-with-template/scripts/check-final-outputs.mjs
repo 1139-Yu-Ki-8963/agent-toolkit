@@ -34,7 +34,7 @@ const entries = rows.map(([name, kind, how, zeroOk]) => {
   const ticks = [...how.matchAll(/`([^`]+)`/g)].map((m) => fill(m[1]));
   const target = ticks.length > 0 ? ticks[0] : fill(how.split(/[(（]/)[0].trim());
   if (/<[^<>]+>/.test(target)) {
-    console.error(`最終出力の表の行「${name}」の見分け方 ${target} の山かっこを埋める値がない。その名前の「<名前>=<値>」を引数に足して実行してください。`);
+    console.error(`最終出力の表の行「${name}」の見分け方 ${target} の山かっこを埋める値がない。その名前の「<名前>=<値>」を引数に追加して実行してください。`);
     process.exit(2);
   }
   const full = path.resolve(workDir, target);
@@ -50,7 +50,7 @@ for (const e of entries) {
   if (e.kind !== 'フォルダ' || e.skipChildren || !fs.existsSync(e.full)) continue;
   for (const child of fs.readdirSync(e.full)) {
     const known = e.extra.includes(child) || entries.some((o) => o !== e && o.dir === e.full && o.re.test(child));
-    if (!known) errors.push(`最終出力の表の行「${e.name}」: ${path.join(e.full, child)} が最終出力の表のどの行にも当たらない。表の行を足すか、スキルがこのファイルを書く手順を直してください。`);
+    if (!known) errors.push(`最終出力の表の行「${e.name}」: ${path.join(e.full, child)} が最終出力の表のどの行にも当たらない。表の行を追加するか、スキルがこのファイルを書く手順を直してください。`);
   }
 }
 for (const message of errors) console.error(message);

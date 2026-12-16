@@ -839,7 +839,7 @@
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/fixtures.ts`」(setting-up-e2e-test-data/SKILL.md:201 「テストデータの計画の行の fixture を足す」)"
+   "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/fixtures.ts`」(setting-up-e2e-test-data/SKILL.md:202 「テストデータの計画の行の fixture を追加する」)"
   },
   {
    "id": "R-068",
@@ -851,7 +851,7 @@
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/users.mjs`)」(setting-up-e2e-test-data/SKILL.md:200 「足す利用者の足し方を直すときだけ書き換える」)"
+   "evidence": "automating-e2e-test-execution/SKILL.md:112 「`lib/users.mjs`)」(setting-up-e2e-test-data/SKILL.md:201 「追加する利用者の追加の仕方を直すときだけ書き換える」)"
   },
   {
    "id": "R-069",
@@ -863,7 +863,7 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "automating-e2e-test-execution/SKILL.md:112 「利用者のファイル(`secrets/users.env` と `secrets/generated.env`。スクリプトだけが読む)」、setting-up-e2e-test-data/SKILL.md:203 「足すテスト専用の利用者がないときは作らない」"
+   "evidence": "automating-e2e-test-execution/SKILL.md:112 「利用者のファイル(`secrets/users.env` と `secrets/generated.env`。スクリプトだけが読む)」、setting-up-e2e-test-data/SKILL.md:204 「追加するテスト専用の利用者がないときは作らない」"
   },
   {
    "id": "R-070",
@@ -1307,7 +1307,7 @@
    "kind": "戻る",
    "required": false,
    "oneOf": null,
-   "evidence": "setting-up-e2e-test-data/references/準備情報の雛形.md:28 「準備情報を作り直すときは、`file` が `screens/` で始まる件(testing-ui-with-worst-case-data が足す)を残す」"
+   "evidence": "setting-up-e2e-test-data/references/準備情報の雛形.md:28 「準備情報を作り直すときは、`file` が `screens/` で始まる件(testing-ui-with-worst-case-data が追加する)を残す」"
   },
   {
    "id": "R-107",
@@ -1319,7 +1319,7 @@
    "kind": "戻る",
    "required": false,
    "oneOf": null,
-   "evidence": "setting-up-e2e-test-harness/references/準備情報の雛形.md:28 「準備情報を作り直すときは、`file` が `screens/` で始まる件(testing-ui-with-worst-case-data が足す)を残す」"
+   "evidence": "setting-up-e2e-test-harness/references/準備情報の雛形.md:28 「準備情報を作り直すときは、`file` が `screens/` で始まる件(testing-ui-with-worst-case-data が追加する)を残す」"
   },
   {
    "id": "R-108",

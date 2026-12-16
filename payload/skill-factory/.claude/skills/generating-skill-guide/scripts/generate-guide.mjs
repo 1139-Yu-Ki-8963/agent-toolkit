@@ -392,7 +392,7 @@ function beforeUse(body, stepList, commonText) {
     toolRows.length ? htmlTable(['ツール', '区分', '版'], toolRows) : '<p>なし</p>',
     installs.length ? `<details><summary>OS ごとの入れ方を開く</summary>${htmlTable(['OS', 'ツール', '入れるコマンド'], installs.map((r) => [esc(r['OS']), esc(r['ツール']), `<code>${esc(r['インストールのコマンド'])}</code>`]))}</details>` : '',
     '<h3>2. 許すもの</h3>',
-    lines.length ? `<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の ${lines.length} 行を足す。足すと、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>足す ${lines.length} 行を開く</summary><pre class="copy">${lines.map((x) => esc(JSON.stringify(unEsc(x))).replace(/&quot;/g, '"')).join(',\n')}</pre>${list(notes)}</details>` : '<p>なし</p>',
+    lines.length ? `<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の ${lines.length} 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する ${lines.length} 行を開く</summary><pre class="copy">${lines.map((x) => esc(JSON.stringify(unEsc(x))).replace(/&quot;/g, '"')).join(',\n')}</pre>${list(notes)}</details>` : '<p>なし</p>',
     '<h3>3. スキルが触るファイル</h3>',
     '<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>',
     touchRows.length ? htmlTable(['扱い', '名前', '場所'], touchRows) : '<p>なし</p>',
