@@ -9,7 +9,7 @@
 // 1. md と HTML の件数が同じか(工程ごとのテストケース、網羅の行、移るところ、見出しの分け方の範囲と参照、指摘の件数、サイドバーの件数)
 // 2. ページの中のリンク(#...)の先が、すべてあるか
 // 3. 幅 375px と 1280px で、どの画面も、開いたときのままの高さが 20,000px を超えないか
-// 4. 幅 375px と 1280px で、どの画面(サイドバーの工程ごとの項目、工程ごとと全工程の指摘、読み方)も、
+// 4. 幅 375px と 1280px で、どの画面(サイドバーの工程ごとの項目、工程ごとと全工程の指摘、読み方、テストケースのモーダル)も、
 //    ページが画面の幅を超えず、横に動く枠(.scroll など)の外の要素が、枠をはみ出さないか(Playwright で測る)
 // 使い方: node check-html.js <出力先のフォルダ> [--screens <画像を書くフォルダ>]
 //   --screens では、高さが 20,000px 以下の画面はページ全体を、超える画面は先頭の 1 画面(幅 × 900px)だけを撮る。
@@ -101,8 +101,10 @@ for (const st of STAGES) {
     }
   }
   if (moves !== movesHtml) problems.push('件数: ' + st + ' の移るところは md ' + moves + ' 行、網羅表の画面 ' + movesHtml + ' 行');
-  const cards = (html.match(new RegExp('<details id="' + st + '-tc-[^"]+" class="card"', 'g')) || []).length;
-  if (cards !== got.cases) problems.push('件数: ' + st + ' のテストケースのカードが ' + cards + ' 枚で、' + got.cases + ' 件でない');
+  const rowN = (html.match(new RegExp('<tr class="tc-row" data-kind="[^"]*" data-case="' + st + '-tc-', 'g')) || []).length;
+  if (rowN !== got.cases) problems.push('件数: ' + st + ' のテストケースの一覧の行が ' + rowN + ' 行で、' + got.cases + ' 件でない');
+  const details = (html.match(new RegExp('<template id="' + st + '-tc-[^"]+" class="tc"', 'g')) || []).length;
+  if (details !== got.cases) problems.push('件数: ' + st + ' のテストケースの詳しい中身が ' + details + ' 個で、' + got.cases + ' 件でない');
 }
 const rowsOfFindings = (html.match(/<details class="frow" id="指摘-\d+"[ >]/g) || []).length;
 if (rowsOfFindings !== store.findings.length) problems.push('件数: 指摘の表の行が ' + rowsOfFindings + ' 行で、データの ' + store.findings.length + ' 件でない');
@@ -137,12 +139,15 @@ if (!pw) {
     fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')。npx playwright install chromium で入れる', 5);
   }
   const targets = [...Object.entries(summary.stages).flatMap(([s, x]) => (x.pages || []).concat('findings-' + s)), 'findings', 'guide'];
+  // 工程ごとに、先頭のテストケースと最初の保留のテストケースのモーダルも測る
+  const modals = Object.values(summary.stages).flatMap(x => x.open || []);
+  targets.push(...modals);
   if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const w of WIDTHS) {
     const page = await within(w + 'px の画面を作る', browser.newPage({ viewport: { width: w, height: 900 } }));
     page.setDefaultTimeout(PW_MS);
     await within(w + 'px で開く', page.goto('file://' + path.resolve(htmlPath)));
-    for (const t0 of targets.flatMap(x => w <= 760 ? [x, x + '(目次を開いた形)'] : [x])) {
+    for (const t0 of targets.flatMap(x => w <= 760 && !modals.includes(x) ? [x, x + '(目次を開いた形)'] : [x])) {
       const t = t0;
       const toc = t0.endsWith('(目次を開いた形)');
       await within(w + 'px で ' + t + ' に切り替える', page.evaluate(([h, open]) => { if (location.hash.slice(1) !== h) location.hash = h; document.querySelectorAll('.side:not([hidden])').forEach(n => n.classList.toggle('open', open)); }, [t0.replace('(目次を開いた形)', ''), toc]));
@@ -150,16 +155,17 @@ if (!pw) {
       const r = await within(w + 'px の ' + t + ' を測る', page.evaluate(() => {
         const bad = [];
         // 横に動く枠は、overflow が auto か scroll の要素だけとする(hidden は中身を切り取るので、枠に数えずに測る)
-        const scrollable = e => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
-        document.querySelectorAll('.view:not([hidden]) *, .side:not([hidden]) *').forEach(e => {
+        const scrollable = e => { const o = getComputedStyle(e).overflowX; return (o === 'auto' || o === 'scroll') && !e.classList.contains('mbody'); }; // モーダルの本体は、横に動かさないので枠に数えない
+        document.querySelectorAll('.view:not([hidden]) *, .side:not([hidden]) *, dialog[open] *').forEach(e => {
           if (!e.getClientRects().length) return;
           for (let p = e.parentElement; p; p = p.parentElement) if (scrollable(p)) return;
           if (scrollable(e)) return;
           if (getComputedStyle(e).textOverflow === 'ellipsis' && !e.closest('.side')) return; // 末尾を「…」で切る作りは、開くと全文が出るので、はみ出しに数えない。目次は開く手段がないので数える
           if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) bad.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ')[0] : '')) + ' ' + e.scrollWidth + 'px>' + e.clientWidth + 'px');
         });
-        return { page: document.documentElement.scrollWidth, view: innerWidth, height: document.documentElement.scrollHeight, bad: bad.slice(0, 5), more: Math.max(0, bad.length - 5) };
+        return { page: document.documentElement.scrollWidth, view: innerWidth, height: document.documentElement.scrollHeight, bad: bad.slice(0, 5), more: Math.max(0, bad.length - 5), modal: !!document.querySelector('dialog[open]') };
       }));
+      if (modals.includes(t0) && !r.modal) problems.push('モーダル: ' + w + 'px で ' + t + ' のモーダルが開かない');
       if (r.height > MAX_HEIGHT) problems.push('高さ: ' + w + 'px の ' + t + ' で、画面の高さが ' + r.height + 'px あり、' + MAX_HEIGHT + 'px を超える');
       if (r.page > r.view) problems.push('幅: ' + w + 'px の ' + t + ' で、ページの幅が ' + r.page + 'px あり、画面の幅 ' + r.view + 'px を超える');
       r.bad.forEach(b => problems.push('幅: ' + w + 'px の ' + t + ' で、' + b + ' がはみ出す'));

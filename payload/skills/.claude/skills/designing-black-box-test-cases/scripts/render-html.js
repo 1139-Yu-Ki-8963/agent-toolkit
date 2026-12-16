@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストケースの md と指摘のデータから、1 ファイルの HTML「テスト仕様書.html」を書く。
 // 引数: <出力先のフォルダ> [--findings <指摘の材料の JSON>] か --list <出力先のフォルダ>
-// 読むもの: 出力先のフォルダの md と HTML、指摘の材料の JSON、references/テスト観点表.md、assets/skill-output.css
+// 読むもの: 出力先のフォルダの md と HTML、md の行「- 突き合わせの表:」が指すファイル、指摘の材料の JSON、references/テスト観点表.md、assets/skill-output.css
 // 書くもの: 出力先のフォルダの「テスト仕様書.html」(--list では書かない)
 // 終了コード: 0 は成功。1 は読めないか形が違うか書けない。2 は呼び出しの誤り
 //
@@ -37,8 +37,8 @@ let QUALITIES, AREAS, AREA_LABEL, STAGE_ROWS, STAGE_NOTE, NEVER_ROWS, TOTAL_CELL
 const TECHS = HEADS['テスト技法の選定'].slice(1);
 const VALUE_KIND = { '境界の値': '境界値分析', '値のグループ(正しい値)': '同値分割法', '値のグループ(誤った値)': '同値分割法', '条件の組み合わせ': 'デシジョンテーブルテスト', '状態の移り変わり': '状態遷移テスト', '値の組(2 つの因子)': '直交表', '業務の流れ(主要業務)': 'シナリオテスト', '業務の流れ(例外業務)': 'シナリオテスト' };
 const TESTER = 'テストを行う人';
+const NOT_RUN = '実行していない(', PROPOSAL = 'テストケースの修正の提案', PROPOSAL_COLS = ['ID', '元の文', '直す案', '根拠', '承認'];
 const FOLD_ROWS = 40; // 表の行がこの数を超えたら、この数より後ろの行を隠す
-const GROUP_CARDS = 200; // テストケースのカードを、対象ごとに、この数までの畳みに分ける
 const MOVE_KIND = '移るところ';
 const FIND_GROUP = 100; // 指摘の一覧を、この件数ずつの畳みに分ける
 // 行が FOLD_ROWS を超える表は、先頭の FOLD_ROWS 行を見せ、後ろの行を隠す(画面が空に見えず、伸びすぎもしないように)。
@@ -123,16 +123,39 @@ function loadViewTable() {
   TOTAL_CELLS = QUALITIES.length * AREAS.length;
 }
 
+// 突き合わせの表のファイルの、見出し「テストケースの修正の提案」の下の表を、ID ごとの行の一覧にする。ファイルも表もないときは空
+function readProposals(file) {
+  let lines;
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch (e) { return {}; }
+  const out = {};
+  let inside = false, fence = false, cols = null;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    if (fence) continue;
+    const h = lines[i].match(/^#{1,6}\s+(.*)$/);
+    if (h) { inside = h[1].trim() === PROPOSAL; cols = null; continue; }
+    if (!inside || !lines[i].trim().startsWith('|')) { cols = null; continue; }
+    const cells = splitRow(lines[i]);
+    if (!cols) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) { cols = PROPOSAL_COLS.map(n => cells.indexOf(n)); i++; }
+      continue;
+    }
+    const [id, from, to, why, ok] = cols.map(k => k < 0 ? '' : cells[k] || '');
+    if (id) (out[id] = out[id] || []).push({ from, to, why, ok });
+  }
+  return out;
+}
+
 function parseMd(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { fail(file + ' を読めない(' + e.code + ')'); }
-  const lines = text.split(/\r?\n/);
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
   const titleLine = lines.find(l => /^# /.test(l));
   if (!titleLine) fail(file + ' が 1 行目の見出し「# <工程>のテストケース」を持たない');
   const stage = titleLine.slice(2).trim().replace(/のテストケース$/, '');
   const meta = {};
   for (const l of lines) {
-    const m = l.match(/^- (テストベース|確かめる範囲|テスト環境):\s*(.*)$/);
+    const m = l.match(/^- (テストベース|確かめる範囲|テスト環境|突き合わせの表):\s*(.*)$/);
     if (m && !(m[1] in meta)) meta[m[1]] = m[2];
   }
   const sections = [{ heading: null, tables: [] }];
@@ -195,6 +218,7 @@ function parseMd(file) {
   }
   return {
     stage, file: path.basename(file), base: meta['テストベース'] || '', range: meta['確かめる範囲'] || '', env: meta['テスト環境'] || '', cases,
+    proposals: meta['突き合わせの表'] ? readProposals(path.resolve(path.dirname(file), meta['突き合わせの表'].replace(/^`|`$/g, '').trim())) : {},
     state: table('今回の状態'), coverage: table('網羅'), trace, techs: table('テスト技法の選定'),
     tmp: table('仮に決めた点'), heads: table('見出しの分け方'), missing: otherTables('足りない箇所')[0], outScope: otherTables('テストしない範囲')[0], read: otherTables('読んだ範囲'),
   };
@@ -234,6 +258,46 @@ function numbered(s) {
   return map;
 }
 const resultOf = c => c.result || '実行前', RESULT_KIND = [['合格', /^合格$/, 'r-pass'], ['不合格', /^不合格/, 'r-fail'], ['保留', /^保留/, 'r-hold']], resultKind = c => RESULT_KIND.find(k => k[1].test(c.result || '')) || ['実行前', null, 'r-none'];
+
+const notRun = c => String(c.actual || '').startsWith(NOT_RUN);
+const notRunMark = c => notRun(c) ? '<span class="notrun">実行していない</span>' : '';
+const pill = c => '<span class="pill ' + resultKind(c)[2] + '">' + resultKind(c)[0] + '</span>';
+const FILTERS = ['すべて', '合格', '不合格', '保留', '実行前'];
+
+// 一覧の上の集計と数え方の文
+function summaryHtml(cases) {
+  const all = cases.length;
+  const n = k => cases.filter(c => resultKind(c)[0] === k).length;
+  const [pass, fail, hold, none] = FILTERS.slice(1).map(n);
+  const skipped = cases.filter(c => resultKind(c)[0] === '保留' && notRun(c)).length;
+  const rate = (a, b) => b ? Math.round(a / b * 1000) / 10 + '%' : '—';
+  const box = (label, num, sub) => '<div class="kpi"><div class="lbl">' + label + '</div><div class="num">' + num + '</div><div class="sub">' + sub + '</div></div>';
+  const count = (label, k, extra) => box(label, k + ' <small>件</small>', '全件の ' + rate(k, all) + (extra || ''));
+  return '<div class="kpis sum">' + box('全件', all + ' <small>件</small>', 'テストケース') + count('合格', pass) + count('不合格', fail)
+    + count('保留', hold, '。うち実行していない ' + skipped + ' 件') + count('実行前', none)
+    + box('消化率', rate(pass + fail, all), '(合格 ' + pass + ' + 不合格 ' + fail + ')÷ 全件 ' + all)
+    + box('合格率', rate(pass, pass + fail), '合格 ' + pass + ' ÷(合格 ' + pass + ' + 不合格 ' + fail + ')') + '</div>'
+    + '<p class="note">数え方: 結果の列が「合格」で合格、「不合格」で始まると不合格、「保留」で始まると保留、空かそのほかの値は実行前に数える。実行していないは、保留のうち実際の結果が「実行していない(」で始まる行。割合は全件に対する割合。消化率は(合格+不合格)÷全件、合格率は合格÷(合格+不合格)。</p>';
+}
+
+// 絞り込みのボタンと、テストケースの一覧の表
+function listHtml(S, cases) {
+  const buttons = FILTERS.map((f, i) => '<button type="button" class="fbtn" data-f="' + f + '" aria-pressed="' + (i === 0) + '">' + f + ' ' + (i ? cases.filter(c => resultKind(c)[0] === f).length : cases.length) + '</button>').join('');
+  const rows = cases.map(c => '<tr class="tc-row" data-kind="' + resultKind(c)[0] + '" data-case="' + esc(tcId(S, c.id)) + '"><td class="nw"><a class="mono" href="#' + esc(tcId(S, c.id)) + '">' + esc(c.id) + '</a></td><td class="ck">' + esc(c.check) + '</td><td>' + pill(c) + '</td><td class="nw">' + (esc(c.date) || '—') + '</td><td>' + (esc(c.tester) || '—') + '</td></tr>').join('');
+  return '<div class="filters" role="group" aria-label="結果で絞り込む">' + buttons + '</div>'
+    + '<p class="sub">表示 <b class="shown">' + cases.length + '</b> 件(全 ' + cases.length + ' 件)</p>'
+    + '<div class="scroll tlist"><table class="mx tcl"><thead><tr><th>ID</th><th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<p class="sub none-row" hidden>この結果のテストケースはありません</p>';
+}
+
+// 保留の行の、理由とテストケースの修正の提案
+function holdHtml(c, proposals) {
+  if (resultKind(c)[0] !== '保留') return '';
+  const reason = (String(c.result).match(/^保留[((](.*)[))]$/) || [])[1];
+  const list = Object.prototype.hasOwnProperty.call(proposals, c.id) ? proposals[c.id] : [];
+  const items = list.map(p => '<dl class="prop">' + [['元の文', p.from], ['直す案', p.to], ['根拠', p.why], ['承認', p.ok]].map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + (v ? esc(v) : '—') + '</dd></div>').join('') + '</dl>').join('');
+  return '<section class="hold"><h3>保留の理由</h3><p>' + (reason ? esc(reason) : '—') + (notRun(c) ? '<br>' + esc(c.actual) : '') + '</p><h3>テストケースの修正の提案</h3>' + (items || '<p>なし</p>') + '</section>';
+}
 
 function renderStage(doc, bases, store) {
   const S = doc.stage;
@@ -285,8 +349,8 @@ function renderStage(doc, bases, store) {
     + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回の md はない。' : '前の回の md は ' + esc(st['前の回の md']) + '。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。' + (st['これまでに振った最大の番号'] ? 'これまでに振った最大の番号は、' + esc(st['これまでに振った最大の番号']) + '(次の回の新しいテストケースと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。' : '') + '</p>'
     + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>');
 
-  // ---------- テストケースのカード ----------
-  const cards = doc.cases.map(c => {
+  // ---------- テストケースの一覧と、モーダルの中身 ----------
+  const details = doc.cases.map(c => {
     const steps = numbered(c.steps), exp = numbered(c.expected);
     const nums = [...new Set([...steps.keys(), ...exp.keys()])].sort((a, b) => a - b);
     const rows = nums.length && exp.size
@@ -298,28 +362,21 @@ function renderStage(doc, bases, store) {
       return '<li><span class="tmp">' + t + '</span> ' + (r ? esc(r[1]) + '。' + esc(r[2]) + '。<span class="sub">確かめる相手: ' + esc(r[3]) + (r[4] && r[4] !== 'なし' ? '(' + fLinks(r[4]) + ')' : '') + '</span>' : '<span class="sub">節「仮に決めた点」にない</span>') + '</li>';
     }).join('') + '</ul></div>' : '';
     const dash = v => v ? esc(v) : '—';
-    return `<details id="${esc(tcId(S, c.id))}" class="card">
-<summary><span class="mono">${esc(c.id)}</span><span class="ck">${esc(c.check)}</span><span class="pill ${resultKind(c)[2]}">${esc(resultOf(c))}</span></summary>
-<dl class="grid3"><div><dt>対象</dt><dd>${esc(c.target)}</dd></div><div><dt>テスト観点</dt><dd>${esc(c.viewpoint)}</dd></div><div><dt>テスト技法</dt><dd>${esc(c.technique)}</dd></div>
-<div class="full"><dt>1. 前提条件</dt><dd>${R(c.precondition)}</dd></div>${c.prev === undefined ? '' : '<div class="full"><dt>つながる前の行</dt><dd>' + (c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')) + '</dd></div>'}<div class="full"><dt>2. 準備</dt><dd>${R(c.preparation)}</dd></div></dl>
-<table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody>${rows}</tbody></table>
+    return `<template id="${esc(tcId(S, c.id))}" class="tc">
+<header class="mh"><h2><span class="mono">${esc(c.id)}</span> ${esc(c.check)}</h2>
+<dl class="mmeta"><div><dt>結果</dt><dd>${pill(c)}${notRunMark(c)}</dd></div><div><dt>実施日</dt><dd>${dash(c.date)}</dd></div><div><dt>実施者</dt><dd>${dash(c.tester)}</dd></div><div><dt>実施した環境</dt><dd>${dash(doc.env)}</dd></div></dl></header>
+${holdHtml(c, doc.proposals)}
+<dl class="msec"><div><dt>前提条件</dt><dd>${R(c.precondition)}</dd></div>${c.prev === undefined ? '' : '<div><dt>つながる前の行</dt><dd>' + (c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')) + '</dd></div>'}<div><dt>準備</dt><dd>${R(c.preparation)}</dd></div></dl>
+<h3>手順と期待結果</h3>
+<div class="scroll"><table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody>${rows}</tbody></table></div>
+<dl class="msec"><div><dt>実際の結果</dt><dd>${dash(c.actual)}</dd></div><div><dt>証跡と不具合の番号</dt><dd>${dash(c.evidence)}</dd></div></dl>
 ${tmpHtml}
-<dl class="grid4 res"><div><dt>実際の結果</dt><dd>${dash(c.actual)}</dd></div><div><dt>実施日</dt><dd>${dash(c.date)}</dd></div><div><dt>実施者</dt><dd>${dash(c.tester)}</dd></div><div><dt>証跡と不具合の番号</dt><dd>${dash(c.evidence)}</dd></div></dl>
-</details>`;
+<dl class="msec sub"><div><dt>対象</dt><dd>${esc(c.target)}</dd></div><div><dt>テスト観点</dt><dd>${esc(c.viewpoint)}</dd></div><div><dt>テスト技法</dt><dd>${esc(c.technique)}</dd></div></dl>
+</template>`;
   });
-  // 対象ごとに(初めて出た順に)まとめ、GROUP_CARDS 件までの畳みに分ける。テストケースが GROUP_CARDS 件を超えるときは、先頭の畳みだけを開く
-  const groups = [];
-  const lastOf = {};
-  doc.cases.forEach((c, i) => {
-    let g = lastOf[c.target];
-    if (!g || g.idx.length >= GROUP_CARDS) { g = { target: c.target, idx: [] }; groups.push(g); lastOf[c.target] = g; }
-    g.idx.push(i);
-  });
-  const ids = g => g.idx.length === 1 ? esc(doc.cases[g.idx[0]].id) : g.idx.every((x, k) => !k || +(doc.cases[x].id.match(/\d+$/) || [])[0] === +(doc.cases[g.idx[k - 1]].id.match(/\d+$/) || [])[0] + 1) ? esc(doc.cases[g.idx[0]].id) + '〜' + esc(doc.cases[g.idx[g.idx.length - 1]].id) : esc(doc.cases[g.idx[0]].id) + ' から';
-  const groupsHtml = groups.map((g, k) => '<details class="tgroup"' + (k === 0 || doc.cases.length <= GROUP_CARDS ? ' open' : '') + '><summary><span class="gt">' + esc(g.target) + '</span> <span class="sub">' + ids(g) + '(' + g.idx.length + ' 件)</span></summary><div class="cardlist">' + g.idx.map(i => cards[i]).join('\n') + '</div></details>').join('\n');
 
-  const casesPage = page('cases', 'テストケース', '対象ごとにまとめた。1 行を押すと、前提条件、つながる前の行、準備、手順と期待結果が開く。',
-    doc.cases.length ? groupsHtml : '<p class="sub">テストケースはありません</p>');
+  const casesPage = page('cases', 'テストケース', '1 行を押すと、そのテストケースの詳しい中身を開く。結果のボタンで、一覧を絞り込む。',
+    doc.cases.length ? summaryHtml(doc.cases) + listHtml(S, doc.cases) + details.join('\n') : '<p class="sub">テストケースはありません</p>');
   const usedBy = {};
   doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });
   const tmpTable = tmpRows.length ? foldTable(tmpRows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>'
@@ -665,10 +722,17 @@ tr.file th{background:var(--so-accent-soft);color:var(--so-accent);font-family:v
 .kind{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}
 .k-欠落{background:var(--so-th);color:var(--so-fg)}.k-矛盾{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.k-曖昧{background:var(--so-surface);border-color:var(--so-accent);color:var(--so-accent)}
 .imp{margin-bottom:var(--so-space-xs)}.stg{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:0 var(--so-space-xs);margin-right:var(--so-space-2xs)}
-details.card>summary{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-md);align-items:baseline;padding:var(--so-space-sm) var(--so-space-lg);font-size:var(--so-text-menu);cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary .mono{max-width:16em}
-details.card>summary .ck{flex:1 1 8em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details.card[open]>summary{border-bottom:1px solid var(--so-line)}details.card[open]>summary .ck{white-space:normal;font-weight:var(--so-weight-h1)}
-details.card:target,details.frow:target{outline:2px solid var(--so-accent)}
-.cardlist{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);overflow:hidden}.cardlist>details.card{border:0;border-radius:0;border-top:1px solid var(--so-line)}.cardlist>details.card:first-child{border-top:0}.cardlist>details.card[open]{box-shadow:inset 3px 0 0 var(--so-accent)}
+details.frow:target{outline:2px solid var(--so-accent)}
+.kpis.sum{grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--so-space-sm)}.kpis.sum .kpi{padding:var(--so-space-md)}@media (max-width:1100px){.kpis.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:760px){.kpis.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.filters{display:flex;flex-wrap:wrap;gap:var(--so-space-sm)}.fbtn{font:inherit;font-size:var(--so-text-menu);min-height:44px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.fbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
+.tlist{max-height:70vh;overflow:auto;border:1px solid var(--so-line)}.tcl thead th{position:sticky;top:0}.tcl td.ck{min-width:14em}.tc-row{cursor:pointer}.tc-row:hover{background:var(--so-accent-soft)}
+.notrun{display:inline-block;margin-left:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-warn);background:var(--so-warn-bg);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm)}
+.tcdlg{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);overflow:hidden}.tcdlg[open]{display:flex;flex-direction:column}.tcdlg::backdrop{background:rgba(0,0,0,.55)}
+.mbar{display:flex;gap:var(--so-space-sm);align-items:center;padding:var(--so-space-sm) var(--so-space-lg);border-bottom:1px solid var(--so-line);background:var(--so-th)}.mbar .pos{flex:1;font-size:var(--so-text-caption);color:var(--so-sub)}.mbar .fbtn:disabled{opacity:.4;cursor:default}
+.mbody{overflow:auto;min-height:0;padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:anywhere}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}.mbody .tmpbox{border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
+.mmeta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--so-space-sm) var(--so-space-lg);margin:var(--so-space-sm) 0 0}.msec{display:grid;gap:var(--so-space-md);margin:0}
+.hold{border:1px solid var(--so-accent);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg)}.hold p{margin:var(--so-space-xs) 0 var(--so-space-md)}.prop{display:grid;gap:var(--so-space-xs);margin:var(--so-space-sm) 0 0;padding-top:var(--so-space-sm);border-top:1px dashed var(--so-line)}
+@media (max-width:760px){.mmeta{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .full{grid-column:1/-1}
 .mx td.nw,.mx td.nw *{white-space:nowrap;overflow-wrap:normal}
 .path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:var(--so-mono);font-size:var(--so-text-caption)}.pdir{flex:0 100 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbase{flex:0 1 auto;min-width:0}
@@ -707,7 +771,7 @@ function renderPage(docs, store, dir) {
       + '<a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a>'
       + '<div class="grp"></div><a class="item" href="#record-' + esc(S) + '" data-v="record"><span>記録</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>';
   }).join('\n');
-  const summary = { stages: Object.fromEntries(docs.map((d, i) => [d.stage, { file: d.file, cases: d.cases.length, coverage: d.coverage.length, moves: d.coverage.filter(r => r[1] === MOVE_KIND).length, ids: d.cases.map(c => c.id), pages: parts[i].ids }])), findings: store.findings.length, bases: bases.length };
+  const summary = { stages: Object.fromEntries(docs.map((d, i) => [d.stage, { file: d.file, open: [...new Set([d.cases[0], d.cases.find(c => resultKind(c)[0] === '保留')].filter(Boolean).map(c => tcId(d.stage, c.id)))], cases: d.cases.length, coverage: d.coverage.length, moves: d.coverage.filter(r => r[1] === MOVE_KIND).length, ids: d.cases.map(c => c.id), pages: parts[i].ids }])), findings: store.findings.length, bases: bases.length };
   const data = JSON.stringify(store).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -723,15 +787,64 @@ ${stagesWithMd.length ? '' : '<section class="view box empty" id="none" hidden><
 ${renderFindings(store, stagesWithMd, Object.fromEntries(docs.map(d => [d.stage, new Set(d.cases.map(c => c.id))])), askList)}
 ${renderGuide()}
 </main></div>
+<dialog class="tcdlg" id="tcdlg" aria-label="テストケースの詳しい中身"><div class="mbar"><button type="button" class="fbtn" id="mprev">前へ</button><button type="button" class="fbtn" id="mnext">次へ</button><span class="pos" id="mpos"></span><button type="button" class="fbtn" id="mclose">閉じる</button></div><div class="mbody" id="mbody"></div></dialog>
 <script id="summary" type="application/json">${JSON.stringify(summary).replace(/</g, '\\u003c')}</script>
 <script id="data" type="application/json">${data}</script>
 <script>
+var IDS=${JSON.stringify(Object.fromEntries(docs.map(d => [d.stage, d.cases.map(c => c.id)]))).replace(/</g, '\\u003c')};
 var STAGES=${JSON.stringify(stagesWithMd)};var ASKS=${JSON.stringify(askList).replace(/</g, '\\u003c')};var cur={stage:STAGES[0]||null,v:'state'};
 var PAGE=/^(state|cases|tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
 function has(s){return STAGES.indexOf(s)>=0;}
+var DLG=document.getElementById('tcdlg'),opened=null;
+function tid(s,id){return s+'-'+id.toLowerCase();}
+function findCase(h){
+ var list=(has(cur.stage)?[cur.stage]:[]).concat(STAGES),i,j,s,id;
+ for(i=0;i<list.length;i++){s=list[i];if(IDS[s].indexOf(h)>=0)return{s:s,id:h};}
+ for(i=0;i<STAGES.length;i++){s=STAGES[i];for(j=0;j<IDS[s].length;j++){id=IDS[s][j];if(h===s+'-'+id||h===tid(s,id))return{s:s,id:id};}}
+ return null;
+}
+function caseHash(c){return STAGES.filter(function(s){return IDS[s].indexOf(c.id)>=0;}).length>1?c.s+'-'+c.id:c.id;}
+function setHash(h){try{history.replaceState(null,'','#'+h);}catch(e){}}
+function rowsOf(s){return Array.prototype.slice.call(document.querySelectorAll('[id="cases-'+s+'"] .tc-row'));}
+function filterCases(view,f){
+ var n=0;
+ view.querySelectorAll('.tc-row').forEach(function(r){r.hidden=f!=='すべて'&&r.dataset.kind!==f;if(!r.hidden)n++;});
+ view.querySelectorAll('.filters .fbtn').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.f===f));});
+ view.querySelector('.shown').textContent=n;
+ view.querySelector('.none-row').hidden=n>0;
+}
+function openCase(c){
+ var key=tid(c.s,c.id),t=document.getElementById(key);if(!t)return;
+ var rows=rowsOf(c.s),row=rows.filter(function(r){return r.dataset.case===key;})[0];
+ if(row&&row.hidden)filterCases(document.getElementById('cases-'+c.s),'すべて');
+ var shown=rows.filter(function(r){return!r.hidden;}),at=shown.indexOf(row);
+ opened={c:c,shown:shown,at:at};
+ var body=document.getElementById('mbody');body.textContent='';body.appendChild(t.content.cloneNode(true));
+ document.getElementById('mpos').textContent=(at+1)+' / '+shown.length+' 件';
+ document.getElementById('mprev').disabled=at<=0;document.getElementById('mnext').disabled=at>=shown.length-1;
+ setHash(caseHash(c));
+ if(!DLG.open)DLG.showModal();
+ body.scrollTop=0;
+}
+function step(d){
+ var r=opened&&opened.shown[opened.at+d];if(!r)return;
+ var s=opened.c.s,id=IDS[s].filter(function(x){return tid(s,x)===r.dataset.case;})[0];
+ openCase({s:s,id:id});
+}
+document.getElementById('mprev').addEventListener('click',function(){step(-1);});
+document.getElementById('mnext').addEventListener('click',function(){step(1);});
+document.getElementById('mclose').addEventListener('click',function(){DLG.close();});
+DLG.addEventListener('click',function(e){if(e.target===DLG)DLG.close();});
+DLG.addEventListener('close',function(){var c=findCase(decodeURIComponent(location.hash.slice(1)));if(!DLG.open&&c)setHash('cases-'+c.s);});
+document.addEventListener('click',function(e){
+ if(!e.target.closest)return;
+ var f=e.target.closest('.filters .fbtn');if(f){filterCases(f.closest('.view'),f.dataset.f);return;}
+ var r=e.target.closest('.tc-row');if(r&&!e.target.closest('a'))location.hash=r.dataset.case;
+});
 function show(){
- var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m;
- if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
+ var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m,cs=findCase(h);
+ if(cs){cur.v='cases';cur.stage=cs.s;}
+ else if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
  else if((m=h.match(/^(spec|coverage)-(.+)$/))&&has(m[2])){cur.v=m[1]==='spec'?'cases':'trace';cur.stage=m[2];}
  else if(h==='spec'||h==='coverage'){cur.v=h==='spec'?'cases':'trace';}
  else if((m=h.match(/^(findings|fs)-(.+)$/))&&has(m[2])){cur.v='findings';cur.stage=m[2];filt={st:m[2],key:'findings-'+m[2]};}
@@ -741,12 +854,11 @@ function show(){
  else if((m=h.match(/^tr-(.+)-\\d+$/))&&has(m[1])){cur.v='trace';cur.stage=m[1];target=h;}
  else if(h==='bases'){cur.v='record';}
  else if(h==='guide'){cur.v='guide';}
- else if((m=h.match(/^(.+?)-tc-.+$/))&&has(m[1])){cur.v='cases';cur.stage=m[1];target=h;}
  if(cur.v==='findings'&&!filt)filt={key:'findings'};
  var id=cur.v==='findings'?'findings':cur.v==='guide'?'guide':(cur.stage?cur.v+'-'+cur.stage:'none');
  if(!document.getElementById(id)){cur.v='state';id=cur.stage?'state-'+cur.stage:'none';}
- document.querySelectorAll('.view').forEach(function(v){v.hidden=true;});
- var el=document.getElementById(id);if(el)el.hidden=false;
+ var el=document.getElementById(id);
+ document.querySelectorAll('.view').forEach(function(v){v.hidden=v!==el;});
  document.querySelectorAll('.side[data-side]').forEach(function(n){n.hidden=n.dataset.side!==cur.stage;n.classList.remove('open');var b=n.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');});
  var key=cur.v==='findings'?filt.key:cur.v;
  document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===key);});
@@ -755,7 +867,8 @@ function show(){
   if(cur.v==='findings'){var w=filt.ask!=null&&document.querySelector('.side[data-side="'+s+'"] [data-v="who-'+s+'-'+filt.ask+'"]');a.href=w?'#who-'+s+'-'+filt.ask:'#findings-'+s;return;}
   a.href='#'+(document.getElementById(cur.v+'-'+s)?cur.v:'state')+'-'+s;});
  if(cur.v==='findings')filterFindings(filt,target);
- if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;if(p.classList&&p.classList.contains('tclip')&&p.previousElementSibling)p.previousElementSibling.open=true;}t2.scrollIntoView();}}else{window.scrollTo(0,0);}
+ if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;if(p.classList&&p.classList.contains('tclip')&&p.previousElementSibling)p.previousElementSibling.open=true;}t2.scrollIntoView();}}else if(!cs){window.scrollTo(0,0);}
+ if(cs)openCase(cs);else if(DLG.open)DLG.close();
 }
 function filterFindings(f,target){
  var any=0;

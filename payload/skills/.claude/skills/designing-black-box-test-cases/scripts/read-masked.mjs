@@ -712,7 +712,7 @@ function main(args) {
       if (!fs.existsSync(p)) continue;
       let t;
       try { t = fs.readFileSync(p, 'utf8'); } catch (e) { stop(`secrets のファイルを読めない: ${p}(${e.code ?? 'エラー'})`, '--secrets に渡した e2e のフォルダのパスと、secrets/ の読み取りの権限を直して実行し直す。EPERM のときは、サンドボックスの外で実行し直す'); }
-      // 足した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
+      // 追加した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
       const sameAsName = (k, v) => /_ID$/.test(k) && v === k.slice(9, -3).toLowerCase().replaceAll('_', '-');
       // E2E_USER_<名前>_ID と _PASSWORD の、4 字以上の値だけを伏せる値に集めるため
       known.push(...Object.entries(parseEnv(t)).filter(([k, v]) => /^E2E_USER_[A-Za-z0-9_]+_(ID|PASSWORD)$/.test(k) && v.length >= 4 && !sameAsName(k, v)).map(([, v]) => v));

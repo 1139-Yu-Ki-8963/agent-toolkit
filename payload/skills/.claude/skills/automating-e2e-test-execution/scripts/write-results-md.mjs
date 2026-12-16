@@ -6,6 +6,7 @@
 // 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない(4 点が外れた保留の行か、提案の行がない保留の行があるときは、結果の md を書かない)、2 は呼び出しの誤りか読むファイルがない。0 でないときは中止する
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // スクリプトは、元の md を、場所のファイル `cases/<工程>/テストケースの場所.txt` の 1 行目のパスで読み、元の md の行ごとに結果の 5 列の値を決め、`cases/<工程>/結果-<番号>.md`(番号は 2 から、まだない最初の番号)に、見出し `# <工程>の結果`、行 `- テストケース: <元の md の絶対パス>`、ID と結果の 5 列の表(行は元の md の行の順)を書き、書いたあとに、列、行の ID の順、結果の 5 列の値の形と、元の md が変わっていないことを確かめる。
+// 行「- テストケース:」の次に、行「- テストケースの中身の指紋: <値>」(fingerprint.mjs)と、実行の記録のブラウザの名前と版が 1 つに決まるときの行「- テスト環境: <名前> <版>」を書く。
 // 突き合わせの表「テストケースの修正の提案」に承認が「する」の提案があるときは、スクリプトは書かずに終了コード 1 で止まる(step 2-6 で中止するので、ここには来ない)。
 // スクリプトは、書く前に、step 7-1 の終わりの条件の仕分けの表と同じ関数(check-end-conditions.mjs の heldRows の写し)で、仕分けの保留の行が 4 点とも通ること(根拠が「テストケースが役割か所属を決めていない」で始まる同じ ID の提案を持つ保留(テストケースの修正の提案)の行は、1 点目が外れてもよい)と、保留(テストケースの修正の提案)の行が表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つことを確かめ、違反があるときは、結果のファイルを書かずに終了コード 1 で止まる。
 // 結果の値は、行ごとに、次の順で決める。
@@ -24,6 +25,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { e2ePath } from './e2e-layout.mjs';
+import { fingerprint } from './fingerprint.mjs';
 
 const RESULT = '結果(合格、不合格、保留)';
 // 前の版の designing-black-box-test-cases が書いた列の名前の md も、テストケースの表として受けるため。
@@ -248,7 +250,11 @@ if (errors.length > 0) finish(null);
 let n = 2;
 while (fs.existsSync(`${CASES}/結果-${n}.md`)) n++;
 const outPath = `${CASES}/結果-${n}.md`;
-const text = `# ${stage}の結果\n\n- テストケース: ${mdPath}\n\n| ${OUT_COLS.join(' | ')} |\n|${OUT_COLS.map(() => '---').join('|')}|\n${outRows.join('\n')}\n`;
+// 書き戻しが、テストのあとに元の md が変わったかと、使ったブラウザを知るため、頭の行に指紋とテスト環境を書く。
+// ブラウザは、この工程の 2 回の全行の実行の記録が持つ値が 1 つに決まるときだけ書く。
+const browsers = [...new Set(Object.values(reps).flatMap((run) => (run.results ?? []).filter((x) => x.selected && x.kind === 'test' && String(x.file).startsWith(`${CASES}/`)).flatMap((x) => (x.attempts ?? []).map((a) => a.environment?.browser).filter(Boolean))))];
+const head = [`- テストケース: ${mdPath}`, `- テストケースの中身の指紋: ${fingerprint(srcText)}`, ...(browsers.length === 1 ? [`- テスト環境: ${browsers[0]}`] : [])];
+const text = `# ${stage}の結果\n\n${head.join('\n')}\n\n| ${OUT_COLS.join(' | ')} |\n|${OUT_COLS.map(() => '---').join('|')}|\n${outRows.join('\n')}\n`;
 // 同時に書かれたファイルを上書きしないため、ないときだけ書く。
 try { fs.writeFileSync(outPath, text, { flag: 'wx' }); } catch (e) { stop(`書けない: ${outPath}: ${e.message}`); }
 

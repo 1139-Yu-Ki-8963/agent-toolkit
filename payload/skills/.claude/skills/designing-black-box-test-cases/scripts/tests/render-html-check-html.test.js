@@ -57,9 +57,9 @@ test('サイドバーは、今回の状態、テスト仕様書、網羅表、�
   if (fs.existsSync(EXAMPLE)) assert.ok(h.match(/<nav class="side" data-side="結合"[\s\S]*?<\/nav>/)[0].includes('業務の流れと移るところ'), '結合のサイドバーは、移るところを持つ');
 });
 
-if (fs.existsSync(EXAMPLE)) test('見本の md から、今回の状態、カード、網羅表の 3 つのカード、ファイルごとのトレーサビリティを出す', () => {
+if (fs.existsSync(EXAMPLE)) test('見本の md から、今回の状態、テストケースの詳しい中身、網羅表の 3 つのカード、ファイルごとのトレーサビリティを出す', () => {
   const h = html(ex);
-  for (const s of ['前の回の md はない。調べた候補は、依頼の文面で指定した。これまでに振った最大の番号は、TC-008、仮-5(', '<details id="単体-tc-001" class="card"', 'この手順では見ない', '<span class="off">画面の外</span>',
+  for (const s of ['前の回の md はない。調べた候補は、依頼の文面で指定した。これまでに振った最大の番号は、TC-008、仮-5(', '<template id="単体-tc-001" class="tc">', 'この手順では見ない', '<span class="off">画面の外</span>',
     'この工程で見るのは 4 マス(機能性の行)。確かめた 2、仕様に決まりがない 2(指摘-5、指摘-6)', 'この工程では見ない(結合と総合で見る)', '<details class="tfile" id="tr-単体-0"', '<h3>ファイルごとの要約</h3>',
     'id="cases-結合"', 'id="trace-総合"', 'id="findings"', 'id="tmp-単体"', 'id="gaps-単体"', 'id="record-単体"', 'id="guide"']) assert.ok(h.includes(s), s);
 });
@@ -271,12 +271,13 @@ test('移るところの行は、網羅表の画面に、md と同じ数だけ�
   assert.ok(part.includes('業務の流れ 3 本'));
 });
 
-test('テストケースは、対象ごとに、200 件までの畳みに分かれ、先頭の畳みだけが開く', () => {
+test('テストケースが多くても、一覧は 1 つの表に全件の行を持ち、表の中を縦に動かして画面を伸ばさない', () => {
   const h = html(sets['report-4058'].dir);
   const part = h.split('id="cases-単体"')[1].split('<section class="view"')[0];
-  assert.strictEqual((part.match(/<details class="tgroup"/g) || []).length, 5);
-  assert.strictEqual((part.match(/<details class="tgroup" open>/g) || []).length, 1);
-  assert.ok(part.includes('TC-001〜TC-200(200 件)'), 'ID の続く畳み');
+  const cases = JSON.parse(h.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)[1]).stages['単体'].cases;
+  assert.strictEqual((part.match(/<tr class="tc-row"/g) || []).length, cases);
+  assert.strictEqual((part.match(/<table class="mx tcl">/g) || []).length, 1);
+  assert.ok(h.includes('.tlist{max-height:70vh;overflow:auto'));
 });
 
 test('行の多いテストベースでも、トレーサビリティの表の行は、md の決まりの行と範囲の行の数だけになる', () => {
@@ -497,8 +498,8 @@ test('テスト観点表.md の写しの横軸を 6 列にすると、観点表�
   assert.ok(widths.every(x => x >= 100), '横軸のどの列も 100px 以上の幅を持つ(' + widths.join('、') + 'px)');
 });
 
-if (fs.existsSync(EXAMPLE)) test('15 列の md のカードは、列「つながる前の行」の ID をカードへのリンクで出し、古い 14 列の md もカードにでき、列の名前が違う md は失敗を返す', () => {
-  const card = html(ex).split('<details id="結合-tc-004" class="card">')[1].split('</details>')[0];
+if (fs.existsSync(EXAMPLE)) test('15 列の md の詳しい中身は、列「つながる前の行」の ID をカードへのリンクで出し、古い 14 列の md もカードにでき、列の名前が違う md は失敗を返す', () => {
+  const card = html(ex).split('<template id="結合-tc-004" class="tc">')[1].split('</template>')[0];
   assert.ok(card.includes('<dt>つながる前の行</dt><dd><a class="mono" href="#結合-tc-001">TC-001</a>、<a class="mono" href="#結合-tc-003">TC-003</a></dd>'), card);
   const d = path.join(root, 'old14');
   fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
@@ -507,8 +508,8 @@ if (fs.existsSync(EXAMPLE)) test('15 列の md のカードは、列「つなが
   fs.writeFileSync(path.join(d, 'テストケース-結合.md'), drop(md15));
   const r = run(RENDER, d);
   assert.strictEqual(r.status, 0, r.stderr);
-  const old = html(d).split('<details id="結合-tc-004" class="card">')[1].split('</details>')[0];
-  assert.ok(old.includes('<dt>1. 前提条件</dt>') && !old.includes('つながる前の行'), '14 列の md のカードは、つながる前の行の欄を持たない');
+  const old = html(d).split('<template id="結合-tc-004" class="tc">')[1].split('</template>')[0];
+  assert.ok(old.includes('<dt>前提条件</dt>') && !old.includes('つながる前の行'), '14 列の md のカードは、つながる前の行の欄を持たない');
   fs.writeFileSync(path.join(d, 'テストケース-結合.md'), md15.replace('| 前提条件 | つながる前の行 |', '| 前提条件 | 前の行 |'));
   const bad = run(RENDER, d);
   assert.strictEqual(bad.status, 1);
@@ -535,15 +536,15 @@ const withResult = (id, result) => c => { c[0] = id; c[10] = result; return c; }
 test('列「結果」の 3 つの値と空は、合格 r-pass、不合格 r-fail、保留 r-hold、実行前 r-none の札で出て、件数の箱は 4 つに分けて数え、読み方は値の意味を持つ', () => {
   const d = rowsMd('results', [withResult('TC-001', '合格'), withResult('TC-002', '不合格(アプリの不具合の候補)'), withResult('TC-003', '保留(テストケースの修正の提案がある)'), withResult('TC-004', '保留(テストケースの修正の提案がある、設計書への質問がある)'), withResult('TC-005', '')]);
   const h = html(d);
-  for (const s of ['<span class="pill r-pass">合格</span>', '<span class="pill r-fail">不合格(アプリの不具合の候補)</span>', '<span class="pill r-hold">保留(テストケースの修正の提案がある)</span>', '<span class="pill r-hold">保留(テストケースの修正の提案がある、設計書への質問がある)</span>', '<span class="pill r-none">実行前</span>', '合格 1・不合格 1・保留 2・実行前 1', '<dt>結果の値</dt>', '.pill.r-hold{']) assert.ok(h.includes(s), s);
+  for (const s of ['<span class="pill r-pass">合格</span>', '<span class="pill r-fail">不合格</span>', '<span class="pill r-hold">保留</span>','<span class="pill r-none">実行前</span>', '合格 1・不合格 1・保留 2・実行前 1', '<dt>結果の値</dt>', '.pill.r-hold{']) assert.ok(h.includes(s), s);
   assert.ok(!/class="pill r-(合格|不合格|未実施|実行前)/.test(h), 'class 名は日本語の値を持たない');
 });
 
-test('列「結果」が古い名前「結果(合格、不合格、未実施)」の md も読み、古い値の「不合格」は r-fail、「未実施」は r-none で出る', () => {
+test('列「結果」が古い名前「結果(合格、不合格、未実施)」の md も読み、古い値の「不合格」は r-fail、「未実施」は r-none の「実行前」で出る', () => {
   const d = rowsMd('results-old', [withResult('TC-001', '不合格'), withResult('TC-002', '未実施'), withResult('TC-003', '')], l => l.replace('| 結果(合格、不合格、保留) |', '| 結果(合格、不合格、未実施) |'));
   assert.ok(fs.readFileSync(path.join(d, 'テストケース-単体.md'), 'utf8').includes('| 結果(合格、不合格、未実施) |'), '古い列の名前の md を書いた');
   const h = html(d);
-  for (const s of ['<span class="pill r-fail">不合格</span>', '<span class="pill r-none">未実施</span>', '<span class="pill r-none">実行前</span>', '合格 0・不合格 1・保留 0・実行前 2']) assert.ok(h.includes(s), s);
+  for (const s of ['<span class="pill r-fail">不合格</span>', '<span class="pill r-none">実行前</span>','合格 0・不合格 1・保留 0・実行前 2']) assert.ok(h.includes(s), s);
 });
 
 test('期待結果の、番号の付いた期待結果のあとの「外した項目: <項目>(設計書の矛盾。指摘-<番号>)」の文は、最後の番号の行の中で、改行のあとの印「外した項目」に続けて出て、指摘へのリンクを持つ', () => {
@@ -553,7 +554,7 @@ test('期待結果の、番号の付いた期待結果のあとの「外した�
     c => { c[0] = 'TC-002'; c[8] = '貸し出しの画面で、図書の番号を入れて貸し出しのボタンを押す。'; c[9] = '画面の外: 貸し出しの記録が 1 件増える。 外した項目: 1 人が借りられる図書の冊数の上限(設計書の矛盾。指摘-1) 外した項目: 返却の期限の日数(設計書の矛盾。指摘-1)'; return c; },
   ]);
   const h = html(d);
-  const card = id => h.split('<details id="単体-' + id + '" class="card">')[1].split('</details>')[0];
+  const card = id => h.split('<template id="単体-' + id + '" class="tc">')[1].split('</template>')[0];
   const c1 = card('tc-001');
   assert.ok(c1.includes('<td class="mono dim">2</td><td>確定のボタンを押す。</td><td>「予約を確定しました」が出る。<br><span class="off">外した項目</span> 予約の最後の状態の名前(設計書の矛盾。<a href="#指摘-1">指摘-1</a>)</td>'), c1);
   assert.strictEqual((c1.match(/<td class="mono dim">/g) || []).length, 2, '外した項目の文は、番号の行を増やさない');
@@ -565,9 +566,99 @@ test('期待結果の、番号の付いた期待結果のあとの「外した�
 
 test('手順だけに番号があり、期待結果が番号を持たない行は、手順と期待結果の全文を 1 行に出し、外した項目の文も出る', () => {
   const d = rowsMd('steps-only', [c => { c[0] = 'TC-001'; c[8] = '1. 在庫の画面で、商品を選ぶ。 2. 引き当てのボタンを押す。'; c[9] = '「引き当てました」が出る。 外した項目: 引き当てたあとの在庫の数(設計書の矛盾。指摘-1)'; return c; }]);
-  const card = html(d).split('<details id="単体-tc-001" class="card">')[1].split('</details>')[0];
+  const card = html(d).split('<template id="単体-tc-001" class="tc">')[1].split('</template>')[0];
   assert.ok(card.includes('<td class="mono dim">1</td><td>1. 在庫の画面で、商品を選ぶ。 2. 引き当てのボタンを押す。</td><td>「引き当てました」が出る。<br><span class="off">外した項目</span> 引き当てたあとの在庫の数(設計書の矛盾。<a href="#指摘-1">指摘-1</a>)</td>'), card);
   assert.ok(!card.includes('この手順では見ない'), '期待結果の全文を出し、「この手順では見ない」の行にしない');
+});
+
+// 結果の 5 つの値の行と、突き合わせの表を持つ md。TC-003 と TC-004 は実行していない行、TC-003 だけが提案を持つ
+const fill = (id, result, actual) => c => { c[0] = id; c[10] = result; c[11] = actual; c[12] = result ? '2026-12-16' : ''; c[13] = result ? '検査の担当' : ''; return c; };
+const LIST = [fill('TC-001', '合格', '期待結果のとおり'), fill('TC-002', '不合格(アプリの不具合の候補)', 'エラーが出ない'), fill('TC-003', '保留(テストケースの修正の提案がある)', '実行していない(テストケースが画面の URL を決めていない)'), fill('TC-004', '保留(設計書への質問がある)', '期待結果のとおり'), fill('TC-005', '', '')];
+const MATCH = '# 突き合わせ\n\n## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n| TC-003 | 画面: 一覧。 | 画面: 一覧(/a \\| /b)。 | <根拠の文> | |\n| TC-001 | 合格の行の元の文 | 案 | 根拠 | しない |\n\n## ほかの表\n\n| ID | 元の文 |\n|---|---|\n| TC-004 | 別の表の文 |\n';
+const listDir = (name, matchPath) => {
+  const d = rowsMd(name, LIST);
+  const p = path.join(d, 'テストケース-単体.md');
+  const mp = matchPath === undefined ? path.join(d, '突き合わせ.md') : matchPath;
+  if (matchPath === undefined) fs.writeFileSync(mp, MATCH);
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('- テスト環境:', '- テスト環境: 検証用の環境\n' + (mp === null ? '' : '- 突き合わせの表: ' + mp)));
+  assert.strictEqual(run(RENDER, d).status, 0);
+  return d;
+};
+const detailOf = (h, id) => h.split('<template id="単体-' + id + '" class="tc">')[1].split('</template>')[0];
+
+test('一覧の上に、件数、割合、消化率、合格率、数え方の文と、絞り込みのボタンを出し、表は 5 列で、実行していない行に印を付ける', () => {
+  const h = html(listDir('list'));
+  const part = h.split('id="cases-単体"')[1].split('<template')[0];
+  const box = (label, num) => '<div class="lbl">' + label + '</div><div class="num">' + num;
+  for (const x of [box('全件', '5 '), box('合格', '1 '), box('不合格', '1 '), box('保留', '2 '), box('実行前', '1 '), box('消化率', '40%'), box('合格率', '50%'), '全件の 40%。うち実行していない 1 件', '数え方:', '<th>ID</th><th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th>']) assert.ok(part.includes(x), x);
+  for (const f of ['すべて 5', '合格 1', '不合格 1', '保留 2', '実行前 1']) assert.ok(part.includes('>' + f + '</button>'), f);
+  // 一覧の結果の欄は札だけにし、「実行していない」の印は詳しい中身に出す。
+  assert.strictEqual(part.split('<span class="notrun">実行していない</span>').length - 1, 0);
+  assert.strictEqual(h.split('<span class="notrun">実行していない</span>').length - 1, 1);
+  assert.strictEqual((part.match(/<tr class="tc-row"/g) || []).length, 5);
+});
+
+test('合格と不合格が 0 件のとき、合格率は「—」で出る', () => {
+  const h = html(rowsMd('list-zero', [fill('TC-001', '', '')]));
+  assert.ok(h.includes('<div class="lbl">合格率</div><div class="num">—</div>'));
+  assert.ok(h.includes('<div class="lbl">消化率</div><div class="num">0%</div>'));
+});
+
+test('モーダルの頭は結果によらず同じ並びで、保留だけが理由と提案を持つ', () => {
+  const h = html(listDir('modal'));
+  const heads = ['tc-001', 'tc-002', 'tc-003', 'tc-004', 'tc-005'].map(id => [...detailOf(h, id).split('</header>')[0].matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]).join('|'));
+  assert.deepStrictEqual(heads, Array(5).fill('結果|実施日|実施者|実施した環境'));
+  assert.ok(detailOf(h, 'tc-005').includes('<dt>実施した環境</dt><dd>検証用の環境</dd>'));
+  const c3 = detailOf(h, 'tc-003');
+  for (const x of ['保留の理由', 'テストケースの修正の提案がある', '<dt>元の文</dt><dd>画面: 一覧。</dd>', '<dd>画面: 一覧(/a | /b)。</dd>', '<dd>&lt;根拠の文&gt;</dd>', '<dt>承認</dt><dd>—</dd>']) assert.ok(c3.includes(x), x);
+  assert.ok(c3.indexOf('</header>') < c3.indexOf('保留の理由') && c3.indexOf('保留の理由') < c3.indexOf('<dt>前提条件</dt>'), '保留の理由は頭のすぐ下');
+  assert.ok(detailOf(h, 'tc-004').includes('<h3>テストケースの修正の提案</h3><p>なし</p>'), '見出しの違う表は読まない');
+  assert.ok(!detailOf(h, 'tc-001').includes('テストケースの修正の提案'), '合格の行は提案を出さない');
+});
+
+test('突き合わせの表の行がないときと、ファイルがないときは、提案が「なし」になる', () => {
+  for (const [name, p] of [['no-line', null], ['no-file', path.join(root, '存在しない.md')]]) {
+    assert.ok(detailOf(html(listDir(name, p)), 'tc-003').includes('<h3>テストケースの修正の提案</h3><p>なし</p>'), name);
+  }
+});
+
+test('ブラウザで、行を押すとモーダルが開き、絞り込み中の前と次、閉じるボタン、Esc、外を押すこと、URL の # が動く', () => {
+  const d = listDir('browser');
+  const probe = `let pw;try{pw=require('playwright')}catch(e){process.exit(3)}
+  const assert=require('assert');(async()=>{const b=await pw.chromium.launch();const p=await b.newPage({viewport:{width:1280,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  const url='file://'+process.argv[1];const hash=()=>p.evaluate(()=>decodeURIComponent(location.hash));const open=()=>p.evaluate(()=>document.getElementById('tcdlg').open);
+  const id=()=>p.textContent('#mbody h2 .mono');const vis=()=>p.locator('#cases-単体 .tc-row:visible').count();const settle=()=>p.waitForTimeout(100);
+  await p.goto(url+'#cases-単体');assert.strictEqual(await open(),false);
+  await p.click('#cases-単体 .fbtn[data-f="保留"]');assert.strictEqual(await vis(),2);assert.strictEqual(await p.textContent('#cases-単体 .shown'),'2');
+  await p.click('#cases-単体 .tc-row:visible >> nth=0 >> td.ck');await settle();assert.strictEqual(await open(),true);assert.strictEqual(await hash(),'#TC-003');assert.strictEqual(await p.isDisabled('#mprev'),true);
+  await p.click('#mnext');assert.strictEqual(await id(),'TC-004');assert.strictEqual(await hash(),'#TC-004');assert.strictEqual(await p.isDisabled('#mnext'),true);
+  await p.click('#mprev');assert.strictEqual(await id(),'TC-003');
+  await p.click('#mclose');await settle();assert.strictEqual(await open(),false);assert.strictEqual(await hash(),'#cases-単体');assert.strictEqual(await vis(),2);
+  await p.click('#cases-単体 .tc-row:visible >> nth=1 >> a');await settle();assert.strictEqual(await open(),true);await p.keyboard.press('Escape');await settle();assert.strictEqual(await open(),false);assert.strictEqual(await hash(),'#cases-単体');
+  await p.click('#cases-単体 .tc-row:visible >> nth=1 >> td.ck');await settle();await p.mouse.click(5,5);await settle();assert.strictEqual(await open(),false);
+  await p.click('#cases-単体 .fbtn[data-f="すべて"]');assert.strictEqual(await vis(),5);
+  await p.goto('about:blank');await p.goto(url+'#TC-002');await settle();assert.strictEqual(await open(),true);assert.strictEqual(await id(),'TC-002');assert.strictEqual(await hash(),'#TC-002');
+  await p.evaluate(()=>{location.hash='findings'});await settle();assert.strictEqual(await open(),false);assert.strictEqual(await hash(),'#findings');
+  assert.deepStrictEqual(errs,[]);await b.close()})().catch(e=>{console.error(e.stack);process.exit(1)});`;
+  const r = spawnSync(process.execPath, ['-e', probe, path.join(d, 'テスト仕様書.html')], { encoding: 'utf8' });
+  if (r.status === 3) { console.log('  (Playwright がないので、ブラウザでの操作の確かめを飛ばした)'); return; }
+  assert.strictEqual(r.status, 0, r.stderr);
+  const c = run(CHECK, d);
+  if (c.status !== 3) assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+});
+
+test('長い値を持つ提案のモーダルも、幅 375px と 1280px で崩れない', () => {
+  const d = listDir('long-prop');
+  const long = 'あ'.repeat(400) + ' ' + 'x'.repeat(400);
+  fs.writeFileSync(path.join(d, '突き合わせ.md'), MATCH.replace('画面: 一覧。', long).replace('<根拠の文>', long));
+  assert.strictEqual(run(RENDER, d).status, 0);
+  const c = run(CHECK, d);
+  if (c.status !== 3) assert.strictEqual(c.status, 0, c.stdout + c.stderr);
+});
+
+test('ID が 2 つの工程で同じとき、URL の # は工程の名前を前に付ける', () => {
+  const h = html(ex);
+  assert.ok(h.includes("length>1?c.s+'-'+c.id:c.id;}"));
 });
 
 console.log(n + ' 件が成功');

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { fingerprint } from '../fingerprint.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-results-md.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'write-results-md-test-'));
@@ -79,7 +80,7 @@ try {
   check('正常は終了コード 0', r.status === 0, `終了コード ${r.status}: ${r.stdout}`);
   check('1 行目に書いた相対パスを出す', r.stdout.split('\n')[0] === 'cases/結合/結果-3.md', r.stdout.split('\n')[0]);
   const got = out(d, 3);
-  check('見出しと、元の md の絶対パスと、ID と結果の 5 列の表を書く', got.startsWith(`# 結合の結果\n\n- テストケース: ${srcOf(d)}\n\n${OUT_HEAD}| TC-001 |`) && got.split('\n').filter((l) => l.startsWith('| TC-')).length === IDS.length, got);
+  check('見出しと、元の md の絶対パスと、ID と結果の 5 列の表を書く', got.startsWith(`# 結合の結果\n\n- テストケース: ${srcOf(d)}\n- テストケースの中身の指紋: ${fingerprint(md())}\n\n${OUT_HEAD}| TC-001 |`) && got.split('\n').filter((l) => l.startsWith('| TC-')).length === IDS.length, got);
   check('すべての実行で合格し、提案も外した項目もない行は合格', got.includes('| TC-001 | 合格 | 期待結果のとおり | 2026-12-05 | AI(e2e 1.2.3) | `work/results/all-2/report.json` |'), '合格の行がない');
   check('落ちて、仕分けの最後の行がアプリの不具合の行は、不合格(アプリの不具合の候補)', got.includes('| TC-002 | 不合格(アプリの不具合の候補) | 状態が「受付」のまま(src/orders.ts:40) | 2026-12-05 | AI(e2e 1.2.3) | アプリの不具合の候補(cases/結合/仕分け.md)。`work/results/all-1/report.json` |'), '不合格の行がない');
   check('承認が空の提案を持つ行は、保留(テストケースの修正の提案がある)', /\| TC-003 \| 保留\(テストケースの修正の提案がある\) \| 期待結果のとおり \|[^\n]*\| テストケースの修正の提案\(cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」\)。`work\/results\/all-2\/report\.json` \|/.test(got), '提案の保留の行がない');
@@ -88,6 +89,13 @@ try {
   check('提案のない行は、合格', /\| TC-006 \| 合格 \|/.test(got), 'TC-006 が合格でない');
   check('仕分けがアプリの不具合でも、外した項目の文を持つ行は保留にし、証跡に不具合の候補を残す', /\| TC-007 \| 保留\(設計書への質問がある\) \| 合計が 2,500 円と出る\(src\/orders\/total\.ts:12\) \|[^\n]*\| 設計書への質問\(指摘-7\)。アプリの不具合の候補\(cases\/結合\/仕分け\.md\)。`work\/results\/all-1\/report\.json` \|/.test(got), 'TC-007 が保留でない');
   check('元の md の手順と期待結果を、結果のファイルに書かない', !got.includes('欄に a') && !got.includes('取り消し済み'), got);
+
+  // 実行の記録がブラウザの名前と版を持つときは、指紋の行の次に、テスト環境の行を書く。
+  const withBrowser = (ids, fails) => { const j = JSON.parse(report(ids, fails)); for (const x of j.run.results) x.attempts = [{ environment: { browser: 'chromium 120.0' } }]; return JSON.stringify(j); };
+  const e = setup('env', { 'work/results/all-1/report.json': withBrowser(IDS, ['TC-002', 'TC-005', 'TC-007']), 'work/results/all-2/report.json': withBrowser(IDS, ['TC-002', 'TC-005', 'TC-007']) });
+  run(e, '結合');
+  check('ブラウザの名前と版が記録にあるときは、テスト環境の行を書く', out(e, 2).includes(`- テストケースの中身の指紋: ${fingerprint(md())}\n- テスト環境: chromium 120.0\n\n`), out(e, 2));
+
   check('元のテストケースの md を書き換えない', fs.readFileSync(srcOf(d), 'utf8') === md(), '元の md が変わった');
   check('既にある -2 を書き換えない', fs.readFileSync(path.join(d, 'cases/結合/結果-2.md'), 'utf8') === '前の回\n', '-2 が変わった');
   check('写しのフォルダ テストケース/ を作らない', !fs.existsSync(path.join(d, 'テストケース')), 'テストケース/ がある');

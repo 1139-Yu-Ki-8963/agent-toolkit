@@ -220,67 +220,74 @@ a {
 .page{max-width:1180px;margin:0 auto;padding:var(--so-space-2xl) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:var(--so-space-xl)}
 .view{display:flex;flex-direction:column;gap:var(--so-space-xl)}.view[hidden]{display:none}
 h1{margin:0}h2{margin:0 0 var(--so-space-sm)}h3{margin:var(--so-space-md) 0 var(--so-space-sm)}
-.sub{color:var(--so-sub);font-size:var(--so-text-menu)}.small{font-size:var(--so-text-caption)}.faint{color:var(--so-sub)}.dim{color:var(--so-sub)}.b{font-weight:700;margin-bottom:var(--so-space-xs)}
-.lbl{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em}.lbl.warn{color:var(--so-fix);font-weight:500}
+.sub{color:var(--so-sub);font-size:var(--so-text-caption);line-height:var(--so-leading-caption)}.small{font-size:var(--so-text-caption)}.faint{color:var(--so-sub)}.dim{color:var(--so-sub)}.b{font-weight:var(--so-weight-h1);margin-bottom:var(--so-space-xs)}
+.lbl{font-size:var(--so-text-caption);line-height:var(--so-leading-caption);color:var(--so-sub);letter-spacing:.04em}.lbl.warn{color:var(--so-fix)}
 .mono{font-family:var(--so-mono);font-size:var(--so-text-caption);white-space:nowrap}
-.box,.card{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}.box{padding:var(--so-space-lg) var(--so-space-xl)}.card{overflow:hidden}
+.box,.card{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md)}.box{padding:var(--so-space-lg) var(--so-space-xl)}.card{overflow:hidden}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--so-space-md) var(--so-space-3xl)}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--so-space-sm) var(--so-space-2xl)}
 .tmp{font-family:var(--so-mono);font-size:var(--so-text-caption);background:var(--so-accent-soft);color:var(--so-accent);border-radius:var(--so-radius-sm);padding:0 var(--so-space-xs);white-space:nowrap}
 .off{font-size:var(--so-text-caption);color:var(--so-sub);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:0 var(--so-space-xs);margin-right:var(--so-space-xs);white-space:nowrap}
-.pill{display:inline-block;max-width:100%;font-size:var(--so-text-caption);font-weight:500;line-height:1.5;padding:var(--so-space-2xs) var(--so-space-sm);border-radius:var(--so-radius-sm);border:1px solid var(--so-line);background:var(--so-th);color:var(--so-fg);white-space:nowrap}
-.pill.r-pass{background:var(--so-surface);color:var(--so-fg)}.pill.r-fail{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.pill.r-hold{background:var(--so-surface);border-color:var(--so-accent);color:var(--so-accent)}.pill.r-none{background:var(--so-surface);border-style:dashed;color:var(--so-sub)}
+.pill{display:inline-block;max-width:100%;font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);line-height:var(--so-leading-h3);padding:var(--so-space-2xs) var(--so-space-md);border-radius:var(--so-radius-full);border:1px solid var(--so-line);background:var(--so-th);color:var(--so-fg);white-space:nowrap}
+.pill.r-pass{background:var(--so-ok-bg);border-color:var(--so-ok-bg);color:var(--so-ok)}.pill.r-fail{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.pill.r-hold{background:var(--so-surface);border-color:var(--so-accent);color:var(--so-accent)}.pill.r-none{background:var(--so-surface);border-style:dashed;color:var(--so-sub)}
 dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so-space-2xs) 0 0}
 .scroll{overflow-x:auto}
-.tbl{width:100%;border-collapse:collapse;font-size:var(--so-text-menu)}.tbl th{font-size:var(--so-text-caption);font-weight:500;color:var(--so-sub);text-align:left;background:var(--so-th);padding:var(--so-space-sm) var(--so-space-lg);border-bottom:1px solid var(--so-line)}.tbl td{padding:var(--so-space-md) var(--so-space-lg);border-bottom:1px solid var(--so-line);vertical-align:top;min-width:7em}
+.tbl{width:100%;border-collapse:collapse;font-size:var(--so-text-menu)}.tbl th{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub);text-align:left;background:var(--so-th);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line)}.tbl td{padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line);vertical-align:top;min-width:7em}
 .card header{display:flex;gap:var(--so-space-md);align-items:baseline;padding:var(--so-space-lg) var(--so-space-xl);border-bottom:1px solid var(--so-line)}.card h3{margin:0;flex:1}
 .card>dl{margin:0;padding:var(--so-space-lg) var(--so-space-xl)}
-.tmpbox{background:var(--so-th);border-top:1px solid var(--so-line);padding:var(--so-space-md) var(--so-space-xl);font-size:var(--so-text-menu)}.tmpbox ul{margin:var(--so-space-xs) 0 0;padding-left:1.2em}
+.tmpbox{background:var(--so-th);border-top:1px solid var(--so-line);padding:var(--so-space-md) var(--so-space-xl);font-size:var(--so-text-menu)}.tmpbox ul{margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-lg)}
 .res{border-top:1px dashed var(--so-line);font-size:var(--so-text-menu)}
-.num{font-size:var(--so-text-h1);font-weight:700;line-height:1.2}.num small{font-size:var(--so-text-menu);font-weight:400;color:var(--so-sub)}.gone{color:var(--so-fg)}.new{color:var(--so-fix)}
+.num{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.num small{font-size:var(--so-text-menu);font-weight:var(--so-weight-body);color:var(--so-sub)}.gone{color:var(--so-fg)}.new{color:var(--so-fix)}
 .note{font-size:var(--so-text-caption);color:var(--so-sub)}
 .mx{border-collapse:collapse;font-size:var(--so-text-menu);background:var(--so-surface);width:100%}.mx.wide{min-width:1000px}
-.mx th,.mx td{border:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-md);vertical-align:top;text-align:left}.mx td{min-width:6em}.mx td.ln{min-width:0}.mx td.ids{min-width:18em}.mx thead th{background:var(--so-th);font-size:var(--so-text-caption);font-weight:500;color:var(--so-sub)}
+.mx th,.mx td{border:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-md);vertical-align:top;text-align:left}.mx td{min-width:6em}.mx td.ln{min-width:0}.mx td.ids{min-width:18em}.mx thead th{background:var(--so-th);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub)}
 .ln{font-family:var(--so-mono);font-size:var(--so-text-caption);color:var(--so-sub);text-align:right}.src{font-family:var(--so-mono);font-size:var(--so-text-caption)}
-.k-rule{color:var(--so-fg);font-weight:700}.k-other{color:var(--so-accent)}.k-none{color:var(--so-sub)}
+.k-rule{color:var(--so-fg);font-weight:var(--so-weight-h1)}.k-other{color:var(--so-accent)}.k-none{color:var(--so-sub)}
 .covered,.use{background:var(--so-accent-soft)}.nospec{background:var(--so-th);color:var(--so-sub)}.skip{color:var(--so-sub)}.offc{background:var(--so-th);color:var(--so-sub)}
-.miss{color:var(--so-fix);font-weight:500}
+.miss{color:var(--so-fix);font-weight:var(--so-weight-h3)}
 @media (max-width:760px){.grid3,.grid4{grid-template-columns:minmax(0,1fr)}}
 .layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
 .side[hidden]{display:none}.tocbtn{display:none}
-.stitle{font-size:var(--so-text-h2);font-weight:700;padding:0 var(--so-space-sm)}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
-.swrow{display:flex;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden;margin:0 var(--so-space-xs) var(--so-space-md)}.sw{flex:1;text-align:center;padding:var(--so-space-sm) 0;font-size:var(--so-text-menu);color:var(--so-sub);text-decoration:none}.sw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:700}.sw.none{color:var(--so-sub)}
-.grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;padding:var(--so-space-lg) var(--so-space-sm) var(--so-space-xs);font-weight:500}
-.item{display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md);border-radius:var(--so-radius-sm);color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0}.item:hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);color:var(--so-accent);font-weight:700}
-.item .cnt{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.sub2{padding-left:var(--so-space-2xl);font-size:var(--so-text-caption)}.item .ask{min-width:0;overflow-wrap:anywhere}
+.stitle{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:0 var(--so-space-sm)}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
+.swrow{display:flex;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden;margin:0 var(--so-space-xs) var(--so-space-md)}.sw{flex:1;text-align:center;padding:var(--so-space-sm) 0;font-size:var(--so-text-menu);color:var(--so-sub);text-decoration:none}.sw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}.sw.none{color:var(--so-sub)}
+.grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;padding:var(--so-space-lg) var(--so-space-sm) var(--so-space-xs);font-weight:var(--so-weight-h3)}
+.item{display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md);border-radius:var(--so-radius-sm);color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0}.item:hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);color:var(--so-accent);font-weight:var(--so-weight-h3)}
+.item .cnt{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.sub2{padding-left:var(--so-space-2xl);font-size:var(--so-text-menu)}.item .ask{min-width:0;overflow-wrap:anywhere}
 .page{max-width:1120px;width:100%;margin:0;padding:var(--so-space-2xl) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) var(--so-space-3xl)}
 .view{gap:var(--so-space-md)}.view>p{margin:0}.crumb{font-size:var(--so-text-caption);color:var(--so-sub)}.view>h1{margin:0}.lead{color:var(--so-fg);font-size:var(--so-text-body)}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--so-space-md)}.kpi{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);min-width:0}.kpi.warn .num{color:var(--so-fix)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--so-space-md)}.kpi{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);min-width:0}.kpi.warn .num{color:var(--so-fix)}
 .diff{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);align-items:center;margin-top:var(--so-space-lg)}.dchip{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-xs) var(--so-space-md);font-size:var(--so-text-caption)}.dchip.gone b{color:var(--so-fg)}.dchip.new b{color:var(--so-fix)}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-md);margin-bottom:var(--so-space-md)}.grid2 ol{margin:var(--so-space-xs) 0 0;padding-left:1.4em;font-size:var(--so-text-menu)}
-.rec{display:grid;gap:var(--so-space-md);margin:var(--so-space-md) 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:var(--so-space-md)}.baselist{margin:0;padding-left:1.2em;max-height:24em;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}
-@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;padding:var(--so-space-sm);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-menu)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-md);margin-bottom:var(--so-space-md)}.grid2 ol{margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-xl);font-size:var(--so-text-menu)}
+.rec{display:grid;gap:var(--so-space-md);margin:var(--so-space-md) 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:var(--so-space-md)}.baselist{margin:0;padding-left:var(--so-space-lg);max-height:24em;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}
+@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}}
 .side,.side *,.page,.page *{overflow-wrap:anywhere}
 .pill,.mono,.tmp,.off,.role,.chip,.kind{white-space:normal}
 .topnav nav{flex-wrap:wrap}.topnav nav[hidden]{display:none}.topnav a,.topnav span{white-space:nowrap}.topnav span.none{padding:var(--so-space-sm) var(--so-space-lg);color:var(--so-sub)}
-.bases summary{cursor:pointer}.bases ul{margin:var(--so-space-sm) 0 0;padding-left:1.2em;max-height:16em;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}
-tr.file th{background:var(--so-accent-soft);color:var(--so-accent);font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:500}
+.bases summary{cursor:pointer}.bases ul{margin:var(--so-space-sm) 0 0;padding-left:var(--so-space-lg);max-height:16em;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}
+tr.file th{background:var(--so-accent-soft);color:var(--so-accent);font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3)}
 .mx.fx{min-width:1120px}
 .grid21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--so-space-md);font-size:var(--so-text-menu)}
 .col{display:flex;flex-direction:column;gap:var(--so-space-sm)}.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--so-space-sm)}
 .chips{display:flex;flex-wrap:wrap;gap:var(--so-space-xs)}.chip{font-family:var(--so-mono);font-size:var(--so-text-caption);background:var(--so-th);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm);text-decoration:none;white-space:nowrap}
-.box ul{margin:var(--so-space-xs) 0 0;padding-left:1.2em}.num-r{text-align:right;white-space:nowrap}
-.kind{font-size:var(--so-text-caption);font-weight:500;border-radius:var(--so-radius-sm);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-sm);white-space:nowrap}
+.box ul{margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-lg)}.num-r{text-align:right;white-space:nowrap}
+.kind{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}
 .k-欠落{background:var(--so-th);color:var(--so-fg)}.k-矛盾{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.k-曖昧{background:var(--so-surface);border-color:var(--so-accent);color:var(--so-accent)}
-.imp{margin-bottom:var(--so-space-xs)}.stg{font-size:var(--so-text-caption);font-weight:500;color:var(--so-sub);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:0 var(--so-space-xs);margin-right:var(--so-space-2xs)}
-details.card>summary{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-md);align-items:baseline;padding:var(--so-space-sm) var(--so-space-lg);font-size:var(--so-text-menu);cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary .mono{max-width:16em}
-details.card>summary .ck{flex:1 1 8em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details.card[open]>summary{border-bottom:1px solid var(--so-line)}details.card[open]>summary .ck{white-space:normal;font-weight:700}
-details.card:target,details.frow:target{outline:2px solid var(--so-accent)}
-.cardlist{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden}.cardlist>details.card{border:0;border-radius:0;border-top:1px solid var(--so-line)}.cardlist>details.card:first-child{border-top:0}.cardlist>details.card[open]{box-shadow:inset 3px 0 0 var(--so-accent)}
+.imp{margin-bottom:var(--so-space-xs)}.stg{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:0 var(--so-space-xs);margin-right:var(--so-space-2xs)}
+details.frow:target{outline:2px solid var(--so-accent)}
+.kpis.sum{grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--so-space-sm)}.kpis.sum .kpi{padding:var(--so-space-md)}@media (max-width:1100px){.kpis.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:760px){.kpis.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.filters{display:flex;flex-wrap:wrap;gap:var(--so-space-sm)}.fbtn{font:inherit;font-size:var(--so-text-menu);min-height:44px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.fbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
+.tlist{max-height:70vh;overflow:auto;border:1px solid var(--so-line)}.tcl thead th{position:sticky;top:0}.tcl td.ck{min-width:14em}.tc-row{cursor:pointer}.tc-row:hover{background:var(--so-accent-soft)}
+.notrun{display:inline-block;margin-left:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-warn);background:var(--so-warn-bg);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm)}
+.tcdlg{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);overflow:hidden}.tcdlg[open]{display:flex;flex-direction:column}.tcdlg::backdrop{background:rgba(0,0,0,.55)}
+.mbar{display:flex;gap:var(--so-space-sm);align-items:center;padding:var(--so-space-sm) var(--so-space-lg);border-bottom:1px solid var(--so-line);background:var(--so-th)}.mbar .pos{flex:1;font-size:var(--so-text-caption);color:var(--so-sub)}.mbar .fbtn:disabled{opacity:.4;cursor:default}
+.mbody{overflow:auto;min-height:0;padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:anywhere}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}.mbody .tmpbox{border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
+.mmeta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--so-space-sm) var(--so-space-lg);margin:var(--so-space-sm) 0 0}.msec{display:grid;gap:var(--so-space-md);margin:0}
+.hold{border:1px solid var(--so-accent);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg)}.hold p{margin:var(--so-space-xs) 0 var(--so-space-md)}.prop{display:grid;gap:var(--so-space-xs);margin:var(--so-space-sm) 0 0;padding-top:var(--so-space-sm);border-top:1px dashed var(--so-line)}
+@media (max-width:760px){.mmeta{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .full{grid-column:1/-1}
 .mx td.nw,.mx td.nw *{white-space:nowrap;overflow-wrap:normal}
 .path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:var(--so-mono);font-size:var(--so-text-caption)}.pdir{flex:0 100 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbase{flex:0 1 auto;min-width:0}
-details.tgroup{margin-top:var(--so-space-sm)}details.tgroup>summary{padding:var(--so-space-sm) var(--so-space-xs);cursor:pointer;font-size:var(--so-text-menu)}details.tgroup>summary .gt{font-weight:700}
+details.tgroup{margin-top:var(--so-space-sm)}details.tgroup>summary{padding:var(--so-space-sm) var(--so-space-xs);cursor:pointer;font-size:var(--so-text-menu)}details.tgroup>summary .gt{font-weight:var(--so-weight-h1)}
 details.tmore>summary{padding:var(--so-space-sm) var(--so-space-xs);cursor:pointer;color:var(--so-accent);font-size:var(--so-text-menu)}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}
 .mono-w{font-family:var(--so-mono);font-size:var(--so-text-caption)}
 .cards-head{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-md);align-items:baseline}.cards-head h2{margin:0}
@@ -293,29 +300,35 @@ details.tfile{background:var(--so-surface);border:1px solid var(--so-line);borde
 @media (max-width:760px){.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}}
 details.fgroup{border-top:1px solid var(--so-line)}details.fgroup>summary{padding:var(--so-space-sm) var(--so-space-lg);cursor:pointer;color:var(--so-accent);font-size:var(--so-text-menu);background:var(--so-th)}
 .empty{padding:var(--so-space-2xl);text-align:center}
-.hk{font-size:var(--so-text-caption);font-weight:500;border-radius:var(--so-radius-sm);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-sm)}.hk-range{background:var(--so-surface);color:var(--so-fg)}.hk-ref{background:var(--so-th);border-color:var(--so-th);color:var(--so-sub)}.hk-other{background:var(--so-surface);border-style:dashed;color:var(--so-sub)}
-@media (max-width:760px){.grid21{grid-template-columns:1fr}.topnav{flex-direction:column}.topnav nav{flex-wrap:nowrap}.topnav a,.topnav span.none{flex:1 1 auto;text-align:center;padding:var(--so-space-sm) var(--so-space-sm);font-size:var(--so-text-caption)}}
+.hk{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md)}.hk-range{background:var(--so-surface);color:var(--so-fg)}.hk-ref{background:var(--so-th);border-color:var(--so-th);color:var(--so-sub)}.hk-other{background:var(--so-surface);border-style:dashed;color:var(--so-sub)}
+@media (max-width:760px){.grid21{grid-template-columns:1fr}.topnav{flex-direction:column}.topnav nav{flex-wrap:nowrap}.topnav a,.topnav span.none{flex:1 1 auto;text-align:center;padding:var(--so-space-sm) var(--so-space-md);font-size:var(--so-text-menu)}}
 </style></head><body>
 <div class="layout">
 <nav class="side" data-side="単体" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">テスト仕様書</div><div class="ssub">1 回目・テストベース 1 ファイル</div><div class="swrow"><a class="sw" data-s="単体" href="#state-単体">単体</a><span class="sw none" title="この工程の md はまだない">結合</span><span class="sw none" title="この工程の md はまだない">総合</span></div><a class="item top" href="#state-単体" data-v="state"><span>今回の状態</span></a><div class="grp">テスト仕様書</div><a class="item" href="#cases-単体" data-v="cases" data-n="2"><span>テストケース</span><span class="cnt">2 件</span></a><a class="item" href="#tmp-単体" data-v="tmp" data-n="1"><span>仮に決めた点</span><span class="cnt">1 件</span></a><a class="item" href="#gaps-単体" data-v="gaps" data-n="0"><span>足りない箇所</span><span class="cnt">0 件</span></a><div class="grp">網羅表</div><a class="item" href="#trace-単体" data-v="trace" data-n="1"><span>仕様のトレーサビリティ</span><span class="cnt">1 決まり</span></a><a class="item" href="#matrix-単体" data-v="matrix" data-n="4"><span>テスト観点表</span><span class="cnt">4 マス</span></a><a class="item" href="#tech-単体" data-v="tech" data-n="1"><span>テスト技法の選定</span><span class="cnt">1 技法</span></a><a class="item" href="#out-単体" data-v="out" data-n="0"><span>テストしない範囲</span><span class="cnt">0 件</span></a><div class="grp">テストベースへの指摘</div><a class="item" href="#findings-単体" data-v="findings-単体" data-n="1"><span>この工程の指摘</span><span class="cnt">1 件</span></a><a class="item sub2" href="#who-単体-0" data-v="who-単体-0"><span class="ask">画面定義書の作成者</span><span class="cnt">1 件</span></a><a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">1 件</span></a><div class="grp"></div><a class="item" href="#record-単体" data-v="record"><span>記録</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>
 <main class="page">
 <section class="view" id="state-単体" hidden><div class="crumb">単体</div><h1>今回の状態</h1><p class="lead">この工程に影響のある指摘が 1 件、テストを行う人以外に確かめる仮に決めた点が 1 件残っている。テストベースを直して、もう一度流す。</p><div class="kpis"><div class="kpi"><div class="lbl">テストケース</div><div class="num">2 <small>件</small></div><div class="sub">対象 1 個から</div></div><div class="kpi warn"><div class="lbl">この工程に影響のある指摘</div><div class="num">1 <small>件</small></div><div class="sub">欠落 1・矛盾 0・曖昧 0</div></div><div class="kpi warn"><div class="lbl">仮に決めた点</div><div class="num">1 <small>件</small></div><div class="sub">画面定義書の作成者 1・テストを行う人 0</div></div><div class="kpi"><div class="lbl">結果</div><div class="num">2 <small>件</small></div><div class="sub">合格 0・不合格 0・保留 0・実行前 2</div></div></div><p class="sub">前の回との差: なし(この工程の 1 回目)</p><p class="small">前の回の md はない。調べた候補は、依頼の文面で指定した。</p><p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p></section>
-<section class="view" id="cases-単体" hidden><div class="crumb">単体</div><h1>テストケース</h1><p class="lead">対象ごとにまとめた。1 行を押すと、前提条件、つながる前の行、準備、手順と期待結果が開く。</p><details class="tgroup" open><summary><span class="gt">画面：貸出の登録画面の貸出冊数欄</span> <span class="sub">TC-001〜TC-002(2 件)</span></summary><div class="cardlist"><details id="単体-tc-001" class="card">
-<summary><span class="mono">TC-001</span><span class="ck">5 冊で登録すると、登録できる</span><span class="pill r-none">実行前</span></summary>
-<dl class="grid3"><div><dt>対象</dt><dd>画面：貸出の登録画面の貸出冊数欄</dd></div><div><dt>テスト観点</dt><dd>貸出冊数の上限の値</dd></div><div><dt>テスト技法</dt><dd>境界値分析</dd></div>
-<div class="full"><dt>1. 前提条件</dt><dd>貸出の登録画面(/loans/new)を開いている</dd></div><div class="full"><dt>つながる前の行</dt><dd>なし</dd></div><div class="full"><dt>2. 準備</dt><dd>なし</dd></div></dl>
-<table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody><tr><td class="mono dim">1</td><td>貸出冊数に「5」を入力する</td><td><span class="faint">この手順では見ない</span></td></tr><tr><td class="mono dim">2</td><td>「登録」を押す</td><td>「貸出を登録しました」が出る</td></tr></tbody></table>
+<section class="view" id="cases-単体" hidden><div class="crumb">単体</div><h1>テストケース</h1><p class="lead">1 行を押すと、そのテストケースの詳しい中身を開く。結果のボタンで、一覧を絞り込む。</p><div class="kpis sum"><div class="kpi"><div class="lbl">全件</div><div class="num">2 <small>件</small></div><div class="sub">テストケース</div></div><div class="kpi"><div class="lbl">合格</div><div class="num">0 <small>件</small></div><div class="sub">全件の 0%</div></div><div class="kpi"><div class="lbl">不合格</div><div class="num">0 <small>件</small></div><div class="sub">全件の 0%</div></div><div class="kpi"><div class="lbl">保留</div><div class="num">0 <small>件</small></div><div class="sub">全件の 0%。うち実行していない 0 件</div></div><div class="kpi"><div class="lbl">実行前</div><div class="num">2 <small>件</small></div><div class="sub">全件の 100%</div></div><div class="kpi"><div class="lbl">消化率</div><div class="num">0%</div><div class="sub">(合格 0 + 不合格 0)÷ 全件 2</div></div><div class="kpi"><div class="lbl">合格率</div><div class="num">—</div><div class="sub">合格 0 ÷(合格 0 + 不合格 0)</div></div></div><p class="note">数え方: 結果の列が「合格」で合格、「不合格」で始まると不合格、「保留」で始まると保留、空かそのほかの値は実行前に数える。実行していないは、保留のうち実際の結果が「実行していない(」で始まる行。割合は全件に対する割合。消化率は(合格+不合格)÷全件、合格率は合格÷(合格+不合格)。</p><div class="filters" role="group" aria-label="結果で絞り込む"><button type="button" class="fbtn" data-f="すべて" aria-pressed="true">すべて 2</button><button type="button" class="fbtn" data-f="合格" aria-pressed="false">合格 0</button><button type="button" class="fbtn" data-f="不合格" aria-pressed="false">不合格 0</button><button type="button" class="fbtn" data-f="保留" aria-pressed="false">保留 0</button><button type="button" class="fbtn" data-f="実行前" aria-pressed="false">実行前 2</button></div><p class="sub">表示 <b class="shown">2</b> 件(全 2 件)</p><div class="scroll tlist"><table class="mx tcl"><thead><tr><th>ID</th><th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th></tr></thead><tbody><tr class="tc-row" data-kind="実行前" data-case="単体-tc-001"><td class="nw"><a class="mono" href="#単体-tc-001">TC-001</a></td><td class="ck">5 冊で登録すると、登録できる</td><td><span class="pill r-none">実行前</span></td><td class="nw">—</td><td>—</td></tr><tr class="tc-row" data-kind="実行前" data-case="単体-tc-002"><td class="nw"><a class="mono" href="#単体-tc-002">TC-002</a></td><td class="ck">6 冊で登録すると、エラーになる</td><td><span class="pill r-none">実行前</span></td><td class="nw">—</td><td>—</td></tr></tbody></table></div><p class="sub none-row" hidden>この結果のテストケースはありません</p><template id="単体-tc-001" class="tc">
+<header class="mh"><h2><span class="mono">TC-001</span> 5 冊で登録すると、登録できる</h2>
+<dl class="mmeta"><div><dt>結果</dt><dd><span class="pill r-none">実行前</span></dd></div><div><dt>実施日</dt><dd>—</dd></div><div><dt>実施者</dt><dd>—</dd></div><div><dt>実施した環境</dt><dd>—</dd></div></dl></header>
 
-<dl class="grid4 res"><div><dt>実際の結果</dt><dd>—</dd></div><div><dt>実施日</dt><dd>—</dd></div><div><dt>実施者</dt><dd>—</dd></div><div><dt>証跡と不具合の番号</dt><dd>—</dd></div></dl>
-</details>
-<details id="単体-tc-002" class="card">
-<summary><span class="mono">TC-002</span><span class="ck">6 冊で登録すると、エラーになる</span><span class="pill r-none">実行前</span></summary>
-<dl class="grid3"><div><dt>対象</dt><dd>画面：貸出の登録画面の貸出冊数欄</dd></div><div><dt>テスト観点</dt><dd>貸出冊数の上限の外の値</dd></div><div><dt>テスト技法</dt><dd>境界値分析</dd></div>
-<div class="full"><dt>1. 前提条件</dt><dd>貸出の登録画面(/loans/new)を開いている</dd></div><div class="full"><dt>つながる前の行</dt><dd>なし</dd></div><div class="full"><dt>2. 準備</dt><dd>なし</dd></div></dl>
-<table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody><tr><td class="mono dim">1</td><td>貸出冊数に「6」を入力する</td><td><span class="faint">この手順では見ない</span></td></tr><tr><td class="mono dim">2</td><td>「登録」を押す</td><td><span class="tmp">仮-1</span> のエラーが出る</td></tr></tbody></table>
+<dl class="msec"><div><dt>前提条件</dt><dd>貸出の登録画面(/loans/new)を開いている</dd></div><div><dt>つながる前の行</dt><dd>なし</dd></div><div><dt>準備</dt><dd>なし</dd></div></dl>
+<h3>手順と期待結果</h3>
+<div class="scroll"><table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody><tr><td class="mono dim">1</td><td>貸出冊数に「5」を入力する</td><td><span class="faint">この手順では見ない</span></td></tr><tr><td class="mono dim">2</td><td>「登録」を押す</td><td>「貸出を登録しました」が出る</td></tr></tbody></table></div>
+<dl class="msec"><div><dt>実際の結果</dt><dd>—</dd></div><div><dt>証跡と不具合の番号</dt><dd>—</dd></div></dl>
+
+<dl class="msec sub"><div><dt>対象</dt><dd>画面：貸出の登録画面の貸出冊数欄</dd></div><div><dt>テスト観点</dt><dd>貸出冊数の上限の値</dd></div><div><dt>テスト技法</dt><dd>境界値分析</dd></div></dl>
+</template>
+<template id="単体-tc-002" class="tc">
+<header class="mh"><h2><span class="mono">TC-002</span> 6 冊で登録すると、エラーになる</h2>
+<dl class="mmeta"><div><dt>結果</dt><dd><span class="pill r-none">実行前</span></dd></div><div><dt>実施日</dt><dd>—</dd></div><div><dt>実施者</dt><dd>—</dd></div><div><dt>実施した環境</dt><dd>—</dd></div></dl></header>
+
+<dl class="msec"><div><dt>前提条件</dt><dd>貸出の登録画面(/loans/new)を開いている</dd></div><div><dt>つながる前の行</dt><dd>なし</dd></div><div><dt>準備</dt><dd>なし</dd></div></dl>
+<h3>手順と期待結果</h3>
+<div class="scroll"><table class="tbl"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody><tr><td class="mono dim">1</td><td>貸出冊数に「6」を入力する</td><td><span class="faint">この手順では見ない</span></td></tr><tr><td class="mono dim">2</td><td>「登録」を押す</td><td><span class="tmp">仮-1</span> のエラーが出る</td></tr></tbody></table></div>
+<dl class="msec"><div><dt>実際の結果</dt><dd>—</dd></div><div><dt>証跡と不具合の番号</dt><dd>—</dd></div></dl>
 <div class="tmpbox"><div class="lbl warn">仕様に書かれていない点(このテストケースで仮に決めたこと)</div><ul><li><span class="tmp">仮-1</span> 上限を超えたときのエラーの文言。「貸出冊数は 5 冊までです」と出る。<span class="sub">確かめる相手: 画面定義書の作成者(<a href="#指摘-1">指摘-1</a>)</span></li></ul></div>
-<dl class="grid4 res"><div><dt>実際の結果</dt><dd>—</dd></div><div><dt>実施日</dt><dd>—</dd></div><div><dt>実施者</dt><dd>—</dd></div><div><dt>証跡と不具合の番号</dt><dd>—</dd></div></dl>
-</details></div></details></section>
+<dl class="msec sub"><div><dt>対象</dt><dd>画面：貸出の登録画面の貸出冊数欄</dd></div><div><dt>テスト観点</dt><dd>貸出冊数の上限の外の値</dd></div><div><dt>テスト技法</dt><dd>境界値分析</dd></div></dl>
+</template></section>
 <section class="view" id="tmp-単体" hidden><div class="crumb">単体</div><h1>仮に決めた点</h1><p class="lead">テストベースに書かれていないので、テストケースを作るために仮に決めた点。確かめる相手がテストを行う人以外の 1 件は、テストベースを直す相手に確かめる。</p><div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody><tr><td class="nw"><span class="tmp">仮-1</span></td><td>上限を超えたときのエラーの文言</td><td>「貸出冊数は 5 冊までです」と出る</td><td>画面定義書の作成者</td><td class="nw"><a href="#指摘-1">指摘-1</a></td><td class="ids"><a class="mono" href="#単体-tc-002">TC-002</a></td></tr></tbody></table></div></section>
 <section class="view" id="gaps-単体" hidden><div class="crumb">単体</div><h1>足りない箇所</h1><p class="lead">テストベースに決まりがなく、テストケースを作れなかった所(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位)。</p><p class="sub">足りない箇所はない</p></section>
 
@@ -329,15 +342,64 @@ details.fgroup{border-top:1px solid var(--so-line)}details.fgroup>summary{paddin
 <section class="view" id="findings" hidden><div class="crumb" id="fcrumb">テストベースへの指摘</div><h1 id="ftitle">全工程の指摘</h1><p class="lead" id="flead">工程をまたいで 1 つの一覧。1 行が 1 件の指摘で、押すと直し方の案と工程ごとの影響が開く。</p><p class="small" id="fall">全 1 件(欠落 1・矛盾 0・曖昧 0)。確かめる相手ごと: 画面定義書の作成者 1</p><section class="flist" id="flist"><div class="fhead"><span>番号</span><span>種類</span><span>場所</span><span>何が問題か</span><span>確かめる相手</span></div><details class="fgroup" open><summary>指摘-1〜指摘-1</summary><details class="frow" id="指摘-1" data-st="単体" data-ask="0"><summary><span class="mono">指摘-1</span><span class="kind k-欠落">欠落</span><span class="fplace">docs/貸出の基本設計.md の節「入力項目」(6 行)</span><span class="fprob">上限を超えたときのエラーの文言がない</span><span class="fask">画面定義書の作成者</span></summary><dl class="fbody"><div><dt>場所</dt><dd>docs/貸出の基本設計.md の節「入力項目」(6 行)</dd></div><div><dt>確かめる相手</dt><dd>画面定義書の作成者</dd></div><div><dt>何が問題か</dt><dd>上限を超えたときのエラーの文言がない</dd></div><div><dt>直し方の案</dt><dd>エラーの文言を書き足す</dd></div><div><dt>影響(工程ごと)</dt><dd><div class="imp"><span class="stg">単体</span> 仮-1(<a class="mono" href="#単体-tc-002">TC-002</a> の期待結果)</div></dd></div></dl></details></details><p class="sub" id="fnone" hidden>この絞り込みに当たる指摘はありません</p></section></section>
 <section class="view" id="guide" hidden><div class="crumb">読み方</div><h1>読み方</h1><p class="lead">確認する人とテストを行う人の読み方と、画面の印と語の意味。</p><div class="grid2"><div class="box"><div class="b">確認する人(くり返しの間)</div><ol><li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「テストベースへの指摘」で直し方の案を、網羅表の項目で見送った所と仕様にない所を見る。</li><li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li><li>見つけた誤りを分ける。テストベースの誤りは、テストベースを直す。AI の作り方の誤りは、チャットで伝える。今回は直さないものは、そのままにする。</li><li>テストベースを直したら、スキルを流し直す。md は次の回に作り直すので、手で直さない。</li></ol></div><div class="box"><div class="b">テストを行う人(確定のあと)</div><ol><li>「前提条件」の状態にする。</li><li>「準備」のものを用意する。</li><li>手順を 1 から順に行い、同じ番号の期待結果と合うかを見る。</li><li>結果を、テストケースの md の結果の列に、合格、不合格(アプリの不具合の候補)、保留(&lt;理由&gt;)のどれかで書く。</li></ol></div></div><div class="box"><div class="b">指摘の直し方の選び方(確認する人)</div><ul><li>テストベースの誤りなら、「直し方の案」を見て、テストベースを直す。自分で直せないときは、「確かめる相手」に渡す。</li><li>指摘そのものが誤り(AI の作り方の誤り)なら、チャットで伝える。</li><li>今回は直さないと決めたものは、そのままにする。スキルは、この決定を記録しない。</li><li>直したら、スキルを流し直す。直った指摘は、次の回に、その工程の一覧から消える。</li></ul></div><dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>仕様に書かれていないので、仮に決めた点。中身と確かめる相手は、各テストケースの中と「仮に決めた点」にある。</dd></div><div><dt><span class="off">画面の外</span></dt><dd>受信箱、API の応答、会員の状態のような、画面でない所で確かめる結果。</dd></div><div><dt>テストベース</dt><dd>テストのために集めた情報で、仕様書、画面定義書、要件定義書、API の仕様のような、文字で書かれたインプット資料。ソースコード、テストケース、テスト計画書は含まない。</dd></div><div><dt>欠落・矛盾・曖昧</dt><dd>欠落: テストベースに書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div><div><dt>結果の値</dt><dd>合格: 手順のとおりに行い、期待結果のとおりになった。不合格(アプリの不具合の候補): 環境の不足とテストコードの誤りを除いても、期待結果のとおりにならなかった。保留(テストケースの修正の提案がある、設計書への質問がある): テストケースを直す案か、テストベースへの質問があり、答えが出るまで合否を決めない。期待結果から外した項目を持つテストケースも、保留にする。実行前: 結果の列が空。</dd></div><div><dt><span class="off">外した項目</span></dt><dd>テストベースの矛盾のために、期待結果から外した項目。括弧の中の指摘の番号が、その矛盾の指摘を指す。</dd></div></dl></section>
 </main></div>
-<script id="summary" type="application/json">{"stages":{"単体":{"file":"テストケース-単体.md","cases":2,"coverage":4,"moves":0,"ids":["TC-001","TC-002"],"pages":["state-単体","cases-単体","tmp-単体","gaps-単体","trace-単体","matrix-単体","tech-単体","out-単体","record-単体"]}},"findings":1,"bases":1}</script>
+<dialog class="tcdlg" id="tcdlg" aria-label="テストケースの詳しい中身"><div class="mbar"><button type="button" class="fbtn" id="mprev">前へ</button><button type="button" class="fbtn" id="mnext">次へ</button><span class="pos" id="mpos"></span><button type="button" class="fbtn" id="mclose">閉じる</button></div><div class="mbody" id="mbody"></div></dialog>
+<script id="summary" type="application/json">{"stages":{"単体":{"file":"テストケース-単体.md","open":["単体-tc-001"],"cases":2,"coverage":4,"moves":0,"ids":["TC-001","TC-002"],"pages":["state-単体","cases-単体","tmp-単体","gaps-単体","trace-単体","matrix-単体","tech-単体","out-単体","record-単体"]}},"findings":1,"bases":1}</script>
 <script id="data" type="application/json">{"next":2,"bases":["docs/貸出の基本設計.md"],"updated":{"単体":"2026-12-16"},"findings":[{"n":1,"no":"指摘-1","impacts":{"単体":"仮-1(TC-002 の期待結果)"},"kind":"欠落","place":"docs/貸出の基本設計.md の節「入力項目」(6 行)","problem":"上限を超えたときのエラーの文言がない","fix":"エラーの文言を書き足す","ask":"画面定義書の作成者","file":"docs/貸出の基本設計.md","line":6}]}</script>
 <script>
+var IDS={"単体":["TC-001","TC-002"]};
 var STAGES=["単体"];var ASKS=["画面定義書の作成者"];var cur={stage:STAGES[0]||null,v:'state'};
 var PAGE=/^(state|cases|tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
 function has(s){return STAGES.indexOf(s)>=0;}
+var DLG=document.getElementById('tcdlg'),opened=null;
+function tid(s,id){return s+'-'+id.toLowerCase();}
+function findCase(h){
+ var list=(has(cur.stage)?[cur.stage]:[]).concat(STAGES),i,j,s,id;
+ for(i=0;i<list.length;i++){s=list[i];if(IDS[s].indexOf(h)>=0)return{s:s,id:h};}
+ for(i=0;i<STAGES.length;i++){s=STAGES[i];for(j=0;j<IDS[s].length;j++){id=IDS[s][j];if(h===s+'-'+id||h===tid(s,id))return{s:s,id:id};}}
+ return null;
+}
+function caseHash(c){return STAGES.filter(function(s){return IDS[s].indexOf(c.id)>=0;}).length>1?c.s+'-'+c.id:c.id;}
+function setHash(h){try{history.replaceState(null,'','#'+h);}catch(e){}}
+function rowsOf(s){return Array.prototype.slice.call(document.querySelectorAll('[id="cases-'+s+'"] .tc-row'));}
+function filterCases(view,f){
+ var n=0;
+ view.querySelectorAll('.tc-row').forEach(function(r){r.hidden=f!=='すべて'&&r.dataset.kind!==f;if(!r.hidden)n++;});
+ view.querySelectorAll('.filters .fbtn').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.f===f));});
+ view.querySelector('.shown').textContent=n;
+ view.querySelector('.none-row').hidden=n>0;
+}
+function openCase(c){
+ var key=tid(c.s,c.id),t=document.getElementById(key);if(!t)return;
+ var rows=rowsOf(c.s),row=rows.filter(function(r){return r.dataset.case===key;})[0];
+ if(row&&row.hidden)filterCases(document.getElementById('cases-'+c.s),'すべて');
+ var shown=rows.filter(function(r){return!r.hidden;}),at=shown.indexOf(row);
+ opened={c:c,shown:shown,at:at};
+ var body=document.getElementById('mbody');body.textContent='';body.appendChild(t.content.cloneNode(true));
+ document.getElementById('mpos').textContent=(at+1)+' / '+shown.length+' 件';
+ document.getElementById('mprev').disabled=at<=0;document.getElementById('mnext').disabled=at>=shown.length-1;
+ setHash(caseHash(c));
+ if(!DLG.open)DLG.showModal();
+ body.scrollTop=0;
+}
+function step(d){
+ var r=opened&&opened.shown[opened.at+d];if(!r)return;
+ var s=opened.c.s,id=IDS[s].filter(function(x){return tid(s,x)===r.dataset.case;})[0];
+ openCase({s:s,id:id});
+}
+document.getElementById('mprev').addEventListener('click',function(){step(-1);});
+document.getElementById('mnext').addEventListener('click',function(){step(1);});
+document.getElementById('mclose').addEventListener('click',function(){DLG.close();});
+DLG.addEventListener('click',function(e){if(e.target===DLG)DLG.close();});
+DLG.addEventListener('close',function(){var c=findCase(decodeURIComponent(location.hash.slice(1)));if(!DLG.open&&c)setHash('cases-'+c.s);});
+document.addEventListener('click',function(e){
+ if(!e.target.closest)return;
+ var f=e.target.closest('.filters .fbtn');if(f){filterCases(f.closest('.view'),f.dataset.f);return;}
+ var r=e.target.closest('.tc-row');if(r&&!e.target.closest('a'))location.hash=r.dataset.case;
+});
 function show(){
- var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m;
- if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
+ var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m,cs=findCase(h);
+ if(cs){cur.v='cases';cur.stage=cs.s;}
+ else if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
  else if((m=h.match(/^(spec|coverage)-(.+)$/))&&has(m[2])){cur.v=m[1]==='spec'?'cases':'trace';cur.stage=m[2];}
  else if(h==='spec'||h==='coverage'){cur.v=h==='spec'?'cases':'trace';}
  else if((m=h.match(/^(findings|fs)-(.+)$/))&&has(m[2])){cur.v='findings';cur.stage=m[2];filt={st:m[2],key:'findings-'+m[2]};}
@@ -347,12 +409,11 @@ function show(){
  else if((m=h.match(/^tr-(.+)-\d+$/))&&has(m[1])){cur.v='trace';cur.stage=m[1];target=h;}
  else if(h==='bases'){cur.v='record';}
  else if(h==='guide'){cur.v='guide';}
- else if((m=h.match(/^(.+?)-tc-.+$/))&&has(m[1])){cur.v='cases';cur.stage=m[1];target=h;}
  if(cur.v==='findings'&&!filt)filt={key:'findings'};
  var id=cur.v==='findings'?'findings':cur.v==='guide'?'guide':(cur.stage?cur.v+'-'+cur.stage:'none');
  if(!document.getElementById(id)){cur.v='state';id=cur.stage?'state-'+cur.stage:'none';}
- document.querySelectorAll('.view').forEach(function(v){v.hidden=true;});
- var el=document.getElementById(id);if(el)el.hidden=false;
+ var el=document.getElementById(id);
+ document.querySelectorAll('.view').forEach(function(v){v.hidden=v!==el;});
  document.querySelectorAll('.side[data-side]').forEach(function(n){n.hidden=n.dataset.side!==cur.stage;n.classList.remove('open');var b=n.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');});
  var key=cur.v==='findings'?filt.key:cur.v;
  document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===key);});
@@ -361,7 +422,8 @@ function show(){
   if(cur.v==='findings'){var w=filt.ask!=null&&document.querySelector('.side[data-side="'+s+'"] [data-v="who-'+s+'-'+filt.ask+'"]');a.href=w?'#who-'+s+'-'+filt.ask:'#findings-'+s;return;}
   a.href='#'+(document.getElementById(cur.v+'-'+s)?cur.v:'state')+'-'+s;});
  if(cur.v==='findings')filterFindings(filt,target);
- if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;if(p.classList&&p.classList.contains('tclip')&&p.previousElementSibling)p.previousElementSibling.open=true;}t2.scrollIntoView();}}else{window.scrollTo(0,0);}
+ if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;if(p.classList&&p.classList.contains('tclip')&&p.previousElementSibling)p.previousElementSibling.open=true;}t2.scrollIntoView();}}else if(!cs){window.scrollTo(0,0);}
+ if(cs)openCase(cs);else if(DLG.open)DLG.close();
 }
 function filterFindings(f,target){
  var any=0;
@@ -380,3 +442,4 @@ document.addEventListener('click',function(e){if(!e.target.closest)return;var b=
  var sd=a.closest('.side');sd.classList.remove('open');var tb=sd.querySelector('.tocbtn');if(tb)tb.setAttribute('aria-expanded','false');});
 window.addEventListener('hashchange',show);show();
 </script></body></html>
+
