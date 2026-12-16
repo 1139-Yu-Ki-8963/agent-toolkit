@@ -918,6 +918,12 @@ async function collect(args) {
     walkT(targetAbs);
     targetFilesAbs = all;
   }
+  // 準備の一式が作業フォルダの下になく、対象が作業フォルダの外にあるときは、テストを動かす場所と対象が別のリポジトリなので、止める。対象を持つリポジトリの根から、最初から流し直させる。
+  const outsideRoot = (() => { const r = path.relative(root, targetAbs); return r === '..' || r.startsWith('..' + path.sep) || path.isAbsolute(r); })();
+  if (outsideRoot && findKits(root, request).length === 0) {
+    const repo = findProject(isDir(targetAbs) ? targetAbs : path.dirname(targetAbs), root).repoRoot;
+    abort(`準備の一式が作業フォルダの下になく、対象 ${request.targetPath} が作業フォルダの外にある。`, `対象を持つリポジトリの根${repo ? '(' + posix(repo) + ')' : ''}で作業して、最初から流し直す(そのリポジトリに、setting-up-e2e-test-harness で準備の一式を作っておく)。`);
+  }
   if (targetFilesAbs.length > MAX_FILES) abort(`集めたファイルが ${targetFilesAbs.length} 件あり、上限の ${MAX_FILES} 件を超える。`, '確かめる部品か画面のファイルを 1 つに絞ったパスを書いて、もう一度実行する。');
   if (targetFilesAbs.length === 0) abort(`${request.targetPath} を読めない。`, '確かめる部品か画面のパスを書く(パスを確かめてから、もう一度実行する)。');
   const texts = new Map();

@@ -174,7 +174,7 @@ test('6-1 の欄 result が「作る範囲の外」なら 8-6、8-10 と続け�
 });
 
 test('6-7 の欄 result が「合わせる」なら、失敗の 1 行目を持って 6-4 で止まり、欄 result がほかの値なら中止する', () => {
-  const c = setup({ 'measure-screen.js': [{ code: 0, stdout: JSON.stringify({ result: '合わせる', failure: '行が出ない' }) }, { code: 0, stdout: JSON.stringify({ result: '見出し' }) }] });
+  const c = setup({ 'measure-screen.js': [{ code: 0, stdout: JSON.stringify({ result: '合わせる', failure: '行が出ない' }) }, { code: 0, stdout: JSON.stringify({ result: '作る範囲の外' }) }] });
   let r = run(c, '6-7');
   assert.equal(outOf(r)['次の step'], '6-4');
   assert.equal(values(c)['測るテストの失敗の 1 行目'], '行が出ない');
@@ -255,4 +255,19 @@ test('足りない値と、読めない値のファイルと、--set の形の�
   r = run(c, '8-10');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^読めないファイル: /m);
+});
+
+test('6-7 の欄 result が「見出し」なら項目にない見出しの一覧を持って 6-2 へ、6-1 と 6-7 の欄 result が「利用者を聞く」なら 6-8 へ進む', () => {
+  const c = setup({ 'measure-screen.js': [
+    { code: 0, stdout: JSON.stringify({ result: '見出し', failure: '見出しが項目にない', headings: ['操作'] }) },
+    { code: 0, stdout: JSON.stringify({ result: '利用者を聞く', failure: '画面を開けない' }) },
+    { code: 0, stdout: JSON.stringify({ result: '利用者を聞く', failure: '画面を開けない' }) },
+  ] });
+  let r = run(c, '6-7');
+  assert.equal(outOf(r)['次の step'], '6-2');
+  assert.deepEqual(values(c)['項目にない見出しの一覧'], ['操作']);
+  r = run(c, '6-7');
+  assert.equal(outOf(r)['次の step'], '6-8');
+  r = run(c, '6-1');
+  assert.equal(outOf(r)['次の step'], '6-8');
 });

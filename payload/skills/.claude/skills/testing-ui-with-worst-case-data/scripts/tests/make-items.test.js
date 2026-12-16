@@ -125,6 +125,19 @@ t('DB の必須か: AI の記入の required を使わず、列の定義(主キ�
   const dir = setup('DB'); const kr = kitRows(); delete kr.columns.point; put(dir, 'kit-rows.json', kr);
   const r2 = run(dir, dbFacts()); assert.strictEqual(r2.code, 0); assert.match(r2.out, /items\[4\]\.name: 「point」が、kit-rows\.json の columns/);
 });
+t('DB: 記入の型と上限を、kit-rows.json の columns の type と maxLength と照らし、食い違う記入は外れにする', () => {
+  const withCols = patch => { const kr = kitRows(); for (const [k, v] of Object.entries(patch)) Object.assign(kr.columns[k], v); const dir = setup('DB'); put(dir, 'kit-rows.json', kr); return run(dir, dbFacts()); };
+  const ok = withCols({ email: { type: 'varchar(120)', maxLength: 120 }, name: { type: 'text', maxLength: 40 }, point: { type: 'integer' } });
+  assert.strictEqual(ok.code, 0, ok.out); assert.ok(!/^外れ:/m.test(ok.out), ok.out);
+  const t1 = withCols({ email: { type: 'integer' } });
+  assert.match(t1.out, /^外れ: items\[\d\]\.type: 型「メール」が、kit-rows\.json の columns の「email」の型\(integer: 数\)と合わない/m);
+  const t2 = withCols({ point: { type: 'varchar' } });
+  assert.match(t2.out, /^外れ: items\[\d\]\.type: 型「数」が、kit-rows\.json の columns の「point」の型\(varchar: 文字\)と合わない/m);
+  const l1 = withCols({ name: { type: 'text', maxLength: 30 } });
+  assert.match(l1.out, /^外れ: items\[\d\]\.limit\.value: 上限 40 が、kit-rows\.json の columns の「name」の長さの上限 30 を超える/m);
+  const none = withCols({ email: { type: 'blob' } });
+  assert.ok(!/「email」の型/.test(none.out), none.out);
+});
 t('normalValue: テストが作った行で値が null、問い 2 が はい の項目に要り、その値を items.json の normal に入れ、make-values.js も使う', () => {
   // items[3] は、テストが作った行で値が null になる role の項目のため。
   const d = dbFacts(); d.items[3].type.q2 = yes(ev('kinds.js', 2, KIND_LINE));

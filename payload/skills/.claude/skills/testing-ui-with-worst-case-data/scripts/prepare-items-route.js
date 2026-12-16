@@ -59,6 +59,9 @@ function db(tmp, target) {
   const place = e2ePath(kitDir, 'screens/<画面>/', { '画面': screen }).replace(/[\\/]$/, '');
   try { copyPrevious(tmp, kitDir, screen); }
   catch (e) { throw new Stop('前の実行のアダプタと記録を一時フォルダに写せない(' + firstLine(e.message) + ')', place + ' の adapter.ts、adapter-notes.json、adjust.json を読めるかを確かめてから、もう一度実行する'); }
+  // 画面を開ける役割の根拠の行(権限の判定の行)を、サーバー側のスクリプトから出す。AI は、auth-lines.json の組から、役割ごとの答えと根拠を選ぶ。
+  const al = spawnSync(process.execPath, [path.join(__dirname, 'find-auth-lines.js'), '--tmp', tmp], { encoding: 'utf8' });
+  if (al.status !== 0) throw new Stop('画面を開ける役割の根拠の行を出せない(' + firstLine(al.stderr) + ')', '標準エラーの理由を確かめてから、もう一度実行する');
   const r = spawnSync(process.execPath, [path.join(__dirname, 'project-parts.mjs'), 'compare', '--kit', kitDir, '--screen', screen], { encoding: 'utf8' });
   if (r.status === 1) return r.stdout;
   if (r.status !== 0) throw new Stop('プロジェクトのアダプタと雛形の版を比べられない(' + firstLine(r.stderr) + ')', place + '/adapter.ts を読めるかを確かめてから、もう一度実行する');

@@ -81,3 +81,15 @@ test('引数が足りないときと、測る前の段の番号が違うとき�
     assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
   }
 });
+
+test('状況の行「伏せて読むコマンド」は、read-masked.mjs を準備の一式のフォルダを --secrets にして呼ぶ形で埋め、読むファイルを伏せて読む決まりが指示文にある', () => {
+  const skill = path.resolve(__dirname, '..', '..').split(path.sep).join('/');
+  for (const args of [['--failure', '行が出ない'], ['--called', '4-2', '--stopped', 'x']]) {
+    const d = tmp();
+    if (args[0] === '--failure') put(d, 'failure.json', { tag: 'not-shown' });
+    const r = run(['--tmp', d, ...args]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes('- 伏せて読むコマンド: node "' + skill + '/scripts/read-masked.mjs" --secrets "/kit" <ファイル>...\n'), r.stdout);
+    assert.match(r.stdout, /ファイルを読むツールで開かない/);
+  }
+});

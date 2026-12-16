@@ -98,6 +98,12 @@ function run(argv) {
     return { code: 3, out: lines.join('\n') + '\n' };
   }
   const out = [];
+  // すべての流れが合格したので、画面を開けた役割と根拠を screens/<画面>/開く役割.json に残す(次の実行の初めの値になる)。一時フォルダに kit.json と target.json があるときだけ。
+  if (fs.existsSync(path.join(a.tmp, 'kit.json')) && fs.existsSync(path.join(a.tmp, 'target.json'))) {
+    const su = node([path.join(HERE, 'screen-user.js'), '--save', '--kit', kit, '--tmp', a.tmp]);
+    if (su.status !== 0) throw new Stop(`画面を開けた役割を書けない(${firstLine(su.stderr)})。`, `標準エラーの理由を確かめ、${place} のフォルダの権限を確かめてから、もう一度実行する。`);
+    out.push(`記録した: ${rel(su.stdout.replace(/^書いた: /, '').trim())}`);
+  }
   // 使う人に聞けなかったときは、何も写さず記録も書かずに、足さなかったものと足す方法の塊を、step 8-11 の表示のために一時フォルダに書く。
   const unwritten = pairs.filter((p) => p.result !== '同じ');
   if (a.answer === 'unasked' && (unwritten.length || recordDiff)) {

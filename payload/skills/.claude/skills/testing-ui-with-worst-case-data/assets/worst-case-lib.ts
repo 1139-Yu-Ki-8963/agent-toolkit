@@ -639,9 +639,19 @@ const NARROW = Object.assign({ tries: 3, waitMs: RETRY_MS, reopen: false }, ADJU
 // アダプタの 4 つの差し込み口に渡す値。KIT は書き換えられない。
 const hookCtx = (app: any, browser: any, mark: string, rows: Row[]) => ({ app, browser, mark, rows: JSON.parse(JSON.stringify(rows)), kit: KIT });
 
+// 画面を開けたかの確かめ。開いたあとの画面のパスが、画面のパス(KIT.screen の ? より前)を含まないとき(ログインの画面に戻された、権限がない画面に飛ばされた)は、その利用者で画面を開けないので、tag が not-opened の Error を投げる。パスを読めないとき(http でない画面を含む)は確かめない。
+async function assertOpened(browser: any): Promise<void> {
+  let at: unknown = null;
+  try { at = await browser.evaluate(() => (location.protocol.startsWith('http') ? location.pathname : null)); } catch { return; }
+  const want = String(KIT.screen).split('?')[0].replace(/\/+$/, '');
+  if (typeof at !== 'string' || want === '' || at.includes(want)) return;
+  throw Object.assign(new Error('画面を開けない: 利用者 ' + (KIT.role ?? KIT.session) + ' で開くと ' + at + ' になった(画面のパス ' + want + ')'), { tag: 'not-opened', detail: { opened: at, screen: want } });
+}
+
 // 画面を開く。開いたあとに、アダプタの afterOpen を呼ぶ。
 async function openScreen(app: any, browser: any, mark: string, rows: Row[]): Promise<void> {
   await app.open(KIT.screen);
+  await assertOpened(browser);
   await ADAPTER.afterOpen(hookCtx(app, browser, mark, rows));
 }
 
@@ -676,7 +686,7 @@ export async function show(app: any, browser: any, mark: string, rows: Row[]): P
 
 // 失敗の種類と中身。測るテストが、tag を持つ Error のときだけ、failure.json に書く。
 export function failureOf(e: any): { tag: string; detail: unknown } | null {
-  return e && ['not-shown', 'all-rejected', 'unknown-headings'].includes(e.tag) ? { tag: e.tag, detail: e.detail ?? null } : null;
+  return e && ['not-shown', 'all-rejected', 'unknown-headings', 'not-opened'].includes(e.tag) ? { tag: e.tag, detail: e.detail ?? null } : null;
 }
 
 // ある状態で、DB が点検用の行を 1 行も受け付けなかったときの Error(tag all-rejected)。行が 0 の状態と、処理が止まる値の状態は、見ない(処理が止まる値は、DB が受け付けないことがあるため)。

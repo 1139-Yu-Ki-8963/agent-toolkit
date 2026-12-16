@@ -18,7 +18,7 @@ try {
   const bin = path.join(root, 'skill', 'scripts');
   fs.mkdirSync(bin, { recursive: true });
   fs.mkdirSync(path.join(root, 'skill', 'assets'));
-  for (const n of ['prepare-items-route.js', 'e2e-path.js']) fs.copyFileSync(path.join(__dirname, '..', n), path.join(bin, n));
+  for (const n of ['prepare-items-route.js', 'e2e-path.js', 'find-auth-lines.js']) fs.copyFileSync(path.join(__dirname, '..', n), path.join(bin, n));
   fs.copyFileSync(path.join(__dirname, '..', '..', 'assets', 'e2e-layout.json'), path.join(root, 'skill', 'assets', 'e2e-layout.json'));
   // 偽の measure-breaks.js: FAKE_CONFIG と FAKE_CAPTURE に文があれば、その文で失敗する。
   fs.writeFileSync(path.join(bin, 'measure-breaks.js'), "const a=process.argv[2];const m=a==='--config-from'?process.env.FAKE_CONFIG:process.env.FAKE_CAPTURE;if(m){process.stderr.write('失敗: '+m+'\\n');process.exit(2)}require('fs').appendFileSync(require('path').join(__dirname,'calls.txt'),a+'\\n');\n");

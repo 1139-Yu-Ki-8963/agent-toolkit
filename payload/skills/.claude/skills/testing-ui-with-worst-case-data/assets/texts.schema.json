@@ -17,8 +17,6 @@
           "no",
           "title",
           "expected",
-          "actual",
-          "frameLabel",
           "fix",
           "where"
         ],
@@ -34,13 +32,6 @@
           "expected": {
             "type": "string",
             "minLength": 1
-          },
-          "actual": {
-            "type": "string",
-            "minLength": 1
-          },
-          "frameLabel": {
-            "type": "string"
           },
           "fix": {
             "type": "string",

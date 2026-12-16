@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { looksLikeFile, confirm, pathIn, urlIn, widthIn, scopeIn } = require('../read-request.js');
+const { askReason, looksLikeFile, confirm, pathIn, urlIn, widthIn, scopeIn } = require('../read-request.js');
 
 const SCRIPT = path.join(__dirname, '..', 'read-request.js');
 const tmpRoot = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'read-request-test-'));
@@ -54,7 +54,20 @@ t('書かれていない項目は「ない」のまま残し、既定の値で�
 t('作る範囲の問いが はい なら、範囲は「点検用のデータと切り替えだけ」で、確定した依頼はレポートの置き場の欄を持たない', () => {
   const d = Object.assign(none(), { noReport: { answer: 'はい', quote: 'ふだんの幅' } });
   const r = run(d, 'レポートは要らず、点検用のデータと切り替えだけ作って。ふだんの幅');
-  assert.deepStrictEqual([r.code, r.confirmed.range, Object.hasOwn(r.confirmed, 'reportTo')], [0, '点検用のデータと切り替えだけ', false]);
+  assert.deepStrictEqual([r.code, r.confirmed.range, Object.hasOwn(r.confirmed, 'reportTo')], [5, '点検用のデータと切り替えだけ', false]);
+});
+t('対象のパスをユーザーに聞くかは終了コード 5 で決める: 依頼の文にないとき、リポジトリの根のとき、ファイルが 100 件を超えるフォルダのとき。聞く理由を「聞く:」の行に出す', () => {
+  const none5 = run(none()); assert.strictEqual(none5.code, 5); assert.match(none5.out, /^聞く: 対象のパスが依頼の文にない$/m);
+  const root = path.join(tmpRoot, 'repo'); fs.mkdirSync(path.join(root, '.git'), { recursive: true });
+  assert.match(askReason(root) || '', /リポジトリの根/);
+  const big = path.join(tmpRoot, 'big'); fs.mkdirSync(big);
+  for (let i = 0; i < 101; i++) fs.writeFileSync(path.join(big, 'f' + i + '.js'), '');
+  assert.match(askReason(big) || '', /100 件を超え/);
+  const small = path.join(tmpRoot, 'small'); fs.mkdirSync(small); fs.writeFileSync(path.join(small, 'a.js'), '');
+  assert.strictEqual(askReason(small), null);
+  assert.strictEqual(askReason(path.join(small, 'a.js')), null);
+  assert.strictEqual(askReason(path.join(tmpRoot, '存在しない')), null);
+  const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' } }), 'テストの見本/会員の一覧.html'); assert.strictEqual(r.code, 0); assert.ok(!/聞く:/.test(r.out));
 });
 t('同じ入力からは、同じ出力を書く', () => assert.strictEqual(JSON.stringify(run(full()).confirmed), JSON.stringify(run(full()).confirmed)));
 

@@ -33,6 +33,7 @@ const STATES = [
   { id: 'many', label: '1,000 件' },
   { id: 'stop', label: '処理が止まる値' },
 ];
+const { expectedCandidatesOf } = require('./measured-text.js');
 const KINDS = [
   ['処理が止まる', '使う人が困る'], ['画面の外に出る', '使う人が困る'], ['切れる', '使う人が困る'], ['誤った文字', '使う人が困る'],
   ['値がないときの文字', '決める'], ['重なる', '読みにくい'], ['枠の外に出る', '読みにくい'], ['つぶれる', '読みにくい'],
@@ -307,9 +308,11 @@ async function collect(o) {
     if (g.texts.length < 200 && !g.texts.includes(t)) g.texts.push(t);
     if (h.kind !== '切れる' || h.has) g.has = true;
     if (h.ch && !g.ch) g.ch = h.ch;
+    // 切れる崩れの向き。いちばん量の大きい箇所の、横(cx)と縦(cy)の大きいほうとする。
+    if (h.cut && (g.axisAmt === undefined || (h.amt || 0) > g.axisAmt)) { g.axisAmt = h.amt || 0; g.axis = h.cut[0] >= h.cut[1] ? '横' : '縦'; }
   }
   // 画面写真で崩れのいちばん大きい箇所から囲み、ふだんの状態からある見た目と、点検用の行で大きく崩れたかを見分けるため。
-  for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; g.boxes = [...new Map(g.picks.map(p => [p[4].join(','), p[4]])).values()].slice(0, 100); g.rowAmts = g.picks.filter(p => p[2]).slice(0, 50).map(p => [p[2], p[0]]); delete g.picks; }
+  for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; g.boxes = [...new Map(g.picks.map(p => [p[4].join(','), p[4]])).values()].slice(0, 100); g.rowAmts = g.picks.filter(p => p[2]).slice(0, 50).map(p => [p[2], p[0]]); delete g.picks; delete g.axisAmt; }
   const shapes = {};
   for (const e of vis) {
     if (e.children.length || ['TD', 'TH', 'INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) || [...flat(e)].length > 1) continue;
@@ -594,12 +597,22 @@ function decide(facts, doc, c) {
   });
   const labelOf = (list, id) => list.find(x => x.id === id).label;
   const sampleAt = b => { const sr = facts.runs.find(r => r.condition === b.shot.cond && r.state === 'sample'), k = b.shot.origKey || b.shot.key; return sr && sr.all && k !== 'ページ' && sr.all[k] ? [sr.all[k]] : []; };
+  const measuredOf = b => {
+    const here = b.occs.filter(o => o.cond === b.shot.cond && o.state === b.shot.state);
+    const top = here.slice().sort((x, y) => (y.amt || 0) - (x.amt || 0))[0] || b.shot;
+    const box = (top.boxes || [])[0];
+    const words = [...new Set(here.flatMap(o => o.texts || []).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+    const direction = top.axis || (['画面の外に出る', 'つぶれる'].includes(b.kind) ? '横' : null);
+    return { direction, amount: Math.round(top.amt || 0), box: box ? { w: box[2], h: box[3] } : null, hidden: b.kind === '切れる' && words[0] ? words[0].slice(0, 40) : null, label: words[0] ? words[0].slice(0, 20) : null, condition: labelOf(CONDITIONS, b.shot.cond), state: labelOf(STATES, b.shot.state), kind: b.kind };
+  };
   const actualOf = b => {
     const shown = [...new Set(b.occs.flatMap(o => o.texts).map(t => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 3);
     const where = labelOf(STATES, b.shot.state) + 'の画面(' + labelOf(CONDITIONS, b.shot.cond) + ')';
     return shown.length ? where + 'に、' + shown.map(t => '「' + t + '」').join('、') + 'と出る。' : where + 'に、値がないときの文字が出る。';
   };
+  // 写真の赤い枠の要素の記録(崩れの向き、量、箱の大きさ、隠れた文字、画面の文字による呼び名)だけから、測った事実を決める。
   const item = b => ({
+    measured: measuredOf(b), expectedCandidates: expectedCandidatesOf(b.kind),
     no: b.no, weight: b.weight, kind: b.kind, viewpoint: b.viewpoint, viewpointLabel: vp(b.viewpoint).label, place: b.name,
     conditions: [...new Set(b.occs.map(o => labelOf(CONDITIONS, o.cond)))], states: [...new Set(b.occs.map(o => labelOf(STATES, o.state)))],
     values: b.layout ? [] : b.values.length ? b.values.map(v => Object.assign({ item: v.item, label: v.label }, v.byRow ? { sameRow: true } : {})) : (b.sameRow || []).map(v => ({ item: v.item, label: v.label, sameRow: true })),

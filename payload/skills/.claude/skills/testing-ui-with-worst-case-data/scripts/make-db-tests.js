@@ -4,6 +4,7 @@
 // 読むもの: <一時フォルダ> の kit.json、kit-db.json、items.json、values.json、adapter.ts、<準備の一式のフォルダ> の e2e.config.ts、info/準備情報.json、lib/、assets/ の雛形
 // 書くもの: <準備の一式のフォルダ>/work/worst-case/ の 8 ファイル、<一時フォルダ> の db-run.json、db-plan.json、kit-rows.json
 // 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、目印の列も主キーの控えも使えないときの調べて合わせるへの回し(「回す: 調べて合わせる」の行)、1 は --verify の外れ、2 は中止か呼び出しの誤り、4 は記入の「決まらない」の欄を調べて合わせるに回す
+// 画面を開く利用者(KIT.role)は、screen-user.js が固定した役割(<一時フォルダ>/screen-user.json があればその役割、なければ、前の実行の screens/<画面>/開く役割.json か、kit.json の authState の初めの値)とする。kit.json の authState.roleAnswers は、準備情報の役割の一覧を上から順に問うた答えで、順と値、初めの値(authState.value)、「はい」の根拠(<一時フォルダ>/auth-lines.json の組)を確かめ、「はい」より前の「決まらない」は終了コード 2 で止める。screenPath は、route と公開パスの頭を合わせた字かを確かめる。
 // 準備の一式の形は、info/準備情報.json があれば新しい形(lib/ の部品を使う)、なければ前の形(tests/、services/ を使う)とし、ディスクから見分ける。前の形の一式も止めずに扱う。
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
@@ -30,6 +31,7 @@ const path = require('path');
 const { tool } = require('./tool.js');
 const { e2ePath } = require('./e2e-path.js');
 const facts = require('./facts.js');
+const screenUser = require('./screen-user.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets');
 // 置き場のパスは assets/e2e-layout.json の定義から取る(末尾の / は除く)。
@@ -89,9 +91,78 @@ function secretEvidence(data) {
 const FIRST_USER = '最初の利用者';
 // lookup の where に書く、ログインする利用者の ID を指す語。値は、テストの実行中に共通の部品 worst-case-lib.ts(同じ語を持つ)が引く。
 const LOGIN_ID = 'ログインする利用者の ID';
-function kitExtra(kit, layout) {
+// 準備情報の役割の一覧を上から順に問うた答え(authState.roleAnswers)が、順と値で合うかの確かめ。初めの値(最初の「はい」の役割。全部「いいえ」か役割の一覧が空のときは「最初の利用者」)が authState.value と同じかも見る。「はい」より前の「決まらない」は、roleStop が先に止める。
+function roleExtra(A, layout, kitDir, tmp) {
+  if (layout === '前の形' || !kitDir) return [];
+  const roles = screenUser.rolesOf(kitDir);
+  const d = screenUser.decideInitial(roles, A.roleAnswers);
+  if (d.kind === '外れ') return [{ path: 'authState.roleAnswers[' + d.index + ']', reason: d.reason }];
+  if (d.kind === '決まらない') return [];
+  const out = [];
+  if (A.value !== '決まらない' && A.value !== screenUser.valueOf(d)) out.push({ path: 'authState.value', reason: '値「' + A.value + '」が、役割の一覧を上から順に問うた答えが決める初めの値「' + screenUser.valueOf(d) + '」と違う(最初の「はい」の役割。全部「いいえ」のときと役割の一覧が空のときは「' + FIRST_USER + '」)' });
+  if (d.kind === '役割' && !(A.roleAnswers[d.index].evidence)) out.push({ path: 'authState.roleAnswers[' + d.index + '].evidence', reason: '「はい」の答えに根拠(ファイル、行、その行の文字そのまま)がない' });
+  // 「はい」の根拠は、find-auth-lines.js が出した権限の判定の行の組のどれかと同じにする(一時フォルダの auth-lines.json があるとき)。
+  const lines = tmp ? authLinesIn(tmp) : null;
+  if (lines) A.roleAnswers.slice(0, d.kind === '役割' ? d.index + 1 : A.roleAnswers.length).forEach((a, i) => {
+    if (a && a.answer === 'はい' && a.evidence && !lines.some(l => l.file === a.evidence.file && l.line === a.evidence.line && l.quote.includes(a.evidence.quote))) out.push({ path: 'authState.roleAnswers[' + i + '].evidence', reason: '根拠 ' + a.evidence.file + ':' + a.evidence.line + ' が、find-auth-lines.js が出した権限の判定の行の組(auth-lines.json)のどれとも同じでない(出た組から選ぶ)' });
+  });
+  return out;
+}
+// 一時フォルダの auth-lines.json(find-auth-lines.js が出した組の配列)。ないとき、読めないときは null。
+function authLinesIn(tmp) {
+  try { const j = JSON.parse(fs.readFileSync(path.join(tmp, 'auth-lines.json'), 'utf8')); return Array.isArray(j) ? j : null; } catch (e) { return null; }
+}
+// 「はい」より前に「決まらない」があるとき、終了コード 2 で止める。facts.js の確かめの前に呼ぶ。
+function roleStop(kit, layout, kitDir) {
   const A = kit && kit.authState;
-  if (!A || A.value !== FIRST_USER) return [];
+  if (!A || layout === '前の形' || !Array.isArray(A.roleAnswers)) return;
+  const d = screenUser.decideInitial(screenUser.rolesOf(kitDir), A.roleAnswers);
+  if (d.kind === '決まらない') throw stop('画面を開ける役割が決まらない(役割「' + d.role + '」の答えが「決まらない」で、これより上に「はい」の役割がない)', '役割「' + d.role + '」の権限の判定を、画面のサーバー側のスクリプトとメニューの定義で確かめ、答えを「はい」か「いいえ」にしてから、もう一度実行する');
+}
+// facts.js に渡す記入の、最初の「はい」より下の答えを除く(下の答えは見ない)。
+function trimAnswers(kit, layout, kitDir) {
+  const A = kit && kit.authState;
+  if (!A || layout === '前の形' || !Array.isArray(A.roleAnswers)) return kit;
+  const roles = screenUser.rolesOf(kitDir);
+  const i = A.roleAnswers.findIndex(a => a && a.answer === 'はい');
+  const keep = Math.max(i + 1, 0) || Math.min(A.roleAnswers.length, roles.length);
+  return Object.assign({}, kit, { authState: Object.assign({}, A, { roleAnswers: A.roleAnswers.slice(0, keep) }) });
+}
+// 準備情報の 画面.facts の行「公開パスの頭」の値。「なし」か、行がないときは ''。
+function publicHead(kitDir) {
+  let v = '';
+  try {
+    const info = JSON.parse(fs.readFileSync(e2ePath(kitDir, 'info/準備情報.json'), 'utf8'));
+    const row = (info.categories['画面'].facts || []).find(r => r && r.name === '公開パスの頭');
+    if (row && typeof row.value === 'string' && row.value !== 'なし') v = row.value.replace(/\/+$/, '');
+  } catch (e) { v = ''; }
+  return v;
+}
+// e2e-layout.mjs の withPublicPrefix と同じ決まり。/ で始まり頭で始まらない道に頭を付け、頭で始まる道と origin 付きの URL はそのままにする。
+function withHead(route, head) {
+  if (!head || typeof route !== 'string' || !route.startsWith('/') || route.startsWith('//')) return route;
+  const rest = route.slice(head.length);
+  if (route.startsWith(head) && (rest === '' || /^[/?#]/.test(rest))) return route;
+  return head + route;
+}
+// kit.json の screenPath の確かめ。route(アプリの道筋の定義にある、受けた画面の道)の引用が、道を前後が区切られた字(/client が /clients の一部で通らない)で含むか、value が公開パスの頭と道を合わせた字か。新しい形の一式だけ。
+function screenExtra(kit, layout, kitDir) {
+  const S = kit && kit.screenPath;
+  if (!S || layout === '前の形' || !kitDir) return [];
+  if (typeof S.route !== 'string') return [{ path: 'screenPath.route', reason: '欄「route」がない(アプリの道筋の定義にある、受けた画面の道。例: /clients)' }];
+  const out = [];
+  const esc = S.route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp('(^|[^A-Za-z0-9_\\-/])' + esc + '(?![A-Za-z0-9_\\-/])').test(S.evidence.quote)) out.push({ path: 'screenPath.evidence', reason: '引用「' + S.evidence.quote + '」が、道「' + S.route + '」を前後が区切られた字で含まない(アプリの道筋の定義の、この道を書いた行を引く。/client は /clients の一部では通らない)' });
+  const want = withHead(S.route, publicHead(kitDir));
+  if (S.value !== want) out.push({ path: 'screenPath.value', reason: '値「' + S.value + '」が、道「' + S.route + '」と公開パスの頭「' + (publicHead(kitDir) || 'なし') + '」を合わせた字「' + want + '」と違う' });
+  return out;
+}
+function kitExtra(kit, layout, kitDir, tmp) {
+  const A = kit && kit.authState;
+  const sx = screenExtra(kit, layout, kitDir);
+  if (!A) return sx;
+  const re = roleExtra(A, layout, kitDir, tmp).concat(sx);
+  if (re.length || A.value !== FIRST_USER) return re;
   if (layout === '前の形') return [{ path: 'authState.value', reason: '「' + FIRST_USER + '」は新しい形の一式(lib/users.mjs を持つ)だけで使える。前の形は、準備情報の アカウント.accounts の e2eName を書く' }];
   // 根拠が lib/users.mjs の、語 users を含む行(users を書き出す行)のときだけ、呼び名の根拠として通すため。
   if (!/(^|\/)lib\/users\.mjs$/.test(String(A.evidence.file)) || !/\busers\b/.test(A.evidence.quote)) return [{ path: 'authState.evidence', reason: '「' + FIRST_USER + '」の根拠は、lib/users.mjs の users を書き出す行(例: export const users)にする' }];
@@ -145,7 +216,7 @@ function templates() {
 
 // 記入から、テストのファイルに入れる値(KIT)を作る。一意の列は、列と、項目でない列に入れる目印-連番の桁 digits と、長さの上限 maxLength(ないときは null)を持つ。桁が 3 に足りないかは、項目が決まってから markStop が見る。
 // layout が新しい形のときは、kit.json の authState の値を、テストケースの「だれ:」の呼び名 role とし、テストが lib/users.mjs の userFor でログインの状態の名前を引く(session は null)。前の形のときは、値をログインの状態の名前 session とする。
-function buildKit(kit, db, layout) {
+function buildKit(kit, db, layout, role) {
   const fresh = (layout || '新しい形') === '新しい形';
   const uniqueOf = us => us.map(u => {
     const len = u.maxLength === 'ない' ? null : u.maxLength;
@@ -155,7 +226,8 @@ function buildKit(kit, db, layout) {
   return {
     screen: kit.screenPath.value,
     session: fresh ? null : kit.authState.value,
-    role: fresh ? kit.authState.value : null,
+    // 画面を開く利用者は、screen-user.js が固定した役割(名指し、前の実行、初めの値の順)とする。
+    role: fresh ? (role || kit.authState.value) : null,
     service: db.service.name,
     // 絞り込みの欄がない画面は null。目印の行だけに絞り込まずに測る。
     filter: kit.filter.inputSelector === 'ない' ? null : { field: kit.filter.inputSelector, submit: kit.filter.submit, button: kit.filter.submit === 'click' ? kit.filter.buttonSelector : null },
@@ -331,8 +403,11 @@ function generate(tmp, kitDir, planOnly) {
   for (const n of ['items.json', 'values.json', 'target.json']) if (fs.existsSync(path.join(tmp, n))) readJson(path.join(tmp, n), n);
   const dbName = db && db.service && typeof db.service.name === 'string' ? db.service.name : '';
   const result = { lines: [], code: 0 };
+  const layout0 = layoutOf(kitDir);
+  roleStop(kit, layout0, kitDir);
+  const kitForFacts = trimAnswers(kit, layout0, kitDir);
   const apply = (kind, r) => { const f = facts.finish(kind, r, tmp); if (f.code !== 0) { result.code = result.code || f.code; result.lines.push(...f.lines); } };
-  apply('kit', checkSafe('kit', kit, { baseDir: kitDir, extra: d => kitExtra(d, layoutOf(kitDir)) }));
+  apply('kit', checkSafe('kit', kitForFacts, { baseDir: kitDir, extra: d => kitExtra(d, layout0, kitDir, tmp) }));
   apply('kit-db', checkSafe('kit-db', db, { baseDir: kitDir, extra: d => dbExtra(d, kit, kitDir) }));
   // 外れがなく、「決まらない」の欄だけがあるときは、実行者が準備情報とコードから決められなかった事実なので、中止せずに、調べて合わせるに回す(調べて合わせるサブエージェントが、アプリのコードを読み、根拠つきで書き直す)。
   // 外れと「決まらない」が一緒にあるときは、外れを先に直させる(「決まらない:」の行を出さずに、外れとして返す)。
@@ -343,7 +418,7 @@ function generate(tmp, kitDir, planOnly) {
   sameColumnStop(db);
   preflight(kitDir, dbName);
   const layout = layoutOf(kitDir);
-  const KIT = buildKit(kit, db, layout);
+  const KIT = buildKit(kit, db, layout, screenUser.fixedRole(tmp, kitDir, kit));
   const keyed = markStop(tmp, KIT);
   const t = templates();
   const dir = path.join(kitDir, WORST_DIR);
@@ -374,7 +449,7 @@ const varsOf = (KIT, layout) => ({ KIT: JSON.stringify(KIT, null, 2), FACTS_FILE
 function verify(tmp, kitDir) {
   const kit = readJson(path.join(tmp, 'kit.json'), 'kit.json'), db = readJson(path.join(tmp, 'kit-db.json'), 'kit-db.json');
   const layout = layoutOf(kitDir);
-  const vars = varsOf(buildKit(kit, db, layout), layout);
+  const vars = varsOf(buildKit(kit, db, layout, screenUser.fixedRole(tmp, kitDir, kit)), layout);
   const t = templates();
   const dir = path.join(kitDir, WORST_DIR);
   const out = [];
@@ -457,4 +532,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FILES, OPS, FACTS_FILE, PHOTOS_FILE, KEYS_FILE, FIRST_USER, layoutOf, secretEvidence, kitExtra, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, keyMissing, markStop, render, commands, writePlan, generate, verify, clean, keysLeft };
+module.exports = { publicHead, withHead, screenExtra, FILES, OPS, FACTS_FILE, PHOTOS_FILE, KEYS_FILE, FIRST_USER, layoutOf, secretEvidence, kitExtra, preflight, templates, buildKit, dbExtra, sameColumnStop, itemNamesIn, keyMissing, markStop, render, commands, writePlan, generate, verify, clean, keysLeft };

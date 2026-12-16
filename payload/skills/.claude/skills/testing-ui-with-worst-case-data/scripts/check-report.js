@@ -7,15 +7,17 @@
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]
 // where は [{ "file": "<作業フォルダからの相対パス(絶対パスと「..」は外れ)>", "line": <1 から始まる行番号>, "text": "<直す場所の言い回し>" }] の配列(1 件以上)とする。facts.js が、file がその作業フォルダにあり、line がその行数以内かを確かめる。このスクリプトは、text が「最悪」「見本」「確かめていない」「未確認」を持たないかを確かめる(file のパスの中は確かめない)。line は、切り替えを組み込む前の元のファイルの行とする。
 // 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「進展なし: texts を 2 回直しても外れた」を出して終了コード 1 で終わる。合うと数を消す。
-// texts.json の形: { "fixes": [{ "no": 1, "title", "expected", "actual", "frameLabel", "fix", "where" }], "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }] }。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
+// texts.json の形: { "fixes": [{ "no": 1, "title", "expected"(下書きの expectedCandidates から選ぶ), "fix", "where" }](actual と frameLabel は、下書きの measured から measured-text.js が書く), "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }] }。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
 // draft.json と同じフォルダに photos.json があり、その fixes.<番号>.frames が 0 の直すところは、frameLabel を空でよいとする(photo.frames が空でないのに写真で枠が描けなかったとき)。photos.json がないときは、photo.frames が空の直すところだけが空でよい。
 // 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)、1 は直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、3 は決まらない(texts.json に文字列「決まらない」がある。標準出力に「決まらない: <道>」を 1 行ずつ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 文の欄を確かめられない(…)」と「ユーザーが次にすること: 」の 2 行)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { checkFacts, finish, soften } = require('./facts.js');
+const { actualOf, frameLabelOf, expectedCandidatesOf } = require('./measured-text.js');
 
-const TEXTS = { fixes: ['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
+// 直すところの文の欄は、AI が書く 4 つ(困りごと title、本来の表示の形 expected(候補から選ぶ)、直し方 fix、直す場所 where)だけとする。実際の表示 actual と赤い枠が囲んでいる所 frameLabel は、測った事実(下書きの measured)から、measured-text.js が書く。
+const TEXTS = { fixes: ['title', 'expected', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
 const FREE = ['fix', 'where'];
 const UNSURE = ['確かめていない', '未確認'];
 const OLD = ['最悪', '見本'];
@@ -29,6 +31,8 @@ const noFrame = x => Array.isArray(x.photo && x.photo.frames) && x.photo.frames.
 function blank(d) {
   const c = JSON.parse(JSON.stringify(d));
   for (const part of Object.keys(TEXTS)) for (const x of c[part] || []) for (const k of TEXTS[part]) x[k] = '';
+  // スクリプトが書く欄も、数で決まる欄とは別に空にして比べる。
+  for (const x of c.fixes || []) { x.actual = ''; x.frameLabel = ''; }
   return c;
 }
 
@@ -71,6 +75,11 @@ function review(draft, report, photos, index) {
         if (typeof v !== 'string' || v.trim() === '') {
           if (!(part === 'fixes' && k === 'frameLabel' && (noFrame(x) || notDrawn(x)))) add(at, NAMES[k] + 'が空');
           continue;
+        }
+        if (part === 'fixes' && k === 'expected') {
+          const draftFix = (draft.fixes || []).find(d => d.no === x.no) || {};
+          const cands = Array.isArray(draftFix.expectedCandidates) ? draftFix.expectedCandidates : expectedCandidatesOf(draftFix.kind);
+          if (!cands.includes(v)) add(at, NAMES.expected + 'が、候補(' + cands.map(c => '「' + c + '」').join('、') + ')のどれとも同じ字でない(候補から選び、そのままの字で書く)');
         }
         for (const w of UNSURE) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ');
         for (const w of OLD) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ(「点検用のデータ」「ふだんのデータ」と書く)');
@@ -123,6 +132,12 @@ function build(draft, texts) {
       if (!t) { problems.push({ path: part, reason: label + ' ' + x.no + ' の文の欄が、texts.json にない' }); continue; }
       const own = part === 'decisions' && typeof x.actual === 'string' && x.actual.trim() !== '';
       for (const k of TEXTS[part]) if (!(own && k === 'actual')) x[k] = t[k];
+      if (part === 'fixes') {
+        // 測った事実の文は、スクリプトが書く。下書きに測った事実がないときは、外れにする。
+        if (!x.measured || typeof x.measured !== 'object') { problems.push({ path: part, reason: label + ' ' + x.no + ' の下書きに、測った事実 measured がない(measure-breaks.js を流し直す)' }); continue; }
+        x.actual = actualOf(x);
+        x.frameLabel = frameLabelOf(x) || (noFrame(x) ? '' : x.kind + 'の所');
+      }
     }
   }
   return { problems, report, index };

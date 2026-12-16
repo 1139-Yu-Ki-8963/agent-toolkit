@@ -86,3 +86,11 @@ test('コマンドの文字を、頭の環境変数と、コマンドと引数�
   assert.equal(blocked({ out: 'Error: 行が出ない', err: 'listen EPERM', code: 1 }), true);
   assert.equal(blocked({ out: 'Error: 行が出ない', err: '', code: 1 }), false);
 });
+
+test('DB の道で、測るテストが画面を開けずに失敗した(failure.json の tag が not-opened)ときは、調べて合わせずに「利用者を聞く」を返す', () => {
+  const d = dbTmp('  Error: 画面を開けない: 利用者 店員 で開くと /login になった\n', 1);
+  put(d, 'failure.json', { tag: 'not-opened', detail: { opened: '/login', screen: '/orders' } });
+  const r = run(['--tmp', d, '--from', 'start']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { result: '利用者を聞く', failure: '画面を開けない: 利用者 店員 で開くと /login になった' });
+});

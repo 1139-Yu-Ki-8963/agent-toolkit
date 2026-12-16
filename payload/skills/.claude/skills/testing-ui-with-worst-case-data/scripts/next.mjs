@@ -148,7 +148,7 @@ export const STEPS = {
       c.set('測るテストの失敗の 1 行目', j.failure ?? null);
       c.set('項目にない見出しの一覧', j.headings ?? null);
     },
-    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4', 作る範囲の外: '8-6' }[j.result]),
+    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4', 利用者を聞く: '6-8', 作る範囲の外: '8-6' }[j.result]),
   },
   '6-7': {
     script: 'measure-screen.js',
@@ -156,8 +156,9 @@ export const STEPS = {
     read: (c, r, j) => {
       if (!j) throw new Error('measure-screen.js の標準出力が JSON でない');
       c.set('測るテストの失敗の 1 行目', j.failure ?? null);
+      c.set('項目にない見出しの一覧', j.headings ?? null);
     },
-    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 合わせる: '6-4' }[j.result]),
+    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4', 利用者を聞く: '6-8' }[j.result]),
   },
   '7-1': {
     script: 'read-route.js',
