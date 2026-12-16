@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: append-record.mjs が、記録.md の今の中身の末尾に節を足した全文を作り、compare で 記録の全文.md に書いて 0、3、4 を返し、write で記録.md に書いて 0 を返し、読めない記録.md と書けない記録.md を 1 で、引数の誤りと読めない節のファイルと書けない 記録の全文.md を 2 で断って「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: append-record.mjs が、記録.md の今の中身の末尾に節を追加した全文を作り、compare で 記録の全文.md に書いて 0、3、4 を返し、write で記録.md に書いて 0 を返し、読めない記録.md と書けない記録.md を 1 で、引数の誤りと読めない節のファイルと書けない 記録の全文.md を 2 で断って「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の append-record.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -42,7 +42,7 @@ test('compare: 記録.md がないときは、節の全文を 記録の全文.md
   assert.equal(fs.existsSync(w.record), false);
 });
 
-test('compare: 記録.md があり中身が違うときは、末尾の改行をそろえて空行 1 つのあとに節を足した全文を書いて 3 で終わり、記録.md を変えない', () => {
+test('compare: 記録.md があり中身が違うときは、末尾の改行をそろえて空行 1 つのあとに節を追加した全文を書いて 3 で終わり、記録.md を変えない', () => {
   const w = setup();
   putRecord(w, '## 前の節\n\n本文\n\n\n');
   const r = run(w, 'compare');
@@ -52,7 +52,7 @@ test('compare: 記録.md があり中身が違うときは、末尾の改行を�
   assert.equal(fs.readFileSync(w.record, 'utf8'), '## 前の節\n\n本文\n\n\n');
 });
 
-test('compare: 末尾に改行のない記録.md にも、空行 1 つのあとに節を足す', () => {
+test('compare: 末尾に改行のない記録.md にも、空行 1 つのあとに節を追加する', () => {
   const w = setup('## 節\n');
   putRecord(w, '## 前の節');
   assert.equal(run(w, 'compare').status, 3);

@@ -17,7 +17,7 @@ let decision;
 try { decision = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { stop(`${file} を読めない(${e.message})。`, '準備のファイルの中身を決める step からやり直す。'); }
 const contents = decision['中身'] ?? {};
 const files = Object.keys(contents);
-// このスキルが書いてよいのは、テストケースに結び付くファイルと、テストデータの計画の行の fixture と関数を足す部品と、利用者の足し方の違反を直す部品と、準備情報だけ。
+// このスキルが書いてよいのは、テストケースに結び付くファイルと、テストデータの計画の行の fixture と関数を追加する部品と、利用者の追加の仕方の違反を直す部品と、準備情報だけ。
 // e2e.config.ts、lib/run-e2e.mjs、lib/data.ts、lib/auth.setup.e2e.ts、lib/準備の確かめ.e2e.ts、package.json、.npmrc、補助の設定ファイルは、setting-up-e2e-test-harness が書く。
 const allowed = (rel) => rel.startsWith('cases/') || rel.startsWith('lib/services/') || ['lib/fixtures.ts', 'lib/users.mjs', 'info/準備情報.json'].includes(rel);
 const others = files.filter((rel) => !allowed(rel));

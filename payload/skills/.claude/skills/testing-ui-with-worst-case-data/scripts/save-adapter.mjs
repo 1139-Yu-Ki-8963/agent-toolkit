@@ -94,15 +94,15 @@ function run(argv) {
   const diff = pairs.filter((p) => p.result === '違う');
   if (a.answer === undefined && (diff.length || recordDiff)) {
     const lines = ['**上書きするアダプタと記録と準備情報**'].concat(diff.map((p) => `- ${rel(p.to)}: 中身が違う`));
-    if (recordDiff) lines.push(`- ${rel(preview.slice('違う:'.length).trim())}: 欄「プロジェクトが持つ部品」の screens/${screen}/adapter.ts の件を足すか直す`);
+    if (recordDiff) lines.push(`- ${rel(preview.slice('違う:'.length).trim())}: 欄「プロジェクトが持つ部品」の screens/${screen}/adapter.ts の件を追加するか直す`);
     return { code: 3, out: lines.join('\n') + '\n' };
   }
   const out = [];
-  // 使う人に聞けなかったときは、何も写さず記録も書かずに、足さなかったものと追加する方法の塊を、step 8-11 の表示のために一時フォルダに書く。
+  // 使う人に聞けなかったときは、何も写さず記録も書かずに、追加しなかったものと追加する方法の塊を、step 8-11 の表示のために一時フォルダに書く。
   const unwritten = pairs.filter((p) => p.result !== '同じ');
   if (a.answer === 'unasked' && (unwritten.length || recordDiff)) {
     const kept = unwritten.map((p) => rel(p.to)).concat(recordDiff ? [`${rel(preview.slice('違う:'.length).trim())} の欄「プロジェクトが持つ部品」の screens/${screen}/adapter.ts の件`] : []);
-    const block = ['**準備情報にアダプタの記録を追加する方法**', `- 足さなかったもの: ${kept.join('、')}`, '- 追加する方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する'].join('\n') + '\n';
+    const block = ['**準備情報にアダプタの記録を追加する方法**', `- 追加しなかったもの: ${kept.join('、')}`, '- 追加する方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する'].join('\n') + '\n';
     try { fs.writeFileSync(path.join(a.tmp, UNASKED), block); }
     catch (e) { throw new Stop(`${path.join(a.tmp, UNASKED)} を書けない(${firstLine(e.message)})。`, 'OS の一時フォルダに書けるかを確かめてから、もう一度実行する。'); }
     out.push(`書いた: ${path.join(a.tmp, UNASKED)}`);

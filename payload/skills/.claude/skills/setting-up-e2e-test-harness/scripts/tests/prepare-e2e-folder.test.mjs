@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: prepare-e2e-folder.mjs が、work/.e2e/ を作り、git の除外にない行だけを足し、前の突き合わせの写しを 1 回だけ作り、--only で書く先を 1 つに絞ることを確かめる
+// 目的: prepare-e2e-folder.mjs が、work/.e2e/ を作り、git の除外にない行だけを追加し、前の突き合わせの写しを 1 回だけ作り、--only で書く先を 1 つに絞ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の prepare-e2e-folder.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -28,8 +28,8 @@ try {
   const text = fs.readFileSync(ex, 'utf8');
   check('1 回目は終了コード 0', r.status === 0);
   check('元の行を残す', text.startsWith('# 元の行\ne2e/work/\n'));
-  // ない 4 行だけを足し、git の除外の e2e/ の行が、並びの順によらずに 5 行になることを確かめるため
-  check('ない 4 行を足し、git の除外の行が 5 行になる', /足した行の数: 4/.test(r.stdout) && text.split('\n').filter((l) => l.startsWith('e2e/')).sort().join(',') === ['e2e/.config/', 'e2e/.npm-cache/', 'e2e/node_modules', 'e2e/secrets/', 'e2e/work/'].join(','));
+  // ない 4 行だけを追加し、git の除外の e2e/ の行が、並びの順によらずに 5 行になることを確かめるため
+  check('ない 4 行を追加し、git の除外の行が 5 行になる', /追加した行の数: 4/.test(r.stdout) && text.split('\n').filter((l) => l.startsWith('e2e/')).sort().join(',') === ['e2e/.config/', 'e2e/.npm-cache/', 'e2e/node_modules', 'e2e/secrets/', 'e2e/work/'].join(','));
   check('e2e/work/.e2e/ を作り、写しのフォルダ e2e/テストケース/ を作らない', fs.existsSync(path.join(app, 'e2e', 'work', '.e2e')) && !fs.existsSync(path.join(app, 'e2e', 'テストケース')));
   check('secrets/ と work/ の下のファイルが git の除外に入る', ['e2e/secrets/users.env', 'e2e/work/results/x/report.json'].every((p) => spawnSync('git', ['-C', app, 'check-ignore', '-q', p]).status === 0));
   const prev = path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md');
@@ -43,8 +43,8 @@ try {
   check('e2e/node_modules がリンクのときも、git の除外に入る', spawnSync('git', ['-C', app, 'check-ignore', '-q', 'e2e/node_modules']).status === 0);
   fs.unlinkSync(path.join(app, 'e2e', 'node_modules'));
   r = run(app, '結合');
-  // 2 回目の呼び出しが、行を足さないことを確かめるため
-  check('2 回目は足さない', r.status === 0 && /足した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
+  // 2 回目の呼び出しが、行を追加しないことを確かめるため
+  check('2 回目は追加しない', r.status === 0 && /追加した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
   const prevBefore = fs.readdirSync(path.join(app, 'e2e', 'work', '.e2e')).sort().join('\n');
   r = run(app);
   // 工程を渡さない呼び出しで写しを作らないことを、出力の字と、work/.e2e/ のファイルの一覧で確かめるため
@@ -58,7 +58,7 @@ try {
   r = run('--compare', app2, '結合');
   const prev2 = path.join(app2, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md');
   check('--compare は、書く前に「ない」と「違う」を出し、何も書かない', r.status === 0 && new RegExp(`ない: .*work.\\.e2e`).test(r.stdout) && /ない: .*突き合わせ-結合\.前\.md/.test(r.stdout) && !fs.existsSync(path.join(app2, 'e2e')) && (fs.existsSync(ex2) ? fs.readFileSync(ex2, 'utf8') : null) === exBefore, r.stdout + r.stderr);
-  check('--compare は、git の除外のファイルにない行を「足す行: 」で出す', /足す行: e2e\/secrets\//.test(r.stdout), r.stdout);
+  check('--compare は、git の除外のファイルにない行を「追加する行: 」で出す', /追加する行: e2e\/secrets\//.test(r.stdout), r.stdout);
   check('書いたあとの --compare は、すべて「同じ」', run(app2, '結合').status === 0 && (() => { const c = run('--compare', app2, '結合'); return c.status === 0 && !/^(違う|ない): /m.test(c.stdout) && (c.stdout.match(/^同じ: /gm) || []).length === 3; })());
   fs.writeFileSync(prev2, '手で変えた\n');
   r = run('--compare', app2, '結合');
@@ -75,9 +75,9 @@ try {
   r = run('--only', 'work', app3, '結合');
   check('--only work は、work/.e2e/ だけを作り、git の除外のファイルと前の写しを書かない', r.status === 0 && fs.existsSync(path.join(app3, 'e2e', 'work', '.e2e')) && !fs.existsSync(prev3) && (fs.existsSync(ex3) ? fs.readFileSync(ex3, 'utf8') : null) === ex3Before, r.stdout + r.stderr);
   r = run('--only', 'exclude', app3, '結合');
-  check('--only exclude は、git の除外のファイルに行を足し、前の写しを書かない', r.status === 0 && /足した行の数: 5/.test(r.stdout) && !fs.existsSync(prev3), r.stdout + r.stderr);
+  check('--only exclude は、git の除外のファイルに行を追加し、前の写しを書かない', r.status === 0 && /追加した行の数: 5/.test(r.stdout) && !fs.existsSync(prev3), r.stdout + r.stderr);
   r = run('--only', 'prev', app3, '結合');
-  check('--only prev は、前の写しだけを書き、git の除外のファイルに行を足さない', r.status === 0 && fs.readFileSync(prev3, 'utf8') === HEAD && !/足した行/.test(r.stdout), r.stdout + r.stderr);
+  check('--only prev は、前の写しだけを書き、git の除外のファイルに行を追加しない', r.status === 0 && fs.readFileSync(prev3, 'utf8') === HEAD && !/追加した行/.test(r.stdout), r.stdout + r.stderr);
   const c3 = run('--compare', app3, '結合');
   check('--only で 3 つを書いたあとの --compare は、すべて「同じ」', c3.status === 0 && (c3.stdout.match(/^同じ: /gm) || []).length === 3, c3.stdout);
   r = run('--only', 'prev', app3);

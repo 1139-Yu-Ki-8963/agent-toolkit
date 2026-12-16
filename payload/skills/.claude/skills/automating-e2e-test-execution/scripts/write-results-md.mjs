@@ -144,7 +144,7 @@ const NO_PERSON = 'テストケースが利用者かデータを決めていな�
 const preCol = t.cols.indexOf('前提条件');
 const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
 const notRunOf = (id) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w))) ?? (preCol >= 0 && undecidedPerson(t.rows.find((r) => r[idx.ID] === id)?.[preCol]) ? NO_PERSON : undefined);
-// 判定者を足しても、はいといいえが同数のまま残った行(仕分けの列「判定(はいの数/人数)」で、はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)の証跡に添える語。
+// 判定者を追加しても、はいといいえが同数のまま残った行(仕分けの列「判定(はいの数/人数)」で、はいの数の 2 倍が人数か、数えた答えが 2 つより少ない)の証跡に添える語。
 const SPLIT = '判定が割れたまま';
 const voteCol = s.cols.indexOf('判定(はいの数/人数)');
 const notRunIds = new Set();
@@ -189,7 +189,7 @@ function fill(id, expected) {
   const notes = [];
   if (open.length > 0) notes.push(`直す案の値が決まっていない(${matchPath} の表「${PROPOSAL}」の ${id} の、直す案が <決める値: …> を持つ提案 ${open.length} 件)`);
   if (ask) notes.push(`テストケースの修正の提案(${matchPath} の表「${PROPOSAL}」)`);
-  // 判定者を足しても同数のまま残った行(はいの数の 2 倍が人数か、人数が 2 より少ない行)を見つけるため。
+  // 判定者を追加しても同数のまま残った行(はいの数の 2 倍が人数か、人数が 2 より少ない行)を見つけるため。
   const split = voteCol < 0 ? [] : group.map((r) => String(r[voteCol] ?? '').match(/^(\d+)\/(\d+)$/)).filter((m) => m && (2 * m[1] === +m[2] || +m[2] < 2));
   if (split.length > 0) notes.push(`${SPLIT}(はいの数/人数 ${split.map((m) => m[0]).join('、')}。判定者ごとの答えは ${sortPath} の列「根拠」)`);
   // 設計書への質問の置き場を示すため、期待結果の欄の指摘の番号を並べ、ないときは仕分けを書く。
@@ -243,7 +243,7 @@ for (const r of t.rows) {
 }
 if (errors.length > 0) finish(null);
 
-// 番号を 2 から 1 ずつ足し、まだない最初の名前に書く。元のテストケースの md は書き換えない。
+// 番号を 2 から 1 ずつ追加し、まだない最初の名前に書く。元のテストケースの md は書き換えない。
 // 番号 1 は元の md に当たるので、結果のファイルの番号は 2 から始める。
 let n = 2;
 while (fs.existsSync(`${CASES}/結果-${n}.md`)) n++;

@@ -17,10 +17,10 @@ export async function create<データ>(conn: Conn, id: string): Promise<<デー
 /** 画面の外の期待結果を確かめるために読む。 */
 export async function read<データ>(conn: Conn, id: string) { /* ... */ }
 
-/** create<データ>で作ったものと、テストの中でアプリが足した行を、外部キーの子から親の順に消す。消した行の数を返す。 */
+/** create<データ>で作ったものと、テストの中でアプリが追加した行を、外部キーの子から親の順に消す。消した行の数を返す。 */
 export async function remove<データ>(conn: Conn, id: string): Promise<Record<string, number>> { /* ... */ }
 
-/** listTables が DB のカタログに送る問い合わせの文。info/準備情報.json の データ.counting.listQuery の字を、逃がしの字を足さずにテンプレートの文字列でそのまま書く(準備の検査 5 の counts が、この字を探す)。 */
+/** listTables が DB のカタログに送る問い合わせの文。info/準備情報.json の データ.counting.listQuery の字を、逃がしの字を追加せずにテンプレートの文字列でそのまま書く(準備の検査 5 の counts が、この字を探す)。 */
 export const LIST_TABLES_QUERY = `<表の一覧を取る問い合わせの文>`;
 
 /** アプリが書くすべての表(アプリが使う製品とライブラリが書く表を含む)の名前を、LIST_TABLES_QUERY で DB のカタログに問い合わせて返す。表の名前を書き並べない。 */

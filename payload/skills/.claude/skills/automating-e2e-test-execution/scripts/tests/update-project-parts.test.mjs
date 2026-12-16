@@ -43,16 +43,16 @@ const parts = (e2e) => JSON.parse(fs.readFileSync(infoFile(e2e), 'utf8')).プロ
 const rerun = (violations) => JSON.stringify({ prep: { passed: violations.length === 0, failedIds: [], violations }, outputs: [] });
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
-test('例 1(図書の貸し出し): テストのファイルの案の部品をまとめて未確認で書き、既にある件の雛形と版を残し、ない件を足す', () => {
+test('例 1(図書の貸し出し): テストのファイルの案の部品をまとめて未確認で書き、既にある件の雛形と版を残し、ない件を追加する', () => {
   const e2e = make();
   const p = plan(e2e, '部品', [
-    { パス: 'lib/fixtures.ts', 全文: '…', 何を調べて書いたか: '貸し出し中の本を作る fixture を足した' },
+    { パス: 'lib/fixtures.ts', 全文: '…', 何を調べて書いたか: '貸し出し中の本を作る fixture を追加した' },
     { パス: 'lib/orders.ts', 全文: '…', 何を調べて書いたか: '注文を作る関数を書いた' },
   ]);
   const r = run(e2e, '--plan', p, '未確認');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(parts(e2e), [
-    { ...FIXTURES, wrote: '貸し出し中の本を作る fixture を足した', lastCheck: '未確認' },
+    { ...FIXTURES, wrote: '貸し出し中の本を作る fixture を追加した', lastCheck: '未確認' },
     { file: 'lib/orders.ts', template: 'なし', version: 'なし', wrote: '注文を作る関数を書いた', lastCheck: '未確認' },
   ]);
   assert.equal(r.stdout, '書いた: lib/fixtures.ts(未確認)\n書いた: lib/orders.ts(未確認)\n');

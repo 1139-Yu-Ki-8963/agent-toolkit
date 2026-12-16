@@ -43,7 +43,7 @@ function run(argv) {
     const at = r.stdout.indexOf(MIGRATE);
     if (at >= 0) parts.push(r.stdout.slice(at).replace(/\n+$/, ''));
   }
-  // 使う人に聞けずにアダプタの記録を足さなかったときに、追加する方法を、完了の報告の前に見せるため。
+  // 使う人に聞けずにアダプタの記録を追加しなかったときに、追加する方法を、完了の報告の前に見せるため。
   const unasked = path.join(tmp, UNASKED);
   if (fs.existsSync(unasked)) {
     try { parts.push(fs.readFileSync(unasked, 'utf8').replace(/\n+$/, '')); }

@@ -25,11 +25,11 @@ const v = (value) => ({ value, evidence: EV });
 const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 const minimal = () => ({
   meta: { title: '注文の店 E2E テスト準備情報', subtitle: SUBTITLE, app: '注文の店', sources: ['README.md'] },
-  プロジェクトが持つ部品: [{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '利用者を管理の API で足す形に書いた', lastCheck: '合格' }],
+  プロジェクトが持つ部品: [{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '利用者を管理の API で追加する形に書いた', lastCheck: '合格' }],
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
-    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [{ id: 'role-1', name: '店員', description: '注文を扱う', evidence: EV }] },
+    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で追加する'), roles: [{ id: 'role-1', name: '店員', description: '注文を扱う', evidence: EV }] },
     画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k, i) => ({ id: `c${i}`, name: k, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
@@ -163,7 +163,7 @@ try {
     // usersFile の値の違反を、選べる値を並べた文で返すことを確かめるため
     check(`validate は e2e/secrets/users.env でない usersFile「${p}」を違反にする`, validate(d).some((x) => /usersFile\.value: .* のどれでもない/.test(x)));
   }
-  for (const [m, ok] of [['サービスが起動のときに、管理の API で足す', true], ['テストの中で作る', true], ['足せない: アプリの標準の文書が利用者を足すことを禁じる', true], ['足せない: ', false], ['手で足す', false], ['', false]]) {
+  for (const [m, ok] of [['サービスが起動のときに、管理の API で追加する', true], ['テストの中で作る', true], ['追加できない: アプリの標準の文書が利用者を追加することを禁じる', true], ['追加できない: ', false], ['手で追加する', false], ['', false]]) {
     const d = minimal();
     d.categories.アカウント.addMethod = v(m);
     const e = validate(d);
@@ -209,7 +209,7 @@ try {
     check('書くのは reports/準備情報.html の 1 ファイルだけ(e2e のフォルダの直下に HTML を置かない)', fs.readdirSync(dir).sort().join(',') === 'info,package.json,reports' && fs.readdirSync(path.join(dir, 'reports')).join(',') === '準備情報.html', fs.readdirSync(dir).join(' '));
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
     check('HTML は題名と検索の欄「キーワードで探す」を持つ', html.includes('注文の店 E2E テスト準備情報') && html.includes('キーワードで探す'));
-    check('HTML は利用者の定義のファイルのパスとテスト専用の利用者の足し方の節を持ち、前の形の欄の名前を持たない', ['利用者の定義のファイル', 'e2e/secrets/users.env', 'テスト専用の利用者の足し方'].every((x) => html.includes(x)) && !['パスワードのファイルの場所', 'パスワードの変数'].some((x) => html.includes(x)));
+    check('HTML は利用者の定義のファイルのパスとテスト専用の利用者の追加の仕方の節を持ち、前の形の欄の名前を持たない', ['利用者の定義のファイル', 'e2e/secrets/users.env', 'テスト専用の利用者の追加の仕方'].every((x) => html.includes(x)) && !['パスワードのファイルの場所', 'パスワードの変数'].some((x) => html.includes(x)));
     check('相対パスの ref は、リンクにせず、リポジトリの中のパスを文字で出す', html.includes('<code class="so-code">README.md</code>') && !html.includes('href="../../'));
     // HTML を別のフォルダに写して開いても、壊れたリンクが 0 件(すべての href と索引の url が、ページの中の id を指す #…)になることを確かめるため
     {

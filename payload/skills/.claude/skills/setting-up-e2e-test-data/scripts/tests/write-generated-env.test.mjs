@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-generated-env.mjs が、ない <名前> の利用者の 3 行を乱数のパスワードで足し、値を出さず、users.env にある <名前> を断ることを確かめる
+// 目的: write-generated-env.mjs が、ない <名前> の利用者の 3 行を乱数のパスワードで追加し、値を出さず、users.env にある <名前> を断ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の write-generated-env.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -21,7 +21,7 @@ const e2e = () => { const d = path.join(tmp, `app-${n++}`, 'e2e'); fs.mkdirSync(
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const file = (dir) => path.join(dir, 'secrets', 'generated.env');
 
-test('足す利用者ごとに 3 行を書き、ID は e2e- で始まり、パスワードは乱数で、値を出力に出さない', () => {
+test('追加する利用者ごとに 3 行を書き、ID は e2e- で始まり、パスワードは乱数で、値を出力に出さない', () => {
   const dir = e2e();
   const r = run(dir, 'E2E_ADMIN', '管理者', 'E2E_STORE_NORTH', '北店の店員');
   assert.equal(r.status, 0, r.stdout);
@@ -54,8 +54,8 @@ test('users.env にある <名前> を渡したときは、どの行も書かず
   fs.mkdirSync(path.join(dir, 'secrets'));
   fs.writeFileSync(path.join(dir, 'secrets', 'users.env'), 'E2E_USER_E2E_ADMIN_ID=Fake-x\nE2E_USER_E2E_ADMIN_ROLE=管理者\nE2E_USER_E2E_ADMIN_PASSWORD=Fake-pw01\n');
   const r = run(dir, 'E2E_GUEST', 'ゲスト', 'E2E_ADMIN', '管理者');
-  // users.env にある <名前> を足さず、値の字 Fake- を出さないことを確かめるため
-  assert.ok(r.status === 2 && /users\.env にある <名前> は足さない: E2E_ADMIN。直し方: /.test(r.stderr) && r.stdout === '' && !/Fake-/.test(r.stderr), r.stderr);
+  // users.env にある <名前> を追加せず、値の字 Fake- を出さないことを確かめるため
+  assert.ok(r.status === 2 && /users\.env にある <名前> は追加しない: E2E_ADMIN。直し方: /.test(r.stderr) && r.stdout === '' && !/Fake-/.test(r.stderr), r.stderr);
   assert.ok(!fs.existsSync(file(dir)));
 });
 

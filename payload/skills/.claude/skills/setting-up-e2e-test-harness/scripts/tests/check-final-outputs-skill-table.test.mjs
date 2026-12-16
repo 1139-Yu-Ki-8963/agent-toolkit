@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 最終出力の表の見分け方の山かっこの名前ごとに「<名前>=<値>」を渡して check-final-outputs.mjs を流し、このスキルが作る形の e2e/ と、setting-up-e2e-test-data が cases/ を足した形の e2e/ が、終了コード 0 になることを確かめる
+// 目的: 最終出力の表の見分け方の山かっこの名前ごとに「<名前>=<値>」を渡して check-final-outputs.mjs を流し、このスキルが作る形の e2e/ と、setting-up-e2e-test-data が cases/ を追加した形の e2e/ が、終了コード 0 になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-final-outputs.mjs と、スキルの SKILL.md の最終出力の表と、開始時の入力の表
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -37,7 +37,7 @@ function tablesText() {
 }
 const touch = (p, s = 'x\n') => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 
-// e2e/ の形ごとに、アプリのリポジトリと e2e/ とツールのフォルダを作り、最終出力の確認と同じ引数で流した結果を返す。withCases は、setting-up-e2e-test-data が cases/ ほかを足したあとの形
+// e2e/ の形ごとに、アプリのリポジトリと e2e/ とツールのフォルダを作り、最終出力の確認と同じ引数で流した結果を返す。withCases は、setting-up-e2e-test-data が cases/ ほかを追加したあとの形
 function build({ withCases = false, drop } = {}) {
   const dir = fs.mkdtempSync(path.join(tmp, 'case-'));
   const repo = path.join(dir, 'app');
@@ -63,7 +63,7 @@ test('このスキルが作る形の e2e/ は、最終出力の確認のコマ�
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('setting-up-e2e-test-data が cases/ を足した形の e2e/ も、最終出力の確認のコマンドの終了コードが 0 になる', () => {
+test('setting-up-e2e-test-data が cases/ を追加した形の e2e/ も、最終出力の確認のコマンドの終了コードが 0 になる', () => {
   const r = build({ withCases: true });
   assert.equal(r.status, 0, r.stderr);
 });

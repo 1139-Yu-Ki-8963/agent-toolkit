@@ -207,7 +207,7 @@ function crudInsert(db: Db, table: string, cols: string[], row: Row): Row {
   if (!crudKeys.has(id)) crudKeys.set(id, crudRun(db, 'SELECT COLUMN_NAME AS name, (EXTRA LIKE \'%auto_increment%\') AS auto FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ' + (tp.length > 1 ? crudLiteral(tp[0]) : 'DATABASE()') + ' AND TABLE_NAME = ' + crudLiteral(tp[tp.length - 1]) + ' AND COLUMN_KEY = \'PRI\' ORDER BY ORDINAL_POSITION').map((k) => ({ name: String(k.name), auto: crudBool(k.auto) })));
   const keys = crudKeys.get(id) ?? [];
   const ins = 'INSERT INTO ' + crudTable(table) + ' (' + cols.map(crudName).join(', ') + ') VALUES (' + cols.map((c) => crudLiteral(row[c])).join(', ') + ')';
-  // 主キーの値が行にあるか、自動の番号の列のときだけ、DB の行を読み直す。主キーで決まらない表は、足した行の値を返す。
+  // 主キーの値が行にあるか、自動の番号の列のときだけ、DB の行を読み直す。主キーで決まらない表は、追加した行の値を返す。
   const found = keys.length > 0 && keys.every((k) => cols.includes(k.name) || k.auto);
   if (!found) { crudRun(db, ins); return { ...row }; }
   return crudRun(db, ins + ';\nSELECT * FROM ' + crudTable(table) + ' WHERE ' + keys.map((k) => crudName(k.name) + (cols.includes(k.name) ? ' <=> ' + crudLiteral(row[k.name]) : ' = LAST_INSERT_ID()')).join(' AND '))[0];
@@ -272,7 +272,7 @@ function crudChange(db: Db, table: string, build: (lit: (v: Value) => string) =>
   return Number(crudRun(db, 'DECLARE @e2e_n int;\n' + s.head + s.where + ';\nSET @e2e_n = @@ROWCOUNT;\nSELECT (SELECT @e2e_n AS n FOR JSON PATH) AS j')[0].n);
 }`;
 
-// RETURNING を持つ sqlite と postgres だけに、二重引用符の名前と RETURNING の部分を足すため
+// RETURNING を持つ sqlite と postgres だけに、二重引用符の名前と RETURNING の部分を追加するため
 const PARTS = { sqlite: [SQLITE, RETURNING], postgres: [POSTGRES, RETURNING], mysql: [MYSQL], sqlserver: [SQLSERVER] };
 // 頭の 2 行、DB の種類ごとの部分、DB の種類によらない部分の順に並べ、頭の行で持ち主を見分けられるようにするため
 const after = [...HEAD, ...PARTS[kind], COMMON].join('\n') + '\n';

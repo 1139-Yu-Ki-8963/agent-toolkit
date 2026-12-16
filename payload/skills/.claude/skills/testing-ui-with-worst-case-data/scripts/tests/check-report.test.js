@@ -32,8 +32,8 @@ const filled = () => {
 
 try {
   t('下書きと数で決まる欄が同じで、文の欄が決まりに合うときは、指摘がない', () => assert.deepStrictEqual(review(draft(), filled()), []));
-  t('数で決まる欄を変えると、その欄を挙げる(崩れを足す、消す、移すことを含む)', () => {
-    // 欄の値を変えることと、項目を足すことを試すため。
+  t('数で決まる欄を変えると、その欄を挙げる(崩れを追加する、消す、移すことを含む)', () => {
+    // 欄の値を変えることと、項目を追加することを試すため。
     const a = filled(); a.fixes[0].weight = '気になる'; a.fixes.push(blankFix(3));
     const p = review(draft(), a);
     assert.ok(p.includes('fixes.0.weight: 数で決まる欄が下書きと違う'));

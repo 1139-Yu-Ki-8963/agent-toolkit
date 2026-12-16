@@ -154,8 +154,8 @@ t('準備の一式が前の形のときは、完了の報告の最後に、一�
 // ---- step 4-9 ----
 const DBP = { tables: ['members', 'teams'], rowCount: 30, env: 'テスト用の DB(sample.db)', files: [{ path: 'kit/work/worst-case/list.worst-case.measure.e2e.ts', result: 'なし', change: '新しく書く' }, { path: 'kit/work/worst-case/e2e.config.ts', result: 'なし', change: '新しく書く' }], seqTables: [] };
 const DB_Q = '\n\nこの表に、点検用の行を入れてよいですか。入れた行は、テストの終わりに消し、件数が入れる前と同じかを確かめます。\n';
-t('step 4-9 の文面: 入れる表、行の数、使う環境、足すファイル、書き換えるファイル(0 件は「なし」)、採番を、手順書の形で出す', () => {
-  assert.strictEqual(call('db-confirm', mk({ 'db-plan.json': DBP })), '**テスト用の DB に入れる行**\n- 入れる表: members、teams\n- 行の数: 30\n- 使う環境: テスト用の DB(sample.db)\n- 足すファイル: kit/work/worst-case/list.worst-case.measure.e2e.ts、kit/work/worst-case/e2e.config.ts\n- 書き換えるファイル: なし\n- 採番: 進まない' + DB_Q);
+t('step 4-9 の文面: 入れる表、行の数、使う環境、追加するファイル、書き換えるファイル(0 件は「なし」)、採番を、手順書の形で出す', () => {
+  assert.strictEqual(call('db-confirm', mk({ 'db-plan.json': DBP })), '**テスト用の DB に入れる行**\n- 入れる表: members、teams\n- 行の数: 30\n- 使う環境: テスト用の DB(sample.db)\n- 追加するファイル: kit/work/worst-case/list.worst-case.measure.e2e.ts、kit/work/worst-case/e2e.config.ts\n- 書き換えるファイル: なし\n- 採番: 進まない' + DB_Q);
 });
 t('step 4-9 の採番の行: 「<表の一覧> の採番が、入れた行の数だけ進む」の 1 通りで、旧方式の collideTables は読まない', () => {
   const line = plan => call('db-confirm', mk({ 'db-plan.json': Object.assign({}, DBP, plan) })).split('\n').find(l => l.startsWith('- 採番: '));
@@ -163,9 +163,9 @@ t('step 4-9 の採番の行: 「<表の一覧> の採番が、入れた行の数
   assert.strictEqual(line({ seqTables: ['members', 'teams'] }), '- 採番: members、teams の採番が、入れた行の数だけ進む');
   assert.strictEqual(line({ seqTables: ['members'], collideTables: ['members'] }), '- 採番: members の採番が、入れた行の数だけ進む');
 });
-t('step 4-9 の足すファイルと書き換えるファイル: 比べた結果が「なし」は足すファイル、「違う」は「<パス>: <変える箇所>」で書き換えるファイル', () => {
+t('step 4-9 の追加するファイルと書き換えるファイル: 比べた結果が「なし」は追加するファイル、「違う」は「<パス>: <変える箇所>」で書き換えるファイル', () => {
   const out = call('db-confirm', mk({ 'db-plan.json': Object.assign({}, DBP, { files: [{ path: 'k/a.ts', result: 'なし', change: 'x' }, { path: 'k/b.ts', result: '違う', change: '行 3 を書き換える' }, { path: 'k/c.ts', result: '同じ', change: 'x' }] }) }));
-  assert.ok(out.includes('- 足すファイル: k/a.ts\n- 書き換えるファイル: k/b.ts: 行 3 を書き換える\n'));
+  assert.ok(out.includes('- 追加するファイル: k/a.ts\n- 書き換えるファイル: k/b.ts: 行 3 を書き換える\n'));
 });
 
 // ---- step 8-4 と 8-11 ----

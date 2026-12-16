@@ -68,7 +68,7 @@ try {
   const holdRow = (id) => (a.match(/<section class="view" id="hold"[\s\S]*?<\/section>/)?.[0] ?? '').split('<tr class="r">').find((x) => x.includes(`>${id}</a>`)) ?? '';
   check('承認が空の提案の行は、承認を書く文', holdRow('TC-109').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-109'));
   check('承認が「しない」の提案の行は、アプリの担当者に確かめる文で、アプリの不具合の候補が「はい」', holdRow('TC-111').includes('提案を採らないと決めた。テストケースの期待結果を正とし') && holdRow('TC-111').includes('はい(判定 2 対 1)'), holdRow('TC-111'));
-  check('提案の行がない行は、提案の行を足す文', holdRow('TC-112').includes('この ID の承認を待つ行がない') && holdRow('TC-112').includes('<td class="w">いいえ</td>'), holdRow('TC-112'));
+  check('提案の行がない行は、提案の行を追加する文', holdRow('TC-112').includes('この ID の承認を待つ行がない') && holdRow('TC-112').includes('<td class="w">いいえ</td>'), holdRow('TC-112'));
   check('承認が空の提案の行(例 2)も、承認を書く文', holdRow('TC-113').includes('列「承認」に「する」か「しない」を書く'), holdRow('TC-113'));
   // リンクの先のパスは URL の形でエスケープされるので、突き合わせ.md をエスケープした字で探すため。
   check('実行しない行は保留の画面に出て、カードの証跡が突き合わせへのリンクになる', holdRow('TC-114') !== '' && /TC-114[\s\S]*?実行していない[\s\S]*?<a href="[^"]*%E7%AA%81%E3%81%8D%E5%90%88%E3%82%8F%E3%81%9B\.md">/.test(a.match(/<section class="view" id="cases"[\s\S]*?<\/section>/)?.[0] ?? ''), holdRow('TC-114'));

@@ -150,51 +150,51 @@ const addMd = w(path.join(tmp, 'add.md'), '| ID | 前提条件 |\n|---|---|\n| T
 const runAdd = (obj, withMd = true) => spawnSync(process.execPath, [script, 'add', addRepo, w(path.join(tmp, `a-${Math.random()}.json`), JSON.stringify(obj)), ...(withMd ? [addMd] : [])], { encoding: 'utf8' });
 const addEv = { file: 'seeds/orders.sql', line: 1, quote: 'insert into orders' };
 const addOk = () => ({
-  足す利用者: [{ 名前: 'E2E_CLERK_NORTH', 呼び名: '北店の店員' }],
-  足さない役割: [],
-  足すもの: [
+  追加する利用者: [{ 名前: 'E2E_CLERK_NORTH', 呼び名: '北店の店員' }],
+  追加しない役割: [],
+  追加するもの: [
     { 種類: 'データ', 中身: '注文が 1 件ある', ID: ['TC-001'], 手段: '初期データの仕組み', コマンド: 'psql -f seeds/orders.sql', 根拠: addEv },
     { 種類: '既にある利用者', 中身: 'TANAKA', ID: [], 手段: '初期データの仕組み', コマンド: 'psql -f seeds/users.sql', 根拠: addEv },
   ],
 });
 
-test('add: 利用者のいない役割に secrets にない名前を足し、足すものの根拠の引用が行にあれば合格する', () => {
+test('add: 利用者のいない役割に secrets にない名前を追加し、追加するものの根拠の引用が行にあれば合格する', () => {
   const r = runAdd(addOk());
   assert.equal(r.status, 0, r.stderr);
-  // 元の md を渡さない呼び出し(setting-up-e2e-test-harness)は、足す利用者も要るデータも持たずに合格する
-  const base = runAdd({ 足す利用者: [], 足さない役割: [], 足すもの: [addOk().足すもの[1]] }, false);
+  // 元の md を渡さない呼び出し(setting-up-e2e-test-harness)は、追加する利用者も要るデータも持たずに合格する
+  const base = runAdd({ 追加する利用者: [], 追加しない役割: [], 追加するもの: [addOk().追加するもの[1]] }, false);
   assert.equal(base.status, 0, base.stderr);
-  // md を渡さない呼び出しの、環境の不足の足した利用者の件は合格し、generated.env にない名前は外れる
-  const back = { 足す利用者: [], 足さない役割: [], 足すもの: [{ 種類: '足した利用者', 中身: 'E2E_OLD', ID: [], 手段: 'アプリの管理の画面', コマンド: 'node e2e/lib/users.mjs', 根拠: addEv }] };
+  // md を渡さない呼び出しの、環境の不足の追加した利用者の件は合格し、generated.env にない名前は外れる
+  const back = { 追加する利用者: [], 追加しない役割: [], 追加するもの: [{ 種類: '追加した利用者', 中身: 'E2E_OLD', ID: [], 手段: 'アプリの管理の画面', コマンド: 'node e2e/lib/users.mjs', 根拠: addEv }] };
   assert.equal(runAdd(back, false).status, 0, runAdd(back, false).stderr);
-  back.足すもの[0].中身 = 'E2E_NONE';
-  assert.match(runAdd(back, false).stderr, /足した利用者 E2E_NONE が、secrets\/generated\.env の利用者にない/);
-  // 足せない件は、理由だけを持てば合格する
+  back.追加するもの[0].中身 = 'E2E_NONE';
+  assert.match(runAdd(back, false).stderr, /追加した利用者 E2E_NONE が、secrets\/generated\.env の利用者にない/);
+  // 追加できない件は、理由だけを持てば合格する
   const no = addOk();
-  no.足すもの[0] = { 種類: 'データ', 中身: '注文が 1 件ある', ID: ['TC-001'], 手段: '足せない', 理由: '作る手段がない' };
+  no.追加するもの[0] = { 種類: 'データ', 中身: '注文が 1 件ある', ID: ['TC-001'], 手段: '追加できない', 理由: '作る手段がない' };
   assert.equal(runAdd(no).status, 0, runAdd(no).stderr);
 });
 
 test('add: 名前の形、secrets にある名前、重なる名前、決めていない呼び名、足りない役割、パスワードを書く手段、根拠の外れで外れる', () => {
   const bad = addOk();
-  bad.足す利用者 = [{ 名前: 'E2E_OLD', 呼び名: '北店の店員' }, { 名前: 'E2E_X', 呼び名: '倉庫係か仮-1' }, { 名前: 'E2E_X', 呼び名: '店長' }, { 名前: 'e2e_low', 呼び名: '北店の店員' }];
-  bad.足すもの[1].手段 = 'データベース';
-  bad.足すもの[0].根拠 = { ...addEv, quote: '存在しない字' };
+  bad.追加する利用者 = [{ 名前: 'E2E_OLD', 呼び名: '北店の店員' }, { 名前: 'E2E_X', 呼び名: '倉庫係か仮-1' }, { 名前: 'E2E_X', 呼び名: '店長' }, { 名前: 'e2e_low', 呼び名: '北店の店員' }];
+  bad.追加するもの[1].手段 = 'データベース';
+  bad.追加するもの[0].根拠 = { ...addEv, quote: '存在しない字' };
   const r = runAdd(bad);
   assert.equal(r.status, 1);
-  for (const x of [/E2E_ で始まる英大文字/, /secrets\/users\.env か secrets\/generated\.env の利用者と同じ/, /ほかの足す利用者と同じ/, /テストケースが利用者を決めていない/, /利用者のいない役割(.*)にない/, /パスワードを書く手段「データベース」/, /引用「存在しない字」/]) assert.match(r.stderr, x);
-  const lack = runAdd({ ...addOk(), 足す利用者: [] });
+  for (const x of [/E2E_ で始まる英大文字/, /secrets\/users\.env か secrets\/generated\.env の利用者と同じ/, /ほかの追加する利用者と同じ/, /テストケースが利用者を決めていない/, /利用者のいない役割(.*)にない/, /パスワードを書く手段「データベース」/, /引用「存在しない字」/]) assert.match(r.stderr, x);
+  const lack = runAdd({ ...addOk(), 追加する利用者: [] });
   assert.equal(lack.status, 1);
-  assert.match(lack.stderr, /利用者のいない役割「北店の店員」が、足す利用者にも足さない役割にもない/);
-  // 元の md を渡さない呼び出しで足す利用者か要るデータを持つと外れる
+  assert.match(lack.stderr, /利用者のいない役割「北店の店員」が、追加する利用者にも追加しない役割にもない/);
+  // 元の md を渡さない呼び出しで追加する利用者か要るデータを持つと外れる
   const base = runAdd(addOk(), false);
   assert.equal(base.status, 1);
-  assert.match(base.stderr, /元の md を渡していないのに、足す利用者がある/);
+  assert.match(base.stderr, /元の md を渡していないのに、追加する利用者がある/);
   assert.match(base.stderr, /元の md を渡していないのに、要るデータの件がある/);
   // 手段が「決まらない」の件は、決まらない欄として外れる
   const und = addOk();
-  und.足すもの[0].手段 = UNDECIDED;
-  assert.match(runAdd(und).stderr, /足すもの\[0\]\.手段: 値が「決まらない」/);
+  und.追加するもの[0].手段 = UNDECIDED;
+  assert.match(runAdd(und).stderr, /追加するもの\[0\]\.手段: 値が「決まらない」/);
 });
 
 test('呼び出しの誤りは終了コード 2 で止まる', () => {
@@ -290,7 +290,7 @@ const statusOk = () => ({
   要るデータの行: [{ ID: 'TC-002', 群: '[準備] 結合-TC-002', 合格: 'はい' }],
   'DB の操作': 'はい',
   確認の方法: { アプリが応答する: 'できている', ログインできる: 'できている', 'DB の操作ができる': 'できている' },
-  利用者の足し方の委任が要るか: '要らない',
+  利用者の追加の仕方の委任が要るか: '要らない',
   環境の不足: [],
   準備の確かめの違反: [],
 });
@@ -316,7 +316,7 @@ test('status: report.json と違う合否、確認の方法の食い違い、落
   assert.match(r2.stderr, /ログインできるの状態が、欄「利用者」の合格と食い違う/);
   assert.match(r2.stderr, /環境の不足も準備の確かめの違反もなく/);
   goodReports();
-  const r3 = run('status', { ...statusOk(), 利用者の足し方の委任が要るか: '要る' });
+  const r3 = run('status', { ...statusOk(), 利用者の追加の仕方の委任が要るか: '要る' });
   assert.match(r3.stderr, /E2E_ で始まる利用者のログインが落ちていない/);
   const r4 = run('status', { ...statusOk(), 要るデータの行: [{ ID: 'TC-002', 群: '[準備] 結合-TC-002', 合格: 'はい' }] }, false);
   assert.match(r4.stderr, /元の md を渡していないのに、要るデータの行がある/);

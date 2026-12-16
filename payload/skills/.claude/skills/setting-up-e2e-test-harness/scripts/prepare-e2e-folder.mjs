@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: アプリのリポジトリに e2e/work/.e2e/ を作り、git の除外のファイルにない行だけを末尾に足し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る。--only のときは、書く先を 1 つに絞って書く。--compare のときは、何も書かずに、書く先ごとに今の中身と比べた結果だけを出す
+// 目的: アプリのリポジトリに e2e/work/.e2e/ を作り、git の除外のファイルにない行だけを末尾に追加し、前の突き合わせの写しを 1 回の呼び出しで 1 回だけ作る。--only のときは、書く先を 1 つに絞って書く。--compare のときは、何も書かずに、書く先ごとに今の中身と比べた結果だけを出す
 // 引数: [--compare か --only <work か exclude か prev>] "<アプリのリポジトリのパス>" [<工程>](工程を渡さないときは、前の突き合わせの写しを比べず、作らない。--only work は e2e/work/.e2e/ だけ、--only exclude は git の除外のファイルだけ、--only prev は前の突き合わせの写しだけを書く)
 // 読むもの: <アプリのリポジトリ>/.git/info/exclude、e2e/cases/<工程>/突き合わせ.md、このスクリプトの 1 つ上の assets/e2e-layout.json(scripts/e2e-layout.mjs から)
-// 書くもの: e2e/work/.e2e/、.git/info/exclude に足す行、e2e/work/.e2e/突き合わせ-<工程>.前.md(--compare のときは書かず、書く先ごとに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を標準出力に出す)
+// 書くもの: e2e/work/.e2e/、.git/info/exclude に追加する行、e2e/work/.e2e/突き合わせ-<工程>.前.md(--compare のときは書かず、書く先ごとに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を標準出力に出す)
 // 終了コード: 0 は書けた。2 は呼び出しの誤りか、git のコマンドかファイルの書き込みが失敗した
 // 前の突き合わせの写しは、e2e/cases/<工程>/突き合わせ.md を e2e/work/.e2e/突き合わせ-<工程>.前.md に写したもの。
 import fs from 'node:fs';
@@ -41,7 +41,7 @@ if (compare) {
     const have = new Set((now ?? '').split('\n').map((s) => s.trim()));
     const add = LINES.filter((l) => !have.has(l));
     console.log(`${now === null ? 'ない' : add.length === 0 ? '同じ' : '違う'}: ${excludePath}`);
-    for (const l of add) console.log(`足す行: ${l}`);
+    for (const l of add) console.log(`追加する行: ${l}`);
     if (stage !== undefined) {
       const { prev, body } = prevOf();
       console.log(`${!fs.existsSync(prev) ? 'ない' : fs.readFileSync(prev, 'utf8') === body ? '同じ' : '違う'}: ${prev}`);
@@ -62,8 +62,8 @@ try {
     const add = LINES.filter((l) => !have.has(l));
     if (add.length > 0) fs.appendFileSync(excludePath, (now === '' || now.endsWith('\n') ? '' : '\n') + add.join('\n') + '\n');
     console.log(`git の除外のファイル: ${excludePath}`);
-    for (const l of add) console.log(`足した行: ${l}`);
-    console.log(`足した行の数: ${add.length}`);
+    for (const l of add) console.log(`追加した行: ${l}`);
+    console.log(`追加した行の数: ${add.length}`);
   }
   if (!doing('prev')) process.exit(0);
   // 突き合わせを書く前の写し。phase 8 に戻るやり直しでは、この step を通らないので、写しを取り直さない(準備の検査 6 の proposals が、人の承認と比べる)。

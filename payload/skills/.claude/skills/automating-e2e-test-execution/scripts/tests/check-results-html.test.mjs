@@ -35,10 +35,10 @@ try {
     check(`${name}: 終了コード 0 のときは、中止の 2 行を出さない`, !aborts(r), r.stderr);
   }
 
-  // 指摘あり(見本 1): 証跡の trace.md を消し、仕分けに行を足すと、リンクと件数の違反を出して終了コード 1。
+  // 指摘あり(見本 1): 証跡の trace.md を消し、仕分けに行を追加すると、リンクと件数の違反を出して終了コード 1。
   const s = sets['貸し出し'];
   fs.rmSync(path.join(s.e2e, 'work/results/all-1/results/結合-TC-104-chromium/trace.md'));
-  // 仕分け.md に 1 行を足し、md の 7 行と HTML の 6 行の件数が違う形を作るため。
+  // 仕分け.md に 1 行を追加し、md の 7 行と HTML の 6 行の件数が違う形を作るため。
   fs.appendFileSync(path.join(s.e2e, 'cases/結合/仕分け.md'), '| TC-101 | work/results/all-1 | 時々落ちる | 待ちの上限を超えた | なし | なし | cases/結合/結合-TC-101.e2e.ts:4 | cases/結合/結合-TC-101.e2e.ts | はい |\n');
   let r = run(s.e2e, '結合', html['貸し出し']);
   check('リンクの先のファイルがないと、その行を出して終了コード 1', r.status === 1 && /リンク: \.\.\/work\/results\/all-1\/results\/[^ ]*\/trace\.md の先のファイルがない/.test(r.stdout), r.stdout);

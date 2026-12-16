@@ -2,7 +2,7 @@
 // 目的: プロジェクトが持つ部品 screens/<画面>/adapter.ts の、雛形との版の比べと、info/準備情報.json の欄「プロジェクトが持つ部品」への記録と、記録の書く中身と今の準備情報との比べを行う。スキルはプロジェクトの adapter.ts を上書きせず、雛形が新しいときは差分と直す提案だけを出す。
 // 引数: compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<何を調べて書いたかの 1 行>" --check "<合格 か 不合格: <理由> か 未確認>" か、record-preview に record と同じ引数と [--adapter "<版を取るアダプタのパス>"]
 // 読むもの: このスクリプトの 1 つ上のフォルダの assets/adapter.ts(雛形)と assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts(record-preview で --adapter があるときは、そのファイル)、<準備の一式のフォルダ>/info/準備情報.json
-// 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を足すか直す。ほかの欄は変えない)。前の形の一式(info/準備情報.json がなく、直下に 準備情報.json がある)では直下の 準備情報.json に書く。どちらもないときは書かず、「記録しない: 前の形」を標準出力に出す。アダプタの 1 行目に「// 雛形: <名前> <版>」の行がないときは、版を「なし」として記録する。record-preview は何も書かず、record が書く中身を今の中身と比べた「同じ: <準備情報のパス>」か「違う: <準備情報のパス>」か「記録しない: 前の形」の 1 行を出す
+// 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を追加するか直す。ほかの欄は変えない)。前の形の一式(info/準備情報.json がなく、直下に 準備情報.json がある)では直下の 準備情報.json に書く。どちらもないときは書かず、「記録しない: 前の形」を標準出力に出す。アダプタの 1 行目に「// 雛形: <名前> <版>」の行がないときは、版を「なし」として記録する。record-preview は何も書かず、record が書く中身を今の中身と比べた「同じ: <準備情報のパス>」か「違う: <準備情報のパス>」か「記録しない: 前の形」の 1 行を出す
 // 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けたか記録しない、record-preview で比べられた。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか形が違う
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ export function headerOf(text) {
 // 版の 3 つの数を、先頭から順に比べて新しいかを決めるため。
 const newer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
 
-// 行ごとの差分。同じ行を前から順に合わせる簡単な形で、消す行に「-」、足す行に「+」を付ける。
+// 行ごとの差分。同じ行を前から順に合わせる簡単な形で、消す行に「-」、追加する行に「+」を付ける。
 export function lineDiff(before, after) {
   const a = before.split('\n'), b = after.split('\n');
   const n = a.length, m = b.length;
@@ -47,9 +47,9 @@ export function compare(kit, screen) {
   const cur = fs.readFileSync(file, 'utf8');
   const t = headerOf(tpl), c = headerOf(cur);
   if (!t) throw new Error(`雛形 ${TEMPLATE} の 1 行目が「// 雛形: <名前> <版>」の形でない。`);
-  if (!c) return { code: 1, lines: [`雛形が新しい: ${file} の 1 行目に雛形の名前と版がない(雛形は ${t.template} ${t.version})`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に足す。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
+  if (!c) return { code: 1, lines: [`雛形が新しい: ${file} の 1 行目に雛形の名前と版がない(雛形は ${t.template} ${t.version})`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に追加する。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
   if (!newer(t.parts, c.parts)) return { code: 0, lines: [`同じか新しい: ${file}(${c.version}。雛形は ${t.version})`] };
-  return { code: 1, lines: [`雛形が新しい: ${file} は ${c.version}、雛形は ${t.version}`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に足し、頭の版の行を雛形の版にする。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
+  return { code: 1, lines: [`雛形が新しい: ${file} は ${c.version}、雛形は ${t.version}`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に追加し、頭の版の行を雛形の版にする。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
 }
 
 // record が書く準備情報のパスと全文を作る。adapter は版を取るアダプタのパスで、ないときは screens/<画面>/adapter.ts とする。

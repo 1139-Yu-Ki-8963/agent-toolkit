@@ -58,7 +58,7 @@ test('初回は、準備情報の記録の違いで 3 を返して何も書か�
     fs.writeFileSync(path.join(s.tmp, 'adjust.json'), JSON.stringify({ narrow: { tries: 2 } }));
     const ask = run(s);
     assert.equal(ask.status, 3, ask.stderr);
-    assert.equal(ask.stdout, '**上書きするアダプタと記録と準備情報**\n- e2e/info/準備情報.json: 欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件を足すか直す\n');
+    assert.equal(ask.stdout, '**上書きするアダプタと記録と準備情報**\n- e2e/info/準備情報.json: 欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件を追加するか直す\n');
     assert.ok(!fs.existsSync(s.screens), '3 のときは書かない');
     assert.ok(fs.existsSync(path.join(s.kit, 'work', 'worst-case')), '3 のときは消さない');
 
@@ -114,7 +114,7 @@ test('中身の違うアダプタがあるときは 3 で一覧を出し、--ans
   }
 });
 
-test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、足さなかったものと追加する方法の塊を一時フォルダの adapter-unasked.txt に書く', () => {
+test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、追加しなかったものと追加する方法の塊を一時フォルダの adapter-unasked.txt に書く', () => {
   const s = setup({});
   try {
     fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '開いたあと 1.5 秒待つ' }] }));
@@ -124,7 +124,7 @@ test('--answer unasked(使う人に聞けなかったとき)は、keep と同じ
     assert.equal(info(s)['プロジェクトが持つ部品'], undefined, 'unasked は記録しない');
     assert.ok(!fs.existsSync(path.join(s.kit, 'work', 'worst-case')), 'unasked でも work/worst-case/ を消す');
     assert.match(r.stdout, /^書いた: .*adapter-unasked\.txt\n消した: /);
-    assert.equal(fs.readFileSync(path.join(s.tmp, 'adapter-unasked.txt'), 'utf8'), '**準備情報にアダプタの記録を追加する方法**\n- 足さなかったもの: e2e/screens/会員の一覧/adapter.ts、e2e/screens/会員の一覧/adapter-notes.json、e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件\n- 追加する方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する\n');
+    assert.equal(fs.readFileSync(path.join(s.tmp, 'adapter-unasked.txt'), 'utf8'), '**準備情報にアダプタの記録を追加する方法**\n- 追加しなかったもの: e2e/screens/会員の一覧/adapter.ts、e2e/screens/会員の一覧/adapter-notes.json、e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件\n- 追加する方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する\n');
   } finally {
     fs.rmSync(s.root, { recursive: true, force: true });
   }

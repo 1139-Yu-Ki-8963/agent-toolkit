@@ -88,7 +88,7 @@ const vals = md.rows.map((r) => r[rc]);
 const prop = tables(read(`${CASES}/突き合わせ.md`)).find((x) => x.title === 'テストケースの修正の提案');
 const sort = tables(read(`${CASES}/仕分け.md`))[0];
 const rec = read(`${CASES}/記録.md`);
-// 同じ見出しの節が足されていく記録の、最後の節「E2E テストの作成と実行」だけを数えるため。
+// 同じ見出しの節が追加されていく記録の、最後の節「E2E テストの作成と実行」だけを数えるため。
 const last = tables(rec.slice(Math.max(rec.lastIndexOf('\n## E2E テストの作成と実行'), 0)));
 const want = {
   cases: vals.length, pass: vals.filter((v) => v === '合格').length, fail: vals.filter((v) => v.startsWith('不合格')).length, hold: vals.filter((v) => v.startsWith('保留')).length,

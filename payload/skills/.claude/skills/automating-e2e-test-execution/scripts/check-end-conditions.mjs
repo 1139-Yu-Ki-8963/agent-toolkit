@@ -41,7 +41,7 @@ const MATCH = `${CASES}/突き合わせ.md`;
 const PROPOSAL = 'テストケースの修正の提案';
 // 実行しない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
-// 判定者を足しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
+// 判定者を追加しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
 const SPLIT = '判定が割れたまま';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
@@ -112,7 +112,7 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
-// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
+// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 // 変数の名前から利用者の <名前> と欄を取り出し、形の違う変数を見つけるため
@@ -146,7 +146,7 @@ const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !==
 // パスワード keeper と同じ利用者の役割 shop_keeper のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は見つけるため
 const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
 // 探す秘密の値(利用者の _ID と _PASSWORD の 6 字以上の値)を、[値, 同じ利用者の ID と _ROLE の字] の配列で返す(setting-up-e2e-test-data の確かめ secrets と同じ)。
-// ID が利用者の名前と同じ字のとき(足した利用者の ID は名前と同じ字になる)は、名前は出してよい字なので、その ID は探さない。
+// ID が利用者の名前と同じ字のとき(追加した利用者の ID は名前と同じ字になる)は、名前は出してよい字なので、その ID は探さない。
 const secretEntries = (s) => s.users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
 // 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
 // 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
@@ -161,7 +161,7 @@ function secretProblems(s) {
     where.set(u.key, u.file);
     for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
     if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
-    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 足した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
+    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 追加した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
   }
   return out;
 }

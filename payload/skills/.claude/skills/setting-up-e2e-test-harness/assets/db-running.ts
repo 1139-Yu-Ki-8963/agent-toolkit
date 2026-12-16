@@ -14,7 +14,7 @@ export const <サービスの名前> = defineService({
     // 2. 接続の値と db を、info/準備情報.json の データ.db から作る。ファイルに書かない。
     const conn: Conn = { /* 接続の値 */ };
     const db: Db = { kind: '<sqlite、postgres、mysql、sqlserver のどれか>', /* sqlite は file、postgres は psql、mysql は mysql、sqlserver は sqlcmd の、DB に入るコマンドの配列 */ };
-    // 3. 立てて止める形のサービスの 4. と同じく、テスト専用の利用者を役割ごとに addUser で足す(すでにあるときは、パスワードを入れ直す。db を渡す)。
+    // 3. 立てて止める形のサービスの 4. と同じく、テスト専用の利用者を役割ごとに addUser で追加する(すでにあるときは、パスワードを入れ直す。db を渡す)。
     for (const role of addedRoles) await addUser(role, db);
     // 4. 立てて止める形のサービスの 5. と同じく、startedAt、tables、listQuery、before を work/logs/counts.json に書く。
     const startedAt = new Date().toISOString();

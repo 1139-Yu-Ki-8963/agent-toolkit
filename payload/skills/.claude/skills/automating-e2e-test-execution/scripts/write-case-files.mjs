@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: テストのファイルの案か直し方の案の JSON から、書くファイルとその中身(テストのファイル、lib/ の部品、テストデータの計画、行を足した突き合わせと仕分け)を作り、テスト準備のファイルの今の中身と書く中身を伏せた形で比べるか、突き合わせに提案を書くか、違うファイルだけを書く(step 3-2、3-4、3-10、5-9、5-11)
+// 目的: テストのファイルの案か直し方の案の JSON から、書くファイルとその中身(テストのファイル、lib/ の部品、テストデータの計画、行を追加した突き合わせと仕分け)を作り、テスト準備のファイルの今の中身と書く中身を伏せた形で比べるか、突き合わせに提案を書くか、違うファイルだけを書く(step 3-2、3-4、3-10、5-9、5-11)
 // 引数: <compare か proposals か write> <工程> "<案の JSON のパス>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、欄「テストのファイル」を持つときはテストのファイルの案(リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章)、欄「直すファイル」を持つときは直し方の案(リファレンス references/仕分けの JSON の形.md の「直し方の案の JSON の形」の章))
-// 読むもの: 案の JSON、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.md と cases/<工程>/仕分け.md(行を足すとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の assets/e2e-layout.json
+// 読むもの: 案の JSON、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.md と cases/<工程>/仕分け.md(行を追加するとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: compare はなし(今の中身と書く中身が違う既にあるテスト準備のファイルごとに「上書き: <パス>」の行を標準出力に出す)。proposals は cases/<工程>/突き合わせ.md(今の中身と違うときだけ)。write は書く候補のうち、ないファイルと今の中身と違うファイル(案のときは突き合わせを除く)。proposals と write は、ファイルごとに「書いた: <パス>」か「同じなので書かない: <パス>」の行を標準出力に出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
 // 終了コード: 0 は終わった(compare は上書きするテスト準備のファイルが 0 件、write は部品の件数が 0 件)。1 は読めないか書けないファイルがある。2 は呼び出しの誤りか、案の JSON を読めないか、書く候補のパスがこのスキルの書く置き場にないか、突き合わせに表「テストケースの修正の提案」がない。3 は compare で上書きするテスト準備のファイルが 1 件以上あるか、write で部品(案は欄「部品」、直し方は欄「改造した部品」)が 1 件以上ある
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ function tables(lines) {
   return out;
 }
 
-// 今の全文の行の並びの at 行目のあとに、行を足した全文を返す。改行の字(LF か CRLF)と、末尾の改行の有無は今の全文に合わせる。
+// 今の全文の行の並びの at 行目のあとに、行を追加した全文を返す。改行の字(LF か CRLF)と、末尾の改行の有無は今の全文に合わせる。
 function insertAfter(raw, at, add) {
   const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const lines = raw.split(/\r?\n/);
@@ -61,7 +61,7 @@ function secretValues() {
     if (!fs.existsSync(p)) continue;
     let t;
     try { t = fs.readFileSync(p, 'utf8'); } catch { stop(1, `${p} を読めない。`, 'ファイルの権限を確かめてから、もう一度実行する。'); }
-    // 足した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
+    // 追加した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
     const sameAsName = (k, v) => /_ID$/.test(k) && v === k.slice(9, -3).toLowerCase().replaceAll('_', '-');
     known.push(...Object.entries(parseEnv(t)).filter(([k, v]) => /^E2E_USER_[A-Za-z0-9_]+_(ID|PASSWORD)$/.test(k) && v.length >= 4 && !sameAsName(k, v)).map(([, v]) => v));
   }
@@ -82,7 +82,7 @@ function readNow(file) {
   try { return fs.readFileSync(file, 'utf8'); } catch { return stop(1, `${file} を読めない。`, 'ファイルの権限を確かめてから、もう一度実行する。'); }
 }
 
-// 突き合わせの今の全文の表「テストケースの修正の提案」の最後の行のあとに、提案ごとの行を足した全文を返す。足す行が 0 のときは null。
+// 突き合わせの今の全文の表「テストケースの修正の提案」の最後の行のあとに、提案ごとの行を追加した全文を返す。追加する行が 0 のときは null。
 // 同じ ID と元の文の行が既にあるかは、伏せた形の行で見る(今の全文は伏せていない字を持ち、提案は伏せて読んだ字で書くため)。
 function matchWithProposals(file, proposals, known) {
   const raw = readNow(file);
@@ -107,13 +107,13 @@ function matchWithProposals(file, proposals, known) {
 // 仕分けの雛形の 0 行の表(リファレンス references/書くファイルの形.md の「仕分けの雛形」の章の見出しと 11 列)。
 const emptyTriage = (stage) => `# ${stage}の失敗の仕分け\n\n| ${TRIAGE_COLS.join(' | ')} |\n|${TRIAGE_COLS.map(() => '---').join('|')}|\n`;
 
-// 仕分けの今の全文(ないときは 0 行の表)の最初の表の最後の行のあとに、仕分けの行ごとの 11 列の行を足した全文を返す。
+// 仕分けの今の全文(ないときは 0 行の表)の最初の表の最後の行のあとに、仕分けの行ごとの 11 列の行を追加した全文を返す。
 function triageWithRows(file, stage, rows) {
   const raw = readNow(file) ?? emptyTriage(stage);
   const add = rows.map((r) => `| ${TRIAGE_COLS.map((c) => cell(r[c])).join(' | ')} |`);
   const t = tables(raw.split(/\r?\n/))[0];
   if (t) return insertAfter(raw, t.last, add);
-  // 表のない仕分けは、末尾に 0 行の表の見出しの行と区切りの行を置いてから足す。
+  // 表のない仕分けは、末尾に 0 行の表の見出しの行と区切りの行を置いてから追加する。
   const tail = emptyTriage(stage).split('\n').slice(2, 4);
   return `${raw.replace(/\s*$/, '\n\n')}${[...tail, ...add].join('\n')}\n`;
 }
@@ -137,7 +137,7 @@ export function main(argv) {
     return v;
   };
   const files = isPlan ? [...list('テストのファイル'), ...list('部品')] : list('直すファイル');
-  const proposals = isPlan ? list('実行しない行の提案') : list('足す提案');
+  const proposals = isPlan ? list('実行しない行の提案') : list('追加する提案');
   const rows = isFix ? list('仕分けの行') : [];
   const partCount = isPlan ? list('部品').length : list('改造した部品').length;
   const MATCH = e2ePath('.', 'cases/<工程>/突き合わせ.md', { 工程: stage });
@@ -148,7 +148,7 @@ export function main(argv) {
   const bad = files.filter((f) => !text(f?.パス) || typeof f?.全文 !== 'string' || f.パス.split('/').includes('..') || !writable(f.パス, false, { 工程: stage })).map((f) => f?.パス ?? 'パスなし');
   if (bad.length > 0) stop(2, `書く候補のパス ${bad.join('、')} が、全文を持たないか、定義 assets/e2e-layout.json でこのスキルが作るか書き換える置き場にない。`, '案の JSON のパスを、e2e のフォルダからの相対のパスで、このスキルが作るか書き換える置き場に直してから、もう一度実行する。');
   const known = secretValues();
-  // 書く候補(パスと全文)。突き合わせと仕分けは、今の全文に行を足して作る。
+  // 書く候補(パスと全文)。突き合わせと仕分けは、今の全文に行を追加して作る。
   // proposals は突き合わせだけを書くので、ほかの書く候補を読まない。
   const cands = mode === 'proposals' ? [] : files.map((f) => ({ path: f.パス, body: f.全文 }));
   if (proposals.length > 0 && (mode !== 'write' || isFix)) {

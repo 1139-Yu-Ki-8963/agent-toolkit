@@ -71,7 +71,7 @@ const infoBase = () => ({
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/home') }, facts: [], elements: [] },
-    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [] },
+    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で追加する'), roles: [] },
     画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k) => ({ id: nid('c'), name: `${k}(注文の一覧)`, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
@@ -127,7 +127,7 @@ const USERS_LIB = [
   'const ADDED_IN_TEST = false;',
   'export const loginUsers = (ADDED_IN_TEST ? existing : [...existing, ...added]).map(({ name, role }) => ({ name, role }));',
   'export async function addUser(db) {',
-  '  for (const u of added) { /* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で足す> */ }',
+  '  for (const u of added) { /* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で追加する> */ }',
   '}',
   'export async function removeUsers(db) {',
   '  for (const u of added) { /* <このアプリから u.username の利用者を、db で消す> */ }',
@@ -178,7 +178,7 @@ try {
   const ln = run('link', '元/テストケース-結合.md', M('単体'));
   // 出力の行を、一部の字「TC-004: つながりが「合わない」」で見分けるため
   check('link は提案の行のない「合わない」を出す', ln.status === 1 && /TC-004: つながりが「合わない」/.test(ln.stdout));
-  // link の「割れたまま」(例 1 の続き): 判定者を足しても同数のまま残った、つながりの件(TC-002)と不具合の候補の件(TC-003)。
+  // link の「割れたまま」(例 1 の続き): 判定者を追加しても同数のまま残った、つながりの件(TC-002)と不具合の候補の件(TC-003)。
   const SPLIT2 = '| TC-002 | データ: 注文が 2 件ある。 | データ: <決める値: TC-001 の期待結果のあとの注文の件数>。 | 判定が割れたまま(判定者 1: 合う、判定者 2: 数えない、判定者 3: 合わない)。判定者 1: docs/設計.md:10、判定者 3: docs/設計.md:12 | |\n';
   const SPLIT3 = '| TC-003 | 1. 決済に「支払い済み」と出る。 | 1. 決済に「<決める値: 支払いのあとの状態の名前>」と出る。 | 判定が割れたまま(判定者 1: はい、判定者 2: いいえ、判定者 3: 数えない)。判定者 1: docs/設計.md:20、判定者 2: docs/設計.md:22 | |\n';
   const splitMatch = (rows) => `| ID | 種類 | 不具合の候補 | つながり |\n|---|---|---|---|\n| TC-001 | 一致 | いいえ | なし |\n| TC-002 | 一致 | いいえ | 割れたまま |\n| TC-003 | 不一致 | 割れたまま | 合う |\n| TC-004 | 不一致 | いいえ | 合わない |\n\n${PROPOSAL}| TC-004 | 注文が 1 件ある | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | docs/設計.md:120 | |\n${rows}`;
@@ -203,14 +203,14 @@ try {
   check('accounts は users.env にない役割の行を アカウント.roles に持つと出す', rExtra.status === 1 && /アカウント\.roles の行「誰か」が、secrets\/users\.env のどの利用者の _ROLE とも同じ字でない/.test(rExtra.stdout), rExtra.stdout);
   check('accounts は アカウント.roles が users.env の役割と 1 行ずつ揃うと合格にする', run('accounts', '-', wi('info/準備情報-役割-揃う.json', rolesOnly(['店員', '店長']))).status === 0);
   // 準備情報の アカウント の欄の形。
-  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(足せない利用者とデータを足してもらう step)'));
+  wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが追加した(追加できない利用者とデータを追加してもらう step)'));
   const af = run('accounts', '-', 'info/準備情報-欄.json');
   // 出力の行を、一部の字「アカウント.usersFile」で見分けるため
-  check('accounts は usersFile が e2e/secrets/users.env でない値と、addMethod が決まった 4 つの頭で始まらない値を出す', af.status === 1 && /アカウント\.usersFile が「secrets\/users\.env」で、e2e\/secrets\/users\.env でない/.test(af.stdout) && /アカウント\.addMethod が「e2e の seed で足す」「サービスが起動のときに」「テストの中で作る」「足せない: 」のどれでも始まらない/.test(af.stdout), af.stdout);
-  const afNo = run('accounts', '-', wi('info/準備情報-足せない-理由なし.json', addBy('足せない:')));
+  check('accounts は usersFile が e2e/secrets/users.env でない値と、addMethod が決まった 4 つの頭で始まらない値を出す', af.status === 1 && /アカウント\.usersFile が「secrets\/users\.env」で、e2e\/secrets\/users\.env でない/.test(af.stdout) && /アカウント\.addMethod が「e2e の seed で追加する」「サービスが起動のときに」「テストの中で作る」「追加できない: 」のどれでも始まらない/.test(af.stdout), af.stdout);
+  const afNo = run('accounts', '-', wi('info/準備情報-追加できない-理由なし.json', addBy('追加できない:')));
   // 出力の行を、一部の字「アカウント.addMethod が」で見分けるため
-  check('accounts は addMethod が理由のない「足せない:」を出す', afNo.status === 1 && /アカウント\.addMethod が/.test(afNo.stdout), afNo.stdout);
-  for (const m of ['サービスが起動のときに足す', '足せない: 本番の管理画面しかない']) check(`accounts は addMethod「${m}」を受ける`, run('accounts', '-', wi('info/準備情報-足し方.json', addBy(m))).status === 0);
+  check('accounts は addMethod が理由のない「追加できない:」を出す', afNo.status === 1 && /アカウント\.addMethod が/.test(afNo.stdout), afNo.stdout);
+  for (const m of ['サービスが起動のときに追加する', '追加できない: 本番の管理画面しかない']) check(`accounts は addMethod「${m}」を受ける`, run('accounts', '-', wi('info/準備情報-追加の仕方.json', addBy(m))).status === 0);
   // addMethod が「テストの中で作る」のときは、lib/users.mjs の loginUsers と、それを回すログインの setup を求める(テストの中で作る利用者の setup を作らない)。
   {
     const inTest = wi('info/準備情報-テストの中.json', addBy('テストの中で作る(beforeAll)'));
@@ -233,13 +233,13 @@ try {
     const t3 = run('accounts', '-', inTest);
     // 出力の行を、一部の字「lib/users.mjs が、loginUsers を」で見分けるため
     check('accounts は「テストの中で作る」で、loginUsers を export しない lib/users.mjs を出す', t3.status === 1 && /lib\/users\.mjs が、loginUsers を export しない/.test(t3.stdout), t3.stdout);
-    check('accounts は「テストの中で作る」でない足し方では、loginUsers を求めない', run('accounts', '-', wi('info/準備情報-足し方.json', addBy('e2e の seed で足す'))).status === 0);
+    check('accounts は「テストの中で作る」でない追加の仕方では、loginUsers を求めない', run('accounts', '-', wi('info/準備情報-追加の仕方.json', addBy('e2e の seed で追加する'))).status === 0);
     usersLib();
     rm('lib/auth.setup.e2e.ts');
   }
   // e2e.config.ts の形。
   const cf = (s) => { conf(s); const r = run('accounts', '-', 'info/準備情報.json'); conf(); return r; };
-  // e2e.config.ts に process.loadEnvFile の呼び出しを足すため
+  // e2e.config.ts に process.loadEnvFile の呼び出しを追加するため
   const cfLoad = cf(CONF.replace("export default", "process.loadEnvFile(new URL('./secrets/users.env', import.meta.url));\nexport default"));
   // 出力の行を、一部の字「e2e.config.ts が」で見分けるため
   check('accounts は e2e.config.ts の process.loadEnvFile を出す', cfLoad.status === 1 && /e2e\.config\.ts が、process\.loadEnvFile を持つ/.test(cfLoad.stdout), cfLoad.stdout);
@@ -290,18 +290,18 @@ try {
   const p3 = sx(null, null);
   // 出力の行を、一部の字「secrets/users.env と」で見分けるため
   check('accounts は secrets の 2 つのファイルに利用者が 0 人のときを出す', p3.status === 1 && /secrets\/users\.env と secrets\/generated\.env に、利用者が 1 人もいない\(users\.env がない、generated\.env がない\)/.test(p3.stdout), p3.stdout);
-  // md を渡したときの呼び名: 店長の利用者がいないと、呼び名「店員か店長」の役割「店長」を出す。generated.env の足した店長で通る。
+  // md を渡したときの呼び名: 店長の利用者がいないと、呼び名「店員か店長」の役割「店長」を出す。generated.env の追加した店長で通る。
   const r1 = sx([U_CLERK], null, '元/テストケース-結合.md');
   // 出力の行を、一部の字「呼び名「店長」: _ROLE がこの呼び名の利用者が」で見分けるため
   check('accounts は md ありで、呼び名に当たる利用者のいない役割を出す(「A か B」は役割ごとに見る)', r1.status === 1 && /呼び名「店長」: _ROLE がこの呼び名の利用者が、secrets\/users\.env にも secrets\/generated\.env にもいない/.test(r1.stdout) && !/呼び名「店員」/.test(r1.stdout) && !/呼び名「店員か店長」/.test(r1.stdout) && noValues(r1.stdout), r1.stdout);
-  check('accounts は md ありで、generated.env に足した利用者の役割も、呼び名に当たる利用者とする', sx([U_CLERK], [['E2E_MANAGER', '店長', 'e2e-manager', 'Zq9-gen-Mm2']], '元/テストケース-結合.md').status === 0);
+  check('accounts は md ありで、generated.env に追加した利用者の役割も、呼び名に当たる利用者とする', sx([U_CLERK], [['E2E_MANAGER', '店長', 'e2e-manager', 'Zq9-gen-Mm2']], '元/テストケース-結合.md').status === 0);
   {
-    wi('info/準備情報-足せない.json', datas(DS1()), addBy('足せない: 本番の管理画面しかない'));
+    wi('info/準備情報-追加できない.json', datas(DS1()), addBy('追加できない: 本番の管理画面しかない'));
     sec([U_CLERK]);
-    const r2 = run('accounts', '元/テストケース-結合.md', 'info/準備情報-足せない.json');
+    const r2 = run('accounts', '元/テストケース-結合.md', 'info/準備情報-追加できない.json');
     sec(S1);
     // 出力の行を、一部の字「利用者のいない呼び名」で見分けるため
-    check('accounts は addMethod が「足せない: 」のとき、利用者のいない呼び名を違反にせず「利用者のいない呼び名」として出す', r2.status === 0 && /利用者のいない呼び名: 店長\(アカウント\.addMethod が「足せない」\)/.test(r2.stdout) && noValues(r2.stdout), r2.stdout);
+    check('accounts は addMethod が「追加できない: 」のとき、利用者のいない呼び名を違反にせず「利用者のいない呼び名」として出す', r2.status === 0 && /利用者のいない呼び名: 店長\(アカウント\.addMethod が「追加できない」\)/.test(r2.stdout) && noValues(r2.stdout), r2.stdout);
   }
   // 所属を持つ呼び名(例 2: 注文の店の北店の店員)は、_ROLE の字のままで引く。括弧の中の「、」は呼び名を分けない。仮-番号の呼び名は除く。
   const MD_TEAM = '| ID | 前提条件 |\n|---|---|\n'
@@ -465,7 +465,7 @@ try {
     check('verified は <名前> の字のままの題名を根拠にしない', vn.status === 1 && /users\.env の STORE_NORTH: 合格した「store-north でログインする」/.test(vn.stdout) && /generated\.env の E2E_STORE_SOUTH: 合格した「e2e-store-south でログインする」/.test(vn.stdout) && noValues(vn.stdout, ['north.q8w1', 'Zq9-north-Pp2', 'Zq9-south-Rr5']), vn.stdout);
     // addMethod が「テストの中で作る」のときは、generated.env の利用者(テストの中で作る利用者)のログインの setup を求めない。users.env の利用者は求める。
     w('work/results/setup/report-北だけ.json', report([[['ログイン', 'store-north でログインする'], 'passed']]));
-    const inTestInfo = wi('info/準備情報-テストの中-v.json', (d) => { d.categories.アカウント.addMethod = v('テストの中で作る(beforeAll で管理の API から足す)'); });
+    const inTestInfo = wi('info/準備情報-テストの中-v.json', (d) => { d.categories.アカウント.addMethod = v('テストの中で作る(beforeAll で管理の API から追加する)'); });
     const vi = run('verified', inTestInfo, '結合', 'work/results/setup/report-北だけ.json', PREP);
     check('verified は「テストの中で作る」のとき、generated.env の利用者のログインのテストを求めない', vi.status === 0, vi.stdout);
     const vs = run('verified', 'info/準備情報.json', '結合', 'work/results/setup/report-北だけ.json', PREP);
@@ -919,7 +919,7 @@ try {
     const counts = (info) => run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', info);
     w('work/results/try/counts.json', JSON.stringify(C1));
     wi('info/準備情報-数-取り直し.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), live);
-    // listQuery の文は、lib/ のコードに要るので、write-db-crud.mjs が書いた lib/data.ts の後ろに足す
+    // listQuery の文は、lib/ のコードに要るので、write-db-crud.mjs が書いた lib/data.ts の後ろに追加する
     fs.appendFileSync(path.join(tmp, 'lib', 'data.ts'), `\nexport const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
     check('counts は、DB から取り直した表の一覧が tables と同じなら、dbFile が「なし」でも合格にする', crudSrc.status === 0 && counts('info/準備情報-数-取り直し.json').status === 0, counts('info/準備情報-数-取り直し.json').stdout);
     w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: ['orders', 'order_items', 'jobs', 'sessions'], before: { orders: 3, order_items: 5, jobs: 0, sessions: 0 }, after: { orders: 3, order_items: 5, jobs: 0, sessions: 0 } }));
@@ -1204,7 +1204,7 @@ try {
   const in11 = gi('info/準備情報-前の欄.json', (d) => { d.categories.アカウント.accounts = []; d.categories.アカウント.passwordFile = v('ない'); });
   // 出力の行を、一部の字「アカウント: 決まっていない欄 accounts」で見分けるため
   check('info は アカウント の前の形の欄(accounts、passwordFile)を出す', in11.status === 1 && /アカウント: 決まっていない欄 accounts/.test(in11.stdout) && /アカウント: 決まっていない欄 passwordFile/.test(in11.stdout), in11.stdout);
-  const in12 = gi('info/準備情報-足し方.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); d.categories.アカウント.addMethod = v('ユーザーが足した'); });
+  const in12 = gi('info/準備情報-追加の仕方.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); d.categories.アカウント.addMethod = v('ユーザーが追加した'); });
   // 出力の行を、一部の字「usersFile.value」で見分けるため
   check('info は アカウント.usersFile と addMethod の形に合わない値を出す', in12.status === 1 && /usersFile\.value: "secrets\/users\.env" は e2e\/secrets\/users\.env のどれでもない/.test(in12.stdout) && /addMethod\.value: 形 .* に合わない/.test(in12.stdout), in12.stdout);
   check('info は JSON でないファイルを 2 にする', run('info', 'info/準備情報-壊れ.json').status === 2);
@@ -1226,7 +1226,7 @@ try {
   w('lib/data.ts', "import { DatabaseSync as CrudDatabaseSync } from 'node:sqlite';\nexport const kind = typeof CrudDatabaseSync;\n");
   const ub0 = run('urls', '-', 'info/準備情報-最小.json');
   check('urls - は、auth.setup が準備情報の 2 つの URL だけを開き、lib/users.mjs の雛形を持つ e2e/ を合格にする', ub0.status === 0, ub0.stdout);
-  w('lib/準備の確かめ.e2e.ts', "import { test } from 'e2e';\ntest.describe('[準備] テスト用の DB の操作', () => {\n  test('作成: 極端な値の行を足して読める', async ({ app }) => {\n    await app.goto('/orders');\n  });\n});\n");
+  w('lib/準備の確かめ.e2e.ts', "import { test } from 'e2e';\ntest.describe('[準備] テスト用の DB の操作', () => {\n  test('作成: 極端な値の行を追加して読める', async ({ app }) => {\n    await app.goto('/orders');\n  });\n});\n");
   w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\ntest('clerk でログインする', async ({ app }) => {\n  await app.goto('/admin');\n});\n");
   const uu = run('urls', '-', 'info/準備情報-最小.json');
   // 出力の行を、一部の字「lib/準備の確かめ.e2e.ts:4」で見分けるため
@@ -1234,14 +1234,14 @@ try {
   rmCode();
 
   // crud
-  const CRUD = ['作成: 極端な値の行を足して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
+  const CRUD = ['作成: 極端な値の行を追加して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
   const G = '[準備] テスト用の DB の操作';
   w('work/results/prep/report-crud.json', report(CRUD.map((t) => [[G, t], 'passed'])));
   check('crud は群「[準備] テスト用の DB の操作」の 5 つのテストがすべて合格した report を合格にする', run('crud', 'work/results/prep/report-crud.json').status === 0);
   w('work/results/prep/report-crud-違う.json', report([...CRUD.slice(1).map((t, i) => [[G, t], i === 0 ? 'failed' : 'passed']), [['[準備] 結合-TC-001', CRUD[0]], 'passed']]));
   const cr = run('crud', 'work/results/prep/report-crud-違う.json');
-  // 出力の行を、一部の字「テスト「作成: 極端な値の行を足して読める」がない」で見分けるため
-  check('crud は、ないテスト(別の群の同じ題名は数えない)と、落ちたテストを出す', cr.status === 1 && /テスト「作成: 極端な値の行を足して読める」がない/.test(cr.stdout) && /読み取り: 行を読み、数え、表と列の一覧を調べられる: failed/.test(cr.stdout), cr.stdout);
+  // 出力の行を、一部の字「テスト「作成: 極端な値の行を追加して読める」がない」で見分けるため
+  check('crud は、ないテスト(別の群の同じ題名は数えない)と、落ちたテストを出す', cr.status === 1 && /テスト「作成: 極端な値の行を追加して読める」がない/.test(cr.stdout) && /読み取り: 行を読み、数え、表と列の一覧を調べられる: failed/.test(cr.stdout), cr.stdout);
   check('crud は report の引数がないと 2', run('crud').status === 2);
 
   // paths
@@ -1325,8 +1325,8 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     // addUser と removeUsers の export を外すため
     usersLib(USERS_LIB.replace('export async function addUser(db)', 'async function addUser(db)').replace('export async function removeUsers(db)', 'async function removeUsers(db)'));
     const tdNoFn = run('teardown', tdInfo());
-    // 出力の行を、一部の字「lib/users.mjs: 足した利用者を足す関数」で見分けるため
-    check('teardown は、lib/users.mjs が addUser と removeUsers を export しないと違反にする', tdNoFn.status === 1 && /lib\/users\.mjs: 足した利用者を足す関数 addUser を export しない/.test(tdNoFn.stdout) && /lib\/users\.mjs: 足した利用者を消す関数 removeUsers を export しない/.test(tdNoFn.stdout), tdNoFn.stdout);
+    // 出力の行を、一部の字「lib/users.mjs: 追加した利用者を追加する関数」で見分けるため
+    check('teardown は、lib/users.mjs が addUser と removeUsers を export しないと違反にする', tdNoFn.status === 1 && /lib\/users\.mjs: 追加した利用者を追加する関数 addUser を export しない/.test(tdNoFn.stdout) && /lib\/users\.mjs: 追加した利用者を消す関数 removeUsers を export しない/.test(tdNoFn.stdout), tdNoFn.stdout);
     rm('lib/users.mjs');
     const tdNoLib = run('teardown', tdInfo());
     // 出力の行を、一部の字「removeUsers を export しない」で見分けるため
@@ -1365,7 +1365,7 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const HEAD = '// 雛形: lib/users.mjs の雛形 1.0.0\n// プロジェクトが持つ。スキルは上書きしない\nexport const users = [];\n';
     w('lib/users.mjs', HEAD);
     const pinfo = (parts) => { w('info/準備情報-部品の一覧.json', JSON.stringify({ プロジェクトが持つ部品: parts })); return 'info/準備情報-部品の一覧.json'; };
-    const ok = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '管理の API で足す形に書いた', lastCheck: '合格' }]));
+    const ok = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '管理の API で追加する形に書いた', lastCheck: '合格' }]));
     check('parts は、一覧のファイルが頭の 2 行と同じ版を持つと合格にする', ok.status === 0, ok.stdout);
     const ver = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.1.0', wrote: 'x', lastCheck: 'たぶん' }]));
     // 出力の行を、一部の字「頭の版 1.0.0 が、一覧の版 1.1.0 と違う」で見分けるため

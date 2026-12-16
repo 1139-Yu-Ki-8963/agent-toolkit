@@ -27,7 +27,7 @@ test('工程を渡さない呼び出し: 初めは 4、書いたあとは 0、�
   const j = JSON.parse(r.stdout);
   // 工程を渡さない呼び出しは、前の写しを比べないので、作業のフォルダと git の除外のファイルと記録と権限の設定の 4 つ
   assert.equal(j.書く先の比べた結果.length, 4);
-  assert.equal(j.足す行.length, 5);
+  assert.equal(j.追加する行.length, 5);
   assert.equal(j['git の除外のファイルが効く範囲'], 'このリポジトリだけ');
   assert.equal(j.古い名前のファイル, 'ない');
   assert.ok(j.書く先.every((p) => !p.パス.includes('cases/')), JSON.stringify(j.書く先));
@@ -89,7 +89,7 @@ test('引数の誤りは 2', () => {
   assert.equal(run('--compare', tmp, TIME, '結合').status, 2);
 });
 
-test('権限の設定に足す deny の行: e2e/secrets/ と、.env で始まる名前と .pgpass で終わる名前とパスワードの値を持つファイルを、値を出さずに挙げ、足りない行だけを足す', () => {
+test('権限の設定に追加する deny の行: e2e/secrets/ と、.env で始まる名前と .pgpass で終わる名前とパスワードの値を持つファイルを、値を出さずに挙げ、足りない行だけを追加する', () => {
   const app = path.join(tmp, 'app-deny');
   fs.mkdirSync(path.join(app, 'db'), { recursive: true });
   fs.mkdirSync(path.join(app, 'node_modules', 'x'), { recursive: true });
@@ -104,8 +104,8 @@ test('権限の設定に足す deny の行: e2e/secrets/ と、.env で始まる
   let r = run('--compare', app, TIME);
   const j = JSON.parse(r.stdout);
   assert.equal(j.権限の設定のパス, '.claude/settings.local.json');
-  assert.deepEqual(j['権限の設定に足す deny の行'].slice(0, 1), ['Read(./e2e/secrets/**)']);
-  assert.deepEqual(j['権限の設定に足す deny の行'].slice(1).sort(), ['Read(./.env.local)', 'Read(./db/prod.pgpass)', 'Read(./db/users.csv)']);
+  assert.deepEqual(j['権限の設定に追加する deny の行'].slice(0, 1), ['Read(./e2e/secrets/**)']);
+  assert.deepEqual(j['権限の設定に追加する deny の行'].slice(1).sort(), ['Read(./.env.local)', 'Read(./db/prod.pgpass)', 'Read(./db/users.csv)']);
   assert.ok(!r.stdout.includes('Zq9-secret-value'));
   r = run('--write', app, TIME);
   assert.equal(r.status, 0, r.stderr);

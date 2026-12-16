@@ -113,8 +113,8 @@ let itemNamesCache: Set<string> | null = null;
 function itemNames(): Set<string> {
   if (itemNamesCache) return itemNamesCache;
   const out = new Set<string>();
-  try { for (const it of read('items.json').items ?? []) out.add(it.name); } catch (e) { /* items.json がないときは足さない */ }
-  try { for (const r of (Object.values(read('values.json').sets ?? {}) as Row[][]).flat()) for (const k of Object.keys(r)) out.add(k); } catch (e) { /* values.json がないときは足さない */ }
+  try { for (const it of read('items.json').items ?? []) out.add(it.name); } catch (e) { /* items.json がないときは追加しない */ }
+  try { for (const r of (Object.values(read('values.json').sets ?? {}) as Row[][]).flat()) for (const k of Object.keys(r)) out.add(k); } catch (e) { /* values.json がないときは追加しない */ }
   itemNamesCache = out;
   return out;
 }
@@ -172,7 +172,7 @@ const writeKeys = (k: Keys) => writeFileSync(KEYS_FILE, JSON.stringify(k, null, 
 // この実行(このテストのプロセス)が控えに書いた主キー(「<side>:<主キーの JSON の字>」)。前の実行が書いた主キーだけを、checkKept で確かめるため。
 const ownKeys = new Set<string>();
 
-// 控えに主キーと入った行の値を足す。入れるたびに書き、途中で止まっても、入れた行を次の実行で消せるようにする。
+// 控えに主キーと入った行の値を追加する。入れるたびに書き、途中で止まっても、入れた行を次の実行で消せるようにする。
 function addKeys(side: Side, keys: unknown[], rows: Row[]): void {
   const k = readKeys();
   k[side].push(...keys);

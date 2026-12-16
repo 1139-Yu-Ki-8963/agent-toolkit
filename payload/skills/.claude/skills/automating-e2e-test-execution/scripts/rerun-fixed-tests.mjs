@@ -153,7 +153,7 @@ const roundOf = (id) => {
   // 同じ回の行の終わりを決めるため、ID の最後の行の位置を探す。
   const last = sort.rows.map((r, k) => (r[sid] === id ? k : -1)).filter((k) => k >= 0).pop();
   const group = [sort.rows[last]];
-  // 最後の行が役割の行なら、直前に続く違う役割の同じ ID の役割の行だけを前に足し、前の回の行を入れない。
+  // 最後の行が役割の行なら、直前に続く違う役割の同じ ID の役割の行だけを前に追加し、前の回の行を入れない。
   if (roleOf(sort.rows[last])) for (let k = last - 1; k >= 0 && sort.rows[k][sid] === id && roleOf(sort.rows[k]) && !group.some((g) => roleOf(g) === roleOf(sort.rows[k])); k--) group.unshift(sort.rows[k]);
   return group.map((r) => r[scl]);
 };

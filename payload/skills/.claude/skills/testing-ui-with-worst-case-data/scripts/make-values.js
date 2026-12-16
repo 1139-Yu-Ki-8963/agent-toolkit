@@ -45,7 +45,7 @@ function need(ok, msg) { if (!ok) throw new Error(msg); }
 const ASCII_PAREN = /[(（]\s*[A-Za-z_][A-Za-z0-9_.\-]*\s*[)）]/;
 // 画面の名前に「3 列目」「第2列」のような番号が入ったことを見つけるため。
 const COLUMN_NO = /(第\s*[0-9０-９]+\s*列|[0-9０-９]+\s*列目)/;
-const SCOPE_MSG = '項目の型の一覧に scope がある(点検する範囲は measure.json が決める。依頼の文が範囲を書くときだけ、measure.json に手で足す)';
+const SCOPE_MSG = '項目の型の一覧に scope がある(点検する範囲は measure.json が決める。依頼の文が範囲を書くときだけ、measure.json に手で追加する)';
 
 function check(d) {
   need(d && !Object.hasOwn(d, 'scope'), SCOPE_MSG);

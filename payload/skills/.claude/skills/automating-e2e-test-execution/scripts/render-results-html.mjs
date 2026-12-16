@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
-// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
+// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 // 変数の名前から利用者の <名前> と欄を取り出し、形の違う変数を見つけるため
@@ -66,7 +66,7 @@ function secretProblems(s) {
     where.set(u.key, u.file);
     for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
     if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
-    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 足した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
+    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 追加した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
   }
   return out;
 }
@@ -193,7 +193,7 @@ function roundOf(id) {
   if (roleOf(sorts[last])) for (let k = last - 1; k >= 0 && sorts[k].ID === id && roleOf(sorts[k]) && !group.some((g) => roleOf(g) === roleOf(sorts[k])); k--) group.unshift(sorts[k]);
   return group;
 }
-// 記録は、同じ見出しの節が足されていくので、最後の節だけを読む。
+// 記録は、同じ見出しの節が追加されていくので、最後の節だけを読む。
 const recPath = `${CASES}/記録.md`;
 const recText = read(recPath);
 const at = recText.lastIndexOf(`\n## ${RECORD}`);
@@ -242,7 +242,7 @@ const NEXT = {
   empty: '突き合わせの表「テストケースの修正の提案」の列「承認」に「する」か「しない」を書く',
   no: '提案を採らないと決めた。テストケースの期待結果を正とし、アプリの担当者に、このアプリの動作が不具合かを確かめる',
   yes: 'designing-black-box-test-cases で元のテストケースの md を直して承認し、setting-up-e2e-test-data から実行し直す',
-  none: '表「テストケースの修正の提案」に、この ID の承認を待つ行がない。仕分けの根拠から、提案の行を足す',
+  none: '表「テストケースの修正の提案」に、この ID の承認を待つ行がない。仕分けの根拠から、提案の行を追加する',
 };
 function next(c) {
   const out = [];

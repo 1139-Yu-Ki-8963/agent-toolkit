@@ -41,7 +41,7 @@ function makeKit(name, o = {}) {
   w(path.join(dir, L.auth), "test.setup('admin でログインする', { sessions: ['admin'] }, async ({ session }) => {\n  await session.save('admin');\n});\n");
   if (!o.legacy) w(path.join(dir, 'lib', 'users.mjs'), "export const users = [];\nexport function userFor(role) { return role; }\n");
   w(path.join(dir, L.svc, 'db.ts'), "import { defineService } from 'e2e';\nexport const db = defineService({\n  async *start() {\n    yield {\n" + ops.map(n => '      ' + n + ': () => 1,\n').join('') + '    };\n  },\n});\n');
-  w(path.join(dir, L.info), '{ "categories": {\n  "画面": { "screens": [{ "id": "clients", "name": "取引先の一覧", "url": "/clients" }] },\n  "アカウント": ' + (o.legacy ? '{ "accounts": [{ "id": "admin", "name": "管理者", "e2eName": "admin" }] }' : '{ "usersFile": "e2e/secrets/users.env", "addMethod": "e2e の seed で足す" }') + ' } }\n');
+  w(path.join(dir, L.info), '{ "categories": {\n  "画面": { "screens": [{ "id": "clients", "name": "取引先の一覧", "url": "/clients" }] },\n  "アカウント": ' + (o.legacy ? '{ "accounts": [{ "id": "admin", "name": "管理者", "e2eName": "admin" }] }' : '{ "usersFile": "e2e/secrets/users.env", "addMethod": "e2e の seed で追加する" }') + ' } }\n');
   w(path.join(dir, 'client.html'), '<input id="q">\n<tbody id="rows">\nCREATE TABLE clients (code, memo)\nSELECT * FROM clients JOIN groups ON clients.group_id = groups.gid WHERE clients.owner_id = $1\nINSERT INTO users (id, name) VALUES (42, \'admin\')\n  AND clients.code LIKE $2\nSELECT clients.id, groups.gname\nFROM clients\nJOIN groups ON clients.group_id = groups.gid\nWHERE groups.gname = $3\n');
   w(path.join(dir, 'groups.sql'), 'SELECT gid FROM groups WHERE gid = 1\n');
   return dir;
@@ -114,7 +114,7 @@ try {
     const r = checkKitDb(goodDb(), kit);
     assert.deepStrictEqual([r.ok, r.violations, r.undecided], [true, [], []]);
   });
-  t('形が違う記入(足す項目、足りない項目、型の違い)は、外れとして道と理由を出す', () => {
+  t('形が違う記入(追加する項目、足りない項目、型の違い)は、外れとして道と理由を出す', () => {
     const a = goodDb(); a.extra = 1;
     const b = goodDb(); delete b.child.primaryKey;
     const c = goodDb(); c.service.name = '1 db';
@@ -227,21 +227,21 @@ try {
     assert.strictEqual(run(['--tmp', T1, '--kit', kit]).status, 0);
     assert.deepStrictEqual(hashes(dir), h1);
   });
-  t('db-plan.json を書く: 入れる表(子の表のみ)、行の数(sets の全部の状態の合計 1007)、使う環境、足すファイル(8 つ、結果は「なし」)、採番(入れる表)。旧方式の欄 collideTables を持たない', () => {
+  t('db-plan.json を書く: 入れる表(子の表のみ)、行の数(sets の全部の状態の合計 1007)、使う環境、追加するファイル(8 つ、結果は「なし」)、採番(入れる表)。旧方式の欄 collideTables を持たない', () => {
     const p = JSON.parse(fs.readFileSync(path.join(T1, 'db-plan.json'), 'utf8'));
     assert.deepStrictEqual([p.tables, p.rowCount, p.env, p.seqTables], [['clients'], 1007, '準備の一式の準備情報が決めるテスト用の DB', ['clients']]);
     assert.deepStrictEqual(p.files.map(f => path.basename(f.path)), M.FILES.map(f => f[1]));
     assert.ok(p.files.every(f => f.result === 'なし' && f.path.includes('work/worst-case/')));
     assert.ok(!('collideTables' in p));
   });
-  t('親の表があるときは、入れる表と採番に親の表を足す', () => {
+  t('親の表があるときは、入れる表と採番に親の表を追加する', () => {
     const d = goodDb(); d.parent = { table: 'teams', primaryKey: 'id', joinColumn: 'team_id', unique: [], evidence: d.child.evidence };
     const T = setTmp('t8', goodKit(), d);
     M.writePlan(T, kit, M.buildKit(goodKit(), d));
     const p = JSON.parse(fs.readFileSync(path.join(T, 'db-plan.json'), 'utf8'));
     assert.deepStrictEqual([p.tables, p.seqTables], [['clients', 'teams'], ['clients', 'teams']]);
   });
-  t('通常の実行は、values.json がないときは db-plan.json を書かずに、テストのファイルと db-run.json を書いて終了コード 0 で進む。そのあと values.json を足して --plan-only をすると db-plan.json を書く', () => {
+  t('通常の実行は、values.json がないときは db-plan.json を書かずに、テストのファイルと db-run.json を書いて終了コード 0 で進む。そのあと values.json を追加して --plan-only をすると db-plan.json を書く', () => {
     const kit3 = makeKit('kitv');
     const T = setTmp('t9', goodKit(), goodDb(), { values: false });
     const r = run(['--tmp', T, '--kit', kit3]);
@@ -328,7 +328,7 @@ try {
     assert.ok(/^外れ: authState\.evidence: 根拠のファイル secrets\/users\.env が secrets\/ の下か \.env のファイル/m.test(r.stdout) && /^外れ: service\.evidence: 根拠のファイル \.env\.local が/m.test(r.stdout), r.stdout);
     assert.deepStrictEqual(M.secretEvidence({ a: { file: 'lib/data.ts' }, b: [{ file: 'x/secrets/a.json' }] }).map(x => x.path), ['b[0]']);
   });
-  t('引用がその行にない記入は、外れの行を出して終了コード 0、2 回直しても外れたときは「進展なし:」の行を足して終了コード 0', () => {
+  t('引用がその行にない記入は、外れの行を出して終了コード 0、2 回直しても外れたときは「進展なし:」の行を追加して終了コード 0', () => {
     const bad = goodKit(); bad.screenPath.evidence.quote = 'この文字は行にない';
     const T = setTmp('t2', bad, goodDb());
     const a = run(['--tmp', T, '--kit', kit]), b = run(['--tmp', T, '--kit', kit]), c = run(['--tmp', T, '--kit', kit]);
@@ -710,8 +710,8 @@ console.log(JSON.stringify(out));
     assert.ok(n.includes('row: flatRow(n)') && n.includes('flatRow'));
   });
 
-  // db-plan.json の足すファイルのパス(依頼の 6)
-  t('db-plan.json の足すファイルは、準備の一式と一時フォルダを絶対パスで渡しても、相対パスで渡しても、work/worst-case/<名前> で書く', () => {
+  // db-plan.json の追加するファイルのパス(依頼の 6)
+  t('db-plan.json の追加するファイルは、準備の一式と一時フォルダを絶対パスで渡しても、相対パスで渡しても、work/worst-case/<名前> で書く', () => {
     const k = makeKit('kit-paths');
     const T = setTmp('tpaths', goodKit(), goodDb());
     const want = M.FILES.map(f => 'work/worst-case/' + f[1]);

@@ -58,7 +58,7 @@ const whereText = w => w.map(x => x.file + ':' + x.line + (x.text !== '' ? '(' +
 const noFrame = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) || (s && s.frames === 0);
 const frameText = (f, s) => !(f.photo && Array.isArray(f.photo.frames) && f.photo.frames.length > 0) ? '赤い枠なし(画面の全体)' : s && s.frames === 0 ? '赤い枠なし(隠れて写らない所)' : f.frameLabel;
 const resultText = r => (r.kind === '問題なし' || r.kind === '一部だけ点検' || (r.kind === '対象外' && r.n === 0) ? r.kind : r.kind + ' ' + r.n);
-// まとめの「この点検でしたこと」の文。作れなかった状態(data.unmade)と、1,000 件の状態の上限(data.limit)があるときだけ、その文を足す。
+// まとめの「この点検でしたこと」の文。作れなかった状態(data.unmade)と、1,000 件の状態の上限(data.limit)があるときだけ、その文を追加する。
 function didText(d, n) {
   const data = d.data || {};
   const made = Array.isArray(data.made) ? data.made : ['0 件', '1 件', '1,000 件'];

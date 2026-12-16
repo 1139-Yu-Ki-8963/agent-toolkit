@@ -12,7 +12,7 @@
       "file": "lib/users.mjs",
       "template": "lib/users.mjs の雛形",
       "version": "1.0.0",
-      "wrote": "注文の店の管理の API で、店員と店長の利用者を足して消す形に書いた",
+      "wrote": "注文の店の管理の API で、店員と店長の利用者を追加して消す形に書いた",
       "lastCheck": "合格"
     },
     {
@@ -100,7 +100,7 @@
         ]
       },
       "addMethod": {
-        "value": "e2e の seed で足す",
+        "value": "e2e の seed で追加する",
         "evidence": [
           {
             "source": {

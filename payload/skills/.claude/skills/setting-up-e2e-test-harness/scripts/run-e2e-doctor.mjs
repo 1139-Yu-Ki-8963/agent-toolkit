@@ -22,7 +22,7 @@ if (!e2e || e2e.startsWith('--') || (pathAt >= 0 && !givenPath)) abort('run-e2e-
 if (!fs.existsSync(e2e)) abort(`${e2e} がない`, 'アプリのリポジトリのパスを確かめてから、もう一度依頼する。');
 
 const lastLine = (r) => `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/).pop() || '出力なし';
-// 置き場を渡すときだけ PLAYWRIGHT_BROWSERS_PATH を足し、ほかの環境変数はそのまま渡す。
+// 置き場を渡すときだけ PLAYWRIGHT_BROWSERS_PATH を追加し、ほかの環境変数はそのまま渡す。
 const envWith = (where) => (where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : process.env);
 const doctor = (where) => {
   // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける

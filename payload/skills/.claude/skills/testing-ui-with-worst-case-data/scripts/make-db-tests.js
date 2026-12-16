@@ -10,7 +10,7 @@
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 // 入力: <一時フォルダ>/kit.json(形は assets/kit.schema.json。facts.js が確かめる)、<一時フォルダ>/kit-db.json(形は assets/kit-db.schema.json。facts.js が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
-//       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに足して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。値が語「ログインする利用者の ID」の列は、値の代わりに列の名前を含むかを見て、pick がその列でないことと、新しい形の一式の lib/users.mjs が credentialsFromSecrets を持つことも確かめる。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
+//       facts.js の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。facts.js の確かめに追加して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。値が語「ログインする利用者の ID」の列は、値の代わりに列の名前を含むかを見て、pick がその列でないことと、新しい形の一式の lib/users.mjs が credentialsFromSecrets を持つことも確かめる。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を facts.js が確かめる)、
 //       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は assets/ の下のファイル(e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts)。
@@ -258,7 +258,7 @@ function keyMissing(rows, KIT) {
 }
 
 // 項目が決まったあと(items.json か values.json があるとき)に、目印の列と一意の列を確かめる。kit-rows.json の marks(ふだんの 1 行を読むテストが書いた、目印の列の候補)がすべて項目の列か空(目印の列がない)で、主キーの控えも使えない(ふだんの 1 行が主キーの列を持たない)ときは、行を入れて測る前に、調べて合わせるに回す(kit-db.json の主キーの列 primaryKey の誤りは、調べて合わせるサブエージェントが記入を書き直して直せるため)。項目でない一意の列(子の表と親の表)の連番の桁が 3 に足りないときは、行を入れて測る前に中止する。目印の列がなくても、主キーの控えを使えるときは止まらない(テストが、入れた行の主キーを控えに書いて見分ける)。
-// 戻り値は、主キーの控えで見分けるか(目印の列がなく、主キーの控えを使えるとき true)。db-plan.json の足すファイルに、控えを載せるため。
+// 戻り値は、主キーの控えで見分けるか(目印の列がなく、主キーの控えを使えるとき true)。db-plan.json の追加するファイルに、控えを載せるため。
 function markStop(tmp, KIT) {
   const { known, names } = itemNamesIn(tmp);
   if (!known) return false;
@@ -306,7 +306,7 @@ function commands(tmp, kitDir) {
 }
 
 // 行を入れる前の確認の文面(texts-for-user.js db-confirm)が読む db-plan.json を書く。主キーは DB に振らせるので、入れる表の採番が、入れた行の数だけ進む。
-// keyed が真(主キーの控えで見分ける)のときは、テストが書く主キーの控えも、足すファイルに載せる。
+// keyed が真(主キーの控えで見分ける)のときは、テストが書く主キーの控えも、追加するファイルに載せる。
 function writePlan(tmp, kitDir, KIT, keyed) {
   const valuesFile = path.join(tmp, 'values.json');
   if (!fs.existsSync(valuesFile)) throw new Error('values.json がない(' + tmp + ')');
@@ -314,7 +314,7 @@ function writePlan(tmp, kitDir, KIT, keyed) {
   if (!values || typeof values.sets !== 'object' || values.sets === null || Array.isArray(values.sets)) throw new Error('values.json に sets がない');
   const rowCount = Object.values(values.sets).reduce((n, rows) => n + (Array.isArray(rows) ? rows.length : 0), 0);
   const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
-  // 足すファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(work/worst-case/<名前>)で書く。
+  // 追加するファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(work/worst-case/<名前>)で書く。
   const plan = {
     tables, rowCount, env: '準備の一式の準備情報が決めるテスト用の DB',
     files: FILES.map(([, name]) => name).concat(keyed ? [KEYS_FILE] : []).map(name => ({ path: posix(path.join(WORST_DIR, name)), result: 'なし', change: '新しく書く' })),

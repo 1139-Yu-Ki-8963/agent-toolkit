@@ -34,7 +34,7 @@ test('初回は全部を書き、2 回目はプロジェクトが持つファイ
     assert.ok(/部品: \{"file":"lib\/users\.mjs","template":"lib\/users\.mjs の雛形","version":"1\.0\.0"\}/.test(r1.stdout));
 
     // プロジェクトが改造したファイルは、2 回目に上書きしない。スキルが作り直してよいファイルは書き直す。
-    const mine = users.replace('/* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で足す> */', 'await db.add(u);');
+    const mine = users.replace('/* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で追加する> */', 'await db.add(u);');
     fs.writeFileSync(path.join(e2e, 'lib/users.mjs'), mine);
     fs.writeFileSync(path.join(e2e, 'lib/run-e2e.mjs'), '// 手で直した\n');
     const r2 = run(e2e, '起動済みのテスト専用の環境を使う');

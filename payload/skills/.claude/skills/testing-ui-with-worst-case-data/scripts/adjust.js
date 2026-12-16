@@ -11,10 +11,10 @@
 //   node adjust.js --summary --tmp <一時フォルダ>       draft.json に adjusted(合わせた所の 1 行ずつ)を書く
 // 入力(一時フォルダの中):
 //   failure.json: { tag: "not-shown"|"all-rejected"|"unknown-headings", detail }。probe.json: { tag(failure.json と同じ), tries?, rejected?, columns? }。
-//   kit-rows.json: { row, child: { table, row }, parent: null|{ table, row }, columns, marks }(all-rejected と --summary で読む。marks は --summary で、目印の列がなく主キーの控えで見分けたかを見るために読む)。kit-db.json(--summary で、一意の列のうち項目の列を見るために読む)。values.json(--summary で、項目の列の名前を足すために読む)。adjust.json があれば、その項目を残し、決めた項目だけ上書きする(keys は表ごと、fill は side と column の組ごとに上書きする)。
+//   kit-rows.json: { row, child: { table, row }, parent: null|{ table, row }, columns, marks }(all-rejected と --summary で読む。marks は --summary で、目印の列がなく主キーの控えで見分けたかを見るために読む)。kit-db.json(--summary で、一意の列のうち項目の列を見るために読む)。values.json(--summary で、項目の列の名前を追加するために読む)。adjust.json があれば、その項目を残し、決めた項目だけ上書きする(keys は表ごと、fill は side と column の組ごとに上書きする)。
 // 合わせ方の決め方:
 //   not-shown: probe.json の rejected が真か、tries に shown が真の回がないときは、合わせ方がない。最初に出た回の way の中の何回目か p から、narrow = { tries: p と 3 の大きい方, waitMs: 5000 とその回の秒の 2 倍のミリ秒の大きい方, reopen: way が reopen か }。
-//   all-rejected: 採番なしの主キーは、型が文字の型なら mark、数の型なら max(表が子の表なら keys.child、親の表なら keys.parent)。値なしは fill に、ふだんの 1 行のその列の値(null でないとき)か、型ごとの決まった値(数 0、真偽 false、ほかは空の文字)を足す。長さと、一意の重なりと、型を決められない主キーは、合わせ方がない。
+//   all-rejected: 採番なしの主キーは、型が文字の型なら mark、数の型なら max(表が子の表なら keys.child、親の表なら keys.parent)。値なしは fill に、ふだんの 1 行のその列の値(null でないとき)か、型ごとの決まった値(数 0、真偽 false、ほかは空の文字)を追加する。長さと、一意の重なりと、型を決められない主キーは、合わせ方がない。
 //   unknown-headings: 見出しのすべてが、probe.json の columns で holdsRowValue が false なら、adjust.json を書かずに、項目にしない見出しを書く step を示す。
 // 終了コード: 0 は書いた・合格・書く step を示した、1 は外れ(--check-notes と --check-result。「外れ: <道>: <理由>」を 1 行ずつ)、2 は読めないファイル・tag の食い違い・引数の誤り(「失敗:」か「使い方:」)、4 は機械の合わせ方がない(「合わせ方がない: …」を 1 行ずつ)。
 'use strict';
@@ -59,7 +59,7 @@ function decideNarrow(probe) {
   const hit = tries[at];
   const p = tries.slice(0, at + 1).filter(t => plain(t) && t.way === hit.way).length;
   const seconds = typeof hit.seconds === 'number' && hit.seconds > 0 ? hit.seconds : 0;
-  // 出た回と同じ条件に余裕(秒の 2 倍)を足して、測るテストで行が出るようにするため。
+  // 出た回と同じ条件に余裕(秒の 2 倍)を追加して、測るテストで行が出るようにするため。
   return { set: { narrow: { tries: Math.max(p, DEFAULT_TRIES), waitMs: Math.max(MIN_WAIT_MS, Math.round(seconds * 2 * 1000)), reopen: hit.way === 'reopen' } }, none: [] };
 }
 
@@ -340,7 +340,7 @@ function keyedRows(kit, items, values) {
   return !kit.marks.some(m => plain(m) && str(m.name) && !names.has(m.name));
 }
 
-// 文の末尾の空白を除き、句点で終わらないときだけ句点を足す。記録の what が句点で終わっても、「。。」にしないため。
+// 文の末尾の空白を除き、句点で終わらないときだけ句点を追加する。記録の what が句点で終わっても、「。。」にしないため。
 const sentence = s => { const t = String(s).trim(); return t === '' || t.endsWith('。') ? t : t + '。'; };
 
 // adjust.json、items.json の others、adapter-notes.json と kit-rows.json と kit-db.json と values.json から、合わせた所の 1 行ずつを返す。kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせた所に載せる。目印の列がなく、主キーの控えで点検用の行を見分けたときも、合わせた所に載せる。

@@ -93,7 +93,7 @@ function rhsEnd(text, start) {
 }
 
 // ---- 名前と式 ----
-// 点検用のデータの変数の名前は、ふだんのデータの変数の名前(例: MEMBERS)に _WORST_CASE を付けた名前(例: MEMBERS_WORST_CASE)とする。ふだんのデータが変数の名前を持たないとき(「プロジェクトがない」を含む)は、ふだんのデータのファイルの名前(「プロジェクトがない」は部品の名前)の、英数字以外の文字を _ に替え、数字で始まるときは先頭に _ を足した名前に、_WORST_CASE を付ける。この関数は、_WORST_CASE を付ける前の名前を作る。
+// 点検用のデータの変数の名前は、ふだんのデータの変数の名前(例: MEMBERS)に _WORST_CASE を付けた名前(例: MEMBERS_WORST_CASE)とする。ふだんのデータが変数の名前を持たないとき(「プロジェクトがない」を含む)は、ふだんのデータのファイルの名前(「プロジェクトがない」は部品の名前)の、英数字以外の文字を _ に替え、数字で始まるときは先頭に _ を追加した名前に、_WORST_CASE を付ける。この関数は、_WORST_CASE を付ける前の名前を作る。
 // この文書の「プロジェクトがある」は、ふだんのデータを別のファイルに持つことを指し、「プロジェクトがない」は、ふだんのデータを対象のファイルの中に持つことを指す。package.json があるかどうかとは関係しない。
 function nameFromFile(name) {
   // 識別子に使える文字だけにするため。
@@ -147,7 +147,7 @@ function lineIndexOf(starts, off) {
   while (k + 1 < starts.length && starts[k + 1] <= off) k++;
   return k;
 }
-// edits: [{ start, end, text }](元の文字の位置)。start === end で行の頭の位置は、その行の前に text(改行で終わる)を足す。
+// edits: [{ start, end, text }](元の文字の位置)。start === end で行の頭の位置は、その行の前に text(改行で終わる)を追加する。
 function applyEdits(text, edits) {
   // 後ろから適用して、前の書き換えの位置がずれないようにするため。
   const sorted = edits.slice().sort((a, b) => b.start - a.start);
@@ -155,7 +155,7 @@ function applyEdits(text, edits) {
   for (const e of sorted) out = out.slice(0, e.start) + e.text + out.slice(e.end);
   return out;
 }
-// 元と書き換えた全文を行で突き合わせ、決まった行(書き換える範囲の行と、足す位置)のほかが 1 行も変わっていないことを確かめる。外れたら Error を投げる。
+// 元と書き換えた全文を行で突き合わせ、決まった行(書き換える範囲の行と、追加する位置)のほかが 1 行も変わっていないことを確かめる。外れたら Error を投げる。
 function verifyEdits(orig, next, edits) {
   const o = orig.split('\n'), starts = lineStarts(orig);
   const plan = new Map();
@@ -174,7 +174,7 @@ function verifyEdits(orig, next, edits) {
   const bad = (k, why) => { throw new Error('元の ' + (k + 1) + ' 行目の付近が決まった行と違う(' + why + ')'); };
   for (let k = 0; k < o.length;) {
     const ins = plan.get('i' + k);
-    if (ins) { for (const l of ins.insert) { if (n[j] !== l) bad(k, '足した行が違う'); j++; } }
+    if (ins) { for (const l of ins.insert) { if (n[j] !== l) bad(k, '追加した行が違う'); j++; } }
     const rep = plan.get('r' + k);
     if (rep) {
       for (const l of rep.expected) { if (n[j] !== l) bad(k, '書き換えた行が違う'); j++; }
@@ -231,7 +231,7 @@ async function buildWindowProject(ev, text, ctx) {
   // クエリと # を除いて読み込み先を比べるため。
   const base = path.basename(sc.src.split(/[?#]/)[0]);
   if (base !== path.basename(ctx.dataFile)) return { error: '<script src> が、ふだんのデータのファイル ' + path.basename(ctx.dataFile) + ' を指さない' };
-  // 足す行を同じ字下げで揃えるため。
+  // 追加する行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(line)[0];
   const abs = path.resolve(ctx.cwd, ev.file);
   const N = ctx.name, E = ctx.enabled('plain');
@@ -242,7 +242,7 @@ async function buildWindowProject(ev, text, ctx) {
   ].map(l => indent + l).join('\n') + '\n';
   const starts = lineStarts(text);
   const at = ev.line < starts.length ? starts[ev.line] : text.length;
-  return { edits: [{ start: at, end: at, text: at === text.length && !text.endsWith('\n') ? '\n' + added.slice(0, -1) : added }], change: '行 ' + ev.line + ' の <script src> の直後に、worst-case-switch.js と点検用のデータと worstCasePick の 3 行を足す' };
+  return { edits: [{ start: at, end: at, text: at === text.length && !text.endsWith('\n') ? '\n' + added.slice(0, -1) : added }], change: '行 ' + ev.line + ' の <script src> の直後に、worst-case-switch.js と点検用のデータと worstCasePick の 3 行を追加する' };
 }
 
 // 根拠の行から始まる静的な import の文を、es-module-lexer の結果(importStart、importEnd、specifier、start)から取る。
@@ -290,7 +290,7 @@ async function buildImport(ev, text, ctx, form) {
     normalClause = '{ ' + specs.map(s => (s === pick ? s.imported + ' as ' + binding + '_NORMAL' : s.raw)).join(', ') + ' }';
     worstClause = form === '--json' ? nameImported + '_WORST_CASE' : '{ ' + nameImported + '_WORST_CASE }';
   } else return { error: 'import の中身が、既定の import か名前付きの import でない' };
-  // 足す行を同じ字下げで揃えるため。
+  // 追加する行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(text.slice(starts[ev.line - 1]))[0];
   const semi = ';';
   const E = ctx.enabled('bundler');
@@ -332,11 +332,11 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
   const edits = [{ start: idx, end: close + 1, text: expr }];
   const extra = [];
   if (isModule && host) {
-    // type="module" の <script> の中身の先頭に、import を 1 行足す。
+    // type="module" の <script> の中身の先頭に、import を 1 行追加する。
     const q = '"';
     const nl = text[host.contentStart] === '\n';
     const at = host.contentStart + (nl ? 1 : 0);
-    // 足す import の行を、script の中身の最初の行と同じ字下げにするため。
+    // 追加する import の行を、script の中身の最初の行と同じ字下げにするため。
     const indent = nl ? /^[ \t]*/.exec(text.slice(at))[0] : '';
     extra.push({ file: abs, edit: { start: at, end: at, text: indent + 'import ' + q + relImport(abs, ctx.switchPath) + q + ';\n' } });
   } else if (isModule) {
@@ -353,13 +353,13 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
       const hs = lineStarts(html);
       // クエリと # を除いた名前で、読み込む入口を特定するため。
       const hit = (await scriptsOf(html)).find(s => s.src && path.basename(s.src.split(/[?#]/)[0]) === path.basename(abs));
-      // 最初に見つかった入口だけを使い、足す行をその行の字下げに揃えるため。
+      // 最初に見つかった入口だけを使い、追加する行をその行の字下げに揃えるため。
       if (hit) { const at = hs[hit.startLine - 1]; found = { entry, at, indent: /^\s*/.exec(html.slice(at))[0] }; break; }
     }
     if (!found) return { error: 'fetch を持つファイルを読み込む入口の <script src> が見つからない' };
     extra.push({ file: found.entry, edit: { start: found.at, end: found.at, text: found.indent + '<script src="' + rel(found.entry, ctx.switchPath) + '"></script>\n' }, html: true });
   }
-  return { edits, extra, change: '行 ' + ev.line + ' の fetch の式 1 つを、点検用のデータを読む式に替える' + (isModule ? '。先頭に worst-case-switch.js の import を 1 行足す' : '。読み込む <script src> の直前に worst-case-switch.js の script を 1 行足す') };
+  return { edits, extra, change: '行 ' + ev.line + ' の fetch の式 1 つを、点検用のデータを読む式に替える' + (isModule ? '。先頭に worst-case-switch.js の import を 1 行追加する' : '。読み込む <script src> の直前に worst-case-switch.js の script を 1 行追加する') };
 }
 // 拡張子 .htm と .html を大文字小文字によらず HTML のファイルとするため。
 function isHtml(abs) { return /\.html?$/i.test(abs); }
@@ -394,10 +394,10 @@ async function buildNoProject(ev, text, ctx) {
   if (def.kind === 'window' || (def.kind === 'var' && global)) {
     const tagLine = lineIndexOf(starts, closeTag);
     const at = tagLine + 1 < starts.length ? starts[tagLine + 1] : text.length;
-    // 足す行を同じ字下げで揃えるため。
+    // 追加する行を同じ字下げで揃えるため。
     const indent = /^\s*/.exec(text.slice(starts[tagLine]))[0];
     const added = ['<script src="' + swRel + '"></script>', '<script src="' + dtRel + '"></script>', '<script>window.' + N + ' = worstCasePick(window.' + N + ', window.' + N + '_WORST_CASE, ' + E + ');</script>'].map(l => indent + l).join('\n') + '\n';
-    return { edits: [{ start: at, end: at, text: added }], dataName: N, change: '行 ' + (lineIndexOf(starts, closeTag) + 1) + ' の </script> の直後に、worst-case-switch.js と点検用のデータと worstCasePick の 3 行を足す' };
+    return { edits: [{ start: at, end: at, text: added }], dataName: N, change: '行 ' + (lineIndexOf(starts, closeTag) + 1) + ' の </script> の直後に、worst-case-switch.js と点検用のデータと worstCasePick の 3 行を追加する' };
   }
   // const、let、関数の中の変数: 定義の右辺の式 1 つを worstCasePick(...) に替える。
   const eq = text.indexOf('=', text.indexOf(def.name, pos) + def.name.length);
@@ -410,7 +410,7 @@ async function buildNoProject(ev, text, ctx) {
   const rhs = text.slice(rs, re).replace(/\s+$/, '');
   if (!rhs) return { error: '定義の右辺の式がない' };
   const tagStartLine = lineIndexOf(starts, openTag);
-  // 足す行を同じ字下げで揃えるため。
+  // 追加する行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(text.slice(starts[tagStartLine]))[0];
   return {
     edits: [
@@ -418,7 +418,7 @@ async function buildNoProject(ev, text, ctx) {
       { start: rs, end: rs + rhs.length, text: 'worstCasePick(' + rhs + ', window.' + N + '_WORST_CASE, ' + E + ')' },
     ],
     dataName: N,
-    change: '行 ' + ev.line + ' の定義の右辺の式 1 つを worstCasePick(...) に替え、その <script> の直前に worst-case-switch.js と点検用のデータの script を 2 行足す',
+    change: '行 ' + ev.line + ' の定義の右辺の式 1 つを worstCasePick(...) に替え、その <script> の直前に worst-case-switch.js と点検用のデータの script を 2 行追加する',
   };
 }
 
@@ -516,7 +516,7 @@ async function run(opts) {
       else {
         f.edits.push(...r.edits); f.changes.push(r.change);
         if (r.dataName && form === '--module') dataName = r.dataName;
-        for (const x of r.extra || []) { const g = x.file === abs ? f : getFile(x.file); g.edits.push(x.edit); g.changes.push(x.html ? '読み込む <script src> の直前に、worst-case-switch.js の script を 1 行足す' : '先頭に worst-case-switch.js の import を 1 行足す'); }
+        for (const x of r.extra || []) { const g = x.file === abs ? f : getFile(x.file); g.edits.push(x.edit); g.changes.push(x.html ? '読み込む <script src> の直前に、worst-case-switch.js の script を 1 行追加する' : '先頭に worst-case-switch.js の import を 1 行追加する'); }
       }
     }
   }

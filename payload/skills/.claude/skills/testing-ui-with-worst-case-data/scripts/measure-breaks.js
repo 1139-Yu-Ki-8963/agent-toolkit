@@ -681,7 +681,7 @@ function replaceRows(json, rowsPath, rows) {
   return json;
 }
 
-// api.path に当たる要求の応答を、状態の行に替えて返す道を、ページに付ける。替えられない応答は、そのまま返し、理由を errors に足す。
+// api.path に当たる要求の応答を、状態の行に替えて返す道を、ページに付ける。替えられない応答は、そのまま返し、理由を errors に追加する。
 async function routeApi(page, api, rows, errors) {
   await page.route(u => u.pathname === api.path, async route => {
     try {
@@ -850,7 +850,7 @@ function readLabels(outDir) {
 }
 
 // 5 つの条件と 6 つのデータの状態の 30 通りで開いたページを測る。c.name がなければ、nameWith で画面の名前を決め、各 run の name に書く。visit は、条件と状態のページを開き、渡した関数を呼ぶ。
-// opt.conditions は測る条件の名前の配列(なければ 5 つ)、opt.rows は rowStrings の戻り値、opt.rejected は DB が受け付けなかった行の配列(visit が足していく)、opt.labels は項目の画面に出す名前の一覧(なければ c.outDir の items.json)。c.scope がなければ、点検する範囲を決める。
+// opt.conditions は測る条件の名前の配列(なければ 5 つ)、opt.rows は rowStrings の戻り値、opt.rejected は DB が受け付けなかった行の配列(visit が追加していく)、opt.labels は項目の画面に出す名前の一覧(なければ c.outDir の items.json)。c.scope がなければ、点検する範囲を決める。
 // 点検する範囲の見える列の見出しに、labels にないものがあれば、「止まる: 項目にない見出し <一覧>」の Error(stop が true)を投げる。
 async function measureWith(c, visit, opt) {
   const { conditions, rows = [], rejected = [] } = opt || {};
@@ -1089,8 +1089,8 @@ function hasTool(tools, which) {
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
 const NEXT_SANDBOX = 'Claude Code の サンドボックス の中で「listen EPERM」か Chromium の起動の失敗が出るときは、サンドボックス の外で実行してから、もう一度実行する。';
 const NEXT_FONT = '`SKILL.md` の「## 前提ツール」の章の「書体の入れ方:」の表の、実行している OS の行を読み、行にコマンドがあれば、そのコマンドで日本語と絵文字の書体を入れる。行が「なし」の OS では、描けない文字が、画面のどの値から来たかを対象のファイルで確かめる。そのあとで、もう一度実行する。';
-const NEXT_MEASURE = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に足して step 4-5 から実行し直す。標準エラーが「点検用のデータの画面が描かれない」のときは、`items-facts.json` の `stops` の答えを、値なしで描く処理が止まる行の根拠で確かめ直して step 4-5 から実行し直すか、部品がその値の形で止まらないように直すか、その画面を対象のパスから外してから、もう一度実行する。開発サーバーの URL を添えたときは、そのサーバーが動いていて URL を開けるかを確かめ、ふだんのデータで画面が描かれることをブラウザで確かめてから、もう一度実行する。点検の道が「API」で、標準エラーが「ログインの状態で画面を開けない」のときは、プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。' + NEXT_SANDBOX;
-const NEXT_FACTS = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に足して step 4-5 から実行し直す。「設定ごとに点検する範囲が違う」のときは、依頼の文に点検する範囲を書く。そのあとで、もう一度実行する。';
+const NEXT_MEASURE = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に追加して step 4-5 から実行し直す。標準エラーが「点検用のデータの画面が描かれない」のときは、`items-facts.json` の `stops` の答えを、値なしで描く処理が止まる行の根拠で確かめ直して step 4-5 から実行し直すか、部品がその値の形で止まらないように直すか、その画面を対象のパスから外してから、もう一度実行する。開発サーバーの URL を添えたときは、そのサーバーが動いていて URL を開けるかを確かめ、ふだんのデータで画面が描かれることをブラウザで確かめてから、もう一度実行する。点検の道が「API」で、標準エラーが「ログインの状態で画面を開けない」のときは、プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。' + NEXT_SANDBOX;
+const NEXT_FACTS = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に追加して step 4-5 から実行し直す。「設定ごとに点検する範囲が違う」のときは、依頼の文に点検する範囲を書く。そのあとで、もう一度実行する。';
 function stopLines(reason, next) { process.stderr.write('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n'); }
 function firstLine(e) { return String(e.message).split('\n')[0]; }
 // --capture の止まり方ごとの理由とユーザーが次にすること。止まり方は、capture が投げる Error の文で見分ける。

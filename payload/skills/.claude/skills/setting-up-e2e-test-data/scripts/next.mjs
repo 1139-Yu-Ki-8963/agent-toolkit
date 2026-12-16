@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 進め役として、assets/進め役/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す
 // 引数: "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...(値が [ か { で始まるときは JSON として読む)。テストのときだけ、環境変数 SETTING_UP_E2E_SKILL_DIR で、スクリプトを読むスキルのフォルダを差し替える
-// 読むもの: <一時フォルダのパス>/進め役の値.json、一時フォルダの決める手順の結果の JSON(調べた結果.json、準備情報.json、足す利用者とデータの決定.json)、各 step のスクリプトの出力
+// 読むもの: <一時フォルダのパス>/進め役の値.json、一時フォルダの決める手順の結果の JSON(調べた結果.json、準備情報.json、追加する利用者とデータの決定.json)、各 step のスクリプトの出力
 // 書くもの: <一時フォルダのパス>/進め役の値.json(step 9-5 で一時フォルダを消したあとは書かない)、各 step のスクリプトが書くもの。標準出力に JSON({"次の step", "値", "実行したコマンド", "表示"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は SKILL.md の step で止まった。1 は中止した。2 は呼び出しの誤り(SKILL.md の step の番号か、流れ.md にない番号を渡した、値かファイルが足りない。標準エラーに、足りない値の名前と渡し方)
 import fs from 'node:fs';
@@ -103,15 +103,15 @@ function makeCtx(tmp, values) {
       return v.startsWith(head) ? ['--browsers-path', v.slice(head.length)] : [];
     },
     get addUserNames() {
-      let v = values['足す利用者の一覧'];
+      let v = values['追加する利用者の一覧'];
       if (v === undefined) {
-        const p = tmpFile('足す利用者とデータの決定.json');
-        if (!fs.existsSync(p)) throw needValue('足す利用者の一覧');
+        const p = tmpFile('追加する利用者とデータの決定.json');
+        if (!fs.existsSync(p)) throw needValue('追加する利用者の一覧');
         v = readJson(p);
       }
-      if (v && !Array.isArray(v) && typeof v === 'object') v = v['足す利用者'] ?? [];
+      if (v && !Array.isArray(v) && typeof v === 'object') v = v['追加する利用者'] ?? [];
       if (typeof v === 'string') v = v.split(/[\s、,]+/).filter(Boolean);
-      if (!Array.isArray(v)) throw needValue('足す利用者の一覧');
+      if (!Array.isArray(v)) throw needValue('追加する利用者の一覧');
       return v.map((x) => (typeof x === 'string' ? x : x?.名前)).filter(Boolean);
     },
     // 書く先のパスを、<e2e> の中なら <e2e> からの / 区切りの相対パスに、外なら絶対パスにそろえる
@@ -480,7 +480,7 @@ function main(argv) {
     try { values = readJson(valuesFile); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
   }
   const ctx = makeCtx(tmp, values);
-  // 「書く先の比べた結果に加える」は、SKILL.md の step が実行したスクリプトの比べた結果({パス: 「同じ」「違う」「ない」「この実行で書いた」})で、置き換えずに足す
+  // 「書く先の比べた結果に加える」は、SKILL.md の step が実行したスクリプトの比べた結果({パス: 「同じ」「違う」「ない」「この実行で書いた」})で、置き換えずに追加する
   for (const [k, v] of sets) {
     if (k === '書く先の比べた結果に加える' && v && typeof v === 'object') for (const [pth, st] of Object.entries(v)) ctx.merge(pth, st);
     else ctx.set(k, v);

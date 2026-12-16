@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの md の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
-// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]。足した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
+// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]。追加した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
 // 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの md
 // 書くもの: なし(<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけを JSON で標準出力に出し、除いた利用者の行を標準エラーにも出す)
 // 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
-// --generated-only のときは、generatedFile、generated と、generated.env の行の problems だけを出す(ユーザーが足した利用者のファイルを書いたあとに確かめ直すため)。
+// --generated-only のときは、generatedFile、generated と、generated.env の行の problems だけを出す(ユーザーが追加した利用者のファイルを書いたあとに確かめ直すため)。
 // テストケースの md を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
 // users.env の利用者のうち、ID、ROLE、PASSWORD の 3 行がそろわない(行がないか、値が空の)利用者は、使わないので除く。除いた利用者ごとに、「除いた利用者: <名前>。足りない行: <E2E_USER_<名前>_ID などを読点で並べたもの>」の行を出す。
 // 出力の roles は、users.env の _ROLE の値の一覧(重ねない)とする。
@@ -130,14 +130,14 @@ export function inspectSecrets(e2eDir, mdPath) {
   const missingRoles = [];
   const undecidedRoles = [];
   const keysFor = (role) => users.filter((u) => u.role === role).map((u) => u.key);
-  // 括弧の全角と半角だけが違う _ROLE の利用者がいる役割は、利用者を足さずに知らせるため、missingRoles と分ける
+  // 括弧の全角と半角だけが違う _ROLE の利用者がいる役割は、利用者を追加せずに知らせるため、missingRoles と分ける
   const half = (s) => s.replaceAll('（', '(').replaceAll('）', ')');
   const widthByRole = {};
   for (const name of namesInMd(fs.readFileSync(mdPath, 'utf8'))) {
-    // 仮-<番号> を持つ、決めていない呼び名に利用者を足さないため
+    // 仮-<番号> を持つ、決めていない呼び名に利用者を追加しないため
     if (/仮-\d+/.test(name)) { undecidedRoles.push(name); continue; }
     // 呼び名のままの _ROLE の利用者がいないときは、「A か B」の呼び名を、括弧の外の「か」で分けた役割ごとに見る。
-    // 呼び名の全体が括弧の幅だけ違うときは、分けない。分けると、同じ利用者がいるのに役割ごとに足してしまう。
+    // 呼び名の全体が括弧の幅だけ違うときは、分けない。分けると、同じ利用者がいるのに役割ごとに追加してしまう。
     const whole = keysFor(name).length > 0 || users.some((u) => u.role && half(u.role) === half(name));
     const parts = whole ? [name] : splitOutside(name, 'か').filter(Boolean);
     roleUsers[name] = [...new Set(parts.flatMap(keysFor))];

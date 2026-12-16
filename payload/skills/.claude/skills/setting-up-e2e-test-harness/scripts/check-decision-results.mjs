@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、起動済みの環境の使い方の答え、足す利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
+// 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、起動済みの環境の使い方の答え、追加する利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
 // 引数: <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](running は 4 つ目に、元の md の代わりに準備情報の下書き <一時フォルダのパス>/準備情報.json を渡す。needs と plan と draft と inspect と matching は元の md が要る。add と status は、テストケースの md を扱う呼び出し(setting-up-e2e-test-data)だけが元の md を渡す)
 // 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(JSON として読めることだけ)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
 // 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出し、外れたときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す)
@@ -18,8 +18,8 @@ export const SHAPES = {
   survey: {},
   needs: { 所属なしの値: 'なし', 決めていない行の根拠の頭: 'テストケースが役割か所属を決めていない。' },
   add: {
-    種類: ['データ', '既にある利用者', '足した利用者'],
-    手段: ['アプリの管理の画面', '初期データの仕組み', 'データベース', '足せない', UNDECIDED],
+    種類: ['データ', '既にある利用者', '追加した利用者'],
+    手段: ['アプリの管理の画面', '初期データの仕組み', 'データベース', '追加できない', UNDECIDED],
     名前の形: '^E2E_[A-Z0-9_]+$',
   },
   running: { 答え: ['使う', '使わない', '聞く', '聞けない', UNDECIDED], 引用の要る答え: ['使う', '使わない'] },
@@ -58,7 +58,7 @@ const PASSWORD_MARK = '<パスワードの字>';
 const ABORTS = {
   survey: ['調べた結果', 'テストケースの md か、アプリの標準の文書の置き場'],
   needs: ['要る利用者とデータの決定', '元のテストケースの md の行の前提条件'],
-  add: ['足す利用者とデータの決定', 'secrets/users.env の利用者か、元のテストケースの md の前提条件か、アプリの seed のファイル'],
+  add: ['追加する利用者とデータの決定', 'secrets/users.env の利用者か、元のテストケースの md の前提条件か、アプリの seed のファイル'],
   plan: ['テストデータの計画の結果', '元のテストケースの md の行か、アプリのコード'],
   prep: ['準備のファイルの決定', '準備のファイル'],
   status: ['準備の確かめの結果の決定', 'work/results/setup/ と work/results/prep/ の report.json と trace.md'],
@@ -81,7 +81,7 @@ export function mdIds(mdText) {
   return ids;
 }
 
-// 外れた箇所の 1 行を足す。where は直す箇所(結果の JSON の欄か行)、what は外れた中身、fix は直し方
+// 外れた箇所の 1 行を追加する。where は直す箇所(結果の JSON の欄か行)、what は外れた中身、fix は直し方
 const ng = (errors, where, what, fix) => errors.push(`${where}: ${what}(直し方: ${fix})`);
 
 // 根拠 { file, line, quote } の行が、quote の文字を持つかを確かめる。伏せた字を含む引用は、伏せた字で分けた部分がすべて行にあればよい
@@ -158,23 +158,23 @@ function checkNeeds(r, ids, md, errors) {
   });
 }
 
-// 足す利用者とデータの決定を、secrets の 2 つのファイルの利用者と、元の md の呼び名と、根拠の引用で確かめる。ids は元の md を渡したときだけ元の md の ID、渡さないときは null
+// 追加する利用者とデータの決定を、secrets の 2 つのファイルの利用者と、元の md の呼び名と、根拠の引用で確かめる。ids は元の md を渡したときだけ元の md の ID、渡さないときは null
 function checkAdd(r, repo, ids, md, mdPath, errors) {
   const S = SHAPES.add;
-  for (const k of ['足す利用者', '足さない役割', '足すもの']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
+  for (const k of ['追加する利用者', '追加しない役割', '追加するもの']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
   if (errors.length > 0) return;
   // 利用者の名前と呼び名は、secrets の 2 つのファイルを読んで決めるので、結果の JSON の写しでなく、ファイルから確かめる
   const found = inspectSecrets(path.join(repo, 'e2e'), ids === null ? undefined : mdPath);
   const known = new Set([...found.users, ...found.generated]);
   const missing = found.missingRoles ?? [];
   const undecided = found.undecidedRoles ?? [];
-  if (ids === null && r.足す利用者.length > 0) ng(errors, '足す利用者', '元の md を渡していないのに、足す利用者がある', '足す利用者を空の配列にする');
+  if (ids === null && r.追加する利用者.length > 0) ng(errors, '追加する利用者', '元の md を渡していないのに、追加する利用者がある', '追加する利用者を空の配列にする');
   const seen = new Set();
-  r.足す利用者.forEach((u, i) => {
-    const where = `足す利用者[${i}]`;
+  r.追加する利用者.forEach((u, i) => {
+    const where = `追加する利用者[${i}]`;
     if (typeof u.名前 !== 'string' || !new RegExp(S.名前の形).test(u.名前)) ng(errors, where, `名前「${u.名前}」が E2E_ で始まる英大文字と数字と _ の字でない`, '名前を、E2E_<役割を表す短い英語の大文字> にする');
     else {
-      if (seen.has(u.名前)) ng(errors, where, `名前 ${u.名前} が、ほかの足す利用者と同じ`, '名前を、互いに違う字にする');
+      if (seen.has(u.名前)) ng(errors, where, `名前 ${u.名前} が、ほかの追加する利用者と同じ`, '名前を、互いに違う字にする');
       if (known.has(u.名前)) ng(errors, where, `名前 ${u.名前} が、secrets/users.env か secrets/generated.env の利用者と同じ`, '名前を、secrets の 2 つのファイルにない字にする');
       seen.add(u.名前);
     }
@@ -182,17 +182,17 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
     else if (ids !== null && !missing.includes(u.呼び名)) ng(errors, where, `呼び名「${u.呼び名}」が、secrets のファイルに利用者のいない役割(${missing.join('、') || 'なし'})にない`, '呼び名を、利用者のいない役割にするか、この行を消す');
     if (undecided.includes(u.呼び名)) ng(errors, where, `呼び名「${u.呼び名}」は、テストケースが利用者を決めていない(仮-番号を持つ)呼び名`, 'この行を消す');
   });
-  r.足さない役割.forEach((x, i) => {
-    const where = `足さない役割[${i}]`;
-    if (!text(x.呼び名)) ng(errors, where, '呼び名が空', '呼び名を、足さない役割の呼び名にする');
-    if (!text(x.理由)) ng(errors, where, '理由が空か「なし」', '理由に、足さない理由(アカウント.addMethod が「足せない: 」で始まるか、テストケースがパスワードを字のまま書く呼び名)を書く');
+  r.追加しない役割.forEach((x, i) => {
+    const where = `追加しない役割[${i}]`;
+    if (!text(x.呼び名)) ng(errors, where, '呼び名が空', '呼び名を、追加しない役割の呼び名にする');
+    if (!text(x.理由)) ng(errors, where, '理由が空か「なし」', '理由に、追加しない理由(アカウント.addMethod が「追加できない: 」で始まるか、テストケースがパスワードを字のまま書く呼び名)を書く');
   });
-  const covered = new Set([...r.足す利用者.map((u) => u.呼び名), ...r.足さない役割.map((x) => x.呼び名)]);
-  if (ids !== null) for (const role of missing) if (!covered.has(role)) ng(errors, '足す利用者', `利用者のいない役割「${role}」が、足す利用者にも足さない役割にもない`, `「${role}」を、名前との組で足す利用者に入れるか、理由を添えて足さない役割に入れる`);
+  const covered = new Set([...r.追加する利用者.map((u) => u.呼び名), ...r.追加しない役割.map((x) => x.呼び名)]);
+  if (ids !== null) for (const role of missing) if (!covered.has(role)) ng(errors, '追加する利用者', `利用者のいない役割「${role}」が、追加する利用者にも追加しない役割にもない`, `「${role}」を、名前との組で追加する利用者に入れるか、理由を添えて追加しない役割に入れる`);
   const kinds = S.種類;
   const ways = S.手段.filter((k) => k !== UNDECIDED);
-  r.足すもの.forEach((x, i) => {
-    const where = `足すもの[${i}]`;
+  r.追加するもの.forEach((x, i) => {
+    const where = `追加するもの[${i}]`;
     if (!kinds.includes(x.種類)) { ng(errors, where, `種類が ${kinds.join('か')} でない`, `種類を ${kinds.join('か')} にする`); return; }
     if (!S.手段.includes(x.手段)) { ng(errors, where, `手段が ${ways.join('、')} のどれでもない`, `手段を ${ways.join('、')} のどれかにする`); return; }
     if (x.種類 === 'データ') {
@@ -206,11 +206,11 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
       if (!Array.isArray(x.ID) || (ids !== null && x.ID.some((v) => !ids.includes(v))) || (ids === null && x.ID.length > 0)) ng(errors, where, '欄「ID」が、元の md の ID の配列か空の配列でない', '欄「ID」を、その利用者を使う行の ID の配列か空の配列にする');
       if (x.種類 === '既にある利用者') {
         if (!found.users.includes(x.中身)) ng(errors, where, `既にある利用者 ${x.中身} が、secrets/users.env の利用者にない`, '中身を、secrets/users.env の利用者の <名前> にする');
-        if (x.手段 !== '初期データの仕組み' && x.手段 !== '足せない') ng(errors, where, `既にある利用者を、パスワードを書く手段「${x.手段}」で足す`, '手段を「初期データの仕組み」(seed のファイルをそのまま流す)か「足せない」にする');
-      } else if (!found.generated.includes(x.中身)) ng(errors, where, `足した利用者 ${x.中身} が、secrets/generated.env の利用者にない`, '中身を、secrets/generated.env の利用者の <名前> にする');
+        if (x.手段 !== '初期データの仕組み' && x.手段 !== '追加できない') ng(errors, where, `既にある利用者を、パスワードを書く手段「${x.手段}」で追加する`, '手段を「初期データの仕組み」(seed のファイルをそのまま流す)か「追加できない」にする');
+      } else if (!found.generated.includes(x.中身)) ng(errors, where, `追加した利用者 ${x.中身} が、secrets/generated.env の利用者にない`, '中身を、secrets/generated.env の利用者の <名前> にする');
     }
-    if (x.手段 === '足せない') { if (!text(x.理由)) ng(errors, where, '手段が「足せない」なのに、理由が空か「なし」', '理由に、3 つの手段のどれでも足せない理由を書く'); return; }
-    if (!text(x.コマンド)) ng(errors, where, 'コマンドが空か「なし」', 'コマンドに、足す手段で実行するコマンドを書く');
+    if (x.手段 === '追加できない') { if (!text(x.理由)) ng(errors, where, '手段が「追加できない」なのに、理由が空か「なし」', '理由に、3 つの手段のどれでも追加できない理由を書く'); return; }
+    if (!text(x.コマンド)) ng(errors, where, 'コマンドが空か「なし」', 'コマンドに、追加する手段で実行するコマンドを書く');
     checkEvidence(x.根拠, repo, `${where} の根拠`, errors);
   });
 }
@@ -320,8 +320,8 @@ function checkStatus(r, repo, ids, errors) {
     if (S.確認の状態.includes(c.ログインできる) && (c.ログインできる === 'できている') !== login) ng(errors, '確認の方法.ログインできる', 'ログインできるの状態が、欄「利用者」の合格と食い違う', `ログインできるを「${login ? 'できている' : 'まだ'}」にする(「できている」は、利用者が 1 件以上あり、すべての合格が「はい」のとき)`);
     if (S.確認の状態.includes(c['DB の操作ができる']) && (c['DB の操作ができる'] === 'できている') !== (r['DB の操作'] === 'はい')) ng(errors, '確認の方法.DB の操作ができる', 'DB の操作ができるの状態が、欄「DB の操作」と食い違う', `DB の操作ができるを「${r['DB の操作'] === 'はい' ? 'できている' : 'まだ'}」にする`);
   }
-  if (!S.委任.includes(r.利用者の足し方の委任が要るか)) ng(errors, '利用者の足し方の委任が要るか', '値が「要る」か「要らない」でない', '値を「要る」か「要らない」にする');
-  else if (r.利用者の足し方の委任が要るか === '要る' && !r.利用者.some((u) => String(u.名前).startsWith('E2E_') && u.合格 === 'いいえ')) ng(errors, '利用者の足し方の委任が要るか', '「要る」なのに、名前が E2E_ で始まる利用者のログインが落ちていない', '値を「要らない」にするか、落ちた E2E_ の利用者の合格を「いいえ」にする');
+  if (!S.委任.includes(r.利用者の追加の仕方の委任が要るか)) ng(errors, '利用者の追加の仕方の委任が要るか', '値が「要る」か「要らない」でない', '値を「要る」か「要らない」にする');
+  else if (r.利用者の追加の仕方の委任が要るか === '要る' && !r.利用者.some((u) => String(u.名前).startsWith('E2E_') && u.合格 === 'いいえ')) ng(errors, '利用者の追加の仕方の委任が要るか', '「要る」なのに、名前が E2E_ で始まる利用者のログインが落ちていない', '値を「要らない」にするか、落ちた E2E_ の利用者の合格を「いいえ」にする');
   r.環境の不足.forEach((x, i) => {
     const where = `環境の不足[${i}]`;
     const names = r.利用者.map((u) => u.名前);
@@ -336,7 +336,7 @@ function checkStatus(r, repo, ids, errors) {
     if (x.根拠 !== 'なし') checkEvidence(x.根拠, repo, `${where} の根拠`, errors);
   });
   const failed = r.利用者.some((u) => u.合格 === 'いいえ') || r.要るデータの行.some((d) => d.合格 === 'いいえ') || r['DB の操作'] === 'いいえ';
-  if (failed && r.環境の不足.length === 0 && r.準備の確かめの違反.length === 0 && r.利用者の足し方の委任が要るか !== '要る') ng(errors, '準備の確かめの違反', '合格が「いいえ」のテストがあるのに、環境の不足も準備の確かめの違反もなく、委任も「要らない」', '落ちたテストを、環境の不足か準備の確かめの違反に入れるか、委任を「要る」にする');
+  if (failed && r.環境の不足.length === 0 && r.準備の確かめの違反.length === 0 && r.利用者の追加の仕方の委任が要るか !== '要る') ng(errors, '準備の確かめの違反', '合格が「いいえ」のテストがあるのに、環境の不足も準備の確かめの違反もなく、委任も「要らない」', '落ちたテストを、環境の不足か準備の確かめの違反に入れるか、委任を「要る」にする');
 }
 
 // 落ちた試しの点検の決定を、元の md、準備情報の DB の種類、trace.md の根拠と、欄の間の食い違いで確かめる
@@ -405,8 +405,8 @@ function checkMatching(r, ids, md, errors) {
     if (!S.つながり.includes(x.つながり)) ng(errors, where, `つながりが ${pick(S.つながり).join('、')} のどれでもない`, 'つながりを、判定の結果の多数か、つながる前の行が「なし」の行は「なし」にする');
     if (!text(x.根拠)) ng(errors, where, '根拠が空か「なし」', '根拠に、設計書のファイルと行か、判定者の根拠か、試しのテストの名前を書く');
     if ((kinds.includes('不一致') || kinds.includes('できない')) && !text(x.アプリの実際)) ng(errors, where, '種類が不一致かできないなのに、アプリの実際が空か「なし」', 'アプリの実際に、アプリが実際にする振る舞いを書く');
-    if (x.つながり === '合わない' && !proposed.has(x.ID)) ng(errors, where, 'つながりが「合わない」なのに、同じ ID の提案がない', '提案に、前提条件の「データ:」の文を元の文にした同じ ID の行を足す');
-    if (kinds.includes('値を決めていない') && !proposed.has(x.ID)) ng(errors, where, '種類が「値を決めていない」なのに、同じ ID の提案がない', '提案に、値を決めていない文を元の文にした同じ ID の行を足す');
+    if (x.つながり === '合わない' && !proposed.has(x.ID)) ng(errors, where, 'つながりが「合わない」なのに、同じ ID の提案がない', '提案に、前提条件の「データ:」の文を元の文にした同じ ID の行を追加する');
+    if (kinds.includes('値を決めていない') && !proposed.has(x.ID)) ng(errors, where, '種類が「値を決めていない」なのに、同じ ID の提案がない', '提案に、値を決めていない文を元の文にした同じ ID の行を追加する');
   }
   r.提案.forEach((x, i) => {
     const where = `提案[${i}]`;
@@ -430,7 +430,7 @@ export function check(kind, repo, result, ids, md = '', mdPath = undefined) {
   const undecided = [];
   findUndecided(result, '', undecided);
   if (undecided.length > 0) {
-    for (const w of undecided) ng(errors, w, `値が「${UNDECIDED}」で、決めていない`, '決めるのに要る材料(テストケースの md、アプリのコード、アプリの文書)を足して、決める step からやり直す');
+    for (const w of undecided) ng(errors, w, `値が「${UNDECIDED}」で、決めていない`, '決めるのに要る材料(テストケースの md、アプリのコード、アプリの文書)を追加して、決める step からやり直す');
     return errors;
   }
   if (kind === 'survey') checkSurvey(result, repo, errors);

@@ -28,9 +28,9 @@ const write = (name, change) => {
 const e2e = path.join(tmp, 'e2e');
 fs.mkdirSync(path.join(e2e, 'secrets'), { recursive: true });
 
-test('login: 足せる形は 0、足せないで既にある利用者がいれば 3、いなければ 4', () => {
+test('login: 追加できる形は 0、追加できないで既にある利用者がいれば 3、いなければ 4', () => {
   assert.equal(run('login', write('a.json', () => {}), e2e).status, 0);
-  const no = write('b.json', (c) => { c['アカウント'].addMethod.value = '足せない: アプリの標準の文書が利用者を足すことを禁じる'; });
+  const no = write('b.json', (c) => { c['アカウント'].addMethod.value = '追加できない: アプリの標準の文書が利用者を追加することを禁じる'; });
   assert.equal(run('login', no, e2e).status, 4);
   fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), 'E2E_USER_A_ID=a\nE2E_USER_A_ROLE=店員\nE2E_USER_A_PASSWORD=p\n');
   assert.equal(run('login', no, e2e).status, 3);

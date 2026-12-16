@@ -551,7 +551,7 @@ t('DB の道で、前の実行の点検のテストか点検用の関数が残�
   kitAnswers(sb2);
   const r2 = decide(sb2);
   expectAbort(r2, 'kit-app/e2e/lib/data.ts に、前の実行の点検のテストか、点検用の関数が残っている。');
-  assert.ok(r2.err.includes('`lib/` に足した点検用の関数'), r2.err);
+  assert.ok(r2.err.includes('`lib/` に追加した点検用の関数'), r2.err);
 });
 // 前の形の見本(kit-app-legacy)の答え。kit-app と同じ画面を持つ。
 function legacyAnswers(sb) {
@@ -705,7 +705,7 @@ t('画面に値を渡すサーバーのコードの候補に、部品の名前�
   assert.strictEqual(decide(sb).code, 0);
   assert.deepStrictEqual(jr(sb, 'target.json').serverCode, ['kit-app/db/schema.sql', 'kit-app/server/members.py', 'kit-app/server/other.py']);
 });
-// 画面が frontend/ にあり、サーバーが backend/ にあるアプリの見本(split-app)に、準備の一式とリポジトリの印 .git を足す。
+// 画面が frontend/ にあり、サーバーが backend/ にあるアプリの見本(split-app)に、準備の一式とリポジトリの印 .git を追加する。
 function splitApp() {
   const sb = sandbox(['split-app']);
   fs.cpSync(path.join(SAMPLES, 'kit-app/e2e'), path.join(sb.root, 'split-app/e2e'), { recursive: true });

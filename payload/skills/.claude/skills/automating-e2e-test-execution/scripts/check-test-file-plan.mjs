@@ -11,7 +11,7 @@ import { mdIds, writable } from './check-triage-results.mjs';
 
 // 表「テストケースの修正の提案」に、この根拠で始まる行を持つ ID は、実行しない行に入る。
 export const SKIP_REASONS = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない', 'テストケースが値を決めていない'];
-// このスキルが足す提案は、手順か画面の URL の提案だけで、値の提案は setting-up-e2e-test-data が書く。
+// このスキルが追加する提案は、手順か画面の URL の提案だけで、値の提案は setting-up-e2e-test-data が書く。
 export const PROPOSAL_REASONS = SKIP_REASONS.slice(0, 2);
 const OWNER_LINE = layout.projectHeader[1];
 const NEXT_NG = '標準エラーの行が指す箇所を、テストケースの md と突き合わせとテストデータの計画で確かめ、テストのファイルの案を直してから、もう一度実行する。決まらない行は、その行のテストケースを designing-black-box-test-cases で直してから、もう一度依頼する。';
@@ -43,7 +43,7 @@ export function proposalRows(mdText) {
   return rows;
 }
 
-// 案の形と中身を確かめ、外れた箇所の行を errors に足す。ids は元の md の ID、proposals は突き合わせの提案の行(戻ったときが true のときは使わない)。
+// 案の形と中身を確かめ、外れた箇所の行を errors に追加する。ids は元の md の ID、proposals は突き合わせの提案の行(戻ったときが true のときは使わない)。
 export function checkPlan(r, ids, proposals, errors) {
   const stage = r.工程;
   const arr = (name) => {
@@ -72,7 +72,7 @@ export function checkPlan(r, ids, proposals, errors) {
 
   props.forEach((p, k) => {
     const where = `実行しない行の提案[${k}](${p?.ID ?? 'ID なし'})`;
-    if (!skips.includes(p?.ID)) ng(errors, where, `ID「${p?.ID}」が実行しない行にない`, 'その ID を実行しない行に足すか、提案を外す');
+    if (!skips.includes(p?.ID)) ng(errors, where, `ID「${p?.ID}」が実行しない行にない`, 'その ID を実行しない行に追加するか、提案を外す');
     for (const x of ['元の文', '直す案', '根拠']) if (!text(p?.[x])) ng(errors, where, `${x}が空でない文字でない`, `${x}を書く`);
     if (text(p?.根拠) && !PROPOSAL_REASONS.some((s) => p.根拠.startsWith(s))) ng(errors, where, `根拠が「${PROPOSAL_REASONS.join('」か「')}」で始まらない`, `根拠を「${PROPOSAL_REASONS.join('」か「')}」で始め、そのあとに理由を括弧で添える`);
   });
@@ -88,7 +88,7 @@ export function checkPlan(r, ids, proposals, errors) {
   if (back === false) {
     for (const id of ids) {
       const n = (files.some((f) => f?.ID === id) ? 1 : 0) + (skips.includes(id) ? 1 : 0);
-      if (n === 0) ng(errors, `元の md の行(${id})`, 'テストのファイルにも実行しない行にもない', 'その行のテストのファイルを足すか、実行しない行に入れる');
+      if (n === 0) ng(errors, `元の md の行(${id})`, 'テストのファイルにも実行しない行にもない', 'その行のテストのファイルを追加するか、実行しない行に入れる');
       else if (n > 1) ng(errors, `元の md の行(${id})`, 'テストのファイルと実行しない行の両方にある', 'どちらか 1 つにする');
     }
     if (parts.length > 0) ng(errors, '部品', '戻ったときが false なのに、部品が 0 件でない', '部品を [] にする(部品は step 3-15 から戻ったときだけ持つ)');

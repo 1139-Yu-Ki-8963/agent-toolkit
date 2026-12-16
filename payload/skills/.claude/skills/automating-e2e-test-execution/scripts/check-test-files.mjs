@@ -851,7 +851,7 @@ let info;
 try { info = JSON.parse(read(INFO)); } catch { usage(`${INFO} が JSON でない`); }
 
 // ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
-// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く足した利用者)だけに置き、スクリプトだけが読む。
+// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
 // 変数の名前から利用者の <名前> と欄を取り出し、形の違う変数を見つけるため
@@ -895,7 +895,7 @@ function secretProblems(s) {
     where.set(u.key, u.file);
     for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
     if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
-    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 足した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
+    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 追加した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
   }
   return out;
 }
@@ -962,7 +962,7 @@ for (const f of opens) if (!/\.e2e\.[a-z]+$/.test(f.path) && new RegExp(EXPECT.s
 
 // テストのファイルの確かめる文が、テストケースの期待結果のままかを確かめる。
 // 許す値は、その行の準備と前提条件の「」の値と欄の全体と、準備の「<名前>: <値>」の値とし、
-// 期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を足す。テストケースが決めていない値は許さない。値は一字一句同じでなければ違反にする。
+// 期待結果の注記 N から次の注記までの文には、期待結果 N の「」の値と文を追加する。テストケースが決めていない値は許さない。値は一字一句同じでなければ違反にする。
 // 準備情報の データ.kinds の欄 asyncWork(遅れて終わる処理)の「終わったことが分かる値: 」の文の「」の値(欄 name がその行の字にある行)は、
 // アプリのコードから探した値なので、許す値に入れず、違反の行で、待つ処理にだけ使うことを示す。
 // 欄 name と値を持つ行だけを集めるのは、行ごとに当たる待つ値を選ぶため。
@@ -1044,7 +1044,7 @@ for (const f of files) {
     // 期待結果の注記の範囲の expect の文は、テストの本体の最上段に置く。呼ばない関数や setTimeout( の中の expect は、実行されないまま、テストが合格になるため。
     const top = region ? topLevelProblem(s, bare, st.at) : '';
     if (top) fail(`${where} 期待結果 ${region.n} の expect の文が、テストの本体の最上段(入れ子の関数とブロックの外)にない(${top})`);
-    // その番号の「」の値と文だけを足すのは、ほかの番号の値で確かめる形を見つけるため。
+    // その番号の「」の値と文だけを追加するのは、ほかの番号の値で確かめる形を見つけるため。
     const allowed = new Set([...baseAllowed, ...(region ? [...quotedOf(region.text), region.text] : [])]);
     // 「」の値を持たない番号の期待結果(「注文の詳細の画面が出る。」)は、部品の取り方(getByRole の名前、getByText、getByLabel ほか。マッチャーでない呼び出し)の照合値に、
     // その番号の期待結果の文の中の 2 文字以上の字を、文の字のまま使ってよい(マッチャーは toBeVisible のような値のない形か、許す値で確かめる)。

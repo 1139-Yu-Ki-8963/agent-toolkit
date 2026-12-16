@@ -28,7 +28,7 @@ function setup(existing) {
   const result = (p, body) => (existing[p] === undefined ? 'なし' : existing[p] === body ? '同じ' : '違う');
   const cmp = {
     '点検用のデータ': [{ path: 'data/members.worst-case.js', writePath: w1, result: result('data/members.worst-case.js', 'window.M_WORST_CASE = {};\n'), change: '新しく書く' }],
-    '切り替えの組み込み': [{ path: 'index.html', writePath: w2, result: result('index.html', '<p>書き換えた全文</p>\n'), change: '読み込む行の直後に 3 行を足す' }],
+    '切り替えの組み込み': [{ path: 'index.html', writePath: w2, result: result('index.html', '<p>書き換えた全文</p>\n'), change: '読み込む行の直後に 3 行を追加する' }],
     'ほかの最終出力': [{ path: 'ほか.html', writePath: w2, result: 'なし', change: '' }],
   };
   fs.writeFileSync(path.join(tmp, 'compare.json'), JSON.stringify(cmp));
@@ -48,7 +48,7 @@ try {
     const c = setup({ 'index.html': '<p>元の全文</p>\n' });
     const r = c.run();
     assert.strictEqual(r.status, 5);
-    assert.strictEqual(r.stdout, '**書き換える既存のファイル**\n- index.html: 読み込む行の直後に 3 行を足す\n');
+    assert.strictEqual(r.stdout, '**書き換える既存のファイル**\n- index.html: 読み込む行の直後に 3 行を追加する\n');
     assert.ok(!fs.existsSync(path.join(c.work, 'data/members.worst-case.js')));
     assert.strictEqual(fs.readFileSync(path.join(c.work, 'index.html'), 'utf8'), '<p>元の全文</p>\n');
   });

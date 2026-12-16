@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-switch.js のテスト。書き方の決め方(--window、--module、--json、プロジェクトがない)、変数の名前、enabled の式の表、入口の HTML への 3 行の足し込み、import の 4 行、fetch の式、右辺の式の書き換え、中止(const か let、2 か所以上、決められない import)、元との比べ(変わった行が決まった行だけか)、わざと外した記入(形が違う、引用がその行にない、2 回直しても外れる)で止まること、同じ入力で同じ出力を確かめる。
+// 目的: make-switch.js のテスト。書き方の決め方(--window、--module、--json、プロジェクトがない)、変数の名前、enabled の式の表、入口の HTML への 3 行の追加、import の 4 行、fetch の式、右辺の式の書き換え、中止(const か let、2 か所以上、決められない import)、元との比べ(変わった行が決まった行だけか)、わざと外した記入(形が違う、引用がその行にない、2 回直しても外れる)で止まること、同じ入力で同じ出力を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -63,7 +63,7 @@ t('enabled の式: バンドラーに通る箇所は、vite、webpack 系、ど�
 });
 
 // ---- 変数の名前と書き方 ----
-t('変数の名前: window の定義、var、const、let を見分け、ないときはファイルの名前から英数字以外を _ にして、数字で始まれば _ を足す', () => {
+t('変数の名前: window の定義、var、const、let を見分け、ないときはファイルの名前から英数字以外を _ にして、数字で始まれば _ を追加する', () => {
   assert.deepStrictEqual(ms.firstDefinition('window.MEMBERS = [];'), { name: 'MEMBERS', kind: 'window' });
   assert.deepStrictEqual(ms.firstDefinition('// 見出し\nvar ROWS = [];'), { name: 'ROWS', kind: 'var' });
   assert.deepStrictEqual(ms.firstDefinition('const A_B = 1;'), { name: 'A_B', kind: 'const' });
@@ -81,7 +81,7 @@ t('書き方: .json は --json、.mjs と .ts と .tsx と .jsx は --module、.
 });
 
 // ---- --window(プロジェクトがある) ----
-t('--window: 入口の <script src> の直後に 3 行を足し、点検用のデータは window.<名前>_WORST_CASE で、ほかの行は元のまま', async () => {
+t('--window: 入口の <script src> の直後に 3 行を追加し、点検用のデータは window.<名前>_WORST_CASE で、ほかの行は元のまま', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data', entries: ['index.html'] }, MEM, MEM_N);
   const html = c.read('index.html');
   writeSwitch(c, [{ file: c.abs('index.html'), line: lineOf(html, 'data/members.js'), quote: '<script src="data/members.js">' }]);
@@ -170,7 +170,7 @@ t('--json の import: 既定の import を 4 行に替え、点検用のデー�
   assert.strictEqual(js.split('\n').length, 4);
   assert.ok(wr(c, '1-cards.worst-case.json').startsWith('{"sample":'));
 });
-t('--json の fetch(素の script): fetch の式 1 つを書き換え、それを読み込む入口の <script src> の直前に script を 1 行足し、enabled は localhost の式', async () => {
+t('--json の fetch(素の script): fetch の式 1 つを書き換え、それを読み込む入口の <script src> の直前に script を 1 行追加し、enabled は localhost の式', async () => {
   const c = setup('json-fetch', { dataFile: 'data/members.json', hasProject: true, componentName: 'app', targetPath: 'app.js', dest: 'data', entries: ['index.html'] }, [it('name', '氏名', '名前')], { name: '架空 太郎' });
   writeSwitch(c, [{ file: c.abs('app.js'), line: 1, quote: "fetch('data/members.json')" }]);
   const r = await runSwitch(c);
@@ -179,23 +179,23 @@ t('--json の fetch(素の script): fetch の式 1 つを書き換え、それ�
   const E = HOST;
   assert.strictEqual(wr(c, '2-app.js').split('\n')[0], 'fetch(' + u + ').then(function (r) { worstCasePick(r, null, ' + E + '); if (window.worstCaseState === null || window.worstCaseState === "sample" || !(' + E + ')) { return r; } return fetch(worstCaseUrl(' + u + ')).then(function (w) { return w.json(); }).then(function (sets) { return new Response(JSON.stringify(sets[window.worstCaseState])); }); })');
   assert.deepStrictEqual(wr(c, '2-app.js').split('\n').slice(1), c.read('app.js').split('\n').slice(1));
-  // 期待の HTML を、元の HTML の入口の script の直前に切り替えの script の 1 行を足した形にするため。
+  // 期待の HTML を、元の HTML の入口の script の直前に切り替えの script の 1 行を追加した形にするため。
   assert.strictEqual(wr(c, '3-index.html'), c.read('index.html').replace('  <script src="app.js">', '  <script src="data/worst-case-switch.js"></script>\n  <script src="app.js">'));
 });
-t('--json の fetch(ES モジュール): 先頭に worst-case-switch.js の import を 1 行足し、enabled は next の式', async () => {
+t('--json の fetch(ES モジュール): 先頭に worst-case-switch.js の import を 1 行追加し、enabled は next の式', async () => {
   const c = setup('json-fetch-module', { dataFile: 'cards.json', hasProject: true, componentName: 'app', targetPath: 'app.mjs', dest: '.' }, [it('title', '文字', '題')], { title: '架空' });
   writeSwitch(c, [{ file: c.abs('app.mjs'), line: 3, quote: "fetch('./cards.json')" }]);
   const r = await runSwitch(c);
   assert.strictEqual(r.code, 0, r.out.join('\n'));
   const out = wr(c, '2-app.mjs').split('\n');
   assert.strictEqual(out[0], 'import "./worst-case-switch.js";');
-  // 足した import の 1 行と元の 2 行のあとの、4 行目が書き換えた fetch の行のため。
+  // 追加した import の 1 行と元の 2 行のあとの、4 行目が書き換えた fetch の行のため。
   assert.ok(out[3].startsWith("const res = await fetch('./cards.json').then(") && out[3].includes('process.env.NODE_ENV !== "production"'));
   assert.deepStrictEqual(out.slice(1, 3), c.read('app.mjs').split('\n').slice(0, 2));
   // 書き換えた fetch の行のあとの行が、元のまま残ることを見るため。
   assert.strictEqual(out[4], 'show(await res.json());');
 });
-t('--json の fetch(HTML の素の <script> の中): 全文を JavaScript として読まず、fetch の式を書き換え、その <script> の直前に script を 1 行足す', async () => {
+t('--json の fetch(HTML の素の <script> の中): 全文を JavaScript として読まず、fetch の式を書き換え、その <script> の直前に script を 1 行追加する', async () => {
   const c = setup('html-fetch', { dataFile: 'members.json', hasProject: true, componentName: '会員の一覧', targetPath: '会員の一覧.html', dest: '.' }, [it('name', '氏名', '名前')], { name: '架空 太郎' });
   const html = c.read('会員の一覧.html');
   writeSwitch(c, [{ file: c.abs('会員の一覧.html'), line: lineOf(html, "fetch('members.json')"), quote: "fetch('members.json')" }]);
@@ -206,7 +206,7 @@ t('--json の fetch(HTML の素の <script> の中): 全文を JavaScript とし
   assert.ok(out.includes('  <script src="worst-case-switch.js"></script>\n  <script>\n    fetch('));
   assert.strictEqual(out.split('\n').length, html.split('\n').length + 1);
 });
-t('--json の fetch(HTML の <script type="module"> の中): <script> の中身の先頭に import を 1 行足し、enabled はバンドラーの式', async () => {
+t('--json の fetch(HTML の <script type="module"> の中): <script> の中身の先頭に import を 1 行追加し、enabled はバンドラーの式', async () => {
   const c = setup('html-fetch-module', { dataFile: 'members.json', hasProject: true, componentName: '会員の一覧', targetPath: '会員の一覧.html', dest: '.' }, [it('name', '氏名', '名前')], { name: '架空 太郎' });
   const html = c.read('会員の一覧.html');
   writeSwitch(c, [{ file: c.abs('会員の一覧.html'), line: lineOf(html, "fetch('members.json')"), quote: "fetch('members.json')" }]);
@@ -219,7 +219,7 @@ t('--json の fetch(HTML の <script type="module"> の中): <script> の中身�
 });
 
 // ---- プロジェクトがない ----
-t('プロジェクトがない(window の定義): 定義の <script> の </script> の直後に 3 行を足し、新しいファイル <部品の名前>.worst-case.html に書き、enabled は true', async () => {
+t('プロジェクトがない(window の定義): 定義の <script> の </script> の直後に 3 行を追加し、新しいファイル <部品の名前>.worst-case.html に書き、enabled は true', async () => {
   const c = setup('noproject-var', { dataFile: null, hasProject: false, componentName: 'board', targetPath: 'board.html', dest: '.' }, [it('title', '文字', '題'), it('body', '文字', '本文')], { title: '架空の題', body: '見本の本文' });
   const html = c.read('board.html');
   writeSwitch(c, [{ file: c.abs('board.html'), line: lineOf(html, 'window.POSTS ='), quote: 'window.POSTS = [' }]);
@@ -231,7 +231,7 @@ t('プロジェクトがない(window の定義): 定義の <script> の </scrip
   const cmp = JSON.parse(fs.readFileSync(path.join(c.tmp, 'compare.json'), 'utf8'));
   assert.strictEqual(cmp['切り替えの組み込み'][1].path, path.join('noproject-var', 'board.worst-case.html'));
 });
-t('プロジェクトがない(const の定義): 右辺の式 1 つを worstCasePick(...) に替え、その <script> の直前に 2 行を足す', async () => {
+t('プロジェクトがない(const の定義): 右辺の式 1 つを worstCasePick(...) に替え、その <script> の直前に 2 行を追加する', async () => {
   const c = setup('noproject-const', { dataFile: null, hasProject: false, componentName: 'board', targetPath: 'board.html', dest: '.' }, [it('title', '文字', '題'), it('body', '文字', '本文')], { title: '架空の題', body: '見本の本文' });
   const html = c.read('board.html');
   writeSwitch(c, [{ file: c.abs('board.html'), line: lineOf(html, 'const POSTS'), quote: 'const POSTS = [' }]);
@@ -299,7 +299,7 @@ t('外れ: 形が違う記入(edits がない、line が数でない)は、外�
   assert.strictEqual(r2.status, 1);
   assert.match(r2.stdout, /外れ: edits: 欄「edits」がない/);
 });
-t('外れ: 引用がその行にない記入は、外れて終了コード 1 と「外れ:」の行になり、2 回直しても外れると「進展なし:」の行を足す', async () => {
+t('外れ: 引用がその行にない記入は、外れて終了コード 1 と「外れ:」の行になり、2 回直しても外れると「進展なし:」の行を追加する', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
   writeSwitch(c, [{ file: c.abs('index.html'), line: 1, quote: '<script src="data/members.js">' }]);
   const r1 = await runCli(c), r2 = await runCli(c), r3 = await runCli(c);
@@ -337,21 +337,21 @@ t('外れ: <script src> がふだんのデータのファイルを指さない�
 });
 
 // ---- 変わった行の確かめ ----
-t('変わった行の確かめ: 決まった行のほかが変わった全文、決まっていない行を足した全文は、止まる', () => {
+t('変わった行の確かめ: 決まった行のほかが変わった全文、決まっていない行を追加した全文は、止まる', () => {
   const orig = 'a\nb\nc\nd\n';
-  // 「a\n」の 4 文字のあとに 2 行を足す書き換えと、1 文字目を書き換える書き換えを、後ろから並べた順で作るため。
+  // 「a\n」の 4 文字のあとに 2 行を追加する書き換えと、1 文字目を書き換える書き換えを、後ろから並べた順で作るため。
   const edits = [{ start: 4, end: 4, text: 'X\nY\n' }, { start: 0, end: 1, text: 'A' }];
   const next = ms.applyEdits(orig, edits);
   assert.strictEqual(next, 'A\nb\nX\nY\nc\nd\n');
   ms.verifyEdits(orig, next, edits);
   // 決まった行のほかの d を変えた全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('d', 'D'), edits), /決まっていない行が変わった/);
-  // 決まった行の数を変える、足していない行 Z を入れた全文を作るため。
+  // 決まった行の数を変える、追加していない行 Z を入れた全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('Y\n', 'Y\nZ\n'), edits), /決まった行/);
   // 書き換えた行 A を、決まった文字と違う文字にした全文を作るため。
   assert.throws(() => ms.verifyEdits(orig, next.replace('A', 'a2'), edits), /書き換えた行が違う/);
-  // 足した行 X を、決まった文字と違う文字にした全文を作るため。
-  assert.throws(() => ms.verifyEdits(orig, next.replace('X', 'x'), edits), /足した行が違う/);
+  // 追加した行 X を、決まった文字と違う文字にした全文を作るため。
+  assert.throws(() => ms.verifyEdits(orig, next.replace('X', 'x'), edits), /追加した行が違う/);
 });
 t('変わった行の確かめ: 実際の書き換えで、元と書き換えた全文は、決まった行のほかが 1 行も違わない', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data' }, MEM, MEM_N);
@@ -362,7 +362,7 @@ t('変わった行の確かめ: 実際の書き換えで、元と書き換えた
   assert.strictEqual(b.length, a.length + 3);
   const k = lineOf(html, 'data/members.js');
   assert.deepStrictEqual(b.slice(0, k), a.slice(0, k));
-  // 書き換えた行のあとは、足した 3 行の分だけずれて元と同じになるため。
+  // 書き換えた行のあとは、追加した 3 行の分だけずれて元と同じになるため。
   assert.deepStrictEqual(b.slice(k + 3), a.slice(k));
 });
 t('同じ入力で、同じ出力(2 回実行した write/ と switch-plan.json が 1 字も変わらない)', async () => {

@@ -102,7 +102,7 @@ function ligatureFont() {
   const dir = [], body = [];
   for (const t of tags) {
     const d = pad(tables[t]);
-    // 表ごとの検査の値を、4 バイトずつ足した値で書くため。
+    // 表ごとの検査の値を、4 バイトずつ追加した値で書くため。
     let sum = 0; for (let i = 0; i < d.length; i += 4) sum = (sum + d.readUInt32BE(i)) >>> 0;
     // 目録に、4 文字の表の名前、検査の値、位置、長さを並べる形に合わせるため。
     dir.push(cat(Buffer.from(t.padEnd(4)), u32(sum, off, tables[t].length)));
@@ -786,7 +786,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         assert.strictEqual(d.scope, 'body > table:nth-child(2)');
         // 値の文字が出ないページを、点検済みとして通さないため。
         await assert.rejects(() => scopeOf('none.html'), /^Error: 点検用のデータの画面が描かれない\(点検用の行の値の文字が/);
-        // 手で足した範囲の扱いを見るため。
+        // 手で追加した範囲の扱いを見るため。
         const manual = await M.withPages({ tools: TOOLS, root: site2, page: 'ul.html' }, visit => M.measureWith({ actualWidth: 800, height: 600, scope: 'main' }, visit, { conditions: ['normal'], rows }));
         assert.deepStrictEqual([...new Set(manual.map(r => r.scope))], ['main']);
         const rej = [{ state: 'worst', row: 0 }, { state: 'worst', row: 1 }];
@@ -807,7 +807,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         assert.strictEqual(await nameOf('c.html'), '題名');
         assert.strictEqual(await nameOf('d.html'), 'Server.mjs');
         assert.strictEqual(await nameOf('d.html', { file: '/x/y/Server.mjs' }), 'Server.mjs', '絶対パスの file は、名前の最後の手がかりに、ファイルの名前だけを使う');
-        assert.strictEqual(await nameOf('a.html', { name: '手で足した名前' }), undefined, '手で足した name があるときは、画面から決めない');
+        assert.strictEqual(await nameOf('a.html', { name: '手で追加した名前' }), undefined, '手で追加した name があるときは、画面から決めない');
         const fr = facts([]); fr.runs[0].name = 'ログイン';
         const dn = M.decide(fr, doc, { file: '/a/b/Server.mjs' });
         assert.deepStrictEqual([dn.name, dn.target, dn.targetLabel], ['ログイン', 'Server.mjs', '対象のファイル']);

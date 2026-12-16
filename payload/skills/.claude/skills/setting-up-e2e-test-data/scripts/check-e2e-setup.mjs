@@ -710,16 +710,16 @@ const placeholder = (v) => { const b = bare(v); return /^<.*>$/su.test(b) && !b.
 const PASSWORD_MARK = '<パスワードの字>';
 // アカウント.usersFile の値と、アカウント.addMethod の値の頭(build-preparation-info.mjs の USERS_FILE と ADD_METHODS と同じ)。
 const USERS_FILE = 'e2e/secrets/users.env';
-const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
+const ADD_METHODS = ['e2e の seed で追加する', 'サービスが起動のときに', 'テストの中で作る', '追加できない: '];
 // lib/users.mjs が書き出す部品。
 const USER_PARTS = ['users', 'userFor', 'credentialsFromSecrets', 'addUser', 'removeUsers'];
-// アカウント.addMethod の頭のうち、足した利用者をテストの中で作る足し方。その利用者は、ログインの setup と verified の対象にしない。
+// アカウント.addMethod の頭のうち、追加した利用者をテストの中で作る追加の仕方。その利用者は、ログインの setup と verified の対象にしない。
 const IN_TEST = 'テストの中で作る';
 // ファイルのコード(注記を除いた字)が、名前を書き出す(export の const、let、function、async function か、export { … } の中の名前)かを見る。
 const exports = (code, name) => new RegExp(`\\bexport\\s+(?:const|let|var|(?:async\\s+)?function\\*?)\\s+${name}\\b|\\bexport\\s*\\{[^}]*\\b${name}\\b[^}]*\\}`).test(code);
 // lib/準備の確かめ.e2e.ts の群「[準備] テスト用の DB の操作」が持つ、題名の決まった 5 つのテスト。
 const CRUD_GROUP = '[準備] テスト用の DB の操作';
-const CRUD_TESTS = ['作成: 極端な値の行を足して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
+const CRUD_TESTS = ['作成: 極端な値の行を追加して読める', '読み取り: 行を読み、数え、表と列の一覧を調べられる', '更新: 行の値を変えて読める', '削除: 目印を持つ行だけを消し、件数が前と同じに戻る', '誤り: 受け付けなかった行と DB の理由を返し、ほかの行を続ける'];
 // lib/準備の確かめ.e2e.ts の、画面のパスを確かめる群。
 const PATHS_GROUP = '[準備] 画面のパス';
 // 画面の部品.components の欄 name が持つ行の種類。
@@ -789,7 +789,7 @@ const COMMANDS = {
   },
   // link <テストケースの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
-  // 「割れたまま」(判定者を足しても同数のまま)は、setting-up-e2e-test-data の、判定の多数を決める step が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
+  // 「割れたまま」(判定者を追加しても同数のまま)は、setting-up-e2e-test-data の、判定の多数を決める step が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
   // 許すときは、その行が、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   link() {
     const [md, match] = args;
@@ -830,16 +830,17 @@ const COMMANDS = {
   // e2e.config.ts が ./lib/users.mjs から credentialsFromSecrets を読み、credentials: credentialsFromSecrets() を持ち、process.loadEnvFile を持たない(注記を除いたコードで見る)。
   // lib/users.mjs が USER_PARTS の 5 つを書き出す。secrets の 2 つのファイルが、形の問題(inspectSecrets の problems)を持たず、合わせて 1 人以上の利用者を持つ。
   // addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す。
-  // md を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「足せない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
+  // md を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「追加できない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
   // 仮-番号を持つ呼び名(テストケースが利用者を決めていない呼び名)は、この確かめから除く。出すのは、<名前>、呼び名、数だけ。
   async accounts() {
     const [md, infoFile] = args;
     if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json>');
     const a = infoOf(infoFile)?.categories?.アカウント ?? {};
     const usersFile = bare(a.usersFile?.value);
-    const addMethod = bare(a.addMethod?.value);
+    // 前の版が書いた準備情報の字(「足せない: 」「e2e の seed で足す」)も受け付ける。
+    const addMethod = bare(a.addMethod?.value).replace(/^足せない: /, '追加できない: ').replace(/^e2e の seed で足す/, 'e2e の seed で追加する');
     if (usersFile !== USERS_FILE) fail(`準備情報の アカウント.usersFile が「${usersFile}」で、${USERS_FILE} でない`);
-    if (!ADD_METHODS.some((h) => addMethod.startsWith(h)) || addMethod === '足せない:') fail(`準備情報の アカウント.addMethod が「${ADD_METHODS.join('」「')}」のどれでも始まらない(「足せない: 」のあとには理由を書く)`);
+    if (!ADD_METHODS.some((h) => addMethod.startsWith(h)) || addMethod === '追加できない:') fail(`準備情報の アカウント.addMethod が「${ADD_METHODS.join('」「')}」のどれでも始まらない(「追加できない: 」のあとには理由を書く)`);
     if (!fs.existsSync('e2e.config.ts')) fail('e2e.config.ts がない(credentialsFromSecrets で利用者を読むかを確かめられない)');
     else {
       const conf = blankCode(read('e2e.config.ts'));
@@ -880,10 +881,10 @@ const COMMANDS = {
     }
     if (found.users.length + found.generated.length === 0) fail(`secrets/users.env と secrets/generated.env に、利用者が 1 人もいない(users.env が${found.usersFile === 'ない' ? 'ない' : 'ある'}、generated.env が${found.generatedFile === 'ない' ? 'ない' : 'ある'})`);
     if (md === '-') return;
-    for (const [role, near] of Object.entries(found.widthByRole ?? {})) notes.push(`利用者のいない呼び名: ${role}(括弧の全角と半角だけが違う _ROLE の利用者が ${near.join('、')} にいる。利用者は足さない)`);
+    for (const [role, near] of Object.entries(found.widthByRole ?? {})) notes.push(`利用者のいない呼び名: ${role}(括弧の全角と半角だけが違う _ROLE の利用者が ${near.join('、')} にいる。利用者は追加しない)`);
     for (const role of found.missingRoles) {
-      if (addMethod.startsWith('足せない: ')) notes.push(`利用者のいない呼び名: ${role}(アカウント.addMethod が「足せない」)`);
-      else fail(`呼び名「${role}」: _ROLE がこの呼び名の利用者が、secrets/users.env にも secrets/generated.env にもいない(テスト専用の利用者を足す)`);
+      if (addMethod.startsWith('追加できない: ')) notes.push(`利用者のいない呼び名: ${role}(アカウント.addMethod が「追加できない」)`);
+      else fail(`呼び名「${role}」: _ROLE がこの呼び名の利用者が、secrets/users.env にも secrets/generated.env にもいない(テスト専用の利用者を追加する)`);
     }
   },
   // needs <テストケースの md> <準備情報.json> <突き合わせ>: テストケースの md の前提条件(形に合う行)から作った「データ:」の文ごとの ID が、
@@ -990,7 +991,7 @@ const COMMANDS = {
       const before = p.rows.find((x) => key(p, x) === key(t, r));
       // 承認の値の形を確かめるため
       if (!/^(する|しない)$/.test(v)) fail(`${idOf(t, r)}: 承認が「${v}」で、「する」か「しない」か空でない`);
-      else if (!before) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが足す行の承認は空にする)`);
+      else if (!before) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが追加する行の承認は空にする)`);
       else if ((before[pa] ?? '') !== v) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせの同じ行の承認「${before[pa] ?? ''}」と違う`);
     }
     for (const x of p.rows) {
@@ -1044,8 +1045,8 @@ const COMMANDS = {
     const inUsers = new Set(users.filter((u) => u.file === 'users.env').map((u) => u.key));
     for (const u of users) if (u.file === 'generated.env' && inUsers.has(u.key)) fail(`${u.key}: secrets/users.env と secrets/generated.env の両方にある(1 か所だけに置く)`);
     const inRepo = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).status === 0;
-    if (inRepo && spawnSync('git', ['check-ignore', '-q', 'secrets/users.env']).status !== 0) fail('secrets/ が git の除外にない(git の除外に e2e/secrets/ を足す)');
-    // 足した利用者の ID は、利用者の名前と同じ字になる(E2E_ADMIN の ID と名前は e2e-admin)。名前は出してよい字なので、名前と同じ ID は探さない。
+    if (inRepo && spawnSync('git', ['check-ignore', '-q', 'secrets/users.env']).status !== 0) fail('secrets/ が git の除外にない(git の除外に e2e/secrets/ を追加する)');
+    // 追加した利用者の ID は、利用者の名前と同じ字になる(E2E_ADMIN の ID と名前は e2e-admin)。名前は出してよい字なので、名前と同じ ID は探さない。
     const vals = users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
     for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', path.join('work', '.e2e', 'try-files')])) {
       if (skip && real(f) === skip) continue;
@@ -1133,7 +1134,8 @@ const COMMANDS = {
     const [report] = args;
     if (!report) usage('crud <report.json>');
     const mine = results([report]).filter((x) => x.kind === 'test' && x.titlePath[0] === CRUD_GROUP);
-    for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1] === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
+    // 前の版が書いた題名(「足して読める」)も受け付ける。
+    for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1].replace('行を足して読める', '行を追加して読める') === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
   // paths <report.json> <準備情報.json>: 準備情報の 画面.screens の url と、「なし」でない ログイン.urls の 2 つの URL(どれも値の入る区切り :名前 を持たないもの)の 1 つずつに、
@@ -1154,7 +1156,7 @@ const COMMANDS = {
     }
   },
   // teardown <準備情報.json>: lib/users.mjs が addUser と removeUsers を書き出し、lib/services/ のコードが、終わりの件数(after)を書いたあとで removeUsers を呼ぶ。
-  // removeUsers は、secrets/generated.env の利用者(足した利用者)だけを消す(lib/users.mjs の雛形のとおり)。
+  // removeUsers は、secrets/generated.env の利用者(追加した利用者)だけを消す(lib/users.mjs の雛形のとおり)。
   // 2 つの関数は、lib/data.ts の DB の操作と同じ接続を 1 つ目の引数で受け、サービスは、その接続を渡して呼ぶ(addUser(db)、removeUsers(db))。
   // 環境.shape.shape が「実行のたびに立てて止める」のときは、テスト用の DB を消す。sqlite は、試しを実行したあとに DB のファイル(データ.db.command)が残っていず、
   // 表の写し(データ.counting.dbFile)を持つ。ほかの DB は、lib/services/ のコードが、ボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)を持つ。
@@ -1164,14 +1166,14 @@ const COMMANDS = {
     const c = infoOf(file).categories ?? {};
     const users = fs.existsSync('lib/users.mjs') ? blankCode(read('lib/users.mjs')) : '';
     for (const n of ['addUser', 'removeUsers']) {
-      if (!exports(users, n)) fail(`lib/users.mjs: 足した利用者を${n === 'addUser' ? '足す' : '消す'}関数 ${n} を export しない`);
-      // 利用者を、lib/data.ts の DB の操作と同じ接続で足して消すため
+      if (!exports(users, n)) fail(`lib/users.mjs: 追加した利用者を${n === 'addUser' ? '追加する' : '消す'}関数 ${n} を export しない`);
+      // 利用者を、lib/data.ts の DB の操作と同じ接続で追加して消すため
       else if (!new RegExp(`\\bfunction\\s+${n}\\s*\\(\\s*[A-Za-z_$]|\\b${n}\\s*=\\s*(?:async\\s*)?\\(\\s*[A-Za-z_$]`).test(users)) fail(`lib/users.mjs: ${n} が、DB の接続を受ける引数を持たない(lib/data.ts の DB の操作と同じ接続を受ける)`);
     }
     const svc = walk([path.join('lib', 'services')]).filter((f) => CODE_EXT.test(f)).map((f) => [f.split(path.sep).join('/'), blankCode(read(f))]);
-    // 止まるときに足した利用者を消すサービスがあるかを見るため
+    // 止まるときに追加した利用者を消すサービスがあるかを見るため
     const calls = svc.filter(([, s]) => /removeUsers\s*\(/.test(s));
-    if (calls.length === 0) fail('lib/services/: removeUsers を呼ぶサービスがない(止まるときに、足した利用者を消す)');
+    if (calls.length === 0) fail('lib/services/: removeUsers を呼ぶサービスがない(止まるときに、追加した利用者を消す)');
     // 接続を受ける関数を、接続なしで呼ぶサービスを見つけるため
     for (const [f, s] of svc) for (const m of s.matchAll(/\b(addUser|removeUsers)\s*\(\s*\)/g)) fail(`${f}: ${m[1]} を、DB の接続を渡さずに呼んでいる(${m[1]}(db) の形で呼ぶ)`);
     for (const [f, s] of calls) if (s.lastIndexOf('removeUsers(') < s.lastIndexOf('after')) fail(`${f}: removeUsers を、終わりの件数(after)を書く前に呼んでいる(件数の確かめの前と後がずれる)`);
@@ -1247,7 +1249,7 @@ if (!COMMANDS[cmd]) usage(`確かめの名前「${cmd}」がない`, `確かめ�
 const FIX = {
   table: '上の行が挙げた表のファイルの行と列を、リファレンス「テストデータの計画と突き合わせの形」の雛形に合わせて直す',
   report: 'e2e の実行の結果(report.json)の落ちたテストを、落ちた理由から直し、同じコマンドで実行し直す',
-  prep: '上の行が挙げた ID の群を、cases/<工程>/準備の確かめ.e2e.ts に足すか直し、npm run prep:check を実行し直す',
+  prep: '上の行が挙げた ID の群を、cases/<工程>/準備の確かめ.e2e.ts に追加するか直し、npm run prep:check を実行し直す',
   link: '上の行が挙げた ID の行の列「つながり」と、表「テストケースの修正の提案」の行を、リファレンス「テストデータの計画と突き合わせの形」に合わせて直す',
   undecided: '上の行が挙げた ID の種類と提案の行を直し、試しのファイルがあれば消す',
   accounts: '上の行が挙げた e2e.config.ts、lib/users.mjs、secrets/ のファイルを、リファレンス「準備のファイルの書き方」の章「lib/users.mjs の雛形」に合わせて直す',
@@ -1256,7 +1258,7 @@ const FIX = {
   proposals: '上の行が挙げた ID の行の承認、元の文、直す案を、前の写しの同じ行に合わせて戻す',
   urls: '上の行が挙げたファイルの URL を開く呼び出しを、前提条件の「画面:」の URL 1 つだけの形に直す',
   counts: '上の行が挙げた件数か info/準備情報.json の データ.counting と データ.cleanupRows を、work/logs/counts.json に合わせて直し、サービスを直して実行し直す',
-  secrets: '上の行が挙げたファイルから秘密の値を消し、git の除外に e2e/secrets/ を足す',
+  secrets: '上の行が挙げたファイルから秘密の値を消し、git の除外に e2e/secrets/ を追加する',
   passwords: '上の行が挙げた場所の題名か準備情報の値を変えるか、使う人にパスワードを変えてもらう',
   pins: 'package.json と package-lock.json と .npmrc の版を、^ と ~ のない同じ版にそろえて入れ直す',
   telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',

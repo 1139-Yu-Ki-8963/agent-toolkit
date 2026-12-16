@@ -44,7 +44,7 @@ export function main(args) {
     const src = path.join(PREP, t.src);
     let body;
     try { body = fs.readFileSync(src, 'utf8'); } catch { return usage(`雛形を読めない: ${src}(スキルを入れ直す)`); }
-    // 置き場が「lib/services/**」のファイルは、置き場を定義で確かめてから、その下のファイルの名前を足す。
+    // 置き場が「lib/services/**」のファイルは、置き場を定義で確かめてから、その下のファイルの名前を追加する。
     const target = t.place ? path.join(e2ePath(dir, t.place), path.basename(t.to)) : e2ePath(dir, t.to, { 工程: step });
     const rel = path.relative(dir, target).split(path.sep).join('/');
     if (only !== null && rel !== only) continue;

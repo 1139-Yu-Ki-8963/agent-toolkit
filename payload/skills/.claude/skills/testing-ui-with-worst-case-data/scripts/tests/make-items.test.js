@@ -262,7 +262,7 @@ const setupOther = (tag, columns) => {
 };
 const PROBE_COLS = [{ heading: '操作', holdsRowValue: false }, { heading: '状態', holdsRowValue: true }, { heading: '名前', holdsRowValue: false }];
 
-t('otherHeadings: 合格の例は、items.json に others を書き、表示する値の一覧に項目にしない見出しの塊を足す', () => {
+t('otherHeadings: 合格の例は、items.json に others を書き、表示する値の一覧に項目にしない見出しの塊を追加する', () => {
   const dir = setupOther('unknown-headings', PROBE_COLS); const r = run(dir, otherFacts());
   assert.strictEqual(r.code, 0, r.out);
   assert.deepStrictEqual(r.items.others, [{ text: '操作', reason: '値を持たない列', source: OTHER + ':2' }]);

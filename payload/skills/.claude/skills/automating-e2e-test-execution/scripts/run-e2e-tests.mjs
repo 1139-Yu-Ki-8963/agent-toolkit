@@ -61,7 +61,7 @@ function firstTableRows(text) {
 // 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
 const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
 // 実行しない行の ID を返す。実行しない行は、突き合わせの表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、
-// 元の md の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson。呼ぶ側が足す)とする。
+// 元の md の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson。呼ぶ側が追加する)とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行(仮-番号か括弧のない画面)の根拠の頭の語。
 // このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず、その行を実行しない。
 // 突き合わせがないか、表がないときは、空を返す。
@@ -81,7 +81,7 @@ function notRunIds(matchPath) {
   for (let k = h + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) {
     // 列の並びによらずに値を引くため、行を、列の名前を鍵にした組にする。
     const p = Object.fromEntries(cols.map((c, n) => [c, cells(lines[k])[n] ?? '']));
-    // このスキルは提案をどのファイルにも入れず、提案を持つ行の手順は元の文のままで実行できないので、承認の値にかかわらず、根拠が頭の語のどれかで始まる行の ID を足す。
+    // このスキルは提案をどのファイルにも入れず、提案を持つ行の手順は元の文のままで実行できないので、承認の値にかかわらず、根拠が頭の語のどれかで始まる行の ID を追加する。
     if (NOT_RUN.some((w) => String(p['根拠'] ?? '').startsWith(w))) out.add(p.ID);
   }
   return out;
@@ -128,7 +128,7 @@ function settledIds() {
     // 同じ回の行の終わりを決めるため、ID の最後の行の位置を探す。
     const last = sort.rows.map((r, k) => (r[sid] === id ? k : -1)).filter((k) => k >= 0).pop();
     const group = [sort.rows[last]];
-    // 最後の行が役割の行なら、直前に続く違う役割の同じ ID の役割の行だけを前に足し、前の回の行を入れない。
+    // 最後の行が役割の行なら、直前に続く違う役割の同じ ID の役割の行だけを前に追加し、前の回の行を入れない。
     if (roleOf(sort.rows[last])) for (let k = last - 1; k >= 0 && sort.rows[k][sid] === id && roleOf(sort.rows[k]) && !group.some((g) => roleOf(g) === roleOf(sort.rows[k])); k--) group.unshift(sort.rows[k]);
     return group.map((r) => r[scl]);
   };

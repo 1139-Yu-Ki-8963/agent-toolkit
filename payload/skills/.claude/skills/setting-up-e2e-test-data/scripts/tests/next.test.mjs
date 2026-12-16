@@ -21,7 +21,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
-// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ足し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
+// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
 const FAKE = `import fs from 'node:fs';import path from 'node:path';
 const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
@@ -266,7 +266,7 @@ test('9-5 は一時フォルダを消し、値のファイルを書かずに 10-
   assert.equal(fs.existsSync(c.work), false);
 });
 
-test('--set 書く先の比べた結果に加える は、置き換えずにパスごとに足し、印を残す', () => {
+test('--set 書く先の比べた結果に加える は、置き換えずにパスごとに追加し、印を残す', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: {}, written: [], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });

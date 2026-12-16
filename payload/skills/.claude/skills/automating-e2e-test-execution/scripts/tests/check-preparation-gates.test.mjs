@@ -70,7 +70,7 @@ const INFO_OK = () => ({
   meta: { title: '注文の管理 E2E テスト準備情報', subtitle: 'テスト用の環境、アカウント、画面、データ、実行の方法', app: '注文の管理', sources: ['docs/テストケース/注文.md'] },
   categories: {
     ログイン: { urls: { loginUrl: val('/login'), homeUrl: val('/orders') } },
-    アカウント: { usersFile: val('e2e/secrets/users.env'), addMethod: val('e2e の seed で足す(seed.ts の addTestUsers)') },
+    アカウント: { usersFile: val('e2e/secrets/users.env'), addMethod: val('e2e の seed で追加する(seed.ts の addTestUsers)') },
     データ: {
       db: { kind: val('project') },
       counting: { listQuery: val(QUERY), dbFile: val('なし') },
@@ -85,7 +85,7 @@ const INFO_OK = () => ({
 const info = (dir, f) => { const p = path.join(dir, 'info/準備情報.json'); const j = JSON.parse(fs.readFileSync(p, 'utf8')); f(j.categories); fs.writeFileSync(p, JSON.stringify(j, null, 2)); };
 // secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
 const user = (key, id, role, pw) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
-// 足した利用者(店員と店長)の generated.env。利用者の名前は e2e-clerk と e2e-manager。
+// 追加した利用者(店員と店長)の generated.env。利用者の名前は e2e-clerk と e2e-manager。
 const GENERATED = user('E2E_CLERK', 'e2e-clerk', '店員', SECRET) + user('E2E_MANAGER', 'e2e-manager', '店長', `${SECRET}-m`);
 const CONFIG = "import { credentialsFromSecrets } from './lib/users.mjs';\nexport default { credentials: credentialsFromSecrets() };\n";
 
@@ -225,15 +225,15 @@ try {
   replace(acc, '元/テストケース-結合.md', '\n\n## 仮に決めた点', '\n| TC-003 | 予約が 3 件ある | TC-002 | なし | 1. 押す。 | 1. 「予約」と出る。 |\n\n## 仮に決めた点');
   const r9 = run(acc, {}, '結合');
   check('アカウントは 1 で、形に合わず提案の行もない前提条件を出す', code(r9.stdout, 'アカウント') === '1' && /TC-003: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout), r9.stdout.trim());
-  // 指摘あり(例 3 の続き): 準備情報の アカウント が、決まりと違う usersFile と、足し方で始まらない addMethod と、前の形の欄(passwordFile、accounts、usages)を持つ。
+  // 指摘あり(例 3 の続き): 準備情報の アカウント が、決まりと違う usersFile と、追加の仕方で始まらない addMethod と、前の形の欄(passwordFile、accounts、usages)を持つ。
   const old = path.join(tmp, 'old-account');
   makeOk(old);
   info(old, (c) => { c.アカウント.usersFile = val('/srv/projects/pw.txt'); c.アカウント.addMethod = val('seed にある'); c.アカウント.passwordFile = val('ない'); c.アカウント.accounts = []; c.アカウント.usages = []; });
   const r9b = run(old, {}, '結合');
   check('アカウントは 1 で、usersFile と addMethod の違いと、前の形の 3 つの欄を出す', code(r9b.stdout, 'アカウント') === '1' && r9b.stdout.includes('準備情報の アカウント.usersFile が「/srv/projects/pw.txt」で、e2e/secrets/users.env でない') && r9b.stdout.includes('準備情報の アカウント.addMethod が、') && ['passwordFile', 'accounts', 'usages'].every((k) => r9b.stdout.includes(`準備情報の アカウント.${k} がある`)), r9b.stdout.trim());
-  info(old, (c) => { c.アカウント = { usersFile: val('e2e/secrets/users.env'), addMethod: val('足せない: アプリに利用者を足す手段がない') }; });
+  info(old, (c) => { c.アカウント = { usersFile: val('e2e/secrets/users.env'), addMethod: val('追加できない: アプリに利用者を追加する手段がない') }; });
   const r9c = run(old, {}, '結合');
-  check('addMethod が「足せない: <理由>」でも、アカウントは 0', code(r9c.stdout, 'アカウント') === '0', r9c.stdout.trim());
+  check('addMethod が「追加できない: <理由>」でも、アカウントは 0', code(r9c.stdout, 'アカウント') === '0', r9c.stdout.trim());
   // 指摘あり(例 3 の続き): e2e.config.ts が、process.loadEnvFile を呼ぶか、lib/users.mjs の credentialsFromSecrets を読まないか、ないときは、アカウントが 1。
   fs.writeFileSync(path.join(old, 'e2e.config.ts'), `process.loadEnvFile('secrets/users.env');\n${CONFIG}`);
   const rcf = run(old, {}, '結合');
@@ -314,14 +314,14 @@ try {
   w(given, 'cases/結合/突き合わせ.md', `${fs.readFileSync(path.join(given, 'cases/結合/突き合わせ.md'), 'utf8')}| TC-001 | 1. パスワードの欄に「${PW}」を入れて「注文」を押す。 | 1. 「注文」を押す。 | a.ts:1 | |\n`);
   const rgv = run(given, LOGINS, '結合');
   check('元の md が字のまま書いたパスワードが突き合わせに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('cases/結合/突き合わせ.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
-  // 指摘あり(例 8 の続き): 同じ <名前> が 2 つのファイルの両方にあり、_ROLE の行がない利用者と、6 字より短いパスワードと、E2E_ で始まらない足した利用者と、形の違う変数がある。名前だけを出す。
+  // 指摘あり(例 8 の続き): 同じ <名前> が 2 つのファイルの両方にあり、_ROLE の行がない利用者と、6 字より短いパスワードと、E2E_ で始まらない追加した利用者と、形の違う変数がある。名前だけを出す。
   const both = path.join(tmp, 'both');
   makeOk(both);
   w(both, 'secrets/users.env', user('E2E_CLERK', 'clerk-login', '店員', PW) + `E2E_USER_AUDIT_ID=audit-login\nE2E_USER_AUDIT_PASSWORD=${PW}\nAPI_TOKEN=${PW}\n`);
   fs.appendFileSync(path.join(both, 'secrets/generated.env'), user('CASHIER', 'cashier-x', 'レジ係', 'pw1'));
   const rb = run(both, {}, '結合');
   const outB = `${rb.stdout}${rb.stderr}`;
-  check('秘密の値は 1 で、両方のファイルにある <名前> と、_ROLE の抜けと、短いパスワードと、E2E_ で始まらない足した利用者と、形の違う変数を、名前だけで出す', code(rb.stdout, '秘密の値') === '1' && rb.stdout.includes('利用者 E2E_CLERK: secrets/users.env と secrets/generated.env の両方にある') && rb.stdout.includes('secrets/users.env: 利用者 AUDIT の E2E_USER_AUDIT_ROLE がないか、値が空') && rb.stdout.includes('secrets/generated.env: 利用者 CASHIER のパスワードが 6 字より短い') && rb.stdout.includes('secrets/generated.env: 足した利用者 CASHIER の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない') && rb.stdout.includes('secrets/users.env: 変数 API_TOKEN が') && !outB.includes(PW) && !outB.includes(SECRET) && !outB.includes('clerk-login'), outB.trim());
+  check('秘密の値は 1 で、両方のファイルにある <名前> と、_ROLE の抜けと、短いパスワードと、E2E_ で始まらない追加した利用者と、形の違う変数を、名前だけで出す', code(rb.stdout, '秘密の値') === '1' && rb.stdout.includes('利用者 E2E_CLERK: secrets/users.env と secrets/generated.env の両方にある') && rb.stdout.includes('secrets/users.env: 利用者 AUDIT の E2E_USER_AUDIT_ROLE がないか、値が空') && rb.stdout.includes('secrets/generated.env: 利用者 CASHIER のパスワードが 6 字より短い') && rb.stdout.includes('secrets/generated.env: 追加した利用者 CASHIER の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない') && rb.stdout.includes('secrets/users.env: 変数 API_TOKEN が') && !outB.includes(PW) && !outB.includes(SECRET) && !outB.includes('clerk-login'), outB.trim());
 
   // 正常(例 9: 注文の一覧と詳細。当たる利用者のいない呼び名): 前提条件の「だれ: 管理者。」の TC-001 に、_ROLE が「管理者」の利用者が secrets/ にない。
   // TC-001 の群「[準備] 結合-TC-001」と要るデータの状態を求めず、すべて 0 で、当たる利用者のいない呼び名の行を、ID と呼び名だけで出す。
@@ -352,7 +352,7 @@ try {
   check('試しの実行の report.json がないと、計画と prep が 2 で、ないファイルと作る step を出す', code(rnt.stdout, '計画と prep') === '2' && rnt.stdout.includes('work/results/try/report.json がない(setting-up-e2e-test-data の step 8-7 の') && !rnt.stdout.includes('generated.env もない'), rnt.stdout.trim());
   fs.rmSync(path.join(noTry, 'secrets/generated.env'));
   const rnt2 = run(noTry, {}, '結合');
-  check('secrets/generated.env もないときは、generated.env を書くことも出す', code(rnt2.stdout, '計画と prep') === '2' && rnt2.stdout.includes('secrets/generated.env もない(足した利用者の乱数のパスワードは、setting-up-e2e-test-data で'), rnt2.stdout.trim());
+  check('secrets/generated.env もないときは、generated.env を書くことも出す', code(rnt2.stdout, '計画と prep') === '2' && rnt2.stdout.includes('secrets/generated.env もない(追加した利用者の乱数のパスワードは、setting-up-e2e-test-data で'), rnt2.stdout.trim());
 
   // 指摘あり(例 4: 会議室の予約): 種類「埋める」(テストケースが決めていない値をアプリから埋めた行)は違反にし、
   // 古い表「仮に決めた点ごとの扱い」の埋めた値があっても合格にしない。表「仮に決めた点ごとの扱い」がないことは違反にしない(makeOk が持たない)。

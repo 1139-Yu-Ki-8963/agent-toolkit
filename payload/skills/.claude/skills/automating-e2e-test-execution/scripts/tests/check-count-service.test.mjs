@@ -124,7 +124,7 @@ test('引数の誤りと、読めない JSON は 2 で、理由の 2 行を出�
     assert.equal(r.status, 2, args.join(' '));
     lastTwo(r);
   }
-  // 引数がないときは、run が既定の引数を足すので、直接起動する。
+  // 引数がないときは、run が既定の引数を追加するので、直接起動する。
   const r0 = spawnSync(process.execPath, [script], { encoding: 'utf8', cwd: tmp });
   assert.equal(r0.status, 2);
   lastTwo(r0);

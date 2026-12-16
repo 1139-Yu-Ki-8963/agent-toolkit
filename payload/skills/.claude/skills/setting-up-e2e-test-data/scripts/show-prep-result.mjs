@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 6-4 の「準備の検査の結果」の表示を、進め役の値と、info/準備情報.json から作って標準出力に出す。表示の行の決まりは assets/進め役/結果の表示.md
 // 引数: "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、進め役の値に無い、実行者が持つ値を渡す。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
-// 読むもの: <一時フォルダのパス>/進め役の値.json(アプリのリポジトリのパス、書く先の比べた結果、準備の検査のコマンドの終了コード、利用者の確かめの結果、e2e、雛形から書いた準備のファイルの結果)、--set の値(利用者の足し方の返り値、前の形の一式の移す手順、伏せ漏れ)、<e2e>/info/準備情報.json の欄「プロジェクトが持つ部品」、このスクリプトの 1 つ上の assets/e2e-layout.json の renamed(scripts/e2e-layout.mjs から)
+// 読むもの: <一時フォルダのパス>/進め役の値.json(アプリのリポジトリのパス、書く先の比べた結果、準備の検査のコマンドの終了コード、利用者の確かめの結果、e2e、雛形から書いた準備のファイルの結果)、--set の値(利用者の追加の仕方の返り値、前の形の一式の移す手順、伏せ漏れ)、<e2e>/info/準備情報.json の欄「プロジェクトが持つ部品」、このスクリプトの 1 つ上の assets/e2e-layout.json の renamed(scripts/e2e-layout.mjs から)
 // 書くもの: なし(標準出力に表示の行)
 // 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、値のファイルを読めないか、要る値がない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 import fs from 'node:fs';
@@ -28,13 +28,13 @@ const out = [];
 
 // 書いたファイルとフォルダは、「書く先の比べた結果」で「この実行で書いた」の印を持つパス
 const results = { ...(v['書く先の比べた結果'] ?? {}) };
-// SKILL.md の step(記録を書く step 6-2 など)が書いたパスは、--set 書く先の比べた結果に加える=<JSON> で受けて足す
+// SKILL.md の step(記録を書く step 6-2 など)が書いたパスは、--set 書く先の比べた結果に加える=<JSON> で受けて追加する
 for (const [pth, st] of Object.entries(v['書く先の比べた結果に加える'] ?? {})) results[pth] = { ...(results[pth] ?? {}), ...(st === 'この実行で書いた' ? { この実行で書いた: true } : { 結果: st }) };
 const written = Object.entries(results).filter(([, r]) => r && r['この実行で書いた']).map(([p]) => p);
 out.push('準備の検査の結果');
 out.push(`- 書いたファイルとフォルダ: ${written.length ? written.join('、') : 'なし'}`);
 out.push(`- 準備の検査: ${list(checks.checks).map((c) => `${c.name} ${c.exitCode}`).join('、')}`);
-out.push('- 権限の設定に足した行: `.claude/settings.local.json` の permissions.deny に、`Read(./e2e/secrets/**)` と、`.env` で始まる名前のファイルと `.pgpass` で終わる名前のファイルとパスワードの値を持つファイルの読み取り禁止の行を足した(ユーザーが step 3-2 で承認した。既にある行は残した)');
+out.push('- 権限の設定に追加した行: `.claude/settings.local.json` の permissions.deny に、`Read(./e2e/secrets/**)` と、`.env` で始まる名前のファイルと `.pgpass` で終わる名前のファイルとパスワードの値を持つファイルの読み取り禁止の行を追加した(ユーザーが step 3-2 で承認した。既にある行は残した)');
 
 // 部品は、準備情報の欄「プロジェクトが持つ部品」の 1 件ごと
 let info = {};
@@ -48,14 +48,14 @@ for (const t of list(v['雛形から書いた準備のファイルの結果']?.t
   const minus = ls.slice(1).filter((l) => l.startsWith('-')).length;
   out.push(`- 雛形の直す提案: ${head}(このスキルは上書きしない。+ の行を、改造を残して入れる提案: + ${plus} 行、- ${minus} 行)`);
 }
-const ret = String(v['利用者の足し方の返り値'] ?? '');
+const ret = String(v['利用者の追加の仕方の返り値'] ?? '');
 if (/^結果: 越えられない/m.test(ret)) for (const l of ret.split('\n').filter((x) => x.startsWith('用意してもらうもの:'))) out.push(`- プロジェクトが用意するもの: ${l.replace(/^用意してもらうもの:\s*/, '')}(スキルでは越えられないので、ユーザーが用意してから、このスキルをもう一度呼ぶ)`);
 
 // 利用者の行は、名前と呼び名と数だけを出す
 const users = v['利用者の確かめの結果'] ?? {};
 for (const ex of list(users.excluded)) {
   const m = String(ex).match(/除いた利用者: (.+?)。足りない行: (.+)$/);
-  out.push(`- 除いた利用者: ${m ? m[1] : ex}(3 行がそろわないので、このスキルは使わない。ユーザーが、${e2e}/secrets/users.env に、${m ? m[2] : '足りない行'}を足し、_ROLE をテストケースの「だれ:」の呼び名にしてから、このスキルをもう一度呼ぶ。パスワードは 6 字以上にする。値は、このスキルに見せない)`);
+  out.push(`- 除いた利用者: ${m ? m[1] : ex}(3 行がそろわないので、このスキルは使わない。ユーザーが、${e2e}/secrets/users.env に、${m ? m[2] : '足りない行'}を追加し、_ROLE をテストケースの「だれ:」の呼び名にしてから、このスキルをもう一度呼ぶ。パスワードは 6 字以上にする。値は、このスキルに見せない)`);
 }
 const fixUsers = (prob) => `- users.env の直し方: ${prob}(ユーザーが、${e2e}/secrets/users.env を、利用者ごとに E2E_USER_<名前>_ID、E2E_USER_<名前>_ROLE、E2E_USER_<名前>_PASSWORD の 3 行の形に直し、_ROLE をテストケースの「だれ:」の呼び名にしてから、このスキルをもう一度呼ぶ。パスワードは 6 字以上にする)`;
 if (users.usersFile === 'ない') out.push(fixUsers('secrets/users.env がない'));
@@ -73,5 +73,5 @@ if (legacy && legacy['前の形の一式'] === 'ある') {
 }
 for (const l of list(v['伏せ漏れ'])) out.push(`- 伏せ漏れ: ${String(l).replace(/^伏せ漏れ:\s*/, '')}`);
 
-out.push(`- 次に使うスキル: テストケースの md ができたら、テストケースの md のパスとアプリのリポジトリのパス ${repo} を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を足して、E2E テスト準備情報を作り直す)`);
+out.push(`- 次に使うスキル: テストケースの md ができたら、テストケースの md のパスとアプリのリポジトリのパス ${repo} を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を追加して、E2E テスト準備情報を作り直す)`);
 console.log(out.join('\n'));

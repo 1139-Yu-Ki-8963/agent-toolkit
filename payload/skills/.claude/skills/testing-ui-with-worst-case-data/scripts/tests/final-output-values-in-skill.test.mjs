@@ -71,7 +71,7 @@ function valuesOf(toolsDir, input) {
   }
 }
 
-// 5 章のコマンドの山かっこを埋め、final-output-values.js の出力を足して実行し、終了コードと標準エラーを返す。
+// 5 章のコマンドの山かっこを埋め、final-output-values.js の出力を追加して実行し、終了コードと標準エラーを返す。
 function run(work, toolsDir, input) {
   const fill = (s) => s.replace(/<([^<>]+)>/g, (m, name) => {
     if (name === 'SKILL.md があるフォルダ') return skillDir;

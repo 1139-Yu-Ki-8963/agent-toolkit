@@ -57,7 +57,7 @@ const SERVER_EXT = new Set(['.py', '.rb', '.php', '.js', '.mjs', '.cjs', '.ts', 
 const IMPORT_EXTS = ['.js', '.mjs', '.ts', '.jsx', '.tsx', '.json'];
 const RESIDUE_WORDS = ['worstCasePick', 'worst-case-switch', '.worst-case.'];
 const DB_FUNCS = ['insertRows', 'selectRows', 'countWhere', 'listColumns', 'updateRows', 'deleteRows'];
-// 準備の一式の中に、前の実行が足した点検用の関数の名前が残っていることを見つけるため。
+// 準備の一式の中に、前の実行が追加した点検用の関数の名前が残っていることを見つけるため。
 const DB_LEFTOVER_WORDS = /worstCaseMark|insertWorstCaseRows|removeWorstCaseRows|countLeftoverWorstCaseRows|countWorstCaseTables|\bworstCase\b/;
 
 const posix = (p) => p.split(path.sep).join('/');
@@ -121,7 +121,7 @@ function kindOf(dirAbs, e) {
     return s.isDirectory() ? 'dir' : s.isFile() ? 'file' : null;
   } catch (x) { return null; }
 }
-// フォルダを、実体のパスで初めてたどるときだけ真を返し、seen に足す。リンクが上のフォルダを指して輪になるときと、同じフォルダを 2 つの道で指すときに、2 回たどらないため。
+// フォルダを、実体のパスで初めてたどるときだけ真を返し、seen に追加する。リンクが上のフォルダを指して輪になるときと、同じフォルダを 2 つの道で指すときに、2 回たどらないため。
 function firstVisit(dirAbs, seen) {
   let real;
   try { real = fs.realpathSync(dirAbs); } catch (e) { return false; }
@@ -129,7 +129,7 @@ function firstVisit(dirAbs, seen) {
   seen.add(real);
   return true;
 }
-// 実体のパス。ないファイルは、あるところまでの上のフォルダの実体のパスに、残りの名前を足したもの。リンクの道と実体の道で書いたパスを比べるため。
+// 実体のパス。ないファイルは、あるところまでの上のフォルダの実体のパスに、残りの名前を追加したもの。リンクの道と実体の道で書いたパスを比べるため。
 function realOf(p) {
   const abs = path.resolve(p);
   try { return fs.realpathSync(abs); } catch (e) {
@@ -1278,14 +1278,14 @@ function decide(args) {
     const r = rel(fl);
     if (path.basename(fl).includes('worst-case')) { left.push(r); continue; }
     const k = posix(path.relative(kitAbs, fl));
-    // 前の形では prep と services、新しい形では lib の下だけで、前の実行が足した関数を探すため。
+    // 前の形では prep と services、新しい形では lib の下だけで、前の実行が追加した関数を探すため。
     if ((kit.layout === '前の形' ? /^(prep|services)\// : /^lib\//).test(k)) { try { if (DB_LEFTOVER_WORDS.test(fs.readFileSync(fl, 'utf8'))) left.push(r); } catch (e) { /* 読めないファイルは数えない */ } }
   }
   // 前の形の一式に、前のスキルの点検が残した主キーの控え(.e2e/worst-case/inserted-keys.json)があるときは、残りとして挙げ、新しい置き場へ移す手順を出す。移した控えは、次の実行の点検のテストが、初めにその主キーで点検用の行を消す。
   const oldKeys = path.join(kitAbs, '.e2e', 'worst-case', 'inserted-keys.json');
   if (kit.layout === '前の形' && isFile(oldKeys)) abort(`${rel(oldKeys)} に、前の実行の点検用の行の主キーの控えが残っている。`, `${rel(oldKeys)} を ${posix(path.join(e2ePath(kit.dir, 'work/worst-case/**'), 'inserted-keys.json'))} に移してから、もう一度実行する。次の実行の点検のテストが、初めにその主キーで点検用の行を消す。`);
   // 中止の文面に挙げるファイルの順を一定にするため。
-  if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, `前の実行が書いた点検のテスト(\`*.worst-case.*.e2e.ts\`)と、${kit.layout === '前の形' ? '`prep/` と `services/`' : '`lib/`'} に足した点検用の関数とサービス \`worstCase\` を消してから、もう一度実行する。`);
+  if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, `前の実行が書いた点検のテスト(\`*.worst-case.*.e2e.ts\`)と、${kit.layout === '前の形' ? '`prep/` と `services/`' : '`lib/`'} に追加した点検用の関数とサービス \`worstCase\` を消してから、もう一度実行する。`);
 
   // 画面に値を渡すサーバーのコードと SQL。
   // 探す範囲は、リポジトリのいちばん上(ないときはプロジェクトのフォルダ)の下の全体とする。画面が frontend/ にあり、サーバーが backend/ にあるアプリも探せるようにするため。

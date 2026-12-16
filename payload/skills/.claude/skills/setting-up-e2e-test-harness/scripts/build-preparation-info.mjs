@@ -39,9 +39,9 @@ export const SUBTITLE = 'テスト用の環境、アカウント、画面、デ�
 export const NOT_WRITTEN = 'リポジトリに書かれていない';
 // アカウント.usersFile の value(利用者の定義のファイルのパス。字のまま)。
 export const USERS_FILE = 'e2e/secrets/users.env';
-// アカウント.addMethod の value の頭(テスト専用の利用者の足し方)。check-e2e-setup.mjs の accounts も、この 4 つを使う。
-export const ADD_METHODS = ['e2e の seed で足す', 'サービスが起動のときに', 'テストの中で作る', '足せない: '];
-// 最上位の欄「プロジェクトが持つ部品」の名前。準備のスキルが作り、UI を壊すスキルが screens/ の件を足す(改造の跡)。
+// アカウント.addMethod の value の頭(テスト専用の利用者の追加の仕方)。check-e2e-setup.mjs の accounts も、この 4 つを使う。
+export const ADD_METHODS = ['e2e の seed で追加する', 'サービスが起動のときに', 'テストの中で作る', '追加できない: '];
+// 最上位の欄「プロジェクトが持つ部品」の名前。準備のスキルが作り、UI を壊すスキルが screens/ の件を追加する(改造の跡)。
 export const PARTS_KEY = 'プロジェクトが持つ部品';
 // lastCheck の値: 合格、未確認、「不合格: <理由>」のどれか。
 export const LAST_CHECK = '^(合格|未確認|不合格: .+)$';
@@ -96,8 +96,8 @@ export const SCHEMA = {
         アカウント: cat({
           // 利用者の ID、役割、変数の名前、パスワードは持たない。利用者は、secrets/ の 2 つのファイルだけが持つ。
           usersFile: item('利用者の定義のファイル', { type: 'string', 'x-code': true, enum: [USERS_FILE] }),
-          // 足し方を ADD_METHODS の初めの 3 つか、空白でない理由を持つ「足せない: 」の 4 つの形に限るため
-          addMethod: item('テスト専用の利用者の足し方', { type: 'string', pattern: `^(${ADD_METHODS.slice(0, 3).join('|')}|足せない: \\S)` }),
+          // 追加の仕方を ADD_METHODS の初めの 3 つか、空白でない理由を持つ「追加できない: 」の 4 つの形に限るため
+          addMethod: item('テスト専用の利用者の追加の仕方', { type: 'string', pattern: `^(${ADD_METHODS.slice(0, 3).join('|')}|追加できない: \\S)` }),
           // 役割の使い道(できる仕事と根拠)。users.env は秘密のファイルなので、画面を受け取るスキルが画面を開く役割を選ぶ手がかりを、ここに持たせる。1 行は users.env の ROLE の値 1 つ。
           roles: list('役割の一覧', 'role'),
         }),
@@ -178,7 +178,7 @@ export const SCHEMA = {
     }),
     dataKind: row(['create', 'read', 'remove', 'count', 'needForScreen', 'appAdds', 'safeValue', 'asyncWork'], {
       name: str('データの種類'), create: str('作る手段'), read: str('読む手段'), remove: str('消す手段'), count: str('数える手段'),
-      needForScreen: str('画面が出すのに要るもの'), appAdds: str('アプリが裏で足すもの'), safeValue: str('既定を動かさない値'), asyncWork: str('遅れて終わる処理'),
+      needForScreen: str('画面が出すのに要るもの'), appAdds: str('アプリが裏で追加するもの'), safeValue: str('既定を動かさない値'), asyncWork: str('遅れて終わる処理'),
     }),
     cleanupRow: row(['value'], { name: str('表'), value: str('消す行の条件') }),
     requiredDatum: row(['caseIds', 'status'], {

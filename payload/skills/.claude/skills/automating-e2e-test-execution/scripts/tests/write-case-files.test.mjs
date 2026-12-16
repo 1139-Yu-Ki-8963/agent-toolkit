@@ -56,9 +56,9 @@ const PROPOSAL = { ID: 'BK-08', 元の文: '2. 司書が別のブラウザで返
 const TEST = { ID: 'BK-01', パス: 'cases/結合/結合-BK-01.e2e.ts', 全文: "// 結合-BK-01: 本を返す\nimport { expect } from 'e2e';\n" };
 const PLAN = { 工程: '結合', 戻ったとき: false, テストのファイル: [TEST], 部品: [], 実行しない行: ['BK-08'], 実行しない行の提案: [PROPOSAL], 決まらない: [] };
 const ROW = { ID: 'BK-01', 落ちた実行: 'work/results/all-1', 分類: 'コードの誤り', 原因: '「返す|返却」のボタンが見つからない', '4 点の点検': '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', '判定(はいの数/人数)': 'なし', 根拠: 'cases/結合/結合-BK-01.e2e.ts:9', 直したファイル: 'cases/結合/結合-BK-01.e2e.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' };
-const FIX = { 工程: '結合', 直すファイル: [{ パス: 'cases/結合/結合-BK-01.e2e.ts', ID: ['BK-01'], 根拠: [], 全文: TEST.全文 }, { パス: 'cases/結合/テストデータの計画.md', ID: ['BK-01'], 根拠: [], 全文: '# 結合のテストデータの計画\n\n本を 1 冊足す。\n' }], 足す提案: [], 改造した部品: [], 仕分けの行: [ROW] };
+const FIX = { 工程: '結合', 直すファイル: [{ パス: 'cases/結合/結合-BK-01.e2e.ts', ID: ['BK-01'], 根拠: [], 全文: TEST.全文 }, { パス: 'cases/結合/テストデータの計画.md', ID: ['BK-01'], 根拠: [], 全文: '# 結合のテストデータの計画\n\n本を 1 冊追加する。\n' }], 追加する提案: [], 改造した部品: [], 仕分けの行: [ROW] };
 
-test('案: compare は突き合わせの上書きだけを 3 で出し、proposals は表の最後の行のあとに提案を足し、write はテストのファイルと 0 行の仕分けを書いて突き合わせを書かない', () => {
+test('案: compare は突き合わせの上書きだけを 3 で出し、proposals は表の最後の行のあとに提案を追加し、write はテストのファイルと 0 行の仕分けを書いて突き合わせを書かない', () => {
   const e2e = make();
   let x = run(e2e, 'compare', PLAN);
   assert.equal(x.status, 3, x.stderr);
@@ -68,10 +68,10 @@ test('案: compare は突き合わせの上書きだけを 3 で出し、proposa
   assert.equal(x.status, 0, x.stderr);
   assert.equal(x.stdout, '書いた: cases/結合/突き合わせ.md\n');
   const after1 = r(e2e, 'cases/結合/突き合わせ.md');
-  // 足した行は、表の最後の行のすぐあとにあり、表のあとの節と前の行の字(伏せていない字)を残す。
+  // 追加した行は、表の最後の行のすぐあとにあり、表のあとの節と前の行の字(伏せていない字)を残す。
   assert.ok(after1.includes(`docs/設計/返却.md:10 | しない |\n| BK-08 | ${PROPOSAL.元の文} | ${PROPOSAL.直す案} | ${PROPOSAL.根拠} | |\n\n## 次の節`), after1);
   assert.ok(after1.includes(SECRET));
-  // 同じ ID と元の文の行が既にあるので、もう一度呼んでも足さない。
+  // 同じ ID と元の文の行が既にあるので、もう一度呼んでも追加しない。
   x = run(e2e, 'proposals', PLAN);
   assert.equal(x.status, 0);
   assert.equal(x.stdout, '');
@@ -135,10 +135,10 @@ test('パスワードの語のない行の値も、secrets/generated.env にあ�
   assert.ok(!x.stdout.includes(GEN) && !x.stderr.includes(GEN));
 });
 
-test('直し方: compare はテストデータの計画の上書きを出し、write は直すファイルと、足す提案を足した突き合わせと、今の仕分けの最初の表に行を足した仕分けを書く', () => {
+test('直し方: compare はテストデータの計画の上書きを出し、write は直すファイルと、追加する提案を追加した突き合わせと、今の仕分けの最初の表に行を追加した仕分けを書く', () => {
   const e2e = make();
   w(path.join(e2e, 'cases/結合/仕分け.md'), '# 結合の失敗の仕分け\n\n| ID | 落ちた実行 | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| BK-02 | work/results/all-1 | 時々落ちる | a | なし | なし | b | c.ts | はい | なし | なし |\n\n## 注\n\n| x | y |\n|---|---|\n| 1 | 2 |\n');
-  const fix = { ...FIX, 足す提案: [PROPOSAL] };
+  const fix = { ...FIX, 追加する提案: [PROPOSAL] };
   let x = run(e2e, 'compare', fix);
   assert.equal(x.status, 3, x.stderr);
   assert.equal(x.stdout, '上書き: cases/結合/テストデータの計画.md\n上書き: cases/結合/突き合わせ.md\n');
@@ -146,13 +146,13 @@ test('直し方: compare はテストデータの計画の上書きを出し、w
   assert.equal(x.status, 0, x.stderr);
   assert.equal(x.stdout, '書いた: cases/結合/結合-BK-01.e2e.ts\n書いた: cases/結合/テストデータの計画.md\n書いた: cases/結合/突き合わせ.md\n書いた: cases/結合/仕分け.md\n');
   const triage = r(e2e, 'cases/結合/仕分け.md');
-  // 足した行は最初の表の最後の行のすぐあとにあり、セルの中の縦棒を逃がす。
+  // 追加した行は最初の表の最後の行のすぐあとにあり、セルの中の縦棒を逃がす。
   assert.ok(triage.includes('| c.ts | はい | なし | なし |\n| BK-01 | work/results/all-1 | コードの誤り | 「返す\\|返却」のボタンが見つからない | 操作する人 通った、'), triage);
   assert.ok(triage.endsWith('| x | y |\n|---|---|\n| 1 | 2 |\n'));
   assert.match(r(e2e, 'cases/結合/突き合わせ.md'), /\| BK-08 \| 2\. 司書が別のブラウザで返却を押す。 \|/);
 });
 
-test('直し方: 仕分けがないときは、0 行の表に行を足した全文を書く', () => {
+test('直し方: 仕分けがないときは、0 行の表に行を追加した全文を書く', () => {
   const e2e = make();
   const x = run(e2e, 'write', { ...FIX, 直すファイル: [] });
   assert.equal(x.status, 0, x.stderr);

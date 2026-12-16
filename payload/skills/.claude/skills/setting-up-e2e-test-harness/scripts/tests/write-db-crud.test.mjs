@@ -222,14 +222,14 @@ try {
   const tricky = 'a $$ b $e2e_ c " d \' e\n😀';
   const pi = p.insertRows(pg, 'we"ird', [{ 'ti"tle': tricky, n: 5, ok: true, none: null }, { 'ti"tle': 'FAIL_ROW' }, {}]);
   const c1 = calls();
-  check('postgres: psql に -X -A -t -q -v ON_ERROR_STOP=1 を足して、行ごとに 1 回実行する', c1.length === 3 && c1.every((c) => same(c.args, ['-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'])), JSON.stringify(c1.map((c) => c.args)));
+  check('postgres: psql に -X -A -t -q -v ON_ERROR_STOP=1 を追加して、行ごとに 1 回実行する', c1.length === 3 && c1.every((c) => same(c.args, ['-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1'])), JSON.stringify(c1.map((c) => c.args)));
   const sql0 = c1[0]?.sql ?? '';
   // psql に送った SQL から、文字の値を囲む乱数のドル引用の印を取り出すため
   const tag = sql0.match(/\$e2e_[0-9a-f]{16}\$/)?.[0];
   check('postgres: 結果を JSON で読む形で送る', sql0.includes("SELECT coalesce(json_agg(t), '[]'::json) FROM (SELECT * FROM x) t;") && sql0.startsWith("SET client_encoding = 'UTF8';\nWITH x AS (INSERT INTO "), sql0);
   check('postgres: 表と列の名前を二重引用符で囲み、中の " を "" にする', sql0.includes('INSERT INTO "we""ird" ("ti""tle", "n", "ok", "none")'), sql0);
   check('postgres: 文字の値を、値の中にない乱数の印のドル引用にし、数と真偽と値なしはそのまま書く', Boolean(tag) && !tricky.includes(tag) && sql0.includes(`VALUES (${tag}${tricky}${tag}, 5, true, NULL)`), sql0);
-  check('postgres: 値のない行は DEFAULT VALUES で足す', (c1[2]?.sql ?? '').includes('INSERT INTO "we""ird" DEFAULT VALUES RETURNING *'));
+  check('postgres: 値のない行は DEFAULT VALUES で追加する', (c1[2]?.sql ?? '').includes('INSERT INTO "we""ird" DEFAULT VALUES RETURNING *'));
   // 受け付けなかった行の理由が、psql の標準エラーの字であることを確かめるため
   check('postgres: 受け付けなかった行は psql の標準エラーを理由に持ち、ほかの行を続ける', pi.inserted.length === 2 && pi.inserted[0].title === 'E2E-T2-a' && pi.failed.length === 1 && pi.failed[0].index === 1 && /duplicate key value/.test(pi.failed[0].reason), JSON.stringify(pi));
   fs.rmSync(log);
@@ -257,7 +257,7 @@ try {
   p.deleteRows(pg, 'sales.orders', [{ id: 1 }]);
   p.listColumns(pg);
   const qs = calls().map((c) => c.sql);
-  check('postgres: 「<スキーマ>.<表>」を、スキーマと表を別々に二重引用符で囲んで足す(列の名前の「.」は分けない)', qs[0].includes('INSERT INTO "sales"."we""ird" ("a.b") VALUES (1) RETURNING *') && qs[1].includes('INSERT INTO "sales"."we""ird" DEFAULT VALUES RETURNING *'), qs[0]);
+  check('postgres: 「<スキーマ>.<表>」を、スキーマと表を別々に二重引用符で囲んで追加する(列の名前の「.」は分けない)', qs[0].includes('INSERT INTO "sales"."we""ird" ("a.b") VALUES (1) RETURNING *') && qs[1].includes('INSERT INTO "sales"."we""ird" DEFAULT VALUES RETURNING *'), qs[0]);
   check('postgres: 読む、数える、更新、削除も、「"sales"."orders"」の名前で送る', qs[2].includes('SELECT * FROM "sales"."orders" WHERE "a.b" = 1') && qs[3].includes('count(*) AS n FROM "sales"."orders"') && qs[4].includes('UPDATE "sales"."orders" SET "n" = 2 WHERE "id" = 1') && qs[5].includes('DELETE FROM "sales"."orders" WHERE "id" = 1'), qs.join('\n'));
   check('postgres: 表の名前の「.」の前か後が空のときは受け付けない', p.insertRows(pg, 'sales.', [{ a: 1 }]).failed.length === 1 && calls().length === 7);
   check('postgres: 表と列の一覧の問い合わせは、システムのスキーマを除くすべてのスキーマを読み、今のスキーマ以外の表を「<スキーマ>.<表>」にする', qs[6].includes("NOT IN ('pg_catalog', 'information_schema', 'pg_toast')") && qs[6].includes("CASE WHEN c.table_schema = current_schema() THEN c.table_name ELSE c.table_schema || '.' || c.table_name END") && !qs[6].includes('c.table_schema = current_schema() ORDER'), qs[6]);
@@ -286,11 +286,11 @@ try {
   const hex = (s) => Buffer.from(s, 'utf8').toString('hex');
   const mi = my.insertRows(mdb, 'we`ird', [{ 'ti`tle': tricky, n: 5, ok: true, none: null }, { 'ti`tle': 'FAIL_ROW' }]);
   const mc = mcalls();
-  check('mysql: クライアントに --batch --xml --default-character-set=utf8mb4 を足して実行する', mc.length > 0 && mc.every((c) => same(c.args, ['--batch', '--xml', '--default-character-set=utf8mb4'])), JSON.stringify(mc.map((c) => c.args)));
+  check('mysql: クライアントに --batch --xml --default-character-set=utf8mb4 を追加して実行する', mc.length > 0 && mc.every((c) => same(c.args, ['--batch', '--xml', '--default-character-set=utf8mb4'])), JSON.stringify(mc.map((c) => c.args)));
   check('mysql: 主キーの列を 1 回だけ調べ、表ごとに覚える', mc.filter((c) => c.sql.includes("COLUMN_KEY = 'PRI' ORDER BY")).length === 1, JSON.stringify(mc.map((c) => c.sql.slice(0, 60))));
   const mIns = mc.find((c) => c.sql.startsWith('INSERT INTO'))?.sql ?? '';
   check('mysql: 名前を逆引用符で囲み、中の逆引用符を 2 つにし、文字の値を UTF-8 の 16 進の字にする', mIns.includes('INSERT INTO `we``ird` (`ti``tle`, `n`, `ok`, `none`) VALUES (CONVERT(X\'' + hex(tricky) + '\' USING utf8mb4), 5, TRUE, NULL)'), mIns);
-  check('mysql: 足した行を、自動の番号の主キーで読み直す', mIns.includes('SELECT * FROM `we``ird` WHERE `id` = LAST_INSERT_ID()'), mIns);
+  check('mysql: 追加した行を、自動の番号の主キーで読み直す', mIns.includes('SELECT * FROM `we``ird` WHERE `id` = LAST_INSERT_ID()'), mIns);
   check('mysql: XML の行を、文字の参照を戻し、xsi:nil を null にして返す', mi.inserted.length === 1 && same(mi.inserted[0], { id: '7', body: '<a>&"\'\n😀', none: null }), JSON.stringify(mi.inserted));
   check('mysql: 受け付けなかった行は、ERROR の行だけを理由に持ち、ほかの行を続ける', mi.failed.length === 1 && mi.failed[0].index === 1 && mi.failed[0].reason === 'ERROR 1062 (23000) at line 1: Duplicate entry', JSON.stringify(mi.failed));
   fs.rmSync(mlog);
@@ -315,7 +315,7 @@ try {
   my.deleteRows(mdb, 'shop.orders', [{ id: 1 }]);
   my.listColumns(mdb);
   const mq = mcalls().map((c) => c.sql);
-  check('mysql: 「<データベース>.<表>」を、別々に逆引用符で囲み、主キーの調べと足した行の読み直しもそのデータベースで行う', mq[0].includes("TABLE_SCHEMA = CONVERT(X'" + hex('shop') + "' USING utf8mb4) AND TABLE_NAME = CONVERT(X'" + hex('we`ird') + "' USING utf8mb4)") && mq[1].startsWith('INSERT INTO `shop`.`we``ird` (`id`)') && mq[1].includes('SELECT * FROM `shop`.`we``ird` WHERE'), mq.slice(0, 2).join('\n'));
+  check('mysql: 「<データベース>.<表>」を、別々に逆引用符で囲み、主キーの調べと追加した行の読み直しもそのデータベースで行う', mq[0].includes("TABLE_SCHEMA = CONVERT(X'" + hex('shop') + "' USING utf8mb4) AND TABLE_NAME = CONVERT(X'" + hex('we`ird') + "' USING utf8mb4)") && mq[1].startsWith('INSERT INTO `shop`.`we``ird` (`id`)') && mq[1].includes('SELECT * FROM `shop`.`we``ird` WHERE'), mq.slice(0, 2).join('\n'));
   check('mysql: 数える、更新、削除も、`shop`.`orders` の名前で送る', mq[2].includes('count(*) AS n FROM `shop`.`orders`') && mq[3].includes('INTO @e2e_n FROM `shop`.`orders` WHERE') && mq[3].includes('UPDATE `shop`.`orders` SET') && mq[4].includes('DELETE FROM `shop`.`orders` WHERE'), mq.slice(2).join('\n'));
   check('mysql: 表の名前が 3 つ以上の部分を持つときは受け付けない', my.insertRows(mdb, 'a.b.c', [{ id: 1 }]).failed.length === 1);
   check('mysql: 表と列の一覧の問い合わせは、システムのデータベースを除くすべてを読み、今のデータベース以外の表を「<データベース>.<表>」にする', mq[5].includes("NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys')") && mq[5].includes("IF(c.TABLE_SCHEMA = DATABASE(), c.TABLE_NAME, CONCAT(c.TABLE_SCHEMA, '.', c.TABLE_NAME))"), mq[5]);
@@ -347,13 +347,13 @@ try {
   const longText = 'あ'.repeat(450);
   const si = ss.insertRows(sdb, 'we]ird', [{ 'ti]tle': "it's\nok", n: 5, ok: true, none: null, long: longText }, { 'ti]tle': 'FAIL_ROW' }, {}]);
   const sc = scalls();
-  check('sqlserver: sqlcmd に -b -r 1 -x -I -y 0 -f 65001 を足して、行ごとに 1 回実行する', sc.length === 3 && sc.every((c) => same(c.args, ['-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'])), JSON.stringify(sc.map((c) => c.args)));
+  check('sqlserver: sqlcmd に -b -r 1 -x -I -y 0 -f 65001 を追加して、行ごとに 1 回実行する', sc.length === 3 && sc.every((c) => same(c.args, ['-b', '-r', '1', '-x', '-I', '-y', '0', '-f', '65001'])), JSON.stringify(sc.map((c) => c.args)));
   const sIns = sc[0]?.sql ?? '';
   check('sqlserver: 文の前に SET NOCOUNT ON と SET XACT_ABORT ON を置く', sIns.startsWith('SET NOCOUNT ON;\nSET XACT_ABORT ON;\n'), sIns.slice(0, 80));
   check('sqlserver: 名前を角かっこで囲み、中の ] を ]] にし、OUTPUT INSERTED.* を自動の番号を持たない一時の表に入れる', sIns.includes('SELECT TOP 0 * INTO #e2e_x FROM [we]]ird] UNION ALL SELECT TOP 0 * FROM [we]]ird];\nINSERT INTO [we]]ird] ([ti]]tle], [n], [ok], [none], [long]) OUTPUT INSERTED.* INTO #e2e_x VALUES (') && sIns.includes('SELECT (SELECT * FROM #e2e_x FOR JSON PATH, INCLUDE_NULL_VALUES) AS j'), sIns);
   check('sqlserver: 文字の値の改行を NCHAR(10) にし、引用符を 2 つにし、真偽を 1 と 0 にする', sIns.includes("VALUES ((CAST(N'' AS nvarchar(max))\n+ N'it''s'\n+ NCHAR(10)\n+ N'ok'), 5, 1, NULL, "), sIns);
   check('sqlserver: 長い文字の値を 200 字ごとの N\'…\' に分けて、行を変えてつなぐ', sIns.includes("(CAST(N'' AS nvarchar(max))\n+ N'" + 'あ'.repeat(200) + "'\n+ N'" + 'あ'.repeat(200) + "'\n+ N'" + 'あ'.repeat(50) + "')"), sIns.slice(-2000, -1700));
-  check('sqlserver: 値のない行は DEFAULT VALUES で足す', (sc[2]?.sql ?? '').includes('INSERT INTO [we]]ird] OUTPUT INSERTED.* INTO #e2e_x DEFAULT VALUES'));
+  check('sqlserver: 値のない行は DEFAULT VALUES で追加する', (sc[2]?.sql ?? '').includes('INSERT INTO [we]]ird] OUTPUT INSERTED.* INTO #e2e_x DEFAULT VALUES'));
   // 受け付けなかった行の理由が、sqlcmd の標準エラーの字であることを確かめるため
   check('sqlserver: 見出しの行のあとの JSON の値を行にし、受け付けなかった行は標準エラーを理由に持つ', si.inserted.length === 2 && same(si.inserted[0], { id: 1, body: 'a\nb', none: null }) && si.failed.length === 1 && si.failed[0].index === 1 && /Violation of UNIQUE KEY/.test(si.failed[0].reason), JSON.stringify(si));
   fs.rmSync(slog);
@@ -377,7 +377,7 @@ try {
   ss.deleteRows(sdb, 'sales.orders', [{ id: 1 }]);
   ss.listColumns(sdb);
   const sq = scalls().map((c) => c.sql);
-  check('sqlserver: 「<スキーマ>.<表>」を、別々に角かっこで囲んで足す', sq[0].includes('FROM [sales].[we]]ird] UNION ALL SELECT TOP 0 * FROM [sales].[we]]ird];\nINSERT INTO [sales].[we]]ird] ([id]) OUTPUT INSERTED.* INTO #e2e_x'), sq[0]);
+  check('sqlserver: 「<スキーマ>.<表>」を、別々に角かっこで囲んで追加する', sq[0].includes('FROM [sales].[we]]ird] UNION ALL SELECT TOP 0 * FROM [sales].[we]]ird];\nINSERT INTO [sales].[we]]ird] ([id]) OUTPUT INSERTED.* INTO #e2e_x'), sq[0]);
   check('sqlserver: 数える、更新、削除も、[sales].[orders] の名前で送る', sq[1].includes('count(*) AS n FROM [sales].[orders]') && sq[2].includes('UPDATE [sales].[orders] SET') && sq[3].includes('DELETE FROM [sales].[orders] WHERE'), sq.slice(1).join('\n'));
   check('sqlserver: 表の名前が 3 つ以上の部分を持つときは受け付けない', ss.insertRows(sdb, 'a.b.c', [{ id: 1 }]).failed.length === 1);
   check('sqlserver: 表と列の一覧の問い合わせは、システムのスキーマを除くすべてを読み、今のスキーマ以外の表を「<スキーマ>.<表>」にする', sq[4].includes("NOT IN ('INFORMATION_SCHEMA', 'sys')") && sq[4].includes("CASE WHEN c.TABLE_SCHEMA = SCHEMA_NAME() THEN c.TABLE_NAME ELSE c.TABLE_SCHEMA + '.' + c.TABLE_NAME END"), sq[4]);

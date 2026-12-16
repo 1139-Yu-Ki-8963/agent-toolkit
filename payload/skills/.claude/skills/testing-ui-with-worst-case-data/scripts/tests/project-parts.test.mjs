@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: project-parts.mjs が、プロジェクトの adapter.ts を上書きせず、雛形が新しいときだけ差分と直す提案を出し、info/準備情報.json の欄「プロジェクトが持つ部品」の 1 件を足すか直すかと、record-preview が書かずに同じか違うかだけを出すかを確かめる。
+// 目的: project-parts.mjs が、プロジェクトの adapter.ts を上書きせず、雛形が新しいときだけ差分と直す提案を出し、info/準備情報.json の欄「プロジェクトが持つ部品」の 1 件を追加するか直すかと、record-preview が書かずに同じか違うかだけを出すかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: scripts/project-parts.mjs、assets/adapter.ts
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -37,22 +37,22 @@ test('compare: ファイルがないときと版が同じときは 0、古い版
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, fs.readFileSync(TEMPLATE, 'utf8'));
     assert.equal(run('compare', '--kit', dir, '--screen', '会員').status, 0);
-    // 雛形の版を 0.9.0 に下げ、プロジェクトが足した行を持つ古い写しを作るため。
-    const old = fs.readFileSync(TEMPLATE, 'utf8').replace(/ 1\.0\.0\n/, ' 0.9.0\n') + '// プロジェクトが足した行\n';
+    // 雛形の版を 0.9.0 に下げ、プロジェクトが追加した行を持つ古い写しを作るため。
+    const old = fs.readFileSync(TEMPLATE, 'utf8').replace(/ 1\.0\.0\n/, ' 0.9.0\n') + '// プロジェクトが追加した行\n';
     fs.writeFileSync(f, old);
     const r = run('compare', '--kit', dir, '--screen', '会員');
     assert.equal(r.status, 1);
     // 写しの版と雛形の版の両方を挙げて、雛形が新しいと伝えることを見るため。
     assert.match(r.stdout, /雛形が新しい: .* 0\.9\.0、雛形は 1\.0\.0/);
-    // 差分の行頭に、プロジェクトが足した行が消える行として出ることを見るため。
-    assert.match(r.stdout, /^-\/\/ プロジェクトが足した行$/m);
+    // 差分の行頭に、プロジェクトが追加した行が消える行として出ることを見るため。
+    assert.match(r.stdout, /^-\/\/ プロジェクトが追加した行$/m);
     assert.equal(fs.readFileSync(f, 'utf8'), old);
     fs.writeFileSync(f, 'export {};\n');
     assert.equal(run('compare', '--kit', dir, '--screen', '会員').status, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('record: 1 件を足し、同じファイルの件は直し、ほかの欄を変えない。形の誤りは 2', () => {
+test('record: 1 件を追加し、同じファイルの件は直し、ほかの欄を変えない。形の誤りは 2', () => {
   const dir = kit();
   try {
     const f = path.join(dir, 'screens', '会員', 'adapter.ts');
@@ -128,6 +128,6 @@ test('record-preview: 書く中身が今の準備情報と違うときは「違�
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('lineDiff は、消す行に - を、足す行に + を付ける', () => {
+test('lineDiff は、消す行に - を、追加する行に + を付ける', () => {
   assert.deepEqual(lineDiff('a\nb\nc', 'a\nx\nc'), ['-b', '+x']);
 });

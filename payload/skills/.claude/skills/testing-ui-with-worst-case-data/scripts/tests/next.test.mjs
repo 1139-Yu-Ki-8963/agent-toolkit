@@ -21,7 +21,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
-// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ足し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
+// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
 // .js のスクリプトは CommonJS で、.mjs のスクリプトは ES モジュールで読まれるので、頭の読み込みの行だけを分ける
 const HEAD = { js: "const fs = require('fs'); const path = require('path');\n", mjs: "import fs from 'node:fs'; import path from 'node:path';\n" };
 const FAKE = `

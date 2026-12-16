@@ -12,8 +12,8 @@
 //                       書く先のパスがないときは「依頼の文にない(対象のファイルを読んだあとに決める)」と書く。成果物の行は、最終出力の表の見分け方の書き方(山かっこのまま)と、作る点検の道の条件で書く。
 //   db-confirm          step 4-9 の、テスト用の DB に入れる行の表示と質問の文(check-db-kit.js が実行する)(<一時フォルダ>/db-plan.json)。
 //   summary-list        step 8-11 の崩れの一覧(show-results.js が実行する)。--render-line <render-report.js の「書いた:」の行> か --counts <直すところ>,<決めてほしいこと>,<問題がなかった値>。
-//   done                完了の報告の文面(show-results.js が、準備の一式を新しい形へ移す手順の塊を取るために実行する)。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-6 か 8-9 の save-adapter.mjs が写す元があるものだけ足す。準備の一式が前の形のときは、新しい形へ移す手順の塊を足す。
-//   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に足す。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
+//   done                完了の報告の文面(show-results.js が、準備の一式を新しい形へ移す手順の塊を取るために実行する)。DB の道ですべての流れのときは、アダプタ、調べて合わせた記録、合わせ方の行を、screens/<部品の名前>/ にあるか、一時フォルダに step 8-6 か 8-9 の save-adapter.mjs が写す元があるものだけ追加する。準備の一式が前の形のときは、新しい形へ移す手順の塊を追加する。
+//   record-compare      書く中身と書く先を比べ、結果(なし、同じ、違う)を compare.json に追加する。--output <最終出力の名前> --path <書く先のパス> --write <書く中身のファイル> [--change <変える箇所>]。
 // 入力(一時フォルダ): confirmed-request.json(read-request.js)、target.json(read-target.js)、confirmed-input.json(place-answer)、compare.json({ "<最終出力の名前>": [{ path, writePath, result, change }] }。make-switch.js と record-compare が書く)、db-plan.json({ tables, rowCount, env, files: [{ path, result, change }], seqTables。make-db-tests.js が書く)。
 // 終了コード: 0 は正常、2 は呼び出しの誤りか入力を読めない(標準エラーに「失敗:」か「使い方:」)。
 'use strict';
@@ -294,7 +294,7 @@ function dbConfirm(ctx) {
   const rewrite = files.filter(f => f.result === '違う').map(f => f.path + ': ' + f.change);
   const seq = p.seqTables || [];
   const seqText = seq.length ? seq.join('、') + ' の採番が、入れた行の数だけ進む' : '進まない';
-  return ['**テスト用の DB に入れる行**', '- 入れる表: ' + list(p.tables || []), '- 行の数: ' + p.rowCount, '- 使う環境: ' + p.env, '- 足すファイル: ' + list(add), '- 書き換えるファイル: ' + list(rewrite), '- 採番: ' + seqText].join('\n') + '\n\nこの表に、点検用の行を入れてよいですか。入れた行は、テストの終わりに消し、件数が入れる前と同じかを確かめます。\n';
+  return ['**テスト用の DB に入れる行**', '- 入れる表: ' + list(p.tables || []), '- 行の数: ' + p.rowCount, '- 使う環境: ' + p.env, '- 追加するファイル: ' + list(add), '- 書き換えるファイル: ' + list(rewrite), '- 採番: ' + seqText].join('\n') + '\n\nこの表に、点検用の行を入れてよいですか。入れた行は、テストの終わりに消し、件数が入れる前と同じかを確かめます。\n';
 }
 function summaryList(ctx, a) {
   let n;

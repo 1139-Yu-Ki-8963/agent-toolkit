@@ -38,7 +38,7 @@ try {
     const r = run(base, { FAKE_OUT: '回す: 調べて合わせる\n理由: y\n決まらない: authState.value\n', FAKE_CODE: '4' });
     assert.deepStrictEqual([r.status, /^理由: y$/m.test(r.stdout)], [4, true]);
   });
-  t('中止は 2 で、理由の行を標準エラーにそのまま出し、理由の行がないときは足す', () => {
+  t('中止は 2 で、理由の行を標準エラーにそのまま出し、理由の行がないときは追加する', () => {
     const a = run(base, { FAKE_ERR: '理由: 準備の一式が足りない\nユーザーが次にすること: 用意する\n', FAKE_CODE: '2' });
     assert.deepStrictEqual([a.status, a.stderr], [2, '理由: 準備の一式が足りない\nユーザーが次にすること: 用意する\n']);
     const b = run(base.concat('--plan'), { FAKE_ERR: '使い方: x\n', FAKE_CODE: '2' });

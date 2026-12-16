@@ -18,12 +18,12 @@ export const <サービスの名前> = defineService({
     const conn: Conn = { /* 接続の値 */ };
     // 汎用の DB の操作に渡す db。info/準備情報.json の データ.db.kind と データ.db.command から作り、yield しない。
     const db: Db = { kind: '<sqlite、postgres、mysql、sqlserver のどれか>', /* sqlite は file、postgres は psql、mysql は mysql、sqlserver は sqlcmd の、DB に入るコマンドの配列 */ };
-    // 4. テスト専用の利用者(secrets/generated.env の利用者)を、役割ごとに lib/users.mjs の addUser で足す(すでにあるときは、パスワードを入れ直す)。
-    //    足し方は、info/準備情報.json の アカウント.addMethod が「サービスが起動のときに」「e2e の seed で足す」のどちらかで始まるときだけ、ここで呼ぶ。
+    // 4. テスト専用の利用者(secrets/generated.env の利用者)を、役割ごとに lib/users.mjs の addUser で追加する(すでにあるときは、パスワードを入れ直す)。
+    //    追加の仕方は、info/準備情報.json の アカウント.addMethod が「サービスが起動のときに」「e2e の seed で追加する」のどちらかで始まるときだけ、ここで呼ぶ。
     //    secrets/users.env の利用者(既にある利用者。テストケースの md が字のまま書いたパスワードの持ち主を含む)は、作らず、パスワードを入れ直さない
-    //    (テスト用の環境にないときに、アプリの seed のファイルを中身を読まずにそのまま流して足すことは除く)。
-    //    before を数える前に足し、before と after に同じ利用者が入るようにする。
-    //    アプリの管理の API か登録の API(API のサーバーが要る手段)で足すときは、このサービスでは足さず、件数を数える 5. から 7. も、
+    //    (テスト用の環境にないときに、アプリの seed のファイルを中身を読まずにそのまま流して追加することは除く)。
+    //    before を数える前に追加し、before と after に同じ利用者が入るようにする。
+    //    アプリの管理の API か登録の API(API のサーバーが要る手段)で追加するときは、このサービスでは追加せず、件数を数える 5. から 7. も、
     //    この章の「件数を数えるサービスを最後に立てる形」のサービスに移す(DB のサービスは API のサーバーより先に立つので、ここでは API を呼べない)。
     //    addUser には、lib/data.ts の DB の操作に渡すのと同じ接続 db を渡す。
     for (const role of addedRoles) await addUser(role, db);
@@ -53,7 +53,7 @@ export const <サービスの名前> = defineService({
     //    あとの件数を countRows で数えて after に、work/logs/counts.json に書く。
     const removed = await removeLoginRows(db, startedAt, Object.values(credentialsFromSecrets()).map((u) => u.username));
     /* work/logs/counts.json に { startedAt, tables, listQuery: LIST_TABLES_QUERY, before, after: await countRows(conn, tables), removed } を書く */
-    // 7. after を書いたあとに、4. で足したテスト専用の利用者(secrets/generated.env の利用者)と、その利用者に紐づく行を removeUsers で消す(4. と同じ db を渡す)。
+    // 7. after を書いたあとに、4. で追加したテスト専用の利用者(secrets/generated.env の利用者)と、その利用者に紐づく行を removeUsers で消す(4. と同じ db を渡す)。
     await removeUsers(db);
     // 8. このサービスが立てたものだけを止め、テスト用の DB を消す。
     //    コンテナの DB は、ボリュームごと消して止める(例: docker compose -p <アプリ>-e2e down -v)。

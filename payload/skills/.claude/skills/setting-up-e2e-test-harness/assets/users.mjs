@@ -1,4 +1,4 @@
-// e2e の利用者を、secrets/ の 2 つのファイルから引く部品と、このアプリで足した利用者を足す部品と消す部品。
+// e2e の利用者を、secrets/ の 2 つのファイルから引く部品と、このアプリで追加した利用者を追加する部品と消す部品。
 // secrets/ のファイルは、このファイルだけが読む。値を出力に出さない。
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
@@ -36,18 +36,18 @@ export const loginUsers = (ADDED_IN_TEST ? existing : [...existing, ...added]).m
 // generated.env の利用者の役割の一覧。サービスは、役割ごとに addUser を呼ぶ。
 export const addedRoles = [...new Set(added.map((u) => u.role))];
 
-// 役割が role の generated.env の利用者を、このアプリに足し、{ id }(ログインのユーザー名)を返す。すでにあるときは、パスワードを入れ直す。
-// db は、lib/data.ts の DB の操作に渡すのと同じ接続(サービスが作って渡す)。中身は、調べた足し方(準備情報の アカウント.addMethod)で書く。
+// 役割が role の generated.env の利用者を、このアプリに追加し、{ id }(ログインのユーザー名)を返す。すでにあるときは、パスワードを入れ直す。
+// db は、lib/data.ts の DB の操作に渡すのと同じ接続(サービスが作って渡す)。中身は、調べた追加の仕方(準備情報の アカウント.addMethod)で書く。
 export async function addUser(role, db) {
   const u = added.find((x) => x.role === role);
-  if (!u) throw new Error(`足す利用者がいない: ${role}`);
-  /* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で足す> */
+  if (!u) throw new Error(`追加する利用者がいない: ${role}`);
+  /* <このアプリで u.username と u.password の利用者を、u.role の役割で、db で追加する> */
   return { id: u.username };
 }
 
 // generated.env の利用者と、その利用者を指す行を、このアプリから消し、消した利用者の数を返す。users.env の利用者は消さない。db は addUser と同じ接続。
 export async function removeUsers(db) {
   let removed = 0;
-  for (const u of added) { /* <このアプリから u.username の利用者を、db で消し、消せたら removed を 1 足す> */ }
+  for (const u of added) { /* <このアプリから u.username の利用者を、db で消し、消せたら removed に 1 を加える> */ }
   return removed;
 }

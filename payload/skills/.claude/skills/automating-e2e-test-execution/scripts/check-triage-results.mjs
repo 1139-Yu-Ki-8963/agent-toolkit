@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: AI が決めた失敗の仕分けの案(分類の案)と直し方の案の JSON を、形、選択肢、根拠の行の引用、テストケースの ID、直すファイルの置き場と全文、足す提案、仕分けの行の 11 の欄、案の間の食い違いで確かめる(step 5-2、5-8)
+// 目的: AI が決めた失敗の仕分けの案(分類の案)と直し方の案の JSON を、形、選択肢、根拠の行の引用、テストケースの ID、直すファイルの置き場と全文、追加する提案、仕分けの行の 11 の欄、案の間の食い違いで確かめる(step 5-2、5-8)
 // 引数: <classify か fix> "<e2e のフォルダ>" "<結果の JSON>"
 // 読むもの: 結果の JSON、<e2e のフォルダ>/cases/<工程>/テストケースの場所.txt が指す元の md(ID の列だけ)、根拠の file が指すファイル(根拠の行だけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出す。合格のときは標準出力に 1 行出す。終了コード 1 と 2 のときは、そのあとに、中止の表示に写す「理由: <分類の案か直し方の案が確かめに合わない(直す箇所の行)>」と「ユーザーが次にすること: <すること>」の 2 行を出す)
@@ -115,7 +115,7 @@ export function checkClassify(r, e2e, ids, errors) {
   if (!got || got.length !== want.length || got.some((v, i) => v !== want[i])) ng(errors, '判定にかける行', `判定にかける行(${got ? got.join('、') || 'なし' : '配列でない'})が、分類がアプリの不具合の行の ID(${want.join('、') || 'なし'})と同じでない`, '判定にかける行を、分類がアプリの不具合の行の ID の配列にする');
 }
 
-// 直すファイルにしてよい置き場(lib/ の部品のほか)。突き合わせは欄「足す提案」から、仕分けは欄「仕分けの行」から、スクリプト write-case-files.mjs が今の全文に行を足して書くので、直すファイルに入れない。
+// 直すファイルにしてよい置き場(lib/ の部品のほか)。突き合わせは欄「追加する提案」から、仕分けは欄「仕分けの行」から、スクリプト write-case-files.mjs が今の全文に行を追加して書くので、直すファイルに入れない。
 const FIX_PLACES = ['cases/<工程>/<工程>-<ID>.e2e.ts', 'cases/<工程>/テストデータの計画.md'];
 const FIX_NOT = ['cases/<工程>/突き合わせ.md', 'cases/<工程>/仕分け.md'];
 // 仕分けの行の欄。write-case-files.mjs が仕分けの表の列に並べるので、リファレンス references/書くファイルの形.md の「仕分けの雛形」の章の 11 列の名前と順と同じにする。
@@ -131,17 +131,17 @@ export function checkFix(r, e2e, ids, errors) {
     if (!text(f?.パス) || !writable(f.パス, false, values)) ng(errors, where, `パス「${f?.パス}」が、定義 assets/e2e-layout.json でこのスキルが作るか書き換える置き場にない`, 'パスを、e2e のフォルダからの相対のパスで、このスキルが作るか書き換える置き場にする');
     else {
       const place = placeOf(f.パス, values).path;
-      if (FIX_NOT.includes(place)) ng(errors, where, `パス「${f.パス}」は突き合わせか仕分けなので、直すファイルに入れられない`, '突き合わせに足す行は欄「足す提案」に、仕分けに足す行は欄「仕分けの行」に書き、このパスを直すファイルから外す');
+      if (FIX_NOT.includes(place)) ng(errors, where, `パス「${f.パス}」は突き合わせか仕分けなので、直すファイルに入れられない`, '突き合わせに追加する行は欄「追加する提案」に、仕分けに追加する行は欄「仕分けの行」に書き、このパスを直すファイルから外す');
       else if (!FIX_PLACES.includes(place) && !place.startsWith('lib/')) ng(errors, where, `パス「${f.パス}」が、テストのファイル、lib/ の部品、テストデータの計画のどれでもない`, 'パスを、cases/<工程>/<工程>-<ID>.e2e.ts か、lib/ の部品か、cases/<工程>/テストデータの計画.md にする');
     }
     if (!Array.isArray(f?.ID) || f.ID.length === 0 || f.ID.some((id) => !ids.includes(id))) ng(errors, where, 'ID が、元の md の列「ID」の値の 1 件以上の配列でない', 'ID を、そのファイルを直す理由の行の ID の配列にする');
     if (!text(f?.全文)) ng(errors, where, '全文が空でない文字でない', '全文に、そのファイルに書く中身の全文を書く');
     checkEvidenceList(f?.根拠, e2e, where, errors);
   });
-  const adds = Array.isArray(r.足す提案) ? r.足す提案 : null;
-  if (!adds) ng(errors, '足す提案', '欄「足す提案」が配列でない', '足す提案を { ID, 元の文, 直す案, 根拠 } の配列にする(0 件のときは [])');
+  const adds = Array.isArray(r.追加する提案) ? r.追加する提案 : null;
+  if (!adds) ng(errors, '追加する提案', '欄「追加する提案」が配列でない', '追加する提案を { ID, 元の文, 直す案, 根拠 } の配列にする(0 件のときは [])');
   (adds ?? []).forEach((a, k) => {
-    const where = `足す提案[${k}](${a?.ID ?? 'ID なし'})`;
+    const where = `追加する提案[${k}](${a?.ID ?? 'ID なし'})`;
     const missing = PROPOSAL_KEYS.filter((x) => !text(a?.[x]));
     if (missing.length > 0) ng(errors, where, `欄 ${missing.join('、')} が空でない文字でない`, `${PROPOSAL_KEYS.join('、')}の 4 つを、空でない文字にする`);
     if (text(a?.ID) && !ids.includes(a.ID)) ng(errors, where, `ID「${a.ID}」が元の md の列「ID」にない`, 'ID を、元の md の列「ID」の値にする');
@@ -155,9 +155,9 @@ export function checkFix(r, e2e, ids, errors) {
     else if (!paths.includes(p.パス)) ng(errors, where, `パス「${p.パス}」が、直すファイルにない`, '改造した部品を、直すファイルにも入れる');
     if (!text(p?.何を調べて書いたか)) ng(errors, where, '何を調べて書いたかがない', '何を調べて書いたかを 1 行で書く');
   });
-  for (const f of paths) if (text(f) && writable(f, true, values) && !(parts ?? []).some((p) => p?.パス === f)) ng(errors, `直すファイル(${f})`, 'プロジェクトの部品を直すのに、改造した部品にない', 'その部品を、改造した部品に { パス, 何を調べて書いたか } で足す');
+  for (const f of paths) if (text(f) && writable(f, true, values) && !(parts ?? []).some((p) => p?.パス === f)) ng(errors, `直すファイル(${f})`, 'プロジェクトの部品を直すのに、改造した部品にない', 'その部品を、改造した部品に { パス, 何を調べて書いたか } で追加する');
   const rows = Array.isArray(r.仕分けの行) ? r.仕分けの行 : null;
-  if (!rows) { ng(errors, '仕分けの行', '欄「仕分けの行」が配列でない', `今回足す仕分けの行を、欄 ${TRIAGE_COLS.join('、')} を持つ組の配列にする`); return; }
+  if (!rows) { ng(errors, '仕分けの行', '欄「仕分けの行」が配列でない', `今回追加する仕分けの行を、欄 ${TRIAGE_COLS.join('、')} を持つ組の配列にする`); return; }
   rows.forEach((row, k) => {
     const where = `仕分けの行[${k}](${row?.ID ?? 'ID なし'})`;
     const empty = TRIAGE_COLS.filter((c) => !text(row?.[c]));

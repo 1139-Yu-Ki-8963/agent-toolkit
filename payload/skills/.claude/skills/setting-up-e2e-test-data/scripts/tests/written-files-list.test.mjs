@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: written-files-list.mjs が、一覧の JSON がないときに空を返し、足したパスを 1 回だけ控えることを確かめる
+// 目的: written-files-list.mjs が、一覧の JSON がないときに空を返し、追加したパスを 1 回だけ控えることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の written-files-list.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -14,7 +14,7 @@ import { readWritten, addWritten } from '../written-files-list.mjs';
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'written-files-list-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('ないときは空で、足したパスを 1 回だけ控える', () => {
+test('ないときは空で、追加したパスを 1 回だけ控える', () => {
   const list = path.join(tmp, 'list.json');
   assert.deepEqual(readWritten(list), []);
   addWritten(list, ['a.ts', 'b.ts']);

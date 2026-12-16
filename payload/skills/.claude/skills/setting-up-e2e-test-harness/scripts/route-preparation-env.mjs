@@ -3,7 +3,7 @@
 // 引数: <login か stop> "<準備情報の下書きの JSON>" "<e2e のフォルダ>"
 // 読むもの: <準備情報の下書きの JSON> の アカウント.addMethod と 環境.shape.shape、login のときは check-users-env.mjs が読む secrets の 2 つのファイル(値は出さない)
 // 書くもの: なし(決めた行き先の語を標準出力に 1 行出す)
-// 終了コード: login は、0 が一時のテスト専用の利用者で数える(addMethod が「足せない: 」で始まらない)、3 が既にある利用者で数える(users が 1 人以上)、4 が数えない。stop は、0 が「実行のたびに立てて止める」、3 が「起動済みのテスト専用の環境を使う」。2 は呼び出しの誤りか、読めない
+// 終了コード: login は、0 が一時のテスト専用の利用者で数える(addMethod が「追加できない: 」で始まらない)、3 が既にある利用者で数える(users が 1 人以上)、4 が数えない。stop は、0 が「実行のたびに立てて止める」、3 が「起動済みのテスト専用の環境を使う」。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,8 +31,9 @@ if (kind === 'stop') {
   console.log(shape === '実行のたびに立てて止める' ? '止める' : '止めない');
   process.exit(shape === '実行のたびに立てて止める' ? 0 : 3);
 }
-const addMethod = c['アカウント']?.addMethod?.value ?? '';
-if (!addMethod.startsWith('足せない: ')) { console.log('一時のテスト専用の利用者'); process.exit(0); }
+// 前の版が書いた準備情報の字(「足せない: 」「e2e の seed で足す」)も受け付ける。
+const addMethod = (c['アカウント']?.addMethod?.value ?? '').replace(/^足せない: /, '追加できない: ').replace(/^e2e の seed で足す/, 'e2e の seed で追加する');
+if (!addMethod.startsWith('追加できない: ')) { console.log('一時のテスト専用の利用者'); process.exit(0); }
 const r = spawnSync(process.execPath, [path.join(here, 'check-users-env.mjs'), e2e], { encoding: 'utf8' });
 if (r.status !== 0) {
   const first = (r.stderr || '').split('\n').find((l) => l !== '') ?? '出力なし';

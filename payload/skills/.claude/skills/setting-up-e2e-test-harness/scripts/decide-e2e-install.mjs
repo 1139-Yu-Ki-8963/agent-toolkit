@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 実行者が決めたアプリの依存の入れ方と候補の node_modules の JSON を形で確かめ、e2e のフォルダの node_modules、環境変数 NODE_PATH、PATH の上の e2e のコマンド、候補の node_modules の順に、package.json と同じ版の e2e と @e2e-dev/web を(一時フォルダの下と /nix/store で始まるパスは、消えるので除いて)探して、e2e の入れ方(入れ済み、リンク、npm install、npm ci)とリンク先を JSON に書き足す
+// 目的: 実行者が決めたアプリの依存の入れ方と候補の node_modules の JSON を形で確かめ、e2e のフォルダの node_modules、環境変数 NODE_PATH、PATH の上の e2e のコマンド、候補の node_modules の順に、package.json と同じ版の e2e と @e2e-dev/web を(一時フォルダの下と /nix/store で始まるパスは、消えるので除いて)探して、e2e の入れ方(入れ済み、リンク、npm install、npm ci)とリンク先を JSON に追記する
 // 引数: "<依存と e2e の入れ方の JSON>" "<e2e のフォルダ>"
 // 読むもの: 依存と e2e の入れ方の JSON、<e2e のフォルダ>/package.json と package-lock.json の有無と node_modules、環境変数 NODE_PATH と PATH(E2E_VOLATILE_DIRS があれば、除く一時フォルダの一覧をその値にする。テスト用)の e2e のコマンドとその実体のファイル、候補の node_modules の e2e/package.json と @e2e-dev/web/package.json
-// 書くもの: 依存と e2e の入れ方の JSON(欄「e2e の入れ方」と「リンク先の node_modules」を書き足す)。標準出力に同じ JSON。形に合わないときは、直す箇所を標準エラーに出す
+// 書くもの: 依存と e2e の入れ方の JSON(欄「e2e の入れ方」と「リンク先の node_modules」を追記する)。標準出力に同じ JSON。形に合わないときは、直す箇所を標準エラーに出す
 // 終了コード: 0 は npm で入れるもの(アプリの依存か、npm install か npm ci の e2e)がある。1 は JSON が形に合わないか「決まらない」を持つ。2 は呼び出しの誤りか読めない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。3 は npm で入れるものがない
 import fs from 'node:fs';
 import os from 'node:os';

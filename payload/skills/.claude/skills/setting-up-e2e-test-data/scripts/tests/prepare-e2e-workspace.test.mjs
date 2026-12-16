@@ -27,7 +27,7 @@ test('工程を渡す実行: 初めは 4、書いたあとは 0、記録を雛�
   assert.equal(r.status, 4, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.書く先の比べた結果.length, 4);
-  assert.equal(j.足す行.length, 5);
+  assert.equal(j.追加する行.length, 5);
   assert.equal(j['git の除外のファイルが効く範囲'], 'このリポジトリだけ');
   r = run('--write', app, '結合', '/docs/結合.md', 'なし', TIME);
   assert.equal(r.status, 0, r.stderr);

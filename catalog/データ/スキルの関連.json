@@ -856,7 +856,7 @@
   {
    "id": "R-069",
    "from": "setting-up-e2e-test-data",
-   "output": "足した利用者のファイル",
+   "output": "追加した利用者のファイル",
    "to": "automating-e2e-test-execution",
    "input": "テスト準備の一式",
    "path": "e2e/secrets/generated.env",

@@ -75,7 +75,7 @@ t('where の file は、絶対パスと「..」を含むパスなら外れ', () 
   for (const f of [path.join(BASE, 'list.js'), '../facts-sample/list.js', 'C:\\x.js']) assert.match(checkFacts('texts', mk(f), { baseDir: BASE }).violations[0].reason, /相対パスでない/);
   assert.strictEqual(checkFacts('texts', mk('list.js'), { baseDir: BASE }).ok, true);
 });
-t('extra の外れは、形が合ったあとに足される', () => assert.strictEqual(check(good(), { extra: () => [{ path: 'x', reason: 'y' }] }).violations[0].path, 'x'));
+t('extra の外れは、形が合ったあとに追加される', () => assert.strictEqual(check(good(), { extra: () => [{ path: 'x', reason: 'y' }] }).violations[0].path, 'x'));
 const goodDb = () => ({
   service: { name: 'db', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   child: { table: 'clients', primaryKey: 'id', unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },

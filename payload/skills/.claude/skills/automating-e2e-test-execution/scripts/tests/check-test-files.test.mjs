@@ -27,7 +27,7 @@ const w = (dir, p, s) => {
   // cases/<工程>/テストケースの場所.txt に元の md の絶対パスを書くのは、スクリプトが場所のファイルから元の md を読むため。
   if (m) { fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.txt'), `${to}\n`); }
 };
-// 行を改行でつなぎ末尾に改行を足すのは、テストのファイルの中身を行の並びで書くため。
+// 行を改行でつなぎ末尾に改行を追加するのは、テストのファイルの中身を行の並びで書くため。
 const L = (...xs) => `${xs.join('\n')}\n`;
 // 準備情報.json の、このスクリプトが読む欄を作る。ログイン.urls は、準備の検査 11 と同じ確かめが、auth.setup とログインのしなおしで開いてよい URL を読む。
 // kinds は データ.kinds の [欄 name, 欄 asyncWork] の配列、screens は 画面.screens の [欄 name, 欄 url] の配列。アカウント は usersFile と addMethod だけを持つ(利用者は secrets/ の 2 つのファイル)。
@@ -38,7 +38,7 @@ const INFO = ({ kinds = [], screens = [], login = true } = {}) => JSON.stringify
   categories: {
     ログイン: { urls: login ? { loginUrl: { value: '/login', evidence: EV }, homeUrl: { value: '/home', evidence: EV } } : {} },
     画面: { screens: screens.map(([name, url], k) => ({ id: `screen-${k}`, name, url, howToReach: 'メニュー', paramSource: 'なし', opened: 'できている', evidence: EV })) },
-    アカウント: { usersFile: { value: 'e2e/secrets/users.env', evidence: EV }, addMethod: { value: 'e2e の seed で足す', evidence: EV } },
+    アカウント: { usersFile: { value: 'e2e/secrets/users.env', evidence: EV }, addMethod: { value: 'e2e の seed で追加する', evidence: EV } },
     データ: { kinds: kinds.map(([name, asyncWork]) => ({ id: `kind-${name.length}`, name, asyncWork, evidence: EV })) },
   },
 }, null, 2);
@@ -654,7 +654,7 @@ try {
   check('役割を 1 つに選んだ「A か B」の行と、session の違う役割のテストを出す', r21.status === 1 && /cases\/結合\/結合-TC-031\.e2e\.ts: 呼び名「店員か店長」の役割「店員」/.test(o21) && /cases\/結合\/結合-TC-031\.e2e\.ts: 呼び名「店員か店長」の役割「店長」/.test(o21) && /cases\/結合\/結合-TC-032\.e2e\.ts: 呼び名「利用者か司書か館長」の役割「館長」/.test(o21) && !/役割「司書」/.test(o21), o21);
   check('画面の仮-番号の行と括弧のない画面の行が、準備情報の 画面.screens に同じ名前の画面があっても、その URL を開くと出す', has(o21, 'cases/結合/結合-TC-033.e2e.ts:3', '/returns(TC-033 が開いてよい URL: なし)') && has(o21, 'cases/結合/結合-TC-034.e2e.ts:3', '/returns(TC-034 が開いてよい URL: なし)'), o21);
 
-  // 「だれ:」の括弧の中の「、」は呼び名を分けず(例 6 の続き: 店員か店長に担当の説明を足した呼び名)、「画面: なし(外部: …)」の行は、手順の「」でテストケースが決めた URL を開いてよい。
+  // 「だれ:」の括弧の中の「、」は呼び名を分けず(例 6 の続き: 店員か店長に担当の説明を追加した呼び名)、「画面: なし(外部: …)」の行は、手順の「」でテストケースが決めた URL を開いてよい。
   const ext = path.join(tmp, 'external');
   w(ext, 'e2e.config.ts', 'export default {};\n');
   const EXT_NAME = '店員か店長(北店の担当、レジを持つ)';

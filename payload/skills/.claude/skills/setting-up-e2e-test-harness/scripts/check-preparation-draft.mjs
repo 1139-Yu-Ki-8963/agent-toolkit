@@ -85,7 +85,7 @@ let roleWarnings = [];
     const rows = Array.isArray(account.roles) ? account.roles : [];
     const missing = found.roles.filter((role) => !rows.some((x) => x?.name === role));
     if (missing.length > 0) {
-      stop(1, `準備情報の下書きの アカウント.roles に、secrets/users.env の役割の行がない(${missing.join('、')})。`, 'check-users-env.mjs の出力の roles のすべてを、役割の名前、できる仕事、根拠を持つ 1 行ずつにして、下書きの アカウント.roles に足してから、もう一度依頼する。');
+      stop(1, `準備情報の下書きの アカウント.roles に、secrets/users.env の役割の行がない(${missing.join('、')})。`, 'check-users-env.mjs の出力の roles のすべてを、役割の名前、できる仕事、根拠を持つ 1 行ずつにして、下書きの アカウント.roles に追加してから、もう一度依頼する。');
     }
     const sorted = found.roles.map((role, i) => ({ ...rows.find((x) => x?.name === role), id: `role-${i + 1}` }));
     if (JSON.stringify(sorted) !== JSON.stringify(rows)) {

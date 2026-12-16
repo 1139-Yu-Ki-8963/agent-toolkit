@@ -1,4 +1,4 @@
-// テスト用の DB の操作の確かめ。info/準備情報.json の データ.db.checkColumn の表と列で、行を足して読み、変えて消し、件数が前と同じに戻るかを確かめる。
+// テスト用の DB の操作の確かめ。info/準備情報.json の データ.db.checkColumn の表と列で、行を追加して読み、変えて消し、件数が前と同じに戻るかを確かめる。
 // 画面のパスの確かめ。info/準備情報.json の 画面.screens の url(:名前 を持たないもの)と ログイン.urls の 2 つの URL を、起動したアプリに HTTP の GET で取りにいき、404 でないかを確かめる。
 import { readFileSync } from 'node:fs';
 import { describe, expect } from 'e2e';
@@ -7,7 +7,7 @@ import { test } from './fixtures.ts';
 const TABLE = '<確かめに使う表>';
 const COLUMN = '<確かめに使う文字の列>';
 // 表のほかの必須の列に入れる値を、行ごとに作る。目印の行だけで使う、ほかの画面の既定を動かさない値にする。
-// 一意の索引を持つ必須の列は、目印 head と行の番号 n から、行ごとに違う値にする(1 回に 2 行以上を足すため)。
+// 一意の索引を持つ必須の列は、目印 head と行の番号 n から、行ごとに違う値にする(1 回に 2 行以上を追加するため)。
 const required = (head: string, n: number | string): Record<string, string | number> => ({ /* '<必須の列>': <値>, '<一意の索引を持つ必須の列>': `${head}${n}` */ });
 const REQUIRED_COLUMNS = Object.keys(required('', 0));
 // 極端な値。長い文字(1 万字)、絵文字、引用符 ' と "、改行。
@@ -15,7 +15,7 @@ const EXTREMES = ['長'.repeat(10_000), '絵文字 😀🎉', `引用符 ' と "
 const mark = (id: string) => `E2E-${id}-`;
 
 describe('[準備] テスト用の DB の操作', { tags: ['prep'] }, () => {
-  test('作成: 極端な値の行を足して読める', async ({ services }) => {
+  test('作成: 極端な値の行を追加して読める', async ({ services }) => {
     const db = services.<DB のサービス>;
     const head = mark('CRUD-1');
     const before = await db.countWhere(TABLE);
