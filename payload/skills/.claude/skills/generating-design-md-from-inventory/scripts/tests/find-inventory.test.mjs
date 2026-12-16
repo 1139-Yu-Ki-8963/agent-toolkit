@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-inventory.mjs が、最も新しい棚卸しを選び、DESIGN.md がなくても合格し、sha256 の違いと棚卸しがないときに中止することと、テストの架空の棚卸し.json が決めた形のキーを持つことを確かめる
+// 目的: find-inventory.mjs が、最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときに中止することと、テストの架空の画面の見た目の現状調査結果.json が決めた形のキーを持つことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の find-inventory.mjs と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,9 +18,9 @@ const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-inve
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 
-test('架空の棚卸し.json は、決めた形のキーを持つ', () => {
+test('架空の画面の見た目の現状調査結果.json は、決めた形のキーを持つ', () => {
   const project = writeFixture(path.join(D, 'shape'));
-  const inv = JSON.parse(fs.readFileSync(path.join(project, 'design-inventory-results', '2026-01-10-0900', '棚卸し.json'), 'utf8'));
+  const inv = JSON.parse(fs.readFileSync(path.join(project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'), 'utf8'));
   assert.deepEqual(Object.keys(inv), ['調べた範囲', '値', 'CSS変数', '部品', 'クラス', '組', '外部', '文書の候補', '保留', '部品のまとまり']);
   assert.deepEqual(Object.keys(inv['値']), ['色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '字間', '余白', '角の丸み', '影', '動き']);
   assert.deepEqual(Object.keys(inv['値']['色'][0]['出現'][0]), ['ファイル', '行', '引用', 'プロパティ', 'セレクタ']);
@@ -33,18 +33,18 @@ test('架空の棚卸し.json は、決めた形のキーを持つ', () => {
   assert.deepEqual(Object.keys(inv['保留'][0]), ['種類', '何が', 'ファイル', '行', '引用', 'なぜ', '人が渡すもの', '回数']);
 });
 
-test('最も新しい棚卸しを選び、DESIGN.md がなくても合格し、sha256 の違いと棚卸しがないときは中止する', () => {
+test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときは中止する', () => {
   const project = writeFixture(path.join(D, 'find'));
   const old = path.join(project, 'design-inventory-results', '2025-01-01-0000');
   fs.mkdirSync(old);
-  fs.writeFileSync(path.join(old, '棚卸し.json'), '{ 壊れた古い棚卸し');
+  fs.writeFileSync(path.join(old, '画面の見た目の現状調査結果.json'), '{ 壊れた古い画面の見た目の現状調査結果');
   let r = run(project);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).css.length, 1);
   fs.appendFileSync(path.join(project, 'css', 'main.css'), '/* 変えた */');
   r = run(project);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: 棚卸し\.json の sha256 が今のファイルと違う/);
+  assert.match(r.stderr, /^理由: 画面の見た目の現状調査結果\.json の sha256 が今のファイルと違う/);
   r = run(D);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /下にフォルダがない/);

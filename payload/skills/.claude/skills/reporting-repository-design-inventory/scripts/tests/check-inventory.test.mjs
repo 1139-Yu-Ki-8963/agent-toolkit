@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-inventory.mjs が、正しい棚卸し.json を通し、回数、引用、sha256 の違いを見つけることを確かめる
+// 目的: check-inventory.mjs が、正しい画面の見た目の現状調査結果.json を通し、回数、引用、sha256 の違いを見つけることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-inventory.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,7 +18,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const p = writeFixture(path.join(tmp, 'p'));
 const inv = () => collect(p, '2026-01-15T09:00');
 
-test('集めたままの棚卸し.json は合う', () => assert.deepEqual(problems(p, inv()), []));
+test('集めたままの画面の見た目の現状調査結果.json は合う', () => assert.deepEqual(problems(p, inv()), []));
 
 test('回数と引用の違いを見つける', () => {
   const a = inv();

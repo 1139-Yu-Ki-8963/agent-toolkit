@@ -748,26 +748,26 @@
   {
    "id": "R-111",
    "from": "reporting-repository-design-inventory",
-   "output": "棚卸しの JSON",
+   "output": "画面の見た目の現状調査結果の JSON",
    "to": "generating-design-md-from-inventory",
-   "input": "棚卸し.json",
-   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/棚卸し.json",
+   "input": "画面の見た目の現状調査結果.json",
+   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/画面の見た目の現状調査結果.json",
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "reporting-repository-design-inventory/SKILL.md:32 「| 棚卸しの JSON | ファイル | `<結果のフォルダ>/棚卸し.json`」、generating-design-md-from-inventory/SKILL.md:36 「| 棚卸し.json | 既存のファイル | 必須 |」"
+   "evidence": "reporting-repository-design-inventory/SKILL.md:34 「| 画面の見た目の現状調査結果の JSON | ファイル | `<結果のフォルダ>/画面の見た目の現状調査結果.json`」、generating-design-md-from-inventory/SKILL.md:36 「| 画面の見た目の現状調査結果.json | 既存のファイル | 必須 |」"
   },
   {
    "id": "R-112",
    "from": "reporting-repository-design-inventory",
-   "output": "棚卸しの JSON",
+   "output": "画面の見た目の現状調査結果の JSON",
    "to": "generating-design-system-html",
-   "input": "棚卸し.json",
-   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/棚卸し.json",
+   "input": "画面の見た目の現状調査結果.json",
+   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/画面の見た目の現状調査結果.json",
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "reporting-repository-design-inventory/SKILL.md:32 「| 棚卸しの JSON | ファイル | `<結果のフォルダ>/棚卸し.json`」、generating-design-system-html/SKILL.md:27 「| 棚卸し.json | 既存のファイル | 必須 |」"
+   "evidence": "reporting-repository-design-inventory/SKILL.md:34 「| 画面の見た目の現状調査結果の JSON | ファイル | `<結果のフォルダ>/画面の見た目の現状調査結果.json`」、generating-design-system-html/SKILL.md:27 「| 画面の見た目の現状調査結果.json | 既存のファイル | 必須 |」"
   },
   {
    "id": "R-061",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: collect-inventory.mjs が、架空のプロジェクトから、決まった欄の 棚卸し.json を書くことと、画面のファイルがないときに止まることを確かめる
+// 目的: collect-inventory.mjs が、架空のプロジェクトから、決まった欄の 画面の見た目の現状調査結果.json を書くことと、画面のファイルがないときに止まることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の collect-inventory.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、DESIGN.md、決定の記録、棚卸し.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
+// 目的: step 3-1 で、DESIGN.md、決定の記録、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
-// 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、棚卸し.json、css
+// 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、画面の見た目の現状調査結果.json、css
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は入力を読めない(find-inputs.mjs と同じ理由)。2 は呼び出しの誤りか、書けない
 import fs from 'node:fs';
@@ -76,7 +76,7 @@ export function buildDocument(project, now) {
 
   // 1 概要
   add('ch-overview', '概要', `<dl><dt>名前</dt><dd>${esc(front.name ?? 'なし')}</dd><dt>説明</dt><dd>${esc(front.description ?? 'なし')}</dd>`
-    + `<dt>版(sha256 の先頭 12 桁)</dt><dd>DESIGN.md: ${esc(paths.版['DESIGN.md'])} / 決定の記録: ${esc(paths.版.決定の記録)} / 棚卸し.json: ${esc(paths.版['棚卸し.json'])}</dd>`
+    + `<dt>版(sha256 の先頭 12 桁)</dt><dd>DESIGN.md: ${esc(paths.版['DESIGN.md'])} / 決定の記録: ${esc(paths.版.決定の記録)} / 画面の見た目の現状調査結果.json: ${esc(paths.版['画面の見た目の現状調査結果.json'])}</dd>`
     + `<dt>作った日時</dt><dd>${esc(now)}</dd><dt>埋めた CSS</dt><dd>${paths.css.length} 本</dd><dt>消した外部参照の数(css の画像の指定と取り込みの規則)</dt><dd data-removed>__REMOVED__</dd></dl>`);
 
   // 2 色
@@ -85,7 +85,7 @@ export function buildDocument(project, now) {
     const dv = decisionValues.find((d) => d.token === name || d.token === `colors.${name}`);
     const n = invCounts.get(String(v).toLowerCase().replace(/\s+/g, ''));
     const band = isHex(v) ? `<div class="band" style="background:${esc(v)}"></div>` : '<div class="band none">帯を描けない値</div>';
-    return `<li data-token="colors.${esc(name)}">${band}<b>${esc(name)}</b> <code>${esc(v)}</code><br>決定の記録の根拠: ${esc(dv ? dv.evidence : '決定の記録にない')}<br>棚卸しの回数: ${n === undefined ? '棚卸しに出現なし' : n}</li>`;
+    return `<li data-token="colors.${esc(name)}">${band}<b>${esc(name)}</b> <code>${esc(v)}</code><br>決定の記録の根拠: ${esc(dv ? dv.evidence : '決定の記録にない')}<br>画面の見た目の現状調査結果の回数: ${n === undefined ? '画面の見た目の現状調査結果に出現なし' : n}</li>`;
   });
   const pairs = [];
   for (const [cname, comp] of Object.entries(front.components ?? {})) {
@@ -134,7 +134,7 @@ export function buildDocument(project, now) {
       const ruleNos = rules.filter((r) => { const x = bound.get(r.id); return x?.part === p && (x.build === null || x.build === b.build); }).map((r) => r.id).join('、') || 'なし';
       let reason = null;
       let sample = null;
-      if (matches.length === 0) reason = '棚卸し.json にこの作りの部品がない';
+      if (matches.length === 0) reason = '画面の見た目の現状調査結果.json にこの作りの部品がない';
       else if (pb.classes.length > 0 && pb.classes.every((x) => classInfo[x]?.['定義がある'] === false)) reason = HOLD_UNDEFINED;
       else if (b.kind !== '使わない') {
         for (const o of occs) { sample = extractElement(String(o['引用'] ?? ''), b.build); if (sample) break; }

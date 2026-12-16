@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空の小さなプロジェクト(DESIGN.md、決定の記録、棚卸し.json、css 1 本、画面のファイル 1 本)を書き、デザインシステムの HTML を作って、見本を書く(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
+// 目的: 架空の小さなプロジェクト(DESIGN.md、決定の記録、画面の見た目の現状調査結果.json、css 1 本、画面のファイル 1 本)を書き、デザインシステムの HTML を作って、見本を書く(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: なし(build-html.mjs を子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-system-results/2026-01-15-0900/ の デザインシステム.html と .gitignore、<見本のフォルダ>/完了の報告.txt(チャットに出す完了の報告の見本)
@@ -115,7 +115,7 @@ export const ORDER_HTML = `<html>
 </html>
 `;
 
-// 架空のプロジェクトを <dir> に書く。棚卸し.json の sha256 は、書いたファイルから計算する。
+// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json の sha256 は、書いたファイルから計算する。
 export function writeFixture(dir) {
   const w = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('DESIGN.md', DESIGN_MD);
@@ -144,8 +144,8 @@ export function writeFixture(dir) {
     文書の候補: [],
     保留: [{ 種類: '定義がリポジトリにないクラス', 何が: 'ext-only', ファイル: 'src/order.html', 行: 6, 引用: '<button class="ext-only">外</button>', なぜ: '外の css にしか定義がない', 人が渡すもの: 'クラスの定義', 回数: 1 }],
   };
-  w('design-inventory-results/2026-01-10-0900/棚卸し.json', JSON.stringify(inventory, null, 2));
-  w('design-inventory-results/2025-12-01-0900/棚卸し.json', '{ 古い棚卸し');
+  w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
+  w('design-inventory-results/2025-12-01-0900/画面の見た目の現状調査結果.json', '{ 古い画面の見た目の現状調査結果');
   return dir;
 }
 

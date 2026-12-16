@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 架空の棚卸し.json と画面のファイルを持つプロジェクトを書き、テストの架空の入力(scripts/tests/sample/ のルールの文書 2 つと、DESIGN.md の下書きと入れなかった決まり)で read-rule-document.js を流して強さの語を持つ行がすべて引用にあることを確かめ、決定の候補と選ぶ画面を作り、初めの選択のままの架空の選択を書いて決定の記録の下書きを作り、結果のフォルダと DESIGN.md の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
+// 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルを持つプロジェクトを書き、テストの架空の入力(scripts/tests/sample/ のルールの文書 2 つと、DESIGN.md の下書きと入れなかった決まり)で read-rule-document.js を流して強さの語を持つ行がすべて引用にあることを確かめ、決定の候補と選ぶ画面を作り、初めの選択のままの架空の選択を書いて決定の記録の下書きを作り、結果のフォルダと DESIGN.md の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: scripts/tests/sample/ の button.md、color.md、DESIGN.mdの下書き.md、DESIGN.mdに入れなかった決まり.md、read-rule-document.js の出力(子のプロセスで実行する)
-// 書くもの: <見本のフォルダ> の下の src/、css/、design-inventory-results/2026-01-10-0900/棚卸し.json、design-md-results/2026-12-04-1030/(.gitignore、下書き、入れなかった決まり、決定の候補、選択の画面、選択、決定の記録の下書き、決定.json)、DESIGN.md、DESIGN.mdの決定の記録.md。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <見本のフォルダ> の下の src/、css/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、design-md-results/2026-12-04-1030/(.gitignore、下書き、入れなかった決まり、決定の候補、選択の画面、選択、決定の記録の下書き、決定.json)、DESIGN.md、DESIGN.mdの決定の記録.md。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の下書きが、ルールの文書の強さの語を持つ行を引用に持たないか、見本の決定を作れない。2 は呼び出しの誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ const CSS = `:root{--primary:#1A5FB4}
 .order-only{border:2px solid #000000}
 `;
 
-// 架空のプロジェクトを <dir> に書く。棚卸し.json の sha256 は、書いたファイルから計算する。
+// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json の sha256 は、書いたファイルから計算する。
 export function writeFixture(dir) {
   const w = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('src/order.html', SCREEN);
@@ -53,7 +53,7 @@ export function writeFixture(dir) {
     保留: [{ 種類: '定義がリポジトリにないクラス', 何が: 'ext-only', ファイル: 'src/order.html', 行: 4, 引用: '<button class="ext-only">外</button>', なぜ: '外の css にしか定義がない', 人が渡すもの: 'クラスの定義', 回数: 1 }],
     部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }],
   };
-  w('design-inventory-results/2026-01-10-0900/棚卸し.json', JSON.stringify(inventory, null, 2));
+  w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
 }
 

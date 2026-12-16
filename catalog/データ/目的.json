@@ -88,7 +88,7 @@
         },
         {
           "name": "画面を DESIGN.md で照合して直す",
-          "line": "画面の棚卸しとルールの文書から DESIGN.md を作り、画面を照合して頼んだ指摘だけを直し、デザインシステムの HTML も作る。",
+          "line": "画面の見た目の現状調査結果とルールの文書から DESIGN.md を作り、画面を照合して頼んだ指摘だけを直し、デザインシステムの HTML も作る。",
           "folder": "skills",
           "flow": [
             "reporting-repository-design-inventory",

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値、CSS の変数、部品、クラス、組、外の読み込み、文書の候補、保留、部品のまとまりを、行と回数つきで集め、棚卸し.json を書く
+// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値、CSS の変数、部品、クラス、組、外の読み込み、文書の候補、保留、部品のまとまりを、行と回数つきで集め、画面の見た目の現状調査結果.json を書く
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>"
 // 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル
-// 書くもの: <結果のフォルダ>/棚卸し.json。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読めないか書けない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { parseCss } from './parse-css.mjs';
 import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
 import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS } from './parse-markup.mjs';
 
-export const JSON_NAME = '棚卸し.json';
+export const JSON_NAME = '画面の見た目の現状調査結果.json';
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
 export const UNDECIDED_KIND = '同じ部品かが決まらない組';
 export const UNIT_KIND = '形にない単位の値';

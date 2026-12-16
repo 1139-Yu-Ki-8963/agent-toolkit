@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、棚卸し.json と報告の HTML を作って見本にする(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
+// 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を作って見本にする(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: 同じフォルダの SKILL.md の題名(collect-inventory.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
-// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 棚卸し.json、棚卸し.html、.gitignore、<見本のフォルダ>/完了の報告.txt
-// 終了コード: 0 は書いた。1 は棚卸しを作れなかった。2 は引数の誤り
+// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、.gitignore、<見本のフォルダ>/完了の報告.txt
+// 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を作れなかった。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -94,7 +94,7 @@ export function writeFixture(dir) {
 export function reportSample() {
   const title = fs.readFileSync(path.join(HERE, '..', 'SKILL.md'), 'utf8').match(/^# (.+)$/m)[1];
   const dir = 'design-inventory-results/2026-01-15-0900/';
-  return `**${title} が完了しました**\n- 結果のフォルダ: ${dir}\n- 棚卸しの JSON: ${dir}棚卸し.json\n- 棚卸しの報告の HTML: ${dir}棚卸し.html\n`;
+  return `**${title} が完了しました**\n- 結果のフォルダ: ${dir}\n- 画面の見た目の現状調査結果の JSON: ${dir}画面の見た目の現状調査結果.json\n- 画面の見た目の現状調査結果の報告の HTML: ${dir}画面の見た目の現状調査結果.html\n`;
 }
 
 function main(argv) {

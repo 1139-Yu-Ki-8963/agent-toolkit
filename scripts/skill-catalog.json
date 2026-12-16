@@ -16,8 +16,8 @@
       "skills": [
         { "name": "checking-design-document-for-ai-input", "ja": "設計書を AI に渡せるか点検する", "stage": "設計の点検 1", "cat": "仕様" },
         { "name": "checking-detailed-design-against-basic-design", "ja": "基本設計と詳細設計を突き合わせる", "stage": "設計の点検 2", "cat": "仕様" },
-        { "name": "reporting-repository-design-inventory", "ja": "デザインの棚卸しをする", "stage": "画面の照合 1", "cat": "UI" },
-        { "name": "generating-design-md-from-inventory", "ja": "棚卸しから DESIGN.md を作る", "stage": "画面の照合 2", "cat": "UI" },
+        { "name": "reporting-repository-design-inventory", "ja": "画面の見た目の現状調査をする", "stage": "画面の照合 1", "cat": "UI" },
+        { "name": "generating-design-md-from-inventory", "ja": "画面の見た目の現状調査結果から DESIGN.md を作る", "stage": "画面の照合 2", "cat": "UI" },
         { "name": "checking-ui-against-design-md", "ja": "画面を DESIGN.md と照合する", "stage": "画面の照合 3", "cat": "UI" },
         { "name": "fixing-ui-against-design-md", "ja": "照合の指摘を直す", "stage": "画面の照合 4", "cat": "UI" },
         { "name": "generating-design-system-html", "ja": "デザインシステムの HTML を作る", "stage": "画面の照合 5", "cat": "UI" },

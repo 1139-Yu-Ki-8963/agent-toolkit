@@ -22,7 +22,7 @@ const fixture = () => writeFixture(path.join(tmp, 'p' + (++n)));
 
 test('依頼の文面にあるフォルダを、プロジェクトのフォルダにする', () => {
   const p = fixture();
-  const r = run('decide-input.mjs', tmp, `デザインの棚卸しをして。${p} です。`, '2026-01-15T09:05');
+  const r = run('decide-input.mjs', tmp, `画面の見た目の現状を調べて。${p} です。`, '2026-01-15T09:05');
   assert.equal(r.status, 0);
   const j = JSON.parse(r.stdout);
   assert.equal(j.プロジェクトのフォルダ, p);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で、棚卸し.json の欄の名前、id の形、回数と出現の件数、総数、ファイルごとの sha256、引用が行にあるかを確かめる
+// 目的: step 3-2 で、画面の見た目の現状調査結果.json の欄の名前、id の形、回数と出現の件数、総数、ファイルごとの sha256、引用が行にあるかを確かめる
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>"
-// 読むもの: <結果のフォルダ>/棚卸し.json と、棚卸し.json が挙げるファイル
+// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と、画面の見た目の現状調査結果.json が挙げるファイル
 // 書くもの: なし(合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は合う。1 は合わない。2 は呼び出しの誤りか、読めない
 import crypto from 'node:crypto';
@@ -32,7 +32,7 @@ export function problems(project, inv) {
     const have = Object.keys(obj ?? {}).sort().join(',');
     if (have !== [...names].sort().join(',')) out.push(`${where} の欄が ${names.join('、')} と違う`);
   };
-  keys(inv, KEYS.top, '棚卸し.json');
+  keys(inv, KEYS.top, '画面の見た目の現状調査結果.json');
   if (out.length) return out;
   const range = inv.調べた範囲;
   keys(range, KEYS.range, '調べた範囲');
@@ -103,13 +103,13 @@ function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
   if (argv.length !== 2 || argv.some((a) => !a)) return stop(2, 'check-inventory.mjs の引数が 2 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/check-inventory.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" の形で、もう一度実行する。');
   try {
-    const inv = JSON.parse(fs.readFileSync(path.join(argv[1], '棚卸し.json'), 'utf8'));
+    const inv = JSON.parse(fs.readFileSync(path.join(argv[1], '画面の見た目の現状調査結果.json'), 'utf8'));
     const bad = problems(path.resolve(argv[0]), inv);
-    if (bad.length) return stop(1, `棚卸し.json が形かプロジェクトの中身と合わない(${bad.slice(0, 5).join('、')}${bad.length > 5 ? `ほか ${bad.length - 5} 件` : ''})。`, '調べている間にファイルを変えていないかを確かめてから、もう一度依頼する。');
-    console.log('棚卸し.json は形とプロジェクトの中身に合う');
+    if (bad.length) return stop(1, `画面の見た目の現状調査結果.json が形かプロジェクトの中身と合わない(${bad.slice(0, 5).join('、')}${bad.length > 5 ? `ほか ${bad.length - 5} 件` : ''})。`, '調べている間にファイルを変えていないかを確かめてから、もう一度依頼する。');
+    console.log('画面の見た目の現状調査結果.json は形とプロジェクトの中身に合う');
     return 0;
   } catch (e) {
-    return stop(2, `check-inventory.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, '結果のフォルダの 棚卸し.json を確かめてから、もう一度依頼する。');
+    return stop(2, `check-inventory.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, '結果のフォルダの 画面の見た目の現状調査結果.json を確かめてから、もう一度依頼する。');
   }
 }
 

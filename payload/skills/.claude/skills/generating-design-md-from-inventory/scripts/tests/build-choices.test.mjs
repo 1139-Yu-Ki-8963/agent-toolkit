@@ -19,7 +19,7 @@ import { buildRecord, unreadable, write } from '../write-decisions.mjs';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 
-// 出現 [プロパティ, セレクタ] の並びを持つ棚卸しの値。
+// 出現 [プロパティ, セレクタ] の並びを持つ画面の見た目の現状調査結果の値。
 const value = (v, ...at) => ({ 値: v, 回数: at.length, 出現: at.map(([プロパティ, セレクタ]) => ({ ファイル: 'a.css', 行: 1, 引用: v, プロパティ, セレクタ })) });
 const times = (n, v) => value(v, ...Array(n).fill(['margin', '.x']));
 const choice = (c, key) => c.values.find((v) => v.key === key);
@@ -90,7 +90,7 @@ test('セレクタの型は、型のセレクタとして出るときだけ当�
   for (const s of ['body', 'BODY', '.a body', 'div>body', 'html,body', ':is(body)', 'body:hover', 'body.dark', 'body[data-x]', 'body#app']) assert.ok(hasType(s, ['body']), s);
   for (const s of ['.body-text', '.body', '#body', 'tbody', 'bodyx', '[data-body]']) assert.ok(!hasType(s, ['body']), s);
   assert.ok(!hasType('thead', ['th']));
-  // 棚卸しは、style 属性の宣言のセレクタを「タグ.クラス」にする。
+  // 画面の見た目の現状調査結果は、style 属性の宣言のセレクタを「タグ.クラス」にする。
   assert.ok(hasType('td.cell.wide', ['td']));
 });
 
@@ -163,7 +163,7 @@ test('前の決定のまとまりは番号を保ち、新しいまとまりは�
   const written = buildRecord(m, { 値: {}, 部品: { G001: m.parts[0].kinds } }, recordText, '2026-02-01').text;
   assert.ok(written.includes('部品 G001は、`div.card`(基本)、`button.btn`(変種)'));
   assert.ok(!written.includes('部品 G002は'));
-  // 棚卸しのまとまりの並びを変えても、番号は変わらない。
+  // 画面の見た目の現状調査結果のまとまりの並びを変えても、番号は変わらない。
   const reversed = buildCandidates({ inventory: { ...inventory, 部品のまとまり: [...inventory.部品のまとまり].reverse() }, designText: '', recordText });
   assert.deepEqual(reversed.parts.map((p) => [p.variants[0].build, p.id]).sort(), [['button.btn', 'G002'], ['button.link', 'G003'], ['div.card', 'G001']]);
 });

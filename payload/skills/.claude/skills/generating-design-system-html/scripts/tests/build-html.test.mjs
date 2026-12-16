@@ -87,11 +87,11 @@ test('決定の記録がないときは、部品の章に「決定の記録が�
   assert.equal((html.match(/data-rule-id=/g) ?? []).length, 3);
 });
 
-test('DESIGN.md がない、棚卸しがない、棚卸しの sha256 が今のファイルと違うときは、終了コード 1 と中止の理由を出し、HTML を書かない', () => {
+test('DESIGN.md がない、画面の見た目の現状調査結果がない、画面の見た目の現状調査結果の sha256 が今のファイルと違うときは、終了コード 1 と中止の理由を出し、HTML を書かない', () => {
   const a = fixture(); fs.rmSync(path.join(a, 'DESIGN.md'));
   const b = fixture(); fs.rmSync(path.join(b, 'design-inventory-results'), { recursive: true });
   const c = fixture(); fs.appendFileSync(path.join(c, 'src', 'order.html'), '<p>変えた</p>\n');
-  for (const [p, word] of [[a, 'DESIGN.md'], [b, '棚卸し'], [c, 'sha256']]) {
+  for (const [p, word] of [[a, 'DESIGN.md'], [b, '現状調査結果'], [c, 'sha256']]) {
     const x = build(p);
     assert.equal(x.r.status, 1);
     assert.ok(x.r.stderr.split('\n')[0].startsWith('理由: ') && x.r.stderr.includes(word), x.r.stderr);
@@ -99,11 +99,11 @@ test('DESIGN.md がない、棚卸しがない、棚卸しの sha256 が今の�
   }
 });
 
-// 決定の記録の部品の行と棚卸しの部品とクラスを差し替えて HTML を作る。
+// 決定の記録の部品の行と画面の見た目の現状調査結果の部品とクラスを差し替えて HTML を作る。
 const withParts = (builds, comps, classes) => {
   const p = fixture();
   fs.writeFileSync(path.join(p, 'DESIGN.mdの決定の記録.md'), `## 部品\n\n- D1: th の部品 G001は、${builds.map((b) => `\`${b}\`(変種)`).join('、')} のどれかの作りにしなければならない(画面専用: なし)。根拠: src/order.html:1。決めた日: 2026-01-10。\n`);
-  const f = path.join(p, 'design-inventory-results', '2026-01-10-0900', '棚卸し.json');
+  const f = path.join(p, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json');
   const inv = JSON.parse(fs.readFileSync(f, 'utf8'));
   inv['部品'] = comps.map(([tag, cls, quote], i) => ({ id: `C00${i + 1}`, タグ: tag, クラス: cls, 回数: 1, 出現: [{ ファイル: 'src/order.html', 行: 1, 引用: quote }] }));
   inv['クラス'] = Object.fromEntries(Object.entries(classes).map(([n, d]) => [n, { 回数: 1, ファイルの数: 1, 定義がある: d }]));

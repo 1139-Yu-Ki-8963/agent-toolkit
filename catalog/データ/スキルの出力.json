@@ -26,15 +26,15 @@
     "reporting-repository-design-inventory": [
       [
         "ファイル",
-        "design-inventory-results/<日時>/棚卸し.json",
+        "design-inventory-results/<日時>/画面の見た目の現状調査結果.json",
         "値、部品、保留と、行と回数",
-        "棚卸し.txt"
+        "画面の見た目の現状調査結果.txt"
       ],
       [
         "ファイル",
-        "design-inventory-results/<日時>/棚卸し.html",
-        "人が読む棚卸しの報告",
-        "棚卸し.html"
+        "design-inventory-results/<日時>/画面の見た目の現状調査結果.html",
+        "人が読む画面の見た目の現状調査結果の報告",
+        "画面の見た目の現状調査結果.html"
       ]
     ],
     "generating-design-md-from-inventory": [

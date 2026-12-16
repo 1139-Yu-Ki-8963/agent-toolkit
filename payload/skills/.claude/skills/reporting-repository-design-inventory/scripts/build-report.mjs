@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// 目的: step 3-3 で、棚卸し.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
+// 目的: step 3-3 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
 // 引数: "<結果のフォルダ>"
-// 読むもの: <結果のフォルダ>/棚卸し.json
-// 書くもの: <結果のフォルダ>/棚卸し.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json
+// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './classify-values.mjs';
 
-export const HTML_NAME = '棚卸し.html';
+export const HTML_NAME = '画面の見た目の現状調査結果.html';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const places = (list) => `${list.slice(0, 3).map((o) => `<code>${esc(o.ファイル)}:${esc(o.行)}</code>`).join(' ')}${list.length > 3 ? ` ほか ${list.length - 3} 件` : ''}`;
@@ -32,7 +32,7 @@ export function buildHtml(inv) {
     section(`保留(${inv.保留.length} 件)`, table(['種類', '何が', '回数', 'なぜ', '人が渡すもの', '最初の場所'], inv.保留.map((h) => [esc(h.種類), `<code>${esc(h.何が)}</code>`, h.回数, esc(h.なぜ), esc(h.人が渡すもの), places([h])]))),
   ];
   return `<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>デザインの棚卸し</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の見た目の現状調査結果</title>
 <style>
 :root{--bg:#fff;--fg:#1a1a1c;--line:#d0d0d6;--soft:#f4f4f7}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1a1c;--fg:#f0f0f2;--line:#44444c;--soft:#26262a}}
@@ -40,7 +40,10 @@ body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.7 sy
 .wide{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--soft)}
 code{overflow-wrap:anywhere}.chip{display:inline-block;width:14px;height:14px;margin-right:6px;border:1px solid var(--line);vertical-align:middle}
 </style></head><body>
-<h1>デザインの棚卸し</h1>
+<h1>画面の見た目の現状調査結果</h1>
+<p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
+<p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、generating-design-md-from-inventory で人が決めて DESIGN.md に書く。</p>
+<p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。プロジェクトごとの部品の仕組みのタグ(テンプレートの言語が持つ独自のタグ)で書かれた部品は拾わない。</p>
 ${sections.join('\n')}
 </body></html>
 `;
@@ -50,13 +53,13 @@ function main(argv) {
   const stop = (reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return 2; };
   if (argv.length !== 1 || !argv[0]) return stop('build-report.mjs の引数が 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/build-report.mjs" "<結果のフォルダ>" の形で、もう一度実行する。');
   try {
-    const inv = JSON.parse(fs.readFileSync(path.join(argv[0], '棚卸し.json'), 'utf8'));
+    const inv = JSON.parse(fs.readFileSync(path.join(argv[0], '画面の見た目の現状調査結果.json'), 'utf8'));
     const out = path.join(argv[0], HTML_NAME);
     fs.writeFileSync(out, buildHtml(inv));
     console.log(`書いた: ${out}`);
     return 0;
   } catch (e) {
-    return stop(`build-report.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, '結果のフォルダの 棚卸し.json と権限を確かめてから、もう一度依頼する。');
+    return stop(`build-report.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, '結果のフォルダの 画面の見た目の現状調査結果.json と権限を確かめてから、もう一度依頼する。');
   }
 }
 

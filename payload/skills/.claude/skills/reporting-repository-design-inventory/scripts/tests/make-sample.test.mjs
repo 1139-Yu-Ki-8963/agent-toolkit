@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、架空のプロジェクトと棚卸しの見本を書くことを確かめる
+// 目的: make-sample.mjs が、架空のプロジェクトと画面の見た目の現状調査結果の見本を書くことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -17,10 +17,10 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'))
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'make-sample.mjs'), ...a], { encoding: 'utf8' });
 
-test('棚卸し.json と HTML と完了の報告の見本を書く', () => {
+test('画面の見た目の現状調査結果.json と HTML と完了の報告の見本を書く', () => {
   assert.equal(run(tmp).status, 0);
   const out = path.join(tmp, 'project', 'design-inventory-results', '2026-01-15-0900');
-  for (const f of ['棚卸し.json', '棚卸し.html', '.gitignore']) assert.ok(fs.existsSync(path.join(out, f)), f);
+  for (const f of ['画面の見た目の現状調査結果.json', '画面の見た目の現状調査結果.html', '.gitignore']) assert.ok(fs.existsSync(path.join(out, f)), f);
   assert.match(fs.readFileSync(path.join(tmp, '完了の報告.txt'), 'utf8'), /が完了しました/);
 });
 
