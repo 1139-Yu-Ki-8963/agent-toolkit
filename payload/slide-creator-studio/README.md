@@ -34,10 +34,10 @@ Claude Code に、次の形で依頼する。
 - 結果: Claude デザインの URL、`output-slides/` の資料のフォルダ、確認用の画像、チェックツールの結果
 - デザインシステムの名前が依頼の文にないとき、スキルは、`design-systems/` の一覧を見せて、ユーザーの選択を待つ。
 
-**テンプレートにない型を足す**
-- 依頼の例: 「この内容に合う型のテンプレートを足して、スライドにして」
+**テンプレートにない型を追加する**
+- 依頼の例: 「この内容に合う型のテンプレートを追加して、スライドにして」
 - 動くスキル: creating-claude-design-slides
-- 結果: そのデザインシステムの `templates/` に、新しい型が足される
+- 結果: そのデザインシステムの `templates/` に、新しい型が追加される
 
 **部品の理由を聞く**
 - 依頼の例: 「このスライドの、この棒の色の理由を教えて」
@@ -51,7 +51,7 @@ Claude Code に、次の形で依頼する。
 
 道具のコマンド(描く、測る、検査する、型の一覧を出す)は、`tools/README.md` にある。
 
-## デザインシステムを足すとき
+## デザインシステムを追加するとき
 
 読むもの:
 
@@ -59,17 +59,17 @@ Claude Code に、次の形で依頼する。
 - `.claude/rules/slide-writing/value-names.json`: 値の名前の一覧。デザインシステムは、このすべての名前に、`tokens.json` の `values` で値を定義する。
 - 今あるデザインシステムの 1 つ(`design-systems/blue-and-gray/` か `design-systems/ink-and-red/` か `design-systems/navy-and-blue/`): 置き場の構成と、ファイルの形の手本。
 
-足したあとに、`node tools/check.js --design-system <名前>` を実行する。値の名前、部品の意図、テンプレート、見本のデータを確かめ、合格(終了コード 0)になるまで直す。
+追加したあとに、`node tools/check.js --design-system <名前>` を実行する。値の名前、部品の意図、テンプレート、見本のデータを確かめ、合格(終了コード 0)になるまで直す。
 
-## テンプレートを足すとき
+## テンプレートを追加するとき
 
 読むもの:
 
-- `.claude/skills/creating-claude-design-slides/SKILL.md` の節「テンプレートにない型のとき」: 足す手順。
-- `.claude/rules/slide-writing/design-principles.md`: 足した型を照らす原則。
+- `.claude/skills/creating-claude-design-slides/SKILL.md` の節「テンプレートにない型のとき」: 追加する手順。
+- `.claude/rules/slide-writing/design-principles.md`: 追加した型を照らす原則。
 - そのデザインシステムの `templates/` の、いちばん近い型のファイル: 写す元。
 
-足すもの: `templates/<型の名前>.js`(`when`、`parts`、`schema`、`render`)、新しい部品の `parts.json` の行(`name` と `intent`)、新しい値の `tokens.json` の項目、`examples/<型の名前>.data.json`。
+追加するもの: `templates/<型の名前>.js`(`when`、`parts`、`schema`、`render`)、新しい部品の `parts.json` の行(`name` と `intent`)、新しい値の `tokens.json` の項目、`examples/<型の名前>.data.json`。
 
 ## イラストの著作権
 
@@ -85,7 +85,7 @@ Claude Code に、次の形で依頼する。
 公開するときは、次の順で進める。
 
 1. `payload/` の下に、選んだファイルへの相対パスの symlink を置く。
-2. 公開の側の承認の記録に、そのファイルの行を足す。
+2. 公開の側の承認の記録に、そのファイルの行を追加する。
 3. 公開の側で同期のスクリプトを走らせ、写したものをコミットして push する。
 4. 一覧のサイト(https://1139-yu-ki-8963.github.io/slide-creator-studio-slides/)のリポジトリ `slide-creator-studio-slides` で、`CHROME_PATH=<ヘッドレスのブラウザのパス> node scripts/build-site.mjs` を走らせ、差分を確かめてコミットして push する。一覧、スライドの写し、サムネイルが作り直される。
 

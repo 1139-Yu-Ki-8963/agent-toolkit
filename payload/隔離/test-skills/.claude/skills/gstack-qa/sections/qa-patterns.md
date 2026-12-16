@@ -2,7 +2,7 @@
 
 AI は、この節を、選んだブラウザの面にだけ使う。AI は、プローブの前に、diff とソースからページを対応づける。探索は、外から見るだけで行い、原因の調べは呼び出し元が持つ。
 
-探索の節の繰り返しが、走らせる順を持ち、この節の Phase は技法を持つ。探索の節のチェックポイントの決まりは、baseline のあとのすべてのプローブ(向きを決める確かめ、リンク、そのままの再生、足した証拠)に当てはまる。AI は、チェックポイントをまたいでまとめて走らせない。
+探索の節の繰り返しが、走らせる順を持ち、この節の Phase は技法を持つ。探索の節のチェックポイントの決まりは、baseline のあとのすべてのプローブ(向きを決める確かめ、リンク、そのままの再生、追加した証拠)に当てはまる。AI は、チェックポイントをまたいでまとめて走らせない。
 
 ブラウザの道具は、Playwright の MCP の道具(`mcp__playwright__browser_*`)とする。使い方の決まりは、ブラウザの準備の節にある。
 
@@ -19,7 +19,7 @@ git diff main...HEAD --name-only
 git log main..HEAD --oneline
 ```
 
-AI は、変わった controller、route、view、component、model、service、style を、ページに対応づける。AI は、コミットと PR の意図を確かめ、関係する TODO のバグをテスト計画に足す。静的なページは、直接開く。ブラウザの面の中の API は、ページの中から `mcp__playwright__browser_evaluate` で確かめる。
+AI は、変わった controller、route、view、component、model、service、style を、ページに対応づける。AI は、コミットと PR の意図を確かめ、関係する TODO のバグをテスト計画に追加する。静的なページは、直接開く。ブラウザの面の中の API は、ページの中から `mcp__playwright__browser_evaluate` で確かめる。
 
 ```js
 async () => {
@@ -48,7 +48,7 @@ AI は、たどれるすべてのページを訪れる(5〜15 分)。AI は、He
 
 ### Regression(`--regression <baseline>`)
 
-AI は、Full を走らせ、直った問題と新しい問題と、スコアの差を書き足す。渡された前の baseline は残す。baseline がないか読めないときは、足りない前提とし、比べることを blocked にするが、Full の実行は止めない。
+AI は、Full を走らせ、直った問題と新しい問題と、スコアの差を追記する。渡された前の baseline は残す。baseline がないか読めないときは、足りない前提とし、比べることを blocked にするが、Full の実行は止めない。
 
 ## 作業の流れ
 

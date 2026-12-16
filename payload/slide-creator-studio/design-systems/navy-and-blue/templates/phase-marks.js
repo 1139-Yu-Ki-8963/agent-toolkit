@@ -56,9 +56,9 @@ module.exports = {
     // 帯: 時間の線の行の下に、まとまりとまとまりの間を空けて置く。帯の中は、上から、カードの余白、印、印と説明の間、名前と説明の行、カードの余白。
     const B = V('間隔.まとまりとまとまり'), pad = V('カードの余白');
     const md = V('見てほしい点の直径'), toText = V('間隔.時間の線と点の文字'), rH = V('文字の行の高さ.本文'), nmH = V('文字の行の高さ.図の中のカードの名前');
-    const textH = Math.max(...c.marks.map((m) => (m.name ? nmH : 0) + m.lines.length * rH)); // 値でない: 説明のまとまりの高さは、名前の行と説明の行を足した高さ
+    const textH = Math.max(...c.marks.map((m) => (m.name ? nmH : 0) + m.lines.length * rH)); // 値でない: 説明のまとまりの高さは、名前の行と説明の行を追加した高さ
     const laneTop = lineTop + tlH + B;
-    const laneH = pad + md + toText + textH + pad; // 値でない: 帯の高さは、中身と、上下のカードの余白を足した高さ
+    const laneH = pad + md + toText + textH + pad; // 値でない: 帯の高さは、中身と、上下のカードの余白を追加した高さ
     // 使う場面の行(任意): 帯の下に、まとまりとまとまりの間を空けて、行の見出しと本文の 1 行を置く。
     const scopeTop = laneTop + laneH + B;
     const total = c.scope ? scopeTop + rH : laneTop + laneH;

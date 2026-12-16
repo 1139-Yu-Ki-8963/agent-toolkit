@@ -30,7 +30,7 @@ node scripts/build-skill-catalog.mjs             # payload/スキルと規約の
 node scripts/build-skill-catalog.mjs --check     # HTML が、payload の SKILL.md と規約の md と scripts/skill-catalog.json と catalog/ に合っているかを確かめる
 ```
 
-`payload/スキルと規約の一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が作る。スキルの説明は SKILL.md の description から、規約の読み込まれる場面は規約の md の `paths:` から取る。配布フォルダごとの規約とスキルは、`scripts/skill-catalog.json` の `folders` に手で書く。「工程から探す」に載せる規約とスキルと、その種類、出どころ(自作、本体、公式、補助)、工程、カテゴリー、観点は、`catalog/データ/物.json` に手で書き、タグに使ってよい値は `catalog/データ/` の値を決める表(種類、出どころ、工程、カテゴリー、観点)が持つ。表の形は `catalog/schema.sql` が決め、スクリプトが作るたびにメモリの上の SQLite へ読み込んで確かめる。一覧の設計書とデータは `catalog/` が持つ(中身は `catalog/README.md`)。スキル同士の関連は `catalog/データ/スキルの関連.json` で管理し、目的の流れの受け渡しは、そこからスクリプトが作る。スキルか規約を足すか移したら、`skill-catalog.json` と `catalog/データ/` を直してから作り直す。直していないと、`--check` も作り直しも、足りない項目を出して止まる。`catalog/データ/物.json` への足し忘れは、`--check` も作り直しも止めないので、「工程から探す」に載せるかを自分で確かめる。各スキルの説明の図は、スキルのフォルダに `guide.html` か `references/スキルの構成.html` があれば、一覧がリンクを出す。新しい形に移したスキルの案内 `guide.html` は、正本の側で、スキル generating-skill-guide で作る。
+`payload/スキルと規約の一覧.html` は、正本から写すファイルではなく、`scripts/build-skill-catalog.mjs` が作る。スキルの説明は SKILL.md の description から、規約の読み込まれる場面は規約の md の `paths:` から取る。配布フォルダごとの規約とスキルは、`scripts/skill-catalog.json` の `folders` に手で書く。「工程から探す」に載せる規約とスキルと、その種類、出どころ(自作、本体、公式、補助)、工程、カテゴリー、観点は、`catalog/データ/物.json` に手で書き、タグに使ってよい値は `catalog/データ/` の値を決める表(種類、出どころ、工程、カテゴリー、観点)が持つ。表の形は `catalog/schema.sql` が決め、スクリプトが作るたびにメモリの上の SQLite へ読み込んで確かめる。一覧の設計書とデータは `catalog/` が持つ(中身は `catalog/README.md`)。スキル同士の関連は `catalog/データ/スキルの関連.json` で管理し、目的の流れの受け渡しは、そこからスクリプトが作る。スキルか規約を追加するか移したら、`skill-catalog.json` と `catalog/データ/` を直してから作り直す。直していないと、`--check` も作り直しも、足りない項目を出して止まる。`catalog/データ/物.json` への追加し忘れは、`--check` も作り直しも止めないので、「工程から探す」に載せるかを自分で確かめる。各スキルの説明の図は、スキルのフォルダに `guide.html` か `references/スキルの構成.html` があれば、一覧がリンクを出す。新しい形に移したスキルの案内 `guide.html` は、正本の側で、スキル generating-skill-guide で作る。
 
 ### 1 つのスキルの公開
 
@@ -52,7 +52,7 @@ node scripts/build-skill-catalog.mjs --check     # HTML が、payload の SKILL.
 
 ### 運用ルール
 
-`sync-manifest.json` の mapping 追加(`mirror` / `file`)は、public リポジトリへの公開判断である。追加する前に、対象に環境固有のパス、秘密情報、プロジェクト固有の名前が含まれないことを確かめ、`.private/public-approval-ledger.md` に承認の記録を足すこと。承認なしの mapping 追加を禁止する。除外と判断した資産は manifest から mapping を削除し、payload からも除く。
+`sync-manifest.json` の mapping 追加(`mirror` / `file`)は、public リポジトリへの公開判断である。追加する前に、対象に環境固有のパス、秘密情報、プロジェクト固有の名前が含まれないことを確かめ、`.private/public-approval-ledger.md` に承認の記録を追加すること。承認なしの mapping 追加を禁止する。除外と判断した資産は manifest から mapping を削除し、payload からも除く。
 
 ### commit 時 block(`[PAYLOAD-SYNC-BLOCK]`)
 
@@ -88,4 +88,4 @@ node scripts/build-skill-catalog.mjs --check     # HTML が、payload の SKILL.
 
 - mirror コピー時: src 側の walk 結果からだけ禁止パターンを除く(dst 側は除かない)。新規の混入を防ぎつつ、すでに payload にあるものは "extra" の乖離として `--check` / `--apply` で検知、削除される。
 - 独立スキャン: `--check-artifacts` は manifest と無関係に `payload/` 全体を走査し、一致があれば exit 1。manual mapping や手動コピーによる混入も捕まえる。
-- commit 時 block(`[PAYLOAD-ARTIFACTS-BLOCK]`): `scripts/check-payload-artifacts.sh` が `git commit` の前に `--check-artifacts` を走らせ、該当があれば exit 2 で止める。該当ファイルを `git rm` し、構造的な混入源なら非公開側にパターンを足す。緊急口(常用禁止)は `CLAUDE_PAYLOAD_ARTIFACTS_SKIP=1`。
+- commit 時 block(`[PAYLOAD-ARTIFACTS-BLOCK]`): `scripts/check-payload-artifacts.sh` が `git commit` の前に `--check-artifacts` を走らせ、該当があれば exit 2 で止める。該当ファイルを `git rm` し、構造的な混入源なら非公開側にパターンを追加する。緊急口(常用禁止)は `CLAUDE_PAYLOAD_ARTIFACTS_SKIP=1`。

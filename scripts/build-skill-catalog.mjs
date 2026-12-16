@@ -188,7 +188,7 @@ const work = { items: pageItems, phases: T.phases, cats: T.cats.map((c) => c.nam
 
 // V 字の図。工程のボタンの左上の位置(px)。ボタンは 128×56、枠は 1184×464。
 const POS = { 要件定義: [8, 8], 基本設計: [120, 132], 詳細設計: [232, 256], 製造: [344, 380], 単体テスト: [536, 380], 結合テスト: [648, 256], 総合テスト: [760, 132], 受け入れテスト: [872, 8], "運用・保守": [1048, 8] };
-T.phases.filter((p) => !POS[p.name]).forEach((p) => errors.push(`工程.json の ${p.name} の、V 字の図の位置がありません。scripts/build-skill-catalog.mjs の POS に足してください。`));
+T.phases.filter((p) => !POS[p.name]).forEach((p) => errors.push(`工程.json の ${p.name} の、V 字の図の位置がありません。scripts/build-skill-catalog.mjs の POS に追加してください。`));
 const phaseButton = (name, attrs) => `<button type="button" class="pb" data-ph="${esc(name)}" aria-pressed="false"${attrs}>${esc(name)}</button>`;
 const FLOW_PATHS = ["M72 64 V160 H120", "M184 188 V284 H232", "M296 312 V408 H344", "M472 408 H536", "M664 408 H712 V312", "M776 284 H824 V188", "M888 160 H936 V64", "M1000 36 H1048"];
 const vmap = `<div class="vscroll"><div class="vmap">

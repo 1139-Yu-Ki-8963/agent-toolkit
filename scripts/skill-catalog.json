@@ -65,7 +65,7 @@
         { "name": "checking-skill-with-template", "ja": "雛形と規約で点検する", "stage": "段階 5", "cat": "作る段階" },
         { "name": "fixing-skill", "ja": "指摘からスキルを直す", "stage": "段階 5", "cat": "作る段階" },
         { "name": "designing-skill-test-cases", "ja": "テスト計画書を書く", "stage": "段階 6", "cat": "作る段階" },
-        { "name": "designing-skill-test-scenarios", "ja": "シナリオテストの表を足す", "stage": "段階 7", "cat": "作る段階" },
+        { "name": "designing-skill-test-scenarios", "ja": "シナリオテストの表を追加する", "stage": "段階 7", "cat": "作る段階" },
         { "name": "testing-skill-with-template", "ja": "スキルをテストする", "stage": "段階 8", "cat": "作る段階" },
         { "name": "fixing-test-plan", "ja": "テスト計画書を直す", "stage": "段階 8", "cat": "作る段階" },
         { "name": "checking-markdown-document-with-rules", "ja": "md を規約で照合する", "cat": "補助 ・ 文章" },

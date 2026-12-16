@@ -336,7 +336,7 @@ TREND: 悪くなっている。LCP は 8 日で 2 倍、JS のバンドルは週
 
 ### Phase 9: レポートの保存
 
-あなたは、`test-reports/gstack-benchmark/{UTC の時刻}-benchmark.md`(Phase 5〜8 の出力)と、同じ場所の同じ名前の `.json` を書く。`.json` は、Phase 4 の形に、ページごとの `grade`(Phase 7)と、基準値があるときの `verdict` と計測値ごとの `status`(Phase 5)を足したものとする。`sections/vet-the-number.md` の実行の記録、範囲、律速の箇所の証拠も、この `.md` に入れる。あなたは、この `.md` に、「資源の数と大きさは、文書そのものと、インラインの script と style を数えない」という注記を入れる。
+あなたは、`test-reports/gstack-benchmark/{UTC の時刻}-benchmark.md`(Phase 5〜8 の出力)と、同じ場所の同じ名前の `.json` を書く。`.json` は、Phase 4 の形に、ページごとの `grade`(Phase 7)と、基準値があるときの `verdict` と計測値ごとの `status`(Phase 5)を追加したものとする。`sections/vet-the-number.md` の実行の記録、範囲、律速の箇所の証拠も、この `.md` に入れる。あなたは、この `.md` に、「資源の数と大きさは、文書そのものと、インラインの script と style を数えない」という注記を入れる。
 
 ### Phase 10: 終わりの状態の報告
 

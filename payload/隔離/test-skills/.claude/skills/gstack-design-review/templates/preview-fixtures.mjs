@@ -18,7 +18,7 @@
 // 持つポート(strict)、持ち主だけが読める伏せ字済みの記録、きれいな停止。
 //
 // リポジトリの vite.config の中でプラグインとして使うとき: このファイルから
-// import { previewFixtures } し、previewFixtures({ fixtures: '<dir>' }) を足す。
+// import { previewFixtures } し、previewFixtures({ fixtures: '<dir>' }) を追加する。
 
 import * as fs from 'node:fs';
 import * as http from 'node:http';

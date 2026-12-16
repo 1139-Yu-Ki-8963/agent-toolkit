@@ -47,7 +47,7 @@ module.exports = {
       const w = Math.max(nameW(n.name), isParent && n.note ? roleW('本文', n.note) : 0);
       colW[d] = Math.max(colW[d] || 0, w);
     }
-    const xOf = (d) => colW.slice(0, d).reduce((s, w) => s + w + gapX, 0);   // 値でない: 前の段の列の幅と列の間を足す
+    const xOf = (d) => colW.slice(0, d).reduce((s, w) => s + w + gapX, 0);   // 値でない: 前の段の列の幅と列の間を追加する
     // 項目の列の左端は、いちばん下の段の列の右端から、名前と線の間、葉の線の長さの下限、線と項目の間を空けた所。
     const itemsX = xOf(maxDepth) + colW[maxDepth] + 2 * V('間隔.分け方の枝と名前') + V('分け方の葉の線の長さの下限');   // 値でない: 線の左右の 2 つの間
     const itemsW = W - itemsX;

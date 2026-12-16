@@ -50,8 +50,8 @@
 - 作るときと直すとき: 案件を始めるときに雛形から複製します。決まりを変えたときに直します。
 
 **.claude/**
-- 置くもの: 案件フォルダへの置き方の規約(`rules/case-folder-placement/case-folder-placement-rule.md`)と、ポータルの運用の規約(`rules/portal-operation/portal-operation-rule.md`)と、要るときに足す Claude Code の設定、規約、スキル
-- 作るときと直すとき: 案件を始めるときに雛形から複製します。設定や規約を足すときに、中にファイルを置きます。
+- 置くもの: 案件フォルダへの置き方の規約(`rules/case-folder-placement/case-folder-placement-rule.md`)と、ポータルの運用の規約(`rules/portal-operation/portal-operation-rule.md`)と、要るときに追加する Claude Code の設定、規約、スキル
+- 作るときと直すとき: 案件を始めるときに雛形から複製します。設定や規約を追加するときに、中にファイルを置きます。
 
 **portal/**
 - 置くもの: この案件の業務管理ポータル。`index.html` は 1 つのページです。左のメニューは、参照資料、依頼内容、参画準備、登場人物、議事録、調査の 6 つで、この README の「構成」のフォルダと同じ名前で、同じ順に並びます。メニューに出すのは、`案件管理/社内向け/` を除くフォルダです。

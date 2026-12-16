@@ -21,7 +21,7 @@ cp -R agent-toolkit/payload/skills/.claude/rules/<規約のフォルダ> <プロ
 
 Web 開発のどの工程で何を使えるかは、[`payload/スキルと規約の一覧.html#工程`](payload/スキルと規約の一覧.html#工程)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html#工程)で見る。物を押すと、その物が入っている目的の流れか、説明と場所か入れ方が出る。目的ごとのスキルの流れと出力と守る規約は、[`payload/スキルと規約の一覧.html`](payload/スキルと規約の一覧.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/スキルと規約の一覧.html)で見る。
 
-大型の受託案件のウォーターフォール開発で、feature-dev を要件定義から製造まで使う形は、[`payload/feature-devで進めるウォーターフォール開発.html`](payload/feature-devで進めるウォーターフォール開発.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/feature-devで進めるウォーターフォール開発.html)で見る。工程ごとに、feature-dev の Phase、承認の場面、足すひな形と規約を並べた 1 枚の資料である。
+大型の受託案件のウォーターフォール開発で、feature-dev を要件定義から製造まで使う形は、[`payload/feature-devで進めるウォーターフォール開発.html`](payload/feature-devで進めるウォーターフォール開発.html)(GitHub Pages: https://1139-yu-ki-8963.github.io/agent-toolkit/payload/feature-devで進めるウォーターフォール開発.html)で見る。工程ごとに、feature-dev の Phase、承認の場面、追加するひな形と規約を並べた 1 枚の資料である。
 
 ## payload 構成
 
@@ -53,7 +53,7 @@ payload/
 
 ## slide-creator-studio(Claude デザインの上にスライドを作る)
 
-説明用のスライドを、Claude デザイン(Artifact の型「Design」)の上に作る一式。規約(見た目の原則と中身の原則)、デザインシステム 3 つ(「墨と赤」と「青と灰」と「紺と紫」。値、部品の意図、型ごとのテンプレート。「紺と紫」は、2026-11-25 に足した)、機械のチェックツール(`tools/`。描く、測る、検査する)、スキル 2 本(スライドを作る、全ページを 1 つの HTML にまとめる)を持つ。2026-11-25 に、この構成に入れ替えた。使い方は [`payload/slide-creator-studio/README.md`](payload/slide-creator-studio/README.md) にある。2026-11-14 に公開を始めた。
+説明用のスライドを、Claude デザイン(Artifact の型「Design」)の上に作る一式。規約(見た目の原則と中身の原則)、デザインシステム 3 つ(「墨と赤」と「青と灰」と「紺と紫」。値、部品の意図、型ごとのテンプレート。「紺と紫」は、2026-11-25 に追加した)、機械のチェックツール(`tools/`。描く、測る、検査する)、スキル 2 本(スライドを作る、全ページを 1 つの HTML にまとめる)を持つ。2026-11-25 に、この構成に入れ替えた。使い方は [`payload/slide-creator-studio/README.md`](payload/slide-creator-studio/README.md) にある。2026-11-14 に公開を始めた。
 
 slide-creator-studio のデザインシステム「墨と赤」と「紺と紫」は、デジタル庁の[イラストレーション・アイコン素材](https://www.digital.go.jp/policies/servicedesign/designsystem/Illustration_Icons)の同じイラスト 40 点を、変えずに持つ。素材の著作権はデジタル庁にあり、利用の条件は、同梱の [`LICENSE.txt`](payload/slide-creator-studio/design-systems/ink-and-red/illustration/LICENSE.txt) に従う。墨と赤は 2026-11-22 に、紺と紫は 2026-11-25 に公開を始めた。
 

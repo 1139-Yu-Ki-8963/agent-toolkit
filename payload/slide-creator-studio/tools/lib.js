@@ -108,7 +108,7 @@ function imageSize(file, mime) {
   }
   return null;
 }
-// 画像の欄 {src, alt} を、data URI(base64)の <img> の HTML にする。.dc.html は、外のファイルを指さない。attrs は、<img> に足す属性の文字列。
+// 画像の欄 {src, alt} を、data URI(base64)の <img> の HTML にする。.dc.html は、外のファイルを指さない。attrs は、<img> に追加する属性の文字列。
 function imageHtml(img, ctx, attrs) {
   const { file, mime } = resolveImage(img && img.src, ctx);
   const uri = `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;

@@ -56,7 +56,7 @@ URL の状態は、`?as=<scenario>` と、その状態がデータ付きで描�
 
 ### 2. プレビューを用意する(どのラウンドよりも前)
 
-AI は、アプリのプレビューを、loopback(127.0.0.1 か localhost)だけで動かす。ほかのホストは、ユーザーが名前を挙げて許したときだけ使う。AI が自分で足すことは決してない。
+AI は、アプリのプレビューを、loopback(127.0.0.1 か localhost)だけで動かす。ほかのホストは、ユーザーが名前を挙げて許したときだけ使う。AI が自分で追加することは決してない。
 
 API の答えを状態ごとに決めたいときは、AI は、この SKILL.md と同じフォルダの `templates/preview-fixtures.mjs` を使ってよい。このスクリプトは、アプリの Vite(`--root` の `node_modules` から解決する。入れることはしない)か、`--static` のときは素のファイルのサーバーで、API の前置き(既定は `/api/`)の下の要求を、`<fixtures>/<scenario>.json` からだけ答える。答えのない要求は、本番のバックエンドに渡さず、501 を返す。
 
@@ -90,7 +90,7 @@ curl -si "http://127.0.0.1:<port>/api/__preview-fixtures" | head -5
 
 ラウンド N ごとに、AI は、次を行う:
 
-1. 状態の 1 つずつで、幅 375×812、768×1024、1440×900 の 3 つの幅ごとに、`browser_resize` で幅を変え、秘密の値を伏せ(SKILL.md の「秘密の値を伏せる決まり」)、`browser_take_screenshot` で `filename: "<state>-<width>.png"` を取り、道具の結果が示す保存先から、Bash の `mv` で `<run-dir>/round-N/<state>-<width>.png` へ移す(`"mode":"screenshot"` の状態は、`steps` の操作のあとに撮る。`filename` にパスを渡さないわけは、SKILL.md の Setup の「画像の保存」にある)。2 回目からのラウンドでは、直したファイルをブラウザがキャッシュから読まないように、AI は、状態の URL に `&v=<時刻>`(`date -u +%Y%m%d%H%M%S` の値。URL が問い合わせの文字列を持たないときは `?v=<時刻>`)を足して開く。`?as=<scenario>` は、そのまま残す。
+1. 状態の 1 つずつで、幅 375×812、768×1024、1440×900 の 3 つの幅ごとに、`browser_resize` で幅を変え、秘密の値を伏せ(SKILL.md の「秘密の値を伏せる決まり」)、`browser_take_screenshot` で `filename: "<state>-<width>.png"` を取り、道具の結果が示す保存先から、Bash の `mv` で `<run-dir>/round-N/<state>-<width>.png` へ移す(`"mode":"screenshot"` の状態は、`steps` の操作のあとに撮る。`filename` にパスを渡さないわけは、SKILL.md の Setup の「画像の保存」にある)。2 回目からのラウンドでは、直したファイルをブラウザがキャッシュから読まないように、AI は、状態の URL に `&v=<時刻>`(`date -u +%Y%m%d%H%M%S` の値。URL が問い合わせの文字列を持たないときは `?v=<時刻>`)を追加して開く。`?as=<scenario>` は、そのまま残す。
 2. AI は、すべての画像を Read で読み、上の関数を走らせ、7 つの項目を確かめる。
 3. AI は、変えた操作の 1 つずつを、busy、success、error、立ち直りまで動かし、キーボード(`browser_press_key` の Escape)で閉じて、focus がきっかけの要素に戻ることを `browser_evaluate` の `() => document.activeElement.outerHTML.slice(0, 120)` で確かめる。
 4. AI は、ソースとフィクスチャで直す。変更は commit しないまま残す。
@@ -100,7 +100,7 @@ curl -si "http://127.0.0.1:<port>/api/__preview-fixtures" | head -5
 
 ### 4. 最後の確かめ(読むだけ)
 
-AI は、最後の直しのあとに、何も変えない 1 回の確かめを行う: すべての状態を、すべての幅で撮り直し(ラウンドの手順 1 と同じく、ファイルの名前だけで撮って `<run-dir>/final/` へ移し、URL に `&v=<時刻>` を足して開く)、7 つの項目を確かめる。このあと、ファイルを変えない。ユーザーが書いて許したときのほかは、4 回目の直しのラウンドはない。
+AI は、最後の直しのあとに、何も変えない 1 回の確かめを行う: すべての状態を、すべての幅で撮り直し(ラウンドの手順 1 と同じく、ファイルの名前だけで撮って `<run-dir>/final/` へ移し、URL に `&v=<時刻>` を追加して開く)、7 つの項目を確かめる。このあと、ファイルを変えない。ユーザーが書いて許したときのほかは、4 回目の直しのラウンドはない。
 
 AI は、免除する問題(理由があって残すもの)を、理由付きで `<run-dir>/final/waivers.md` に書く。
 

@@ -65,8 +65,8 @@ AI は、テストを 1 本ずつ走らせ、そのあと、確かめたコマ�
 
 ## 仕上げ
 
-AI は、`.github/`、`.gitlab-ci.yml`、`.circleci/`、`bitrise.yml` を見る。GitHub Actions(どれもないときの既定)では、`.github/workflows/test.yml` を作るか広げ、push と pull_request、ubuntu-latest、ランタイムの準備、確かめたコマンドを入れる。今ある workflow は残す。ほかの CI では、テストの手順を手で足すことを報告する。
+AI は、`.github/`、`.gitlab-ci.yml`、`.circleci/`、`bitrise.yml` を見る。GitHub Actions(どれもないときの既定)では、`.github/workflows/test.yml` を作るか広げ、push と pull_request、ubuntu-latest、ランタイムの準備、確かめたコマンドを入れる。今ある workflow は残す。ほかの CI では、テストの手順を手で追加することを報告する。
 
-AI は、TESTING.md を上書きせずに更新する。書くものは、枠組みとバージョン、コマンド、単体、結合、smoke、E2E の層、名前の付け方、アサーション、準備と片付けの書き方、安心してコードを書けるようにするためのテストの網羅 100% の方針とする。CLAUDE.md の `## Testing` は、ないときだけ足し、コマンドとフォルダ、TESTING.md へのリンク、新しい関数、回帰、エラー、条件の両方の分かれをテストすることを書く。AI は、失敗する今のテストをコミットしない。
+AI は、TESTING.md を上書きせずに更新する。書くものは、枠組みとバージョン、コマンド、単体、結合、smoke、E2E の層、名前の付け方、アサーション、準備と片付けの書き方、安心してコードを書けるようにするためのテストの網羅 100% の方針とする。CLAUDE.md の `## Testing` は、ないときだけ追加し、コマンドとフォルダ、TESTING.md へのリンク、新しい関数、回帰、エラー、条件の両方の分かれをテストすることを書く。AI は、失敗する今のテストをコミットしない。
 
 AI は、`git status --porcelain` を走らせ、この実行が持つ名前のファイルと変更の塊だけを stage する。関係のない stage 済みの変更があるときは止まる。枠組みの準備がうまくいったときは、`chore: bootstrap test framework ({枠組みの名前})` でコミットする。変更がないときは、コミットを飛ばす。

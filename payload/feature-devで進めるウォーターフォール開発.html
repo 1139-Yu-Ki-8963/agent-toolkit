@@ -25,7 +25,7 @@ a{color:#1F4E8C}a:hover{color:#122E55}
 <header style="display:flex;flex-direction:column;gap:10px">
 <span style="font-size:13px;font-weight:700;color:#3D4859">大型の受託案件のウォーターフォール開発</span>
 <h1 style="margin:0;font-size:30px;line-height:1.4;word-break:auto-phrase">feature-dev の手順に沿って進めるだけで、ウォーターフォールで求められる成果物・承認・トレーサビリティが、自然にそろう</h1>
-<p style="margin:0;font-size:15px;line-height:1.75;color:#2B3647;max-width:1180px">feature-dev 本体は、決めた内容を会話の中にしか残さない。要件定義書や設計書を作らない。承認を記録しない。要件から設計、実装、テストへのつながりを残さない。テストケースの作成や網羅の確認はしない。結合テスト以降の工程は扱わない。<br>そこで、本体には手を加えずに、ひな形と規約を足して、要件定義から製造まで feature-dev をそのまま使う。ユーザーがすることは、/feature-dev の起動と、承認か差し戻しの返事だけ。</p>
+<p style="margin:0;font-size:15px;line-height:1.75;color:#2B3647;max-width:1180px">feature-dev 本体は、決めた内容を会話の中にしか残さない。要件定義書や設計書を作らない。承認を記録しない。要件から設計、実装、テストへのつながりを残さない。テストケースの作成や網羅の確認はしない。結合テスト以降の工程は扱わない。<br>そこで、本体には手を加えずに、ひな形と規約を追加して、要件定義から製造まで feature-dev をそのまま使う。ユーザーがすることは、/feature-dev の起動と、承認か差し戻しの返事だけ。</p>
 </header>
 
 <section class="wide" aria-label="工程と feature-dev の対応" style="background:#FFFFFF;border:1px solid #DDE2EA;border-radius:12px;padding:16px 20px 6px">
@@ -55,14 +55,14 @@ a{color:#1F4E8C}a:hover{color:#122E55}
 <div class="c"></div>
 <div class="c out"></div>
 
-<div class="ln">足すひな形</div>
+<div class="ln">追加するひな形</div>
 <div class="c"><span class="doc">要件定義書</span></div>
 <div class="c"><span class="doc">基本設計書</span></div>
 <div class="c"><span class="doc">詳細設計書</span></div>
 <div class="c"></div>
 <div class="c out"></div>
 
-<div class="ln">足す規約<br><span style="font-weight:400">CLAUDE.md から読み込む</span></div>
+<div class="ln">追加する規約<br><span style="font-weight:400">CLAUDE.md から読み込む</span></div>
 <div class="c" style="grid-column:2/6;display:flex;flex-direction:column;gap:8px">
 <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;align-items:start">
 <span class="rule">要件定義書の書き方</span>
@@ -85,27 +85,27 @@ a{color:#1F4E8C}a:hover{color:#122E55}
 <b style="font-size:17px">要件定義 ・ Phase 1〜3</b>
 <span>要望を把握し、既存のコードを調べ(調査担当のエージェント)、不明点を質問する。要件定義書を作り、承認</span>
 <span class="ok">Phase 3 で要件定義書を承認</span>
-<span>足すひな形: 要件定義書</span>
-<span>足す規約: 要件定義書の書き方、feature-dev の運用の規約</span>
+<span>追加するひな形: 要件定義書</span>
+<span>追加する規約: 要件定義書の書き方、feature-dev の運用の規約</span>
 </div>
 <div style="background:#FFFFFF;border:1px solid #DDE2EA;border-left:6px solid #1F4E8C;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
 <b style="font-size:17px">基本設計・詳細設計 ・ Phase 4</b>
 <span>設計案を比べて、ユーザーに選んでもらう(設計担当のエージェント)。基本設計書と詳細設計書を作り、それぞれ承認</span>
 <span class="ok">Phase 4 で基本設計書と詳細設計書を、それぞれ承認</span>
-<span>足すひな形: 基本設計書、詳細設計書</span>
-<span>足す規約: 基本設計書の書き方、詳細設計書の書き方、feature-dev の運用の規約</span>
+<span>追加するひな形: 基本設計書、詳細設計書</span>
+<span>追加する規約: 基本設計書の書き方、詳細設計書の書き方、feature-dev の運用の規約</span>
 </div>
 <div style="background:#FFFFFF;border:1px solid #DDE2EA;border-left:6px solid #1F4E8C;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
 <b style="font-size:17px">製造 ・ Phase 5〜7</b>
 <span>実装、単体テスト(テスト観点ごと)、レビュー(レビュー担当のエージェント)、まとめ</span>
-<span>足す規約: 製造の規約、feature-dev の運用の規約</span>
+<span>追加する規約: 製造の規約、feature-dev の運用の規約</span>
 </div>
 <div style="background:#EEF0F3;border:1px solid #DDE2EA;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">
 <b style="font-size:17px">単体テスト以降 ・ feature-dev の外</b>
 <span>Phase 7 の後に、既存のテスト系のスキル(テストケースの作成、E2E)へ進む</span>
 </div>
 <div style="background:#FFFFFF;border:1px dashed #5A6577;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.65">
-<b style="font-size:15px">足す規約の中身(CLAUDE.md から読み込む)</b>
+<b style="font-size:15px">追加する規約の中身(CLAUDE.md から読み込む)</b>
 <span>設計書の書き方の規約: 章を変えない。ID の振り方と承認欄の書き方を決める。</span>
 <span>製造の規約: 詳細設計書が承認されるまでコードを書き換えない。設計書にないものは作らない。テスト観点ごとに単体テストを書く。</span>
 <span>feature-dev の運用の規約: Phase ごとに作る設計書と承認の場面(Phase 3 で要件定義書、Phase 4 で基本設計書と詳細設計書)。調査とレビューのエージェントを省かない(設計書があっても、アーキテクチャとコードの調査は必ず行う)。承認されなかったときに、どの Phase に戻ってやり直すか。</span>

@@ -12,7 +12,7 @@ node tools/measure.js output-slides/<日>_<資料の名前>                 # 2.
 #    その全文を、Playwright の MCP のツール browser_run_code_unsafe の code に、そのまま渡す(画像と、短いまとめと、不合格の一覧が返る)
 #    スクリプトが、返す JSON と同じ中身を <資料のフォルダ>/測った値.json に自分で書く(AI は、返った値を書き写さない)
 node tools/check.js output-slides/<日>_<資料の名前> --measured output-slides/<日>_<資料の名前>/測った値.json   # 3. 検査: 合格 0、不合格 1
-node tools/check.js --design-system <名前>                            # デザインシステムを足した、直したとき
+node tools/check.js --design-system <名前>                            # デザインシステムを追加した、直したとき
 ```
 
 ## render.js
