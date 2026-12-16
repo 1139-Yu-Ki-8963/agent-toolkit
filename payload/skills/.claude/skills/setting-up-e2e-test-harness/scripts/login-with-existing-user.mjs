@@ -4,6 +4,7 @@
 // 読むもの: <e2e のフォルダ>/secrets/users.env(check-users-env.mjs の readSecrets で読み、値は出さない)
 // 書くもの: なし(標準出力に 3 行: 1 行目は状態の数か「応答なし」、2 行目は「形: フォーム」か「形: JSON」、3 行目は「ログイン: できた」か「ログイン: できなかった」)
 // 終了コード: 0 はログインできた。1 はログインできなかった(応答がないことと、<名前> の 3 行が users.env にないことを含む)。2 は呼び出しの誤りか、users.env がないか読めない
+// ログインの画面の URL が / で始まるときは、ログインの API の URL を元に絶対の URL にして開く。
 // ログインの画面の URL があるときは、その画面を取りにいって Cookie を受け、パスワードの欄を持つフォームがあれば、フォームの隠し項目と Cookie を付けて application/x-www-form-urlencoded で送る(転送は、Cookie を付けて 5 回まで追う)。どの応答も状態が 400 より小さく、最後の画面がパスワードの欄のフォームを持たないときを、ログインできたとする。
 // 「なし」のときと、フォームがないときは、JSON で送り、状態が 2xx のときをログインできたとする。
 import fs from 'node:fs';
@@ -101,7 +102,8 @@ try {
   let form = null;
   let page = null;
   if (loginPage !== 'なし') {
-    const got = await follow(await send(loginPage), loginPage);
+    const pageUrl = loginPage.startsWith('/') ? new URL(loginPage, url).toString() : loginPage;
+    const got = await follow(await send(pageUrl), pageUrl);
     if (got.res.status < 400) {
       const html = await got.res.text();
       form = findForm(html);

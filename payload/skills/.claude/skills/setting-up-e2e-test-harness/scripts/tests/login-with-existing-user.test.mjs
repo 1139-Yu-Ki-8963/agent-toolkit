@@ -163,6 +163,31 @@ test('転送が 5 回を超えて続くときは、ログインできなかっ�
   server.close();
 });
 
+test('ログインの画面の URL が / で始まるときは、ログインの API の URL を元に絶対の URL にして開き、フォームで送る', async (t) => {
+  const got = [];
+  const server = await listen(t, (req, res) => readBody(req, (body) => {
+    got.push(`${req.method} ${req.url}`);
+    if (req.method === 'GET' && req.url === '/app/login') { res.setHeader('content-type', 'text/html'); res.end('<form action="session" method="post"><input name="username"><input type="password" name="password"></form>'); return; }
+    if (req.method === 'POST' && req.url === '/app/session') {
+      const good = new URLSearchParams(body).get('password') === 'pw-secret-1';
+      res.statusCode = 302;
+      res.setHeader('location', good ? '/app/home' : '/app/login');
+      res.end();
+      return;
+    }
+    if (req.url === '/app/home') { res.setHeader('content-type', 'text/html'); res.end('<h1>home</h1>'); return; }
+    res.statusCode = 401;
+    res.end();
+  }));
+  if (!server) return;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const r = await run(e2e, 'STAFF', `${base}/app/api/login`, 'username', 'password', '/app/login');
+  assert.deepEqual(lines(r), ['302', '形: フォーム', 'ログイン: できた']);
+  assert.equal(r.status, 0);
+  assert.deepEqual(got, ['GET /app/login', 'POST /app/session', 'GET /app/home']);
+  server.close();
+});
+
 test('応答がないときは 1 で、3 行を出す', () => {
   const r = runSync(e2e, 'STAFF', 'http://127.0.0.1:1/login', 'username', 'password', 'なし');
   assert.equal(r.status, 1);
