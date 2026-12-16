@@ -1,0 +1,9 @@
+**summarizing-logs のシナリオテストを実行しました**
+- 止まっていること: fixing-skill での仕分け待ち
+- 段階: スキル開発の流れの 8 番目(テスト実行)
+- 判定の記録: skills/summarizing-logs/tests/2026-12-09-1030/判定の記録.md
+- 結果: 8 件中、合格 7 件、不合格 1 件、判定できない 0 件
+- 流したシナリオ: 1
+
+**承認のあとに AI が行う作業**
+- 依頼: AI は、fixing-skill に「skills/summarizing-logs を、判定の記録 skills/summarizing-logs/tests/2026-12-09-1030/判定の記録.md に沿って直して」と依頼する

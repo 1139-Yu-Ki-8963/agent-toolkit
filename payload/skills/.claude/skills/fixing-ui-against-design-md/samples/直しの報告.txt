@@ -1,0 +1,14 @@
+1、3、9 を直しました。
+1. src/pages/loan.tsx:42 本文の文字の色を colors.text の #1A1A1C にした
+3. src/pages/loan.tsx:58 ボタンの角の丸みを rounded.md の 8px にした
+9. src/components/Card.tsx:12 案 2 のとおり、カードの余白を spacing の 16px にした(推し量ったファイル)
+変更なし(直し済み)のファイル: なし
+確かめのコマンド: `npm run build`(終了コード 0)
+直さないと決めた箇所の一覧に入れた指摘: 4
+調べ直すときは、次の文で頼んでください。
+/work/ui-check-results/library-app/2026-01-15-1000 を調べ直して。
+プロジェクトのフォルダ: /work/library-app
+直したファイル: /work/library-app/src/pages/loan.tsx、/work/library-app/src/components/Card.tsx
+画面のファイルを決められず、直していない指摘があります。
+12. http://localhost:3000/loans(幅 375)の 上から 2 つ目のカードの右下のボタン。推し量ったファイル: なし。理由: file が空
+直すときは、画面のファイルを決めて直してください。直さないときは、「12 は直さない(理由)」の形で、番号と理由を返事に書いてください。
