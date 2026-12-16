@@ -45,11 +45,18 @@ test('決めていない部品ごとに 1 つずつ、部品の名前つきの�
   assert.match(r.html, /<th [^>]*>注文番号<span [^>]*>決めていない: 一覧の見出しのセル<\/span><\/th>/);
 });
 
+test('同じ種類の決めていない部品を 2 つ置くと、人に見せる印は 1 つで、data-undecided は両方に付く', () => {
+  const r = renderScreen({ decisions: { values: [], parts: [] }, inventory: {}, template: '{{search-submit|検索}} {{search-clear|クリア}}' });
+  assert.equal([...r.html.matchAll(/data-ds-mark="決めていない"/g)].length, 1);
+  assert.equal([...r.html.matchAll(/<button [^>]*data-undecided="ボタン"/g)].length, 2);
+  assert.doesNotMatch(r.html, /data-external-style/);
+});
+
 test('定義のないクラスだけの基本の作りと、部品の仕組みのタグには、外の仕組みの CSS で決まる印が出る', () => {
   const inv = { 部品: [{ タグ: 'ui_button', クラス: ['btn-main'], 仕組みのタグ: true }], クラス: { 'x-field': { 定義がある: false }, 'btn-main': { 定義がある: true } } };
   const r = renderScreen({ decisions: { values: [], parts: [part('D3', 'input', 'G002', [{ build: 'input.x-field', kind: '基本' }]), part('D4', 'ui_button', 'G003', [{ build: 'ui_button.btn-main', kind: '基本' }])] }, inventory: inv });
   assert.match(r.html, /<input class="x-field" type="text" data-ds-role="search-text" data-ds-state="見た目は外の仕組みの CSS で決まる"/);
-  assert.match(r.html, /<ui_button class="btn-main" type="button" data-ds-role="toolbar-back" data-ds-state="見た目は外の仕組みの CSS で決まる" data-ds-part="D4">戻る<\/ui_button>/);
+  assert.match(r.html, /<ui_button class="btn-main" type="button" data-ds-role="toolbar-back" data-ds-state="見た目は外の仕組みの CSS で決まる" data-ds-part="D4" data-external-style="ボタン">戻る<\/ui_button>/);
   assert.match(r.html, new RegExp(`data-ds-mark="${MARK_EXTERNAL}"`));
 });
 

@@ -38,6 +38,37 @@ test('決めていない部品の印がないときは、点として出す', ()
   assert.ok(checkScreen(noMark, project).some((x) => /状態「決めていない」の部品に印が出ていない/.test(x)));
 });
 
+test('決めていない部品の要素が 1 つでも data-undecided を欠くときと、決めた部品に付くときは、点として出す', () => {
+  const one = good.replace(' data-undecided=&quot;一覧のセル&quot;', '');
+  assert.notEqual(one, good);
+  assert.ok(checkScreen(one, project).some((x) => /に data-undecided="一覧のセル" がない/.test(x)), checkScreen(one, project).join('\n'));
+  const wrong = good.replace('data-undecided=&quot;一覧のセル&quot;', 'data-undecided=&quot;ボタン&quot;');
+  assert.ok(checkScreen(wrong, project).some((x) => /に data-undecided="一覧のセル" がない/.test(x)));
+  const extra = good.replace('data-ds-role=&quot;search-submit&quot;', 'data-ds-role=&quot;search-submit&quot; data-undecided=&quot;ボタン&quot;');
+  assert.ok(checkScreen(extra, project).some((x) => /役 search-submit の要素に、状態と合わない data-undecided/.test(x)));
+});
+
+test('外の仕組みの CSS で決まる部品の要素が data-external-style を欠くときは、点として出す', () => {
+  const p = path.join(D, 'ext');
+  fs.mkdirSync(p, { recursive: true });
+  writeProject(p);
+  const j = path.join(p, 'design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json');
+  const inv = JSON.parse(fs.readFileSync(j, 'utf8'));
+  inv.クラス.btn = { ...inv.クラス.btn, 定義がある: false };
+  fs.writeFileSync(j, JSON.stringify(inv));
+  const html = documentOf(p, '2026-12-04 10:30').html;
+  assert.deepEqual(checkScreen(html, p), []);
+  const one = html.replace(' data-external-style=&quot;ボタン&quot;', '');
+  assert.notEqual(one, html);
+  assert.ok(checkScreen(one, p).some((x) => /に data-external-style="ボタン" がない/.test(x)), checkScreen(one, p).join('\n'));
+});
+
+test('部品の要素が 1 つ消えたときは、数が合わない点として出す', () => {
+  const gone = good.replace(/&lt;td data-ds-role=&quot;td-text&quot;.*?&lt;\/td&gt;/, '');
+  assert.notEqual(gone, good);
+  assert.ok(checkScreen(gone, project).some((x) => /役 td-text の要素が \d+ 個ある/.test(x)), checkScreen(gone, project).join('\n'));
+});
+
 test('見本の画面が 1 枚目にないときと、iframe がないときは、点として出す', () => {
   assert.ok(checkScreen(good.replace('<section id="ch-screen"', '<section id="ch-x"'), project).some((x) => /1 枚目の章が見本の画面/.test(x)));
   assert.ok(checkScreen(good.replace('data-sample-screen', 'data-x'), project).some((x) => /iframe がない/.test(x)));

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めていない部品と外の仕組みの CSS で決まる部品に印が出る、埋めた script が node --check に通る
+// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めていない部品と外の仕組みの CSS で決まる部品に印が出て、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
-// 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md
+// 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は 5 つの点がすべて合格。1 は合わない点がある(スキルの誤り)。2 は呼び出しの誤りか、読めない
+// 終了コード: 0 は 6 つの点がすべて合格。1 は合わない点がある(スキルの誤り)。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { readDesign } from './read-design-md.mjs';
 import { parseDecisions } from './read-decisions.mjs';
 import { flatten, esc } from './build-html.mjs';
-import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, TOKEN_USES, standardTag, varName } from './sample-screen.mjs';
+import { findInputs, InputStop } from './find-inputs.mjs';
+import { AI_ATTRS, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, partState, standardTag, varName } from './sample-screen.mjs';
 
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
@@ -65,7 +66,25 @@ export function checkScreen(html, project) {
     }
   }
   for (const state of new Set(elements.map((e) => e.state))) if (state !== '決めた' && !marks.has(state)) out.push(`状態「${state}」の部品に印が出ていない`);
-  void MARK_EXTERNAL;
+  const template = fs.readFileSync(SCREEN_FILE, 'utf8');
+  const wanted = [...template.matchAll(/\{\{(?:open:)?([a-z-]+)[|}]/g)].map((x) => x[1]);
+  for (const role of new Set(wanted)) {
+    const want = wanted.filter((r) => r === role).length;
+    const got = elements.filter((e) => e.role === role).length;
+    if (want !== got) out.push(`役 ${role} の要素が ${got} 個ある(ひな形では ${want} 個)`);
+  }
+  // HTML の data-ds-state は信じず、入力から状態を決め直して、属性を確かめる。
+  const { inventory } = findInputs(project);
+  for (const e of elements) {
+    const std = ROLES[e.role]?.tag;
+    if (!std) continue;
+    const expected = AI_ATTRS[partState(std, parts, inventory).state];
+    for (const name of Object.values(AI_ATTRS)) {
+      const value = e.attrs.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+      if (name === expected && value !== TAG_NAMES[std]) out.push(`役 ${e.role} の要素に ${name}="${TAG_NAMES[std]}" がない`);
+      if (name !== expected && value !== undefined) out.push(`役 ${e.role} の要素に、状態と合わない ${name} がある`);
+    }
+  }
   return out;
 }
 
@@ -118,7 +137,7 @@ function main(argv) {
   let html;
   try { html = fs.readFileSync(argv[0], 'utf8'); } catch (e) { return stop(2, `HTML ${argv[0]} を読めない(${e.code ?? e.message})`, 'HTML のパスを確かめてから、もう一度実行する。'); }
   let problems;
-  try { problems = checkHtml(html, path.resolve(argv[1])); } catch (e) { return stop(2, `check-html.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, 'プロジェクトのフォルダの DESIGN.md を確かめてから、もう一度実行する。'); }
+  try { problems = checkHtml(html, path.resolve(argv[1])); } catch (e) { if (e instanceof InputStop) return stop(2, e.reason, e.next); return stop(2,`check-html.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, 'プロジェクトのフォルダの DESIGN.md を確かめてから、もう一度実行する。'); }
   if (problems.length > 0) return stop(1, `HTML の確かめに合わない点が ${problems.length} 件ある(${problems.join(' / ')})。スキルの誤りである。`, '標準エラーの点をスキルを直す人に伝え、スキルを直してから、もう一度実行する。');
   process.stdout.write(`確かめた: ${argv[0]}\n`);
   return 0;

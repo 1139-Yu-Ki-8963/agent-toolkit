@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いて「決めていない」の印を付け、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)は「見た目は外の仕組みの CSS で決まる」の印を付ける
+// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いて「決めていない」の印を付け、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)は「見た目は外の仕組みの CSS で決まる」の印を付ける。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
 // 引数: なし(部品。実行しない)
 // 読むもの: スキルの assets/見本の画面.html
 // 書くもの: なし
@@ -14,6 +14,8 @@ export const SCREEN_FILE = path.join(HERE, '..', 'assets', '見本の画面.html
 export const MARK_UNDECIDED = '決めていない';
 export const MARK_EXTERNAL = '見た目は外の仕組みの CSS で決まる';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// AI が HTML を読んで部品の状態を見分けるための属性。値は部品の名前(TAG_NAMES)。決めた部品には付けない。
+export const AI_ATTRS = { [MARK_UNDECIDED]: 'data-undecided', [MARK_EXTERNAL]: 'data-external-style' };
 
 // タグと部品の役の固定の表。役は、見本の画面のひな形の {{役|文言}} の名前と同じにする。
 export const ROLES = {
@@ -97,22 +99,25 @@ function partFor(std, parts) {
     .sort((a, b) => Number(a.group.slice(1)) - Number(b.group.slice(1)))[0] ?? null;
 }
 
+// 標準のタグの部品の状態を、決定の記録の部品と画面の見た目の現状調査結果から決める。描くときと確かめるときで同じ決め方を使う。
+export function partState(std, parts, inventory) {
+  const invParts = inventory?.['部品'] ?? [];
+  const classInfo = inventory?.['クラス'] ?? {};
+  const part = partFor(std, parts);
+  if (!part) return { state: MARK_UNDECIDED, part: null, build: null };
+  const build = part.builds.find((b) => b.kind === '基本');
+  const pb = parseBuild(build.build);
+  const mechanism = invParts.some((c) => String(c['タグ']).toLowerCase() === part.tag.toLowerCase() && c['仕組みのタグ'] === true);
+  const undefinedOnly = pb.classes.length > 0 && pb.classes.every((c) => classInfo[c]?.['定義がある'] === false);
+  return { state: mechanism || undefinedOnly ? MARK_EXTERNAL : '決めた', part, build, pb };
+}
+
 // 見本の画面を描く。decisions は parseDecisions の結果、inventory は画面の見た目の現状調査結果の中身。
 export function renderScreen({ decisions, inventory, template = fs.readFileSync(SCREEN_FILE, 'utf8') }) {
   const parts = decisions?.parts ?? [];
-  const invParts = inventory?.['部品'] ?? [];
-  const classInfo = inventory?.['クラス'] ?? {};
   const slots = [];
   const marked = new Set();
-  const decide = (std) => {
-    const part = partFor(std, parts);
-    if (!part) return { state: MARK_UNDECIDED, part: null, build: null };
-    const build = part.builds.find((b) => b.kind === '基本');
-    const pb = parseBuild(build.build);
-    const mechanism = invParts.some((c) => String(c['タグ']).toLowerCase() === part.tag.toLowerCase() && c['仕組みのタグ'] === true);
-    const undefinedOnly = pb.classes.length > 0 && pb.classes.every((c) => classInfo[c]?.['定義がある'] === false);
-    return { state: mechanism || undefinedOnly ? MARK_EXTERNAL : '決めた', part, build, pb };
-  };
+  const decide = (std) => partState(std, parts, inventory);
   const element = (role, content, closeOnly) => {
     const spec = ROLES[role];
     if (!spec) throw new Error(`見本の画面のひな形の役 ${role} が、固定の表にない`);
@@ -123,7 +128,8 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
     const classes = [...(spec.neutral ? [spec.neutral] : []), ...(d.pb ? d.pb.classes : [])];
     for (const a of d.pb?.attrs ?? []) attrs[a.name] = a.value;
     const attrText = Object.entries(attrs).map(([k, val]) => (val === null ? ` ${k}` : ` ${k}="${esc(val)}"`)).join('');
-    const data = ` data-ds-role="${role}" data-ds-state="${esc(d.state)}"${d.part ? ` data-ds-part="${d.part.id}"` : ''}`;
+    const forAi = AI_ATTRS[d.state] ? ` ${AI_ATTRS[d.state]}="${esc(TAG_NAMES[spec.tag])}"` : '';
+    const data = ` data-ds-role="${role}" data-ds-state="${esc(d.state)}"${d.part ? ` data-ds-part="${d.part.id}"` : ''}${forAi}`;
     const cls = classes.length ? ` class="${esc(classes.join(' '))}"` : '';
     slots.push({ role, tag: spec.tag, state: d.state, part: d.part?.id ?? null, build: d.build?.build ?? null });
     // 印は、同じタグの最初の部品だけに付ける。
