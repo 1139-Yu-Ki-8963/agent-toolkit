@@ -23,7 +23,7 @@ const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次に�
 const summaryOf = (html) => JSON.parse(html.match(/<script id="summary" type="application\/json">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
 // 2 つの文字列の定数を、ファイルの文の中から取り出して値にする。
 // STYLE と CSS_EXTRA を、エスケープを戻した文字の値で比べるため、1 行の定数の文字列を取り出して評価する。
-const consts = (src, names) => names.map((n) => { const m = src.match(new RegExp(`^const ${n} = ([\`"][\\s\\S]*?[\`"]);$`, 'm')); return m ? vm.runInNewContext(m[1]) : null; });
+const consts = (src, names) => names.map((n) => { const m = src.match(new RegExp(`^(?:const SO_CSS = [^\\n]*; )?const ${n} = (?:SO_CSS \\+ )?([\`"][\\s\\S]*?[\`"]);$`, 'm')); return m ? vm.runInNewContext(m[1]) : null; });
 
 try {
   // CSS の写し: 1 本目のスキルが隣のフォルダにあるときだけ、STYLE と CSS_EXTRA が同じかを比べる。

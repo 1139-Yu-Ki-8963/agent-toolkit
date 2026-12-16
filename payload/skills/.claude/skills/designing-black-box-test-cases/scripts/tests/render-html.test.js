@@ -430,6 +430,7 @@ test('テスト観点表.md の写しの縦軸の行と見出しの名前を差�
   fs.rmSync(skill, { recursive: true, force: true });
   fs.mkdirSync(path.join(skill, 'scripts'), { recursive: true }); fs.mkdirSync(path.join(skill, 'references'));
   fs.copyFileSync(RENDER, path.join(skill, 'scripts', 'render-html.js'));
+  fs.mkdirSync(path.join(skill, 'assets')); fs.copyFileSync(path.join(__dirname, '..', '..', 'assets', 'skill-output.css'), path.join(skill, 'assets', 'skill-output.css'));
   fs.writeFileSync(path.join(skill, 'references', 'テスト観点表.md'), view);
   const d = path.join(root, 'view-table');
   fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
@@ -465,6 +466,7 @@ test('テスト観点表.md の写しの横軸を 6 列にすると、観点表�
   fs.rmSync(skill, { recursive: true, force: true });
   fs.mkdirSync(path.join(skill, 'scripts'), { recursive: true }); fs.mkdirSync(path.join(skill, 'references'));
   fs.copyFileSync(RENDER, path.join(skill, 'scripts', 'render-html.js'));
+  fs.mkdirSync(path.join(skill, 'assets')); fs.copyFileSync(path.join(__dirname, '..', '..', 'assets', 'skill-output.css'), path.join(skill, 'assets', 'skill-output.css'));
   fs.writeFileSync(path.join(skill, 'references', 'テスト観点表.md'), view);
   const d = path.join(root, 'view6-table');
   fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });

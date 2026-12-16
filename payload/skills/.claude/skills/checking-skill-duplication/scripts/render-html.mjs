@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-const P = process.argv.slice(2);
+import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
+const SO_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output.css"), "utf8"); const P = process.argv.slice(2);
 if (P.length !== 1 || !existsSync(P[0])) { console.error("使い方: node render-html.mjs <結果の JSON のパス>"); process.exit(2); }
 let S;
 try { S = JSON.parse(readFileSync(P[0], "utf8")); if (!S.verdict || !Array.isArray(S.findings) || !Array.isArray(S.checks) || !S.judged || !S.report || !S.report.path || !/^\d{12}$/.test(S.stamp || "")) throw new Error("verdict、findings、checks、judged、report、stamp を持たない"); } catch (e) { console.error(`結果の JSON を読めない: ${e.message}`); process.exit(2); }
@@ -14,11 +14,11 @@ const row = f => `<tr><td>${sev(f.severity)}</td><td>${e(f.check)}</td><td>${e(f
 const table = (rows, empty) => rows.length ? `<div class="wrap"><table><thead><tr><th>重さ</th><th>検査</th><th>項目</th><th>ファイル</th><th>行</th><th>中身</th><th>直し方</th><th>相手</th><th>文字の近さ</th><th>判定の理由</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>` : `<p>${empty}</p>`;
 const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(S.skill)} の重複の検査</title>
-<style>:root{--bg:#fff;--fg:#1a1a1a;--mute:#5b5b5b;--line:#d9d9d9;--card:#f6f6f4;--ok:#1d6b3a;--ng:#b42318;--warn:#8a5a00;--info:#3b5b8a}@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#ececec;--mute:#a8a8a8;--line:#3a3a3a;--card:#202020;--ok:#5cc489;--ng:#ff7b70;--warn:#e0b04a;--info:#8fb3e8}}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;margin:32px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}.mute{color:var(--mute)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.card .big{font-size:2rem;font-weight:700}.pass{color:var(--ok);font-weight:700}.fail{color:var(--ng);font-weight:700}.warn{color:var(--warn);font-weight:700}
-.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--card);white-space:nowrap}.num{text-align:right;white-space:nowrap}.path{font-family:ui-monospace,Menlo,monospace;word-break:break-all}
-.sev{font-weight:700;white-space:nowrap}.s0{color:var(--ng)}.s1{color:var(--warn)}.s2{color:var(--info)}code{font-family:ui-monospace,Menlo,monospace}</style></head>
+<style>${SO_CSS}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{margin:0 0 4px}h2{margin:32px 0 8px;border-bottom:1px solid var(--so-line);padding-bottom:4px}.mute{color:var(--so-sub)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.card{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:12px 16px}.card .big{font-size:24px;font-weight:700}.pass{color:var(--so-ok);font-weight:700}.fail{color:var(--so-fix);font-weight:700}.warn{color:var(--so-warn);font-weight:700}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--so-line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--so-surface);white-space:nowrap}.num{text-align:right;white-space:nowrap}.path{font-family:var(--so-mono);word-break:break-all}
+.sev{font-weight:700;white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}code{font-family:var(--so-mono)}</style></head>
 <body><main>
 <h1>${e(S.skill)} の重複の検査</h1>
 <p class="mute">調べたスキルのフォルダ: <code>${e(S.target)}</code><br>比べたスキルの置き場: <code>${e(S.catalog)}</code><br>作った日時: ${e(S.stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$1-$2-$3 $4:$5"))}</p>

@@ -20,7 +20,7 @@ t("題名の下に、薄い字で、調べたスキルのフォルダ、比べ�
 t("指摘の一覧の列を、重さ、検査、項目、ファイル、行、中身、直し方から始め、固有の列を後ろに置く", h.includes("<th>重さ</th><th>検査</th><th>項目</th><th>ファイル</th><th>行</th><th>中身</th><th>直し方</th><th>相手</th><th>文字の近さ</th><th>判定の理由</th>") && h.includes('<td class="path">SKILL.md</td><td class="num">10</td>'));
 t("検査ごとの状態の表を、検査、状態、指摘の数、補足の列にし、候補の数を補足に書く", h.includes("<th>検査</th><th>状態</th><th>指摘の数</th><th>補足</th>") && h.includes("候補 1 件、上限を超えて判定しなかった候補 0 件") && h.includes("比べたスキル 0 本、上限を超えて判定しなかったスキル 0 本"));
 t("結果の札の 2 枚目からは、指摘の数と、重さごとの件数を出す", h.includes('<div class="card"><div>1 本の中の重複</div><div class="big">1 件</div><div>重大 1 件、注意 0 件</div></div>'));
-t("重さ「参考」の色を持つ決まったスタイルを使う", h.includes(".s2{color:var(--info)}") && h.includes("--info:#3b5b8a"));
+t("重さ「参考」の色を持つ決まったスタイルを使う", h.includes(".s2{color:var(--so-accent)}") && h.includes("--so-accent: #1f4e8c"));
 t("判定の理由の山かっこを文字に置き換える", h.includes("&lt;script&gt;") && !h.includes("<script>"));
 t("同じ名前のファイルがあるときは、書かずに終了コード 2", run([join(D, "result.json")]).status === 2);
 const f2 = join(D, "out2", "sample-skill-重複の検査-202611191231.html");

@@ -22,7 +22,7 @@ t("HTML は、外部のファイルを読み込まない", !/<(link|script)\b[^>
 t("指摘の一覧の列は、重さ、検査、項目、ファイル、行、中身、直し方から始まり、区分と減点(分野)が続く", h.includes("<tr><th>重さ</th><th>検査</th><th>項目</th><th>ファイル</th><th>行</th><th>中身</th><th>直し方</th><th>区分</th><th>減点(分野)</th></tr>"));
 t("列「検査」の値は、日本語の検査の名前", h.includes("<td>フロントマターの形</td>") && !h.includes("<td>check-schema</td>"));
 t("行がない指摘の列「行」は「なし」", h.includes("<td class=\"num\">なし</td>"));
-t("参考の上限を超えた値と、状態「調べられなかった」を、黄の字で出す", h.includes("<span class=\"warn\">超える</span>") && h.includes("<span class=\"warn\">調べられなかった</span>") && h.includes(".warn{color:var(--warn);font-weight:700}"));
+t("参考の上限を超えた値と、状態「調べられなかった」を、黄の字で出す", h.includes("<span class=\"warn\">超える</span>") && h.includes("<span class=\"warn\">調べられなかった</span>") && h.includes(".warn{color:var(--so-warn);font-weight:700}"));
 t("検査ごとの状態の表は、列「検査」「状態」「指摘の数」「補足」で、検査を日本語の名前で書く", h.includes("<tr><th>検査</th><th>状態</th><th>指摘の数</th><th>補足</th></tr>") && h.includes("<td>部品の脆弱性</td>"));
 t("題名の下に、薄い字で、調べたスキルのフォルダ、報告の出力先のフォルダ、作った日時の順に置く", h.includes("<p class=\"mute\">調べたスキルのフォルダ: <code>/x/sample-skill</code><br>報告の出力先のフォルダ: <code>out</code><br>作った日時: 2026-11-19 12:30</p>"));
 t("HTML は、日本語の文書として書く", h.includes('<html lang="ja">'));
