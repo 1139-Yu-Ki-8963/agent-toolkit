@@ -71,7 +71,7 @@ module.exports = function makeParts(tokens, h) {
   }
   // 軸(両端に縦線)と、その 8px 下の、0 と全体の値。
   // 縦線は、線の太さの半分だけ内側に引き、縦線の外の端を、svg の左端と右端(棒の 0 の位置と全体の位置)にそろえる。
-  // svg の高さは、縦線の長さに線の太さの半分を追加した高さで、横線の下の端が svg の下端になる。
+  // svg の高さは、縦線の長さに線の太さの半分を加えた高さで、横線の下の端が svg の下端になる。
   function axis(width, endLabel, startLabel) {
     const lw = V('軸の線の太さ'), t = V('軸の端の縦線の長さ'), half = lw / 2;
     return `<svg data-part="軸"${Math.abs(width - W) < 0.5 ? ' data-full-width' : ''} class="ax" width="${r2(width)}" height="${t + half}" viewBox="0 0 ${r2(width)} ${t + half}" aria-hidden="true"><path d="M${half} 0V${t}H${r2(width - half)}V0" fill="none" style="stroke:var(--line)" stroke-width="${lw}"/></svg>` +

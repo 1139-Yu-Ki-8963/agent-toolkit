@@ -40,7 +40,7 @@ module.exports = {
     const numGap = V('間隔.番号と手順の名前');
     // 上から、絵の枠、番号、名前(2 行の高さ)を積む。絵の枠の上端と、番号と名前の上端が、すべてのカードでそろう。
     const boxH = V('番号付きの流れの絵の枠の高さ'), picGap = V('絵と、絵が表す名前の間'), inner = cardW - pad * 2; // 値でない: 左右の余白
-    const cardH = pad + boxH + picGap + numH + numGap + nameH + pad; // 値でない: カードの高さは、中身と、上下のカードの余白を追加した高さ
+    const cardH = pad + boxH + picGap + numH + numGap + nameH + pad; // 値でない: カードの高さは、中身と、上下のカードの余白を加えた高さ
     const aH = V('矢じりの底辺') + V('矢印の図の上下の余り');
     // 形で描いた絵(部品「手順の絵」): 白い枠の左右と上下の中央に、同じ高さの形を置く。
     const shH = V('手順の絵の形の高さ'), bar = V('手順の絵の棒の太さ'), rad = V('カードの角丸');
