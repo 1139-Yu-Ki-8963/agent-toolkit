@@ -76,6 +76,12 @@ try {
   const r1 = run(skill(base, 'not-work', common, workFiles));
   assert.equal(r1.status, 1, '作業のフォルダの外のスキルは、作業のフォルダの成果物を持てない');
   assert.equal(rows(r1).length, 3, `外れは tests、構成の案.md、依頼の一覧.md の 3 行: ${r1.stdout}`);
+  // output/<スキルの名前>/ のスキルは、tests/ だけを持てる。構成の案.md と依頼の一覧.md は持てない。
+  const outDir = path.join(tmp, 'output');
+  assert.equal(run(skill(outDir, 'out-tests', common, { 'tests/テスト計画書.md': '#\n' })).status, 0, 'output/<スキルの名前>/ のスキルは、tests/ を持てる');
+  const rOut = run(skill(outDir, 'out-request', common, { 'tests/テスト計画書.md': '#\n', '依頼の一覧.md': '#\n', '構成の案.md': '#\n' }));
+  assert.equal(rOut.status, 1, 'output/<スキルの名前>/ のスキルは、依頼の一覧.md と構成の案.md を持てない');
+  assert.equal(rows(rOut).length, 2, `外れは 依頼の一覧.md と 構成の案.md の 2 行: ${rOut.stdout}`);
   // ui/、要件定義書.md、分割設計書.md は作業のフォルダの直下に置くもので、作業のフォルダの中のスキルのフォルダでも持てない。
   const rUi = run(skill(work, 'in-work-ui', common, { 'ui/state.json': '{}\n', '要件定義書.md': '#\n', '分割設計書.md': '#\n' }));
   assert.equal(rUi.status, 1, '作業のフォルダの中のスキルも、ui/ と要件定義書.md と分割設計書.md を持てない');

@@ -41,6 +41,8 @@ const list = (d) => (fs.existsSync(d) ? fs.readdirSync(d).sort(byCode) : []);
 // 作業のフォルダの中のスキルのフォルダは、<作業のフォルダ>/skills/<スキルの名前>/ の形のパスにある。
 const real = fs.realpathSync(dir).split(path.sep).join('/');
 const inWork = /\/output\/[^/]+\/skills\/[^/]+$/.test(real);
+// output/<スキルの名前>/ のスキルのフォルダは、直下に tests/ だけを持てる(hook skill-guard.js が、output/<スキルの名前>/tests/テスト計画書.md を持つスキルを守るため)。
+const inOutput = /\/output\/[^/]+$/.test(real);
 
 // 直下: 木の図の SKILL.md、guide.html、references/、scripts/、assets/、.tools/ と、ライセンスと、作業のフォルダの中のスキルだけが持つもの。
 const ROOT = { 'SKILL.md': 'file', 'guide.html': 'file', samples: 'dir', references: 'dir', scripts: 'dir', assets: 'dir', '.tools': 'dir' };
@@ -48,6 +50,7 @@ for (const name of list(dir)) {
   const full = path.join(dir, name);
   if (LICENSES.includes(name) && !isDir(full)) continue;
   if (inWork && WORK.includes(name)) continue;
+  if (inOutput && name === 'tests') continue;
   // 名前が . で始まるもののうち、.tools/ のほか(AI の実行環境が作るフォルダ)は、この確かめの対象の外とする。
   if (name.startsWith('.') && name !== '.tools') continue;
   if (ROOT[name] !== (isDir(full) ? 'dir' : 'file')) row(FOLDER, full, inWork ? '木の図と作業のフォルダの成果物にないファイルかフォルダがある' : '木の図にないファイルかフォルダがある(作業のフォルダの成果物は、作業のフォルダの中のスキルだけが持てる)');
