@@ -19,7 +19,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 const STAGES = ['単体', '結合', '総合'];
 const WIDTHS = [375, 1280];
@@ -123,7 +123,7 @@ for (const m of html.matchAll(/href="#([^"]*)"/g)) {
 // ---------- 3. 画面の幅 ----------
 function loadPlaywright() {
   try { return require('playwright'); } catch (e) { /* 次を試す */ }
-  try { return require(path.join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'playwright')); } catch (e) { return null; }
+  try { return require(path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright')); } catch (e) { try { return require(path.join(process.env.APPDATA || '', 'npm', 'node_modules', 'playwright')); } catch (e2) { return null; } }
 }
 const pw = loadPlaywright();
 if (!pw) {

@@ -485,7 +485,7 @@ test('テスト観点表.md の写しの横軸を 6 列にすると、観点表�
   assert.deepStrictEqual(heads.map(m => m[2]), ['甲(一)', '乙(二)', '丙(三)', '丁(四)', '戊(五)', '己(六)'], '横軸の 6 列が見出しに出る');
   assert.deepStrictEqual(heads.map(m => m[1]), Array(6).fill(+((100 - 11) / 6).toFixed(4) + '%'), '横軸の列の幅は、縦軸の列を除いた残りを 6 で割った幅');
   // ブラウザで開き、横軸の 6 列の幅が同じで、どの列も文字が縦に並ばない幅を持つことを測る
-  const probe = "const path=require('path');let pw;try{pw=require('playwright')}catch(e){try{pw=require(path.join(require('child_process').execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright'))}catch(e){process.exit(3)}}"
+  const probe = "const path=require('path');let pw;try{pw=require('playwright')}catch(e){try{pw=require(path.join(require('child_process').execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright'))}catch(e){process.exit(3)}}"
     + "(async()=>{const b=await pw.chromium.launch();const p=await b.newPage({viewport:{width:1280,height:900}});await p.goto('file://'+process.argv[1]+'#matrix-単体');"
     + "const w=await p.evaluate(()=>[...document.querySelectorAll('#matrix-単体 table.mx thead th')].map(x=>x.getBoundingClientRect().width));await b.close();console.log(JSON.stringify(w))})().catch(e=>{console.error(e.message);process.exit(1)})";
   const m = spawnSync(process.execPath, ['-e', probe, path.join(d, 'テスト仕様書.html')], { encoding: 'utf8' });

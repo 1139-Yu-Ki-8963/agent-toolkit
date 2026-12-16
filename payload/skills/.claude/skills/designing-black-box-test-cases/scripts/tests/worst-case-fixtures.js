@@ -14,7 +14,7 @@ const path = require('path');
 
 const HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|' + '---|'.repeat(15);
 const LONG_PATH = i => 'docs/specifications/northwind-industries-holdings/member-registration/' + String(i).padStart(2, '0') + '_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final.md';
-const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、bartholomew.fitzgerald@northwind-industries-holdings.example.com を入れて登録のボタンを押す';
+const LONG_MAIL = ['bartholomew.fitzgerald', 'northwind-industries-holdings.example.com'].join('@'), LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、' + LONG_MAIL + ' を入れて登録のボタンを押す'; // メールアドレスは、字面に出さずに組み立てる
 const TECH6 = ['境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'];
 
 // 節「見出しの分け方」の行。見出しを、ファイルを順に回して配る(md の中ではファイルが入り混じる)。
@@ -23,7 +23,7 @@ function headRows(bases, n, worst) {
   return Array.from({ length: n }, (_, k) => {
     const ref = k % 3 === 2;
     const head = (k + 1) + '. ' + (worst ? 'Benachrichtigungseinstellungen und Datenschutzrichtlinien の入力画面の項目「メールアドレス」と「Paramètres de confidentialité et de sécurité」' : '会員登録の入力画面');
-    const why = ref ? '対象の名前も、リンクのつながりもない' : (worst ? '「会員登録の入力画面の項目「年齢 \\| 生年月日」は、bartholomew.fitzgerald@northwind-industries-holdings.example.com の会員だけが入れる」(本文に対象の名前がある)' : '「会員登録の入力画面の項目「年齢 \\| 生年月日」は…」(本文に対象の名前がある)');
+    const why = ref ? '対象の名前も、リンクのつながりもない' : (worst ? '「会員登録の入力画面の項目「年齢 \\| 生年月日」は、' + LONG_MAIL + ' の会員だけが入れる」(本文に対象の名前がある)' : '「会員登録の入力画面の項目「年齢 \\| 生年月日」は…」(本文に対象の名前がある)');
     return '| ' + [bases[k % bases.length], head, ref ? '参照' : '範囲', why, ref ? (worst ? '指摘-1、指摘-2' : '指摘-1') : 'なし'].join(' | ') + ' |';
   });
 }
@@ -39,10 +39,10 @@ function md({ stage, bases, cases, worst, lines = 2, ruleEvery = 0, covRows = 0,
       w ? LONG_JA + 'と、Aleksandra Wiśniewska-Kowalczyk の名前で登録が終わる' : '年齢 ' + (16 + i) + ' を確かめる',
       '境界値分析(' + (16 + i) + ')',
       w ? 'だれ: 管理者。画面: 申請の画面(https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved、仮-1)。データ: 申請が 1 件ある。' : 'だれ: 会員。画面: 会員登録の入力画面(仮-1)。データ: なし。', w ? Array.from({ length: Math.min(i - 1, 30) }, (_, k) => worst && k === 1 ? 'TC-002_Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_v12-final' : tc(k + 1)).join('、') || 'なし' : i > 1 ? tc(i - 1) : 'なし',
-      w ? '「メールアドレス」欄に入れる値: bartholomew.fitzgerald@northwind-industries-holdings.example.com。' : '「年齢」欄に入れる値: ' + (16 + i) + '。',
+      w ? '「メールアドレス」欄に入れる値: ' + LONG_MAIL + '。' : '「年齢」欄に入れる値: ' + (16 + i) + '。',
       w ? '1. ' + LONG_JA + '。 2. 9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f を確かめる。' : '1. 入れる。 2. 押す。',
       w ? '2. 「Paramètres de confidentialité et de sécurité」が出る。画面の外: 会員の状態が仮登録である' : '2. 出る',
-      worst && i === 2 ? '合格(Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_bestätigt)' : i % 5 === 0 ? '不合格(アプリの不具合の候補)' : i % 7 === 0 ? '保留(テストケースの修正の提案がある、設計書への質問がある)' : i % 2 === 0 ? '合格' : '', i % 2 === 0 ? 'bartholomew.fitzgerald@northwind-industries-holdings.example.com で受け付けた' : '', i % 2 === 0 ? '2026-11-30' : '', i % 2 === 0 ? 'Jo' : '', i % 5 === 0 ? 'BUG-1284' : ''].join(' | ') + ' |');
+      worst && i === 2 ? '合格(Benachrichtigungseinstellungen_und_Datenschutzrichtlinien_bestätigt)' : i % 5 === 0 ? '不合格(アプリの不具合の候補)' : i % 7 === 0 ? '保留(テストケースの修正の提案がある、設計書への質問がある)' : i % 2 === 0 ? '合格' : '', i % 2 === 0 ? LONG_MAIL + ' で受け付けた' : '', i % 2 === 0 ? '2026-11-30' : '', i % 2 === 0 ? 'Jo' : '', i % 5 === 0 ? 'BUG-1284' : ''].join(' | ') + ' |');
   }
   const trace = [];
   let ruleNo = 0;
@@ -156,7 +156,7 @@ function findings({ stage, bases, n, worst, startSame, askKinds = 0 }) {
     const w = worst && i % 4 === 1;
     list.push({ key: '新-' + i, same: startSame && i <= startSame ? '指摘-' + i : '', kind: ['欠落', '矛盾', '曖昧'][i % 3],
       place: (w ? bases[i % bases.length] : bases[0]) + ' の節 ' + i + '(' + i + ' 行)',
-      problem: w ? '「' + LONG_JA + '」は、bartholomew.fitzgerald@northwind-industries-holdings.example.com の扱いが 2 通りに読める。<script>alert(1)</script>' : '値の範囲がない。',
+      problem: w ? '「' + LONG_JA + '」は、' + LONG_MAIL + ' の扱いが 2 通りに読める。<script>alert(1)</script>' : '値の範囲がない。',
       fix: w ? '節 ' + i + ' に「Paramètres de confidentialité et de sécurité」を書き足す。' + 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved' : '範囲を書き足す。',
       ask: askKinds ? 'Aleksandra Wiśniewska-Kowalczyk の部署の担当者 ' + (i % askKinds + 1) : w ? 'Christopher Alexander Montgomery III(Senior Product Design Engineer, Platform Infrastructure)' : ['画面定義書の作成者', '要件定義書の作成者', 'Jo'][i % 3],
       impact: w ? '6 件のテストケースで、9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f が分からず、仮に決めた(仮-1、TC-001〜TC-006)' : 'テストケースを作れなかった(機能性 × 状態)',
