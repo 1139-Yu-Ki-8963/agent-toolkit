@@ -101,3 +101,18 @@ test('withPublicPrefix は、頭で始まらない / 始まりの URL にだけ�
   assert.equal(withPublicPrefix('/orders', 'なし'), '/orders');
   assert.equal(withPublicPrefix('orders', '/shop'), 'orders');
 });
+
+test('withPublicPrefix は、頭のあとが # の URL、// で始まる URL、origin 付きの URL をそのまま返す', () => {
+  assert.equal(withPublicPrefix('/shop#top', '/shop'), '/shop#top');
+  assert.equal(withPublicPrefix('//cdn.example.com/x', '/shop'), '//cdn.example.com/x');
+  assert.equal(withPublicPrefix('https://app.example.com/orders', '/shop'), 'https://app.example.com/orders');
+  assert.equal(withPublicPrefix('/orders', '/shop'), '/shop/orders');
+});
+
+test('withPublicPrefix は、形が崩れた頭(/shop/、shop、空白を持つ値、/、空)を直さずに頭なしとして扱う', () => {
+  for (const broken of ['/shop/', 'shop', '/sh op', ' /shop', '/shop ', '/', '', '/shop?x=1', '/shop#a']) {
+    assert.equal(withPublicPrefix('/orders', broken), '/orders', `頭「${broken}」`);
+  }
+  assert.equal(withPublicPrefix('/shop/orders', '/shop/'), '/shop/orders');
+  assert.equal(withPublicPrefix('/orders', undefined), '/orders');
+});

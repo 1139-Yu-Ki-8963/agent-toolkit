@@ -28,12 +28,17 @@ const MD = read(PLACE, 'setting-up-e2e-test-data で、このテストケース�
 const text = read(MD, '場所のファイルの 1 行目が指す元の md があるかを確かめる');
 // 準備情報.json の 画面.facts の行「公開パスの頭」の値。ファイルがないときと読めないときと、行がないときと、値が「なし」のときは、頭なし。
 // app.open('/x') は、アプリの URL のパスを捨てて、サーバーの頭から開くので、頭を付けた URL を出す。
+// 準備情報.json を読んだ値の ログイン.urls の loginUrl(ログインの画面の URL)と homeUrl(ログインのあとの最初の画面の URL)の値を返す。
+// 戻り値: { login, home }。欄がないときは undefined、値が「なし」のときは null。
+function loginUrlsFrom(info) {
+  const u = info?.categories?.ログイン?.urls ?? {};
+  const get = (k) => { const v = u[k]?.value; return typeof v !== 'string' ? undefined : v.trim() === 'なし' ? null : v.trim(); };
+  // テストケースの URL に付ける公開パスの頭(画面.facts の行「公開パスの頭」。行がないか「なし」のときは付けない)
+  const head = info?.categories?.画面?.facts?.find((f) => f?.name === '公開パスの頭')?.value;
+  return { login: get('loginUrl'), home: get('homeUrl'), head: typeof head === 'string' ? head.trim() : 'なし' };
+}
 const HEAD = (() => {
-  try {
-    const f = JSON.parse(fs.readFileSync(e2ePath('.', 'info/準備情報.json'), 'utf8'))?.categories?.画面?.facts;
-    const v = Array.isArray(f) ? f.find((x) => x?.name === '公開パスの頭')?.value : undefined;
-    return typeof v === 'string' && v.trim() !== 'なし' ? v.trim() : '';
-  } catch { return ''; }
+  try { return loginUrlsFrom(JSON.parse(fs.readFileSync(e2ePath('.', 'info/準備情報.json'), 'utf8'))).head; } catch { return 'なし'; }
 })();
 
 // 最初の表の列と行を返す。逃がした縦棒(\|)はセルの区切りと見ず、| に戻す(check-test-files.mjs の tables の cells と同じ)。コードの囲みの中は読まない。

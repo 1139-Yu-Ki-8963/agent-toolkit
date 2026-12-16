@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-masked.mjs が、伏せる形のどれでも見張りの値(Sentinel か Fake で始まる字)を出力に出さず、伏せない形を残し、出力の形と --lines、--grep、--stdin、--run、--secrets の扱いと、秘密の値を持つファイルを断ることを確かめる
+// 目的: read-masked.mjs が、伏せる形のどれでも見張りの値(Sentinel か Fake で始まる字)を出力に出さず、伏せない形を残し、出力の形と --lines、--grep、--stdin、--secrets の扱いと、秘密の値を持つファイルを断ることを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,10 +16,9 @@ import { maskText, maskLines, MASK } from '../read-masked.mjs';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-masked.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'masked-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const AT = '@';
 const S1 = 'Sentinel1-Pw9f';
 const S2 = 'Sentinel2-Qx7k';
-// 架空のメールアドレスは、スキルのファイルがメールアドレスの形の語を持たないように、文字をつないで作る。
-const MAIL = 'desk' + '@example.test';
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const write = (name, text) => { const f = path.join(tmp, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
 // 見張りの値の字 Sentinel と Fake- が、標準出力にも標準エラーにも出ないことを確かめるため
@@ -40,7 +39,7 @@ test('md の表の、列の名前が「パスワード」の列のセルを伏�
 
 test('md の表の、語だけのセル(| パスワード | 値 |、| 初期パスワード | 値 |)の右のセルを伏せる', () => {
   assert.equal(masked('kv.md', `| 項目 | 値 |\n|---|---|\n| Password | ${S1} |\n`, 3), `| Password | ${MASK} |`);
-  assert.equal(masked('kv2.md', `| 項目 | 値 |\n|---|---|\n| 初期パスワード | ${S1} |\n| メール | ${MAIL} |\n`, 3), `| 初期パスワード | ${MASK} |`);
+  assert.equal(masked('kv2.md', `| 項目 | 値 |\n|---|---|\n| 初期パスワード | ${S1} |\n| メール | desk${AT}example.com |\n`, 3), `| 初期パスワード | ${MASK} |`);
 });
 
 test('コードの囲みの中の行は、表として読まない', () => {
@@ -154,7 +153,7 @@ test('伏せない形: 画面に出る文言(「…」と出る、が表示)、�
     '// <input type="password">',
     `await screen.getByLabel('パスワード').fill('${MASK}');`,
     'const API_TOKEN = readToken();',
-    `await screen.getByLabel('メール').fill('${MAIL}');`,
+    "await screen.getByLabel('メール').fill('desk" + AT + "example.com');",
   ];
   for (const s of keepCode) assert.equal(maskText(s, { code: true }), s);
 });
@@ -238,7 +237,7 @@ test('secrets/ の下のファイルと、名前が .env で始まり見本で�
     assert.match(r.stderr, re);
     assert.match(r.stderr, /。直し方: /);
   }
-  const ex = run(write('env-example/.env.example', 'API_URL=http://localhost\n'));
+  const ex = run(write('env-example/.env.example', 'API_URL=http://localhost:3000\n'));
   assert.equal(ex.status, 0, '名前が .env で始まる見本のファイルは読む');
 });
 
@@ -248,6 +247,7 @@ test('ないファイルは「読めない」を出して終了コード 1、引
   // ないファイルを、読めないことを知らせる行で出すことを確かめるため
   assert.match(r.stderr, /^読めない: .+。直し方: /);
   assert.equal(run().status, 2);
+  assert.match(run().stderr, /呼び出しの誤り: .+。直し方: /);
   assert.equal(run('--lines', 'x', 'a.md').status, 2);
 });
 
@@ -342,21 +342,40 @@ test('2 周目は、変数の名前(E2E_USER_ADMIN_PASSWORD)と . でつない�
   assert.equal(lines[3], 'foo(process.env.PW_X)');
 });
 
-test('--run は、コマンドをシェルを通さずに起こし、標準出力と標準エラーを出た順に 1 つの入力として伏せ、終了コードを返す', () => {
-  // 子のコマンドは、鍵の欄を標準出力に、ほかの行を標準エラーに出し、終了コード 4 で終わる。
-  const child = `console.log('SERVICE_KEY=Sentinel9-Kk7m'); console.error('E2E の起動の行'); console.log('終わりの行'); process.exit(4);`;
-  const r = run('--run', process.execPath, '-e', child);
-  assert.equal(r.status, 3, `コマンドが 0 でないときは 3: ${r.stdout}`);
-  assert.ok(!r.stdout.includes('Sentinel9'), '鍵の欄の値を出さない');
-  assert.ok(r.stdout.includes('==> <コマンドの出力> <=='), '見出しを出す');
-  assert.ok(r.stdout.includes('E2E の起動の行') && r.stdout.includes('終わりの行'), '標準出力と標準エラーの両方を出す');
-  assert.ok(r.stdout.includes('コマンドの終了コード: 4'), 'コマンドの終了コードを出す');
-  const ok = run('--run', process.execPath, '-e', 'console.log(1)');
-  assert.equal(ok.status, 0, 'コマンドが 0 のときは 0');
-  // シェルを通さないので、; のあとの字は、コマンドではなく引数になる。
-  const sh = run('--run', process.execPath, '-e', 'console.log(process.argv.length)', ';', 'echo', 'x');
-  assert.ok(sh.stdout.includes('\t4') && !/\tx$/m.test(sh.stdout), `; を引数として渡す: ${sh.stdout}`);
-  assert.equal(run('--run').status, 2, '--run のあとにコマンドがないときは 2');
-  assert.equal(run('--run', path.join(tmp, 'no-such-command')).status, 2, 'コマンドを起こせないときは 2');
-  assert.equal(run('--stdin', '--run', process.execPath).status, 2, '--stdin と一緒のときは 2');
+// パスワードの語を持つ式と比べる文字列を、同じ値がファイルのほかの所になくても伏せる形(js、py、java、txt、sql、md の 6 種)
+for (const [ext, left, right, role] of [
+  ['js', `if (req.user.password === '${S1}') ok();`, `if ('${S2}' !== req.user.password) ok();`, "if (user.role === 'admin') ok();"],
+  ['py', `if user.password == "${S1}":`, `if "${S2}" != user.password:`, 'if user.role == "admin":'],
+  ['java', `if (user.password.equals("x") || password == "${S1}") ok();`, `if ("${S2}" != password) ok();`, 'if (user.role == "admin") ok();'],
+  ['txt', `password == '${S1}' のとき通す`, `'${S2}' eq password のとき通す`, "role == 'admin' のとき通す"],
+  ['sql', `SELECT * FROM users WHERE password <> '${S1}';`, `SELECT * FROM users WHERE '${S2}' != password;`, "SELECT * FROM users WHERE role != 'admin';"],
+  ['md', `- 条件: \`user.password === '${S1}'\``, `- 条件: \`'${S2}' !== user.password\``, "- 条件: `user.role === 'admin'`"],
+]) {
+  test(`${ext}: パスワードの語を持つ式と比べる文字列は、記号の右にあっても左にあっても、値だけを伏せる`, () => {
+    const r = run(write(`cmp/a.${ext}`, `${left}\n${right}\n${role}\n`));
+    assert.equal(r.status, 0, r.stdout);
+    quiet(r);
+    assert.ok(lineOf(r, 1).includes(MASK), `右側の文字列を伏せる: ${lineOf(r, 1)}`);
+    assert.ok(lineOf(r, 2).includes(MASK), `左側の文字列を伏せる: ${lineOf(r, 2)}`);
+    assert.equal(lineOf(r, 3), role, 'パスワードの語を持たない式と比べる文字列は残す');
+    assert.ok(/(===|!==|==|!=|<>|eq)/.test(lineOf(r, 1) + lineOf(r, 2)), '比べる記号は残す');
+  });
+}
+
+test('比べる記号と := を値として伏せず、文字列でない相手と空の文字列とエラーの文言は伏せない', () => {
+  for (const ext of ['js', 'txt']) {
+    const r = run(write(`cmp2/a.${ext}`, [
+      'if (password == input) ok();',
+      "if (password === '') ok();",
+      "if (password === 'Wrong value here') throw new Error('bad');",
+      `password := "${S1}"`,
+      `if (pw !== '${S2}') ok();`,
+    ].join('\n')));
+    quiet(r);
+    assert.equal(lineOf(r, 1), 'if (password == input) ok();');
+    assert.equal(lineOf(r, 2), "if (password === '') ok();");
+    assert.equal(lineOf(r, 3), "if (password === 'Wrong value here') throw new Error('bad');");
+    assert.equal(lineOf(r, 4), `password := "${MASK}"`);
+    assert.equal(lineOf(r, 5), `if (pw !== '${MASK}') ok();`);
+  }
 });

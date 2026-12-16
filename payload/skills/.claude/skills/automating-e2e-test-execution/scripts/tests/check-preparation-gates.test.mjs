@@ -284,6 +284,12 @@ try {
   w(own, 'lib/roles.mjs', "export const role = 'shop_keeper';\nexport const p = 'keeper';\n");
   const ro1 = run(own, LOGINS, '結合');
   check('秘密の値は、同じ利用者の役割の字を除いたあとの字に出たパスワードを、違反にし、値を出さない', code(ro1.stdout, '秘密の値') === '1' && ro1.stdout.includes('lib/roles.mjs: 秘密の値が 1 種類ある') && !`${ro1.stdout}${ro1.stderr}`.includes('Gen-Pw-4821'), ro1.stdout.trim());
+  // テストの題名の中は、同じ利用者の役割の字を除かず、字をそのまま探す(題名の中の shop_keeper の keeper は違反。題名の外の shop_keeper は違反にしない)。
+  w(own, 'lib/roles.mjs', "export const role = 'shop_keeper';\n");
+  w(own, 'cases/結合/title.e2e.ts', "test('shop_keeper でログインする', async () => {});\n");
+  const ro2 = run(own, LOGINS, '結合');
+  check('秘密の値は、テストの題名の中のパスワードを、役割の字の中でも違反にし、値を出さない', code(ro2.stdout, '秘密の値') === '1' && ro2.stdout.includes('title.e2e.ts:1 のテストの題名') && !`${ro2.stdout}${ro2.stderr}`.includes('keeper でログイン'), ro2.stdout.trim());
+  fs.rmSync(path.join(own, 'cases/結合/title.e2e.ts'));
   // 指摘あり: 既にある利用者のパスワードと ID が、テストのファイルと、テストの題名にある。題名は、ほかのパスワード(generated.env の値)も持つ。値も当たった字も出さない。
   w(ex, 'cases/結合/leak.e2e.ts', `test('${PW} と ${SECRET} でログインする', async () => {});\nconst id = '${ADMIN_ID}';\n`);
   const ry = run(ex, LOGINS, '結合');
