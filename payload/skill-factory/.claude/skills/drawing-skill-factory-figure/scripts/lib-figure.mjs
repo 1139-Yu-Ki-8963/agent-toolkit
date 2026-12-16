@@ -34,7 +34,7 @@ export const COMPANIONS = {
   'シナリオの経路の図の雛形': [['構成の案', '../構成の案.md'], ['要件定義書', '../../../要件定義書.md']],
 };
 
-// 16 の色。値は、skill-factory の design-systems/skill-output/DESIGN.md の色の値と同じにする。色を書いていない文字は、文字の黒になる。
+// 16 の色。値は、skill-factory の design-systems/skill-output/DESIGN.md の色の値と同じにする。ルートの <svg> が fill に C.black を持つので、色を書いていない文字は、C.black で描かれる。
 export const C = {
   blue: '#1f4e8c', lightBlue: '#e8eef7', darkBlue: '#1f4e8c',
   yellow: '#8a5300', lightYellow: '#fff4e0', darkYellow: '#8a5300',
@@ -82,7 +82,7 @@ const head = (s, n) => Array.from(s).slice(0, n).join('');
 const DEFS = `<defs>${[['arrow', C.gray], ['arrow-blue', C.blue], ['arrow-red', C.red]].map(([id, fill]) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${fill}"/></marker>`).join('')}</defs>`;
 
 const root = (w, h, body) => [
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="'Noto Sans JP', system-ui, sans-serif">`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="${C.black}" font-family="'Noto Sans JP', system-ui, sans-serif">`,
   DEFS,
   ...body,
   '</svg>',

@@ -404,10 +404,12 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 | 雛形かテーマの CSS に書く | 雛形の `<style>` かテーマの CSS の先頭の、印 `/* skill-output.css ここから */` と `/* skill-output.css ここまで */` の間に、写しを置く |
 | SVG を書く | 写しは置かず、SVG の色の値を `design-systems/skill-output/DESIGN.md` の値と同じにする。スクリプトのテストが、色の値が DESIGN.md の値の中にあることを確かめる |
 
-- 対象のスキルが自分で持つ CSS は、並び(幅、格子、表示の切り替え)だけとし、色、文字の大きさ、角、余白は `var(--so-…)` で書く。
+- 対象のスキルが自分で持つ CSS は、並び(幅、格子、表示の切り替え)だけとし、色は `var(--so-<色の名前>)`(例: `--so-accent`、`--so-fg`、`--so-line`)、文字の大きさは `var(--so-text-<役>)`(`--so-text-h1`、`h2`、`h3`、`body`、`menu`、`caption`、`code` の 7 つ)、余白は `var(--so-space-<段>)`(`2xs`、`xs`、`sm`、`md`、`lg`、`xl`、`2xl`、`3xl` の 8 段)、角は `var(--so-radius-<段>)`(`sm`、`md`、`full` の 3 段)で書く。文字の太さと行の高さは、`var(--so-weight-<役>)` と `var(--so-leading-<役>)` で書く。<役> は、文字の大きさの 7 つと同じ名前とする。
 - 見た目の決まりを変えるときは、スキルの中でなく `design-systems/skill-output/DESIGN.md` を変え、`design-systems/skill-output/scripts/build-css.mjs` で共通の CSS を作り直し、写しが食い違うスキルを直す。
 - 採用した理由: 2026-12-16 に、ユーザーは、スキルの出力の見た目の統一を承認した。スキルは公開先 agent-toolkit で、skill-factory のない PC でも動くので、実行のときに skill-factory のファイルを読めず、写しを持つと、どの PC でも同じ見た目になる。
 - 採用しなかった理由: 「規約集に DESIGN.md の値を使うとだけ書き、照合で合わせる」案では、値が 17 本のスキルに散ったまま残り、DESIGN.md を変えるたびに、すべてのスキルを照合して直す。
+- 採用した理由(文字の大きさの変数): 2026-12-16 に、ユーザーは、「DESIGN.md の文字の大きさのトークンから、共通の CSS に変数を作る」案を選んだ。DESIGN.md には、typography のトークンとして、文字の大きさがすでにあり、`build-css.mjs` が変数にしていなかった。共通の CSS が `--so-text-<役>`、`--so-weight-<役>`、`--so-leading-<役>` を持つと、スキルは、文字の大きさを DESIGN.md の値のまま `var(--so-text-<役>)` で書ける。
+- 採用しなかった理由(文字の大きさの変数): 「この規則を、文字の大きさは px の数値でよいと直す」案では、文字の大きさが DESIGN.md の外に写されて残り、DESIGN.md を変えるたびに、すべてのスキルの数値を直す。
 - この規則を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を足すか変えたときに追従させる成果物」の一覧)は、次の 17 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
   - designing-black-box-test-cases、automating-e2e-test-execution、designing-experience-based-test-cases
   - checking-skill-duplication、scoring-skill-structure-and-danger

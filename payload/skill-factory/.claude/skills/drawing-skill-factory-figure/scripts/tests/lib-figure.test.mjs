@@ -55,6 +55,15 @@ test('phase と step の流れ図: 帯の高さ、箱の形、次へ進む線、
   assert.equal((svg.match(/<defs>/g) || []).length, 1);
 });
 
+test('描いた SVG に #000000 が出ず、ルートの <svg> が fill に C.black を持つ', () => {
+  const svg = renderFigure('phase と step の流れ図の雛形', {
+    phase: [{ 番号: '1', 名前: '読み込み' }],
+    step: [{ 番号: '1-1', 名前: '読む', 流れのパターン: '直列', 中止の条件: '読めない', 行き先: [] }],
+  });
+  assert.match(svg, new RegExp(`^<svg [^>]*fill="${C.black}"`));
+  assert.equal(/#000000|#000(?![0-9a-f])/i.test(svg), false, '#000000 も #000 も出ない');
+});
+
 test('シナリオテストが受け持つテストケース: 棒の幅、漏れの行、流さない行の色', () => {
   const svg = renderFigure('シナリオテストが受け持つテストケースの雛形', {
     テストケース: [1, 2, 3, 4].map((n) => ({ 番号: String(n), 確かめ方: n === 1 ? 'スクリプトで確かめる' : 'スキルを流して確かめる' })),
