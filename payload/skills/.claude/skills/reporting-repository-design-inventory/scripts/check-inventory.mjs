@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './classify-values.mjs';
 
 const KEYS = {
+  topOptional: ['部品の仕組みのタグ'],
+  mechanism: ['教えられたタグ', '文書', '拾うタグ'],
+  mechanismDocument: ['パス', '読み取ったタグ', '読み取れない理由'],
+  partMechanism: ['仕組みのタグ', '種類の属性'],
   top: ['調べた範囲', '値', 'CSS変数', '部品', 'クラス', '組', '外部', '文書の候補', '保留', '部品のまとまり'],
   range: ['プロジェクトのフォルダ', '開始日時', '外したフォルダ', '画面のファイルだけ外したフォルダ', '画面のファイルの数', '部品の総数', '文書の候補の総数', 'ファイル'],
   file: ['パス', 'sha256'],
@@ -28,11 +32,14 @@ const KEYS = {
 
 export function problems(project, inv) {
   const out = [];
-  const keys = (obj, names, where) => {
+  // optional の欄は、すべて持つか、すべて持たないかのどちらか。
+  const keys = (obj, names, where, optional = []) => {
     const have = Object.keys(obj ?? {}).sort().join(',');
-    if (have !== [...names].sort().join(',')) out.push(`${where} の欄が ${names.join('、')} と違う`);
+    const base = [...names].sort().join(',');
+    const full = [...names, ...optional].sort().join(',');
+    if (have !== base && !(optional.length > 0 && have === full)) out.push(`${where} の欄が ${names.join('、')}${optional.length ? `(足してよい欄: ${optional.join('、')})` : ''} と違う`);
   };
-  keys(inv, KEYS.top, '画面の見た目の現状調査結果.json');
+  keys(inv, KEYS.top, '画面の見た目の現状調査結果.json', KEYS.topOptional);
   if (out.length) return out;
   const range = inv.調べた範囲;
   keys(range, KEYS.range, '調べた範囲');
@@ -67,7 +74,8 @@ export function problems(project, inv) {
   }
   const ids = new Set();
   for (const p of inv.部品) {
-    keys(p, KEYS.part, `部品 ${p.id}`);
+    keys(p, KEYS.part, `部品 ${p.id}`, KEYS.partMechanism);
+    if (p.仕組みのタグ !== undefined && !inv.部品の仕組みのタグ?.拾うタグ?.includes(p.タグ)) out.push(`部品 ${p.id} のタグ ${p.タグ} が、部品の仕組みのタグの拾うタグにない`);
     if (!/^C\d{3,}$/.test(p.id) || ids.has(p.id)) out.push(`部品の id ${p.id} の形が違うか重なる`);
     ids.add(p.id);
     if (p.回数 !== p.出現?.length) out.push(`部品 ${p.id} の回数が出現の件数と違う`);
@@ -94,6 +102,11 @@ export function problems(project, inv) {
     if (!['stylesheet', 'script', 'import'].includes(l.種類)) out.push(`外部の読み込み ${l.先} の種類が違う`);
   }
   for (const h of inv.保留) keys(h, KEYS.hold, `保留 ${h.何が}`);
+  if (inv.部品の仕組みのタグ) {
+    const m = inv.部品の仕組みのタグ;
+    keys(m, KEYS.mechanism, '部品の仕組みのタグ');
+    if (m.文書) keys(m.文書, KEYS.mechanismDocument, '部品の仕組みのタグの文書');
+  }
   if (range.部品の総数 !== inv.部品.length) out.push('部品の総数が部品の件数と違う');
   if (range.文書の候補の総数 !== inv.文書の候補.length) out.push('文書の候補の総数が文書の候補の件数と違う');
   return out;

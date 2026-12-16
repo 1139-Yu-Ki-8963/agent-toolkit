@@ -22,11 +22,14 @@ const swatch = (v) => (/^(#[0-9a-f]{6}([0-9a-f]{2})?|[a-z]+|(rgba?|hsla?|oklch|o
 export function buildHtml(inv) {
   const range = inv.調べた範囲;
   const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
+  const mech = inv.部品の仕組みのタグ ?? { 教えられたタグ: [], 文書: null, 拾うタグ: [] };
+  const mechanismBody = `<dl><dt>教えられたタグ</dt><dd>${esc(mech.教えられたタグ.join('、') || 'なし')}</dd><dt>開発標準の文書</dt><dd>${mech.文書 ? esc(mech.文書.パス) : 'なし'}</dd><dt>文書から読み取ったタグ</dt><dd>${mech.文書 ? esc(mech.文書.読み取ったタグ.join('、') || 'なし') : 'なし'}</dd><dt>拾ったタグ</dt><dd>${esc(mech.拾うタグ.join('、') || 'なし')}</dd></dl>${mech.文書?.読み取れない理由 ? `<p class="warning"><strong>部品の仕組みのタグを読み取れませんでした。</strong>理由: ${esc(mech.文書.読み取れない理由)}。部品の仕組みのタグは、文書からは拾わずに続けました。</p>` : ''}`;
   const sections = [
     section('調べた範囲', `<dl><dt>プロジェクトのフォルダ</dt><dd>${esc(range.プロジェクトのフォルダ)}</dd><dt>開始日時</dt><dd>${esc(range.開始日時)}</dd><dt>画面のファイルの数</dt><dd>${range.画面のファイルの数}</dd><dt>部品の総数</dt><dd>${range.部品の総数}</dd><dt>文書の候補の総数</dt><dd>${range.文書の候補の総数}</dd><dt>外したフォルダ</dt><dd>${esc(range.外したフォルダ.join('、') || 'なし')}</dd><dt>画面のファイルだけ外したフォルダ</dt><dd>${esc(range.画面のファイルだけ外したフォルダ.join('、') || 'なし')}</dd></dl>`),
     ...CATEGORIES.map((c) => section(`値: ${c}(${inv.値[c].length} 種類)`, table(['値', '書き方', '回数', '使う場所'], inv.値[c].map((e) => [`${c === '色' ? swatch(e.値) : ''}<code class="so-code">${esc(e.値)}</code>`, esc(e.書き方), e.回数, places(e.出現)])))),
     section(`CSS の変数(${inv.CSS変数.length} 件)`, table(['名前', '値', '使った回数', '定義する場所'], inv.CSS変数.map((v) => [`<code class="so-code">${esc(v.名前)}</code>`, `<code class="so-code">${esc(v.値)}</code>`, v.使った回数, places([v])]))),
-    section(`部品(${inv.部品.length} 種類)`, table(['id', 'タグ', 'クラス', '回数', '使う場所'], inv.部品.map((p) => [p.id, esc(p.タグ), `<code class="so-code">${esc(p.クラス.join(' ') || 'なし')}</code>`, p.回数, places(p.出現)]))),
+    section('部品の仕組みのタグ', mechanismBody),
+    section(`部品(${inv.部品.length} 種類)`, table(['id', 'タグ', '種類の属性', 'クラス', '回数', '使う場所'], inv.部品.map((p) => [p.id, esc(p.タグ), esc(p.種類の属性 ? Object.entries(p.種類の属性).map(([k, v]) => `${k}=${v}`).join(' ') || 'なし' : '-'), `<code class="so-code">${esc(p.クラス.join(' ') || 'なし')}</code>`, p.回数, places(p.出現)]))),
     section('部品のまとまり', table(['id', 'タグ', '回数', '変種'], inv.部品のまとまり.map((g) => [g.id, esc(g.タグ), g.回数, esc(g.変種.join('、'))]))),
     section('クラスが重なる部品の組', table(['id', '部品', '重なるクラス', '同じ部品の変種か', '理由'], inv.組.map((p) => [p.id, esc(p.部品.join('、')), esc(p.重なり.join(' ')), esc(p.答え), esc(p.理由)]))),
     section('クラス', table(['クラス', '回数', 'ファイルの数', 'リポジトリの css の定義'], Object.entries(inv.クラス).map(([n, c]) => [`<code class="so-code">${esc(n)}</code>`, c.回数, c.ファイルの数, c.定義がある ? 'あり' : 'なし']))),
@@ -45,13 +48,14 @@ body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
 .so-table th,.so-table td{vertical-align:top}
 .so-code{overflow-wrap:anywhere}
 .chip{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
-dt{font-weight:600}
+.warning{border:1px solid var(--so-line);padding:var(--so-space-sm)}
+dt{font-weight:var(--so-weight-h3)}
 dd{margin:0 0 var(--so-space-sm)}
 </style></head><body>
 <h1>画面の見た目の現状調査結果</h1>
 <p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
-<p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、generating-design-md-from-inventory で人が決めて DESIGN.md に書く。</p>
-<p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。プロジェクトごとの部品の仕組みのタグ(テンプレートの言語が持つ独自のタグ)で書かれた部品は拾わない。</p>
+<p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、決めるスキル(generating-design-decision-record)で人が決める。</p>
+<p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。部品の仕組みのタグは、教えたときだけ拾う。</p>
 ${sections.join('\n')}
 </body></html>
 `;

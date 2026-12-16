@@ -116,3 +116,14 @@ test('読めないときと呼び出しの誤りは、終了コード 2', () => 
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 });
+
+test('部品の規則の対象の要素を、束に規則ごとに添え、部品の規則の対象.json に書く(クラスのない th は対象に入らない)', () => {
+  const file = path.join(root, 'scope.html');
+  fs.writeFileSync(file, ['<table>', '<th>題名</th>', '<th class="cell head" <%= attr %>>額</th>', '</table>'].join('\n'));
+  const rules = [{ id: 'Components-01', section: 'Components', where: 'コード', text: 'th の部品 G1 のうち、クラス `cell`、`head` をすべて持つ要素は、`th.cell.head`(基本) のどれかの作りにする' }, { id: 'Colors-01', section: 'Colors', where: 'コード', text: '色はトークンで書く' }];
+  const r = run({ pairs: [{ file, sections: ['Components', 'Colors'] }], rules });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.bundles[0].scoped.length, 1);
+  assert.equal(r.bundles[0].scoped[0].rule_id, 'Components-01');
+  assert.deepEqual(r.bundles[0].scoped[0].targets.map((x) => [x.line, x.line_end, x.classes]), [[3, 3, ['cell', 'head']]]);
+});

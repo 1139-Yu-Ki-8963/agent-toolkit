@@ -31,7 +31,7 @@ const DELETED = '(消した規則)';
 class Stop extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
 }
-const REMAKE = 'generating-design-md-from-inventory で DESIGN.md を作り直してから、もう一度依頼する。';
+const REMAKE = 'generating-design-decision-record で決めてから、generating-design-md-and-system-html で DESIGN.md を作り直して、もう一度依頼する。';
 const formStop = (points) => new Stop(1, `DESIGN.md の形と違う(${points.join(' / ')})。`, REMAKE);
 
 // front matter の 1 つの値の文字の並びを、引用符を外した文字列にする。

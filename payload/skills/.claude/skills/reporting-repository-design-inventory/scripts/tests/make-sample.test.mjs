@@ -25,3 +25,16 @@ test('画面の見た目の現状調査結果.json と HTML と完了の報告�
 });
 
 test('引数がないときは、終了コード 2', () => assert.equal(run().status, 2));
+
+test('SKILL.md の最終出力の表で、結果のフォルダにあるのが表のファイルと .gitignore だけであることを確かめ、表にないファイルを見つける', () => {
+  const sample = fs.mkdtempSync(path.join(tmp, 'final-'));
+  assert.equal(run(sample).status, 0);
+  const out = path.join(sample, 'project', 'design-inventory-results', '2026-01-15-0900');
+  assert.deepEqual(fs.readdirSync(out).sort(), ['.gitignore', '画面の見た目の現状調査結果.html', '画面の見た目の現状調査結果.json']);
+  const check = () => spawnSync(process.execPath, [path.join(HERE, '..', 'check-final-outputs.mjs'), path.join(HERE, '..', '..', 'SKILL.md'), sample, `結果のフォルダ=${out}`], { encoding: 'utf8' });
+  assert.equal(check().status, 0, check().stderr);
+  fs.writeFileSync(path.join(out, '下書き.json'), '{}\n');
+  const r = check();
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /下書き\.json/);
+});

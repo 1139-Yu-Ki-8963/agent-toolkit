@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-2 で、照合の束ごとに、references/照合の委任.md の章「照合の委任の指示文」のコードブロックの空欄 11 個を埋め、後ろに章「照合者が返す書式」の全文を続けた指示文を、照合者の番号(1 と 2)ごとに書く
+// 目的: step 6-2 で、照合の束ごとに、references/照合の委任.md の章「照合の委任の指示文」のコードブロックの空欄 12 個を埋め、後ろに章「照合者が返す書式」の全文を続けた指示文を、照合者の番号(1 と 2)ごとに書く
 // 引数: "<一時フォルダのパス>"
 // 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/進め役の値.json(置く先の CSS のファイル)
 // 書くもの: <一時フォルダのパス>/指示文/<束の番号>-<照合者の番号>.md。標準出力の最後の行に要約の JSON {"指示文の数", "指示文のファイル": [<パス>]}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -56,7 +56,7 @@ export function codeBlockOf(chapter) {
   return lines.slice(open + 1, close).join('\n');
 }
 
-// 章の説明の文「空欄は、`<…>`、… の 11 個。」から、空欄の名前を順に取る。コードブロックの中のほかの山かっこ(「<番号の頭の語>」など)は空欄でないので、この文に並ぶ名前だけを空欄とする。
+// 章の説明の文「空欄は、`<…>`、… の 12 個。」から、空欄の名前を順に取る。コードブロックの中のほかの山かっこ(「<番号の頭の語>」など)は空欄でないので、この文に並ぶ名前だけを空欄とする。
 export function blanksOf(chapter) {
   const m = chapter.match(/空欄は、([^。]*)/);
   if (!m) return [];
@@ -88,6 +88,16 @@ export function hitLines(hits) {
   }
   return [...groups.values()].map((g) => `${g.ids.join('、')}: ${g.file} の ${g.line} 行目: ${g.text}`);
 }
+// 部品の規則ごとに、束のファイルの対象の要素を 1 行ずつ並べる。対象の要素が 0 件の規則は、「対象の要素なし」の 1 行にする。部品の規則がないときは「なし」。
+export function scopeLines(scoped) {
+  const out = [];
+  for (const s of Array.isArray(scoped) ? scoped : []) {
+    const head = `${s.rule_id}(${s.description})`;
+    if (s.targets.length === 0) out.push(`${head}: 対象の要素なし`);
+    else for (const x of s.targets) out.push(`${head}: ${x.file} の ${x.line} から ${x.line_end} 行目の <${x.tag}${x.classes.length > 0 ? ` class="${x.classes.join(" ")}"` : ""}>`);
+  }
+  return out;
+}
 const lineOr = (list) => (list.length === 0 ? NONE : list.join('\n'));
 // 規則の番号の一覧を、規則の一覧の節ごとに「<節の名前>: <番号>、<番号>」の 1 行にする。節の並びは、番号の一覧に出た順とする。
 export function bySection(ids, sectionOf) {
@@ -111,6 +121,7 @@ function checkBundles(bundles) {
     if (!Array.isArray(b?.screen_rules) && b?.screen_rules !== NONE) bad.push(`${where}の screen_rules が配列か「なし」でない`);
     if (!Array.isArray(b?.files) || b.files.length === 0 || b.files.some((f) => !f || typeof f.file !== 'string' || !Array.isArray(f.sections))) bad.push(`${where}の files が、file と sections を持つ組の 1 件以上の配列でない`);
     if (!Array.isArray(b?.hits)) bad.push(`${where}の hits が配列でない`);
+    if (b?.scoped !== undefined && (!Array.isArray(b.scoped) || b.scoped.some((s) => !s || typeof s.rule_id !== "string" || typeof s.description !== "string" || !Array.isArray(s.targets)))) bad.push(`${where}の scoped が、rule_id と description と targets の配列を持つ組の配列でない`);
   });
   return bad;
 }
@@ -154,6 +165,7 @@ export function makePrompts(tmp, reference) {
       '<節の名前と規則の番号の一覧>': bySection(b.code_rules, sectionOf),
       '<画面のファイルのパスの一覧>': lineOr(b.files.map((f) => `${f.file}(当てる節: ${f.sections.map((x) => titleOf.get(x) ?? x).join('、')})`)),
       '<下調べで当たった箇所>': lineOr(hitLines(b.hits)),
+      '<部品の規則の対象の要素>': lineOr(scopeLines(b.scoped)),
       '<直さないと決めた箇所の一覧>': Array.isArray(notFix) ? lineOr(notFix) : undefined,
       '<画面で確かめる規則の番号の一覧か「なし」>': b.screen_rules === NONE ? NONE : bySection(b.screen_rules, sectionOf),
       '<測った値のパスか「なし」>': first && measured !== null ? slash(measuredFile) : NONE,

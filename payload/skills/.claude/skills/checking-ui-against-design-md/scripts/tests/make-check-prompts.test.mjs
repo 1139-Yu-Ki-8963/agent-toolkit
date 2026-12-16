@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-check-prompts.mjs が、照合の束ごとに照合者 2 人分の指示文を、references/照合の委任.md の空欄 11 個を埋めて章「照合者が返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 目的: make-check-prompts.mjs が、照合の束ごとに照合者 2 人分の指示文を、references/照合の委任.md の空欄 12 個を埋めて章「照合者が返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の make-check-prompts.mjs、2 つ上の references/照合の委任.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hitLines } from '../make-check-prompts.mjs';
+import { hitLines, scopeLines } from '../make-check-prompts.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(scripts, 'make-check-prompts.mjs');
@@ -19,7 +19,7 @@ const reference = fs.readFileSync(path.join(scripts, '..', 'references', '照合
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-check-prompts-'));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 const slash = (p) => p.split(path.sep).join('/');
-const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<返り値を書くファイルのパス>'];
+const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<部品の規則の対象の要素>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<返り値を書くファイルのパス>'];
 const RULES = [
   { id: 'Colors-01', section: 'Colors', where: 'コード' },
   { id: 'Colors-02', section: 'Colors', where: '画面' },
@@ -44,7 +44,7 @@ const setup = ({ bundles = BUNDLES, leader = { '置く先の CSS のファイル
 const run = (tmp, s = script) => spawnSync(process.execPath, [s, tmp], { encoding: 'utf8' });
 const read = (tmp, name) => fs.readFileSync(path.join(tmp, '指示文', name), 'utf8');
 
-test('束ごとに照合者 2 人分の指示文を書き、空欄 11 個を埋めて返す書式の章を続ける', () => {
+test('束ごとに照合者 2 人分の指示文を書き、空欄 12 個を埋めて返す書式の章を続ける', () => {
   const tmp = setup();
   const r = run(tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -72,7 +72,7 @@ test('束ごとに照合者 2 人分の指示文を書き、空欄 11 個を埋�
   const q = read(tmp, '2-1.md');
   // 束 2 は、測った値と写真と画面で確かめる規則を「なし」にし、下調べで当たった箇所が 0 件なら「なし」とする。
   assert.ok(q.includes('\n   Components: Components-01\n3. '));
-  assert.equal(q.split('\n   なし\n').length - 1, 4, q);
+  assert.equal(q.split('\n   なし\n').length - 1, 5, q);
 });
 
 test('測った値.json がないときは、束 1 でも測った値と写真を「なし」とし、直さないと決めた箇所が 0 件なら「なし」とする', () => {
@@ -144,4 +144,21 @@ test('同じファイルの同じ行に 2 つ以上の規則が当たった下�
     { rule_id: 'Colors-01', file: '/app/b.css', line: 3, text: 'color: #777;' },
   ];
   assert.deepEqual(hitLines(hits), ['Colors-01、Colors-02: /app/a.css の 3 行目: color: #999;', 'Colors-01: /app/a.css の 9 行目: color: #888;', 'Colors-01: /app/b.css の 3 行目: color: #777;']);
+});
+
+test('部品の規則の対象の要素は、規則ごとに 1 行ずつ指示文に書き、対象が 0 件の規則は「対象の要素なし」と書く', () => {
+  const scoped = [
+    { rule_id: 'Components-01', description: 'th で、クラス cell、head をすべて持つ要素', targets: [{ file: '/app/src/a.tsx', line: 3, line_end: 5, tag: 'th', classes: ['cell', 'head'] }] },
+    { rule_id: 'Components-02', description: 'td.num に当たる要素', targets: [] },
+  ];
+  assert.deepEqual(scopeLines(scoped), [
+    'Components-01(th で、クラス cell、head をすべて持つ要素): /app/src/a.tsx の 3 から 5 行目の <th class="cell head">',
+    'Components-02(td.num に当たる要素): 対象の要素なし',
+  ]);
+  assert.deepEqual(scopeLines(undefined), []);
+  const tmp = setup({ bundles: [{ ...BUNDLES[0], scoped }] });
+  assert.equal(run(tmp).status, 0);
+  const p = read(tmp, '1-1.md');
+  assert.ok(p.includes('\n   Components-01(th で、クラス cell、head をすべて持つ要素): /app/src/a.tsx の 3 から 5 行目の <th class="cell head">\nComponents-02(td.num に当たる要素): 対象の要素なし\n'));
+  assert.ok(p.includes('一覧にない要素(例: クラスのない th)は、その規則の違反にしないでください'));
 });

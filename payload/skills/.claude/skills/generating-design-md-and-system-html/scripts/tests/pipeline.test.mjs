@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// 目的: 既にある DESIGN.md があるプロジェクト(雛形なしと雛形あり)で、組み立て、検査、決まった直し方、検査し直し、DESIGN.md の書き出し、デザインシステムの HTML の作成と確かめを順に流し、終了コードと合否が SKILL.md の流れのとおりになることを確かめる。決めた値を指す既にある部品の色の比の warning は、既にある行を変えずに承認の材料へ回ることも確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上のスクリプトの全部と、スキルの .tools/、tests/sample/決定の記録.md
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sha256 } from '../build-design-md.mjs';
+import { PREFIXES, renderChapters } from '../decision-record.mjs';
+import { writeFixture } from '../make-sample.mjs';
+import { checkHtml } from '../check-html.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SK = path.join(HERE, '..');
+const TOOLS = path.join(SK, '..', '.tools');
+const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-pipeline-'));
+after(() => fs.rmSync(D, { recursive: true, force: true }));
+const node = (script, ...args) => spawnSync(process.execPath, [path.join(SK, script), ...args], { encoding: 'utf8' });
+
+const EXISTING = `---
+version: alpha
+name: shop-app
+description: ショップの画面
+colors:
+  primary: "#0017C1"
+  text: "#222222"
+rounded:
+  sm: 4px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.text}"
+---
+
+# shop-app のデザインの決まり
+
+## Overview
+
+既にある説明の文。
+
+## Colors
+
+### Colors-01: 本文の文字の色は \`colors.text\` とする
+- 出典: S1 「本文は墨色にする。」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: \`color: #222222;\`
+- 違反の例: \`color: #999999;\`
+
+## Sources
+
+- S1: 色(場所: docs/color.md、version: aaaa)
+`;
+
+function recordFor(template) {
+  const zero = Object.fromEntries(PREFIXES.map((p) => [p, 0]));
+  const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
+  const sources = [
+    { id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa', state: '作り直さない' },
+    { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.md', version: 'なし', state: '決定の記録' },
+    ...(template ? [{ id: 'S3', title: 'デジタル庁デザインシステム', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', state: '雛形を使う' }] : []),
+  ];
+  const data = {
+    project: { name: 'shop-app', description: 'ショップの画面', overview: [] },
+    sources,
+    existing: { form: 'front matter のトークンの形', sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa' }], max: { ...zero, Colors: 1 }, sha256: sha256(EXISTING) },
+    tokens: [{ name: 'colors.surface', value: '#FFFFFF', source: 'S1', file: '', quote: '背景は白' }],
+    rules: [rule({ prefix: 'Components', number: 1, text: 'button の部品 G001 のうち、クラス `btn` をすべて持つ要素は、`button.btn`(基本)、`button.btn.btn-small`(変種) のどれかの作りにする', source: 'S2', quote: 'D2: button の部品 G001', pass: '`<button class="btn">`', fail: '`<button style="color:red">`', origin: '部品の決定 D2' })],
+    removed: [],
+    excluded: [],
+    sentences: [],
+    template: template ? { state: '使う', source: 'S3', location: sources[2].location, version: sources[2].version } : null,
+    max: { ...zero, Colors: 1, Components: 1 },
+  };
+  return `# DESIGN.mdの決定の記録\n\n## 値\n\n- D1: 主の色(colors.primary)は \`#1A5FB4\` とする。根拠: css/main.css:2 \`.btn{background:#1A5FB4}\`(使われた回数 3)。決めた日: 2026-12-04。\n\n## 部品\n\n- D2: button の部品 G001は、\`button.btn\`(基本)、\`button.btn.btn-small\`(変種) のどのかの作りにしなければならない(画面専用: なし、使わない: なし)。根拠: src/order.html:1 \`<button class="btn">\`。決めた日: 2026-12-04。\n\n${renderChapters(data)}`.replace('のどのかの', 'のどれかの');
+}
+
+for (const template of [false, true]) {
+  test(`既にある DESIGN.md ${template ? 'と雛形' : ''}の流れが、組み立てから HTML の確かめまで通る`, () => {
+    const project = path.join(D, `p${template}`);
+    const tmp = path.join(D, `t${template}`);
+    fs.mkdirSync(tmp, { recursive: true });
+    fs.mkdirSync(project, { recursive: true });
+    writeFixture(project);
+    fs.writeFileSync(path.join(project, 'DESIGN.md'), EXISTING);
+    fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), recordFor(template));
+    const args = ['--tools', TOOLS, '--tmp', tmp, '--project', project];
+    const b0 = node('build-design-md.mjs', project, tmp);
+    assert.equal(b0.status, 0, b0.stderr);
+    const first = node('run-checks.mjs', ...args);
+    assert.ok(first.status === 0 || first.status === 3, first.stderr);
+    if (first.status === 3) { const f = node('fix-draft.mjs', ...args); assert.equal(f.status, 0, f.stdout + f.stderr); }
+    const last = node('run-checks.mjs', ...args, '--last');
+    assert.equal(last.status, 0, last.stderr + last.stdout);
+    const j = JSON.parse(last.stdout);
+    assert.equal(j.pass, true);
+    // 決めた値(#1A5FB4)を指す既にある部品の色の比の warning は、既にある行を変えずに承認の材料へ回る
+    assert.deepEqual(j.decidedContrast, ['components.button-primary']);
+    assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), 'utf8'), /  button-primary:\n    backgroundColor: "\{colors.primary\}"\n    textColor: "\{colors.text\}"\n/);
+    assert.equal(node('write-outputs.mjs', '--from', tmp, '--design', path.join(project, 'DESIGN.md'), '--compare').status, 0);
+    assert.equal(node('write-outputs.mjs', '--from', tmp, '--design', path.join(project, 'DESIGN.md'), '--yes').status, 0);
+    // 書いた DESIGN.md から、もう一度組み立てても、同じ決定の記録なので書き換えない
+    assert.equal(node('build-design-md.mjs', project, tmp).status, 3);
+    const out = path.join(project, 'design-system-results', 'r');
+    assert.equal(node('make-result-folder.mjs', out).status, 0);
+    const built = node('build-html.mjs', project, out, '2026-12-04 10:30');
+    assert.equal(built.status, 0, built.stderr);
+    const html = fs.readFileSync(path.join(out, 'デザインシステム.html'), 'utf8');
+    assert.deepEqual(checkHtml(html, project), []);
+    assert.deepEqual(fs.readdirSync(out).sort(), ['.gitignore', 'デザインシステム.html']);
+  });
+}

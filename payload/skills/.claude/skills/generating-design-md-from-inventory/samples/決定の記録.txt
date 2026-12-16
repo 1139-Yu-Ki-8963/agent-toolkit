@@ -1,9 +1,0 @@
-# DESIGN.mdの決定の記録
-
-## 値
-
-- D1: 主の色(colors.primary)は `#1A5FB4` とする。根拠: css/main.css:2 `.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}`(使われた回数 5)。決めた日: 2026-12-04。
-
-## 部品
-
-- D2: button の部品 G001は、`button.btn`(基本)、`button.btn.btn-small`(変種) のどれかの作りにしなければならない(画面専用: `button.btn.order-only`)。根拠: src/order.html:1 `<button class="btn">送信</button>`。決めた日: 2026-12-04。

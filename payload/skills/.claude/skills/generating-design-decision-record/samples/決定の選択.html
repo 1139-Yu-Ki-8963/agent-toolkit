@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>値の正本と部品の作りと文の振り分けを選ぶ</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1b1f24;
+  --so-sub: #57606a;
+  --so-bg: #f5f6f8;
+  --so-surface: #ffffff;
+  --so-line: #dde1e7;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #ffffff;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #16181c;
+    --so-surface: #1e2126;
+    --so-line: #343a42;
+    --so-th: #262a31;
+    --so-code: #2a2f37;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  background: var(--so-surface);
+  text-decoration: none;
+}
+
+.so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+  font-weight: 600;
+}
+
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:960px;margin:0 auto}
+ul{list-style:none;padding:0}
+li{margin:var(--so-space-sm) 0;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-md) 0}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+.band{display:inline-block;width:40px;height:16px;border:1px solid var(--so-line);margin-right:var(--so-space-sm);vertical-align:middle}
+#bar{position:sticky;bottom:0;background:var(--so-bg);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
+label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
+</style></head><body>
+<h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
+<p>選んでから「選んだ結果を保存」を押してください。保存したファイル「決定の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
+<nav class="so-nav"><a href="#values">値の正本</a> / <a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav>
+<h2 id="values">値の正本</h2><ul><li class="so-card" data-choice="colors.primary"><b>主の色</b> <code class="so-code">colors.primary</code><ul><li class="so-card"><label><input type="radio" name="v-colors.primary" value="1" checked><b>推奨</b></label><br><span class="band" style="background:#1A5FB4"></span><code class="so-code">colors.primary</code> <code class="so-code">#1A5FB4</code> 当たった回数 3、全体の回数 3<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.primary" value="2">推奨でない</label><br><span class="band" style="background:#FFFFFF"></span><code class="so-code">colors.primary</code> <code class="so-code">#FFFFFF</code> 当たった回数 0、全体の回数 2<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.primary" value="3">推奨でない</label><br><span class="band" style="background:#000000"></span><code class="so-code">colors.primary</code> <code class="so-code">#000000</code> 当たった回数 0、全体の回数 1<br>根拠: <code class="so-code">css/main.css:4</code> <code class="so-code">.order-only{border:2px solid #000000}</code></li><li class="so-card"><label><input type="radio" name="v-colors.primary" value="保留">保留</label></li></ul></li><li class="so-card" data-choice="colors.on-primary"><b>主の色の上の文字の色</b> <code class="so-code">colors.on-primary</code><ul><li class="so-card"><label><input type="radio" name="v-colors.on-primary" value="1" checked><b>推奨</b></label><br><span class="band" style="background:#FFFFFF"></span><code class="so-code">colors.on-primary</code> <code class="so-code">#FFFFFF</code> 当たった回数 2、全体の回数 2<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.on-primary" value="2">推奨でない</label><br><span class="band" style="background:#1A5FB4"></span><code class="so-code">colors.on-primary</code> <code class="so-code">#1A5FB4</code> 当たった回数 0、全体の回数 3<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.on-primary" value="3">推奨でない</label><br><span class="band" style="background:#000000"></span><code class="so-code">colors.on-primary</code> <code class="so-code">#000000</code> 当たった回数 0、全体の回数 1<br>根拠: <code class="so-code">css/main.css:4</code> <code class="so-code">.order-only{border:2px solid #000000}</code></li><li class="so-card"><label><input type="radio" name="v-colors.on-primary" value="保留">保留</label></li></ul></li><li class="so-card" data-choice="colors.text"><b>本文の文字の色</b> <code class="so-code">colors.text</code><ul><li class="so-card"><label><input type="radio" name="v-colors.text" value="1">推奨でない</label><br><span class="band" style="background:#1A5FB4"></span><code class="so-code">colors.text</code> <code class="so-code">#1A5FB4</code> 当たった回数 0、全体の回数 3<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.text" value="2">推奨でない</label><br><span class="band" style="background:#FFFFFF"></span><code class="so-code">colors.text</code> <code class="so-code">#FFFFFF</code> 当たった回数 0、全体の回数 2<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.text" value="3">推奨でない</label><br><span class="band" style="background:#000000"></span><code class="so-code">colors.text</code> <code class="so-code">#000000</code> 当たった回数 0、全体の回数 1<br>根拠: <code class="so-code">css/main.css:4</code> <code class="so-code">.order-only{border:2px solid #000000}</code></li><li class="so-card"><label><input type="radio" name="v-colors.text" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="colors.surface"><b>画面の背景の色</b> <code class="so-code">colors.surface</code><ul><li class="so-card"><label><input type="radio" name="v-colors.surface" value="1">推奨でない</label><br><span class="band" style="background:#1A5FB4"></span><code class="so-code">colors.surface</code> <code class="so-code">#1A5FB4</code> 当たった回数 0、全体の回数 3<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.surface" value="2">推奨でない</label><br><span class="band" style="background:#FFFFFF"></span><code class="so-code">colors.surface</code> <code class="so-code">#FFFFFF</code> 当たった回数 0、全体の回数 2<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.surface" value="3">推奨でない</label><br><span class="band" style="background:#000000"></span><code class="so-code">colors.surface</code> <code class="so-code">#000000</code> 当たった回数 0、全体の回数 1<br>根拠: <code class="so-code">css/main.css:4</code> <code class="so-code">.order-only{border:2px solid #000000}</code></li><li class="so-card"><label><input type="radio" name="v-colors.surface" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="colors.border"><b>枠線の色</b> <code class="so-code">colors.border</code><ul><li class="so-card"><label><input type="radio" name="v-colors.border" value="1">推奨でない</label><br><span class="band" style="background:#000000"></span><code class="so-code">colors.border</code> <code class="so-code">#000000</code> 当たった回数 1、全体の回数 1<br>根拠: <code class="so-code">css/main.css:4</code> <code class="so-code">.order-only{border:2px solid #000000}</code></li><li class="so-card"><label><input type="radio" name="v-colors.border" value="2">推奨でない</label><br><span class="band" style="background:#1A5FB4"></span><code class="so-code">colors.border</code> <code class="so-code">#1A5FB4</code> 当たった回数 0、全体の回数 3<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.border" value="3">推奨でない</label><br><span class="band" style="background:#FFFFFF"></span><code class="so-code">colors.border</code> <code class="so-code">#FFFFFF</code> 当たった回数 0、全体の回数 2<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.border" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="colors.error"><b>誤りを知らせる色</b> <code class="so-code">colors.error</code><ul><li class="so-card"><label><input type="radio" name="v-colors.error" value="1">推奨でない</label><br><span class="band" style="background:#1A5FB4"></span><code class="so-code">colors.error</code> <code class="so-code">#1A5FB4</code> 当たった回数 0、全体の回数 3<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.error" value="2">推奨でない</label><br><span class="band" style="background:#FFFFFF"></span><code class="so-code">colors.error</code> <code class="so-code">#FFFFFF</code> 当たった回数 0、全体の回数 2<br>根拠: <code class="so-code">css/main.css:2</code> <code class="so-code">.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}</code></li><li class="so-card"><label><input type="radio" name="v-colors.error" value="3">推奨でない</label><br><span class="band" style="background:#000000"></span><code class="so-code">colors.error</code> <code class="so-code">#000000</code> 当たった回数 0、全体の回数 1<br>根拠: <code class="so-code">css/main.css:4</code> <code class="so-code">.order-only{border:2px solid #000000}</code></li><li class="so-card"><label><input type="radio" name="v-colors.error" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="typography.body-md.fontFamily"><b>本文の書体</b> <code class="so-code">typography.body-md.fontFamily</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-typography.body-md.fontFamily" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="typography.body-md.fontSize"><b>本文の文字の大きさ</b> <code class="so-code">typography.body-md.fontSize</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-typography.body-md.fontSize" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="typography.body-md.lineHeight"><b>本文の行の高さ</b> <code class="so-code">typography.body-md.lineHeight</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-typography.body-md.lineHeight" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="typography.headline-lg.fontSize"><b>画面の題名の文字の大きさ</b> <code class="so-code">typography.headline-lg.fontSize</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-typography.headline-lg.fontSize" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="typography.headline-lg.fontWeight"><b>画面の題名の文字の太さ</b> <code class="so-code">typography.headline-lg.fontWeight</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-typography.headline-lg.fontWeight" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="rounded"><b>角の丸みの段</b> <code class="so-code">rounded</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-rounded" value="保留" checked>保留</label></li></ul></li><li class="so-card" data-choice="spacing"><b>余白の段</b> <code class="so-code">spacing</code><p>候補はありません。</p><ul><li class="so-card"><label><input type="radio" name="v-spacing" value="保留" checked>保留</label></li></ul></li></ul>
+<h2 id="parts">部品の作り</h2><p>初めの選択: 前の決定の記録にある作りは、どのまとまりに移っても、前の区分(基本、変種、画面専用、使わない)にする。前の記録にない作りだけ、回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にする。</p><div><h3>G001 button(7 回)</h3><p>勧める区分の出どころ: 画面の見た目の現状調査結果の回数</p><ul><li class="so-card" data-part="G001" data-variant="C001"><code class="so-code">button.btn</code> 3 回、1 ファイル<br><code class="so-code">src/order.html:1</code> <code class="so-code">&lt;button class=&quot;btn&quot;&gt;送信&lt;/button&gt;</code><br><label><input type="radio" name="p-G001-C001" value="基本" checked>基本</label> <label><input type="radio" name="p-G001-C001" value="変種">変種</label> <label><input type="radio" name="p-G001-C001" value="画面専用">画面専用</label> <label><input type="radio" name="p-G001-C001" value="使わない">使わない</label></li><li class="so-card" data-part="G001" data-variant="C002"><code class="so-code">button.btn.btn-small</code> 2 回、1 ファイル<br><code class="so-code">src/order.html:2</code> <code class="so-code">&lt;button class=&quot;btn btn-small&quot;&gt;戻る&lt;/button&gt;</code><br><label><input type="radio" name="p-G001-C002" value="基本">基本</label> <label><input type="radio" name="p-G001-C002" value="変種" checked>変種</label> <label><input type="radio" name="p-G001-C002" value="画面専用">画面専用</label> <label><input type="radio" name="p-G001-C002" value="使わない">使わない</label></li><li class="so-card" data-part="G001" data-variant="C003"><code class="so-code">button.btn.order-only</code> 1 回、1 ファイル<br><code class="so-code">src/order.html:3</code> <code class="so-code">&lt;button class=&quot;btn order-only&quot;&gt;注文する&lt;/button&gt;</code><br><label><input type="radio" name="p-G001-C003" value="基本">基本</label> <label><input type="radio" name="p-G001-C003" value="変種" checked>変種</label> <label><input type="radio" name="p-G001-C003" value="画面専用">画面専用</label> <label><input type="radio" name="p-G001-C003" value="使わない">使わない</label></li><li class="so-card" data-part="G001" data-variant="C004"><code class="so-code">button.ext-only</code> 1 回、1 ファイル<br><code class="so-code">src/order.html:4</code> <code class="so-code">&lt;button class=&quot;ext-only&quot;&gt;外&lt;/button&gt;</code><br><label><input type="radio" name="p-G001-C004" value="基本">基本</label> <label><input type="radio" name="p-G001-C004" value="変種" checked>変種</label> <label><input type="radio" name="p-G001-C004" value="画面専用">画面専用</label> <label><input type="radio" name="p-G001-C004" value="使わない">使わない</label></li></ul></div>
+<h2 id="sentences">文の振り分け</h2><ul><li class="so-card" data-sentence="1:1"><code class="so-code">docs/button.md:3</code> (強さの語あり)<br>塗りボタンは、原則として 1 画面に 1 つとします。<br><label><input type="radio" name="s-1:1" value="規則" checked>規則</label> <label><input type="radio" name="s-1:1" value="入れなかった決まり">入れなかった決まり</label> <label><input type="radio" name="s-1:1" value="決まりでない" disabled>決まりでない</label></li><li class="so-card" data-sentence="1:2"><code class="so-code">docs/button.md:5</code><br>ボタンは、画面の操作の入口として、見つけやすい見た目にします。<br><label><input type="radio" name="s-1:2" value="規則">規則</label> <label><input type="radio" name="s-1:2" value="入れなかった決まり">入れなかった決まり</label> <label><input type="radio" name="s-1:2" value="決まりでない" checked>決まりでない</label></li><li class="so-card" data-sentence="2:1"><code class="so-code">docs/color.md:3</code><br>本文のテキストには、Sumi-900 を使用します。<br><label><input type="radio" name="s-2:1" value="規則" checked>規則</label> <label><input type="radio" name="s-2:1" value="入れなかった決まり">入れなかった決まり</label> <label><input type="radio" name="s-2:1" value="決まりでない">決まりでない</label></li><li class="so-card" data-sentence="2:2"><code class="so-code">docs/color.md:5</code><br>Sumi-900 は #1A1A1C です。<br><label><input type="radio" name="s-2:2" value="規則">規則</label> <label><input type="radio" name="s-2:2" value="入れなかった決まり">入れなかった決まり</label> <label><input type="radio" name="s-2:2" value="決まりでない" checked>決まりでない</label></li></ul>
+<h2 id="holds">保留(選びの対象外)</h2><ul><li class="so-card">定義がリポジトリにないクラス: ext-only(<code class="so-code">src/order.html:4</code>)理由: 外の css にしか定義がない / 人が渡すもの: クラスの定義</li></ul>
+<h2>今の候補にないため、そのまま残す決定</h2><ul><li class="so-card">なし</li></ul>
+<div id="bar"><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button> <span id="msg"></span></div>
+<script>var VERSION = "c34f8c04b826";
+var FILE = "決定の選択.json";
+function canonical(sel) {
+  function sorted(x) {
+    if (Array.isArray(x)) return x.map(sorted);
+    if (x && typeof x === 'object') {
+      var o = {};
+      Object.keys(x).sort().forEach(function (k) { o[k] = sorted(x[k]); });
+      return o;
+    }
+    return x;
+  }
+  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'] }));
+}
+function fnv(s) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return ('00000000' + h.toString(16)).slice(-8);
+}
+
+function collect() {
+  var out = { '版': VERSION, '値': {}, '部品': {}, '文': {} };
+  document.querySelectorAll('[data-choice]').forEach(function (li) {
+    var v = li.querySelector('input:checked').value;
+    if (v !== '保留') out['値'][li.getAttribute('data-choice')] = v;
+  });
+  document.querySelectorAll('[data-part]').forEach(function (li) {
+    var g = li.getAttribute('data-part');
+    out['部品'][g] = out['部品'][g] || {};
+    out['部品'][g][li.getAttribute('data-variant')] = li.querySelector('input:checked').value;
+  });
+  document.querySelectorAll('[data-sentence]').forEach(function (li) {
+    out['文'][li.getAttribute('data-sentence')] = li.querySelector('input:checked').value;
+  });
+  out['確かめの印'] = fnv(canonical(out));
+  return out;
+}
+function msg(t) { document.getElementById('msg').textContent = t; }
+function download(text) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = FILE;
+  document.body.appendChild(a); a.click(); a.remove();
+  msg(FILE + ' をダウンロードした。この HTML と同じフォルダに、名前を変えずに置いてください。');
+}
+document.getElementById('save').addEventListener('click', function () {
+  var need = [];
+  document.querySelectorAll('[data-need-base]').forEach(function (sec) {
+    var checked = Array.prototype.map.call(sec.querySelectorAll('input:checked'), function (i) { return i.value; });
+    if (checked.some(function (k) { return k !== '使わない'; }) && checked.indexOf('基本') < 0) need.push(sec.getAttribute('data-need-base'));
+  });
+  if (need.length) { msg('前の基本が別のまとまりに移った ' + need.join('、') + ' の基本の作りを選んでください。'); return; }
+  var text = JSON.stringify(collect(), null, 2);
+  if (window.showSaveFilePicker) {
+    window.showSaveFilePicker({ suggestedName: FILE, types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] })
+      .then(function (h) { return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); })
+      .then(function () { msg('保存した。会話に戻って「保存した」と答えてください。'); })
+      .catch(function (e) { if (e && e.name === 'AbortError') msg('保存をやめた。'); else download(text); });
+  } else download(text);
+});
+</script>
+</body></html>

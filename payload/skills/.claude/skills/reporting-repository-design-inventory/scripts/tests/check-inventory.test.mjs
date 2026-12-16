@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { problems } from '../check-inventory.mjs';
 import { collect } from '../collect-inventory.mjs';
-import { writeFixture } from '../make-sample.mjs';
+import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -31,4 +31,12 @@ test('集めたあとにファイルを変えると、sha256 の違いを見つ�
   const a = inv();
   fs.appendFileSync(path.join(p, 'src/order.html'), '\n');
   assert.ok(problems(p, a).some((m) => m.includes('sha256')));
+});
+
+test('部品の仕組みのタグを教えて集めた画面の見た目の現状調査結果.json も合い、拾うタグにないタグの印は見つける', () => {
+  const d = writeMechanismFixture(writeFixture(path.join(tmp, 'mech')));
+  const r = collect(d, '2026-01-15T09:00', { タグ: ['ui_button'], 文書: '' });
+  assert.deepEqual(problems(d, r), []);
+  r.部品の仕組みのタグ.拾うタグ = [];
+  assert.ok(problems(d, r).some((x) => x.includes('拾うタグにない')));
 });

@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collect } from '../collect-inventory.mjs';
-import { writeFixture } from '../make-sample.mjs';
+import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 import { buildHtml } from '../build-report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -112,4 +112,66 @@ test('画面のファイルがないときは、終了コード 1 と標準エ�
   const r = spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, d, '2026-01-15T09:00'], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+});
+
+// 部品の仕組みのタグを持つ架空のプロジェクト。
+const mechanismProject = (name) => {
+  const d = writeFixture(path.join(tmp, name));
+  writeMechanismFixture(d);
+  return d;
+};
+const names = (r) => r.部品.map((p) => `${p.タグ}${p.種類の属性 ? `[${Object.entries(p.種類の属性).map(([k, v]) => `${k}=${v}`).join(',')}]` : ''}.${p.クラス.join('.')}`);
+
+test('教えた部品の仕組みのタグは、タグと種類の属性とクラスを持つ部品として拾う', () => {
+  const r = collect(mechanismProject('mech1'), '2026-01-15T09:00', { タグ: ['ui_button', 'ui_input'], 文書: '' });
+  const got = names(r);
+  for (const want of ['ui_button[type=primary].btn-main', 'ui_button[type=secondary].', 'ui_input[type=text].']) assert.ok(got.includes(want), want);
+  assert.deepEqual(r.部品の仕組みのタグ, { 教えられたタグ: ['ui_button', 'ui_input'], 文書: null, 拾うタグ: ['ui_button', 'ui_input'] });
+  assert.equal(r.部品.find((p) => p.タグ === 'ui_input').仕組みのタグ, true);
+  assert.deepEqual(r.部品のまとまり.filter((g) => g.タグ === 'ui_button').map((g) => g.変種.length), [2], '種類の属性だけが違う ui_button は、1 つのまとまりにする');
+});
+
+test('教えないときは、部品の仕組みのタグを拾わない', () => {
+  const r = collect(mechanismProject('mech2'), '2026-01-15T09:00');
+  assert.ok(!names(r).some((n) => n.startsWith('ui_')));
+  assert.deepEqual(r.部品の仕組みのタグ, { 教えられたタグ: [], 文書: null, 拾うタグ: [] });
+});
+
+test('開始タグの中にテンプレートのタグを持つ要素と、そのクラスを拾う', () => {
+  const r = collect(mechanismProject('mech3'), '2026-01-15T09:00');
+  const th = r.部品.find((p) => p.タグ === 'th' && p.クラス.join() === 'cell');
+  assert.ok(th);
+  assert.match(th.出現[0].引用, /^<th class="cell" <%= attr\("id", 'h1'\) %>>/);
+});
+
+test('開発標準の文書から読み取ったタグを拾い、文書の読み取れない理由は保留と JSON の欄に出す', () => {
+  const d = mechanismProject('mech4');
+  const ok = collect(d, '2026-01-15T09:00', { タグ: [], 文書: 'docs/development-standard.md' });
+  assert.deepEqual(ok.部品の仕組みのタグ.拾うタグ, ['ui_button', 'ui_input']);
+  assert.equal(ok.部品の仕組みのタグ.文書.読み取れない理由, null);
+  assert.ok(names(ok).includes('ui_input[type=text].'));
+  fs.writeFileSync(path.join(d, 'docs', 'plain.md'), '# 開発標準\n\nボタンは青にする。\n');
+  for (const [doc, why] of [['docs/plain.md', /名前が書かれていない/], ['docs/ない.md', /文書がない/]]) {
+    const r = collect(d, '2026-01-15T09:00', { タグ: [], 文書: doc });
+    assert.deepEqual(r.部品の仕組みのタグ.拾うタグ, []);
+    assert.match(r.部品の仕組みのタグ.文書.読み取れない理由, why);
+    assert.ok(r.保留.some((h) => h.種類 === '部品の仕組みのタグを読み取れない文書' && h.何が.endsWith(doc)));
+    assert.ok(!names(r).some((n) => n.startsWith('ui_')));
+    assert.ok(buildHtml(r).includes('部品の仕組みのタグを読み取れませんでした'));
+  }
+});
+
+test('コマンドは、4 つ目の引数のタグの配列と、5 つ目の引数の文書を読み、読み取れない理由を標準出力に出す', () => {
+  const d = mechanismProject('mech5');
+  const out = path.join(tmp, 'mech5-out');
+  fs.mkdirSync(out);
+  const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, out, '2026-01-15T09:00', ...a], { encoding: 'utf8' });
+  const a = run('["ui_button"]', '');
+  assert.equal(a.status, 0);
+  assert.deepEqual(JSON.parse(a.stdout).拾うタグ, ['ui_button']);
+  assert.equal(JSON.parse(a.stdout).部品の仕組みのタグを読み取れない理由, null);
+  const b = run('[]', 'docs/ない.md');
+  assert.match(JSON.parse(b.stdout).部品の仕組みのタグを読み取れない理由, /文書がない/);
+  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, out], { encoding: 'utf8' }).status, 2);
+  assert.equal(run('["壊れた').status, 2);
 });

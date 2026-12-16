@@ -1,0 +1,79 @@
+---
+version: alpha
+name: sample-project
+description: ボタン、色を元にした、sample-project の画面のデザインの決まり
+colors:
+  primary: "#1A5FB4"
+  on-primary: "#FFFFFF"
+  text: "#1A1A1C"
+omitted:
+  - section: typography
+    reason: ルールの文書に値がない
+  - section: rounded
+    reason: ルールの文書に値がない
+  - section: spacing
+    reason: ルールの文書に値がない
+  - section: components
+    reason: ルールの文書に値がない
+---
+
+# sample-project のデザインの決まり
+
+## Overview
+
+ボタンは、画面の操作の入口として、見つけやすい見た目にします。
+
+## Colors
+
+### Colors-01: 本文の文字の色は `colors.text` とする
+- 出典: S2 「本文のテキストには、Sumi-900 を使用します。」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: `color: #1A1A1C;`
+- 違反の例: `color: #333333;`
+
+## Typography
+
+規則なし
+
+## Layout
+
+規則なし
+
+## Elevation & Depth
+
+規則なし
+
+## Shapes
+
+規則なし
+
+## Motion
+
+規則なし
+
+## Components
+
+### Components-01: 塗りのボタンは、1 つの画面に 1 つとする
+- 出典: S1 「塗りボタンは、原則として 1 画面に 1 つとします。」
+- 重さ: できれば直す
+- 確かめる場所: 画面
+- 合格の例: 塗りのボタン 1 つと、枠線のボタン 2 つの画面
+- 違反の例: 塗りのボタンが 3 つ並ぶ画面
+
+### Components-02: button の部品 G001 は、対象を `button.btn`、`button.btn.btn-small`、`button.btn.order-only`、`button.ext-only` に当たる要素だけとし、そのどれかの作りにする
+- 出典: S3 「D3: button の部品 G001」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: `<button class="btn">`
+- 違反の例: `<button style="color:red">`
+
+## Accessibility
+
+規則なし
+
+## Sources
+
+- S1: ボタン(場所: docs/button.md、version: 0aa0c1708ede536c26e33574672d4935d73aa712b266e11558571764c28f0f78)
+- S2: 色(場所: docs/color.md、version: 919ec1ee6c22a65710179fc466a30e8271a3b82ff177deca39a82285fc09b44c)
+- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.md、version: e027d1ce093da497df0a104b80571a8f7cf66485350ba83facfebb850e3d77ac)

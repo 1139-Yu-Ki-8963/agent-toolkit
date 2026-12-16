@@ -2,7 +2,7 @@
 // 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を作って見本にする(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: 同じフォルダの SKILL.md の題名(collect-inventory.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
-// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクトと、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、.gitignore、<見本のフォルダ>/完了の報告.txt
+// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input を教えて流す)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、.gitignore、<見本のフォルダ>/完了の報告.txt
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を作れなかった。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,6 +81,25 @@ name: sample-shop
 `,
 };
 
+// 部品の仕組みのタグ(ui_button、ui_input)を持つテンプレートと、それを説明する開発標準の文書。見本とテストが、教えたときだけ拾う確かめに使う。
+export const MECHANISM_FILES = {
+  'src/shop.erb': `<ui_button type="primary" class="btn-main"/>
+<ui_button type="secondary"></ui_button>
+<ui_input type="text"></ui_input>
+<table><tr><th class="cell" <%= attr("id", 'h1') %>>名前</th></tr></table>
+`,
+  'docs/development-standard.md': `# 開発標準\n\n部品の仕組みのタグは、次の 2 つとする。\n\n- \`ui_button\`\n- \`ui_input\`\n`,
+};
+
+export function writeMechanismFixture(dir) {
+  for (const [rel, text] of Object.entries(MECHANISM_FILES)) {
+    const f = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+  }
+  return dir;
+}
+
 export function writeFixture(dir) {
   for (const [rel, text] of Object.entries(FILES)) {
     const f = path.join(dir, rel);
@@ -99,10 +118,10 @@ export function reportSample() {
 
 function main(argv) {
   if (argv.length !== 1 || !argv[0]) { console.error('引数が足りない。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。'); return 2; }
-  const project = writeFixture(path.join(path.resolve(argv[0]), 'project'));
+  const project = writeMechanismFixture(writeFixture(path.join(path.resolve(argv[0]), 'project')));
   const out = path.join(project, 'design-inventory-results', '2026-01-15-0900');
   const run = (name, ...a) => spawnSync(process.execPath, [path.join(HERE, name), ...a], { encoding: 'utf8' });
-  for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00'], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
+  for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', '["ui_button","ui_input"]', ''], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
     const r = run(name, ...a);
     if (r.status !== 0) { console.error(r.stderr); return 1; }
   }

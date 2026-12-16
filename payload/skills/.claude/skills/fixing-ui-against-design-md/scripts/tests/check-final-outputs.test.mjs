@@ -37,6 +37,18 @@ try {
     '| 一覧 | ファイル | `<出力先>/一覧.md`(列「A \\| B」を持つ) | いいえ |', '',
   ].join('\n'));
   assert.equal(run(piped, work, '出力先=out').status, 1, '見分け方に \\| を含む行で、ファイルがないときは 1');
+  const outsideSkill = path.join(tmp, 'SKILL-outside.md');
+  fs.writeFileSync(outsideSkill, [
+    '### 最終出力', '', '| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |', '|---|---|---|---|',
+    '| 結果のフォルダ | フォルダ | `<出力先>/`(直下に `一覧.md`、`回-*` だけがある) | いいえ |',
+    '| 結果の置き場の .gitignore | 表の外(別のスキルが書く) | `.gitignore` | はい |', '',
+  ].join('\n'));
+  const res = path.join(tmp, 'res');
+  fs.mkdirSync(path.join(res, 'out'), { recursive: true });
+  for (const f of ['一覧.md', '回-1', '.gitignore']) fs.writeFileSync(path.join(res, 'out', f), 'x\n');
+  assert.equal(run(outsideSkill, res, '出力先=out').status, 0, '表の外の行と、* を持つ名前に当たるファイルだけのときは 0');
+  fs.writeFileSync(path.join(res, 'out', 'メモ.md'), 'x\n');
+  assert.equal(run(outsideSkill, res, '出力先=out').status, 1, '表の外の行にも名前にも当たらないファイルがあるときは 1');
   console.log('check-final-outputs.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

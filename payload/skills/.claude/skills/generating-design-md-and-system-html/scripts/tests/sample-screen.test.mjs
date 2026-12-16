@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// 目的: sample-screen.mjs が、見本の画面のひな形の役と固定の表の役が一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の印が出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその印が出ることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の sample-screen.mjs と、スキルの assets/見本の画面.html
+// 書くもの: なし
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TOKEN_USES, renderScreen, standardTag, varName } from '../sample-screen.mjs';
+
+const part = (id, tag, group, builds) => ({ id, tag, group, builds, evidence: 'a:1' });
+const value = (id, token, v) => ({ id, role: 'r', token, value: v, evidence: 'a:1', count: 1 });
+
+test('ひな形の役と、固定の表の役が、同じ集まりである', () => {
+  const roles = [...fs.readFileSync(SCREEN_FILE, 'utf8').matchAll(/\{\{(?:open:|close:)?([a-z-]+)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(roles)].sort(), Object.keys(ROLES).sort());
+});
+
+test('決めた値は変数になり、基本の作りの部品はクラスと部品の番号を持つ', () => {
+  const r = renderScreen({ decisions: { values: [value('D1', 'colors.primary', '#1A5FB4')], parts: [part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '基本' }, { build: 'button.btn.btn-small', kind: '変種' }])] }, inventory: { 部品: [], クラス: { btn: { 定義がある: true } } } });
+  assert.match(r.css, new RegExp(`${varName('colors.primary')}:#1A5FB4`));
+  assert.match(r.html, /<button class="btn" type="button" data-ds-role="search-submit" data-ds-state="決めた" data-ds-part="D2">検索<\/button>/);
+  assert.equal(r.slots.filter((s) => s.tag === 'button' && s.part === 'D2').length, 6);
+  const primary = r.tokenRows.find((t) => t.token === 'colors.primary');
+  assert.deepEqual([primary.state, primary.value], ['決めた', '#1A5FB4']);
+  assert.equal(r.tokenRows.find((t) => t.token === 'colors.text').state, MARK_UNDECIDED);
+});
+
+test('基本の作りがない部品と部品の決定がないタグは、中立の見た目で描き、決めていないの印を同じタグに 1 つ付ける', () => {
+  const r = renderScreen({ decisions: { values: [], parts: [part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '変種' }])] }, inventory: {} });
+  assert.equal(r.slots.every((s) => s.state === MARK_UNDECIDED), true);
+  const marks = [...r.html.matchAll(/data-ds-mark="決めていない"/g)].length;
+  assert.equal(marks, new Set(r.slots.map((s) => s.tag)).size);
+  assert.doesNotMatch(r.html, /class="btn"/);
+  assert.match(r.html, /<table data-ds-role="list-table"/);
+});
+
+test('定義のないクラスだけの基本の作りと、部品の仕組みのタグには、外の仕組みの CSS で決まる印が出る', () => {
+  const inv = { 部品: [{ タグ: 'ui_button', クラス: ['btn-main'], 仕組みのタグ: true }], クラス: { 'x-field': { 定義がある: false }, 'btn-main': { 定義がある: true } } };
+  const r = renderScreen({ decisions: { values: [], parts: [part('D3', 'input', 'G002', [{ build: 'input.x-field', kind: '基本' }]), part('D4', 'ui_button', 'G003', [{ build: 'ui_button.btn-main', kind: '基本' }])] }, inventory: inv });
+  assert.match(r.html, /<input class="x-field" type="text" data-ds-role="search-text" data-ds-state="見た目は外の仕組みの CSS で決まる"/);
+  assert.match(r.html, /<ui_button class="btn-main" type="button" data-ds-role="toolbar-back" data-ds-state="見た目は外の仕組みの CSS で決まる" data-ds-part="D4">戻る<\/ui_button>/);
+  assert.match(r.html, new RegExp(`data-ds-mark="${MARK_EXTERNAL}"`));
+});
+
+test('部品の仕組みのタグの名前は、固定の表で標準のタグに対応する', () => {
+  assert.equal(standardTag('button'), 'button');
+  assert.equal(standardTag('ui_button'), 'button');
+  assert.equal(standardTag('x-select'), 'select');
+  assert.equal(standardTag('x-date-input'), 'input');
+  assert.equal(standardTag('x-unknown'), null);
+});
+
+test('固定の表のトークンは、変数の名前と使う場所を持つ', () => {
+  for (const [token, use] of TOKEN_USES) { assert.match(varName(token), /^--ds-[A-Za-z0-9-]+$/); assert.ok(use.length > 0); }
+});
+
+test('影の値の決定は、メッセージの欄の box-shadow の変数になる', () => {
+  const r = renderScreen({ decisions: { values: [value('D5', 'elevation.sm', '0 1px 2px #000000')], parts: [] }, inventory: {} });
+  assert.match(r.css, /--ds-elevation-sm:0 1px 2px #000000/);
+  assert.match(r.css, /box-shadow:var\(--ds-elevation-sm,none\)/);
+  assert.equal(r.tokenRows.find((t) => t.token === 'elevation.sm').state, '決めた');
+});

@@ -30,3 +30,26 @@ test('読み込みは、link と script と css とパッケージの import を
   assert.deepEqual(parseMarkup('<link rel="stylesheet" href="a.css"><script src="b.js"></script>', '.html').読み込み.map((l) => l.種類), ['stylesheet', 'script']);
   assert.deepEqual(parseMarkup("import a from './a';\nimport 'x.css';\nconst b = require('pkg');\n", '.js').読み込み.map((l) => `${l.種類}:${l.先}`), ['stylesheet:x.css', 'import:pkg']);
 });
+
+const tagsOf = (text, ext, taught) => parseMarkup(text, ext, taught).要素.map((e) => `${e.tag}:${classesFrom(e, ext).classes.join(' ')}`);
+
+test('開始タグの中にテンプレートのタグを持つ要素と、そのクラスを読む', () => {
+  assert.deepEqual(tagsOf('<th class="cell" <%= attr %>>名前</th>', '.erb'), ['th:cell']);
+  assert.deepEqual(tagsOf('<th <%= attr("id", \'x\') %> class="cell">名前</th>', '.erb'), ['th:cell']);
+  assert.deepEqual(tagsOf('<th<%= attr %> class="cell">名前</th>', '.erb'), ['th:cell']);
+  assert.deepEqual(tagsOf('<th class="cell" <c:if test="${a}">hidden</c:if>>名前</th>', '.jsp').filter((x) => x.startsWith('th:')), ['th:cell']);
+  assert.deepEqual(tagsOf('<th class="cell" <#if x>hidden</#if>>名前</th>', '.ftl'), ['th:cell']);
+});
+
+test('テンプレートのタグの中の引用符で、クラスの値を切らない', () => {
+  assert.deepEqual(tagsOf('<th class="cell {% if x == "y" %}on{% endif %}">名前</th>', '.html'), ['th:cell']);
+  assert.deepEqual(tagsOf('<th class="cell <%= x == "y" ? "on" : "off" %>" <%= attr %>>名前</th>', '.erb'), ['th:cell']);
+  assert.deepEqual(tagsOf('<th class="cell {{ t("x") }}">名前</th>', '.hbs'), ['th:cell']);
+});
+
+test('教えた部品の仕組みのタグだけを、名前の形に関わらず要素にする', () => {
+  const text = '<ui_button type="primary" class="btn-main"/>\n<ui_input type="text"></ui_input>\n';
+  assert.deepEqual(tagsOf(text, '.erb'), []);
+  assert.deepEqual(tagsOf(text, '.erb', ['ui_button', 'ui_input']), ['ui_button:btn-main', 'ui_input:']);
+  assert.equal(parseMarkup(text, '.erb', ['ui_button']).要素[0].仕組み, true);
+});

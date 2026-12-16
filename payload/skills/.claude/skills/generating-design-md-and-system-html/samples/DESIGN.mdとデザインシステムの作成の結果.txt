@@ -1,0 +1,4 @@
+DESIGN.md を書きました。規則は 3 件です。DESIGN.md: DESIGN.md
+デザインシステムの HTML: design-system-results/2026-12-04-1030/デザインシステム.html
+DESIGN.md に入れなかった決まり: 0 件
+次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。

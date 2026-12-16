@@ -137,12 +137,6 @@ const relProject = (project, p) => {
   const r = path.posix.relative(slash(project), s);
   return r.startsWith('..') || path.posix.isAbsolute(r) ? s : r;
 };
-const relDir = (dir, p) => {
-  const s = slash(p);
-  if (!path.posix.isAbsolute(s)) return s;
-  const r = path.posix.relative(slash(dir), s);
-  return r.startsWith('..') ? s : r;
-};
 
 const placeKey = (f) => (f.file ? `${f.file}:${f.line}` : String(f.url ?? ''));
 const asArray = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
@@ -236,7 +230,8 @@ function findingBlock(f, model, st) {
 function placeText(f, model, extra) {
   if (!('url' in f)) return inline(`${f.file}:${f.line}`);
   const widths = asArray(f.width);
-  const photos = asArray(f.photo).map((p) => relDir(model.dir, p));
+  // 写真は、一覧を書き終えるときに消す一時フォルダにあるので、写真のファイルの名前だけを書く。
+  const photos = asArray(f.photo).map((p) => `写真/${path.posix.basename(slash(p))}`);
   const parts = [`URL ${f.url}`, `幅 ${joinList(widths)}`, `写真 ${joinList(photos)}`];
   if (f.selector) parts.push(`部品 ${inline(f.selector)}`);
   if (f.file) parts.push(f.file_guessed === true ? `推し量ったファイル ${inline(`${f.file}:${f.line}`)}(推測)` : `ファイル ${inline(`${f.file}:${f.line}`)}`);
@@ -414,7 +409,7 @@ ${SKILL_OUTPUT_CSS}
 nav{width:300px;flex:none;border-right:1px solid var(--so-line);background:var(--so-surface);padding:var(--so-space-md) var(--so-space-sm);overflow:auto}
 nav a{display:flex;align-items:center;min-height:44px}
 nav a.sub{margin-left:var(--so-space-lg);color:var(--so-sub)}
-main{flex:1;min-width:0;padding:var(--so-space-xl) var(--so-space-3xl) 60px}
+main{flex:1;min-width:0;padding:var(--so-space-xl) var(--so-space-3xl) var(--so-space-3xl)}
 main section{display:none;max-width:960px}
 main section.on{display:block}
 h2{margin:0 0 var(--so-space-md)}h3{margin:var(--so-space-lg) 0 var(--so-space-xs)}
@@ -424,7 +419,7 @@ ul{padding-left:var(--so-space-xl)}li{margin:var(--so-space-xs) 0}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
 input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg)}
 select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-surface);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
-#msg{margin-top:var(--so-space-md);font-weight:600}#msg.err{color:var(--so-fix)}
+#msg{margin-top:var(--so-space-md);font-weight:var(--so-weight-h3)}#msg.err{color:var(--so-fix)}
 @media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
 `;
 

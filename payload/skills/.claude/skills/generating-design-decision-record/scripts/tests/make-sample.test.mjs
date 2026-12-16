@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// 目的: make-sample.mjs が、結果のフォルダと決定の記録の見本を書き、書くファイルが最終出力の表のものだけで、途中のファイルを残さず、2 回流しても同じ中身を書き、samples/ の見本と同じ中身になることと、見本のフォルダがないときに終了コード 2 になることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の make-sample.mjs と、scripts/tests/sample/ のファイル、スキルのフォルダの samples/
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseRecord, recordProblems } from '../decision-record.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'make-sample.mjs');
+const finalOutputs = path.join(here, '..', 'check-final-outputs.mjs');
+const skillDir = path.join(here, '..', '..');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const RESULT = 'design-decision-results/2026-12-04-1030';
+const read = (d) => Object.fromEntries(['DESIGN.mdの決定の記録.md', `${RESULT}/.gitignore`, `${RESULT}/決定の選択.html`, `${RESULT}/決定の選択.json`].map((f) => [f, fs.readFileSync(path.join(d, 'sample-project', f), 'utf8')]));
+
+test('結果のフォルダと決定の記録の見本を書き、2 回流しても同じ中身', () => {
+  const a = path.join(tmp, 'a');
+  const b = path.join(tmp, 'b');
+  assert.equal(spawnSync(process.execPath, [script, a], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnSync(process.execPath, [script, b], { encoding: 'utf8' }).status, 0);
+  const x = read(a);
+  assert.deepEqual(x, read(b));
+  assert.deepEqual(recordProblems(parseRecord(x['DESIGN.mdの決定の記録.md'])), []);
+  assert.equal(x[`${RESULT}/.gitignore`], '*\n');
+});
+
+test('結果のフォルダの直下は、決定の選択.html と決定の選択.json と .gitignore だけで、最終出力の表と合う', () => {
+  const a = path.join(tmp, 'a');
+  assert.deepEqual(fs.readdirSync(path.join(a, 'sample-project', RESULT)).sort(), ['.gitignore', '決定の選択.html', '決定の選択.json']);
+  const skill = path.join(skillDir, 'SKILL.md');
+  const r = spawnSync(process.execPath, [finalOutputs, skill, path.join(a, 'sample-project'), `プロジェクトのフォルダ=${path.join(a, 'sample-project')}`, `結果のフォルダ=${path.join(a, 'sample-project', RESULT)}`], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('samples/ の見本は、見本を作るコマンドの出力と同じ中身', () => {
+  const x = read(path.join(tmp, 'a'));
+  assert.equal(fs.readFileSync(path.join(skillDir, 'samples', '決定の記録.txt'), 'utf8'), x['DESIGN.mdの決定の記録.md']);
+  assert.equal(fs.readFileSync(path.join(skillDir, 'samples', '決定の選択.html'), 'utf8'), x[`${RESULT}/決定の選択.html`]);
+});
+
+test('見本のフォルダがないときは、終了コード 2 と中止の 2 行', () => {
+  const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+});

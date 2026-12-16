@@ -25,7 +25,7 @@ const run = (text) => {
   return { ...r, out, json: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
 };
 const lastLine = (s) => JSON.parse(s.trim().split('\n').at(-1));
-const STOP_NEXT = 'ユーザーが次にすること: generating-design-md-from-inventory で DESIGN.md を作り直してから、もう一度依頼する。';
+const STOP_NEXT = 'ユーザーが次にすること: generating-design-decision-record で決めてから、generating-design-md-and-system-html で DESIGN.md を作り直して、もう一度依頼する。';
 
 const FRONT = `---
 version: alpha

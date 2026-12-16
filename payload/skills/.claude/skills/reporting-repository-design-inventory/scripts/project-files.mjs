@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 export const UI_EXTS = new Set(['.html', '.htm', '.xhtml', '.jsx', '.tsx', '.vue', '.svelte', '.astro', '.js', '.ts', '.mjs', '.cjs', '.css', '.scss', '.sass', '.less', '.php', '.erb', '.ejs', '.hbs', '.twig', '.jsp', '.cshtml']);
 export const CSS_EXTS = new Set(['.css', '.scss', '.sass', '.less']);
 export const DOC_EXTS = new Set(['.md', '.mdx', '.txt', '.adoc', '.rst']);
-export const RESULT_DIRS = new Set(['design-inventory-results', 'design-system-results', 'design-md-results', 'ui-check-results']);
+export const RESULT_DIRS = new Set(['design-inventory-results', 'design-system-results', 'design-md-results', 'design-decision-results', 'ui-check-results']);
 // 依存の物と作った物のフォルダは、画面のファイルと文書の両方を外す。
 export const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__pycache__', '.next', '.nuxt', 'vendor', 'coverage', '.claude', ...RESULT_DIRS]);
 // 画面が読み込まない見本とテストのフォルダは、画面のファイルだけを外し、文書の候補は探す。
@@ -25,7 +25,7 @@ export function isSecret(name) {
   return /^\.env/.test(name) || /\.(pem|key|p12|pfx)$/i.test(name) || /^id_(rsa|ed25519|ecdsa|dsa)/.test(name) || /^credentials/i.test(name);
 }
 
-// generating-design-system-html/scripts/find-inputs.mjs の SKIP、listFiles、findCss と同じ中身。読む側と同じ順で読み込みの先を探すため、変えない。
+// 作るスキル generating-design-md-and-system-html のスクリプトが持つ SKIP、listFiles、findCss と同じ中身。読む側と同じ順で読み込みの先を探すため、変えない。
 // プロジェクトの中の、node_modules と .git と結果のフォルダを除くすべてのファイル(プロジェクトからの相対パス、名前の順)。
 const SKIP = new Set(['node_modules', '.git', 'design-inventory-results', 'design-system-results']);
 function listFiles(root, rel = '') {

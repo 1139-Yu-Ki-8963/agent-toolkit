@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いて「決めていない」の印を付け、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)は「見た目は外の仕組みの CSS で決まる」の印を付ける
+// 引数: なし(部品。実行しない)
+// 読むもの: スキルの assets/見本の画面.html
+// 書くもの: なし
+// 終了コード: なし
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBuild } from './sample-parts.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const SCREEN_FILE = path.join(HERE, '..', 'assets', '見本の画面.html');
+export const MARK_UNDECIDED = '決めていない';
+export const MARK_EXTERNAL = '見た目は外の仕組みの CSS で決まる';
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// タグと部品の役の固定の表。役は、見本の画面のひな形の {{役|文言}} の名前と同じにする。
+export const ROLES = {
+  title: { tag: 'h1', label: '画面の題名' },
+  'toolbar-back': { tag: 'button', attrs: { type: 'button' }, label: 'ツールバーの戻るボタン' },
+  'toolbar-print': { tag: 'button', attrs: { type: 'button' }, label: 'ツールバーの印刷ボタン' },
+  'search-text': { tag: 'input', attrs: { type: 'text' }, label: '検索条件のテキストボックス' },
+  'search-select': { tag: 'select', label: '検索条件のセレクト' },
+  'search-date': { tag: 'input', attrs: { type: 'date' }, label: '検索条件の日付' },
+  'search-submit': { tag: 'button', attrs: { type: 'button' }, label: '検索ボタン' },
+  'search-clear': { tag: 'button', attrs: { type: 'button' }, label: 'クリアボタン' },
+  message: { tag: 'div', neutral: 'ds-message', label: 'メッセージの欄' },
+  'list-table': { tag: 'table', label: '一覧の表' },
+  'th-text': { tag: 'th', label: '一覧の見出し(文字の列)' },
+  'th-number': { tag: 'th', label: '一覧の見出し(数値の列)' },
+  'th-date': { tag: 'th', label: '一覧の見出し(日付の列)' },
+  'td-text': { tag: 'td', label: '一覧のセル(文字の列)' },
+  'td-number': { tag: 'td', label: '一覧のセル(数値の列)' },
+  'td-date': { tag: 'td', label: '一覧のセル(日付の列)' },
+  'pager-link': { tag: 'a', attrs: { href: '#' }, label: 'ページ送りのリンク' },
+  'action-submit': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の登録ボタン' },
+  'action-back': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の戻るボタン' },
+};
+const STANDARD = new Set(['h1', 'button', 'input', 'select', 'div', 'table', 'th', 'td', 'a']);
+// 部品の仕組みのタグ(標準のタグでないタグ)の名前から、見本の画面の標準のタグへ対応させる固定の表。
+const TAG_HINTS = [[/button|btn/i, 'button'], [/select/i, 'select'], [/date|input|text|field/i, 'input'], [/table/i, 'table'], [/(^|[-_])th|head/i, 'th'], [/(^|[-_])td|cell/i, 'td'], [/link|anchor/i, 'a'], [/title|heading/i, 'h1'], [/message|alert|notice/i, 'div']];
+export const standardTag = (tag) => { const t = String(tag).toLowerCase(); return STANDARD.has(t) ? t : TAG_HINTS.find(([re]) => re.test(t))?.[1] ?? null; };
+
+// 決めた値のうち、見本の画面の中立の見た目が使うもの(トークンと、使う場所の文)。
+export const TOKEN_USES = [
+  ['colors.primary', 'ボタンの背景とリンクの色'],
+  ['colors.on-primary', 'ボタンの文字の色'],
+  ['colors.text', '本文の文字の色'],
+  ['colors.surface', '画面の背景の色'],
+  ['colors.border', '入力欄と表の枠線の色'],
+  ['colors.error', 'メッセージの欄の枠線の色(誤りを知らせる色)'],
+  ['typography.body-md.fontFamily', '本文の書体'],
+  ['typography.body-md.fontSize', '本文の文字の大きさ'],
+  ['typography.body-md.lineHeight', '本文の行の高さ'],
+  ['typography.headline-lg.fontSize', '画面の題名の文字の大きさ'],
+  ['typography.headline-lg.fontWeight', '画面の題名の文字の太さ'],
+  ['spacing.sm', '部品どうしの間の余白'],
+  ['spacing.md', '入力欄とセルの内側の余白'],
+  ['rounded.sm', 'ボタンと入力欄の角'],
+  ['rounded.md', 'メッセージの欄の角'],
+  ['elevation.sm', 'メッセージの欄の影'],
+];
+export const varName = (token) => `--ds-${token.replace(/\./g, '-')}`;
+const v = (token, fallback) => `var(${varName(token)},${fallback})`;
+
+// 見本の画面の、中立の見た目。:where で優先度を下げ、プロジェクトの css とクラスの指定が勝つようにする。決めた値は、変数で入る。
+export function baseCss() {
+  return `:where(body){margin:0;padding:${v('spacing.md', '16px')};background:${v('colors.surface', '#ffffff')};color:${v('colors.text', '#333333')};font-family:${v('typography.body-md.fontFamily', 'sans-serif')};font-size:${v('typography.body-md.fontSize', '14px')};line-height:${v('typography.body-md.lineHeight', '1.5')}}
+:where(h1){margin:0 0 ${v('spacing.sm', '8px')};font-size:${v('typography.headline-lg.fontSize', '22px')};font-weight:${v('typography.headline-lg.fontWeight', 'bold')}}
+:where(.ds-toolbar,.ds-search-actions,.ds-actions,.ds-pager){display:flex;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
+:where(.ds-field){display:flex;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
+:where(button){padding:${v('spacing.sm', '8px')} ${v('spacing.md', '16px')};border:1px solid ${v('colors.border', '#9ca3af')};border-radius:${v('rounded.sm', '2px')};background:${v('colors.primary', '#e5e7eb')};color:${v('colors.on-primary', '#374151')};font:inherit}
+:where(input,select){padding:${v('spacing.sm', '8px')};border:1px solid ${v('colors.border', '#9ca3af')};border-radius:${v('rounded.sm', '2px')};font:inherit}
+:where(a){color:${v('colors.primary', '#374151')}}
+:where(table){border-collapse:collapse;width:100%;margin:${v('spacing.sm', '8px')} 0}
+:where(th,td){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.border', '#d1d5db')};text-align:left}
+:where(.ds-message){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.error', '#d1d5db')};border-radius:${v('rounded.md', '2px')};box-shadow:${v('elevation.sm', 'none')}}
+.ds-mark{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #6b7280;background:#f3f4f6;color:#374151;font:12px/1.6 sans-serif;white-space:nowrap}
+.ds-mark-row{margin:4px 0}
+`;
+}
+
+// 決めた値の変数の宣言。決めたトークンだけを書く。
+export function varsCss(values) {
+  return `:root{${values.map((d) => `${varName(d.token)}:${String(d.value).replace(/[;{}<>\\]/g, '')}`).join(';')}}`;
+}
+
+// 部品の決定から、タグごとの「基本の作りを持つ部品」を選ぶ。同じタグ(の対応先)に 2 つ以上のまとまりがあるときは、まとまりの番号が小さい方とする。
+function partFor(std, parts) {
+  return parts
+    .filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本'))
+    .sort((a, b) => Number(a.group.slice(1)) - Number(b.group.slice(1)))[0] ?? null;
+}
+
+// 見本の画面を描く。decisions は parseDecisions の結果、inventory は画面の見た目の現状調査結果の中身。
+export function renderScreen({ decisions, inventory, template = fs.readFileSync(SCREEN_FILE, 'utf8') }) {
+  const parts = decisions?.parts ?? [];
+  const invParts = inventory?.['部品'] ?? [];
+  const classInfo = inventory?.['クラス'] ?? {};
+  const slots = [];
+  const marked = new Set();
+  const decide = (std) => {
+    const part = partFor(std, parts);
+    if (!part) return { state: MARK_UNDECIDED, part: null, build: null };
+    const build = part.builds.find((b) => b.kind === '基本');
+    const pb = parseBuild(build.build);
+    const mechanism = invParts.some((c) => String(c['タグ']).toLowerCase() === part.tag.toLowerCase() && c['仕組みのタグ'] === true);
+    const undefinedOnly = pb.classes.length > 0 && pb.classes.every((c) => classInfo[c]?.['定義がある'] === false);
+    return { state: mechanism || undefinedOnly ? MARK_EXTERNAL : '決めた', part, build, pb };
+  };
+  const element = (role, content, closeOnly) => {
+    const spec = ROLES[role];
+    if (!spec) throw new Error(`見本の画面のひな形の役 ${role} が、固定の表にない`);
+    const d = decide(spec.tag);
+    const tag = d.part && standardTag(d.part.tag) !== d.part.tag.toLowerCase() ? d.part.tag.toLowerCase() : spec.tag;
+    if (closeOnly) return `</${tag}>`;
+    const attrs = { ...(spec.attrs ?? {}) };
+    const classes = [...(spec.neutral ? [spec.neutral] : []), ...(d.pb ? d.pb.classes : [])];
+    for (const a of d.pb?.attrs ?? []) attrs[a.name] = a.value;
+    const attrText = Object.entries(attrs).map(([k, val]) => (val === null ? ` ${k}` : ` ${k}="${esc(val)}"`)).join('');
+    const data = ` data-ds-role="${role}" data-ds-state="${esc(d.state)}"${d.part ? ` data-ds-part="${d.part.id}"` : ''}`;
+    const cls = classes.length ? ` class="${esc(classes.join(' '))}"` : '';
+    slots.push({ role, tag: spec.tag, state: d.state, part: d.part?.id ?? null, build: d.build?.build ?? null });
+    // 印は、同じタグの最初の部品だけに付ける。
+    const key = `${spec.tag}|${d.state}`;
+    const needMark = d.state !== '決めた' && !marked.has(key);
+    if (needMark) marked.add(key);
+    const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(d.state)}</span>` : '';
+    return { tag, open: `<${tag}${cls}${attrText}${data}`, mark, spec };
+  };
+  const html = template.replace(/\{\{(open:|close:)?([a-z-]+)(?:\|([^}]*))?\}\}/g, (all, kind, role, content = '') => {
+    if (kind === 'close:') return `${element(role, '', true)}`;
+    const e = element(role, content, false);
+    if (kind === 'open:') return `${e.mark ? `<div class="ds-mark-row">${e.mark}</div>` : ''}${e.open}>`;
+    if (e.spec.tag === 'input') return `${e.open} value="${esc(content)}">${e.mark}`;
+    if (e.spec.tag === 'select') return `${e.open}>${content.split(',').map((o) => `<option>${esc(o)}</option>`).join('')}</${e.tag}>${e.mark}`;
+    if (e.spec.tag === 'th' || e.spec.tag === 'td') return `${e.open}>${esc(content)}${e.mark}</${e.tag}>`;
+    return `${e.open}>${esc(content)}</${e.tag}>${e.mark}`;
+  });
+  const values = decisions?.values ?? [];
+  const decidedTokens = values.map((d) => d.token);
+  const tokenRows = TOKEN_USES.map(([token, use]) => {
+    const d = values.find((x) => x.token === token);
+    return { token, use, state: d ? '決めた' : MARK_UNDECIDED, value: d ? d.value : null };
+  });
+  const others = values.filter((d) => !TOKEN_USES.some(([t]) => t === d.token)).map((d) => ({ token: d.token, use: '見本の画面では使わない', state: '決めた', value: d.value }));
+  return { html, slots, tokenRows: [...tokenRows, ...others], decidedTokens, css: `${baseCss()}${varsCss(values)}` };
+}

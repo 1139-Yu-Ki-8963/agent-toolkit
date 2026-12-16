@@ -52,3 +52,24 @@ test('引数が足りないときは、終了コード 2 と標準エラーの 2
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
+
+test('依頼の文面から、部品の仕組みのタグの名前を読み取る', () => {
+  const p = fixture();
+  const r = run('decide-input.mjs', tmp, `${p} の画面の見た目を調べて。部品の仕組みのタグは \`ui_button\` と ui_input と <ui_card> です。`, '2026-01-15T09:05');
+  assert.deepEqual([...JSON.parse(r.stdout).部品の仕組みのタグ].sort(), ['ui_button', 'ui_card', 'ui_input']);
+  assert.equal(JSON.parse(r.stdout).開発標準の文書, null);
+});
+
+test('依頼の文面にタグも文書もないときは、タグが 0 件で、文書が null', () => {
+  const j = JSON.parse(run('decide-input.mjs', tmp, `${fixture()} の画面の見た目を調べて。全体は design-inventory の形で。`, '2026-01-15T09:05').stdout);
+  assert.deepEqual(j.部品の仕組みのタグ, []);
+  assert.equal(j.開発標準の文書, null);
+});
+
+test('開発標準の文書のパスを、実在するときは絶対パスで、ないときは書かれたままで読み取る', () => {
+  const p = fixture();
+  fs.writeFileSync(path.join(p, 'docs', 'std.md'), '独自タグ: `ui_card`\n');
+  assert.equal(JSON.parse(run('decide-input.mjs', tmp, `${p} の画面を調べて。開発標準は docs/std.md にある。`, '2026-01-15T09:05').stdout).開発標準の文書, `${p}/docs/std.md`);
+  assert.equal(JSON.parse(run('decide-input.mjs', tmp, `${p} の画面を調べて。開発標準は docs/ない.md にある。`, '2026-01-15T09:05').stdout).開発標準の文書, 'docs/ない.md');
+  assert.equal(JSON.parse(run('decide-input.mjs', tmp, `${p} の画面を調べて。docs/std.md も見て。`, '2026-01-15T09:05').stdout).開発標準の文書, null);
+});

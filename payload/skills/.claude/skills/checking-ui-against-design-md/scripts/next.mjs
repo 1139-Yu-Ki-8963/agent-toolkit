@@ -132,7 +132,7 @@ export const STEPS = {
   },
   '6-7': {
     script: 'merge-findings.js',
-    args: (c) => ['--design', c.input('DESIGN.md のパス'), '--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--out', t(c, 'まとめた指摘.json'), '--dropped', t(c, '外した指摘.json'), ...c.returnFiles()],
+    args: (c) => ['--design', c.input('DESIGN.md のパス'), '--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--out', t(c, 'まとめた指摘.json'), '--dropped', t(c, '外した指摘.json'), '--scope', t(c, '部品の規則の対象.json'), '--out-of-scope', t(c, '対象の外の指摘.json'), ...c.returnFiles()],
     read: (c, r, j) => c.set('まとめた指摘', j ?? null),
     next: (c, r) => (r.status === 0 ? (c.recheck() ? '7-1' : '8-1') : undefined),
   },

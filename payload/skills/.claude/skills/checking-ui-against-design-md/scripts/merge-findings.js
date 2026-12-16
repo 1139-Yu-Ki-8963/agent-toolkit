@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を足す指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
-// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] "<照合者の返り値のファイルのパス>"...
-// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、照合者の返り値のファイル
-// 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>。標準出力に件数の JSON({total, excluded, dropped, by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
+// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] "<照合者の返り値のファイルのパス>"...
+// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、照合者の返り値のファイル
+// 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
 const path = require("path");
@@ -272,10 +272,17 @@ function combine(members) {
   return { dropped: false, members, rep: { ...rep, f }, options, who, keys, span };
 }
 
+// 指摘の行の範囲が、同じ規則の対象の要素の行の範囲と重なるか。
+function inTargets(f, targets, root) {
+  const end = f.line + lineCount(f.quote) - 1;
+  return targets.some((x) => x.rule_id === f.rule_id && toRel(x.file, root) === f.file && f.line <= x.line_end && x.line <= end);
+}
+
 function merge(lists, rules, opts = {}) {
   const byId = new Map(rules.map((r) => [r.id, r]));
   const cache = new Map();
   let excluded = 0;
+  const outOfScope = [];
   const items = [];
   for (const { who, list } of lists) {
     for (const raw of list) {
@@ -284,6 +291,11 @@ function merge(lists, rules, opts = {}) {
         continue;
       }
       const f = { ...raw, file: toRel(raw.file, opts.root) };
+      // 部品の規則の指摘は、規則の対象の要素の中の指摘だけを残す。対象の要素の外の指摘(クラスのない th など)は、対象の外の指摘に分ける。
+      if (opts.scope && !isScreen(f) && opts.scope.rules.has(f.rule_id) && !inTargets(f, opts.scope.targets, opts.root)) {
+        outOfScope.push({ rule_id: f.rule_id, file: f.file, line: f.line, problem: f.problem });
+        continue;
+      }
       const undef = [];
       const options = optionsOf(f).map((o) => (f.kind === "insert" ? o : reindent(o, f.fix_before))).filter((o) => {
         if (!opts.defined) return true;
@@ -392,7 +404,7 @@ function merge(lists, rules, opts = {}) {
     ruleNumber(a.rule_id) - ruleNumber(b.rule_id) ||
     a.file.localeCompare(b.file) ||
     a.line - b.line);
-  const counts = { total: merged.length, excluded, dropped: dropped.length, by_weight: {}, by_section: {} };
+  const counts = { total: merged.length, excluded, dropped: dropped.length, ...(opts.scope ? { out_of_scope: outOfScope.length } : {}), by_weight: {}, by_section: {} };
   // 0 件の重さも件数に出すため、重さごとの件数を 0 で始める。
   for (const w of WEIGHT_ORDER) counts.by_weight[w] = 0;
   const findings = merged.map((f, i) => {
@@ -415,7 +427,7 @@ function merge(lists, rules, opts = {}) {
   }
   const d = duplicates(findings);
   if (d.length > 0) throw new Error(`同じ直しの指摘が 2 件ある(番号 ${d.map((x) => x.join(" と ")).join("、")})`);
-  return { findings, counts, dropped };
+  return { findings, counts, dropped, outOfScope };
 }
 
 function whoOf(file, index) {
@@ -425,13 +437,15 @@ function whoOf(file, index) {
 }
 
 function parseArgs(argv) {
-  const a = { design: null, out: null, root: null, cssVars: null, dropped: null, files: [] };
+  const a = { design: null, out: null, root: null, cssVars: null, dropped: null, scope: null, outOfScope: null, files: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--design") a.design = argv[++i];
     else if (argv[i] === "--out") a.out = argv[++i];
     else if (argv[i] === "--root") a.root = argv[++i];
     else if (argv[i] === "--css-vars") a.cssVars = argv[++i];
     else if (argv[i] === "--dropped") a.dropped = argv[++i];
+    else if (argv[i] === "--scope") a.scope = argv[++i];
+    else if (argv[i] === "--out-of-scope") a.outOfScope = argv[++i];
     else a.files.push(argv[i]);
   }
   if (!a.design || !a.out || a.files.length === 0) throw new Error("--design、--out と、照合者の返り値のファイルが 1 つ以上要る");
@@ -454,9 +468,16 @@ function main() {
       return { who: whoOf(f, i), list: data };
     });
     const root = a.root ? path.resolve(a.root) : null;
-    const { findings, counts, dropped } = merge(lists, rules, { root, defined });
+    let scope = null;
+    if (a.scope) {
+      const data = JSON.parse(fs.readFileSync(a.scope, "utf8"));
+      if (!data || !Array.isArray(data.rules) || !Array.isArray(data.targets)) throw new Error(`${a.scope} が部品の規則の対象の形でない`);
+      scope = { rules: new Set(data.rules.map((r) => r.rule_id)), targets: data.targets };
+    }
+    const { findings, counts, dropped, outOfScope } = merge(lists, rules, { root, defined, scope });
     fs.writeFileSync(a.out, JSON.stringify(findings, null, 2));
     if (a.dropped) fs.writeFileSync(a.dropped, JSON.stringify(dropped, null, 2));
+    if (a.outOfScope) fs.writeFileSync(a.outOfScope, JSON.stringify(outOfScope, null, 2));
     console.log(JSON.stringify(counts));
   } catch (e) {
     stopWith(`呼び出しの誤り: ${e.message}`);

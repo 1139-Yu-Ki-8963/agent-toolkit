@@ -88,14 +88,14 @@
         },
         {
           "name": "画面を DESIGN.md で照合して直す",
-          "line": "画面の見た目の現状調査結果とルールの文書から DESIGN.md を作り、画面を照合して頼んだ指摘だけを直し、デザインシステムの HTML も作る。",
+          "line": "画面の見た目の現状調査結果とルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、画面を照合して頼んだ指摘だけを直す。",
           "folder": "skills",
           "flow": [
             "reporting-repository-design-inventory",
-            "generating-design-md-from-inventory",
+            "generating-design-decision-record",
+            "generating-design-md-and-system-html",
             "checking-ui-against-design-md",
-            "fixing-ui-against-design-md",
-            "generating-design-system-html"
+            "fixing-ui-against-design-md"
           ],
           "rules": []
         },

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の見た目の現状調査結果</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1b1f24;
+  --so-sub: #57606a;
+  --so-bg: #f5f6f8;
+  --so-surface: #ffffff;
+  --so-line: #dde1e7;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #ffffff;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #16181c;
+    --so-surface: #1e2126;
+    --so-line: #343a42;
+    --so-th: #262a31;
+    --so-code: #2a2f37;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  background: var(--so-surface);
+  text-decoration: none;
+}
+
+.so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+  font-weight: 600;
+}
+
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
+.wide{overflow-x:auto}
+.so-table{width:100%}
+.so-table th,.so-table td{vertical-align:top}
+.so-code{overflow-wrap:anywhere}
+.chip{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
+.warning{border:1px solid var(--so-line);padding:var(--so-space-sm)}
+dt{font-weight:var(--so-weight-h3)}
+dd{margin:0 0 var(--so-space-sm)}
+</style></head><body>
+<h1>画面の見た目の現状調査結果</h1>
+<p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
+<p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、決めるスキル(generating-design-decision-record)で人が決める。</p>
+<p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。部品の仕組みのタグは、教えたときだけ拾う。</p>
+<section><h2>調べた範囲</h2><dl><dt>プロジェクトのフォルダ</dt><dd>/tmp/claude-501/rs/project</dd><dt>開始日時</dt><dd>2026-01-15T09:00</dd><dt>画面のファイルの数</dt><dd>5</dd><dt>部品の総数</dt><dd>12</dd><dt>文書の候補の総数</dt><dd>2</dd><dt>外したフォルダ</dt><dd>design-inventory-results、node_modules</dd><dt>画面のファイルだけ外したフォルダ</dt><dd>docs</dd></dl></section>
+<section><h2>値: 色(7 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><span class="chip" style="background-color:#222222"></span><code class="so-code">#222222</code></td><td>hex</td><td>2</td><td><code class="so-code">app/css/main.css:6</code> <code class="so-code">src/order.html:10</code></td></tr><tr><td><span class="chip" style="background-color:#1a5fb4"></span><code class="so-code">#1a5fb4</code></td><td>hex</td><td>1</td><td><code class="so-code">app/css/main.css:2</code></td></tr><tr><td><span class="chip" style="background-color:#dddddd"></span><code class="so-code">#dddddd</code></td><td>hex</td><td>1</td><td><code class="so-code">src/List.vue:9</code></td></tr><tr><td><span class="chip" style="background-color:#eeeeff"></span><code class="so-code">#eeeeff</code></td><td>hex</td><td>1</td><td><code class="so-code">src/List.vue:10</code></td></tr><tr><td><span class="chip" style="background-color:#ffffff"></span><code class="so-code">#ffffff</code></td><td>hex</td><td>1</td><td><code class="so-code">src/App.jsx:8</code></td></tr><tr><td><span class="chip" style="background-color:rgba(0,0,0,0.2)"></span><code class="so-code">rgba(0,0,0,0.2)</code></td><td>rgba</td><td>1</td><td><code class="so-code">app/css/main.css:9</code></td></tr><tr><td><span class="chip" style="background-color:white"></span><code class="so-code">white</code></td><td>name</td><td>1</td><td><code class="so-code">app/css/main.css:7</code></td></tr></table></div></section>
+<section><h2>値: 書体(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">Noto Sans JP, sans-serif</code></td><td>名前の並び</td><td>1</td><td><code class="so-code">app/css/main.css:6</code></td></tr></table></div></section>
+<section><h2>値: 文字の大きさ(2 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">12px</code></td><td>px</td><td>1</td><td><code class="so-code">app/css/main.css:8</code></td></tr><tr><td><code class="so-code">16px</code></td><td>px</td><td>1</td><td><code class="so-code">app/css/main.css:6</code></td></tr></table></div></section>
+<section><h2>値: 文字の太さ(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">700</code></td><td>言葉</td><td>1</td><td><code class="so-code">app/css/main.css:8</code></td></tr></table></div></section>
+<section><h2>値: 行の高さ(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">1.6</code></td><td>数値</td><td>1</td><td><code class="so-code">app/css/main.css:6</code></td></tr></table></div></section>
+<section><h2>値: 字間(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">0.02em</code></td><td>em</td><td>1</td><td><code class="so-code">app/css/main.css:9</code></td></tr></table></div></section>
+<section><h2>値: 余白(3 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">8px</code></td><td>px</td><td>4</td><td><code class="so-code">app/css/main.css:7</code> <code class="so-code">app/css/main.css:8</code> <code class="so-code">src/App.jsx:8</code> ほか 1 件</td></tr><tr><td><code class="so-code">16px</code></td><td>px</td><td>1</td><td><code class="so-code">src/List.vue:8</code></td></tr><tr><td><code class="so-code">4px</code></td><td>px</td><td>1</td><td><code class="so-code">app/css/main.css:8</code></td></tr></table></div></section>
+<section><h2>値: 角の丸み(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">4px</code></td><td>px</td><td>1</td><td><code class="so-code">app/css/main.css:7</code></td></tr></table></div></section>
+<section><h2>値: 影(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">0 1px 3px rgba(0,0,0,0.2)</code></td><td>組み合わせ</td><td>1</td><td><code class="so-code">app/css/main.css:9</code></td></tr></table></div></section>
+<section><h2>値: 動き(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td><code class="so-code">opacity 150ms ease</code></td><td>組み合わせ</td><td>1</td><td><code class="so-code">app/css/main.css:7</code></td></tr></table></div></section>
+<section><h2>CSS の変数(2 件)</h2><div class="wide"><table class="so-table"><tr><th>名前</th><th>値</th><th>使った回数</th><th>定義する場所</th></tr><tr><td><code class="so-code">--color-primary</code></td><td><code class="so-code">#1A5FB4</code></td><td>1</td><td><code class="so-code">app/css/main.css:2</code></td></tr><tr><td><code class="so-code">--space-md</code></td><td><code class="so-code">16px</code></td><td>1</td><td><code class="so-code">app/css/main.css:3</code></td></tr></table></div></section>
+<section><h2>部品の仕組みのタグ</h2><dl><dt>教えられたタグ</dt><dd>ui_button、ui_input</dd><dt>開発標準の文書</dt><dd>なし</dd><dt>文書から読み取ったタグ</dt><dd>なし</dd><dt>拾ったタグ</dt><dd>ui_button、ui_input</dd></dl></section>
+<section><h2>部品(12 種類)</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>タグ</th><th>種類の属性</th><th>クラス</th><th>回数</th><th>使う場所</th></tr><tr><td>C001</td><td>div</td><td>-</td><td><code class="so-code">card</code></td><td>1</td><td><code class="so-code">src/App.jsx:7</code></td></tr><tr><td>C002</td><td>button</td><td>-</td><td><code class="so-code">btn</code></td><td>2</td><td><code class="so-code">src/App.jsx:8</code> <code class="so-code">src/order.html:8</code></td></tr><tr><td>C003</td><td>ul</td><td>-</td><td><code class="so-code">list</code></td><td>1</td><td><code class="so-code">src/List.vue:2</code></td></tr><tr><td>C004</td><td>li</td><td>-</td><td><code class="so-code">item</code></td><td>1</td><td><code class="so-code">src/List.vue:3</code></td></tr><tr><td>C005</td><td>button</td><td>-</td><td><code class="so-code">btn btn-small</code></td><td>1</td><td><code class="so-code">src/order.html:9</code></td></tr><tr><td>C006</td><td>div</td><td>-</td><td><code class="so-code">card ext-only</code></td><td>1</td><td><code class="so-code">src/order.html:10</code></td></tr><tr><td>C007</td><td>a</td><td>-</td><td><code class="so-code">なし</code></td><td>1</td><td><code class="so-code">src/order.html:11</code></td></tr><tr><td>C008</td><td>ui_button</td><td>type=primary</td><td><code class="so-code">btn-main</code></td><td>1</td><td><code class="so-code">src/shop.erb:1</code></td></tr><tr><td>C009</td><td>ui_button</td><td>type=secondary</td><td><code class="so-code">なし</code></td><td>1</td><td><code class="so-code">src/shop.erb:2</code></td></tr><tr><td>C010</td><td>ui_input</td><td>type=text</td><td><code class="so-code">なし</code></td><td>1</td><td><code class="so-code">src/shop.erb:3</code></td></tr><tr><td>C011</td><td>table</td><td>-</td><td><code class="so-code">なし</code></td><td>1</td><td><code class="so-code">src/shop.erb:4</code></td></tr><tr><td>C012</td><td>th</td><td>-</td><td><code class="so-code">cell</code></td><td>1</td><td><code class="so-code">src/shop.erb:4</code></td></tr></table></div></section>
+<section><h2>部品のまとまり</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>タグ</th><th>回数</th><th>変種</th></tr><tr><td>G001</td><td>button</td><td>3</td><td>C002、C005</td></tr><tr><td>G002</td><td>div</td><td>2</td><td>C001、C006</td></tr><tr><td>G003</td><td>ui_button</td><td>2</td><td>C008、C009</td></tr><tr><td>G004</td><td>ul</td><td>1</td><td>C003</td></tr><tr><td>G005</td><td>li</td><td>1</td><td>C004</td></tr><tr><td>G006</td><td>a</td><td>1</td><td>C007</td></tr><tr><td>G007</td><td>ui_input</td><td>1</td><td>C010</td></tr><tr><td>G008</td><td>table</td><td>1</td><td>C011</td></tr><tr><td>G009</td><td>th</td><td>1</td><td>C012</td></tr></table></div></section>
+<section><h2>クラスが重なる部品の組</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>部品</th><th>重なるクラス</th><th>同じ部品の変種か</th><th>理由</th></tr><tr><td>P001</td><td>C001、C006</td><td>card</td><td>はい</td><td>一方のクラスを、もう一方がすべて持つ</td></tr><tr><td>P002</td><td>C002、C005</td><td>btn</td><td>はい</td><td>一方のクラスを、もう一方がすべて持つ</td></tr><tr><td>P003</td><td>C008、C009</td><td></td><td>はい</td><td>教えられた部品の仕組みのタグが同じで、種類の属性かクラスだけが違う</td></tr></table></div></section>
+<section><h2>クラス</h2><div class="wide"><table class="so-table"><tr><th>クラス</th><th>回数</th><th>ファイルの数</th><th>リポジトリの css の定義</th></tr><tr><td><code class="so-code">btn</code></td><td>3</td><td>2</td><td>あり</td></tr><tr><td><code class="so-code">btn-main</code></td><td>1</td><td>1</td><td>なし</td></tr><tr><td><code class="so-code">btn-small</code></td><td>1</td><td>1</td><td>あり</td></tr><tr><td><code class="so-code">card</code></td><td>2</td><td>2</td><td>あり</td></tr><tr><td><code class="so-code">cell</code></td><td>1</td><td>1</td><td>なし</td></tr><tr><td><code class="so-code">ext-only</code></td><td>1</td><td>1</td><td>なし</td></tr><tr><td><code class="so-code">item</code></td><td>1</td><td>1</td><td>あり</td></tr><tr><td><code class="so-code">list</code></td><td>1</td><td>1</td><td>あり</td></tr></table></div></section>
+<section><h2>外の読み込み</h2><div class="wide"><table class="so-table"><tr><th>種類</th><th>先</th><th>リポジトリの中</th><th>読み込む場所</th></tr><tr><td>import</td><td><code class="so-code">react</code></td><td>いいえ</td><td><code class="so-code">src/App.jsx:1</code></td></tr><tr><td>stylesheet</td><td><code class="so-code">../app/css/main.css</code></td><td>はい</td><td><code class="so-code">src/App.jsx:2</code></td></tr><tr><td>stylesheet</td><td><code class="so-code">/css/main.css?v=1</code></td><td>はい</td><td><code class="so-code">src/order.html:3</code></td></tr><tr><td>stylesheet</td><td><code class="so-code">https://cdn.example.com/ext.css</code></td><td>いいえ</td><td><code class="so-code">src/order.html:4</code></td></tr><tr><td>script</td><td><code class="so-code">https://cdn.example.com/lib.js</code></td><td>いいえ</td><td><code class="so-code">src/order.html:5</code></td></tr></table></div></section>
+<section><h2>文書の候補</h2><div class="wide"><table class="so-table"><tr><th>パス</th><th>行数</th><th>一致した語</th></tr><tr><td><code class="so-code">docs/design-rule.md</code></td><td>4</td><td>色、ボタン、画面</td></tr><tr><td><code class="so-code">docs/development-standard.md</code></td><td>7</td><td>部品、button、ui</td></tr></table></div></section>
+<section><h2>保留(8 件)</h2><div class="wide"><table class="so-table"><tr><th>種類</th><th>何が</th><th>回数</th><th>なぜ</th><th>人が渡すもの</th><th>最初の場所</th></tr><tr><td>組み立てるクラス</td><td><code class="so-code">className={on ? 'btn' : 'btn btn-small'}</code></td><td>1</td><td>クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない</td><td>実行のときに付くクラスの一覧</td><td><code class="so-code">src/App.jsx:9</code></td></tr><tr><td>JS の中の値</td><td><code class="so-code">#ff6600</code></td><td>1</td><td>JS の中の文字列で、当たるプロパティが決まらない</td><td>その値を使う場所と役割</td><td><code class="so-code">src/App.jsx:5</code></td></tr><tr><td>組み立てるクラス</td><td><code class="so-code">:class=&quot;{ active: on }&quot;</code></td><td>1</td><td>クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない</td><td>実行のときに付くクラスの一覧</td><td><code class="so-code">src/List.vue:3</code></td></tr><tr><td>組み立てるクラス</td><td><code class="so-code">class=&quot;tag-&lt;%= kind %&gt;&quot;</code></td><td>1</td><td>クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない</td><td>実行のときに付くクラスの一覧</td><td><code class="so-code">src/order.html:13</code></td></tr><tr><td>中を読んでいない外の読み込み</td><td><code class="so-code">https://cdn.example.com/ext.css</code></td><td>1</td><td>読み込みの先がリポジトリの中にない</td><td>その css が決める値とクラス</td><td><code class="so-code">src/order.html:4</code></td></tr><tr><td>定義がリポジトリにないクラス</td><td><code class="so-code">btn-main</code></td><td>1</td><td>このクラスを定義する css がリポジトリの中にない</td><td>クラスの定義</td><td><code class="so-code">src/shop.erb:1</code></td></tr><tr><td>定義がリポジトリにないクラス</td><td><code class="so-code">cell</code></td><td>1</td><td>このクラスを定義する css がリポジトリの中にない</td><td>クラスの定義</td><td><code class="so-code">src/shop.erb:4</code></td></tr><tr><td>定義がリポジトリにないクラス</td><td><code class="so-code">ext-only</code></td><td>1</td><td>このクラスを定義する css がリポジトリの中にない</td><td>クラスの定義</td><td><code class="so-code">src/order.html:10</code></td></tr></table></div></section>
+</body></html>

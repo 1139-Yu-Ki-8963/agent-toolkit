@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HTML_TAGS = new Set(('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track u ul var video wbr path circle rect line polygon polyline g use text ellipse').split(' '));
+export const HTML_TAGS =new Set(('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track u ul var video wbr path circle rect line polygon polyline g use text ellipse').split(' '));
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 export const JS_EXTS = new Set(['.js', '.ts', '.mjs', '.cjs', '.jsx', '.tsx']);
 const COMPONENT_EXTS = new Set(['.js', '.ts', '.jsx', '.tsx', '.vue', '.svelte', '.astro']);
@@ -67,6 +67,28 @@ export function skipBraces(text, i) {
 
 const skipTo = (text, i, close) => { const n = text.indexOf(close, i); return n === -1 ? text.length : n + close.length; };
 
+// i の位置がテンプレートのタグの始まりなら、その終わりの次の位置を返す。始まりでなければ -1。
+// 引用符で囲んだ値の中でも、テンプレートのタグの中の引用符では、値を終わらせない。
+function skipTemplateTag(text, i) {
+  if (text.startsWith('<%', i)) return skipTo(text, i, '%>');
+  if (text.startsWith('<?', i)) return skipTo(text, i, '?>');
+  if (text.startsWith('{{', i)) return skipTo(text, i, '}}');
+  if (text.startsWith('{%', i)) return skipTo(text, i, '%}');
+  if (text.startsWith('{#', i)) return skipTo(text, i, '#}');
+  if (text.startsWith('${', i) || text.startsWith('#{', i)) return skipBraces(text, i + 1);
+  return -1;
+}
+
+// 開始タグの中の「<c:if test="…">」「<#if x>」「</c:if>」のような、山かっこで書くテンプレートのタグを、閉じの「>」の次の位置まで飛ばす。
+function skipAngleTemplate(text, i) {
+  for (let j = i + 1; j < text.length; j++) {
+    const c = text[j];
+    if (c === '"' || c === "'") j = skipString(text, j) - 1;
+    else if (c === '>') return j + 1;
+  }
+  return text.length;
+}
+
 // 開きタグの属性を読む。読めないときは null。
 function readOpenTag(text, i) {
   const attrs = [];
@@ -79,6 +101,7 @@ function readOpenTag(text, i) {
     if (text.startsWith('<%', i)) { i = skipTo(text, i, '%>'); continue; }
     if (text.startsWith('<?', i)) { i = skipTo(text, i, '?>'); continue; }
     if (text.startsWith('{{', i) || c === '{') { i = skipBraces(text, i); continue; }
+    if (c === '<' && /[A-Za-z#@/]/.test(text[i + 1] ?? '')) { i = skipAngleTemplate(text, i); continue; }
     if (c === '<') return null;
     const name = /[^\s=/>"'<{]+/y;
     name.lastIndex = i;
@@ -94,10 +117,8 @@ function readOpenTag(text, i) {
       // テンプレートのタグの中の同じ引用符で、値を終わらせない。
       end = i + 1;
       while (end < text.length && text[end] !== text[i]) {
-        if (text.startsWith('<%', end)) end = skipTo(text, end, '%>');
-        else if (text.startsWith('<?', end)) end = skipTo(text, end, '?>');
-        else if (text.startsWith('{{', end)) end = skipTo(text, end, '}}');
-        else end++;
+        const template = skipTemplateTag(text, end);
+        end = template !== -1 ? template : end + 1;
       }
       attrs.push({ name: nm[0], value: text.slice(i + 1, end), kind: 'string', at: i + 1 });
       i = end + 1;
@@ -106,7 +127,7 @@ function readOpenTag(text, i) {
       attrs.push({ name: nm[0], value: text.slice(i + 1, end - 1), kind: 'expr', at: i + 1 });
       i = end;
     } else {
-      const bare = /(?:<%[\s\S]*?%>|[^\s>])+/y;
+      const bare = /(?:<%[\s\S]*?%>|\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}|[^\s>])+/y;
       bare.lastIndex = i;
       const b = bare.exec(text);
       attrs.push({ name: nm[0], value: b ? b[0] : '', kind: 'string', at: i });
@@ -135,7 +156,9 @@ function quoteOf(text, blanked, start, tag, open) {
   return text.slice(start, open.end);
 }
 
-export function parseMarkup(text, ext) {
+// taught は、人が教えた部品の仕組みのタグの名前の一覧。教えられたタグは、名前の形に関わらず要素として取り出し、仕組み を真にする。
+export function parseMarkup(text, ext, taught = []) {
+  const taughtByLower = new Map(taught.filter((t) => !HTML_TAGS.has(t.toLowerCase())).map((t) => [t.toLowerCase(), t]));
   const styles = [];
   let body = blankComments(text, ext);
   body = body.replace(/(<style\b([^<>]*)>)([\s\S]*?)(<\/style\s*>)/gi, (m, open, attrs, css, close, index) => {
@@ -144,16 +167,17 @@ export function parseMarkup(text, ext) {
   });
   const elements = [];
   const loads = [];
-  const re = /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
+  const re = /<([A-Za-z][\w:.-]*)(?=[\s/>]|<%|<\?|\{\{|\{%)/g;
   for (let m = re.exec(body); m; m = re.exec(body)) {
     const tag = m[1];
     if (COMPONENT_EXTS.has(ext) && /[\w$]/.test(body[m.index - 1] ?? '')) continue;
     const lower = tag.toLowerCase();
     const component = COMPONENT_EXTS.has(ext) && /^[A-Z][A-Za-z0-9]*[a-z][\w.]*$/.test(tag);
-    if (!HTML_TAGS.has(lower) && !component && !/^[a-z][\w.]*[-:]/.test(tag)) continue;
+    const mechanism = taughtByLower.has(lower);
+    if (!HTML_TAGS.has(lower) && !component && !mechanism && !/^[a-z][\w.]*[-:]/.test(tag)) continue;
     const open = readOpenTag(body, re.lastIndex);
     if (!open) continue;
-    const element = { tag: component ? tag : lower, component, attrs: open.attrs, 行: lineAt(text, m.index), start: m.index, end: open.end, 引用: quoteOf(text, body, m.index, tag, open) };
+    const element = { tag: mechanism ? taughtByLower.get(lower) : component ? tag : lower, component, 仕組み: mechanism, attrs: open.attrs, 行: lineAt(text, m.index), start: m.index, end: open.end, 引用: quoteOf(text, body, m.index, tag, open) };
     elements.push(element);
     const attr = (n) => open.attrs.find((a) => a.name.toLowerCase() === n)?.value;
     if (lower === 'link' && /stylesheet/i.test(attr('rel') ?? '') && attr('href')) loads.push({ 種類: 'stylesheet', 先: attr('href'), 行: element.行, 引用: element.引用 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値、CSS の変数、部品、クラス、組、外の読み込み、文書の候補、保留、部品のまとまりを、行と回数つきで集め、画面の見た目の現状調査結果.json を書く
-// 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>"
+// 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>" ["<部品の仕組みのタグ。名前の JSON の配列>" ["<開発標準の文書のパス。ないときは空文字>"]]
 // 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル
-// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "拾うタグ", "部品の仕組みのタグを読み取れない理由"(文書を読めたか、文書がないときは null)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読めないか書けない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -12,6 +12,7 @@ import { classify, findCss, CSS_EXTS } from './project-files.mjs';
 import { parseCss } from './parse-css.mjs';
 import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
 import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS } from './parse-markup.mjs';
+import { isTagName, readDocument } from './read-component-tags.mjs';
 
 export const JSON_NAME = '画面の見た目の現状調査結果.json';
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
@@ -51,9 +52,15 @@ function objectDeclarations(source) {
   return { decls, dynamic };
 }
 
-export function collect(project, startedAt) {
+// 種類の属性として読む属性の名前。
+const KIND_ATTRS = ['type', 'kind', 'variant'];
+
+// mechanism は、人が教えた部品の仕組みのタグ。{ タグ: 名前の配列, 文書: 開発標準の文書のパスか空文字 }。
+export function collect(project, startedAt, mechanism = { タグ: [], 文書: '' }) {
   const files = classify(project);
   if (files.画面.length === 0) return null;
+  const docRead = mechanism.文書 ? readDocument(path.isAbsolute(mechanism.文書) ? mechanism.文書 : path.resolve(project, mechanism.文書)) : null;
+  const taught = [...new Set([...(mechanism.タグ ?? []), ...(docRead?.読み取ったタグ ?? [])])];
   const hashes = new Map();
   const values = new Map(CATEGORIES.map((c) => [c, new Map()]));
   const variables = [];
@@ -118,7 +125,7 @@ export function collect(project, startedAt) {
       else addCss(rel, lines, text, { lineComments: ext !== '.css' });
       continue;
     }
-    const markup = parseMarkup(text, ext);
+    const markup = parseMarkup(text, ext, taught);
     const body = markup.本文;
     for (const s of markup.style) addCss(rel, lines, s.css, { firstLine: s.行, lineComments: s.lineComments });
     for (const l of markup.読み込み) loads.push({ 種類: l.種類, 先: l.先, ファイル: rel, 行: l.行, 引用: l.引用 });
@@ -135,9 +142,19 @@ export function collect(project, startedAt) {
         if (c.includes('[') && c.includes(']')) hold('クラス名の中の値', c, rel, el.行, quoteLine, '値がクラス名の中にあり、css の宣言にない', 'クラス名が指す値の定義');
       }
       // クラスを組み立てるだけの要素は、作りが決まらないので、部品に数えない(保留に出ている)。
-      if (!NOT_PARTS.has(el.tag) && (classes.length > 0 || (dynamic.length === 0 && (NATIVE_PARTS.has(el.tag) || el.component)))) {
-        const key = `${el.tag}\n${classes.join(' ')}`;
-        if (!parts.has(key)) parts.set(key, { タグ: el.tag, クラス: classes, 回数: 0, 出現: [] });
+      if (!NOT_PARTS.has(el.tag) && (classes.length > 0 || (dynamic.length === 0 && (NATIVE_PARTS.has(el.tag) || el.component || el.仕組み)))) {
+        // 教えられた部品の仕組みのタグは、種類の属性(type など)も作りの違いとして数える。
+        const kinds = {};
+        if (el.仕組み) {
+          for (const a of el.attrs) {
+            const name = a.name.toLowerCase();
+            if (!KIND_ATTRS.includes(name)) continue;
+            if (a.kind === 'string' && !/<%|<\?|\{\{|\{%|\$\{|#\{/.test(a.value)) kinds[name] = a.value.trim();
+            else hold('組み立てる種類の属性', `${a.name}="${a.value.trim()}"`, rel, el.行, quoteLine, '種類の属性の値を実行のときに組み立てるので、ファイルを読むだけでは値が決まらない', '実行のときに付く種類の属性の値');
+          }
+        }
+        const key = el.仕組み ? `${el.tag}\n${JSON.stringify(kinds)}\n${classes.join(' ')}` : `${el.tag}\n${classes.join(' ')}`;
+        if (!parts.has(key)) parts.set(key, { タグ: el.tag, クラス: classes, 回数: 0, 出現: [], ...(el.仕組み ? { 仕組みのタグ: true, 種類の属性: kinds } : {}) });
         const p = parts.get(key);
         p.回数++;
         p.出現.push({ ファイル: rel, 行: el.行, 引用: el.引用 });
@@ -238,13 +255,18 @@ export function collect(project, startedAt) {
     if (!groups.has(p.タグ)) groups.set(p.タグ, []);
     groups.get(p.タグ).push(p);
   }
-  // 組は、同じタグで、クラスの半分以上が重なる部品の 2 つ。
+  // 組は、同じタグで、クラスの半分以上が重なる部品の 2 つと、教えられた部品の仕組みのタグが同じ部品の 2 つ。
   const pairs = [];
   for (const list of groups.values()) {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const [a, b] = [list[i], list[j]];
         const shared = a.クラス.filter((c) => b.クラス.includes(c));
+        // 教えられた部品の仕組みのタグは、種類の属性かクラスが違っても、同じタグなら同じ部品の変種とする。
+        if (a.仕組みのタグ && b.仕組みのタグ) {
+          pairs.push({ id: `P${String(pairs.length + 1).padStart(3, '0')}`, 部品: [a.id, b.id], 重なり: shared, 答え: 'はい', 理由: '教えられた部品の仕組みのタグが同じで、種類の属性かクラスだけが違う' });
+          continue;
+        }
         if (shared.length === 0 || shared.length * 2 < new Set([...a.クラス, ...b.クラス]).size) continue;
         const subset = shared.length === Math.min(a.クラス.length, b.クラス.length);
         pairs.push({ id: `P${String(pairs.length + 1).padStart(3, '0')}`, 部品: [a.id, b.id], 重なり: shared, 答え: subset ? 'はい' : '決まらない', 理由: subset ? '一方のクラスを、もう一方がすべて持つ' : '一部のクラスだけが同じ' });
@@ -287,6 +309,9 @@ export function collect(project, startedAt) {
     holds.get(`${UNIT_KIND}\n${value}`).回数 = f.回数;
   }
 
+  // 開発標準の文書から部品の仕組みのタグの名前を読み取れないときは、保留に出し、タグを拾わずに続ける。
+  if (docRead?.読み取れない理由) hold('部品の仕組みのタグを読み取れない文書', docRead.パス, docRead.パス, 0, '', docRead.読み取れない理由, '部品の仕組みのタグの名前');
+
   const valueLists = Object.fromEntries(CATEGORIES.map((c) => [c, [...values.get(c).values()].sort((a, b) => b.回数 - a.回数 || (a.値 < b.値 ? -1 : 1))]));
   return {
     調べた範囲: {
@@ -308,18 +333,25 @@ export function collect(project, startedAt) {
     文書の候補: documents,
     保留: [...holds.values()],
     部品のまとまり: groupList,
+    部品の仕組みのタグ: {
+      教えられたタグ: [...new Set(mechanism.タグ ?? [])],
+      文書: docRead ? { パス: slash(path.relative(project, docRead.パス)).startsWith('..') ? slash(docRead.パス) : slash(path.relative(project, docRead.パス)), 読み取ったタグ: docRead.読み取ったタグ, 読み取れない理由: docRead.読み取れない理由 } : null,
+      拾うタグ: taught,
+    },
   };
 }
 
 function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
-  if (argv.length !== 3 || argv.some((a) => !a)) return stop(2, 'collect-inventory.mjs の引数が 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/collect-inventory.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時>" の形で、もう一度実行する。');
-  const [project, results, startedAt] = argv;
+  if (argv.length < 3 || argv.length > 5 || argv.slice(0, 3).some((a) => !a)) return stop(2, 'collect-inventory.mjs の引数が 3 つから 5 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/collect-inventory.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時>" "<部品の仕組みのタグ>" "<開発標準の文書>" の形で、もう一度実行する。');
+  const [project, results, startedAt, tagsText = '', document = ''] = argv;
+  let tags;
+  try { tags = tagsText.trim().startsWith('[') ? JSON.parse(tagsText) : tagsText.split(/[,、\s]+/).filter(Boolean); } catch { return stop(2, `部品の仕組みのタグ ${tagsText} を読めない。`, '名前の JSON の配列(例: ["x-button"])で、もう一度実行する。'); }
   try {
-    const inv = collect(path.resolve(project), startedAt);
+    const inv = collect(path.resolve(project), startedAt, { タグ: tags.filter((t) => isTagName(String(t))).map(String), 文書: document });
     if (!inv) return stop(1, `${project} に画面のファイルがない。`, '画面のファイルがあるプロジェクトのフォルダの絶対パスを依頼の文に書いて、もう一度依頼する。');
     fs.writeFileSync(path.join(results, JSON_NAME), JSON.stringify(inv, null, 2) + '\n');
-    process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length }) + '\n');
+    process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length, 拾うタグ: inv.部品の仕組みのタグ.拾うタグ, 部品の仕組みのタグを読み取れない理由: inv.部品の仕組みのタグ.文書?.読み取れない理由 ?? null }) + '\n');
     return 0;
   } catch (e) {
     return stop(2, `collect-inventory.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'プロジェクトと結果のフォルダの権限を確かめてから、もう一度依頼する。');

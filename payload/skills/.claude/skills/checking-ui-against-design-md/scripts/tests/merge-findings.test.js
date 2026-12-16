@@ -187,6 +187,21 @@ const ino = path.join(D, "ins.json");
 const inr = run(["--design", design, "--root", D, "--css-vars", vars, "--out", ino, w("7-1.json", [ins({})]), w("7-2.json", [ins({ fix_after: "  #name::placeholder {\n    color: var(--line);\n  }" })])]);
 const inx = inr.status === 0 ? JSON.parse(fs.readFileSync(ino, "utf8")) : [];
 t("kind が insert の画面の指摘をまとめ、kind、file、insert_after を残す", inx.length === 1 && inx[0].kind === "insert" && inx[0].file === "src/app.css" && inx[0].insert_after === "}" && inx[0].single === false);
+// 部品の規則の対象の要素の外の指摘を、対象の外の指摘に分ける。
+{
+  const cd = w("DESIGN-c.md", [...designLines.slice(0, designLines.indexOf("## Colors")), "## Components", "",
+    "### Components-01: th の部品 G1 のうち、クラス `cell` をすべて持つ要素は、`th.cell`(基本) のどれかの作りにする", "- 出典: S1 「x」", "- 重さ: 直す", "- 確かめる場所: コード", "- 合格の例: a", "- 違反の例: b", "", "## Sources", "", "- S1: t"].join("\n"));
+  const th = (line) => ({ ...base, rule_file: cd, rule_id: "Components-01", rule_viewpoint: "Components-01", line, quote: "<th>", file: "t.html" });
+  const scope = w("scope.json", { rules: [{ rule_id: "Components-01" }], targets: [{ rule_id: "Components-01", file: path.join(D, "t.html"), line: 5, line_end: 6, tag: "th", classes: ["cell"] }] });
+  const co = path.join(D, "c.json");
+  const cs = path.join(D, "cs.json");
+  const cr = run(["--design", cd, "--root", D, "--scope", scope, "--out", co, "--out-of-scope", cs, w("8-1.json", [th(2), th(5)])]);
+  const cm = cr.status === 0 ? JSON.parse(fs.readFileSync(co, "utf8")) : [];
+  const skipped = cr.status === 0 ? JSON.parse(fs.readFileSync(cs, "utf8")) : [];
+  t("対象の要素の行の範囲と重なる指摘だけを残し、クラスのない th の指摘(範囲の外)を対象の外の指摘に分ける", cm.length === 1 && cm[0].line === 5 && skipped.length === 1 && skipped[0].line === 2 && JSON.parse(cr.stdout).out_of_scope === 1);
+  const cn = run(["--design", cd, "--root", D, "--out", path.join(D, "c2.json"), w("8-2.json", [th(2)])]);
+  t("--scope がないときは、部品の規則の指摘を絞らず、件数に out_of_scope を出さない", cn.status === 0 && JSON.parse(cn.stdout).total === 1 && !("out_of_scope" in JSON.parse(cn.stdout)));
+}
 {
   const bad = run(["--知らない引数のテスト"]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
