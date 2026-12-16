@@ -161,7 +161,7 @@ const CSS = SO_CSS + [
   '.box{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-md);min-width:0}',
   '.files{margin:0;padding-left:var(--so-space-xl);max-height:200px;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}',
   '.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--so-space-md)}',
-  '.card{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-xs);min-width:0}',
+  '.card{background:var(--so-bg);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-xs);min-width:0}',
   '.card .label{font-size:var(--so-text-caption);color:var(--so-sub)}.card .value{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.card .note{font-size:var(--so-text-caption);color:var(--so-sub)}',
   '.card.ok .value{color:var(--so-accent)}.card.ng{background:var(--so-fix-bg);border-color:var(--so-fix)}.card.ng .value{color:var(--so-fix)}',
   '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px;font-size:var(--so-text-menu)}',
@@ -178,7 +178,7 @@ const CSS = SO_CSS + [
   '.reason{margin:0;font-size:var(--so-text-caption)}',
   '.dark .hint{font-size:var(--so-text-caption);color:var(--so-sub)}',
   '#material{background:var(--so-code);border-radius:var(--so-radius-sm);padding:var(--so-space-md);max-height:480px;overflow:auto;white-space:pre-wrap;font-family:var(--so-mono);font-size:var(--so-text-caption);margin:var(--so-space-sm) 0 0}',
-  'button{font:inherit;font-size:var(--so-text-body);min-height:44px;padding:0 var(--so-space-xl);border-radius:var(--so-radius-sm);border:1px solid var(--so-line);background:var(--so-surface);color:var(--so-fg);cursor:pointer}'
+  'button{font:inherit;font-size:var(--so-text-body);min-height:44px;padding:0 var(--so-space-xl);border-radius:var(--so-radius-sm);border:1px solid var(--so-line);background:var(--so-th);color:var(--so-fg);cursor:pointer}'
 ].join('');
 
 const args = readArgs(process.argv.slice(2));
