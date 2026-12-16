@@ -53,6 +53,11 @@ try {
   assert.equal(r2.status, 0, `聞き取りの step 2-2 で宣言を出す形も 0: ${r2.stdout}`);
 
   const W = withTools.join('\n');
+  // step 2-1 を [固定] にして、依頼の文面を渡してスクリプトを実行する形。
+  const FIXED_HEAD = W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を読み取る [固定]');
+  const fixed = FIXED_HEAD.replace('読み取る。\n', '`node "<SKILL.md があるフォルダ>/scripts/read.mjs" "<スキルを呼んだ作業のフォルダ>" "<依頼の文面>"` を実行して読み取る。\n');
+  const r4 = run(put('fixed-ok', skill(true, fixed.split('\n'))));
+  assert.equal(r4.status, 0, `[固定] の step 2-1 が依頼の文面を渡す形も 0: ${r4.stdout}`);
   const cases = [
     ['name', W.replace('## phase 3 最終出力の確認とユーザーへの完了の報告', '## phase 3 最後の確かめ'), COND, '「## phase 3 最後の確かめ」がある'],
     ['heading', W.replace('### step 1-1 決まりを読む [固定]', '### step 1-1 決まりを読み込む [固定]'), COND, '「### step 1-1 決まりを読み込む [固定]」がある'],
@@ -64,7 +69,8 @@ try {
     ['cond-form', W, COND.replace('- パスが、依頼の文面と一致する。', 'パスを確かめる'), '「- <見るもの>が、<数か有無か一致の状態>。」の形でない'],
     ['cond-fixed', W, COND.replace('- 報告が、1 回表示されている。\n', ''), '「## phase 3」の章に、雛形の行がない'],
     ['cond-missing', W, null, 'assets/合格の条件.md がない'],
-    ['read-name', W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を読み取る [固定]'), COND, '「### step 2-1 依頼を読み取る [固定]」がある'],
+    ['read-no-script', FIXED_HEAD, COND, 'スクリプトを実行する行がない'],
+    ['read-name', W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を解釈する [AI]'), COND, '「### step 2-1 依頼を解釈する [AI]」がある'],
     ['ask-place', W.replace('## phase 3 ', '### step 2-3 依頼から読み取れなかった開始時の入力をユーザーに聞く [固定]\n\n聞く。\n\n## phase 3 '), COND, '「### step 2-3 依頼から読み取れなかった'],
     ['decl', W.replace('作業の開始をユーザーに伝える宣言を出す → step 3-1。', '→ step 3-1。'), COND, '宣言を出す行'],
   ];

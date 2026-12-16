@@ -138,12 +138,15 @@ else {
   }
 }
 
-// phase 2 の step 2-1 は「依頼を読み取る [AI]」とし、聞き取りの step は step 2-2 とする。作業の開始の宣言は、聞き取りの step があればその step で、なければ step「依頼を読み取る」で出す。
-const READ = '### step 2-1 依頼を読み取る [AI]';
+// phase 2 の step 2-1 は「依頼を読み取る [AI]」か「依頼を読み取る [固定]」とし、聞き取りの step は step 2-2 とする。[固定] の step は、依頼の文面を渡してスクリプトを実行する行を持つ。作業の開始の宣言は、聞き取りの step があればその step で、なければ step「依頼を読み取る」で出す。
+const READ = '### step 2-1 依頼を読み取る [AI] か [固定]';
 const ASK = '依頼から読み取れなかった開始時の入力をユーザーに聞く';
 if (phases.length > 2) {
   const s21 = H.findIndex((s) => s.startsWith('### step 2-1 '));
-  if (s21 === -1 || H[s21] !== READ) row((s21 === -1 ? phases[1][1] : s21) + 1, READ, s21 === -1 ? 'step 2-1 がない' : `「${H[s21]}」がある`);
+  const read = s21 === -1 ? null : H[s21].match(/^### step 2-1 依頼を読み取る \[(AI|固定)\]$/);
+  if (!read) row((s21 === -1 ? phases[1][1] : s21) + 1, READ, s21 === -1 ? 'step 2-1 がない' : `「${H[s21]}」がある`);
+  // 本文は、コードブロックの中の行も見るので、空にしていない行 S から取る。
+  else if (read[1] === '固定' && !block(H, s21).some((_, k) => /\bnode .*"<依頼の文面>"/.test(S[s21 + 1 + k]))) row(s21 + 1, 'node でスクリプトを実行し、引数に「"<依頼の文面>"」を持つ行', '[固定] の step 2-1 の本文に、依頼の文面を渡してスクリプトを実行する行がない');
   const ask = H.findIndex((s) => /^### step [0-9]+-[0-9]+ /.test(s) && s.includes(` ${ASK}`));
   if (ask !== -1 && !new RegExp(`^### step 2-2 ${ASK} \\[(AI|固定)\\]$`).test(H[ask])) row(ask + 1, `### step 2-2 ${ASK} [AI] か [固定]`, `「${H[ask]}」がある`);
   const DECL = '作業の開始をユーザーに伝える宣言を出す → step';
