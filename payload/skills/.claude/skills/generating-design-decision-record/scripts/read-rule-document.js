@@ -247,7 +247,7 @@ function read(files, fallback) {
   const candidates = [];
   for (const f of files) {
     const buf = fs.readFileSync(f);
-    // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに追加する。
+    // 版を、ファイルのバイトを渡した順につないだ sha256 にするため、ファイルのバイトを、渡した順にそのままハッシュに足す。
     hash.update(buf);
     texts.push({ file: f, text: buf.toString("utf8") });
     const own = [];

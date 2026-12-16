@@ -37,7 +37,7 @@ export function partLine(d) {
   return `- ${d.id}: ${d.tag} の部品 ${d.group}は、${head}(画面専用: ${of('画面専用')}、使わない: ${of('使わない')})。根拠: ${d.evidence}。決めた日: ${d.date}。`;
 }
 
-// 章の本文の行のうち、D 番号の行を、replace で置き換える(null は消す)。章がないときは作り、追加する行は章の終わりに置く。
+// 章の本文の行のうち、D 番号の行を、replace で置き換える(null は消す)。章がないときは作り、足す行は章の終わりに置く。
 function updateSection(lines, title, replace, added) {
   let start = lines.findIndex((l) => l.trimEnd() === `## ${title}`);
   if (start < 0) {
