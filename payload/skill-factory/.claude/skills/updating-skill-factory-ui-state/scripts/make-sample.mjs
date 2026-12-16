@@ -20,7 +20,7 @@ try { template = fs.readFileSync(TEMPLATE_PATH, 'utf8'); } catch {
 }
 
 const stages = ['要件定義書', '分割設計書', '構成の案', 'SKILL.md', '照合の指摘の一覧', 'テスト計画書', 'シナリオテストの表', '判定の記録'];
-// 段階 1 の見本では、雛形のキーのうち、下に値を書かないキー(段階 2 から 8 で足すキーを含む)をすべて null とする
+// 段階 1 の見本では、雛形のキーのうち、下に値を書かないキー(段階 2 から 8 で追加するキーを含む)をすべて null とする
 const values = Object.fromEntries(templateLayout(template).keys.map((k) => [k, null]));
 Object.assign(values, {
   workName: 'ログの要約',

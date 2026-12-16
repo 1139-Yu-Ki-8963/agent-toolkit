@@ -17,13 +17,13 @@ const port = Number(process.env.PORT || 4173);
 const model = process.env.CLAUDE_MODEL || 'sonnet';
 // 画面から動かす claude にだけ渡す指示。端末だけで使う claude には渡らない。--resume の 2 回目からも毎回渡す
 const screenPrompt = [
-  'この会話は、確認と承認の画面の中継サーバーから動いている。ユーザーは、画面のボタンと入力欄で答える。規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」に、次の 7 つを足す。',
-  '1. AI は、state.json を、規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」のとおりに書く。AI は、updating-skill-factory-ui-state を会話の中で 1 回だけ呼び、2 回目からは、そのスキルのリファレンス「画面の状態のファイルの形」と「段階のスキルの表示と state.json の値の対応表」のとおりに Write で直接書く。2 つのリファレンスは、.claude/skills/updating-skill-factory-ui-state/references/ の「画面の状態のファイルの形.md」と「段階のスキルの表示と state.json の値の対応表.md」である。AI は、会話の要約のあとは、もう一度 updating-skill-factory-ui-state を呼ぶ。',
+  'この会話は、確認と承認の画面の中継サーバーから動いている。ユーザーは、画面のボタンと入力欄で答える。規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が追加する動作」に、次の 7 つを追加する。',
+  '1. AI は、state.json を、規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が追加する動作」のとおりに書く。AI は、updating-skill-factory-ui-state を会話の中で 1 回だけ呼び、2 回目からは、そのスキルのリファレンス「画面の状態のファイルの形」と「段階のスキルの表示と state.json の値の対応表」のとおりに Write で直接書く。2 つのリファレンスは、.claude/skills/updating-skill-factory-ui-state/references/ の「画面の状態のファイルの形.md」と「段階のスキルの表示と state.json の値の対応表.md」である。AI は、会話の要約のあとは、もう一度 updating-skill-factory-ui-state を呼ぶ。',
   '2. AI は、段階 1 の最初の state.json を、screen を「AI が読む」にして書く。',
   '3. AI は、step 5-1 で調べ始める前の state.json を、「段階のスキルの表示と state.json の値の対応表.md」の「step 5-1 で調べ始める前に state.json を書く時点」の行のとおりに書く。',
   '4. AI は、画面で項目 7-1、7-10 の問いを 1 問で出す。必ず入れる部分の欄と要るファイルの欄の答えは、問いの答えの文の後ろの括弧で届く。',
   '5. AI は、聞き取りの記録の章「答え」に、画面が送った答えの選択肢の文と補足の文を、言い換えずに写す。',
-  '6. AI は、段階 1 のユーザーへの完了の報告のあとの動作と、hook が頼む照合を行う時点を、規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」を全文読み、そのとおりに行う。AI は、段階 1 の完了の報告のあとの state.json の downloads を、要件定義書と聞き取りの記録のパスにし、質問を足さずに返事を終える。AI は、段階 2 を、ユーザーが「次の作業へ進む」で始まる文を送ったときに始める。AI は、段階 2 から 7 のユーザーへの完了の報告のあとは、規約集 skill-making-flow-rule の規則「ユーザーへの完了の報告のあとに次の段階を始める」のとおりに、同じ返事の中で次の段階のスキルを始め、そのスキルがユーザーに質問か承認を出す所まで進める。AI は、段階 5 の照合と修正の組を、修正のスキルの完了の報告のあとも、規約集 skill-making-flow-rule の段階 5 の進め方のとおりに、同じ返事の中で続け、ユーザーに質問か承認を出す所まで進める。AI は、段階 5 の 1 回目の照合と同時に、規約集 skill-making-flow-rule の規則「ユーザーへの完了の報告のあとに次の段階を始める」のとおりに段階 6 を承認の手前まで進め、step の番号が変わったときはテスト計画書を書き直す。AI は、hook が差し込む Markdown の照合の依頼について、照合を流すかをユーザーに聞かない。AI は、hook が頼む Markdown の照合と直しを、分割設計書の章 3 のすべてのスキルの段階 8 が合格したあとに、まとめて 1 回だけ行う。',
+  '6. AI は、段階 1 のユーザーへの完了の報告のあとの動作と、hook が頼む照合を行う時点を、規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が追加する動作」を全文読み、そのとおりに行う。AI は、段階 1 の完了の報告のあとの state.json の downloads を、要件定義書と聞き取りの記録のパスにし、質問を追加せずに返事を終える。AI は、段階 2 を、ユーザーが「次の作業へ進む」で始まる文を送ったときに始める。AI は、段階 2 から 7 のユーザーへの完了の報告のあとは、規約集 skill-making-flow-rule の規則「ユーザーへの完了の報告のあとに次の段階を始める」のとおりに、同じ返事の中で次の段階のスキルを始め、そのスキルがユーザーに質問か承認を出す所まで進める。AI は、段階 5 の照合と修正の組を、修正のスキルの完了の報告のあとも、規約集 skill-making-flow-rule の段階 5 の進め方のとおりに、同じ返事の中で続け、ユーザーに質問か承認を出す所まで進める。AI は、段階 5 の 1 回目の照合と同時に、規約集 skill-making-flow-rule の規則「ユーザーへの完了の報告のあとに次の段階を始める」のとおりに段階 6 を承認の手前まで進め、step の番号が変わったときはテスト計画書を書き直す。AI は、hook が差し込む Markdown の照合の依頼について、照合を流すかをユーザーに聞かない。AI は、hook が頼む Markdown の照合と直しを、分割設計書の章 3 のすべてのスキルの段階 8 が合格したあとに、まとめて 1 回だけ行う。',
   '7. AI は、1 回の返事の中で、聞き取りの記録.md を 1 回の Write で書く。',
 ].join(' ');
 
@@ -202,7 +202,7 @@ function append(who, text) {
 
 // 画面からの文を conversation.md に追記し、Claude Code に渡し、途中の返事も 1 つずつ追記する。
 // Claude Code に渡す文の 1 行目は「画面: <作業のフォルダ>」(未決定なら「画面: 新規」)とし、conversation.md には元の文だけを書く
-// 返事の時間の記録(要件定義書の章 3.2 と章 7): 返事が終わるごとに、<作業のフォルダ>/ui/返事の時間.jsonl に 1 行足す。
+// 返事の時間の記録(要件定義書の章 3.2 と章 7): 返事が終わるごとに、<作業のフォルダ>/ui/返事の時間.jsonl に 1 行追加する。
 // 作業のフォルダが決まっていないときと、作業のフォルダの ui/ がないときは書かない(消えた作業のフォルダを作り直さないため)
 function recordTime(sentAt, result, text) {
   const dir = findWorkDir();
@@ -257,7 +257,7 @@ function prompt(text, leave) {
     if (msg.type !== 'assistant') return;
     for (const c of contentOf(msg)) {
       if (c.type === 'text' && typeof c.text === 'string' && c.text.trim()) append('Claude Code', c.text);
-      // Claude Code が Skill のツールを呼んだら、そのスキルの名前を、呼んだ順の一覧に足す
+      // Claude Code が Skill のツールを呼んだら、そのスキルの名前を、呼んだ順の一覧に追加する
       if (c.type === 'tool_use' && c.name === 'Skill' && c.input && c.input.skill) skillCalls.push(c.input.skill);
       if (c.type === 'tool_use' && (c.name === 'Agent' || c.name === 'Task')) {
         openAgents.add(c.id);

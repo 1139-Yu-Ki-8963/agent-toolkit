@@ -38,7 +38,7 @@ try {
     items: [{ name: '機能', mark: '△', missing: '画面の操作(入るはずの章は、' + path.join(tmp, 'doc.md') + ' の「3. 処理」)', places: 'doc.md の「3. 処理」の 4 行目' }],
     findings: [
       { file: 'doc.md', heading: '3. 処理', line: 5, endLine: 6, sentence: 1, otherLines: [9], category: '曖昧', viewpoint: '境界値', problem: '「大きい」が 1 通りに読めない(10 万円以上か、より多いか)。そのため、承認の分かれ目の実装と、境目の金額のテストの期待結果が 1 通りに決まらない。', guess: '金額の境目を AI が決める。', fix: '金額と「以上」かを書く。' },
-      { file: 'doc.md', heading: '設計書の全体', line: null, category: '不足', viewpoint: '条件の網羅性', problem: '異常とする条件がどこにも書かれていない。そのため、異常のときの処理の実装と、異常のテストの期待結果が 1 通りに決まらない。', guess: '異常の条件を AI が決める。', fix: '章「例外・異常系」を足す。' },
+      { file: 'doc.md', heading: '設計書の全体', line: null, category: '不足', viewpoint: '条件の網羅性', problem: '異常とする条件がどこにも書かれていない。そのため、異常のときの処理の実装と、異常のテストの期待結果が 1 通りに決まらない。', guess: '異常の条件を AI が決める。', fix: '章「例外・異常系」を追加する。' },
     ],
   };
   fs.writeFileSync(path.join(tmp, 'r.json'), JSON.stringify(data));

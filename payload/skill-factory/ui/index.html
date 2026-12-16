@@ -410,7 +410,7 @@ body.later .pill.stop .num{background:var(--color-danger);color:var(--color-surf
 body.later .pill .num .zspin{border-color:var(--color-surface);border-right-color:transparent}
 body.later .running.stop{background:var(--color-danger-surface);color:var(--color-danger-text)}
 body.later .running.fin{background:var(--color-success-surface);color:var(--color-success-text)}
-/* 段階 2 から 8 の下の段は 1 段(デザインの 2-2b、2-2c): 左から「やめる」、書き足す入力欄、「会話の記録」、右に主なボタン。下の 1 行(.zcf)は使わず、入力欄と「会話の記録」を下の段に移す */
+/* 段階 2 から 8 の下の段は 1 段(デザインの 2-2b、2-2c): 左から「やめる」、追記する入力欄、「会話の記録」、右に主なボタン。下の 1 行(.zcf)は使わず、入力欄と「会話の記録」を下の段に移す */
 body.later .zcf{display:none}
 body.later .pfoot{flex-wrap:nowrap;justify-content:flex-start;min-height:var(--height-footer);padding:0 var(--space-20)}
 body.later .pfoot form{flex:1 1 auto;min-width:0;max-width:var(--width-chat-input-max);align-items:center;padding:0;border:0}
@@ -1374,7 +1374,7 @@ async function hearSend(text, opts = {}) {
   hear.failed = null;
   hear.edited = opts.edited || null;
   if (opts.leave) leaving = true;
-  // 回の一覧があるときは、送った答えを rounds が持つので、ブラウザの一覧に足さない
+  // 回の一覧があるときは、送った答えを rounds が持つので、ブラウザの一覧に追加しない
   if (opts.answers && !roundsNow()) ledgerAdd(opts.answers);
   hear.editing = false;
   renderHear();
@@ -1464,8 +1464,8 @@ function screenRead() {
 function screenSummary() {
   const s = state.summary || {lines: [], readings: []};
   if (!s.lines.length && !s.readings.length) {
-    return {body: [zhead('AI は、あなたの文章だけでは、スキルをまとめられませんでした。', '何を渡すと、何をして、何を出してほしいかを書き足してください。'), sentNote()],
-      foot: [leftFoot(), button('あなたの文章に書き足す', {pri: true, off: locked(), on: focusInput})]};
+    return {body: [zhead('AI は、あなたの文章だけでは、スキルをまとめられませんでした。', '何を渡すと、何をして、何を出してほしいかを追記してください。'), sentNote()],
+      foot: [leftFoot(), button('あなたの文章に追記する', {pri: true, off: locked(), on: focusInput})]};
   }
   if (s.readings.length) return screenReadings(s);
   const text = s.lines.join('\n');
@@ -1782,9 +1782,9 @@ function screenFacts() {
   const choices = plainDecision() ? plainDecision().choices.map(c => normChoice(c).label).filter(c => !c.startsWith('内容を修正する')) : [];
   const mainText = choices[0] || (list.length ? '合っています。質問へ進む' : '質問へ進む');
   const foot = [leftFoot()];
-  // 文章と調べた結果から決まった内容が 0 個のときは、書き足す道を出す
+  // 文章と調べた結果から決まった内容が 0 個のときは、追記する道を出す
   if (list.length) foot.push(button(hear.edited ? 'もう一度修正する' : '内容を修正する', {off: locked(), on: startEdit}));
-  else foot.push(button('あなたの文章に書き足す', {off: locked(), on: focusInput}));
+  else foot.push(button('あなたの文章に追記する', {off: locked(), on: focusInput}));
   foot.push(button(mainText.replace(/[((]推奨[))]$/, ''), {pri: true, off: locked(), on: () => hearSend(mainText)}));
   return {body: [headText, sentNote(), facts, rows], foot};
 }
@@ -2469,7 +2469,7 @@ function scenariosView(rows) {
   const cell = (r, k) => k === 'included' ? (r.included === true ? '流す' : r.included === false ? '流さない' : '') : k === 'cases' ? (Array.isArray(r.cases) ? r.cases.map(c => String(c).replace(/^TC-0*/, '')).join('、') : cellText(r.cases)) : k === 'reason' ? (r.reason == null || r.reason === '' ? 'なし' : String(r.reason)) : k === 'order' ? (r.order == null ? String(rows.indexOf(r) + 1) : String(r.order)) : cellText(r[k]);
   const t = h('table', 'ltbl', h('tr', null, ...cols.map(c => h('th', null, c[1]))));
   for (const r of rows) t.append(h('tr', null, ...cols.map(c => h('td', null, cell(r, c[0])))));
-  return h('div', null, h('div', 'cap', `テスト計画書の章「シナリオテストの表」(この承認で足す章)の全 ${rows.length} 行。`), t);
+  return h('div', null, h('div', 'cap', `テスト計画書の章「シナリオテストの表」(この承認で追加する章)の全 ${rows.length} 行。`), t);
 }
 // md の「## 」の章を 1 つ切り出す(その見出しから次の「## 」の前まで)。見出しの先頭の番号(「## 3. 」)は読み飛ばす。ないときは null
 function mdSection(md, heading) {
@@ -2601,7 +2601,7 @@ function tabsBlock(sc) {
 }
 document.addEventListener('click', e => { if (lt.menu && !e.target.closest('.ltabs')) { lt.menu = false; lt.sig = null; if (laterNow()) renderHear(); } });
 
-// 見出しの上の 1 行: 段階の番号、段階の成果物の名前、スキルの名前。段階 3 から 8 はスキルの名前と作る順、段階 5 は照合と修正の組の回を足す
+// 見出しの上の 1 行: 段階の番号、段階の成果物の名前、スキルの名前。段階 3 から 8 はスキルの名前と作る順、段階 5 は照合と修正の組の回を追加する
 function laterSkillName() {
   const r = state.report && state.report.start;
   return (r && r.skill) || runningSkills().main || '';
@@ -2688,7 +2688,7 @@ function pickChoice(c) {
   if (c.confirm) { lt.mode = 'quit'; lt.choice = c; lt.sig = null; renderHear(); return; }
   hearSend(c.label);
 }
-// 承認と確認の下の段: 左に「やめる」、(書き足す入力欄と「会話の記録」は renderLaterFrame が差し込む)、右に「AI は、…」の 1 文、ほかの選択肢、主なボタン(推奨の選択肢。ラベル「推奨」)
+// 承認と確認の下の段: 左に「やめる」、(追記する入力欄と「会話の記録」は renderLaterFrame が差し込む)、右に「AI は、…」の 1 文、ほかの選択肢、主なボタン(推奨の選択肢。ラベル「推奨」)
 function choiceFoot(choices) {
   const main = choices.find(c => c.rec) || choices.find(c => !c.confirm) || null;
   const rest = choices.filter(c => c !== main && !c.confirm);
@@ -2805,7 +2805,7 @@ function laterE2(sc) {
   const body = [overLine(sc), h('h2', 'lh', '前の会話を続けられませんでした。成果物のパスを送ってください。'),
     sec('AI が確かめたこと'), kvOf([{name: '続けられない理由', value: '前の会話の記録を、中継サーバーが読めなかった'}, {name: 'あるものの成果物のパス', value: paths.join('\n')}]),
     freeBlock('成果物のパスを送ってください。AI は、規約 skill-making-flow の規則 3 でそのパスから始める段階を決めます。', paths, 'パス')];
-  return {body, foot: [leaveOnly(), say('AI は、そのパスから始める段階を決めます。'), textSendButton()], chatPh: '書き足す…'};
+  return {body, foot: [leaveOnly(), say('AI は、そのパスから始める段階を決めます。'), textSendButton()], chatPh: '追記する…'};
 }
 // 承認の型の本文(2-2、3-1、7-1): summaryCard、skills、ranges を本文に、全文は図と文書の欄に
 function approveBody() {
@@ -2873,7 +2873,7 @@ function planFixBody() {
   const p = state.planFix || {};
   const out = [];
   if (Array.isArray(p.cases) && p.cases.length) out.push(sec('ケースごとの直し(前の期待する結果と後の期待する結果)'), ...p.cases.map(c => h('div', 'lbox', h('div', 'lt', [c.id, c.name].filter(Boolean).join(' '), c.kind ? h('span', 'ltag lat', c.kind) : null), kvOf([{name: '前の期待する結果', value: c.before}, {name: '後の期待する結果', value: c.after}, {name: '期待の根拠', value: c.source}], true))));
-  if (Array.isArray(p.files) && p.files.length) out.push(sec('足すファイル'), ...p.files.map(f => h('div', 'lbox', h('div', 'lt', h('span', 'lfile', f.path)), h('div', 'lm', f.text || ''))));
+  if (Array.isArray(p.files) && p.files.length) out.push(sec('追加するファイル'), ...p.files.map(f => h('div', 'lbox', h('div', 'lt', h('span', 'lfile', f.path)), h('div', 'lm', f.text || ''))));
   if (Array.isArray(p.unfixable) && p.unfixable.length) out.push(sec('直せない項目と理由'), ...p.unfixable.map(u => h('div', 'lbox', h('div', 'lt', u.id, u.kind ? h('span', 'ltag lchg', u.kind) : null), h('div', 'lm', u.reason || ''))));
   return out;
 }
@@ -2885,7 +2885,7 @@ function laterApprove(sc) {
   if (lt.mode === 'input' && lt.choice) body.push(inputCard(lt.choice));
   else body.push(tabsBlock(sc), whyFold(choices));
   if (lt.mode === 'quit' && lt.choice) body.push(quitCard(lt.choice));
-  return {body, foot: choiceFoot(choices), chatPh: '書き足す…(選択肢にない回答は、ここから送る)'};
+  return {body, foot: choiceFoot(choices), chatPh: '追記する…(選択肢にない回答は、ここから送る)'};
 }
 // 確認の型(K2、K3、K4)
 function laterConfirm(sc) {
@@ -2908,7 +2908,7 @@ function laterConfirm(sc) {
   }
   body.push(tabsBlock(sc), whyFold(choices));
   if (lt.mode === 'quit' && lt.choice) body.push(quitCard(lt.choice));
-  return {body, foot: choiceFoot(choices), chatPh: '書き足す…(選択肢にない回答は、ここから送る)'};
+  return {body, foot: choiceFoot(choices), chatPh: '追記する…(選択肢にない回答は、ここから送る)'};
 }
 // 答えるの型(K5、2-1、K7、却下の理由、R3、R4)
 function laterAnswer(sc) {
@@ -2925,7 +2925,7 @@ function laterAnswer(sc) {
     body.push(cnt);
     const go = button('回答を送る', {pri: true, off: locked() || !(items.length && items.every(answered)), on: () => { const lines = items.filter(answered).map(i => `${i.number}: ${lt.answers[i.number].trim()}`); if (lines.length) hearSend(lines.join('\n')); }});
     go.dataset.lneed = 'answers';
-    return {body, foot: [leaveOnly(), say(SEND_NOTE), go], chatPh: '書き足す…'};
+    return {body, foot: [leaveOnly(), say(SEND_NOTE), go], chatPh: '追記する…'};
   }
   if (sc === 'AI から決めてもらうこと') {
     const choices = d.choices.map(normChoice);
@@ -2942,14 +2942,14 @@ function laterAnswer(sc) {
     }
     body.push(qb, tabsBlock(sc));
     const picked = choices.find(c => c.label === lt.pick);
-    return {body, foot: [leaveOnly(), say('AI は、選んだ扱いで続けます。'), button('回答を送る', {pri: true, off: locked() || !picked, on: () => hearSend(picked.label)})], chatPh: '書き足す…(選択肢にない回答は、ここから送る)'};
+    return {body, foot: [leaveOnly(), say('AI は、選んだ扱いで続けます。'), button('回答を送る', {pri: true, off: locked() || !picked, on: () => hearSend(picked.label)})], chatPh: '追記する…(選択肢にない回答は、ここから送る)'};
   }
   if (sc === '却下の理由') {
     // 下の段は、左「やめる」、右「理由を送る」(デザインの 2-2、3-1f、7-1 の状態「却下の理由を書く」)。却下の理由の decision は選択肢を持たないので、「やめる」は画面が作り、選択肢の文「やめる」を送る
     const quit = d.choices.map(normChoice).find(c => c.confirm) || normChoice({label: 'やめる', result: `AI は、${laterSkillName() || 'スキル'} を中止し、途中の成果物を残します。`, confirm: true});
     body.push(h('h2', 'lh', d.question || '却下の理由を 1 文で書いてください。'), ...approveBody(), freeBlock(null, d.replies, '却下の理由を書く'));
     if (lt.mode === 'quit' && lt.choice) body.push(quitCard(lt.choice));
-    return {body, foot: [quitLeft(quit), say(REASON_SAY[state.stage] || SEND_NOTE), textSendButton('理由を送る')], chatPh: '書き足す…'};
+    return {body, foot: [quitLeft(quit), say(REASON_SAY[state.stage] || SEND_NOTE), textSendButton('理由を送る')], chatPh: '追記する…'};
   }
   if (sc === '依頼のファイルがない') {
     body.push(h('h2', 'lh', `段階 ${state.stage} から始めます。依頼のファイルがありませんでした。`), sec('AI が見た場所'), kvOf([{name: '始める段階', value: [`段階 ${state.stage}`, laterSkillName()].filter(Boolean).join(' ')}, {name: 'なかった場所', value: d.notice}]));
@@ -2959,16 +2959,16 @@ function laterAnswer(sc) {
   } else body.push(h('h2', 'lh', d.question || ''));
   body.push(freeBlock(sc === FREE_ANSWER ? null : d.question || null, d.replies, sc === '依頼のファイルがない' ? 'パス' : '答えを書く'), tabsBlock(sc));
   const sayText = sc === '依頼のファイルがない' ? `AI は、このパスで ${laterSkillName() || 'スキル'} を始めます。` : sc === '依頼の形を聞く' ? 'AI は、依頼の形で始める段階を決めます。' : SEND_NOTE;
-  return {body, foot: [leaveOnly(), say(sayText), textSendButton()], chatPh: '書き足す…'};
+  return {body, foot: [leaveOnly(), say(sayText), textSendButton()], chatPh: '追記する…'};
 }
 // 結果の型
 function laterResult(sc) {
   const cs = state.currentSkill || {};
   const body = [overLine(sc)];
   let foot = [leaveOnly()];
-  let chatPh = '書き足す…';
+  let chatPh = '追記する…';
   if (sc === '始める段階の知らせ' || sc === '直す内容の一覧') {
-    // R1: report.start の request、form、folder の 3 行と、入力の表。R2 は R1 の本文にタブ「文書: 依頼の一覧」を足したもの
+    // R1: report.start の request、form、folder の 3 行と、入力の表。R2 は R1 の本文にタブ「文書: 依頼の一覧」を追加したもの
     const r = (state.report && state.report.start) || {};
     const skill = r.skill || '';
     body.push(h('h2', 'lh', sc === '直す内容の一覧' ? `${cs.name || ''} を、次の一覧のとおりに直します` : `段階 ${r.stage ?? state.stage} の ${skill} から始めます`));
@@ -2981,7 +2981,7 @@ function laterResult(sc) {
     }
     body.push(tabsBlock(sc), note('知らせ', typeof r.next === 'string' ? r.next : ''));
     foot.push(say(`AI は、この値で ${skill} を始めます。`));
-    chatPh = '書き足す…(値を直すときは、ここから送る)';
+    chatPh = '追記する…(値を直すときは、ここから送る)';
   } else if (sc === '中止') {
     const a = state.abort || {};
     body.push(h('h2', 'lh', `AI は、${a.skill || ''} を、${a.step || ''} で中止しました`), sec('中止の表示'),
@@ -3014,7 +3014,7 @@ function laterResult(sc) {
       const tr = (Array.isArray(state.triage) ? state.triage : []).filter(t => t.kind === '規約か雛形が原因');
       body.push(h('h2', 'lh', `AI は、不合格 ${cnt('規約か雛形が原因')} 件の原因が規約か雛形にあると仕分けました。スキルの側では直せません。`), sec('仕分けの結果'),
         ...tr.map(t => h('div', 'lbox', h('div', 'lt', t.id, h('span', 'ltag lchg', t.kind)), kvOf([{name: '原因', value: t.cause}, {name: '直す先', value: t.target}], true))));
-    } else body.push(h('h2', 'lh', plan ? `AI は、テスト計画書の ${cnt('直したケース')} ケースの期待を直し、前提のファイルを ${cnt('足したファイル')} 件足しました。` : `AI は、${cs.name || ''} の ${cnt('直した')} か所を直しました。`), sec('修正の結果'));
+    } else body.push(h('h2', 'lh', plan ? `AI は、テスト計画書の ${cnt('直したケース')} ケースの期待を直し、前提のファイルを ${cnt('追加したファイル')} 件追加しました。` : `AI は、${cs.name || ''} の ${cnt('直した')} か所を直しました。`), sec('修正の結果'));
     if (counts.length) body.push(tiles(counts.map(c => ({v: c.count, l: c.name, cls: c.name === '直した' || c.name === '直したケース' ? 'lok' : c.name === '保留' || c.name === '直せない項目' ? 'lat' : /規約|雛形/.test(String(c.name)) ? 'lng' : ''}))));
     for (const x of fixed) body.push(h('div', 'lbox', h('div', 'lt', h('span', 'lfile', x.file), h('span', 'ltag lok', '意味が同じ')), kvOf([{name: '前の文', value: x.before}, {name: '後の文', value: x.after}], true)));
     for (const x of reverted) body.push(h('div', 'lbox', h('div', 'lt', h('span', 'lfile', x.file), h('span', 'ltag lhold', '戻した')), kvOf([{name: '前の文', value: x.before}, {name: '後の文', value: x.after}, {name: '理由', value: x.reason}], true)));
@@ -3119,7 +3119,7 @@ function renderLaterFrame(sc) {
   const top = $('hearscroll').scrollTop;
   lt.sig = sig;
   const view = renderLater(sc);
-  $('input').placeholder = view.chatPh || '書き足す…';
+  $('input').placeholder = view.chatPh || '追記する…';
   // 段階 3 の承認の画面は図のタブを開いている間だけ、段階 6 と 7 の承認の画面と段階 8 の画面はどのタブでも開いている間(表の列が多いため)、カードを広げる(3-1b、6-1、7-1、8-2。図を幅 900px で描くため)。広げるかは段階ごとの決まりで、state.json の panels の欄では決めない
   const openPanel = panelsNow.find(p => panelId(p) === openNow) || null;
   const wide = !!openPanel && (state.stage === 8 || (sc === '成果物の承認' && (state.stage === 3 ? openPanel.kind === '図' : state.stage === 6 || state.stage === 7)));
@@ -3127,7 +3127,7 @@ function renderLaterFrame(sc) {
   $('hearbody').dataset.screen = key;
   const card = h('div', 'lcard', ...view.body.filter(Boolean));
   $('hearbody').replaceChildren(card);
-  // 下の段は 1 段: 左から「やめる」(.pleave)、書き足す入力欄(#form)、「会話の記録」(#recordopen)、隙間、右に 1 文と主なボタン
+  // 下の段は 1 段: 左から「やめる」(.pleave)、追記する入力欄(#form)、「会話の記録」(#recordopen)、隙間、右に 1 文と主なボタン
   const foot = $('hearfoot');
   // 入力欄と「会話の記録」は、前の描画で下の段の中にあるので、入れ替える前に取っておく(入れ替えたあとは id で引けない)
   const form = $('form'), rec = $('recordopen');

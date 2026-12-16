@@ -25,7 +25,7 @@ const setup = (fn) => {
     fs.writeFileSync(path.join(tmp, '受け渡しの見本の一覧.json'), JSON.stringify({ 受け渡しの見本の一覧: [{ パス: sample, 中身: '# 議事録\n' }] }));
     const run = (...a) => spawnSync(process.execPath, [script, tmp, plan, ...a], { encoding: 'utf8' });
     const inTmp = (rel) => path.join(tmp, '書く中身', rel);
-    // step 9-5 と 9-6 の代わりに、書く一覧のとおりに書き、書いたファイルの一覧に足す。
+    // step 9-5 と 9-6 の代わりに、書く一覧のとおりに書き、書いたファイルの一覧に追加する。
     const writeAll = (stdout) => {
       for (const f of JSON.parse(stdout).書く一覧) {
         fs.mkdirSync(path.dirname(f.書く先), { recursive: true });

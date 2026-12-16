@@ -166,7 +166,7 @@ const FILES = {
     '// 終了コード: 0 はすべて合格。1 は不合格がある',
     '',
   ].join('\n'),
-  'assets/guide/用語.html': '<p>この章は、assets/guide/ の断片から足した章の見本である。</p>\n',
+  'assets/guide/用語.html': '<p>この章は、assets/guide/ の断片から追加した章の見本である。</p>\n',
 };
 
 export function writeFixtureSkill(dir, extra = {}) {

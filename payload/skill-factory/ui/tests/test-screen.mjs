@@ -521,9 +521,9 @@ testCase('段階 2 の成果物の承認の画面', async page => {
   check('見出しの上の 1 行に段階の番号と段階の名前を出す', (await text(page, '#hearbody .lover')).includes('段階 2') && (await text(page, '#hearbody .lover')).includes('分割設計書'), await text(page, '#hearbody .lover'));
   const main = page.locator('#hearfoot button.pri');
   check('下の段の主なボタンは「承認する」で、ラベル「推奨」を持つ', (await main.count()) === 1 && (await main.innerText()).includes('承認する') && (await main.locator('.lrec').innerText()) === '推奨', await main.innerText().catch(() => ''));
-  // デザインの 2-2b: 下の段は 1 段(左から「やめる」、書き足す入力欄、「会話の記録」、右に主なボタン)。「あとで続ける」は出さない
+  // デザインの 2-2b: 下の段は 1 段(左から「やめる」、追記する入力欄、「会話の記録」、右に主なボタン)。「あとで続ける」は出さない
   const footOrder = await page.evaluate(() => [...document.querySelectorAll('#hearfoot > *')].map(e => e.id || e.className.split(' ')[0]));
-  check('下の段は 1 段で、左から「やめる」、書き足す入力欄、「会話の記録」、右に主なボタンの順', footOrder.join(',') === 'pleave,form,recordopen,lsp,lsay,btn,btn', footOrder.join(','));
+  check('下の段は 1 段で、左から「やめる」、追記する入力欄、「会話の記録」、右に主なボタンの順', footOrder.join(',') === 'pleave,form,recordopen,lsp,lsay,btn,btn', footOrder.join(','));
   check('下の段に「あとで続ける」を出さない', (await hearButton(page, 'あとで続ける').count()) === 0 && (await visible(page, '#input')) && !(await visible(page, '#zcf')));
   check('段階 2 の承認の画面は、図のタブを出さない', (await page.locator('#hearbody .ltab', {hasText: '図:'}).count()) === 0 && (await page.locator('#hearbody .ltab').count()) === 2);
   check('「切り方」と「作るスキル(1 本)」の箱を出し、箱は最終出力と受け持つ作業を持つ', (await hearBody(page)).includes('切り方') && (await hearBody(page)).includes('作るスキル(1 本)') && (await page.locator('#hearbody .lskills .lbox').count()) === 1 && (await text(page, '#hearbody .lskills .lbox')).includes('最終出力') && (await page.locator('#hearbody .lhand').count()) === 0);
@@ -681,7 +681,7 @@ testCase('段階 7 の成果物の承認の画面', async page => {
   check('表の列は、テスト計画書の章「シナリオテストの表」の 11 列(シナリオの番号から実行の回数まで)', ths.join(',') === 'シナリオの番号,流す順,流すか,流さない理由,含むケース,通す phase,終わり方,前提の状況,依頼の文,回答,実行の回数', ths.join(','));
   const s12 = page.locator('#hearbody .lpane .ltbl tr').nth(12).locator('td');
   check('S12 の行は、流さない、流さない理由、含むケース 27、実行の回数 2 を出す', (await s12.nth(0).innerText()) === 'S12' && (await s12.nth(2).innerText()) === '流さない' && (await s12.nth(3).innerText()).includes('入っていない') && (await s12.nth(4).innerText()) === '27' && (await s12.nth(10).innerText()) === '2', await s12.allInnerTexts().then(a => a.join('|')));
-  check('表の上の 1 文は、本数を持つ', (await text(page, '#hearbody .lpane .cap')) === 'テスト計画書の章「シナリオテストの表」(この承認で足す章)の全 12 行。', await text(page, '#hearbody .lpane .cap'));
+  check('表の上の 1 文は、本数を持つ', (await text(page, '#hearbody .lpane .cap')) === 'テスト計画書の章「シナリオテストの表」(この承認で追加する章)の全 12 行。', await text(page, '#hearbody .lpane .cap'));
   check('文書: シナリオの一覧でもカードは 988px のまま(表の列が多いため)', (await cardWidth()) === '988px', await cardWidth());
   await tabs.nth(2).click();
   check('「文書: テスト計画書」を押すと md の全文を出し、カードは 988px のまま', await until(async () => (await text(page, '#hearbody .lpane.doc h1')) === 'テスト計画書: squashing-commits' && (await page.locator('#hearbody .lpane.doc table').count()) === 1) && (await cardWidth()) === '988px', await cardWidth());
@@ -689,7 +689,7 @@ testCase('段階 7 の成果物の承認の画面', async page => {
   await tabs.nth(2).click();
   check('開いているタブをもう一度押すと畳み、カードは 640px に戻る', await until(async () => (await page.locator('#hearbody .lpane').count()) === 0 && (await cardWidth()) === '640px'), await cardWidth());
   const main = page.locator('#hearfoot button.pri');
-  check('下の段の主なボタンは「承認する」で、ラベル「推奨」を持ち、横の 1 文を出す', (await main.innerText()).includes('承認する') && (await main.locator('.lrec').innerText()) === '推奨' && (await text(page, '#hearfoot .lsay')) === 'AI は、章「シナリオテストの表」をテスト計画書に足し、続けてテストを流します(段階 8)。', await text(page, '#hearfoot .lsay'));
+  check('下の段の主なボタンは「承認する」で、ラベル「推奨」を持ち、横の 1 文を出す', (await main.innerText()).includes('承認する') && (await main.locator('.lrec').innerText()) === '推奨' && (await text(page, '#hearfoot .lsay')) === 'AI は、章「シナリオテストの表」をテスト計画書に追加し、続けてテストを流します(段階 8)。', await text(page, '#hearfoot .lsay'));
   await hearButton(page, 'やめる').click();
   check('「やめる」で「スキルを中止しますか？」と、中止の文を出す', await waitHear(page, 'スキルを中止しますか？') && (await hearBody(page)).includes('もう一度始めるときは、テスト計画書のパスと実施する範囲を送ります。'));
   await page.locator('#hearbody .ldlg button', {hasText: '続ける'}).click();
@@ -951,8 +951,8 @@ testCase('読み直しの間隔', async page => {
   await sleep(300);
   const begun = Date.now();
   writeState(makeState({workName: '読み直しの確認'}));
-  fs.appendFileSync(path.join(workPath, 'ui', 'conversation.md'), 'Claude Code: 外から足した文\n\n');
-  const shown = await until(async () => (await text(page, '#work')) === '読み直しの確認' && (await messages(page)).includes('外から足した文'), 8000);
+  fs.appendFileSync(path.join(workPath, 'ui', 'conversation.md'), 'Claude Code: 外から追加した文\n\n');
+  const shown = await until(async () => (await text(page, '#work')) === '読み直しの確認' && (await messages(page)).includes('外から追加した文'), 8000);
   check('2 秒ごとの読み直しで state.json と conversation.md を出す(3 秒以内)', shown && Date.now() - begun <= 3000, `${Date.now() - begun} ms`);
 });
 
@@ -1355,7 +1355,7 @@ testCase('画面 3 の事実確認と修正', async page => {
   check('AI の返事で画面 4 へ進む', await waitHear(page, '作業の範囲'));
   // 画面 3 の decision は、インターフェース設計書の章 2 の表で「選択肢」なので、選択肢を 1 件以上持つ
   fs.writeFileSync(statePath, JSON.stringify(sample('画面 3', {factCheck: {heading: 'あなたの文章と調べた結果から 0 個決まりました。', note: '', facts: [{text: '事実', source: '出どころ'}], items: []}, decision: {question: '質問へ進みますか。', choices: ['質問へ進む(推奨)'], replies: []}})));
-  check('決まった内容が 0 個のときは書き足す道と「質問へ進む」を出す', await waitHear(page, '0 個決まりました') && await until(async () => (await hearButton(page, 'あなたの文章に書き足す').count()) === 1 && (await hearButton(page, '質問へ進む').count()) === 1));
+  check('決まった内容が 0 個のときは追記する道と「質問へ進む」を出す', await waitHear(page, '0 個決まりました') && await until(async () => (await hearButton(page, 'あなたの文章に追記する').count()) === 1 && (await hearButton(page, '質問へ進む').count()) === 1));
 });
 
 testCase('画面 4 の問いと選択肢', async page => {
@@ -1397,7 +1397,7 @@ testCase('これまでの答えの一覧', async page => {
   await waitHear(page, '調べる前に教えてください');
   await page.locator('#hearbody .zop', {hasText: 'すべてのプロジェクト'}).click();
   await page.locator('#hearbody .zop', {hasText: 'まだない'}).click();
-  // モックの AI は、答えを書いた調べるための問いの回の後ろに、画面 4 の回を足す(インターフェース設計書の章 2)
+  // モックの AI は、答えを書いた調べるための問いの回の後ろに、画面 4 の回を追加する(インターフェース設計書の章 2)
   const pre = sample('調べるための問い').questions.items;
   const q4 = sample('画面 4').questions;
   const items4 = q4.items.map((i, k) => ({...i, number: pre.length + k + 1}));
@@ -1646,15 +1646,15 @@ testCase('下の 1 行と会話の記録', async page => {
   check('選択肢のない聞き返しを本文の先頭に出し、下の 1 行の上に同じ問いを出さない', await until(async () => (await page.locator('#hearbody > *').first().innerText()).includes('部長も読む人に入れますか？')) && !(await visible(page, '#replies')));
   await page.locator('#hearbody .zchip', {hasText: '入れない'}).click();
   check('候補を押すと聞き返しの入力欄に入り、送らない', (await page.getByLabel('AI の問いの答え').inputValue()) === '入れない' && calls().length === 1);
-  await page.fill('#input', '足りないことを書き足す');
+  await page.fill('#input', '足りないことを追記する');
   planNext(null, {reply: 'AI は、あなたの文を読みました。決まった内容と質問の数は変わりません。'});
   await page.press('#input', 'Enter');
-  check('下の 1 行の文が AI に渡る', await nextCall(2) && lastCall().stdin === `画面: ${work}\n足りないことを書き足す`, lastCall().stdin);
+  check('下の 1 行の文が AI に渡る', await nextCall(2) && lastCall().stdin === `画面: ${work}\n足りないことを追記する`, lastCall().stdin);
   check('送ると入力欄が空になる', (await page.inputValue('#input')) === '');
   check('AI の返事を下の 1 行の上に出す', await until(async () => (await visible(page, '#strip')) && (await text(page, '#strip')).includes('決まった内容と質問の数は変わりません。')));
   check('会話の記録は閉じたまま', !(await visible(page, '#messages')));
   await openRecord(page);
-  check('「会話の記録」で記録を開く', await waitVisible(page, '#messages .msg.user') && (await text(page, '#messages')).includes('足りないことを書き足す'));
+  check('「会話の記録」で記録を開く', await waitVisible(page, '#messages .msg.user') && (await text(page, '#messages')).includes('足りないことを追記する'));
   await page.click('#recordclose');
   check('「閉じる」で記録を閉じる', await waitHidden(page, '#messages'));
   await page.click('#recordopen');
@@ -1680,7 +1680,7 @@ testCase('形の違う state.json: 聞き取りのキー', async page => {
   const pick = choices => ({question: '問い', choices, replies: []});
   check('作業が決まる', await startWork(page, makeState({screen: '画面 2', summary: 'こわれた値', decision: pick(['はい(推奨)', '違う'])})));
   check('画面 2 はまとめがないときの文を出す', await waitHear(page, 'AI は、あなたの文章だけでは、スキルをまとめられませんでした。'));
-  check('「あなたの文章に書き足す」を出す', (await hearButton(page, 'あなたの文章に書き足す').count()) === 1);
+  check('「あなたの文章に追記する」を出す', (await hearButton(page, 'あなたの文章に追記する').count()) === 1);
   for (const [screen, word, over] of [
     ['調査', 'AI が調べています', {research: {rows: 'x'}}],
     ['画面 3', '質問へ進む', {factCheck: 'x', decision: pick(['合っています。質問へ進む(推奨)', '内容を修正する'])}],
@@ -2038,9 +2038,9 @@ testCase('2 つの回の同じ番号の問いを直すと、直した答えの�
   await page.getByLabel('質問 1 の答え').fill('議事録のフォルダ');
   check('2 つの回の問い 1 を直しても AI に送らない', calls().length === sent, calls().length);
   planNext(null);
-  await page.fill('#input', '書き足す文');
+  await page.fill('#input', '追記する文');
   await page.press('#input', 'Enter');
-  check('送る文は、2 つの直した答えの行を、回の順に、それぞれの記録の番号で持つ', await nextCall(sent + 1) && lastCall().stdin === `画面: ${work}\n書き足す文\n直した答え 6-1: 議事録のフォルダ\n直した答え 24: 読み返す手間`, lastCall().stdin);
+  check('送る文は、2 つの直した答えの行を、回の順に、それぞれの記録の番号で持つ', await nextCall(sent + 1) && lastCall().stdin === `画面: ${work}\n追記する文\n直した答え 6-1: 議事録のフォルダ\n直した答え 24: 読み返す手間`, lastCall().stdin);
 });
 
 // 承認された設計の 7:回の途中のページは主でない「次へ」、回の最後のページだけ主なボタン「回答を送る」とその横の文
@@ -2090,16 +2090,16 @@ testCase('直した答えを次の送信に添える', async page => {
   await hearButton(page, '次へ').click();
   await waitHead(page, '合格と優先', 3000);
   await page.getByLabel('質問 7 の答え').fill('要約が保存された');
-  // AI は回を後ろに足すだけで、前の回の問いを書き換えない
+  // AI は回を後ろに追加するだけで、前の回の問いを書き換えない
   planNext(stage2After1());
   await hearButton(page, '回答を送る').click();
   check('回の答えのあとに、直した答えを、記録の番号を持たない古い形の問いなので「直した答え <回の中の問いの番号>: <答え>」の行で添える', await nextCall(sent + 1) && lastCall().stdin === `画面: ${work}\n4: 要約を書く手間\n5: 司会\n6: 1 つの議事録\n7: 要約が保存された\n直した答え 3: 書き出すファイルの名前`, lastCall().stdin);
   await waitIdle(page);
   await sleep(2500);
   planNext(null);
-  await page.fill('#input', '書き足す文');
+  await page.fill('#input', '追記する文');
   await page.press('#input', 'Enter');
-  check('送った直した答えは、次の送信に添えない', await nextCall(sent + 2) && lastCall().stdin === `画面: ${work}\n書き足す文`, lastCall().stdin);
+  check('送った直した答えは、次の送信に添えない', await nextCall(sent + 2) && lastCall().stdin === `画面: ${work}\n追記する文`, lastCall().stdin);
   await waitIdle(page);
   await page.locator('#hearfoot button', {hasText: 'これまでの答えの一覧'}).click();
   await waitHear(page, '直す質問を選んでください。');
@@ -2108,9 +2108,9 @@ testCase('直した答えを次の送信に添える', async page => {
   check('送った直した答えを、答えの欄に残す', (await page.getByLabel('質問 3 の答え').inputValue()) === '書き出すファイルの名前', await page.getByLabel('質問 3 の答え').inputValue());
   await page.getByLabel('質問 3 の答え').fill('なしと書き直す');
   planNext(null);
-  await page.fill('#input', '2 回目の書き足し');
+  await page.fill('#input', '2 回目の追記し');
   await page.press('#input', 'Enter');
-  check('下の 1 行からの送信にも、たまった直した答えを添える', await nextCall(sent + 3) && lastCall().stdin === `画面: ${work}\n2 回目の書き足し\n直した答え 3: なしと書き直す`, lastCall().stdin);
+  check('下の 1 行からの送信にも、たまった直した答えを添える', await nextCall(sent + 3) && lastCall().stdin === `画面: ${work}\n2 回目の追記し\n直した答え 3: なしと書き直す`, lastCall().stdin);
 });
 
 // 承認された設計の 4: 開き直したときは、最後の回の、送る前の答えでも埋まっていない最初のカテゴリーを出す。すべて埋まっているときは最後のカテゴリー。2 つのタブは storage のイベントで読み直す

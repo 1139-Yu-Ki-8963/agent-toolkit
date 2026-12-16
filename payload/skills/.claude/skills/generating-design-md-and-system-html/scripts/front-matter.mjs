@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の front matter の行を、既にある行を 1 字も変えずに編集する部品(トークンの葉を読む、葉を足す、葉の値を置き換える、キーの塊を消す、値の書き方を決める)と、DESIGN.md を front matter と本文の節に分ける部品。build-design-md.mjs、fix-draft.mjs が読み込んで使う
+// 目的: DESIGN.md の front matter の行を、既にある行を 1 字も変えずに編集する部品(トークンの葉を読む、葉を追加する、葉の値を置き換える、キーの塊を消す、値の書き方を決める)と、DESIGN.md を front matter と本文の節に分ける部品。build-design-md.mjs、fix-draft.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: なし(引数で渡した文字列と行の配列だけを読む)
 // 書くもの: なし
@@ -74,7 +74,7 @@ export function getLeaf(front, path) {
   return undefined;
 }
 
-// 葉を足すか置き換える。戻り値は 'added'、'replaced'、'kept'(既にあって置き換えなかった)。override が偽で葉が既にあるときは、何も変えない。
+// 葉を追加するか置き換える。戻り値は 'added'、'replaced'、'kept'(既にあって置き換えなかった)。override が偽で葉が既にあるときは、何も変えない。
 export function setLeaf(front, path, value, override = false) {
   let from = 0;
   let to = front.length;
@@ -119,7 +119,7 @@ export function removeKey(front, path) {
   return false;
 }
 
-// 最上位のキーの塊の終わりに、行を足す。キーがないときは、キーの行から作る。
+// 最上位のキーの塊の終わりに、行を追加する。キーがないときは、キーの行から作る。
 export function appendToBlock(front, key, lines) {
   const at = findKey(front, 0, front.length, 0, key);
   if (at < 0) { front.push(`${key}:`, ...lines); return; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: このスキルのスクリプトが共通に使う部品として、一時フォルダの中間成果物の名前、中止の 2 行の出し方、JSON の読み書き、パスの読み方、Markdown の章の区切り方と表の読み方、直しの案をテスト計画書に写す処理(期待する結果と前提の状況の置き換えと、前提の状況の見出しの決め方と、足すファイルの行の形)を持つ
+// 目的: このスキルのスクリプトが共通に使う部品として、一時フォルダの中間成果物の名前、中止の 2 行の出し方、JSON の読み書き、パスの読み方、Markdown の章の区切り方と表の読み方、直しの案をテスト計画書に写す処理(期待する結果と前提の状況の置き換えと、前提の状況の見出しの決め方と、追加するファイルの行の形)を持つ
 // 引数: なし(ほかのスクリプトが import して使う)
 // 読むもの: なし
 // 書くもの: なし
@@ -97,7 +97,7 @@ export const toCell = (s) => String(s).replace(/\r?\n/g, ' ').replace(/(?<!\\)\|
 const fenceFor = (text) => '`'.repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length + 1)));
 const block = (text) => { const f = fenceFor(text); return [f, ...String(text).replace(/\n$/, '').split('\n'), f]; };
 
-// 足すファイル 1 件の行。新しく作るファイルは「- パス:」「- 中身:」とコードブロック、既にあるファイルは「- パス:」「- 元のファイル:」と、変える箇所ごとの「- 変える前の文:」「- 変えた後の文:」の組
+// 追加するファイル 1 件の行。新しく作るファイルは「- パス:」「- 中身:」とコードブロック、既にあるファイルは「- パス:」「- 元のファイル:」と、変える箇所ごとの「- 変える前の文:」「- 変えた後の文:」の組
 export function fileLines(f) {
   if (f['既にある'] === 'はい') {
     const out = [`- パス: ${f['パス']}`, `- 元のファイル: ${f['元のファイル']}`];
@@ -108,7 +108,7 @@ export function fileLines(f) {
 }
 
 // 直しの案を、読んだテスト計画書の全文に写す。
-// 戻り値: { text: 新しい全文, cases: ケースごとの { 番号, 期待する結果: {前, 後} か null, 前提の状況: {前, 後} か null, 足すファイル: [{パス, 行}] }, fixed: 直したケースの番号, error: 写せない理由か null }
+// 戻り値: { text: 新しい全文, cases: ケースごとの { 番号, 期待する結果: {前, 後} か null, 前提の状況: {前, 後} か null, 追加するファイル: [{パス, 行}] }, fixed: 直したケースの番号, error: 写せない理由か null }
 export function applyFixes(planText, fix) {
   const lines = planText.split('\n');
   const { marked, chapters } = splitChapters(lines);
@@ -123,7 +123,7 @@ export function applyFixes(planText, fix) {
   const useCount = (name) => rows.filter((r) => r['前提の状況'] === name).length;
 
   const rowEdits = new Map(); // 行の添字 → 新しいセルの配列
-  const addUnder = new Map(); // 見出しの名前 → 足す行
+  const addUnder = new Map(); // 見出しの名前 → 追加する行
   const newHeads = []; // { name, lines }
   const cases = [];
   for (const c of fix['ケース'] ?? []) {
@@ -131,15 +131,15 @@ export function applyFixes(planText, fix) {
     const row = rows.find((r) => r['番号'] === no);
     if (!row) return { error: `ケース ${no} が、テスト計画書のテストケースの表にない` };
     const cs = cells(lines[row._line].trim());
-    const out = { 番号: no, 期待する結果: null, 前提の状況: null, 足すファイル: [] };
+    const out = { 番号: no, 期待する結果: null, 前提の状況: null, 追加するファイル: [] };
     const e = c['期待する結果'] ?? {};
     // 新しい期待する結果が行の今の期待する結果と一字一句同じときは、直す箇所にしない
     if (e['直すか'] === '直す' && toCell(e['後の文']) !== cs[iExp]) { out.期待する結果 = { 前: cs[iExp], 後: toCell(e['後の文']) }; cs[iExp] = toCell(e['後の文']); }
-    const files = c['足すファイル'] ?? [];
+    const files = c['追加するファイル'] ?? [];
     if (files.length > 0) {
       const add = files.map((f) => ({ パス: f['パス'], 行: fileLines(f) }));
       const addLines = add.flatMap((a, k) => (k === 0 ? a.行 : ['', ...a.行]));
-      out.足すファイル = add;
+      out.追加するファイル = add;
       const cur = cs[iSet];
       if (cur === 'なし') {
         // 前提の状況が「なし」のケースは、見出し「ケース <番号> の前提の状況」を作る
@@ -151,11 +151,11 @@ export function applyFixes(planText, fix) {
         const h = heads.find((x) => x.title === cur);
         if (!h) return { error: `ケース ${no} の前提の状況「${cur}」の見出しが、章「前提の状況として置くファイルとコマンド」にない` };
         if (useCount(cur) <= 1) {
-          // 見出しを使うケースがこのケースだけのときは、見出しの下の最後に足す
+          // 見出しを使うケースがこのケースだけのときは、見出しの下の最後に追加する
           addUnder.set(cur, [...(addUnder.get(cur) ?? []), ...addLines]);
         } else {
-          // 2 件以上のケースが使う見出しは、元の見出しの下の行のすべてと足す行を持つ新しい見出しを作る
-          const name = `${cur}に ${files.map((f) => path.posix.basename(f['パス'].replace(/\/+$/, ''))).join('、')} を足したもの`;
+          // 2 件以上のケースが使う見出しは、元の見出しの下の行のすべてと追加する行を持つ新しい見出しを作る
+          const name = `${cur}に ${files.map((f) => path.posix.basename(f['パス'].replace(/\/+$/, ''))).join('、')} を追加したもの`;
           const body = lines.slice(h.start + 1, h.end);
           while (body.length && body[0].trim() === '') body.shift();
           while (body.length && body[body.length - 1].trim() === '') body.pop();
@@ -174,7 +174,7 @@ export function applyFixes(planText, fix) {
   for (const [i, cs] of rowEdits) result[i] = `| ${cs.join(' | ')} |`;
   let tail = [];
   for (const n of newHeads) tail.push('', `### ${n.name}`, '', ...n.lines);
-  // 章の終わりの空の行を除いた位置に足す
+  // 章の終わりの空の行を除いた位置に追加する
   let end = setupCh.end;
   while (end > setupCh.start + 1 && result[end - 1].trim() === '') end--;
   const pieces = [];
@@ -186,7 +186,7 @@ export function applyFixes(planText, fix) {
     pieces.push({ at, add: ['', ...more], prio: 1 });
   }
   if (tail.length > 0) {
-    // 章の本文が「なし」だけのときは、「なし」の行を消してから足す
+    // 章の本文が「なし」だけのときは、「なし」の行を消してから追加する
     const body = result.slice(setupCh.start + 1, end).filter((l) => l.trim() !== '');
     if (body.length === 1 && body[0].trim() === 'なし') {
       const k = result.findIndex((l, i) => i > setupCh.start && i < end && l.trim() === 'なし');
@@ -195,9 +195,9 @@ export function applyFixes(planText, fix) {
     }
     pieces.push({ at: end, add: tail, prio: 0 });
   }
-  // 同じ位置に足すときは、あとで足した行が前に来るので、新しい見出し、見出しの下に足す行、「なし」の行の削除の順に行う
+  // 同じ位置に追加するときは、あとで追加した行が前に来るので、新しい見出し、見出しの下に追加する行、「なし」の行の削除の順に行う
   pieces.sort((a, b) => b.at - a.at || a.prio - b.prio);
   for (const p of pieces) result.splice(p.at, p.remove ?? 0, ...p.add);
-  const fixed = cases.filter((c) => c.期待する結果 || c.前提の状況 || c.足すファイル.length > 0).map((c) => c.番号).sort((a, b) => Number(a) - Number(b));
+  const fixed = cases.filter((c) => c.期待する結果 || c.前提の状況 || c.追加するファイル.length > 0).map((c) => c.番号).sort((a, b) => Number(a) - Number(b));
   return { text: result.join('\n'), cases, fixed, error: null };
 }

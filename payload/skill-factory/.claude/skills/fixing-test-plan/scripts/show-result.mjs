@@ -22,7 +22,7 @@ if (out[out.length - 1] !== '') out.push('');
 if (r.fixed.length === 0) out.push('直したケースがないので、シナリオテストの表の作り直しとテストは依頼しません。');
 else {
   out.push(
-    `次に、designing-skill-test-scenarios に「${plan} にシナリオテストの表を足して。実施するケースの番号は ${fixed}」と依頼してください。`,
+    `次に、designing-skill-test-scenarios に「${plan} にシナリオテストの表を追加して。実施するケースの番号は ${fixed}」と依頼してください。`,
     `できたら、testing-skill-with-template に「${plan} を ${record['出力先のフォルダ']} にテストして」と依頼してください。`,
     '直したケースがすべて合格するなら、修正は終わりです。',
   );

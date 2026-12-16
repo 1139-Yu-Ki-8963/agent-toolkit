@@ -7,7 +7,7 @@ const { spawnSync } = require("child_process");
 
 const EVENT = "Stop";
 const TARGETS = ["ui/server.mjs", "ui/index.html", "ui/段階ごとのスキルと規約.json", "ui/はじめに.md", "ui/デザイントークン.css"];
-const REASON_FILE = "ui/tests/テストを足さない理由.md";
+const REASON_FILE = "ui/tests/テストを追加しない理由.md";
 
 function findFactory(input) {
   const candidates = [process.env.CLAUDE_PROJECT_DIR, input.cwd].filter(Boolean);
@@ -61,7 +61,7 @@ function checkTestsChanged(input) {
   const reasons = fs.existsSync(reasonFile) ? fs.readFileSync(reasonFile, "utf8") : "";
   const unexplained = code.filter((f) => !reasons.includes(currentHash(dir, f)));
   if (unexplained.length === 0) return [];
-  return [{ kind: "violation", source: "checkTestsChanged", text: `次のファイルを変えたのに、ui/tests/ のテストのプログラムが直前のコミットと同じ: ${unexplained.join("、")}。変えた振る舞いを確かめるテストを足す。振る舞いを変えない変更のときは、${REASON_FILE} に、そのファイルの SHA-256 と理由を 1 行で書く。` }];
+  return [{ kind: "violation", source: "checkTestsChanged", text: `次のファイルを変えたのに、ui/tests/ のテストのプログラムが直前のコミットと同じ: ${unexplained.join("、")}。変えた振る舞いを確かめるテストを追加する。振る舞いを変えない変更のときは、${REASON_FILE} に、そのファイルの SHA-256 と理由を 1 行で書く。` }];
 }
 
 const CHECKS = [checkTestsRun, checkTestsChanged];

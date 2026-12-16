@@ -49,7 +49,7 @@ function allPairs(values) {
   return need;
 }
 
-// 貪欲法で行を足す。行ごとに、まだ覆っていない組を 1 つ選んで置き、残りの因子は、新しく覆う組が最も多い水準を選ぶ。
+// 貪欲法で行を追加する。行ごとに、まだ覆っていない組を 1 つ選んで置き、残りの因子は、新しく覆う組が最も多い水準を選ぶ。
 function build(values) {
   const need = allPairs(values);
   const rows = [];

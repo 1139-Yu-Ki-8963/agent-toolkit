@@ -324,7 +324,7 @@ testCase('claude の呼び方', async () => {
   const instruction = argAfter(a, '--append-system-prompt') || '';
   const factory = path.dirname(uiDir);
   const ruleText = fs.readFileSync(path.join(factory, '.claude', 'rules', 'skill-making-flow', 'skill-making-flow-rule.md'), 'utf8');
-  const ruleName = '確認と承認の画面を使うときに AI が足す動作';
+  const ruleName = '確認と承認の画面を使うときに AI が追加する動作';
   const ruleBody = (ruleText.match(new RegExp(`^### 規則\\d+-\\d+:${ruleName}$[\\s\\S]*?(?=^#|(?![\\s\\S]))`, 'm')) || [''])[0];
   const mapText = fs.readFileSync(path.join(factory, 'output', 'updating-skill-factory-ui-state', 'references', '段階のスキルの表示と state.json の値の対応表.md'), 'utf8');
   const researchMark = 'step 5-1 で調べ始める前に state.json を書く時点';
@@ -333,7 +333,7 @@ testCase('claude の呼び方', async () => {
   check('読ませる規約の規則は、画面 6 で止まる決まりを持つ', ['キー `screen` を「画面 6」、キー `decision` を `null` にして止まる'].every(k => ruleBody.includes(k)), ruleBody);
   check('指示は、調べ始める前の state.json を、対応表の行を指して書かせる', instruction.includes('段階のスキルの表示と state.json の値の対応表.md') && instruction.includes(researchMark), instruction);
   check('指示が指す対応表の行は、screen を「調査」にし、調査の行のすべてを持たせる', researchRow.includes('`screen` は「調査」') && researchRow.includes('調査の行のすべて'), researchRow);
-  check('リファレンスと規約にない決まりは、指示が持つ', ['downloads を、要件定義書と聞き取りの記録のパスにし', '質問を足さずに返事を終える', '「次の作業へ進む」で始まる文を送ったときに始める', '照合を流すかをユーザーに聞かない', '段階 8 が合格したあとに、まとめて 1 回だけ行う'].every(k => instruction.includes(k)), instruction);
+  check('リファレンスと規約にない決まりは、指示が持つ', ['downloads を、要件定義書と聞き取りの記録のパスにし', '質問を追加せずに返事を終える', '「次の作業へ進む」で始まる文を送ったときに始める', '照合を流すかをユーザーに聞かない', '段階 8 が合格したあとに、まとめて 1 回だけ行う'].every(k => instruction.includes(k)), instruction);
   check('指示は、段階 2 から 7 の完了の報告のあと、同じ返事の中で次の段階を始めさせる', instruction.includes('段階 2 から 7 のユーザーへの完了の報告のあとは') && instruction.includes('同じ返事の中で次の段階のスキルを始め'), instruction);
   check('指示は、段階 5 の照合と修正の組を、修正のスキルの完了の報告のあとも同じ返事の中で続けさせ、段階 6 を同時に進めさせる', instruction.includes('修正のスキルの完了の報告のあとも') && instruction.includes('段階 5 の 1 回目の照合と同時に'), instruction);
   check('--resume の呼び出しにも同じ指示を渡す', argAfter(b, '--append-system-prompt') === argAfter(a, '--append-system-prompt'));
@@ -644,7 +644,7 @@ testCase('あとで続けるとやめるで作業を離れる', async () => {
 });
 
 // 要件定義書の章 3.2 と章 7 の行「返事の時間の記録」、インターフェース設計書の章 6
-testCase('返事のあとに返事の時間.jsonl に 1 行足す', async () => {
+testCase('返事のあとに返事の時間.jsonl に 1 行追加する', async () => {
   const timeFiles = () => fs.readdirSync(out()).flatMap(n => { const f = out(n, 'ui', '返事の時間.jsonl'); return fs.existsSync(f) ? [f] : []; });
   plan({lines: [init, say('作業が決まる前の返事')]});
   await post('/api/prompt', {text: '作業が決まる前の文'});
@@ -659,7 +659,7 @@ testCase('返事のあとに返事の時間.jsonl に 1 行足す', async () => 
   await post('/api/prompt', {text: long});
   await idle();
   const r = rows().at(-1) || {};
-  check('返事ごとに 1 行足す', rows().length === 2, rows().length);
+  check('返事ごとに 1 行追加する', rows().length === 2, rows().length);
   check('1 行は 6 つのキーを持つ', Object.keys(r).join(',') === 'sentAt,endedAt,duration_ms,duration_api_ms,num_turns,promptHead', Object.keys(r).join(','));
   const iso = v => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v);
   check('送った時刻と終わった時刻は ISO の形で、送った時刻が先', iso(r.sentAt) && iso(r.endedAt) && Date.parse(r.sentAt) <= Date.parse(r.endedAt), `${r.sentAt} ${r.endedAt}`);
@@ -673,7 +673,7 @@ testCase('返事のあとに返事の時間.jsonl に 1 行足す', async () => 
   plan({lines: [init], stderr: '失敗', exit: 2});
   await post('/api/prompt', {text: '失敗する文'});
   await idle();
-  check('0 でない終了コードで終わった返事も 1 行足す', rows().length === 4 && rows().at(-1).promptHead === '失敗する文', rows().length);
+  check('0 でない終了コードで終わった返事も 1 行追加する', rows().length === 4 && rows().at(-1).promptHead === '失敗する文', rows().length);
   check('中継サーバーは返事の時間.jsonl を会話の記録に書かない', !conv('work-1').includes('duration_ms'));
 });
 

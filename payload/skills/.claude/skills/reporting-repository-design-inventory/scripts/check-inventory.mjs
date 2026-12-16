@@ -37,7 +37,7 @@ export function problems(project, inv) {
     const have = Object.keys(obj ?? {}).sort().join(',');
     const base = [...names].sort().join(',');
     const full = [...names, ...optional].sort().join(',');
-    if (have !== base && !(optional.length > 0 && have === full)) out.push(`${where} の欄が ${names.join('、')}${optional.length ? `(足してよい欄: ${optional.join('、')})` : ''} と違う`);
+    if (have !== base && !(optional.length > 0 && have === full)) out.push(`${where} の欄が ${names.join('、')}${optional.length ? `(追加してよい欄: ${optional.join('、')})` : ''} と違う`);
   };
   keys(inv, KEYS.top, '画面の見た目の現状調査結果.json', KEYS.topOptional);
   if (out.length) return out;

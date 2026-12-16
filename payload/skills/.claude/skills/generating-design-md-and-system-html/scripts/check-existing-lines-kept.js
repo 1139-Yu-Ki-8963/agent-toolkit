@@ -28,7 +28,7 @@ function missingLines(existing, draft) {
     if (j < m && existing[i] === draft[j]) {
       i++;
       j++;
-    // 下書きの行を飛ばしても部分列が短くならないときは、下書きに足した行として飛ばす。
+    // 下書きの行を飛ばしても部分列が短くならないときは、下書きに追加した行として飛ばす。
     } else if (j < m && dp[i][j + 1] >= dp[i + 1][j]) {
       j++;
     } else {

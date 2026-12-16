@@ -41,7 +41,7 @@ test('差分を対ごとに分け、対に当たらない行を直しの記録�
   const r = spawnSync(process.execPath, [script, w, skill], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(fs.readFileSync(path.join(w, '差分の分け方.json'), 'utf8'));
-  assert.deepEqual(j.判定する差分の一覧.map((d) => [d.番号, d.直しの番号, d.消えた行, d.足した行]), [[1, 0, ['# メモ'], ['# メモの要約']], [2, 1, ['A', 'B'], ['C']]]);
+  assert.deepEqual(j.判定する差分の一覧.map((d) => [d.番号, d.直しの番号, d.消えた行, d.追加した行]), [[1, 0, ['# メモ'], ['# メモの要約']], [2, 1, ['A', 'B'], ['C']]]);
   assert.deepEqual(j.直しの記録にない差分.map((d) => d.ファイル), ['new.md', 'old.md']);
   assert.match(fs.readFileSync(path.join(w, '直す前の写しとの差分.txt'), 'utf8'), /^=== SKILL.md$/m);
   fs.writeFileSync(path.join(w, '承認した直しの記録.json'), JSON.stringify({ 直し: [] }));

@@ -24,7 +24,7 @@ const writeRaw = text => { const p = path.join(tmp, 'findings-' + (++count) + '.
 const finding = over => Object.assign({
   key: '新-1', same: '', kind: '欠落', place: 'docs/会員登録の仕様.md の節 1 画面定義書(3〜6 行)',
   problem: '「会員登録の入力画面」と画面の名前だけを書き、画面のパスがない。',
-  fix: '節 1 に、画面のパス(例: /members/new)を書き足す。',
+  fix: '節 1 に、画面のパス(例: /members/new)を追記する。',
   ask: '画面定義書の作成者',
   impact: '年齢の入力チェックを確かめる 6 件のテストケースで、画面のパスが分からず、画面の名前で書いた(仮-1、TC-001〜TC-006)。',
   file: 'docs/会員登録の仕様.md', line: 3,
@@ -44,7 +44,7 @@ test('指摘が 0 件の材料は、問題なしとする', () => {
 });
 
 test('末尾の空白は除いて、「。」で終わるかを見る', () => {
-  assert.strictEqual(run(write(finding({ fix: '節 1 に、画面のパスを書き足す。  \n' }))).status, 0);
+  assert.strictEqual(run(write(finding({ fix: '節 1 に、画面のパスを追記する。  \n' }))).status, 0);
 });
 
 test('末尾が「。」で終わらない欄を、違反とする', () => {
@@ -55,7 +55,7 @@ test('末尾が「。」で終わらない欄を、違反とする', () => {
 });
 
 test('「<テストケースの ID>」と「<見出しの名前>」の空欄を、違反とする', () => {
-  const r = run(write(finding({ problem: '前の文。「<見出しの名前>」の節に、値がない。', fix: '<テストケースの ID>の手順を書き足す。' })));
+  const r = run(write(finding({ problem: '前の文。「<見出しの名前>」の節に、値がない。', fix: '<テストケースの ID>の手順を追記する。' })));
   assert.strictEqual(r.status, 1);
   assert.ok(r.stdout.includes('違反: 新-1 の 問題: 空欄 <見出しの名前> が残っている: 「「<見出しの名前>」の節に、値がない」'), r.stdout);
   assert.ok(r.stdout.includes('違反: 新-1 の 直し方の案: 空欄 <テストケースの ID> が残っている'), r.stdout);
@@ -76,20 +76,20 @@ test('数字で始まる値の引用「<8 文字以上>」と、HTML のタグ�
 test('不等号、「 か 」の書き方、</script> は、空欄としない', () => {
   const r = run(write(finding({
     problem: '「年齢 < 18 のときは登録できない」と「年齢 > 120」の扱いがない。',
-    fix: '節 1 に「入力チェックは、<項目を離れたとき か 登録のボタンを押したとき> に動く」と書き足す。',
+    fix: '節 1 に「入力チェックは、<項目を離れたとき か 登録のボタンを押したとき> に動く」と追記する。',
     impact: '入力欄に <script>alert(1)</script> を入れたときの表示を確かめていない(TC-010)。',
   })));
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
 
 test('「。」で区切った隣り合う 2 文が、空白を除いて同じ欄を、違反とする', () => {
-  const r = run(write(finding({ fix: '節 1 に画面のパスを書き足す。節 1 に 画面のパスを 書き足す。' })));
+  const r = run(write(finding({ fix: '節 1 に画面のパスを追記する。節 1 に 画面のパスを 追記する。' })));
   assert.strictEqual(r.status, 1);
-  assert.ok(r.stdout.includes('違反: 新-1 の 直し方の案: 隣り合う 2 文が同じ: 「節1に画面のパスを書き足す」'), r.stdout);
+  assert.ok(r.stdout.includes('違反: 新-1 の 直し方の案: 隣り合う 2 文が同じ: 「節1に画面のパスを追記する」'), r.stdout);
 });
 
 test('離れた 2 文が同じでも、隣り合わなければ違反としない', () => {
-  assert.strictEqual(run(write(finding({ fix: '節 1 に書き足す。節 2 も直す。節 1 に書き足す。' }))).status, 0);
+  assert.strictEqual(run(write(finding({ fix: '節 1 に追記する。節 2 も直す。節 1 に追記する。' }))).status, 0);
 });
 
 test('影響が部品を画面の上の位置で指す語句を持つと違反とし、「」の中の引用と、問題と直し方の案の語句は違反にしない', () => {

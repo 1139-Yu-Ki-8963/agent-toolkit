@@ -62,7 +62,7 @@ function collect(root) {
 
 function insertTarget(vars) {
   const count = {};
-  // CSS の規則を足せるのは CSS のファイルだけなので、.css と .scss の定義だけを数える。
+  // CSS の規則を追加できるのは CSS のファイルだけなので、.css と .scss の定義だけを数える。
   for (const defs of Object.values(vars)) for (const d of defs) if (/\.(css|scss)$/i.test(d.file)) count[d.file] = (count[d.file] || 0) + 1;
   // 毎回同じファイルを選ぶため、定義の数の多い順、同じ数ならパスの名前の順に並べる。
   const files = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b));

@@ -14,7 +14,7 @@ const { missingLines } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-existing-lines-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 
-test("既にある行が同じ順で残り、間に行を足しただけなら 0 行", () => {
+test("既にある行が同じ順で残り、間に行を追加しただけなら 0 行", () => {
   assert.deepStrictEqual(missingLines(["---", "a: 1", "---", "## Colors"], ["---", "version: alpha", "a: 1", "b: 2", "---", "## Colors", "### Colors-01: x"]), []);
 });
 

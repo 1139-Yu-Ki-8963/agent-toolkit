@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: front-matter.mjs が、front matter の葉を既にある行を変えずに足すか置き換え、キーの塊を消し、本文を節と規則の塊に分けることを確かめる
+// 目的: front-matter.mjs が、front matter の葉を既にある行を変えずに追加するか置き換え、キーの塊を消し、本文を節と規則の塊に分けることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の front-matter.mjs
 // 書くもの: なし
@@ -10,7 +10,7 @@ import { appendToBlock, childKeys, getLeaf, omittedSections, removeKey, setLeaf,
 
 const front = () => ['version: alpha', 'colors:', '  primary: "#000000"', 'typography:', '  body:', '    fontSize: 16px', 'components:', '  b:', '    x: 1'];
 
-test('葉を足すと、親の塊の終わりに、既にある行を変えずに置く', () => {
+test('葉を追加すると、親の塊の終わりに、既にある行を変えずに置く', () => {
   const f = front();
   assert.equal(setLeaf(f, ['colors', 'text'], '#111111'), 'added');
   assert.deepEqual(f.slice(1, 4), ['colors:', '  primary: "#000000"', '  text: "#111111"']);

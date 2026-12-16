@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: ツールのフォルダの @google/design.md の lint の関数で、DESIGN.md の下書き、既にある DESIGN.md、ルールの文書の front matter のトークンを解決し(道具が捨てる単位のない lineHeight などは、道具のフォルダの yaml で読んだ生の値で補う)、既にあるトークンと部品の値が変わっていないか、既にあるトークンと同じ値のトークンを新しい名前で足していないか、ルールの文書の部品を同じ解決した値で足したか、ルールの文書のトークンの値が下書きのトークンか「- 採らなかった決まり:」の行に残っているかを確かめ、違反を JSON の 1 行で出す
+// 目的: ツールのフォルダの @google/design.md の lint の関数で、DESIGN.md の下書き、既にある DESIGN.md、ルールの文書の front matter のトークンを解決し(道具が捨てる単位のない lineHeight などは、道具のフォルダの yaml で読んだ生の値で補う)、既にあるトークンと部品の値が変わっていないか、既にあるトークンと同じ値のトークンを新しい名前で追加していないか、ルールの文書の部品を同じ解決した値で追加したか、ルールの文書のトークンの値が下書きのトークンか「- 採らなかった決まり:」の行に残っているかを確かめ、違反を JSON の 1 行で出す
 // 引数: --tools "<ツールのフォルダ>" --draft "<DESIGN.md の下書きのパス>" [--existing "<既にある DESIGN.md のパス>"] [--rule "<ルールの文書のパス>"]...(--rule は何度でも渡せる)
 // 読むもの: 引数のファイル、<ツールのフォルダ>/node_modules の @google/design.md と yaml
 // 書くもの: 標準出力に JSON の 1 行(violations は違反の kind と path。kind は「既にある部品がない」「既にある部品の値が変わった」「ルールの文書の部品を追加していない」「追加した部品の値がルールの文書と違う」「既にあるトークンの値が変わった」「既にあるトークンと同じ値の新しい名前」(既にある名前の existing も持つ)「ルールの文書のトークンの値がない」の 7 つ)。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -62,7 +62,7 @@ function tokenMap(state, group) {
 }
 
 function sameProps(a, b) {
-  // キーを足したか消したことを見つけるため、キーの数を先に比べる。
+  // キーを追加したか消したことを見つけるため、キーの数を先に比べる。
   if (a.size !== b.size) return false;
   for (const [k, v] of a) if (b.get(k) !== v) return false;
   return true;
@@ -93,7 +93,7 @@ function check(draft, existing, rules, draftText = "") {
   for (const [name, props] of ec) {
     const d = dc.get(name);
     if (!d) v.push({ kind: "既にある部品がない", path: `components.${name}` });
-    // 既にある部品にはキーを足さないため、キーか値が違えば違反にする。
+    // 既にある部品にはキーを追加しないため、キーか値が違えば違反にする。
     else if (!sameProps(props, d)) v.push({ kind: "既にある部品の値が変わった", path: `components.${name}` });
   }
   for (const rule of rules) {

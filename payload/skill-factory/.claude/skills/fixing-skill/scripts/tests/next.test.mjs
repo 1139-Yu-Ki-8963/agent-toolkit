@@ -21,7 +21,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
-// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ足し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
+// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
 const FAKE = `import fs from 'node:fs'; import path from 'node:path';
 const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
@@ -122,7 +122,7 @@ test('本物のスクリプトで直しを入れて戻す流れでは、スク�
   for (const [f, t] of Object.entries(ORIGINAL)) fs.writeFileSync(path.join(target, f), t);
   const now = () => Object.fromEntries(Object.keys(ORIGINAL).map((f) => [f, fs.readFileSync(path.join(target, f), 'utf8')]));
   fs.writeFileSync(path.join(work, '仕分けの結果.json'), JSON.stringify({ 出どころの種類: 'ユーザーの依頼の一覧', 指摘: [
-    { 番号: '1', 種類: 'ユーザーの依頼', 直す理由: '扱わない依頼を足す', 変わる動き: 'なし' },
+    { 番号: '1', 種類: 'ユーザーの依頼', 直す理由: '扱わない依頼を追加する', 変わる動き: 'なし' },
     { 番号: '2', 種類: 'ユーザーの依頼', 直す理由: 'WARN も数える', 変わる動き: '5 チャットに出す表示の中身' },
   ] }));
   fs.writeFileSync(path.join(work, '直しの記録.json'), JSON.stringify({ 直し: [

@@ -20,7 +20,7 @@ after(() => fs.rmSync(root, { recursive: true, force: true }));
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const snapshot = (d) => Object.fromEntries(walk(d).map((f) => [path.relative(d, f), fs.readFileSync(f, 'utf8')]));
 
-test('見本のフォルダに、観点を直した規約の一式と、参照を直したスキルと、決定の記録の行を足した設計書を書き、2 回流して同じ中身になる', () => {
+test('見本のフォルダに、観点を直した規約の一式と、参照を直したスキルと、決定の記録の行を追加した設計書を書き、2 回流して同じ中身になる', () => {
   const a = path.join(root, 'a');
   const b = path.join(root, 'b');
   const r = spawnSync(process.execPath, [script, a], { encoding: 'utf8' });

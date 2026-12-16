@@ -77,7 +77,7 @@ export const STEPS = {
   '4-4': {
     script: 'copy-common-files.mjs',
     args: (c) => [c.file('書く中身'), out(c)],
-    // 全スキル共通のファイルの組と中身が同じファイルを、step 4-2 の 2 つの一覧の後ろに足す。step 4-1 が同じパスを書いていたときは、step 4-2 の側の組とパスを捨て、step 4-4 の結果だけを残す
+    // 全スキル共通のファイルの組と中身が同じファイルを、step 4-2 の 2 つの一覧の後ろに追加する。step 4-1 が同じパスを書いていたときは、step 4-2 の側の組とパスを捨て、step 4-4 の結果だけを残す
     read: (c, r) => {
       const j = lastJson(r);
       const common = (p) => j['写したファイルの一覧'].some((rel) => p.endsWith(`/${rel}`));

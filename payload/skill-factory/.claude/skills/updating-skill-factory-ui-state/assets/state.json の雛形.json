@@ -16,7 +16,7 @@
   "documentPath": "<文書のパス>",
   "decision": {"question": "<問いの文>", "choices": ["<選択肢の文>"], "replies": ["<返答の候補>"]},
   "questions": {"title": "<一覧の見出し>", "added": <増えた問数>, "removed": <減った問数>, "notice": "<知らせの行>", "items": [{"number": <質問の番号>, "text": "<質問の文>", "choices": ["<答えの候補>"], "answer": "<答え>", "reason": "<聞く理由の文>", "example": "<回答例>", "results": ["<選択肢ごとの結果の文>"], "previousAnswer": "<前の回答>", "category": "<カテゴリーの名前>", "multiple": <複数を選べる問いか>, "parts": [{"name": "<部分の名前>", "source": "<出典か「AI の案」>", "selected": <初めに選ぶか>}], "files": [{"name": "<ファイルの名前>", "source": "<出典か「AI の案」>", "mainParts": "<主な部分>", "selected": <初めに選ぶか>}]}]},
-  "rounds": [{"kind": "<回の種類>", "items": [<questions.items の要素と同じ欄に "replaced": <置き換えたか> を足した要素>]}],
+  "rounds": [{"kind": "<回の種類>", "items": [<questions.items の要素と同じ欄に "replaced": <置き換えたか> を追加した要素>]}],
   "downloads": ["<ファイルのパス>"],
   "screen": "<いまの聞き取りの画面>",
   "summary": {"lines": ["<まとめた文の行>"], "readings": ["<読みの候補>"]},

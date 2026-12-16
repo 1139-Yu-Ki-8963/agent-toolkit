@@ -86,7 +86,7 @@ try {
     assert.equal(run(['--check', skill]).status, 1);
     assert.equal(run([skill, path.join(skill, 'guide.html')]).status, 0);
     assert.equal(run(['--check', skill]).status, 0);
-    fs.appendFileSync(path.join(skill, 'guide.html'), '<!-- 手で足した -->\n');
+    fs.appendFileSync(path.join(skill, 'guide.html'), '<!-- 手で追加した -->\n');
     assert.equal(run(['--check', skill]).status, 1);
   });
 

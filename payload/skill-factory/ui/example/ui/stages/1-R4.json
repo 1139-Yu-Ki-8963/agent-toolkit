@@ -93,7 +93,7 @@
       "skill": "checking-skill-with-template"
     },
     {
-      "form": "「<スキルの名前> の <直す内容> を直して」(文を足す変更を含む)",
+      "form": "「<スキルの名前> の <直す内容> を直して」(文を追加する変更を含む)",
       "stage": 5,
       "skill": "fixing-skill"
     },

@@ -28,14 +28,14 @@ export function decideReverts(diff, v1, v2) {
   for (const d of diff.判定する差分の一覧 ?? []) {
     const a = v1.get(String(d.番号));
     const b = v2.get(String(d.番号));
-    if (a.判定 === '戻す' && b.判定 === '戻す') reverts.push({ ファイル: d.ファイル, 前の文: d.消えた行.join('\n'), 後の文: d.足した行.join('\n'), 戻す理由: a.理由, 直しの番号: d.直しの番号 });
-    else if (a.判定 !== b.判定) split.push({ ファイル: d.ファイル, 足した行: d.足した行, 直しの番号: d.直しの番号 });
+    if (a.判定 === '戻す' && b.判定 === '戻す') reverts.push({ ファイル: d.ファイル, 前の文: d.消えた行.join('\n'), 後の文: d.追加した行.join('\n'), 戻す理由: a.理由, 直しの番号: d.直しの番号 });
+    else if (a.判定 !== b.判定) split.push({ ファイル: d.ファイル, 追加した行: d.追加した行, 直しの番号: d.直しの番号 });
   }
-  for (const r of diff.直しの記録にない差分 ?? []) reverts.push({ ファイル: r.ファイル, 前の文: r.消えた行.join('\n'), 後の文: r.足した行.join('\n'), 戻す理由: '直しの記録にない', 直しの番号: null });
+  for (const r of diff.直しの記録にない差分 ?? []) reverts.push({ ファイル: r.ファイル, 前の文: r.消えた行.join('\n'), 後の文: r.追加した行.join('\n'), 戻す理由: '直しの記録にない', 直しの番号: null });
   return { reverts, split };
 }
 
-// 1 件の戻す直しを当てる。判定者が決めた直しは、その対の後の文を前の文に戻す。見つからないときと、直しの記録にない差分は、足した行のまとまりを消えた行のまとまりに戻し、それもないときは、同じ数の行を 1 行ずつ戻す
+// 1 件の戻す直しを当てる。判定者が決めた直しは、その対の後の文を前の文に戻す。見つからないときと、直しの記録にない差分は、追加した行のまとまりを消えた行のまとまりに戻し、それもないときは、同じ数の行を 1 行ずつ戻す
 export function revertOne(text, r, pairs) {
   const pair = r.直しの番号 === null ? null : pairs[r.直しの番号];
   if (pair && pair.後の文 !== '') {

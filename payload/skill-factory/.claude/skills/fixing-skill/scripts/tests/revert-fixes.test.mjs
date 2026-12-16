@@ -26,7 +26,7 @@ const setup = (rest = []) => {
   fs.mkdirSync(w);
   fs.writeFileSync(path.join(w, '承認した直しの記録.json'), JSON.stringify({ 直し: pairs }));
   fs.writeFileSync(path.join(w, '差分の分け方.json'), JSON.stringify({
-    判定する差分の一覧: [{ 番号: 1, ファイル: 'SKILL.md', 消えた行: ['# メモ'], 足した行: ['# メモの要約'], 直しの番号: 0 }, { 番号: 2, ファイル: 'SKILL.md', 消えた行: ['B'], 足した行: ['C'], 直しの番号: 1 }],
+    判定する差分の一覧: [{ 番号: 1, ファイル: 'SKILL.md', 消えた行: ['# メモ'], 追加した行: ['# メモの要約'], 直しの番号: 0 }, { 番号: 2, ファイル: 'SKILL.md', 消えた行: ['B'], 追加した行: ['C'], 直しの番号: 1 }],
     直しの記録にない差分: rest,
   }));
   return { skill, w };
@@ -35,7 +35,7 @@ const verdict = (a, b) => `| ファイルのパス | 差分の番号 | 判定 | 
 const run = (c) => spawnSync(process.execPath, [script, c.w, c.skill], { encoding: 'utf8' });
 
 test('2 体とも戻すなら戻し、割れたら割れた差分にし、直しの記録にない差分も戻した全文を戻す中身に作り、スキルのファイルは書かない', () => {
-  const c = setup([{ ファイル: 'SKILL.md', 消えた行: ['D1'], 足した行: ['D2'] }]);
+  const c = setup([{ ファイル: 'SKILL.md', 消えた行: ['D1'], 追加した行: ['D2'] }]);
   fs.writeFileSync(path.join(c.w, '戻す直しの判定者の返り値-1.md'), verdict('戻す', '戻す'));
   fs.writeFileSync(path.join(c.w, '戻す直しの判定者の返り値-2.md'), verdict('戻す', '残す'));
   const r = run(c);
@@ -45,7 +45,7 @@ test('2 体とも戻すなら戻し、割れたら割れた差分にし、直し
   assert.deepEqual(r.stdout.split('\n').filter((l) => l.startsWith('書くファイル: ')), [`書くファイル: ${path.join(c.w, '戻す中身', 'SKILL.md')} → ${path.join(c.skill, 'SKILL.md')}`]);
   const j = JSON.parse(fs.readFileSync(path.join(c.w, '戻した結果.json'), 'utf8'));
   assert.deepEqual(j.戻す直しの一覧.map((x) => x.戻す理由), ['5', '直しの記録にない']);
-  assert.deepEqual(j.判定が割れた差分, [{ ファイル: 'SKILL.md', 足した行: ['C'], 直しの番号: 1 }]);
+  assert.deepEqual(j.判定が割れた差分, [{ ファイル: 'SKILL.md', 追加した行: ['C'], 直しの番号: 1 }]);
 });
 
 test('返り値の形が違うときと、戻す文が見つからないときは中止する', () => {
@@ -55,7 +55,7 @@ test('返り値の形が違うときと、戻す文が見つからないとき�
   const r = run(c);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: 戻す直しの判定者の返り値が決めた形と違う\(判定できなかった\)。\nユーザーが次にすること: .*SKILL.md を、版の記録\(git など\)で元に戻してから、もう一度実行する。/);
-  const d = setup([{ ファイル: 'SKILL.md', 消えた行: ['X'], 足した行: ['ない行'] }]);
+  const d = setup([{ ファイル: 'SKILL.md', 消えた行: ['X'], 追加した行: ['ない行'] }]);
   fs.writeFileSync(path.join(d.w, '戻す直しの判定者の返り値-1.md'), verdict('残す', '残す'));
   fs.writeFileSync(path.join(d.w, '戻す直しの判定者の返り値-2.md'), verdict('残す', '残す'));
   const r2 = run(d);

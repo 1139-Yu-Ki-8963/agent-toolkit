@@ -25,7 +25,7 @@ main{max-width:1200px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-l
 <div class="cards"><div class="card"><div>構造の点数と危険の合否</div><div class="big">${e(Number(st.score).toFixed(1))} 点</div><div>構造: ${ok(st.pass)}(合格ライン ${e(st.threshold)} 点)、危険: ${ok(dg.pass)}</div></div>
 ${S.checks.map(card).join("")}</div>
 <h2>構造の点数の出し方</h2>
-<p>4 つの分野の点数は、それぞれ 100 点から、その分野の構造の指摘の減点を引いた点数(0 点より下にしない)です。構造の点数は、分野の点数に重みをかけて足した点数です。構造は、丸める前の点数が ${e(st.threshold)} 点以上で、重さ「重大」の構造の指摘がないときに合格です。危険は点数にせず、重さ「重大」の危険の指摘が 1 件でもあれば不合格です。道具ごとの読み込みの助言は、点数と合否に入れません。</p>
+<p>4 つの分野の点数は、それぞれ 100 点から、その分野の構造の指摘の減点を引いた点数(0 点より下にしない)です。構造の点数は、分野の点数に重みをかけて加えた点数です。構造は、丸める前の点数が ${e(st.threshold)} 点以上で、重さ「重大」の構造の指摘がないときに合格です。危険は点数にせず、重さ「重大」の危険の指摘が 1 件でもあれば不合格です。道具ごとの読み込みの助言は、点数と合否に入れません。</p>
 <div class="wrap"><table><thead><tr><th>分野</th><th>重み</th><th>減点の合計</th><th>分野の点数</th><th>重みをかけた点</th></tr></thead><tbody>${st.dimensions.map(x => `<tr><td>${e(x.name)}</td><td class="num">${e(x.weight)}</td><td class="num">${e(x.deduction)}</td><td class="num">${e(x.score)}</td><td class="num">${e(x.weighted)}</td></tr>`).join("")}<tr><th colspan="4">構造の点数</th><th class="num">${e(Number(st.score).toFixed(1))}</th></tr></tbody></table></div>
 <h2>最初に直す指摘(重さ「重大」)</h2>
 ${table(first, "重さ「重大」の指摘は、ありません。")}

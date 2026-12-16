@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: append-skip-list.mjs が、exists が false の行だけを、既にある一覧の表の末尾に足すか、一覧がないときはリファレンスの雛形に行を入れたファイルを作り、引用の縦棒を \| にしてバッククォートで囲み、足す行が 0 件のときは書かず、表のない一覧は 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: append-skip-list.mjs が、exists が false の行だけを、既にある一覧の表の末尾に追加するか、一覧がないときはリファレンスの雛形に行を入れたファイルを作り、引用の縦棒を \| にしてバッククォートで囲み、追加する行が 0 件のときは書かず、表のない一覧は 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の append-skip-list.mjs と、2 つ上の references/直し方の決まりと書く形.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -39,18 +39,18 @@ test('一覧がないときは、雛形の見出しと表の見出しに、exist
   assert.equal(fs.readFileSync(c.list, 'utf8'), `# 直さないと決めた箇所の一覧\n\n| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| \`a \\| b\` | ${VIEW} | 独自の表示を持つため |\n`);
 });
 
-test('既にある一覧は、表の末尾に足し、表のあとの文を残す', () => {
+test('既にある一覧は、表の末尾に追加し、表のあとの文を残す', () => {
   const c = make([row(4, 'outline: none;', false)], `# 直さないと決めた箇所の一覧\n\n| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| \`old\` | 旧い観点 | 旧い理由 |\n\nメモ\n`);
   const r = run(c.work);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(c.list, 'utf8'), `# 直さないと決めた箇所の一覧\n\n| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| \`old\` | 旧い観点 | 旧い理由 |\n| \`outline: none;\` | ${VIEW} | 独自の表示を持つため |\n\nメモ\n`);
 });
 
-test('足す行が 0 件のときは書かない', () => {
+test('追加する行が 0 件のときは書かない', () => {
   const c = make([row(5, 'x', true)]);
   const r = run(c.work);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout.trim(), '書かなかった: 足す行が 0 件');
+  assert.equal(r.stdout.trim(), '書かなかった: 追加する行が 0 件');
   assert.equal(fs.existsSync(c.list), false);
 });
 

@@ -65,7 +65,7 @@ function md({ stage, bases, cases, worst, lines = 2, ruleEvery = 0, covRows = 0,
   });
   const tech = '| テスト条件 | ' + TECH6.join(' | ') + ' |\n|' + '---|'.repeat(7) + '\n| ' + (worst ? 'Benachrichtigungseinstellungen の上限と下限(Senior Product Design Engineer, Platform Infrastructure)' : '年齢の上限と下限') + ' | 使った: 端がある | 見送った: 境界で足りる | 見送った: 独立 | 使えなかった: 状態が読めない(指摘-1) | 見送った: 1 つ | 見送った: シナリオテストは結合と総合で使う |'
     + Array.from({ length: techRows }, (_, k) => '\n| 項目 ' + (k + 1) + ' の上限と下限 | 使った: 端がある | 見送った: 境界で足りる | 見送った: 独立 | 見送った: 状態がない | 見送った: 1 つ | 見送った: シナリオテストは結合と総合で使う |').join('');
-  // 網羅の行: 技法の値の行と、業務の流れの中で移るところの行を足す
+  // 網羅の行: 技法の値の行と、業務の流れの中で移るところの行を追加する
   const extraCov = Array.from({ length: covRows }, (_, k) => '| 項目 ' + (k + 1) + ' の下限 | 境界の値 | ' + (cases ? tc(1 + (k % cases)) : 'なし') + ' | ' + (cases ? '○' : '×') + ' | ' + (cases ? '' : 'テストケースがない') + ' |')
     .concat(Array.from({ length: moves }, (_, k) => '| ' + (worst && k % 4 === 0 ? '画面：Benachrichtigungseinstellungen の IMG_20250914_183022_HDR_portrait_edited_edited.HEIC の Speichern のボタン→API：Datenschutzrichtlinien-Aktualisierung ' + k : '画面：申請 ' + k + ' の画面の承認のボタン→処理：承認時の更新処理 ' + k) + '(業務：' + (worst ? 'Benachrichtigungseinstellungen und Datenschutzrichtlinien ' : '申請の承認の流れ ') + (k % 3 + 1) + ') | 移るところ | ' + (cases && k % 5 ? tc(1 + (k % cases)) : 'なし') + ' | ' + (cases && k % 5 ? '○' : '×') + ' | ' + (cases && k % 5 ? '' : '移る先の決まりがない(足りない箇所、指摘-1)') + ' |'));
   const tmp = '| 仮-1 | ' + (worst ? 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved のパスがない' : '画面のパスがない') + ' | 名前で指す | ' + (worst ? 'Senior Product Design Engineer, Platform Infrastructure' : '画面定義書の作成者') + ' | 指摘-1 |';
@@ -90,7 +90,7 @@ ${rows.join('\n')}
 | 残った指摘 | 指摘-1 |
 | 仮に決めた点の件数 | 2 件 → 1 件 |
 | この工程に影響のある指摘 | 指摘-1 |
-| 足したテストケース | ${cases ? Array.from({ length: Math.ceil(cases / 2) }, (_, k) => tc(2 * k + 1)).join('、') : 'なし'} |
+| 追加したテストケース | ${cases ? Array.from({ length: Math.ceil(cases / 2) }, (_, k) => tc(2 * k + 1)).join('、') : 'なし'} |
 | 消したテストケース | ${cases ? Array.from({ length: cases }, (_, k) => tc(cases + 1 + k)).join('、') : 'なし'} |
 | 中身が変わったテストケース | ${cases > 1 ? Array.from({ length: Math.floor(cases / 2) }, (_, k) => tc(2 * k + 2) + '(前提条件、準備、手順、期待結果)').join('、') : 'なし'} |
 
@@ -157,7 +157,7 @@ function findings({ stage, bases, n, worst, startSame, askKinds = 0 }) {
     list.push({ key: '新-' + i, same: startSame && i <= startSame ? '指摘-' + i : '', kind: ['欠落', '矛盾', '曖昧'][i % 3],
       place: (w ? bases[i % bases.length] : bases[0]) + ' の節 ' + i + '(' + i + ' 行)',
       problem: w ? '「' + LONG_JA + '」は、' + LONG_MAIL + ' の扱いが 2 通りに読める。<script>alert(1)</script>' : '値の範囲がない。',
-      fix: w ? '節 ' + i + ' に「Paramètres de confidentialité et de sécurité」を書き足す。' + 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved' : '範囲を書き足す。',
+      fix: w ? '節 ' + i + ' に「Paramètres de confidentialité et de sécurité」を追記する。' + 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved' : '範囲を追記する。',
       ask: askKinds ? 'Aleksandra Wiśniewska-Kowalczyk の部署の担当者 ' + (i % askKinds + 1) : w ? 'Christopher Alexander Montgomery III(Senior Product Design Engineer, Platform Infrastructure)' : ['画面定義書の作成者', '要件定義書の作成者', 'Jo'][i % 3],
       impact: w ? '6 件のテストケースで、9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f が分からず、仮に決めた(仮-1、TC-001〜TC-006)' : 'テストケースを作れなかった(機能性 × 状態)',
       file: w ? bases[i % bases.length] : bases[0], line: i });

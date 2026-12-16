@@ -467,7 +467,7 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "fixing-skill/SKILL.md:37、fixing-skill/references/スキルの修正の決まり.md:66 「designing-skill-test-cases が書き、designing-skill-test-scenarios が章を足した `テスト計画書.md`」"
+   "evidence": "fixing-skill/SKILL.md:37、fixing-skill/references/スキルの修正の決まり.md:66 「designing-skill-test-cases が書き、designing-skill-test-scenarios が章を追加した `テスト計画書.md`」"
   },
   {
    "id": "R-040",

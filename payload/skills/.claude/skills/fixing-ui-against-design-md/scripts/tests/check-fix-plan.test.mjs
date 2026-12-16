@@ -151,13 +151,13 @@ test('まとめた組の前の文が、指摘の直す前の文を含まない�
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('前の文の行の範囲の外にある番号を足しただけの組は、外れにしない', () => {
+test('前の文の行の範囲の外にある番号を追加しただけの組は、外れにしない', () => {
   const befores = { 1: { line: 2, before: BTN }, 2: { line: 30, before: 'ずっと下の行にある別の文' } };
   const r = run(build({ name: 'login.html', content: HTML, numbers: [1, 2], befores, edits: [{ numbers: [1, 2], quote: BTN, occurrence: 1, before: BTN, after: BTN.replace('btn', 'btn2') }] }));
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('同じイベントの処理を 2 か所以上に持ち、前の文より多いときは 3。新しく 1 か所に足すのは 0', () => {
+test('同じイベントの処理を 2 か所以上に持ち、前の文より多いときは 3。新しく 1 か所に追加するのは 0', () => {
   const twice = { numbers: [1, 2], quote: BTN, occurrence: 1, before: BTN, after: '<button class="btn" onclick="go()" onclick="go()">送信</button>' };
   let r = run(build({ name: 'login.html', content: HTML, numbers: [1, 2], edits: [twice] }));
   assert.equal(r.status, 3);

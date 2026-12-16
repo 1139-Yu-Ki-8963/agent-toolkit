@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role と、日本語の語(アカウント、ユーザー、利用者、ログイン、パスワード、権限、ロール)を持つファイルを、除くフォルダとファイルを除いて列挙し、アカウントの行らしさで点数を付け、読む件数と大きさの上限の中で読むファイルを選び、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。ほかのスクリプトは、関数 tablesWithCatalog で、この一覧に read-db-catalog.mjs が書いた DB のカタログの一覧を足して使う。
+// 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role と、日本語の語(アカウント、ユーザー、利用者、ログイン、パスワード、権限、ロール)を持つファイルを、除くフォルダとファイルを除いて列挙し、アカウントの行らしさで点数を付け、読む件数と大きさの上限の中で読むファイルを選び、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。ほかのスクリプトは、関数 tablesWithCatalog で、この一覧に read-db-catalog.mjs が書いた DB のカタログの一覧を追加して使う。
 // 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] ["<DB の種類か なし>"] [--out "<一時フォルダのパス>"](出力先のフォルダは、列挙から除く。3 つ目は、確定した依頼の読んでよい DB の接続の方法の DB の種類か「なし」で、0 件のときの終了コードを決める。--out があるときは、全文の JSON を一時フォルダに書き、標準出力に要約を出す)
 // 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、点数を付ける形と、SQL のファイルの表と列の名前だけを取る)
 // 書くもの: --out がないときは、なし(標準出力に {"files":[<読むファイルの相対パス>...],"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]} を出す。名前を、英数字でない字(_ など)と大文字の始まりで区切った語(名前の末尾の数字は除く)のどれかがパスワードを表す語(password、passwd、pwd、pass、pw)の列か、名前が password か passwd を含む列を持つ表は、その列の名前を出さずに "hasPasswordColumn":true を持つ)。--out があるときは、<一時フォルダのパス>/読むファイルの一覧.json(files、選ばなかったファイルの点数と大きさと理由の notSelected、tables)と、標準出力の要約({"files","count","bytes","notSelectedByFolder","limits","fullList"})
@@ -47,7 +47,7 @@ const ROLE_OR_PASS_HEAD = /pass|role|permission|権限|ロール|役割|パス�
 const ID_KEY = /["']?(login_?id|loginId|login|user_?name|username|email|account)["']?\s*:/i;
 const ROLE_KEY = /["']?(roles?|permissions?|password)["']?\s*:/i;
 
-// ファイルのアカウントの行らしさの点数。表の見出しに ID と権限かパスワードを持つ、利用者の表への INSERT を持つ、などで足す
+// ファイルのアカウントの行らしさの点数。表の見出しに ID と権限かパスワードを持つ、利用者の表への INSERT を持つ、などで追加する
 export function scoreFile(rel, text) {
   let score = 0;
   if (/seed|fixture/i.test(rel)) score += 2;
@@ -198,7 +198,7 @@ export function mergeTables(a, b) {
   return tableEntries(into, secret);
 }
 
-// アプリのリポジトリの SQL のファイルの表と列の一覧に、フォルダ dir にカタログのファイルがあれば、その表と列の一覧を足す(閉じた選択肢を、step 3-2 と step 3-7 の一覧の和にするため)
+// アプリのリポジトリの SQL のファイルの表と列の一覧に、フォルダ dir にカタログのファイルがあれば、その表と列の一覧を追加する(閉じた選択肢を、step 3-2 と step 3-7 の一覧の和にするため)
 export function tablesWithCatalog(repo, dir) {
   const fromFiles = listTables(repo, listAccountFiles(repo));
   const file = dir ? path.join(dir, CATALOG_FILE) : null;

@@ -82,7 +82,7 @@ two([EJ, "全部直して"], 1);
 t("「修正まで」の一覧でも、選択のファイルは受け付ける", [EJ, selection(EJ, { fix: [2] })], 0, is({ fix: [2], skip: [], plans: {} }));
 // 直す前の文.json は、選んだ指摘の JSON と同じフォルダに、直す番号の行と直す前の文を書く
 const BEFORE = path.join(D, "直す前の文.json");
-const IJ = path.join(D, "足す指摘.json");
+const IJ = path.join(D, "追加する指摘.json");
 fs.writeFileSync(IJ, JSON.stringify([item(1, "直す"), item(2, "直す", { kind: "insert", fix_before: "" }), item(3, "直す", { fix_before: "" }), item(4, "直す")]));
 t("直す前の文.json に、直す番号の行と直す前の文を書き、insert と空の直す前の文を入れない", [IJ, "全部直して"], 0, () => JSON.stringify(JSON.parse(fs.readFileSync(BEFORE, "utf8"))) === JSON.stringify({ 1: { line: 1, before: "q1" }, 4: { line: 4, before: "q4" } }));
 console.log(`合格 ${pass} 件、不合格 ${fail} 件`);

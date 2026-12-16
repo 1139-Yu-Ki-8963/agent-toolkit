@@ -27,7 +27,7 @@ function problemOf(item) {
   if (!KINDS.includes(item.kind)) return "kind が replace か insert でない";
   if (item.kind === "insert") {
     if (item.file.trim() === "") return "kind が insert の指摘の file が空";
-    // 足す直しは書き換える文を持たないため、fix_before は空の文字列とする。
+    // 追加する直しは書き換える文を持たないため、fix_before は空の文字列とする。
     if (item.fix_before !== "") return "kind が insert の指摘の fix_before が空の文字列でない";
     if (typeof item.insert_after !== "string") return "kind が insert の指摘の insert_after が文字列でない";
     if (Array.isArray(item.fix_after) ? item.fix_after.some((x) => x.trim() === "") : item.fix_after.trim() === "") return "kind が insert の指摘の fix_after が空";
@@ -93,7 +93,7 @@ function strictKey(option) {
 }
 
 function undefinedVars(option, defined) {
-  // 案が変数を足して使う直しを、定義のない変数としないため、案の中で「--名前:」と定義している名前を集める。
+  // 案が変数を加えて使う直しを、定義のない変数としないため、案の中で「--名前:」と定義している名前を集める。
   const own = new Set([...String(option ?? "").matchAll(/(?<![\w-])(--[A-Za-z0-9_-]+)\s*:/g)].map((m) => m[1]));
   const used = new Set([...String(option ?? "").matchAll(/var\(\s*(--[A-Za-z0-9_-]+)/g)].map((m) => m[1]));
   return [...used].filter((v) => !defined.has(v) && !own.has(v));
@@ -167,7 +167,7 @@ function insertProblemOf(item, root) {
   const full = path.isAbsolute(item.file) ? item.file : path.join(root || process.cwd(), item.file);
   if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return `kind が insert の指摘の file ${item.file} がない`;
   if (item.insert_after === "") return null;
-  // 直しのスキルが、足す位置を 1 つに決められるようにするため、位置の行が置く先のファイルにちょうど 1 回あるかを数える。
+  // 直しのスキルが、追加する位置を 1 つに決められるようにするため、位置の行が置く先のファイルにちょうど 1 回あるかを数える。
   const hits = fs.readFileSync(full, "utf8").split(/\r?\n/).filter((l) => l === item.insert_after).length;
   return hits === 1 ? null : `insert_after の行が ${item.file} に ${hits} 回ある(1 回であること)`;
 }

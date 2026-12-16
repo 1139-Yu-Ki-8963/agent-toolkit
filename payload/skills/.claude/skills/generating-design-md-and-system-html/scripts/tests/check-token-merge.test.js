@@ -26,13 +26,13 @@ const state = (o) => ({
   components: new Map(Object.entries(o.components || {}).map(([k, v]) => [k, { properties: new Map(Object.entries(v)) }])),
 });
 
-test("既にあるトークンと同じ値で、名前が違うトークンを足したら違反", () => {
+test("既にあるトークンと同じ値で、名前が違うトークンを追加したら違反", () => {
   const e = state({ colors: { primary: color("#3366cc") } });
   const d = state({ colors: { primary: color("#3366cc"), gold: color("#3366cc") } });
   assert.deepStrictEqual(check(d, e, []).map((v) => v.kind), ["既にあるトークンと同じ値の新しい名前"]);
 });
 
-test("足した部品の解決した値が、ルールの文書と違えば違反", () => {
+test("追加した部品の解決した値が、ルールの文書と違えば違反", () => {
   const e = state({ rounded: { sm: dim(8) } });
   const r = state({ rounded: { sm: dim(4) }, components: { "link-button": { rounded: dim(4) } } });
   const ng = state({ rounded: { sm: dim(8) }, components: { "link-button": { rounded: dim(8) } } });
@@ -41,7 +41,7 @@ test("足した部品の解決した値が、ルールの文書と違えば違�
   assert.deepStrictEqual(check(ok, e, [r]), []);
 });
 
-test("ルールの文書の部品を、既にある部品と同じ名前でもなく、下書きにも足していなければ違反", () => {
+test("ルールの文書の部品を、既にある部品と同じ名前でもなく、下書きにも追加していなければ違反", () => {
   const e = state({ components: { "primary-button": { padding: dim(12) } } });
   const r = state({ components: { "main-button": { padding: dim(12) } } });
   assert.deepStrictEqual(check(e, e, [r]).map((v) => v.kind), ["ルールの文書の部品を追加していない"]);
@@ -77,7 +77,7 @@ test("同じ値の既にあるトークンがあれば、ルールの文書の�
   assert.deepStrictEqual(check(e, e, [r]), []);
 });
 
-test("既にある部品にキーを足すか値を変えたら違反", () => {
+test("既にある部品にキーを追加するか値を変えたら違反", () => {
   const e = state({ components: { card: { padding: dim(14) } } });
   const d = state({ components: { card: { padding: dim(14), rounded: dim(8) } } });
   assert.deepStrictEqual(check(d, e, []).map((v) => v.kind), ["既にある部品の値が変わった"]);

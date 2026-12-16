@@ -57,8 +57,8 @@ export function placesText(list, written, repo, platform, toWindows) {
   const withPw = list.users.filter((u) => u.password);
   const noPw = list.users.filter((u) => !u.password);
   const pwFiles = [...new Set(withPw.map((u) => u.password.path))];
-  // users.env が既にあったときは、スキルが書いていないので、先に足す行を枠の中に出す
-  const add = written.written ? [] : ['users.env は前からあったので、スキルは書いていない。次の行のうち、users.env にない行を先に足してから書く:', '```', ...list.users.flatMap((u) => linesOf(u)), '```'];
+  // users.env が既にあったときは、スキルが書いていないので、先に追加する行を枠の中に出す
+  const add = written.written ? [] : ['users.env は前からあったので、スキルは書いていない。次の行のうち、users.env にない行を先に追加してから書く:', '```', ...list.users.flatMap((u) => linesOf(u)), '```'];
   const lines = ['━━ ここから、あなたがすること ━━', '', '1. users.env を開いて、利用者ごとの PASSWORD の行に、パスワードを書く。値に空白か # があるときは、値を \' で囲んでください。', ...openLines(platform, 'users.env', usersEnv, toWindows), ...add];
   if (platform === 'mac') lines.push('テキストエディットで書くときは、メニューの「編集」>「自動置換」>「スマート引用符」を切ってから書く(切らないと、引用符が別の字に変わる)。');
   if (withPw.length > 0) {

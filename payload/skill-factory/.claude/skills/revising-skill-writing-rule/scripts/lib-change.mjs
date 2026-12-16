@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 規約の一式の 1 ファイルの全文に、変更の位置と規則の文の変更(足す、直す、消す、新しい規約か節、並べ方の文の直し、新しい語の行)を当て、規則の番号を振り直し、規則への参照を置き換え、雛形の章「全スキル共通の決まり」のコードブロックの中身を取り出す部品。find-references.mjs、check-result.mjs、show-plan.mjs、apply-change.mjs が import して使う
+// 目的: 規約の一式の 1 ファイルの全文に、変更の位置と規則の文の変更(追加する、直す、消す、新しい規約か節、並べ方の文の直し、新しい語の行)を当て、規則の番号を振り直し、規則への参照を置き換え、雛形の章「全スキル共通の決まり」のコードブロックの中身を取り出す部品。find-references.mjs、check-result.mjs、show-plan.mjs、apply-change.mjs が import して使う
 // 引数: なし(ほかのスクリプトが import する)
 // 読むもの: なし(呼ぶ元が渡した全文と JSON の値だけを使う)
 // 書くもの: なし
@@ -58,7 +58,7 @@ export function placementEdits(lines, position, ruleText) {
   const edits = [];
   const kind = position.変更の種類;
   const form = position.形;
-  if (kind === '足す') {
+  if (kind === '追加する') {
     const block = [];
     const nw = position.新しい規約か節;
     if (nw && nw !== 'なし') block.push('', nw.見出し, '', nw.場面の文);
@@ -80,7 +80,7 @@ export function placementEdits(lines, position, ruleText) {
   return edits;
 }
 
-// 新しい語の行を、語の定義の表の位置の直後に足す編集を作る
+// 新しい語の行を、語の定義の表の位置の直後に追加する編集を作る
 export const termEdit = (term) => ({ start: term.位置.行の番号, del: 0, ins: [term.行] });
 
 // 編集を、下の行から順に当てる(上の行の番号がずれないようにするため)
@@ -136,9 +136,9 @@ export const isCommonRules = (position) => position.置き場のファイル ===
 // 語の定義の表を持つ規約集のキー(置き場が雛形の規約集なら雛形の規約集、ほかは規約集)
 export const termFileKey = (position) => (position.置き場のファイル === '雛形の規約集' ? '雛形の規約集' : '規約集');
 
-// 置き場のファイルの、変更する範囲の今の文(直すと消すの前の文)。足すときは「なし」
+// 置き場のファイルの、変更する範囲の今の文(直すと消すの前の文)。追加するときは「なし」
 export function currentText(lines, position) {
-  if (position.変更の種類 === '足す') return 'なし';
+  if (position.変更の種類 === '追加する') return 'なし';
   const n = position.位置.行の番号 - 1;
   if (position.形 === '規則') return lines.slice(n, ruleEnd(lines, n) + 1).join('\n');
   return lines[n];

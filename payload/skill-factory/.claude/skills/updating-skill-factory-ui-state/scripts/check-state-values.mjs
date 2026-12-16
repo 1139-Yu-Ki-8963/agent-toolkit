@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-1 の「state.json のキーの値」が、リファレンス「画面の状態のファイルの形」の章「キーの名前と型の対応表」と章「段階 2 から 8 で足すキー」の表のキーをすべて持ち、ほかのキーを持たず、キーごとの値が表の型と値の決まりに合うか(成果物の状態は、8 件の stage と status だけ)と、値の組が章「画面ごとのキーの値の組」の 2 つの表の `screen` の値の行に合うかを確かめる
+// 目的: step 3-1 の「state.json のキーの値」が、リファレンス「画面の状態のファイルの形」の章「キーの名前と型の対応表」と章「段階 2 から 8 で追加するキー」の表のキーをすべて持ち、ほかのキーを持たず、キーごとの値が表の型と値の決まりに合うか(成果物の状態は、8 件の stage と status だけ)と、値の組が章「画面ごとのキーの値の組」の 2 つの表の `screen` の値の行に合うかを確かめる
 // 引数: "<state.json のキーの値のファイル>"(<一時フォルダのパス>/state.json のキーの値.json)
 // 読むもの: <state.json のキーの値のファイル>、../references/画面の状態のファイルの形.md
 // 書くもの: なし。合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -34,7 +34,7 @@ const chapter = (name) => ref.split(/^## /m).find((s) => s.startsWith(name)) || 
 // 章の表の行のうち、2 列目がキーの名前(`<キー>`)の行から、キーの名前を表の順に取る
 const tableKeys = (name) => [...chapter(name).matchAll(/^\| [^|]+ \| `(\w+)` \|/gm)].map((m) => m[1]);
 const baseKeys = tableKeys('キーの名前と型の対応表');
-const addedKeys = tableKeys('段階 2 から 8 で足すキー');
+const addedKeys = tableKeys('段階 2 から 8 で追加するキー');
 const allKeys = [...baseKeys, ...addedKeys];
 if (baseKeys.length !== 16 || addedKeys.length === 0) stop(2, `${SHAPE_REF_PATH} の 2 つの対応表から、キーを読み取れない。`, 'スキルを入れ直してから、もう一度実行する。');
 
@@ -101,9 +101,9 @@ const later = laterScreens.includes(v.screen);
 if (has('screen') && v.screen !== null && !stage1Screens.includes(v.screen) && !later) gap('screen', 'キー screen の行の値のどれでもない');
 for (const k of ['summary', 'research', 'factCheck', 'draftReview']) if (has(k) && v[k] !== null && !isObj(v[k])) gap(k, 'オブジェクトか null でない');
 if (has('approvalSheet') && v.approvalSheet !== null) gap('approvalSheet', 'null でない');
-// 段階 2 から 8 で足すキーの型。表の型の列が「配列か `null`」のキーは配列か null、ほかはオブジェクトか null
+// 段階 2 から 8 で追加するキーの型。表の型の列が「配列か `null`」のキーは配列か null、ほかはオブジェクトか null
 for (const k of addedKeys.filter(has)) {
-  const row = (chapter('段階 2 から 8 で足すキー').match(new RegExp('^\\| [^|]+ \\| `' + k + '` \\| ([^|]+) \\|', 'm')) || ['', ''])[1];
+  const row = (chapter('段階 2 から 8 で追加するキー').match(new RegExp('^\\| [^|]+ \\| `' + k + '` \\| ([^|]+) \\|', 'm')) || ['', ''])[1];
   // 型の列が「オブジェクト `{…}` の配列か `null`」で始まるキーだけを、配列のキーとする(report のように、中の欄の説明に「の配列」を持つオブジェクトのキーを外す)
   const arrayKey = /^オブジェクト `\{[^`]*\}` の配列か `null`/.test(row);
   if (v[k] === null) continue;

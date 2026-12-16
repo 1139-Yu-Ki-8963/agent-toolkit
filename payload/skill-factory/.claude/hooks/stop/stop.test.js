@@ -91,7 +91,7 @@ test("checkTestsChanged: 結果を返さない", () => {
   // テストを変えないときは、今の SHA-256 と理由を書くと通る
   fs.writeFileSync(path.join(dir, "ui", "tests", "test-screen.mjs"), "元のテスト");
   assert.equal(run(dir).code, 2);
-  fs.writeFileSync(path.join(dir, "ui", "tests", "テストを足さない理由.md"), `${sha("直した中身")}: 表示の文の変更で、振る舞いを変えない\n`);
+  fs.writeFileSync(path.join(dir, "ui", "tests", "テストを追加しない理由.md"), `${sha("直した中身")}: 表示の文の変更で、振る舞いを変えない\n`);
   assert.equal(run(dir).code, 0);
 });
 

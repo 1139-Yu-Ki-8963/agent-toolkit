@@ -39,7 +39,7 @@ test('作りに当たる要素を、クラスの集まりが同じ開きタグ�
   assert.equal(extractElement('<button class="btn btn-small">a</button><button class="btn">b</button>', 'button.btn').html, '<button class="btn">b</button>');
 });
 
-test('閉じタグがない引用は、開きタグと「(文言)」と閉じタグを足す', () => {
+test('閉じタグがない引用は、開きタグと「(文言)」と閉じタグを追加する', () => {
   assert.equal(extractElement('<button class="btn">送信', 'button.btn').html, '<button class="btn">(文言)</button>');
 });
 

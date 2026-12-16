@@ -110,12 +110,12 @@ const refPath = path.join(factory, 'output', 'updating-skill-factory-ui-state', 
 // キーは、章「キーの名前と型の対応表」の表だけから取る。章「画面ごとのキーの値の組」の表の見出しの行も、同じ形の行を持つ
 const typeTable = read(refPath).split(/^## /m).find(s => s.startsWith('キーの名前と型の対応表')) || '';
 const refKeys = [...typeTable.matchAll(/^\| [^|]+ \| `(\w+)` \|/gm)].map(m => m[1]);
-// 16 のキーは、2026-11-07 に回の一覧のキー rounds を questions の次に足した数(インターフェース設計書の章 2)
+// 16 のキーは、2026-11-07 に回の一覧のキー rounds を questions の次に追加した数(インターフェース設計書の章 2)
 check('リファレンスの表は 16 のキーを持つ', refKeys.length === 16, refKeys.join('、'));
-// 段階 2 から 8 で足すキーは、章「段階 2 から 8 で足すキー」の表にある。画面は欠けたキーを null として扱うので、段階 1 の見本はこのキーを持たない
-const addedTable = read(refPath).split(/^## /m).find(s => s.startsWith('段階 2 から 8 で足すキー')) || '';
+// 段階 2 から 8 で追加するキーは、章「段階 2 から 8 で追加するキー」の表にある。画面は欠けたキーを null として扱うので、段階 1 の見本はこのキーを持たない
+const addedTable = read(refPath).split(/^## /m).find(s => s.startsWith('段階 2 から 8 で追加するキー')) || '';
 const addedKeys = [...addedTable.matchAll(/^\| [^|]+ \| `(\w+)` \|/gm)].map(m => m[1]);
-check('リファレンスの段階 2 から 8 で足すキーの表は、照合の関数と同じキーを同じ順に持つ', addedKeys.join() === ADDED_KEYS.join(), `表: ${addedKeys.join('、')} / 関数: ${ADDED_KEYS.join('、')}`);
+check('リファレンスの段階 2 から 8 で追加するキーの表は、照合の関数と同じキーを同じ順に持つ', addedKeys.join() === ADDED_KEYS.join(), `表: ${addedKeys.join('、')} / 関数: ${ADDED_KEYS.join('、')}`);
 const allKeys = [...refKeys, ...addedKeys];
 const refScreenRow = (read(refPath).match(/^\| いまの聞き取りの画面 .*$/m) || [''])[0];
 const refStageScreens = [...(refScreenRow.split('段階 2 から 8')[1] || '').matchAll(/「([^」]+)」/g)].map(m => m[1]);
@@ -133,12 +133,12 @@ const missingScreens = [...refScreens.matchAll(/「([^」]+)」/g)].map(m => m[1
 check('ui/example の見本は、リファレンスの screen の 9 つの値をすべて持つ', screenValues.size === 9 && missingScreens.length === 0, missingScreens.join('、'));
 
 // リファレンスの雛形の JSON を、見本と比べる形にする。山かっこだけの値は、「か」で終わるものを真偽値、ほかを数とする。
-// rounds の items の「questions.items の要素と同じ欄に … を足した要素」は、questions.items の要素に replaced を足した要素とする
+// rounds の items の「questions.items の要素と同じ欄に … を追加した要素」は、questions.items の要素に replaced を追加した要素とする
 const refText = read(refPath);
 const SAME_AS_ITEMS = '{"sameAsQuestionItems": true}';
 const template = JSON.parse((refText.match(/^````json\n([\s\S]*?)\n````$/m) || ['', '{}'])[1].replace(/("[^"]+":\s*)<([^>]*)>/g, (_, key, name) => key + (name.endsWith('か') ? 'true' : '0')).replace(/\[<questions\.items の要素と同じ欄に[^\]]*>\]/g, '[' + SAME_AS_ITEMS + ']'));
 for (const r of Array.isArray(template.rounds) ? template.rounds : []) if (Array.isArray(r.items) && r.items[0] && r.items[0].sameAsQuestionItems) r.items = [{...template.questions.items[0], replaced: true}];
-check('リファレンスの雛形は、表の 16 のキーと段階 2 から 8 で足すキーを表の順に持つ', Object.keys(template).join() === allKeys.join(), Object.keys(template).join('、'));
+check('リファレンスの雛形は、表の 16 のキーと段階 2 から 8 で追加するキーを表の順に持つ', Object.keys(template).join() === allKeys.join(), Object.keys(template).join('、'));
 const refRowOnly = key => (refText.match(new RegExp('^\\| [^|]+ \\| `' + key + '` \\|.*$', 'm')) || [''])[0];
 // rounds の行は、items の要素の欄を「questions.items の要素と同じ欄」と書くので、questions の行の欄も rounds の欄とする
 const refRow = key => (key === 'rounds' ? refRowOnly('rounds') + refRowOnly('questions') : refRowOnly(key));
@@ -178,9 +178,9 @@ const inner = {'questions.items の multiple と parts と files': JSON.stringif
 const server = read(path.join(uiDir, 'server.mjs'));
 const promptText = server.slice(server.indexOf('const screenPrompt'), server.indexOf("].join(' ');"));
 check('見本と画面は、段階 1 の中の欄を同じ名前で持つ', ['multiple', 'parts', 'files', 'mainParts', 'selected'].every(k => inner['questions.items の multiple と parts と files'].includes(`"${k}"`)) && ['checks', 'candidates'].every(k => inner['draftReview の checks と candidates'].includes(`"${k}"`) && html.includes(k)) && ['.multiple', '.mainParts', '.selected', "'parts'", "'files'"].every(k => html.includes(k)));
-// 要件定義書の章 3.2 と規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が足す動作」: スキルは会話の中で 1 回だけ呼び、2 回目からは 2 つのリファレンスのとおりに直接書く
+// 要件定義書の章 3.2 と規約集 skill-making-flow-rule の規則「確認と承認の画面を使うときに AI が追加する動作」: スキルは会話の中で 1 回だけ呼び、2 回目からは 2 つのリファレンスのとおりに直接書く
 check('中継サーバーの指示は、スキル updating-skill-factory-ui-state と 2 つのリファレンスを指し、中の欄の形をリファレンスに任せる', ['updating-skill-factory-ui-state を会話の中で 1 回だけ呼び', 'Write で直接書く', '会話の要約のあとは、もう一度 updating-skill-factory-ui-state を呼ぶ', '画面の状態のファイルの形.md', '段階のスキルの表示と state.json の値の対応表.md'].every(k => promptText.includes(k)) && !['multiple', 'parts', 'files', 'mainParts', 'selected', 'checks', 'candidates'].some(k => promptText.includes(k)));
-check('中継サーバーの指示は、1 回の返事の中で聞き取りの記録.md を 1 回の Write で書かせる(要件定義書の章 3.2)', promptText.includes('次の 7 つを足す') && promptText.includes('7. AI は、1 回の返事の中で、聞き取りの記録.md を 1 回の Write で書く。'));
+check('中継サーバーの指示は、1 回の返事の中で聞き取りの記録.md を 1 回の Write で書かせる(要件定義書の章 3.2)', promptText.includes('次の 7 つを追加する') && promptText.includes('7. AI は、1 回の返事の中で、聞き取りの記録.md を 1 回の Write で書く。'));
 
 // インターフェース設計書の章 2 の表と章 3 の聞き返しの形(ui/tests/lib/state-contract.mjs)
 setCase('画面の状態の組の照合: 画面 4 で前へを押したあとの state.json');
@@ -273,7 +273,7 @@ for (const [label, over, word] of [
 }
 check('最後の回と問いの一覧の照合は、questions か rounds が null のときと、回が 0 件のときに空の一覧を返す', roundsQuestionsGaps(null, [{kind: '1 段目', items: nowRound({1: {choices: []}})}]).length === 0 && roundsQuestionsGaps(threeQuestions(), null).length === 0 && roundsQuestionsGaps(threeQuestions(), []).length === 0);
 
-// インターフェース設計書の章 2 の段階 2 から 8 の画面の表と、段階 2 から 8 で足すキーの型(ui/tests/lib/state-contract.mjs)
+// インターフェース設計書の章 2 の段階 2 から 8 の画面の表と、段階 2 から 8 で追加するキーの型(ui/tests/lib/state-contract.mjs)
 setCase('画面の状態の組の照合: 段階 2 から 8 の画面');
 check('照合の関数は章 2 の段階 2 から 8 の画面の表の 23 行を持つ', STAGE_TABLE.size === 23, STAGE_TABLE.size);
 // 見本の値。decision.choices の要素は、文字列(今の形)とオブジェクト(新しい形)の両方を置く
@@ -333,7 +333,7 @@ for (const [label, st, word] of [
   ['成果物の承認で段階 2 の skills がない', makeState({screen: '成果物の承認', stage: 2, decision: objChoices, summaryCard: [{name: 'a', value: 'b'}]}), 'skills は必須'],
   ['result の status が 4 つの値にない', makeState({screen: 'テストの結果', stage: 8, result: {total: 1, pass: 0, fail: 0, undecidable: 0, skipped: 0, cases: [{id: 'a', status: '保留', run: null, reason: null}], staticFail: [], interrupted: null, next: 'n'}}), 'cases[0].status'],
   ['段階 1 のキー summary が null でない', makeState({screen: '中止', stage: 2, abort: {skill: 'a', step: '1-1', reason: 'r', next: 'n', artifacts: []}, summary: {lines: ['a'], readings: []}}), 'summary は null'],
-  ['段階 1 の画面で足したキーの型が違う', makeState({screen: '画面 6', panels: 'なし'}), 'panels が配列でない'],
+  ['段階 1 の画面で追加したキーの型が違う', makeState({screen: '画面 6', panels: 'なし'}), 'panels が配列でない'],
   ['choices の要素に result がない(2026-11-09: result は必須)', makeState({screen: '成果物の承認', stage: 3, decision: {question: 'q', choices: [{label: '承認する(推奨)', recommend: true}], replies: []}, summaryCard: [{name: 'a', value: 'b'}], aiValues: [{name: 'a', value: 'b', source: 'c'}]}), 'choices[0].result がない'],
   ['ranges の要素の cases が整数でない(2026-11-10: 列「テストケース」)', makeState({screen: '成果物の承認', stage: 7, decision: objChoices, summaryCard: [{name: 'a', value: 'b'}], ranges: [{name: '全件', count: 1, cases: '1', runs: 1, recommend: true, reason: null, skipped: []}], scenarios: [{number: 'S1', cases: ['TC-01'], request: 'r', answers: 'a', end: 'e', runs: 1, included: true}]}), 'ranges[0].cases が整数でない'],
   ['scenarios の要素の order が整数でない(2026-11-10: 列「流す順」)', makeState({screen: '成果物の承認', stage: 7, decision: objChoices, summaryCard: [{name: 'a', value: 'b'}], ranges: [{name: '全件', count: 1, runs: 1, recommend: true, reason: null, skipped: []}], scenarios: [{number: 'S1', order: '1', cases: ['TC-01'], request: 'r', answers: 'a', end: 'e', runs: 1, included: true}]}), 'scenarios[0].order が整数でない'],

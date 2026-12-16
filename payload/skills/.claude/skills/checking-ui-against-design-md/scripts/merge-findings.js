@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を足す指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
+// 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
 // 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] "<照合者の返り値のファイルのパス>"...
 // 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、照合者の返り値のファイル
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
@@ -22,7 +22,7 @@ function keyOf(f) {
     // 推し量ったファイルは回によって変わるので鍵に入れない。セレクタのない写真の指摘どうしを写真の中の場所で見分けるため、selector が空のときだけ photo_area を鍵に入れる。
     return JSON.stringify(["screen", f.rule_id, f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
   }
-  // 足す直しは引用が空で、引用で見分けられないため、置く先のファイルと位置の行で鍵を作る。
+  // 追加する直しは引用が空で、引用で見分けられないため、置く先のファイルと位置の行で鍵を作る。
   if (f.kind === "insert") return JSON.stringify(["insert", f.rule_id, f.file, f.insert_after]);
   // 直すと行がずれるので行の番号を鍵に入れず、照合者ごとに写した quote の空白の並びが違っても同じ箇所を 1 件にまとめるため、空白の並びをそろえた quote と occurrence で鍵を作る。
   return JSON.stringify(["code", f.rule_id, f.file, squash(f.quote), f.occurrence]);
@@ -36,7 +36,7 @@ function reindent(option, before) {
   const widths = lines.filter((l) => l.trim() !== "").map((l) => l.match(/^[ \t]*/)[0].length);
   // 行どうしの字下げの差を残すため、最も浅い字下げだけを除く。
   const cut = Math.min(...widths);
-  // 照合者ごとに字下げが違う案を同じ書き方にするため、直す前のコードの 1 行目の字下げを足す。
+  // 照合者ごとに字下げが違う案を同じ書き方にするため、直す前のコードの 1 行目の字下げを追加する。
   return lines.map((l) => (l.trim() === "" ? "" : indent + l.slice(cut))).join("\n");
 }
 
@@ -150,7 +150,7 @@ function recountOccurrence(f, root, cache) {
 }
 
 function objectBlocks(lines) {
-  // 同じオブジェクトに宣言を足す指摘を見つけるため、行の終わりで開いている、いちばん内側のオブジェクトの波括弧の行を行ごとに出す。
+  // 同じオブジェクトに宣言を追加する指摘を見つけるため、行の終わりで開いている、いちばん内側のオブジェクトの波括弧の行を行ごとに出す。
   const stack = [];
   return lines.map((text, i) => {
     for (let c = 0; c < text.length; c++) {
@@ -177,7 +177,7 @@ function blockOf(f, span, root, cache) {
 
 function isInsertion(f, options) {
   const before = squash(f.fix_before);
-  // 同じオブジェクトの違う値を書き換える指摘を 1 件にまとめないため、すべての案が直す前のコードを含んでそれより長いときだけ、足す直しとする。
+  // 同じオブジェクトの違う値を書き換える指摘を 1 件にまとめないため、すべての案が直す前のコードを含んでそれより長いときだけ、追加する直しとする。
   return before !== "" && options.length > 0 && options.every((o) => squash(o) !== before && squash(o).includes(before));
 }
 
@@ -333,7 +333,7 @@ function merge(lists, rules, opts = {}) {
     if (uncovered(a, b)) return false;
     // 照合者が引いた行が違っても 2 件に分けないため、行の範囲が重なれば同じ違反とする。
     if (overlap(a, b)) return true;
-    // 足す位置(オブジェクトの 1 行目か途中の行か)だけが違う指摘を 1 件にするため、同じオブジェクトの中で両方が宣言を足す直しなら、同じ違反とする。
+    // 追加する位置(オブジェクトの 1 行目か途中の行か)だけが違う指摘を 1 件にするため、同じオブジェクトの中で両方が宣言を追加する直しなら、同じ違反とする。
     return a.block !== null && a.block === b.block && isInsertion(a.f, a.options) && isInsertion(b.f, b.options);
   };
   const clusters = groups(items, sameRule).map(combine);

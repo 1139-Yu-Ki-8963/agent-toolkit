@@ -61,7 +61,7 @@ settings.json に hook を登録するとき。`hooks/` の下のスクリプト
 | 点検の依頼の文 | 検査が AI に渡す、文の意味の点検を頼む文を持つ `.md` のファイル 1 本 |
 | テスト | スクリプトのフォルダの中の、検査ごとの確かめを持つ node のテストのファイル 1 本。名前は `<スクリプトの名前>.test.js` |
 | まとめた文章 | スクリプトが、検査の結果の全件を 1 つにまとめて AI に渡す文章 |
-| `hookSpecificOutput.additionalContext` | Claude Code が AI の文脈に足す文を受け取る、標準出力の JSON の鍵 |
+| `hookSpecificOutput.additionalContext` | Claude Code が AI の文脈に追加する文を受け取る、標準出力の JSON の鍵 |
 
 次の見本は、settings.json の `hooks` の書き方である。この見本は、発火点 `PostToolUse`、matcher `Edit|Write` の登録を 1 つ持つ。
 

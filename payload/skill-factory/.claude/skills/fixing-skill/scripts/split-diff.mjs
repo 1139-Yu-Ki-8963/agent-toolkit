@@ -26,30 +26,30 @@ export function diffFolders(a, b) {
     const plus = [];
     for (const [l, n] of cx) for (let i = cy.get(l) || 0; i < n; i++) minus.push(l);
     for (const [l, n] of cy) for (let i = cx.get(l) || 0; i < n; i++) plus.push(l);
-    out.push({ ファイル: f.split(path.sep).join('/'), 消えた行: minus, 足した行: plus });
+    out.push({ ファイル: f.split(path.sep).join('/'), 消えた行: minus, 追加した行: plus });
   }
   return out;
 }
 
-export const diffText = (sections) => sections.map((s) => [`=== ${s.ファイル}`, ...s.消えた行.map((l) => `- ${l}`), ...s.足した行.map((l) => `+ ${l}`)].join('\n')).join('\n') + (sections.length > 0 ? '\n' : '');
+export const diffText = (sections) => sections.map((s) => [`=== ${s.ファイル}`, ...s.消えた行.map((l) => `- ${l}`), ...s.追加した行.map((l) => `+ ${l}`)].join('\n')).join('\n') + (sections.length > 0 ? '\n' : '');
 
 // 差分の行が、対の文の行の 1 つと、一方がもう一方を含む関係にあるか(文の一部だけを直した対でも、行は当たる)
 const touches = (line, text) => String(text).split('\n').some((t) => t.trim() !== '' && (line.includes(t) || t.includes(line)));
 
 export function splitByPairs(sections, pairs) {
-  const groups = pairs.map(() => ({ 消えた行: [], 足した行: [] }));
+  const groups = pairs.map(() => ({ 消えた行: [], 追加した行: [] }));
   const rest = [];
   for (const s of sections) {
     const own = pairs.map((p, i) => ({ p, i })).filter((x) => x.p.ファイル === s.ファイル);
-    const left = { ファイル: s.ファイル, 消えた行: [], 足した行: [] };
+    const left = { ファイル: s.ファイル, 消えた行: [], 追加した行: [] };
     for (const l of s.消えた行) { const hit = own.find((x) => touches(l, x.p.前の文)); if (hit) groups[hit.i].消えた行.push(l); else left.消えた行.push(l); }
-    for (const l of s.足した行) { const hit = own.find((x) => touches(l, x.p.後の文)); if (hit) groups[hit.i].足した行.push(l); else left.足した行.push(l); }
-    if (left.消えた行.length + left.足した行.length > 0) rest.push(left);
+    for (const l of s.追加した行) { const hit = own.find((x) => touches(l, x.p.後の文)); if (hit) groups[hit.i].追加した行.push(l); else left.追加した行.push(l); }
+    if (left.消えた行.length + left.追加した行.length > 0) rest.push(left);
   }
   const judged = [];
   groups.forEach((g, i) => {
-    if (g.消えた行.length + g.足した行.length === 0) return;
-    judged.push({ 番号: judged.length + 1, ファイル: pairs[i].ファイル, 消えた行: g.消えた行, 足した行: g.足した行, 直しの番号: i, 指摘の番号: pairs[i].指摘の番号 });
+    if (g.消えた行.length + g.追加した行.length === 0) return;
+    judged.push({ 番号: judged.length + 1, ファイル: pairs[i].ファイル, 消えた行: g.消えた行, 追加した行: g.追加した行, 直しの番号: i, 指摘の番号: pairs[i].指摘の番号 });
   });
   return { 判定する差分の一覧: judged, 直しの記録にない差分: rest };
 }

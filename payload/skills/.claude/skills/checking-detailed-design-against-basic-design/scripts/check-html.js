@@ -100,7 +100,7 @@ const countRows = tags(html, 'tr', 'count').map((attrs) => String(attr(attrs, 'd
 const totalFound = html.match(/<tr class="total" data-values="([^"]*)"/);
 const total = totalFound ? totalFound[1].split(',').map(Number) : [];
 const sums = [0, 1, 2, 3].map((index) => countRows.reduce((sum, values) => sum + values[index], 0));
-if (total.join(',') !== sums.join(',')) findings.push('合わない: 合計の行が「' + total.join('、') + '」で、工程成果物の行を足した値は「' + sums.join('、') + '」');
+if (total.join(',') !== sums.join(',')) findings.push('合わない: 合計の行が「' + total.join('、') + '」で、工程成果物の行を加えた値は「' + sums.join('、') + '」');
 const diffs = tags(html, 'article', 'diff');
 const extraDiffs = diffs.filter((attrs) => attr(attrs, 'data-kind') === '基本設計に無い');
 const unknowns = tags(html, 'article', 'unknown');

@@ -20,7 +20,7 @@ t("チャットに出す合否の表示の文を、標準出力に出す", r.tex
 t("結果の JSON がない検査は、状態「調べられなかった」として数える", r.j && r.j.checks.find(c => c.script === "ai-danger").status === "調べられなかった" && r.text.includes("AI を乗っ取る書き方(AI の推論)"));
 t("検査の名前を、日本語の名前に対応させる", r.j && r.j.checks.find(c => c.script === "check-schema").name === "フロントマターの形");
 r = run(dir("mixed", { "a.json": J("check-schema", [f("構造", "注意", "正しさ", 15), f("構造", "注意", "正しさ", 15)]), "b.json": J("check-structure", [f("構造", "注意", "見つけやすさ", 10)], { metrics: [{ label: "行数", value: 1, limit: 500, unit: "行", over: false }] }), "c.json": J("check-secrets", [f("危険", "重大", null, 0)]), "d.json": J("check-harness", [f("助言", "参考", null, 0)]) }));
-t("構造の点数は、分野の点数に重みをかけて足した 87 点", r.j && r.j.structure.score === 87 && r.j.structure.pass === true);
+t("構造の点数は、分野の点数に重みをかけて加えた 87 点", r.j && r.j.structure.score === 87 && r.j.structure.pass === true);
 t("分野「正しさ」は、減点 30 で 70 点", r.j && r.j.structure.dimensions.find(x => x.name === "正しさ").score === 70);
 t("危険に重さ「重大」が 1 件あるときは、危険が不合格", r.j && r.j.danger.pass === false && r.j.danger.counts.重大 === 1);
 t("助言は、点数と合否に入れずに数える", r.j && r.j.advice.counts.参考 === 1);

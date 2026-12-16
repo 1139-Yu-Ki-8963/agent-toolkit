@@ -95,7 +95,7 @@ test('DESIGN.md から、消した規則を除く規則とトークンを書き�
 
 test('合わない点の 6 つを、中止せずに 1 点 1 文で入れ、rgba() と Do\'s and Don\'ts は数えない', () => {
   const front = FRONT.replace('  text: "#1A1A1C"\n', '  text: "#1A1A1C"\n  overlay: rgba(0, 0, 0, 0.5)\n  hero: "linear-gradient(#fff, #000)"\n').replace('---\n', '---\ntheme: dark\n');
-  // Typography と Colors の順を入れ替え、Motion を消し、仕様にない見出しと Do's and Don'ts を足す。
+  // Typography と Colors の順を入れ替え、Motion を消し、仕様にない見出しと Do's and Don'ts を追加する。
   const body = SECTIONS(RULE1, "## Do's and Don'ts\n- する\n## Notes\nメモ\n").replace('## Typography\n規則なし\n', '').replace('## Overview\n', '## Overview\n## Typography\n規則なし\n').replace('## Motion\n規則なし\n', '');
   const r = run(front + body);
   assert.equal(r.status, 0, r.stderr);

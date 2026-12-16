@@ -112,7 +112,7 @@ test('try と finally で包んだ直しは、新しい行だけを記録し、�
   assert.deepEqual(record(moved.tmp).files[0].lines, []);
 });
 
-test('足す組(insert)は、後の文のすべての行を記録する', () => {
+test('追加する組(insert)は、後の文のすべての行を記録する', () => {
   const { tmp } = makeIn('a.css', '.a { color: #111; }\n', [{ numbers: [4], kind: 'insert', insert_after: '.a { color: #111; }', after: '.b {\n  color: #222;\n}' }]);
   assert.equal(run(tmp).status, 0);
   assert.deepEqual(record(tmp).files[0].lines, [[2, 4]]);
@@ -125,7 +125,7 @@ test('1 件も書かないときは、直した行.json を書かない', () => 
   assert.equal(fs.existsSync(path.join(tmp, '直した行.json')), false);
 });
 
-test('足す組(insert)は、後の文の空行も含むすべての行を、直した行にする', () => {
+test('追加する組(insert)は、後の文の空行も含むすべての行を、直した行にする', () => {
   const tmp = make((t) => {
     const a = path.join(t, 'a.js'); fs.writeFileSync(a, 'function save() {\n  post();\n}\n');
     const e = path.join(t, '直しの組-1.json');

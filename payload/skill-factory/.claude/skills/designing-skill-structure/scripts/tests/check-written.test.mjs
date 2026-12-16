@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-written.mjs が、書く先の中身が一時フォルダの中の中身と 1 字も違わないときだけ終了コード 0 で書いたファイルの一覧に足し、違うかないときは 1、引数の誤りは 2 になるかを確かめる
+// 目的: check-written.mjs が、書く先の中身が一時フォルダの中の中身と 1 字も違わないときだけ終了コード 0 で書いたファイルの一覧に追加し、違うかないときは 1、引数の誤りは 2 になるかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-written.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -29,7 +29,7 @@ const setup = (fn) => {
   }
 };
 
-test('書く先が一時フォルダの中の中身と同じなら 0 で、書いたファイルの一覧に足す', () => setup(({ tmp, dest, run }) => {
+test('書く先が一時フォルダの中の中身と同じなら 0 で、書いたファイルの一覧に追加する', () => setup(({ tmp, dest, run }) => {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, '# 分割設計書\n');
   const r = run(tmp);

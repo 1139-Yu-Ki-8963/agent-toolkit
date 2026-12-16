@@ -2,7 +2,7 @@
 
 このファイルは、generating-design-md-and-system-html が書き、checking-ui-against-design-md が読む `DESIGN.md` の形を決めます。2 本のスキルは、同じ中身のこのファイルを、それぞれの `references/` に持ちます。
 
-この形は、Google の DESIGN.md の仕様に従い、規則を番号で指すための規則の塊と、出典の一覧を、仕様が認める「仕様にない節」として足した形です。
+この形は、Google の DESIGN.md の仕様に従い、規則を番号で指すための規則の塊と、出典の一覧を、仕様が認める「仕様にない節」として追加した形です。
 
 ## 目次
 
@@ -80,7 +80,7 @@ components:
 
 ### front matter
 
-- front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`motion`、`omitted`)だけとする。`version` は `alpha` とする。トークンは、front matter の平らなキーで書く。`colors`、`typography`、`rounded`、`spacing` の中の入れ子の組(`light`、`sm` のような名前の組)と、本文の中の ` ```yaml ` のコードブロックでのトークンの定義は、この形が書かない。既にある `DESIGN.md` が持つ入れ子の組とコードブロックは、下の既にある `DESIGN.md` から残すものとして残す。コードブロックが定義したトップレベルのキー(例: `colors`)は、front matter に重ねて書かない(`design.md lint` が「front matter とコードブロックの両方に同じキーがある」警告を出す)。コードブロックに足すトークンは、そのコードブロックに足す。checking-ui-against-design-md は、front matter のトークンだけを読む。
+- front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`motion`、`omitted`)だけとする。`version` は `alpha` とする。トークンは、front matter の平らなキーで書く。`colors`、`typography`、`rounded`、`spacing` の中の入れ子の組(`light`、`sm` のような名前の組)と、本文の中の ` ```yaml ` のコードブロックでのトークンの定義は、この形が書かない。既にある `DESIGN.md` が持つ入れ子の組とコードブロックは、下の既にある `DESIGN.md` から残すものとして残す。コードブロックが定義したトップレベルのキー(例: `colors`)は、front matter に重ねて書かない(`design.md lint` が「front matter とコードブロックの両方に同じキーがある」警告を出す)。コードブロックに追加するトークンは、そのコードブロックに追加する。checking-ui-against-design-md は、front matter のトークンだけを読む。
 - 色の値は、ルールの文書か既にある `DESIGN.md` が書いた形のまま、Google の仕様が認める CSS の色(`#RRGGBB`、`#RRGGBBAA`、`rgba()`、`transparent` など)で書く。ルールの文書が色を言葉だけで書いたとき(例: 「4% white」)は、`#RRGGBB` か `rgba()` に書き直す。`colors` は、`primary` を持つ。ただし、`primary` の値が、既にある `DESIGN.md` にもルールの文書(デザインの文書と決定の記録)にもないときは、推測で埋めずに書かない(Google の検査の道具は `missing-primary` の warning を出す)。
 - グラデーション(`linear-gradient()`、`radial-gradient()`)は、色ではないので `colors` に置かない。部品の `backgroundColor` に置くときは、ルールの文書の文字の並びのまま書く。道具は、グラデーションの背景の比を出さない。
 - `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight`、`letterSpacing` のうち、ルールの文書か既にある `DESIGN.md` に値があるキーを持つ。値がないキーは書かない。
@@ -92,7 +92,7 @@ components:
 
 ### 本文の節
 
-- 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。前の 8 個(`## Motion` を含む)は Google の仕様の節で、後ろの 2 個(`## Accessibility`、`## Sources`)は、この形が足した、仕様にない節である。`## Motion` は、Google の仕様の節 `## Motion & Micro-interaction` の別名で、`## Components` の前に置く(@google/design.md の `section-order` が、`## Components` を `## Motion & Micro-interaction` の前に置いた DESIGN.md に警告を出すため)。Google の仕様の節 `## Voice & Content Strategy` と `## Do's and Don'ts` は、新しく置かない。既にある `DESIGN.md` が `## Voice & Content Strategy` か `## Do's and Don'ts` を持つときは、下の既にある `DESIGN.md` から残す見出しの決まりのとおりに、その節を中身ごと、既にある位置のまま残す。そのときは、足す `## Accessibility` を `## Components` の後ろで `## Do's and Don'ts` の前に置き、`## Sources` を最後に置く。
+- 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。前の 8 個(`## Motion` を含む)は Google の仕様の節で、後ろの 2 個(`## Accessibility`、`## Sources`)は、この形が追加した、仕様にない節である。`## Motion` は、Google の仕様の節 `## Motion & Micro-interaction` の別名で、`## Components` の前に置く(@google/design.md の `section-order` が、`## Components` を `## Motion & Micro-interaction` の前に置いた DESIGN.md に警告を出すため)。Google の仕様の節 `## Voice & Content Strategy` と `## Do's and Don'ts` は、新しく置かない。既にある `DESIGN.md` が `## Voice & Content Strategy` か `## Do's and Don'ts` を持つときは、下の既にある `DESIGN.md` から残す見出しの決まりのとおりに、その節を中身ごと、既にある位置のまま残す。そのときは、追加する `## Accessibility` を `## Components` の後ろで `## Do's and Don'ts` の前に置き、`## Sources` を最後に置く。
 - `## Overview` は、プロジェクトの画面がどう見えるべきかの説明を、ルールの文書の言葉から 1〜3 文で書く。規則の塊は置かない。この 1〜3 文のほかに、ルールの文書の使う条件が求める出典の行と加工した旨の行、雛形が置いた仮の値の説明の行を置いてよい。
 - `## Colors` から `## Accessibility` までの 8 個の節は、規則の塊を置く節である。当たる規則がない節は、見出しの下に「規則なし」とだけ書く。
 - 規則の番号の頭の語は、節ごとに次のとおりとする。
@@ -111,7 +111,7 @@ components:
 - S1: <ルールの文書の題名>(場所: <ルールの文書のパスか URL>、version: <ルールの文書の中身の sha256>)
 ```
 
-- 既にある `DESIGN.md` から残したキー、見出し、文には、この節の決まりを当てない。文章の形で書かれた既にある `DESIGN.md` に規則を足すときは、本文の既にある文をそのまま残し、front matter を先頭に足し、足す規則を上の節に書く。既にある見出しが上の見出しと同じ語か、Google の仕様の別名(`Brand & Style` は `Overview`、`Layout & Spacing` は `Layout`、`Elevation` は `Elevation & Depth`、`Motion & Micro-interaction` と `Motion & Micro-interactions` は `Motion`)のときは、その節に足す。既に文がある節に足す規則の塊は、その節の既にある文の後ろ(次の `## ` の見出しの前)に、空行を 1 行あけて置く。上の 10 個の見出しのうち既にある `DESIGN.md` にない見出しは、この順の位置に足し、既にある見出しの順は変えない。
+- 既にある `DESIGN.md` から残したキー、見出し、文には、この節の決まりを当てない。文章の形で書かれた既にある `DESIGN.md` に規則を追加するときは、本文の既にある文をそのまま残し、front matter を先頭に追加し、追加する規則を上の節に書く。既にある見出しが上の見出しと同じ語か、Google の仕様の別名(`Brand & Style` は `Overview`、`Layout & Spacing` は `Layout`、`Elevation` は `Elevation & Depth`、`Motion & Micro-interaction` と `Motion & Micro-interactions` は `Motion`)のときは、その節に追加する。既に文がある節に追加する規則の塊は、その節の既にある文の後ろ(次の `## ` の見出しの前)に、空行を 1 行あけて置く。上の 10 個の見出しのうち既にある `DESIGN.md` にない見出しは、この順の位置に追加し、既にある見出しの順は変えない。
 
 ## 規則の書き方
 
@@ -139,7 +139,7 @@ components:
 
 ## 食い違う規則の書き残し
 
-2 つ以上のルールの文書が食い違うときと、1 つのルールの文書の中の 2 つの決まりが食い違うとき、採らなかった側の決まりは、採った規則の塊の最後に、次の行を足して書き残す。ルールの文書がフォルダか ZIP のときは、番号と引用の間に、その中のファイルの相対パスを置く。
+2 つ以上のルールの文書が食い違うときと、1 つのルールの文書の中の 2 つの決まりが食い違うとき、採らなかった側の決まりは、採った規則の塊の最後に、次の行を追加して書き残す。ルールの文書がフォルダか ZIP のときは、番号と引用の間に、その中のファイルの相対パスを置く。
 
 ```markdown
 - 採らなかった決まり: S2 「<採らなかった文の引用>」(採らなかった理由: <理由>)

@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 
 // 利用者のファイルの、アプリのリポジトリからの相対パス。次のスキル setting-up-e2e-test-harness が読むパスと同じ字にする
 export const USERS_ENV = 'e2e/secrets/users.env';
-// git の除外に足す行。次のスキルが足す行と同じ字にする
+// git の除外に追加する行。次のスキルが追加する行と同じ字にする
 export const EXCLUDE_LINE = 'e2e/secrets/';
 export const TARGET_FILE = '書く先.json';
 

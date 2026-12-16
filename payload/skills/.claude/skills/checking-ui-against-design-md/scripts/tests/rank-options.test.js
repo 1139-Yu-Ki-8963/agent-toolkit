@@ -30,7 +30,7 @@ const measured = w("m.json", [{ url: "http://example.com/", width: 1440, page_ba
 const base = { number: 1, decision_needed: true, file: "a.tsx", fix_before: "color: '#999999',", url: undefined };
 const findings = w("f.json", [
   { ...base, number: 1, fix_after: ["color: 'var(--pale)',", "color: 'var(--text)',"] },
-  { ...base, number: 2, fix_after: ["color: '#123456', // 先に DESIGN.md の colors に足す", "color: 'var(--ink)',"] },
+  { ...base, number: 2, fix_after: ["color: '#123456', // 先に DESIGN.md の colors に追加する", "color: 'var(--ink)',"] },
   { ...base, number: 3, fix_after: ["padding: 4px,", "margin: 0,"] },
   { ...base, number: 4, url: "http://example.com/", selector: "#name", fix_before: "", fix_after: ["#name::placeholder { color: var(--pale); }", "#name::placeholder { color: var(--text); }"] },
   { ...base, number: 5, decision_needed: false, fix_after: "color: 'var(--text)'," },

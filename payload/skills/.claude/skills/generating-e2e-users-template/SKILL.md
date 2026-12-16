@@ -1,6 +1,6 @@
 ---
 name: generating-e2e-users-template
-description: E2E テストで使う既存の利用者を、アプリのリポジトリのファイルから集め、ID と呼び名だけを書いた E2E の利用者のファイル(e2e/secrets/users.env)を書き、パスワードが書いてあるファイルと users.env を開くコマンドを、使う人に出す。発動する場面は、setting-up-e2e-test-harness で E2E テストを実行する仕組みを作る前に、「projects/sample-shop の既存の利用者で、E2E の利用者のファイルを作って」と頼まれたとき。発動しない場面は、テストケースの「だれ:」の呼び名と役割の突き合わせとテスト用の利用者を足す依頼(setting-up-e2e-test-data)、E2E テストを書いて流す依頼(automating-e2e-test-execution)、パスワードを書く依頼(使う人が手で書く)。
+description: E2E テストで使う既存の利用者を、アプリのリポジトリのファイルから集め、ID と呼び名だけを書いた E2E の利用者のファイル(e2e/secrets/users.env)を書き、パスワードが書いてあるファイルと users.env を開くコマンドを、使う人に出す。発動する場面は、setting-up-e2e-test-harness で E2E テストを実行する仕組みを作る前に、「projects/sample-shop の既存の利用者で、E2E の利用者のファイルを作って」と頼まれたとき。発動しない場面は、テストケースの「だれ:」の呼び名と役割の突き合わせとテスト用の利用者を追加する依頼(setting-up-e2e-test-data)、E2E テストを書いて流す依頼(automating-e2e-test-execution)、パスワードを書く依頼(使う人が手で書く)。
 ---
 
 # E2E の利用者のファイルの作成

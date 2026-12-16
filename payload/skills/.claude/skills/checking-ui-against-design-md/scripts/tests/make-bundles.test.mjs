@@ -82,7 +82,7 @@ test('下調べで当たった箇所は、その規則の節をそのファイ�
   assert.deepEqual(r.bundles[0].hits, [hits[0]]);
 });
 
-test('ボタンの位置の規則を持つ節は、見た目のファイルと、下調べで当たったファイルに足す', () => {
+test('ボタンの位置の規則を持つ節は、見た目のファイルと、下調べで当たったファイルに追加する', () => {
   const rules = [...RULES, { id: 'Components-05', section: 'Components', where: 'コード', text: '主要操作のボタンは画面下部中央に置く' }];
   const css = '/app/src/common.css';
   const hits = [{ rule_id: 'Components-05', file: css, line: 4, text: 'x' }, { rule_id: 'Components-05', file: f('b'), line: 2, text: 'y' }];

@@ -39,7 +39,7 @@ const blockOf = (r) => ({ heading: `### ${ruleId(r)}: ${String(r.text).replace(/
 const blank = (l) => l.trim() === '';
 const trimEnd = (lines) => { const a = [...lines]; while (a.length && blank(a[a.length - 1])) a.pop(); return a; };
 
-// 節 1 つの規則の塊に、置き換えと消す指示と足す塊を当てる。既にある塊の行は、置き換えと消すもののほかは、1 字も変えない。
+// 節 1 つの規則の塊に、置き換えと消す指示と追加する塊を当てる。既にある塊の行は、置き換えと消すもののほかは、1 字も変えない。
 function applyBlocks(sec, ops) {
   const { pre, blocks } = splitBlocks(sec.lines);
   const result = [...pre];
@@ -74,7 +74,7 @@ function applyBlocks(sec, ops) {
   if (sec.lines.length && !blank(sec.lines[sec.lines.length - 1])) sec.lines.push('');
 }
 
-// 値の決定と、ルールの文書のトークンと、雛形のトークンを、front matter の行に足す。
+// 値の決定と、ルールの文書のトークンと、雛形のトークンを、front matter の行に追加する。
 function mergeTokens(F, incoming, decided, report) {
   const leaves = () => frontTokensOf(['---', ...F, '---'].join('\n'));
   const alias = new Map();
@@ -123,7 +123,7 @@ function mergeTokens(F, incoming, decided, report) {
     } else if (twin) { alias.set(`${t.source}|${key}`, `typography.${twin}`); report.同じ値で名前が違うトークン.push(`${key} → typography.${twin}`); }
     else put(o.name);
   }
-  // 部品は、名前が既にあるときは既にある値を採り、ないときは、参照を同じ値のトークンに直して足す。
+  // 部品は、名前が既にあるときは既にある値を採り、ないときは、参照を同じ値のトークンに直して追加する。
   const comps = new Map();
   for (const t of incoming.filter((x) => /^components\./.test(x.name))) {
     const [, n, ...rest] = t.name.split('.');

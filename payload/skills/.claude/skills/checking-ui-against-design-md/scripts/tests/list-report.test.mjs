@@ -148,7 +148,7 @@ test('HTML の script は、選択のファイルを作り、確かめの印が 
   assert.equal(els.p2.children.filter((o) => o.selected).length, 1);
 });
 
-test('調べ直しの一覧は、新しく出た指摘を 2 つの章に分け、残っている行に not_found_again の文を足し、件数のまとめを 2 行にする', () => {
+test('調べ直しの一覧は、新しく出た指摘を 2 つの章に分け、残っている行に not_found_again の文を追加し、件数のまとめを 2 行にする', () => {
   const list = [
     finding(2, { status: '残っている', not_found_again: true, previous_numbers: [4] }),
     finding(5, { status: '新しく出た', fixed_line: true }),

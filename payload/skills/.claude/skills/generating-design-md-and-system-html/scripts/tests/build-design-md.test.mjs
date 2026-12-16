@@ -122,22 +122,22 @@ function existingRecord(extra = {}) {
   });
 }
 
-test('front matter のトークンの形の DESIGN.md には、既にある行を残して、決定と規則を足す', () => {
+test('front matter のトークンの形の DESIGN.md には、既にある行を残して、決定と規則を追加する', () => {
   const r = build({ recordText: existingRecord(), existingText: EXISTING, templateText: null });
   const t = r.text;
   // 値の決定は既にある値より優先する
   assert.match(t, /colors:\n  primary: "#1A5FB4"\n  text: "#222222"\n  surface: "#FFFFFF"\n/);
-  // 同じ値で名前が違うトークンは足さない(colors.paper は、置き換わった primary と違う値なので足す)
+  // 同じ値で名前が違うトークンは追加しない(colors.paper は、置き換わった primary と違う値なので追加する)
   assert.match(t, /\n  paper: "#0017C1"\n/);
-  // rounded.sm は既にある 4px と違う: 既にある値を残して、-s1 で足す。rounded.xs は md と同じ値なので足さない
+  // rounded.sm は既にある 4px と違う: 既にある値を残して、-s1 で追加する。rounded.xs は md と同じ値なので追加しない
   assert.match(t, /rounded:\n  sm: 4px\n  md: 8px\n  sm-s1: 6px\n/);
   assert.doesNotMatch(t, /xs: 8px/);
   assert.ok(r.report.食い違ったトークン.some((x) => x.startsWith('rounded.sm')));
   assert.ok(r.report.同じ値で名前が違うトークン.some((x) => x === 'rounded.xs → rounded.md'));
-  // 既にある部品にはキーを足さず、新しい部品は参照を直して足す
+  // 既にある部品にはキーを追加せず、新しい部品は参照を直して追加する
   assert.doesNotMatch(t.split('\n---\n')[0], /button-primary:[\s\S]*rounded: "\{rounded.sm-s1\}"/);
   assert.match(t, /  card:\n    backgroundColor: "\{colors.surface\}"\n/);
-  // 規則: 置き換える、消す、足す
+  // 規則: 置き換える、消す、追加する
   assert.match(t, /### Colors-02: \(消した規則\)/);
   assert.doesNotMatch(t, /古い文から作った規則/);
   assert.match(t, /### Colors-03: 背景は白とする/);

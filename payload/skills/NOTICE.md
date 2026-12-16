@@ -18,7 +18,7 @@ engineering-handbook は、このフォルダと同じ作者(1139-Yu-Ki-8963)の
 | `.claude/skills/create-formal-verification-skill/SKILL.md` | pstack の `skills/create-formal-verification-skill/SKILL.md` | 日本語に訳した。TLA+ の結果を pstack の statechart で読む指示を、反例を最短の手順の並びとしてコードの言葉で読む指示に置き換えた。 |
 | `.claude/skills/maintain-formal-verification-skill/SKILL.md` | pstack の `skills/maintain-formal-verification-skill/SKILL.md` | 日本語に訳した。 |
 | `.claude/skills/blast-radius/SKILL.md` | pstack の `skills/blast-radius/SKILL.md` | 日本語に訳した。how と why の名前を出す文と、報告を unslop で書く指示を外した。大きな変更で arena を使う手順を、互いの結果を知らない 2 つ以上のサブエージェントに同じ問いを出してまとめる手順に置き換えた。 |
-| `.claude/skills/performance/SKILL.md` | engineering-handbook の `skills/performance/SKILL.md`(その元は、pstack の `skills/poteto-mode/playbooks/perf-issue.md` と `skills/benchmark-checklist/SKILL.md`) | ほかの skill(bug-fix、open-pr)と規約の ID への参照を外した。pstack の benchmark-checklist の中身のうち、engineering-handbook の版に入っていなかった点を訳して足した。足した点は、おおまかな見積もりのとき、コアの数と忙しいときの確かめ、本番と同じにする条件の項目、交互に実行する理由、基準値への確かめ、プロファイルの道具の例、調整されていない側の扱い(手順 4 に置いた)、効かなかった変更の扱い、エラーを数える処理と再試行、順位和検定、全体の時間を測る条件と 1% の例、処理が実際に行われたかの確かめの項目、山登りの改善の計測の道具である。コアの数の確かめに、macOS のコマンドを足した。 |
+| `.claude/skills/performance/SKILL.md` | engineering-handbook の `skills/performance/SKILL.md`(その元は、pstack の `skills/poteto-mode/playbooks/perf-issue.md` と `skills/benchmark-checklist/SKILL.md`) | ほかの skill(bug-fix、open-pr)と規約の ID への参照を外した。pstack の benchmark-checklist の中身のうち、engineering-handbook の版に入っていなかった点を訳して追加した。追加した点は、おおまかな見積もりのとき、コアの数と忙しいときの確かめ、本番と同じにする条件の項目、交互に実行する理由、基準値への確かめ、プロファイルの道具の例、調整されていない側の扱い(手順 4 に置いた)、効かなかった変更の扱い、エラーを数える処理と再試行、順位和検定、全体の時間を測る条件と 1% の例、処理が実際に行われたかの確かめの項目、山登りの改善の計測の道具である。コアの数の確かめに、macOS のコマンドを追加した。 |
 
 pstack の skill の Codex 向けの設定のファイル(`agents/openai.yaml`)は、写していません。
 

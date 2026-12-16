@@ -35,7 +35,7 @@ for (const c of plan.スクリプトで確かめるケース) {
   results.push({ ケース: c.ケース, 合否: code === 0 ? '合格' : '不合格', 根拠: `終了コード ${code}` });
 }
 if (missing.length > 0) {
-  process.stderr.write(`理由: スクリプトで確かめるケース ${missing.join('、')} の終了コードが渡されていない。\nユーザーが次にすること: そのケースのコマンドを実行し、終了コードを足して、もう一度実行する。\n`);
+  process.stderr.write(`理由: スクリプトで確かめるケース ${missing.join('、')} の終了コードが渡されていない。\nユーザーが次にすること: そのケースのコマンドを実行し、終了コードを追加して、もう一度実行する。\n`);
   process.exit(1);
 }
 fs.writeFileSync(path.join(tmp, 'スクリプトで確かめるテストの合否.json'), JSON.stringify(results, null, 2) + '\n');

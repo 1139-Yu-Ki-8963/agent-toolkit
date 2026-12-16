@@ -39,7 +39,7 @@ if (fs.existsSync(EXAMPLE)) {
   fixtures.write(root);
   fs.cpSync(path.join(root, 'one'), ex, { recursive: true });
 }
-const f = (key, extra = {}) => Object.assign({ key, same: '', kind: '欠落', place: 'docs/a.md の節 1(3 行)', problem: '画面のパスがない', fix: '画面のパスを書き足す', ask: '画面定義書の作成者', impact: '仮-1(TC-001 の前提)', file: 'docs/a.md', line: 3 }, extra);
+const f = (key, extra = {}) => Object.assign({ key, same: '', kind: '欠落', place: 'docs/a.md の節 1(3 行)', problem: '画面のパスがない', fix: '画面のパスを追記する', ask: '画面定義書の作成者', impact: '仮-1(TC-001 の前提)', file: 'docs/a.md', line: 3 }, extra);
 const input = (name, stage, list) => { const p = path.join(root, name); fs.writeFileSync(p, JSON.stringify({ stage, base: ['docs/a.md', 'docs/b.md'], findings: list })); return p; };
 
 test('フォルダの md から 1 つの HTML「テスト仕様書.html」を書き、ほかの HTML を書かない', () => {
@@ -137,16 +137,16 @@ for (const [name, set] of Object.entries(sets)) {
   });
 }
 
-test('2 回目の今回の状態は、足した、消した、中身が変わったテストケースの件数と ID を出し、消したテストケースはリンクにしない。1 回目の md と、3 行を持たない古い md では出さない', () => {
+test('2 回目の今回の状態は、追加した、消した、中身が変わったテストケースの件数と ID を出し、消したテストケースはリンクにしない。1 回目の md と、3 行を持たない古い md では出さない', () => {
   const d = path.join(root, 'tcdiff');
   fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
   const src = fs.readFileSync(path.join(sets.huge.dir, 'テストケース-単体.md'), 'utf8');
   fs.writeFileSync(path.join(d, 'テストケース-単体.md'), src);
   assert.strictEqual(run(RENDER, d).status, 0);
   const h = html(d);
-  for (const s of ['テストケースの前の回との差', '足した <b>150</b>', '消した <b>300</b>', '中身が変わった <b>150</b>', '<a class="mono" href="#単体-tc-001">TC-001</a>、', '<a class="mono" href="#単体-tc-004">TC-004</a>(前提条件、準備、手順、期待結果)', '消したテストケース: TC-301、TC-302、']) assert.ok(h.includes(s), s);
+  for (const s of ['テストケースの前の回との差', '追加した <b>150</b>', '消した <b>300</b>', '中身が変わった <b>150</b>', '<a class="mono" href="#単体-tc-001">TC-001</a>、', '<a class="mono" href="#単体-tc-004">TC-004</a>(前提条件、準備、手順、期待結果)', '消したテストケース: TC-301、TC-302、']) assert.ok(h.includes(s), s);
   assert.ok(!h.includes('href="#単体-tc-301"'), '消したテストケースは、リンクにしない');
-  fs.writeFileSync(path.join(d, 'テストケース-単体.md'), src.replace(/\n\| (足した|消した|中身が変わった)テストケース \|[^\n]*/g, ''));
+  fs.writeFileSync(path.join(d, 'テストケース-単体.md'), src.replace(/\n\| (追加した|消した|中身が変わった)テストケース \|[^\n]*/g, ''));
   assert.strictEqual(run(RENDER, d).status, 0);
   assert.ok(!html(d).includes('テストケースの前の回との差'), '3 行を持たない古い md では出さない');
   assert.ok(!html(ex).includes('テストケースの前の回との差'), '1 回目の md では出さない');
@@ -389,7 +389,7 @@ test('網羅の工程の単位の行のうち、理由が「どの候補の流�
   const m = pickMd();
   const reason = 'どの候補の流れにも入らなかった(docs/会員登録の仕様.md:16、docs/会員登録の仕様.md:17)';
   const text = m.text.replace(/(## 網羅\n\n\|[^\n]*\n\|[-| ]+\|\n)/, '$1| 工程の単位: 3 登録のあと | 工程の単位 | なし | × | ' + reason + ' |\n');
-  assert.notStrictEqual(text, m.text, '網羅の表に行を足せた');
+  assert.notStrictEqual(text, m.text, '網羅の表に行を追加できた');
   const d = path.join(root, 'unit-out'); fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, m.name), text);
   const base = path.join(root, 'unit-out-base'); fs.mkdirSync(base, { recursive: true });

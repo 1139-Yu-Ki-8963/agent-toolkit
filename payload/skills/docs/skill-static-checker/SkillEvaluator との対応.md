@@ -130,10 +130,10 @@
 - 秘密の値と個人の情報(`validators/security.py`、`config/pii_patterns.yaml`):
   - 例外の語を、大文字と小文字を区別して比べる(_scan_lines_for_pattern)。型の照合は、大文字と小文字を区別しない。
   - 1 行の候補をすべて見て、除く条件で絞ってから指摘する。
-  - exceptions.allowed_paths(/tmp/、/var/tmp/、/opt/、/usr/local/)を、すべての型の例外の語に足す。
+  - exceptions.allowed_paths(/tmp/、/var/tmp/、/opt/、/usr/local/)を、すべての型の例外の語に追加する。
   - コメントの行を飛ばす(_comment_line_numbers)。
   - Google の API のキーと AI の API のキー(sk-)に、例外の語(example、test、your)を当てる。
-- 危ないコード: `config/semgrep_rules.yaml` の python.sql-query-construction を足す。
+- 危ないコード: `config/semgrep_rules.yaml` の python.sql-query-construction を追加する。
 - 見えない文字(`validators/unicode_smuggle.py`): 空白だけを隠すタグ文字を重大にしない。3 字以上の連なりを注意にするのは、幅のない文字だけにする。
 - 構造(`validators/quality_score.py`):
   - フロントマターの続く行の値を読む。
@@ -147,7 +147,7 @@
 
 - 元の減点のうち、metadata.author と metadata.tags、英語の動詞の手順、手順の箇条書きの形、20 行より短い本文、スクリプトのエラー処理、name の慣習は、写さない。日本語のスキルの雛形に、当たる決まりがないため。
 - 「## 使用するスクリプト」の章は、scripts/ のないスキルにも求める。雛形が、すべてのスキルにこの章を求めるため(scripts/ がなければ「なし」の 1 行)。
-- 「## 前提ツール」「## 使用するスクリプト」「## できないこと」の章の中身の検査と、ほかのスキルの文を写したままの章の検査は、元にない。日本語のスキルの雛形のために足した。
+- 「## 前提ツール」「## 使用するスクリプト」「## できないこと」の章の中身の検査と、ほかのスキルの文を写したままの章の検査は、元にない。日本語のスキルの雛形のために追加した。
 - スキルのフォルダの直下の LICENSE、LICENCE、COPYING は、項目「スキルのフォルダが持つもの」で指摘しない。ライセンスの検査が読むファイルのため。元の schema.py は指摘するが、点数に入れない。
 - 構造の点数は、フロントマターの形の検査の指摘も入れる。元は、SchemaValidator の指摘を品質の点数に入れない。
 - 元にない型を残す: sk-、xox、npm_、AIza、github_pat、gho、ghu、ghr のトークン、日本の電話番号、`~/` で始まるパス、行末の CR。
@@ -165,4 +165,4 @@
 
 ## checking-skill-duplication の線を決めた測りの記録
 
-2026-11-19 に、skill-factory の fixing-skill に 4 種類の節を足して、写した節との近さを測った。同じ日に、skill-factory の 4 本のスキル(fixing-skill、drafting-skill-with-template、checking-skill-with-template、publishing-skills-to-public-repo)で近さを測った。値は、checking-skill-duplication のリファレンス `重複の検査の基準.md` の節「線を決めた測りの値」にある。
+2026-11-19 に、skill-factory の fixing-skill に 4 種類の節を追加して、写した節との近さを測った。同じ日に、skill-factory の 4 本のスキル(fixing-skill、drafting-skill-with-template、checking-skill-with-template、publishing-skills-to-public-repo)で近さを測った。値は、checking-skill-duplication のリファレンス `重複の検査の基準.md` の節「線を決めた測りの値」にある。

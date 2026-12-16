@@ -118,7 +118,7 @@ const h1 = w("5-1.json", [
   { ...size, file: ff, rule_id: "Accessibility-01", line: 0, quote: "", fix_before: "", selector: "#name", width: [1440, 375], photo: ["写真/1-1440.png"], fix_after: "input::placeholder { color: var(--line); }", checked_by: ["measure"], fix_reason: "比を上げる。" },
 ]);
 const h2 = w("5-2.json", [
-  { ...k, file: ff, rule_id: "Colors-01", line: 3, quote: "  border: '1px solid var(--line)',", fix_before: "  border: '1px solid var(--line)',", fix_after: "  border: '1px solid var(--line)',\n  background: 'transparent',", fix_reason: "背景を足す。" },
+  { ...k, file: ff, rule_id: "Colors-01", line: 3, quote: "  border: '1px solid var(--line)',", fix_before: "  border: '1px solid var(--line)',", fix_after: "  border: '1px solid var(--line)',\n  background: 'transparent',", fix_reason: "背景を追加する。" },
   { ...k, file: ff, rule_id: "Colors-01", line: 10, quote: "      <p style={{ fontWeight: 700 }}>b</p>", fix_before: "<p style={{ fontWeight: 700 }}>b</p>", fix_after: "<p style={{ fontWeight: 400 }}>b</p>" },
   { ...k, file: ff, rule_id: "Colors-02", line: 11, quote: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_before: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_after: "<h1 style={{ fontWeight: 400, fontSize: 14 }}>t</h1>" },
   { ...k, file: ff, rule_id: "Elevation-01", line: 11, quote: "<h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", fix_before: "fontSize: 18", fix_after: "fontSize: 18, boxShadow: 'none'" },
@@ -141,7 +141,7 @@ const d11 = l11.find((x) => x.rule_id === "Colors-02");
 t("同じ箇所の違う規則で fix_before が同じでも、共通する案がない 2 件はまとめない", !!c11 && !!d11 && !c11.related_rules && !d11.related_rules && c11.fix_after !== d11.fix_after);
 const e11 = l11.find((x) => x.rule_id === "Elevation-01");
 t("同じ行の違う規則の違う直しは、互いの番号を same_place_numbers に持つ", l11.length === 3 && !!e11 && c11.same_place_numbers.includes(e11.number) && c11.same_place_numbers.includes(d11.number) && e11.same_place_numbers.includes(c11.number));
-// アイコンだけの操作の 1 行に、名前がない違反と tabindex="-1" の違反が 2 つある。名前を足すだけの案は、tabindex の違反を残す。
+// アイコンだけの操作の 1 行に、名前がない違反と tabindex="-1" の違反が 2 つある。名前を追加するだけの案は、tabindex の違反を残す。
 const iconLine = `<a><span class="icon-back" tabindex="-1" onclick="back()"></span></a>`;
 const named = iconLine.replace("<span ", '<span title="戻る" aria-label="戻る" ');
 const reachable = iconLine.replace(' tabindex="-1"', "");

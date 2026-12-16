@@ -73,9 +73,9 @@ try {
     check(result.status === 1 && result.stdout.includes(text), message + '(終了コード ' + result.status + ': ' + result.stdout + result.stderr + ')');
   };
   expect(original.replace('<h2>差分の一覧</h2>', '<h2>差分</h2>'), '章の見出し', '章の見出しを変えた HTML で章の指摘にならない');
-  expect(original.replace('<h2>確かめられなかった仕様</h2>', '<h2>人の決定で違っている仕様</h2><h2>確かめられなかった仕様</h2>'), '章の見出し', '旧の章を足した HTML で章の指摘にならない');
+  expect(original.replace('<h2>確かめられなかった仕様</h2>', '<h2>人の決定で違っている仕様</h2><h2>確かめられなかった仕様</h2>'), '章の見出し', '旧の章を追加した HTML で章の指摘にならない');
   expect(original.replace('<th>不一致</th>', '<th>差分</th>'), 'の列が', '件数の表の列の名前を変えた HTML で列の指摘にならない');
-  expect(original.replace('<th>基本設計の仕様</th>', '<th>基本設計の仕様</th><th>詳細設計の仕様</th>'), 'の列が', '旧の列を足した HTML で列の指摘にならない');
+  expect(original.replace('<th>基本設計の仕様</th>', '<th>基本設計の仕様</th><th>詳細設計の仕様</th>'), 'の列が', '旧の列を追加した HTML で列の指摘にならない');
   expect(original.replace(/<tr class="total" data-values="(\d+),/, (found, value) => '<tr class="total" data-values="' + (Number(value) + 1) + ','), '合計の行', '合計の行の件数を変えた HTML で合計の指摘にならない');
   expect(original.replace(/data-values="5,1,4,1"/g, 'data-values="4,1,4,1"'), '記載の一覧.json の記載の数 5 と違う', '基本設計の仕様の合計を記載の数と違えた HTML で件数の指摘にならない');
   expect(original.replace(/data-values="5,1,4,1"/g, 'data-values="6,1,4,1"'), '和と違う', '基本設計の仕様の合計を一致、不一致、確かめられないの和と違えた HTML で和の指摘にならない');

@@ -4,7 +4,7 @@
 // 1 つの state.json だけを見る。章 3 の「聞き返しの間、screen と questions と必須のキーを変えない」と、章 5 の「rounds の回を消さない」は、前後の 2 つの値が要るので、ここでは見ない。
 // rounds(章 2 の回の一覧)は持ってよいキーなので、ないときと null のときは見ない。あるときは、形だけを見る。
 // 問いの要素の欄 recordNumber(聞き取りの記録の番号)も持ってよい欄なので、あるときだけ型を見る。
-// 段階 2 から 8 で足すキー(report、panels、checkRound など)は、欠けたときと null のときは null として扱い、値を持つときは型を見る。
+// 段階 2 から 8 で追加するキー(report、panels、checkRound など)は、欠けたときと null のときは null として扱い、値を持つときは型を見る。
 
 // 章 2 の表の語: req は「必須」、reqItems は「必須(items は 1 件以上)」、null は「null」、nullOrReq は「null か必須」、askBack は「聞き返し」、choice は「選択肢」
 const KEYS = ['summary', 'research', 'factCheck', 'questions', 'draftReview', 'decision'];
@@ -59,7 +59,7 @@ const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const strings = v => Array.isArray(v) && v.every(x => typeof x === 'string');
 const isInt = v => Number.isInteger(v);
 
-// 段階 2 から 8 で足すキーの型(インターフェース設計書の章 2 の「段階 2 から 8 で足すキー」の表)。
+// 段階 2 から 8 で追加するキーの型(インターフェース設計書の章 2 の「段階 2 から 8 で追加するキー」の表)。
 // 型の書き方: 'str' 文字列、'str?' 文字列か null、'int' 整数、'int?' 整数か null、'bool' 真偽値、{enum: [...]} 決まった値の 1 つ、[型] その型の要素の配列、{...} その欄を持つオブジェクト(欄 _nullable が true なら null でもよい)、
 // {_optionalArray: 型} 欠けてもよく、あるときはその型の要素の配列か null、{_oneOf: [型, 型]} どれかの型に合う値
 const nameValue = {name: 'str', value: 'str'};
@@ -192,7 +192,7 @@ export function roundsGaps(rounds) {
   return gaps;
 }
 
-// rounds の最後の回の問いと questions.items の問いの選択肢が食い違う点の一覧。rounds の items の要素は、questions.items の要素と同じ欄に replaced を足したもの(リファレンス「画面の状態のファイルの形」の行 rounds と、対応表の行 questions.items[])なので、
+// rounds の最後の回の問いと questions.items の問いの選択肢が食い違う点の一覧。rounds の items の要素は、questions.items の要素と同じ欄に replaced を追加したもの(リファレンス「画面の状態のファイルの形」の行 rounds と、対応表の行 questions.items[])なので、
 // 最後の回の、まだ答えていない(answer が null の)問いのうち、questions.items に同じ number の問いがあるものは、choices と results を questions.items の同じ問いと同じに持つ。
 // 画面は rounds の問いで描くので、食い違うと questions.items の選択肢が出ない(2026-11-21 の ui/tests/2026-11-21-093443-通し/state/11.json)。questions か rounds が null のときと、回が 0 件のときは空の配列
 export function roundsQuestionsGaps(questions, rounds) {
@@ -291,7 +291,7 @@ function stageScreenGaps(state, screen, where) {
   return gaps;
 }
 
-// 段階 2 から 8 で足すキーの型に合わない点の一覧。欠けたキーと null は見ない
+// 段階 2 から 8 で追加するキーの型に合わない点の一覧。欠けたキーと null は見ない
 export function addedKeyGaps(state) {
   const gaps = [];
   for (const [key, type] of Object.entries(ADDED_KEY_TYPES)) {

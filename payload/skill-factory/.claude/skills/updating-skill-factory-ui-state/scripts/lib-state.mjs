@@ -27,7 +27,7 @@ export const templateLayout = (text) => {
 };
 
 // 雛形を、欄の並びだけを持つ値にする。山かっこだけの値は null にし、
-// rounds の items の「questions.items の要素と同じ欄に … を足した要素」は、questions.items の要素の欄に replaced を足した要素にする
+// rounds の items の「questions.items の要素と同じ欄に … を追加した要素」は、questions.items の要素の欄に replaced を追加した要素にする
 export const templateShape = (text) => {
   const marker = '{"sameAsQuestionItems": null}';
   const json = text

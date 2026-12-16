@@ -20,7 +20,7 @@ const badPath = (rel) => path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..
 // Markdown の表の行のセルの字(前後の空白を除く)
 const cellsOf = (line) => (line.trim().startsWith('|') ? line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()) : null);
 
-// users.env の <名前> は、ID を英大文字にし、英数字でない字を _ にしたもの。重なるときは 2 つ目から末尾に _2、_3 を足す
+// users.env の <名前> は、ID を英大文字にし、英数字でない字を _ にしたもの。重なるときは 2 つ目から末尾に _2、_3 を加える
 export function namesOf(ids) {
   const used = new Map();
   return ids.map((id) => {
@@ -124,9 +124,9 @@ export function displayOf(target, list) {
   const lines = [
     `書く先: ${target.usersEnv}`,
     `- e2e のフォルダ: ${target.e2eExists ? 'ある' : 'ない(作る)'}`,
-    `- users.env: ${target.usersEnvExists ? 'ある(開かず、書かない。足す行をチャットに出す)' : 'ない(書く)'}`,
-    `- git: ${target.inGit ? 'リポジトリの中' : 'リポジトリの外(git の除外の行を足さない)'}`,
-    ...(target.inGit ? [`- git の除外の e2e/secrets/: ${target.ignored ? 'ある' : 'ない(足す)'}`] : []),
+    `- users.env: ${target.usersEnvExists ? 'ある(開かず、書かない。追加する行をチャットに出す)' : 'ない(書く)'}`,
+    `- git: ${target.inGit ? 'リポジトリの中' : 'リポジトリの外(git の除外の行を追加しない)'}`,
+    ...(target.inGit ? [`- git の除外の e2e/secrets/: ${target.ignored ? 'ある' : 'ない(追加する)'}`] : []),
   ];
   if (list.declared) lines.push(`宣言したファイル: ${list.declared.path}:${list.declared.line}${isText(list.declared.quote) && !list.declared.quote.includes(MASK) ? `「${list.declared.quote}」` : ''}`);
   // 利用者 1 人を 1 行の表にする。根拠のファイルとパスワードのファイルが 1 つのときは、パスを表の上に 1 回だけ出し、表には行の番号だけを書く

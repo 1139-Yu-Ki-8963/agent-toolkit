@@ -19,7 +19,7 @@ test('見本を書き、2 回流して同じ中身になる', () => {
   assert.equal(go().status, 0);
   const p = path.join(out, 'skills/summarizing-logs/tests/テスト計画書.md');
   const first = fs.readFileSync(p, 'utf8');
-  assert.match(first, /ログファイルがあるに levels.json を足したもの/);
+  assert.match(first, /ログファイルがあるに levels.json を追加したもの/);
   assert.deepEqual(fs.readdirSync(path.dirname(p)), ['テスト計画書.md']);
   assert.equal(go().status, 0);
   assert.equal(fs.readFileSync(p, 'utf8'), first);

@@ -32,4 +32,4 @@ node scripts/build-skill-catalog.mjs --check
 node --test scripts/tests/*.test.mjs
 ```
 
-スキルか規約を足すか移したら、`scripts/skill-catalog.json` と、このフォルダのデータを直してから、一覧を作り直す。タグに新しい値を使うときは、先に値を決める表に足す。
+スキルか規約を追加するか移したら、`scripts/skill-catalog.json` と、このフォルダのデータを直してから、一覧を作り直す。タグに新しい値を使うときは、先に値を決める表に追加する。

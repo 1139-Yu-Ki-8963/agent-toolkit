@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 画面のファイル 1 つの直しの組(置き換えの組と、CSS を足す組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章
+// 目的: 画面のファイル 1 つの直しの組(置き換えの組と、CSS を追加する組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章
 // 引数: "<画面のファイルのパス>" "<直しの組の json のパス>" [--write]
 // 読むもの: <画面のファイルのパス>、<直しの組の json のパス>
 // 書くもの: --write があり、重なりも位置の決まらない組もなく、「書く」の組が 1 つ以上あるときだけ <画面のファイルのパス>。標準出力に {"edits","conflicts","written"} の 1 行の JSON。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -24,9 +24,9 @@ for (let i = 0; i < raw.length; i++) { rawAt.push(i); if (raw[i] === "\r" && raw
 rawAt.push(raw.length);
 // 後の文の改行を、置き換える箇所の行の改行(その行に改行がなければ、ファイルの最後の改行)にそろえる。改行の混ざったファイルで、直していない行を変えないため
 const eolAt = (i) => { let n = raw.indexOf("\n", i); if (n < 0) n = raw.lastIndexOf("\n"); return n > 0 && raw[n - 1] === "\r" ? "\r\n" : "\n"; };
-// 足す組と置き換えの組で、位置の決め方を分ける
+// 追加する組と置き換えの組で、位置の決め方を分ける
 const isInsert = (e) => e.kind === "insert";
-// 位置を決められない組を、呼び出しの誤りとして返すために、組が numbers(1 つ以上の整数)と kind(省くか "replace" か "insert")を持ち、足す組なら文字列の insert_after(空でもよい)と空でない after を、置き換えの組なら空でない quote と before、1 以上の整数の occurrence、文字列の after を持つかを見る
+// 位置を決められない組を、呼び出しの誤りとして返すために、組が numbers(1 つ以上の整数)と kind(省くか "replace" か "insert")を持ち、追加する組なら文字列の insert_after(空でもよい)と空でない after を、置き換えの組なら空でない quote と before、1 以上の整数の occurrence、文字列の after を持つかを見る
 const okEdit = (e) => e && Array.isArray(e.numbers) && e.numbers.length > 0 && e.numbers.every(Number.isInteger) && [undefined, "replace", "insert"].includes(e.kind) && typeof e.after === "string" && (isInsert(e) ? e.after.trim() !== "" && typeof e.insert_after === "string" : typeof e.quote === "string" && typeof e.before === "string" && e.quote !== "" && e.before !== "" && Number.isInteger(e.occurrence) && e.occurrence >= 1);
 // 形の違う組で、ファイルを書かない
 if (!Array.isArray(edits) || !edits.every(okEdit)) { console.error(`直しの組の配列でない: ${editsPath}\n理由: ${editsPath} が直しの組の配列の形と違う。\nユーザーが次にすること: もう一度返事をする。`); process.exit(2); }
@@ -46,28 +46,28 @@ const indentOf = (i) => /^[ \t]*/.exec(text.slice(text.lastIndexOf("\n", i - 1) 
 const reindent = (after, ind) => { const ws = after.split("\n").filter((l, k) => k > 0 && l.trim() !== "").map((l) => /^[ \t]*/.exec(l)[0]).sort((a, b) => a.length - b.length); const a0 = /^[ \t]+/.test(after) ? /^[ \t]*/.exec(after)[0] : ws[0] || ""; return after.split("\n").map((l, k) => (k === 0 ? l.trimStart() : l.trim() === "" ? "" : l.startsWith(a0) ? ind + l.slice(a0.length) : ind + l.trimStart())).join("\n"); };
 // 置き換えの組の位置を、直す前の中身での quote の occurrence 番目の出現と重なる最初の before の出現で決め、ないときは、行頭の空白を除いた並びでちょうど 1 回当たる箇所で決めて、後の文の字下げをそろえる。照合者が quote と fix_before に行頭の字下げを含めるかは照合者ごとに違うので、字下げだけが違う前の文も直し、2 回以上当たる箇所は直さない
 const locate = (e) => { const q = nth(text, e.quote, e.occurrence); const b = q < 0 ? undefined : spans(text, e.before).find((i) => i < q + e.quote.length && q < i + e.before.length); if (b !== undefined) return { start: b, end: b + e.before.length, put: e.after, lead: 0 }; const nb = strip(e.before).n, hits = nb === "" ? [] : spans(norm.n, nb); if (hits.length !== 1) return null; const start = norm.map[hits[0]], end = norm.map[hits[0] + nb.length - 1] + 1; return { start, end, put: reindent(e.after, indentOf(start)), lead: 0 }; };
-// 画面の指摘の CSS を、足す位置の行の後ろか末尾に足すために、足す組の位置を、前後の空白を除いて insert_after と同じ行がちょうど 1 回あるときのその行の次の行の先頭か、insert_after が空ならファイルの末尾で決め、足す CSS を改行で終わる形にし、末尾が改行でないファイルには改行を前に足す
+// 画面の指摘の CSS を、追加する位置の行の後ろか末尾に追加するために、追加する組の位置を、前後の空白を除いて insert_after と同じ行がちょうど 1 回あるときのその行の次の行の先頭か、insert_after が空ならファイルの末尾で決め、追加する CSS を改行で終わる形にし、末尾が改行でないファイルには改行を前に追加する
 const locInsert = (e) => { const body = e.after.endsWith("\n") ? e.after : e.after + "\n"; let at = text.length; if (e.insert_after.trim() !== "") { const ends = []; let p = 0; for (const l of text.split("\n")) { if (l.trim() === e.insert_after.trim()) ends.push(p + l.length); p += l.length + 1; } if (ends.length !== 1) return null; at = Math.min(ends[0] + 1, text.length); } const lead = at === 0 || text[at - 1] === "\n" ? "" : "\n"; return { start: at, end: at, put: lead + body, lead: lead.length }; };
 // 既に直した組を「変更なし」にするために、文字の並びが、そのままか行頭の空白を除いて、直す前の中身にあるかを返す
 const has = (s) => text.includes(s) || (strip(s).n.trim() !== "" && norm.n.includes(strip(s).n));
-// すべての位置を、どの組も当てる前の中身で決める。組ごとに位置を決め、決まれば「書く」に、決まらず after が中身にあれば「変更なし」に、どちらでもなければ「ない」にする。同じ CSS を 2 回足さないために、足す組は、after が既に中身にあれば位置を決めない
+// すべての位置を、どの組も当てる前の中身で決める。組ごとに位置を決め、決まれば「書く」に、決まらず after が中身にあれば「変更なし」に、どちらでもなければ「ない」にする。同じ CSS を 2 回追加しないために、追加する組は、after が既に中身にあれば位置を決めない
 const found = edits.map((e, idx) => { const at = isInsert(e) ? (has(e.after) ? null : locInsert(e)) : locate(e); return at ? { e, idx, status: "書く", ...at } : { e, idx, status: has(e.after) ? "変更なし" : "ない" }; });
 // 見つけた重なりを集める
 const conflicts = [];
-// 隣り合う組だけを比べて重なりを見つけ、同じ位置の足す組の順を直しの組の配列の順にするために、「書く」の組を、位置の始まり、終わり、配列の順の順に並べる
+// 隣り合う組だけを比べて重なりを見つけ、同じ位置の追加する組の順を直しの組の配列の順にするために、「書く」の組を、位置の始まり、終わり、配列の順の順に並べる
 const live = found.filter((f) => f.status === "書く").sort((a, b) => a.start - b.start || a.end - b.end || a.idx - b.idx);
-// 同じ箇所に 2 つの後の文を当てず、置き換える範囲の中に CSS を足さないために、並べた組の 2 つずつについて、後の組の始まりが前の組の終わりより前なら、位置が同じなら「同じ前の文」、ほかは「重なる前の文」を、2 つの組の番号と行の番号とともに conflicts に入れる
+// 同じ箇所に 2 つの後の文を当てず、置き換える範囲の中に CSS を追加しないために、並べた組の 2 つずつについて、後の組の始まりが前の組の終わりより前なら、位置が同じなら「同じ前の文」、ほかは「重なる前の文」を、2 つの組の番号と行の番号とともに conflicts に入れる
 for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length && live[j].start < live[i].end; j++) conflicts.push({ kind: live[i].start === live[j].start && live[i].end === live[j].end ? "同じ前の文" : "重なる前の文", numbers: [...live[i].e.numbers, ...live[j].e.numbers], line: lineAt(text, live[i].start) });
 // 次の行で組を当てるために、当てたあとの中身(LF にそろえたもの)と、ファイルに書く中身(元の改行のまま)を、直す前の中身で始める
 let out = text, outRaw = raw;
-// 前の組の置き換えで、まだ当てていない組の位置がずれないために、並べた組を後ろから順に、位置の範囲を後の文か足す CSS に置き換える。前の組を当てたあとの中身で、後の組の位置を探し直さない
+// 前の組の置き換えで、まだ当てていない組の位置がずれないために、並べた組を後ろから順に、位置の範囲を後の文か追加する CSS に置き換える。前の組を当てたあとの中身で、後の組の位置を探し直さない
 for (const f of [...live].reverse()) {
   out = out.slice(0, f.start) + f.put + out.slice(f.end);
   outRaw = outRaw.slice(0, rawAt[f.start]) + f.put.replace(/\n/g, eolAt(rawAt[f.start])) + outRaw.slice(rawAt[f.end]);
 }
 // 当てたあとの中身での後の文の位置を数えるために、位置のずれの量を 0 で始める
 let delta = 0;
-// 同じキーのどれが直しの組の後の文の中にあるかを見て、直した後の行の番号を出すために、並べた組の順に、ずれの量を足して、当てたあとの中身での後の文の始まりと終わりと番号と、after の 1 行目の位置を決める
+// 同じキーのどれが直しの組の後の文の中にあるかを見て、直した後の行の番号を出すために、並べた組の順に、ずれの量を加えて、当てたあとの中身での後の文の始まりと終わりと番号と、after の 1 行目の位置を決める
 const regions = live.map((f) => { const s = f.start + delta; delta += f.put.length - (f.end - f.start); f.after_at = s + f.lead; return { s: s + f.lead, t: s + f.put.length, numbers: f.e.numbers }; });
 // 当てたあとの中身の括弧の組を 1 回の読みで集めるために、`{` と `}` の組ごとのキーの一覧と、開いた括弧の積み重ねを用意する
 const blocks = [], stack = [];

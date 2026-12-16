@@ -54,7 +54,7 @@ function checkingResult(target, sorted, found, fixes, refused, back) {
     `- 仕分けの結果: ${list([...sorted].sort((a, b) => byNumber(a.番号, b.番号)).map((s) => `${s.番号}(${s.種類})`))}`,
     `- 直したもの: ${list(live.map((f) => `${shown(target, f.ファイル)}(${flat(f.前の文)})`))}`,
     `- 戻したもの: ${list(back.戻す直しの一覧.map((r) => `${shown(target, r.ファイル)}(${flat(r.戻す理由)})`))}`,
-    `- 判定が割れた差分: ${list(back.判定が割れた差分.map((r) => `${shown(target, r.ファイル)}(${flat(r.足した行.join('\n'))})`))}`,
+    `- 判定が割れた差分: ${list(back.判定が割れた差分.map((r) => `${shown(target, r.ファイル)}(${flat(r.追加した行.join('\n'))})`))}`,
     `- 範囲の外(致命的): ${list(of('範囲の外(致命的)').map(value))}`,
     `- 範囲の外: ${list(of('範囲の外').map(value))}`,
     `- 致命的の候補: ${list(of('致命的の候補').map(value))}`,
@@ -111,7 +111,7 @@ function recordResult(target, src, result, fixes, refused, back, named) {
     });
     out.push(
       `- 戻したもの: ${list(back.戻す直しの一覧.filter((r) => fixKind(r.直しの番号) === kind).map((r) => `${shown(target, r.ファイル)}(${flat(r.戻す理由)})`))}`,
-      `- 判定が割れた差分: ${list(back.判定が割れた差分.filter((r) => fixKind(r.直しの番号) === kind).map((r) => `${shown(target, r.ファイル)}(${flat(r.足した行.join('\n'))})`))}`,
+      `- 判定が割れた差分: ${list(back.判定が割れた差分.filter((r) => fixKind(r.直しの番号) === kind).map((r) => `${shown(target, r.ファイル)}(${flat(r.追加した行.join('\n'))})`))}`,
       `- テスト計画書の直し先: ${kind === 'テストの期待の誤り' || kind === '判定の材料の不足' ? caseValues(rows) : 'なし'}`,
       `- 範囲の外: ${kind === '規約か雛形が原因' ? caseValues(rows) : 'なし'}`,
       `- もう一度実行して確かめるケース: ${kind === '実行者の揺れ' ? list(rows.map((r) => String(r.番号))) : 'なし'}`,
@@ -126,7 +126,7 @@ function recordResult(target, src, result, fixes, refused, back, named) {
   if (rule) out.push(`- 依頼: AI は、revising-skill-writing-rule に「ケース ${list(of('規約か雛形が原因').map((r) => String(r.番号)))} は、規約か雛形の規則 ${list([...new Set(of('規約か雛形が原因').map((r) => flat(r.添える値)))])} のとおりに書かれたスキルが、そのとおりに動いて期待と違う結果になった。その規則を直す必要があるかを調べて」と依頼する`);
   if (reg === 'なし') out.push('直したケースがないので、回帰は流しません。');
   else out.push(
-    `- 依頼: AI は、designing-skill-test-scenarios に「${planPath} にシナリオテストの表を足して。実施するケースの番号は ${reg}」と依頼する`,
+    `- 依頼: AI は、designing-skill-test-scenarios に「${planPath} にシナリオテストの表を追加して。実施するケースの番号は ${reg}」と依頼する`,
     `- 依頼: AI は、testing-skill-with-template に「${planPath} を ${outDir} にテストして」と依頼し、できた判定の記録のパスで、fixing-skill をもう一度実行する`,
     '- 終わりの基準: 直したケースがすべて合格するなら、修正は終わりである。',
   );

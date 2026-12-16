@@ -63,7 +63,7 @@ export function revertPrompt(ref, tmp, target) {
     const s = reasonOf(f.指摘の番号);
     return `- 指摘の番号: ${f.指摘の番号} / 直す理由: ${one(s.直す理由 ?? 'なし')} / 変わる動き: ${one(s.変わる動き ?? 'なし')} / ファイルのパス: ${f.ファイル} / 前の文: ${JSON.stringify(f.前の文)} / 後の文: ${JSON.stringify(f.後の文)}`;
   });
-  const diffLines = diff.判定する差分の一覧.map((d) => `- 差分の番号: ${d.番号} / ファイルのパス: ${d.ファイル} / 消えた行: ${JSON.stringify(d.消えた行.map((l) => `- ${l}`))} / 足した行: ${JSON.stringify(d.足した行.map((l) => `+ ${l}`))}`);
+  const diffLines = diff.判定する差分の一覧.map((d) => `- 差分の番号: ${d.番号} / ファイルのパス: ${d.ファイル} / 消えた行: ${JSON.stringify(d.消えた行.map((l) => `- ${l}`))} / 追加した行: ${JSON.stringify(d.追加した行.map((l) => `+ ${l}`))}`);
   let text = fill(order, '直す前の写しのフォルダのパス', path.join(tmp, '直す前の写し'));
   text = fill(text, '対象のスキルのフォルダ', target);
   text = text.replace(/^ *<承認した直しの記録>$/m, () => indent(fixLines));

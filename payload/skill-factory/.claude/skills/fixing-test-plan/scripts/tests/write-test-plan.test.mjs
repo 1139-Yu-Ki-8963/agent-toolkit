@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-test-plan.mjs が、テスト計画書のパスに書かずに、直すケースの行の 2 つのセルだけを置き換え、前提の状況の行を足し、章「シナリオテストの表」を変えない書く中身を一時フォルダに作り、書く一覧を出すことと、中身が同じときに書く中身を作らずに終了コード 3 と「変更なし」を出すことと、一時フォルダに書けないときに終了コード 1 で止まることを確かめる
+// 目的: write-test-plan.mjs が、テスト計画書のパスに書かずに、直すケースの行の 2 つのセルだけを置き換え、前提の状況の行を追加し、章「シナリオテストの表」を変えない書く中身を一時フォルダに作り、書く一覧を出すことと、中身が同じときに書く中身を作らずに終了コード 3 と「変更なし」を出すことと、一時フォルダに書けないときに終了コード 1 で止まることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上のスクリプトと scripts/tests/見本/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -31,13 +31,13 @@ test('直しの案を写した書く中身を一時フォルダに作り、テ�
   const changed = a.filter((l, i) => b[i] !== l && !b.includes(l));
   assert.deepEqual(changed.map((l) => l.split(' | ')[0]), ['| 3', '| 5']);
   assert.equal(after.split('## シナリオテストの表')[1], text.split('## シナリオテストの表')[1]);
-  assert.match(after, /\n### ログファイルがあるに levels.json を足したもの\n\n- パス: logs\/app.log\n/);
+  assert.match(after, /\n### ログファイルがあるに levels.json を追加したもの\n\n- パス: logs\/app.log\n/);
 });
 
 test('直す箇所がないときは書く中身を作らずに、終了コード 3 と「変更なし」', () => {
   const c = prepared();
   const v = readTmp(c, '直しの案.json');
-  for (const k of v['ケース']) { k['期待する結果'] = { 直すか: '直さない' }; k['足すファイル'] = []; }
+  for (const k of v['ケース']) { k['期待する結果'] = { 直すか: '直さない' }; k['追加するファイル'] = []; }
   writeTmp(c, '直しの案.json', v);
   const p = path.join(c.work, PLAN);
   const t = fs.statSync(p).mtimeMs;

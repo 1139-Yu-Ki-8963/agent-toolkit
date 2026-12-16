@@ -236,7 +236,7 @@ function buildTree(skill, files, refRows, scriptRows, headers, stepList) {
     const kids = tests.filter((t) => path.basename(t).includes(base)).map((t) => node(t.slice('scripts/'.length), (headers[t] || {})['目的'], 'file'));
     return node(f.slice('scripts/'.length), [(headers[f] || {})['目的'], use.length && `step ${use.join('、')}`].filter(Boolean).join('。'), 'file', kids);
   });
-  // どのスクリプトの名前も持たないテストは、スクリプトの枠の下に入らないので、別の枠として足す。
+  // どのスクリプトの名前も持たないテストは、スクリプトの枠の下に入らないので、別の枠として追加する。
   const lonely = tests.filter((t) => !mains.some((f) => path.basename(t).includes(path.basename(f).replace(/\.[^.]+$/, ''))));
   scripts.push(...lonely.map((t) => node(t.slice('scripts/'.length), (headers[t] || {})['目的'], 'file')));
   const others = files.filter((f) => f !== 'SKILL.md' && f !== 'guide.html' && !f.startsWith('references/') && !f.startsWith('scripts/'));
@@ -466,7 +466,7 @@ export function generate(dirArg) {
   if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
   chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
   chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, commonText)]);
-  // assets/guide/ の直下の .html だけを、足す章の断片とし、ファイル名を章の名前にする。
+  // assets/guide/ の直下の .html だけを、追加する章の断片とし、ファイル名を章の名前にする。
   for (const f of files.filter((x) => /^assets\/guide\/[^/]+\.html$/.test(x))) {
     // Windows で書いた改行(CRLF)のファイルでも同じ HTML を作るため、改行を LF にそろえる。
     chapters.push([path.basename(f, '.html'), fs.readFileSync(path.join(skillDir, f), 'utf8').replace(/\r\n/g, '\n')]);

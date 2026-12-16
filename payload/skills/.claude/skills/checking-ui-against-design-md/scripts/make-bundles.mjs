@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-5 で、画面のファイルと当てる節の組を、パスの名前の順に並べて 20 本ずつの照合の束に区切り、束ごとに、束の番号、コードで確かめる規則の番号の一覧、画面で確かめる規則の番号の一覧(画面の URL が 1 件以上のときの束 1 だけ)、ファイルと当てる節の組、下調べで当たった箇所を添えた照合の束の一覧を書く。ボタンの位置の規則を持つ節は、見た目のファイルと下調べで当たったファイルに足す
+// 目的: step 5-5 で、画面のファイルと当てる節の組を、パスの名前の順に並べて 20 本ずつの照合の束に区切り、束ごとに、束の番号、コードで確かめる規則の番号の一覧、画面で確かめる規則の番号の一覧(画面の URL が 1 件以上のときの束 1 だけ)、ファイルと当てる節の組、下調べで当たった箇所を添えた照合の束の一覧を書く。ボタンの位置の規則を持つ節は、見た目のファイルと下調べで当たったファイルに追加する
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/画面のファイルと当てる節の組.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(read-design-md.mjs が書く)、<一時フォルダのパス>/下調べで当たった箇所.json、<一時フォルダのパス>/確定した入力.json(画面の URL の一覧)
 // 書くもの: <一時フォルダのパス>/部品の規則の対象.json(component-scope.js が決めた対象の要素の集まり)、<一時フォルダのパス>/照合の束の一覧.json([{"number", "code_rules", "screen_rules", "files": [{"file", "sections"}], "hits": [{"rule_id", "file", "line", "text"}], "scoped": [{"rule_id", "description", "targets": [{"file", "line", "line_end", "tag", "classes"}]}]}]。screen_rules は番号の配列か "なし")。標準出力の最後の行に要約の JSON {"束の数", "画面の URL の数"}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -47,7 +47,7 @@ export function makeBundles(pairs, rules, hits, urlCount, scope = { rules: [], t
   for (let i = 0; i < files.length; i += BUNDLE_SIZE) {
     // ファイルに当てる節は、step 5-2 が組に書いた順のまま渡す。
     const part = files.slice(i, i + BUNDLE_SIZE).map((p) => ({ file: p.file, sections: [...p.sections] }));
-    // ボタンの位置の規則がどの節にあっても照合するため、見た目のファイルと、下調べでその規則が当たったファイルには、その節を足す。
+    // ボタンの位置の規則がどの節にあっても照合するため、見た目のファイルと、下調べでその規則が当たったファイルには、その節を追加する。
     for (const p of part) {
       for (const r of ordered.filter(isPlacementRule)) {
         const hit = hits.some((h) => h.rule_id === r.id && norm(h.file) === norm(p.file));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、値を次の step に渡すこと、上書きの値で --overwrite を付けること、書くファイルの一覧を step 4-2 で置き換えて step 4-4 で足すこと、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、値を次の step に渡すこと、上書きの値で --overwrite を付けること、書くファイルの一覧を step 4-2 で置き換えて step 4-4 で追加すること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/進め役/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -21,7 +21,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
-// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ足し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
+// 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
 const FAKE = `import fs from 'node:fs'; import path from 'node:path';
 const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
@@ -83,7 +83,7 @@ test('4-2 は上書きを受けたとき --overwrite を付け、終了コード
   assert.deepEqual(calls(c).map((x) => x.name), ['write-skill-files.mjs', 'copy-common-files.mjs']);
   assert.equal(calls(c)[0].args.at(-1), '--overwrite');
   assert.deepEqual(calls(c)[1].args, [path.join(c.work, '書く中身'), 'skills/summarizing-logs']);
-  // 全スキル共通のファイルは、4-2 の側の組とパスを捨てて、4-4 の結果を後ろに足す
+  // 全スキル共通のファイルは、4-2 の側の組とパスを捨てて、4-4 の結果を後ろに追加する
   assert.deepEqual(values(c)['書くファイルの一覧'], [pair('SKILL.md'), pair('references/全スキル共通の決まり.md'), pair('scripts/check-final-outputs.mjs')]);
   assert.deepEqual(outOf(r).値['書くファイルの一覧'], values(c)['書くファイルの一覧']);
   assert.deepEqual(values(c)['中身が同じファイルの一覧'], ['skills/summarizing-logs/references/r.md', 'skills/summarizing-logs/scripts/tests/check-final-outputs.test.mjs']);

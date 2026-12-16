@@ -175,7 +175,7 @@ files.forEach((f, fi) => {
         if (start && b.line > 0 && b.line <= end && bEnd >= start) redo.push(`まとめ直す: ${where}の前の文が、指摘 ${n} の直す前の文「${oneLine(b.before)}」を含まない(直し方: 前の文を、指摘 ${n} の直す前の文を含む範囲に広げ、後の文にその指摘の直しを入れる)`);
       }
     }
-    // 後の文が同じイベントの処理を 2 か所以上に持ち、前の文より多いときは外れとする(0 か所から 1 か所に足すのは外れにしない)
+    // 後の文が同じイベントの処理を 2 か所以上に持ち、前の文より多いときは外れとする(0 か所から 1 か所に追加するのは外れにしない)
     const hb = handlers(e.before), ha = handlers(e.after);
     for (const [key, n] of Object.entries(ha)) if (n >= 2 && n > (hb[key] || 0)) redo.push(`まとめ直す: ${where}の後の文が、同じイベントの処理 ${key} を ${n} か所に持つ(直し方: そのイベントの処理を 1 か所だけに書く)`);
   });
