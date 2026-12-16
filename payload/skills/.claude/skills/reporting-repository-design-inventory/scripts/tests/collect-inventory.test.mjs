@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collect } from '../collect-inventory.mjs';
 import { writeFixture } from '../make-sample.mjs';
+import { buildHtml } from '../build-report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
@@ -55,6 +56,54 @@ test('読み込みは、リポジトリの中の先の有無を持ち、DESIGN.m
   assert.equal(inv.外部.読み込み.find((l) => l.先 === 'https://cdn.example.com/ext.css').リポジトリの中, false);
   assert.ok(!inv.調べた範囲.ファイル.some((f) => f.パス === 'DESIGN.md'));
   assert.ok(inv.調べた範囲.ファイル.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)));
+});
+
+// 画面のファイル 1 本だけのプロジェクトを集める。
+const only = (name, file, text) => {
+  const d = path.join(tmp, name);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, file), text);
+  return collect(d, '2026-01-15T09:00');
+};
+
+test('まとまりは答えが「はい」の組でつなぎ、「決まらない」の組は保留にする', () => {
+  const r = only('groups', 'a.html', `<th class="cell">a</th><th class="cell head">b</th>
+<div class="box row wide">c</div><div class="box row tall">d</div>
+<span class="note">e</span><span class="mark">f</span>
+`);
+  const names = (g) => g.変種.map((id) => r.部品.find((p) => p.id === id)).map((p) => [p.タグ, ...p.クラス].join('.')).sort().join(' ');
+  assert.deepEqual(r.部品のまとまり.map(names), ['th.cell th.cell.head', 'div.box.row.wide', 'div.box.row.tall', 'span.note', 'span.mark']);
+  assert.deepEqual(r.部品のまとまり.map((g) => g.id), ['G001', 'G002', 'G003', 'G004', 'G005']);
+  const undecided = r.組.filter((p) => p.答え === '決まらない');
+  const held = r.保留.filter((h) => h.種類 === '同じ部品かが決まらない組');
+  assert.equal(undecided.length, 1);
+  assert.equal(held.length, undecided.length);
+  assert.equal(held[0].何が, 'div.box.row.wide と div.box.row.tall');
+  assert.equal(held[0].行, 2);
+  assert.ok(buildHtml(r).includes('同じ部品かが決まらない組'));
+});
+
+test('px、em、rem のほかの単位を持つ長さの値は、保留にし、値の一覧にも残す', () => {
+  const r = only('units', 'a.css', `.a { font-size: 11pt; }
+.b { margin: 20mm; }
+.c { padding: 0; }
+.d { margin: 1.5em; }
+.e { box-shadow: 0 1px 3px hsl(0 0% 0% / 50%); }
+.f { padding: 20mm; }
+`);
+  const held = r.保留.filter((h) => h.種類 === '形にない単位の値');
+  assert.deepEqual(held.map((h) => [h.何が, h.回数, h.行]).sort(), [['11pt', 1, 1], ['20mm', 2, 2]]);
+  assert.ok(r.値.余白.some((e) => e.値 === '20mm'));
+  assert.ok(r.値.文字の大きさ.some((e) => e.値 === '11pt'));
+});
+
+test('色の関数の中の % は長さにせず、そのほかの長さの単位と font の省略形は保留にする', () => {
+  const r = only('units2', 'a.css', `.a { box-shadow: 0 0 0 3px color-mix(in srgb, #000 20%, transparent); }
+.b { box-shadow: 0 0 4px color(srgb 0 0 0 / 50%); }
+.c { font: bold 3vmin serif; }
+.d { margin: 10dvmax; }
+`);
+  assert.deepEqual(r.保留.filter((h) => h.種類 === '形にない単位の値').map((h) => h.何が).sort(), ['10dvmax', '3vmin']);
 });
 
 test('画面のファイルがないときは、終了コード 1 と標準エラーの 2 行', () => {

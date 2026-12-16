@@ -56,6 +56,26 @@ export function notationOf(token) {
   return '言葉';
 }
 
+// 値が、px、em、rem のほかの長さの単位を持つ数(0 を除く)を含むか。色の関数と # の色の中の % は、長さでないので外す。
+const OTHER_UNITS = 'pt|pc|mm|cm|in|q|%|[sld]?v(?:h|w|i|b|min|max)|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh|cq(?:w|h|i|b|min|max)';
+const FOREIGN = new RegExp(`(?<![\\w#.-])-?((?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)(?:${OTHER_UNITS})(?![A-Za-z0-9])`, 'gi');
+const COLOR_CALL = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(/i;
+// 色の関数を、入れ子の括弧ごと外す。
+function withoutColorCalls(text) {
+  let out = text;
+  for (let m = out.match(COLOR_CALL); m; m = out.match(COLOR_CALL)) {
+    let depth = 1;
+    let i = m.index + m[0].length;
+    for (; i < out.length && depth > 0; i++) depth += out[i] === '(' ? 1 : out[i] === ')' ? -1 : 0;
+    out = `${out.slice(0, m.index)} ${out.slice(i)}`;
+  }
+  return out;
+}
+export function hasForeignUnit(value) {
+  const bare = withoutColorCalls(String(value)).replace(/#[0-9a-fA-F]{3,8}/g, ' ');
+  return [...bare.matchAll(FOREIGN)].some((m) => Number(m[1]) !== 0);
+}
+
 const usable = (t) => t && !IGNORE.test(t) && !/^var\(/i.test(t) && !/^-?[$@]/.test(t);
 const measure = (分類, t) => ({ 分類, 値: /^(calc|min|max|clamp)\(/i.test(t) ? t : t.toLowerCase(), 書き方: notationOf(t) });
 
@@ -81,7 +101,7 @@ export function classifyDeclaration(prop, raw) {
   else if (prop === 'line-height') out.push(...single('行の高さ', value));
   else if (prop === 'letter-spacing') out.push(...single('字間', value));
   else if (prop === 'font') {
-    const m = value.match(/^(.*?)(?<![\w.])(-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|pt|%|vw|vh)|(?:x{1,2}-)?(?:small|large)|medium)(?:\s*\/\s*([\w.%]+))?\s+(.+)$/i);
+    const m = value.match(new RegExp(`^(.*?)(?<![\\w.])(-?(?:\\d+\\.?\\d*|\\.\\d+)(?:px|rem|em|${OTHER_UNITS})|(?:x{1,2}-)?(?:small|large)|medium)(?:\\s*\\/\\s*([\\w.%]+))?\\s+(.+)$`, 'i'));
     if (m) {
       out.push(...single('文字の大きさ', m[2]), ...(m[3] ? single('行の高さ', m[3]) : []), ...family(m[4]));
       for (const t of m[1].split(/\s+/)) if (/^(bold|bolder|lighter|[1-9]00)$/i.test(t)) out.push(...weight(t));

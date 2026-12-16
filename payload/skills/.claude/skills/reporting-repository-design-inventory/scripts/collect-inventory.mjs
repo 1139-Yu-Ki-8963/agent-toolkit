@@ -10,11 +10,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { classify, findCss, CSS_EXTS } from './project-files.mjs';
 import { parseCss } from './parse-css.mjs';
-import { CATEGORIES, classifyDeclaration, colorsIn } from './classify-values.mjs';
+import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
 import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS } from './parse-markup.mjs';
 
 export const JSON_NAME = '棚卸し.json';
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
+export const UNDECIDED_KIND = '同じ部品かが決まらない組';
+export const UNIT_KIND = '形にない単位の値';
+const LENGTH_CATEGORIES = ['文字の大きさ', '字間', '余白', '角の丸み', '影'];
 const MAX_BYTES = 2 * 1024 * 1024;
 // クラスがなくても部品として数える要素。
 const NATIVE_PARTS = new Set(['button', 'input', 'select', 'textarea', 'a', 'table', 'th', 'td', 'dialog', 'label', 'form', 'nav', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
@@ -235,7 +238,6 @@ export function collect(project, startedAt) {
     if (!groups.has(p.タグ)) groups.set(p.タグ, []);
     groups.get(p.タグ).push(p);
   }
-  const groupList = [...groups].map(([tag, list], i) => ({ id: `G${String(i + 1).padStart(3, '0')}`, タグ: tag, 回数: list.reduce((n, p) => n + p.回数, 0), 変種: list.map((p) => p.id) }));
   // 組は、同じタグで、クラスの半分以上が重なる部品の 2 つ。
   const pairs = [];
   for (const list of groups.values()) {
@@ -246,8 +248,43 @@ export function collect(project, startedAt) {
         if (shared.length === 0 || shared.length * 2 < new Set([...a.クラス, ...b.クラス]).size) continue;
         const subset = shared.length === Math.min(a.クラス.length, b.クラス.length);
         pairs.push({ id: `P${String(pairs.length + 1).padStart(3, '0')}`, 部品: [a.id, b.id], 重なり: shared, 答え: subset ? 'はい' : '決まらない', 理由: subset ? '一方のクラスを、もう一方がすべて持つ' : '一部のクラスだけが同じ' });
+        if (!subset) {
+          const first = a.出現[0];
+          hold(UNDECIDED_KIND, `${[a.タグ, ...a.クラス].join('.')} と ${[b.タグ, ...b.クラス].join('.')}`, first.ファイル, first.行, first.引用, '一部のクラスだけが同じで、同じ部品の変種かが決まらない', '同じ部品としてまとめるか、別の部品とするかの決定');
+        }
       }
     }
+  }
+
+  // まとまりは、答えが「はい」の組でつながる部品の集まり。id は回数の多い順に振る。
+  const root = new Map(partList.map((p) => [p.id, p.id]));
+  const find = (id) => (root.get(id) === id ? id : find(root.get(id)));
+  for (const p of pairs) if (p.答え === 'はい') root.set(find(p.部品[1]), find(p.部品[0]));
+  const connected = new Map();
+  for (const p of partList) {
+    const key = find(p.id);
+    if (!connected.has(key)) connected.set(key, []);
+    connected.get(key).push(p);
+  }
+  const groupList = [...connected.values()].map((list) => ({ タグ: list[0].タグ, 回数: list.reduce((n, p) => n + p.回数, 0), 変種: list.map((p) => p.id) }))
+    .sort((a, b) => b.回数 - a.回数)
+    .map((g, i) => ({ id: `G${String(i + 1).padStart(3, '0')}`, ...g }));
+
+  // DESIGN.md の形が認める単位でない長さを持つ値は、値の一覧に残したまま、値ごとに 1 件の保留にする。
+  const foreign = new Map();
+  for (const category of LENGTH_CATEGORIES) {
+    for (const e of values.get(category).values()) {
+      if (!hasForeignUnit(e.値)) continue;
+      const f = foreign.get(e.値) ?? { 回数: 0, first: e.出現[0] };
+      const o = e.出現[0];
+      if (o.ファイル < f.first.ファイル || (o.ファイル === f.first.ファイル && o.行 < f.first.行)) f.first = o;
+      f.回数 += e.回数;
+      foreign.set(e.値, f);
+    }
+  }
+  for (const [value, f] of foreign) {
+    hold(UNIT_KIND, value, f.first.ファイル, f.first.行, f.first.引用, 'DESIGN.md の形が認める単位(px、em、rem)でない', 'px、em、rem で書いた値か、この値を DESIGN.md に入れないという決定');
+    holds.get(`${UNIT_KIND}\n${value}`).回数 = f.回数;
   }
 
   const valueLists = Object.fromEntries(CATEGORIES.map((c) => [c, [...values.get(c).values()].sort((a, b) => b.回数 - a.回数 || (a.値 < b.値 ? -1 : 1))]));
