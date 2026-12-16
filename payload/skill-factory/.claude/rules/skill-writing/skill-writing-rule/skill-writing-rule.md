@@ -393,6 +393,30 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用した理由: 2026-12-10 に、ユーザーは、guide.html を手で書かず、スキル generating-skill-guide だけが作ると決めた。同じ入力から 1 字も違わない guide.html を作るスクリプトがあると、照合のスキルは、作り直して比べるだけで、guide.html が古いかを見分けられる。
 - 採用しなかった理由: 前の、AI が `SKILL.md` を読んで図の枠を決める形では、同じスキルから作った図が、実行ごとに違う。
 
+### 規則7-3:出力の HTML が持つ共通の CSS と、見た目の決まりの置き場
+- 判定の仕方: AI の推論
+- 対象: スキルを使ったときに HTML か SVG を書き出すスキルの、生成スクリプト、出力の雛形、テーマの CSS。guide.html と、guide.html を作るスキル generating-skill-guide は、対象から除く。
+- 対象のスキルは、`design-systems/skill-output/skill-output.css`(共通の CSS)の写しを、出力の作り方に応じた次の置き方で持つ。どの置き方も、外のファイルを読まない 1 ファイルの出力を保つ。
+
+| 出力の作り方 | 写しの置き方 |
+|---|---|
+| 生成スクリプトが HTML を組み立てる | `assets/skill-output.css` に写しを置き、生成スクリプトが読んで `<style>` の先頭に入れる |
+| 雛形かテーマの CSS に書く | 雛形の `<style>` かテーマの CSS の先頭の、印 `/* skill-output.css ここから */` と `/* skill-output.css ここまで */` の間に、写しを置く |
+| SVG を書く | 写しは置かず、SVG の色の値を `design-systems/skill-output/DESIGN.md` の値と同じにする。スクリプトのテストが、色の値が DESIGN.md の値の中にあることを確かめる |
+
+- 対象のスキルが自分で持つ CSS は、並び(幅、格子、表示の切り替え)だけとし、色、文字の大きさ、角、余白は `var(--so-…)` で書く。
+- 見た目の決まりを変えるときは、スキルの中でなく `design-systems/skill-output/DESIGN.md` を変え、`design-systems/skill-output/scripts/build-css.mjs` で共通の CSS を作り直し、写しが食い違うスキルを直す。
+- 採用した理由: 2026-12-16 に、ユーザーは、スキルの出力の見た目の統一を承認した。スキルは公開先 agent-toolkit で、skill-factory のない PC でも動くので、実行のときに skill-factory のファイルを読めず、写しを持つと、どの PC でも同じ見た目になる。
+- 採用しなかった理由: 「規約集に DESIGN.md の値を使うとだけ書き、照合で合わせる」案では、値が 17 本のスキルに散ったまま残り、DESIGN.md を変えるたびに、すべてのスキルを照合して直す。
+- この規則を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を足すか変えたときに追従させる成果物」の一覧)は、次の 17 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
+  - designing-black-box-test-cases、automating-e2e-test-execution、designing-experience-based-test-cases
+  - checking-skill-duplication、scoring-skill-structure-and-danger
+  - setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data
+  - reporting-repository-design-inventory、generating-design-md-from-inventory、generating-design-system-html、checking-ui-against-design-md
+  - checking-design-document-for-ai-input、checking-detailed-design-against-basic-design
+  - reporting-textlint-findings、converting-mermaid-md-to-html
+  - drawing-skill-factory-figure
+
 ## 規約8:リファレンス
 
 スキルにリファレンスを設けるとき。
