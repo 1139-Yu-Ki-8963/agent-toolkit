@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: スキルのフォルダが規約の木の図にあるファイルとフォルダ(assets/guide/構成.md と assets/進め役/ を含む)だけを持つか、references/ のファイルが外に出してよい理由と章と主題の名前とリンクの決まりに当たり、使用するリファレンス(SKILL.md か assets/guide/構成.md の一方)の表が決まった列と値を持ち、列「章」が見出しと合うか、100 行を超える references/ と assets/ の .md が決まった形の目次を持つか、SKILL.md の相対パスのリンクの先があるか、step が AI に assets/ を読ませていないか、ファイルを出すスキルが見本を作るコマンドの行を SKILL.md か構成.md に 1 つ持つかを確かめる。
+// 目的: スキルのフォルダが規約の木の図にあるファイルとフォルダ(assets/guide/構成.md と assets/進め役/ を含む。samples/ は直下に .txt か .html のファイルだけを持つ)だけを持つか、references/ のファイルが外に出してよい理由と章と主題の名前とリンクの決まりに当たり、使用するリファレンス(SKILL.md か assets/guide/構成.md の一方)の表が決まった列と値を持ち、列「章」が見出しと合うか、100 行を超える references/ と assets/ の .md が決まった形の目次を持つか、SKILL.md の相対パスのリンクの先があるか、step が AI に assets/ を読ませていないか、ファイルを出すスキルが見本を作るコマンドの行を SKILL.md か構成.md に 1 つ持つかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
 // 読むもの: <SKILL.md のパス>、そのフォルダの下のファイルとフォルダの一覧、references/ と assets/ の .md、.tools/.gitignore。list-target-files.mjs(作業のフォルダの成果物の一覧だけを使う)。generate-guide.mjs(check-guide.mjs と同じ探し方で探し、見本を作るコマンドの行を読む関数だけを使う)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に出す)
@@ -43,7 +43,7 @@ const real = fs.realpathSync(dir).split(path.sep).join('/');
 const inWork = /\/output\/[^/]+\/skills\/[^/]+$/.test(real);
 
 // 直下: 木の図の SKILL.md、guide.html、references/、scripts/、assets/、.tools/ と、ライセンスと、作業のフォルダの中のスキルだけが持つもの。
-const ROOT = { 'SKILL.md': 'file', 'guide.html': 'file', references: 'dir', scripts: 'dir', assets: 'dir', '.tools': 'dir' };
+const ROOT = { 'SKILL.md': 'file', 'guide.html': 'file', samples: 'dir', references: 'dir', scripts: 'dir', assets: 'dir', '.tools': 'dir' };
 for (const name of list(dir)) {
   const full = path.join(dir, name);
   if (LICENSES.includes(name) && !isDir(full)) continue;
@@ -68,6 +68,14 @@ for (const n of list(assetsDir).filter((x) => !x.startsWith('.'))) {
   if (!SUB[n]) { row(FOLDER, full, 'assets/ の下に guide/ と 進め役/ のほかのフォルダがある'); continue; }
   for (const g of list(full).filter((x) => !x.startsWith('.'))) {
     if (isDir(path.join(full, g)) || !SUB[n](g)) row(FOLDER, path.join(full, g), n === 'guide' ? 'assets/guide/ に、.html と 構成.md のほかのファイルかフォルダがある' : 'assets/進め役/ に、.md でないファイルかフォルダがある');
+  }
+}
+// samples/: 直下に .txt か .html のファイルだけを置く。フォルダと、ほかの拡張子のファイルは外れとする。
+const samplesDir = path.join(dir, 'samples');
+if (fs.existsSync(samplesDir) && isDir(samplesDir)) {
+  for (const n of list(samplesDir).filter((x) => !x.startsWith('.'))) {
+    const full = path.join(samplesDir, n);
+    if (isDir(full) || !/\.(txt|html)$/.test(n)) row(FOLDER, full, 'samples/ の直下に、.txt と .html のファイルのほかのファイルかフォルダがある');
   }
 }
 // .tools/: 直下に、「*」の 1 行だけを持つ .gitignore を持つ。

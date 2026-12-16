@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-fixed-phases.mjs が、先頭と最後の固定の phase と合格の条件が雛形と合う SKILL.md で 0 を、phase の名前、step の見出し、固定の step の本文の文、phase の直後の合格の条件の行、assets/合格の条件.md の章と行、step 2-1 と 2-2 の見出し、宣言の位置の外れで 1 を、引数の誤りと雛形がないときに 2 を返すかを確かめる。
+// 目的: check-fixed-phases.mjs が、先頭と最後の固定の phase と合格の条件が雛形と合う SKILL.md で 0 を、phase の名前、step の見出し、固定の step の本文の文、phase の直後の合格の条件の行、assets/合格の条件.md の章と行、step 2-1 と 2-2 の見出し、[固定] の step 2-1 の「終了コード 0 →」の行がない外れ、宣言の位置の外れで 1 を、引数の誤りと雛形がないときに 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: このスキルの scripts/check-fixed-phases.mjs(一時フォルダに写して使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空の雛形と SKILL.md と assets/合格の条件.md を置き、終わる前に消す)
@@ -55,7 +55,9 @@ try {
   const W = withTools.join('\n');
   // step 2-1 を [固定] にして、依頼の文面を渡してスクリプトを実行する形。
   const FIXED_HEAD = W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を読み取る [固定]');
-  const fixed = FIXED_HEAD.replace('読み取る。\n', '`node "<SKILL.md があるフォルダ>/scripts/read.mjs" "<スキルを呼んだ作業のフォルダ>" "<依頼の文面>"` を実行して読み取る。\n');
+  const NODE_LINE = '`node "<SKILL.md があるフォルダ>/scripts/read.mjs" "<スキルを呼んだ作業のフォルダ>" "<依頼の文面>"` を実行し、標準出力の JSON を「読み取った値」(パス 1 つ)にする。\n';
+  const fixedNoExit = FIXED_HEAD.replace('読み取る。\n', NODE_LINE);
+  const fixed = FIXED_HEAD.replace('読み取る。\n', NODE_LINE + '終了コード 0 → 次の行、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。\n');
   const r4 = run(put('fixed-ok', skill(true, fixed.split('\n'))));
   assert.equal(r4.status, 0, `[固定] の step 2-1 が依頼の文面を渡す形も 0: ${r4.stdout}`);
   const cases = [
@@ -70,7 +72,8 @@ try {
     ['cond-fixed', W, COND.replace('- 報告が、1 回表示されている。\n', ''), '「## phase 3」の章に、雛形の行がない'],
     ['cond-missing', W, null, 'assets/合格の条件.md がない'],
     ['read-no-script', FIXED_HEAD, COND, 'スクリプトを実行する行がない'],
-    ['read-name', W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を解釈する [AI]'), COND, '「### step 2-1 依頼を解釈する [AI]」がある'],
+    ['read-no-exit', fixedNoExit, COND, '「終了コード 0 →」で始まる行がない'],
+    ['read-name',W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を解釈する [AI]'), COND, '「### step 2-1 依頼を解釈する [AI]」がある'],
     ['ask-place', W.replace('## phase 3 ', '### step 2-3 依頼から読み取れなかった開始時の入力をユーザーに聞く [固定]\n\n聞く。\n\n## phase 3 '), COND, '「### step 2-3 依頼から読み取れなかった'],
     ['decl', W.replace('作業の開始をユーザーに伝える宣言を出す → step 3-1。', '→ step 3-1。'), COND, '宣言を出す行'],
   ];

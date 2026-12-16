@@ -58,6 +58,17 @@ try {
   const r0 = run(skill(base, 'ok', okTable, okFiles, okSteps));
   assert.equal(r0.status, 0, `木の図に合うスキルは 0: ${r0.stdout}`);
 
+  // samples/: 直下に .txt と .html を置ける。フォルダと、ほかの拡張子のファイルは外れとする。samples/ を持たないスキルは、r0 のとおり 0 とする。
+  const rS0 = run(skill(base, 'samples-ok', common, { 'samples/報告.txt': '架空\n', 'samples/画面.html': '<p></p>\n' }));
+  assert.equal(rS0.status, 0, `samples/ の直下に .txt と .html を持つスキルは 0: ${rS0.stdout}`);
+  const rS1 = run(skill(base, 'samples-dir', common, { 'samples/報告.txt': '架空\n', 'samples/下/画面.html': '<p></p>\n' }));
+  assert.equal(rS1.status, 1, 'samples/ の下にフォルダを持つスキルは 1');
+  assert.equal(rows(rS1).length, 1, `外れはフォルダの 1 行: ${rS1.stdout}`);
+  assert.ok(rS1.stdout.includes('samples/ の直下に、.txt と .html のファイルのほかのファイルかフォルダがある'), `samples/ の外れの文を出す: ${rS1.stdout}`);
+  const rS2 = run(skill(base, 'samples-json', common, { 'samples/結果.json': '{}\n' }));
+  assert.equal(rS2.status, 1, 'samples/ の直下に .json を持つスキルは 1');
+  assert.equal(rows(rS2).length, 1, `外れは .json の 1 行: ${rS2.stdout}`);
+
   // 作業のフォルダ(output/<開始日時>/skills/)の中のスキルだけが、tests/、構成の案.md、依頼の一覧.md を持てる。
   const work = path.join(tmp, 'output', '2000-01-01-0000', 'skills');
   const workFiles = { 'tests/テスト計画書.md': '#\n', '構成の案.md': '#\n', '依頼の一覧.md': '#\n' };
