@@ -414,7 +414,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
   - designing-black-box-test-cases、automating-e2e-test-execution、designing-experience-based-test-cases
   - checking-skill-duplication、scoring-skill-structure-and-danger
   - setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data
-  - reporting-repository-design-inventory、generating-design-md-from-inventory、generating-design-system-html、checking-ui-against-design-md
+  - reporting-repository-design-inventory、generating-design-decision-record、generating-design-md-and-system-html、checking-ui-against-design-md
   - checking-design-document-for-ai-input、checking-detailed-design-against-basic-design
   - reporting-textlint-findings、converting-mermaid-md-to-html
   - drawing-skill-factory-figure
