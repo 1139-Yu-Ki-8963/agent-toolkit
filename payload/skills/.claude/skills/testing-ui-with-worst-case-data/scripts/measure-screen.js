@@ -2,7 +2,7 @@
 // 目的: 崩れの測定の phase の続いた決まった処理(作る範囲と点検の道の見分け、ブラウザ側の測る設定、ブラウザ側と API の道の測定、DB の道の測るテストと調べるテストと合わせ方、項目にしない見出しの確かめ、雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定、合わせた所の下書き)を、1 本で順に行い、次に進む道を JSON で返す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): --from start、--from headings、--from adapted で、測る処理の入る所だけが違い、そのあとの確かめと崩れの決定は同じ処理を通るので、1 本で受け持つ。
 // 引数: --tmp <一時フォルダ> --from <start か headings か adapted>
 // 読むもの: <一時フォルダ> の confirmed-input.json、target.json、db-run.json、failure.json、probe.json、adjust-rounds.json。実行する measure-breaks.js、make-items.js、make-db-tests.js、adjust.js と、db-run.json の測るテストと調べるテストのコマンドの出力
-// 書くもの: 標準出力に 1 行の JSON({ "result": "測った" か "見出し" か "合わせる" か "利用者を聞く" か "作る範囲の外", "failure": <測るテストの失敗の 1 行目>, "headings": [<項目にない見出し>] })。<一時フォルダ> の adjust-rounds.json の pendingTell(合わせたあとの確かめで外れたとき)。実行したスクリプトとテストが書くファイル(measure.json、facts.json、draft.json、failure.json、probe.json、adjust.json、items.json)
+// 書くもの: 標準出力に 1 行の JSON({ "result": "測った" か "見出し" か "合わせる" か "作る範囲の外", "failure": <測るテストの失敗の 1 行目>, "headings": [<項目にない見出し>] })。<一時フォルダ> の adjust-rounds.json の pendingTell(合わせたあとの確かめで外れたとき)。実行したスクリプトとテストが書くファイル(measure.json、facts.json、draft.json、failure.json、probe.json、adjust.json、items.json)
 // 終了コード: 0 は次に進む道を JSON で出した、1 は項目にしない見出しの記入が確かめに外れた(標準出力に「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
 'use strict';
 const fs = require('fs');
@@ -80,11 +80,8 @@ function rounds(tmp) {
 function saveRounds(tmp, s) { fs.writeFileSync(path.join(tmp, 'adjust-rounds.json'), JSON.stringify(s, null, 2) + '\n'); }
 
 const done = (o) => o;
-// 画面を開く利用者で画面を開けなかった失敗(failure.json の tag が not-opened)。調べて合わせずに、step 6-8 で利用者を聞く。
-const notOpened = (tmp) => { const f = path.join(tmp, 'failure.json'); if (!fs.existsSync(f)) return false; try { return JSON.parse(fs.readFileSync(f, 'utf8')).tag === 'not-opened'; } catch (e) { return false; } };
-// 合わせたあとの測り直しが、項目にない見出しで失敗したとき(failure.json の tag が unknown-headings)。調べて合わせずに、項目にしない見出しの道(step 6-2)に回す。
+// 合わせたあとの測り直しが、項目にない見出しで失敗したとき(failure.json の tag が unknown-headings)。調べるテストを流し、通ったら項目にしない見出しの道(step 6-2)へ、通らなかったら合わせる道(step 6-4)へ回す。
 const unknownHeadings = (tmp) => { const f = path.join(tmp, 'failure.json'); if (!fs.existsSync(f)) return null; try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return j.tag === 'unknown-headings' ? ((j.detail && j.detail.headings) || []) : null; } catch (e) { return null; } };
-const askUser = (failure) => ({ result: '利用者を聞く', failure });
 const adjustTo = (failure) => ({ result: '合わせる', failure });
 
 // 測るテストの結果から崩れを決め、DB の道では合わせた所を下書きに書く。
@@ -103,6 +100,13 @@ function decideBreaks(tmp, db) {
   return done({ result: '測った' });
 }
 
+// 項目にない見出しで落ちた測り直しの行き先。調べるテストを流し、通ったら「見出し」、通らなかったら tell(合わせる)を返す。
+function headingRoute(run, line, headings, tell) {
+  const p = runTest(run, 'probe');
+  if (p.code !== 0 && blocked(p)) stop('失敗の原因を調べるテストが失敗した(' + failureLine(p) + ')', NEXT_WC);
+  return p.code === 0 ? done({ result: '見出し', failure: line, headings }) : tell(line);
+}
+
 // 雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定。調べて合わせたあとと、機械の合わせ方のあとに通る。
 function verifyAndMeasure(tmp, target, run) {
   const kit = path.resolve(String(target.kitDir));
@@ -118,9 +122,8 @@ function verifyAndMeasure(tmp, target, run) {
   const m = runTest(run, 'measure');
   if (m.code !== 0) {
     if (blocked(m)) stop('測るテストが失敗した(' + failureLine(m) + ')', NEXT_WC);
-    if (notOpened(tmp)) return askUser(failureLine(m));
     const hs = unknownHeadings(tmp);
-    if (hs && hs.length) return done({ result: '見出し', failure: failureLine(m), headings: hs });
+    if (hs && hs.length) return headingRoute(run, failureLine(m), hs, tell);
     return tell(failureLine(m));
   }
   const c = node('adjust.js', ['--check-result', '--tmp', tmp]);
@@ -149,7 +152,6 @@ function fromStart(tmp) {
   if (m.code === 0) return decideBreaks(tmp, true);
   if (blocked(m)) stop('測るテストが失敗した(' + failureLine(m) + ')', NEXT_WC);
   const line = failureLine(m);
-  if (notOpened(tmp)) return askUser(line);
   const failureFile = path.join(tmp, 'failure.json');
   if (!fs.existsSync(failureFile)) return adjustTo(line);
   const p = runTest(run, 'probe');
@@ -192,4 +194,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { splitCommand, failureLine, blocked };
+module.exports = { splitCommand, failureLine, blocked, headingRoute };

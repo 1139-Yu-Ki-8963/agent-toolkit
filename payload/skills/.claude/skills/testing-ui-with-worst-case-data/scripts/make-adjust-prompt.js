@@ -81,10 +81,12 @@ function main(argv) {
     tell = tell === 'なし' ? old : tell + ' ' + old;
   }
   state.pendingTell = null;
+  // 調べ役が答え無しに利用者を変えたかを、check-adjust-reply.js が確かめるための、呼ぶ前の kit.json の利用者の控え(最初の 1 回だけ書く)。
+  if (state.kitUser === undefined) { try { const k = JSON.parse(fs.readFileSync(path.join(tmp, 'kit.json'), 'utf8')); state.kitUser = k && k.authState && k.authState.value !== undefined ? k.authState.value : null; } catch (e) { state.kitUser = null; } }
   fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n');
 
-  // 準備の一式の外のアプリのファイルを、パスワードの値を伏せて読むコマンド。準備の一式のフォルダがないときは、作業フォルダを --secrets に渡す。
-  const maskedCmd = (kit, cwd) => 'node "' + posix(SKILL) + '/scripts/read-masked.mjs" --secrets "' + (kit && kit !== 'なし' ? kit : cwd) + '" <ファイル>...';
+  // 準備の一式の外のアプリのファイルを、パスワードの値を伏せて読むコマンド。状況の行「伏せて読むコマンド」を埋める。準備の一式のフォルダがないときは、--secrets を付けない。
+  const maskedCmd = (kit) => 'node "' + posix(SKILL) + '/scripts/read-masked.mjs" ' + (kit && kit !== 'なし' ? '--secrets "' + kit + '" ' : '') + '<ファイル>...';
   const node = (script, args) => 'node "' + posix(SKILL) + '/scripts/' + script + '" ' + args;
   let text;
   if (called) {
@@ -100,14 +102,14 @@ function main(argv) {
     if (!commands) stop('測る前に呼んだ step が ' + [STAGE_READ_TARGET, STAGE_DB_TESTS, STAGE_NORMAL_ROW, STAGE_PLAN].join('、') + ' のどれでもない(' + called + ')');
     text = fill(chapterBlock(md, '測る前の委任の指示文'), {
       '一時フォルダのパス': T, '作業フォルダのパス': work, '準備の一式のフォルダのパス': kitDir, '呼んだ step': called,
-      '伏せて読むコマンド': maskedCmd(kitDir, work), '止まった理由': opt.stopped, '確かめるコマンド': commands().join('、'), 'adapter-notes.json の有無': has(tmp, 'adapter-notes.json'), '親の AI から伝えること': tell,
+      '伏せて読むコマンド': maskedCmd(kitDir), '止まった理由': opt.stopped, '確かめるコマンド': commands().join('、'), 'adapter-notes.json の有無': has(tmp, 'adapter-notes.json'), '親の AI から伝えること': tell,
     });
   } else {
     const run = readJson(path.join(tmp, 'db-run.json'));
     const failureFile = path.join(tmp, 'failure.json');
     const failure = fs.existsSync(failureFile) ? 'ある(失敗の種類 ' + readJson(failureFile).tag + ')' : 'ない';
     text = fill(chapterBlock(md, '委任の指示文'), {
-      '一時フォルダのパス': T, '準備の一式のフォルダのパス': kitDir, '伏せて読むコマンド': maskedCmd(kitDir, posix(process.cwd())), 'コマンドを実行するフォルダ': run.cwd, '測るテストのコマンド': run.measure, '調べるテストのコマンド': run.probe,
+      '一時フォルダのパス': T, '準備の一式のフォルダのパス': kitDir, '伏せて読むコマンド': maskedCmd(kitDir), 'コマンドを実行するフォルダ': run.cwd, '測るテストのコマンド': run.measure, '調べるテストのコマンド': run.probe,
       '雛形と同じかを確かめるコマンド': node('make-db-tests.js', '--verify --tmp "' + T + '" --kit "' + kitDir + '"'),
       '合わせたあとの結果を確かめるコマンド': node('adjust.js', '--check-result --tmp "' + T + '"'),
       '測るテストの失敗の 1 行目': opt.failure, 'failure.json の有無': failure, 'probe.json の有無': has(tmp, 'probe.json'),

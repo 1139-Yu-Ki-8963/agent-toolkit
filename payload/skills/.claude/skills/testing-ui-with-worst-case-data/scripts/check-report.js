@@ -14,25 +14,26 @@
 const fs = require('fs');
 const path = require('path');
 const { checkFacts, finish, soften } = require('./facts.js');
-const { actualOf, frameLabelOf, expectedCandidatesOf } = require('./measured-text.js');
+const { formsOf, frameLabelOf, assembleTitle, assembleExpected, FIX_WORDS } = require('./measured-text.js');
 
-// 直すところの文の欄は、AI が書く 4 つ(困りごと title、本来の表示の形 expected(候補から選ぶ)、直し方 fix、直す場所 where)だけとする。実際の表示 actual と赤い枠が囲んでいる所 frameLabel は、測った事実(下書きの measured)から、measured-text.js が書く。
-const TEXTS = { fixes: ['title', 'expected', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
+// 直すところの文の欄は、AI が書く 4 つ(困りごと trouble、本来の表示の言い回し form(下書きの forms から選ぶ)、直し方 fix、直す場所 where)だけとする。題 title(「<titleHead>、<trouble>」)と本来の表示 expected(「<expectedHead><言い回し>。」)は、このスクリプトが組み立て、実際の表示 actual と titleHead と forms は、下書きにスクリプトが書いたものを使い、赤い枠が囲んでいる所 frameLabel は、下書きの measured.label から書く。
+const TEXTS = { fixes: ['trouble', 'form', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
 const FREE = ['fix', 'where'];
 const UNSURE = ['確かめていない', '未確認'];
 const OLD = ['最悪', '見本'];
 const INNER = ['入れ物', '箱', '帯', '要素', 'サロゲートペア', '禁則', 'null'];
 const CONDITION_WORDS = ['ふだんの幅', '320px', '狭い画面', '広い画面', '最大の幅', '拡大', '暗い配色'];
-const NAMES = { title: '題', expected: '本来の表示', actual: '実際の表示', frameLabel: '赤い枠が囲んでいる所', fix: '直し方', where: '直す場所', candidates: '候補', recommend: '勧めと理由' };
+const NAMES = { trouble: '困りごと', form: '本来の表示の言い回し', title: '題', expected: '本来の表示', actual: '実際の表示', frameLabel: '赤い枠が囲んでいる所', fix: '直し方', where: '直す場所', candidates: '候補', recommend: '勧めと理由' };
 const LABELS = { fixes: '直すところ', decisions: '決めてほしいこと' };
 const USAGE = '使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <作業フォルダ>] [--tmp <一時フォルダ>]\n';
+const TROUBLE_MAX = 20;
 const noFrame = x => Array.isArray(x.photo && x.photo.frames) && x.photo.frames.length === 0;
 
 function blank(d) {
   const c = JSON.parse(JSON.stringify(d));
   for (const part of Object.keys(TEXTS)) for (const x of c[part] || []) for (const k of TEXTS[part]) x[k] = '';
-  // スクリプトが書く欄も、数で決まる欄とは別に空にして比べる。
-  for (const x of c.fixes || []) { x.actual = ''; x.frameLabel = ''; }
+  // スクリプトが組み立てる欄(題、本来の表示、赤い枠が囲んでいる所)も、数で決まる欄とは別に空にして比べる。実際の表示、titleHead、expectedHead、forms は、下書きのまま比べる。
+  for (const x of c.fixes || []) { x.title = ''; x.expected = ''; x.frameLabel = ''; }
   return c;
 }
 
@@ -76,10 +77,20 @@ function review(draft, report, photos, index) {
           if (!(part === 'fixes' && k === 'frameLabel' && (noFrame(x) || notDrawn(x)))) add(at, NAMES[k] + 'が空');
           continue;
         }
-        if (part === 'fixes' && k === 'expected') {
+        if (part === 'fixes' && k === 'form') {
           const draftFix = (draft.fixes || []).find(d => d.no === x.no) || {};
-          const cands = Array.isArray(draftFix.expectedCandidates) ? draftFix.expectedCandidates : expectedCandidatesOf(draftFix.kind);
-          if (!cands.includes(v)) add(at, NAMES.expected + 'が、候補(' + cands.map(c => '「' + c + '」').join('、') + ')のどれとも同じ字でない(候補から選び、そのままの字で書く)');
+          const cands = Array.isArray(draftFix.forms) ? draftFix.forms : formsOf(draftFix.kind);
+          if (!cands.includes(v)) add(at, NAMES.form + 'が、候補(' + cands.map(c => '「' + c + '」').join('、') + ')のどれとも同じ字でない(候補から選び、そのままの字で書く)');
+        }
+        if (part === 'fixes' && k === 'trouble') {
+          if ([...v].length > TROUBLE_MAX) add(at, NAMES.trouble + 'が ' + TROUBLE_MAX + ' 字を超える(' + [...v].length + ' 字)');
+          for (const w of CONDITION_WORDS) if (v.includes(w)) add(at, NAMES.trouble + 'が条件の語「' + w + '」を持つ');
+          if (/px/i.test(v)) add(at, NAMES.trouble + 'が「px」を持つ(量は、実際の表示にスクリプトが書く)');
+        }
+        if (part === 'fixes' && k === 'fix') {
+          const dir = ((draft.fixes || []).find(d => d.no === x.no) || {}).measured;
+          const words = dir && FIX_WORDS[dir.direction];
+          if (words && !words.some(w => v.toLowerCase().includes(w))) add(at, NAMES.fix + 'が、測った向き(' + dir.direction + ')を直す語を持たない(' + words.map(w => '「' + w + '」').join('、') + 'のどれか 1 つ以上を書く)');
         }
         for (const w of UNSURE) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ');
         for (const w of OLD) if (v.includes(w)) add(at, NAMES[k] + 'が「' + w + '」を持つ(「点検用のデータ」「ふだんのデータ」と書く)');
@@ -101,7 +112,8 @@ function review(draft, report, photos, index) {
         // 候補を読点で並べさせ、候補が 1 つで勧めと同じときだけ許すため。
         if (can.trim() !== '' && !can.includes('、') && can.trim().replace(/。$/, '') !== first) add(base + '.candidates', NAMES.candidates + 'が読点「、」を持たない(候補を読点で並べる)');
       }
-      if (typeof x.title === 'string') {
+      // 直すところの題は、スクリプトが組み立てるので、困りごと trouble で確かめる。決めてほしいことの題は、ここで確かめる。
+      if (part === 'decisions' && typeof x.title === 'string') {
         if ([...x.title].length > 40) add(base + '.title', '題が 40 字を超える(' + [...x.title].length + ' 字)');
         for (const w of CONDITION_WORDS) if (x.title.includes(w)) add(base + '.title', '題が条件の語「' + w + '」を持つ');
       }
@@ -133,9 +145,11 @@ function build(draft, texts) {
       const own = part === 'decisions' && typeof x.actual === 'string' && x.actual.trim() !== '';
       for (const k of TEXTS[part]) if (!(own && k === 'actual')) x[k] = t[k];
       if (part === 'fixes') {
-        // 測った事実の文は、スクリプトが書く。下書きに測った事実がないときは、外れにする。
-        if (!x.measured || typeof x.measured !== 'object') { problems.push({ path: part, reason: label + ' ' + x.no + ' の下書きに、測った事実 measured がない(measure-breaks.js を流し直す)' }); continue; }
-        x.actual = actualOf(x);
+        // 測った事実と、題の頭、本来の表示の頭、言い回しの候補は、スクリプトが下書きに書く。ないときは、外れにする。
+        if (!x.measured || typeof x.measured !== 'object' || typeof x.titleHead !== 'string' || typeof x.expectedHead !== 'string' || !Array.isArray(x.forms)) { problems.push({ path: part, reason: label + ' ' + x.no + ' の下書きに、測った事実 measured か titleHead、expectedHead、forms がない(measure-breaks.js を流し直す)' }); continue; }
+        // 題と本来の表示は、スクリプトが組み立てる。
+        x.title = typeof t.trouble === 'string' ? assembleTitle(x.titleHead, t.trouble) : '';
+        x.expected = typeof t.form === 'string' ? assembleExpected(x.expectedHead, t.form) : '';
         x.frameLabel = frameLabelOf(x) || (noFrame(x) ? '' : x.kind + 'の所');
       }
     }

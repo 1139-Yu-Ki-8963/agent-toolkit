@@ -52,12 +52,12 @@ t('書かれていない項目は「ない」のまま残し、既定の値で�
   assert.deepStrictEqual([r.code, r.confirmed.devUrl, r.confirmed.normalWidth, r.confirmed.scope, r.confirmed.range], [0, 'ない', 'ない', 'ない', 'すべての流れ']);
 });
 t('作る範囲の問いが はい なら、範囲は「点検用のデータと切り替えだけ」で、確定した依頼はレポートの置き場の欄を持たない', () => {
-  const d = Object.assign(none(), { noReport: { answer: 'はい', quote: 'ふだんの幅' } });
-  const r = run(d, 'レポートは要らず、点検用のデータと切り替えだけ作って。ふだんの幅');
-  assert.deepStrictEqual([r.code, r.confirmed.range, Object.hasOwn(r.confirmed, 'reportTo')], [5, '点検用のデータと切り替えだけ', false]);
+  const d = Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' }, noReport: { answer: 'はい', quote: 'ふだんの幅' } });
+  const r = run(d, 'テストの見本/会員の一覧.html は、レポートは要らず、点検用のデータと切り替えだけ作って。ふだんの幅');
+  assert.deepStrictEqual([r.code, r.confirmed.range, Object.hasOwn(r.confirmed, 'reportTo')], [0, '点検用のデータと切り替えだけ', false]);
 });
-t('対象のパスをユーザーに聞くかは終了コード 5 で決める: 依頼の文にないとき、リポジトリの根のとき、ファイルが 100 件を超えるフォルダのとき。聞く理由を「聞く:」の行に出す', () => {
-  const none5 = run(none()); assert.strictEqual(none5.code, 5); assert.match(none5.out, /^聞く: 対象のパスが依頼の文にない$/m);
+t('対象のパスが依頼の文にないときだけ、終了コード 5 で聞き(確定した依頼は書かない)、リポジトリの根と、ファイルが 100 件を超えるフォルダは、外れ(終了コード 1)にする', () => {
+  const none5 = run(none()); assert.strictEqual(none5.code, 5); assert.strictEqual(none5.out, '聞く: 対象のパスが依頼の文にない\n'); assert.strictEqual(none5.confirmed, undefined);
   const root = path.join(tmpRoot, 'repo'); fs.mkdirSync(path.join(root, '.git'), { recursive: true });
   assert.match(askReason(root) || '', /リポジトリの根/);
   const big = path.join(tmpRoot, 'big'); fs.mkdirSync(big);
@@ -67,6 +67,10 @@ t('対象のパスをユーザーに聞くかは終了コード 5 で決める: 
   assert.strictEqual(askReason(small), null);
   assert.strictEqual(askReason(path.join(small, 'a.js')), null);
   assert.strictEqual(askReason(path.join(tmpRoot, '存在しない')), null);
+  assert.strictEqual(askReason('ない'), null);
+  const ask = dir => run(Object.assign(none(), { target: { quote: dir + ' の画面' } }), dir + ' の画面');
+  const r1 = ask(root); assert.strictEqual(r1.code, 1); assert.match(r1.out, /^外れ: target\.quote: .*はリポジトリの根で、対象にできない/m); assert.strictEqual(r1.confirmed, undefined);
+  const r2 = ask(big); assert.strictEqual(r2.code, 1); assert.match(r2.out, /^外れ: target\.quote: .*100 件を超え、対象にできない/m);
   const r = run(Object.assign(none(), { target: { quote: 'テストの見本/会員の一覧.html' } }), 'テストの見本/会員の一覧.html'); assert.strictEqual(r.code, 0); assert.ok(!/聞く:/.test(r.out));
 });
 t('同じ入力からは、同じ出力を書く', () => assert.strictEqual(JSON.stringify(run(full()).confirmed), JSON.stringify(run(full()).confirmed)));

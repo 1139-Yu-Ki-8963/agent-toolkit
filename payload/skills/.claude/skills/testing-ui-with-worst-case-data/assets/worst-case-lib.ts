@@ -639,19 +639,29 @@ const NARROW = Object.assign({ tries: 3, waitMs: RETRY_MS, reopen: false }, ADJU
 // アダプタの 4 つの差し込み口に渡す値。KIT は書き換えられない。
 const hookCtx = (app: any, browser: any, mark: string, rows: Row[]) => ({ app, browser, mark, rows: JSON.parse(JSON.stringify(rows)), kit: KIT });
 
-// 画面を開けたかの確かめ。開いたあとの画面のパスが、画面のパス(KIT.screen の ? より前)を含まないとき(ログインの画面に戻された、権限がない画面に飛ばされた)は、その利用者で画面を開けないので、tag が not-opened の Error を投げる。パスを読めないとき(http でない画面を含む)は確かめない。
-async function assertOpened(browser: any): Promise<void> {
-  let at: unknown = null;
-  try { at = await browser.evaluate(() => (location.protocol.startsWith('http') ? location.pathname : null)); } catch { return; }
-  const want = String(KIT.screen).split('?')[0].replace(/\/+$/, '');
-  if (typeof at !== 'string' || want === '' || at.includes(want)) return;
-  throw Object.assign(new Error('画面を開けない: 利用者 ' + (KIT.role ?? KIT.session) + ' で開くと ' + at + ' になった(画面のパス ' + want + ')'), { tag: 'not-opened', detail: { opened: at, screen: want } });
+// 画面を開けたかの確かめ(ふだんの 1 行を読むテストの初めだけで使う)。絞り込みの欄(送る操作がボタンの押下のときは、そのボタンも)か、表示し終わったことの目印の部品(kind が visible のとき)のどちらかが、15 秒以内に画面に出なければ、その利用者で画面を開けないので、「画面を開く利用者で画面を開けない(画面の本文: <先頭 80 字>)」の Error を投げる。見る部品がない画面(絞り込みの欄がなく、目印が hidden)は確かめない。
+export async function assertScreenUsable(browser: any, limit = CONTROLS_MS): Promise<void> {
+  const F: any = KIT.filter, R: any = KIT.ready;
+  const spec = { field: F ? F.field : null, button: F && F.submit === 'click' ? F.button : null, mark: R && R.kind === 'visible' ? R.selector : null };
+  if (!spec.field && !spec.mark) return;
+  const end = Date.now() + limit;
+  for (;;) {
+    const ok: boolean = await browser.evaluate((s: string) => {
+      const a = JSON.parse(s);
+      const has = (q: string | null) => !!q && document.querySelector(q) !== null;
+      return (has(a.field) && (!a.button || has(a.button))) || has(a.mark);
+    }, JSON.stringify(spec));
+    if (ok) return;
+    if (Date.now() >= end) break;
+    await sleep(300);
+  }
+  const body: string = await browser.evaluate(() => document.body.innerText);
+  throw new Error('画面を開く利用者で画面を開けない(画面の本文: ' + [...body.replace(/\s+/g, ' ').trim()].slice(0, 80).join('') + ')');
 }
 
 // 画面を開く。開いたあとに、アダプタの afterOpen を呼ぶ。
 async function openScreen(app: any, browser: any, mark: string, rows: Row[]): Promise<void> {
   await app.open(KIT.screen);
-  await assertOpened(browser);
   await ADAPTER.afterOpen(hookCtx(app, browser, mark, rows));
 }
 
@@ -686,7 +696,7 @@ export async function show(app: any, browser: any, mark: string, rows: Row[]): P
 
 // 失敗の種類と中身。測るテストが、tag を持つ Error のときだけ、failure.json に書く。
 export function failureOf(e: any): { tag: string; detail: unknown } | null {
-  return e && ['not-shown', 'all-rejected', 'unknown-headings', 'not-opened'].includes(e.tag) ? { tag: e.tag, detail: e.detail ?? null } : null;
+  return e && ['not-shown', 'all-rejected', 'unknown-headings'].includes(e.tag) ? { tag: e.tag, detail: e.detail ?? null } : null;
 }
 
 // ある状態で、DB が点検用の行を 1 行も受け付けなかったときの Error(tag all-rejected)。行が 0 の状態と、処理が止まる値の状態は、見ない(処理が止まる値は、DB が受け付けないことがあるため)。

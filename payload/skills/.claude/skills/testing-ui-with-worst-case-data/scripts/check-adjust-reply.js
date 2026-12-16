@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: 調べて合わせるサブエージェントの返り値の形と、それが書いた記録 adapter-notes.json を adjust.js --check-notes で確かめ、同じ失敗が続いた回数と返り値の結果から、次に進む道と、続け方を聞くときの判断の材料を JSON で返す。
 // 引数: --tmp <一時フォルダ> [--called <測る前に呼んだ step>]
-// 読むもの: <一時フォルダ> の adjust-reply.txt(実行者が書いた返り値の全文)、adapter-notes.json、adjust-rounds.json。実行する adjust.js --check-notes の出力
+// 読むもの: <一時フォルダ> の adjust-reply.txt(実行者が書いた返り値の全文)、adapter-notes.json、adjust-rounds.json、kit.json の authState.value、screen-user.json。実行する adjust.js --check-notes の出力
 // 書くもの: 標準出力に 1 行の JSON({ "result": "記録の外れ" か "合格" か "点検の道を決め直す" か "点検のテストを書き直す" か "続け方を聞く" か "やり直す", "count", "failure", "stopped", "happening", "tried", "found" })。<一時フォルダ> の adjust-rounds.json(呼んだ回の結果、記録の外れ、次の指示文で伝えること)
 // 終了コード: 0 は次に進む道を JSON で出した、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
+// 利用者の扱い: 返り値が「変えたい利用者:」の行を持つときと、調べ役が答え無しに kit.json の authState.value を変えたときは、同じ失敗が続いた回数によらず「続け方を聞く」を返す。使う人の答え(screen-user.js --named)で利用者が変わった直後は「点検のテストを書き直す」を返す。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +29,8 @@ function parseReply(text, called) {
   if (!result || changed === undefined || studied === undefined || (result === '不合格' && !lastLine)) {
     stop('調べて合わせるサブエージェントの返り値が決めた形と違う(' + (lines[0] || '空') + ')', 'サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度実行する。');
   }
-  return { result, lastLine };
+  const want = get('変えたい利用者:');
+  return { result, lastLine, wantUser: want && want !== 'なし' ? want : null };
 }
 
 const list = a => (a.length ? a.join('、') : 'なし');
@@ -77,6 +79,25 @@ function main(argv) {
   save();
   const m = out.match(/同じ失敗が続いた回数: (\d+)/);
   const count = m ? Number(m[1]) : 0;
+  // 利用者の扱い。調べ役が利用者を勝手に変えないように、変えたい利用者と、答え無しの変更は、使う人に聞く。
+  const readJson = f => { try { return JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8')); } catch (e) { return null; } };
+  const kit = readJson('kit.json'), su = readJson('screen-user.json');
+  const kitUser = kit && kit.authState && kit.authState.value !== undefined ? kit.authState.value : null;
+  const changedAlone = state.kitUser !== undefined && state.kitUser !== kitUser;
+  state.kitUser = kitUser;
+  if (reply.wantUser || changedAlone) {
+    save();
+    let notes = {};
+    try { notes = JSON.parse(fs.readFileSync(path.join(tmp, 'adapter-notes.json'), 'utf8')); } catch (e) { /* 記録がないときは空 */ }
+    const happening = reply.lastLine || (reply.wantUser ? '調べ役が、画面を開く利用者を「' + reply.wantUser + '」に変えたいと返した' : '調べ役が、答え無しに、画面を開く利用者を変えた(kit.json の authState.value)');
+    return Object.assign({ result: '続け方を聞く', count, happening }, called ? { stopped: happening } : { failure: happening }, material(notes));
+  }
+  if (su && su.source === 'ユーザーの指定' && su.role !== state.appliedUser) {
+    state.appliedUser = su.role;
+    save();
+    return { result: '点検のテストを書き直す', count };
+  }
+  save();
   if (reply.result === '合格') {
     if (!called) return { result: '合格', count };
     return { result: called === STAGE_READ_TARGET ? '点検の道を決め直す' : '点検のテストを書き直す', count };

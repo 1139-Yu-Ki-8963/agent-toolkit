@@ -201,6 +201,7 @@ function otherProblems(data, ctx) {
 const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 // 確かめを通った記入から、items.json の中身を作る。items と normal は、項目の名前の順に並べる。
+const colLen = (columns, name) => (columns && columns[name] && typeof columns[name].maxLength === 'number' ? columns[name].maxLength : null);
 function build(data, row, isDb, base, columns) {
   const list = [...data.items].sort(byName);
   const items = list.map(it => ({
@@ -210,8 +211,9 @@ function build(data, row, isDb, base, columns) {
     required: columns ? !!(columns[it.name].primaryKey || !columns[it.name].nullable) : it.required.answer === 'はい',
     stops: it.stops.answer === 'はい',
     label: it.heading === 'ない' ? it.name : it.heading.text,
-    limit: it.limit === 'ない' ? null : it.limit.value,
-    limitFrom: it.limit === 'ない' ? null : loc(it.limit.evidence, base),
+    // 上限が「ない」で、DB の道の列が長さの上限を持つときは、列の長さを上限にする(DB が受け付けない長さの値を作らないため)。
+    limit: it.limit === 'ない' ? colLen(columns, it.name) : it.limit.value,
+    limitFrom: it.limit === 'ない' ? (colLen(columns, it.name) === null ? null : 'DB の列の長さ') : loc(it.limit.evidence, base),
     source: loc(it.source, base),
   }));
   const normal = {};

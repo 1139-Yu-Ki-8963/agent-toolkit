@@ -87,10 +87,17 @@ test('コマンドの文字を、頭の環境変数と、コマンドと引数�
   assert.equal(blocked({ out: 'Error: 行が出ない', err: '', code: 1 }), false);
 });
 
-test('DB の道で、測るテストが画面を開けずに失敗した(failure.json の tag が not-opened)ときは、調べて合わせずに「利用者を聞く」を返す', () => {
-  const d = dbTmp('  Error: 画面を開けない: 利用者 店員 で開くと /login になった\n', 1);
-  put(d, 'failure.json', { tag: 'not-opened', detail: { opened: '/login', screen: '/orders' } });
+test('合わせたあとの測り直しが、項目にない見出しで落ちたときは、調べるテストが通れば「見出し」、通らなければ「合わせる」の道へ進む', () => {
+  const { headingRoute } = require('../measure-screen.js');
+  const mk = (probeCode) => { const d = dbTmp('', 0, probeCode === 0 ? '' : 'Error: 調べられない\n', probeCode); return JSON.parse(fs.readFileSync(path.join(d, 'db-run.json'), 'utf8')); };
+  const tell = (line) => ({ result: '合わせる', failure: line });
+  assert.deepEqual(headingRoute(mk(0), '見出しが項目にない', ['操作'], tell), { result: '見出し', failure: '見出しが項目にない', headings: ['操作'] });
+  assert.deepEqual(headingRoute(mk(1), '見出しが項目にない', ['操作'], tell), { result: '合わせる', failure: '見出しが項目にない' });
+});
+
+test('DB の道で、測るテストが画面を開けずに失敗したときも、failure.json の tag が not-opened でなくなり、調べて合わせる道になる', () => {
+  const d = dbTmp('  Error: 画面を開けない\n', 1);
   const r = run(['--tmp', d, '--from', 'start']);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout), { result: '利用者を聞く', failure: '画面を開けない: 利用者 店員 で開くと /login になった' });
+  assert.deepEqual(JSON.parse(r.stdout), { result: '合わせる', failure: '画面を開けない' });
 });

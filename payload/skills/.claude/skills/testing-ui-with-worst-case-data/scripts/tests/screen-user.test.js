@@ -62,7 +62,7 @@ t('利用者の優先は、名指し、前の実行の開く役割.json、初め
   assert.strictEqual(S.decideUser({ kitDir: kit, screen: '注文', authState: A, named: '「店」にして' }).role, '店長');
   assert.strictEqual(S.decideUser({ kitDir: kit, screen: '会員', authState: A, named: null }).role, '店員');
 });
-t('CLI: --tmp の screen-user.json に決めた役割を書き、--named が役割に当たらないときは終了コード 2、--save は開く役割.json に役割と根拠を書く', () => {
+t('CLI: --tmp の screen-user.json に決めた役割を書き、--named が役割に当たらないときは終了コード 2、--save は一時フォルダに 開く役割.json を作り、準備の一式には書かない', () => {
   const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
   w(path.join(d, 'kit.json'), JSON.stringify({ authState: { value: '店員', evidence: { file: 'a', line: 1, quote: 'abcd' }, roleAnswers: ans(['店員', 'はい']) } }));
   w(path.join(d, 'target.json'), JSON.stringify({ componentName: '注文' }));
@@ -75,16 +75,35 @@ t('CLI: --tmp の screen-user.json に決めた役割を書き、--named が役�
   assert.strictEqual(run(['--kit', kit, '--tmp', d, '--named', '「店長」で']).status, 0);
   const s = run(['--save', '--kit', kit, '--tmp', d]);
   assert.strictEqual(s.status, 0, s.stderr);
-  const saved = JSON.parse(fs.readFileSync(path.join(kit, 'screens', '注文', '開く役割.json'), 'utf8'));
+  const saved = JSON.parse(fs.readFileSync(path.join(d, '開く役割.json'), 'utf8'));
   assert.deepStrictEqual([saved.role, saved.screen], ['店長', '注文']);
+  assert.ok(!fs.existsSync(path.join(kit, 'screens', '注文', '開く役割.json')));
 });
-t('開く役割.json の中身が同じときは書き直さない(同じ依頼を 2 回流しても同じ結果)', () => {
+t('開く役割.json は、利用者が役割の名前のときだけ一時フォルダに作る。「最初の利用者」のときは作らず「対象外」', () => {
   const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
-  w(path.join(d, 'kit.json'), JSON.stringify({ authState: { value: '店員', evidence: { file: 'a', line: 1, quote: 'abcd' }, roleAnswers: ans(['店員', 'はい']) } }));
+  w(path.join(d, 'kit.json'), JSON.stringify({ authState: { value: S.FIRST_USER, evidence: { file: 'a', line: 1, quote: 'abcd' } } }));
   w(path.join(d, 'target.json'), JSON.stringify({ componentName: '注文' }));
-  const file = S.save(kit, d), m1 = fs.statSync(file).mtimeMs, body = fs.readFileSync(file, 'utf8');
-  S.save(kit, d);
-  assert.strictEqual(fs.readFileSync(file, 'utf8'), body); assert.strictEqual(fs.statSync(file).mtimeMs, m1);
+  assert.strictEqual(S.save(kit, d), null);
+  assert.ok(!fs.existsSync(path.join(d, '開く役割.json')));
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'screen-user.js'), '--save', '--kit', kit, '--tmp', d], { encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stdout, /^対象外: /);
+});
+t('previousRole は、前の実行の 開く役割.json の役割が、準備情報の役割の呼び名か「最初の利用者」のときだけ返す', () => {
+  const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
+  w(path.join(d, 'target.json'), JSON.stringify({ componentName: '注文' }));
+  assert.strictEqual(S.previousRole(kit, d), null);
+  w(path.join(kit, 'screens', '注文', '開く役割.json'), JSON.stringify({ screen: '注文', role: '店長' }));
+  assert.strictEqual(S.previousRole(kit, d), '店長');
+  w(path.join(kit, 'screens', '注文', '開く役割.json'), JSON.stringify({ screen: '注文', role: '消えた役割' }));
+  assert.strictEqual(S.previousRole(kit, d), null);
+});
+
+t('fixedRole は、最初に決めた役割を screen-user.json に控え、あとで kit.json の authState が変わっても、控えた役割を返す', () => {
+  const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
+  w(path.join(d, 'target.json'), JSON.stringify({ componentName: '注文' }));
+  assert.strictEqual(S.fixedRole(d, kit, { authState: { value: '店長' } }), '店長');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(d, 'screen-user.json'), 'utf8')).role, '店長');
+  assert.strictEqual(S.fixedRole(d, kit, { authState: { value: '店員' } }), '店長');
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

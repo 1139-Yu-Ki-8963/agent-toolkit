@@ -833,12 +833,8 @@ const COMMANDS = {
   // md を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「足せない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
   // 仮-番号を持つ呼び名(テストケースが利用者を決めていない呼び名)は、この確かめから除く。出すのは、<名前>、呼び名、数だけ。
   async accounts() {
-    // 末尾の --alias "<呼び名>=<役割>" は、ユーザーが選んだ呼び名の読み替えで、inspectSecrets に渡す
-    const aliases = {};
-    const plain = [];
-    for (let i = 0; i < args.length; i++) if (args[i] === '--alias' && args[i + 1]?.includes('=')) { const [k, ...v] = args[++i].split('='); aliases[k] = v.join('='); } else plain.push(args[i]);
-    const [md, infoFile] = plain;
-    if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json> [--alias "<呼び名>=<役割>"...]');
+    const [md, infoFile] = args;
+    if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json>');
     const a = infoOf(infoFile)?.categories?.アカウント ?? {};
     const usersFile = bare(a.usersFile?.value);
     const addMethod = bare(a.addMethod?.value);
@@ -866,7 +862,7 @@ const COMMANDS = {
       if (!/\bimport\s*\{[^}]*\bloginUsers\b[^}]*\}\s*from\s*(['"])\.\/users\.mjs\1/.test(auth) || /\bof\s+users\b/.test(auth)) fail(`lib/auth.setup.e2e.ts が、./users.mjs の loginUsers を回さない(アカウント.addMethod が「${IN_TEST}」のときは、テストの中で作る利用者の setup を作らない)`);
     }
     let found;
-    try { found = inspectSecrets('.', md === '-' ? undefined : md, aliases); } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
+    try { found = inspectSecrets('.', md === '-' ? undefined : md); } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
     for (const p of found.problems) fail(`secrets/${p}`);
     // 役割の一覧が、users.env の役割と 1 行ずつ揃うかを見るため(画面を受け取るスキルが、画面を開く役割を選ぶ手がかりにする)
     const roleRows = Array.isArray(a.roles) ? a.roles.map((x) => x?.name) : [];
@@ -1140,7 +1136,7 @@ const COMMANDS = {
     for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1] === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
-  // paths <report.json> <準備情報.json>: 「なし」でない ログイン.urls の 2 つの URL(値の入る区切り :名前 を持たないもの)の 1 つずつに、
+  // paths <report.json> <準備情報.json>: 準備情報の 画面.screens の url と、「なし」でない ログイン.urls の 2 つの URL(どれも値の入る区切り :名前 を持たないもの)の 1 つずつに、
   // 群「[準備] 画面のパス」の合格したテスト「<パス> を開ける」がある(テストは、起動したアプリにそのパスをログインしないで HTTP で取りにいき、応答が 404 のときだけ落ちる)。
   paths() {
     const [report, infoFile] = args;
@@ -1148,7 +1144,7 @@ const COMMANDS = {
     const c = infoOf(infoFile)?.categories ?? {};
     const urls = c.ログイン?.urls ?? {};
     // 雛形 lib/準備の確かめ.e2e.ts の群と同じ選び方で、確かめるパスを決めるため
-    const want = [...new Set([urls.loginUrl?.value, urls.homeUrl?.value])]
+    const want = [...new Set([...(c.画面?.screens ?? []).map((s) => s.url), urls.loginUrl?.value, urls.homeUrl?.value])]
       .filter((u) => typeof u === 'string' && u !== 'なし' && !/\/:[^/]/u.test(u));
     const mine = results([report]).filter((x) => x.kind === 'test' && x.titlePath[0] === PATHS_GROUP);
     for (const p of want) {
@@ -1266,7 +1262,7 @@ const FIX = {
   telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',
   tryfiles: 'cases/<工程>/ の「試し-」で始まるファイルを work/.e2e/try-files/ に移す',
   crud: '群「[準備] テスト用の DB の操作」の落ちたテストを、lib/data.ts とサービスから直して実行し直す',
-  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、ログイン.urls の 2 つの URL を、頭を含めた実際に開ける形に直し、npm run prep:check を実行し直す',
+  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、画面.screens の url か ログイン.urls の 2 つの URL を、頭を含めた実際に開ける形に直し、npm run prep:check を実行し直す',
   teardown: 'lib/users.mjs の addUser と removeUsers の引数と、lib/services/ の呼び出しの順を、リファレンス「準備のファイルの書き方」に合わせて直す',
   info: '上の行が挙げた info/準備情報.json の欄を、リファレンス「準備情報の雛形」の形に合わせて直す',
   parts: '上の行が挙げたファイルの頭の行と、info/準備情報.json の欄「プロジェクトが持つ部品」を合わせて直す',

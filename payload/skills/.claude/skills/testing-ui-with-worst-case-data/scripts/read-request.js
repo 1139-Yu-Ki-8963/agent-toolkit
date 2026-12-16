@@ -3,14 +3,14 @@
 // 引数: --tmp <一時フォルダ>
 // 読むもの: <一時フォルダ> の request.txt と request.json、assets/request.schema.json
 // 書くもの: <一時フォルダ>/confirmed-request.json と、空のフォルダ <一時フォルダ>/write/(後の step のスクリプトが、書く前に比べる中身を置く)
-// 終了コード: 5 は合格で、対象のパスをユーザーに聞く(標準出力に「書いた:」の行と「聞く: <理由>」の行。対象のパスが依頼の文にないとき、対象がリポジトリの根のとき、対象のフォルダの中のファイルが 100 件の上限を超えるとき)、0 は合格、1 は外れあり、3 は止まる(2 回直しても外れたか、決まらない)、2 は呼び出しの誤りか request.txt を読めない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
+// 終了コード: 5 は対象のパスが依頼の文にないので、対象のパスをユーザーに聞く(標準出力に「聞く: <理由>」の 1 行。確定した依頼 confirmed-request.json は書かない)、0 は合格、1 は外れあり(対象がリポジトリの根のときと、対象のフォルダの中のファイルが 100 件の上限を超えるときを含む)、3 は止まる(2 回直しても外れたか、決まらない)、2 は呼び出しの誤りか request.txt を読めない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 // 使い方: node read-request.js --tmp <一時フォルダ>
 // 入力: <一時フォルダ>/request.txt(依頼の文の全文そのまま)、<一時フォルダ>/request.json
 //   request.json の形(assets/request.schema.json): { target、writeTo、devUrl、scope、normalWidth、wideWidth: { "quote": "<依頼の文の引用>" } か "ない"、noReport: { "answer": "はい"|"いいえ"|"決まらない", "quote": "<引用。はいのとき要る>" } }
 //   noReport は、問い「依頼の文が、レポートは要らず、点検用のデータと切り替えだけを作ると書いているか」の答え。
 // 値の取り出し方: target と writeTo は引用の中の最初のパス(「/」を持つ語か、拡張子を持つ語。~/ ./ ../ / で始まってよい)、devUrl は最初の http(s) の URL、normalWidth と wideWidth は最初の「<数>px」の数(320 以上の整数)、scope は引用に`でくくった語があればその中、なければ引用そのまま。取り出せないときは外れにする。writeTo は、フォルダのパスとする。取り出したパスの最後の部分が拡張子を持つ(ファイルの名前に見える)ときは、外れ「writeTo: フォルダのパスでない(<パス>)。書く先は、フォルダのパスを書く」にする。崩れのレポートを書くフォルダは、依頼から読まず、read-target.js が e2e/ の reports/ に決める。
 // 出力: <一時フォルダ>/confirmed-request.json = { target, writeTo, devUrl, scope, normalWidth, wideWidth, range }。依頼の文に書かれていない項目は "ない"。range は "点検用のデータと切り替えだけ"(noReport が はい)か "すべての流れ"。devUrl が "ない" のときも "ない" のまま(既定の値で埋めない)。
-// 終了コード: 5 は合格で、対象のパスをユーザーに聞く(標準出力に「書いた:」の行と「聞く: <理由>」の行。対象のパスが依頼の文にないとき、対象がリポジトリの根のとき、対象のフォルダの中のファイルが 100 件の上限を超えるとき)、0 は合格(標準出力に「書いた:」の 1 行)、1 は外れあり(標準出力に「外れ: <道>: <理由>」を 1 行ずつ。2 回直しても外れた 3 回目は「止まる:」で 3)、3 は止まる(決まらない)、2 は呼び出しの誤り。
+// 終了コード: 5 は対象のパスが依頼の文にないので、対象のパスをユーザーに聞く(標準出力に「聞く: 対象のパスが依頼の文にない」の 1 行。確定した依頼は書かない)、0 は合格(標準出力に「書いた:」の 1 行)、1 は外れあり(標準出力に「外れ: <道>: <理由>」を 1 行ずつ。対象がリポジトリの根のとき(「外れ: target: …はリポジトリの根で、対象にできない」)と、対象のフォルダの中のファイルが 100 件の上限を超えるときも、この外れ。2 回直しても外れた 3 回目は「止まる:」で 3)、3 は止まる(決まらない)、2 は呼び出しの誤り。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -63,6 +63,8 @@ function confirm(data, text) {
     // スマホの最小幅 320 より狭い値を通さないため。
     if ((k === 'normalWidth' || k === 'wideWidth') && got < 320) { problems.push({ path: k + '.quote', reason: '幅 ' + got + ' は 320 以上の整数でない' }); continue; }
     if (k === 'writeTo' && looksLikeFile(got)) { problems.push({ path: k, reason: 'フォルダのパスでない(' + got + ')。書く先は、フォルダのパスを書く' }); continue; }
+    // 対象がリポジトリの根のときと、フォルダの中のファイルが上限を超えるときは、対象を直す外れにする。
+    if (k === 'target') { const bad = askReason(got); if (bad) { problems.push({ path: 'target.quote', reason: bad + '(対象の部品のファイルか画面のフォルダのパスを、依頼の文から選び直す)' }); continue; } }
     confirmed[k] = got;
   }
   const nr = data.noReport;
@@ -78,9 +80,9 @@ function confirm(data, text) {
 const MAX_FILES = 100;
 const SKIP_DIRS = new Set(['node_modules', '.git']);
 const TEST_DIRS = new Set(['test', 'tests', '__tests__']);
-// 対象のパスをユーザーに聞く理由。聞かなくてよいときは null。パスがないとき(依頼の文にない)、フォルダがリポジトリの根(.git を持つ)のとき、フォルダの中のファイルが上限を超えるときに聞く。存在しないパスは、step 3-1 が中止の表示で止める。
+// 対象のパスの外れの理由。外れでないときは null。フォルダがリポジトリの根(.git を持つ)のとき、フォルダの中のファイルが上限を超えるときが外れ。存在しないパスは、step 3-1 が中止の表示で止める。対象のパスが依頼の文にないとき(「ない」)は、ここでは外れにせず、main が終了コード 5 で聞く。
 function askReason(target, root) {
-  if (target === 'ない') return '対象のパスが依頼の文にない';
+  if (target === 'ない') return null;
   const abs = path.resolve(root || process.cwd(), target);
   let st;
   try { st = fs.statSync(abs); } catch (e) { return null; }
@@ -123,13 +125,12 @@ function main(argv) {
   }
   const out = finish('request', result, tmp);
   if (out.code === 0) {
+    // 対象のパスが依頼の文にないときだけ、聞く(終了コード 5)。確定した依頼は書かない。
+    if (confirmed.target === 'ない') { process.stdout.write('聞く: 対象のパスが依頼の文にない\n'); return 5; }
     fs.writeFileSync(path.join(tmp, 'confirmed-request.json'), JSON.stringify(confirmed, null, 2) + '\n');
     out.lines.push('書いた: ' + path.join(tmp, 'confirmed-request.json'));
-    // 対象のパスをユーザーに聞くかは、ここで決める(終了コード 5)。聞く理由を「聞く: <理由>」の 1 行で出す。
-    const why = askReason(confirmed.target);
-    if (why) out.lines.push('聞く: ' + why);
-    if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
-    return why ? 5 : 0;
+    process.stdout.write(out.lines.join('\n') + '\n');
+    return 0;
   }
   if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
   return out.code;

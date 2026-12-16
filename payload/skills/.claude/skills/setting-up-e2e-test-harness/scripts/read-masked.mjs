@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。SQL は、行でなく文ごとに読み(行の分け方、1 行に 2 つの文、コメント、'' と \' と E'' を持つ値、INSERT と REPLACE の書き方、INSERT ... SELECT と UNION ALL によらない)、パスワードの列(password、pass_word、passphrase、pwd など)と同じ位置の値と、<パスワードの列> = <値> の値(UPDATE と ON CONFLICT の SET)と、pg_dump の COPY のデータの値を伏せる。INSERT の文の中では、パスワードの語のあとの文字列を伏せる決まりを使わない。列の並びを持たない INSERT は、渡したファイルの CREATE TABLE で列の位置を決め、表の定義がなく、表の名前がログインする人の表のときは、その INSERT の値をすべて伏せる(ほかのファイルには広げない)。
+// 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。SQL は、行でなく文ごとに読み(行の分け方、1 行に 2 つの文、コメント、'' と \' と E'' を持つ値、INSERT と REPLACE の書き方、INSERT ... SELECT と UNION ALL によらない)、パスワードの列(password、pass_word、passphrase、pwd など)と同じ位置の値と、<パスワードの列> = <値> の値(UPDATE と ON CONFLICT の SET)と、pg_dump の COPY のデータの値を伏せる。INSERT の文の中では、パスワードの語のあとの文字列を伏せる決まりを使わない。列の並びを持たない INSERT は、渡したファイルの CREATE TABLE で列の位置を決め、表の定義がなく、表の名前がログインする人の表のときは、その INSERT の値をすべて伏せる(ほかのファイルには広げない)。パスワードの語を持つ式と比べる文字列(===、!==、==、!=、<>、eq、ne の左右と、:= の右)は、同じ値がほかの所になくても伏せ、比べる相手が文字列でないときと、空の文字列と、同じ行のエラーの文言と、記号そのものは伏せない。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
@@ -61,6 +61,13 @@ const PLAIN = /^(string|number|boolean|null|undefined|true|false|required|option
 const labelLike = (v) => HAS_KEY.test(v) && (/\s/.test(v) || /^[#.[]/.test(v) || /[=[\]]/.test(v) || new RegExp(`^\\W*${WORD}\\W*$`, 'i').test(v));
 // 文字列のあとに「と出る」「が出る」「と表示」「が表示」が続くか(画面に出る文言で、入れる値でない)。
 const shown = (line, lit) => /^[ \t]*(?:と|が)[ \t]*(?:出|表示)/.test(line.slice(lit.e));
+
+// パスワードの語を持つ式と比べる記号(===、!==、==、!=、<>、eq、ne)と、:= で入れる記号。式のあとの記号は右側、式の前の記号は左側として読む。
+const CMP = '(?:===|!==|==|!=|<>|(?<![A-Za-z0-9_])(?:eq|ne)(?![A-Za-z0-9_]))';
+const CMP_RIGHT = new RegExp(`^\\]?(?:\\.\\w+\\([^()]*\\))?(?:\\([^()]*\\))?[ \\t]*(?:${CMP}|:=)[ \\t]*`, 'i');
+const CMP_LEFT = new RegExp(`[ \\t]*${CMP}[ \\t]*[\\w$.?!\\[\\]]*$`, 'i');
+// 同じ行のエラーの文言(空白を持つ字)は、値でないので伏せない。
+const ERROR_LINE = /error|exception|throw|raise|fail|エラー|失敗/i;
 
 // 位置 at が、要素の中身(=> でない > のあとで、次の < の前で、{ と } を間に持たない字)の中にあるか。
 function inText(line, at) {
@@ -204,6 +211,28 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
     const end = m.index + m[0].length;
     const own = lits.find((l) => l.is <= m.index && end <= l.ie);
     const after = own ? own.e : end;
+    // パスワードの語を持つ式と文字列を比べる式(右側は := も)。比べる相手が文字列でないときと、空の文字列と、エラーの文言は伏せず、記号も伏せない。
+    // 語だけの文字列(row['password'])は式の一部とし、md の ` で囲んだ式のような長い文字列は、その中の式として読む。
+    const key = own && new RegExp(`^\\W*${WORD}\\W*$`, 'i').test(line.slice(own.is, own.ie)) ? own : null;
+    const exprEnd = key ? key.e : end;
+    const right = CMP_RIGHT.exec(line.slice(exprEnd));
+    const left = right ? null : CMP_LEFT.exec(line.slice(0, key ? key.s : m.index));
+    if (right || left) {
+      // 文字列は、md の ` の中の引用符も読むため、LIT とは別に、引用符の組で読む
+      let is = -1;
+      let ie = -1;
+      if (right) {
+        const at = exprEnd + right[0].length;
+        const q = /^(["'`])((?:(?!\1)[^\\]|\\.)*)\1/.exec(line.slice(at));
+        if (q) { is = at + 1; ie = is + q[2].length; }
+      } else if (/["'`]/.test(line[left.index - 1] ?? '')) {
+        const open = line.lastIndexOf(line[left.index - 1], left.index - 2);
+        if (open >= 0) { is = open + 1; ie = left.index - 1; }
+      }
+      const v = is >= 0 ? line.slice(is, ie) : '';
+      if (v !== '' && !(ERROR_LINE.test(line) && /\s/.test(v))) add(is, ie);
+      continue;
+    }
     // 「パスワードの欄に入れる値: …」のように、語のあとの 15 字までに区切りがある形も値として見つけるため
     const sep = /^(["'`]?)([^:：=「」『』"'`|\n。]{0,15}?)\s*([:：=]|は|\bis\b)\s*/i.exec(line.slice(after));
     // 区切りが「は」か is のときは、説明の文を伏せないように値の形を分けるため
@@ -434,7 +463,7 @@ export function sqlMasks(text, tables = new Map()) {
   const strIn = (items, local) => { for (const t of items) if (t.t === 'str') masks.push({ s: t.s + t.qs, e: t.e - t.qe, local }); };
   for (let k = 0; k < tk.length; k += 1) {
     // <パスワードの列> = <値>: , ; ) か、次の語の区切り(WHERE、RETURNING、FROM)までの文字列を伏せる(INSERT の ON CONFLICT … SET の中も見るため、INSERT とは別に全文を見る)
-    if (tk[k].t === 'word' && PW_COLUMN.test(tk[k].v) && tk[k + 1] && tk[k + 1].t === '=') {
+    if (tk[k].t === 'word' && PW_COLUMN.test(tk[k].v) && tk[k + 1] && tk[k + 1].t === '=' && !(tk[k + 2] && tk[k + 2].t === '=')) {
       const items = [];
       let depth = 0;
       for (let j = k + 2; j < tk.length; j += 1) {

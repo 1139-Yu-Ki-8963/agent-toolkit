@@ -24,10 +24,6 @@
         },
         "evidence": {
           "$ref": "#/$defs/evidence"
-        },
-        "route": {
-          "type": "string",
-          "pattern": "^/"
         }
       }
     },
@@ -35,8 +31,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "value",
-        "evidence"
+        "value"
       ],
       "properties": {
         "value": {

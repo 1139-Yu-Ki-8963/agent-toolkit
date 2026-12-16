@@ -15,12 +15,7 @@ const abort = (reason, next) => {
   console.error(`ユーザーが次にすること: ${next}`);
   process.exit(2);
 };
-// 末尾の --alias "<呼び名>=<役割>" は、準備の検査の確かめ accounts にそのまま渡す(ユーザーが選んだ呼び名の読み替え)
-const argv = process.argv.slice(2);
-const aliasArgs = [];
-const rest = [];
-for (let i = 0; i < argv.length; i++) if (argv[i] === '--alias' && argv[i + 1]?.includes('=')) aliasArgs.push('--alias', argv[++i]); else rest.push(argv[i]);
-const [e2e, proc, md, ...extra] = rest;
+const [e2e, proc, md, ...extra] = process.argv.slice(2);
 if (!e2e || (proc !== undefined && !md) || proc === '' || extra.length > 0) abort('run-prep-checks.mjs の引数が足りないか多い', '"<e2e のフォルダ>" [<工程> "<元の md の絶対パス>"] を渡して、もう一度実行する。');
 if (!fs.existsSync(e2e)) abort(`${e2e} がない`, 'アプリのリポジトリのパスを確かめてから、もう一度依頼する。');
 const refPath = process.env.PREP_CHECKS_REFERENCE || path.join(here, '..', 'references', '記録と準備の検査.md');
@@ -92,7 +87,7 @@ for (const row of rows) {
     let args;
     if (isCheck) {
       cmd = process.execPath;
-      args = [checker, e2e, ...toks.slice(1).map(fill), ...(toks[1] === 'accounts' ? aliasArgs : [])];
+      args = [checker, e2e, ...toks.slice(1).map(fill)];
     } else {
       cmd = toks[0] === 'node' ? process.execPath : toks[0];
       args = toks.slice(1).map(fill);

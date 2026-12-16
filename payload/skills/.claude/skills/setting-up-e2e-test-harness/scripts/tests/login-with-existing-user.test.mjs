@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: login-with-existing-user.mjs が、ログインの応答が成功で 0、成功でないか応答がないか利用者がいないときに 1、users.env がないときと引数の誤りで 2 になり、パスワードの字を出さないかを確かめる。
+// 目的: login-with-existing-user.mjs が、ログインできたときに 0、できなかったか応答がないか利用者がいないときに 1、users.env がないときと引数の誤りで 2 になり、出力が 3 行で、パスワードの字を出さないかを確かめる。ログインの画面の URL があるときは、フォームの隠し項目と Cookie を付けて送り、転送を追うかも確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の login-with-existing-user.mjs と check-users-env.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。127.0.0.1 の空いたポートで待ち受ける試しのサーバー(終わる前に止める)
@@ -27,41 +27,128 @@ const run = (...a) => new Promise((resolve) => {
 });
 const e2e = path.join(tmp, 'e2e');
 fs.mkdirSync(path.join(e2e, 'secrets'), { recursive: true });
-fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), 'E2E_USER_STAFF_ID=staff\nE2E_USER_STAFF_ROLE=店員\nE2E_USER_STAFF_PASSWORD=pw-secret-1\n');
+fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), 'E2E_USER_STAFF_ID=staff\nE2E_USER_STAFF_ROLE=店員\nE2E_USER_STAFF_PASSWORD=pw-secret-1\nE2E_USER_BAD_ID=bad\nE2E_USER_BAD_ROLE=店員\nE2E_USER_BAD_PASSWORD=wrong\n');
 
-test('ログインの応答で 0 か 1 になり、パスワードの字を出さない', async (t) => {
-  const server = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (d) => { body += d; });
-    req.on('end', () => {
-      const j = JSON.parse(body);
-      res.statusCode = j.username === 'staff' && j.password === 'pw-secret-1' ? 200 : 401;
-      res.end();
-    });
-  });
+// 不合格で途中の assert が投げても、試しのサーバーが残ってテストが終わらなくならないよう、終わりにすべて止める
+const servers = [];
+after(() => { for (const s of servers) { s.closeAllConnections(); s.close(); } });
+const listen = async (t, handler) => {
+  const server = http.createServer(handler);
   try {
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   } catch {
     t.skip('127.0.0.1 で待ち受けられない環境');
-    return;
+    return null;
   }
+  servers.push(server);
+  return server;
+};
+const readBody = (req, cb) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => cb(body));
+};
+const lines = (r) => r.stdout.trim().split('\n');
+
+test('ログインの画面の URL が「なし」のときは JSON で送り、2xx で 0、そうでなければ 1。出力は 3 行で、パスワードの字を出さない', async (t) => {
+  const server = await listen(t, (req, res) => readBody(req, (body) => {
+    const j = JSON.parse(body);
+    res.statusCode = j.username === 'staff' && j.password === 'pw-secret-1' ? 200 : 401;
+    res.end();
+  }));
+  if (!server) return;
   const url = `http://127.0.0.1:${server.address().port}/login`;
-  const ok = await run(e2e, 'STAFF', url, 'username', 'password');
+  const ok = await run(e2e, 'STAFF', url, 'username', 'password', 'なし');
   assert.equal(ok.status, 0);
-  assert.equal(ok.stdout.trim(), '200');
+  assert.deepEqual(lines(ok), ['200', '形: JSON', 'ログイン: できた']);
   assert.ok(!ok.stdout.includes('pw-secret-1'));
-  assert.equal((await run(e2e, 'STAFF', url, 'user', 'password')).status, 1);
-  assert.equal((await run(e2e, 'NOBODY', url, 'username', 'password')).status, 1);
+  const ng = await run(e2e, 'STAFF', url, 'user', 'password', 'なし');
+  assert.equal(ng.status, 1);
+  assert.deepEqual(lines(ng), ['401', '形: JSON', 'ログイン: できなかった']);
+  const none = await run(e2e, 'NOBODY', url, 'username', 'password', 'なし');
+  assert.equal(none.status, 1);
+  assert.equal(lines(none)[0], '応答なし');
   server.close();
 });
 
-test('応答がないときは 1', () => {
-  assert.equal(runSync(e2e, 'STAFF', 'http://127.0.0.1:1/login', 'username', 'password').status, 1);
+test('ログインの画面にフォームがないときは JSON で送る', async (t) => {
+  const server = await listen(t, (req, res) => readBody(req, (body) => {
+    if (req.method === 'GET') { res.setHeader('content-type', 'text/html'); res.end('<html><body>app</body></html>'); return; }
+    res.statusCode = JSON.parse(body).password === 'pw-secret-1' ? 204 : 401;
+    res.end();
+  }));
+  if (!server) return;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const r = await run(e2e, 'STAFF', `${base}/api/login`, 'username', 'password', `${base}/login`);
+  assert.equal(r.status, 0);
+  assert.deepEqual(lines(r), ['204', '形: JSON', 'ログイン: できた']);
+  server.close();
+});
+
+test('パスワードの欄のフォームがあるときは、隠し項目と Cookie を付けて x-www-form-urlencoded で送り、転送を追う', async (t) => {
+  let posted = null;
+  const server = await listen(t, (req, res) => readBody(req, (body) => {
+    const cookie = req.headers.cookie ?? '';
+    if (req.method === 'GET' && req.url === '/login') {
+      res.setHeader('set-cookie', 'sid=abc; Path=/');
+      res.setHeader('content-type', 'text/html');
+      res.end('<form action="/session" method="post"><input type="hidden" name="token" value="t&amp;1"><input name="username"><input type="password" name="password"></form>');
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/session') {
+      posted = { type: req.headers['content-type'], params: new URLSearchParams(body) };
+      const good = cookie.includes('sid=abc') && posted.params.get('token') === 't&1' && posted.params.get('password') === 'pw-secret-1';
+      res.statusCode = 302;
+      res.setHeader('location', good ? '/home' : '/login');
+      res.end();
+      return;
+    }
+    if (req.url === '/home') { res.setHeader('content-type', 'text/html'); res.end('<h1>home</h1>'); return; }
+    res.statusCode = 404;
+    res.end();
+  }));
+  if (!server) return;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const ok = await run(e2e, 'STAFF', `${base}/session`, 'username', 'password', `${base}/login`);
+  assert.equal(posted.type, 'application/x-www-form-urlencoded');
+  assert.equal(posted.params.get('token'), 't&1');
+  assert.equal(posted.params.get('username'), 'staff');
+  assert.equal(ok.status, 0);
+  assert.deepEqual(lines(ok), ['302', '形: フォーム', 'ログイン: できた']);
+  assert.ok(!ok.stdout.includes('pw-secret-1'));
+  // パスワードが違うと、ログインの画面(パスワードの欄のフォーム)へ戻されるので、できなかった
+  const ng = await run(e2e, 'BAD', `${base}/session`, 'username', 'password', `${base}/login`);
+  assert.equal(ng.status, 1);
+  assert.deepEqual(lines(ng), ['302', '形: フォーム', 'ログイン: できなかった']);
+  server.close();
+});
+
+test('転送が 5 回を超えて続くときは、ログインできなかったとする', async (t) => {
+  const server = await listen(t, (req, res) => readBody(req, () => {
+    if (req.method === 'GET' && req.url === '/login') { res.setHeader('content-type', 'text/html'); res.end('<form action="/session" method="post"><input type="password" name="password"></form>'); return; }
+    res.statusCode = 302;
+    res.setHeader('location', '/loop');
+    res.end();
+  }));
+  if (!server) return;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const r = await run(e2e, 'STAFF', `${base}/session`, 'username', 'password', `${base}/login`);
+  assert.equal(r.status, 1);
+  assert.equal(lines(r)[2], 'ログイン: できなかった');
+  server.close();
+});
+
+test('応答がないときは 1 で、3 行を出す', () => {
+  const r = runSync(e2e, 'STAFF', 'http://127.0.0.1:1/login', 'username', 'password', 'なし');
+  assert.equal(r.status, 1);
+  assert.deepEqual(r.stdout.trim().split('\n'), ['応答なし', '形: JSON', 'ログイン: できなかった']);
 });
 
 test('users.env がないときと引数の誤りは 2 で、理由を出す', () => {
-  const r = runSync(path.join(tmp, 'ない'), 'STAFF', 'http://127.0.0.1:1/', 'u', 'p');
+  const r = runSync(path.join(tmp, 'ない'), 'STAFF', 'http://127.0.0.1:1/', 'u', 'p', 'なし');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: /m);
   assert.equal(runSync(e2e).status, 2);
+  // 6 つ目の引数がない呼び出しも、呼び出しの誤り
+  assert.equal(runSync(e2e, 'STAFF', 'http://127.0.0.1:1/', 'u', 'p').status, 2);
 });

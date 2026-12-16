@@ -82,7 +82,7 @@ test('引数が足りないときと、測る前の段の番号が違うとき�
   }
 });
 
-test('状況の行「伏せて読むコマンド」は、read-masked.mjs を準備の一式のフォルダを --secrets にして呼ぶ形で埋め、読むファイルを伏せて読む決まりが指示文にある', () => {
+test('状況の行「伏せて読むコマンド」は、read-masked.mjs を準備の一式のフォルダを --secrets にして呼ぶ形で埋め(準備の一式がないときは --secrets を付けない)、読むファイルを伏せて読む決まりと、行を探すときの --grep の決まりが指示文にある', () => {
   const skill = path.resolve(__dirname, '..', '..').split(path.sep).join('/');
   for (const args of [['--failure', '行が出ない'], ['--called', '4-2', '--stopped', 'x']]) {
     const d = tmp();
@@ -91,5 +91,28 @@ test('状況の行「伏せて読むコマンド」は、read-masked.mjs を準�
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.includes('- 伏せて読むコマンド: node "' + skill + '/scripts/read-masked.mjs" --secrets "/kit" <ファイル>...\n'), r.stdout);
     assert.match(r.stdout, /ファイルを読むツールで開かない/);
+    assert.match(r.stdout, /ファイルを名前で探すツールで.*--grep <正規表現>/);
   }
+});
+
+test('指示文は、利用者を勝手に変えない決まりと「変えたい利用者:」の行を持ち、呼ぶ前の kit.json の利用者を控える(最初の 1 回だけ)', () => {
+  const d = tmp();
+  put(d, 'kit.json', { authState: { value: '店員' } });
+  const a = run(['--tmp', d, '--failure', 'x']);
+  assert.match(a.stdout, /画面を開く利用者は、調べ役が決めない/);
+  assert.match(a.stdout, /変えたい利用者: <役割の名前/);
+  assert.equal(state(d).kitUser, '店員');
+  put(d, 'kit.json', { authState: { value: '店長' } });
+  run(['--tmp', d, '--failure', 'x']);
+  assert.equal(state(d).kitUser, '店員');
+});
+
+test('準備の一式のフォルダがないとき(target-scan.json の kit.items がない測る前の最初の段)は、「伏せて読むコマンド」に --secrets を付けない', () => {
+  const skill = path.resolve(__dirname, '..', '..').split(path.sep).join('/');
+  const d = tmp();
+  put(d, 'target-scan.json', { kit: {} });
+  const r = run(['--tmp', d, '--called', '3-2', '--stopped', 'x']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('- 伏せて読むコマンド: node "' + skill + '/scripts/read-masked.mjs" <ファイル>...\n'), r.stdout);
+  assert.ok(!r.stdout.includes('--secrets'), r.stdout);
 });

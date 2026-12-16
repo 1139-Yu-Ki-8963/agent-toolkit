@@ -52,6 +52,11 @@ try {
     assert.strictEqual(r.status, 4, r.stderr);
     assert.deepStrictEqual(r.stdout.split('\n').slice(0, 2), ['回す: 調べて合わせる', '理由: Error: 子の行が結ぶ親の行が 1 行でない(2 行)']);
   });
+  t('画面を開く利用者で画面を開けない失敗は、5 と「聞く: 画面を開く利用者」と「理由:」の行(回す: 調べて合わせる は出さない)', () => {
+    const r = run({ FAKE_TEST: '画面を開く利用者で画面を開けない(画面の本文: ログイン)' });
+    assert.strictEqual(r.status, 5, r.stderr);
+    assert.deepStrictEqual(r.stdout.split('\n').slice(0, 3), ['聞く: 画面を開く利用者', '理由: 画面を開く利用者で画面を開けない(画面の本文: ログイン)', '']);
+  });
   t('ほかの失敗は 2 と、理由とユーザーが次にすることの 2 行', () => {
     const r = run({ FAKE_TEST: '頭が WC の行が残っている' });
     assert.strictEqual(r.status, 2);

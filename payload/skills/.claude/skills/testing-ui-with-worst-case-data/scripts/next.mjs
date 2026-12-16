@@ -105,8 +105,10 @@ export const STEPS = {
     read: (c, r) => {
       if (r.status === 0) c.dropCalled('4-4');
       if (r.status === 4) c.callAdjust('4-4', r.stdout);
+      // 画面を開く利用者で画面を開けないときは、調べて合わせずに利用者を聞く(step 6-8)。理由の行を「測る前に止まった理由」にする
+      if (r.status === 5) c.callAdjust('4-4', r.stdout);
     },
-    next: { 0: '4-5', 4: '6-4' },
+    next: { 0: '4-5', 4: '6-4', 5: '6-8' },
   },
   '4-5': {
     script: 'make-items.js',
@@ -148,7 +150,7 @@ export const STEPS = {
       c.set('測るテストの失敗の 1 行目', j.failure ?? null);
       c.set('項目にない見出しの一覧', j.headings ?? null);
     },
-    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4', 利用者を聞く: '6-8', 作る範囲の外: '8-6' }[j.result]),
+    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4', 作る範囲の外: '8-6' }[j.result]),
   },
   '6-7': {
     script: 'measure-screen.js',
@@ -158,7 +160,7 @@ export const STEPS = {
       c.set('測るテストの失敗の 1 行目', j.failure ?? null);
       c.set('項目にない見出しの一覧', j.headings ?? null);
     },
-    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4', 利用者を聞く: '6-8' }[j.result]),
+    next: (c, r, j) => (r.status !== 0 || !j ? undefined : { 測った: '7-1', 見出し: '6-2', 合わせる: '6-4' }[j.result]),
   },
   '7-1': {
     script: 'read-route.js',

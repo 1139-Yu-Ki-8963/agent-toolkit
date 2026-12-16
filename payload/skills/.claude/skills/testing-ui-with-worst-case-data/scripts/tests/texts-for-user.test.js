@@ -124,6 +124,7 @@ t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入
     '- 成果物: アダプタ(`<準備の一式のフォルダ>/screens/<部品の名前>/adapter.ts`。点検の道が「DB」のときだけ)',
     '- 成果物: 調べて合わせた記録(`<準備の一式のフォルダ>/screens/<部品の名前>/adapter-notes.json`。点検の道が「DB」のときだけ)',
     '- 成果物: 合わせ方(`<準備の一式のフォルダ>/screens/<部品の名前>/adjust.json`。点検の道が「DB」のときだけ)',
+    '- 成果物: 画面を開けた役割と根拠(`<準備の一式のフォルダ>/screens/<部品の名前>/開く役割.json`。点検の道が「DB」で、画面を開く利用者が役割の名前のときだけ)',
     '- 成果物: 点検の作業用のフォルダ(`<準備の一式のフォルダ>/work/`。点検の道が「DB」のときだけ)',
     '- 成果物: プロジェクトが持つ部品の記録(`<準備の一式のフォルダ>/info/準備情報.json`。点検の道が「DB」のときだけ)',
     '- 成果物: 崩れの一覧(チャットに表示)',
@@ -276,6 +277,13 @@ t('同じ入力で、同じ文面(2 回作った宣言と完了の報告が 1 �
 t('作業の開始の宣言: 依頼の文のふだんの幅と広い画面の幅は、引用の「<数>px」の数で書く', () => {
   const out = decl({ normalWidth: 'ふだんの幅は 1366px', wideWidth: '広い画面は 2560px で' });
   assert.ok(out.includes('- ふだんの幅: 1366px\n') && out.includes('- 広い画面の幅: 2560px\n'));
+});
+
+t('完了の報告: 開く役割.json は、screens/<部品の名前>/ にあるか、一時フォルダに step 8-6 か 8-9 が写す元があるときだけ、合わせ方の後ろに並べる', () => {
+  const inp = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': 'screens-none-' + (seq++) });
+  assert.ok(!call('done', mk({ 'confirmed-input.json': inp, 'adjust.json': {} })).includes('- 画面を開けた役割と根拠'));
+  const out = call('done', mk({ 'confirmed-input.json': inp, 'adjust.json': {}, '開く役割.json': {} }));
+  assert.ok(out.endsWith('- 合わせ方: ' + inp['アダプタの置き場'] + '/adjust.json\n- 画面を開けた役割と根拠: ' + inp['アダプタの置き場'] + '/開く役割.json\n'), out);
 });
 
 fs.rmSync(root, { recursive: true, force: true });

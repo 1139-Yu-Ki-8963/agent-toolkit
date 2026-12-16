@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 画面を開く利用者(役割の呼び名)を、AI の読みでなくスクリプトで固定する。初めの値は、準備情報の役割の一覧を上から順に問うた答え(kit.json の authState.roleAnswers)で決め、変えるのは、使う人が step 6-8 でかぎかっこに入れて名指ししたときだけとする。すべての流れが合格したら、開けた役割と根拠を screens/<画面>/開く役割.json に残し、次の実行の初めの値にする。
-// 引数: --kit <準備の一式のフォルダ> --tmp <一時フォルダ> [--named <使う人の回答の文>](利用者を決めて <一時フォルダ>/screen-user.json に書く) か、--save --kit <準備の一式のフォルダ> --tmp <一時フォルダ>(開く役割.json を書く)
+// 目的: 画面を開く利用者(役割の呼び名)を、AI の読みでなくスクリプトで固定する。初めの値は、準備情報の役割の一覧を上から順に問うた答え(kit.json の authState.roleAnswers)で決め、変えるのは、使う人が step 6-8 でかぎかっこに入れて名指ししたときだけとする。すべての流れが合格したら、開けた役割と根拠を、一時フォルダの 開く役割.json に作り(--save。利用者が役割の名前のときだけ)、save-adapter.mjs が screens/<画面>/開く役割.json に写して、次の実行の初めの値にする。
+// 引数: --kit <準備の一式のフォルダ> --tmp <一時フォルダ> [--named <使う人の回答の文>](利用者を決めて <一時フォルダ>/screen-user.json に書く) か、--save --kit <準備の一式のフォルダ> --tmp <一時フォルダ>(開く役割.json を一時フォルダに作る)
 // 読むもの: <準備の一式のフォルダ>/info/準備情報.json の categories.アカウント.roles、<準備の一式のフォルダ>/screens/<画面>/開く役割.json、<一時フォルダ> の kit.json(authState)、target.json(componentName)
-// 書くもの: <一時フォルダ>/screen-user.json({ "role", "source": "ユーザーの指定" か "前の実行" か "初めの値", "evidence"? })。--save は <準備の一式のフォルダ>/screens/<画面>/開く役割.json
+// 書くもの: <一時フォルダ>/screen-user.json({ "role", "source": "ユーザーの指定" か "前の実行" か "初めの値", "evidence"? })。--save は <一時フォルダ>/開く役割.json(利用者が「最初の利用者」のときは作らず、標準出力に「対象外: …」の行)
 // 終了コード: 0 は決めた(標準出力に screen-user.json の中身)か書いた、2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 使い方: node screen-user.js --list --kit <e2e>(準備情報の役割を「役割: <呼び名>」の行で出す)
 //         node screen-user.js --kit <e2e> --tmp <一時フォルダ> [--named "<回答の文>"]
@@ -14,6 +14,7 @@ const { e2ePath } = require('./e2e-path.js');
 
 const FIRST_USER = '最初の利用者';
 const ROLE_FILE = 'screens/<画面>/開く役割.json';
+const ROLE_NAME = '開く役割.json';
 const ANSWERS = ['はい', 'いいえ', '決まらない'];
 const USAGE = '使い方: node screen-user.js --kit <準備の一式のフォルダ> --tmp <一時フォルダ> [--named <回答の文>] か、node screen-user.js --save --kit <準備の一式のフォルダ> --tmp <一時フォルダ>\n';
 
@@ -53,6 +54,13 @@ function namedRole(text, roles) {
 const screenOf = tmp => { const t = readJson(path.join(tmp, 'target.json')); return t && typeof t.componentName === 'string' && t.componentName !== '' ? t.componentName : null; };
 const roleFileOf = (kitDir, screen) => e2ePath(kitDir, ROLE_FILE, { 画面: screen });
 
+// 前の実行が screens/<画面>/開く役割.json に残した役割。準備情報の役割の呼び名にあるか「最初の利用者」のときだけ返し、ないときは null。kit.json の authState は、これがあるときは、この役割を値にし、roleAnswers を書かない。
+function previousRole(kitDir, tmp) {
+  const screen = screenOf(tmp);
+  const saved = screen ? readJson(roleFileOf(kitDir, screen)) : null;
+  return saved && typeof saved.role === 'string' && (rolesOf(kitDir).includes(saved.role) || saved.role === FIRST_USER) ? saved.role : null;
+}
+
 // 画面を開く利用者を決める。優先は、使う人の名指し、前の実行で開けた役割、初めの値の順。
 function decideUser({ kitDir, screen, authState, named }) {
   const roles = rolesOf(kitDir);
@@ -63,26 +71,29 @@ function decideUser({ kitDir, screen, authState, named }) {
   return { role: authState && authState.value, source: '初めの値' };
 }
 
-// 一時フォルダの screen-user.json があれば、その役割。make-db-tests.js が、点検のテストに書く利用者を決めるために使う。
+// 一時フォルダの screen-user.json があれば、その役割。ないときは、決めた役割を screen-user.json に控えて返す。make-db-tests.js が、点検のテストに書く利用者を決めるために使う。
 function fixedRole(tmp, kitDir, kit) {
   const f = readJson(path.join(tmp, 'screen-user.json'));
   if (f && typeof f.role === 'string') return f.role;
-  return decideUser({ kitDir, screen: screenOf(tmp), authState: kit && kit.authState, named: null }).role;
+  // 最初に確かめを通った値を screen-user.json に控える。調べ役が kit.json の authState を書き直しても、変えてよいのは、使う人が名指しした利用者だけ(--named)。
+  const d = decideUser({ kitDir, screen: screenOf(tmp), authState: kit && kit.authState, named: null });
+  try { if (typeof d.role === "string") fs.writeFileSync(path.join(tmp, "screen-user.json"), JSON.stringify(Object.assign({ role: d.role, source: d.source }, d.evidence ? { evidence: d.evidence } : {}), null, 2) + '\n'); } catch (e) { /* 一時フォルダに書けないときは控えない */ }
+  return d.role;
 }
 
+// 開く役割.json を、一時フォルダに作る(準備の一式へは、save-adapter.mjs が、ほかのファイルと同じく比べてから写す)。画面を開く利用者が役割の名前のときだけ作り、「最初の利用者」のときは作らない(null を返す)。
 function save(kitDir, tmp) {
   const screen = screenOf(tmp);
   if (!screen) stop('target.json の componentName を読めない(' + tmp + ')', 'step 3-2 のあとの一時フォルダを確かめてから、もう一度実行する。');
   const kit = readJson(path.join(tmp, 'kit.json')), fixed = readJson(path.join(tmp, 'screen-user.json'));
   if (!kit || !kit.authState) stop('kit.json の authState を読めない(' + tmp + ')', 'step 4-2 のあとの一時フォルダを確かめてから、もう一度実行する。');
   const role = fixed && fixed.role ? fixed.role : kit.authState.value;
+  if (role === FIRST_USER) return null;
   const A = kit.authState;
   const own = Array.isArray(A.roleAnswers) ? A.roleAnswers.find(a => a && a.role === role && a.answer === 'はい' && a.evidence) : null;
   const evidence = fixed && fixed.source === 'ユーザーの指定' ? { source: 'ユーザーが step 6-8 で指定した利用者' } : own ? own.evidence : (fixed && fixed.evidence) || A.evidence;
-  const file = roleFileOf(kitDir, screen);
-  const body = JSON.stringify({ screen, role, evidence }, null, 2) + '\n';
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== body) fs.writeFileSync(file, body);
+  const file = path.join(tmp, ROLE_NAME);
+  fs.writeFileSync(file, JSON.stringify(Object.assign({ screen, role }, evidence ? { evidence } : {}), null, 2) + '\n');
   return file;
 }
 
@@ -98,7 +109,7 @@ function main(argv) {
   if (!opt['--kit'] || !opt['--tmp'] || (opt.save && opt['--named'] !== undefined) || opt.list) { process.stderr.write(USAGE + '理由: screen-user.js の呼び出しの形が違う\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
   const kitDir = path.resolve(opt['--kit']), tmp = path.resolve(opt['--tmp']);
   try {
-    if (opt.save) { process.stdout.write('書いた: ' + save(kitDir, tmp).split(path.sep).join('/') + '\n'); return 0; }
+    if (opt.save) { const f = save(kitDir, tmp); process.stdout.write(f ? '書いた: ' + f.split(path.sep).join('/') + '\n' : '対象外: 画面を開く利用者が「' + FIRST_USER + '」\n'); return 0; }
     const kit = readJson(path.join(tmp, 'kit.json'));
     if (!kit || !kit.authState) stop('kit.json の authState を読めない(' + tmp + ')', 'step 4-2 のあとの一時フォルダを確かめてから、もう一度実行する。');
     const d = decideUser({ kitDir, screen: screenOf(tmp), authState: kit.authState, named: opt['--named'] });
@@ -115,4 +126,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FIRST_USER, ROLE_FILE, rolesOf, decideInitial, valueOf, namedRole, decideUser, fixedRole, save };
+module.exports = { FIRST_USER, ROLE_FILE, ROLE_NAME, previousRole, rolesOf, decideInitial, valueOf, namedRole, decideUser, fixedRole, save };

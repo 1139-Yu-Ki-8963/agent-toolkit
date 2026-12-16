@@ -63,3 +63,27 @@ test('返り値が決めた形でないときと、呼び出しの誤りは、�
   const bad = spawnSync(process.execPath, [SCRIPT, '--bad', 'x'], { encoding: 'utf8' });
   assert.equal(bad.status, 2); assert.match(bad.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 });
+
+test('返り値が「変えたい利用者:」の行を持つときと、調べ役が答え無しに利用者を変えたときは、同じ失敗の回数によらず「続け方を聞く」を返す', () => {
+  const want = '結果: 合格\n変えた差し込み口: なし\n調べたこと: 店員では開けない\n変えたい利用者: 店長\n';
+  const a = json(run(tmp(want)));
+  assert.equal(a.result, '続け方を聞く'); assert.equal(a.count, 1); assert.match(a.happening, /「店長」に変えたい/);
+  const b = tmp(PASS);
+  put(b, 'kit.json', { authState: { value: '店長' } });
+  put(b, 'adjust-rounds.json', { rounds: [], notesMissed: false, pendingTell: null, kitUser: '店員' });
+  const r = json(run(b));
+  assert.equal(r.result, '続け方を聞く'); assert.match(r.happening, /答え無しに/);
+  const c = tmp(PASS);
+  put(c, 'kit.json', { authState: { value: '店員' } });
+  put(c, 'adjust-rounds.json', { rounds: [], notesMissed: false, pendingTell: null, kitUser: '店員' });
+  assert.deepEqual(json(run(c)), { result: '合格', count: 1 });
+});
+
+test('使う人の答えで利用者を変えた直後は、1 回だけ「点検のテストを書き直す」を返す', () => {
+  const d = tmp(PASS);
+  put(d, 'screen-user.json', { role: '店長', source: 'ユーザーの指定' });
+  assert.deepEqual(json(run(d)), { result: '点検のテストを書き直す', count: 1 });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'adjust-rounds.json'), 'utf8')).appliedUser, '店長');
+  put(d, 'adjust-reply.txt', PASS);
+  assert.equal(json(run(d)).result, '合格');
+});

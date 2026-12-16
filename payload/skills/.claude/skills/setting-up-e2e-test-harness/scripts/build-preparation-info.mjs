@@ -107,6 +107,8 @@ export const SCHEMA = {
             configSpec: item('e2e.config.ts での指定', { type: 'string', 'x-code': true }),
           }),
           facts: list('画面の道筋', 'fact'),
+          // 画面の一覧。どのスキルも行を書かず、初めは空の配列にする。前の準備情報に行があるときは、値を変えずに残す。
+          screens: list('画面の一覧', 'screen'),
           caseScreens: list('テストケースに出る画面', 'caseScreen'),
         }),
         画面の部品: cat({ components: list('画面の標準の部品の作りと待ち方と注意すべき動き', 'component') }),
@@ -165,7 +167,11 @@ export const SCHEMA = {
       ports: str('使うポート'), envVars: str('要る環境変数'), healthUrl: code('応答を確かめる URL'), ref,
     }),
     element: row(['locator', 'how'], { name: str('部品'), locator: code('ロケーター'), how: str('作りと探し方') }),
-    role: row(['canDo'], { name: str('役割'), canDo: str('できる仕事') }),
+    screen: row(['url', 'howToReach', 'paramSource', 'opened'], {
+      name: str('画面'), url: code('URL'), howToReach: str('ログインのあとの最初の画面からのたどり方'),
+      paramSource: str('開くのに要る値の作り方'), opened: status('テストで開いたか'),
+    }),
+    role: row(['description'], { name: str('役割'), description: str('できる仕事'), ref }),
     caseScreen: row(['url', 'howToReach'], { name: str('画面'), url: code('URL'), howToReach: str('ログインのあとの最初の画面からのたどり方') }),
     component: row(['structure', 'locator', 'wait', 'quirk'], {
       name: str('部品'), structure: str('作り'), locator: code('ロケーター'), wait: str('待ち方'), quirk: str('注意すべき動き'), ref,
@@ -264,8 +270,9 @@ function crossCheck(c) {
     // 公開パスの頭を、/ で始まり / で終わらない、空白とクエリを持たないパスに限るため
     if (head !== 'なし' && !/^\/[^\s?#]*[^/\s?#]$/u.test(head)) out.push(`$.categories.画面.facts: 行「${PATH_HEAD}」の値「${head}」が、/ で始まり / で終わらないパス(例: /app)か「なし」でない。直し方: 頭の最後の / を外すか、頭がないときは「なし」と書く`);
     else if (head !== 'なし') {
-      const starts = (u) => { const p = pathOf(u); return p === head || p.startsWith(`${head}/`) || p.startsWith(`${head}?`); };
+      const starts = (u) => { const p = pathOf(u); return p === head || p.startsWith(`${head}/`) || p.startsWith(`${head}?`) || p.startsWith(`${head}#`); };
       const fix = `直し方: 公開パスの頭 ${head} を道筋の定義の字の前に付けた、ブラウザで実際に開ける形で書く`;
+      c.画面.screens.forEach((s, i) => { if (!starts(s.url)) out.push(`$.categories.画面.screens[${i}].url: 「${s.url}」が、公開パスの頭 ${head} で始まらない。${fix}`); });
       for (const k of ['loginUrl', 'homeUrl']) {
         const u = c.ログイン.urls[k].value;
         if (u !== 'なし' && !starts(u)) out.push(`$.categories.ログイン.urls.${k}.value: 「${u}」が、公開パスの頭 ${head} で始まらない。${fix}`);

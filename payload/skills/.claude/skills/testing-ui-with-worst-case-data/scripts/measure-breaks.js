@@ -33,7 +33,7 @@ const STATES = [
   { id: 'many', label: '1,000 件' },
   { id: 'stop', label: '処理が止まる値' },
 ];
-const { expectedCandidatesOf } = require('./measured-text.js');
+const { formsOf, titleHeadOf, expectedHeadOf, actualOf: measuredActualOf } = require('./measured-text.js');
 const KINDS = [
   ['処理が止まる', '使う人が困る'], ['画面の外に出る', '使う人が困る'], ['切れる', '使う人が困る'], ['誤った文字', '使う人が困る'],
   ['値がないときの文字', '決める'], ['重なる', '読みにくい'], ['枠の外に出る', '読みにくい'], ['つぶれる', '読みにくい'],
@@ -188,7 +188,7 @@ async function collect(o) {
     const b = rect(e), inner = { left: b.left + e.clientLeft, top: b.top + e.clientTop, right: b.left + e.clientLeft + e.clientWidth, bottom: b.top + e.clientTop + e.clientHeight };
     const out = x => x.left < inner.left - 1 || x.top < inner.top - 1 || x.right > inner.right + 1 || x.bottom > inner.bottom + 1;
     const has = [e, ...e.querySelectorAll('*')].some(d => (media(d) || own(d).length > 0) && shown(d) && out(ext(d)));
-    cuts.push({ e, cx, cy, has });
+    cuts.push({ e, cx, cy, has, inner });
   }
   const scrollers = vis.filter(e => ['auto', 'scroll'].includes(st(e).overflowX) && e.scrollWidth > e.clientWidth + 1);
   // スクロールのあとの画面の変化が終わってから測るため。
@@ -203,7 +203,24 @@ async function collect(o) {
     cuts.forEach((c, i) => { c.e.scrollLeft = before[i]; });
     await frame();
   }
-  for (const c of cuts) if (!linked.has(c.e)) hit('切れる', c.e, { cut: [c.cx, c.cy], has: c.has, amt: Math.max(c.cx, c.cy) });
+  // 切れる要素の、全文と、見えている所(切り取りの内側の箱に収まる文字)の組。文字は 300 字まで見て、40 字までを持つ。空白は 1 つにまとめる。
+  const clipOf = (e, inner) => {
+    const full = [], vis = [];
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n && full.length < 300; n = w.nextNode()) {
+      const r = document.createRange();
+      for (let i = 0; i < n.data.length && full.length < 300; i += n.data.codePointAt(i) > 0xffff ? 2 : 1) {
+        const ch = n.data.slice(i, i + (n.data.codePointAt(i) > 0xffff ? 2 : 1));
+        if (/\s/.test(ch)) { if (full.length && full[full.length - 1] !== ' ') { full.push(' '); if (vis.length && vis[vis.length - 1] !== ' ') vis.push(' '); } continue; }
+        r.setStart(n, i); r.setEnd(n, i + ch.length);
+        const b = r.getClientRects()[0];
+        full.push(ch);
+        if (b && b.left >= inner.left - 1 && b.right <= inner.right + 1 && b.top >= inner.top - 1 && b.bottom <= inner.bottom + 1) vis.push(ch);
+      }
+    }
+    return { full: full.join('').trim().slice(0, 40), visible: vis.join('').trim().slice(0, 40) };
+  };
+  for (const c of cuts) if (!linked.has(c.e)) hit('切れる', c.e, { cut: [c.cx, c.cy], has: c.has, amt: Math.max(c.cx, c.cy), clip: c.has ? clipOf(c.e, c.inner) : null });
 
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const seenText = new Set();
@@ -297,7 +314,7 @@ async function collect(o) {
     const k = h.kind + '\n' + key(h.e);
     if (!groups.has(k)) {
       const c = container(h.e);
-      groups.set(k, { kind: h.kind, key: key(h.e), locs: [], texts: [], rows: [], has: false, container: c ? key(c) : null, containerLoc: c ? loc(c) : null, picks: [] });
+      groups.set(k, { kind: h.kind, key: key(h.e), locs: [], texts: [], rows: [], clips: [], has: false, container: c ? key(c) : null, containerLoc: c ? loc(c) : null, picks: [] });
     }
     const g = groups.get(k);
     const row = rowOf(h.src);
@@ -309,7 +326,8 @@ async function collect(o) {
     if (h.kind !== '切れる' || h.has) g.has = true;
     if (h.ch && !g.ch) g.ch = h.ch;
     // 切れる崩れの向き。いちばん量の大きい箇所の、横(cx)と縦(cy)の大きいほうとする。
-    if (h.cut && (g.axisAmt === undefined || (h.amt || 0) > g.axisAmt)) { g.axisAmt = h.amt || 0; g.axis = h.cut[0] >= h.cut[1] ? '横' : '縦'; }
+    if (h.cut && (g.axisAmt === undefined || (h.amt || 0) > g.axisAmt)) { g.axisAmt = h.amt || 0; g.axis = h.cut[0] >= h.cut[1] ? '横' : '縦'; g.cutXY = h.cut; }
+    if (h.clip && h.clip.full && g.clips.length < 3 && !g.clips.some(x => x.full === h.clip.full)) g.clips.push(h.clip);
   }
   // 画面写真で崩れのいちばん大きい箇所から囲み、ふだんの状態からある見た目と、点検用の行で大きく崩れたかを見分けるため。
   for (const g of groups.values()) { g.picks.sort((a, b) => b[0] - a[0]); const on = g.picks.filter(p => !p[3]), use = on.length ? on : g.picks; if (!on.length && use.length) g.off = true; g.locs = use.slice(0, 3).map(p => p[1]); g.rows = [...new Set(use.slice(0, 3).map(p => p[2]).filter(Boolean))]; g.amt = g.picks.length ? g.picks[0][0] : 0; g.boxes = [...new Map(g.picks.map(p => [p[4].join(','), p[4]])).values()].slice(0, 100); g.rowAmts = g.picks.filter(p => p[2]).slice(0, 50).map(p => [p[2], p[0]]); delete g.picks; delete g.axisAmt; }
@@ -597,13 +615,17 @@ function decide(facts, doc, c) {
   });
   const labelOf = (list, id) => list.find(x => x.id === id).label;
   const sampleAt = b => { const sr = facts.runs.find(r => r.condition === b.shot.cond && r.state === 'sample'), k = b.shot.origKey || b.shot.key; return sr && sr.all && k !== 'ページ' && sr.all[k] ? [sr.all[k]] : []; };
+  // 測った事実。画面の文字による呼び名 label、崩れの向き direction(横か縦。決まらないときは null)、横と縦の量 x と y(px)、箱の大きさ box、隠れた文字 hidden(全文 full と見えている所 visible の組。切れるときだけ。3 件まで)を持つ。
   const measuredOf = b => {
     const here = b.occs.filter(o => o.cond === b.shot.cond && o.state === b.shot.state);
     const top = here.slice().sort((x, y) => (y.amt || 0) - (x.amt || 0))[0] || b.shot;
     const box = (top.boxes || [])[0];
     const words = [...new Set(here.flatMap(o => o.texts || []).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean))];
     const direction = top.axis || (['画面の外に出る', 'つぶれる'].includes(b.kind) ? '横' : null);
-    return { direction, amount: Math.round(top.amt || 0), box: box ? { w: box[2], h: box[3] } : null, hidden: b.kind === '切れる' && words[0] ? words[0].slice(0, 40) : null, label: words[0] ? words[0].slice(0, 20) : null, condition: labelOf(CONDITIONS, b.shot.cond), state: labelOf(STATES, b.shot.state), kind: b.kind };
+    const amt = Math.round(top.amt || 0);
+    const xy = top.cutXY ? [Math.round(top.cutXY[0]), Math.round(top.cutXY[1])] : direction === '縦' ? [0, amt] : direction === '横' ? [amt, 0] : [0, 0];
+    const hidden = b.kind === '切れる' ? [...new Map(here.flatMap(o => o.clips || []).map(c => [c.full, c])).values()].slice(0, 3).map(c => ({ full: c.full, visible: c.visible })) : [];
+    return { label: words[0] ? words[0].slice(0, 20) : null, direction, x: xy[0], y: xy[1], box: box ? { w: box[2], h: box[3] } : null, hidden };
   };
   const actualOf = b => {
     const shown = [...new Set(b.occs.flatMap(o => o.texts).map(t => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 3);
@@ -612,7 +634,6 @@ function decide(facts, doc, c) {
   };
   // 写真の赤い枠の要素の記録(崩れの向き、量、箱の大きさ、隠れた文字、画面の文字による呼び名)だけから、測った事実を決める。
   const item = b => ({
-    measured: measuredOf(b), expectedCandidates: expectedCandidatesOf(b.kind),
     no: b.no, weight: b.weight, kind: b.kind, viewpoint: b.viewpoint, viewpointLabel: vp(b.viewpoint).label, place: b.name,
     conditions: [...new Set(b.occs.map(o => labelOf(CONDITIONS, o.cond)))], states: [...new Set(b.occs.map(o => labelOf(STATES, o.state)))],
     values: b.layout ? [] : b.values.length ? b.values.map(v => Object.assign({ item: v.item, label: v.label }, v.byRow ? { sameRow: true } : {})) : (b.sameRow || []).map(v => ({ item: v.item, label: v.label, sameRow: true })),
@@ -632,7 +653,11 @@ function decide(facts, doc, c) {
     data: Object.assign({ worstRows: doc.sets.worst.length, stopRows: doc.sets.stop.length }, unmade.length ? { made: madeStates, unmade } : {}, limit ? { limit: Object.assign({ state: '1,000 件', reason: LIMIT_REASON }, limit) } : {}),
     viewpoints: views,
     baseline,
-    fixes: fixes.map(b => Object.assign(item(b), { title: '', expected: '', actual: '', frameLabel: '', fix: '', where: '' })),
+    // 直すところの AI が書く欄は trouble、form、fix、where の 4 つ。題 title と本来の表示 expected は check-report.js が組み立て、measured、actual、titleHead、expectedHead、forms は、ここでスクリプトが書く。
+    fixes: fixes.map(b => {
+      const measured = measuredOf(b), titleHead = titleHeadOf(measured, b.name);
+      return Object.assign(item(b), { measured, titleHead, expectedHead: expectedHeadOf(titleHead), forms: formsOf(b.kind), actual: measuredActualOf({ kind: b.kind, stateLabel: labelOf(STATES, b.shot.state), conditionLabel: labelOf(CONDITIONS, b.shot.cond), measured }), trouble: '', form: '', title: '', expected: '', frameLabel: '', fix: '', where: '' });
+    }),
     decisions: decisions.map(b => Object.assign(item(b), { title: '', expected: '', actual: actualOf(b), candidates: '', recommend: '' })),
   };
 }

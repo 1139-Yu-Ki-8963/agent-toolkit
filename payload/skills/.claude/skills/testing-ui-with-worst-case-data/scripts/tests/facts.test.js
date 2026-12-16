@@ -64,14 +64,14 @@ t('id の過不足と重なりは外れ', () => {
   assert.deepStrictEqual(r.violations.map(v => v.reason), ['id「q3」の答えが 2 回ある', 'id「q1-9」は、問いの一覧にない', 'id「q2-1」の答えがない']);
 });
 t('file、line、text を持つ組は、ファイルとその行があるかを確かめる', () => {
-  const ok = { fixes: [{ no: 1, title: 'a', expected: 'b', fix: 'd', where: [{ file: 'list.js', line: 3, text: '直す' }] }], decisions: [] };
+  const ok = { fixes: [{ no: 1, trouble: 'a', form: 'b', fix: 'd', where: [{ file: 'list.js', line: 3, text: '直す' }] }], decisions: [] };
   assert.strictEqual(checkFacts('texts', ok, { baseDir: BASE }).ok, true);
   // ファイルの行の数より大きい行を指す場合を作るため。
   ok.fixes[0].where[0].line = 50;
   assert.match(checkFacts('texts', ok, { baseDir: BASE }).violations[0].reason, /50 行目がない/);
 });
 t('where の file は、絶対パスと「..」を含むパスなら外れ', () => {
-  const mk = file => ({ fixes: [{ no: 1, title: 'a', expected: 'b', fix: 'd', where: [{ file, line: 3, text: '直す' }] }], decisions: [] });
+  const mk = file => ({ fixes: [{ no: 1, trouble: 'a', form: 'b', fix: 'd', where: [{ file, line: 3, text: '直す' }] }], decisions: [] });
   for (const f of [path.join(BASE, 'list.js'), '../facts-sample/list.js', 'C:\\x.js']) assert.match(checkFacts('texts', mk(f), { baseDir: BASE }).violations[0].reason, /相対パスでない/);
   assert.strictEqual(checkFacts('texts', mk('list.js'), { baseDir: BASE }).ok, true);
 });

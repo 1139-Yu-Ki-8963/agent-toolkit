@@ -129,12 +129,3 @@ test('roles は users.env の _ROLE の値を、重ねずに、利用者の名�
   assert.deepEqual(JSON.parse(run(e2e(null)).stdout).roles, []);
 });
 
-test('--alias で選ばれた呼び名は、その役割の利用者がいるときだけ、missingRoles に入れず aliased に出す', () => {
-  const dir = e2e(three('CLERK', '店員'));
-  const file = md([['TC-1', '店舗スタッフ'], ['TC-2', '管理者']]);
-  const r = run(dir, file, '--alias', '店舗スタッフ=店員', '--alias', '管理者=いない役割');
-  quiet(r);
-  const j = JSON.parse(r.stdout);
-  assert.deepEqual([j.missingRoles, j.aliased, j.roleUsers['店舗スタッフ']], [['管理者'], { 店舗スタッフ: '店員' }, ['CLERK']]);
-  assert.deepEqual(JSON.parse(run(dir, file).stdout).missingRoles, ['店舗スタッフ', '管理者']);
-});

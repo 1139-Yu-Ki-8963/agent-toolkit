@@ -29,11 +29,11 @@ const syncRoles = (infoRel) => {
   let d;
   try { d = JSON.parse(fs.readFileSync(ip, 'utf8')); } catch { return; }
   const acc = d?.categories?.アカウント;
-  if (!Array.isArray(acc?.roles) || !acc.roles.every((x) => x.canDo === 'できる仕事')) return;
+  if (!Array.isArray(acc?.roles) || !acc.roles.every((x) => x.description === 'できる仕事')) return;
   const env = parseEnv(fs.readFileSync(up, 'utf8'));
   const keys = [...new Set(Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Za-z0-9_]+)_(ID|ROLE|PASSWORD)$/)?.[1]).filter(Boolean))].sort();
   const roles = [...new Set(keys.filter((k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '')).map((k) => env[`E2E_USER_${k}_ROLE`]))];
-  acc.roles = roles.map((name, i) => ({ id: `role-${i + 1}`, name, canDo: 'できる仕事', evidence: EV }));
+  acc.roles = roles.map((name, i) => ({ id: `role-${i + 1}`, name, description: 'できる仕事', evidence: EV }));
   fs.writeFileSync(ip, JSON.stringify(d, null, 2));
 };
 const run = (...a) => { if (a[0] === 'accounts') syncRoles(a[2]); const r = runRaw(...a); return { ...r, stdout: r.stdout + r.stderr, out: r.stdout, err: r.stderr }; };
@@ -72,7 +72,7 @@ const infoBase = () => ({
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/home') }, facts: [], elements: [] },
     アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [] },
-    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], caseScreens: [] },
+    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k) => ({ id: nid('c'), name: `${k}(注文の一覧)`, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
       kinds: [],
@@ -196,7 +196,7 @@ try {
   check('accounts は「A か B」の呼び名を役割ごとの利用者(店員と店長)で、呼び名「店員」を店員の利用者で引ける形を合格にし、ID とパスワードを出さない', acc0.status === 0 && noValues(acc0.stdout), acc0.stdout);
   check('accounts - は md を渡さない形で、呼び名を見ずに合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
   // アカウント.roles は、users.env の役割と 1 行ずつ揃う(行が足りないときと、users.env にない行があるときは出す)。
-  const rolesOnly = (names) => (d) => { d.categories.アカウント.roles = names.map((name, i) => ({ id: `role-${i + 1}`, name, canDo: '注文を扱う', evidence: EV })); };
+  const rolesOnly = (names) => (d) => { d.categories.アカウント.roles = names.map((name, i) => ({ id: `role-${i + 1}`, name, description: '注文を扱う', evidence: EV })); };
   const rShort = run('accounts', '-', wi('info/準備情報-役割-足りない.json', rolesOnly(['店員'])));
   check('accounts は users.env の役割(店長)の行が アカウント.roles にないと出す', rShort.status === 1 && /アカウント\.roles に、secrets\/users\.env の役割「店長」の行が 0 行ある/.test(rShort.stdout), rShort.stdout);
   const rExtra = run('accounts', '-', wi('info/準備情報-役割-多い.json', rolesOnly(['店員', '店長', '誰か'])));
@@ -1252,7 +1252,13 @@ try {
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
   const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
-  // 画面の一覧(画面.screens)は準備情報に持たないので、準備情報のほかの URL のテストは求めない
+  // 画面の一覧(画面.screens)の url も、:名前 を持たないものは、ログインの 2 つのパスと同じに、合格したテストを求める
+  const sInfo = wi('info/準備情報-パス-画面.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; d.categories.画面.screens = [scr('部屋の詳細', '/app/rooms/:id'), scr('備品の一覧', '/app/items')]; });
+  w('work/results/prep/report-paths-画面.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed']]));
+  const ps = run('paths', 'work/results/prep/report-paths-画面.json', sInfo);
+  check('paths は、画面.screens の url のテストがないときに出し、:名前 を持つ url は求めない', ps.status === 1 && /\/app\/items: 群「/.test(ps.stdout) && !ps.stdout.includes(':id'), ps.stdout);
+  w('work/results/prep/report-paths-画面-合格.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed'], [[PG, '/app/items を開ける'], 'passed']]));
+  check('paths は、画面.screens の url のテストも合格していれば合格にする', run('paths', 'work/results/prep/report-paths-画面-合格.json', sInfo).status === 0, run('paths', 'work/results/prep/report-paths-画面-合格.json', sInfo).stdout);
   check('paths は引数が足りないと 2', run('paths', 'work/results/prep/report-paths.json').status === 2);
   const SIX = '作成: 値なしの行を作らない(値なしを許す列が、主キーと確かめに使う列とほかの必須の列のほかにない)';
   w('work/results/prep/report-crud-6.json', report([...CRUD.map((t) => [[G, t], 'passed']), [[G, SIX], 'passed']]));
