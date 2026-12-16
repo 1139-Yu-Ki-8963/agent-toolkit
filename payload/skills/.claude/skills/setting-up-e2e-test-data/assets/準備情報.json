@@ -114,7 +114,7 @@
         {
           "id": "role-1",
           "name": "店員",
-          "canDo": "注文の一覧を見て、注文を受け付ける",
+          "description": "注文の一覧を見て、注文を受け付ける",
           "evidence": [
             {
               "source": {
@@ -127,7 +127,7 @@
         {
           "id": "role-2",
           "name": "店長",
-          "canDo": "店員の仕事に加えて、注文を取り消せる",
+          "description": "店員の仕事に加えて、注文を取り消せる",
           "evidence": [
             {
               "source": {
@@ -179,6 +179,7 @@
           ]
         }
       ],
+      "screens": [],
       "caseScreens": []
     },
     "画面の部品": {

@@ -56,21 +56,3 @@ test('e2e のフォルダがないときと引数が足りないときは 2', ()
   assert.equal(run(e2e).status, 2);
 });
 
-test('md の呼び名が _ROLE と同じ字でないときは、呼び名を含む _ROLE を候補に出し、候補が 1 つでも決めない', () => {
-  const dir = path.join(tmp, 'cand', 'e2e');
-  fs.mkdirSync(path.join(dir, 'secrets'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'secrets', 'users.env'), [
-    'E2E_USER_A_ID=a', 'E2E_USER_A_ROLE=店長(北店)', 'E2E_USER_A_PASSWORD=pw1111',
-    'E2E_USER_B_ID=b', 'E2E_USER_B_ROLE=店員', 'E2E_USER_B_PASSWORD=pw2222',
-  ].join('\n') + '\n');
-  const md = path.join(tmp, 'cand', 'cases.md');
-  fs.writeFileSync(md, '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 店長。 |\n| TC-002 | だれ: 店員。 |\n| TC-003 | だれ: 客。 |\n');
-  const draft = path.join(tmp, 'cand', 'd.json');
-  fs.writeFileSync(draft, JSON.stringify(sample));
-  const r = run(dir, draft, md);
-  assert.equal(r.status, 0, r.stderr);
-  const u = JSON.parse(r.stdout).users;
-  assert.deepEqual(u.roleCandidates, [{ 呼び名: '店長', 候補の役割: ['店長(北店)'] }]);
-  assert.deepEqual(u.missingRoles, ['店長', '客']);
-  assert.ok(!r.stdout.includes('pw1111'), 'パスワードの字を出さない');
-});

@@ -7,14 +7,23 @@
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]
 // where は [{ "file": "<作業フォルダからの相対パス(絶対パスと「..」は外れ)>", "line": <1 から始まる行番号>, "text": "<直す場所の言い回し>" }] の配列(1 件以上)とする。facts.js が、file がその作業フォルダにあり、line がその行数以内かを確かめる。このスクリプトは、text が「最悪」「見本」「確かめていない」「未確認」を持たないかを確かめる(file のパスの中は確かめない)。line は、切り替えを組み込む前の元のファイルの行とする。
 // 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「進展なし: texts を 2 回直しても外れた」を出して終了コード 1 で終わる。合うと数を消す。
-// texts.json の形: { "fixes": [{ "no": 1, "title", "expected"(下書きの expectedCandidates から選ぶ), "fix", "where" }](actual と frameLabel は、下書きの measured から measured-text.js が書く), "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }] }。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
+// texts.json の形: { "fixes": [{ "no": 1, "trouble"(困りごと), "form"(下書きの forms の候補のどれか 1 つと字が全部同じ言い回し), "fix", "where" }](題 title と本来の表示 expected は、下書きの titleHead と expectedHead に trouble と form をつないで、このスクリプトが組み立てる。actual は下書きの measured から measure-breaks.js が書いたもの、frameLabel は下書きの measured.label から書く), "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }]。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
 // draft.json と同じフォルダに photos.json があり、その fixes.<番号>.frames が 0 の直すところは、frameLabel を空でよいとする(photo.frames が空でないのに写真で枠が描けなかったとき)。photos.json がないときは、photo.frames が空の直すところだけが空でよい。
 // 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)、1 は直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、3 は決まらない(texts.json に文字列「決まらない」がある。標準出力に「決まらない: <道>」を 1 行ずつ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 文の欄を確かめられない(…)」と「ユーザーが次にすること: 」の 2 行)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { checkFacts, finish, soften } = require('./facts.js');
-const { formsOf, frameLabelOf, assembleTitle, assembleExpected, FIX_WORDS } = require('./measured-text.js');
+
+// 測った向きを直す語。fix は、測った向き(下書きの measured.direction)の語を 1 つ以上持つ(英字は大文字と小文字を区別しない)。右と横は幅の語、下と縦は高さの語、右と下と、横と縦は、両方の語のどれか。向きを持たない崩れ(direction が null)は確かめない。
+const WIDTH_WORDS = ['width', 'white-space', 'overflow-wrap', 'word-break', 'text-overflow', 'overflow-x', '幅', '折り返', '切り詰'];
+const HEIGHT_WORDS = ['height', 'overflow-y', 'line-clamp', '高さ', '行数'];
+const FIX_WORDS = { 横: WIDTH_WORDS, 右: WIDTH_WORDS, 縦: HEIGHT_WORDS, 下: HEIGHT_WORDS, 横と縦: WIDTH_WORDS.concat(HEIGHT_WORDS), 右と下: WIDTH_WORDS.concat(HEIGHT_WORDS) };
+// 赤い枠が囲んでいる所の、画面の文字による呼び名(下書きの measured.label)。呼び名がないときは、空の文字列。
+const frameLabelOf = fix => (fix && fix.measured && fix.measured.label) || '';
+// 題は「<titleHead>、<trouble>」、本来の表示は「<expectedHead><form>。」とする。titleHead と expectedHead は、measure-breaks.js が下書きに書いたもの、trouble と form は、AI が texts.json に書いたもの。
+const assembleTitle = (titleHead, trouble) => titleHead + '、' + trouble;
+const assembleExpected = (expectedHead, form) => expectedHead + form + '。';
 
 // 直すところの文の欄は、AI が書く 4 つ(困りごと trouble、本来の表示の言い回し form(下書きの forms から選ぶ)、直し方 fix、直す場所 where)だけとする。題 title(「<titleHead>、<trouble>」)と本来の表示 expected(「<expectedHead><言い回し>。」)は、このスクリプトが組み立て、実際の表示 actual と titleHead と forms は、下書きにスクリプトが書いたものを使い、赤い枠が囲んでいる所 frameLabel は、下書きの measured.label から書く。
 const TEXTS = { fixes: ['trouble', 'form', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
@@ -79,7 +88,8 @@ function review(draft, report, photos, index) {
         }
         if (part === 'fixes' && k === 'form') {
           const draftFix = (draft.fixes || []).find(d => d.no === x.no) || {};
-          const cands = Array.isArray(draftFix.forms) ? draftFix.forms : formsOf(draftFix.kind);
+          const cands = Array.isArray(draftFix.forms) ? draftFix.forms : [];
+          // 候補は、下書きの forms の 1 つ 1 つ。候補が 2 つ以上の組でも、言い回しのどれか 1 つと字が全部同じなら通し、組の言い回しをつないだ 1 つの字とは比べない。
           if (!cands.includes(v)) add(at, NAMES.form + 'が、候補(' + cands.map(c => '「' + c + '」').join('、') + ')のどれとも同じ字でない(候補から選び、そのままの字で書く)');
         }
         if (part === 'fixes' && k === 'trouble') {
@@ -207,4 +217,4 @@ function main(args) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { TEXTS, review, build };
+module.exports = { TEXTS, review, build, FIX_WORDS, frameLabelOf, assembleTitle, assembleExpected };

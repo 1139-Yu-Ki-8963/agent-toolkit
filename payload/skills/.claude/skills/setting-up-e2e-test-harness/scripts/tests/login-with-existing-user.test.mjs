@@ -90,14 +90,14 @@ test('パスワードの欄のフォームがあるときは、隠し項目と C
   const server = await listen(t, (req, res) => readBody(req, (body) => {
     const cookie = req.headers.cookie ?? '';
     if (req.method === 'GET' && req.url === '/login') {
-      res.setHeader('set-cookie', 'sid=abc; Path=/');
+      res.setHeader('set-cookie', 'SID=abc; Path=/');
       res.setHeader('content-type', 'text/html');
       res.end('<form action="/session" method="post"><input type="hidden" name="token" value="t&amp;1"><input name="username"><input type="password" name="password"></form>');
       return;
     }
     if (req.method === 'POST' && req.url === '/session') {
       posted = { type: req.headers['content-type'], params: new URLSearchParams(body) };
-      const good = cookie.includes('sid=abc') && posted.params.get('token') === 't&1' && posted.params.get('password') === 'pw-secret-1';
+      const good = cookie.includes('SID=abc') && posted.params.get('token') === 't&1' && posted.params.get('password') === 'pw-secret-1';
       res.statusCode = 302;
       res.setHeader('location', good ? '/home' : '/login');
       res.end();
@@ -120,6 +120,31 @@ test('パスワードの欄のフォームがあるときは、隠し項目と C
   const ng = await run(e2e, 'BAD', `${base}/session`, 'username', 'password', `${base}/login`);
   assert.equal(ng.status, 1);
   assert.deepEqual(lines(ng), ['302', '形: フォーム', 'ログイン: できなかった']);
+  server.close();
+});
+
+test('送った値が合わず、ログインの画面が 200 でもう一度返るときは、200 を出してログインできなかったとする', async (t) => {
+  const page = '<form action="/session" method="post"><input type="hidden" name="token" value="t&amp;1"><input name="username"><input type="password" name="password"></form>';
+  const server = await listen(t, (req, res) => readBody(req, (body) => {
+    if (req.method === 'GET' && req.url === '/login') { res.setHeader('set-cookie', 'SID=abc; Path=/'); res.setHeader('content-type', 'text/html'); res.end(page); return; }
+    if (req.method === 'POST' && req.url === '/session') {
+      const good = (req.headers.cookie ?? '').includes('SID=abc') && new URLSearchParams(body).get('password') === 'pw-secret-1';
+      if (good) { res.statusCode = 302; res.setHeader('location', '/home'); res.end(); return; }
+      res.setHeader('content-type', 'text/html');
+      res.end(page);
+      return;
+    }
+    res.setHeader('content-type', 'text/html');
+    res.end('<h1>home</h1>');
+  }));
+  if (!server) return;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const ng = await run(e2e, 'BAD', `${base}/session`, 'username', 'password', `${base}/login`);
+  assert.equal(ng.status, 1);
+  assert.deepEqual(lines(ng), ['200', '形: フォーム', 'ログイン: できなかった']);
+  const ok = await run(e2e, 'STAFF', `${base}/session`, 'username', 'password', `${base}/login`);
+  assert.equal(ok.status, 0);
+  assert.deepEqual(lines(ok), ['302', '形: フォーム', 'ログイン: できた']);
   server.close();
 });
 

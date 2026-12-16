@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -75,6 +76,15 @@ function makeCtx(tmp, values) {
 const s = (name) => path.join(skillDir(), 'scripts', name);
 const T = (c) => ['--tmp', c.tmp];
 
+// 準備の一式(target.json の kitDir)の準備情報の役割の呼び名を、読点で並べた 1 行にする。ないときは「なし」
+const rolesOfKit = (c) => {
+  try {
+    const kit = readJson(c.tmpFile('target.json')).kitDir;
+    const roles = createRequire(import.meta.url)(path.join(HERE, 'screen-user.js')).rolesOf(path.resolve(String(kit)));
+    return roles.length ? roles.join('、') : 'なし';
+  } catch { return 'なし'; }
+};
+
 // ---- step の定義(assets/進め役/流れ.md の 19 個) ----
 // script: 実行するスクリプト。args: 引数。read: 標準出力から値を決める。next: 終了コードごとの次の step か、(ctx, 結果, JSON) から次の step を返す関数(undefined は中止)
 
@@ -105,8 +115,8 @@ export const STEPS = {
     read: (c, r) => {
       if (r.status === 0) c.dropCalled('4-4');
       if (r.status === 4) c.callAdjust('4-4', r.stdout);
-      // 画面を開く利用者で画面を開けないときは、調べて合わせずに利用者を聞く(step 6-8)。理由の行を「測る前に止まった理由」にする
-      if (r.status === 5) c.callAdjust('4-4', r.stdout);
+      // 画面を開く利用者で画面を開けないときは、調べて合わせずに利用者を聞く(step 6-8)。理由の行を「測る前に止まった理由」にし、選べる役割の一覧を値に持つ
+      if (r.status === 5) { c.callAdjust('4-4', r.stdout); c.set('選べる役割の一覧', rolesOfKit(c)); }
     },
     next: { 0: '4-5', 4: '6-4', 5: '6-8' },
   },

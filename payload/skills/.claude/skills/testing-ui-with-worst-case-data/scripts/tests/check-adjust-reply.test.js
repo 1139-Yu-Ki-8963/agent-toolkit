@@ -87,3 +87,14 @@ test('使う人の答えで利用者を変えた直後は、1 回だけ「点検
   put(d, 'adjust-reply.txt', PASS);
   assert.equal(json(run(d)).result, '合格');
 });
+
+test('「続け方を聞く」は、準備情報に役割があるときだけ、使う人が選べる役割の呼び名の一覧を欄 roles に持つ', () => {
+  const want = '結果: 合格\n変えた差し込み口: なし\n調べたこと: 店員では開けない\n変えたい利用者: 店長\n';
+  const d = tmp(want);
+  const kit = path.join(root, 'kit' + (n++));
+  fs.mkdirSync(path.join(kit, 'info'), { recursive: true });
+  put(path.join(kit, 'info'), '準備情報.json', { categories: { アカウント: { roles: ['店員', '店長'].map((name, i) => ({ id: 'role-' + (i + 1), name, canDo: 'x', evidence: [] })) } } });
+  put(d, 'target.json', { kitDir: kit });
+  assert.deepEqual(json(run(d)).roles, ['店員', '店長']);
+  assert.equal('roles' in json(run(tmp(want))), false);
+});

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-masked.mjs が、伏せる形のどれでも見張りの値(Sentinel か Fake で始まる字)を出力に出さず、伏せない形を残し、出力の形と --lines、--grep、--stdin、--secrets の扱いと、秘密の値を持つファイルを断ることを確かめる。setting-up-e2e-test-harness と setting-up-e2e-test-data の同じ名前のスクリプトと同じ中身を持つ
+// 目的: read-masked.mjs が、伏せる形のどれでも見張りの値(Sentinel か Fake で始まる字)を出力に出さず、伏せない形を残し、出力の形と --lines、--grep、--stdin、--secrets の扱いと、秘密の値を持つファイルを断ることを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -340,4 +340,42 @@ test('2 周目は、変数の名前(E2E_USER_ADMIN_PASSWORD)と . でつない�
   const { lines } = maskLines('"passwordVar": "E2E_USER_ADMIN_PASSWORD"\nconst p = process.env.E2E_USER_ADMIN_PASSWORD;\npassword: process.env.PW_X\nfoo(process.env.PW_X)\n');
   assert.equal(lines[1], 'const p = process.env.E2E_USER_ADMIN_PASSWORD;');
   assert.equal(lines[3], 'foo(process.env.PW_X)');
+});
+
+// パスワードの語を持つ式と比べる文字列を、同じ値がファイルのほかの所になくても伏せる形(js、py、java、txt、sql、md の 6 種)
+for (const [ext, left, right, role] of [
+  ['js', `if (req.user.password === '${S1}') ok();`, `if ('${S2}' !== req.user.password) ok();`, "if (user.role === 'admin') ok();"],
+  ['py', `if user.password == "${S1}":`, `if "${S2}" != user.password:`, 'if user.role == "admin":'],
+  ['java', `if (user.password.equals("x") || password == "${S1}") ok();`, `if ("${S2}" != password) ok();`, 'if (user.role == "admin") ok();'],
+  ['txt', `password == '${S1}' のとき通す`, `'${S2}' eq password のとき通す`, "role == 'admin' のとき通す"],
+  ['sql', `SELECT * FROM users WHERE password <> '${S1}';`, `SELECT * FROM users WHERE '${S2}' != password;`, "SELECT * FROM users WHERE role != 'admin';"],
+  ['md', `- 条件: \`user.password === '${S1}'\``, `- 条件: \`'${S2}' !== user.password\``, "- 条件: `user.role === 'admin'`"],
+]) {
+  test(`${ext}: パスワードの語を持つ式と比べる文字列は、記号の右にあっても左にあっても、値だけを伏せる`, () => {
+    const r = run(write(`cmp/a.${ext}`, `${left}\n${right}\n${role}\n`));
+    assert.equal(r.status, 0, r.stdout);
+    quiet(r);
+    assert.ok(lineOf(r, 1).includes(MASK), `右側の文字列を伏せる: ${lineOf(r, 1)}`);
+    assert.ok(lineOf(r, 2).includes(MASK), `左側の文字列を伏せる: ${lineOf(r, 2)}`);
+    assert.equal(lineOf(r, 3), role, 'パスワードの語を持たない式と比べる文字列は残す');
+    assert.ok(/(===|!==|==|!=|<>|eq)/.test(lineOf(r, 1) + lineOf(r, 2)), '比べる記号は残す');
+  });
+}
+
+test('比べる記号と := を値として伏せず、文字列でない相手と空の文字列とエラーの文言は伏せない', () => {
+  for (const ext of ['js', 'txt']) {
+    const r = run(write(`cmp2/a.${ext}`, [
+      'if (password == input) ok();',
+      "if (password === '') ok();",
+      "if (password === 'Wrong value here') throw new Error('bad');",
+      `password := "${S1}"`,
+      `if (pw !== '${S2}') ok();`,
+    ].join('\n')));
+    quiet(r);
+    assert.equal(lineOf(r, 1), 'if (password == input) ok();');
+    assert.equal(lineOf(r, 2), "if (password === '') ok();");
+    assert.equal(lineOf(r, 3), "if (password === 'Wrong value here') throw new Error('bad');");
+    assert.equal(lineOf(r, 4), `password := "${MASK}"`);
+    assert.equal(lineOf(r, 5), `if (pw !== '${MASK}') ok();`);
+  }
 });

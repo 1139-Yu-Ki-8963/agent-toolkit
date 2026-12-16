@@ -4,7 +4,7 @@
 // 読むもの: <一時フォルダ>/target.json の serverScripts(作業フォルダからの相対パスの一覧)と kitDir、--menu のファイル、<準備の一式のフォルダ>/info/準備情報.json の役割の名前(screen-user.js の rolesOf)。ファイルは、read-masked.mjs を --secrets <準備の一式のフォルダ> で呼んで読む。名前が .env で始まるファイルと secrets/ の下のファイルは、読まない
 // 書くもの: <一時フォルダ>/role-evidence.json と標準出力に、同じ JSON { base, files, candidates: [{ file, line, quote, evidenceFile, reason }] }(base は作業フォルダの絶対パス、files は読んだファイルの base からの相対パス、evidenceFile は根拠の欄 file に書くパス)
 // 終了コード: 0 は書いた(候補が 0 件のこともある)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 使い方: node find-role-evidence.js --tmp <一時フォルダ> [--menu <ファイル>]... [--root <作業フォルダ>] [--kit <準備の一式のフォルダ>]
+// 使い方: node list-role-evidence.js --tmp <一時フォルダ> [--menu <ファイル>]... [--root <作業フォルダ>] [--kit <準備の一式のフォルダ>]
 // 候補にする行: (1) 条件の行で権限の語(role、permission、admin、権限 など)を持つ行、(2) 準備情報の役割の名前を字のまま持つ行、(3) 権限の語と確かめの語を 1 つの名前に持つ行(requireLogin、hasRole など)
 // 候補にしない行: コメント、読み込みの行、定義の行、伏せた字(<パスワードの字>)かパスワードの語を持つ行、4 文字に足りない行
 'use strict';
@@ -13,7 +13,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { rolesOf } = require('./screen-user.js');
 
-const USAGE = '使い方: node find-role-evidence.js --tmp <一時フォルダ> [--menu <メニューの定義のファイル>]... [--root <作業フォルダ>] [--kit <準備の一式のフォルダ>]\n';
+const USAGE = '使い方: node list-role-evidence.js --tmp <一時フォルダ> [--menu <メニューの定義のファイル>]... [--root <作業フォルダ>] [--kit <準備の一式のフォルダ>]\n';
 const OUT_FILE = 'role-evidence.json';
 const MASK = '<パスワードの字>';
 const SECRET_FILE = /(^|\/)secrets\/|(^|\/)\.env[^/]*$|\.env$|\.pgpass$/;
@@ -90,10 +90,10 @@ function main(argv) {
   const opt = { menu: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const k = argv[i];
-    if (!['--tmp', '--root', '--kit', '--menu'].includes(k) || argv[i + 1] === undefined || (k !== '--menu' && opt[k] !== undefined)) { process.stderr.write(USAGE + '理由: find-role-evidence.js の呼び出しの形が違う\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
+    if (!['--tmp', '--root', '--kit', '--menu'].includes(k) || argv[i + 1] === undefined || (k !== '--menu' && opt[k] !== undefined)) { process.stderr.write(USAGE + '理由: list-role-evidence.js の呼び出しの形が違う\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
     if (k === '--menu') opt.menu.push(argv[i + 1]); else opt[k] = argv[i + 1];
   }
-  if (!opt['--tmp']) { process.stderr.write(USAGE + '理由: find-role-evidence.js に --tmp がない\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
+  if (!opt['--tmp']) { process.stderr.write(USAGE + '理由: list-role-evidence.js に --tmp がない\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
   const tmp = path.resolve(opt['--tmp']), base = path.resolve(opt['--root'] || process.cwd());
   try {
     let target;

@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// 目的: find-role-evidence.js のテスト。サーバー側のスクリプトとメニューの定義から、権限の判定の行を、ファイルと行と引用と理由の組で出すこと、候補にしない行(コメント、読み込み、定義、伏せた字かパスワードの語を持つ行、4 文字に足りない行)を出さないこと、秘密のファイルを読まないこと、一時フォルダと標準出力に同じ JSON を出すことを確かめる。
+// 目的: list-role-evidence.js のテスト。サーバー側のスクリプトとメニューの定義から、権限の判定の行を、ファイルと行と引用と理由の組で出すこと、候補にしない行(コメント、読み込み、定義、伏せた字かパスワードの語を持つ行、4 文字に足りない行)を出さないこと、秘密のファイルを読まないこと、一時フォルダと標準出力に同じ JSON を出すことを確かめる。
 // 引数: なし(node で直接実行する)
-// 読むもの: scripts/find-role-evidence.js、scripts/read-masked.mjs
+// 読むもの: scripts/list-role-evidence.js、scripts/read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
-// 使い方: node find-role-evidence.test.js
+// 使い方: node list-role-evidence.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const F = require('../find-role-evidence.js');
+const F = require('../list-role-evidence.js');
 
-const SCRIPT = path.join(__dirname, '..', 'find-role-evidence.js');
-const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'find-role-evidence-test-'));
+const SCRIPT = path.join(__dirname, '..', 'list-role-evidence.js');
+const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'list-role-evidence-test-'));
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + String(e.message).split('\n')[0] + ')\n'); } }
 const w = (rel, text) => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };

@@ -1,12 +1,10 @@
 #!/usr/bin/env node
-// 目的: 画面を開く利用者(役割の呼び名)を、AI の読みでなくスクリプトで固定する。初めの値は、準備情報の役割の一覧を上から順に問うた答え(kit.json の authState.roleAnswers)で決め、変えるのは、使う人が step 6-8 でかぎかっこに入れて名指ししたときだけとする。すべての流れが合格したら、開けた役割と根拠を、一時フォルダの 開く役割.json に作り(--save。利用者が役割の名前のときだけ)、save-adapter.mjs が screens/<画面>/開く役割.json に写して、次の実行の初めの値にする。
-// 引数: --kit <準備の一式のフォルダ> --tmp <一時フォルダ> [--named <使う人の回答の文>](利用者を決めて <一時フォルダ>/screen-user.json に書く) か、--save --kit <準備の一式のフォルダ> --tmp <一時フォルダ>(開く役割.json を一時フォルダに作る)
-// 読むもの: <準備の一式のフォルダ>/info/準備情報.json の categories.アカウント.roles、<準備の一式のフォルダ>/screens/<画面>/開く役割.json、<一時フォルダ> の kit.json(authState)、target.json(componentName)
-// 書くもの: <一時フォルダ>/screen-user.json({ "role", "source": "ユーザーの指定" か "前の実行" か "初めの値", "evidence"? })。--save は <一時フォルダ>/開く役割.json(利用者が「最初の利用者」のときは作らず、標準出力に「対象外: …」の行)
-// 終了コード: 0 は決めた(標準出力に screen-user.json の中身)か書いた、2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 使い方: node screen-user.js --list --kit <e2e>(準備情報の役割を「役割: <呼び名>」の行で出す)
-//         node screen-user.js --kit <e2e> --tmp <一時フォルダ> [--named "<回答の文>"]
-//         node screen-user.js --save --kit <e2e> --tmp <一時フォルダ>
+// 目的: 画面を開く利用者(役割の呼び名)を、AI の読みでなくスクリプトの関数で固定する。コマンドの引数は持たず、ほかのスクリプトが require で読み込む関数だけを持つ。初めの値は、準備情報の役割の一覧を上から順に問うた答え(kit.json の authState.roleAnswers)で決め、変えるのは、使う人が step 6-8 の答えで、かぎかっこに入れて名指ししたときだけとする(applyNamed。make-adjust-prompt.js が呼ぶ)。最初に確かめ(make-db-tests.js)を通った利用者は、fixedRole が一時フォルダの screen-user.json に控える。
+// 引数: なし(ライブラリ)
+// 読むもの: <準備の一式のフォルダ>/info/準備情報.json の categories.アカウント.roles、<準備の一式のフォルダ>/screens/<画面>/開く役割.json、<一時フォルダ> の kit.json(authState)、target.json(componentName)、screen-user.json
+// 書くもの: <一時フォルダ>/screen-user.json({ "role", "source": "ユーザーの指定" か "前の実行" か "初めの値", "evidence"? })。fixedRole と applyNamed だけが書く。開く役割.json は書かない(roleRecord が中身を返し、save-adapter.mjs が一時フォルダに作る)
+// 終了コード: なし(ライブラリ)
+// 使い方: const { rolesOf, previousRole, decideInitial, valueOf, namedRole, decideUser, fixedRole, applyNamed, roleRecord } = require('./screen-user.js');
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,10 +14,6 @@ const FIRST_USER = '最初の利用者';
 const ROLE_FILE = 'screens/<画面>/開く役割.json';
 const ROLE_NAME = '開く役割.json';
 const ANSWERS = ['はい', 'いいえ', '決まらない'];
-const USAGE = '使い方: node screen-user.js --kit <準備の一式のフォルダ> --tmp <一時フォルダ> [--named <回答の文>] か、node screen-user.js --save --kit <準備の一式のフォルダ> --tmp <一時フォルダ>\n';
-
-class Stop extends Error { constructor(reason, next) { super(reason); this.reason = reason; this.next = next; } }
-const stop = (reason, next) => { throw new Stop(reason, next); };
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 
 // 準備情報の役割の名前の一覧(新しい形の一式だけ。ないときは空)。
@@ -81,49 +75,27 @@ function fixedRole(tmp, kitDir, kit) {
   return d.role;
 }
 
-// 開く役割.json を、一時フォルダに作る(準備の一式へは、save-adapter.mjs が、ほかのファイルと同じく比べてから写す)。画面を開く利用者が役割の名前のときだけ作り、「最初の利用者」のときは作らない(null を返す)。
-function save(kitDir, tmp) {
+// 使う人の回答の文の、かぎかっこの中の字が役割の呼び名と全部同じときだけ、その役割を画面を開く利用者として一時フォルダの screen-user.json に書き、決めた中身を返す。当たる呼び名がないときは、何も書かずに null を返す。
+function applyNamed(kitDir, tmp, text) {
+  const hit = namedRole(text, rolesOf(kitDir));
+  if (!hit) return null;
+  const out = { role: hit, source: 'ユーザーの指定' };
+  fs.writeFileSync(path.join(tmp, 'screen-user.json'), JSON.stringify(out, null, 2) + '\n');
+  return out;
+}
+
+// 開く役割.json の中身({ screen, role, evidence? })を返す。ファイルは書かない(save-adapter.mjs が一時フォルダに作り、ほかのファイルと同じく比べてから screens/<画面>/ に写す)。画面を開く利用者が「最初の利用者」のときは null を返す。target.json か kit.json を読めないときは、理由を持つ Error を投げる。
+function roleRecord(kitDir, tmp) {
   const screen = screenOf(tmp);
-  if (!screen) stop('target.json の componentName を読めない(' + tmp + ')', 'step 3-2 のあとの一時フォルダを確かめてから、もう一度実行する。');
+  if (!screen) throw new Error('target.json の componentName を読めない(' + tmp + ')');
   const kit = readJson(path.join(tmp, 'kit.json')), fixed = readJson(path.join(tmp, 'screen-user.json'));
-  if (!kit || !kit.authState) stop('kit.json の authState を読めない(' + tmp + ')', 'step 4-2 のあとの一時フォルダを確かめてから、もう一度実行する。');
+  if (!kit || !kit.authState) throw new Error('kit.json の authState を読めない(' + tmp + ')');
   const role = fixed && fixed.role ? fixed.role : kit.authState.value;
   if (role === FIRST_USER) return null;
   const A = kit.authState;
   const own = Array.isArray(A.roleAnswers) ? A.roleAnswers.find(a => a && a.role === role && a.answer === 'はい' && a.evidence) : null;
   const evidence = fixed && fixed.source === 'ユーザーの指定' ? { source: 'ユーザーが step 6-8 で指定した利用者' } : own ? own.evidence : (fixed && fixed.evidence) || A.evidence;
-  const file = path.join(tmp, ROLE_NAME);
-  fs.writeFileSync(file, JSON.stringify(Object.assign({ screen, role }, evidence ? { evidence } : {}), null, 2) + '\n');
-  return file;
+  return Object.assign({ screen, role }, evidence ? { evidence } : {});
 }
 
-function main(argv) {
-  const opt = {};
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--save') opt.save = true;
-    else if (argv[i] === '--list') opt.list = true;
-    else if (['--kit', '--tmp', '--named'].includes(argv[i]) && argv[i + 1] !== undefined && opt[argv[i]] === undefined) opt[argv[i]] = argv[++i];
-    else { process.stderr.write(USAGE + '理由: screen-user.js の呼び出しの形が違う\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
-  }
-  if (opt.list && opt['--kit'] && !opt['--tmp'] && !opt.save && opt['--named'] === undefined) { process.stdout.write(rolesOf(path.resolve(opt['--kit'])).map(r => '役割: ' + r).join('\n') + '\n'); return 0; }
-  if (!opt['--kit'] || !opt['--tmp'] || (opt.save && opt['--named'] !== undefined) || opt.list) { process.stderr.write(USAGE + '理由: screen-user.js の呼び出しの形が違う\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
-  const kitDir = path.resolve(opt['--kit']), tmp = path.resolve(opt['--tmp']);
-  try {
-    if (opt.save) { const f = save(kitDir, tmp); process.stdout.write(f ? '書いた: ' + f.split(path.sep).join('/') + '\n' : '対象外: 画面を開く利用者が「' + FIRST_USER + '」\n'); return 0; }
-    const kit = readJson(path.join(tmp, 'kit.json'));
-    if (!kit || !kit.authState) stop('kit.json の authState を読めない(' + tmp + ')', 'step 4-2 のあとの一時フォルダを確かめてから、もう一度実行する。');
-    const d = decideUser({ kitDir, screen: screenOf(tmp), authState: kit.authState, named: opt['--named'] });
-    if (opt['--named'] !== undefined && d.source !== 'ユーザーの指定') stop('回答の文に、役割の呼び名と全部同じ字をかぎかっこに入れた利用者がない(' + rolesOf(kitDir).join('、') + ')', '利用者を「店長」のようにかぎかっこに入れて、もう一度答える。');
-    const out = Object.assign({ role: d.role, source: d.source }, d.evidence ? { evidence: d.evidence } : {});
-    fs.writeFileSync(path.join(tmp, 'screen-user.json'), JSON.stringify(out, null, 2) + '\n');
-    process.stdout.write(JSON.stringify(out) + '\n');
-    return 0;
-  } catch (e) {
-    if (e instanceof Stop) { process.stderr.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n'); return 2; }
-    process.stderr.write('理由: 画面を開く利用者を決められない(' + String(e.message).split('\n')[0] + ')\nユーザーが次にすること: 準備の一式と一時フォルダを確かめてから、もう一度実行する。\n');
-    return 2;
-  }
-}
-
-if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { FIRST_USER, ROLE_FILE, ROLE_NAME, previousRole, rolesOf, decideInitial, valueOf, namedRole, decideUser, fixedRole, save };
+module.exports = { FIRST_USER, ROLE_FILE, ROLE_NAME, previousRole, rolesOf, decideInitial, valueOf, namedRole, decideUser, fixedRole, applyNamed, roleRecord };

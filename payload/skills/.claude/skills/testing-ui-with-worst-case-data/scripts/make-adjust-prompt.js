@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 // 目的: 調べて合わせるサブエージェントに渡す委任の指示文を、リファレンス references/調べて合わせる.md の「委任の指示文」の章か「測る前の委任の指示文」の章のコードブロックの空欄に値を書き込んで作り、標準出力に出す。
-// 引数: --tmp <一時フォルダ> と、測る前の段から呼んだときは --called <測る前に呼んだ step> --stopped <測る前に止まった理由>、測る段から呼んだときは --failure <測るテストの失敗の 1 行目>。ユーザーが続け方を決めたときだけ --user-way <ユーザーが決めた続け方>
+// 引数: --tmp <一時フォルダ> と、測る前の段から呼んだときは --called <測る前に呼んだ step> --stopped <測る前に止まった理由>、測る段から呼んだときは --failure <測るテストの失敗の 1 行目>。ユーザーが続け方を決めたときだけ --user-way <ユーザーが決めた続け方>、使う人が step 6-8 の答えで利用者を変えたときだけ、答えの文を --named <回答の文> で渡す(かぎかっこの中の字が役割の呼び名と全部同じときに、その役割を画面を開く利用者として一時フォルダの screen-user.json に書く)
 // 読むもの: ../references/調べて合わせる.md、<一時フォルダ> の target.json、target-scan.json、db-run.json、failure.json、adjust-rounds.json と、failure.json、probe.json、adjust.json、adapter-notes.json の有無
-// 書くもの: 標準出力の指示文。<一時フォルダ> の adjust-rounds.json(使った pendingTell を消す)
-// 終了コード: 0 は指示文を出した、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
+// 書くもの: 標準出力の指示文。<一時フォルダ> の adjust-rounds.json(使った pendingTell を消す)。--named が役割に当たるときは <一時フォルダ> の screen-user.json
+// 終了コード: 0 は指示文を出した、5 は --named の回答の文に、役割の呼び名と全部同じ字をかぎかっこに入れた利用者がない(標準出力に「聞く: 画面を開く利用者」と「理由: <理由>」の 2 行。指示文は出さず、step 6-8 の質問をもう一度出す)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const SKILL = path.resolve(__dirname, '..');
+const screenUser = require('./screen-user.js');
 const posix = p => String(p).split(path.sep).join('/');
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
 // 測る前の段の step の番号。SKILL.md の step の番号を振り直したときは、ここも同じ番号に直す。
 const STAGE_READ_TARGET = '3-2', STAGE_DB_TESTS = '4-2', STAGE_NORMAL_ROW = '4-4', STAGE_PLAN = '4-9';
 
+class NoRole extends Error {}
 class Stop extends Error { constructor(reason, next) { super(reason); this.next = next; } }
 const stop = (reason, next) => { throw new Stop(reason, next || NEXT_CHECK); };
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { stop(path.basename(f) + ' を読めない(' + e.message.split('\n')[0] + ')', 'OS の一時フォルダを読めるかを確かめてから、もう一度実行する。'); } };
@@ -43,7 +45,7 @@ const has = (tmp, f) => (fs.existsSync(path.join(tmp, f)) ? 'ある' : 'ない')
 function main(argv) {
   const opt = {};
   for (let i = 0; i < argv.length; i += 2) {
-    if (!['--tmp', '--called', '--stopped', '--failure', '--user-way'].includes(argv[i]) || argv[i + 1] === undefined) stop('make-adjust-prompt.js の呼び出しの形が違う(' + argv[i] + ')', 'SKILL.md の step のコマンドの形で実行し直す。');
+    if (!['--tmp', '--called', '--stopped', '--failure', '--user-way', '--named'].includes(argv[i]) || argv[i + 1] === undefined) stop('make-adjust-prompt.js の呼び出しの形が違う(' + argv[i] + ')', 'SKILL.md の step のコマンドの形で実行し直す。');
     opt[argv[i].slice(2)] = argv[i + 1];
   }
   if (!opt.tmp) stop('make-adjust-prompt.js に --tmp がない', 'SKILL.md の step のコマンドの形で実行し直す。');
@@ -66,6 +68,12 @@ function main(argv) {
     const target = readJson(path.join(tmp, 'target.json'));
     kitDir = target.kitDir ? posix(path.resolve(String(target.kitDir))) : 'なし';
     layout = target.kitLayout;
+  }
+
+  // 使う人が利用者を名指ししたときは、その役割を screen-user.json に書く。当たる役割がないときは、指示文を出さずに聞き直す。
+  if (opt.named !== undefined && (kitDir === 'なし' || !screenUser.applyNamed(path.resolve(kitDir), tmp, opt.named))) {
+    const roles = kitDir === 'なし' ? [] : screenUser.rolesOf(path.resolve(kitDir));
+    throw new NoRole('回答の文に、役割の呼び名と全部同じ字をかぎかっこに入れた利用者がない(選べる役割: ' + (roles.join('、') || 'なし') + ')');
   }
 
   // 親の AI から伝えること。ユーザーが決めた続け方、記録の外れ(check-adjust-reply.js が残した pendingTell)、親の確かめで外れたことの順に選ぶ。
@@ -123,6 +131,7 @@ function main(argv) {
 if (require.main === module) {
   let code;
   try { code = main(process.argv.slice(2)); } catch (e) {
+    if (e instanceof NoRole) { process.stdout.write('聞く: 画面を開く利用者\n理由: ' + e.message + '\n'); process.exit(5); }
     const next = e instanceof Stop ? e.next : NEXT_CHECK;
     process.stderr.write('理由: ' + (e instanceof Stop ? e.message : '調べて合わせる委任の指示文を作れない(' + String(e.message).split('\n')[0] + ')') + '\nユーザーが次にすること: ' + next + '\n');
     code = 2;

@@ -32,7 +32,7 @@ const { tool } = require('./tool.js');
 const { e2ePath } = require('./e2e-path.js');
 const facts = require('./facts.js');
 const screenUser = require('./screen-user.js');
-const findRole = require('./find-role-evidence.js');
+const findRole = require('./list-role-evidence.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets');
 // 置き場のパスは assets/e2e-layout.json の定義から取る(末尾の / は除く)。
@@ -94,7 +94,7 @@ const FIRST_USER = '最初の利用者';
 const LOGIN_ID = 'ログインする利用者の ID';
 // 準備情報の役割の一覧を上から順に問うた答え(authState.roleAnswers)が、順と値と根拠で合うかの確かめ。初めの値(最初の「はい」の役割。全部「いいえ」か役割の一覧が空のときは「最初の利用者」)が authState.value と同じかも見る。「はい」より前の「決まらない」は、roleStop が先に止める。
 // 前の実行の 開く役割.json があるときは、その役割を値にし、roleAnswers を書かない。
-// どの答えも根拠を持ち、「はい」と「いいえ」の根拠は、一時フォルダの role-evidence.json(find-role-evidence.js の出力)の files から候補を選び直した組と、ファイルと行と引用のどれもが同じにする。
+// どの答えも根拠を持ち、「はい」と「いいえ」の根拠は、一時フォルダの role-evidence.json(list-role-evidence.js の出力)の files から候補を選び直した組と、ファイルと行と引用のどれもが同じにする。
 function roleExtra(A, layout, kitDir, tmp) {
   if (layout === '前の形' || !kitDir) return [];
   const roles = screenUser.rolesOf(kitDir);
@@ -119,22 +119,22 @@ function roleExtra(A, layout, kitDir, tmp) {
   used.forEach((a, i) => {
     if (!a || !a.evidence || (a.answer !== 'はい' && a.answer !== 'いいえ')) return;
     const ev = a.evidence;
-    if (!rec.list.some(c => c.file === normPath(ev.file) && c.line === ev.line && c.quote === String(ev.quote).trim())) out.push({ path: 'authState.roleAnswers[' + i + '].evidence', reason: '根拠 ' + ev.file + ':' + ev.line + ' が、find-role-evidence.js の候補(role-evidence.json の files から選び直した、ファイル、行、引用のどれもが同じ組)のどれとも同じでない(出た候補から選ぶ)' });
+    if (!rec.list.some(c => c.file === normPath(ev.file) && c.line === ev.line && c.quote === String(ev.quote).trim())) out.push({ path: 'authState.roleAnswers[' + i + '].evidence', reason: '根拠 ' + ev.file + ':' + ev.line + ' が、list-role-evidence.js の候補(role-evidence.json の files から選び直した、ファイル、行、引用のどれもが同じ組)のどれとも同じでない(出た候補から選ぶ)' });
   });
   return out;
 }
 const normPath = p => String(p).split('\\').join('/').replace(/^\.\//, '');
-// 一時フォルダの role-evidence.json(find-role-evidence.js の出力)の files から、候補を選び直す。target.json の serverScripts のファイルが files にあるかも見る。戻り値は { list } か { error }。
+// 一時フォルダの role-evidence.json(list-role-evidence.js の出力)の files から、候補を選び直す。target.json の serverScripts のファイルが files にあるかも見る。戻り値は { list } か { error }。
 function roleCandidates(tmp, kitDir) {
   const f = tmp ? path.join(tmp, findRole.OUT_FILE) : null;
   let rec;
-  try { rec = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return { error: findRole.OUT_FILE + ' を読めない(step 4-2 で find-role-evidence.js を実行して、画面を開ける役割の根拠の候補を出す)' }; }
-  if (!rec || typeof rec.base !== 'string' || !Array.isArray(rec.files)) return { error: findRole.OUT_FILE + ' の形が違う(base と files がない。find-role-evidence.js を実行し直す)' };
+  try { rec = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return { error: findRole.OUT_FILE + ' を読めない(step 4-2 で list-role-evidence.js を実行して、画面を開ける役割の根拠の候補を出す)' }; }
+  if (!rec || typeof rec.base !== 'string' || !Array.isArray(rec.files)) return { error: findRole.OUT_FILE + ' の形が違う(base と files がない。list-role-evidence.js を実行し直す)' };
   let target = null;
   try { target = JSON.parse(fs.readFileSync(path.join(tmp, 'target.json'), 'utf8')); } catch (e) { target = null; }
   const have = new Set(rec.files.map(normPath));
   const lack = (target && Array.isArray(target.serverScripts) ? target.serverScripts : []).map(s => normPath(path.relative(rec.base, path.resolve(rec.base, s)))).filter(s => !have.has(s));
-  if (lack.length) return { error: findRole.OUT_FILE + ' の files に、target.json の serverScripts のファイル(' + lack.join('、') + ')がない(find-role-evidence.js を実行し直す)' };
+  if (lack.length) return { error: findRole.OUT_FILE + ' の files に、target.json の serverScripts のファイル(' + lack.join('、') + ')がない(list-role-evidence.js を実行し直す)' };
   try { return { list: findRole.selectCandidates({ base: rec.base, files: rec.files, roles: screenUser.rolesOf(kitDir), kitDir }).candidates }; }
   catch (e) { return { error: '候補を選び直せない(' + String(e.message).split('\n')[0] + ')' }; }
 }

@@ -79,7 +79,7 @@ test('引数が足りないときは 2', () => {
 });
 
 // 役割の一覧(アカウント.roles)の書き直しと、役割の警告
-const roleRow = (name, canDo) => ({ id: 'x', name, canDo, evidence: [{ source: { file: 'README.md', line: 1 } }] });
+const roleRow = (name, description) => ({ id: 'x', name, description, evidence: [{ source: { file: 'README.md', line: 1 } }] });
 const withUsers = (s, roles, rows) => {
   fs.mkdirSync(path.join(s.e2e, 'secrets'), { recursive: true });
   fs.writeFileSync(path.join(s.e2e, 'secrets', 'users.env'), roles.map((r, i) => `E2E_USER_U${i}_ID=u${i}\nE2E_USER_U${i}_ROLE=${r}\nE2E_USER_U${i}_PASSWORD=Fake-pw-${i}000\n`).join(''));

@@ -47,7 +47,7 @@ function makeKit(name, o = {}) {
   return dir;
 }
 const ev = (file, line, quote) => ({ file, line, quote });
-// 準備の一式 kit1 の info/準備情報.json の 3 行目(役割の名前を持つ行)の全文。役割の答えの根拠の引用は、find-role-evidence.js の候補と同じ全文にする。
+// 準備の一式 kit1 の info/準備情報.json の 3 行目(役割の名前を持つ行)の全文。役割の答えの根拠の引用は、list-role-evidence.js の候補と同じ全文にする。
 const roleLine = () => fs.readFileSync(path.join(tmp, 'kit1', 'info', '準備情報.json'), 'utf8').split('\n')[2].trim();
 const goodKit = () => ({
   screenPath: { value: '/clients', evidence: ev('info/準備情報.json', 2, '"url": "/clients"') },
@@ -71,7 +71,7 @@ function setTmp(name, kit, db, opt) {
   const d = path.join(tmp, name);
   fs.mkdirSync(d, { recursive: true });
   if (kit) w(path.join(d, 'kit.json'), JSON.stringify(kit));
-  // find-role-evidence.js の出力(役割の答えの根拠の候補を選び直すための、読んだファイルの一覧)。
+  // list-role-evidence.js の出力(役割の答えの根拠の候補を選び直すための、読んだファイルの一覧)。
   if (!opt || opt.roleEvidence !== false) w(path.join(d, 'role-evidence.json'), JSON.stringify({ base: path.join(tmp, 'kit1'), files: ['info/準備情報.json'], candidates: [] }));
   if (db) w(path.join(d, 'kit-db.json'), JSON.stringify(db));
   // 1,000 件の状態の行の数を、本番の点検と同じ 1,000 行にするため。
@@ -378,7 +378,7 @@ try {
     const bad = goodKit(); bad.authState.roleAnswers[0].evidence = ev('info/準備情報.json', 2, '"url": "/clients"');
     const d2 = setTmp('r7b', bad, goodDb());
     const r = run(['--tmp', d2, '--kit', kit]);
-    assert.ok(/^外れ: authState\.roleAnswers\[0\]\.evidence: 根拠 info\/準備情報\.json:2 が、find-role-evidence\.js の候補/m.test(r.stdout), r.stdout);
+    assert.ok(/^外れ: authState\.roleAnswers\[0\]\.evidence: 根拠 info\/準備情報\.json:2 が、list-role-evidence\.js の候補/m.test(r.stdout), r.stdout);
     const part = goodKit(); part.authState.roleAnswers[0].evidence = ev('info/準備情報.json', 3, '"name": "管理者"');
     assert.ok(/^外れ: authState\.roleAnswers\[0\]\.evidence: 根拠 /m.test(run(['--tmp', setTmp('r7c', part, goodDb()), '--kit', kit]).stdout), '引用が行の一部だけのときは外れ');
     assert.ok(!/^外れ: authState/m.test(run(['--tmp', d, '--kit', kit]).stdout));

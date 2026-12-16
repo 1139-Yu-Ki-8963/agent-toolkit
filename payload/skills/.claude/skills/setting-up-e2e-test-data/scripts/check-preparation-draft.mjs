@@ -92,7 +92,7 @@ let roleWarnings = [];
       account.roles = sorted;
       fs.writeFileSync(draft, `${JSON.stringify(data, null, 2)}\n`);
     }
-    const unwritten = sorted.filter((x) => typeof x.canDo === 'string' && x.canDo.trim() === NOT_WRITTEN).map((x) => x.name);
+    const unwritten = sorted.filter((x) => typeof x.description === 'string' && x.description.trim() === NOT_WRITTEN).map((x) => x.name);
     if (unwritten.length > 0) {
       const hits = roleHits(path.dirname(path.resolve(e2e)), unwritten);
       roleWarnings = unwritten.filter((n) => hits.get(n).length > 0).map((n) => `警告: 役割「${n}」の できる仕事が「${NOT_WRITTEN}」だが、アプリのファイルに役割の名前がある(${hits.get(n).join('、')})`);

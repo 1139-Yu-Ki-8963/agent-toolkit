@@ -116,3 +116,27 @@ test('準備の一式のフォルダがないとき(target-scan.json の kit.ite
   assert.ok(r.stdout.includes('- 伏せて読むコマンド: node "' + skill + '/scripts/read-masked.mjs" <ファイル>...\n'), r.stdout);
   assert.ok(!r.stdout.includes('--secrets'), r.stdout);
 });
+
+test('--named は、かぎかっこの中の字が役割の呼び名と全部同じときだけ、その役割を screen-user.json に書いて指示文を出す', () => {
+  const d = tmp();
+  const kit = path.join(root, 'kit-named' + (n++));
+  fs.mkdirSync(path.join(kit, 'info'), { recursive: true });
+  put(path.join(kit, 'info'), '準備情報.json', { categories: { アカウント: { roles: ['店員', '店長'].map((name, i) => ({ id: 'role-' + (i + 1), name, canDo: 'x', evidence: [] })) } } });
+  put(d, 'target.json', { kitDir: kit, kitLayout: '新しい形', componentName: '注文' });
+  const r = run(['--tmp', d, '--failure', 'x', '--user-way', '画面を開く利用者を回答の役割に変えた', '--named', '利用者は「店長」にして']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'screen-user.json'), 'utf8')), { role: '店長', source: 'ユーザーの指定' });
+  assert.match(r.stdout, /- 親の AI から伝えること: ユーザーが決めた続け方: 画面を開く利用者を回答の役割に変えた\n/);
+});
+
+test('--named の回答の文に、役割の呼び名と全部同じ字のかぎかっこがないときは、終了コード 5 と「聞く:」「理由:」の 2 行を出し、指示文も screen-user.json も adjust-rounds.json も書かない', () => {
+  const d = tmp();
+  const kit = path.join(root, 'kit-named' + (n++));
+  fs.mkdirSync(path.join(kit, 'info'), { recursive: true });
+  put(path.join(kit, 'info'), '準備情報.json', { categories: { アカウント: { roles: [{ id: 'role-1', name: '店長', canDo: 'x', evidence: [] }] } } });
+  put(d, 'target.json', { kitDir: kit, kitLayout: '新しい形', componentName: '注文' });
+  const r = run(['--tmp', d, '--failure', 'x', '--named', '利用者は「店」にして']);
+  assert.equal(r.status, 5);
+  assert.equal(r.stdout, '聞く: 画面を開く利用者\n理由: 回答の文に、役割の呼び名と全部同じ字をかぎかっこに入れた利用者がない(選べる役割: 店長)\n');
+  assert.ok(!fs.existsSync(path.join(d, 'screen-user.json')) && !fs.existsSync(path.join(d, 'adjust-rounds.json')));
+});

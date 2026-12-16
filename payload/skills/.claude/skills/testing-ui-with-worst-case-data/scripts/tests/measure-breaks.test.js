@@ -448,12 +448,19 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     });
     await t('測った事実 measured は、label、direction、x、y、box、hidden(全文と見えている所の組。3 件まで)を持ち、切れるとき hidden を書く', () => {
       const clips = [1, 2, 3, 4].map(i => ({ full: '株式会社' + i, visible: '株式' }));
-      const d = M.decide(facts([['normal', 'worst', { hits: [H('切れる', 'body > p.a', [LONG], { axis: '横', amt: 40, cutXY: [40, 0], clips, boxes: [[0, 0, 120, 24]] })] }]]), doc, cfg);
+      const d = M.decide(facts([['normal', 'worst', { hits: [H('切れる', 'body > p.a', [LONG], { amt: 40, cutXY: [40, 0], clips, boxes: [[0, 0, 120, 24]] })] }]]), doc, cfg);
       const m = d.fixes[0].measured;
       assert.deepStrictEqual(Object.keys(m), ['label', 'direction', 'x', 'y', 'box', 'hidden']);
-      assert.deepStrictEqual([m.direction, m.x, m.y, m.box], ['横', 40, 0, { w: 120, h: 24 }]);
+      assert.deepStrictEqual([m.direction, m.x, m.y, m.box], ['右', 40, 0, { w: 120, h: 24 }]);
       assert.deepStrictEqual(m.hidden, clips.slice(0, 3));
-      assert.match(d.fixes[0].actual, /横に 40px 切れる、箱の大きさは幅 120px、高さ 24px、隠れた文字は、全文「株式会社1」のうち、見えているのは「株式」/);
+      assert.match(d.fixes[0].actual, /右に 40px 切れる、箱の大きさは幅 120px、高さ 24px、隠れた文字は、全文「株式会社1」のうち、見えているのは「株式」/);
+    });
+    await t('崩れの向きは、切れるでは右、下、右と下、枠の外に出るでは横、縦、横と縦になり、この 2 つの種類では null にならない', () => {
+      const dir = (kind, cutXY) => M.decide(facts([['normal', 'worst', { hits: [H(kind, 'body > p.a', [LONG], { amt: Math.max(...cutXY), cutXY })] }]]), doc, cfg).fixes[0].measured;
+      assert.deepStrictEqual([dir('切れる', [40, 0]).direction, dir('切れる', [0, 18]).direction, dir('切れる', [6, 18]).direction], ['右', '下', '右と下']);
+      assert.deepStrictEqual([dir('枠の外に出る', [8, 0]).direction, dir('枠の外に出る', [0, 5]).direction, dir('枠の外に出る', [8, 5]).direction], ['横', '縦', '横と縦']);
+      const m = dir('枠の外に出る', [8, 5]);
+      assert.deepStrictEqual([m.x, m.y], [8, 5]);
     });
     // 赤い枠を 1 件につき 3 か所までにして、写真を読めるようにするため。
     await t('赤い枠は、1 件につき 3 か所までにする', () => { const d = M.decide(facts([['normal', 'worst', { hits: [H('重なる', 'body > p', [], { locs: [[0], [1], [2], [3]] })] }]]), doc, cfg); assert.deepStrictEqual(d.fixes[0].photo.frames, [[0], [1], [2]]); });

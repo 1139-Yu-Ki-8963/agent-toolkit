@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: screen-user.js のテスト。役割の一覧を上から順に問うた答えから初めの値を決めること、かぎかっこの中が役割の呼び名と全部同じときだけ名指しに当てること、利用者の優先(名指し、前の実行、初めの値)、開く役割.json の書き出しを確かめる。
+// 目的: screen-user.js のテスト。役割の一覧を上から順に問うた答えから初めの値を決めること、かぎかっこの中が役割の呼び名と全部同じときだけ名指しの利用者を書くこと(applyNamed)、開く役割.json の中身を返しファイルは書かないこと(roleRecord)、コマンドの引数を持たないこと、最初に決めた利用者を screen-user.json に控えること。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/screen-user.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -62,31 +62,39 @@ t('利用者の優先は、名指し、前の実行の開く役割.json、初め
   assert.strictEqual(S.decideUser({ kitDir: kit, screen: '注文', authState: A, named: '「店」にして' }).role, '店長');
   assert.strictEqual(S.decideUser({ kitDir: kit, screen: '会員', authState: A, named: null }).role, '店員');
 });
-t('CLI: --tmp の screen-user.json に決めた役割を書き、--named が役割に当たらないときは終了コード 2、--save は一時フォルダに 開く役割.json を作り、準備の一式には書かない', () => {
+t('applyNamed は、かぎかっこの中の字が役割の呼び名と全部同じときだけ screen-user.json に役割を書き、当たらないときは何も書かず null を返す', () => {
+  const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
+  assert.strictEqual(S.applyNamed(kit, d, '「店」で'), null);
+  assert.ok(!fs.existsSync(path.join(d, 'screen-user.json')));
+  assert.strictEqual(S.applyNamed(kit, d, 'かぎかっこがない文'), null);
+  assert.deepStrictEqual(S.applyNamed(kit, d, '「店長」で'), { role: '店長', source: 'ユーザーの指定' });
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(d, 'screen-user.json'), 'utf8')), { role: '店長', source: 'ユーザーの指定' });
+});
+t('roleRecord は、開く役割.json の中身を返し、ファイルは書かない。名指しの利用者のときは、使う人が指定した根拠を持つ', () => {
   const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
   w(path.join(d, 'kit.json'), JSON.stringify({ authState: { value: '店員', evidence: { file: 'a', line: 1, quote: 'abcd' }, roleAnswers: ans(['店員', 'はい']) } }));
   w(path.join(d, 'target.json'), JSON.stringify({ componentName: '注文' }));
-  const run = args => spawnSync(process.execPath, [path.join(__dirname, '..', 'screen-user.js'), ...args], { encoding: 'utf8' });
-  const r = run(['--kit', kit, '--tmp', d]);
-  assert.strictEqual(r.status, 0, r.stderr);
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(d, 'screen-user.json'), 'utf8')), { role: '店員', source: '初めの値' });
-  const bad = run(['--kit', kit, '--tmp', d, '--named', '「店」で']);
-  assert.strictEqual(bad.status, 2); assert.ok(/^理由: /m.test(bad.stderr) && /^ユーザーが次にすること: /m.test(bad.stderr), bad.stderr);
-  assert.strictEqual(run(['--kit', kit, '--tmp', d, '--named', '「店長」で']).status, 0);
-  const s = run(['--save', '--kit', kit, '--tmp', d]);
-  assert.strictEqual(s.status, 0, s.stderr);
-  const saved = JSON.parse(fs.readFileSync(path.join(d, '開く役割.json'), 'utf8'));
-  assert.deepStrictEqual([saved.role, saved.screen], ['店長', '注文']);
-  assert.ok(!fs.existsSync(path.join(kit, 'screens', '注文', '開く役割.json')));
+  assert.deepStrictEqual(S.roleRecord(kit, d), { screen: '注文', role: '店員', evidence: { file: 'a', line: 1, quote: 'abcd' } });
+  S.applyNamed(kit, d, '「店長」で');
+  const named = S.roleRecord(kit, d);
+  assert.deepStrictEqual([named.role, named.screen, named.evidence.source], ['店長', '注文', 'ユーザーが step 6-8 で指定した利用者']);
+  assert.ok(!fs.existsSync(path.join(d, '開く役割.json')) && !fs.existsSync(path.join(kit, 'screens', '注文', '開く役割.json')));
 });
-t('開く役割.json は、利用者が役割の名前のときだけ一時フォルダに作る。「最初の利用者」のときは作らず「対象外」', () => {
+t('roleRecord は、利用者が「最初の利用者」のときは null を返し、target.json か kit.json を読めないときは Error を投げる', () => {
   const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
-  w(path.join(d, 'kit.json'), JSON.stringify({ authState: { value: S.FIRST_USER, evidence: { file: 'a', line: 1, quote: 'abcd' } } }));
+  assert.throws(() => S.roleRecord(kit, d), /target\.json の componentName を読めない/);
   w(path.join(d, 'target.json'), JSON.stringify({ componentName: '注文' }));
-  assert.strictEqual(S.save(kit, d), null);
-  assert.ok(!fs.existsSync(path.join(d, '開く役割.json')));
-  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'screen-user.js'), '--save', '--kit', kit, '--tmp', d], { encoding: 'utf8' });
-  assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stdout, /^対象外: /);
+  assert.throws(() => S.roleRecord(kit, d), /kit\.json の authState を読めない/);
+  w(path.join(d, 'kit.json'), JSON.stringify({ authState: { value: S.FIRST_USER, evidence: { file: 'a', line: 1, quote: 'abcd' } } }));
+  assert.strictEqual(S.roleRecord(kit, d), null);
+});
+t('screen-user.js は、コマンドの引数を持たず、実行しても何も出さず何も書かない(ほかのスクリプトが読み込む関数だけ)', () => {
+  const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));
+  for (const args of [['--list', '--kit', kit], ['--kit', kit, '--tmp', d, '--named', '「店長」で'], ['--save', '--kit', kit, '--tmp', d]]) {
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'screen-user.js'), ...args], { encoding: 'utf8' });
+    assert.deepStrictEqual([r.status, r.stdout, r.stderr], [0, '', '']);
+  }
+  assert.deepStrictEqual(fs.readdirSync(d), []);
 });
 t('previousRole は、前の実行の 開く役割.json の役割が、準備情報の役割の呼び名か「最初の利用者」のときだけ返す', () => {
   const kit = kitWith(ROLES), d = fs.mkdtempSync(path.join(tmp, 'tmp-'));

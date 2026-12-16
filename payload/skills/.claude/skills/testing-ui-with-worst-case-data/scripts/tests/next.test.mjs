@@ -119,6 +119,19 @@ test('4-4 の終了コード 5 で、測る前に呼んだ step を 4-4 にし�
   assert.equal(values(c)['測る前に止まった理由'], '画面を開く利用者で画面を開けない(画面の本文: ログイン)');
 });
 
+test('4-4 の終了コード 5 で、準備の一式の準備情報の役割の呼び名を、読点で並べた「選べる役割の一覧」を値に持つ。準備の一式がないときは「なし」', () => {
+  const stdout = '聞く: 画面を開く利用者\n理由: 画面を開く利用者で画面を開けない(画面の本文: ログイン)\n';
+  const c = setup({ 'read-normal-row.js': [{ code: 5, stdout }] });
+  const kit = path.join(c.root, 'kit'); fs.mkdirSync(path.join(kit, 'info'), { recursive: true });
+  fs.writeFileSync(path.join(kit, 'info', '準備情報.json'), JSON.stringify({ categories: { アカウント: { roles: [{ name: '店員' }, { name: '店長' }] } } }));
+  fs.writeFileSync(path.join(c.work, 'target.json'), JSON.stringify({ kitDir: kit }));
+  assert.equal(outOf(run(c, '4-4'))['次の step'], '6-8');
+  assert.equal(values(c)['選べる役割の一覧'], '店員、店長');
+  const d = setup({ 'read-normal-row.js': [{ code: 5, stdout }] });
+  assert.equal(outOf(run(d, '4-4'))['次の step'], '6-8');
+  assert.equal(values(d)['選べる役割の一覧'], 'なし');
+});
+
 test('4-4 が終了コード 0 で終わると、4-4 の測る前に呼んだ step と理由を捨て、ほかの step の番号なら残す', () => {
   const c = setup({ 'read-normal-row.js': [{ code: 0 }], 'make-items.js': [{ code: 0 }] });
   let r = run(c, '4-4', '--set', '測る前に呼んだ step=4-4', '--set', '測る前に止まった理由=x');

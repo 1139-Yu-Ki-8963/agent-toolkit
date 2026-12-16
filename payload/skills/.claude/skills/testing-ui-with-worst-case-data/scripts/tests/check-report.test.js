@@ -13,9 +13,10 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const C = require('../check-report.js');
 const { TEXTS } = C;
-const { actualOf, frameLabelOf, FIX_WORDS } = require('../measured-text.js');
+const { frameLabelOf, FIX_WORDS, assembleTitle, assembleExpected } = C;
+const { measuredActualOf: actualOf } = require('../measure-breaks.js');
 // 写真の赤い枠の要素の記録から measure-breaks.js が決めた、測った事実。
-const MEASURED = { label: '会社名', direction: '横', x: 40, y: 0, box: { w: 120, h: 24 }, hidden: [{ full: '株式会社ABC', visible: '株式会' }] };
+const MEASURED = { label: '会社名', direction: '右', x: 40, y: 0, box: { w: 120, h: 24 }, hidden: [{ full: '株式会社ABC', visible: '株式会' }] };
 const ACTUAL = actualOf({ kind: '切れる', stateLabel: '点検用のデータ', conditionLabel: 'ふだんの幅', measured: MEASURED });
 const FORMS = ['全文が出る', '行数を決めて、収まらない分は「…」で省く'];
 
@@ -69,10 +70,10 @@ try {
     const c = filled(); c.decisions[0].title = 'あ'.repeat(41);
     assert.deepStrictEqual(review(draft(), c), ['decisions[0].title: 題が 40 字を超える(41 字)']);
   });
-  t('直し方は、測った向きを直す語を 1 つ以上持つ(横は幅や折り返しの語、縦は高さや行数の語)。向きが決まらないときは見ない', () => {
+  t('直し方は、測った向きを直す語を 1 つ以上持つ(右と横は幅や折り返しの語、下と縦は高さや行数の語、右と下と横と縦は両方の語のどれか)。向きが決まらないときは見ない', () => {
     const a = filled(); a.fixes[0].fix = '色を変える。';
-    assert.deepStrictEqual(review(draft(), a), ['fixes[0].fix: 直し方が、測った向き(横)を直す語を持たない(' + FIX_WORDS['横'].map(w => '「' + w + '」').join('、') + 'のどれか 1 つ以上を書く)']);
-    const d = draft(); d.fixes[0].measured.direction = '縦'; const b = filled(); b.fixes[0].measured.direction = '縦'; b.fixes[0].fix = '.name に max-height: none を付ける。'; b.fixes[1].fix = '.name に overflow-wrap: anywhere を付ける。';
+    assert.deepStrictEqual(review(draft(), a), ['fixes[0].fix: 直し方が、測った向き(右)を直す語を持たない(' + FIX_WORDS['右'].map(w => '「' + w + '」').join('、') + 'のどれか 1 つ以上を書く)']);
+    const d = draft(); d.fixes[0].measured.direction = '下'; const b = filled(); b.fixes[0].measured.direction = '下'; b.fixes[0].fix = '.name に max-height: none を付ける。'; b.fixes[1].fix = '.name に overflow-wrap: anywhere を付ける。';
     assert.deepStrictEqual(review(d, b), []);
     b.fixes[0].fix = '色を変える。';
     assert.strictEqual(review(d, b).length, 1);
@@ -194,6 +195,26 @@ try {
     fs.writeFileSync(path.join(dir, 'd.json'), JSON.stringify(draft())); fs.writeFileSync(path.join(dir, 'ok.json'), JSON.stringify(textsOf(filled())));
     const nobase = spawnSync(process.execPath, [SCRIPT, 'd.json', 'ok.json'], { cwd: dir, encoding: 'utf8' }); assert.strictEqual(nobase.status, 1); assert.match(nobase.stdout, /^外れ: /);
     assert.strictEqual(spawnSync(process.execPath, [SCRIPT, 'd.json', 'ok.json', '--base', tmp], { cwd: dir, encoding: 'utf8' }).status, 0);
+  });
+  t('本来の表示の言い回し form は、下書きの forms の、候補が 2 つ以上の組の言い回しのどれか 1 つと字が全部同じなら通り、組の言い回しをつないだ 1 つの字では通らない', () => {
+    const pair = ['折り返して全文が読める', '末尾を切り詰め、全文を別に見られる'];
+    const d = draft(); d.fixes[0].forms = pair.slice(); d.fixes[1].forms = pair.slice();
+    const withForms = () => { const f = filled(); f.fixes.forEach(x => { x.forms = pair.slice(); }); return f; };
+    const ok = withForms(); ok.fixes[0].form = pair[0]; ok.fixes[0].expected = assembleExpected('「会社名」は、', pair[0]); ok.fixes[1].form = pair[1]; ok.fixes[1].expected = assembleExpected('「会社名」は、', pair[1]);
+    assert.deepStrictEqual(review(d, ok), []);
+    const joined = withForms(); joined.fixes[1].form = pair[1]; joined.fixes[1].expected = assembleExpected('「会社名」は、', pair[1]); joined.fixes[0].form = pair.join('、'); joined.fixes[0].expected = assembleExpected('「会社名」は、', pair.join('、'));
+    assert.strictEqual(review(d, joined).length, 1, review(d, joined).join(' / ')); assert.match(review(d, joined)[0], /^fixes\[0\]\.form: 本来の表示の言い回しが、候補/);
+  });
+  t('題と本来の表示は、titleHead と trouble、expectedHead と form から、check-report.js が組み立てる', () => {
+    assert.strictEqual(assembleTitle('「会社名」', '長い会社名が切れる'), '「会社名」、長い会社名が切れる');
+    assert.strictEqual(assembleExpected('「会社名」は、', '全文が出る'), '「会社名」は、全文が出る。');
+  });
+  t('向きの名前ごとの直す語: 右と横は幅の語、下と縦は高さの語、右と下と横と縦は両方の語。向きが null の崩れは見ない', () => {
+    assert.deepStrictEqual(FIX_WORDS['右'], FIX_WORDS['横']); assert.deepStrictEqual(FIX_WORDS['下'], FIX_WORDS['縦']);
+    for (const k of ['右と下', '横と縦']) assert.deepStrictEqual(FIX_WORDS[k], FIX_WORDS['横'].concat(FIX_WORDS['縦']));
+    const d = draft(); d.fixes[0].measured.direction = '右と下'; const b = filled(); b.fixes[0].measured.direction = '右と下'; b.fixes[0].fix = '.name に max-height: none を付ける。';
+    assert.deepStrictEqual(review(d, b), []);
+    assert.strictEqual(FIX_WORDS['null'], undefined);
   });
   // 中止の理由を、標準エラーの頭の決まった語の 2 行で知らせることを見るため。
   t('引数の数の誤りと読めない JSON は、標準エラーの「理由: 文の欄を確かめられない」と「ユーザーが次にすること:」の 2 行で、終了コード 2 で止まる', () => { const a = run(['d.json']); assert.strictEqual(a.status, 2); assert.match(a.stderr, /^理由: 文の欄を確かめられない\(使い方:/); assert.match(a.stderr, /\nユーザーが次にすること: /); const b = run(['d.json', 'ない.json']); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^理由: 文の欄を確かめられない/); });
