@@ -35,7 +35,7 @@ function loginUrlsFrom(info) {
   const get = (k) => { const v = u[k]?.value; return typeof v !== 'string' ? undefined : v.trim() === 'なし' ? null : v.trim(); };
   // テストケースの URL に付ける公開パスの頭(画面.facts の行「公開パスの頭」。行がないか「なし」のときは付けない)
   const head = info?.categories?.画面?.facts?.find((f) => f?.name === '公開パスの頭')?.value;
-  return { login: get('loginUrl'), home: get('homeUrl'), head: typeof head === 'string' ? head.trim() : 'なし' };
+  return { login: get('loginUrl'), home: get('homeUrl'), head: typeof head === 'string' ? head : 'なし' };
 }
 const HEAD = (() => {
   try { return loginUrlsFrom(JSON.parse(fs.readFileSync(e2ePath('.', 'info/準備情報.json'), 'utf8'))).head; } catch { return 'なし'; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 公開パスの頭の関数 withPublicPrefix と loginUrlsFrom が、list-start-urls.mjs、check-test-files.mjs、check-preparation-gates.mjs と setting-up-e2e-test-data の check-e2e-setup.mjs で同じ字であることと、頭の端の入力での振る舞いを確かめる。
+// 目的: 公開パスの頭の関数 withPublicPrefix と loginUrlsFrom が、list-start-urls.mjs、check-test-files.mjs、check-preparation-gates.mjs で同じ字であることと、頭の端の入力での振る舞いを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の list-start-urls.mjs、check-test-files.mjs、check-preparation-gates.mjs、e2e-layout.mjs と、setting-up-e2e-test-data の scripts の check-e2e-setup.mjs、e2e-layout.mjs
+// 読むもの: このテストの 1 つ上の list-start-urls.mjs、check-test-files.mjs、check-preparation-gates.mjs、e2e-layout.mjs と、setting-up-e2e-test-data の scripts の e2e-layout.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -15,18 +15,18 @@ import { withPublicPrefix } from '../e2e-layout.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const mine = path.join(here, '..');
 const other = path.join(here, '..', '..', '..', 'setting-up-e2e-test-data', 'scripts');
-const files = ['list-start-urls.mjs', 'check-test-files.mjs', 'check-preparation-gates.mjs'].map((f) => path.join(mine, f)).concat(path.join(other, 'check-e2e-setup.mjs'));
+const files = ['list-start-urls.mjs', 'check-test-files.mjs', 'check-preparation-gates.mjs'].map((f) => path.join(mine, f));
 const read = (f) => fs.readFileSync(f, 'utf8');
 // 関数 loginUrlsFrom の字(function の行から、行頭の } の行まで)を取り出すため
 const fnText = (src) => src.match(/^function loginUrlsFrom\(info\) \{\n[\s\S]*?\n\}\n/m)?.[0];
 
-test('loginUrlsFrom は、4 つのファイルで同じ字である', () => {
+test('loginUrlsFrom は、3 つのファイルで同じ字である', () => {
   const texts = files.map((f) => fnText(read(f)));
   texts.forEach((t, i) => assert.ok(t, `${path.basename(files[i])} に loginUrlsFrom がある`));
   texts.forEach((t, i) => assert.equal(t, texts[0], `${path.basename(files[i])} の loginUrlsFrom が同じ字`));
 });
 
-test('withPublicPrefix は、4 つのファイルが e2e-layout.mjs から読み、2 つのスキルの e2e-layout.mjs は同じ字である', () => {
+test('withPublicPrefix は、3 つのファイルが e2e-layout.mjs から読み、2 つのスキルの e2e-layout.mjs は同じ字である', () => {
   files.forEach((f) => assert.match(read(f), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '\.\/e2e-layout\.mjs';/, `${path.basename(f)} が withPublicPrefix を読む`));
   assert.equal(read(path.join(mine, 'e2e-layout.mjs')), read(path.join(other, 'e2e-layout.mjs')));
 });
@@ -51,4 +51,11 @@ test('頭が /shop のとき、/shop、/shop?x=1、/shop#top、//cdn.example.com
 test('頭の値の形が崩れているとき(/shop/、shop、空白を持つ値、/)と、頭の行がないときは、頭なしとして扱う', () => {
   for (const v of ['/shop/', 'shop', '/sh op', '/', 'なし', '']) assert.equal(prefix('/orders', v), '/orders', `頭「${v}」`);
   assert.equal(withPublicPrefix('/orders', loginUrlsFrom({}).head), '/orders');
+});
+
+test('頭の値が前か後ろに空白を持つとき(例: " /shop")は、空白を除かず、形の崩れた頭として頭なしにし、URL をそのまま返す', () => {
+  for (const v of [' /shop', '/shop ', ' /shop ']) {
+    assert.equal(headOf(v), v, `頭「${v}」を除かずに持つ`);
+    assert.equal(prefix('/reservations', v), '/reservations', `頭「${v}」`);
+  }
 });

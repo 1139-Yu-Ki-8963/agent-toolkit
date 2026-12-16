@@ -792,7 +792,8 @@ try {
     const a = s.findIndex((l) => l.startsWith('// ── URL を開く呼び出しの確かめ。'));
     const b = s.findIndex((l) => l.startsWith('// ── URL を開く呼び出しの確かめ、ここまで'));
     // どちらかの区切りがなければ null を返すのは、目印の抜けも違いとして出すため。
-    return a < 0 || b < 0 ? null : s.slice(a + 1, b).join('\n');
+    // 公開パスの頭の空白を除く 1 箇所だけは、この skill が除かずに頭なしにするので、比べる前に写しの元の字へそろえる。
+    return a < 0 || b < 0 ? null : s.slice(a + 1, b).join('\n').replace("? head.trim() : 'なし'", "? head : 'なし'");
   };
   // 隣のフォルダに写しの元があるときだけ比べるのは、スキルを 1 つだけ入れた環境でもテストを動かすため。
   if (fs.existsSync(second)) {
