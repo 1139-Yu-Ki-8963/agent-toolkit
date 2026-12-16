@@ -34,13 +34,13 @@ export const COMPANIONS = {
   'シナリオの経路の図の雛形': [['構成の案', '../構成の案.md'], ['要件定義書', '../../../要件定義書.md']],
 };
 
-// 16 の色。色を書いていない文字は、文字の黒になる。
+// 16 の色。値は、skill-factory の design-systems/skill-output/DESIGN.md の色の値と同じにする。色を書いていない文字は、文字の黒になる。
 export const C = {
-  blue: '#1d5fbf', lightBlue: '#dfe9f8', darkBlue: '#15488f',
-  yellow: '#c99700', lightYellow: '#fff6d6', darkYellow: '#6b5400',
-  red: '#b42318', lightRed: '#fff5f5', green: '#1a7f37', lightGreen: '#dafbe1',
-  gray: '#57606a', borderGray: '#c7ced6', lightGray: '#e6e9ee', bandGray: '#f6f7f9',
-  black: '#1f2328', white: '#ffffff',
+  blue: '#1f4e8c', lightBlue: '#e8eef7', darkBlue: '#1f4e8c',
+  yellow: '#8a5300', lightYellow: '#fff4e0', darkYellow: '#8a5300',
+  red: '#b42318', lightRed: '#fdecea', green: '#166c2f', lightGreen: '#e6f4ea',
+  gray: '#57606a', borderGray: '#dde1e7', lightGray: '#eef1f5', bandGray: '#f5f6f8',
+  black: '#1b1f24', white: '#ffffff',
 };
 
 // 文字の中の &、<、> は、実体参照に置き換える。& を先に置き換えないと、置き換えた < の & がもう一度置き換わる

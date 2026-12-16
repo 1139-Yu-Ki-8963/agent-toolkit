@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // 目的: lib-figure.mjs の、文字の置き換え、半角を 0.5 字に数える折り返し、4 つの雛形の置き方(幅、高さ、箱の形、線の種類、色)が、雛形の章の式のとおりになるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の lib-figure.mjs
+// 読むもの: 1 つ上の lib-figure.mjs と、skill-factory の design-systems/skill-output/DESIGN.md(ないときは、色の値の確かめを飛ばす)
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, wrap, textWidth, perLineOf, renderFigure, FIGURE_KINDS, SOURCE_STAGES } from '../lib-figure.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { C, esc, wrap, textWidth, perLineOf, renderFigure, FIGURE_KINDS, SOURCE_STAGES } from '../lib-figure.mjs';
 
 const size = (svg) => svg.match(/^<svg [^>]*width="([0-9.]+)" height="([0-9.]+)"/).slice(1).map(Number);
 
@@ -38,13 +42,13 @@ test('phase と step の流れ図: 帯の高さ、箱の形、次へ進む線、
   });
   // 帯の高さは 16+96×n−36。phase 1 は 3 つで 268、phase 2 は 1 つで 76。高さは最後の帯の下の端+48
   assert.deepEqual(size(svg), [900, 276 + 76 + 48]);
-  assert.match(svg, /<rect x="0" y="0" width="900" height="268" rx="10" fill="#f6f7f9"\/>/);
-  assert.match(svg, /<rect x="0" y="276" width="900" height="76" rx="10" fill="#dfe9f8"\/>/);
+  assert.match(svg, /<rect x="0" y="0" width="900" height="268" rx="10" fill="#f5f6f8"\/>/);
+  assert.match(svg, /<rect x="0" y="276" width="900" height="76" rx="10" fill="#e8eef7"\/>/);
   assert.match(svg, /<polygon points="160,200 440,200/);
   assert.match(svg, /stroke-dasharray="4 3"\/>\n<text x="160" y="302" font-size="12">2-1 報告 \[委任\]/);
-  assert.match(svg, /fill="#fff6d6" stroke="#c99700" stroke-width="2"/);
+  assert.match(svg, /fill="#fff4e0" stroke="#8a5300" stroke-width="2"/);
   assert.match(svg, /<path d="M450,134 H540 V314 H451" fill="none" stroke="#57606a"/);
-  assert.match(svg, /<path d="M150,134 H126 V38 H149" fill="none" stroke="#1d5fbf"[^>]*arrow-blue/);
+  assert.match(svg, /<path d="M150,134 H126 V38 H149" fill="none" stroke="#1f4e8c"[^>]*arrow-blue/);
   assert.match(svg, />やめる → 中止</);
   assert.match(svg, /stroke-dasharray="4 3" marker-end="url\(#arrow-red\)"\/>\n<text x="516" y="60" font-size="11" fill="#b42318">中止: 読めない</);
   assert.match(svg, /<text x="306" y="186" font-size="11" fill="#57606a">はい<\/text>/);
@@ -60,9 +64,9 @@ test('シナリオテストが受け持つテストケース: 棒の幅、漏れ
     ],
   });
   assert.match(svg, /受け持つのは 2 件、漏れは 2 件\(ケース 3、4\)/);
-  assert.match(svg, /<rect x="0" y="28" width="220" height="26" fill="#15488f"\/>/);
+  assert.match(svg, /<rect x="0" y="28" width="220" height="26" fill="#1f4e8c"\/>/);
   assert.match(svg, />S1 流す\(5-1\)</);
-  assert.match(svg, /<rect x="0" y="166" width="900" height="34" fill="#f6f7f9"\/>/);
+  assert.match(svg, /<rect x="0" y="166" width="900" height="34" fill="#f5f6f8"\/>/);
   assert.match(svg, />ケース 3: S2、環境で作れない。ケース 4: どのシナリオにもない</);
   // 行は 98 から 3 行で 200、漏れの行が 208 から 238、凡例の y が 246、高さは 274
   assert.deepEqual(size(svg), [900, 274]);
@@ -101,6 +105,27 @@ test('判定の結果の図: 合計の箱、ケースの箱の色、不合格と
     ],
   });
   assert.deepEqual(size(svg), [900, 56 + 46 + 24 + 18]);
-  assert.match(svg, /<rect x="182" y="56" width="81" height="36" rx="6" fill="#e6e9ee" stroke="#c7ced6"\/>/);
+  assert.match(svg, /<rect x="182" y="56" width="81" height="36" rx="6" fill="#eef1f5" stroke="#dde1e7"\/>/);
   assert.match(svg, /fill="#b42318">ケース TC-02 · S-02-1: 不合格 · 違った</);
+});
+
+// SVG の色の値は、skill-factory の design-systems/skill-output/DESIGN.md の色の値の中にあるものだけとする。
+// DESIGN.md がない PC(公開先の利用者の PC)では、この確かめを飛ばし、飛ばしたことを表示する
+const findDesignMd = () => {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 8; i += 1) {
+    const p = path.join(dir, 'design-systems', 'skill-output', 'DESIGN.md');
+    if (fs.existsSync(p)) return p;
+    dir = path.dirname(dir);
+  }
+  return null;
+};
+const designMd = findDesignMd() ?? path.join(os.homedir(), 'Projects', 'skill-factory', 'design-systems', 'skill-output', 'DESIGN.md');
+test('SVG の色の値が、DESIGN.md の色の値の中にある', { skip: fs.existsSync(designMd) ? false : 'DESIGN.md がないので、色の値の確かめを飛ばした' }, () => {
+  const hex = (t) => new Set((t.match(/#[0-9a-fA-F]{6}\b/g) ?? []).map((c) => c.toLowerCase()));
+  const allowed = hex(fs.readFileSync(designMd, 'utf8'));
+  const own = hex(fs.readFileSync(fileURLToPath(new URL('../lib-figure.mjs', import.meta.url)), 'utf8'));
+  assert.ok(own.size > 0);
+  assert.deepEqual([...own].filter((c) => !allowed.has(c)), []);
+  for (const c of Object.values(C)) assert.ok(allowed.has(c), `${c} が DESIGN.md にない`);
 });
