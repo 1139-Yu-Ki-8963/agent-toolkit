@@ -4,7 +4,7 @@
 // 読むもの: <一時フォルダ> の kit.json、kit-db.json、items.json、values.json、adapter.ts、<準備の一式のフォルダ> の e2e.config.ts、info/準備情報.json、lib/、assets/ の雛形
 // 書くもの: <準備の一式のフォルダ>/work/worst-case/ の 8 ファイル、<一時フォルダ> の db-run.json、db-plan.json、kit-rows.json
 // 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、目印の列も主キーの控えも使えないときの調べて合わせるへの回し(「回す: 調べて合わせる」の行)、1 は --verify の外れ、2 は中止か呼び出しの誤り、4 は記入の「決まらない」の欄を調べて合わせるに回す
-// 画面を開く利用者(KIT.role)は、screen-user.js が固定した役割(<一時フォルダ>/screen-user.json があればその役割、なければ、前の実行の screens/<画面>/開く役割.json か、kit.json の authState の初めの値)とする。前の実行の 開く役割.json があるときは、authState.value がその役割で roleAnswers がないことを確かめる。ないときの authState.roleAnswers は、準備情報の役割の一覧を上から順に問うた答えで、順と値、初めの値(authState.value)、すべての答えの根拠の有無、「はい」と「いいえ」の根拠(<一時フォルダ>/role-evidence.json の files から選び直した候補と、ファイル、行、引用のどれもが同じか。target.json の serverScripts が files にあるか)を確かめ、「はい」より前の「決まらない」は終了コード 2 で止め、開く役割.json に役割を書くよう案内する。screenPath は、引用が受けた画面の名前(componentName)を含む行か(根拠が受けた画面のファイルのときは見ない)と、value が公開パスの頭と引用の中の道を合わせた字かを確かめる。
+// 画面を開く利用者(KIT.role)は、screen-user.js が固定した役割(<一時フォルダ>/screen-user.json があればその役割、なければ、前の実行の screens/<画面>/開く役割.json か、kit.json の authState の初めの値)とする。前の実行の 開く役割.json があるときは、authState.value がその役割で roleAnswers がないことを確かめる。ないときの authState.roleAnswers は、準備情報の役割の一覧を上から順に問うた答えで、順と値、初めの値(authState.value)、すべての答えの根拠の有無、「はい」と「いいえ」の根拠(check-role-evidence.js の roleEvidenceReason)を確かめ、「はい」より前の「決まらない」は終了コード 2 で止め、開く役割.json に役割を書くよう案内する。screenPath は、引用がその行に字のままあるかと、value が公開パスの頭と引用の中の道を合わせた字か(根拠が受けた画面のファイルのときは、頭で始まるかだけ)を確かめる。
 // 準備の一式の形は、info/準備情報.json があれば新しい形(lib/ の部品を使う)、なければ前の形(tests/、services/ を使う)とし、ディスクから見分ける。前の形の一式も止めずに扱う。
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
@@ -32,7 +32,7 @@ const { tool } = require('./tool.js');
 const { e2ePath } = require('./e2e-path.js');
 const facts = require('./facts.js');
 const screenUser = require('./screen-user.js');
-const findRole = require('./list-role-evidence.js');
+const { quoteReason, roleEvidenceReason } = require('./check-role-evidence.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets');
 // 置き場のパスは assets/e2e-layout.json の定義から取る(末尾の / は除く)。
@@ -94,7 +94,7 @@ const FIRST_USER = '最初の利用者';
 const LOGIN_ID = 'ログインする利用者の ID';
 // 準備情報の役割の一覧を上から順に問うた答え(authState.roleAnswers)が、順と値と根拠で合うかの確かめ。初めの値(最初の「はい」の役割。全部「いいえ」か役割の一覧が空のときは「最初の利用者」)が authState.value と同じかも見る。「はい」より前の「決まらない」は、roleStop が先に止める。
 // 前の実行の 開く役割.json があるときは、その役割を値にし、roleAnswers を書かない。
-// どの答えも根拠を持ち、「はい」と「いいえ」の根拠は、一時フォルダの role-evidence.json(list-role-evidence.js の出力)の files から候補を選び直した組と、ファイルと行と引用のどれもが同じにする。
+// どの答えも根拠を持ち、「はい」と「いいえ」の根拠は、check-role-evidence.js の roleEvidenceReason で確かめる。
 function roleExtra(A, layout, kitDir, tmp) {
   if (layout === '前の形' || !kitDir) return [];
   const roles = screenUser.rolesOf(kitDir);
@@ -111,32 +111,13 @@ function roleExtra(A, layout, kitDir, tmp) {
   const out = [];
   if (A.value !== '決まらない' && A.value !== screenUser.valueOf(d)) out.push({ path: 'authState.value', reason: '値「' + A.value + '」が、役割の一覧を上から順に問うた答えが決める初めの値「' + screenUser.valueOf(d) + '」と違う(最初の「はい」の役割。全部「いいえ」のときと役割の一覧が空のときは「' + FIRST_USER + '」)' });
   const used = Array.isArray(A.roleAnswers) ? A.roleAnswers.slice(0, d.kind === '役割' ? d.index + 1 : A.roleAnswers.length) : [];
-  const need = used.some(a => a && (a.answer === 'はい' || a.answer === 'いいえ'));
   used.forEach((a, i) => { if (a && !a.evidence) out.push({ path: 'authState.roleAnswers[' + i + '].evidence', reason: '「' + a.answer + '」の答えに根拠(ファイル、行、その行の文字そのまま)がない(どの答えも根拠を持つ)' }); });
-  if (!need) return out;
-  const rec = roleCandidates(tmp, kitDir);
-  if (rec.error) return out.concat([{ path: 'authState.roleAnswers', reason: rec.error }]);
   used.forEach((a, i) => {
     if (!a || !a.evidence || (a.answer !== 'はい' && a.answer !== 'いいえ')) return;
-    const ev = a.evidence;
-    if (!rec.list.some(c => c.file === normPath(ev.file) && c.line === ev.line && c.quote === String(ev.quote).trim())) out.push({ path: 'authState.roleAnswers[' + i + '].evidence', reason: '根拠 ' + ev.file + ':' + ev.line + ' が、list-role-evidence.js の候補(role-evidence.json の files から選び直した、ファイル、行、引用のどれもが同じ組)のどれとも同じでない(出た候補から選ぶ)' });
+    const reason = roleEvidenceReason(a.evidence, { base: process.cwd(), tmp, kitDir, menuFiles: A.menuFiles });
+    if (reason) out.push({ path: 'authState.roleAnswers[' + i + '].evidence', reason: '「' + a.answer + '」の根拠が外れ: ' + reason });
   });
   return out;
-}
-const normPath = p => String(p).split('\\').join('/').replace(/^\.\//, '');
-// 一時フォルダの role-evidence.json(list-role-evidence.js の出力)の files から、候補を選び直す。target.json の serverScripts のファイルが files にあるかも見る。戻り値は { list } か { error }。
-function roleCandidates(tmp, kitDir) {
-  const f = tmp ? path.join(tmp, findRole.OUT_FILE) : null;
-  let rec;
-  try { rec = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return { error: findRole.OUT_FILE + ' を読めない(step 4-2 で list-role-evidence.js を実行して、画面を開ける役割の根拠の候補を出す)' }; }
-  if (!rec || typeof rec.base !== 'string' || !Array.isArray(rec.files)) return { error: findRole.OUT_FILE + ' の形が違う(base と files がない。list-role-evidence.js を実行し直す)' };
-  let target = null;
-  try { target = JSON.parse(fs.readFileSync(path.join(tmp, 'target.json'), 'utf8')); } catch (e) { target = null; }
-  const have = new Set(rec.files.map(normPath));
-  const lack = (target && Array.isArray(target.serverScripts) ? target.serverScripts : []).map(s => normPath(path.relative(rec.base, path.resolve(rec.base, s)))).filter(s => !have.has(s));
-  if (lack.length) return { error: findRole.OUT_FILE + ' の files に、target.json の serverScripts のファイル(' + lack.join('、') + ')がない(list-role-evidence.js を実行し直す)' };
-  try { return { list: findRole.selectCandidates({ base: rec.base, files: rec.files, roles: screenUser.rolesOf(kitDir), kitDir }).candidates }; }
-  catch (e) { return { error: '候補を選び直せない(' + String(e.message).split('\n')[0] + ')' }; }
 }
 // 「はい」より前に「決まらない」があるとき、終了コード 2 で止める。facts.js の確かめの前に呼ぶ。
 function roleStop(kit, layout, kitDir, tmp) {
@@ -182,17 +163,21 @@ function pathsIn(quote) {
   const re = /(?<![A-Za-z0-9_\-/.:])\/(?:[A-Za-z0-9_\-.~%:{}[\]]+(?:\/[A-Za-z0-9_\-.~%:{}[\]]*)*)(?![A-Za-z0-9_\-/])/g;
   return [...new Set(String(quote).match(re) || [])];
 }
-// kit.json の screenPath の確かめ。引用が、受けた画面の名前(target.json の componentName)を含む行か(根拠が受けた画面のファイル(target.json の targetFiles)のときは見ない)、value が、公開パスの頭と、引用の中の前後が区切られた道を合わせた字か(道が 2 つ以上あるときは、どれかの道と合わせた字)。新しい形の一式だけ。
+// kit.json の screenPath の確かめ。引用が、根拠のファイルのその行に、伏せて読んで字のままあること。根拠のファイルが受けた画面のファイル(target.json の targetFiles)のときは、value が公開パスの頭で始まることだけを見る。ほかのファイルのときは、value が、公開パスの頭と、引用の中の前後が区切られた道を合わせた字であること(道が 2 つ以上あるときは、どれかの道と合わせた字)。新しい形の一式だけ。
 function screenExtra(kit, layout, kitDir, tmp) {
   const S = kit && kit.screenPath;
   if (!S || layout === '前の形' || !kitDir) return [];
   const out = [];
   let target = null;
   try { target = tmp ? JSON.parse(fs.readFileSync(path.join(tmp, 'target.json'), 'utf8')) : null; } catch (e) { target = null; }
-  const name = target && typeof target.componentName === 'string' && target.componentName !== '' ? target.componentName : null;
-  const own = target && Array.isArray(target.targetFiles) && target.targetFiles.some(f => normPath(f) === normPath(S.evidence.file));
-  if (name && !own && !S.evidence.quote.includes(name)) out.push({ path: 'screenPath.evidence', reason: '引用「' + S.evidence.quote + '」が、受けた画面の名前「' + name + '」を含まない(アプリの道筋の定義の、受けた画面の名前と道を書いた行を引く。根拠が受けた画面のファイルのときは、この確かめをしない)' });
+  const own = target && Array.isArray(target.targetFiles) && target.targetFiles.some(f => path.resolve(f) === path.resolve(kitDir, S.evidence.file));
+  const bad = quoteReason(S.evidence, kitDir);
+  if (bad) out.push({ path: 'screenPath.evidence', reason: bad });
   const head = publicHead(kitDir);
+  if (own) {
+    if (head && withHead(S.value, head) !== S.value) out.push({ path: 'screenPath.value', reason: '値「' + S.value + '」が、公開パスの頭「' + head + '」で始まらない' });
+    return out;
+  }
   const wants = pathsIn(S.evidence.quote).map(p => withHead(p, head));
   if (!wants.length) out.push({ path: 'screenPath.evidence', reason: '引用「' + S.evidence.quote + '」に、前後が区切られた道(/ で始まる字。例: /clients)がない(/client は /clients の一部では道にならない)' });
   else if (!wants.includes(S.value)) out.push({ path: 'screenPath.value', reason: '値「' + S.value + '」が、公開パスの頭「' + (head || 'なし') + '」と引用の中の道「' + pathsIn(S.evidence.quote).join('、') + '」を合わせた字「' + wants.join('、') + '」のどれとも違う' });

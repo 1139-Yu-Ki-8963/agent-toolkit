@@ -41,6 +41,13 @@
         "evidence": {
           "$ref": "#/$defs/evidence"
         },
+        "menuFiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "roleAnswers": {
           "type": "array",
           "items": {
