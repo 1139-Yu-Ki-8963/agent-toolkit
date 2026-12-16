@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-3 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
 // 引数: "<結果のフォルダ>"
-// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json
+// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
@@ -9,11 +9,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './classify-values.mjs';
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+
 export const HTML_NAME = '画面の見た目の現状調査結果.html';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const places = (list) => `${list.slice(0, 3).map((o) => `<code>${esc(o.ファイル)}:${esc(o.行)}</code>`).join(' ')}${list.length > 3 ? ` ほか ${list.length - 3} 件` : ''}`;
-const table = (heads, rows) => (rows.length ? `<div class="wide"><table><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p>なし</p>');
+const places = (list) => `${list.slice(0, 3).map((o) => `<code class="so-code">${esc(o.ファイル)}:${esc(o.行)}</code>`).join(' ')}${list.length > 3 ? ` ほか ${list.length - 3} 件` : ''}`;
+const table = (heads, rows) => (rows.length ? `<div class="wide"><table class="so-table"><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p>なし</p>');
 const swatch = (v) => (/^(#[0-9a-f]{6}([0-9a-f]{2})?|[a-z]+|(rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([\d\s.,%/a-z-]*\))$/i.test(v) ? `<span class="chip" style="background-color:${esc(v)}"></span>` : '');
 
 export function buildHtml(inv) {
@@ -21,24 +24,29 @@ export function buildHtml(inv) {
   const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   const sections = [
     section('調べた範囲', `<dl><dt>プロジェクトのフォルダ</dt><dd>${esc(range.プロジェクトのフォルダ)}</dd><dt>開始日時</dt><dd>${esc(range.開始日時)}</dd><dt>画面のファイルの数</dt><dd>${range.画面のファイルの数}</dd><dt>部品の総数</dt><dd>${range.部品の総数}</dd><dt>文書の候補の総数</dt><dd>${range.文書の候補の総数}</dd><dt>外したフォルダ</dt><dd>${esc(range.外したフォルダ.join('、') || 'なし')}</dd><dt>画面のファイルだけ外したフォルダ</dt><dd>${esc(range.画面のファイルだけ外したフォルダ.join('、') || 'なし')}</dd></dl>`),
-    ...CATEGORIES.map((c) => section(`値: ${c}(${inv.値[c].length} 種類)`, table(['値', '書き方', '回数', '使う場所'], inv.値[c].map((e) => [`${c === '色' ? swatch(e.値) : ''}<code>${esc(e.値)}</code>`, esc(e.書き方), e.回数, places(e.出現)])))),
-    section(`CSS の変数(${inv.CSS変数.length} 件)`, table(['名前', '値', '使った回数', '定義する場所'], inv.CSS変数.map((v) => [`<code>${esc(v.名前)}</code>`, `<code>${esc(v.値)}</code>`, v.使った回数, places([v])]))),
-    section(`部品(${inv.部品.length} 種類)`, table(['id', 'タグ', 'クラス', '回数', '使う場所'], inv.部品.map((p) => [p.id, esc(p.タグ), `<code>${esc(p.クラス.join(' ') || 'なし')}</code>`, p.回数, places(p.出現)]))),
+    ...CATEGORIES.map((c) => section(`値: ${c}(${inv.値[c].length} 種類)`, table(['値', '書き方', '回数', '使う場所'], inv.値[c].map((e) => [`${c === '色' ? swatch(e.値) : ''}<code class="so-code">${esc(e.値)}</code>`, esc(e.書き方), e.回数, places(e.出現)])))),
+    section(`CSS の変数(${inv.CSS変数.length} 件)`, table(['名前', '値', '使った回数', '定義する場所'], inv.CSS変数.map((v) => [`<code class="so-code">${esc(v.名前)}</code>`, `<code class="so-code">${esc(v.値)}</code>`, v.使った回数, places([v])]))),
+    section(`部品(${inv.部品.length} 種類)`, table(['id', 'タグ', 'クラス', '回数', '使う場所'], inv.部品.map((p) => [p.id, esc(p.タグ), `<code class="so-code">${esc(p.クラス.join(' ') || 'なし')}</code>`, p.回数, places(p.出現)]))),
     section('部品のまとまり', table(['id', 'タグ', '回数', '変種'], inv.部品のまとまり.map((g) => [g.id, esc(g.タグ), g.回数, esc(g.変種.join('、'))]))),
     section('クラスが重なる部品の組', table(['id', '部品', '重なるクラス', '同じ部品の変種か', '理由'], inv.組.map((p) => [p.id, esc(p.部品.join('、')), esc(p.重なり.join(' ')), esc(p.答え), esc(p.理由)]))),
-    section('クラス', table(['クラス', '回数', 'ファイルの数', 'リポジトリの css の定義'], Object.entries(inv.クラス).map(([n, c]) => [`<code>${esc(n)}</code>`, c.回数, c.ファイルの数, c.定義がある ? 'あり' : 'なし']))),
-    section('外の読み込み', table(['種類', '先', 'リポジトリの中', '読み込む場所'], inv.外部.読み込み.map((l) => [esc(l.種類), `<code>${esc(l.先)}</code>`, l.リポジトリの中 ? 'はい' : 'いいえ', places([l])]))),
-    section('文書の候補', table(['パス', '行数', '一致した語'], inv.文書の候補.map((d) => [`<code>${esc(d.パス)}</code>`, d.行数, esc(d.一致した語.join('、'))]))),
-    section(`保留(${inv.保留.length} 件)`, table(['種類', '何が', '回数', 'なぜ', '人が渡すもの', '最初の場所'], inv.保留.map((h) => [esc(h.種類), `<code>${esc(h.何が)}</code>`, h.回数, esc(h.なぜ), esc(h.人が渡すもの), places([h])]))),
+    section('クラス', table(['クラス', '回数', 'ファイルの数', 'リポジトリの css の定義'], Object.entries(inv.クラス).map(([n, c]) => [`<code class="so-code">${esc(n)}</code>`, c.回数, c.ファイルの数, c.定義がある ? 'あり' : 'なし']))),
+    section('外の読み込み', table(['種類', '先', 'リポジトリの中', '読み込む場所'], inv.外部.読み込み.map((l) => [esc(l.種類), `<code class="so-code">${esc(l.先)}</code>`, l.リポジトリの中 ? 'はい' : 'いいえ', places([l])]))),
+    section('文書の候補', table(['パス', '行数', '一致した語'], inv.文書の候補.map((d) => [`<code class="so-code">${esc(d.パス)}</code>`, d.行数, esc(d.一致した語.join('、'))]))),
+    section(`保留(${inv.保留.length} 件)`, table(['種類', '何が', '回数', 'なぜ', '人が渡すもの', '最初の場所'], inv.保留.map((h) => [esc(h.種類), `<code class="so-code">${esc(h.何が)}</code>`, h.回数, esc(h.なぜ), esc(h.人が渡すもの), places([h])]))),
   ];
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の見た目の現状調査結果</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1c;--line:#d0d0d6;--soft:#f4f4f7}
-@media (prefers-color-scheme:dark){:root{--bg:#1a1a1c;--fg:#f0f0f2;--line:#44444c;--soft:#26262a}}
-body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
-.wide{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--soft)}
-code{overflow-wrap:anywhere}.chip{display:inline-block;width:14px;height:14px;margin-right:6px;border:1px solid var(--line);vertical-align:middle}
+${SKILL_OUTPUT_CSS}
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
+.wide{overflow-x:auto}
+.so-table{width:100%}
+.so-table th,.so-table td{vertical-align:top}
+.so-code{overflow-wrap:anywhere}
+.chip{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
+dt{font-weight:600}
+dd{margin:0 0 var(--so-space-sm)}
 </style></head><body>
 <h1>画面の見た目の現状調査結果</h1>
 <p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>

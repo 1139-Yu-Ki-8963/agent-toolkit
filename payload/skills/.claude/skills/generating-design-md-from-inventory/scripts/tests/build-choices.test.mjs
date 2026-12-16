@@ -45,7 +45,7 @@ test('決定の候補と選ぶ画面を書く', () => {
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);
   assert.doesNotMatch(html, /<link |<script src|<img |url\(|<b>必ず/);
   assert.match(html, /初めの選択: 前の決定の記録にある作りは、どのまとまりに移っても、前の区分/);
-  assert.match(html, /<li data-choice="colors.error">[\s\S]*?value="保留" checked/);
+  assert.match(html, /<li class="so-card" data-choice="colors.error">[\s\S]*?value="保留" checked/);
 });
 
 test('body の color、.error の color、border の色が、役の候補 1 になり、2 回以上で推奨になる', () => {

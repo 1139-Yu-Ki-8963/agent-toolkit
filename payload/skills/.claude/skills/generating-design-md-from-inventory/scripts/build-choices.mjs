@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある DESIGN.md と決定の記録から、決定の候補.json と、人が値の正本、部品の作り、文の振り分けを選んで保存する 1 ファイルの HTML(決定の選択.html)を結果のフォルダに書く
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.md(あるときだけ)、<一時フォルダのパス>/rules-<番号>.json と rule-<番号>.json
+// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.md(あるときだけ)、<一時フォルダのパス>/rules-<番号>.json と rule-<番号>.json、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <結果のフォルダ>/決定の候補.json、決定の選択.html。結果のフォルダの前の回の 決定の選択.json は、候補が変わると版が合わなくなるので残したままにする。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(find-inventory.mjs と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
@@ -9,6 +9,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findInventory, InputStop } from './find-inventory.mjs';
 import { buildCandidates, canonical, fnv, sha12, CANDIDATES_NAME, CLASSES, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+// 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、保存ボタンに当てる
+const skin = (html) => html
+  .replace(/<li( |>)/g, '<li class="so-card"$1')
+  .replace(/<code>/g, '<code class="so-code">')
+  .replace('<nav>', '<nav class="so-nav">')
+  .replace('<button id="save"', '<button class="so-btn-primary" id="save"');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const place = (p) => (p ? `<code>${esc(p.file)}:${esc(p.line)}</code> <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
@@ -82,15 +91,19 @@ export function renderHtml(c, version) {
   const dropped = (c.drop.length ? `<p>作りが 1 つのまとまりに移ったため、DESIGN.md の部品の規則を作らない決定(前の区分は決定の記録に残す): ${esc(c.drop.map((d) => `${d.id}(${d.group})`).join('、'))}</p>` : '') + (c.notices ?? []).map((n) => `<p><b>${esc(n)}</b></p>`).join('');
   const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(<code>${esc(h.file)}:${esc(h.line)}</code>)理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
   const script = `var VERSION = ${JSON.stringify(version)};\nvar FILE = ${JSON.stringify(SELECTION_NAME)};\n${canonical.toString()}\n${fnv.toString()}\n${CLIENT}`;
-  return `<!doctype html>
+  return skin(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>値の正本と部品の作りと文の振り分けを選ぶ</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1c;--line:#d0d0d6}
-@media (prefers-color-scheme:dark){:root{--bg:#1a1a1c;--fg:#f0f0f2;--line:#44444c}}
-body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,sans-serif}
-ul{list-style:none;padding:0}li{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
-.band{display:inline-block;width:40px;height:16px;border:1px solid var(--line);margin-right:8px;vertical-align:middle}
-#bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}
+${SKILL_OUTPUT_CSS}
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:960px;margin:0 auto}
+ul{list-style:none;padding:0}
+li{margin:var(--so-space-sm) 0;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-md) 0}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+.band{display:inline-block;width:40px;height:16px;border:1px solid var(--so-line);margin-right:var(--so-space-sm);vertical-align:middle}
+#bar{position:sticky;bottom:0;background:var(--so-bg);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
+label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
 </style></head><body>
 <h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから「選んだ結果を保存」を押してください。保存したファイル「${SELECTION_NAME}」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
@@ -103,7 +116,7 @@ ul{list-style:none;padding:0}li{margin:8px 0;padding:8px;border:1px solid var(--
 <div id="bar"><button id="save" type="button">選んだ結果を保存</button> <span id="msg"></span></div>
 <script>${script}</script>
 </body></html>
-`;
+`);
 }
 
 export function build(project, tmp, result) {

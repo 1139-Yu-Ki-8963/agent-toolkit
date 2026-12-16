@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-1 で、DESIGN.md、決定の記録、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
-// 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、画面の見た目の現状調査結果.json、css
+// 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css(ページの枠の <style> の先頭に入れる)
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は入力を読めない(find-inputs.mjs と同じ理由)。2 は呼び出しの誤りか、書けない
 import fs from 'node:fs';
@@ -10,6 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { findInputs, InputStop } from './find-inputs.mjs';
 import { parseDecisions } from './read-decisions.mjs';
 import { cleanCss, extractElement, matchesAttrs, parseBuild } from './sample-parts.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+// 共通の見た目の部品のクラスを、ページの枠(トークンのカード、コード、表、印)に当てる。srcdoc の中の見本は、エスケープされているので当たらない
+const skin = (html) => html
+  .replace(/<li data-token=/g, '<li class="so-card" data-token=')
+  .replace(/<code>/g, '<code class="so-code">')
+  .replace(/<table>/g, '<table class="so-table">')
+  .replace(/<span class="mark">/g, '<span class="mark so-tag">');
 
 export const SAMPLE_TEXT = 'あいうえお アイウエオ 漢字 ABC abc 0123';
 export const HTML_NAME = 'デザインシステム.html';
@@ -174,21 +183,24 @@ export function buildDocument(project, now) {
   const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(front.name ?? 'デザインシステム')} デザインシステム</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1c;--line:#d0d0d6;--soft:#f4f4f7}
-@media (prefers-color-scheme:dark){:root{--bg:#1a1a1c;--fg:#f0f0f2;--line:#44444c;--soft:#26262a}}
-body{margin:0;display:flex;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
-nav{width:240px;flex:none;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow-y:auto;box-sizing:border-box;border-right:1px solid var(--line);padding:12px;background:var(--soft)}
-nav button{display:block;width:100%;text-align:left;margin:2px 0;padding:6px 10px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer}
-nav button[aria-current="true"]{background:var(--line);font-weight:700}
-nav .group{margin:12px 0 2px;font-size:12px;opacity:.7}
-main{flex:1;padding:16px 24px;min-width:0}
-th,td{border:1px solid var(--line);padding:4px 8px;text-align:left}table{border-collapse:collapse}
-ul.tokens{list-style:none;padding:0}ul.tokens li{margin:12px 0;padding:8px;border:1px solid var(--line);border-radius:6px}
-.band{height:28px;border:1px solid var(--line);border-radius:4px;margin-bottom:4px}.band.none{font-size:12px;line-height:28px;text-align:center}
-.bar{height:12px;background:#1a5fb4;margin-top:4px}.box{width:96px;height:56px;margin-top:8px;border:1px solid var(--line);background:var(--bg)}
-.mark{display:inline-block;padding:0 6px;border:1px solid var(--line);border-radius:4px;font-size:12px;background:var(--soft)}
-figure{margin:16px 0;padding:8px;border:1px solid var(--line);border-radius:6px}iframe{width:100%;height:140px;border:1px solid var(--line);background:#fff}.hold{padding:12px}
-@media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--line)}}
+${SKILL_OUTPUT_CSS}
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{display:flex;min-height:100vh}
+nav{width:240px;flex:none;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow-y:auto;box-sizing:border-box;border-right:1px solid var(--so-line);padding:var(--so-space-md);background:var(--so-surface)}
+nav button{display:block;width:100%;text-align:left;min-height:44px;margin:var(--so-space-2xs) 0;padding:0 var(--so-space-md);border:0;border-radius:var(--so-radius-sm);background:none;color:var(--so-fg);font:inherit;cursor:pointer}
+nav button[aria-current="true"]{background:var(--so-accent-soft);color:var(--so-accent);font-weight:600}
+nav .group{margin:var(--so-space-md) 0 var(--so-space-2xs);color:var(--so-sub)}
+main{flex:1;padding:var(--so-space-lg) var(--so-space-2xl);min-width:0}
+dt{font-weight:600}
+dd{margin:0 0 var(--so-space-sm)}
+.so-table{width:100%}
+.so-table th,.so-table td{border:1px solid var(--so-line)}
+ul.tokens{list-style:none;padding:0}ul.tokens li{margin:var(--so-space-md) 0}
+.band{height:28px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);margin-bottom:var(--so-space-xs)}.band.none{line-height:28px;text-align:center}
+.bar{height:12px;background:var(--so-accent);margin-top:var(--so-space-xs)}.box{width:96px;height:56px;margin-top:var(--so-space-sm);border:1px solid var(--so-line);background:var(--so-surface)}
+.mark{color:var(--so-sub);background:var(--so-th)}
+figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#fff}.hold{padding:var(--so-space-md)}
+@media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--so-line)}}
 </style></head><body>
 <nav aria-label="章">${nav.join('')}</nav>
 <main>${screens.join('\n')}</main>
@@ -205,7 +217,7 @@ show('ch-overview');
 </script>
 </body></html>
 `;
-  return { html: html.replace('__REMOVED__', String(removed)), samples, holds: holds.length, removed };
+  return { html: skin(html).replace('__REMOVED__', String(removed)), samples, holds: holds.length, removed };
 }
 
 function main(argv) {

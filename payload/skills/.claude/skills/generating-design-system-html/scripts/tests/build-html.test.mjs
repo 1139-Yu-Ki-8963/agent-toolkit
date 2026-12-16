@@ -56,7 +56,7 @@ test('画面専用の作りにも見本があり、外の css だけのクラス
   const { html } = build();
   assert.match(html, /data-build-id="D1\|button\.btn\.order-only" data-kind="画面専用" data-state="見本"/);
   assert.match(html, /data-build-id="D1\|button\.ext-only" data-kind="変種" data-state="保留"/);
-  assert.match(html, /<span class="mark">保留<\/span> 外の CSS にしか定義のないクラスだけの作り/);
+  assert.match(html, /<span class="mark so-tag">保留<\/span> 外の CSS にしか定義のないクラスだけの作り/);
 });
 
 test('2 つの規則が、それぞれ部品に結び付き、結び付かない規則は 1 つだけ残る', () => {
@@ -134,7 +134,7 @@ test('属性の条件を持つ作りは、属性の値とクラスが合う要�
 test('motion のトークンを、名前と値の表にする', () => {
   const s = build().html.match(/<section id="ch-spacing"[\s\S]*?<\/section>/)[0];
   assert.match(s, /<h2>余白、角、影、動き<\/h2>/);
-  assert.match(s, /<tr data-token="motion\.fast"><th>fast<\/th><td><code>150ms ease-out<\/code>/);
+  assert.match(s, /<tr data-token="motion\.fast"><th>fast<\/th><td><code class="so-code">150ms ease-out<\/code>/);
 });
 
 test('引数が足りないときは、終了コード 2', () => {
@@ -149,7 +149,7 @@ test('使わない作りは見本を描かず、使わないの印を付けて�
   fs.mkdirSync(out, { recursive: true });
   assert.equal(run('build-html.mjs', p, out, '2026-01-15 09:00').status, 0);
   const html = fs.readFileSync(path.join(out, 'デザインシステム.html'), 'utf8');
-  assert.match(html, /data-build-id="D1\|button\.old" data-kind="使わない" data-state="使わない"><div class="hold"><span class="mark">使わない<\/span>/);
+  assert.match(html, /data-build-id="D1\|button\.old" data-kind="使わない" data-state="使わない"><div class="hold"><span class="mark so-tag">使わない<\/span>/);
   assert.ok(!html.includes('title="button.old"'));
   const f = path.join(p, 'x.html');
   fs.writeFileSync(f, html);

@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // 目的: 指摘の一覧の中身を、一時フォルダのファイルから組み立て(buildModel)、一覧の Markdown(renderMd)と、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。write-list-md.mjs と write-list-files.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: buildModel が <一時フォルダのパス> の 確定した入力.json、画面のファイルと当てる節の組.json、DESIGN.mdの規則の一覧.json、外した指摘.json、勧める案.json、突き合わせた結果.json(調べ直しのとき)、測った値.json(あるとき)と、一覧の JSON を読む
+// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、画面のファイルと当てる節の組.json、DESIGN.mdの規則の一覧.json、外した指摘.json、勧める案.json、突き合わせた結果.json(調べ直しのとき)、測った値.json(あるとき)と、一覧の JSON を読む
 // 書くもの: なし
 // 終了コード: なし(読めないときは ListError を投げる)
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BROWSER_MARK, listVersion } from './reply-mark.mjs';
 import { markFences } from './check-list-md.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 
 export class ListError extends Error {}
 
@@ -356,7 +360,7 @@ function inlineHtml(text) {
       j = k + m;
     }
     if (close < 0) { out += esc(text.slice(i, i + n)); i += n; continue; }
-    out += `<code>${esc(text.slice(i + n, close).replace(/^ (.*) $/, '$1'))}</code>`;
+    out += `<code class="so-code">${esc(text.slice(i + n, close).replace(/^ (.*) $/, '$1'))}</code>`;
     i = close + n;
   }
   return out;
@@ -386,13 +390,13 @@ function linesHtml(lines) {
       const first = !fence[i - 1] || (i > 0 && !fence[i - 1]);
       if (first) { pre = []; return; }
       const last = !fence[i + 1];
-      if (last) { html += `<pre>${esc(pre.join('\n'))}</pre>`; pre = null; return; }
+      if (last) { html += `<pre class="so-code">${esc(pre.join('\n'))}</pre>`; pre = null; return; }
       pre.push(l.replace(/^ {1,2}/, ''));
       return;
     }
     if (l.trim() === '') return;
     if (l.startsWith('- ')) { html += `${open ? '</li>' : '<ul>'}<li>${inlineHtml(l.slice(2))}`; open = true; return; }
-    if (/^ {2}\S/.test(l)) { html += `<div class="lbl">${inlineHtml(l.trim())}</div>`; return; }
+    if (/^ {2}\S/.test(l)) { html += `<div class="so-sub">${inlineHtml(l.trim())}</div>`; return; }
     if (open) { html += '</li></ul>'; open = false; }
     html += `<p>${inlineHtml(l)}</p>`;
   });
@@ -401,31 +405,27 @@ function linesHtml(lines) {
 }
 
 const CSS = `
-:root{--bg:#fff;--fg:#1a1a1c;--sub:#5b5b63;--line:#d9d9de;--side:#f4f4f6;--accent:#1f4fd8;--warn:#b3261e;--code:#eceef3}
-@media (prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#ececf0;--sub:#a3a3ad;--line:#35353c;--side:#202024;--accent:#8fb0ff;--warn:#ff8a80;--code:#2a2a30}}
+${SKILL_OUTPUT_CSS}
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-.top{padding:10px 16px;border-bottom:1px solid var(--line);background:var(--side);font-size:14px}
-.top b{color:var(--accent)}
-.wrap{display:flex;min-height:calc(100vh - 46px)}
-nav{width:300px;flex:none;border-right:1px solid var(--line);background:var(--side);padding:12px 8px;overflow:auto}
-nav a{display:block;padding:6px 10px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px}
-nav a.sub{margin-left:14px;color:var(--sub);font-size:13px}
-nav a.on{background:var(--accent);color:var(--bg)}
-main{flex:1;min-width:0;padding:20px 28px 60px}
+.top{padding:var(--so-space-md) var(--so-space-lg);border-bottom:1px solid var(--so-line);background:var(--so-surface)}
+.top b{color:var(--so-accent)}
+.wrap{display:flex;min-height:calc(100vh - 56px)}
+nav{width:300px;flex:none;border-right:1px solid var(--so-line);background:var(--so-surface);padding:var(--so-space-md) var(--so-space-sm);overflow:auto}
+nav a{display:flex;align-items:center;min-height:44px}
+nav a.sub{margin-left:var(--so-space-lg);color:var(--so-sub)}
+main{flex:1;min-width:0;padding:var(--so-space-xl) var(--so-space-3xl) 60px}
 main section{display:none;max-width:960px}
 main section.on{display:block}
-h2{margin:0 0 12px;font-size:20px}h3{margin:16px 0 6px;font-size:16px}
-code,pre{background:var(--code);border-radius:4px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
-code{padding:1px 5px}pre{padding:10px 12px;overflow:auto;margin:6px 0 6px 0}
-ul{padding-left:20px}li{margin:3px 0}.lbl{color:var(--sub);font-size:13px;margin-top:4px}
-.card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
-.card h3{margin:0 0 6px}.meta{color:var(--sub);font-size:13px}
-label{margin-right:14px}input[type=text]{width:100%;max-width:560px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
-select{max-width:100%;padding:4px 6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px}
-button{padding:8px 18px;border:0;border-radius:6px;background:var(--accent);color:var(--bg);font-size:15px;cursor:pointer}
-#msg{margin-top:10px;font-weight:600}#msg.err{color:var(--warn)}
-@media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}
+h2{margin:0 0 var(--so-space-md)}h3{margin:var(--so-space-lg) 0 var(--so-space-xs)}
+pre{overflow:auto;margin:var(--so-space-xs) 0;padding:var(--so-space-sm) var(--so-space-md)}
+ul{padding-left:var(--so-space-xl)}li{margin:var(--so-space-xs) 0}
+.card{margin:var(--so-space-md) 0}.card h3{margin:0 0 var(--so-space-xs)}
+label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
+input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg)}
+select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-surface);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
+#msg{margin-top:var(--so-space-md);font-weight:600}#msg.err{color:var(--so-fix)}
+@media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
 `;
 
 // 画面「直す指摘を選ぶ」を動かすスクリプト。テンプレートの文字列の中で改行を書くときは '\\n' と書く(出力に \n の 2 文字が残るように)。
@@ -452,9 +452,9 @@ function el(tag, attrs, text) {
 }
 var form = document.getElementById('form');
 data.findings.forEach(function (f) {
-  var card = el('div', { 'class': 'card' });
+  var card = el('div', { 'class': 'so-card card' });
   card.appendChild(el('h3', {}, f.number + '. ' + f.weight));
-  card.appendChild(el('div', { 'class': 'meta' }, '場所: ' + f.place + ' / 規則の観点: ' + f.viewpoint));
+  card.appendChild(el('div', { 'class': 'so-sub' }, '場所: ' + f.place + ' / 規則の観点: ' + f.viewpoint));
   card.appendChild(el('p', {}, '問題: ' + f.problem));
   var row = el('div');
   ['fix', 'skip'].forEach(function (v) {
@@ -466,10 +466,10 @@ data.findings.forEach(function (f) {
     row.appendChild(lab);
   });
   card.appendChild(row);
-  card.appendChild(el('div', { 'class': 'meta' }, '直さない理由(直さないときだけ書く)'));
+  card.appendChild(el('div', { 'class': 'so-sub' }, '直さない理由(直さないときだけ書く)'));
   card.appendChild(el('input', { type: 'text', id: 'r' + f.number }));
   if (f.decision_needed) {
-    card.appendChild(el('div', { 'class': 'meta' }, '直し方の案(初めは勧める案 ' + f.recommended + ')'));
+    card.appendChild(el('div', { 'class': 'so-sub' }, '直し方の案(初めは勧める案 ' + f.recommended + ')'));
     var sel = el('select', { id: 'p' + f.number });
     f.options.forEach(function (o, i) {
       var op = el('option', { value: String(i + 1) }, '案 ' + (i + 1) + ': ' + o);
@@ -553,7 +553,7 @@ export function renderHtml(model, md = renderMd(model)) {
     return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: oneLine(f.problem), decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: rank ? rank.recommended : 1 };
   });
   const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, findings }).replace(/</g, '\\u003c');
-  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${list.length === 0 ? '<p>指摘は 0 件です。</p>' : ''}<div id="form"></div><button id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;
+  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${list.length === 0 ? '<p>指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;
   const nav = menu.map((m) => `<a href="#${m.id}"${m.sub ? ' data-sub="1"' : ''}>${esc(m.title)}</a>`).join('');
   return `<!doctype html>
 <html lang="ja">
@@ -565,7 +565,7 @@ export function renderHtml(model, md = renderMd(model)) {
 </head>
 <body>
 <div class="top"><b>${esc(name)}</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、保存したファイルを、この HTML と同じフォルダに、名前を変えずに置いてください。</div>
-<div class="wrap"><nav>${nav}</nav><main>${selectPane}${panes.join('')}</main></div>
+<div class="wrap"><nav class="so-nav">${nav}</nav><main>${selectPane}${panes.join('')}</main></div>
 <script type="application/json" id="data">${data}</script>
 <script>${APP}</script>
 </body>

@@ -78,7 +78,7 @@ test('HTML は、画面「直す指摘を選ぶ」と保存のボタンを持ち
   run('write-list-files.mjs', c.tmp);
   const html = fs.readFileSync(path.join(c.res, '指摘の一覧.html'), 'utf8');
   assert.match(html, /id="select"[^>]*><h2>直す指摘を選ぶ<\/h2>/);
-  assert.match(html, /<button id="save" type="button">選んだ結果を保存<\/button>/);
+  assert.match(html, /<button class="so-btn-primary" id="save" type="button">選んだ結果を保存<\/button>/);
   assert.equal((html.match(/<link\b/gi) ?? []).length, 0);
   assert.equal((html.match(/<script\b[^>]*\bsrc\s*=/gi) ?? []).length, 0);
   assert.ok(html.includes('この HTML と同じフォルダに'));
