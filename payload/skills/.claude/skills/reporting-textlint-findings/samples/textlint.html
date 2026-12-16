@@ -5,44 +5,231 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>textlint 指摘 shinsei-guide</title>
 <style>
-:root{--paper:#fbfaf7;--ink:#26231e;--muted:#3e4348;--faint:#3e4348;--rule:#d9d4c9;--rule-soft:#ece8e0;--red:#b42318;--green:#3b7d4e;--gray:#c9cdd1;--tag:#8a6d00;--tag-soft:#fff4cc;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1c1b18;--ink:#ece8df;--muted:#c9c4b8;--faint:#c9c4b8;--rule:#3a3730;--rule-soft:#2c2a25;--red:#ff7a66;--green:#6fbf83;--gray:#55524b;--tag:#e0b23a;--tag-soft:#3a3010}}
-:root[data-theme="dark"]{--paper:#1c1b18;--ink:#ece8df;--muted:#c9c4b8;--faint:#c9c4b8;--rule:#3a3730;--rule-soft:#2c2a25;--red:#ff7a66;--green:#6fbf83;--gray:#55524b;--tag:#e0b23a;--tag-soft:#3a3010}
-body{background:var(--paper);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:15px;line-height:1.7;margin:0;padding:28px 20px 40px}
+/* skill-output.css ここから */
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1b1f24;
+  --so-sub: #57606a;
+  --so-bg: #f5f6f8;
+  --so-surface: #ffffff;
+  --so-line: #dde1e7;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #ffffff;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #16181c;
+    --so-surface: #1e2126;
+    --so-line: #343a42;
+    --so-th: #262a31;
+    --so-code: #2a2f37;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  background: var(--so-surface);
+  text-decoration: none;
+}
+
+.so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+  font-weight: 600;
+}
+/* skill-output.css ここまで */
+body{padding:var(--so-space-2xl) var(--so-space-xl) 40px}
 main{max-width:1100px;margin:0 auto}
-.head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
-h1{font-size:22px;font-weight:600;margin:0}
-.meta{font-size:14px;color:var(--muted)}
-.tabs{margin-top:14px;display:flex;border-bottom:1px solid var(--rule)}
-.tabs label{padding:8px 18px;font-size:15px;color:var(--muted);cursor:pointer;margin-bottom:-1px;border-bottom:3px solid transparent}
-.tabs label span{color:var(--faint)}
+.head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:var(--so-space-sm)}
+h1{margin:0}
+.meta{font-size:14px;color:var(--so-sub)}
+.tabs{margin-top:var(--so-space-md);display:flex;border-bottom:1px solid var(--so-line)}
+.tabs label{display:flex;align-items:center;gap:var(--so-space-xs);min-height:44px;padding:0 var(--so-space-lg);font-size:15px;color:var(--so-sub);cursor:pointer;margin-bottom:-1px;border-bottom:3px solid transparent}
+.tabs label span{color:var(--so-sub)}
 input[name="tab"]{position:absolute;opacity:0;pointer-events:none}
-#tab-findings:checked ~ .tabs label[for="tab-findings"],#tab-rules:checked ~ .tabs label[for="tab-rules"]{color:var(--ink);font-weight:600;border-bottom-color:var(--red)}
-#tab-findings:checked ~ .tabs label[for="tab-findings"] span,#tab-rules:checked ~ .tabs label[for="tab-rules"] span{color:var(--muted);font-weight:400}
+#tab-findings:checked ~ .tabs label[for="tab-findings"],#tab-rules:checked ~ .tabs label[for="tab-rules"]{color:var(--so-accent);font-weight:600;border-bottom-color:var(--so-accent)}
+#tab-findings:checked ~ .tabs label[for="tab-findings"] span,#tab-rules:checked ~ .tabs label[for="tab-rules"] span{color:var(--so-sub);font-weight:400}
 .pane{display:none}
 #tab-findings:checked ~ #pane-findings,#tab-rules:checked ~ #pane-rules{display:block}
-.counts{margin-top:16px;display:flex;gap:18px;font-size:14px;color:var(--muted);flex-wrap:wrap}
-.counts b{color:var(--ink)}
-.sw{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
-h2{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:.05em;margin:18px 0 4px}
-.spot{display:grid;grid-template-columns:76px minmax(0,1fr);gap:0 14px;padding:12px 0;border-bottom:1px solid var(--rule)}
-.loc{color:var(--muted);font-size:14px;padding-top:3px}
+.counts{margin-top:var(--so-space-lg);display:flex;gap:var(--so-space-lg);font-size:14px;color:var(--so-sub);flex-wrap:wrap}
+.counts b{color:var(--so-fg)}
+.sw{display:inline-block;width:10px;height:10px;margin-right:var(--so-space-xs);vertical-align:-1px}
+h2{font-size:14px;font-weight:600;color:var(--so-sub);margin:var(--so-space-lg) 0 var(--so-space-xs)}
+.spot{display:grid;grid-template-columns:76px minmax(0,1fr);gap:0 var(--so-space-md);padding:var(--so-space-md) 0;border-bottom:1px solid var(--so-line)}
+.loc{color:var(--so-sub);font-size:14px;padding-top:var(--so-space-2xs)}
 .text{font-size:16px;word-break:break-all}
-mark{background:transparent;color:inherit;text-decoration:underline wavy var(--red);text-underline-offset:3px}
-.why{font-size:14px;color:var(--muted);margin-top:4px}
-.why b{color:var(--ink);font-weight:600}
-.why div+div{margin-top:4px}
-.tag{display:inline-block;font-size:14px;padding:0 6px;background:var(--tag-soft);color:var(--tag);margin-right:6px}
-.rules{display:grid;grid-template-columns:12px 52px 250px minmax(0,1fr) 110px 70px;gap:0 12px;align-items:center}
-.rules.hd{font-size:14px;color:var(--muted);padding:0 0 6px;border-bottom:1px solid var(--rule);margin-top:18px}
-.rules.row{padding:7px 0;border-bottom:1px solid var(--rule-soft)}
+mark{background:transparent;color:inherit;text-decoration:underline wavy var(--so-fix);text-underline-offset:3px}
+.why{font-size:14px;color:var(--so-sub);margin-top:var(--so-space-xs)}
+.why b{color:var(--so-fg);font-weight:600}
+.why div+div{margin-top:var(--so-space-xs)}
+.tag{display:inline-block;font-size:13px;padding:0 var(--so-space-sm);border-radius:var(--so-radius-sm);background:var(--so-warn-bg);color:var(--so-warn);margin-right:var(--so-space-sm)}
+.rules{display:grid;grid-template-columns:12px 52px 250px minmax(0,1fr) 110px 70px;gap:0 var(--so-space-md);align-items:center}
+.rules.hd{font-size:14px;color:var(--so-sub);padding:0 0 var(--so-space-sm);border-bottom:1px solid var(--so-line);margin-top:var(--so-space-lg)}
+.rules.row{padding:var(--so-space-sm) 0;border-bottom:1px solid var(--so-line)}
 .rules .no{font-weight:600}
-.rules .id{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.rules .id{font-family:var(--so-mono);font-size:14px}
 .rules .n{text-align:right}
 .rules .n.hit{font-weight:600}
-.rules.off{color:var(--faint)}
+.rules.off{color:var(--so-sub)}
 .dot{width:10px;height:10px}
-.dot.hit{background:var(--red)}.dot.ok{background:var(--green)}.dot.off{background:var(--gray)}
+.dot.hit{background:var(--so-fix)}.dot.ok{background:var(--so-ok)}.dot.off{background:var(--so-line)}
 @media (max-width:640px){.spot{grid-template-columns:1fr}.rules{grid-template-columns:12px 52px minmax(0,1fr) 60px}.rules .what,.rules .cfg{display:none}}
 </style>
 </head>
@@ -77,7 +264,7 @@ mark{background:transparent;color:inherit;text-decoration:underline wavy var(--r
 </div></div>
 </section>
 <section class="pane" id="pane-rules">
-<div class="counts"><span><span class="sw" style="background:var(--red)"></span>指摘あり 5</span><span><span class="sw" style="background:var(--green)"></span>指摘なし 25</span><span><span class="sw" style="background:var(--gray)"></span>無効 0</span></div>
+<div class="counts"><span><span class="sw" style="background:var(--so-fix)"></span>指摘あり 5</span><span><span class="sw" style="background:var(--so-ok)"></span>指摘なし 25</span><span><span class="sw" style="background:var(--so-line)"></span>無効 0</span></div>
 <div class="rules hd"><div></div><div>番号</div><div>ルール</div><div>何を見るか</div><div>状態</div><div class="n">指摘</div></div>
 <h2>AI が使いがちな語（textlint-rule-preset-ai-words-ja）　2</h2>
 <div class="rules row"><div class="dot hit"></div><div class="no">A-1</div><div class="id">no-ai-words</div><div class="what">AI が使いがちな語(土台・効く・実測など約 55 語)</div><div class="cfg">有効</div><div class="n hit">1</div></div>

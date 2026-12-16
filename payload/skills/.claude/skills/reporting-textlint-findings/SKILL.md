@@ -27,7 +27,7 @@ Claude の設定ファイルへの追加は不要である。hook を持たな�
 | 同梱ファイル | 役割 |
 |---|---|
 | `.textlintrc.json` | 検査設定。効かせる規則・数値・除外フィルタ |
-| `references/report-template.html` | HTML の雛形。見出し・集計行・1 指摘分の型・波線の見た目 |
+| `assets/report-template.html` | HTML の雛形。見出し・集計行・1 指摘分の型・波線の見た目 |
 
 ## 効かせている規則
 
@@ -215,7 +215,7 @@ Step 1 で決めた起動方法が `node <パス>` なら、そのパスから�
 
 ## Step 5: レポート
 
-入力: Step 4 の一覧と規則の一覧、`references/report-template.html`
+入力: Step 4 の一覧と規則の一覧、`assets/report-template.html`
 出力: Step 2 で決めたレポートのパス（`<出力先>/<対象名>-textlint-<YYYYMMDD-HHMM>.html`）
 
 雛形は変更しない。Read で内容を取り、次の差し込み位置を埋めたものを Step 2 で決めたパスに Write する。雛形はタブ 2 つ（指摘・規則）を持ち、切り替えは CSS だけで動く。

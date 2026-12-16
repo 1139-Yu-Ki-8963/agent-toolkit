@@ -1,7 +1,195 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI への入力としての設計書の点検の結果</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#F4F4F1;color:#17191C;font:15px/1.7 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif}.layout{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:24px;max-width:1360px;margin:0 auto;padding:24px}nav{background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}nav button{font:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:8px;text-align:left;cursor:pointer;background:transparent;color:#17191C}button.scr{min-height:44px;padding:8px 12px;font-size:15px;font-weight:500}button.scr[aria-current]{background:#1F3A8A;color:#fff;font-weight:700}.vps{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 14px;padding-left:10px;border-left:2px solid #E1E3E7}button.vpt{display:none}@media (max-width:719px){button.vpt{display:flex;min-height:40px;margin:2px 0 2px 14px;width:calc(100% - 14px);padding:6px 10px;font-size:13px;font-weight:700;color:#2B3038;border:1px solid #D5D8DD}button.vpt::after{content:"開く";font-weight:400;color:#3D434D}button.vpt[aria-expanded="true"]::after{content:"閉じる"}.vps{display:none}.vps.open{display:flex}}button.vp{min-height:36px;padding:4px 10px;font-size:13px;color:#2B3038}button.vp[aria-current]{background:#E4E9F5;color:#152A66;font-weight:700}button.vp span:first-child{min-width:0;overflow-wrap:anywhere}.cnt{flex:none;padding:0 8px;border-radius:999px;font-size:12px;background:#ECEEF1;color:#3D434D}.cnt.hit{background:#17191C;color:#fff;font-weight:700}main{min-width:0;background:#fff;border:1px solid #E1E3E7;border-radius:12px;padding:28px}h2{margin:0 0 16px;font-size:20px;line-height:1.5;overflow-wrap:anywhere}.wrap{overflow-x:auto}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}th{background:#F4F5F7;font-size:13px;font-weight:700;color:#3D434D;text-align:left;padding:10px 14px;border-top:1px solid #D5D8DD;border-bottom:1px solid #D5D8DD}td{padding:12px 14px;border-bottom:1px solid #E8EAED;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}td.sub,.sub{font-size:13px;color:#3D434D}.t-cond th:first-child{width:220px}.t-sum,.t-files{max-width:560px}.t-files th:last-child,.t-files td.n{width:120px;text-align:right}.t-sum{max-width:560px}.t-sum th:last-child,.t-sum td.n{width:120px;text-align:right}.t-sum tr.total td{font-weight:700;background:#F9F9F7}.t-items th:nth-child(1){width:140px}.t-items th:nth-child(2){width:120px}.t-finds th:nth-child(1){width:190px}.t-finds th:nth-child(3){width:210px}.click tr.f,.click tr.top{cursor:pointer}.click tr.f:hover,.click tr.f:focus,.click tr.top:hover,.click tr.top:focus{background:#F2F5FB;outline:none}.verdict{margin:0 0 20px;padding:14px 18px;border-radius:10px;font-size:16px;background:#F7DDE3;color:#8E1F3A}.verdict[data-ok="yes"]{background:#E3F3EA;color:#155C39}h3{margin:20px 0 10px;font-size:16px}.t-top th:nth-child(1){width:64px}.t-top th:nth-child(2){width:190px}.t-top th:nth-child(3){width:210px}.cat,.nw{white-space:nowrap}.sep{color:#8A919C;margin:0 6px}.empty{margin:8px 0 0;padding:14px 16px;border-radius:10px;background:#F4F5F7;color:#3D434D}.mark,.cat{display:inline-block;padding:2px 10px;border-radius:6px;font-size:13px;font-weight:700}.mark.ok{background:#E3F3EA;color:#155C39}.mark.part{background:#FFF1DE;color:#7A3E00}.mark.no{background:#F7DDE3;color:#8E1F3A}.mark.na{background:#ECEEF1;color:#3D434D}.cat{border-radius:999px;font-size:12px}.k1{background:#FCEBD9;color:#7A3300}.k2{background:#DDE8FB;color:#1C4593}.k3{background:#F7DDE3;color:#8E1F3A}.k4{background:#E7E2F7;color:#4B2F8F}dialog{width:min(720px,calc(100vw - 32px));max-width:calc(100vw - 32px);border:0;border-radius:14px;padding:28px;box-shadow:0 12px 40px rgba(23,25,28,.25);overflow-wrap:anywhere}dialog::backdrop{background:rgba(23,25,28,.45)}.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.dh>div{min-width:0}.dl{font-size:16px;font-weight:700}.close{font:inherit;min-width:88px;min-height:44px;padding:8px 16px;border:1px solid #C9CDD3;border-radius:8px;background:#fff;cursor:pointer}.blk{margin-top:18px;padding-top:14px;border-top:1px solid #E1E3E7}.bt{font-size:13px;font-weight:700;color:#3D434D;margin-bottom:6px}.bt.fixc{color:#1F3A8A}@media (max-width:719px){.layout{grid-template-columns:minmax(0,1fr);padding:16px}main{padding:16px}}@media (max-width:719px){table,thead,tbody,tr,td{display:block;width:100%}.wrap{overflow:visible}thead{display:none}tr{border:1px solid #E1E3E7;border-radius:10px;margin:0 0 12px;padding:8px 12px}td{border:0;padding:4px 0;text-align:left!important}td::before{display:block;font-size:12px;font-weight:700;color:#3D434D}td[colspan]::before{content:none}.t-files td:nth-child(1)::before{content:"ファイル名"}.t-files td:nth-child(2)::before{content:"指摘の件数"}.t-top td:nth-child(1)::before{content:"順位"}.t-top td:nth-child(2)::before{content:"場所"}.t-top td:nth-child(3)::before{content:"分類"}.t-top td:nth-child(4)::before{content:"AI が読むときの問題"}.t-sum td:nth-child(1)::before{content:"分類"}.t-sum td:nth-child(2)::before{content:"件数"}.t-items td:nth-child(1)::before{content:"項目"}.t-items td:nth-child(2)::before{content:"有無"}.t-items td:nth-child(3)::before{content:"足りない要素"}.t-items td:nth-child(4)::before{content:"書かれている箇所"}.t-finds td:nth-child(1)::before{content:"場所"}.t-finds td:nth-child(2)::before{content:"原文"}.t-finds td:nth-child(3)::before{content:"分類"}.t-finds td:nth-child(4)::before{content:"AI が読むときの問題"}.t-cond td:nth-child(1)::before{content:"項目"}.t-cond td:nth-child(2)::before{content:"値"}}</style></head><body>
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1b1f24;
+  --so-sub: #57606a;
+  --so-bg: #f5f6f8;
+  --so-surface: #ffffff;
+  --so-line: #dde1e7;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #ffffff;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #16181c;
+    --so-surface: #1e2126;
+    --so-line: #343a42;
+    --so-th: #262a31;
+    --so-code: #2a2f37;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  background: var(--so-surface);
+  text-decoration: none;
+}
+
+.so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+  font-weight: 600;
+}
+*{box-sizing:border-box}.layout{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;gap:var(--so-space-2xl);max-width:1360px;margin:0 auto;padding:var(--so-space-2xl)}nav{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-sm);display:flex;flex-direction:column;gap:var(--so-space-2xs);min-width:0}nav button{font:inherit;display:flex;align-items:center;justify-content:space-between;gap:var(--so-space-sm);width:100%;border:0;border-radius:var(--so-radius-sm);text-align:left;cursor:pointer;background:transparent;color:var(--so-fg)}button.scr{min-height:44px;padding:var(--so-space-sm) var(--so-space-md);font-size:14px}button.scr[aria-current]{background:var(--so-accent-soft);color:var(--so-accent);font-weight:600}.vps{display:flex;flex-direction:column;gap:1px;margin:var(--so-space-2xs) 0 var(--so-space-xs) var(--so-space-md);padding-left:var(--so-space-sm);border-left:2px solid var(--so-line)}button.vpt{display:none}@media (max-width:719px){button.vpt{display:flex;min-height:44px;margin:var(--so-space-2xs) 0 var(--so-space-2xs) var(--so-space-md);width:calc(100% - var(--so-space-md));padding:var(--so-space-sm);font-size:13px;font-weight:600;color:var(--so-sub);border:1px solid var(--so-line)}button.vpt::after{content:"開く";font-weight:400;color:var(--so-sub)}button.vpt[aria-expanded="true"]::after{content:"閉じる"}.vps{display:none}.vps.open{display:flex}}button.vp{min-height:44px;padding:var(--so-space-xs) var(--so-space-sm);font-size:13px;color:var(--so-fg)}button.vp[aria-current]{background:var(--so-accent-soft);color:var(--so-accent);font-weight:600}button.vp span:first-child{min-width:0;overflow-wrap:anywhere}.cnt{flex:none;padding:0 var(--so-space-sm);border-radius:var(--so-radius-full);font-size:13px;background:var(--so-th);color:var(--so-sub)}.cnt.hit{background:var(--so-accent);color:var(--so-on-accent);font-weight:600}main{min-width:0;background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-2xl) var(--so-space-xl)}h2{margin:0 0 var(--so-space-lg);overflow-wrap:anywhere}.wrap{overflow-x:auto}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}th{background:var(--so-th);font-size:13px;font-weight:600;color:var(--so-sub);text-align:left;padding:var(--so-space-sm) var(--so-space-md);border-top:1px solid var(--so-line);border-bottom:1px solid var(--so-line)}td{padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line);vertical-align:top;overflow-wrap:anywhere;word-break:break-word}td.sub,.sub{font-size:13px;color:var(--so-sub)}.t-cond th:first-child{width:220px}.t-sum,.t-files{max-width:560px}.t-files th:last-child,.t-files td.n{width:120px;text-align:right}.t-sum{max-width:560px}.t-sum th:last-child,.t-sum td.n{width:120px;text-align:right}.t-sum tr.total td{font-weight:600;background:var(--so-th)}.t-items th:nth-child(1){width:140px}.t-items th:nth-child(2){width:120px}.t-finds th:nth-child(1){width:190px}.t-finds th:nth-child(3){width:210px}.click tr.f,.click tr.top{cursor:pointer}.click tr.f:hover,.click tr.f:focus,.click tr.top:hover,.click tr.top:focus{background:var(--so-accent-soft);outline:none}.verdict{margin:0 0 var(--so-space-xl);padding:var(--so-space-md) var(--so-space-lg);border-radius:var(--so-radius-md);background:var(--so-fix-bg);color:var(--so-fix)}.verdict[data-ok="yes"]{background:var(--so-ok-bg);color:var(--so-ok)}h3{margin:var(--so-space-xl) 0 var(--so-space-sm)}.t-top th:nth-child(1){width:64px}.t-top th:nth-child(2){width:190px}.t-top th:nth-child(3){width:210px}.cat,.nw{white-space:nowrap}.sep{color:var(--so-sub);margin:0 var(--so-space-xs)}.empty{margin:var(--so-space-sm) 0 0;padding:var(--so-space-md) var(--so-space-lg);border-radius:var(--so-radius-md);background:var(--so-th);color:var(--so-sub)}.mark,.cat{display:inline-block;padding:var(--so-space-2xs) var(--so-space-md);border-radius:var(--so-radius-sm);font-size:13px;font-weight:600}.mark.ok{background:var(--so-ok-bg);color:var(--so-ok)}.mark.part{background:var(--so-warn-bg);color:var(--so-warn)}.mark.no{background:var(--so-fix-bg);color:var(--so-fix)}.mark.na{background:var(--so-th);color:var(--so-sub)}.cat{border-radius:var(--so-radius-full)}.k1{background:var(--so-warn-bg);color:var(--so-warn)}.k2{background:var(--so-accent-soft);color:var(--so-accent)}.k3{background:var(--so-fix-bg);color:var(--so-fix)}.k4{background:var(--so-ok-bg);color:var(--so-ok)}dialog{width:min(720px,calc(100vw - 32px));max-width:calc(100vw - 32px);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-2xl);background:var(--so-surface);color:var(--so-fg);overflow-wrap:anywhere}dialog::backdrop{background:rgba(23,25,28,.45)}.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--so-space-lg)}.dh>div{min-width:0}.dl{font-size:16px;font-weight:600}.close{font:inherit;font-size:15px;min-width:88px;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.blk{margin-top:var(--so-space-lg);padding-top:var(--so-space-md);border-top:1px solid var(--so-line)}.bt{font-size:13px;font-weight:600;color:var(--so-sub);margin-bottom:var(--so-space-xs)}.bt.fixc{color:var(--so-accent)}@media (max-width:719px){.layout{grid-template-columns:minmax(0,1fr);padding:var(--so-space-lg)}main{padding:var(--so-space-lg)}}@media (max-width:719px){table,thead,tbody,tr,td{display:block;width:100%}.wrap{overflow:visible}thead{display:none}tr{border:1px solid var(--so-line);border-radius:var(--so-radius-md);margin:0 0 var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md)}td{border:0;padding:var(--so-space-xs) 0;text-align:left!important}td::before{display:block;font-size:13px;font-weight:600;color:var(--so-sub)}td[colspan]::before{content:none}.t-files td:nth-child(1)::before{content:"ファイル名"}.t-files td:nth-child(2)::before{content:"指摘の件数"}.t-top td:nth-child(1)::before{content:"順位"}.t-top td:nth-child(2)::before{content:"場所"}.t-top td:nth-child(3)::before{content:"分類"}.t-top td:nth-child(4)::before{content:"AI が読むときの問題"}.t-sum td:nth-child(1)::before{content:"分類"}.t-sum td:nth-child(2)::before{content:"件数"}.t-items td:nth-child(1)::before{content:"項目"}.t-items td:nth-child(2)::before{content:"有無"}.t-items td:nth-child(3)::before{content:"足りない要素"}.t-items td:nth-child(4)::before{content:"書かれている箇所"}.t-finds td:nth-child(1)::before{content:"場所"}.t-finds td:nth-child(2)::before{content:"原文"}.t-finds td:nth-child(3)::before{content:"分類"}.t-finds td:nth-child(4)::before{content:"AI が読むときの問題"}.t-cond td:nth-child(1)::before{content:"項目"}.t-cond td:nth-child(2)::before{content:"値"}}</style></head><body>
 <div class="layout"><nav aria-label="画面"><button type="button" class="scr" data-v="sum" aria-current="true">1. まとめ</button><button type="button" class="scr" data-v="items">2. 工程の項目の有無</button><button type="button" class="scr" data-v="finds">3. 指摘の一覧</button><button type="button" class="vpt" aria-expanded="false" aria-controls="vps">観点で絞る(18)</button><div class="vps" id="vps"><button type="button" class="vp" data-vp="完全性" data-label="不足(完全性)" data-count="0 件"><span>不足(完全性)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="条件の網羅性" data-label="不足(条件の網羅性)" data-count="0 件"><span>不足(条件の網羅性)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="データ定義" data-label="不足(データ定義)" data-count="0 件"><span>不足(データ定義)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="エラー仕様" data-label="不足(エラー仕様)" data-count="1 件"><span>不足(エラー仕様)</span><span class="cnt hit">1 件</span></button><button type="button" class="vp" data-vp="状態遷移" data-label="不足(状態遷移)" data-count="0 件"><span>不足(状態遷移)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="処理順序" data-label="不足(処理順序)" data-count="0 件"><span>不足(処理順序)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="追跡可能性" data-label="不足(追跡可能性)" data-count="0 件"><span>不足(追跡可能性)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="一意性" data-label="曖昧(一意性)" data-count="0 件"><span>曖昧(一意性)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="具体性" data-label="曖昧(具体性)" data-count="1 件"><span>曖昧(具体性)</span><span class="cnt hit">1 件</span></button><button type="button" class="vp" data-vp="条件と結果の対応" data-label="曖昧(条件と結果の対応)" data-count="0 件"><span>曖昧(条件と結果の対応)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="境界値" data-label="曖昧(境界値)" data-count="0 件"><span>曖昧(境界値)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="参照先" data-label="曖昧(参照先)" data-count="0 件"><span>曖昧(参照先)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="用語統一" data-label="曖昧(用語統一)" data-count="0 件"><span>曖昧(用語統一)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="整合性" data-label="矛盾(整合性)" data-count="1 件"><span>矛盾(整合性)</span><span class="cnt hit">1 件</span></button><button type="button" class="vp" data-vp="前提・制約" data-label="推測依存(前提・制約)" data-count="0 件"><span>推測依存(前提・制約)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="知識依存性" data-label="推測依存(知識依存性)" data-count="0 件"><span>推測依存(知識依存性)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="実装決定性" data-label="推測依存(実装決定性)" data-count="0 件"><span>推測依存(実装決定性)</span><span class="cnt">0 件</span></button><button type="button" class="vp" data-vp="テスト決定性" data-label="推測依存(テスト決定性)" data-count="0 件"><span>推測依存(テスト決定性)</span><span class="cnt">0 件</span></button></div><button type="button" class="scr" data-v="cond">4. 点検の条件</button></nav><main><section id="sum"><h2>1. まとめ</h2><p class="verdict" data-ok="no">このまま AI に渡せるか: <strong id="verdict">渡せない(指摘が 3 件ある)</strong></p><h3>点検した設計書(1 本)</h3><div class="wrap"><table class="t-files"><thead><tr><th>ファイル名</th><th>指摘の件数</th></tr></thead><tbody><tr><td>貸出の詳細設計.md</td><td class="n">3</td></tr></tbody></table></div><h3>渡す前に決めること(重い順の上から 5 件)</h3><div class="wrap"><table class="t-top click"><thead><tr><th>順位</th><th>場所</th><th>分類</th><th>AI が読むときの問題</th></tr></thead><tbody><tr class="top" tabindex="0" data-i="0"><td class="r">1</td><td class="sub">貸出の詳細設計.md の「入力の確かめ」の <span class="nw">6 行目</span></td><td><span class="cat k3">矛盾(整合性)</span></td><td>貸出冊数の上限が、貸出の基本設計.md の <span class="nw">6 行目</span>と食い違う。そのため、冊数の確かめの実装と、境目の冊数のテストの期待結果が 1 通りに決まらない。</td></tr><tr class="top" tabindex="0" data-i="2"><td class="r">2</td><td class="sub">貸出の詳細設計.md の「入力の確かめ」</td><td><span class="cat k1">不足(エラー仕様)</span></td><td>入力の確かめに外れたときの表示が、どこにも書かれていない。そのため、エラーの表示の実装と、テストの期待結果が 1 通りに決まらない。</td></tr><tr class="top" tabindex="0" data-i="1"><td class="r">3</td><td class="sub">貸出の詳細設計.md の「登録の処理」の <span class="nw">12 行目</span></td><td><span class="cat k2">曖昧(具体性)</span></td><td>「大きく遅れた」が、1 通りに読めない(7 日以上か、14 日以上か)。そのため、貸出を止める分かれ目の実装と、境目の日数のテストの期待結果が 1 通りに決まらない。</td></tr></tbody></table></div><h3>分類ごとの件数</h3><div class="wrap"><table class="t-sum"><thead><tr><th>分類</th><th>件数</th></tr></thead><tbody><tr><td>不足</td><td class="n" data-c="不足">1</td></tr><tr><td>曖昧</td><td class="n" data-c="曖昧">1</td></tr><tr><td>矛盾</td><td class="n" data-c="矛盾">1</td></tr><tr><td>推測依存</td><td class="n" data-c="推測依存">0</td></tr><tr class="total"><td>合計</td><td class="n" data-c="合計">3</td></tr></tbody></table></div></section><section id="items" hidden><h2>2. 工程の項目の有無</h2><div class="wrap"><table class="t-items"><thead><tr><th>項目</th><th>有無</th><th>足りない要素</th><th>書かれている箇所</th></tr></thead><tbody><tr><td>入力の確かめ</td><td><span class="mark ok">○</span></td><td>なし</td><td class="sub">貸出の詳細設計.md の「入力の確かめ」の <span class="nw">5 行目</span></td></tr><tr><td>処理の順序</td><td><span class="mark part">△</span></td><td>登録に失敗したときの順序(貸出の登録)</td><td class="sub">貸出の詳細設計.md の「登録の処理」の <span class="nw">10 行目</span></td></tr><tr><td>エラー処理</td><td><span class="mark no">×</span></td><td>エラーの表示の文言(入力の確かめ)</td><td class="sub">なし</td></tr></tbody></table></div></section><section id="finds" hidden><h2>3. 指摘の一覧</h2><div class="wrap"><table class="t-finds click"><thead><tr><th>場所</th><th>原文</th><th>分類</th><th>AI が読むときの問題</th></tr></thead><tbody><tr class="f" tabindex="0" data-i="0" data-vp="整合性"><td class="sub">貸出の詳細設計.md の「入力の確かめ」の <span class="nw">6 行目</span></td><td class="q" data-i="0">貸出冊数は 1 冊から 10 冊まで受け付ける。</td><td class="c"><span class="cat k3">矛盾(整合性)</span></td><td class="p" data-i="0">貸出冊数の上限が、貸出の基本設計.md の <span class="nw">6 行目</span>と食い違う。そのため、冊数の確かめの実装と、境目の冊数のテストの期待結果が 1 通りに決まらない。</td></tr><tr class="f" tabindex="0" data-i="1" data-vp="具体性"><td class="sub">貸出の詳細設計.md の「登録の処理」の <span class="nw">12 行目</span></td><td class="q" data-i="1">大きく遅れた利用者は、貸出を止める。</td><td class="c"><span class="cat k2">曖昧(具体性)</span></td><td class="p" data-i="1">「大きく遅れた」が、1 通りに読めない(7 日以上か、14 日以上か)。そのため、貸出を止める分かれ目の実装と、境目の日数のテストの期待結果が 1 通りに決まらない。</td></tr><tr class="f" tabindex="0" data-i="2" data-vp="エラー仕様"><td class="sub">貸出の詳細設計.md の「入力の確かめ」</td><td class="q" data-i="2">なし(書かれていない)</td><td class="c"><span class="cat k1">不足(エラー仕様)</span></td><td class="p" data-i="2">入力の確かめに外れたときの表示が、どこにも書かれていない。そのため、エラーの表示の実装と、テストの期待結果が 1 通りに決まらない。</td></tr></tbody></table></div><p class="empty" id="empty" hidden></p></section><section id="cond" hidden><h2>4. 点検の条件</h2><div class="wrap"><table class="t-cond"><thead><tr><th>項目</th><th>値</th></tr></thead><tbody><tr><td>工程</td><td>詳細設計</td></tr><tr><td>対象の設計書</td><td>docs/貸出の詳細設計.md</td></tr><tr><td>上流の設計書と要件</td><td>docs/貸出の基本設計.md</td></tr><tr><td>点検した日時</td><td>2026-12-16 08:22</td></tr></tbody></table></div></section></main></div>
 <dialog id="dlg" aria-label="指摘の詳細"><div class="dh"><div><div class="sub" id="dlg-place"></div><div class="dl" id="dlg-label"></div></div><form method="dialog"><button class="close">閉じる</button></form></div><div class="blk"><div class="bt">AI が推測すること</div><div id="dlg-g"></div></div><div class="blk"><div class="bt fixc">直し方の案</div><div id="dlg-f"></div></div></dialog>
 <script id="data" type="application/json">{"stage":"詳細設計","targets":["docs/貸出の詳細設計.md"],"upstreams":["docs/貸出の基本設計.md"],"checked":[{"file":"docs/貸出の詳細設計.md","count":5,"lines":"5-6,10-12"}],"items":[{"name":"入力の確かめ","places":"docs/貸出の詳細設計.md の「入力の確かめ」の 5 行目"},{"name":"処理の順序","places":"docs/貸出の詳細設計.md の「登録の処理」の 10 行目"},{"name":"エラー処理","places":"なし"}],"total":3,"counts":{"不足":1,"曖昧":1,"矛盾":1,"推測依存":0},"findings":[{"file":"docs/貸出の詳細設計.md","line":6,"endLine":null,"sentence":1,"quote":"貸出冊数は 1 冊から 10 冊まで受け付ける。","problem":"貸出冊数の上限が、docs/貸出の基本設計.md の 6 行目と食い違う。そのため、冊数の確かめの実装と、境目の冊数のテストの期待結果が 1 通りに決まらない。","guess":"上限を 5 冊にするか 10 冊にするかを推測する。","fix":"上限の冊数を、基本設計と詳細設計で 1 つの値にそろえる。","place":"docs/貸出の詳細設計.md の「入力の確かめ」の 6 行目","category":"矛盾","label":"矛盾(整合性)"},{"file":"docs/貸出の詳細設計.md","line":12,"endLine":null,"sentence":1,"quote":"大きく遅れた利用者は、貸出を止める。","problem":"「大きく遅れた」が、1 通りに読めない(7 日以上か、14 日以上か)。そのため、貸出を止める分かれ目の実装と、境目の日数のテストの期待結果が 1 通りに決まらない。","guess":"何日以上の遅れで貸出を止めるかを推測する。","fix":"「返却が 7 日以上遅れた利用者」のように日数を書く。","place":"docs/貸出の詳細設計.md の「登録の処理」の 12 行目","category":"曖昧","label":"曖昧(具体性)"},{"file":"docs/貸出の詳細設計.md","line":null,"endLine":null,"sentence":1,"quote":"なし(書かれていない)","problem":"入力の確かめに外れたときの表示が、どこにも書かれていない。そのため、エラーの表示の実装と、テストの期待結果が 1 通りに決まらない。","guess":"エラーの文言と表示する場所を推測する。","fix":"項目ごとのエラーの文言と表示する場所を表で書く。","place":"docs/貸出の詳細設計.md の「入力の確かめ」","category":"不足","label":"不足(エラー仕様)"}]}</script>
