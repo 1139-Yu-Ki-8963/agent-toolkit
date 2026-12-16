@@ -16,6 +16,7 @@ import { writeFixture } from '../make-sample.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const S = path.join(HERE, '..', 'run-checks.mjs');
 const TOOLS = path.join(HERE, '..', '..', '.tools');
+const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-run-checks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const RECORD = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.md'), 'utf8');
@@ -33,7 +34,7 @@ function setup(name, existing = null) {
 }
 const check = ({ project, tmp }, ...extra) => spawnSync(process.execPath, [S, '--tools', TOOLS, '--tmp', tmp, '--project', project, ...extra], { encoding: 'utf8' });
 
-test('組み立てた下書きは、5 つの条件がすべて成り立つ', () => {
+test('組み立てた下書きは、5 つの条件がすべて成り立つ', { skip: SKIP }, () => {
   const r = check(setup('a'));
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
@@ -41,7 +42,7 @@ test('組み立てた下書きは、5 つの条件がすべて成り立つ', () 
   assert.deepEqual([j.errors, j.contrast.counts.new, j.missing.length, j.violations.length, j.unreflected.length], [0, 0, 0, 0, 0]);
 });
 
-test('lint の error と、決定の記録の決定が下書きにないときは、条件が成り立たず、終了コード 3(--last のときは 1)を返す', () => {
+test('lint の error と、決定の記録の決定が下書きにないときは、条件が成り立たず、終了コード 3(--last のときは 1)を返す', { skip: SKIP }, () => {
   const s = setup('b');
   const f = path.join(s.tmp, 'DESIGN.mdの下書き.md');
   fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('primary: "#1A5FB4"', 'primary: "赤い色!!"'));
@@ -56,7 +57,7 @@ test('lint の error と、決定の記録の決定が下書きにないとき�
   assert.match(last.stderr, /^理由: DESIGN.md の下書きが、Google の検査の道具とスクリプトの検査を通らない/);
 });
 
-test('既にある DESIGN.md の行が消えたときは、missing に出る', () => {
+test('既にある DESIGN.md の行が消えたときは、missing に出る', { skip: SKIP }, () => {
   const base = setup('c');
   fs.copyFileSync(path.join(base.tmp, 'DESIGN.mdの下書き.md'), path.join(base.project, 'DESIGN.md'));
   const f = path.join(base.tmp, 'DESIGN.mdの下書き.md');

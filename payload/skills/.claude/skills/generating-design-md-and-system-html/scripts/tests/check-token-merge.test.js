@@ -107,7 +107,7 @@ test("lineHeight だけが違う typography は、同じ値の新しい名前と
   assert.deepStrictEqual(check(d, e, []), []);
 });
 
-test("道具で読むときも、単位のない lineHeight の違いを見つける", { skip: !HAS_TOOLS }, () => {
+test("道具で読むときも、単位のない lineHeight の違いを見つける", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, () => {
   const e = path.join(D, "lh-e.md");
   const ng = path.join(D, "lh-ng.md");
   const ok = path.join(D, "lh-ok.md");
@@ -120,7 +120,7 @@ test("道具で読むときも、単位のない lineHeight の違いを見つ�
   assert.strictEqual(run(["--tools", TOOLS, "--draft", ok, "--existing", e]).status, 0);
 });
 
-test("道具で front matter を読み、違反があれば終了コード 1", { skip: !HAS_TOOLS }, () => {
+test("道具で front matter を読み、違反があれば終了コード 1", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, () => {
   const e = path.join(D, "e.md");
   const d = path.join(D, "d.md");
   fs.writeFileSync(e, '---\nname: t\ncolors:\n  primary: "#3366cc"\n---\n## Overview\nx\n');

@@ -30,7 +30,7 @@ for (let i = start + 1; start >= 0 && i < lines.length && !lines[i].startsWith('
   // 表のセルの中の `\|` は縦線の文字なので、前に `\` のない `|` だけで区切り、区切ったあとに `\|` を `|` に戻す。
   const cells = lines[i].split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
   if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) rows.push(cells);
-  // 出力の種類が「表の外」で始まる行は、スキルが書かず、結果のフォルダの中にあってよいファイルの名前(見分け方のバッククォートの中)だけを持つ。
+  // 出力の種類が「表の外」で始まる行は、成果物に数えず、結果のフォルダの中にあってよいファイルの名前(見分け方のバッククォートの中)だけを持つ。
   if (cells.length === 4 && cells[1].startsWith('表の外')) outside.push(...[...cells[2].matchAll(/`([^`]+)`/g)].map((m) => m[1]));
 }
 const fill = (text) => text.replace(/<([^<>]+)>/g, (m, name) => (values.has(name) ? values.get(name) : m));

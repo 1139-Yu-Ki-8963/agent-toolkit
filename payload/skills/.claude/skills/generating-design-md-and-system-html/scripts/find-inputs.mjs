@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.mdの決定の記録.md を読んで決めた形に合うかを確かめ、名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、ファイルごとの sha256 が今の画面のファイルと合うかと、画面の見た目の現状調査結果.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスがプロジェクトの中にあるかを確かめる。決定の記録がないときは、generating-design-decision-record を先に流す案内で、sha256 が合わないときは、reporting-repository-design-inventory を流し直す案内で止まる。step 4-1 も、同じ関数 findInputs を使う
+// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.mdの決定の記録.md を読んで決めた形に合うかを確かめ、名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、ファイルごとの sha256 が今の画面のファイルと合うかと、画面のファイルが追加されたり消えたりしていないかと、画面の見た目の現状調査結果.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスがプロジェクトの中にあるかを確かめる。決定の記録がないときは、generating-design-decision-record を先に流す案内で、sha256 が合わないときと、画面のファイルが追加されたか消えたときは、reporting-repository-design-inventory を流し直す案内で止まる。step 4-1 も、同じ関数 findInputs を使う
 // 引数: "<プロジェクトのフォルダ>"
 // 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md、<プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイルと css
 // 書くもの: なし(標準出力に {"決定の記録", "画面の見た目の現状調査結果.json", "css"(パスの配列), "版"(2 つのファイルの sha256 の先頭 12 桁)} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は決めた。1 は決定の記録か画面の見た目の現状調査結果がないか読めない、決定の記録が決めた形と合わない、画面の見た目の現状調査結果の sha256 が今のファイルと違う、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤り
+// 終了コード: 0 は決めた。1 は決定の記録か画面の見た目の現状調査結果がないか読めない、決定の記録が決めた形と合わない、画面の見た目の現状調査結果の sha256 が今のファイルと違う、画面のファイルが追加されたか消えた、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,31 @@ function listFiles(root, rel = '') {
     const r = rel ? `${rel}/${d.name}` : d.name;
     if (d.isDirectory()) return SKIP.has(d.name) ? [] : listFiles(root, r);
     return d.isFile() ? [r] : [];
+  });
+}
+
+// reporting-repository-design-inventory の scripts/project-files.mjs が画面のファイルを選ぶ決まり(拡張子、外すフォルダ、外すファイル)と同じ中身。調べる側と同じファイルの一覧を作るため、変えない。
+const UI_EXTS = new Set(['.html', '.htm', '.xhtml', '.jsx', '.tsx', '.vue', '.svelte', '.astro', '.js', '.ts', '.mjs', '.cjs', '.css', '.scss', '.sass', '.less', '.php', '.erb', '.ejs', '.hbs', '.twig', '.jsp', '.cshtml']);
+const RESULT_DIRS = ['design-inventory-results', 'design-system-results', 'design-md-results', 'design-decision-results', 'ui-check-results'];
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__pycache__', '.next', '.nuxt', 'vendor', 'coverage', '.claude', ...RESULT_DIRS]);
+const UI_SKIP_DIRS = new Set(['mockups', 'mocks', '__mocks__', 'e2e', 'docs', 'tests', 'test', '__tests__', 'stories', '.storybook', 'storybook-static', 'fixtures']);
+const UI_FILE_SKIP = /(\.(test|spec|stories)\.[^.]+|\.min\.(js|css)|\.d\.ts)$/i;
+const isSecret = (name) => /^\.env/.test(name) || /\.(pem|key|p12|pfx)$/i.test(name) || /^id_(rsa|ed25519|ecdsa|dsa)/.test(name) || /^credentials/i.test(name);
+
+export function isScreenFile(rel) {
+  const dirs = rel.split('/');
+  const name = dirs.pop();
+  if (dirs.some((d) => SKIP_DIRS.has(d) || UI_SKIP_DIRS.has(d)) || isSecret(name)) return false;
+  const ext = path.extname(name).toLowerCase();
+  if (/^tailwind\.config\./.test(name) || (ext === '.json' && /token|theme/i.test(name))) return false;
+  return UI_EXTS.has(ext) && !UI_FILE_SKIP.test(name);
+}
+
+function screenFiles(root, rel = '') {
+  return fs.readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap((d) => {
+    const r = rel ? `${rel}/${d.name}` : d.name;
+    if (d.isDirectory()) return SKIP_DIRS.has(d.name) || UI_SKIP_DIRS.has(d.name) ? [] : screenFiles(root, r);
+    return d.isFile() && isScreenFile(r) ? [r] : [];
   });
 }
 
@@ -62,6 +87,12 @@ export function findInputs(project) {
     const full = path.resolve(project, String(rel));
     if (!fs.existsSync(full) || sha64(fs.readFileSync(full)) !== sum) changed.push(String(rel));
   }
+  // 調べた範囲の一覧には文書と読み込んだ css も入るので、画面のファイルだけに絞る。読めなかった画面のファイルは、一覧でなく保留にある。
+  const recorded = new Set([...entries.map(([rel]) => String(rel)), ...(inv['保留'] ?? []).filter((h) => h['種類'] === '読めないファイル').map((h) => String(h['ファイル']))].filter(isScreenFile));
+  const current = screenFiles(project).sort();
+  const added = current.filter((f) => !recorded.has(f));
+  const removed = [...recorded].filter((f) => !current.includes(f)).sort();
+  if (added.length + removed.length > 0) throw new InputStop(`画面のファイルが、画面の見た目の現状調査結果の調べた範囲と違う(追加されたファイル: ${added.join('、') || 'なし'}。消えたファイル: ${removed.join('、') || 'なし'})。`, REINVENTORY);
   if (changed.length > 0) throw new InputStop(`画面の見た目の現状調査結果.json の sha256 が今の画面のファイルと違う(${changed.slice(0, 5).join('、')}${changed.length > 5 ? `ほか ${changed.length - 5} 件` : ''})。`, REINVENTORY);
   const css = [];
   for (const r of inv['外部']?.['読み込み'] ?? []) {

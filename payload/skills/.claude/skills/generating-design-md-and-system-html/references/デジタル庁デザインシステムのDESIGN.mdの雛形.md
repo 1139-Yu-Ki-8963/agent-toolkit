@@ -395,7 +395,7 @@ components:
 
 出典：デジタル庁デザインシステムウェブサイト(https://design.digital.go.jp/dads/)、PDL1.0(https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
 
-この DESIGN.md は、デジタル庁デザインシステムのドキュメント(Markdown)(https://design.digital.go.jp/dads/)を、agent-toolkit の generating-design-md-from-rules が DESIGN.md の形に加工して作成したものです。デジタル庁が作成したものではありません。
+この DESIGN.md は、デジタル庁デザインシステムのドキュメント(Markdown)(https://design.digital.go.jp/dads/)を、agent-toolkit の generating-design-md-and-system-html が DESIGN.md の形に加工して作成したものです。デジタル庁が作成したものではありません。
 
 ## Colors
 
@@ -1441,7 +1441,7 @@ components:
 - 出典: S1 components/button/index.md 「ターゲットサイズは、隣接するボタンやリンクと重複がない状態で少なくとも44×44 CSS px以上を確保してください。」
 - 重さ: 直す
 - 確かめる場所: コードと画面
-- 合格の例: 高さ 36px の Small のボタンに、上下 4px ずつの余白を足して、ターゲットの領域を 44×44 CSS px にする
+- 合格の例: 高さ 36px の Small のボタンに、上下 4px ずつの余白を追加して、ターゲットの領域を 44×44 CSS px にする
 - 違反の例: 高さ 28px の X-Small のボタンを、上下の余白なしで隣のボタンと並べる
 
 ### Accessibility-15: ボタン以外のリンクの要素は、ターゲットの領域を 24×24 CSS px 以上とする

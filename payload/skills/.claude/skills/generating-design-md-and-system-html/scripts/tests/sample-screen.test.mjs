@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TOKEN_USES, renderScreen, standardTag, varName } from '../sample-screen.mjs';
+import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, renderScreen, standardTag, varName } from '../sample-screen.mjs';
 
 const part = (id, tag, group, builds) => ({ id, tag, group, builds, evidence: 'a:1' });
 const value = (id, token, v) => ({ id, role: 'r', token, value: v, evidence: 'a:1', count: 1 });
@@ -34,6 +34,15 @@ test('基本の作りがない部品と部品の決定がないタグは、中�
   assert.equal(marks, new Set(r.slots.map((s) => s.tag)).size);
   assert.doesNotMatch(r.html, /class="btn"/);
   assert.match(r.html, /<table data-ds-role="list-table"/);
+});
+
+test('決めていない部品ごとに 1 つずつ、部品の名前つきの印が、その部品の上か横に出る', () => {
+  const r = renderScreen({ decisions: { values: [], parts: [] }, inventory: {} });
+  const texts = [...r.html.matchAll(/data-ds-mark="決めていない">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(texts.sort(), [...new Set(r.slots.map((s) => s.tag))].map((t) => `${MARK_UNDECIDED}: ${TAG_NAMES[t]}`).sort());
+  assert.match(r.html, /決めていない: メッセージの欄<\/span><\/div><div class="ds-message"/);
+  assert.match(r.html, /決めていない: 一覧の表<\/span><\/div><table /);
+  assert.match(r.html, /<th [^>]*>注文番号<span [^>]*>決めていない: 一覧の見出しのセル<\/span><\/th>/);
 });
 
 test('定義のないクラスだけの基本の作りと、部品の仕組みのタグには、外の仕組みの CSS で決まる印が出る', () => {

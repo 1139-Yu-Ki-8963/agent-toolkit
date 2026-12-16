@@ -37,6 +37,8 @@ export const ROLES = {
   'action-submit': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の登録ボタン' },
   'action-back': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の戻るボタン' },
 };
+// 印に書く部品の名前。印はタグごとに 1 つなので、タグから引く。
+export const TAG_NAMES = { h1: '画面の題名', button: 'ボタン', input: '入力欄', select: '選択欄', div: 'メッセージの欄', table: '一覧の表', th: '一覧の見出しのセル', td: '一覧のセル', a: 'ページ送りのリンク' };
 const STANDARD = new Set(['h1', 'button', 'input', 'select', 'div', 'table', 'th', 'td', 'a']);
 // 部品の仕組みのタグ(標準のタグでないタグ)の名前から、見本の画面の標準のタグへ対応させる固定の表。
 const TAG_HINTS = [[/button|btn/i, 'button'], [/select/i, 'select'], [/date|input|text|field/i, 'input'], [/table/i, 'table'], [/(^|[-_])th|head/i, 'th'], [/(^|[-_])td|cell/i, 'td'], [/link|anchor/i, 'a'], [/title|heading/i, 'h1'], [/message|alert|notice/i, 'div']];
@@ -69,15 +71,17 @@ export function baseCss() {
   return `:where(body){margin:0;padding:${v('spacing.md', '16px')};background:${v('colors.surface', '#ffffff')};color:${v('colors.text', '#333333')};font-family:${v('typography.body-md.fontFamily', 'sans-serif')};font-size:${v('typography.body-md.fontSize', '14px')};line-height:${v('typography.body-md.lineHeight', '1.5')}}
 :where(h1){margin:0 0 ${v('spacing.sm', '8px')};font-size:${v('typography.headline-lg.fontSize', '22px')};font-weight:${v('typography.headline-lg.fontWeight', 'bold')}}
 :where(.ds-toolbar,.ds-search-actions,.ds-actions,.ds-pager){display:flex;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
-:where(.ds-field){display:flex;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
+:where(.ds-field){display:flex;flex-wrap:wrap;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
 :where(button){padding:${v('spacing.sm', '8px')} ${v('spacing.md', '16px')};border:1px solid ${v('colors.border', '#9ca3af')};border-radius:${v('rounded.sm', '2px')};background:${v('colors.primary', '#e5e7eb')};color:${v('colors.on-primary', '#374151')};font:inherit}
 :where(input,select){padding:${v('spacing.sm', '8px')};border:1px solid ${v('colors.border', '#9ca3af')};border-radius:${v('rounded.sm', '2px')};font:inherit}
 :where(a){color:${v('colors.primary', '#374151')}}
 :where(table){border-collapse:collapse;width:100%;margin:${v('spacing.sm', '8px')} 0}
 :where(th,td){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.border', '#d1d5db')};text-align:left}
 :where(.ds-message){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.error', '#d1d5db')};border-radius:${v('rounded.md', '2px')};box-shadow:${v('elevation.sm', 'none')}}
-.ds-mark{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #6b7280;background:#f3f4f6;color:#374151;font:12px/1.6 sans-serif;white-space:nowrap}
+.ds-mark{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #6b7280;background:#f3f4f6;color:#374151;font:12px/1.6 sans-serif;overflow-wrap:anywhere}
+@media (max-width:480px){:where(th,td){padding:4px;overflow-wrap:anywhere}}
 .ds-mark-row{margin:4px 0}
+.ds-stack{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
 `;
 }
 
@@ -126,16 +130,21 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
     const key = `${spec.tag}|${d.state}`;
     const needMark = d.state !== '決めた' && !marked.has(key);
     if (needMark) marked.add(key);
-    const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(d.state)}</span>` : '';
+    const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(`${d.state}: ${TAG_NAMES[spec.tag]}`)}</span>` : '';
     return { tag, open: `<${tag}${cls}${attrText}${data}`, mark, spec };
   };
+  // 幅いっぱいに並ぶ部品の印は上の行に、ほかの部品の印はすぐ横(表のセルは中)に置く。
+  const above = (mark) => (mark ? `<div class="ds-mark-row">${mark}</div>` : '');
+  // 入力欄と選択欄の印は、折り返しても離れないように、部品と縦にまとめる。
+  const stacked = (mark, control) => (mark ? `<span class="ds-stack">${mark}${control}</span>` : control);
   const html = template.replace(/\{\{(open:|close:)?([a-z-]+)(?:\|([^}]*))?\}\}/g, (all, kind, role, content = '') => {
     if (kind === 'close:') return `${element(role, '', true)}`;
     const e = element(role, content, false);
-    if (kind === 'open:') return `${e.mark ? `<div class="ds-mark-row">${e.mark}</div>` : ''}${e.open}>`;
-    if (e.spec.tag === 'input') return `${e.open} value="${esc(content)}">${e.mark}`;
-    if (e.spec.tag === 'select') return `${e.open}>${content.split(',').map((o) => `<option>${esc(o)}</option>`).join('')}</${e.tag}>${e.mark}`;
+    if (kind === 'open:') return `${above(e.mark)}${e.open}>`;
+    if (e.spec.tag === 'input') return stacked(e.mark, `${e.open} value="${esc(content)}">`);
+    if (e.spec.tag === 'select') return stacked(e.mark, `${e.open}>${content.split(',').map((o) => `<option>${esc(o)}</option>`).join('')}</${e.tag}>`);
     if (e.spec.tag === 'th' || e.spec.tag === 'td') return `${e.open}>${esc(content)}${e.mark}</${e.tag}>`;
+    if (e.spec.tag === 'h1' || e.spec.tag === 'div') return `${above(e.mark)}${e.open}>${esc(content)}</${e.tag}>`;
     return `${e.open}>${esc(content)}</${e.tag}>${e.mark}`;
   });
   const values = decisions?.values ?? [];

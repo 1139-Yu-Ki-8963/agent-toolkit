@@ -51,6 +51,35 @@ test('画面のファイルの sha256 が変わったときは、reporting-repos
   assert.match(e.next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直し/);
 });
 
+test('画面のファイルを追加したときは、追加されたファイルの名前を出して、調べ直しの案内で止まる', () => {
+  const p = project('added');
+  fs.writeFileSync(path.join(p, 'src', 'new.html'), '<p>追加した画面</p>\n');
+  fs.writeFileSync(path.join(p, 'src', 'new.test.js'), '// 画面のファイルに数えない\n');
+  fs.mkdirSync(path.join(p, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(p, 'docs', 'sample.html'), '<p>外すフォルダ</p>\n');
+  const e = stopOf(p);
+  assert.match(e.reason, /追加されたファイル: src\/new\.html。消えたファイル: なし/);
+  assert.match(e.next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直し/);
+});
+
+test('画面のファイルを消したときは、消えたファイルの名前を出して止まる', () => {
+  const p = project('removed');
+  fs.rmSync(path.join(p, 'src', 'order.html'));
+  const e = stopOf(p);
+  assert.match(e.reason, /追加されたファイル: なし。消えたファイル: src\/order\.html/);
+  assert.match(e.next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直し/);
+});
+
+test('調べたときに読めなかった画面のファイル(保留の「読めないファイル」)は、追加されたファイルに数えない', () => {
+  const p = project('unreadable');
+  fs.writeFileSync(path.join(p, 'src', 'bin.js'), 'x\0y');
+  const j = path.join(p, 'design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json');
+  const inv = JSON.parse(fs.readFileSync(j, 'utf8'));
+  inv.保留 = [...(inv.保留 ?? []), { 種類: '読めないファイル', ファイル: 'src/bin.js' }];
+  fs.writeFileSync(j, JSON.stringify(inv));
+  assert.equal(stopOf(p), null);
+});
+
 test('画面の見た目の現状調査結果がないとき、css が見つからないときは止まる', () => {
   const p = project('noinv');
   fs.rmSync(path.join(p, 'design-inventory-results'), { recursive: true });

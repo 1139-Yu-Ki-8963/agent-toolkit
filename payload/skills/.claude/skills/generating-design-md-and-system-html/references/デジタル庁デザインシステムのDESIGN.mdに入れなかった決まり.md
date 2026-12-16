@@ -2,7 +2,7 @@
 
 出典：デジタル庁デザインシステムウェブサイト(https://design.digital.go.jp/dads/)、PDL1.0(https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
 
-この DESIGN.md は、デジタル庁デザインシステムのドキュメント(Markdown)(https://design.digital.go.jp/dads/)を、agent-toolkit の generating-design-md-from-rules が DESIGN.md の形に加工して作成したものです。デジタル庁が作成したものではありません。
+この DESIGN.md は、デジタル庁デザインシステムのドキュメント(Markdown)(https://design.digital.go.jp/dads/)を、agent-toolkit の generating-design-md-and-system-html が DESIGN.md の形に加工して作成したものです。デジタル庁が作成したものではありません。
 
 ## 目次
 

@@ -23,7 +23,9 @@ fs.writeFileSync(path.join(result, '.gitignore'), '*\n');
 fs.writeFileSync(path.join(result, 'デザインシステム.html'), '<html></html>');
 const run = () => spawnSync(process.execPath, [path.join(SKILL, 'scripts', 'check-final-outputs.mjs'), path.join(SKILL, 'SKILL.md'), project, `プロジェクトのフォルダ=${project}`, `結果のフォルダ=${result}`, `ツールのフォルダのパス=${path.join(SKILL, '.tools')}`], { encoding: 'utf8' });
 
-test('表の出力がそろい、結果のフォルダに表にないファイルがないときは、終了コード 0', () => {
+const SKIP = fs.existsSync(path.join(SKILL, '.tools')) ? false : '道具(.tools/)がない';
+
+test('表の出力がそろい、結果のフォルダに表にないファイルがないときは、終了コード 0', { skip: SKIP }, () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
 });

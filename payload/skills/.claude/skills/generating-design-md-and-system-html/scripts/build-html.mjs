@@ -95,7 +95,7 @@ export function documentOf(project, now) {
   const screen = renderScreen({ decisions, inventory });
   const partIds = [...new Set(screen.slots.map((x) => x.part).filter(Boolean))];
   const kinds = Object.fromEntries([...new Set(screen.slots.map((x) => `${x.tag}|${x.state}`))].map((k) => [k, 1]));
-  const screenDoc = `<!doctype html><html><head><meta charset="utf-8"><style>${screen.css}\n${cssText}</style></head><body>${screen.html}<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-ds-part]');if(t){e.preventDefault();parent.postMessage({dsPart:t.getAttribute('data-ds-part')},'*');}});</script></body></html>`;
+  const screenDoc = `<!doctype html><html><head><meta charset="utf-8"><style>${screen.css}\n${cssText}</style></head><body>${screen.html}<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-ds-part]');if(t){e.preventDefault();parent.postMessage({dsPart:t.getAttribute('data-ds-part')},'*');}});function h(){parent.postMessage({dsHeight:Math.ceil(Math.max(document.documentElement.getBoundingClientRect().height,document.body.scrollHeight))},'*');}window.addEventListener('load',h);var w=window.innerWidth;window.addEventListener('resize',function(){if(window.innerWidth!==w){w=window.innerWidth;h();}});</script></body></html>`;
   const tokenList = screen.tokenRows.map((t) => `<li data-ds-token="${esc(t.token)}" data-ds-state="${esc(t.state)}"><code>${esc(t.token)}</code> ${esc(t.use)}: ${t.value === null ? `<span class="mark">${MARK_UNDECIDED}</span>` : `決めた値 <code>${esc(t.value)}</code>`}</li>`);
   const partLinks = partIds.map((id) => { const p = decisions.parts.find((x) => x.id === id); return `<li><button type="button" data-goto="part-${esc(id)}">${esc(p.tag)} ${esc(p.group)}(${esc(id)})の説明へ</button> 見本の画面の ${screen.slots.filter((x) => x.part === id).length} 個の部品</li>`; });
   const missingTags = [...new Set(screen.slots.filter((x) => x.state === MARK_UNDECIDED).map((x) => x.tag))];
@@ -221,7 +221,6 @@ ul.tokens{list-style:none;padding:0}ul.tokens li{margin:var(--so-space-md) 0}
 .band{height:28px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);margin-bottom:var(--so-space-xs)}.band.none{line-height:28px;text-align:center}
 .bar{height:12px;background:var(--so-accent);margin-top:var(--so-space-xs)}.box{width:96px;height:56px;margin-top:var(--so-space-sm);border:1px solid var(--so-line);background:var(--so-surface)}
 .mark{color:var(--so-sub);background:var(--so-th)}
-iframe.screen{height:560px}
 figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#ffffff}.hold{padding:var(--so-space-md)}
 @media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--so-line)}}
 </style></head><body>
@@ -237,6 +236,8 @@ buttons.forEach(function(b){b.setAttribute('aria-current',b.getAttribute('data-t
 buttons.forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-target'));});});
 show('ch-screen');
 window.addEventListener('message',function(e){if(e.data&&e.data.dsPart){show('part-'+e.data.dsPart);}});
+var frame=document.querySelector('iframe.screen');
+window.addEventListener('message',function(e){if(e.source===frame.contentWindow&&e.data&&e.data.dsHeight>0){frame.style.height=(e.data.dsHeight+frame.offsetHeight-frame.clientHeight)+'px';}});
 document.querySelectorAll('[data-goto]').forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-goto'));});});
 })();
 </script>

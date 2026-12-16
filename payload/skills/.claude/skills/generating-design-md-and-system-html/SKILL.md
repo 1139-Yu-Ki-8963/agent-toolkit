@@ -37,7 +37,8 @@ description: 決定の記録(DESIGN.mdの決定の記録.md)から、Google の 
 | 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |
 |---|---|---|---|
 | DESIGN.md | ファイル | `<プロジェクトのフォルダ>/DESIGN.md` | いいえ |
-| 結果のフォルダ | フォルダ | `<結果のフォルダ>/`(直下に `.gitignore`) | いいえ |
+| 結果のフォルダ | フォルダ | `<結果のフォルダ>/` | いいえ |
+| 結果のフォルダの .gitignore | 表の外(このスキルが書く。中身は `*`) | `.gitignore` | はい |
 | デザインシステムの HTML | ファイル | `<結果のフォルダ>/デザインシステム.html` | いいえ |
 | ツールのフォルダ | フォルダ | `<ツールのフォルダのパス>/`(直下に `.gitignore`、`package.json`、`package-lock.json`、`node_modules/`、`.npm-cache/`、`checked-spec.json`。`checked-spec.json` は、最新版の仕様を確かめたときだけある) | いいえ |
 | npm の新しい版の仕様の確かめの結果の表示 | チャットへの表示(成果物の表示) | 仕様が同じときは「npm に @google/design.md の新しい版 <版> がありますが、仕様は DESIGN.md の形を作った版 <版> と同じです。」で始まる 1 行。仕様が違うときは「npm の @google/design.md の新しい版 <版> は、仕様が DESIGN.md の形を作った版 <版> と違います。」で始まる 1 行 | はい |
@@ -47,7 +48,7 @@ description: 決定の記録(DESIGN.mdの決定の記録.md)から、Google の 
 ## できないこと
 
 - 扱わない依頼: 画面の見た目の現状調査(reporting-repository-design-inventory)、値の正本と部品の作りを決める依頼(generating-design-decision-record)、DESIGN.md で画面のファイルと画面を照合する依頼(checking-ui-against-design-md)、画面のファイルを DESIGN.md に合わせて直す依頼(fixing-ui-against-design-md)、ルールの文書そのものを直す依頼、`.claude/rules/` の下に規約を書く依頼、Google の DESIGN.md の仕様が変わったときの `references/DESIGN.mdの形.md` の書き直し
-- 扱えない入力: 決定の記録がないプロジェクト、決めた形と合わない決定の記録、画面の見た目の現状調査結果がないプロジェクト、画面の見た目の現状調査結果.json のファイルごとの sha256 が今のファイルと違うプロジェクト、画面の見た目の現状調査結果.json の stylesheet の読み込みの先がプロジェクトの中に見つからないプロジェクト、決定の記録を書いたあとに変わった DESIGN.md、既にあるのに読めない DESIGN.md
+- 扱えない入力: 決定の記録がないプロジェクト、決めた形と合わない決定の記録、画面の見た目の現状調査結果がないプロジェクト、画面の見た目の現状調査結果.json のファイルごとの sha256 が今のファイルと違うプロジェクト、画面の見た目の現状調査のあとに画面のファイルが追加されたか消えたプロジェクト、画面の見た目の現状調査結果.json の stylesheet の読み込みの先がプロジェクトの中に見つからないプロジェクト、決定の記録を書いたあとに変わった DESIGN.md、既にあるのに読めない DESIGN.md
 
 ## 使い方の例
 

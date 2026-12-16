@@ -40,7 +40,7 @@ test('見本の画面に、決めた値の変数と部品の基本の作りが�
   assert.match(screenDoc, /--ds-colors-primary:#1A5FB4/);
   assert.match(screenDoc, /--ds-colors-on-primary:#FFFFFF/);
   assert.match(screenDoc, /<button class="btn" type="button" data-ds-role="search-submit" data-ds-state="決めた" data-ds-part="D3">検索<\/button>/);
-  assert.match(screenDoc, /data-ds-mark="決めていない">決めていない</);
+  assert.match(screenDoc, /data-ds-mark="決めていない">決めていない: [^<]+</);
   assert.match(r.html, /<p>決定の記録の値と、部品の基本の作りで描いた.*「見た目は外の仕組みの CSS で決まる」の印を付けています。<\/p>/);
   assert.match(screenDoc, /\.btn\{background:#1A5FB4/);
 });
@@ -50,6 +50,14 @@ test('見本の画面の部品から、部品の説明へ移れる(章の移動�
   assert.match(screenDoc, /parent\.postMessage\(\{dsPart:/);
   assert.match(r.html, /window\.addEventListener\('message'/);
   assert.match(r.html, /<section id="part-D3"/);
+});
+
+test('見本の画面の枠は、読み込んだあとに測った中身の高さになる', () => {
+  assert.match(screenDoc, /postMessage\(\{dsHeight:[\s\S]*addEventListener\('load',h\)/);
+  assert.match(r.html, /e\.source===frame\.contentWindow/);
+  assert.match(r.html, /frame\.style\.height=/);
+  assert.doesNotMatch(r.html, /iframe\.screen\{height:560px/);
+  assert.match(r.html, /sandbox="allow-scripts" title="見本の画面"/);
 });
 
 test('HTML は外のファイルを読まず、確かめのスクリプトを通る', () => {
