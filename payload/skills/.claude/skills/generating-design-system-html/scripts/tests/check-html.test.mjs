@@ -70,7 +70,7 @@ test('トークンが章にないときと、作りの見本がないときと�
   const t = check(p, html.replace('data-token="colors.primary"', 'data-x="a"'));
   assert.match(t.stderr, /トークン colors\.primary が章 ch-colors にない/);
   const b = check(p, html.replace(/<figure data-build-id="D1\|button\.btn\.order-only"/, '<figure data-x="1"'));
-  assert.match(b.stderr, /作り button\.btn\.order-only\(D1、画面専用\)が見本か保留の印で 0 回ある/);
+  assert.match(b.stderr, /作り button\.btn\.order-only\(D1、画面専用\)が見本か保留か使わないの印で 0 回ある/);
   const d = check(p, html.replace('<li data-rule-id="Components-03">', '<li data-rule-id="Components-02"><li data-rule-id="Components-03">'));
   assert.match(d.stderr, /規則 Components-02 .+ 2 回ある/);
 });

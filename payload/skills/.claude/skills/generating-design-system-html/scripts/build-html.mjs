@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、DESIGN.md、決定の記録、棚卸し.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面)、部品に結び付かない規則、保留の部品の章を切り替える
+// 目的: step 3-1 で、DESIGN.md、決定の記録、棚卸し.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。左のメニューと右の 1 画面で、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
 // 読むもの: find-inputs.mjs が決める DESIGN.md、決定の記録、棚卸し.json、css
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -136,7 +136,7 @@ export function buildDocument(project, now) {
       let sample = null;
       if (matches.length === 0) reason = '棚卸し.json にこの作りの部品がない';
       else if (pb.classes.length > 0 && pb.classes.every((x) => classInfo[x]?.['定義がある'] === false)) reason = HOLD_UNDEFINED;
-      else {
+      else if (b.kind !== '使わない') {
         for (const o of occs) { sample = extractElement(String(o['引用'] ?? ''), b.build); if (sample) break; }
         // 属性の条件を外せば取り出せるときは、属性の条件が理由である。
         if (!sample) reason = pb.attrs.length && occs.some((o) => extractElement(String(o['引用'] ?? ''), [pb.tag, ...pb.classes].join('.'))) ? '作りの属性の条件に合う要素が引用にない' : '引用から作りに当たる要素を取り出せない';
@@ -144,6 +144,8 @@ export function buildDocument(project, now) {
       }
       const cap = `<figcaption>作り: <code>${esc(b.build)}</code> / ${esc(b.kind)}<br>使う場所の例: ${esc(places)}<br>当てる DESIGN.md の規則: ${esc(ruleNos)}</figcaption>`;
       const id = `${p.id}|${b.build}`;
+      // 使わない作りは、見本を描かず、使わないの印を付けて並べる。
+      if (b.kind === '使わない') return `<figure data-build-id="${esc(id)}" data-kind="使わない" data-state="使わない"><div class="hold"><span class="mark">使わない</span> 決定の記録で使わないと決めた作りなので、見本を描かない</div>${cap}</figure>`;
       if (reason) {
         holds.push({ build: b.build, reason, places });
         return `<figure data-build-id="${esc(id)}" data-kind="${esc(b.kind)}" data-state="保留"><div class="hold"><span class="mark">保留</span> ${esc(reason)}</div>${cap}</figure>`;

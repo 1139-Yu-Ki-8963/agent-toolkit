@@ -7,6 +7,34 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+// 逆引用符で囲んだ文字列(コードの塊)の書き方。作りの文字が逆引用符を持つときは、持つ並びより 1 つ長い逆引用符で囲み、前後が逆引用符のときは空白を 1 つ足す。
+export function codeSpan(s) {
+  const runs = String(s).match(/`+/g) ?? [];
+  const fence = '`'.repeat(runs.length ? Math.max(...runs.map((r) => r.length)) + 1 : 1);
+  const pad = /^`|`$/.test(s) ? ' ' : '';
+  return `${fence}${pad}${s}${pad}${fence}`;
+}
+
+// 文字列の中のコードの塊を、前から順に読む。塊の中身と、塊の後ろの文字列を返す。
+export function readSpans(str) {
+  const out = [];
+  let i = 0;
+  while (i < str.length) {
+    if (str[i] !== '`') { i++; continue; }
+    let j = i;
+    while (str[j] === '`') j++;
+    const size = j - i;
+    const close = [...str.slice(j).matchAll(/`+/g)].find((r) => r[0].length === size);
+    if (!close) { i = j; continue; }
+    let text = str.slice(j, j + close.index);
+    if (/^ .* $/s.test(text) && /^ `|` $/.test(text)) text = text.slice(1, -1);
+    const end = j + close.index + size;
+    out.push({ text, after: str.slice(end) });
+    i = end;
+  }
+  return out;
+}
+
 // 決定の記録の本文から、値の行と部品の行を読む。形に合わない行は読み飛ばす。
 export function parseDecisions(text) {
   const values = [];
@@ -24,12 +52,13 @@ export function parseDecisions(text) {
       const m = line.match(/^- (D\d+): (\S+) の部品 (G\d+)は、(.*)$/);
       if (!m) continue;
       const rest = m[4];
-      const builds = [...rest.matchAll(/`([^`]+)`\((基本|変種)\)/g)].map((b) => ({ build: b[1], kind: b[2] }));
-      const screen = rest.match(/画面専用: ([^)]*)\)/);
+      // 作りの文字が閉じ括弧や逆引用符を持っても読めるように、括弧の位置ではなく、コードの塊を前から順に読む。
+      const cut = rest.search(/のどれかの作りにしなければならない|使う作りがない/);
+      const builds = readSpans(cut < 0 ? rest : rest.slice(0, cut)).flatMap((b) => { const k = b.after.match(/^\((基本|変種)\)/); return k ? [{ build: b.text, kind: k[1] }] : []; });
+      const screen = (cut < 0 ? '' : rest.slice(cut)).match(/\(画面専用: (.*?)(?:、使わない: (.*?))?\)。根拠: /s);
       if (screen) {
-        const at = screen[1].indexOf('使わない:');
-        for (const b of (at < 0 ? screen[1] : screen[1].slice(0, at)).matchAll(/`([^`]+)`/g)) builds.push({ build: b[1], kind: '画面専用' });
-        if (at >= 0) for (const b of screen[1].slice(at).matchAll(/`([^`]+)`/g)) builds.push({ build: b[1], kind: '使わない' });
+        for (const b of readSpans(screen[1])) builds.push({ build: b.text, kind: '画面専用' });
+        for (const b of readSpans(screen[2] ?? '')) builds.push({ build: b.text, kind: '使わない' });
       }
       const ev = rest.match(/根拠: (.*?)。決めた日/);
       parts.push({ id: m[1], tag: m[2], group: m[3], builds, evidence: ev ? ev[1].trim() : 'なし' });

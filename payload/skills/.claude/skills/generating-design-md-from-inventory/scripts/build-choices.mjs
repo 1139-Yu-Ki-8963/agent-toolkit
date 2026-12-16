@@ -79,7 +79,7 @@ export function renderHtml(c, version) {
   const parts = c.parts.map((g) => `<div${g.note ? ` data-need-base="${esc(g.id)}"` : ''}><h3>${esc(g.id)} ${esc(g.tag)}(${g.count} 回)</h3><p>勧める区分の出どころ: ${esc(g.from)}</p>${g.note ? `<p><b>${esc(g.note)}</b>。このまとまりの基本の作りを選んでください(すべて使わないにしてもよい)。</p>` : ''}<ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul></div>`).join('');
   const sentences = c.sentences.map((s) => `<li data-sentence="${esc(s.key)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}<br>${esc(s.quote)}<br>${radios(`s-${s.key}`, CLASSES, s.kind, s.strong ? ['決まりでない'] : [])}</li>`).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
-  const dropped = c.drop.length ? `<p>作りが 1 つになったため、記録から消す部品の決定: ${esc(c.drop.map((d) => `${d.id}(${d.group})`).join('、'))}</p>` : '';
+  const dropped = (c.drop.length ? `<p>作りが 1 つのまとまりに移ったため、DESIGN.md の部品の規則を作らない決定(前の区分は決定の記録に残す): ${esc(c.drop.map((d) => `${d.id}(${d.group})`).join('、'))}</p>` : '') + (c.notices ?? []).map((n) => `<p><b>${esc(n)}</b></p>`).join('');
   const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(<code>${esc(h.file)}:${esc(h.line)}</code>)理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
   const script = `var VERSION = ${JSON.stringify(version)};\nvar FILE = ${JSON.stringify(SELECTION_NAME)};\n${canonical.toString()}\n${fnv.toString()}\n${CLIENT}`;
   return `<!doctype html>

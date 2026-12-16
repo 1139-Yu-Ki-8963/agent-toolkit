@@ -12,8 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { writeFixture } from '../make-sample.mjs';
 import { build, renderHtml } from '../build-choices.mjs';
-import { buildCandidates, candidateValue, hasType } from '../choices.mjs';
-import { buildRecord } from '../write-decisions.mjs';
+import { buildCandidates, candidateValue, hasType, selectionProblems } from '../choices.mjs';
+import { parseDecisions } from '../read-decisions.mjs';
+import { buildRecord, unreadable } from '../write-decisions.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -134,17 +135,17 @@ test('回数の違う 3 つの作りは基本、変種、変種になり、同�
   assert.deepEqual(c.parts[1].kinds, { C004: '変種', C005: '変種', C006: '基本' });
 });
 
-test('作りが 1 つのまとまりは選びにも規則にもせず、記録の前の行を消す', () => {
+test('作りが 1 つのまとまりは選びにも規則にもせず、記録の前の行を残す', () => {
   const inventory = {
     部品: [part('C001', 'a', ['link'], 3), part('C002', 'button', ['btn'], 2), part('C003', 'button', ['btn', 'small'], 1)],
     部品のまとまり: [{ id: 'G001', タグ: 'a', 回数: 3, 変種: ['C001'] }, { id: 'G002', タグ: 'button', 回数: 3, 変種: ['C002', 'C003'] }],
   };
   const recordText = '## 部品\n\n- D1: a の部品 G001は、`a.link`(基本)、`a.old`(変種) のどれかの作りにしなければならない(画面専用: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n';
   const c = buildCandidates({ inventory, designText: '', recordText });
-  assert.deepEqual([c.parts.map((p) => p.tag), c.drop, c.kept.parts], [['button'], [{ id: 'D1', group: 'G001', builds: ['a.link', 'a.old'] }], []]);
+  assert.deepEqual([c.parts.map((p) => p.tag), c.drop, c.kept.parts], [['button'], [{ id: 'D1', group: 'G001', builds: ['a.link', 'a.old'] }], ['D1: a G001']]);
   const r = buildRecord(c, { 値: {}, 部品: { [c.parts[0].id]: c.parts[0].kinds } }, recordText, '2026-02-01');
   assert.deepEqual(r.parts.map((p) => p.tag), ['button']);
-  assert.ok(!r.text.includes('a.link'));
+  assert.ok(r.text.includes('`a.link`(基本)、`a.old`(変種)'));
 });
 
 test('前の決定のまとまりは番号を保ち、新しいまとまりは記録の番号の次から振り、基本の作りを持たせる', () => {
@@ -190,7 +191,7 @@ test('前の記録の作り 3 つ(基本、画面専用、使わない)が 3 つ
   assert.deepEqual(['button.a', 'button.b', 'button.c'].map(kindOf), ['基本', '画面専用', '使わない']);
   // 前の基本が別のまとまりに移ったまとまりは、基本を黙って決めずに、知らせを出して人に選ばせる。
   const note = (id) => c.parts.find((g) => g.id === id)?.note;
-  assert.deepEqual(c.parts.map((g) => g.note).sort(), ['', '前の基本が別のまとまりに移った', '前の基本が別のまとまりに移った']);
+  assert.deepEqual(c.parts.map((g) => g.note).sort(), ['', '前の基本 button.a が別のまとまりに移った', '前の基本 button.a が別のまとまりに移った']);
   for (const g of c.parts.filter((x) => x.note)) assert.ok(!g.variants.some((v) => g.kinds[v.id] === '基本'), g.id);
   assert.equal(note('G001'), '');
   const result = path.join(D, 'moved');
@@ -211,4 +212,56 @@ test('使わない作りも決定の記録に書き、次の回が読み直せ�
   assert.match(r.text, /\(画面専用: `button\.b`、使わない: `button\.c`\)/);
   const again = buildCandidates({ inventory, designText: '', recordText: r.text });
   assert.deepEqual(again.parts[0].kinds, kinds);
+});
+
+test('前の記録の作り 3 つが作り 1 つのまとまり 3 つに分かれても、3 つの区分を記録に残し、知らせを出し、次の回に戻ると前の区分が初めの選択になる', () => {
+  const inventory = {
+    部品: [part('C001', 'button', ['a'], 5), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 5, 変種: ['C001'] }, { id: 'G002', タグ: 'button', 回数: 4, 変種: ['C002'] }, { id: 'G003', タグ: 'button', 回数: 3, 変種: ['C003'] }],
+  };
+  const recordText = '## 部品\n\n- D1: button の部品 G001は、`button.a`(基本) のどれかの作りにしなければならない(画面専用: `button.b`、使わない: `button.c`)。根拠: a.html:1。決めた日: 2026-01-10。\n';
+  const c = buildCandidates({ inventory, designText: '', recordText });
+  assert.deepEqual(c.parts, []);
+  assert.ok(c.notices.some((n) => n.includes('前の基本 button.a が別のまとまりに移った')));
+  const r = buildRecord(c, { 値: {}, 部品: {} }, recordText, '2026-02-01');
+  assert.deepEqual(parseDecisions(r.text).parts[0].builds, [{ build: 'button.a', kind: '基本' }, { build: 'button.b', kind: '画面専用' }, { build: 'button.c', kind: '使わない' }]);
+  const back = { 部品: inventory.部品, 部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 12, 変種: ['C001', 'C002', 'C003'] }] };
+  const again = buildCandidates({ inventory: back, designText: '', recordText: r.text });
+  assert.deepEqual(again.parts[0].kinds, { C001: '基本', C002: '画面専用', C003: '使わない' });
+});
+
+test('前の基本が作り 1 つのまとまりに移ったときは、残りのまとまりの基本を黙って決めず、知らせを付ける', () => {
+  const inventory = {
+    部品: [part('C001', 'button', ['a'], 9), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 9, 変種: ['C001'] }, { id: 'G002', タグ: 'button', 回数: 7, 変種: ['C002', 'C003'] }],
+  };
+  const recordText = '## 部品\n\n- D1: button の部品 G001は、`button.a`(基本)、`button.b`(変種)、`button.c`(変種) のどれかの作りにしなければならない(画面専用: なし、使わない: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n';
+  const c = buildCandidates({ inventory, designText: '', recordText });
+  assert.equal(c.parts.length, 1);
+  assert.equal(c.parts[0].note, '前の基本 button.a が別のまとまりに移った');
+  assert.ok(!c.parts[0].variants.some((v) => c.parts[0].kinds[v.id] === '基本'));
+  assert.deepEqual(c.notices, []);
+});
+
+test('閉じ括弧か逆引用符を含む作りも、4 つの区分のどれでも選べ、使わないで記録に書いて読み直せる', () => {
+  for (const cls of ['w-[calc(1px)]', 'x`y']) {
+    const inventory = {
+      部品: [part('C001', 'button', ['a'], 5), part('C002', 'button', [cls], 4)],
+      部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 9, 変種: ['C001', 'C002'] }],
+    };
+    const c = buildCandidates({ inventory, designText: '', recordText: '' });
+    const target = c.parts[0].variants.find((v) => v.build === `button.${cls}`);
+    const other = c.parts[0].variants.find((v) => v !== target);
+    assert.ok(target, cls);
+    for (const kind of ['基本', '変種', '画面専用', '使わない']) {
+      const kinds = { [other.id]: kind === '基本' ? '変種' : '基本', [target.id]: kind };
+      assert.deepEqual(selectionProblems(c, { 値: {}, 部品: { G001: kinds }, 文: {} }), [], `${cls} ${kind}`);
+    }
+    const kinds = { [other.id]: '基本', [target.id]: '使わない' };
+    const r = buildRecord(c, { 値: {}, 部品: { G001: kinds } }, null, '2026-02-01');
+    assert.deepEqual(unreadable(r.text, r.values, r.parts), [], cls);
+    assert.ok(parseDecisions(r.text).parts[0].builds.some((b) => b.build === `button.${cls}` && b.kind === '使わない'), cls);
+    const again = buildCandidates({ inventory, designText: '', recordText: r.text });
+    assert.equal(again.parts[0].kinds[target.id], '使わない');
+  }
 });

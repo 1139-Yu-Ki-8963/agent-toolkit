@@ -21,16 +21,20 @@ function quotedIn(draft, excluded) {
     const m = line.match(/^- 出典: (?:S\d+ (?:[^「]*? )?)?「(.*)」\s*$/) ?? line.match(/^- 採らなかった決まり: (?:S\d+ (?:[^「]*? )?)?「(.*)」[(（]採らなかった理由/);
     if (m) out.push(m[1]);
   }
-  for (const line of excluded.split(/\r?\n/)) {
-    const m = line.match(/^- 決まりの引用: (.+?)\s*$/);
-    if (m) out.push(m[1].replace(/^「(.*)」$/, '$1'));
-  }
+  out.push(...quotedInExcluded(excluded, false));
   return out.map(key);
 }
 
-// 入れなかった決まりの「- 決まりの引用:」の行だけの引用の一覧。
-function quotedInExcluded(excluded) {
-  return excluded.split(/\r?\n/).flatMap((line) => { const m = line.match(/^- 決まりの引用: (.+?)\s*$/); return m ? [key(m[1].replace(/^「(.*)」$/, '$1'))] : []; });
+// 入れなかった決まりの「- 決まりの引用:」の行の引用の一覧。引用の頭の出典(「S1 parts/a.md 」)は、read-rule-document.js と同じく外す。1 行に「」の引用が 2 つ以上あるときは、引用ごとに 1 つと数える。
+function quotedInExcluded(excluded, withKey = true) {
+  return excluded.split(/\r?\n/).flatMap((line) => {
+    const m = line.match(/^- 決まりの引用: (.+?)\s*$/);
+    if (!m) return [];
+    const body = m[1].replace(/^S\d+ (?:\S+ )?(?=「)/, '');
+    const each = [...body.matchAll(/「([^「」]*)」/g)].map((q) => q[1]);
+    const list = each.length > 0 && body.replace(/「[^「」]*」/g, '').trim() === '' ? each : [body.replace(/^「(.*)」$/, '$1')];
+    return withKey ? list.map(key) : list;
+  });
 }
 
 export function unplaced(candidates, sel, draft, excluded) {

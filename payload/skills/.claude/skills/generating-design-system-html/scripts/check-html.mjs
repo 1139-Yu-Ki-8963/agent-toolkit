@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で、書いたデザインシステムの HTML を 5 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留の印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、埋めた script が node --check に通る
+// 目的: step 3-2 で、書いたデザインシステムの HTML を 5 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
 // 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -57,7 +57,7 @@ export function checkHtml(html, project) {
   const parts = fs.existsSync(decisionPath) ? parseDecisions(fs.readFileSync(decisionPath, 'utf8')).parts : [];
   for (const p of parts) for (const b of p.builds) {
     const n = html.split(`data-build-id="${esc(`${p.id}|${b.build}`)}"`).length - 1;
-    if (n !== 1) problems.push(`作り ${b.build}(${p.id}、${b.kind})が見本か保留の印で ${n} 回ある(1 回であるべき)`);
+    if (n !== 1) problems.push(`作り ${b.build}(${p.id}、${b.kind})が見本か保留か使わないの印で ${n} 回ある(1 回であるべき)`);
   }
   for (const r of design.rules.filter((x) => x.section === 'Components')) {
     const n = html.split(`data-rule-id="${esc(r.id)}"`).length - 1;

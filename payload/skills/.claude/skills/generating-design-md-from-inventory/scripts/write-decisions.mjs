@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-5 で、決定の選択と決定の候補と、既にある DESIGN.mdの決定の記録.md から、結果のフォルダに 決定の記録の下書きと、DESIGN.md の下書きが使う 決定.json を書く。同じトークンと同じ部品の決定は D 番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の棚卸しにない決定はそのまま残し、選びを外した決定の行と、作りが 1 つになった部品のまとまりの決定の行は消す。章「## 値」と「## 部品」のほかの行と章は残す
+// 目的: step 5-5 で、決定の選択と決定の候補と、既にある DESIGN.mdの決定の記録.md から、結果のフォルダに 決定の記録の下書きと、DESIGN.md の下書きが使う 決定.json を書く。同じトークンと同じ部品の決定は D 番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の棚卸しにない決定はそのまま残し、選びを外した決定の行は消し、作りが 1 つのまとまりに移った作りの前の区分の行は消さずに残す。章「## 値」と「## 部品」のほかの行と章は残す
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" ["<決めた日 YYYY-MM-DD。テストのときだけ>"]
 // 読むもの: <結果のフォルダ>/決定の候補.json、決定の選択.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md(あるときだけ)
 // 書くもの: <結果のフォルダ>/DESIGN.mdの決定の記録.md、決定.json({"値": [{id, role, token, value}], "部品": [{id, tag, group, builds, 規則の塊}], "版": 決定の記録の下書きの sha256})。標準出力に JSON の 1 行(値と部品の行の件数、版)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDecisions } from './read-decisions.mjs';
+import { codeSpan, parseDecisions } from './read-decisions.mjs';
 import { canonical, fnv, selectionProblems, sha12,CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
 
 class Stop extends Error {
@@ -25,8 +25,8 @@ export function valueLine(d) {
 }
 
 export function partLine(d) {
-  const of = (k) => d.builds.filter((b) => b.kind === k).map((b) => `\`${b.build}\``).join('、') || 'なし';
-  const list = d.builds.filter((b) => b.kind === '基本' || b.kind === '変種').map((b) => `\`${b.build}\`(${b.kind})`).join('、');
+  const of = (k) => d.builds.filter((b) => b.kind === k).map((b) => codeSpan(b.build)).join('、') || 'なし';
+  const list = d.builds.filter((b) => b.kind === '基本' || b.kind === '変種').map((b) => `${codeSpan(b.build)}(${b.kind})`).join('、');
   const head = list ? `${list} のどれかの作りにしなければならない` : '使う作りがない';
   return `- ${d.id}: ${d.tag} の部品 ${d.group}は、${head}(画面専用: ${of('画面専用')}、使わない: ${of('使わない')})。根拠: ${d.evidence}。決めた日: ${d.date}。`;
 }
@@ -37,11 +37,11 @@ export function ruleBlock(d) {
   const [tag, ...classes] = d.builds[0].build.split('.');
   const open = classes.length ? `<${tag} class="${classes.join(' ')}">` : `<${tag}>`;
   return [
-    `### Components-<規則の番号>: ${d.tag} の部品 ${d.group} は、${d.builds.map((b) => `\`${b.build}\``).join('、')} のどれかの作りにする`,
+    `### Components-<規則の番号>: ${d.tag} の部品 ${d.group} は、${d.builds.map((b) => codeSpan(b.build)).join('、')} のどれかの作りにする`,
     `- 出典: S<出典の番号> 「${d.id}: ${d.tag} の部品 ${d.group}」`,
     '- 重さ: 直す',
     '- 確かめる場所: コード',
-    `- 合格の例: \`${open}\``,
+    `- 合格の例: ${codeSpan(open)}`,
     `- 違反の例: \`<${tag} style="color:red">\``,
   ].join('\n');
 }
@@ -75,7 +75,7 @@ export function buildRecord(candidates, sel, oldText, date) {
   const added = { 値: [], 部品: [] };
   // 候補にある値と部品の前の決定は、選びで置き換えるので、いったんすべて消す印を付ける。
   for (const v of candidates.values) for (const id of v.from) valueLines.set(id, null);
-  for (const { id } of candidates.drop) partLines.set(id, null);
+  // 作りが 1 つのまとまりに移った作りの前の区分は、次の回が引き継げるように、決定の記録に残す(candidates.drop の行は消さない)。
   for (const g of candidates.parts) { const m = g.from.match(/^決定の記録 (D\d+)$/); if (m) partLines.set(m[1], null); }
   const chosen = candidates.values.flatMap((v) => v.candidates.find((c) => c.id === sel['値'][v.key])?.tokens ?? []);
   for (const { token, role, value, place, count } of chosen) {

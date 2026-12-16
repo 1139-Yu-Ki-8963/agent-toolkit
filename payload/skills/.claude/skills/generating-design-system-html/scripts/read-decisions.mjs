@@ -1,11 +1,31 @@
 #!/usr/bin/env node
-// 目的: step 3-1 と step 3-2 が使う部品として、DESIGN.mdの決定の記録.md の章「値」と章「部品」の行を読み、値の行(役割、トークンの名前、値、根拠、使われた回数)と、部品の行(タグ、まとまりの id、基本と変種と画面専用の作り、根拠)にする
+// 目的: step 3-1 と step 3-2 が使う部品として、DESIGN.mdの決定の記録.md の章「値」と章「部品」の行を読み、値の行(役割、トークンの名前、値、根拠、使われた回数)と、部品の行(タグ、まとまりの id、基本と変種と画面専用と使わないの作り、根拠)にする
 // 引数: "<決定の記録.md のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.md のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+// 文字列の中のコードの塊を、前から順に読む。塊の中身と、塊の後ろの文字列を返す。作りの文字が逆引用符を持つときは、持つ並びより 1 つ長い逆引用符で囲み、前後が逆引用符のときは空白を 1 つ足した書き方を読む。
+export function readSpans(str) {
+  const out = [];
+  let i = 0;
+  while (i < str.length) {
+    if (str[i] !== '`') { i++; continue; }
+    let j = i;
+    while (str[j] === '`') j++;
+    const size = j - i;
+    const close = [...str.slice(j).matchAll(/`+/g)].find((r) => r[0].length === size);
+    if (!close) { i = j; continue; }
+    let text = str.slice(j, j + close.index);
+    if (/^ .* $/s.test(text) && /^ `|` $/.test(text)) text = text.slice(1, -1);
+    const end = j + close.index + size;
+    out.push({ text, after: str.slice(end) });
+    i = end;
+  }
+  return out;
+}
 
 // 決定の記録の本文から、値の行と部品の行を読む。形に合わない行は読み飛ばす。
 export function parseDecisions(text) {
@@ -24,9 +44,14 @@ export function parseDecisions(text) {
       const m = line.match(/^- (D\d+): (\S+) の部品 (G\d+)は、(.*)$/);
       if (!m) continue;
       const rest = m[4];
-      const builds = [...rest.matchAll(/`([^`]+)`\((基本|変種)\)/g)].map((b) => ({ build: b[1], kind: b[2] }));
-      const screen = rest.match(/画面専用: ([^)]*)\)/);
-      if (screen) for (const b of screen[1].matchAll(/`([^`]+)`/g)) builds.push({ build: b[1], kind: '画面専用' });
+      // 作りの文字が閉じ括弧や逆引用符を持っても読めるように、括弧の位置ではなく、コードの塊を前から順に読む。
+      const cut = rest.search(/のどれかの作りにしなければならない|使う作りがない/);
+      const builds = readSpans(cut < 0 ? rest : rest.slice(0, cut)).flatMap((b) => { const k = b.after.match(/^\((基本|変種)\)/); return k ? [{ build: b.text, kind: k[1] }] : []; });
+      const screen = (cut < 0 ? '' : rest.slice(cut)).match(/\(画面専用: (.*?)(?:、使わない: (.*?))?\)。根拠: /s);
+      if (screen) {
+        for (const b of readSpans(screen[1])) builds.push({ build: b.text, kind: '画面専用' });
+        for (const b of readSpans(screen[2] ?? '')) builds.push({ build: b.text, kind: '使わない' });
+      }
       const ev = rest.match(/根拠: (.*?)。決めた日/);
       parts.push({ id: m[1], tag: m[2], group: m[3], builds, evidence: ev ? ev[1].trim() : 'なし' });
     }

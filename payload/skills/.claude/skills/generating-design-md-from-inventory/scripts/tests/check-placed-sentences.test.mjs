@@ -103,3 +103,14 @@ test('道具があるときは、run-checks が、どこにもない文で検査
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stderr, /unplaced a\.md:3 影は使わない。\(引用にある回数 0\)/);
 });
+
+test('入れなかった決まりの引用は、頭の出典を外して比べ、1 行の 2 つの引用は 2 回と数える', () => {
+  const c = { sentences: [sentence(1, '影は使わない。'), sentence(2, '角は丸めない。')] };
+  const s = { 文: { '1:1': '入れなかった決まり', '1:2': '入れなかった決まり' } };
+  assert.deepEqual(unplaced(c, s, '', '- 決まりの引用: S1 parts/a.md 「影は使わない。」\n- 決まりの引用: S2 「角は丸めない。」\n'), []);
+  assert.deepEqual(unplaced(c, s, '', '- 決まりの引用: 「影は使わない。」「角は丸めない。」\n'), []);
+  const lost = unplaced(c, s, '', '- 決まりの引用: 「影は使わない。」\n');
+  assert.deepEqual(lost.map((u) => [u.line, u.found, u.kind]), [[2, 0, '入れなかった決まり']]);
+  const lostFromPair = unplaced(c, s, '', '- 決まりの引用: S1 parts/a.md 「影は使わない。」\n');
+  assert.deepEqual(lostFromPair.map((u) => [u.line, u.found]), [[2, 0]]);
+});

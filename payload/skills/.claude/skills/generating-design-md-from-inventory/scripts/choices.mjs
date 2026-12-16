@@ -176,6 +176,7 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
   // DESIGN.md の規則に残る番号も、新しいまとまりに使わない。
   let last = Math.max(0, ...decided.parts.map((d) => Number(d.group.slice(1))), ...[...String(designText ?? '').matchAll(/部品 G(\d+)/g)].map((m) => Number(m[1])));
   const taken = new Set();
+  const movedBases = [];
   // 前の決定の作りごとの区分。同じ作りが 2 つの決定にあるときは、記録の先の決定とする。
   const priors = new Map();
   for (const d of decided.parts) for (const b of d.builds) if (!priors.has(b.build)) priors.set(b.build, { kind: b.kind, d });
@@ -197,15 +198,18 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
       for (const v of bases.slice(1)) kinds[v.id] = '変種';
       const used = variants.filter((v) => kinds[v.id] !== '使わない').sort(byUse);
       if (used.length && !used.some((v) => kinds[v.id] === '基本')) {
-        // 前の基本の作りが別のまとまりに移ったときは、基本を黙って決めずに、人に選ばせる。前の基本の作りが棚卸しからなくなったときは、並べ方で最初の作りを基本にする。
-        const elsewhere = new Set(groups.filter((o) => o !== x).flatMap((o) => o.variants.map((v) => v.build)));
-        const moved = carried.some((v) => prior(v).d.builds.some((b) => b.kind === '基本' && elsewhere.has(b.build)));
-        if (moved) note = '前の基本が別のまとまりに移った';
+        // 前の基本の作りが別のまとまり(作りが 1 つのまとまりも含む)に移ったときは、基本を黙って決めずに、人に選ばせる。前の基本の作りが棚卸しからなくなったときは、並べ方で最初の作りを基本にする。
+        const elsewhere = new Set(allGroups.filter((o) => o !== x).flatMap((o) => o.variants.map((v) => v.build)));
+        const moved = [...new Set(carried.flatMap((v) => prior(v).d.builds.filter((b) => b.kind === '基本' && elsewhere.has(b.build)).map((b) => b.build)))];
+        if (moved.length) { note = `前の基本 ${moved.join('、')} が別のまとまりに移った`; movedBases.push(...moved); }
         else kinds[used[0].id] = '基本';
       }
     }
     return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, note, from: d ? `決定の記録 ${d.id}` : carried.length ? '決定の記録の区分' : '棚卸しの回数' };
   });
+  // 前の基本が作り 1 つのまとまりに移り、選ぶまとまりの知らせに入らなかったものは、選ぶ点を持たない知らせとして出す。
+  const inSingles = new Set(singles.flatMap((x) => x.variants.map((v) => v.build)));
+  const notices = [...new Set(decided.parts.flatMap((d) => d.builds.filter((b) => b.kind === '基本' && inSingles.has(b.build) && !movedBases.includes(b.build)).map((b) => b.build)))].map((b) => `前の基本 ${b} が別のまとまりに移った(作りが 1 つのまとまりなので、規則は作らず、前の区分を決定の記録に残す)`);
   const sentences = [];
   if (tmp && fs.existsSync(tmp)) {
     for (const f of fs.readdirSync(tmp).sort()) {
@@ -219,10 +223,10 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
   }
   const kept = {
     values: decided.values.filter((d) => !values.some((c) => c.from.includes(d.id))).map((d) => `${d.id}: ${d.role}(${d.token}) ${d.value}`),
-    parts: decided.parts.filter((d) => !usedParts.has(d.id) && !drop.some((x) => x.id === d.id)).map((d) => `${d.id}: ${d.tag} ${d.group}`),
+    parts: decided.parts.filter((d) => !usedParts.has(d.id)).map((d) => `${d.id}: ${d.tag} ${d.group}`),
   };
   const holds = (inventory['保留'] ?? []).map((h) => ({ kind: h['種類'], what: h['何が'], file: h['ファイル'], line: h['行'], why: h['なぜ'], give: h['人が渡すもの'] }));
-  return { values, parts, drop, sentences, kept, holds };
+  return { values, parts, drop, notices, sentences, kept, holds };
 }
 
 // DESIGN.md の本文の、記録から消す部品の決定の規則の塊を、見出し「(消した規則)」だけにする。見出しがまとまりの id と、決定の作りのどれかを持つ Components の規則が当たる。塊の後ろの空行は残す。
@@ -292,8 +296,6 @@ export function selectionProblems(candidates, sel) {
     const kinds = sel['部品']?.[g.id] ?? {};
     for (const v of g.variants) {
       if (!KINDS.includes(kinds[v.id])) out.push(`${g.id} の作り ${v.build} の区分がない`);
-      else if (/`/.test(v.build)) out.push(`${g.id} の作り ${v.build} に逆引用符があり、決定の記録に書けない`);
-      else if ((kinds[v.id] === '画面専用' || kinds[v.id] === '使わない') && /\)/.test(v.build)) out.push(`${g.id} の作り ${v.build} に閉じ括弧があるので、${kinds[v.id]}にできない`);
     }
     const adopted = g.variants.filter((v) => kinds[v.id] && kinds[v.id] !== '使わない');
     if (adopted.length > 0 && !adopted.some((v) => kinds[v.id] === '基本')) out.push(`${g.id} に基本の作りがない(基本を選ぶか、すべて使わないにする)`);

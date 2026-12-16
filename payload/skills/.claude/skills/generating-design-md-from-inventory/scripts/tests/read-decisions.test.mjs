@@ -26,3 +26,24 @@ test('値の行と部品の行を読む', () => {
   assert.deepEqual(j.parts[0].builds, [{ build: 'button.btn', kind: '基本' }]);
   assert.equal(spawnSync(process.execPath, [script]).status, 2);
 });
+
+import { codeSpan, parseDecisions, readSpans } from '../read-decisions.mjs';
+
+test('codeSpan と readSpans は、逆引用符と閉じ括弧を含む作りを往復できる', () => {
+  for (const b of ['button.btn', 'button.w-[calc(1px)]', 'a`b', '`a', 'a`', 'a``b']) {
+    const spans = readSpans(`${codeSpan(b)}(基本)`);
+    assert.equal(spans.length, 1, b);
+    assert.equal(spans[0].text, b);
+    assert.equal(spans[0].after, '(基本)');
+  }
+});
+
+test('閉じ括弧か逆引用符を含む作りでも、画面専用と使わないの区分を読み分ける', () => {
+  const line = (a, b, c) => `## 部品\n\n- D1: button の部品 G001は、${codeSpan(a)}(基本) のどれかの作りにしなければならない(画面専用: ${codeSpan(b)}、使わない: ${codeSpan(c)})。根拠: x:1。決めた日: 2026-01-10。\n`;
+  for (const [a, b, c] of [['button.a', 'button.w-[calc(1px)]', 'button.c'], ['button.a', 'button.b', 'button.w-[calc(1px)]'], ['button.a', 'b`x', 'c``y']]) {
+    const j = parseDecisions(line(a, b, c));
+    assert.deepEqual(j.parts[0].builds, [{ build: a, kind: '基本' }, { build: b, kind: '画面専用' }, { build: c, kind: '使わない' }]);
+  }
+  const none = parseDecisions('## 部品\n\n- D1: a の部品 G001は、使う作りがない(画面専用: なし、使わない: `a.x`)。根拠: x:1。決めた日: 2026-01-10。\n');
+  assert.deepEqual(none.parts[0].builds, [{ build: 'a.x', kind: '使わない' }]);
+});

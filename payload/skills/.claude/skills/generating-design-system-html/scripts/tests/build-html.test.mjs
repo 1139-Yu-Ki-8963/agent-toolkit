@@ -140,3 +140,20 @@ test('motion のトークンを、名前と値の表にする', () => {
 test('引数が足りないときは、終了コード 2', () => {
   assert.equal(run('build-html.mjs').status, 2);
 });
+
+test('使わない作りは見本を描かず、使わないの印を付けて並べ、最後の確かめも 1 回と数える', () => {
+  const p = fixture();
+  const rec = path.join(p, 'DESIGN.mdの決定の記録.md');
+  fs.writeFileSync(rec, fs.readFileSync(rec, 'utf8').replace('(画面専用: `button.btn.order-only`)', '(画面専用: `button.btn.order-only`、使わない: `button.old`)'));
+  const out = path.join(p, 'design-system-results', 'u');
+  fs.mkdirSync(out, { recursive: true });
+  assert.equal(run('build-html.mjs', p, out, '2026-01-15 09:00').status, 0);
+  const html = fs.readFileSync(path.join(out, 'デザインシステム.html'), 'utf8');
+  assert.match(html, /data-build-id="D1\|button\.old" data-kind="使わない" data-state="使わない"><div class="hold"><span class="mark">使わない<\/span>/);
+  assert.ok(!html.includes('title="button.old"'));
+  const f = path.join(p, 'x.html');
+  fs.writeFileSync(f, html);
+  assert.equal(run('check-html.mjs', f, p).status, 0);
+  fs.writeFileSync(f, html.replace('<figure data-build-id="D1|button.old"', '<figure data-x="1"'));
+  assert.match(run('check-html.mjs', f, p).stderr, /作り button\.old\(D1、使わない\)が見本か保留か使わないの印で 0 回ある/);
+});
