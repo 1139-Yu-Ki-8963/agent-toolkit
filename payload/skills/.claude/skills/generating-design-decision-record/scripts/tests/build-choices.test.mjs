@@ -32,12 +32,11 @@ test('決定の候補と選ぶ画面を書く', () => {
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(result);
   fs.mkdirSync(tmp);
-  fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ candidates: [{ 番号: 1, file: 'a.md', line: 3, text: '<b>必ず</b>  使う。', weight: '直す' }, { 番号: 2, file: 'a.md', line: 4, text: '背景です。' }] }));
-  fs.writeFileSync(path.join(tmp, 'rules-1.json'), JSON.stringify({ 規則: [{ 番号: [1] }], 入れなかった決まり: [], 決まりでない: [{ 番号: 2 }] }));
+  fs.writeFileSync(path.join(tmp, '振り分け-1.json'), JSON.stringify({ 文: [{ 番号: 1, file: 'a.md', line: 3, text: '<b>必ず</b>  使う。', weight: '直す', 案: '規則: Components' }, { 番号: 2, file: 'a.md', line: 4, text: '背景です。', weight: '', 案: '決まりでない: 背景・由来' }] }));
   assert.deepEqual(build(project, tmp, result), { 値: 6, 部品のまとまり: 1, 文: 2, 保留: 1 });
   const c = JSON.parse(fs.readFileSync(path.join(tmp, '決定の候補.json'), 'utf8'));
   assert.equal(fs.existsSync(path.join(result, '決定の候補.json')), false, '決定の候補は結果のフォルダに書かない');
-  assert.deepEqual(c.sentences.map((x) => [x.key, x.kind, x.strong, x.quote]), [['1:1', '規則', true, '必ず 使う。'], ['1:2', '決まりでない', false, '背景です。']]);
+  assert.deepEqual(c.sentences.map((x) => [x.key, x.kind, x.strong, x.quote]), [['1:1', '規則: Components', true, '必ず 使う。'], ['1:2', '決まりでない: 背景・由来', false, '背景です。']]);
   assert.deepEqual(c.values.filter((v) => v.initial).map((v) => [v.key, v.initial]), [['colors.primary', '1'], ['colors.on-primary', '1']]);
   assert.deepEqual(c.parts[0].kinds, { C001: '基本', C002: '変種', C003: '変種', C004: '変種' });
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
@@ -46,7 +45,7 @@ test('決定の候補と選ぶ画面を書く', () => {
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);
   assert.doesNotMatch(html, /<link |<script src|<img |url\(|<b>必ず/);
   assert.match(html, /初めの選択: 前の決定の記録にある作りは、どのまとまりに移っても、前の区分/);
-  assert.match(html, /<li class="so-card" data-choice="colors.error">[\s\S]*?value="保留" checked/);
+  assert.match(html, /<li class="so-card" data-choice="colors.error">[\s\S]*?value="保留"[^>]* checked/);
 });
 
 test('body の color、.error の color、border の色が、役の候補 1 になり、2 回以上で推奨になる', () => {

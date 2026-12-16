@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 4-5 と step 5-4 で実行者が書いた、ルールの文書 1 件の決まりの取り出しの結果の JSON を、リファレンス 決まりの取り出し方.md の章「決まりの取り出しの結果の JSON の形」の形と選択肢で確かめ、引用がルールの文書の本文にあるか、重さが read-rule-document.js の重さと食い違わないか、トークンの定義と Overview の文の引用が本文にあるか、本文のすべての候補が規則か入れなかった決まりか決まりでない文にあるかを確かめる
+// 目的: compose-rules.mjs が組み立てた、ルールの文書 1 件の決まりの取り出しの結果の JSON を、リファレンス 決まりの取り出し方.md の章「決まりの取り出しの結果の JSON の形」の形と選択肢で確かめ、引用がルールの文書の本文にあるか、重さが read-rule-document.js の重さと食い違わないか、トークンの定義と Overview の文の引用が本文にあるか、本文のすべての候補が規則か入れなかった決まりか決まりでない文にあるかを確かめる
 // 引数: "<決まりの取り出しの結果の JSON のパス>" "<step 4-3 が書いた read-rule-document.js の出力の JSON のパス>"
 // 読むもの: 引数の 2 つの JSON
 // 書くもの: なし(標準出力に JSON の 1 行(rules は規則の件数、excluded は入れなかった決まりの件数、conflicts は食い違う決まりの組の件数、tokens はトークンの定義の件数))。外れたときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -20,6 +20,8 @@ const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', 
 // keepTags が true のときは、地の文の a<b … > のような、タグに見える並びを消さずに照らす
 export function norm(s, keepTags = false) {
   return String(s ?? '')
+    // HTML のコメントは画面に出ない文で、候補の文にも入らないので、本文の側でも外す。
+    .replace(/<!--[\s\S]*?-->/g, (m) => (keepTags ? m : ''))
     // 1. 画像の説明の文から写した引用を照らせるように、img のタグは alt の文に置き換える。
     .replace(/<img\b[^<>]*?\balt\s*=\s*(["'])([\s\S]*?)\1[^<>]*>/gi, (m, qt, alt) => (keepTags ? m : alt))
     // < のすぐ後ろが英字か / か ! のものだけをタグとみなし、中に < を含まないタグを消す(< だけを持つ文は消さない)。属性の途中で改行したタグも消せるように、改行はまたいでよい。
@@ -88,6 +90,9 @@ export function problems(result, doc) {
       const near = q && !hits.length ? sentences.filter((s) => s.t && q.includes(s.t) && s.t.length * 2 >= q.length).sort((x, y) => y.t.length - x.t.length).slice(0, 1) : [];
       const wants = [...new Set([...hits, ...near].map((s) => s.weight))];
       if (!wants.length || (hits.length && raw.split('\n').some((l) => norm(l).includes(q) && !sentences.some((s) => s.t === norm(l.replace(/^\s*(?:[-*+]\s+|\d+\.\s+)/, '')))))) wants.push('直す');
+      // 番号の文が候補にあるときは、重さはその文の強さの語だけで決まるので、行の重さでなく文の重さと同じにする。
+      const own = Array.isArray(r.番号) ? (doc.candidates ?? []).find((c) => c.番号 === r.番号[0]) : null;
+      if (own) wants.splice(0, wants.length, own.weight || '直す');
       if (WEIGHTS.includes(r.重さ) && !wants.includes(r.重さ)) out.push(`${at} の重さ「${r.重さ}」が、強さの語で決まる重さ「${wants.join('」か「')}」と違う`);
     }
   });
@@ -125,7 +130,7 @@ export function problems(result, doc) {
 }
 
 // 決まりでない文の理由。決まりが黙って落ちないように、この中の理由だけで外せる。
-export const NOT_RULE_REASONS = ['背景・由来', '印象', '部品の名前の一覧', '使う場所だけ', 'トークンの説明の文', '例', '目次・案内'];
+export const NOT_RULE_REASONS = ['背景・由来', '印象', '部品の名前の一覧', '使う場所だけ', 'トークンの説明の文', '例', '目次・案内', '点検の問い'];
 
 // 候補の文が、食い違う決まりの採らなかった側の引用に当たるか。
 export function isRejected(text, result) {

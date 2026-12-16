@@ -27,7 +27,7 @@ test('選択の確かめと、振り分けを変えた文', () => {
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(result);
   fs.mkdirSync(tmp);
-  fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ candidates: [{ 番号: 1, text: '必ず使う。', weight: '直す' }, { 番号: 2, text: '背景です。' }] }));
+  fs.writeFileSync(path.join(tmp, '振り分け-1.json'), JSON.stringify({ 文: [{ 番号: 1, text: '必ず使う。', weight: '直す', 案: '規則: Components' }, { 番号: 2, text: '背景です。', weight: '', 案: '決まりでない: 背景・由来' }] }));
   fs.writeFileSync(path.join(tmp, 'rules-1.json'), JSON.stringify({ 規則: [{ 番号: [1] }], 入れなかった決まり: [], 決まりでない: [{ 番号: 2 }] }));
   build(project, tmp, result);
   const save = (sel) => { sel['確かめの印'] = fnv(canonical(sel)); fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(sel)); };
@@ -39,11 +39,12 @@ test('選択の確かめと、振り分けを変えた文', () => {
   const functions = html.match(/<script>([\s\S]*?)\nfunction collect/)[1];
   assert.equal(vm.runInNewContext(`${functions}\nfnv(canonical(${JSON.stringify(sel)}))`), sel['確かめの印']);
 
-  sel['文']['1:2'] = '入れなかった決まり';
+  sel['文']['1:2'] = '保留';
   save(sel);
   let r = run(result, tmp);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout)['変わった文'].map((x) => [x.key, x.from, x.to]), [['1:2', '決まりでない', '入れなかった決まり']]);
+  assert.deepEqual(JSON.parse(r.stdout)['変わった文'].map((x) => [x.key, x.from, x.to]), [['1:2', '決まりでない: 背景・由来', '保留']]);
+  assert.deepEqual(JSON.parse(r.stdout)['規則の文'], [{ key: '1:1', 置く節: 'Components', 重さ: '直す', text: '必ず使う。' }]);
   assert.equal(run(result, tmp, '--sentences').status, 1);
   fs.writeFileSync(path.join(tmp, 'rules-1.json'), JSON.stringify({ 規則: [{ 番号: [1] }], 入れなかった決まり: [{ 番号: [2] }], 決まりでない: [] }));
   assert.equal(run(result, tmp, '--sentences').status, 0);
@@ -52,10 +53,10 @@ test('選択の確かめと、振り分けを変えた文', () => {
   r = run(result, tmp);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /確かめの印/);
-  sel['文']['1:1'] = '決まりでない';
+  sel['文']['1:1'] = '決まりでない: 例';
   save(sel);
   assert.match(run(result, tmp).stderr, /強さの語/);
-  sel['文']['1:1'] = '規則';
+  sel['文']['1:1'] = '規則: Components';
   sel['部品'].G001.C001 = '変種';
   save(sel);
   assert.match(run(result, tmp).stderr, /基本の作りがない/);

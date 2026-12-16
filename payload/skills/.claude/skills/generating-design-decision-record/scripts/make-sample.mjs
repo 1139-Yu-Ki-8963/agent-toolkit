@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルとルールの文書 2 つを持つプロジェクトを書き、このスキルのスクリプトを順に流して(既にある DESIGN.md の読み取り、ルールの文書の読み取り、決まりの取り出しの確かめ、決定の選択の画面、初めの選択のままの架空の選択、決定の記録の組み立て)、結果のフォルダと決定の記録の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/sample/ の button.md、color.md、rules-1.json、rules-2.json
+// 読むもの: scripts/tests/sample/ の button.md、color.md、values-1.json、values-2.json
 // 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、docs/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、design-decision-results/2026-12-04-1030/(.gitignore、決定の選択.html、決定の選択.json)、DESIGN.mdの決定の記録.md。途中のファイルは、環境変数 TMPDIR の下の一時フォルダに書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
 import crypto from 'node:crypto';
@@ -11,7 +11,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from './build-choices.mjs';
-import { canonical, fnv, sha12, CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { canonical, fnv, readClasses, sha12, CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { run as classify } from './classify-sentences.mjs';
+import { compose } from './compose-rules.mjs';
 import { write } from './write-decisions.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -67,7 +69,8 @@ export function proposedSelection(tmp) {
     版: sha12(buf),
     値: Object.fromEntries(c.values.filter((v) => v.initial).map((v) => [v.key, v.initial])),
     部品: Object.fromEntries(c.parts.map((g) => [g.id, g.kinds])),
-    文: Object.fromEntries(c.sentences.map((s) => [s.key, s.kind])),
+    文: Object.fromEntries(c.sentences.map((s) => [s.key, s.initial ?? s.kind])),
+    食い違い: Object.fromEntries((c.conflicts ?? []).map((p) => [p.id, p.initial ?? p.keys[0]])),
   };
   sel['確かめの印'] = fnv(canonical(sel));
   return sel;
@@ -95,10 +98,20 @@ export function readRuleDocuments(out, tmp, docs = ['button', 'color'], override
     r = run('compare-existing-source.mjs', [tmp, String(n)], [0, 3]);
     if (!r.ok) return r.why;
     if (r.status === 3) continue;
-    fs.writeFileSync(path.join(tmp, `rules-${n}.json`), overrides[name] ? JSON.stringify(overrides[name]) : fs.readFileSync(path.join(SAMPLE, `rules-${n}.json`)));
-    r = run('check-extracted-rules.mjs', [path.join(tmp, `rules-${n}.json`), path.join(tmp, `rule-${n}.json`)]);
-    if (!r.ok) return r.why;
+    classify(tmp, n);
+    fs.writeFileSync(path.join(tmp, `values-${n}.json`), overrides[name] ? JSON.stringify(overrides[name]) : fs.readFileSync(path.join(SAMPLE, `values-${n}.json`)));
   }
+  return null;
+}
+
+// step 5-4 と同じく、選択と値から rules-<番号>.json を書く。失敗したら理由を返す(成功なら null)。
+export function composeRules(tmp, result) {
+  const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+  const classes = readClasses(tmp);
+  const values = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `values-${n}.json`))]));
+  const r = compose(read(path.join(tmp, CANDIDATES_NAME)), read(path.join(result, SELECTION_NAME)), classes, values);
+  if (r.problems.length) return r.problems.join('。');
+  for (const [n, v] of r.results) fs.writeFileSync(path.join(tmp, `rules-${n}.json`), JSON.stringify(v));
   return null;
 }
 
@@ -118,6 +131,8 @@ function main(argv) {
     if (why) return stop(1, `見本の途中で ${why} が失敗した。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
     build(out, tmp, result);
     fs.writeFileSync(path.join(result, SELECTION_NAME), JSON.stringify(proposedSelection(tmp), null, 2) + '\n');
+    const bad = composeRules(tmp, result);
+    if (bad) return stop(1, `見本の結果を組み立てられない(${bad})。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
     write(out, result, tmp, '2026-12-04');
     fs.copyFileSync(path.join(tmp, RECORD_NAME), path.join(out, RECORD_NAME));
   } catch (e) {

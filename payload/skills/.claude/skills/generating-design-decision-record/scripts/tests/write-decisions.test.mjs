@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeFixture, proposedSelection, readRuleDocuments } from '../make-sample.mjs';
+import { writeFixture, proposedSelection, readRuleDocuments, composeRules } from '../make-sample.mjs';
 import { build } from '../build-choices.mjs';
 import { canonical, fnv } from '../choices.mjs';
 import { parseDecisions } from '../read-decisions.mjs';
@@ -37,7 +37,7 @@ function setup(name, existingDesign = null) {
   const run = (date) => spawnSync(process.execPath, [script, project, result, tmp, date], { encoding: 'utf8' });
   const save = (sel) => { sel['確かめの印'] = fnv(canonical(sel)); fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(sel)); };
   const record = () => fs.readFileSync(path.join(tmp, 'DESIGN.mdの決定の記録.md'), 'utf8');
-  const choose = () => { build(project, tmp, result); save(proposedSelection(tmp)); };
+  const choose = () => { build(project, tmp, result); save(proposedSelection(tmp)); assert.equal(composeRules(tmp, result), null); };
   return { project, result, tmp, run, save, record, choose };
 }
 
@@ -100,7 +100,7 @@ test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が
   const design = [
     '---', 'version: alpha', 'name: 見本の店', 'description: 見本の説明', 'colors:', '  primary: "#1A5FB4"', '---', '', '# 見本の店 のデザインの決まり', '',
     '## Colors', '',
-    '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 「本文のテキストには、Sumi-900 を使用します。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
+    '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 「本文の文字の色は、Sumi-900 を使用すること。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '### Colors-02: 昔の規則', '- 出典: S1 「昔の文。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '## Components', '',
     '### Components-04: button の部品 G001 は、`button.btn` のどれかの作りにする', '- 出典: S3 「D9: button の部品 G001」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
@@ -156,12 +156,10 @@ test('雛形を使うルールの文書は、規則を持たず、章「雛形�
 
 test('同じ強さの語の文が 2 つのルールの文書にあるときも、文の数と同じ回数の引用で、組み立てられる', () => {
   const s = setup('dup');
-  // 文書 2 の文を、文書 1 と同じ強さの語を持つ文にし、2 つとも規則にする。
+  // 文書 2 の文を、文書 1 と同じ強さの語を持つ文にする。重複の文は前の文の振り分けと値を写すので、値は書かない。
   const sentence = '塗りボタンは、原則として 1 画面に 1 つとします。';
   fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), `# 色\n\n${sentence}\n`);
-  const rules = JSON.parse(fs.readFileSync(path.join(here, 'sample', 'rules-1.json'), 'utf8'));
-  // 文書 2 は、文書 1 と同じ規則 1 件だけを持つ(文書 2 の 2 つ目の文はないので、決まりでないを持たない)。
-  assert.equal(readRuleDocuments(s.project, s.tmp, ['button', 'color'], { color: { ...rules, 決まりでない: [], 'Overview の文': [] } }), null);
+  assert.equal(readRuleDocuments(s.project, s.tmp, ['button', 'color'], { color: { 規則: [], トークンの定義: [], 'Overview の文': [] } }), null);
   s.choose();
   const r = s.run('2026-05-01');
   assert.equal(r.status, 0, r.stderr);
@@ -172,7 +170,7 @@ test('同じ強さの語の文が 2 つのルールの文書にあるときも�
 
 test('ルールの文書の front matter のトークンは、実行者が挙げなくても、すべて章「ルールの文書のトークン」に書く', () => {
   const s = setup('front');
-  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '---\nname: 色\ncolors:\n  surface: "#102030"\n  light:\n    ink: "#111111"\ntypography:\n  body-md:\n    fontSize: 16px\n---\n# 色\n\n本文のテキストには、Sumi-900 を使用します。\n\nSumi-900 は #1A1A1C です。\n');
+  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '---\nname: 色\ncolors:\n  surface: "#102030"\n  light:\n    ink: "#111111"\ntypography:\n  body-md:\n    fontSize: 16px\n---\n# 色\n\n本文の文字の色は、Sumi-900 を使用すること。\n\nSumi-900 は #1A1A1C です。\n');
   assert.equal(readRuleDocuments(s.project, s.tmp), null);
   s.choose();
   assert.equal(s.run('2026-05-02').status, 0);

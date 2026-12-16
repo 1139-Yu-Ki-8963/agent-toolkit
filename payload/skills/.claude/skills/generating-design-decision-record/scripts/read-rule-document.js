@@ -145,21 +145,52 @@ function contentLines(text) {
 function sentencesOf(file, text, out) {
   for (const l of contentLines(text)) {
     const s = strengthOf(l.text);
-    if (s) out.push({ file, line: l.line, text: l.text, weight: s.weight, words: s.words });
+    // タグだけの行は、候補にしないので、強さの語の行にもしない。
+    if (s && /[\p{L}\p{N}]/u.test(quoteText(l.text))) out.push({ file, line: l.line, text: l.text, weight: s.weight, words: s.words });
   }
 }
 
-// 決まりが黙って落ちないように、見出しを除く本文の 1 文ずつを、番号を持つ候補にする。step 4-5 は、すべての候補を、規則か、入れなかった決まりか、決まりでない文のどれかに入れる。
+// 決まりが黙って落ちないように、見出しを除く本文の 1 文ずつを、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
+// 候補は、節を決めるために上の見出し(近い順。文書の題名の 1 段目は除く)と、表の行かの別を持つ。表の行は、欄をまとめて 1 つの候補にする。
 function candidatesOf(file, text, out) {
   const html = /^https?:\/\/|\.html?$/i.test(file);
-  // HTML は、行の番号を保って、script と style の中身とタグを除く。
-  const src = html ? text.replace(/<(script|style|head)\b[\s\S]*?<\/\1>|<h[1-6]\b[\s\S]*?<\/h[1-6]>|<!--[\s\S]*?-->/gi, (m) => m.replace(/[^\n]/g, "")).replace(/<[^<>]*>/g, (m) => m.replace(/[^\n]/g, "")) : text;
-  for (const l of contentLines(src)) {
-    // 見出しと、リンクだけの行(目次)は、決まりの文でないので候補にしない。
-    if (/^\s*#{1,6}\s/.test(l.text) || /^\s*(?:[-*+]\s+|\d+\.\s+)?\[[^\]]*\]\([^)]*\)\s*$/.test(l.text)) continue;
-    for (const part of l.text.split(/(?<=。)/).map((x) => x.trim())) {
-      if (!/[\p{L}\p{N}]/u.test(part)) continue;
-      out.push({ 番号: out.length + 1, file, line: l.line, text: part, weight: strengthOf(part)?.weight ?? "" });
+  const blank = (m) => m.replace(/[^\n]/g, "");
+  // HTML は、行の番号を保って、script と style の中身とタグを除く。見出しは、段と文を印にして残す。
+  const src = html
+    ? text
+        .replace(/<(script|style|head)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, blank)
+        .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (m, level, inner) => `\u0001${level}\u0002${inner.replace(/<[^<>]*>/g, " ").replace(/\s+/g, " ").trim()}\u0001${blank(m)}`)
+        // 画像の説明の文は、引用の確かめと同じく、alt の文にする。
+        .replace(/<img\b[^<>]*?\balt\s*=\s*(["'])([\s\S]*?)\1[^<>]*>/gi, (m, q, alt) => alt.replace(/\n/g, " ") + blank(m))
+        .replace(/<(?:td|th)\b[^>]*>/gi, (m) => `\u0003${blank(m)}`)
+        .replace(/<[^<>]*>/g, blank)
+    : text;
+  let headings = [];
+  const heading = (level, title) => { headings = [...headings.filter((h) => h.level < level), { level, title }]; };
+  let tableLine = 0;
+  const lines = bodyLines(src);
+  const content = new Set(contentLines(src).map((l) => l.line));
+  for (const l of lines) {
+    // 区切りの行より後ろの、「|」を持つ行が続く間は、表の行とする。
+    if (isTableRule(l.text)) tableLine = l.line;
+    else if (tableLine === l.line - 1 && l.text.includes("|")) tableLine = l.line;
+    const md = !html && l.text.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
+    if (md) { heading(md[1].length, md[2]); continue; }
+    if (!content.has(l.line)) continue;
+    // HTML の行は、見出しの印の前後に分け、順に読む。
+    const pieces = l.text.split(/\u0001(\d)\u0002([^\u0001]*)\u0001/);
+    for (let i = 0; i < pieces.length; i += 3) {
+      if (i > 0) heading(Number(pieces[i - 2]), pieces[i - 1]);
+      const row = pieces[i].includes("\u0003") || /^\s*\|/.test(pieces[i]) || tableLine === l.line;
+      const body = pieces[i].replace(/\u0003/g, " ");
+      // リンクだけの行(目次)は、決まりの文でないので候補にしない。
+      if (/^\s*(?:[-*+]\s+|\d+\.\s+)?\[[^\]]*\]\([^)]*\)\s*$/.test(body)) continue;
+      for (const part of (row ? [body] : body.split(/(?<=。)/)).map((x) => x.trim())) {
+        // タグを除くと文字が残らない部分は、引用の確かめを通せないので、候補にしない。
+        if (!/[\p{L}\p{N}]/u.test(quoteText(part))) continue;
+        const above = headings.filter((h) => h.level > 1).map((h) => h.title).reverse();
+        out.push({ 番号: out.length + 1, file, line: l.line, text: part, weight: strengthOf(part)?.weight ?? "", 見出し: above, 表: row });
+      }
     }
   }
 }

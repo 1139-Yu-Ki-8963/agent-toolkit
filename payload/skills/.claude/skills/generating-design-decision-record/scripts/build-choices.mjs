@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 // 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある DESIGN.md と決定の記録から、決定の候補.json(一時フォルダに書く)と、人が値の正本、部品の作り、文の振り分けを選んで保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.md(あるときだけ)、<一時フォルダのパス>/rules-<番号>.json と rule-<番号>.json、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
+// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.md(あるときだけ)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前に保存した 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <一時フォルダのパス>/決定の候補.json、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(find-inventory.mjs と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findInventory, InputStop } from './find-inventory.mjs';
-import { buildCandidates, canonical, fnv, sha12, CANDIDATES_NAME, CLASSES, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { applyPrevious, buildCandidates, canonical, fnv, sha12, CANDIDATES_NAME, CHOICE, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME, UNDECIDED } from './choices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 // 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、保存ボタンに当てる
 const skin = (html) => html
-  .replace(/<li( |>)/g, '<li class="so-card"$1')
+  // class が 2 つになると後ろが捨てられるので、既にある class には足し合わせる。
+  .replace(/<li(?: class="([^"]*)")?( |>)/g, (m, own, end) => `<li class="so-card${own ? ` ${own}` : ''}"${end}`)
   .replace(/<code>/g, '<code class="so-code">')
   .replace('<nav>', '<nav class="so-nav">')
   .replace('<button id="save"', '<button class="so-btn-primary" id="save"');
@@ -26,21 +27,50 @@ const radios = (name, options, checked, off = []) => options.map((o) => `<label>
 // ブラウザで、画面の入力から選択の中身を集め、版と確かめの印を付けて保存する。
 const CLIENT = `
 function collect() {
-  var out = { '版': VERSION, '値': {}, '部品': {}, '文': {} };
+  var out = { '版': VERSION, '値': {}, '部品': {}, '文': {}, '食い違い': {} };
+  var old = { '値': {}, '作り': {}, '文': {}, '食い違い': [] };
   document.querySelectorAll('[data-choice]').forEach(function (li) {
-    var v = li.querySelector('input:checked').value;
-    if (v !== '保留') out['値'][li.getAttribute('data-choice')] = v;
+    var input = li.querySelector('input:checked');
+    if (input.value !== '保留') out['値'][li.getAttribute('data-choice')] = input.value;
+    old['値'][li.getAttribute('data-choice')] = input.getAttribute('data-token') || '保留';
   });
   document.querySelectorAll('[data-part]').forEach(function (li) {
     var g = li.getAttribute('data-part');
     out['部品'][g] = out['部品'][g] || {};
     out['部品'][g][li.getAttribute('data-variant')] = li.querySelector('input:checked').value;
+    old['作り'][li.getAttribute('data-build')] = li.querySelector('input:checked').value;
   });
   document.querySelectorAll('[data-sentence]').forEach(function (li) {
-    out['文'][li.getAttribute('data-sentence')] = li.querySelector('input:checked').value;
+    var v = li.querySelector('select').value;
+    out['文'][li.getAttribute('data-sentence')] = v;
+    old['文'][li.getAttribute('data-text')] = v;
   });
+  document.querySelectorAll('[data-conflict]').forEach(function (li) {
+    var input = li.querySelector('input:checked');
+    if (!input) return;
+    out['食い違い'][li.getAttribute('data-conflict')] = input.value;
+    var other = li.querySelector('input:not(:checked)');
+    old['食い違い'].push({ '採った': input.getAttribute('data-text'), '外した': other.getAttribute('data-text') });
+  });
+  out['引き継ぎ'] = old;
   out['確かめの印'] = fnv(canonical(out));
   return out;
+}
+// 食い違う組は、どちらを採るかを選び、採る文が規則(ほかの組で外した文を除く)でないと保存しない。
+function conflictProblem(out) {
+  var lost = {};
+  var list = Array.prototype.slice.call(document.querySelectorAll('[data-conflict]'));
+  list.forEach(function (li) {
+    var v = out['食い違い'][li.getAttribute('data-conflict')];
+    li.querySelectorAll('input').forEach(function (i) { if (v && i.value !== v) lost[i.value] = true; });
+  });
+  for (var n = 0; n < list.length; n++) {
+    var id = list[n].getAttribute('data-conflict');
+    var v = out['食い違い'][id];
+    if (!v) return '食い違う組 ' + id + ' で、どちらの文を採るかを選んでください。';
+    if (!lost[v] && String(out['文'][v]).indexOf('規則: ') !== 0) return '食い違う組 ' + id + ' で採る文の振り分けを、規則にしてください。';
+  }
+  return '';
 }
 function msg(t) { document.getElementById('msg').textContent = t; }
 function download(text) {
@@ -51,12 +81,14 @@ function download(text) {
   msg(FILE + ' をダウンロードした。この HTML と同じフォルダに、名前を変えずに置いてください。');
 }
 document.getElementById('save').addEventListener('click', function () {
-  var need = [];
-  document.querySelectorAll('[data-need-base]').forEach(function (sec) {
-    var checked = Array.prototype.map.call(sec.querySelectorAll('input:checked'), function (i) { return i.value; });
-    if (checked.some(function (k) { return k !== '使わない'; }) && checked.indexOf('基本') < 0) need.push(sec.getAttribute('data-need-base'));
+  var parts = collect()['部品'];
+  var need = Object.keys(parts).filter(function (g) {
+    var kinds = Object.keys(parts[g]).map(function (v) { return parts[g][v]; });
+    return kinds.some(function (k) { return k !== '使わない'; }) && kinds.indexOf('基本') < 0;
   });
-  if (need.length) { msg('前の基本が別のまとまりに移った ' + need.join('、') + ' の基本の作りを選んでください。'); return; }
+  if (need.length) { msg('まとまり ' + need.join('、') + ' の基本の作りを選んでください(すべて使わないにしてもよい。前の基本が別のまとまりに移ったときも選ぶ)。'); return; }
+  var why = conflictProblem(collect());
+  if (why) { msg(why); return; }
   var text = JSON.stringify(collect(), null, 2);
   if (window.showSaveFilePicker) {
     window.showSaveFilePicker({ suggestedName: FILE, types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] })
@@ -73,7 +105,7 @@ const band = (kind, value) => (kind === '色' ? `<span class="band" style="backg
 
 // 値の役か段の 1 件。候補と、保留の選びを並べる。
 function choiceItem(v) {
-  const radio = (id) => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}"${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
+  const radio = (id) => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}" data-token="${esc(v.candidates.find((x) => x.id === id)?.tokens.map((t) => `${t.token}=${t.value}`).join(';') ?? '保留')}"${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
   const rows = v.candidates.map((x) => {
     const tokens = x.tokens.map((t) => `${band(v.kind, t.value)}<code>${esc(t.token)}</code> <code>${esc(t.value)}</code> ${x.hits === undefined ? '' : `当たった回数 ${x.hits}、`}全体の回数 ${t.count}<br>根拠: ${place(t.place)}`).join('<br>');
     return `<li><label>${radio(x.id)}${v.recommended === x.id ? '<b>推奨</b>' : '推奨でない'}</label><br>${tokens}</li>`;
@@ -83,10 +115,27 @@ function choiceItem(v) {
   return `<li data-choice="${esc(v.key)}"><b>${esc(v.description)}</b> <code>${esc(v.key)}</code>${none}${prior}<ul>${rows}<li><label>${radio('保留')}保留</label></li></ul></li>`;
 }
 
+// 文 1 件。振り分けは選択の数が多いので、一覧から選ぶ。強さの語を持つ文は、決まりでないを選べない。表で決まらなかった文は色を付ける。
+function sentenceItem(s) {
+  const now = s.initial ?? s.kind;
+  const options = [...CHOICE].map(([name, x]) => `<option value="${esc(name)}"${name === now ? ' selected' : ''}${s.strong && x.kind === '決まりでない' ? ' disabled' : ''}>${esc(name)}</option>`).join('');
+  const open = s.kind === UNDECIDED;
+  return `<li${open ? ' class="undecided"' : ''} data-sentence="${esc(s.key)}" data-text="${esc(s.ref ?? s.text)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}${open ? ' <b>表で決まらない</b>' : ''}<br>${esc(s.quote)}<br><select aria-label="${esc(s.key)} の振り分け">${options}</select></li>`;
+}
+
+// 食い違う組 1 件。どちらの文を採るかを選ぶ。
+function conflictItem(c, pair) {
+  const rows = pair.keys.map((key) => {
+    const s = c.sentences.find((x) => x.key === key);
+    return `<label><input type="radio" name="c-${esc(pair.id)}" value="${esc(key)}" data-text="${esc(s.ref ?? s.text)}"${pair.initial === key ? ' checked' : ''}>${esc(s.quote)}(<code>${esc(s.file)}:${esc(s.line)}</code>)を採る</label>`;
+  }).join('<br>');
+  return `<li class="undecided" data-conflict="${esc(pair.id)}"><b>組 ${esc(pair.id)}</b>: ${esc(pair.why)}<br>${rows}</li>`;
+}
+
 export function renderHtml(c, version) {
   const values = c.values.map(choiceItem).join('');
-  const parts = c.parts.map((g) => `<div${g.note ? ` data-need-base="${esc(g.id)}"` : ''}><h3>${esc(g.id)} ${esc(g.tag)}(${g.count} 回)</h3><p>勧める区分の出どころ: ${esc(g.from)}</p>${g.note ? `<p><b>${esc(g.note)}</b>。このまとまりの基本の作りを選んでください(すべて使わないにしてもよい)。</p>` : ''}<ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul></div>`).join('');
-  const sentences = c.sentences.map((s) => `<li data-sentence="${esc(s.key)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}<br>${esc(s.quote)}<br>${radios(`s-${s.key}`, CLASSES, s.kind, s.strong ? ['決まりでない'] : [])}</li>`).join('');
+  const parts = c.parts.map((g) => `<div${g.note ? ` data-need-base="${esc(g.id)}"` : ''}><h3>${esc(g.id)} ${esc(g.tag)}(${g.count} 回)</h3><p>勧める区分の出どころ: ${esc(g.from)}</p>${g.note ? `<p><b>${esc(g.note)}</b>。このまとまりの基本の作りを選んでください(すべて使わないにしてもよい)。</p>` : ''}<ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}" data-build="${esc(v.build)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul></div>`).join('');
+  const sentences = [...c.sentences].sort((a, b) => (b.kind === UNDECIDED) - (a.kind === UNDECIDED)).map(sentenceItem).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
   const dropped = (c.drop.length ? `<p>作りが 1 つのまとまりに移ったため、DESIGN.md の部品の規則を作らない決定(前の区分は決定の記録に残す): ${esc(c.drop.map((d) => `${d.id}(${d.group})`).join('、'))}</p>` : '') + (c.notices ?? []).map((n) => `<p><b>${esc(n)}</b></p>`).join('');
   const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(<code>${esc(h.file)}:${esc(h.line)}</code>)理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
@@ -102,12 +151,16 @@ li{margin:var(--so-space-sm) 0;overflow-wrap:anywhere}
 nav{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-md) 0}
 nav a{display:inline-flex;align-items:center;min-height:44px}
 .band{display:inline-block;width:40px;height:16px;border:1px solid var(--so-line);margin-right:var(--so-space-sm);vertical-align:middle}
+li.undecided{background:var(--so-warn-bg);border-color:var(--so-warn)}
+select{min-height:44px;max-width:100%;font:inherit}
 #bar{position:sticky;bottom:0;background:var(--so-bg);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
 </style></head><body>
 <h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから「選んだ結果を保存」を押してください。保存したファイル「${SELECTION_NAME}」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
-<nav><a href="#values">値の正本</a> / <a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav>
+<p>表の案は 8 割ほどが合う見込みで、残りを人が選び直す。</p>
+<nav>${c.conflicts?.length ? '<a href="#conflicts">食い違う組</a> / ' : ''}<a href="#values">値の正本</a> /<a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav>
+${c.conflicts?.length ? `<h2 id="conflicts">食い違う組(どちらを採るかを選ぶまで保存できない)</h2><ul>${c.conflicts.map((p) => conflictItem(c, p)).join('')}</ul>` : ''}
 <h2 id="values">値の正本</h2><ul>${values}</ul>
 <h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}
 <h2 id="sentences">文の振り分け</h2><ul>${sentences || '<li>文は 0 件です。</li>'}</ul>
@@ -119,10 +172,20 @@ label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--s
 `);
 }
 
+// 前に保存した選択。この実行の結果のフォルダになければ、隣の結果のフォルダと既定の置き場の、名前が最も新しいものを読む。
+export function previousSelection(project, result) {
+  const parse = (dir) => { try { const s = JSON.parse(fs.readFileSync(path.join(dir, SELECTION_NAME), 'utf8')); return s?.['引き継ぎ'] ? s : null; } catch { return null; } };
+  const under = (dir) => { try { return fs.readdirSync(dir).map((name) => path.join(dir, name)); } catch { return []; } };
+  // 無関係なフォルダを読まないように、ほかのフォルダは、名前が開始日時の形のものだけにする。
+  const others = [...new Set([...under(path.dirname(path.resolve(result))), ...under(path.join(project, 'design-decision-results'))])].filter((d) => /^\d{4}-\d{2}-\d{2}-\d{4}/.test(path.basename(d))).sort((a, b) => (path.basename(a) < path.basename(b) ? 1 : -1));
+  for (const dir of [result, ...others]) { const s = parse(dir); if (s) return s; }
+  return null;
+}
+
 export function build(project, tmp, result) {
   const { inventory } = findInventory(project);
   const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
-  const c = buildCandidates({ inventory, designText: read(path.join(project, 'DESIGN.md')), recordText: read(path.join(project, RECORD_NAME)), tmp });
+  const c = applyPrevious(buildCandidates({ inventory, designText: read(path.join(project, 'DESIGN.md')), recordText: read(path.join(project, RECORD_NAME)), tmp }), previousSelection(project, result));
   const json = JSON.stringify(c, null, 2) + '\n';
   fs.writeFileSync(path.join(tmp, CANDIDATES_NAME), json);
   fs.writeFileSync(path.join(result, HTML_NAME), renderHtml(c, sha12(json)));

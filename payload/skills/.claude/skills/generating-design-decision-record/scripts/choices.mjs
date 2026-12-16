@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 選ぶ画面と選択のファイルが共に使う部品(値の役と段の表、セレクタの当て方、作り、決定の候補の組み立て、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: buildCandidates が <一時フォルダのパス>/rules-<番号>.json と rule-<番号>.json、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文
+// 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文
 // 書くもの: なし
 // 終了コード: なし(読めないときは例外を投げる)
 import crypto from 'node:crypto';
@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseDecisions } from './read-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
+import { SECTIONS } from './check-extracted-rules.mjs';
 
 const { quoteText } = ruleDocument;
 
@@ -39,7 +40,66 @@ export const SCALES = [
 const MAX_CANDIDATES = 5;
 
 export const KINDS = ['基本', '変種', '画面専用', '使わない'];
-export const CLASSES = ['規則', '入れなかった決まり', '決まりでない'];
+// 選べる文の振り分けは、規則を置く節、入れない理由、決まりでない理由、保留。値は、この表の名前そのもの。
+export const UNDECIDED = '保留';
+export const UNDECIDED_REASON = '振り分けが決まらない(保留)';
+export const EXCLUDE_REASONS = ['DESIGN.md の規則を置く 8 個の節のどれにも当たらない', '画面のファイルでも画面でも合否が 1 つに決まらない'];
+export const NOT_RULE_CHOICES = ['背景・由来', '目次・案内', '例', '点検の問い'];
+export const ruleChoice = (section) => `規則: ${section}`;
+export const CHOICE = new Map([
+  ...SECTIONS.map((s) => [ruleChoice(s), { kind: '規則', section: s }]),
+  ...EXCLUDE_REASONS.map((r) => [`入れなかった決まり: ${r}`, { kind: '入れなかった決まり', reason: r }]),
+  ...NOT_RULE_CHOICES.map((r) => [`決まりでない: ${r}`, { kind: '決まりでない', reason: r }]),
+  [UNDECIDED, { kind: '入れなかった決まり', reason: UNDECIDED_REASON }],
+]);
+export const CONFLICTS_NAME = '食い違い.json';
+
+// 一時フォルダの 振り分け-<番号>.json を、番号の順に読む。
+export function readClasses(tmp) {
+  const numbers = fs.readdirSync(tmp).map((f) => f.match(/^振り分け-(\d+)\.json$/)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
+  return new Map(numbers.map((n) => [n, JSON.parse(fs.readFileSync(path.join(tmp, `振り分け-${n}.json`), 'utf8'))['文']]));
+}
+
+// 表で規則になった文の「<文書の番号>:<候補の番号>」。
+export function ruleKeys(classes) {
+  return new Set([...classes].flatMap(([n, list]) => list.filter((c) => CHOICE.get(c['案'])?.kind === '規則').map((c) => `${n}:${c['番号']}`)));
+}
+
+// 食い違う組で採らなかった文と、決定の記録に残す理由。
+export function rejectedOf(candidates, sel) {
+  const byKey = new Map((candidates.sentences ?? []).map((s) => [s.key, s]));
+  const out = new Map();
+  for (const c of candidates.conflicts ?? []) {
+    const adopted = sel['食い違い']?.[c.id];
+    if (!c.keys.includes(adopted)) continue;
+    for (const key of c.keys) if (key !== adopted) out.set(key, `食い違う決まりで、人が「${byKey.get(adopted)?.quote ?? adopted}」を採った(食い違い: ${c.why})`);
+  }
+  return out;
+}
+
+const tokenText = (candidate) => (candidate ? candidate.tokens.map((t) => `${t.token}=${t.value}`).join(';') : UNDECIDED);
+
+// 前に保存した選択を、初めの選択にする。候補の番号は流すたびに変わり得るので、文、トークンの値、作りの中身で照らす。
+export function applyPrevious(c, prev) {
+  const old = prev?.['引き継ぎ'];
+  if (!old) return c;
+  for (const s of c.sentences) {
+    const choice = CHOICE.get(old['文']?.[s.ref ?? s.text]);
+    if (choice && !(s.strong && choice.kind === '決まりでない')) s.initial = old['文'][s.ref ?? s.text];
+  }
+  for (const v of c.values) {
+    const want = old['値']?.[v.key];
+    if (want === UNDECIDED) v.initial = null;
+    else v.initial = v.candidates.find((x) => tokenText(x) === want)?.id ?? v.initial;
+  }
+  for (const g of c.parts) for (const v of g.variants) if (KINDS.includes(old['作り']?.[v.build])) g.kinds[v.id] = old['作り'][v.build];
+  const text = new Map(c.sentences.map((s) => [s.key, s.ref ?? s.text]));
+  for (const pair of c.conflicts) {
+    const hit = (old['食い違い'] ?? []).find((o) => pair.keys.some((k) => text.get(k) === o['採った']) && pair.keys.some((k) => text.get(k) === o['外した']));
+    if (hit) pair.initial = pair.keys.find((k) => text.get(k) === hit['採った']);
+  }
+  return c;
+}
 export const HTML_NAME = '決定の選択.html';
 export const CANDIDATES_NAME = '決定の候補.json';
 export const SELECTION_NAME = '決定の選択.json';
@@ -193,22 +253,32 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
   const stayed = (d) => singles.some((x) => d.builds.every((b) => x.variants.some((v) => v.build === b.build)));
   const notices = [...new Set(decided.parts.filter((d) => !stayed(d)).flatMap((d) => d.builds.filter((b) => b.kind === '基本' && inSingles.has(b.build) && !movedBases.includes(b.build)).map((b) => b.build)))].map((b) => `前の基本 ${b} が別のまとまりに移った(作りが 1 つのまとまりなので、規則は作らず、前の区分を決定の記録に残す)`);
   const sentences = [];
+  const duplicates = [];
+  let conflicts = [];
   if (tmp && fs.existsSync(tmp)) {
-    for (const f of fs.readdirSync(tmp).sort()) {
-      const m = f.match(/^rules-(\d+)\.json$/);
-      if (!m) continue;
-      const result = JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8'));
-      const doc = JSON.parse(fs.readFileSync(path.join(tmp, `rule-${m[1]}.json`), 'utf8'));
-      const classes = classOfSentences(result);
-      for (const c of doc.candidates ?? []) sentences.push({ key: `${m[1]}:${c['番号']}`, file: c.file, line: c.line, text: c.text, quote: quoteText(c.text), strong: Boolean(c.weight), kind: classes.get(c['番号']) ?? '決まりでない' });
+    for (const [n, list] of readClasses(tmp)) {
+      for (const c of list) {
+        const key = `${n}:${c['番号']}`;
+        if (c['重複元']) duplicates.push({ key, of: `${c['重複元'].doc}:${c['重複元']['番号']}` });
+        else sentences.push({ key, file: c.file, line: c.line, text: c.text, quote: quoteText(c.text), strong: Boolean(c.weight), weight: c.weight || '直す', kind: c['案'] });
+      }
     }
+    // 同じ本文の短い文が 2 つ以上あるときに、引き継ぎで混ざらないように、何回目かを添えた名前を持つ。
+    const seen = new Map();
+    for (const s of sentences) {
+      const n = (seen.get(s.text) ?? 0) + 1;
+      seen.set(s.text, n);
+      s.ref = n === 1 ? s.text : `${s.text}␞${n}`;
+    }
+    const f = path.join(tmp, CONFLICTS_NAME);
+    if (fs.existsSync(f)) conflicts = JSON.parse(fs.readFileSync(f, 'utf8'))['組'].map((p, i) => ({ id: String(i + 1), keys: p['文'], why: p['理由'] }));
   }
   const kept = {
     values: decided.values.filter((d) => !values.some((c) => c.from.includes(d.id))).map((d) => `${d.id}: ${d.role}(${d.token}) ${d.value}`),
     parts: decided.parts.filter((d) => !usedParts.has(d.id)).map((d) => `${d.id}: ${d.tag} ${d.group}`),
   };
   const holds = (inventory['保留'] ?? []).map((h) => ({ kind: h['種類'], what: h['何が'], file: h['ファイル'], line: h['行'], why: h['なぜ'], give: h['人が渡すもの'] }));
-  return { values, parts, drop, notices, sentences, kept, holds };
+  return { values, parts, drop, notices, sentences, duplicates, conflicts, kept, holds };
 }
 
 // 決まりの取り出しの結果の JSON の、候補の番号ごとの振り分け。
@@ -230,7 +300,7 @@ export function canonical(sel) {
     }
     return x;
   }
-  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'] }));
+  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'], conflicts: sel['食い違い'] }));
 }
 
 // FNV-1a 32 ビット(16 進 8 桁)。ブラウザにも関数の文のまま埋める。
@@ -258,9 +328,15 @@ export function selectionProblems(candidates, sel) {
     if (adopted.length > 0 && !adopted.some((v) => kinds[v.id] === '基本')) out.push(`${g.id} に基本の作りがない(基本を選ぶか、すべて使わないにする)`);
   }
   for (const s of candidates.sentences) {
-    const c = sel['文']?.[s.key];
-    if (!CLASSES.includes(c)) out.push(`文 ${s.key} の振り分けがない`);
-    else if (s.strong && c === '決まりでない') out.push(`文 ${s.key} は強さの語を持つので、決まりでないにできない`);
+    const c = CHOICE.get(sel['文']?.[s.key]);
+    if (!c) out.push(`文 ${s.key} の振り分けがない`);
+    else if (s.strong && c.kind === '決まりでない') out.push(`文 ${s.key} は強さの語を持つので、決まりでないにできない`);
+  }
+  const rejected = rejectedOf(candidates, sel);
+  for (const pair of candidates.conflicts ?? []) {
+    const adopted = sel['食い違い']?.[pair.id];
+    if (!pair.keys.includes(adopted)) out.push(`食い違う組 ${pair.id} で、どちらの文を採るかが選ばれていない`);
+    else if (!rejected.has(adopted) && CHOICE.get(sel['文']?.[adopted])?.kind !== '規則') out.push(`食い違う組 ${pair.id} で採る文 ${adopted} が、規則になっていない`);
   }
   return out;
 }
