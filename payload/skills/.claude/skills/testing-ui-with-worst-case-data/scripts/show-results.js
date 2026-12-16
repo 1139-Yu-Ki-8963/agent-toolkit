@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 作る範囲が「すべての流れ」のときは崩れの一覧(texts-for-user.js summary-list に、write-report.js が残した render-report.js の「書いた:」の行を渡したもの)を、準備の一式が前の形のときは準備の一式を新しい形へ移す手順の塊(texts-for-user.js done の出力の、見出し「準備の一式を新しい形へ移す手順」からあと)を、step 8-9 の save-adapter.mjs が使う人に聞けずに書いた準備情報にアダプタの記録を足す方法の塊(一時フォルダの adapter-unasked.txt)があるときはその塊を、チャットに出す文面として標準出力に出す。どれにも当たらないときは、何も出さない。
+// 目的: 作る範囲が「すべての流れ」のときは崩れの一覧(texts-for-user.js summary-list に、write-report.js が残した render-report.js の「書いた:」の行を渡したもの)を、準備の一式が前の形のときは準備の一式を新しい形へ移す手順の塊(texts-for-user.js done の出力の、見出し「準備の一式を新しい形へ移す手順」からあと)を、step 8-9 の save-adapter.mjs が使う人に聞けずに書いた準備情報にアダプタの記録を追加する方法の塊(一時フォルダの adapter-unasked.txt)があるときはその塊を、チャットに出す文面として標準出力に出す。どれにも当たらないときは、何も出さない。
 // 引数: --tmp <一時フォルダのパス>
 // 読むもの: <一時フォルダ>/confirmed-input.json、report-line.txt、adapter-unasked.txt、compare.json と target.json(texts-for-user.js done が読む)
 // 書くもの: なし(標準出力に、チャットに出す文面)
@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 
 const FULL = 'すべての流れ';
 const MIGRATE = '**準備の一式を新しい形へ移す手順**';
-// save-adapter.mjs --answer unasked が一時フォルダに書く、準備情報にアダプタの記録を足す方法の塊のファイルの名前。
+// save-adapter.mjs --answer unasked が一時フォルダに書く、準備情報にアダプタの記録を追加する方法の塊のファイルの名前。
 const UNASKED = 'adapter-unasked.txt';
 
 class Stop extends Error {
@@ -43,7 +43,7 @@ function run(argv) {
     const at = r.stdout.indexOf(MIGRATE);
     if (at >= 0) parts.push(r.stdout.slice(at).replace(/\n+$/, ''));
   }
-  // 使う人に聞けずにアダプタの記録を足さなかったときに、足す方法を、完了の報告の前に見せるため。
+  // 使う人に聞けずにアダプタの記録を足さなかったときに、追加する方法を、完了の報告の前に見せるため。
   const unasked = path.join(tmp, UNASKED);
   if (fs.existsSync(unasked)) {
     try { parts.push(fs.readFileSync(unasked, 'utf8').replace(/\n+$/, '')); }
