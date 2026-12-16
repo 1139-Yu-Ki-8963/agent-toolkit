@@ -125,11 +125,11 @@ try {
   const exclude = fs.readFileSync(path.join(repo, '.git', 'info', 'exclude'), 'utf8');
   assert.ok(exclude.split('\n').includes('e2e/secrets/'), 'git の除外に e2e/secrets/ の 1 行を足す');
 
-  // step 6-1: 最終出力の確かめ
+  // step 7-1: 最終出力の確かめ
   r = spawnSync(process.execPath, [path.join(scripts, 'check-final-outputs.mjs'), skillMd, '.', `アプリのリポジトリのパス=${repo}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, `最終出力の表のとおり(${r.stderr})`);
 
-  // step 7-1: 使う人がすることの枠
+  // step 6-1: 使う人がすることの枠
   for (const [platform, want] of [['windows', `explorer "${envFile.replace(/\//g, '\\')}"`], ['mac', `open '${envFile}'`], ['linux-gui', `xdg-open '${envFile}'`]]) {
     r = run('show-password-places.mjs', [tmp, repo, '--platform', platform]);
     assert.equal(r.status, 0, `show-password-places.mjs は 0(${platform})`);
@@ -141,9 +141,9 @@ try {
   r = run('show-password-places.mjs', [tmp, repo, '--platform', 'none']);
   assert.ok(!r.stdout.includes('開くコマンド:') && r.stdout.includes('画面のない環境'),'画面のない環境は、コマンドを出さずにパスだけを出す');
   // WSL は、Windows の形のパス(\\ で始まる)を ' で囲む
-  assert.equal(openCommand('wsl', '/home/u/b.env', () => { throw new Error('wslpath がない'); }), "explorer.exe '/home/u/b.env'", '変換の関数が失敗したとき(wslpath がないときなど)は、パスをそのまま使う(どの PC で流しても同じ結果になるように、必ず失敗する関数を渡して確かめる)');
+  assert.equal(openCommand('wsl', '/work/u/b.env', () => { throw new Error('wslpath がない'); }), "explorer.exe '/work/u/b.env'", '変換の関数が失敗したとき(wslpath がないときなど)は、パスをそのまま使う(どの PC で流しても同じ結果になるように、必ず失敗する関数を渡して確かめる)');
   assert.ok(run('show-password-places.mjs', [tmp, repo, '--platform', 'mac']).stdout.includes("値に空白か # があるときは、値を ' で囲んでください"), '枠は、空白か # を持つ値を \' で囲む注意を持つ');
-  assert.equal(openCommand('wsl', '/home/u/a.env', () =>'\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'), "explorer.exe '\\\\wsl.localhost\\Ubuntu\\home\\u\\a.env'", 'WSL は、wslpath -w の形を \' で囲む');
+  assert.equal(openCommand('wsl', '/work/u/a.env', () =>'\\\\wsl.localhost\\Ubuntu\\work\\u\\a.env'), "explorer.exe '\\\\wsl.localhost\\Ubuntu\\work\\u\\a.env'", 'WSL は、wslpath -w の形を \' で囲む');
   assert.equal(openCommand('mac', "/a/b'c"), "open '/a/b'\\''c'", '\' を持つパスは \'\\\'\' にする');
   const list = JSON.parse(fs.readFileSync(path.join(tmp, '利用者の一覧.json'), 'utf8'));
   const gone = placesText({ ...list, users: list.users.map((u) => ({ ...u, password: { path: 'docs/ない.md', line: 3 } })) }, written, repo, 'mac');
