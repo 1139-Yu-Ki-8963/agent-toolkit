@@ -1,5 +1,5 @@
 // テスト用の DB の操作の確かめ。info/準備情報.json の データ.db.checkColumn の表と列で、行を足して読み、変えて消し、件数が前と同じに戻るかを確かめる。
-// 画面のパスの確かめ。info/準備情報.json の 画面.screens の url(:名前 を持たないもの)と ログイン.urls の 2 つの URL を、起動したアプリに HTTP の GET で取りにいき、実際に開けるかを確かめる。
+// 画面のパスの確かめ。info/準備情報.json の ログイン.urls の 2 つの URL を、起動したアプリに HTTP の GET で取りにいき、404 でないかを確かめる。
 import { readFileSync } from 'node:fs';
 import { describe, expect } from 'e2e';
 import { test } from './fixtures.ts';
@@ -93,9 +93,9 @@ describe('[準備] テスト用の DB の操作', { tags: ['prep'] }, () => {
   });
 });
 
-// 画面のパス。値の入る区切り(:名前)を持つ URL は、開くのに値が要るので外す。
+// 画面のパス。ログインしないで取りにいくので、ログインの画面とログインのあとの最初の画面の 2 つだけを確かめる。値の入る区切り(:名前)を持つ URL は、開くのに値が要るので外す。
 const INFO = JSON.parse(readFileSync(new URL('../info/準備情報.json', import.meta.url), 'utf8')).categories;
-const PATHS = [...new Set([...INFO.画面.screens.map((s: { url: string }) => s.url), INFO.ログイン.urls.loginUrl.value, INFO.ログイン.urls.homeUrl.value])]
+const PATHS = [...new Set([INFO.ログイン.urls.loginUrl.value, INFO.ログイン.urls.homeUrl.value])]
   .filter((u: string) => u !== 'なし' && !/\/:[^/]/.test(u));
 
 describe('[準備] 画面のパス', { tags: ['prep'] }, () => {
@@ -105,8 +105,8 @@ describe('[準備] 画面のパス', { tags: ['prep'] }, () => {
       // 画面を開かずに HTTP の GET で取る。起動済みの環境の app.url はパスを持つことがあるので、オリジンにパスを付ける。
       const url = /^https?:\/\//.test(p) ? p : `${new URL(app.baseUrl).origin}${p}`;
       const res = await fetch(url);
-      // 404 は、公開パスの頭の抜けか道の誤りで開けない。500 以上は、アプリがそのパスに応答できない。
-      expect(res.status === 404 || res.status >= 500).toEqual(false);
+      // 404 は、公開パスの頭の抜けか道の誤りで開けない。ログインしないで取りにいくので、道が正しくても 500 を返す画面があり、500 以上は落とさない。
+      expect(res.status).not.toEqual(404);
     });
   }
 });

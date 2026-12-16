@@ -64,3 +64,13 @@ test('試しを書く行が中身を持たないときと、引数の誤りは�
   assert.match(r.stderr, /TC-001/);
   assert.equal(run({}, e2e, '結合').status, 2);
 });
+
+test('試しを書く行が 0 本のときは、try-files を空で作り、タグ prep の準備の確かめを同じ出力先で実行する', () => {
+  const { e2e, json } = setup('zero');
+  fs.writeFileSync(json, JSON.stringify({ 行: [{ ID: 'TC-002', 種類: '値を決めていない', アプリの実際: 'なし', 試しを書く: false }] }));
+  const r = run({ FAKE_REPORT: '1' }, e2e, '結合', '--from', json);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag prep --output work/results/try');
+  assert.deepEqual(fs.readdirSync(path.join(e2e, 'work', '.e2e', 'try-files')), []);
+  assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合')), false);
+});

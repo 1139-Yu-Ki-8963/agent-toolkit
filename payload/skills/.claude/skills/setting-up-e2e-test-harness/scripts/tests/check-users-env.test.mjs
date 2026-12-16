@@ -120,3 +120,21 @@ test('呼び出しの誤りは、標準エラーに、何が起きたかと直�
     assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
   }
 });
+
+test('roles は users.env の _ROLE の値を、重ねずに、利用者の名前の順に出す(generated.env の役割は入れない)', () => {
+  const dir = e2e(three('STORE_SOUTH', '店員') + three('ADMIN', '管理者') + three('CLERK', '店員'), three('E2E_BUYER', '客', 'e2e-buyer'));
+  const r = run(dir);
+  quiet(r);
+  assert.deepEqual(JSON.parse(r.stdout).roles, ['管理者', '店員']);
+  assert.deepEqual(JSON.parse(run(e2e(null)).stdout).roles, []);
+});
+
+test('--alias で選ばれた呼び名は、その役割の利用者がいるときだけ、missingRoles に入れず aliased に出す', () => {
+  const dir = e2e(three('CLERK', '店員'));
+  const file = md([['TC-1', '店舗スタッフ'], ['TC-2', '管理者']]);
+  const r = run(dir, file, '--alias', '店舗スタッフ=店員', '--alias', '管理者=いない役割');
+  quiet(r);
+  const j = JSON.parse(r.stdout);
+  assert.deepEqual([j.missingRoles, j.aliased, j.roleUsers['店舗スタッフ']], [['管理者'], { 店舗スタッフ: '店員' }, ['CLERK']]);
+  assert.deepEqual(JSON.parse(run(dir, file).stdout).missingRoles, ['店舗スタッフ', '管理者']);
+});

@@ -273,6 +273,17 @@ try {
   const outX = `${rx.stdout}${rx.stderr}`;
   // 失敗の表示にもパスワードを出さないように、見張りの値に置き換える。
   check('既にある利用者が呼び名に当たるときは、準備の検査がすべて 0 で、終了コードは dbFile が「なし」の 3 で、ID とパスワードを出さない', rx.status === 3 && code(rx.stdout, 'アカウント') === '0' && code(rx.stdout, '秘密の値') === '0' && !outX.includes(PW) && !outX.includes(ADMIN_ID), outX.trim().replaceAll(PW, '<見張りの値>'));
+  // 秘密の値の探し方は、setting-up-e2e-test-data の準備の検査 9 と同じ: ID が利用者の名前と同じ字のときは探さず、同じ利用者の ID と役割の字を除いてから探す。
+  const own = path.join(tmp, 'own');
+  makeOk(own);
+  w(own, 'secrets/users.env', 'E2E_USER_SHOP_ID=shop-admin-77\nE2E_USER_SHOP_ROLE=shop_keeper\nE2E_USER_SHOP_PASSWORD=keeper\n');
+  w(own, 'secrets/generated.env', 'E2E_USER_E2E_ADMIN_ID=e2e-admin\nE2E_USER_E2E_ADMIN_ROLE=管理者\nE2E_USER_E2E_ADMIN_PASSWORD=Gen-Pw-4821\n');
+  w(own, 'lib/roles.mjs', "export const role = 'shop_keeper';\nexport const name = 'e2e-admin';\n");
+  const ro0 = run(own, LOGINS, '結合');
+  check('秘密の値は、同じ利用者の役割の字の中のパスワードと、利用者の名前と同じ字の ID を、違反にしない', code(ro0.stdout, '秘密の値') === '0', ro0.stdout.trim());
+  w(own, 'lib/roles.mjs', "export const role = 'shop_keeper';\nexport const p = 'keeper';\n");
+  const ro1 = run(own, LOGINS, '結合');
+  check('秘密の値は、同じ利用者の役割の字を除いたあとの字に出たパスワードを、違反にし、値を出さない', code(ro1.stdout, '秘密の値') === '1' && ro1.stdout.includes('lib/roles.mjs: 秘密の値が 1 種類ある') && !`${ro1.stdout}${ro1.stderr}`.includes('Gen-Pw-4821'), ro1.stdout.trim());
   // 指摘あり: 既にある利用者のパスワードと ID が、テストのファイルと、テストの題名にある。題名は、ほかのパスワード(generated.env の値)も持つ。値も当たった字も出さない。
   w(ex, 'cases/結合/leak.e2e.ts', `test('${PW} と ${SECRET} でログインする', async () => {});\nconst id = '${ADMIN_ID}';\n`);
   const ry = run(ex, LOGINS, '結合');

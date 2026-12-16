@@ -77,3 +77,48 @@ test('環境.shape.shape が「許す文がない」の下書きは、形と警�
 test('引数が足りないときは 2', () => {
   assert.equal(run('a').status, 2);
 });
+
+// 役割の一覧(アカウント.roles)の書き直しと、役割の警告
+const roleRow = (name, canDo) => ({ id: 'x', name, canDo, evidence: [{ source: { file: 'README.md', line: 1 } }] });
+const withUsers = (s, roles, rows) => {
+  fs.mkdirSync(path.join(s.e2e, 'secrets'), { recursive: true });
+  fs.writeFileSync(path.join(s.e2e, 'secrets', 'users.env'), roles.map((r, i) => `E2E_USER_U${i}_ID=u${i}\nE2E_USER_U${i}_ROLE=${r}\nE2E_USER_U${i}_PASSWORD=Fake-pw-${i}000\n`).join(''));
+  const d = JSON.parse(fs.readFileSync(s.draft, 'utf8'));
+  d.categories.アカウント.roles = rows;
+  fs.writeFileSync(s.draft, JSON.stringify(d));
+};
+
+test('アカウント.roles は users.env の順に並べ直し、id を role-1 から振り直し、users.env にない行を消して、下書きを書き直す', { skip: !hasTools }, () => {
+  const s = setup('roles', true);
+  withUsers(s, ['店長', '店員'], [roleRow('店員', '注文を扱う'), roleRow('誰か', '何か'), roleRow('店長', '注文を取り消せる')]);
+  const r = run(s.draft, s.e2e, s.warned);
+  assert.equal(r.status, 0, r.stderr);
+  const rows = JSON.parse(fs.readFileSync(s.draft, 'utf8')).categories.アカウント.roles;
+  assert.deepEqual(rows.map((x) => [x.id, x.name]), [['role-1', '店長'], ['role-2', '店員']]);
+});
+
+test('users.env の役割の行が下書きにないときは、理由とユーザーが次にすることを出して 1', () => {
+  const s = setup('roles-missing', true);
+  withUsers(s, ['店長', '店員'], [roleRow('店員', '注文を扱う')]);
+  const before = fs.readFileSync(s.draft, 'utf8');
+  const r = run(s.draft, s.e2e, s.warned);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /店長/);
+  assert.match(r.stderr, /^ユーザーが次にすること: /m);
+  assert.equal(fs.readFileSync(s.draft, 'utf8'), before);
+});
+
+test('できる仕事が「リポジトリに書かれていない」の役割の名前がアプリのファイルにあるときは、ファイルと行の番号の警告にし、パスワードを持つファイルと .env は飛ばす', { skip: !hasTools }, () => {
+  const s = setup('roles-warn', true);
+  const repo = path.dirname(s.e2e);
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'src', 'menu.ts'), 'const a = 1;\nif (user.kind === "店長") {}\n');
+  fs.writeFileSync(path.join(repo, 'src', 'seed.ts'), 'const u = { role: "副店長", password: "Zq9-secret-value" };\n');
+  fs.writeFileSync(path.join(repo, '.env.local'), 'ROLE=副店長\n');
+  withUsers(s, ['店長', '副店長'], [roleRow('店長', 'リポジトリに書かれていない'), roleRow('副店長', 'リポジトリに書かれていない')]);
+  const r = run(s.draft, s.e2e, s.warned);
+  assert.equal(r.status, 3, r.stderr);
+  const w = JSON.parse(r.stdout).warnings;
+  assert.ok(w.some((x) => x.includes('店長') && x.includes('src/menu.ts:2')), w.join('\n'));
+  assert.ok(!w.some((x) => x.includes('seed.ts') || x.includes('.env.local') || x.includes('Zq9')), w.join('\n'));
+});

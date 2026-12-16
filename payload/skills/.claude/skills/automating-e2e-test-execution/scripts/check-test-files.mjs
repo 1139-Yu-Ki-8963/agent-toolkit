@@ -36,7 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { maskText } from './read-masked.mjs';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 const errors = [];
@@ -355,7 +355,9 @@ function findImports(text) {
 function loginUrlsFrom(info) {
   const u = info?.categories?.ログイン?.urls ?? {};
   const get = (k) => { const v = u[k]?.value; return typeof v !== 'string' ? undefined : v.trim() === 'なし' ? null : v.trim(); };
-  return { login: get('loginUrl'), home: get('homeUrl') };
+  // テストケースの URL に付ける公開パスの頭(画面.facts の行「公開パスの頭」。行がないか「なし」のときは付けない)
+  const head = info?.categories?.画面?.facts?.find((f) => f?.name === '公開パスの頭')?.value;
+  return { login: get('loginUrl'), home: get('homeUrl'), head: typeof head === 'string' ? head.trim() : 'なし' };
 }
 
 // URL の origin(小文字)を返す。origin を持たないときは空の字。
@@ -422,9 +424,10 @@ function startOf(pre, steps = '', prep = '') {
 
 // テストケースの md の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
 // どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
-function startUrls(cases) {
+function startUrls(cases, head = 'なし') {
   const urls = new Map();
-  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls);
+  // テストのファイルは app.open に頭を付けた URL を渡すので、開いてよい URL も頭を付けた形にするため
+  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls.map((u) => withPublicPrefix(u, head)));
   return urls;
 }
 
@@ -439,7 +442,7 @@ function startUrls(cases) {
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
 function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
-  const urls = startUrls(cases);
+  const urls = startUrls(cases, login.head);
   const out = [];
   for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
@@ -964,7 +967,7 @@ for (const f of opens) if (!/\.e2e\.[a-z]+$/.test(f.path) && new RegExp(EXPECT.s
 // アプリのコードから探した値なので、許す値に入れず、違反の行で、待つ処理にだけ使うことを示す。
 // 欄 name と値を持つ行だけを集めるのは、行ごとに当たる待つ値を選ぶため。
 const waitRows = listOf('データ', 'kinds').map((r) => ({ name: String(r?.name ?? ''), values: quotedOf(String(r?.asyncWork ?? '').match(/終わったことが分かる値: ([^。]*)/)?.[1] ?? '') })).filter((r) => r.name && r.values.length > 0);
-const starts = startUrls(cases);
+const starts = startUrls(cases, loginUrlsFrom(info).head);
 // 期待結果の注記と、手順の番号の注記と、外した項目の注記を範囲の終わりにするのは、期待結果の番号ごとの範囲を決めるため。
 const STOP = /^\s*\/\/\s*(?:期待結果 \d+\.|\d+\.|外した項目)/;
 for (const f of files) {

@@ -29,8 +29,8 @@ const minimal = () => ({
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/orders') }, facts: [], elements: [] },
-    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す') },
-    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
+    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [{ id: 'role-1', name: '店員', canDo: '注文を扱う', evidence: EV }] },
+    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k, i) => ({ id: `c${i}`, name: k, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
       kinds: [],
@@ -95,16 +95,15 @@ try {
 
   // 公開パスの頭と画面のパス
   const headed = (head, change) => { const d = minimal(); d.categories.画面.facts[0].value = head; if (change) change(d.categories); return validate(d); };
-  const scr = (url) => ({ id: `s${url.replace(/[^a-z0-9]/g, '')}`, name: '部屋の一覧', url, howToReach: 'メニューの「部屋」', paramSource: 'なし', opened: 'できている', evidence: EV });
   const noHead = minimal();
   noHead.categories.画面.facts = [];
   const eh0 = validate(noHead);
   check('validate は、画面.facts に行「公開パスの頭」がないときを出す', eh0.length === 1 && /画面\.facts: 行「公開パスの頭」が 0 行ある.*直し方:/.test(eh0[0]), eh0.join('\n'));
-  const eh1 = headed('/app', (c) => { c.画面.screens = [scr('/rooms'), scr('/app/rooms/:id')]; c.ログイン.urls.loginUrl = v('/login'); c.ログイン.urls.homeUrl = v('http://127.0.0.1:3000/app/orders'); });
-  check('validate は、公開パスの頭が /app のとき、/app で始まらない 画面.screens の url と ログイン.urls を、直し方を添えて出す', eh1.length === 2 && eh1.some((x) => /screens\[0\]\.url: 「\/rooms」が、公開パスの頭 \/app で始まらない。直し方: /.test(x)) && eh1.some((x) => /loginUrl\.value: 「\/login」/.test(x)), eh1.join('\n'));
-  const eh2 = headed('/app', (c) => { c.画面.screens = [scr('/app/rooms')]; c.ログイン.urls.loginUrl = v('/app/login'); c.ログイン.urls.homeUrl = v('/app?tab=home'); });
+  const eh1 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/login'); c.ログイン.urls.homeUrl = v('/orders'); });
+  check('validate は、公開パスの頭が /app のとき、/app で始まらない ログイン.urls の 2 つの URL を、直し方を添えて出す', eh1.length === 2 && eh1.some((x) => /loginUrl\.value: 「\/login」が、公開パスの頭 \/app で始まらない。直し方: /.test(x)) && eh1.some((x) => /homeUrl\.value: /.test(x)), eh1.join('\n'));
+  const eh2 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/app/login'); c.ログイン.urls.homeUrl = v('/app?tab=home'); });
   check('validate は、公開パスの頭で始まる画面のパスを合格にする', eh2.length === 0, eh2.join('\n'));
-  const eh3 = headed('なし', (c) => { c.画面.screens = [scr('/rooms')]; });
+  const eh3 = headed('なし', (c) => { c.ログイン.urls.loginUrl = v('/rooms'); });
   check('validate は、公開パスの頭が「なし」のとき、url の頭を求めない', eh3.length === 0, eh3.join('\n'));
   const eh4 = headed('/app/');
   check('validate は、公開パスの頭が / で終わるときを出す', eh4.length === 1 && /「\/app\/」が、\/ で始まり \/ で終わらないパス/.test(eh4[0]), eh4.join('\n'));

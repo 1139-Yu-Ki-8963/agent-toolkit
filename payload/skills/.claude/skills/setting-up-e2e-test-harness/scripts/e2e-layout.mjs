@@ -30,6 +30,17 @@ export function e2ePath(e2eDir, pattern, values = {}) {
   return path.join(e2eDir, rel);
 }
 
+// テストケースの「画面:」の URL に、準備情報の 画面.facts の行「公開パスの頭」を付ける。頭が空か「なし」のとき、origin 付きの URL、/ で始まらない URL、頭で始まる URL は、そのまま返す。
+// 例: 頭が /shop で URL が /orders?page=2 なら /shop/orders?page=2。app.open('/x') は、アプリの URL のパスを捨ててサーバーの頭から開くので、頭を付けた URL を開く。
+export function withPublicPrefix(url, prefix) {
+  if (typeof url !== 'string' || typeof prefix !== 'string') return url;
+  const head = prefix.trim();
+  if (head === '' || head === 'なし') return url;
+  if (!url.startsWith('/') || url.startsWith('//')) return url;
+  if (url === head || ['/', '?', '#'].some((c) => url.startsWith(head + c))) return url;
+  return head + url;
+}
+
 export function verbsOf(place, skill) {
   return VERBS.filter(([key]) => place[key].includes(skill)).map(([, word]) => word);
 }

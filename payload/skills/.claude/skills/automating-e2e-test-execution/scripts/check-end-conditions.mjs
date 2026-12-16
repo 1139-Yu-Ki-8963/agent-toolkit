@@ -140,9 +140,14 @@ function readSecrets() {
   }
   return { files, users };
 }
-// 利用者の _ID と _PASSWORD の、min 文字以上の値を、長い順に返す(伏せる値は 4 文字以上、探す値は 6 文字以上)。
-// 伏せる値(4 字以上)と探す値(6 字以上)を同じ関数で作り、長い値から先に伏せるため
-const secretValues = (s, min) => [...new Set(s.users.flatMap((u) => [u.id, u.password]).filter((v) => v.length >= min))].sort((a, b) => b.length - a.length);
+// 利用者 u の ID と _ROLE の字。
+const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !== '');
+// 字 text が秘密の値 v を含むかを返す。v を含む同じ利用者の ID と _ROLE の字(own)を text から除いてから探す(setting-up-e2e-test-data の確かめ secrets の hasSecret と同じ)。
+// パスワード keeper と同じ利用者の役割 shop_keeper のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は見つけるため
+const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
+// 探す秘密の値(利用者の _ID と _PASSWORD の 6 字以上の値)を、[値, 同じ利用者の ID と _ROLE の字] の配列で返す(setting-up-e2e-test-data の確かめ secrets と同じ)。
+// ID が利用者の名前と同じ字のとき(足した利用者の ID は名前と同じ字になる)は、名前は出してよい字なので、その ID は探さない。
+const secretEntries = (s) => s.users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
 // 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
 // 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
 // generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
@@ -421,14 +426,14 @@ const CONDITIONS = [
     const sec = readSecrets();
     secretProblems(sec).forEach(fail);
     // 短い値が普通の字に当たる誤りを避けるため、6 文字以上の値だけを探す。
-    const vals = secretValues(sec, 6);
+    const vals = secretEntries(sec);
     // 元の md と探す先のファイルを、置き場の書き方によらず比べるため。
     const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
     const given = real(MD);
     for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', 'work/.e2e/try-files']).filter((x) => real(x) !== given)) {
       let text;
       try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
-      const n = vals.filter((v) => text.includes(v)).length;
+      const n = new Set(vals.filter(([v, own]) => hasSecret(text, v, own)).map(([v]) => v)).size;
       // 出すパスの区切りを、OS によらず / にそろえるため。
       if (n > 0) fail(`${f.split(path.sep).join('/')}: 秘密の値が ${n} 種類ある`);
     }

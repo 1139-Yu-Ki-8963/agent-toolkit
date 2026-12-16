@@ -119,6 +119,18 @@ try {
   const r0 = run(ok, '結合');
   check('正しい入力は違反にならず 0', r0.status === 0 && /問題なし/.test(r0.stdout), `終了コード ${r0.status}、出力 ${r0.stdout.trim()}`);
 
+  // 公開パスの頭(準備情報の 画面.facts の行「公開パスの頭」)が「なし」でないときは、始まりの URL に頭を付けた URL だけを、app.open に渡してよい URL にする。
+  const head = path.join(tmp, 'head');
+  makeOk(head);
+  const infoHead = JSON.parse(INFO1);
+  infoHead.categories.画面.facts = [{ id: 'path-head', name: '公開パスの頭', value: '/shop', evidence: EV }];
+  w(head, 'info/準備情報.json', JSON.stringify(infoHead, null, 2));
+  const rh0 = run(head, '結合');
+  check('公開パスの頭が /shop のとき、頭のない URL を app.open に渡すと 1 で、頭を付けた URL を開いてよい URL として出す', rh0.status === 1 && rh0.stdout.includes('/shop/reservations'), rh0.stdout.trim());
+  for (const f of ['cases/結合/結合-TC-001.e2e.ts', 'cases/結合/結合-TC-002.e2e.ts']) w(head, f, fs.readFileSync(path.join(head, f), 'utf8').replace(/(\bopen\(\s*['"`])(\/(?!shop\/|login|home))/g, '$1/shop$2').replace(/(toHaveURL\(\s*['"`])(\/(?!shop\/))/g, '$1/shop$2'));
+  const rh1 = run(head, '結合');
+  check('公開パスの頭を付けた URL を app.open に渡すと、違反にならず 0', rh1.status === 0, `終了コード ${rh1.status}、出力 ${rh1.stdout.trim()}`);
+
   // 正常(例 2: 在庫の引き当てと決済の順): references/書くファイルの形.md の「テストを書くときの決まり」の章の (7) と (11) の例のとおりのテスト。
   const ok2 = path.join(tmp, 'ok2');
   w(ok2, 'e2e.config.ts', 'export default {};\n');

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: <e2e のフォルダ> で、実行の方法の確認の設定 work/実行の方法の確認/e2e.config.ts で試し-画面の一覧.e2e.ts を実行し、終了コードと、合格した試しのテストの題名と、落ちたテストの題名を、パスワードの字を伏せて出す
+// 目的: <e2e のフォルダ> で、実行の方法の確認の設定 work/実行の方法の確認/e2e.config.ts で試し-最初の画面.e2e.ts を実行し、終了コードと、合格した試しのテストの題名と、落ちたテストの題名を、パスワードの字を伏せて出す
 // 引数: "<e2e のフォルダ>" [--browsers-path "<置き場>"](置き場は PLAYWRIGHT_BROWSERS_PATH に渡す)
 // 読むもの: <e2e のフォルダ>/work/実行の方法の確認/results/実行の方法/report.json、<e2e のフォルダ>/secrets/ の 2 つのファイル(read-masked.mjs --secrets が、値を伏せるためだけに読む)
 // 書くもの: e2e の実行が書くもの(<e2e のフォルダ>/work/実行の方法の確認/results/ と logs/ の下)。標準出力に JSON の 1 行({"実行の方法の確認の結果": {"終了コード": <数>, "report.json": "ある" か "ない", "合格した試しのテストの題名": [...], "落ちたテスト": [...]}})と、そのあとに read-masked.mjs で伏せて読んだ report.json の全文
@@ -26,7 +26,7 @@ if (!fs.existsSync(e2e)) abort(`${e2e} がない`, 'アプリのリポジトリ�
 const env = where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : process.env;
 // テストのファイルの引数と --output は、設定のフォルダ work/実行の方法の確認/ から見たパスで渡す(e2e は設定のフォルダを根にするため)。
 // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
-const r = spawnSync('npm', ['run', 'e2e', '--', 'run', '--config', 'work/実行の方法の確認/e2e.config.ts', 'tests/試し-画面の一覧.e2e.ts', '--output', 'results/実行の方法'], { cwd: e2e, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+const r = spawnSync('npm', ['run', 'e2e', '--', 'run', '--config', 'work/実行の方法の確認/e2e.config.ts', 'tests/試し-最初の画面.e2e.ts', '--output', 'results/実行の方法'], { cwd: e2e, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
 const code = r.status ?? 1;
 const rel = 'work/実行の方法の確認/results/実行の方法/report.json';
 const reportPath = path.join(e2e, rel);

@@ -97,3 +97,12 @@ test('引数が足りないときと、表を読めないときは 2', () => {
   assert.equal(run([e2e, '結合', '/srv/md.md', 'x']).status, 2);
   assert.equal(run([e2e, '結合', '-'], { PREP_CHECKS_REFERENCE: path.join(tmp, 'ない.md') }).status, 2);
 });
+
+test('--alias は、確かめ accounts にだけ渡し、ほかの確かめには渡さない', () => {
+  const ref2 = path.join(tmp, 'ref2.md');
+  fs.writeFileSync(ref2, ['# 記録と準備の検査', '', '## 準備の検査のコマンドと戻る phase', '', '| 番号 | 準備の検査 | コマンド | 戻る |', '|---|---|---|---|', '| 1 | pins | `<確かめ> pins` | phase 7 |', '| 8 | アカウント | `<確かめ> accounts "<元の md>" info/準備情報.json` | phase 5 |', ''].join('\n'));
+  const r = run([e2e, '結合', '/docs/結合.md', '--alias', '店舗スタッフ=店員'], { PREP_CHECKS_REFERENCE: ref2, FAKE_CHECK_FAIL: 'accounts,pins' });
+  const text = JSON.parse(r.stdout).checks.flatMap((c) => c.violations).join('\n');
+  assert.match(text, /違反: accounts .*--alias 店舗スタッフ=店員/);
+  assert.doesNotMatch(text, /違反: pins .*--alias/);
+});

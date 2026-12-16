@@ -20,7 +20,7 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
 
 const [stage] = process.argv.slice(2);
 // 中止するときに、中止の表示に写す理由と、ユーザーが次にすることの 2 行を標準エラーに出して終える。
@@ -412,7 +412,9 @@ function findImports(text) {
 function loginUrlsFrom(info) {
   const u = info?.categories?.ログイン?.urls ?? {};
   const get = (k) => { const v = u[k]?.value; return typeof v !== 'string' ? undefined : v.trim() === 'なし' ? null : v.trim(); };
-  return { login: get('loginUrl'), home: get('homeUrl') };
+  // テストケースの URL に付ける公開パスの頭(画面.facts の行「公開パスの頭」。行がないか「なし」のときは付けない)
+  const head = info?.categories?.画面?.facts?.find((f) => f?.name === '公開パスの頭')?.value;
+  return { login: get('loginUrl'), home: get('homeUrl'), head: typeof head === 'string' ? head.trim() : 'なし' };
 }
 
 // URL の origin(小文字)を返す。origin を持たないときは空の字。
@@ -479,9 +481,10 @@ function startOf(pre, steps = '', prep = '') {
 
 // テストケースの md の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
 // どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
-function startUrls(cases) {
+function startUrls(cases, head = 'なし') {
   const urls = new Map();
-  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls);
+  // テストのファイルは app.open に頭を付けた URL を渡すので、開いてよい URL も頭を付けた形にするため
+  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls.map((u) => withPublicPrefix(u, head)));
   return urls;
 }
 
@@ -496,7 +499,7 @@ function startUrls(cases) {
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
 function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
-  const urls = startUrls(cases);
+  const urls = startUrls(cases, login.head);
   const out = [];
   for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
@@ -656,9 +659,14 @@ function readSecrets() {
   }
   return { files, users };
 }
-// 利用者の _ID と _PASSWORD の、min 文字以上の値を、長い順に返す(伏せる値は 4 文字以上、探す値は 6 文字以上)。
-// 伏せる値(4 字以上)と探す値(6 字以上)を同じ関数で作り、長い値から先に伏せるため
-const secretValues = (s, min) => [...new Set(s.users.flatMap((u) => [u.id, u.password]).filter((v) => v.length >= min))].sort((a, b) => b.length - a.length);
+// 利用者 u の ID と _ROLE の字。
+const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !== '');
+// 字 text が秘密の値 v を含むかを返す。v を含む同じ利用者の ID と _ROLE の字(own)を text から除いてから探す(setting-up-e2e-test-data の確かめ secrets の hasSecret と同じ)。
+// パスワード keeper と同じ利用者の役割 shop_keeper のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は見つけるため
+const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
+// 探す秘密の値(利用者の _ID と _PASSWORD の 6 字以上の値)を、[値, 同じ利用者の ID と _ROLE の字] の配列で返す(setting-up-e2e-test-data の確かめ secrets と同じ)。
+// ID が利用者の名前と同じ字のとき(足した利用者の ID は名前と同じ字になる)は、名前は出してよい字なので、その ID は探さない。
+const secretEntries = (s) => s.users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
 // 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
 // 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
 // generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
@@ -1068,13 +1076,13 @@ const GATES = [
     const s = readSecrets();
     secretProblems(s).forEach(fail);
     const info = infoOrNull();
-    const vals = secretValues(s, 6);
+    const vals = secretEntries(s);
     const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
     const given = real(MD);
     for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', 'work/.e2e/try-files']).filter((x) => real(x) !== given)) {
       let text;
       try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
-      const n = vals.filter((v) => text.includes(v)).length;
+      const n = new Set(vals.filter(([v, own]) => hasSecret(text, v, own)).map(([v]) => v)).size;
       if (n > 0) fail(`${f.split(path.sep).join('/')}: 秘密の値が ${n} 種類ある`);
     }
     if (repoTop()) for (const { file, exists } of s.files) if (exists && spawnSync('git', ['check-ignore', '-q', file]).status !== 0) fail(`${file} が、git の除外にない(setting-up-e2e-test-harness が .git/info/exclude に e2e/secrets/ を足す)`);
@@ -1083,7 +1091,7 @@ const GATES = [
     for (const f of walk(['cases', 'lib']).filter((x) => x.endsWith('.e2e.ts'))) {
       const text = read(f);
       // test、test.setup、test.describe、describe の第 1 引数の文字列のリテラルを、逃がした字を含めて題名として取る。
-      for (const m of text.matchAll(/\b(?:test(?:\.setup|\.describe)?|describe)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) places.push([`${f.split(path.sep).join('/')}:${text.slice(0, m.index).split('\n').length} のテストの題名`, m[2]]);
+      for (const m of text.matchAll(/\b(?:test(?:\.setup|\.describe)?|describe)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) places.push([`${f.split(path.sep).join('/')}:${text.slice(0, m.index).split('\n').length} のテストの題名`, m[2], true]);
     }
     // 準備情報のすべての文字の値を、欄の道筋($.categories.… の形)とともに集める。
     (function strings(v, p) {
@@ -1094,8 +1102,8 @@ const GATES = [
     // 当たった字は、パスワードを含むので出さず、利用者の <名前> と、当たった場所(準備情報の欄の道筋か、ファイルと行)だけを出す。
     const said = new Set();
     for (const u of s.users.filter((x) => x.password)) {
-      for (const [where, text] of places) {
-        if (!text.includes(u.password)) continue;
+      for (const [where, text, title] of places) {
+        if (!(title ? text.includes(u.password) : hasSecret(text, u.password, ownOf(u)))) continue;
         const msg = `利用者 ${u.key} のパスワードの値が、${where} に含まれる(当たった字は出さない。その名前か呼び名か題名を変える)`;
         if (!said.has(msg)) { said.add(msg); fail(msg); }
       }

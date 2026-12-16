@@ -40,7 +40,7 @@ test('頭の 3 行、権限の行、部品、除いた利用者、次に使う�
   assert.equal(lines[0], '準備の検査の結果');
   assert.equal(lines[1], '- 書いたファイルとフォルダ: info/準備情報.json');
   assert.equal(lines[2], '- 準備の検査: pins 0、setup 1');
-  assert.match(r.stdout, /^- 権限の設定に足す 1 行: /m);
+  assert.match(r.stdout, /^- 権限の設定に足した行: /m);
   assert.match(r.stdout, /^- プロジェクトが持つ部品: lib\/users\.mjs\(雛形 lib\/users\.mjs の雛形 1\.0\.0。/m);
   assert.match(r.stdout, /^- 除いた利用者: E2E_OLD\(/m);
   assert.match(lines[lines.length - 1], /^- 次に使うスキル: .*setting-up-e2e-test-data を呼ぶ/);

@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { layout, guideFragment, placeTable, e2ePath } from '../e2e-layout.mjs';
+import { layout, guideFragment, placeTable, e2ePath, withPublicPrefix } from '../e2e-layout.mjs';
 
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillName = path.basename(skillDir);
@@ -89,4 +89,15 @@ test('table と check と guide のコマンドが表と断片を出し、表が
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('withPublicPrefix は、頭で始まらない / 始まりの URL にだけ頭を付ける', () => {
+  assert.equal(withPublicPrefix('/orders?page=2', '/shop'), '/shop/orders?page=2');
+  assert.equal(withPublicPrefix('/shop/orders?page=2', '/shop'), '/shop/orders?page=2');
+  assert.equal(withPublicPrefix('/shop', '/shop'), '/shop');
+  assert.equal(withPublicPrefix('/shop?x=1', '/shop'), '/shop?x=1');
+  assert.equal(withPublicPrefix('/shopping', '/shop'), '/shop/shopping');
+  assert.equal(withPublicPrefix('http://localhost:3000/orders', '/shop'), 'http://localhost:3000/orders');
+  assert.equal(withPublicPrefix('/orders', 'なし'), '/orders');
+  assert.equal(withPublicPrefix('orders', '/shop'), 'orders');
 });

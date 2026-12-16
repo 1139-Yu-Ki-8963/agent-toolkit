@@ -87,3 +87,32 @@ test('場所のファイルがないときと、列「前提条件」がない�
   assert.match(badArg.stderr, /^理由: .*\(呼び出しの誤り: 引数が <工程> の 1 つでない\)。$/m);
   assert.match(badArg.stderr, /^ユーザーが次にすること: 場所のファイル `cases\/<工程>\/テストケースの場所\.txt` と/m);
 });
+
+// 準備情報の 画面.facts の行「公開パスの頭」を、e2e のフォルダの info/準備情報.json に書く。
+const writeHead = (e2e, value) => {
+  fs.mkdirSync(path.join(e2e, 'info'), { recursive: true });
+  fs.writeFileSync(path.join(e2e, 'info', '準備情報.json'), JSON.stringify({ categories: { 画面: { facts: [{ id: 'path-head', name: '公開パスの頭', value }] } } }));
+};
+
+test('公開パスの頭が「なし」でないときは、/ で始まり頭で始まらない URL に頭を付け、頭で始まる URL と origin 付きの URL はそのままにする', () => {
+  const { e2e } = make([
+    row('RS-01', 'だれ: 店員。画面: 注文の一覧(/orders?page=2)。データ: 注文が 1 件ある。'),
+    row('RS-02', 'だれ: 店員。画面: 注文の詳細(/shop/orders/:id)。データ: 注文が 1 件ある。'),
+    row('RS-03', 'だれ: 店員。画面: 注文の一覧(https://app.example.com/orders)。データ: 注文が 1 件ある。'),
+    row('RS-04', 'だれ: 店員。画面: なし(外部: 決済の画面)。データ: 注文が 1 件ある。', '値', '1. 「/pay/start」を開く。'),
+  ]);
+  writeHead(e2e, '/shop');
+  const r = run(e2e, '結合');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'RS-01: /shop/orders?page=2\nRS-02: /shop/orders/:id\nRS-03: https://app.example.com/orders\nRS-04: /shop/pay/start\n');
+});
+
+test('公開パスの頭が「なし」のときと、準備情報.json がないときと、JSON でないときは、URL をそのまま出す', () => {
+  const rows = [row('RS-01', 'だれ: 店員。画面: 注文の一覧(/orders?page=2)。データ: 注文が 1 件ある。')];
+  const none = make(rows).e2e;
+  assert.equal(run(none, '結合').stdout, 'RS-01: /orders?page=2\n');
+  writeHead(none, 'なし');
+  assert.equal(run(none, '結合').stdout, 'RS-01: /orders?page=2\n');
+  fs.writeFileSync(path.join(none, 'info', '準備情報.json'), '{');
+  assert.equal(run(none, '結合').stdout, 'RS-01: /orders?page=2\n');
+});

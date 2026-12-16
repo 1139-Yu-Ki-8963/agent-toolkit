@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの md の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
-// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]。足した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
+// 引数: "<e2e のフォルダ>" ["<テストケースの md>" [--alias "<呼び名>=<役割>"...]]。足した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
 // 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの md
 // 書くもの: なし(<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけを JSON で標準出力に出し、除いた利用者の行を標準エラーにも出す)
 // 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
+// --alias は、ユーザーが「呼び名は、この _ROLE の利用者を使う」と選んだ組を渡す。その役割の利用者がいるときだけ、その呼び名を missingRoles と missingByName に入れず、出力の aliased に { 呼び名: 役割 } で出す。
 // --generated-only のときは、generatedFile、generated と、generated.env の行の problems だけを出す(ユーザーが足した利用者のファイルを書いたあとに確かめ直すため)。
 // テストケースの md を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
 // users.env の利用者のうち、ID、ROLE、PASSWORD の 3 行がそろわない(行がないか、値が空の)利用者は、使わないので除く。除いた利用者ごとに、「除いた利用者: <名前>。足りない行: <E2E_USER_<名前>_ID などを読点で並べたもの>」の行を出す。
-// 出力に出すのは、<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけとする。ID とパスワードの値は出さない。
+// 出力の roles は、users.env の _ROLE の値の一覧(重ねない)とする。
+// 出力に出すのは、<名前>、役割、呼び名、ファイルの名前、数、除いた利用者の行だけとする。ID とパスワードの値は出さない。
 // check-e2e-setup.mjs は、関数 readSecrets、inspectSecrets、rolesOf を import して使う。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,7 +99,7 @@ function namesInMd(text) {
 }
 
 // secrets の 2 つのファイルの形と、md を渡したときは呼び名ごとの利用者を調べる。戻り値は、出力の JSON の中身(値を持たない)。
-export function inspectSecrets(e2eDir, mdPath) {
+export function inspectSecrets(e2eDir, mdPath, aliases = {}) {
   const { users, files, excluded } = readSecrets(e2eDir);
   const problems = [];
   for (const file of SECRET_FILES) if (files[file].other > 0) problems.push(`${file}: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が ${files[file].other} 個`);
@@ -117,6 +119,8 @@ export function inspectSecrets(e2eDir, mdPath) {
     usersFile: files['users.env'].exists ? 'ある' : 'ない',
     generatedFile: files['generated.env'].exists ? 'ある' : 'ない',
     users: users.filter((u) => u.file === 'users.env').map((u) => u.key),
+    // users.env の _ROLE の値の一覧(重ねず、users の順に最初に出た順)。準備情報の アカウント.roles の行は、この順に並ぶ。
+    roles: [...new Set(users.filter((u) => u.file === 'users.env' && u.role).map((u) => u.role))],
     generated: users.filter((u) => u.file === 'generated.env').map((u) => u.key),
     excluded: excluded.map(excludedLine),
     problems,
@@ -126,6 +130,7 @@ export function inspectSecrets(e2eDir, mdPath) {
   const missingByName = {};
   const missingRoles = [];
   const undecidedRoles = [];
+  const aliased = {};
   const keysFor = (role) => users.filter((u) => u.role === role).map((u) => u.key);
   // 括弧の全角と半角だけが違う _ROLE の利用者がいる役割は、利用者を足さずに知らせるため、missingRoles と分ける
   const half = (s) => s.replaceAll('（', '(').replaceAll('）', ')');
@@ -133,6 +138,8 @@ export function inspectSecrets(e2eDir, mdPath) {
   for (const name of namesInMd(fs.readFileSync(mdPath, 'utf8'))) {
     // 仮-<番号> を持つ、決めていない呼び名に利用者を足さないため
     if (/仮-\d+/.test(name)) { undecidedRoles.push(name); continue; }
+    // ユーザーが選んだ役割の利用者がいる呼び名は、利用者を足さないため、その役割の利用者を呼び名の利用者にする
+    if (Object.hasOwn(aliases, name) && keysFor(name).length === 0 && keysFor(aliases[name]).length > 0) { roleUsers[name] = keysFor(aliases[name]); aliased[name] = aliases[name]; continue; }
     // 呼び名のままの _ROLE の利用者がいないときは、「A か B」の呼び名を、括弧の外の「か」で分けた役割ごとに見る。
     // 呼び名の全体が括弧の幅だけ違うときは、分けない。分けると、同じ利用者がいるのに役割ごとに足してしまう。
     const whole = keysFor(name).length > 0 || users.some((u) => u.role && half(u.role) === half(name));
@@ -146,19 +153,25 @@ export function inspectSecrets(e2eDir, mdPath) {
       else if (!missingRoles.includes(p)) missingRoles.push(p);
     }
   }
-  return { ...out, roleUsers, missingRoles, missingByName, undecidedRoles, widthByRole };
+  return { ...out, roleUsers, missingRoles, missingByName, undecidedRoles, widthByRole, aliased };
 }
 
 function main(args) {
-  const [dir, second, ...extra] = args;
+  const [dir, second, ...rest] = args;
   const generatedOnly = second === '--generated-only';
   const md = generatedOnly ? undefined : second;
+  // --alias "<呼び名>=<役割>" の組を取り出し、残りを引数の数の確かめに回すため
+  const aliases = {};
+  const extra = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--alias' && rest[i + 1]?.includes('=')) { const [k, ...v] = rest[++i].split('='); aliases[k] = v.join('='); } else extra.push(rest[i]);
+  }
   const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
   if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの md>" か --generated-only] の形で実行し直す');
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
   if (md !== undefined && !fs.existsSync(md)) stop(`テストケースの md がない: ${md}`, 'テストケースの md のパスを直して実行し直す。md を渡さないときは、引数を付けない');
   try {
-    const found = inspectSecrets(dir, md);
+    const found = inspectSecrets(dir, md, aliases);
     if (generatedOnly) {
       console.log(JSON.stringify({ generatedFile: found.generatedFile, generated: found.generated, problems: found.problems.filter((p) => p.includes('generated.env')) }, null, 2));
     } else {

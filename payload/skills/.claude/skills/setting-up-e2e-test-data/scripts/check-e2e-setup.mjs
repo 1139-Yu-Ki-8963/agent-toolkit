@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
 const errors = [];
@@ -366,7 +366,9 @@ function findImports(text) {
 function loginUrlsFrom(info) {
   const u = info?.categories?.ログイン?.urls ?? {};
   const get = (k) => { const v = u[k]?.value; return typeof v !== 'string' ? undefined : v.trim() === 'なし' ? null : v.trim(); };
-  return { login: get('loginUrl'), home: get('homeUrl') };
+  // テストケースの URL に付ける公開パスの頭(画面.facts の行「公開パスの頭」。行がないか「なし」のときは付けない)
+  const head = info?.categories?.画面?.facts?.find((f) => f?.name === '公開パスの頭')?.value;
+  return { login: get('loginUrl'), home: get('homeUrl'), head: typeof head === 'string' ? head.trim() : 'なし' };
 }
 
 // URL の origin(小文字)を返す。origin を持たないときは空の字。
@@ -433,9 +435,10 @@ function startOf(pre, steps = '', prep = '') {
 
 // テストケースの md の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
 // どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
-function startUrls(cases) {
+function startUrls(cases, head = 'なし') {
   const urls = new Map();
-  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls);
+  // テストのファイルは app.open に頭を付けた URL を渡すので、開いてよい URL も頭を付けた形にするため
+  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls.map((u) => withPublicPrefix(u, head)));
   return urls;
 }
 
@@ -450,7 +453,7 @@ function startUrls(cases) {
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
 function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
-  const urls = startUrls(cases);
+  const urls = startUrls(cases, login.head);
   const out = [];
   for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
@@ -830,8 +833,12 @@ const COMMANDS = {
   // md を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「足せない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
   // 仮-番号を持つ呼び名(テストケースが利用者を決めていない呼び名)は、この確かめから除く。出すのは、<名前>、呼び名、数だけ。
   async accounts() {
-    const [md, infoFile] = args;
-    if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json>');
+    // 末尾の --alias "<呼び名>=<役割>" は、ユーザーが選んだ呼び名の読み替えで、inspectSecrets に渡す
+    const aliases = {};
+    const plain = [];
+    for (let i = 0; i < args.length; i++) if (args[i] === '--alias' && args[i + 1]?.includes('=')) { const [k, ...v] = args[++i].split('='); aliases[k] = v.join('='); } else plain.push(args[i]);
+    const [md, infoFile] = plain;
+    if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json> [--alias "<呼び名>=<役割>"...]');
     const a = infoOf(infoFile)?.categories?.アカウント ?? {};
     const usersFile = bare(a.usersFile?.value);
     const addMethod = bare(a.addMethod?.value);
@@ -859,8 +866,15 @@ const COMMANDS = {
       if (!/\bimport\s*\{[^}]*\bloginUsers\b[^}]*\}\s*from\s*(['"])\.\/users\.mjs\1/.test(auth) || /\bof\s+users\b/.test(auth)) fail(`lib/auth.setup.e2e.ts が、./users.mjs の loginUsers を回さない(アカウント.addMethod が「${IN_TEST}」のときは、テストの中で作る利用者の setup を作らない)`);
     }
     let found;
-    try { found = inspectSecrets('.', md === '-' ? undefined : md); } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
+    try { found = inspectSecrets('.', md === '-' ? undefined : md, aliases); } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
     for (const p of found.problems) fail(`secrets/${p}`);
+    // 役割の一覧が、users.env の役割と 1 行ずつ揃うかを見るため(画面を受け取るスキルが、画面を開く役割を選ぶ手がかりにする)
+    const roleRows = Array.isArray(a.roles) ? a.roles.map((x) => x?.name) : [];
+    for (const role of found.roles) {
+      const n = roleRows.filter((x) => x === role).length;
+      if (n !== 1) fail(`準備情報の アカウント.roles に、secrets/users.env の役割「${role}」の行が ${n} 行ある(1 行のはず)`);
+    }
+    for (const name of new Set(roleRows)) if (!found.roles.includes(name)) fail(`準備情報の アカウント.roles の行「${name}」が、secrets/users.env のどの利用者の _ROLE とも同じ字でない`);
     // 3 行がそろわない既存の利用者は、lib/users.mjs の users から除かれている。除いた利用者そのものは、違反にしない。
     if (found.excluded.length > 0 && fs.existsSync('lib/users.mjs')) {
       let loaded = null;
@@ -1126,15 +1140,15 @@ const COMMANDS = {
     for (const t of CRUD_TESTS) if (!mine.some((x) => x.titlePath[x.titlePath.length - 1] === t)) fail(`群「${CRUD_GROUP}」に、テスト「${t}」がない`);
     for (const x of mine) if (x.status !== 'passed') fail(`${x.titlePath.join(' > ')}: ${x.status}`);
   },
-  // paths <report.json> <準備情報.json>: 準備情報の 画面.screens の url(値の入る区切り :名前 を持たないもの)と、「なし」でない ログイン.urls の 2 つの URL の 1 つずつに、
-  // 群「[準備] 画面のパス」の合格したテスト「<パス> を開ける」がある(テストは、起動したアプリにそのパスを HTTP で取りにいき、404 か 500 以上で落ちる)。
+  // paths <report.json> <準備情報.json>: 「なし」でない ログイン.urls の 2 つの URL(値の入る区切り :名前 を持たないもの)の 1 つずつに、
+  // 群「[準備] 画面のパス」の合格したテスト「<パス> を開ける」がある(テストは、起動したアプリにそのパスをログインしないで HTTP で取りにいき、応答が 404 のときだけ落ちる)。
   paths() {
     const [report, infoFile] = args;
     if (!report || !infoFile) usage('paths <report.json> <準備情報.json>');
     const c = infoOf(infoFile)?.categories ?? {};
     const urls = c.ログイン?.urls ?? {};
     // 雛形 lib/準備の確かめ.e2e.ts の群と同じ選び方で、確かめるパスを決めるため
-    const want = [...new Set([...(c.画面?.screens ?? []).map((s) => s.url), urls.loginUrl?.value, urls.homeUrl?.value])]
+    const want = [...new Set([urls.loginUrl?.value, urls.homeUrl?.value])]
       .filter((u) => typeof u === 'string' && u !== 'なし' && !/\/:[^/]/u.test(u));
     const mine = results([report]).filter((x) => x.kind === 'test' && x.titlePath[0] === PATHS_GROUP);
     for (const p of want) {
@@ -1252,7 +1266,7 @@ const FIX = {
   telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',
   tryfiles: 'cases/<工程>/ の「試し-」で始まるファイルを work/.e2e/try-files/ に移す',
   crud: '群「[準備] テスト用の DB の操作」の落ちたテストを、lib/data.ts とサービスから直して実行し直す',
-  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、画面.screens の url か ログイン.urls を、頭を含めた実際に開ける形に直し、npm run prep:check を実行し直す',
+  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、ログイン.urls の 2 つの URL を、頭を含めた実際に開ける形に直し、npm run prep:check を実行し直す',
   teardown: 'lib/users.mjs の addUser と removeUsers の引数と、lib/services/ の呼び出しの順を、リファレンス「準備のファイルの書き方」に合わせて直す',
   info: '上の行が挙げた info/準備情報.json の欄を、リファレンス「準備情報の雛形」の形に合わせて直す',
   parts: '上の行が挙げたファイルの頭の行と、info/準備情報.json の欄「プロジェクトが持つ部品」を合わせて直す',

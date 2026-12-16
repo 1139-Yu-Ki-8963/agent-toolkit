@@ -62,6 +62,7 @@
     { "path": "screens/<画面>/adapter.ts", "what": "画面の振る舞いに合わせる 4 つの差し込み口", "owner": "プロジェクト", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": ["testing-ui-with-worst-case-data"], "delete": [] },
     { "path": "screens/<画面>/adapter-notes.json", "what": "調べて合わせた記録", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
     { "path": "screens/<画面>/adjust.json", "what": "合わせ方(合わせたときだけ)", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
+    { "path": "screens/<画面>/開く役割.json", "what": "画面を開けた役割と根拠(次の実行の初めの値になる)", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": ["testing-ui-with-worst-case-data"], "rewrite": [], "delete": [] },
     { "path": "reports/", "what": "人が見る HTML のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "read": [], "rewrite": [], "delete": [] },
     { "path": "reports/準備情報.html", "what": "E2E テスト準備情報", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": ["setting-up-e2e-test-data"], "delete": [] },
     { "path": "reports/<画面>.崩れのレポート.html", "what": "崩れのレポート", "owner": "スキルが作り直してよい", "create": ["testing-ui-with-worst-case-data"], "read": [], "rewrite": [], "delete": [] },
@@ -127,7 +128,7 @@
       { "what": "既にある利用者", "where": "secrets/users.env" },
       { "what": "コードの外の仕組みで利用者が決まるもの(製品のライセンス、外部の認証、多要素認証)" },
       { "what": "テスト環境に利用者やデータを足してよいかの決まり" },
-      { "what": "権限の設定に足す読み取り禁止の 1 行", "where": "Read(./e2e/secrets/**)" }
+      { "what": "権限の設定に足す読み取り禁止の行(使う人が承認したあとに、スキルが足す)", "where": "Read(./e2e/secrets/**)" }
     ] }
   ],
   "passwords": [
@@ -135,7 +136,7 @@
     "既にある利用者は、使う人が secrets/users.env に、利用者ごとに E2E_USER_<名前>_ID、E2E_USER_<名前>_ROLE、E2E_USER_<名前>_PASSWORD の 3 行で置く。",
     "secrets/ のファイルは、スクリプトだけが読む。AI は開かない。スクリプトは、パスワードの値を出力に出さない。",
     "足した利用者の ID は e2e- で始まり、パスワードは、使う人が実行するスクリプトが乱数で作って secrets/generated.env に書く。",
-    "使う人は、権限の設定に読み取り禁止の 1 行 Read(./e2e/secrets/**) を足す。スキルは、権限の設定を書き換えない。"
+    "使う人が承認したあと、スキルは、権限の設定の permissions.deny に、読み取り禁止の行 Read(./e2e/secrets/**) と、アプリのリポジトリの .env の類と .pgpass とパスワードの値を持つファイルの行を足す。既にある行は残す。"
   ],
   "legacy": [
     { "from": "準備情報.json", "to": "info/準備情報.json" },

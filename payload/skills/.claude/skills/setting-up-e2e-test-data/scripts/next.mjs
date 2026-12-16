@@ -406,7 +406,12 @@ export const STEPS = {
   },
   '9-1': {
     script: 'run-prep-checks.mjs',
-    args: (c) => [c.e2e, c.stage, c.mdAbs],
+    // step 5-21 でユーザーが選んだ呼び名の読み替え({ 呼び名: 役割 } か、その JSON の文字)を、準備の検査の accounts に --alias で渡す
+    args: (c) => {
+      let a = c.values['呼び名の読み替え'];
+      if (typeof a === 'string') { try { a = JSON.parse(a); } catch { a = null; } }
+      return [c.e2e, c.stage, c.mdAbs, ...Object.entries(a && typeof a === 'object' ? a : {}).flatMap(([k, v]) => ['--alias', `${k}=${v}`])];
+    },
     read: (c, r, j) => { if (j) c.set('準備の検査のコマンドの終了コード', j); },
     next: { 0: '9-2', 3: '9-2' },
   },

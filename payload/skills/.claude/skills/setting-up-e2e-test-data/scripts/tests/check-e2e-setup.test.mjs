@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-e2e-setup.mjs');
@@ -19,7 +20,23 @@ const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: path.dirname(tmp) };
 // 失敗の文は標準エラー、注記と合格の行は標準出力に出るので、確かめの多くは両方をつないだ stdout を見る。分けて見る確かめは runRaw を使う。
 const runRaw = (...a) => spawnSync(process.execPath, [script, tmp, ...a], { encoding: 'utf8', env: gitEnv });
-const run = (...a) => { const r = runRaw(...a); return { ...r, stdout: r.stdout + r.stderr, out: r.stdout, err: r.stderr }; };
+// accounts は、準備情報の アカウント.roles が users.env の役割と 1 行ずつ揃うかも見る。accounts の確かめの多くは役割の一覧を見ない形なので、
+// 準備情報の roles が空の配列か、このテストが埋めた行だけのときに、users.env の 3 行がそろう利用者の _ROLE の一覧(重ねない)で埋めてから流す。roles を埋めた形の確かめは、空でない roles を書く。
+const syncRoles = (infoRel) => {
+  const ip = path.join(tmp, infoRel);
+  const up = path.join(tmp, 'secrets', 'users.env');
+  if (!fs.existsSync(ip) || !fs.existsSync(up)) return;
+  let d;
+  try { d = JSON.parse(fs.readFileSync(ip, 'utf8')); } catch { return; }
+  const acc = d?.categories?.アカウント;
+  if (!Array.isArray(acc?.roles) || !acc.roles.every((x) => x.canDo === 'できる仕事')) return;
+  const env = parseEnv(fs.readFileSync(up, 'utf8'));
+  const keys = [...new Set(Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Za-z0-9_]+)_(ID|ROLE|PASSWORD)$/)?.[1]).filter(Boolean))].sort();
+  const roles = [...new Set(keys.filter((k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '')).map((k) => env[`E2E_USER_${k}_ROLE`]))];
+  acc.roles = roles.map((name, i) => ({ id: `role-${i + 1}`, name, canDo: 'できる仕事', evidence: EV }));
+  fs.writeFileSync(ip, JSON.stringify(d, null, 2));
+};
+const run = (...a) => { if (a[0] === 'accounts') syncRoles(a[2]); const r = runRaw(...a); return { ...r, stdout: r.stdout + r.stderr, out: r.stdout, err: r.stderr }; };
 const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
 const rm = (p) => fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
 const PROPOSAL = '## テストケースの修正の提案\n\n| ID | 元の文 | 直す案 | 根拠 | 承認 |\n|---|---|---|---|---|\n';
@@ -54,8 +71,8 @@ const infoBase = () => ({
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
     ログイン: { urls: { loginUrl: v('/login'), homeUrl: v('/home') }, facts: [], elements: [] },
-    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す') },
-    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], screens: [], caseScreens: [] },
+    アカウント: { usersFile: v('e2e/secrets/users.env'), addMethod: v('e2e の seed で足す'), roles: [] },
+    画面: { language: { locale: v('ja-JP'), configSpec: v("web({ browser: 'chromium', locale: 'ja-JP' })") }, facts: [{ id: 'path-head', name: '公開パスの頭', value: 'なし', evidence: EV }], caseScreens: [] },
     画面の部品: { components: PART_KINDS.map((k) => ({ id: nid('c'), name: `${k}(注文の一覧)`, structure: '画面の中の部品', locator: "getByRole('button')", wait: '出るまで待つ', quirk: 'なし', evidence: EV })) },
     データ: {
       kinds: [],
@@ -178,6 +195,13 @@ try {
   const acc0 = run('accounts', '元/テストケース-結合.md', 'info/準備情報.json');
   check('accounts は「A か B」の呼び名を役割ごとの利用者(店員と店長)で、呼び名「店員」を店員の利用者で引ける形を合格にし、ID とパスワードを出さない', acc0.status === 0 && noValues(acc0.stdout), acc0.stdout);
   check('accounts - は md を渡さない形で、呼び名を見ずに合格にする', run('accounts', '-', 'info/準備情報.json').status === 0);
+  // アカウント.roles は、users.env の役割と 1 行ずつ揃う(行が足りないときと、users.env にない行があるときは出す)。
+  const rolesOnly = (names) => (d) => { d.categories.アカウント.roles = names.map((name, i) => ({ id: `role-${i + 1}`, name, canDo: '注文を扱う', evidence: EV })); };
+  const rShort = run('accounts', '-', wi('info/準備情報-役割-足りない.json', rolesOnly(['店員'])));
+  check('accounts は users.env の役割(店長)の行が アカウント.roles にないと出す', rShort.status === 1 && /アカウント\.roles に、secrets\/users\.env の役割「店長」の行が 0 行ある/.test(rShort.stdout), rShort.stdout);
+  const rExtra = run('accounts', '-', wi('info/準備情報-役割-多い.json', rolesOnly(['店員', '店長', '誰か'])));
+  check('accounts は users.env にない役割の行を アカウント.roles に持つと出す', rExtra.status === 1 && /アカウント\.roles の行「誰か」が、secrets\/users\.env のどの利用者の _ROLE とも同じ字でない/.test(rExtra.stdout), rExtra.stdout);
+  check('accounts は アカウント.roles が users.env の役割と 1 行ずつ揃うと合格にする', run('accounts', '-', wi('info/準備情報-役割-揃う.json', rolesOnly(['店員', '店長']))).status === 0);
   // 準備情報の アカウント の欄の形。
   wi('info/準備情報-欄.json', (d) => { d.categories.アカウント.usersFile = v('secrets/users.env'); }, addBy('ユーザーが足した(足せない利用者とデータを足してもらう step)'));
   const af = run('accounts', '-', 'info/準備情報-欄.json');
@@ -588,6 +612,13 @@ try {
   // 出力の行を、一部の字「元の md で片づいた提案: BK-05」で見分けるため
   check('proposals は <パスワードの字> のほかの字が元の md と違うとき、「元の md で片づいた提案」に出す', pw2.status === 0 && /元の md で片づいた提案: BK-05/.test(pw2.stdout), pw2.stdout);
 
+  // ── urls: 公開パスの頭を持つアプリは、テストケースの URL に頭を付けた URL を開く(頭で始まる URL と origin 付きの URL は、そのまま)。──
+  {
+    const HEAD = (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/home') }; };
+    const withHead = (open) => urls(MD1, HEAD, { 'cases/結合/結合-TC-001.e2e.ts': `import { test } from '../../lib/fixtures.ts';\ntest('結合-TC-001', async ({ app }) => { await app.open('${open}'); });\n` });
+    check('urls は、公開パスの頭が /app のとき、テストケースの URL に頭を付けた URL を合格にする', withHead('/app/orders?status=open').status === 0, withHead('/app/orders?status=open').stdout);
+    check('urls は、公開パスの頭が /app のとき、頭のない URL を出す', withHead('/orders?status=open').status === 1);
+  }
   // ── urls: lib/、cases/、work/.e2e/try-files/ のコード。例 1(注文の一覧と詳細)は合格の形。──
   const GUIDE_URL = (d) => { d.categories.画面.screens = [scr('決済', '/orders/:id/pay')]; };
   const ok = urls(MD1, GUIDE_URL, {
@@ -1161,8 +1192,8 @@ try {
   check('info は形に合わない確かめに使う表と列と、E2E- で始まらない目印を出す', in8.status === 1 && /checkColumn が「orders」/.test(in8.stdout) && /marker が「TEST-」で、E2E- で始まらない/.test(in8.stdout), in8.stdout);
   const inDb = gi('info/準備情報-DB のコマンド.json', (d) => { d.categories.データ.db.kind = v('postgres'); d.categories.データ.db.command = v("['docker', 'exec', '-i', 'shop-e2e-db', 'psql']"); });
   check('info は、データ.db.command が JSON の配列として読めないときを、直し方を添えて出す', inDb.status === 1 && /db\.command\.value: .*JSON の配列として読めない。直し方: .*二重引用符の JSON の配列/.test(inDb.stdout), inDb.stdout);
-  const inHead = gi('info/準備情報-頭.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.画面.screens = [scr('部屋の一覧', '/rooms')]; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/orders') }; });
-  check('info は、公開パスの頭を含まない画面のパスを出す', inHead.status === 1 && /screens\[0\]\.url: 「\/rooms」が、公開パスの頭 \/app で始まらない/.test(inHead.stdout) && !/loginUrl/.test(inHead.stdout), inHead.stdout);
+  const inHead = gi('info/準備情報-頭.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/login'), homeUrl: v('/app/orders') }; });
+  check('info は、公開パスの頭を含まないログインの画面のパスを出す', inHead.status === 1 && /ログイン\.urls\.loginUrl\.value: 「\/login」が、公開パスの頭 \/app で始まらない/.test(inHead.stdout) && !/homeUrl/.test(inHead.stdout), inHead.stdout);
   const in9 = gi('info/準備情報-選択肢.json', (d) => { d.categories.環境.shape.shape = v('その都度'); d.categories.データ.db.kind = v('oracle'); });
   // 出力の行を、一部の字「"その都度" は」で見分けるため
   check('info は閉じた選択肢に合わない形と DB の種類を出す', in9.status === 1 && /"その都度" は/.test(in9.stdout) && /"oracle" は sqlite、postgres、mysql、sqlserver、project のどれでもない/.test(in9.stdout), in9.stdout);
@@ -1215,12 +1246,13 @@ try {
 
   // paths
   const PG = '[準備] 画面のパス';
-  const pInfo = wi('info/準備情報-パス.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.画面.screens = [scr('部屋の一覧', '/app/rooms'), scr('部屋の詳細', '/app/rooms/:id')]; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; });
+  const pInfo = wi('info/準備情報-パス.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; });
   w('work/results/prep/report-paths.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed']]));
-  check('paths は、画面のパスごとの合格したテストがあると合格にする(値の入る区切りを持つ url は求めない)', run('paths', 'work/results/prep/report-paths.json', pInfo).status === 0, run('paths', 'work/results/prep/report-paths.json', pInfo).stdout);
+  check('paths は、ログインの 2 つのパスごとの合格したテストがあると合格にする', run('paths', 'work/results/prep/report-paths.json', pInfo).status === 0, run('paths', 'work/results/prep/report-paths.json', pInfo).stdout);
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
   const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
+  // 画面の一覧(画面.screens)は準備情報に持たないので、準備情報のほかの URL のテストは求めない
   check('paths は引数が足りないと 2', run('paths', 'work/results/prep/report-paths.json').status === 2);
   const SIX = '作成: 値なしの行を作らない(値なしを許す列が、主キーと確かめに使う列とほかの必須の列のほかにない)';
   w('work/results/prep/report-crud-6.json', report([...CRUD.map((t) => [[G, t], 'passed']), [[G, SIX], 'passed']]));

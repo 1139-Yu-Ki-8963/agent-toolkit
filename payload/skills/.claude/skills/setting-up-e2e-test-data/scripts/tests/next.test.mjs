@@ -279,3 +279,11 @@ test('--set 書く先の比べた結果に加える は、置き換えずにパ�
   assert.equal(v['package.json'].結果, '同じ');
   assert.equal(values(c)['書く先の比べた結果に加える'], undefined);
 });
+
+test('9-1 は、呼び名の読み替えを --alias にして準備の検査へ渡す', () => {
+  const c = setup({ 'run-prep-checks.mjs': [{ code: 0, stdout: JSON.stringify({ allPassed: true }) }] });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  const r = run(c, '9-1', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '呼び名の読み替え={"店舗スタッフ":"店員"}');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(calls(c)[0].args, [c.e2e, '結合', '/docs/結合.md', '--alias', '店舗スタッフ=店員']);
+});

@@ -17,7 +17,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tm
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 偽の npm は、環境変数 FAKE_REPORT と FAKE_COUNTS が 1 のときだけ、report.json と counts.json を書く
 const fakeNpm = path.join(tmp, 'fake-npm.mjs');
-fs.writeFileSync(fakeNpm, "import fs from 'node:fs';if(process.env.FAKE_REPORT==='1'){fs.mkdirSync('work/results/try',{recursive:true});fs.writeFileSync('work/results/try/report.json','{}');}if(process.env.FAKE_COUNTS==='1'){fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/counts.json','{\"startedAt\":\"t\"}');}console.log('最後の行');process.exit(1);\n");
+fs.writeFileSync(fakeNpm, "import fs from 'node:fs';fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/npm-args.txt',process.argv.slice(2).join(' '));if(process.env.FAKE_REPORT==='1'){fs.mkdirSync('work/results/try',{recursive:true});fs.writeFileSync('work/results/try/report.json','{}');}if(process.env.FAKE_COUNTS==='1'){fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/counts.json','{\"startedAt\":\"t\"}');}console.log('最後の行');process.exit(1);\n");
 const run = (env, ...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_NPM_CLI: fakeNpm, FAKE_REPORT: '1', FAKE_COUNTS: '1', ...env } });
 const TRY = "import { test } from '../../lib/fixtures.ts';\nimport { userFor } from \"../../lib/users.mjs\";\n";
 const MOVED = "import { test } from '../../../lib/fixtures.ts';\nimport { userFor } from \"../../../lib/users.mjs\";\n";
@@ -78,4 +78,15 @@ test('report.json か counts.json がないときは、終了コード 1 と理�
   assert.match(r.stderr, /^理由: 件数を数えるサービスが work\/logs\/counts.json を書いていない/m);
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run({}, setup('f')).status, 2);
+});
+
+test('試しのテストが 0 本のときは、try-files を空で作り、タグ prep の準備の確かめを同じ出力先で実行する', () => {
+  const e2e = path.join(tmp, 'zero', 'e2e');
+  fs.mkdirSync(path.join(e2e, 'cases', '結合'), { recursive: true });
+  const r = run({}, e2e, '結合');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag prep --output work/results/try');
+  assert.equal(fs.statSync(path.join(e2e, 'work', '.e2e', 'try-files')).isDirectory(), true);
+  assert.deepEqual(fs.readdirSync(path.join(e2e, 'work', '.e2e', 'try-files')), []);
+  assert.equal(fs.existsSync(path.join(e2e, 'work', 'results', 'try', 'counts.json')), true);
 });

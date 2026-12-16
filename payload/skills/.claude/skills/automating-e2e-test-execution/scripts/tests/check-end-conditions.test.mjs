@@ -111,6 +111,17 @@ try {
   w(pw, 'cases/結合/結合-TC-002.e2e.ts', `const p = '${PW}';\nconst u = '${SHOP_ID}';\n`);
   const rp = run(pw, '結合');
   check('users.env のパスワードと ID の漏れは、秘密の値が 1 で、ファイルの名前と種類の数を出し、値を出さない', code(rp.stdout, '秘密の値') === '1' && rp.stdout.includes('cases/結合/結合-TC-002.e2e.ts: 秘密の値が 2 種類ある') && !`${rp.stdout}${rp.stderr}`.includes(PW) && !`${rp.stdout}${rp.stderr}`.includes(SHOP_ID), `${rp.stdout}${rp.stderr}`.trim().replaceAll(PW, '<見張りの値>'));
+  // 秘密の値の探し方は、setting-up-e2e-test-data の準備の検査 9 と同じ: ID が利用者の名前と同じ字のときは探さず、同じ利用者の ID と役割の字を除いてから探す。
+  const own = path.join(tmp, 'pw-own');
+  makeOk(own);
+  w(own, 'secrets/users.env', 'E2E_USER_SHOP_ID=shop-admin-77\nE2E_USER_SHOP_ROLE=shop_keeper\nE2E_USER_SHOP_PASSWORD=keeper\n');
+  w(own, 'secrets/generated.env', 'E2E_USER_E2E_ADMIN_ID=e2e-admin\nE2E_USER_E2E_ADMIN_ROLE=管理者\nE2E_USER_E2E_ADMIN_PASSWORD=Gen-Pw-4821\n');
+  w(own, 'lib/roles.mjs', "export const role = 'shop_keeper';\nexport const name = 'e2e-admin';\n");
+  const ro0 = run(own, '結合');
+  check('秘密の値は、同じ利用者の役割の字の中のパスワードと、利用者の名前と同じ字の ID を、違反にしない', code(ro0.stdout, '秘密の値') === '0', ro0.stdout.trim());
+  w(own, 'lib/roles.mjs', "export const role = 'shop_keeper';\nexport const p = 'keeper';\n");
+  const ro1 = run(own, '結合');
+  check('秘密の値は、同じ利用者の役割の字を除いたあとの字に出たパスワードを、違反にし、値を出さない', code(ro1.stdout, '秘密の値') === '1' && ro1.stdout.includes('lib/roles.mjs: 秘密の値が 1 種類ある') && !`${ro1.stdout}${ro1.stderr}`.includes('Gen-Pw-4821'), ro1.stdout.trim());
   // 指摘あり(例 8 の続き): users.env を読めないとき(フォルダ)は、秘密の値が 2。
   const pwBad = path.join(tmp, 'pw-bad');
   makeOk(pwBad);

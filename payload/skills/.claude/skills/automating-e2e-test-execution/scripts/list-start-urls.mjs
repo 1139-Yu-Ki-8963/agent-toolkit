@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 目的: 元のテストケースの md の行ごとに、その行の始まりの画面の URL(前提条件の「画面:」の括弧の中の URL か、「なし(外部: …)」の行の手順の「」の中か準備の「<名前>URL: <URL>。」の URL)を並べ、URL のない行は、その理由を出す(step 3-16)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
-// 読むもの: cases/<工程>/テストケースの場所.txt の 1 行目が指す元の md(最初の表の列「ID」「前提条件」「手順」「準備」だけ。読むだけで書き換えない)
-// 書くもの: なし(標準出力に、元の md の行の順に「<ID>: <URL>」(URL が 2 つ以上のときは読点で並べる)か「<ID>: なし(<理由>)」の行を出す。理由は「API だけの行」か「テストケースが画面の URL を決めていない(<仮-番号>、括弧のない画面、外部の URL がない、括弧の中が URL でない のどれか)」。行は read-masked.mjs の決まりで伏せ、ID と URL と理由のほかの字は出さない)
+// 読むもの: info/準備情報.json の 画面.facts の行「公開パスの頭」(ないときと読めないときは頭なし)、cases/<工程>/テストケースの場所.txt の 1 行目が指す元の md(最初の表の列「ID」「前提条件」「手順」「準備」だけ。読むだけで書き換えない)
+// 書くもの: なし(標準出力に、元の md の行の順に「<ID>: <URL>」(公開パスの頭が「なし」でないときは、/ で始まり頭で始まらない URL に頭を付けた URL。app.open に渡す URL は、この出力のままにする)(URL が 2 つ以上のときは読点で並べる)か「<ID>: なし(<理由>)」の行を出す。理由は「API だけの行」か「テストケースが画面の URL を決めていない(<仮-番号>、括弧のない画面、外部の URL がない、括弧の中が URL でない のどれか)」。行は read-masked.mjs の決まりで伏せ、ID と URL と理由のほかの字は出さない)
 // 終了コード: 0 は並べられた、2 は呼び出しの誤りか、場所のファイルか元の md を読めないか、最初の表に列「ID」か「前提条件」がない。2 のときは、標準エラーに、誤りの 1 行のあとに、中止の表示に写す「理由: <起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す
 import fs from 'node:fs';
 import { maskText } from './read-masked.mjs';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
 
 const [stage, ...extra] = process.argv.slice(2);
 // 中止の表示の <工程> は、引数の工程が工程の名前の形のときだけ、その値で埋める。
@@ -26,6 +26,15 @@ const read = (p, fix) => { try { return fs.readFileSync(p, 'utf8'); } catch { re
 // 元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイルの 1 行目とする。
 const MD = read(PLACE, 'setting-up-e2e-test-data で、このテストケースの md のテスト準備をしてから、もう一度実行する').split(/\r?\n/)[0].trim();
 const text = read(MD, '場所のファイルの 1 行目が指す元の md があるかを確かめる');
+// 準備情報.json の 画面.facts の行「公開パスの頭」の値。ファイルがないときと読めないときと、行がないときと、値が「なし」のときは、頭なし。
+// app.open('/x') は、アプリの URL のパスを捨てて、サーバーの頭から開くので、頭を付けた URL を出す。
+const HEAD = (() => {
+  try {
+    const f = JSON.parse(fs.readFileSync(e2ePath('.', 'info/準備情報.json'), 'utf8'))?.categories?.画面?.facts;
+    const v = Array.isArray(f) ? f.find((x) => x?.name === '公開パスの頭')?.value : undefined;
+    return typeof v === 'string' && v.trim() !== 'なし' ? v.trim() : '';
+  } catch { return ''; }
+})();
 
 // 最初の表の列と行を返す。逃がした縦棒(\|)はセルの区切りと見ず、| に戻す(check-test-files.mjs の tables の cells と同じ)。コードの囲みの中は読まない。
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
@@ -45,11 +54,12 @@ function firstTable(lines) {
 
 // ── check-test-files.mjs と check-preparation-gates.mjs の startOf の写し(2 つは同じ中身)。2 つのスクリプトは読み込むと
 // 自身の確かめを実行して終わり、startOf を export しないので、読み込まずに写す。直すときは、3 つを同じ中身にする。──
+// head は 準備情報の「公開パスの頭」(HEAD)。urls の / で始まる URL に、withPublicPrefix で頭を付ける(origin 付きの URL と、頭で始まる URL は、そのまま)。
 // 行の始まりを、前提条件の「画面:」と、列「手順」と「準備」の字から決める。括弧の中の読点のあとの語は読まない。戻り値: { kind, urls }。
 // url: 括弧の頭が / か origin 付きの URL の画面。urls はその URL。api: 「外部:」でない「なし(…)」(API だけの行)と、「画面:」のない行。urls は空。
 // external: 「なし(外部: …)」で、手順の「」の中か、準備の「<名前>URL: <URL>。」に、/ か origin 付きの URL を持つ行。urls はその URL(テストケースが決めた URL)。
 // undecided: 括弧の中が仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」。テストケースが始まりの URL を決めていないので、urls は空。
-function startOf(pre, steps = '', prep = '') {
+function startOf(pre, steps = '', prep = '', head = '') {
   // 括弧の中と、手順と準備の値が URL かを見分けるため
   const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
   // 前提条件の「画面:」の字だけを読むため
@@ -58,12 +68,12 @@ function startOf(pre, steps = '', prep = '') {
   if (v === '' || (v.startsWith('なし') && !/^なし[(（]外部:/.test(v))) return { kind: 'api', urls: [] };
   if (v.startsWith('なし')) {
     // テストケースが決めた始まりの URL だけを、開いてよい URL にするため
-    const urls = [...new Set([...[...steps.matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()), ...[...prep.matchAll(/URL: ([^。\s]+)。/g)].map((m) => m[1])].filter(isUrl))];
+    const urls = [...new Set([...[...steps.matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()), ...[...prep.matchAll(/URL: ([^。\s]+)。/g)].map((m) => m[1])].filter(isUrl))].map((u) => withPublicPrefix(u, head));
     return { kind: urls.length > 0 ? 'external' : 'undecided', urls };
   }
   // 末尾の括弧の中の読点より前だけを読み、「、仮-1」のような添えの語を読まないため
   const inner = v.match(/[(（]([^)）]*)[)）]$/)?.[1]?.split('、')[0]?.trim() ?? '';
-  return isUrl(inner) ? { kind: 'url', urls: [inner] } : { kind: 'undecided', urls: [] };
+  return isUrl(inner) ? { kind: 'url', urls: [withPublicPrefix(inner, head)] } : { kind: 'undecided', urls: [] };
 }
 // ── 写しの終わり ──
 
@@ -83,7 +93,7 @@ if (col('ID') < 0 || col('前提条件') < 0) stop(`${MD} の最初の表に、�
 const at = (r, n) => (col(n) < 0 ? '' : r[col(n)] ?? '');
 for (const r of t.rows) {
   const id = at(r, 'ID').trim();
-  const s = startOf(at(r, '前提条件'), at(r, '手順'), at(r, '準備'));
+  const s = startOf(at(r, '前提条件'), at(r, '手順'), at(r, '準備'), HEAD);
   const line = s.kind === 'api' ? `${id}: なし(API だけの行)`
     : s.kind === 'undecided' ? `${id}: なし(テストケースが画面の URL を決めていない(${undecidedWhy(at(r, '前提条件'))}))`
       : `${id}: ${s.urls.join('、')}`;
