@@ -34,8 +34,8 @@ test('決定の記録の下書きと、次の回の番号', () => {
   let r = run('2026-01-20');
   assert.equal(r.status, 0, r.stderr);
   const d = parseDecisions(record());
-  assert.deepEqual(d.values.map((v) => [v.id, v.role, v.token, v.value, v.count]), [['D1', '主の色', 'colors.primary', '#1A5FB4', 5]]);
-  assert.deepEqual(d.parts.map((p) => [p.id, p.group, p.builds.map((b) => `${b.kind}:${b.build}`)]), [['D2', 'G001', ['基本:button.btn', '変種:button.btn.btn-small', '画面専用:button.btn.order-only']]]);
+  assert.deepEqual(d.values.map((v) => [v.id, v.role, v.token, v.value, v.count]), [['D1', '主の色', 'colors.primary', '#1A5FB4', 3], ['D2', '主の色の上の文字の色', 'colors.on-primary', '#FFFFFF', 2]]);
+  assert.deepEqual(d.parts.map((p) => [p.id, p.group, p.builds.map((b) => `${b.kind}:${b.build}`)]), [['D3', 'G001', ['基本:button.btn', '変種:button.btn.btn-small', '変種:button.btn.order-only', '変種:button.ext-only']]]);
   assert.match(d.values[0].evidence, /^css\/main\.css:2 /);
   const summary = JSON.parse(fs.readFileSync(path.join(result, '決定.json'), 'utf8'));
   assert.match(summary['部品'][0]['規則の塊'], /^### Components-<規則の番号>: button の部品 G001 は、/);
@@ -47,11 +47,11 @@ test('決定の記録の下書きと、次の回の番号', () => {
   assert.equal(record(), fs.readFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), 'utf8'));
 
   const sel = proposedSelection(result);
-  sel['値'] = { '余白:0': { name: 'sm', role: '' } };
+  sel['値'] = { 'colors.border': '1' };
   save(sel);
   r = run('2026-02-01');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(parseDecisions(record()).values.map((v) => [v.id, v.token]), [['D3', 'spacing.sm']]);
+  assert.deepEqual(parseDecisions(record()).values.map((v) => [v.id, v.token, v.value]), [['D4', 'colors.border', '#000000']]);
   assert.match(record(), /残す文/);
   keep();
 

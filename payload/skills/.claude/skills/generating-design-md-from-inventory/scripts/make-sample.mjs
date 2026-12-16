@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空の棚卸し.json と画面のファイルを持つプロジェクトを書き、テストの架空の入力(scripts/tests/sample/ のルールの文書 2 つと、DESIGN.md の下書きと入れなかった決まり)で read-rule-document.js を流して強さの語を持つ行がすべて引用にあることを確かめ、決定の候補と選ぶ画面を作り、勧める区分のままの架空の選択を書いて決定の記録の下書きを作り、結果のフォルダと DESIGN.md の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
+// 目的: 架空の棚卸し.json と画面のファイルを持つプロジェクトを書き、テストの架空の入力(scripts/tests/sample/ のルールの文書 2 つと、DESIGN.md の下書きと入れなかった決まり)で read-rule-document.js を流して強さの語を持つ行がすべて引用にあることを確かめ、決定の候補と選ぶ画面を作り、初めの選択のままの架空の選択を書いて決定の記録の下書きを作り、結果のフォルダと DESIGN.md の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: scripts/tests/sample/ の button.md、color.md、DESIGN.mdの下書き.md、DESIGN.mdに入れなかった決まり.md、read-rule-document.js の出力(子のプロセスで実行する)
 // 書くもの: <見本のフォルダ> の下の src/、css/、design-inventory-results/2026-01-10-0900/棚卸し.json、design-md-results/2026-12-04-1030/(.gitignore、下書き、入れなかった決まり、決定の候補、選択の画面、選択、決定の記録の下書き、決定.json)、DESIGN.md、DESIGN.mdの決定の記録.md。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -35,14 +35,14 @@ export function writeFixture(dir) {
   w('css/main.css', CSS);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
-  const value = (v, style, count, property) => ({ 値: v, 書き方: style, 回数: count, 出現: [{ ファイル: 'css/main.css', 行: 2, 引用: CSS.split('\n')[1], プロパティ: property, セレクタ: '.btn' }] });
+  const value = (v, style, line, property, selector, count) => ({ 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
   const part = (id, classes, line, count) => ({ id, タグ: 'button', クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]) });
   const inventory = {
     調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 4, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
     値: {
-      色: [value('#1A5FB4', 'hex', 5, 'background'), value('#FFFFFF', 'hex', 2, 'color')],
+      色: [value('#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('#FFFFFF', 'hex', 2, 'color', '.btn', 2), value('#000000', 'hex', 4, 'border', '.order-only', 1)],
       書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [],
-      余白: [value('8px', 'px', 3, 'padding')], 角の丸み: [], 影: [], 動き: [],
+      余白: [value('8px', 'px', 2, 'padding', '.btn', 2), value('4px', 'px', 3, 'padding', '.btn-small', 1)], 角の丸み: [], 影: [], 動き: [],
     },
     CSS変数: [{ 名前: '--primary', 値: '#1A5FB4', ファイル: 'css/main.css', 行: 1 }],
     部品: [part('C001', ['btn'], 1, 3), part('C002', ['btn', 'btn-small'], 2, 2), part('C003', ['btn', 'order-only'], 3, 1), part('C004', ['ext-only'], 4, 1)],
@@ -57,13 +57,13 @@ export function writeFixture(dir) {
   return dir;
 }
 
-// 決定の候補の勧めのままの選択を作る(人が画面で保存するファイルの代わり)。
+// 決定の候補の初めの選択のままの選択を作る(人が画面で保存するファイルの代わり)。
 export function proposedSelection(result) {
   const buf = fs.readFileSync(path.join(result, CANDIDATES_NAME));
   const c = JSON.parse(buf);
   const sel = {
     版: sha12(buf),
-    値: Object.fromEntries(c.values.filter((v) => v.adopt).map((v) => [v.key, { name: v.name, role: v.role }])),
+    値: Object.fromEntries(c.values.filter((v) => v.initial).map((v) => [v.key, v.initial])),
     部品: Object.fromEntries(c.parts.map((g) => [g.id, g.kinds])),
     文: Object.fromEntries(c.sentences.map((s) => [s.key, s.kind])),
   };

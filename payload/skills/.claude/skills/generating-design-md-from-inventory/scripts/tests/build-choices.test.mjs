@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: build-choices.mjs が、決まりの取り出しの結果の文と勧める区分を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、primary を CSS 変数の名前からだけ勧めること(choices.mjs の組み立て)を確かめる
+// 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を役と段ごとに出すこと、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-choices.mjs、choices.mjs、make-sample.mjs
+// 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -12,11 +12,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { writeFixture } from '../make-sample.mjs';
 import { build } from '../build-choices.mjs';
-import { buildCandidates } from '../choices.mjs';
+import { buildCandidates, candidateValue, hasType } from '../choices.mjs';
 import { buildRecord } from '../write-decisions.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
+
+// 出現 [プロパティ, セレクタ] の並びを持つ棚卸しの値。
+const value = (v, ...at) => ({ 値: v, 回数: at.length, 出現: at.map(([プロパティ, セレクタ]) => ({ ファイル: 'a.css', 行: 1, 引用: v, プロパティ, セレクタ })) });
+const times = (n, v) => value(v, ...Array(n).fill(['margin', '.x']));
+const choice = (c, key) => c.values.find((v) => v.key === key);
+const valuesIn = (c, key) => choice(c, key).candidates.map((x) => x.tokens.map((t) => t.value).join(' '));
+const part = (id, タグ, クラス, 回数) => ({ id, タグ, クラス, 回数, 出現: [] });
 
 test('決定の候補と選ぶ画面を書く', () => {
   const project = writeFixture(path.join(D, 'p'));
@@ -24,61 +31,138 @@ test('決定の候補と選ぶ画面を書く', () => {
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(result);
   fs.mkdirSync(tmp);
-  fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ candidates: [{ 番号: 1, file: 'a.md', line: 3, text: '<b>必ず</b>使う。', weight: '直す' }, { 番号: 2, file: 'a.md', line: 4, text: '背景です。' }] }));
+  fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ candidates: [{ 番号: 1, file: 'a.md', line: 3, text: '<b>必ず</b>  使う。', weight: '直す' }, { 番号: 2, file: 'a.md', line: 4, text: '背景です。' }] }));
   fs.writeFileSync(path.join(tmp, 'rules-1.json'), JSON.stringify({ 規則: [{ 番号: [1] }], 入れなかった決まり: [], 決まりでない: [{ 番号: 2 }] }));
-  assert.deepEqual(build(project, tmp, result), { 値: 3, 部品のまとまり: 1, 文: 2, 保留: 1 });
+  assert.deepEqual(build(project, tmp, result), { 値: 6, 部品のまとまり: 1, 文: 2, 保留: 1 });
   const c = JSON.parse(fs.readFileSync(path.join(result, '決定の候補.json'), 'utf8'));
-  assert.deepEqual(c.sentences.map((x) => [x.key, x.kind, x.strong]), [['1:1', '規則', true], ['1:2', '決まりでない', false]]);
-  assert.deepEqual(c.values.filter((v) => v.adopt).map((v) => [v.value, v.name]), [['#1A5FB4', 'primary']]);
-  assert.deepEqual(c.parts[0].kinds, { C001: '基本', C002: '変種', C003: '画面専用', C004: '使わない' });
+  assert.deepEqual(c.sentences.map((x) => [x.key, x.kind, x.strong, x.quote]), [['1:1', '規則', true, '必ず 使う。'], ['1:2', '決まりでない', false, '背景です。']]);
+  assert.deepEqual(c.values.filter((v) => v.initial).map((v) => [v.key, v.initial]), [['colors.primary', '1'], ['colors.on-primary', '1']]);
+  assert.deepEqual(c.parts[0].kinds, { C001: '基本', C002: '変種', C003: '変種', C004: '変種' });
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
   const script = path.join(D, 'client.js');
   fs.writeFileSync(script, html.match(/<script>([\s\S]*)<\/script>/)[1]);
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);
   assert.doesNotMatch(html, /<link |<script src|<img |url\(|<b>必ず/);
+  assert.match(html, /初めの選択: 回数が最も多い作りを基本/);
+  assert.match(html, /<li data-choice="colors.error">[\s\S]*?value="保留" checked/);
 });
 
-test('定義のないクラスだけのまとまりは使える作りとして勧め、同じトークン名は 1 つの値にだけ勧める', () => {
+test('body の color、.error の color、border の色が、役の候補 1 になり、2 回以上で推奨になる', () => {
   const inventory = {
-    値: { 色: [{ 値: '#ffffff' }, { 値: '#000000' }] },
-    CSS変数: [{ 名前: '--primary', 値: '#ffffff' }, { 名前: '--primary', 値: '#000000' }],
-    部品: [{ id: 'C001', タグ: 'button', クラス: ['px-4'], 回数: 2, 出現: [] }],
-    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 2, 変種: ['C001'] }],
-    クラス: { 'px-4': { 定義がある: false } },
+    値: {
+      色: [
+        value('#111111', ['color', 'body'], ['color', 'td']),
+        value('#cc0000', ['color', '.error'], ['color', '.error']),
+        value('#dddddd', ['border', '.card'], ['border-bottom', '.row']),
+        value('#999999', ['color', '.note'], ['color', '.note'], ['color', '.note']),
+        value('var(--x)', ['color', 'body'], ['color', 'body'], ['color', 'body']),
+      ],
+    },
   };
   const c = buildCandidates({ inventory, designText: '', recordText: '' });
-  assert.deepEqual(c.values.map((v) => [v.name, v.adopt]), [['primary', true], ['', false]]);
-  assert.deepEqual(c.parts[0].kinds, { C001: '基本' });
+  for (const [key, v] of [['colors.text', '#111111'], ['colors.error', '#cc0000'], ['colors.border', '#dddddd']]) {
+    assert.equal(valuesIn(c, key)[0], v, key);
+    assert.deepEqual([choice(c, key).recommended, choice(c, key).initial], ['1', '1'], key);
+  }
+  // 当たらない役は、全体の回数の多い順に並べ、推奨にせず、初めは保留にする。
+  assert.equal(valuesIn(c, 'colors.surface')[0], '#999999');
+  assert.deepEqual([choice(c, 'colors.surface').recommended, choice(c, 'colors.surface').initial], [null, null]);
+  assert.ok(!valuesIn(c, 'colors.text').includes('var(--x)'));
+});
+
+test('役の候補は 5 つまでで、当たった回数、全体の回数の順に並び、同じ当たった回数の 2 つは推奨にしない', () => {
+  const inventory = {
+    値: {
+      色: [
+        value('#000001', ['background', '.btn'], ['background-color', '.Active'], ['color', '.x'], ['color', '.x']),
+        value('#000002', ['background', 'button'], ['color', 'a:hover']),
+        ...[3, 4, 5, 6].map((n) => value(`#00000${n}`, ['color', '.x'])),
+      ],
+    },
+  };
+  const c = buildCandidates({ inventory, designText: '', recordText: '' });
+  assert.deepEqual(valuesIn(c, 'colors.primary'), ['#000001', '#000002', '#000003', '#000004', '#000005']);
+  assert.equal(choice(c, 'colors.primary').recommended, null);
+});
+
+test('セレクタの型は、型のセレクタとして出るときだけ当たる', () => {
+  for (const s of ['body', 'BODY', '.a body', 'div>body', 'html,body', ':is(body)', 'body:hover', 'body.dark', 'body[data-x]', 'body#app']) assert.ok(hasType(s, ['body']), s);
+  for (const s of ['.body-text', '.body', '#body', 'tbody', 'bodyx', '[data-body]']) assert.ok(!hasType(s, ['body']), s);
+  assert.ok(!hasType('thead', ['th']));
+  // 棚卸しは、style 属性の宣言のセレクタを「タグ.クラス」にする。
+  assert.ok(hasType('td.cell.wide', ['td']));
+});
+
+test('候補にしない値を外し、書体の引用符と文字の太さの言葉をそろえる', () => {
+  for (const v of ['var(--a)', 'calc(1px + 2px)', '#{$a}', '$a']) assert.equal(candidateValue('色', v), null, v);
+  for (const kind of ['文字の大きさ', '角の丸み', '余白']) {
+    assert.equal(candidateValue(kind, '50%'), null);
+    assert.equal(candidateValue(kind, 'large'), null);
+    assert.equal(candidateValue(kind, '1.5rem'), '1.5rem');
+  }
+  assert.equal(candidateValue('書体', '"Noto Sans JP", \'Arial\''), 'Noto Sans JP, Arial');
+  assert.deepEqual(['normal', 'bold', '500', '950', '450', 'bolder'].map((v) => candidateValue('文字の太さ', v)), ['400', '700', '500', null, null, null]);
+});
+
+test('段は、回数の多い値を名前の数だけ取って小さい順に名前を当て、値が足りないときは候補を出さない', () => {
+  const inventory = { 値: { 余白: [times(5, '16px'), times(4, '4px'), times(3, '2rem'), times(2, '8px'), times(1, '64px')], 角の丸み: [times(9, '4px'), times(9, '8px')] } };
+  const c = buildCandidates({ inventory, designText: '', recordText: '' });
+  assert.deepEqual(choice(c, 'spacing').candidates[0].tokens.map((t) => [t.token, t.value]), [['spacing.sm', '4px'], ['spacing.md', '8px'], ['spacing.lg', '16px'], ['spacing.xl', '2rem']]);
+  assert.equal(choice(c, 'spacing').initial, '1');
+  assert.deepEqual([choice(c, 'rounded').candidates, choice(c, 'rounded').initial], [[], null]);
+  const record = buildRecord(c, { 値: { spacing: '1' }, 部品: {} }, null, '2026-02-01');
+  assert.deepEqual(record.values.map((v) => [v.token, v.value, v.role]), [['spacing.sm', '4px', '余白の段 sm'], ['spacing.md', '8px', '余白の段 md'], ['spacing.lg', '16px', '余白の段 lg'], ['spacing.xl', '2rem', '余白の段 xl']]);
+});
+
+test('前の決定の値が候補にあれば初めに選び、候補になければ保留にして前の行を残す', () => {
+  const inventory = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'body']), value('#222222', ['color', '.x'])] } };
+  const record = (v) => `## 値\n\n- D4: 本文の文字の色(colors.text)は \`${v}\` とする。根拠: なし(使われた回数 1)。決めた日: 2026-01-10。\n`;
+  const found = buildCandidates({ inventory, designText: '', recordText: record('#222222') });
+  assert.deepEqual([choice(found, 'colors.text').initial, choice(found, 'colors.text').from], ['2', ['D4']]);
+  const gone = buildCandidates({ inventory, designText: '', recordText: record('#333333') });
+  assert.deepEqual([choice(gone, 'colors.text').initial, choice(gone, 'colors.text').recommended], [null, '1']);
+  assert.match(buildRecord(gone, { 値: {}, 部品: {} }, record('#333333'), '2026-02-01').text, /D4: .*#333333/);
+});
+
+test('回数の違う 3 つの作りは基本、変種、変種になり、同じ回数はクラスの少なさと作りの文字の順で決める', () => {
+  const inventory = {
+    部品: [part('C001', 'button', ['a'], 3), part('C002', 'button', ['b'], 5), part('C003', 'button', ['c'], 1), part('C004', 'div', ['a', 'b'], 2), part('C005', 'div', ['z'], 2), part('C006', 'div', ['y'], 2)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 9, 変種: ['C002', 'C001', 'C003'] }, { id: 'G002', タグ: 'div', 回数: 6, 変種: ['C004', 'C005', 'C006'] }],
+  };
+  const c = buildCandidates({ inventory, designText: '', recordText: '' });
+  assert.deepEqual(c.parts[0].variants.map((v) => c.parts[0].kinds[v.id]), ['基本', '変種', '変種']);
+  assert.deepEqual(c.parts[1].kinds, { C004: '変種', C005: '変種', C006: '基本' });
+});
+
+test('作りが 1 つのまとまりは選びにも規則にもせず、記録の前の行を消す', () => {
+  const inventory = {
+    部品: [part('C001', 'a', ['link'], 3), part('C002', 'button', ['btn'], 2), part('C003', 'button', ['btn', 'small'], 1)],
+    部品のまとまり: [{ id: 'G001', タグ: 'a', 回数: 3, 変種: ['C001'] }, { id: 'G002', タグ: 'button', 回数: 3, 変種: ['C002', 'C003'] }],
+  };
+  const recordText = '## 部品\n\n- D1: a の部品 G001は、`a.link`(基本)、`a.old`(変種) のどれかの作りにしなければならない(画面専用: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n';
+  const c = buildCandidates({ inventory, designText: '', recordText });
+  assert.deepEqual([c.parts.map((p) => p.tag), c.drop, c.kept.parts], [['button'], [{ id: 'D1', group: 'G001', builds: ['a.link', 'a.old'] }], []]);
+  const r = buildRecord(c, { 値: {}, 部品: { [c.parts[0].id]: c.parts[0].kinds } }, recordText, '2026-02-01');
+  assert.deepEqual(r.parts.map((p) => p.tag), ['button']);
+  assert.ok(!r.text.includes('a.link'));
 });
 
 test('前の決定のまとまりは番号を保ち、新しいまとまりは記録の番号の次から振り、基本の作りを持たせる', () => {
-  const part = (id, タグ, c, 回数) => ({ id, タグ, クラス: [c], 回数, 出現: [] });
   const inventory = {
-    値: {},
-    部品: [part('C001', 'button', 'btn', 9), part('C002', 'div', 'card', 3), part('C003', 'button', 'link', 1)],
-    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 9, 変種: ['C001'] }, { id: 'G002', タグ: 'div', 回数: 3, 変種: ['C002'] }, { id: 'G003', タグ: 'button', 回数: 1, 変種: ['C003'] }],
+    部品: [part('C001', 'button', ['btn'], 9), part('C002', 'div', ['card'], 3), part('C003', 'button', ['link'], 1), part('C004', 'button', ['btn', 'x'], 1), part('C005', 'div', ['card', 'y'], 1), part('C006', 'button', ['link', 'z'], 1)],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 10, 変種: ['C001', 'C004'] }, { id: 'G002', タグ: 'div', 回数: 4, 変種: ['C002', 'C005'] }, { id: 'G003', タグ: 'button', 回数: 2, 変種: ['C003', 'C006'] }],
   };
   const recordText = '## 部品\n\n- D1: div の部品 G001は、`div.card`(基本) のどれかの作りにしなければならない(画面専用: なし)。根拠: a.html:1。決めた日: 2026-01-10。\n- D2: button の部品 G002は、`button.old`(基本)、`button.btn`(変種) のどれかの作りにしなければならない(画面専用: なし)。根拠: a.html:2。決めた日: 2026-01-10。\n';
   const c = buildCandidates({ inventory, designText: '', recordText });
-  assert.deepEqual(c.parts.map((p) => [p.id, p.kinds]), [['G002', { C001: '基本' }], ['G001', { C002: '基本' }], ['G003', { C003: '基本' }]]);
+  assert.deepEqual(c.parts.map((p) => [p.id, p.kinds]), [['G002', { C001: '基本', C004: '変種' }], ['G001', { C002: '基本', C005: '変種' }], ['G003', { C003: '基本', C006: '変種' }]]);
   // 2 つの決定のまとまりが 1 つになったときは、両方の区分を引き継ぎ、まとめられた行は記録から消す。
-  const merged = { ...inventory, 部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 10, 変種: ['C001', 'C002'] }] };
+  const merged = { ...inventory, 部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 12, 変種: ['C001', 'C002'] }] };
   const m = buildCandidates({ inventory: merged, designText: '- 部品 G007 の規則', recordText });
   assert.deepEqual([m.parts[0].id, m.parts[0].kinds], ['G001', { C001: '変種', C002: '基本' }]);
-  const sel = { 値: {}, 部品: { G001: m.parts[0].kinds } };
-  const written = buildRecord(m, sel, recordText, '2026-02-01').text;
+  const written = buildRecord(m, { 値: {}, 部品: { G001: m.parts[0].kinds } }, recordText, '2026-02-01').text;
   assert.ok(written.includes('部品 G001は、`div.card`(基本)、`button.btn`(変種)'));
   assert.ok(!written.includes('部品 G002は'));
   // 棚卸しのまとまりの並びを変えても、番号は変わらない。
   const reversed = buildCandidates({ inventory: { ...inventory, 部品のまとまり: [...inventory.部品のまとまり].reverse() }, designText: '', recordText });
   assert.deepEqual(reversed.parts.map((p) => [p.variants[0].build, p.id]).sort(), [['button.btn', 'G002'], ['button.link', 'G003'], ['div.card', 'G001']]);
-});
-
-test('CSS 変数の名前は、分類の頭の語を外して勧め、ほかの分類の変数は使わない', () => {
-  const inventory = {
-    値: { 色: [{ 値: '#000000' }], 文字の大きさ: [{ 値: '16px' }], 余白: [{ 値: '16px' }] },
-    CSS変数: [{ 名前: '--color-primary', 値: '#000000' }, { 名前: '--space-md', 値: '16px' }],
-  };
-  const c = buildCandidates({ inventory, designText: '', recordText: '' });
-  assert.deepEqual(c.values.map((v) => [v.group, v.name]), [['色', 'primary'], ['文字の大きさ', ''], ['余白', 'md']]);
 });

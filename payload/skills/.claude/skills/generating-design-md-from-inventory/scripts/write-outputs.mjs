@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// 目的: 一時フォルダの DESIGN.md の下書きと入れなかった決まりを、結果のフォルダと DESIGN.md に書く。--compare は、下書きを既にある DESIGN.md と比べ、同じときだけ結果のフォルダに書く。--compare も --yes もないときは、結果のフォルダに書き(中身が同じファイルは書かず、一時フォルダに入れなかった決まりがないときは結果のフォルダの入れなかった決まりを消す)、DESIGN.md を上書きするかを見る。--yes は、結果のフォルダの下書きを DESIGN.md に書く(中身が同じときは書かない)。結果のフォルダに決定の記録の下書き DESIGN.mdの決定の記録.md があるときは、DESIGN.md と同じに比べ、--yes で DESIGN.md と同じフォルダに書く
+// 目的: 一時フォルダの DESIGN.md の下書きと入れなかった決まりを、結果のフォルダと DESIGN.md に書く。--compare は、作りが 1 つになったまとまりの部品の規則を一時フォルダの下書きで見出し「(消した規則)」だけにしてから、下書きを既にある DESIGN.md と比べ、同じときは、規則に振り分けた文がちょうど 1 回あることを確かめて結果のフォルダに書く。--compare も --yes もないときは、結果のフォルダに書き(中身が同じファイルは書かず、一時フォルダに入れなかった決まりがないときは結果のフォルダの入れなかった決まりを消す)、DESIGN.md を上書きするかを見る。--yes は、結果のフォルダの下書きを DESIGN.md に書く(中身が同じときは書かない)。結果のフォルダに決定の記録の下書き DESIGN.mdの決定の記録.md があるときは、DESIGN.md と同じに比べ、--yes で DESIGN.md と同じフォルダに書く
 // 引数: --from "<一時フォルダのパス>" --result "<結果のフォルダ>" --design "<プロジェクトのフォルダ>/DESIGN.md" [--compare | --yes]
-// 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、<一時フォルダのパス>/DESIGN.mdに入れなかった決まり.md(あるときだけ。空のファイルは、ないものとする)、結果のフォルダの同じ名前のファイル、DESIGN.md(あるときだけ)
+// 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、<一時フォルダのパス>/DESIGN.mdに入れなかった決まり.md(あるときだけ。空のファイルは、ないものとする)、結果のフォルダの同じ名前のファイル、DESIGN.md(あるときだけ)、--compare のときは <結果のフォルダ>/決定の候補.json と 決定の選択.json
 // 書くもの: <結果のフォルダ>/DESIGN.mdの下書き.md、<結果のフォルダ>/DESIGN.mdに入れなかった決まり.md、--yes のときは DESIGN.md。標準出力に JSON の 1 行(--compare は「書き換えの有無」(書く|変更なし)、ほかは「上書きする DESIGN.md」(パスか null)、--yes は「DESIGN.md」(書いた|変更なし))。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は、--compare では下書きが既にある DESIGN.md と違う(何も書かない)、ほかでは書いた。3 は、--compare では下書きが既にある DESIGN.md と同じで結果のフォルダに書いた、引数なしでは既にある DESIGN.md を中身の違う下書きで上書きすることになる(上書きする DESIGN.md のパスを出す)。2 は呼び出しの誤りか、読めないか書けない
+// 終了コード: 0 は、--compare では下書きが既にある DESIGN.md と違う(何も書かない)、ほかでは書いた。3 は、--compare では下書きが既にある DESIGN.md と同じで結果のフォルダに書いた、引数なしでは既にある DESIGN.md を中身の違う下書きで上書きすることになる(上書きする DESIGN.md のパスを出す)。2 は呼び出しの誤りか、読めないか書けないか、--compare の変更なしのときに規則に振り分けた文がちょうど 1 回ない
 import fs from 'node:fs';
 import path from 'node:path';
+import { unplacedIn } from './check-placed-sentences.mjs';
+import { deleteDroppedRules, CANDIDATES_NAME } from './choices.mjs';
 
 const DRAFT = 'DESIGN.mdの下書き.md';
 const EXCLUDED = 'DESIGN.mdに入れなかった決まり.md';
@@ -57,8 +59,24 @@ function saveToResult() {
 if (a.compare) {
   const draft = read(path.join(a.from, DRAFT));
   if (draft === null) stop(`${path.join(a.from, DRAFT)} を読めない。`, 'DESIGN.md の下書きを一時フォルダに書く step を確かめてから、もう一度依頼する。');
+  // 作りが 1 つになったまとまりの部品の規則は、比べる前に、下書きで見出し「(消した規則)」だけにする。
+  let deleted;
+  try {
+    deleted = deleteDroppedRules(draft, JSON.parse(fs.readFileSync(path.join(a.result, CANDIDATES_NAME), 'utf8')).drop ?? []);
+  } catch (e) {
+    stop(`結果のフォルダの決定の候補を読めない(${e.code ?? 'JSON の形でない'})。`, 'このスキルをもう一度実行して、選び直す。');
+  }
+  if (deleted !== draft) put(path.join(a.from, DRAFT), deleted);
   // 既にある DESIGN.md がないときは、同じでないとする。
-  if (read(a.design) === draft && !recordChanges()) {
+  if (read(a.design) === deleted && !recordChanges()) {
+    // 変更なしのときは後の検査を通らないので、規則に振り分けた文がちょうど 1 回あるかをここで確かめる。
+    let lost;
+    try {
+      lost = unplacedIn(a.result, deleted, read(path.join(a.from, EXCLUDED)) ?? '');
+    } catch (e) {
+      stop(`結果のフォルダの決定の候補か選択を読めない(${e.code ?? 'JSON の形でない'})。`, 'このスキルをもう一度実行して、選び直す。');
+    }
+    if (lost.length > 0) stop(`規則に振り分けた文が、DESIGN.md の出典か入れなかった決まりにちょうど 1 回ない(${lost.map((u) => `${u.file}:${u.line} ${u.text}(${u.found} 回)`).join('、')})。`, 'ルールの文書の決まりの文を確かめてから、もう一度依頼する。');
     saveToResult();
     console.log(JSON.stringify({ 書き換えの有無: '変更なし' }));
     process.exit(3);

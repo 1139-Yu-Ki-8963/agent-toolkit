@@ -105,7 +105,13 @@ export function problems(result, doc) {
 // 決まりでない文の理由。決まりが黙って落ちないように、この中の理由だけで外せる。
 export const NOT_RULE_REASONS = ['背景・由来', '印象', '部品の名前の一覧', '使う場所だけ', 'トークンの説明の文', '例', '目次・案内'];
 
-// すべての候補が、規則か、入れなかった決まりか、決まりでない文のどれかにあるかを確かめる。候補を持たない JSON は確かめない。
+// 候補の文が、食い違う決まりの採らなかった側の引用に当たるか。
+export function isRejected(text, result) {
+  const t = norm(text);
+  return (result?.食い違う決まりの組 ?? []).map((x) => norm(x.採らなかった側の引用)).some((q) => q && t && (t.includes(q) || q.includes(t)));
+}
+
+// すべての候補が、規則か、入れなかった決まりか、決まりでない文のどれかにあるかと、規則 1 件が採らなかった側を除いて 1 文だけを持つかを確かめる。候補を持たない JSON は確かめない。
 export function coverage(result, doc) {
   if (!Array.isArray(doc.candidates)) return [];
   const out = [];
@@ -117,7 +123,10 @@ export function coverage(result, doc) {
       if (!Array.isArray(r.番号)) { out.push(`${k} ${i + 1} の「番号」が配列でない`); return; }
       // 番号だけを書いて文が残らないことを防ぐため、番号の文は、引用か追加の引用のどれかと重なる。
       const quotes = [r.引用, ...(Array.isArray(r.追加の引用) ? r.追加の引用 : [])].map((q) => norm(q)).filter(Boolean);
+      const own = r.番号.filter((n) => !isRejected(byNumber.get(n)?.text, result));
+      if (k === '規則' && own.length > 1) out.push(`規則 ${i + 1} が ${own.length} 文を持つ(番号 ${own.join('、')}。規則は 1 文を 1 件にする)`);
       for (const n of r.番号) {
+        if (used.has(n)) out.push(`番号 ${n} の文が、規則か入れなかった決まりに 2 回ある`);
         used.add(n);
         const c = byNumber.get(n);
         const t = c ? norm(c.text) : '';

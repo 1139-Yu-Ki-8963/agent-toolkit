@@ -23,6 +23,8 @@ function setup(name, { existing = null, excluded = true } = {}) {
   const result = path.join(base, 'result');
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(result, { recursive: true });
+  fs.writeFileSync(path.join(result, '決定の候補.json'), JSON.stringify({ sentences: [], drop: [] }));
+  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify({ 文: {} }));
   fs.writeFileSync(path.join(tmp, DRAFT), '# 下書き\n');
   if (excluded) fs.writeFileSync(path.join(tmp, EXCLUDED), '# 入れなかった決まり\n');
   const design = path.join(base, 'DESIGN.md');
@@ -86,6 +88,27 @@ test('決定の記録の下書きがあるときは、DESIGN.md と一緒に比�
   assert.deepEqual(JSON.parse(run([...args, '--yes']).stdout), { 'DESIGN.md': '変更なし', 決定の記録: '書いた' });
   assert.equal(fs.readFileSync(path.join(path.dirname(d.design), record), 'utf8'), 'r\n');
   assert.equal(run([...args, '--compare']).status, 3);
+});
+
+test('--compare の変更なしは、規則に振り分けた文がないときと、候補か選択がないときに中止する', () => {
+  const d = setup('p1', { existing: '# 下書き\n' });
+  const args = ['--from', d.tmp, '--result', d.result, '--design', d.design, '--compare'];
+  fs.writeFileSync(path.join(d.result, '決定の候補.json'), JSON.stringify({ sentences: [{ key: '1:1', file: 'a.md', line: 2, text: '影は使わない。' }], drop: [] }));
+  fs.writeFileSync(path.join(d.result, '決定の選択.json'), JSON.stringify({ 文: { '1:1': '規則' } }));
+  const r = run(args);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: .*a\.md:2 影は使わない。\(0 回\)/);
+  fs.rmSync(path.join(d.result, '決定の選択.json'));
+  assert.equal(run(args).status, 2);
+});
+
+test('--compare は、作りが 1 つになったまとまりの部品の規則を下書きで (消した規則) にしてから比べる', () => {
+  const rule = '## Components\n### Components-01: a の部品 G001 は、`a.link`、`a.old` のどれかの作りにする\n- 出典: S1 「D1: a の部品 G001」\n\n## Sources\n';
+  const d = setup('p2', { existing: rule });
+  fs.writeFileSync(path.join(d.tmp, DRAFT), rule);
+  fs.writeFileSync(path.join(d.result, '決定の候補.json'), JSON.stringify({ sentences: [], drop: [{ id: 'D1', group: 'G001', builds: ['a.link'] }] }));
+  assert.equal(run(['--from', d.tmp, '--result', d.result, '--design', d.design, '--compare']).status, 0);
+  assert.equal(fs.readFileSync(path.join(d.tmp, DRAFT), 'utf8'), '## Components\n### Components-01: (消した規則)\n\n## Sources\n');
 });
 
 test('呼び出しの誤りと、下書きがないときは終了コード 2 と中止の 2 行', () => {

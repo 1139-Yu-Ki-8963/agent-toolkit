@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findInventory, InputStop } from './find-inventory.mjs';
-import { buildCandidates, canonical, fnv, sha12, tokenOf, CANDIDATES_NAME, CLASSES, GROUPS, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { buildCandidates, canonical, fnv, sha12, CANDIDATES_NAME, CLASSES, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const place = (p) => (p ? `<code>${esc(p.file)}:${esc(p.line)}</code> <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
@@ -18,9 +18,9 @@ const radios = (name, options, checked, off = []) => options.map((o) => `<label>
 const CLIENT = `
 function collect() {
   var out = { '版': VERSION, '値': {}, '部品': {}, '文': {} };
-  document.querySelectorAll('[data-value]').forEach(function (li) {
-    if (!li.querySelector('input[type=checkbox]').checked) return;
-    out['値'][li.getAttribute('data-value')] = { name: li.querySelector('input[data-f=name]').value.trim(), role: li.querySelector('input[data-f=role]').value.trim() };
+  document.querySelectorAll('[data-choice]').forEach(function (li) {
+    var v = li.querySelector('input:checked').value;
+    if (v !== '保留') out['値'][li.getAttribute('data-choice')] = v;
   });
   document.querySelectorAll('[data-part]').forEach(function (li) {
     var g = li.getAttribute('data-part');
@@ -52,18 +52,28 @@ document.getElementById('save').addEventListener('click', function () {
 });
 `;
 
-export function renderHtml(c, version) {
-  const values = Object.keys(GROUPS).map((group) => {
-    const rows = c.values.filter((v) => v.group === group);
-    if (rows.length === 0) return '';
-    return `<h3>${esc(group)}</h3><ul>${rows.map((v) => {
-      const band = group === '色' ? `<span class="band" style="background:${esc(v.value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '';
-      return `<li data-value="${esc(v.key)}">${band}<label><input type="checkbox"${v.adopt ? ' checked' : ''}>正本にする</label> <code>${esc(v.value)}</code> ${v.count} 回 ${esc(v.property)}<br>${place(v.place)}<br>トークンの名前 <code>${esc(tokenOf(group, '…'))}</code> の「…」: <input type="text" data-f="name" value="${esc(v.name)}"> 役割: <input type="text" data-f="role" value="${esc(v.role)}"><br>名前の出どころ: ${esc(v.from)}</li>`;
-    }).join('')}</ul>`;
+// 部品の作りの初めの選択の決まり。画面に 1 行で出す。
+const PART_DEFAULT = '初めの選択: 回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にし、使わないと画面専用は選ばない(前の決定があるまとまりは、前の区分を引き継ぐ)。';
+const band = (kind, value) => (kind === '色' ? `<span class="band" style="background:${esc(value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '');
+
+// 値の役か段の 1 件。候補と、保留の選びを並べる。
+function choiceItem(v) {
+  const radio = (id) => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}"${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
+  const rows = v.candidates.map((x) => {
+    const tokens = x.tokens.map((t) => `${band(v.kind, t.value)}<code>${esc(t.token)}</code> <code>${esc(t.value)}</code> ${x.hits === undefined ? '' : `当たった回数 ${x.hits}、`}全体の回数 ${t.count}<br>根拠: ${place(t.place)}`).join('<br>');
+    return `<li><label>${radio(x.id)}${v.recommended === x.id ? '<b>推奨</b>' : '推奨でない'}</label><br>${tokens}</li>`;
   }).join('');
+  const none = v.candidates.length === 0 ? '<p>候補はありません。</p>' : '';
+  const prior = v.prior.length ? `<p>前の決定(値が候補になく、保留にしたときは残します): ${esc(v.prior.join('、'))}</p>` : '';
+  return `<li data-choice="${esc(v.key)}"><b>${esc(v.description)}</b> <code>${esc(v.key)}</code>${none}${prior}<ul>${rows}<li><label>${radio('保留')}保留</label></li></ul></li>`;
+}
+
+export function renderHtml(c, version) {
+  const values = c.values.map(choiceItem).join('');
   const parts = c.parts.map((g) => `<h3>${esc(g.id)} ${esc(g.tag)}(${g.count} 回)</h3><p>勧める区分の出どころ: ${esc(g.from)}</p><ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul>`).join('');
-  const sentences = c.sentences.map((s) => `<li data-sentence="${esc(s.key)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}<br>${esc(s.text)}<br>${radios(`s-${s.key}`, CLASSES, s.kind, s.strong ? ['決まりでない'] : [])}</li>`).join('');
+  const sentences = c.sentences.map((s) => `<li data-sentence="${esc(s.key)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}<br>${esc(s.quote)}<br>${radios(`s-${s.key}`, CLASSES, s.kind, s.strong ? ['決まりでない'] : [])}</li>`).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
+  const dropped = c.drop.length ? `<p>作りが 1 つになったため、記録から消す部品の決定: ${esc(c.drop.map((d) => `${d.id}(${d.group})`).join('、'))}</p>` : '';
   const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(<code>${esc(h.file)}:${esc(h.line)}</code>)理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
   const script = `var VERSION = ${JSON.stringify(version)};\nvar FILE = ${JSON.stringify(SELECTION_NAME)};\n${canonical.toString()}\n${fnv.toString()}\n${CLIENT}`;
   return `<!doctype html>
@@ -79,11 +89,11 @@ ul{list-style:none;padding:0}li{margin:8px 0;padding:8px;border:1px solid var(--
 <h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから「選んだ結果を保存」を押してください。保存したファイル「${SELECTION_NAME}」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
 <nav><a href="#values">値の正本</a> / <a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav>
-<h2 id="values">値の正本</h2>${values || '<p>値は 0 件です。</p>'}
-<h2 id="parts">部品の作り</h2>${parts || '<p>部品は 0 件です。</p>'}
+<h2 id="values">値の正本</h2><ul>${values}</ul>
+<h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}
 <h2 id="sentences">文の振り分け</h2><ul>${sentences || '<li>文は 0 件です。</li>'}</ul>
 <h2 id="holds">保留(選びの対象外)</h2><ul>${holds || '<li>なし</li>'}</ul>
-<h2>今の棚卸しに値や作りがないため、そのまま残す決定</h2><ul>${kept.map((k) => `<li>${esc(k)}</li>`).join('') || '<li>なし</li>'}</ul>
+<h2>今の候補にないため、そのまま残す決定</h2><ul>${kept.map((k) => `<li>${esc(k)}</li>`).join('') || '<li>なし</li>'}</ul>
 <div id="bar"><button id="save" type="button">選んだ結果を保存</button> <span id="msg"></span></div>
 <script>${script}</script>
 </body></html>
@@ -97,7 +107,7 @@ export function build(project, tmp, result) {
   const json = JSON.stringify(c, null, 2) + '\n';
   fs.writeFileSync(path.join(result, CANDIDATES_NAME), json);
   fs.writeFileSync(path.join(result, HTML_NAME), renderHtml(c, sha12(json)));
-  return { 値: c.values.length, 部品のまとまり: c.parts.length, 文: c.sentences.length, 保留: c.holds.length };
+  return { 値: c.values.filter((v) => v.candidates.length > 0).length, 部品のまとまり: c.parts.length, 文: c.sentences.length, 保留: c.holds.length };
 }
 
 function main(argv) {

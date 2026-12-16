@@ -43,4 +43,5 @@ if (flag === '--sentences') {
   if (wrong.length > 0) stop(1, `決まりの取り出しの結果の振り分けが、選択と違う(${wrong.slice(0, 20).join('、')})。`, 'rules-<番号>.json の欄を、選択のとおりに直してから、もう一度実行する。');
 }
 const adopted = Object.values(sel['部品'] ?? {}).flatMap((k) => Object.values(k)).filter((k) => k !== '使わない').length;
-console.log(JSON.stringify({ 値: Object.keys(sel['値']).length, 部品の作り: adopted, 変わった文: changed }));
+const values = candidates.values.flatMap((v) => v.candidates.find((c) => c.id === sel['値'][v.key])?.tokens ?? []).length;
+console.log(JSON.stringify({ 値: values, 部品の作り: adopted, 変わった文: changed }));

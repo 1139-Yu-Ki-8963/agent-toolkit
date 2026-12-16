@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-5 で、決定の選択と決定の候補と、既にある DESIGN.mdの決定の記録.md から、結果のフォルダに 決定の記録の下書きと、DESIGN.md の下書きが使う 決定.json を書く。同じトークンと同じ部品の決定は D 番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の棚卸しにない決定はそのまま残し、選びを外した決定の行は消す。章「## 値」と「## 部品」のほかの行と章は残す
+// 目的: step 5-5 で、決定の選択と決定の候補と、既にある DESIGN.mdの決定の記録.md から、結果のフォルダに 決定の記録の下書きと、DESIGN.md の下書きが使う 決定.json を書く。同じトークンと同じ部品の決定は D 番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の棚卸しにない決定はそのまま残し、選びを外した決定の行と、作りが 1 つになった部品のまとまりの決定の行は消す。章「## 値」と「## 部品」のほかの行と章は残す
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" ["<決めた日 YYYY-MM-DD。テストのときだけ>"]
 // 読むもの: <結果のフォルダ>/決定の候補.json、決定の選択.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md(あるときだけ)
 // 書くもの: <結果のフォルダ>/DESIGN.mdの決定の記録.md、決定.json({"値": [{id, role, token, value}], "部品": [{id, tag, group, builds, 規則の塊}], "版": 決定の記録の下書きの sha256})。標準出力に JSON の 1 行(値と部品の行の件数、版)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDecisions } from './read-decisions.mjs';
-import { canonical, fnv, selectionProblems, sha12, tokenOf, ROLE_NAMES, CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { canonical, fnv, selectionProblems, sha12,CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
 
 class Stop extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
@@ -72,17 +72,15 @@ export function buildRecord(candidates, sel, oldText, date) {
   const parts = [];
   const added = { 値: [], 部品: [] };
   // 候補にある値と部品の前の決定は、選びで置き換えるので、いったんすべて消す印を付ける。
-  for (const v of candidates.values) { const m = v.from.match(/^決定の記録 (D\d+)$/); if (m) valueLines.set(m[1], null); }
+  for (const v of candidates.values) for (const id of v.from) valueLines.set(id, null);
+  for (const { id } of candidates.drop) partLines.set(id, null);
   for (const g of candidates.parts) { const m = g.from.match(/^決定の記録 (D\d+)$/); if (m) partLines.set(m[1], null); }
-  for (const v of candidates.values) {
-    const s = sel['値'][v.key];
-    if (!s) continue;
-    const token = tokenOf(v.group, s.name);
-    const role = s.role || ROLE_NAMES[s.name] || v.group;
+  const chosen = candidates.values.flatMap((v) => v.candidates.find((c) => c.id === sel['値'][v.key])?.tokens ?? []);
+  for (const { token, role, value, place, count } of chosen) {
     const prev = old.values.find((d) => d.token === token && !values.some((x) => x.id === d.id));
     const id = prev?.id ?? nextId();
-    const kept = prev && prev.value === v.value && prev.role === role;
-    const d = { id, role, token, value: v.value, group: v.group, evidence: evidence(v.place), count: v.count, date };
+    const kept = prev && prev.value === value && prev.role === role;
+    const d = { id, role, token, value, evidence: evidence(place), count, date };
     values.push(d);
     // 値と役割が変わらない決定は、決めた日と根拠を変えないように、前の行をそのまま残す。
     if (kept) valueLines.delete(id);

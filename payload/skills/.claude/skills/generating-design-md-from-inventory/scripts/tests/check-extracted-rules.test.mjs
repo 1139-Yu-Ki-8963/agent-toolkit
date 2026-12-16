@@ -41,6 +41,14 @@ test('すべての候補が、規則か入れなかった決まりか決まり�
   assert.ok(notRuleList(make(), d).includes('button.md:4 「このページは色の説明です。」(理由: 背景・由来)'));
 });
 
+test('規則 1 件が 2 文を持つと外れ、採らなかった側の文は持てる', () => {
+  const c = (番号, text) => ({ 番号, file: 'a.md', line: 番号, text, weight: '' });
+  const d = { candidates: [c(1, '主の色は青とする。'), c(2, '主の色は赤とする。')] };
+  const make = (組) => ({ 規則: [rule({ 引用: '主の色は青とする。', 追加の引用: ['主の色は赤とする。'], 番号: [1, 2] })], 入れなかった決まり: [], 食い違う決まりの組: 組, 決まりでない: [] });
+  assert.match(coverage(make([]), d).join(), /規則 1 が 2 文を持つ/);
+  assert.deepEqual(coverage(make([{ 勧める側の引用: '主の色は青とする。', 採らなかった側の引用: '主の色は赤とする。', 理由: 'x' }]), d), []);
+});
+
 test('選択肢にない値と「決まらない」と空の欄を見つける', () => {
   const p = problems({ ...ok, 規則: [rule({ 置く節: 'Colours', 確かめる場所: '決まらない', 違反の例: '' })] }, doc);
   assert.equal(p.length, 3);

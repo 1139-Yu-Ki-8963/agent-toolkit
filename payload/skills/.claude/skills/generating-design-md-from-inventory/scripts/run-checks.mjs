@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 一時フォルダの DESIGN.md の下書きを、Google の検査の道具の lint と、classify-contrast-findings.js、check-existing-lines-kept.js、check-token-merge.js と、read-rule-document.js の引用の照らし方と、check-decided-tokens.mjs で検査し、6 つの条件(lint の errors が 0、contrast-ratio の new が 0 件、missing が 0 件、violations が 0 件、uncovered が 0 件、undecided が 0 件)がすべて成り立つかを JSON の 1 行で出す。--decisions の決めた値は、既にある DESIGN.md とルールの文書の値より優先し、決めたトークンの violations と、決めた値に置き換えた行の missing は数えない
+// 目的: 一時フォルダの DESIGN.md の下書きを、Google の検査の道具の lint と、classify-contrast-findings.js、check-existing-lines-kept.js、check-token-merge.js と、read-rule-document.js の引用の照らし方と、check-decided-tokens.mjs と、check-placed-sentences.mjs で検査し、7 つの条件(lint の errors が 0、contrast-ratio の new が 0 件、missing が 0 件、violations が 0 件、uncovered が 0 件、undecided が 0 件、unplaced が 0 件)がすべて成り立つかを JSON の 1 行で出す。--decisions の決めた値は、既にある DESIGN.md とルールの文書の値より優先し、決めたトークンの violations と、決めた値に置き換えた行の missing は数えない
 // 引数: --tools "<ツールのフォルダのパス>" --tmp "<一時フォルダのパス>" --result "<結果のフォルダ>" [--existing "<既にある DESIGN.md のパス>"] [--rule-json "<一時フォルダのパス>/rule-<番号>.json"]...(作り直さないと雛形を使うでない件ごとに 1 つ) [--decisions "<結果のフォルダ>/決定.json"] [--last](検査の指摘を直したあとの検査し直しのとき)
-// 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、<一時フォルダのパス>/DESIGN.mdに入れなかった決まり.md(あるときだけ。空のファイルは、ないものとする)、--existing のファイル、--decisions の JSON、--rule-json の JSON と、その texts のうち 1 行目が --- のファイル、ツールのフォルダの @google/design.md、子のプロセスで実行する 3 本のスクリプトの出力
-// 書くもの: <一時フォルダのパス>/lint-draft.json、lint-existing.json、lint-rule-<番号>.json。検査の前に、<結果のフォルダ>/DESIGN.mdの下書き.md と DESIGN.mdに入れなかった決まり.md(一時フォルダに空でないファイルがあるときだけ書き、ないときは結果のフォルダのそのファイルを消す)。標準出力に JSON の 1 行(errors、warnings、errorFindings(severity が error の指摘の rule、path、message)、contrast(classify-contrast-findings.js の出力)、otherWarnings(contrast-ratio でない warning の rule と path)、missing、violations、uncovered、undecided、pass)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は 6 つの条件がすべて成り立つ。3 は成り立たない条件がある(--last なし)。1 は --last で成り立たない条件がある。2 は呼び出しの誤りか、道具かスクリプトで検査できない
+// 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、<一時フォルダのパス>/DESIGN.mdに入れなかった決まり.md(あるときだけ。空のファイルは、ないものとする)、--existing のファイル、--decisions の JSON、<結果のフォルダ>/決定の候補.json と 決定の選択.json(ないときは中止する)、--rule-json の JSON と、その texts のうち 1 行目が --- のファイル、ツールのフォルダの @google/design.md、子のプロセスで実行する 3 本のスクリプトの出力
+// 書くもの: <一時フォルダのパス>/lint-draft.json、lint-existing.json、lint-rule-<番号>.json、existing-after-drop.md。作りが 1 つになったまとまりの部品の規則があるときは、一時フォルダの下書きのその塊を見出し「(消した規則)」だけにする。検査の前に、<結果のフォルダ>/DESIGN.mdの下書き.md と DESIGN.mdに入れなかった決まり.md(一時フォルダに空でないファイルがあるときだけ書き、ないときは結果のフォルダのそのファイルを消す)。標準出力に JSON の 1 行(errors、warnings、errorFindings(severity が error の指摘の rule、path、message)、contrast(classify-contrast-findings.js の出力)、otherWarnings(contrast-ratio でない warning の rule と path)、missing、violations、uncovered、undecided、unplaced、pass)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は 7 つの条件がすべて成り立つ。3 は成り立たない条件がある(--last なし)。1 は --last で成り立たない条件がある。2 は呼び出しの誤りか、道具かスクリプトで検査できない
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -14,7 +14,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { quotesOf, uncovered } = require('./read-rule-document.js');
 import { undecided } from './check-decided-tokens.mjs';
-import { frontTokens } from './choices.mjs';
+import { deleteDroppedRules, frontTokens, CANDIDATES_NAME } from './choices.mjs';
+import { unplacedIn } from './check-placed-sentences.mjs';
 const DRAFT = 'DESIGN.mdの下書き.md';
 const EXCLUDED = 'DESIGN.mdに入れなかった決まり.md';
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
@@ -29,14 +30,24 @@ for (let i = 0; i < argv.length; i++) {
   else if (argv[i] === '--rule-json') a.ruleJson.push(argv[++i]);
   else if (argv[i] === '--last') a.last = true;
   else if (argv[i] === '--decisions') a.decisions = argv[++i];
-  else stop(2, `知らない引数 ${argv[i]} を渡した。`, 'SKILL.md の step 6-6 のコマンドの形で、もう一度実行する。');
+  else stop(2, `知らない引数 ${argv[i]} を渡した。`, 'SKILL.md の step 6-4 のコマンドの形で、もう一度実行する。');
 }
-if (!a.tools || !a.tmp || !a.result) stop(2, '--tools、--tmp、--result がそろっていない。', 'SKILL.md の step 6-6 のコマンドの形で、もう一度実行する。');
+if (!a.tools || !a.tmp || !a.result) stop(2, '--tools、--tmp、--result がそろっていない。', 'SKILL.md の step 6-4 のコマンドの形で、もう一度実行する。');
 const draft = path.join(a.tmp, DRAFT);
 const excluded = path.join(a.tmp, EXCLUDED);
 if (!fs.existsSync(draft)) stop(2, `${draft} を読めない。`, 'DESIGN.md の下書きを一時フォルダに書く step を確かめてから、もう一度依頼する。');
 // 実行者は、入れなかった決まりが 0 件になったときに、一時フォルダのファイルを空の中身で書くので、空のファイルは、ないファイルと同じに扱う。
 const hasExcluded = fs.existsSync(excluded) && fs.readFileSync(excluded, 'utf8').trim() !== '';
+// 作りが 1 つになったまとまりの部品の規則は、下書きでも見出し「(消した規則)」だけにする。
+let drop;
+try {
+  drop = JSON.parse(fs.readFileSync(path.join(a.result, CANDIDATES_NAME), 'utf8')).drop ?? [];
+  const text = fs.readFileSync(draft, 'utf8');
+  const deleted = deleteDroppedRules(text, drop);
+  if (deleted !== text) fs.writeFileSync(draft, deleted);
+} catch (e) {
+  stop(2, `結果のフォルダの決定の候補を読めないか、下書きを書き直せない(${e.code ?? 'JSON の形でない'})。`, 'このスキルをもう一度実行して、選び直す。');
+}
 // 検査の前に、一時フォルダの下書きと入れなかった決まりを結果のフォルダに写す。検査を通らずに中止するときも、検査できずに中止するときも、中止までの成果物として、検査した下書きが結果のフォルダに残る。入れなかった決まりが 0 件になった回は、結果のフォルダの前の回のファイルを消す。
 try {
   fs.copyFileSync(draft, path.join(a.result, DRAFT));
@@ -104,7 +115,13 @@ function child(name, args) {
 }
 
 const contrast = child('classify-contrast-findings.js', ['--draft', lintDraft, '--backdrop', backdrop(draftText), ...(useExisting ? ['--existing', lintExisting] : []), ...ruleLints.flatMap((f) => ['--rule', f])]);
-const allMissing = a.existing && fs.existsSync(a.existing) ?child('check-existing-lines-kept.js', [a.existing, draft]).missing : [];
+// 既にある DESIGN.md の行が残るかは、消す部品の規則を消した後の形と比べる。
+function existingAfterDrop() {
+  const out = path.join(a.tmp, 'existing-after-drop.md');
+  fs.writeFileSync(out, deleteDroppedRules(fs.readFileSync(a.existing, 'utf8'), drop));
+  return out;
+}
+const allMissing = a.existing && fs.existsSync(a.existing) ? child('check-existing-lines-kept.js', [existingAfterDrop(), draft]).missing : [];
 // --existing と --rule は、lint の JSON を使うときと同じ条件で渡す。
 const allViolations = child('check-token-merge.js', ['--tools', a.tools, '--draft', draft, ...(useExisting ? ['--existing', a.existing] : []), ...ruleFiles.flatMap((f) => ['--rule', f])]).violations;
 // 人が決めた値は、既にある DESIGN.md とルールの文書の値より優先するので、決めたトークンの違反と、決めた値に置き換えた行は数えない。
@@ -123,6 +140,13 @@ const quotes = quotesOf(draftText);
 if (hasExcluded) quotes.push(...quotesOf(fs.readFileSync(excluded, 'utf8')));
 const notQuoted = docs.flatMap((doc) => uncovered(doc.sentences ?? [], quotes));
 
+let unplaced;
+try {
+  unplaced = unplacedIn(a.result, draftText, hasExcluded ? fs.readFileSync(excluded, 'utf8') : '');
+} catch (e) {
+  stop(2, `結果のフォルダの決定の候補か選択を読めない(${e.code ?? 'JSON の形でない'})。`, 'このスキルをもう一度実行して、選び直す。');
+}
+
 const lintJson = JSON.parse(fs.readFileSync(lintDraft, 'utf8'));
 const result = {
   errors: lintJson.summary.errors,
@@ -134,8 +158,9 @@ const result = {
   violations,
   uncovered: notQuoted,
   undecided: notDecided,
+  unplaced,
 };
-result.pass = result.errors === 0 && contrast.counts.new === 0 && missing.length === 0 && violations.length === 0 && notQuoted.length === 0 && notDecided.length === 0;
+result.pass = result.errors === 0 && contrast.counts.new === 0 && missing.length === 0 && violations.length === 0 && notQuoted.length === 0 && notDecided.length === 0 && unplaced.length === 0;
 console.log(JSON.stringify(result));
 if (result.pass) process.exit(0);
 if (!a.last) process.exit(3);
@@ -146,5 +171,6 @@ const left = [
   ...violations.map((v) => `${v.kind} ${v.path}`),
   ...notQuoted.map((u) => `uncovered ${u.file}:${u.line} ${u.text}`),
   ...notDecided.map((u) => `undecided ${u}`),
+  ...unplaced.map((u) => `unplaced ${u.file}:${u.line} ${u.text}(引用にある回数 ${u.found})`),
 ];
 stop(1, `DESIGN.md の下書きが、Google の検査の道具とスクリプトの検査を通らない(${left.join('、')})。`, `${path.join(a.result, DRAFT)} と、指摘が指すルールの文書の値を確かめてから、もう一度依頼する。`);

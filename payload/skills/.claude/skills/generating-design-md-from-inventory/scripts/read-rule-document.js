@@ -83,11 +83,23 @@ function quotesOf(text) {
   return q;
 }
 
+// 選ぶ画面の表示、規則の骨組み、引用の確かめが共に使う文の形。コードの外のタグを外し、空白をそろえ、行の頭の箇条書きの記号を除く。
+function quoteText(s) {
+  return String(s ?? "")
+    .split(/(`[^`]*`)/)
+    .map((p, i) => (i % 2 ? p : p.replace(/<[\/!]?[A-Za-z][^<>]*>/g, "")))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(?:[-*+]|\d+\.) /, "");
+}
+
 function uncovered(sentences, quotes) {
+  const wanted = quotes.map((q) => plain(quoteText(q))).filter((q) => q.length > 0);
   return sentences.filter((s) => {
-    const t = plain(s.text).replace(/^(?:[-*+]\s+|\d+\.\s+)/, "");
+    const t = plain(quoteText(s.text));
     // 引用は中心の 1 文を写すため、引用が行の一部か、行が引用の一部なら、引用にある行とする。
-    return !quotes.some((q) => q.length > 0 && (t.includes(q) || q.includes(t)));
+    return !wanted.some((q) => t.includes(q) || q.includes(t));
   });
 }
 
@@ -233,4 +245,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { plain, strengthOf, bodyLines, titleOf, quotesOf, uncovered, read, readUrl, gitTop, sourceOf };
+module.exports = { plain, strengthOf, bodyLines, titleOf, quotesOf, quoteText, uncovered, read, readUrl, gitTop, sourceOf };

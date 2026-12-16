@@ -24,6 +24,8 @@ function setup(name) {
   const result = path.join(D, name, 'result');
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(result, { recursive: true });
+  fs.writeFileSync(path.join(result, '決定の候補.json'), JSON.stringify({ sentences: [], drop: [] }));
+  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify({ 文: {} }));
   fs.copyFileSync(path.join(SAMPLE, 'DESIGN.mdの下書き.md'), path.join(tmp, 'DESIGN.mdの下書き.md'));
   fs.copyFileSync(path.join(SAMPLE, 'DESIGN.mdに入れなかった決まり.md'), path.join(tmp, 'DESIGN.mdに入れなかった決まり.md'));
   return { tmp, result };
@@ -53,6 +55,30 @@ test('道具があるときは、見本の下書きを検査して JSON の 1 �
   const j = JSON.parse(r.stdout);
   assert.equal(typeof j.pass, 'boolean');
   assert.ok(fs.existsSync(path.join(tmp, 'lint-draft.json')));
+});
+
+test('作りが 1 つになったまとまりの部品の規則は (消した規則) になり、消えた行に数えない', { skip: !HAS_TOOLS }, () => {
+  const { tmp, result } = setup('dropped');
+  const rule = '### Components-09: a の部品 G001 は、`a.link`、`a.old` のどれかの作りにする\n- 出典: S1 「D1: a の部品 G001」\n- 重さ: 直す\n';
+  const sample = fs.readFileSync(path.join(SAMPLE, 'DESIGN.mdの下書き.md'), 'utf8').replace('## Motion\n', `${rule}## Motion\n`);
+  const existing = path.join(tmp, 'DESIGN.md');
+  fs.writeFileSync(existing, sample);
+  fs.writeFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), sample);
+  fs.writeFileSync(path.join(result, '決定の候補.json'), JSON.stringify({ sentences: [], drop: [{ id: 'D1', group: 'G001', builds: ['a.link'] }] }));
+  const r = spawnSync(process.execPath, [S, '--tools', TOOLS, '--tmp', tmp, '--result', result, '--existing', existing], { encoding: 'utf8' });
+  assert.ok(r.status === 0 || r.status === 3, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).missing, []);
+  const written = fs.readFileSync(path.join(result, 'DESIGN.mdの下書き.md'), 'utf8');
+  assert.match(written, /^### Components-09: \(消した規則\)\n## Motion$/m);
+  assert.ok(!written.includes('a.link'));
+});
+
+test('決定の候補がないときは、検査を通さずに終了コード 2', () => {
+  const { tmp, result } = setup('no-candidates');
+  fs.rmSync(path.join(result, '決定の候補.json'));
+  const r = spawnSync(process.execPath, [S, '--tools', D, '--tmp', tmp, '--result', result], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: 結果のフォルダの決定の候補を読めない/);
 });
 
 test('検査し直し(--last)で道具が検査できないときは、検査を通らないとして終了コード 1 で中止し、下書きを結果のフォルダに残す', () => {
