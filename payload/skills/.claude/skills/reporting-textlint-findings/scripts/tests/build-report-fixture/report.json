@@ -1,0 +1,342 @@
+{
+  "title": "textlint 指摘 shinsei-guide",
+  "meta": "2026-12-16 10:42　textlint 15.8",
+  "counts": [
+    {
+      "label": "AI が使いがちな語（ai-words-ja）",
+      "count": 1
+    },
+    {
+      "label": "文の規則（ja-technical-writing）",
+      "count": 3
+    },
+    {
+      "label": "癖の規則（ai-writing）",
+      "count": 1
+    }
+  ],
+  "files": [
+    {
+      "name": "shinsei-guide.md",
+      "findings": [
+        {
+          "line": 3,
+          "before": "この手順書は、申請の流れの",
+          "mark": "土台",
+          "after": "になる考え方をまとめたものです。",
+          "reasons": [
+            {
+              "label": "A-1　AI が使いがちな語 › no-ai-words",
+              "text": "「土台」は AI が使いがちな語です。"
+            }
+          ]
+        },
+        {
+          "line": 8,
+          "before": "担当者は画面から申請を",
+          "mark": "提出することができます",
+          "after": "。",
+          "reasons": [
+            {
+              "label": "B-7　文の規則 › ja-no-redundant-expression",
+              "text": "【dict5】\"することができる\"は冗長な表現です。"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "before": "承認されない場合もある",
+          "mark": "かもしれません",
+          "after": "。",
+          "reasons": [
+            {
+              "label": "B-9　文の規則 › ja-no-weak-phrase",
+              "text": "弱い表現 \"かも\" が使われています。"
+            }
+          ]
+        },
+        {
+          "line": 21,
+          "before": "この画面では過去の申請も",
+          "mark": "見れます",
+          "after": "。",
+          "reasons": [
+            {
+              "label": "B-15　文の規則 › no-dropping-the-ra",
+              "text": "ら抜き言葉を使用しています。"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "before": "",
+          "mark": "革命的な",
+          "after": "申請の仕組みで、作業が変わります。",
+          "reasons": [
+            {
+              "label": "C-1　癖の規則 › no-ai-hype-expressions",
+              "text": "誇張した表現です。何がどう変わるかを書くことを検討してください。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "title": "AI が使いがちな語（textlint-rule-preset-ai-words-ja）",
+      "rules": [
+        {
+          "no": "A-1",
+          "id": "no-ai-words",
+          "what": "AI が使いがちな語(土台・効く・実測など約 55 語)",
+          "cfg": "有効",
+          "state": "hit",
+          "count": 1
+        },
+        {
+          "no": "A-2",
+          "id": "no-short-topic-comma",
+          "what": "短い主題の直後の読点",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "title": "文の規則（textlint-rule-preset-ja-technical-writing）",
+      "rules": [
+        {
+          "no": "B-1",
+          "id": "sentence-length",
+          "what": "1 文の長さ",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-2",
+          "id": "max-ten",
+          "what": "1 文の読点の数",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-3",
+          "id": "max-comma",
+          "what": "1 文のカンマの数",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-4",
+          "id": "arabic-kanji-numbers",
+          "what": "算用数字と漢数字の使い分け",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-5",
+          "id": "max-kanji-continuous-len",
+          "what": "漢字の連続",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-6",
+          "id": "ja-no-successive-word",
+          "what": "同じ語の連続",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-7",
+          "id": "ja-no-redundant-expression",
+          "what": "冗長表現(〜することができる 等)",
+          "cfg": "有効",
+          "state": "hit",
+          "count": 1
+        },
+        {
+          "no": "B-8",
+          "id": "ja-no-abusage",
+          "what": "誤用",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-9",
+          "id": "ja-no-weak-phrase",
+          "what": "弱い表現(かもしれない 等)",
+          "cfg": "有効",
+          "state": "hit",
+          "count": 1
+        },
+        {
+          "no": "B-10",
+          "id": "ja-unnatural-alphabet",
+          "what": "不自然な英字",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-11",
+          "id": "no-doubled-joshi",
+          "what": "助詞の重複",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-12",
+          "id": "no-doubled-conjunction",
+          "what": "接続詞の重複",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-13",
+          "id": "no-doubled-conjunctive-particle-ga",
+          "what": "逆接の「が」の重複",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-14",
+          "id": "no-double-negative-ja",
+          "what": "二重否定",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-15",
+          "id": "no-dropping-the-ra",
+          "what": "ら抜き",
+          "cfg": "有効",
+          "state": "hit",
+          "count": 1
+        },
+        {
+          "no": "B-16",
+          "id": "no-hankaku-kana",
+          "what": "半角カナ",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-17",
+          "id": "no-nfd",
+          "what": "NFD 濁点",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-18",
+          "id": "no-zero-width-spaces",
+          "what": "ゼロ幅スペース",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-19",
+          "id": "no-invalid-control-character",
+          "what": "制御文字",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-20",
+          "id": "no-unmatched-pair",
+          "what": "括弧の対応",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-21",
+          "id": "no-mix-dearu-desumasu",
+          "what": "文体の混在",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-22",
+          "id": "ja-no-mixed-period",
+          "what": "句点の統一",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "B-23",
+          "id": "no-exclamation-question-mark",
+          "what": "感嘆符・疑問符",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "title": "癖の規則（@textlint-ja/textlint-rule-preset-ai-writing）",
+      "rules": [
+        {
+          "no": "C-1",
+          "id": "no-ai-hype-expressions",
+          "what": "誇張語(革命的な・究極の 等)",
+          "cfg": "有効",
+          "state": "hit",
+          "count": 1
+        },
+        {
+          "no": "C-2",
+          "id": "no-ai-list-formatting",
+          "what": "箇条書きの太字ラベル・絵文字",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "C-3",
+          "id": "no-ai-colon-continuation",
+          "what": "コロンで文を続ける癖",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "C-4",
+          "id": "no-ai-emphasis-patterns",
+          "what": "強調の乱発",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        },
+        {
+          "no": "C-5",
+          "id": "ai-tech-writing-guideline",
+          "what": "技術文書指針(簡潔性・一貫性・構造)",
+          "cfg": "有効",
+          "state": "ok",
+          "count": 0
+        }
+      ]
+    }
+  ]
+}

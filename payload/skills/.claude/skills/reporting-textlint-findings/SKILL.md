@@ -27,7 +27,14 @@ Claude の設定ファイルへの追加は不要である。hook を持たな�
 | 同梱ファイル | 役割 |
 |---|---|
 | `.textlintrc.json` | 検査設定。効かせる規則・数値・除外フィルタ |
-| `assets/report-template.html` | HTML の雛形。見出し・集計行・1 指摘分の型・波線の見た目 |
+| `assets/report-template.html` | HTML の雛形。スクリプト `scripts/build-report.mjs` が読んで値を差し込む。AI は読まない |
+
+## 使用するスクリプト
+
+| スクリプト | 使う step | 内容 |
+|---|---|---|
+| `scripts/build-report.mjs` | Step 5 | 報告の中身の JSON を雛形に差し込み、レポートの HTML を書く |
+| `scripts/check-final-outputs.mjs` | なし | SKILL.md の最終出力の表の行を、作業フォルダの中身と比べる。スキルの検査で使う |
 
 ## 効かせている規則
 
@@ -48,7 +55,7 @@ Step 1: 環境確認    textlint が実行できるか確かめる。無けれ�
 Step 2: 入力受付    検査対象と出力先を 1 問ずつ聞く
 Step 3: 検査        textlint を JSON 形式で 1 回実行し、返り値を受け取る
 Step 4: 変換        返り値を「1 か所 1 指摘」の一覧に整える
-Step 5: レポート    一覧を雛形に埋めて HTML を書き出す
+Step 5: レポート    一覧を JSON にして、スクリプトに雛形へ差し込ませて HTML を書き出す
 Step 6: 報告        出力先と件数を返す
 ```
 
@@ -215,40 +222,26 @@ Step 1 で決めた起動方法が `node <パス>` なら、そのパスから�
 
 ## Step 5: レポート
 
-入力: Step 4 の一覧と規則の一覧、`assets/report-template.html`
+入力: Step 4 の一覧と規則の一覧
 出力: Step 2 で決めたレポートのパス（`<出力先>/<対象名>-textlint-<YYYYMMDD-HHMM>.html`）
 
-雛形は変更しない。Read で内容を取り、次の差し込み位置を埋めたものを Step 2 で決めたパスに Write する。雛形はタブ 2 つ（指摘・規則）を持ち、切り替えは CSS だけで動く。
+AI は、Step 4 の一覧と規則の一覧を、次の形の JSON にして、一時ファイル（`$TMPDIR/report-<日時>.json`）に Write する。AI は、次のコマンドを実行して、雛形への差し込みと HTML の書き出しをスクリプトに任せる。雛形は、スクリプトが読み、AI は読まない。
 
-| 差し込み位置 | 内容 |
+```bash
+node <スキルのフォルダ>/scripts/build-report.mjs "<JSON のパス>" "<Step 2 で決めたレポートのパス>"
+```
+
+終了コードは、書けたとき 0、JSON の中身が足りないか形が違うとき 1、引数の誤りか JSON を読めないとき 2 である。1 か 2 なら、標準エラーが示す箇所を JSON で直して、もう一度実行する。
+
+| JSON のキー | 内容 |
 |---|---|
-| `{{TITLE}}` | 「textlint 指摘 <対象名>」 |
-| `{{META}}` | 検査日時と textlint の版（例: 2026-09-16 10:42　textlint 15.1） |
-| `{{FINDINGS_COUNT}}` | 指摘の箇所数 |
-| `{{RULES_SUMMARY}}` | 「<全ルール数> のうち <指摘ありの数> に指摘」 |
-| `{{FINDINGS_COUNTS}}` | 区分ごとの件数。`<span>AI が使いがちな語（ai-words-ja） <b>N</b></span>` を 3 区分ぶん |
-| `{{FINDINGS}}` | ファイルごとに `<h2>ファイル名</h2>`、その下に指摘を行・列の順で 1 指摘分の型で並べる |
-| `{{RULES_HIT}}` `{{RULES_OK}}` `{{RULES_OFF}}` | 指摘あり・指摘なし・無効のルール数 |
-| `{{RULES}}` | 区分ごとに `<h2>区分（プリセット名）　N</h2>`、その下に 1 ルール分の型で並べる |
+| `title` | 「textlint 指摘 <対象名>」 |
+| `meta` | 検査日時と textlint の版（例: 2026-09-16 10:42　textlint 15.1） |
+| `counts` | 区分ごとの件数の配列。`{"label": "AI が使いがちな語（ai-words-ja）", "count": N}` を 3 区分ぶん |
+| `files` | ファイルごとの配列。`{"name": "ファイル名", "findings": [...]}`。`findings` は行・列の順で、1 か所を `{"line": 行, "before": 印の前, "mark": 印の範囲, "after": 印の後, "reasons": [{"label": "番号　区分 › ルール ID", "text": "説明文"}]}` で書く。束ねた指摘が複数なら `reasons` に 1 指摘 1 要素を並べる |
+| `groups` | 区分ごとの配列。`{"title": "区分（プリセット名）", "rules": [...]}`。1 ルールは `{"no": "番号", "id": "ルール ID", "what": "何を見るか", "cfg": "有効", "state": "hit か ok か off", "count": 件数}`。`state` は、指摘あり `hit`、指摘なし `ok`、無効 `off` |
 
-1 指摘分の型:
-
-```html
-<div class="spot"><div class="loc">N 行</div><div>
-<div class="text">前 <mark>印の範囲</mark> 後</div>
-<div class="why"><div><span class="tag">指摘</span><b>番号　区分 › ルール ID</b><br>説明文</div></div>
-</div></div>
-```
-
-束ねた指摘が複数なら `.why` の中の `<div>` を 1 指摘 1 つ並べる。
-
-1 ルール分の型（状態で `dot` と `n` のクラスを変える）:
-
-```html
-<div class="rules row"><div class="dot hit"></div><div class="no">番号</div><div class="id">ルール ID</div><div class="what">何を見るか</div><div class="cfg">有効</div><div class="n hit">件数</div></div>
-<div class="rules row"><div class="dot ok"></div><div class="no">番号</div><div class="id">ルール ID</div><div class="what">何を見るか</div><div class="cfg">有効</div><div class="n">なし</div></div>
-<div class="rules row off"><div class="dot off"></div><div class="no">番号</div><div class="id">ルール ID</div><div class="what">何を見るか</div><div class="cfg">無効</div><div class="n">—</div></div>
-```
+指摘の箇所数、指摘ありと指摘なしと無効の規則の数、「<全ルール数> のうち <指摘ありの数> に指摘」は、スクリプトが `files` と `groups` から数える。HTML の特殊文字（`<` `>` `&`）は、スクリプトが逃がす。タブ 2 つ（指摘・規則）の切り替えは CSS だけで動く。
 
 ## Step 6: 報告
 
@@ -268,7 +261,7 @@ Step 1 で決めた起動方法が `node <パス>` なら、そのパスから�
 - 辞書の管理（語の追加・削除）。AI が使いがちな語の一覧はパッケージが持ち、利用者は管理しない
 - 検査ルールの数値変更
 - hook としての自動発火
-- 変換や HTML 生成のためのスクリプト作成。Step 4 と 5 は手順どおりに手で行う
+- Step 4 の変換のスクリプト化。指摘の束ね方と印の範囲は、AI が読んで決める
 - md 以外のファイル
 
 ## 既知の限界

@@ -81,7 +81,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     await t('点検した画面は、adjusted が空でない配列のときだけ「合わせた所」と 1 行ずつを出し、ないときと空のときは出さない', () => {
       const a = report(); a.adjusted = ['絞り込みを 3 回やり直した', '子の表の name に <印> を入れた'];
       const s = section(render(a, photos(), f => fs.readFileSync(path.join(tmp, f))), 'summary');
-      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:1.2em"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
+      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
       assert.ok(!section(html, 'summary').includes('合わせた所'));
       const e = report(); e.adjusted = [];
       assert.ok(!render(e, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('合わせた所'));

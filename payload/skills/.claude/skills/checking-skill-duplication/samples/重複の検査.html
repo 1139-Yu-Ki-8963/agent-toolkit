@@ -32,6 +32,27 @@
   --so-radius-sm: 6px;
   --so-radius-md: 10px;
   --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -189,10 +210,10 @@ a {
   font-weight: 600;
 }
 
-main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}h1{margin:0 0 4px}h2{margin:32px 0 8px;border-bottom:1px solid var(--so-line);padding-bottom:4px}.mute{color:var(--so-sub)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.card{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:12px 16px}.card .big{font-size:24px;font-weight:700}.pass{color:var(--so-ok);font-weight:700}.fail{color:var(--so-fix);font-weight:700}.warn{color:var(--so-warn);font-weight:700}
-.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--so-line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--so-surface);white-space:nowrap}.num{text-align:right;white-space:nowrap}.path{font-family:var(--so-mono);word-break:break-all}
-.sev{font-weight:700;white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}code{font-family:var(--so-mono)}</style></head>
+main{max-width:1200px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg) var(--so-space-3xl)}h1{margin:0 0 var(--so-space-xs)}h2{margin:var(--so-space-3xl) 0 var(--so-space-sm);border-bottom:1px solid var(--so-line);padding-bottom:var(--so-space-xs)}.mute{color:var(--so-sub);font-size:var(--so-text-caption);line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--so-space-md);margin-top:var(--so-space-lg)}.card{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl)}.card .big{font-size:var(--so-text-h1);font-weight:700}.pass{color:var(--so-ok);font-weight:700}.fail{color:var(--so-fix);font-weight:700}.warn{color:var(--so-warn);font-weight:700}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:var(--so-text-menu)}th,td{border:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-md);text-align:left;vertical-align:top}th{background:var(--so-th);color:var(--so-sub);font-size:var(--so-text-caption);font-weight:600;white-space:nowrap}.num{text-align:right;white-space:nowrap}.path{font-family:var(--so-mono);word-break:break-all}
+.sev{font-weight:700;white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}code{font-family:var(--so-mono);font-size:var(--so-text-code);line-height:1.5;padding:var(--so-space-2xs) var(--so-space-sm);border-radius:var(--so-radius-sm);background:var(--so-code)}</style></head>
 <body><main>
 <h1>making-meeting-notes の重複の検査</h1>
 <p class="mute">調べたスキルのフォルダ: <code>~/skills/making-meeting-notes</code><br>比べたスキルの置き場: <code>~/skills</code><br>作った日時: 2026-12-16 10:42</p>

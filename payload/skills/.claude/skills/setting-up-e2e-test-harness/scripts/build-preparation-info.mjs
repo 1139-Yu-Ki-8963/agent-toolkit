@@ -497,11 +497,11 @@ code { overflow-wrap: anywhere; }
 .toc { width: 232px; flex: none; position: sticky; top: 73px; max-height: calc(100vh - 73px); overflow: auto; padding: var(--so-space-lg) var(--so-space-lg) var(--so-space-2xl) var(--so-space-2xl); border-right: 1px solid var(--so-line); }
 .toc summary { display: none; }
 .toc .home { display: block; margin-bottom: var(--so-space-sm); color: var(--so-fg); }
-.toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); letter-spacing: 0.04em; }
+.toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); }
 .toc ul { list-style: none; margin: 0; padding: 0; }
 .toc li a { margin-left: calc(var(--so-space-sm) * -1); }
 .toc a.current { color: var(--so-accent); background: var(--so-accent-soft); font-weight: 600; }
-main { flex: 1; min-width: 0; padding: var(--so-space-2xl) var(--so-space-3xl) 64px; }
+main { flex: 1; min-width: 0; padding: var(--so-space-2xl) var(--so-space-3xl) var(--so-space-3xl); }
 h1 { margin: 0 0 var(--so-space-sm); }
 h2 { margin: 0 0 var(--so-space-md); padding-bottom: var(--so-space-sm); border-bottom: 1px solid var(--so-line); }
 h3 { margin: 0 0 var(--so-space-sm); }
@@ -536,7 +536,7 @@ dd { margin: 0; min-width: 0; }
 .more { margin: var(--so-space-md) 0 0; }
 .legend .badge { margin: 0 var(--so-space-xs) 0 var(--so-space-md); }
 .legend .badge:first-child { margin-left: 0; }
-.plain { padding-left: 1.2em; }
+.plain { padding-left: var(--so-space-lg); }
 .cmd { margin: var(--so-space-md) 0; }
 .cmd-head { margin-bottom: var(--so-space-xs); }
 pre.so-card { margin: 0; overflow-x: auto; }
@@ -547,7 +547,7 @@ pre code { background: none; padding: 0; }
   .wrap { display: block; }
   .toc { width: auto; position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--so-line); padding: var(--so-space-sm) var(--so-space-lg); }
   .toc summary { display: list-item; cursor: pointer; font-weight: 600; }
-  main { padding: var(--so-space-lg) var(--so-space-lg) 48px; }
+  main { padding: var(--so-space-lg) var(--so-space-lg) var(--so-space-3xl); }
   dl { grid-template-columns: 1fr; gap: 0; }
   dd { margin-bottom: var(--so-space-sm); }
   .status-list li { grid-template-columns: 1fr; gap: var(--so-space-xs); }
