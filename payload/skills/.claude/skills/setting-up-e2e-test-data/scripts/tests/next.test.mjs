@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、続けて実行して SKILL.md の step で止まること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になること、「書く先の比べた結果」の比べ直しと印の残し方、--written の付け方を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、1 つ上の SKILL.md と assets/進め役/流れ.md
+// 読むもの: 1 つ上の next.mjs、1 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -43,12 +43,12 @@ const setup = (behavior) => {
 };
 const run = (c, ...a) => spawnSync(process.execPath, [script, c.work, ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_SKILL_DIR: c.dir } });
 const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '進め役の値.json'), 'utf8'));
+const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '手順の進め方の値.json'), 'utf8'));
 const writeTmp = (c, name, v) => fs.writeFileSync(path.join(c.work, name), typeof v === 'string' ? v : JSON.stringify(v));
 const prepInfo = { categories: { 環境: { shape: { shape: { value: '実行のたびに立てて止める' } }, facts: [{ name: '使う node のパスと版', value: '/opt/node22/bin/node v22.22.3' }] }, データ: { db: { kind: { value: 'sqlite' } } } } };
 
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
-  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 29);
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
@@ -270,7 +270,7 @@ test('--set 書く先の比べた結果に加える は、置き換えずにパ�
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: {}, written: [], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
-  writeTmp(c, '進め役の値.json', { 書く先の比べた結果: { 'cases/結合/記録.json': { 結果: '違う', この実行で書いた: true } } });
+  writeTmp(c, '手順の進め方の値.json', { 書く先の比べた結果: { 'cases/結合/記録.json': { 結果: '違う', この実行で書いた: true } } });
   const r = run(c, '7-1', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '書く先の比べた結果に加える={"info/準備情報.json":"この実行で書いた","package.json":"同じ"}');
   assert.equal(r.status, 0, r.stderr);
   const v = values(c)['書く先の比べた結果'];

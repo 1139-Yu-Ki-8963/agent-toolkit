@@ -19,9 +19,9 @@ description: DESIGN.md との画面の照合で出た指摘を、直す前と同
   - 指摘の一覧.json(調べ直しの結果.json も同じ形)は SARIF 2.1.0 である。指摘の旧欄(number、weight、file、line、quote、rule_id など)は、`scripts/select-findings.js` が SARIF の場所から作り、`<一時フォルダのパス>/選んだ指摘の中身.json` に書く。
   - 受け渡す JSON(指摘の一覧、直す指摘の選択、直さないと決めた箇所の一覧、直した行)は、読む直前と書いた直後に、`scripts/check-shape.mjs` と `scripts/check-links.mjs` で、`references/` の形のファイルとつながりの一覧で確かめる(確かめは、`scripts/find-selection.mjs`、`scripts/read-findings.mjs`、`scripts/write-fixes.mjs`、`scripts/append-skip-list.mjs` の中から実行される)。
   - 直さないと決めた箇所の一覧の指紋は、指摘の一覧の指紋(partialFingerprints の fileQuote/v1)をそのまま写し、このスキルでは作らない。今の回で当たらなくなった記録は、checking-ui-against-design-md が一覧から消し、このスキルは一覧に追加するだけにする。
-  - 進め役の決まり:
-    - SKILL.md にない番号の step(スクリプトを実行して終了コードで次へ進むだけの step。中身は `assets/進め役/流れ.md`)は、`node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...` が順に行い、SKILL.md にある step で止まる。next.mjs は、値を `<一時フォルダのパス>/進め役の値.json` に持ち、標準出力の JSON の欄「次の step」に止まった step の番号を、欄「値」にこの呼び出しで変わった値を、欄「表示」に次の step の質問の前に見せる行を出す。
-    - 実行者は、次に行う step(「→ step <番号>」が指す step か、「→」がないときは次の番号の step)が SKILL.md にないときは、その番号で next.mjs を実行し、欄「次の step」の step へ進む。next.mjs の値のうち SKILL.md の step が使う値は、欄「値」か `進め役の値.json` から読む。
+  - 手順の進め方の決まり:
+    - SKILL.md にない番号の step(スクリプトを実行して終了コードで次へ進むだけの step。中身は `assets/手順の進め方/流れ.md`)は、`node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...` が順に行い、SKILL.md にある step で止まる。next.mjs は、値を `<一時フォルダのパス>/手順の進め方の値.json` に持ち、標準出力の JSON の欄「次の step」に止まった step の番号を、欄「値」にこの呼び出しで変わった値を、欄「表示」に次の step の質問の前に見せる行を出す。
+    - 実行者は、次に行う step(「→ step <番号>」が指す step か、「→」がないときは次の番号の step)が SKILL.md にないときは、その番号で next.mjs を実行し、欄「次の step」の step へ進む。next.mjs の値のうち SKILL.md の step が使う値は、欄「値」か `手順の進め方の値.json` から読む。
     - 実行者は、コロンの後ろに並べた、自分が決める値を、その値を決めたあとの next.mjs の呼び出しに `--set` で渡す: なし(step 3-4 の write-fixes.mjs は、step 3-2 が書いた `<一時フォルダのパス>/直しの案.json` だけを読む)。
     - next.mjs が終了コード 2 で止まったときは、標準エラーの「足りない値」の値を `--set` で追加して、欄「次の step」の番号で next.mjs を呼び直す。
     - next.mjs が終了コード 1 で中止したときは、実行者は、標準出力の欄「実行したコマンド」の最後の step の番号と、標準エラーの「理由:」と「ユーザーが次にすること:」の行で、中止の表示を出す。step 3-4 の write-fixes.mjs の「理由:」の行が「それまでに書いたファイル」を持つときは、そのパスを中止の表示の「中止までの成果物」に含める。
@@ -266,7 +266,7 @@ status が「ない」の要素を除いたか、要素をまとめたときは�
 
 ### step 3-7 直しの報告を表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/show-fix-report.mjs" "<一時フォルダのパス>" --checks '<確かめのコマンドの結果>'` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/進め役/直しの報告.md`)。
+`node "<SKILL.md があるフォルダ>/scripts/show-fix-report.mjs" "<一時フォルダのパス>" --checks '<確かめのコマンドの結果>'` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/直しの報告.md`)。
 終了コード 0 → step 3-8、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ### step 3-8 中間成果物を消す [固定]

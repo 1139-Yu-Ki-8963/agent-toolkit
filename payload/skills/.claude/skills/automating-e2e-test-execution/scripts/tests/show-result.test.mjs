@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-result.mjs が、incomplete で未完了の表示を、end で進め役の値と結果入りのテストケースの JSON と突き合わせから終わりの条件の結果の表示を出すことと、要る値がないときと数えられないときに「理由: 」「ユーザーが次にすること: 」の 2 行で中止することを確かめる
+// 目的: show-result.mjs が、incomplete で未完了の表示を、end で手順の進め方の値と結果入りのテストケースの JSON と突き合わせから終わりの条件の結果の表示を出すことと、要る値がないときと数えられないときに「理由: 」「ユーザーが次にすること: 」の 2 行で中止することを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-result.mjs と count-result-values.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -31,7 +31,7 @@ const make = (values, withResult = true) => {
   fs.mkdirSync(tmp);
   if (withResult) fs.writeFileSync(path.join(e2e, 'cases', '結合', 'テストケース-結果-1.json'), RESULT);
   fs.writeFileSync(path.join(e2e, 'cases', '結合', '突き合わせ.json'), MATCH);
-  fs.writeFileSync(path.join(tmp, '進め役の値.json'), JSON.stringify({ 'e2e のフォルダ': e2e, 工程: '結合', '結果の JSON のパス': 'cases/結合/テストケース-結果-1.json', テスト仕様書のパス: 'reports/テスト仕様書-結合-1.html', ...values }));
+  fs.writeFileSync(path.join(tmp, '手順の進め方の値.json'), JSON.stringify({ 'e2e のフォルダ': e2e, 工程: '結合', '結果の JSON のパス': 'cases/結合/テストケース-結果-1.json', テスト仕様書のパス: 'reports/テスト仕様書-結合-1.html', ...values }));
   return { tmp, e2e };
 };
 const ENDS = { 準備の検査の結果: ['違反の行', '準備の検査 pins: 終了コード 0', '準備の検査 URL で開く: 終了コード 0'], 終わりの条件のコマンドの結果: ['終わりの条件 all-1 の report: 終了コード 0', '終わりの条件 試しのファイルの置き場: 終了コード 0'] };

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-prep-result.mjs が、進め役の値と準備情報から準備の検査の結果の表示の行(次に使うスキルの行と、前の形の一式と古い名前のファイルの移す手順を含む)を出すことと、値のファイルか準備の検査の結果がないときに中止の 2 行で終了コード 2 になることを確かめる
+// 目的: show-prep-result.mjs が、手順の進め方の値と準備情報から準備の検査の結果の表示の行(次に使うスキルの行と、前の形の一式と古い名前のファイルの移す手順を含む)を出すことと、値のファイルか準備の検査の結果がないときに中止の 2 行で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-prep-result.mjs と、2 つ上の assets/e2e-layout.json(scripts/e2e-layout.mjs から)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -22,7 +22,7 @@ const make = (values) => {
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(path.join(repo, 'e2e', 'info'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'e2e', 'info', '準備情報.json'), JSON.stringify({ プロジェクトが持つ部品: [{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '管理の API で追加する', lastCheck: '合格' }] }));
-  fs.writeFileSync(path.join(tmp, '進め役の値.json'), JSON.stringify({ アプリのリポジトリのパス: repo, ...values }));
+  fs.writeFileSync(path.join(tmp, '手順の進め方の値.json'), JSON.stringify({ アプリのリポジトリのパス: repo, ...values }));
   return tmp;
 };
 const run = (tmp, ...args) => spawnSync(process.execPath, [script, tmp, ...args], { encoding: 'utf8' });

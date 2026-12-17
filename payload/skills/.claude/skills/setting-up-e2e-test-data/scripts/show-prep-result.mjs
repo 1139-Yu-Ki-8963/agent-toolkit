@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 6-4 の「準備の検査の結果」の表示を、進め役の値と、info/準備情報.json から作って標準出力に出す。表示の行の決まりは assets/進め役/結果の表示.md
-// 引数: "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、進め役の値に無い、実行者が持つ値を渡す。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
-// 読むもの: <一時フォルダのパス>/進め役の値.json(アプリのリポジトリのパス、書く先の比べた結果、準備の検査のコマンドの終了コード、利用者の確かめの結果、e2e、雛形から書いた準備のファイルの結果)、--set の値(利用者の追加の仕方の返り値、前の形の一式の移す手順、伏せ漏れ)、<e2e>/info/準備情報.json の欄「プロジェクトが持つ部品」、このスクリプトの 1 つ上の assets/e2e-layout.json の renamed(scripts/e2e-layout.mjs から)
+// 目的: step 6-4 の「準備の検査の結果」の表示を、手順の進め方の値と、info/準備情報.json から作って標準出力に出す。表示の行の決まりは assets/手順の進め方/結果の表示.md
+// 引数: "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、手順の進め方の値に無い、実行者が持つ値を渡す。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
+// 読むもの: <一時フォルダのパス>/手順の進め方の値.json(アプリのリポジトリのパス、書く先の比べた結果、準備の検査のコマンドの終了コード、利用者の確かめの結果、e2e、雛形から書いた準備のファイルの結果)、--set の値(利用者の追加の仕方の返り値、前の形の一式の移す手順、伏せ漏れ)、<e2e>/info/準備情報.json の欄「プロジェクトが持つ部品」、このスクリプトの 1 つ上の assets/e2e-layout.json の renamed(scripts/e2e-layout.mjs から)
 // 書くもの: なし(標準出力に表示の行)
 // 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、値のファイルを読めないか、要る値がない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ const stop = (reason, next) => { console.error(`理由: ${reason}`); console.err
 const [tmp, ...rest] = process.argv.slice(2);
 if (!tmp) stop('show-prep-result.mjs の引数が足りない', '"<一時フォルダのパス>" を渡して、もう一度実行する。');
 let v;
-try { v = JSON.parse(fs.readFileSync(path.join(tmp, '進め役の値.json'), 'utf8')); } catch { stop(`${tmp}/進め役の値.json を読めない`, '進め役の next.mjs を step 6-1 まで実行してから、もう一度実行する。'); }
+try { v = JSON.parse(fs.readFileSync(path.join(tmp, '手順の進め方の値.json'), 'utf8')); } catch { stop(`${tmp}/手順の進め方の値.json を読めない`, '手順の進め方の next.mjs を step 6-1 まで実行してから、もう一度実行する。'); }
 for (let i = 0; i < rest.length; i++) {
   if (rest[i] !== '--set' || !rest[i + 1] || !rest[i + 1].includes('=')) stop(`引数 ${rest[i]} を読めない`, '--set <値の名前>=<値> の形で渡す。');
   const [k, ...val] = rest[++i].split('=');
@@ -21,7 +21,7 @@ for (let i = 0; i < rest.length; i++) {
 }
 const repo = v['アプリのリポジトリのパス'];
 const checks = v['準備の検査のコマンドの終了コード'];
-if (!repo || !checks) stop('進め役の値に、アプリのリポジトリのパスか、準備の検査のコマンドの終了コードがない', '進め役の next.mjs で step 6-1 を実行してから、もう一度実行する。');
+if (!repo || !checks) stop('手順の進め方の値に、アプリのリポジトリのパスか、準備の検査のコマンドの終了コードがない', '手順の進め方の next.mjs で step 6-1 を実行してから、もう一度実行する。');
 const e2e = v.e2e ?? path.join(repo, 'e2e');
 const list = (x) => (Array.isArray(x) ? x : x ? [x] : []);
 const out = [];

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 6-2 で、照合の束ごとに、references/照合の委任.md の章「照合の委任の指示文」のコードブロックの空欄 12 個を埋め、後ろに章「照合者が返す書式」の全文を続けた指示文を、照合者の番号(1 と 2)ごとに書く
 // 引数: "<一時フォルダのパス>"
-// 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/進め役の値.json(置く先の CSS のファイル)
+// 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/手順の進め方の値.json(置く先の CSS のファイル)
 // 書くもの: <一時フォルダのパス>/指示文/<束の番号>-<照合者の番号>.md。標準出力の最後の行に要約の JSON {"指示文の数", "指示文のファイル": [<パス>]}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は中止(照合の委任.md の章がない、空欄が埋まらない、束の一覧の形が違う)。2 は呼び出しの誤りか、読むファイルを読めないか、書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
@@ -147,7 +147,7 @@ export function makePrompts(tmp, reference) {
   if (bad.length > 0) throw new Stop(1, `照合の束の一覧の形が違う(${bad.join(' / ')})`, 'step 5-5 の make-bundles.mjs を、もう一度実行してから、実行し直す。');
   const design = readJson(path.join(tmp, 'DESIGN.mdの規則の一覧.json'));
   const input = readJson(path.join(tmp, '確定した入力.json'));
-  const valuesFile = path.join(tmp, '進め役の値.json');
+  const valuesFile = path.join(tmp, '手順の進め方の値.json');
   const leader = (fs.existsSync(valuesFile) ? readJson(valuesFile) : null) ?? {};
   const measuredFile = path.join(tmp, '測った値.json');
   // 測った値.json は、画面の URL があって step 6-1 を行ったときだけある。
@@ -187,7 +187,7 @@ export function makePrompts(tmp, reference) {
         const parts = [];
         if (unfilled.length > 0) parts.push(`束 ${b.number} の空欄 ${unfilled.join('、')} の値が決まらない`);
         if (absent.length > 0) parts.push(`空欄 ${absent.join('、')} がコードブロックにない`);
-        throw new Stop(1, `照合の委任の指示文の空欄が埋まらない(${parts.join(' / ')})`, '進め役の値.json の「置く先の CSS のファイル」(step 5-4)、確定した入力.json(step 2-3)、照合の束の一覧.json(step 5-5)を書いた step を、もう一度行ってから、実行し直す。');
+        throw new Stop(1, `照合の委任の指示文の空欄が埋まらない(${parts.join(' / ')})`, '手順の進め方の値.json の「置く先の CSS のファイル」(step 5-4)、確定した入力.json(step 2-3)、照合の束の一覧.json(step 5-5)を書いた step を、もう一度行ってから、実行し直す。');
       }
       const filled = fill(template, Object.fromEntries(blanks.map((n) => [n, values[n]])));
       const left = blanks.filter((n) => filled.includes(n));

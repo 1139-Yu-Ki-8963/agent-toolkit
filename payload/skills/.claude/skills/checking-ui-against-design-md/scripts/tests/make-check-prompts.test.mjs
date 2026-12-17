@@ -37,7 +37,7 @@ const setup = ({ bundles = BUNDLES, leader = { '置く先の CSS のファイル
   w('照合の束の一覧.json', bundles);
   w('DESIGN.mdの規則の一覧.json', { rules: RULES, tokens: {}, mismatches: [] });
   w('確定した入力.json', { 'DESIGN.md のパス': '/app/DESIGN.md', 直さないと決めた箇所の一覧: notFix });
-  w('進め役の値.json', leader);
+  w('手順の進め方の値.json', leader);
   w('測った値.json', measured);
   return tmp;
 };

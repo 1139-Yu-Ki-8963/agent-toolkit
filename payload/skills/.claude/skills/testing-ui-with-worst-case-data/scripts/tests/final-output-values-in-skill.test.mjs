@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の最後の phase が雛形の 1 文だけの step を 1 つ持ち、final-output-values.js を実行する step(SKILL.md か assets/進め役/流れ.md の step)の標準出力(道ごとの最終出力の見分け方の値)を、全スキル共通の決まりの「5. 最終出力の確認とユーザーへの完了の報告」の章のコマンドの形に入れた check-final-outputs.mjs が、DB、ブラウザ側、API の道と作る範囲が短いときの e2e/ で終了コード 0 になり、作らない最終出力の「なし」が確かめを空にしないことを確かめる。step は、番号でなく、本文が実行するスクリプトと phase の並びで見つける。
+// 目的: SKILL.md の最後の phase が雛形の 1 文だけの step を 1 つ持ち、final-output-values.js を実行する step(SKILL.md か assets/手順の進め方/流れ.md の step)の標準出力(道ごとの最終出力の見分け方の値)を、全スキル共通の決まりの「5. 最終出力の確認とユーザーへの完了の報告」の章のコマンドの形に入れた check-final-outputs.mjs が、DB、ブラウザ側、API の道と作る範囲が短いときの e2e/ で終了コード 0 になり、作らない最終出力の「なし」が確かめを空にしないことを確かめる。step は、番号でなく、本文が実行するスクリプトと phase の並びで見つける。
 // 引数: なし
-// 読むもの: ../../SKILL.md の最終出力の表と最後の phase、../../SKILL.md と ../../assets/進め役/流れ.md の final-output-values.js を実行する step、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
+// 読むもの: ../../SKILL.md の最終出力の表と最後の phase、../../SKILL.md と ../../assets/手順の進め方/流れ.md の final-output-values.js を実行する step、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const md = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
-const flowMd = fs.readFileSync(path.join(skillDir, 'assets', '進め役', '流れ.md'), 'utf8');
+const flowMd = fs.readFileSync(path.join(skillDir, 'assets', '手順の進め方', '流れ.md'), 'utf8');
 const common = fs.readFileSync(path.join(skillDir, 'references', '全スキル共通の決まり.md'), 'utf8');
 const SENTENCE = 'リファレンス `references/全スキル共通の決まり.md` の「5. 最終出力の確認とユーザーへの完了の報告」の章を行う。';
 

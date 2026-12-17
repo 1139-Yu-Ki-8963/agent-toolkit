@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates } = require("./check-findings.js");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/merge-findings.js があるかと、DESIGN.md を読めるかを確かめてから、もう一度依頼する。`); };
 
 // 指摘を重さの重い順に並べるため、重さの並びを決める。

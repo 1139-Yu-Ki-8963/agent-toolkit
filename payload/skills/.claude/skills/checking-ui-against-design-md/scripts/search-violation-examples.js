@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { readDesign } = require("./merge-findings.js");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/search-violation-examples.js があるかと、DESIGN.md と画面のファイルを読めるかを確かめてから、もう一度依頼する。`); };
 
 // 違反の例の値の 16 進の色を、どの 16 進の色にも当たる形にするため、16 進の色の語を見分ける。

@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { SKIP_DIRS, isSecret } = require("./list-ui-files.js");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/list-css-vars.js があるかと、プロジェクトのフォルダを確かめてから、もう一度依頼する。`); };
 
 // アプリの画面が読み込まない HTML や CSS の変数(モックだけにある --surface のような)を、定義ありとしないため、テストやモックや文書のフォルダと、テストとストーリーのファイルを飛ばす。

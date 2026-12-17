@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 成果物の表示を作って標準出力に出す。incomplete は step 2-16 の未完了の表示を、end は step 7-9 の終わりの条件の結果を出す。表示の行の決まりは assets/進め役/結果の表示.md
-// 引数: incomplete "<ID>: <呼び名>"...(step 2-8 の check-preparation-gates.mjs の出力の行「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の「当たる利用者のいない呼び名の行: 」のあとの字)か、end "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、進め役の値に追加する値。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
-// 読むもの: end のときは、<一時フォルダのパス>/進め役の値.json(e2e のフォルダ、工程、準備の検査の結果、終わりの条件のコマンドの結果、結果入りのテストケースの JSON のパス、結果入りのテスト仕様書のパス、書いたファイルとフォルダ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json の欄「テストケースの修正の提案」の欄「根拠」と「承認」と「ID」、count-result-values.mjs の出力(子のプロセスで実行する)
+// 目的: 成果物の表示を作って標準出力に出す。incomplete は step 2-16 の未完了の表示を、end は step 7-9 の終わりの条件の結果を出す。表示の行の決まりは assets/手順の進め方/結果の表示.md
+// 引数: incomplete "<ID>: <呼び名>"...(step 2-8 の check-preparation-gates.mjs の出力の行「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の「当たる利用者のいない呼び名の行: 」のあとの字)か、end "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、手順の進め方の値に追加する値。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
+// 読むもの: end のときは、<一時フォルダのパス>/手順の進め方の値.json(e2e のフォルダ、工程、準備の検査の結果、終わりの条件のコマンドの結果、結果入りのテストケースの JSON のパス、結果入りのテスト仕様書のパス、書いたファイルとフォルダ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json の欄「テストケースの修正の提案」の欄「根拠」と「承認」と「ID」、count-result-values.mjs の出力(子のプロセスで実行する)
 // 書くもの: なし(標準出力に表示の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は表示を出した。1 は結果のファイルの値を数えられないか、突き合わせを読めない。2 は呼び出しの誤りか、値のファイルを読めないか、要る値がない
 import fs from 'node:fs';
@@ -32,7 +32,7 @@ if (mode === 'incomplete') {
 if (mode !== 'end' || !rest[0]) stop(2, '表示のスクリプトの呼び出しが誤っている(1 つ目の引数が incomplete か end でないか、end の一時フォルダのパスがない)。', 'node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" end "<一時フォルダのパス>" の形で、もう一度実行する。');
 const [tmp, ...sets] = rest;
 let v;
-try { v = JSON.parse(fs.readFileSync(path.join(tmp, '進め役の値.json'), 'utf8')); } catch { stop(2, `${tmp}/進め役の値.json を読めない。`, '進め役の next.mjs を step 6-2 まで実行してから、もう一度実行する。'); }
+try { v = JSON.parse(fs.readFileSync(path.join(tmp, '手順の進め方の値.json'), 'utf8')); } catch { stop(2, `${tmp}/手順の進め方の値.json を読めない。`, '手順の進め方の next.mjs を step 6-2 まで実行してから、もう一度実行する。'); }
 for (let i = 0; i < sets.length; i++) {
   if (sets[i] !== '--set' || !sets[i + 1] || !sets[i + 1].includes('=')) stop(2, `引数 ${sets[i]} を読めない。`, '--set <値の名前>=<値> の形で渡して、もう一度実行する。');
   const kv = sets[++i];
@@ -42,12 +42,12 @@ for (let i = 0; i < sets.length; i++) {
 }
 const need = ['e2e のフォルダ', '工程', '準備の検査の結果', '終わりの条件のコマンドの結果', '結果の JSON のパス', 'テスト仕様書のパス'];
 const missing = need.filter((k) => v[k] === undefined || v[k] === null || v[k] === '');
-if (missing.length > 0) stop(2, `進め役の値に ${missing.join('、')} がない。`, '進め役の next.mjs を step 6-2 まで実行し、足りない値を --set で渡してから、もう一度実行する。');
+if (missing.length > 0) stop(2, `手順の進め方の値に ${missing.join('、')} がない。`, '手順の進め方の next.mjs を step 6-2 まで実行し、足りない値を --set で渡してから、もう一度実行する。');
 const e2e = v['e2e のフォルダ'];
 const stage = v['工程'];
 const out = ['**終わりの条件の結果**'];
 const written = list(v['書いたファイルとフォルダ']).map(String);
-// 結果入りのテストケースの JSON と結果入りのテスト仕様書は、進め役が書いたので、実行者が渡した一覧になくても追加する(パスは e2e のフォルダからのパスなので、e2e のフォルダをつなぐ)。
+// 結果入りのテストケースの JSON と結果入りのテスト仕様書は、手順の進め方のスクリプトが書いたので、実行者が渡した一覧になくても追加する(パスは e2e のフォルダからのパスなので、e2e のフォルダをつなぐ)。
 for (const p of [v['結果の JSON のパス'], v['テスト仕様書のパス']].map((x) => path.join(e2e, String(x)))) if (!written.includes(p)) written.push(p);
 out.push(`- 書いたファイルとフォルダ: ${written.length ? written.join('、') : 'なし'}`);
 // 準備の検査と終わりの条件の行は、スクリプトが出した「<頭の語> <名前>: 終了コード <値>」の行だけを、出した順に写す。

@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: 調べる範囲とプロジェクトのフォルダを確かめてから、もう一度依頼する。`); };
 
 const EXTS = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".js", ".ts", ".css", ".scss"]);
@@ -106,7 +106,7 @@ function main() {
     stopWith(e.message);
     process.exit(2);
   }
-  // 画面のファイルが 0 件では照合するものがないので、範囲を書いて止まる(進め役 next.mjs が、この 2 行を中止の表示に写す)。
+  // 画面のファイルが 0 件では照合するものがないので、範囲を書いて止まる(手順の進め方 next.mjs が、この 2 行を中止の表示に写す)。
   if (files.length === 0) {
     console.error(`理由: 範囲の中に、画面のファイルがありません。範囲: ${a.changed ? "変えたファイルだけ" : a.range}`);
     console.error("ユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。");

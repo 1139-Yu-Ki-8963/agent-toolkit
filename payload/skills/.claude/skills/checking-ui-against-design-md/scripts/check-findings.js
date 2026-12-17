@@ -6,7 +6,7 @@
 // 終了コード: 0 は正常。1 は形の崩れたファイルがある。2 は呼び出しの誤り。3 は形は合い、定義のない CSS の変数を書く案だけがある
 const fs = require("fs");
 const path = require("path");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(進め役 next.mjs と実行者が、中止の表示に写す)。
+// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/check-findings.js があるかと、CSS の変数の一覧を読めるかを確かめてから、もう一度依頼する。`); };
 
 const STRINGS = ["rule_file", "rule_id", "rule_viewpoint", "file", "quote", "rule_quote", "problem", "fix_before", "fix_reason"];
@@ -250,7 +250,7 @@ function main() {
   }
   for (const l of out) console.error(l);
   if (broken > 0) {
-    // 起動し直した照合者の返り値も形が崩れたときは、進め役 next.mjs が起動し直しの回数を数え、2 回を超えたときに中止の表示に写す 2 行を出す。
+    // 起動し直した照合者の返り値も形が崩れたときは、手順の進め方 next.mjs が起動し直しの回数を数え、2 回を超えたときに中止の表示に写す 2 行を出す。
     if (a.retried) {
       console.error(`理由: 照合者の返り値が、起動し直しても決めた形と違う(${out.join(" / ")})。`);
       console.error("ユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。");
