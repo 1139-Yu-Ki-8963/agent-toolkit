@@ -643,7 +643,7 @@
    "output": "直さないと決めた箇所の一覧",
    "to": "checking-ui-against-design-md",
    "input": "直さないと決めた箇所の一覧",
-   "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.md",
+   "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json",
    "kind": "戻る",
    "required": false,
    "oneOf": null,
@@ -679,11 +679,11 @@
    "output": "決定の記録",
    "to": "generating-design-md-and-system-html",
    "input": "決定の記録",
-   "path": "<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md",
+   "path": "<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json",
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "generating-design-decision-record/SKILL.md:37 「| 決定の記録 | ファイル | `<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md`」、generating-design-md-and-system-html/SKILL.md:30 「| 決定の記録 | 既存のファイル | 必須 |」"
+   "evidence": "generating-design-decision-record/SKILL.md:37 「| 決定の記録 | ファイル | `<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json`」、generating-design-md-and-system-html/SKILL.md:30 「| 決定の記録 | 既存のファイル | 必須 |」"
   },
   {
    "id": "R-057",
