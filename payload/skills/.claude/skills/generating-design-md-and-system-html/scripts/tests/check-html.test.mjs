@@ -97,3 +97,12 @@ test('決めた値の変数を、見本の画面の CSS が使っていないと
   const unused = good.replace(/var\(--ds-colors-primary,/g, 'var(--ds-colors-other,');
   assert.ok(checkScreen(unused, project).some((x) => /決めた値 colors.primary を、見本の画面の CSS が使っていない/.test(x)));
 });
+
+test('「決めた」の印がないとき、印の文が決めた部品の中身と違うとき、描けない決めた部品の段落が違うときは、点として出す', () => {
+  const noMark = good.replace(/data-ds-mark=&quot;決めた&quot;/g, 'data-x=&quot;1&quot;');
+  assert.ok(checkScreen(noMark, project).some((x) => /状態「決めた」の部品に実線の囲みが出ていない/.test(x)), checkScreen(noMark, project).join('\n'));
+  const wrongText = good.replace('基本の作り button.btn)', '基本の作り button.zzz)');
+  assert.ok(checkScreen(wrongText, project).some((x) => /「決めた」の印「決めた: ボタン\(button G001、D3、基本の作り button.btn\)」が見本の画面に 0 個ある/.test(x)), checkScreen(wrongText, project).join('\n'));
+  const noPara = good.replace('描けない決めた部品: x-widget G003(D5)', '描けない決めた部品: なし');
+  assert.ok(checkScreen(noPara, project).some((x) => /data-screen-not-drawn/.test(x)), checkScreen(noPara, project).join('\n'));
+});

@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, renderScreen, standardTag, varName } from '../sample-screen.mjs';
+import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, renderScreen, standardTag, undrawnParts, varName } from '../sample-screen.mjs';
 
 const part = (id, tag, group, builds) => ({ id, tag, group, builds, evidence: 'a:1' });
 const value = (id, token, v) => ({ id, role: 'r', token, value: v, evidence: 'a:1', count: 1 });
@@ -77,4 +77,24 @@ test('影の値の決定は、メッセージの欄の box-shadow の変数に�
   assert.match(r.css, /--ds-elevation-sm:0 1px 2px #000000/);
   assert.match(r.css, /box-shadow:var\(--ds-elevation-sm,none\)/);
   assert.equal(r.tokenRows.find((t) => t.token === 'elevation.sm').state, '決めた');
+});
+
+test('決めた部品は、同じタグの最初の要素の横に「決めた」の実線の囲みを 1 つ持ち、囲みの文は役の名前と部品の中身を持つ', () => {
+  const parts = [part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '基本' }]), part('D3', 'input', 'G002', [{ build: 'input[type=text].wide', kind: '基本' }])];
+  const r = renderScreen({ decisions: { values: [], parts }, inventory: { クラス: { btn: { 定義がある: true }, wide: { 定義がある: true } } } });
+  const marks = [...r.html.matchAll(/data-ds-mark="決めた">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(marks.sort(), ['決めた: ボタン(button G001、D2、基本の作り button.btn)', '決めた: 入力欄(input G002、D3、基本の作り input[type=text].wide)'].sort());
+  assert.match(r.html, /<input class="wide" type="text" data-ds-role="search-text" data-ds-state="決めた" data-ds-part="D3"/);
+  assert.match(r.css, /\.ds-mark\[data-ds-mark="決めた"\]\{border:1px solid #15803d/);
+});
+
+test('見本の画面の部品の役に当たらない決めた部品は、undrawnParts が挙げる(標準のタグに対応しないタグと、同じタグの 2 つ目のまとまり)', () => {
+  const parts = [
+    part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '基本' }]),
+    part('D3', 'button', 'G002', [{ build: 'button.other', kind: '基本' }]),
+    part('D4', 'x-widget', 'G003', [{ build: 'x-widget[type=text].wide', kind: '基本' }]),
+    part('D5', 'x-widget', 'G004', [{ build: 'x-widget.old', kind: '使わない' }]),
+  ];
+  assert.deepEqual(undrawnParts(parts).map((p) => p.id), ['D3', 'D4']);
+  assert.deepEqual(undrawnParts([]), []);
 });

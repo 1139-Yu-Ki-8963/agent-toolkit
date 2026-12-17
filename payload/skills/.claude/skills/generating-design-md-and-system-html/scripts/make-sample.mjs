@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルと決定の記録を持つプロジェクトを書き、このスキルのスクリプトを順に流して(DESIGN.md の下書きの組み立て、検査、DESIGN.md の書き出し、デザインシステムの HTML の組み立てと確かめ)、DESIGN.md とデザインシステムの HTML の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/sample/決定の記録.md
-// 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、DESIGN.mdの決定の記録.md、DESIGN.md、design-system-results/2026-12-04-1030/(.gitignore、デザインシステム.html)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 読むもの: scripts/tests/sample/決定の記録.json
+// 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、DESIGN.mdの決定の記録.json、DESIGN.md、design-system-results/2026-12-04-1030/(.gitignore、デザインシステム.html)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -19,6 +19,7 @@ const SCREEN = `<button class="btn">送信</button>
 <button class="btn order-only">注文する</button>
 <button class="ext-only">外</button>
 <input type="text" class="x-field">
+<x-widget type="text" class="wide">注文</x-widget>
 <link rel="stylesheet" href="/css/main.css">
 `;
 const CSS = `:root{--primary:#1A5FB4}
@@ -34,19 +35,19 @@ export function writeFixture(dir) {
   w('css/main.css', CSS);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
-  const value = (v, style, line, property, selector, count) => ({ 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
-  const part = (id, tag, classes, line, count) => ({ id, タグ: tag, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]) });
+  const value = (id, v, style, line, property, selector, count) => ({ id, 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
+  const part = (id, tag, kind, classes, line, count) => ({ id, タグ: tag, 種類の属性: kind, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
   const inventory = {
-    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 5, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
-    値: { 色: [value('#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('#FFFFFF', 'hex', 2, 'color', '.btn', 2)], 書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [], 余白: [value('8px', 'px', 2, 'padding', '.btn', 2)], 角の丸み: [], 影: [], 動き: [] },
+    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 6, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
+    値: { 色: [value('V001', '#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('V002', '#FFFFFF', 'hex', 2, 'color', '.btn', 2)], 書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [], 余白: [value('V003', '8px', 'px', 2, 'padding', '.btn', 2)], 角の丸み: [], 影: [], 動き: [] },
     CSS変数: [{ 名前: '--primary', 値: '#1A5FB4', ファイル: 'css/main.css', 行: 1 }],
-    部品: [part('C001', 'button', ['btn'], 1, 3), part('C002', 'button', ['btn', 'btn-small'], 2, 2), part('C003', 'button', ['btn', 'order-only'], 3, 1), part('C004', 'button', ['ext-only'], 4, 1), part('C005', 'input', ['x-field'], 5, 1)],
-    クラス: Object.fromEntries([['btn', 6, true], ['btn-small', 2, true], ['order-only', 1, true], ['ext-only', 1, false], ['x-field', 1, false]].map(([n, c, d]) => [n, { 回数: c, ファイルの数: 1, 定義がある: d }])),
+    部品: [part('C001', 'button', null, ['btn'], 1, 3), part('C002', 'button', null, ['btn', 'btn-small'], 2, 2), part('C003', 'button', null, ['btn', 'order-only'], 3, 1), part('C004', 'button', null, ['ext-only'], 4, 1), part('C005', 'input', 'text', ['x-field'], 5, 1), { ...part('C006', 'x-widget', 'text', ['wide'], 6, 1), 仕組みのタグ: true }],
+    クラス: Object.fromEntries([['btn', 6, true], ['btn-small', 2, true], ['order-only', 1, true], ['ext-only', 1, false], ['x-field', 1, false], ['wide', 1, false]].map(([n, c, d]) => [n, { 回数: c, ファイルの数: 1, 定義がある: d }])),
     組: [],
-    外部: { 読み込み: [{ 種類: 'stylesheet', 先: '/css/main.css', ファイル: 'src/order.html', 行: 6, 引用: '<link rel="stylesheet" href="/css/main.css">', リポジトリの中: true }], 定義のないクラス: ['ext-only', 'x-field'] },
+    外部: { 読み込み: [{ 種類: 'stylesheet', 先: '/css/main.css', ファイル: 'src/order.html', 行: 7, 引用: '<link rel="stylesheet" href="/css/main.css">', リポジトリの中: true }], 定義のないクラス: ['ext-only', 'x-field', 'wide'] },
     文書の候補: [],
     保留: [],
-    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }],
+    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }, { id: 'G002', タグ: 'input', 回数: 1, 変種: ['C005'] }, { id: 'G003', タグ: 'x-widget', 回数: 1, 変種: ['C006'] }],
   };
   w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
@@ -55,8 +56,8 @@ export function writeFixture(dir) {
 // 見本の決定の記録を、架空のプロジェクトに書き、DESIGN.md を組み立てて書く。
 export function writeProject(dir) {
   writeFixture(dir);
-  const record = fs.readFileSync(path.join(HERE, 'tests', 'sample', '決定の記録.md'), 'utf8');
-  fs.writeFileSync(path.join(dir, 'DESIGN.mdの決定の記録.md'), record);
+  const record = fs.readFileSync(path.join(HERE, 'tests', 'sample', '決定の記録.json'), 'utf8');
+  fs.writeFileSync(path.join(dir, 'DESIGN.mdの決定の記録.json'), record);
   const r = build({ recordText: record, existingText: null, templateText: null });
   fs.writeFileSync(path.join(dir, 'DESIGN.md'), r.text);
   return r;

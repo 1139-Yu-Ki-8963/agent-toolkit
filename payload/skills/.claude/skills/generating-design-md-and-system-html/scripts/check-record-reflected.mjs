@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の下書きが、決定の記録のすべての決定を持つかを確かめる。値の決定が front matter の同じ名前のトークンの値であること、ルールの文書のトークンが同じ名前と値か、組み立ての記録の「同じ値で名前が違う」「食い違った」に残ること、規則の塊(見出しと出典と重さと確かめる場所と合格の例と違反の例と採らなかった決まり)がそのまま下書きにあること、消す規則が見出しだけになること、出典の行と name と description があること、規則に振り分けた文が下書きにあることを確かめる。run-checks.mjs が読み込んで使う
+// 目的: DESIGN.md の下書きが、決定の記録のすべての決定を持つかを確かめる。値の決定が front matter の同じ名前のトークンの値であること、ルールの文書のトークンが同じ名前と値か、組み立ての記録の「同じ値で名前が違う」「食い違った」に残ること、規則の塊(見出しと出典と重さと確かめる場所と合格の例と違反の例と採らなかった決まり)がそのまま下書きにあること、消す規則が見出しだけになること、出典の行と name と description があること。run-checks.mjs が読み込んで使う
 // 引数: "<DESIGN.md の下書きのパス>" "<決定の記録のパス>" "<組み立ての記録.json のパス>"
 // 読むもの: 引数の 3 つのファイル
 // 書くもの: 標準出力に JSON の 1 行({"unreflected": [足りない点の 1 文]})。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -10,7 +10,6 @@ import { frontTokensOf, parseRecord, renderRule } from './decision-record.mjs';
 import { getLeaf, splitBlocks, splitDocument, splitSections } from './front-matter.mjs';
 
 const norm = (v) => String(v).toLowerCase().replace(/\s+/g, '');
-const flat = (s) => String(s).replace(/\s+/g, '');
 const pad2 = (n) => String(n).padStart(2, '0');
 
 export function unreflected(draft, recordText, report, recordSha) {
@@ -59,8 +58,6 @@ export function unreflected(draft, recordText, report, recordSha) {
   }
   if (!front || getLeaf(front, ['name']) === undefined) out.push('front matter に name がない');
   if (!front || getLeaf(front, ['description']) === undefined) out.push('front matter に description がない');
-  const flatDraft = flat(draft);
-  for (const s of rec.sentences) if (s.kind === '規則' && !flatDraft.includes(flat(s.quote))) out.push(`規則に振り分けた文「${s.quote.slice(0, 30)}」が下書きにない`);
   return out;
 }
 

@@ -22,7 +22,7 @@ const stopOf = (p) => { try { findInputs(p); return null; } catch (e) { assert.o
 test('入力がそろうプロジェクトでは、決定の記録と画面の見た目の現状調査結果.json と css のパスと版を出す', () => {
   const p = project('ok');
   const r = findInputs(p);
-  assert.equal(r.paths.決定の記録, `${p}/DESIGN.mdの決定の記録.md`);
+  assert.equal(r.paths.決定の記録, `${p}/DESIGN.mdの決定の記録.json`);
   assert.match(r.paths['画面の見た目の現状調査結果.json'], /design-inventory-results\/2026-01-10-0900\/画面の見た目の現状調査結果.json$/);
   assert.deepEqual(r.paths.css, [`${p}/css/main.css`]);
   assert.match(r.paths.版.決定の記録, /^[0-9a-f]{12}$/);
@@ -30,7 +30,7 @@ test('入力がそろうプロジェクトでは、決定の記録と画面の�
 
 test('決定の記録がないときは、generating-design-decision-record を先に流す案内で止まる', () => {
   const p = project('norecord');
-  fs.rmSync(path.join(p, 'DESIGN.mdの決定の記録.md'));
+  fs.rmSync(path.join(p, 'DESIGN.mdの決定の記録.json'));
   const e = stopOf(p);
   assert.match(e.reason, /決定の記録 .* がない/);
   assert.match(e.next, /generating-design-decision-record を先に流して/);
@@ -38,8 +38,8 @@ test('決定の記録がないときは、generating-design-decision-record を�
 
 test('決めた形と合わない決定の記録のときも、generating-design-decision-record の案内で止まる', () => {
   const p = project('badrecord');
-  const f = path.join(p, 'DESIGN.mdの決定の記録.md');
-  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('## 規則の番号の最大', '## 余計'));
+  const f = path.join(p, 'DESIGN.mdの決定の記録.json');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"規則の番号の最大"', '"余計な項目"'));
   assert.match(stopOf(p).next, /generating-design-decision-record/);
 });
 
@@ -105,7 +105,7 @@ test('コマンドは、終了コード 0 で JSON を、1 で中止の 2 行を
   const ok = spawnSync(process.execPath, [S, p], { encoding: 'utf8' });
   assert.equal(ok.status, 0);
   assert.deepEqual(Object.keys(JSON.parse(ok.stdout)), ['決定の記録', '画面の見た目の現状調査結果.json', 'css', '版']);
-  fs.rmSync(path.join(p, 'DESIGN.mdの決定の記録.md'));
+  fs.rmSync(path.join(p, 'DESIGN.mdの決定の記録.json'));
   const ng = spawnSync(process.execPath, [S, p], { encoding: 'utf8' });
   assert.equal(ng.status, 1);
   assert.match(ng.stderr, /^理由: .*\nユーザーが次にすること: /);

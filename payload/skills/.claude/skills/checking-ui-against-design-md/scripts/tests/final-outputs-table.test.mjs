@@ -38,7 +38,7 @@ test('表のとおりの結果のフォルダは、表にないファイルが 0
 });
 
 test('写真/、照合の記録/、照合の下書きのファイルを結果のフォルダに置くと、表にないファイルとして終了コード 1', () => {
-  for (const extra of [['写真', '1-375.png'], ['照合の記録', 'まとめた指摘.json'], ['DESIGN.mdの決定の記録.md'], ['写真', '1-1440.png']]) {
+  for (const extra of [['写真', '1-375.png'], ['照合の記録', 'まとめた指摘.json'], ['DESIGN.mdの決定の記録.json'], ['写真', '1-1440.png']]) {
     const s = setup();
     touch(s.results, ...extra);
     const r = run(s);

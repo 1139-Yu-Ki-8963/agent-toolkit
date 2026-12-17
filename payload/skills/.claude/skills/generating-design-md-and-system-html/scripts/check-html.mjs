@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めていない部品と外の仕組みの CSS で決まる部品の点線の囲みが出て、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
+// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めた部品の実線の囲み(同じタグの最初の要素に 1 つ、「決めた: <役の名前>(<タグ> <まとまりの番号>、<決定の番号>、基本の作り <作りの名前>)」)と、決めていない部品と外の仕組みの CSS で決まる部品の点線の囲みが出て、見本の画面に描けない決めた部品が説明の段落(data-screen-not-drawn)に挙がり、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
-// 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html
+// 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は 6 つの点がすべて合格。1 は合わない点がある(スキルの誤り)。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
@@ -13,7 +13,8 @@ import { readDesign } from './read-design-md.mjs';
 import { parseDecisions } from './read-decisions.mjs';
 import { flatten, esc } from './build-html.mjs';
 import { findInputs, InputStop } from './find-inputs.mjs';
-import { AI_ATTRS, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, partState, standardTag, varName } from './sample-screen.mjs';
+import { parseBuild } from './sample-parts.mjs';
+import { AI_ATTRS, MARK_DECIDED, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, decidedMarkText, partState, standardTag, undrawnParts, varName } from './sample-screen.mjs';
 
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
@@ -48,7 +49,7 @@ export function checkScreen(html, project) {
   const m = html.match(/<iframe class="screen"[^>]*data-sample-screen srcdoc="([^"]*)"/);
   if (!m) { out.push('見本の画面の iframe がない'); return out; }
   const doc = unesc(m[1]);
-  const decisionPath = path.join(project, 'DESIGN.mdの決定の記録.md');
+  const decisionPath = path.join(project, 'DESIGN.mdの決定の記録.json');
   const { values, parts } = fs.existsSync(decisionPath) ? parseDecisions(fs.readFileSync(decisionPath, 'utf8')) : { values: [], parts: [] };
   for (const d of values) if (!doc.includes(`${varName(d.token)}:${String(d.value).replace(/[;{}<>\\]/g, '')}`)) out.push(`決めた値 ${d.token}(${d.value})が見本の画面にない`);
   for (const d of values) if (TOKEN_USES.some(([t]) => t === d.token) && !doc.includes(`var(${varName(d.token)},`)) out.push(`決めた値 ${d.token} を、見本の画面の CSS が使っていない`);
@@ -61,11 +62,11 @@ export function checkScreen(html, project) {
     if (!part && e.state !== MARK_UNDECIDED) out.push(`役 ${e.role} は基本の作りを持つ部品がないのに、状態が「${e.state}」である`);
     if (part) {
       if (e.part !== part.id) { out.push(`役 ${e.role} が部品 ${part.id} の基本の作りで描かれていない`); continue; }
-      const base = part.builds.find((b) => b.kind === '基本').build.split('.').slice(1);
+      const base = parseBuild(part.builds.find((b) => b.kind === '基本').build).classes;
       if (!base.every((c) => e.classes.includes(c))) out.push(`役 ${e.role} のクラスが基本の作り ${part.builds.find((b) => b.kind === '基本').build} と違う`);
     }
   }
-  for (const state of new Set(elements.map((e) => e.state))) if (state !== '決めた' && !marks.has(state)) out.push(`状態「${state}」の部品に点線の囲みが出ていない`);
+  for (const state of new Set(elements.map((e) => e.state))) if (!marks.has(state)) out.push(`状態「${state}」の部品に${state === MARK_DECIDED ? '実線' : '点線'}の囲みが出ていない`);
   const template = fs.readFileSync(SCREEN_FILE, 'utf8');
   const wanted = [...template.matchAll(/\{\{(?:open:)?([a-z-]+)[|}]/g)].map((x) => x[1]);
   for (const role of new Set(wanted)) {
@@ -75,6 +76,19 @@ export function checkScreen(html, project) {
   }
   // HTML の data-ds-state は信じず、入力から状態を決め直して、属性を確かめる。
   const { inventory } = findInputs(project);
+  // 状態が「決めた」の部品の印は、同じタグの最初の要素に 1 つずつあり、書く文は決めた部品の中身から作る文と同じである。
+  const wantMarks = [];
+  for (const std of new Set(Object.values(ROLES).map((r) => r.tag))) {
+    const s = partState(std, parts, inventory);
+    if (s.state === MARK_DECIDED) wantMarks.push(decidedMarkText(Object.values(ROLES).find((r) => r.tag === std), s.part, s.build));
+  }
+  const gotMarks = [...doc.matchAll(/<span class="ds-mark" data-ds-mark="決めた">([^<]*)<\/span>/g)].map((x) => unesc(x[1]));
+  for (const w of wantMarks) if (gotMarks.filter((g) => g === w).length !== 1) out.push(`「決めた」の印「${w}」が見本の画面に ${gotMarks.filter((g) => g === w).length} 個ある(1 個であるべき)`);
+  for (const g of gotMarks) if (!wantMarks.includes(g)) out.push(`「決めた」の印「${g}」が、決めた部品の中身と合わない`);
+  // 見本の画面の部品の役に当たらない決めた部品は、説明の段落に挙がる。
+  const notDrawn = html.match(/<p data-screen-not-drawn>([^<]*)<\/p>/)?.[1];
+  const wantNotDrawn = `見本の画面に描けない決めた部品: ${undrawnParts(parts).map((p) => `${p.tag} ${p.group}(${p.id})`).join('、') || 'なし'}`;
+  if (notDrawn === undefined || unesc(notDrawn) !== wantNotDrawn) out.push(`見本の画面の説明の段落(data-screen-not-drawn)が「${wantNotDrawn}」でない(今の文: ${notDrawn === undefined ? '段落なし' : unesc(notDrawn)})`);
   for (const e of elements) {
     const std = ROLES[e.role]?.tag;
     if (!std) continue;
@@ -103,7 +117,7 @@ export function checkHtml(html, project) {
     for (const n of names) if (!s.includes(`data-token="${esc(`${key}.${n}`)}"`)) problems.push(`トークン ${key}.${n} が章 ${id} にない`);
   }
 
-  const decisionPath = path.join(project, 'DESIGN.mdの決定の記録.md');
+  const decisionPath = path.join(project, 'DESIGN.mdの決定の記録.json');
   const parts = fs.existsSync(decisionPath) ? parseDecisions(fs.readFileSync(decisionPath, 'utf8')).parts : [];
   for (const p of parts) for (const b of p.builds) {
     const n = html.split(`data-build-id="${esc(`${p.id}|${b.build}`)}"`).length - 1;

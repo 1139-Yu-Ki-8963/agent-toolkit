@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// 目的: check-written-files.mjs が、書いたファイルの有無、.md のリンク先の有無、禁止語(textlint がある環境とない環境)を確かめ、合わないファイルのパスと検査の名前を標準エラーの「理由: 」の行に出して終了コード 1 で終わることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の check-written-files.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { brokenLinks } from '../check-written-files.mjs';
+
+const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-written-files.mjs');
+const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'test-check-written-files-'));
+after(() => fs.rmSync(D, { recursive: true, force: true }));
+const NONE = { TEXTLINT_JS: path.join(D, 'ない.js'), TEXTLINT_DIR: path.join(D, 'ない') };
+const run = (args, env = NONE) => spawnSync(process.execPath, [S, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+
+test('リンク先がある .md と、リンクのない .md は合格し、textlint がないときは禁止語の検査を飛ばしたことを標準エラーに出す', () => {
+  fs.writeFileSync(path.join(D, 'a.md'), '# 題\n\n[別の文書](b.md#章)と[外](https://example.com/x)と[絶対](/x)と[電話](tel:0000)\n');
+  fs.writeFileSync(path.join(D, 'b.md'), '本文\n');
+  const r = run([path.join(D, 'a.md')]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /検査を飛ばした: .*checkBannedWords/);
+  assert.equal(JSON.parse(r.stdout).飛ばした検査.length, 1);
+});
+
+test('リンク先のファイルがない .md は、ファイルのパスと検査の名前を持つ理由の行を出して終了コード 1 で終わる', () => {
+  const f = path.join(D, 'c.md');
+  fs.writeFileSync(f, '[ない](ない%20ファイル.md)\n');
+  const r = run([f]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, new RegExp(`^(?:検査を飛ばした: .*\\n)?理由: ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} の検査「checkLinks」`));
+  assert.match(r.stderr, /ユーザーが次にすること: /);
+  assert.deepEqual(brokenLinks('[x](y.md) [z](#a) [w](http://example.com)', path.join(D, 'q.md')), ['y.md']);
+});
+
+test('書く先のファイルがないときは、終了コード 1 で終わる', () => {
+  const r = run([path.join(D, 'ない.md')]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /検査「書く先のファイルがある」/);
+});
+
+test('textlint と辞書があるときは、textlint の終了コードで禁止語の合否を決める', () => {
+  const dir = path.join(D, 'tl');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.textlintrc.json'), '{}\n');
+  fs.writeFileSync(path.join(dir, 'ai-words-dict.json'), '{"entries":[]}\n');
+  // 偽の textlint: 対象のファイルに「禁止」の語があるときだけ、標準出力に指摘を出して終了コード 1 で終わる。
+  const fake = path.join(dir, 'fake-textlint.js');
+  fs.writeFileSync(fake, "const t = require('fs').readFileSync(process.argv.at(-1), 'utf8'); if (t.includes('禁止')) { console.log('禁止語がある'); process.exit(1); }\n");
+  const env = { TEXTLINT_JS: fake, TEXTLINT_DIR: dir };
+  fs.writeFileSync(path.join(D, 'ok.md'), '普通の文\n');
+  fs.writeFileSync(path.join(D, 'ng.md'), '禁止の語\n');
+  const ok = run([path.join(D, 'ok.md')], env);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).飛ばした検査.length, 0);
+  const ng = run([path.join(D, 'ng.md')], env);
+  assert.equal(ng.status, 1);
+  assert.match(ng.stderr, /検査「checkBannedWords」/);
+});
+
+test('.md でないファイルは、ファイルの有無だけを確かめる。引数がないときは終了コード 2 で終わる', () => {
+  fs.writeFileSync(path.join(D, 'd.html'), '<a href="ない.md">x</a>[x](ない.md)\n');
+  assert.equal(run([path.join(D, 'd.html')]).status, 0);
+  const r = run([]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
+});

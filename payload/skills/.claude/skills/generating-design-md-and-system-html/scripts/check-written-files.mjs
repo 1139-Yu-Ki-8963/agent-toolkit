@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// 目的: step 5-4 で、スクリプトが最終の置き場に直接書いた DESIGN.md を確かめる。ファイルを書くツールに掛かる hook は、スクリプトが書くファイルには動かないので、hook が確かめている中身を、このスクリプトが確かめる。確かめる中身は、書く先のパスにファイルがあること、パスが .md で終わるファイルのリンク先のファイルがあること(hook の検査 checkLinks)、パスが .md で終わるファイルが禁止語の辞書 ai-words-dict.json の語を持たないこと(hook の検査 checkBannedWords。textlint か辞書がない環境では、検査を飛ばしたことを標準エラーに出して続ける)
+// 引数: "<書いたファイルのパス>"(1 つ以上)。環境変数 TEXTLINT_JS は textlint.js のパス、TEXTLINT_DIR は .textlintrc.json と ai-words-dict.json を置くフォルダ(TEXTLINT_DIR を決めないときは、禁止語の検査を飛ばす。TEXTLINT_JS を決めないときは、textlint の標準の置き場を使う)
+// 読むもの: 引数のファイル、そのファイルのリンク先のファイルの有無、textlint と辞書(あるときだけ)
+// 書くもの: なし(標準出力に {"確かめたファイル", "飛ばした検査"} の 1 行の JSON。確かめに合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 終了コード: 0 はすべて合格。1 は合わないファイルがある。2 は呼び出しの誤り
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// hook の検査 checkLinks と同じ中身。角括弧の文字列に丸括弧のリンク先を続けた形のうち、リンク先から「#」以降を除いた値が、空でなく、「<英字>:」で始まらず、「/」で始まらないものを、そのファイルのフォルダからの相対パスとして確かめる。
+export function brokenLinks(text, file) {
+  const broken = [];
+  for (const m of text.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    const target = m[1].split('#')[0];
+    if (target === '' || /^[a-z]+:/i.test(target) || target.startsWith('/')) continue;
+    let decoded = target;
+    try { decoded = decodeURI(target); } catch { decoded = target; }
+    if (!fs.existsSync(path.resolve(path.dirname(file), decoded))) broken.push(m[1]);
+  }
+  return broken;
+}
+
+// hook の検査 checkBannedWords と同じ中身。textlint と辞書がないときは、null を返す。
+export function bannedWords(file, env = process.env) {
+  const bin = env.TEXTLINT_JS || '/run/current-system/sw/share/textlint/node_modules/textlint/bin/textlint.js';
+  const dir = env.TEXTLINT_DIR;
+  if (!dir) return null;
+  const rc = path.join(dir, '.textlintrc.json');
+  if (!fs.existsSync(bin) || !fs.existsSync(rc) || !fs.existsSync(path.join(dir, 'ai-words-dict.json'))) return null;
+  const r = spawnSync(process.execPath, [bin, '--config', rc, file], { encoding: 'utf8', cwd: dir });
+  return r.status === 0 ? '' : `${r.stdout}${r.stderr}`.trim();
+}
+
+export function checkFiles(files, env = process.env) {
+  const problems = [];
+  const skipped = [];
+  for (const file of files) {
+    if (!fs.existsSync(file)) { problems.push(`${file} の検査「書く先のファイルがある」に合わない(ファイルがない)`); continue; }
+    if (!file.endsWith('.md')) continue;
+    const broken = brokenLinks(fs.readFileSync(file, 'utf8'), file);
+    if (broken.length > 0) problems.push(`${file} の検査「checkLinks」に合わない(リンク先のファイルがない: ${broken.join('、')})`);
+    const words = bannedWords(file, env);
+    if (words === null) skipped.push(`${file} の検査「checkBannedWords」(textlint か禁止語の辞書がない)`);
+    else if (words !== '') problems.push(`${file} の検査「checkBannedWords」に合わない(${words.split('\n').slice(0, 3).join(' / ')})`);
+  }
+  return { problems, skipped };
+}
+
+function main(argv) {
+  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  if (argv.length < 1 || argv.some((a) => !a)) return stop(2, 'check-written-files.mjs に、書いたファイルのパスが渡されていない。', 'node "<SKILL.md があるフォルダ>/scripts/check-written-files.mjs" "<書いたファイルのパス>" の形で、もう一度実行する。');
+  const { problems, skipped } = checkFiles(argv.map((a) => path.resolve(a)));
+  for (const s of skipped) process.stderr.write(`検査を飛ばした: ${s}\n`);
+  if (problems.length > 0) return stop(1, `${problems.join('。')}。`, '指摘のファイルのパスと検査の名前を、スキルを直す人に伝え、スキルを直してから、もう一度実行する。');
+  process.stdout.write(`${JSON.stringify({ 確かめたファイル: argv.map((a) => path.resolve(a)), 飛ばした検査: skipped })}\n`);
+  return 0;
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));

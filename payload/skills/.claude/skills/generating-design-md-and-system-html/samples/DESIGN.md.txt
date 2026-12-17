@@ -66,7 +66,21 @@ omitted:
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<button class="btn">`
-- 違反の例: `<button style="color:red">`
+- 違反の例: `<button class="btn" style="color:red">`
+
+### Components-03: input の部品 G002 のうち、クラス `x-field` をすべて持つ要素は、`input[type=text].x-field`(基本) のどれかの作りにする
+- 出典: S3 「D4: input の部品 G002」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: `<input type="text" class="x-field">`
+- 違反の例: `<input type="text" class="x-field" style="color:red">`
+
+### Components-04: x-widget の部品 G003 のうち、クラス `wide` をすべて持つ要素は、`x-widget[type=text].wide`(基本) のどれかの作りにする
+- 出典: S3 「D5: x-widget の部品 G003」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: `<x-widget type="text" class="wide">`
+- 違反の例: `<x-widget type="text" class="wide" style="color:red">`
 
 ## Accessibility
 
@@ -76,4 +90,4 @@ omitted:
 
 - S1: ボタン(場所: docs/button.md、version: 0aa0c1708ede536c26e33574672d4935d73aa712b266e11558571764c28f0f78)
 - S2: 色(場所: docs/color.md、version: 919ec1ee6c22a65710179fc466a30e8271a3b82ff177deca39a82285fc09b44c)
-- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.md、version: e027d1ce093da497df0a104b80571a8f7cf66485350ba83facfebb850e3d77ac)
+- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: 1d8dbfcfbfdf806db21d362de99e67b8da74f63546dc7302e013c9aaf547c5a8)

@@ -19,7 +19,7 @@ const TOOLS = path.join(HERE, '..', '..', '.tools');
 const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-run-checks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const RECORD = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.md'), 'utf8');
+const RECORD = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
 
 function setup(name, existing = null) {
   const project = path.join(D, name);
@@ -27,7 +27,7 @@ function setup(name, existing = null) {
   fs.mkdirSync(project, { recursive: true });
   fs.mkdirSync(tmp, { recursive: true });
   writeFixture(project);
-  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), RECORD);
+  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), RECORD);
   if (existing) fs.writeFileSync(path.join(project, 'DESIGN.md'), existing);
   run(project, tmp);
   return { project, tmp };

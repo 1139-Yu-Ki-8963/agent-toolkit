@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.mdの決定の記録.md を読んで決めた形に合うかを確かめ、名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、ファイルごとの sha256 が今の画面のファイルと合うかと、画面のファイルが追加されたり消えたりしていないかと、画面の見た目の現状調査結果.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスがプロジェクトの中にあるかを確かめる。決定の記録がないときは、generating-design-decision-record を先に流す案内で、sha256 が合わないときと、画面のファイルが追加されたか消えたときは、reporting-repository-design-inventory を流し直す案内で止まる。step 4-1 も、同じ関数 findInputs を使う
+// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.mdの決定の記録.json を読んで決めた形に合うかを確かめ、名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、ファイルごとの sha256 が今の画面のファイルと合うかと、画面のファイルが追加されたり消えたりしていないかと、画面の見た目の現状調査結果.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスがプロジェクトの中にあるかを確かめる。決定の記録がないときは、generating-design-decision-record を先に流す案内で、sha256 が合わないときと、画面のファイルが追加されたか消えたときは、reporting-repository-design-inventory を流し直す案内で止まる。step 4-1 も、同じ関数 findInputs を使う
 // 引数: "<プロジェクトのフォルダ>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.md、<プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイルと css
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイルと css
 // 書くもの: なし(標準出力に {"決定の記録", "画面の見た目の現状調査結果.json", "css"(パスの配列), "版"(2 つのファイルの sha256 の先頭 12 桁)} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は決めた。1 は決定の記録か画面の見た目の現状調査結果がないか読めない、決定の記録が決めた形と合わない、画面の見た目の現状調査結果の sha256 が今のファイルと違う、画面のファイルが追加されたか消えた、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤り
 import crypto from 'node:crypto';
@@ -68,7 +68,7 @@ export function findCss(project, from, to) {
 
 // プロジェクトのフォルダから入力を決める。決められないときは InputStop を投げる。
 export function findInputs(project) {
-  const recordPath = path.join(project, 'DESIGN.mdの決定の記録.md');
+  const recordPath = path.join(project, 'DESIGN.mdの決定の記録.json');
   if (!fs.existsSync(recordPath)) throw new InputStop(`決定の記録 ${slash(recordPath)} がない。`, DECIDE_FIRST);
   const problems = recordProblems(parseRecord(fs.readFileSync(recordPath, 'utf8')));
   if (problems.length > 0) throw new InputStop(`決定の記録 ${slash(recordPath)} が、決めた形と合わない(${problems.slice(0, 3).join('。')})。`, DECIDE_FIRST);

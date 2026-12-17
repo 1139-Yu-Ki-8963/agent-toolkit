@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: build-design-md.mjs が、決定の記録から DESIGN.md の下書きを、既にある DESIGN.md の行を変えずに組み立てることを確かめる。DESIGN.md がないとき、front matter のトークンの形の DESIGN.md があるとき(値の決定の優先、食い違うトークン、同じ値で名前が違うトークン、版更新と消す規則と置き換える規則)、前の版の形の DESIGN.md があるとき、雛形を使うとき(番号の振り直しと出典の振り直し)、記録のあとに DESIGN.md が変わったとき、同じ記録から作った DESIGN.md があるとき
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-design-md.mjs と decision-record.mjs、tests/sample/決定の記録.md
+// 読むもの: 1 つ上の build-design-md.mjs と decision-record.mjs、tests/sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -11,19 +11,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, sha256, Stop } from '../build-design-md.mjs';
-import { parseRecord, recordProblems, renderChapters, renderRule, PREFIXES } from '../decision-record.mjs';
+import { parseRecord, recordProblems, renderRecord, renderRule, PREFIXES } from '../decision-record.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SAMPLE = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.md'), 'utf8');
+const SAMPLE = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-build-design-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 
 const zero = () => Object.fromEntries(PREFIXES.map((p) => [p, 0]));
-// 決定の記録の全文を、章の組み立ての部品で作る。値と部品の行は、引数の文を使う。
-function record({ values = [], parts = [], project, sources, existing, tokens = [], rules = [], removed = [], excluded = [], sentences = [], template = null, max }) {
-  const data = { project, sources, existing, tokens, rules, removed, excluded, sentences, template, max: { ...zero(), ...max } };
-  return `# DESIGN.mdの決定の記録\n\n## 値\n\n${values.join('\n')}\n\n## 部品\n\n${parts.join('\n')}\n\n${renderChapters(data)}`;
+// 決定の記録の JSON の全文を、データから作る。
+function record({ values = [], parts = [], project, sources, existing, tokens = [], rules = [], removed = [], excluded = [], template = null, max }) {
+  return renderRecord({ values, parts, project, sources, existing, tokens, rules, removed, excluded, template, max: { ...zero(), ...max } });
 }
+const build1 = (name, kind) => ({ build: name, tag: name.match(/^[^.[]+/)[0], attr: null, classes: name.split('.').slice(1), kind, moved: false });
 const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
 
 test('DESIGN.md がないときは、記録のサンプルから、10 個の節と出典と値を持つ下書きになる', () => {
@@ -33,9 +33,12 @@ test('DESIGN.md がないときは、記録のサンプルから、10 個の節�
   assert.match(r.text, /\ncolors:\n  primary: "#1A5FB4"\n  on-primary: "#FFFFFF"\n  text: "#1A1A1C"\n/);
   const heads = r.text.split('\n').filter((l) => l.startsWith('## '));
   assert.deepEqual(heads, ['## Overview', '## Colors', '## Typography', '## Layout', '## Elevation & Depth', '## Shapes', '## Motion', '## Components', '## Accessibility', '## Sources']);
-  assert.match(r.text, /- S3: DESIGN.mdの決定の記録\(場所: DESIGN.mdの決定の記録.md、version: [0-9a-f]{64}\)/);
-  assert.equal(r.report.規則の件数, 3);
+  assert.match(r.text, /- S3: DESIGN.mdの決定の記録\(場所: DESIGN.mdの決定の記録.json、version: [0-9a-f]{64}\)/);
+  assert.equal(r.report.規則の件数, 5);
   assert.match(r.text, /### Components-02: button の部品 G001 は、対象を/);
+  // 種類の属性を持つ部品の規則は、作りの名前に [type=値] を持つ。出典の行は、ファイルが null のときパスを持たない。
+  assert.match(r.text, /### Components-04: x-widget の部品 G003 のうち、クラス `wide` をすべて持つ要素は、`x-widget\[type=text\].wide`\(基本\) のどれかの作りにする\n- 出典: S3 「D5: x-widget の部品 G003」\n/);
+  assert.match(r.text, /### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S2 「本文のテキストには、Sumi-900 を使用します。」\n/);
 });
 
 test('同じ記録から作った DESIGN.md があるときは、書き換えない', () => {
@@ -86,21 +89,21 @@ components:
 ## Sources
 
 - S1: 色(場所: docs/color.md、version: aaaa)
-- S2: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.md、version: oldrecord)
+- S2: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: oldrecord)
 `;
 
 function existingRecord(extra = {}) {
   const sources = [
     { id: 'S1', title: '色', location: 'docs/color.md', version: 'bbbb', state: '版更新' },
-    { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.md', version: 'なし', state: '決定の記録' },
+    { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
     ...(extra.template ? [{ id: 'S3', title: 'デジタル庁デザインシステム', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', state: '雛形を使う' }] : []),
   ];
   return record({
-    values: ['- D1: 主の色(colors.primary)は `#1A5FB4` とする。根拠: css/a.css:1 `.a{color:#1A5FB4}`(使われた回数 2)。決めた日: 2026-12-04。'],
-    parts: ['- D2: button の部品 G001は、`button.btn`(基本)、`button.btn.btn-small`(変種) のどれかの作りにしなければならない(画面専用: なし、使わない: なし)。根拠: a.html:1 `<button class="btn">`。決めた日: 2026-12-04。'],
+    values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueId: 'V001', evidence: { file: 'css/a.css', line: 1, quote: '.a{color:#1A5FB4}' }, count: 2, date: '2026-12-04' }],
+    parts: [{ id: 'D2', tag: 'button', group: 'G001', builds: [build1('button.btn', '基本'), build1('button.btn.btn-small', '変種')], evidence: { file: 'a.html', line: 1, quote: '<button class="btn">' }, date: '2026-12-04' }],
     project: { name: 'shop-app', description: 'ショップの画面', overview: [] },
     sources,
-    existing: { form: 'front matter のトークンの形', sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa' }, { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.md', version: 'oldrecord' }], max: { ...zero(), Colors: 2 }, sha256: sha256(EXISTING) },
+    existing: { form: 'front matter のトークンの形', sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa' }, { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'oldrecord' }], max: { ...zero(), Colors: 2 }, sha256: sha256(EXISTING) },
     tokens: [
       { name: 'colors.text', value: '#222222', source: 'S1', file: '', quote: '本文は墨色' },
       { name: 'colors.surface', value: '#FFFFFF', source: 'S1', file: '', quote: '背景は白' },
@@ -116,7 +119,6 @@ function existingRecord(extra = {}) {
       rule({ prefix: 'Components', number: 1, text: 'button の部品 G001 のうち、クラス `btn` をすべて持つ要素は、`button.btn`(基本)、`button.btn.btn-small`(変種) のどれかの作りにする', source: 'S2', quote: 'D2: button の部品 G001', pass: '`<button class="btn">`', fail: '`<button style="color:red">`', origin: '部品の決定 D2' }),
     ],
     removed: ['Colors-02'],
-    sentences: [{ kind: '規則', label: 'color.md:3', quote: '本文は墨色にする。', where: 'Colors-01' }, { kind: '規則', label: 'color.md:4', quote: '背景は白にする。', where: 'Colors-03' }],
     max: { Colors: 3, Components: 1 },
     ...extra,
   });
@@ -146,7 +148,7 @@ test('front matter のトークンの形の DESIGN.md には、既にある行�
   // 既にある説明の文は残り、出典は版更新と記録の version になる
   assert.match(t, /\n既にある説明の文。\n/);
   assert.match(t, /- S1: 色\(場所: docs\/color.md、version: bbbb\)/);
-  assert.match(t, new RegExp(`- S2: DESIGN.mdの決定の記録\\(場所: DESIGN.mdの決定の記録.md、version: ${sha256(existingRecord())}\\)`));
+  assert.match(t, new RegExp(`- S2: DESIGN.mdの決定の記録\\(場所: DESIGN.mdの決定の記録.json、version: ${sha256(existingRecord())}\\)`));
 });
 
 test('既にある行は、置き換えと消しの指示の行を除いて、1 字も変わらず順に残る', () => {
@@ -162,7 +164,7 @@ test('記録のあとに DESIGN.md が変わっていたときは、止まる', 
 });
 
 test('記録の形が違うときは、止まる', () => {
-  assert.throws(() => build({ recordText: SAMPLE.replace('### Colors-01', '### Colors-1'), existingText: null, templateText: null }), (e) => e instanceof Stop && /決めた形と合わない/.test(e.reason));
+  assert.throws(() => build({ recordText: SAMPLE.replace('"見出し": "Colors-01"', '"見出し": "Colors-1"'), existingText: null, templateText: null }), (e) => e instanceof Stop && /決めた形と合わない/.test(e.reason));
 });
 
 test('雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', () => {
@@ -207,7 +209,7 @@ colors:
 `;
   const text = record({
     project: { name: 'old-app', description: '古い画面', overview: [] },
-    sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa', state: '作り直さない' }, { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.md', version: 'なし', state: '決定の記録' }],
+    sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa', state: '作り直さない' }, { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' }],
     existing: { form: '前の版の形', sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa' }], max: { ...zero(), Colors: 1 }, sha256: sha256(old) },
     max: { Colors: 1 },
   });
@@ -226,7 +228,7 @@ test('コマンドは、下書きと組み立ての記録を一時フォルダ�
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(project, { recursive: true });
   fs.mkdirSync(tmp, { recursive: true });
-  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), SAMPLE);
+  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), SAMPLE);
   const S = path.join(HERE, '..', 'build-design-md.mjs');
   const a = spawnSync(process.execPath, [S, project, tmp], { encoding: 'utf8' });
   assert.equal(a.status, 0, a.stderr);
@@ -236,7 +238,7 @@ test('コマンドは、下書きと組み立ての記録を一時フォルダ�
   fs.copyFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), path.join(project, 'DESIGN.md'));
   const b = spawnSync(process.execPath, [S, project, tmp], { encoding: 'utf8' });
   assert.equal(b.status, 3, b.stderr);
-  fs.rmSync(path.join(project, 'DESIGN.mdの決定の記録.md'));
+  fs.rmSync(path.join(project, 'DESIGN.mdの決定の記録.json'));
   const c = spawnSync(process.execPath, [S, project, tmp], { encoding: 'utf8' });
   assert.equal(c.status, 1);
   assert.match(c.stderr, /^理由: /);

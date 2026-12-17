@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
+// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めた部品も、同じタグの最初の要素の横に「決めた」の実線の囲みを置き、見本の画面の部品の役に当たらない決めた部品は、undrawnParts が挙げる。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
 // 引数: なし(部品。実行しない)
 // 読むもの: スキルの assets/見本の画面.html
 // 書くもの: なし
@@ -13,6 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SCREEN_FILE = path.join(HERE, '..', 'assets', '見本の画面.html');
 export const MARK_UNDECIDED = '決めていない';
 export const MARK_EXTERNAL = '見た目は外の仕組みの CSS で決まる';
+export const MARK_DECIDED = '決めた';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // AI が HTML を読んで部品の状態を見分けるための属性。値は部品の名前(TAG_NAMES)。決めた部品には付けない。
 export const AI_ATTRS = { [MARK_UNDECIDED]: 'data-undecided', [MARK_EXTERNAL]: 'data-external-style' };
@@ -82,6 +83,7 @@ export function baseCss() {
 :where(.ds-message){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.error', '#d1d5db')};border-radius:${v('rounded.md', '2px')};box-shadow:${v('elevation.sm', 'none')}}
 .ds-mark{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #6b7280;background:#f3f4f6;color:#374151;font:12px/1.6 sans-serif;overflow-wrap:anywhere}
 @media (max-width:480px){:where(th,td){padding:4px;overflow-wrap:anywhere}}
+.ds-mark[data-ds-mark="決めた"]{border:1px solid #15803d;background:#f0fdf4;color:#14532d}
 .ds-mark-row{margin:4px 0}
 .ds-stack{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
 `;
@@ -98,6 +100,15 @@ function partFor(std, parts) {
     .filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本'))
     .sort((a, b) => Number(a.group.slice(1)) - Number(b.group.slice(1)))[0] ?? null;
 }
+
+// 見本の画面の部品の役に当たらない決めた部品(基本の作りを持つ部品のうち、どの役にも使われない部品。同じタグの対応先に 2 つ以上のまとまりがあるときの、まとまりの番号が大きい部品も含む)。
+export function undrawnParts(parts) {
+  const drawn = new Set([...new Set(Object.values(ROLES).map((r) => r.tag))].map((std) => partFor(std, parts)?.id).filter(Boolean));
+  return parts.filter((p) => p.builds.some((b) => b.kind === '基本') && !drawn.has(p.id));
+}
+
+// 部品の「決めた」の印に書く文。
+export const decidedMarkText = (spec, part, build) => `${MARK_DECIDED}: ${TAG_NAMES[spec.tag]}(${part.tag} ${part.group}、${part.id}、基本の作り ${build.build})`;
 
 // 標準のタグの部品の状態を、決定の記録の部品と画面の見た目の現状調査結果から決める。描くときと確かめるときで同じ決め方を使う。
 export function partState(std, parts, inventory) {
@@ -134,9 +145,10 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
     slots.push({ role, tag: spec.tag, state: d.state, part: d.part?.id ?? null, build: d.build?.build ?? null });
     // 点線の囲みは、同じタグの最初の部品だけに付ける。
     const key = `${spec.tag}|${d.state}`;
-    const needMark = d.state !== '決めた' && !marked.has(key);
+    const needMark = !marked.has(key);
     if (needMark) marked.add(key);
-    const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(`${d.state}: ${TAG_NAMES[spec.tag]}`)}</span>` : '';
+    const markText = d.state === MARK_DECIDED ? decidedMarkText(spec, d.part, d.build) : `${d.state}: ${TAG_NAMES[spec.tag]}`;
+    const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(markText)}</span>` : '';
     return { tag, open: `<${tag}${cls}${attrText}${data}`, mark, spec };
   };
   // 幅いっぱいに並ぶ部品の点線の囲みは上の行に、ほかの部品の点線の囲みはすぐ横(表のセルは中)に置く。

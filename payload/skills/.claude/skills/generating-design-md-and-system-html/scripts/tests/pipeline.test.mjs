@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 既にある DESIGN.md があるプロジェクト(雛形なしと雛形あり)で、組み立て、検査、決まった直し方、検査し直し、DESIGN.md の書き出し、デザインシステムの HTML の作成と確かめを順に流し、終了コードと合否が SKILL.md の流れのとおりになることを確かめる。決めた値を指す既にある部品の色の比の warning は、既にある行を変えずに承認の材料へ回ることも確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のスクリプトの全部と、スキルの .tools/、tests/sample/決定の記録.md
+// 読むもの: 1 つ上のスクリプトの全部と、スキルの .tools/、tests/sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../build-design-md.mjs';
-import { PREFIXES, renderChapters } from '../decision-record.mjs';
+import { PREFIXES, renderRecord } from '../decision-record.mjs';
 import { writeFixture } from '../make-sample.mjs';
 import { checkHtml } from '../check-html.mjs';
 
@@ -64,7 +64,7 @@ function recordFor(template) {
   const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
   const sources = [
     { id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa', state: '作り直さない' },
-    { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.md', version: 'なし', state: '決定の記録' },
+    { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
     ...(template ? [{ id: 'S3', title: 'デジタル庁デザインシステム', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', state: '雛形を使う' }] : []),
   ];
   const data = {
@@ -75,11 +75,15 @@ function recordFor(template) {
     rules: [rule({ prefix: 'Components', number: 1, text: 'button の部品 G001 のうち、クラス `btn` をすべて持つ要素は、`button.btn`(基本)、`button.btn.btn-small`(変種) のどれかの作りにする', source: 'S2', quote: 'D2: button の部品 G001', pass: '`<button class="btn">`', fail: '`<button style="color:red">`', origin: '部品の決定 D2' })],
     removed: [],
     excluded: [],
-    sentences: [],
     template: template ? { state: '使う', source: 'S3', location: sources[2].location, version: sources[2].version } : null,
     max: { ...zero, Colors: 1, Components: 1 },
   };
-  return `# DESIGN.mdの決定の記録\n\n## 値\n\n- D1: 主の色(colors.primary)は \`#1A5FB4\` とする。根拠: css/main.css:2 \`.btn{background:#1A5FB4}\`(使われた回数 3)。決めた日: 2026-12-04。\n\n## 部品\n\n- D2: button の部品 G001は、\`button.btn\`(基本)、\`button.btn.btn-small\`(変種) のどのかの作りにしなければならない(画面専用: なし、使わない: なし)。根拠: src/order.html:1 \`<button class="btn">\`。決めた日: 2026-12-04。\n\n${renderChapters(data)}`.replace('のどのかの', 'のどれかの');
+  const b = (name, kind) => ({ build: name, tag: 'button', attr: null, classes: name.split('.').slice(1), kind, moved: false });
+  return renderRecord({
+    ...data,
+    values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueId: 'V001', evidence: { file: 'css/main.css', line: 2, quote: '.btn{background:#1A5FB4}' }, count: 3, date: '2026-12-04' }],
+    parts: [{ id: 'D2', tag: 'button', group: 'G001', builds: [b('button.btn', '基本'), b('button.btn.btn-small', '変種')], evidence: { file: 'src/order.html', line: 1, quote: '<button class="btn">' }, date: '2026-12-04' }],
+  });
 }
 
 for (const template of [false, true]) {
@@ -90,7 +94,7 @@ for (const template of [false, true]) {
     fs.mkdirSync(project, { recursive: true });
     writeFixture(project);
     fs.writeFileSync(path.join(project, 'DESIGN.md'), EXISTING);
-    fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), recordFor(template));
+    fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), recordFor(template));
     const args = ['--tools', TOOLS, '--tmp', tmp, '--project', project];
     const b0 = node('build-design-md.mjs', project, tmp);
     assert.equal(b0.status, 0, b0.stderr);

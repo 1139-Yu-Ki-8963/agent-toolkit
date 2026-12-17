@@ -23,7 +23,7 @@ test('見本を書き、HTML が確かめを通り、2 回書いても同じ中�
   const b = path.join(D, 'b');
   assert.equal(spawnSync(process.execPath, [S, a], { encoding: 'utf8' }).status, 0);
   assert.equal(spawnSync(process.execPath, [S, b], { encoding: 'utf8' }).status, 0);
-  for (const f of ['DESIGN.md', 'DESIGN.mdの決定の記録.md']) assert.equal(fs.readFileSync(path.join(a, 'sample-project', f), 'utf8'), fs.readFileSync(path.join(b, 'sample-project', f), 'utf8'));
+  for (const f of ['DESIGN.md', 'DESIGN.mdの決定の記録.json']) assert.equal(fs.readFileSync(path.join(a, 'sample-project', f), 'utf8'), fs.readFileSync(path.join(b, 'sample-project', f), 'utf8'));
   assert.equal(fs.readFileSync(html(a), 'utf8'), fs.readFileSync(html(b), 'utf8'));
   assert.deepEqual(checkHtml(fs.readFileSync(html(a), 'utf8'), path.join(a, 'sample-project')), []);
   assert.equal(fs.readFileSync(path.join(path.dirname(html(a)), '.gitignore'), 'utf8'), '*\n');
