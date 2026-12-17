@@ -56,10 +56,10 @@ export function rejectedOf(candidates, sel) {
   return out;
 }
 
-// 選択の 値 の配列を、項目「役のキー」(値の使いみちのトークンの名前)ごとの、値の内容の番号の配列にする。
+// 選択の 値 の配列を、項目「値の使いみちのキー」(値の使いみちのトークンの名前)ごとの、値の内容の番号の配列にする。
 export function valuesByRole(sel) {
   const out = new Map();
-  for (const e of sel?.['値'] ?? []) out.set(e['役のキー'], [...(out.get(e['役のキー']) ?? []), e['値の内容の番号']]);
+  for (const e of sel?.['値'] ?? []) out.set(e['値の使いみちのキー'], [...(out.get(e['値の使いみちのキー']) ?? []), e['値の内容の番号']]);
   return out;
 }
 // 選択の 部品 の配列を、まとまりの内容の番号ごとの、部品の内容の番号と区分の対応にする。

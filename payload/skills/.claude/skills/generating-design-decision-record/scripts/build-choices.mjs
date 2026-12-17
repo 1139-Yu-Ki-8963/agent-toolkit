@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findInventory, InputStop } from './find-inventory.mjs';
-import { FORMS, shapeLines, writePlace } from './check-data.mjs';
+import { FORMS, shapeLinesMigrated, writePlace } from './check-data.mjs';
+import { migrateRecord, migrateSelection } from './read-decisions.mjs';
 import { applyPrevious, buildCandidates, canonical, fnv, sha64, CANDIDATES_NAME, CHOICE, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME, UNDECIDED } from './choices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,7 +34,7 @@ function collect() {
   document.querySelectorAll('[data-choice]').forEach(function (li) {
     var input = li.querySelector('input:checked');
     // 値の選びは、選んだ候補の値の内容の番号(v- で始まる)で持つ。段の値の使いみちは、選んだ値の件数だけ件を持つ。保留は件を持たない。
-    if (input.value !== '保留') input.value.split('+').forEach(function (n) { out['値'].push({ '役のキー': li.getAttribute('data-choice'), '値の内容の番号': n }); });
+    if (input.value !== '保留') input.value.split('+').forEach(function (n) { out['値'].push({ '値の使いみちのキー': li.getAttribute('data-choice'), '値の内容の番号': n }); });
   });
   document.querySelectorAll('[data-part]').forEach(function (li) {
     out['部品'].push({ 'まとまりの内容の番号': li.getAttribute('data-part'), '部品の内容の番号': li.getAttribute('data-variant'), '区分': li.querySelector('input:checked').value });
@@ -173,7 +174,7 @@ ${c.conflicts?.length ? `<section class="so-card"><h2 id="conflicts">食い違�
 // 前に保存した選択。この実行の結果のフォルダになければ、隣の結果のフォルダと既定の置き場の、名前が最も新しいものを読む。
 export function previousSelection(project, result) {
   // 形のファイルに合う選択だけを、初めの選択にする。
-  const parse = (dir) => { const file = path.join(dir, SELECTION_NAME); try { return shapeLines(FORMS.selection, file).length === 0 ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; } catch { return null; } };
+  const parse = (dir) => { const file = path.join(dir, SELECTION_NAME); try { return shapeLinesMigrated(FORMS.selection, file, migrateSelection).length === 0 ? migrateSelection(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; } catch { return null; } };
   const under = (dir) => { try { return fs.readdirSync(dir).map((name) => path.join(dir, name)); } catch { return []; } };
   // 無関係なフォルダを読まないように、ほかのフォルダは、名前が開始日時の形のものだけにする。
   const others = [...new Set([...under(path.dirname(path.resolve(result))), ...under(path.join(project, 'design-decision-results'))])].filter((d) => /^\d{4}-\d{2}-\d{2}-\d{4}/.test(path.basename(d))).sort((a, b) => (path.basename(a) < path.basename(b) ? 1 : -1));
@@ -185,7 +186,7 @@ export function build(project, tmp, result) {
   const { inventory, paths } = findInventory(project);
   const recordFile = path.join(project, RECORD_NAME);
   // 前の決定の記録は、読む直前に、形のファイルで確かめる。
-  const bad = fs.existsSync(recordFile) ? shapeLines(FORMS.record, recordFile) : [];
+  const bad = fs.existsSync(recordFile) ? shapeLinesMigrated(FORMS.record, recordFile, migrateRecord) : [];
   if (bad.length > 0) throw new InputStop(`既にある決定の記録 ${recordFile} が、形のファイルと合わない(${bad.slice(0, 5).join('。')})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
   const base = buildCandidates({ inventory, recordText: fs.existsSync(recordFile) ? fs.readFileSync(recordFile, 'utf8') : null, tmp });
   writePlace(tmp, paths['フォルダ']);

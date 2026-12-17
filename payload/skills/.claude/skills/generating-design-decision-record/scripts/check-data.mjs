@@ -5,6 +5,7 @@
 // 書くもの: なし
 // 終了コード: なし(外れの行の配列を返す)
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLinks, run as linksRun } from './check-links.mjs';
@@ -36,6 +37,18 @@ export function readPlace(tmp) {
 // JSON のファイルを、形のファイルで確かめる。外れの行(場所と直し方)の配列を返す。
 export function shapeLines(formName, file) {
   return shapeRun(referencePath(formName), file).lines;
+}
+
+// 前の版の JSON(前の決定の記録、前の決定の選択)を、形のファイルで確かめる。欄の名前を migrate(read-decisions.mjs の migrateRecord か migrateSelection)で読み替えた写しを一時フォルダに書いて確かめ、確かめたあとに消す。読めない JSON は、そのまま形のファイルで確かめる。
+export function shapeLinesMigrated(formName, file, migrate) {
+  let data;
+  try { data = migrate(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { return shapeLines(formName, file); }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-data-'));
+  try {
+    const copy = path.join(tmp, path.basename(file));
+    fs.writeFileSync(copy, JSON.stringify(data));
+    return shapeLines(formName, copy);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 // 画面の見た目の現状調査結果.json の、ファイル、行、引用を、プロジェクトのフォルダのファイルと突き合わせる。外れの行の配列を返す。

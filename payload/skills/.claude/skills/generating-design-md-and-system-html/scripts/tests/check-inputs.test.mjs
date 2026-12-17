@@ -136,3 +136,13 @@ test('build-design-md.mjs、run-checks.mjs、fix-draft.mjs は、読む直前の
   assert.equal(c.status, 1);
   assert.match(c.stderr, /^理由: 決定の記録 .*\/規則\/0\/重さ/);
 });
+
+test('前の版の欄「役割」を持つ決定の記録は、「値の使いみち」として読んで形を通し、新しい版の形のファイルそのものは、古い欄を受けない', { skip: AJV_SKIP }, () => {
+  const p = project();
+  // 前の版の欄の名前は、この試験の中だけで、読み替えの入力として書く。
+  edit(recFile(p), (j) => { j.値 = j.値.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k === '値の使いみち' ? '役割' : k, v]))); });
+  assert.deepEqual(problems(p), []);
+  assert.equal(inputStop(p), null);
+  const shape = spawnSync(process.execPath, [path.join(HERE, '..', 'check-shape.mjs'), path.join(HERE, '..', '..', 'references', 'DESIGN.mdの決定の記録.schema.json'), recFile(p)], { encoding: 'utf8' });
+  assert.equal(shape.status, 1);
+});

@@ -25,11 +25,11 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "役のキー",
+          "値の使いみちのキー",
           "値の内容の番号"
         ],
         "properties": {
-          "役のキー": {
+          "値の使いみちのキー": {
             "type": "string",
             "minLength": 1,
             "pattern": "^(?:colors|typography|rounded|spacing)(?:\\.[A-Za-z0-9_-]+)*$"
@@ -42,7 +42,7 @@
           }
         }
       },
-      "description": "項目「役のキー」(値の使いみちのトークンの名前)ごとに選んだ値。段(rounded、spacing)は、選んだ値の件数だけ件を持つ"
+      "description": "項目「値の使いみちのキー」(値の使いみちのトークンの名前)ごとに選んだ値。段(rounded、spacing)は、選んだ値の件数だけ件を持つ"
     },
     "部品": {
       "type": "array",

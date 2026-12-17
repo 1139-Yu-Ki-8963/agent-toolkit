@@ -7,10 +7,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDecisions } from './read-decisions.mjs';
+import { migrateRecord, parseDecisions } from './read-decisions.mjs';
 import { candidateOf, canonical, fnv, kindsByGroup, redoText, selectionProblems, sha64, targetsOf, valuesByRole, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
 import { latestApproval, readApprovals } from './approval-record.mjs';
-import { decisionLinkLines, FORMS, readPlace, shapeLines } from './check-data.mjs';
+import { decisionLinkLines, FORMS, readPlace, shapeLines, shapeLinesMigrated } from './check-data.mjs';
 import { componentRule, componentSource, frontTokensOf, parseRecord, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
 import { EXISTING_NAME } from './read-existing-design.mjs';
 import { isRejected, norm } from './check-extracted-rules.mjs';
@@ -36,7 +36,7 @@ export function buildRecord(candidates, sel, old, date) {
   const chosen = candidates.values.flatMap((v) => candidateOf(v, chosenValues.get(v.key))?.tokens ?? []);
   for (const { token, role, value, valueNumber, place, count } of chosen) {
     const prev = old.values.find((d) => d.token === token && !values.some((x) => x.id === d.id));
-    // 値と役割が変わらない決定は、決めた日と根拠を変えない。
+    // 値と値の使いみちが変わらない決定は、決めた日と根拠を変えない。
     const kept = prev && prev.value === value && prev.role === role;
     values.push(kept ? { ...prev, valueNumber } : { id: prev?.id ?? nextId(), role, token, value, valueNumber, evidence: evidence(place), count, date });
   }
@@ -201,7 +201,7 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   if (!approved || approved['選択の確かめの印'] !== sel['確かめの印']) throw new Stop(1, `承認の記録に、今の決定の候補(版 ${version.slice(0, 12)})と今の選択(確かめの印 ${sel['確かめの印']})の承認がない。`, redoText(result));
   const recordPath = path.join(project, RECORD_NAME);
   const oldText = fs.existsSync(recordPath) ? fs.readFileSync(recordPath, 'utf8') : null;
-  const oldShape = oldText === null ? [] : shapeLines(FORMS.record, recordPath);
+  const oldShape = oldText === null ? [] : shapeLinesMigrated(FORMS.record, recordPath, migrateRecord);
   if (oldShape.length > 0) throw new Stop(2, `既にある決定の記録 ${recordPath} が読めない(${oldShape[0]})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
   const old = oldText ? parseDecisions(oldText) : { values: [], parts: [], problems: [] };
   const r = buildRecord(candidates, sel, old, date);

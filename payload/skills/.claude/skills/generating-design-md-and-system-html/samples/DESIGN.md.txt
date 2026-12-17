@@ -90,4 +90,4 @@ omitted:
 
 - S1: ボタン(場所: docs/button.md、version: 0aa0c1708ede536c26e33574672d4935d73aa712b266e11558571764c28f0f78)
 - S2: 色(場所: docs/color.md、version: 919ec1ee6c22a65710179fc466a30e8271a3b82ff177deca39a82285fc09b44c)
-- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: f739b943a404cbf83a5f3050e66c0d1f1f7be7d9bcfe1f346128e0b904b31832)
+- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: 1dfa04da64da24536145bdc0fa2f80846b19bacbbab830f76929d1630597c9f3)

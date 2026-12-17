@@ -7,8 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDecisions } from './read-decisions.mjs';
-import { FORMS, shapeLines } from './check-data.mjs';
+import { migrateRecord, parseDecisions } from './read-decisions.mjs';
+import { FORMS, shapeLinesMigrated } from './check-data.mjs';
 import { RECORD_NAME } from './choices.mjs';
 
 function main(argv) {
@@ -18,7 +18,7 @@ function main(argv) {
   if (!fs.existsSync(file)) { process.stdout.write(JSON.stringify({ 記録: false, 値: 0, 部品: 0 }) + '\n'); return 0; }
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return stop(2, `${file} を読めない(${e.code ?? e.message})。`, 'そのファイルの権限を確かめてから、もう一度依頼する。'); }
-  const bad = shapeLines(FORMS.record, file);
+  const bad = shapeLinesMigrated(FORMS.record, file, migrateRecord);
   if (bad.length > 0) return stop(1, `${file} の ${bad.length} 件が、形のファイルと合わない(${bad[0].slice(0, 120)})。`, 'その項目を、標準エラーの直し方のとおりに直すか、前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
   const r = parseDecisions(text);
   process.stdout.write(JSON.stringify({ 記録: true, 値: r.values.length, 部品: r.parts.length }) + '\n');

@@ -23,6 +23,8 @@ body { font-family: "Noto Sans JP", sans-serif; font-size: 16px; line-height: 1.
 .btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }
 .card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); letter-spacing: 0.02em; background-image: url(img/bg.png); }
 p { color: #222; }
+html, body { background: #fafafa; }
+#app input.sample-readonly-text { background-color: #eeeeee; }
 `,
   'src/order.html': `<html>
 <head>

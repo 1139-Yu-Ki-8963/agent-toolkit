@@ -115,7 +115,7 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
 
   const sel = proposedSelection(s.tmp);
   // 値の選びは、値の内容の番号で持つ。
-  sel['値'] = [{ 役のキー: 'colors.border', 値の内容の番号: valueNumber('色', '#000000') }];
+  sel['値'] = [{ 値の使いみちのキー: 'colors.border', 値の内容の番号: valueNumber('色', '#000000') }];
   s.save(sel);
   const plan = s.run('2026-02-01');
   assert.equal(plan.status, 3, plan.stderr);
@@ -140,7 +140,7 @@ test('値の選びが、形に合わないときと、画面の見た目の現�
   s.choose();
   const n1 = valueNumber('色', '#1A5FB4');
   const n2 = valueNumber('色', '#FFFFFF');
-  for (const bad of ['1', [{ 役のキー: 'colors.primary', 値の内容の番号: 'v-ffffffffffffffff' }], [{ 役のキー: 'colors.primary', 値の内容の番号: n1 }, { 役のキー: 'colors.primary', 値の内容の番号: n2 }]]) {
+  for (const bad of ['1', [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: 'v-ffffffffffffffff' }], [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: n1 }, { 値の使いみちのキー: 'colors.primary', 値の内容の番号: n2 }]]) {
     const sel = proposedSelection(s.tmp);
     sel['値'] = bad;
     s.save(sel);

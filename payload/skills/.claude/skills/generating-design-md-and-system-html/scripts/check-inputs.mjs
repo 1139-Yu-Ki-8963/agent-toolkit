@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run as runShape } from './check-shape.mjs';
 import { checkLinks } from './check-links.mjs';
+import { migrateRecord } from './read-decisions.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, '..', 'references');
@@ -97,19 +98,31 @@ function buildProblems(record, inventory) {
   return out;
 }
 
+// 決定の記録を、形のファイルで確かめる。前の版の記録の欄「役割」は、「値の使いみち」に読み替えた写しを一時フォルダに書いて確かめ、確かめたあとに消す。JSON として読めない記録は、そのまま確かめる。
+function recordShapeOf(recordPath) {
+  const json = readJson(recordPath);
+  if (json === null) return runShape(FILES.recordShape, recordPath);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-inputs-record-'));
+  try {
+    const copy = path.join(tmp, path.basename(recordPath));
+    fs.writeFileSync(copy, JSON.stringify(migrateRecord(json)));
+    return runShape(FILES.recordShape, copy);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
 // プロジェクトの決定の記録と画面の見た目の現状調査結果を、形とつながりで確かめる。戻り値は { record: [...], inventory: [...] }(決定の記録そのものの外れと、画面の見た目の現状調査結果の外れ。決定の記録が画面の見た目の現状調査結果を指す外れは、inventory に入れる)。0 件なら、どちらも空の配列。
 // phase は、'shape'(形だけ)、'links'(形を通したものだけ、つながりと 3 つの確かめ)、'all'(両方)のどれか。つながりの確かめは、形が合わないファイルを読まない。
 export function verifyInputs(project, recordPath, inventory, phase = 'all') {
   const out = { record: [], inventory: [] };
   const shape = (schema, file) => runShape(schema, file);
-  const recordShape = shape(FILES.recordShape, recordPath);
+  const recordShape = recordShapeOf(recordPath);
   const invShape = shape(FILES.inventoryShape, inventory.file);
   if (phase !== 'links') {
     out.record.push(...recordShape.lines.map((l) => `決定の記録 ${l}`));
     out.inventory.push(...invShape.lines.map((l) => `画面の見た目の現状調査結果 ${l}`));
   }
   if (phase === 'shape') return out;
-  const record = recordShape.code === 0 ? readJson(recordPath) : null;
+  const record = recordShape.code === 0 ? migrateRecord(readJson(recordPath)) : null;
   const inv = invShape.code === 0 ? readJson(inventory.file) : null;
   if (record) {
     const want = readJson(FILES.recordShape)?.required ?? [];

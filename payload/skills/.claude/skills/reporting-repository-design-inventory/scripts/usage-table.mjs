@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 値の使いみちの表(assets/値の使いみちの表.json)を読み、画面の見た目の現状調査結果の値と部品を、その表で判定する部品(使われ方に当たるかの判定、値のそろえ方、使いみち 1 件の判定、関係する部品の判定、値の使いみちごとの見つかり方の組み立てと、見つかり方から作る推奨なしの理由)。調べるスキルと決めるスキルが、1 字も違わない写しで持つ。reporting-repository-design-inventory の collect-inventory.mjs、add-components.mjs、check-inventory.mjs と、generating-design-decision-record の choices.mjs が読み込む
+// 目的: 値の使いみちの表(assets/値の使いみちの表.json)を読み、画面の見た目の現状調査結果の値と部品を、その表で判定する部品(当たらないセレクタの形の判定、使われ方に当たるかの判定、値のそろえ方、使いみち 1 件の判定、関係する部品の判定、値の使いみちごとの見つかり方の組み立てと、見つかり方から作る推奨なしの理由)。調べるスキルと決めるスキルが、1 字も違わない写しで持つ。reporting-repository-design-inventory の collect-inventory.mjs、add-components.mjs、check-inventory.mjs と、generating-design-decision-record の choices.mjs が読み込む
 // 引数: なし(部品。実行しない)
 // 読むもの: 1 つ上のフォルダの assets/値の使いみちの表.json
 // 書くもの: なし
@@ -64,15 +64,61 @@ export function valuesOf(inventory, kind) {
   return [...out.values()];
 }
 
-// 出現のプロパティとセレクタが、使いみちの「使われ方」に当たるか。「使われ方」は、「または」で並べた条件の配列で、1 つの条件の欄は「かつ」で結ぶ。
+// セレクタの並び(カンマで区切る)を、1 つずつのセレクタにする。括弧と角括弧の中のカンマでは区切らない。
+export function splitSelectorList(selector) {
+  const out = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of String(selector ?? '')) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter((x) => x !== '');
+}
+
+// セレクタの最後の要素(最後の複合セレクタ。「>」「+」「~」と空白で区切った最後の塊)の、文字列とタグとクラスの名前。
+export function lastElement(selector) {
+  let depth = 0;
+  let cur = '';
+  let last = '';
+  for (const ch of String(selector ?? '').trim()) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    if (depth === 0 && /[\s>+~]/.test(ch)) { if (cur !== '') last = cur; cur = ''; } else cur += ch;
+  }
+  if (cur !== '') last = cur;
+  const bare = last.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '');
+  return { text: last, tag: (bare.match(/^[a-zA-Z][\w-]*/)?.[0] ?? '').toLowerCase(), classes: [...bare.matchAll(/\.([\w-]+)/g)].map((m) => m[1].toLowerCase()) };
+}
+
+// セレクタのどこかに、状態の語が、疑似クラス(:hover)、属性([readonly])、クラスの名前に含む語(.is-selected)のどれかであるか。
+export const hasState = (selector, words) => new RegExp(`(?::|\\[|\\.[\\w-]*)(?:${words.join('|')})`, 'i').test(String(selector ?? ''));
+
+// 1 つのセレクタが、使いみちの「当たらないセレクタの形」のどれかに当たるか。「当たらないセレクタの形」は、「または」で並べた条件の配列で、1 つの条件は 1 つの欄だけを持つ。
+export function isExcludedSelector(usage, selector) {
+  const last = lastElement(selector);
+  return (usage['当たらないセレクタの形'] ?? []).some((e) => (e['最後の要素のタグ'] !== undefined && e['最後の要素のタグ'].includes(last.tag))
+    || (e['どこかにある状態の語'] !== undefined && hasState(selector, e['どこかにある状態の語']))
+    || (e['最後の要素のクラスの名前に含む語'] !== undefined && e['最後の要素のクラスの名前に含む語'].some((w) => last.classes.some((c) => c.includes(w.toLowerCase()))))
+    || (e['セレクタの文字の並び'] !== undefined && new RegExp(e['セレクタの文字の並び'], 'i').test(String(selector ?? ''))));
+}
+
+// 出現のプロパティとセレクタが、使いみちの「使われ方」に当たるか。セレクタの並びは 1 つずつ見て、「当たらないセレクタの形」に当たるセレクタを数えない。「使われ方」は、「または」で並べた条件の配列で、1 つの条件の欄は「かつ」で結ぶ。
 export function matchesUse(usage, property, selector) {
   const p = String(property ?? '').toLowerCase();
-  const s = String(selector ?? '');
-  return usage['使われ方'].some((c) => Object.keys(c).length > 0
-    && (c['プロパティが等しい'] === undefined || c['プロパティが等しい'].includes(p))
-    && (c['プロパティの頭'] === undefined || c['プロパティの頭'].some((x) => p.startsWith(x)))
-    && (c['型のセレクタ'] === undefined || hasType(s, c['型のセレクタ']))
-    && (c['セレクタの文字の並び'] === undefined || new RegExp(c['セレクタの文字の並び'], 'i').test(s)));
+  return splitSelectorList(selector).some((s) => {
+    if (isExcludedSelector(usage, s)) return false;
+    const last = lastElement(s);
+    return usage['使われ方'].some((c) => Object.keys(c).length > 0
+      && (c['プロパティが等しい'] === undefined || c['プロパティが等しい'].includes(p))
+      && (c['プロパティの頭'] === undefined || c['プロパティの頭'].some((x) => p.startsWith(x)))
+      && (c['型のセレクタ'] === undefined || hasType(s, c['型のセレクタ']))
+      && (c['最後の要素の型のセレクタ'] === undefined || c['最後の要素の型のセレクタ'].includes(last.tag))
+      && (c['セレクタの文字の並び'] === undefined || new RegExp(c['セレクタの文字の並び'], 'i').test(s))
+      && (c['最後の要素の文字の並び'] === undefined || new RegExp(c['最後の要素の文字の並び'], 'i').test(last.text)));
+  });
 }
 
 // 使いみち 1 件の、値ごとの使われ方の場所。使われ方の場所の数、全体の回数、値の順に並べる。

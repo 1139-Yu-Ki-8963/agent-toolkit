@@ -18,7 +18,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ch
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-existing-record-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const GOOD = {
-  値: [{ 決定の番号: 'D1', 役割: '主の色', トークンの名前: 'colors.primary', 値: '#1A5FB4', 値の内容の番号: 'v-0123456789abcdef', 根拠: { ファイル: 'a.css', 行: 2, 引用: '.a{}' }, 使われた回数: 3, 決めた日: '2026-01-01' }],
+  値: [{ 決定の番号: 'D1', 値の使いみち: '主の色', トークンの名前: 'colors.primary', 値: '#1A5FB4', 値の内容の番号: 'v-0123456789abcdef', 根拠: { ファイル: 'a.css', 行: 2, 引用: '.a{}' }, 使われた回数: 3, 決めた日: '2026-01-01' }],
   部品: [{ 決定の番号: 'D2', タグ: 'button', まとまりの内容の番号: 'g-0123456789abcdef', 作り: [{ 作りの名前: 'button.a', タグ: 'button', 種類の属性: null, クラス: ['a'], 区分: '基本', 別のまとまりに移った: false, 部品の内容の番号: 'p-0123456789abcdef' }], 根拠: null, 決めた日: '2026-01-01' }],
 };
 // 11 個の項目のうち、値と部品のほかは、形のファイルを満たす最小の中身にする。
@@ -56,4 +56,13 @@ test('前の決定の読み取りは、部品の作りの種類の属性と区�
 
 test('引数の誤りは終了コード 2', () => {
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
+});
+
+test('前の版の欄「役割」を持つ記録は、「値の使いみち」として読み、終了コード 0 と件数を出す。新しい版の記録は、古い欄を受けない', { skip: AJV_SKIP }, () => {
+  const oldItem = Object.fromEntries(Object.entries(GOOD.値[0]).map(([k, v]) => [k === '値の使いみち' ? '役割' : k, v]));
+  fs.writeFileSync(FILE, JSON.stringify(FULL({ ...GOOD, 値: [oldItem] })));
+  assert.deepEqual(JSON.parse(run(D).stdout), { 記録: true, 値: 1, 部品: 1 });
+  // 形のファイルそのものは、新しい欄だけを受ける。
+  const shape = spawnSync(process.execPath, [path.join(path.dirname(script), 'check-shape.mjs'), path.join(path.dirname(script), '..', 'references', 'DESIGN.mdの決定の記録.schema.json'), FILE], { encoding: 'utf8' });
+  assert.equal(shape.status, 1);
 });

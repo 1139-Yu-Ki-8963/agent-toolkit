@@ -290,7 +290,7 @@ function collect() {
   document.querySelectorAll('[data-choice]').forEach(function (li) {
     var input = li.querySelector('input:checked');
     // 値の選びは、選んだ候補の値の内容の番号(v- で始まる)で持つ。段の値の使いみちは、選んだ値の件数だけ件を持つ。保留は件を持たない。
-    if (input.value !== '保留') input.value.split('+').forEach(function (n) { out['値'].push({ '役のキー': li.getAttribute('data-choice'), '値の内容の番号': n }); });
+    if (input.value !== '保留') input.value.split('+').forEach(function (n) { out['値'].push({ '値の使いみちのキー': li.getAttribute('data-choice'), '値の内容の番号': n }); });
   });
   document.querySelectorAll('[data-part]').forEach(function (li) {
     out['部品'].push({ 'まとまりの内容の番号': li.getAttribute('data-part'), '部品の内容の番号': li.getAttribute('data-variant'), '区分': li.querySelector('input:checked').value });

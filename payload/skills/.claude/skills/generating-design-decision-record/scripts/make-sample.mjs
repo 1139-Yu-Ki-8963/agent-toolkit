@@ -80,7 +80,7 @@ export function proposedSelection(tmp) {
   const c = JSON.parse(buf);
   const sel = {
     版: sha64(buf),
-    値: c.values.filter((v) => v.initial).flatMap((v) => v.candidates.find((x) => x.id === v.initial).ids.map((n) => ({ 役のキー: v.key, 値の内容の番号: n }))),
+    値: c.values.filter((v) => v.initial).flatMap((v) => v.candidates.find((x) => x.id === v.initial).ids.map((n) => ({ 値の使いみちのキー: v.key, 値の内容の番号: n }))),
     部品: c.parts.flatMap((g) => g.variants.map((v) => ({ まとまりの内容の番号: g.id, 部品の内容の番号: v.id, 区分: g.kinds[v.id] }))),
     文: Object.fromEntries(c.sentences.map((s) => [s.key, s.initial ?? s.kind])),
     食い違い: Object.fromEntries((c.conflicts ?? []).map((p) => [p.id, p.initial ?? p.keys[0]])),

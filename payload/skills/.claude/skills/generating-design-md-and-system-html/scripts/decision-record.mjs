@@ -83,7 +83,7 @@ export function renderRecord(data) {
   const p = data.project;
   const e = data.existing;
   const out = {
-    値: data.values.map((d) => ({ 決定の番号: d.id, 役割: d.role, トークンの名前: d.token, 値: d.value, 値の内容の番号: d.contentId, 根拠: evidenceJson(d.evidence), 使われた回数: d.count, 決めた日: d.date })),
+    値: data.values.map((d) => ({ 決定の番号: d.id, 値の使いみち: d.role, トークンの名前: d.token, 値: d.value, 値の内容の番号: d.contentId, 根拠: evidenceJson(d.evidence), 使われた回数: d.count, 決めた日: d.date })),
     部品: data.parts.map((d) => ({
       決定の番号: d.id,
       タグ: d.tag,

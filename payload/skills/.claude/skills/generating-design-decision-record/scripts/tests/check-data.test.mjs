@@ -46,7 +46,7 @@ test('画面の見た目の現状調査結果の引用は、プロジェクト�
 });
 
 test('決定の選択のつながりは、値の内容の番号が分類をまたいでどの分類かにあるかと、部品とまとまりの内容の番号があるかを確かめる', () => {
-  const sel = (edit = (x) => x) => write('sel.json', edit({ 値: [{ 役のキー: 'colors.primary', 値の内容の番号: V }, { 役のキー: 'spacing', 値の内容の番号: V2 }], 部品: [{ まとまりの内容の番号: G, 部品の内容の番号: P, 区分: '基本' }] }));
+  const sel = (edit = (x) => x) => write('sel.json', edit({ 値: [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: V }, { 値の使いみちのキー: 'spacing', 値の内容の番号: V2 }], 部品: [{ まとまりの内容の番号: G, 部品の内容の番号: P, 区分: '基本' }] }));
   assert.deepEqual(decisionLinkLines(FORMS.selectionLinks, sel(), inventoryDir), [], '色と余白の値は、別の分類でも、どちらもあると見る');
   assert.match(decisionLinkLines(FORMS.selectionLinks, sel((x) => { x['値'][0]['値の内容の番号'] = 'v-ffffffffffffffff'; return x; }), inventoryDir).join('\n'), /\/値\/0\/値の内容の番号: 値 v-ffffffffffffffff が .*のどの分類の値にもない/);
   assert.match(decisionLinkLines(FORMS.selectionLinks, sel((x) => { x['部品'][0]['部品の内容の番号'] = 'p-ffffffffffffffff'; return x; }), inventoryDir).join('\n'), /\/部品\/0\/部品の内容の番号: 値 p-ffffffffffffffff が/);

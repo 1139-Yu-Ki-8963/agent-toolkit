@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 4-1、step 6-2、step 6-3 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」を読み、値の決定(決定の番号、役割、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にし、画面の見た目の現状調査結果があるときは、まとまりの内容の番号から通し番号(G001)を引く。形の確かめは、check-inputs.mjs が先に行う
+// 目的: step 4-1、step 6-2、step 6-3 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にし、画面の見た目の現状調査結果があるときは、まとまりの内容の番号から通し番号(G001)を引く。形の確かめは、check-inputs.mjs が先に行う
 // 引数: "<決定の記録.json のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.json のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -26,9 +26,16 @@ const evidenceOf = (x) => (x === null ? null : { file: x['ファイル'], line: 
 
 export const evidenceJson = (e) => (e ? { ファイル: e.file, 行: e.line, 引用: e.quote } : null);
 
-// 決定の記録の JSON(読み込み済みで、形のファイルの確かめを通った値)から、値の決定と部品の決定を読む。部品の決定の group は、初めはまとまりの内容の番号(g- で始まる)とし、通し番号(G001)は withGroupNumbers が画面の見た目の現状調査結果から引く。
-export function readDecisionItems(json) {
-  const values = (json['値'] ?? []).map((x) => ({ id: x['決定の番号'], role: x['役割'], token: x['トークンの名前'], value: x['値'], contentId: x['値の内容の番号'], evidence: evidenceOf(x['根拠']), count: x['使われた回数'], date: x['決めた日'] }));
+// 前の版の決定の記録の値の決定の欄「役割」を、「値の使いみち」として読み替える前処理。形のファイルの検査の前に呼ぶ。欄の並びは変えない。新しい欄を持つ記録は、そのまま返す。
+export function migrateRecord(json) {
+  const rename = (x) => (isObject(x) && '役割' in x && !('値の使いみち' in x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k === '役割' ? '値の使いみち' : k, v])) : x);
+  return isObject(json) && Array.isArray(json['値']) ? { ...json, 値: json['値'].map(rename) } : json;
+}
+
+// 決定の記録の JSON(読み込み済みで、形のファイルの確かめを通った値)から、値の決定と部品の決定を読む。前の版の記録の欄は、migrateRecord で読み替えてから読む。部品の決定の group は、初めはまとまりの内容の番号(g- で始まる)とし、通し番号(G001)は withGroupNumbers が画面の見た目の現状調査結果から引く。
+export function readDecisionItems(rawJson) {
+  const json = migrateRecord(rawJson);
+  const values = (json['値'] ?? []).map((x) => ({ id: x['決定の番号'], role: x['値の使いみち'], token: x['トークンの名前'], value: x['値'], contentId: x['値の内容の番号'], evidence: evidenceOf(x['根拠']), count: x['使われた回数'], date: x['決めた日'] }));
   const parts = (json['部品'] ?? []).map((x) => ({
     id: x['決定の番号'],
     tag: x['タグ'],

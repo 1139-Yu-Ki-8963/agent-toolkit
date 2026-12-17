@@ -25,7 +25,7 @@
         "additionalProperties": false,
         "required": [
           "決定の番号",
-          "役割",
+          "値の使いみち",
           "トークンの名前",
           "値",
           "値の内容の番号",
@@ -39,7 +39,7 @@
             "minLength": 1,
             "pattern": "^D[0-9]+$"
           },
-          "役割": {
+          "値の使いみち": {
             "type": "string",
             "minLength": 1
           },

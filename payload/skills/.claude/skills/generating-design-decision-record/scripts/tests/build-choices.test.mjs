@@ -15,8 +15,8 @@ import { writeFixture, partNumber, groupNumber, valueNumber } from '../make-samp
 import { appendApproval } from '../approval-record.mjs';
 import vm from 'node:vm';
 import { decisionLinkLines, FORMS, readPlace, shapeLines, writePlace } from '../check-data.mjs';
-import { build, renderHtml } from '../build-choices.mjs';
-import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha64 } from '../choices.mjs';
+import { build, previousSelection, renderHtml } from '../build-choices.mjs';
+import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
 import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
 import { parseBuildName, parseDecisions } from '../read-decisions.mjs';
 import { renderRecord } from '../decision-record.mjs';
@@ -27,14 +27,14 @@ after(() => fs.rmSync(D, { recursive: true, force: true }));
 
 // 前の決定の記録(JSON の文字列)を、組み立ての入力にして、値の決定と部品の決定を組み立てる。
 const buildRecord = (c, sel, recordText, date) => buildRecordOf(c, sel, recordText ? parseDecisions(recordText) : { values: [], parts: [] }, date);
-// 選択の 値 と 部品 の配列を、決めた形の選択の簡単な書き方から作る。値は { 項目「役のキー」の値: [値の内容の番号...] }、部品は { まとまりの内容の番号: { 部品の内容の番号: 区分 } }。
-const valuesOf = (obj) => Object.entries(obj).flatMap(([k, ns]) => ns.map((n) => ({ 役のキー: k, 値の内容の番号: n })));
+// 選択の 値 と 部品 の配列を、決めた形の選択の簡単な書き方から作る。値は { 項目「値の使いみちのキー」の値: [値の内容の番号...] }、部品は { まとまりの内容の番号: { 部品の内容の番号: 区分 } }。
+const valuesOf = (obj) => Object.entries(obj).flatMap(([k, ns]) => ns.map((n) => ({ 値の使いみちのキー: k, 値の内容の番号: n })));
 const partsOf = (obj) => Object.entries(obj).flatMap(([g, kinds]) => Object.entries(kinds).map(([p, k]) => ({ まとまりの内容の番号: g, 部品の内容の番号: p, 区分: k })));
 // 部品とまとまりの内容の番号。部品はタグ、種類の属性、クラスの組から、まとまりは変種の部品の内容の番号から作る。
 const pn = (tag, classes, attr = null) => partNumber(tag, attr, classes);
 const gn = (...numbers) => groupNumber(numbers);
 // 前の決定の記録の値の決定 1 件と、部品の決定 1 件(作りは [作りの名前、区分] の並び)を、JSON の文字列にする。
-const jsonValue = (id, role, token, v) => ({ 決定の番号: id, 役割: role, トークンの名前: token, 値: v, 値の内容の番号: valueNumber('値', v), 根拠: null, 使われた回数: 1, 決めた日: '2026-01-10' });
+const jsonValue = (id, role, token, v) => ({ 決定の番号: id, 値の使いみち: role, トークンの名前: token, 値: v, 値の内容の番号: valueNumber('値', v), 根拠: null, 使われた回数: 1, 決めた日: '2026-01-10' });
 const jsonPart = (id, tag, group, builds) => ({ 決定の番号: id, タグ: tag, まとまりの内容の番号: group, 作り: builds.map(([name, kind]) => { const s = parseBuildName(name); return { 作りの名前: name, タグ: s.tag, 種類の属性: s.attr, クラス: s.classes, 区分: kind, 別のまとまりに移った: false, 部品の内容の番号: pn(s.tag, s.classes, s.attr) }; }), 根拠: { ファイル: 'a.html', 行: 1, 引用: 'x' }, 決めた日: '2026-01-10' });
 const jsonRecord = (values, parts) => JSON.stringify({ 値: values, 部品: parts });
 // 前の決定の記録として書く、形のファイルに合う全文のうち、値と部品のほかの 9 個の項目。
@@ -90,7 +90,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   const page = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
   assert.deepEqual(Object.keys(collected), ['版', '値', '部品', '文', '食い違い', '確かめの印']);
-  assert.deepEqual(collected['値'].map((x) => [x['役のキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の値の使いみちは件を持たない');
+  assert.deepEqual(collected['値'].map((x) => [x['値の使いみちのキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の値の使いみちは件を持たない');
   assert.deepEqual(collected['部品'].map((x) => [x['まとまりの内容の番号'], x['部品の内容の番号'], x['区分']]), variants.map((p, i) => [gn(...variants), p, i === 0 ? '基本' : '変種']));
   const savedFile = path.join(D, 'collected.json');
   fs.writeFileSync(savedFile, JSON.stringify(collected));
@@ -130,7 +130,7 @@ test('値の使いみちの候補は 5 つまでで、当たった回数、全�
     値: {
       色: [
         value('#000001', ['background', '.btn'], ['background-color', '.Active'], ['color', '.x'], ['color', '.x']),
-        value('#000002', ['background', 'button'], ['color', 'a:hover']),
+        value('#000002', ['background', 'button'], ['color', 'a.link']),
         ...[3, 4, 5, 6].map((n) => value(`#00000${n}`, ['color', '.x'])),
       ],
     },
@@ -163,7 +163,7 @@ test('段は、回数の多い値を名前の数だけ取って小さい順に�
   const inventory = { 値: { 余白: [times(5, '16px'), times(4, '4px'), times(3, '2rem'), times(2, '8px'), times(1, '64px')], 角の丸み: [times(9, '4px'), times(9, '8px')] } };
   const c = buildCandidates({ inventory, recordText: '' });
   assert.deepEqual(choice(c, 'spacing').candidates[0].tokens.map((t) => [t.token, t.value]), [['spacing.sm', '4px'], ['spacing.md', '8px'], ['spacing.lg', '16px'], ['spacing.xl', '2rem']]);
-  // 段の候補の id は、段を作る値の内容の番号を「+」でつないだ形とし、選択は、値の内容の番号の件ごとに項目「役のキー」(値は spacing)を持つ。
+  // 段の候補の id は、段を作る値の内容の番号を「+」でつないだ形とし、選択は、値の内容の番号の件ごとに項目「値の使いみちのキー」(値は spacing)を持つ。
   const scale = choice(c, 'spacing').candidates[0];
   assert.equal(choice(c, 'spacing').initial, scale.ids.join('+'));
   assert.deepEqual(scale.ids, scale.tokens.map((t) => t.valueNumber));
@@ -432,5 +432,22 @@ test('決定の選択の HTML に、推奨でないの文字と、画面や表�
   const inventory = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button'])] } };
   const html = htmlOf(buildCandidates({ inventory, recordText: '' }));
   assert.ok(!html.includes('推奨でない'));
-  assert.ok(!html.replace(/'役のキー'/g, '').includes('役'));
+  assert.ok(!html.includes('役'));
+});
+
+test('前の版の決定の選択(欄「役のキー」)は、「値の使いみちのキー」として読み、前の選択として引き継げる。新しい版の選択は、古い欄を受けない', { skip: AJV_SKIP }, () => {
+  const result = fs.mkdtempSync(path.join(D, 'old-sel-r-'));
+  const N = valueNumber('色', '#1A5FB4');
+  // 前の版の欄の名前は、この試験の中だけで、読み替えの入力として書く。
+  const oldSel = { 版: 'a'.repeat(12), 値: [{ 役のキー: 'colors.primary', 値の内容の番号: N }], 部品: [], 文: {}, 食い違い: {}, 確かめの印: '00000000' };
+  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(oldSel));
+  const prev = previousSelection(D, result);
+  assert.deepEqual(prev['値'], [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }]);
+  assert.deepEqual([...valuesByRole(prev)], [['colors.primary', [N]]]);
+  // 形のファイルそのものは、新しい欄だけを受ける。
+  assert.notEqual(shapeLines(FORMS.selection, path.join(result, '決定の選択.json')).length, 0);
+  const fresh = fs.mkdtempSync(path.join(D, 'new-sel-r-'));
+  fs.writeFileSync(path.join(fresh, '決定の選択.json'), JSON.stringify({ ...oldSel, 値: [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }] }));
+  assert.equal(shapeLines(FORMS.selection, path.join(fresh, '決定の選択.json')).length, 0);
+  assert.deepEqual(previousSelection(D, fresh)['値'], [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }]);
 });

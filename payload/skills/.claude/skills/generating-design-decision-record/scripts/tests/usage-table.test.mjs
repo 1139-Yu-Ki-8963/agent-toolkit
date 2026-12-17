@@ -6,7 +6,7 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFindings, DECIDED, hasType, isDecided, isRelated, isScaleDecided, matchesUse, OUTSIDE_GUESS, pickScale, rankValues, reasonOfScale, reasonOfUsage, REQUEST, SCALES, SPLIT_GUESS, UNDECIDED, UNUSED_GUESS, USAGES } from '../usage-table.mjs';
+import { buildFindings, DECIDED, hasState, hasType, isDecided, lastElement, splitSelectorList, isRelated, isScaleDecided, matchesUse, OUTSIDE_GUESS, pickScale, rankValues, reasonOfScale, reasonOfUsage, REQUEST, SCALES, SPLIT_GUESS, UNDECIDED, UNUSED_GUESS, USAGES } from '../usage-table.mjs';
 
 const usage = (token) => USAGES.find((u) => u['トークンの名前'] === token);
 
@@ -39,19 +39,80 @@ test('値の使いみちの表は、11 件の使いみちと 2 件の段を持�
     assert.ok(u['使われ方'].length > 0);
     for (const c of u['使われ方']) {
       const keys = Object.keys(c);
-      assert.ok(keys.length > 0 && keys.every((k) => ['プロパティが等しい', 'プロパティの頭', '型のセレクタ', 'セレクタの文字の並び'].includes(k)), JSON.stringify(c));
-      if (c['セレクタの文字の並び']) new RegExp(c['セレクタの文字の並び'], 'i');
+      assert.ok(keys.length > 0 && keys.every((k) => ['プロパティが等しい', 'プロパティの頭', '型のセレクタ', '最後の要素の型のセレクタ', 'セレクタの文字の並び', '最後の要素の文字の並び'].includes(k)), JSON.stringify(c));
+      for (const k of ['セレクタの文字の並び', '最後の要素の文字の並び']) if (c[k]) new RegExp(c[k], 'i');
+    }
+    assert.ok(Array.isArray(u['当たらないセレクタの形']) && u['当たらないセレクタの形'].length > 0, `${u['トークンの名前']} の当たらないセレクタの形`);
+    for (const e of u['当たらないセレクタの形']) {
+      const keys = Object.keys(e);
+      assert.ok(keys.length === 1 && ['最後の要素のタグ', 'どこかにある状態の語', '最後の要素のクラスの名前に含む語', 'セレクタの文字の並び'].includes(keys[0]), JSON.stringify(e));
+      if (keys[0] === 'セレクタの文字の並び') new RegExp(e[keys[0]], 'i');
+      else assert.ok(Array.isArray(e[keys[0]]) && e[keys[0]].length > 0);
     }
     for (const r of u['関係する部品']) assert.ok(Object.keys(r).length === 1 && ['タグ', '種類の属性', 'クラスの名前に含む語'].includes(Object.keys(r)[0]), JSON.stringify(r));
   }
 });
 
-test('使われ方は、表にする前の判定関数と、プロパティとセレクタのすべての組で同じ判定になる', () => {
+test('当たらないセレクタの形に当たらないセレクタでは、使われ方は、表にする前の判定関数と、プロパティとセレクタのすべての組で同じ判定になる', () => {
   const properties = ['background', 'background-color', 'color', 'border', 'border-bottom', 'outline-color', 'Color', 'font-size', 'margin'];
-  const selectors = ['body', 'html,body', 'p.lead', 'a:hover', 'a', '.btn', '.btn-primary', 'button', '.Active', 'tr.list-selected td', '.container', 'main', '.page-wrapper', '.error', '.is-invalid', '.alert-danger', 'h1', 'h1.title', '.page-heading', 'div.card', '.tbody', 'thead', '.headline', '.body-x', 'label', 'li', '.current', 'ul li:hover', '.required'];
+  const selectors = ['body', 'html,body', 'p.lead', 'a', '.btn', '.btn-primary', 'button', '.Active', '.container', 'main', '.page-wrapper', '.error', '.is-invalid', '.alert-danger', 'h1', 'h1.title', '.page-heading', 'div.card', '.tbody', 'thead', '.headline', '.body-x', 'label', 'li', '.current', '.required'];
+  // 画面の背景の色の「.container」などは、表にする前も今も最後の要素が入れ物なので同じ。ここで比べない組は、次の試験が決める。
+  const skip = (token, p, s) => token === 'colors.border' && /error|invalid|alert|required/.test(s) && /^(border|outline)/.test(p.toLowerCase());
   for (const [token, before] of Object.entries(BEFORE)) {
-    for (const p of properties) for (const s of selectors) assert.equal(matchesUse(usage(token), p, s), Boolean(before(p.toLowerCase(), s)), `${token} ${p} ${s}`);
+    for (const p of properties) for (const s of selectors) {
+      if (skip(token, p, s)) continue;
+      assert.equal(matchesUse(usage(token), p, s), Boolean(before(p.toLowerCase(), s)), `${token} ${p} ${s}`);
+    }
   }
+});
+
+// 値の使いみちごとの、数える例と、当たらないセレクタの形で数えない例([プロパティ, セレクタ])。数えない例は、使われ方だけなら当たる形を選ぶ。
+const EXAMPLES = {
+  'colors.primary': { count: [['background', 'button.btn-primary'], ['color', 'a']], skip: [['background', 'tr.selected td'], ['background', 'li.active'], ['background-color', 'input.readonly.primary'], ['background', 'button:hover'], ['color', 'a:focus']] },
+  'colors.on-primary': { count: [['color', 'button.btn-primary']], skip: [['color', 'td.btn-cell'], ['color', 'li.active'], ['color', 'button:disabled']] },
+  'colors.text': { count: [['color', 'body'], ['color', 'td.num']], skip: [['color', 'tr.selected td'], ['color', 'label input'], ['color', 'p:hover'], ['color', 'td[readonly]']] },
+  'colors.surface': { count: [['background', 'body'], ['background-color', 'html'], ['background', '#app .page-wrapper'], ['background', 'html, body']], skip: [['background-color', '#app input.sample-readonly-text'], ['background-color', 'input.readonly'], ['background-color', 'tr.selected td'], ['background', '.container input'], ['background', '.container .row'], ['background', '.page-item'], ['background', 'body:hover'], ['background', 'select, .container button']] },
+  'colors.border': { count: [['border', 'input.text'], ['border-color', 'td'], ['outline-color', 'button.btn']], skip: [['border-color', 'input:focus'], ['border-color', 'input.is-invalid'], ['border-color', 'tr.selected td'], ['border', 'input[disabled]']] },
+  'colors.error': { count: [['color', '.error'], ['border-color', 'input.is-invalid'], ['background', '.alert-danger']], skip: [['background', 'body.error'], ['background', '.error-page'], ['color', '.error:hover'], ['border-color', '.is-invalid:focus']] },
+  'typography.body-md.fontFamily': { count: [['font-family', 'body'], ['font-family', 'p.lead']], skip: [['font-family', 'label input'], ['font-family', 'li.selected'], ['font-family', 'p:hover']] },
+  'typography.body-md.fontSize': { count: [['font-size', 'td'], ['font-size', 'body']], skip: [['font-size', 'td select'], ['font-size', 'li:focus'], ['font-size', 'p.is-disabled']] },
+  'typography.body-md.lineHeight': { count: [['line-height', 'body'], ['line-height', 'li']], skip: [['line-height', 'p textarea'], ['line-height', 'td.readonly']] },
+  'typography.headline-lg.fontSize': { count: [['font-size', 'h1'], ['font-size', '.page-title']], skip: [['font-size', 'th.title'], ['font-size', 'h1:hover'], ['font-size', '.title-input input'], ['font-size', 'tr.heading']] },
+  'typography.headline-lg.fontWeight': { count: [['font-weight', 'h1'], ['font-weight', '.card-heading']], skip: [['font-weight', 'td.headline'], ['font-weight', 'h1.selected'], ['font-weight', '.title button']] },
+};
+
+test('値の使いみちごとに、数える例と、当たらないセレクタの形で数えない例を 1 件以上持ち、すべての使いみちを例が覆う', () => {
+  assert.deepEqual(Object.keys(EXAMPLES), USAGES.map((u) => u['トークンの名前']));
+  for (const [token, { count, skip }] of Object.entries(EXAMPLES)) {
+    assert.ok(count.length > 0 && skip.length > 0, token);
+    for (const [p, s] of count) assert.equal(matchesUse(usage(token), p, s), true, `${token} は ${s} の ${p} を数える`);
+    for (const [p, s] of skip) assert.equal(matchesUse(usage(token), p, s), false, `${token} は ${s} の ${p} を数えない`);
+  }
+});
+
+test('画面の背景の色: body は数え、読むだけの入力欄と選んだ行のセルは数えず、数えない形ごとに 1 つずつ数えないことを確かめる', () => {
+  const surface = usage('colors.surface');
+  assert.equal(matchesUse(surface, 'background', 'body'), true);
+  assert.equal(matchesUse(surface, 'background-color', 'input.readonly'), false);
+  assert.equal(matchesUse(surface, 'background-color', 'tr.selected td'), false);
+  // 最後の要素のタグ
+  for (const t of ['input', 'select', 'textarea', 'button', 'td', 'th', 'tr', 'li']) assert.equal(matchesUse(surface, 'background', `.page-wrapper ${t}`), false, t);
+  // 状態(疑似クラス、属性、クラスの名前に含む語)
+  for (const s of ['body:hover', 'body:focus', 'body:disabled', 'body[readonly]', 'body[disabled]', 'body.readonly', 'body.selected', 'body.is-disabled', 'body:read-only']) assert.equal(matchesUse(surface, 'background', s), false, s);
+  // 最後の要素のクラス
+  for (const c of ['input', 'button', 'btn', 'cell', 'row', 'item']) assert.equal(matchesUse(surface, 'background', `div.page-${c}`), false, c);
+  // セレクタの並びは、1 つずつ見る
+  assert.equal(matchesUse(surface, 'background', 'input.readonly, body'), true);
+  // 最後の要素が入れ物でも、祖先の入れ物は数えない
+  assert.equal(matchesUse(surface, 'background', '.page-wrapper .panel'), false);
+});
+
+test('セレクタの最後の要素と状態の語の読み取り', () => {
+  assert.deepEqual(lastElement('#app > ul.menu li.Item:not(.x)[data-a="b c"]'), { text: 'li.Item:not(.x)[data-a="b c"]', tag: 'li', classes: ['item'] });
+  assert.deepEqual(lastElement('.a.b'), { text: '.a.b', tag: '', classes: ['a', 'b'] });
+  assert.deepEqual(splitSelectorList('a:is(b, c), d ,e'), ['a:is(b, c)', 'd', 'e']);
+  assert.equal(hasState('tr.list-selected td', ['selected']), true);
+  assert.equal(hasState('select.box', ['selected']), false);
 });
 
 const value = (v, ...at) => ({ 内容の番号: `v-${'0'.repeat(15)}${v.length % 10}`, 値: v, 回数: at.length, 出現: at.map(([プロパティ, セレクタ], i) => ({ ファイル: 'a.css', 行: i + 1, 引用: v, プロパティ, セレクタ })) });
@@ -116,7 +177,8 @@ test('値の使いみちごとの見つかり方: 案件の中で決まってい
 test('値の使いみちごとの見つかり方: 場所が 1 か所ずつの値だけで、関係する部品のクラスの定義がリポジトリにないときは、外の仕組みの CSS で決まると見られる', () => {
   const f = finding(buildFindings(inventory()), 'colors.primary');
   assert.equal(f.判定, UNDECIDED);
-  assert.deepEqual(f.見つかった値.map((v) => [v.値, v.場所の数, v.場所[0].セレクタ]), [['#d0e8ff', 1, 'tr.list-selected td'], ['#f0f0f0', 1, '.sample-button']].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
+  // 選んだ行のセル(tr.list-selected td)の背景は、主の色の使われ方に数えない。
+  assert.deepEqual(f.見つかった値.map((v) => [v.値, v.場所の数, v.場所[0].セレクタ]), [['#f0f0f0', 1, '.sample-button']]);
   assert.deepEqual(f.関係する部品, [{ 部品: 'div.x-button', 回数: 4, 定義がリポジトリにないクラス: ['x-button'] }, { 部品: 'button[type=submit].btn', 回数: 2, 定義がリポジトリにないクラス: [] }]);
   assert.equal(f.見立て, OUTSIDE_GUESS);
   assert.equal(f.人にしてほしいこと, REQUEST);

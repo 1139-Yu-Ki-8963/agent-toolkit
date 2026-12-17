@@ -25,7 +25,16 @@ test('画面の見た目の現状調査結果.json と HTML と完了の報告�
   assert.match(fs.readFileSync(path.join(tmp, '完了の報告.txt'), 'utf8'), /が完了しました/);
 });
 
-test('引数がないときは、終了コード 2', () => assert.equal(run().status, 2));
+test('見本の入力欄の背景(input.sample-readonly-text)は、画面の背景の色の見つかり方に入らず、html と body の背景だけが入る', { skip: AJV_SKIP }, () => {
+  const sample = fs.mkdtempSync(path.join(tmp, 'surface-'));
+  assert.equal(run(sample).status, 0);
+  const json = JSON.parse(fs.readFileSync(path.join(sample, 'project', 'design-inventory-results', '2026-01-15-0900', '画面の見た目の現状調査結果.json'), 'utf8'));
+  assert.ok(JSON.stringify(json['値']).includes('#eeeeee'), '入力欄の背景の値は、値の一覧には出る');
+  const f = json['値の使いみちごとの見つかり方'].find((x) => x['値の使いみち']['トークンの名前'] === 'colors.surface');
+  assert.deepEqual(f['見つかった値'].map((v) => [v['値'], v['場所の数'], v['場所'][0]['セレクタ']]), [['#fafafa', 1, 'html, body']]);
+});
+
+test('引数がないときは、終了コード 2',() => assert.equal(run().status, 2));
 
 test('SKILL.md の最終出力の表で、結果のフォルダにあるのが表のファイルと .gitignore だけであることを確かめ、表にないファイルを見つける', { skip: AJV_SKIP }, () => {
   const sample = fs.mkdtempSync(path.join(tmp, 'final-'));
