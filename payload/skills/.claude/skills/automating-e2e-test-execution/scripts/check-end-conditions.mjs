@@ -410,8 +410,10 @@ const CONDITIONS = [
     validate(res).forEach((m) => fail(`${file}: ${m}`));
     const orig = loadCaseFile(MD);
     if (orig.errors.length > 0) throw new Unreadable(`${MD} がスキーマの形を満たさない(${orig.errors[0]})`);
-    const strip = (o) => JSON.stringify({ ...o, テストケース: (o.テストケース ?? []).map((c) => ({ ...c, 結果: undefined })) });
+    // 最上位の欄「テスト環境」は、build-results-json.mjs が流した環境の字に書き換えるので、元の JSON と比べず、空でない字であることを別に確かめる。
+    const strip = (o) => JSON.stringify({ ...o, テスト環境: undefined, テストケース: (o.テストケース ?? []).map((c) => ({ ...c, 結果: undefined })) });
     if (strip(res) !== strip(orig.obj)) fail(`${file}: 結果の欄のほかの中身が、元のテストケースの JSON と違う`);
+    if (typeof res.テスト環境 !== 'string' || res.テスト環境.trim() === '') fail(`${file}: 最上位の欄「テスト環境」が空`);
     for (const c of res.テストケース ?? []) if (c?.結果?.結果 !== '実行前' && String(c?.結果?.実施した環境 ?? '').trim() === '') fail(`${file}: ${c.ID}: 結果が ${c?.結果?.結果} なのに、実施した環境が空`);
   }],
   // 試しのファイルの置き場がない。

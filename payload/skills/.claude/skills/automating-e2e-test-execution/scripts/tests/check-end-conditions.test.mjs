@@ -34,6 +34,7 @@ const w = (dir, p, s) => {
 // 元のテストケースの JSON を写し、結果の欄を全件「合格」にした、結果入りのテストケースの JSON を書く。
 const writeResults = (dir, env = 'chromium 120.0 / e2e 1.2.0') => {
   const obj = JSON.parse(fs.readFileSync(at(dir, '元/テストケース-結合.json'.replace('.json', '.md')).replace(/\.md$/, '.json'), 'utf8'));
+  obj.テスト環境 = env;
   for (const c of obj.テストケース) c.結果 = { 結果: '合格', 実際の結果: ['期待どおりに出た'], 判定: '期待どおり', 実施日: '2026-12-05', 実施者: 'AI', 実施した環境: env, 証跡: [], 保留の理由: '', 修正の提案: [] };
   fs.writeFileSync(path.join(dir, 'cases/結合/テストケース-結果-2.json'), `${JSON.stringify(obj, null, 2)}\n`);
 };
@@ -403,6 +404,27 @@ try {
   fs.writeFileSync(cj, JSON.stringify(co));
   const re3 = run(changed, '結合');
   check('結果の欄のほかの中身が元の JSON と違えば、結果の JSON は 1', code(re3.stdout, '結果の JSON') === '1' && /結果の欄のほかの中身が、元のテストケースの JSON と違う/.test(re3.stdout), re3.stdout.trim());
+  // build-results-json.mjs と同じく、元の JSON の「テスト環境」は空で、結果入りの JSON の「テスト環境」は環境の字。通る、空にすると 1、手順を変えると 1。
+  const topEnv = path.join(tmp, 'top-env');
+  makeOk(topEnv);
+  const re5 = run(topEnv, '結合');
+  check('元の JSON の「テスト環境」が空で、結果入りの JSON の「テスト環境」が環境の字なら、結果の JSON は 0', code(re5.stdout, '結果の JSON') === '0', re5.stdout.trim());
+  const topEmpty = path.join(tmp, 'top-env-empty');
+  makeOk(topEmpty);
+  const tj = path.join(topEmpty, 'cases/結合/テストケース-結果-2.json');
+  const to = JSON.parse(fs.readFileSync(tj, 'utf8'));
+  to.テスト環境 = '';
+  fs.writeFileSync(tj, JSON.stringify(to));
+  const re6 = run(topEmpty, '結合');
+  check('結果入りの JSON の「テスト環境」が空なら、結果の JSON は 1', code(re6.stdout, '結果の JSON') === '1' && /テストケース-結果-2\.json: 最上位の欄「テスト環境」が空/.test(re6.stdout), re6.stdout.trim());
+  const stepChanged = path.join(tmp, 'step-changed');
+  makeOk(stepChanged);
+  const sj = path.join(stepChanged, 'cases/結合/テストケース-結果-2.json');
+  const so = JSON.parse(fs.readFileSync(sj, 'utf8'));
+  so.テストケース[0].手順[0].操作 = '書き換えた操作';
+  fs.writeFileSync(sj, JSON.stringify(so));
+  const re7 = run(stepChanged, '結合');
+  check('結果入りの JSON の手順を変えれば、「テスト環境」が環境の字でも、結果の JSON は 1', code(re7.stdout, '結果の JSON') === '1' && /結果の欄のほかの中身が、元のテストケースの JSON と違う/.test(re7.stdout), re7.stdout.trim());
   const noRes = path.join(tmp, 'res-none');
   makeOk(noRes);
   fs.rmSync(path.join(noRes, 'cases/結合/テストケース-結果-2.json'));
