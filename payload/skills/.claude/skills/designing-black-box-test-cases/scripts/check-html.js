@@ -149,7 +149,9 @@ if (!pw) {
     if (order.some((e) => !e)) return { missing: true };
     const inOrder = order.every((e, i) => i === 0 || (order[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
     const tools = q('.mtools');
-    return { inOrder, id: q('.m-id').textContent, title: q('.m-title').textContent, resultText: q('.m-result').textContent.trim().replace(/実行していない$/, ''), date: q('.m-date').textContent.trim(), who: q('.m-who').textContent.trim(), env: q('.m-env').textContent.trim(), titleTag: q('.m-title').tagName, tools: !!tools && tools.querySelectorAll('button').length === 4 || (!!tools && tools.querySelectorAll('button').length === 3), backtick: document.getElementById('tcdlg').innerText.includes('`') };
+    const row = q('.mobj').getBoundingClientRect(), body = document.getElementById('mbody'), bs = getComputedStyle(body), inner = body.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight);
+    const oneLine = ['.m-result', '.m-date', '.m-who', '.m-env'].map((k) => { const e = q(k); const lh = parseFloat(getComputedStyle(e).lineHeight) || 24; return e.getBoundingClientRect().height <= lh * 1.5; });
+    return { objectFull: row.width >= inner - 1, oneLine, inOrder, id: q('.m-id').textContent, title: q('.m-title').textContent, resultText: q('.m-result').textContent.trim().replace(/実行していない$/, ''), date: q('.m-date').textContent.trim(), who: q('.m-who').textContent.trim(), env: q('.m-env').textContent.trim(), titleTag: q('.m-title').tagName, tools: !!tools && tools.querySelectorAll('button').length === 4 || (!!tools && tools.querySelectorAll('button').length === 3), backtick: document.getElementById('tcdlg').innerText.includes('`') };
   };
   const views = [...html.matchAll(/<a class="item[^"]*" href="#([^"]+)"/g)].map((m) => m[1]);
   for (const w of WIDTHS) {
@@ -193,7 +195,10 @@ if (!pw) {
       if (h.id !== c.ID) problems.push('モーダル: ' + c.ID + ' を開くと ID が「' + h.id + '」になる');
       if (h.title !== c.確かめること.replace(/`/g, '')) problems.push('モーダル: ' + c.ID + ' の題が「' + h.title + '」で、JSON の確かめることでない');
       if (h.resultText !== c.結果.結果) problems.push('モーダル: ' + c.ID + ' の結果の札が「' + h.resultText + '」で、JSON の「' + c.結果.結果 + '」でない');
-      if (h.date !== (c.結果.実施日 || 'なし') || h.who !== (c.結果.実施者 || 'なし') || h.env !== (c.結果.実施した環境 || doc.テスト環境 || '記録なし')) problems.push('モーダル: ' + c.ID + ' の実施日、実施者、実施した環境が JSON と違う');
+      const wantEnv = (c.結果.実施した環境 || '').replace(/\s*\/\s*e2e.*$/, '').trim() || (c.結果.結果 === '合格' || c.結果.結果 === '不合格' ? '記録なし' : '');
+      if (h.date !== (c.結果.実施日 || '') || h.who !== (c.結果.実施者 || '') || h.env !== wantEnv) problems.push('モーダル: ' + c.ID + ' の実施日、実施者、ブラウザが JSON と違う(実行前の行は空にする)');
+      if (!h.objectFull) problems.push('モーダル: ' + w + 'px の ' + c.ID + ' で、2 段目の対象が、モーダルの横幅いっぱいの幅を持たない');
+      if (!h.oneLine.every(Boolean)) problems.push('モーダル: ' + w + 'px の ' + c.ID + ' で、3 段目の結果、実施日、実施者、ブラウザのどれかが 1 行で出ない');
       if (h.titleTag !== 'H2') problems.push('モーダル: ' + c.ID + ' の確かめることが見出しでない');
       if (!h.tools) problems.push('モーダル: ' + c.ID + ' の頭の右に、前へ、次へ、閉じるの道具がない');
       if (h.backtick) problems.push('バッククォート: ' + c.ID + ' のモーダルの見える文に、バッククォートの字が出る');

@@ -286,6 +286,35 @@ try {
         try {
           const violations = await auditFile(pw, browser, htmlPath);
           check('準備情報の HTML は、幅 1280px と 375px、明るい表示と暗い表示で、共通の見た目の決まりの違反が 0 件', violations.length === 0, violations.slice(0, 10).map((x) => `[${x.width}px ${x.scheme}] ${x.check} ${x.where} ${x.text}`).join('\n'));
+        // サイドバーの項目の文字は、ページの背景(--so-bg)でなく、白い地(--so-surface)の上にある
+        try {
+          const bad = [];
+          for (const scheme of ['light', 'dark']) {
+            for (const w of [1280, 375]) {
+              const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme });
+              const pg = await ctx.newPage();
+              await pg.goto('file://' + path.resolve(htmlPath));
+              const r = await pg.evaluate(() => {
+                const probe = (v) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;background:var(' + v + ')'; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
+                const surface = probe('--so-surface'), page = probe('--so-bg'), soft = probe('--so-accent-soft');
+                const out = { surface, page, items: 0, wrong: [] };
+                if (getComputedStyle(document.querySelector('.toc')).backgroundColor !== surface) out.wrong.push('.toc の地が白でない');
+                document.querySelectorAll('.toc nav a, .toc nav .group').forEach((e) => {
+                  out.items++;
+                  let p = e, found = null;
+                  for (; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) { found = c; break; } }
+                  // 選んでいる項目と、マウスを載せた項目は、白い地の上に薄い色の地を持つので、その地の外側まで、白い地が続くことを見る
+                  if (found === soft) { for (p = p.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) { found = c; break; } } }
+                  if (found !== surface) out.wrong.push((e.textContent || '').trim() + ' ' + found);
+                });
+                return out;
+              });
+              if (r.items < 10 || r.wrong.length) bad.push(w + 'px ' + scheme + ' 項目 ' + r.items + ' 件、白い地でないもの: ' + r.wrong.slice(0, 3).join(' / '));
+              await ctx.close();
+            }
+          }
+          check('準備情報のサイドバーの項目の文字は、ページの背景でなく白い地の上にある(幅 1280px と 375px、明るい表示と暗い表示)', bad.length === 0, bad.join('; '));
+        } catch (e) { check('サイドバーの地の確かめがブラウザで動く', false, String(e.message)); }
         } finally { await browser.close(); }
       }
     }

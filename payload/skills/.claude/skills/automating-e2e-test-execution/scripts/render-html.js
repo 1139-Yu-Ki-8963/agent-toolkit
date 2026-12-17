@@ -117,6 +117,8 @@ const splitBases = s => String(s || '').split('、').map(x => x.trim()).filter(B
 const baseCount = s => splitBases(s).length;
 // 文の中の「フォルダ/…/ファイル名.拡張子」は、ファイル名だけにする(フォルダの付いた場所は、「詳しい記録」の中だけに出す)
 const stripDirs = s => String(s == null ? '' : s).replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, '$1$2');
+// 実施した環境「<ブラウザの名前と版> / e2e <版>」を、ブラウザと E2E の道具に分ける。形が違う値は、全体をブラウザにする
+const splitEnv = v => { const m = String(v || '').match(/^(.*?)\s*\/\s*(e2e.*)$/); return m ? { browser: m[1].trim(), tool: m[2].trim() } : { browser: String(v || '').trim(), tool: '' }; };
 const baseName = p => String(p).replace(/^.*\//, '');
 // 文の中のバッククォートで囲んだ字は、バッククォートを出さずに <code> にする。対にならない 1 字は消す。タグの中と <script>、<style> の中は変えない
 const codeSpans = html => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>)/).map((part, i) => (i % 2 ? part : part.replace(/`([^`]+)`/g, '<code class="so-code">$1</code>').replace(/`/g, ''))).join('');
@@ -244,13 +246,21 @@ function summaryHtml(cases) {
   const count = (label, k) => box(label, k + ' <small>件</small>', '全件の ' + rate(k, all));
   return '<div class="kpis sum">' + count('全件', all) + count('合格', pass) + count('不合格', fail) + count('保留', hold) + count('実行前', none)
     + box('消化率', rate(pass + fail, all), (pass + fail) + ' / ' + all + ' 件') + box('合格率', rate(pass, pass + fail), pass + ' / ' + (pass + fail) + ' 件') + '</div>'
-    + '<p class="note">消化率は、(合格 + 不合格)÷ 全件。合格率は、合格 ÷(合格 + 不合格)。</p>';
+    + '<p class="note">消化率は、(合格 + 不合格)÷ 全件。合格率は、合格 ÷(合格 + 不合格)。</p>' + envLine(cases);
+}
+// 集計の箱の下の「実施した環境」の 1 行。結果の入った行(実施した環境が空でない行)が無いときは出さない。ブラウザが行によって違うときは、モーダルを見るよう出す
+function envLine(cases) {
+  const envs = cases.map(c => splitEnv(c.caseEnv)).filter(e => e.browser);
+  if (!envs.length) return '';
+  const browsers = new Set(envs.map(e => e.browser)), tools = new Set(envs.map(e => e.tool));
+  const text = browsers.size === 1 && tools.size === 1 ? envs[0].browser + (envs[0].tool ? ' / ' + envs[0].tool : '') : '行ごとに違う(モーダルのブラウザの欄を見る)';
+  return '<p class="note" data-env-line>実施した環境: ' + esc(text) + '</p>';
 }
 
 // 絞り込みのボタンと、テストケースの一覧の表
 function listHtml(S, cases) {
   const buttons = FILTERS.map((f, i) => '<button type="button" class="fbtn" data-f="' + f + '" aria-pressed="' + (i === 0) + '">' + f + ' ' + (i ? cases.filter(c => resultKind(c)[0] === f).length : cases.length) + '</button>').join('');
-  const rows = cases.map(c => '<tr class="tc-row" data-kind="' + resultKind(c)[0] + '" data-case="' + esc(tcId(S, c.id)) + '"><td class="nw"><a class="mono" href="#' + esc(tcId(S, c.id)) + '">' + esc(c.id) + '</a></td><td class="ck">' + esc(c.check) + '</td><td class="nw c-res">' + pill(c) + '</td><td class="nw c-date">' + (esc(c.date) || 'なし') + '</td><td class="nw c-tester">' + (esc(c.tester) || 'なし') + '</td></tr>').join('');
+  const rows = cases.map(c => '<tr class="tc-row" data-kind="' + resultKind(c)[0] + '" data-case="' + esc(tcId(S, c.id)) + '"><td class="nw"><a class="mono" href="#' + esc(tcId(S, c.id)) + '">' + esc(c.id) + '</a></td><td class="ck">' + esc(c.check) + '</td><td class="nw c-res">' + pill(c) + '</td><td class="nw c-date">' + esc(c.date) + '</td><td class="nw c-tester">' + esc(c.tester) + '</td></tr>').join('');
   return '<div class="filters" role="group" aria-label="結果で絞り込む">' + buttons + '</div>'
     + '<p class="sub">表示 <b class="shown">' + cases.length + '</b> 件(全 ' + cases.length + ' 件)</p>'
     + '<div class="scroll tlist"><table class="mx tcl" data-sec="一覧"><thead><tr><th>ID</th><th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
@@ -336,6 +346,10 @@ function renderStage(doc, bases, store) {
       return '<li><span class="tmp">' + t + '</span> ' + (r ? esc(r[1]) + '。' + esc(r[2]) + '。<span class="sub">確かめる相手: ' + esc(r[3]) + (r[4] && r[4] !== 'なし' ? '(' + fLinks(r[4]) + ')' : '') + '</span>' : '<span class="sub">節「仮に決めた点」にない</span>') + '</li>';
     }).join('') + '</ul></div>' : '';
     const dash = v => v ? esc(v) : 'なし';
+    const empty = v => (v ? esc(v) : '');
+    const env = splitEnv(c.caseEnv);
+    // ブラウザの欄: 実行前の行は空、流したのに記録が取れなかった行は「記録なし」
+    const browserCell = env.browser ? esc(env.browser) : (c.result === '合格' || c.result === '不合格' ? '記録なし' : '');
     const holdPaths = [];
     const hold = holdHtml(c, doc.proposals, holdPaths);
     const act = human(c.actual);
@@ -343,12 +357,13 @@ function renderStage(doc, bases, store) {
     const humanDd = h => h.html || 'なし';
     const evid = c.evidenceItems.length ? '<ul class="files">' + c.evidenceItems.map(e => '<li><a href="../' + esc(e.path) + '">' + esc(e.name) + '</a></li>').join('') + '</ul>' : 'なし';
     const recHtml = '<details class="more"><summary>詳しい記録</summary>'
-      + '<dl class="msec"><div><dt>ファイルの場所</dt><dd>' + (files.length ? '<ul class="files">' + files.map(f => '<li><code class="so-code">' + esc(f) + '</code></li>').join('') + '</ul>' : 'なし') + '</dd></div></dl>'
+      + '<dl class="msec"><div><dt>E2E の道具</dt><dd>' + dash(env.tool) + '</dd></div><div><dt>ファイルの場所</dt><dd>' + (files.length ? '<ul class="files">' + files.map(f => '<li><code class="so-code">' + esc(f) + '</code></li>').join('') + '</ul>' : 'なし') + '</dd></div></dl>'
       + '<dl class="msec"><div><dt>テスト観点</dt><dd>' + dash(c.viewpoint) + '</dd></div><div><dt>テスト技法</dt><dd>' + dash(c.technique) + '</dd></div></dl></details>';
     const pre = c.preList.map(([k, v]) => '<div class="sent">' + k + ': ' + R(v) + '</div>').join('');
     return `<template id="${esc(tcId(S, c.id))}" class="tc">
 <header class="mh"><div class="mtop"><div class="mhl"><span class="m-id mono">${esc(c.id)}</span><h2 class="m-title">${esc(c.check)}</h2></div><div class="mtools"></div></div>
-<dl class="mmeta"><div><dt>対象</dt><dd class="m-target">${dash(c.target)}</dd></div><div><dt>結果</dt><dd class="m-result">${pill(c)}${notRunMark(c)}</dd></div><div><dt>実施日</dt><dd class="m-date nw">${dash(c.date)}</dd></div><div><dt>実施者</dt><dd class="m-who">${dash(c.tester)}</dd></div><div><dt>実施した環境</dt><dd class="m-env">${c.caseEnv ? esc(c.caseEnv) : doc.env ? esc(doc.env) : '記録なし'}</dd></div></dl></header>
+<dl class="mobj"><dt>対象</dt><dd class="m-target">${dash(c.target)}</dd></dl>
+<dl class="mmeta"><div><dt>結果</dt><dd class="m-result">${pill(c)}${notRunMark(c)}</dd></div><div><dt>実施日</dt><dd class="m-date">${empty(c.date)}</dd></div><div><dt>実施者</dt><dd class="m-who">${empty(c.tester)}</dd></div><div><dt>ブラウザ</dt><dd class="m-env">${browserCell}</dd></div></dl></header>
 ${hold}
 <dl class="msec"><div><dt>前提条件</dt><dd>${pre}</dd></div><div><dt>先に行うテスト</dt><dd>${c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')}</dd></div><div><dt>準備</dt><dd>${R(c.preparation)}</dd></div></dl>
 <h3>手順と期待結果</h3>
@@ -630,7 +645,8 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .mbody{overflow:auto;min-height:0;padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:break-word}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}
 .mtop{display:flex;justify-content:space-between;gap:var(--so-space-md);align-items:flex-start;flex-wrap:wrap}.mhl{display:flex;gap:var(--so-space-md);align-items:baseline;flex-wrap:wrap;min-width:0;flex:1 1 20em}.mhl .m-title{margin:0}
 .mtools,.mtool-inner{display:flex;gap:var(--so-space-sm);align-items:center;flex-wrap:wrap}.mtools .pos{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}
-.mmeta{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:var(--so-space-sm) var(--so-space-lg);margin:var(--so-space-sm) 0 0}.mmeta dd{margin:0}.mmeta dd.nw{white-space:nowrap}
+.mobj{display:flex;gap:var(--so-space-md);align-items:baseline;margin:var(--so-space-sm) 0 0}.mobj dt{flex:none}.mobj dd{flex:1 1 0;min-width:0;margin:0}
+.mmeta{display:flex;flex-wrap:wrap;gap:var(--so-space-sm) var(--so-space-xl);margin:var(--so-space-sm) 0 0}.mmeta>div{flex:none}.mmeta dd{margin:0;white-space:nowrap;min-height:1.7em}
 .msec{display:grid;gap:var(--so-space-md);margin:0}
 .tmpbox{background:var(--so-th);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-menu);border-radius:var(--so-radius-sm)}.tmpbox ul{margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-lg)}
 .hold{border:1px solid var(--so-accent);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg)}.hold p{margin:var(--so-space-xs) 0 var(--so-space-md)}.prop{display:grid;gap:var(--so-space-xs);margin:var(--so-space-sm) 0 0;padding-top:var(--so-space-sm);border-top:1px dashed var(--so-line-row)}

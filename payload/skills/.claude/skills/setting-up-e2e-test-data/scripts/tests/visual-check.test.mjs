@@ -74,7 +74,7 @@ test('見える文の「-」だけの値と、見出しにつながった「-」
   const place = await audit('<section class="card"><p>設計書 docs/設計/注文.md:88 を見る</p><p>結果は cases/結合/突き合わせ.json にある</p></section>');
   assert.deepEqual(kinds(place), ['ファイルの場所']);
   assert.equal(new Set(place.map((x) => x.text)).size, 2, '2 つの場所を、別々に出す');
-  const rec = await audit('<section class="card"><p>本文</p><details><summary>詳しい記録</summary><div>docs/設計/注文.md:88</div></details><pre>node scripts/render-html.js a.json b.html</pre></section>');
+  const rec = await audit('<section class="card"><p>本文</p><details><summary>詳しい記録</summary><div>docs/設計/注文.md:88</div></details><pre style="overflow-x:auto;margin:0">node scripts/render-html.js a.json b.html node scripts/render-html.js a.json b.html</pre></section>');
   assert.deepEqual(rec, []);
 });
 
