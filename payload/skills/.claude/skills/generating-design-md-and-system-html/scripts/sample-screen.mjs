@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の役を、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の役の固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めた部品も、同じタグの最初の要素の横に「決めた」の実線の囲みを置き、見本の画面の部品の役に当たらない決めた部品は、undrawnParts が挙げる。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
+// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の使いみちを、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の使いみちの固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めた部品も、同じタグの最初の要素の横に「決めた」の実線の囲みを置き、見本の画面の部品の使いみちに当たらない決めた部品は、undrawnParts が挙げる。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
 // 引数: なし(部品。実行しない)
 // 読むもの: スキルの assets/見本の画面.html
 // 書くもの: なし
@@ -19,7 +19,7 @@ export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 // AI が HTML を読んで部品の状態を見分けるための属性。値は部品の名前(TAG_NAMES)。決めた部品には付けない。
 export const AI_ATTRS = { [MARK_UNDECIDED]: 'data-undecided', [MARK_EXTERNAL]: 'data-external-style' };
 
-// タグと部品の役の固定の表。役は、見本の画面のひな形の {{役|文言}} の名前と同じにする。
+// タグと部品の使いみちの固定の表。部品の使いみちは、見本の画面のひな形の {{<部品の使いみち>|文言}} の名前と同じにする。
 export const ROLES = {
   title: { tag: 'h1', label: '画面の題名' },
   'toolbar-back': { tag: 'button', attrs: { type: 'button' }, label: 'ツールバーの戻るボタン' },
@@ -102,7 +102,7 @@ function partFor(std, parts) {
     .sort((a, b) => compareGroups(a.group, b.group))[0] ?? null;
 }
 
-// 見本の画面の部品の役に当たらない決めた部品(基本の作りを持つ部品のうち、どの役にも使われない部品。同じタグの対応先に 2 つ以上のまとまりがあるときの、まとまりの番号が大きい部品も含む)。
+// 見本の画面の部品の使いみちに当たらない決めた部品(基本の作りを持つ部品のうち、どの部品の使いみちにも使われない部品。同じタグの対応先に 2 つ以上のまとまりがあるときの、まとまりの番号が大きい部品も含む)。
 export function undrawnParts(parts) {
   const drawn = new Set([...new Set(Object.values(ROLES).map((r) => r.tag))].map((std) => partFor(std, parts)?.id).filter(Boolean));
   return parts.filter((p) => p.builds.some((b) => b.kind === '基本') && !drawn.has(p.id));
@@ -132,7 +132,7 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
   const decide = (std) => partState(std, parts, inventory);
   const element = (role, content, closeOnly) => {
     const spec = ROLES[role];
-    if (!spec) throw new Error(`見本の画面のひな形の役 ${role} が、固定の表にない`);
+    if (!spec) throw new Error(`見本の画面のひな形の部品の使いみち ${role} が、固定の表にない`);
     const d = decide(spec.tag);
     const tag = d.part && standardTag(d.part.tag) !== d.part.tag.toLowerCase() ? d.part.tag.toLowerCase() : spec.tag;
     if (closeOnly) return `</${tag}>`;

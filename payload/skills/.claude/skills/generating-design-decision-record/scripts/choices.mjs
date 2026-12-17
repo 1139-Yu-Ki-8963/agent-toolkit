@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の役と段の表、セレクタの当て方、作り、決定の候補の組み立て、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
+// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文
 // 書くもの: なし
@@ -10,33 +10,12 @@ import path from 'node:path';
 import { buildName, parseDecisions } from './read-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
 import { SECTIONS } from './check-extracted-rules.mjs';
+import { buildFindings, candidateValue, FINDINGS_KEY, hasType, isDecided, isScaleDecided, order, pickScale, rankValues, reasonOfScale, reasonOfUsage, same, SCALES, USAGES, valuesOf } from './usage-table.mjs';
 
 const { quoteText } = ruleDocument;
 
-// 値の役の表。kind は画面の見た目の現状調査結果の「値」の種類、match は出現のプロパティとセレクタが役に当たるか。
-const PRIMARY = /button|btn|submit|primary|\.active|selected|current/i;
-const BODY_TYPES = ['html', 'body', 'p', 'td', 'th', 'li', 'label'];
-const background = (p) => p === 'background' || p === 'background-color';
-const bodyText = (p, s) => hasType(s, BODY_TYPES);
-const title = (p, s) => hasType(s, ['h1']) || /title|heading|headline/i.test(s);
-export const ROLES = [
-  { key: 'colors.primary', description: '主の色', kind: '色', match: (p, s) => (background(p) && PRIMARY.test(s)) || (p === 'color' && hasType(s, ['a'])) },
-  { key: 'colors.on-primary', description: '主の色の上の文字の色', kind: '色', match: (p, s) => p === 'color' && PRIMARY.test(s) },
-  { key: 'colors.text', description: '本文の文字の色', kind: '色', match: (p, s) => p === 'color' && hasType(s, BODY_TYPES) },
-  { key: 'colors.surface', description: '画面の背景の色', kind: '色', match: (p, s) => background(p) && (hasType(s, ['html', 'body', 'main']) || /container|wrapper|page/i.test(s)) },
-  { key: 'colors.border', description: '枠線の色', kind: '色', match: (p) => p.startsWith('border') || p.startsWith('outline') },
-  { key: 'colors.error', description: '誤りを知らせる色', kind: '色', match: (p, s) => /error|danger|alert|invalid|warn|required/i.test(s) },
-  { key: 'typography.body-md.fontFamily', description: '本文の書体', kind: '書体', match: bodyText },
-  { key: 'typography.body-md.fontSize', description: '本文の文字の大きさ', kind: '文字の大きさ', match: bodyText },
-  { key: 'typography.body-md.lineHeight', description: '本文の行の高さ', kind: '行の高さ', match: bodyText },
-  { key: 'typography.headline-lg.fontSize', description: '画面の題名の文字の大きさ', kind: '文字の大きさ', match: title },
-  { key: 'typography.headline-lg.fontWeight', description: '画面の題名の文字の太さ', kind: '文字の太さ', match: title },
-];
-// 段の表。回数の多い値を名前の数だけ取り、小さい順に名前を当てる。
-export const SCALES = [
-  { key: 'rounded', description: '角の丸みの段', kind: '角の丸み', names: ['sm', 'md', 'lg'] },
-  { key: 'spacing', description: '余白の段', kind: '余白', names: ['sm', 'md', 'lg', 'xl'] },
-];
+// 値の使いみちと段の一覧は、assets/値の使いみちの表.json が持ち、usage-table.mjs が読む(調べるスキルと同じ写し)。ここに一覧を持たない。
+export { candidateValue, hasType };
 const MAX_CANDIDATES = 5;
 
 export const KINDS = ['基本', '変種', '画面専用', '使わない'];
@@ -77,7 +56,7 @@ export function rejectedOf(candidates, sel) {
   return out;
 }
 
-// 選択の 値 の配列を、役のキーごとの、値の内容の番号の配列にする。
+// 選択の 値 の配列を、項目「役のキー」(値の使いみちのトークンの名前)ごとの、値の内容の番号の配列にする。
 export function valuesByRole(sel) {
   const out = new Map();
   for (const e of sel?.['値'] ?? []) out.set(e['役のキー'], [...(out.get(e['役のキー']) ?? []), e['値の内容の番号']]);
@@ -124,77 +103,38 @@ export const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('he
 export const attrOf = (part) => (typeof part['種類の属性'] === 'string' && part['種類の属性'] !== '' ? part['種類の属性'] : null);
 export const buildOf = (part) => buildName({ tag: part['タグ'], attr: attrOf(part), classes: part['クラス'] ?? [] });
 
-// 値の役か段の 1 件の選びのうち、値の内容の番号の集まりが同じ候補。
+// 値の使いみちか段の 1 件の選びのうち、値の内容の番号の集まりが同じ候補。
 const setKey = (ids) => [...ids].sort().join('+');
 export const candidateOf = (v, ids) => (Array.isArray(ids) ? v.candidates.find((c) => setKey(c.ids) === setKey(ids)) : undefined);
-const same = (v) => String(v).toLowerCase().replace(/\s+/g, '');
-const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const occurrence = (o) => (o ? { file: o['ファイル'], line: o['行'], quote: String(o['引用'] ?? '') } : null);
-
-// セレクタの中に、型のセレクタとして types のどれかが出るか。
-export function hasType(selector, types) {
-  return new RegExp(`(?<=^|[\\s>+~,()])(?:${types.join('|')})(?=$|[\\s:.\\[#>+~,()])`, 'i').test(String(selector ?? ''));
-}
-
-// 候補にする形にそろえた値。候補にしない値は null。
-export function candidateValue(kind, raw) {
-  let v = String(raw ?? '').trim();
-  if (/var\(|calc\(|#\{|\$/i.test(v)) return null;
-  if (kind === '書体') v = v.replace(/["']/g, '');
-  if (['文字の大きさ', '角の丸み', '余白'].includes(kind) && !/^-?(\d+(\.\d+)?|\.\d+)(px|em|rem)$/i.test(v)) return null;
-  // 色は、#RRGGBB、#RGB、rgb()、rgba()、hsl()、hsla() の形だけを候補にする。inherit、currentColor、transparent、色の名前は候補にしない。
-  if (kind === '色' && !/^(#[0-9a-f]{3}|#[0-9a-f]{6}|(rgb|hsl)a?\([^()]*\))$/i.test(v)) return null;
-  // 行の高さは、数だけの値と px、em、rem の値だけを候補にする。% と normal は候補にしない。
-  if (kind === '行の高さ' && !/^-?(\d+(\.\d+)?|\.\d+)(px|em|rem)?$/i.test(v)) return null;
-  if (kind === '文字の太さ') {
-    v = { normal: '400', bold: '700' }[v.toLowerCase()] ?? v;
-    if (!/^[1-9]00$/.test(v)) return null;
-  }
-  return v || null;
-}
-
-// 画面の見た目の現状調査結果の 1 種類の値を、そろえた値ごとに 1 件にまとめる。値の内容の番号は、まとめた値の最初の項目の「内容の番号」とする(そろえた値から作り直さない)。
-function valuesOf(inventory, kind) {
-  const out = new Map();
-  for (const v of inventory['値']?.[kind] ?? []) {
-    const value = candidateValue(kind, v['値']);
-    if (value === null) continue;
-    const x = out.get(same(value)) ?? { value, count: 0, occurrences: [], number: v['内容の番号'] };
-    x.count += v['回数'] ?? 0;
-    x.occurrences.push(...(v['出現'] ?? []));
-    out.set(same(value), x);
-  }
-  return [...out.values()];
-}
 
 const tokenEntry = (token, role, x, o) => ({ token, role, value: x.value, valueNumber: x.number, count: x.count, place: occurrence(o), property: o?.['プロパティ'] ?? '', selector: o?.['セレクタ'] ?? '' });
 
-function roleChoice(inventory, role) {
-  const list = valuesOf(inventory, role.kind).map((x) => {
-    const hit = x.occurrences.filter((o) => role.match(String(o['プロパティ'] ?? '').toLowerCase(), String(o['セレクタ'] ?? '')));
-    return { x, hits: hit.length, first: hit[0] ?? x.occurrences[0] };
-  }).sort((a, b) => b.hits - a.hits || b.x.count - a.x.count || order(a.x.value, b.x.value)).slice(0, MAX_CANDIDATES);
-  const candidates = list.map((c) => ({ id: c.x.number, ids: [c.x.number], hits: c.hits, tokens: [tokenEntry(role.key, role.description, c.x, c.first)] }));
-  const recommended = list[0] && list[0].hits >= 2 && list[0].hits > (list[1]?.hits ?? 0) ? candidates[0].id : null;
-  return { key: role.key, description: role.description, kind: role.kind, names: [role.key], candidates, recommended };
+// 値の使いみち 1 件の選び。推奨は、調べるスキルの判定(usage-table.mjs の isDecided)と同じ決まり。推奨がないときの理由は、画面の見た目の現状調査結果の「値の使いみちごとの見つかり方」の、その使いみちの判定と見立てを写す(その項目がないときは、同じ決まりで作った見つかり方から作る)。
+function roleChoice(inventory, usage, findings) {
+  const ranked = rankValues(inventory, usage);
+  const list = ranked.slice(0, MAX_CANDIDATES);
+  const candidates = list.map((c) => ({ id: c.x.number, ids: [c.x.number], hits: c.hits, tokens: [tokenEntry(usage['トークンの名前'], usage['名前'], c.x, c.first)] }));
+  const recommended = isDecided(ranked) ? candidates[0].id : null;
+  const finding = findings.find((f) => f['値の使いみち']['トークンの名前'] === usage['トークンの名前']);
+  return { key: usage['トークンの名前'], description: usage['説明'], kind: usage['値の種類'], names: [usage['トークンの名前']], candidates, recommended, reason: recommended ? null : reasonOfUsage(usage, finding) };
 }
 
+// 段の選び。推奨は、値が段の名前の数だけそろい、すべての値が 2 か所以上にあるとき(usage-table.mjs の isScaleDecided)。
 function scaleChoice(inventory, scale) {
-  const size = (v) => parseFloat(v) * (/px$/i.test(v) ? 1 : 16);
-  const picked = valuesOf(inventory, scale.kind)
-    .sort((a, b) => b.count - a.count || size(a.value) - size(b.value))
-    .slice(0, scale.names.length)
-    .sort((a, b) => size(a.value) - size(b.value));
-  const full = picked.length === scale.names.length;
-  const tokens = full ? picked.map((x, i) => tokenEntry(`${scale.key}.${scale.names[i]}`, `${scale.description} ${scale.names[i]}`, x, x.occurrences[0])) : [];
+  const names = scale['段の名前'];
+  const picked = pickScale(inventory, scale);
+  const full = picked.length === names.length;
+  const tokens = full ? picked.map((x, i) => tokenEntry(`${scale['トークンの名前']}.${names[i]}`, `${scale['説明']} ${names[i]}`, x, x.occurrences[0])) : [];
   const ids = picked.map((x) => x.number);
-  const recommended = full && picked.every((x) => x.count >= 2) ? ids.join('+') : null;
-  return { key: scale.key, description: scale.description, kind: scale.kind, names: scale.names.map((n) => `${scale.key}.${n}`), candidates: full ? [{ id: ids.join('+'), ids, tokens }] : [], recommended };
+  const recommended = isScaleDecided(scale, picked) ? ids.join('+') : null;
+  return { key: scale['トークンの名前'], description: scale['説明'], kind: scale['値の種類'], names: names.map((n) => `${scale['トークンの名前']}.${n}`), candidates: full ? [{ id: ids.join('+'), ids, tokens }] : [], recommended, reason: recommended ? null : reasonOfScale(scale, picked) };
 }
 
-// 値の役と段ごとの選び。前の決定の値の内容の番号が候補にあるときは、その候補を初めに選ぶ。前の決定の値の内容の番号が候補にないときは、初めは保留にし、その前の決定は決定の記録から外す(決定の記録の値の内容の番号は、今の画面の見た目の現状調査結果にある番号だけを指す)。前の決定がないときは、勧める候補を初めに選ぶ。
+// 値の使いみちと段ごとの選び。前の決定の値の内容の番号が候補にあるときは、その候補を初めに選ぶ。前の決定の値の内容の番号が候補にないときは、初めは保留にし、その前の決定は決定の記録から外す(決定の記録の値の内容の番号は、今の画面の見た目の現状調査結果にある番号だけを指す)。前の決定がないときは、勧める候補を初めに選ぶ。
 function valueChoices(inventory, decided) {
-  return [...ROLES.map((r) => roleChoice(inventory, r)), ...SCALES.map((s) => scaleChoice(inventory, s))].map(({ names, ...c }) => {
+  const findings = inventory[FINDINGS_KEY] ?? buildFindings(inventory);
+  return [...USAGES.map((u) => roleChoice(inventory, u, findings)), ...SCALES.map((s) => scaleChoice(inventory, s))].map(({ names, ...c }) => {
     const old = decided.values.filter((d) => names.includes(d.token));
     const has = (candidate, d) => candidate.tokens.some((t) => t.token === d.token) && candidate.ids.includes(d.valueNumber);
     const match = old.length ? c.candidates.find((x) => old.every((d) => has(x, d))) : null;

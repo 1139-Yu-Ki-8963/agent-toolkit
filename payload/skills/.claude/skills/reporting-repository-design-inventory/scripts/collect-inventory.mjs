@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまりを、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く
+// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまり、値の使いみちごとの見つかり方(assets/値の使いみちの表.json で計算する)を、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>" "<一時フォルダのパス>"
-// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル
+// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、assets/値の使いみちの表.json(usage-table.mjs 経由)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と <一時フォルダのパス>/候補になりうる場所の一覧.json(書いた直後に、形のファイルで確かめる)。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読めないか書けない
 import crypto from 'node:crypto';
@@ -16,6 +16,7 @@ import { groupParts, UNDECIDED_KIND } from './group-parts.mjs';
 import { addContentIds } from './content-id.mjs';
 import { findPlaces } from './find-candidate-places.mjs';
 import { run as checkShape } from './check-shape.mjs';
+import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const JSON_NAME = '画面の見た目の現状調査結果.json';
@@ -195,7 +196,7 @@ export function collect(project, startedAt) {
         const at = offset + m.index;
         if (handled.some(([a, b]) => at >= a && at < b) || colorsIn('color', m[2]).length === 0) continue;
         const n = lineAt(text, at);
-        hold('JS の中の値', m[2], rel, n, (lines[n - 1] ?? '').trim(), 'JS の中の文字列で、当たるプロパティが決まらない', 'その値を使う場所と役割');
+        hold('JS の中の値', m[2], rel, n, (lines[n - 1] ?? '').trim(), 'JS の中の文字列で、当たるプロパティが決まらない', 'その値を使う場所と使いみち');
       }
     }
     // style={…} でない JS の style のオブジェクトは、プロパティと値が同じ行にあっても、当たる要素が決まらない。
@@ -299,6 +300,8 @@ export function collect(project, startedAt) {
     部品のまとまり: grouped.部品のまとまり,
   };
   addContentIds(result);
+  // 値の使いみちごとの見つかり方は、値と部品と定義のないクラスが決まったあとに、値の使いみちの表から計算する。
+  result[FINDINGS_KEY] = buildFindings(result);
   // 画面のファイルの一覧は、JSON に書かず、step 3-1 の標準出力にだけ出す。
   Object.defineProperty(result, '画面のファイル', { value: screen, enumerable: false });
   // 部品の候補になりうる場所の一覧も、JSON に書かず、step 3-1 が一時フォルダに書く。

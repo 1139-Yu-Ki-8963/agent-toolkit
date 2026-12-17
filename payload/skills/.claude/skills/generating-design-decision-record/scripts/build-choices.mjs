@@ -32,7 +32,7 @@ function collect() {
   var out = { '版': VERSION, '値': [], '部品': [], '文': {}, '食い違い': {} };
   document.querySelectorAll('[data-choice]').forEach(function (li) {
     var input = li.querySelector('input:checked');
-    // 値の選びは、選んだ候補の値の内容の番号(v- で始まる)で持つ。段の役は、選んだ値の件数だけ件を持つ。保留は件を持たない。
+    // 値の選びは、選んだ候補の値の内容の番号(v- で始まる)で持つ。段の値の使いみちは、選んだ値の件数だけ件を持つ。保留は件を持たない。
     if (input.value !== '保留') input.value.split('+').forEach(function (n) { out['値'].push({ '役のキー': li.getAttribute('data-choice'), '値の内容の番号': n }); });
   });
   document.querySelectorAll('[data-part]').forEach(function (li) {
@@ -96,16 +96,18 @@ document.getElementById('save').addEventListener('click', function () {
 const PART_DEFAULT = '初めの選択: 前の決定の記録にある作り(部品の内容の番号が同じ作り)は、どのまとまりに移っても、前の区分(基本、変種、画面専用、使わない)にする。前の記録にない作りだけ、回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にする。';
 const band = (kind, value) => (kind === '色' ? `<span class="band" style="background:${esc(value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '');
 
-// 値の役か段の 1 件。候補と、保留の選びを並べる。
+// 値の使いみちか段の 1 件。候補と、保留の選びを並べる。推奨がある使いみちは、推奨の候補にだけ「推奨」の印を付ける。推奨がない使いみちは、候補ごとの印を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す。
 function choiceItem(v) {
-  const radio = (id) => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}"${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
+  const radio = (id, label = '') => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}"${label ? ` aria-label="${esc(label)}"` : ''}${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
   const rows = v.candidates.map((x) => {
     const tokens = x.tokens.map((t) => `${band(v.kind, t.value)}<code>${esc(t.token)}</code> <code>${esc(t.value)}</code> 値の内容の番号 ${esc(t.valueNumber)}、${x.hits === undefined ? '' : `当たった回数 ${x.hits}、`}全体の回数 ${t.count}<br>根拠: ${place(t.place)}`).join('<br>');
-    return `<li><label>${radio(x.id)}${v.recommended === x.id ? '<b>推奨</b>' : '推奨でない'}</label><br>${tokens}</li>`;
+    return `<li><label>${radio(x.id, `${v.description}の候補 ${x.tokens.map((t) => t.value).join(' ')}`)}${v.recommended === x.id ? '<b class="so-tag so-tag-ok">推奨</b>' : ''}</label><br>${tokens}</li>`;
   }).join('');
   const none = v.candidates.length === 0 ? '<p>候補はありません。</p>' : '';
+  const noRecommend = v.recommended ? '' : ` <b class="so-tag so-tag-warn">推奨なし</b>`;
+  const reason = v.recommended || !v.reason ? '' : `<p class="reason">理由: ${esc(v.reason)}</p>`;
   const prior = v.prior.length ? `<p>前の決定(値の内容の番号が候補にないときは、保留にし、決定の記録から外します): ${esc(v.prior.join('、'))}</p>` : '';
-  return `<li data-choice="${esc(v.key)}"><b>${esc(v.description)}</b> <code>${esc(v.key)}</code>${none}${prior}<ul>${rows}<li><label>${radio('保留')}保留</label></li></ul></li>`;
+  return `<li data-choice="${esc(v.key)}"><b>${esc(v.description)}</b> <code>${esc(v.key)}</code>${noRecommend}${reason}${none}${prior}<ul>${rows}<li><label>${radio('保留')}保留</label></li></ul></li>`;
 }
 
 // 文 1 件。振り分けは選択の数が多いので、一覧から選ぶ。強さの語を持つ文は、決まりでないを選べない。表で決まらなかった文は色を付ける。
@@ -147,6 +149,7 @@ nav a{display:inline-flex;align-items:center;min-height:44px}
 .so-card .so-card.undecided{background:var(--so-warn-bg);border-left:4px solid var(--so-warn);padding:var(--so-space-md)}
 body>.so-card,body>section{margin-bottom:var(--so-space-lg)}
 .more>summary{cursor:pointer;font-size:var(--so-text-caption)}
+.reason{margin:var(--so-space-xs) 0;color:var(--so-sub)}
 select{min-height:44px;max-width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 #bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-lg)}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}

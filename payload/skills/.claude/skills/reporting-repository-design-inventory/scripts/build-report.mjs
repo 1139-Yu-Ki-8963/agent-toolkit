@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-11 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
+// 目的: step 3-11 で、画面の見た目の現状調査結果.json から、(調べた範囲の章のすぐ後ろに、値の使いみちごとの見つかり方の章を置く)人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
 // 引数: "<結果のフォルダ>"
 // 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json(読む直前に形のファイルで確かめる)と、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './classify-values.mjs';
 import { run as checkShape } from './check-shape.mjs';
+import { DECIDED, FINDINGS_KEY, UNDECIDED } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
@@ -22,6 +23,21 @@ const places = (list) => `${list.length} 件<details class="more"><summary>詳�
 const record = (v) => `<details class="more"><summary>詳しい記録</summary><code class="so-code">${esc(v)}</code></details>`;
 const table = (heads, rows) => (rows.length ? `<div class="wide"><table class="so-table"><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p>なし</p>');
 const swatch = (v) => (/^(#[0-9a-f]{6}([0-9a-f]{2})?|[a-z]+|(rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([\d\s.,%/a-z-]*\))$/i.test(v) ? `<span class="swatch" style="background-color:${esc(v)}"></span>` : '');
+
+// 値の使いみちごとの見つかり方の章の中身。「決まっていない」ものを上にまとめて黄色の印を付け、「決まっている」ものは下に、緑の印と、いちばん多い値と場所の数だけを 1 行で出す。
+function findingsBody(list) {
+  const name = (f) => `${esc(f.値の使いみち.説明)} <code class="so-code">${esc(f.値の使いみち.トークンの名前)}</code>`;
+  const found = (f) => (f.見つかった値.length === 0 ? 'なし' : `<ul>${f.見つかった値.map((v) => `<li>${/^#|^rgb|^hsl/i.test(v.値) ? swatch(v.値) : ''}<code class="so-code">${esc(v.値)}</code> ${v.場所の数} か所(${esc([...new Set(v.場所.map((o) => o.セレクタ))].join('、'))})<details class="more"><summary>詳しい記録</summary>${v.場所.map((o) => `<code class="so-code">${esc(o.ファイル)}:${esc(o.行)}</code>`).join(' ')}</details></li>`).join('')}</ul>`);
+  const parts = (f) => (f.関係する部品.length === 0 ? 'なし' : `<ul>${f.関係する部品.map((r) => `<li><code class="so-code">${esc(r.部品)}</code> ${r.回数} か所${r.定義がリポジトリにないクラス.length ? ` <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">${esc(r.定義がリポジトリにないクラス.join(' '))}</code>` : ''}</li>`).join('')}</ul>`);
+  const undecided = list.filter((f) => f.判定 === UNDECIDED);
+  const decided = list.filter((f) => f.判定 === DECIDED);
+  const top = (f) => f.見つかった値[0];
+  return `<p>値の使いみち(DESIGN.md のトークンごとの、値を何に使うか)ごとに、案件の中でその使いみちの値が決まっているかを出す。その使いみちらしい使われ方をしている場所が 2 か所以上の値があり、その数が 2 番目の値より多いときに「決まっている」とする。</p>
+<h3>案件の中で決まっていない(${undecided.length} 件)</h3>
+${undecided.map((f) => `<div class="usage"><h4>${name(f)} <span class="so-tag so-tag-warn">${UNDECIDED}</span></h4><dl><dt>見つかった値</dt><dd>${found(f)}</dd><dt>関係する部品</dt><dd>${parts(f)}</dd><dt>見立て</dt><dd>${esc(f.見立て ?? 'なし')}</dd><dt>人にしてほしいこと</dt><dd>${esc(f.人にしてほしいこと ?? 'なし')}</dd></dl></div>`).join('') || '<p>なし</p>'}
+<h3>案件の中で決まっている(${decided.length} 件)</h3>
+${decided.length ? `<ul class="decided">${decided.map((f) => `<li>${name(f)} <span class="so-tag so-tag-ok">${DECIDED}</span> いちばん多い値 <code class="so-code">${esc(top(f).値)}</code> ${top(f).場所の数} か所</li>`).join('')}</ul>` : '<p>なし</p>'}`;
+}
 
 export function buildHtml(inv) {
   const range = inv.調べた範囲;
@@ -37,6 +53,7 @@ export function buildHtml(inv) {
   const mechanismBody = table(['タグ', '回数', '使う場所'], [...tagRows].map(([t, r]) => [`<code class="so-code">${esc(t)}</code>`, r.回数, places(r.出現)]));
   const sections = [
     section('調べた範囲', `<dl><dt>プロジェクトのフォルダ</dt><dd>${esc(range.プロジェクトのフォルダ)}</dd><dt>開始日時</dt><dd>${esc(range.開始日時)}</dd><dt>画面のファイルの数</dt><dd>${range.画面のファイルの数}</dd><dt>部品の総数</dt><dd>${range.部品の総数}</dd><dt>文書の候補の総数</dt><dd>${range.文書の候補の総数}</dd><dt>外したフォルダ</dt><dd>${esc(range.外したフォルダ.join('、') || 'なし')}</dd><dt>画面のファイルだけ外したフォルダ</dt><dd>${esc(range.画面のファイルだけ外したフォルダ.join('、') || 'なし')}</dd></dl>`),
+    section(FINDINGS_KEY, findingsBody(inv[FINDINGS_KEY])),
     ...CATEGORIES.map((c) => section(`値: ${c}(${inv.値[c].length} 種類)`, table(['id', '値', '書き方', '回数', '使う場所'], inv.値[c].map((e) => [e.id, `${c === '色' ? swatch(e.値) : ''}<code class="so-code">${esc(e.値)}</code>`, esc(e.書き方), e.回数, places(e.出現)])))),
     section(`CSS の変数(${inv.CSS変数.length} 件)`, table(['名前', '値', '使った回数', '定義する場所'], inv.CSS変数.map((v) => [`<code class="so-code">${esc(v.名前)}</code>`, `<code class="so-code">${esc(v.値)}</code>`, v.使った回数, places([v])]))),
     section(`部品の仕組みのタグ(${tagRows.size} 種類)`, mechanismBody),
@@ -61,6 +78,9 @@ body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
 .more{margin-top:var(--so-space-xs)}
 .swatch{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
 .warning{border:1px solid var(--so-line);padding:var(--so-space-sm)}
+.usage{border-top:1px solid var(--so-line-row);padding-top:var(--so-space-md);margin-top:var(--so-space-md)}
+.usage h4{margin:0 0 var(--so-space-sm)}
+.decided{padding-left:var(--so-space-lg)}
 dt{font-weight:var(--so-weight-h3)}
 dd{margin:0 0 var(--so-space-sm)}
 </style></head><body>

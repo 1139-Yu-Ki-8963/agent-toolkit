@@ -14,7 +14,8 @@
     "外部",
     "文書の候補",
     "保留",
-    "部品のまとまり"
+    "部品のまとまり",
+    "値の使いみちごとの見つかり方"
   ],
   "properties": {
     "調べた範囲": {
@@ -571,6 +572,152 @@
               "pattern": "^C\\d{3,}$"
             },
             "description": "部品の通し番号 id。同じファイルの中の部品を指す"
+          }
+        }
+      }
+    },
+    "値の使いみちごとの見つかり方": {
+      "type": "array",
+      "description": "値の使いみちの表(assets/値の使いみちの表.json)の使いみち 1 件ごとに 1 件。案件の中で、その使いみちの値が決まっているかを示す。計算は scripts/usage-table.mjs の buildFindings が決め、check-inventory.mjs が、値と部品から計算し直した結果と合うことを確かめる",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "値の使いみち",
+          "判定",
+          "見つかった値",
+          "関係する部品",
+          "見立て",
+          "人にしてほしいこと"
+        ],
+        "properties": {
+          "値の使いみち": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "説明",
+              "トークンの名前"
+            ],
+            "properties": {
+              "説明": {
+                "type": "string",
+                "minLength": 1
+              },
+              "トークンの名前": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "判定": {
+            "enum": [
+              "案件の中で決まっている",
+              "案件の中で決まっていない"
+            ]
+          },
+          "見つかった値": {
+            "type": "array",
+            "description": "その使いみちらしい使われ方の場所を持つ値。場所の数の多い順",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "値",
+                "場所の数",
+                "場所"
+              ],
+              "properties": {
+                "値": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "場所の数": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "場所": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "ファイル",
+                      "行",
+                      "セレクタ"
+                    ],
+                    "properties": {
+                      "ファイル": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "行": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "セレクタ": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "関係する部品": {
+            "type": "array",
+            "description": "値の使いみちの表の「関係する部品」に当たる部品",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "部品",
+                "回数",
+                "定義がリポジトリにないクラス"
+              ],
+              "properties": {
+                "部品": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "回数": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "定義がリポジトリにないクラス": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "見立て": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "判定が「案件の中で決まっていない」のときだけ文字列"
+          },
+          "人にしてほしいこと": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "判定が「案件の中で決まっていない」のときだけ文字列"
           }
         }
       }

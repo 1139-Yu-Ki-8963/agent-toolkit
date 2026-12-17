@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-9 で、人が選んだ部品の候補(結果のフォルダの 部品の候補の選択.json の、版が合う最後の承認)を、画面の見た目の現状調査結果.json の部品に、出どころ「実行者が見つけ人が認めた」と部品と見た理由を付けて追加し、組、同じ部品かが決まらない組の保留、部品のまとまり、部品の総数、中身から作る番号を作り直す
+// 目的: step 3-9 で、人が選んだ部品の候補(結果のフォルダの 部品の候補の選択.json の、版が合う最後の承認)を、画面の見た目の現状調査結果.json の部品に、出どころ「実行者が見つけ人が認めた」と部品と見た理由を付けて追加し、組、同じ部品かが決まらない組の保留、部品のまとまり、部品の総数、値の使いみちごとの見つかり方、中身から作る番号を作り直す
 // 引数: "<結果のフォルダ>" "<確かめた部品の候補.json のパス>"
 // 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json(読む直前に形のファイルで確かめる)、<結果のフォルダ>/部品の候補の選択.json、<確かめた部品の候補.json のパス>
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json(入れる候補が 1 件以上あるときだけ。書いた直後に形のファイルで確かめる)。標準出力に {"入れた候補の件数", "部品の総数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -11,6 +11,7 @@ import { groupParts, parsePartName, UNDECIDED_KIND } from './group-parts.mjs';
 import { addContentIds } from './content-id.mjs';
 import { run as checkShape } from './check-shape.mjs';
 import { ChoiceError, readApproval, readChecked } from './choice-lib.mjs';
+import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
 
 export const SOURCE_FOUND = '実行者が見つけ人が認めた';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -38,6 +39,8 @@ export function addComponents(inv, candidates, chosen) {
   inv.部品のまとまり = g.部品のまとまり;
   inv.保留 = [...inv.保留.filter((h) => h.種類 !== UNDECIDED_KIND), ...g.保留];
   inv.調べた範囲.部品の総数 = inv.部品.length;
+  // 部品が増えたので、関係する部品を含む値の使いみちごとの見つかり方を作り直す。
+  inv[FINDINGS_KEY] = buildFindings(inv);
   return addContentIds(inv);
 }
 

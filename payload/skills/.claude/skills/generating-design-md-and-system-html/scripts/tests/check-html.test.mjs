@@ -31,7 +31,7 @@ test('決めた値の変数が見本の画面にないときと、基本の作�
   const noVar = good.replace('--ds-colors-primary:#1A5FB4', '--ds-colors-primary:#000000');
   assert.ok(checkScreen(noVar, project).some((x) => /決めた値 colors.primary\(#1A5FB4\)が見本の画面にない/.test(x)));
   const noClass = good.replace(/class=&quot;btn&quot; type=&quot;button&quot; data-ds-role=&quot;search-submit&quot;/, 'type=&quot;button&quot; data-ds-role=&quot;search-submit&quot;');
-  assert.ok(checkScreen(noClass, project).some((x) => /役 search-submit のクラスが基本の作り/.test(x)), checkScreen(noClass, project).join('\n'));
+  assert.ok(checkScreen(noClass, project).some((x) => /部品の使いみち search-submit のクラスが基本の作り/.test(x)), checkScreen(noClass, project).join('\n'));
 });
 
 test('決めていない部品の点線の囲みがないときは、点として出す', { skip: AJV_SKIP }, () => {
@@ -46,7 +46,7 @@ test('決めていない部品の要素が 1 つでも data-undecided を欠く�
   const wrong = good.replace('data-undecided=&quot;一覧のセル&quot;', 'data-undecided=&quot;ボタン&quot;');
   assert.ok(checkScreen(wrong, project).some((x) => /に data-undecided="一覧のセル" がない/.test(x)));
   const extra = good.replace('data-ds-role=&quot;search-submit&quot;', 'data-ds-role=&quot;search-submit&quot; data-undecided=&quot;ボタン&quot;');
-  assert.ok(checkScreen(extra, project).some((x) => /役 search-submit の要素に、状態と合わない data-undecided/.test(x)));
+  assert.ok(checkScreen(extra, project).some((x) => /部品の使いみち search-submit の要素に、状態と合わない data-undecided/.test(x)));
 });
 
 test('外の仕組みの CSS で決まる部品の要素が data-external-style を欠くときは、点として出す', { skip: AJV_SKIP }, () => {
@@ -67,7 +67,7 @@ test('外の仕組みの CSS で決まる部品の要素が data-external-style 
 test('部品の要素が 1 つ消えたときは、数が合わない点として出す', { skip: AJV_SKIP }, () => {
   const gone = good.replace(/&lt;td data-ds-role=&quot;td-text&quot;.*?&lt;\/td&gt;/, '');
   assert.notEqual(gone, good);
-  assert.ok(checkScreen(gone, project).some((x) => /役 td-text の要素が \d+ 個ある/.test(x)), checkScreen(gone, project).join('\n'));
+  assert.ok(checkScreen(gone, project).some((x) => /部品の使いみち td-text の要素が \d+ 個ある/.test(x)), checkScreen(gone, project).join('\n'));
 });
 
 test('見本の画面が 1 枚目にないときと、iframe がないときは、点として出す', { skip: AJV_SKIP }, () => {

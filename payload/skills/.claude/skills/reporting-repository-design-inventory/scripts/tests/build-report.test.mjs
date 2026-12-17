@@ -32,3 +32,28 @@ test('部品の仕組みのタグの章と、種類の属性と出どころを�
   assert.ok(html.includes('スクリプトが集めた'));
   assert.ok(html.includes('<td>V001</td>'));
 });
+
+// 値の使いみちごとの見つかり方の章。
+const sectionOf = (html, title) => html.split('<section class="so-card">').find((s) => s.startsWith(`<h2>${title}</h2>`)) ?? '';
+
+test('値の使いみちごとの見つかり方の章は、調べた範囲の章のすぐ後ろに置き、決まっていないものを上に、黄色の印と一緒に出す', () => {
+  const html = buildHtml(collect(writeFixture(path.join(tmp, 'usage')), '2026-01-15T09:00'));
+  const titles = [...html.matchAll(/<section class="so-card"><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
+  assert.deepEqual(titles.slice(0, 2), ['調べた範囲', '値の使いみちごとの見つかり方']);
+  const s = sectionOf(html, '値の使いみちごとの見つかり方');
+  assert.ok(s.indexOf('案件の中で決まっていない(') < s.indexOf('案件の中で決まっている('), '決まっていないものが先');
+  assert.ok(s.includes('<span class="so-tag so-tag-warn">案件の中で決まっていない</span>'));
+  assert.ok(s.includes('主の色(ボタンの背景の色)'));
+  assert.ok(s.includes(`${'外の CSS のファイルか、画面の URL を渡す'}`));
+});
+
+test('決まっている使いみちは、緑の印と、いちばん多い値と場所の数だけを 1 行で出し、定義がリポジトリにない部品には印を付ける', () => {
+  const d = path.join(tmp, 'usage2');
+  fs.mkdirSync(d);
+  fs.writeFileSync(path.join(d, 'a.css'), 'body { color: #111111; }\np { color: #111111; }\n');
+  fs.writeFileSync(path.join(d, 'a.html'), '<link rel="stylesheet" href="a.css">\n<div class="x-button">a</div>\n<div class="x-button">b</div>\n');
+  const s = sectionOf(buildHtml(collect(d, '2026-01-15T09:00')), '値の使いみちごとの見つかり方');
+  assert.match(s, /<li>本文の文字の色\(本文のタグの文字の色\) <code class="so-code">colors\.text<\/code> <span class="so-tag so-tag-ok">案件の中で決まっている<\/span> いちばん多い値 <code class="so-code">#111111<\/code> 2 か所<\/li>/);
+  assert.ok(/<code class="so-code">div\.x-button<\/code> 2 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない<\/span>/.test(s));
+  assert.ok(s.includes('外の仕組みの CSS(画面が読み込む部品の仕組みの CSS)で決まると見られる'));
+});

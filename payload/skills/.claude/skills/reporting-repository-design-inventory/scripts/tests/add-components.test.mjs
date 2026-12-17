@@ -16,6 +16,7 @@ import { collect } from '../collect-inventory.mjs';
 import { checkAll } from '../check-inventory.mjs';
 import { CANDIDATES, writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 import { addComponents } from '../add-components.mjs';
+import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
 import { appendApproval, readChecked } from '../choice-lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -72,4 +73,13 @@ test('コマンドは、入れない承認で JSON を書き換えず、承認�
   fs.writeFileSync(list, JSON.stringify({ ...checked, 候補: [checked.候補[0]] }));
   assert.equal(run().status, 1, '一覧が変わると、前の承認で止まる');
   assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'add-components.mjs')]).status, 2);
+});
+
+test('部品を足すと、関係する部品を含む値の使いみちごとの見つかり方を、足した部品で作り直す', () => {
+  const inv = collect(project, '2026-01-15T09:00');
+  const primary = (x) => x[FINDINGS_KEY].find((f) => f.値の使いみち.トークンの名前 === 'colors.primary');
+  assert.ok(!primary(inv).関係する部品.some((r) => r.部品 === 'div.btn-added'));
+  addComponents(inv, [{ 番号: 1, ...one, 名前: 'div.btn-added', 行: 5, 引用: 'x' }], [1]);
+  assert.deepEqual(primary(inv).関係する部品.find((r) => r.部品 === 'div.btn-added'), { 部品: 'div.btn-added', 回数: 1, 定義がリポジトリにないクラス: [] });
+  assert.equal(JSON.stringify(inv[FINDINGS_KEY]), JSON.stringify(buildFindings(inv)));
 });

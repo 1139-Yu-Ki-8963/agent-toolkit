@@ -16,6 +16,7 @@ import { appendApproval } from './approval-record.mjs';
 import { run as classify } from './classify-sentences.mjs';
 import { compose } from './compose-rules.mjs';
 import { write } from './write-decisions.mjs';
+import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'tests', 'sample');
@@ -67,6 +68,8 @@ export function writeFixture(dir) {
     保留: [{ 種類: '定義がリポジトリにないクラス', 何が: 'ext-only', ファイル: 'src/order.html', 行: 4, 引用: '<button class="ext-only">外</button>', なぜ: '外の css にしか定義がない', 人が渡すもの: 'クラスの定義', 回数: 1 }],
     部品のまとまり: [{ id: 'G001', 内容の番号: groupNumber(parts.map((p) => p['内容の番号'])), タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }],
   };
+  // 値の使いみちごとの見つかり方は、調べるスキルと同じ計算(usage-table.mjs)で、この見本の値と部品から作る。
+  inventory[FINDINGS_KEY] = buildFindings(inventory);
   w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
 }

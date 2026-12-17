@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+// 目的: usage-table.mjs が、値の使いみちの表の 11 件の使われ方を、表にする前の判定関数と同じ判定で読むことと、使いみち 1 件の判定(決まっている、決まっていない)、関係する部品の判定、値の使いみちごとの見つかり方の見立て(外の仕組みの CSS、使っていない、1 つに決まらない)、推奨なしの理由を、決めた入力で決めた値にすることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の usage-table.mjs と assets/値の使いみちの表.json
+// 書くもの: なし
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildFindings, DECIDED, hasType, isDecided, isRelated, isScaleDecided, matchesUse, OUTSIDE_GUESS, pickScale, rankValues, reasonOfScale, reasonOfUsage, REQUEST, SCALES, SPLIT_GUESS, UNDECIDED, UNUSED_GUESS, USAGES } from '../usage-table.mjs';
+
+const usage = (token) => USAGES.find((u) => u['トークンの名前'] === token);
+
+// 表にする前の、スクリプトの中にあった判定関数(同じ判定になることの確かめの基準)。
+const PRIMARY = /button|btn|submit|primary|\.active|selected|current/i;
+const BODY_TYPES = ['html', 'body', 'p', 'td', 'th', 'li', 'label'];
+const background = (p) => p === 'background' || p === 'background-color';
+const bodyText = (p, s) => hasType(s, BODY_TYPES);
+const title = (p, s) => hasType(s, ['h1']) || /title|heading|headline/i.test(s);
+const BEFORE = {
+  'colors.primary': (p, s) => (background(p) && PRIMARY.test(s)) || (p === 'color' && hasType(s, ['a'])),
+  'colors.on-primary': (p, s) => p === 'color' && PRIMARY.test(s),
+  'colors.text': (p, s) => p === 'color' && hasType(s, BODY_TYPES),
+  'colors.surface': (p, s) => background(p) && (hasType(s, ['html', 'body', 'main']) || /container|wrapper|page/i.test(s)),
+  'colors.border': (p) => p.startsWith('border') || p.startsWith('outline'),
+  'colors.error': (p, s) => /error|danger|alert|invalid|warn|required/i.test(s),
+  'typography.body-md.fontFamily': bodyText,
+  'typography.body-md.fontSize': bodyText,
+  'typography.body-md.lineHeight': bodyText,
+  'typography.headline-lg.fontSize': title,
+  'typography.headline-lg.fontWeight': title,
+};
+
+test('値の使いみちの表は、11 件の使いみちと 2 件の段を持ち、条件の欄は決めた名前だけを持つ', () => {
+  assert.deepEqual(USAGES.map((u) => u['トークンの名前']), Object.keys(BEFORE));
+  assert.deepEqual(SCALES.map((s) => [s['トークンの名前'], s['段の名前'].length]), [['rounded', 3], ['spacing', 4]]);
+  for (const u of USAGES) {
+    for (const k of ['トークンの名前', '名前', '説明', '使われ方の呼び名', '値の種類']) assert.ok(typeof u[k] === 'string' && u[k] !== '', `${u['トークンの名前']} の ${k}`);
+    assert.ok(u['説明'].startsWith(u['名前']) && u['説明'].includes('('), '説明は、名前に続けて括弧の中に使われ方を持つ');
+    assert.ok(u['使われ方'].length > 0);
+    for (const c of u['使われ方']) {
+      const keys = Object.keys(c);
+      assert.ok(keys.length > 0 && keys.every((k) => ['プロパティが等しい', 'プロパティの頭', '型のセレクタ', 'セレクタの文字の並び'].includes(k)), JSON.stringify(c));
+      if (c['セレクタの文字の並び']) new RegExp(c['セレクタの文字の並び'], 'i');
+    }
+    for (const r of u['関係する部品']) assert.ok(Object.keys(r).length === 1 && ['タグ', '種類の属性', 'クラスの名前に含む語'].includes(Object.keys(r)[0]), JSON.stringify(r));
+  }
+});
+
+test('使われ方は、表にする前の判定関数と、プロパティとセレクタのすべての組で同じ判定になる', () => {
+  const properties = ['background', 'background-color', 'color', 'border', 'border-bottom', 'outline-color', 'Color', 'font-size', 'margin'];
+  const selectors = ['body', 'html,body', 'p.lead', 'a:hover', 'a', '.btn', '.btn-primary', 'button', '.Active', 'tr.list-selected td', '.container', 'main', '.page-wrapper', '.error', '.is-invalid', '.alert-danger', 'h1', 'h1.title', '.page-heading', 'div.card', '.tbody', 'thead', '.headline', '.body-x', 'label', 'li', '.current', 'ul li:hover', '.required'];
+  for (const [token, before] of Object.entries(BEFORE)) {
+    for (const p of properties) for (const s of selectors) assert.equal(matchesUse(usage(token), p, s), Boolean(before(p.toLowerCase(), s)), `${token} ${p} ${s}`);
+  }
+});
+
+const value = (v, ...at) => ({ 内容の番号: `v-${'0'.repeat(15)}${v.length % 10}`, 値: v, 回数: at.length, 出現: at.map(([プロパティ, セレクタ], i) => ({ ファイル: 'a.css', 行: i + 1, 引用: v, プロパティ, セレクタ })) });
+const ranked = (hits) => hits.map((n) => ({ hits: n }));
+
+test('使いみち 1 件は、場所が 2 か所以上の値があり、その数が 2 番目の値より多いときだけ、決まっている', () => {
+  assert.equal(isDecided(ranked([2, 0])), true);
+  assert.equal(isDecided(ranked([3, 2, 2])), true);
+  assert.equal(isDecided(ranked([2])), true);
+  assert.equal(isDecided(ranked([2, 2])), false);
+  assert.equal(isDecided(ranked([1, 0])), false);
+  assert.equal(isDecided(ranked([])), false);
+});
+
+test('段は、値が段の名前の数だけそろい、すべての値が 2 か所以上にあるときだけ、決まっている', () => {
+  const rounded = SCALES.find((s) => s['トークンの名前'] === 'rounded');
+  const items = (counts) => counts.map((n, i) => ({ value: `${i + 1}px`, count: n, occurrences: [], number: `v-${i}` }));
+  assert.equal(isScaleDecided(rounded, items([3, 2, 2])), true);
+  assert.equal(isScaleDecided(rounded, items([3, 2, 1])), false);
+  assert.equal(isScaleDecided(rounded, items([3, 2])), false);
+  const inventory = { 値: { 角の丸み: [value('4px', ['border-radius', '.a'], ['border-radius', '.b']), value('8px', ['border-radius', '.a']), value('16px', ['border-radius', '.a'], ['border-radius', '.c'])] } };
+  assert.deepEqual(pickScale(inventory, rounded).map((x) => x.value), ['4px', '8px', '16px']);
+  assert.match(reasonOfScale(rounded, pickScale(inventory, rounded)), /2 か所未満にしかない値がある\(8px\)/);
+  assert.match(reasonOfScale(rounded, pickScale({ 値: { 角の丸み: [value('4px', ['border-radius', '.a'])] } }, rounded)), /段の名前の数\(3 つ\)そろわない\(候補にできる値は 1 種類\)/);
+});
+
+test('関係する部品は、タグ、種類の属性、クラスの名前に含む語のどれかに当たる部品', () => {
+  const primary = usage('colors.primary');
+  const part = (タグ, 種類の属性, クラス) => ({ タグ, 種類の属性, クラス, 回数: 1 });
+  assert.equal(isRelated(primary, part('button', null, [])), true);
+  assert.equal(isRelated(primary, part('input', 'submit', [])), true);
+  assert.equal(isRelated(primary, part('input', 'text', [])), false);
+  assert.equal(isRelated(primary, part('div', null, ['x-Button'])), true);
+  assert.equal(isRelated(primary, part('div', null, ['my-btn-lg'])), true);
+  assert.equal(isRelated(primary, part('div', null, ['card'])), false);
+  assert.equal(isRelated(usage('colors.text'), part('button', null, ['btn'])), false, '関係する部品がない使いみち');
+});
+
+// 案件の中で決まっている値と、決まっていない値と、定義がリポジトリにない部品を持つ、架空の調査の結果。
+const inventory = () => ({
+  値: {
+    色: [
+      value('#111111', ['color', 'body'], ['color', 'td']),
+      value('#f0f0f0', ['background', '.sample-button']),
+      value('#d0e8ff', ['background-color', 'tr.list-selected td']),
+    ],
+  },
+  部品: [
+    { タグ: 'div', 種類の属性: null, クラス: ['x-button'], 回数: 4 },
+    { タグ: 'button', 種類の属性: 'submit', クラス: ['btn'], 回数: 2 },
+    { タグ: 'span', 種類の属性: null, クラス: ['badge'], 回数: 9 },
+  ],
+  外部: { 読み込み: [], 定義のないクラス: ['x-button'] },
+});
+const finding = (list, token) => list.find((f) => f['値の使いみち']['トークンの名前'] === token);
+
+test('値の使いみちごとの見つかり方: 案件の中で決まっている使いみちは、見立てと人にしてほしいことを持たない', () => {
+  const f = finding(buildFindings(inventory()), 'colors.text');
+  assert.deepEqual(f, { 値の使いみち: { 説明: '本文の文字の色(本文のタグの文字の色)', トークンの名前: 'colors.text' }, 判定: DECIDED, 見つかった値: [{ 値: '#111111', 場所の数: 2, 場所: [{ ファイル: 'a.css', 行: 1, セレクタ: 'body' }, { ファイル: 'a.css', 行: 2, セレクタ: 'td' }] }], 関係する部品: [], 見立て: null, 人にしてほしいこと: null });
+});
+
+test('値の使いみちごとの見つかり方: 場所が 1 か所ずつの値だけで、関係する部品のクラスの定義がリポジトリにないときは、外の仕組みの CSS で決まると見られる', () => {
+  const f = finding(buildFindings(inventory()), 'colors.primary');
+  assert.equal(f.判定, UNDECIDED);
+  assert.deepEqual(f.見つかった値.map((v) => [v.値, v.場所の数, v.場所[0].セレクタ]), [['#d0e8ff', 1, 'tr.list-selected td'], ['#f0f0f0', 1, '.sample-button']].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
+  assert.deepEqual(f.関係する部品, [{ 部品: 'div.x-button', 回数: 4, 定義がリポジトリにないクラス: ['x-button'] }, { 部品: 'button[type=submit].btn', 回数: 2, 定義がリポジトリにないクラス: [] }]);
+  assert.equal(f.見立て, OUTSIDE_GUESS);
+  assert.equal(f.人にしてほしいこと, REQUEST);
+});
+
+test('値の使いみちごとの見つかり方: 値も関係する部品もないときは使っていないと見られ、関係する部品の定義が揃うときは 1 つに決まらないと見られる', () => {
+  const none = finding(buildFindings(inventory()), 'colors.error');
+  assert.deepEqual([none.判定, none.見つかった値, none.関係する部品, none.見立て, none.人にしてほしいこと], [UNDECIDED, [], [], UNUSED_GUESS, REQUEST]);
+  const defined = inventory();
+  defined.外部.定義のないクラス = [];
+  assert.equal(finding(buildFindings(defined), 'colors.primary').見立て, SPLIT_GUESS);
+  const tie = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td']), value('#222222', ['color', 'p'], ['color', 'li'])] } };
+  assert.deepEqual([finding(buildFindings(tie), 'colors.text').判定, finding(buildFindings(tie), 'colors.text').見立て], [UNDECIDED, SPLIT_GUESS]);
+});
+
+test('値の使いみちごとの見つかり方は、表の使いみちの数だけ、表の順に出し、値は 5 種類まで、場所は 5 か所までにする', () => {
+  const many = { 値: { 色: [value('#000001', ...Array(7).fill(['color', 'body'])), ...[2, 3, 4, 5, 6, 7].map((n) => value(`#00000${n}`, ['color', 'p']))] } };
+  const list = buildFindings(many);
+  assert.deepEqual(list.map((f) => f['値の使いみち']['トークンの名前']), USAGES.map((u) => u['トークンの名前']));
+  const text = finding(list, 'colors.text');
+  assert.equal(text.見つかった値.length, 5);
+  assert.deepEqual([text.見つかった値[0].場所の数, text.見つかった値[0].場所.length], [7, 5]);
+});
+
+test('推奨なしの理由は、使われ方の呼び名と、調査の結果の見立てを写す', () => {
+  const f = finding(buildFindings(inventory()), 'colors.primary');
+  assert.equal(reasonOfUsage(usage('colors.primary'), f), `この使いみちらしい使われ方(ボタンの背景)が 2 か所以上ある値がない。${OUTSIDE_GUESS}(調査の結果の「値の使いみちごとの見つかり方」)`);
+  const tie = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td']), value('#222222', ['color', 'p'], ['color', 'li'])] } };
+  assert.match(reasonOfUsage(usage('colors.text'), finding(buildFindings(tie), 'colors.text')), /^この使いみちらしい使われ方\(本文のタグの文字\)の場所の数が、1 番多い値と 2 番目の値で同じ。/);
+});
+
+test('値の並べ方は、使われ方の場所の数、全体の回数、値の順', () => {
+  const list = rankValues({ 値: { 色: [value('#bbbbbb', ['color', 'x']), value('#aaaaaa', ['color', 'x']), value('#cccccc', ['color', 'x'], ['color', 'y'], ['color', 'z']), value('#dddddd', ['color', 'body'])] } }, usage('colors.text'));
+  assert.deepEqual(list.map((c) => [c.x.value, c.hits]), [['#dddddd', 1], ['#cccccc', 0], ['#aaaaaa', 0], ['#bbbbbb', 0]]);
+});

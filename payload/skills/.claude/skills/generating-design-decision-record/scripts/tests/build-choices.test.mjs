@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を役と段ごとに出すこと、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
+// 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を値の使いみちと段ごとに出すことと、見出しの印と理由の出し方、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -17,6 +17,7 @@ import vm from 'node:vm';
 import { decisionLinkLines, FORMS, readPlace, shapeLines, writePlace } from '../check-data.mjs';
 import { build, renderHtml } from '../build-choices.mjs';
 import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha64 } from '../choices.mjs';
+import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
 import { parseBuildName, parseDecisions } from '../read-decisions.mjs';
 import { renderRecord } from '../decision-record.mjs';
 import { buildRecord as buildRecordOf, write } from '../write-decisions.mjs';
@@ -26,7 +27,7 @@ after(() => fs.rmSync(D, { recursive: true, force: true }));
 
 // 前の決定の記録(JSON の文字列)を、組み立ての入力にして、値の決定と部品の決定を組み立てる。
 const buildRecord = (c, sel, recordText, date) => buildRecordOf(c, sel, recordText ? parseDecisions(recordText) : { values: [], parts: [] }, date);
-// 選択の 値 と 部品 の配列を、決めた形の選択の簡単な書き方から作る。値は { 役のキー: [値の内容の番号...] }、部品は { まとまりの内容の番号: { 部品の内容の番号: 区分 } }。
+// 選択の 値 と 部品 の配列を、決めた形の選択の簡単な書き方から作る。値は { 項目「役のキー」の値: [値の内容の番号...] }、部品は { まとまりの内容の番号: { 部品の内容の番号: 区分 } }。
 const valuesOf = (obj) => Object.entries(obj).flatMap(([k, ns]) => ns.map((n) => ({ 役のキー: k, 値の内容の番号: n })));
 const partsOf = (obj) => Object.entries(obj).flatMap(([g, kinds]) => Object.entries(kinds).map(([p, k]) => ({ まとまりの内容の番号: g, 部品の内容の番号: p, 区分: k })));
 // 部品とまとまりの内容の番号。部品はタグ、種類の属性、クラスの組から、まとまりは変種の部品の内容の番号から作る。
@@ -89,7 +90,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   const page = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
   assert.deepEqual(Object.keys(collected), ['版', '値', '部品', '文', '食い違い', '確かめの印']);
-  assert.deepEqual(collected['値'].map((x) => [x['役のキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の役は件を持たない');
+  assert.deepEqual(collected['値'].map((x) => [x['役のキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の値の使いみちは件を持たない');
   assert.deepEqual(collected['部品'].map((x) => [x['まとまりの内容の番号'], x['部品の内容の番号'], x['区分']]), variants.map((p, i) => [gn(...variants), p, i === 0 ? '基本' : '変種']));
   const savedFile = path.join(D, 'collected.json');
   fs.writeFileSync(savedFile, JSON.stringify(collected));
@@ -98,7 +99,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   assert.match(html, /<li class="so-card" data-choice="colors.error">[\s\S]*?value="保留"[^>]* checked/);
 });
 
-test('body の color、.error の color、border の色が、役の候補 1 になり、2 回以上で推奨になる', () => {
+test('body の color、.error の color、border の色が、値の使いみちの候補 1 になり、2 回以上で推奨になる', () => {
   const inventory = {
     値: {
       色: [
@@ -118,13 +119,13 @@ test('body の color、.error の color、border の色が、役の候補 1 に�
     assert.match(id, /^v-[0-9a-f]{16}$/, key);
     assert.deepEqual([choice(c, key).recommended, choice(c, key).initial], [id, id], key);
   }
-  // 当たらない役は、全体の回数の多い順に並べ、推奨にせず、初めは保留にする。
+  // 当たらない値の使いみちは、全体の回数の多い順に並べ、推奨にせず、初めは保留にする。
   assert.equal(valuesIn(c, 'colors.surface')[0], '#999999');
   assert.deepEqual([choice(c, 'colors.surface').recommended, choice(c, 'colors.surface').initial], [null, null]);
   assert.ok(!valuesIn(c, 'colors.text').includes('var(--x)'));
 });
 
-test('役の候補は 5 つまでで、当たった回数、全体の回数の順に並び、同じ当たった回数の 2 つは推奨にしない', () => {
+test('値の使いみちの候補は 5 つまでで、当たった回数、全体の回数の順に並び、同じ当たった回数の 2 つは推奨にしない', () => {
   const inventory = {
     値: {
       色: [
@@ -162,7 +163,7 @@ test('段は、回数の多い値を名前の数だけ取って小さい順に�
   const inventory = { 値: { 余白: [times(5, '16px'), times(4, '4px'), times(3, '2rem'), times(2, '8px'), times(1, '64px')], 角の丸み: [times(9, '4px'), times(9, '8px')] } };
   const c = buildCandidates({ inventory, recordText: '' });
   assert.deepEqual(choice(c, 'spacing').candidates[0].tokens.map((t) => [t.token, t.value]), [['spacing.sm', '4px'], ['spacing.md', '8px'], ['spacing.lg', '16px'], ['spacing.xl', '2rem']]);
-  // 段の候補の id は、段を作る値の内容の番号を「+」でつないだ形とし、選択は、値の内容の番号の件ごとに役のキー(spacing)を持つ。
+  // 段の候補の id は、段を作る値の内容の番号を「+」でつないだ形とし、選択は、値の内容の番号の件ごとに項目「役のキー」(値は spacing)を持つ。
   const scale = choice(c, 'spacing').candidates[0];
   assert.equal(choice(c, 'spacing').initial, scale.ids.join('+'));
   assert.deepEqual(scale.ids, scale.tokens.map((t) => t.valueNumber));
@@ -377,4 +378,59 @@ test('部品の作りの名前は、種類の属性を持つ部品が「タグ[t
   // 次の回は、種類の属性を持つ作りも持たない作りも、前の区分が初めの選択になる。
   const again = buildCandidates({ inventory, recordText: textOf(r) });
   assert.deepEqual(again.parts[0].kinds, kinds);
+});
+
+// 値の使いみち 1 件の画面の HTML(見出しから、保留の選びまで)。
+const htmlOf = (c) => renderHtml(JSON.parse(JSON.stringify(c)), 'v');
+const itemOf = (html, key) => html.match(new RegExp(`<li class="so-card" data-choice="${key.replace(/\./g, '\\.')}">[\\s\\S]*?</ul></li>`))[0];
+const count = (text, word) => text.split(word).length - 1;
+
+test('推奨がある値の使いみちは、推奨の候補にだけ印「推奨」を付け、ほかの候補には印を付けず、見出しの印と理由を出さない', () => {
+  const inventory = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td']), value('#222222', ['color', 'p'])] } };
+  const item = itemOf(htmlOf(buildCandidates({ inventory, recordText: '' })), 'colors.text');
+  assert.equal(count(item, '推奨</b>'), 1);
+  assert.match(item, /<label><input type="radio" name="v-colors.text" value="v-[0-9a-f]{16}" aria-label="[^"]+" checked><b class="so-tag so-tag-ok">推奨<\/b><\/label><br>[^]*#111111/);
+  assert.doesNotMatch(item, /推奨でない|推奨なし|理由:/);
+});
+
+test('推奨がない値の使いみちは、候補ごとの「推奨でない」を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す', () => {
+  const inventory = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button']), value('#d0e8ff', ['background-color', 'tr.list-selected td'])] }, 部品: [{ タグ: 'div', 種類の属性: null, クラス: ['x-button'], 回数: 4 }], 外部: { 定義のないクラス: ['x-button'] } };
+  const item = itemOf(htmlOf(buildCandidates({ inventory, recordText: '' })), 'colors.primary');
+  assert.equal(count(item, '推奨なし'), 1);
+  assert.equal(count(item, '理由:'), 1);
+  assert.doesNotMatch(item, /推奨でない|so-tag-ok/);
+  assert.match(item, /<b>主の色\(ボタンの背景の色\)<\/b> <code class="so-code">colors\.primary<\/code> <b class="so-tag so-tag-warn">推奨なし<\/b><p class="reason">理由: この使いみちらしい使われ方\(ボタンの背景\)が 2 か所以上ある値がない。外の仕組みの CSS\(画面が読み込む部品の仕組みの CSS\)で決まると見られる\(調査の結果の「値の使いみちごとの見つかり方」\)<\/p>/);
+  // 候補は、当たった回数が同じなので、全体の回数と値の順に、印なしで並ぶ。
+  assert.equal(count(item, 'type="radio"'), 3);
+});
+
+test('推奨なしの理由は、調査の結果に「値の使いみちごとの見つかり方」があるときは、その使いみちの見立てを写し、ないときは同じ決まりで作る', () => {
+  const base = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button'])] }, 部品: [{ タグ: 'div', 種類の属性: null, クラス: ['x-button'], 回数: 4 }], 外部: { 定義のないクラス: ['x-button'] } };
+  const withoutKey = choice(buildCandidates({ inventory: base, recordText: '' }), 'colors.primary').reason;
+  const findings = buildFindings(base);
+  findings.find((f) => f.値の使いみち.トークンの名前 === 'colors.primary').見立て = '調査の結果に書かれた見立て';
+  const withKey = choice(buildCandidates({ inventory: { ...base, [FINDINGS_KEY]: findings }, recordText: '' }), 'colors.primary').reason;
+  assert.match(withoutKey, /外の仕組みの CSS/);
+  assert.match(withKey, /。調査の結果に書かれた見立て\(調査の結果の「値の使いみちごとの見つかり方」\)$/);
+  // 推奨がある使いみちは、理由を持たない。
+  assert.equal(choice(buildCandidates({ inventory: { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td'])] } }, recordText: '' }), 'colors.text').reason, null);
+});
+
+test('推奨がない段は、候補ごとの印を出さず、見出しの横に印「推奨なし」と理由を 1 回だけ出す', () => {
+  const inventory = { 値: { 余白: [times(5, '16px'), times(4, '4px'), times(3, '2rem'), times(1, '8px')] } };
+  const c = buildCandidates({ inventory, recordText: '' });
+  assert.equal(choice(c, 'spacing').recommended, null);
+  const item = itemOf(htmlOf(c), 'spacing');
+  assert.equal(count(item, '推奨なし'), 1);
+  assert.match(item, /理由: 余白の段に当てる値のうち、2 か所未満にしかない値がある\(8px\)/);
+  assert.doesNotMatch(item, /推奨でない/);
+  // 候補にできる値が足りない段も、理由を持つ。
+  assert.match(itemOf(htmlOf(c), 'rounded'), /理由: 角の丸みの段に当てる値が、段の名前の数\(3 つ\)そろわない/);
+});
+
+test('決定の選択の HTML に、推奨でないの文字と、画面や表示の役の言葉を出さない', () => {
+  const inventory = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button'])] } };
+  const html = htmlOf(buildCandidates({ inventory, recordText: '' }));
+  assert.ok(!html.includes('推奨でない'));
+  assert.ok(!html.replace(/'役のキー'/g, '').includes('役'));
 });

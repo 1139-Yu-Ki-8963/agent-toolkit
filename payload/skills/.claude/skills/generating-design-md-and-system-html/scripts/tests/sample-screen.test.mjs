@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: sample-screen.mjs が、見本の画面のひな形の役と固定の表の役が一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の点線の囲みが出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその点線の囲みが出ることを確かめる
+// 目的: sample-screen.mjs が、見本の画面のひな形の部品の使いみちと固定の表の部品の使いみちが一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の点線の囲みが出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその点線の囲みが出ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の sample-screen.mjs と、スキルの assets/見本の画面.html
 // 書くもの: なし
@@ -12,7 +12,7 @@ import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USE
 const part = (id, tag, group, builds) => ({ id, tag, group, builds, evidence: 'a:1' });
 const value = (id, token, v) => ({ id, role: 'r', token, value: v, evidence: 'a:1', count: 1 });
 
-test('ひな形の役と、固定の表の役が、同じ集まりである', () => {
+test('ひな形の部品の使いみちと、固定の表の部品の使いみちが、同じ集まりである', () => {
   const roles = [...fs.readFileSync(SCREEN_FILE, 'utf8').matchAll(/\{\{(?:open:|close:)?([a-z-]+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(roles)].sort(), Object.keys(ROLES).sort());
 });
@@ -79,7 +79,7 @@ test('影の値の決定は、メッセージの欄の box-shadow の変数に�
   assert.equal(r.tokenRows.find((t) => t.token === 'elevation.sm').state, '決めた');
 });
 
-test('決めた部品は、同じタグの最初の要素の横に「決めた」の実線の囲みを 1 つ持ち、囲みの文は役の名前と部品の中身を持つ', () => {
+test('決めた部品は、同じタグの最初の要素の横に「決めた」の実線の囲みを 1 つ持ち、囲みの文は部品の使いみちの名前と部品の中身を持つ', () => {
   const parts = [part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '基本' }]), part('D3', 'input', 'G002', [{ build: 'input[type=text].wide', kind: '基本' }])];
   const r = renderScreen({ decisions: { values: [], parts }, inventory: { クラス: { btn: { 定義がある: true }, wide: { 定義がある: true } } } });
   const marks = [...r.html.matchAll(/data-ds-mark="決めた">([^<]*)</g)].map((m) => m[1]);
@@ -88,7 +88,7 @@ test('決めた部品は、同じタグの最初の要素の横に「決めた�
   assert.match(r.css, /\.ds-mark\[data-ds-mark="決めた"\]\{border:1px solid #15803d/);
 });
 
-test('見本の画面の部品の役に当たらない決めた部品は、undrawnParts が挙げる(標準のタグに対応しないタグと、同じタグの 2 つ目のまとまり)', () => {
+test('見本の画面の部品の使いみちに当たらない決めた部品は、undrawnParts が挙げる(標準のタグに対応しないタグと、同じタグの 2 つ目のまとまり)', () => {
   const parts = [
     part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '基本' }]),
     part('D3', 'button', 'G002', [{ build: 'button.other', kind: '基本' }]),

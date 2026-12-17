@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { collect } from '../collect-inventory.mjs';
 import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 import { buildHtml } from '../build-report.mjs';
+import { FINDINGS_KEY, USAGES } from '../usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
@@ -23,8 +24,8 @@ const inv = collect(writeFixture(path.join(tmp, 'p')), '2026-01-15T09:00');
 
 test('値は、書き方と回数と出現を持つ', () => {
   const c = inv.値.色.find((e) => e.値 === '#222222');
-  assert.equal(c.回数, 2);
-  assert.deepEqual(c.出現.map((o) => `${o.ファイル}:${o.行}`), ['app/css/main.css:6', 'src/order.html:10']);
+  assert.equal(c.回数, 3);
+  assert.deepEqual(c.出現.map((o) => `${o.ファイル}:${o.行}`), ['app/css/main.css:6', 'app/css/main.css:10', 'src/order.html:10']);
   assert.ok(!inv.値.色.some((e) => e.値 === '#123456' || e.値 === '#000000'));
   assert.equal(inv.値.余白.find((e) => e.値 === '8px').回数, 4);
 });
@@ -197,4 +198,14 @@ test('同じ値を違う書き方で書いても、同じ分類の値は 1 件�
 test('type 属性の値が空の部品は、種類の属性を null にする', () => {
   const r = only('empty-type', 'a.html', '<input type="" class="f">\n');
   assert.equal(r.部品[0].種類の属性, null);
+});
+
+test('値の使いみちごとの見つかり方は、値の使いみちの表の使いみちごとに 1 件を持ち、関係する部品の定義がリポジトリにないクラスで、外の仕組みの CSS で決まると見られる', () => {
+  const list = collect(writeMechanismFixture(writeFixture(path.join(tmp, 'usage'))), '2026-01-15T09:00')[FINDINGS_KEY];
+  assert.equal(list.length, USAGES.length);
+  const primary = list.find((f) => f.値の使いみち.トークンの名前 === 'colors.primary');
+  assert.equal(primary.判定, '案件の中で決まっていない');
+  assert.deepEqual(primary.関係する部品.find((r) => r.部品 === 'ui_button[type=primary].btn-main'), { 部品: 'ui_button[type=primary].btn-main', 回数: 1, 定義がリポジトリにないクラス: ['btn-main'] });
+  assert.equal(primary.見立て, '外の仕組みの CSS(画面が読み込む部品の仕組みの CSS)で決まると見られる');
+  assert.equal(primary.人にしてほしいこと, '外の CSS のファイルか、画面の URL を渡す');
 });

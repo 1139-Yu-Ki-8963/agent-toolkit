@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-10 で、画面の見た目の現状調査結果.json が、形のファイルとつながりの一覧に合い(共通の確かめのスクリプトで確かめる)、そのほかに、ファイルごとの sha256、値と部品と保留の引用が行にあること、id と内容の番号が重ならず中身と合うこと、回数が出現の件数と合うこと、総数、組とまとまりが部品の id を指すこと、出どころと部品と見た理由の対応が合うかを確かめる
+// 目的: step 3-10 で、画面の見た目の現状調査結果.json が、形のファイルとつながりの一覧に合い(共通の確かめのスクリプトで確かめる)、そのほかに、ファイルごとの sha256、値と部品と保留の引用が行にあること、id と内容の番号が重ならず中身と合うこと、回数が出現の件数と合うこと、総数、組とまとまりが部品の id を指すこと、出どころと部品と見た理由の対応が合うかと、値の使いみちごとの見つかり方が計算し直した結果と合うかを確かめる
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>"
 // 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイル、references/画面の見た目の現状調査結果.schema.json とつながり.json
 // 書くもの: なし(合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
@@ -12,6 +12,7 @@ import { CATEGORIES } from './classify-values.mjs';
 import { groupId, partId, valueId, VERSION } from './content-id.mjs';
 import { run as checkShape } from './check-shape.mjs';
 import { run as checkLinks } from './check-links.mjs';
+import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, '..', 'references');
@@ -90,6 +91,7 @@ export function problems(project, inv) {
   if (range.内容の番号の作り方 !== VERSION) out.push(`内容の番号の作り方が ${VERSION} でない`);
   if (range.部品の総数 !== inv.部品.length) out.push('部品の総数が部品の件数と違う');
   if (range.文書の候補の総数 !== inv.文書の候補.length) out.push('文書の候補の総数が文書の候補の件数と違う');
+  if (JSON.stringify(inv[FINDINGS_KEY]) !== JSON.stringify(buildFindings(inv))) out.push(`${FINDINGS_KEY}が、値と部品から値の使いみちの表で計算し直した結果と違う`);
   return out;
 }
 

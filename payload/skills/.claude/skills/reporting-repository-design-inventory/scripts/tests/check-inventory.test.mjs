@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkAll } from '../check-inventory.mjs';
 import { collect } from '../collect-inventory.mjs';
+import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
 import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +37,7 @@ test('回数と引用の違いを見つける', { skip: AJV_SKIP }, () => {
   const a = inv();
   a.部品[0].回数 += 1;
   a.値.色[0].出現[0].引用 = 'ない文';
+  a[FINDINGS_KEY] = buildFindings(a);
   assert.equal(check(a).lines.length, 2);
 });
 
@@ -129,4 +131,18 @@ test('コマンドは、合うとき 0、合わないとき 1(標準エラーの
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /^理由: .+\nユーザーが次にすること: .+/);
   assert.equal(run().status, 2);
+});
+
+test('値の使いみちごとの見つかり方が、値と部品から計算し直した結果と違うときと、項目がないときを見つける', { skip: AJV_SKIP }, () => {
+  const a = inv();
+  a[FINDINGS_KEY][0].判定 = '案件の中で決まっている';
+  assert.ok(check(a).lines.some((x) => x.includes(FINDINGS_KEY)));
+  const b = inv();
+  delete b[FINDINGS_KEY];
+  const r = check(b);
+  assert.equal(r.code, 1);
+  assert.ok(r.lines.some((x) => x.includes(FINDINGS_KEY)));
+  const c = inv();
+  c[FINDINGS_KEY][0].余り = 1;
+  assert.ok(check(c).lines.some((x) => x.startsWith(`/${FINDINGS_KEY}/0/余り`)));
 });

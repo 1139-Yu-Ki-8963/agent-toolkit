@@ -66,7 +66,7 @@ test('前に保存した選択は、値と部品を内容の番号で引き継�
   const c = () => ({ ...candidates(), values: [{ ...candidates().values[0], initial: V1 }], parts: [{ id: G1, variants: [{ id: P1 }, { id: P2 }], kinds: { [P1]: '基本', [P2]: '変種' } }], sentences: [{ key: '1:1', kind: '決まりでない: 例', strong: false }], conflicts: [] });
   const prev = { 版: 'a'.repeat(64), 値: [], 部品: [{ まとまりの内容の番号: 'g-ffffffffffffffff', 部品の内容の番号: P2, 区分: '基本' }], 文: { '1:1': '規則: Colors' }, 食い違い: {} };
   const other = applyPrevious(c(), prev, 'b'.repeat(64));
-  assert.equal(other.values[0].initial, null, '前の選択に役がないときは保留');
+  assert.equal(other.values[0].initial, null, '前の選択に値の使いみちがないときは保留');
   assert.deepEqual(other.parts[0].kinds, { [P1]: '基本', [P2]: '基本' }, 'まとまりの番号が変わっても、部品の内容の番号で区分を引き継ぐ');
   assert.equal(other.sentences[0].initial, undefined, '版が違うときは文を引き継がない');
   assert.equal(applyPrevious(c(), prev, 'a'.repeat(64)).sentences[0].initial, '規則: Colors');

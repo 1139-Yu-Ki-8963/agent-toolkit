@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めた部品の実線の囲み(同じタグの最初の要素に 1 つ、「決めた: <役の名前>(<タグ> <まとまりの番号>、<決定の番号>、基本の作り <作りの名前>)」)と、決めていない部品と外の仕組みの CSS で決まる部品の点線の囲みが出て、見本の画面に描けない決めた部品が説明の段落(data-screen-not-drawn)に挙がり、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
+// 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めた部品の実線の囲み(同じタグの最初の要素に 1 つ、「決めた: <部品の使いみちの名前>(<タグ> <まとまりの番号>、<決定の番号>、基本の作り <作りの名前>)」)と、決めていない部品と外の仕組みの CSS で決まる部品の点線の囲みが出て、見本の画面に描けない決めた部品が説明の段落(data-screen-not-drawn)に挙がり、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
 // 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -56,16 +56,16 @@ export function checkScreen(html, project) {
   for (const d of values) if (!doc.includes(`${varName(d.token)}:${String(d.value).replace(/[;{}<>\\]/g, '')}`)) out.push(`決めた値 ${d.token}(${d.value})が見本の画面にない`);
   for (const d of values) if (TOKEN_USES.some(([t]) => t === d.token) && !doc.includes(`var(${varName(d.token)},`)) out.push(`決めた値 ${d.token} を、見本の画面の CSS が使っていない`);
   const elements = [...doc.matchAll(/<([a-z][\w-]*)([^>]*\bdata-ds-role="([^"]+)"[^>]*)>/g)].map((x) => ({ tag: x[1], attrs: x[2], role: x[3], state: x[2].match(/data-ds-state="([^"]*)"/)?.[1], part: x[2].match(/data-ds-part="([^"]*)"/)?.[1], classes: (x[2].match(/\bclass="([^"]*)"/)?.[1] ?? '').split(/\s+/) }));
-  for (const role of Object.keys(ROLES)) if (!elements.some((e) => e.role === role)) out.push(`見本の画面に部品の役 ${role} がない`);
+  for (const role of Object.keys(ROLES)) if (!elements.some((e) => e.role === role)) out.push(`見本の画面に部品の使いみち ${role} がない`);
   const marks = new Set([...doc.matchAll(/data-ds-mark="([^"]*)"/g)].map((x) => x[1]));
   for (const e of elements) {
     const std = ROLES[e.role]?.tag;
     const part = parts.filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本')).sort((a, b) => compareGroups(a.group, b.group))[0];
-    if (!part && e.state !== MARK_UNDECIDED) out.push(`役 ${e.role} は基本の作りを持つ部品がないのに、状態が「${e.state}」である`);
+    if (!part && e.state !== MARK_UNDECIDED) out.push(`部品の使いみち ${e.role} は基本の作りを持つ部品がないのに、状態が「${e.state}」である`);
     if (part) {
-      if (e.part !== part.id) { out.push(`役 ${e.role} が部品 ${part.id} の基本の作りで描かれていない`); continue; }
+      if (e.part !== part.id) { out.push(`部品の使いみち ${e.role} が部品 ${part.id} の基本の作りで描かれていない`); continue; }
       const base = parseBuild(part.builds.find((b) => b.kind === '基本').build).classes;
-      if (!base.every((c) => e.classes.includes(c))) out.push(`役 ${e.role} のクラスが基本の作り ${part.builds.find((b) => b.kind === '基本').build} と違う`);
+      if (!base.every((c) => e.classes.includes(c))) out.push(`部品の使いみち ${e.role} のクラスが基本の作り ${part.builds.find((b) => b.kind === '基本').build} と違う`);
     }
   }
   for (const state of new Set(elements.map((e) => e.state))) if (!marks.has(state)) out.push(`状態「${state}」の部品に${state === MARK_DECIDED ? '実線' : '点線'}の囲みが出ていない`);
@@ -74,7 +74,7 @@ export function checkScreen(html, project) {
   for (const role of new Set(wanted)) {
     const want = wanted.filter((r) => r === role).length;
     const got = elements.filter((e) => e.role === role).length;
-    if (want !== got) out.push(`役 ${role} の要素が ${got} 個ある(ひな形では ${want} 個)`);
+    if (want !== got) out.push(`部品の使いみち ${role} の要素が ${got} 個ある(ひな形では ${want} 個)`);
   }
   // 状態が「決めた」の部品の印は、同じタグの最初の要素に 1 つずつあり、書く文は決めた部品の中身から作る文と同じである。
   const wantMarks = [];
@@ -85,7 +85,7 @@ export function checkScreen(html, project) {
   const gotMarks = [...doc.matchAll(/<span class="ds-mark" data-ds-mark="決めた">([^<]*)<\/span>/g)].map((x) => unesc(x[1]));
   for (const w of wantMarks) if (gotMarks.filter((g) => g === w).length !== 1) out.push(`「決めた」の印「${w}」が見本の画面に ${gotMarks.filter((g) => g === w).length} 個ある(1 個であるべき)`);
   for (const g of gotMarks) if (!wantMarks.includes(g)) out.push(`「決めた」の印「${g}」が、決めた部品の中身と合わない`);
-  // 見本の画面の部品の役に当たらない決めた部品は、説明の段落に挙がる。
+  // 見本の画面の部品の使いみちに当たらない決めた部品は、説明の段落に挙がる。
   const notDrawn = html.match(/<p data-screen-not-drawn>([^<]*)<\/p>/)?.[1];
   const wantNotDrawn = `見本の画面に描けない決めた部品: ${undrawnParts(parts).map((p) => `${p.tag} ${p.group}(${p.id})`).join('、') || 'なし'}`;
   if (notDrawn === undefined || unesc(notDrawn) !== wantNotDrawn) out.push(`見本の画面の説明の段落(data-screen-not-drawn)が「${wantNotDrawn}」でない(今の文: ${notDrawn === undefined ? '段落なし' : unesc(notDrawn)})`);
@@ -95,8 +95,8 @@ export function checkScreen(html, project) {
     const expected = AI_ATTRS[partState(std, parts, inventory).state];
     for (const name of Object.values(AI_ATTRS)) {
       const value = e.attrs.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
-      if (name === expected && value !== TAG_NAMES[std]) out.push(`役 ${e.role} の要素に ${name}="${TAG_NAMES[std]}" がない`);
-      if (name !== expected && value !== undefined) out.push(`役 ${e.role} の要素に、状態と合わない ${name} がある`);
+      if (name === expected && value !== TAG_NAMES[std]) out.push(`部品の使いみち ${e.role} の要素に ${name}="${TAG_NAMES[std]}" がない`);
+      if (name !== expected && value !== undefined) out.push(`部品の使いみち ${e.role} の要素に、状態と合わない ${name} がある`);
     }
   }
   return out;
