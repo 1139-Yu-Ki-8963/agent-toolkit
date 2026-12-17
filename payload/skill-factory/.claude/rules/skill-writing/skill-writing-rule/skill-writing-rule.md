@@ -814,7 +814,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 判定の仕方: 機械的
 - 形の確かめには、Ajv(JSON Schema を確かめる Node のパッケージ)を使う。Ajv と、Ajv に追加する部品(ajv-formats、ajv-keywords)は、規約「前提ツール」の区分「スキルごとのツール」として、版を固定して入れる。
 - 形、つながり、指紋を確かめる共通のスクリプトは、正本を `shared-scripts/skill-data-check/` に 1 か所だけ置き、JSON を書くか読むスキルは、その写しを `scripts/` に持つ。置き方と直し方は、規則「出力の HTML が持つ共通の CSS と、見た目の決まりの置き場」の正本と写しの形にならう。決まりを変えるときは、正本を直し、写しが食い違うスキルを直す。
-- 写しが正本と 1 字も違わないことを確かめるスクリプト(`shared-scripts/skill-data-check/scripts/check-copies.mjs`)を、正本の近くに置く。
+- 写しが正本と 1 字も違わないことを確かめるスクリプト(`shared-scripts/skill-data-check/scripts/check-copies.mjs`)を、正本の近くに置く。`対象のスキル.json` は、写しを持つスキルの置き場を、リポジトリの根(正本のフォルダから上へたどって最初に見つかる `.git` があるフォルダ)からの相対の場所で書く。`~` で始まるパスと絶対パスを持つときは、`check-copies.mjs` が、その行を標準エラーに出して終了コード 2 で終わる。
 - Ajv を使う処理を通るテストは、`.tools/` に Ajv 一式(ajv、ajv-formats、ajv-keywords)がそろわないときに、理由「道具(.tools/)がない」を付けて飛ばす。そろうかどうかは、正本の `shared-scripts/skill-data-check/scripts/tests/ajv-skip.mjs` が、`load-ajv.mjs` が読めるかで決め、各テストは、その `AJV_SKIP`(そろうときは `false`、そろわないときは、その理由の文字列)を `{ skip: AJV_SKIP }` に渡す。`load-ajv.mjs` が Ajv 一式を読めることを確かめるテストだけを、そろわないときに飛ばし、`.tools/` がないときと `node_modules` が空のときに Error を投げることを確かめるテストは、いつも流す。`ajv-skip.mjs` は、`scripts/tests/` に置くテストの部品とし、正本と写しに含める。
 - 採用した理由(Ajv のテストの飛ばし): 2026-12-17 に、ユーザーは、Ajv を入れていない環境で Ajv を使うテストが落ちることを指摘し、`.tools/` に Ajv 一式がそろわないときに、理由「道具(.tools/)がない」を付けて飛ばす直しを求めた。同じスキルの Playwright を使うテストは、道具がないときに理由を付けて飛ばす作りだった。
 - 採用しなかった理由(Ajv のテストの飛ばし): 「`.tools/` がないときにテストを失敗させる」案では、PC を移した直後や公開先から取得した直後に、Ajv を使うテストが全件落ち、スクリプトの誤りと道具がないことを見分けられない。
