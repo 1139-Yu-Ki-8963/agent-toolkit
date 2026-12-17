@@ -49,6 +49,8 @@ paths:
 | ユーザーへの聞き取りがあり、候補を実行のたびに作る項目があるときだけ、ないときだけ | 聞き取りの step の見出しのうち、当たらない側を省く。聞き取りがないときは、両方を省く |
 | 候補を実行のたびに作る項目があるときだけ、ないときだけ | 聞き取りの step で、当たらない側の行を省く。候補を実行のたびに作る項目とは、開始時の入力の項目のうち、答えの候補を依頼の文面や既存のファイルから作り、質問の文を AI による推論で作るもの。入力の値から決まった式で作る候補だけを持ち、質問の文を決まった文面にする項目は、ないときだけの側に入れ、その候補を文面の中に山かっこの値で書く |
 | 候補をツールで集める項目があるときだけ | 聞き取りの step で、候補を集める行を省く |
+| 結果の JSON を共通の確かめで確かめるときだけ、確かめないときだけ | 当たらない側の行を省く。確かめないときは、前提ツールの表の ajv、ajv-formats、ajv-keywords の 3 行と、「OS ごとのインストールのコマンド:」の表のその 3 行と、AI が決める手順に当たる step の、形を確かめる行と、終了コード 1 のときに結果を直す行と、`assets/guide/構成.md` の使用するスクリプトの、共通の確かめの 4 行を省く。`references/` の形のファイルとつながりの一覧と、`scripts/` の写しとそのテストを持たない。確かめるときは、「確かめないときだけ」の側の行を省く |
+| つながりの一覧があるときだけ | AI が決める手順に当たる step の、`check-links.mjs` を実行する行と、`assets/guide/構成.md` の使用するスクリプトの、`scripts/check-links.mjs` の行を省く。`references/つながりの一覧.json` を持たない。つながりの一覧は、結果の JSON を共通の確かめで確かめるときだけ持つ |
 | 中止で終わる経路があるときだけ | `assets/合格の条件.md` の、その phase の中止の表示の step の番号の行を省く |
 | 長いパスを 2 回以上書くときだけ | 全体の決まりの、短い名前の行を省く |
 | 進め役を使うときだけ | 全体の決まりの「進め役の決まり:」の行とその下の行と、`assets/進め役/流れ.md` を省く。進め役を使うときとは、スクリプトを実行して終了コードで次の step へ進むだけの [固定] の step を、`assets/進め役/流れ.md` に書くとき |
@@ -81,7 +83,7 @@ paths:
 | リファレンスを外に出す理由 | 全スキル共通の決まり、委任の指示文、読まない実行がある資料、真似る完成例、判断の基準と結果の形(規約集 skill-writing-rule の規則「リファレンスに外に出してよい理由」の 5 つ) |
 | スクリプトの終了コード | 0 正常、1 指摘あり、2 呼び出しの誤り |
 | スクリプトの頭の見出し | 目的、引数、読むもの、書くもの、終了コード(シェバンの次の行から、この順に、1 行に 1 つ、「// <見出し>: <値>」の形で書く。値がないときは「なし」) |
-| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、guide.html に追加する章の断片 `assets/guide/<章の名前>.html`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、進め役が行う step `assets/進め役/流れ.md` と、スクリプトが出す表示の型 `assets/進め役/<表示の型の名前>.md`(実行者は読まない)、スキルごとのツール `.tools/`、インストールの方法 `SKILL.md` の「## 前提ツール」の章、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
+| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、guide.html に追加する章の断片 `assets/guide/<章の名前>.html`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、進め役が行う step `assets/進め役/流れ.md` と、スクリプトが出す表示の型 `assets/進め役/<表示の型の名前>.md`(実行者は読まない)、結果の JSON の形のファイル `references/<形の名前>.schema.json` とつながりの一覧 `references/つながりの一覧.json`(確かめのスクリプトが読む。`SKILL.md` の使用するリファレンスの表には入れない)、共通の確かめのスクリプトの写し `scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテスト(正本は `shared-scripts/skill-data-check/scripts/`)、スキルごとのツール `.tools/`、インストールの方法 `SKILL.md` の「## 前提ツール」の章、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
 | 対象を添えたときだけ使える語 | データ、ファイル、管理する、処理する、もの |
 
 チャットへの表示の種類:
@@ -403,6 +405,10 @@ description: <目的の 1 文、発動する場面の 1 文、発動しない場
 | ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
 |---|---|---|---|---|---|
 | <ツール。スキルごとのツールは、npm のパッケージの名前> | <前提かスキルごとのツール> | <版。前提は「なし」> | <パッケージのフォルダからの相対パス。前提は「なし」> | <コマンド> | <step> |
+【結果の JSON を共通の確かめで確かめるときだけ】
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | <AI が決める手順に当たる step の番号> |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | <AI が決める手順に当たる step の番号> |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | <AI が決める手順に当たる step の番号> |
 
 【前提ツールがあるときだけ】
 インストールの方法:
@@ -424,6 +430,10 @@ OS ごとのインストールのコマンド:
 | OS | ツール | インストールのコマンド | 先に書くファイル |
 |---|---|---|---|
 | <OS か「すべての OS」> | <ツール> | <パッケージマネージャのコマンド> | <ファイルの名前と中身。なければ「なし」> |
+【結果の JSON を共通の確かめで確かめるときだけ】
+| すべての OS | ajv | `npm install --prefix "<ツールのフォルダ>" ajv@8.20.0` | なし |
+| すべての OS | ajv-formats | `npm install --prefix "<ツールのフォルダ>" ajv-formats@3.0.1` | なし |
+| すべての OS | ajv-keywords | `npm install --prefix "<ツールのフォルダ>" ajv-keywords@5.1.0` | なし |
 
 【その場面に必ずあるツールがあるときだけ】
 その場面に必ずあるツール: <ツールの名前の一覧>
@@ -558,7 +568,14 @@ step <戻る選択肢を持つ step の番号> から戻ったときは、「<�
 ### step 2-<a> <結果の名前> を決める [AI]
 
 リファレンス `references/<主題の名前>.md` を、ファイルを読むツールで全文読み、リファレンス `references/<主題の名前>.md` の「<章の名前>」の章の基準で、<何を見て>「<結果の名前>」を決める。
+【結果の JSON を共通の確かめで確かめないときだけ】
 決めた結果を `<一時フォルダのパス>/<結果の名前>.json` に書き、`node "<SKILL.md があるフォルダ>/scripts/<確かめるスクリプトの名前>" "<一時フォルダのパス>/<結果の名前>.json"` を実行する。
+【結果の JSON を共通の確かめで確かめるときだけ】
+決めた結果を `<一時フォルダのパス>/<結果の名前>.json` に書き、`node "<SKILL.md があるフォルダ>/scripts/check-shape.mjs" "<SKILL.md があるフォルダ>/references/<形の名前>.schema.json" "<一時フォルダのパス>/<結果の名前>.json"` を実行する。
+【つながりの一覧があるときだけ】
+続けて `node "<SKILL.md があるフォルダ>/scripts/check-links.mjs" "<SKILL.md があるフォルダ>/references/つながりの一覧.json" "<一時フォルダのパス>/<結果の名前>.json" "<作業フォルダ>"` を実行する。
+【結果の JSON を共通の確かめで確かめるときだけ】
+終了コード 1 のときは、標準エラーの外れの行(欄の場所と直し方)を読んで結果を直し、同じコマンドをもう一度実行する。直すのは 2 回までとし、3 回目も 1 のときは、中止する。理由: 結果の JSON が形かつながりの確かめに外れた(<標準エラーの行の一覧>)。ユーザーが次にすること: 外れの行を確かめてから、もう一度実行する。
 【行き先が結果で分かれないときだけ】
 終了コード 0 → step <番号>、ほか(「決まらない」を持つときを含む)→ 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 【行き先が結果で分かれるときだけ】
@@ -696,6 +713,11 @@ step <戻る選択肢を持つ step の番号> から戻ったときは、「<�
 |---|---|---|
 | `scripts/check-final-outputs.mjs` | 最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | <最後の phase の番号>-1 |
 | <scripts/ファイル名> | <役割。スクリプトの頭の「目的:」の値> | <step> |
+【結果の JSON を共通の確かめで確かめるときだけ】
+| `scripts/check-shape.mjs` | 結果の JSON を、形のファイルで確かめる | <AI が決める手順に当たる step の番号> |
+| `scripts/check-links.mjs` | 結果の JSON の、別のファイルを指す番号と引用を確かめる | <AI が決める手順に当たる step の番号> |
+| `scripts/fingerprint.mjs` | 指摘の指紋を作り、前の回と比べる | なし(全体の決まりが使う) |
+| `scripts/load-ajv.mjs` | ツールのフォルダから Ajv を読む | なし(ほかのスクリプトが読む) |
 【進め役を使うときだけ】
 | `scripts/next.mjs` | 進め役として、`assets/進め役/流れ.md` の step を、渡された番号の step から順に実行し、`SKILL.md` にある step で止まる | SKILL.md にない番号の step のすべて |
 
