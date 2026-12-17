@@ -103,7 +103,7 @@
 <p>スキルが止まって使う人を待つ所は 10 か所ある(中止 0、選択 10、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>1-3</td><td>選択</td><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>2-13</td><td>選択</td><td>記録に未完了の節を追加してよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>2-17</td><td>選択</td><td>承認が「未承認」の提案の承認を、使う人に提案ごとに聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>3-3</td><td>選択</td><td>テスト準備のファイルを上書きしてよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>3-7</td><td>選択</td><td>ファイルを消してよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>3-9</td><td>選択</td><td>ファイルを上書きしてよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>3-20</td><td>選択</td><td>判定者を追加しても多数が決まらないファイルを直すかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>5-7</td><td>選択</td><td>判定が割れたままの行を保留にして続けるかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>5-10</td><td>選択</td><td>テスト準備のファイルを上書きしてよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>7-3</td><td>選択</td><td>記録に節を追加してよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
 </section>
 <section id="s4" class="sec"><h2>e2e フォルダ</h2>
-<p><code>e2e/</code> は、アプリのリポジトリに 1 つ置く E2E の準備のフォルダで、実行の仕組みのスキル、テストデータの計画のスキル、UI を壊すスキル、実行のスキルの 4 つが使う。中身の決まりは、4 つのスキルが同じ中身で持つ <code>assets/e2e-layout.json</code>(版 3.0.0)が決め、この章はそこから作る。</p>
+<p><code>e2e/</code> は、アプリのリポジトリに 1 つ置く E2E の準備のフォルダで、実行の仕組みのスキル、テストデータの計画のスキル、UI を壊すスキル、実行のスキルの 4 つが使う。中身の決まりは、4 つのスキルが同じ中身で持つ <code>assets/e2e-layout.json</code>(版 3.0.1)が決め、この章はそこから作る。</p>
 <h3>フォルダの図</h3>
 <pre>e2e/
 ├── package.json  e2e の道具の版を決めるファイル(npm が直下を探す)【スキルが作り直してよい】
@@ -180,7 +180,7 @@ e2e/.config/</pre>
 <p>調べて書く(アプリや画面ごとに違う。AI が調べて決まった場所に書き、スクリプトが合否を決める)</p>
 <ul><li>ログインの仕組み → <code>lib/auth.setup.e2e.ts</code></li><li>利用者の追加の仕方と消し方と権限の付け方 → <code>lib/users.mjs</code></li><li>テスト環境の形 → <code>lib/services/</code></li><li>DB の作り → <code>info/準備情報.json の記入</code></li><li>画面が行を読む作り → <code>screens/&lt;画面&gt;/ の記入</code></li><li>画面の振る舞い → <code>screens/&lt;画面&gt;/adapter.ts</code></li><li>項目にならない列 → <code>項目の記入</code></li></ul>
 <p>プロジェクトが用意する(スキルでは越えられない。欠けて越えられないときだけ止まり、用意してもらうものを示す)</p>
-<ul><li>既にある利用者 → <code>secrets/users.env</code></li><li>コードの外の仕組みで利用者が決まるもの(製品のライセンス、外部の認証、多要素認証)</li><li>テスト環境に利用者やデータを追加してよいかの決まり</li><li>権限の設定の読み取り禁止の行(setting-up-e2e-test-harness が、step 3-2 の承認のあとに追加する) → <code>.claude/settings.local.json の permissions.deny の Read(./e2e/secrets/**)</code></li></ul>
+<ul><li>既にある利用者 → <code>secrets/users.env</code></li><li>コードの外の仕組みで利用者が決まるもの(製品のライセンス、外部の認証、多要素認証)</li><li>テスト環境に利用者やデータを追加してよいかの決まり</li></ul>
 <p>プロジェクトが持つ部品と、その合否の確かめは、次のとおり。中身を誰がどう改造しても、合否はスキルの確かめのスクリプトが決める。</p>
 <div class="card"><h3><code>lib/auth.setup.e2e.ts</code></h3><dl><dt>形</dt><dd>役割ごとの setup。ログインの状態を work/ に残す</dd><dt>合否の確かめ</dt><dd>役割ごとにログインできる</dd><dt>最初に作る</dt><dd>実行の仕組みのスキル</dd></dl></div>
 <div class="card"><h3><code>lib/users.mjs</code></h3><dl><dt>形</dt><dd>addUser(役割, db) が { id } を返す。removeUsers(db) が消した数を返す。db は lib/data.ts と同じ接続</dd><dt>関数</dt><dd><code>addUser</code>(役割, db) → { id }<br><code>removeUsers</code>(db) → 消した数<br><code>addedRoles</code>(なし(値)) → サービスが追加する利用者の役割の配列<br><code>users</code>(なし(値)) → { name, role } の配列<br><code>userFor</code>(呼び名) → 利用者の名前<br><code>loginUsers</code>(なし(値)) → ログインの setup がログインする利用者の配列<br><code>credentialsFromSecrets</code>(なし) → { &lt;名前&gt;: { username, password } }</dd><dt>合否の確かめ</dt><dd>追加した利用者でログインでき、その役割で画面が開き、消したら件数が戻る</dd><dt>最初に作る</dt><dd>実行の仕組みのスキル</dd></dl></div>
@@ -189,7 +189,7 @@ e2e/.config/</pre>
 <div class="card"><h3><code>screens/&lt;画面&gt;/adapter.ts</code></h3><dl><dt>形</dt><dd>4 つの差し込み口</dd><dt>関数</dt><dd><code>afterOpen</code>(画面を開いた直後) → なし<br><code>narrow</code>(絞り込む所) → 絞り込めたかの真偽(返さないときは共通の部品が動く)<br><code>waitShown</code>(行が出るのを待つ所) → 行が出たかの真偽(返さないときは共通の部品が動く)<br><code>patchRow</code>(DB に入れる前の 1 行) → 直した 1 行</dd><dt>合否の確かめ</dt><dd>受け付けた行が、すべて画面に出る</dd><dt>最初に作る</dt><dd>UI を壊すスキル</dd></dl></div>
 <div class="card"><h3><code>lib/&lt;部品&gt;.ts</code></h3><dl><dt>形</dt><dd>自由</dd><dt>合否の確かめ</dt><dd>上の部品の確かめを通す</dd><dt>最初に作る</dt><dd>誰でも</dd></dl></div>
 <h3>パスワードの扱い</h3>
-<ul><li>秘密は secrets/ だけに置く。ほかのフォルダ、準備情報、記録、レポート、チャットに、パスワードの値を書かない。</li><li>既にある利用者は、使う人が secrets/users.env に、利用者ごとに E2E_USER_&lt;名前&gt;_ID、E2E_USER_&lt;名前&gt;_ROLE、E2E_USER_&lt;名前&gt;_PASSWORD の 3 行で置く。</li><li>secrets/ のファイルは、スクリプトだけが読む。AI は開かない。スクリプトは、パスワードの値を出力に出さない。</li><li>追加した利用者の ID は e2e- で始まり、パスワードは、使う人が実行するスクリプトが乱数で作って secrets/generated.env に書く。</li><li>setting-up-e2e-test-harness は、step 3-2 の承認のあとに、アプリのリポジトリの .claude/settings.local.json の permissions.deny に、読み取り禁止の行 Read(./e2e/secrets/**) と、アプリのリポジトリの .env の類と .pgpass とパスワードの値を持つファイルの行を追加する。既にある行は残す。ほかの 3 つの skill は、権限の設定を書き換えない。</li></ul>
+<ul><li>秘密は secrets/ だけに置く。ほかのフォルダ、準備情報、記録、レポート、チャットに、パスワードの値を書かない。</li><li>既にある利用者は、使う人が secrets/users.env に、利用者ごとに E2E_USER_&lt;名前&gt;_ID、E2E_USER_&lt;名前&gt;_ROLE、E2E_USER_&lt;名前&gt;_PASSWORD の 3 行で置く。</li><li>secrets/ のファイルは、スクリプトだけが読む。AI は開かない。スクリプトは、パスワードの値を出力に出さない。</li><li>追加した利用者の ID は e2e- で始まり、パスワードは、使う人が実行するスクリプトが乱数で作って secrets/generated.env に書く。</li></ul>
 
 </section>
 </main>

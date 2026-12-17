@@ -25,8 +25,8 @@ test('工程を渡さない呼び出し: 初めは 4、書いたあとは 0、�
   let r = run('--compare', app, TIME);
   assert.equal(r.status, 4, r.stderr);
   const j = JSON.parse(r.stdout);
-  // 工程を渡さない呼び出しは、前の写しを比べないので、作業のフォルダと git の除外のファイルと記録と権限の設定の 4 つ
-  assert.equal(j.書く先の比べた結果.length, 4);
+  // 工程を渡さない呼び出しは、前の写しを比べないので、作業のフォルダと git の除外のファイルと記録の 3 つ
+  assert.equal(j.書く先の比べた結果.length, 3);
   assert.equal(j.追加する行.length, 5);
   assert.equal(j['git の除外のファイルが効く範囲'], 'このリポジトリだけ');
   assert.equal(j.古い名前のファイル, 'ない');
@@ -48,7 +48,7 @@ test('工程を渡す呼び出し: 記録を cases/<工程>/記録.md に書き�
   spawnSync('git', ['init', '-q', app]);
   let r = run('--compare', app, '結合', '/docs/結合.md', 'なし', TIME);
   assert.equal(r.status, 4, r.stderr);
-  assert.equal(JSON.parse(r.stdout).書く先の比べた結果.length, 5);
+  assert.equal(JSON.parse(r.stdout).書く先の比べた結果.length, 4);
   r = run('--write', app, '結合', '/docs/結合.md', 'なし', TIME);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(path.join(app, 'e2e', 'cases', '結合', '記録.md')));
@@ -87,32 +87,4 @@ test('引数の誤りは 2', () => {
   assert.equal(run('--compare', tmp, '結合', 'なし', 'なし', 'phase だけ').status, 2);
   assert.equal(run('--compare', tmp, '結合', 'なし').status, 2);
   assert.equal(run('--compare', tmp, TIME, '結合').status, 2);
-});
-
-test('権限の設定に追加する deny の行: e2e/secrets/ と、.env で始まる名前と .pgpass で終わる名前とパスワードの値を持つファイルを、値を出さずに挙げ、足りない行だけを追加する', () => {
-  const app = path.join(tmp, 'app-deny');
-  fs.mkdirSync(path.join(app, 'db'), { recursive: true });
-  fs.mkdirSync(path.join(app, 'node_modules', 'x'), { recursive: true });
-  spawnSync('git', ['init', '-q', app]);
-  fs.writeFileSync(path.join(app, '.env.local'), 'DB_URL=x\n');
-  fs.writeFileSync(path.join(app, 'db', 'prod.pgpass'), 'host:5432:*:u:p\n');
-  fs.writeFileSync(path.join(app, 'db', 'users.csv'), 'password: Zq9-secret-value\n');
-  fs.writeFileSync(path.join(app, 'readme.md'), '画面の説明です\n');
-  fs.writeFileSync(path.join(app, 'node_modules', 'x', 'a.env'), 'PASSWORD=Zq9-secret-value\n');
-  fs.mkdirSync(path.join(app, '.claude'));
-  fs.writeFileSync(path.join(app, '.claude', 'settings.local.json'), JSON.stringify({ permissions: { allow: ['Bash(ls)'], deny: ['Read(./.env.local)', 'Read(./既にある)'] }, other: 1 }));
-  let r = run('--compare', app, TIME);
-  const j = JSON.parse(r.stdout);
-  assert.equal(j.権限の設定のパス, '.claude/settings.local.json');
-  assert.deepEqual(j['権限の設定に追加する deny の行'].slice(0, 1), ['Read(./e2e/secrets/**)']);
-  assert.deepEqual(j['権限の設定に追加する deny の行'].slice(1).sort(), ['Read(./.env.local)', 'Read(./db/prod.pgpass)', 'Read(./db/users.csv)']);
-  assert.ok(!r.stdout.includes('Zq9-secret-value'));
-  r = run('--write', app, TIME);
-  assert.equal(r.status, 0, r.stderr);
-  const after = JSON.parse(fs.readFileSync(path.join(app, '.claude', 'settings.local.json'), 'utf8'));
-  assert.equal(after.other, 1);
-  assert.deepEqual(after.permissions.allow, ['Bash(ls)']);
-  assert.deepEqual(after.permissions.deny.slice(0, 2), ['Read(./.env.local)', 'Read(./既にある)']);
-  assert.equal(after.permissions.deny.length, 5);
-  assert.equal(run('--compare', app, TIME).status, 0);
 });

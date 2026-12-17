@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "skills": {
     "setting-up-e2e-test-harness": "実行の仕組みのスキル",
     "setting-up-e2e-test-data": "テストデータの計画のスキル",
@@ -126,16 +126,14 @@
     { "name": "プロジェクトが用意する", "decidedBy": "スキルでは越えられない。欠けて越えられないときだけ止まり、用意してもらうものを示す", "items": [
       { "what": "既にある利用者", "where": "secrets/users.env" },
       { "what": "コードの外の仕組みで利用者が決まるもの(製品のライセンス、外部の認証、多要素認証)" },
-      { "what": "テスト環境に利用者やデータを追加してよいかの決まり" },
-      { "what": "権限の設定の読み取り禁止の行(setting-up-e2e-test-harness が、step 3-2 の承認のあとに追加する)", "where": ".claude/settings.local.json の permissions.deny の Read(./e2e/secrets/**)" }
+      { "what": "テスト環境に利用者やデータを追加してよいかの決まり" }
     ] }
   ],
   "passwords": [
     "秘密は secrets/ だけに置く。ほかのフォルダ、準備情報、記録、レポート、チャットに、パスワードの値を書かない。",
     "既にある利用者は、使う人が secrets/users.env に、利用者ごとに E2E_USER_<名前>_ID、E2E_USER_<名前>_ROLE、E2E_USER_<名前>_PASSWORD の 3 行で置く。",
     "secrets/ のファイルは、スクリプトだけが読む。AI は開かない。スクリプトは、パスワードの値を出力に出さない。",
-    "追加した利用者の ID は e2e- で始まり、パスワードは、使う人が実行するスクリプトが乱数で作って secrets/generated.env に書く。",
-    "setting-up-e2e-test-harness は、step 3-2 の承認のあとに、アプリのリポジトリの .claude/settings.local.json の permissions.deny に、読み取り禁止の行 Read(./e2e/secrets/**) と、アプリのリポジトリの .env の類と .pgpass とパスワードの値を持つファイルの行を追加する。既にある行は残す。ほかの 3 つの skill は、権限の設定を書き換えない。"
+    "追加した利用者の ID は e2e- で始まり、パスワードは、使う人が実行するスクリプトが乱数で作って secrets/generated.env に書く。"
   ],
   "legacy": [
     { "from": "準備情報.json", "to": "info/準備情報.json" },

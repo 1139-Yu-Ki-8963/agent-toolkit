@@ -49,7 +49,9 @@ description: テストケースの JSON から E2E テストを全行実行す�
     - 表の持ち主が「プロジェクト」の部品(`lib/auth.setup.e2e.ts`、`lib/services/`、`lib/fixtures.ts`、`lib/<部品>.ts`)は、雛形から上書きせず、アプリに合わせる改造として直し、頭の行「// プロジェクトが持つ。スキルは上書きしない」を残す。`lib/data.ts` は、setting-up-e2e-test-harness が作り直すので書き換えず、アプリに固有のデータの関数は `lib/<部品>.ts`(新しく作るときは、頭に「// 雛形: なし なし」と「// プロジェクトが持つ。スキルは上書きしない」の 2 行を置く)に書く。改造した部品は、`node "<SKILL.md があるフォルダ>/scripts/update-project-parts.mjs"` で `info/準備情報.json` の欄「プロジェクトが持つ部品」のその件の wrote と lastCheck を書き換える。
     - 最終出力の確認(step 8-1)の作業フォルダは、アプリのリポジトリの親のフォルダとし、見分け方の山かっこの値は、「確定した依頼」の e2e のフォルダの絶対パスと工程とする。
     - このスキルが越えられずに止まるのは、プロジェクトが用意するもの(`secrets/users.env` の既にある利用者、製品のライセンスや外部の認証や多要素認証のようにコードの外の仕組みで決まる利用者、テスト環境に利用者やデータを追加してよいかの決まり)が欠けたときだけとし、そのときは、止まる表示に、用意してもらうものを書く。
-    - 権限の設定は、このスキルが書き換えない。`secrets/` の読み取り禁止の行は、setting-up-e2e-test-harness が、その step 3-2 の承認のあとに、アプリのリポジトリの `.claude/settings.local.json` の `permissions.deny` に追加する。
+    - このスキルは、Claude Code の権限やサンドボックスの設定を書き換えない。秘密のファイル(users.env の類、パスワードを持つ表など)を AI に読ませないための設定は、使う人の環境で行う。
+    - Claude Code の設定の読み取り禁止の行(permissions.deny の Read)は、ファイルを読むツールには効くが、Bash で動かす、ファイル名を書かない検索(例: grep -r で、フォルダの下をまとめて探す)と、スクリプトが自分でファイルを開く読み取りには効かない。これらも止めるには、Claude Code のサンドボックスを有効にし、読み取り禁止の行と合わせて使う(Claude Code の公式の資料の、permissions と sandboxing の章)。
+    - このスキル自身のスクリプトは、アプリのファイルを、パスワードの字を伏せて読む(scripts/read-masked.mjs)。
   - 進め役の決まり:
     - SKILL.md にない番号の step(スクリプトを実行して終了コードで次へ進むだけの step。中身は `assets/進め役/流れ.md`)は、`node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...` が順に行い、SKILL.md にある step で止まる。next.mjs は、値を `<一時フォルダのパス>/進め役の値.json` に持ち、標準出力の JSON の欄「次の step」に止まった step の番号を、欄「値」にこの呼び出しで変わった値を、欄「表示」に次の step の質問の前に見せる行を出す。
     - 実行者は、次に行う step(「→ step <番号>」が指す step か、「→」がないときは次の番号の step)が SKILL.md にないときは、その番号で next.mjs を実行し、欄「次の step」の step へ進む。next.mjs の値のうち SKILL.md の step が使う値は、欄「値」か `進め役の値.json` から読む。

@@ -34,7 +34,6 @@ const written = Object.entries(results).filter(([, r]) => r && r['この実行�
 out.push('準備の検査の結果');
 out.push(`- 書いたファイルとフォルダ: ${written.length ? written.join('、') : 'なし'}`);
 out.push(`- 準備の検査: ${list(checks.checks).map((c) => `${c.name} ${c.exitCode}`).join('、')}`);
-out.push('- 権限の設定に追加した行: `.claude/settings.local.json` の permissions.deny に、`Read(./e2e/secrets/**)` と、`.env` で始まる名前のファイルと `.pgpass` で終わる名前のファイルとパスワードの値を持つファイルの読み取り禁止の行を追加した(ユーザーが step 3-2 で承認した。既にある行は残した)');
 
 // 部品は、準備情報の欄「プロジェクトが持つ部品」の 1 件ごと
 let info = {};
