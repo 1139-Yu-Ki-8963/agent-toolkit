@@ -121,7 +121,7 @@
   --width-label-column: 132px; /* 名前と値の表の、名前の列の幅 */
   --width-label-column-narrow: 90px; /* カードの中の名前と値の表の、名前の列の幅 */
   --width-menu-min: 280px; /* ダウンロードのメニューの最小の幅 */
-  --width-chat-input-max: 420px; /* 段階 2 から 8 の下の段の、追記する入力欄の最大の幅 */
+  --width-chat-input-max: 420px; /* 段階 2 から 8 の下の段の、書き追加する入力欄の最大の幅 */
   --height-chat: 56px; /* 下の 1 行(入力欄、送る、会話の記録)の高さ */
   --height-footer: 64px; /* 下の段(ボタンを置く帯)の高さ */
   --height-input-min: 68px; /* 同じ画面に開く入力欄の最低の高さ */

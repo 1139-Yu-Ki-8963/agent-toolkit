@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-required-lines.mjs が、決まった行をそろえる SKILL.md で 0 を、目的の行、できないことの 2 行、依頼の文の例の行、表か「なし」の行、質問に回答する文、中止の文と行き先の形(SKILL.md と assets/進め役/流れ.md)、前提ツールの表の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 目的: check-required-lines.mjs が、決まった行をそろえる SKILL.md で 0 を、目的の行、できないことの 2 行、依頼の文の例の行、表か「なし」の行、質問に回答する文、中止の文と行き先の形(SKILL.md と assets/手順の進め方/流れ.md)、前提ツールの表の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: なし(架空の SKILL.md と assets/ のファイルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -38,9 +38,9 @@ const put = (name, text, extra = {}) => {
   for (const [rel, body] of Object.entries(extra)) { const q = path.join(tmp, name, rel); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, body); }
   return p;
 };
-const FLOW_OK = '# 進め役のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 1-4 書く [固定]\n\n### step 1-4 書く [固定]\n\n`node "<SKILL.md があるフォルダ>/scripts/write.mjs"` を実行する。\n終了コード 0 → step 2-1、ほか → 中止。\n';
+const FLOW_OK = '# 手順の進め方のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 1-4 書く [固定]\n\n### step 1-4 書く [固定]\n\n`node "<SKILL.md があるフォルダ>/scripts/write.mjs"` を実行する。\n終了コード 0 → step 2-1、ほか → 中止。\n';
 try {
-  const r0 = run(put('ok', OK, { 'assets/進め役/流れ.md': FLOW_OK }));
+  const r0 = run(put('ok', OK, { 'assets/手順の進め方/流れ.md': FLOW_OK }));
   assert.equal(r0.status, 0, `決まった行をそろえれば 0: ${r0.stdout}`);
   assert.equal(run(put('quoted', OK.replace('- 扱えない入力: なし', '- 扱えない入力: 「node scripts/<名前>」の形でない行'))).status, 0, 'かぎ括弧の中の山かっこは欄でない');
   // 質問に回答する文が、構成.md の使用するリファレンスの表で「なし(ファイル全体)」とした全スキル共通の決まりにあれば、SKILL.md になくてよい。
@@ -59,7 +59,7 @@ try {
     ['stop-old-paragraph', OK.replace(STOP_LINE, '読めないときは、中止する。\n理由: 読めない。\nユーザーが次にすること: 置き直す。'), {}, '「中止する。」の文が、同じ行に'],
     ['option', OK.replace('- やめる → 中止。理由: ユーザーがやめた。ユーザーが次にすること: もう一度依頼する。', '- やめる → 中止。'), {}, '中止の選択肢の行が'],
     ['dest', OK.replace('ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。', 'ほか → 中止。'), {}, '行き先「→ 中止」が'],
-    ['flow-paren', OK, { 'assets/進め役/流れ.md': FLOW_OK.replace('ほか → 中止。', 'ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。') }, '流れ.md の行き先「→ 中止」が括弧を持つ'],
+    ['flow-paren', OK, { 'assets/手順の進め方/流れ.md': FLOW_OK.replace('ほか → 中止。', 'ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。') }, '流れ.md の行き先「→ 中止」が括弧を持つ'],
     ['final-table', OK.replace('### 最終出力\n\n|', '### 最終出力\n\n表は次のとおり。\n\n|'), {}, '見出し「### 最終出力」の下に、表か「なし」の 1 行がない'],
     ['pre-kind', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 必須 | なし | なし |\n\nインストールの方法:\n\nOS の見分け方:\n\nOS ごとのインストールのコマンド:'), {}, '区分「必須」が'],
     ['pre-tools', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 前提 | なし | なし |\n| example-pkg | スキルごとのツール | 1.2.3 | index.js |\n\nインストールの方法:\n\nOS の見分け方:\n\nOS ごとのインストールのコマンド:'), {}, '前提」の node と npm の行がない'],

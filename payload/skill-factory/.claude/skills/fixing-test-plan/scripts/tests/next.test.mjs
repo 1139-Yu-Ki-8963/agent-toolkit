@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、続けて実行して SKILL.md の step で止まること、渡された値を引数にすること、step 2-4 の出力と、step 4-1 の書き換えの有無と書く一覧を値に入れ、step 4-1 の終了コード 0 で 4-2、3 で 5-1 に止まること、step 4-3 に書く一覧のファイルを渡すこと、表示を欄「表示」に入れること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/進め役/流れ.md
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -43,11 +43,11 @@ const setup = (behavior) => {
 const run = (c, step, ...a) => spawnSync(process.execPath, [script, c.work, step, ...a], { encoding: 'utf8', env: { ...process.env, FIXING_TEST_PLAN_SKILL_DIR: c.dir } });
 const SET = ['--set', '判定の記録のパス=skills/x/tests/1/判定の記録.md', '--set', '直すケースの番号=3、5', '--set', 'テスト計画書のパス=ユーザーのチャット入力にない'];
 const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '進め役の値.json'), 'utf8'));
+const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '手順の進め方の値.json'), 'utf8'));
 const outOf = (r) => JSON.parse(r.stdout);
 
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
-  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 6);
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });

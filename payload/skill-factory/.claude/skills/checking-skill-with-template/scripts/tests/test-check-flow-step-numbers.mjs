@@ -58,18 +58,18 @@ description: 試しの SKILL.md。
 
 報告する。
 `;
-const FLOW = "# 進め役のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 2-2 書く [固定]\n\n### step 2-2 書く [固定]\n\n`node \"<SKILL.md があるフォルダ>/scripts/write.mjs\"` を実行する。\n終了コード 0 → step 2-3、ほか → 中止。\n";
+const FLOW = "# 手順の進め方のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 2-2 書く [固定]\n\n### step 2-2 書く [固定]\n\n`node \"<SKILL.md があるフォルダ>/scripts/write.mjs\"` を実行する。\n終了コード 0 → step 2-3、ほか → 中止。\n";
 const LAYOUT = "# guide.html の元のデータ\n\n## 目次\n\n- 流れ\n\n### 流れ\n\n| phase | 名前 | step |\n|---|---|---|\n| 1 | 全スキル共通の決まりの読み込み | 1-1 |\n| 2 | 入力の確定 | 2-1 から 2-3 |\n| 3 | 最終出力の確認とユーザーへの完了の報告 | 3-1 |\n";
-const both = { "assets/進め役/流れ.md": FLOW, "assets/guide/構成.md": LAYOUT };
+const both = { "assets/手順の進め方/流れ.md": FLOW, "assets/guide/構成.md": LAYOUT };
 t(0, [w("ok", ok, both)], "", "SKILL.md と流れ.md を合わせた番号と、構成.md の流れの表が合えば指摘なし");
 const tableInSkill = ok.replace("## phase 1 ", "### 流れ\n\n| phase | 名前 | step |\n|---|---|---|\n| 1 | 読み込み | 1-1 |\n| 2 | 入力の確定 | 2-1 から 2-3 |\n| 3 | 報告 | 3-1 |\n\n## phase 1 ");
-t(0, [w("table-in-skill", tableInSkill, { "assets/進め役/流れ.md": FLOW })], "", "流れの表を SKILL.md に置く形も指摘なし");
+t(0, [w("table-in-skill", tableInSkill, { "assets/手順の進め方/流れ.md": FLOW })], "", "流れの表を SKILL.md に置く形も指摘なし");
 t(1, [w("no-flow", ok, { "assets/guide/構成.md": LAYOUT })], "見出しの step 2-3 の前の step が 2-1", "流れ.md がないと step 2-2 が空く");
 t(1, [w("dup", ok.replace("### step 2-3 確かめる", "### step 2-2 確かめる").replace("→ step 2-3", "→ step 2-2"), both)], "step 2-2 の見出しが 2 つある", "SKILL.md と流れ.md で同じ番号");
 t(1, [w("phase", ok.replace(/^## phase 3 /m, "## phase 4 ").replace(/### step 3-1/, "### step 4-1"), both)], "phase 4 の前の phase が 2", "phase の番号の空き");
 t(1, [w("range", ok, { ...both, "assets/guide/構成.md": LAYOUT.replace("2-1 から 2-3", "2-1 から 2-4") })], "流れの表の step は 2-1 から 2-4、見出しの step は 2-1 から 2-3", "構成.md の流れの表の範囲の違い");
 t(1, [w("dest", ok.replace("- 進める(推奨)→ step 3-1", "- 進める(推奨)→ step 3-2"), both)], "行き先の step 3-2 の見出しが", "ない step を指す行き先");
-t(1, [w("no-table", ok, { "assets/進め役/流れ.md": FLOW })], "流れの表の行がない", "流れの表がどこにもない");
+t(1, [w("no-table", ok, { "assets/手順の進め方/流れ.md": FLOW })], "流れの表の行がない", "流れの表がどこにもない");
 t(2, [join(D, "none.md")], "使い方", "ないファイルは呼び出しの誤り");
 t(2, [], "使い方", "引数なしは呼び出しの誤り");
 process.exit(f);

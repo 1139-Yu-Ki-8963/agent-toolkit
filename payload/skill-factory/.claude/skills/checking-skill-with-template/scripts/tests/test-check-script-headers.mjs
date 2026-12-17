@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-script-headers.mjs が、決まりに合うスクリプトと呼び方(使用するスクリプトの章を assets/guide/構成.md に置き、assets/進め役/流れ.md の step を持つ形を含む)で 0 を、頭の説明、シェバン、実行の権限、テスト、一時フォルダを消すコード、使用するスクリプトの章と使う step、呼び方の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
+// 目的: check-script-headers.mjs が、決まりに合うスクリプトと呼び方(使用するスクリプトの章を assets/guide/構成.md に置き、assets/手順の進め方/流れ.md の step を持つ形を含む)で 0 を、頭の説明、シェバン、実行の権限、テスト、一時フォルダを消すコード、使用するスクリプトの章と使う step、呼び方の外れで 1 を、引数の誤りで 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: なし(架空のスキルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -50,20 +50,20 @@ try {
   const r2 = run(path.join(t, 'SKILL.md'));
   assert.equal(rows(r2).length, 4, `スクリプトを実行しない [AI] の step、引数のない 2 つの step、ない step、next.mjs でない行の「SKILL.md にない番号の step のすべて」は外れ: ${r2.stdout}`);
 
-  // 使用するスクリプトの章を assets/guide/構成.md に置き、進め役 next.mjs と assets/進め役/流れ.md の step を持つ形
+  // 使用するスクリプトの章を assets/guide/構成.md に置き、手順の進め方 next.mjs と assets/手順の進め方/流れ.md の step を持つ形
   const v = path.join(tmp, 'moved');
   for (const n of ['a', 'next']) { put(path.join(v, 'scripts', `${n}.mjs`), HEAD); put(path.join(v, 'scripts', 'tests', `test-${n}.mjs`), HEAD); }
-  const FLOW = '# 進め役\n\n## 目次\n\n- step 3-3 書く [固定]\n\n### step 3-3 書く [固定]\n\n`node "<SKILL.md があるフォルダ>/scripts/a.mjs" "<x>"` を実行する。\n終了コード 0 → step 3-4、ほか → 中止。\n';
+  const FLOW = '# 手順の進め方\n\n## 目次\n\n- step 3-3 書く [固定]\n\n### step 3-3 書く [固定]\n\n`node "<SKILL.md があるフォルダ>/scripts/a.mjs" "<x>"` を実行する。\n終了コード 0 → step 3-4、ほか → 中止。\n';
   const layout = (rowsL) => `# guide.html の元のデータ\n\n## 使用するスクリプト\n\n| パス | 役割 | 使う step |\n|---|---|---|\n${rowsL.join('\n')}\n`;
   put(path.join(v, 'SKILL.md'), `# 架空\n\n## phase 3 数える\n\n${STEPS}`);
-  put(path.join(v, 'assets', '進め役', '流れ.md'), FLOW);
-  put(path.join(v, 'assets', 'guide', '構成.md'), layout(['| `scripts/a.mjs` | 数える | 3-3 |', '| `scripts/next.mjs` | 進め役 | SKILL.md にない番号の step のすべて |']));
+  put(path.join(v, 'assets', '手順の進め方', '流れ.md'), FLOW);
+  put(path.join(v, 'assets', 'guide', '構成.md'), layout(['| `scripts/a.mjs` | 数える | 3-3 |', '| `scripts/next.mjs` | 手順の進め方 | SKILL.md にない番号の step のすべて |']));
   const r7 = run(path.join(v, 'SKILL.md'));
   assert.equal(r7.status, 0, `構成.md の表と、流れ.md の [固定] の step と、next.mjs の行は 0: ${r7.stdout}`);
-  put(path.join(v, 'assets', '進め役', '流れ.md'), FLOW.replace('`node "<SKILL.md があるフォルダ>/scripts/a.mjs"', '`node scripts/a.mjs'));
+  put(path.join(v, 'assets', '手順の進め方', '流れ.md'), FLOW.replace('`node "<SKILL.md があるフォルダ>/scripts/a.mjs"', '`node scripts/a.mjs'));
   const r8 = run(path.join(v, 'SKILL.md'));
   assert.ok(rows(r8).length === 1 && r8.stdout.includes('流れ.md:9 |'), `流れ.md の外れた呼び方は外れ: ${r8.stdout}`);
-  put(path.join(v, 'assets', '進め役', '流れ.md'), FLOW);
+  put(path.join(v, 'assets', '手順の進め方', '流れ.md'), FLOW);
   put(path.join(v, 'SKILL.md'), `# 架空\n\n## 使用するスクリプト\n\nなし\n\n## phase 3 数える\n\n${STEPS}`);
   const r9 = run(path.join(v, 'SKILL.md'));
   assert.ok(r9.stdout.includes('両方にある'), `章が SKILL.md と構成.md の両方にあれば外れ: ${r9.stdout}`);

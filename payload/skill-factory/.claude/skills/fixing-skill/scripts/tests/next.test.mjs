@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、会話の中の指摘の一覧のファイルを渡すこと、承認の値で --承認 を付けること、書くファイルの一覧と戻すファイルの一覧を値にすること、表示を欄「表示」に出すこと、中止の 2 行を写すこと、足りない値で終了コード 2 になることと、架空のスキルで本物のスクリプトを流したときに、スクリプトがスキルのファイルを書かず、書き込みが step 4-6 と 4-12 だけで起きることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs と、next.mjs が流す 1 つ上のスクリプト、2 つ上の SKILL.md と assets/進め役/流れ.md と references/スキルの修正の決まり.md
+// 読むもの: 1 つ上の next.mjs と、next.mjs が流す 1 つ上のスクリプト、2 つ上の SKILL.md と assets/手順の進め方/流れ.md と references/スキルの修正の決まり.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -46,7 +46,7 @@ const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').tr
 const outOf = (r) => JSON.parse(r.stdout);
 
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
-  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 12);
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });

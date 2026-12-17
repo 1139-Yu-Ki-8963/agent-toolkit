@@ -39,8 +39,8 @@ export const C = {
   blue: '#1f4e8c', lightBlue: '#e8eef7', darkBlue: '#1f4e8c',
   yellow: '#8a5300', lightYellow: '#fff4e0', darkYellow: '#8a5300',
   red: '#b42318', lightRed: '#fdecea', green: '#166c2f', lightGreen: '#e6f4ea',
-  gray: '#57606a', borderGray: '#dde1e7', lightGray: '#eef1f5', bandGray: '#f5f6f8',
-  black: '#1b1f24', white: '#ffffff',
+  gray: '#5b6470', borderGray: '#9aa1ab', lightGray: '#eef1f5', bandGray: '#f0f2f5',
+  black: '#1f2328', white: '#ffffff',
 };
 
 // 文字の中の &、<、> は、実体参照に置き換える。& を先に置き換えないと、置き換えた < の & がもう一度置き換わる

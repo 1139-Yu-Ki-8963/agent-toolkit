@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、SKILL.md の表で使う step が 3-5 の行がちょうど 10 行あることと、偽のスクリプトを持つ一時のスキルのフォルダで、step 3-2 から 3-5 を続けて SKILL.md の step 3-6 で止まり、値と写しの指摘とスクリプトの指摘を書くこと、中止の 2 行を出すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/進め役/流れ.md
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -50,14 +50,14 @@ const setup = (behavior) => {
 const run = (c, step, ...a) => spawnSync(process.execPath, [script, c.work, step, ...a], { encoding: 'utf8', env: { ...process.env, CHECKING_SKILL_WITH_TEMPLATE_SKILL_DIR: c.dir } });
 const SET = ['--set', '対象のスキルのフォルダ=skills/summarizing-logs'];
 const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '進め役の値.json'), 'utf8'));
+const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '手順の進め方の値.json'), 'utf8'));
 const read = (c, name) => fs.readFileSync(path.join(c.work, name), 'utf8');
 const outOf = (r) => JSON.parse(r.stdout);
 const RESOLVED = { 'resolve-real-path.mjs': [{ code: 0, stdout: '/w/skills/summarizing-logs\n/real/summarizing-logs\n' }] };
 const LISTED = { 'list-target-files.mjs': [{ code: 0, stdout: '/w/skills/summarizing-logs/SKILL.md\n/w/skills/summarizing-logs/scripts/a.mjs\n' }] };
 
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
-  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 4);
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
@@ -71,7 +71,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('このスキルの SKILL.md の「使用するスクリプト」の表で、使う step が 3-5 の行は 10 行で、どれも scripts/ にあり、進め役が 3-5 で読む番号と同じ', () => {
+test('このスキルの SKILL.md の「使用するスクリプト」の表で、使う step が 3-5 の行は 10 行で、どれも scripts/ にあり、手順の進め方のスクリプトが 3-5 で読む番号と同じ', () => {
   const names = scriptsOfStep(path.join(skill, 'SKILL.md'), '3-5');
   assert.equal(names.length, 10, names.join('、'));
   for (const name of names) assert.ok(fs.existsSync(path.join(skill, 'scripts', name)), `scripts/${name} がない`);

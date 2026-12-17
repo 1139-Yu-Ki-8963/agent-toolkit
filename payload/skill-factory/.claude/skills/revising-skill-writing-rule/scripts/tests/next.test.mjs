@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、値と表示を出すこと、承認の値で --承認 を付けること、4-1 で書く一覧を出すこと、4-3 で書いた中身を確かめること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/進め役/流れ.md
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -48,7 +48,7 @@ const outOf = (r) => JSON.parse(r.stdout);
 const INPUTS = JSON.stringify({ 規約の一式のパス: { 規約集: 'a.md', 雛形の規約集: 'b.md', 雛形: 'c.md', 完成例: 'd.md' }, '規約集 rule-writing-rule のパス': '/w/rules/rule-writing/rule-writing-rule.md' });
 
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
-  const flow = headings(path.join(skill, 'assets', '進め役', '流れ.md'));
+  const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 5);
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });

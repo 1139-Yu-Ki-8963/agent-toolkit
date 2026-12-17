@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: スキルの scripts/ と scripts/tests/ の直下のスクリプトが、1 行目のシェバンと実行の権限と、2 行目から 6 行目の決まった見出しの頭の説明を持つかと、scripts/ の直下のスクリプトごとにテストがあり、一時フォルダを作るテストが消すコードを持つかと、章「## 使用するスクリプト」(SKILL.md か assets/guide/構成.md の一方)の表か「なし」と、表の使う step が SKILL.md か assets/進め役/流れ.md の [固定] の step 1 つ(結果を確かめるスクリプトは [AI] の step、ユーザーに実行してもらうスクリプトは [ユーザー確認] の step、進め役 next.mjs は「SKILL.md にない番号の step のすべて」、部品は「なし(ほかのスクリプトが読む)」か「なし(ほかのスクリプトが実行する)」、全体の決まりが使うスクリプトは「なし(全体の決まりが使う)」)かと、SKILL.md と流れ.md がスクリプトを node "<SKILL.md があるフォルダ>/scripts/<名前>" の形で実行するかを確かめる。
+// 目的: スキルの scripts/ と scripts/tests/ の直下のスクリプトが、1 行目のシェバンと実行の権限と、2 行目から 6 行目の決まった見出しの頭の説明を持つかと、scripts/ の直下のスクリプトごとにテストがあり、一時フォルダを作るテストが消すコードを持つかと、章「## 使用するスクリプト」(SKILL.md か assets/guide/構成.md の一方)の表か「なし」と、表の使う step が SKILL.md か assets/手順の進め方/流れ.md の [固定] の step 1 つ(結果を確かめるスクリプトは [AI] の step、ユーザーに実行してもらうスクリプトは [ユーザー確認] の step、手順の進め方 next.mjs は「SKILL.md にない番号の step のすべて」、部品は「なし(ほかのスクリプトが読む)」か「なし(ほかのスクリプトが実行する)」、全体の決まりが使うスクリプトは「なし(全体の決まりが使う)」)かと、SKILL.md と流れ.md がスクリプトを node "<SKILL.md があるフォルダ>/scripts/<名前>" の形で実行するかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
-// 読むもの: <対象のスキルのフォルダ>/SKILL.md、assets/guide/構成.md と assets/進め役/流れ.md(あるときだけ)、<対象のスキルのフォルダ>/scripts/ と scripts/tests/ の直下のファイル(scripts/tests/ の下のテストの見本のフォルダは読まない)
+// 読むもの: <対象のスキルのフォルダ>/SKILL.md、assets/guide/構成.md と assets/手順の進め方/流れ.md(あるときだけ)、<対象のスキルのフォルダ>/scripts/ と scripts/tests/ の直下のファイル(scripts/tests/ の下のテストの見本のフォルダは読まない)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、SKILL.md がない
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ for (const file of direct(tests)) {
 const readLines = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n').split('\n');
 const md = readLines(F);
 const LAYOUT = path.join(path.dirname(F), 'assets', 'guide', '構成.md');
-const FLOW = path.join(path.dirname(F), 'assets', '進め役', '流れ.md');
+const FLOW = path.join(path.dirname(F), 'assets', '手順の進め方', '流れ.md');
 const layout = fs.existsSync(LAYOUT) ? readLines(LAYOUT) : null;
 const flow = fs.existsSync(FLOW) ? readLines(FLOW) : null;
 // 章「## 使用するスクリプト」は、SKILL.md か assets/guide/構成.md の一方にあり、scripts/ を持つスキルでは表を、持たないスキルでは「なし」の 1 行を持つ。
@@ -60,7 +60,7 @@ const [TF, TL, st] = sSkill !== -1 ? [F, md, sSkill] : sLayout !== -1 ? [LAYOUT,
 const firstOf = st === -1 ? '' : (TL.slice(st + 1).find((l) => l.trim() !== '') || '').trim();
 if (st === -1 || (fs.existsSync(scripts) ? !firstOf.startsWith('|') : firstOf !== 'なし')) out('使用するスクリプトの章', HEAD_RULE, st === -1 ? F : `${TF}:${st + 1}`, st === -1 ? '章「## 使用するスクリプト」が、SKILL.md にも assets/guide/構成.md にもない' : fs.existsSync(scripts) ? '章「## 使用するスクリプト」に、スクリプトの表がない' : '章「## 使用するスクリプト」が「なし」の 1 行でない');
 
-// step の角括弧と本文を、SKILL.md と assets/進め役/流れ.md の「### step <番号> <名前> [<角括弧>]」の見出しから集める。
+// step の角括弧と本文を、SKILL.md と assets/手順の進め方/流れ.md の「### step <番号> <名前> [<角括弧>]」の見出しから集める。
 const stepInfo = {};
 for (const [file, ls] of [[F, md], [FLOW, flow]]) {
   if (!ls) continue;
@@ -74,7 +74,7 @@ for (const [file, ls] of [[F, md], [FLOW, flow]]) {
 }
 // 使用するスクリプトの表の使う step は、角括弧が [固定] の step 1 つか、そのスクリプトを実行する [AI] の step 1 つ(結果を確かめるスクリプト)か、
 // そのスクリプトのコマンドを見せる [ユーザー確認] の step 1 つ(ユーザーに実行してもらうスクリプト)か、
-// 「なし(見本を作るコマンド)」か、「なし(ほかのスクリプトが読む)」か、「なし(ほかのスクリプトが実行する)」か、「なし(全体の決まりが使う)」か、進め役 scripts/next.mjs の「SKILL.md にない番号の step のすべて」か、
+// 「なし(見本を作るコマンド)」か、「なし(ほかのスクリプトが読む)」か、「なし(ほかのスクリプトが実行する)」か、「なし(全体の決まりが使う)」か、手順の進め方のスクリプト scripts/next.mjs の「SKILL.md にない番号の step のすべて」か、
 // 同じスクリプトを引数の違いで別の step から呼ぶ形(「3-1(<引数>)、3-3(<引数>)」のように step ごとに括弧の引数を持つ形)とする。
 const STEP_RULE = 'skill-template-rule の規則「スクリプト 1 本が受け持つ step」';
 let head = null;
@@ -109,7 +109,7 @@ for (let i = st + 1; st >= 0 && i < TL.length && !TL[i].startsWith('## '); i++) 
     continue;
   }
   if (v === 'SKILL.md にない番号の step のすべて') {
-    if (name !== 'next.mjs' || !flow) out('スクリプトの受け持つ step', STEP_RULE, where, `使う step「${v}」は、assets/進め役/流れ.md を持つスキルの scripts/next.mjs の行だけが持つ(${name || '名前なし'})`);
+    if (name !== 'next.mjs' || !flow) out('スクリプトの受け持つ step', STEP_RULE, where, `使う step「${v}」は、assets/手順の進め方/流れ.md を持つスキルの scripts/next.mjs の行だけが持つ(${name || '名前なし'})`);
     continue;
   }
   // ほかのスクリプトが読む部品は、同梱のほかのスクリプトが、その名前を import するとき(import 文の from と、import( の動的な読み込み。import(new URL('./<名前>', import.meta.url).href) の形を含む)と、CommonJS の require('./<名前>') で読むときだけ、「なし(ほかのスクリプトが読む)」とする。
@@ -130,7 +130,7 @@ for (let i = st + 1; st >= 0 && i < TL.length && !TL[i].startsWith('## '); i++) 
   for (const p of parts) {
     const s = p.match(/^[0-9]+-[0-9]+/)[0];
     const info = stepInfo[s];
-    if (!info) out('スクリプトの受け持つ step', STEP_RULE, where, `使う step ${s} の見出しが、SKILL.md にも assets/進め役/流れ.md にもない`);
+    if (!info) out('スクリプトの受け持つ step', STEP_RULE, where, `使う step ${s} の見出しが、SKILL.md にも assets/手順の進め方/流れ.md にもない`);
     else if (info.kind === 'AI' || info.kind === 'ユーザー確認' ? !(name && info.body.includes(`scripts/${name}`)) : info.kind !== '固定') out('スクリプトの受け持つ step', STEP_RULE, where, `使う step ${s} の角括弧が [固定] でなく、そのスクリプトを実行する [AI] の step でも、そのスクリプトのコマンドを見せる [ユーザー確認] の step でもない([${info.kind}])`);
   }
 }
@@ -150,7 +150,7 @@ const bundled = (rel) => {
   return rel.includes('*') ? fs.existsSync(path.dirname(p)) : fs.existsSync(p);
 };
 const CALL_RULE = 'skill-writing-rule の規則「実行系は node」';
-// assets/進め役/流れ.md の step のコマンドも、同じ形とする。
+// assets/手順の進め方/流れ.md の step のコマンドも、同じ形とする。
 for (const [file, ls] of [[F, md], [FLOW, flow]]) if (ls) ls.forEach((l, i) => {
   if (l.startsWith('見本を作るコマンド:')) return;
   let bad = false;

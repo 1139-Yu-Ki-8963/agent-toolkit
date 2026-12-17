@@ -84,8 +84,8 @@ description: 試しの SKILL.md。
 報告する。
 `;
 const LAYOUT = "# guide.html の元のデータ\n\n## 目次\n\n- 中間成果物\n- 流れ\n- 使用するスクリプト\n- 使用するリファレンス\n\n### 中間成果物\n\nなし\n\n### 流れ\n\n| phase | 名前 | step |\n|---|---|---|\n\n## 使用するスクリプト\n\nなし\n\n## 使用するリファレンス\n\nなし\n";
-const FLOW = "# 進め役のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 2-2 書く [固定]\n\n### step 2-2 書く [固定]\n\n書く。\n";
-t(0, [w("ok", base, { "assets/guide/構成.md": LAYOUT, "assets/進め役/流れ.md": FLOW })], "", "構成.md に表を移した SKILL.md は指摘なし");
+const FLOW = "# 手順の進め方のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 2-2 書く [固定]\n\n### step 2-2 書く [固定]\n\n書く。\n";
+t(0, [w("ok", base, { "assets/guide/構成.md": LAYOUT, "assets/手順の進め方/流れ.md": FLOW })], "", "構成.md に表を移した SKILL.md は指摘なし");
 const inSkill = base.replace("### 最終出力", "### 中間成果物\n\nなし\n\n### 最終出力").replace("## phase 1 ", "## 使用するスクリプト\n\nなし\n\n## 使用するリファレンス\n\nなし\n\n## phase 1 ");
 t(0, [w("in-skill", inSkill)], "", "なくてよい見出しを SKILL.md に置いた形も指摘なし");
 t(1, [w("pass", base.replace("### 最終出力", "### 受け渡す値\n\n| 名前 | 出す step | 使う step |\n|---|---|---|\n\n### 最終出力"))], "「### 受け渡す値」がある", "表「受け渡す値」は外れ");
@@ -94,8 +94,8 @@ t(1, [w("order", base.replace("### 開始時の入力", "### 開始時の入力 
 t(1, [w("bracket", base.replace("### step 2-1 依頼を読み取る [AI]", "### step 2-1 依頼を読み取る"))], "の形でない", "step の見出しの角括弧の抜け");
 t(1, [w("bad-bracket", base.replace("[AI]", "[判断]"))], "の形でない", "6 つにない角括弧");
 t(1, [w("sub", base.replace("パスを読み取る。", "#### 手順\n\nパスを読み取る。"))], "「#### 手順」がある(step は小見出しを持たない)", "step の小見出しは外れ");
-t(1, [w("flow-bad", base, { "assets/進め役/流れ.md": FLOW.replace("### step 2-2 書く [固定]\n\n書く", "### step 2-2 書く [AI]\n\n書く") })], "流れ.md", "流れ.md の step が [固定] でない");
-t(1, [w("flow-toc", base, { "assets/進め役/流れ.md": FLOW.replace("## 目次\n\n- step 2-2 書く [固定]\n\n", "") })], "「## 目次」でない", "流れ.md の目次の抜け");
+t(1, [w("flow-bad", base, { "assets/手順の進め方/流れ.md": FLOW.replace("### step 2-2 書く [固定]\n\n書く", "### step 2-2 書く [AI]\n\n書く") })], "流れ.md", "流れ.md の step が [固定] でない");
+t(1, [w("flow-toc", base, { "assets/手順の進め方/流れ.md": FLOW.replace("## 目次\n\n- step 2-2 書く [固定]\n\n", "") })], "「## 目次」でない", "流れ.md の目次の抜け");
 t(1, [w("layout-bad", base, { "assets/guide/構成.md": LAYOUT.replace("## 使用するリファレンス", "## メモ") })], "「## メモ」がある", "構成.md の雛形にない見出し");
 t(1, [w("no-phase", base.slice(0, base.indexOf("## phase 1")))], "## phase 1 <名前> | ", "phase の見出しがない");
 t(2, [join(D, "none.md")], "使い方", "ないファイルは呼び出しの誤り");

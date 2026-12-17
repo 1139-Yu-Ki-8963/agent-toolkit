@@ -1,6 +1,95 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の状態のファイルの書き出しの案内</title>
-<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style></head><body>
+<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+  --sv-bg: #F3F4F6;
+  --sv-surface: #FFFFFF;
+  --sv-bar: #F9FAFB;
+  --sv-fg: #1F2937;
+  --sv-sub: #4B5563;
+  --sv-none: #6B7280;
+  --sv-line: #D1D5DB;
+  --sv-th: #F3F4F6;
+  --sv-accent: #1D4ED8;
+  --sv-chat-bg: #111315;
+  --sv-bubble: #1E2126;
+  --sv-bubble-fg: #E8EAED;
+  --sv-bubble-line: #3A3F47;
+  --sv-bubble-th: #262A30;
+  --sv-secret-bg: #FEF3C7;
+  --sv-secret-fg: #78350F;
+}
+.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
+.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
+.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
+.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-note { margin-left: auto; }
+.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+.sv-note + .sv-toggle { margin-left: 8px; }
+.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
+.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
+.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
+.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-pane[hidden] { display: none; }
+.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
+.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
+.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
+.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
+.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
+.sv-doc p { margin: 8px 0; }
+.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
+.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
+.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
+.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-code code { background: none; padding: 0; }
+.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
+.sv-front { margin: 0 0 16px; }
+.sv-front th { width: 140px; }
+.sv-jtable table { font-size: 12.5px; }
+.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
+.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
+.sv-count { color: var(--sv-sub); font-size: 12px; }
+.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-kv .sv-k { min-width: 120px; flex: none; }
+.sv-v { word-break: break-word; }
+.sv-none { color: var(--sv-none); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
+.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
+.sv-node { display: flex; align-items: center; gap: 8px; }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
+.sv-dir { color: var(--sv-accent); font-weight: 700; }
+.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
+.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-line { display: flex; white-space: pre; }
+.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
+.sv-lt { padding-right: 16px; }
+.sv-k-chat { background: var(--sv-chat-bg); }
+.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
+.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
+.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
+.sv-bubble th { background: var(--sv-bubble-th); }
+.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
+.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
+.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+</style></head><body>
 <nav id="toc"><h1>画面の状態のファイルの書き出し</h1><p><code>updating-skill-factory-ui-state</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
 <main>
 <section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
@@ -10,7 +99,7 @@
 <p class="lead">このスキルが書く最終出力の見本は 1 個ある(JSON 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
 <div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">JSON</span><code>output/2026-12-09-1030/ui/state.json</code><span class="meta">45 行</span></button></div>
 <div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
-<script type="application/json" id="smpdata">[{"rel":"output/2026-12-09-1030/ui/state.json","html":false,"text":"{\n  \"workName\": \"ログの要約\",\n  \"currentSkill\": null,\n  \"stage\": 1,\n  \"artifacts\": [\n    {\"stage\": 1, \"name\": \"要件定義書\", \"status\": \"承認待ち\"},\n    {\"stage\": 2, \"name\": \"分割設計書\", \"status\": \"未着手\"},\n    {\"stage\": 3, \"name\": \"構成の案\", \"status\": \"未着手\"},\n    {\"stage\": 4, \"name\": \"SKILL.md\", \"status\": \"未着手\"},\n    {\"stage\": 5, \"name\": \"照合の指摘の一覧\", \"status\": \"未着手\"},\n    {\"stage\": 6, \"name\": \"テスト計画書\", \"status\": \"未着手\"},\n    {\"stage\": 7, \"name\": \"シナリオテストの表\", \"status\": \"未着手\"},\n    {\"stage\": 8, \"name\": \"判定の記録\", \"status\": \"未着手\"}\n  ],\n  \"figures\": [],\n  \"documentPath\": \"要件定義書.md\",\n  \"decision\": {\"question\": \"要件定義書の下書きを承認しますか。\", \"choices\": [\"承認する(推奨)\", \"直す点を伝える\", \"やめる\"], \"replies\": []},\n  \"questions\": null,\n  \"rounds\": null,\n  \"downloads\": [],\n  \"screen\": null,\n  \"summary\": null,\n  \"research\": null,\n  \"factCheck\": null,\n  \"approvalSheet\": null,\n  \"draftReview\": null,\n  \"report\": null,\n  \"panels\": null,\n  \"checkRound\": null,\n  \"forms\": null,\n  \"abort\": null,\n  \"summaryCard\": null,\n  \"skills\": null,\n  \"aiValues\": null,\n  \"ranges\": null,\n  \"scenarios\": null,\n  \"findings\": null,\n  \"fixRecord\": null,\n  \"fixResult\": null,\n  \"result\": null,\n  \"triage\": null,\n  \"planFix\": null,\n  \"docCheck\": null,\n  \"install\": null\n}\n"}]</script>
+<script type="application/json" id="smpdata">[{"rel":"output/2026-12-09-1030/ui/state.json","html":false,"kind":"json","text":"{\n  \"workName\": \"ログの要約\",\n  \"currentSkill\": null,\n  \"stage\": 1,\n  \"artifacts\": [\n    {\"stage\": 1, \"name\": \"要件定義書\", \"status\": \"承認待ち\"},\n    {\"stage\": 2, \"name\": \"分割設計書\", \"status\": \"未着手\"},\n    {\"stage\": 3, \"name\": \"構成の案\", \"status\": \"未着手\"},\n    {\"stage\": 4, \"name\": \"SKILL.md\", \"status\": \"未着手\"},\n    {\"stage\": 5, \"name\": \"照合の指摘の一覧\", \"status\": \"未着手\"},\n    {\"stage\": 6, \"name\": \"テスト計画書\", \"status\": \"未着手\"},\n    {\"stage\": 7, \"name\": \"シナリオテストの表\", \"status\": \"未着手\"},\n    {\"stage\": 8, \"name\": \"判定の記録\", \"status\": \"未着手\"}\n  ],\n  \"figures\": [],\n  \"documentPath\": \"要件定義書.md\",\n  \"decision\": {\"question\": \"要件定義書の下書きを承認しますか。\", \"choices\": [\"承認する(推奨)\", \"直す点を伝える\", \"やめる\"], \"replies\": []},\n  \"questions\": null,\n  \"rounds\": null,\n  \"downloads\": [],\n  \"screen\": null,\n  \"summary\": null,\n  \"research\": null,\n  \"factCheck\": null,\n  \"approvalSheet\": null,\n  \"draftReview\": null,\n  \"report\": null,\n  \"panels\": null,\n  \"checkRound\": null,\n  \"forms\": null,\n  \"abort\": null,\n  \"summaryCard\": null,\n  \"skills\": null,\n  \"aiValues\": null,\n  \"ranges\": null,\n  \"scenarios\": null,\n  \"findings\": null,\n  \"fixRecord\": null,\n  \"fixResult\": null,\n  \"result\": null,\n  \"triage\": null,\n  \"planFix\": null,\n  \"docCheck\": null,\n  \"install\": null\n}\n"}]</script>
 </section>
 <section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
 <div class="card"><h3><code>scripts/check-final-outputs.mjs</code></h3><dl><dt>何をするか</dt><dd>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</dd><dt>使う step</dt><dd>5-1</dd><dt>読むもの</dt><dd>&lt;SKILL.md のパス&gt;、&lt;作業フォルダ&gt; の下の、見分け方のパスのフォルダの中身</dd><dt>書くもの</dt><dd>なし(合わない行を標準エラーに出す)</dd></dl></div>
@@ -44,8 +133,259 @@
 <p>スキルが止まって使う人を待つ所は 1 か所ある(中止 0、選択 1、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>4-2</td><td>選択</td><td>出力先の state.json を上書きするかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
 </section>
 </main>
+<script>(function (g) {
+  'use strict';
+  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
+  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
+  var TOGGLE = { md: 1, json: 1, folder: 1 };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function detect(text) {
+    var t = String(text == null ? '' : text);
+    var s = t.trim();
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
+    }
+    if (/^.*(├──|└──)/m.test(t)) return 'folder';
+    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
+    return 'text';
+  }
+
+  // ---- md ----
+  function inline(raw) {
+    var s = esc(raw);
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim();
+    if (t.charAt(0) === '|') t = t.slice(1);
+    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
+    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
+
+  function mdToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    if (lines[0] && lines[0].trim() === '---') {
+      var j = 1;
+      while (j < lines.length && lines[j].trim() !== '---') j++;
+      if (j < lines.length) {
+        var rows = [];
+        for (var k = 1; k < j; k++) {
+          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
+          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
+        }
+        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
+        i = j + 1;
+      }
+    }
+    var para = [];
+    function flush() {
+      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
+    }
+    var stack = [];
+    function closeLists(to) {
+      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
+    }
+    for (; i < lines.length; i++) {
+      var line = lines[i];
+      var fence = /^\s*```/.exec(line);
+      if (fence) {
+        flush(); closeLists(0);
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
+      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush(); closeLists(0);
+        var head = splitRow(line);
+        var body = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
+        i--;
+        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+      if (li) {
+        flush();
+        var indent = li[1].replace(/\t/g, '    ').length;
+        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
+        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
+          out.push('</li></' + stack.pop().tag + '>');
+        }
+        if (stack.length && stack[stack.length - 1].indent === indent) {
+          out.push('</li><li>');
+        } else {
+          stack.push({ indent: indent, tag: tag });
+          out.push('<' + tag + '><li>');
+        }
+        out.push(inline(li[3]));
+        continue;
+      }
+      closeLists(0);
+      para.push(line.trim());
+    }
+    flush(); closeLists(0);
+    return out.join('');
+  }
+
+  // ---- json ----
+  function isScalar(v) { return v === null || typeof v !== 'object'; }
+  function cell(v) {
+    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
+    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
+    return esc(v);
+  }
+  function jsonValue(v, level) {
+    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
+    if (Array.isArray(v)) {
+      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
+        var cols = [];
+        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (v.every(isScalar)) {
+        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
+      }
+      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    }
+    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    return jsonObject(v, level);
+  }
+  function headCount(v) {
+    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
+  }
+  function jsonObject(o, level) {
+    var keys = Object.keys(o);
+    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
+    var html = '';
+    if (scalars.length) {
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
+        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    keys.forEach(function (k) {
+      if (isScalar(o[k])) return;
+      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
+    });
+    return html;
+  }
+  function jsonToHtml(text) {
+    var v;
+    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
+    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
+    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
+    return jsonObject(v, 1);
+  }
+
+  // ---- folder ----
+  function folderParse(text) {
+    var items = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var prefix = /^[│├└─\s ]*/.exec(line)[0];
+      var name = line.slice(prefix.length).trim();
+      if (!name) return;
+      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
+    });
+    return items;
+  }
+  function folderToHtml(text) {
+    var items = folderParse(text);
+    return '<ul class="sv-tree">' + items.map(function (it) {
+      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function folderCounts(text) {
+    var items = folderParse(text);
+    var d = items.filter(function (x) { return x.dir; }).length;
+    return { dirs: d, files: items.length - d };
+  }
+
+  // ---- text ----
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    return '<div class="sv-lines">' + lines.map(function (l, i) {
+      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function bar(kind, name, note, extra, toggle) {
+    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
+      '<span class="sv-fname">' + esc(name || '') + '</span>' +
+      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
+      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
+      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
+      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
+      '</div>';
+  }
+
+  function toHtml(data) {
+    data = data || {};
+    var text = data.text == null ? '' : String(data.text);
+    var kind = data.kind || detect(text);
+    if (!KIND_LABEL[kind]) kind = detect(text);
+    var extra = '';
+    var body;
+    if (kind === 'html') {
+      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
+    } else if (kind === 'chat') {
+      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
+    } else if (kind === 'text') {
+      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
+      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
+    } else {
+      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
+      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
+      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
+    }
+    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
+  }
+
+  function render(el, data) {
+    el.innerHTML = toHtml(data);
+    var root = el.querySelector('.sv-root');
+    if (!root) return;
+    var buttons = root.querySelectorAll('.sv-toggle button');
+    Array.prototype.forEach.call(buttons, function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-sv');
+        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
+          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
+        });
+      });
+    });
+  }
+
+  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>
 var D={"n":"updating-skill-factory-ui-state","s":"画面の状態のファイルの書き出し","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"skill-factory の確認と承認の画面が読む画面の状態のファイル state.json を、いまの段階と成果物と、ユーザーに聞くことに合わせて書く。","t":"","k":[]},{"n":"目的","s":"画面の状態のファイルを、いまの段階と成果物に合わせて書く。画面は、このファイルだけを見て、段階の帯、図のタブ、文書、承認のボタン、返答の候補、質問の一覧、ダウンロードの一覧を出す。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、段階のスキルがユーザーへの完了の報告を出したあと、または決めてもらうことかまとめて聞く質問が変わったとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、図を描くこと、成果物の md を書くこと。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"画面の状態の 14 の値","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"質問の一覧","s":"任意。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"回の一覧","s":"任意。ユーザーのチャット入力。依頼の文面(いまの state.json の rounds の値)","t":"","k":[]},{"n":"段階 2 から 8 で追加するキーの値","s":"任意。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"段階のスキルの最後の表示の文","s":"任意。ユーザーのチャット入力。依頼の文面(段階のスキルがチャットに出した最後の表示の全文)","t":"","k":[]},{"n":"出力先のフォルダ","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"出力先のフォルダ","s":"フォルダ。\u003c出力先のフォルダ>/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"state.json","s":"ファイル。\u003c出力先のフォルダ>/state.json","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 全スキル共通の決まりの読み込み","s":"step 1-1","t":"phase","k":[{"n":"step 1-1 全スキル共通の決まりを読む [固定]","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定","s":"step 2-1 から 2-3","t":"phase","k":[{"n":"step 2-1 依頼を読み取る [AI]","s":"","t":"","k":[]},{"n":"step 2-2 依頼から読み取れなかった開始時の入力をユーザーに聞く [AI]","s":"","t":"","k":[]},{"n":"step 2-3 一時フォルダを作る [固定]","s":"","t":"","k":[]}]},{"n":"phase 3 state.json の中身の作成","s":"step 3-1 から 3-2","t":"phase","k":[{"n":"step 3-1 state.json のキーの値を決める [AI]","s":"","t":"","k":[]},{"n":"step 3-2 state.json の雛形から state.json の中身を作る [固定]","s":"","t":"","k":[]}]},{"n":"phase 4 state.json の書き出し","s":"step 4-1 から 4-5","t":"phase","k":[{"n":"step 4-1 state.json の中身を出力先の state.json と比べる [固定]","s":"","t":"","k":[]},{"n":"step 4-2 出力先の state.json を上書きするかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 4-3 state.json を書く [固定]","s":"","t":"","k":[]},{"n":"step 4-4 書いた state.json を state.json の中身と比べる [固定]","s":"","t":"","k":[]},{"n":"step 4-5 中間成果物を消す [固定]","s":"","t":"","k":[]}]},{"n":"phase 5 最終出力の確認とユーザーへの完了の報告","s":"step 5-1","t":"phase","k":[{"n":"step 5-1 最終出力を確かめて完了を報告する [固定]","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"全スキル共通の決まり.md","s":"なし(ファイル全体)。どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順。step すべて","t":"file","k":[]},{"n":"段階のスキルの表示と state.json の値の対応表.md","s":"段階のスキルの表示と state.json の値の対応表。段階のスキルがチャットに出す表示の行の形ごとの、state.json のキーと値の作り方。step 2-1","t":"file","k":[]},{"n":"画面の状態のファイルの形.md","s":"キーの名前と型の対応表。16 のキーごとのキーの名前、型、値の決まりと、「state.json のキーの値」の JSON の形。step 3-1 / 段階 2 から 8 で追加するキー。段階 2 から 8 の画面を出すキーの名前、型、値の決まり。step 2-1、3-1 / 画面ごとのキーの値の組。キー screen の値ごとに、聞き取りの画面のキーと questions と decision と、段階 2 から 8 で追加するキーが持ってよい値。step 3-1","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"check-final-outputs.mjs","s":"SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。。step 5-1","t":"file","k":[{"n":"tests/check-final-outputs.test.mjs","s":"check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。","t":"file","k":[]}]},{"n":"check-state-values.mjs","s":"step 3-1 の「state.json のキーの値」が、リファレンス「画面の状態のファイルの形」の章「キーの名前と型の対応表」と章「段階 2 から 8 で追加するキー」の表のキーをすべて持ち、ほかのキーを持たず、キーごとの値が表の型と値の決まりに合うか(成果物の状態は、8 件の stage と status だけ)と、値の組が章「画面ごとのキーの値の組」の 2 つの表の screen の値の行に合うかを確かめる。step 3-1","t":"file","k":[{"n":"tests/check-state-values.test.mjs","s":"check-state-values.mjs が、2 つの対応表に合う値と画面ごとのキーの値の組に合う値で終了コード 0、キーがないか型が違う値と、組が表に合わない値で終了コード 1 と中止の 2 行、読めない JSON で 1、引数の誤りで 2 になることを確かめる","t":"file","k":[]}]},{"n":"check-written-files.mjs","s":"書く一覧の 1 件ごとに、実行者がファイルを書くツールで書いた書くパスの中身が、一時フォルダの中のパスの中身と 1 字も違わないかを確かめる(step 4-4)。step 4-4","t":"file","k":[{"n":"tests/check-written-files.test.mjs","s":"check-written-files.mjs が、書くパスの中身が一時フォルダの中のパスと 1 字も違わないときと書く一覧が 0 件のときに終了コード 0、書くパスがないときと、末尾の改行 1 字でも違うときに 1 と中止の 2 行、引数の誤りと書く一覧のファイルを読めないときに 2 になることを確かめる","t":"file","k":[]}]},{"n":"compare-state-json.mjs","s":"「state.json の中身」を、出力先のフォルダの今の state.json と比べ、書くかどうかと、書くパスと一時フォルダの中のパスの組の一覧(書く一覧)を出す(state.json には書かない。書くのは step 4-3 の実行者)。step 4-1","t":"file","k":[{"n":"tests/compare-state-json.test.mjs","s":"compare-state-json.mjs が、出力先に state.json がないときに終了コード 0 と書く一覧 1 件、中身が違うときに 4 と書く一覧 1 件と欄「上書き」、中身が同じときに 3 と書く一覧 0 件と「変更なし」を出し、どの場合も出力先の state.json を変えないことと、state.json の中身を読めないときに 1、引数の誤りで 2 になることを確かめる","t":"file","k":[]}]},{"n":"lib-state.mjs","s":"state.json の雛形(assets/state.json の雛形.json)から、キーの並びと、1 件 1 行にする配列のキーと、欄の並びの形を読み取り、state.json のキーの値を、雛形の並びと書き方の state.json の中身の文字列にする部品を、ほかのスクリプトに渡す。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/lib-state.test.mjs","s":"lib-state.mjs が、雛形からキーの並びと 1 件 1 行にする配列のキー(artifacts)を読み取り、値の欄を雛形の欄の並びに並べ替え、雛形にない欄を後ろに置いた state.json の中身を作ることと、キーが雛形と合わないときに例外を投げることと、assets/state.json の雛形.json がリファレンス「画面の状態のファイルの形」の章「state.json の雛形」のコードブロックと同じ中身であることを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"架空の依頼(作業の名前「ログの要約」、段階 1、要件定義書の下書きの承認)の state.json のキーの値を、make-state-json.mjs と同じ部品で assets/state.json の雛形.json の並びと書き方にして、state.json の見本を書く。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、リファレンスの state.json の雛形と同じキーを同じ順に持つ state.json の見本だけを書き、流すたびに同じ中身を書くことと、引数がないときに終了コード 2 になることを確かめる","t":"file","k":[]}]},{"n":"make-state-json.mjs","s":"step 3-1 で確かめた「state.json のキーの値」を、assets/state.json の雛形.json のキーの並びと欄の並びに並べ、artifacts の要素だけを 1 件 1 行にし、ほかの配列とオブジェクトを 1 行に「, 」で区切って並べた、字下げが空白 2 つの JSON にして、「state.json の中身」を一時フォルダに書く。step 3-2","t":"file","k":[{"n":"tests/make-state-json.test.mjs","s":"make-state-json.mjs が、state.json のキーの値から、雛形のキーの並びと書き方の「state.json の中身」を一時フォルダに書き、2 回流して同じ中身になることと、キーの値を読めないときとキーが雛形と合わないときに終了コード 1、引数の誤りで 2 になることを確かめる","t":"file","k":[]}]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/state.json の雛形.json","s":"","t":"file","k":[]},{"n":"assets/合格の条件.md","s":"","t":"file","k":[]},{"n":"samples/state.txt","s":"","t":"file","k":[]}]}]};
-var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";if(x.html){var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts");f.srcdoc=x.text;MB.appendChild(f)}else{var p=document.createElement("pre");p.textContent=x.text;MB.appendChild(p)}M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
 </script>
 </body></html>

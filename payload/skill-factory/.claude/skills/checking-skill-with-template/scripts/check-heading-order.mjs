@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の見出しの並びが、雛形の固定の見出し(題名、「## 全体像」から「## 前提ツール」まで。「### 中間成果物」「### 流れ」「## 使用するスクリプト」「## 使用するリファレンス」は、なくてもよい)と、phase と、末尾に 6 つの角括弧のどれかを持つ step の見出しの並びと合うかと、表「### 受け渡す値」と step の小見出しを持たないかと、assets/進め役/流れ.md と assets/guide/構成.md の見出しが雛形の形かを確かめる。
+// 目的: SKILL.md の見出しの並びが、雛形の固定の見出し(題名、「## 全体像」から「## 前提ツール」まで。「### 中間成果物」「### 流れ」「## 使用するスクリプト」「## 使用するリファレンス」は、なくてもよい)と、phase と、末尾に 6 つの角括弧のどれかを持つ step の見出しの並びと合うかと、表「### 受け渡す値」と step の小見出しを持たないかと、assets/手順の進め方/流れ.md と assets/guide/構成.md の見出しが雛形の形かを確かめる。
 // 引数: "<SKILL.md のパス>"
-// 読むもの: <SKILL.md のパス>、同じフォルダの assets/進め役/流れ.md と assets/guide/構成.md(あるときだけ)
+// 読むもの: <SKILL.md のパス>、同じフォルダの assets/手順の進め方/流れ.md と assets/guide/構成.md(あるときだけ)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import { readFileSync, existsSync } from "node:fs";
@@ -57,10 +57,10 @@ for (const { s, l } of hs) {
 }
 if (!inPhase) { for (let j = k; j < H.length; j++) if (!H[j][1]) row(F, last, H[j][0], "見出しがない"); row(F, last, "## phase 1 <名前>", "見出しがない"); }
 
-// assets/進め役/流れ.md は、題名、「## 目次」、「### step <番号> <step の名前> [固定]」の見出しだけを、この順に持つ(規約集 skill-template-rule の規則「進め役が行う step」)。
+// assets/手順の進め方/流れ.md は、題名、「## 目次」、「### step <番号> <step の名前> [固定]」の見出しだけを、この順に持つ(規約集 skill-template-rule の規則「手順の進め方のスクリプトが行う step」)。
 const base = dirname(F);
-const R_FLOW = "規約集 skill-template-rule の規則「進め役が行う step」";
-const FLOW = join(base, "assets", "進め役", "流れ.md");
+const R_FLOW = "規約集 skill-template-rule の規則「手順の進め方のスクリプトが行う step」";
+const FLOW = join(base, "assets", "手順の進め方", "流れ.md");
 if (existsSync(FLOW)) {
   const { out } = headings(readFileSync(FLOW, "utf8"));
   out.forEach(({ s, l }, i) => {

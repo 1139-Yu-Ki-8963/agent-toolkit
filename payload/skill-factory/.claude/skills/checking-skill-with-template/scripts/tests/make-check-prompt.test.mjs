@@ -16,7 +16,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tm
 const run = (input, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', input });
 const w = (name, body) => fs.writeFileSync(path.join(tmp, name), body);
 try {
-  w('進め役の値.json', JSON.stringify({ 対象のファイルの一覧: ['/srv/skills/x/SKILL.md', '/srv/skills/x/references/全スキル共通の決まり.md'] }));
+  w('手順の進め方の値.json', JSON.stringify({ 対象のファイルの一覧: ['/srv/skills/x/SKILL.md', '/srv/skills/x/references/全スキル共通の決まり.md'] }));
   const heldRow = '| 規則「結果の形」 | /srv/skills/x/SKILL.md:20 | 誤検知 |\n';
   const r = run(heldRow, tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -32,11 +32,11 @@ try {
   assert.ok(run('なし\n', tmp).stdout.includes('\n   なし\n'), '保留がないときは「なし」を書き込む');
   assert.ok(run('', tmp).stdout.includes('\n   なし\n'), '標準入力が空のときは「なし」を書き込む');
 
-  w('進め役の値.json', JSON.stringify({ 対象のファイルの一覧: [] }));
+  w('手順の進め方の値.json', JSON.stringify({ 対象のファイルの一覧: [] }));
   const empty = run('なし\n', tmp);
   assert.equal(empty.status, 1, '対象のファイルの一覧が 0 件のときは 1');
   assert.match(empty.stderr, /^理由: .*\nユーザーが次にすること: /);
-  w('進め役の値.json', JSON.stringify({ 対象のファイルの一覧: ['/srv/skills/x/SKILL.md'] }));
+  w('手順の進め方の値.json', JSON.stringify({ 対象のファイルの一覧: ['/srv/skills/x/SKILL.md'] }));
   fs.rmSync(path.join(tmp, '前の回の保留の一覧.md'));
   fs.mkdirSync(path.join(tmp, '前の回の保留の一覧.md'));
   const unwritable = run('なし\n', tmp);

@@ -14,7 +14,7 @@ paths:
 
 雛形「スキルの雛形(phase と step)」の形で `SKILL.md` を書くときと、既存の `SKILL.md` を雛形と比べるとき。
 
-この完成例は、雛形 `skill-template/skill-template.md` の形で書いた `SKILL.md` と `assets/合格の条件.md` と `assets/guide/構成.md` と、`references/` の形のファイルとつながりの一覧の全文である。スキルを書く人は、手本として、比べる人は、合格の側の例として、この完成例を読む。この完成例のスキルは、最終出力をチャットへの表示とツールのフォルダだけとし、進め役を使わない。集計の結果を JSON で一時フォルダに書くので、前提ツールの表に ajv、ajv-formats、ajv-keywords(スキルごとのツール)を持つ。このスキルの `references/全スキル共通の決まり.md` は、雛形の「全スキル共通の決まり」の章の写しであり、`scripts/check-final-outputs.mjs` と `scripts/tests/check-final-outputs.test.mjs` は、雛形の「全スキル共通のスクリプト」と「全スキル共通のスクリプトのテスト」の章の写しである。`scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテストと `scripts/tests/ajv-skip.mjs` は、`shared-scripts/skill-data-check/` の正本の写しである。
+この完成例は、雛形 `skill-template/skill-template.md` の形で書いた `SKILL.md` と `assets/合格の条件.md` と `assets/guide/構成.md` と、`references/` の形のファイルとつながりの一覧の全文である。スキルを書く人は、手本として、比べる人は、合格の側の例として、この完成例を読む。この完成例のスキルは、最終出力をチャットへの表示とツールのフォルダだけとし、手順の進め方を使わない。集計の結果を JSON で一時フォルダに書くので、前提ツールの表に ajv、ajv-formats、ajv-keywords(スキルごとのツール)を持つ。このスキルの `references/全スキル共通の決まり.md` は、雛形の「全スキル共通の決まり」の章の写しであり、`scripts/check-final-outputs.mjs` と `scripts/tests/check-final-outputs.test.mjs` は、雛形の「全スキル共通のスクリプト」と「全スキル共通のスクリプトのテスト」の章の写しである。`scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテストと `scripts/tests/ajv-skip.mjs` は、`shared-scripts/skill-data-check/` の正本の写しである。
 
 ## 完成例
 

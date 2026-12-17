@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 中間成果物の表(SKILL.md の全体像か assets/guide/構成.md の一方の「### 中間成果物」)が、表か「なし」の 1 行を持ち、列「名前」「置き場」「作る step」「消す step」を持ち、作る step と消す step の番号が SKILL.md か assets/進め役/流れ.md の step の見出しにあるかと、一時フォルダを作る step と進め役を持つスキルが、一時フォルダと進め役の値の行を持つかを確かめる。
+// 目的: 中間成果物の表(SKILL.md の全体像か assets/guide/構成.md の一方の「### 中間成果物」)が、表か「なし」の 1 行を持ち、列「名前」「置き場」「作る step」「消す step」を持ち、作る step と消す step の番号が SKILL.md か assets/手順の進め方/流れ.md の step の見出しにあるかと、一時フォルダを作る step と手順の進め方を持つスキルが、一時フォルダと手順の進め方の値の行を持つかを確かめる。
 // 引数: "<SKILL.md のパス>"
-// 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/進め役/流れ.md(あるときだけ)
+// 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/手順の進め方/流れ.md(あるときだけ)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import { readFileSync, existsSync } from "node:fs";
@@ -15,7 +15,7 @@ const row = (file, l, d) => { console.log(`| この雛形で作るスキルが�
 // 行を、コードブロックの中を空にして返す。
 const plain = (body) => { const ls = body.replace(/\r\n/g, "\n").split("\n"); if (ls.at(-1) === "") ls.pop(); let fe = ""; return ls.map((s) => { if (!fe && s.startsWith("```")) { fe = s.match(/^`+/)[0]; return ""; } if (fe) { if (s === fe) fe = ""; return ""; } return s; }); };
 const base = dirname(F);
-const LAYOUT = join(base, "assets", "guide", "構成.md"), FLOW = join(base, "assets", "進め役", "流れ.md");
+const LAYOUT = join(base, "assets", "guide", "構成.md"), FLOW = join(base, "assets", "手順の進め方", "流れ.md");
 const S = plain(text), L = existsSync(LAYOUT) ? plain(readFileSync(LAYOUT, "utf8")) : null, W = existsSync(FLOW) ? plain(readFileSync(FLOW, "utf8")) : null;
 
 // SKILL.md と流れ.md の step の見出しの番号と名前を集める。
@@ -51,8 +51,8 @@ if (first.s.startsWith("|")) {
     }
   }
 }
-// 一時フォルダを作る step を持つスキルは、一時フォルダの行を持ち、進め役を持つスキルは、進め役の値の行を持つ(雛形の「guide の構成の雛形」の中間成果物の表)。
+// 一時フォルダを作る step を持つスキルは、一時フォルダの行を持ち、手順の進め方を持つスキルは、手順の進め方の値の行を持つ(雛形の「guide の構成の雛形」の中間成果物の表)。
 const tmpStep = [...steps].find(([, name]) => name.startsWith("一時フォルダを作る "));
 if (tmpStep && !rows.some((r) => r["名前"] === "一時フォルダ")) row(file, first.l, `step ${tmpStep[0]} が一時フォルダを作るのに、中間成果物の表に「一時フォルダ」の行がない`);
-if (W && !rows.some((r) => (r["置き場"] || "").includes("進め役の値.json"))) row(file, first.l, "assets/進め役/流れ.md があるのに、中間成果物の表に、置き場が `<一時フォルダのパス>/進め役の値.json` の「進め役の値」の行がない");
+if (W && !rows.some((r) => (r["置き場"] || "").includes("手順の進め方の値.json"))) row(file, first.l, "assets/手順の進め方/流れ.md があるのに、中間成果物の表に、置き場が `<一時フォルダのパス>/手順の進め方の値.json` の「手順の進め方の値」の行がない");
 process.exit(n > 0 ? 1 : 0);

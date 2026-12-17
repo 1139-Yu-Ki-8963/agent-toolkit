@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md と assets/進め役/流れ.md の「### step」の見出しを合わせた番号が、phase は 1 から、各 phase の step は 1 から空きなく重なりなく並ぶかと、流れの表(SKILL.md か assets/guide/構成.md の「### 流れ」)の step の範囲と行き先「→ step <番号>」が、見出しの番号と合うかを確かめる。
+// 目的: SKILL.md と assets/手順の進め方/流れ.md の「### step」の見出しを合わせた番号が、phase は 1 から、各 phase の step は 1 から空きなく重なりなく並ぶかと、流れの表(SKILL.md か assets/guide/構成.md の「### 流れ」)の step の範囲と行き先「→ step <番号>」が、見出しの番号と合うかを確かめる。
 // 引数: "<SKILL.md のパス>"
-// 読むもの: <SKILL.md のパス>、同じフォルダの assets/進め役/流れ.md と assets/guide/構成.md(あるときだけ)
+// 読むもの: <SKILL.md のパス>、同じフォルダの assets/手順の進め方/流れ.md と assets/guide/構成.md(あるときだけ)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import { readFileSync, existsSync } from "node:fs";
@@ -16,7 +16,7 @@ const B = "規約集 skill-template-rule の規則「phase と step の番号」
 // 行を、コードブロックの中を空にして返す。行の番号は 1 から数える。
 const plain = (body) => { const ls = body.replace(/\r\n/g, "\n").split("\n"); if (ls.at(-1) === "") ls.pop(); let fe = ""; return ls.map((s) => { if (!fe && s.startsWith("```")) { fe = s.match(/^`+/)[0]; return ""; } if (fe) { if (s === fe) fe = ""; return ""; } return s; }); };
 const base = dirname(F);
-const FLOW = join(base, "assets", "進め役", "流れ.md"), LAYOUT = join(base, "assets", "guide", "構成.md");
+const FLOW = join(base, "assets", "手順の進め方", "流れ.md"), LAYOUT = join(base, "assets", "guide", "構成.md");
 const files = [[F, plain(text)]];
 if (existsSync(FLOW)) files.push([FLOW, plain(readFileSync(FLOW, "utf8"))]);
 const L = existsSync(LAYOUT) ? plain(readFileSync(LAYOUT, "utf8")) : null;

@@ -599,7 +599,7 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "fixing-skill/assets/進め役/修正の結果の表示.md:92 「AI は、revising-skill-writing-rule に「ケース <…> は、規約か雛形の規則 <…> のとおりに書かれたスキルが、… その規則を直す必要があるかを調べて」と依頼する」"
+   "evidence": "fixing-skill/assets/手順の進め方/修正の結果の表示.md:92 「AI は、revising-skill-writing-rule に「ケース <…> は、規約か雛形の規則 <…> のとおりに書かれたスキルが、… その規則を直す必要があるかを調べて」と依頼する」"
   },
   {
    "id": "R-053",

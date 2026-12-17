@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の語と、phase の章と assets/進め役/流れ.md の中止の文と行き先の形、前提ツールの表か「なし」と、その表の列と値とインストールの方法の 3 つの行を持つかを確かめる。
+// 目的: SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の語と、phase の章と assets/手順の進め方/流れ.md の中止の文と行き先の形、前提ツールの表か「なし」と、その表の列と値とインストールの方法の 3 つの行を持つかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
-// 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/進め役/流れ.md(あるときだけ)、使用するリファレンスの表で章が「なし(ファイル全体)」のリファレンス
+// 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/手順の進め方/流れ.md(あるときだけ)、使用するリファレンスの表で章が「なし(ファイル全体)」のリファレンス
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、ファイルを読めない
 import fs from 'node:fs';
@@ -70,7 +70,7 @@ const ASK = '実行の途中のどの時点でも、ユーザーからの質問�
 const dir = F.replace(/[^/\\]+$/, '');
 const readIf = (rel) => { try { return fs.readFileSync(dir + rel, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
 const layout = readIf('assets/guide/構成.md');
-const flow = readIf('assets/進め役/流れ.md');
+const flow = readIf('assets/手順の進め方/流れ.md');
 const tableLines = [...all, ...(layout ? layout.split('\n') : [])];
 const whole = tableLines.filter((l) => /^\|.*\|\s*なし\(ファイル全体\)\s*\|/.test(l)).map((l) => (l.match(/`(references\/[^`]+)`/) || [])[1]).filter(Boolean);
 const hasAsk = text.includes(ASK) || whole.some((rel) => (readIf(rel) || '').includes(ASK));
@@ -99,7 +99,7 @@ lines.forEach((l, k) => {
   if ([...s.matchAll(/→ 中止/g)].some((m) => !s.startsWith(SCRIPT_STOP, m.index))) other(DEST, l.i + 1, `行き先「→ 中止」が、「${SCRIPT_STOP}」の形でない`);
 });
 if (flow !== null) {
-  const FLOW = `${dir}assets/進め役/流れ.md`;
+  const FLOW = `${dir}assets/手順の進め方/流れ.md`;
   let fe = '';
   flow.split('\n').forEach((s, k) => {
     if (!fe && /^`{3,}/.test(s)) { fe = s.match(/^`+/)[0]; return; }

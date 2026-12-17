@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 修正の結果(見出し「修正の結果」、直したケースの番号、ユーザーに見せる一覧の塊、designing-skill-test-scenarios と testing-skill-with-template への依頼の文)を出す(型は assets/進め役/修正の結果の表示.md)
+// 目的: 修正の結果(見出し「修正の結果」、直したケースの番号、ユーザーに見せる一覧の塊、designing-skill-test-scenarios と testing-skill-with-template への依頼の文)を出す(型は assets/手順の進め方/修正の結果の表示.md)
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/読んだ判定の記録.json、読んだテスト計画書.md、直しの案.json
 // 書くもの: 標準出力に表示の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行

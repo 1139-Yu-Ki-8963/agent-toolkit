@@ -42,16 +42,16 @@ test('phase と step の流れ図: 帯の高さ、箱の形、次へ進む線、
   });
   // 帯の高さは 16+96×n−36。phase 1 は 3 つで 268、phase 2 は 1 つで 76。高さは最後の帯の下の端+48
   assert.deepEqual(size(svg), [900, 276 + 76 + 48]);
-  assert.match(svg, /<rect x="0" y="0" width="900" height="268" rx="10" fill="#f5f6f8"\/>/);
+  assert.match(svg, /<rect x="0" y="0" width="900" height="268" rx="10" fill="#f0f2f5"\/>/);
   assert.match(svg, /<rect x="0" y="276" width="900" height="76" rx="10" fill="#e8eef7"\/>/);
   assert.match(svg, /<polygon points="160,200 440,200/);
   assert.match(svg, /stroke-dasharray="4 3"\/>\n<text x="160" y="302" font-size="12">2-1 報告 \[委任\]/);
   assert.match(svg, /fill="#fff4e0" stroke="#8a5300" stroke-width="2"/);
-  assert.match(svg, /<path d="M450,134 H540 V314 H451" fill="none" stroke="#57606a"/);
+  assert.match(svg, /<path d="M450,134 H540 V314 H451" fill="none" stroke="#5b6470"/);
   assert.match(svg, /<path d="M150,134 H126 V38 H149" fill="none" stroke="#1f4e8c"[^>]*arrow-blue/);
   assert.match(svg, />やめる → 中止</);
   assert.match(svg, /stroke-dasharray="4 3" marker-end="url\(#arrow-red\)"\/>\n<text x="516" y="60" font-size="11" fill="#b42318">中止: 読めない</);
-  assert.match(svg, /<text x="306" y="186" font-size="11" fill="#57606a">はい<\/text>/);
+  assert.match(svg, /<text x="306" y="186" font-size="11" fill="#5b6470">はい<\/text>/);
   assert.equal((svg.match(/<defs>/g) || []).length, 1);
 });
 
@@ -75,7 +75,7 @@ test('シナリオテストが受け持つテストケース: 棒の幅、漏れ
   assert.match(svg, /受け持つのは 2 件、漏れは 2 件\(ケース 3、4\)/);
   assert.match(svg, /<rect x="0" y="28" width="220" height="26" fill="#1f4e8c"\/>/);
   assert.match(svg, />S1 流す\(5-1\)</);
-  assert.match(svg, /<rect x="0" y="166" width="900" height="34" fill="#f5f6f8"\/>/);
+  assert.match(svg, /<rect x="0" y="166" width="900" height="34" fill="#f0f2f5"\/>/);
   assert.match(svg, />ケース 3: S2、環境で作れない。ケース 4: どのシナリオにもない</);
   // 行は 98 から 3 行で 200、漏れの行が 208 から 238、凡例の y が 246、高さは 274
   assert.deepEqual(size(svg), [900, 274]);
@@ -114,7 +114,7 @@ test('判定の結果の図: 合計の箱、ケースの箱の色、不合格と
     ],
   });
   assert.deepEqual(size(svg), [900, 56 + 46 + 24 + 18]);
-  assert.match(svg, /<rect x="182" y="56" width="81" height="36" rx="6" fill="#eef1f5" stroke="#dde1e7"\/>/);
+  assert.match(svg, /<rect x="182" y="56" width="81" height="36" rx="6" fill="#eef1f5" stroke="#9aa1ab"\/>/);
   assert.match(svg, /fill="#b42318">ケース TC-02 · S-02-1: 不合格 · 違った</);
 });
 
