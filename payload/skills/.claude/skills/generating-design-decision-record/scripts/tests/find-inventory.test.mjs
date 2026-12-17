@@ -25,7 +25,8 @@ test('架空の画面の見た目の現状調査結果.json は、決めた形�
   assert.deepEqual(Object.keys(inv['値']), ['色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '字間', '余白', '角の丸み', '影', '動き']);
   assert.deepEqual(Object.keys(inv['値']['色'][0]['出現'][0]), ['ファイル', '行', '引用', 'プロパティ', 'セレクタ']);
   assert.deepEqual(Object.keys(inv['調べた範囲']), ['プロジェクトのフォルダ', '開始日時', '外したフォルダ', '画面のファイルだけ外したフォルダ', '画面のファイルの数', '部品の総数', '文書の候補の総数', 'ファイル']);
-  assert.deepEqual(Object.keys(inv['部品'][0]), ['id', 'タグ', 'クラス', '回数', '出現']);
+  assert.deepEqual(Object.keys(inv['部品'][0]), ['id', 'タグ', '種類の属性', 'クラス', '回数', '出現', '出どころ']);
+  assert.deepEqual(Object.keys(inv['値']['色'][0]), ['id', '値', '書き方', '回数', '出現']);
   assert.deepEqual(Object.keys(inv['部品のまとまり'][0]), ['id', 'タグ', '回数', '変種']);
   assert.deepEqual(Object.keys(inv['外部']['読み込み'][0]), ['種類', '先', 'ファイル', '行', '引用', 'リポジトリの中']);
   assert.deepEqual(Object.keys(inv['クラス'].btn), ['回数', 'ファイルの数', '定義がある']);

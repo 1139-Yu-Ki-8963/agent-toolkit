@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で、画面の見た目の現状調査結果.json の欄の名前、id の形、回数と出現の件数、総数、ファイルごとの sha256、引用が行にあるかを確かめる
+// 目的: step 3-5 で、画面の見た目の現状調査結果.json の欄の名前、値と部品の id の形、部品の種類の属性と出どころ、回数と出現の件数、総数、ファイルごとの sha256、引用が行にあるかを確かめる
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>"
 // 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と、画面の見た目の現状調査結果.json が挙げるファイル
 // 書くもの: なし(合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
@@ -11,16 +11,13 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './classify-values.mjs';
 
 const KEYS = {
-  topOptional: ['部品の仕組みのタグ'],
-  mechanism: ['教えられたタグ', '文書', '拾うタグ'],
-  mechanismDocument: ['パス', '読み取ったタグ', '読み取れない理由'],
-  partMechanism: ['仕組みのタグ', '種類の属性'],
+  partOptional: ['仕組みのタグ', '部品と見た理由'],
   top: ['調べた範囲', '値', 'CSS変数', '部品', 'クラス', '組', '外部', '文書の候補', '保留', '部品のまとまり'],
   range: ['プロジェクトのフォルダ', '開始日時', '外したフォルダ', '画面のファイルだけ外したフォルダ', '画面のファイルの数', '部品の総数', '文書の候補の総数', 'ファイル'],
   file: ['パス', 'sha256'],
-  value: ['値', '書き方', '回数', '出現'],
+  value: ['id', '値', '書き方', '回数', '出現'],
   occurrence: ['ファイル', '行', '引用', 'プロパティ', 'セレクタ'],
-  part: ['id', 'タグ', 'クラス', '回数', '出現'],
+  part: ['id', 'タグ', '種類の属性', 'クラス', '回数', '出現', '出どころ'],
   partOccurrence: ['ファイル', '行', '引用'],
   klass: ['回数', 'ファイルの数', '定義がある'],
   pair: ['id', '部品', '重なり', '答え', '理由'],
@@ -32,14 +29,12 @@ const KEYS = {
 
 export function problems(project, inv) {
   const out = [];
-  // optional の欄は、すべて持つか、すべて持たないかのどちらか。
+  // optional の欄は、あってもなくてもよい。
   const keys = (obj, names, where, optional = []) => {
-    const have = Object.keys(obj ?? {}).sort().join(',');
-    const base = [...names].sort().join(',');
-    const full = [...names, ...optional].sort().join(',');
-    if (have !== base && !(optional.length > 0 && have === full)) out.push(`${where} の欄が ${names.join('、')}${optional.length ? `(追加してよい欄: ${optional.join('、')})` : ''} と違う`);
+    const have = Object.keys(obj ?? {});
+    if (names.some((n) => !have.includes(n)) || have.some((h) => !names.includes(h) && !optional.includes(h))) out.push(`${where} の欄が ${names.join('、')}${optional.length ? `(追加してよい欄: ${optional.join('、')})` : ''} と違う`);
   };
-  keys(inv, KEYS.top, '画面の見た目の現状調査結果.json', KEYS.topOptional);
+  keys(inv, KEYS.top, '画面の見た目の現状調査結果.json');
   if (out.length) return out;
   const range = inv.調べた範囲;
   keys(range, KEYS.range, '調べた範囲');
@@ -65,17 +60,22 @@ export function problems(project, inv) {
     if (!(o.行 >= 1) || !want.every((w, i) => (lines[o.行 - 1 + i] ?? '').includes(w))) out.push(`${where} の引用が ${o.ファイル}:${o.行} にない`);
   };
   keys(inv.値, CATEGORIES, '値');
+  const valueIds = new Set();
   for (const c of CATEGORIES) {
     for (const e of inv.値[c] ?? []) {
       keys(e, KEYS.value, `値の ${c} の ${e.値}`);
+      if (!/^V\d{3,}$/.test(e.id) || valueIds.has(e.id)) out.push(`値の ${c} の ${e.値} の id ${e.id} の形が違うか重なる`);
+      valueIds.add(e.id);
       if (e.回数 !== e.出現?.length) out.push(`値の ${c} の ${e.値} の回数が出現の件数と違う`);
       for (const o of e.出現 ?? []) { keys(o, KEYS.occurrence, `値の ${c} の ${e.値} の出現`); quoted(o, `値の ${c} の ${e.値}`); }
     }
   }
   const ids = new Set();
   for (const p of inv.部品) {
-    keys(p, KEYS.part, `部品 ${p.id}`, KEYS.partMechanism);
-    if (p.仕組みのタグ !== undefined && !inv.部品の仕組みのタグ?.拾うタグ?.includes(p.タグ)) out.push(`部品 ${p.id} のタグ ${p.タグ} が、部品の仕組みのタグの拾うタグにない`);
+    keys(p, KEYS.part, `部品 ${p.id}`, KEYS.partOptional);
+    if (p.種類の属性 !== null && typeof p.種類の属性 !== 'string') out.push(`部品 ${p.id} の種類の属性が、文字列でも null でもない`);
+    if (!['スクリプトが集めた', '実行者が見つけ人が認めた'].includes(p.出どころ)) out.push(`部品 ${p.id} の出どころが、2 つの値のどちらでもない`);
+    if ((p.出どころ === '実行者が見つけ人が認めた') !== (p.部品と見た理由 !== undefined)) out.push(`部品 ${p.id} の部品と見た理由が、出どころと合わない(実行者が見つけ人が認めた部品だけが持つ)`);
     if (!/^C\d{3,}$/.test(p.id) || ids.has(p.id)) out.push(`部品の id ${p.id} の形が違うか重なる`);
     ids.add(p.id);
     if (p.回数 !== p.出現?.length) out.push(`部品 ${p.id} の回数が出現の件数と違う`);
@@ -102,11 +102,6 @@ export function problems(project, inv) {
     if (!['stylesheet', 'script', 'import'].includes(l.種類)) out.push(`外部の読み込み ${l.先} の種類が違う`);
   }
   for (const h of inv.保留) keys(h, KEYS.hold, `保留 ${h.何が}`);
-  if (inv.部品の仕組みのタグ) {
-    const m = inv.部品の仕組みのタグ;
-    keys(m, KEYS.mechanism, '部品の仕組みのタグ');
-    if (m.文書) keys(m.文書, KEYS.mechanismDocument, '部品の仕組みのタグの文書');
-  }
   if (range.部品の総数 !== inv.部品.length) out.push('部品の総数が部品の件数と違う');
   if (range.文書の候補の総数 !== inv.文書の候補.length) out.push('文書の候補の総数が文書の候補の件数と違う');
   return out;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 前の回の指摘の一覧の JSON と今の回のまとめた指摘を突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分け、番号を付ける。前の回と今の回の file をプロジェクトのフォルダからの相対パスにそろえ、指摘の鍵の一覧(match_keys。ないときは鍵 1 つ)のどれかが重なる指摘を同じ指摘とする。前の回の 2 件が 1 件にまとまったときは previous_numbers に番号を残し、1 件が 2 件に分かれたときはどちらも残っているとして、2 件目の split_from に前の回の番号を残す。前の回にあって今回ない指摘は、規則が消えた(今の DESIGN.md にない規則。related_rules の規則も見る)、範囲の外(今回照合していないファイルか URL)、直さないと決めた(直さないと決めた箇所の一覧の行に当たる)、直ったの順に 1 つに分け、直ったには、ほかの 3 つに当たらない指摘だけを入れる。直した行.json の target が前の回の一覧の JSON と同じときに限り、新しく出た指摘に fixed_line(行の範囲が直した行と 1 行でも重なれば true。file のない画面の指摘は false)を付け、new_on_fixed_lines と new_on_other_lines に番号を分ける。同じときは、前の回の指摘のうち、今回見つからず、範囲の外、直さないと決めた、規則が消えたのどれにも当たらず、fixed_numbers にもない指摘を、「直った」にせず、前の回の番号のまま「残っている」にして not_found_again: true を付ける(照合者が今回見落としただけのことがあるため)
-// 引数: --previous "<前の回の一覧の JSON>" --results "<結果のフォルダ>" --out "<突き合わせた結果の JSON>" --design "<DESIGN.md のパス>" [--root "<プロジェクトのフォルダ>"] [--not-fix "<直さないと決めた箇所の一覧.md>"] [--checked "<照合した画面のファイル>"]... [--url "<画面の URL>"]... "<まとめた指摘の JSON>"
-// 読むもの: <前の回の一覧の JSON>、<結果のフォルダ> の下の調べ直しの結果.json、<DESIGN.md のパス>、<直さないと決めた箇所の一覧.md>、<まとめた指摘の JSON>、前の回の一覧と同じフォルダか <結果のフォルダ> の 直した行.json(fixing-ui-against-design-md が書く。あるときだけ)
+// 目的: 前の回の指摘の一覧の JSON と今の回のまとめた指摘を突き合わせて、直った、範囲の外、直さないと決めた、規則が消えた、新しく出た、残っているに分け、番号を付ける。前の回と今の回の file をプロジェクトのフォルダからの相対パスにそろえ、指摘の鍵の一覧(match_keys。ないときは鍵 1 つ)のどれかが重なる指摘を同じ指摘とする。前の回の 2 件が 1 件にまとまったときは previous_numbers に番号を残し、1 件が 2 件に分かれたときはどちらも残っているとして、2 件目の split_from に前の回の番号を残す。前の回にあって今回ない指摘は、規則が消えた(今の DESIGN.md にない規則。related_rules の規則も見る)、範囲の外(今回照合していないファイルか URL)、直さないと決めた(直さないと決めた箇所の一覧.json の同じファイルの同じ引用に、同じ規則で当たる)、直さないと決めた箇所への別の決まりの指摘(同じファイルの同じ引用で、規則が違う。status と、前に直さないと決めた規則 not_fix_rule と理由 not_fix_reason を付ける)、直ったの順に 1 つに分け、直ったには、ほかの 3 つに当たらない指摘だけを入れる。直した行.json の target が前の回の一覧の JSON と同じときに限り、新しく出た指摘に fixed_line(行の範囲が直した行と 1 行でも重なれば true。file のない画面の指摘は false)を付け、new_on_fixed_lines と new_on_other_lines に番号を分ける。同じときは、前の回の指摘のうち、今回見つからず、範囲の外、直さないと決めた、規則が消えたのどれにも当たらず、fixed_numbers にもない指摘を、「直った」にせず、前の回の番号のまま「残っている」にして not_found_again: true を付ける(照合者が今回見落としただけのことがあるため)
+// 引数: --previous "<前の回の一覧の JSON>" --results "<結果のフォルダ>" --out "<突き合わせた結果の JSON>" --design "<DESIGN.md のパス>" [--root "<プロジェクトのフォルダ>"] [--not-fix "<直さないと決めた箇所の一覧.json>"] [--checked "<照合した画面のファイル>"]... [--url "<画面の URL>"]... "<まとめた指摘の JSON>"
+// 読むもの: <前の回の一覧の JSON>、<結果のフォルダ> の下の調べ直しの結果.json、<DESIGN.md のパス>、<直さないと決めた箇所の一覧.json>、<まとめた指摘の JSON>、前の回の一覧と同じフォルダか <結果のフォルダ> の 直した行.json(fixing-ui-against-design-md が書く。あるときだけ)
 // 書くもの: <突き合わせた結果の JSON>。標準出力に、分けた番号と残りの件数の JSON。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めない
 const fs = require("fs");
@@ -28,15 +28,14 @@ function samePath(a, b) {
   return x === y || x.endsWith("/" + y) || y.endsWith("/" + x);
 }
 
+// 直さないと決めた箇所の一覧.json(配列。1 件は 指摘の番号、ファイル、行、引用、規則、理由)を読む。ファイルがないときと空のときは 0 件とする。
 function readNotFix(file) {
   if (!file || !fs.existsSync(file)) return [];
-  const rows = [];
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-    // 直さないと決めた箇所の一覧の表の行「| `<引用>` | <規則の観点> | <理由> |」から、引用と規則の観点を取るため。
-    const m = line.match(/^\|\s*`(.*)`\s*\|\s*(.+?)\s*\|\s*(.*?)\s*\|\s*$/);
-    // 一覧の表の中では「|」を「\|」と書くので、引用を「|」に戻してから比べる。
-    if (m) rows.push({ quote: squash(m[1].replace(/\\\|/g, "|")), viewpoint: m[2].trim() });
-  }
+  const text = fs.readFileSync(file, "utf8");
+  if (text.trim() === "") return [];
+  const data = JSON.parse(text);
+  if (!Array.isArray(data)) throw new Error(`${file} が配列でない`);
+  const rows = data.map((e) => ({ file: e.ファイル ? String(e.ファイル) : "", quote: squash(e.引用), rule: String(e.規則 ?? ""), reason: String(e.理由 ?? "") }));
   return rows;
 }
 
@@ -87,17 +86,24 @@ function rulesOf(f) {
 function reasonGone(f, scope) {
   // 直っていない指摘を「直った」に入れないため、規則が消えた、範囲の外、直さないと決めたの順に見て、どれにも当たらない指摘だけを直ったとする。
   const rules = rulesOf(f);
-  if (!rules.some((r) => scope.ruleIds.has(r.id))) return "rule_removed";
+  if (!rules.some((r) => scope.ruleIds.has(r.id))) return { why: "rule_removed" };
   const inRange = "url" in f ? scope.urls.includes(f.url) : scope.checked.some((c) => samePath(c, f.file));
   // 今回照合していないファイルの指摘は、直ったかが分からないため、範囲の外とする。
-  if (!inRange) return "out_of_range";
+  if (!inRange) return { why: "out_of_range" };
   // fixing-ui-against-design-md は、写真の指摘の直さない行の引用を「<url> の <photo_area>」の形で書くため、同じ形の引用を作る。
   const photoQuote = "url" in f && f.photo_area ? squash(`${f.url} の ${f.photo_area}`) : null;
-  const hit = (r) => (photoQuote ? r.quote === photoQuote : r.quote !== "" && squash(f.quote).includes(r.quote));
-  const sameRule = (row) => rules.some((x) => row.viewpoint === x.viewpoint || row.viewpoint.startsWith(`${x.id}:`));
-  if (scope.notFix.some((row) => hit(row) && sameRule(row))) return "not_fix";
-  return "fixed";
+  // 同じファイルの同じ引用(空白の並びを 1 つにそろえて比べる)なら、規則が違っても直さないと決めた箇所に当てる。
+  const hit = (r) => (photoQuote ? r.quote === photoQuote : r.quote !== "" && r.file !== "" && samePath(r.file, f.file) && squash(f.quote) === r.quote);
+  const sameRule = (row) => rules.some((x) => row.rule === x.id);
+  const rows = scope.notFix.filter(hit);
+  if (rows.length === 0) return { why: "fixed" };
+  const same = rows.find(sameRule);
+  if (same) return { why: "not_fix", row: same };
+  return { why: "not_fix_other_rule", row: rows[0] };
 }
+
+// 直さないと決めた箇所と同じファイルの同じ引用で、規則が違う指摘の status の値。
+const OTHER_RULE_STATUS = "直さないと決めた箇所への、別の決まりの指摘";
 
 function compare(previous, current, startNumber, scope) {
   const used = new Set();
@@ -110,7 +116,7 @@ function compare(previous, current, startNumber, scope) {
   });
   // 違う規則の指摘を 1 件にまとめるかは回ごとの案で変わるので、鍵が重なる指摘は、1 対 1 で当たらなくても直っていないとする。
   const shares = (f, g) => { const gk = new Set(keysOf(g)); return keysOf(f).some((k) => gk.has(k)); };
-  const gone = { fixed: [], out_of_range: [], not_fix: [], rule_removed: [] };
+  const gone = { fixed: [], out_of_range: [], not_fix: [], not_fix_other_rule: [], rule_removed: [] };
   const notFound = [];
   // 前の回の 2 件が今の回で 1 件にまとまったときは、まとめた指摘に、当たらなかった前の回の番号を残す。
   const absorbed = new Map();
@@ -118,9 +124,10 @@ function compare(previous, current, startNumber, scope) {
     if (used.has(f)) continue;
     const i = current.findIndex((g) => shares(f, g));
     if (i < 0) {
-      const why = reasonGone(f, scope);
+      const { why, row } = reasonGone(f, scope);
       // 直した行の記録が前の回の一覧に当たるときは、直した番号にない指摘を「直った」にせず、前の回の番号のまま残っているにする。
       if (why === "fixed" && scope.record && !scope.record.numbers.has(f.number)) notFound.push(f);
+      else if (why === "not_fix_other_rule") gone[why].push({ ...f, status: OTHER_RULE_STATUS, not_fix_rule: row.rule, not_fix_reason: row.reason });
       else gone[why].push(f);
     }
     else absorbed.set(i, [...(absorbed.get(i) || []), f.number]);
@@ -173,7 +180,8 @@ function main() {
     const root = a.root ? path.resolve(a.root) : null;
     // 前の回が絶対パスで書いた一覧も今の回と突き合わせられるようにするため、file をプロジェクトのフォルダからの相対パスにそろえる。
     const rel = (list) => list.map((f) => ({ ...f, file: toRel(f.file, root) }));
-    const previous = rel(readArray(a.previous));
+    // 前の回の一覧の「直さないと決めた箇所への、別の決まりの指摘」は、残る指摘でも直す指摘でもないので、突き合わせの相手にしない。
+    const previous = rel(readArray(a.previous).filter((f) => f.status !== OTHER_RULE_STATUS));
     const current = rel(readArray(a.current));
     const scope = { ruleIds: new Set(readDesign(a.design).map((r) => r.id)), checked: a.checked, urls: a.urls, notFix: readNotFix(a.notFix), record: readFixedRecord(a.previous, a.results, root) };
     const r = compare(previous, current, maxNumber(a.results, previous), scope);
@@ -183,6 +191,7 @@ function main() {
       fixed: nums(r.fixed),
       out_of_range: nums(r.out_of_range),
       not_fix: nums(r.not_fix),
+      not_fix_other_rule: nums(r.not_fix_other_rule),
       rule_removed: nums(r.rule_removed),
       new: nums(r.new),
       new_on_fixed_lines: r.new_on_fixed_lines,
@@ -197,4 +206,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { compare, maxNumber, readNotFix };
+module.exports = { compare, maxNumber, readNotFix, OTHER_RULE_STATUS };

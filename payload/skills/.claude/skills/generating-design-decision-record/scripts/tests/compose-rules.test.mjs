@@ -122,10 +122,12 @@ test('食い違う組で外した文は、決定の記録の「入れなかっ�
   fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(proposedSelection(tmp)));
   assert.equal(composeRules(tmp, result), null);
   const node = (name, ...a) => spawnSync(process.execPath, [path.join(here, '..', name), ...a], { encoding: 'utf8' });
-  const w = node('write-decisions.mjs', project, result, tmp, '2026-02-01');
+  const w = node('write-decisions.mjs', project, result, tmp, '2026-02-01', '--write');
   assert.equal(w.status, 0, w.stderr);
-  const record = path.join(tmp, 'DESIGN.mdの決定の記録.md');
-  assert.match(fs.readFileSync(record, 'utf8'), /「本文の文字の色は、黒を使用すること。」\(入れなかった理由: 食い違う決まりで、人が「本文の文字の色は、Sumi-900 を使用すること。」を採った\(食い違い: 色が「黒」と違う\(本文\)\)\)/);
+  const record = path.join(project, 'DESIGN.mdの決定の記録.json');
+  const excluded = JSON.parse(fs.readFileSync(record, 'utf8')).入れなかった決まり.find((x) => x.文 === '本文の文字の色は、黒を使用すること。');
+  assert.equal(excluded.入れなかった理由, '食い違う決まりで、人が「本文の文字の色は、Sumi-900 を使用すること。」を採った(食い違い: 色が「黒」と違う(本文))');
+  assert.ok(Number.isInteger(excluded.行));
   const checked = node('check-decision-record.mjs', record, '--result', result, '--tmp', tmp);
   assert.equal(checked.status, 0, checked.stderr);
 });

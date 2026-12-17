@@ -141,7 +141,7 @@ export const STEPS = {
     args: (c) => {
       const root = c.input('プロジェクトのフォルダ');
       return ['--previous', c.input('前の回の一覧の json'), '--results', c.input('結果のフォルダ'), '--out', t(c, '突き合わせた結果.json'), '--design', c.input('DESIGN.md のパス'), '--root', root,
-        '--not-fix', path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.md'), ...c.pairFiles().flatMap((f) => ['--checked', f]), ...c.input('画面の URL の一覧').flatMap((u) => ['--url', u]), t(c, 'まとめた指摘.json')];
+        '--not-fix', path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json'), ...c.pairFiles().flatMap((f) => ['--checked', f]), ...c.input('画面の URL の一覧').flatMap((u) => ['--url', u]), t(c, 'まとめた指摘.json')];
     },
     read: (c, r, j) => c.set('突き合わせた結果', j ?? null),
     next: { 0: '8-1' },

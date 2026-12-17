@@ -33,6 +33,14 @@ test('recheck は残っている指摘と新しく出た指摘を番号の順に
   assert.deepEqual(read(to).map((x) => x.number), [1, 3]);
 });
 
+test('recheck は、直さないと決めた箇所への別の決まりの指摘も、番号の順に並べて書き、キーがない結果でも書ける', () => {
+  const to = path.join(tmp, '調べ直しの結果.json');
+  const other = { number: 2, status: '直さないと決めた箇所への、別の決まりの指摘', not_fix_rule: 'Layout-30' };
+  assert.equal(run('recheck', w('c2.json', { remaining: [{ number: 3 }], new: [{ number: 1 }], not_fix_other_rule: [other] }), to).status, 0);
+  assert.deepEqual(read(to).map((x) => x.number), [1, 2, 3]);
+  assert.equal(read(to)[1].not_fix_rule, 'Layout-30');
+});
+
 test('形の違う入力は 1、呼び出しの誤りは 2 で、標準エラーに 2 行', () => {
   let r = run('recheck', w('bad.json', []), path.join(tmp, 'x.json'));
   assert.equal(r.status, 1);

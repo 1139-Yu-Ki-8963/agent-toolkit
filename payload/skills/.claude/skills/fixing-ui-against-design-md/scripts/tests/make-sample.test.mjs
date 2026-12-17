@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
-const read = (d) => ['src/pages/login.css', 'ui-check-results/直さないと決めた箇所の一覧.md'].map((f) => fs.readFileSync(path.join(d, f), 'utf8'));
+const read = (d) => ['src/pages/login.css', 'ui-check-results/直さないと決めた箇所の一覧.json'].map((f) => fs.readFileSync(path.join(d, f), 'utf8'));
 
 test('直した画面のファイルと直さないと決めた箇所の一覧を、2 回とも同じ中身で書く', () => {
   const a = path.join(base, 'a');
@@ -25,7 +25,7 @@ test('直した画面のファイルと直さないと決めた箇所の一覧�
   const [css, list] = read(a);
   assert.match(css, /color: #1A1A1C;/);
   assert.match(css, /border-radius: 8px;/);
-  assert.match(list, /^\| `outline: none;` \| Accessibility-03: /m);
+  assert.deepEqual(JSON.parse(list), [{ 指摘の番号: 4, ファイル: "src/pages/login.css", 行: 6, 引用: "outline: none;", 規則: "Accessibility-03", 理由: "独自のフォーカスの表示を box-shadow で持つため" }]);
   assert.deepEqual(read(a), read(b));
 });
 

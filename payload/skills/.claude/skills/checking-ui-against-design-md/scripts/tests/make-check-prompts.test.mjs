@@ -30,7 +30,7 @@ const BUNDLES = [
   { number: 2, code_rules: ['Components-01'], screen_rules: 'なし', files: [{ file: '/app/src/b.tsx', sections: ['Components'] }], hits: [] },
 ];
 let n = 0;
-const setup = ({ bundles = BUNDLES, leader = { '置く先の CSS のファイル': 'src/app.css' }, measured = [{ url: 'http://localhost:3000/', number: 1, width: 1440, photo: '/w/写真/1-1440.png' }, { url: 'http://localhost:3000/', number: 1, width: 375, photo: '/w/写真/1-375.png' }], notFix = ['| `color: red` | Colors-01 | 残す |'], skip = [] } = {}) => {
+const setup = ({ bundles = BUNDLES, leader = { '置く先の CSS のファイル': 'src/app.css' }, measured = [{ url: 'http://localhost:3000/', number: 1, width: 1440, photo: '/w/写真/1-1440.png' }, { url: 'http://localhost:3000/', number: 1, width: 375, photo: '/w/写真/1-375.png' }], notFix = [{ 指摘の番号: 3, ファイル: 'src/a.tsx', 行: 7, 引用: 'color: red', 規則: 'Colors-01', 理由: '残す' }], skip = [] } = {}) => {
   const tmp = path.join(root, `t${++n}`);
   fs.mkdirSync(tmp);
   const w = (name, v) => { if (v !== null && !skip.includes(name)) fs.writeFileSync(path.join(tmp, name), JSON.stringify(v)); };
@@ -57,7 +57,7 @@ test('束ごとに照合者 2 人分の指示文を書き、空欄 12 個を埋�
   assert.ok(p.includes('\n   /app/src/a.tsx(当てる節: Colors、Components)\n'));
   // 行の文の「$&」と「$1」は、置き換えの記号として読まず、そのまま写す。
   assert.ok(p.includes("\n   Colors-01: /app/src/a.tsx の 7 行目: const s = '$&$1';\n"));
-  assert.ok(p.includes('\n   | `color: red` | Colors-01 | 残す |\n'));
+  assert.ok(p.includes('\n   src/a.tsx:7 引用: color: red 規則: Colors-01 理由: 残す\n'));
   assert.ok(p.includes('\n   Colors: Colors-02\nComponents: Components-01\n'));
   assert.ok(p.includes(`\n   ${slash(path.join(tmp, '測った値.json'))}\n`));
   assert.ok(p.includes('\n   /w/写真/1-1440.png\n/w/写真/1-375.png\n'));

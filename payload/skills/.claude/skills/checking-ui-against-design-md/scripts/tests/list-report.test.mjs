@@ -169,6 +169,26 @@ test('調べ直しの一覧は、新しく出た指摘を 2 つの章に分け�
   assert.ok(fs.existsSync(path.join(c.out, '調べ直しの結果.html')));
 });
 
+test('調べ直しの一覧は、直さないと決めた箇所への別の決まりの指摘を、章と件数の行に出し、直す指摘を選ぶ画面には出さない', () => {
+  const OTHER = '直さないと決めた箇所への、別の決まりの指摘';
+  const list = [
+    finding(2, { status: '残っている' }),
+    finding(7, { status: OTHER, rule_id: 'Components-12', quote: '<div class="btn-area">', not_fix_rule: 'Layout-30', not_fix_reason: '全画面に効く共通の CSS のため' }),
+  ];
+  const compared = { fixed: [], out_of_range: [], not_fix: [], not_fix_other_rule: [list[1]], rule_removed: [], remaining: [list[0]], new: [] };
+  const c = make({ recheck: true, list, compared });
+  const r = run('write-list-md.mjs', c.tmp);
+  assert.equal(r.status, 0, r.stderr);
+  const md = fs.readFileSync(path.join(c.tmp, '一覧の中身.md'), 'utf8');
+  assert.ok(md.includes(`- ${OTHER}: 1 件`));
+  assert.ok(md.includes('今回: Components-12 / 前に直さないと決めた規則: Layout-30(理由: 全画面に効く共通の CSS のため)'), md);
+  assert.equal(run('write-list-files.mjs', c.tmp).status, 0);
+  const html = fs.readFileSync(path.join(c.out, '調べ直しの結果.html'), 'utf8');
+  const data = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]);
+  assert.deepEqual(data.findings.map((f) => f.number), [2]);
+  assert.ok(html.includes(`<h2>${OTHER}</h2>`));
+});
+
 test('勧める案の理由は、勧める案とほかの案の値が違う最初の観点を書き、どれも同じときは番号の小さい案が先になったと書く', () => {
   assert.equal(recommendReason(RANK), '(a) 定義のある値だけを使う案は 案 2、使わない案は 案 1。(c) の比: 案 2 は 7.1:1');
   const same = { recommended: 1, options: [{ option: 1, uses_known_values: true, changes_design_md: false, ratio: null, ratio_ok: null }, { option: 2, uses_known_values: true, changes_design_md: false, ratio: null, ratio_ok: null }] };

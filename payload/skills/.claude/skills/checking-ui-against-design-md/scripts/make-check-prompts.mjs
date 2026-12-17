@@ -99,6 +99,11 @@ export function scopeLines(scoped) {
   return out;
 }
 const lineOr = (list) => (list.length === 0 ? NONE : list.join('\n'));
+// 直さないと決めた箇所の一覧.json の 1 件を、1 行にする(ファイルがない件は、ファイルを書かない)。
+export function notFixLine(e) {
+  const where = e.ファイル ? `${e.ファイル}${e.行 === undefined || e.行 === null ? '' : `:${e.行}`} ` : '';
+  return `${where}引用: ${e.引用} 規則: ${e.規則} 理由: ${e.理由}`;
+}
 // 規則の番号の一覧を、規則の一覧の節ごとに「<節の名前>: <番号>、<番号>」の 1 行にする。節の並びは、番号の一覧に出た順とする。
 export function bySection(ids, sectionOf) {
   const groups = new Map();
@@ -166,7 +171,7 @@ export function makePrompts(tmp, reference) {
       '<画面のファイルのパスの一覧>': lineOr(b.files.map((f) => `${f.file}(当てる節: ${f.sections.map((x) => titleOf.get(x) ?? x).join('、')})`)),
       '<下調べで当たった箇所>': lineOr(hitLines(b.hits)),
       '<部品の規則の対象の要素>': lineOr(scopeLines(b.scoped)),
-      '<直さないと決めた箇所の一覧>': Array.isArray(notFix) ? lineOr(notFix) : undefined,
+      '<直さないと決めた箇所の一覧>': Array.isArray(notFix) ? lineOr(notFix.map(notFixLine)) : undefined,
       '<画面で確かめる規則の番号の一覧か「なし」>': b.screen_rules === NONE ? NONE : bySection(b.screen_rules, sectionOf),
       '<測った値のパスか「なし」>': first && measured !== null ? slash(measuredFile) : NONE,
       '<写真のパスの一覧か「なし」>': first && measured !== null ? lineOr(photos) : NONE,

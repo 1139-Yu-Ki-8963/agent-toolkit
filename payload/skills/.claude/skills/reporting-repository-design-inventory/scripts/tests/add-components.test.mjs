@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// 目的: add-components.mjs が、選んだ候補を出どころと部品と見た理由つきの部品に追加し、組とまとまりと総数を作り直し、選ばなかった候補と番号の誤りを扱うことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の add-components.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { collect } from '../collect-inventory.mjs';
+import { problems } from '../check-inventory.mjs';
+import { CANDIDATES, writeFixture, writeMechanismFixture } from '../make-sample.mjs';
+import { addComponents, numbersIn } from '../add-components.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const project = writeMechanismFixture(writeFixture(path.join(tmp, 'p')));
+const [one] = CANDIDATES.候補;
+const checked = { 候補: [{ 番号: 1, ...one }, { 番号: 2, ...one, 名前: 'div[type=info].toast', 行: 2, 引用: "document.createElement('div')" }] };
+
+test('番号の文字列から、番号の配列を作る', () => {
+  assert.deepEqual(numbersIn('3, 1、1'), [1, 3]);
+  assert.deepEqual(numbersIn(''), []);
+});
+
+test('選んだ候補だけを、出どころと部品と見た理由つきの部品にし、総数、組、まとまりを作り直す', () => {
+  const inv = collect(project, '2026-01-15T09:00');
+  const before = inv.部品.length;
+  addComponents(inv, checked.候補, [2]);
+  const p = inv.部品.at(-1);
+  assert.equal(inv.部品.length, before + 1);
+  assert.deepEqual([p.id, p.タグ, p.種類の属性, p.クラス, p.出どころ], [`C${String(before + 1).padStart(3, "0")}`, 'div', 'info', ['toast'], '実行者が見つけ人が認めた']);
+  assert.equal(inv.調べた範囲.部品の総数, before + 1);
+  assert.ok(inv.部品のまとまり.some((g) => g.変種.includes(p.id)));
+  assert.deepEqual(problems(project, inv), []);
+});
+
+test('同じ作りの名前の候補は、1 つの部品にまとめて回数を数える', () => {
+  const inv = collect(project, '2026-01-15T09:00');
+  addComponents(inv, [{ 番号: 1, ...one }, { 番号: 2, ...one, 行: 4 }], [1, 2]);
+  const p = inv.部品.at(-1);
+  assert.equal(p.回数, 2);
+  assert.equal(p.出現.length, 2);
+});
+
+test('コマンドは、入れない(空文字)ときに JSON を書き換えず、番号が候補にないときは終了コード 1', () => {
+  const results = path.join(tmp, 'r');
+  fs.mkdirSync(results);
+  const file = path.join(results, '画面の見た目の現状調査結果.json');
+  fs.writeFileSync(file, JSON.stringify(collect(project, '2026-01-15T09:00')));
+  const list = path.join(tmp, '確かめた部品の候補.json');
+  fs.writeFileSync(list, JSON.stringify(checked));
+  const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'add-components.mjs'), results, list, ...a], { encoding: 'utf8' });
+  const before = fs.readFileSync(file, 'utf8');
+  assert.equal(run('').status, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  const bad = run('3');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+  const ok = run('1,2');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).入れた候補の件数, 2);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).部品.filter((p) => p.出どころ === '実行者が見つけ人が認めた').length, 2);
+  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'add-components.mjs')]).status, 2);
+});

@@ -11,7 +11,9 @@ import { pathToFileURL } from 'node:url';
 // 雛形の章の見出しを、雛形の順に並べる。references/指摘の一覧の形.md の雛形と同じかは、テストが確かめる。
 export const FIRST_TITLE = '# 指摘の一覧';
 export const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
-export const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
+export const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
+// 一覧の JSON で、直さないと決めた箇所への、別の決まりの指摘を表す status の値(章の名前と同じ)。
+export const OTHER_RULE_STATUS = '直さないと決めた箇所への、別の決まりの指摘';
 // 雛形でバッククォートの中に置かれた山かっこの空欄の名前。コードの引用の中では、この名前だけを空欄の残りとみなす。
 export const CODE_PLACEHOLDERS = ['<ファイル>', '<行>', '<セレクタ>', '<insert_after>', '<file>', '<quote>', '<fix_before>', '<fix_after>'];
 
@@ -159,6 +161,24 @@ export function check(md, input, list, ranks, dropped) {
       const line = summary?.lines.find((l) => l.startsWith(`- ${label}: `));
       if (summary && !(line && line.trim() === `- ${label}: ${n} 件`)) errors.push(`章「件数のまとめ」に、行「- ${label}: ${n} 件」を書く`);
     }
+    // 章「直さないと決めた箇所への、別の決まりの指摘」は「- <番号>. 」の行で並び、前に直さないと決めた規則と理由を持つ。
+    const other = list.filter((f) => f.status === OTHER_RULE_STATUS);
+    const otherCh = chapter(OTHER_RULE_STATUS);
+    if (otherCh) {
+      if (other.length === 0) {
+        if (!onlyNone(otherCh)) errors.push(`章「${OTHER_RULE_STATUS}」は、一覧の JSON に status が「${OTHER_RULE_STATUS}」の指摘がないので、「なし」の 1 行だけにする`);
+      } else {
+        const got4 = otherCh.lines.map((l) => l.match(/^- (\d+)\. /)).filter(Boolean).map((m) => Number(m[1]));
+        const w = sorted(other);
+        if (got4.length !== w.length || got4.some((x, k) => x !== w[k])) errors.push(`章「${OTHER_RULE_STATUS}」の「- <番号>. 」の行の番号(${listText(got4)})を、一覧の JSON の status が「${OTHER_RULE_STATUS}」の番号(${w.join('、')})と同じ数と順にする`);
+        for (const f of other) {
+          const line = otherCh.lines.find((l) => l.startsWith(`- ${f.number}. `));
+          if (line && !(line.includes(`今回: ${f.rule_id}`) && line.includes(`前に直さないと決めた規則: ${f.not_fix_rule}`))) errors.push(`章「${OTHER_RULE_STATUS}」の番号 ${f.number} の行に、「今回: ${f.rule_id}」と「前に直さないと決めた規則: ${f.not_fix_rule}」を書く`);
+        }
+      }
+      const sline = summary?.lines.find((l) => l.startsWith(`- ${OTHER_RULE_STATUS}: `));
+      if (summary && !(sline && sline.trim() === `- ${OTHER_RULE_STATUS}: ${other.length} 件`)) errors.push(`章「件数のまとめ」に、行「- ${OTHER_RULE_STATUS}: ${other.length} 件」を書く`);
+    }
     const ch = chapter('残っている');
     const rest = list.filter((f) => f.status === '残っている');
     if (ch) {
@@ -186,7 +206,7 @@ export function check(md, input, list, ranks, dropped) {
   }
 
   const dec = chapter('決めてもらうこと');
-  const need = sorted(list.filter((f) => f.decision_needed === true));
+  const need = sorted(list.filter((f) => f.decision_needed === true && f.status !== OTHER_RULE_STATUS));
   if (dec) {
     if (need.length === 0) {
       if (!onlyNone(dec)) errors.push('章「決めてもらうこと」は、一覧の JSON に decision_needed が true の指摘がないので、「なし」の 1 行だけにする');
@@ -228,7 +248,7 @@ export function check(md, input, list, ranks, dropped) {
   if (left.length > 0) errors.push(`コードの外に、山かっこの空欄 ${left.map(oneLine).join('、')} が残っている。雛形の値で埋めるか、コードを引くときはバッククォートで囲む`);
   if (leftInCode.length > 0) errors.push(`バッククォートの中に、雛形の空欄 ${leftInCode.join('、')} が残っている。指摘の値で埋める`);
 
-  return { errors, counts: { 指摘の数: list.length, 決めてもらうことの数: need.length } };
+  return { errors, counts: { 指摘の数: list.filter((f) => f.status !== OTHER_RULE_STATUS).length,決めてもらうことの数: need.length } };
 }
 
 function main(argv) {

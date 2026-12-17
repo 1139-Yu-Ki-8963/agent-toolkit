@@ -65,6 +65,7 @@ export function render(input, list, md, compared) {
       `調べ直しました。結果の HTML: ${htmlPath}`,
       `直った: ${join(nums('fixed'))}`,
       `直ったに入れなかった: 範囲の外 ${join(nums('out_of_range'))}、直さないと決めた ${join(nums('not_fix'))}、規則が消えた ${join(nums('rule_removed'))}`,
+      `直さないと決めた箇所への、別の決まりの指摘: ${join(nums('not_fix_other_rule'))}`,
       ...addedLines('新しく出た(直しで書き換えた行)', added.filter((f) => f.fixed_line === true)),
       ...addedLines('新しく出た(書き換えていない行)', added.filter((f) => f.fixed_line !== true)),
       // 番号が増えたり消えたりした指摘は、前の回の番号との対応を出す。

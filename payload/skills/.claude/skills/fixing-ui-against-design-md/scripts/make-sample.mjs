@@ -2,7 +2,7 @@
 // 目的: テストの架空の入力で apply-fixes.js を流し、直した画面のファイルと直さないと決めた箇所の一覧の見本を書く(見本を作るコマンド)
 // 引数: "<見本のフォルダ>"
 // 読むもの: なし(apply-fixes.js を子のプロセスで実行する)
-// 書くもの: <見本のフォルダ>/src/pages/login.css、<見本のフォルダ>/ui-check-results/直さないと決めた箇所の一覧.md。環境変数 TMPDIR の下の一時フォルダ(直しの組の json を置き、終わる前に消す)
+// 書くもの: <見本のフォルダ>/src/pages/login.css、<見本のフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json。環境変数 TMPDIR の下の一時フォルダ(直しの組の json を置き、終わる前に消す)
 // 終了コード: 0 は書いた。1 は apply-fixes.js が書けなかった。2 は引数の誤り
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,7 +38,7 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-const list = path.join(out, 'ui-check-results', '直さないと決めた箇所の一覧.md');
+const list = path.join(out, 'ui-check-results', '直さないと決めた箇所の一覧.json');
 fs.mkdirSync(path.dirname(list), { recursive: true });
-fs.writeFileSync(list, ['# 直さないと決めた箇所の一覧', '', '| 引用 | 規則の観点 | 理由 |', '|---|---|---|', '| `outline: none;` | Accessibility-03: フォーカスを受ける部品は、フォーカスの表示を持つ | 独自のフォーカスの表示を box-shadow で持つため |', ''].join('\n'));
+fs.writeFileSync(list, JSON.stringify([{ 指摘の番号: 4, ファイル: 'src/pages/login.css', 行: 6, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '独自のフォーカスの表示を box-shadow で持つため' }], null, 2) + '\n');
 process.exit(0);

@@ -17,7 +17,7 @@ export const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__py
 // 画面が読み込まない見本とテストのフォルダは、画面のファイルだけを外し、文書の候補は探す。
 export const UI_SKIP_DIRS = new Set(['mockups', 'mocks', '__mocks__', 'e2e', 'docs', 'tests', 'test', '__tests__', 'stories', '.storybook', 'storybook-static', 'fixtures']);
 // このスキルの次のスキルが書くファイル。一覧に入れると、書いたあとに sha256 が合わなくなる。
-export const OUTPUT_DOCS = new Set(['DESIGN.md', 'DESIGN.mdの決定の記録.md']);
+export const OUTPUT_DOCS = new Set(['DESIGN.md', 'DESIGN.mdの決定の記録.json']);
 const DOC_SKIP = /^(LICENSE|LICENCE|CHANGELOG|NOTICE)\b/i;
 const UI_FILE_SKIP = /(\.(test|spec|stories)\.[^.]+|\.min\.(js|css)|\.d\.ts)$/i;
 

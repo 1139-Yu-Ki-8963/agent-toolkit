@@ -6,7 +6,7 @@
 // 終了コード: 0 は選択が合う。1 は版か印か中身が合わないか、--sentences で振り分けが選択と違う。2 は呼び出しの誤りか、候補を読めない。3 は選択のファイルがない
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonical, classOfSentences, CHOICE, fnv, rejectedOf, redoText, selectionProblems, sha12, targetsOf, CANDIDATES_NAME, REMAKE, SELECTION_NAME } from './choices.mjs';
+import { candidateOf, canonical, classOfSentences, CHOICE, fnv, rejectedOf, redoText, selectionProblems, sha12, targetsOf, CANDIDATES_NAME, REMAKE, SELECTION_NAME } from './choices.mjs';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [result, tmp, flag, extra] = process.argv.slice(2);
@@ -49,7 +49,7 @@ if (flag === '--sentences') {
   if (wrong.length > 0) stop(1, `決まりの取り出しの結果の振り分けが、選択と違う(${wrong.slice(0, 20).join('、')})。`, redoText(result, targets));
 }
 const adopted = Object.values(sel['部品'] ?? {}).flatMap((k) => Object.values(k)).filter((k) => k !== '使わない').length;
-const values = candidates.values.flatMap((v) => v.candidates.find((c) => c.id === sel['値'][v.key])?.tokens ?? []).length;
+const values = candidates.values.flatMap((v) => candidateOf(v, sel['値'][v.key])?.tokens ?? []).length;
 // step 5-4 で値を書く文。採らなかった文と重複の文は、値を書かない。
 const lost = rejectedOf(candidates, sel);
 const rules = candidates.sentences.flatMap((s) => { const c = CHOICE.get(sel['文'][s.key]); return c.kind === '規則' && !lost.has(s.key) ? [{ key: s.key, 置く節: c.section, 重さ: s.weight, text: s.text }] : []; });

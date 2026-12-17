@@ -36,7 +36,7 @@ test('依頼の文面の相対パスは、作業フォルダからの絶対パ�
   const c = make(null);
   const r = run(path.join(c.repo, 'work'), c.results, '../frontend');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(out(r), { プロジェクトのフォルダ: slash(path.join(c.repo, 'frontend')), 直さないと決めた箇所の一覧のパス: `${slash(path.join(c.repo, 'frontend'))}/ui-check-results/直さないと決めた箇所の一覧.md` });
+  assert.deepEqual(out(r), { プロジェクトのフォルダ: slash(path.join(c.repo, 'frontend')), 直さないと決めた箇所の一覧のパス: `${slash(path.join(c.repo, 'frontend'))}/ui-check-results/直さないと決めた箇所の一覧.json` });
 });
 
 test('依頼の文面にないときは、指摘の一覧.md の章「照合の入力」の行を、.git より先に使う', () => {

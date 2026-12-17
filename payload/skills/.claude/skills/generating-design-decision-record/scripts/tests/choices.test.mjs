@@ -38,10 +38,12 @@ test('確かめの印は、キーの並びによらず、版の 12 桁は中身�
 });
 
 test('選択の確かめは、候補にない選びと、基本のない部品と、強さの語を持つ文を決まりでないにした選びを挙げる', () => {
-  const c = { values: [{ key: 'colors.primary', candidates: [{ id: '1', tokens: [{ token: 'colors.primary', value: '#111111' }] }] }], parts: [{ id: 'G001', variants: [{ id: 'C001', build: 'a.x' }, { id: 'C002', build: 'a.y' }] }], sentences: [{ key: '1:1', strong: true }] };
-  assert.deepEqual(selectionProblems(c, { 値: { 'colors.primary': '1' }, 部品: { G001: { C001: '基本', C002: '変種' } }, 文: { '1:1': '規則: Colors' } }), []);
-  const p = selectionProblems(c, { 値: { 'colors.primary': '9' }, 部品: { G001: { C001: '変種', C002: '変種' } }, 文: { '1:1': '決まりでない: 背景・由来' } }).join();
-  assert.match(p, /選び 9 が候補にない/);
+  const c = { values: [{ key: 'colors.primary', candidates: [{ id: 'V001', ids: ['V001'], tokens: [{ token: 'colors.primary', value: '#111111', valueId: 'V001' }] }] }], parts: [{ id: 'G001', variants: [{ id: 'C001', build: 'a.x' }, { id: 'C002', build: 'a.y' }] }], sentences: [{ key: '1:1', strong: true }] };
+  assert.deepEqual(selectionProblems(c, { 値: { 'colors.primary': ['V001'] }, 部品: { G001: { C001: '基本', C002: '変種' } }, 文: { '1:1': '規則: Colors' } }), []);
+  const p = selectionProblems(c, { 値: { 'colors.primary': ['V009'] }, 部品: { G001: { C001: '変種', C002: '変種' } }, 文: { '1:1': '決まりでない: 背景・由来' } }).join();
+  assert.match(p, /選び \["V009"\] が、値の id の候補にない/);
+  // 値の選びは、値の id の配列で持ち、候補の並びの番号の文字列では持たない。
+  assert.match(selectionProblems(c, { 値: { 'colors.primary': '1' }, 部品: { G001: { C001: '基本', C002: '変種' } }, 文: { '1:1': '規則: Colors' } }).join(), /値 colors.primary の選び "1" が、値の id の候補にない/);
   assert.match(p, /基本の作りがない/);
   assert.match(p, /強さの語を持つので/);
 });

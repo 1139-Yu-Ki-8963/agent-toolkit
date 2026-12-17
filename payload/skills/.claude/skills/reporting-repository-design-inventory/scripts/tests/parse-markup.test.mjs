@@ -31,7 +31,7 @@ test('読み込みは、link と script と css とパッケージの import を
   assert.deepEqual(parseMarkup("import a from './a';\nimport 'x.css';\nconst b = require('pkg');\n", '.js').読み込み.map((l) => `${l.種類}:${l.先}`), ['stylesheet:x.css', 'import:pkg']);
 });
 
-const tagsOf = (text, ext, taught) => parseMarkup(text, ext, taught).要素.map((e) => `${e.tag}:${classesFrom(e, ext).classes.join(' ')}`);
+const tagsOf = (text, ext) => parseMarkup(text, ext).要素.map((e) => `${e.tag}:${classesFrom(e, ext).classes.join(' ')}`);
 
 test('開始タグの中にテンプレートのタグを持つ要素と、そのクラスを読む', () => {
   assert.deepEqual(tagsOf('<th class="cell" <%= attr %>>名前</th>', '.erb'), ['th:cell']);
@@ -47,9 +47,10 @@ test('テンプレートのタグの中の引用符で、クラスの値を切�
   assert.deepEqual(tagsOf('<th class="cell {{ t("x") }}">名前</th>', '.hbs'), ['th:cell']);
 });
 
-test('教えた部品の仕組みのタグだけを、名前の形に関わらず要素にする', () => {
-  const text = '<ui_button type="primary" class="btn-main"/>\n<ui_input type="text"></ui_input>\n';
-  assert.deepEqual(tagsOf(text, '.erb'), []);
-  assert.deepEqual(tagsOf(text, '.erb', ['ui_button', 'ui_input']), ['ui_button:btn-main', 'ui_input:']);
-  assert.equal(parseMarkup(text, '.erb', ['ui_button']).要素[0].仕組み, true);
+test('HTML と SVG の標準のタグにないタグは、名前の形に関わらず、仕組みを真にした要素にする', () => {
+  const text = '<ui_button type="primary" class="btn-main"/>\n<ui_input type="text"></ui_input>\n<linearGradient id="g"></linearGradient>\n<div class="a"></div>\n';
+  assert.deepEqual(tagsOf(text, '.erb'), ['ui_button:btn-main', 'ui_input:', 'lineargradient:', 'div:a']);
+  assert.deepEqual(parseMarkup(text, '.erb').要素.map((e) => e.仕組み), [true, true, false, false]);
+  assert.equal(parseMarkup('<Button class="a"/>', '.jsx').要素[0].仕組み, true);
+  assert.equal(parseMarkup('<Button class="a"/>', '.html').要素[0].仕組み, false);
 });

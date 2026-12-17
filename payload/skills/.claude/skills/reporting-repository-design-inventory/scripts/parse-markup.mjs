@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const HTML_TAGS =new Set(('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track u ul var video wbr path circle rect line polygon polyline g use text ellipse').split(' '));
+const STANDARD = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', '標準のタグの名前.json'), 'utf8'));
+const STANDARD_TAGS = new Set([...STANDARD.HTML, ...STANDARD.SVG].map((t) => t.toLowerCase()));
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 export const JS_EXTS = new Set(['.js', '.ts', '.mjs', '.cjs', '.jsx', '.tsx']);
 const COMPONENT_EXTS = new Set(['.js', '.ts', '.jsx', '.tsx', '.vue', '.svelte', '.astro']);
@@ -156,9 +157,14 @@ function quoteOf(text, blanked, start, tag, open) {
   return text.slice(start, open.end);
 }
 
-// taught は、人が教えた部品の仕組みのタグの名前の一覧。教えられたタグは、名前の形に関わらず要素として取り出し、仕組み を真にする。
-export function parseMarkup(text, ext, taught = []) {
-  const taughtByLower = new Map(taught.filter((t) => !HTML_TAGS.has(t.toLowerCase())).map((t) => [t.toLowerCase(), t]));
+// タグが HTML か SVG の標準のタグかを返す。jsx などでは、大文字で始まる名前は部品の名前なので、標準のタグにしない。
+export function isStandardTag(tag, ext) {
+  if (COMPONENT_EXTS.has(ext) && /^[A-Z]/.test(tag)) return false;
+  return STANDARD_TAGS.has(tag.toLowerCase());
+}
+
+// HTML と SVG の標準のタグのどちらにもないタグは、すべて要素として取り出し、仕組み を真にする(部品の仕組みのタグ)。
+export function parseMarkup(text, ext) {
   const styles = [];
   let body = blankComments(text, ext);
   body = body.replace(/(<style\b([^<>]*)>)([\s\S]*?)(<\/style\s*>)/gi, (m, open, attrs, css, close, index) => {
@@ -172,12 +178,10 @@ export function parseMarkup(text, ext, taught = []) {
     const tag = m[1];
     if (COMPONENT_EXTS.has(ext) && /[\w$]/.test(body[m.index - 1] ?? '')) continue;
     const lower = tag.toLowerCase();
-    const component = COMPONENT_EXTS.has(ext) && /^[A-Z][A-Za-z0-9]*[a-z][\w.]*$/.test(tag);
-    const mechanism = taughtByLower.has(lower);
-    if (!HTML_TAGS.has(lower) && !component && !mechanism && !/^[a-z][\w.]*[-:]/.test(tag)) continue;
+    const mechanism = !isStandardTag(tag, ext);
     const open = readOpenTag(body, re.lastIndex);
     if (!open) continue;
-    const element = { tag: mechanism ? taughtByLower.get(lower) : component ? tag : lower, component, 仕組み: mechanism, attrs: open.attrs, 行: lineAt(text, m.index), start: m.index, end: open.end, 引用: quoteOf(text, body, m.index, tag, open) };
+    const element = { tag: mechanism ? tag : lower, 仕組み: mechanism, attrs: open.attrs, 行: lineAt(text, m.index), start: m.index, end: open.end, 引用: quoteOf(text, body, m.index, tag, open) };
     elements.push(element);
     const attr = (n) => open.attrs.find((a) => a.name.toLowerCase() === n)?.value;
     if (lower === 'link' && /stylesheet/i.test(attr('rel') ?? '') && attr('href')) loads.push({ 種類: 'stylesheet', 先: attr('href'), 行: element.行, 引用: element.引用 });

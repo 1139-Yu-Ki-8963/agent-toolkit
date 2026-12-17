@@ -1,75 +1,73 @@
 #!/usr/bin/env node
-// 目的: step 5-1 と step 6-1 が使う部品として、DESIGN.mdの決定の記録.md の章「値」と章「部品」の行を読み、値の行(役割、トークンの名前、値、根拠、使われた回数)と、部品の行(タグ、まとまりの id、基本と変種と画面専用と使わないの作り、根拠)にする
-// 引数: "<決定の記録.md のパス>"(標準出力に JSON)
-// 読むもの: <決定の記録.md のパス>
+// 目的: step 3-3、step 5-1、step 6-1 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」を読み、値の決定(決定の番号、役割、トークンの名前、値、値の id、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの番号、作り、根拠、決めた日)にする。読めない項目は、problems に挙げる
+// 引数: "<決定の記録.json のパス>"(標準出力に JSON)
+// 読むもの: <決定の記録.json のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// 逆引用符で囲んだ文字列(コードの塊)の書き方。作りの文字が逆引用符を持つときは、持つ並びより 1 つ長い逆引用符で囲み、前後が逆引用符のときは空白を 1 つ追加する。
-export function codeSpan(s) {
-  const runs = String(s).match(/`+/g) ?? [];
-  const fence = '`'.repeat(runs.length ? Math.max(...runs.map((r) => r.length)) + 1 : 1);
-  const pad = /^`|`$/.test(s) ? ' ' : '';
-  return `${fence}${pad}${s}${pad}${fence}`;
+export const BUILD_KINDS = ['基本', '変種', '画面専用', '使わない'];
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const isText = (x) => typeof x === 'string' && x !== '';
+
+// 作りの名前。種類の属性を持つ作りは「タグ[type=値].クラス.クラス」、持たない作りは「タグ.クラス.クラス」。
+export function buildName({ tag, attr, classes }) {
+  return `${String(tag).toLowerCase()}${attr === null || attr === undefined || attr === '' ? '' : `[type=${attr}]`}${(classes ?? []).map((c) => `.${c}`).join('')}`;
 }
 
-// 文字列の中のコードの塊を、前から順に読む。塊の中身と、塊の後ろの文字列を返す。
-export function readSpans(str) {
-  const out = [];
-  let i = 0;
-  while (i < str.length) {
-    if (str[i] !== '`') { i++; continue; }
-    let j = i;
-    while (str[j] === '`') j++;
-    const size = j - i;
-    const close = [...str.slice(j).matchAll(/`+/g)].find((r) => r[0].length === size);
-    if (!close) { i = j; continue; }
-    let text = str.slice(j, j + close.index);
-    if (/^ .* $/s.test(text) && /^ `|` $/.test(text)) text = text.slice(1, -1);
-    const end = j + close.index + size;
-    out.push({ text, after: str.slice(end) });
-    i = end;
-  }
-  return out;
+// 作りの名前から、タグと種類の属性とクラスを読む(構造を持たない作りに使う)。
+export function parseBuildName(name) {
+  const m = String(name).match(/^([^.[]+)(?:\[type=([^\]]*)\])?((?:\.[^.]+)*)$/);
+  if (!m) return { tag: String(name), attr: null, classes: [] };
+  return { tag: m[1], attr: m[2] ?? null, classes: m[3] ? m[3].slice(1).split('.') : [] };
 }
 
-// 決定の記録の本文から、値の行と部品の行を読む。形に合わない行は読み飛ばす。
-export function parseDecisions(text) {
+// 根拠の組({ファイル、行、引用})。読めないときは undefined、なしのときは null。
+function evidenceOf(x) {
+  if (x === null) return null;
+  if (!isObject(x) || !isText(x['ファイル']) || !Number.isInteger(x['行']) || typeof x['引用'] !== 'string') return undefined;
+  return { file: x['ファイル'], line: x['行'], quote: x['引用'] };
+}
+
+export const evidenceJson = (e) => (e ? { ファイル: e.file, 行: e.line, 引用: e.quote } : null);
+
+// 決定の記録の JSON(読み込み済みの値)から、値の決定と部品の決定を読む。形に合わない項目は、problems に入れる。
+export function readDecisionItems(json) {
   const values = [];
   const parts = [];
-  let section = '';
-  for (const line of text.split(/\r?\n/)) {
-    const h = line.match(/^##\s+(.+?)\s*$/);
-    if (h) { section = h[1]; continue; }
-    if (section === '値') {
-      const m = line.match(/^- (D\d+): (.+?)\(([^()]+)\)は `([^`]*)` とする。/);
-      if (!m) continue;
-      const ev = line.match(/根拠: (.*?)(?:\(使われた回数 (\d+)\))?。決めた日/);
-      values.push({ id: m[1], role: m[2], token: m[3], value: m[4], evidence: ev ? ev[1].trim() : 'なし', count: ev && ev[2] ? Number(ev[2]) : null });
-    } else if (section === '部品') {
-      const m = line.match(/^- (D\d+): (\S+) の部品 (G\d+)は、(.*)$/);
-      if (!m) continue;
-      const rest = m[4];
-      // 作りの文字が閉じ括弧や逆引用符を持っても読めるように、括弧の位置ではなく、コードの塊を前から順に読む。
-      const cut = rest.search(/のどれかの作りにしなければならない|のどれかの作りにする|使う作りがない/);
-      const builds = readSpans(cut < 0 ? rest : rest.slice(0, cut)).flatMap((b) => { const k = b.after.match(/^\((基本|変種)\)/); return k ? [{ build: b.text, kind: k[1] }] : []; });
-      const screen = (cut < 0 ? '' : rest.slice(cut)).match(/\(画面専用: (.*?)(?:、使わない: (.*?))?\)。根拠: /s);
-      if (screen) {
-        for (const b of readSpans(screen[1])) builds.push({ build: b.text, kind: '画面専用' });
-        for (const b of readSpans(screen[2] ?? '')) builds.push({ build: b.text, kind: '使わない' });
-      }
-      const ev = rest.match(/根拠: (.*?)。決めた日/);
-      parts.push({ id: m[1], tag: m[2], group: m[3], builds, evidence: ev ? ev[1].trim() : 'なし' });
-    }
+  const problems = [];
+  if (!isObject(json)) return { values, parts, problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
+  for (const [key, label] of [['値', '値'], ['部品', '部品']]) if (!Array.isArray(json[key])) problems.push(`項目「${label}」が配列でない`);
+  for (const [at, x] of (Array.isArray(json['値']) ? json['値'] : []).entries()) {
+    const e = isObject(x) ? evidenceOf(x['根拠']) : undefined;
+    const ok = isObject(x) && /^D\d+$/.test(x['決定の番号']) && isText(x['役割']) && isText(x['トークンの名前']) && typeof x['値'] === 'string' && isText(x['値の id']) && e !== undefined && Number.isInteger(x['使われた回数']) && isText(x['決めた日']);
+    if (!ok) { problems.push(`項目「値」の ${at + 1} 件目が、決めた項目(決定の番号、役割、トークンの名前、値、値の id、根拠、使われた回数、決めた日)で読めない`); continue; }
+    values.push({ id: x['決定の番号'], role: x['役割'], token: x['トークンの名前'], value: x['値'], valueId: x['値の id'], evidence: e, count: x['使われた回数'], date: x['決めた日'] });
   }
-  return { values, parts };
+  for (const [at, x] of (Array.isArray(json['部品']) ? json['部品'] : []).entries()) {
+    const e = isObject(x) ? evidenceOf(x['根拠']) : undefined;
+    const list = isObject(x) && Array.isArray(x['作り']) ? x['作り'] : null;
+    const builds = (list ?? []).map((b) => (isObject(b) && isText(b['作りの名前']) && isText(b['タグ']) && (b['種類の属性'] === null || typeof b['種類の属性'] === 'string') && Array.isArray(b['クラス']) && b['クラス'].every(isText) && BUILD_KINDS.includes(b['区分']) && typeof b['別のまとまりに移った'] === 'boolean'
+      ? { build: b['作りの名前'], tag: b['タグ'], attr: b['種類の属性'], classes: b['クラス'], kind: b['区分'], moved: b['別のまとまりに移った'] }
+      : null));
+    const ok = isObject(x) && /^D\d+$/.test(x['決定の番号']) && isText(x['タグ']) && /^G\d+$/.test(x['まとまりの番号']) && list !== null && builds.every(Boolean) && e !== undefined && isText(x['決めた日']);
+    if (!ok) { problems.push(`項目「部品」の ${at + 1} 件目が、決めた項目(決定の番号、タグ、まとまりの番号、作り、根拠、決めた日)で読めない`); continue; }
+    parts.push({ id: x['決定の番号'], tag: x['タグ'], group: x['まとまりの番号'], builds, evidence: e, date: x['決めた日'] });
+  }
+  return { values, parts, problems };
+}
+
+// 決定の記録の本文(JSON の文字列)から、値の決定と部品の決定を読む。JSON として読めないときは、problems に挙げる。
+export function parseDecisions(text) {
+  let json;
+  try { json = JSON.parse(text); } catch (e) { return { values: [], parts: [], problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
+  return readDecisionItems(json);
 }
 
 function main(argv) {
   const stop = (reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return 2; };
-  if (argv.length !== 1) return stop('read-decisions.mjs の引数が 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/read-decisions.mjs" "<決定の記録.md のパス>" の形で、もう一度実行する。');
+  if (argv.length !== 1) return stop('read-decisions.mjs の引数が 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/read-decisions.mjs" "<決定の記録.json のパス>" の形で、もう一度実行する。');
   let text;
   try { text = fs.readFileSync(argv[0], 'utf8'); } catch (e) { return stop(`決定の記録 ${argv[0]} を読めない(${e.code ?? e.message})`, 'ファイルのパスと権限を確かめてから、もう一度実行する。'); }
   process.stdout.write(JSON.stringify(parseDecisions(text), null, 2) + '\n');

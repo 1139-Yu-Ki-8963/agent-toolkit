@@ -20,7 +20,7 @@ const skillDir = path.join(here, '..', '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const RESULT = 'design-decision-results/2026-12-04-1030';
-const read = (d) => Object.fromEntries(['DESIGN.mdの決定の記録.md', `${RESULT}/.gitignore`, `${RESULT}/決定の選択.html`, `${RESULT}/決定の選択.json`].map((f) => [f, fs.readFileSync(path.join(d, 'sample-project', f), 'utf8')]));
+const read = (d) => Object.fromEntries(['DESIGN.mdの決定の記録.json', `${RESULT}/.gitignore`, `${RESULT}/決定の選択.html`, `${RESULT}/決定の選択.json`].map((f) => [f, fs.readFileSync(path.join(d, 'sample-project', f), 'utf8')]));
 
 test('結果のフォルダと決定の記録の見本を書き、2 回流しても同じ中身', () => {
   const a = path.join(tmp, 'a');
@@ -29,7 +29,7 @@ test('結果のフォルダと決定の記録の見本を書き、2 回流して
   assert.equal(spawnSync(process.execPath, [script, b], { encoding: 'utf8' }).status, 0);
   const x = read(a);
   assert.deepEqual(x, read(b));
-  assert.deepEqual(recordProblems(parseRecord(x['DESIGN.mdの決定の記録.md'])), []);
+  assert.deepEqual(recordProblems(parseRecord(x['DESIGN.mdの決定の記録.json'])), []);
   assert.equal(x[`${RESULT}/.gitignore`], '*\n');
 });
 
@@ -43,7 +43,7 @@ test('結果のフォルダの直下は、決定の選択.html と決定の選�
 
 test('samples/ の見本は、見本を作るコマンドの出力と同じ中身', () => {
   const x = read(path.join(tmp, 'a'));
-  assert.equal(fs.readFileSync(path.join(skillDir, 'samples', '決定の記録.txt'), 'utf8'), x['DESIGN.mdの決定の記録.md']);
+  assert.equal(fs.readFileSync(path.join(skillDir, 'samples', '決定の記録.txt'), 'utf8'), x['DESIGN.mdの決定の記録.json']);
   assert.equal(fs.readFileSync(path.join(skillDir, 'samples', '決定の選択.html'), 'utf8'), x[`${RESULT}/決定の選択.html`]);
 });
 

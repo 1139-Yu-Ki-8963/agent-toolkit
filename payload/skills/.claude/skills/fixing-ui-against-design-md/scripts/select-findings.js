@@ -18,6 +18,8 @@ let list;
 try { list = JSON.parse(fs.readFileSync(jsonPath, "utf8")); } catch { console.error(`json を読めない: ${jsonPath}\n理由: ${jsonPath} を読めないか、指摘の一覧の形と違う。\nユーザーが次にすること: checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); }
 // 配列でないか、整数の number を持たない要素がある json は、番号で指摘を引けないので、呼び出しの誤りとして返す
 if (!Array.isArray(list) || list.some((e) => !e || !Number.isInteger(e.number))) { console.error(`json が番号を持つ指摘の配列でない: ${jsonPath}\n理由: ${jsonPath} が指摘の一覧の形と違う(番号を持つ指摘の配列でない)。\nユーザーが次にすること: checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); }
+// 調べ直しの結果.json の「直さないと決めた箇所への、別の決まりの指摘」の件は、直す指摘ではないので、選べる指摘から外す
+list = list.filter((e) => e.status !== "直さないと決めた箇所への、別の決まりの指摘");
 let reply;
 try { reply = fs.readFileSync(replyPath, "utf8"); } catch { console.error(`返事のファイルを読めない: ${replyPath}\n理由: 返事のファイル ${replyPath} を読めない。\nユーザーが次にすること: もう一度返事をする。`); process.exit(2); }
 // 返事のファイルが「一覧の版」を持つ JSON なら、直す指摘の選択のファイルとして読む

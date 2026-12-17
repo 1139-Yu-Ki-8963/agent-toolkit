@@ -1,28 +1,48 @@
 #!/usr/bin/env node
-// 目的: step 6-5 で、プロジェクトの直下に書いた DESIGN.mdの決定の記録.md を読み直し、章の並び、章ごとの行の形、選択肢、出典の番号、規則の番号、部品の決定と規則の対応、規則に振り分けた文が引用にちょうど 1 回あることを確かめ、--tmp を渡したときは、状態が新規か版更新のルールの文書の、強さの語を持つ行がすべて、記録の引用にあることも確かめる
-// 引数: "<決定の記録.md のパス>" --result "<結果のフォルダ>" [--tmp "<一時フォルダのパス>"]
-// 読むもの: 引数の決定の記録、--tmp のときは <一時フォルダのパス>/source-<番号>.json と rule-<番号>.json
-// 書くもの: なし(標準出力に JSON の 1 行({"problems": [食い違いの 1 文], "uncovered": [引用にない強さの語の行]}))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は食い違いも、引用にない行もない。1 は食い違いか引用にない行がある。2 は呼び出しの誤りか、ファイルを読めない
+// 目的: step 6-4 で、プロジェクトの直下に書いた DESIGN.mdの決定の記録.json を読み直し、JSON として読めるか、書き方(字下げ 2、末尾の改行 1 つ)が決まった形か、項目の並び、項目ごとの形、選択肢、出典の番号、規則の番号、部品の決定と規則の対応、ルールの文書の文が規則の出典と採らなかった決まりと入れなかった決まりの 1 か所にだけあることを確かめ、--tmp を渡したときは、状態が新規か版更新のルールの文書の、規則か入れなかった決まりに振り分けた文がすべて記録にあることと、強さの語を持つ行がすべて記録の文にあることも確かめる。ファイルを書くツールに掛かる hook(skill-guard.js と post-tool-use-write-file)は、.json のファイルを確かめないので、この確かめが、書いたあとの確かめになる
+// 引数: "<決定の記録.json のパス>" --result "<結果のフォルダ>" [--tmp "<一時フォルダのパス>"]
+// 読むもの: 引数の決定の記録、--tmp のときは <一時フォルダのパス>/source-<番号>.json と rule-<番号>.json と rules-<番号>.json
+// 書くもの: なし(標準出力に JSON の 1 行({"problems": [食い違いの 1 文], "uncovered": [記録にない強さの語の行と振り分けた文]}))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は食い違いも、記録にない行もない。1 は食い違いか記録にない行がある。2 は呼び出しの誤りか、ファイルを読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redoText, REMAKE } from './choices.mjs';
-import { parseRecord, recordProblems } from './decision-record.mjs';
+import { parseRecord, placeKey, recordProblems } from './decision-record.mjs';
+import { relativeOf } from './write-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
 
-const { quotesOf, uncovered } = ruleDocument;
+const { uncovered } = ruleDocument;
 
+// 書き方が決まった形(JSON.stringify の字下げ 2、末尾の改行 1 つ)かの確かめ。
+function formatProblems(text) {
+  try { if (`${JSON.stringify(JSON.parse(text), null, 2)}\n` !== text) return ['書き方が決まった形(字下げは空白 2 つ、末尾は改行 1 つ)でない']; } catch { return []; }
+  return [];
+}
+
+// text は決定の記録の全文。docs は、状態が新規か版更新のルールの文書ごとの {source(source-<番号>.json)、doc(rule-<番号>.json)、result(rules-<番号>.json か null)}。
 export function check(text, docs = []) {
-  const problems = recordProblems(parseRecord(text));
-  const quotes = quotesOf(text);
-  const missing = docs.flatMap((d) => uncovered(d.sentences ?? [], quotes).map((s) => `${s.file}:${s.line} 「${s.text}」`));
+  const rec = parseRecord(text);
+  const problems = [...formatProblems(text), ...recordProblems(rec)];
+  const quotes = [...rec.rules.flatMap((r) => [r.quote, ...r.rejected.map((x) => x.quote)]), ...rec.excluded.map((x) => x.quote)];
+  const missing = docs.flatMap((d) => uncovered(d.doc.sentences ?? [], quotes).map((s) => `${s.file}:${s.line} 「${s.text}」`));
+  // 振り分けた文(規則か入れなかった決まり)は、すべて記録の文書の id と行にある。
+  const placed = new Set([...rec.rules.flatMap((r) => [r, ...r.rejected]), ...rec.excluded].filter((x) => x.line !== null).map(placeKey));
+  for (const d of docs) {
+    const sid = rec.sources.find((s) => s.location === d.source.出典の場所)?.id;
+    if (!sid || !d.result) continue;
+    const byNumber = new Map((d.doc.candidates ?? []).map((c) => [c.番号, c]));
+    for (const n of [...d.result.規則, ...d.result.入れなかった決まり].flatMap((x) => x.番号 ?? [])) {
+      const c = byNumber.get(n);
+      if (c && !placed.has(placeKey({ source: sid, file: relativeOf(d.doc, c.file), line: c.line }))) missing.push(`${c.file}:${c.line} 「${c.text}」(規則か入れなかった決まりに振り分けたのに、記録の文にない)`);
+    }
+  }
   return { problems, uncovered: missing };
 }
 
 function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
-  const usage = 'node "<SKILL.md があるフォルダ>/scripts/check-decision-record.mjs" "<決定の記録.md のパス>" --result "<結果のフォルダ>" [--tmp "<一時フォルダのパス>"] の形で、もう一度実行する。';
+  const usage = 'node "<SKILL.md があるフォルダ>/scripts/check-decision-record.mjs" "<決定の記録.json のパス>" --result "<結果のフォルダ>" [--tmp "<一時フォルダのパス>"] の形で、もう一度実行する。';
   const [file, ...rest] = argv;
   const options = new Map();
   for (let i = 0; i < rest.length; i += 2) options.set(rest[i], rest[i + 1]);
@@ -38,14 +58,16 @@ function main(argv) {
       for (const f of fs.readdirSync(tmp).sort()) {
         const n = f.match(/^source-(\d+)\.json$/)?.[1];
         if (!n) continue;
-        const state = JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8')).状態;
-        if (state === '新規' || state === '版更新') docs.push(JSON.parse(fs.readFileSync(path.join(tmp, `rule-${n}.json`), 'utf8')));
+        const source = JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8'));
+        if (source.状態 !== '新規' && source.状態 !== '版更新') continue;
+        const rules = path.join(tmp, `rules-${n}.json`);
+        docs.push({ source, doc: JSON.parse(fs.readFileSync(path.join(tmp, `rule-${n}.json`), 'utf8')), result: fs.existsSync(rules) ? JSON.parse(fs.readFileSync(rules, 'utf8')) : null });
       }
-    } catch (e) { return stop(2, `一時フォルダ ${tmp} の source-<番号>.json か rule-<番号>.json を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE); }
+    } catch (e) { return stop(2, `一時フォルダ ${tmp} の source-<番号>.json か rule-<番号>.json か rules-<番号>.json を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE); }
   }
   const r = check(text, docs);
   process.stdout.write(JSON.stringify(r) + '\n');
-  if (r.problems.length > 0 || r.uncovered.length > 0) return stop(1, `決定の記録が、決めた形と合わない(${[...r.problems, ...r.uncovered.map((u) => `引用にない強さの語の行 ${u}`)].slice(0, 10).join('。')})。`, redoText(result, docs.flatMap((d) => uncovered(d.sentences ?? [], quotesOf(text)).map((s) => `文「${s.text}」`))));
+  if (r.problems.length > 0 || r.uncovered.length > 0) return stop(1, `決定の記録 ${file}(検査: 書いたあとの確かめ)が、決めた形と合わない(${[...r.problems, ...r.uncovered.map((u) => `記録にない行 ${u}`)].slice(0, 10).join('。')})。`, redoText(result, docs.flatMap((d) => uncovered(d.doc.sentences ?? [], parseRecord(text).rules.flatMap((x) => [x.quote, ...x.rejected.map((y) => y.quote)]).concat(parseRecord(text).excluded.map((x) => x.quote))).map((s) => `文「${s.text}」`))));
   return 0;
 }
 

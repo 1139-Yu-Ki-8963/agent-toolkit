@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BROWSER_MARK, listVersion } from './reply-mark.mjs';
-import { markFences } from './check-list-md.mjs';
+import { markFences, OTHER_RULE_STATUS } from './check-list-md.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
@@ -280,11 +280,12 @@ export function renderMd(model) {
   const newFixed = newOnes.filter((f) => f.fixed_line === true);
   const newOther = newOnes.filter((f) => f.fixed_line !== true);
   const rest = list.filter((f) => f.status === '残っている');
+  const other = list.filter((f) => f.status === OTHER_RULE_STATUS);
 
   // 件数のまとめ
   if (recheck) {
     chapter('件数のまとめ', [
-      `- 直った: ${pick('fixed').length} 件`, `- 範囲の外: ${pick('out_of_range').length} 件`, `- 直さないと決めた: ${pick('not_fix').length} 件`, `- 規則が消えた: ${pick('rule_removed').length} 件`,
+      `- 直った: ${pick('fixed').length} 件`, `- 範囲の外: ${pick('out_of_range').length} 件`, `- 直さないと決めた: ${pick('not_fix').length} 件`, `- ${OTHER_RULE_STATUS}: ${other.length} 件`, `- 規則が消えた: ${pick('rule_removed').length} 件`,
       `- ${NEW_FIXED}: ${newFixed.length} 件`, `- ${NEW_OTHER}: ${newOther.length} 件`, `- 残り: ${rest.length + newOnes.length} 件`,
     ]);
   } else {
@@ -302,6 +303,8 @@ export function renderMd(model) {
     chapter('直った', pick('fixed').map(item));
     chapter('範囲の外', pick('out_of_range').map((f) => `${item(f)}(今回照合していないファイルか URL)`));
     chapter('直さないと決めた', pick('not_fix').map(item));
+    // 各行は、指摘の場所と引用、今回の規則、前に直さないと決めた規則と理由を持つ。
+    chapter(OTHER_RULE_STATUS, other.map((f) => `- ${f.number}. ${inline(placeKey(f))} ${inline(oneLine(f.quote))} 今回: ${f.rule_id} / 前に直さないと決めた規則: ${f.not_fix_rule}(理由: ${safeProse(f.not_fix_reason)})`));
     chapter('規則が消えた', pick('rule_removed').map(item));
     chapter(NEW_FIXED, blocks(newFixed));
     chapter(NEW_OTHER, blocks(newOther));
@@ -543,7 +546,8 @@ export function renderHtml(model, md = renderMd(model)) {
       panes.push(`<section id="${id}-${b.number}"><h2>${esc(c.name)}</h2><h3>${inlineHtml(`${b.number}. ${b.title}`)}</h3>${linesHtml(b.lines)}</section>`);
     });
   });
-  const findings = list.map((f) => {
+  // 画面「直す指摘を選ぶ」には、直さないと決めた箇所への、別の決まりの指摘を出さない(残っている指摘と新しく出た指摘と、最初の照合の指摘だけ)。
+  const findings = list.filter((f) => f.status !== OTHER_RULE_STATUS).map((f) => {
     const rank = ranks.find((r) => r.number === f.number);
     return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: oneLine(f.problem), decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: rank ? rank.recommended : 1 };
   });

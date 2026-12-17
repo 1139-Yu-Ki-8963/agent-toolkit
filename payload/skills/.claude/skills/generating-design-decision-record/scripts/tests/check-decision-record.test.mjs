@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-record.mjs が、見本の決定の記録で終了コード 0 を返し、章の食い違いと、状態が新規か版更新のルールの文書の強さの語を持つ行が記録の引用にないことを見つけて終了コード 1 と中止の 2 行を返し、引数の誤りで 2 になることを確かめる
+// 目的: check-decision-record.mjs が、見本の決定の記録で終了コード 0 を返し、項目の食い違いと、状態が新規か版更新のルールの文書の強さの語を持つ行が記録の文にないことを見つけて終了コード 1 と中止の 2 行を返し、引数の誤りで 2 になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-decision-record.mjs と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -24,7 +24,7 @@ const back = new RegExp(`ユーザーが次にすること: ${path.join(R, '決�
 
 test('見本の決定の記録は、食い違いも引用にない行もなく、終了コード 0', () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, D]).status, 0);
-  const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.md');
+  const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const r = run(record);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), { problems: [], uncovered: [] });
@@ -37,7 +37,7 @@ test('--tmp を渡すと、新規のルールの文書の強さの語を持つ�
   const tmp = path.join(D, 'tmp2');
   fs.mkdirSync(tmp);
   assert.equal(readRuleDocuments(project, tmp), null);
-  const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.md');
+  const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.json');
   assert.equal(run(record, '--tmp', tmp).status, 0);
   fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(tmp, 'rule-1.json'), 'utf8')), sentences: [{ file: 'docs/button.md', line: 9, text: '必ず確認ダイアログを出す。', weight: '直す' }] }));
   const r = run(record, '--tmp', tmp);
@@ -46,13 +46,13 @@ test('--tmp を渡すと、新規のルールの文書の強さの語を持つ�
   assert.match(r.stderr, back);
   assert.match(r.stderr, /直す所: 文「必ず確認ダイアログを出す。」/);
   assert.doesNotMatch(r.stderr, /step\s*\d/);
-  assert.match(r.stderr, /^理由: .*引用にない強さの語の行.*\nユーザーが次にすること: .+/);
+  assert.match(r.stderr, /^理由: .*記録にない行 .*\nユーザーが次にすること: .+/);
 });
 
 test('記録の食い違いは、終了コード 1 と中止の 2 行で、引数の誤りと読めない記録は 2', () => {
-  const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.md');
-  const broken = path.join(D, 'broken.md');
-  fs.writeFileSync(broken, fs.readFileSync(record, 'utf8').replace('- 重さ: 直す', '- 重さ: 大切'));
+  const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.json');
+  const broken = path.join(D, 'broken.json');
+  fs.writeFileSync(broken, fs.readFileSync(record, 'utf8').replace('"重さ": "直す"', '"重さ": "大切"'));
   const r = run(broken);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: .*重さ「大切」.*\nユーザーが次にすること: .+/);

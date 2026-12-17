@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: ルールの文書のファイルか、ウェブのページの URL(--url。ページの HTML を、ファイルに保存せずにデータとして読む)を読み、題名と版(読んだファイルのバイトを渡した順につないだ sha256。URL のときはページの本文の sha256)と本文を出し、front matter とコードの塊を除いた本文の行のうち、強さの語を持つ行を重さとともに並べて、JSON の 1 行を出す。--project と --source を渡したときは出典の書き方の source を、--draft を渡したときは、強さの語を持つ行のうち、DESIGN.md の下書きと入れなかった決まりの引用にない行を出す。題名は、読んだファイルが 1 つのときは、front matter の name の値、HTML の <title> か最初の <h1> の文、最初の # の見出しの文の順に先にあるものとし、どれもないときとフォルダのときは --fallback の値とする
-// 引数: "<ルールの文書のファイルかフォルダのパス>"...(1 つ以上。フォルダは、その下の全階層の .md、.markdown、.txt、.html、.htm をパスの名前の順に読む)か --url "<ウェブのページの URL>" のどちらか --fallback "<既定の題名>" [--draft "<決定の記録のパス>"] [--project "<プロジェクトのフォルダ>" --source "<ルールの場所のファイルかフォルダのパス>"(2 つそろえて渡す)]
+// 目的: ルールの文書のファイルか、ウェブのページの URL(--url。ページの HTML を、ファイルに保存せずにデータとして読む)を読み、題名と版(読んだファイルのバイトを渡した順につないだ sha256。URL のときはページの本文の sha256)と本文を出し、front matter とコードの塊を除いた本文の行のうち、強さの語を持つ行を重さとともに並べて、JSON の 1 行を出す。--project と --source を渡したときは出典の書き方の source を出す。題名は、読んだファイルが 1 つのときは、front matter の name の値、HTML の <title> か最初の <h1> の文、最初の # の見出しの文の順に先にあるものとし、どれもないときとフォルダのときは --fallback の値とする
+// 引数: "<ルールの文書のファイルかフォルダのパス>"...(1 つ以上。フォルダは、その下の全階層の .md、.markdown、.txt、.html、.htm をパスの名前の順に読む)か --url "<ウェブのページの URL>" のどちらか --fallback "<既定の題名>" [--project "<プロジェクトのフォルダ>" --source "<ルールの場所のファイルかフォルダのパス>"(2 つそろえて渡す)]
 // 読むもの: 引数のファイルか URL のページ。--project のときは、プロジェクトのフォルダから上のフォルダの .git の有無
-// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、candidates(表の見出しの行を除く本文の 1 文ごとの 番号、file、line、text、weight と、強さの語を持つ見出しの行。見出しの行は、weight が空で、見出し行が true)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /)、--draft のときの uncovered(引用にない sentences の行))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は正常(--draft のときは、引用にない行が 0 行)。1 は引用にない行がある。2 は呼び出しの誤りか、ファイルか URL のページを読めない
+// 書くもの: 標準出力に JSON の 1 行(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、candidates(表の見出しの行を除く本文の 1 文ごとの 番号、file、line、text、weight と、強さの語を持つ見出しの行。見出しの行は、weight が空で、見出し行が true)、--project のときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルか URL のページを読めない
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -71,16 +71,6 @@ function titleOf(text, ext) {
   // ## Overview のような 2 段目の見出しを題名にしないため、最初の「# 」の見出しだけを探す。
   const h1 = lines.find((l) => /^# \S/.test(l));
   return h1 ? h1.slice(2).trim() : null;
-}
-
-function quotesOf(text) {
-  const q = [];
-  for (const l of text.split("\n")) {
-    // 「- 出典:」「- 採らなかった決まり:」「- 決まりの引用:」の行の「」の中か、「- 決まりの引用:」の後ろの文を、引用として取る。
-    const m = l.match(/^- (?:出典|採らなかった決まり|決まりの引用): (?:S\d+ (?:\S+ )?)?「(.+)」/) || l.match(/^- 決まりの引用: (.+)$/);
-    if (m) q.push(plain(m[1]));
-  }
-  return q;
 }
 
 // 選ぶ画面の表示、規則の骨組み、引用の確かめが共に使う文の形。コードの外のタグを外し、空白をそろえ、行の頭の箇条書きの記号を除く。
@@ -308,13 +298,12 @@ function expand(paths) {
 }
 
 function parseArgs(argv) {
-  const a = { files: [], url: null, fallback: null, draft: null, project: null, source: null };
+  const a = { files: [], url: null, fallback: null, project: null, source: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--fallback") a.fallback = argv[++i];
     else if (argv[i] === "--url") a.url = argv[++i];
     else if (argv[i] === "--project") a.project = argv[++i];
     else if (argv[i] === "--source") a.source = argv[++i];
-    else if (argv[i] === "--draft") a.draft = argv[++i];
     else if (argv[i].startsWith("--")) throw new Error(`知らない引数: ${argv[i]}`);
     else a.files.push(argv[i]);
   }
@@ -330,10 +319,6 @@ async function main() {
     a = parseArgs(process.argv.slice(2));
     r = a.url ? await readUrl(a.url, a.fallback) : read(expand(a.files), a.fallback);
     if (a.project) r.source = sourceOf(a.project, a.source);
-    if (a.draft) {
-      const quotes = quotesOf(fs.readFileSync(a.draft, "utf8"));
-      r.uncovered = uncovered(r.sentences, quotes);
-    }
   } catch (e) {
     if (a && a.url) {
       console.error(`理由: ${e.message.split("\n")[0]}。`);
@@ -345,8 +330,8 @@ async function main() {
     process.exit(2);
   }
   console.log(JSON.stringify(r));
-  process.exit(r.uncovered && r.uncovered.length > 0 ? 1 : 0);
+  process.exit(0);
 }
 
 if (require.main === module) main();
-module.exports = { plain, strengthOf, bodyLines, titleOf, quotesOf, quoteText, uncovered, read, readUrl, gitTop, sourceOf };
+module.exports = { plain, strengthOf, bodyLines, titleOf, quoteText, uncovered, read, readUrl, gitTop, sourceOf };

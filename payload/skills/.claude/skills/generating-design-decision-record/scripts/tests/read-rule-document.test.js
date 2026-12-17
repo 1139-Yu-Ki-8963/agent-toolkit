@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const S = path.join(__dirname, "..", "read-rule-document.js");
-const { strengthOf, titleOf, bodyLines, quotesOf, uncovered, sourceOf } = require(S);
+const { strengthOf, titleOf, bodyLines, uncovered, sourceOf } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-read-rule-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 
@@ -55,18 +55,15 @@ test("題名は、front matter の name、最初の # の見出し、の順に�
   assert.strictEqual(titleOf("<html><title>ボタン</title><h1>x</h1>", ".html"), "ボタン");
 });
 
-test("下書きと入れなかった決まりの引用を読み、引用にない強さの行を出す", () => {
-  const q = quotesOf("- 出典: S1 「**Do** use the spacing scale.」\n- 採らなかった決まり: S2 「別の決まり」(採らなかった理由: y)\n- 決まりの引用: 図「並び」(a.png)");
-  assert.deepStrictEqual(q, ["Do use the spacing scale.", "別の決まり", "図「並び」(a.png)"]);
+test("決定の記録の文を引用にして、引用にない強さの行を出す", () => {
+  const q = ["**Do** use the spacing scale.", "別の決まり", "図「並び」(a.png)"];
   const s = [{ text: "- **Do** use the spacing scale." }, { text: "- **Don't** use red text." }];
   assert.deepStrictEqual(uncovered(s, q).map((x) => x.text), ["- **Don't** use red text."]);
 });
 
-test("1 つのファイルなら題名と版を出し、引用にない行があれば終了コード 1", () => {
+test("1 つのファイルなら題名と版を出し、引数の誤りは終了コード 2", () => {
   const r = path.join(D, "rule.md");
-  const d = path.join(D, "draft.md");
   fs.writeFileSync(r, "# ボタン\n- **Do** use one primary button.\n- **Don't** use three.\n");
-  fs.writeFileSync(d, "- 出典: S1 「**Do** use one primary button.」\n");
   const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
   const a = run([r, "--fallback", "rule"]);
   assert.strictEqual(a.status, 0);
@@ -74,7 +71,6 @@ test("1 つのファイルなら題名と版を出し、引用にない行があ
   assert.strictEqual(j.title, "ボタン");
   assert.match(j.version, /^[0-9a-f]{64}$/);
   assert.strictEqual(j.sentences.length, 2);
-  assert.strictEqual(run([r, "--fallback", "rule", "--draft", d]).status, 1);
   assert.strictEqual(run([r]).status, 2);
 });
 

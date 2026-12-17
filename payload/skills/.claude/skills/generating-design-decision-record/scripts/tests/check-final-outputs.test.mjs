@@ -43,7 +43,7 @@ try {
   const results = path.join(tmp, 'real');
   fs.mkdirSync(project);
   fs.mkdirSync(results);
-  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.md'), 'x\n');
+  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), 'x\n');
   for (const f of ['.gitignore', '決定の選択.html', '決定の選択.json']) fs.writeFileSync(path.join(results, f), 'x\n');
   const runReal = () => run(realSkill, project, `結果のフォルダ=${results}`, `プロジェクトのフォルダ=${project}`);
   const ok = runReal();

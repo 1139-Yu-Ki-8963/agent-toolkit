@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある DESIGN.md と決定の記録から、決定の候補.json(一時フォルダに書く)と、人が値の正本、部品の作り、文の振り分けを選んで保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.md(あるときだけ)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前に保存した 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
+// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.json(あるときだけ)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前に保存した 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <一時フォルダのパス>/決定の候補.json、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(find-inventory.mjs と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
@@ -31,7 +31,8 @@ function collect() {
   var old = { '値': {}, '作り': {}, '文': {}, '食い違い': [] };
   document.querySelectorAll('[data-choice]').forEach(function (li) {
     var input = li.querySelector('input:checked');
-    if (input.value !== '保留') out['値'][li.getAttribute('data-choice')] = input.value;
+    // 値の選びは、選んだ候補の値の id(V001 の形)の並びで持つ。候補の並びの番号では持たない。
+    if (input.value !== '保留') out['値'][li.getAttribute('data-choice')] = input.value.split('+');
     old['値'][li.getAttribute('data-choice')] = input.getAttribute('data-token') || '保留';
   });
   document.querySelectorAll('[data-part]').forEach(function (li) {
@@ -107,7 +108,7 @@ const band = (kind, value) => (kind === '色' ? `<span class="band" style="backg
 function choiceItem(v) {
   const radio = (id) => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}" data-token="${esc(v.candidates.find((x) => x.id === id)?.tokens.map((t) => `${t.token}=${t.value}`).join(';') ?? '保留')}"${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
   const rows = v.candidates.map((x) => {
-    const tokens = x.tokens.map((t) => `${band(v.kind, t.value)}<code>${esc(t.token)}</code> <code>${esc(t.value)}</code> ${x.hits === undefined ? '' : `当たった回数 ${x.hits}、`}全体の回数 ${t.count}<br>根拠: ${place(t.place)}`).join('<br>');
+    const tokens = x.tokens.map((t) => `${band(v.kind, t.value)}<code>${esc(t.token)}</code> <code>${esc(t.value)}</code> 値の id ${esc(t.valueId)}、${x.hits === undefined ? '' : `当たった回数 ${x.hits}、`}全体の回数 ${t.count}<br>根拠: ${place(t.place)}`).join('<br>');
     return `<li><label>${radio(x.id)}${v.recommended === x.id ? '<b>推奨</b>' : '推奨でない'}</label><br>${tokens}</li>`;
   }).join('');
   const none = v.candidates.length === 0 ? '<p>候補はありません。</p>' : '';

@@ -19,7 +19,8 @@ const f = (n, id, quote, file = "a.css") => ({ number: n, weight: "直す", sing
 const block = (id) => [`### ${id}: 規則の文`, "- 出典: S1 「x」", "- 重さ: 直す", "- 確かめる場所: コード", "- 合格の例: a", "- 違反の例: b", ""];
 const design = w("DESIGN.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#0017C1\"", "---", "", "## Overview", "", "## Colors", "", ...block("Colors-01"), "## Layout", "", ...block("Layout-01"),
   "## Components", "", ...block("Components-01"), ...block("Components-02"), "### Components-03: (消した規則)", "", "## Motion", "", ...block("Motion-01"), ...block("Motion-02"), "## Sources", "", "- S1: t の決まり(場所: rules.md、version: 0000)"].join("\n"));
-const notFix = w("直さないと決めた箇所の一覧.md", ["# 直さないと決めた箇所の一覧", "", "| 引用 | 規則の観点 | 理由 |", "|---|---|---|", "| `margin:  0;` | Layout-01: 規則の文 | 決まりの外の画面 |"].join("\n"));
+const nfRow = (file, quote, rule, no = 1) => ({ 指摘の番号: no, ファイル: file, 行: 5, 引用: quote, 規則: rule, 理由: "決まりの外の画面" });
+const notFix = w("直さないと決めた箇所の一覧.json", [nfRow("a.css", "margin:  0;", "Layout-01")]);
 const R = path.join(D, "results");
 const prev = w("results/指摘の一覧.json", [f(1, "Components-01", "outline: none;"), f(2, "Colors-01", "color: #999;"), f(3, "Layout-01", "height: 32px;"),
   f(4, "Colors-01", "color: #888;", "other.css"), f(5, "Layout-01", "margin: 0;"), f(6, "Components-03", "border: 0;"), f(10, "Motion-01", "transition: all;", "b.css")]);
@@ -32,7 +33,7 @@ t("終了コード 0", r.status === 0);
 const x = r.status === 0 ? JSON.parse(fs.readFileSync(out, "utf8")) : {};
 t("前にあって今なく、ほかの 3 つに当たらない指摘は直った", x.fixed.map((v) => v.number).join() === "1,3,10");
 t("今回照合していないファイルの指摘は範囲の外", x.out_of_range.map((v) => v.number).join() === "4");
-t("直さないと決めた箇所の一覧の引用と規則の観点に当たる指摘は直さないと決めた", x.not_fix.map((v) => v.number).join() === "5");
+t("直さないと決めた箇所の一覧.json の同じファイルの同じ引用(空白の並びは 1 つにそろえる)と同じ規則に当たる指摘は直さないと決めた",x.not_fix.map((v) => v.number).join() === "5");
 t("今の DESIGN.md にない規則と消した規則の指摘は規則が消えた", x.rule_removed.map((v) => v.number).join() === "6");
 t("両方にある指摘は残っているで、番号を前のまま変えない", x.remaining.length === 1 && x.remaining[0].number === 2 && x.remaining[0].status === "残っている");
 t("前になくて今ある指摘は新しく出たで、すべての回の最も大きい番号の続きを付ける", x.new.map((v) => v.number).join() === "11,12" && x.new.every((v) => v.status === "新しく出た"));
@@ -69,7 +70,7 @@ const sp = w("s/p.json", [scr]);
 const so = (u) => { const o = path.join(D, `s-${u.length}.json`); run(["--previous", sp, "--results", path.join(D, "s"), "--out", o, "--design", design, ...u, w("s/c.json", [])]); return JSON.parse(fs.readFileSync(o, "utf8")); };
 t("画面の指摘は、URL が今回の画面の URL にあれば直った、なければ範囲の外", so(["--url", "http://localhost/a"]).fixed.length === 1 && so([]).out_of_range.length === 1);
 const ph = { ...scr, selector: "", photo_area: "右上の閉じるボタン" };
-const pnf = w("ph/nf.md", "| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| `http://localhost/a の 右上の閉じるボタン` | Colors-01: 規則の文 | 飾り |\n");
+const pnf = w("ph/nf.json", [nfRow("", "http://localhost/a の 右上の閉じるボタン", "Colors-01")]);
 const po = path.join(D, "ph.json");
 run(["--previous", w("ph/p.json", [ph]), "--results", path.join(D, "ph"), "--out", po, "--design", design, "--not-fix", pnf, "--url", "http://localhost/a", w("ph/c.json", [])]);
 t("写真の指摘は、引用が「<url> の <写真の中の場所>」の行で直さないと決めたに入る", JSON.parse(fs.readFileSync(po, "utf8")).not_fix.length === 1);
@@ -93,10 +94,28 @@ const rel = { ...f(40, "Components-03", "border: 0;"), related_rules: [{ rule_id
 const ko = path.join(D, "ko.json");
 run(["--previous", w("ko/p.json", [rel]), "--results", path.join(D, "ko"), "--out", ko, "--design", design, "--checked", "a.css", w("ko/c.json", [])]);
 t("主の規則が消えても、related_rules の規則が今の DESIGN.md にあれば、規則が消えたにしない", JSON.parse(fs.readFileSync(ko, "utf8")).fixed.length === 1);
-const nf = w("nf2.md", "| 引用 | 規則の観点 | 理由 |\n|---|---|---|\n| `border: 0;` | Layout-01: 規則の文 | 飾り |\n");
+const nf = w("nf2.json", [nfRow("a.css", "border: 0;", "Layout-01")]);
 const no = path.join(D, "no.json");
 run(["--previous", w("no/p.json", [rel]), "--results", path.join(D, "no"), "--out", no, "--design", design, "--not-fix", nf, "--checked", "a.css", w("no/c.json", [])]);
-t("直さないと決めた箇所の一覧の規則の観点が related_rules の規則に当たれば、直さないと決めたにする", JSON.parse(fs.readFileSync(no, "utf8")).not_fix.length === 1);
+t("直さないと決めた箇所の一覧の規則が related_rules の規則に当たれば、直さないと決めたにする", JSON.parse(fs.readFileSync(no, "utf8")).not_fix.length === 1);
+{
+  // 同じファイルの同じ引用で、規則が違う指摘は、直さないと決めた箇所への別の決まりの指摘に分け、前の規則と理由を付ける。
+  const oo = path.join(D, "oo.json");
+  const oprev = w("oo/p.json", [f(60, "Components-01", "<div class=\"btn-area\">"), f(61, "Components-01", "<div class=\"btn-area\">", "z.css"), { ...f(62, "Components-01", "x"), url: "http://localhost/a" }]);
+  const orow = nfRow("a.css", "<div  class=\"btn-area\">", "Layout-30");
+  run(["--previous", oprev, "--results", path.join(D, "oo"), "--out", oo, "--design", design, "--not-fix", w("oo/nf.json", [orow]), "--checked", "a.css", "--checked", "z.css", "--url", "http://localhost/a", w("oo/c.json", [])]);
+  const ox = JSON.parse(fs.readFileSync(oo, "utf8"));
+  t("規則が違っても、同じファイルの同じ引用なら別の決まりの指摘に当て、直さないと決めたには入れない", ox.not_fix_other_rule.map((v) => v.number).join() === "60" && ox.not_fix.length === 0);
+  t("別の決まりの指摘は、status と、前に直さないと決めた規則と理由と、今回の規則を持つ", ox.not_fix_other_rule[0].status === "直さないと決めた箇所への、別の決まりの指摘" && ox.not_fix_other_rule[0].not_fix_rule === "Layout-30" && ox.not_fix_other_rule[0].not_fix_reason === "決まりの外の画面" && ox.not_fix_other_rule[0].rule_id === "Components-01");
+  t("別のファイルの同じ引用は当てず、直ったにする", ox.fixed.map((v) => v.number).join() === "61,62");
+  const oo2 = path.join(D, "oo2.json");
+  run(["--previous", w("oo/p2.json", ox.not_fix_other_rule), "--results", path.join(D, "oo"), "--out", oo2, "--design", design, "--checked", "a.css", w("oo/c2.json", [])]);
+  t("前の回の一覧の、別の決まりの指摘の status を持つ件は、突き合わせの相手にしない", JSON.parse(fs.readFileSync(oo2, "utf8")).fixed.length === 0);
+  const emp = w("oo/empty.json", "");
+  const oo3 = path.join(D, "oo3.json");
+  run(["--previous", oprev, "--results", path.join(D, "oo"), "--out", oo3, "--design", design, "--not-fix", emp, "--checked", "a.css", "--checked", "z.css", "--url", "http://localhost/a", w("oo/c3.json", [])]);
+  t("直さないと決めた箇所の一覧.json が空のファイルなら 0 件として扱う", JSON.parse(fs.readFileSync(oo3, "utf8")).fixed.length === 3);
+}
 const insF = (n, fa) => ({ ...f(n, "Colors-01", ""), kind: "insert", file: "src/app.css", fix_before: "", insert_after: "}", fix_after: fa });
 const io = path.join(D, "ins.json");
 run(["--previous", w("ins/p.json", [insF(50, "#a::placeholder { color: var(--x); }")]), "--results", path.join(D, "ins"), "--out", io, "--design", design, "--checked", "src/app.css", w("ins/c.json", [insF(1, "  #a::placeholder {\n    color: var(--x);\n  }")])]);

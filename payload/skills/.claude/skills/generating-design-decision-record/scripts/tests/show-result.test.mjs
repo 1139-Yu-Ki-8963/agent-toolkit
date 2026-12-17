@@ -21,7 +21,7 @@ const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'u
 
 test('見本の決定の記録から、状態ごとの 1 行目と件数と案内の 3 行を出す', () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, tmp]).status, 0);
-  const record = path.join(tmp, 'sample-project', 'DESIGN.mdの決定の記録.md');
+  const record = path.join(tmp, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const lines = (status) => run(record, '--status', status).stdout.trimEnd().split('\n');
   assert.deepEqual(lines('新しく書いた'), [
     `決定の記録を新しく書きました。値 2 件、部品 1 件、規則 3 件、入れなかった決まり 0 件です。決定の記録: ${record}`,

@@ -155,7 +155,7 @@ test('最初の照合で指摘が 0 件のときは、章「指摘」と章「�
   assert.deepEqual(JSON.parse(r.stdout.trim()), { 指摘の数: 0, 決めてもらうことの数: 0 });
 });
 
-const recheckMd = ({ newBlocks = finding(5, '直す'), newOther = 'なし\n', fixedCount = 1, otherCount = 0, remain = '- 2. `src/a.css:2` Colors-01: 本文の色の比', decisions = decision(2, 2) } = {}) => `# 調べ直しの結果(2 回目)
+const recheckMd = ({ newBlocks = finding(5, '直す'), newOther = 'なし\n', fixedCount = 1, otherCount = 0, otherRule = [], remain = '- 2. `src/a.css:2` Colors-01: 本文の色の比', decisions = decision(2, 2) } = {}) => `# 調べ直しの結果(2 回目)
 
 ${HEAD.replace(`- DESIGN.md の版: ${VER}`, `- DESIGN.md の版: ${VER}(前の回の版: old999)`)}
 ## 件数のまとめ
@@ -163,6 +163,7 @@ ${HEAD.replace(`- DESIGN.md の版: ${VER}`, `- DESIGN.md の版: ${VER}(前の�
 - 直った: 1 件
 - 範囲の外: 0 件
 - 直さないと決めた: 0 件
+- 直さないと決めた箇所への、別の決まりの指摘: ${otherRule.length} 件
 - 規則が消えた: 0 件
 - 新しく出た(直しで書き換えた行): ${fixedCount} 件
 - 新しく出た(書き換えていない行): ${otherCount} 件
@@ -179,6 +180,10 @@ ${HEAD.replace(`- DESIGN.md の版: ${VER}`, `- DESIGN.md の版: ${VER}(前の�
 ## 直さないと決めた
 
 なし
+
+## 直さないと決めた箇所への、別の決まりの指摘
+
+${otherRule.length === 0 ? 'なし' : otherRule.join('\n')}
 
 ## 規則が消えた
 
@@ -221,7 +226,20 @@ test('調べ直しで、新しく出たか残っているの件数が合わな�
   fails(make({ recheck: true, list: RLIST, ranks: RANKS, md: recheckMd({ remain: 'なし' }) }), '章「残っている」');
 });
 
-test('題が雛形と違うときは 1', () => fails(first({ title: '# 一覧' }), '1 行目の題'));
+test('調べ直しで、直さないと決めた箇所への別の決まりの指摘は、章と件数の行が一覧の JSON に合えば合格し、指摘の数に入れない', () => {
+  const OTHER = { number: 7, weight: '直す', status: '直さないと決めた箇所への、別の決まりの指摘', rule_id: 'Components-12', not_fix_rule: 'Layout-30', not_fix_reason: '全画面に効く共通の CSS のため', decision_needed: false };
+  const row = '- 7. `src/a.css:3` `<div class="btn-area">` 今回: Components-12 / 前に直さないと決めた規則: Layout-30(理由: 全画面に効く共通の CSS のため)';
+  const list = [...RLIST, OTHER];
+  const r = run(make({ recheck: true, list, ranks: RANKS, md: recheckMd({ otherRule: [row] }) }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout.trim()), { 指摘の数: 2, 決めてもらうことの数: 1 });
+  // 章が「なし」のとき、件数の行が合わないとき、行に規則がないときは 1
+  fails(make({ recheck: true, list, ranks: RANKS, md: recheckMd() }), '章「直さないと決めた箇所への、別の決まりの指摘」');
+  fails(make({ recheck: true, list, ranks: RANKS, md: recheckMd({ otherRule: [row.replace('Layout-30', 'Layout-31')] }) }), '前に直さないと決めた規則: Layout-30');
+  fails(make({ recheck: true, list: RLIST, ranks: RANKS, md: recheckMd({ otherRule: [row] }) }), '「なし」の 1 行だけにする');
+});
+
+test('題が雛形と違うときは 1',() => fails(first({ title: '# 一覧' }), '1 行目の題'));
 
 test('章が足りないか、章の順が違うときは 1', () => {
   fails(make({ list: LIST, ranks: RANKS, dropped: DROPPED, md: firstMd({ drops: DROP_LINE }).replace('## 合格\n\n- src/b.tsx\n\n', '') }), '章の見出しの並び');

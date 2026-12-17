@@ -38,8 +38,8 @@ test('回の数が最も大きいフォルダ(10 は 9 より大きい)の 調�
   const d = make();
   again(d, 9, [item(1)], true);
   const f = again(d, 10, [item(3)], true);
-  const skip = path.join(d, '一覧.md');
-  fs.writeFileSync(skip, '# 直さないと決めた箇所の一覧\n');
+  const skip = path.join(d, '一覧.json');
+  fs.writeFileSync(skip, '[]');
   const r = run(d, skip);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(out(r), { '直す対象の json': path.join(f, '調べ直しの結果.json'), 件数: 1, '勧める案を読む md': [path.join(d, '指摘の一覧.md'), path.join(f, '調べ直しの結果.md')], 直さないと決めた箇所の一覧: skip });
@@ -87,4 +87,15 @@ test('引数が 2 つでないときは 2', () => {
   const r = run(tmp);
   assert.equal(r.status, 2);
   twoLines(r);
+});
+
+test('直さないと決めた箇所の一覧が、JSON の配列として読めないときは 1', () => {
+  const d = make();
+  for (const text of ['{"a":1}', '| 引用 | 規則の観点 | 理由 |\n']) {
+    const skip = path.join(d, '一覧.json');
+    fs.writeFileSync(skip, text);
+    const r = run(d, skip);
+    assert.equal(r.status, 1);
+    twoLines(r);
+  }
 });

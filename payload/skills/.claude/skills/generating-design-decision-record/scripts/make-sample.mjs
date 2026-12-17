@@ -2,7 +2,7 @@
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルとルールの文書 2 つを持つプロジェクトを書き、このスキルのスクリプトを順に流して(既にある DESIGN.md の読み取り、ルールの文書の読み取り、決まりの取り出しの確かめ、決定の選択の画面、初めの選択のままの架空の選択、決定の記録の組み立て)、結果のフォルダと決定の記録の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: scripts/tests/sample/ の button.md、color.md、values-1.json、values-2.json
-// 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、docs/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、design-decision-results/2026-12-04-1030/(.gitignore、決定の選択.html、決定の選択.json)、DESIGN.mdの決定の記録.md。途中のファイルは、環境変数 TMPDIR の下の一時フォルダに書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、docs/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、design-decision-results/2026-12-04-1030/(.gitignore、決定の選択.html、決定の選択.json)、DESIGN.mdの決定の記録.json。途中のファイルは、環境変数 TMPDIR の下の一時フォルダに書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from './build-choices.mjs';
-import { canonical, fnv, readClasses, sha12, CANDIDATES_NAME, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { canonical, fnv, readClasses, sha12, CANDIDATES_NAME, SELECTION_NAME } from './choices.mjs';
 import { run as classify } from './classify-sentences.mjs';
 import { compose } from './compose-rules.mjs';
 import { write } from './write-decisions.mjs';
@@ -39,8 +39,9 @@ export function writeFixture(dir) {
   w('css/main.css', CSS);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
-  const value = (v, style, line, property, selector, count) => ({ 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
-  const part = (id, classes, line, count) => ({ id, タグ: 'button', クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]) });
+  let valueNumber = 0;
+  const value = (v, style, line, property, selector, count) => ({ id: `V${String(++valueNumber).padStart(3, '0')}`, 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
+  const part = (id, classes, line, count) => ({ id, タグ: 'button', 種類の属性: null, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
   const inventory = {
     調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 4, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
     値: {
@@ -67,7 +68,7 @@ export function proposedSelection(tmp) {
   const c = JSON.parse(buf);
   const sel = {
     版: sha12(buf),
-    値: Object.fromEntries(c.values.filter((v) => v.initial).map((v) => [v.key, v.initial])),
+    値: Object.fromEntries(c.values.filter((v) => v.initial).map((v) => [v.key, v.candidates.find((x) => x.id === v.initial).ids])),
     部品: Object.fromEntries(c.parts.map((g) => [g.id, g.kinds])),
     文: Object.fromEntries(c.sentences.map((s) => [s.key, s.initial ?? s.kind])),
     食い違い: Object.fromEntries((c.conflicts ?? []).map((p) => [p.id, p.initial ?? p.keys[0]])),
@@ -133,8 +134,7 @@ function main(argv) {
     fs.writeFileSync(path.join(result, SELECTION_NAME), JSON.stringify(proposedSelection(tmp), null, 2) + '\n');
     const bad = composeRules(tmp, result);
     if (bad) return stop(1, `見本の結果を組み立てられない(${bad})。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
-    write(out, result, tmp, '2026-12-04');
-    fs.copyFileSync(path.join(tmp, RECORD_NAME), path.join(out, RECORD_NAME));
+    write(out, result, tmp, '2026-12-04', { apply: true });
   } catch (e) {
     return stop(1, `見本の決定を作れない(${String(e?.reason ?? e?.message ?? e).split('\n')[0]})。`, '見本のフォルダに書けるかを確かめてから、もう一度実行する。');
   } finally {
