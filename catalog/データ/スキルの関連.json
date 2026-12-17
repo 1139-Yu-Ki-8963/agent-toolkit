@@ -1308,6 +1308,18 @@
    "required": false,
    "oneOf": null,
    "evidence": "testing-ui-with-worst-case-data/references/記入の書き方.md:36 「「ユーザーが次にすること」を「setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する」とする」"
+  },
+  {
+   "id": "R-109",
+   "from": "designing-black-box-test-cases",
+   "output": "テストケースの JSON",
+   "to": "setting-up-test-case-provisional-values",
+   "input": "テストケースの JSON のパス",
+   "path": "<出力先のフォルダ>/テストケース-<工程>.json",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": null,
+   "evidence": "setting-up-test-case-provisional-values/SKILL.md:24 「テストケースの JSON のパス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 聞き取る(step 2-2)」"
   }
  ]
 }

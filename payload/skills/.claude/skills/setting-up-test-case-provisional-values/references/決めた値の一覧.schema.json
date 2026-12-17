@@ -1,0 +1,61 @@
+{
+  "title": "決めた値の一覧.json の形",
+  "description": "一時フォルダに置く、今回の答えと前の回の決定から作った、決めた仮の値の一覧。今は決めない仮の番号を持つ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "決めた値",
+    "今は決めない"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "決めた値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "仮の番号",
+          "決めた値",
+          "決めた人",
+          "決めた日",
+          "由来"
+        ],
+        "properties": {
+          "仮の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "決めた値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた人": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "由来": {
+            "enum": [
+              "今回の答え",
+              "前の回の決定"
+            ]
+          }
+        }
+      }
+    },
+    "今は決めない": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

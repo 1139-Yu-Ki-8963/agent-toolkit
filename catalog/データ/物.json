@@ -32,6 +32,7 @@
     {"id":"designing-experience-based-test-cases","kind":"スキル","src":"自作","ja":"経験ベースのテストケースを作る","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る"]},
     {"id":"testing-ui-with-worst-case-data","kind":"スキル","src":"自作","ja":"最悪のデータで画面の崩れを見る","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","記録"]},
     {"id":"setting-up-e2e-test-harness","kind":"スキル","src":"自作","ja":"E2E テストを実行する仕組みを作る","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る"]},
+    {"id":"setting-up-test-case-provisional-values","kind":"スキル","src":"自作","ja":"テストケースの仮に決めた点を使う人と決める","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
     {"id":"setting-up-e2e-test-data","kind":"スキル","src":"自作","ja":"E2E テストのテストデータを計画する","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
     {"id":"automating-e2e-test-execution","kind":"スキル","src":"自作","ja":"E2E テストを全行流す","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["実装","流す","直す","記録"]}
   ]

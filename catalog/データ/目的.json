@@ -33,6 +33,7 @@
           "line": "利用者のファイルと実行の仕組みとテストデータを用意し、テストケースの全行を E2E テストで流す。",
           "folder": "skills",
           "flow": [
+            "setting-up-test-case-provisional-values",
             "generating-e2e-users-template",
             {
               "human": "users.env にパスワードを入れる",

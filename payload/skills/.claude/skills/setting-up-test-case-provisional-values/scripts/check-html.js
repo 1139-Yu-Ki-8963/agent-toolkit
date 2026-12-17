@@ -1,0 +1,230 @@
+#!/usr/bin/env node
+// 目的: render-html.js が書いたテスト仕様書の HTML が、元のテストケースの JSON と件数と並びで合い、リンクの先があり、幅 375px と 1280px で横にはみ出さないかを確かめる。
+// 引数: <テストケースの JSON のパス> <HTML のパス> [--screens <画像を書くフォルダ>]
+// 読むもの: 引数の JSON と HTML
+// 書くもの: --screens を指定したときの画面の画像
+// 終了コード: 0 は問題なし。1 は問題あり(標準出力に 1 行 1 件)。2 は呼び出しの誤り。3 は Playwright がない。4 は JSON か HTML を読めないか、形が違う、または画像を書けない。5 はブラウザを起動できない。6 は時間切れかブラウザの停止
+//
+// 確かめること
+// 1. 集計の箱の件数と割合、絞り込みのボタンの件数付きの表示、一覧の行の数と列の数、モーダルの中身の数が、JSON と同じか
+// 2. サイドバーの項目の件数と、各画面の表の行の数が、JSON の節と同じか
+// 3. ページ内のリンク(#...)の先があるか
+// 4. 見える文(ページとモーダルの innerText)にバッククォートの字がないか
+// 5. モーダルの頭が、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境の順に並び、# の URL から直に開けるか
+// 6. 幅 375px と 1280px で、サイドバーの項目ごとの画面とモーダルが横にはみ出さず、高さが 20,000px を超えないか
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { validate } = require('./check-test-cases-json.js');
+
+const WIDTHS = [375, 1280];
+const MAX_HEIGHT = 20000; // 開いたときのままの画面の高さの上限
+const STEP_MS = +process.env.CHECK_HTML_STEP_MS || 60000; // 開く、切り替える、測る、撮るの 1 回ごとの時間の上限(テストでは環境変数で小さくする)
+const PW_MS = STEP_MS + 5000; // Playwright の上限は、within より後に切れるようにする(止まった画面を、within の文で返すため)
+const RESULTS = ['合格', '不合格', '保留', '実行前'];
+const args = process.argv.slice(2);
+if (!(args.length === 2 || (args.length === 4 && args[2] === '--screens'))) {
+  process.stderr.write('使い方: node check-html.js <テストケースの JSON のパス> <HTML のパス> [--screens <画像を書くフォルダ>]\n');
+  process.exit(2);
+}
+const [jsonPath, htmlPath] = args;
+const shots = args[3] || null;
+function fail(msg, code) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(code || 4); }
+class Timeout extends Error {}
+// 1 回の処理に上限を付ける(page.evaluate には Playwright の時間の上限がかからないため)
+const within = (what, pr) => { let t; return Promise.race([pr, new Promise((_, rej) => { t = setTimeout(() => rej(new Timeout(what)), STEP_MS); })]).finally(() => clearTimeout(t)); };
+let doc, html;
+try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')'); }
+try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')'); }
+const bad = validate(doc);
+if (bad.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている(' + bad[0] + ')');
+const problems = [];
+const cases = doc.テストケース, S = doc.節, stage = doc.工程;
+const tcHash = (id) => stage + '-' + id.toLowerCase();
+
+const pick = (id) => { const m = html.match(new RegExp('<script[^>]*id="' + id + '"[^>]*>([\\s\\S]*?)</script>')); if (!m) fail(htmlPath + ' に ' + id + ' の欄がない'); try { return JSON.parse(m[1]); } catch (e) { return fail(htmlPath + ' の ' + id + ' の欄を JSON として読めない'); } };
+const summary = pick('summary');
+const data = pick('data');
+if (JSON.stringify(data) !== JSON.stringify(doc)) problems.push('データ: HTML に埋めたデータが、JSON と違う');
+
+// ---------- 1. 集計の箱、絞り込みのボタン、一覧、モーダルの数 ----------
+const total = cases.length;
+const counts = Object.fromEntries(RESULTS.map((r) => [r, cases.filter((c) => c.結果.結果 === r).length]));
+const pct = (n, d) => (d === 0 ? 'なし' : Math.round((n / d) * 100) + '%');
+const done = counts.合格 + counts.不合格;
+if (summary.total !== total) problems.push('件数: summary の全件が ' + summary.total + ' 件で、JSON の ' + total + ' 件でない');
+for (const r of RESULTS) if (!summary.counts || summary.counts[r] !== counts[r]) problems.push('件数: summary の ' + r + ' が JSON の ' + counts[r] + ' 件でない');
+const statBox = (label) => (html.match(new RegExp('<div class="kpi" data-stat="' + label + '">([\\s\\S]*?)</div></div>')) || [null, null])[1];
+const statText = (label) => { const b = statBox(label); return b ? b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : null; };
+const wantStat = { 全件: total + ' 件 全件の ' + pct(total, total), 消化率: pct(done, total) + ' ' + done + ' / ' + total + ' 件', 合格率: pct(counts.合格, done) + ' ' + counts.合格 + ' / ' + done + ' 件' };
+for (const r of RESULTS) wantStat[r] = counts[r] + ' 件 全件の ' + pct(counts[r], total);
+for (const [label, want] of Object.entries(wantStat)) {
+  const got = statText(label);
+  if (got === null) problems.push('集計: 箱「' + label + '」がない');
+  else if (!got.endsWith(want) || !got.startsWith(label)) problems.push('集計: 箱「' + label + '」が「' + got + '」で、JSON から求めた「' + want + '」でない');
+}
+for (const [f, n] of [['すべて', total]].concat(RESULTS.map((r) => [r, counts[r]]))) {
+  if (!html.includes('data-f="' + f + '" aria-pressed="' + (f === 'すべて') + '">' + f + ' ' + n + '</button>')) problems.push('絞り込み: ボタン「' + f + ' ' + n + '」がない');
+}
+const listPart = (html.match(/<table[^>]*data-sec="一覧"[\s\S]*?<\/table>/) || [''])[0];
+const rowHtml = listPart.match(/<tr class="tc-row"[\s\S]*?<\/tr>/g) || [];
+if (rowHtml.length !== total) problems.push('件数: 一覧の行が ' + rowHtml.length + ' 行で、JSON の ' + total + ' 件でない');
+rowHtml.forEach((r, i) => {
+  const n = (r.match(/<td/g) || []).length;
+  if (n !== 5) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + n + ' 列で、5 列(ID、確かめること、結果、実施日、実施者)でない');
+  if (cases[i] && !r.includes('<a class="mono" href="#' + tcHash(cases[i].ID) + '">')) problems.push('並び: 一覧の ' + (i + 1) + ' 行目の ID が、JSON の ' + (cases[i] && cases[i].ID) + ' のリンクでない');
+});
+const heads = (listPart.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
+if (heads !== ',ID,確かめること,結果,実施日,実施者,') problems.push('列: 一覧の見出しが「' + heads + '」で、ID、確かめること、結果、実施日、実施者でない');
+const tmpl = (html.match(/<template id="[^"]+" class="tc">/g) || []).length;
+if (tmpl !== total) problems.push('件数: モーダルの中身が ' + tmpl + ' 個で、JSON の ' + total + ' 件でない');
+
+// ---------- 2. サイドバーの項目の件数と、各画面の表の行の数 ----------
+const itemN = (v) => { const m = html.match(new RegExp('<a class="item[^"]*" href="#' + v + '"[^>]*data-n="(\\d+)"')); return m ? +m[1] : null; };
+const viewHtml = (v) => (html.match(new RegExp('<section class="view" id="' + v + '-' + stage + '"[\\s\\S]*?</section>')) || [''])[0];
+const trRows = (v) => (viewHtml(v).match(/<tbody>[\s\S]*?<\/tbody>/) || [''])[0].split('<tr').length - 1;
+const wantItems = { cases: total, tmp: S.仮に決めた点.length, gaps: S.足りない箇所.length, trace: S.トレーサビリティ.filter((x) => x.扱い === '決まりを挙げた').length, heads: S.見出しの分け方.length, ['findings-' + stage]: S.テストベースへの指摘.length };
+for (const [v, n] of Object.entries(wantItems)) {
+  const got = itemN(v === 'cases' || v === 'tmp' || v === 'gaps' || v === 'trace' || v === 'heads' ? v + '-' + stage : v);
+  if (got !== n) problems.push('件数: サイドバーの項目「' + v + '」が ' + got + ' で、JSON の ' + n + ' 件でない');
+}
+// このスキルの写しだけが、designing-black-box-test-cases の同名ファイルと違う字を持つ。画面「仮に決めた点」は、決めた仮があるときに表が 2 つになるので、tbody のすべての行を合計して数える。
+const trRowsAll = (v) => (viewHtml(v).match(/<tbody>[\s\S]*?<\/tbody>/g) || []).reduce((n, b) => n + b.split('<tr').length - 1, 0);
+if (trRowsAll('tmp') !== S.仮に決めた点.length) problems.push('件数: 画面「仮に決めた点」の表が ' + trRowsAll('tmp') + ' 行で、JSON の ' + S.仮に決めた点.length + ' 件でない');
+if (S.足りない箇所.length && trRows('gaps') !== S.足りない箇所.length) problems.push('件数: 画面「足りない箇所」の表が ' + trRows('gaps') + ' 行で、JSON の ' + S.足りない箇所.length + ' 件でない');
+const frowN = (html.match(/<details class="frow"/g) || []).length;
+if (frowN !== S.テストベースへの指摘.length) problems.push('件数: 指摘が ' + frowN + ' 件で、JSON の ' + S.テストベースへの指摘.length + ' 件でない');
+for (const f of S.テストベースへの指摘) if (!html.includes('id="指摘-' + f.番号 + '"')) problems.push('件数: 指摘-' + f.番号 + ' の表示がない');
+const secs = { 網羅: S.網羅.length, トレーサビリティ: S.トレーサビリティ.length, テスト技法の選定: S.テスト技法の選定.length, 仮に決めた点: S.仮に決めた点.length, 足りない箇所: S.足りない箇所.length, テストしない範囲: S.テストしない範囲.length, '読んだ範囲-ファイル': S.読んだ範囲.ファイル.length, '読んだ範囲-候補': S.読んだ範囲.候補.length, 見出しの分け方: S.見出しの分け方.length, 指摘: S.テストベースへの指摘.length };
+for (const [k, v] of Object.entries(secs)) if (summary.sections && summary.sections[k] !== v) problems.push('件数: summary の ' + k + ' が JSON の ' + v + ' 件でない');
+
+// ---------- 3. リンクの先 ----------
+const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+const caseIds = new Set(cases.map((c) => c.ID));
+for (const m of html.matchAll(/href="#([^"]*)"/g)) {
+  const t = m[1];
+  if (!t || ids.has(t) || caseIds.has(t) || /^who-/.test(t) || /^findings(-|$)/.test(t)) continue;
+  problems.push('リンク: #' + t + ' の先がない');
+}
+// 見える文のバッククォートは、文のデータを描いた生の HTML(データの JSON を除く)でも見る
+const visibleRaw = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+if (visibleRaw.includes('`')) problems.push('バッククォート: HTML の本文に、バッククォートの字が残っている');
+
+// ---------- 4〜6. ブラウザで測る ----------
+function loadPlaywright() {
+  try { return require(path.join(__dirname, '..', '.tools', 'node_modules', 'playwright')); } catch (e) { try { return require('playwright'); } catch (e2) { /* 次を試す */ } }
+  try { return require('playwright-core'); } catch (e) { /* 次を試す */ }
+  try { return require(path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright')); } catch (e) { try { return require(path.join(process.env.APPDATA || '', 'npm', 'node_modules', 'playwright')); } catch (e2) { return null; } }
+}
+const pw = loadPlaywright();
+if (!pw) {
+  process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright か playwright-core の置き場を入れるか、このスキルの .tools/ に playwright を入れる(SKILL.md の前提ツール))\n');
+  process.exit(3);
+}
+(async () => {
+  let browser;
+  try { browser = await within('ブラウザの起動', pw.chromium.launch({ timeout: PW_MS })); } catch (e) {
+    if (e instanceof Timeout || e.name === 'TimeoutError') fail('ブラウザの起動が時間切れ(1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
+    fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')。サンドボックスの中なら、サンドボックスの外で 1 回流し直す', 5);
+  }
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  const url = 'file://' + path.resolve(htmlPath);
+  // 横に動く枠(overflow が auto か scroll の要素)の外の要素が、枠をはみ出さないかを測る
+  const measure = () => {
+    const out = [];
+    const scrollable = (e) => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
+    document.querySelectorAll('.page *, dialog[open] *').forEach((e) => {
+      if (!e.getClientRects().length) return;
+      for (let p = e.parentElement; p; p = p.parentElement) { if (p.tagName === 'DIALOG') break; if (scrollable(p)) return; }
+      if (scrollable(e)) return;
+      if (getComputedStyle(e).textOverflow === 'ellipsis') return; // 指摘の一覧の行は、押すと全文を開くので、1 行に収めて省略の印を出す
+      if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) out.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ')[0] : '')) + ' ' + e.scrollWidth + 'px>' + e.clientWidth + 'px');
+    });
+    const d = document.querySelector('dialog[open]');
+    return { page: document.documentElement.scrollWidth, view: innerWidth, height: document.documentElement.scrollHeight, bad: out.slice(0, 5), more: Math.max(0, out.length - 5), dialogOpen: !!d, dialogOver: d ? d.scrollWidth - d.clientWidth : 0 };
+  };
+  // モーダルの頭の並びと、見える文のバッククォートを調べる
+  const headCheck = () => {
+    const q = (s) => document.querySelector('#mbody ' + s);
+    const order = ['.m-id', '.m-title', '.m-target', '.m-result', '.m-date', '.m-who', '.m-env'].map(q);
+    if (order.some((e) => !e)) return { missing: true };
+    const inOrder = order.every((e, i) => i === 0 || (order[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const tools = q('.mtools');
+    const row = q('.mobj').getBoundingClientRect(), body = document.getElementById('mbody'), bs = getComputedStyle(body), inner = body.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight);
+    const oneLine = ['.m-result', '.m-date', '.m-who', '.m-env'].map((k) => { const e = q(k); const lh = parseFloat(getComputedStyle(e).lineHeight) || 24; return e.getBoundingClientRect().height <= lh * 1.5; });
+    return { objectFull: row.width >= inner - 1, oneLine, inOrder, id: q('.m-id').textContent, title: q('.m-title').textContent, resultText: q('.m-result').textContent.trim().replace(/実行していない$/, ''), date: q('.m-date').textContent.trim(), who: q('.m-who').textContent.trim(), env: q('.m-env').textContent.trim(), titleTag: q('.m-title').tagName, tools: !!tools && tools.querySelectorAll('button').length === 4 || (!!tools && tools.querySelectorAll('button').length === 3), backtick: document.getElementById('tcdlg').innerText.includes('`') };
+  };
+  const views = [...html.matchAll(/<a class="item[^"]*" href="#([^"]+)"/g)].map((m) => m[1]);
+  for (const w of WIDTHS) {
+    const page = await within(w + 'px の画面を作る', browser.newPage({ viewport: { width: w, height: 900 } }));
+    page.setDefaultTimeout(PW_MS);
+    await within(w + 'px で開く', page.goto(url));
+    const report = (label, r) => {
+      if (r.height > MAX_HEIGHT) problems.push('高さ: ' + w + 'px の ' + label + ' で、画面の高さが ' + r.height + 'px あり、' + MAX_HEIGHT + 'px を超える');
+      if (r.page > r.view) problems.push('幅: ' + w + 'px の ' + label + ' で、ページの幅が ' + r.page + 'px あり、画面の幅 ' + r.view + 'px を超える');
+      r.bad.forEach((b) => problems.push('幅: ' + w + 'px の ' + label + ' で、' + b + ' がはみ出す'));
+      if (r.more) problems.push('幅: ' + w + 'px の ' + label + ' で、ほかに ' + r.more + ' 個がはみ出す');
+      if (r.dialogOver > 1) problems.push('幅: ' + w + 'px の ' + label + ' で、モーダルが横に ' + r.dialogOver + 'px はみ出す');
+    };
+    // サイドバーの項目ごとの画面を開いて測る
+    for (const v of views) {
+      await within(w + 'px で #' + v + ' を開く', page.evaluate((v) => { location.hash = v; }, v));
+      await page.waitForTimeout(30);
+      const r = await within(w + 'px の #' + v + ' を測る', page.evaluate(measure));
+      report('画面「' + v + '」', r);
+      const txt = await within(w + 'px の #' + v + ' の文を読む', page.evaluate(() => document.body.innerText));
+      if (txt.includes('`')) problems.push('バッククォート: ' + w + 'px の画面「' + v + '」の見える文に、バッククォートの字が出る');
+    }
+    await page.evaluate((v) => { location.hash = v; }, 'cases-' + stage);
+    await page.waitForTimeout(30);
+    const rPage = await within(w + 'px のページを測る', page.evaluate(measure));
+    if (shots) await within(w + 'px のページを撮る', page.screenshot({ path: path.join(shots, 'ページ-' + w + '.png'), fullPage: rPage.height <= MAX_HEIGHT, timeout: PW_MS }));
+    // 絞り込みのボタンが、行を件数どおりに絞るか
+    for (const f of ['すべて'].concat(RESULTS)) {
+      const n = await within(w + 'px で「' + f + '」に絞る', page.evaluate((f) => { document.querySelector('.filters .fbtn[data-f="' + f + '"]').click(); return [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length; }, f));
+      const want = f === 'すべて' ? total : counts[f];
+      if (n !== want) problems.push('絞り込み: ' + w + 'px で「' + f + '」を押すと ' + n + ' 行が出て、件数の ' + want + ' 行でない');
+    }
+    await page.evaluate(() => document.querySelector('.filters .fbtn[data-f="すべて"]').click());
+    // テストケースを 1 件ずつ、# の URL から直に開く
+    for (const c of cases) {
+      await within(w + 'px で ' + c.ID + ' を開く', page.evaluate((id) => { location.hash = id; }, c.ID));
+      await page.waitForTimeout(30);
+      const h = await within(w + 'px の ' + c.ID + ' の頭を測る', page.evaluate(headCheck));
+      if (h.missing) { problems.push('モーダル: ' + w + 'px で ' + c.ID + ' を # から開けないか、頭に ID、確かめること、対象、結果の札、実施日、実施者、実施した環境のどれかがない'); continue; }
+      if (!h.inOrder) problems.push('モーダル: ' + c.ID + ' の頭が、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境の順でない');
+      if (h.id !== c.ID) problems.push('モーダル: ' + c.ID + ' を開くと ID が「' + h.id + '」になる');
+      if (h.title !== c.確かめること.replace(/`/g, '')) problems.push('モーダル: ' + c.ID + ' の題が「' + h.title + '」で、JSON の確かめることでない');
+      if (h.resultText !== c.結果.結果) problems.push('モーダル: ' + c.ID + ' の結果の札が「' + h.resultText + '」で、JSON の「' + c.結果.結果 + '」でない');
+      const wantEnv = (c.結果.実施した環境 || '').replace(/\s*\/\s*e2e.*$/, '').trim() || (c.結果.結果 === '合格' || c.結果.結果 === '不合格' ? '記録なし' : '');
+      if (h.date !== (c.結果.実施日 || '') || h.who !== (c.結果.実施者 || '') || h.env !== wantEnv) problems.push('モーダル: ' + c.ID + ' の実施日、実施者、ブラウザが JSON と違う(実行前の行は空にする)');
+      if (!h.objectFull) problems.push('モーダル: ' + w + 'px の ' + c.ID + ' で、2 段目の対象が、モーダルの横幅いっぱいの幅を持たない');
+      if (!h.oneLine.every(Boolean)) problems.push('モーダル: ' + w + 'px の ' + c.ID + ' で、3 段目の結果、実施日、実施者、ブラウザのどれかが 1 行で出ない');
+      if (h.titleTag !== 'H2') problems.push('モーダル: ' + c.ID + ' の確かめることが見出しでない');
+      if (!h.tools) problems.push('モーダル: ' + c.ID + ' の頭の右に、前へ、次へ、閉じるの道具がない');
+      if (h.backtick) problems.push('バッククォート: ' + c.ID + ' のモーダルの見える文に、バッククォートの字が出る');
+      const holdBox = await page.evaluate(() => !!document.querySelector('#mbody [data-box="hold"]'));
+      if (c.結果.結果 === '保留' && !holdBox) problems.push('モーダル: 保留の ' + c.ID + ' に、保留の箱がない');
+      const stepRows = await page.evaluate(() => document.querySelectorAll('#mbody table.steps tbody tr').length);
+      if (stepRows !== c.手順.length) problems.push('件数: ' + c.ID + ' の手順の表が ' + stepRows + ' 行で、JSON の ' + c.手順.length + ' 行でない');
+      report(c.ID + ' のモーダル', await within(w + 'px の ' + c.ID + ' を測る', page.evaluate(measure)));
+      if (shots && c === cases[0]) await within(w + 'px のモーダルを撮る', page.screenshot({ path: path.join(shots, 'モーダル-' + w + '.png'), timeout: PW_MS }));
+    }
+    // Esc で閉じるか
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    const closed = await page.evaluate(() => !!document.querySelector('dialog[open]'));
+    if (closed) problems.push('モーダル: ' + w + 'px で Esc を押しても、モーダルが閉じない');
+    await page.close();
+  }
+  await browser.close();
+  if (problems.length) { problems.forEach((p) => process.stdout.write(p + '\n')); process.exitCode = 1; return; }
+  process.stdout.write('問題なし: ' + htmlPath + '(テストケース ' + total + ' 件、幅 ' + WIDTHS.join('px と ') + 'px)\n');
+})().catch((e) => {
+  const msg = String(e.message).split('\n')[0];
+  if (e instanceof Timeout || e.name === 'TimeoutError') fail('時間切れ(' + msg + '。1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
+  if (/Target (crashed|closed)|Page crashed/.test(msg)) fail('ブラウザが途中で落ちた(' + msg + '。画面が重すぎるときに起こる)', 6);
+  if (e.code) fail('画像のフォルダか画像のファイルを書けない(' + e.code + ')', 4);
+  fail('ブラウザで開けない(' + msg + ')', 4);
+});

@@ -141,6 +141,20 @@
         "テスト仕様書.html"
       ]
     ],
+    "setting-up-test-case-provisional-values": [
+      [
+        "ファイル",
+        "テスト仕様書-<工程>-<番号>.html",
+        "決めた仮とまだ決まっていない仮を分けて出す仕様書",
+        "テスト仕様書.html"
+      ],
+      [
+        "チャット",
+        "仮を決めました",
+        "決めた件数と新しい版のパス",
+        "仮を決めました.txt"
+      ]
+    ],
     "designing-experience-based-test-cases": [
       [
         "ファイル",
