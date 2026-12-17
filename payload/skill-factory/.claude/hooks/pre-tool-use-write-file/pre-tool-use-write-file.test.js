@@ -65,3 +65,11 @@ test("blockUnguidedSkillWrite: output の設計の文書とテストの記録で
   assert.equal(run(home, path.join(home, "output", "foo", "tests", "2026-10-26-1500", "判定の記録.md")).code, 0);
   assert.equal(run(home, path.join(home, "output", "foo", "ui", "state.json")).code, 0);
 });
+
+test("blockUnguidedSkillWrite: guide.html で結果を返さない", () => {
+  const home = guardedHome();
+  assert.equal(run(home, path.join(home, "skills", "foo", "guide.html")).code, 0);
+  assert.equal(run(home, path.join(home, "skills", "foo", "references", "guide.html")).code, 2);
+  const out = outputHome();
+  assert.equal(run(out, path.join(out, "output", "foo", "guide.html")).code, 0);
+});

@@ -36,8 +36,8 @@ function detectUnguidedSkillChange(input) {
     const before = base.hashes[file] || "なし";
     const after = current[file] || "なし";
     if (before === after) continue;
-    // 守るファイルの一覧から外れ、ファイルが今もあるものは、前回の記録から消して、違反にしない
-    if (after === "なし" && fs.existsSync(file)) {
+    // 守る一覧から外れた生成物(guide.html)が今もあるときだけ、前回の記録から消して、違反にしない
+    if (after === "なし" && fs.existsSync(file) && guard.isGenerated(file)) {
       delete next.hashes[file];
       continue;
     }

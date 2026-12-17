@@ -204,3 +204,13 @@ test("detectUnguidedSkillChange: 前回の記録に guide.html があっても�
   assert.equal(r.code, 0);
   assert.equal(r.stderr, "");
 });
+
+test("detectUnguidedSkillChange: 守るファイルを . 始まりの名前に改名すると結果を返す", () => {
+  const home = guardedHome();
+  const id = sessionId();
+  assert.equal(run(home, id).code, 0);
+  fs.renameSync(path.join(home, "skills", "foo", "SKILL.md"), path.join(home, "skills", "foo", ".SKILL.md.bak"));
+  const r = run(home, id);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /skills\/foo\/SKILL\.md/);
+});

@@ -78,6 +78,11 @@ function kindOf(filePath) {
   return null;
 }
 
+// 守るスキルのフォルダの直下にある、生成物(guide.html)か
+function isGenerated(file) {
+  return GENERATED.includes(path.basename(file)) && guardedSkills().some((g) => path.dirname(file) === g.dir);
+}
+
 function readOrEmpty(file) {
   try {
     return fs.readFileSync(file, "utf8");
@@ -126,4 +131,4 @@ function relative(file) {
   return file.startsWith(OUTPUT_DIR + path.sep) ? path.relative(PROJECT, file) : path.relative(HOME, file);
 }
 
-module.exports = { WRITERS, guardedFiles, kindOf, allowed, hashOf, baselinePath, relative };
+module.exports = { WRITERS, guardedFiles, kindOf, isGenerated, allowed, hashOf, baselinePath, relative };
