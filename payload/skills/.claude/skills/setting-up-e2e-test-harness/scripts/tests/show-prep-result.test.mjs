@@ -56,11 +56,11 @@ test('users.env がないときの直し方と、--set の伏せ漏れを出す'
 
 test('前の形の一式と古い名前のファイルの移す手順を、それぞれの括弧で出し、前のパスワードのファイルの行は前の形の一式のときだけ出す', () => {
   const tmp = make({ 準備の検査のコマンドの終了コード: checks, 利用者の確かめの結果: { usersFile: 'ある', excluded: [], problems: [] } });
-  const both = JSON.stringify({ 前の形の一式: 'ある', 古い名前のファイル: 'ある', 移す手順: ['準備情報.json を info/準備情報.json に移す', 'info/記録-土台.md を info/記録.md に移す'] });
+  const both = JSON.stringify({ 前の形の一式: 'ある', 古い名前のファイル: 'ある', 移す手順: ['準備情報.json を info/準備情報.json に移す', 'info/記録-土台.md を info/記録.json に移す'] });
   const r = run(tmp, '--set', `前の形の一式の移す手順=${both}`);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^- 移す手順: 準備情報\.json を info\/準備情報\.json に移す\(ユーザーが移す。このスキルは、前の形のファイルを/m);
-  assert.match(r.stdout, /^- 移す手順: info\/記録-土台\.md を info\/記録\.md に移す\(ユーザーが移す。このスキルは、古い名前のファイルを/m);
+  assert.match(r.stdout, /^- 移す手順: info\/記録-土台\.md を info\/記録\.json に移す\(ユーザーが移す。このスキルは、古い名前のファイルを/m);
   assert.match(r.stdout, /^- 前のパスワードのファイル: /m);
   const only = JSON.stringify({ 前の形の一式: 'ない', 古い名前のファイル: 'ある', 移す手順: ['lib/準備の確かめ-土台.e2e.ts を lib/準備の確かめ.e2e.ts に移す'] });
   const o = run(tmp, '--set', `前の形の一式の移す手順=${only}`);

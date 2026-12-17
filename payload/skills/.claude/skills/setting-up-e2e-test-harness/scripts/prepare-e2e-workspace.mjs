@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 作業のフォルダの用意の書く先(作業のフォルダ work/.e2e/、git の除外のファイル、前の突き合わせの写し、記録)を集め、今の中身と比べる。--write のときは、比べた結果が「同じ」でない書く先だけを書く
 // 引数: <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの md のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...](「=」を 2 つ持つ引数を時刻の引数とし、時刻でない引数が 4 つのときだけ工程を持つ形とする)
-// 読むもの: このスクリプトと同じフォルダの find-legacy-kit.mjs と prepare-e2e-folder.mjs が読むもの、1 つ上の assets/記録の初め.md、<アプリのリポジトリのパス>/e2e/cases/<工程>/記録.md か(工程がないときは)e2e/info/記録.md、git のコマンドの出力
+// 読むもの: このスクリプトと同じフォルダの find-legacy-kit.mjs と prepare-e2e-folder.mjs が読むもの、1 つ上の assets/記録の初め.json、<アプリのリポジトリのパス>/e2e/info/記録.json、git のコマンドの出力
 // 書くもの: --compare のときはなし。--write のときは、prepare-e2e-folder.mjs --only が書く e2e/work/.e2e/、git の除外のファイルの追加する行、前の突き合わせの写し、記録。どちらも、書く先の一覧と比べた結果の JSON を標準出力に出し、中止するときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す
 // 終了コード: --compare は、0 は書く先がすべて「同じ」、4 は「違う」か「ない」の書く先がある。--write は、0 は書けた。1 は中止(見分けられない、比べられない、書けない)。2 は呼び出しの誤り
 // 前の形の一式と古い名前のファイル(assets/e2e-layout.json の renamed の from)は、止めずに、find-legacy-kit.mjs が出す移す手順を、出力の JSON の欄「移す手順」に入れる。
@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { validateRecordFile } from './check-sort-record-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [mode, ...rest] = process.argv.slice(2);
@@ -53,12 +54,17 @@ const addLines = cout.filter((l) => l.startsWith('追加する行: ')).map((l) =
 const names = ['work', 'exclude', 'prev'];
 const results = cout.filter((l) => /^(同じ|違う|ない): /.test(l)).map((l, i) => { const [, r, p] = l.match(/^(同じ|違う|ない): (.*)$/); return { 書く先の名前: names[i], 結果: r, パス: p }; });
 
-// 記録の初めの中身は、このスキルの assets/記録の初め.md の山かっこを依頼の値と phase の時刻で埋めたもの(工程を持たない記録の初めは、工程と md と読まなかった範囲の山かっこを持たないので、置き換えは何も変えない)
-const recordPath = stage === undefined ? path.join(e2e, 'info', '記録.md') : path.join(e2e, 'cases', stage, '記録.md');
-const rows = times.map((t) => { const [n, s, e] = t.split('='); return `| ${n} | ${s} | ${e} |\n`; }).join('');
-const record = fs.readFileSync(path.join(here, '..', 'assets', '記録の初め.md'), 'utf8')
-  .replace('<工程>', () => stage ?? '<工程>').replace('<テストケースの md のパス>', () => mdPath ?? '<テストケースの md のパス>').replace('<アプリのリポジトリのパス>', () => appPath)
-  .replace('<読まなかった範囲>', () => unread ?? '<読まなかった範囲>').replace('<時刻の行>\n', () => rows);
+// 記録の初めの中身は、このスキルの assets/記録の初め.json の時刻の行を phase の時刻で埋めたもの(時刻がないときは「なし」)。記録は工程を持たないので、いつも e2e/info/記録.json に書き、書く前に check-sort-record-json.mjs と同じ検査を通す
+const recordPath = path.join(e2e, 'info', '記録.json');
+const template = JSON.parse(fs.readFileSync(path.join(here, '..', 'assets', '記録の初め.json'), 'utf8'));
+const timeRows = times.length > 0 ? times.map((t) => { const [n, s, e] = t.split('='); return { 段: n, 始めた時刻: s, 終えた時刻: e }; }) : [{ 段: 'なし', 始めた時刻: 'なし', 終えた時刻: 'なし' }];
+const first = timeRows[0].始めた時刻;
+const section = template.節[0];
+section.手順ごとの時刻 = timeRows;
+section.実行したコマンド = section.実行したコマンド.map((c) => ({ ...c, 時刻: first, コマンド: c.コマンド.replace('<アプリのリポジトリのパス>', () => appPath).replace('<SKILL.md があるフォルダ>', () => path.resolve(here, '..')) }));
+const badRecord = validateRecordFile(template);
+if (badRecord.length > 0) abort(`記録の初めが記録の形に合わない(${badRecord.slice(0, 3).join('、')})。`, 'スキルの assets/記録の初め.json を直してから、もう一度依頼する。');
+const record = `${JSON.stringify(template, null, 2)}\n`;
 let recordNow = null;
 if (fs.existsSync(recordPath)) {
   try { recordNow = fs.readFileSync(recordPath, 'utf8'); } catch { abort(`${recordPath} を読めない。`, `${recordPath} の読み取りの権限を確かめてから、もう一度依頼する。`); }

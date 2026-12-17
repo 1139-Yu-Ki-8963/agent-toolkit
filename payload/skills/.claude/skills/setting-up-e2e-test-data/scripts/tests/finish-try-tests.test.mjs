@@ -25,7 +25,7 @@ const setup = (name) => {
   const e2e = path.join(tmp, name, 'e2e');
   fs.mkdirSync(path.join(e2e, 'cases', '結合'), { recursive: true });
   fs.writeFileSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts'), TRY);
-  fs.writeFileSync(path.join(e2e, 'cases', '結合', '記録.md'), '# 記録\n');
+  fs.writeFileSync(path.join(e2e, 'cases', '結合', '記録.json'), '{}\n');
   return e2e;
 };
 const tryFile = (e2e) => path.join(e2e, 'work', '.e2e', 'try-files', '試し-TC-001.e2e.ts');
@@ -37,7 +37,7 @@ test('全件を実行し、件数を写し、import のパスの頭を直して 
   assert.equal(fs.readFileSync(tryFile(e2e), 'utf8'), MOVED);
   assert.equal(fs.readFileSync(path.join(e2e, 'work', 'results', 'try', 'counts.json'), 'utf8'), '{"startedAt":"t"}');
   assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts')), false);
-  assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '記録.md')), true);
+  assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '記録.json')), true);
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.比べた結果, [{ パス: 'work/.e2e/try-files/試し-TC-001.e2e.ts', 結果: 'ない' }]);
 });

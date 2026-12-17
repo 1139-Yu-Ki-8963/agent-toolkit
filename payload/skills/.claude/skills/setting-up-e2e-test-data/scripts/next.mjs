@@ -190,9 +190,7 @@ export const STEPS = {
   },
   '3-3': {
     script: 'prepare-e2e-workspace.mjs',
-    args: (c) => ['--write', c.app, c.stage, c.need('テストケースの JSON のパス'),
-      c.values['読まなかった範囲'] ?? (() => { const r = makeSurveyRange(c); if (r === undefined) throw needValue('読まなかった範囲'); return r; })(),
-      `phase 2 入力の確定=${c.need('phase 2 を始めた時刻')}=${c.need('phase 2 を終えた時刻')}`],
+    args: (c) => ['--write', c.app, c.stage],
     read: (c, r, j) => { for (const x of j?.[RESULTS] ?? []) c.merge(x.パス, x.結果, x.この実行で書いた === true); },
     next: { 0: '4-1' },
   },
@@ -419,14 +417,6 @@ export const STEPS = {
   },
 };
 
-// 調べた結果.json の欄「読まなかった範囲」(配列のときは読点で並べる)
-function makeSurveyRange(c) {
-  const p = c.tmpFile('調べた結果.json');
-  if (!fs.existsSync(p)) return undefined;
-  const v = readJson(p)['読まなかった範囲'];
-  if (v === undefined || v === null) return undefined;
-  return Array.isArray(v) ? (v.length ? v.join('、') : 'なし') : String(v);
-}
 // 「書く先の比べた結果」で「この実行で書いた」の印を持つパスに --written を付ける
 function writtenFlags(c, keys, absolute) {
   const done = c.writtenKeys();

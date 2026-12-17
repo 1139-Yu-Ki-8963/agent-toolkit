@@ -139,9 +139,9 @@ test('足りない値は、終了コード 2 で、値の名前と --set の渡�
   let r = run(c, '7-16');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /足りない値: アプリのリポジトリのパス。渡し方: --set アプリのリポジトリのパス=<値>/);
-  r = run(c, '3-3', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '工程=結合');
+  r = run(c, '3-3', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /--set テストケースの JSON のパス=/);
+  assert.match(r.stderr, /--set 工程=/);
   r = run(c, '8-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--set いま処理している落ちた試しの trace.md のパス=/);
@@ -270,11 +270,11 @@ test('--set 書く先の比べた結果に加える は、置き換えずにパ�
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: {}, written: [], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
-  writeTmp(c, '進め役の値.json', { 書く先の比べた結果: { 'cases/結合/記録.md': { 結果: '違う', この実行で書いた: true } } });
+  writeTmp(c, '進め役の値.json', { 書く先の比べた結果: { 'cases/結合/記録.json': { 結果: '違う', この実行で書いた: true } } });
   const r = run(c, '7-1', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '書く先の比べた結果に加える={"info/準備情報.json":"この実行で書いた","package.json":"同じ"}');
   assert.equal(r.status, 0, r.stderr);
   const v = values(c)['書く先の比べた結果'];
-  assert.equal(v['cases/結合/記録.md'].この実行で書いた, true);
+  assert.equal(v['cases/結合/記録.json'].この実行で書いた, true);
   assert.equal(v['info/準備情報.json'].この実行で書いた, true);
   assert.equal(v['package.json'].結果, '同じ');
   assert.equal(values(c)['書く先の比べた結果に加える'], undefined);

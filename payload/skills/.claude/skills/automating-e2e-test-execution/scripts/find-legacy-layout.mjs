@@ -42,7 +42,7 @@ const fill = (to, names, got) => names.reduce((x, n, i) => x.split(n).join(got[i
 // tests/ の 試し-<ID>.e2e.* は、試しの間だけのファイルで、移す表に当たらないので数えない。
 const AUX = '<補助の設定ファイル>';
 const rows = layout.legacy.map((r, at) => ({ ...r, at, ...patternOf(r.from) })).filter((r) => r.from !== AUX);
-// 工程によらない前の記録のファイル(定義の legacy の、info/記録.md へ移す行)を 記録-<工程>.md より先に当て、工程によらない前の準備の確かめのファイル(lib/準備の確かめ.e2e.ts へ移す行)を tests/準備の確かめ-<工程>.e2e.ts より先に当て、tests/準備の確かめ-<工程>.e2e.ts を tests/<工程>-<ID>.e2e.ts より先に当てる。
+// 工程によらない前の記録のファイル(定義の legacy の、info/記録.json へ移す行)を 記録-<工程>.md より先に当て、工程によらない前の準備の確かめのファイル(lib/準備の確かめ.e2e.ts へ移す行)を tests/準備の確かめ-<工程>.e2e.ts より先に当て、tests/準備の確かめ-<工程>.e2e.ts を tests/<工程>-<ID>.e2e.ts より先に当てる。
 rows.sort((a, b) => a.names.length - b.names.length || b.from.length - a.from.length);
 const list = (d) => { try { return fs.readdirSync(d === '' ? '.' : d); } catch { return []; } };
 const used = new Set();

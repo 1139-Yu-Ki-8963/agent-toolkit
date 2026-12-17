@@ -77,6 +77,8 @@ test('記録: 欄の抜けと決まった欄の外の欄と空の値と空の配
   s = clone(ok); delete s.節;
   assert.match(validateRecordFile(s).join('\n'), /節: /);
   assert.deepEqual(validateRecordFile({ 工程: '結合', 節: [] }), []);
+  assert.deepEqual(validateRecordFile({ 工程: 'なし', 節: [] }), []);
+  assert.match(validateSort({ 工程: 'なし', 行: [] }).join('\n'), /工程: 決まった値/);
 });
 
 test('CLI: 外れは標準エラーに出して 1、読めない JSON は 1、引数の誤りは 2', () => {

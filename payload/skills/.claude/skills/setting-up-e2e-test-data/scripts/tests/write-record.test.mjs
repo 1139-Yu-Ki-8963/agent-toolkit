@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: write-record.mjs が、記録の下書きの見出しと 4 つの節を確かめ、記録のパスが「ない」「同じ」「違う」のときに正しく書くか書かないかと、終了コード 0、1、2 を確かめる
+// 目的: write-record.mjs が、記録の節 1 つの JSON の形を確かめ、記録.json が「ない」「違う」「同じ」のときに、前の節を残して末尾に追加して書くか書かないかと、終了コード 0、1、2 を確かめ、書いた記録.json が check-sort-record-json.mjs と validateRecord を通ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-record.mjs
+// 読むもの: 1 つ上の write-record.mjs と check-sort-record-json.mjs、2 つ上の samples/記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -11,59 +11,78 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateRecordFile } from '../check-sort-record-json.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-record.mjs');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'write-record.mjs');
+const checker = path.join(here, '..', 'check-sort-record-json.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-record-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
-const body = (p, extra = '') => `# ${p === undefined ? 'E2E テストを実行する仕組み' : p}の記録\n\n## 手順ごとの時刻\n\n## 実行したコマンド\n\n## 判定\n\n## 手順書で進められなかった点\n${extra}`;
+const sample = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'samples', '記録.json'), 'utf8'));
+const section = (cmd = 'node x') => ({ ...sample.節[0], 実行したコマンド: [{ 時刻: '10:02', コマンド: cmd, サンドボックスの中か外か: '中', 終了コード: '0' }] });
 const e2e = path.join(tmp, 'e2e');
-fs.mkdirSync(path.join(e2e, 'cases', '結合'), { recursive: true });
+const target = path.join(e2e, 'cases', '結合', '記録.json');
+const put = (name, obj) => { const f = path.join(tmp, name); fs.writeFileSync(f, JSON.stringify(obj)); return f; };
 
-test('工程を渡した記録が、ないときは書き、同じときは書かず、違うときは書き直す', () => {
-  const draft = path.join(tmp, '記録.md');
-  const target = path.join(e2e, 'cases', '結合', '記録.md');
-  fs.writeFileSync(draft, body('結合'));
-  let r = run(draft, e2e, '結合');
+test('記録.json がないときは作り、違う節は末尾に追加し、同じ節は書かない', () => {
+  let r = run(put('a.json', section('node a')), e2e, '結合');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), `ない: ${target}`);
-  assert.equal(fs.readFileSync(target, 'utf8'), body('結合'));
-  const before = fs.statSync(target).mtimeMs;
-  r = run(draft, e2e, '結合');
-  assert.equal(r.stdout.trim(), `同じ: ${target}`);
-  assert.equal(fs.statSync(target).mtimeMs, before);
-  fs.writeFileSync(draft, body('結合', '| x | y | z |\n'));
-  r = run(draft, e2e, '結合');
+  r = run(put('b.json', section('node b')), e2e, '結合');
   assert.equal(r.stdout.trim(), `違う: ${target}`);
-  assert.equal(fs.readFileSync(target, 'utf8'), body('結合', '| x | y | z |\n'));
+  r = run(put('b2.json', section('node b')), e2e, '結合');
+  assert.equal(r.stdout.trim(), `同じ: ${target}`);
+  const rec = JSON.parse(fs.readFileSync(target, 'utf8'));
+  assert.equal(rec.工程, '結合');
+  assert.deepEqual(rec.節.map((s) => s.実行したコマンド[0].コマンド), ['node a', 'node b']);
+  assert.deepEqual(validateRecordFile(rec), []);
+  const c = spawnSync(process.execPath, [checker, '記録', target], { encoding: 'utf8' });
+  assert.equal(c.status, 0, c.stderr);
 });
 
-test('工程を渡さない記録は、見出し「E2E テストを実行する仕組みの記録」を求め、info/記録.md に書く', () => {
-  const draft = path.join(tmp, '仕組みの記録.md');
-  fs.writeFileSync(draft, body(undefined));
-  const r = run(draft, e2e);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout.trim(), `ない: ${path.join(e2e, 'info', '記録.md')}`);
-  assert.equal(fs.readFileSync(path.join(e2e, 'info', '記録.md'), 'utf8'), body(undefined));
-  fs.writeFileSync(draft, body('結合'));
-  const bad = run(draft, e2e);
-  assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /E2E テストを実行する仕組みの記録/);
+test('節の形の外(欄の抜け、空の値、空の配列、決まった欄の外)は 1 で、書かない', () => {
+  for (const mutate of [(s) => { delete s.判定; }, (s) => { s.スキル = ' '; }, (s) => { s.実行したコマンド = []; }, (s) => { s.余分 = 'x'; }]) {
+    const s = section();
+    mutate(s);
+    const r = run(put('bad.json', s), path.join(tmp, 'e2e2'), '結合');
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /記録の節の形の外: /);
+  }
+  assert.equal(fs.existsSync(path.join(tmp, 'e2e2')), false);
 });
 
-test('節が足りない下書きは 1 で、書かない', () => {
-  const draft = path.join(tmp, '足りない.md');
-  fs.writeFileSync(draft, '# 総合の記録\n\n## 判定\n');
-  const r = run(draft, e2e, '総合');
+test('今の記録.json が記録の形に合わないときは 1 で、書き換えない', () => {
+  const bad = path.join(tmp, 'e2e3', 'cases', '結合', '記録.json');
+  fs.mkdirSync(path.dirname(bad), { recursive: true });
+  fs.writeFileSync(bad, JSON.stringify({ 工程: '結合', 節: [{ スキル: 'x' }] }));
+  const r = run(put('ok.json', section()), path.join(tmp, 'e2e3'), '結合');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /手順ごとの時刻/);
-  assert.equal(fs.existsSync(path.join(e2e, 'cases', '総合', '記録.md')), false);
+  assert.equal(JSON.parse(fs.readFileSync(bad, 'utf8')).節.length, 1);
 });
 
-test('引数が足りないときと、下書きを読めないときは 2 で、理由を出す', () => {
-  assert.equal(run().status, 2);
-  assert.equal(run(path.join(tmp, '記録.md'), e2e, '結合', 'x').status, 2);
-  const r = run(path.join(tmp, 'ない.md'), e2e, '結合');
+test('JSON でない節と、引数の誤りは 2 で、理由の行を出す', () => {
+  const f = path.join(tmp, 'x.json');
+  fs.writeFileSync(f, 'not json');
+  let r = run(f, e2e, '結合');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: /m);
+  assert.match(r.stderr, /^ユーザーが次にすること: /m);
+  assert.equal(run(f, e2e).status, 2);
+  assert.equal(run(path.join(tmp, 'ない.json'), e2e, '結合').status, 2);
+  assert.equal(run(f, e2e, '../外').status, 2);
+});
+
+test('見本の記録.json は、検査に通り、工程が違う記録は 1 になる', () => {
+  assert.deepEqual(validateRecordFile(sample), []);
+  assert.match(validateRecordFile({ ...sample, 工程: '全体' }).join('\n'), /工程: 決まった値/);
+  assert.match(validateRecordFile({ 工程: '結合' }).join('\n'), /節/);
+});
+
+test('check-sort-record-json.mjs と test-cases.mjs が、automating-e2e-test-execution の同じ名前のファイルと 1 字も違わない(同じ階層に基準のスキルがあるときだけ)', (t) => {
+  const base = path.join(here, '..', '..', '..', 'automating-e2e-test-execution', 'scripts');
+  if (!fs.existsSync(base)) { t.skip('基準のスキルがない'); return; }
+  for (const f of ['check-sort-record-json.mjs', 'test-cases.mjs']) {
+    assert.equal(fs.readFileSync(path.join(here, '..', f), 'utf8'), fs.readFileSync(path.join(base, f), 'utf8'), `${f} が基準と違う`);
+  }
 });

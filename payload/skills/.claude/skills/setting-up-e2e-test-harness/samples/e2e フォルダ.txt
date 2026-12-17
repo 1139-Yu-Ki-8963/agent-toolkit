@@ -5,7 +5,7 @@ e2e/
 ├── e2e.config.ts
 ├── info/
 │   ├── 準備情報.json
-│   └── 記録.md
+│   └── 記録.json
 ├── lib/
 │   ├── run-e2e.mjs
 │   ├── data.ts

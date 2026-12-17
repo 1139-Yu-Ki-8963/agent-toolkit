@@ -44,7 +44,7 @@ function build(stage, { drop } = {}) {
   const e2e = path.join(repo, 'e2e');
   const files = ['package.json', '.npmrc', 'e2e.config.ts', 'info/準備情報.json', 'reports/準備情報.html', 'lib/run-e2e.mjs', 'lib/data.ts', 'lib/users.mjs', 'lib/fixtures.ts', 'lib/auth.setup.e2e.ts', 'lib/準備の確かめ.e2e.ts',
     'lib/services/db.ts', 'lib/services/state.ts', 'lib/services/app-data.ts', 'lib/services/db-running.ts', '.npm-cache/_cacache/index', '.config/e2e/telemetry.json', 'work/results/setup/report.json', 'work/results/prep/report.json', 'work/logs/app.log', 'node_modules/e2e/package.json'];
-  files.push('cases/結合/テストケースの場所.json', 'cases/結合/テストデータの計画.json', 'cases/結合/突き合わせ.json', 'cases/結合/記録.md', 'cases/結合/準備の確かめ.e2e.ts',
+  files.push('cases/結合/テストケースの場所.json', 'cases/結合/テストデータの計画.json', 'cases/結合/突き合わせ.json', 'cases/結合/記録.json', 'cases/結合/準備の確かめ.e2e.ts',
     'work/.e2e/突き合わせ-結合.前.json', 'work/.e2e/try-files/試し-TC-001.e2e.ts', 'work/.e2e/try-files/試し-TC-002.e2e.ts', 'work/results/try/counts.json', 'lib/vite.e2e.config.ts');
   for (const f of files) if (f !== drop) touch(path.join(e2e, f));
   const exclude = path.join(repo, '.git', 'info', 'exclude');

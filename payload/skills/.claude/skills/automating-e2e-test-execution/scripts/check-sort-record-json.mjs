@@ -49,7 +49,9 @@ export function validateRecordFile(obj) {
   if (isObj(obj)) {
     for (const k of ['工程', '節']) if (!(k in obj)) errors.push(`${k}: 欄がない`);
     for (const k of Object.keys(obj)) if (k !== '工程' && k !== '節') errors.push(`${k}: 決まった欄の外の欄`);
-    if ('工程' in obj && !STAGES.includes(obj.工程)) errors.push(`工程: 決まった値(${STAGES.join('、')})の外: ${JSON.stringify(obj.工程)}`);
+    // 工程を持たない準備の記録(info/記録.json)のために、記録だけは工程「なし」を許す
+    const recordStages = [...STAGES, 'なし'];
+    if ('工程' in obj && !recordStages.includes(obj.工程)) errors.push(`工程: 決まった値(${recordStages.join('、')})の外: ${JSON.stringify(obj.工程)}`);
   }
   return errors;
 }

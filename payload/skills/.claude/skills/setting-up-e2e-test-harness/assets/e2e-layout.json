@@ -1,5 +1,5 @@
 {
-  "version": "3.0.1",
+  "version": "3.0.2",
   "skills": {
     "setting-up-e2e-test-harness": "実行の仕組みのスキル",
     "setting-up-e2e-test-data": "テストデータの計画のスキル",
@@ -34,7 +34,7 @@
     { "path": "e2e.config.ts", "what": "e2e の設定(e2e が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": "info/", "what": "準備の情報のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": "info/準備情報.json", "what": "準備情報(AI とスクリプトが読む元のデータ。プロジェクトが持つ部品の一覧を含む)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": ["setting-up-e2e-test-harness", "setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "delete": [] },
-    { "path": "info/記録.md", "what": "E2E テストを実行する仕組みの記録", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": [], "delete": [] },
+    { "path": "info/記録.json", "what": "E2E テストを実行する仕組みの記録", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": [], "rewrite": [], "delete": [] },
     { "path": "lib/", "what": "アプリ共通の部品のフォルダ", "owner": "プロジェクト", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": "lib/run-e2e.mjs", "what": "e2e を呼ぶスクリプト", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": "lib/data.ts", "what": "4 つの DB(sqlite、postgres、mysql、sqlserver)の汎用の操作。ほかの DB のときは、プロジェクトが書き、頭の行で持ち主をプロジェクトに変える", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
@@ -137,7 +137,7 @@
   ],
   "legacy": [
     { "from": "準備情報.json", "to": "info/準備情報.json" },
-    { "from": "記録-土台.md", "to": "info/記録.md" },
+    { "from": "記録-土台.md", "to": "info/記録.json" },
     { "from": "準備情報.html", "to": "reports/準備情報.html" },
     { "from": "tools/run-e2e.mjs", "to": "lib/run-e2e.mjs" },
     { "from": "services/", "to": "lib/services/" },
@@ -155,7 +155,7 @@
     { "from": ".e2e-db/", "to": "work/.e2e-db/" }
   ],
   "renamed": [
-    { "from": "info/記録-土台.md", "to": "info/記録.md" },
+    { "from": "info/記録-土台.md", "to": "info/記録.json" },
     { "from": "lib/準備の確かめ-土台.e2e.ts", "to": "lib/準備の確かめ.e2e.ts" }
   ]
 }

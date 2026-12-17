@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { layout } from '../e2e-layout.mjs';
 // 前の形の一式の、工程によらない記録と準備の確かめのファイルの名前は、定義 assets/e2e-layout.json の legacy の行から取る。
-const OLD_RECORD = layout.legacy.find((r) => r.to === 'info/記録.md' && !r.from.includes('/') && !r.from.includes('<')).from;
+const OLD_RECORD = layout.legacy.find((r) => r.to === 'info/記録.json' && !r.from.includes('/') && !r.from.includes('<')).from;
 const OLD_CHECK = layout.legacy.find((r) => r.to === 'lib/準備の確かめ.e2e.ts' && r.from.startsWith('tests/')).from;
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-legacy-layout.mjs');
@@ -46,7 +46,7 @@ test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を
   // 期待する移す手順は、定義の表の行の順に、置き換えを埋めたパスで並べる。形が JSON に変わったファイル(記録、テストケースの場所、テストデータの計画、突き合わせ、仕分け、結果)は、移す表に持たないので、一式に置かない。
   assert.deepEqual(moves(r.stdout), [
     '移す: 準備情報.json → info/準備情報.json',
-    `移す: ${OLD_RECORD} → info/記録.md`,
+    `移す: ${OLD_RECORD} → info/記録.json`,
     '移す: 準備情報.html → reports/準備情報.html',
     '移す: tools/run-e2e.mjs → lib/run-e2e.mjs',
     '移す: services/ → lib/services/',

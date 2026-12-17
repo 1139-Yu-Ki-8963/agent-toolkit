@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-record.mjs が、記録の下書きの見出しと 4 つの節を確かめ、記録のパスが「ない」「同じ」「違う」のときに正しく書くか書かないかと、終了コード 0、1、2 を確かめる
+// 目的: write-record.mjs が、記録の節の JSON を工程「なし」の記録にして記録の検査に通し、info/記録.json が「ない」「同じ」「違う」のときに正しく書くか書かないかと、終了コード 0、1、2 を確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の write-record.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,54 +16,54 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'wr
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-record-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
-const body = (p, extra = '') => `# ${p === undefined ? 'E2E テストを実行する仕組み' : p}の記録\n\n## 手順ごとの時刻\n\n## 実行したコマンド\n\n## 判定\n\n## 手順書で進められなかった点\n${extra}`;
+const section = (extra = []) => ({
+  スキル: 'setting-up-e2e-test-harness',
+  手順ごとの時刻: [{ 段: 'phase 2 入力の確定', 始めた時刻: '10:00', 終えた時刻: '10:05' }],
+  実行したコマンド: [{ 時刻: '10:01', コマンド: 'node check.mjs', サンドボックスの中か外か: '中', 終了コード: '0' }],
+  判定: [],
+  手順書で進められなかった点: extra,
+});
 const e2e = path.join(tmp, 'e2e');
-fs.mkdirSync(path.join(e2e, 'cases', '結合'), { recursive: true });
+const target = path.join(e2e, 'info', '記録.json');
+const draft = path.join(tmp, '節.json');
+const put = (o) => fs.writeFileSync(draft, JSON.stringify(o));
 
-test('工程を渡した記録が、ないときは書き、同じときは書かず、違うときは書き直す', () => {
-  const draft = path.join(tmp, '記録.md');
-  const target = path.join(e2e, 'cases', '結合', '記録.md');
-  fs.writeFileSync(draft, body('結合'));
-  let r = run(draft, e2e, '結合');
+test('記録が、ないときは書き、同じときは書かず、違うときは書き直す。工程は「なし」', () => {
+  put(section());
+  let r = run(draft, e2e);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), `ない: ${target}`);
-  assert.equal(fs.readFileSync(target, 'utf8'), body('結合'));
+  const rec = JSON.parse(fs.readFileSync(target, 'utf8'));
+  assert.equal(rec.工程, 'なし');
+  assert.deepEqual(rec.節, [section()]);
   const before = fs.statSync(target).mtimeMs;
-  r = run(draft, e2e, '結合');
+  r = run(draft, e2e);
   assert.equal(r.stdout.trim(), `同じ: ${target}`);
   assert.equal(fs.statSync(target).mtimeMs, before);
-  fs.writeFileSync(draft, body('結合', '| x | y | z |\n'));
-  r = run(draft, e2e, '結合');
+  const extra = [{ 段: 'step 4-2', 起きたこと: 'x', どう進めたか: 'y' }];
+  put(section(extra));
+  r = run(draft, e2e);
   assert.equal(r.stdout.trim(), `違う: ${target}`);
-  assert.equal(fs.readFileSync(target, 'utf8'), body('結合', '| x | y | z |\n'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')).節[0].手順書で進められなかった点, extra);
 });
 
-test('工程を渡さない記録は、見出し「E2E テストを実行する仕組みの記録」を求め、info/記録.md に書く', () => {
-  const draft = path.join(tmp, '仕組みの記録.md');
-  fs.writeFileSync(draft, body(undefined));
-  const r = run(draft, e2e);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout.trim(), `ない: ${path.join(e2e, 'info', '記録.md')}`);
-  assert.equal(fs.readFileSync(path.join(e2e, 'info', '記録.md'), 'utf8'), body(undefined));
-  fs.writeFileSync(draft, body('結合'));
-  const bad = run(draft, e2e);
-  assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /E2E テストを実行する仕組みの記録/);
-});
-
-test('節が足りない下書きは 1 で、書かない', () => {
-  const draft = path.join(tmp, '足りない.md');
-  fs.writeFileSync(draft, '# 総合の記録\n\n## 判定\n');
-  const r = run(draft, e2e, '総合');
+test('記録の形に合わない節は 1 で、直す箇所を標準エラーに出し、書かない', () => {
+  const e2e2 = path.join(tmp, 'e2e2');
+  const bad = section();
+  bad.実行したコマンド = [];
+  put(bad);
+  const r = run(draft, e2e2);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /手順ごとの時刻/);
-  assert.equal(fs.existsSync(path.join(e2e, 'cases', '総合', '記録.md')), false);
+  assert.match(r.stderr, /実行したコマンド: 空の配列/);
+  assert.equal(fs.existsSync(path.join(e2e2, 'info', '記録.json')), false);
 });
 
-test('引数が足りないときと、下書きを読めないときは 2 で、理由を出す', () => {
+test('引数が足りないときと、節のファイルを読めないときは 2 で、理由を出す', () => {
   assert.equal(run().status, 2);
-  assert.equal(run(path.join(tmp, '記録.md'), e2e, '結合', 'x').status, 2);
-  const r = run(path.join(tmp, 'ない.md'), e2e, '結合');
+  assert.equal(run(draft, e2e, 'x').status, 2);
+  const r = run(path.join(tmp, 'ない.json'), e2e);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: /m);
+  fs.writeFileSync(draft, '{');
+  assert.equal(run(draft, e2e).status, 2);
 });

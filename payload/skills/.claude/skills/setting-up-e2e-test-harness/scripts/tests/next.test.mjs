@@ -79,7 +79,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
 
 test('工程と元の md を渡さない引数で、3-3 と 4-7 と 5-27 と 5-34 と 6-1 を実行する', () => {
   const c = setup({
-    'prepare-e2e-workspace.mjs': [{ code: 0, stdout: JSON.stringify({ 書く先の比べた結果: [{ パス: path.join('x', 'e2e', 'info', '記録.md'), 結果: 'ない', この実行で書いた: true }] }) }],
+    'prepare-e2e-workspace.mjs': [{ code: 0, stdout: JSON.stringify({ 書く先の比べた結果: [{ パス: path.join('x', 'e2e', 'info', '記録.json'), 結果: 'ない', この実行で書いた: true }] }) }],
     'check-preparation-users-and-env.mjs': [{ code: 3, stdout: JSON.stringify({ users: { users: ['CLERK'] }, running: null }) }],
     'run-prep-check-and-mask-reports.mjs': [{ code: 0, stdout: JSON.stringify({ 'prep:check の終了コード': 0 }) + '\n伏せて読んだ setup と prep:check の報告:\nx\n' }],
     'write-checked-preparation-info.mjs': [{ code: 0, stdout: JSON.stringify({ 警告: [], 書く先の比べた結果: [], 準備情報の形の違反: [], 準備の確かめの違反: [] }) }],
@@ -247,11 +247,11 @@ test('6-5 は一時フォルダを消し、値のファイルを書かずに 7-1
 test('--set 書く先の比べた結果に加える は、置き換えずにパスごとに追加し、印を残す', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: {}, written: [], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
-  writeTmp(c, '進め役の値.json', { 書く先の比べた結果: { 'info/記録.md': { 結果: '違う', この実行で書いた: true } } });
+  writeTmp(c, '進め役の値.json', { 書く先の比べた結果: { 'info/記録.json': { 結果: '違う', この実行で書いた: true } } });
   const r = run(c, '5-1', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '書く先の比べた結果に加える={"info/準備情報.json":"この実行で書いた","package.json":"同じ"}');
   assert.equal(r.status, 0, r.stderr);
   const v = values(c)['書く先の比べた結果'];
-  assert.equal(v['info/記録.md'].この実行で書いた, true);
+  assert.equal(v['info/記録.json'].この実行で書いた, true);
   assert.equal(v['info/準備情報.json'].この実行で書いた, true);
   assert.equal(v['package.json'].結果, '同じ');
   assert.equal(values(c)['書く先の比べた結果に加える'], undefined);

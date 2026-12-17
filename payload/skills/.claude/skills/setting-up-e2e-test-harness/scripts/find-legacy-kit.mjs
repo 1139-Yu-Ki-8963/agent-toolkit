@@ -7,6 +7,7 @@
 // 前の形の一式: 直下に e2e.config.ts があり、info/準備情報.json がなく、直下に 準備情報.json か tools/run-e2e.mjs があるもの。
 // 移す手順の表は、assets/e2e-layout.json の legacy(前の形と新しい形の組)を、scripts/e2e-layout.mjs を通して読む。<工程> ほかの山かっこは、実際の字に置き換えて出す。
 // 直下のファイルのうち、直下の 4 ファイルと legacy のほかの行に当たらないファイル(名前が . で始まるものを除く)は、<補助の設定ファイル> の行で出す。
+// 工程ごとの前の記録 記録-<工程>.md は、表に行がないので、このスクリプトが cases/<工程>/記録.json への移す手順にして出す。
 // スクリプトは、ファイルを動かさず、消さない。移すのは使う人とする。
 // 古い名前のファイル: assets/e2e-layout.json の renamed の from のファイル。e2e のフォルダがないときを除くすべての道で見分ける。スクリプトは、ファイルを動かさず、消さない。
 // 書く先: assets/e2e-layout.json の places のうち、create にこのスキル(このスクリプトの 1 つ上のフォルダの名前)を持つ置き場を、places の順に 1 行ずつ出す。
@@ -97,6 +98,9 @@ for (const p of [...list('.'), ...subDirs.flatMap(list)]) {
     row.names.forEach((n, i) => { to = to.replaceAll(n, m[i + 1]); });
     const isDir = row.from.endsWith('/');
     found.push([isDir ? `${p}/` : p, to]);
+  } else if (/^記録-[^/]+\.md$/.test(p)) {
+    // 工程ごとの前の記録(記録-<工程>.md)は、定義の legacy の表に行がないので、ここで cases/<工程>/記録.json への移す手順にする(補助の設定ファイルにしない)
+    found.push([p, `cases/${p.slice('記録-'.length, -'.md'.length)}/記録.json`]);
   } else if (!p.includes('/') && !p.startsWith('.') && !layout.rootFiles.includes(p) && fs.statSync(path.join(dir, p)).isFile()) {
     // リファレンスの <補助の設定ファイル> の行のとおり、lib/ に置くため
     found.push([p, `lib/${p}`]);

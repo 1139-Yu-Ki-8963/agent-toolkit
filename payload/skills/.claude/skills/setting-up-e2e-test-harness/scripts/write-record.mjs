@@ -1,32 +1,34 @@
 #!/usr/bin/env node
-// 目的: 実行者が一時フォルダに書いた記録の下書きが、見出し(工程を渡したときは「<工程>の記録」、渡さないときは「E2E テストを実行する仕組みの記録」)と記録の雛形の 4 つの節を持つかを確かめ、記録のパス(工程を渡したときは <e2e のフォルダ>/cases/<工程>/記録.md、渡さないときは <e2e のフォルダ>/info/記録.md)の今の中身と比べて、中身が違うかないときだけ書く
-// 引数: "<記録の下書きのパス>" "<e2e のフォルダ>" [<工程>]
-// 読むもの: <記録の下書きのパス>、記録のパスの今の中身
+// 目的: 実行者が一時フォルダに書いた記録の節(JSON 1 つ)を、工程「なし」の記録 {工程, 節: [節]} にして、check-sort-record-json.mjs の記録の検査と同じ検査を通し、記録のパス <e2e のフォルダ>/info/記録.json の今の中身と比べて、中身が違うかないときだけ書く
+// 引数: "<記録の節のファイルのパス>" "<e2e のフォルダ>"
+// 読むもの: <記録の節のファイルのパス>(references/記録と準備の検査.md の章「記録の雛形」の形の節 1 つの JSON)、記録のパスの今の中身
 // 書くもの: 記録のパス(中身が同じときは書かない)。標準出力に「同じ: <記録のパス>」「違う: <記録のパス>」「ない: <記録のパス>」の 1 行
-// 終了コード: 0 は書いたか、中身が同じで書かなかった。1 は下書きが見出しか 4 つの節を持たない(直す箇所を標準エラーに出す)。2 は呼び出しの誤りか、読めないか書けない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
+// 終了コード: 0 は書いたか、中身が同じで書かなかった。1 は節の JSON が記録の節の形に合わない(直す箇所を標準エラーに 1 行 1 件で出す)。2 は呼び出しの誤りか、読めないか書けない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 import fs from 'node:fs';
 import path from 'node:path';
+import { validateRecordFile } from './check-sort-record-json.mjs';
 
 const abort = (reason, next) => {
   console.error(`理由: ${reason}`);
   console.error(`ユーザーが次にすること: ${next}`);
   process.exit(2);
 };
-const [draft, e2e, proc, ...extra] = process.argv.slice(2);
-if (!draft || !e2e || proc === '' || extra.length > 0) abort('write-record.mjs の引数が足りないか多い', '"<記録の下書きのパス>" "<e2e のフォルダ>" [<工程>] を渡して、もう一度実行する。');
-let text;
+const [sectionFile, e2e, ...extra] = process.argv.slice(2);
+if (!sectionFile || !e2e || extra.length > 0) abort('write-record.mjs の引数が足りないか多い', '"<記録の節のファイルのパス>" "<e2e のフォルダ>" を渡して、もう一度実行する。');
+let section;
 try {
-  text = fs.readFileSync(draft, 'utf8');
-} catch {
-  abort(`${draft} を読めない`, '記録の下書きを一時フォルダに書いてから、もう一度実行する。');
+  section = JSON.parse(fs.readFileSync(sectionFile, 'utf8'));
+} catch (e) {
+  abort(`${sectionFile} を JSON として読めない(${e.code ?? e.message})`, '記録の節の JSON を一時フォルダに書いてから、もう一度実行する。');
 }
-const lines = text.split(/\r?\n/);
-const missing = [proc === undefined ? '# E2E テストを実行する仕組みの記録' : `# ${proc}の記録`, '## 手順ごとの時刻', '## 実行したコマンド', '## 判定', '## 手順書で進められなかった点'].filter((h) => !lines.some((l) => l.trim() === h));
-if (missing.length > 0) {
-  for (const h of missing) console.error(`記録の下書きに見出し「${h}」がない。references/記録と準備の検査.md の章「記録の雛形」の形で書き直す。`);
+const full = { 工程: 'なし', 節: [section] };
+const errors = validateRecordFile(full);
+if (errors.length > 0) {
+  for (const m of errors) console.error(`記録の節が記録の形に合わない: ${m}。references/記録と準備の検査.md の章「記録の雛形」の形で書き直す。`);
   process.exit(1);
 }
-const target = proc === undefined ? path.join(e2e, 'info', '記録.md') : path.join(e2e, 'cases', proc, '記録.md');
+const text = `${JSON.stringify(full, null, 2)}\n`;
+const target = path.join(e2e, 'info', '記録.json');
 let state = 'ない';
 if (fs.existsSync(target)) {
   try {

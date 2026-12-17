@@ -563,7 +563,6 @@ function legacyAnswers(sb) {
 }
 t('前の形の一式(直下の 準備情報.json と tools/、tests/、prep/)を見つけたときは、止めずに、前の形のパスで確かめて DB の道を続け、一式にある行だけの移す手順を target.json に書く', () => {
   const sb = sandbox(['kit-app-legacy']);
-  write(sb.root, 'kit-app-legacy/e2e/記録-会員.md', '# 記録\n');
   write(sb.root, 'kit-app-legacy/e2e/playwright-extra.json', '{}\n');
   assert.strictEqual(collect(sb, { target: 'kit-app-legacy/public/members.html' }).code, 0);
   const kit = jr(sb, 'target-scan.json').kit;
@@ -575,7 +574,6 @@ t('前の形の一式(直下の 準備情報.json と tools/、tests/、prep/)�
   assert.deepStrictEqual([o.route, o.kitLayout, o.reportsDir, o.screensDir], ['DB', '前の形', 'kit-app-legacy/e2e/reports', 'kit-app-legacy/e2e/screens/members']);
   assert.deepStrictEqual(o.kitMigrate, [
     { from: '準備情報.json', to: 'info/準備情報.json' },
-    { from: '記録-会員.md', to: 'cases/会員/記録.md' },
     { from: 'tools/run-e2e.mjs', to: 'lib/run-e2e.mjs' },
     { from: 'prep/data.ts', to: 'lib/data.ts' },
     { from: 'tests/auth.setup.e2e.ts', to: 'lib/auth.setup.e2e.ts' },

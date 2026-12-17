@@ -67,9 +67,9 @@ test('renamed は、from と to を持つ組の配列で、to が places にあ�
 });
 
 test('e2ePath は定義の置き場だけを埋め、ないものは投げる', () => {
-  assert.equal(e2ePath('/x/e2e', 'cases/<工程>/記録.md', { 工程: '結合' }), path.join('/x/e2e', 'cases/結合/記録.md'));
-  assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/無い.md', { 工程: '結合' }));
-  assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/記録.md'));
+  assert.equal(e2ePath('/x/e2e', 'cases/<工程>/記録.json', { 工程: '結合' }), path.join('/x/e2e', 'cases/結合/記録.json'));
+  assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/無い.json', { 工程: '結合' }));
+  assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/記録.json'));
 });
 
 test('table と check と guide のコマンドが表と断片を出し、表が違えば 1、引数の誤りは 2 で終わる', () => {

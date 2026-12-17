@@ -1,25 +1,21 @@
 #!/usr/bin/env node
-// 目的: 作業のフォルダの用意の書く先(作業のフォルダ work/.e2e/、git の除外のファイル、前の突き合わせの写し、記録)を集め、今の中身と比べる。--write のときは、比べた結果が「同じ」でない書く先だけを書く
-// 引数: <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの JSON のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...](「=」を 2 つ持つ引数を時刻の引数とし、時刻でない引数が 4 つのときだけ工程を持つ形とする)
-// 読むもの: このスクリプトと同じフォルダの find-legacy-kit.mjs と prepare-e2e-folder.mjs が読むもの、1 つ上の assets/記録の初め.md、<アプリのリポジトリのパス>/e2e/cases/<工程>/記録.md か(工程がないときは)e2e/info/記録.md、git のコマンドの出力
-// 書くもの: --compare のときはなし。--write のときは、prepare-e2e-folder.mjs --only が書く e2e/work/.e2e/、git の除外のファイルの追加する行、前の突き合わせの写しと、記録。どちらも、書く先の一覧と比べた結果の JSON を標準出力に出し、中止するときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す
+// 目的: 作業のフォルダの用意の書く先(作業のフォルダ work/.e2e/、git の除外のファイル、前の突き合わせの写し、工程を渡したときだけ記録 cases/<工程>/記録.json)を集め、今の中身と比べる。--write のときは、比べた結果が「同じ」でない書く先だけを書く
+// 引数: <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>"]
+// 読むもの: このスクリプトと同じフォルダの find-legacy-kit.mjs と prepare-e2e-folder.mjs と test-cases.mjs が読むもの、1 つ上の assets/記録の初め.json、<アプリのリポジトリのパス>/e2e/cases/<工程>/記録.json、git のコマンドの出力
+// 書くもの: --compare のときはなし。--write のときは、prepare-e2e-folder.mjs --only が書く e2e/work/.e2e/、git の除外のファイルの追加する行、前の突き合わせの写しと、記録 cases/<工程>/記録.json(ないときだけ、欄「節」が空の雛形を書く。今の記録.json が記録の形に合うときは「同じ」として書かない)。どちらも、書く先の一覧と比べた結果の JSON を標準出力に出し、中止するときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す
 // 終了コード: --compare は、0 は書く先がすべて「同じ」、4 は「違う」か「ない」の書く先がある。--write は、0 は書けた。1 は中止(見分けられない、比べられない、書けない)。2 は呼び出しの誤り
 // 前の形の一式と古い名前のファイル(assets/e2e-layout.json の renamed の from)は、止めずに、find-legacy-kit.mjs が出す移す手順を、出力の JSON の欄「移す手順」に入れる。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { validateRecord } from './test-cases.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [mode, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('呼び出しの誤り: 引数が足りないか違う。直し方: node prepare-e2e-workspace.mjs <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの JSON のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...] の形で実行し直す'); process.exit(2); };
-// 「=」を 2 つ持つ引数を時刻の引数とし、ほかを位置の引数とする。時刻の引数は、位置の引数のあとにだけ置ける
-const isTime = (a) => a.split('=').length === 3;
-const firstTime = rest.findIndex(isTime);
-const plain = firstTime < 0 ? rest : rest.slice(0, firstTime);
-const times = firstTime < 0 ? [] : rest.slice(firstTime);
-if (!['--compare', '--write'].includes(mode) || ![1, 4].includes(plain.length) || plain.some((a) => !a) || times.some((t) => !isTime(t))) usage();
-const [appPath, stage, casesPath, unread] = plain;
+const usage = () => { console.error('呼び出しの誤り: 引数が足りないか違う。直し方: node prepare-e2e-workspace.mjs <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>"] の形で実行し直す'); process.exit(2); };
+if (!['--compare', '--write'].includes(mode) || ![1, 2].includes(rest.length) || rest.some((a) => !a)) usage();
+const [appPath, stage] = rest;
 const abort = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(1); };
 const firstLine = (r) => `${r.stderr || ''}${r.stdout || ''}`.split('\n').find((l) => l.trim()) ?? '';
 const node = (script, args) => spawnSync(process.execPath, [path.join(here, script), ...args], { encoding: 'utf8' });
@@ -53,20 +49,24 @@ const addLines = cout.filter((l) => l.startsWith('追加する行: ')).map((l) =
 const names = ['work', 'exclude', 'prev'];
 const results = cout.filter((l) => /^(同じ|違う|ない): /.test(l)).map((l, i) => { const [, r, p] = l.match(/^(同じ|違う|ない): (.*)$/); return { 書く先の名前: names[i], 結果: r, パス: p }; });
 
-// 記録の初めの中身は、このスキルの assets/記録の初め.md の山かっこを依頼の値と phase の時刻で埋めたもの(工程を持たない記録の初めは、工程と md と読まなかった範囲の山かっこを持たないので、置き換えは何も変えない)
-const recordPath = stage === undefined ? path.join(e2e, 'info', '記録.md') : path.join(e2e, 'cases', stage, '記録.md');
-const rows = times.map((t) => { const [n, s, e] = t.split('='); return `| ${n} | ${s} | ${e} |\n`; }).join('');
-const record = fs.readFileSync(path.join(here, '..', 'assets', '記録の初め.md'), 'utf8')
-  .replace('<工程>', () => stage ?? '<工程>').replace('<テストケースの JSON のパス>', () => casesPath ?? '<テストケースの JSON のパス>').replace('<アプリのリポジトリのパス>', () => appPath)
-  .replace('<読まなかった範囲>', () => unread ?? '<読まなかった範囲>').replace('<時刻の行>\n', () => rows);
-let recordNow = null;
-if (fs.existsSync(recordPath)) {
-  try { recordNow = fs.readFileSync(recordPath, 'utf8'); } catch { abort(`${recordPath} を読めない。`, `${recordPath} の読み取りの権限を確かめてから、もう一度依頼する。`); }
+// 記録の初めの中身は、このスキルの assets/記録の初め.json の山かっこを工程で埋めたもの。今の記録.json が記録の形に合い、欄「工程」が渡した工程と同じときは、前の節を残すので「同じ」とする。工程を渡さないときは、記録を持たない。
+const recordPath = stage === undefined ? undefined : path.join(e2e, 'cases', stage, '記録.json');
+let record;
+if (recordPath !== undefined) {
+  record = `${JSON.stringify(JSON.parse(fs.readFileSync(path.join(here, '..', 'assets', '記録の初め.json'), 'utf8').replace('<工程>', () => stage)), null, 2)}\n`;
+  let state = 'ない';
+  if (fs.existsSync(recordPath)) {
+    let now;
+    try { now = JSON.parse(fs.readFileSync(recordPath, 'utf8')); } catch { abort(`${recordPath} を JSON として読めない。`, `${recordPath} を直すか別の場所に写してから、もう一度依頼する。`); }
+    const bad = validateRecord(now);
+    if (bad.length > 0 || now.工程 !== stage) abort(`${recordPath} が記録の形に合わない(${bad.slice(0, 3).join('、') || `欄「工程」が ${stage} でない`})。`, `${recordPath} を直すか別の場所に写してから、もう一度依頼する。`);
+    state = '同じ';
+  }
+  results.push({ 書く先の名前: 'record', 結果: state, パス: recordPath });
 }
-results.push({ 書く先の名前: 'record', 結果: recordNow === null ? 'ない' : recordNow === record ? '同じ' : '違う', パス: recordPath });
 for (const r of results) r.前からあった = r.結果 !== 'ない';
 
-const out = () => console.log(JSON.stringify({ 作業のフォルダのパス: e2e, 'git の除外のファイルのパス': excludePath, 'git の除外のファイルが効く範囲': scope, 書く先: places, 前の形の一式: legacyKit, 古い名前のファイル: renamed, 移す手順: moves, 追加する行: addLines, 記録のパス: recordPath, 書く先の比べた結果: results }, null, 2));
+const out = () => console.log(JSON.stringify({ 作業のフォルダのパス: e2e, 'git の除外のファイルのパス': excludePath, 'git の除外のファイルが効く範囲': scope, 書く先: places, 前の形の一式: legacyKit, 古い名前のファイル: renamed, 移す手順: moves, 追加する行: addLines, 書く先の比べた結果: results }, null, 2));
 if (mode === '--compare') {
   out();
   process.exit(results.some((r) => r.結果 !== '同じ') ? 4 : 0);

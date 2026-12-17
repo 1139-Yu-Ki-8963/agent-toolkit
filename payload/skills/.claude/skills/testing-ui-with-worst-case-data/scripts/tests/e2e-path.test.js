@@ -19,7 +19,7 @@ test('山かっこのない置き場は、e2e のフォルダの下のパスに�
 
 test('山かっこの値を入れる', () => {
   assert.equal(e2ePath(E2E, 'lib/<部品>.ts', { 部品: 'sample' }), path.join(E2E, 'lib', 'sample.ts'));
-  assert.equal(e2ePath(E2E, 'cases/<工程>/記録.md', { 工程: '結合' }), path.join(E2E, 'cases', '結合', '記録.md'));
+  assert.equal(e2ePath(E2E, 'cases/<工程>/記録.json', { 工程: '結合' }), path.join(E2E, 'cases', '結合', '記録.json'));
 });
 
 test('末尾が /** の置き場は、フォルダのパスにして、末尾に区切りを付ける', () => {

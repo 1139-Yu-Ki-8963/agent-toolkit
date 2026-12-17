@@ -42,9 +42,9 @@ function build({ withCases = false, drop } = {}) {
   const dir = fs.mkdtempSync(path.join(tmp, 'case-'));
   const repo = path.join(dir, 'app');
   const e2e = path.join(repo, 'e2e');
-  const files = ['package.json', '.npmrc', 'e2e.config.ts', 'info/準備情報.json', 'reports/準備情報.html', 'lib/run-e2e.mjs', 'lib/data.ts', 'lib/users.mjs', 'lib/fixtures.ts', 'lib/auth.setup.e2e.ts', 'lib/準備の確かめ.e2e.ts', 'info/記録.md', 'work/results/prep/counts.json',
+  const files = ['package.json', '.npmrc', 'e2e.config.ts', 'info/準備情報.json', 'reports/準備情報.html', 'lib/run-e2e.mjs', 'lib/data.ts', 'lib/users.mjs', 'lib/fixtures.ts', 'lib/auth.setup.e2e.ts', 'lib/準備の確かめ.e2e.ts', 'info/記録.json', 'work/results/prep/counts.json',
     'lib/services/db.ts', 'lib/services/state.ts', 'lib/services/app-data.ts', 'lib/services/db-running.ts', '.npm-cache/_cacache/index', '.config/e2e/telemetry.json', 'work/results/setup/report.json', 'work/results/prep/report.json', 'work/logs/app.log', 'node_modules/e2e/package.json'];
-  if (withCases) files.push('cases/結合/テストケースの場所.txt', 'cases/結合/テストデータの計画.md', 'cases/結合/突き合わせ.md', 'cases/結合/記録.md', 'cases/結合/準備の確かめ.e2e.ts',
+  if (withCases) files.push('cases/結合/テストケースの場所.txt', 'cases/結合/テストデータの計画.md', 'cases/結合/突き合わせ.md', 'cases/結合/記録.json', 'cases/結合/準備の確かめ.e2e.ts',
     'work/.e2e/突き合わせ-結合.前.md', 'work/.e2e/try-files/試し-TC-001.e2e.ts', 'work/.e2e/try-files/試し-TC-002.e2e.ts', 'work/results/try/counts.json', 'lib/vite.e2e.config.ts');
   for (const f of files) if (f !== drop) touch(path.join(e2e, f));
   const exclude = path.join(repo, '.git', 'info', 'exclude');
@@ -77,7 +77,7 @@ test('いいえの行のファイルがないと、終了コード 1 で、そ�
   const r = build({ drop: 'package.json' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /準備のファイル\(package\.json\)/);
-  const noRecord = build({ drop: 'info/記録.md' });
+  const noRecord = build({ drop: 'info/記録.json' });
   assert.equal(noRecord.status, 1);
   assert.match(noRecord.stderr, /最終出力の表の行「記録」/);
 });
