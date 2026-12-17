@@ -34,7 +34,7 @@ if (!fs.existsSync(selPath)) {
 }
 
 // 形の確かめ
-const shapeResult = V.shape('直す指摘の選択の形.json', selPath);
+const shapeResult = V.shape('直す指摘の選択.schema.json', selPath);
 if (shapeResult.code !== 0) stop(1, `選択のファイル ${selPath} が、直す指摘の選択の形に合わない。`, HOW, shapeResult.lines);
 
 // 一覧の版が今の一覧と合う最後の承認を使う。合う承認がないときは、承認を使わずに止まる
@@ -47,7 +47,7 @@ const tmp = fs.mkdtempSync(path.join(V.tmpRoot(), 'fixing-ui-approval-'));
 try {
   const one = path.join(tmp, '承認.json');
   fs.writeFileSync(one, JSON.stringify({ fix: approval.fix, skip: approval.skip }));
-  const r = V.withBase({ list: target }, (base) => V.links('直す指摘の選択のつながり.json', one, base));
+  const r = V.withBase({ list: target }, (base) => V.links('直す指摘の選択.つながり.json', one, base));
   if (r.code !== 0) stop(1, `選択のファイル ${selPath} の承認が、指摘の一覧にない番号を指す。`, HOW, r.lines);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

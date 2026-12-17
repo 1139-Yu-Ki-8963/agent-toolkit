@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 指摘の一覧.json(調べ直しの結果.json)を、共通の確かめ(check-shape.mjs で形、check-links.mjs で ruleId が DESIGN.md にあること)と、このスキルが持つ確かめ(指摘の引用が、そのファイルのその行にあること)で確かめる。check-links.mjs は、SARIF の入れ子の場所の引用と複数行の引用を確かめられないので、引用の確かめだけをこのスクリプトが持つ。規則が DESIGN.md から消えた結果(規則が消えた)は、ruleId が DESIGN.md にないので、番号の確かめから外し、前の回の写しのなくなった結果は、引用の確かめから外す
 // 引数: "<一覧の JSON>" "<DESIGN.md のパス>" "<プロジェクトのフォルダ>" [--no-links](前の回の一覧を読むとき。DESIGN.md が変わると規則の番号が消えるため) [--no-quotes](前の回の一覧を読むとき。画面のファイルが直されて引用が変わるため)
-// 読むもの: 引数の 3 つ、references/指摘の一覧の形.json、references/指摘の一覧のつながり.json、引用の確かめで、指摘の場所のファイル
+// 読むもの: 引数の 3 つ、references/指摘の一覧.schema.json、references/指摘の一覧.つながり.json、引用の確かめで、指摘の場所のファイル
 // 書くもの: 一時フォルダ(終わる前に消す)。標準エラーに外れを 1 件 1 行で出す
 // 終了コード: 0 は合う。1 は外れ。2 は引数の誤りか、読めないファイル
 import fs from 'node:fs';
@@ -12,8 +12,8 @@ import { run as checkShape } from './check-shape.mjs';
 import { run as checkLinks } from './check-links.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const SHAPE_FILE = path.join(HERE, '..', 'references', '指摘の一覧の形.json');
-export const LINKS_FILE = path.join(HERE, '..', 'references', '指摘の一覧のつながり.json');
+export const SHAPE_FILE = path.join(HERE, '..', 'references', '指摘の一覧.schema.json');
+export const LINKS_FILE = path.join(HERE, '..', 'references', '指摘の一覧.つながり.json');
 const squash = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
 
 // 結果ごとの引用の確かめ。引用は、行の範囲(startLine から endLine)の中にある

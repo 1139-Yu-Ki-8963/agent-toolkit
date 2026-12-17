@@ -18,8 +18,8 @@ const project = makeProject(tmp);
 const w = (name, v) => { const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(v)); return p; };
 
 test("shape は、合う JSON で 0、外れで 1 と欄の場所つきの行を返す", () => {
-  assert.equal(V.shape("直した行の形.json", w("ok.json", { target: "/a/指摘の一覧.json", fixed_numbers: [1], files: [] })).code, 0);
-  const r = V.shape("直した行の形.json", w("ng.json", { target: "a", fixed_numbers: [0, 0], files: [{ path: "/x", file: "x", lines: [] }], 余分: 1 }));
+  assert.equal(V.shape("直した行.schema.json", w("ok.json", { target: "/a/指摘の一覧.json", fixed_numbers: [1], files: [] })).code, 0);
+  const r = V.shape("直した行.schema.json", w("ng.json", { target: "a", fixed_numbers: [0, 0], files: [{ path: "/x", file: "x", lines: [] }], 余分: 1 }));
   assert.equal(r.code, 1);
   assert.ok(r.lines.some((l) => l.startsWith("/余分: ")), r.lines.join("\n"));
   assert.ok(r.lines.some((l) => l.startsWith("/target: ")));
@@ -28,7 +28,7 @@ test("shape は、合う JSON で 0、外れで 1 と欄の場所つきの行を
 
 test("shape は、ない形のファイルの名前と、ない JSON で 2 を返す", () => {
   assert.equal(V.shape("ない形.json", w("a.json", {})).code, 2);
-  assert.equal(V.shape("直した行の形.json", path.join(tmp, "none.json")).code, 2);
+  assert.equal(V.shape("直した行.schema.json", path.join(tmp, "none.json")).code, 2);
 });
 
 test("withBase は、DESIGN.md と 指摘の一覧.json をつなぎ、プロジェクトの直下をつなぎ(同じ名前の DESIGN.md は、つなぎ直す)、終わったら基準フォルダを消す", () => {
@@ -46,10 +46,10 @@ test("withBase は、DESIGN.md と 指摘の一覧.json をつなぎ、プロジ
 
 test("links は、つながりの一覧の番号が先のファイルにあれば 0、なければ 1 と欄の場所つきの行を返す(指摘の一覧の規則の番号が DESIGN.md にあること)", () => {
   const s = toSarif([legacyItem(1, "直す")], { project });
-  const ok = V.withBase({ design: path.join(project, "DESIGN.md") }, (base) => V.links("指摘の一覧のつながり.json", w("s.json", s), base));
+  const ok = V.withBase({ design: path.join(project, "DESIGN.md") }, (base) => V.links("指摘の一覧.つながり.json", w("s.json", s), base));
   assert.equal(ok.code, 0, ok.lines.join("\n"));
   s.runs[0].results[0].ruleId = "Layout-77";
-  const ng = V.withBase({ design: path.join(project, "DESIGN.md") }, (base) => V.links("指摘の一覧のつながり.json", w("s2.json", s), base));
+  const ng = V.withBase({ design: path.join(project, "DESIGN.md") }, (base) => V.links("指摘の一覧.つながり.json", w("s2.json", s), base));
   assert.equal(ng.code, 1);
   assert.match(ng.lines[0], /^\/runs\/0\/results\/0\/ruleId: 値 Layout-77 が DESIGN\.md に語としてない/);
 });

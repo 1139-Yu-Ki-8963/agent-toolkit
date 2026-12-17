@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// 目的: DESIGN.mdの決定の記録.json(形は references/DESIGN.mdの決定の記録の形.json)の全文を読み直して構造にする部品と、構造の食い違いの一覧(形の外れは check-inputs.mjs が先に確かめるので、項目どうしの食い違いだけ)を出す部品と、規則 1 件を DESIGN.md の規則の塊の行にする部品と、組み立てたデータを JSON の全文にする部品(テストの入力を作るときに使う)。build-design-md.mjs、check-record-reflected.mjs、find-inputs.mjs、run-checks.mjs、fix-draft.mjs が読み込んで使う
+// 目的: DESIGN.mdの決定の記録.json(形は references/DESIGN.mdの決定の記録.schema.json)の全文を読み直して構造にする部品と、構造の食い違いの一覧(形の外れは check-inputs.mjs が先に確かめるので、項目どうしの食い違いだけ)を出す部品と、規則 1 件を DESIGN.md の規則の塊の行にする部品と、組み立てたデータを JSON の全文にする部品(テストの入力を作るときに使う)。build-design-md.mjs、check-record-reflected.mjs、find-inputs.mjs、run-checks.mjs、fix-draft.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: なし(引数で渡した文字列だけを読む)
 // 書くもの: なし
 // 終了コード: なし(JSON として読めないときは、parseRecord が problems に食い違いを入れる)
 import { buildName, evidenceJson, parseBuildName, readDecisionItems } from './read-decisions.mjs';
 
-// 規則を置く 8 個の節と、規則の見出しの番号の頭の語(形のファイル references/DESIGN.mdの決定の記録の形.json の項目「規則」の欄「頭の語」)。
+// 規則を置く 8 個の節と、規則の見出しの番号の頭の語(形のファイル references/DESIGN.mdの決定の記録.schema.json の項目「規則」の欄「頭の語」)。
 export const SECTION_PREFIX = { Colors: 'Colors', Typography: 'Typography', Layout: 'Layout', 'Elevation & Depth': 'Elevation', Shapes: 'Shapes', Motion: 'Motion', Components: 'Components', Accessibility: 'Accessibility' };
 export const PREFIXES = Object.values(SECTION_PREFIX);
 

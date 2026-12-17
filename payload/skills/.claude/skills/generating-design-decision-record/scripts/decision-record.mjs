@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DESIGN.mdの決定の記録.json(形は references/DESIGN.mdの決定の記録の形.json)の、組み立てたデータを JSON の全文にする部品と、全文を読み直して構造にする部品と、構造の項目どうしの食い違いの一覧を出す部品と、部品の規則の文を作る部品。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは確かめない。write-decisions.mjs、check-decision-record.mjs、show-result.mjs、make-sample.mjs が読み込んで使う
+// 目的: DESIGN.mdの決定の記録.json(形は references/DESIGN.mdの決定の記録.schema.json)の、組み立てたデータを JSON の全文にする部品と、全文を読み直して構造にする部品と、構造の項目どうしの食い違いの一覧を出す部品と、部品の規則の文を作る部品。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは確かめない。write-decisions.mjs、check-decision-record.mjs、show-result.mjs、make-sample.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: なし(引数で渡した文字列だけを読む)
 // 書くもの: なし

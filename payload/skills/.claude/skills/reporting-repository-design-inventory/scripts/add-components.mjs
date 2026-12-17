@@ -14,7 +14,7 @@ import { ChoiceError, readApproval, readChecked } from './choice-lib.mjs';
 
 export const SOURCE_FOUND = '実行者が見つけ人が認めた';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目の現状調査結果の形.json');
+const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目の現状調査結果.schema.json');
 
 // 画面の見た目の現状調査結果の inv に、選んだ候補を部品として追加する。
 export function addComponents(inv, candidates, chosen) {

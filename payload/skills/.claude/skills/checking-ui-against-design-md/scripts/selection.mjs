@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 直す指摘の選択.json(承認の記録。追記だけで残す)を読み書きする部品。形は共通の確かめ(check-shape.mjs)で確かめ、承認 1 件の fix と skip の番号が一覧の番号にあることは、つながりの一覧(references/直す指摘の選択のつながり.json)で check-links.mjs に確かめさせる。一覧の版(一覧のバイトの sha256 の 16 進 64 桁)が今の一覧と合う承認のうち、最後の 1 件だけを使う。HTML は、記録 直す指摘の選択.json に、保存したときに、記録にあった承認の後ろへ新しい承認を足した全体を書くので、このスクリプトは、保存したファイルをそのまま読む。make-fix-request.mjs が読み込んで使う
+// 目的: 直す指摘の選択.json(承認の記録。追記だけで残す)を読み書きする部品。形は共通の確かめ(check-shape.mjs)で確かめ、承認 1 件の fix と skip の番号が一覧の番号にあることは、つながりの一覧(references/直す指摘の選択.つながり.json)で check-links.mjs に確かめさせる。一覧の版(一覧のバイトの sha256 の 16 進 64 桁)が今の一覧と合う承認のうち、最後の 1 件だけを使う。HTML は、記録 直す指摘の選択.json に、保存したときに、記録にあった承認の後ろへ新しい承認を足した全体を書くので、このスクリプトは、保存したファイルをそのまま読む。make-fix-request.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: 直す指摘の選択.json、references/直す指摘の選択の形.json、references/直す指摘の選択のつながり.json
+// 読むもの: 直す指摘の選択.json、references/直す指摘の選択.schema.json、references/直す指摘の選択.つながり.json
 // 書くもの: appendApprovals が書く直す指摘の選択.json、checkApproval の一時フォルダ(終わる前に消す)
 // 終了コード: なし(読めないときは Error を投げる)
 import fs from 'node:fs';
@@ -13,8 +13,8 @@ import { run as checkLinks } from './check-links.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SELECTION = '直す指摘の選択.json';
-export const SHAPE_FILE = path.join(HERE, '..', 'references', '直す指摘の選択の形.json');
-export const LINKS_FILE = path.join(HERE, '..', 'references', '直す指摘の選択のつながり.json');
+export const SHAPE_FILE = path.join(HERE, '..', 'references', '直す指摘の選択.schema.json');
+export const LINKS_FILE = path.join(HERE, '..', 'references', '直す指摘の選択.つながり.json');
 
 // 形に合うファイルを読む。外れたときは、外れの行を持つ Error を投げる
 function readChecked(file) {

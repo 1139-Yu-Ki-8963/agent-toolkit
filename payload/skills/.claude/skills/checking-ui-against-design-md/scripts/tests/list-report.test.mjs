@@ -20,7 +20,7 @@ const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('list-report'); worlds.push(w); return w; };
 const chapters = (md) => md.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3));
-const SELECTION_SHAPE = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'references', '直す指摘の選択の形.json');
+const SELECTION_SHAPE = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'references', '直す指摘の選択.schema.json');
 
 function firstRound(w, extra = []) {
   const r = round(w);

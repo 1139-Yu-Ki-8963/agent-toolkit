@@ -94,7 +94,7 @@ if (written.length && typeof plan.folder === 'string' && plan.folder !== '') {
   // 書いた直後に、共通の確かめ(形)で確かめる。形に外れた記録で、前の記録を置き換えないために、一時フォルダの候補を確かめてから書く
   const candidate = path.join(tmp, '直した行の候補.json');
   try { fs.writeFileSync(candidate, body); } catch { stop(1, `${candidate} を書けない(それまでに書いたファイル: ${written.join('、')})。`, '一時フォルダに書けるかを確かめてから、もう一度返事をする。'); }
-  const checked = V.shape('直した行の形.json', candidate);
+  const checked = V.shape('直した行.schema.json', candidate);
   if (checked.code !== 0) { for (const l of checked.lines) console.error(l); stop(1, `直した行.json の中身が、形に合わない(それまでに書いたファイル: ${written.join('、')})。`, '標準エラーの外れの行を確かめ、step 3-2 から、もう一度返事をする。'); }
   try { fs.writeFileSync(record, body); } catch { stop(1, `${record} を書けない(それまでに書いたファイル: ${written.join('、')})。`, 'フォルダの権限を確かめてから、もう一度返事をする。'); }
   console.log(`直した行の記録: ${record}`);

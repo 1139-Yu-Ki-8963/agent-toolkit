@@ -20,7 +20,7 @@ import { run as checkShape } from './check-shape.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const JSON_NAME = '画面の見た目の現状調査結果.json';
 export const PLACES_NAME = '候補になりうる場所の一覧.json';
-const PLACES_SCHEMA = path.join(HERE, '..', 'references', '候補になりうる場所の一覧の形.json');
+const PLACES_SCHEMA = path.join(HERE, '..', 'references', '候補になりうる場所の一覧.schema.json');
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
 export { UNDECIDED_KIND };
 export const SOURCE_SCRIPT = 'スクリプトが集めた';

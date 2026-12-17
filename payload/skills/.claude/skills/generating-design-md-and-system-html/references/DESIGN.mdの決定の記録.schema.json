@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "DESIGN.mdの決定の記録の形.json",
+  "$id": "DESIGN.mdの決定の記録.schema.json",
   "title": "DESIGN.mdの決定の記録.json の形",
   "type": "object",
   "additionalProperties": false,

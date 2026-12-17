@@ -24,13 +24,13 @@ const sarif = readSarif(target);
 if (sarif === null) bad(target, []);
 
 // 形の確かめ
-const shapeResult = V.shape('指摘の一覧の形.json', target);
+const shapeResult = V.shape('指摘の一覧.schema.json', target);
 if (shapeResult.code !== 0) bad(target, shapeResult.lines);
 
 // つながりの確かめ(規則の番号が DESIGN.md にあること)。DESIGN.md を、実際のファイルにつなぐ
 const design = V.designPath(sarif, project);
 if (design === null || !fs.existsSync(design)) bad(`DESIGN.md(${design ?? '指摘の一覧の DESIGN.md のパス'})`, []);
-const linkResult = V.withBase({ design }, (base) => V.links('指摘の一覧のつながり.json', target, base));
+const linkResult = V.withBase({ design }, (base) => V.links('指摘の一覧.つながり.json', target, base));
 if (linkResult.code !== 0) bad(target, linkResult.lines);
 
 // SARIF の場所の引用が、画面のファイルのその行にあること(共通のスクリプトが確かめられない入れ子の場所の引用)
@@ -48,7 +48,7 @@ if (path.basename(target) === '調べ直しの結果.json') {
 
 let skip = 'なし';
 if (fs.existsSync(skipPath)) {
-  const r = V.shape('直さないと決めた箇所の一覧の形.json', skipPath);
+  const r = V.shape('直さないと決めた箇所の一覧.schema.json', skipPath);
   if (r.code !== 0) bad(skipPath, r.lines);
   skip = skipPath;
 }

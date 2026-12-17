@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 直さないと決めた箇所の一覧.json(記録と場所の決まらない記録を持つ)を、共通の確かめ(check-shape.mjs)で確かめて読み、fingerprint.mjs の compare に渡す 2 種類の記録をまとめた一時ファイルを作り、今の回で当たらなくなった記録を決め、一覧から消す。fingerprint.mjs の compare は記録しか読まないので、場所の決まらない記録を扱う部分をこの部品が持つ。ほかのスクリプトが読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: 直さないと決めた箇所の一覧.json、references/直さないと決めた箇所の一覧の形.json、記録のファイル(引用が今もあるかを見るとき)
+// 読むもの: 直さないと決めた箇所の一覧.json、references/直さないと決めた箇所の一覧.schema.json、記録のファイル(引用が今もあるかを見るとき)
 // 書くもの: compareInput が書く一時ファイル、removeRecords が書く直さないと決めた箇所の一覧.json
 // 終了コード: なし(読めないときは Error を投げる)
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import { run as checkShape } from './check-shape.mjs';
 import { relUri, squash } from './list-sarif.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const SHAPE_FILE = path.join(HERE, '..', 'references', '直さないと決めた箇所の一覧の形.json');
+export const SHAPE_FILE = path.join(HERE, '..', 'references', '直さないと決めた箇所の一覧.schema.json');
 
 export const emptyRecords = () => ({ 記録: [], 場所の決まらない記録: [] });
 

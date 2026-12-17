@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-2 で、実行者が決めた部品の候補の JSON が、形のファイルに合い、引用がそのファイルのその行にあるかを確かめ、1 段目で集めた部品と重なる候補(同じファイルの同じ行、または同じ作りの名前)などを外し、残った候補に番号を付けて書く
 // 引数: "<部品の候補の JSON のパス>" "<プロジェクトのフォルダ>" "<結果のフォルダ>"
-// 読むもの: <部品の候補の JSON のパス>、<結果のフォルダ>/画面の見た目の現状調査結果.json、その調べた範囲のファイル、references/部品の候補の形.json と部品の候補のつながり.json
+// 読むもの: <部品の候補の JSON のパス>、<結果のフォルダ>/画面の見た目の現状調査結果.json、その調べた範囲のファイル、references/部品の候補.schema.json と部品の候補.つながり.json
 // 書くもの: <部品の候補の JSON のパス> と同じフォルダの 確かめた部品の候補.json({"候補": [{"番号", "名前", "ファイル", "行", "引用", "部品と見た理由"}], "外した候補": [{"名前", "理由"}]}。書いた直後に、形のファイルで確かめる)。標準出力に {"確かめに合った候補の件数", "外した候補の件数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は確かめた(外した候補があってもよい)。1 は候補の JSON が形のファイルかつながりの一覧に合わない(直して、もう一度実行する)。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
@@ -14,8 +14,8 @@ import { CHECKED_SCHEMA } from './choice-lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, '..', 'references');
-export const CANDIDATE_SCHEMA = path.join(REF, '部品の候補の形.json');
-export const CANDIDATE_LINKS = path.join(REF, '部品の候補のつながり.json');
+export const CANDIDATE_SCHEMA = path.join(REF, '部品の候補.schema.json');
+export const CANDIDATE_LINKS = path.join(REF, '部品の候補.つながり.json');
 
 const keyOf = (p) => JSON.stringify([p.タグ, p.種類の属性 ?? null, [...p.クラス].sort()]);
 

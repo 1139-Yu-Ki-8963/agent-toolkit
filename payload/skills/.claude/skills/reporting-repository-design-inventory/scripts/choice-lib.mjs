@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-4、3-5、3-7、3-8 が使う部品として、部品の候補の選択.json(承認の記録)を、確かめた部品の候補.json の版(バイトの sha256)に結び付けて、書く、読む、ユーザーの答えの文から候補の番号を読む。write-choice.mjs と build-candidate-choices.mjs と read-choice.mjs と add-components.mjs が読み込む
 // 引数: なし(import して使う)。直接実行すると、引数の 確かめた部品の候補.json の版を標準出力に出す
-// 読むもの: 引数の 確かめた部品の候補.json、references/部品の候補の選択の形.json と部品の候補の選択のつながり.json
+// 読むもの: 引数の 確かめた部品の候補.json、references/部品の候補の選択.schema.json と部品の候補の選択.つながり.json
 // 書くもの: なし(import して使う関数 appendApproval が、結果のフォルダの 部品の候補の選択.json に書く)
 // 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
 import crypto from 'node:crypto';
@@ -15,9 +15,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, '..', 'references');
 export const SELECTION_NAME = '部品の候補の選択.json';
 export const CHECKED_NAME = '確かめた部品の候補.json';
-export const SELECTION_SCHEMA = path.join(REF, '部品の候補の選択の形.json');
-export const SELECTION_LINKS = path.join(REF, '部品の候補の選択のつながり.json');
-export const CHECKED_SCHEMA = path.join(REF, '確かめた部品の候補の形.json');
+export const SELECTION_SCHEMA = path.join(REF, '部品の候補の選択.schema.json');
+export const SELECTION_LINKS = path.join(REF, '部品の候補の選択.つながり.json');
+export const CHECKED_SCHEMA = path.join(REF, '確かめた部品の候補.schema.json');
 
 export class ChoiceError extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }

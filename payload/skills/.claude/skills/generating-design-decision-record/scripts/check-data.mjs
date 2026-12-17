@@ -14,15 +14,15 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REFERENCES = path.join(HERE, '..', 'references');
 export const INVENTORY_NAME = '画面の見た目の現状調査結果.json';
 export const FORMS = {
-  inventory: '画面の見た目の現状調査結果の形.json',
-  inventoryLinks: '画面の見た目の現状調査結果のつながり.json',
-  selection: '決定の選択の形.json',
-  selectionLinks: '決定の選択のつながり.json',
-  record: 'DESIGN.mdの決定の記録の形.json',
-  recordLinks: 'DESIGN.mdの決定の記録のつながり.json',
-  approvals: '承認の記録の形.json',
-  conflicts: '食い違いの形.json',
-  values: '規則にする文の値の形.json',
+  inventory: '画面の見た目の現状調査結果.schema.json',
+  inventoryLinks: '画面の見た目の現状調査結果.つながり.json',
+  selection: '決定の選択.schema.json',
+  selectionLinks: '決定の選択.つながり.json',
+  record: 'DESIGN.mdの決定の記録.schema.json',
+  recordLinks: 'DESIGN.mdの決定の記録.つながり.json',
+  approvals: '承認の記録.schema.json',
+  conflicts: '食い違い.schema.json',
+  values: '規則にする文の値.schema.json',
 };
 export const referencePath = (name) => path.join(REFERENCES, name);
 

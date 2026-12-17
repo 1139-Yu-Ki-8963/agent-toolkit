@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-9 で、画面の見た目の現状調査結果.json が、形のファイルとつながりの一覧に合い(共通の確かめのスクリプトで確かめる)、そのほかに、ファイルごとの sha256、値と部品と保留の引用が行にあること、id と内容の番号が重ならず中身と合うこと、回数が出現の件数と合うこと、総数、組とまとまりが部品の id を指すこと、出どころと部品と見た理由の対応が合うかを確かめる
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>"
-// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイル、references/画面の見た目の現状調査結果の形.json とつながり.json
+// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイル、references/画面の見た目の現状調査結果.schema.json とつながり.json
 // 書くもの: なし(合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は合う。1 は合わない。2 は呼び出しの誤りか、読めない
 import crypto from 'node:crypto';
@@ -15,8 +15,8 @@ import { run as checkLinks } from './check-links.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, '..', 'references');
-export const INVENTORY_SCHEMA = path.join(REF, '画面の見た目の現状調査結果の形.json');
-export const INVENTORY_LINKS = path.join(REF, '画面の見た目の現状調査結果のつながり.json');
+export const INVENTORY_SCHEMA = path.join(REF, '画面の見た目の現状調査結果.schema.json');
+export const INVENTORY_LINKS = path.join(REF, '画面の見た目の現状調査結果.つながり.json');
 
 const decode = (buf) => {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('shift_jis').decode(buf); }

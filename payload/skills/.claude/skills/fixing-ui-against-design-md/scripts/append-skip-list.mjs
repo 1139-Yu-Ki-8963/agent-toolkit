@@ -30,7 +30,7 @@ const target = path.join(plan.project, 'ui-check-results', '直さないと決�
 let list = { 記録: [], 場所の決まらない記録: [] };
 if (fs.existsSync(target)) {
   // 読む直前に、共通の確かめ(形)で確かめる
-  const shaped = V.shape('直さないと決めた箇所の一覧の形.json', target);
+  const shaped = V.shape('直さないと決めた箇所の一覧.schema.json', target);
   if (shaped.code !== 0) stop(1, `${target} が、直さないと決めた箇所の一覧の形に合わない。`, `標準エラーの外れの行を確かめ、${target} を直すか、前の形の一覧なら別の名前に退避してから、もう一度返事をする。`, shaped.lines);
   list = JSON.parse(fs.readFileSync(target, 'utf8'));
 }
@@ -70,12 +70,12 @@ try {
   fs.writeFileSync(addedPath, JSON.stringify(V.splitSkipForLinks({ 記録: addedPlace, 場所の決まらない記録: addedNoPlace })) + '\n');
 } catch { stop(1, `${tmp} に確かめの候補を書けない。`, '一時フォルダに書けるかを確かめてから、もう一度返事をする。'); }
 const problems = [];
-const shaped = V.shape('直さないと決めた箇所の一覧の形.json', mergedPath);
+const shaped = V.shape('直さないと決めた箇所の一覧.schema.json', mergedPath);
 problems.push(...shaped.lines);
 const design = V.designPath(sarif, plan.project);
 if (design === null || !fs.existsSync(design)) problems.push(`/: DESIGN.md(${design ?? '指摘の一覧の DESIGN.md のパス'})がない。直し方: プロジェクトのフォルダを確かめる`);
 else {
-  const linked = V.withBase({ project: plan.project, design, list: listPath }, (base) => V.links('直さないと決めた箇所の一覧のつながり.json', addedPath, base));
+  const linked = V.withBase({ project: plan.project, design, list: listPath }, (base) => V.links('直さないと決めた箇所の一覧.つながり.json', addedPath, base));
   problems.push(...linked.lines);
 }
 problems.push(...V.skipQuotes({ 記録: addedPlace }, plan.project));

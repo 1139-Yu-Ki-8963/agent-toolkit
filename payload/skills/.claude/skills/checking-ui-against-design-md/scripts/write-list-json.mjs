@@ -92,7 +92,7 @@ export function main(argv) {
     if (checkedResult.code !== 0) {
       fs.rmSync(target, { force: true });
       process.stderr.write(`${checkedResult.lines.join('\n')}\n`);
-      throw new Stop(1, `書いた ${slash(target)} が指摘の一覧の確かめに合わない(${checkedResult.lines.slice(0, 3).join(' / ')})。`, 'このスクリプトか形のファイル(references/指摘の一覧の形.json)の誤りなので、標準エラーの外れの行を添えて知らせる。');
+      throw new Stop(1, `書いた ${slash(target)} が指摘の一覧の確かめに合わない(${checkedResult.lines.slice(0, 3).join(' / ')})。`, 'このスクリプトか形のファイル(references/指摘の一覧.schema.json)の誤りなので、標準エラーの外れの行を添えて知らせる。');
     }
     const recordsFile = path.join(input.プロジェクトのフォルダ, 'ui-check-results', '直さないと決めた箇所の一覧.json');
     let records;

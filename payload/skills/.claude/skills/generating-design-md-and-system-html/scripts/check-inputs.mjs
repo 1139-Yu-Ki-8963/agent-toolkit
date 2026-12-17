@@ -17,10 +17,10 @@ const REF = path.join(HERE, '..', 'references');
 export const RECORD_NAME = 'DESIGN.mdの決定の記録.json';
 export const INVENTORY_NAME = '画面の見た目の現状調査結果.json';
 const FILES = {
-  recordShape: path.join(REF, 'DESIGN.mdの決定の記録の形.json'),
-  recordLinks: path.join(REF, 'DESIGN.mdの決定の記録のつながり.json'),
-  inventoryShape: path.join(REF, '画面の見た目の現状調査結果の形.json'),
-  inventoryLinks: path.join(REF, '画面の見た目の現状調査結果のつながり.json'),
+  recordShape: path.join(REF, 'DESIGN.mdの決定の記録.schema.json'),
+  recordLinks: path.join(REF, 'DESIGN.mdの決定の記録.つながり.json'),
+  inventoryShape: path.join(REF, '画面の見た目の現状調査結果.schema.json'),
+  inventoryLinks: path.join(REF, '画面の見た目の現状調査結果.つながり.json'),
 };
 
 // 内容の番号。材料は NFC にそろえて前後の空白を除き、改行でつなぎ、SHA-256 の先頭 16 桁に接頭辞を付ける。

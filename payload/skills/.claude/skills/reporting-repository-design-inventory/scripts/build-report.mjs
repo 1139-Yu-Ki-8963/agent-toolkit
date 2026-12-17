@@ -13,7 +13,7 @@ import { run as checkShape } from './check-shape.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 
-const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目の現状調査結果の形.json');
+const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目の現状調査結果.schema.json');
 export const HTML_NAME = '画面の見た目の現状調査結果.html';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

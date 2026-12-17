@@ -23,7 +23,7 @@ const readJson = (file, step) => {
   }
 };
 const ids = (res) => [res.ruleId, ...(res.properties.related_rules ?? [])];
-const FIXED_SHAPE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '直した行の形.json');
+const FIXED_SHAPE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '直した行.schema.json');
 
 // 直した行.json を、前の回の一覧と同じフォルダか結果のフォルダから読む。target が前の回の一覧の JSON と同じものだけを使う
 export function readFixedRecord(previousFile, resultsDir, root) {
