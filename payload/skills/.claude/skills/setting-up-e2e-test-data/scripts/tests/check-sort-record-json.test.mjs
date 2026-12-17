@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// 目的: check-sort-record-json.mjs が、引数の誤りを終了コード 2、読めない JSON と形の外れを終了コード 1 にし、validateSort と validateRecordFile が外れの文字列の配列を返すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: このテストの 1 つ上の check-sort-record-json.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validateSort, validateRecordFile } from '../check-sort-record-json.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'check-sort-record-json.mjs');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-sort-record-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const write = (name, text) => { const p = path.join(tmp, name); fs.writeFileSync(p, text); return p; };
+
+test('引数が足りないときは、終了コード 2 を返す', () => {
+  assert.equal(run().status, 2);
+  assert.equal(run('仕分け').status, 2);
+});
+
+test('JSON として読めないファイルは、終了コード 1 を返す', () => {
+  const r = run('記録', write('壊れた.json', '{ これは JSON ではない'));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /JSON として読めない/);
+});
+
+test('欄を持たない JSON は、外れの文字列を返し、終了コード 1 を返す', () => {
+  assert.ok(validateSort({}).length > 0);
+  assert.ok(validateRecordFile({}).length > 0);
+  for (const kind of ['仕分け', '記録']) {
+    const r = run(kind, write(`${kind}-空.json`, '{}'));
+    assert.equal(r.status, 1, kind);
+    assert.notEqual(r.stderr.trim(), '', kind);
+  }
+});

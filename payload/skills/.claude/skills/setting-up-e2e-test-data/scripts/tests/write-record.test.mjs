@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-record.mjs が、記録の節 1 つの JSON の形を確かめ、記録.json が「ない」「違う」「同じ」のときに、前の節を残して末尾に追加して書くか書かないかと、終了コード 0、1、2 を確かめ、書いた記録.json が check-sort-record-json.mjs と validateRecord を通ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-record.mjs と check-sort-record-json.mjs、2 つ上の samples/記録.json
+// 読むもの: 1 つ上の write-record.mjs と check-sort-record-json.mjs、同じフォルダの 見本の JSON/記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -19,7 +19,7 @@ const checker = path.join(here, '..', 'check-sort-record-json.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-record-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
-const sample = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'samples', '記録.json'), 'utf8'));
+const sample = JSON.parse(fs.readFileSync(path.join(here, '見本の JSON', '記録.json'), 'utf8'));
 const section = (cmd = 'node x') => ({ ...sample.節[0], 実行したコマンド: [{ 時刻: '10:02', コマンド: cmd, サンドボックスの中か外か: '中', 終了コード: '0' }] });
 const e2e = path.join(tmp, 'e2e');
 const target = path.join(e2e, 'cases', '結合', '記録.json');

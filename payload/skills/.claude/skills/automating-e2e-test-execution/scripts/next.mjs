@@ -63,7 +63,7 @@ const s = (name) => path.join(skillDir(), 'scripts', name);
 export const STEPS = {
   '3-12': {
     script: 'rerun-fixed-tests.mjs',
-    // 準備の検査の結果は step 7-9 の表示が使うので、最初の呼び出しで渡されているかを、ここで確かめる
+    // 準備の検査の結果は step 7-5 の表示が使うので、最初の呼び出しで渡されているかを、ここで確かめる
     args: (c) => { c.need('準備の検査の結果'); return [c.stage(), '--prep']; },
     read: (c, r, j) => c.set('実行し直しの結果', j ?? null),
     // 終了コード 1 は、準備の検査 4 か 5 が合格でないことで、step 3-13 が「不合格」を書く

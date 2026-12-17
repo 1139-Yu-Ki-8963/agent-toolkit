@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js(テストケースの JSON から書く今の版)が、基準の版(コミット 6cfb65e2 の render-html.js。テストケースの md から書く版)と、サイドバーの項目(名前、件数、まとまり、並び)と、節の見出しと並びが同じ画面を書くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ./.baseline/render-html.js(基準の版の写し)、../../samples/*.json、../render-html.js、../../assets/skill-output.css
+// 読むもの: ./.baseline/render-html.js(基準の版の写し)、./見本の JSON/*.json、../render-html.js、../../assets/skill-output.css
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは、画面の作りが基準の版から外れている
 // 流し方: node --test scripts/tests/render-html-baseline.test.mjs
@@ -85,7 +85,7 @@ function shape(html) {
   return { sidebar, views };
 }
 
-const samples = fs.readdirSync(path.join(skill, 'samples')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'samples', n))
+const samples = fs.readdirSync(path.join(here, '見本の JSON')).filter((n) => n.endsWith('.json')).map((n) => path.join(here, '見本の JSON', n))
   .filter((p) => { try { return validate(JSON.parse(fs.readFileSync(p, 'utf8'))).length === 0; } catch (e) { return false; } });
 
 test('テストケースの JSON の見本が、1 つ以上ある', () => { assert.ok(samples.length >= 1); });

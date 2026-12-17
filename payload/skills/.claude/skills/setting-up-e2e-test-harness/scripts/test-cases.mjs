@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // 目的: テストケースの JSON(designing-black-box-test-cases が書く)と、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json の読み書きを 1 か所に集める。ほかのスクリプトは、この部品を通して JSON の欄を読む。
+// 引数: なし(ほかのスクリプトが import する部品で、単体では実行しない)
 // 読むもの: cases/<工程>/テストケースの場所.json、それが指すテストケースの JSON、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json
 // 書くもの: writeJson が渡されたパスに JSON を書く(スクリプト単体は何も書かない)
+// 終了コード: 0(単体で実行しても何もせず終わる。読めないときの失敗は、import した側が受ける Error で返る)
 // 欄の名前は、突き合わせ.json と テストデータの計画.json を書く setting-up-e2e-test-data と決める契約の値。決まりが変わるときは、このファイルの定数 MATCH_KEYS、PLAN_KEYS を直す。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +34,7 @@ export const RECORD_TABLES = {
   手順書で進められなかった点: ['段', '起きたこと', 'どう進めたか'],
 };
 
-export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 export const writeJson = (file, obj) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(obj, null, 2)}\n`);

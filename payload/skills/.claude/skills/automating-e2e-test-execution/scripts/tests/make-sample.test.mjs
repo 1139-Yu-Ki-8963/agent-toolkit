@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、見本の結果入りのテストケースの JSON から、見本のフォルダにテスト仕様書の HTML を書き、見本の JSON が検査に通り、引数の誤りを 2 で断るかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の make-sample.mjs と、samples/テストケース-結果-1.json
+// 読むもの: このテストの 1 つ上の make-sample.mjs と、./見本の JSON/テストケース-結果-1.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 const { validate } = require('../check-test-cases-json.js');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-sample.mjs');
-const sample = path.join(here, '..', '..', 'samples', 'テストケース-結果-1.json');
+const sample = path.join(here, '見本の JSON', 'テストケース-結果-1.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 

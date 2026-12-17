@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、skill の見本のテストケースの JSON から書いた HTML が、共通の見た目の決まり(白い枠、枠を重ねない、札のコントラスト比、「-」とファイルの場所を出さない、375px の横はみ出し)を守ることを、ブラウザで開いて確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../../samples/*.json、../render-html.js、./visual-check.mjs
+// 読むもの: ./見本の JSON/*.json、../render-html.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-visual.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)
@@ -28,7 +28,7 @@ const skip = browser ? false : '飛ばした: ' + why;
 if (skip) console.log(skip);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-const samples = fs.readdirSync(path.join(skill, 'samples')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'samples', n))
+const samples = fs.readdirSync(path.join(here, '見本の JSON')).filter((n) => n.endsWith('.json')).map((n) => path.join(here, '見本の JSON', n))
   .filter((p) => { try { return validate(JSON.parse(fs.readFileSync(p, 'utf8'))).length === 0; } catch (e) { return false; } });
 
 test('テストケースの JSON の見本が、1 つ以上ある', () => { assert.ok(samples.length >= 1); });

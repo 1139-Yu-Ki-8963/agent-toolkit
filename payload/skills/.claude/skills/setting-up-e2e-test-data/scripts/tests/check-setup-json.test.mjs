@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-setup-json.mjs が、テストケースの場所 JSON、テストデータの計画 JSON、突き合わせ JSON の、欄の抜け、空の値、決まった値の外の値、決まった欄の外の欄を外れにし、決まった形を通すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-setup-json.mjs
+// 読むもの: このテストの 1 つ上の check-setup-json.mjs と、同じフォルダの 見本の JSON/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -137,8 +137,8 @@ test('CLI: JSON でない字は終了コード 1、引数の誤りは 2', () => 
   assert.equal(spawnSync(process.execPath, [script, 'other', 'x.json'], { encoding: 'utf8' }).status, 2);
 });
 
-test('samples/ の 3 つの見本は、検査を通る', () => {
-  const dir = path.join(path.dirname(script), '..', 'samples');
+test('見本の JSON の 3 つの見本は、検査を通る', () => {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '見本の JSON');
   for (const [kind, name, fn] of [['place', 'テストケースの場所.json', validatePlace], ['plan', 'テストデータの計画.json', validatePlan], ['matching', '突き合わせ.json', validateMatching]]) {
     const obj = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
     assert.deepEqual(fn(obj), [], name);

@@ -1,6 +1,9 @@
+#!/usr/bin/env node
 // 目的: テストが架空のテストケースの JSON と、場所のファイル、突き合わせ.json、テストデータの計画.json を作る部品(テストのファイルではない)
+// 引数: なし(テストが import する部品で、単体では実行しない)
 // 読むもの: 引数の文字列だけ
 // 書くもの: writeCaseSet と writeMatch と writePlan が、渡されたフォルダの下に JSON を書く
+// 終了コード: 0(単体で実行しても何もせず終わる)
 // テストケースの表の形の文字列(15 列の行)から、スキーマ(designing-black-box-test-cases の references/テストケースの JSON の形.md)を満たすテストケースの JSON を作る。
 import fs from 'node:fs';
 import path from 'node:path';

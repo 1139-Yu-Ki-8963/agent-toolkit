@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-sort-record-json.mjs が、仕分け.json と 記録.json の欄の抜け、決まった欄の外の欄、空の値、決まった値の外の値を外れにし、見本の JSON を通すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-sort-record-json.mjs と、2 つ上の samples/仕分け.json、samples/記録.json
+// 読むもの: このテストの 1 つ上の check-sort-record-json.mjs と、同じフォルダの 見本の JSON/仕分け.json、見本の JSON/記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -15,7 +15,7 @@ import { validateSort, validateRecordFile } from '../check-sort-record-json.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'check-sort-record-json.mjs');
-const samples = path.join(here, '..', '..', 'samples');
+const samples = path.join(here, '見本の JSON');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-sort-record-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const read = (f) => JSON.parse(fs.readFileSync(path.join(samples, f), 'utf8'));
