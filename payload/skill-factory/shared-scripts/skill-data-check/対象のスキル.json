@@ -1,0 +1,27 @@
+{
+  "説明": "skill-data-check の写しを持つスキルの一覧。正本のフォルダの ~ は、ホームのフォルダを指す。写すファイルを省略したときは、scripts の 4 本とそのテストと tests/ajv-skip.mjs の 9 ファイルとする。fingerprint を持たないスキルは、写すファイルを 7 ファイルに絞る。",
+  "スキル": [
+    {
+      "名前": "reporting-repository-design-inventory",
+      "正本": "~/agent-home/payload/skills/.claude/skills/reporting-repository-design-inventory",
+      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
+    },
+    {
+      "名前": "generating-design-decision-record",
+      "正本": "~/agent-home/payload/skills/.claude/skills/generating-design-decision-record"
+    },
+    {
+      "名前": "generating-design-md-and-system-html",
+      "正本": "~/agent-home/payload/skills/.claude/skills/generating-design-md-and-system-html",
+      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
+    },
+    {
+      "名前": "checking-ui-against-design-md",
+      "正本": "~/agent-home/payload/skills/.claude/skills/checking-ui-against-design-md"
+    },
+    {
+      "名前": "fixing-ui-against-design-md",
+      "正本": "~/agent-home/payload/skills/.claude/skills/fixing-ui-against-design-md"
+    }
+  ]
+}

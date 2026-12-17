@@ -175,3 +175,32 @@ test("checkStateContract: 段階 2 から 8 の画面で結果を返さない", 
   const r = writeState(approval);
   assert.equal(r.code, 0, r.stderr);
 });
+
+test("detectUnguidedSkillChange: guide.html が変わっても結果を返さない", () => {
+  const home = guardedHome();
+  const id = sessionId();
+  fs.writeFileSync(path.join(home, "skills", "foo", "guide.html"), "<html>1</html>\n");
+  assert.equal(run(home, id).code, 0);
+  fs.writeFileSync(path.join(home, "skills", "foo", "guide.html"), "<html>2</html>\n");
+  const r = run(home, id);
+  assert.equal(r.code, 0);
+  assert.equal(r.stderr, "");
+  fs.appendFileSync(path.join(home, "skills", "foo", "SKILL.md"), "changed\n");
+  assert.equal(run(home, id).code, 2);
+});
+
+test("detectUnguidedSkillChange: 前回の記録に guide.html があっても結果を返さない", () => {
+  const home = guardedHome();
+  const id = sessionId();
+  assert.equal(run(home, id).code, 0);
+  const basePath = path.join(os.tmpdir(), "skill-guard-" + id + ".json");
+  const base = JSON.parse(fs.readFileSync(basePath, "utf8"));
+  const guide = path.join(home, "skills", "foo", "guide.html");
+  fs.writeFileSync(guide, "<html></html>\n");
+  base.hashes[guide] = "古い記録";
+  base.kinds[guide] = "skill";
+  fs.writeFileSync(basePath, JSON.stringify(base));
+  const r = run(home, id);
+  assert.equal(r.code, 0);
+  assert.equal(r.stderr, "");
+});
