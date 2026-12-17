@@ -109,4 +109,13 @@ test('css が変数と sv- のクラスを持つ', () => {
   assert.ok(cssText.includes('min-height: 36px'));
 });
 
+test('チャットの帯の名前、札、note が、黒い背景に合う明るい文字色を持つ', () => {
+  for (const sel of ['.sv-k-chat .sv-fname', '.sv-k-chat .sv-note', '.sv-k-chat .sv-tag']) {
+    const m = cssText.match(new RegExp('(^|\\n|, )' + sel.replace(/[.\-]/g, '\\$&') + '[^{]*\\{([^}]*)\\}'));
+    assert.ok(m, sel);
+    assert.ok(/color:\s*var\(--sv-bubble-fg\)/.test(m[2]), sel);
+  }
+  assert.ok(/\.sv-k-chat \.sv-tag \{[^}]*background:\s*var\(--sv-bubble-th\)/.test(cssText));
+});
+
 process.exit(failed > 0 ? 1 : 0);
