@@ -11,7 +11,7 @@ import { setup } from './fixture.mjs';
 import { renderReport } from '../report.mjs';
 const p = setup('report');
 try {
-  const html = renderReport({ 段階: [{ キー: 'k', 段階: '1', skill: ['<b>'], 範囲: 'x' }], 条件: [] }, { 回: [], 直し: [], 止めた理由: 'a<b', 残った流す役: [], 決まりの直しの案: [] }, '');
+  const html = renderReport({ 段階: [{ キー: 'k', 段階: '1', skill: ['<b>'], 範囲: 'x' }], 条件: [] }, { 回: [], 直し: [], 止めた理由: 'a<b', 残った流す担当: [], 決まりの直しの案: [] }, '');
   assert.match(html, /不合格。止まった段階: 1/);
   assert.ok(html.includes('a&lt;b') && !html.includes('<b>'));
   console.log('report.test.mjs: すべて合格');

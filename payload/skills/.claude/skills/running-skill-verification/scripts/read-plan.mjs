@@ -53,4 +53,4 @@ if (loadState(plan).完了) {
   fs.renameSync(stateFile(plan), path.join(plan.検証用のフォルダ, '状態-' + n + '.json'));
 }
 writeJson(path.join(tmp, '計画.json'), plan);
-print({ 検証用のフォルダ: plan.検証用のフォルダ, 題材: plan.題材, 流す役のモデル: plan.流す役のモデル, 段階の数: plan.段階.length });
+print({ 検証用のフォルダ: plan.検証用のフォルダ, 題材: plan.題材, 流す担当のモデル: plan.流す担当のモデル, 段階の数: plan.段階.length });

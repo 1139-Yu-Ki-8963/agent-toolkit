@@ -51,7 +51,7 @@ export function renderReport(plan, state, css) {
     決まりの直しの案: list(state.決まりの直しの案),
     残ったもの: list([
       ...(state.残ったコピー ?? []).map((dir) => '消せなかったコピーしたskill ' + dir),
-      ...state.残った流す役.map((id) => '選択肢の質問で止まった流す役 ' + id),
+      ...state.残った流す担当.map((id) => '選択肢の質問で止まった流す担当 ' + id),
     ]),
   });
 }

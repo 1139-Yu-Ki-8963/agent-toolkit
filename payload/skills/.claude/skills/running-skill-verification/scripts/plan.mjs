@@ -238,7 +238,7 @@ export function parsePlan(text) {
     控えの一覧のパス: toPath(value('控えの一覧のパス'), '控えの一覧のパス'),
     外の状態を調べるコマンド: command(value('外の状態を調べるコマンド'), '章 5 の外の状態を調べるコマンド'),
     写さないパス: skip,
-    流す役のモデル: value('流す役のモデル'),
+    流す担当のモデル: value('流す担当のモデル'),
   };
   const names = skills.map((s) => s.名前);
   const known = (list, where) => {
@@ -325,7 +325,7 @@ export function work(tmp) {
 }
 
 export const stateFile = (plan) => path.join(plan.検証用のフォルダ, '状態.json');
-export const emptyState = () => ({ 回: [], 直し: [], 止めた理由: null, 残った流す役: [], 残ったコピー: [], 決まりの直しの案: [] });
+export const emptyState = () => ({ 回: [], 直し: [], 止めた理由: null, 残った流す担当: [], 残ったコピー: [], 決まりの直しの案: [] });
 export const loadState = (plan) => (fs.existsSync(stateFile(plan)) ? readJson(stateFile(plan)) : emptyState());
 export const saveState = (plan, state) => writeJson(stateFile(plan), state);
 export const runDir = (plan, n) => path.join(plan.検証用のフォルダ, 'runs', String(n));
@@ -366,7 +366,7 @@ export function quoteHolds(base, evidence) {
   return line !== undefined && line.includes(evidence.引用);
 }
 
-// 流す役の会話の記録を、セッション ID と流す役の ID で探す
+// 流す担当の会話の記録を、セッション ID と流す担当の ID で探す
 export function findTranscript(agentId, sessionId = process.env.CLAUDE_CODE_SESSION_ID) {
   // ID は「agent-」の付く形と付かない形の両方を受ける
   const id = String(agentId).replace(/^agent-/, '');

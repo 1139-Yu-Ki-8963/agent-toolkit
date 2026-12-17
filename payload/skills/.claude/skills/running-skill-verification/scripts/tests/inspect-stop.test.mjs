@@ -16,7 +16,7 @@ try {
   assert.equal(fs.readFileSync(path.join(p.tmp, '止まった文.md'), 'utf8'), '読む人は誰ですか\n');
   transcript(p, 'a2', 'x', [{ type: 'tool_use', name: 'AskUserQuestion', input: {} }]);
   assert.equal(p.run('inspect-stop', p.tmp, 'a2').status, 3);
-  assert.deepEqual(p.state().残った流す役, ['a2']);
+  assert.deepEqual(p.state().残った流す担当, ['a2']);
   assert.equal(p.run('inspect-stop', p.tmp, 'none').status, 1);
   assert.equal(p.run('inspect-stop', p.tmp).status, 2);
   console.log('inspect-stop.test.mjs: すべて合格');

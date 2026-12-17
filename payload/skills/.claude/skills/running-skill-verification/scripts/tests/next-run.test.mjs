@@ -14,7 +14,7 @@ try {
   assert.equal(p.run('next-run', p.tmp).status, 0);
   assert.equal(p.json('回.json').番号, 1);
   const runs = (n) => Array.from({ length: n }, (_, i) => ({ 番号: i + 1, キー: p.json('回.json').キー, 有効: true, 結果: { 条件: { 1: 'はい', 2: 'はい', 3: 'はい' }, 止まりの外れ: [] } }));
-  const save = (state) => put(path.join(p.verification, '状態.json'), JSON.stringify({ 直し: [], 止めた理由: null, 残った流す役: [], 決まりの直しの案: [], ...state }));
+  const save = (state) => put(path.join(p.verification, '状態.json'), JSON.stringify({ 直し: [], 止めた理由: null, 残った流す担当: [], 決まりの直しの案: [], ...state }));
   save({ 回: runs(1) });
   assert.equal(p.run('next-run', p.tmp).status, 3, '全段階が合格なら 3');
   const broken = runs(4).map((r) => ({ ...r, 有効: false }));

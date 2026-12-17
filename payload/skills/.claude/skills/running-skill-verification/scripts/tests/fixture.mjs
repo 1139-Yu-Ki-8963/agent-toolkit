@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テストが使う架空の題材、skill、検証計画書、流す役の会話の記録を一時フォルダに作る部品
+// 目的: テストが使う架空の題材、skill、検証計画書、流す担当の会話の記録を一時フォルダに作る部品
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(テストの終わりに消す)
@@ -48,7 +48,7 @@ export const PLAN = (p) => `# 検証計画: sample-listing
 - 控えの一覧のパス: ${p.verification}/baseline.txt
 - 外の状態を調べるコマンド: ["node","-e","console.log(0)"]
 - 写さないパス: ["secret"]
-- 流す役のモデル: なし
+- 流す担当のモデル: なし
 
 ## 6. 前提条件と責務
 
@@ -127,7 +127,7 @@ export function setup(name, change = (text) => text) {
   return p;
 }
 
-// 流す役の会話の記録を作る。最後の文は、引き継ぎのツールの引数に置く
+// 流す担当の会話の記録を作る。最後の文は、引き継ぎのツールの引数に置く
 export function transcript(p, id, last = '一覧を書きました。', extra = []) {
   const say = (block) => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [block] } });
   put(path.join(p.config, 'projects', 'sample', SESSION, 'subagents', `agent-${id}.jsonl`), [
