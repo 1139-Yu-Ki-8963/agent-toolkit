@@ -71,7 +71,8 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     await t('目次の見出しは「<画面の名前> の崩れのレポート」とし、点検した画面は、画面の名前と、URL かページのパスの 2 行を持つ', () => {
       assert.ok(html.includes('<nav aria-label="目次"><h1>会員の一覧 の崩れのレポート</h1>'));
       const s = section(html, 'summary');
-      assert.ok(s.includes('<dt>画面の名前</dt><dd>会員の一覧</dd><dt>ページのパス</dt><dd class="mono">見本/一覧.html</dd><dt>点検した範囲</dt>'));
+      assert.ok(s.includes('<dt>画面の名前</dt><dd>会員の一覧</dd><dt>条件</dt>'));
+      assert.ok(/<details class="more"><summary>詳しい記録<\/summary><dl><dt>ページのパス<\/dt><dd class="mono">見本\/一覧.html<\/dd><dt>点検した範囲<\/dt>/.test(s), 'ページのパスと点検した範囲は、詳しい記録の中');
       const d = report(); d.target = 'http://localhost:8001/master/fields'; d.targetLabel = 'URL';
       assert.ok(render(d, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('<dt>URL</dt><dd class="mono">http://localhost:8001/master/fields</dd>'));
       const old = report(); delete old.name; delete old.targetLabel;

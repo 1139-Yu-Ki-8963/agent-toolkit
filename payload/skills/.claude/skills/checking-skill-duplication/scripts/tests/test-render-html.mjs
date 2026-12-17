@@ -16,7 +16,7 @@ let r = run([join(D, "result.json")]);
 const h = existsSync(f) ? readFileSync(f, "utf8") : "";
 t("結果の JSON の報告のパスに報告の HTML を書き、そのパスを出す", r.status === 0 && r.stdout.trim() === f && h.startsWith("<!doctype html>"));
 t("合否、重さごとの数、指摘、候補と判定、検査ごとの状態を持つ", ["不合格", "重大 1 件、注意 0 件", "最初に直す指摘", "1 本の中の重複の候補と判定", "検査ごとの状態", "references/x.md:3"].every(s => h.includes(s)));
-t("題名の下に、薄い字で、調べたスキルのフォルダ、比べたスキルの置き場、結果の JSON の年月日時分から作った日時の順に置く", h.includes("<p class=\"mute\">調べたスキルのフォルダ: <code>/x/sample-skill</code><br>比べたスキルの置き場: <code>/x</code><br>作った日時: 2026-11-19 12:30</p>"));
+t("題名の下に、薄い字で、結果の JSON の年月日時分から作った日時を置き、調べたスキルのフォルダと比べたスキルの置き場は、詳しい記録の中だけに出す", h.includes("<p class=\"mute\">作った日時: 2026-11-19 12:30</p>") && /<summary>詳しい記録<\/summary>[\s\S]*<code class=\"so-code\">\/x\/sample-skill<\/code>/.test(h));
 t("指摘の一覧の列を、重さ、検査、項目、ファイル、行、中身、直し方から始め、固有の列を後ろに置く", h.includes("<th>重さ</th><th>検査</th><th>項目</th><th>ファイル</th><th>行</th><th>中身</th><th>直し方</th><th>相手</th><th>文字の近さ</th><th>判定の理由</th>") && h.includes('<td class="path">SKILL.md</td><td class="num">10</td>'));
 t("検査ごとの状態の表を、検査、状態、指摘の数、補足の列にし、候補の数を補足に書く", h.includes("<th>検査</th><th>状態</th><th>指摘の数</th><th>補足</th>") && h.includes("候補 1 件、上限を超えて判定しなかった候補 0 件") && h.includes("比べたスキル 0 本、上限を超えて判定しなかったスキル 0 本"));
 t("結果の札の 2 枚目からは、指摘の数と、重さごとの件数を出す", h.includes('<div class="card"><div>1 本の中の重複</div><div class="big">1 件</div><div>重大 1 件、注意 0 件</div></div>'));

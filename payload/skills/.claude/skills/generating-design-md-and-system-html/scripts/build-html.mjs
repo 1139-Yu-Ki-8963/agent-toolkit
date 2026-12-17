@@ -71,6 +71,10 @@ export function bindRule(rule, parts) {
 const where = (occ) => `${occ['ファイル']}:${occ['行']}`;
 // 決定の根拠(ファイル、行、引用の組。ないときは null)を、画面に出す 1 つの文字列にする。
 const evidenceText = (e) => (e ? `${e.file}:${e.line} ${e.quote}` : 'なし');
+// ファイルの場所は、本文に出さず、「詳しい記録」の折りたたみの中に出す
+const recordDetails = (t) => `<details class="more"><summary>詳しい記録</summary><code>${esc(t)}</code></details>`;
+const evidenceHtml = (e) => (e ? `${esc(e.quote)} ${recordDetails(`${e.file}:${e.line}`)}` : 'なし');
+const placesHtml = (p) => (p === 'なし' ? 'なし' : recordDetails(p));
 
 export function documentOf(project, now) {
   const { inventory, paths } = findInputs(project);
@@ -91,7 +95,7 @@ export function documentOf(project, now) {
   for (const e of inventory['値']?.['色'] ?? []) invCounts.set(String(e['値']).toLowerCase().replace(/\s+/g, ''), (invCounts.get(String(e['値']).toLowerCase().replace(/\s+/g, '')) ?? 0) + (e['回数'] ?? 0));
   const menu = [];
   const screens = [];
-  const add = (id, title, body, group) => { menu.push({ id, title, group }); screens.push(`<section id="${id}" hidden><h2>${esc(title)}</h2>${body}</section>`); };
+  const add = (id, title, body, group) => { menu.push({ id, title, group }); screens.push(`<section id="${id}" class="view so-card" hidden><h2>${esc(title)}</h2>${body}</section>`); };
 
   // 1 見本の画面(1 枚目)
   const screen = renderScreen({ decisions, inventory });
@@ -117,7 +121,7 @@ export function documentOf(project, now) {
     const dv = decisionValues.find((d) => d.token === name || d.token === `colors.${name}`);
     const n = invCounts.get(String(v).toLowerCase().replace(/\s+/g, ''));
     const band = isHex(v) ? `<div class="band" style="background:${esc(v)}"></div>` : '<div class="band none">帯を描けない値</div>';
-    return `<li data-token="colors.${esc(name)}">${band}<b>${esc(name)}</b> <code>${esc(v)}</code><br>決定の記録の根拠: ${esc(dv ? evidenceText(dv.evidence) : '決定の記録にない')}<br>画面の見た目の現状調査結果の回数: ${n === undefined ? '画面の見た目の現状調査結果に出現なし' : n}</li>`;
+    return `<li data-token="colors.${esc(name)}">${band}<b>${esc(name)}</b> <code>${esc(v)}</code><br>決定の記録の根拠: ${dv ? evidenceHtml(dv.evidence) : '決定の記録にない'}<br>画面の見た目の現状調査結果の回数: ${n === undefined ? '画面の見た目の現状調査結果に出現なし' : n}</li>`;
   });
   const pairs = [];
   for (const [cname, comp] of Object.entries(front.components ?? {})) {
@@ -176,7 +180,7 @@ export function documentOf(project, now) {
         if (!sample) reason = pb.attrs.length && occs.some((o) => extractElement(String(o['引用'] ?? ''), [pb.tag, ...pb.classes].join('.'))) ? '作りの属性の条件に合う要素が引用にない' : '引用から作りに当たる要素を取り出せない';
         else removed += sample.removed;
       }
-      const cap = `<figcaption>作り: <code>${esc(b.build)}</code> / ${esc(b.kind)}<br>使う場所の例: ${esc(places)}<br>当てる DESIGN.md の規則: ${esc(ruleNos)}</figcaption>`;
+      const cap = `<figcaption>作り: <code>${esc(b.build)}</code> / ${esc(b.kind)}<br>使う場所の例: ${placesHtml(places)}<br>当てる DESIGN.md の規則: ${esc(ruleNos)}</figcaption>`;
       const id = `${p.id}|${b.build}`;
       // 使わない作りは、見本を描かず、使わないの印を付けて並べる。
       if (b.kind === '使わない') return `<figure data-build-id="${esc(id)}" data-kind="使わない" data-state="使わない"><div class="hold"><span class="mark">使わない</span> 決定の記録で使わないと決めた作りなので、見本を描かない</div>${cap}</figure>`;
@@ -188,7 +192,7 @@ export function documentOf(project, now) {
       const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${cssText}</style></head><body style="margin:12px">${sample.html}</body></html>`;
       return `<figure data-build-id="${esc(id)}" data-kind="${esc(b.kind)}" data-state="見本"><iframe sandbox title="${esc(b.build)}" srcdoc="${esc(doc)}"></iframe>${cap}</figure>`;
     });
-    add(`part-${p.id}`, `部品 ${p.tag} ${p.group}(${p.id})`, `<p>根拠: ${esc(evidenceText(p.evidence))}</p><h3>この部品に当てる規則</h3><ul>${ruleList.map((r) => `<li data-rule-id="${esc(r.id)}">${esc(r.id)}: ${esc(r.text)}</li>`).join('') || '<li>なし</li>'}</ul>${figures.join('')}`, '部品');
+    add(`part-${p.id}`, `部品 ${p.tag} ${p.group}(${p.id})`, `<div>根拠: ${evidenceHtml(p.evidence)}</div><h3>この部品に当てる規則</h3><ul>${ruleList.map((r) => `<li data-rule-id="${esc(r.id)}">${esc(r.id)}: ${esc(r.text)}</li>`).join('') || '<li>なし</li>'}</ul>${figures.join('')}`, '部品');
   }
 
   // 7 部品に結び付かない規則
@@ -196,7 +200,7 @@ export function documentOf(project, now) {
   add('ch-unbound', '部品に結び付かない規則', `<ul>${unbound.map((r) => `<li data-rule-id="${esc(r.id)}">${esc(r.id)}: ${esc(r.text)}</li>`).join('') || '<li>なし</li>'}</ul>`);
 
   // 8 保留の部品
-  add('ch-hold', '保留の部品', `<ul>${holds.map((h) => `<li><code>${esc(h.build)}</code> 理由: ${esc(h.reason)} / 使う場所: ${esc(h.places)}</li>`).join('') || '<li>なし</li>'}</ul>`);
+  add('ch-hold', '保留の部品', `<ul>${holds.map((h) => `<li><code>${esc(h.build)}</code> 理由: ${esc(h.reason)} / 使う場所: ${placesHtml(h.places)}</li>`).join('') || '<li>なし</li>'}</ul>`);
 
   const nav = [];
   let lastGroup = null;
@@ -215,16 +219,15 @@ nav{width:240px;flex:none;position:sticky;top:0;align-self:flex-start;max-height
 nav button{display:block;width:100%;text-align:left;min-height:44px;margin:var(--so-space-2xs) 0;padding:0 var(--so-space-md);border:0;border-radius:var(--so-radius-sm);background:none;color:var(--so-fg);font:inherit;cursor:pointer}
 nav button[aria-current="true"]{background:var(--so-accent-soft);color:var(--so-accent);font-weight:600}
 nav .group{margin:var(--so-space-md) 0 var(--so-space-2xs);color:var(--so-sub)}
-main{flex:1;padding:var(--so-space-lg) var(--so-space-2xl);min-width:0}
+main{flex:1;padding:var(--so-space-lg) var(--so-space-2xl);min-width:0;overflow-wrap:anywhere}main>section[hidden]{display:none}.more>summary{cursor:pointer;font-size:var(--so-text-caption)}
 dt{font-weight:600}
 dd{margin:0 0 var(--so-space-sm)}
 .so-table{width:100%}
-.so-table th,.so-table td{border:1px solid var(--so-line)}
 ul.tokens{list-style:none;padding:0}ul.tokens li{margin:var(--so-space-md) 0}
-.band{height:28px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);margin-bottom:var(--so-space-xs)}.band.none{line-height:28px;text-align:center}
-.bar{height:12px;background:var(--so-accent);margin-top:var(--so-space-xs)}.box{width:96px;height:56px;margin-top:var(--so-space-sm);border:1px solid var(--so-line);background:var(--so-surface)}
+.band{height:28px;outline:1px solid var(--so-line);outline-offset:-1px;border-radius:var(--so-radius-sm);margin-bottom:var(--so-space-xs)}.band.none{line-height:28px;text-align:center}
+.bar{height:12px;background:var(--so-accent);margin-top:var(--so-space-xs)}.box{width:96px;height:56px;margin-top:var(--so-space-sm);outline:1px solid var(--so-line);outline-offset:-1px;background:var(--so-surface)}
 .mark{color:var(--so-sub);background:var(--so-th)}
-figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#ffffff}.hold{padding:var(--so-space-md)}
+figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) 0;border-top:1px solid var(--so-line-row)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#ffffff}.hold{padding:var(--so-space-md)}
 @media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--so-line)}}
 </style></head><body>
 <nav aria-label="章">${nav.join('')}</nav>

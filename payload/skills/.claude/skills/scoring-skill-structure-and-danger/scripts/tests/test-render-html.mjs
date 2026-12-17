@@ -24,7 +24,7 @@ t("列「検査」の値は、日本語の検査の名前", h.includes("<td>フ�
 t("行がない指摘の列「行」は「なし」", h.includes("<td class=\"num\">なし</td>"));
 t("参考の上限を超えた値と、状態「調べられなかった」を、黄の字で出す", h.includes("<span class=\"warn\">超える</span>") && h.includes("<span class=\"warn\">調べられなかった</span>") && h.includes(".warn{color:var(--so-warn);font-weight:var(--so-weight-h1)}"));
 t("検査ごとの状態の表は、列「検査」「状態」「指摘の数」「補足」で、検査を日本語の名前で書く", h.includes("<tr><th>検査</th><th>状態</th><th>指摘の数</th><th>補足</th></tr>") && h.includes("<td>部品の脆弱性</td>"));
-t("題名の下に、薄い字で、調べたスキルのフォルダ、報告の出力先のフォルダ、作った日時の順に置く", h.includes("<p class=\"mute\">調べたスキルのフォルダ: <code>/x/sample-skill</code><br>報告の出力先のフォルダ: <code>out</code><br>作った日時: 2026-11-19 12:30</p>"));
+t("題名の下に、薄い字で、作った日時を置き、調べたスキルのフォルダと報告の出力先のフォルダは、詳しい記録の中だけに出す", h.includes("<p class=\"mute\">作った日時: 2026-11-19 12:30</p>") && /<summary>詳しい記録<\/summary>[\s\S]*<code class=\"so-code\">\/x\/sample-skill<\/code>/.test(h));
 t("HTML は、日本語の文書として書く", h.includes('<html lang="ja">'));
 t("同じ名前のファイルがあるときは、終了コード 2", run([sj]).code === 2);
 writeFileSync(join(D, "nofirst.json"), JSON.stringify({ ...score, report: { path: join(D, "out2", "a.html"), shown: "a.html" }, findings: [] }));

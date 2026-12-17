@@ -22,7 +22,8 @@ const skin = (html) => html
   .replace('<button id="save"', '<button class="so-btn-primary" id="save"');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const place = (p) => (p ? `<code>${esc(p.file)}:${esc(p.line)}</code> <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
+const where = (file, line) => `<details class="more"><summary>詳しい記録</summary><code>${esc(file)}:${esc(line)}</code></details>`;
+const place = (p) => (p ? `${where(p.file, p.line)} <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
 const radios = (name, options, checked, off = []) => options.map((o) => `<label><input type="radio" name="${esc(name)}" value="${esc(o)}"${o === checked ? ' checked' : ''}${off.includes(o) ? ' disabled' : ''}>${esc(o)}</label>`).join(' ');
 
 // ブラウザで、画面の入力から選択の中身を集め、版と確かめの印を付けて保存する。
@@ -112,14 +113,14 @@ function sentenceItem(s) {
   const now = s.initial ?? s.kind;
   const options = [...CHOICE].map(([name, x]) => `<option value="${esc(name)}"${name === now ? ' selected' : ''}${s.strong && x.kind === '決まりでない' ? ' disabled' : ''}>${esc(name)}</option>`).join('');
   const open = s.kind === UNDECIDED;
-  return `<li${open ? ' class="undecided"' : ''} data-sentence="${esc(s.key)}"><code>${esc(s.file)}:${esc(s.line)}</code>${s.strong ? ' (強さの語あり)' : ''}${open ? ' <b>表で決まらない</b>' : ''}<br>${esc(s.quote)}<br><select aria-label="${esc(s.key)} の振り分け">${options}</select></li>`;
+  return `<li${open ? ' class="undecided"' : ''} data-sentence="${esc(s.key)}">${where(s.file, s.line)}${s.strong ? ' (強さの語あり)' : ''}${open ? ' <b>表で決まらない</b>' : ''}<br>${esc(s.quote)}<br><select aria-label="${esc(s.key)} の振り分け">${options}</select></li>`;
 }
 
 // 食い違う組 1 件。どちらの文を採るかを選ぶ。
 function conflictItem(c, pair) {
   const rows = pair.keys.map((key) => {
     const s = c.sentences.find((x) => x.key === key);
-    return `<label><input type="radio" name="c-${esc(pair.id)}" value="${esc(key)}"${pair.initial === key ? ' checked' : ''}>${esc(s.quote)}(<code>${esc(s.file)}:${esc(s.line)}</code>)を採る</label>`;
+    return `<label><input type="radio" name="c-${esc(pair.id)}" value="${esc(key)}"${pair.initial === key ? ' checked' : ''}>${esc(s.quote)}(${where(s.file, s.line)})を採る</label>`;
   }).join('<br>');
   return `<li class="undecided" data-conflict="${esc(pair.id)}"><b>組 ${esc(pair.id)}</b>: ${esc(pair.why)}<br>${rows}</li>`;
 }
@@ -130,7 +131,7 @@ export function renderHtml(c, version) {
   const sentences = [...c.sentences].sort((a, b) => (b.kind === UNDECIDED) - (a.kind === UNDECIDED)).map(sentenceItem).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
   const dropped = (c.drop.length ? `<p>作りが 1 つのまとまりに移ったため、DESIGN.md の部品の規則を作らない決定(前の区分は決定の記録に残す): ${esc(c.drop.map((d) => `${d.id}`).join('、'))}</p>` : '') + (c.notices ?? []).map((n) => `<p><b>${esc(n)}</b></p>`).join('');
-  const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(<code>${esc(h.file)}:${esc(h.line)}</code>)理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
+  const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(${where(h.file, h.line)})理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
   const script = `var VERSION = ${JSON.stringify(version)};\nvar FILE = ${JSON.stringify(SELECTION_NAME)};\n${canonical.toString()}\n${fnv.toString()}\n${CLIENT}`;
   return skin(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>値の正本と部品の作りと文の振り分けを選ぶ</title>
@@ -143,22 +144,23 @@ li{margin:var(--so-space-sm) 0;overflow-wrap:anywhere}
 nav{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-md) 0}
 nav a{display:inline-flex;align-items:center;min-height:44px}
 .band{display:inline-block;width:40px;height:16px;border:1px solid var(--so-line);margin-right:var(--so-space-sm);vertical-align:middle}
-li.undecided{background:var(--so-warn-bg);border-color:var(--so-warn)}
-.so-card .so-card:not(.undecided){background:var(--so-th)}
+.so-card .so-card.undecided{background:var(--so-warn-bg);border-left:4px solid var(--so-warn);padding:var(--so-space-md)}
+body>.so-card,body>section{margin-bottom:var(--so-space-lg)}
+.more>summary{cursor:pointer;font-size:var(--so-text-caption)}
 select{min-height:44px;max-width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
-#bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
+#bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-lg)}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
 </style></head><body>
-<h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
+<section class="so-card"><h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから「選んだ結果を保存」を押してください。保存したファイル「${SELECTION_NAME}」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
 <p>表の案は 8 割ほどが合う見込みで、残りを人が選び直す。</p>
-<nav>${c.conflicts?.length ? '<a href="#conflicts">食い違う組</a> / ' : ''}<a href="#values">値の正本</a> /<a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav>
-${c.conflicts?.length ? `<h2 id="conflicts">食い違う組(どちらを採るかを選ぶまで保存できない)</h2><ul>${c.conflicts.map((p) => conflictItem(c, p)).join('')}</ul>` : ''}
-<h2 id="values">値の正本</h2><ul>${values}</ul>
-<h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}
-<h2 id="sentences">文の振り分け</h2><ul>${sentences || '<li>文は 0 件です。</li>'}</ul>
-<h2 id="holds">保留(選びの対象外)</h2><ul>${holds || '<li>なし</li>'}</ul>
-<h2>今の候補にないため、そのまま残す決定</h2><ul>${kept.map((k) => `<li>${esc(k)}</li>`).join('') || '<li>なし</li>'}</ul>
+<nav>${c.conflicts?.length ? '<a href="#conflicts">食い違う組</a> / ' : ''}<a href="#values">値の正本</a> /<a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav></section>
+${c.conflicts?.length ? `<section class="so-card"><h2 id="conflicts">食い違う組(どちらを採るかを選ぶまで保存できない)</h2><ul>${c.conflicts.map((p) => conflictItem(c, p)).join('')}</ul></section>` : ''}
+<section class="so-card"><h2 id="values">値の正本</h2><ul>${values}</ul></section>
+<section class="so-card"><h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}</section>
+<section class="so-card"><h2 id="sentences">文の振り分け</h2><ul>${sentences || '<li>文は 0 件です。</li>'}</ul></section>
+<section class="so-card"><h2 id="holds">保留(選びの対象外)</h2><ul>${holds || '<li>なし</li>'}</ul></section>
+<section class="so-card"><h2>今の候補にないため、そのまま残す決定</h2><ul>${kept.map((k) => `<li>${esc(k)}</li>`).join('') || '<li>なし</li>'}</ul></section>
 <div id="bar"><button id="save" type="button">選んだ結果を保存</button> <span id="msg"></span></div>
 <script>${script}</script>
 </body></html>

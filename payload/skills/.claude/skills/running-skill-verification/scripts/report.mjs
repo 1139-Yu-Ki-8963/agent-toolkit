@@ -38,7 +38,7 @@ export function renderReport(plan, state, css) {
       + (stops ? '<p>止まり方の外れ:</p><ul>' + stops + '</ul>' : '') + (moves ? '<p>手順と違う動き:</p><ul>' + moves + '</ul>' : '');
   }).join('');
   const fixes = state.直し.length ? state.直し.map((f) => '<h3>回 ' + esc(f.回) + ' の外れの直し</h3><p>原因: ' + esc(f.原因.map((c) => '番号 ' + c.番号 + ' は ' + c.原因).join('、')) + '</p>'
-    + f.直し.map((d) => '<p>' + esc(d.ファイル) + ': ' + esc(d.理由) + '</p><p>前の文</p><pre>' + esc(d.前の文) + '</pre><p>後の文</p><pre>' + esc(d.後の文) + '</pre>').join('')).join('') : '<p>なし</p>';
+    + f.直し.map((d) => '<p>' + esc(d.理由) + '</p><details><summary>詳しい記録</summary><code class="so-code">' + esc(d.ファイル) + '</code></details><p>前の文</p><pre>' + esc(d.前の文) + '</pre><p>後の文</p><pre>' + esc(d.後の文) + '</pre>').join('')).join('') : '<p>なし</p>';
   const list = (items) => (items.length ? '<ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '<p>なし</p>');
   return fillTemplate('検証の報告の型.html', {
     共通のCSS: css,

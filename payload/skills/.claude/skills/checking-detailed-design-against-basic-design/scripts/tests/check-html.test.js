@@ -153,10 +153,10 @@ try {
   const mergedOk = merged.run();
   check(merged.made.status === 0 && merged.text.includes('<ul class="files" data-kind="決定の記録" data-count="0"><li>依頼で指定していないので、読んでいない</li></ul>') && /data-id="i1" data-items="i1"[\s\S]*?data-start="2"[\s\S]*?data-start="3"/.test(merged.text) && mergedOk.status === 0, '記載が 2 つの詳細設計の場所を持たないか、決定の記録を指定しない一覧で指摘が出る(' + merged.made.stderr + mergedOk.stdout + ')');
   check(((merged.text.match(/<article class="diff" data-id="i1"[\s\S]*?<\/article>/) || [''])[0].match(/data-start="2" data-end="2">/g) || []).length === 2, '同じ詳細設計の行を 2 組持つ記載の詳細設計の原文の枠が 1 つにならない(基本設計と詳細設計の 2 行目の枠の 2 つでない)');
-  fs.writeFileSync(merged.page, merged.text.replace(/(<div class="side"><span class="where">詳細設計 docs\/詳細設計\.md の 3〜3 行目<\/span><pre[^>]*>[^<]*<\/pre><\/div>)/, '$1$1'));
+  fs.writeFileSync(merged.page, merged.text.replace(/(<div class="side"><span class="where">詳細設計 詳細設計\.md の 3〜3 行目<\/span><pre[^>]*>[^<]*<\/pre><\/div>)/, '$1$1'));
   const twiceShown = merged.run();
   check(twiceShown.status === 1 && twiceShown.stdout.includes('差分 i1 が、同じ場所の原文の枠を 2 つ以上持つ(詳細設計 docs/詳細設計.md 3 3)'), '同じ場所の原文の枠を 2 つ持つ HTML で指摘にならない(' + twiceShown.stdout + ')');
-  fs.writeFileSync(merged.page, merged.text.replace(/<div class="side"><span class="where">詳細設計 docs\/詳細設計\.md の 3〜3 行目<\/span><pre[^>]*>[^<]*<\/pre><\/div>/, ''));
+  fs.writeFileSync(merged.page, merged.text.replace(/<div class="side"><span class="where">詳細設計 詳細設計\.md の 3〜3 行目<\/span><pre[^>]*>[^<]*<\/pre><\/div>/, ''));
   const droppedPlace = merged.run();
   check(droppedPlace.status === 1 && droppedPlace.stdout.includes('差分 i1 が、記載 i1 の詳細設計の場所 docs/詳細設計.md の 3〜3 行目 を持たない'), '記載の 2 つ目の詳細設計の場所を落とした HTML で指摘にならない(' + droppedPlace.stdout + ')');
 

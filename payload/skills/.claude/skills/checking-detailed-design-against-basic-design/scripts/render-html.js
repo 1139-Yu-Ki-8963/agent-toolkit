@@ -70,6 +70,11 @@ function place(entry) {
   return entry && entry.file ? entry.file + ' の ' + entry.start + '〜' + entry.end + ' 行目' : 'なし';
 }
 
+// 画面に出す場所は、フォルダを除いたファイルの名前にする。フォルダ付きの場所は、data-file と「詳しい記録」の中に出す
+function shown(entry) {
+  return entry && entry.file ? path.basename(entry.file) + ' の ' + entry.start + '〜' + entry.end + ' 行目' : 'なし';
+}
+
 function source(kind, entry) {
   if (!entry || entry.state !== CUT) return '<pre class="source" data-kind="' + esc(kind) + '"></pre>';
   return '<pre class="source" data-kind="' + esc(kind) + '" data-file="' + esc(entry.file) + '" data-start="' + esc(entry.start) + '" data-end="' + esc(entry.end) + '">' + esc(entry.text) + '</pre>';
@@ -97,7 +102,7 @@ function decide(item, verdict, detailedQuotes, decisionQuotes) {
 
 function list(title, kind, files, emptyText) {
   const items = files.length ? files.map((file) => '<li>' + esc(file) + '</li>').join('') : '<li>' + esc(emptyText || 'なし') + '</li>';
-  return '<div class="box"><h3>' + esc(title) + '(' + files.length + ')</h3><ul class="files" data-kind="' + esc(kind) + '" data-count="' + files.length + '">' + items + '</ul></div>';
+  return '<div class="box"><h3>' + esc(title) + '(' + files.length + ')</h3><details class="full"><summary>詳しい記録</summary><ul class="files" data-kind="' + esc(kind) + '" data-count="' + files.length + '">' + items + '</ul></details></div>';
 }
 
 function card(kind, value, text, note, tone) {
@@ -111,11 +116,11 @@ function cell(text) {
 function diffBlock(diff) {
   const tag = diff.severity === 'なし' ? '' : '<span class="tag sev">' + esc(diff.severity) + '</span>';
   const decided = diff.decisionAll.length ? '<span class="tag note">決定の記録あり</span>' : '';
-  const record = decisionsOf(diff).map((entry) => '<div class="side"><span class="where">決定の記録 ' + esc(place(entry)) + '</span>' + source('決定の記録', entry) + '</div>').join('');
-  const detailedSides = detailedOf(diff).map((entry) => '<div class="side"><span class="where">詳細設計 ' + esc(place(entry)) + '</span>' + source('詳細設計', entry) + '</div>').join('');
+  const record = decisionsOf(diff).map((entry) => '<div class="side"><span class="where">決定の記録 ' + esc(shown(entry)) + '</span>' + source('決定の記録', entry) + '</div>').join('');
+  const detailedSides = detailedOf(diff).map((entry) => '<div class="side"><span class="where">詳細設計 ' + esc(shown(entry)) + '</span>' + source('詳細設計', entry) + '</div>').join('');
   return '<article class="diff" data-id="' + esc(diff.id) + '" data-items="' + esc(diff.items.join(',')) + '" data-kind="' + esc(diff.kind) + '" data-severity="' + esc(diff.severity) + '">'
     + '<div class="tags">' + tag + '<span class="tag kind">' + esc(diff.kind) + '</span>' + decided + '<span class="viewpoint">' + esc(diff.labels.join('、')) + '</span></div>'
-    + '<div class="pair"><div class="side"><span class="where">基本設計 ' + esc(place(diff.basic)) + '</span>' + source('基本設計', diff.basic) + '</div>'
+    + '<div class="pair"><div class="side"><span class="where">基本設計 ' + esc(shown(diff.basic)) + '</span>' + source('基本設計', diff.basic) + '</div>'
     + detailedSides + record + '</div>'
     + '<p class="reason">理由: ' + esc(diff.reason) + '</p></article>';
 }
@@ -158,16 +163,16 @@ const CSS = SO_CSS + [
   '.meta{display:flex;flex-direction:column;gap:var(--so-space-2xs);min-width:0}.meta span:first-child{font-size:var(--so-text-caption);color:var(--so-sub)}',
   '.request{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;margin:0}',
   'details.full summary{cursor:pointer;font-size:var(--so-text-caption);color:var(--so-accent)}details.full pre{max-height:240px;overflow:auto;white-space:pre-wrap;margin:var(--so-space-xs) 0 0;font-family:inherit}',
-  '.box{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-md);min-width:0}',
+  '.box{border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0 0;min-width:0}',
   '.files{margin:0;padding-left:var(--so-space-xl);max-height:200px;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}',
   '.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--so-space-md)}',
-  '.card{background:var(--so-th);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-xs);min-width:0}',
+  '.card{background:var(--so-th);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-xs);min-width:0}',
   '.card .label{font-size:var(--so-text-caption);color:var(--so-sub)}.card .value{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.card .note{font-size:var(--so-text-caption);color:var(--so-sub)}',
-  '.card.ok .value{color:var(--so-accent)}.card.ng{background:var(--so-fix-bg);border-color:var(--so-fix)}.card.ng .value{color:var(--so-fix)}',
+  '.card.ok .value{color:var(--so-accent)}.card.ng{background:var(--so-fix-bg)}.card.ng .value{color:var(--so-fix)}',
   '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px;font-size:var(--so-text-menu)}',
   'th,td{padding:var(--so-space-sm) var(--so-space-md);border-top:1px solid var(--so-line-row);text-align:right;vertical-align:top}th{background:var(--so-th);color:var(--so-sub);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);white-space:nowrap}th:first-child,td:first-child{text-align:left}',
   'tr.total td{font-weight:var(--so-weight-h3)}',
-  'details.group{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-sm) var(--so-space-md);margin-top:var(--so-space-sm)}details.group summary{cursor:pointer;font-weight:var(--so-weight-h3)}',
+  'details.group{border-top:1px solid var(--so-line-row);padding:var(--so-space-sm) 0;margin-top:var(--so-space-sm)}details.group summary{cursor:pointer;font-weight:var(--so-weight-h3)}',
   '.diff,.unknown{border-top:1px solid var(--so-line);padding:var(--so-space-md) 0;display:flex;flex-direction:column;gap:var(--so-space-sm);min-width:0}',
   '.tags{display:flex;flex-wrap:wrap;gap:var(--so-space-xs);align-items:center}.tag{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);padding:var(--so-space-2xs) var(--so-space-md)}',
   '.tag.sev{background:var(--so-fix-bg);color:var(--so-fix)}.tag.kind{background:var(--so-warn-bg);color:var(--so-warn)}.tag.note{background:var(--so-accent-soft);color:var(--so-accent)}.viewpoint{font-weight:var(--so-weight-h3);font-size:var(--so-text-menu)}',
@@ -262,7 +267,7 @@ const specifiedParts = [['基本設計', args['specified-basic']], ['詳細設�
 const specified = specifiedParts.some((part) => part[1]);
 const NOT_READ = '依頼で指定していないので、読んでいない';
 const specifiedText = specified ? specifiedParts.map((part) => part[0] + ': ' + (part[1] || 'なし(' + NOT_READ + ')')).join(' / ') : 'なし(リポジトリから資料を探した)';
-const unknownSide = (spec) => spec.basic ? '<span class="where">基本設計 ' + esc(place(spec.basic)) + '</span>' + source('基本設計', spec.basic) : '<span class="where">詳細設計 ' + esc(place(spec.detailedAll[0])) + '</span>' + source('詳細設計', spec.detailedAll[0]);
+const unknownSide = (spec) => spec.basic ? '<span class="where">基本設計 ' + esc(shown(spec.basic)) + '</span>' + source('基本設計', spec.basic) : '<span class="where">詳細設計 ' + esc(shown(spec.detailedAll[0])) + '</span>' + source('詳細設計', spec.detailedAll[0]);
 const unknownRows = allUnknowns.map((spec) => '<article class="unknown" data-id="' + esc(spec.id) + '" data-items="' + esc(spec.items.join(',')) + '" data-kind="' + (spec.basic ? UNKNOWN_KINDS[0] : UNKNOWN_KINDS[1]) + '"><div class="tags"><span class="viewpoint">' + esc(spec.labels.join('、')) + '</span></div>' + unknownSide(spec) + '<p class="reason">理由: ' + esc(spec.reason) + '</p></article>').join('');
 const header = ['機能: ' + args.feature, '基本設計の資料: ' + (basicFiles.join('、') || 'なし'), '詳細設計の資料: ' + (detailedFiles.join('、') || 'なし'), ''];
 const materialText = header.concat(diffs.length ? diffs.map(material) : ['差分はない']).join('\n');
@@ -272,8 +277,7 @@ const html = [
   '<title>' + esc(args.feature) + 'の基本設計と詳細設計の突き合わせレポート</title>',
   '<style>' + CSS + '</style>',
   '</head><body><main>',
-  '<h1>' + esc(args.feature) + 'の基本設計と詳細設計の突き合わせレポート</h1>',
-  '<section><h2>突き合わせの条件とインプット</h2><div class="grid">' + meta('ユーザーが指定した機能', args.feature) + meta('調べたリポジトリ', args.repo) + meta('突き合わせた日時', started) + meta('依頼で指定した資料', specifiedText) + '</div>',
+  '<section><h1>' + esc(args.feature) + 'の基本設計と詳細設計の突き合わせレポート</h1><h2>突き合わせの条件とインプット</h2><div class="grid">' + meta('ユーザーが指定した機能', args.feature) + meta('調べたリポジトリ', args.repo) + meta('突き合わせた日時', started) + meta('依頼で指定した資料', specifiedText) + '</div>',
   '<div class="meta" style="margin-top:var(--so-space-md)"><span>依頼の文</span><p class="request">' + esc(args.request) + '</p><details class="full"><summary>依頼の文の全文を見る</summary><pre>' + esc(args.request) + '</pre></details></div>',
   '<div class="grid" style="margin-top:var(--so-space-md)">' + list('基本設計としてインプットした資料', '基本設計', basicFiles) + list('詳細設計としてインプットした資料', '詳細設計', detailedFiles) + list('決定の記録', '決定の記録', decisionFiles, specified && !args['specified-decision'] ? NOT_READ : 'なし') + list('読めなかった資料', '読めない', unreadableFiles) + '</div>',
   '<p class="meta" style="margin:var(--so-space-md) 0 0"><span>観点の出どころ: IPA「機能要件の合意形成ガイド」(2010 年)の構成要素。詳細設計で引き継ぐ先は、ガイドに元がないので、基本設計の構成要素から組み立てた値。記載は、基本設計の資料の見出しと空行を除く行を、表は 1 行、箇条書きは 1 項目、文は 1 段落ごとに切り出したもので、1 件ずつ数える。観点は見出しの範囲で付け、どの観点の見出しの範囲にも入らない記載は「観点なし」とする。</span></p></section>',
@@ -281,7 +285,7 @@ const html = [
   '<section><h2>仕様の件数と差分の件数</h2>' + countTable + '</section>',
   '<section><h2>差分の一覧</h2>' + (diffs.length ? SEVERITIES.map((value) => group(value, value, bySeverity(value), value === SEVERITIES.find((name) => bySeverity(name).length))).join('') + group('基本設計に無い', '基本設計に無い', extraDiffs, !itemDiffs.length) : '<p>差分はない。</p>') + '</section>',
   '<section><h2>確かめられなかった仕様</h2>' + (allUnknowns.length ? '<details class="group" data-group="確かめられない"><summary>' + allUnknowns.length + ' 件</summary>' + unknownRows + '</details>' : '<p>なし</p>') + '</section>',
-  '<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(\'material\').textContent)">材料をコピーする</button><pre id="material">' + esc(materialText) + '</pre></section>',
+  '<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(\'material\').textContent)">材料をコピーする</button><details class="full"><summary>詳しい記録</summary><pre id="material">' + esc(materialText) + '</pre></details></section>',
   '</main></body></html>',
   ''
 ].join('\n');

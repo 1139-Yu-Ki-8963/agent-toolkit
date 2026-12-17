@@ -7,7 +7,7 @@
 }}<main>{{!
 }}<section class="view" id="summary"><p class="lead">{{conclusion}}</p>{{!
 }}<div class="stats"><div class="stat on">直すところ<b>{{fixCount}} 件</b></div><div class="stat">決めてほしいこと<b>{{decisionCount}} 件</b></div><div class="stat">問題がなかった値<b>{{okValues}} 件</b></div></div>{{!
-}}<div class="box"><h3>点検した画面</h3><dl><dt>画面の名前</dt><dd>{{screenName}}</dd>{{#showTarget}}<dt>{{targetLabel}}</dt><dd class="mono">{{target}}</dd>{{/showTarget}}<dt>点検した範囲</dt><dd class="mono">{{scope}}</dd><dt>条件</dt><dd>{{conditionLabels}}</dd>{{#hasAdjusted}}<dt>合わせた所</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)">{{#adjusted}}<li>{{.}}</li>{{/adjusted}}</ul></dd>{{/hasAdjusted}}</dl></div>{{!
+}}<div class="box"><h3>点検した画面</h3><dl><dt>画面の名前</dt><dd>{{screenName}}</dd><dt>条件</dt><dd>{{conditionLabels}}</dd>{{#hasAdjusted}}<dt>合わせた所</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)">{{#adjusted}}<li>{{.}}</li>{{/adjusted}}</ul></dd>{{/hasAdjusted}}</dl><details class="more"><summary>詳しい記録</summary><dl>{{#showTarget}}<dt>{{targetLabel}}</dt><dd class="mono">{{target}}</dd>{{/showTarget}}<dt>点検した範囲</dt><dd class="mono">{{scope}}</dd></dl></details></div>{{!
 }}<div class="box"><h3>直すところの一覧</h3>{{!
 }}{{#hasFixes}}<div class="tbl"><table class="so-table"><thead><tr><th>番号</th><th>困り方</th><th>起きることと困ること</th><th>出る条件</th><th>観点</th></tr></thead><tbody>{{!
 }}{{#sortedFixes}}<tr class="go" data-fix="{{no}}" tabindex="0"><td class="no">{{no}}</td><td><span class="tag so-tag {{weightClass}}">{{weight}}</span></td><td>{{title}}</td><td>{{conditionsText}}</td><td>{{viewpointLabel}}</td></tr>{{/sortedFixes}}{{!
@@ -31,7 +31,7 @@
 }}<figure><figcaption><span class="tag so-tag d-sample">ふだんのデータ</span>{{conditionLabel}}</figcaption><img alt="{{sampleAlt}}" src="{{sampleCrop}}" data-crop="{{sampleCrop}}" data-full="{{sampleFull}}"></figure>{{!
 }}<figure><figcaption><span class="tag so-tag d-worst">{{worstTag}}</span>{{conditionLabel}}</figcaption><img alt="{{worstAlt}}" src="{{worstCrop}}" data-crop="{{worstCrop}}" data-full="{{worstFull}}"></figure>{{!
 }}</div><button class="whole" type="button">画面の全体を見る</button></div>{{!
-}}<dl><dt>赤い枠が囲んでいる所</dt><dd>{{frameText}}</dd><dt>直し方</dt><dd>{{#fix}}{{>refs}}{{/fix}}</dd><dt>直す場所</dt><dd class="mono">{{whereText}}</dd></dl></article>{{/fixCards}}{{!
+}}<dl><dt>赤い枠が囲んでいる所</dt><dd>{{frameText}}</dd><dt>直し方</dt><dd>{{#fix}}{{>refs}}{{/fix}}</dd></dl><details class="more"><summary>詳しい記録</summary><dl><dt>直す場所</dt><dd class="mono">{{whereText}}</dd></dl></details></article>{{/fixCards}}{{!
 }}{{#decisionCards}}<article class="box"><div class="pager-head"><h4>決めてほしいこと {{no}}</h4><span class="tag so-tag decide">決める</span></div><h3>{{title}}</h3>{{!
 }}<div class="two"><div class="want"><h4>本来の表示</h4><p>{{#expected}}{{>refs}}{{/expected}}</p></div><div class="got"><h4>実際の表示</h4><p>{{#actual}}{{>refs}}{{/actual}}</p></div></div>{{!
 }}<dl><dt>入れた値(項目)</dt><dd>{{valueText}}</dd><dt>出る条件</dt><dd>{{conditionsText}}</dd><dt>候補</dt><dd>{{#candidates}}{{>refs}}{{/candidates}}</dd><dt>勧めと理由</dt><dd>{{#recommend}}{{>refs}}{{/recommend}}</dd></dl></article>{{/decisionCards}}{{!

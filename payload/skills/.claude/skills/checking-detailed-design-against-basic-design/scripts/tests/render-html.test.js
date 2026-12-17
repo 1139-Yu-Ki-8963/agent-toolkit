@@ -105,7 +105,7 @@ try {
   check(/data-id="i3"[\s\S]*?data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="12" data-end="12">メール 半角 100 桁まで<\/pre>[\s\S]*?data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁<\/pre>/.test(html), '2 つの詳細設計の場所を持つ記載が、場所ごとに原文の枠を持たない');
   check(html.includes('<article class="diff" data-id="i6" data-items="i6" data-kind="内容が違う" data-severity="中">'), '決定の記録がある不一致が、不一致の差分にならない');
   check(html.includes('<span class="tag sev">中</span><span class="tag kind">内容が違う</span><span class="tag note">決定の記録あり</span><span class="viewpoint">' + required + '</span>'), '決定の記録がある不一致に「決定の記録あり」の札が付かない');
-  check(html.includes('<div class="side"><span class="where">決定の記録 docs/議事録.md の 3〜3 行目</span><pre class="source" data-kind="決定の記録" data-file="docs/議事録.md" data-start="3" data-end="3">電話は必須にすると決めた</pre></div></div><p class="reason">理由: 詳細設計では電話が必須</p>'), '決定の記録がある不一致に、決定の記録の場所と原文の枠が付かない');
+  check(html.includes('<div class="side"><span class="where">決定の記録 議事録.md の 3〜3 行目</span><pre class="source" data-kind="決定の記録" data-file="docs/議事録.md" data-start="3" data-end="3">電話は必須にすると決めた</pre></div></div><p class="reason">理由: 詳細設計では電話が必須</p>'), '決定の記録がある不一致に、決定の記録の場所と原文の枠が付かない');
   check((html.match(/決定の記録あり<\/span>/g) || []).length === 1, '「決定の記録あり」の札が、決定の記録がある不一致の 1 件のほかにも付いている');
   check(!html.includes('住所は暫定'), '判定が「一致」の記載の決定の記録が、レポートに出ている');
   check(html.includes('<article class="diff" data-id="i12" data-items="i12" data-kind="詳細設計に無い" data-severity="軽">'), '詳細設計の原文がない差分が「詳細設計に無い」と重さ「軽」を持たない');
@@ -176,7 +176,7 @@ try {
   check(byViewpoint.status === 0, '観点に読めない基本設計の資料がある呼び出しの終了コードが 0 でない(' + byViewpoint.stderr + ')');
   check(ids(byViewpoint.html, 'diff') === 'e1', '読めない基本設計の資料を持たない観点の詳細設計にだけある仕様だけが、基本設計に無い差分にならない(' + ids(byViewpoint.html, 'diff') + ')');
   check(byViewpoint.html.includes('<article class="unknown" data-id="e2" data-items="e2" data-kind="詳細設計にだけある仕様">'), '読めない基本設計の資料を振り分けた観点の詳細設計にだけある仕様が、確かめられなかった仕様にならない');
-  check(byViewpoint.html.includes('<span class="where">詳細設計 docs/詳細設計.md の 10〜10 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁</pre><p class="reason">' + lead('docs/画面.png') + '基本設計のメッセージの見出しを探し、なかった。</p>'), '確かめられない詳細設計にだけある仕様が、詳細設計の場所と原文と、読めなかった資料の名前で始まる理由を持たない');
+  check(byViewpoint.html.includes('<span class="where">詳細設計 詳細設計.md の 10〜10 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁</pre><p class="reason">' + lead('docs/画面.png') + '基本設計のメッセージの見出しを探し、なかった。</p>'), '確かめられない詳細設計にだけある仕様が、詳細設計の場所と原文と、読めなかった資料の名前で始まる理由を持たない');
   check(byViewpoint.html.includes('<tr class="count" data-name="画面 / 画面入出力項目一覧" data-values="1,1,0,1">') && byViewpoint.html.includes('<tr class="count" data-name="画面 / 画面遷移" data-values="0,0,1,0">') && byViewpoint.html.includes('<tr class="total" data-values="1,1,1,1">'), '確かめられない詳細設計にだけある仕様が、件数の表で不一致でなく確かめられないに数えられない');
   check(byViewpoint.html.includes('data-kind="結果" data-value="2">不一致 1 件<') && byViewpoint.html.includes('ほかに、詳細設計にだけある仕様 2 件: 基本設計に無い 1 件、確かめられない 1 件'), '結果の枠の件数か、詳細設計にだけある仕様の添え書きの件数が合わない');
   check(byViewpoint.html.includes('<details class="group" data-group="確かめられない"><summary>1 件</summary>'), '確かめられなかった仕様の件数の見出しが 1 件でない');
@@ -233,7 +233,7 @@ try {
   const splitHtml = split.status === 0 ? fs.readFileSync(splitOut, 'utf8') : '';
   check(split.status === 0 && splitHtml.includes('<tr class="count" data-name="観点なし" data-values="1,1,0,0">'), '観点を持たない記載が、件数の表の「観点なし」の行で数えられない(' + split.stderr + ')');
   check(splitHtml.includes('<tr class="count" data-name="システム振舞い / システム振舞い共通ルール" data-values="1,1,0,0">') && !splitHtml.includes('data-name="画面 / 画面遷移・レイアウト共通ルール"') && splitHtml.includes('<tr class="total" data-values="3,2,1,0">'), '2 つの工程成果物の観点を持つ記載が、先頭の観点の工程成果物の行で 1 件として数えられない');
-  check(/data-id="a3"[\s\S]*?data-start="10"[\s\S]*?data-start="12"[\s\S]*?決定の記録 docs\/議事録.md の 3〜3 行目[\s\S]*?決定の記録 docs\/議事録.md の 5〜5 行目/.test(splitHtml), '2 つの詳細設計の場所と 2 つの決定の記録を持つ記載が、場所ごとに原文の枠を持たない');
+  check(/data-id="a3"[\s\S]*?data-start="10"[\s\S]*?data-start="12"[\s\S]*?決定の記録 議事録.md の 3〜3 行目[\s\S]*?決定の記録 議事録.md の 5〜5 行目/.test(splitHtml), '2 つの詳細設計の場所と 2 つの決定の記録を持つ記載が、場所ごとに原文の枠を持たない');
   const a3Block = (splitHtml.match(/<article class="diff" data-id="a3"[\s\S]*?<\/article>/) || [''])[0];
   check((a3Block.match(/data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="10"/g) || []).length === 1 && (a3Block.match(/data-kind="決定の記録" data-file="docs\/議事録.md" data-start="3"/g) || []).length === 1, '判定者が同じ行を照合する語句だけ変えて 2 組返したときに、原文の枠が 1 つにならない');
   const splitMaterial = (splitHtml.match(/<pre id="material">([\s\S]*?)<\/pre>/) || ['', ''])[1];
