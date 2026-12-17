@@ -561,13 +561,26 @@ button.prow{cursor:pointer}
 }
 .pv{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg)}
 .pv[hidden]{display:none}
-.pvh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--sf);border-bottom:1px solid var(--line)}
-.pvh .ag[aria-pressed="true"]{border:2px solid var(--ac);font-weight:700}
+.pvh{flex:none;display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--sf);border-bottom:1px solid var(--line)}
+.pvh .ag{min-height:36px;font-size:13px}
+.pvt{display:flex;flex-direction:column;min-width:0}
+.pvt b{font-size:14px;line-height:1.4}
+.pvt span{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvm{flex:1;min-height:0;display:grid;grid-template-columns:264px minmax(0,1fr)}
+.pvs{min-height:0;overflow:auto;padding:12px 10px 20px;background:var(--sf);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.pvg{display:flex;flex-direction:column;gap:2px}
+.pvgt{padding:0 10px 4px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--sub)}
+.pvi{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;font:inherit;font-size:13px;line-height:1.4;text-align:left;color:var(--ink);background:transparent;border:0;border-left:3px solid transparent;border-radius:0 6px 6px 0;cursor:pointer}
+.pvi:hover{background:#F3F4F6}
+.pvi[aria-pressed="true"]{background:#EEF3FA;border-left-color:var(--ac);color:var(--ac);font-weight:700}
+.pvi:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.pvi svg{flex:none}
+.pvn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv iframe{flex:1;width:100%;min-height:0;border:0;background:#FFFFFF}
-.pvb{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.pvb{min-height:0;overflow:auto;display:flex;flex-direction:column}
 .pvb>*{flex:1;min-height:0}
-.pvg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.pvgt{font-size:12px;font-weight:700;color:var(--mid)}
+.pvb>.sv-root{border:0;border-radius:0}
+@media (max-width:860px){.pvm{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.pvs{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}}
 .dlg.previewing{height:100%}
 .has{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:4px;border:1px solid var(--ac);color:var(--ac)}
 html[data-export] .wrap,html[data-export] #close,html[data-export] #save{display:none}
@@ -856,24 +869,29 @@ function preview(x) {
   if (!pv) { pv = el("div", "pv"); pv.id = "pv"; pv.hidden = true; dlg.appendChild(pv); }
   if (pv.hidden) pvBack = document.activeElement;
   pv.hidden = false; pv.textContent = ""; behind(true);
-  var head = el("div", "pvh"), back = el("button", "ag", "← 一覧に戻る"); back.type = "button"; back.addEventListener("click", closePreview); head.appendChild(back);
-  // 手順ごとのまとまり。人の手順は、頭に「人の手順」を出す。全部のパスは、部品の帯に出る
-  var grp = null, lastNo = null;
-  goalSamples(curGoal).forEach(function (s) {
+  var head = el("div", "pvh"), back = el("button", "ag", "← 一覧に戻る"), list = goalSamples(curGoal), ttl = el("div", "pvt");
+  back.type = "button"; back.addEventListener("click", closePreview); head.appendChild(back);
+  ttl.appendChild(el("b", null, "出力の見本")); ttl.appendChild(el("span", null, (curGoal ? curGoal.name + " ・ " : "") + list.length + " 件")); head.appendChild(ttl);
+  // 左のサイドバーに、手順ごとのまとまりで見本を並べる。人の手順は、頭に「人の手順」を出す。全部のパスは、部品の帯に出る
+  var side = el("nav", "pvs"), grp = null, lastNo = null; side.setAttribute("aria-label", "見本の一覧");
+  list.forEach(function (s) {
     var y = s.x;
     if (!grp || s.no !== lastNo) {
       grp = el("span", "pvg"); grp.appendChild(el("span", "pvgt", s.no === "人" ? "人の手順" : "手順 " + s.no));
-      head.appendChild(grp); lastNo = s.no;
+      side.appendChild(grp); lastNo = s.no;
     }
-    var b = el("button", "ag", lastPart(y[1])); b.type = "button"; b.title = y[1]; b.setAttribute("aria-pressed", String(y[3] === x[3]));
+    var b = el("button", "pvi"); b.type = "button"; b.title = y[1]; b.setAttribute("aria-pressed", String(y[3] === x[3]));
+    b.appendChild(icon(kindOf(y), 16)); b.appendChild(el("span", "pvn", lastPart(y[1])));
     b.addEventListener("click", function () { openSample(y); var on = document.querySelector('#pv [aria-pressed="true"]'); if (on) on.focus(); }); grp.appendChild(b);
   });
-  pv.appendChild(head);
+  var main = el("div", "pvm");
+  pv.appendChild(head); pv.appendChild(main); main.appendChild(side);
   // 見本の表示は部品 SampleViewer が持つ。key と txt は種類を渡さず、部品の detect に任せる
   var sm = SAMPLES[x[3]], k = kindOf(x), data = { name: x[1], text: sm.text }, body = el("div", "pvb");
   if (OKIND[k][1]) data.note = OKIND[k][1];
   if (sm.html) data.kind = "html"; else if (k !== "key" && k !== "txt") data.kind = k;
-  pv.appendChild(body); SampleViewer.render(body, data);
+  main.appendChild(body); SampleViewer.render(body, data);
+  var cur = side.querySelector('[aria-pressed="true"]'); if (cur) cur.scrollIntoView({ block: "nearest" });
   back.focus();
 }
 function closePreview() {

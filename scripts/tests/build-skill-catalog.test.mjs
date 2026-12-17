@@ -132,10 +132,12 @@ test("見本の表示は SampleViewer.render が出し、<pre class=\"doc\"> と
   assert.equal(listHtml.includes("bubble-ai"), false);
 });
 
-test("見本を選ぶ帯が、手順ごとのまとまりを持ち、人の手順の頭が「人の手順」である", () => {
+test("見本を選ぶ左のサイドバーが、手順ごとのまとまりを持ち、人の手順の頭が「人の手順」である", () => {
+  assert.match(listHtml, /el\("nav", "pvs"\)/);
+  assert.match(listHtml, /\.pvm\{[^}]*grid-template-columns:264px/);
   assert.match(listHtml, /el\("span", "pvg"\)/);
   assert.match(listHtml, /s\.no === "人" \? "人の手順" : "手順 " \+ s\.no/);
-  assert.match(listHtml, /el\("button", "ag", lastPart\(y\[1\]\)\)/);
+  assert.match(listHtml, /el\("span", "pvn", lastPart\(y\[1\]\)\)/);
   assert.equal(listHtml.includes('s.no + " " + y[1]'), false, "全部のパスをボタンに出している");
 });
 
