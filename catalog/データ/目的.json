@@ -270,6 +270,16 @@
           "separate": true
         },
         {
+          "name": "作り終えたスキルを題材で流して確かめる",
+          "line": "検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。",
+          "folder": "skills",
+          "flow": [
+            "running-skill-verification"
+          ],
+          "rules": [],
+          "separate": true
+        },
+        {
           "name": "並行するセッションを見回る",
           "line": "セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。",
           "folder": "skills",
