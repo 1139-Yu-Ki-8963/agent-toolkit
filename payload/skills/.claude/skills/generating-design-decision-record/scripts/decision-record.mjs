@@ -162,8 +162,8 @@ function empty() {
   return { values: [], parts: [], project: { name: '', description: '', overview: [] }, sources: [], existing: { form: '', sources: [], max: {}, sha256: 'なし' }, tokens: [], rules: [], removed: [], excluded: [], template: null, max: {} };
 }
 
-// 文 1 件の場所の名前。文書の id、ファイル、行で 1 件に決まる。
-export const placeKey = (x) => `${x.source} ${x.file || ''} ${x.line}`;
+// 文 1 件の場所の名前。鍵は「文書の id、ファイル、行、文そのもの」で、文は、引数の quote か text から取り、先頭の箇条書きの印(「- 」「* 」「+ 」「1. 」など)とすべての空白を除いてから入れる。同じ行にある別の文は、別の場所になる。
+export const placeKey = (x) => `${x.source} ${x.file || ''} ${x.line} ${String(x.quote ?? x.text ?? '').replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').replace(/\s+/g, '')}`;
 
 // 読み直した構造の、項目どうしの食い違いの一覧。0 件なら、DESIGN.md を AI の判断なしに作れる。形(欄の型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは、項目をまたぐ食い違いだけを見る。
 export function recordProblems(rec) {

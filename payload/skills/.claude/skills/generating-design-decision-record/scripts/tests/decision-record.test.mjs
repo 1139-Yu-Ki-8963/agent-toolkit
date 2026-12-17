@@ -117,7 +117,10 @@ test('食い違いを見つける: 出典がない、番号が最大より大き
   assert.ok(problems((j) => { j.規則[0].出典['文書の id'] = 'S7'; return j; }).some((p) => p.includes('出典 S7 が、項目「出典」にない')));
   assert.ok(problems((j) => { j.規則の番号の最大.Colors = 2; return j; }).some((p) => p.includes('最大 2 より大きい')));
   assert.ok(problems((j) => { j.規則.splice(1, 1); return j; }).some((p) => p.includes('部品の決定 D2 に対応する規則が、0 件')));
-  assert.ok(problems((j) => { j.入れなかった決まり[0].行 = 3; return j; }).some((p) => p.includes('2 か所にある')));
+  // 同じ行で同じ文(先頭の箇条書きの印と空白の違いは同じ文とする)なら 2 か所にある。同じ行の別の文は 2 か所にならない。
+  assert.ok(problems((j) => { Object.assign(j.入れなかった決まり[0], { 行: 3, 文: '本文のテキストには、Sumi-900 を使用します。' }); return j; }).some((p) => p.includes('2 か所にある')));
+  assert.ok(problems((j) => { Object.assign(j.入れなかった決まり[0], { 行: 3, 文: '- 本文の テキストには、Sumi-900 を\n使用します。' }); return j; }).some((p) => p.includes('2 か所にある')));
+  assert.ok(!problems((j) => { j.入れなかった決まり[0].行 = 3; return j; }).some((p) => p.includes('2 か所にある')));
   assert.ok(problems((j) => { j.規則[0].見出し = 'Colors-04'; return j; }).some((p) => p.includes('規則 Colors-03 の見出しが')));
   assert.ok(problems((j) => { j.部品[0].作り[0].作りの名前 = 'th.cell'; return j; }).some((p) => p.includes('作りの名前「th.cell」が')));
   assert.deepEqual(problems((j) => j), []);

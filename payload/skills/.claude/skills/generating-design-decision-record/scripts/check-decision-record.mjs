@@ -13,7 +13,7 @@ import { parseRecord, placeKey, recordProblems } from './decision-record.mjs';
 import { relativeOf } from './write-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
 
-const { uncovered } = ruleDocument;
+const { uncovered, quoteText } = ruleDocument;
 
 // 書き方が決まった形(JSON.stringify の字下げ 2、末尾の改行 1 つ)かの確かめ。
 function formatProblems(text) {
@@ -35,7 +35,7 @@ export function check(text, docs = []) {
     const byNumber = new Map((d.doc.candidates ?? []).map((c) => [c.番号, c]));
     for (const n of [...d.result.規則, ...d.result.入れなかった決まり].flatMap((x) => x.番号 ?? [])) {
       const c = byNumber.get(n);
-      if (c && !placed.has(placeKey({ source: sid, file: relativeOf(d.doc, c.file), line: c.line }))) missing.push(`${c.file}:${c.line} 「${c.text}」(規則か入れなかった決まりに振り分けたのに、記録の文にない)`);
+      if (c && !placed.has(placeKey({ source: sid, file: relativeOf(d.doc, c.file), line: c.line, quote: quoteText(c.text) }))) missing.push(`${c.file}:${c.line} 「${c.text}」(規則か入れなかった決まりに振り分けたのに、記録の文にない)`);
     }
   }
   return { problems, uncovered: missing };
