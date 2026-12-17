@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の断片から、人向けの案内 guide.html を作る。同じ入力からは、いつも 1 字も違わない HTML を作る。
 // 引数: "<対象のスキルのフォルダ>" "<書く HTML のパス>" か、--check "<対象のスキルのフォルダ>"
-// 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/ の下のスクリプトの頭の説明、assets/guide/ の下の .html、ファイルの一覧
+// 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/ の下のスクリプトの頭の説明、assets/guide/ の下の .html、ファイルの一覧。見本の章を持つときは、このスクリプトのスキルのフォルダの assets/sample-viewer.css と assets/sample-viewer.js(見本の表示の部品。guide.html に埋め込む)
 // 書くもの: <書く HTML のパス>(--check のときは書かない)。見本を作るコマンドがあるときは、環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書けたか、--check で今の guide.html と同じ。1 は --check で今の guide.html がないか違う。2 は呼び出しの誤りか、SKILL.md を読めないか、見本を作るコマンドが失敗した
 import fs from 'node:fs';
@@ -415,10 +415,22 @@ function scriptsChapter(files, scriptRows, headers) {
 
 // 見本のファイルの種類は、拡張子で決める。
 const KINDS = [[/\.html?$/, 'HTML'], [/\.json$/, 'JSON'], [/\.md$/, 'Markdown'], [/\.(mjs|cjs|js|ts)$/, 'コード'], [/\.css$/, 'CSS']];
+// 部品 SampleViewer に渡す見本の種類は、最終出力の表の列「名前」と列「出力の種類」(チャットとフォルダの見本は samples/<出力の名前>.txt に置くため)、拡張子の順で決め、決まらないときは undefined にして部品の detect に任せる。
+function sampleKind(x, outputs) {
+  if (x.text === null) return undefined;
+  const stem = x.rel.replace(/\.[^./]*$/, '');
+  const row = outputs.find((r) => r['名前'] === stem);
+  if (row && row['出力の種類'].startsWith('チャットへの表示')) return 'chat';
+  if (row && row['出力の種類'] === 'フォルダ') return 'folder';
+  if (/\.html?$/.test(x.rel)) return 'html';
+  if (/\.md$/.test(x.rel)) return 'md';
+  if (/\.json$/.test(x.rel)) return 'json';
+  return undefined;
+}
 const kindOf = (x) => (x.text === null ? '文字でない' : (KINDS.find(([re]) => re.test(x.rel)) || [null, 'テキスト'])[1]);
 
 // 見本は、種類と行の数のカードを並べ、押したカードの中身だけをモーダルで開く。中身は JSON にして script の中に置き、開くときに入れる。
-function sampleChapter(samples) {
+function sampleChapter(samples, outputs) {
   if (!samples.length) return '<p>見本を作るコマンドが、ファイルを書かなかった。</p>';
   const kinds = samples.map(kindOf);
   const byKind = [...new Set(kinds)].map((k) => `${k} ${kinds.filter((x) => x === k).length}`).join('、');
@@ -428,7 +440,7 @@ function sampleChapter(samples) {
     return `<button type="button" class="smp" data-i="${i}"${x.text === null ? ' disabled' : ''}><span class="kind">${esc(kinds[i])}</span><code>${esc(x.rel)}</code><span class="meta">${esc(meta)}</span></button>`;
   }).join('');
   // JSON を script の中に置くので、中の「</script>」で閉じたと読まれないよう、「<」を \u003c にする。
-  const data = JSON.stringify(samples.map((x, i) => ({ rel: x.rel, html: kinds[i] === 'HTML', text: x.text }))).replace(/</g, '\\u003c');
+  const data = JSON.stringify(samples.map((x, i) => ({ rel: x.rel, html: kinds[i] === 'HTML', kind: sampleKind(x, outputs), text: x.text }))).replace(/</g, '\\u003c');
   return [
     `<p class="lead">このスキルが書く最終出力の見本は ${samples.length} 個ある(${esc(byKind)})。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>`,
     `<div class="grid">${cards}</div>`,
@@ -440,6 +452,21 @@ function sampleChapter(samples) {
 const CSS = ':root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}';
 
 const JS = 'var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\\u25be":"\\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";if(x.html){var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts");f.srcdoc=x.text;MB.appendChild(f)}else{var p=document.createElement("pre");p.textContent=x.text;MB.appendChild(p)}M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}';
+
+// 見本の章を持たない guide.html を 1 字も変えないため、JS の定数は元のまま残し、見本の章を持つときだけ、モーダルの中身を出す部分を、部品 SampleViewer.render の呼び出しに置き換える。
+const OLD_RENDER = 'if(x.html){var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts");f.srcdoc=x.text;MB.appendChild(f)}else{var p=document.createElement("pre");p.textContent=x.text;MB.appendChild(p)}';
+const NEW_RENDER = 'SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});';
+const jsWithViewer = () => {
+  if (!JS.includes(OLD_RENDER)) throw new Error('JS の定数にモーダルの中身を出す部分がない');
+  return JS.split(OLD_RENDER).join(NEW_RENDER);
+};
+
+// 見本の表示の部品は、このスクリプトのスキルのフォルダの assets/ に置く。改行を LF にそろえて、どの OS でも同じ guide.html を作る。
+function readViewer() {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n');
+  return { css: read('sample-viewer.css'), js: read('sample-viewer.js') };
+}
 
 export function generate(dirArg) {
   // 見本を作るコマンドは対象のスキルのフォルダで流すので、相対パスで渡されても場所が変わらない絶対パスにする。
@@ -463,7 +490,7 @@ export function generate(dirArg) {
   const samples = runSample(skillDir, skillText);
   const tree = buildTree(skill, files, refRows, scriptRows, headers, stepList);
   const chapters = [['skill構成のマインドマップ', '<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>']];
-  if (samples) chapters.push(['skill出力の見本', sampleChapter(samples)]);
+  if (samples) chapters.push(['skill出力の見本', sampleChapter(samples, table(section(skill.body, '### 最終出力')))]);
   chapters.push(['skillスクリプトの一覧', scriptsChapter(files, scriptRows, headers)]);
   chapters.push(['skillを使う前に', beforeUse(skill.body, stepList, commonText)]);
   // assets/guide/ の直下の .html だけを、追加する章の断片とし、ファイル名を章の名前にする。
@@ -476,7 +503,9 @@ export function generate(dirArg) {
   const secs = chapters.map(([t, h], k) => `<section id="s${k}" class="sec${k === 0 ? ' on' : ''}"><h2>${esc(t)}</h2>\n${h}\n</section>`).join('\n');
   // JSON を script の中に置くので、中の「</script>」で閉じたと読まれないよう、「<」を \u003c にする。
   const data = JSON.stringify(tree).replace(/</g, '\\u003c');
-  return `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(skill.title)}の案内</title>\n<style>${CSS}</style></head><body>\n<nav id="toc"><h1>${esc(skill.title)}</h1><p><code>${esc(name)}</code></p>${nav}</nav>\n<main>\n${secs}\n</main>\n<script>\nvar D=${data};\n${JS}\n</script>\n</body></html>\n`;
+  // 見本のカードを持つときだけ、見本の表示の部品を、別の style と script の要素として文字をつないで置く。
+  const viewer = samples && samples.length > 0 ? readViewer() : null;
+  return `<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(skill.title)}の案内</title>\n<style>${CSS}</style>${viewer ? '<style>' + viewer.css + '</style>' : ''}</head><body>\n<nav id="toc"><h1>${esc(skill.title)}</h1><p><code>${esc(name)}</code></p>${nav}</nav>\n<main>\n${secs}\n</main>\n${viewer ? '<script>' + viewer.js + '</script>\n' : ''}<script>\nvar D=${data};\n${viewer ? jsWithViewer() : JS}\n</script>\n</body></html>\n`;
 }
 
 export function main(argv) {

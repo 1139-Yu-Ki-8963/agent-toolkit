@@ -108,3 +108,44 @@ test("印の字を持つのに見せ方を持たない出どころを止める",
   assert.equal(r.code, 1);
   assert.match(r.out, /出どころ\.json の .+: 項目の組み合わせが決まりに合いません/);
 });
+
+// ---- 見本の表示の部品を使う一覧 ----
+// 部品のフォルダは、環境変数 SAMPLE_VIEWER_DIR か、公開の写し payload/skill-factory/.claude/skills/generating-skill-guide/assets/ とする
+const viewerDir = process.env.SAMPLE_VIEWER_DIR || path.join(root, "payload/skill-factory/.claude/skills/generating-skill-guide/assets");
+const listHtml = fs.readFileSync(path.join(root, "payload/スキルと規約の一覧.html"), "utf8");
+const countOf = (text, part) => text.split(part).length - 1;
+
+test("一覧の HTML が、部品の CSS と JS を 1 つずつ持つ", () => {
+  const js = fs.readFileSync(path.join(viewerDir, "sample-viewer.js"), "utf8");
+  const css = fs.readFileSync(path.join(viewerDir, "sample-viewer.css"), "utf8");
+  assert.equal(countOf(listHtml, js), 1, "部品の JS が 1 回でない");
+  assert.equal(countOf(listHtml, css), 1, "部品の CSS が 1 回でない");
+  assert.ok(listHtml.includes("<style>\n" + css + "\n</style>"), "部品の CSS が別の <style> の要素にない");
+  assert.ok(listHtml.includes("<script>\n" + js + "\n</script>"), "部品の JS が別の <script> の要素にない");
+  assert.ok(listHtml.indexOf(js) < listHtml.indexOf("function preview("), "部品の JS が、使う側の JS より後にある");
+});
+
+test("見本の表示は SampleViewer.render が出し、<pre class=\"doc\"> と iframe を一覧の側で作らない", () => {
+  assert.match(listHtml, /SampleViewer\.render\(body, data\)/);
+  assert.equal(listHtml.includes('el("pre", "doc"'), false);
+  assert.equal(listHtml.includes('el("iframe")'), false);
+  assert.equal(listHtml.includes("bubble-ai"), false);
+});
+
+test("見本を選ぶ帯が、手順ごとのまとまりを持ち、人の手順の頭が「人の手順」である", () => {
+  assert.match(listHtml, /el\("span", "pvg"\)/);
+  assert.match(listHtml, /s\.no === "人" \? "人の手順" : "手順 " \+ s\.no/);
+  assert.match(listHtml, /el\("button", "ag", lastPart\(y\[1\]\)\)/);
+  assert.equal(listHtml.includes('s.no + " " + y[1]'), false, "全部のパスをボタンに出している");
+});
+
+test("「HTML で保存」で作る HTML が、部品の CSS と JS を持つ", () => {
+  // saveGoal は、ページ全体の写し(documentElement.cloneNode(true))から、データの要素だけを空にして作る
+  const save = listHtml.slice(listHtml.indexOf("function saveGoal()"), listHtml.indexOf("setTimeout(function () { URL.revokeObjectURL"));
+  assert.match(save, /document\.documentElement\.cloneNode\(true\)/);
+  assert.equal(/find\("style"\)|find\("script"\)|querySelectorAll\("(style|script)/.test(save), false, "style か script の要素を外している");
+  assert.match(save, /outerHTML/);
+  // 部品は <style> と <script> の要素としてページの中にあるので、写しにも入る
+  const js = fs.readFileSync(path.join(viewerDir, "sample-viewer.js"), "utf8");
+  assert.ok(listHtml.includes("<script>\n" + js + "\n</script>"));
+});

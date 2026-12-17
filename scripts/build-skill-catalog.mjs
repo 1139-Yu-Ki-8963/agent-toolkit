@@ -11,6 +11,9 @@
 //     5. 物が全工程にもどの工程にもない。観点が空。工程に置いた物が cat を持たない
 //     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪)
 //   folders にない配布フォルダが payload に増えても、検知しない。
+// 環境変数 SAMPLE_VIEWER_DIR: 見本の表示の部品 sample-viewer.js と sample-viewer.css を読むフォルダ。
+//   ないときは、payload/skill-factory/.claude/skills/generating-skill-guide/assets/(公開の写し)から読む。
+//   公開の写しが届く前に、正本の assets/ で確かめるときに使う。
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,6 +29,15 @@ const OUT_LIST = "スキルと規約の一覧.html";
 const GUIDE = "guide.html";
 const MINDMAP = "references/スキルの構成.html";
 const errors = [];
+// 見本の表示の部品。一覧の <style> と <script> に、別の要素として文字列をつないで置く
+const VIEWER_DIR = process.env.SAMPLE_VIEWER_DIR || path.join(payload, "skill-factory/.claude/skills/generating-skill-guide/assets");
+const viewerPart = (n) => {
+  const f = path.join(VIEWER_DIR, n);
+  if (!fs.existsSync(f)) { errors.push(`見本の表示の部品 ${f} がありません。環境変数 SAMPLE_VIEWER_DIR に、部品のフォルダを渡してください。`); return ""; }
+  return fs.readFileSync(f, "utf8");
+};
+const VIEWER_JS = viewerPart("sample-viewer.js");
+const VIEWER_CSS = viewerPart("sample-viewer.css");
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const read = (p) => fs.readFileSync(p, "utf8");
@@ -552,19 +564,19 @@ button.prow{cursor:pointer}
 .pvh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--sf);border-bottom:1px solid var(--line)}
 .pvh .ag[aria-pressed="true"]{border:2px solid var(--ac);font-weight:700}
 .pv iframe{flex:1;width:100%;min-height:0;border:0;background:#FFFFFF}
-.doc{flex:1;overflow:auto;margin:0;padding:16px;background:var(--sf);font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.chat{flex:1;overflow:auto;padding:24px 16px;background:#111315}
-.turn{display:flex;align-items:flex-start;gap:12px;max-width:720px;margin:0 auto}
-.avatar{flex:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#2F6FED;color:#FFFFFF}
-.who{font-size:12px;font-weight:700;color:#9CA3AF;margin-bottom:6px}
-.say{flex:1;min-width:0}
-.bubble-ai{padding:14px 18px;background:#1E2126;color:#E8EAED;border:1px solid #30343B;border-radius:4px 16px 16px 16px;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.pvb{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.pvb>*{flex:1;min-height:0}
+.pvg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pvgt{font-size:12px;font-weight:700;color:var(--mid)}
 .dlg.previewing{height:100%}
 .has{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:4px;border:1px solid var(--ac);color:var(--ac)}
 html[data-export] .wrap,html[data-export] #close,html[data-export] #save{display:none}
 html[data-export] .scrim{background:var(--bg);cursor:default}
 @media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
+</style>
+<style>
+${VIEWER_CSS}
 </style>
 </head>
 <body>
@@ -597,6 +609,9 @@ ${vmap}
 <script type="application/json" id="data">${embed(pageDomains)}</script>
 <script type="application/json" id="work">${embed(work)}</script>
 <script type="application/json" id="samples">${embed(samples)}</script>
+<script>
+${VIEWER_JS}
+</script>
 <script>
 var D = JSON.parse(document.getElementById("data").textContent);
 var W = JSON.parse(document.getElementById("work").textContent);
@@ -842,26 +857,23 @@ function preview(x) {
   if (pv.hidden) pvBack = document.activeElement;
   pv.hidden = false; pv.textContent = ""; behind(true);
   var head = el("div", "pvh"), back = el("button", "ag", "← 一覧に戻る"); back.type = "button"; back.addEventListener("click", closePreview); head.appendChild(back);
+  // 手順ごとのまとまり。人の手順は、頭に「人の手順」を出す。全部のパスは、部品の帯に出る
+  var grp = null, lastNo = null;
   goalSamples(curGoal).forEach(function (s) {
-    var y = s.x, b = el("button", "ag", s.no + " " + y[1]); b.type = "button"; b.setAttribute("aria-pressed", String(y[3] === x[3]));
-    b.addEventListener("click", function () { openSample(y); var on = document.querySelector('#pv [aria-pressed="true"]'); if (on) on.focus(); }); head.appendChild(b);
+    var y = s.x;
+    if (!grp || s.no !== lastNo) {
+      grp = el("span", "pvg"); grp.appendChild(el("span", "pvgt", s.no === "人" ? "人の手順" : "手順 " + s.no));
+      head.appendChild(grp); lastNo = s.no;
+    }
+    var b = el("button", "ag", lastPart(y[1])); b.type = "button"; b.title = y[1]; b.setAttribute("aria-pressed", String(y[3] === x[3]));
+    b.addEventListener("click", function () { openSample(y); var on = document.querySelector('#pv [aria-pressed="true"]'); if (on) on.focus(); }); grp.appendChild(b);
   });
   pv.appendChild(head);
-  var sm = SAMPLES[x[3]];
-  if (sm.html) {
-    var f = el("iframe"); f.title = x[1] + " の見本"; f.setAttribute("sandbox", "allow-scripts"); f.srcdoc = sm.text; pv.appendChild(f);
-  } else if (kindOf(x) !== "chat") {
-    var doc = el("pre", "doc", sm.text); pv.appendChild(doc);
-  } else {
-    var chat = el("div", "chat"), bubble = el("div", "bubble-ai");
-    // 「**」で囲んだ所だけを太字にする
-    sm.text.split("**").forEach(function (part, i) { bubble.appendChild(i % 2 ? el("b", null, part) : document.createTextNode(part)); });
-    var turn = el("div", "turn"), avatar = el("span", "avatar"), say = el("div", "say");
-    avatar.setAttribute("aria-hidden", "true");
-    avatar.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16h5M2 13v2M22 13v2"/></svg>';
-    say.appendChild(el("div", "who", "AI")); say.appendChild(bubble);
-    turn.appendChild(avatar); turn.appendChild(say); chat.appendChild(turn); pv.appendChild(chat);
-  }
+  // 見本の表示は部品 SampleViewer が持つ。key と txt は種類を渡さず、部品の detect に任せる
+  var sm = SAMPLES[x[3]], k = kindOf(x), data = { name: x[1], text: sm.text }, body = el("div", "pvb");
+  if (OKIND[k][1]) data.note = OKIND[k][1];
+  if (sm.html) data.kind = "html"; else if (k !== "key" && k !== "txt") data.kind = k;
+  pv.appendChild(body); SampleViewer.render(body, data);
   back.focus();
 }
 function closePreview() {

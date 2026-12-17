@@ -76,6 +76,58 @@ try {
     assert.ok(!html.includes(os.tmpdir()) && !html.includes(tmp));
   });
 
+  // 見本の表示の部品(assets/sample-viewer.css と .js)は、見本の章を持つ guide.html にだけ、1 つずつ埋め込まれる。
+  const assetsDir = path.join(here, '..', '..', 'assets');
+  const viewerCss = fs.readFileSync(path.join(assetsDir, 'sample-viewer.css'), 'utf8').replace(/\r\n/g, '\n');
+  const viewerJs = fs.readFileSync(path.join(assetsDir, 'sample-viewer.js'), 'utf8').replace(/\r\n/g, '\n');
+  const count = (text, part) => text.split(part).length - 1;
+  const sampleCmd = (name, body) => '#!/usr/bin/env node\n// 目的: 見本を書く。\n// 引数: "<見本のフォルダ>"\n// 読むもの: なし\n// 書くもの: <見本のフォルダ>/' + name + '\n// 終了コード: 0 は書けた\nimport fs from "node:fs";\nfs.writeFileSync(process.argv[2] + "/' + name + '", ' + JSON.stringify(body) + ');\n';
+
+  test('見本の章を持つ guide.html は、部品の CSS と JS を 1 つずつ持ち、見本を部品で出す', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'v1', 'summarizing-logs'), { 'scripts/sample.mjs': sampleCmd('要約.txt', 'エラー 2 件\n') });
+    fs.appendFileSync(path.join(s, 'SKILL.md'), '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
+    assert.equal(run([s, path.join(tmp, 'v1.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'v1.html'), 'utf8');
+    assert.equal(count(html, `<style>${viewerCss}</style>`), 1);
+    assert.equal(count(html, `<script>${viewerJs}</script>`), 1);
+    assert.ok(html.includes('SampleViewer.render(MB,'), 'モーダルの中身は部品が出す');
+    assert.ok(!html.includes('document.createElement("pre")'), '今の pre の出し方を持たない');
+  });
+
+  test('見本の章を持たない guide.html は、部品を持たない', () => {
+    const html = fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8');
+    assert.ok(!html.includes(viewerCss) && !html.includes(viewerJs));
+    assert.ok(!html.includes('SampleViewer') && !html.includes('.sv-'));
+    assert.equal(count(html, '<style>'), 1);
+    assert.equal(count(html, '<script>'), 1);
+  });
+
+  test('チャットの見本(samples/<出力の名前>.txt)に種類 chat、フォルダと md と JSON と拡張子のない見本に決まった種類が渡る', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'v2', 'summarizing-logs'), {
+      'scripts/sample.mjs': '#!/usr/bin/env node\n// 目的: 見本を書く。\n// 引数: "<見本のフォルダ>"\n// 読むもの: なし\n// 書くもの: <見本のフォルダ>/ の下の 5 ファイル\n// 終了コード: 0 は書けた\nimport fs from "node:fs";\nconst d = process.argv[2];\nfs.writeFileSync(d + "/ログの要約.txt", "# ログの要約\\n");\nfs.writeFileSync(d + "/a.md", "# 題\\n");\nfs.writeFileSync(d + "/b.json", "{}\\n");\nfs.writeFileSync(d + "/c.html", "<p>x</p>\\n");\nfs.writeFileSync(d + "/メモ.txt", "文字\\n");\n',
+    });
+    fs.appendFileSync(path.join(s, 'SKILL.md'), '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
+    assert.equal(run([s, path.join(tmp, 'v2.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'v2.html'), 'utf8');
+    const data = JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1]);
+    const kindOfRel = Object.fromEntries(data.map((x) => [x.rel, x.kind]));
+    assert.equal(kindOfRel['ログの要約.txt'], 'chat');
+    assert.equal(kindOfRel['a.md'], 'md');
+    assert.equal(kindOfRel['b.json'], 'json');
+    assert.equal(kindOfRel['c.html'], 'html');
+    assert.ok(!('kind' in data.find((x) => x.rel === 'メモ.txt')), '決まらない見本は kind を渡さず、部品の detect に任せる');
+  });
+
+  test('出力の種類がフォルダの行と同じ名前の見本に、種類 folder が渡る', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'v3', 'summarizing-logs'), { 'scripts/sample.mjs': sampleCmd('木.txt', 'a/\\n') });
+    const md = path.join(s, 'SKILL.md');
+    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('| ユーザーへの完了の報告 | チャットへの表示', '| 木 | フォルダ | `out/木/` | いいえ |\n| ユーザーへの完了の報告 | チャットへの表示') + '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
+    assert.equal(run([s, path.join(tmp, 'v3.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'v3.html'), 'utf8');
+    const data = JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1]);
+    assert.equal(data[0].kind, 'folder');
+  });
+
   test('見本を作るコマンドが node scripts/ で始まらないときは 2', () => {
     const s3 = writeFixtureSkill(path.join(tmp, 'c', 'summarizing-logs'));
     fs.appendFileSync(path.join(s3, 'SKILL.md'), '\n見本を作るコマンド: `sh make.sh "<見本のフォルダ>"`\n');
