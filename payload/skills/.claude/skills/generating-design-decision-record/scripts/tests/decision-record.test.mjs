@@ -4,32 +4,42 @@
 // 読むもの: 1 つ上の decision-record.mjs と read-decisions.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { componentRule, parseRecord, PREFIXES, recordProblems, renderRecord } from '../decision-record.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { componentRule, componentSource, parseRecord, PREFIXES, recordProblems, renderRecord } from '../decision-record.mjs';
+import { FORMS, shapeLines } from '../check-data.mjs';
 
-const part = (builds) => ({ id: 'D2', tag: 'th', group: 'G003', builds });
+const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'decision-record-'));
+after(() => fs.rmSync(D, { recursive: true, force: true }));
+const G3 = 'g-3333333333333333';
+const V1 = 'v-1111111111111111';
+const partNumber = (name) => `p-${Buffer.from(name).toString('hex').padEnd(16, '0').slice(0, 16)}`;
+
+const part = (builds) => ({ id: 'D2', tag: 'th', groupNumber: G3, builds });
 
 test('共通のクラスがあるときは、クラスをすべて持つ要素を対象にする文になる', () => {
   const r = componentRule(part([{ build: 'th.cell.head', kind: '基本' }, { build: 'th.cell.head.wide', kind: '変種' }, { build: 'th.cell.note', kind: '画面専用' }, { build: 'th.x', kind: '使わない' }]));
-  assert.equal(r.text, 'th の部品 G003 のうち、クラス `cell` をすべて持つ要素は、`th.cell.head`(基本)、`th.cell.head.wide`(変種)、`th.cell.note`(画面専用) のどれかの作りにする');
+  assert.equal(r.text, 'th の部品のうち、クラス `cell` をすべて持つ要素は、`th.cell.head`(基本)、`th.cell.head.wide`(変種)、`th.cell.note`(画面専用) のどれかの作りにする');
   assert.equal(r.pass, '`<th class="cell head">`');
 });
 
 test('共通のクラスがないときは、作りを並べて対象にする文になる(クラスのない作りを含む)', () => {
   const r = componentRule(part([{ build: 'th', kind: '基本' }, { build: 'th.cell', kind: '変種' }, { build: 'th.moved', kind: '変種', moved: true }]));
-  assert.equal(r.text, 'th の部品 G003 は、対象を `th`、`th.cell` に当たる要素だけとし、そのどれかの作りにする');
+  assert.equal(r.text, 'th の部品は、対象を `th`、`th.cell` に当たる要素だけとし、そのどれかの作りにする');
   assert.equal(r.pass, '`<th>`');
 });
 
 test('使う作りが 1 つのときは、その作りのクラスをすべて共通のクラスにする', () => {
-  assert.equal(componentRule(part([{ build: 'th.cell.head', kind: '基本' }])).text, 'th の部品 G003 のうち、クラス `cell`、`head` をすべて持つ要素は、`th.cell.head`(基本) のどれかの作りにする');
+  assert.equal(componentRule(part([{ build: 'th.cell.head', kind: '基本' }])).text, 'th の部品のうち、クラス `cell`、`head` をすべて持つ要素は、`th.cell.head`(基本) のどれかの作りにする');
 });
 
 test('種類の属性を持つ作りは、作りの名前に [type=値] を持ち、合格の例の開きタグに type 属性を持つ', () => {
-  const d = { id: 'D2', tag: 'x-widget', group: 'G001', builds: [{ build: 'x-widget[type=text].wide', tag: 'x-widget', attr: 'text', classes: ['wide'], kind: '基本' }, { build: 'x-widget[type=checkbox].wide', tag: 'x-widget', attr: 'checkbox', classes: ['wide'], kind: '変種' }] };
+  const d = { id: 'D2', tag: 'x-widget', groupNumber: G3, builds: [{ build: 'x-widget[type=text].wide', tag: 'x-widget', attr: 'text', classes: ['wide'], kind: '基本' }, { build: 'x-widget[type=checkbox].wide', tag: 'x-widget', attr: 'checkbox', classes: ['wide'], kind: '変種' }] };
   const r = componentRule(d);
-  assert.equal(r.text, 'x-widget の部品 G001 のうち、クラス `wide` をすべて持つ要素は、`x-widget[type=text].wide`(基本)、`x-widget[type=checkbox].wide`(変種) のどれかの作りにする');
+  assert.equal(r.text, 'x-widget の部品のうち、クラス `wide` をすべて持つ要素は、`x-widget[type=text].wide`(基本)、`x-widget[type=checkbox].wide`(変種) のどれかの作りにする');
   assert.equal(r.pass, '`<x-widget type="text" class="wide">`');
   assert.equal(r.fail, '`<x-widget type="text" class="wide" style="color:red">`');
   assert.equal(componentRule({ ...d, builds: [{ build: 'x-widget[type=text]', kind: '基本' }] }).pass, '`<x-widget type="text">`');
@@ -37,8 +47,8 @@ test('種類の属性を持つ作りは、作りの名前に [type=値] を持�
 
 // 決定の記録の元のデータ。逆引用符を持つトークンの値と、2 つのファイルを持つルールの文書(ファイルを持つ出典)を含む。
 const data = () => ({
-  values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueId: 'V001', evidence: { file: 'a.css', line: 2, quote: '.a{}' }, count: 3, date: '2026-01-01' }],
-  parts: [{ id: 'D2', tag: 'th', group: 'G003', builds: [{ build: 'th[type=text].cell', tag: 'th', attr: 'text', classes: ['cell'], kind: '基本', moved: false }, { build: 'th.old', tag: 'th', attr: null, classes: ['old'], kind: '使わない', moved: true }], evidence: null, date: '2026-01-01' }],
+  values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueNumber: V1, evidence: { file: 'a.css', line: 2, quote: '.a{}' }, count: 3, date: '2026-01-01' }],
+  parts: [{ id: 'D2', tag: 'th', groupNumber: G3, builds: [{ build: 'th[type=text].cell', tag: 'th', attr: 'text', classes: ['cell'], kind: '基本', moved: false, number: partNumber('a') }, { build: 'th.old', tag: 'th', attr: null, classes: ['old'], kind: '使わない', moved: true, number: partNumber('b') }], evidence: null, date: '2026-01-01' }],
   project: { name: '見本の店', description: '見本の説明', overview: [{ source: 'S1', file: '', text: 'ボタンは、見つけやすくします。' }] },
   sources: [
     { id: 'S1', title: 'ボタン', location: 'docs/button.md', version: 'abc', state: '新規' },
@@ -48,13 +58,12 @@ const data = () => ({
   tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', quote: 'Sumi-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Noto `Sans` JP', source: 'S1', file: '', quote: '書体は Noto Sans JP。' }],
   rules: [
     { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Sumi-900 を使用します。', weight: '直す', place: 'コード', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
-    { prefix: 'Components', number: 1, text: 'th の部品 G003 のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: 'D2: th の部品 G003', weight: '直す', place: 'コード', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
+    { prefix: 'Components', number: 1, text: 'th の部品のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: componentSource({ id: 'D2', tag: 'th' }), weight: '直す', place: 'コード', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
   ],
   removed: ['Colors-01'],
   excluded: [{ source: 'S1', file: 'a/b.md', line: 5, quote: '文書は四半期ごとに更新する。', reason: '8 個の節のどれにも当たらない' }],
   template: { state: '使う', source: 'S1', location: 'https://example.com/x.zip', version: 'abc' },
   max: { Colors: 3, Components: 1 },
-  extra: { メモ: '残す文' },
 });
 const text = (edit = (j) => j) => `${JSON.stringify(edit(JSON.parse(renderRecord(data()))), null, 2)}\n`;
 
@@ -64,7 +73,7 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   const rec = parseRecord(t);
   assert.deepEqual(rec.problems, []);
   const d = data();
-  assert.deepEqual(Object.keys(JSON.parse(t)), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大', 'メモ']);
+  assert.deepEqual(Object.keys(JSON.parse(t)), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大']);
   assert.deepEqual(rec.values, d.values);
   assert.deepEqual(rec.parts, d.parts);
   assert.deepEqual(rec.project, d.project);
@@ -72,12 +81,12 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   assert.deepEqual(rec.existing.sources, d.existing.sources);
   assert.equal(rec.existing.max.Colors, 2);
   assert.deepEqual(rec.tokens, d.tokens);
-  assert.deepEqual(rec.rules, d.rules);
+  assert.deepEqual(rec.rules.map(({ heading, ...r }) => r), d.rules);
+  assert.deepEqual(rec.rules.map((r) => r.heading), ['Colors-03', 'Components-01']);
   assert.deepEqual(rec.removed, d.removed);
   assert.deepEqual(rec.excluded, d.excluded);
   assert.deepEqual(rec.template, d.template);
   assert.deepEqual(rec.max, Object.fromEntries(PREFIXES.map((p) => [p, d.max[p] ?? 0])));
-  assert.deepEqual(rec.extra, { メモ: '残す文' });
   assert.deepEqual(recordProblems(rec), []);
 });
 
@@ -86,17 +95,20 @@ test('ルールの文書の文は、規則の出典の文書の id、ファイ�
   assert.deepEqual(j.規則[0].出典, { '文書の id': 'S1', ファイル: 'a/b.md', 行: 3, 文: '本文のテキストには、Sumi-900 を使用します。' });
   assert.deepEqual(j.規則[0].採らなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 4, 文: '本文は黒とする。', 採らなかった理由: '食い違う' }]);
   assert.deepEqual(j.入れなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 5, 文: '文書は四半期ごとに更新する。', 入れなかった理由: '8 個の節のどれにも当たらない' }]);
-  assert.deepEqual(j.規則[1].出典, { '文書の id': 'S2', ファイル: null, 行: null, 文: 'D2: th の部品 G003' });
+  assert.deepEqual(j.規則[1].出典, { '文書の id': 'S2', ファイル: null, 行: null, 文: 'D2: th の部品' });
   assert.equal(j.規則[0].見出し, 'Colors-03');
   assert.equal(j.部品[0].作り[0].種類の属性, 'text');
   assert.equal(j.部品[0].作り[1].種類の属性, null);
-  assert.equal(j.値[0]['値の id'], 'V001');
+  assert.equal(j.値[0].値の内容の番号, V1);
+  assert.equal(j.部品[0].まとまりの内容の番号, G3);
+  assert.equal(j.部品[0].作り[0].部品の内容の番号, partNumber('a'));
+  assert.equal(j.値[0]['値の id'], undefined, '人が読む通し番号は持たない');
 });
 
 test('旧い形の Markdown や JSON でない文字列は、読めない食い違いに挙げる', () => {
   assert.ok(parseRecord('# DESIGN.mdの決定の記録\n\n## 値\n').problems[0].startsWith('JSON として読めない'));
   assert.ok(parseRecord('[]').problems.length > 0);
-  assert.ok(parseRecord('{}').problems.some((p) => p.includes('項目「プロジェクト」がない')));
+  assert.ok(parseRecord('{}').problems.some((p) => p.includes('項目の並びが決めた順')));
 });
 
 test('食い違いを見つける: 出典がない、番号が最大より大きい、部品の規則がない、同じ文が 2 か所、見出しが違う', () => {
@@ -105,17 +117,26 @@ test('食い違いを見つける: 出典がない、番号が最大より大き
   assert.ok(problems((j) => { j.規則の番号の最大.Colors = 2; return j; }).some((p) => p.includes('最大 2 より大きい')));
   assert.ok(problems((j) => { j.規則.splice(1, 1); return j; }).some((p) => p.includes('部品の決定 D2 に対応する規則が、0 件')));
   assert.ok(problems((j) => { j.入れなかった決まり[0].行 = 3; return j; }).some((p) => p.includes('2 か所にある')));
-  assert.ok(problems((j) => { j.規則[0].見出し = 'Colors-04'; return j; }).some((p) => p.includes('見出し「Colors-04」')));
+  assert.ok(problems((j) => { j.規則[0].見出し = 'Colors-04'; return j; }).some((p) => p.includes('規則 Colors-03 の見出しが')));
   assert.ok(problems((j) => { j.部品[0].作り[0].作りの名前 = 'th.cell'; return j; }).some((p) => p.includes('作りの名前「th.cell」が')));
   assert.deepEqual(problems((j) => j), []);
 });
 
-test('重さと確かめる場所の選択肢にない値と、並びの違う項目と、足りない項目を見つける', () => {
-  const p = recordProblems(parseRecord(text((j) => { j.規則[0].重さ = '大切'; j.規則[0].確かめる場所 = '紙'; return j; })));
-  assert.ok(p.some((x) => x.includes('重さ「大切」')));
-  assert.ok(p.some((x) => x.includes('確かめる場所「紙」')));
+test('並びの違う項目を見つける', () => {
   const swapped = text((j) => ({ 規則: j.規則, ...j }));
   assert.ok(recordProblems(parseRecord(swapped)).some((x) => x.includes('項目の並びが決めた順')));
-  assert.ok(recordProblems(parseRecord(text((j) => { delete j.雛形; return j; }))).some((x) => x.includes('項目「雛形」がない')));
-  assert.ok(recordProblems(parseRecord(text((j) => { j.値 = 'x'; return j; }))).some((x) => x.includes('項目「値」が配列でない')));
+});
+
+// 形のファイルは、選択肢にない値、足りない項目、型の違い、書いていない項目(人が書いたメモ)を、外れにする。
+test('形のファイルが、選択肢の外の値と、足りない項目と、型の違いと、決まった 11 個の項目のほかの項目を外れにする', () => {
+  const shape = (edit) => { const file = path.join(D, 'r.json'); fs.writeFileSync(file, text(edit)); return shapeLines(FORMS.record, file); };
+  assert.deepEqual(shape((j) => j), []);
+  const p = shape((j) => { j.規則[0].重さ = '大切'; j.規則[0].確かめる場所 = '紙'; return j; }).join('\n');
+  assert.match(p, /\/規則\/0\/重さ: 値が \["直す","できれば直す"\] のどれでもない/);
+  assert.match(p, /\/規則\/0\/確かめる場所/);
+  assert.match(shape((j) => { delete j.雛形; return j; }).join('\n'), /\/雛形: 必須の欄がない/);
+  assert.match(shape((j) => { j.値 = 'x'; return j; }).join('\n'), /\/値: 値の型が array でない/);
+  assert.match(shape((j) => ({ ...j, メモ: '残す文' })).join('\n'), /\/メモ: 形にない欄がある/);
+  assert.match(shape((j) => { j.値[0].値の内容の番号 = 'V001'; return j; }).join('\n'), /値の内容の番号: 値が正規表現/);
+  assert.match(shape((j) => { j.部品[0].作り[0].区分 = '大事'; return j; }).join('\n'), /区分/);
 });

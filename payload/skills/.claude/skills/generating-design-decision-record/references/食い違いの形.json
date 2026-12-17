@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "食い違い.json の形",
+  "description": "実行者が step 4-6 で書く、規則になった文どうしの食い違う組。組の 2 つの文が、振り分けの表で規則になった文にあることと、同じ組が重ならないことは、scripts/check-conflicts.mjs が確かめる",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "組"
+  ],
+  "properties": {
+    "組": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "文",
+          "理由"
+        ],
+        "properties": {
+          "文": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+:[0-9]+$"
+            }
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

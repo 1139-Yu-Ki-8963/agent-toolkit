@@ -19,13 +19,13 @@ after(() => fs.rmSync(D, { recursive: true, force: true }));
 const NONE = { TEXTLINT_JS: path.join(D, 'ない.js'), TEXTLINT_DIR: path.join(D, 'ない') };
 const run = (args, env = NONE) => spawnSync(process.execPath, [S, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 
-test('リンク先がある .md と、リンクのない .md は合格し、textlint がないときは禁止語の検査を飛ばしたことを標準エラーに出す', () => {
+test('リンク先がある .md と、リンクのない .md は合格し、textlint がないときは禁止語の確かめを飛ばしたことと理由を標準出力の行に出す', () => {
   fs.writeFileSync(path.join(D, 'a.md'), '# 題\n\n[別の文書](b.md#章)と[外](https://example.com/x)と[絶対](/x)と[電話](tel:0000)\n');
   fs.writeFileSync(path.join(D, 'b.md'), '本文\n');
   const r = run([path.join(D, 'a.md')]);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stderr, /検査を飛ばした: .*checkBannedWords/);
-  assert.equal(JSON.parse(r.stdout).飛ばした検査.length, 1);
+  assert.deepEqual(r.stdout.split('\n').slice(0, 2), ['書いたファイルの確かめ: 合格(1 ファイル)', `禁止語の確かめ: 飛ばした(textlint がない(${NONE.TEXTLINT_JS}))`]);
+  assert.equal(r.stderr, '');
 });
 
 test('リンク先のファイルがない .md は、ファイルのパスと検査の名前を持つ理由の行を出して終了コード 1 で終わる', () => {
@@ -33,7 +33,7 @@ test('リンク先のファイルがない .md は、ファイルのパスと検
   fs.writeFileSync(f, '[ない](ない%20ファイル.md)\n');
   const r = run([f]);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, new RegExp(`^(?:検査を飛ばした: .*\\n)?理由: ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} の検査「checkLinks」`));
+  assert.match(r.stderr, new RegExp(`^理由: ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} の検査「checkLinks」`));
   assert.match(r.stderr, /ユーザーが次にすること: /);
   assert.deepEqual(brokenLinks('[x](y.md) [z](#a) [w](http://example.com)', path.join(D, 'q.md')), ['y.md']);
 });
@@ -57,7 +57,7 @@ test('textlint と辞書があるときは、textlint の終了コードで禁�
   fs.writeFileSync(path.join(D, 'ng.md'), '禁止の語\n');
   const ok = run([path.join(D, 'ok.md')], env);
   assert.equal(ok.status, 0, ok.stderr);
-  assert.equal(JSON.parse(ok.stdout).飛ばした検査.length, 0);
+  assert.equal(ok.stdout, '書いたファイルの確かめ: 合格(1 ファイル)\n禁止語の確かめ: 通った\n');
   const ng = run([path.join(D, 'ng.md')], env);
   assert.equal(ng.status, 1);
   assert.match(ng.stderr, /検査「checkBannedWords」/);
@@ -65,8 +65,24 @@ test('textlint と辞書があるときは、textlint の終了コードで禁�
 
 test('.md でないファイルは、ファイルの有無だけを確かめる。引数がないときは終了コード 2 で終わる', () => {
   fs.writeFileSync(path.join(D, 'd.html'), '<a href="ない.md">x</a>[x](ない.md)\n');
-  assert.equal(run([path.join(D, 'd.html')]).status, 0);
+  const html = run([path.join(D, 'd.html')]);
+  assert.equal(html.status, 0);
+  assert.match(html.stdout, /禁止語の確かめ: 対象なし\(.md のファイルがない\)/);
   const r = run([]);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
+});
+
+test('禁止語の確かめを飛ばす理由は、環境変数 TEXTLINT_DIR がないとき、辞書がないときも標準出力の行に出す', () => {
+  fs.writeFileSync(path.join(D, 'e.md'), '本文\n');
+  const noDir = run([path.join(D, 'e.md')], { TEXTLINT_JS: '', TEXTLINT_DIR: '' });
+  assert.equal(noDir.status, 0);
+  assert.match(noDir.stdout, /禁止語の確かめ: 飛ばした\(環境変数 TEXTLINT_DIR/);
+  const dir = path.join(D, 'nodict');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.textlintrc.json'), '{}\n');
+  fs.writeFileSync(path.join(dir, 'fake.js'), '');
+  const noDict = run([path.join(D, 'e.md')], { TEXTLINT_JS: path.join(dir, 'fake.js'), TEXTLINT_DIR: dir });
+  assert.equal(noDict.status, 0);
+  assert.match(noDict.stdout, /禁止語の確かめ: 飛ばした\(禁止語の辞書がない/);
 });

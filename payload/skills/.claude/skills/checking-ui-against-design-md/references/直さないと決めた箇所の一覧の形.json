@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直さないと決めた箇所の一覧.json の形",
+  "description": "直さないと決めた指摘の記録。fixing-ui-against-design-md が書き、checking-ui-against-design-md が読む。照合の突き合わせは指紋(fileQuote/v1)で行い、規則の番号は指紋に入れない。ファイルと行が決まる指摘は「記録」に、画面の指摘でファイルか行が決まらないもの(引用は「<URL> の <写真の中の場所か部品のセレクタ>」)は「場所の決まらない記録」に置く。直し skill は、指摘の一覧の指紋を、そのまま指紋の欄に写す。今の回で当たらなくなった記録は、checking-ui-against-design-md が指摘の一覧の run の properties の「当たらなくなった直さない記録」に出し、この一覧から消す。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "記録",
+    "場所の決まらない記録"
+  ],
+  "properties": {
+    "記録": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "指摘の番号",
+          "引用",
+          "規則",
+          "理由",
+          "指紋",
+          "決めた日",
+          "ファイル",
+          "行"
+        ],
+        "properties": {
+          "指摘の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "規則": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "場所の決まらない記録": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "指摘の番号",
+          "引用",
+          "規則",
+          "理由",
+          "指紋",
+          "決めた日"
+        ],
+        "properties": {
+          "指摘の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "規則": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}

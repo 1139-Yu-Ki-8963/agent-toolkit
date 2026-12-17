@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFixture, readRuleDocuments } from '../make-sample.mjs';
+import { writePlace } from '../check-data.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'check-decision-record.mjs');
@@ -55,10 +56,21 @@ test('記録の食い違いは、終了コード 1 と中止の 2 行で、引�
   fs.writeFileSync(broken, fs.readFileSync(record, 'utf8').replace('"重さ": "直す"', '"重さ": "大切"'));
   const r = run(broken);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: .*重さ「大切」.*\nユーザーが次にすること: .+/);
+  assert.match(r.stderr, /^理由: .*が、形のファイルかつながりの一覧と合わない.*\/規則\/0\/重さ: 値が .*のどれでもない.*\nユーザーが次にすること: .+/);
   assert.match(r.stderr, back);
   assert.doesNotMatch(r.stderr, /step\s*\d/);
   assert.equal(run().status, 2);
+  // つながり(値の内容の番号と部品の内容の番号が、画面の見た目の現状調査結果にあること)は、--tmp のときに、一時フォルダの 画面の見た目の現状調査結果の場所.json が指すフォルダで確かめる。
+  const tmp = path.join(D, 'tmp3');
+  fs.mkdirSync(tmp);
+  writePlace(tmp, path.join(D, 'sample-project', 'design-inventory-results', '2026-01-10-0900'));
+  assert.equal(run(record, '--tmp', tmp).status, 0, 'つながりが合う見本の記録');
+  const dangling = path.join(D, 'dangling.json');
+  fs.writeFileSync(dangling, fs.readFileSync(record, 'utf8').replace(/"部品の内容の番号": "p-[0-9a-f]{16}"/, '"部品の内容の番号": "p-ffffffffffffffff"').replace(/"値の内容の番号": "v-[0-9a-f]{16}"/, '"値の内容の番号": "v-ffffffffffffffff"'));
+  const d = run(dangling, '--tmp', tmp);
+  assert.equal(d.status, 1);
+  assert.match(d.stderr, /\/値\/0\/値の内容の番号: 値 v-ffffffffffffffff が/);
+  assert.match(d.stderr, /\/部品\/0\/作り\/0\/部品の内容の番号: 値 p-ffffffffffffffff が/);
   assert.equal(spawnSync(process.execPath, [script, record]).status, 2, '--result がないときは呼び出しの誤り');
   assert.equal(run(path.join(D, 'ない.md')).status, 2);
 });

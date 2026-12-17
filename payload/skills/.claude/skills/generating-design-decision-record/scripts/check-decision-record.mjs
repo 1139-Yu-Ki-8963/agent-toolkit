@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: step 6-4 で、プロジェクトの直下に書いた DESIGN.mdの決定の記録.json を読み直し、JSON として読めるか、書き方(字下げ 2、末尾の改行 1 つ)が決まった形か、項目の並び、項目ごとの形、選択肢、出典の番号、規則の番号、部品の決定と規則の対応、ルールの文書の文が規則の出典と採らなかった決まりと入れなかった決まりの 1 か所にだけあることを確かめ、--tmp を渡したときは、状態が新規か版更新のルールの文書の、規則か入れなかった決まりに振り分けた文がすべて記録にあることと、強さの語を持つ行がすべて記録の文にあることも確かめる。ファイルを書くツールに掛かる hook(skill-guard.js と post-tool-use-write-file)は、.json のファイルを確かめないので、この確かめが、書いたあとの確かめになる
+// 目的: step 6-4 で、プロジェクトの直下に書いた DESIGN.mdの決定の記録.json を読み直し、形のファイル(references/DESIGN.mdの決定の記録の形.json)とつながりの一覧(同のつながり.json。--tmp のとき)で確かめ、JSON の書き方(字下げ 2、末尾の改行 1 つ)、項目の並び、出典の番号、規則の番号、部品の決定と規則の対応、ルールの文書の文が規則の出典と採らなかった決まりと入れなかった決まりの 1 か所にだけあることを確かめ、--tmp を渡したときは、状態が新規か版更新のルールの文書の、規則か入れなかった決まりに振り分けた文がすべて記録にあることと、強さの語を持つ行がすべて記録の文にあることも確かめる。ファイルを書くツールに掛かる hook(skill-guard.js と post-tool-use-write-file)は、.json のファイルを確かめないので、この確かめが、書いたあとの確かめになる
 // 引数: "<決定の記録.json のパス>" --result "<結果のフォルダ>" [--tmp "<一時フォルダのパス>"]
-// 読むもの: 引数の決定の記録、--tmp のときは <一時フォルダのパス>/source-<番号>.json と rule-<番号>.json と rules-<番号>.json
+// 読むもの: 引数の決定の記録、--tmp のときは <一時フォルダのパス>/画面の見た目の現状調査結果の場所.json と source-<番号>.json と rule-<番号>.json と rules-<番号>.json、その場所が指す 画面の見た目の現状調査結果.json
 // 書くもの: なし(標準出力に JSON の 1 行({"problems": [食い違いの 1 文], "uncovered": [記録にない強さの語の行と振り分けた文]}))。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は食い違いも、記録にない行もない。1 は食い違いか記録にない行がある。2 は呼び出しの誤りか、ファイルを読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redoText, REMAKE } from './choices.mjs';
+import { decisionLinkLines, FORMS, readPlace, shapeLines } from './check-data.mjs';
 import { parseRecord, placeKey, recordProblems } from './decision-record.mjs';
 import { relativeOf } from './write-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
@@ -52,6 +53,13 @@ function main(argv) {
   if (!file || !result || !known || rest.length !== options.size * 2) return stop(2, 'check-decision-record.mjs の引数の形が違う。', usage);
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return stop(2, `決定の記録 ${file} を読めない(${e.code ?? e.message})。`, 'ファイルのパスと権限を確かめてから、もう一度実行する。'); }
+  // 形とつながりは、項目どうしの食い違いを見る前に、共通の確かめで確かめる。つながりの基準フォルダは、決定の候補が持つ、画面の見た目の現状調査結果.json のフォルダとする。
+  const bad = shapeLines(FORMS.record, file);
+  if (bad.length === 0 && tmp) {
+    const inventoryDir = readPlace(tmp);
+    if (inventoryDir) bad.push(...decisionLinkLines(FORMS.recordLinks, file, inventoryDir));
+  }
+  if (bad.length > 0) { process.stdout.write(JSON.stringify({ problems: bad, uncovered: [] }) + '\n'); return stop(1, `決定の記録 ${file}(検査: 書いたあとの確かめ)が、形のファイルかつながりの一覧と合わない(${bad.slice(0, 10).join('。')})。`, redoText(result)); }
   const docs = [];
   if (tmp) {
     try {

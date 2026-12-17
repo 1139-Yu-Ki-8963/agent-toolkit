@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-3 で、プロジェクトの直下に DESIGN.mdの決定の記録.json があるとき、JSON として読めるかと、項目「値」と項目「部品」の 1 件ごとが、すべて決めた形で読めるかを確かめる(前の決定の引き継ぎが、読めない項目を黙って落とさないため)。ファイルがないときは、前の決定がないものとして、何もせずに終わる
+// 目的: step 3-3 で、プロジェクトの直下に DESIGN.mdの決定の記録.json があるとき、読む直前に、形のファイル(references/DESIGN.mdの決定の記録の形.json)で確かめる(前の決定の引き継ぎが、形の違う項目を黙って落とさないため)。ファイルがないときは、前の決定がないものとして、何もせずに終わる。前の記録が指す番号は、前の画面の見た目の現状調査結果の番号なので、今の画面の見た目の現状調査結果とのつながりは、ここでは確かめない
 // 引数: "<プロジェクトのフォルダ>"
 // 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)
 // 書くもの: なし(標準出力に JSON の 1 行({"記録": あるか、"値": 件数、"部品": 件数}))。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDecisions } from './read-decisions.mjs';
+import { FORMS, shapeLines } from './check-data.mjs';
 import { RECORD_NAME } from './choices.mjs';
 
 function main(argv) {
@@ -17,8 +18,9 @@ function main(argv) {
   if (!fs.existsSync(file)) { process.stdout.write(JSON.stringify({ 記録: false, 値: 0, 部品: 0 }) + '\n'); return 0; }
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return stop(2, `${file} を読めない(${e.code ?? e.message})。`, 'そのファイルの権限を確かめてから、もう一度依頼する。'); }
+  const bad = shapeLines(FORMS.record, file);
+  if (bad.length > 0) return stop(1, `${file} の ${bad.length} 件が、形のファイルと合わない(${bad[0].slice(0, 120)})。`, 'その項目を、標準エラーの直し方のとおりに直すか、前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
   const r = parseDecisions(text);
-  if (r.problems.length > 0) return stop(1, `${file} の ${r.problems.length} 件が、決めた形で読めない(${r.problems[0].slice(0, 80)})。`, 'その項目を、リファレンス 決定の記録の形.md の章「値と部品の項目」の形に直すか、前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
   process.stdout.write(JSON.stringify({ 記録: true, 値: r.values.length, 部品: r.parts.length }) + '\n');
   return 0;
 }

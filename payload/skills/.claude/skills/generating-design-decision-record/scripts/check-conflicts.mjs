@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 4-6 で実行者が書いた食い違う組の 食い違い.json の形と、組の 2 つの文が、振り分けの表で規則になった文の中にあるかを確かめる
+// 目的: step 4-6 で実行者が書いた食い違う組の 食い違い.json を、形のファイル(references/食い違いの形.json)で確かめ、組の 2 つの文が違う番号で、振り分けの表で規則になった文の中にあり、組が重ならず、理由が 1 行かを確かめる
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/振り分け-<番号>.json、食い違い.json
 // 書くもの: なし(標準出力に JSON の 1 行(組の件数))。外れたときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -8,21 +8,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFLICTS_NAME, readClasses, ruleKeys } from './choices.mjs';
+import { FORMS, shapeLines } from './check-data.mjs';
 
+// data は、形のファイルで確かめ済みの JSON とする。
 export function problems(data, classes) {
-  if (!Array.isArray(data?.組)) return ['欄「組」が配列でない'];
   const rules = ruleKeys(classes);
   const seen = new Set();
   const out = [];
   data.組.forEach((p, i) => {
     const at = `組 ${i + 1}`;
-    if (!Array.isArray(p?.文) || p.文.length !== 2 || p.文[0] === p.文[1]) { out.push(`${at} の「文」が、違う 2 つの番号でない`); return; }
+    if (p.文[0] === p.文[1]) { out.push(`${at} の「文」が、違う 2 つの番号でない`); return; }
     for (const key of p.文) if (!rules.has(key)) out.push(`${at} の文 ${key} が、表で規則になった文にない`);
     const pair = [...p.文].sort().join(' ');
     if (seen.has(pair)) out.push(`${at} が、前の組と同じ`);
     seen.add(pair);
     // 決定の記録の 1 行に書くので、改行を持たない。
-    if (typeof p.理由 !== 'string' || !p.理由.trim() || /\n/.test(p.理由.trim())) out.push(`${at} の「理由」が、空か改行を持つ`);
+    if (!p.理由.trim() || /\n/.test(p.理由.trim())) out.push(`${at} の「理由」が、空か改行を持つ`);
     else if (p.理由.includes('」(入れなかった理由')) out.push(`${at} の「理由」が、決定の記録の区切りの文字の並びを持つ`);
   });
   return out;
@@ -31,6 +32,9 @@ export function problems(data, classes) {
 function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
   if (argv.length !== 1 || !argv[0]) return stop(2, 'check-conflicts.mjs の引数が 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/check-conflicts.mjs" "<一時フォルダのパス>" の形で、もう一度実行する。');
+  const file = path.join(argv[0], CONFLICTS_NAME);
+  const shape = fs.existsSync(file) ? shapeLines(FORMS.conflicts, file) : [];
+  if (shape.length) return stop(1, `食い違う組が、形のファイルと合わない(${shape.slice(0, 10).join('。')})。`, '食い違い.json を、標準エラーの直し方のとおりに直して、もう一度実行する。');
   let data;
   let classes;
   try {

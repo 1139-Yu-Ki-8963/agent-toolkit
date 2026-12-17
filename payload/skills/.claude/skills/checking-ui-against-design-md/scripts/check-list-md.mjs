@@ -7,13 +7,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { NEW_FIXED, NEW_OTHER, OTHER, SELECTABLE_LABELS, listView } from './list-sarif.mjs';
 
 // 雛形の章の見出しを、雛形の順に並べる。references/指摘の一覧の形.md の雛形と同じかは、テストが確かめる。
 export const FIRST_TITLE = '# 指摘の一覧';
-export const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
-export const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点'];
-// 一覧の JSON で、直さないと決めた箇所への、別の決まりの指摘を表す status の値(章の名前と同じ)。
-export const OTHER_RULE_STATUS = '直さないと決めた箇所への、別の決まりの指摘';
+export const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
+export const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
+export const OTHER_RULE_STATUS = OTHER;
 // 雛形でバッククォートの中に置かれた山かっこの空欄の名前。コードの引用の中では、この名前だけを空欄の残りとみなす。
 export const CODE_PLACEHOLDERS = ['<ファイル>', '<行>', '<セレクタ>', '<insert_after>', '<file>', '<quote>', '<fix_before>', '<fix_after>'];
 
@@ -99,7 +99,7 @@ const relatedIds = (f) => (f.related_rules ?? []).map((r) => r.rule_id);
 // Colors-1 が Colors-10 の行に当たらないように、番号の後ろに数字がないことを見る。
 const hasId = (line, id) => new RegExp(`${id}(?!\\d)`).test(line ?? '');
 
-export function check(md, input, list, ranks, dropped) {
+export function check(md, input, list, ranks, dropped, gone = []) {
   const errors = [];
   const re = input.調べ直しか === '調べ直し';
   const { title, chapters } = parse(md);
@@ -149,64 +149,69 @@ export function check(md, input, list, ranks, dropped) {
       if (lack.length > 0) errors.push(`章「${name}」の塊 ${f.number} に、行「- 同じ直しで合う規則: 」で ${lack.join('、')} を書く`);
     }
   };
+  const of = (label) => list.filter((f) => f.display === label);
+  const rowCount = (name, findings) => {
+    const ch = chapter(name);
+    if (!ch) return;
+    const got = ch.lines.map((l) => l.match(/^- (\d+)\. /)).filter(Boolean).map((m) => Number(m[1]));
+    const w = sorted(findings);
+    if (findings.length === 0) {
+      if (!onlyNone(ch)) errors.push(`章「${name}」は、一覧の JSON に当たる指摘が 0 件なので、「なし」の 1 行だけにする`);
+    } else if (got.length !== w.length || got.some((x, k) => x !== w[k])) errors.push(`章「${name}」の「- <番号>. 」の行の番号(${listText(got)})を、一覧の JSON の番号(${w.join('、')})と同じ数と順にする`);
+  };
+  rowCount('直さないと決めた', of('直さないと決めた'));
+  // 章「直さないと決めた箇所への、別の決まりの指摘」は「- <番号>. 」の行で並び、前に直さないと決めた規則と理由を持つ。
+  const other = of(OTHER);
+  rowCount(OTHER, other);
+  const otherCh = chapter(OTHER);
+  if (otherCh) {
+    for (const f of other) {
+      const line = otherCh.lines.find((l) => l.startsWith(`- ${f.number}. `));
+      if (line && !(line.includes(`今回: ${f.rule_id}`) && line.includes(`前に直さないと決めた規則: ${f.not_fix_rule ?? 'なし'}`))) errors.push(`章「${OTHER}」の番号 ${f.number} の行に、「今回: ${f.rule_id}」と「前に直さないと決めた規則: ${f.not_fix_rule ?? 'なし'}」を書く`);
+    }
+  }
   if (re) {
-    const added = list.filter((f) => f.status === '新しく出た');
-    const addedFixed = added.filter((f) => f.fixed_line === true);
-    const addedOther = added.filter((f) => f.fixed_line !== true);
-    countBlocks('新しく出た(直しで書き換えた行)', addedFixed);
-    countBlocks('新しく出た(書き換えていない行)', addedOther);
-    // 件数のまとめの 2 行は、章の塊の数と同じにする。
+    const addedFixed = of(NEW_FIXED);
+    const addedOther = of(NEW_OTHER);
+    countBlocks(NEW_FIXED, addedFixed);
+    countBlocks(NEW_OTHER, addedOther);
+    rowCount('直った', of('直った'));
+    rowCount('範囲の外', of('範囲の外'));
+    rowCount('規則が消えた', of('規則が消えた'));
+    // 件数のまとめの行は、章の件数と同じにする。
     const summary = chapter('件数のまとめ');
-    for (const [label, n] of [['新しく出た(直しで書き換えた行)', addedFixed.length], ['新しく出た(書き換えていない行)', addedOther.length]]) {
+    for (const [label, n] of [['直った', of('直った').length], ['範囲の外', of('範囲の外').length], ['直さないと決めた', of('直さないと決めた').length], [OTHER, other.length], ['規則が消えた', of('規則が消えた').length], [NEW_FIXED, addedFixed.length], [NEW_OTHER, addedOther.length], ['残り', of('残っている').length + addedFixed.length + addedOther.length]]) {
       const line = summary?.lines.find((l) => l.startsWith(`- ${label}: `));
       if (summary && !(line && line.trim() === `- ${label}: ${n} 件`)) errors.push(`章「件数のまとめ」に、行「- ${label}: ${n} 件」を書く`);
     }
-    // 章「直さないと決めた箇所への、別の決まりの指摘」は「- <番号>. 」の行で並び、前に直さないと決めた規則と理由を持つ。
-    const other = list.filter((f) => f.status === OTHER_RULE_STATUS);
-    const otherCh = chapter(OTHER_RULE_STATUS);
-    if (otherCh) {
-      if (other.length === 0) {
-        if (!onlyNone(otherCh)) errors.push(`章「${OTHER_RULE_STATUS}」は、一覧の JSON に status が「${OTHER_RULE_STATUS}」の指摘がないので、「なし」の 1 行だけにする`);
-      } else {
-        const got4 = otherCh.lines.map((l) => l.match(/^- (\d+)\. /)).filter(Boolean).map((m) => Number(m[1]));
-        const w = sorted(other);
-        if (got4.length !== w.length || got4.some((x, k) => x !== w[k])) errors.push(`章「${OTHER_RULE_STATUS}」の「- <番号>. 」の行の番号(${listText(got4)})を、一覧の JSON の status が「${OTHER_RULE_STATUS}」の番号(${w.join('、')})と同じ数と順にする`);
-        for (const f of other) {
-          const line = otherCh.lines.find((l) => l.startsWith(`- ${f.number}. `));
-          if (line && !(line.includes(`今回: ${f.rule_id}`) && line.includes(`前に直さないと決めた規則: ${f.not_fix_rule}`))) errors.push(`章「${OTHER_RULE_STATUS}」の番号 ${f.number} の行に、「今回: ${f.rule_id}」と「前に直さないと決めた規則: ${f.not_fix_rule}」を書く`);
-        }
-      }
-      const sline = summary?.lines.find((l) => l.startsWith(`- ${OTHER_RULE_STATUS}: `));
-      if (summary && !(sline && sline.trim() === `- ${OTHER_RULE_STATUS}: ${other.length} 件`)) errors.push(`章「件数のまとめ」に、行「- ${OTHER_RULE_STATUS}: ${other.length} 件」を書く`);
-    }
     const ch = chapter('残っている');
-    const rest = list.filter((f) => f.status === '残っている');
+    const rest = of('残っている');
     if (ch) {
       if (rest.length === 0) {
-        if (!onlyNone(ch)) errors.push('章「残っている」は、一覧の JSON に status が「残っている」の指摘がないので、「なし」の 1 行だけにする');
+        if (!onlyNone(ch)) errors.push('章「残っている」は、一覧の JSON に表示が「残っている」の指摘がないので、「なし」の 1 行だけにする');
       } else {
-        // 章「残っている」は「- <番号>. `<ファイル>:<行>` <rule_viewpoint>」の行で並ぶので、行の頭の「- <数字>. 」を数える。
         const got2 = ch.lines.map((l) => l.match(/^- (\d+)\. /)).filter(Boolean).map((m) => Number(m[1]));
         const w = sorted(rest);
-        if (got2.length !== w.length || got2.some((x, k) => x !== w[k])) errors.push(`章「残っている」の「- <番号>. 」の行の番号(${listText(got2)})を、一覧の JSON の status が「残っている」の番号(${w.join('、')})と同じ数と順にする`);
+        if (got2.length !== w.length || got2.some((x, k) => x !== w[k])) errors.push(`章「残っている」の「- <番号>. 」の行の番号(${listText(got2)})を、一覧の JSON の表示が「残っている」の番号(${w.join('、')})と同じ数と順にする`);
         for (const f of rest) {
           const line = ch.lines.find((l) => l.startsWith(`- ${f.number}. `));
           const lack = relatedIds(f).filter((id) => !hasId(line, id));
           if (line && lack.length > 0) errors.push(`章「残っている」の番号 ${f.number} の行に、まとめた規則の番号 ${lack.join('、')} を書く`);
-          // まとめた前の回の番号が抜けると、その番号がどの章にも出なくなる。
-          const nums = f.previous_numbers ?? [];
-          if (line && nums.length > 0 && !line.includes(`前の回の番号 ${nums.join('、')} をまとめた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${nums.join('、')} をまとめた」を書く`);
-          if (line && f.not_found_again === true && !line.includes('、直していないが、今回の照合では見つからなかった')) errors.push(`章「残っている」の番号 ${f.number} の行に、「、直していないが、今回の照合では見つからなかった」を書く`);
-          if (line && f.split_from !== undefined && !line.includes(`前の回の番号 ${f.split_from} から分かれた`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「前の回の番号 ${f.split_from} から分かれた」を書く`);
+          if (line && f.note && !line.includes(`、${f.note}`)) errors.push(`章「残っている」の番号 ${f.number} の行に、「、${f.note}」を書く`);
         }
       }
     }
   } else {
-    countBlocks('指摘', list);
+    countBlocks('指摘', of(NEW_OTHER));
+  }
+  const goneCh = chapter('当たらなくなった直さない記録');
+  if (goneCh) {
+    const n = goneCh.lines.filter((l) => l.startsWith('- ')).length;
+    if (gone.length === 0 ? !onlyNone(goneCh) : n !== gone.length) errors.push(`章「当たらなくなった直さない記録」の「- 」の行の数(${n})を、一覧の run の properties の当たらなくなった直さない記録の件数(${gone.length})にする`);
   }
 
   const dec = chapter('決めてもらうこと');
-  const need = sorted(list.filter((f) => f.decision_needed === true && f.status !== OTHER_RULE_STATUS));
+  const need = sorted(list.filter((f) => f.decision_needed === true && SELECTABLE_LABELS.has(f.display)));
   if (dec) {
     if (need.length === 0) {
       if (!onlyNone(dec)) errors.push('章「決めてもらうこと」は、一覧の JSON に decision_needed が true の指摘がないので、「なし」の 1 行だけにする');
@@ -248,7 +253,7 @@ export function check(md, input, list, ranks, dropped) {
   if (left.length > 0) errors.push(`コードの外に、山かっこの空欄 ${left.map(oneLine).join('、')} が残っている。雛形の値で埋めるか、コードを引くときはバッククォートで囲む`);
   if (leftInCode.length > 0) errors.push(`バッククォートの中に、雛形の空欄 ${leftInCode.join('、')} が残っている。指摘の値で埋める`);
 
-  return { errors, counts: { 指摘の数: list.filter((f) => f.status !== OTHER_RULE_STATUS).length,決めてもらうことの数: need.length } };
+  return { errors, counts: { 指摘の数: list.filter((f) => SELECTABLE_LABELS.has(f.display)).length, 決めてもらうことの数: need.length } };
 }
 
 function main(argv) {
@@ -267,14 +272,14 @@ function main(argv) {
     const input = read(path.join(tmp, '確定した入力.json'), 'step 2-3');
     const re = input.調べ直しか === '調べ直し';
     const listFile = re ? path.join(input.書く先のフォルダ, '調べ直しの結果.json') : path.join(input.結果のフォルダ, '指摘の一覧.json');
-    const list = read(listFile, 'step 8-1');
+    const sarif = read(listFile, 'step 8-1');
     const ranks = read(path.join(tmp, '勧める案.json'), 'step 8-2');
-    const dropped = read(path.join(tmp, '外した指摘.json'), 'step 6-7');
-    for (const [name, v] of [[listFile, list], ['勧める案.json', ranks], ['外した指摘.json', dropped]]) {
-      if (!Array.isArray(v)) throw new Stop(2, `${name} が配列でない。`, `${name} を書いた step のスクリプトを、もう一度実行してから、もう一度実行する。`);
-    }
+    if (!Array.isArray(ranks) || !Array.isArray(sarif?.runs?.[0]?.results)) throw new Stop(2, `${listFile} が SARIF の一覧でないか、勧める案.json が配列でない。`, 'step 8-1 と step 8-2 のスクリプトを、もう一度実行してから、もう一度実行する。');
+    const list = listView(sarif);
+    const dropped = sarif.runs[0].properties.直し方の案を出せなかった箇所;
+    const gone = sarif.runs[0].properties.当たらなくなった直さない記録;
     const md = read(path.join(tmp, '一覧の中身.md'), 'step 8-3', false);
-    const { errors, counts } = check(md, input, list, ranks, dropped);
+    const { errors, counts } = check(md, input, list, ranks, dropped, gone);
     if (errors.length > 0) throw new Stop(1, `${path.join(tmp, '一覧の中身.md')} が雛形と一覧の JSON に合わない。${errors.map(oneLine).join('。')}。`, '一覧の中身.md の、理由の行が挙げた箇所を直してから、check-list-md.mjs をもう一度実行する。');
     process.stdout.write(`${JSON.stringify(counts)}\n`);
     return 0;

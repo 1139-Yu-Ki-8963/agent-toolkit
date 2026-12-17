@@ -389,8 +389,6 @@ function merge(lists, rules, opts = {}) {
       single: who.size < 2,
       // 同じ直しの確かめで重なりを見るため、行の範囲の終わりを付ける。
       line_end: isScreen(main.rep.f) ? main.rep.f.line : span[1],
-      // compare-findings.js が前の回と突き合わせるため、まとめたすべての指摘の鍵を付ける。
-      match_keys: unionList(group.flatMap((c) => c.keys)),
       section: rule.section,
     };
     if (checked.length > 0) finding.checked_by = checked;

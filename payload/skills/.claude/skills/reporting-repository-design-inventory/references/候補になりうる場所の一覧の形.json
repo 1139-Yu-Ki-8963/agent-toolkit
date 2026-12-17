@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "候補になりうる場所の一覧の形",
+  "description": "reporting-repository-design-inventory の collect-inventory.mjs が一時フォルダに書く 候補になりうる場所の一覧.json の形。実行者が、場所の前後 10 行を読んで部品の候補を決める材料。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "場所"
+  ],
+  "properties": {
+    "場所": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "行",
+          "そうみた理由"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1,
+            "description": "プロジェクトのフォルダからの相対パス(区切りは /)"
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "そうみた理由": {
+            "type": "string",
+            "minLength": 1,
+            "description": "3 種類の見つけ方のどれで拾ったか。部品の見つけ方の基準.md の章「候補になりうる場所」を見る"
+          }
+        }
+      }
+    }
+  }
+}

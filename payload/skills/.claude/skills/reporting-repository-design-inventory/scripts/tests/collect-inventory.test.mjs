@@ -109,7 +109,7 @@ test('色の関数の中の % は長さにせず、そのほかの長さの単�
 test('画面のファイルがないときは、終了コード 1 と標準エラーの 2 行', () => {
   const d = path.join(tmp, 'empty');
   fs.mkdirSync(d);
-  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, d, '2026-01-15T09:00'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, d, '2026-01-15T09:00', d], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
@@ -158,15 +158,42 @@ test('type 属性の値を組み立てる要素は、種類の属性を null に
   assert.ok(r.保留.some((h) => h.種類 === '組み立てる種類の属性'));
 });
 
-test('コマンドは、3 つの引数を読み、画面のファイルの一覧を標準出力に出す。引数が違うと終了コード 2', () => {
+test('コマンドは、4 つの引数を読み、画面のファイルの一覧を標準出力に出し、候補になりうる場所の一覧を一時フォルダに書く。引数が違うと終了コード 2', () => {
   const d = mechanismProject('mech5');
   const out = path.join(tmp, 'mech5-out');
   fs.mkdirSync(out);
+  const work = path.join(tmp, 'mech5-work');
+  fs.mkdirSync(work);
   const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, out, ...a], { encoding: 'utf8' });
-  const a = run('2026-01-15T09:00');
+  const a = run('2026-01-15T09:00', work);
   assert.equal(a.status, 0);
   assert.ok(JSON.parse(a.stdout).画面のファイル.includes('src/shop.erb'));
   assert.ok(fs.existsSync(path.join(out, '画面の見た目の現状調査結果.json')));
+  const places = JSON.parse(fs.readFileSync(path.join(work, '候補になりうる場所の一覧.json'), 'utf8'));
+  assert.ok(places.場所.some((x) => x.ファイル === 'src/toast.js' && x.行 === 3));
   assert.equal(run().status, 2);
-  assert.equal(run('2026-01-15T09:00', '余り').status, 2);
+  assert.equal(run('2026-01-15T09:00').status, 2);
+  assert.equal(run('2026-01-15T09:00', work, '余り').status, 2);
+});
+
+test('部品、部品のまとまり、値は、内容の番号を持ち、同じ入力から作り直しても同じになる', () => {
+  const d = writeFixture(path.join(tmp, 'twice'));
+  const a = collect(d, '2026-01-15T09:00');
+  const b = collect(d, '2026-01-15T09:00');
+  assert.deepEqual(a, b);
+  assert.equal(a.調べた範囲.内容の番号の作り方, 'inventoryContent/v1');
+  const all = [...a.部品, ...a.部品のまとまり, ...Object.values(a.値).flat()];
+  assert.ok(all.every((x) => /^[pgv]-[0-9a-f]{16}$/.test(x.内容の番号)));
+  assert.equal(new Set(all.map((x) => x.内容の番号)).size, all.length);
+});
+
+test('同じ値を違う書き方で書いても、同じ分類の値は 1 件にまとめる(内容の番号が重ならない)', () => {
+  const r = only('same-value', 'a.css', '.a { color: #FFF; }\n.b { color: #ffffff; }\n.c { color: white; }\n');
+  assert.equal(r.値.色.filter((e) => e.値 === '#ffffff').length, 1);
+  assert.equal(r.値.色.find((e) => e.値 === '#ffffff').回数, 2);
+});
+
+test('type 属性の値が空の部品は、種類の属性を null にする', () => {
+  const r = only('empty-type', 'a.html', '<input type="" class="f">\n');
+  assert.equal(r.部品[0].種類の属性, null);
 });

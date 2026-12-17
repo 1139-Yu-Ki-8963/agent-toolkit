@@ -2,6 +2,7 @@
   "調べた範囲": {
     "プロジェクトのフォルダ": "/tmp/claude-501/s2/project",
     "開始日時": "2026-01-15T09:00",
+    "内容の番号の作り方": "inventoryContent/v1",
     "外したフォルダ": [
       "design-inventory-results",
       "node_modules"
@@ -16,6 +17,30 @@
       {
         "パス": "app/css/main.css",
         "sha256": "2e46f21a1fd83e6947311cce47d0de45033657eafc918073926ec60dbfb4ee58"
+      },
+      {
+        "パス": "docs/design-rule.md",
+        "sha256": "51c0701a4e43e4d17e76308acfd0e7e00e09fd3e37cbb0af46f4d2b1ce642457"
+      },
+      {
+        "パス": "src/App.jsx",
+        "sha256": "c2c778f619b8b623dd5a94fab7ef4610a975a0256de526d5291c544ae11f651e"
+      },
+      {
+        "パス": "src/List.vue",
+        "sha256": "d5aba724f0e8c4a4f077c5a6f1380505e77a5091b87b3626ae2e2a33ccbcb7a4"
+      },
+      {
+        "パス": "src/order.html",
+        "sha256": "a8be6c705b6dfc69f152c10e79335df3d11d1ee1ad51c383480ed72cf51bed99"
+      },
+      {
+        "パス": "src/shop.erb",
+        "sha256": "fab235b0ca0f05305e826c4fdc5aa43dc2f3c7c29bb17bfd4566b3e222698e30"
+      },
+      {
+        "パス": "src/toast.js",
+        "sha256": "1ef39a87254ef9e81c553091b127c0d6a88db5d560c19edeceb68bf08f9f290b"
       }
     ]
   },
@@ -23,6 +48,7 @@
     "色": [
       {
         "id": "V001",
+        "内容の番号": "v-beccf29f2b7bc71e",
         "値": "#222222",
         "書き方": "hex",
         "回数": 2,
@@ -42,11 +68,108 @@
             "セレクタ": "div.card.ext-only"
           }
         ]
+      },
+      {
+        "id": "V002",
+        "内容の番号": "v-ad423486ec66a976",
+        "値": "#1a5fb4",
+        "書き方": "hex",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 2,
+            "引用": "--color-primary: #1A5FB4;",
+            "プロパティ": "--color-primary",
+            "セレクタ": ":root"
+          }
+        ]
+      },
+      {
+        "id": "V003",
+        "内容の番号": "v-a33bc4cb240499ca",
+        "値": "#dddddd",
+        "書き方": "hex",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "src/List.vue",
+            "行": 9,
+            "引用": ".item { border-bottom: 1px solid #ddd; }",
+            "プロパティ": "border-bottom",
+            "セレクタ": ".item"
+          }
+        ]
+      },
+      {
+        "id": "V004",
+        "内容の番号": "v-8457a030d51c05b8",
+        "値": "#eeeeff",
+        "書き方": "hex",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "src/List.vue",
+            "行": 10,
+            "引用": ".item.active { background: #eef; }",
+            "プロパティ": "background",
+            "セレクタ": ".item.active"
+          }
+        ]
+      },
+      {
+        "id": "V005",
+        "内容の番号": "v-3243cb2ee419f7dc",
+        "値": "#ffffff",
+        "書き方": "hex",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "src/App.jsx",
+            "行": 8,
+            "引用": "<button className=\"btn\" style={{ marginTop: 8, color: '#fff' }}>送信</button>",
+            "プロパティ": "color",
+            "セレクタ": "button.btn"
+          }
+        ]
+      },
+      {
+        "id": "V006",
+        "内容の番号": "v-d5c2c133ce75cb66",
+        "値": "rgba(0,0,0,0.2)",
+        "書き方": "rgba",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 9,
+            "引用": ".card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); letter-spacing: 0.02em; background-image: url(img/bg.png); }",
+            "プロパティ": "box-shadow",
+            "セレクタ": ".card"
+          }
+        ]
+      },
+      {
+        "id": "V007",
+        "内容の番号": "v-f63711830c111940",
+        "値": "white",
+        "書き方": "name",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 7,
+            "引用": ".btn { padding: 8px var(--space-md); background: var(--color-primary); color: white; border-radius: 4px; transition: opacity 150ms ease; }",
+            "プロパティ": "color",
+            "セレクタ": ".btn"
+          }
+        ]
       }
     ],
     "書体": [
       {
         "id": "V008",
+        "内容の番号": "v-1ee37e8a0177ee16",
         "値": "Noto Sans JP, sans-serif",
         "書き方": "名前の並び",
         "回数": 1,
@@ -64,6 +187,7 @@
     "文字の大きさ": [
       {
         "id": "V009",
+        "内容の番号": "v-69525d1f28286ebb",
         "値": "12px",
         "書き方": "px",
         "回数": 1,
@@ -74,6 +198,201 @@
             "引用": ".btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }",
             "プロパティ": "font-size",
             "セレクタ": ".btn-small"
+          }
+        ]
+      },
+      {
+        "id": "V010",
+        "内容の番号": "v-9401ef6361c0f69b",
+        "値": "16px",
+        "書き方": "px",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 6,
+            "引用": "body { font-family: \"Noto Sans JP\", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }",
+            "プロパティ": "font-size",
+            "セレクタ": "body"
+          }
+        ]
+      }
+    ],
+    "文字の太さ": [
+      {
+        "id": "V011",
+        "内容の番号": "v-0ce8b9454057e5d4",
+        "値": "700",
+        "書き方": "言葉",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 8,
+            "引用": ".btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }",
+            "プロパティ": "font-weight",
+            "セレクタ": ".btn-small"
+          }
+        ]
+      }
+    ],
+    "行の高さ": [
+      {
+        "id": "V012",
+        "内容の番号": "v-4153d3e7baebf83f",
+        "値": "1.6",
+        "書き方": "数値",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 6,
+            "引用": "body { font-family: \"Noto Sans JP\", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }",
+            "プロパティ": "line-height",
+            "セレクタ": "body"
+          }
+        ]
+      }
+    ],
+    "字間": [
+      {
+        "id": "V013",
+        "内容の番号": "v-be0c0e5a666791aa",
+        "値": "0.02em",
+        "書き方": "em",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 9,
+            "引用": ".card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); letter-spacing: 0.02em; background-image: url(img/bg.png); }",
+            "プロパティ": "letter-spacing",
+            "セレクタ": ".card"
+          }
+        ]
+      }
+    ],
+    "余白": [
+      {
+        "id": "V014",
+        "内容の番号": "v-25ee5a68316be8ed",
+        "値": "8px",
+        "書き方": "px",
+        "回数": 4,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 7,
+            "引用": ".btn { padding: 8px var(--space-md); background: var(--color-primary); color: white; border-radius: 4px; transition: opacity 150ms ease; }",
+            "プロパティ": "padding",
+            "セレクタ": ".btn"
+          },
+          {
+            "ファイル": "app/css/main.css",
+            "行": 8,
+            "引用": ".btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }",
+            "プロパティ": "padding",
+            "セレクタ": ".btn-small"
+          },
+          {
+            "ファイル": "src/App.jsx",
+            "行": 8,
+            "引用": "<button className=\"btn\" style={{ marginTop: 8, color: '#fff' }}>送信</button>",
+            "プロパティ": "margin-top",
+            "セレクタ": "button.btn"
+          },
+          {
+            "ファイル": "src/order.html",
+            "行": 10,
+            "引用": "<div class=\"card ext-only\" style=\"margin: 8px 0; color: #222222\">",
+            "プロパティ": "margin",
+            "セレクタ": "div.card.ext-only"
+          }
+        ]
+      },
+      {
+        "id": "V015",
+        "内容の番号": "v-313693e9e0e1aa6f",
+        "値": "16px",
+        "書き方": "px",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "src/List.vue",
+            "行": 8,
+            "引用": ".list { padding: 16px; }",
+            "プロパティ": "padding",
+            "セレクタ": ".list"
+          }
+        ]
+      },
+      {
+        "id": "V016",
+        "内容の番号": "v-e5076661435b45d2",
+        "値": "4px",
+        "書き方": "px",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 8,
+            "引用": ".btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }",
+            "プロパティ": "padding",
+            "セレクタ": ".btn-small"
+          }
+        ]
+      }
+    ],
+    "角の丸み": [
+      {
+        "id": "V017",
+        "内容の番号": "v-e1b04f26c34e8b49",
+        "値": "4px",
+        "書き方": "px",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 7,
+            "引用": ".btn { padding: 8px var(--space-md); background: var(--color-primary); color: white; border-radius: 4px; transition: opacity 150ms ease; }",
+            "プロパティ": "border-radius",
+            "セレクタ": ".btn"
+          }
+        ]
+      }
+    ],
+    "影": [
+      {
+        "id": "V018",
+        "内容の番号": "v-1d83306798cff09d",
+        "値": "0 1px 3px rgba(0,0,0,0.2)",
+        "書き方": "組み合わせ",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 9,
+            "引用": ".card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); letter-spacing: 0.02em; background-image: url(img/bg.png); }",
+            "プロパティ": "box-shadow",
+            "セレクタ": ".card"
+          }
+        ]
+      }
+    ],
+    "動き": [
+      {
+        "id": "V019",
+        "内容の番号": "v-164d3bd8f98e127c",
+        "値": "opacity 150ms ease",
+        "書き方": "組み合わせ",
+        "回数": 1,
+        "出現": [
+          {
+            "ファイル": "app/css/main.css",
+            "行": 7,
+            "引用": ".btn { padding: 8px var(--space-md); background: var(--color-primary); color: white; border-radius: 4px; transition: opacity 150ms ease; }",
+            "プロパティ": "transition",
+            "セレクタ": ".btn"
           }
         ]
       }
@@ -88,11 +407,39 @@
       "引用": "--color-primary: #1A5FB4;",
       "セレクタ": ":root",
       "使った回数": 1
+    },
+    {
+      "名前": "--space-md",
+      "値": "16px",
+      "ファイル": "app/css/main.css",
+      "行": 3,
+      "引用": "--space-md: 16px;",
+      "セレクタ": ":root",
+      "使った回数": 1
     }
   ],
   "部品": [
     {
+      "id": "C001",
+      "内容の番号": "p-d108b3f7b293036e",
+      "タグ": "div",
+      "種類の属性": null,
+      "クラス": [
+        "card"
+      ],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/App.jsx",
+          "行": 7,
+          "引用": "<div className=\"card\">\n      <button className=\"btn\" style={{ marginTop: 8, color: '#fff' }}>送信</button>\n      <button className={on ? 'btn' : 'btn btn-small'}>切り替え</button>\n    </div>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
       "id": "C002",
+      "内容の番号": "p-7f1334393890e777",
       "タグ": "button",
       "種類の属性": null,
       "クラス": [
@@ -114,7 +461,44 @@
       "出どころ": "スクリプトが集めた"
     },
     {
+      "id": "C003",
+      "内容の番号": "p-bb2473758d67ecdd",
+      "タグ": "ul",
+      "種類の属性": null,
+      "クラス": [
+        "list"
+      ],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/List.vue",
+          "行": 2,
+          "引用": "<ul class=\"list\">\n    <li :class=\"{ active: on }\" class=\"item\">行</li>\n  </ul>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
+      "id": "C004",
+      "内容の番号": "p-3ec943a85179fa63",
+      "タグ": "li",
+      "種類の属性": null,
+      "クラス": [
+        "item"
+      ],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/List.vue",
+          "行": 3,
+          "引用": "<li :class=\"{ active: on }\" class=\"item\">行</li>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
       "id": "C005",
+      "内容の番号": "p-65c61d77ec7a436d",
       "タグ": "button",
       "種類の属性": null,
       "クラス": [
@@ -132,7 +516,43 @@
       "出どころ": "スクリプトが集めた"
     },
     {
+      "id": "C006",
+      "内容の番号": "p-f474741d99640453",
+      "タグ": "div",
+      "種類の属性": null,
+      "クラス": [
+        "card",
+        "ext-only"
+      ],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/order.html",
+          "行": 10,
+          "引用": "<div class=\"card ext-only\" style=\"margin: 8px 0; color: #222222\">\n    <a href=\"#\">詳しく</a>\n  </div>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
+      "id": "C007",
+      "内容の番号": "p-a7da489976d00474",
+      "タグ": "a",
+      "種類の属性": null,
+      "クラス": [],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/order.html",
+          "行": 11,
+          "引用": "<a href=\"#\">詳しく</a>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
       "id": "C008",
+      "内容の番号": "p-55baee646a776494",
       "タグ": "ui_button",
       "種類の属性": "primary",
       "クラス": [
@@ -150,7 +570,76 @@
       "仕組みのタグ": true
     },
     {
+      "id": "C009",
+      "内容の番号": "p-c3b97b6e4eca1be4",
+      "タグ": "ui_button",
+      "種類の属性": "secondary",
+      "クラス": [],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/shop.erb",
+          "行": 2,
+          "引用": "<ui_button type=\"secondary\"></ui_button>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた",
+      "仕組みのタグ": true
+    },
+    {
+      "id": "C010",
+      "内容の番号": "p-1db305a338664950",
+      "タグ": "ui_input",
+      "種類の属性": "text",
+      "クラス": [],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/shop.erb",
+          "行": 3,
+          "引用": "<ui_input type=\"text\"></ui_input>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた",
+      "仕組みのタグ": true
+    },
+    {
+      "id": "C011",
+      "内容の番号": "p-10577d632a085e5b",
+      "タグ": "table",
+      "種類の属性": null,
+      "クラス": [],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/shop.erb",
+          "行": 4,
+          "引用": "<table><tr><th class=\"cell\" <%= attr(\"id\", 'h1') %>>名前</th></tr></table>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
+      "id": "C012",
+      "内容の番号": "p-1e6ca623628f5988",
+      "タグ": "th",
+      "種類の属性": null,
+      "クラス": [
+        "cell"
+      ],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/shop.erb",
+          "行": 4,
+          "引用": "<th class=\"cell\" <%= attr(\"id\", 'h1') %>>名前</th>"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
       "id": "C013",
+      "内容の番号": "p-5c96c61053e4550f",
       "タグ": "input",
       "種類の属性": "checkbox",
       "クラス": [
@@ -167,7 +656,26 @@
       "出どころ": "スクリプトが集めた"
     },
     {
+      "id": "C014",
+      "内容の番号": "p-8c0264dfc5db92ff",
+      "タグ": "input",
+      "種類の属性": null,
+      "クラス": [
+        "agree"
+      ],
+      "回数": 1,
+      "出現": [
+        {
+          "ファイル": "src/shop.erb",
+          "行": 6,
+          "引用": "<input class=\"agree\">"
+        }
+      ],
+      "出どころ": "スクリプトが集めた"
+    },
+    {
       "id": "C015",
+      "内容の番号": "p-17f3893e11b88db1",
       "タグ": "div",
       "種類の属性": null,
       "クラス": [
@@ -196,9 +704,56 @@
       "回数": 3,
       "ファイルの数": 2,
       "定義がある": true
+    },
+    "btn-main": {
+      "回数": 1,
+      "ファイルの数": 1,
+      "定義がある": false
+    },
+    "btn-small": {
+      "回数": 1,
+      "ファイルの数": 1,
+      "定義がある": true
+    },
+    "card": {
+      "回数": 2,
+      "ファイルの数": 2,
+      "定義がある": true
+    },
+    "cell": {
+      "回数": 1,
+      "ファイルの数": 1,
+      "定義がある": false
+    },
+    "ext-only": {
+      "回数": 1,
+      "ファイルの数": 1,
+      "定義がある": false
+    },
+    "item": {
+      "回数": 1,
+      "ファイルの数": 1,
+      "定義がある": true
+    },
+    "list": {
+      "回数": 1,
+      "ファイルの数": 1,
+      "定義がある": true
     }
   },
   "組": [
+    {
+      "id": "P001",
+      "部品": [
+        "C001",
+        "C006"
+      ],
+      "重なり": [
+        "card"
+      ],
+      "答え": "はい",
+      "理由": "一方のクラスを、もう一方がすべて持つ"
+    },
     {
       "id": "P002",
       "部品": [
@@ -220,6 +775,18 @@
       "重なり": [],
       "答え": "はい",
       "理由": "部品の仕組みのタグが同じで、種類の属性かクラスだけが違う"
+    },
+    {
+      "id": "P004",
+      "部品": [
+        "C013",
+        "C014"
+      ],
+      "重なり": [
+        "agree"
+      ],
+      "答え": "はい",
+      "理由": "一方のクラスを、もう一方がすべて持つ"
     }
   ],
   "外部": {
@@ -230,6 +797,38 @@
         "ファイル": "src/App.jsx",
         "行": 1,
         "引用": "import React from 'react';",
+        "リポジトリの中": false
+      },
+      {
+        "種類": "stylesheet",
+        "先": "../app/css/main.css",
+        "ファイル": "src/App.jsx",
+        "行": 2,
+        "引用": "import '../app/css/main.css';",
+        "リポジトリの中": true
+      },
+      {
+        "種類": "stylesheet",
+        "先": "/css/main.css?v=1",
+        "ファイル": "src/order.html",
+        "行": 3,
+        "引用": "<link rel=\"stylesheet\" href=\"/css/main.css?v=1\">",
+        "リポジトリの中": true
+      },
+      {
+        "種類": "stylesheet",
+        "先": "https://cdn.example.com/ext.css",
+        "ファイル": "src/order.html",
+        "行": 4,
+        "引用": "<link rel=\"stylesheet\" href=\"https://cdn.example.com/ext.css\">",
+        "リポジトリの中": false
+      },
+      {
+        "種類": "script",
+        "先": "https://cdn.example.com/lib.js",
+        "ファイル": "src/order.html",
+        "行": 5,
+        "引用": "<script src=\"https://cdn.example.com/lib.js\"></script>",
         "リポジトリの中": false
       }
     ],
@@ -261,11 +860,92 @@
       "なぜ": "クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない",
       "人が渡すもの": "実行のときに付くクラスの一覧",
       "回数": 1
+    },
+    {
+      "種類": "JS の中の値",
+      "何が": "#ff6600",
+      "ファイル": "src/App.jsx",
+      "行": 5,
+      "引用": "const accent = '#ff6600';",
+      "なぜ": "JS の中の文字列で、当たるプロパティが決まらない",
+      "人が渡すもの": "その値を使う場所と役割",
+      "回数": 1
+    },
+    {
+      "種類": "組み立てるクラス",
+      "何が": ":class=\"{ active: on }\"",
+      "ファイル": "src/List.vue",
+      "行": 3,
+      "引用": "<li :class=\"{ active: on }\" class=\"item\">行</li>",
+      "なぜ": "クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない",
+      "人が渡すもの": "実行のときに付くクラスの一覧",
+      "回数": 1
+    },
+    {
+      "種類": "組み立てるクラス",
+      "何が": "class=\"tag-<%= kind %>\"",
+      "ファイル": "src/order.html",
+      "行": 13,
+      "引用": "<span class=\"tag-<%= kind %>\">札</span>",
+      "なぜ": "クラスを実行のときに組み立てるので、ファイルを読むだけでは名前が決まらない",
+      "人が渡すもの": "実行のときに付くクラスの一覧",
+      "回数": 1
+    },
+    {
+      "種類": "中を読んでいない外の読み込み",
+      "何が": "https://cdn.example.com/ext.css",
+      "ファイル": "src/order.html",
+      "行": 4,
+      "引用": "<link rel=\"stylesheet\" href=\"https://cdn.example.com/ext.css\">",
+      "なぜ": "読み込みの先がリポジトリの中にない",
+      "人が渡すもの": "その css が決める値とクラス",
+      "回数": 1
+    },
+    {
+      "種類": "定義がリポジトリにないクラス",
+      "何が": "agree",
+      "ファイル": "src/shop.erb",
+      "行": 5,
+      "引用": "<input type=\"checkbox\" class=\"agree\">",
+      "なぜ": "このクラスを定義する css がリポジトリの中にない",
+      "人が渡すもの": "クラスの定義",
+      "回数": 2
+    },
+    {
+      "種類": "定義がリポジトリにないクラス",
+      "何が": "btn-main",
+      "ファイル": "src/shop.erb",
+      "行": 1,
+      "引用": "<ui_button type=\"primary\" class=\"btn-main\"/>",
+      "なぜ": "このクラスを定義する css がリポジトリの中にない",
+      "人が渡すもの": "クラスの定義",
+      "回数": 1
+    },
+    {
+      "種類": "定義がリポジトリにないクラス",
+      "何が": "cell",
+      "ファイル": "src/shop.erb",
+      "行": 4,
+      "引用": "<table><tr><th class=\"cell\" <%= attr(\"id\", 'h1') %>>名前</th></tr></table>",
+      "なぜ": "このクラスを定義する css がリポジトリの中にない",
+      "人が渡すもの": "クラスの定義",
+      "回数": 1
+    },
+    {
+      "種類": "定義がリポジトリにないクラス",
+      "何が": "ext-only",
+      "ファイル": "src/order.html",
+      "行": 10,
+      "引用": "<div class=\"card ext-only\" style=\"margin: 8px 0; color: #222222\">",
+      "なぜ": "このクラスを定義する css がリポジトリの中にない",
+      "人が渡すもの": "クラスの定義",
+      "回数": 1
     }
   ],
   "部品のまとまり": [
     {
       "id": "G001",
+      "内容の番号": "g-240f569cc8d6cd5f",
       "タグ": "button",
       "回数": 3,
       "変種": [
@@ -275,11 +955,95 @@
     },
     {
       "id": "G002",
+      "内容の番号": "g-899a74311b407779",
       "タグ": "div",
       "回数": 2,
       "変種": [
         "C001",
         "C006"
+      ]
+    },
+    {
+      "id": "G003",
+      "内容の番号": "g-106da1408600dafb",
+      "タグ": "ui_button",
+      "回数": 2,
+      "変種": [
+        "C008",
+        "C009"
+      ]
+    },
+    {
+      "id": "G004",
+      "内容の番号": "g-c2a3b249406f1310",
+      "タグ": "input",
+      "回数": 2,
+      "変種": [
+        "C013",
+        "C014"
+      ]
+    },
+    {
+      "id": "G005",
+      "内容の番号": "g-ab40b161ecfdb826",
+      "タグ": "ul",
+      "回数": 1,
+      "変種": [
+        "C003"
+      ]
+    },
+    {
+      "id": "G006",
+      "内容の番号": "g-9d43be91a23a7b4a",
+      "タグ": "li",
+      "回数": 1,
+      "変種": [
+        "C004"
+      ]
+    },
+    {
+      "id": "G007",
+      "内容の番号": "g-62a67a46bd848f7b",
+      "タグ": "a",
+      "回数": 1,
+      "変種": [
+        "C007"
+      ]
+    },
+    {
+      "id": "G008",
+      "内容の番号": "g-17640bd8b084fd44",
+      "タグ": "ui_input",
+      "回数": 1,
+      "変種": [
+        "C010"
+      ]
+    },
+    {
+      "id": "G009",
+      "内容の番号": "g-ab45ebf815b8fa50",
+      "タグ": "table",
+      "回数": 1,
+      "変種": [
+        "C011"
+      ]
+    },
+    {
+      "id": "G010",
+      "内容の番号": "g-d0e4893ab542cec0",
+      "タグ": "th",
+      "回数": 1,
+      "変種": [
+        "C012"
+      ]
+    },
+    {
+      "id": "G011",
+      "内容の番号": "g-46e60c7355abe137",
+      "タグ": "div",
+      "回数": 1,
+      "変種": [
+        "C015"
       ]
     }
   ]

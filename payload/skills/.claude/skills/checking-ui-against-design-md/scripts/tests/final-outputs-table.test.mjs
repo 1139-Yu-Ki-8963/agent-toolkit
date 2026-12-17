@@ -24,12 +24,13 @@ const setup = () => {
   const results = path.join(root, 'results');
   for (const n of ['.gitignore', '指摘の一覧.md', '指摘の一覧.html', '指摘の一覧.json', '直した行.json', '直す指摘の選択.json']) touch(results, n);
   for (const n of ['調べ直しの結果.md', '調べ直しの結果.html', '調べ直しの結果.json', '直す指摘の選択.json', '直した行.json']) touch(results, '調べ直し-2', n);
+  touch(root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json');
   const skill = path.join(root, 'skill');
   for (const n of ['.gitignore', 'package.json', 'package-lock.json']) touch(skill, '.tools', n);
   fs.mkdirSync(path.join(skill, '.tools', 'node_modules'));
   return { root, results, skill };
 };
-const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `結果のフォルダ=${s.results}`, '回=*', `SKILL.md があるフォルダの実体=${s.skill}`, `書く先のフォルダ=${s.results}`, '場所=x', '件数=1'], { encoding: 'utf8' });
+const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `結果のフォルダ=${s.results}`, '回=*', `SKILL.md があるフォルダの実体=${s.skill}`, `書く先のフォルダ=${s.results}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, '場所=x', '件数=1'], { encoding: 'utf8' });
 
 test('表のとおりの結果のフォルダは、表にないファイルが 0 件で、終了コード 0', () => {
   const s = setup();

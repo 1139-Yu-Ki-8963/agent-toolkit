@@ -44,8 +44,11 @@ try {
   fs.mkdirSync(project);
   fs.mkdirSync(results);
   fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), 'x\n');
-  for (const f of ['.gitignore', '決定の選択.html', '決定の選択.json']) fs.writeFileSync(path.join(results, f), 'x\n');
-  const runReal = () => run(realSkill, project, `結果のフォルダ=${results}`, `プロジェクトのフォルダ=${project}`);
+  for (const f of ['.gitignore', '決定の選択.html', '決定の選択.json', '承認の記録.json']) fs.writeFileSync(path.join(results, f), 'x\n');
+  const tools = path.join(tmp, '.tools');
+  fs.mkdirSync(path.join(tools, 'node_modules'), { recursive: true });
+  for (const f of ['.gitignore', 'package.json', 'package-lock.json']) fs.writeFileSync(path.join(tools, f), 'x\n');
+  const runReal = () => run(realSkill, project, `結果のフォルダ=${results}`, `プロジェクトのフォルダ=${project}`, `ツールのフォルダのパス=${tools}`);
   const ok = runReal();
   assert.equal(ok.status, 0, ok.stderr);
   fs.writeFileSync(path.join(results, 'メモ.md'), 'x\n');

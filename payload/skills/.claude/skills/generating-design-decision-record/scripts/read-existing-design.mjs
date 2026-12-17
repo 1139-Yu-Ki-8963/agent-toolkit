@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で、プロジェクトの直下の DESIGN.md を読み、形(なし、前の版の形、front matter のトークンの形、文章の形)、name と description、DESIGN.md の sha256、出典の一覧(番号、題名、場所、version)、規則の見出し(頭の語、番号、規則の文、出典の番号と引用、消した規則か、部品のまとまりの番号)、頭の語ごとの最も大きい規則の番号(消した規則も数える)を決めて、一時フォルダの 既にある DESIGN.md.json に書く。前の版の形は、頭の語を今の形(色 は Colors など)に直して数える
+// 目的: step 3-2 で、プロジェクトの直下の DESIGN.md を読み、形(なし、前の版の形、front matter のトークンの形、文章の形)、name と description、DESIGN.md の sha256、出典の一覧(番号、題名、場所、version)、規則の見出し(頭の語、番号、規則の文、出典の番号と引用、消した規則か、部品の決定の番号)、頭の語ごとの最も大きい規則の番号(消した規則も数える)を決めて、一時フォルダの 既にある DESIGN.md.json に書く。前の版の形は、頭の語を今の形(色 は Colors など)に直して数える
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>"
 // 読むもの: <プロジェクトのフォルダ>/DESIGN.md(あるときだけ)
 // 書くもの: <一時フォルダのパス>/既にある DESIGN.md.json({"形", "name", "description", "sha256", "出典", "規則", "最大"})。標準出力に JSON の 1 行({"形", "出典": 件数, "規則": 件数})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -83,8 +83,9 @@ export function rulesOf(text, form) {
       const m = l.match(/^- 出典: (S\d+) (?:[^「]*? )?「(.*)」\s*$/);
       if (m) { source = m[1]; quote = m[2]; break; }
     }
-    const group = prefix === 'Components' ? h[3].match(/部品 (G\d+)(?!\d)/)?.[1] ?? '' : '';
-    out.push({ prefix, number: Number(h[2]), text: h[3], source, quote, removed: h[3] === '(消した規則)', group });
+    // 部品の決定から作った部品の規則は、出典の文が「D<番号>: 」で始まる。その決定の番号で、今の部品の決定と結び付ける。
+    const decision = prefix === 'Components' ? quote.match(/^(D\d+): /)?.[1] ?? '' : '';
+    out.push({ prefix, number: Number(h[2]), text: h[3], source, quote, removed: h[3] === '(消した規則)', decision });
   }
   return out;
 }

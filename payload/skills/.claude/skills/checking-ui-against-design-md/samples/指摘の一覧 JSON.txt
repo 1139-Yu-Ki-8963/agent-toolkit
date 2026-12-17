@@ -1,29 +1,92 @@
-[
-  {
-    "number": 1,
-    "rule_file": "DESIGN.md",
-    "rule_id": "Colors-01",
-    "rule_viewpoint": "Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする",
-    "rule_quote": "本文の文字と背景の色の比は 4.5:1 以上とする",
-    "file": "src/pages/login.tsx",
-    "line": 42,
-    "quote": "color: #999999;",
-    "occurrence": 1,
-    "problem": "白の背景に #999999 の本文で、比が 2.85:1 である。",
-    "fix_before": "color: #999999;",
-    "fix_after": "color: #1A1A1C;",
-    "fix_reason": "DESIGN.md の colors.text の値にそろえるため。",
-    "decision_needed": false,
-    "checked_by": [
-      "code"
-    ],
-    "kind": "replace",
-    "rule_line": 17,
-    "weight": "直す",
-    "single": false,
-    "line_end": 42,
-    "match_keys": [
-      "[\"code\",\"Colors-01\",\"src/pages/login.tsx\",\"color: #999999;\",1]"
-    ]
-  }
-]
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "checking-ui-against-design-md",
+          "rules": [
+            {
+              "id": "Colors-01",
+              "fullDescription": {
+                "text": "本文の文字と背景の色の比は 4.5:1 以上とする"
+              },
+              "properties": {
+                "rule_line": 17,
+                "重さ": "直す"
+              }
+            }
+          ]
+        }
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "uri": "file:///work/my-app/"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "白の背景に #999999 の本文で、比が 2.85:1 である。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/login.tsx",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "color: #999999;"
+                  },
+                  "startLine": 42,
+                  "endLine": 42
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:ce600c61cf8a70b64a388617cee31077"
+          },
+          "properties": {
+            "number": 1,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "color: #999999;",
+            "fix_after": "color: #1A1A1C;",
+            "fix_reason": "DESIGN.md の colors.text の値にそろえるため。",
+            "decision_needed": false,
+            "checked_by": [
+              "code"
+            ],
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        }
+      ],
+      "properties": {
+        "回": 1,
+        "プロジェクトのフォルダ": "/work/my-app",
+        "DESIGN.md のパス": "DESIGN.md",
+        "DESIGN.md の版": "9683abdbe2bbfc8f745d3a1af8d1bcf663efffa80eb0d952737732e1b23a3a55",
+        "範囲": "src/pages/login.tsx",
+        "入口のファイルか": false,
+        "画面": [],
+        "照合した画面のファイル": [
+          "src/pages/login.tsx"
+        ],
+        "合格": [],
+        "画面で確かめていない規則": [],
+        "直し方の案を出せなかった箇所": [],
+        "DESIGN.md の形に合わない点": [],
+        "当たらなくなった直さない記録": []
+      }
+    }
+  ]
+}

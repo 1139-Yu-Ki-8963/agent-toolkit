@@ -28,3 +28,15 @@ test('規則になった 2 つの文の組は通り、規則でない文と同�
   fs.rmSync(path.join(D, '食い違い.json'));
   assert.equal(spawnSync(process.execPath, [script, D]).status, 2);
 });
+
+test('形のファイルに合わない食い違い.json は、規則の確かめの前に終了コード 1 で止まる', () => {
+  fs.writeFileSync(path.join(D, '振り分け-1.json'), JSON.stringify({ 文: [{ 番号: 1, text: '文1', 案: '規則: Colors' }, { 番号: 2, text: '文2', 案: '規則: Colors' }] }));
+  const run = (body) => { fs.writeFileSync(path.join(D, '食い違い.json'), JSON.stringify(body)); return spawnSync(process.execPath, [script, D], { encoding: 'utf8' }); };
+  assert.match(run({}).stderr, /\/組: 必須の欄がない/);
+  assert.match(run({ 組: 'x' }).stderr, /\/組: 値の型が array でない/);
+  assert.match(run({ 組: [{ 文: ['1:1'], 理由: 'x' }] }).stderr, /\/組\/0\/文: 配列の要素が 2 件未満/);
+  assert.match(run({ 組: [{ 文: ['1:1', '1:2'] }] }).stderr, /\/組\/0\/理由: 必須の欄がない/);
+  assert.match(run({ 組: [{ 文: ['1:1', 'あ'], 理由: 'x' }] }).stderr, /\/組\/0\/文\/1: 値が正規表現/);
+  assert.match(run({ 組: [], 余り: 1 }).stderr, /\/余り: 形にない欄がある/);
+  assert.equal(run({ 組: [{ 文: ['1:1', '1:1'], 理由: 'x' }] }).status, 1);
+});

@@ -22,16 +22,19 @@ test('spec は、版が同じときは何も出さず、違うときは仕様が
   assert.match(run('spec', '--latest', '0.6.0', '--form-version', '0.5.0', '--differs', 'true').stdout, /^npm の @google\/design.md の新しい版 0.6.0 は、仕様が DESIGN.md の形を作った版 0.5.0 と違います。/);
 });
 
-test('result は、規則の件数と HTML と入れなかった決まりの件数と案内の 4 行を出す', () => {
+test('result は、規則の件数と HTML と入れなかった決まりの件数と禁止語の確かめの行と案内の 5 行を出す', () => {
   const f = path.join(D, 'DESIGN.md');
   fs.writeFileSync(f, '### Colors-01: a\n### Components-02: (消した規則)\n### Components-03: b\n');
-  const a = run('result', '--status', '書く', '--design', f, '--html', 'out/デザインシステム.html', '--excluded', '2');
-  assert.deepEqual(a.stdout.trim().split('\n'), [`DESIGN.md を書きました。規則は 2 件です。DESIGN.md: ${f}`, 'デザインシステムの HTML: out/デザインシステム.html', 'DESIGN.md に入れなかった決まり: 2 件', '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。']);
-  assert.match(run('result', '--status', '変更なし', '--design', f, '--html', 'h', '--excluded', '0').stdout, /^DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。/);
+  const a = run('result', '--status', '書く', '--design', f, '--html', 'out/デザインシステム.html', '--excluded', '2', '--banned-line', '禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))');
+  assert.deepEqual(a.stdout.trim().split('\n'), [`DESIGN.md を書きました。規則は 2 件です。DESIGN.md: ${f}`, 'デザインシステムの HTML: out/デザインシステム.html', 'DESIGN.md に入れなかった決まり: 2 件', '禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))', '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。']);
+  const same = run('result', '--status', '変更なし', '--design', f, '--html', 'h', '--excluded', '0').stdout.trim().split('\n');
+  assert.match(same[0], /^DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。/);
+  assert.equal(same[3], '禁止語の確かめ: 対象なし(DESIGN.md を書き換えなかった)');
+  assert.equal(same.length, 5);
 });
 
 test('引数の誤りのときは、終了コード 2 と中止の 2 行を出す', () => {
-  for (const args of [[], ['x'], ['spec'], ['result', '--status', '書く'], ['result', '--status', '書く', '--design', path.join(D, 'ない'), '--html', 'h', '--excluded', '0']]) {
+  for (const args of [[], ['x'], ['spec'], ['result', '--status', '書く'], ['result', '--status', '書く', '--design', path.join(D, 'ない'), '--html', 'h', '--excluded', '0'], ['result', '--status', '書く', '--design', path.join(D, 'DESIGN.md'), '--html', 'h', '--excluded', '0'], ['result', '--status', '書く', '--design', path.join(D, 'DESIGN.md'), '--html', 'h', '--excluded', '0', '--banned-line', '通った']]) {
     const r = run(...args);
     assert.equal(r.status, 2, args.join(' '));
     assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);

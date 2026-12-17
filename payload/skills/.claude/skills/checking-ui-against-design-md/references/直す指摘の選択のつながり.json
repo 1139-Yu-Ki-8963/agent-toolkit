@@ -1,0 +1,20 @@
+{
+  "つながり": [
+    {
+      "種類": "番号",
+      "配列": "/fix",
+      "欄": "number",
+      "先のファイル": "指摘の一覧.json",
+      "先の形式": "json",
+      "先の欄": "/runs/0/results/*/properties/number"
+    },
+    {
+      "種類": "番号",
+      "配列": "/skip",
+      "欄": "number",
+      "先のファイル": "指摘の一覧.json",
+      "先の形式": "json",
+      "先の欄": "/runs/0/results/*/properties/number"
+    }
+  ]
+}

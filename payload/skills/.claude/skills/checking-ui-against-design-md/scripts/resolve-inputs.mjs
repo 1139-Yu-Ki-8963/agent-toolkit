@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 2-1 で読み取った依頼の内容から、プロジェクトのフォルダ、結果の置き場、結果のフォルダ、書く先のフォルダ、DESIGN.md のパスと版、直さないと決めた箇所の一覧と、調べ直しのときの回と前の回の照合の入力を決め、確定した入力の JSON を標準出力に出す。依頼の文にない項目には、最初の照合では開始時の入力の表の既定の値(調べる範囲は「プロジェクト全体」、終わり方は「報告まで」、DESIGN.md のパスは <プロジェクトのフォルダ>/DESIGN.md)を入れ、調べ直しでは、DESIGN.md のパス、調べる範囲、画面の URL を、前の回の 調べ直し-<回>/調べ直しの結果.md(前の回が最初の照合のときは 指摘の一覧.md)の章「照合の入力」から読む。直したファイルが「なし」の調べ直しでも、依頼の文に調べる範囲がなければ、前の回の範囲を調べる範囲にする
 // 引数: [--design "<DESIGN.md のパス>"] [--range "<調べる範囲>"] [--url "<画面の URL>"]... [--end 報告まで|修正まで] [--results "<結果のフォルダ>"] [--project "<プロジェクトのフォルダ>"] [--fixed "<直したファイル>"]... [--fixed-none] [--recheck] [--after-fix] [--entry](依頼の文にない項目は付けない。カレントのフォルダは、スキルを呼んだ作業のフォルダとする)
-// 読むもの: git rev-parse --show-toplevel の出力、<DESIGN.md のパス>、<結果のフォルダ>/指摘の一覧.md と 調べ直し-<回>/調べ直しの結果.md(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ。空のファイルは 0 件)
+// 読むもの: git rev-parse --show-toplevel の出力、<DESIGN.md のパス>、<結果のフォルダ>/指摘の一覧.md と 調べ直し-<回>/調べ直しの結果.md(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ。形は共通の確かめで確かめる。空のファイルは 0 件)
 // 書くもの: なし(標準出力に確定した入力の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は確定した入力を出した。--after-fix を付けると、終わり方を「直した行の直しまで」にする(--fixed を付けたときだけ使え、--end と一緒には使えない)。1 は中止(DESIGN.md がない、結果のフォルダが既にあるか、前の回の指摘の一覧がない、ファイルを読めない)。2 は呼び出しの誤り
 import fs from 'node:fs';
@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { allRecords, readRecords } from './not-fix-records.mjs';
 
 const slash = (p) => p.split(path.sep).join('/');
 class Stop extends Error {
@@ -83,17 +84,13 @@ export function readCheckInputs(text) {
   return out;
 }
 const list = (v) => (!v || v === 'なし' ? [] : v.split('、').map((x) => x.trim()).filter(Boolean));
-// 直さないと決めた箇所の一覧.json(fixing-ui-against-design-md が書く配列。1 件は 指摘の番号、ファイル、行、引用、規則、理由)を読む。ファイルが空か空白だけのときは 0 件とする。
-export function readNotFixEntries(text, file = '直さないと決めた箇所の一覧.json') {
-  if (text.trim() === '') return [];
-  let data;
+// 直さないと決めた箇所の一覧.json(fixing-ui-against-design-md が書く。記録と場所の決まらない記録を持つ)を、共通の確かめ(check-shape.mjs)で確かめて読み、2 種類の記録を並べた配列にする。ファイルがないときと空のときは 0 件とする
+export function readNotFixEntries(file) {
   try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Stop(1, `${file} が JSON の形でない`, 'fixing-ui-against-design-md が書いた直さないと決めた箇所の一覧.json か確かめ、壊れていれば消してから、もう一度依頼する。');
+    return allRecords(readRecords(file));
+  } catch (e) {
+    throw new Stop(1, `${e.message}`, 'fixing-ui-against-design-md が書いた直さないと決めた箇所の一覧.json か確かめ、前の版の形(配列)や壊れた中身なら、消してから、もう一度依頼する。');
   }
-  if (!Array.isArray(data)) throw new Stop(1, `${file} の最上位が配列でない`, 'fixing-ui-against-design-md が書いた直さないと決めた箇所の一覧.json か確かめ、壊れていれば消してから、もう一度依頼する。');
-  return data;
 }
 
 export function resolve(a, cwd = process.cwd(), now = new Date()) {
@@ -151,7 +148,7 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
   out['DESIGN.md のパス'] = slash(design);
   out['DESIGN.md の版'] = crypto.createHash('sha256').update(fs.readFileSync(design)).digest('hex');
   const notFix = path.join(project, 'ui-check-results', '直さないと決めた箇所の一覧.json');
-  if (fs.existsSync(notFix)) out.直さないと決めた箇所の一覧 = readNotFixEntries(read(notFix), slash(notFix));
+  if (fs.existsSync(notFix)) out.直さないと決めた箇所の一覧 = readNotFixEntries(notFix);
   return out;
 }
 

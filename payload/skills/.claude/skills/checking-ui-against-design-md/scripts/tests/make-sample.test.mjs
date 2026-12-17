@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、見本のフォルダに指摘の一覧.json、指摘の一覧.md、調べ終わりの文.txt を書き、2 回流して同じ中身になることと、引数がないときに終了コード 2 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の make-sample.mjs、merge-findings.js、show-result.mjs
+// 読むもの: 1 つ上の make-sample.mjs と、それが流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -22,7 +22,11 @@ test('3 つの見本を書き、2 回流して同じ中身になる', () => {
   const a = path.join(tmp, 'a');
   assert.equal(run(a).status, 0);
   assert.deepEqual(fs.readdirSync(a).sort(), ['指摘の一覧.json', '指摘の一覧.md', '調べ終わりの文.txt']);
-  assert.match(fs.readFileSync(path.join(a, '調べ終わりの文.txt'), 'utf8'), /^調べ終わりました。指摘は 1 件です。一覧のファイル: /);
+  assert.match(fs.readFileSync(path.join(a, '調べ終わりの文.txt'), 'utf8'), /^調べ終わりました。指摘は 1 件です。一覧のファイル: \/work\/ui-check-results\/my-app\/2026-12-04-1030\/指摘の一覧\.html\n/);
+  // 見本の一覧は SARIF 2.1.0 で、一時フォルダのパスを含まない
+  const json = fs.readFileSync(path.join(a, '指摘の一覧.json'), 'utf8');
+  assert.equal(JSON.parse(json).version, '2.1.0');
+  assert.equal(json.includes('make-sample-'), false);
   assert.equal(run(a).status, 0);
   const first = files(a);
   assert.equal(run(a).status, 0);

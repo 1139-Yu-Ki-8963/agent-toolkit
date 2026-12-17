@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "部品の候補の形",
+  "description": "調べる skill の実行者が一時フォルダに書く 部品の候補.json の形。書く skill は reporting-repository-design-inventory。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "候補"
+  ],
+  "properties": {
+    "候補": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "ファイル",
+          "行",
+          "引用",
+          "部品と見た理由"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "pattern": "^[A-Za-z][\\w:-]*(\\[type=[^\\]\\s]+\\])?(\\.[^.\\s\\[\\]]+)*$",
+            "description": "「タグ[type=値].クラス.クラス」の形"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1,
+            "description": "プロジェクトのフォルダからの相対パス(区切りは /)"
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1,
+            "description": "その行の文字をそのまま写した文"
+          },
+          "部品と見た理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

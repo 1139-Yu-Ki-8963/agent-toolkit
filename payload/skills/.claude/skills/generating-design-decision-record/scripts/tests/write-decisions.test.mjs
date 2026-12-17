@@ -12,9 +12,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeFixture, proposedSelection, readRuleDocuments, composeRules } from '../make-sample.mjs';
+import { writeFixture, proposedSelection, readRuleDocuments, composeRules, saveProposed, valueNumber, partNumber, groupNumber } from '../make-sample.mjs';
+import { appendApproval } from '../approval-record.mjs';
 import { build } from '../build-choices.mjs';
-import { canonical, fnv } from '../choices.mjs';
+import { canonical, fnv, sha64 } from '../choices.mjs';
 import { parseRecord, recordProblems } from '../decision-record.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,12 @@ const checkScript = path.join(here, '..', 'check-decision-record.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-decisions-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const RECORD = 'DESIGN.mdの決定の記録.json';
+// 見本の画面の見た目の現状調査結果の、部品の内容の番号(部品の並びの順)とまとまりの内容の番号。
+const FIXTURE_PARTS = [['btn'], ['btn', 'btn-small'], ['btn', 'order-only'], ['ext-only']].map((c) => partNumber('button', null, c));
+const FIXTURE_GROUP = groupNumber(FIXTURE_PARTS);
+const MAX = Object.fromEntries(['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Motion', 'Components', 'Accessibility'].map((k) => [k, 0]));
+// 前の決定の記録として書く、形のファイルに合う全文(値と部品のほかの 9 個の項目は、最小の中身)。
+const FULL = (parts) => ({ ...parts, プロジェクト: { name: '前の見本', description: '前の説明', 'Overview の文': [] }, 出典: [{ '文書の id': 'S1', 題名: 'DESIGN.mdの決定の記録', 場所: 'DESIGN.mdの決定の記録.json', version: 'なし', 状態: '決定の記録' }], '既にある DESIGN.md': { 形: 'なし', 出典: [], 規則の最大の番号: MAX, sha256: 'なし' }, ルールの文書のトークン: [], 規則: [], 消す規則: [], 入れなかった決まり: [], 雛形: null, 規則の番号の最大: MAX });
 
 // 架空のプロジェクトと、読んだルールの文書 2 つ(docs/button.md、docs/color.md)を持つ一時フォルダを作る。
 function setup(name, existingDesign = null) {
@@ -37,11 +44,12 @@ function setup(name, existingDesign = null) {
   assert.equal(readRuleDocuments(project, tmp), null);
   // flags に '--write' を渡すと、最終の置き場に書く。
   const run = (date, ...flags) => spawnSync(process.execPath, [script, project, result, tmp, date, ...flags], { encoding: 'utf8' });
-  const save = (sel) => { sel['確かめの印'] = fnv(canonical(sel)); fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(sel)); };
+  // 人が画面で選んで保存し、決定の選択を読むスクリプトが承認を残す代わりに、選択と承認を書く。
+  const save = (sel) => { sel['確かめの印'] = fnv(canonical(sel)); fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(sel)); appendApproval(result, sha64(fs.readFileSync(path.join(tmp, '決定の候補.json'))), sel['確かめの印'], '2026-01-01'); };
   const file = path.join(project, RECORD);
   const text = () => fs.readFileSync(file, 'utf8');
   const record = () => JSON.parse(text());
-  const choose = () => { build(project, tmp, result); save(proposedSelection(tmp)); assert.equal(composeRules(tmp, result), null); };
+  const choose = () => { build(project, tmp, result); saveProposed(tmp, result, '2026-01-01'); assert.equal(composeRules(tmp, result), null); };
   return { project, result, tmp, run, save, file, text, record, choose };
 }
 
@@ -56,13 +64,17 @@ test('--write なしでは何も書かず、--write のときだけ最終の置�
   const r = s.run('2026-01-20', '--write');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).書いた, true);
-  assert.deepEqual(fs.readdirSync(s.result).sort(), ['決定の選択.html', '決定の選択.json']);
-  assert.deepEqual(fs.readdirSync(s.tmp).sort(), tmpBefore, '一時フォルダに、決定の記録も書く一覧も増えない');
+  assert.deepEqual(fs.readdirSync(s.result).sort(), ['承認の記録.json', '決定の選択.html', '決定の選択.json']);
+  assert.deepEqual(fs.readdirSync(s.tmp).sort(), [...tmpBefore, '決定の記録の組み立て.json'].sort(), '一時フォルダに増えるのは、書く前に形を確かめる組み立てた全文だけ');
   const rec = parseRecord(s.text());
   assert.deepEqual(recordProblems(rec), []);
   assert.equal(s.text(), `${JSON.stringify(s.record(), null, 2)}\n`);
-  assert.deepEqual(rec.values.map((v) => [v.id, v.role, v.token, v.value, v.valueId, v.count]), [['D1', '主の色', 'colors.primary', '#1A5FB4', 'V001', 3], ['D2', '主の色の上の文字の色', 'colors.on-primary', '#FFFFFF', 'V002', 2]]);
-  assert.deepEqual(rec.parts.map((p) => [p.id, p.group, p.builds.map((b) => `${b.kind}:${b.build}`)]), [['D3', 'G001', ['基本:button.btn', '変種:button.btn.btn-small', '変種:button.btn.order-only', '変種:button.ext-only']]]);
+  assert.deepEqual(rec.values.map((v) => [v.id, v.role, v.token, v.value, v.valueNumber, v.count]), [['D1', '主の色', 'colors.primary', '#1A5FB4', valueNumber('色', '#1A5FB4'), 3], ['D2', '主の色の上の文字の色', 'colors.on-primary', '#FFFFFF', valueNumber('色', '#FFFFFF'), 2]]);
+  assert.deepEqual(rec.parts.map((p) => [p.id, p.groupNumber, p.builds.map((b) => `${b.kind}:${b.build}:${b.number}`)]), [['D3', FIXTURE_GROUP, ['基本:button.btn', '変種:button.btn.btn-small', '変種:button.btn.order-only', '変種:button.ext-only'].map((x, i) => `${x}:${FIXTURE_PARTS[i]}`)]]);
+  // 規則の文は、人が読む通し番号を持たない。
+  assert.equal(rec.rules.find((x) => x.origin === '部品の決定 D3').quote, 'D3: button の部品');
+  assert.match(rec.rules.find((x) => x.origin === '部品の決定 D3').text, /^button の部品は、対象を `button\.btn`、/);
+  assert.doesNotMatch(s.text(), /G00\d|C00\d|V00\d/);
   assert.deepEqual(rec.values[0].evidence, { file: 'css/main.css', line: 2, quote: '.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}' });
   assert.deepEqual(rec.rules.map((x) => `${x.prefix}-${x.number}`), ['Colors-1', 'Components-1', 'Components-2']);
   assert.deepEqual(rec.sources.map((x) => [x.id, x.state]), [['S1', '新規'], ['S2', '新規'], ['S3', '決定の記録']]);
@@ -90,7 +102,7 @@ test('規則か入れなかった決まりに振り分けた文が記録から�
   assert.match(JSON.parse(r.stdout).uncovered.join(), /規則か入れなかった決まりに振り分けたのに、記録の文にない/);
 });
 
-test('次の回は、決定の番号と前の決定を保ち、選びを外した決定を消し、前の記録の決まった項目のほかの項目は後ろに残し、終了コードで変更なしと上書きを分ける', () => {
+test('次の回は、決定の番号と前の決定を保ち、選びを外した決定を消し、前の記録の 11 個の項目のほかの項目は残さず、終了コードで変更なしと上書きを分ける', () => {
   const s = setup('again');
   s.choose();
   assert.equal(s.run('2026-01-20', '--write').status, 0);
@@ -100,11 +112,9 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   assert.equal(same.status, 4, same.stderr);
   assert.equal(s.text(), first, '中身が同じときは、書き換えない');
 
-  // 前の記録に、決まった項目でない項目(メモ)があるときは、決まった項目の後ろに、そのまま残る。
-  fs.writeFileSync(s.file, `${JSON.stringify({ ...JSON.parse(first), メモ: { 残す: '文' } }, null, 2)}\n`);
   const sel = proposedSelection(s.tmp);
-  // 値の選びは、値の id の並びで持つ。
-  sel['値'] = { 'colors.border': ['V003'] };
+  // 値の選びは、値の内容の番号で持つ。
+  sel['値'] = [{ 役のキー: 'colors.border', 値の内容の番号: valueNumber('色', '#000000') }];
   s.save(sel);
   const plan = s.run('2026-02-01');
   assert.equal(plan.status, 3, plan.stderr);
@@ -112,12 +122,11 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   const r = s.run('2026-02-01', '--write');
   assert.equal(r.status, 3, r.stderr);
   const rec = parseRecord(s.text());
-  assert.deepEqual(rec.values.map((v) => [v.id, v.token, v.value, v.valueId]), [['D4', 'colors.border', '#000000', 'V003']]);
-  assert.deepEqual(Object.keys(JSON.parse(s.text())).slice(-1), ['メモ']);
-  assert.deepEqual(rec.extra, { メモ: { 残す: '文' } });
+  assert.deepEqual(rec.values.map((v) => [v.id, v.token, v.value, v.valueNumber]), [['D4', 'colors.border', '#000000', valueNumber('色', '#000000')]]);
+  assert.deepEqual(Object.keys(JSON.parse(s.text())), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大'], '決まった 11 個の項目だけを持つ');
   assert.deepEqual(recordProblems(rec), []);
 
-  fs.writeFileSync(path.join(s.result, '決定の選択.json'), JSON.stringify({ ...sel, 版: 'x' }));
+  fs.writeFileSync(path.join(s.result, '決定の選択.json'), JSON.stringify({ ...sel, 版: 'a'.repeat(64) }));
   const old = s.run('2026-02-02', '--write');
   assert.equal(old.status, 1);
   assert.ok(old.stderr.includes(`ユーザーが次にすること: ${path.join(s.result, '決定の選択.html')} で選び直して、もう一度保存する`), old.stderr);
@@ -125,12 +134,14 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   assert.equal(s.text(), `${JSON.stringify(JSON.parse(s.text()), null, 2)}\n`, '中止のときは、決定の記録を書き換えない');
 });
 
-test('値の選びが、候補の並びの番号の文字列や、候補にない値の id のときは、終了コード 1 で、決定の記録を書かない', () => {
+test('値の選びが、形に合わないときと、画面の見た目の現状調査結果にない値の内容の番号と、候補にない値の組のときは、終了コード 1 で、決定の記録を書かない', () => {
   const s = setup('ids');
   s.choose();
-  for (const bad of ['1', ['V999'], ['V001', 'V002']]) {
+  const n1 = valueNumber('色', '#1A5FB4');
+  const n2 = valueNumber('色', '#FFFFFF');
+  for (const bad of ['1', [{ 役のキー: 'colors.primary', 値の内容の番号: 'v-ffffffffffffffff' }], [{ 役のキー: 'colors.primary', 値の内容の番号: n1 }, { 役のキー: 'colors.primary', 値の内容の番号: n2 }]]) {
     const sel = proposedSelection(s.tmp);
-    sel['値'] = { 'colors.primary': bad };
+    sel['値'] = bad;
     s.save(sel);
     const r = s.run('2026-01-20', '--write');
     assert.equal(r.status, 1, JSON.stringify(bad));
@@ -150,14 +161,14 @@ test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が
     '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 「本文の文字の色は、Sumi-900 を使用すること。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '### Colors-02: 昔の規則', '- 出典: S1 「昔の文。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '## Components', '',
-    '### Components-04: button の部品 G001 は、`button.btn` のどれかの作りにする', '- 出典: S3 「D9: button の部品 G001」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
+    '### Components-04: button の部品のうち、クラス `btn` をすべて持つ要素は、`button.btn`(基本) のどれかの作りにする', '- 出典: S3 「D9: button の部品」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '## Sources', '',
     '- S1: 色(場所: docs/color.md、version: 0000)', `- S2: ボタン(場所: docs/button.md、version: ${buttonSha})`, '- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: 1111)', '',
   ].join('\n');
   const s = setup('exist', design);
-  // 前の記録の部品の決定 D9 が、まとまりの番号 G001 を保つ。
-  const part = { 決定の番号: 'D9', タグ: 'button', まとまりの番号: 'G001', 作り: [{ 作りの名前: 'button.btn', タグ: 'button', 種類の属性: null, クラス: ['btn'], 区分: '基本', 別のまとまりに移った: false }], 根拠: { ファイル: 'src/order.html', 行: 1, 引用: 'x' }, 決めた日: '2026-01-10' };
-  fs.writeFileSync(s.file, JSON.stringify({ 値: [], 部品: [part] }));
+  // 前の記録の部品の決定 D9 は、まとまりの番号が前の画面のもので、作りの部品の内容の番号で、今のまとまりと結び付く。
+  const part = { 決定の番号: 'D9', タグ: 'button', まとまりの内容の番号: 'g-eeeeeeeeeeeeeeee', 作り: [{ 作りの名前: 'button.btn', タグ: 'button', 種類の属性: null, クラス: ['btn'], 区分: '基本', 別のまとまりに移った: false, 部品の内容の番号: FIXTURE_PARTS[0] }], 根拠: { ファイル: 'src/order.html', 行: 1, 引用: 'x' }, 決めた日: '2026-01-10' };
+  fs.writeFileSync(s.file, JSON.stringify(FULL({ 値: [], 部品: [part] })));
   s.choose();
   const r = s.run('2026-03-01', '--write');
   assert.equal(r.status, 3, r.stderr);
@@ -173,8 +184,8 @@ test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が
   assert.equal(rec.max.Components, 4);
   assert.equal(rec.project.name, '見本の店');
   assert.equal(rec.project.description, '見本の説明');
-  // 前の決定の番号とまとまりの番号を保ち、作りが変わった決定の根拠は、今の基本の作りの出現にする。
-  assert.deepEqual([rec.parts[0].id, rec.parts[0].group], ['D9', 'G001']);
+  // 前の決定の番号を保ち、まとまりの内容の番号は今のまとまりの番号にし、作りが変わった決定の根拠は、今の基本の作りの出現にする。
+  assert.deepEqual([rec.parts[0].id, rec.parts[0].groupNumber], ['D9', FIXTURE_GROUP]);
   assert.deepEqual(rec.parts[0].evidence, { file: 'src/order.html', line: 1, quote: '<button class="btn">送信</button>' });
 });
 
@@ -194,7 +205,7 @@ test('引数の数が違うときは終了コード 2、選択がないときも
   fs.writeFileSync(b.file, '{ 壊れた記録');
   const broken = b.run('2026-01-20', '--write');
   assert.equal(broken.status, 2);
-  assert.match(broken.stderr, /JSON として読めない/);
+  assert.match(broken.stderr, /既にある決定の記録 .* が読めない.*読めない/);
   assert.equal(fs.readFileSync(b.file, 'utf8'), '{ 壊れた記録');
 });
 
@@ -270,6 +281,8 @@ test('種類の属性を持つ部品は、作りの名前に [type=値] を持�
   const invPath = path.join(s.project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json');
   const inv = JSON.parse(fs.readFileSync(invPath, 'utf8'));
   inv.部品[1].種類の属性 = 'submit';
+  inv.部品[1].内容の番号 = partNumber('button', 'submit', inv.部品[1].クラス);
+  inv.部品のまとまり[0].内容の番号 = groupNumber(inv.部品.map((p) => p.内容の番号));
   fs.writeFileSync(invPath, JSON.stringify(inv, null, 2));
   s.choose();
   assert.equal(s.run('2026-06-01', '--write').status, 0);

@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "確かめた部品の候補の形",
+  "description": "check-component-candidates.mjs が一時フォルダに書く 確かめた部品の候補.json の形。候補は、確かめに合って残った部品の候補で、番号は 1 から並ぶ。外した候補は、1 段目と重なるなどで外した候補。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "候補",
+    "外した候補"
+  ],
+  "properties": {
+    "候補": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "名前",
+          "ファイル",
+          "行",
+          "引用",
+          "部品と見た理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "名前": {
+            "type": "string",
+            "pattern": "^[A-Za-z][\\w:-]*(\\[type=[^\\]\\s]+\\])?(\\.[^.\\s\\[\\]]+)*$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "部品と見た理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "外した候補": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "理由"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

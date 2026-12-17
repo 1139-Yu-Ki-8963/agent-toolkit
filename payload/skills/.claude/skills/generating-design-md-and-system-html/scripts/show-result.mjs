@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: 成果物の表示を作って標準出力に出す。spec は step 3-5 の npm の新しい版の仕様の確かめの結果の表示を(npm の最新版が DESIGN.md の形を作った版と違うときだけ 1 行。最新版の仕様が形と違うときは、違うこととスキルの更新が要ることを書き、同じときは、同じことを書く。版が同じときは何も出さない)、result は step 6-4 の DESIGN.md とデザインシステムの HTML の作成の結果の 5 行を出す。表示の行の決まりは assets/進め役/結果の表示.md
-// 引数: spec --latest <npm の最新版> --form-version <DESIGN.md の形を作った版> --differs <true|false> か、result --status <書く|変更なし> --design "<DESIGN.md のパス>" --html "<デザインシステムの HTML のパス>" --excluded <入れなかった決まりの件数>(パスは、チャットに出す形で渡す)
+// 目的: 成果物の表示を作って標準出力に出す。spec は step 3-5 の npm の新しい版の仕様の確かめの結果の表示を(npm の最新版が DESIGN.md の形を作った版と違うときだけ 1 行。最新版の仕様が形と違うときは、違うこととスキルの更新が要ることを書き、同じときは、同じことを書く。版が同じときは何も出さない)、result は step 6-4 の DESIGN.md とデザインシステムの HTML の作成の結果の 5 行(4 行目は、禁止語の確かめの行)を出す。表示の行の決まりは assets/進め役/結果の表示.md
+// 引数: spec --latest <npm の最新版> --form-version <DESIGN.md の形を作った版> --differs <true|false> か、result --status <書く|変更なし> --design "<DESIGN.md のパス>" --html "<デザインシステムの HTML のパス>" --excluded <入れなかった決まりの件数> [--banned-line "<step 5-4 の標準出力の「禁止語の確かめ:」で始まる行>"](パスは、チャットに出す形で渡す。--banned-line は、--status が「書く」のとき必須。「変更なし」のときは、DESIGN.md を書き換えず、禁止語の確かめを行っていないので、行は「禁止語の確かめ: 対象なし(DESIGN.md を書き換えなかった)」になる)
 // 読むもの: result のときは、--design の DESIGN.md
 // 書くもの: 標準出力に表示の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は表示を出した(spec で版が同じときは、何も出さずに 0)。2 は呼び出しの誤りか、DESIGN.md を読めない
@@ -25,8 +25,10 @@ function main(argv) {
   if (!['書く', '変更なし'].includes(a.status) || !a.design || !a.html || !/^\d+$/.test(a.excluded ?? '')) return stop('--status(書く か 変更なし)、--design、--html、--excluded(件数)がそろっていない。', 'node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" result --status <書く|変更なし> --design "<DESIGN.md のパス>" --html "<HTML のパス>" --excluded <件数> の形で、もう一度実行する。');
   let text;
   try { text = fs.readFileSync(a.design, 'utf8'); } catch (e) { return stop(`${a.design} を読めない(${e.code ?? e.message})。`, 'DESIGN.md のパスを確かめてから、もう一度実行する。'); }
+  if (a.status === '書く' && !/^禁止語の確かめ: (?:通った|飛ばした\(.+\)|対象なし\(.+\))$/.test(a['banned-line'] ?? '')) return stop('--banned-line(step 5-4 の標準出力の「禁止語の確かめ:」で始まる行)がないか、決めた形でない。', 'step 5-4 の標準出力の「禁止語の確かめ:」で始まる行を、1 字も変えずに --banned-line に渡して、もう一度実行する。');
+  const banned = a.status === '書く' ? a['banned-line'] : '禁止語の確かめ: 対象なし(DESIGN.md を書き換えなかった)';
   const head = a.status === '書く' ? `DESIGN.md を書きました。規則は ${countRules(text)} 件です。DESIGN.md: ${a.design}` : `DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。DESIGN.md: ${a.design}`;
-  console.log([head, `デザインシステムの HTML: ${a.html}`, `DESIGN.md に入れなかった決まり: ${a.excluded} 件`, '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。'].join('\n'));
+  console.log([head, `デザインシステムの HTML: ${a.html}`, `DESIGN.md に入れなかった決まり: ${a.excluded} 件`, banned, '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。'].join('\n'));
   return 0;
 }
 

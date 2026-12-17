@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "承認の記録.json の形",
+  "description": "ユーザーが決定の選択の HTML で選んで保存した結果を、読むスクリプトが承認として残す記録。承認は追記だけで残し、読むスクリプトは、一覧の版が今の決定の候補のバイトの sha256(16 進 64 桁)と違う承認を使わずに止まり、一覧の版が合う承認のうち最後の 1 件を使う。置き場は、結果のフォルダ。選択の確かめの印は、承認した決定の選択.json の 確かめの印と同じ値で、承認のあとに決定の選択.json が保存し直されたかを見分ける",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "承認"
+  ],
+  "properties": {
+    "承認": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "一覧",
+          "一覧の版",
+          "承認した日",
+          "選択の確かめの印"
+        ],
+        "properties": {
+          "一覧": {
+            "enum": [
+              "決定の候補.json"
+            ]
+          },
+          "一覧の版": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "承認した日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "選択の確かめの印": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          }
+        }
+      }
+    }
+  }
+}

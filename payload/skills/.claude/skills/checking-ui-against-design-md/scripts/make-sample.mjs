@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: テストの架空の入力(DESIGN.md、照合者 2 人の返り値、一覧の Markdown)で merge-findings.js と show-result.mjs を流し、指摘の一覧.json と指摘の一覧.md と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く
+// 目的: テストの架空の入力(DESIGN.md、照合者 2 人の返り値)で、merge-findings.js、compare-findings.mjs、write-list-json.mjs、rank-options.js、write-list-md.mjs、write-list-files.mjs、show-result.mjs を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.md と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
 // 引数: "<見本のフォルダ>"
-// 読むもの: 同じフォルダの merge-findings.js と show-result.mjs
+// 読むもの: 同じフォルダのスクリプト
 // 書くもの: <見本のフォルダ>/指摘の一覧.json、<見本のフォルダ>/指摘の一覧.md、<見本のフォルダ>/調べ終わりの文.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は見本を作るスクリプトが失敗した。2 は呼び出しの誤り
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,7 @@ const DESIGN = [
   '---', 'version: alpha', 'name: my-app', 'colors:', '  text: "#1A1A1C"', '  background: "#FFFFFF"', '---', '',
   '# my-app のデザインの決まり', '', '## Overview', '', 'my-app の画面は、読みやすさを先にする。', '', '## Colors', '',
   '### Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする', '- 出典: S1 「本文の色の比」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `color: #1A1A1C;`', '- 違反の例: `color: #999999;`', '',
+  '## Typography', '', '## Layout', '', '## Elevation & Depth', '', '## Shapes', '', '## Motion', '', '## Components', '', '## Accessibility', '',
   '## Sources', '', '- S1: my-app の決まり(場所: rules.md、version: 0000)', '',
 ].join('\n');
 const FINDING = {
@@ -28,32 +30,42 @@ const FINDING = {
 };
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
+const node = (script, ...args) => spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8', env: { ...process.env, CHECKING_UI_AGAINST_DESIGN_MD_TODAY: '2026-12-04' } });
+const must = (r, name) => {
+  if (r.status !== 0) stop(1, `${name} が見本の入力で失敗した(${(r.stderr || r.stdout).split('\n')[0]})。`, `${name} のテストを流して直してから、もう一度実行する。`);
+  return r;
+};
 try {
   const proj = path.join(tmp, 'my-app');
+  const results = path.join(tmp, 'ui-check-results', 'my-app', '2026-12-04-1030');
   fs.mkdirSync(path.join(proj, 'src', 'pages'), { recursive: true });
+  fs.mkdirSync(results, { recursive: true });
   fs.writeFileSync(path.join(proj, 'src', 'pages', 'login.tsx'), Array.from({ length: 41 }, () => '').concat(['  color: #999999;']).join('\n'));
   fs.writeFileSync(path.join(proj, 'DESIGN.md'), DESIGN);
   fs.mkdirSync(path.join(tmp, '照合'));
   for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(tmp, '照合', `${who}.json`), JSON.stringify([{ ...FINDING, file: path.join(proj, FINDING.file) }]));
   fs.mkdirSync(out, { recursive: true });
-  const listJson = path.join(out, '指摘の一覧.json');
-  const merged = spawnSync(process.execPath, [path.join(HERE, 'merge-findings.js'), '--design', path.join(proj, 'DESIGN.md'), '--root', proj, '--out', listJson, '--dropped', path.join(tmp, '外した指摘.json'), path.join(tmp, '照合', '1-1.json'), path.join(tmp, '照合', '1-2.json')], { encoding: 'utf8' });
-  if (merged.status !== 0) stop(1, `merge-findings.js が見本の入力で失敗した(${(merged.stdout || merged.stderr).split('\n')[0]})。`, 'merge-findings.js のテストを流して直してから、もう一度実行する。');
-  const list = JSON.parse(fs.readFileSync(listJson, 'utf8'));
-  const f = list[0];
-  const md = [
-    '# 指摘の一覧', '', '## 照合の入力', '', '- プロジェクトのフォルダ: /work/my-app', '- DESIGN.md: DESIGN.md', '- DESIGN.md の版: 3f1c…(sha256)', '- 範囲: src/pages/login.tsx', '- 入口のファイルか: 入口のファイルでない',
-    '- 画面: なし', '- 照合した画面のファイル: src/pages/login.tsx', '', '## 件数のまとめ', '', `- 直す: ${list.filter((x) => x.weight === '直す').length} 件`, `- できれば直す: ${list.filter((x) => x.weight === 'できれば直す').length} 件`, `- DESIGN.md の節 Colors: ${list.length} 件`, '',
-    '## 指摘', '', `**${f.number}. ${f.weight}**`, `- DESIGN.md の規則: ${f.rule_id}(DESIGN.md の ${f.rule_line} 行目)「${f.rule_quote}」`, `- 場所: \`${f.file}:${f.line}\``, `- 違反しているコードの引用: \`${f.quote}\``,
-    `- 何が合わないか: ${f.problem}`, `- 直し方の案: 直す前 \`${f.fix_before}\`、直した後 \`${[].concat(f.fix_after).join('` か `')}\`、理由: ${f.fix_reason}`, '- 確かめ方: コードで確かめた', '',
-    '## 合格', '', '- なし', '', '## 決めてもらうこと', '', 'なし', '', '## 画面で確かめていない規則', '', 'なし', '', '## 直し方の案を出せなかった箇所', '', 'なし', '', '## DESIGN.md の形に合わない点', '', 'なし', '',
-  ].join('\n');
-  fs.writeFileSync(path.join(out, '指摘の一覧.md'), md);
-  const input = { 調べ直しか: '最初の照合', 結果のフォルダ: out.split(path.sep).join('/'), 書く先のフォルダ: out.split(path.sep).join('/') };
+  const input = {
+    調べ直しか: '最初の照合', 結果のフォルダ: results.split(path.sep).join('/'), 書く先のフォルダ: results.split(path.sep).join('/'), プロジェクトのフォルダ: proj.split(path.sep).join('/'),
+    'DESIGN.md のパス': path.join(proj, 'DESIGN.md').split(path.sep).join('/'), 'DESIGN.md の版': crypto.createHash('sha256').update(DESIGN).digest('hex'), 調べる範囲: 'src/pages/login.tsx', 入口のファイルか: '入口のファイルでない',
+    '画面の URL の一覧': [], 終わり方: '報告まで', 直した画面のファイルの一覧: [], 調べ直しの回: null,
+  };
   fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(input));
-  const shown = spawnSync(process.execPath, [path.join(HERE, 'show-result.mjs'), tmp], { encoding: 'utf8' });
-  if (shown.status !== 0) stop(1, `show-result.mjs が見本の入力で失敗した(${(shown.stderr || shown.stdout).split('\n')[0]})。`, 'show-result.mjs のテストを流して直してから、もう一度実行する。');
-  fs.writeFileSync(path.join(out, '調べ終わりの文.txt'), shown.stdout);
+  fs.writeFileSync(path.join(tmp, '画面のファイルと当てる節の組.json'), JSON.stringify([{ file: path.join(proj, 'src', 'pages', 'login.tsx'), sections: ['Colors'] }]));
+  fs.writeFileSync(path.join(tmp, 'CSSの変数.json'), JSON.stringify({ vars: {}, insert_target: '' }));
+  must(node('read-design-md.mjs', path.join(proj, 'DESIGN.md'), path.join(tmp, 'DESIGN.mdの規則の一覧.json')), 'read-design-md.mjs');
+  must(node('merge-findings.js', '--design', path.join(proj, 'DESIGN.md'), '--root', proj, '--out', path.join(tmp, 'まとめた指摘.json'), '--dropped', path.join(tmp, '外した指摘.json'), path.join(tmp, '照合', '1-1.json'), path.join(tmp, '照合', '1-2.json')), 'merge-findings.js');
+  must(node('compare-findings.mjs', tmp), 'compare-findings.mjs');
+  must(node('write-list-json.mjs', tmp), 'write-list-json.mjs');
+  must(node('rank-options.js', '--findings', path.join(tmp, '一覧の指摘.json'), '--design', path.join(proj, 'DESIGN.md'), '--css-vars', path.join(tmp, 'CSSの変数.json'), '--out', path.join(tmp, '勧める案.json')), 'rank-options.js');
+  must(node('write-list-md.mjs', tmp), 'write-list-md.mjs');
+  must(node('write-list-files.mjs', tmp), 'write-list-files.mjs');
+  const shown = must(node('show-result.mjs', tmp), 'show-result.mjs');
+  // 一時フォルダのパスを、見本の中の決まったパスに置き換える
+  const fix = (text) => text.split(results).join('/work/ui-check-results/my-app/2026-12-04-1030').split(proj).join('/work/my-app').split(tmp).join('/work');
+  fs.writeFileSync(path.join(out, '指摘の一覧.json'), fix(fs.readFileSync(path.join(results, '指摘の一覧.json'), 'utf8')));
+  fs.writeFileSync(path.join(out, '指摘の一覧.md'), fix(fs.readFileSync(path.join(results, '指摘の一覧.md'), 'utf8')));
+  fs.writeFileSync(path.join(out, '調べ終わりの文.txt'), fix(shown.stdout));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

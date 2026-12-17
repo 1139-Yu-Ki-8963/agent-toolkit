@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧の中身を、一時フォルダのファイルから組み立て(buildModel)、一覧の Markdown(renderMd)と、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。write-list-md.mjs と write-list-files.mjs が読み込んで使う
+// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、一覧の Markdown(renderMd)と、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-list-md.mjs と write-list-files.mjs と write-list-json.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、画面のファイルと当てる節の組.json、DESIGN.mdの規則の一覧.json、外した指摘.json、勧める案.json、突き合わせた結果.json(調べ直しのとき)、測った値.json(あるとき)と、一覧の JSON を読む
+// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json、勧める案.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)を読む
 // 書くもの: なし
 // 終了コード: なし(読めないときは ListError を投げる)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BROWSER_MARK, listVersion } from './reply-mark.mjs';
-import { markFences, OTHER_RULE_STATUS } from './check-list-md.mjs';
+import { OTHER, NEW_FIXED, NEW_OTHER, SELECTABLE_LABELS, listVersion, listView } from './list-sarif.mjs';
+import { markFences } from './check-list-md.mjs';
+import { allRecords, readRecords } from './not-fix-records.mjs';
+import { SELECTION, readSelection } from './selection.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
@@ -17,8 +19,7 @@ export class ListError extends Error {}
 
 export const FIRST_NAME = '指摘の一覧';
 export const RECHECK_NAME = '調べ直しの結果';
-export const NEW_FIXED = '新しく出た(直しで書き換えた行)';
-export const NEW_OTHER = '新しく出た(書き換えていない行)';
+export { NEW_FIXED, NEW_OTHER };
 const WEIGHTS = ['直す', 'できれば直す'];
 const SCREEN_WHERE = ['画面', 'コードと画面'];
 // 開いたあとに出る部品の語(大文字と小文字を区別しない)。measure-screen.js は読み込み直後の画面だけを撮るので、この語が指す状態は写真と測った値に出ない。
@@ -40,7 +41,7 @@ function readJson(file, step, optional = false) {
   }
 }
 
-// 一時フォルダのファイルから、一覧の中身を組み立てる。
+// 一時フォルダのファイルと一覧の JSON(SARIF)から、一覧の中身を組み立てる。
 export function buildModel(tmp) {
   const input = readJson(path.join(tmp, '確定した入力.json'), 'step 2-3');
   const recheck = input.調べ直しか === '調べ直し';
@@ -53,24 +54,31 @@ export function buildModel(tmp) {
   } catch {
     throw new ListError(`${slash(listFile)} を読めない。step 8-1 で書いたかを確かめる`);
   }
-  let list;
+  let sarif;
   try {
-    list = JSON.parse(bytes.toString('utf8'));
+    sarif = JSON.parse(bytes.toString('utf8'));
   } catch {
     throw new ListError(`${slash(listFile)} が JSON の形でない`);
   }
-  if (!Array.isArray(list)) throw new ListError(`${slash(listFile)} が配列でない`);
-  const pairs = readJson(path.join(tmp, '画面のファイルと当てる節の組.json'), 'step 5-2');
+  if (!sarif || !Array.isArray(sarif.runs) || !sarif.runs[0] || !Array.isArray(sarif.runs[0].results)) throw new ListError(`${slash(listFile)} が SARIF の形(runs[0].results の配列)でない`);
+  const run = sarif.runs[0];
   const design = readJson(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'step 4-2');
-  const dropped = readJson(path.join(tmp, '外した指摘.json'), 'step 6-7');
   const ranks = readJson(path.join(tmp, '勧める案.json'), 'step 8-2');
-  const compared = recheck ? readJson(path.join(tmp, '突き合わせた結果.json'), 'step 7-1') : null;
-  const measured = readJson(path.join(tmp, '測った値.json'), 'step 6-1', true) ?? [];
-  for (const [name, v] of [['画面のファイルと当てる節の組.json', pairs], ['外した指摘.json', dropped], ['勧める案.json', ranks]]) {
-    if (!Array.isArray(v)) throw new ListError(`${name} が配列でない`);
-  }
+  if (!Array.isArray(ranks)) throw new ListError('勧める案.json が配列でない');
   if (!design || !Array.isArray(design.rules)) throw new ListError('DESIGN.mdの規則の一覧.json が rules の配列を持たない');
-  return { input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), list, pairs, design, dropped, ranks, compared, measured: Array.isArray(measured) ? measured : [] };
+  const root = input.プロジェクトのフォルダ;
+  let records = [];
+  try { records = allRecords(readRecords(path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json'))); } catch { records = []; }
+  const p = run.properties;
+  // HTML が保存する記録は、今ある承認の後ろに新しい承認を足した全体にするため、今ある承認を HTML に持たせる。形に合わない記録は、持たせない
+  let approvals = [];
+  try { approvals = readSelection(path.join(dir, SELECTION)).承認; } catch { approvals = []; }
+  return {
+    approvals, input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design, ranks,
+    checkedFiles: p.照合した画面のファイル, passed: p.合格, unverified: p.画面で確かめていない規則.map((r) => `${r.規則の番号}: ${r.理由}`),
+    dropped: p.直し方の案を出せなかった箇所.map((d) => ({ rule_id: d.ruleId, file: d.file ?? '', line: d.line ?? 0, problem: d.problem, undefined_vars: d.undefined_vars })),
+    mismatches: p['DESIGN.md の形に合わない点'], gone: p.当たらなくなった直さない記録,
+  };
 }
 
 // ---- Markdown の部品 ----
@@ -210,7 +218,7 @@ function findingBlock(f, model, st) {
   const rule = `- DESIGN.md の規則: ${f.rule_id}(DESIGN.md の ${f.rule_line} 行目)「${safeProse(f.rule_quote)}」`;
   lines.push(rule);
   if (Array.isArray(f.related_rules) && f.related_rules.length > 0) {
-    const items = f.related_rules.map((r) => `${r.rule_id}(DESIGN.md の ${r.rule_line} 行目)「${safeProse(r.rule_quote)}」${r.problem ? `。問題: ${safeProse(r.problem)}` : ''}`);
+    const items = f.related_rules.map((r) => `${r.rule_id}(DESIGN.md の ${r.rule_line} 行目)「${safeProse(r.rule_quote)}」`);
     lines.push(`- 同じ直しで合う規則: ${items.join('、')}`);
   }
   if (Array.isArray(f.same_place_numbers) && f.same_place_numbers.length > 0) lines.push(`- 同じ箇所のほかの指摘: ${f.same_place_numbers.join('、')}`);
@@ -249,9 +257,9 @@ function decisionBlock(f, model, st) {
   return lines;
 }
 
-// 一覧の Markdown を作る。
+// 一覧の Markdown を作る。章の並びは、check-list-md.mjs の FIRST_CHAPTERS と RECHECK_CHAPTERS と同じ
 export function renderMd(model) {
-  const { input, recheck, list, pairs, design, dropped } = model;
+  const { input, recheck, list, design, dropped, checkedFiles } = model;
   const project = input.プロジェクトのフォルダ;
   const st = { codeNo: 0 };
   const L = [];
@@ -261,7 +269,6 @@ export function renderMd(model) {
   // 照合の入力
   const designPath = relProject(project, input['DESIGN.md のパス']);
   const urls = input['画面の URL の一覧'] ?? [];
-  const checkedFiles = pairs.map((p) => relProject(project, p.file));
   const prevVer = recheck && input['前の回の DESIGN.md の版'] && input['前の回の DESIGN.md の版'] !== input['DESIGN.md の版'] ? `(前の回の版: ${input['前の回の DESIGN.md の版']})` : '';
   const head1 = [
     `- プロジェクトのフォルダ: ${project}`,
@@ -275,58 +282,61 @@ export function renderMd(model) {
   if (recheck) head1.push(`- 直した画面のファイル: ${joinList((input.直した画面のファイルの一覧 ?? []).map((p) => relProject(project, p)))}`, `- 前の回の一覧: ${input['前の回の一覧の json']}`);
   chapter('照合の入力', head1);
 
-  const pick = (name) => (model.compared?.[name] ?? []);
-  const newOnes = list.filter((f) => f.status === '新しく出た');
-  const newFixed = newOnes.filter((f) => f.fixed_line === true);
-  const newOther = newOnes.filter((f) => f.fixed_line !== true);
-  const rest = list.filter((f) => f.status === '残っている');
-  const other = list.filter((f) => f.status === OTHER_RULE_STATUS);
+  const of = (label) => list.filter((f) => f.display === label);
+  const newFixed = of(NEW_FIXED);
+  const newOther = of(NEW_OTHER);
+  const rest = of('残っている');
+  const other = of(OTHER);
+  const notFix = of('直さないと決めた');
 
   // 件数のまとめ
   if (recheck) {
     chapter('件数のまとめ', [
-      `- 直った: ${pick('fixed').length} 件`, `- 範囲の外: ${pick('out_of_range').length} 件`, `- 直さないと決めた: ${pick('not_fix').length} 件`, `- ${OTHER_RULE_STATUS}: ${other.length} 件`, `- 規則が消えた: ${pick('rule_removed').length} 件`,
-      `- ${NEW_FIXED}: ${newFixed.length} 件`, `- ${NEW_OTHER}: ${newOther.length} 件`, `- 残り: ${rest.length + newOnes.length} 件`,
+      `- 直った: ${of('直った').length} 件`, `- 範囲の外: ${of('範囲の外').length} 件`, `- 直さないと決めた: ${notFix.length} 件`, `- ${OTHER}: ${other.length} 件`, `- 規則が消えた: ${of('規則が消えた').length} 件`,
+      `- ${NEW_FIXED}: ${newFixed.length} 件`, `- ${NEW_OTHER}: ${newOther.length} 件`, `- 残り: ${rest.length + newFixed.length + newOther.length} 件`,
     ]);
   } else {
+    const shown = newOther;
     const order = [...new Set(design.rules.map((r) => r.section))];
-    const sections = [...new Set(list.map((f) => head(f.rule_id)))].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)));
+    const sections = [...new Set(shown.map((f) => head(f.rule_id)))].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)));
     chapter('件数のまとめ', [
-      ...WEIGHTS.map((w) => `- ${w}: ${list.filter((f) => f.weight === w).length} 件`),
-      ...sections.map((s) => `- DESIGN.md の節 ${s}: ${list.filter((f) => head(f.rule_id) === s).length} 件`),
+      ...WEIGHTS.map((w) => `- ${w}: ${shown.filter((f) => f.weight === w).length} 件`),
+      ...sections.map((s) => `- DESIGN.md の節 ${s}: ${shown.filter((f) => head(f.rule_id) === s).length} 件`),
     ]);
   }
 
   const blocks = (xs) => xs.flatMap((f, i) => [...(i > 0 ? [''] : []), ...findingBlock(f, model, st)]);
   const item = (f) => `- ${f.number}. ${inline(placeKey(f))} ${safeProse(f.rule_viewpoint)}`;
+  const otherLine = (f) => `- ${f.number}. ${inline(placeKey(f))} ${inline(oneLine(f.quote || placeKey(f)))} 今回: ${f.rule_id} / 前に直さないと決めた規則: ${f.not_fix_rule ?? 'なし'}(理由: ${safeProse(f.not_fix_reason ?? 'なし')})`;
+  const restLine = (f) => {
+    let t = item(f);
+    if (Array.isArray(f.related_rules) && f.related_rules.length > 0) t += `、同じ直しで合う規則: ${f.related_rules.map((r) => r.rule_id).join('、')}`;
+    if (f.note) t += `、${f.note}`;
+    return t;
+  };
   if (recheck) {
-    chapter('直った', pick('fixed').map(item));
-    chapter('範囲の外', pick('out_of_range').map((f) => `${item(f)}(今回照合していないファイルか URL)`));
-    chapter('直さないと決めた', pick('not_fix').map(item));
-    // 各行は、指摘の場所と引用、今回の規則、前に直さないと決めた規則と理由を持つ。
-    chapter(OTHER_RULE_STATUS, other.map((f) => `- ${f.number}. ${inline(placeKey(f))} ${inline(oneLine(f.quote))} 今回: ${f.rule_id} / 前に直さないと決めた規則: ${f.not_fix_rule}(理由: ${safeProse(f.not_fix_reason)})`));
-    chapter('規則が消えた', pick('rule_removed').map(item));
+    chapter('直った', of('直った').map(item));
+    chapter('範囲の外', of('範囲の外').map((f) => `${item(f)}(今回照合していないファイルか URL)`));
+    chapter('直さないと決めた', notFix.map(item));
+    chapter(OTHER, other.map(otherLine));
+    chapter('規則が消えた', of('規則が消えた').map(item));
     chapter(NEW_FIXED, blocks(newFixed));
     chapter(NEW_OTHER, blocks(newOther));
-    chapter('残っている', rest.map((f) => {
-      let t = item(f);
-      if (Array.isArray(f.related_rules) && f.related_rules.length > 0) t += `、同じ直しで合う規則: ${f.related_rules.map((r) => r.rule_id).join('、')}`;
-      if (Array.isArray(f.previous_numbers) && f.previous_numbers.length > 0) t += `、前の回の番号 ${f.previous_numbers.join('、')} をまとめた`;
-      if (f.split_from !== undefined) t += `、前の回の番号 ${f.split_from} から分かれた`;
-      if (f.not_found_again === true) t += '、直していないが、今回の照合では見つからなかった';
-      return t;
-    }));
+    chapter('残っている', rest.map(restLine));
   } else {
-    chapter('指摘', blocks(list));
+    chapter('指摘', blocks(newOther));
     const hasFinding = new Set(list.map((f) => f.file));
-    chapter('合格', checkedFiles.filter((f) => !hasFinding.has(f)).map((f) => `- ${f}`));
+    chapter('合格', model.passed.filter((f) => !hasFinding.has(f)).map((f) => `- ${f}`));
+    chapter('直さないと決めた', notFix.map(item));
+    chapter(OTHER, other.map(otherLine));
   }
 
-  const need = list.filter((f) => f.decision_needed === true && (!recheck || f.status === '残っている' || f.status === '新しく出た'));
+  const need = list.filter((f) => f.decision_needed === true && SELECTABLE_LABELS.has(f.display));
   chapter('決めてもらうこと', need.flatMap((f, i) => [...(i > 0 ? [''] : []), ...decisionBlock(f, model, st)]));
-  chapter('画面で確かめていない規則', unverifiedRules(model).map((t) => `- ${safeProse(t)}`));
+  chapter('画面で確かめていない規則', model.unverified.map((t) => `- ${safeProse(t)}`));
   chapter('直し方の案を出せなかった箇所', dropped.map((d) => `- ${d.rule_id} ${inline(`${d.file}:${d.line}`)} ${safeProse(d.problem)}${(d.undefined_vars ?? []).length > 0 ? `(案が書いた定義のない CSS の変数: ${d.undefined_vars.join('、')})` : ''}`));
-  chapter('DESIGN.md の形に合わない点', (design.mismatches ?? []).map((m) => `- ${safeProse(m)}`));
+  chapter('DESIGN.md の形に合わない点', model.mismatches.map((m) => `- ${safeProse(m)}`));
+  chapter('当たらなくなった直さない記録', model.gone.map((r) => `- ${r.指摘の番号}. ${r.ファイル ? `${inline(`${r.ファイル}:${r.行 ?? 0}`)} ` : ''}${inline(oneLine(r.引用))} 規則: ${r.規則}(理由: ${safeProse(r.理由)}、決めた日: ${r.決めた日})`));
   return `${L.join('\n')}\n`;
 }
 
@@ -429,8 +439,8 @@ select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;
 // 画面「直す指摘を選ぶ」を動かすスクリプト。テンプレートの文字列の中で改行を書くときは '\\n' と書く(出力に \n の 2 文字が残るように)。
 const APP = `
 (function () {
-${BROWSER_MARK}
 var data = JSON.parse(document.getElementById('data').textContent);
+var approvals = data.approvals.slice();
 var panes = document.querySelectorAll('main section');
 var links = document.querySelectorAll('nav a');
 function route() {
@@ -480,18 +490,19 @@ data.findings.forEach(function (f) {
 });
 function msg(text, bad) { var m = document.getElementById('msg'); m.textContent = text; m.className = bad ? 'err' : ''; }
 function collect() {
-  var fix = [], skip = [], plans = {}, errs = [];
+  var fix = [], skip = [], errs = [];
   data.findings.forEach(function (f) {
     var picked = document.querySelector('input[name="d' + f.number + '"]:checked');
     if (picked && picked.value === 'skip') {
       var reason = document.getElementById('r' + f.number).value.replace(/[(\\uFF08]/g, '\\u300C').replace(/[)\\uFF09]/g, '\\u300D').replace(/\\s+/g, ' ').trim();
       if (reason === '') errs.push(f.number); else skip.push({ number: f.number, reason: reason });
     } else {
-      fix.push(f.number);
-      if (f.decision_needed) plans[f.number] = Number(document.getElementById('p' + f.number).value);
+      var item = { number: f.number };
+      if (f.decision_needed) item.plan = Number(document.getElementById('p' + f.number).value);
+      fix.push(item);
     }
   });
-  return { fix: fix, skip: skip, plans: plans, errs: errs };
+  return { fix: fix, skip: skip, errs: errs };
 }
 function download(text) {
   var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: '直す指摘の選択.json' });
@@ -501,9 +512,14 @@ function download(text) {
 document.getElementById('save').addEventListener('click', function () {
   var c = collect();
   if (c.errs.length > 0) { msg('直さない指摘 ' + c.errs.join('、') + ' の理由が空です。理由を書いてください。', true); return; }
-  c.fix.sort(function (a, b) { return a - b; });
-  var nums = c.skip.map(function (s) { return s.number; });
-  var out = { '一覧': data.listName, '一覧の版': data.listVersion, fix: c.fix, skip: c.skip, plans: c.plans, '確かめの印': fnv(selectionKey(c.fix, nums, c.plans)) };
+  c.fix.sort(function (a, b) { return a.number - b.number; });
+  var d = new Date();
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  var day = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  // 承認の記録は追記だけなので、今ある承認と、このページで保存した承認の後ろに、新しい承認を足した全体を書く
+  var added = { '一覧': data.listName, '一覧の版': data.listVersion, '承認した日': day, fix: c.fix, skip: c.skip };
+  if (!approvals.length || JSON.stringify(approvals[approvals.length - 1]) !== JSON.stringify(added)) approvals.push(added);
+  var out = { '承認': approvals };
   var text = JSON.stringify(out, null, 2) + '\\n';
   window.selectionText = text;
   if (window.showSaveFilePicker) {
@@ -546,13 +562,13 @@ export function renderHtml(model, md = renderMd(model)) {
       panes.push(`<section id="${id}-${b.number}"><h2>${esc(c.name)}</h2><h3>${inlineHtml(`${b.number}. ${b.title}`)}</h3>${linesHtml(b.lines)}</section>`);
     });
   });
-  // 画面「直す指摘を選ぶ」には、直さないと決めた箇所への、別の決まりの指摘を出さない(残っている指摘と新しく出た指摘と、最初の照合の指摘だけ)。
-  const findings = list.filter((f) => f.status !== OTHER_RULE_STATUS).map((f) => {
+  // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
+  const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
     const rank = ranks.find((r) => r.number === f.number);
     return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: oneLine(f.problem), decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: rank ? rank.recommended : 1 };
   });
-  const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, findings }).replace(/</g, '\\u003c');
-  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${list.length === 0 ? '<p>指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;
+  const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
+  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;
   const nav = menu.map((m) => `<a href="#${m.id}"${m.sub ? ' data-sub="1"' : ''}>${esc(m.title)}</a>`).join('');
   return `<!doctype html>
 <html lang="ja">

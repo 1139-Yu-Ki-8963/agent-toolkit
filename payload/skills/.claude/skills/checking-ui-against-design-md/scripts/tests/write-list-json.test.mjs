@@ -1,51 +1,102 @@
 #!/usr/bin/env node
-// 目的: write-list-json.mjs が、first でまとめた指摘の配列をそのまま写し、recheck で残っている指摘と新しく出た指摘を番号の順に並べて書くことと、形の違う入力と呼び出しの誤りで止まることを確かめる
+// 目的: write-list-json.mjs が、突き合わせた結果から、指摘の一覧.json(調べ直しは調べ直しの結果.json)を SARIF 2.1.0 の形で最終の置き場に直接書き、書いた直後に共通の確かめと引用の確かめで確かめることと、確かめに合わないときは書いたファイルを消して終了コード 1 で止まること、表示用の指摘の配列を一時フォルダに書くこと、呼び出しの誤りが終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-list-json.mjs
+// 読むもの: 1 つ上の write-list-json.mjs、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { world, round, finding, checkAndWrite, run, readJson } from './helper.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-list-json.mjs');
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-list-json-'));
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
-const w = (n, v) => { const p = path.join(tmp, n); fs.writeFileSync(p, JSON.stringify(v)); return p; };
-const read = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+const worlds = [];
+after(() => worlds.forEach((w) => w.cleanup()));
+const mk = () => { const w = world('write-list-json'); worlds.push(w); return w; };
+const TWO_LINES = /\n?理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
-test('first は配列をそのまま写し、0 件は空の配列', () => {
-  const to = path.join(tmp, '指摘の一覧.json');
-  assert.equal(run('first', w('m.json', [{ number: 2 }, { number: 1 }]), to).status, 0);
-  assert.deepEqual(read(to), [{ number: 2 }, { number: 1 }]);
-  assert.equal(run('first', w('e.json', []), to).status, 0);
-  assert.deepEqual(read(to), []);
+test('最初の照合は、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が照合の入力を持つ', () => {
+  const w = mk();
+  const r = round(w, { pairs: ['a.css', 'b.css'] });
+  const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^書いた: .*指摘の一覧\.json\(1 件\)\n$/);
+  const sarif = readJson(r.listFile);
+  assert.equal(sarif.version, '2.1.0');
+  const res = sarif.runs[0].results[0];
+  assert.equal(res.ruleId, 'Colors-01');
+  assert.equal(res.locations[0].physicalLocation.artifactLocation.uri, 'a.css');
+  assert.equal(res.locations[0].physicalLocation.region.startLine, 3);
+  assert.match(res.partialFingerprints['fileQuote/v1'], /^fileQuote\/v1:[0-9a-f]{32}$/);
+  const p = sarif.runs[0].properties;
+  assert.equal(p.回, 1);
+  assert.deepEqual(p.合格, ['b.css']);
+  assert.deepEqual(sarif.runs[0].tool.driver.rules.map((x) => x.id), ['Colors-01']);
+  const view = readJson(path.join(r.tmp, '一覧の指摘.json'));
+  assert.equal(view[0].file, 'a.css');
+  assert.equal(view[0].quote, 'x3: v3;');
+  assert.equal(view[0].display, '新しく出た(書き換えていない行)');
 });
 
-test('recheck は残っている指摘と新しく出た指摘を番号の順に並べる', () => {
-  const to = path.join(tmp, '調べ直しの結果.json');
-  assert.equal(run('recheck', w('c.json', { remaining: [{ number: 3 }], new: [{ number: 1 }], fixed: [{ number: 2 }] }), to).status, 0);
-  assert.deepEqual(read(to).map((x) => x.number), [1, 3]);
+test('調べ直しは、調べ直しの結果.json を書き、回と前の回の一覧を持つ', () => {
+  const w = mk();
+  checkAndWrite(w, round(w), [finding(w, 'Colors-01', 3)]);
+  const r2 = round(w, { recheck: true });
+  assert.equal(checkAndWrite(w, r2, [finding(w, 'Colors-01', 3)]).status, 0);
+  const p = readJson(path.join(w.results, '調べ直し-2', '調べ直しの結果.json')).runs[0].properties;
+  assert.equal(p.回, 2);
+  assert.equal(p.前の回の一覧, path.join(w.results, '指摘の一覧.json').split(path.sep).join('/'));
 });
 
-test('recheck は、直さないと決めた箇所への別の決まりの指摘も、番号の順に並べて書き、キーがない結果でも書ける', () => {
-  const to = path.join(tmp, '調べ直しの結果.json');
-  const other = { number: 2, status: '直さないと決めた箇所への、別の決まりの指摘', not_fix_rule: 'Layout-30' };
-  assert.equal(run('recheck', w('c2.json', { remaining: [{ number: 3 }], new: [{ number: 1 }], not_fix_other_rule: [other] }), to).status, 0);
-  assert.deepEqual(read(to).map((x) => x.number), [1, 2, 3]);
-  assert.equal(read(to)[1].not_fix_rule, 'Layout-30');
+test('指摘が 0 件なら、results が空の配列の一覧を書く', () => {
+  const w = mk();
+  const r = round(w);
+  assert.equal(checkAndWrite(w, r, []).status, 0);
+  assert.deepEqual(readJson(r.listFile).runs[0].results, []);
 });
 
-test('形の違う入力は 1、呼び出しの誤りは 2 で、標準エラーに 2 行', () => {
-  let r = run('recheck', w('bad.json', []), path.join(tmp, 'x.json'));
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
-  r = run('other', 'a', 'b');
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+test('推し量ったファイルの画面の指摘は、行が引用と合わなくても書け、引用のない画面の指摘も書ける', () => {
+  const w = mk();
+  const r = round(w, { urls: ['http://localhost:3000/'] });
+  const screen = { width: [375], photo: ['p.png'], selector: '.b', url: 'http://localhost:3000/', file_guessed: true, checked_by: ['measure'] };
+  const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3, { ...screen, line: 9 }), finding(w, 'Colors-02', 5, { ...screen, file_guessed: false, selector: '.c', quote: '', fix_before: '', line: 0, file: '' })]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(readJson(r.listFile).runs[0].results.length, 2);
+});
+
+test('引用がそのファイルのその行にない一覧は、書いたファイルを消し、終了コード 1 と外れの行と標準エラーの 2 行で止まる', () => {
+  const w = mk();
+  const r = round(w);
+  assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);
+  fs.rmSync(r.listFile);
+  const compared = readJson(path.join(r.tmp, '突き合わせた結果.json'));
+  compared.results[0].locations[0].physicalLocation.region.snippet.text = 'ない引用;';
+  fs.writeFileSync(path.join(r.tmp, '突き合わせた結果.json'), JSON.stringify(compared));
+  const x = run('write-list-json.mjs', r.tmp);
+  assert.equal(x.status, 1);
+  assert.match(x.stderr, /に引用がない。直し方: 行の番号か引用を直す/);
+  assert.match(x.stderr, TWO_LINES);
+  assert.equal(fs.existsSync(r.listFile), false);
+});
+
+test('形に合わない一覧(必須の欄がない)は、終了コード 1 で止まり、欄の場所を標準エラーに出す', () => {
+  const w = mk();
+  const r = round(w);
+  checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
+  fs.rmSync(r.listFile);
+  const compared = readJson(path.join(r.tmp, '突き合わせた結果.json'));
+  delete compared.results[0].properties.number;
+  fs.writeFileSync(path.join(r.tmp, '突き合わせた結果.json'), JSON.stringify(compared));
+  const x = run('write-list-json.mjs', r.tmp);
+  assert.equal(x.status, 1);
+  assert.match(x.stderr, /\/runs\/0\/results\/0\/properties\/number: 必須の欄がない/);
+});
+
+test('一時フォルダのファイルが読めないときと引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
+  const w = mk();
+  const r = round(w);
+  assert.equal(run('write-list-json.mjs', r.tmp).status, 2);
+  const x = run('write-list-json.mjs');
+  assert.equal(x.status, 2);
+  assert.match(x.stderr, TWO_LINES);
 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を、部品の候補 1 件を人が認めた流れまで通して作って見本にする(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: 同じフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、check-component-candidates.mjs、add-components.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
-// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input は、標準のタグにないので自動で集まる)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、.gitignore、<見本のフォルダ>/完了の報告.txt
+// 読むもの: 同じフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、check-component-candidates.mjs、write-choice.mjs、add-components.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
+// 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input は、標準のタグにないので自動で集まる)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、部品の候補の選択.json、.gitignore、<見本のフォルダ>/完了の報告.txt
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を作れなかった。2 は引数の誤り
 import fs from 'node:fs';
 import os from 'node:os';
@@ -136,7 +136,7 @@ function main(argv) {
   const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-sample-'));
   try {
     fs.writeFileSync(path.join(work, '部品の候補.json'), JSON.stringify(CANDIDATES));
-    for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00'], ['check-component-candidates.mjs', path.join(work, '部品の候補.json'), project, out], ['add-components.mjs', out, path.join(work, '確かめた部品の候補.json'), '1'], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
+    for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], ['check-component-candidates.mjs', path.join(work, '部品の候補.json'), project, out], ['write-choice.mjs', path.join(work, '確かめた部品の候補.json'), out, 'すべて入れる'], ['add-components.mjs', out, path.join(work, '確かめた部品の候補.json')], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
       const r = run(name, ...a);
       if (r.status !== 0) { console.error(r.stderr); return 1; }
     }

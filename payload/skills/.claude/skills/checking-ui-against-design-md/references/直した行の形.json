@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直した行.json の形",
+  "description": "write-fixes.mjs が、1 件以上書いたときに、指摘の一覧のフォルダへ書く。target は、直す対象の一覧の JSON(回の数が最も大きい 調べ直し-<回>/調べ直しの結果.json、なければ 指摘の一覧.json)の絶対パス。fixed_numbers は、書いた直しの指摘の properties.number を、重なりを除いて小さい順に並べたもの。lines は、直した後の中身での行の番号の範囲 [始め, 終わり]。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target",
+    "fixed_numbers",
+    "files"
+  ],
+  "properties": {
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^/"
+    },
+    "fixed_numbers": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "file",
+          "lines"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^/"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 1
+          }
+        }
+      }
+    }
+  }
+}

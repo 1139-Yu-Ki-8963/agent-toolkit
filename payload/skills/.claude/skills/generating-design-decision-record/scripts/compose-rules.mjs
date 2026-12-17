@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coverage, problems } from './check-extracted-rules.mjs';
+import { FORMS, shapeLines } from './check-data.mjs';
 import { CANDIDATES_NAME, CHOICE, REMAKE, SELECTION_NAME, readClasses, redoText, rejectedOf, selectionProblems } from './choices.mjs';
 
 // 組み立てた結果と、値の外れた箇所を返す。重複の文は、前の文の振り分けと値を写す。食い違う組で採らなかった文は、入れなかった決まりにする。
@@ -17,11 +18,6 @@ export function compose(candidates, sel, classes, values) {
   const results = new Map();
   const out = [];
   const used = new Set();
-  for (const [doc, list] of classes) {
-    const v = values.get(doc) ?? {};
-    for (const k of ['規則', 'トークンの定義', 'Overview の文']) if (!Array.isArray(v[k])) out.push(`values-${doc}.json の欄「${k}」が配列でない`);
-  }
-  if (out.length) return { results, problems: out };
   for (const [doc, list] of classes) {
     const v = values.get(doc);
     const result = { 規則: [], 入れなかった決まり: [], 食い違う決まりの組: [], 決まりでない: [], トークンの定義: v.トークンの定義, 'Overview の文': v['Overview の文'] };
@@ -75,13 +71,15 @@ function main(argv) {
     candidates = read(path.join(tmp, CANDIDATES_NAME));
     sel = read(path.join(resultDir, SELECTION_NAME));
     classes = readClasses(tmp);
-    // 値の JSON は実行者が書くので、読めないときは、中止でなく値の誤り(終了コード 1)にする。
-    values = new Map([...classes.keys()].map((n) => { try { return [n, read(path.join(tmp, `values-${n}.json`))]; } catch { return [n, null]; } }));
     docs =new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `rule-${n}.json`))]));
   } catch (e) {
     return stop(2, `組み立てる元の JSON を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE);
   }
   if (selectionProblems(candidates, sel).length) return stop(2, '決定の選択が、決定の候補と合わない。', REMAKE);
+  // 値の JSON は実行者が書くので、形のファイルで確かめ、読めないか形が違うときは、中止でなく値の誤り(終了コード 1)にする。
+  const shape = [...classes.keys()].flatMap((n) => shapeLines(FORMS.values, path.join(tmp, `values-${n}.json`)).map((l) => `values-${n}.json の ${l}`));
+  if (shape.length) return stop(1, `規則にする文の値が、形のファイルと合わない(${shape.slice(0, 10).join('。')})。`, 'values-<番号>.json を、標準エラーの直し方のとおりに直して、もう一度実行する。');
+  values = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `values-${n}.json`))]));
   const { results, problems: found } = compose(candidates, sel, classes, values);
   if (!found.length) for (const [n, r] of results) {
     let p = problems(r, docs.get(n));

@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+// 目的: 今の回のまとめた指摘から SARIF の結果を作り、前の回の指摘の一覧と指紋(fileQuote/v1)で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との照合(なし、直さないと決めた、別の決まりの指摘)を付け、番号を付ける。最初の照合は、前の回がないので、すべて新しく出たになる。前の回にあって今回ない結果(なくなった)は、前の回の写しを残し、範囲の外(今回照合していないファイルか URL)、規則が消えた(今の DESIGN.md にない規則)、直した記録にある(直した行.json の fixed_numbers にある)の印を付ける。直さないと決めた箇所の一覧の記録のうち、今の回で当たらなくなったもの(引用が今のファイルにない)を、報告用に出す。fingerprint.mjs の compare は、なくなった指紋と古い記録を決めるのに使い、規則か重さが変わったかは、compare が持たない結果ごとの突き合わせなので、この部品が決める
+// 引数: "<一時フォルダのパス>"
+// 読むもの: <一時フォルダのパス>/確定した入力.json、まとめた指摘.json、DESIGN.mdの規則の一覧.json、画面のファイルと当てる節の組.json、前の回の一覧の JSON(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ)、前の回の一覧と同じフォルダか結果のフォルダの 直した行.json(あるときだけ)、結果のフォルダの下のすべての回の一覧(番号の最大値を見る)
+// 書くもの: <一時フォルダのパス>/突き合わせた結果.json({results, rules, 当たらなくなった直さない記録, 件数})と、fingerprint.mjs の compare に渡す一時ファイル 3 つ。標準出力の最後の行に件数の JSON({fixed, out_of_range, not_fix, not_fix_other_rule, rule_removed, new, new_on_fixed_lines, new_on_other_lines, remaining, remaining_count})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は正常。1 は前の回の一覧か直さないと決めた箇所の一覧が形に合わない。2 は呼び出しの誤りか、読めないファイル
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compare as fingerprintCompare } from './fingerprint.mjs';
+import { displayOf, relUri, resultFromFinding, rulesOfFinding, NEW_FIXED, NEW_OTHER, OTHER } from './list-sarif.mjs';
+import { allRecords, compareInput, goneRecords, readRecords } from './not-fix-records.mjs';
+import { checkListJson } from './check-list-json.mjs';
+import { run as checkShape } from './check-shape.mjs';
+
+class Stop extends Error {
+  constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
+}
+const slash = (p) => String(p).split(path.sep).join('/');
+const readJson = (file, step) => {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+    throw new Stop(2, `${slash(file)} を読めない(${e.code ?? 'JSON の形でない'})。`, `${step} で書いたかを確かめてから、もう一度実行する。`);
+  }
+};
+const ids = (res) => [res.ruleId, ...(res.properties.related_rules ?? [])];
+const FIXED_SHAPE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '直した行の形.json');
+
+// 直した行.json を、前の回の一覧と同じフォルダか結果のフォルダから読む。target が前の回の一覧の JSON と同じものだけを使う
+export function readFixedRecord(previousFile, resultsDir, root) {
+  const dirs = [...new Set([path.dirname(path.resolve(previousFile)), path.resolve(resultsDir)])];
+  for (const d of dirs) {
+    const file = path.join(d, '直した行.json');
+    if (!fs.existsSync(file)) continue;
+    // 読む直前に、共通の確かめで形を確かめる。形に合わないときは、止める
+    const shape = checkShape(FIXED_SHAPE, file);
+    if (shape.code !== 0) throw new Stop(1, `${slash(file)} が直した行の形に合わない(${shape.lines.slice(0, 3).join(' / ')})。`, 'fixing-ui-against-design-md が書いた直した行.json か確かめ、壊れていれば消してから、もう一度実行する。');
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!rec || typeof rec.target !== 'string' || path.resolve(rec.target) !== path.resolve(previousFile)) continue;
+    const files = (Array.isArray(rec.files) ? rec.files : []).map((x) => ({ file: relUri(x.file || x.path || '', root), lines: Array.isArray(x.lines) ? x.lines : [] }));
+    return { numbers: new Set(Array.isArray(rec.fixed_numbers) ? rec.fixed_numbers : []), files };
+  }
+  return null;
+}
+
+// どの回の一覧の番号とも重ならない番号を付けるため、結果のフォルダの下のすべての回の番号の最大値を出す
+export function maxNumber(resultsDir, extra = []) {
+  let max = Math.max(0, ...extra);
+  const files = [path.join(resultsDir, '指摘の一覧.json')];
+  for (const d of fs.existsSync(resultsDir) ? fs.readdirSync(resultsDir) : []) if (/^調べ直し-\d+$/.test(d)) files.push(path.join(resultsDir, d, '調べ直しの結果.json'));
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    try {
+      const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const nums = Array.isArray(j) ? j.map((x) => x.number) : (j.runs?.[0]?.results ?? []).map((r) => r.properties?.number);
+      max = Math.max(max, ...nums.filter(Number.isInteger));
+    } catch { /* 読めない一覧は、番号を数えない */ }
+  }
+  return max;
+}
+
+// 画面の指摘の突き合わせの材料(file のない画面の指摘は、直した行と重ならない)
+const onFixedLines = (f, record) => {
+  if (!record || !f.file) return false;
+  const end = f.line_end ?? f.line;
+  return record.files.some((x) => x.file === f.file && x.lines.some(([a, b]) => f.line <= b && a <= end));
+};
+
+// 今の回のまとめた指摘と前の回の SARIF を突き合わせる。env は、読んだ入力
+export function compareRounds(env) {
+  const { findings, previous, records, design, checked, urls, root, fixedRecord, tmp, resultsDir } = env;
+  const cur = findings.map((f) => ({ f, res: resultFromFinding(f, root) }));
+  const prevAll = previous ? previous.runs[0].results : [];
+  // 前の回で既になくなった結果は、前の回の写しなので、突き合わせの相手にしない
+  const prevResults = prevAll.filter((r) => r.properties['前の回との比較'] !== 'なくなった');
+  const fp = (r) => r.partialFingerprints['fileQuote/v1'];
+  const slim = (r) => ({ ruleId: r.ruleId, level: r.level, partialFingerprints: r.partialFingerprints });
+  const wrap = (rs) => ({ version: '2.1.0', runs: [{ results: rs.map(slim) }] });
+  const paths = { prev: path.join(tmp, '比べる前の回.json'), cur: path.join(tmp, '比べる今の回.json'), rec: path.join(tmp, '比べる直さない記録.json') };
+  fs.writeFileSync(paths.prev, JSON.stringify(wrap(prevResults)));
+  fs.writeFileSync(paths.cur, JSON.stringify(wrap(cur.map((c) => c.res))));
+  compareInput(records, paths.rec);
+  // compare は、今の回の指紋に当たらなかった記録(古い記録)を決めるのに使う。結果ごとの比べる状態は、規則と重さが同じかを、このあとの突き合わせで決める
+  let cmp;
+  try { cmp = fingerprintCompare(paths.prev, paths.cur, paths.rec); } catch (e) { throw new Stop(1, `指紋の突き合わせが止まった(${e.message})。`, '前の回の一覧と直さないと決めた箇所の一覧を確かめてから、もう一度実行する。'); }
+
+  const recByFp = new Map();
+  for (const r of allRecords(records)) recByFp.set(r.指紋, [...(recByFp.get(r.指紋) ?? []), r.規則]);
+  const matchRecord = (res) => {
+    const rules = recByFp.get(fp(res));
+    if (!rules) return 'なし';
+    return rules.includes(res.ruleId) ? '直さないと決めた' : '別の決まりの指摘';
+  };
+
+  const used = new Set();
+  const matched = cur.map(({ res }) => {
+    const cands = prevResults.filter((p) => !used.has(p) && fp(p) === fp(res));
+    const hit = cands.find((p) => p.ruleId === res.ruleId) ?? cands[0] ?? null;
+    if (hit) used.add(hit);
+    return hit;
+  });
+  const gone = prevResults.filter((p) => !used.has(p));
+
+  let next = maxNumber(resultsDir, prevAll.map((r) => r.properties.number));
+  const renumber = new Map();
+  const results = [];
+  const newFixed = [];
+  const newOther = [];
+  cur.forEach(({ f, res }, i) => {
+    const old = matched[i];
+    const p = res.properties;
+    p.number = old ? old.properties.number : ++next;
+    renumber.set(f.number, p.number);
+    p['前の回との比較'] = !old ? '新しく出た' : old.ruleId === res.ruleId && old.level === res.level ? '変わらない' : '変わった';
+    if (old) p['前の回の番号'] = old.properties.number;
+    p['直さない記録との照合'] = matchRecord(res);
+    if (previous) {
+      const onFixed = p['前の回との比較'] === '新しく出た' && onFixedLines(f, fixedRecord);
+      if (p['前の回との比較'] === '新しく出た') p['直しで書き換えた行'] = onFixed;
+      if (onFixed) newFixed.push(p.number); else if (p['前の回との比較'] === '新しく出た') newOther.push(p.number);
+    }
+    results.push(res);
+  });
+  // same_place_numbers は、今の回のまとめの番号を指すので、付け直した番号に置き換える
+  for (const res of results) {
+    const same = (res.properties.same_place_numbers ?? []).map((n) => renumber.get(n)).filter((n) => n !== undefined);
+    if (same.length > 0) res.properties.same_place_numbers = same; else delete res.properties.same_place_numbers;
+  }
+  for (const old of gone) {
+    const copy = JSON.parse(JSON.stringify(old));
+    const p = copy.properties;
+    p['前の回との比較'] = 'なくなった';
+    p['直さない記録との照合'] = matchRecord(copy);
+    delete p.same_place_numbers;
+    delete p['直しで書き換えた行'];
+    if (!ids(copy).some((id) => design.has(id))) p.規則が消えた = true;
+    const loc = copy.locations?.[0]?.physicalLocation;
+    const inRange = p.画面 ? urls.includes(p.画面.url) : loc ? checked.has(relUri(loc.artifactLocation.uri, root)) : true;
+    if (!inRange) p.範囲の外 = true;
+    if (fixedRecord?.numbers.has(p.number)) p.直した記録にある = true;
+    results.push(copy);
+  }
+  results.sort((a, b) => a.properties.number - b.properties.number);
+
+  // 規則の表は、今の回の指摘の規則と、前の回の写しの規則を並べる(同じ番号は、今の回の値を使う)
+  const rules = new Map();
+  for (const x of previous ? previous.runs[0].tool.driver.rules : []) rules.set(x.id, x);
+  for (const { f } of cur) for (const r of rulesOfFinding(f)) rules.set(r.id, r);
+  const used2 = new Set(results.flatMap(ids));
+  const ruleList = [...rules.values()].filter((r) => used2.has(r.id));
+
+  const stale = cmp.古い記録;
+  const goneRecs = goneRecords(records, stale, { root, checked });
+  const label = (r) => displayOf(r.properties).label;
+  const by = (name) => results.filter((r) => label(r) === name).map((r) => r.properties.number);
+  const counts = {
+    fixed: by('直った'), out_of_range: by('範囲の外'), not_fix: by('直さないと決めた'), not_fix_other_rule: by(OTHER), rule_removed: by('規則が消えた'),
+    new: [...by(NEW_FIXED), ...by(NEW_OTHER)].sort((a, b) => a - b), new_on_fixed_lines: by(NEW_FIXED), new_on_other_lines: by(NEW_OTHER),
+    remaining: by('残っている'),
+  };
+  counts.remaining_count = counts.remaining.length + counts.new.length;
+  return { results, rules: ruleList, 当たらなくなった直さない記録: goneRecs, 件数: counts };
+}
+
+function main(argv) {
+  try {
+    const [tmp, ...rest] = argv;
+    if (!tmp || rest.length > 0) throw new Stop(2, '一時フォルダのパスを 1 つだけ渡していない。', 'node "<SKILL.md があるフォルダ>/scripts/compare-findings.mjs" "<一時フォルダのパス>" の形で、もう一度実行する。');
+    const input = readJson(path.join(tmp, '確定した入力.json'), 'step 2-3');
+    const root = path.resolve(input.プロジェクトのフォルダ);
+    const findings = readJson(path.join(tmp, 'まとめた指摘.json'), 'step 6-7');
+    const designRules = readJson(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'step 4-2');
+    const pairs = readJson(path.join(tmp, '画面のファイルと当てる節の組.json'), 'step 5-2');
+    const recheck = input.調べ直しか === '調べ直し';
+    let previous = null;
+    let fixedRecord = null;
+    if (recheck) {
+      const prevFile = input['前の回の一覧の json'];
+      const r = checkListJson(prevFile, input['DESIGN.md のパス'], root, { links: false, quotes: false });
+      if (r.code !== 0) throw new Stop(r.code === 2 ? 2 : 1, `前の回の一覧 ${slash(prevFile)} が指摘の一覧の形に合わない(${r.lines.slice(0, 3).join(' / ')})。`, '前の回の一覧のファイルを確かめ、このスキルの前の版が書いた一覧なら、最初の照合からやり直す。');
+      previous = JSON.parse(fs.readFileSync(prevFile, 'utf8'));
+      fixedRecord = readFixedRecord(prevFile, input.結果のフォルダ, root);
+    }
+    let records;
+    try { records = readRecords(path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json')); } catch (e) {
+      throw new Stop(1, `${e.message}。`, '直さないと決めた箇所の一覧.json が前の版の形(配列)なら、消してから、もう一度実行する。');
+    }
+    const env = {
+      findings, previous, records, fixedRecord, tmp, root,
+      design: new Set(designRules.rules.map((r) => r.id)),
+      checked: new Set(pairs.map((p) => relUri(p.file, root))),
+      urls: input['画面の URL の一覧'] ?? [],
+      resultsDir: input.結果のフォルダ,
+    };
+    const out = compareRounds(env);
+    fs.writeFileSync(path.join(tmp, '突き合わせた結果.json'), JSON.stringify(out, null, 2));
+    process.stdout.write(`${JSON.stringify(out.件数)}\n`);
+    return 0;
+  } catch (e) {
+    if (!(e instanceof Stop)) throw e;
+    process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
+    return e.code;
+  }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));

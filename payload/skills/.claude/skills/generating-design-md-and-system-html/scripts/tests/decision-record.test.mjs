@@ -10,8 +10,8 @@ import { parseRecord, PREFIXES, recordProblems, renderRecord, renderRule } from 
 
 // 決定の記録の元のデータ。逆引用符を持つトークンの値と、2 つのファイルを持つルールの文書(ファイルを持つ出典)を含む。
 const data = () => ({
-  values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueId: 'V001', evidence: { file: 'a.css', line: 2, quote: '.a{}' }, count: 3, date: '2026-01-01' }],
-  parts: [{ id: 'D2', tag: 'th', group: 'G003', builds: [{ build: 'th[type=text].cell', tag: 'th', attr: 'text', classes: ['cell'], kind: '基本', moved: false }, { build: 'th.old', tag: 'th', attr: null, classes: ['old'], kind: '使わない', moved: true }], evidence: null, date: '2026-01-01' }],
+  values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', contentId: 'v-0000000000000001', evidence: { file: 'a.css', line: 2, quote: '.a{}' }, count: 3, date: '2026-01-01' }],
+  parts: [{ id: 'D2', tag: 'th', groupContentId: 'g-0000000000000003', group: 'g-0000000000000003', builds: [{ build: 'th[type=text].cell', tag: 'th', attr: 'text', classes: ['cell'], kind: '基本', moved: false, contentId: 'p-0000000000000001' }, { build: 'th.old', tag: 'th', attr: null, classes: ['old'], kind: '使わない', moved: true, contentId: 'p-0000000000000002' }], evidence: null, date: '2026-01-01' }],
   project: { name: '見本の店', description: '見本の説明', overview: [{ source: 'S1', file: '', text: 'ボタンは、見つけやすくします。' }] },
   sources: [
     { id: 'S1', title: 'ボタン', location: 'docs/button.md', version: 'abc', state: '新規' },
@@ -27,7 +27,6 @@ const data = () => ({
   excluded: [{ source: 'S1', file: 'a/b.md', line: 5, quote: '文書は四半期ごとに更新する。', reason: '8 個の節のどれにも当たらない' }],
   template: { state: '使う', source: 'S1', location: 'https://example.com/x.zip', version: 'abc' },
   max: { Colors: 3, Components: 1 },
-  extra: { メモ: '残す文' },
 });
 const text = (edit = (j) => j) => `${JSON.stringify(edit(JSON.parse(renderRecord(data()))), null, 2)}\n`;
 
@@ -37,7 +36,7 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   const rec = parseRecord(t);
   assert.deepEqual(rec.problems, []);
   const d = data();
-  assert.deepEqual(Object.keys(JSON.parse(t)), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大', 'メモ']);
+  assert.deepEqual(Object.keys(JSON.parse(t)), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大']);
   assert.deepEqual(rec.values, d.values);
   assert.deepEqual(rec.parts, d.parts);
   assert.deepEqual(rec.project, d.project);
@@ -50,7 +49,6 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   assert.deepEqual(rec.excluded, d.excluded);
   assert.deepEqual(rec.template, d.template);
   assert.deepEqual(rec.max, Object.fromEntries(PREFIXES.map((p) => [p, d.max[p] ?? 0])));
-  assert.deepEqual(rec.extra, { メモ: '残す文' });
   assert.deepEqual(recordProblems(rec), []);
 });
 
@@ -63,13 +61,14 @@ test('ルールの文書の文は、規則の出典の文書の id、ファイ�
   assert.equal(j.規則[0].見出し, 'Colors-03');
   assert.equal(j.部品[0].作り[0].種類の属性, 'text');
   assert.equal(j.部品[0].作り[1].種類の属性, null);
-  assert.equal(j.値[0]['値の id'], 'V001');
+  assert.equal(j.値[0].値の内容の番号, 'v-0000000000000001');
+  assert.equal(j.部品[0].まとまりの内容の番号, 'g-0000000000000003');
+  assert.equal(j.部品[0].作り[0].部品の内容の番号, 'p-0000000000000001');
 });
 
 test('旧い形の Markdown や JSON でない文字列は、読めない食い違いに挙げる', () => {
   assert.ok(parseRecord('# DESIGN.mdの決定の記録\n\n## 値\n').problems[0].startsWith('JSON として読めない'));
   assert.ok(parseRecord('[]').problems.length > 0);
-  assert.ok(parseRecord('{}').problems.some((p) => p.includes('項目「プロジェクト」がない')));
 });
 
 test('食い違いを見つける: 出典がない、番号が最大より大きい、部品の規則がない、同じ文が 2 か所、見出しが違う', () => {
@@ -81,16 +80,6 @@ test('食い違いを見つける: 出典がない、番号が最大より大き
   assert.ok(problems((j) => { j.規則[0].見出し = 'Colors-04'; return j; }).some((p) => p.includes('見出し「Colors-04」')));
   assert.ok(problems((j) => { j.部品[0].作り[0].作りの名前 = 'th.cell'; return j; }).some((p) => p.includes('作りの名前「th.cell」が')));
   assert.deepEqual(problems((j) => j), []);
-});
-
-test('重さと確かめる場所の選択肢にない値と、並びの違う項目と、足りない項目を見つける', () => {
-  const p = recordProblems(parseRecord(text((j) => { j.規則[0].重さ = '大切'; j.規則[0].確かめる場所 = '紙'; return j; })));
-  assert.ok(p.some((x) => x.includes('重さ「大切」')));
-  assert.ok(p.some((x) => x.includes('確かめる場所「紙」')));
-  const swapped = text((j) => ({ 規則: j.規則, ...j }));
-  assert.ok(recordProblems(parseRecord(swapped)).some((x) => x.includes('項目の並びが決めた順')));
-  assert.ok(recordProblems(parseRecord(text((j) => { delete j.雛形; return j; }))).some((x) => x.includes('項目「雛形」がない')));
-  assert.ok(recordProblems(parseRecord(text((j) => { j.値 = 'x'; return j; }))).some((x) => x.includes('項目「値」が配列でない')));
 });
 
 test('規則 1 件の塊は、出典の行を、ファイルが null のときは「S1 「文」」、ファイルがあるときは「S1 パス 「文」」の形で持つ', () => {

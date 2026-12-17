@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 6-3 で、書いたデザインシステムの HTML を 6 つの点で確かめる。タグの属性と style の中の外を読む参照が srcdoc の中も含めて 0 件(# で始まる href と、data: の src と url() は数えない)、front matter のすべてのトークンが色と文字と余白と角と影と動きの章にある、決定の記録の部品の行のすべての作りが見本か保留か使わないの印でちょうど 1 回ずつある、DESIGN.md の Components の規則のすべての番号が部品の画面か部品に結び付かない規則にちょうど 1 回ずつある、見本の画面が 1 枚目にあり、決めた値と部品の基本の作りが見本の画面に出て、決めた部品の実線の囲み(同じタグの最初の要素に 1 つ、「決めた: <役の名前>(<タグ> <まとまりの番号>、<決定の番号>、基本の作り <作りの名前>)」)と、決めていない部品と外の仕組みの CSS で決まる部品の点線の囲みが出て、見本の画面に描けない決めた部品が説明の段落(data-screen-not-drawn)に挙がり、部品の要素がひな形と同じ数あり、それぞれが状態に合う data-undecided か data-external-style の属性だけを部品の名前の値で持つ、埋めた script が node --check に通る
 // 引数: "<HTML のパス>" "<プロジェクトのフォルダ>"
-// 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html
+// 読むもの: <HTML のパス>、<プロジェクトのフォルダ>/DESIGN.md、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、最も新しい画面の見た目の現状調査結果.json、スキルの assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダに script を 1 ファイル書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は 6 つの点がすべて合格。1 は合わない点がある(スキルの誤り)。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readDesign } from './read-design-md.mjs';
-import { parseDecisions } from './read-decisions.mjs';
+import { compareGroups, parseDecisions } from './read-decisions.mjs';
 import { flatten, esc } from './build-html.mjs';
 import { findInputs, InputStop } from './find-inputs.mjs';
 import { parseBuild } from './sample-parts.mjs';
@@ -50,7 +50,9 @@ export function checkScreen(html, project) {
   if (!m) { out.push('見本の画面の iframe がない'); return out; }
   const doc = unesc(m[1]);
   const decisionPath = path.join(project, 'DESIGN.mdの決定の記録.json');
-  const { values, parts } = fs.existsSync(decisionPath) ? parseDecisions(fs.readFileSync(decisionPath, 'utf8')) : { values: [], parts: [] };
+  // HTML の data-ds-state は信じず、入力から状態を決め直して、属性を確かめる。
+  const { inventory } = findInputs(project);
+  const { values, parts } = fs.existsSync(decisionPath) ? parseDecisions(fs.readFileSync(decisionPath, 'utf8'), inventory) : { values: [], parts: [] };
   for (const d of values) if (!doc.includes(`${varName(d.token)}:${String(d.value).replace(/[;{}<>\\]/g, '')}`)) out.push(`決めた値 ${d.token}(${d.value})が見本の画面にない`);
   for (const d of values) if (TOKEN_USES.some(([t]) => t === d.token) && !doc.includes(`var(${varName(d.token)},`)) out.push(`決めた値 ${d.token} を、見本の画面の CSS が使っていない`);
   const elements = [...doc.matchAll(/<([a-z][\w-]*)([^>]*\bdata-ds-role="([^"]+)"[^>]*)>/g)].map((x) => ({ tag: x[1], attrs: x[2], role: x[3], state: x[2].match(/data-ds-state="([^"]*)"/)?.[1], part: x[2].match(/data-ds-part="([^"]*)"/)?.[1], classes: (x[2].match(/\bclass="([^"]*)"/)?.[1] ?? '').split(/\s+/) }));
@@ -58,7 +60,7 @@ export function checkScreen(html, project) {
   const marks = new Set([...doc.matchAll(/data-ds-mark="([^"]*)"/g)].map((x) => x[1]));
   for (const e of elements) {
     const std = ROLES[e.role]?.tag;
-    const part = parts.filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本')).sort((a, b) => Number(a.group.slice(1)) - Number(b.group.slice(1)))[0];
+    const part = parts.filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本')).sort((a, b) => compareGroups(a.group, b.group))[0];
     if (!part && e.state !== MARK_UNDECIDED) out.push(`役 ${e.role} は基本の作りを持つ部品がないのに、状態が「${e.state}」である`);
     if (part) {
       if (e.part !== part.id) { out.push(`役 ${e.role} が部品 ${part.id} の基本の作りで描かれていない`); continue; }
@@ -74,8 +76,6 @@ export function checkScreen(html, project) {
     const got = elements.filter((e) => e.role === role).length;
     if (want !== got) out.push(`役 ${role} の要素が ${got} 個ある(ひな形では ${want} 個)`);
   }
-  // HTML の data-ds-state は信じず、入力から状態を決め直して、属性を確かめる。
-  const { inventory } = findInputs(project);
   // 状態が「決めた」の部品の印は、同じタグの最初の要素に 1 つずつあり、書く文は決めた部品の中身から作る文と同じである。
   const wantMarks = [];
   for (const std of new Set(Object.values(ROLES).map((r) => r.tag))) {

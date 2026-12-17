@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// 目的: step 6-1 と step 6-3 で、決定の選択と決定の候補と、既にある DESIGN.mdの決定の記録.json と、一時フォルダの既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json から、DESIGN.md を AI の判断なしに作れる決定の記録(JSON。形は references/決定の記録の形.md)の全文を組み立て、読み直して確かめる。--write を渡したときだけ、プロジェクトの直下の最終の置き場に直接書く(一時フォルダに作って写さない)。同じトークンと同じ部品の決定は決定の番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の画面の見た目の現状調査結果にない決定はそのまま残し、選びを外した決定は消し、作りが 1 つのまとまりに移った作りの前の区分は消さずに残す。プロジェクトの直下の記録と同じ中身のときは、書かない
+// 目的: step 6-1 と step 6-3 で、決定の選択(形のファイルとつながりの一覧で確かめる)と、承認の記録の承認と、決定の候補と、既にある DESIGN.mdの決定の記録.json と、一時フォルダの既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json から、DESIGN.md を AI の判断なしに作れる決定の記録(JSON。形は references/DESIGN.mdの決定の記録の形.json)の全文を組み立て、一時フォルダの 決定の記録の組み立て.json に書いて、形のファイルとつながりの一覧で確かめる。--write を渡したときだけ、プロジェクトの直下の最終の置き場に直接書く(一時フォルダに作って写さない)。同じトークンと同じ作りの決定は決定の番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の画面の見た目の現状調査結果の番号を指せない前の決定は外し、作りが 1 つのまとまりに移った決定の前の区分は、今のまとまりの番号に直して残す。プロジェクトの直下の記録と同じ中身のときは、書かない
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<一時フォルダのパス>" ["<決めた日 YYYY-MM-DD。テストのときだけ>"] [--write]
-// 読むもの: <一時フォルダのパス>/決定の候補.json、既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json、<結果のフォルダ>/決定の選択.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)
-// 書くもの: --write のときだけ、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(前の記録にある、決まった 11 個の項目のほかのトップレベルの項目は、後ろにそのまま残す)。標準出力に JSON の 1 行(値と部品の決定の件数、規則の件数、残した項目の件数、上書きするパス、変更なしか、書いたか)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は組み立てた(プロジェクトの直下に同じ名前のファイルがない。--write のときは新しく書いた)。3 は組み立てた(プロジェクトの直下の記録を上書きする。--write のときは上書きした)。4 は組み立てた(プロジェクトの直下の記録と中身が同じで、書かない)。1 は選択の版か印か中身が合わないか、組み立てた記録の読み直しが決まった形と食い違う。2 は呼び出しの誤りか、読めないか書けない
+// 読むもの: <一時フォルダのパス>/決定の候補.json、既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json
+// 書くもの: <一時フォルダのパス>/決定の記録の組み立て.json。--write のときだけ、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json。標準出力に JSON の 1 行(値と部品の決定の件数、規則の件数、上書きするパス、変更なしか、書いたか)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は組み立てた(プロジェクトの直下に同じ名前のファイルがない。--write のときは新しく書いた)。3 は組み立てた(プロジェクトの直下の記録を上書きする。--write のときは上書きした)。4 は組み立てた(プロジェクトの直下の記録と中身が同じで、書かない)。1 は選択の形かつながりか版か印か承認か中身が合わないか、組み立てた記録が形かつながりか決まった形と食い違う。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDecisions } from './read-decisions.mjs';
-import { candidateOf, canonical, fnv, redoText, selectionProblems, sha12, targetsOf, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
-import { componentRule, frontTokensOf, parseRecord, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
+import { candidateOf, canonical, fnv, kindsByGroup, redoText, selectionProblems, sha64, targetsOf, valuesByRole, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { latestApproval, readApprovals } from './approval-record.mjs';
+import { decisionLinkLines, FORMS, readPlace, shapeLines } from './check-data.mjs';
+import { componentRule, componentSource, frontTokensOf, parseRecord, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
 import { EXISTING_NAME } from './read-existing-design.mjs';
 import { isRejected, norm } from './check-extracted-rules.mjs';
 import ruleDocument from './read-rule-document.js';
@@ -24,59 +26,41 @@ const pad2 = (n) => String(n).padStart(2, '0');
 // 根拠の組。出現がないときは null。
 const evidence = (p) => (p ? { file: p.file, line: p.line, quote: oneLine(p.quote) } : null);
 
-// 前の記録(値の決定と部品の決定)と、今の選択から、全件の値の決定と部品の決定を作る。前の記録の決定は、同じ中身なら、決めた日と根拠を変えずに残す。選んだ値と部品の決定は、values と parts に挙げる。
+// 前の記録(値の決定と部品の決定)と、今の選択から、全件の値の決定と部品の決定を作る。前の決定の番号(D<番号>)は、同じトークンか、同じ作り(部品の内容の番号)を持つまとまりの決定が保つ。同じ中身の前の決定は、決めた日と根拠を変えずに残す。今の画面の見た目の現状調査結果の番号を指せない前の決定は、決定の記録の番号のつながりを保つため、外す(作りが 1 つのまとまりに移った決定は、前の区分を残すため、今のまとまりの番号に直して残す)。選んだ値と部品の決定は、values と parts に挙げる。
 export function buildRecord(candidates, sel, old, date) {
   let last = Math.max(0, ...[...old.values, ...old.parts].map((d) => Number(d.id.slice(1))));
   const nextId = () => `D${++last}`;
-  // 前の決定の置き換え(null は消す)。置き換えのない前の決定は、そのまま残す。
-  const valueRepl = new Map();
-  const partRepl = new Map();
   const values = [];
   const parts = [];
-  const added = { values: [], parts: [] };
-  // 候補にある値と部品の前の決定は、選びで置き換えるので、いったんすべて消す印を付ける。
-  for (const v of candidates.values) for (const id of v.from) valueRepl.set(id, null);
-  // 作りが 1 つのまとまりに移った作りの前の区分は、次の回が引き継げるように、決定の記録に残す(candidates.drop の決定は消さない)。
-  for (const g of candidates.parts) { const m = g.from.match(/^決定の記録 (D\d+)$/); if (m) partRepl.set(m[1], null); }
-  const chosen = candidates.values.flatMap((v) => candidateOf(v, sel['値'][v.key])?.tokens ?? []);
-  for (const { token, role, value, valueId, place, count } of chosen) {
+  const chosenValues = valuesByRole(sel);
+  const chosen = candidates.values.flatMap((v) => candidateOf(v, chosenValues.get(v.key))?.tokens ?? []);
+  for (const { token, role, value, valueNumber, place, count } of chosen) {
     const prev = old.values.find((d) => d.token === token && !values.some((x) => x.id === d.id));
-    const id = prev?.id ?? nextId();
-    const kept = prev && prev.value === value && prev.role === role;
-    const d = kept ? { ...prev, valueId } : { id, role, token, value, valueId, evidence: evidence(place), count, date };
-    values.push(d);
     // 値と役割が変わらない決定は、決めた日と根拠を変えない。
-    if (kept || prev) valueRepl.set(id, d);
-    else added.values.push(d);
+    const kept = prev && prev.value === value && prev.role === role;
+    values.push(kept ? { ...prev, valueNumber } : { id: prev?.id ?? nextId(), role, token, value, valueNumber, evidence: evidence(place), count, date });
   }
   const order = { 基本: 0, 変種: 1, 画面専用: 2, 使わない: 3 };
+  const kindsOfGroups = kindsByGroup(sel);
   for (const g of candidates.parts) {
-    const kinds = sel['部品'][g.id] ?? {};
-    const adopted = g.variants.filter((v) => kinds[v.id] && kinds[v.id] !== '使わない');
+    const kinds = kindsOfGroups.get(g.id) ?? new Map();
+    const adopted = g.variants.filter((v) => kinds.get(v.id) && kinds.get(v.id) !== '使わない');
     // 使わない作りも、次の回が前の区分を引き継げるように、決定の記録に書く。
     const fromId = g.from.match(/^決定の記録 (D\d+)$/)?.[1];
     const prev = old.parts.find((d) => d.id === fromId);
     // 作り 1 つのまとまりに移った作りは、前の区分のまま残す(moved: true)。部品の規則には入れない。
-    const carried = (g.moved ?? []).map((name) => prev?.builds.find((b) => b.build === name)).filter(Boolean).map((b) => ({ ...b, moved: true }));
-    const builds = [...g.variants.filter((v) => kinds[v.id]).map((v) => ({ build: v.build, tag: v.tag, attr: v.attr ?? null, classes: v.classes, kind: kinds[v.id], moved: false })), ...carried].sort((a, b) => order[a.kind] - order[b.kind]);
+    const carried = (g.moved ?? []).map((n) => prev?.builds.find((b) => b.number === n)).filter(Boolean).map((b) => ({ ...b, moved: true }));
+    const builds = [...g.variants.filter((v) => kinds.get(v.id)).map((v) => ({ build: v.build, tag: v.tag, attr: v.attr ?? null, classes: v.classes, kind: kinds.get(v.id), moved: false, number: v.id })), ...carried].sort((a, b) => order[a.kind] - order[b.kind]);
     if (builds.length === 0) continue;
-    const id = prev?.id ?? nextId();
-    const base = adopted.find((v) => kinds[v.id] === '基本');
-    const d = { id, tag: String(g.tag).toLowerCase(), group: g.id, builds, evidence: evidence((base ?? g.variants[0]).place), date };
-    parts.push(d);
-    const key = (bs) => bs.map((b) => `${b.kind}:${b.build}`).sort().join('|');
-    if (prev && prev.group === g.id && key(prev.builds) === key(builds)) { partRepl.delete(id); parts[parts.length - 1] = prev; } else if (prev) partRepl.set(id, d);
-    else added.parts.push(d);
+    const base = adopted.find((v) => kinds.get(v.id) === '基本');
+    const d = { id: prev?.id ?? nextId(), tag: String(g.tag).toLowerCase(), groupNumber: g.id, builds, evidence: evidence((base ?? g.variants[0]).place), date };
+    const key = (bs) => bs.map((b) => `${b.kind}:${b.number}`).sort().join('|');
+    parts.push(prev && prev.groupNumber === g.id && key(prev.builds) === key(builds) ? prev : d);
   }
-  // ほかのまとまりにまとめられた決定(今の画面の見た目の現状調査結果にある作りがすべて今の決定にある)は消す。同じ作りが 2 つの決定に残らないようにする。
-  const written = new Set(parts.flatMap((d) => d.builds.map((b) => b.build)));
-  const present = new Set(candidates.parts.flatMap((g) => g.variants.map((v) => v.build)));
-  for (const d of old.parts) {
-    const now = d.builds.filter((b) => present.has(b.build));
-    if (!partRepl.has(d.id) && !parts.some((p) => p.id === d.id) && now.length && now.every((b) => written.has(b.build))) partRepl.set(d.id, null);
-  }
-  const settle = (list, repl, add) => [...list.flatMap((d) => (repl.has(d.id) ? (repl.get(d.id) === null ? [] : [repl.get(d.id)]) : [d])), ...add];
-  return { values, parts, allValues: settle(old.values, valueRepl, added.values), allParts: settle(old.parts, partRepl, added.parts) };
+  // 作りが 1 つのまとまりに移った決定は、前の区分を残す。まとまりの番号は、今のまとまりの番号に直す。
+  const dropped = (candidates.drop ?? []).map((x) => ({ ...old.parts.find((d) => d.id === x.id), groupNumber: x.group })).filter((d) => d.id);
+  const byNumber = (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1));
+  return { values, parts, allValues: [...values].sort(byNumber), allParts: [...parts, ...dropped].sort(byNumber) };
 }
 
 // ルールの文書が 2 つ以上のファイルを持つとき、出典の番号と引用の間に置く相対パス。
@@ -141,16 +125,18 @@ export function assemble({ projectName, candidates, existing, docs, parts }) {
     if (d.source.状態 === '版更新') for (const e of existing.規則) if (!e.removed && e.source === d.source.既にある番号 && !matched.has(e)) removed.push(`${e.prefix}-${pad2(e.number)}`);
   });
 
-  // 部品の決定ごとの規則。同じまとまりの番号を持つ既にある規則は、番号を保つ。
-  const dropGroups = new Set((candidates.drop ?? []).map((x) => x.group));
+  // 部品の決定ごとの規則。出典の文の頭が同じ決定の番号の既にある規則は、番号を保つ。
+  const dropIds = new Set((candidates.drop ?? []).map((x) => x.id));
   for (const p of parts) {
     if (!p.builds.some((b) => b.kind !== '使わない' && !b.moved)) continue;
     const c = componentRule(p);
-    const old = existing.規則.find((e) => e.prefix === 'Components' && !e.removed && e.group === p.group);
+    const old = existing.規則.find((e) => e.prefix === 'Components' && !e.removed && e.decision === p.id);
     const number = old ? old.number : ++counters.Components;
-    rules.push({ prefix: 'Components', number, text: c.text, source: recordSource.id, file: '', line: null, quote: `${p.id}: ${p.tag} の部品 ${p.group}`, weight: '直す', place: 'コード', pass: c.pass, fail: c.fail, tokens: [], origin: `部品の決定 ${p.id}`, rejected: [] });
+    rules.push({ prefix: 'Components', number, text: c.text, source: recordSource.id, file: '', line: null, quote: componentSource(p), weight: '直す', place: 'コード', pass: c.pass, fail: c.fail, tokens: [], origin: `部品の決定 ${p.id}`, rejected: [] });
   }
-  for (const e of existing.規則) if (e.prefix === 'Components' && !e.removed && dropGroups.has(e.group)) removed.push(`Components-${pad2(e.number)}`);
+  // 部品の決定から作った前の規則(出典の文が「D<番号>: 」で始まる)のうち、今の部品の規則にならない規則は、消す。
+  const current = new Set(parts.filter((p) => p.builds.some((b) => b.kind !== '使わない' && !b.moved)).map((p) => p.id));
+  for (const e of existing.規則) if (e.prefix === 'Components' && !e.removed && e.decision && (dropIds.has(e.decision) || !current.has(e.decision))) removed.push(`Components-${pad2(e.number)}`);
   rules.sort((a, b) => PREFIXES.indexOf(a.prefix) - PREFIXES.indexOf(b.prefix) || a.number - b.number);
 
   const read = docs.map((d) => d.source).filter((s) => s.状態 !== '作り直さない' || s.雛形 === '作り直さない');
@@ -171,6 +157,7 @@ export function assemble({ projectName, candidates, existing, docs, parts }) {
   };
 }
 
+export const BUILT_NAME = '決定の記録の組み立て.json';
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
 // 一時フォルダの source-<番号>.json があるルールの文書を、番号の順に集める。
@@ -189,26 +176,43 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   let candidates;
   let sel;
   let existing;
+  const selPath = path.join(result, SELECTION_NAME);
   try {
     buf = fs.readFileSync(path.join(tmp, CANDIDATES_NAME));
     candidates = JSON.parse(buf);
-    sel = JSON.parse(fs.readFileSync(path.join(result, SELECTION_NAME), 'utf8'));
     existing = readJson(path.join(tmp, EXISTING_NAME));
   } catch (e) {
-    throw new Stop(2, `決定の候補か選択か既にある DESIGN.md.json を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE);
+    throw new Stop(2, `決定の候補か既にある DESIGN.md.json を読めない(${e.code ?? 'JSON の形でない'})。`, REMAKE);
   }
+  if (!fs.existsSync(selPath)) throw new Stop(2, `選択のファイル ${selPath} がない。`, REMAKE);
+  // 決定の選択は、読む直前に、形のファイルとつながりの一覧で確かめる。
+  const bad = shapeLines(FORMS.selection, selPath);
+  const place = readPlace(tmp);
+  if (bad.length === 0 && place) bad.push(...decisionLinkLines(FORMS.selectionLinks, selPath, place));
+  if (bad.length > 0) throw new Stop(1, `決定の選択が、形のファイルかつながりの一覧と合わない(${bad.slice(0, 5).join('。')})。`, redoText(result));
+  sel = JSON.parse(fs.readFileSync(selPath, 'utf8'));
   const wrong = selectionProblems(candidates, sel);
-  if (sel['版'] !== sha12(buf) || sel['確かめの印'] !== fnv(canonical(sel)) || wrong.length > 0) throw new Stop(1, '選択の版か確かめの印か中身が、決定の候補と合わない。', redoText(result, targetsOf(candidates, wrong)));
+  const version = sha64(buf);
+  if (sel['版'] !== version || sel['確かめの印'] !== fnv(canonical(sel)) || wrong.length > 0) throw new Stop(1, '選択の版(決定の候補の sha256)か確かめの印か中身が、決定の候補と合わない。', redoText(result, targetsOf(candidates, wrong)));
+  // 承認は、一覧の版が今の決定の候補と合う、最後の 1 件を使う。ないときと、承認のあとに選択が保存し直されたときは、承認を使わずに止まる。
+  let approvals;
+  try { approvals = readApprovals(result); } catch (e) { throw new Stop(2, `承認の記録を読めない(${String(e.message).split('\n')[0]})。`, REMAKE); }
+  const approved = latestApproval(approvals, version);
+  if (!approved || approved['選択の確かめの印'] !== sel['確かめの印']) throw new Stop(1, `承認の記録に、今の決定の候補(版 ${version.slice(0, 12)})と今の選択(確かめの印 ${sel['確かめの印']})の承認がない。`, redoText(result));
   const recordPath = path.join(project, RECORD_NAME);
   const oldText = fs.existsSync(recordPath) ? fs.readFileSync(recordPath, 'utf8') : null;
+  const oldShape = oldText === null ? [] : shapeLines(FORMS.record, recordPath);
+  if (oldShape.length > 0) throw new Stop(2, `既にある決定の記録 ${recordPath} が読めない(${oldShape[0]})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
   const old = oldText ? parseDecisions(oldText) : { values: [], parts: [], problems: [] };
-  if (old.problems.length > 0) throw new Stop(2, `既にある決定の記録 ${recordPath} が読めない(${old.problems[0]})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
-  let extra = {};
-  try { extra = oldText ? parseRecord(oldText).extra : {}; } catch { extra = {}; }
   const r = buildRecord(candidates, sel, old, date);
   const data = assemble({ projectName: path.basename(path.resolve(project)), candidates, existing, docs: collectDocs(tmp), parts: r.parts });
-  const text = renderRecord({ ...data, values: r.allValues, parts: r.allParts, extra });
+  const text = renderRecord({ ...data, values: r.allValues, parts: r.allParts });
   const problems = recordProblems(parseRecord(text));
+  // 組み立てた全文は、一時フォルダに書いて、書く前に、形のファイルとつながりの一覧で確かめる。
+  const built = path.join(tmp, BUILT_NAME);
+  fs.writeFileSync(built, text);
+  problems.push(...shapeLines(FORMS.record, built));
+  if (problems.length === 0 && place) problems.push(...decisionLinkLines(FORMS.recordLinks, built, place));
   if (problems.length > 0) throw new Stop(1, `組み立てた決定の記録が、決めた形と合わない(${problems.slice(0, 10).join('。')})。`, redoText(result, problems.flatMap((p) => {
     const m = p.match(/規則 ([A-Za-z]+)-(\d+)/);
     const hit = m && data.rules.find((x) => x.prefix === m[1] && x.number === Number(m[2]));
@@ -218,7 +222,7 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   const overwrite = !same && oldText !== null ? [recordPath] : [];
   // 最終の置き場に、スクリプトが直接書く。一時フォルダに作って写さない。
   if (apply && !same) fs.writeFileSync(recordPath, text);
-  return { 値と部品の決定: r.allValues.length + r.allParts.length, 規則: data.rules.length, 残した項目: Object.keys(extra).length, 上書きするパス: overwrite, 変更なし: same, 書いた: apply && !same };
+  return { 値と部品の決定: r.allValues.length + r.allParts.length, 規則: data.rules.length, 上書きするパス: overwrite, 変更なし: same, 書いた: apply && !same };
 }
 
 function main(argv) {

@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { fileQuote } from '../fingerprint.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
@@ -25,7 +26,10 @@ test('直した画面のファイルと直さないと決めた箇所の一覧�
   const [css, list] = read(a);
   assert.match(css, /color: #1A1A1C;/);
   assert.match(css, /border-radius: 8px;/);
-  assert.deepEqual(JSON.parse(list), [{ 指摘の番号: 4, ファイル: "src/pages/login.css", 行: 6, 引用: "outline: none;", 規則: "Accessibility-03", 理由: "独自のフォーカスの表示を box-shadow で持つため" }]);
+  assert.deepEqual(JSON.parse(list), { 記録: [{ 指摘の番号: 4, ファイル: 'src/pages/login.css', 行: 6, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '独自のフォーカスの表示を box-shadow で持つため', 指紋: fileQuote('src/pages/login.css', 'outline: none;'), 決めた日: '2026-12-17' }], 場所の決まらない記録: [] });
+  // 共通の確かめ(形)に合う
+  const p = path.join(a, 'ui-check-results', '直さないと決めた箇所の一覧.json');
+  assert.equal(spawnSync(process.execPath, [path.join(path.dirname(script), 'check-shape.mjs'), path.join(path.dirname(script), '..', 'references', '直さないと決めた箇所の一覧の形.json'), p], { encoding: 'utf8' }).status, 0);
   assert.deepEqual(read(a), read(b));
 });
 

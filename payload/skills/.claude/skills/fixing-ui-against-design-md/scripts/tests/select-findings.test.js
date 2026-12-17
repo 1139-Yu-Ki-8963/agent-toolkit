@@ -5,7 +5,8 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
 const fs = require("fs");
-const { listVersion, selectionKey, fnv } = require("../reply-mark.js");
+const { listVersion } = require("../sarif-findings.js");
+const { toSarif } = require("./sarif-fixture.js");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const S = path.join(__dirname, "..", "select-findings.js");
@@ -13,9 +14,12 @@ const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-select-fi
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 const item = (number, weight, extra) => ({ number, weight, rule_file: "DESIGN.md", rule_id: "Colors-01", rule_line: 34, rule_viewpoint: "Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする", rule_quote: "本文の文字と背景の色の比は 4.5:1 以上とする", file: "a.css", line: number, quote: `q${number}`, occurrence: 1, fix_before: `q${number}`, fix_after: `r${number}`, decision_needed: false, ...extra });
 const J = path.join(D, "指摘の一覧.json");
-fs.writeFileSync(J, JSON.stringify([item(1, "できれば直す"), item(2, "直す"), item(3, "直す"), item(4, "直す"), item(9, "できれば直す", { fix_after: ["a", "b"], decision_needed: true })]));
+fs.writeFileSync(J, JSON.stringify(toSarif([item(1, "できれば直す"), item(2, "直す"), item(3, "直す"), item(4, "直す"), item(9, "できれば直す", { fix_after: ["a", "b"], decision_needed: true })])));
+// 直さないと決めた指摘(5)と、別の決まりの指摘(6)と、前の回の写しのなくなった指摘(7)を持つ一覧
+const JS = path.join(D, "状態の違う指摘.json");
+fs.writeFileSync(JS, JSON.stringify(toSarif([item(2, "直す"), item(5, "直す", { status: "直さないと決めた" }), item(6, "直す", { status: "直さないと決めた箇所への、別の決まりの指摘" }), item(7, "直す", { status: "なくなった" })])));
 const P = path.join(D, "写真の指摘.json");
-fs.writeFileSync(P, JSON.stringify([item(1, "直す"), item(2, "できれば直す", { rule_id: "Components-02", url: "http://localhost:3000/", width: [375], selector: "", photo: "写真/1-375.png", photo_area: "上から 2 つ目のカードの右下のボタン", file: "", line: 0, quote: "", fix_before: "", file_guessed: true })]));
+fs.writeFileSync(P, JSON.stringify(toSarif([item(1, "直す"), item(2, "できれば直す", { rule_id: "Components-02", url: "http://localhost:3000/", width: [375], selector: "", photo: "写真/1-375.png", photo_area: "上から 2 つ目のカードの右下のボタン", file: "", line: 0, quote: "", fix_before: "", file_guessed: true })])));
 let pass = 0, fail = 0, k = 0;
 const OUT = path.join(D, "選んだ指摘.json");
 // 返事の文を返事のファイルに書き、選んだ指摘の JSON のパスを 3 つ目の引数にして実行する(引数が 1 つのときは、そのまま渡す)
@@ -39,7 +43,7 @@ t("読めない json は、終了コード 2", [path.join(D, "none.json"), "全�
 const M = path.join(D, "指摘の一覧.md");
 fs.writeFileSync(M, "# 指摘の一覧\n\n## 指摘\n\n**9. できれば直す**\n- 勧める案と理由: 案 1。指摘の章の行は読まない\n\n## 決めてもらうこと\n\n**9. 枠の色**\n- 案 1: a\n- 案 2: b\n- 勧める案と理由: 案 2。合成の理由\n\n## 画面で確かめていない規則\n\nなし\n");
 const J2 = path.join(D, "決めてもらう指摘が 2 件.json");
-const twoDecisions = JSON.stringify([item(1, "直す"), item(9, "直す", { fix_after: ["a", "b"], decision_needed: true }), item(10, "できれば直す", { fix_after: ["a", "b", "c"], decision_needed: true })]);
+const twoDecisions = JSON.stringify(toSarif([item(1, "直す"), item(9, "直す", { fix_after: ["a", "b"], decision_needed: true }), item(10, "できれば直す", { fix_after: ["a", "b", "c"], decision_needed: true })]));
 fs.writeFileSync(J2, twoDecisions);
 // 調べ直しのフォルダの 調べ直しの結果.json は、1 つ上のフォルダの 指摘の一覧.md と、同じフォルダの 調べ直しの結果.md を、この順に読む
 const R = path.join(D, "調べ直し-1");
@@ -64,12 +68,17 @@ two([J, "1、7 を直して"], 1);
 two([J, "よろしく"], 1);
 two([J], 2);
 two([path.join(D, "none.json"), "全部直して"], 2);
-// 直す指摘の選択のファイル(一覧の版を持つ JSON)を返事のファイルにする
-const selection = (jsonFile, over) => { const fix = over.fix ?? [], skip = over.skip ?? [], plans = over.plans ?? {}; return JSON.stringify({ 一覧: path.basename(jsonFile), 一覧の版: listVersion(fs.readFileSync(jsonFile)), fix, skip, plans, 確かめの印: fnv(selectionKey(fix, skip.map((x) => x.number), plans)), ...over.extra }); };
+// 直す指摘の選択のファイル(承認の配列を持つ JSON)を返事のファイルにする。plans は { 番号: 案 } で、承認の fix の要素の plan にする。old は、前の一覧の版を持つ承認(追記だけで残る古い承認)を、先頭に足す
+const selection = (jsonFile, over) => { const fix = (over.fix ?? []).map((number) => (over.plans && over.plans[number] ? { number, plan: over.plans[number] } : { number })); const approval = { 一覧: path.basename(jsonFile), 一覧の版: listVersion(fs.readFileSync(jsonFile)), 承認した日: "2026-12-17", fix, skip: over.skip ?? [], ...over.extra }; const olds = over.old ? [{ ...approval, 一覧の版: "b".repeat(64), fix: [{ number: 1 }] }] : []; return JSON.stringify({ 承認: [...olds, approval] }); };
 t("選択のファイルの fix と skip(理由つき)と plans を使う", [J, selection(J, { fix: [2, 9], skip: [{ number: 4, reason: "独自の表示のため" }], plans: { 9: 2 } })], 0, is({ fix: [2, 9], skip: [{ number: 4, reason: "独自の表示のため" }], plans: { 9: 2 } }));
 t("選択のファイルの「勧める案で」が true なら、md の勧める案を選んだ案にする", [J, selection(J, { fix: [9], extra: { 勧める案で: true } })], 0, is({ fix: [9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
-t("選択のファイルの確かめの印が違うと、終了コード 1", [J, selection(J, { fix: [2], extra: { 確かめの印: "00000000" } })], 1);
-t("選択のファイルの一覧の版が違うと、終了コード 1", [J, selection(J, { fix: [2], extra: { 一覧の版: "aaaaaaaaaaaa" } })], 1);
+t("選択のファイルの承認の一覧の版が、今の一覧と違うと、承認を使わずに終了コード 1", [J, selection(J, { fix: [2], extra: { 一覧の版: "a".repeat(64) } })], 1);
+t("一覧の版が今の一覧と合う承認が複数あるときは、最後の承認を使う(前の一覧の版の承認は使わない)", [J, selection(J, { fix: [2, 3], old: true })], 0, is({ fix: [2, 3], skip: [], plans: {} }));
+t("選択のファイルの承認が、一覧の名前の違う承認だけのときは、終了コード 1", [J, selection(J, { fix: [2], extra: { 一覧: "調べ直しの結果.json" } })], 1);
+t("直さないと決めた指摘(直さない記録との照合が「直さないと決めた」)は、「全部直して」に入れず、番号を書けば選べる", [JS, "全部直して"], 0, is({ fix: [2], skip: [], plans: {} }));
+t("直さないと決めた指摘も、番号を書けば直す指摘に選べる", [JS, "5 を直して"], 0, is({ fix: [5], skip: [], plans: {} }));
+t("別の決まりの指摘と、前の回の写しのなくなった指摘は、番号を書いても一覧にない番号になる", [JS, "6、7 を直して"], 1, (o) => o.includes("一覧にない番号: 6、7"));
+t("選んだ指摘の中身.json に、直す番号と直さない番号の指摘の旧欄(ファイル、行、引用、規則、指紋)を書く", [J, "2 を直して。4 は直さない(理由)"], 0, () => { const c = JSON.parse(fs.readFileSync(path.join(D, "選んだ指摘の中身.json"), "utf8")); return c.length === 2 && c[0].number === 2 && c[1].number === 4 && c[0].file === "a.css" && c[0].line === 2 && c[0].quote === "q2" && c[0].rule_id === "Colors-01" && /^fileQuote\/v1:[0-9a-f]{32}$/.test(c[0].fingerprint) && c[0].rule_viewpoint.startsWith("Colors-01: "); });
 t("選択のファイルに一覧にない番号があると、終了コード 1", [J, selection(J, { fix: [2, 7] })], 1, (o) => o.includes("一覧にない番号: 7"));
 t("文の返事は、今までどおり読む(終わり方の記録がないとき)", [J, "2 を直して"], 0, is({ fix: [2], skip: [], plans: {} }));
 // 終わり方が「修正まで」の一覧は、文の返事を受け付けず、選択のファイルを受け付ける
@@ -83,7 +92,7 @@ t("「修正まで」の一覧でも、選択のファイルは受け付ける",
 // 直す前の文.json は、選んだ指摘の JSON と同じフォルダに、直す番号の行と直す前の文を書く
 const BEFORE = path.join(D, "直す前の文.json");
 const IJ = path.join(D, "追加する指摘.json");
-fs.writeFileSync(IJ, JSON.stringify([item(1, "直す"), item(2, "直す", { kind: "insert", fix_before: "" }), item(3, "直す", { fix_before: "" }), item(4, "直す")]));
+fs.writeFileSync(IJ, JSON.stringify(toSarif([item(1, "直す"), item(2, "直す", { kind: "insert", fix_before: "" }), item(3, "直す", { fix_before: "" }), item(4, "直す")])));
 t("直す前の文.json に、直す番号の行と直す前の文を書き、insert と空の直す前の文を入れない", [IJ, "全部直して"], 0, () => JSON.stringify(JSON.parse(fs.readFileSync(BEFORE, "utf8"))) === JSON.stringify({ 1: { line: 1, before: "q1" }, 4: { line: 4, before: "q4" } }));
 console.log(`合格 ${pass} 件、不合格 ${fail} 件`);
 process.exit(fail ? 1 : 0);

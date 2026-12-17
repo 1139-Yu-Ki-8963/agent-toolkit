@@ -79,9 +79,7 @@ noRec.forEach((n, i) => { if (!int(n)) ng(`no_recommended[${i}]`, 'no_recommende
 rows.forEach((r, i) => {
   const w = `skip_rows[${i}]`;
   if (!int(r?.number) || !skip.includes(r.number)) ng(`${w}.number`, 'number が skip の番号でない', '直さない指摘の番号を書く');
-  for (const k of ['quote', 'rule', 'reason']) if (!text(r?.[k])) ng(`${w}.${k}`, `${k} が空でない文字の値でない`, `${k} を書く`);
-  if (typeof r?.file !== 'string') ng(`${w}.file`, 'file が文字の値でない', '指摘の file の値を書く(空の文字列でもよい)');
-  if (!Number.isInteger(r?.line) || r.line < 0) ng(`${w}.line`, 'line が 0 以上の整数でない', '指摘の line の値を書く');
+  for (const k of ['rule', 'reason']) if (!text(r?.[k])) ng(`${w}.${k}`, `${k} が空でない文字の値でない`, `${k} を書く`);
 });
 
 // 選んだ指摘との食い違いを見る
@@ -97,7 +95,7 @@ for (const n of placed.keys()) if (!selFix.includes(n)) ng(`番号 ${n}`, '選�
 const same = (a, b) => JSON.stringify([...new Set(a)].sort((x, y) => x - y)) === JSON.stringify([...new Set(b)].sort((x, y) => x - y));
 if (!same(skip, selSkip)) ng('skip', `skip(${skip.join('、') || 'なし'})が、選んだ指摘の直さない番号(${selSkip.join('、') || 'なし'})と違う`, 'skip を、選んだ指摘の直さない番号にする');
 if (!same(noRec, selNoRec)) ng('no_recommended', `no_recommended(${noRec.join('、') || 'なし'})が、選んだ指摘の no_recommended(${selNoRec.join('、') || 'なし'})と違う`, 'no_recommended を、選んだ指摘の no_recommended にする');
-for (const n of selSkip) if (!rows.some((r) => r?.number === n)) ng(`skip_rows`, `直さない番号 ${n} の行がない`, '直さない指摘ごとに、番号、ファイル、行、引用、規則、理由の行を入れる');
+for (const n of selSkip) if (!rows.some((r) => r?.number === n)) ng(`skip_rows`, `直さない番号 ${n} の行がない`, '直さない指摘ごとに、番号、規則、理由の行を入れる');
 
 if (errors.length) {
   for (const e of errors) console.error(e);

@@ -1,30 +1,34 @@
 #!/usr/bin/env node
-// 目的: 返事の文か、直す指摘の選択のファイル(一覧の版を持つ JSON)から、直す番号、選んだ案の番号、直さない番号と理由を取り出し、「勧める案で」の返事のときは md の勧める案を選んだ案に入れ、直す対象の json から番号の指摘を抜き出して重さの重い順に並べ、直す前の文を書く(step 3-1)
-// 引数: "<直す対象の json のパス>" "<返事のファイルのパス>" "<選んだ指摘の JSON のパス>"。返事のファイルが「一覧の版」を持つ JSON なら、選択のファイルとして読み(一覧の版と確かめの印が合わなければ終了コード 1)、fix と skip と plans を使い、「勧める案で」が true なら md の勧める案を選んだ案にする。返事が文で、直す対象の json と同じフォルダの 照合の記録/確定した入力.json の終わり方が「修正まで」なら、終了コード 1 にする。返事の文は、「全部直して」、「1、3 を直して。9 は案 2」、「4 は直さない(理由)」、「決めてもらう指摘は、勧める案で」、「決めてもらう指摘は、案 2 で」の形と、その組み合わせを読む。全角の数字と括弧と読点「,」は、半角と同じに読む
+// 目的: 返事の文か、直す指摘の選択のファイル(承認の配列を持つ JSON)から、直す番号、選んだ案の番号、直さない番号と理由を取り出し、「勧める案で」の返事のときは md の勧める案を選んだ案に入れ、直す対象の SARIF の指摘の一覧から番号の指摘を抜き出して重さの重い順に並べ、選んだ指摘の中身と直す前の文を書く(step 3-1)
+// 引数: "<直す対象の json のパス>" "<返事のファイルのパス>" "<選んだ指摘の JSON のパス>"。返事のファイルが「承認」の配列を持つ JSON なら、選択のファイルとして読み(一覧の版が今の一覧と合う最後の承認を使い、合う承認がなければ終了コード 1)、承認の fix(番号と案)と skip を使い、「勧める案で」が true なら md の勧める案を選んだ案にする。返事が文で、直す対象の json と同じフォルダの 照合の記録/確定した入力.json の終わり方が「修正まで」なら、終了コード 1 にする。返事の文は、「全部直して」、「1、3 を直して。9 は案 2」、「4 は直さない(理由)」、「決めてもらう指摘は、勧める案で」、「決めてもらう指摘は、案 2 で」の形と、その組み合わせを読む。全角の数字と括弧と読点「,」は、半角と同じに読む
 // 読むもの: <直す対象の json のパス>、<返事のファイルのパス>、返事が文のときの、直す対象の json と同じフォルダの 照合の記録/確定した入力.json、勧める案を読む md(直す対象の json が `調べ直し-<回>/調べ直しの結果.json` のときは、その 1 つ上のフォルダの 指摘の一覧.md と、同じフォルダの 調べ直しの結果.md。ほかのときは、同じフォルダの 指摘の一覧.md。ないファイルは読まない)の章「決めてもらうこと」の「**<番号>. 」の行と「勧める案と理由: 案 <番号>」の行。2 つの md に同じ番号があるときは、後の md の案を使う
-// 書くもの: <選んだ指摘の JSON のパス>と、同じフォルダの 直す前の文.json(JSON は {"<番号>": {"line", "before"(指摘の fix_before)}}。kind が insert の指摘と、fix_before が空の指摘は入れない)(どちらも終了コード 0 のときだけ)。標準出力にも同じ 1 行の JSON を出す。JSON は {"fix": 重さが「直す」の番号を先に、同じ重さの中を番号の小さい順に並べた直す番号の配列, "skip": [{"number", "reason"(返事の括弧の中の理由。ないときは空の文字列)}], "plans": {"<直す番号>": <選んだ案の番号>}} と、「勧める案で」の返事のときだけ "no_recommended"(md に勧める案がないか、勧める案が案の数の範囲の外で、案 1 にした番号の配列)を持つ。終了コード 1 のときは、標準出力に「一覧にない番号: 」か「読み取れない返事: 」の行。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <選んだ指摘の JSON のパス>と、同じフォルダの 選んだ指摘の中身.json(直す番号と直さない番号の指摘の旧欄の配列。直す番号を先に、直さない番号を後に並べる)と、同じフォルダの 直す前の文.json(JSON は {"<番号>": {"line", "before"(指摘の fix_before)}}。kind が insert の指摘と、fix_before が空の指摘は入れない)(どれも終了コード 0 のときだけ)。標準出力にも同じ 1 行の JSON を出す。JSON は {"fix": 重さが「直す」の番号を先に、同じ重さの中を番号の小さい順に並べた直す番号の配列, "skip": [{"number", "reason"(返事の括弧の中の理由。ないときは空の文字列)}], "plans": {"<直す番号>": <選んだ案の番号>}} と、「勧める案で」の返事のときだけ "no_recommended"(md に勧める案がないか、勧める案が案の数の範囲の外で、案 1 にした番号の配列)を持つ。終了コード 1 のときは、標準出力に「一覧にない番号: 」か「読み取れない返事: 」の行。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。1 は一覧にない番号か読み取れない返事がある。2 は引数か json か返事のファイルか md の誤り
 // ファイルを読み書きする関数とパスの関数を読み込み、直す対象の json と返事と md を読み、選んだ指摘を書く
 const fs = require("fs");
 const path = require("path");
-const { listVersion, selectionKey, fnv } = require("./reply-mark.js");
+const { listVersion, toFindings, pickApproval } = require("./sarif-findings.js");
 // 引数が 3 つでなければ、呼び出しの誤りを、返事の誤りの 1 と分けて、終了コード 2 で返す
 if (process.argv.length !== 5) { console.error("使い方: node select-findings.js <直す対象の json のパス> <返事のファイルのパス> <選んだ指摘の JSON のパス>\n理由: select-findings.js の引数が、直す対象の json のパスと返事のファイルのパスと選んだ指摘の JSON のパスの 3 つでない。\nユーザーが次にすること: もう一度返事をする。"); process.exit(2); }
 // 読むファイルと書くファイルを決める
 const [jsonPath, replyPath, outPath] = process.argv.slice(2);
 // 読んだ配列を次の行で入れる
 let list;
-// 読めない json を、返事の誤りの 1 と分けて、終了コード 2 で返す
-try { list = JSON.parse(fs.readFileSync(jsonPath, "utf8")); } catch { console.error(`json を読めない: ${jsonPath}\n理由: ${jsonPath} を読めないか、指摘の一覧の形と違う。\nユーザーが次にすること: checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); }
-// 配列でないか、整数の number を持たない要素がある json は、番号で指摘を引けないので、呼び出しの誤りとして返す
-if (!Array.isArray(list) || list.some((e) => !e || !Number.isInteger(e.number))) { console.error(`json が番号を持つ指摘の配列でない: ${jsonPath}\n理由: ${jsonPath} が指摘の一覧の形と違う(番号を持つ指摘の配列でない)。\nユーザーが次にすること: checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); }
-// 調べ直しの結果.json の「直さないと決めた箇所への、別の決まりの指摘」の件は、直す指摘ではないので、選べる指摘から外す
-list = list.filter((e) => e.status !== "直さないと決めた箇所への、別の決まりの指摘");
+// 読めないか SARIF の指摘の一覧でない json を、返事の誤りの 1 と分けて、終了コード 2 で返す
+const bye = (why) => { console.error(`${why}: ${jsonPath}\n理由: ${jsonPath} を読めないか、指摘の一覧の形と違う。\nユーザーが次にすること: checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); };
+let listBuf;
+try { listBuf = fs.readFileSync(jsonPath); } catch { bye("json を読めない"); }
+// SARIF の結果を、旧欄の指摘の配列にする
+try { list = toFindings(JSON.parse(listBuf.toString("utf8"))); } catch { bye("json が SARIF の指摘の一覧でない"); }
+// 整数の number を持たない結果がある json は、番号で指摘を引けないので、呼び出しの誤りとして返す
+if (list.some((e) => !Number.isInteger(e.number))) bye("json が番号を持つ指摘の一覧でない");
+// 直さないと決めた箇所への別の決まりの指摘と、前の回の写しのなくなった指摘は、直す指摘ではないので、選べる指摘から外す
+list = list.filter((e) => e.status !== "直さないと決めた箇所への、別の決まりの指摘" && e.status !== "なくなった");
 let reply;
 try { reply = fs.readFileSync(replyPath, "utf8"); } catch { console.error(`返事のファイルを読めない: ${replyPath}\n理由: 返事のファイル ${replyPath} を読めない。\nユーザーが次にすること: もう一度返事をする。`); process.exit(2); }
 // 返事のファイルが「一覧の版」を持つ JSON なら、直す指摘の選択のファイルとして読む
 let selJson = null;
-try { const o = JSON.parse(reply); if (o && typeof o === "object" && !Array.isArray(o) && "一覧の版" in o) selJson = o; } catch { selJson = null; }
+try { const o = JSON.parse(reply); if (o && typeof o === "object" && !Array.isArray(o) && "承認" in o) selJson = o; } catch { selJson = null; }
 // 返事が文のとき、終わり方が「修正まで」の一覧は、文の返事を受け付けずに、HTML で選んで保存する手順を返す
 if (!selJson) {
   let end = null;
@@ -55,17 +59,16 @@ const nums = (s) => [...s.matchAll(/(\d+)(?:\s*[~〜-]\s*(\d+))?/g)].flatMap((m)
 const fix = new Set(), skip = new Map(), plans = {}, bad = [];
 // 返事のどの文に書かれたかによらず、あとで使うために、「全部」の印、「勧める案で」の印、決めてもらう指摘のすべてに当てる案の番号を持つ
 let all = false, useRec = false, allPlan = null;
-// 選択のファイルのときは、一覧の版と確かめの印を確かめ、fix と skip と plans と「勧める案で」を読む。合わないときと形が違うときは、返事の誤りの終了コード 1 で返す
+// 選択のファイルのときは、一覧の版が今の一覧と合う最後の承認を使い、承認の fix(番号と案)と skip と「勧める案で」を読む。合う承認がないときと形が違うときは、返事の誤りの終了コード 1 で返す
 if (selJson) {
-  const okShape = Array.isArray(selJson.fix) && selJson.fix.every(Number.isInteger) && Array.isArray(selJson.skip) && selJson.skip.every((x) => x && Number.isInteger(x.number)) && selJson.plans && typeof selJson.plans === "object" && !Array.isArray(selJson.plans);
   const html = path.join(path.dirname(path.resolve(jsonPath)), path.basename(jsonPath) === "指摘の一覧.json" ? "指摘の一覧.html" : "調べ直しの結果.html");
   const how = `${html} の「直す指摘を選ぶ」で直す指摘を選び、「選んだ結果を保存」で、同じフォルダに 直す指摘の選択.json を保存してから、もう一度「直して」と頼む。`;
-  if (!okShape) { console.error(`理由: 選択のファイルが、fix と skip と plans を持つ形でない。\nユーザーが次にすること: ${how}`); process.exit(1); }
-  if (selJson["一覧の版"] !== listVersion(fs.readFileSync(jsonPath)) || selJson["確かめの印"] !== fnv(selectionKey(selJson.fix, selJson.skip.map((x) => x.number), selJson.plans))) { console.error(`理由: 選択のファイルの一覧の版か確かめの印が、今の一覧 ${jsonPath} と合わない。\nユーザーが次にすること: ${how}`); process.exit(1); }
-  selJson.fix.forEach((n) => fix.add(n));
-  selJson.skip.forEach((x) => skip.set(x.number, String(x.reason ?? "").trim()));
-  Object.entries(selJson.plans).forEach(([n, k]) => { plans[Number(n)] = Number(k); });
-  useRec = selJson["勧める案で"] === true;
+  const approval = pickApproval(selJson, listVersion(listBuf), path.basename(jsonPath));
+  const okShape = approval && Array.isArray(approval.fix) && approval.fix.every((x) => x && Number.isInteger(x.number)) && Array.isArray(approval.skip) && approval.skip.every((x) => x && Number.isInteger(x.number));
+  if (!okShape) { console.error(`理由: 選択のファイルに、一覧の版が今の一覧 ${jsonPath} と合う承認がないか、承認が fix と skip を持つ形でない。\nユーザーが次にすること: ${how}`); process.exit(1); }
+  approval.fix.forEach((x) => { fix.add(x.number); if (x.plan !== undefined) plans[x.number] = Number(x.plan); });
+  approval.skip.forEach((x) => skip.set(x.number, String(x.reason ?? "").trim()));
+  useRec = approval["勧める案で"] === true;
 }
 // 返事を全角から半角に揃え、「。」と改行で文に分けて 1 文ずつ読む。括弧の中は切らないので、理由の括弧の中の「。」で文を切らない。選択のファイルのときは、文を読まない
 for (const raw of selJson ? [] : reply.normalize("NFKC").match(/(?:\([^)]*\)|[^。\n(])+/g) || []) {
@@ -86,8 +89,8 @@ for (const raw of selJson ? [] : reply.normalize("NFKC").match(/(?:\([^)]*\)|[^�
 }
 // 番号のない返事を、0 件の正常と分けて返すために、直す番号も直さない番号も「全部」の印も読み取れない文もなければ、返事の全文を読み取れない文に入れる
 if (!selJson && !all && fix.size === 0 && skip.size === 0 && bad.length === 0) bad.push(reply.trim());
-// 「全部直して」を配列のすべての番号にする
-if (all) list.forEach((e) => fix.add(e.number));
+// 「全部直して」を、直さないと決めた指摘を除く配列のすべての番号にする
+if (all) list.filter((e) => e.status !== "直さないと決めた").forEach((e) => fix.add(e.number));
 // 「全部直して。4 は直さない」の 4 を直さないために、直さない番号を直す番号から除く
 skip.forEach((_, n) => fix.delete(n));
 // 案 1 にした番号を親に返すために、勧める案のない番号を集める
@@ -118,4 +121,7 @@ try { fs.writeFileSync(outPath, JSON.stringify(out) + "\n"); } catch { console.e
 // check-fix-plan.mjs が、まとめた直しの前の文を比べられるように、直す番号の指摘の行と直す前の文を、選んだ指摘の JSON と同じフォルダの 直す前の文.json に書く。kind が insert の指摘と、直す前の文が空の指摘は入れない
 const befores = Object.fromEntries(out.fix.map((n) => byNumber.get(n)).filter((e) => e && e.kind !== "insert" && typeof e.fix_before === "string" && e.fix_before.trim() !== "").map((e) => [e.number, { line: e.line, before: e.fix_before }]));
 try { fs.writeFileSync(path.join(path.dirname(outPath), "直す前の文.json"), JSON.stringify(befores) + "\n"); } catch { console.error(`直す前の文.json を書けない: ${path.dirname(outPath)}\n理由: ${path.dirname(outPath)} に書けない。\nユーザーが次にすること: 一時フォルダに書けるかを確かめてから、もう一度返事をする。`); process.exit(2); }
+// step 3-2 が旧欄で読めるように、直す番号と直さない番号の指摘の旧欄を、選んだ指摘の JSON と同じフォルダの 選んだ指摘の中身.json に書く
+const contents = [...out.fix, ...out.skip.map((x) => x.number)].map((n) => byNumber.get(n));
+try { fs.writeFileSync(path.join(path.dirname(outPath), "選んだ指摘の中身.json"), JSON.stringify(contents) + "\n"); } catch { console.error(`選んだ指摘の中身.json を書けない: ${path.dirname(outPath)}\n理由: ${path.dirname(outPath)} に書けない。\nユーザーが次にすること: 一時フォルダに書けるかを確かめてから、もう一度返事をする。`); process.exit(2); }
 console.log(JSON.stringify(out));

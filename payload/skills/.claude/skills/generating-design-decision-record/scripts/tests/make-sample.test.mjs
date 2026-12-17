@@ -20,7 +20,7 @@ const skillDir = path.join(here, '..', '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const RESULT = 'design-decision-results/2026-12-04-1030';
-const read = (d) => Object.fromEntries(['DESIGN.mdの決定の記録.json', `${RESULT}/.gitignore`, `${RESULT}/決定の選択.html`, `${RESULT}/決定の選択.json`].map((f) => [f, fs.readFileSync(path.join(d, 'sample-project', f), 'utf8')]));
+const read = (d) => Object.fromEntries(['DESIGN.mdの決定の記録.json', `${RESULT}/.gitignore`, `${RESULT}/決定の選択.html`, `${RESULT}/決定の選択.json`, `${RESULT}/承認の記録.json`].map((f) => [f, fs.readFileSync(path.join(d, 'sample-project', f), 'utf8')]));
 
 test('結果のフォルダと決定の記録の見本を書き、2 回流しても同じ中身', () => {
   const a = path.join(tmp, 'a');
@@ -33,11 +33,14 @@ test('結果のフォルダと決定の記録の見本を書き、2 回流して
   assert.equal(x[`${RESULT}/.gitignore`], '*\n');
 });
 
-test('結果のフォルダの直下は、決定の選択.html と決定の選択.json と .gitignore だけで、最終出力の表と合う', () => {
+test('結果のフォルダの直下は、決定の選択.html と決定の選択.json と承認の記録.json と .gitignore だけで、最終出力の表と合う', () => {
   const a = path.join(tmp, 'a');
-  assert.deepEqual(fs.readdirSync(path.join(a, 'sample-project', RESULT)).sort(), ['.gitignore', '決定の選択.html', '決定の選択.json']);
+  assert.deepEqual(fs.readdirSync(path.join(a, 'sample-project', RESULT)).sort(), ['.gitignore', '承認の記録.json', '決定の選択.html', '決定の選択.json']);
   const skill = path.join(skillDir, 'SKILL.md');
-  const r = spawnSync(process.execPath, [finalOutputs, skill, path.join(a, 'sample-project'), `プロジェクトのフォルダ=${path.join(a, 'sample-project')}`, `結果のフォルダ=${path.join(a, 'sample-project', RESULT)}`], { encoding: 'utf8' });
+  const tools = path.join(tmp, '.tools');
+  fs.mkdirSync(path.join(tools, 'node_modules'), { recursive: true });
+  for (const f of ['.gitignore', 'package.json', 'package-lock.json']) fs.writeFileSync(path.join(tools, f), 'x\n');
+  const r = spawnSync(process.execPath, [finalOutputs, skill, path.join(a, 'sample-project'), `プロジェクトのフォルダ=${path.join(a, 'sample-project')}`, `結果のフォルダ=${path.join(a, 'sample-project', RESULT)}`, `ツールのフォルダのパス=${tools}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './build-design-md.mjs';
 import { documentOf } from './build-html.mjs';
+import { groupNumber, partNumber, valueNumber } from './check-inputs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const RESULT_REL = 'design-system-results/2026-12-04-1030';
@@ -35,12 +36,12 @@ export function writeFixture(dir) {
   w('css/main.css', CSS);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
-  const value = (id, v, style, line, property, selector, count) => ({ id, 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
-  const part = (id, tag, kind, classes, line, count) => ({ id, タグ: tag, 種類の属性: kind, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
+  const value = (id, category, v, style, line, property, selector, count) => ({ id, 内容の番号: valueNumber(category, v), 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
+  const part = (id, tag, kind, classes, line, count) => ({ id, 内容の番号: partNumber({ tag, attr: kind, classes }), タグ: tag, 種類の属性: kind, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
   const inventory = {
-    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 6, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
-    値: { 色: [value('V001', '#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('V002', '#FFFFFF', 'hex', 2, 'color', '.btn', 2)], 書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [], 余白: [value('V003', '8px', 'px', 2, 'padding', '.btn', 2)], 角の丸み: [], 影: [], 動き: [] },
-    CSS変数: [{ 名前: '--primary', 値: '#1A5FB4', ファイル: 'css/main.css', 行: 1 }],
+    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 内容の番号の作り方: 'inventoryContent/v1', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 6, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
+    値: { 色: [value('V001', '色', '#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('V002', '色', '#FFFFFF', 'hex', 2, 'color', '.btn', 2)], 書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [], 余白: [value('V003', '余白', '8px', 'px', 2, 'padding', '.btn', 2)], 角の丸み: [], 影: [], 動き: [] },
+    CSS変数: [{ 名前: '--primary', 値: '#1A5FB4', ファイル: 'css/main.css', 行: 1, 引用: CSS.split('\n')[0], セレクタ: ':root', 使った回数: 0 }],
     部品: [part('C001', 'button', null, ['btn'], 1, 3), part('C002', 'button', null, ['btn', 'btn-small'], 2, 2), part('C003', 'button', null, ['btn', 'order-only'], 3, 1), part('C004', 'button', null, ['ext-only'], 4, 1), part('C005', 'input', 'text', ['x-field'], 5, 1), { ...part('C006', 'x-widget', 'text', ['wide'], 6, 1), 仕組みのタグ: true }],
     クラス: Object.fromEntries([['btn', 6, true], ['btn-small', 2, true], ['order-only', 1, true], ['ext-only', 1, false], ['x-field', 1, false], ['wide', 1, false]].map(([n, c, d]) => [n, { 回数: c, ファイルの数: 1, 定義がある: d }])),
     組: [],
@@ -49,8 +50,18 @@ export function writeFixture(dir) {
     保留: [],
     部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }, { id: 'G002', タグ: 'input', 回数: 1, 変種: ['C005'] }, { id: 'G003', タグ: 'x-widget', 回数: 1, 変種: ['C006'] }],
   };
+  // 部品のまとまりの内容の番号は、変種の部品の内容の番号から作る。
+  const numberOfPart = (id) => inventory.部品.find((c) => c.id === id).内容の番号;
+  inventory.部品のまとまり = inventory.部品のまとまり.map((g) => ({ id: g.id, 内容の番号: groupNumber(g.変種.map(numberOfPart)), ...Object.fromEntries(Object.entries(g).filter(([k]) => k !== 'id')) }));
   w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
+}
+
+// 架空のプロジェクトに書いた画面の見た目の現状調査結果.json から、値と部品とまとまりの通し番号(V001、C001、G001)ごとの内容の番号を読む(テストが決定の記録の番号を作るときに使う)。
+export function fixtureNumbers(dir) {
+  const inv = JSON.parse(fs.readFileSync(path.join(dir, 'design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json'), 'utf8'));
+  const pick = (list) => Object.fromEntries(list.map((x) => [x.id, x.内容の番号]));
+  return { value: pick(Object.values(inv.値).flat()), part: pick(inv.部品), group: pick(inv.部品のまとまり) };
 }
 
 // 見本の決定の記録を、架空のプロジェクトに書き、DESIGN.md を組み立てて書く。

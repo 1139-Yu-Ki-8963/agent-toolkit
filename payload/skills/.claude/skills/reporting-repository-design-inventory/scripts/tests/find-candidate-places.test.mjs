@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// 目的: find-candidate-places.mjs が、スクリプトの中で HTML の文字を組み立てている行、2 か所以上で同じクラスの組み合わせを持つのに部品に集まっていない要素、種類の属性を実行のときに組み立てている要素を、ファイルと行と理由つきで挙げ、部品に集まった行と対象外の拡張子を挙げないことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: 1 つ上の find-candidate-places.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findPlaces, REASON_BUILD, REASON_COMBO, REASON_TYPE } from '../find-candidate-places.mjs';
+import { collect } from '../collect-inventory.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const lines = (t) => t.split('\n');
+const inv = (parts = []) => ({ 部品: parts });
+
+test('スクリプトの中で要素と HTML の文字を組み立てている行を挙げる', () => {
+  const r = findPlaces(inv(), new Map([['a.js', lines("const el = document.createElement('div');\nel.className = 'x y';\nbox.innerHTML = '<b>a</b>';\nconst n = 1;")]]));
+  assert.deepEqual(r.場所.filter((p) => p.そうみた理由 === REASON_BUILD).map((p) => p.行), [1, 2, 3]);
+});
+
+test('2 か所以上で同じクラスの組み合わせを持つ行だけを、クラスつきの理由で挙げる(1 か所だけ、クラス 1 つだけは挙げない)', () => {
+  const r = findPlaces(inv(), new Map([
+    ['a.js', lines("a.className = 'card card-wide';\nb.className = 'solo one';\nc.className = 'single';")],
+    ['b.js', lines("x.classList.add('card-wide', 'card');\ny.className = 'single';")],
+  ]));
+  const combo = r.場所.filter((p) => p.そうみた理由.startsWith(REASON_COMBO));
+  assert.deepEqual(combo.map((p) => `${p.ファイル}:${p.行}`), ['a.js:1', 'b.js:1']);
+  assert.ok(combo[0].そうみた理由.includes('card card-wide'));
+});
+
+test('種類の属性を組み立てる書き方と、渡された組み立てる要素の場所を挙げる', () => {
+  const r = findPlaces(inv(), new Map([['a.js', lines("el.setAttribute('type', kind);\nel.setAttribute('type', 'text');")]]), [{ ファイル: 'b.erb', 行: 4 }]);
+  assert.deepEqual(r.場所.filter((p) => p.そうみた理由 === REASON_TYPE).map((p) => `${p.ファイル}:${p.行}`), ['a.js:1', 'b.erb:4']);
+});
+
+test('部品に集まった行と、対象外の拡張子(css)は挙げず、場所はファイルと行の順に並ぶ', () => {
+  const parts = [{ 出現: [{ ファイル: 'a.js', 行: 1, 引用: 'x' }] }];
+  const r = findPlaces(inv(parts), new Map([['a.js', lines("el.className = 'p q';\nel.className = 'p q';")], ['z.css', lines('.a{}\nel.className = "p q";')], ['b.js', lines("el.className = 'p q';")]]));
+  assert.deepEqual([...new Set(r.場所.map((p) => `${p.ファイル}:${p.行}`))], ['a.js:2', 'b.js:1']);
+});
+
+test('集めた架空のプロジェクトの toast.js の行を挙げ、コマンドも同じ一覧を出す', () => {
+  const d = path.join(tmp, 'p');
+  fs.mkdirSync(path.join(d, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'src/toast.js'), "export function t() {\n  const el = document.createElement('div');\n  el.className = 'toast toast-info';\n  return el;\n}\n");
+  const r = collect(d, '2026-01-15T09:00');
+  assert.deepEqual(r.候補になりうる場所.場所.map((p) => p.行), [2, 3]);
+  const f = path.join(tmp, 'inv.json');
+  fs.writeFileSync(f, JSON.stringify(r));
+  const c = spawnSync(process.execPath, [path.join(HERE, '..', 'find-candidate-places.mjs'), f, d], { encoding: 'utf8' });
+  assert.equal(c.status, 0);
+  assert.deepEqual(JSON.parse(c.stdout), r.候補になりうる場所);
+  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'find-candidate-places.mjs')]).status, 2);
+});

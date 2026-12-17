@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCheckInputs, readNotFixEntries, resultPlace, startedAt } from '../resolve-inputs.mjs';
+import { fileQuote } from '../fingerprint.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'resolve-inputs.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'resolve-inputs-')));
@@ -20,18 +21,20 @@ const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { encodin
 const proj = path.join(tmp, 'my-app');
 fs.mkdirSync(path.join(proj, 'ui-check-results'), { recursive: true });
 fs.writeFileSync(path.join(proj, 'DESIGN.md'), '---\nname: t\n---\n');
-const NOT_FIX = { 指摘の番号: 12, ファイル: 'sample.html', 行: 42, 引用: '<div class="btn-area">', 規則: 'Layout-30', 理由: '全画面に効く共通の CSS のため' };
-fs.writeFileSync(path.join(proj, 'ui-check-results', '直さないと決めた箇所の一覧.json'), JSON.stringify([NOT_FIX]));
+const NOT_FIX = { 指摘の番号: 12, ファイル: 'sample.html', 行: 42, 引用: '<div class="btn-area">', 規則: 'Layout-30', 理由: '全画面に効く共通の CSS のため', 指紋: fileQuote('sample.html', '<div class="btn-area">'), 決めた日: '2026-12-01' };
+const RECORDS = JSON.stringify({ 記録: [NOT_FIX], 場所の決まらない記録: [] });
+fs.writeFileSync(path.join(proj, 'ui-check-results', '直さないと決めた箇所の一覧.json'), RECORDS);
 
 test('部品の関数: 開始日時、結果の置き場、照合の入力、直さないと決めた箇所の行', () => {
   assert.equal(startedAt(new Date(2026, 11, 4, 9, 5)), '2026-12-04-0905');
   assert.equal(resultPlace('/w/repo/app', '/w/repo'), path.join('/w', 'ui-check-results', 'repo', 'app'));
   assert.deepEqual(readCheckInputs('# x\n\n## 照合の入力\n\n- 範囲: src\n- 画面: なし\n\n## 件数のまとめ\n- 直す: 1 件\n'), { 範囲: 'src', 画面: 'なし' });
-  assert.deepEqual(readNotFixEntries(JSON.stringify([NOT_FIX])), [NOT_FIX]);
-  assert.deepEqual(readNotFixEntries(''), []);
-  assert.deepEqual(readNotFixEntries(' \n'), []);
-  assert.throws(() => readNotFixEntries('{"a":1}'), /配列でない/);
-  assert.throws(() => readNotFixEntries('[1,'), /JSON の形でない/);
+  const at = (name, text) => { const f = path.join(tmp, name); fs.writeFileSync(f, text); return f; };
+  assert.deepEqual(readNotFixEntries(at('n1.json', RECORDS)), [NOT_FIX]);
+  assert.deepEqual(readNotFixEntries(at('n2.json', '')), []);
+  assert.deepEqual(readNotFixEntries(at('n3.json', ' \n')), []);
+  // 前の版の形(配列)と、必須の欄がない中身と、JSON でない中身は、形の確かめに合わず、終了コード 1 の中止になる
+  for (const [name, text] of [['n4.json', '[]'], ['n5.json', '{"a":1}'], ['n6.json', '[1,']]) assert.throws(() => readNotFixEntries(at(name, text)), /合わない/);
 });
 
 test('直さないと決めた箇所の一覧.json は、読んだ配列を出し、ファイルが無いときと空のときは 0 件とし、壊れているときは終了コード 1 で止まる', () => {
@@ -43,12 +46,14 @@ test('直さないと決めた箇所の一覧.json は、読んだ配列を出�
   const file = path.join(p2, 'ui-check-results', '直さないと決めた箇所の一覧.json');
   fs.writeFileSync(file, '');
   assert.deepEqual(JSON.parse(out().stdout).直さないと決めた箇所の一覧, []);
-  fs.writeFileSync(file, JSON.stringify([NOT_FIX]));
+  fs.writeFileSync(file, RECORDS);
   assert.deepEqual(JSON.parse(out().stdout).直さないと決めた箇所の一覧, [NOT_FIX]);
   fs.writeFileSync(file, '| 引用 | 規則 |');
   const bad = out();
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /JSON の形でない/);
+  assert.match(bad.stderr, /形に合わない/);
+  fs.writeFileSync(file, JSON.stringify([NOT_FIX]));
+  assert.equal(out().status, 1, '前の版の形(配列)は、形に合わない');
 });
 
 test('最初の照合は、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', () => {

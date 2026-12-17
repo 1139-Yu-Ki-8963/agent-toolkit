@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, sha256, Stop } from '../build-design-md.mjs';
+import { partNumber } from '../check-inputs.mjs';
+import { writeFixture } from '../make-sample.mjs';
 import { parseRecord, recordProblems, renderRecord, renderRule, PREFIXES } from '../decision-record.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +25,7 @@ const zero = () => Object.fromEntries(PREFIXES.map((p) => [p, 0]));
 function record({ values = [], parts = [], project, sources, existing, tokens = [], rules = [], removed = [], excluded = [], template = null, max }) {
   return renderRecord({ values, parts, project, sources, existing, tokens, rules, removed, excluded, template, max: { ...zero(), ...max } });
 }
-const build1 = (name, kind) => ({ build: name, tag: name.match(/^[^.[]+/)[0], attr: null, classes: name.split('.').slice(1), kind, moved: false });
+const build1 = (name, kind) => { const tag = name.match(/^[^.[]+/)[0]; const classes = name.split('.').slice(1); return { build: name, tag, attr: null, classes, kind, moved: false, contentId: partNumber({ tag, attr: null, classes }) }; };
 const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
 
 test('DESIGN.md がないときは、記録のサンプルから、10 個の節と出典と値を持つ下書きになる', () => {
@@ -99,8 +101,8 @@ function existingRecord(extra = {}) {
     ...(extra.template ? [{ id: 'S3', title: 'デジタル庁デザインシステム', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', state: '雛形を使う' }] : []),
   ];
   return record({
-    values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueId: 'V001', evidence: { file: 'css/a.css', line: 1, quote: '.a{color:#1A5FB4}' }, count: 2, date: '2026-12-04' }],
-    parts: [{ id: 'D2', tag: 'button', group: 'G001', builds: [build1('button.btn', '基本'), build1('button.btn.btn-small', '変種')], evidence: { file: 'a.html', line: 1, quote: '<button class="btn">' }, date: '2026-12-04' }],
+    values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', contentId: 'v-0000000000000001', evidence: { file: 'css/a.css', line: 1, quote: '.a{color:#1A5FB4}' }, count: 2, date: '2026-12-04' }],
+    parts: [{ id: 'D2', tag: 'button', groupContentId: 'g-0000000000000001', group: 'g-0000000000000001', builds: [build1('button.btn', '基本'), build1('button.btn.btn-small', '変種')], evidence: { file: 'a.html', line: 1, quote: '<button class="btn">' }, date: '2026-12-04' }],
     project: { name: 'shop-app', description: 'ショップの画面', overview: [] },
     sources,
     existing: { form: 'front matter のトークンの形', sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa' }, { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'oldrecord' }], max: { ...zero(), Colors: 2 }, sha256: sha256(EXISTING) },
@@ -228,6 +230,7 @@ test('コマンドは、下書きと組み立ての記録を一時フォルダ�
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(project, { recursive: true });
   fs.mkdirSync(tmp, { recursive: true });
+  writeFixture(project);
   fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), SAMPLE);
   const S = path.join(HERE, '..', 'build-design-md.mjs');
   const a = spawnSync(process.execPath, [S, project, tmp], { encoding: 'utf8' });

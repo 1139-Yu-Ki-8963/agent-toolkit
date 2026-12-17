@@ -12,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../build-design-md.mjs';
 import { PREFIXES, renderRecord } from '../decision-record.mjs';
-import { writeFixture } from '../make-sample.mjs';
+import { fixtureNumbers, writeFixture } from '../make-sample.mjs';
+import { partNumber } from '../check-inputs.mjs';
 import { checkHtml } from '../check-html.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +60,7 @@ components:
 - S1: 色(場所: docs/color.md、version: aaaa)
 `;
 
-function recordFor(template) {
+function recordFor(template, nums) {
   const zero = Object.fromEntries(PREFIXES.map((p) => [p, 0]));
   const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
   const sources = [
@@ -78,11 +79,11 @@ function recordFor(template) {
     template: template ? { state: '使う', source: 'S3', location: sources[2].location, version: sources[2].version } : null,
     max: { ...zero, Colors: 1, Components: 1 },
   };
-  const b = (name, kind) => ({ build: name, tag: 'button', attr: null, classes: name.split('.').slice(1), kind, moved: false });
+  const b = (name, kind) => { const classes = name.split('.').slice(1); return { build: name, tag: 'button', attr: null, classes, kind, moved: false, contentId: partNumber({ tag: 'button', attr: null, classes }) }; };
   return renderRecord({
     ...data,
-    values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueId: 'V001', evidence: { file: 'css/main.css', line: 2, quote: '.btn{background:#1A5FB4}' }, count: 3, date: '2026-12-04' }],
-    parts: [{ id: 'D2', tag: 'button', group: 'G001', builds: [b('button.btn', '基本'), b('button.btn.btn-small', '変種')], evidence: { file: 'src/order.html', line: 1, quote: '<button class="btn">' }, date: '2026-12-04' }],
+    values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', contentId: nums.value.V001, evidence: { file: 'css/main.css', line: 2, quote: '.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}' }, count: 3, date: '2026-12-04' }],
+    parts: [{ id: 'D2', tag: 'button', groupContentId: nums.group.G001, group: nums.group.G001, builds: [b('button.btn', '基本'), b('button.btn.btn-small', '変種')], evidence: { file: 'src/order.html', line: 1, quote: '<button class="btn">' }, date: '2026-12-04' }],
   });
 }
 
@@ -94,7 +95,7 @@ for (const template of [false, true]) {
     fs.mkdirSync(project, { recursive: true });
     writeFixture(project);
     fs.writeFileSync(path.join(project, 'DESIGN.md'), EXISTING);
-    fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), recordFor(template));
+    fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), recordFor(template, fixtureNumbers(project)));
     const args = ['--tools', TOOLS, '--tmp', tmp, '--project', project];
     const b0 = node('build-design-md.mjs', project, tmp);
     assert.equal(b0.status, 0, b0.stderr);

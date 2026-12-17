@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBuild } from './sample-parts.mjs';
+import { compareGroups } from './read-decisions.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SCREEN_FILE = path.join(HERE, '..', 'assets', '見本の画面.html');
@@ -98,7 +99,7 @@ export function varsCss(values) {
 function partFor(std, parts) {
   return parts
     .filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本'))
-    .sort((a, b) => Number(a.group.slice(1)) - Number(b.group.slice(1)))[0] ?? null;
+    .sort((a, b) => compareGroups(a.group, b.group))[0] ?? null;
 }
 
 // 見本の画面の部品の役に当たらない決めた部品(基本の作りを持つ部品のうち、どの役にも使われない部品。同じタグの対応先に 2 つ以上のまとまりがあるときの、まとまりの番号が大きい部品も含む)。

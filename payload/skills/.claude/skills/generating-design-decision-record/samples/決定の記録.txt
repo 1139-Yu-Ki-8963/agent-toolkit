@@ -5,7 +5,7 @@
       "役割": "主の色",
       "トークンの名前": "colors.primary",
       "値": "#1A5FB4",
-      "値の id": "V001",
+      "値の内容の番号": "v-b2709fb83ca38c0f",
       "根拠": {
         "ファイル": "css/main.css",
         "行": 2,
@@ -19,7 +19,7 @@
       "役割": "主の色の上の文字の色",
       "トークンの名前": "colors.on-primary",
       "値": "#FFFFFF",
-      "値の id": "V002",
+      "値の内容の番号": "v-db25c869bd31a7b7",
       "根拠": {
         "ファイル": "css/main.css",
         "行": 2,
@@ -33,7 +33,7 @@
     {
       "決定の番号": "D3",
       "タグ": "button",
-      "まとまりの番号": "G001",
+      "まとまりの内容の番号": "g-11b88cc71a6c8da1",
       "作り": [
         {
           "作りの名前": "button.btn",
@@ -43,7 +43,8 @@
             "btn"
           ],
           "区分": "基本",
-          "別のまとまりに移った": false
+          "別のまとまりに移った": false,
+          "部品の内容の番号": "p-7f1334393890e777"
         },
         {
           "作りの名前": "button.btn.btn-small",
@@ -54,7 +55,8 @@
             "btn-small"
           ],
           "区分": "変種",
-          "別のまとまりに移った": false
+          "別のまとまりに移った": false,
+          "部品の内容の番号": "p-65c61d77ec7a436d"
         },
         {
           "作りの名前": "button.btn.order-only",
@@ -65,7 +67,8 @@
             "order-only"
           ],
           "区分": "変種",
-          "別のまとまりに移った": false
+          "別のまとまりに移った": false,
+          "部品の内容の番号": "p-b910359110e5b5ed"
         },
         {
           "作りの名前": "button.ext-only",
@@ -75,7 +78,8 @@
             "ext-only"
           ],
           "区分": "変種",
-          "別のまとまりに移った": false
+          "別のまとまりに移った": false,
+          "部品の内容の番号": "p-43bcb1a6d9e41fa0"
         }
       ],
       "根拠": {
@@ -191,12 +195,12 @@
       "頭の語": "Components",
       "番号": 2,
       "見出し": "Components-02",
-      "規則の文": "button の部品 G001 は、対象を `button.btn`、`button.btn.btn-small`、`button.btn.order-only`、`button.ext-only` に当たる要素だけとし、そのどれかの作りにする",
+      "規則の文": "button の部品は、対象を `button.btn`、`button.btn.btn-small`、`button.btn.order-only`、`button.ext-only` に当たる要素だけとし、そのどれかの作りにする",
       "出典": {
         "文書の id": "S3",
         "ファイル": null,
         "行": null,
-        "文": "D3: button の部品 G001"
+        "文": "D3: button の部品"
       },
       "重さ": "直す",
       "確かめる場所": "コード",

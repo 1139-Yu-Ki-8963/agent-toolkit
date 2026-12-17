@@ -11,7 +11,8 @@ const S = path.join(__dirname, "..", "check-findings.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-check-findings-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 let failed = 0;
-const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
+// 外れの行は標準エラーに出る。これまでの確かめが標準出力の行を見ていた書き方を保つため、標準出力に標準エラーを続けた文字列を stdout とする
+const run = (args) => { const r = spawnSync(process.execPath, [S, ...args], { encoding: "utf8" }); return { status: r.status, stdout: r.stdout + r.stderr, stderr: r.stderr }; };
 const t = (name, ok) => { if (ok) console.log(`成功: ${name}`); else { console.log(`失敗: ${name}`); failed = 1; } };
 const w = (name, body) => { const p = path.join(D, name); fs.writeFileSync(p, typeof body === "string" ? body : JSON.stringify(body)); return p; };
 const code = { rule_file: "DESIGN.md", rule_id: "Components-01", rule_line: 40, rule_viewpoint: "Components-01: ボタンは名前を持つ", file: "index.html", line: 12, quote: "<button>", occurrence: 1,
@@ -77,11 +78,11 @@ t("--root で、相対パスの file をプロジェクトのフォルダから�
   const ok2 = w("r1.json", [code]);
   const broken = w("r2.json", [missing]);
   const rv = run(["--css-vars", vars, "--retried", w("r0.json", [{ ...code, fix_after: "color: var(--neutral);" }]), broken, ok2]);
-  const first = rv.stdout.split("\n")[0];
-  t("--retried で形の崩れたファイルがあると終了コード 1 で、標準エラーに標準出力の 1 行目を持つ理由とユーザーが次にすることの 2 行を出す", rv.status === 1 && first === `${path.join(D, "r0.json")}: 1 件目の fix_after の案 1 が、定義のない CSS の変数 --neutral を書く` && rv.stderr === `理由: 照合者の返り値が 2 回とも決めた形と違う(${first})。\nユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。\n`);
-  t("--retried がないときは、形の崩れたファイルがあっても標準エラーに何も出さない", (() => { const r = run([broken]); return r.status === 1 && r.stderr === ""; })());
+  const first = rv.stderr.split("\n")[0];
+  t("--retried で形の崩れたファイルがあると終了コード 1 で、外れの行に続けて、標準エラーに理由とユーザーが次にすることの 2 行を出す", rv.status === 1 && first === `${path.join(D, "r0.json")}: 1 件目の fix_after の案 1 が、定義のない CSS の変数 --neutral を書く。直し方: 案の CSS の変数を、CSS の変数の一覧にある名前に直す` && rv.stderr.endsWith(`理由: 照合者の返り値が、起動し直しても決めた形と違う(${rv.stderr.split("\n").slice(0, 2).join(" / ")})。\nユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。\n`));
+  t("--retried がないときは、形の崩れたファイルの外れの行だけを標準エラーに出し、理由の行を出さない", (() => { const r = run([broken]); return r.status === 1 && r.stderr.includes("直し方: ") && !r.stderr.includes("理由: "); })());
   const r3 = run(["--css-vars", vars, "--retried", w("r3.json", [{ ...code, fix_after: "color: var(--neutral);" }])]);
-  t("--retried で定義のない CSS の変数を書く案だけがあるときは、終了コード 3 のままで、標準エラーに何も出さない", r3.status === 3 && r3.stderr === "");
+  t("--retried で定義のない CSS の変数を書く案だけがあるときは、終了コード 3 のままで、理由の行を出さない", r3.status === 3 && !r3.stderr.includes("理由: "));
   t("--retried で形が合うときは終了コード 0", run(["--retried", ok2]).status === 0);
 }
 {
@@ -93,5 +94,17 @@ t("--root で、相対パスの file をプロジェクトのフォルダから�
 {
   const bad = run([]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
+{
+  // 引用の行の確かめ: --root があるとき、引用が file の line の行からの行にあるかを見る(推し量ったファイルと kind が insert の指摘は見ない)
+  const src = path.join(D, "src.css");
+  fs.writeFileSync(src, ["a {", "  color: red;", "  margin: 0;", "}"].join("\n"));
+  const q = { ...code, file: src, line: 2, quote: "color: red;", fix_before: "color: red;" };
+  t("引用が line の行にあるときは終了コード 0", run(["--root", D, w("q1.json", [q])]).status === 0);
+  const off = run(["--root", D, w("q2.json", [{ ...q, line: 4 }])]);
+  t("line が quote の行からずれると終了コード 1 で、直し方の行(line を quote がある行の番号に直す)を出す", off.status === 1 && off.stdout.includes("quote が") && off.stdout.includes("直し方: "));
+  t("line がファイルの行の数を超えると終了コード 1", run(["--root", D, w("q3.json", [{ ...q, line: 99 }])]).status === 1);
+  t("推し量ったファイルの画面の指摘は、line がずれても見ない", run(["--root", D, w("q4.json", [{ ...screen, file: src, file_guessed: true, line: 4, quote: "color: red;", fix_before: "color: red;" }])]).status === 0);
+  t("--root がないときは、引用の行を見ない", run([w("q5.json", [{ ...q, line: 4 }])]).status === 0);
 }
 process.exit(failed);

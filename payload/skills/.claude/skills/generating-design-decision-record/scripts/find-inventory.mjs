@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: step 2-4 で、プロジェクトのフォルダの名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、JSON として読めるか、ファイルごとの sha256 が今のファイルと合うか、外部の読み込みのうち種類が stylesheet でリポジトリの中が true の css がプロジェクトの中にあるかを確かめる。DESIGN.md はなくてもよい
+// 目的: step 2-4 で、プロジェクトのフォルダの名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、読む直前に、形のファイル(references/画面の見た目の現状調査結果の形.json)とつながりの一覧(同のつながり.json)で確かめ、ファイルごとの sha256 が今のファイルと合うか、外部の読み込みのうち種類が stylesheet でリポジトリの中が true の css がプロジェクトの中にあるかを確かめる
 // 引数: "<プロジェクトのフォルダ>"
 // 読むもの: <プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイルと css
-// 書くもの: なし(標準出力に {"画面の見た目の現状調査結果.json", "css"(パスの配列)} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は決めた。1 は画面の見た目の現状調査結果がないか読めない、画面の見た目の現状調査結果の sha256 が今のファイルと違う、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤りか、思わぬ誤り
+// 書くもの: なし(標準出力に {"画面の見た目の現状調査結果.json", "フォルダ"(その親のフォルダ), "css"(パスの配列)} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 終了コード: 0 は決めた。1 は画面の見た目の現状調査結果がないか読めない、形かつながりの確かめに外れる、画面の見た目の現状調査結果の sha256 が今のファイルと違う、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤りか、思わぬ誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FORMS, inventoryLinkLines, shapeLines } from './check-data.mjs';
 
 export class InputStop extends Error {
   constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
@@ -46,10 +47,11 @@ export function findInventory(project) {
   if (!fs.existsSync(invPath)) throw new InputStop(`最も新しい画面の見た目の現状調査結果のフォルダ ${slash(path.join(resultsDir, folders[0]))} に 画面の見た目の現状調査結果.json がない。`, INVENTORY_FIRST);
   let inv;
   try { inv = JSON.parse(fs.readFileSync(invPath, 'utf8')); } catch (e) { throw new InputStop(`画面の見た目の現状調査結果.json ${slash(invPath)} を JSON として読めない(${String(e.message).split('\n')[0]})。`, REINVENTORY); }
-  const raw = inv['調べた範囲']?.['ファイル'];
-  if (!Array.isArray(raw) || !inv['値'] || !Array.isArray(inv['部品']) || !Array.isArray(inv['部品のまとまり'])) {
-    throw new InputStop(`画面の見た目の現状調査結果.json ${slash(invPath)} が、調べた範囲のファイル、値、部品、部品のまとまりを持たない。`, REINVENTORY);
-  }
+  // 形(欄の抜け、型、番号の書式)とつながり(引用が、プロジェクトのそのファイルのその行にあること)は、共通の確かめで確かめる。
+  const bad = shapeLines(FORMS.inventory, invPath);
+  if (bad.length === 0) bad.push(...inventoryLinkLines(invPath, project));
+  if (bad.length > 0) throw new InputStop(`画面の見た目の現状調査結果.json ${slash(invPath)} が、形のファイルかつながりの一覧と合わない(${bad.slice(0, 5).join('。')}${bad.length > 5 ? `。ほか ${bad.length - 5} 件` : ''})。`, REINVENTORY);
+  const raw = inv['調べた範囲']['ファイル'];
   const changed = [];
   for (const e of raw) {
     const full = path.resolve(project, String(e['パス']));
@@ -63,7 +65,7 @@ export function findInventory(project) {
     if (!hit) throw new InputStop(`css ${r['先']}(${r['ファイル']}:${r['行']})がプロジェクトの中に見つからない。`, `画面の見た目の現状調査結果.json の外部の読み込みの ${r['先']} と、そのファイルがプロジェクトの中にあるかを確かめる。`);
     if (!css.includes(slash(hit))) css.push(slash(hit));
   }
-  return { inventory: inv, paths: { '画面の見た目の現状調査結果.json': slash(invPath), css } };
+  return { inventory: inv, paths: { '画面の見た目の現状調査結果.json': slash(invPath), フォルダ: slash(path.dirname(invPath)), css } };
 }
 
 function main(argv) {

@@ -12,26 +12,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFixture } from '../make-sample.mjs';
+import { FORMS, inventoryLinkLines, shapeLines } from '../check-data.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-inventory.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-inventory-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 
-test('架空の画面の見た目の現状調査結果.json は、決めた形のキーを持つ', () => {
+const INV = ['design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'];
+
+test('架空の画面の見た目の現状調査結果.json は、形のファイルとつながりの一覧に合い、内容の番号を持つ', () => {
   const project = writeFixture(path.join(D, 'shape'));
-  const inv = JSON.parse(fs.readFileSync(path.join(project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'), 'utf8'));
-  assert.deepEqual(Object.keys(inv), ['調べた範囲', '値', 'CSS変数', '部品', 'クラス', '組', '外部', '文書の候補', '保留', '部品のまとまり']);
-  assert.deepEqual(Object.keys(inv['値']), ['色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '字間', '余白', '角の丸み', '影', '動き']);
-  assert.deepEqual(Object.keys(inv['値']['色'][0]['出現'][0]), ['ファイル', '行', '引用', 'プロパティ', 'セレクタ']);
-  assert.deepEqual(Object.keys(inv['調べた範囲']), ['プロジェクトのフォルダ', '開始日時', '外したフォルダ', '画面のファイルだけ外したフォルダ', '画面のファイルの数', '部品の総数', '文書の候補の総数', 'ファイル']);
-  assert.deepEqual(Object.keys(inv['部品'][0]), ['id', 'タグ', '種類の属性', 'クラス', '回数', '出現', '出どころ']);
-  assert.deepEqual(Object.keys(inv['値']['色'][0]), ['id', '値', '書き方', '回数', '出現']);
-  assert.deepEqual(Object.keys(inv['部品のまとまり'][0]), ['id', 'タグ', '回数', '変種']);
-  assert.deepEqual(Object.keys(inv['外部']['読み込み'][0]), ['種類', '先', 'ファイル', '行', '引用', 'リポジトリの中']);
-  assert.deepEqual(Object.keys(inv['クラス'].btn), ['回数', 'ファイルの数', '定義がある']);
-  assert.deepEqual(Object.keys(inv['組'][0]), ['id', '部品', '重なり', '答え', '理由']);
-  assert.deepEqual(Object.keys(inv['保留'][0]), ['種類', '何が', 'ファイル', '行', '引用', 'なぜ', '人が渡すもの', '回数']);
+  const file = path.join(project, ...INV);
+  assert.deepEqual(shapeLines(FORMS.inventory, file), []);
+  assert.deepEqual(inventoryLinkLines(file, project), []);
+  const inv = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.match(inv['部品'][0]['内容の番号'], /^p-[0-9a-f]{16}$/);
+  assert.match(inv['値']['色'][0]['内容の番号'], /^v-[0-9a-f]{16}$/);
+  assert.match(inv['部品のまとまり'][0]['内容の番号'], /^g-[0-9a-f]{16}$/);
 });
 
 test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときは中止する', () => {
@@ -42,6 +40,7 @@ test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.m
   let r = run(project);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).css.length, 1);
+  assert.equal(JSON.parse(r.stdout).フォルダ, path.join(project, 'design-inventory-results', '2026-01-10-0900').split(path.sep).join('/'));
   fs.appendFileSync(path.join(project, 'css', 'main.css'), '/* 変えた */');
   r = run(project);
   assert.equal(r.status, 1);
@@ -50,4 +49,21 @@ test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.m
   assert.equal(r.status, 1);
   assert.match(r.stderr, /下にフォルダがない/);
   assert.equal(run().status, 2);
+});
+
+test('形のファイルに合わないときと、引用がプロジェクトのファイルの行にないときは、中止する(sha256 を見る前に)', () => {
+  const project = writeFixture(path.join(D, 'bad'));
+  const file = path.join(project, ...INV);
+  const original = fs.readFileSync(file, 'utf8');
+  const edit = (fn) => { const j = JSON.parse(original); fn(j); fs.writeFileSync(file, JSON.stringify(j, null, 2)); return run(project); };
+  let r = edit((j) => { delete j['部品のまとまり']; });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: 画面の見た目の現状調査結果\.json .*が、形のファイルかつながりの一覧と合わない.*\/部品のまとまり: 必須の欄がない/);
+  r = edit((j) => { j['部品'][0]['内容の番号'] = 'C001'; });
+  assert.match(r.stderr, /内容の番号: 値が正規表現/);
+  r = edit((j) => { j['CSS変数'][0]['引用'] = ':root{--other:#000}'; });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /\/CSS変数\/0\/引用: .*に引用がない/);
+  r = edit((j) => { j['調べた範囲']['ファイル'][0]['sha256'] = 'x'; });
+  assert.match(r.stderr, /sha256/);
 });

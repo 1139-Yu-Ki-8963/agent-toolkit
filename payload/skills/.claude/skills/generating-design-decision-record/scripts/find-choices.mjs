@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// 目的: step 5-3 で、結果のフォルダの 決定の選択.json があり、一時フォルダの 決定の候補.json の版と確かめの印と中身が合うかを確かめ、人が振り分けを変えた文と、規則にする文を出す。--sentences を渡したとき(step 5-4)は、一時フォルダの決まりの取り出しの結果の JSON の振り分けが、選択と同じかも確かめる
+// 目的: step 5-3 で、結果のフォルダの 決定の選択.json を、形のファイルとつながりの一覧で確かめ、版(今の決定の候補.json の sha256)と確かめの印と中身が決定の候補と合うかを確かめ、合うときに承認を 承認の記録.json に追記し、人が振り分けを変えた文と、規則にする文を出す。--sentences を渡したとき(step 5-4)は、承認の記録に今の選択の承認があるかと、一時フォルダの決まりの取り出しの結果の JSON の振り分けが選択と同じかも確かめる
 // 引数: "<結果のフォルダ>" "<一時フォルダのパス>" [--sentences]
-// 読むもの: <一時フォルダのパス>/決定の候補.json、<結果のフォルダ>/決定の選択.json、--sentences のときは <一時フォルダのパス>/rules-<番号>.json
-// 書くもの: なし(標準出力に JSON の 1 行: {"値": 選んだ値の件数, "部品の作り": 使う作りの件数, "変わった文": [{key, file, line, text, from, to}], "規則の文": [{key, 置く節, 重さ, text}]}。終了コード 1、2、3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は選択が合う。1 は版か印か中身が合わないか、--sentences で振り分けが選択と違う。2 は呼び出しの誤りか、候補を読めない。3 は選択のファイルがない
+// 読むもの: <一時フォルダのパス>/決定の候補.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json、--sentences のときは <一時フォルダのパス>/rules-<番号>.json
+// 書くもの: --sentences でないときだけ、<結果のフォルダ>/承認の記録.json に承認を追記する。標準出力に JSON の 1 行: {"値": 選んだ値の件数, "部品の作り": 使う作りの件数, "変わった文": [{key, file, line, text, from, to}], "規則の文": [{key, 置く節, 重さ, text}]}。終了コード 1、2、3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は選択が合う。1 は形かつながりか版か印か中身が合わないか、--sentences で承認がないか振り分けが選択と違う。2 は呼び出しの誤りか、候補か承認の記録を読めない。3 は選択のファイルがない
 import fs from 'node:fs';
 import path from 'node:path';
-import { candidateOf, canonical, classOfSentences, CHOICE, fnv, rejectedOf, redoText, selectionProblems, sha12, targetsOf, CANDIDATES_NAME, REMAKE, SELECTION_NAME } from './choices.mjs';
+import { candidateOf, canonical, classOfSentences, CHOICE, fnv, rejectedOf, redoText, selectionProblems, sha64, targetsOf, valuesByRole, CANDIDATES_NAME, REMAKE, SELECTION_NAME } from './choices.mjs';
+import { appendApproval, latestApproval, readApprovals } from './approval-record.mjs';
+import { decisionLinkLines, FORMS, readPlace, shapeLines } from './check-data.mjs';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [result, tmp, flag, extra] = process.argv.slice(2);
@@ -23,12 +25,24 @@ try {
 const HOW = redoText(result);
 const selPath = path.join(result, SELECTION_NAME);
 if (!fs.existsSync(selPath)) stop(3, `選択のファイル ${selPath} がない。`, HOW);
-let sel;
-try { sel = JSON.parse(fs.readFileSync(selPath, 'utf8')); } catch { stop(1, `選択のファイル ${selPath} を JSON として読めない。`, HOW); }
-if (!sel || sel['版'] !== sha12(buf) || sel['確かめの印'] !== fnv(canonical(sel))) stop(1, `選択のファイル ${selPath} の版か確かめの印が、今の決定の候補と合わない。`, HOW);
+const version = sha64(buf);
+// 形とつながりは、版と中身を見る前に、共通の確かめで確かめる(HTML が書いた直後のファイルを読む直前の確かめ)。
+const bad = [...shapeLines(FORMS.selection, selPath)];
+const place = readPlace(tmp);
+if (bad.length === 0 && place) bad.push(...decisionLinkLines(FORMS.selectionLinks, selPath, place));
+if (bad.length > 0) stop(1, `選択のファイル ${selPath} が、形のファイルかつながりの一覧と合わない(${bad.slice(0, 10).join('。')})。`, HOW);
+const sel = JSON.parse(fs.readFileSync(selPath, 'utf8'));
+if (sel['版'] !== version || sel['確かめの印'] !== fnv(canonical(sel))) stop(1, `選択のファイル ${selPath} の版(決定の候補の sha256)か確かめの印が、今の決定の候補と合わない。`, HOW);
 const problems = selectionProblems(candidates, sel);
 if (problems.length > 0) stop(1, `選択の中身が合わない(${problems.slice(0, 10).join('。')})。`, redoText(result, targetsOf(candidates, problems)));
 
+// 承認は、中身が合った選択だけを、追記だけで残す。--sentences のときは、今の選択の承認が記録にあるかを確かめる。
+try {
+  if (flag === '--sentences') {
+    const approved = latestApproval(readApprovals(result), version);
+    if (!approved || approved['選択の確かめの印'] !== sel['確かめの印']) stop(1, `承認の記録に、今の決定の選択(確かめの印 ${sel['確かめの印']})の承認がない(選択が承認のあとに保存し直されたか、承認の版が今の決定の候補と違う)。`, HOW);
+  } else appendApproval(result, version, sel['確かめの印']);
+} catch (e) { stop(2, `承認の記録を読めないか書けない(${String(e.message).split('\n')[0]})。`, '結果のフォルダの 承認の記録.json を確かめるか、決定の記録を作るスキルをもう一度依頼して、結果のフォルダを作り直す。'); }
 const changed = candidates.sentences.filter((s) => sel['文'][s.key] !== s.kind).map((s) => ({ key: s.key, file: s.file, line: s.line, text: s.text, from: s.kind, to: sel['文'][s.key] }));
 if (flag === '--sentences') {
   const docs = new Map();
@@ -48,8 +62,9 @@ if (flag === '--sentences') {
   }
   if (wrong.length > 0) stop(1, `決まりの取り出しの結果の振り分けが、選択と違う(${wrong.slice(0, 20).join('、')})。`, redoText(result, targets));
 }
-const adopted = Object.values(sel['部品'] ?? {}).flatMap((k) => Object.values(k)).filter((k) => k !== '使わない').length;
-const values = candidates.values.flatMap((v) => candidateOf(v, sel['値'][v.key])?.tokens ?? []).length;
+const adopted = sel['部品'].filter((e) => e['区分'] !== '使わない').length;
+const chosenValues = valuesByRole(sel);
+const values = candidates.values.flatMap((v) => candidateOf(v, chosenValues.get(v.key))?.tokens ?? []).length;
 // step 5-4 で値を書く文。採らなかった文と重複の文は、値を書かない。
 const lost = rejectedOf(candidates, sel);
 const rules = candidates.sentences.flatMap((s) => { const c = CHOICE.get(sel['文'][s.key]); return c.kind === '規則' && !lost.has(s.key) ? [{ key: s.key, 置く節: c.section, 重さ: s.weight, text: s.text }] : []; });

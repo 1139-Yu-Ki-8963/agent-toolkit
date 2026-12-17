@@ -6,7 +6,7 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { candidateValue, canonical, classOfSentences, fnv, hasType, selectionProblems, sha12 } from '../choices.mjs';
+import { applyPrevious, candidateValue, canonical, classOfSentences, fnv, hasType, kindsByGroup, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
 
 test('型のセレクタは、前後が区切りのときだけ当たる', () => {
   assert.equal(hasType('body .a', ['body']), true);
@@ -30,20 +30,45 @@ test('決まりの取り出しの結果の振り分けは、番号ごとに、�
   assert.deepEqual([1, 2, 3, 4].map((n) => m.get(n)), ['規則', '入れなかった決まり', '入れなかった決まり', '決まりでない']);
 });
 
-test('確かめの印は、キーの並びによらず、版の 12 桁は中身で決まる', () => {
-  const a = { 版: 'x', 値: { b: '1', a: '2' }, 部品: {}, 文: {} };
-  const b = { 版: 'x', 文: {}, 部品: {}, 値: { a: '2', b: '1' } };
+test('確かめの印は、キーの並びによらず、版は決定の候補の sha256(64 桁)で決まる', () => {
+  const a = { 版: 'x', 値: [{ 役のキー: 'b', 値の内容の番号: '1' }], 部品: [], 文: { b: '1', a: '2' } };
+  const b = { 版: 'x', 文: { a: '2', b: '1' }, 部品: [], 値: [{ 値の内容の番号: '1', 役のキー: 'b' }] };
   assert.equal(fnv(canonical(a)), fnv(canonical(b)));
-  assert.equal(sha12(Buffer.from('abc')), 'ba7816bf8f01');
+  assert.equal(sha64(Buffer.from('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });
 
+const V1 = 'v-1111111111111111';
+const V9 = 'v-9999999999999999';
+const G1 = 'g-aaaaaaaaaaaaaaaa';
+const P1 = 'p-1111111111111111';
+const P2 = 'p-2222222222222222';
+const candidates = () => ({ values: [{ key: 'colors.primary', candidates: [{ id: V1, ids: [V1], tokens: [{ token: 'colors.primary', value: '#111111', valueNumber: V1 }] }] }], parts: [{ id: G1, variants: [{ id: P1, build: 'a.x' }, { id: P2, build: 'a.y' }] }], sentences: [{ key: '1:1', strong: true }] });
+
 test('選択の確かめは、候補にない選びと、基本のない部品と、強さの語を持つ文を決まりでないにした選びを挙げる', () => {
-  const c = { values: [{ key: 'colors.primary', candidates: [{ id: 'V001', ids: ['V001'], tokens: [{ token: 'colors.primary', value: '#111111', valueId: 'V001' }] }] }], parts: [{ id: 'G001', variants: [{ id: 'C001', build: 'a.x' }, { id: 'C002', build: 'a.y' }] }], sentences: [{ key: '1:1', strong: true }] };
-  assert.deepEqual(selectionProblems(c, { 値: { 'colors.primary': ['V001'] }, 部品: { G001: { C001: '基本', C002: '変種' } }, 文: { '1:1': '規則: Colors' } }), []);
-  const p = selectionProblems(c, { 値: { 'colors.primary': ['V009'] }, 部品: { G001: { C001: '変種', C002: '変種' } }, 文: { '1:1': '決まりでない: 背景・由来' } }).join();
-  assert.match(p, /選び \["V009"\] が、値の id の候補にない/);
-  // 値の選びは、値の id の配列で持ち、候補の並びの番号の文字列では持たない。
-  assert.match(selectionProblems(c, { 値: { 'colors.primary': '1' }, 部品: { G001: { C001: '基本', C002: '変種' } }, 文: { '1:1': '規則: Colors' } }).join(), /値 colors.primary の選び "1" が、値の id の候補にない/);
+  const c = candidates();
+  const ok = { 値: [{ 役のキー: 'colors.primary', 値の内容の番号: V1 }], 部品: [{ まとまりの内容の番号: G1, 部品の内容の番号: P1, 区分: '基本' }, { まとまりの内容の番号: G1, 部品の内容の番号: P2, 区分: '変種' }], 文: { '1:1': '規則: Colors' } };
+  assert.deepEqual(selectionProblems(c, ok), []);
+  const p = selectionProblems(c, { 値: [{ 役のキー: 'colors.primary', 値の内容の番号: V9 }], 部品: [{ まとまりの内容の番号: G1, 部品の内容の番号: P1, 区分: '変種' }, { まとまりの内容の番号: G1, 部品の内容の番号: P2, 区分: '変種' }], 文: { '1:1': '決まりでない: 背景・由来' } }).join();
+  assert.match(p, /選び \["v-9999999999999999"\] が、値の内容の番号の候補にない/);
   assert.match(p, /基本の作りがない/);
   assert.match(p, /強さの語を持つので/);
+  // 部品の区分がない作りは、挙げる。
+  assert.match(selectionProblems(c, { ...ok, 部品: [{ まとまりの内容の番号: G1, 部品の内容の番号: P1, 区分: '基本' }] }).join(), /作り a.y の区分がない/);
+});
+
+test('値と部品の選びは、内容の番号の対応にする', () => {
+  const sel = { 値: [{ 役のキー: 'rounded', 値の内容の番号: V1 }, { 役のキー: 'rounded', 値の内容の番号: V9 }, { 役のキー: 'colors.text', 値の内容の番号: V1 }], 部品: [{ まとまりの内容の番号: G1, 部品の内容の番号: P1, 区分: '基本' }] };
+  assert.deepEqual([...valuesByRole(sel)], [['rounded', [V1, V9]], ['colors.text', [V1]]]);
+  assert.deepEqual([...kindsByGroup(sel).get(G1)], [[P1, '基本']]);
+});
+
+test('前に保存した選択は、値と部品を内容の番号で引き継ぎ、文は同じ版のときだけ引き継ぐ', () => {
+  const c = () => ({ ...candidates(), values: [{ ...candidates().values[0], initial: V1 }], parts: [{ id: G1, variants: [{ id: P1 }, { id: P2 }], kinds: { [P1]: '基本', [P2]: '変種' } }], sentences: [{ key: '1:1', kind: '決まりでない: 例', strong: false }], conflicts: [] });
+  const prev = { 版: 'a'.repeat(64), 値: [], 部品: [{ まとまりの内容の番号: 'g-ffffffffffffffff', 部品の内容の番号: P2, 区分: '基本' }], 文: { '1:1': '規則: Colors' }, 食い違い: {} };
+  const other = applyPrevious(c(), prev, 'b'.repeat(64));
+  assert.equal(other.values[0].initial, null, '前の選択に役がないときは保留');
+  assert.deepEqual(other.parts[0].kinds, { [P1]: '基本', [P2]: '基本' }, 'まとまりの番号が変わっても、部品の内容の番号で区分を引き継ぐ');
+  assert.equal(other.sentences[0].initial, undefined, '版が違うときは文を引き継がない');
+  assert.equal(applyPrevious(c(), prev, 'a'.repeat(64)).sentences[0].initial, '規則: Colors');
+  assert.equal(applyPrevious(c(), null, 'x').values[0].initial, V1);
 });

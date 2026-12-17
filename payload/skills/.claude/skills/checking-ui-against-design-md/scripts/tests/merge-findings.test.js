@@ -102,7 +102,7 @@ t("引用の行が違っても(1 行と 2 行)、fix_before の範囲が重な�
 const c10 = at(10);
 t("定義のない変数の案を外してから案を合わせ、2 人目の案と decision_needed を残す", c10.length === 1 && c10[0].decision_needed === true && JSON.stringify(c10[0].fix_after) === JSON.stringify(["  color: 'var(--text-warn)',", "  color: 'var(--text-sub)',"]));
 t("同じ行の同じ直しを持つ違う規則(Colors-01 と Colors-02)を 1 件にまとめ、related_rules に入れる", c10[0].rule_id === "Colors-01" && c10[0].related_rules.length === 1 && c10[0].related_rules[0].rule_id === "Colors-02" && c10[0].related_rules[0].weight === "できれば直す");
-t("まとめた指摘は match_keys に、まとめたすべての鍵を持つ", c10[0].match_keys.length === 2);
+t("まとめた指摘は、前の回との突き合わせの欄(match_keys)を持たない(突き合わせは指紋で行う)", !("match_keys" in c10[0]));
 const gc = gr.status === 0 ? JSON.parse(gr.stdout) : {};
 const dropped = fs.existsSync(gd) ? JSON.parse(fs.readFileSync(gd, "utf8")) : [];
 t("案がすべて定義のない変数の指摘を外し、外した指摘.json と dropped に出す", dropped.length === 1 && dropped[0].rule_id === "Elevation-01" && dropped[0].undefined_vars.includes("--nothing") && gc.dropped === 1 && !gm.some((x) => x.rule_id === "Elevation-01"));

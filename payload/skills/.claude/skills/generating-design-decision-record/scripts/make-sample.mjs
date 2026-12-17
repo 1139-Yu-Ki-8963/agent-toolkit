@@ -11,7 +11,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from './build-choices.mjs';
-import { canonical, fnv, readClasses, sha12, CANDIDATES_NAME, SELECTION_NAME } from './choices.mjs';
+import { canonical, fnv, readClasses, sha64, CANDIDATES_NAME, SELECTION_NAME } from './choices.mjs';
+import { appendApproval } from './approval-record.mjs';
 import { run as classify } from './classify-sentences.mjs';
 import { compose } from './compose-rules.mjs';
 import { write } from './write-decisions.mjs';
@@ -32,31 +33,39 @@ const CSS = `:root{--primary:#1A5FB4}
 .order-only{border:2px solid #000000}
 `;
 
-// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json の sha256 は、書いたファイルから計算する。
+// 内容の番号の作り方 inventoryContent/v1(references/画面の見た目の現状調査結果の番号とつながりの決まり.md の章 2)。見本とテストの架空の画面の見た目の現状調査結果.json に番号を付けるためだけに使う。
+const hash16 = (text) => crypto.createHash('sha256').update(text.normalize('NFC').trim()).digest('hex').slice(0, 16);
+const norm = (x) => String(x ?? '').normalize('NFC').trim();
+export const partNumber = (tag, attr, classes) => `p-${hash16([norm(tag), norm(attr), [...new Set(classes.map(norm))].sort().join(' ')].join('\n'))}`;
+export const groupNumber = (partNumbers) => `g-${hash16([...partNumbers].sort().join('\n'))}`;
+export const valueNumber = (kind, value) => `v-${hash16(`${norm(kind)}\n${norm(value)}`)}`;
+
+// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json は、形のファイルに合う形で、sha256 は書いたファイルから計算する。
 export function writeFixture(dir) {
   const w = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('src/order.html', SCREEN);
   w('css/main.css', CSS);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
-  let valueNumber = 0;
-  const value = (v, style, line, property, selector, count) => ({ id: `V${String(++valueNumber).padStart(3, '0')}`, 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
-  const part = (id, classes, line, count) => ({ id, タグ: 'button', 種類の属性: null, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
+  let valueSerial = 0;
+  const value = (kind, v, style, line, property, selector, count) => ({ id: `V${String(++valueSerial).padStart(3, '0')}`, 内容の番号: valueNumber(kind, v), 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
+  const part = (id, classes, line, count) => ({ id, 内容の番号: partNumber('button', null, classes), タグ: 'button', 種類の属性: null, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
+  const parts = [part('C001', ['btn'], 1, 3), part('C002', ['btn', 'btn-small'], 2, 2), part('C003', ['btn', 'order-only'], 3, 1), part('C004', ['ext-only'], 4, 1)];
   const inventory = {
-    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 4, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
+    調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 内容の番号の作り方: 'inventoryContent/v1', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 4, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
     値: {
-      色: [value('#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('#FFFFFF', 'hex', 2, 'color', '.btn', 2), value('#000000', 'hex', 4, 'border', '.order-only', 1)],
+      色: [value('色', '#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('色', '#FFFFFF', 'hex', 2, 'color', '.btn', 2), value('色', '#000000', 'hex', 4, 'border', '.order-only', 1)],
       書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [],
-      余白: [value('8px', 'px', 2, 'padding', '.btn', 2), value('4px', 'px', 3, 'padding', '.btn-small', 1)], 角の丸み: [], 影: [], 動き: [],
+      余白: [value('余白', '8px', 'px', 2, 'padding', '.btn', 2), value('余白', '4px', 'px', 3, 'padding', '.btn-small', 1)], 角の丸み: [], 影: [], 動き: [],
     },
-    CSS変数: [{ 名前: '--primary', 値: '#1A5FB4', ファイル: 'css/main.css', 行: 1 }],
-    部品: [part('C001', ['btn'], 1, 3), part('C002', ['btn', 'btn-small'], 2, 2), part('C003', ['btn', 'order-only'], 3, 1), part('C004', ['ext-only'], 4, 1)],
+    CSS変数: [{ 名前: '--primary', 値: '#1A5FB4', ファイル: 'css/main.css', 行: 1, 引用: CSS.split('\n')[0], セレクタ: ':root', 使った回数: 0 }],
+    部品: parts,
     クラス: Object.fromEntries([['btn', 6, true], ['btn-small', 2, true], ['order-only', 1, true], ['ext-only', 1, false]].map(([n, c, d]) => [n, { 回数: c, ファイルの数: 1, 定義がある: d }])),
-    組: [{ id: 'P001', 部品: ['C001', 'C002'], 重なり: 'btn', 答え: '別の作り', 理由: '大きさが違う' }],
+    組: [{ id: 'P001', 部品: ['C001', 'C002'], 重なり: ['btn'], 答え: '決まらない', 理由: '大きさが違う' }],
     外部: { 読み込み: [{ 種類: 'stylesheet', 先: '/css/main.css', ファイル: 'src/order.html', 行: 5, 引用: '<link rel="stylesheet" href="/css/main.css">', リポジトリの中: true }], 定義のないクラス: ['ext-only'] },
     文書の候補: [],
     保留: [{ 種類: '定義がリポジトリにないクラス', 何が: 'ext-only', ファイル: 'src/order.html', 行: 4, 引用: '<button class="ext-only">外</button>', なぜ: '外の css にしか定義がない', 人が渡すもの: 'クラスの定義', 回数: 1 }],
-    部品のまとまり: [{ id: 'G001', タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }],
+    部品のまとまり: [{ id: 'G001', 内容の番号: groupNumber(parts.map((p) => p['内容の番号'])), タグ: 'button', 回数: 7, 変種: ['C001', 'C002', 'C003', 'C004'] }],
   };
   w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
@@ -67,14 +76,22 @@ export function proposedSelection(tmp) {
   const buf = fs.readFileSync(path.join(tmp, CANDIDATES_NAME));
   const c = JSON.parse(buf);
   const sel = {
-    版: sha12(buf),
-    値: Object.fromEntries(c.values.filter((v) => v.initial).map((v) => [v.key, v.candidates.find((x) => x.id === v.initial).ids])),
-    部品: Object.fromEntries(c.parts.map((g) => [g.id, g.kinds])),
+    版: sha64(buf),
+    値: c.values.filter((v) => v.initial).flatMap((v) => v.candidates.find((x) => x.id === v.initial).ids.map((n) => ({ 役のキー: v.key, 値の内容の番号: n }))),
+    部品: c.parts.flatMap((g) => g.variants.map((v) => ({ まとまりの内容の番号: g.id, 部品の内容の番号: v.id, 区分: g.kinds[v.id] }))),
     文: Object.fromEntries(c.sentences.map((s) => [s.key, s.initial ?? s.kind])),
     食い違い: Object.fromEntries((c.conflicts ?? []).map((p) => [p.id, p.initial ?? p.keys[0]])),
   };
   sel['確かめの印'] = fnv(canonical(sel));
   return sel;
+}
+
+// 初めの選択のままの選択を結果のフォルダに保存し(人が画面で保存する代わり)、決定の選択を読むスクリプト(find-choices.mjs)の代わりに、承認を決まった日で 承認の記録.json に追記する。
+export function saveProposed(tmp, result, date = '2026-12-04') {
+  const selection = proposedSelection(tmp);
+  fs.writeFileSync(path.join(result, SELECTION_NAME), JSON.stringify(selection, null, 2) + '\n');
+  appendApproval(result, sha64(fs.readFileSync(path.join(tmp, CANDIDATES_NAME))), selection['確かめの印'], date);
+  return selection;
 }
 
 // ルールの文書(docs/ の下)を、step 3-2 から 4-5 と同じ順のスクリプトで読み、一時フォルダに rule-<番号>.json、source-<番号>.json、rules-<番号>.json を書く。失敗したスクリプトの標準エラーの 1 行を返す(成功なら null)。
@@ -131,7 +148,7 @@ function main(argv) {
     const why = readRuleDocuments(out, tmp);
     if (why) return stop(1, `見本の途中で ${why} が失敗した。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
     build(out, tmp, result);
-    fs.writeFileSync(path.join(result, SELECTION_NAME), JSON.stringify(proposedSelection(tmp), null, 2) + '\n');
+    saveProposed(tmp, result, '2026-12-04');
     const bad = composeRules(tmp, result);
     if (bad) return stop(1, `見本の結果を組み立てられない(${bad})。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
     write(out, result, tmp, '2026-12-04', { apply: true });

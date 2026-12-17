@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-project-folder.mjs が、依頼の文面の値、指摘の一覧.md の章「照合の入力」の行、.git を持つ親のフォルダ、作業フォルダの順にプロジェクトのフォルダを決め、相対パスを作業フォルダから決め、直さないと決めた箇所の一覧のパスを出し、ないフォルダは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: find-project-folder.mjs が、依頼の文面の値、SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値、.git を持つ親のフォルダ、作業フォルダの順にプロジェクトのフォルダを決め、相対パスを作業フォルダから決め、直さないと決めた箇所の一覧のパスを出し、ないフォルダは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の find-project-folder.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,8 +16,8 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fi
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-project-folder-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const slash = (p) => p.split(path.sep).join('/');
-// 例(my-app): .git を持つ repo の下に frontend と作業フォルダ work があり、結果のフォルダ results に 指摘の一覧.md がある
-const make = (md) => {
+// 例(my-app): .git を持つ repo の下に frontend と作業フォルダ work があり、結果のフォルダ results に 指摘の一覧.json(SARIF)がある。place は、run の properties「プロジェクトのフォルダ」の値(null のときは run の properties にその値がない)
+const make = (place) => {
   const root = fs.mkdtempSync(path.join(tmp, 'case-'));
   const repo = path.join(root, 'repo');
   fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
@@ -25,7 +25,7 @@ const make = (md) => {
   fs.mkdirSync(path.join(repo, 'work'));
   const results = path.join(root, 'results');
   fs.mkdirSync(results);
-  if (md !== null) fs.writeFileSync(path.join(results, '指摘の一覧.md'), md);
+  if (place !== null) fs.writeFileSync(path.join(results, '指摘の一覧.json'), JSON.stringify({ version: '2.1.0', runs: [{ properties: { プロジェクトのフォルダ: place === '' ? undefined : place } }] }));
   return { root, repo, results };
 };
 const run = (cwd, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd });
@@ -39,19 +39,19 @@ test('依頼の文面の相対パスは、作業フォルダからの絶対パ�
   assert.deepEqual(out(r), { プロジェクトのフォルダ: slash(path.join(c.repo, 'frontend')), 直さないと決めた箇所の一覧のパス: `${slash(path.join(c.repo, 'frontend'))}/ui-check-results/直さないと決めた箇所の一覧.json` });
 });
 
-test('依頼の文面にないときは、指摘の一覧.md の章「照合の入力」の行を、.git より先に使う', () => {
-  const c = make('# 指摘の一覧\n\n## 照合の入力\n\n- プロジェクトのフォルダ: PLACE\n- DESIGN.md: DESIGN.md\n');
-  fs.writeFileSync(path.join(c.results, '指摘の一覧.md'), fs.readFileSync(path.join(c.results, '指摘の一覧.md'), 'utf8').replace('PLACE', path.join(c.repo, 'frontend')));
+test('依頼の文面にないときは、SARIF の run の properties「プロジェクトのフォルダ」の値を、.git より先に使う', () => {
+  const c = make('PLACE');
+  fs.writeFileSync(path.join(c.results, '指摘の一覧.json'), fs.readFileSync(path.join(c.results, '指摘の一覧.json'), 'utf8').replace('PLACE', path.join(c.repo, 'frontend')));
   const r = run(path.join(c.repo, 'work'), c.results);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(out(r).プロジェクトのフォルダ, slash(path.join(c.repo, 'frontend')));
 });
 
-test('章「照合の入力」の外の同じ行は読まない', () => {
-  const c = make(`# 指摘の一覧\n\n## 指摘\n\n- プロジェクトのフォルダ: ${path.join(tmp, "x")}\n`);
-  const r = run(path.join(c.repo, 'work'), c.results);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(out(r).プロジェクトのフォルダ, slash(c.repo));
+test('run の properties に値がないか、SARIF として読めない一覧は、値を使わない', () => {
+  const c = make('');
+  assert.equal(out(run(path.join(c.repo, 'work'), c.results)).プロジェクトのフォルダ, slash(c.repo));
+  fs.writeFileSync(path.join(c.results, '指摘の一覧.json'), '{');
+  assert.equal(out(run(path.join(c.repo, 'work'), c.results)).プロジェクトのフォルダ, slash(c.repo));
 });
 
 test('行もないときは、作業フォルダから親へたどって最初に .git を持つフォルダにする', () => {

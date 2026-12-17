@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// 目的: step 3-6 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
+// 目的: step 3-10 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
 // 引数: "<結果のフォルダ>"
-// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
+// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json(読む直前に形のファイルで確かめる)と、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './classify-values.mjs';
+import { run as checkShape } from './check-shape.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 
+const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目の現状調査結果の形.json');
 export const HTML_NAME = '画面の見た目の現状調査結果.html';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -71,8 +73,11 @@ ${sections.join('\n')}
 function main(argv) {
   const stop = (reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return 2; };
   if (argv.length !== 1 || !argv[0]) return stop('build-report.mjs の引数が 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/build-report.mjs" "<結果のフォルダ>" の形で、もう一度実行する。');
+  const file = path.join(argv[0], '画面の見た目の現状調査結果.json');
+  const shape = checkShape(INVENTORY_SCHEMA, file);
+  if (shape.code !== 0) return stop(`${file} が形のファイルに合わない(${shape.lines.slice(0, 3).join('、')})。`, 'step 3-1 を行い直してから、もう一度実行する。');
   try {
-    const inv = JSON.parse(fs.readFileSync(path.join(argv[0], '画面の見た目の現状調査結果.json'), 'utf8'));
+    const inv = JSON.parse(fs.readFileSync(file, 'utf8'));
     const out = path.join(argv[0], HTML_NAME);
     fs.writeFileSync(out, buildHtml(inv));
     console.log(`書いた: ${out}`);

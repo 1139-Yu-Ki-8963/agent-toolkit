@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 6-1 で、プロジェクトの直下の DESIGN.md、DESIGN.mdの決定の記録.json、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。1 枚目は、決定の記録の値と部品の基本の作りで描いた見本の画面(決めた部品の同じタグの最初の要素の横には「決めた」の実線の囲み、決めていない部品の上か横には「決めていない」の点線の囲み、外の仕組みの CSS で見た目が決まる部品の上か横にはその点線の囲みを置く。見本の画面の部品の役に当たらない決めた部品は、説明の段落に挙げる。見本の画面の部品から部品の説明へ移れる)で、2 枚目から、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css と assets/見本の画面.html
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css と assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は入力を読めない(find-inputs.mjs と同じ理由)。2 は呼び出しの誤りか、書けない
 import fs from 'node:fs';
@@ -81,7 +81,7 @@ export function documentOf(project, now) {
   try { design = readDesign(designText); } catch (e) { throw new InputStop(e.reason ?? `DESIGN.md を読めない(${e.message})。`, e.next ?? 'DESIGN.md を作り直してから、もう一度依頼する。'); }
   paths.版['DESIGN.md'] = sha12(Buffer.from(designText));
   const front = design.front;
-  const decisions = paths['決定の記録'] ? parseDecisions(fs.readFileSync(paths['決定の記録'], 'utf8')) : null;
+  const decisions = paths['決定の記録'] ? parseDecisions(fs.readFileSync(paths['決定の記録'], 'utf8'), inventory) : null;
   const rules = design.rules.filter((r) => r.section === 'Components');
   let removed = 0;
   let cssText = '';

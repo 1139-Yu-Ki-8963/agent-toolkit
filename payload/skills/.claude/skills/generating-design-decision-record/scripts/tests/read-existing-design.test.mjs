@@ -38,17 +38,17 @@ test('形を見分ける', () => {
 const TOKEN_FORM = [
   '---', 'version: alpha', 'name: 見本の店', 'description: "見本の説明"', 'colors:', '  primary: "#1A5FB4"', '---', '', '# 見本の店 のデザインの決まり', '',
   '## Colors', '', '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 foundations/color.md 「本文のテキスト。」', '- 重さ: 直す', '', '### Colors-07: (消した規則)', '',
-  '## Components', '', '### Components-02: button の部品 G004 は、`button.btn` のどれかの作りにする', '- 出典: S3 「D1: button の部品 G004」', '',
+  '## Components', '', '### Components-02: button の部品は、`button.btn` のどれかの作りにする', '- 出典: S3 「D1: button の部品」', '',
   '## Sources', '', '- S1: 色(場所: docs/color.md、version: v1)', '- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: v3)', '',
 ].join('\n');
 
-test('front matter のトークンの形から、name、description、出典、規則、消した規則、部品のまとまり、最大の番号を読む', () => {
+test('front matter のトークンの形から、name、description、出典、規則、消した規則、部品の決定の番号、最大の番号を読む', () => {
   const r = read(project('token', TOKEN_FORM));
   assert.equal(r.形, 'front matter のトークンの形');
   assert.equal(r.name, '見本の店');
   assert.equal(r.description, '見本の説明');
   assert.deepEqual(r.出典, [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'v1' }, { id: 'S3', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'v3' }]);
-  assert.deepEqual(r.規則.map((x) => [x.prefix, x.number, x.source, x.removed, x.group]), [['Colors', 1, 'S1', false, ''], ['Colors', 7, '', true, ''], ['Components', 2, 'S3', false, 'G004']]);
+  assert.deepEqual(r.規則.map((x) => [x.prefix, x.number, x.source, x.removed, x.decision]), [['Colors', 1, 'S1', false, ''], ['Colors', 7, '', true, ''], ['Components', 2, 'S3', false, 'D1']]);
   assert.equal(r.規則[0].quote, '本文のテキスト。');
   assert.equal(r.最大.Colors, 7);
   assert.equal(r.最大.Components, 2);

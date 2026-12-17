@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまりを、行と回数つきで集め、画面の見た目の現状調査結果.json を書く
-// 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>"
+// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまりを、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く
+// 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>" "<一時フォルダのパス>"
 // 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル
-// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と <一時フォルダのパス>/候補になりうる場所の一覧.json(書いた直後に、形のファイルで確かめる)。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読めないか書けない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,8 +13,14 @@ import { parseCss } from './parse-css.mjs';
 import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
 import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS } from './parse-markup.mjs';
 import { groupParts, UNDECIDED_KIND } from './group-parts.mjs';
+import { addContentIds } from './content-id.mjs';
+import { findPlaces } from './find-candidate-places.mjs';
+import { run as checkShape } from './check-shape.mjs';
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const JSON_NAME = '画面の見た目の現状調査結果.json';
+export const PLACES_NAME = '候補になりうる場所の一覧.json';
+const PLACES_SCHEMA = path.join(HERE, '..', 'references', '候補になりうる場所の一覧の形.json');
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
 export { UNDECIDED_KIND };
 export const SOURCE_SCRIPT = 'スクリプトが集めた';
@@ -65,6 +71,8 @@ export function collect(project, startedAt) {
   const defined = new Set();
   const loads = [];
   const holds = new Map();
+  const screenLines = new Map();
+  const typePlaces = [];
 
   const hold = (kind, what, file, line, quote, why, need) => {
     const key = `${kind}\n${what}`;
@@ -88,9 +96,9 @@ export function collect(project, startedAt) {
   };
   const addValue = (category, value, notation, occurrence) => {
     const map = values.get(category);
-    const key = `${value}\n${notation}`;
-    if (!map.has(key)) map.set(key, { 値: value, 書き方: notation, 回数: 0, 出現: [] });
-    const e = map.get(key);
+    // 内容の番号は分類と値から作るので、同じ分類の同じ値は、書き方が違っても 1 件にまとめる(書き方は先に出たもの)。
+    if (!map.has(value)) map.set(value, { 値: value, 書き方: notation, 回数: 0, 出現: [] });
+    const e = map.get(value);
     e.回数++;
     e.出現.push(occurrence);
   };
@@ -115,6 +123,7 @@ export function collect(project, startedAt) {
     screen.push(rel);
     const ext = path.extname(rel).toLowerCase();
     const lines = text.split(/\r?\n/);
+    screenLines.set(rel, lines);
     if (CSS_EXTS.has(ext)) {
       if (ext === '.sass') hold('読めないファイル', rel, rel, 0, '', '字下げで書く sass は、宣言に分けられない', 'ファイルの中の見た目の値');
       else addCss(rel, lines, text, { lineComments: ext !== '.css' });
@@ -142,8 +151,11 @@ export function collect(project, startedAt) {
         let kind = null;
         const typeAttr = el.attrs.find((x) => x.name.toLowerCase() === 'type');
         if (typeAttr) {
-          if (typeAttr.kind === 'string' && !/<%|<\?|\{\{|\{%|\$\{|#\{/.test(typeAttr.value)) kind = typeAttr.value.trim();
-          else hold('組み立てる種類の属性', `${typeAttr.name}="${typeAttr.value.trim()}"`, rel, el.行, quoteLine, '種類の属性の値を実行のときに組み立てるので、ファイルを読むだけでは値が決まらない', '実行のときに付く種類の属性の値');
+          if (typeAttr.kind === 'string' && !/<%|<\?|\{\{|\{%|\$\{|#\{/.test(typeAttr.value)) kind = typeAttr.value.trim() === '' ? null : typeAttr.value.trim();
+          else {
+            typePlaces.push({ ファイル: rel, 行: el.行 });
+            hold('組み立てる種類の属性', `${typeAttr.name}="${typeAttr.value.trim()}"`, rel, el.行, quoteLine, '種類の属性の値を実行のときに組み立てるので、ファイルを読むだけでは値が決まらない', '実行のときに付く種類の属性の値');
+          }
         }
         const key = JSON.stringify([el.tag, kind, classes]);
         if (!parts.has(key)) parts.set(key, { タグ: el.tag, 種類の属性: kind, クラス: classes, 回数: 0, 出現: [], 出どころ: SOURCE_SCRIPT, ...(el.仕組み ? { 仕組みのタグ: true } : {}) });
@@ -286,19 +298,26 @@ export function collect(project, startedAt) {
     保留: [...holds.values()],
     部品のまとまり: grouped.部品のまとまり,
   };
+  addContentIds(result);
   // 画面のファイルの一覧は、JSON に書かず、step 3-1 の標準出力にだけ出す。
   Object.defineProperty(result, '画面のファイル', { value: screen, enumerable: false });
+  // 部品の候補になりうる場所の一覧も、JSON に書かず、step 3-1 が一時フォルダに書く。
+  Object.defineProperty(result, '候補になりうる場所', { value: findPlaces(result, screenLines, typePlaces), enumerable: false });
   return result;
 }
 
 function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
-  if (argv.length !== 3 || argv.some((a) => !a)) return stop(2, 'collect-inventory.mjs の引数が 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/collect-inventory.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時>" の形で、もう一度実行する。');
-  const [project, results, startedAt] = argv;
+  if (argv.length !== 4 || argv.some((a) => !a)) return stop(2, 'collect-inventory.mjs の引数が 4 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/collect-inventory.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時>" "<一時フォルダのパス>" の形で、もう一度実行する。');
+  const [project, results, startedAt, tmp] = argv;
   try {
     const inv = collect(path.resolve(project), startedAt);
     if (!inv) return stop(1, `${project} に画面のファイルがない。`, '画面のファイルがあるプロジェクトのフォルダの絶対パスを依頼の文に書いて、もう一度依頼する。');
     fs.writeFileSync(path.join(results, JSON_NAME), JSON.stringify(inv, null, 2) + '\n');
+    const placesFile = path.join(tmp, PLACES_NAME);
+    fs.writeFileSync(placesFile, JSON.stringify(inv.候補になりうる場所, null, 2) + '\n');
+    const bad = checkShape(PLACES_SCHEMA, placesFile);
+    if (bad.code !== 0) return stop(2, `${PLACES_NAME} が形のファイルに合わない(${bad.lines.slice(0, 3).join('、')})。`, '前提ツール Ajv があるかを確かめてから、もう一度実行する。');
     process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length, 画面のファイル: inv.画面のファイル }) + '\n');
     return 0;
   } catch (e) {

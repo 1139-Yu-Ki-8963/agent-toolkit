@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "values-<番号>.json の形",
+  "description": "実行者が step 5-4 で、ルールの文書 1 件ごとに書く、規則にする文の値とトークンの定義と Overview の文。人が規則にした文だけを持つことと、規則の文の中身は、scripts/compose-rules.mjs が確かめる",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "規則",
+    "トークンの定義",
+    "Overview の文"
+  ],
+  "properties": {
+    "規則": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "規則の文",
+          "確かめる場所",
+          "合格の例",
+          "違反の例",
+          "トークン"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "規則の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる場所": {
+            "enum": [
+              "コード",
+              "画面",
+              "コードと画面",
+              "決まらない"
+            ]
+          },
+          "合格の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "違反の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "トークン": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "トークンの定義": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "値",
+          "引用"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "Overview の文": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "引用"
+        ],
+        "properties": {
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

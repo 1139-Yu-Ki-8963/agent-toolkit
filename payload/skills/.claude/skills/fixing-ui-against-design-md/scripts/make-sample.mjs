@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { fileQuote } from './fingerprint.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2];
@@ -40,5 +41,9 @@ try {
 }
 const list = path.join(out, 'ui-check-results', '直さないと決めた箇所の一覧.json');
 fs.mkdirSync(path.dirname(list), { recursive: true });
-fs.writeFileSync(list, JSON.stringify([{ 指摘の番号: 4, ファイル: 'src/pages/login.css', 行: 6, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '独自のフォーカスの表示を box-shadow で持つため' }], null, 2) + '\n');
+// 指紋は、指摘の一覧の指紋と同じ作り方(fingerprint.mjs の fileQuote)で作る。決めた日は、見本が流すたびに同じ中身になるよう、決まった日付にする
+fs.writeFileSync(list, JSON.stringify({
+  記録: [{ 指摘の番号: 4, ファイル: 'src/pages/login.css', 行: 6, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '独自のフォーカスの表示を box-shadow で持つため', 指紋: fileQuote('src/pages/login.css', 'outline: none;'), 決めた日: '2026-12-17' }],
+  場所の決まらない記録: [],
+}, null, 2) + '\n');
 process.exit(0);

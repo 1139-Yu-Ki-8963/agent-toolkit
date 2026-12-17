@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "部品の候補の選択.json の形",
+  "description": "ユーザーが、確かめた部品の候補のうち、画面の見た目の現状調査結果に部品として入れる候補を選んだ承認の記録。承認は追記だけで残し、読むスクリプトは、一覧の版が今の 確かめた部品の候補.json のバイトの sha256(16 進 64 桁)と違う承認を使わずに、合う承認が 1 件もないときは止まり、合う承認のうち最後の 1 件を使う。置き場は、結果のフォルダ。入れる の 1 件の 番号 が確かめた部品の候補の番号を指すことは、承認 1 件の入れる を取り出した JSON を、つながりの一覧(部品の候補の選択のつながり.json)で check-links.mjs が確かめる。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "承認"
+  ],
+  "properties": {
+    "承認": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "一覧",
+          "一覧の版",
+          "承認した日",
+          "入れる"
+        ],
+        "properties": {
+          "一覧": {
+            "enum": [
+              "確かめた部品の候補.json"
+            ]
+          },
+          "一覧の版": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "承認した日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "入れる": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "番号",
+                "名前"
+              ],
+              "properties": {
+                "番号": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "名前": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "確かめた部品の候補の名前(タグ[type=値].クラス.クラス)"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

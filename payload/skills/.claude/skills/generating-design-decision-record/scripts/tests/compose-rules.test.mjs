@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { writeFixture, proposedSelection, readRuleDocuments, composeRules } from '../make-sample.mjs';
+import { writeFixture, proposedSelection, readRuleDocuments, composeRules, saveProposed } from '../make-sample.mjs';
 import { build } from '../build-choices.mjs';
 import { run as classify } from '../classify-sentences.mjs';
 import { canonical, fnv } from '../choices.mjs';
@@ -54,7 +54,7 @@ test('食い違う組は画面の先頭に出て、選ばないと保存でき�
 
   const sel = proposedSelection(s.tmp);
   sel['食い違い'] = { 1: '1:2' };
-  sel['引き継ぎ'] = { 値: {}, 作り: {}, 文: { '本文の色は赤にすること。': '規則: Typography' }, 食い違い: [{ 採った: '本文の色は赤にすること。', 外した: '本文の色は青にすること。' }] };
+  sel['文']['1:2'] = '規則: Typography';
   sel['確かめの印'] = fnv(canonical(sel));
   fs.writeFileSync(path.join(s.result, '決定の選択.json'), JSON.stringify(sel));
   const values = (確かめる場所) => fs.writeFileSync(path.join(s.tmp, 'values-1.json'), JSON.stringify({ 規則: [{ 番号: 2, 規則の文: '本文の色は赤とする', 確かめる場所, 合格の例: 'a', 違反の例: 'b', トークン: [] }], トークンの定義: [], 'Overview の文': [] }));
@@ -62,6 +62,12 @@ test('食い違う組は画面の先頭に出て、選ばないと保存でき�
 
   fs.writeFileSync(path.join(s.tmp, 'values-1.json'), '{');
   assert.equal(compose().status, 1, '壊れた値の JSON は中止にしない');
+  assert.match(compose().stderr, /values-1\.json の .*を読めない/);
+  fs.writeFileSync(path.join(s.tmp, 'values-1.json'), JSON.stringify({ 規則: [{ 番号: 2, 規則の文: '本文の色は赤とする' }], トークンの定義: [], 'Overview の文': [] }));
+  const lacking = compose();
+  assert.equal(lacking.status, 1);
+  assert.match(lacking.stderr, /values-1\.json の \/規則\/0\/確かめる場所: 必須の欄がない。直し方: 欄を足す/);
+  assert.match(lacking.stderr, /ユーザーが次にすること: values-<番号>\.json を、標準エラーの直し方のとおりに直して/);
   values('決まらない');
   const bad = compose();
   assert.equal(bad.status, 1);
@@ -77,7 +83,7 @@ test('食い違う組は画面の先頭に出て、選ばないと保存でき�
   fs.mkdirSync(next);
   build(s.project, s.tmp, next);
   const html = fs.readFileSync(path.join(next, '決定の選択.html'), 'utf8');
-  assert.match(html, /value="1:2" data-text="[^"]*" ?checked/);
+  assert.match(html, /value="1:2" checked/);
   assert.match(html, /<option value="規則: Typography" selected>/);
   build(s.project, s.tmp, s.result);
 
@@ -119,7 +125,7 @@ test('食い違う組で外した文は、決定の記録の「入れなかっ�
   assert.equal(readRuleDocuments(project, tmp, ['button', 'color'], { color: override }), null);
   fs.writeFileSync(path.join(tmp, '食い違い.json'), JSON.stringify({ 組: [{ 文: ['2:1', '2:3'], 理由: '色が「黒」と違う(本文)' }] }));
   build(project, tmp, result);
-  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(proposedSelection(tmp)));
+  saveProposed(tmp, result, '2026-02-01');
   assert.equal(composeRules(tmp, result), null);
   const node = (name, ...a) => spawnSync(process.execPath, [path.join(here, '..', name), ...a], { encoding: 'utf8' });
   const w = node('write-decisions.mjs', project, result, tmp, '2026-02-01', '--write');

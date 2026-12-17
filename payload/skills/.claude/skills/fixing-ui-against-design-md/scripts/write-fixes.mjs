@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する
+// 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。apply-fixes.js の出力(子のプロセスで実行する)。直しの案の folder の直下の 調べ直し-<回>/調べ直しの結果.json の名前(直す対象の一覧を決めるため)
 // 書くもの: files の status が「書く」の画面のファイル(apply-fixes.js が書く)と、1 件以上書いたときの <直しの案の folder>/直した行.json({"target", "fixed_numbers", "files": [{"path", "file", "lines": [[始め, 終わり], ...]}]}。lines は、直した後の中身での、前の文から実際に変わった行。同じ target の記録が既にあるときは、前の fixed_numbers と、今回書いていない画面のファイルの組を残す)。標準出力に、書いたファイルごとの「書いた: <パス>」の行と、直した行.json を書いたときの「直した行の記録: <パス>」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行
@@ -8,7 +8,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
+const require = createRequire(import.meta.url);
+const { findTarget } = require('./sarif-findings.js');
+const V = require('./verify-data.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [tmp, ...rest] = process.argv.slice(2);
@@ -71,15 +75,13 @@ for (const f of plan.files.filter((x) => x.status === '書く')) {
   // 続く行を 1 つの範囲にして、小さい順に並べる
   const ranges = [];
   for (const n of [...lines].sort((x, y) => x - y)) { const last = ranges.at(-1); if (last && n === last[1] + 1) last[1] = n; else ranges.push([n, n]); }
-  recordFiles.push({ path: f.path, file: f.file ?? '', lines: ranges });
+  // 形が、行の範囲を 1 件以上持つ画面のファイルだけを求めるので、変わった行が 0 件のファイルは記録に入れない
+  if (ranges.length) recordFiles.push({ path: f.path, file: f.file || f.path, lines: ranges });
 }
 // 1 件以上書いたときだけ、直した行.json を直しの案の folder に書く。target は、直す対象の一覧の JSON(回の数が最も大きい調べ直しの結果.json、なければ 指摘の一覧.json)の絶対パスとする
 if (written.length && typeof plan.folder === 'string' && plan.folder !== '') {
   const folder = path.resolve(plan.folder);
-  let rounds = [];
-  try { rounds = fs.readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => /^調べ直し-(\d+)$/.exec(e.name)).filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1])); } catch { rounds = []; }
-  const latest = rounds.length ? path.join(folder, rounds[0][0], '調べ直しの結果.json') : null;
-  const target = latest && fs.existsSync(latest) ? latest : path.join(folder, '指摘の一覧.json');
+  const target = findTarget(folder);
   const record = path.join(folder, '直した行.json');
   // 同じ直す対象の一覧を直した記録が既にあるときは、前に直した番号と、今回書いていない画面のファイルの行を残す(直した番号を失うと、調べ直しが直した指摘を「残っている」にするため)。ほかの一覧の記録は引き継がない
   let prev = null;
@@ -88,7 +90,13 @@ if (written.length && typeof plan.folder === 'string' && plan.folder !== '') {
     (Array.isArray(prev.fixed_numbers) ? prev.fixed_numbers : []).forEach((n) => fixedNumbers.add(n));
     for (const pf of Array.isArray(prev.files) ? prev.files : []) if (!recordFiles.some((x) => x.path === pf.path)) recordFiles.push(pf);
   }
-  try { fs.writeFileSync(record, JSON.stringify({ target, fixed_numbers: [...fixedNumbers].sort((x, y) => x - y), files: recordFiles }, null, 2) + '\n'); } catch { stop(1, `${record} を書けない(それまでに書いたファイル: ${written.join('、')})。`, 'フォルダの権限を確かめてから、もう一度返事をする。'); }
+  const body = JSON.stringify({ target, fixed_numbers: [...fixedNumbers].sort((x, y) => x - y), files: recordFiles }, null, 2) + '\n';
+  // 書いた直後に、共通の確かめ(形)で確かめる。形に外れた記録で、前の記録を置き換えないために、一時フォルダの候補を確かめてから書く
+  const candidate = path.join(tmp, '直した行の候補.json');
+  try { fs.writeFileSync(candidate, body); } catch { stop(1, `${candidate} を書けない(それまでに書いたファイル: ${written.join('、')})。`, '一時フォルダに書けるかを確かめてから、もう一度返事をする。'); }
+  const checked = V.shape('直した行の形.json', candidate);
+  if (checked.code !== 0) { for (const l of checked.lines) console.error(l); stop(1, `直した行.json の中身が、形に合わない(それまでに書いたファイル: ${written.join('、')})。`, '標準エラーの外れの行を確かめ、step 3-2 から、もう一度返事をする。'); }
+  try { fs.writeFileSync(record, body); } catch { stop(1, `${record} を書けない(それまでに書いたファイル: ${written.join('、')})。`, 'フォルダの権限を確かめてから、もう一度返事をする。'); }
   console.log(`直した行の記録: ${record}`);
 }
 process.exit(0);

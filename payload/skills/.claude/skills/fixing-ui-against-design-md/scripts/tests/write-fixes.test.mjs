@@ -109,7 +109,9 @@ test('try と finally で包んだ直しは、新しい行だけを記録し、�
   assert.deepEqual(record(tmp).files[0].lines, [[2, 2], [4, 4], [6, 6]]);
   const moved = makeIn('b.js', 'function g() {\n  a();\n  b();\n}\n', [{ numbers: [2], quote: 'a();', occurrence: 1, before: 'a();\n  b();', after: 'b();\n  a();' }], 'b.js');
   assert.equal(run(moved.tmp).status, 0);
-  assert.deepEqual(record(moved.tmp).files[0].lines, []);
+  // 形が、行の範囲を 1 件以上持つ画面のファイルだけを求めるので、変わった行が 0 件のファイルは files に入らない
+  assert.deepEqual(record(moved.tmp).files, []);
+  assert.deepEqual(record(moved.tmp).fixed_numbers, [2]);
 });
 
 test('追加する組(insert)は、後の文のすべての行を記録する', () => {
@@ -157,4 +159,16 @@ test('同じ直す対象の一覧の記録が既にあるときは、前の直�
   fs.writeFileSync(path.join(folder2, '直した行.json'), JSON.stringify({ target: '/ほかの一覧.json', fixed_numbers: [9], files: [] }));
   assert.equal(run(one(folder2, 2, '#777')).status, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder2, '直した行.json'), 'utf8')).fixed_numbers, [2]);
+});
+
+test('書いた直した行.json が形に合わないとき(前の記録の欄が形に外れているとき)は、前の記録を置き換えずに 1 で止まる', () => {
+  const { tmp } = makeIn('a.css', '.a {\n  color: #999;\n}\n', [{ numbers: [1], quote: 'color: #999;', occurrence: 1, before: 'color: #999;', after: 'color: #111;' }]);
+  fs.writeFileSync(path.join(tmp, '指摘の一覧.json'), '{}');
+  const before = JSON.stringify({ target: path.join(tmp, '指摘の一覧.json'), fixed_numbers: [9], files: [{ path: '相対パス', file: 'x.css', lines: [[1, 1]] }] });
+  fs.writeFileSync(path.join(tmp, '直した行.json'), before);
+  const r = run(tmp);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^\/files\/1\/path: 値が正規表現 \^\/ に合わない。直し方: /m);
+  assert.match(r.stderr, /^理由: 直した行.json の中身が、形に合わない/m);
+  assert.equal(fs.readFileSync(path.join(tmp, '直した行.json'), 'utf8'), before);
 });

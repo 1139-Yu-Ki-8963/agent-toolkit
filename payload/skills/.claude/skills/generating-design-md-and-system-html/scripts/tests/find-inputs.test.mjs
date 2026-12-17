@@ -75,7 +75,7 @@ test('調べたときに読めなかった画面のファイル(保留の「読�
   fs.writeFileSync(path.join(p, 'src', 'bin.js'), 'x\0y');
   const j = path.join(p, 'design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json');
   const inv = JSON.parse(fs.readFileSync(j, 'utf8'));
-  inv.保留 = [...(inv.保留 ?? []), { 種類: '読めないファイル', ファイル: 'src/bin.js' }];
+  inv.保留 = [...(inv.保留 ?? []), { 種類: '読めないファイル', 何が: 'src/bin.js', ファイル: 'src/bin.js', 行: 0, 引用: '', なぜ: '文字として読めない', 人が渡すもの: 'なし', 回数: 1 }];
   fs.writeFileSync(j, JSON.stringify(inv));
   assert.equal(stopOf(p), null);
 });

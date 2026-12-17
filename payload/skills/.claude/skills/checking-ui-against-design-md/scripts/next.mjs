@@ -14,7 +14,7 @@ const skillDir = () => process.env.CHECKING_UI_AGAINST_DESIGN_MD_SKILL_DIR || pa
 const VALUES_FILE = '進め役の値.json';
 const INPUT_FILE = '確定した入力.json';
 const PAIRS_FILE = '画面のファイルと当てる節の組.json';
-// 1 回の呼び出しで実行する step の上限。流れ.md の step は 12 個なので、その 3 倍を超えたら、行き先が輪になっていると見て止める
+// 1 回の呼び出しで実行する step の上限。流れ.md の step は 13 個なので、その 3 倍を超えたら、行き先が輪になっていると見て止める
 const MAX_STEPS = 36;
 
 // 値が足りないときに、終了コード 2 で止めるための誤り
@@ -80,10 +80,13 @@ function makeCtx(tmp, values) {
   return ctx;
 }
 
+// check-findings.js の標準エラーの「<パス>.json: <理由>」の行から、形の崩れた照合者を取り出す(「理由: 」と「ユーザーが次にすること: 」の行は除く)
+const brokenOf = (stderr) => lines(stderr).filter((l) => !l.startsWith('理由: ') && !l.startsWith('ユーザーが次にすること: ')).map((l) => l.match(/^(.+?\.json): (.*)$/)).filter(Boolean).map((m) => ({ ファイル: m[1], 理由: m[2] }));
+
 const s = (name) => path.join(skillDir(), 'scripts', name);
 const t = (c, name) => path.join(c.tmp, name);
 
-// ---- step の定義(assets/進め役/流れ.md の 12 個) ----
+// ---- step の定義(assets/進め役/流れ.md の 13 個) ----
 // script: 実行するスクリプト。args: 引数。read: 標準出力から値を決める。next: 終了コードごとの次の step か、(ctx, 結果, 最後の行の JSON) から次の step を返す関数(undefined は中止。中止の 2 行は、スクリプトの標準エラーから写す)
 
 export const STEPS = {
@@ -116,8 +119,8 @@ export const STEPS = {
   '6-4': {
     script: 'check-findings.js',
     args: (c) => ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), ...c.returnFiles()],
-    // 終了コード 1 と 3 の標準出力の「<パス>: <理由>」の行のファイルを書いた照合者を、形の崩れた照合者にする
-    read: (c, r) => c.set('形の崩れた照合者', r.status === 0 ? [] : lines(r.stdout).map((l) => l.match(/^(.+?\.json): (.*)$/)).filter(Boolean).map((m) => ({ ファイル: m[1], 理由: m[2] }))),
+    // 終了コード 1 と 3 の標準エラーの「<パス>: <理由>」の行のファイルを書いた照合者を、形の崩れた照合者にする
+    read: (c, r) => c.set('形の崩れた照合者', r.status === 0 ? [] : brokenOf(r.stderr)),
     next: { 0: '6-7', 1: '6-5', 3: '6-5' },
   },
   '6-6': {
@@ -127,28 +130,31 @@ export const STEPS = {
       // --retried を付けると、終了コード 1 のときに、check-findings.js が中止の 2 行を出す
       return ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--retried', ...broken.map((x) => x.ファイル)];
     },
-    // 終了コード 3 は、定義のない CSS の変数を書く案だけで、step 6-7 の merge-findings.js が外す
-    next: { 0: '6-7', 3: '6-7' },
+    // 終了コード 3 は、定義のない CSS の変数を書く案だけで、step 6-7 の merge-findings.js が外す。終了コード 1 は、起動し直して直させるのを 2 回までとし、3 回目の外れで中止する(1 回目の起動し直しは、step 6-4 の外れのあと)
+    next: (c, r) => {
+      if (r.status === 0 || r.status === 3) return '6-7';
+      if (r.status !== 1) return undefined;
+      const n = (Number(c.values['起動し直した回数']) || 0) + 1;
+      c.set('起動し直した回数', n);
+      return n < 2 ? '6-5' : undefined;
+    },
+    read: (c, r) => c.set('形の崩れた照合者', r.status === 1 ? brokenOf(r.stderr) : []),
   },
   '6-7': {
     script: 'merge-findings.js',
     args: (c) => ['--design', c.input('DESIGN.md のパス'), '--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--out', t(c, 'まとめた指摘.json'), '--dropped', t(c, '外した指摘.json'), '--scope', t(c, '部品の規則の対象.json'), '--out-of-scope', t(c, '対象の外の指摘.json'), ...c.returnFiles()],
     read: (c, r, j) => c.set('まとめた指摘', j ?? null),
-    next: (c, r) => (r.status === 0 ? (c.recheck() ? '7-1' : '8-1') : undefined),
+    next: { 0: '7-1' },
   },
   '7-1': {
-    script: 'compare-findings.js',
-    args: (c) => {
-      const root = c.input('プロジェクトのフォルダ');
-      return ['--previous', c.input('前の回の一覧の json'), '--results', c.input('結果のフォルダ'), '--out', t(c, '突き合わせた結果.json'), '--design', c.input('DESIGN.md のパス'), '--root', root,
-        '--not-fix', path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json'), ...c.pairFiles().flatMap((f) => ['--checked', f]), ...c.input('画面の URL の一覧').flatMap((u) => ['--url', u]), t(c, 'まとめた指摘.json')];
-    },
+    script: 'compare-findings.mjs',
+    args: (c) => [c.tmp],
     read: (c, r, j) => c.set('突き合わせた結果', j ?? null),
     next: { 0: '8-1' },
   },
   '8-1': {
     script: 'write-list-json.mjs',
-    args: (c) => (c.recheck() ? ['recheck', t(c, '突き合わせた結果.json'), c.listJson()] : ['first', t(c, 'まとめた指摘.json'), c.listJson()]),
+    args: (c) => [c.tmp],
     read: (c) => c.set('一覧の JSON のパス', c.listJson()),
     next: { 0: '8-2' },
   },
@@ -157,7 +163,7 @@ export const STEPS = {
     args: (c) => {
       const measured = t(c, '測った値.json');
       const withMeasured = c.input('画面の URL の一覧').length > 0 && fs.existsSync(measured);
-      return ['--findings', c.listJson(), '--design', c.input('DESIGN.md のパス'), '--css-vars', t(c, 'CSSの変数.json'), ...(withMeasured ? ['--measured', measured] : []), '--out', t(c, '勧める案.json')];
+      return ['--findings', t(c, '一覧の指摘.json'), '--design', c.input('DESIGN.md のパス'), '--css-vars', t(c, 'CSSの変数.json'), ...(withMeasured ? ['--measured', measured] : []), '--out', t(c, '勧める案.json')];
     },
     next: { 0: '8-3' },
   },
@@ -176,6 +182,11 @@ export const STEPS = {
       c.set('一覧のファイル', wrote.at(-1));
     },
     next: { 0: '8-5' },
+  },
+  '8-5': {
+    script: 'check-written-files.mjs',
+    args: (c) => [c.tmp],
+    next: { 0: '8-6' },
   },
 };
 

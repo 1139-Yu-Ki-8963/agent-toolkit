@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // 目的: step 4-2 と step 4-4 で、一時フォルダの DESIGN.md の下書きを、Google の検査の道具の lint と、classify-contrast-findings.js、check-existing-lines-kept.js、check-token-merge.js、check-record-reflected.mjs で検査し、5 つの条件(lint の errors が 0、contrast-ratio の new(決めた値を指す既にある部品の分を除く)が 0 件、既にある行の missing が 0 件、violations が 0 件、unreflected が 0 件)がすべて成り立つかを JSON の 1 行で出す。決定の記録の値の決定は、既にある DESIGN.md の値より優先するので、決めたトークンの violations と、決めた値と組み立てが書き換えた既にある行の missing は数えない
 // 引数: --tools "<ツールのフォルダのパス>" --tmp "<一時フォルダのパス>" --project "<プロジェクトのフォルダ>" [--last](検査の指摘を直したあとの検査し直しのとき)
-// 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md と 組み立ての記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json と DESIGN.md(あるときだけ)、スキルの references/ の雛形(記録が雛形を使うときだけ)、ツールのフォルダの @google/design.md、子のプロセスで実行するスクリプトの出力
+// 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md と 組み立ての記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json と DESIGN.md(あるときだけ)、スキルの references/ の雛形(記録が雛形を使うときだけ)、ツールのフォルダの @google/design.md、子のプロセスで実行するスクリプトの出力 と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録の形.json、画面の見た目の現状調査結果の形.json)とつながりの一覧(…のつながり.json)
 // 書くもの: <一時フォルダのパス>/検査の結果.json(標準出力と同じ中身)、lint-draft.json、lint-existing.json、lint-template.json、既にある行の期待.md。標準出力に JSON の 1 行(errors、warnings、errorFindings、contrast、decidedContrast、otherWarnings、missing、violations、unreflected、pass)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は 5 つの条件がすべて成り立つ。3 は成り立たない条件がある(--last なし)。1 は --last で成り立たない条件がある。2 は呼び出しの誤りか、道具かスクリプトで検査できない
+// 終了コード: 0 は 5 つの条件がすべて成り立つ。3 は成り立たない条件がある(--last なし)。1 は --last で成り立たない条件がある。2 は呼び出しの誤りか、道具かスクリプトで検査できない(決定の記録と画面の見た目の現状調査結果.json の形かつながりが外れたときも、読む直前の確かめで止まる)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { inputStop } from './check-inputs.mjs';
 import { frontTokensOf, parseRecord } from './decision-record.mjs';
 import { splitBlocks, splitDocument, splitSections } from './front-matter.mjs';
 import { formOf } from './read-existing-design.mjs';
@@ -34,6 +35,9 @@ const draftText = readOpt(draftPath);
 const recordText = readOpt(path.join(a.project, RECORD_NAME));
 const report = (() => { try { return JSON.parse(fs.readFileSync(path.join(a.tmp, BUILD_NAME), 'utf8')); } catch { return null; } })();
 if (draftText === null || recordText === null || report === null) stop(2, `${draftPath}、決定の記録、${BUILD_NAME} のどれかを読めない。`, 'step 3-2 を行ってから、もう一度実行する。');
+// 読む直前に、決定の記録と画面の見た目の現状調査結果の形とつながりを、共通の確かめのスクリプトで確かめる。
+const badInputs = inputStop(a.project);
+if (badInputs) stop(1, badInputs.reason, badInputs.next);
 const rec = parseRecord(recordText);
 const existingPath = path.join(a.project, 'DESIGN.md');
 const existingText = readOpt(existingPath);

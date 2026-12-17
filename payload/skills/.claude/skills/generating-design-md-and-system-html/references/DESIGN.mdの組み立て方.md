@@ -30,3 +30,4 @@
 
 - `design.digital.go.jp`
 - `www.digital.go.jp`
+- `json-schema.org`(読まない。形のファイルの先頭の欄 `$schema` が、JSON Schema の版を示す識別子として持つ URL のドメイン)

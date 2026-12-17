@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 照合者の返り値の JSON の形(kind が insert の指摘の file がプロジェクトのフォルダの下にあるかと、insert_after が空でないときは、その行が file にちょうど 1 回あるかを含む)と、直し方の案の CSS の変数が CSS の変数の一覧にあるかを検証し、--merged のときは同じ直しの指摘が 2 件ないかも検証する
+// 目的: 照合者の返り値の JSON の形(kind が insert の指摘の file がプロジェクトのフォルダの下にあるかと、insert_after が空でないときは、その行が file にちょうど 1 回あるかと、--root があるときは、引用が file の line の行からの行にあるかを含む)と、直し方の案の CSS の変数が CSS の変数の一覧にあるかを検証し、--merged のときは同じ直しの指摘が 2 件ないかも検証する
 // 引数: [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--merged] [--retried](step 6-6 で、起動し直した照合者の返り値を確かめるときだけ付ける) "<返り値のファイルのパス>"...
 // 読むもの: 返り値のファイル、<CSS の変数の一覧の JSON>、kind が insert の指摘の置く先のファイル
-// 書くもの: なし(標準出力に、形の崩れたファイルごとの「<パス>: <理由>」の行。--retried で形の崩れたファイルがあるときは、標準エラーに「理由: 照合者の返り値が 2 回とも決めた形と違う(<標準出力の 1 行目>)。」と「ユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。」の 2 行。呼び出しの誤りのときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
+// 書くもの: なし(標準エラーに、形の崩れたファイルごとの「<パス>: <欄の場所と理由>。直し方: <直し方>」の行。--retried で形の崩れたファイルがあるときは、標準エラーにさらに「理由: 照合者の返り値が、起動し直しても決めた形と違う(<外れの行を「 / 」で並べた文>)。」と「ユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。」の 2 行。合格のときは、標準出力に「形が合う: <件数> 件」。呼び出しの誤りのときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は正常。1 は形の崩れたファイルがある。2 は呼び出しの誤り。3 は形は合い、定義のない CSS の変数を書く案だけがある
 const fs = require("fs");
 const path = require("path");
@@ -42,9 +42,9 @@ function problemOf(item) {
     if (lines.size > 1) return "quote の中に fix_before が 2 行以上にある。1 か所につき 1 件に分ける";
   }
   if (item.decision_needed) {
-    if (!Array.isArray(item.fix_after) || item.fix_after.length < 2 || item.fix_after.some((x) => typeof x !== "string")) return "decision_needed が true なのに fix_after が 2 つ以上の文字列の配列でない";
-  } else if (typeof item.fix_after !== "string") {
-    return "decision_needed が false なのに fix_after が文字列でない";
+    if (!Array.isArray(item.fix_after) || item.fix_after.length < 2 || item.fix_after.some((x) => typeof x !== "string" || x.trim() === "")) return "decision_needed が true なのに fix_after が 2 つ以上の空でない文字列の配列でない";
+  } else if (typeof item.fix_after !== "string" || item.fix_after.trim() === "") {
+    return "decision_needed が false なのに fix_after が空でない文字列でない";
   }
   // 写真から出した指摘は、画面の指摘なので、url を持つ。
   if ("photo_area" in item && !("url" in item)) return "photo_area を持つ指摘が url を持たない";
@@ -172,6 +172,17 @@ function insertProblemOf(item, root) {
   return hits === 1 ? null : `insert_after の行が ${item.file} に ${hits} 回ある(1 回であること)`;
 }
 
+// 指摘の引用が、そのファイルの line の行から始まる行にあるか。推し量ったファイルの指摘と、引用のない指摘と、kind が insert の指摘は、見ない。一覧の JSON を書く step 8-1 の確かめが、同じ確かめで一覧を止めるので、照合者の返り値の段階で、行の書き違いを直させる
+function quoteProblemOf(item, root) {
+  if (item.kind === "insert" || !item.file || squash(item.quote) === "" || !(item.line >= 1) || item.file_guessed === true) return null;
+  const full = path.isAbsolute(item.file) ? item.file : path.join(root || process.cwd(), item.file);
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
+  const lines = fs.readFileSync(full, "utf8").split(/\r?\n/);
+  const k = String(item.quote).split(/\r?\n/).length;
+  if (item.line > lines.length) return `line ${item.line} が ${item.file} の行の数 ${lines.length} を超える。引用の行の番号を直す`;
+  return squash(lines.slice(item.line - 1, item.line - 1 + k).join("\n")).includes(squash(item.quote)) ? null : `quote が ${item.file} の ${item.line} 行目からの行にない。line を quote がある行の番号に直す`;
+}
+
 function checkFile(file, opts = {}) {
   let data;
   try {
@@ -185,6 +196,8 @@ function checkFile(file, opts = {}) {
     if (p) return { form: `${i + 1} 件目の ${p}` };
     const ins = insertProblemOf(data[i], opts.root);
     if (ins) return { form: `${i + 1} 件目の ${ins}` };
+    const quoted = opts.root ? quoteProblemOf(data[i], opts.root) : null;
+    if (quoted) return { form: `${i + 1} 件目の ${quoted}` };
   }
   if (opts.merged) {
     const d = duplicates(data);
@@ -228,18 +241,18 @@ function main() {
   for (const f of a.files) {
     const r = checkFile(f, { merged: a.merged, defined, root: a.root });
     if (r.form) {
-      out.push(`${f}: ${r.form}`);
+      out.push(`${f}: ${r.form}。直し方: 返り値のファイルのその件の欄を、理由に合わせて直して書き直す`);
       broken++;
     } else if (r.vars) {
-      out.push(`${f}: ${r.vars}`);
+      out.push(`${f}: ${r.vars}。直し方: 案の CSS の変数を、CSS の変数の一覧にある名前に直す`);
       varBroken++;
     }
   }
-  for (const l of out) console.log(l);
+  for (const l of out) console.error(l);
   if (broken > 0) {
-    // 起動し直した照合者の返り値も形が崩れたときは、照合を続けられないので、進め役 next.mjs が中止の表示に写す 2 行を出す。
+    // 起動し直した照合者の返り値も形が崩れたときは、進め役 next.mjs が起動し直しの回数を数え、2 回を超えたときに中止の表示に写す 2 行を出す。
     if (a.retried) {
-      console.error(`理由: 照合者の返り値が 2 回とも決めた形と違う(${out[0]})。`);
+      console.error(`理由: 照合者の返り値が、起動し直しても決めた形と違う(${out.join(" / ")})。`);
       console.error("ユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。");
     }
     process.exit(1);

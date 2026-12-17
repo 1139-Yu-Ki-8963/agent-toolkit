@@ -25,7 +25,7 @@ const make = (plan, sel) => {
     files: [{ path: '/work/my-app/src/pages/login.tsx', file: 'src/pages/login.tsx', guessed: false, status: '書く', edits, fixes: [{ number: 1, line: 42, change: '本文の文字の色を colors.text にした' }, { number: 3, line: 58, change: 'ボタンの角の丸みを rounded.md にした' }] }],
     unresolved: [{ number: 12, url: 'http://localhost:3000/login', width: [375], where: '右下のボタン', guessed_file: 'なし', reason: 'file が空' }],
     skip: [4], no_recommended: [],
-    skip_rows: [{ number: 4, file: 'src/pages/login.css', line: 6, quote: 'outline: none;', rule: 'Accessibility-03', reason: '独自のフォーカスの表示を持つため' }],
+    skip_rows: [{ number: 4, rule: 'Accessibility-03', reason: '独自のフォーカスの表示を持つため' }],
   };
   fs.writeFileSync(path.join(d, '直しの案.json'), typeof p === 'string' ? p : JSON.stringify(p));
   fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify(sel ?? { fix: [1, 3, 12], skip: [{ number: 4, reason: '独自のフォーカスの表示を持つため' }], plans: {} }));
@@ -100,16 +100,16 @@ test('skip と no_recommended が選んだ指摘と違うか、直さない番�
   assert.match(r.stderr, /^skip_rows: 直さない番号 7 の行がない/m);
 });
 
-test('skip_rows の件が、規則か行を持たないときは 1', () => {
+test('skip_rows の件が、規則か理由を持たないときは 1', () => {
   const d = make();
   const p = JSON.parse(fs.readFileSync(path.join(d, '直しの案.json'), 'utf8'));
   p.skip_rows[0].rule = '';
-  p.skip_rows[0].line = -1;
+  p.skip_rows[0].reason = '';
   fs.writeFileSync(path.join(d, '直しの案.json'), JSON.stringify(p));
   const r = run(d);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^skip_rows\[0\]\.rule: /m);
-  assert.match(r.stderr, /^skip_rows\[0\]\.line: /m);
+  assert.match(r.stderr, /^skip_rows\[0\].reason: /m);
 });
 
 test('欄が配列でないときは 1', () => {

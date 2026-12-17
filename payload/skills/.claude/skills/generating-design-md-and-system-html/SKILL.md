@@ -13,6 +13,7 @@ description: 決定の記録(DESIGN.mdの決定の記録.json)から、Google �
   - 書くファイルは、`<プロジェクトのフォルダ>/DESIGN.md` と、結果のフォルダの `デザインシステム.html` と `.gitignore` だけとし、画面のファイルと決定の記録と画面の見た目の現状調査結果.json は読むだけにし、コミットはユーザーに任せる。
   - DESIGN.md の下書き、組み立ての記録、検査の結果、入れなかった決まりの一覧などの途中のファイルは、一時フォルダに書き、終わるときに消す。
   - 秘密の情報のファイル(.env で始まるファイル、鍵のファイル、認証の情報のファイル)を読まない。
+  - 決定の記録と画面の見た目の現状調査結果.json は、読む直前に、形のファイル(`references/DESIGN.mdの決定の記録の形.json`、`references/画面の見た目の現状調査結果の形.json`)とつながりの一覧(同じ `references/` の `…のつながり.json`)で、共通の確かめのスクリプトが確かめる。外れたときは、読まずに止まる(step 2-2、4-1、4-2、4-3、4-4、6-2、6-3 のスクリプトが行う)。
   - DESIGN.md の組み立ては、決定の記録からスクリプトが固定する。AI が決める step は、スクリプトが直せなかった検査の指摘の直し(step 4-5)だけとする。
   - 決定の記録の値の決定は、既にある DESIGN.md の値より優先し、既にある DESIGN.md の行は、決定の記録が置き換えるか消すと決めた行のほかは、1 字も変えない。
   - 決定の記録がないときは、generating-design-decision-record を先に流す案内で止まり、画面の見た目の現状調査結果が今の画面のファイルと合わないときは、reporting-repository-design-inventory を流し直す案内で止まる。
@@ -42,13 +43,13 @@ description: 決定の記録(DESIGN.mdの決定の記録.json)から、Google �
 | デザインシステムの HTML | ファイル | `<結果のフォルダ>/デザインシステム.html`(スクリプトが直接書く) | いいえ |
 | ツールのフォルダ | フォルダ | `<ツールのフォルダのパス>/`(直下に `.gitignore`、`package.json`、`package-lock.json`、`node_modules/`、`.npm-cache/`、`checked-spec.json`。`checked-spec.json` は、最新版の仕様を確かめたときだけある) | いいえ |
 | npm の新しい版の仕様の確かめの結果の表示 | チャットへの表示(成果物の表示) | 仕様が同じときは「npm に @google/design.md の新しい版 <版> がありますが、仕様は DESIGN.md の形を作った版 <版> と同じです。」で始まる 1 行。仕様が違うときは「npm の @google/design.md の新しい版 <版> は、仕様が DESIGN.md の形を作った版 <版> と違います。」で始まる 1 行 | はい |
-| DESIGN.md とデザインシステムの HTML の作成の結果の表示 | チャットへの表示(成果物の表示) | 1 行目「DESIGN.md を書きました。規則は <件数> 件です。DESIGN.md: <パス>」(書き換えなかったときは「DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。DESIGN.md: <パス>」)、2 行目「デザインシステムの HTML: <パス>」、3 行目「DESIGN.md に入れなかった決まり: <件数> 件」、4 行目 checking-ui-against-design-md の案内 | いいえ |
+| DESIGN.md とデザインシステムの HTML の作成の結果の表示 | チャットへの表示(成果物の表示) | 1 行目「DESIGN.md を書きました。規則は <件数> 件です。DESIGN.md: <パス>」(書き換えなかったときは「DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。DESIGN.md: <パス>」)、2 行目「デザインシステムの HTML: <パス>」、3 行目「DESIGN.md に入れなかった決まり: <件数> 件」、4 行目「禁止語の確かめ: <通った か 飛ばした(<理由>) か 対象なし(<理由>)>」、5 行目 checking-ui-against-design-md の案内 | いいえ |
 | ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス | いいえ |
 
 ## できないこと
 
 - 扱わない依頼: 画面の見た目の現状調査(reporting-repository-design-inventory)、値の正本と部品の作りを決める依頼(generating-design-decision-record)、DESIGN.md で画面のファイルと画面を照合する依頼(checking-ui-against-design-md)、画面のファイルを DESIGN.md に合わせて直す依頼(fixing-ui-against-design-md)、ルールの文書そのものを直す依頼、`.claude/rules/` の下に規約を書く依頼、Google の DESIGN.md の仕様が変わったときの `references/DESIGN.mdの形.md` の書き直し
-- 扱えない入力: 決定の記録がないプロジェクト、決めた形と合わない決定の記録、画面の見た目の現状調査結果がないプロジェクト、画面の見た目の現状調査結果.json のファイルごとの sha256 が今のファイルと違うプロジェクト、画面の見た目の現状調査のあとに画面のファイルが追加されたか消えたプロジェクト、画面の見た目の現状調査結果.json の stylesheet の読み込みの先がプロジェクトの中に見つからないプロジェクト、決定の記録を書いたあとに変わった DESIGN.md、既にあるのに読めない DESIGN.md
+- 扱えない入力: 決定の記録がないプロジェクト、決定の記録の形のファイルに合わない決定の記録、決定の記録が画面の見た目の現状調査結果.json にない番号か画面のファイルにない引用を指すプロジェクト、画面の見た目の現状調査結果がないプロジェクト、画面の見た目の現状調査結果の形のファイルに合わない画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json のファイルごとの sha256 が今のファイルと違うプロジェクト、画面の見た目の現状調査のあとに画面のファイルが追加されたか消えたプロジェクト、画面の見た目の現状調査結果.json の stylesheet の読み込みの先がプロジェクトの中に見つからないプロジェクト、決定の記録を書いたあとに変わった DESIGN.md、既にあるのに読めない DESIGN.md
 
 ## 使い方の例
 
@@ -65,8 +66,11 @@ description: 決定の記録(DESIGN.mdの決定の記録.json)から、Google �
 | node | 前提 | なし | なし | `node --version` | 1-2、2-1、2-2、2-3、3-2、3-4、3-5、4-1、4-2、4-3、4-4、5-1、5-3、5-4、6-1、6-2、6-3、6-4、6-5、7-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-4、3-1、3-3 |
 | @google/design.md | スキルごとのツール | 0.5.0 | dist/index.js | `node -e "const fs=require('fs'),p=process.argv[1]+'/node_modules/@google/design.md/';process.exit(fs.existsSync(p+'dist/index.js')&&require(p+'package.json').version==='0.5.0'?0:1)" "<ツールのフォルダ>"` | 3-2、4-2、4-4 |
+| ajv | スキルごとのツール | 8.20.0 | dist/ajv.js | `node -e "const fs=require('fs'),p=process.argv[1]+'/node_modules/ajv/';process.exit(fs.existsSync(p+'dist/ajv.js')&&require(p+'package.json').version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 2-2、4-1、4-2、4-3、4-4、6-2、6-3 |
+| ajv-formats | スキルごとのツール | 3.0.1 | dist/index.js | `node -e "const fs=require('fs'),p=process.argv[1]+'/node_modules/ajv-formats/';process.exit(fs.existsSync(p+'dist/index.js')&&require(p+'package.json').version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 2-2、4-1、4-2、4-3、4-4、6-2、6-3 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | dist/index.js | `node -e "const fs=require('fs'),p=process.argv[1]+'/node_modules/ajv-keywords/';process.exit(fs.existsSync(p+'dist/index.js')&&require(p+'package.json').version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 2-2、4-1、4-2、4-3、4-4、6-2、6-3 |
 
-@google/design.md の版は、リファレンス `references/DESIGN.mdの形.md` の章「元にした Google の仕様の版」の検査の道具の版と同じにし、ツールのフォルダには、この版だけを入れる。
+@google/design.md の版は、リファレンス `references/DESIGN.mdの形.md` の章「元にした Google の仕様の版」の検査の道具の版と同じにする。ajv、ajv-formats、ajv-keywords の版は、共通の確かめのスクリプトの正本(skill-factory の `shared-scripts/skill-data-check/.tools/package.json`)が使う版と同じにする。ツールのフォルダには、この表の版だけを入れる。
 
 インストールの方法:
 
@@ -89,6 +93,9 @@ OS ごとのインストールのコマンド:
 | Linux | npm | `brew --version && brew install node` | なし |
 | Windows | npm | `winget install OpenJS.NodeJS.LTS` | なし |
 | すべての OS | @google/design.md | `npm install --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache" @google/design.md@0.5.0` | なし |
+| すべての OS | ajv | `npm install --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache" ajv@8.20.0` | なし |
+| すべての OS | ajv-formats | `npm install --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache" ajv-formats@3.0.1` | なし |
+| すべての OS | ajv-keywords | `npm install --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache" ajv-keywords@5.1.0` | なし |
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 
@@ -140,7 +147,8 @@ OS ごとのインストールのコマンド:
 
 ### step 2-2 入力のファイルを確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/find-inputs.mjs" "<プロジェクトのフォルダ>"` を実行する。
+`node "<SKILL.md があるフォルダ>/scripts/find-inputs.mjs" "<プロジェクトのフォルダ>"` を実行する(スクリプトが、決定の記録と画面の見た目の現状調査結果.json を読む前に、形とつながりを共通の確かめのスクリプトで確かめ、外れたときは止まる)。
+中止の理由に内容の番号(`p-`、`g-`、`v-` で始まる番号)が出たときは、リファレンス `references/画面の見た目の現状調査結果の番号とつながりの決まり.md` の章「2. 内容の番号の作り方」を、ファイルを読むツールで読み、番号の作り方を、ユーザーへの説明に使う。
 終了コード 0 → step 2-3、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ### step 2-3 一時フォルダを作る [固定]
@@ -253,7 +261,7 @@ OS ごとのインストールのコマンド:
 
 ### step 5-4 書いた DESIGN.md を確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/check-written-files.mjs" "<プロジェクトのフォルダ>/DESIGN.md"` を実行する(ファイルを書くツールに掛かる hook は、スクリプトが書くファイルには動かないので、リンク先のファイルの有無と禁止語の有無を、このスクリプトが確かめる)。
+`node "<SKILL.md があるフォルダ>/scripts/check-written-files.mjs" "<プロジェクトのフォルダ>/DESIGN.md"` を実行し、標準出力の「禁止語の確かめ:」で始まる行を「禁止語の確かめの行」にする(ファイルを書くツールに掛かる hook は、スクリプトが書くファイルには動かないので、リンク先のファイルの有無と禁止語の有無を、このスクリプトが確かめる。textlint か禁止語の辞書がなくて禁止語の確かめを飛ばしたときは、行が「禁止語の確かめ: 飛ばした(<理由>)」になる)。
 終了コード 0 → step 6-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ## phase 6 デザインシステムの HTML の作成
@@ -277,7 +285,7 @@ OS ごとのインストールのコマンド:
 
 ### step 6-4 DESIGN.md とデザインシステムの HTML の作成の結果を表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" result --status "<書き換えの有無>" --design "<プロジェクトのフォルダ>/DESIGN.md" --html "<結果のフォルダ>/デザインシステム.html" --excluded <入れなかった決まりの件数>` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/進め役/結果の表示.md`)。「入れなかった決まりの件数」は、「組み立ての記録」の入れなかった決まりの件数とする。
+`node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" result --status "<書き換えの有無>" --design "<プロジェクトのフォルダ>/DESIGN.md" --html "<結果のフォルダ>/デザインシステム.html" --excluded <入れなかった決まりの件数> --banned-line "<禁止語の確かめの行>"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/進め役/結果の表示.md`)。「入れなかった決まりの件数」は、「組み立ての記録」の入れなかった決まりの件数とする。「書き換えの有無」が「変更なし」のときは、step 5-4 を行っていないので、`--banned-line` を付けない。
 終了コード 0 → step 6-5(ユーザーの返事を待たない)、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ### step 6-5 中間成果物を消す [固定]

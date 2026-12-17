@@ -77,26 +77,36 @@ export function rejectedOf(candidates, sel) {
   return out;
 }
 
-const tokenText = (candidate) => (candidate ? candidate.tokens.map((t) => `${t.token}=${t.value}`).join(';') : UNDECIDED);
+// 選択の 値 の配列を、役のキーごとの、値の内容の番号の配列にする。
+export function valuesByRole(sel) {
+  const out = new Map();
+  for (const e of sel?.['値'] ?? []) out.set(e['役のキー'], [...(out.get(e['役のキー']) ?? []), e['値の内容の番号']]);
+  return out;
+}
+// 選択の 部品 の配列を、まとまりの内容の番号ごとの、部品の内容の番号と区分の対応にする。
+export function kindsByGroup(sel) {
+  const out = new Map();
+  for (const e of sel?.['部品'] ?? []) out.set(e['まとまりの内容の番号'], new Map([...(out.get(e['まとまりの内容の番号']) ?? []), [e['部品の内容の番号'], e['区分']]]));
+  return out;
+}
 
-// 前に保存した選択を、初めの選択にする。候補の番号は流すたびに変わり得るので、文、トークンの値、作りの中身で照らす。
-export function applyPrevious(c, prev) {
-  const old = prev?.['引き継ぎ'];
-  if (!old) return c;
-  for (const s of c.sentences) {
-    const choice = CHOICE.get(old['文']?.[s.ref ?? s.text]);
-    if (choice && !(s.strong && choice.kind === '決まりでない')) s.initial = old['文'][s.ref ?? s.text];
-  }
+// 前に保存した選択を、初めの選択にする。値と部品は、内容の番号で照らす。文と食い違いの番号(<文書の番号>:<候補の番号>)は流すたびに変わり得るので、同じ版(同じ決定の候補)の選択のときだけ引き継ぐ。
+export function applyPrevious(c, prev, version) {
+  if (!prev) return c;
+  const roles = valuesByRole(prev);
   for (const v of c.values) {
-    const want = old['値']?.[v.key];
-    if (want === UNDECIDED) v.initial = null;
-    else v.initial = v.candidates.find((x) => tokenText(x) === want)?.id ?? v.initial;
+    const want = roles.get(v.key);
+    if (!want) v.initial = null;
+    else v.initial = candidateOf(v, want)?.id ?? v.initial;
   }
-  for (const g of c.parts) for (const v of g.variants) if (KINDS.includes(old['作り']?.[v.build])) g.kinds[v.id] = old['作り'][v.build];
-  const text = new Map(c.sentences.map((s) => [s.key, s.ref ?? s.text]));
-  for (const pair of c.conflicts) {
-    const hit = (old['食い違い'] ?? []).find((o) => pair.keys.some((k) => text.get(k) === o['採った']) && pair.keys.some((k) => text.get(k) === o['外した']));
-    if (hit) pair.initial = pair.keys.find((k) => text.get(k) === hit['採った']);
+  const partKind = new Map([...kindsByGroup(prev).values()].flatMap((m) => [...m]));
+  for (const g of c.parts) for (const v of g.variants) if (KINDS.includes(partKind.get(v.id))) g.kinds[v.id] = partKind.get(v.id);
+  if (prev['版'] === version) {
+    for (const s of c.sentences) {
+      const choice = CHOICE.get(prev['文']?.[s.key]);
+      if (choice && !(s.strong && choice.kind === '決まりでない')) s.initial = prev['文'][s.key];
+    }
+    for (const pair of c.conflicts) if (pair.keys.includes(prev['食い違い']?.[pair.id])) pair.initial = prev['食い違い'][pair.id];
   }
   return c;
 }
@@ -109,13 +119,14 @@ export const CANDIDATES_NAME = '決定の候補.json';
 export const SELECTION_NAME = '決定の選択.json';
 export const RECORD_NAME = 'DESIGN.mdの決定の記録.json';
 
-export const sha12 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
+export const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 // 種類の属性は、画面の見た目の現状調査結果の部品の項目「種類の属性」(文字列か null)から読む。引用の文からは読まない。
 export const attrOf = (part) => (typeof part['種類の属性'] === 'string' && part['種類の属性'] !== '' ? part['種類の属性'] : null);
 export const buildOf = (part) => buildName({ tag: part['タグ'], attr: attrOf(part), classes: part['クラス'] ?? [] });
 
-// 値の役か段の 1 件の選びのうち、値の id の並びが同じ候補。
-export const candidateOf = (v, ids) => (Array.isArray(ids) ? v.candidates.find((c) => c.ids.join('+') === ids.join('+')) : undefined);
+// 値の役か段の 1 件の選びのうち、値の内容の番号の集まりが同じ候補。
+const setKey = (ids) => [...ids].sort().join('+');
+export const candidateOf = (v, ids) => (Array.isArray(ids) ? v.candidates.find((c) => setKey(c.ids) === setKey(ids)) : undefined);
 const same = (v) => String(v).toLowerCase().replace(/\s+/g, '');
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const occurrence = (o) => (o ? { file: o['ファイル'], line: o['行'], quote: String(o['引用'] ?? '') } : null);
@@ -142,20 +153,13 @@ export function candidateValue(kind, raw) {
   return v || null;
 }
 
-// 画面の見た目の現状調査結果の 1 種類の値を、そろえた値ごとに 1 件にまとめる。
-// 値の id(V001 の形)は、画面の見た目の現状調査結果の値の項目「id」とする。id を持たない古い調査結果は、種類の並びの順に V001 から振る。
-function valueIdOf(inventory, v) {
-  if (typeof v['id'] === 'string' && v['id'] !== '') return v['id'];
-  const all = Object.values(inventory['値'] ?? {}).flat();
-  return `V${String(all.indexOf(v) + 1).padStart(3, '0')}`;
-}
-
+// 画面の見た目の現状調査結果の 1 種類の値を、そろえた値ごとに 1 件にまとめる。値の内容の番号は、まとめた値の最初の項目の「内容の番号」とする(そろえた値から作り直さない)。
 function valuesOf(inventory, kind) {
   const out = new Map();
   for (const v of inventory['値']?.[kind] ?? []) {
     const value = candidateValue(kind, v['値']);
     if (value === null) continue;
-    const x = out.get(same(value)) ?? { value, count: 0, occurrences: [], id: valueIdOf(inventory, v) };
+    const x = out.get(same(value)) ?? { value, count: 0, occurrences: [], number: v['内容の番号'] };
     x.count += v['回数'] ?? 0;
     x.occurrences.push(...(v['出現'] ?? []));
     out.set(same(value), x);
@@ -163,14 +167,14 @@ function valuesOf(inventory, kind) {
   return [...out.values()];
 }
 
-const tokenEntry = (token, role, x, o) => ({ token, role, value: x.value, valueId: x.id, count: x.count, place: occurrence(o), property: o?.['プロパティ'] ?? '', selector: o?.['セレクタ'] ?? '' });
+const tokenEntry = (token, role, x, o) => ({ token, role, value: x.value, valueNumber: x.number, count: x.count, place: occurrence(o), property: o?.['プロパティ'] ?? '', selector: o?.['セレクタ'] ?? '' });
 
 function roleChoice(inventory, role) {
   const list = valuesOf(inventory, role.kind).map((x) => {
     const hit = x.occurrences.filter((o) => role.match(String(o['プロパティ'] ?? '').toLowerCase(), String(o['セレクタ'] ?? '')));
     return { x, hits: hit.length, first: hit[0] ?? x.occurrences[0] };
   }).sort((a, b) => b.hits - a.hits || b.x.count - a.x.count || order(a.x.value, b.x.value)).slice(0, MAX_CANDIDATES);
-  const candidates = list.map((c) => ({ id: c.x.id, ids: [c.x.id], hits: c.hits, tokens: [tokenEntry(role.key, role.description, c.x, c.first)] }));
+  const candidates = list.map((c) => ({ id: c.x.number, ids: [c.x.number], hits: c.hits, tokens: [tokenEntry(role.key, role.description, c.x, c.first)] }));
   const recommended = list[0] && list[0].hits >= 2 && list[0].hits > (list[1]?.hits ?? 0) ? candidates[0].id : null;
   return { key: role.key, description: role.description, kind: role.kind, names: [role.key], candidates, recommended };
 }
@@ -183,18 +187,18 @@ function scaleChoice(inventory, scale) {
     .sort((a, b) => size(a.value) - size(b.value));
   const full = picked.length === scale.names.length;
   const tokens = full ? picked.map((x, i) => tokenEntry(`${scale.key}.${scale.names[i]}`, `${scale.description} ${scale.names[i]}`, x, x.occurrences[0])) : [];
-  const ids = picked.map((x) => x.id);
+  const ids = picked.map((x) => x.number);
   const recommended = full && picked.every((x) => x.count >= 2) ? ids.join('+') : null;
   return { key: scale.key, description: scale.description, kind: scale.kind, names: scale.names.map((n) => `${scale.key}.${n}`), candidates: full ? [{ id: ids.join('+'), ids, tokens }] : [], recommended };
 }
 
-// 値の役と段ごとの選び。前の決定の値が候補にあるときは、その候補を初めに選ぶ。前の決定の値が候補にないときは、初めは保留にして前の決定を残す。前の決定がないときは、勧める候補を初めに選ぶ。
+// 値の役と段ごとの選び。前の決定の値の内容の番号が候補にあるときは、その候補を初めに選ぶ。前の決定の値の内容の番号が候補にないときは、初めは保留にし、その前の決定は決定の記録から外す(決定の記録の値の内容の番号は、今の画面の見た目の現状調査結果にある番号だけを指す)。前の決定がないときは、勧める候補を初めに選ぶ。
 function valueChoices(inventory, decided) {
   return [...ROLES.map((r) => roleChoice(inventory, r)), ...SCALES.map((s) => scaleChoice(inventory, s))].map(({ names, ...c }) => {
     const old = decided.values.filter((d) => names.includes(d.token));
-    const has = (candidate, d) => candidate.tokens.some((t) => t.token === d.token && same(t.value) === same(candidateValue(c.kind, d.value) ?? d.value));
+    const has = (candidate, d) => candidate.tokens.some((t) => t.token === d.token) && candidate.ids.includes(d.valueNumber);
     const match = old.length ? c.candidates.find((x) => old.every((d) => has(x, d))) : null;
-    return { ...c, initial: old.length ? match?.id ?? null : c.recommended, from: match ? old.map((d) => d.id) : [], prior: old.map((d) => `${d.id}: ${d.token} は ${d.value}`) };
+    return { ...c, initial: old.length ? match?.id ?? null : c.recommended, from: match ? old.map((d) => d.id) : [], prior: old.map((d) => `${d.id}: ${d.token} は ${d.value}(値の内容の番号 ${d.valueNumber})`) };
   });
 }
 
@@ -207,43 +211,37 @@ function proposeKinds(variants) {
   return Object.fromEntries(variants.map((v) => [v.id, v === best ? '基本' : '変種']));
 }
 
-export function buildCandidates({ inventory, designText, recordText, tmp }) {
+export function buildCandidates({ inventory, recordText, tmp }) {
   const decided = recordText ? parseDecisions(recordText) : { values: [], parts: [] };
   const values = valueChoices(inventory, decided);
   const byId = new Map((inventory['部品'] ?? []).map((p) => [p.id, p]));
   const usedParts = new Set();
-  const allGroups = (inventory['部品のまとまり'] ?? []).map((g) => ({ g, variants: (g['変種'] ?? []).map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p.id, build: buildOf(p), tag: String(p['タグ']).toLowerCase(), attr: attrOf(p), classes: p['クラス'] ?? [], count: p['回数'] ?? 0, files: new Set((p['出現'] ?? []).map((o) => o['ファイル'])).size, place: occurrence((p['出現'] ?? [])[0]) })) }));
+  const allGroups = (inventory['部品のまとまり'] ?? []).map((g) => ({ g, variants: (g['変種'] ?? []).map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p['内容の番号'], build: buildOf(p), tag: String(p['タグ']).toLowerCase(), attr: attrOf(p), classes: p['クラス'] ?? [], count: p['回数'] ?? 0, files: new Set((p['出現'] ?? []).map((o) => o['ファイル'])).size, place: occurrence((p['出現'] ?? [])[0]) })) }));
   // 規則と区分の選びは、作りが 2 つ以上あるまとまりだけにする。
   const groups = allGroups.filter((x) => x.variants.length >= 2);
   // 前の決定とまとまりの組を、同じ作りが多いもの、基本の作りを持つもの、記録の順の順に引き継ぐ。画面の見た目の現状調査結果のまとまりの並びで結果が変わらないように、同じときは作りの名前の順にする。
   const matched = new Map();
   const names = (x) => x.variants.map((v) => v.build).sort().join(' ');
   const candidates = decided.parts.flatMap((d, at) => groups.map((x) => {
-    const shared = d.builds.filter((b) => x.variants.some((v) => v.build === b.build));
+    const shared = d.builds.filter((b) => x.variants.some((v) => v.id === b.number));
     return { d, x, at, count: shared.length, base: shared.some((b) => b.kind === '基本') ? 1 : 0 };
   })).filter((c) => c.count > 0).sort((a, b) => b.count - a.count || b.base - a.base || a.at - b.at || (names(a.x) < names(b.x) ? -1 : 1));
   for (const c of candidates) if (!matched.has(c.x) && !usedParts.has(c.d.id)) { matched.set(c.x, c.d); usedParts.add(c.d.id); }
   // 引き継ぐまとまりがなく、今の作りが作り 1 つのまとまりにだけある前の決定は、drop に入れる。drop の行は、決定の記録に残す。
-  const builtIn = (list, d) => d.builds.some((b) => list.some((x) => x.variants.some((v) => v.build === b.build)));
+  const builtIn = (list, d) => d.builds.some((b) => list.some((x) => x.variants.some((v) => v.id === b.number)));
   const singles = allGroups.filter((x) => x.variants.length < 2);
-  const inGroups = new Set(groups.flatMap((x) => x.variants.map((v) => v.build)));
-  const inSingles = new Set(singles.flatMap((x) => x.variants.map((v) => v.build)));
-  const drop = decided.parts.filter((d) => !usedParts.has(d.id) && builtIn(singles, d) && !builtIn(groups, d)).map((d) => ({ id: d.id, group: d.group, builds: d.builds.map((b) => b.build) }));
-  // 画面の見た目の現状調査結果のまとまりの番号は回数の順で入れ替わるので、決定の記録があるときは、引き継ぐまとまりは前の番号を保ち、新しいまとまりは記録の最も大きい番号の次から振る。
-  // DESIGN.md の規則に残る番号も、新しいまとまりに使わない。
-  let last = Math.max(0, ...decided.parts.map((d) => Number(d.group.slice(1))), ...[...String(designText ?? '').matchAll(/部品 G(\d+)/g)].map((m) => Number(m[1])));
-  const taken = new Set();
+  const inGroups = new Set(groups.flatMap((x) => x.variants.map((v) => v.id)));
+  const inSingles = new Set(singles.flatMap((x) => x.variants.map((v) => v.id)));
+  const drop = decided.parts.filter((d) => !usedParts.has(d.id) && builtIn(singles, d) && !builtIn(groups, d)).map((d) => ({ id: d.id, group: singles.find((x) => d.builds.some((b) => x.variants.some((v) => v.id === b.number)))?.g['内容の番号'], builds: d.builds.map((b) => b.build) }));
   const movedBases = [];
   // 前の決定の作りごとの区分。同じ作りが 2 つの決定にあるときは、記録の先の決定とする。
   const priors = new Map();
-  for (const d of decided.parts) for (const b of d.builds) if (!priors.has(b.build)) priors.set(b.build, { kind: b.kind, d });
+  for (const d of decided.parts) for (const b of d.builds) if (!priors.has(b.number)) priors.set(b.number, { kind: b.kind, d });
   const parts = groups.map((x) => {
     const { g, variants } = x;
     const d = matched.get(x);
-    const id = d && !taken.has(d.group) ? d.group : last > 0 ? `G${String(++last).padStart(3, '0')}` : g.id;
-    taken.add(id);
     // 前の決定の記録にある作りは、どのまとまりに移っても、前の区分を初めの選択にする。前の記録にない作りだけに、今の初めの選択の決まりを使う。
-    const prior = (v) => { const b = d?.builds.find((x) => x.build === v.build); return b ? { kind: b.kind, d } : priors.get(v.build); };
+    const prior = (v) => { const b = d?.builds.find((x) => x.number === v.id); return b ? { kind: b.kind, d } : priors.get(v.id); };
     const carried = variants.filter((v) => prior(v));
     let kinds;
     let note = '';
@@ -256,19 +254,19 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
       const used = variants.filter((v) => kinds[v.id] !== '使わない').sort(byUse);
       if (used.length && !used.some((v) => kinds[v.id] === '基本')) {
         // 前の基本の作りが別のまとまり(作りが 1 つのまとまりも含む)に移ったときは、基本を黙って決めずに、人に選ばせる。前の基本の作りが画面の見た目の現状調査結果からなくなったときは、並べ方で最初の作りを基本にする。
-        const elsewhere = new Set(allGroups.filter((o) => o !== x).flatMap((o) => o.variants.map((v) => v.build)));
-        const moved = [...new Set(carried.flatMap((v) => prior(v).d.builds.filter((b) => b.kind === '基本' && elsewhere.has(b.build)).map((b) => b.build)))];
+        const elsewhere = new Set(allGroups.filter((o) => o !== x).flatMap((o) => o.variants.map((v) => v.id)));
+        const moved = [...new Set(carried.flatMap((v) => prior(v).d.builds.filter((b) => b.kind === '基本' && elsewhere.has(b.number)).map((b) => b.build)))];
         if (moved.length) { note = `前の基本 ${moved.join('、')} が別のまとまりに移った`; movedBases.push(...moved); }
         else kinds[used[0].id] = '基本';
       }
     }
     // 結び付いた前の決定の作りのうち、作り 1 つのまとまりに移った作りは、決定の記録の行に前の区分のまま残す(部品の規則は作らない)。
-    const moved = d ? d.builds.filter((b) => inSingles.has(b.build) && !inGroups.has(b.build)).map((b) => b.build) : [];
-    return { id, tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, note, moved, from: d ? `決定の記録 ${d.id}` : carried.length ? '決定の記録の区分' : '画面の見た目の現状調査結果の回数' };
+    const moved = d ? d.builds.filter((b) => inSingles.has(b.number) && !inGroups.has(b.number)).map((b) => b.number) : [];
+    return { id: g['内容の番号'], tag: g['タグ'], count: g['回数'] ?? 0, variants, kinds, note, moved, from: d ? `決定の記録 ${d.id}` : carried.length ? '決定の記録の区分' : '画面の見た目の現状調査結果の回数' };
   });
   // 前の基本が作り 1 つのまとまりに移り、選ぶまとまりの知らせに入らなかったものは、選ぶ点を持たない知らせとして出す。前の決定の作りがすべて、同じ 1 つの作り 1 つのまとまりにあるときは、移っていないので出さない。
-  const stayed = (d) => singles.some((x) => d.builds.every((b) => x.variants.some((v) => v.build === b.build)));
-  const notices = [...new Set(decided.parts.filter((d) => !stayed(d)).flatMap((d) => d.builds.filter((b) => b.kind === '基本' && inSingles.has(b.build) && !movedBases.includes(b.build)).map((b) => b.build)))].map((b) => `前の基本 ${b} が別のまとまりに移った(作りが 1 つのまとまりなので、規則は作らず、前の区分を決定の記録に残す)`);
+  const stayed = (d) => singles.some((x) => d.builds.every((b) => x.variants.some((v) => v.id === b.number)));
+  const notices = [...new Set(decided.parts.filter((d) => !stayed(d)).flatMap((d) => d.builds.filter((b) => b.kind === '基本' && inSingles.has(b.number) && !movedBases.includes(b.build)).map((b) => b.build)))].map((b) => `前の基本 ${b} が別のまとまりに移った(作りが 1 つのまとまりなので、規則は作らず、前の区分を決定の記録に残す)`);
   const sentences = [];
   const duplicates = [];
   let conflicts = [];
@@ -294,7 +292,7 @@ export function buildCandidates({ inventory, designText, recordText, tmp }) {
   }
   const kept = {
     values: decided.values.filter((d) => !values.some((c) => c.from.includes(d.id))).map((d) => `${d.id}: ${d.role}(${d.token}) ${d.value}`),
-    parts: decided.parts.filter((d) => !usedParts.has(d.id)).map((d) => `${d.id}: ${d.tag} ${d.group}`),
+    parts: decided.parts.filter((d) => !usedParts.has(d.id) && !drop.some((x) => x.id === d.id)).map((d) => `${d.id}: ${d.tag} ${d.builds.map((b) => b.build).join('、')}`),
   };
   const holds = (inventory['保留'] ?? []).map((h) => ({ kind: h['種類'], what: h['何が'], file: h['ファイル'], line: h['行'], why: h['なぜ'], give: h['人が渡すもの'] }));
   return { values, parts, drop, notices, sentences, duplicates, conflicts, kept, holds };
@@ -336,28 +334,29 @@ export function targetsOf(candidates, problems) {
     let m;
     if ((m = p.match(/^(?:文|食い違う組 \d+ で採る文) (\d+:\d+)/))) return [`文「${text.get(m[1])}」`];
     if ((m = p.match(/^値 (\S+) の選び/)) || (m = p.match(/^(\S+) の値に/))) return [`値 ${m[1]}`];
-    if ((m = p.match(/^(G\d+)/))) return [`部品 ${m[1]}`];
+    if ((m = p.match(/^(g-[0-9a-f]{16})/))) return [`部品のまとまり ${m[1]}`];
     if ((m = p.match(/^(食い違う組 \d+)/))) return [m[1]];
     return [];
   });
 }
 
-// 選択の中身の誤りの一覧。0 件なら、決定の記録を書ける。
+// 選択の中身の誤りの一覧。0 件なら、決定の記録を書ける。形(欄の抜け、型、番号の書式、選択肢)は、形のファイルが確かめるので、ここでは、決定の候補との食い違いだけを見る。
 export function selectionProblems(candidates, sel) {
   const out = [];
   const values = new Map(candidates.values.map((v) => [v.key, v]));
-  for (const [key, ids] of Object.entries(sel['値'] ?? {})) {
-    const candidate = values.get(key) && candidateOf(values.get(key), ids);
-    if (!candidate) { out.push(`値 ${key} の選び ${JSON.stringify(ids)} が、値の id の候補にない`); continue; }
+  for (const [key, numbers] of valuesByRole(sel)) {
+    const candidate = values.get(key) && candidateOf(values.get(key), numbers);
+    if (!candidate) { out.push(`値 ${key} の選び ${JSON.stringify(numbers)} が、値の内容の番号の候補にない`); continue; }
     for (const t of candidate.tokens) if (/[`\n]/.test(t.value)) out.push(`${t.token} の値に逆引用符か改行があり、DESIGN.md に書けない`);
   }
+  const kindsOfGroups = kindsByGroup(sel);
   for (const g of candidates.parts) {
-    const kinds = sel['部品']?.[g.id] ?? {};
+    const kinds = kindsOfGroups.get(g.id) ?? new Map();
     for (const v of g.variants) {
-      if (!KINDS.includes(kinds[v.id])) out.push(`${g.id} の作り ${v.build} の区分がない`);
+      if (!KINDS.includes(kinds.get(v.id))) out.push(`${g.id} の作り ${v.build} の区分がない`);
     }
-    const adopted = g.variants.filter((v) => kinds[v.id] && kinds[v.id] !== '使わない');
-    if (adopted.length > 0 && !adopted.some((v) => kinds[v.id] === '基本')) out.push(`${g.id} に基本の作りがない(基本を選ぶか、すべて使わないにする)`);
+    const adopted = g.variants.filter((v) => kinds.get(v.id) && kinds.get(v.id) !== '使わない');
+    if (adopted.length > 0 && !adopted.some((v) => kinds.get(v.id) === '基本')) out.push(`${g.id} に基本の作りがない(基本を選ぶか、すべて使わないにする)`);
   }
   for (const s of candidates.sentences) {
     const c = CHOICE.get(sel['文']?.[s.key]);

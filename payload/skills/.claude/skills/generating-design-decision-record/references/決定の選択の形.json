@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "決定の選択の形.json",
+  "title": "決定の選択.json の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "値",
+    "部品",
+    "文",
+    "食い違い",
+    "確かめの印"
+  ],
+  "properties": {
+    "版": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[0-9a-f]{12,64}$",
+      "description": "承認した決定の候補の一覧の中身のハッシュ。今の一覧と違う選択は、読まずに止める"
+    },
+    "値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "役のキー",
+          "値の内容の番号"
+        ],
+        "properties": {
+          "役のキー": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?:colors|typography|rounded|spacing)(?:\\.[A-Za-z0-9_-]+)*$"
+          },
+          "値の内容の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^v-[0-9a-f]{16}$",
+            "description": "画面の見た目の現状調査結果の値の「内容の番号」"
+          }
+        }
+      },
+      "description": "役のキーごとに選んだ値。段の役(rounded、spacing)は、選んだ値の件数だけ件を持つ"
+    },
+    "部品": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "まとまりの内容の番号",
+          "部品の内容の番号",
+          "区分"
+        ],
+        "properties": {
+          "まとまりの内容の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^g-[0-9a-f]{16}$",
+            "description": "画面の見た目の現状調査結果の部品のまとまりの「内容の番号」"
+          },
+          "部品の内容の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^p-[0-9a-f]{16}$",
+            "description": "画面の見た目の現状調査結果の部品の「内容の番号」"
+          },
+          "区分": {
+            "enum": [
+              "基本",
+              "変種",
+              "画面専用",
+              "使わない"
+            ]
+          }
+        }
+      },
+      "description": "まとまりの作りごとの区分。まとまりの作りのすべてが 1 件ずつ持つ"
+    },
+    "文": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[0-9]+:[0-9]+$": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?:規則: (?:Colors|Typography|Layout|Elevation & Depth|Shapes|Motion|Components|Accessibility)|入れなかった決まり: (?:DESIGN\\.md の規則を置く 8 個の節のどれにも当たらない|画面のファイルでも画面でも合否が 1 つに決まらない)|決まりでない: (?:背景・由来|目次・案内|例|点検の問い)|保留)$"
+        }
+      }
+    },
+    "食い違い": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[0-9]+$": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[0-9]+:[0-9]+$"
+        }
+      }
+    },
+    "確かめの印": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[0-9a-f]{8}$"
+    }
+  }
+}
