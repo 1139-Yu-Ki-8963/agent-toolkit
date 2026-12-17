@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'rerun-fixed-tests.mjs');
@@ -51,7 +52,7 @@ function setup(files = {}) {
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run', e2e: 'e2e', 'prep:check': 'e2e run --tag prep' } }),
     // 元の md は e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイルにその絶対パスを書く。
-    '元/テストケース-結合.md': '| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
+    '元/テストケース-結合.json': '| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
     'cases/結合/テストデータの計画.md': '# 結合のテストデータの計画\n\n| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n',
     'lib/auth.setup.e2e.ts': 'setup();\n',
     'cases/結合/結合-TC-001.e2e.ts': 'expect(1);\n',
@@ -61,14 +62,16 @@ function setup(files = {}) {
     'cases/結合/仕分け.md': SORT_HEAD,
     ...files,
   };
-  for (const [p, s] of Object.entries(base)) {
-    if (s === null) continue;
+  for (const [p0, s0] of Object.entries(base)) {
+    if (s0 === null) continue;
+    // 古い形の見本の文は、JSON のファイルの中身にして書く。
+    const [p, s] = p0.startsWith('元/') ? [p0, s0.startsWith('{') ? s0 : caseJsonTextFromMd(s0)] : jsonFixture(p0, s0);
     // 元の md を e2e のフォルダの外に置く形にするため、「元/」で始まるパスは <見本>-docs/ に置く。
     const to = p.startsWith('元/') ? path.join(`${dir}-docs`, p.slice(2)) : path.join(dir, p);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, s);
-    // 元の md を置いたときは、その絶対パスを、場所のファイルの 1 行目に書く。
-    if (p.startsWith('元/')) { fs.mkdirSync(path.join(dir, 'cases/結合'), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases/結合/テストケースの場所.txt'), `${to}\n`); }
+    // 元の md を置いたときは、その絶対パスを、場所のファイルに書く。
+    if (p.startsWith('元/')) { fs.mkdirSync(path.join(dir, 'cases/結合'), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases/結合/テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': to })}\n`); }
   }
   return dir;
 }
@@ -151,7 +154,7 @@ try {
   r = run(dir, ['結合', '--prep']);
   check('--outputs なしの --prep の中止は、ユーザーが次にすることに e2e のフォルダの package.json と lib/auth.setup.e2e.ts のパスを持つ', r.status === 2 && aborts(r) && /^理由: .*auth\.setup\.e2e\.ts/m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(dir), 'package.json')) && r.stderr.includes(path.join(fs.realpathSync(dir), 'lib', 'auth.setup.e2e.ts')) && !/output のパス/.test(r.stderr), r.stderr);
   r = run(setup({ 'cases/結合/テストデータの計画.md': null }), ['結合', '--outputs', 'work/results/all-2', '--prep']);
-  check('--prep で計画がなければ終了コード 2', r.status === 2 && /cases\/結合\/テストデータの計画\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  check('--prep で計画がなければ終了コード 2', r.status === 2 && /cases\/結合\/テストデータの計画\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { noReport: ['work/results/all-2'] });
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: {} });
@@ -186,7 +189,7 @@ try {
   r = run(setup({ 'cases/結合/テストデータの計画.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 |  | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
   check('--prep で消し方が空なら終了コード 1', r.status === 1 && /TC-001 の列「消し方」が空/.test(r.stdout), r.stdout);
   r = run(setup({ 'cases/結合/仕分け.md': null }), ['結合', '--outputs', 'work/results/all-2']);
-  check('仕分けがなければ終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.md/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  check('仕分けがなければ終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

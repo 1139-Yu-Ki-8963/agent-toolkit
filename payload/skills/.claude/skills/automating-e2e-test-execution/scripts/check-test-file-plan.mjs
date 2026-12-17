@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-// 目的: AI が決めたテストのファイルの案の JSON を、形、元の md の ID、テストのファイルのパス、実行しない行、実行しない行の提案、部品、決まらない行で確かめる(step 3-1)
+// 目的: AI が決めたテストのファイルの案の JSON を、形、元のテストケースの JSON の ID、テストのファイルのパス、実行しない行、実行しない行の提案、部品、決まらない行で確かめる(step 3-1)
 // 引数: "<e2e のフォルダ>" "<案の JSON>"(作業フォルダで実行する。案の JSON の形は、リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章が書く)
-// 読むもの: 案の JSON、<e2e のフォルダ>/cases/<工程>/テストケースの場所.txt が指す元の md(最初の表の列「ID」だけ)、戻ったときが false のときの <e2e のフォルダ>/cases/<工程>/突き合わせ.md(表「テストケースの修正の提案」の列「ID」と「根拠」だけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
+// 読むもの: 案の JSON、<e2e のフォルダ>/cases/<工程>/テストケースの場所.json が指す元のテストケースの JSON(欄「ID」だけ)、戻ったときが false のときの <e2e のフォルダ>/cases/<工程>/突き合わせ.json(欄「テストケースの修正の提案」の欄「ID」と「根拠」だけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所がある(決まらない行があるときを含む)。2 は呼び出しの誤りか、読むファイルを読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { layout, e2ePath } from './e2e-layout.mjs';
-import { mdIds, writable } from './check-triage-results.mjs';
+import { writable } from './check-triage-results.mjs';
+import { caseIds, placeFile, matchFile, MATCH_KEYS } from './test-cases.mjs';
 
 // 表「テストケースの修正の提案」に、この根拠で始まる行を持つ ID は、実行しない行に入る。
 export const SKIP_REASONS = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない', 'テストケースが値を決めていない'];
 // このスキルが追加する提案は、手順か画面の URL の提案だけで、値の提案は setting-up-e2e-test-data が書く。
 export const PROPOSAL_REASONS = SKIP_REASONS.slice(0, 2);
 const OWNER_LINE = layout.projectHeader[1];
-const NEXT_NG = '標準エラーの行が指す箇所を、テストケースの md と突き合わせとテストデータの計画で確かめ、テストのファイルの案を直してから、もう一度実行する。決まらない行は、その行のテストケースを designing-black-box-test-cases で直してから、もう一度依頼する。';
+const NEXT_NG = '標準エラーの行が指す箇所を、テストケースの JSON と突き合わせとテストデータの計画で確かめ、テストのファイルの案を直してから、もう一度実行する。決まらない行は、その行のテストケースを designing-black-box-test-cases で直してから、もう一度依頼する。';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const ng = (errors, where, what, fix) => errors.push(`${where}: ${what}(直し方: ${fix})`);
@@ -22,28 +23,7 @@ const text = (v) => typeof v === 'string' && v.trim() !== '';
 // 工程の名前が区切りの字を持たず . で始まらないことを確かめ、cases/<工程>/ の外のファイルを読まないため。
 export const stageOk = (v) => typeof v === 'string' && /^[^/\\.][^/\\]*$/.test(v);
 
-// 突き合わせの見出し「テストケースの修正の提案」の下の最初の表から、行ごとの ID と根拠を集める。見出しか表か列がないときは null。
-// セルの中の縦棒は \| と書かれるので、前に \ のない縦棒だけで区切る。
-export function proposalRows(mdText) {
-  const lines = mdText.split(/\r?\n/);
-  const h = lines.findIndex((l) => /^#+\s*テストケースの修正の提案\s*$/.test(l.trim()));
-  if (h < 0) return null;
-  let head = h + 1;
-  while (head < lines.length && !lines[head].trim().startsWith('|') && !/^#/.test(lines[head])) head++;
-  if (head >= lines.length || !lines[head].trim().startsWith('|')) return null;
-  const cells = (l) => l.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-  const cols = cells(lines[head]);
-  const ci = cols.indexOf('ID'), ri = cols.indexOf('根拠');
-  if (ci < 0 || ri < 0) return null;
-  const rows = [];
-  for (let i = head + 2; i < lines.length && lines[i].trim().startsWith('|'); i++) {
-    const c = cells(lines[i]);
-    rows.push({ ID: c[ci] ?? '', 根拠: c[ri] ?? '' });
-  }
-  return rows;
-}
-
-// 案の形と中身を確かめ、外れた箇所の行を errors に追加する。ids は元の md の ID、proposals は突き合わせの提案の行(戻ったときが true のときは使わない)。
+// 案の形と中身を確かめ、外れた箇所の行を errors に追加する。ids は元のテストケースの JSON の ID、proposals は突き合わせの提案の行(戻ったときが true のときは使わない)。
 export function checkPlan(r, ids, proposals, errors) {
   const stage = r.工程;
   const arr = (name) => {
@@ -56,12 +36,12 @@ export function checkPlan(r, ids, proposals, errors) {
   if (back !== true && back !== false) ng(errors, '戻ったとき', '欄「戻ったとき」が true か false でない', 'step 3-15 から戻って書くときは true、ほかのときは false にする');
 
   skips.forEach((id, k) => {
-    if (!ids.includes(id)) ng(errors, `実行しない行[${k}](${id})`, `ID「${id}」が元の md の列「ID」にない`, 'ID を、元の md の列「ID」の値にする');
+    if (!ids.includes(id)) ng(errors, `実行しない行[${k}](${id})`, `ID「${id}」が元のテストケースの JSON の列「ID」にない`, 'ID を、元のテストケースの JSON の列「ID」の値にする');
   });
   const seen = new Set();
   files.forEach((f, k) => {
     const where = `テストのファイル[${k}](${f?.ID ?? 'ID なし'})`;
-    if (!ids.includes(f?.ID)) ng(errors, where, `ID「${f?.ID}」が元の md の列「ID」にない`, 'ID を、元の md の列「ID」の値にする');
+    if (!ids.includes(f?.ID)) ng(errors, where, `ID「${f?.ID}」が元のテストケースの JSON の列「ID」にない`, 'ID を、元のテストケースの JSON の列「ID」の値にする');
     else if (skips.includes(f.ID)) ng(errors, where, `ID「${f.ID}」が実行しない行にある`, 'その行のテストのファイルを案から外すか、実行しない行から外す');
     if (seen.has(f?.ID)) ng(errors, where, `ID「${f?.ID}」のテストのファイルが 2 件以上ある`, '同じ ID のテストのファイルを 1 件にまとめる');
     seen.add(f?.ID);
@@ -88,8 +68,8 @@ export function checkPlan(r, ids, proposals, errors) {
   if (back === false) {
     for (const id of ids) {
       const n = (files.some((f) => f?.ID === id) ? 1 : 0) + (skips.includes(id) ? 1 : 0);
-      if (n === 0) ng(errors, `元の md の行(${id})`, 'テストのファイルにも実行しない行にもない', 'その行のテストのファイルを追加するか、実行しない行に入れる');
-      else if (n > 1) ng(errors, `元の md の行(${id})`, 'テストのファイルと実行しない行の両方にある', 'どちらか 1 つにする');
+      if (n === 0) ng(errors, `元のテストケースの JSON の行(${id})`, 'テストのファイルにも実行しない行にもない', 'その行のテストのファイルを追加するか、実行しない行に入れる');
+      else if (n > 1) ng(errors, `元のテストケースの JSON の行(${id})`, 'テストのファイルと実行しない行の両方にある', 'どちらか 1 つにする');
     }
     if (parts.length > 0) ng(errors, '部品', '戻ったときが false なのに、部品が 0 件でない', '部品を [] にする(部品は step 3-15 から戻ったときだけ持つ)');
     for (const row of proposals) {
@@ -110,21 +90,18 @@ export function main(argv) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) stop(2, `${json} が JSON のオブジェクトでない。`, 'step 3-1 で、リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章の形の JSON を書き直してから、もう一度実行する。');
   const errors = [];
   if (!stageOk(r.工程)) {
-    // 工程がないと元の md を探せないので、ほかの欄を確かめずに外れとする。
+    // 工程がないと元のテストケースの JSON を探せないので、ほかの欄を確かめずに外れとする。
     ng(errors, '工程', '欄「工程」が、区切りの字を持たない文字の値でない', '欄「工程」に、確定した依頼の工程を書く');
   } else {
-    const place = e2ePath(dir, 'cases/<工程>/テストケースの場所.txt', { 工程: r.工程 });
-    let md;
-    try { md = fs.readFileSync(fs.readFileSync(place, 'utf8').split(/\r?\n/)[0].trim(), 'utf8'); } catch (e) { stop(2, `${place} か、それが指す元の md を読めない(${e.code ?? e.message})。`, 'e2e のフォルダと案の JSON の工程を確かめてから、もう一度実行する。'); }
-    const ids = mdIds(md)?.filter((x) => x !== '');
-    if (!ids) stop(2, '元の md の最初の表に列「ID」がない。', '元の md を確かめてから、もう一度依頼する。');
+    let ids;
+    try { ids = caseIds(dir, r.工程); } catch (e) { stop(2, `${placeFile(dir, r.工程)} か、それが指す元のテストケースの JSON を読めない(${e.message})。`, 'e2e のフォルダと案の JSON の工程を確かめてから、もう一度実行する。'); }
     let proposals = [];
     if (r.戻ったとき === false) {
-      const place2 = e2ePath(dir, 'cases/<工程>/突き合わせ.md', { 工程: r.工程 });
-      let t;
-      try { t = fs.readFileSync(place2, 'utf8'); } catch (e) { stop(2, `${place2} を読めない(${e.code ?? e.message})。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。'); }
-      proposals = proposalRows(t);
-      if (!proposals) stop(2, `${place2} に、見出し「テストケースの修正の提案」の下の、列「ID」と「根拠」を持つ表がない。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。');
+      const place2 = matchFile(dir, r.工程);
+      let j;
+      try { j = JSON.parse(fs.readFileSync(place2, 'utf8')); } catch (e) { stop(2, `${place2} を JSON として読めない(${e.code ?? e.message})。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。'); }
+      if (!Array.isArray(j?.[MATCH_KEYS.proposals])) stop(2, `${place2} に、欄「${MATCH_KEYS.proposals}」の配列がない。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。');
+      proposals = j[MATCH_KEYS.proposals].map((p) => ({ ID: String(p?.ID ?? ''), 根拠: String(p?.根拠 ?? '') }));
     }
     checkPlan(r, ids, proposals, errors);
   }

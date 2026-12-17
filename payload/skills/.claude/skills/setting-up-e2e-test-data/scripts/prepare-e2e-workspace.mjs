@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 目的: 作業のフォルダの用意の書く先(作業のフォルダ work/.e2e/、git の除外のファイル、前の突き合わせの写し、記録)を集め、今の中身と比べる。--write のときは、比べた結果が「同じ」でない書く先だけを書く
-// 引数: <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの md のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...](「=」を 2 つ持つ引数を時刻の引数とし、時刻でない引数が 4 つのときだけ工程を持つ形とする)
+// 引数: <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの JSON のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...](「=」を 2 つ持つ引数を時刻の引数とし、時刻でない引数が 4 つのときだけ工程を持つ形とする)
 // 読むもの: このスクリプトと同じフォルダの find-legacy-kit.mjs と prepare-e2e-folder.mjs が読むもの、1 つ上の assets/記録の初め.md、<アプリのリポジトリのパス>/e2e/cases/<工程>/記録.md か(工程がないときは)e2e/info/記録.md、git のコマンドの出力
 // 書くもの: --compare のときはなし。--write のときは、prepare-e2e-folder.mjs --only が書く e2e/work/.e2e/、git の除外のファイルの追加する行、前の突き合わせの写しと、記録。どちらも、書く先の一覧と比べた結果の JSON を標準出力に出し、中止するときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す
 // 終了コード: --compare は、0 は書く先がすべて「同じ」、4 は「違う」か「ない」の書く先がある。--write は、0 は書けた。1 は中止(見分けられない、比べられない、書けない)。2 は呼び出しの誤り
@@ -12,14 +12,14 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [mode, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('呼び出しの誤り: 引数が足りないか違う。直し方: node prepare-e2e-workspace.mjs <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの md のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...] の形で実行し直す'); process.exit(2); };
+const usage = () => { console.error('呼び出しの誤り: 引数が足りないか違う。直し方: node prepare-e2e-workspace.mjs <--compare か --write> "<アプリのリポジトリのパス>" ["<工程>" "<テストケースの JSON のパスか なし>" "<読まなかった範囲か なし>"] ["<phase の名前>=<始めた時刻>=<終えた時刻>"...] の形で実行し直す'); process.exit(2); };
 // 「=」を 2 つ持つ引数を時刻の引数とし、ほかを位置の引数とする。時刻の引数は、位置の引数のあとにだけ置ける
 const isTime = (a) => a.split('=').length === 3;
 const firstTime = rest.findIndex(isTime);
 const plain = firstTime < 0 ? rest : rest.slice(0, firstTime);
 const times = firstTime < 0 ? [] : rest.slice(firstTime);
 if (!['--compare', '--write'].includes(mode) || ![1, 4].includes(plain.length) || plain.some((a) => !a) || times.some((t) => !isTime(t))) usage();
-const [appPath, stage, mdPath, unread] = plain;
+const [appPath, stage, casesPath, unread] = plain;
 const abort = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(1); };
 const firstLine = (r) => `${r.stderr || ''}${r.stdout || ''}`.split('\n').find((l) => l.trim()) ?? '';
 const node = (script, args) => spawnSync(process.execPath, [path.join(here, script), ...args], { encoding: 'utf8' });
@@ -57,7 +57,7 @@ const results = cout.filter((l) => /^(同じ|違う|ない): /.test(l)).map((l, 
 const recordPath = stage === undefined ? path.join(e2e, 'info', '記録.md') : path.join(e2e, 'cases', stage, '記録.md');
 const rows = times.map((t) => { const [n, s, e] = t.split('='); return `| ${n} | ${s} | ${e} |\n`; }).join('');
 const record = fs.readFileSync(path.join(here, '..', 'assets', '記録の初め.md'), 'utf8')
-  .replace('<工程>', () => stage ?? '<工程>').replace('<テストケースの md のパス>', () => mdPath ?? '<テストケースの md のパス>').replace('<アプリのリポジトリのパス>', () => appPath)
+  .replace('<工程>', () => stage ?? '<工程>').replace('<テストケースの JSON のパス>', () => casesPath ?? '<テストケースの JSON のパス>').replace('<アプリのリポジトリのパス>', () => appPath)
   .replace('<読まなかった範囲>', () => unread ?? '<読まなかった範囲>').replace('<時刻の行>\n', () => rows);
 let recordNow = null;
 if (fs.existsSync(recordPath)) {

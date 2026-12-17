@@ -23,20 +23,20 @@ test('工程を渡す実行: 初めは 4、書いたあとは 0、記録を雛�
   const app = path.join(tmp, 'app1');
   fs.mkdirSync(app);
   spawnSync('git', ['init', '-q', app]);
-  let r = run('--compare', app, '結合', '/docs/結合.md', 'なし', TIME);
+  let r = run('--compare', app, '結合', '/docs/結合.json', 'なし', TIME);
   assert.equal(r.status, 4, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.書く先の比べた結果.length, 4);
   assert.equal(j.追加する行.length, 5);
   assert.equal(j['git の除外のファイルが効く範囲'], 'このリポジトリだけ');
-  r = run('--write', app, '結合', '/docs/結合.md', 'なし', TIME);
+  r = run('--write', app, '結合', '/docs/結合.json', 'なし', TIME);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(JSON.parse(r.stdout).書く先の比べた結果.every((x) => x.この実行で書いた));
   const rec = fs.readFileSync(path.join(app, 'e2e', 'cases', '結合', '記録.md'), 'utf8');
   assert.match(rec, /^# 結合の記録/);
   assert.match(rec, /\| phase 2 入力の確定 \| 2026-12-10T10:00 \| 2026-12-10T10:05 \|/);
-  assert.ok(fs.existsSync(path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md')));
-  r = run('--compare', app, '結合', '/docs/結合.md', 'なし', TIME);
+  assert.ok(fs.existsSync(path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.json')));
+  r = run('--compare', app, '結合', '/docs/結合.json', 'なし', TIME);
   assert.equal(r.status, 0, r.stdout);
 });
 
@@ -46,7 +46,7 @@ test('古い名前のファイルがある今の形の e2e/ は、止めずに�
   spawnSync('git', ['init', '-q', app]);
   const [old] = layout.renamed;
   for (const rel of ['e2e.config.ts', 'info/準備情報.json', old.from]) { fs.mkdirSync(path.dirname(path.join(app, 'e2e', rel)), { recursive: true }); fs.writeFileSync(path.join(app, 'e2e', rel), 'x\n'); }
-  const r = run('--compare', app, '結合', '/docs/結合.md', 'なし', TIME);
+  const r = run('--compare', app, '結合', '/docs/結合.json', 'なし', TIME);
   assert.equal(r.status, 4, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.前の形の一式, 'ない');
@@ -58,7 +58,7 @@ test('古い名前のファイルがある今の形の e2e/ は、止めずに�
 test('git のリポジトリでないときは 1 と理由の 2 行', () => {
   const dir = path.join(tmp, 'notgit');
   fs.mkdirSync(dir);
-  const r = run('--compare', dir, '結合', '/docs/結合.md', 'なし');
+  const r = run('--compare', dir, '結合', '/docs/結合.json', 'なし');
   if (spawnSync('git', ['-C', dir, 'rev-parse']).status === 0) return;
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: /m);
@@ -69,6 +69,6 @@ test('引数の誤りは 2', () => {
   assert.equal(run('--compare').status, 2);
   assert.equal(run('--x', tmp, '結合', 'なし', 'なし').status, 2);
   assert.equal(run('--compare', tmp, '結合', 'なし', 'なし', 'phase だけ').status, 2);
-  assert.equal(run('--compare', tmp, '結合', '/docs/結合.md').status, 2);
-  assert.equal(run('--compare', tmp, '結合', '/docs/結合.md', '', TIME).status, 2);
+  assert.equal(run('--compare', tmp, '結合', '/docs/結合.json').status, 2);
+  assert.equal(run('--compare', tmp, '結合', '/docs/結合.json', '', TIME).status, 2);
 });

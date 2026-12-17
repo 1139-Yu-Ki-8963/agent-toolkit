@@ -92,33 +92,36 @@ test('4-1 は、欄 remaining が 1 件以上なら 5-1 で止まる', () => {
   assert.deepEqual(values(c)['実行の結果の要約'].remaining, ['TC-003']);
 });
 
-test('4-1 は、終了コード 1 でも remaining が空なら、6-1、7-1 と続けて 7-2 で止まり、結果のファイルのパスと終わりの条件の行を持つ', () => {
+test('4-1 は、終了コード 1 でも remaining が空なら、6-1、6-2、7-1 と続けて 7-2 で止まり、結果の JSON のパスとテスト仕様書のパスと終わりの条件の行を持つ', () => {
   const c = setup({
     'run-e2e-tests.mjs': [{ code: 1, stdout: '{"runs":[],"notRun":[],"remaining":[]}\n' }],
-    'write-results-md.mjs': [{ code: 0, stdout: 'cases/結合/結果-2.md\n問題なし\n' }],
+    'build-results-json.mjs': [{ code: 0, stdout: 'cases/結合/テストケース-結果-1.json\n問題なし\n' }],
+    'render-test-spec.mjs': [{ code: 0, stdout: 'reports/テスト仕様書-結合-1.html\n' }],
     'check-end-conditions.mjs': [{ code: 0, stdout: '終わりの条件 all-1 の report: 終了コード 0\n' }],
   });
   const r = run(c, '4-1');
-  assert.deepEqual(ran(r), [['4-1', 1], ['6-1', 0], ['7-1', 0]]);
+  assert.deepEqual(ran(r), [['4-1', 1], ['6-1', 0], ['6-2', 0], ['7-1', 0]]);
   assert.equal(outOf(r)['次の step'], '7-2');
-  assert.equal(values(c)['結果のファイルのパス'], 'cases/結合/結果-2.md');
+  assert.equal(values(c)['結果の JSON のパス'], 'cases/結合/テストケース-結果-1.json');
+  assert.equal(values(c)['テスト仕様書のパス'], 'reports/テスト仕様書-結合-1.html');
+  assert.deepEqual(calls(c).find((x) => x.name === 'render-test-spec.mjs').args, ['結合', 'cases/結合/テストケース-結果-1.json']);
   assert.deepEqual(values(c)['終わりの条件のコマンドの結果'], ['終わりの条件 all-1 の report: 終了コード 0']);
 });
 
-test('7-5 は結果のファイルのパスを渡し、1 行目をレポートのパスにして 7-6 で止まる', () => {
-  const c = setup({ 'render-results-html.mjs': [{ code: 0, stdout: 'reports/結果-結合-2.html\nテストケース 3 件\n' }] });
-  const r = run(c, '7-5', '--set', '結果のファイルのパス=cases/結合/結果-2.md');
-  assert.equal(outOf(r)['次の step'], '7-6', r.stderr);
-  assert.deepEqual(calls(c)[0].args, ['結合', 'cases/結合/結果-2.md']);
-  assert.equal(values(c)['レポートのパス'], 'reports/結果-結合-2.html');
+test('6-2 は結果の JSON のパスを渡し、1 行目をテスト仕様書のパスにして 7-1 を続けて 7-2 で止まる', () => {
+  const c = setup({ 'render-test-spec.mjs': [{ code: 0, stdout: 'reports/テスト仕様書-結合-2.html\n' }], 'check-end-conditions.mjs': [{ code: 0, stdout: '' }] });
+  const r = run(c, '6-2', '--set', '結果の JSON のパス=cases/結合/テストケース-結果-2.json');
+  assert.equal(outOf(r)['次の step'], '7-2', r.stderr);
+  assert.deepEqual(calls(c)[0].args, ['結合', 'cases/結合/テストケース-結果-2.json']);
+  assert.equal(values(c)['テスト仕様書のパス'], 'reports/テスト仕様書-結合-2.html');
 });
 
 test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
-  const c = setup({ 'write-results-md.mjs': [{ code: 1, stderr: '理由: 結果のファイルを書けない。\nユーザーが次にすること: 仕分けを確かめる。\n' }] });
+  const c = setup({ 'build-results-json.mjs': [{ code: 1, stderr: '理由: 結果入りのテストケースの JSON を書けない。\nユーザーが次にすること: 仕分けを確かめる。\n' }] });
   const r = run(c, '6-1');
   assert.equal(r.status, 1);
   assert.equal(outOf(r)['次の step'], '中止');
-  assert.equal(r.stderr, '理由: 結果のファイルを書けない。\nユーザーが次にすること: 仕分けを確かめる。\n');
+  assert.equal(r.stderr, '理由: 結果入りのテストケースの JSON を書けない。\nユーザーが次にすること: 仕分けを確かめる。\n');
 });
 
 test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
@@ -132,9 +135,9 @@ test('SKILL.md の step の番号、足りない値、一時フォルダがな�
   const c = setup({});
   let r = run(c, '3-15');
   assert.equal(r.status, 2);
-  r = run(c, '7-5');
+  r = run(c, '6-2');
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^足りない値: 結果のファイルのパス。/);
+  assert.match(r.stderr, /^足りない値: 結果の JSON のパス。/);
   // 値のファイルを持たない新しい一時フォルダで、e2e のフォルダと工程を渡さずに呼ぶ
   const fresh = setup({});
   r = spawnSync(process.execPath, [script, fresh.work, '3-14'], { encoding: 'utf8', cwd: fresh.root, env: { ...process.env, AUTOMATING_E2E_TEST_EXECUTION_SKILL_DIR: fresh.dir } });

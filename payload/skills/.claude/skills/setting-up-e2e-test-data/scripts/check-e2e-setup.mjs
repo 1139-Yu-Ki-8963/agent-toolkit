@@ -1,20 +1,22 @@
 #!/usr/bin/env node
-// 目的: 準備の検査で実行する確かめ(pins、telemetry、table、report、prep、crud、paths、teardown、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info、parts)を、確かめの名前ごとに行う。秘密の値は出さない
+// 目的: 準備の検査で実行する確かめ(pins、telemetry、schema、table、report、prep、crud、paths、teardown、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、tryfiles、info、parts)を、確かめの名前ごとに行う。秘密の値は出さない
 // 引数: "<e2e のフォルダ>" <確かめの名前> [<確かめごとの引数>...]
-// 読むもの: <e2e のフォルダ> の下の info/準備情報.json、cases/<工程>/ のファイル、lib/ のファイル、work/ の記録、secrets/ の 2 つのファイル(値は出さない)、テストケースの md
+// 読むもの: <e2e のフォルダ> の下の info/準備情報.json、cases/<工程>/ のファイル、lib/ のファイル、work/ の記録、secrets/ の 2 つのファイル(値は出さない)、テストケースの JSON
 // 書くもの: なし(合格の行と注記を標準出力に、失敗の行と直し方を標準エラーに出す)
 // 終了コード: 0 は合格。1 は不合格。2 は呼び出しの誤りか、読むファイルがない
-// 確かめの名前: table、report、prep、paths、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
+// 確かめの名前: schema、table、report、prep、paths、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
 // accounts、needs、verified、urls、counts、passwords、paths、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
 // accounts、verified、secrets、passwords は、secrets/users.env と secrets/generated.env を check-users-env.mjs の readSecrets と inspectSecrets で読む(値は出さず、<名前>、呼び名、場所、数だけを出す)。
-// accounts と urls は、テストケースの md の引数に - を受け、md を渡さない形(setting-up-e2e-test-harness)で確かめる。verified は、工程の引数に - を受け、データ.requiredData の行を確かめない。
-// prep と verified は、任意の最後の引数でテストケースの md を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。
+// accounts と urls は、テストケースの JSON の引数に - を受け、JSON を渡さない形(setting-up-e2e-test-harness)で確かめる。verified は、工程の引数に - を受け、データ.requiredData の行を確かめない。
+// prep と verified は、任意の最後の引数でテストケースの JSON を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
 import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
+import { jsonTables, readJsonFile, rowHaystack } from './test-cases-json.mjs';
+import { validatePlace, validatePlan, validateMatching } from './check-setup-json.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
 const errors = [];
@@ -40,38 +42,13 @@ function walk(roots, skip = SKIP) {
   return out;
 }
 
-// md の表を、直前の見出しの文とともに取り出す。コードの囲みの中は読まない。
-function tables(text) {
-  const lines = text.split('\n');
-  const out = [];
-  let head = '';
-  let fence = false;
-  // 両端の | を除き、逆斜線で逃がした \| では分けずにセルにするため
-  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    // ``` か ~~~ のコードの囲みの中の表を数えないため
-    if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
-    if (fence) continue;
-    // 見出しの行から節の名前を取り出し、次の表に付けるため
-    const h = l.match(/^#{1,6}\s+(.*)$/);
-    if (h) { head = h[1].trim(); continue; }
-    // 次の行が区切りの行の、表の見出しの行だけを表の始まりとするため
-    if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
-      const t = { head, cols: cells(l), rows: [] };
-      // 見出しの行と区切りの行を飛ばし、本体の行から読むため
-      i += 2;
-      while (i < lines.length && lines[i].trim().startsWith('|')) { t.rows.push(cells(lines[i])); i++; }
-      // 繰り返しの i++ で、表のあとの行を読み飛ばさないため
-      i--;
-      out.push(t);
-    }
-  }
-  return out;
+// JSON のファイル(テストケース、テストデータの計画、突き合わせ)を、列の名前と行の字を持つ表の形で読む。読めないときは呼び出しの誤りにする。
+function loadTables(file) {
+  try { return jsonTables(file); } catch (e) { return usage(e.message, 'そのファイルを作るか、パスを直してから実行し直す(ファイルを作る step は、記録と準備の検査.md の章の表の「0 でないときに戻る phase」が決める)'); }
 }
 // 見出し「-」は、ファイルの最初の表。
 function table(file, heading) {
-  const all = tables(read(file));
+  const all = loadTables(file);
   const t = heading === '-' ? all[0] : all.find((x) => x.head === heading);
   if (!t) usage(`${file} に、見出し「${heading}」の下の表がない`);
   return t;
@@ -86,10 +63,10 @@ const results = (files) => files.flatMap((f) => JSON.parse(read(f)).run.results.
 const splitIds = (v) => (v ?? '').split('、').map((s) => s.trim()).filter(Boolean);
 const notes = [];
 
-// テストケースの md の前提条件から、呼び名ごとの ID と、「データ:」の文(dataSentences で分けた文。末尾の「。」を除く)ごとの ID を集める。
+// テストケースの JSON の前提条件から、呼び名ごとの ID と、「データ:」の文(dataSentences で分けた文。末尾の「。」を除く)ごとの ID を集める。
 // 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
-function needsOf(md) {
-  const t = table(md, '-');
+function needsOf(casesFile) {
+  const t = table(casesFile, '-');
   const ic = col(t, 'ID');
   const pc = col(t, '前提条件');
   const who = new Map();
@@ -101,7 +78,8 @@ function needsOf(md) {
   for (const r of t.rows) {
     const pre = r[pc] ?? '';
     // 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけから、呼び名とデータの文を集めるため
-    if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) { loose.push(r[ic]); continue; }
+    // 前提条件が別の行の ID か「前の行」を指す行は、行ごとに読めないので、提案に回る行(loose)とするため
+    if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre) || /([A-Za-z]+-[0-9]+|前の行)/u.test(pre.replace(/(?:画面|だれ): [^。]+。/gu, ''))) { loose.push(r[ic]); continue; }
     formed++;
     for (const n of whoNames(pre)) add(who, n, r[ic]);
     for (const d of dataSentences(pre)) add(data, d, r[ic]);
@@ -433,7 +411,7 @@ function startOf(pre, steps = '', prep = '') {
   return isUrl(inner) ? { kind: 'url', urls: [inner] } : { kind: 'undecided', urls: [] };
 }
 
-// テストケースの md の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
+// テストケースの JSON の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
 // どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
 function startUrls(cases, head = 'なし') {
   const urls = new Map();
@@ -443,7 +421,7 @@ function startUrls(cases, head = 'なし') {
 }
 
 // テストのファイルと準備の部品の、画面を開く呼び出しと、読む部品のパスを確かめる。
-// 引数: stage は工程の語。cases はテストケースの md の行の { id, pre, steps, prep }(列「前提条件」「手順」「準備」の字)。
+// 引数: stage は工程の語。cases はテストケースの JSON の行の { id, pre, steps, prep }(列「前提条件」「手順」「準備」の字)。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。lib/auth.setup.e2e.ts も入れる)。
 // login は loginUrlsFrom の値({ login, home })。roots は読むフォルダ(既定は URL_ROOTS)。
 // ID の目印は、cases/<工程>/ の直下の <工程>-<ID>.e2e.* と 試し-<ID>.e2e.* と、work/.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
@@ -509,7 +487,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
 // ── URL を開く呼び出しの確かめ、ここまで ──
 
 // ── 値と画面の URL を決めていない行の確かめ。setting-up-e2e-test-harness と setting-up-e2e-test-data の check-e2e-setup.mjs と automating-e2e-test-execution の check-preparation-gates.mjs に、ここから undecidedRows までを同じ形で写す。──
-// 引数: a はテストケースの md の最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
+// 引数: a はテストケースの JSON の最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
 // 値を決めていない行: 列「準備」「手順」「期待結果」と、前提条件の「画面:」のほかに仮-番号を持つ行。画面の URL を決めていない行: startOf の kind が
 // undecided の行(仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」)。どちらも種類に「値を決めていない」を持ち、
 // 値を決めていない行(種類に「値を決めていない」を持ち、画面の URL を決めていない行でない行を含む)は根拠が「テストケースが値を決めていない」で、
@@ -683,14 +661,14 @@ const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !==
 // 字 text が秘密の値 v を含むかを返す。v を含む同じ利用者の ID と _ROLE の字(own)を text から除いてから探す。
 // パスワード keeper と同じ利用者の役割 shop_keeper のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は今までどおり見つけるため
 const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
-// テストケースの md の行のうち、利用者のいない役割を持つ呼び名(inspectSecrets の missingByName の呼び名)を持つ行の ID の集まりを返す。md がないときは空。
+// テストケースの JSON の行のうち、利用者のいない役割を持つ呼び名(inspectSecrets の missingByName の呼び名)を持つ行の ID の集まりを返す。JSON がないときは空。
 // その ID のテストは、ログインできないので保留か未完了になり、prep と verified は、その ID の群を求めない。
-function unusedIds(md) {
-  if (!md) return new Set();
+function unusedIds(casesFile) {
+  if (!casesFile) return new Set();
   let missing;
-  try { missing = inspectSecrets('.', md).missingByName; } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
+  try { missing = inspectSecrets('.', casesFile).missingByName; } catch (e) { return usage(`secrets/ のファイルかテストケースの JSON を読めない(${e.code ?? '.env の形でない'})`); }
   const out = new Set();
-  for (const [name, ids] of needsOf(md).who) if (missing[name]) ids.forEach((id) => out.add(id));
+  for (const [name, ids] of needsOf(casesFile).who) if (missing[name]) ids.forEach((id) => out.add(id));
   return out;
 }
 // 準備情報のカテゴリー cat の配列の欄 key を返す。配列でないときは違反にし、空の配列を返す。
@@ -706,7 +684,7 @@ const bare = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
 const JA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 // 値の全体が「<…>」で閉じるタグを持たず、引用符の外に日本語の字を持つものだけを雛形の山かっこと見なすため
 const placeholder = (v) => { const b = bare(v); return /^<.*>$/su.test(b) && !b.includes('</') && JA_CHAR.test(b.slice(1, -1).replace(/"[^"]*"|'[^']*'/gu, '')); };
-// 突き合わせの元の文で、テストケースの md が字のまま書いたパスワードの字の代わりに書く字。
+// 突き合わせの元の文で、テストケースの JSON が字のまま書いたパスワードの字の代わりに書く字。
 const PASSWORD_MARK = '<パスワードの字>';
 // アカウント.usersFile の値と、アカウント.addMethod の値の頭(build-preparation-info.mjs の USERS_FILE と ADD_METHODS と同じ)。
 const USERS_FILE = 'e2e/secrets/users.env';
@@ -726,10 +704,19 @@ const PATHS_GROUP = '[準備] 画面のパス';
 const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 
 const COMMANDS = {
-  // table <md> <見出し> [--allow-empty] [--keys <列> <基準の md> <基準の見出し> <基準の列>] [<列>=<正規表現> ...]
+  // schema <place か plan か matching> <JSON>: 場所の JSON、テストデータの計画の JSON、突き合わせの JSON が、欄の抜け、空の値、決まった値の外の値、決まった欄の外の欄を持たない(check-setup-json.mjs と同じ検査)。
+  schema() {
+    const [kind, file] = args;
+    const validators = { place: validatePlace, plan: validatePlan, matching: validateMatching };
+    if (!validators[kind] || !file) usage('schema <place か plan か matching> <JSON>');
+    let obj;
+    try { obj = readJsonFile(file); } catch (e) { fail(e.message); return; }
+    validators[kind](obj).forEach((e) => fail(`${file}: ${e}`));
+  },
+  // table <JSON> <見出し> [--allow-empty] [--keys <列> <基準の JSON> <基準の見出し> <基準の列>] [<列>=<正規表現> ...]
   table() {
     const [file, heading, ...rest] = args;
-    if (!file || !heading) usage('table <md> <見出し> ...');
+    if (!file || !heading) usage('table <JSON> <見出し> ...');
     const t = table(file, heading);
     let allowEmpty = false;
     for (let k = 0; k < rest.length; k++) {
@@ -737,7 +724,7 @@ const COMMANDS = {
       if (a === '--allow-empty') {
         allowEmpty = true;
       } else if (a === '--keys') {
-        // --keys のあとの 4 つの引数(列、基準の md、基準の見出し、基準の列)を受けるため
+        // --keys のあとの 4 つの引数(列、基準の JSON、基準の見出し、基準の列)を受けるため
         const [name, baseFile, baseHead, baseCol] = rest.slice(k + 1, k + 5);
         // 受けた 4 つの引数を、次の条件として読まないため
         k += 4;
@@ -770,12 +757,12 @@ const COMMANDS = {
       if ((r.errors ?? []).length > 0) fail(`${file}: run.errors が ${r.errors.length} 件`);
     }
   },
-  // prep <テストデータの計画> <工程> <report.json> [<テストケースの md>]: 作るデータが「なし」でない行ごとに、群「[準備] <工程>-<ID>」のテストが合格。
-  // テストケースの md を渡したときは、呼び名に当たる利用者のいない行の ID(unusedIds)の群を求めない。
+  // prep <テストデータの計画> <工程> <report.json> [<テストケースの JSON>]: 作るデータが「なし」でない行ごとに、群「[準備] <工程>-<ID>」のテストが合格。
+  // テストケースの JSON を渡したときは、呼び名に当たる利用者のいない行の ID(unusedIds)の群を求めない。
   prep() {
-    const [plan, stage, report, md] = args;
-    if (!plan || !stage || !report) usage('prep <テストデータの計画> <工程> <report.json> [<テストケースの md>]');
-    const skip = unusedIds(md);
+    const [plan, stage, report, casesFile] = args;
+    if (!plan || !stage || !report) usage('prep <テストデータの計画> <工程> <report.json> [<テストケースの JSON>]');
+    const skip = unusedIds(casesFile);
     const t = table(plan, '-');
     const c = col(t, '作るデータ');
     const rs = results([report]).filter((x) => x.kind === 'test');
@@ -787,20 +774,20 @@ const COMMANDS = {
       for (const x of mine) if (x.status !== 'passed') fail(`${r[0]}: ${x.status}`);
     }
   },
-  // link <テストケースの md> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
+  // link <テストケースの JSON> <突き合わせ>: つながる前の行が「なし」の行は、つながりが「なし」。ほかの行は「合う」か「合わない」か「割れたまま」。
   // 「合わない」の行は、突き合わせの表「テストケースの修正の提案」に、同じ ID の行を持つ。
   // 「割れたまま」(判定者を追加しても同数のまま)は、setting-up-e2e-test-data の、判定の多数を決める step が今は書かない前の版の値(同数のまま残ったときは、ユーザーに続けるか中止するかを聞く)なので、値を許すだけとする。
   // 許すときは、その行が、根拠が「判定が割れたまま」で始まる同じ ID の提案の行を持つ。
   link() {
-    const [md, match] = args;
-    if (!md || !match) usage('link <テストケースの md> <突き合わせ>');
-    const a = table(md, '-');
+    const [casesFile, match] = args;
+    if (!casesFile || !match) usage('link <テストケースの JSON> <突き合わせ>');
+    const a = table(casesFile, '-');
     const b = table(match, '-');
     const prev = col(a, 'つながる前の行');
     const ln = col(b, 'つながり');
     const bid = col(b, 'ID');
     if (prev < 0 || ln < 0 || bid < 0) return;
-    const p = tables(read(match)).find((x) => x.head === 'テストケースの修正の提案');
+    const p = loadTables(match).find((x) => x.head === 'テストケースの修正の提案');
     const pid = p ? p.cols.indexOf('ID') : -1;
     const pwhy = p ? p.cols.indexOf('根拠') : -1;
     const bug = b.cols.indexOf('不具合の候補');
@@ -815,26 +802,26 @@ const COMMANDS = {
       for (const [label, v] of [['つながり', row[ln]], ['不具合の候補', bug >= 0 ? row[bug] : '']]) if (v === '割れたまま' && !split(r[0])) fail(`${r[0]}: ${label}が「割れたまま」で、表「テストケースの修正の提案」に、根拠が「判定が割れたまま」で始まるこの ID の行がない`);
     }
   },
-  // undecided <テストケースの md> <突き合わせ>: undecidedRows の確かめ(テストケースが値か画面の URL を決めていない行が、種類「値を決めていない」と、根拠の合う提案の行を持つ)と、
+  // undecided <テストケースの JSON> <突き合わせ>: undecidedRows の確かめ(テストケースが値か画面の URL を決めていない行が、種類「値を決めていない」と、根拠の合う提案の行を持つ)と、
   // 画面の URL を決めていない行が、試しのテストのファイル(cases/<工程>/ と work/.e2e/try-files/ の 試し-<ID>.e2e.*)を持たない確かめ。
   undecided() {
-    const [md, match] = args;
-    if (!md || !match) usage('undecided <テストケースの md> <突き合わせ>');
-    const a = table(md, '-');
+    const [casesFile, match] = args;
+    if (!casesFile || !match) usage('undecided <テストケースの JSON> <突き合わせ>');
+    const a = table(casesFile, '-');
     const b = table(match, '-');
     if ([['ID', a], ['前提条件', a], ['準備', a], ['手順', a], ['期待結果', a], ['種類', b], ['ID', b]].some(([n, t]) => col(t, n) < 0)) return;
-    undecidedRows(a, b, tables(read(match)).find((x) => x.head === 'テストケースの修正の提案')).forEach(fail);
+    undecidedRows(a, b, loadTables(match).find((x) => x.head === 'テストケースの修正の提案')).forEach(fail);
     untriedRows(a).forEach(fail);
   },
-  // accounts <テストケースの md か -> <準備情報.json>: 準備情報の アカウント.usersFile が e2e/secrets/users.env で、アカウント.addMethod が ADD_METHODS のどれかで始まる。
+  // accounts <テストケースの JSON か -> <準備情報.json>: 準備情報の アカウント.usersFile が e2e/secrets/users.env で、アカウント.addMethod が ADD_METHODS のどれかで始まる。
   // e2e.config.ts が ./lib/users.mjs から credentialsFromSecrets を読み、credentials: credentialsFromSecrets() を持ち、process.loadEnvFile を持たない(注記を除いたコードで見る)。
   // lib/users.mjs が USER_PARTS の 5 つを書き出す。secrets の 2 つのファイルが、形の問題(inspectSecrets の problems)を持たず、合わせて 1 人以上の利用者を持つ。
   // addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す。
-  // md を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「追加できない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
+  // JSON を渡したときは、前提条件の「だれ:」の呼び名に当たる利用者のいない役割(missingRoles)がない。addMethod が「追加できない: 」で始まるときは、違反にせず「利用者のいない呼び名」として出す。
   // 仮-番号を持つ呼び名(テストケースが利用者を決めていない呼び名)は、この確かめから除く。出すのは、<名前>、呼び名、数だけ。
   async accounts() {
-    const [md, infoFile] = args;
-    if (!md || !infoFile) usage('accounts <テストケースの md か -> <準備情報.json>');
+    const [casesFile, infoFile] = args;
+    if (!casesFile || !infoFile) usage('accounts <テストケースの JSON か -> <準備情報.json>');
     const a = infoOf(infoFile)?.categories?.アカウント ?? {};
     const usersFile = bare(a.usersFile?.value);
     // 前の版が書いた準備情報の字(「足せない: 」「e2e の seed で足す」)も受け付ける。
@@ -863,7 +850,7 @@ const COMMANDS = {
       if (!/\bimport\s*\{[^}]*\bloginUsers\b[^}]*\}\s*from\s*(['"])\.\/users\.mjs\1/.test(auth) || /\bof\s+users\b/.test(auth)) fail(`lib/auth.setup.e2e.ts が、./users.mjs の loginUsers を回さない(アカウント.addMethod が「${IN_TEST}」のときは、テストの中で作る利用者の setup を作らない)`);
     }
     let found;
-    try { found = inspectSecrets('.', md === '-' ? undefined : md); } catch (e) { return usage(`secrets/ のファイルかテストケースの md を読めない(${e.code ?? '.env の形でない'})`); }
+    try { found = inspectSecrets('.', casesFile === '-' ? undefined : casesFile); } catch (e) { return usage(`secrets/ のファイルかテストケースの JSON を読めない(${e.code ?? '.env の形でない'})`); }
     for (const p of found.problems) fail(`secrets/${p}`);
     // 役割の一覧が、users.env の役割と 1 行ずつ揃うかを見るため(画面を受け取るスキルが、画面を開く役割を選ぶ手がかりにする)
     const roleRows = Array.isArray(a.roles) ? a.roles.map((x) => x?.name) : [];
@@ -880,23 +867,23 @@ const COMMANDS = {
       for (const x of left) fail(`lib/users.mjs の users に、3 行がそろわない既存の利用者 ${x.key} がいる(ID、ROLE、PASSWORD の 3 行がそろわない利用者は、lib/users.mjs の readUsers が除く)`);
     }
     if (found.users.length + found.generated.length === 0) fail(`secrets/users.env と secrets/generated.env に、利用者が 1 人もいない(users.env が${found.usersFile === 'ない' ? 'ない' : 'ある'}、generated.env が${found.generatedFile === 'ない' ? 'ない' : 'ある'})`);
-    if (md === '-') return;
+    if (casesFile === '-') return;
     for (const [role, near] of Object.entries(found.widthByRole ?? {})) notes.push(`利用者のいない呼び名: ${role}(括弧の全角と半角だけが違う _ROLE の利用者が ${near.join('、')} にいる。利用者は追加しない)`);
     for (const role of found.missingRoles) {
       if (addMethod.startsWith('追加できない: ')) notes.push(`利用者のいない呼び名: ${role}(アカウント.addMethod が「追加できない」)`);
       else fail(`呼び名「${role}」: _ROLE がこの呼び名の利用者が、secrets/users.env にも secrets/generated.env にもいない(テスト専用の利用者を追加する)`);
     }
   },
-  // needs <テストケースの md> <準備情報.json> <突き合わせ>: テストケースの md の前提条件(形に合う行)から作った「データ:」の文ごとの ID が、
+  // needs <テストケースの JSON> <準備情報.json> <突き合わせ>: テストケースの JSON の前提条件(形に合う行)から作った「データ:」の文ごとの ID が、
   // 準備情報の データ.requiredData(name が文と同じ 1 行の caseIds)と同じ。呼び名に当たる利用者は、accounts が見る。
   // 前提条件が形に合わない行は、突き合わせの表「テストケースの修正の提案」に同じ ID の行を持ち、形に合う行は 1 行以上ある。
   needs() {
-    const [md, infoFile, match] = args;
-    if (!md || !infoFile || !match) usage('needs <テストケースの md> <準備情報.json> <突き合わせ>');
+    const [casesFile, infoFile, match] = args;
+    if (!casesFile || !infoFile || !match) usage('needs <テストケースの JSON> <準備情報.json> <突き合わせ>');
     const info = infoOf(infoFile);
-    const { data, loose, formed } = needsOf(md);
-    if (formed === 0) fail('テストケースの md に、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない');
-    const p = tables(read(match)).find((x) => x.head === 'テストケースの修正の提案');
+    const { data, loose, formed } = needsOf(casesFile);
+    if (formed === 0) fail('テストケースの JSON に、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない');
+    const p = loadTables(match).find((x) => x.head === 'テストケースの修正の提案');
     const pid = p ? p.cols.indexOf('ID') : -1;
     for (const id of loose) if (!(pid >= 0 && p.rows.some((x) => x[pid] === id))) fail(`${id}: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「テストケースの修正の提案」にこの ID の行がない`);
     const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -907,24 +894,24 @@ const COMMANDS = {
         const got = [...new Set(rows.flatMap((r) => (Array.isArray(r.caseIds) ? r.caseIds : [])))].sort();
         // 並びの順によらずに比べるため
         const exp = [...ids].sort();
-        if (rows.length === 0) fail(`${label}「${k}」の行がない(テストケースの md の ${exp.join('、')} が使う)`);
+        if (rows.length === 0) fail(`${label}「${k}」の行がない(テストケースの JSON の ${exp.join('、')} が使う)`);
         else if (one && rows.length > 1) fail(`${label}「${k}」の行が ${rows.length} 行ある(1 行のはず)`);
-        else if (!same(got, exp)) fail(`${label}「${k}」の欄 caseIds が ${got.join('、') || '空'} で、テストケースの md から作った ${exp.join('、')} と違う`);
+        else if (!same(got, exp)) fail(`${label}「${k}」の欄 caseIds が ${got.join('、') || '空'} で、テストケースの JSON から作った ${exp.join('、')} と違う`);
       }
-      for (const r of rows0) if (!want.has(r[keyName])) fail(`${label}「${r[keyName]}」は、テストケースの md の前提条件にない`);
+      for (const r of rows0) if (!want.has(r[keyName])) fail(`${label}「${r[keyName]}」は、テストケースの JSON の前提条件にない`);
     };
     check('要るデータの条件(データ.requiredData)', listOf(info, 'データ', 'requiredData'), 'name', data, true);
   },
-  // verified <準備情報.json> <工程か -> <setup の report.json> <prep の report.json> [<テストケースの md>]: secrets の 2 つのファイルの利用者ごとに、
+  // verified <準備情報.json> <工程か -> <setup の report.json> <prep の report.json> [<テストケースの JSON>]: secrets の 2 つのファイルの利用者ごとに、
   // 題名「<利用者の名前> でログインする」のテストが合格している。アカウント.addMethod が「テストの中で作る」で始まるときは、generated.env の利用者
   // (テストの中で作るので、ログインの setup を持たない利用者)を求めず、users.env の利用者だけを見る。データ.requiredData の欄 status が、すべての行で「できている」で、行ごとに根拠のテストが合格している。
   // 要るデータの行の根拠は、欄 caseIds の ID ごとの群「[準備] <工程>-<ID>」で、群のテストがすべて合格し、題名「手順の最初の画面に対象のデータが出る」か「読む手段で対象のデータを読める」のテストを持つ。
   // 条件が仮-番号を持ち、欄 notCreated を持つ行(テストケースがデータを決めていない行)は、作らずに残してよい。仮-番号を持たない行の notCreated は違反。
-  // テストケースの md を渡したときは、呼び名に当たる利用者のいない行の ID(unusedIds)の群を求めず、欄 caseIds のすべてがその ID の要るデータの行は、状態も求めない。
-  // 工程が - のとき(md を渡さない setting-up-e2e-test-harness)は、利用者のログインだけを確かめ、データ.requiredData の行を確かめない。
+  // テストケースの JSON を渡したときは、呼び名に当たる利用者のいない行の ID(unusedIds)の群を求めず、欄 caseIds のすべてがその ID の要るデータの行は、状態も求めない。
+  // 工程が - のとき(JSON を渡さない setting-up-e2e-test-harness)は、利用者のログインだけを確かめ、データ.requiredData の行を確かめない。
   verified() {
-    const [infoFile, stage, setup, prepReport, md] = args;
-    if (!infoFile || !stage || !setup || !prepReport) usage('verified <準備情報.json> <工程か -> <setup の report.json> <prep の report.json> [<テストケースの md>]');
+    const [infoFile, stage, setup, prepReport, casesFile] = args;
+    if (!infoFile || !stage || !setup || !prepReport) usage('verified <準備情報.json> <工程か -> <setup の report.json> <prep の report.json> [<テストケースの JSON>]');
     const info = infoOf(infoFile);
     const rs = results([setup, prepReport]);
     const title = (x) => x.titlePath[x.titlePath.length - 1];
@@ -935,7 +922,7 @@ const COMMANDS = {
     const inTest = bare(info?.categories?.アカウント?.addMethod?.value).startsWith(IN_TEST);
     for (const u of users.filter((x) => !(inTest && x.file === 'generated.env'))) if (!rs.some((x) => title(x) === `${u.name} でログインする` && x.status === 'passed')) fail(`${u.file} の ${u.key}: 合格した「${u.name} でログインする」のテストが report にない`);
     if (stage === '-') return;
-    const skip = unusedIds(md);
+    const skip = unusedIds(casesFile);
     for (const r of listOf(info, 'データ', 'requiredData')) {
       const ids = Array.isArray(r.caseIds) ? r.caseIds : [];
       if (r.notCreated !== undefined && !unmade(r.name, r)) fail(`データ.requiredData ${ids.join('、')}: 欄 notCreated を持ち、条件「${r.name}」が仮-番号を持たない`);
@@ -948,16 +935,15 @@ const COMMANDS = {
       }
     }
   },
-  // proposals <突き合わせ> <前の突き合わせの写し> <テストケースの md>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
+  // proposals <突き合わせ> <前の突き合わせの写し> <テストケースの JSON>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
   // 前の写しで承認を持つ行は、今の表に同じ 3 つの組と同じ承認の行を持つ。同じ ID の行の元の文か直す案が変わったときは、違反にせず「承認が外れた提案」として出す。
   // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(作業のフォルダを書く step の prepare-e2e-folder.mjs は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
-  // 前の写しで直す案が <決める値: …> を持たない行と、ID と元の文が同じ今の行が、直す案に <決める値: …> を持つときは、人の直す案を消したので違反とする。
-  // 元の文が、テストケースの md の同じ ID の行にない提案(人が designing-black-box-test-cases で元の md を直したか、行を消した提案)を「元の md で片づいた提案」と呼ぶ。
-  // 前の写しで承認を持つ行が、元の md で片づいた提案なら、今の表から消えてよく、違反にせず「元の md で片づいた提案」として出す。
-  // 今の表で承認を持つ行が、元の md で片づいた提案なら、違反とする(承認が「する」の行が残ると、automating-e2e-test-execution の、承認が「する」の提案を数える step が中止し続ける)。
+  // 元の文が、テストケースの JSON の同じ ID の行にない提案(人が designing-black-box-test-cases で元の JSON を直したか、行を消した提案)を「元の JSON で片づいた提案」と呼ぶ。
+  // 前の写しで承認を持つ行が、元の JSON で片づいた提案なら、今の表から消えてよく、違反にせず「元の JSON で片づいた提案」として出す。
+  // 今の表で承認を持つ行が、元の JSON で片づいた提案なら、違反とする(承認が「する」の行が残ると、automating-e2e-test-execution の、承認が「する」の提案を数える step が中止し続ける)。
   proposals() {
-    const [match, prev, md] = args;
-    if (!match || !prev || !md) usage('proposals <突き合わせ> <前の突き合わせの写し> <テストケースの md>');
+    const [match, prev, casesFile] = args;
+    if (!match || !prev || !casesFile) usage('proposals <突き合わせ> <前の突き合わせの写し> <テストケースの JSON>');
     const H = 'テストケースの修正の提案';
     // 前の突き合わせの行と、ID、元の文、直す案の 3 つの列の字で同じ行かを見るため
     const KEY = ['ID', '元の文', '直す案'];
@@ -966,32 +952,23 @@ const COMMANDS = {
     if (ac < 0 || KEY.map((n) => col(t, n)).some((c) => c < 0)) return;
     const key = (tb, r) => KEY.map((n) => r[tb.cols.indexOf(n)] ?? '').join('\u0000');
     const idOf = (tb, r) => r[tb.cols.indexOf('ID')];
-    const mt = table(md, '-');
+    const mt = table(casesFile, '-');
     const mi = mt.cols.indexOf('ID');
-    // 元の文の字「<パスワードの字>」は、テストケースの md が字のまま書いたパスワードを写さずに置き換えた字で、md と比べるときは、空でない字の並び(空白を含む)に当たるものとする。
+    // 元の文の字「<パスワードの字>」は、テストケースの JSON が字のまま書いたパスワードを写さずに置き換えた字で、JSON と比べるときは、空でない字の並び(空白を含む)に当たるものとする。
     const inMd = (text, from) => new RegExp(from.split(PASSWORD_MARK).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(text);
-    const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); return !row || !inMd(row.join(' | '), r[tb.cols.indexOf('元の文')] ?? ''); };
-    for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${md} の同じ ID の行にない(元の md で片づいた提案は、今の突き合わせから消す)`);
+    const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); return !row || !inMd(rowHaystack(row), r[tb.cols.indexOf('元の文')] ?? ''); };
+    for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${casesFile} の同じ ID の行にない(元の JSON で片づいた提案は、今の突き合わせから消す)`);
     if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(作業のフォルダを書く step の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
-    const p = tables(read(prev)).find((x) => x.head === H);
+    const p = loadTables(prev).find((x) => x.head === H);
     if (!p || ![...KEY, '承認'].every((n) => p.cols.includes(n))) { fail(`${prev}: 見出し「${H}」の下に、列 ID、元の文、直す案、承認の表がない`); return; }
     const pa = p.cols.indexOf('承認');
-    const PH = '<決める値:';
-    const fromOf = (tb, r) => r[tb.cols.indexOf('元の文')] ?? '';
-    const toOf = (tb, r) => r[tb.cols.indexOf('直す案')] ?? '';
-    // 人が <決める値: …> を書き直した直す案は、元の文が同じなら、実行し直しても人の直す案のまま残す。
-    const edited = p.rows.filter((x) => !toOf(p, x).includes(PH));
-    for (const r of t.rows) {
-      const x = toOf(t, r).includes(PH) && edited.find((y) => idOf(p, y) === idOf(t, r) && fromOf(p, y) === fromOf(t, r));
-      if (x) fail(`${idOf(t, r)}: 前の突き合わせで人が書き直した直す案「${toOf(p, x)}」を、${PH} …> に戻している(元の文が同じ行は、人の直す案と承認を残す)`);
-    }
     for (const r of t.rows) {
       const v = r[ac] ?? '';
       if (v === '') continue;
       const before = p.rows.find((x) => key(p, x) === key(t, r));
       // 承認の値の形を確かめるため
-      if (!/^(する|しない)$/.test(v)) fail(`${idOf(t, r)}: 承認が「${v}」で、「する」か「しない」か空でない`);
-      else if (!before) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが追加する行の承認は空にする)`);
+      if (!/^(する|しない)$/.test(v)) fail(`${idOf(t, r)}: 承認が「${v}」で、「する」か「しない」か未承認でない`);
+      else if (!before) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせに ID、元の文、直す案が同じ行がない(このスキルが追加する行の承認は 未承認 にする)`);
       else if ((before[pa] ?? '') !== v) fail(`${idOf(t, r)}: 承認が「${v}」で、前の突き合わせの同じ行の承認「${before[pa] ?? ''}」と違う`);
     }
     for (const x of p.rows) {
@@ -999,26 +976,27 @@ const COMMANDS = {
       if (v === '') continue;
       const now = t.rows.find((r) => key(t, r) === key(p, x));
       if (now && (now[ac] ?? '') === v) continue;
-      if (!now && settled(p, x)) { notes.push(`元の md で片づいた提案: ${idOf(p, x)}(前の承認「${v}」。元の文が元の md の同じ ID の行にない)`); continue; }
+      if (!now && settled(p, x)) { notes.push(`元の JSON で片づいた提案: ${idOf(p, x)}(前の承認「${v}」。元の文が元の JSON の同じ ID の行にない)`); continue; }
       if (!now && t.rows.some((r) => idOf(t, r) === idOf(p, x))) { notes.push(`承認が外れた提案: ${idOf(p, x)}(前の承認「${v}」。元の文か直す案が変わった)`); continue; }
-      fail(`${idOf(p, x)}: 前の突き合わせの承認「${v}」の行が、${now ? '承認を空か別の値にして' : '消されて'}、今の突き合わせに残っていない`);
+      fail(`${idOf(p, x)}: 前の突き合わせの承認「${v}」の行が、${now ? '承認を 未承認 か別の値にして' : '消されて'}、今の突き合わせに残っていない`);
     }
   },
-  // urls <テストケースの md か -> <準備情報.json>: lib/、cases/、work/.e2e/try-files/ の中の、コードの拡張子のすべてのファイル(lib/auth.setup.e2e.ts を含む)を、
+  // urls <テストケースの JSON か -> <準備情報.json>: lib/、cases/、work/.e2e/try-files/ の中の、コードの拡張子のすべてのファイル(lib/auth.setup.e2e.ts を含む)を、
   // 準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。
-  // md の引数が - のとき(md を渡さない setting-up-e2e-test-harness)は、テストケースの行がないものとして確かめる(auth.setup は準備情報の 2 つの URL だけを開き、ほかのファイルは URL を開かない)。
+  // JSON の引数が - のとき(JSON を渡さない setting-up-e2e-test-harness)は、テストケースの行がないものとして確かめる(auth.setup は準備情報の 2 つの URL だけを開き、ほかのファイルは URL を開かない)。
   urls() {
-    const [md, infoFile] = args;
-    if (!md || !infoFile) usage('urls <テストケースの md か -> <準備情報.json>');
+    const [casesFile, infoFile] = args;
+    if (!casesFile || !infoFile) usage('urls <テストケースの JSON か -> <準備情報.json>');
     const login = loginUrlsFrom(infoOf(infoFile));
     const files = walk(URL_ROOTS.map((r) => path.join(...r.split('/'))), null)
       .filter((f) => CODE_EXT.test(f))
       .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
-    if (md === '-') { checkOpenUrls({ stage: '-', cases: [], files, login }).forEach(fail); return; }
+    if (casesFile === '-') { checkOpenUrls({ stage: '-', cases: [], files, login }).forEach(fail); return; }
     // 1 行目の見出し「# <工程>のテストケース」から、テストのファイルのパスに入れる工程を取り出すため
-    const stage = read(md).split('\n')[0].match(/^#\s+(.+)のテストケース\s*$/)?.[1];
-    if (!stage) usage(`テストケースの md の 1 行目が「# <工程>のテストケース」でない: ${md}`);
-    const t = table(md, '-');
+    let stage;
+    try { stage = readJsonFile(casesFile).工程; } catch (e) { usage(e.message); }
+    if (typeof stage !== 'string' || stage === '') usage(`テストケースの JSON の欄「工程」が空か、文字列でない: ${casesFile}`);
+    const t = table(casesFile, '-');
     const ic = col(t, 'ID');
     const pc = col(t, '前提条件');
     if (ic < 0 || pc < 0) return;
@@ -1034,13 +1012,13 @@ const COMMANDS = {
     if (!file || !report || !infoFile) usage('counts <counts.json> <report.json> <準備情報.json>');
     (await checkCounts(file, report, infoFile)).forEach(fail);
   },
-  // secrets [<テストケースの md>]: secrets/users.env と secrets/generated.env の E2E_USER_<名前>_ID と _PASSWORD の 6 文字以上の値を、
-  // info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ から探し、ファイルと種類の数だけを出す。テストケースの md を渡したときは、そのファイルだけを探す先から外す。
+  // secrets [<テストケースの JSON>]: secrets/users.env と secrets/generated.env の E2E_USER_<名前>_ID と _PASSWORD の 6 文字以上の値を、
+  // info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ から探し、ファイルと種類の数だけを出す。テストケースの JSON を渡したときは、そのファイルだけを探す先から外す。
   // 同じ <名前> が 2 つのファイルの両方にあるときと、git のリポジトリの中で secrets/ が git の除外にないときも違反にする。
   secrets() {
-    const [md] = args;
+    const [casesFile] = args;
     const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
-    const skip = md ? real(md) : null;
+    const skip = casesFile ? real(casesFile) : null;
     const users = secretUsers();
     const inUsers = new Set(users.filter((u) => u.file === 'users.env').map((u) => u.key));
     for (const u of users) if (u.file === 'generated.env' && inUsers.has(u.key)) fail(`${u.key}: secrets/users.env と secrets/generated.env の両方にある(1 か所だけに置く)`);
@@ -1247,13 +1225,14 @@ const COMMANDS = {
 if (!COMMANDS[cmd]) usage(`確かめの名前「${cmd}」がない`, `確かめの名前を ${Object.keys(COMMANDS).join('、')} のどれかにして実行し直す`);
 // 確かめの名前ごとの直し方。失敗の最後の行に出し、直す箇所は、その上の行が挙げる
 const FIX = {
+  schema: '上の行が挙げた JSON の欄を、リファレンス「テストデータの計画と突き合わせの形」の決まった形に合わせて直す',
   table: '上の行が挙げた表のファイルの行と列を、リファレンス「テストデータの計画と突き合わせの形」の雛形に合わせて直す',
   report: 'e2e の実行の結果(report.json)の落ちたテストを、落ちた理由から直し、同じコマンドで実行し直す',
   prep: '上の行が挙げた ID の群を、cases/<工程>/準備の確かめ.e2e.ts に追加するか直し、npm run prep:check を実行し直す',
   link: '上の行が挙げた ID の行の列「つながり」と、表「テストケースの修正の提案」の行を、リファレンス「テストデータの計画と突き合わせの形」に合わせて直す',
   undecided: '上の行が挙げた ID の種類と提案の行を直し、試しのファイルがあれば消す',
   accounts: '上の行が挙げた e2e.config.ts、lib/users.mjs、secrets/ のファイルを、リファレンス「準備のファイルの書き方」の章「lib/users.mjs の雛形」に合わせて直す',
-  needs: '上の行が挙げた info/準備情報.json の データ.requiredData の行を、元の md の前提条件に合わせて直す',
+  needs: '上の行が挙げた info/準備情報.json の データ.requiredData の行を、元の JSON の前提条件に合わせて直す',
   verified: '上の行が挙げた利用者かデータの確かめのテストを直して合格させ、info/準備情報.json の状態を直す',
   proposals: '上の行が挙げた ID の行の承認、元の文、直す案を、前の写しの同じ行に合わせて戻す',
   urls: '上の行が挙げたファイルの URL を開く呼び出しを、前提条件の「画面:」の URL 1 つだけの形に直す',

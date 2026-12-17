@@ -61,9 +61,9 @@ function makeCtx(tmp, values) {
       if (!v) throw needValue('工程');
       return v;
     },
-    get mdAbs() {
-      const v = fromValuesOrSurvey('元の md の絶対パス');
-      if (!v || v === 'なし') throw needValue('元の md の絶対パス');
+    get casesAbs() {
+      const v = fromValuesOrSurvey('元の JSON の絶対パス');
+      if (!v || v === 'なし') throw needValue('元の JSON の絶対パス');
       return v;
     },
     need(name) {
@@ -166,7 +166,7 @@ const findTrace = (o) => {
   if (o && typeof o === 'object') for (const x of Object.values(o)) { const t = findTrace(x); if (t) return t; }
   return null;
 };
-const placeFile = (ctx) => path.join(ctx.e2e, 'cases', ctx.stage, 'テストケースの場所.txt');
+const placeFile = (ctx) => path.join(ctx.e2e, 'cases', ctx.stage, 'テストケースの場所.json');
 const compareLines = (ctx, stdout) => {
   for (const l of lines(stdout)) {
     const m = /^(同じ|違う|ない|書いた|上書き|上書きするパス|上書きするファイル): (.+)$/.exec(l);
@@ -190,7 +190,7 @@ export const STEPS = {
   },
   '3-3': {
     script: 'prepare-e2e-workspace.mjs',
-    args: (c) => ['--write', c.app, c.stage, c.need('テストケースの md のパス'),
+    args: (c) => ['--write', c.app, c.stage, c.need('テストケースの JSON のパス'),
       c.values['読まなかった範囲'] ?? (() => { const r = makeSurveyRange(c); if (r === undefined) throw needValue('読まなかった範囲'); return r; })(),
       `phase 2 入力の確定=${c.need('phase 2 を始めた時刻')}=${c.need('phase 2 を終えた時刻')}`],
     read: (c, r, j) => { for (const x of j?.[RESULTS] ?? []) c.merge(x.パス, x.結果, x.この実行で書いた === true); },
@@ -198,7 +198,7 @@ export const STEPS = {
   },
   '4-2': {
     script: 'write-test-case-place.mjs',
-    args: (c) => ['--ask', c.mdAbs, c.e2e],
+    args: (c) => ['--ask', c.casesAbs, c.e2e],
     read: (c, r) => {
       const p = lines(r.stdout).filter((l) => l.startsWith('提案: '));
       c.set('形に合わない前提条件の行', p.length ? p : 'なし');
@@ -208,13 +208,13 @@ export const STEPS = {
   },
   '4-4': {
     script: 'write-test-case-place.mjs',
-    args: (c) => [c.mdAbs, c.e2e],
+    args: (c) => [c.casesAbs, c.e2e],
     read: (c) => c.merge(placeFile(c), 'この実行で書いた'),
     next: { 0: '5-1' },
   },
   '5-5': {
     script: 'check-preparation-users-and-env.mjs',
-    args: (c) => [c.e2e, c.file('準備情報.json', '5-1'), c.mdAbs],
+    args: (c) => [c.e2e, c.file('準備情報.json', '5-1'), c.casesAbs],
     read: (c, r, j) => {
       if (!j) return;
       c.set('利用者の確かめの結果', j.users);
@@ -237,13 +237,13 @@ export const STEPS = {
   },
   '6-5': {
     script: 'write-test-data-plan.mjs',
-    args: (c) => [c.file('テストデータの計画.md', '6-4'), c.e2e, c.stage, c.tmpFile('この実行で書いたファイル.json')],
+    args: (c) => [c.file('テストデータの計画の下書き.json', '6-4'), c.e2e, c.stage, c.tmpFile('この実行で書いたファイル.json')],
     read: (c, r) => compareLines(c, r.stdout),
     next: { 0: '7-1', 3: '6-6' },
   },
   '6-7': {
     script: 'write-test-data-plan.mjs',
-    args: (c) => [c.file('テストデータの計画.md', '6-4'), c.e2e, c.stage, c.tmpFile('この実行で書いたファイル.json'), '--yes'],
+    args: (c) => [c.file('テストデータの計画の下書き.json', '6-4'), c.e2e, c.stage, c.tmpFile('この実行で書いたファイル.json'), '--yes'],
     read: (c, r) => compareLines(c, r.stdout),
     next: { 0: '7-1' },
   },
@@ -330,7 +330,7 @@ export const STEPS = {
   },
   '7-26': {
     script: 'write-checked-preparation-info.mjs',
-    args: (c) => [c.file('準備情報.json', '7-25'), c.e2e, c.stage, c.mdAbs, ...(c.values['戻った元'] === '8-6' ? ['--after-try-fix'] : [])],
+    args: (c) => [c.file('準備情報.json', '7-25'), c.e2e, c.stage, c.casesAbs, ...(c.values['戻った元'] === '8-6' ? ['--after-try-fix'] : [])],
     read: (c, r, j) => {
       if (!j) return;
       if (Array.isArray(j['警告']) && j['警告'].length) c.append('手順書で進められなかった点', j['警告']);
@@ -385,10 +385,10 @@ export const STEPS = {
   },
   '8-14': {
     script: 'write-matching.mjs',
-    args: (c) => [c.e2e, c.stage, c.file('突き合わせの決定.json', '8-13'), c.mdAbs, ...(c.writtenKeys().includes(`cases/${c.stage}/突き合わせ.md`) ? ['--written'] : [])],
+    args: (c) => [c.e2e, c.stage, c.file('突き合わせの決定.json', '8-13'), c.casesAbs, ...(c.writtenKeys().includes(`cases/${c.stage}/突き合わせ.json`) ? ['--written'] : [])],
     read: (c, r, j) => {
       if (!j) return;
-      const rel = j['パス'] ?? `cases/${c.stage}/突き合わせ.md`;
+      const rel = j['パス'] ?? `cases/${c.stage}/突き合わせ.json`;
       if (isState(j['比べた結果'])) c.merge(rel, j['比べた結果'], j['書いた'] === true);
       if (typeof j['中身'] === 'string') c.set('突き合わせの中身', j['中身']);
     },
@@ -396,9 +396,9 @@ export const STEPS = {
   },
   '8-16': {
     script: 'write-matching.mjs',
-    args: (c) => [c.e2e, c.stage, c.file('突き合わせの決定.json', '8-13'), c.mdAbs, '--yes'],
+    args: (c) => [c.e2e, c.stage, c.file('突き合わせの決定.json', '8-13'), c.casesAbs, '--yes'],
     read: (c, r, j) => {
-      const rel = j?.['パス'] ?? `cases/${c.stage}/突き合わせ.md`;
+      const rel = j?.['パス'] ?? `cases/${c.stage}/突き合わせ.json`;
       c.merge(rel, j?.['比べた結果'], true);
       if (typeof j?.['中身'] === 'string') c.set('突き合わせの中身', j['中身']);
     },
@@ -406,7 +406,7 @@ export const STEPS = {
   },
   '9-1': {
     script: 'run-prep-checks.mjs',
-    args: (c) => [c.e2e, c.stage, c.mdAbs],
+    args: (c) => [c.e2e, c.stage, c.casesAbs],
     read: (c, r, j) => { if (j) c.set('準備の検査のコマンドの終了コード', j); },
     next: { 0: '9-2', 3: '9-2' },
   },
@@ -477,7 +477,7 @@ function main(argv) {
   const valuesFile = path.join(tmp, VALUES_FILE);
   let values = {};
   if (fs.existsSync(valuesFile)) {
-    try { values = readJson(valuesFile); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
+    try { values = readJson(valuesFile); if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new Error('オブジェクトでない'); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
   }
   const ctx = makeCtx(tmp, values);
   // 「書く先の比べた結果に加える」は、SKILL.md の step が実行したスクリプトの比べた結果({パス: 「同じ」「違う」「ない」「この実行で書いた」})で、置き換えずに追加する

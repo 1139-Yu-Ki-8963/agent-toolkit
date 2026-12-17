@@ -6,6 +6,7 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 見張りの値(Fake- で始まる ID とパスワード)が、出力に出ないことも確かめる。
 import fs from 'node:fs';
+import { casesFromTable } from './fixtures-json.mjs';
 import path from 'node:path';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ const three = (key, role, id = `Fake-${key}-id`, pw = `Fake-${key}-pw01`) => `E2
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 // 見本の ID とパスワードの値が持つ字 Fake- が、出力に出ないことを確かめるため
 const quiet = (r) => assert.ok(!/Fake-/.test(r.stdout + r.stderr), `ID かパスワードの値が出力に出た:\n${r.stdout}`);
-const md = (rows) => { const p = path.join(tmp, `md-${n++}.md`); fs.writeFileSync(p, `# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n${rows.map(([id, who]) => `| ${id} | だれ: ${who}。画面: 一覧(/list)。データ: なし。 |`).join('\n')}\n`); return p; };
+const md = (rows) => { const p = path.join(tmp, `cases-${n++}.json`); const table = `# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n${rows.map(([id, who]) => `| ${id} | だれ: ${who}。画面: 一覧(/list)。データ: なし。 |`).join('\n')}\n`; fs.writeFileSync(p, JSON.stringify(casesFromTable(table))); return p; };
 
 test('3 行のそろった 2 つのファイルは、問題なしで、<名前> を名前の順に出す', () => {
   const dir = e2e(three('STORE_SOUTH', '南店の店員') + three('ADMIN', '管理者'), three('E2E_CLERK', '店員', 'e2e-clerk'));
@@ -69,7 +70,7 @@ test('3 行がそろわない既存の利用者は除き、除いた利用者ご
   assert.deepEqual(inspectSecrets(dir, md([['TC-1', '店員']])).roleUsers, { 店員: ['OK'] });
 });
 
-test('md を渡すと、呼び名ごとに利用者を引き、利用者のいない役割と仮-番号の呼び名を出す', () => {
+test('テストケースの JSON を渡すと、呼び名ごとに利用者を引き、利用者のいない役割と仮-番号の呼び名を出す', () => {
   const dir = e2e(three('ADMIN', '管理者') + three('STORE_NORTH', '北店の店員'), three('E2E_CLERK', '店員', 'e2e-clerk'));
   const m = md([['TC-1', '管理者'], ['TC-2', '北店の店員、店員か店長'], ['TC-3', '南店の店員'], ['TC-4', '仮-1 の利用者'], ['TC-5', 'ログインしていない'], ['TC-6', '店員(北店、南店)']]);
   const r = run(dir, m);
@@ -110,12 +111,12 @@ test('--generated-only は、generated.env の利用者と、generated.env の�
 test('呼び出しの誤りは終了コード 2', () => {
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'ない')).status, 2);
-  assert.equal(run(e2e(null), path.join(tmp, 'ない.md')).status, 2);
+  assert.equal(run(e2e(null), path.join(tmp, 'ない.json')).status, 2);
   assert.equal(run(e2e(null), md([]), 'x').status, 2);
 });
 
 test('呼び出しの誤りは、標準エラーに、何が起きたかと直し方を出し、標準出力に出さない', () => {
-  for (const r of [run(), run(path.join(tmp, 'ない')), run(e2e(null), path.join(tmp, 'ない.md'))]) {
+  for (const r of [run(), run(path.join(tmp, 'ない')), run(e2e(null), path.join(tmp, 'ない.json'))]) {
     assert.equal(r.stdout, '');
     assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
   }

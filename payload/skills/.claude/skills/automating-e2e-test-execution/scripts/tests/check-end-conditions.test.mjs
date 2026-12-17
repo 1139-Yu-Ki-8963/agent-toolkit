@@ -8,20 +8,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-end-conditions.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-end-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-// 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイル cases/<工程>/テストケースの場所.txt に、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
+// 見本の文は、古い形(表の md)で書き、md のファイルと、JSON のファイル(スクリプトが読む)の両方に書く。
 const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
 const w = (dir, p, s) => {
   const to = at(dir, p);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, s);
-  // キーが元の md のときだけ、工程の名前を取り出して場所のファイルを書くため。
   const m = p.match(/^元\/テストケース-(.+)\.md$/);
-  if (m) { fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.txt'), `${to}\n`); }
+  if (m) {
+    const json = to.replace(/\.md$/, '.json');
+    fs.writeFileSync(json, caseJsonTextFromMd(s, m[1]));
+    fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': json })}\n`);
+    return;
+  }
+  const [jp, js] = jsonFixture(p, s, p.match(/^cases\/([^/]+)\//)?.[1]);
+  if (jp !== p) fs.writeFileSync(path.join(dir, jp), js);
+};
+// 元のテストケースの JSON を写し、結果の欄を全件「合格」にした、結果入りのテストケースの JSON を書く。
+const writeResults = (dir, env = 'chromium 120.0 / e2e 1.2.0') => {
+  const obj = JSON.parse(fs.readFileSync(at(dir, '元/テストケース-結合.json'.replace('.json', '.md')).replace(/\.md$/, '.json'), 'utf8'));
+  for (const c of obj.テストケース) c.結果 = { 結果: '合格', 実際の結果: ['期待どおりに出た'], 判定: '期待どおり', 実施日: '2026-12-05', 実施者: 'AI', 実施した環境: env, 証跡: [], 保留の理由: '', 修正の提案: [] };
+  fs.writeFileSync(path.join(dir, 'cases/結合/テストケース-結果-2.json'), `${JSON.stringify(obj, null, 2)}\n`);
 };
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
 // 出力から「終わりの条件 <名前>: 終了コード <数>」の数を取り、条件ごとの終了コードを比べるため。
@@ -53,6 +67,7 @@ function makeOk(dir) {
   w(dir, 'cases/結合/結合-TC-001.e2e.ts', `import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「注文の行」に「受付」と出る。\n${AFTER};\n`);
   w(dir, 'cases/結合/結合-TC-002.e2e.ts', "import { expect } from 'e2e';\nawait app.open('/orders');\n// 期待結果 1. 「合計」が「1,200 円」と出る。\nawait expect(screen.getByLabel('合計')).toHaveText('1,200 円');\n");
   w(dir, 'e2e.config.ts', "export default { cache: 'off' };\n");
+  writeResults(dir);
   report(dir, 'work/results/all-1', IDS);
   report(dir, 'work/results/all-2', IDS);
   for (const id of IDS) report(dir, `work/results/single/結合-${id}`, [id]);
@@ -61,10 +76,10 @@ function makeOk(dir) {
   w(dir, 'secrets/generated.env', user('E2E_ADMIN', 'e2e-admin', '店員', SECRET));
   w(dir, 'info/準備情報.json', JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login' }, homeUrl: { value: '/orders' } } }, 画面: { screens: [{ id: 'orders', name: '注文の一覧', url: '/orders', howToReach: 'メニューの「注文」' }] }, アカウント: { usages: [] }, データ: { kinds: [] } } }));
 }
-const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '試しのファイル'];
+const NAMES = ['all-1 の report', 'all-1 の rows', 'all-2 の report', 'all-2 の rows', 'single の report', 'single の rows', '仕分け', '静的な確かめ', '秘密の値', '結果の JSON', '試しのファイル'];
 
 try {
-  // 正常: 10 本の条件がすべて 0。確かめる文を変えた行は、変えた後の文がテストのファイルにある。
+  // 正常: 11 本の条件がすべて 0。確かめる文を変えた行は、変えた後の文がテストのファイルにある。
   const ok = path.join(tmp, 'ok');
   makeOk(ok);
   const r0 = run(ok, '結合');
@@ -147,10 +162,10 @@ try {
   const given = path.join(tmp, 'pw-given');
   makeOk(given);
   w(given, 'secrets/users.env', USERS);
-  const mdIn = path.join(given, 'cases', '結合', 'テストケース-結合.md');
-  // 元の md の期待結果に、パスワードを字のまま書いた見本を作るため。
-  fs.writeFileSync(mdIn, fs.readFileSync(path.join(`${given}-docs`, 'テストケース-結合.md'), 'utf8').replace('| 1. 「合計」が「1,200 円」と出る。 |', `| 1. 「合計」が「1,200 円」と出る。パスワードは「${PW}」。 |`));
-  fs.writeFileSync(path.join(given, 'cases/結合/テストケースの場所.txt'), `${mdIn}\n`);
+  const mdIn = path.join(given, 'cases', '結合', 'テストケース-結合.json');
+  // 元のテストケースの JSON の期待結果に、パスワードを字のまま書いた見本を作るため。
+  fs.writeFileSync(mdIn, caseJsonTextFromMd(fs.readFileSync(path.join(`${given}-docs`, 'テストケース-結合.md'), 'utf8').replace('| 1. 「合計」が「1,200 円」と出る。 |', `| 1. 「合計」が「1,200 円」と出る。パスワードは「${PW}」。 |`)));
+  fs.writeFileSync(path.join(given, 'cases/結合/テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': mdIn })}\n`);
   const rgv0 = run(given, '結合');
   // 失敗のときに出す出力にも、パスワードの値を出さないため。
   check('元の md が字のまま書いたパスワードは、元の md そのものでは探さず、秘密の値が 0', code(rgv0.stdout, '秘密の値') === '0', rgv0.stdout.trim().replaceAll(PW, '<見張りの値>'));
@@ -179,8 +194,9 @@ try {
   makeOk(who);
   const whoMd = at(who, '元/テストケース-結合.md');
   // 「だれ:」の呼び名を仮-番号に変え、テストケースが利用者を決めていない行を作るため。
-  fs.writeFileSync(whoMd, fs.readFileSync(whoMd, 'utf8').replace('だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。', 'だれ: 仮-1 の店員。画面: 注文の一覧(/orders)。データ: なし。'));
+  w(who, '元/テストケース-結合.md', fs.readFileSync(whoMd, 'utf8').replace('だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。', 'だれ: 仮-1 の店員。画面: 注文の一覧(/orders)。データ: なし。'));
   w(who, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 仮-1 の店員。 | だれ: <決める値: 店員の所属>の店員。 | テストケースが値を決めていない(仮-1) | |\n`);
+  writeResults(who);
   const rwh1 = run(who, '結合');
   check('「だれ:」の呼び名が仮-番号の行のテストのファイルが残っていれば、rows は 1 で出す', code(rwh1.stdout, 'all-1 の rows') === '1' && /TC-002: 実行しない行\([^\n]*「だれ:」の呼び名か「データ:」が仮-番号を持つ行\)なのに、cases\/結合\/結合-TC-002\.e2e\.ts がある/.test(rwh1.stdout), rwh1.stdout.trim());
   fs.rmSync(path.join(who, 'cases/結合/結合-TC-002.e2e.ts'));
@@ -194,7 +210,7 @@ try {
   // 指摘あり(例 4: 会議室の予約の、承認が「する」の提案): step 2-6 で中止するはずの提案が突き合わせに残っていれば、rows は 1 で出す。
   w(skip, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 社員。 | <決める値: 1 つのブラウザで行える手順> | ${NR}(別のブラウザを 2 つ持つ機能がない) | する |\n`);
   const rs3 = run(skip, '結合');
-  check('承認が「する」の提案が残っていれば、rows は 1 で出す', code(rs3.stdout, 'all-1 の rows') === '1' && /TC-002: cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(rs3.stdout), rs3.stdout.trim());
+  check('承認が「する」の提案が残っていれば、rows は 1 で出す', code(rs3.stdout, 'all-1 の rows') === '1' && /TC-002: cases\/結合\/突き合わせ\.json の表「テストケースの修正の提案」に、承認が「する」の提案がある/.test(rs3.stdout), rs3.stdout.trim());
   check('実行しない行のテストのファイルが残っていれば、rows は 1 で出す', code(rs2.stdout, 'all-1 の rows') === '1' && /TC-001: 実行しない行\([^\n]*\)なのに、cases\/結合\/結合-TC-001\.e2e\.ts がある/.test(rs2.stdout), rs2.stdout.trim());
 
   // 正常(例 1: 注文の一覧と詳細): TC-001 は、どの実行でも落ちるが、仕分けの最後の行がアプリの不具合。
@@ -251,7 +267,7 @@ try {
   w(held, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', '保留(テストケースの修正の提案)', '返却の画面に本が出ない', '操作する人 通った、事前データと場面 外れた、手順のとおり 見ていない、確かめる文 見ていない', 'なし', 'lib/data.ts:14', 'なし', '不要'], ['TC-002', 'work/results/single/結合-TC-002', '保留(設計書への質問)', '期限が違う', 'なし', 'なし', 'docs/設計/貸し出し.md:30', 'なし', '不要']));
   const r9 = run(held, '結合');
   check('保留の行の 4 点の点検が外れているか「なし」なら、仕分けは 1', code(r9.stdout, '仕分け') === '1' && /TC-001: 分類が「保留\(テストケースの修正の提案\)」で、4 点の点検が「操作する人 通った、事前データと場面 外れた/.test(r9.stdout) && /TC-002: 分類が「保留\(設計書への質問\)」で、4 点の点検が「なし」/.test(r9.stdout), r9.stdout.trim());
-  check('保留(テストケースの修正の提案)の行が提案の表に同じ ID の行を持たないと出す', /TC-001: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout), r9.stdout.trim());
+  check('保留(テストケースの修正の提案)の行が提案の表に同じ ID の行を持たないと出す', /TC-001: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.json の欄「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout), r9.stdout.trim());
 
   // 指摘あり(例 1): 最後の行がコードの誤りのまま落ちている。保留の行の直したかが「はい」。
   w(bug, 'cases/結合/仕分け.md', sortMd(['TC-001', 'work/results/all-1', 'コードの誤り', 'ボタンの名前の誤り', '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', 'なし', 'cases/結合/結合-TC-001.e2e.ts:5', 'cases/結合/結合-TC-001.e2e.ts', 'はい'], ['TC-002', 'work/results/all-2', '保留(テストケースの修正の提案)', 'a', PASS4, '0/2', 'b.md:1', 'なし', 'はい']));
@@ -283,12 +299,12 @@ try {
   const col4 = path.join(tmp, 'col4');
   makeOk(col4);
   report(col4, 'work/results/all-1', IDS, 'failed');
-  w(col4, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| ST-09 | TC-001 | 1. 在庫が 1 減る。 | docs/在庫.md:4 | |\n| ST-08 |  | 1. 在庫が 2 減る。 | docs/在庫.md:5 | |\n`);
+  w(col4, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-209 | TC-001 | 1. 在庫が 1 減る。 | docs/在庫.md:4 | |\n| TC-208 |  | 1. 在庫が 2 減る。 | docs/在庫.md:5 | |\n`);
   w(col4, 'cases/結合/仕分け.md', `# 結合の失敗の仕分け\n\n| 落ちた実行 | ID | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| work/results/all-1 | TC-001 | 保留(テストケースの修正の提案) | 引き当てが残る | ${PASS4} | 0/2 | docs/在庫.md:4 | なし | 不要 | なし | なし |\n| work/results/all-1 | TC-002 | コードの誤り | 引き当ての数を見出しから読んだ | 操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 外れた | なし | cases/結合/結合-TC-002.e2e.ts:4 | cases/結合/結合-TC-002.e2e.ts | はい | なし | なし |\n`);
   const r12 = run(col4, '結合');
-  check('列「ID」で提案の表を引き、ほかの列の値に当たっても出す', /cases\/結合\/仕分け\.md: TC-001: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.md の表「テストケースの修正の提案」にこの ID の行がない/.test(r12.stdout), r12.stdout.trim());
-  check('提案の行の元の文が空なら出す', /cases\/結合\/突き合わせ\.md: 表「テストケースの修正の提案」の ST-08 の行の、元の文か直す案が空/.test(r12.stdout), r12.stdout.trim());
-  check('4 点目が外れた行の、変える前と後の文が「なし」なら出す', /cases\/結合\/仕分け\.md: TC-002: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」/.test(r12.stdout), r12.stdout.trim());
+  check('列「ID」で提案の表を引き、ほかの列の値に当たっても出す', /cases\/結合\/仕分け\.json: TC-001: 分類が保留\(テストケースの修正の提案\)で、cases\/結合\/突き合わせ\.json の欄「テストケースの修正の提案」にこの ID の行がない/.test(r12.stdout), r12.stdout.trim());
+  check('提案の行の元の文が空なら出す', /cases\/結合\/突き合わせ\.json: 表「テストケースの修正の提案」の TC-208 の行の、元の文か直す案が空/.test(r12.stdout), r12.stdout.trim());
+  check('4 点目が外れた行の、変える前と後の文が「なし」なら出す', /cases\/結合\/仕分け\.json: TC-002: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」/.test(r12.stdout), r12.stdout.trim());
 
   // 指摘あり(例 5: 予約と確定): 変えた後の確かめる文が、その番号の期待結果の「」の値をすべては持たない(値を持たない形に弱めた)。
   const weak = path.join(tmp, 'weak');
@@ -328,9 +344,9 @@ try {
   check('ほかの条件は 0', code(r4.stdout, 'all-2 の report') === '0' && code(r4.stdout, '仕分け') === '0', r4.stdout.trim());
 
   // 読むファイルがない: 突き合わせ。
-  fs.rmSync(path.join(ok, 'cases/結合/突き合わせ.md'));
+  fs.rmSync(path.join(ok, 'cases/結合/突き合わせ.json'));
   const r11 = run(ok, '結合');
-  check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /cases\/結合\/突き合わせ\.md/.test(r11.stderr.split('\n')[0]), r11.stdout.trim());
+  check('突き合わせがないと、仕分けは 2', code(r11.stdout, '仕分け') === '2' && /cases\/結合\/突き合わせ\.json/.test(r11.stderr.split('\n')[0]), r11.stdout.trim());
   // 「A か B」の行(例 1: 注文の店員か店長): 1 つのファイルの役割ごとのテストがすべて合格なら rows は 0。例 2(図書の司書か館長): 館長だけが落ち、仕分けがない行は、落ちた役割の題名を出す。
   const roles = path.join(tmp, 'roles');
   makeOk(roles);
@@ -364,6 +380,34 @@ try {
   const r31 = run(round, '結合');
   check('同じ回の行の 1 つがコードの誤りのまま残れば、all-1 の rows と仕分けは 1', code(r31.stdout, 'all-1 の rows') === '1' && code(r31.stdout, '仕分け') === '1' && /TC-002: 同じ回の行の分類が「コードの誤り」のまま/.test(r31.stdout), r31.stdout.trim());
 
+
+  // 結果の JSON(cases/<工程>/テストケース-結果-<番号>.json): 結果の入った行の実施した環境が空なら 1、元の JSON と中身が違えば 1、ファイルがなければ 2。
+  const envEmpty = path.join(tmp, 'env-empty');
+  makeOk(envEmpty);
+  writeResults(envEmpty, '');
+  const re1 = run(envEmpty, '結合');
+  check('結果の入った行の実施した環境が空なら、結果の JSON は 1 で、ID を出す', code(re1.stdout, '結果の JSON') === '1' && /テストケース-結果-2\.json: TC-001: 結果が 合格 なのに、実施した環境が空/.test(re1.stdout), re1.stdout.trim());
+  const envBlank = path.join(tmp, 'env-blank');
+  makeOk(envBlank);
+  const rj = path.join(envBlank, 'cases/結合/テストケース-結果-2.json');
+  const ro = JSON.parse(fs.readFileSync(rj, 'utf8'));
+  ro.テストケース[0].結果 = { ...ro.テストケース[0].結果, 結果: '保留', 実際の結果: [], 判定: '', 実施日: '', 実施者: '', 実施した環境: '  ', 保留の理由: '文言が決まっていない' };
+  fs.writeFileSync(rj, JSON.stringify(ro));
+  const re2 = run(envBlank, '結合');
+  check('保留の行でも、実施した環境が空白だけなら出す', code(re2.stdout, '結果の JSON') === '1' && /TC-001: 結果が 保留 なのに、実施した環境が空/.test(re2.stdout), re2.stdout.trim());
+  const changed = path.join(tmp, 'res-changed');
+  makeOk(changed);
+  const cj = path.join(changed, 'cases/結合/テストケース-結果-2.json');
+  const co = JSON.parse(fs.readFileSync(cj, 'utf8'));
+  co.テストケース[0].確かめること = '書き換えた';
+  fs.writeFileSync(cj, JSON.stringify(co));
+  const re3 = run(changed, '結合');
+  check('結果の欄のほかの中身が元の JSON と違えば、結果の JSON は 1', code(re3.stdout, '結果の JSON') === '1' && /結果の欄のほかの中身が、元のテストケースの JSON と違う/.test(re3.stdout), re3.stdout.trim());
+  const noRes = path.join(tmp, 'res-none');
+  makeOk(noRes);
+  fs.rmSync(path.join(noRes, 'cases/結合/テストケース-結果-2.json'));
+  const re4 = run(noRes, '結合');
+  check('結果の JSON がなければ、結果の JSON は 2', code(re4.stdout, '結果の JSON') === '2' && aborts(re4), re4.stdout.trim());
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -38,7 +38,7 @@ fs.writeFileSync(ref, [
   '| 番号 | 準備の検査 | コマンド | 0 でないときに戻る phase |', '|---|---|---|---|',
   '| 1 | pins | `<確かめ> pins` | phase 7 |',
   '| 3 | doctor | `npm run e2e -- doctor --json` | phase 7 |',
-  "| 6 | 突き合わせ | `<確かめ> table cases/<工程>/突き合わせ.md - '種類=^(一致\\|不一致)$'`、`<確かめ> proposals cases/<工程>/突き合わせ.md \"<元の md>\"` | phase 8 |",
+  "| 6 | 突き合わせ | `<確かめ> table cases/<工程>/突き合わせ.json - '種類=^(一致\\|不一致)$'`、`<確かめ> proposals cases/<工程>/突き合わせ.json \"<元の JSON>\"` | phase 8 |",
   '', '- 表の下の箇条の行。', '',
   '| 番号 | 準備の検査 | コマンド | 0 でないときに戻る phase |', '|---|---|---|---|',
   '| 12 | 準備情報の形 | `<確かめ> info info/準備情報.json` | phase 5 |',
@@ -49,14 +49,14 @@ const run = (args, env = {}) => spawnSync(process.execPath, [script, ...args], {
   env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PREP_CHECKS_REFERENCE: ref, PREP_CHECKS_CHECKER: checker, ...env },
 });
 
-test('工程と元の md を渡して、すべての検査が 0 なら 0 で、最初の表の検査を全件実行し、proposals の注記を集める', () => {
+test('工程と元の JSON を渡して、すべての検査が 0 なら 0 で、最初の表の検査を全件実行し、proposals の注記を集める', () => {
   const r = run([e2e, '結合', '/srv/md.md']);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.process, '結合');
   assert.deepEqual(j.checks.map((c) => c.number), [1, 3, 6]);
   assert.equal(j.checks[2].commands.length, 2);
-  assert.match(j.checks[2].commands[0].command, /cases\/結合\/突き合わせ\.md/);
+  assert.match(j.checks[2].commands[0].command, /cases\/結合\/突き合わせ\.json/);
   assert.deepEqual(j.proposals, ['承認が外れた提案: TC-001(前の承認「する」。元の文か直す案が変わった)']);
   assert.equal(j.allPassed, true);
 });
@@ -74,14 +74,14 @@ test('0 でない検査があれば 3 で、残りの検査も実行し、違反
   assert.equal(j.allPassed, false);
 });
 
-test('工程と元の md を渡さないときは、最初の表の検査を、山かっこを置き換えずに実行し、process を「なし」にする', () => {
+test('工程と元の JSON を渡さないときは、最初の表の検査を、山かっこを置き換えずに実行し、process を「なし」にする', () => {
   const r = run([e2e]);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.process, 'なし');
   // 2 つ目の表の検査を実行しないことを確かめるため
   assert.deepEqual(j.checks.map((c) => c.number), [1, 3, 6]);
-  assert.match(j.checks[2].commands[0].command, /cases\/<工程>\/突き合わせ\.md/);
+  assert.match(j.checks[2].commands[0].command, /cases\/<工程>\/突き合わせ\.json/);
 });
 
 test('確かめのスクリプトが 2 で終わったら、2 で終わり、理由とユーザーが次にすることを出す', () => {

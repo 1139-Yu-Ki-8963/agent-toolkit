@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // 目的: 落ちた実行の output ごとに、落ちたテストだけを実行し直して report を確かめ、--prep のときは準備の検査 4 と 5 を実行し直す(step 3-12、5-13)。--outputs なしの --prep は、準備の検査 4 と 5 だけを実行する
 // 引数: <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける。<e2e のフォルダ> をカレントのフォルダにして実行する)
-// 読むもの: cases/<工程>/仕分け.md、テストデータの計画.md、テストケースの場所.txt が指す元の md、lib/auth.setup.e2e.ts、落ちた実行の report.json
+// 読むもの: cases/<工程>/仕分け.json、テストデータの計画.json、テストケースの場所.json が指す元のテストケースの JSON、lib/auth.setup.e2e.ts、落ちた実行の report.json
 // 書くもの: 実行し直した work/results/ の output、work/logs/rerun-<実行の名前>.txt(秘密の語と鍵の形の文字列を持つ行を除く)。標準出力の最後の行に、output ごとの合否と落ちたままのテストの ID の JSON を出す
 // 終了コード: 0 はすべて合格、1 は落ちたテストがある、2 は呼び出しの誤りか、読むファイルがない(中止する。標準出力の 1 行目に呼び出しの誤りの行を出し、標準エラーに「理由: 」の行と「ユーザーが次にすること: 」の行を出す)
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
-// スクリプトは、`cases/<工程>/仕分け.md` の ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)のテストを、落ちても落ちたままのテストに数えず、前の実行で落ちたテストがすべてその ID の output は、実行せずに合格にする。
+// スクリプトは、`cases/<工程>/仕分け.json` の ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)のテストを、落ちても落ちたままのテストに数えず、前の実行で落ちたテストがすべてその ID の output は、実行せずに合格にする。
 // ── 確かめる中身の終わり ──
-// cases/<工程>/仕分け.md で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
+// cases/<工程>/仕分け.json で、ID ごとの最後の行の分類がアプリの不具合か保留(…)のテストは、落ちても落ちたままのテストに数えない。
 // 実行の出力は、秘密の語と鍵の形の文字列を持つ行を除いて work/logs/rerun-<実行の名前>.txt に書く。標準出力の最後の行は、output ごとの合否と落ちたままのテストの ID の JSON とする。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { e2ePath } from './e2e-layout.mjs';
+import { caseJsonPath, placeFile, planFile, sortFile, loadCaseFile, caseTable, planTable, sortTable } from './test-cases.mjs';
 
 const [stage, ...rest] = process.argv.slice(2);
 // 中止するときは、呼び出しの誤りの行を標準出力に出し、理由とユーザーが次にすることの 2 行を標準エラーに出す。
@@ -23,7 +24,7 @@ const stop = (m) => {
   const cwd = process.cwd();
   const toDo = [];
   if (outputs.length > 0 || !prep) toDo.push('実行の結果の要約の output のパス');
-  if (prep || outputs.length === 0) toDo.push(`\`${path.join(cwd, 'package.json')}\` の scripts に \`e2e\` と \`prep:check\` があるかと、テストデータの計画、場所のファイルが指す元の md、\`${path.join(cwd, 'lib', 'auth.setup.e2e.ts')}\` があるか`);
+  if (prep || outputs.length === 0) toDo.push(`\`${path.join(cwd, 'package.json')}\` の scripts に \`e2e\` と \`prep:check\` があるかと、テストデータの計画、場所のファイルが指す元のテストケースの JSON、\`${path.join(cwd, 'lib', 'auth.setup.e2e.ts')}\` があるか`);
   console.error(`理由: 実行し直しのスクリプトの呼び出しが誤っているか、読むファイルがない(${m})。`);
   console.error(`ユーザーが次にすること: ${toDo.join('と、')}を確かめてから、もう一度依頼する。`);
   process.exit(2);
@@ -53,8 +54,8 @@ for (const o of outputs) {
   if (!o.startsWith(RESULTS_DIR) || o.length === RESULTS_DIR.length || /\s/.test(o) || o.split('/').includes('..')) stop(`output が work/results/ の下のパスでない: ${o}`);
   if (!fs.existsSync(`${o}/report.json`)) stop(`落ちたテストを選ぶ report.json がない: ${o}/report.json`);
 }
-// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
-// 元の md は読むだけで、書き換えない。
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの JSON のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.json の欄「テストケースの JSON」)とする。
+// 元のテストケースの JSON は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のパスの末尾の / を外し、後ろに「/<ファイルの名前>」をつないで使う。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
@@ -63,30 +64,12 @@ const LOGS = e2ePath('.', 'work/logs/**');
 const AUTH_SETUP = e2ePath('.', 'lib/auth.setup.e2e.ts');
 const SETUP_REPORT = path.join(RESULTS, 'setup', 'report.json');
 const PREP_REPORT = path.join(RESULTS, 'prep', 'report.json');
-const planPath = `${CASES}/テストデータの計画.md`;
-const PLACE = `${CASES}/テストケースの場所.txt`;
+const planPath = planFile('.', stage);
+const PLACE = placeFile('.', stage);
 // 場所のファイルがないときは、場所のファイルのパスのままにし、--prep のときに次の行で、読むファイルがないとして止める。
-const mdPath = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
+let mdPath = PLACE;
+try { mdPath = caseJsonPath('.', stage); } catch { mdPath = PLACE; }
 if (prep) for (const p of [planPath, mdPath, AUTH_SETUP]) if (!fs.existsSync(p)) stop(`読むファイルがない: ${p}`);
-
-// md の最初の表(コードの囲みの外)の、列の名前と行を取り出す。
-function firstTable(file) {
-  // 行末の CR を除いて行に分け、Windows の改行の md も同じに読む。
-  const lines = read(file).split(/\r?\n/);
-  // 前に \ がある | は区切りにせず、セルの中のエスケープした | で列がずれないようにする。
-  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-  let fence = false;
-  for (let i = 0; i < lines.length; i++) {
-    // コードの囲みの始めと終わりの行で、囲みの中かを切り替え、囲みの中の表を読まない。
-    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
-    // 次の行が区切りの行(|、-、:、空白だけの行)の、| で始まる行だけを、表の見出しの行とする。
-    if (fence || !lines[i].trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) continue;
-    const rows = [];
-    for (let k = i + 2; k < lines.length && lines[k].trim().startsWith('|'); k++) rows.push(cells(lines[k]));
-    return { cols: cells(lines[i]), rows };
-  }
-  return stop(`${file} に表がない`);
-}
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
 function npm(args) {
@@ -141,12 +124,13 @@ function report(file, rep, except = new Set()) {
 }
 // 仕分けの表の、ID ごとの同じ回の行(最後の行と、最後の行の原因が「役割 <役割>: 」で始まるときは、その直前に続く、原因が「役割 」で始まる違う役割の同じ ID の行)の
 // 分類のすべてが、アプリの不具合か保留(…)の ID を集める。
-const sortPath = `${CASES}/仕分け.md`;
-const sort = firstTable(sortPath);
+const sortPath = sortFile('.', stage);
+let sort;
+try { sort = sortTable('.', stage); } catch (e) { stop(e.message); }
 const sid = sort.cols.indexOf('ID');
 const scl = sort.cols.indexOf('分類');
 const swhy = sort.cols.indexOf('原因');
-if (sid < 0 || scl < 0) stop(`${sortPath} の最初の表に、列「ID」か「分類」がない`);
+if (sort.rows.some((r) => r[sid] === '' || r[scl] === '')) stop(`${sortPath} の行に、欄「ID」か「分類」がない`);
 // 同じ回の、役割ごとの行を見分けるため、原因の頭の「役割 <役割>: 」から役割を取り出す。
 const roleOf = (r) => (swhy < 0 ? undefined : String(r[swhy] ?? '').match(/^役割 ([^:]+):/)?.[1]);
 const roundOf = (id) => {
@@ -166,18 +150,19 @@ if (prep) {
   const failedIds = [];
   // 準備の検査 4 setup: setup と、保存したログインの状態を戻すテストが合格する。
   violations.push(...report(SETUP_REPORT, run('setup', SETUP_REPORT, ['run', 'e2e', '--', 'run', AUTH_SETUP, '--output', path.join(RESULTS, 'setup')])));
-  // 準備の検査 5 計画と prep: 計画の ID がテストケースの md と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
-  const planT = firstTable(planPath);
-  const md = firstTable(mdPath);
-  if (md.cols.indexOf('ID') < 0) stop(`${mdPath} の最初の表に、列「ID」がない`);
-  const mdIds = md.rows.map((r) => r[md.cols.indexOf('ID')]);
+  // 準備の検査 5 計画と prep: 計画の ID がテストケースの JSON と 1 行ずつ同じで、4 つの列が空でなく、作るデータが「なし」でない行ごとの群「[準備] <工程>-<ID>」が合格する。
+  let planT;
+  try { planT = planTable('.', stage); } catch (e) { stop(e.message); }
+  const loaded = loadCaseFile(mdPath);
+  if (loaded.errors.length > 0) stop(`${mdPath} がスキーマの形を満たさない(${loaded.errors[0]})`);
+  const mdIds = caseTable(loaded.obj).rows.map((r) => r[0]);
   // 準備の検査 5 が読む計画の 5 つの列の位置を探す。
   const c = Object.fromEntries(['ID', '作るデータ', '消し方', '読むデータ', 'fixture'].map((n) => [n, planT.cols.indexOf(n)]));
   for (const [n, i] of Object.entries(c)) if (i < 0) violations.push(`${planPath}: 列「${n}」がない`);
   const planIds = c.ID < 0 ? [] : planT.rows.map((r) => r[c.ID]);
-  // 計画の ID がテストケースの md と 1 行ずつ同じかを確かめるため、ID ごとの計画の行の数が 1 でなければ違反にする。
+  // 計画の ID がテストケースの JSON と 1 行ずつ同じかを確かめるため、ID ごとの計画の行の数が 1 でなければ違反にする。
   for (const id of mdIds) { const n = planIds.filter((x) => x === id).length; if (n !== 1) violations.push(`${planPath}: ${id} の行が ${n} 行ある(1 行のはず)`); }
-  for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの md にない行`);
+  for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの JSON にない行`);
   for (const r of planT.rows) for (const n of ['作るデータ', '消し方', '読むデータ', 'fixture']) if (c[n] >= 0 && !(r[c[n]] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「${n}」が空`);
   const prepRep = run('prep', PREP_REPORT, ['run', 'prep:check']);
   violations.push(...report(PREP_REPORT, prepRep));

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 目的: 終わりの条件 10 本(all-1 の report と rows、all-2 の report と rows、single の report と rows、仕分けの表、静的な確かめ、秘密の値、試しのファイルの置き場)を確かめる(step 7-1)
+// 目的: 終わりの条件 11 本(all-1 の report と rows、all-2 の report と rows、single の report と rows、仕分けの表、静的な確かめ、秘密の値、結果の JSON、試しのファイルの置き場)を確かめる(step 7-1)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
-// 読むもの: cases/<工程>/ のテストのファイル、仕分け.md、突き合わせ.md、テストケースの場所.txt が指す元の md、work/results/ の report.json、secrets/users.env と secrets/generated.env(値は出さない)、info/、lib/、reports/、e2e.config.ts
+// 読むもの: cases/<工程>/ のテストのファイル、仕分け.json、突き合わせ.json、テストケースの場所.json が指す元のテストケースの JSON、work/results/ の report.json、secrets/users.env と secrets/generated.env(値は出さない)、info/、lib/、reports/、e2e.config.ts
 // 書くもの: なし(条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を標準出力に、呼び出しの誤りを標準エラーに出す。終了コードが 0 でないときは、標準エラーに「理由: 」の行(終了コードが 0 でなかった条件の名前の一覧を持つ)と「ユーザーが次にすること: 」の行を出す。秘密の値は出さない)
 // 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない。0 でないときは中止する
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // report と rows の条件は、仕分けの ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)のテストが落ちていることを、違反にしない。
 // rows の条件は、実行しない行(提案の根拠で決まる行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行)にテストのファイルと実行した結果がないことを違反にせず、実行しない行のテストのファイルがあることを違反にする。
-// 秘密の値の条件は、準備の検査 9 と同じ範囲(`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/`)で、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは終了コード 2)の利用者の `_ID` と `_PASSWORD` の 6 文字以上の値を、元の md のほか(実のパスで比べて外す)から探し、2 つのファイルが利用者ごとの 3 行の形に合い、同じ `<名前>` が 2 つのファイルの両方にないことも見る。
-// 元の md が字のまま書いたパスワードも、テストのファイルや結果のファイルに写っていれば違反にする。
+// 秘密の値の条件は、準備の検査 9 と同じ範囲(`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/`)で、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは終了コード 2)の利用者の `_ID` と `_PASSWORD` の 6 文字以上の値を、元のテストケースの JSON のほか(実のパスで比べて外す)から探し、2 つのファイルが利用者ごとの 3 行の形に合い、同じ `<名前>` が 2 つのファイルの両方にないことも見る。
+// 元のテストケースの JSON が字のまま書いたパスワードも、テストのファイルや結果のファイルに写っていれば違反にする。
 // 値は出さない。
 // 仕分けの表の条件は、分類と直したかの値の組と、4 点の点検と判定(はいの数/人数)の値の形と、アプリの不具合の行が 4 点とも通り、はいが多数であることと、保留の行が 4 点とも通ること(根拠が「テストケースが役割か所属を決めていない」で始まる同じ ID の提案を持つ保留(テストケースの修正の提案)の行は、1 点目が外れてもよい)と、判定が同数(はいの数の 2 倍が人数か、人数が 2 より少ない)の行が、保留(テストケースの修正の提案)で、根拠が「判定が割れたまま」で始まる同じ ID の提案を持つことと、保留(テストケースの修正の提案)の行が突き合わせの表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つことと、突き合わせの表「テストケースの修正の提案」に承認が「する」の行がないこと(rows の条件で出す)と、提案の表のすべての行が元の文と直す案を持つことと、4 点目が外れた行が変える前と後の確かめる文を持つことと、変える前と後の確かめる文の形と、確かめる文を変えた行がコードの誤りで 4 点目が外れ、番号がテストケースの期待結果の番号にあり、変えた後の文がその番号の期待結果の「」の値をすべて持ち、変えた後の文が今のテストのファイルにあり変える前の文がないことと、同じ回の行の分類がコードの誤り、準備の不足、時々落ちるのまま落ちているテストがないことを確かめる。
 // ── 確かめる中身の終わり ──
@@ -20,6 +20,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { maskText } from './read-masked.mjs';
 import { e2ePath } from './e2e-layout.mjs';
+import { validateSort } from './check-sort-record-json.mjs';
+import { caseJsonPath, loadCaseFile, caseTable, sortTable, matchTables, placeFile, sortFile, matchFile, validate, heldRows } from './test-cases.mjs';
 
 const [stage] = process.argv.slice(2);
 // 中止するときに、理由とユーザーが次にすることの 2 行を標準エラーに出す。
@@ -28,16 +30,17 @@ function abortLines(why) {
   console.error('ユーザーが次にすること: スクリプトの出力の違反の行を見て、テストのファイルかテスト準備の一式を直してから、もう一度依頼する。');
 }
 if (!stage) { console.error('呼び出しの誤り: check-end-conditions.mjs <工程>'); abortLines('終わりの条件のスクリプトの呼び出しが誤っている(引数に工程がない)'); process.exit(2); }
-// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.txt)の 1 行目とする。
-// 元の md は読むだけで、書き換えない。
+// 工程ごとのファイルは cases/<工程>/ に置く。元のテストケースの md のパスは、setting-up-e2e-test-data が書いた場所のファイル(cases/<工程>/テストケースの場所.json の欄「テストケースの JSON」)とする。
+// 元のテストケースの JSON は読むだけで、書き換えない。
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のフォルダのパスは末尾に / を持つので、ファイルの名前を / でつなぐために末尾の / を外す。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 const RESULTS = e2ePath('.', 'work/results/**');
-const PLACE = `${CASES}/テストケースの場所.txt`;
-const MD = fs.existsSync(PLACE) ? fs.readFileSync(PLACE, 'utf8').split('\n')[0].trim() : PLACE;
-const SORT = `${CASES}/仕分け.md`;
-const MATCH = `${CASES}/突き合わせ.md`;
+const PLACE = placeFile('.', stage);
+let MD = PLACE;
+try { MD = caseJsonPath('.', stage); } catch { MD = PLACE; }
+const SORT = sortFile('.', stage);
+const MATCH = matchFile('.', stage);
 const PROPOSAL = 'テストケースの修正の提案';
 // 実行しない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
@@ -67,40 +70,22 @@ function walk(roots) {
   return out;
 }
 
-// md の表を、直前の見出しの文とともに取り出す。コードの囲みの中は読まない。
-function tables(text) {
-  const lines = text.split('\n');
-  const out = [];
-  let head = '';
-  let fence = false;
-  // 確かめる文の中の縦棒(\|)を、セルの区切りと見ないため。
-  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    // コードの囲みの中の表を数えないため、囲みの始まりと終わりの行で、囲みの中かを切り替える。
-    if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
-    if (fence) continue;
-    // 表がどの節のものかを知るため、見出しの文を次の表に付ける。
-    const h = l.match(/^#{1,6}\s+(.*)$/);
-    if (h) { head = h[1].trim(); continue; }
-    // 表の始まりを、次の行が区切りの行(縦棒、横棒、コロンだけの行)であることで見分けるため。
-    if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
-      const t = { head, cols: cells(l), rows: [] };
-      // 列の名前の行と区切りの行を飛ばし、本体の行から読むため。
-      i += 2;
-      while (i < lines.length && lines[i].trim().startsWith('|')) { t.rows.push(cells(lines[i])); i++; }
-      // 外の繰り返しが i を 1 つ進めるので、表の次の行を読み飛ばさないため。
-      i--;
-      out.push(t);
-    }
-  }
-  return out;
-}
-// ファイルの最初の表を返す。
+// 表の形の値({ head, cols, rows })を返す。MD は元のテストケースの JSON、SORT は 仕分け.json、MATCH は 突き合わせ.json の行の表から作る。読めないときは Unreadable を投げる。
 function firstTable(file) {
-  const t = tables(read(file))[0];
-  if (!t) throw new Unreadable(`${file} に表がない`);
-  return t;
+  try {
+    if (file === MD) {
+      const { obj, errors: bad } = loadCaseFile(MD);
+      if (bad.length > 0) throw new Error(`${MD} がスキーマの形を満たさない(${bad[0]})`);
+      return caseTable(obj);
+    }
+    if (file === SORT) return sortTable('.', stage);
+    if (file === MATCH) return matchTables('.', stage)[0];
+  } catch (e) { throw new Unreadable(e.message); }
+  throw new Unreadable(`読めない: ${file}`);
+}
+// 提案の表(突き合わせ.json の欄「テストケースの修正の提案」)を返す。読めないときは Unreadable を投げる。
+function proposalTable() {
+  try { return matchTables('.', stage)[1]; } catch (e) { throw new Unreadable(e.message); }
 }
 function col(t, name) {
   const c = t.cols.indexOf(name);
@@ -111,7 +96,7 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 // 表の行を、列の名前を鍵にした組にする。
 const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
-// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs、render-results-html.mjs に、ここから rolesOf までを同じ形で写す。──
+// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs に、ここから rolesOf までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
@@ -201,7 +186,7 @@ const PASSED = '操作する人 通った、事前データと場面 通った�
 // 仕分けを読めないときは空を返す(仕分けの条件が 2 を出す)。
 function lastClass() {
   let t;
-  try { t = tables(fs.readFileSync(SORT, 'utf8'))[0]; } catch { return new Map(); }
+  try { t = sortTable('.', stage); } catch { return new Map(); }
   const id = t ? t.cols.indexOf('ID') : -1;
   const c = t ? t.cols.indexOf('分類') : -1;
   const why = t ? t.cols.indexOf('原因') : -1;
@@ -269,16 +254,16 @@ function checkRows(reports) {
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`${CASES}/${f}: テストケースの md にない行のファイル`); }
 }
 // 実行しない行の ID を返す。実行しない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、
-// 元の md の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson)とする。
-// このスキルは、提案を元の md にもほかのファイルにも入れないので、提案の承認の値にかかわらず実行しない。承認が「する」の提案は、step 2-6 で中止するので、ここでは違反として出す。
-// 突き合わせか提案の表がないときは、元の md から決めた行だけを返す(仕分けの条件が 2 を出す)。
+// 元のテストケースの JSON の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson)とする。
+// このスキルは、提案を元のテストケースの JSON にもほかのファイルにも入れないので、提案の承認の値にかかわらず実行しない。承認が「する」の提案は、step 2-6 で中止するので、ここでは違反として出す。
+// 突き合わせか提案の表がないときは、元のテストケースの JSON から決めた行だけを返す(仕分けの条件が 2 を出す)。
 function notRunIds() {
   const out = new Set(objs(firstTable(MD)).filter((x) => undecidedPerson(x['前提条件'])).map((x) => x.ID));
   let p;
-  try { p = tables(fs.readFileSync(MATCH, 'utf8')).find((x) => x.head === PROPOSAL); } catch { return out; }
+  try { p = proposalTable(); } catch { return out; }
   if (!p) return out;
   for (const x of objs(p)) {
-    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元の md を直して承認し、setting-up-e2e-test-data から実行し直す)`);
+    if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元のテストケースの JSON を直して承認し、setting-up-e2e-test-data から実行し直す)`);
     if (NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) out.add(x.ID);
   }
   return out;
@@ -291,30 +276,6 @@ function singleReports() {
   return dirs.map((d) => path.join(RESULTS, 'single', d, 'report.json'));
 }
 
-// ── 保留の行の確かめ。check-end-conditions.mjs と write-results-md.mjs に、ここから heldRows までを同じ形で写す。──
-// 引数: t は仕分けの最初の表、p は表「テストケースの修正の提案」(どれも { cols, rows })。sortName と matchName は、違反の行に出す仕分けと突き合わせのファイルの名前。
-// 保留の行は 4 点とも通る(役割か所属を決めていない提案を持つ保留(テストケースの修正の提案)の行だけは、1 点目が外れてもよい)。
-// 保留(テストケースの修正の提案)の行は、表「テストケースの修正の提案」の列「ID」に同じ ID の行を持つ。列がないときは、その確かめをしない(列の抜けは呼ぶ側が出す)。
-// 戻り値: 違反の行の配列。
-function heldRows(t, p, sortName, matchName) {
-  const ALL_PASSED = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
-  const NO_ROLE = 'テストケースが役割か所属を決めていない';
-  // 列の並びによらずに読むため、列の名前で位置を引く。
-  const [idc, cls, four] = ['ID', '分類', '4 点の点検'].map((n) => t.cols.indexOf(n));
-  const [pid, why] = ['ID', '根拠'].map((n) => p.cols.indexOf(n));
-  const out = [];
-  for (const r of t.rows) {
-    const id = idc >= 0 ? r[idc] ?? '' : '';
-    const v = cls >= 0 ? r[cls] ?? '' : '';
-    const held = v === '保留(テストケースの修正の提案)';
-    const role = pid >= 0 && why >= 0 && p.rows.some((x) => x[pid] === id && String(x[why] ?? '').startsWith(NO_ROLE));
-    // 点検を通っていない行を保留にして結果を決めないため。役割か所属を決めていない提案を持つ行だけは、1 点目が外れてもよい。
-    if (v.startsWith('保留(') && four >= 0 && r[four] !== ALL_PASSED && !(held && /^操作する人 外れた、/.test(r[four] ?? '') && role)) out.push(`${sortName}: ${id}: 分類が「${v}」で、4 点の点検が「${r[four]}」`);
-    if (held && pid >= 0 && !p.rows.some((x) => x[pid] === id)) out.push(`${sortName}: ${id}: 分類が保留(テストケースの修正の提案)で、${matchName} の表「テストケースの修正の提案」にこの ID の行がない`);
-  }
-  return out;
-}
-// ── 保留の行の確かめ、ここまで ──
 
 const ALL1 = [path.join(RESULTS, 'all-1', 'report.json')];
 const ALL2 = [path.join(RESULTS, 'all-2', 'report.json')];
@@ -328,6 +289,8 @@ const CONDITIONS = [
   // 仕分けの最初の表が、0 行か、すべての行が決まった分類と直したかを持ち、
   // ID ごとの最後の行が、コードの誤り、準備の不足、時々落ちるのまま、全行の実行か 1 ファイルずつの実行で落ちていない。
   ['仕分け', () => {
+    // 仕分け.json の形(欄の抜け、決まった欄の外の欄、空の値、決まった値の外の値)を、検査のスクリプトの関数で確かめる。
+    validateSort(readJson(SORT)).forEach((m) => fail(`${SORT}: ${m}`));
     const t = firstTable(SORT);
     // 仕分けの雛形の列を持つかを見るため。
     for (const c of ['落ちた実行', '原因', '根拠', '直したファイル']) col(t, c);
@@ -338,8 +301,7 @@ const CONDITIONS = [
     const vote = col(t, '判定(はいの数/人数)');
     const before = col(t, '変える前の確かめる文');
     const after = col(t, '変えた後の確かめる文');
-    const p = tables(read(MATCH)).find((x) => x.head === PROPOSAL);
-    if (!p) throw new Unreadable(`${MATCH} に、見出し「${PROPOSAL}」の下の表がない`);
+    const p = proposalTable();
     const pid = col(p, 'ID');
     const why = p.cols.indexOf('根拠');
     // 提案の表の行は、元の文と直す案を持つ。
@@ -347,7 +309,7 @@ const CONDITIONS = [
     for (const x of p.rows) if (pf >= 0 && pt >= 0 && (!(x[pf] ?? '').trim() || !(x[pt] ?? '').trim())) fail(`${MATCH}: 表「${PROPOSAL}」の ${pid >= 0 ? x[pid] : '?'} の行の、元の文か直す案が空`);
     const md = firstTable(MD);
     const lastChange = new Map();
-    // 保留の行の確かめ(step 6-1 の write-results-md.mjs も同じ heldRows で確かめる)。
+    // 保留の行の確かめ(step 6-1 の build-results-json.mjs も同じ heldRows で確かめる)。
     heldRows(t, p, SORT, MATCH).forEach(fail);
     for (const r of t.rows) {
       const id = idc >= 0 ? r[idc] ?? '' : '';
@@ -419,15 +381,15 @@ const CONDITIONS = [
     if (r.status !== 0) for (const l of out) fail(l);
   }],
   // secrets/ の 2 つのファイルが secretProblems の形に合い(同じ <名前> が 2 つのファイルの両方にないことを含む)、利用者の _ID と _PASSWORD の 6 文字以上の値が、
-  // 元の md のほかの、info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ のファイルにない(準備の検査 9 と同じ範囲を探す。元の md が字のまま書いたパスワードも、
-  // テストのファイルや結果のファイルに写っていれば見つける)。元の md は、実のパスで比べて探す先から外す。
+  // 元のテストケースの JSON のほかの、info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ のファイルにない(準備の検査 9 と同じ範囲を探す。元のテストケースの JSON が字のまま書いたパスワードも、
+  // テストのファイルや結果のファイルに写っていれば見つける)。元のテストケースの JSON は、実のパスで比べて探す先から外す。
   // 値は出さず、ファイルの名前と種類の数と利用者の <名前> だけを出す。secrets/ のファイルを読めないときは、読めない理由の符号を持つ誤りを投げる(終了コード 2。準備の検査 9 と同じ)。
   ['秘密の値', () => {
     const sec = readSecrets();
     secretProblems(sec).forEach(fail);
     // 短い値が普通の字に当たる誤りを避けるため、6 文字以上の値だけを探す。
     const vals = secretEntries(sec);
-    // 元の md と探す先のファイルを、置き場の書き方によらず比べるため。
+    // 元のテストケースの JSON と探す先のファイルを、置き場の書き方によらず比べるため。
     const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
     const given = real(MD);
     for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', 'work/.e2e/try-files']).filter((x) => real(x) !== given)) {
@@ -437,6 +399,20 @@ const CONDITIONS = [
       // 出すパスの区切りを、OS によらず / にそろえるため。
       if (n > 0) fail(`${f.split(path.sep).join('/')}: 秘密の値が ${n} 種類ある`);
     }
+  }],
+  // 結果を入れたテストケースの JSON(cases/<工程>/テストケース-結果-<番号>.json の最も大きい番号)が、スキーマの形を満たし、行の中身が元のテストケースの JSON と、結果の欄のほかは同じで、
+  // 結果の入った行(合格、不合格、保留)の実施した環境が空でない。
+  ['結果の JSON', () => {
+    const names = list(CASES).map((n) => n.match(/^テストケース-結果-(\d+)\.json$/)).filter(Boolean).sort((a, b) => Number(a[1]) - Number(b[1]));
+    if (names.length === 0) throw new Unreadable(`${CASES}/テストケース-結果-<番号>.json がない`);
+    const file = `${CASES}/${names.at(-1)[0]}`;
+    const res = readJson(file);
+    validate(res).forEach((m) => fail(`${file}: ${m}`));
+    const orig = loadCaseFile(MD);
+    if (orig.errors.length > 0) throw new Unreadable(`${MD} がスキーマの形を満たさない(${orig.errors[0]})`);
+    const strip = (o) => JSON.stringify({ ...o, テストケース: (o.テストケース ?? []).map((c) => ({ ...c, 結果: undefined })) });
+    if (strip(res) !== strip(orig.obj)) fail(`${file}: 結果の欄のほかの中身が、元のテストケースの JSON と違う`);
+    for (const c of res.テストケース ?? []) if (c?.結果?.結果 !== '実行前' && String(c?.結果?.実施した環境 ?? '').trim() === '') fail(`${file}: ${c.ID}: 結果が ${c?.結果?.結果} なのに、実施した環境が空`);
   }],
   // 試しのファイルの置き場がない。
   ['試しのファイル', () => { if (fs.existsSync('work/.e2e/try-files')) fail('work/.e2e/try-files が残っている'); }],

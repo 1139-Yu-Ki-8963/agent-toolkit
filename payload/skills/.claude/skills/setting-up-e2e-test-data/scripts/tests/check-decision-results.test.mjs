@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-decision-results.mjs が、このスキルが使う 9 の結果の JSON の形(元の md を渡す呼び出し)、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
+// 目的: check-decision-results.mjs が、このスキルが使う 9 の結果の JSON の形(元の JSON を渡す呼び出し)、根拠の引用、件数、食い違いの外れを、終了コード 1 と標準エラーで返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-decision-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,13 +11,16 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SHAPES, UNDECIDED } from '../check-decision-results.mjs';
+import { validCases } from './fixtures-json.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-decision-results.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'decision-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); return p; };
+// 元のテストケースの JSON は、表の字で書いた見本から、決まった形の JSON にして書く
+const wj = (p, table) => w(p, JSON.stringify(validCases(table), null, 2));
 const repo = path.join(tmp, 'app');
-const md = w(path.join(tmp, 'cases.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | a |\n| TC-002 | b |\n');
+const md = wj(path.join(tmp, 'cases.json'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | a |\n| TC-002 | b |\n');
 w(path.join(repo, 'README.md'), '# app\n');
 w(path.join(repo, 'src', 'a.ts'), 'export const label = "確定";\n');
 w(path.join(repo, 'e2e', 'e2e.config.ts'), "web({ locale: 'ja-JP' })\n");
@@ -28,7 +31,7 @@ const run = (kind, obj, withMd = true) => {
 };
 const ev = { file: 'src/a.ts', line: 1, quote: 'label' };
 
-const surveyOk = () => ({ 工程: '結合', '元の md の絶対パス': md, 場所のファイルのパス: path.join(repo, 'e2e', 'cases', '結合', 'テストケースの場所.txt'), 標準の文書: ['README.md'], 読まなかった範囲: [] });
+const surveyOk = () => ({ 工程: '結合', '元の JSON の絶対パス': md, 場所のファイルのパス: path.join(repo, 'e2e', 'cases', '結合', 'テストケースの場所.json'), 標準の文書: ['README.md'], 読まなかった範囲: [] });
 
 test('survey: リポジトリの直下の標準の文書がすべて挙がっていれば合格し、挙がっていないと外れる', () => {
   assert.equal(run('survey', surveyOk(), false).status, 0);
@@ -37,9 +40,9 @@ test('survey: リポジトリの直下の標準の文書がすべて挙がって
   assert.match(r.stderr, /標準の文書が、リポジトリの直下にあるファイル/);
 });
 
-test('survey: 場所のファイルのパスが決まった形でないときと、元の md の絶対パスがないときと、工程が空のときに外れる', () => {
+test('survey: 場所のファイルのパスが決まった形でないときと、元の JSON の絶対パスがないときと、工程が空のときに外れる', () => {
   assert.equal(run('survey', { ...surveyOk(), 場所のファイルのパス: '/x' }, false).status, 1);
-  assert.match(run('survey', { ...surveyOk(), '元の md の絶対パス': 'なし' }, false).stderr, /元の md の絶対パスが、絶対パスでないか、ファイルがない/);
+  assert.match(run('survey', { ...surveyOk(), '元の JSON の絶対パス': 'なし' }, false).stderr, /元の JSON の絶対パスが、絶対パスでないか、ファイルがない/);
   assert.match(run('survey', { ...surveyOk(), 工程: '' }, false).stderr, /工程が空/);
 });
 
@@ -47,7 +50,7 @@ const row = (ID, 作るデータ = 'なし') => (作るデータ === 'なし'
   ? { ID, 作るデータ, 作るとき: 'なし', 消すとき: 'なし', 消し方: 'なし', 読むデータ: 'なし', fixture: 'なし' }
   : { ID, 作るデータ, 作るとき: 'テストの前', 消すとき: 'テストのあと', 消し方: '名前の頭で消す', 読むデータ: '件数', fixture: 'f', 根拠: ev });
 
-test('plan: ID が元の md と同じで、根拠の引用が行にあれば合格し、引用が違うと外れる', () => {
+test('plan: ID が元の JSON と同じで、根拠の引用が行にあれば合格し、引用が違うと外れる', () => {
   assert.equal(run('plan', { 行: [row('TC-001'), row('TC-002', '会員')] }).status, 0);
   const bad = run('plan', { 行: [row('TC-001'), { ...row('TC-002', '会員'), 根拠: { ...ev, quote: '存在しない字' } }] });
   assert.equal(bad.status, 1);
@@ -87,7 +90,7 @@ test('draft: 不一致は根拠とアプリの実際が要り、値を決めて�
   assert.equal(run('draft', tried).status, 1);
 });
 
-const matchMd = w(path.join(tmp, 'match.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | 会員の名前: 仮-1 |\n| TC-002 | データ: 出荷前の注文が 1 件ある。 |\n');
+const matchMd = wj(path.join(tmp, 'match.json'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | 会員の名前: 仮-1 |\n| TC-002 | データ: 出荷前の注文が 1 件ある。 |\n');
 const runMatch = (obj) => spawnSync(process.execPath, [script, 'matching', repo, w(path.join(tmp, `m-${Math.random()}.json`), JSON.stringify(obj)), matchMd], { encoding: 'utf8' });
 const matchOk = () => ({
   行: [
@@ -95,42 +98,42 @@ const matchOk = () => ({
     { ID: 'TC-002', 種類: '一致、不一致', 扱い: '期待結果のまま書く', アプリの実際: '出荷済みと出る', 不具合の候補: 'いいえ', つながり: '合わない', 根拠: '試し-TC-002' },
   ],
   提案: [
-    { ID: 'TC-001', 元の文: '会員の名前: 仮-1', 直す案: '会員の名前: <決める値: 登録する会員の名前>', 根拠: 'テストケースが値を決めていない(仮-1)。決める値がない', 承認: '' },
-    { ID: 'TC-002', 元の文: 'データ: 出荷前の注文が 1 件ある。', 直す案: 'データ: 出荷済みの注文が 1 件ある。', 根拠: '判定者 1、2: docs/x.md:1', 承認: '' },
+    { ID: 'TC-001', 元の文: '会員の名前: 仮-1', 直す案: '会員の名前: <決める値: 登録する会員の名前>', 根拠: 'テストケースが値を決めていない(仮-1)。決める値がない' },
+    { ID: 'TC-002', 元の文: 'データ: 出荷前の注文が 1 件ある。', 直す案: 'データ: 出荷済みの注文が 1 件ある。', 根拠: '判定者 1、2: docs/x.md:1', 承認: '未承認' },
   ],
 });
 
-test('matching: 行の ID と列の選択肢が合い、提案の元の文が元の md にあれば合格する', () => {
+test('matching: 行の ID と列の選択肢が合い、提案の元の文が元の JSON にあれば合格する', () => {
   assert.equal(runMatch(matchOk()).status, 0);
 });
 
-test('matching: md にない元の文、空でない承認、提案のない合わない行と値を決めていない行、選択肢にない種類で外れる', () => {
+test('matching: JSON にない元の文、未承認でない承認、提案のない合わない行と値を決めていない行、選択肢にない種類で外れる', () => {
   const notInMd = matchOk(); notInMd.提案[1].元の文 = 'データ: ない文。';
   const approved = matchOk(); approved.提案[0].承認 = 'する';
   const noLinkProposal = matchOk(); noLinkProposal.提案 = [noLinkProposal.提案[0]];
   const noValueProposal = matchOk(); noValueProposal.提案 = [noValueProposal.提案[1]];
   const badKind = matchOk(); badKind.行[0].種類 = '似ている';
   const badOrder = matchOk(); badOrder.行.reverse();
-  for (const [bad, re] of [[notInMd, /元の文が元の md にない/], [approved, /承認が空の字でない/], [noLinkProposal, /つながりが「合わない」なのに/], [noValueProposal, /種類が「値を決めていない」なのに/], [badKind, /種類が、/], [badOrder, /行の ID が/]]) {
+  for (const [bad, re] of [[notInMd, /元の文が元の JSON にない/], [approved, /承認が「未承認」でも欄の省略でもない/], [noLinkProposal, /つながりが「合わない」なのに/], [noValueProposal, /種類が「値を決めていない」なのに/], [badKind, /種類が、/], [badOrder, /行の ID が/]]) {
     const r = runMatch(bad);
     assert.equal(r.status, 1);
     assert.match(r.stderr, re);
   }
 });
 
-const needsMd = w(path.join(tmp, 'needs.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
+const needsMd = wj(path.join(tmp, 'needs.json'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
 const runNeeds = (obj) => spawnSync(process.execPath, [script, 'needs', repo, w(path.join(tmp, `n-${Math.random()}.json`), JSON.stringify(obj)), needsMd], { encoding: 'utf8' });
 const needsOk = {
   利用者: [{ 呼び名: '北店の店員', 役割: '店員', 所属: '北店', ID: ['TC-001'], 作らない: false }, { 呼び名: '倉庫係か仮-1', 役割: '倉庫係', 所属: 'なし', ID: ['TC-002'], 作らない: true }],
   データ: [{ 文: '注文が 1 件ある', ID: ['TC-001'], 作らない: false }],
-  役割か所属を決めていない行: [{ ID: 'TC-001', 元の文: 'だれ: 北店の店員。', 直す案: 'だれ: 北店の店長。', 根拠: 'テストケースが役割か所属を決めていない。docs/x.md:1' }],
+  役割か所属を決めていない行: [{ ID: 'TC-001', 元の文: '北店の店員', 直す案: '北店の店長', 根拠: 'テストケースが役割か所属を決めていない。docs/x.md:1' }],
 };
 
-test('needs: 呼び名と文が元の md にあり、ID が元の md の ID で、仮-番号の組だけが作らないなら合格する', () => {
+test('needs: 呼び名と文が元の JSON にあり、ID が元の JSON の ID で、仮-番号の組だけが作らないなら合格する', () => {
   assert.equal(runNeeds(needsOk).status, 0, runNeeds(needsOk).stderr);
 });
 
-test('needs: md にない呼び名、呼び名の外の役割、ない ID、仮-番号の作らないの食い違い、根拠の頭の違いで外れる', () => {
+test('needs: JSON にない呼び名、呼び名の外の役割、ない ID、仮-番号の作らないの食い違い、根拠の頭の違いで外れる', () => {
   const bad = structuredClone(needsOk);
   bad.利用者[0].呼び名 = '南店の店員';
   bad.利用者[1].作らない = false;
@@ -138,7 +141,7 @@ test('needs: md にない呼び名、呼び名の外の役割、ない ID、仮-
   bad.役割か所属を決めていない行[0].根拠 = '役割がない';
   const r = runNeeds(bad);
   assert.equal(r.status, 1);
-  for (const x of [/呼び名「南店の店員」が元の md にない/, /仮-番号を持つ呼び名だけ/, /ID TC-009 が元の md の ID にない/, /根拠が「テストケースが役割か所属を決めていない。」で始まらない/]) assert.match(r.stderr, x);
+  for (const x of [/呼び名「南店の店員」が元の JSON にない/, /仮-番号を持つ呼び名だけ/, /ID TC-009 が元の JSON の ID にない/, /根拠が「テストケースが役割か所属を決めていない。」で始まらない/]) assert.match(r.stderr, x);
 });
 
 // add は secrets/users.env を読むので、ほかのテストの架空のアプリと分けたリポジトリに置く
@@ -146,7 +149,7 @@ const addRepo = path.join(tmp, 'app-add');
 w(path.join(addRepo, 'e2e', 'secrets', 'users.env'), 'E2E_USER_TANAKA_ID=tanaka\nE2E_USER_TANAKA_ROLE=店長\nE2E_USER_TANAKA_PASSWORD=abcdefgh\n');
 w(path.join(addRepo, 'e2e', 'secrets', 'generated.env'), 'E2E_USER_E2E_OLD_ID=e2e-old\nE2E_USER_E2E_OLD_ROLE=店員\nE2E_USER_E2E_OLD_PASSWORD=abcdefgh\n');
 w(path.join(addRepo, 'seeds', 'orders.sql'), 'insert into orders values (1);\n');
-const addMd = w(path.join(tmp, 'add.md'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 店長。画面: 一覧(/list)。データ: なし。 |\n| TC-003 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
+const addMd = wj(path.join(tmp, 'add.json'), '| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 北店の店員。画面: 一覧(/list)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 店長。画面: 一覧(/list)。データ: なし。 |\n| TC-003 | だれ: 倉庫係か仮-1。画面: 一覧(/list)。データ: なし。 |\n');
 const runAdd = (obj, withMd = true) => spawnSync(process.execPath, [script, 'add', addRepo, w(path.join(tmp, `a-${Math.random()}.json`), JSON.stringify(obj)), ...(withMd ? [addMd] : [])], { encoding: 'utf8' });
 const addEv = { file: 'seeds/orders.sql', line: 1, quote: 'insert into orders' };
 const addOk = () => ({
@@ -206,7 +209,7 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
   for (const line of lines.slice(0, -2)) assert.match(line, /^行 TC-002 の根拠: .+\(直し方: .+\)$/);
   // 最後の 2 行は、中止の表示に写す「理由: 」と「ユーザーが次にすること: 」
   assert.match(lines.at(-2), /^理由: テストデータの計画の結果が確かめに合わない\(行 TC-002 の根拠: .+\)。$/);
-  assert.match(lines.at(-1), /^ユーザーが次にすること: 標準エラーの行が指す、元のテストケースの md の行か、アプリのコードを確かめてから、もう一度実行する。$/);
+  assert.match(lines.at(-1), /^ユーザーが次にすること: 標準エラーの行が指す、元のテストケースの JSON の行か、アプリのコードを確かめてから、もう一度実行する。$/);
 });
 
 test('結果の種類は、外れたときに中止の 2 行を出す', () => {

@@ -27,7 +27,9 @@ test('loginUrlsFrom は、3 つのファイルで同じ字である', () => {
 });
 
 test('withPublicPrefix は、3 つのファイルが e2e-layout.mjs から読み、2 つのスキルの e2e-layout.mjs は同じ字である', () => {
-  files.forEach((f) => assert.match(read(f), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '\.\/e2e-layout\.mjs';/, `${path.basename(f)} が withPublicPrefix を読む`));
+  // withPublicPrefix を自分で呼ぶファイルは、e2e-layout.mjs から読む(list-start-urls.mjs は、頭を test-cases.mjs の startOf に渡すので、呼ばない)。
+  files.filter((f) => /\bwithPublicPrefix\(/.test(read(f))).forEach((f) => assert.match(read(f), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '\.\/e2e-layout\.mjs';/, `${path.basename(f)} が withPublicPrefix を読む`));
+  assert.match(read(path.join(mine, 'test-cases.mjs')), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '\.\/e2e-layout\.mjs';/);
   assert.equal(read(path.join(mine, 'e2e-layout.mjs')), read(path.join(other, 'e2e-layout.mjs')));
 });
 

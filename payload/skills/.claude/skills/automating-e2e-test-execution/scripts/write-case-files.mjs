@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: テストのファイルの案か直し方の案の JSON から、書くファイルとその中身(テストのファイル、lib/ の部品、テストデータの計画、行を追加した突き合わせと仕分け)を作り、テスト準備のファイルの今の中身と書く中身を伏せた形で比べるか、突き合わせに提案を書くか、違うファイルだけを書く(step 3-2、3-4、3-10、5-9、5-11)
 // 引数: <compare か proposals か write> <工程> "<案の JSON のパス>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、欄「テストのファイル」を持つときはテストのファイルの案(リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章)、欄「直すファイル」を持つときは直し方の案(リファレンス references/仕分けの JSON の形.md の「直し方の案の JSON の形」の章))
-// 読むもの: 案の JSON、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.md と cases/<工程>/仕分け.md(行を追加するとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の assets/e2e-layout.json
-// 書くもの: compare はなし(今の中身と書く中身が違う既にあるテスト準備のファイルごとに「上書き: <パス>」の行を標準出力に出す)。proposals は cases/<工程>/突き合わせ.md(今の中身と違うときだけ)。write は書く候補のうち、ないファイルと今の中身と違うファイル(案のときは突き合わせを除く)。proposals と write は、ファイルごとに「書いた: <パス>」か「同じなので書かない: <パス>」の行を標準出力に出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
-// 終了コード: 0 は終わった(compare は上書きするテスト準備のファイルが 0 件、write は部品の件数が 0 件)。1 は読めないか書けないファイルがある。2 は呼び出しの誤りか、案の JSON を読めないか、書く候補のパスがこのスキルの書く置き場にないか、突き合わせに表「テストケースの修正の提案」がない。3 は compare で上書きするテスト準備のファイルが 1 件以上あるか、write で部品(案は欄「部品」、直し方は欄「改造した部品」)が 1 件以上ある
+// 読むもの: 案の JSON、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.json と cases/<工程>/仕分け.json(行を追加するとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の assets/e2e-layout.json
+// 書くもの: compare はなし(今の中身と書く中身が違う既にあるテスト準備のファイルごとに「上書き: <パス>」の行を標準出力に出す)。proposals は cases/<工程>/突き合わせ.json(今の中身と違うときだけ)。write は書く候補のうち、ないファイルと今の中身と違うファイル(案のときは突き合わせを除く)。proposals と write は、ファイルごとに「書いた: <パス>」か「同じなので書かない: <パス>」の行を標準出力に出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
+// 終了コード: 0 は終わった(compare は上書きするテスト準備のファイルが 0 件、write は部品の件数が 0 件)。1 は読めないか書けないファイルがある。2 は呼び出しの誤りか、案の JSON を読めないか、書く候補のパスがこのスキルの書く置き場にないか、突き合わせ.json に欄「テストケースの修正の提案」がない。3 は compare で上書きするテスト準備のファイルが 1 件以上あるか、write で部品(案は欄「部品」、直し方は欄「改造した部品」)が 1 件以上ある
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 import { writable, TRIAGE_COLS } from './check-triage-results.mjs';
 import { maskLines, valuesOf } from './read-masked.mjs';
+import { MATCH_KEYS, SORT_KEYS, emptySort } from './test-cases.mjs';
 
 const PROPOSAL = 'テストケースの修正の提案';
 const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/write-case-files.mjs" <compare か proposals か write> <工程> "<案の JSON のパス>" を、<e2e のフォルダ> をカレントのフォルダにして、もう一度実行する。';
@@ -20,39 +21,6 @@ const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|rb|go|java|kt|php|cs|rs|vue|sv
 class Stop extends Error { constructor(code, reason, next) { super(reason); this.code = code; this.next = next; } }
 const stop = (code, reason, next) => { throw new Stop(code, reason, next); };
 const text = (v) => typeof v === 'string' && v.trim() !== '';
-// 表のセルに入れる字。縦棒を逃がし、改行で表の行が切れないように空白にする。
-const cell = (v) => String(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
-// 行を、逃がしていない | で区切る(count-approved-proposals.mjs の cells の写し)。
-const cells = (line) => line.trim().split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
-
-// 行の並びの表を、直前の見出しの文と、見出しの行と最後の行の番号とともに返す。コードの囲みの中は読まない(count-approved-proposals.mjs の tables と同じ見分け方)。
-function tables(lines) {
-  const out = [];
-  let title = '';
-  let fence = false;
-  for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
-    if (fence) continue;
-    const h = lines[i].match(/^#{1,6}\s+(.*)$/);
-    if (h) { title = h[1].trim(); continue; }
-    if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
-      let j = i + 2;
-      while (j < lines.length && lines[j].trim().startsWith('|')) j++;
-      out.push({ title, head: i, last: j - 1, rows: lines.slice(i + 2, j).map(cells) });
-      i = j - 1;
-    }
-  }
-  return out;
-}
-
-// 今の全文の行の並びの at 行目のあとに、行を追加した全文を返す。改行の字(LF か CRLF)と、末尾の改行の有無は今の全文に合わせる。
-function insertAfter(raw, at, add) {
-  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-  const lines = raw.split(/\r?\n/);
-  lines.splice(at + 1, 0, ...add);
-  return lines.join(eol);
-}
-
 // secrets の 2 つのファイル(ないファイルは飛ばす)の E2E_USER_<名前>_ID と _PASSWORD の 4 字以上の値を、長い順に集める(read-masked.mjs の --secrets と同じ読み方)。値は出さない。
 function secretValues() {
   const known = [];
@@ -82,40 +50,42 @@ function readNow(file) {
   try { return fs.readFileSync(file, 'utf8'); } catch { return stop(1, `${file} を読めない。`, 'ファイルの権限を確かめてから、もう一度実行する。'); }
 }
 
-// 突き合わせの今の全文の表「テストケースの修正の提案」の最後の行のあとに、提案ごとの行を追加した全文を返す。追加する行が 0 のときは null。
-// 同じ ID と元の文の行が既にあるかは、伏せた形の行で見る(今の全文は伏せていない字を持ち、提案は伏せて読んだ字で書くため)。
+// JSON の今の全文を、オブジェクトにして返す。読めないときは 1 で止める。
+function parseNow(file, raw) {
+  try { return JSON.parse(raw); } catch { return stop(1, `${file} を JSON として読めない。`, 'setting-up-e2e-test-data で突き合わせを作り直してから、もう一度実行する。'); }
+}
+const dump = (obj) => `${JSON.stringify(obj, null, 2)}\n`;
+
+// 突き合わせ.json の欄「テストケースの修正の提案」の末尾に、提案ごとの行(承認は「未承認」)を追加した全文を返す。追加する行が 0 のときは null。
+// 同じ ID と元の文の行が既にあるかは、伏せた形の文で見る(今の全文は伏せていない字を持ち、提案は伏せて読んだ字で書くため)。
 function matchWithProposals(file, proposals, known) {
   const raw = readNow(file);
   if (raw === null) stop(1, `${file} を読めない。`, 'ファイルの権限を確かめてから、もう一度実行する。');
-  const masked = maskLines(raw, { known }).lines;
-  const t = tables(masked).find((x) => x.title === PROPOSAL);
-  if (!t) stop(2, `${file} に、見出し「${PROPOSAL}」の下の表がない。`, 'setting-up-e2e-test-data で突き合わせを作り直してから、もう一度実行する。');
-  const header = cells(masked[t.head]);
-  const iId = header.indexOf('ID');
-  const iFrom = header.indexOf('元の文');
-  const have = new Set(t.rows.map((r) => `${r[iId] ?? ''}\u0000${r[iFrom] ?? ''}`));
-  const add = [];
+  const obj = parseNow(file, raw);
+  if (!Array.isArray(obj?.[MATCH_KEYS.proposals])) stop(2, `${file} に、欄「${MATCH_KEYS.proposals}」の配列がない。`, 'setting-up-e2e-test-data で突き合わせを作り直してから、もう一度実行する。');
+  const mask = (s) => maskLines(String(s ?? '').trim(), { known }).lines.join(' ');
+  const have = new Set(obj[MATCH_KEYS.proposals].map((p) => `${String(p.ID ?? '').trim()}\u0000${mask(p.元の文)}`));
+  let added = 0;
   for (const p of proposals) {
-    const key = `${cell(p.ID).trim()}\u0000${maskLines(cell(p.元の文).trim(), { known }).lines.join(' ')}`;
+    const key = `${String(p.ID).trim()}\u0000${mask(p.元の文)}`;
     if (have.has(key)) continue;
     have.add(key);
-    add.push(`| ${cell(p.ID)} | ${cell(p.元の文)} | ${cell(p.直す案)} | ${cell(p.根拠)} | |`);
+    obj[MATCH_KEYS.proposals].push({ ID: p.ID, 元の文: p.元の文, 直す案: p.直す案, 根拠: p.根拠, 承認: '未承認' });
+    added++;
   }
-  return add.length === 0 ? null : insertAfter(raw, t.last, add);
+  return added === 0 ? null : dump(obj);
 }
 
-// 仕分けの雛形の 0 行の表(リファレンス references/書くファイルの形.md の「仕分けの雛形」の章の見出しと 11 列)。
-const emptyTriage = (stage) => `# ${stage}の失敗の仕分け\n\n| ${TRIAGE_COLS.join(' | ')} |\n|${TRIAGE_COLS.map(() => '---').join('|')}|\n`;
+// 仕分けの雛形の 0 行の JSON(欄「工程」と、行の空の配列)。
+const emptyTriage = (stage) => dump(emptySort(stage));
 
-// 仕分けの今の全文(ないときは 0 行の表)の最初の表の最後の行のあとに、仕分けの行ごとの 11 列の行を追加した全文を返す。
+// 仕分け.json の今の全文(ないときは 0 行)の欄「行」の末尾に、仕分けの行ごとの 11 欄の行を追加した全文を返す。
 function triageWithRows(file, stage, rows) {
-  const raw = readNow(file) ?? emptyTriage(stage);
-  const add = rows.map((r) => `| ${TRIAGE_COLS.map((c) => cell(r[c])).join(' | ')} |`);
-  const t = tables(raw.split(/\r?\n/))[0];
-  if (t) return insertAfter(raw, t.last, add);
-  // 表のない仕分けは、末尾に 0 行の表の見出しの行と区切りの行を置いてから追加する。
-  const tail = emptyTriage(stage).split('\n').slice(2, 4);
-  return `${raw.replace(/\s*$/, '\n\n')}${[...tail, ...add].join('\n')}\n`;
+  const raw = readNow(file);
+  const obj = raw === null ? emptySort(stage) : parseNow(file, raw);
+  if (!Array.isArray(obj?.[SORT_KEYS.rows])) stop(1, `${file} に、欄「${SORT_KEYS.rows}」の配列がない。`, '仕分け.json を作り直してから、もう一度実行する。');
+  for (const r of rows) obj[SORT_KEYS.rows].push(Object.fromEntries(TRIAGE_COLS.map((c) => [c, String(r[c])])));
+  return dump(obj);
 }
 
 export function main(argv) {
@@ -140,9 +110,9 @@ export function main(argv) {
   const proposals = isPlan ? list('実行しない行の提案') : list('追加する提案');
   const rows = isFix ? list('仕分けの行') : [];
   const partCount = isPlan ? list('部品').length : list('改造した部品').length;
-  const MATCH = e2ePath('.', 'cases/<工程>/突き合わせ.md', { 工程: stage });
-  const TRIAGE = e2ePath('.', 'cases/<工程>/仕分け.md', { 工程: stage });
-  const DATA_PLAN = e2ePath('.', 'cases/<工程>/テストデータの計画.md', { 工程: stage });
+  const MATCH = e2ePath('.', 'cases/<工程>/突き合わせ.json', { 工程: stage });
+  const TRIAGE = e2ePath('.', 'cases/<工程>/仕分け.json', { 工程: stage });
+  const DATA_PLAN = e2ePath('.', 'cases/<工程>/テストデータの計画.json', { 工程: stage });
   const LIB = e2ePath('.', 'lib/');
   // 書く候補のパスを、何も読まず何も書かないうちにすべて確かめる(1 件でも外れたら、どのファイルも書かないため)。
   const bad = files.filter((f) => !text(f?.パス) || typeof f?.全文 !== 'string' || f.パス.split('/').includes('..') || !writable(f.パス, false, { 工程: stage })).map((f) => f?.パス ?? 'パスなし');

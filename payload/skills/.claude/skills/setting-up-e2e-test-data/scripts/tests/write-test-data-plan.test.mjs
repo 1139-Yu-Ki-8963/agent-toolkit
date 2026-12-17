@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { validatePlan } from '../check-setup-json.mjs';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-test-data-plan.mjs');
@@ -17,35 +18,75 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-t
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 
+// 決まった形のテストデータの計画(架空のアプリ「注文の店」)。番号で、行のデータを変える
+const plan = (n = 1) => ({
+  工程: '結合',
+  行: [
+    { ID: 'TC-001', 作るデータ: `受付前の注文 ${n} 件`, 作るとき: 'テストの前', 消すとき: 'テストのあと', 消し方: '名前の頭がテストの ID の注文を、order_items、orders の順に消す', 読むデータ: '注文の状態を DB から読む', fixture: 'pendingOrder' },
+    { ID: 'TC-002', 作るデータ: 'なし', 作るとき: 'なし', 消すとき: 'なし', 消し方: 'なし', 読むデータ: 'なし', fixture: 'なし' },
+  ],
+  作らない理由: [{ ID: 'TC-002', 理由: '入力の欄の表示だけを確かめる。' }],
+  fixtureごとの作るデータ: [{ fixture: 'pendingOrder', 作るデータ: '状態が「受付前」の注文を作る。' }],
+  決めた経緯: ['作る手段は、アプリの API を選んだ。'],
+  アプリが書く表: ['orders', 'order_items'],
+});
+const put = (p, obj) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj)); return p; };
+const planPath = (e2e) => path.join(e2e, 'cases/結合/テストデータの計画.json');
+
+test('決まった形の見本は検査を通る', () => {
+  assert.deepEqual(validatePlan(plan()), []);
+});
+
 test('ないときは書き、同じときは書かず、この実行で書いたファイルは聞かずに書き直す', () => {
   const e2e = path.join(tmp, 'a', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
-  const draft = path.join(tmp, 'a', '計画.md'); const list = path.join(tmp, 'a', 'list.json');
-  fs.writeFileSync(draft, '# 計画 1\n');
+  const draft = path.join(tmp, 'a', '計画.json'); const list = path.join(tmp, 'a', 'list.json');
+  put(draft, plan(1));
   let r = run(draft, e2e, '結合', list);
-  assert.equal(r.status, 0); assert.match(r.stdout, /書いた: cases\/結合\/テストデータの計画.md/);
-  assert.equal(fs.readFileSync(path.join(e2e, 'cases/結合/テストデータの計画.md'), 'utf8'), '# 計画 1\n');
+  assert.equal(r.status, 0); assert.match(r.stdout, /書いた: cases\/結合\/テストデータの計画.json/);
+  assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 1 件');
   r = run(draft, e2e, '結合', list);
   assert.equal(r.status, 0); assert.match(r.stdout, /同じ: /);
-  fs.writeFileSync(draft, '# 計画 2\n');
+  put(draft, plan(2));
   r = run(draft, e2e, '結合', list);
   assert.equal(r.status, 0, 'この実行で書いたファイルは聞かない');
+  assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 2 件');
 });
 
 test('前からあり中身が違うときは 3 で書かず、--yes で書く', () => {
-  const e2e = path.join(tmp, 'b', 'e2e'); fs.mkdirSync(path.join(e2e, 'cases/結合'), { recursive: true });
-  fs.writeFileSync(path.join(e2e, 'cases/結合/テストデータの計画.md'), '# 前\n');
-  const draft = path.join(tmp, 'b', '計画.md'); const list = path.join(tmp, 'b', 'list.json');
-  fs.writeFileSync(draft, '# 新\n');
+  const e2e = path.join(tmp, 'b', 'e2e');
+  put(planPath(e2e), plan(1));
+  const draft = path.join(tmp, 'b', '計画.json'); const list = path.join(tmp, 'b', 'list.json');
+  put(draft, plan(3));
   let r = run(draft, e2e, '結合', list);
-  assert.equal(r.status, 3); assert.match(r.stdout, /上書き: cases\/結合\/テストデータの計画.md/);
-  assert.equal(fs.readFileSync(path.join(e2e, 'cases/結合/テストデータの計画.md'), 'utf8'), '# 前\n');
+  assert.equal(r.status, 3); assert.match(r.stdout, /上書き: cases\/結合\/テストデータの計画.json/);
+  assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 1 件');
   r = run(draft, e2e, '結合', list, '--yes');
   assert.equal(r.status, 0);
-  assert.equal(fs.readFileSync(path.join(e2e, 'cases/結合/テストデータの計画.md'), 'utf8'), '# 新\n');
+  assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 3 件');
 });
 
-test('下書きを読めないときと引数の誤りは 2 で、理由の行を出す', () => {
-  const r = run(path.join(tmp, 'ない.md'), tmp, '結合', path.join(tmp, 'l.json'));
+test('欄の抜け、空の値、決まった値の外の値、決まった欄の外の欄は 2 で書かず、直す箇所を出す', () => {
+  const e2e = path.join(tmp, 'c', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
+  const list = path.join(tmp, 'c', 'list.json');
+  const bad = plan();
+  delete bad.行[0].fixture;
+  bad.行[1].消し方 = '';
+  bad.工程 = '設計';
+  bad.余り = 1;
+  const draft = put(path.join(tmp, 'c', '計画.json'), bad);
+  const r = run(draft, e2e, '結合', list);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /fixture: 欄がない/);
+  assert.match(r.stderr, /消し方: 空の値/);
+  assert.match(r.stderr, /工程: 決まった値/);
+  assert.match(r.stderr, /余り: 決まった欄の外の欄/);
+  assert.equal(fs.existsSync(planPath(e2e)), false);
+});
+
+test('下書きを読めないときと、JSON でない下書きと、引数の誤りは 2 で、理由の行を出す', () => {
+  let r = run(path.join(tmp, 'ない.json'), tmp, '結合', path.join(tmp, 'l.json'));
   assert.equal(r.status, 2); assert.match(r.stderr, /^理由: /m); assert.match(r.stderr, /^ユーザーが次にすること: /m);
+  r = run(put(path.join(tmp, 'd', '計画.json'), '# 計画\n'), tmp, '結合', path.join(tmp, 'l.json'));
+  assert.equal(r.status, 2); assert.match(r.stderr, /JSON として読めない/);
   assert.equal(run().status, 2);
 });

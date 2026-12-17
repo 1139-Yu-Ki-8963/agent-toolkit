@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 準備の確かめのあとの準備情報の下書きを build-preparation-info.mjs --compare --from で形で確かめて今の中身と比べ、中身が違うか、ない書く先だけを書き直し(info/準備情報.json は下書きの写し、reports/準備情報.html は作り直し)、check-e2e-setup.mjs verified で準備の確かめの結果と準備情報が合うかを確かめ、次の行き先を終了コードで分ける
-// 引数: "<準備情報の下書きの JSON>" "<e2e のフォルダ>" [<工程> "<元の md の絶対パス>"] [--after-try-fix(落ちた試しの点検から戻ってきたとき)](工程を渡さないときは、verified に工程の代わりの「-」を渡し、元の md を付けない)。テストのときだけ、環境変数 PREP_INFO_BUILDER と E2E_SETUP_CHECKER で、呼ぶスクリプトを差し替える
-// 読むもの: <準備情報の下書きの JSON>、<e2e のフォルダ>/info/準備情報.json と reports/準備情報.html(今の中身)、work/results/setup/report.json と work/results/prep/report.json(verified が読む)、<元の md の絶対パス>
+// 引数: "<準備情報の下書きの JSON>" "<e2e のフォルダ>" [<工程> "<元の JSON の絶対パス>"] [--after-try-fix(落ちた試しの点検から戻ってきたとき)](工程を渡さないときは、verified に工程の代わりの「-」を渡し、元の JSON を付けない)。テストのときだけ、環境変数 PREP_INFO_BUILDER と E2E_SETUP_CHECKER で、呼ぶスクリプトを差し替える
+// 読むもの: <準備情報の下書きの JSON>、<e2e のフォルダ>/info/準備情報.json と reports/準備情報.html(今の中身)、work/results/setup/report.json と work/results/prep/report.json(verified が読む)、<元の JSON の絶対パス>
 // 書くもの: <e2e のフォルダ>/info/準備情報.json と reports/準備情報.html(中身が違うか、ないときだけ)。標準出力に JSON({"警告": [...], "書く先の比べた結果": [{"パス", "結果": "同じ" か "違う" か "ない", "この実行で書いた": <真偽>}], "準備情報の形の違反": [...], "準備の確かめの違反": [...]})
 // 終了コード: 0 は書き直して verified が通った。5 は同じく、--after-try-fix を渡した。1 は下書きが形に合わない(何も書かない。違反は JSON の「準備情報の形の違反」)。3 は verified が通らない(違反は JSON の「準備の確かめの違反」)。2 は中止(呼び出しの誤り、E2E テスト準備情報を作れない、書けない、verified を実行できない。標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 import fs from 'node:fs';
@@ -19,8 +19,8 @@ const abort = (reason, next) => {
 };
 const args = process.argv.slice(2);
 const afterTryFix = args.includes('--after-try-fix');
-const [draft, e2e, proc, md, ...extra] = args.filter((a) => a !== '--after-try-fix');
-if (!draft || !e2e || (proc !== undefined && !md) || proc === '' || extra.length > 0) abort('write-checked-preparation-info.mjs の引数が足りないか多い', '"<準備情報の下書きの JSON>" "<e2e のフォルダ>" [<工程> "<元の md の絶対パス>"] [--after-try-fix] の形で、もう一度実行する。');
+const [draft, e2e, proc, casesFile, ...extra] = args.filter((a) => a !== '--after-try-fix');
+if (!draft || !e2e || (proc !== undefined && !casesFile) || proc === '' || extra.length > 0) abort('write-checked-preparation-info.mjs の引数が足りないか多い', '"<準備情報の下書きの JSON>" "<e2e のフォルダ>" [<工程> "<元の JSON の絶対パス>"] [--after-try-fix] の形で、もう一度実行する。');
 const firstLine = (r) => `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/)[0] || '出力なし';
 const lines = (text) => (text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
 // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
@@ -62,7 +62,7 @@ for (const [p, write] of [
 }
 // 工程を渡さない呼び出しでは、verified に「-」を渡し、データ.requiredData の行を確かめさせない
 const vArgs = [e2e, 'verified', 'info/準備情報.json', proc ?? '-', 'work/results/setup/report.json', 'work/results/prep/report.json'];
-if (md) vArgs.push(md);
+if (casesFile) vArgs.push(casesFile);
 const v = node(checker, vArgs, e2e);
 if (v.status === 1) {
   out['準備の確かめの違反'] = lines(v.stderr).filter((l) => !l.startsWith('問題あり:'));

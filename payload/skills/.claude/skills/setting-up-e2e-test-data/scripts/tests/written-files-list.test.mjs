@@ -21,3 +21,11 @@ test('ないときは空で、追加したパスを 1 回だけ控える', () =>
   addWritten(list, ['a.ts', 'c.ts']);
   assert.deepEqual(readWritten(list), ['a.ts', 'b.ts', 'c.ts']);
 });
+
+test('一覧の JSON が、空でない文字列の配列でないときは、読まずに投げる', () => {
+  const list = path.join(tmp, 'bad.json');
+  for (const bad of ['{}', '["a", 1]', '["a", ""]']) {
+    fs.writeFileSync(list, bad);
+    assert.throws(() => readWritten(list), /空でない文字列の配列でない/, bad);
+  }
+});

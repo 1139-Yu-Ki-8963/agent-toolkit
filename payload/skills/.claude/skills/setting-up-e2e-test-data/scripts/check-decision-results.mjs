@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: SKILL.md の決める手順(調べた結果、要る利用者とデータの決定、起動済みの環境の使い方の答え、追加する利用者とデータの決定、テストデータの計画、準備のファイルの決定、準備の確かめの結果の決定、突き合わせの下書き、落ちた試しの点検の決定、突き合わせの決定)が書いた結果の JSON を、形、選択肢、根拠の行の引用、件数、結果の間の食い違いで確かめる
-// 引数: <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの md>"](running は 4 つ目に、元の md の代わりに準備情報の下書き <一時フォルダのパス>/準備情報.json を渡す。needs と plan と draft と inspect と matching は元の md が要る。add と status は、テストケースの md を扱う呼び出し(setting-up-e2e-test-data)だけが元の md を渡す)
-// 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(起動済みの環境の URL)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの md
+// 引数: <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元のテストケースの JSON>"](running は 4 つ目に、元の JSON の代わりに準備情報の下書き <一時フォルダのパス>/準備情報.json を渡す。needs と plan と draft と inspect と matching は元の JSON が要る。add と status は、テストケースの JSON を扱う呼び出し(setting-up-e2e-test-data)だけが元の JSON を渡す)
+// 読むもの: 結果の JSON、結果の根拠が指すファイル、running は準備情報の下書き(起動済みの環境の URL)、<アプリのリポジトリのパス>/e2e の下のファイル(prep は、結果の欄「中身」にないファイルだけ。status は work/results/setup/report.json と work/results/prep/report.json と lib/users.mjs。inspect は info/準備情報.json。add は secrets/users.env と secrets/generated.env を check-users-env.mjs の関数 inspectSecrets で読み、値を出さない)、元のテストケースの JSON
 // 書くもの: なし(外れた箇所を、直す箇所と直し方を添えて標準エラーに出し、外れたときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行も標準エラーに出す。running は、答えが「聞けない」のときにも、この 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所があるか、結果が「決まらない」を持つか、running の答えが「聞けない」。2 は呼び出しの誤りか、読むファイルがない
 // 結果の形は、このファイルの定数 SHAPES が決め、同じ形をリファレンス references/決めた結果の JSON の形.md が書く(テストが 2 つの選択肢の一致を確かめる)。形は、閉じた選択肢の欄、根拠(file、line、quote)の欄、文の欄のどれかだけを持つ。
@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectSecrets } from './check-users-env.mjs';
+import { readJsonFile, casesTable, rowHaystack, validateCases } from './test-cases-json.mjs';
 
 // 決める step が、値を決められないときに書く語。結果がこの語を 1 つでも持つと、確かめる step が中止する
 export const UNDECIDED = '決まらない';
@@ -56,29 +57,26 @@ const PASSWORD_MARK = '<パスワードの字>';
 
 // 外れたときに標準エラーに出す中止の 2 行の中身(種類ごとの、確かめた結果の名前と、ユーザーが確かめるもの)。running は、答えの扱いが違うので別に出す
 const ABORTS = {
-  survey: ['調べた結果', 'テストケースの md か、アプリの標準の文書の置き場'],
-  needs: ['要る利用者とデータの決定', '元のテストケースの md の行の前提条件'],
-  add: ['追加する利用者とデータの決定', 'secrets/users.env の利用者か、元のテストケースの md の前提条件か、アプリの seed のファイル'],
-  plan: ['テストデータの計画の結果', '元のテストケースの md の行か、アプリのコード'],
+  survey: ['調べた結果', 'テストケースの JSON か、アプリの標準の文書の置き場'],
+  needs: ['要る利用者とデータの決定', '元のテストケースの JSON の行の前提条件'],
+  add: ['追加する利用者とデータの決定', 'secrets/users.env の利用者か、元のテストケースの JSON の前提条件か、アプリの seed のファイル'],
+  plan: ['テストデータの計画の結果', '元のテストケースの JSON の行か、アプリのコード'],
   prep: ['準備のファイルの決定', '準備のファイル'],
   status: ['準備の確かめの結果の決定', 'work/results/setup/ と work/results/prep/ の report.json と trace.md'],
-  draft: ['突き合わせの下書き', '元のテストケースの md の行か、アプリのコード'],
-  inspect: ['いま処理している落ちた試しの点検の決定', 'trace.md と試しのテストのファイルと、元のテストケースの md の行'],
-  matching: ['突き合わせの決定', '元のテストケースの md の行か、テストベースの箇所'],
+  draft: ['突き合わせの下書き', '元のテストケースの JSON の行か、アプリのコード'],
+  inspect: ['いま処理している落ちた試しの点検の決定', 'trace.md と試しのテストのファイルと、元のテストケースの JSON の行'],
+  matching: ['突き合わせの決定', '元のテストケースの JSON の行か、テストベースの箇所'],
 };
 // 呼び出しの誤りも、中止の表示に写せるように「理由: 」「ユーザーが次にすること: 」の 2 行で出す
 const usage = (m, fix) => { console.error(`理由: 呼び出しの誤り: ${m}。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
 const exists = (p) => fs.existsSync(p);
 
-// 元の md の最初の表の列「ID」の値を上から集める。ID の列を持たない md は、呼び出しの誤りとする
-export function mdIds(mdText) {
-  const lines = mdText.split(/\r?\n/);
-  const head = lines.findIndex((l) => l.trim().startsWith('|') && l.split('|').map((c) => c.trim()).includes('ID'));
-  if (head < 0) return null;
-  const col = lines[head].split('|').map((c) => c.trim()).indexOf('ID');
-  const ids = [];
-  for (let i = head + 2; i < lines.length && lines[i].trim().startsWith('|'); i++) ids.push(lines[i].split('|')[col].trim());
-  return ids;
+// 元のテストケースの JSON の ID を上から集める。字を探す対象の text は、行ごとの前提条件の 1 文と、JSON の欄の字をつないだ字にする
+export function caseIds(obj) {
+  return casesTable(obj).rows.map((r) => r[0]);
+}
+export function caseText(obj) {
+  return casesTable(obj).rows.map((r) => rowHaystack(r)).join('\n');
 }
 
 // 外れた箇所の 1 行を追加する。where は直す箇所(結果の JSON の欄か行)、what は外れた中身、fix は直し方
@@ -112,9 +110,9 @@ function checkRunning(r, errors) {
 }
 
 function checkSurvey(r, repo, errors) {
-  if (typeof r.工程 !== 'string' || r.工程 === '') ng(errors, '工程', '工程が空', '工程を、元の md の工程にする');
-  if (!path.isAbsolute(String(r['元の md の絶対パス'])) || !exists(r['元の md の絶対パス'])) ng(errors, '元の md の絶対パス', '元の md の絶対パスが、絶対パスでないか、ファイルがない', '元の md の絶対パスを、依頼のテストケースの md の、あるファイルの絶対パスにする');
-  const place = path.join(repo, 'e2e', 'cases', String(r.工程), 'テストケースの場所.txt');
+  if (typeof r.工程 !== 'string' || r.工程 === '') ng(errors, '工程', '工程が空', '工程を、元の JSON の工程にする');
+  if (!path.isAbsolute(String(r['元の JSON の絶対パス'])) || !exists(r['元の JSON の絶対パス'])) ng(errors, '元の JSON の絶対パス', '元の JSON の絶対パスが、絶対パスでないか、ファイルがない', '元の JSON の絶対パスを、依頼のテストケースの JSON の、あるファイルの絶対パスにする');
+  const place = path.join(repo, 'e2e', 'cases', String(r.工程), 'テストケースの場所.json');
   if (r.場所のファイルのパス !== place) ng(errors, '場所のファイルのパス', `場所のファイルのパスが ${place} でない`, `場所のファイルのパスを ${place} にする`);
   if (!Array.isArray(r.標準の文書)) { ng(errors, '標準の文書', '標準の文書が配列でない', '標準の文書を、読んだファイルの名前の配列にする'); return; }
   for (const d of r.標準の文書) if (!STANDARD_DOCS.includes(d)) ng(errors, '標準の文書', `標準の文書 ${d} が ${STANDARD_DOCS.join('、')} のどれでもない`, `${d} を消し、${STANDARD_DOCS.join('、')} のうち、リポジトリの直下にあるファイルだけを並べる`);
@@ -123,19 +121,19 @@ function checkSurvey(r, repo, errors) {
   if (!Array.isArray(r.読まなかった範囲)) ng(errors, '読まなかった範囲', '読まなかった範囲が配列でない', '読まなかった範囲を、配列(なければ空の配列)にする');
 }
 
-// 字が元の md にあるかを見る。伏せた字を含む字は、伏せた字で分けた部分がすべて md にあればよい
-const inMd = (md, t) => typeof t === 'string' && t !== '' && t.split(PASSWORD_MARK).filter((x) => x !== '').every((x) => md.includes(x));
+// 字が元の JSON にあるかを見る。伏せた字を含む字は、伏せた字で分けた部分がすべて元の JSON の字にあればよい
+const inCases = (casesText, t) => typeof t === 'string' && t !== '' && t.split(PASSWORD_MARK).filter((x) => x !== '').every((x) => casesText.includes(x));
 const idList = (errors, where, v, ids) => {
   if (!Array.isArray(v) || v.length === 0) { ng(errors, where, '欄「ID」が空の配列か配列でない', '欄「ID」を、その組を使う行の ID の配列にする'); return; }
-  for (const x of v) if (!ids.includes(x)) ng(errors, where, `ID ${x} が元の md の ID にない`, `ID を、元の md の ID(${ids.join('、')})のどれかにする`);
+  for (const x of v) if (!ids.includes(x)) ng(errors, where, `ID ${x} が元の JSON の ID にない`, `ID を、元の JSON の ID(${ids.join('、')})のどれかにする`);
 };
 
-function checkNeeds(r, ids, md, errors) {
+function checkNeeds(r, ids, casesText, errors) {
   for (const k of ['利用者', 'データ', '役割か所属を決めていない行']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
   if (errors.length > 0) return;
   r.利用者.forEach((u, i) => {
     const where = `利用者[${i}]`;
-    if (!inMd(md, u.呼び名)) ng(errors, where, `呼び名「${u.呼び名}」が元の md にない`, '呼び名を、元の md の前提条件の「だれ:」の呼び名の字のままにする');
+    if (!inCases(casesText, u.呼び名)) ng(errors, where, `呼び名「${u.呼び名}」が元の JSON にない`, '呼び名を、元の JSON の前提条件の「だれ:」の呼び名の字のままにする');
     if (typeof u.役割 !== 'string' || u.役割 === '' || !String(u.呼び名).includes(u.役割)) ng(errors, where, `役割「${u.役割}」が呼び名の中の語でない`, '役割を、呼び名の中の語にする(「A か B」の呼び名は、つないだ語の 1 つずつ)');
     if (u.所属 !== SHAPES.needs.所属なしの値 && (typeof u.所属 !== 'string' || u.所属 === '' || !String(u.呼び名).includes(u.所属))) ng(errors, where, `所属「${u.所属}」が呼び名の中の語でも「なし」でもない`, '所属を、呼び名の中の語か「なし」にする');
     idList(errors, where, u.ID, ids);
@@ -144,31 +142,31 @@ function checkNeeds(r, ids, md, errors) {
   });
   r.データ.forEach((d, i) => {
     const where = `データ[${i}]`;
-    if (!inMd(md, d.文)) ng(errors, where, `文「${d.文}」が元の md にない`, '文を、元の md の前提条件の「データ:」の文の字のままにする');
+    if (!inCases(casesText, d.文)) ng(errors, where, `文「${d.文}」が元の JSON にない`, '文を、元の JSON の前提条件の「データ:」の文の字のままにする');
     idList(errors, where, d.ID, ids);
     if (typeof d.作らない !== 'boolean') ng(errors, where, '欄「作らない」が真偽でない', '欄「作らない」を true か false にする');
     else if (/仮-[0-9]+/.test(String(d.文)) !== d.作らない) ng(errors, where, '仮-番号を持つ文だけが「作らない」が true でない', '仮-番号を持つ文は true、ほかは false にする');
   });
   r.役割か所属を決めていない行.forEach((x, i) => {
     const where = `役割か所属を決めていない行[${i}]`;
-    if (!ids.includes(x.ID)) ng(errors, where, `ID ${x.ID} が元の md の ID にない`, '元の md の行の ID にする');
-    if (!/^だれ: /.test(String(x.元の文)) || !inMd(md, x.元の文)) ng(errors, where, '元の文が、元の md の前提条件の「だれ: <呼び名>。」の字でない', '元の文を、元の md のその行の「だれ: <呼び名>。」の字のままにする');
+    if (!ids.includes(x.ID)) ng(errors, where, `ID ${x.ID} が元の JSON の ID にない`, '元の JSON の行の ID にする');
+    if (!inCases(casesText, x.元の文)) ng(errors, where, '元の文が、元の JSON のその行の欄「実施する利用者」の「役割」の字でない', '元の文を、元の JSON のその行の「役割」の字のままにする');
     if (typeof x.直す案 !== 'string' || x.直す案 === '') ng(errors, where, '直す案が空', '直す案を書く');
     if (!String(x.根拠).startsWith(SHAPES.needs.決めていない行の根拠の頭)) ng(errors, where, `根拠が「${SHAPES.needs.決めていない行の根拠の頭}」で始まらない`, `根拠を「${SHAPES.needs.決めていない行の根拠の頭}」で始める`);
   });
 }
 
-// 追加する利用者とデータの決定を、secrets の 2 つのファイルの利用者と、元の md の呼び名と、根拠の引用で確かめる。ids は元の md を渡したときだけ元の md の ID、渡さないときは null
-function checkAdd(r, repo, ids, md, mdPath, errors) {
+// 追加する利用者とデータの決定を、secrets の 2 つのファイルの利用者と、元の JSON の呼び名と、根拠の引用で確かめる。ids は元の JSON を渡したときだけ元の JSON の ID、渡さないときは null
+function checkAdd(r, repo, ids, casesText, casesPath, errors) {
   const S = SHAPES.add;
   for (const k of ['追加する利用者', '追加しない役割', '追加するもの']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
   if (errors.length > 0) return;
   // 利用者の名前と呼び名は、secrets の 2 つのファイルを読んで決めるので、結果の JSON の写しでなく、ファイルから確かめる
-  const found = inspectSecrets(path.join(repo, 'e2e'), ids === null ? undefined : mdPath);
+  const found = inspectSecrets(path.join(repo, 'e2e'), ids === null ? undefined : casesPath);
   const known = new Set([...found.users, ...found.generated]);
   const missing = found.missingRoles ?? [];
   const undecided = found.undecidedRoles ?? [];
-  if (ids === null && r.追加する利用者.length > 0) ng(errors, '追加する利用者', '元の md を渡していないのに、追加する利用者がある', '追加する利用者を空の配列にする');
+  if (ids === null && r.追加する利用者.length > 0) ng(errors, '追加する利用者', '元の JSON を渡していないのに、追加する利用者がある', '追加する利用者を空の配列にする');
   const seen = new Set();
   r.追加する利用者.forEach((u, i) => {
     const where = `追加する利用者[${i}]`;
@@ -178,7 +176,7 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
       if (known.has(u.名前)) ng(errors, where, `名前 ${u.名前} が、secrets/users.env か secrets/generated.env の利用者と同じ`, '名前を、secrets の 2 つのファイルにない字にする');
       seen.add(u.名前);
     }
-    if (typeof u.呼び名 !== 'string' || u.呼び名 === '') ng(errors, where, '呼び名が空', '呼び名を、テストケースの md の呼び名にする');
+    if (typeof u.呼び名 !== 'string' || u.呼び名 === '') ng(errors, where, '呼び名が空', '呼び名を、テストケースの JSON の呼び名にする');
     else if (ids !== null && !missing.includes(u.呼び名)) ng(errors, where, `呼び名「${u.呼び名}」が、secrets のファイルに利用者のいない役割(${missing.join('、') || 'なし'})にない`, '呼び名を、利用者のいない役割にするか、この行を消す');
     if (undecided.includes(u.呼び名)) ng(errors, where, `呼び名「${u.呼び名}」は、テストケースが利用者を決めていない(仮-番号を持つ)呼び名`, 'この行を消す');
   });
@@ -196,14 +194,14 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
     if (!kinds.includes(x.種類)) { ng(errors, where, `種類が ${kinds.join('か')} でない`, `種類を ${kinds.join('か')} にする`); return; }
     if (!S.手段.includes(x.手段)) { ng(errors, where, `手段が ${ways.join('、')} のどれでもない`, `手段を ${ways.join('、')} のどれかにする`); return; }
     if (x.種類 === 'データ') {
-      if (ids === null) ng(errors, where, '元の md を渡していないのに、要るデータの件がある', 'この行を消す(元の md を渡さない呼び出しは、テストケースの要るデータを持たない)');
+      if (ids === null) ng(errors, where, '元の JSON を渡していないのに、要るデータの件がある', 'この行を消す(元の JSON を渡さない呼び出しは、テストケースの要るデータを持たない)');
       else {
-        if (!inMd(md, x.中身)) ng(errors, where, `中身「${x.中身}」が元の md にない`, '中身を、元の md の前提条件の「データ:」の文の字のままにする');
+        if (!inCases(casesText, x.中身)) ng(errors, where, `中身「${x.中身}」が元の JSON にない`, '中身を、元の JSON の前提条件の「データ:」の文の字のままにする');
         idList(errors, where, x.ID, ids);
       }
     } else {
       // 利用者の件の ID は、準備の確かめの違反と環境の不足を見る step か、落ちた試しの点検の結果を見る step から戻ったときの環境の不足の行の ID か、空の配列
-      if (!Array.isArray(x.ID) || (ids !== null && x.ID.some((v) => !ids.includes(v))) || (ids === null && x.ID.length > 0)) ng(errors, where, '欄「ID」が、元の md の ID の配列か空の配列でない', '欄「ID」を、その利用者を使う行の ID の配列か空の配列にする');
+      if (!Array.isArray(x.ID) || (ids !== null && x.ID.some((v) => !ids.includes(v))) || (ids === null && x.ID.length > 0)) ng(errors, where, '欄「ID」が、元の JSON の ID の配列か空の配列でない', '欄「ID」を、その利用者を使う行の ID の配列か空の配列にする');
       if (x.種類 === '既にある利用者') {
         if (!found.users.includes(x.中身)) ng(errors, where, `既にある利用者 ${x.中身} が、secrets/users.env の利用者にない`, '中身を、secrets/users.env の利用者の <名前> にする');
         if (x.手段 !== '初期データの仕組み' && x.手段 !== '追加できない') ng(errors, where, `既にある利用者を、パスワードを書く手段「${x.手段}」で追加する`, '手段を「初期データの仕組み」(seed のファイルをそのまま流す)か「追加できない」にする');
@@ -216,8 +214,8 @@ function checkAdd(r, repo, ids, md, mdPath, errors) {
 }
 
 function checkPlan(r, repo, ids, errors) {
-  if (!Array.isArray(r.行)) { ng(errors, '行', '行が配列でない', '行を、元の md の行の順に 1 件ずつ並べた配列にする'); return; }
-  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の md の ID と、件数か並びで違う', `行を、元の md の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
+  if (!Array.isArray(r.行)) { ng(errors, '行', '行が配列でない', '行を、元の JSON の行の順に 1 件ずつ並べた配列にする'); return; }
+  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の JSON の ID と、件数か並びで違う', `行を、元の JSON の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
   for (const x of r.行) {
     const where = `行 ${x.ID}`;
     for (const k of ['作るデータ', '作るとき', '消すとき', '消し方', '読むデータ', 'fixture']) if (typeof x[k] !== 'string' || x[k] === '') ng(errors, where, `列「${k}」が空`, `列「${k}」に、値か「なし」を書く`);
@@ -255,8 +253,8 @@ function checkPrep(r, repo, errors) {
 }
 
 function checkDraft(r, repo, ids, errors) {
-  if (!Array.isArray(r.行)) { ng(errors, '行', '行が配列でない', '行を、元の md の行の順に 1 件ずつ並べた配列にする'); return; }
-  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の md の ID と、件数か並びで違う', `行を、元の md の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
+  if (!Array.isArray(r.行)) { ng(errors, '行', '行が配列でない', '行を、元の JSON の行の順に 1 件ずつ並べた配列にする'); return; }
+  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の JSON の ID と、件数か並びで違う', `行を、元の JSON の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
   const kinds = SHAPES.draft.種類.filter((k) => k !== UNDECIDED);
   for (const x of r.行) {
     const where = `行 ${x.ID}`;
@@ -279,7 +277,7 @@ const allPassed = (xs) => xs.length > 0 && xs.every((x) => x.status === 'passed'
 const isEvidence = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => typeof v === 'string' && v !== '' && v !== 'なし';
 
-// 準備の確かめの結果の決定を、2 つの report.json と、結果の欄の間の食い違いで確かめる。ids は元の md を渡したときだけ元の md の ID、渡さないときは null
+// 準備の確かめの結果の決定を、2 つの report.json と、結果の欄の間の食い違いで確かめる。ids は元の JSON を渡したときだけ元の JSON の ID、渡さないときは null
 function checkStatus(r, repo, ids, errors) {
   const S = SHAPES.status;
   for (const k of ['利用者', '要るデータの行', '環境の不足', '準備の確かめの違反']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
@@ -298,10 +296,10 @@ function checkStatus(r, repo, ids, errors) {
     const passed = allPassed(tests.filter((x) => lastTitle(x) === title));
     if ((u.合格 === 'はい') !== passed) ng(errors, where, `合格「${u.合格}」が、report.json の「${title}」の結果(${passed ? 'すべて合格' : '合格していないかテストがない'})と違う`, `合格を「${passed ? 'はい' : 'いいえ'}」にする`);
   });
-  if (ids === null && r.要るデータの行.length > 0) ng(errors, '要るデータの行', '元の md を渡していないのに、要るデータの行がある', '要るデータの行を空の配列にする');
+  if (ids === null && r.要るデータの行.length > 0) ng(errors, '要るデータの行', '元の JSON を渡していないのに、要るデータの行がある', '要るデータの行を空の配列にする');
   r.要るデータの行.forEach((d, i) => {
     const where = `要るデータの行[${i}]`;
-    if (ids !== null && !ids.includes(d.ID)) ng(errors, where, `ID ${d.ID} が元の md の ID にない`, '元の md の行の ID にする');
+    if (ids !== null && !ids.includes(d.ID)) ng(errors, where, `ID ${d.ID} が元の JSON の ID にない`, '元の JSON の行の ID にする');
     if (typeof d.群 !== 'string' || !d.群.startsWith('[準備] ') || !d.群.endsWith(`-${d.ID}`)) { ng(errors, where, '群が「[準備] <工程>-<ID>」の形でない', `群を「[準備] <工程>-${d.ID}」にする`); return; }
     if (!S.合格.includes(d.合格)) { ng(errors, where, '合格が「はい」か「いいえ」でない', '合格を「はい」か「いいえ」にする'); return; }
     const mine = tests.filter((x) => x.titlePath[0] === d.群);
@@ -325,7 +323,7 @@ function checkStatus(r, repo, ids, errors) {
   r.環境の不足.forEach((x, i) => {
     const where = `環境の不足[${i}]`;
     const names = r.利用者.map((u) => u.名前);
-    if (typeof x.ID !== 'string' || x.ID === '' || (ids !== null ? !ids.includes(x.ID) && !names.includes(x.ID) : !names.includes(x.ID))) ng(errors, where, `ID ${x.ID} が、元の md の ID でも利用者の名前でもない`, 'ID を、テストケースの ID(元の md を渡さないときは、欄「利用者」の名前)にする');
+    if (typeof x.ID !== 'string' || x.ID === '' || (ids !== null ? !ids.includes(x.ID) && !names.includes(x.ID) : !names.includes(x.ID))) ng(errors, where, `ID ${x.ID} が、元の JSON の ID でも利用者の名前でもない`, 'ID を、テストケースの ID(元の JSON を渡さないときは、欄「利用者」の名前)にする');
     if (!text(x.理由)) ng(errors, where, '理由が空か「なし」', '理由に、ない利用者かデータを書く');
     checkEvidence(x.根拠, repo, `${where} の根拠`, errors);
   });
@@ -339,10 +337,10 @@ function checkStatus(r, repo, ids, errors) {
   if (failed && r.環境の不足.length === 0 && r.準備の確かめの違反.length === 0 && r.利用者の追加の仕方の委任が要るか !== '要る') ng(errors, '準備の確かめの違反', '合格が「いいえ」のテストがあるのに、環境の不足も準備の確かめの違反もなく、委任も「要らない」', '落ちたテストを、環境の不足か準備の確かめの違反に入れるか、委任を「要る」にする');
 }
 
-// 落ちた試しの点検の決定を、元の md、準備情報の DB の種類、trace.md の根拠と、欄の間の食い違いで確かめる
-function checkInspect(r, repo, ids, md, errors) {
+// 落ちた試しの点検の決定を、元の JSON、準備情報の DB の種類、trace.md の根拠と、欄の間の食い違いで確かめる
+function checkInspect(r, repo, ids, casesText, errors) {
   const S = SHAPES.inspect;
-  if (!ids.includes(r.ID)) ng(errors, 'ID', `ID ${r.ID} が元の md の ID にない`, '元の md の行の ID にする');
+  if (!ids.includes(r.ID)) ng(errors, 'ID', `ID ${r.ID} が元の JSON の ID にない`, '元の JSON の行の ID にする');
   for (const k of ['直しの種類', '試しの直し', '準備のファイルの直し', '提案']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
   if (!S.答え.includes(r.環境の不足)) ng(errors, '環境の不足', '環境の不足が「はい」か「いいえ」でない', '環境の不足を「はい」か「いいえ」にする');
   if (!S.種類.includes(r.種類)) ng(errors, '種類', `種類が ${S.種類.filter((k) => k !== UNDECIDED).join('、')} のどれでもない`, `種類を ${S.種類.filter((k) => k !== UNDECIDED).join('、')} のどれかにする`);
@@ -381,19 +379,19 @@ function checkInspect(r, repo, ids, md, errors) {
   }
   r.提案.forEach((x, i) => {
     const where = `提案[${i}]`;
-    if (!inMd(md, x.元の文)) ng(errors, where, '元の文が元の md にない', '元の文を、元の md の字のままにする');
+    if (!inCases(casesText, x.元の文)) ng(errors, where, '元の文が元の JSON にない', '元の文を、元の JSON の字のままにする');
     if (!text(x.直す案)) ng(errors, where, '直す案が空', '直す案を書く');
     if (!text(x.根拠)) ng(errors, where, '根拠が空', '根拠を書く');
   });
   checkEvidence(isEvidence(r.根拠) ? r.根拠 : null, repo, '根拠', errors);
 }
 
-// 突き合わせの決定を、元の md の ID と字、列の閉じた選択肢、つながりが合わない行と値を決めていない行の提案で確かめる
-function checkMatching(r, ids, md, errors) {
+// 突き合わせの決定を、元の JSON の ID と字、列の閉じた選択肢、つながりが合わない行と値を決めていない行の提案で確かめる
+function checkMatching(r, ids, casesText, errors) {
   const S = SHAPES.matching;
   for (const k of ['行', '提案']) if (!Array.isArray(r[k])) ng(errors, k, `欄「${k}」が配列でない`, `欄「${k}」を、配列(なければ空の配列)にする`);
   if (errors.length > 0) return;
-  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の md の ID と、件数か並びで違う', `行を、元の md の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
+  if (!sameList(r.行.map((x) => x.ID), ids)) ng(errors, '行の ID', '行の ID が、元の JSON の ID と、件数か並びで違う', `行を、元の JSON の ID(${ids.join('、')})の順に 1 件ずつ並べる`);
   const proposed = new Set(r.提案.map((x) => x.ID));
   const pick = (list) => list.filter((k) => k !== UNDECIDED);
   for (const x of r.行) {
@@ -410,11 +408,11 @@ function checkMatching(r, ids, md, errors) {
   }
   r.提案.forEach((x, i) => {
     const where = `提案[${i}]`;
-    if (!ids.includes(x.ID)) ng(errors, where, `ID ${x.ID} が元の md の ID にない`, '元の md の行の ID にする');
-    if (!inMd(md, x.元の文)) ng(errors, where, '元の文が元の md にない', '元の文を、元の md のその行のセルの中の字のままにする(パスワードの字は <パスワードの字> に置き換える)');
+    if (!ids.includes(x.ID)) ng(errors, where, `ID ${x.ID} が元の JSON の ID にない`, '元の JSON の行の ID にする');
+    if (!inCases(casesText, x.元の文)) ng(errors, where, '元の文が元の JSON にない', '元の文を、元の JSON のその行のセルの中の字のままにする(パスワードの字は <パスワードの字> に置き換える)');
     if (!text(x.直す案)) ng(errors, where, '直す案が空', '直す案を書く');
     if (!text(x.根拠)) ng(errors, where, '根拠が空', '根拠に、設計書のファイルと行か、判定者の根拠を書く');
-    if (x.承認 !== '') ng(errors, where, '承認が空の字でない', '承認を空の字にする(前の承認は、突き合わせの中身を書く前の step が前の写しから書き込む)');
+    if (x.承認 !== undefined && x.承認 !== '未承認') ng(errors, where, '承認が「未承認」でも欄の省略でもない', '欄「承認」を消すか「未承認」にする(前の承認は、突き合わせの中身を書く step のスクリプトが前の写しから書き込む)');
   });
 }
 
@@ -425,46 +423,50 @@ function findUndecided(v, where, out) {
   else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) findUndecided(x, where ? `${where}.${k}` : k, out);
 }
 
-export function check(kind, repo, result, ids, md = '', mdPath = undefined) {
+export function check(kind, repo, result, ids, casesText = '', casesPath = undefined) {
   const errors = [];
   const undecided = [];
   findUndecided(result, '', undecided);
   if (undecided.length > 0) {
-    for (const w of undecided) ng(errors, w, `値が「${UNDECIDED}」で、決めていない`, '決めるのに要る材料(テストケースの md、アプリのコード、アプリの文書)を追加して、決める step からやり直す');
+    for (const w of undecided) ng(errors, w, `値が「${UNDECIDED}」で、決めていない`, '決めるのに要る材料(テストケースの JSON、アプリのコード、アプリの文書)を追加して、決める step からやり直す');
     return errors;
   }
   if (kind === 'survey') checkSurvey(result, repo, errors);
-  else if (kind === 'needs') checkNeeds(result, ids, md, errors);
+  else if (kind === 'needs') checkNeeds(result, ids, casesText, errors);
   else if (kind === 'running') checkRunning(result, errors);
-  else if (kind === 'add') checkAdd(result, repo, ids, md, mdPath, errors);
+  else if (kind === 'add') checkAdd(result, repo, ids, casesText, casesPath, errors);
   else if (kind === 'plan') checkPlan(result, repo, ids, errors);
   else if (kind === 'prep') checkPrep(result, repo, errors);
   else if (kind === 'status') checkStatus(result, repo, ids, errors);
-  else if (kind === 'inspect') checkInspect(result, repo, ids, md, errors);
-  else if (kind === 'matching') checkMatching(result, ids, md, errors);
+  else if (kind === 'inspect') checkInspect(result, repo, ids, casesText, errors);
+  else if (kind === 'matching') checkMatching(result, ids, casesText, errors);
   else checkDraft(result, repo, ids, errors);
   return errors;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [kind, repo, jsonPath, mdPath] = process.argv.slice(2);
-  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の md>"] の形で実行し直す');
+  const [kind, repo, jsonPath, casesPath] = process.argv.slice(2);
+  if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の JSON>"] の形で実行し直す');
   let result;
   try { result = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { usage(`結果の JSON を読めない: ${jsonPath}(${e.message})`, '結果の JSON を、リファレンス「決めた結果の JSON の形」の形で書き直して、パスを渡し直す'); }
   let ids = null;
-  let md = '';
-  if (kind === 'needs' || kind === 'plan' || kind === 'draft' || kind === 'inspect' || kind === 'matching' || ((kind === 'status' || kind === 'add') && mdPath)) {
-    if (!mdPath) usage(`${kind} は元のテストケースの md が要る`, '4 つ目の引数に元の md のパスを渡して実行し直す');
-    try { md = fs.readFileSync(mdPath, 'utf8'); ids = mdIds(md); } catch { usage(`元の md を読めない: ${mdPath}`, '元の md のパスを直して実行し直す'); }
-    if (!ids) usage(`元の md に列「ID」の表がない: ${mdPath}`, 'designing-black-box-test-cases で、列「ID」を持つテストケースの表を持つ md に作り直してから実行し直す');
+  let casesText = '';
+  if (kind === 'needs' || kind === 'plan' || kind === 'draft' || kind === 'inspect' || kind === 'matching' || ((kind === 'status' || kind === 'add') && casesPath)) {
+    if (!casesPath) usage(`${kind} は元のテストケースの JSON が要る`, '4 つ目の引数に元の JSON のパスを渡して実行し直す');
+    let cases;
+    try { cases = readJsonFile(casesPath); } catch (e) { usage(`元の JSON を読めない: ${casesPath}(${e.message})`, '元の JSON のパスを直して実行し直す'); }
+    const bad = validateCases(cases);
+    if (bad.length > 0) usage(`元の JSON が、check-test-cases-json.js の決めた形でない: ${casesPath}(${bad[0]})`, 'designing-black-box-test-cases で、決まった形のテストケースの JSON に作り直してから実行し直す');
+    casesText = caseText(cases);
+    ids = caseIds(cases);
   }
   // running の 4 つ目の引数は、準備情報の下書き(起動済みの環境の URL を、中止の理由に書くため)
   let runningUrl = null;
   if (kind === 'running') {
-    if (!mdPath) usage('running は準備情報の下書きが要る', '4 つ目の引数に <一時フォルダのパス>/準備情報.json を渡して実行し直す');
-    try { runningUrl = JSON.parse(fs.readFileSync(mdPath, 'utf8'))?.categories?.環境?.shape?.runningUrl?.value ?? 'なし'; } catch { usage(`準備情報の下書きを読めない: ${mdPath}`, '準備情報の下書きのパスを直して実行し直す'); }
+    if (!casesPath) usage('running は準備情報の下書きが要る', '4 つ目の引数に <一時フォルダのパス>/準備情報.json を渡して実行し直す');
+    try { runningUrl = JSON.parse(fs.readFileSync(casesPath, 'utf8'))?.categories?.環境?.shape?.runningUrl?.value ?? 'なし'; } catch { usage(`準備情報の下書きを読めない: ${casesPath}`, '準備情報の下書きのパスを直して実行し直す'); }
   }
-  const errors = check(kind, path.resolve(repo), result, ids, md, mdPath);
+  const errors = check(kind, path.resolve(repo), result, ids, casesText, casesPath);
   for (const m of errors) console.error(m);
   if (kind === 'running' && (errors.length > 0 || result.答え === '聞けない')) {
     // 中止の表示に写す 2 行を出す。答えが「聞けない」のときは、起動済みの環境を使わずに止まる

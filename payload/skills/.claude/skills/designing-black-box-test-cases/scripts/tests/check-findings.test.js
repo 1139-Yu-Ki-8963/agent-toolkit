@@ -21,15 +21,23 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-findings-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 let count = 0;
 const writeRaw = text => { const p = path.join(tmp, 'findings-' + (++count) + '.json'); fs.writeFileSync(p, text); return p; };
-const finding = over => Object.assign({
-  key: '新-1', same: '', kind: '欠落', place: 'docs/会員登録の仕様.md の節 1 画面定義書(3〜6 行)',
-  problem: '「会員登録の入力画面」と画面の名前だけを書き、画面のパスがない。',
-  fix: '節 1 に、画面のパス(例: /members/new)を追記する。',
-  ask: '画面定義書の作成者',
-  impact: '年齢の入力チェックを確かめる 6 件のテストケースで、画面のパスが分からず、画面の名前で書いた(仮-1、TC-001〜TC-006)。',
-  file: 'docs/会員登録の仕様.md', line: 3,
-}, over);
-const write = (...findings) => writeRaw(JSON.stringify({ stage: '単体', base: ['docs/会員登録の仕様.md'], findings }));
+// 英語の名前の上書き(problem、fix、impact)を、JSON の欄の名前に直して、指摘の 1 行を作る
+const NAMES = { problem: '問題', fix: '直し方の案', impact: '影響', ask: '確かめる相手', place: '場所', file: 'ファイル', line: '行', kind: '種類' };
+const finding = over => {
+  const base = {
+    key: '新-1', same: 0, kind: '欠落', place: 'docs/会員登録の仕様.md の節 1 画面定義書(3〜6 行)',
+    problem: '「会員登録の入力画面」と画面の名前だけを書き、画面のパスがない。',
+    fix: '節 1 に、画面のパス(例: /members/new)を追記する。',
+    ask: '画面定義書の作成者',
+    impact: '年齢の入力チェックを確かめる 6 件のテストケースで、画面のパスが分からず、画面の名前で書いた(仮-1、TC-001〜TC-006)。',
+    file: 'docs/会員登録の仕様.md', line: 3,
+  };
+  const m = Object.assign(base, over);
+  const o = { key: m.key, same: m.same };
+  for (const k of ['kind', 'place', 'file', 'line', 'problem', 'fix', 'ask', 'impact']) o[NAMES[k]] = m[k];
+  return o;
+};
+const write = (...findings) => writeRaw(JSON.stringify({ 節: { テストベースへの指摘: findings } }));
 
 test('3 つの欄が 4 つの条件を満たす材料は、問題なしで、終了コード 0 を返す', () => {
   const r = run(write(finding(), finding({ key: '新-2' })));
@@ -110,18 +118,29 @@ test('read-masked.mjs が伏せた字「<パスワードの字>」を引いた�
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
 
+test('最終の JSON の行(番号を持つ)は、指摘-<番号> の名前で確かめ、節を持たない部分の JSON は 0 件とする', () => {
+  const row = finding({ impact: '末尾に句点がない' });
+  delete row.key; delete row.same; row['番号'] = 7;
+  const r = run(writeRaw(JSON.stringify({ 節: { テストベースへの指摘: [row] } })));
+  assert.strictEqual(r.status, 1);
+  assert.ok(r.stdout.includes('違反: 指摘-7 の 影響: 末尾が「。」で終わらない'), r.stdout);
+  const none = run(writeRaw('{"テストケース": []}'));
+  assert.strictEqual(none.status, 0, none.stdout + none.stderr);
+  assert.ok(none.stdout.startsWith('問題なし: 指摘 0 件'), none.stdout);
+});
+
 test('引数なし、壊れた JSON、読めないパス、形の違う JSON は、終了コード 2 を返す', () => {
   const none = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
   assert.strictEqual(none.status, 2);
-  const broken = run(writeRaw('{"findings": ['));
+  const broken = run(writeRaw('{"節": ['));
   assert.strictEqual(broken.status, 2);
   assert.ok(broken.stderr.startsWith('失敗:'), broken.stderr);
   assert.strictEqual(run(path.join(tmp, 'ない.json')).status, 2);
   assert.strictEqual(run(writeRaw('[]')).status, 2);
-  assert.strictEqual(run(writeRaw('{"findings": {}}')).status, 2);
+  assert.strictEqual(run(writeRaw('{"節": {"テストベースへの指摘": {}}}')).status, 2);
   const noText = run(write(finding({ impact: 3 })));
   assert.strictEqual(noText.status, 2);
-  assert.ok(noText.stderr.includes('impact が文字でない'), noText.stderr);
+  assert.ok(noText.stderr.includes('影響 が文字でない'), noText.stderr);
 });
 
 console.log(n + ' 件が成功');

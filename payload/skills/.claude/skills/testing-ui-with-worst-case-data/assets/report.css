@@ -7,12 +7,13 @@
   --so-accent: #1f4e8c;
   --so-accent-soft: #e8eef7;
   --so-on-accent: #ffffff;
-  --so-fg: #1b1f24;
-  --so-sub: #3a424b;
-  --so-bg: #8d939b;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
   --so-surface: #ffffff;
-  --so-line: #5f6872;
-  --so-th: #e4e8ee;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
   --so-code: #eef1f5;
   --so-fix: #b42318;
   --so-fix-bg: #fdecea;
@@ -61,11 +62,12 @@
     --so-on-accent: #16181c;
     --so-fg: #e6e8eb;
     --so-sub: #a2a9b3;
-    --so-bg: #0b0d10;
-    --so-surface: #2a2f37;
-    --so-line: #5f6874;
-    --so-th: #343a43;
-    --so-code: #353b45;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
     --so-fix: #ff9a8f;
     --so-fix-bg: #3d2220;
     --so-warn: #f2b866;
@@ -177,6 +179,7 @@ a {
 .so-table {
   border-collapse: collapse;
   font-size: 14px;
+  border: 1px solid var(--so-line);
 }
 
 .so-table th {
@@ -194,7 +197,7 @@ td {
 
 .so-table td {
   padding: 8px 12px;
-  border-top: 1px solid var(--so-line);
+  border-top: 1px solid var(--so-line-row);
   background: var(--so-surface);
 }
 
@@ -205,6 +208,7 @@ td {
   border-radius: var(--so-radius-sm);
   color: var(--so-fg);
   background: var(--so-surface);
+  border: 1px solid var(--so-line);
   text-decoration: none;
 }
 
@@ -237,7 +241,7 @@ h4 { font-size: var(--so-text-caption); color: var(--so-sub); }
 .stat.on { background: var(--so-accent); border-color: var(--so-accent); color: var(--so-on-accent); }
 .tbl { overflow-x: auto; }
 .so-table { width: 100%; min-width: 560px; }
-.so-table th, .so-table td { border-bottom: 1px solid var(--so-line); vertical-align: top; overflow-wrap: anywhere; }
+.so-table th, .so-table td { border-bottom: 1px solid var(--so-line-row); vertical-align: top; overflow-wrap: anywhere; }
 tr.go { cursor: pointer; }
 tr.go:hover td { background: var(--so-accent-soft); }
 td.no { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }

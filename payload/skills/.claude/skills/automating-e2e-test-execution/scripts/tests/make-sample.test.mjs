@@ -1,38 +1,43 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダにテスト結果のレポートの見本 1 つだけを書き、2 回流しても同じ中身で、実在の名前とパスワードの形の字を持たないかを確かめる
+// 目的: make-sample.mjs が、見本の結果入りのテストケースの JSON から、見本のフォルダにテスト仕様書の HTML を書き、見本の JSON が検査に通り、引数の誤りを 2 で断るかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の make-sample.mjs
+// 読むもの: このテストの 1 つ上の make-sample.mjs と、samples/テストケース-結果-1.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
+const require = createRequire(import.meta.url);
+const { validate } = require('../check-test-cases-json.js');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'make-sample.mjs');
+const sample = path.join(here, '..', '..', 'samples', 'テストケース-結果-1.json');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('見本のフォルダに結果-結合-2.html だけを書き、2 回流しても同じ中身になる', () => {
-  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
-  try {
-    const a = path.join(tmp, 'a');
-    fs.mkdirSync(a);
-    const r1 = spawnSync(process.execPath, [script, a], { encoding: 'utf8' });
-    assert.equal(r1.status, 0, r1.stderr);
-    assert.deepEqual(fs.readdirSync(a), ['結果-結合-2.html']);
-    const first = fs.readFileSync(path.join(a, '結果-結合-2.html'), 'utf8');
-    assert.equal(spawnSync(process.execPath, [script, a]).status, 0);
-    assert.equal(fs.readFileSync(path.join(a, '結果-結合-2.html'), 'utf8'), first);
-    assert.match(first, /<html/);
-    // 見本に、パスワードを書いた形(password: か password=)の字がないことを確かめる。
-    assert.doesNotMatch(first, /password\s*[:=]/i);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
+test('見本の結果入りの JSON は、スキーマの検査に通り、結果が合格、不合格、保留の行を持ち、実施した環境が空でない', () => {
+  const obj = JSON.parse(fs.readFileSync(sample, 'utf8'));
+  assert.deepEqual(validate(obj), []);
+  assert.deepEqual([...new Set(obj.テストケース.map((c) => c.結果.結果))].sort(), ['不合格', '合格', '保留'].sort());
+  for (const c of obj.テストケース) assert.notEqual(c.結果.実施した環境, '', c.ID);
 });
 
-test('引数がないと終了コード 2', () => {
-  assert.equal(spawnSync(process.execPath, [script]).status, 2);
+test('見本のフォルダに、テスト仕様書の HTML を書く', () => {
+  const dir = path.join(tmp, '見本');
+  const r = spawnSync(process.execPath, [script, dir], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const html = fs.readFileSync(path.join(dir, 'テスト仕様書-結合-1.html'), 'utf8');
+  assert.match(html, /<html/);
+  assert.match(html, /TC-002/);
+});
+
+test('引数がないときと余分な引数があるときは 2', () => {
+  assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'a'), 'b'], { encoding: 'utf8' }).status, 2);
 });

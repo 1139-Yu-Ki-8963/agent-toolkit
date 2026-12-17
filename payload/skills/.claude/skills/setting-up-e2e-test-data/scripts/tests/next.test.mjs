@@ -78,13 +78,13 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
   assert.equal(values(c)['doctor の終了コード'], 0);
 });
 
-test('調べた結果.json から工程と元の md の絶対パスを決め、9-1 に渡す', () => {
+test('調べた結果.json から工程と元の JSON の絶対パスを決め、9-1 に渡す', () => {
   const c = setup({ 'run-prep-checks.mjs': [{ code: 3, stdout: JSON.stringify({ allPassed: false }) }] });
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '9-1', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['次の step'], '9-2');
-  assert.deepEqual(calls(c)[0].args, [c.e2e, '結合', '/docs/結合.md']);
+  assert.deepEqual(calls(c)[0].args, [c.e2e, '結合', '/docs/結合.json']);
 });
 
 test('2-4 は、調べた結果.json がなくても、アプリのリポジトリのパスだけで仕組みを確かめ、2-5 で止まる。足りないときは中止の 2 行を写す', () => {
@@ -141,7 +141,7 @@ test('足りない値は、終了コード 2 で、値の名前と --set の渡�
   assert.match(r.stderr, /足りない値: アプリのリポジトリのパス。渡し方: --set アプリのリポジトリのパス=<値>/);
   r = run(c, '3-3', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '工程=結合');
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /--set テストケースの md のパス=/);
+  assert.match(r.stderr, /--set テストケースの JSON のパス=/);
   r = run(c, '8-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--set いま処理している落ちた試しの trace.md のパス=/);
@@ -162,7 +162,7 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
   }));
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const base = ['--set', `アプリのリポジトリのパス=${c.app}`];
   let r = run(c, '5-18', ...base);
   assert.equal(r.status, 0, r.stderr);
@@ -187,14 +187,14 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
 test('8-7 は印を持つ try-files のパスにだけ --written を付け、8-14 は突き合わせに印があるときだけ --written を付ける', () => {
   const c = setup({
     'finish-try-tests.mjs': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [{ パス: 'work/.e2e/try-files/試し-TC-002.e2e.ts', 結果: 'ない' }], 書いた: ['work/.e2e/try-files/試し-TC-002.e2e.ts'], 消した: [] }) }],
-    'write-matching.mjs': [{ code: 0, stdout: JSON.stringify({ パス: 'cases/結合/突き合わせ.md', 比べた結果: '違う', 書いた: true, 中身: '# 結合の突き合わせ\n' }) }],
+    'write-matching.mjs': [{ code: 0, stdout: JSON.stringify({ パス: 'cases/結合/突き合わせ.json', 比べた結果: '違う', 書いた: true, 中身: '{}\n' }) }],
   });
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   writeTmp(c, '突き合わせの決定.json', {});
   const before = {
     'work/.e2e/try-files/試し-TC-001.e2e.ts': { 結果: 'ない', この実行で書いた: true },
     'work/.e2e/try-files/試し-TC-009.e2e.ts': { 結果: '同じ', この実行で書いた: false },
-    'cases/結合/突き合わせ.md': { 結果: 'ない', この実行で書いた: true },
+    'cases/結合/突き合わせ.json': { 結果: 'ない', この実行で書いた: true },
   };
   let r = run(c, '8-7', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', `書く先の比べた結果=${JSON.stringify(before)}`);
   assert.equal(r.status, 0, r.stderr);
@@ -203,15 +203,15 @@ test('8-7 は印を持つ try-files のパスにだけ --written を付け、8-1
   assert.equal(values(c)['書く先の比べた結果']['work/.e2e/try-files/試し-TC-002.e2e.ts'].この実行で書いた, true);
   r = run(c, '8-14');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(calls(c)[1].args, [c.e2e, '結合', path.join(c.work, '突き合わせの決定.json'), '/docs/結合.md', '--written']);
-  assert.equal(values(c)['突き合わせの中身'], '# 結合の突き合わせ\n');
-  assert.deepEqual(values(c)['書く先の比べた結果']['cases/結合/突き合わせ.md'], { 結果: '違う', この実行で書いた: true });
+  assert.deepEqual(calls(c)[1].args, [c.e2e, '結合', path.join(c.work, '突き合わせの決定.json'), '/docs/結合.json', '--written']);
+  assert.equal(values(c)['突き合わせの中身'], '{}\n');
+  assert.deepEqual(values(c)['書く先の比べた結果']['cases/結合/突き合わせ.json'], { 結果: '違う', この実行で書いた: true });
 });
 
 test('上書きを聞く step で止まるときは、上書きするパスを表示に出す', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 3, stdout: '上書き: cases/結合/準備の確かめ.e2e.ts\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '7-1', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -224,7 +224,7 @@ test('上書きを聞く step で止まるときは、上書きするパスを�
 test('7-1 の比べた結果の「(プロジェクトが持つ。書かない)」の添え書きは、そのまま残す(step 7-20 が行き先を分けるため)', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: { 'lib/users.mjs': '同じ(プロジェクトが持つ。書かない)', 'lib/run-e2e.mjs': '違う' }, written: ['lib/run-e2e.mjs'], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '7-1', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(values(c)['書く先の比べた結果']['lib/users.mjs'].結果, '同じ(プロジェクトが持つ。書かない)');
@@ -242,7 +242,7 @@ test('7-7 が形に合わない(終了コード 1)ときは、欄ごとの行を
 
 test('中止したときは、スクリプトの出力から値を読まず、書いた印も付けない', () => {
   const c = setup({ 'write-test-case-place.mjs': [{ code: 2, stderr: '理由: 書けない。\nユーザーが次にすること: 確かめる。\n' }] });
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '4-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
   assert.equal(values(c)['書く先の比べた結果'], undefined);
@@ -269,7 +269,7 @@ test('9-5 は一時フォルダを消し、値のファイルを書かずに 10-
 test('--set 書く先の比べた結果に加える は、置き換えずにパスごとに追加し、印を残す', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: {}, written: [], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
-  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の md の絶対パス': '/docs/結合.md' });
+  writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   writeTmp(c, '進め役の値.json', { 書く先の比べた結果: { 'cases/結合/記録.md': { 結果: '違う', この実行で書いた: true } } });
   const r = run(c, '7-1', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '書く先の比べた結果に加える={"info/準備情報.json":"この実行で書いた","package.json":"同じ"}');
   assert.equal(r.status, 0, r.stderr);

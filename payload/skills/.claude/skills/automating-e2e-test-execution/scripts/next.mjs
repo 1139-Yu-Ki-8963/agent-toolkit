@@ -87,9 +87,15 @@ export const STEPS = {
     },
   },
   '6-1': {
-    script: 'write-results-md.mjs',
+    script: 'build-results-json.mjs',
     args: (c) => [c.stage()],
-    read: (c, r) => c.set('結果のファイルのパス', firstLine(r.stdout)),
+    read: (c, r) => c.set('結果の JSON のパス', firstLine(r.stdout)),
+    next: { 0: '6-2' },
+  },
+  '6-2': {
+    script: 'render-test-spec.mjs',
+    args: (c) => [c.stage(), c.need('結果の JSON のパス')],
+    read: (c, r) => c.set('テスト仕様書のパス', firstLine(r.stdout)),
     next: { 0: '7-1' },
   },
   '7-1': {
@@ -97,12 +103,6 @@ export const STEPS = {
     args: (c) => [c.stage()],
     read: (c, r) => c.set('終わりの条件のコマンドの結果', lines(r.stdout)),
     next: { 0: '7-2' },
-  },
-  '7-5': {
-    script: 'render-results-html.mjs',
-    args: (c) => [c.stage(), c.need('結果のファイルのパス')],
-    read: (c, r) => c.set('レポートのパス', firstLine(r.stdout)),
-    next: { 0: '7-6' },
   },
 };
 

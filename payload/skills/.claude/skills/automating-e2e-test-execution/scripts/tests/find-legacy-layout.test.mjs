@@ -36,24 +36,17 @@ const moves = (out) => out.split('\n').filter((l) => l.startsWith('移す: '));
 test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を直下に持つ)は、一式にある行を、表の行の順に出して終了コード 1', () => {
   // 直下の 4 ファイル、名前が . で始まるファイル、表の行に当たるファイルと補助の設定ファイル、tests/ の試しのファイル、フォルダの行を並べ、出すものと出さないものの両方を持たせる。
   const dir = make('old-orders', [
-    'package.json', 'package-lock.json', '.npmrc', 'e2e.config.ts', '準備情報.json', '準備情報.html', OLD_RECORD, '記録-結合.md', '結果-結合-2.md',
-    'テストケースの場所-結合.txt', 'テストデータの計画-結合.md', '突き合わせ-結合.md', '仕分け-結合.md', '.env.local', 'seed.config.json', '.gitignore',
+    'package.json', 'package-lock.json', '.npmrc', 'e2e.config.ts', '準備情報.json', '準備情報.html', OLD_RECORD, '.env.local', 'seed.config.json', '.gitignore',
     'tools/run-e2e.mjs', 'services/order.ts', 'prep/data.ts', 'tests/fixtures.ts', 'tests/auth.setup.e2e.ts', OLD_CHECK,
     'tests/準備の確かめ-結合.e2e.ts', 'tests/結合-TC-001.e2e.ts', 'tests/試し-TC-002.e2e.ts', 'results/', 'logs/', '.e2e/', '.e2e-db/',
   ]);
   const r = run(dir);
   assert.equal(r.status, 1, r.stdout);
   assert.ok(r.stdout.startsWith('前の形の一式: '), r.stdout);
-  // 期待する移す手順は、定義の表の行の順に、置き換えを埋めたパスで並べる。
+  // 期待する移す手順は、定義の表の行の順に、置き換えを埋めたパスで並べる。形が JSON に変わったファイル(記録、テストケースの場所、テストデータの計画、突き合わせ、仕分け、結果)は、移す表に持たないので、一式に置かない。
   assert.deepEqual(moves(r.stdout), [
     '移す: 準備情報.json → info/準備情報.json',
     `移す: ${OLD_RECORD} → info/記録.md`,
-    '移す: 記録-結合.md → cases/結合/記録.md',
-    '移す: テストケースの場所-結合.txt → cases/結合/テストケースの場所.txt',
-    '移す: テストデータの計画-結合.md → cases/結合/テストデータの計画.md',
-    '移す: 突き合わせ-結合.md → cases/結合/突き合わせ.md',
-    '移す: 仕分け-結合.md → cases/結合/仕分け.md',
-    '移す: 結果-結合-2.md → cases/結合/結果-2.md',
     '移す: 準備情報.html → reports/準備情報.html',
     '移す: tools/run-e2e.mjs → lib/run-e2e.mjs',
     '移す: services/ → lib/services/',
@@ -76,14 +69,13 @@ test('前の形の一式(例 1: 注文の一覧と詳細。準備情報.json を
 });
 
 test('前の形の一式(例 2: 図書の貸し出しと返却。tools/run-e2e.mjs だけを持ち、工程が 2 つ)は、工程ごとの行を出す', () => {
-  const dir = make('old-books', ['e2e.config.ts', 'tools/run-e2e.mjs', '記録-単体.md', '記録-結合.md', 'tests/単体-BK-01.e2e.ts']);
+  const dir = make('old-books', ['e2e.config.ts', 'tools/run-e2e.mjs', 'tests/単体-BK-01.e2e.ts', 'tests/結合-BK-02.e2e.ts']);
   const r = run(dir);
   assert.equal(r.status, 1, r.stdout);
   assert.deepEqual(moves(r.stdout), [
-    '移す: 記録-単体.md → cases/単体/記録.md',
-    '移す: 記録-結合.md → cases/結合/記録.md',
     '移す: tools/run-e2e.mjs → lib/run-e2e.mjs',
     '移す: tests/単体-BK-01.e2e.ts → cases/単体/単体-BK-01.e2e.ts',
+    '移す: tests/結合-BK-02.e2e.ts → cases/結合/結合-BK-02.e2e.ts',
   ]);
   // 中止の表示に写す 2 行を標準エラーに出し、移す手順に、標準出力の「移す:」の行のすべてを持つ。
   const err = r.stderr.split('\n');

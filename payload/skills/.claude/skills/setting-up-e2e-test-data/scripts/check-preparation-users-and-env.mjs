@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-users-env.mjs で secrets の 2 つのファイルの利用者を確かめ、準備情報の下書きの 環境.shape.shape でテスト用の環境の形を見分け、起動済みのテスト専用の環境のときは 環境.shape.runningUrl の応答を確かめて、結果を JSON で出す。
-// 引数: "<e2e のフォルダ>" "<準備情報の下書きの JSON>" ["<元のテストケースの md>"](setting-up-e2e-test-harness は md を渡さない)
-// 読むもの: <準備情報の下書きの JSON>、check-users-env.mjs が読む secrets/users.env と secrets/generated.env(値は出さない)、<元のテストケースの md>
+// 引数: "<e2e のフォルダ>" "<準備情報の下書きの JSON>" ["<元のテストケースの JSON>"](setting-up-e2e-test-harness は casesFile を渡さない)
+// 読むもの: <準備情報の下書きの JSON>、check-users-env.mjs が読む secrets/users.env と secrets/generated.env(値は出さない)、<元のテストケースの JSON>
 // 書くもの: なし(標準出力に {"users": <check-users-env.mjs の出力の JSON>, "shape": <形>, "running": {"url", "exitCode"} か null} の JSON を出す)
 // 終了コード: 0 は「実行のたびに立てて止める」の形。3 は「起動済みのテスト専用の環境を使う」の形で、応答を確かめた(応答がないときも 3 で、running.exitCode が 1)。2 は呼び出しの誤りか、利用者の定義のファイルか下書きを確かめられない
 import fs from 'node:fs';
@@ -16,11 +16,11 @@ const stop = (reason, next) => {
   process.exit(2);
 };
 
-const [e2e, draft, md, ...extra] = process.argv.slice(2);
+const [e2e, draft, casesFile, ...extra] = process.argv.slice(2);
 if (!e2e || !draft || extra.length > 0) {
-  stop('check-preparation-users-and-env.mjs の引数の数が違う', 'node check-preparation-users-and-env.mjs "<e2e のフォルダ>" "<準備情報の下書きの JSON>" ["<元のテストケースの md>"] の形で実行し直す。');
+  stop('check-preparation-users-and-env.mjs の引数の数が違う', 'node check-preparation-users-and-env.mjs "<e2e のフォルダ>" "<準備情報の下書きの JSON>" ["<元のテストケースの JSON>"] の形で実行し直す。');
 }
-const r = spawnSync(process.execPath, [path.join(here, 'check-users-env.mjs'), e2e, ...(md ? [md] : [])], { encoding: 'utf8' });
+const r = spawnSync(process.execPath, [path.join(here, 'check-users-env.mjs'), e2e, ...(casesFile ? [casesFile] : [])], { encoding: 'utf8' });
 if (r.status !== 0) {
   const first = (r.stderr || '').split('\n').find((l) => l !== '') ?? r.error?.message ?? '出力なし';
   stop(`利用者の定義のファイルを確かめられない(${first})。`, `スキルのフォルダに scripts/check-users-env.mjs があるかと、${e2e}/ を読めるかを確かめてから、もう一度依頼する。`);

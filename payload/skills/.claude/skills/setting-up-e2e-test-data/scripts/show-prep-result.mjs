@@ -73,5 +73,5 @@ if (legacy && legacy['前の形の一式'] === 'ある') {
 }
 for (const l of list(v['伏せ漏れ'])) out.push(`- 伏せ漏れ: ${String(l).replace(/^伏せ漏れ:\s*/, '')}`);
 
-out.push(`- 次に使うスキル: テストケースの md ができたら、テストケースの md のパスとアプリのリポジトリのパス ${repo} を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を追加して、E2E テスト準備情報を作り直す)`);
+out.push(`- 次に使うスキル: テストケースの JSON ができたら、テストケースの JSON のパスとアプリのリポジトリのパス ${repo} を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を追加して、E2E テスト準備情報を作り直す)`);
 console.log(out.join('\n'));

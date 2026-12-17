@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// 目的: 直しの案を読み、直したあとの中身を作り、写しと前の回の出力で確かめる部品
+// 引数: なし
+// 読むもの: 呼んだスクリプトが渡すパスのファイル
+// 書くもの: <一時フォルダのパス>/確かめ/
+// 終了コード: なし
+import fs from 'node:fs';
+import path from 'node:path';
+import { assertPlain, CHAPTERS, chapterRanges, copiedDir, copyTree, fillArgs, listFiles, parsePlan, PlanError, readJson, runCommand, runDir, quoteHolds, skillCalled } from './plan.mjs';
+
+export const CAUSES = ['skill', 'skillを作る場所の決まり', '題材', '検証の準備', '期待値', '決まらない'];
+export const PLAN_NAME = '検証計画書';
+const PLAN_CAUSES = ['題材', '検証の準備', '期待値'];
+
+export const giveUp = (state, reason) => {
+  state.止めた理由 = reason;
+};
+
+export function readFix(plan, run, entry, file) {
+  const data = readJson(file);
+  if (!Array.isArray(data.外れ) || !Array.isArray(data.直し) || !Array.isArray(data.決まりの直しの案)) throw new PlanError('欄「外れ」「直し」「決まりの直しの案」が配列でない。');
+  for (const miss of entry.外れ) {
+    const row = data.外れ.find((r) => String(r.番号) === miss.番号);
+    if (!row || !CAUSES.includes(row.原因)) throw new PlanError('番号 ' + miss.番号 + ' の原因がない。');
+    if (row.原因 === '決まらない') throw new PlanError('番号 ' + miss.番号 + ' の原因が決まらない。');
+    if (!quoteHolds(runDir(plan, run.番号), row.根拠)) throw new PlanError('番号 ' + miss.番号 + ' の根拠の行が、回のフォルダのファイルにない。');
+  }
+  for (const f of data.直し) {
+    if (typeof f.ファイル !== 'string' || typeof f.前の文 !== 'string' || f.前の文 === '' || typeof f.後の文 !== 'string' || !String(f.理由 ?? '').trim()) throw new PlanError('直しの行が、ファイル、前の文、後の文、理由を持たない。');
+  }
+  const causes = data.外れ.map((r) => r.原因);
+  const skillFix = data.直し.some((f) => f.ファイル !== PLAN_NAME);
+  if (causes.includes('skill') && !skillFix) throw new PlanError('原因が skill の外れに、コピーしたskillの直しがない。');
+  if (causes.some((c) => PLAN_CAUSES.includes(c)) && !data.直し.some((f) => f.ファイル === PLAN_NAME)) throw new PlanError('原因が題材、検証の準備、期待値の外れに、検証計画書の直しがない。');
+  return { ...data, 決まりの直しの案: data.決まりの直しの案.map(String).filter(Boolean) };
+}
+
+// 直すファイルの名前は「検証計画書」か「<skillの名前>/<skillのフォルダからの相対パス>」とする
+export function targetOf(plan, name) {
+  if (name === PLAN_NAME) return { full: plan.検証計画書のパス, skill: null };
+  const [skill, ...rest] = name.split('/');
+  if (!plan.skills.some((s) => s.名前 === skill) || rest.length === 0) throw new PlanError(name + ' は、対象のskillのファイルでも検証計画書でもない。');
+  const full = assertPlain(copiedDir(plan, skill), rest.join('/'));
+  assertPlain(plan.題材, full);
+  if (!fs.existsSync(full)) throw new PlanError(full + ' がない。');
+  return { full, skill, rel: rest.join('/') };
+}
+
+// ファイルごとの直したあとの中身。前の文は、そのファイルに 1 回だけあることを求める
+export function newContents(plan, fix) {
+  const result = new Map();
+  for (const f of fix.直し) {
+    const target = targetOf(plan, f.ファイル);
+    const current = result.get(f.ファイル)?.中身 ?? fs.readFileSync(target.full, 'utf8');
+    if (current.split(f.前の文).length !== 2) throw new PlanError(f.ファイル + ' に、前の文が 1 回だけある状態でない。');
+    // 後の文の中の「$」を置き換えの記号にしないために、関数で置き換える
+    result.set(f.ファイル, { ...target, 中身: current.replace(f.前の文, () => f.後の文) });
+  }
+  return result;
+}
+
+// 直しで変えてよい検証計画書の章は、段階、期待値と合否の条件、依頼の文と回答の文の 3 つ
+function fixedChapters(text) {
+  // 改行の形が違っても、章の行を同じに数える
+  const lines = text.split(/\r?\n/);
+  const ranges = chapterRanges(lines);
+  const open = ['段階', '期待値と合否の条件', '依頼の文と回答の文', '計画の直しの記録'];
+  return ranges.map((range, i) => (open.includes(CHAPTERS[i]) ? '' : lines.slice(...range).join('\n'))).join('\n');
+}
+
+export function checkFix(plan, run, entry, fix, tmp) {
+  const problems = [];
+  let contents;
+  try {
+    contents = newContents(plan, fix);
+  } catch (e) {
+    return [e.message];
+  }
+  const planFix = contents.get(PLAN_NAME);
+  if (planFix) {
+    try {
+      if (fixedChapters(fs.readFileSync(plan.検証計画書のパス, 'utf8')) !== fixedChapters(planFix.中身)) throw new PlanError('検証計画書の直しが、章 8、9、11 の外を変える。');
+      const next = parsePlan(planFix.中身);
+      const dir = runDir(plan, run.番号);
+      const record = path.join(dir, '会話の記録.jsonl');
+      const values = { 題材: plan.題材, 検証用のフォルダ: plan.検証用のフォルダ, 回のフォルダ: dir, 会話の記録: record };
+      for (const c of next.条件.filter((x) => x.キー === run.キー && x.決まり方 === '機械' && entry.結果.条件[x.番号] === 'はい')) {
+        const ok = c.コマンド[0] === 'skill-called' ? skillCalled(record, c.コマンド[1] ?? c.skill[0]) : runCommand(fillArgs(c.コマンド, values), plan.題材).status === 0;
+        if (!ok) problems.push('番号 ' + c.番号 + ' が、直したあとの計画書では前の回の出力で不合格になる。');
+      }
+    } catch (e) {
+      problems.push(e.message);
+    }
+  }
+  for (const skill of new Set([...contents.values()].map((c) => c.skill).filter(Boolean))) {
+    const copy = path.join(tmp, '確かめ', skill);
+    fs.rmSync(copy, { recursive: true, force: true });
+    copyTree(copiedDir(plan, skill), copy);
+    for (const c of contents.values()) if (c.skill === skill) fs.writeFileSync(path.join(copy, c.rel), c.中身);
+    for (const test of listFiles(path.join(copy, 'scripts', 'tests')).filter((f) => f.endsWith('.test.mjs'))) {
+      const r = runCommand(['node', path.join(copy, 'scripts', 'tests', test)], copy);
+      if (r.status !== 0) problems.push(skill + ' のテスト ' + test + ' が、直したあとに失敗する: ' + (r.stderr || r.stdout).trim().slice(0, 300));
+    }
+  }
+  return problems;
+}

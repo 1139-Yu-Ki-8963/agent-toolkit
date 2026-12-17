@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 目的: テストのファイルの案の JSON から、テストのファイルを書く前に上書きか消すか作り直すファイルとフォルダを探し、「上書きと削除の一覧」を出す(step 3-6)。探す範囲は、cases/<工程>/ の直下と、work/results/ の下の all-1/、all-2/、single/、repeat/、retry/ の 5 つのフォルダと、試しのファイルの置き場 work/.e2e/try-files/ だけとする
 // 引数: <工程> "<案の JSON>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、step 3-1 で check-test-file-plan.mjs が合格にした JSON)
-// 読むもの: 案の JSON(欄「戻ったとき」と「実行しない行」)、戻ったときが false のときの cases/<工程>/テストケースの場所.txt が指す元の md(最初の表の列「ID」だけ)、探す範囲のファイルとフォルダがあるか、このスクリプトの 1 つ上の assets/e2e-layout.json
+// 読むもの: 案の JSON(欄「戻ったとき」と「実行しない行」)、戻ったときが false のときの cases/<工程>/テストケースの場所.json が指す元のテストケースの JSON(欄「ID」だけ)、探す範囲のファイルとフォルダがあるか、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(標準出力に、1 件 1 行で「<削除か上書きか作り直し>: <e2e のフォルダからのパス>」を出す。フォルダのパスは末尾に / を付ける。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 3 は削除の件が 1 件以上。4 は削除の件が 0 件で、上書きか作り直しの件が 1 件以上。0 はどの件も 0 件。2 は呼び出しの誤りか、読むファイルを読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
-import { mdIds } from './check-triage-results.mjs';
+import { caseIds, placeFile } from './test-cases.mjs';
 
 // 上書きする実行の結果のフォルダは、全行の実行、1 ファイルずつの実行、続けての実行、retries の実行の output だけとし、準備の検査の output(setup、prep)は残す。
 const RESULT_DIRS = ['all-1', 'all-2', 'single', 'repeat', 'retry'];
@@ -33,11 +33,9 @@ export function main(argv) {
     // ID が区切りの字を持つと cases/<工程>/ の外を指すので、その ID は探さない。
     for (const id of skips) if (typeof id === 'string' && /^[^/\\]+$/.test(id) && fs.existsSync(testFile(id))) found.push(['削除', testFile(id)]);
   } else {
-    const place = e2ePath('', 'cases/<工程>/テストケースの場所.txt', { 工程: stage });
-    let md;
-    try { md = fs.readFileSync(fs.readFileSync(place, 'utf8').split(/\r?\n/)[0].trim(), 'utf8'); } catch (e) { stop(2, `${place} か、それが指す元の md を読めない(${e.code ?? e.message})。`, '<e2e のフォルダ> をカレントのフォルダにしているかと、工程を確かめてから、もう一度実行する。'); }
-    const ids = mdIds(md);
-    if (!ids) stop(2, '元の md の最初の表に列「ID」がない。', '元の md を確かめてから、もう一度依頼する。');
+    const place = placeFile('', stage);
+    let ids;
+    try { ids = caseIds('', stage); } catch (e) { stop(2, `${place} か、それが指す元のテストケースの JSON を読めない(${e.message})。`, '<e2e のフォルダ> をカレントのフォルダにしているかと、工程を確かめてから、もう一度実行する。'); }
     let names = [];
     try { names = fs.readdirSync(casesDir); } catch (e) { if (e.code !== 'ENOENT') stop(2, `${casesDir} を読めない(${e.code ?? e.message})。`, 'フォルダの権限を確かめてから、もう一度実行する。'); }
     const head = `${stage}-`, tail = '.e2e.ts';
@@ -50,7 +48,7 @@ export function main(argv) {
     }
     const tryDir = e2ePath('', 'work/.e2e/try-files/**');
     if (fs.existsSync(tryDir)) found.push(['削除', tryDir]);
-    const triage = e2ePath('', 'cases/<工程>/仕分け.md', { 工程: stage });
+    const triage = e2ePath('', 'cases/<工程>/仕分け.json', { 工程: stage });
     if (fs.existsSync(triage)) found.push(['作り直し', triage]);
     const results = e2ePath('', 'work/results/**');
     for (const d of RESULT_DIRS) if (fs.existsSync(path.join(results, d))) found.push(['上書き', `${path.join(results, d)}/`]);

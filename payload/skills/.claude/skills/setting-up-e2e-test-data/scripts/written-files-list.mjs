@@ -10,7 +10,9 @@ import fs from 'node:fs';
 export function readWritten(listFile) {
   if (!listFile || !fs.existsSync(listFile)) return [];
   const v = JSON.parse(fs.readFileSync(listFile, 'utf8'));
-  return Array.isArray(v) ? v : [];
+  // 形は、空でない文字列の配列だけとし、外れは読まずに投げる(AI のためのデータで、人が書き換えない)
+  if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || x === '')) throw new Error(`${listFile} が、空でない文字列の配列でない`);
+  return v;
 }
 
 // 同じパスを 2 回書いたときも、一覧には 1 回だけ置く。

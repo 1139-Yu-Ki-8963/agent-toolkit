@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの md の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
-// 引数: "<e2e のフォルダ>" ["<テストケースの md>"]。追加した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
-// 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの md
+// 目的: secrets/users.env と secrets/generated.env が、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行をそろえて持つかと、テストケースの JSON の呼び名ごとに利用者がいるかを確かめ、JSON 1 つで出す
+// 引数: "<e2e のフォルダ>" ["<テストケースの JSON>"]。追加した利用者のファイルだけを確かめ直すときは "<e2e のフォルダ>" --generated-only
+// 読むもの: <e2e のフォルダ>/secrets/users.env、secrets/generated.env(値は出さない)、テストケースの JSON
 // 書くもの: なし(<名前>、呼び名、ファイルの名前、数、除いた利用者の行だけを JSON で標準出力に出し、除いた利用者の行を標準エラーにも出す)
 // 終了コード: 0 はどの状態でも(止めない)。2 は呼び出しの誤り
 // --generated-only のときは、generatedFile、generated と、generated.env の行の problems だけを出す(ユーザーが追加した利用者のファイルを書いたあとに確かめ直すため)。
-// テストケースの md を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
+// テストケースの JSON を渡したときは、前提条件の「だれ:」の呼び名ごとに、_ROLE が呼び名と同じ利用者がいるかも見る。
 // users.env の利用者のうち、ID、ROLE、PASSWORD の 3 行がそろわない(行がないか、値が空の)利用者は、使わないので除く。除いた利用者ごとに、「除いた利用者: <名前>。足りない行: <E2E_USER_<名前>_ID などを読点で並べたもの>」の行を出す。
 // 出力の roles は、users.env の _ROLE の値の一覧(重ねない)とする。
 // 出力に出すのは、<名前>、役割、呼び名、ファイルの名前、数、除いた利用者の行だけとする。ID とパスワードの値は出さない。
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { readJsonFile, casesTable } from './test-cases-json.mjs';
 
 // users.env を先に読む順を 1 か所で決め、check-e2e-setup.mjs も同じ名前を使うため
 export const SECRET_FILES = ['users.env', 'generated.env'];
@@ -77,28 +78,15 @@ export function rolesOf(pre) {
   return splitOutside(pre.match(/だれ: ([^。]+)。/)?.[1] ?? '', '、').filter((s) => s && s !== 'ログインしていない');
 }
 
-// md の最初の表の列「前提条件」の、すべての行の呼び名を集める。
-function namesInMd(text) {
-  const lines = text.split('\n');
-  // 両端の | を除き、逆斜線で逃がした \| では分けずにセルにするため
-  const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-  let fence = false;
-  for (let i = 0; i < lines.length; i++) {
-    // ``` か ~~~ のコードの囲みの中の表を読まないため
-    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
-    // 次の行が区切りの行の、表の見出しの行だけで止まるため
-    if (fence || !lines[i].trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) continue;
-    const pc = cells(lines[i]).indexOf('前提条件');
-    const names = new Set();
-    // 見出しの行と区切りの行を飛ばし、テストケースの表の全行の呼び名を集めるため
-    for (let j = i + 2; j < lines.length && lines[j].trim().startsWith('|'); j++) if (pc >= 0) rolesOf(cells(lines[j])[pc] ?? '').forEach((n) => names.add(n));
-    return [...names];
-  }
-  return [];
+// テストケースの JSON の、すべてのテストケースの実施する利用者の呼び名を集める(前提条件の 1 文にして、rolesOf で分ける)。
+function namesInCases(file) {
+  const names = new Set();
+  for (const r of casesTable(readJsonFile(file)).rows) rolesOf(r[5] ?? '').forEach((n) => names.add(n));
+  return [...names];
 }
 
-// secrets の 2 つのファイルの形と、md を渡したときは呼び名ごとの利用者を調べる。戻り値は、出力の JSON の中身(値を持たない)。
-export function inspectSecrets(e2eDir, mdPath) {
+// secrets の 2 つのファイルの形と、テストケースの JSON を渡したときは呼び名ごとの利用者を調べる。戻り値は、出力の JSON の中身(値を持たない)。
+export function inspectSecrets(e2eDir, casesPath) {
   const { users, files, excluded } = readSecrets(e2eDir);
   const problems = [];
   for (const file of SECRET_FILES) if (files[file].other > 0) problems.push(`${file}: E2E_USER_<名前>_ID、_ROLE、_PASSWORD の形でない変数が ${files[file].other} 個`);
@@ -124,7 +112,7 @@ export function inspectSecrets(e2eDir, mdPath) {
     excluded: excluded.map(excludedLine),
     problems,
   };
-  if (mdPath === undefined) return out;
+  if (casesPath === undefined) return out;
   const roleUsers = {};
   const missingByName = {};
   const missingRoles = [];
@@ -133,7 +121,7 @@ export function inspectSecrets(e2eDir, mdPath) {
   // 括弧の全角と半角だけが違う _ROLE の利用者がいる役割は、利用者を追加せずに知らせるため、missingRoles と分ける
   const half = (s) => s.replaceAll('（', '(').replaceAll('）', ')');
   const widthByRole = {};
-  for (const name of namesInMd(fs.readFileSync(mdPath, 'utf8'))) {
+  for (const name of namesInCases(casesPath)) {
     // 仮-<番号> を持つ、決めていない呼び名に利用者を追加しないため
     if (/仮-\d+/.test(name)) { undecidedRoles.push(name); continue; }
     // 呼び名のままの _ROLE の利用者がいないときは、「A か B」の呼び名を、括弧の外の「か」で分けた役割ごとに見る。
@@ -155,13 +143,13 @@ export function inspectSecrets(e2eDir, mdPath) {
 function main(args) {
   const [dir, second, ...extra] = args;
   const generatedOnly = second === '--generated-only';
-  const md = generatedOnly ? undefined : second;
+  const casesPath = generatedOnly ? undefined : second;
   const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-  if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの md>" か --generated-only] の形で実行し直す');
+  if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの JSON>" か --generated-only] の形で実行し直す');
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
-  if (md !== undefined && !fs.existsSync(md)) stop(`テストケースの md がない: ${md}`, 'テストケースの md のパスを直して実行し直す。md を渡さないときは、引数を付けない');
+  if (casesPath !== undefined && !fs.existsSync(casesPath)) stop(`テストケースの JSON がない: ${casesPath}`, 'テストケースの JSON のパスを直して実行し直す。JSON を渡さないときは、引数を付けない');
   try {
-    const found = inspectSecrets(dir, md);
+    const found = inspectSecrets(dir, casesPath);
     if (generatedOnly) {
       console.log(JSON.stringify({ generatedFile: found.generatedFile, generated: found.generated, problems: found.problems.filter((p) => p.includes('generated.env')) }, null, 2));
     } else {

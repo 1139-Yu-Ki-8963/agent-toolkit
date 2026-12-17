@@ -21,29 +21,20 @@ const twoLines = (x) => assert.match(x.stderr, /^理由: .+。\nユーザーが�
 // secrets/users.env の値は、read-masked.mjs と同じく node の parseEnv で読むので、# から後ろを注記として読まない字にする。
 const SECRET = 'Zq7-kd92xY';
 const HEAD = '// 雛形: なし なし\n// プロジェクトが持つ。スキルは上書きしない\n';
-// 例 1(図書の貸し出しと返却)の突き合わせ。表「テストケースの修正の提案」のあとに節を持つ。
-const MATCH = `# 結合の突き合わせ
-
-| ID | 種類 | 扱い | アプリの実際 | 不具合の候補 | つながり | 根拠 |
-|---|---|---|---|---|---|---|
-| BK-01 | 一致 | 期待結果のまま書く | なし | いいえ | なし | a.ts:1 |
-
-## テストケースの修正の提案
-
-| ID | 元の文 | 直す案 | 根拠 | 承認 |
-|---|---|---|---|---|
-| BK-03 | 1. 「${SECRET}」を入れる。 | 1. 利用者のパスワードを入れる。 | docs/設計/返却.md:10 | しない |
-
-## 次の節
-
-本文。
-`;
+// 例 1(図書の貸し出しと返却)の突き合わせ.json。欄「テストケースの修正の提案」のほかに、行の表を持つ。
+const MATCH_OBJ = {
+  工程: '結合',
+  行: [{ ID: 'TC-01', 種類: '一致', 扱い: '期待結果のまま書く', アプリの実際: 'なし', 不具合の候補: 'いいえ', つながり: 'なし', 根拠: 'a.ts:1' }],
+  テストケースの修正の提案: [{ ID: 'TC-03', 元の文: `1. 「${SECRET}」を入れる。`, 直す案: '1. 利用者のパスワードを入れる。', 根拠: 'docs/設計/返却.md:10', 承認: 'しない' }],
+};
+const MATCH = `${JSON.stringify(MATCH_OBJ, null, 2)}\n`;
+const jr = (e2e, rel) => JSON.parse(r(e2e, rel));
 // e2e のフォルダを作る。secrets/users.env に利用者のパスワードを置き、lib/fixtures.ts はその値を字のまま持つ。
 const make = () => {
   const e2e = fs.mkdtempSync(path.join(tmp, 'e2e-'));
   w(path.join(e2e, 'secrets', 'users.env'), `E2E_USER_LIB_ID=librarian01\nE2E_USER_LIB_ROLE=司書\nE2E_USER_LIB_PASSWORD=${SECRET}\n`);
-  w(path.join(e2e, 'cases', '結合', '突き合わせ.md'), MATCH);
-  w(path.join(e2e, 'cases', '結合', 'テストデータの計画.md'), '# 結合のテストデータの計画\n');
+  w(path.join(e2e, 'cases', '結合', '突き合わせ.json'), MATCH);
+  w(path.join(e2e, 'cases', '結合', 'テストデータの計画.json'), '{"工程":"結合","行":[]}\n');
   w(path.join(e2e, 'lib', 'fixtures.ts'), `${HEAD}export const password = '${SECRET}';\nexport const books = [];\n`);
   return e2e;
 };
@@ -52,24 +43,27 @@ const run = (e2e, mode, obj, stage = '結合') => {
   w(json, typeof obj === 'string' ? obj : JSON.stringify(obj));
   return spawnSync(process.execPath, [script, mode, stage, json], { encoding: 'utf8', cwd: e2e });
 };
-const PROPOSAL = { ID: 'BK-08', 元の文: '2. 司書が別のブラウザで返却を押す。', 直す案: '<決める値: 1 つのブラウザで行える手順>', 根拠: 'テストケースの手順を、この e2e の道具ではそのまま行えない(ログインの状態を分けたブラウザを 2 つ持つ機能がない)' };
-const TEST = { ID: 'BK-01', パス: 'cases/結合/結合-BK-01.e2e.ts', 全文: "// 結合-BK-01: 本を返す\nimport { expect } from 'e2e';\n" };
-const PLAN = { 工程: '結合', 戻ったとき: false, テストのファイル: [TEST], 部品: [], 実行しない行: ['BK-08'], 実行しない行の提案: [PROPOSAL], 決まらない: [] };
-const ROW = { ID: 'BK-01', 落ちた実行: 'work/results/all-1', 分類: 'コードの誤り', 原因: '「返す|返却」のボタンが見つからない', '4 点の点検': '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', '判定(はいの数/人数)': 'なし', 根拠: 'cases/結合/結合-BK-01.e2e.ts:9', 直したファイル: 'cases/結合/結合-BK-01.e2e.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' };
-const FIX = { 工程: '結合', 直すファイル: [{ パス: 'cases/結合/結合-BK-01.e2e.ts', ID: ['BK-01'], 根拠: [], 全文: TEST.全文 }, { パス: 'cases/結合/テストデータの計画.md', ID: ['BK-01'], 根拠: [], 全文: '# 結合のテストデータの計画\n\n本を 1 冊追加する。\n' }], 追加する提案: [], 改造した部品: [], 仕分けの行: [ROW] };
+const PROPOSAL = { ID: 'TC-08', 元の文: '2. 司書が別のブラウザで返却を押す。', 直す案: '<決める値: 1 つのブラウザで行える手順>', 根拠: 'テストケースの手順を、この e2e の道具ではそのまま行えない(ログインの状態を分けたブラウザを 2 つ持つ機能がない)' };
+const TEST = { ID: 'TC-01', パス: 'cases/結合/結合-TC-01.e2e.ts', 全文: "// 結合-TC-01: 本を返す\nimport { expect } from 'e2e';\n" };
+const PLAN = { 工程: '結合', 戻ったとき: false, テストのファイル: [TEST], 部品: [], 実行しない行: ['TC-08'], 実行しない行の提案: [PROPOSAL], 決まらない: [] };
+const ROW = { ID: 'TC-01', 落ちた実行: 'work/results/all-1', 分類: 'コードの誤り', 原因: '「返す|返却」のボタンが見つからない', '4 点の点検': '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', '判定(はいの数/人数)': 'なし', 根拠: 'cases/結合/結合-TC-01.e2e.ts:9', 直したファイル: 'cases/結合/結合-TC-01.e2e.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' };
+const FIX = { 工程: '結合', 直すファイル: [{ パス: 'cases/結合/結合-TC-01.e2e.ts', ID: ['TC-01'], 根拠: [], 全文: TEST.全文 }, { パス: 'cases/結合/テストデータの計画.json', ID: ['TC-01'], 根拠: [], 全文: '# 結合のテストデータの計画\n\n本を 1 冊追加する。\n' }], 追加する提案: [], 改造した部品: [], 仕分けの行: [ROW] };
 
-test('案: compare は突き合わせの上書きだけを 3 で出し、proposals は表の最後の行のあとに提案を追加し、write はテストのファイルと 0 行の仕分けを書いて突き合わせを書かない', () => {
+test('案: compare は突き合わせの上書きだけを 3 で出し、proposals は欄「テストケースの修正の提案」の最後に提案を追加し、write はテストのファイルと 0 行の仕分けを書いて突き合わせを書かない', () => {
   const e2e = make();
   let x = run(e2e, 'compare', PLAN);
   assert.equal(x.status, 3, x.stderr);
-  assert.equal(x.stdout, '上書き: cases/結合/突き合わせ.md\n');
-  assert.equal(r(e2e, 'cases/結合/突き合わせ.md'), MATCH);
+  assert.equal(x.stdout, '上書き: cases/結合/突き合わせ.json\n');
+  assert.equal(r(e2e, 'cases/結合/突き合わせ.json'), MATCH);
   x = run(e2e, 'proposals', PLAN);
   assert.equal(x.status, 0, x.stderr);
-  assert.equal(x.stdout, '書いた: cases/結合/突き合わせ.md\n');
-  const after1 = r(e2e, 'cases/結合/突き合わせ.md');
-  // 追加した行は、表の最後の行のすぐあとにあり、表のあとの節と前の行の字(伏せていない字)を残す。
-  assert.ok(after1.includes(`docs/設計/返却.md:10 | しない |\n| BK-08 | ${PROPOSAL.元の文} | ${PROPOSAL.直す案} | ${PROPOSAL.根拠} | |\n\n## 次の節`), after1);
+  assert.equal(x.stdout, '書いた: cases/結合/突き合わせ.json\n');
+  const after1 = r(e2e, 'cases/結合/突き合わせ.json');
+  // 追加した提案は、欄「テストケースの修正の提案」の最後にあり、承認は「未承認」で、今の提案の伏せていない字を残す。
+  const added = JSON.parse(after1).テストケースの修正の提案;
+  assert.deepEqual(added.map((p) => [p.ID, p.承認]), [['TC-03', 'しない'], ['TC-08', '未承認']]);
+  assert.deepEqual(Object.keys(added[1]), ['ID', '元の文', '直す案', '根拠', '承認']);
+  assert.deepEqual(JSON.parse(after1).行, MATCH_OBJ.行);
   assert.ok(after1.includes(SECRET));
   // 同じ ID と元の文の行が既にあるので、もう一度呼んでも追加しない。
   x = run(e2e, 'proposals', PLAN);
@@ -78,33 +72,33 @@ test('案: compare は突き合わせの上書きだけを 3 で出し、proposa
   assert.equal(run(e2e, 'compare', PLAN).status, 0);
   x = run(e2e, 'write', PLAN);
   assert.equal(x.status, 0, x.stderr);
-  assert.equal(x.stdout, '書いた: cases/結合/結合-BK-01.e2e.ts\n書いた: cases/結合/仕分け.md\n');
+  assert.equal(x.stdout, '書いた: cases/結合/結合-TC-01.e2e.ts\n書いた: cases/結合/仕分け.json\n');
   assert.equal(r(e2e, TEST.パス), TEST.全文);
-  assert.equal(r(e2e, 'cases/結合/仕分け.md'), '# 結合の失敗の仕分け\n\n| ID | 落ちた実行 | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n');
-  assert.equal(r(e2e, 'cases/結合/突き合わせ.md'), after1);
+  assert.deepEqual(jr(e2e, 'cases/結合/仕分け.json'), { 工程: '結合', 行: [] });
+  assert.equal(r(e2e, 'cases/結合/突き合わせ.json'), after1);
   // 2 回目の write は、どのファイルも同じなので書かない。
   x = run(e2e, 'write', PLAN);
-  assert.equal(x.stdout, '同じなので書かない: cases/結合/結合-BK-01.e2e.ts\n同じなので書かない: cases/結合/仕分け.md\n');
+  assert.equal(x.stdout, '同じなので書かない: cases/結合/結合-TC-01.e2e.ts\n同じなので書かない: cases/結合/仕分け.json\n');
 });
 
 test('案: 部品を持つ戻ったときの案は、部品を書いて 3 で終わり、仕分けを書かない。伏せた字の元の文を持つ提案は、パスワードの字のまま持つ行と同じ行とする', () => {
   const e2e = make();
   const part = { パス: 'lib/nav.ts', 全文: `${HEAD}export const go = () => 1;\n`, 何を調べて書いたか: '返却の一覧へたどる部品を書いた' };
-  const plan = { ...PLAN, 戻ったとき: true, 部品: [part], 実行しない行の提案: [{ ...PROPOSAL, ID: 'BK-03', 元の文: '1. 「<パスワードの字>」を入れる。' }] };
+  const plan = { ...PLAN, 戻ったとき: true, 部品: [part], 実行しない行の提案: [{ ...PROPOSAL, ID: 'TC-03', 元の文: '1. 「<パスワードの字>」を入れる。' }] };
   let x = run(e2e, 'compare', plan);
   assert.equal(x.status, 0, x.stderr);
   assert.equal(x.stdout, '');
   x = run(e2e, 'write', plan);
   assert.equal(x.status, 3, x.stderr);
-  assert.equal(x.stdout, '書いた: cases/結合/結合-BK-01.e2e.ts\n書いた: lib/nav.ts\n');
-  assert.equal(fs.existsSync(path.join(e2e, 'cases/結合/仕分け.md')), false);
+  assert.equal(x.stdout, '書いた: cases/結合/結合-TC-01.e2e.ts\n書いた: lib/nav.ts\n');
+  assert.equal(fs.existsSync(path.join(e2e, 'cases/結合/仕分け.json')), false);
 });
 
 test('パスワードの値を持つ今の部品を、伏せた形の同じ中身で書こうとしたときは「同じ」になり、書かない', () => {
   const e2e = make();
   const before = r(e2e, 'lib/fixtures.ts');
   const masked = `${HEAD}export const password = '<パスワードの字>';\nexport const books = [];\n`;
-  const fix = { ...FIX, 直すファイル: [{ パス: 'lib/fixtures.ts', ID: ['BK-01'], 根拠: [], 全文: masked }], 改造した部品: [{ パス: 'lib/fixtures.ts', 何を調べて書いたか: 'x' }], 仕分けの行: [] };
+  const fix = { ...FIX, 直すファイル: [{ パス: 'lib/fixtures.ts', ID: ['TC-01'], 根拠: [], 全文: masked }], 改造した部品: [{ パス: 'lib/fixtures.ts', 何を調べて書いたか: 'x' }], 仕分けの行: [] };
   let x = run(e2e, 'compare', fix);
   assert.equal(x.status, 0, x.stderr);
   assert.ok(!x.stdout.includes('lib/fixtures.ts'));
@@ -126,7 +120,7 @@ test('パスワードの語のない行の値も、secrets/generated.env にあ�
   w(path.join(e2e, 'secrets', 'generated.env'), `E2E_USER_GEN_ID=e2e-gen\nE2E_USER_GEN_ROLE=利用者\nE2E_USER_GEN_PASSWORD=${GEN}\n`);
   w(path.join(e2e, 'lib', 'seed.ts'), `${HEAD}export const seed = ['${GEN}'];\n`);
   const before = r(e2e, 'lib/seed.ts');
-  const fix = { ...FIX, 直すファイル: [{ パス: 'lib/seed.ts', ID: ['BK-01'], 根拠: [], 全文: `${HEAD}export const seed = ['<パスワードの字>'];\n` }], 改造した部品: [{ パス: 'lib/seed.ts', 何を調べて書いたか: 'x' }], 仕分けの行: [] };
+  const fix = { ...FIX, 直すファイル: [{ パス: 'lib/seed.ts', ID: ['TC-01'], 根拠: [], 全文: `${HEAD}export const seed = ['<パスワードの字>'];\n` }], 改造した部品: [{ パス: 'lib/seed.ts', 何を調べて書いたか: 'x' }], 仕分けの行: [] };
   let x = run(e2e, 'compare', fix);
   assert.equal(x.status, 0, x.stdout + x.stderr);
   x = run(e2e, 'write', fix);
@@ -137,33 +131,33 @@ test('パスワードの語のない行の値も、secrets/generated.env にあ�
 
 test('直し方: compare はテストデータの計画の上書きを出し、write は直すファイルと、追加する提案を追加した突き合わせと、今の仕分けの最初の表に行を追加した仕分けを書く', () => {
   const e2e = make();
-  w(path.join(e2e, 'cases/結合/仕分け.md'), '# 結合の失敗の仕分け\n\n| ID | 落ちた実行 | 分類 | 原因 | 4 点の点検 | 判定(はいの数/人数) | 根拠 | 直したファイル | 直したか | 変える前の確かめる文 | 変えた後の確かめる文 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| BK-02 | work/results/all-1 | 時々落ちる | a | なし | なし | b | c.ts | はい | なし | なし |\n\n## 注\n\n| x | y |\n|---|---|\n| 1 | 2 |\n');
+  w(path.join(e2e, 'cases/結合/仕分け.json'), `${JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-02', 落ちた実行: 'work/results/all-1', 分類: '時々落ちる', 原因: 'a', '4 点の点検': 'なし', '判定(はいの数/人数)': 'なし', 根拠: 'b', 直したファイル: 'c.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' }] }, null, 2)}\n`);
   const fix = { ...FIX, 追加する提案: [PROPOSAL] };
   let x = run(e2e, 'compare', fix);
   assert.equal(x.status, 3, x.stderr);
-  assert.equal(x.stdout, '上書き: cases/結合/テストデータの計画.md\n上書き: cases/結合/突き合わせ.md\n');
+  assert.equal(x.stdout, '上書き: cases/結合/テストデータの計画.json\n上書き: cases/結合/突き合わせ.json\n');
   x = run(e2e, 'write', fix);
   assert.equal(x.status, 0, x.stderr);
-  assert.equal(x.stdout, '書いた: cases/結合/結合-BK-01.e2e.ts\n書いた: cases/結合/テストデータの計画.md\n書いた: cases/結合/突き合わせ.md\n書いた: cases/結合/仕分け.md\n');
-  const triage = r(e2e, 'cases/結合/仕分け.md');
-  // 追加した行は最初の表の最後の行のすぐあとにあり、セルの中の縦棒を逃がす。
-  assert.ok(triage.includes('| c.ts | はい | なし | なし |\n| BK-01 | work/results/all-1 | コードの誤り | 「返す\\|返却」のボタンが見つからない | 操作する人 通った、'), triage);
-  assert.ok(triage.endsWith('| x | y |\n|---|---|\n| 1 | 2 |\n'));
-  assert.match(r(e2e, 'cases/結合/突き合わせ.md'), /\| BK-08 \| 2\. 司書が別のブラウザで返却を押す。 \|/);
+  assert.equal(x.stdout, '書いた: cases/結合/結合-TC-01.e2e.ts\n書いた: cases/結合/テストデータの計画.json\n書いた: cases/結合/突き合わせ.json\n書いた: cases/結合/仕分け.json\n');
+  const triage = jr(e2e, 'cases/結合/仕分け.json');
+  // 追加した行は、今の行のあとにあり、セルの中の縦棒をそのまま持つ。
+  assert.deepEqual(triage.行.map((x) => x.ID), ['TC-02', 'TC-01']);
+  assert.equal(triage.行[1].原因, '「返す|返却」のボタンが見つからない');
+  assert.equal(triage.行[1]['4 点の点検'], ROW['4 点の点検']);
+  assert.ok(jr(e2e, 'cases/結合/突き合わせ.json').テストケースの修正の提案.some((p) => p.ID === 'TC-08' && p.承認 === '未承認'));
 });
 
-test('直し方: 仕分けがないときは、0 行の表に行を追加した全文を書く', () => {
+test('直し方: 仕分けがないときは、0 行の JSON に行を追加した全文を書く', () => {
   const e2e = make();
   const x = run(e2e, 'write', { ...FIX, 直すファイル: [] });
   assert.equal(x.status, 0, x.stderr);
-  assert.equal(r(e2e, 'cases/結合/仕分け.md').split('\n').length, 6);
-  assert.match(r(e2e, 'cases/結合/仕分け.md'), /^\|---\|.*\n\| BK-01 \| /m);
+  assert.deepEqual(jr(e2e, 'cases/結合/仕分け.json').行.map((x) => x.ID), ['TC-01']);
 });
 
 test('置き場の外のパス、.. を持つパス、ほかの工程のパスは 2 で断り、どのファイルも書かない', () => {
-  for (const p of ['lib/data.ts', 'lib/services/../../x.ts', 'cases/単体/単体-BK-01.e2e.ts', 'secrets/users.env', '/etc/passwd']) {
+  for (const p of ['lib/data.ts', 'lib/services/../../x.ts', 'cases/単体/単体-TC-01.e2e.ts', 'secrets/users.env', '/etc/passwd']) {
     const e2e = make();
-    const x = run(e2e, 'write', { ...PLAN, テストのファイル: [TEST, { ID: 'BK-02', パス: p, 全文: 'x' }] });
+    const x = run(e2e, 'write', { ...PLAN, テストのファイル: [TEST, { ID: 'TC-02', パス: p, 全文: 'x' }] });
     assert.equal(x.status, 2, p);
     twoLines(x);
     assert.ok(x.stderr.includes(p), x.stderr);
@@ -197,7 +191,7 @@ test('引数の誤り、JSON でない案、どちらの形でもない案、工
 test('読めないファイルと書けないフォルダは 1 で、理由と次にすることの決まった文を出す', { skip: process.getuid?.() === 0 }, () => {
   let e2e = make();
   fs.chmodSync(path.join(e2e, 'lib', 'fixtures.ts'), 0o000);
-  let x = run(e2e, 'compare', { ...FIX, 直すファイル: [{ パス: 'lib/fixtures.ts', ID: ['BK-01'], 根拠: [], 全文: 'x' }] });
+  let x = run(e2e, 'compare', { ...FIX, 直すファイル: [{ パス: 'lib/fixtures.ts', ID: ['TC-01'], 根拠: [], 全文: 'x' }] });
   assert.equal(x.status, 1);
   assert.match(x.stderr, /^理由: lib\/fixtures\.ts を読めない。\nユーザーが次にすること: ファイルの権限を確かめてから、もう一度実行する。$/m);
   e2e = make();
@@ -206,12 +200,12 @@ test('読めないファイルと書けないフォルダは 1 で、理由と�
   x = run(e2e, 'write', PLAN);
   fs.chmodSync(path.join(e2e, 'cases', '結合'), 0o755);
   assert.equal(x.status, 1);
-  assert.match(x.stderr, /^理由: cases\/結合\/結合-BK-01\.e2e\.ts を書けない。\nユーザーが次にすること: フォルダの権限を確かめてから、もう一度実行する。$/m);
+  assert.match(x.stderr, /^理由: cases\/結合\/結合-TC-01\.e2e\.ts を書けない。\nユーザーが次にすること: フォルダの権限を確かめてから、もう一度実行する。$/m);
 });
 
-test('突き合わせに表「テストケースの修正の提案」がないときは 2 で断る', () => {
+test('突き合わせ.json に欄「テストケースの修正の提案」がないときは 2 で断る', () => {
   const e2e = make();
-  w(path.join(e2e, 'cases', '結合', '突き合わせ.md'), '# 結合の突き合わせ\n');
+  w(path.join(e2e, 'cases', '結合', '突き合わせ.json'), '{"工程":"結合","行":[]}\n');
   const x = run(e2e, 'proposals', PLAN);
   assert.equal(x.status, 2);
   twoLines(x);

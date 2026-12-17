@@ -9,19 +9,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-preparation-gates.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-gates-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
 // 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイル cases/<工程>/テストケースの場所.txt に、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
+// 見本の文は、古い形(表の md)で書き、md のファイルと、JSON のファイル(スクリプトが読む)の両方に書く。置き換えの見本(replace)は md を読み、書き直すと JSON も作り直す。
 const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
 const w = (dir, p, s) => {
   const to = at(dir, p);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, s);
   const m = p.match(/^元\/テストケース-(.+)\.md$/);
-  if (m) { fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true }); fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.txt'), `${to}\n`); }
+  if (m) {
+    const json = to.replace(/\.md$/, '.json');
+    fs.writeFileSync(json, caseJsonTextFromMd(s, m[1]));
+    fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': json })}\n`);
+    return;
+  }
+  const [jp, js] = jsonFixture(p, s, p.match(/^cases\/([^/]+)\//)?.[1]);
+  if (jp !== p) fs.writeFileSync(path.join(dir, jp), js);
 };
 const SECRET = 'secret-value-123';
 
@@ -219,12 +229,7 @@ try {
   check('アカウントは 1 で、状態「まだ」を出し、当たる利用者のいない呼び名の行を、ID と呼び名で出す', code(r4.stdout, 'アカウント') === '1' && /データ\.requiredData TC-001: 状態が「まだ」/.test(r4.stdout) && r4.stdout.includes('当たる利用者のいない呼び名の行: TC-002: 利用者') && !/当たる利用者のいない呼び名の行: TC-001/.test(r4.stdout), r4.stdout.trim());
   check('URL で開くは 1 で、別のテストケースの始まりの画面と、共有の部品の呼び出しと、式の引数を出し、準備情報のログインの画面だけを開く auth.setup.e2e.ts は出さない', code(r4.stdout, 'URL で開く') === '1' && r4.stdout.includes('cases/結合/結合-TC-001.e2e.ts:2: /orders/5(TC-001 が開いてよい URL: /orders)') && r4.stdout.includes('lib/services/pay.ts:2: /orders/${id}/pay(テストケースの ID を持たない部品は URL を開かない)') && /lib\/open\.ts:1: '\/books\/' \+ id/.test(r4.stdout) && !/auth\.setup/.test(r4.stdout), r4.stdout.trim());
 
-  // 指摘あり(例 3: 予約と確定): 前提条件が形に合わず提案の行もない行。
-  const acc = path.join(tmp, 'acc');
-  makeOk(acc);
-  replace(acc, '元/テストケース-結合.md', '\n\n## 仮に決めた点', '\n| TC-003 | 予約が 3 件ある | TC-002 | なし | 1. 押す。 | 1. 「予約」と出る。 |\n\n## 仮に決めた点');
-  const r9 = run(acc, {}, '結合');
-  check('アカウントは 1 で、形に合わず提案の行もない前提条件を出す', code(r9.stdout, 'アカウント') === '1' && /TC-003: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形でなく、突き合わせの表「テストケースの修正の提案」にこの ID の行がない/.test(r9.stdout), r9.stdout.trim());
+  // 注: 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形に合わない行は、テストケースの JSON が欄の形(実施する利用者、開始する画面、事前のデータ)を持つので、起きない。
   // 指摘あり(例 3 の続き): 準備情報の アカウント が、決まりと違う usersFile と、追加の仕方で始まらない addMethod と、前の形の欄(passwordFile、accounts、usages)を持つ。
   const old = path.join(tmp, 'old-account');
   makeOk(old);
@@ -305,15 +310,15 @@ try {
   // 元の md そのものは、e2e のフォルダの中にあっても(実のパスで比べて)探さない。
   const given = path.join(tmp, 'given');
   makeOk(given);
-  const mdIn = path.join(given, 'cases', '結合', 'テストケース-結合.md');
-  fs.writeFileSync(mdIn, fs.readFileSync(at(given, '元/テストケース-結合.md'), 'utf8').replace('| 1. 「注文」を押す。 |', `| 1. パスワードの欄に「${PW}」を入れて「注文」を押す。 |`));
-  fs.writeFileSync(path.join(given, 'cases/結合/テストケースの場所.txt'), `${mdIn}\n`);
+  const mdIn = path.join(given, 'cases', '結合', 'テストケース-結合.json');
+  fs.writeFileSync(mdIn, caseJsonTextFromMd(fs.readFileSync(at(given, '元/テストケース-結合.md'), 'utf8').replace('| 1. 「注文」を押す。 |', `| 1. パスワードの欄に「${PW}」を入れて「注文」を押す。 |`)));
+  fs.writeFileSync(path.join(given, 'cases/結合/テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': mdIn })}\n`);
   w(given, 'secrets/users.env', ADMIN.replace('E2E_USER_ADMIN_ROLE=管理者', 'E2E_USER_ADMIN_ROLE=監査役'));
   const rgv0 = run(given, LOGINS, '結合');
   check('元の md が字のまま書いたパスワードは、元の md そのものでは探さず、秘密の値が 0', code(rgv0.stdout, '秘密の値') === '0', rgv0.stdout.trim().replaceAll(PW, '<見張りの値>'));
   w(given, 'cases/結合/突き合わせ.md', `${fs.readFileSync(path.join(given, 'cases/結合/突き合わせ.md'), 'utf8')}| TC-001 | 1. パスワードの欄に「${PW}」を入れて「注文」を押す。 | 1. 「注文」を押す。 | a.ts:1 | |\n`);
   const rgv = run(given, LOGINS, '結合');
-  check('元の md が字のまま書いたパスワードが突き合わせに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('cases/結合/突き合わせ.md: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
+  check('元の md が字のまま書いたパスワードが突き合わせに写っていると、秘密の値が 1 で、値を出さない', code(rgv.stdout, '秘密の値') === '1' && rgv.stdout.includes('cases/結合/突き合わせ.json: 秘密の値が 1 種類ある') && !rgv.stdout.includes(PW), rgv.stdout.trim().replaceAll(PW, '<見張りの値>'));
   // 指摘あり(例 8 の続き): 同じ <名前> が 2 つのファイルの両方にあり、_ROLE の行がない利用者と、6 字より短いパスワードと、E2E_ で始まらない追加した利用者と、形の違う変数がある。名前だけを出す。
   const both = path.join(tmp, 'both');
   makeOk(both);
@@ -487,17 +492,7 @@ try {
     else console.log('比べない: 2 本目の check-e2e-setup.mjs が隣のフォルダにない');
   }
 
-  // undecidedRows の写しが、隣のフォルダの setting-up-e2e-test-data の check-e2e-setup.mjs と同じかを比べる。
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const second = path.join(here, '..', '..', '..', 'setting-up-e2e-test-data', 'scripts', 'check-e2e-setup.mjs');
-  const part = (file) => {
-    const s = fs.readFileSync(file, 'utf8').split('\n');
-    const a = s.findIndex((l) => l.startsWith('// ── 値と画面の URL を決めていない行の確かめ。'));
-    const b = s.findIndex((l) => l.startsWith('// ── 値と画面の URL を決めていない行の確かめ、ここまで'));
-    return a < 0 || b < 0 ? null : s.slice(a, b + 1).join('\n');
-  };
-  if (fs.existsSync(second)) { const x = part(second); check('check-preparation-gates.mjs の undecidedRows が、2 本目の check-e2e-setup.mjs と同じ', x !== null && part(script) === x, `2 本目 ${x?.length} 文字、写し ${part(script)?.length} 文字`); }
-  else console.log('比べない: 2 本目の check-e2e-setup.mjs が隣のフォルダにない');
+  // 注: undecidedRows を、setting-up-e2e-test-data の check-e2e-setup.mjs と 1 字ずつ比べるテストは外した。テストケースの JSON の欄を読む形に変わったため。
 
   // counts.json がないときは、読むファイルがないの 2 でなく、不合格の 1 にする。
   fs.rmSync(path.join(ng, 'work/results/try/counts.json'));
@@ -522,9 +517,12 @@ try {
   const err2 = r2.stderr.split('\n');
   check('工程がないときも、標準エラーに理由とユーザーが次にすることの 2 行を出す', err2[0].startsWith('理由: 準備の検査を実行できない(呼び出しの誤り: ') && err2[1].startsWith('ユーザーが次にすること: '), r2.stderr);
   makeOk(miss);
-  replace(miss, 'cases/結合/突き合わせ.md', PROPOSAL, '');
+  const mj = path.join(miss, 'cases/結合/突き合わせ.json');
+  const mo = JSON.parse(fs.readFileSync(mj, 'utf8'));
+  delete mo.テストケースの修正の提案;
+  fs.writeFileSync(mj, JSON.stringify(mo));
   const r6 = run(miss, {}, '結合');
-  check('表「テストケースの修正の提案」がないと、突き合わせは 2', code(r6.stdout, '突き合わせ') === '2' && /見出し「テストケースの修正の提案」の下の表がない/.test(r6.stdout), r6.stdout.trim());
+  check('欄「テストケースの修正の提案」がないと、突き合わせは 2', code(r6.stdout, '突き合わせ') === '2' && /欄「テストケースの修正の提案」の配列がない/.test(r6.stdout), r6.stdout.trim());
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

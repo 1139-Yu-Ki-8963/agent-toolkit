@@ -165,7 +165,7 @@ const CSS = SO_CSS + [
   '.card .label{font-size:var(--so-text-caption);color:var(--so-sub)}.card .value{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.card .note{font-size:var(--so-text-caption);color:var(--so-sub)}',
   '.card.ok .value{color:var(--so-accent)}.card.ng{background:var(--so-fix-bg);border-color:var(--so-fix)}.card.ng .value{color:var(--so-fix)}',
   '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px;font-size:var(--so-text-menu)}',
-  'th,td{padding:var(--so-space-sm) var(--so-space-md);border-top:1px solid var(--so-line);text-align:right;vertical-align:top}th{background:var(--so-th);color:var(--so-sub);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);white-space:nowrap}th:first-child,td:first-child{text-align:left}',
+  'th,td{padding:var(--so-space-sm) var(--so-space-md);border-top:1px solid var(--so-line-row);text-align:right;vertical-align:top}th{background:var(--so-th);color:var(--so-sub);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);white-space:nowrap}th:first-child,td:first-child{text-align:left}',
   'tr.total td{font-weight:var(--so-weight-h3)}',
   'details.group{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-sm) var(--so-space-md);margin-top:var(--so-space-sm)}details.group summary{cursor:pointer;font-weight:var(--so-weight-h3)}',
   '.diff,.unknown{border-top:1px solid var(--so-line);padding:var(--so-space-md) 0;display:flex;flex-direction:column;gap:var(--so-space-sm);min-width:0}',

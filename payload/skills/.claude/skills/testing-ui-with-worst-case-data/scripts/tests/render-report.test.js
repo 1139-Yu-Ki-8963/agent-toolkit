@@ -194,7 +194,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !l.startsWith('//')).join('\n')));
     });
     await t('決めた色(skill-output.css の値)を使う', () => {
-      for (const c of ['#8d939b', '#1b1f24', '#5f6872', '#1f4e8c', '#e8eef7', '#b42318', '#fdecea', '#8a5300', '#fff4e0', '#166c2f', '#e6f4ea', '#3a424b', '#e4e8ee', '#ffffff']) assert.ok(html.includes(c), c);
+      for (const c of ['#eef0f3', '#1f2328', '#9aa1ab', '#1f4e8c', '#e8eef7', '#b42318', '#fdecea', '#8a5300', '#fff4e0', '#166c2f', '#e6f4ea', '#5b6470', '#f0f2f5', '#ffffff']) assert.ok(html.includes(c), c);
     });
     // 値をタグとして読ませず、外のファイルと書体を読まない 1 ファイルの HTML であることを確かめるため。
     await t('値の中の < と > を文字の参照にし、外の URL と外の書体を読まない', () => { assert.ok(html.includes('&lt;長い名前&gt;') && !html.includes('<長い名前>')); assert.ok(!/(src|href)="https?:/.test(html) && !/@import|@font-face|url\(/.test(html)); });

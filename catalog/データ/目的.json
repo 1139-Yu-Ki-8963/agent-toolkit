@@ -49,9 +49,9 @@
             "automating-e2e-test-execution"
           ],
           "finals": [
-            "e2e/reports/結果-<工程>-<番号>.html",
-            "e2e/cases/<工程>/結果-<番号>.md",
-            "e2e/cases/<工程>/仕分け.md"
+            "e2e/reports/テスト仕様書-<工程>-<番号>.html",
+            "e2e/cases/<工程>/テストケース-結果-<番号>.json",
+            "e2e/cases/<工程>/仕分け.json"
           ],
           "rules": [],
           "after": [

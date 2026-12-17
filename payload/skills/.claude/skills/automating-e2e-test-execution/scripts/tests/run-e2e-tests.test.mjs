@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-e2e-tests.mjs');
@@ -45,17 +46,19 @@ function setup(files = {}) {
   // 前のテストのファイルと混ぜないため、番号を付けたフォルダを作る。
   const dir = path.join(root, `e2e-${++count}`);
   // 元の md は、e2e のフォルダの外(docs-<番号>/)に置き、e2e のフォルダの場所のファイルに、その絶対パスを書く。
-  const src = path.join(root, `docs-${count}`, 'テストケース-結合.md');
+  const src = path.join(root, `docs-${count}`, 'テストケース-結合.json');
   const base = {
     'package.json': JSON.stringify({ scripts: { 'test:e2e': 'e2e run' } }),
     [MD]: '# 結合のテストケース\n\n| ID | 確かめること |\n|---|---|\n| TC-001 | 一覧を開ける |\n| TC-002 | 保存できる |\n',
-    'cases/結合/テストケースの場所.txt': `${src}\n`,
+    'cases/結合/テストケースの場所.json': `${JSON.stringify({ 'テストケースの JSON': src })}\n`,
     'cases/結合/結合-TC-001.e2e.ts': 'expect(1);\n',
     'cases/結合/結合-TC-002.e2e.ts': 'expect(1);\n',
     ...files,
   };
-  for (const [p, s] of Object.entries(base)) {
-    if (s === null) continue;
+  for (const [p0, s0] of Object.entries(base)) {
+    if (s0 === null) continue;
+    // 古い形の見本の文は、JSON のファイルの中身にして書く。
+    const [p, s] = p0 === MD ? [p0, s0.startsWith('{') ? s0 : caseJsonTextFromMd(s0)] : jsonFixture(p0, s0);
     // キー MD の中身は、e2e のフォルダの外の元の md のパスに書く。
     const to = p === MD ? src : path.join(dir, p);
     fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -140,9 +143,9 @@ try {
   r = run(dir, ['結合']);
   j = last(r);
   check('すべて合格なら remaining は空', r.status === 0 && j && JSON.stringify(j.remaining) === JSON.stringify([]), r.stdout);
-  dir = setup({ 'cases/結合/仕分け.md': '# 結合の失敗の仕分け\n\n| ID | 原因 |\n|---|---|\n' });
+  dir = setup({ 'cases/結合/仕分け.json': JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-001', 原因: 'x' }] }) });
   r = run(dir, ['結合']);
-  check('仕分けの表に列「分類」がなければ、テストを実行せずに終了コード 2', r.status === 2 && /分類/.test(r.first) && r.calls.length === 0 && aborts(r), `${r.status} ${r.stderr}`);
+  check('仕分けの行に欄「分類」がなければ、テストを実行せずに終了コード 2', r.status === 2 && /分類/.test(r.first) && r.calls.length === 0 && aborts(r), `${r.status} ${r.stderr}`);
 
   dir = setup({ 'cases/結合/結合-TC-009.e2e.ts': 'expect(1);\n' });
   r = run(dir, ['結合']);
@@ -211,9 +214,9 @@ try {
   check('引数の誤りの中止は、理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
   dir = setup();
   r = run(dir, ['結合', '余り']);
-  check('ユーザーが次にすることは、e2e のフォルダの package.json と、工程の場所のファイルのパスを持つ', r.status === 2 && r.stderr.includes(`ユーザーが次にすること: \`${path.join(fs.realpathSync(dir), 'package.json')}\``) && r.stderr.includes(path.join(fs.realpathSync(dir), 'cases', '結合', 'テストケースの場所.txt')), r.stderr);
-  r = run(setup({ [MD]: '| 番号 | 確かめること |\n|---|---|\n| 1 | a |\n' }), ['結合']);
-  check('列「ID」がなければ終了コード 2', r.status === 2 && /ID/.test(r.first), `${r.status} ${r.first}`);
+  check('ユーザーが次にすることは、e2e のフォルダの package.json と、工程の場所のファイルのパスを持つ', r.status === 2 && r.stderr.includes(`ユーザーが次にすること: \`${path.join(fs.realpathSync(dir), 'package.json')}\``) && r.stderr.includes(path.join(fs.realpathSync(dir), 'cases', '結合', 'テストケースの場所.json')), r.stderr);
+  r = run(setup({ [MD]: '{"工程":"結合"}' }), ['結合']);
+  check('元のテストケースの JSON がスキーマの形を満たさなければ終了コード 2', r.status === 2 && /スキーマの形を満たさない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup({ 'package.json': '{"scripts":{}}' }), ['結合']);
   check('scripts に test:e2e がなければ終了コード 2', r.status === 2 && /test:e2e/.test(r.first), `${r.status} ${r.first}`);
   dir = setup({ 'work/results/all-1/report.json': JSON.stringify({ run: { status: 'passed', summary: { selected: 2, passed: 2, failed: 0, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } }) });
