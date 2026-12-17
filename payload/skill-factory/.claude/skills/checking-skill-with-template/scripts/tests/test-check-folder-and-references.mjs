@@ -156,7 +156,7 @@ try {
   assert.equal(sample('in-code', '\n```text\n見本を作るコマンド: `node scripts/make-sample.mjs "<見本のフォルダ>"`\n```\n').status, 1, 'コードブロックの中にしかない行は数えない');
   assert.equal(run(skill(base, 'tools-only', common, {}, '', '| ツールのフォルダ | フォルダ | `<ツールのフォルダのパス>/.tools/` | いいえ |\n')).status, 0, 'ツールのフォルダの行だけなら、見本を作るコマンドは要らない');
 
-  assert.equal(run().status, 2, '引数がないときは 2');
+  assert.equal(run(skill(base, 'data-files', common, { 'references/結果.schema.json': '{}\n', 'references/つながりの一覧.json': '{}\n' })).status, 0, '形のファイルとつながりの一覧は、リファレンスの表に行がなくても 0'); assert.equal(run(skill(base, 'other-json', common, { 'references/結果.json': '{}\n' })).status, 1, '形のファイルでない .json が references/ にあるときは 1'); assert.equal(run().status, 2, '引数がないときは 2');
   assert.equal(run(path.join(tmp, 'none', 'SKILL.md')).status, 2, 'SKILL.md がないときは 2');
   console.log('test-check-folder-and-references.mjs: すべて合格');
 } catch (e) {

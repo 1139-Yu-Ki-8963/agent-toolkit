@@ -106,7 +106,7 @@ if (start >= 0) {
   }
 }
 const refDir = path.join(dir, 'references');
-const refs = list(refDir).filter((n) => !n.startsWith('.'));
+const refs = list(refDir).filter((n) => !n.startsWith('.') && !/\.schema\.json$/.test(n) && n !== 'つながりの一覧.json');
 // 表は、列「パス」「章」「章の種類」「外に出す理由」と、読む場面の列を持つ。リファレンスがないときは、表の代わりに「なし」の 1 行とする。
 const KINDS = ['雛形', '判定の基準', '完成例', '対応表', '委任の指示文', '全スキル共通の決まり'];
 if (start >= 0) {
