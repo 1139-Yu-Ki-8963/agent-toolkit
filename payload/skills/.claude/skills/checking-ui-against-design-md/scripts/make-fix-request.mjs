@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 目的: 「修正まで」のときに fixing-ui-against-design-md へ渡す依頼の文を、スクリプトで固定し、直す指摘の承認を 直す指摘の選択.json(承認の記録。追記だけ)に残す。直す対象の一覧は、<結果のフォルダ>/調べ直し-<回>/調べ直しの結果.json のうち回の数が最も大きいもので、なければ <結果のフォルダ>/指摘の一覧.json。3 つの使い方がある。(1) 番号も答えもない(step 9-1)は、一覧の HTML が保存した承認の記録(直す指摘の選択.json)から、一覧の版が今の一覧と合う最後の承認を一時ファイルに書いて、形とつながり(承認の fix と skip の番号が一覧にあること)を確かめ、合うときだけ依頼の文を出す。記録に承認があるのに、今の一覧と合う承認がないときは、使わずに止まる。承認がなく、選べる指摘が 10 件以下ならチャットで聞く(終了コード 4)、11 件以上なら HTML で選ばせる(終了コード 3)。(2) --answer(step 9-3)は、実行者が 1 字も変えずに渡したユーザーの答えの文から、番号を読んで承認を記録に追記する。読めないときは、終了コード 5。(3) 番号(step 9-5)は、最新の調べ直しの結果の、直しで書き換えた行の新しい指摘の番号だけを渡せ、その番号の承認を記録に追記する
 // 引数: "<結果のフォルダ>" [--answer "<ユーザーの答えの文>"] [<番号>...](番号は数字だけ。--answer と番号は一緒に使えない)
-// 読むもの: 直す対象の一覧の JSON、同じフォルダの 直す指摘の選択.json、一覧の Markdown(勧める案)
+// 読むもの: 直す対象の一覧の JSON(勧める案を持つ)、同じフォルダの 直す指摘の選択.json
 // 書くもの: 直す対象の一覧と同じフォルダの 直す指摘の選択.json(承認を追記したときだけ)。標準出力に、依頼の文か、利用者に頼む行(終了コード 3、4、5 のとき)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は依頼の文を出した。1 は止めた(今の一覧と合う承認がない、承認の確かめに合わない、渡せない番号がある)。2 は呼び出しの誤り(数字でない引数、一覧がない)。3 は承認がなく、選べる指摘が 11 件以上(標準出力の行を利用者に出す)。4 は承認がなく、選べる指摘が 10 件以下(標準出力の質問をチャットで聞く)。5 は答えを読めない(標準出力の理由を添えて、もう一度聞く)
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SELECTABLE_LABELS, NEW_FIXED, listView, listVersion, today } from './list-sarif.mjs';
-import { SELECTION, appendApprovals, checkApproval, pickApproval, readSelection, recommendedFromMd } from './selection.mjs';
+import { SELECTION, appendApprovals, checkApproval, pickApproval, readSelection } from './selection.mjs';
 import { parseAnswer } from './parse-answer.mjs';
 import { run as runShape } from './check-shape.mjs';
 import { SHAPE_FILE as LIST_SHAPE } from './check-list-json.mjs';
@@ -68,7 +68,7 @@ export function main(argv) {
     const sarif = JSON.parse(bytes.toString('utf8'));
     const version = listVersion(bytes);
     const view = listView(sarif);
-    const recommended = recommendedFromMd(target.recheck ? [path.join(path.dirname(target.dir), '指摘の一覧.md'), path.join(target.dir, '調べ直しの結果.md')] : [path.join(target.dir, '指摘の一覧.md')]);
+    const recommended = new Map(view.filter((f) => f.recommended !== undefined).map((f) => [f.number, f.recommended]));
     const items = view.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => ({ ...f, options: Array.isArray(f.fix_after) ? f.fix_after.length : 0, recommended: recommended.get(f.number) ?? null }));
     const reread = `${html} の「直す指摘を選ぶ」で選び直して、「選んだ結果を保存」で同じフォルダに保存してから、「直して」と頼む。`;
 

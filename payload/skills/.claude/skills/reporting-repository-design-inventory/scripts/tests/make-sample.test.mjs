@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'))
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'make-sample.mjs'), ...a], { encoding: 'utf8' });
 
-test('画面の見た目の現状調査結果.json と HTML と完了の報告の見本を書く', () => {
+test('画面の見た目の現状調査結果.json と HTML と完了の報告の見本を書く', { skip: AJV_SKIP }, () => {
   assert.equal(run(tmp).status, 0);
   const out = path.join(tmp, 'project', 'design-inventory-results', '2026-01-15-0900');
   for (const f of ['画面の見た目の現状調査結果.json', '画面の見た目の現状調査結果.html', '.gitignore']) assert.ok(fs.existsSync(path.join(out, f)), f);
@@ -26,7 +27,7 @@ test('画面の見た目の現状調査結果.json と HTML と完了の報告�
 
 test('引数がないときは、終了コード 2', () => assert.equal(run().status, 2));
 
-test('SKILL.md の最終出力の表で、結果のフォルダにあるのが表のファイルと .gitignore だけであることを確かめ、表にないファイルを見つける', () => {
+test('SKILL.md の最終出力の表で、結果のフォルダにあるのが表のファイルと .gitignore だけであることを確かめ、表にないファイルを見つける', { skip: AJV_SKIP }, () => {
   const sample = fs.mkdtempSync(path.join(tmp, 'final-'));
   assert.equal(run(sample).status, 0);
   const out = path.join(sample, 'project', 'design-inventory-results', '2026-01-15-0900');

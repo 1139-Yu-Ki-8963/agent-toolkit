@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-4、3-5、3-7、3-8 が使う部品として、部品の候補の選択.json(承認の記録)を、確かめた部品の候補.json の版(バイトの sha256)に結び付けて、書く、読む、ユーザーの答えの文から候補の番号を読む。write-choice.mjs と build-candidate-choices.mjs と read-choice.mjs と add-components.mjs が読み込む
+// 目的: step 3-5、3-6、3-8、3-9 が使う部品として、部品の候補の選択.json(承認の記録)を、確かめた部品の候補.json の版(バイトの sha256)に結び付けて、書く、読む、ユーザーの答えの文から候補の番号を読む。write-choice.mjs と build-candidate-choices.mjs と read-choice.mjs と add-components.mjs が読み込む
 // 引数: なし(import して使う)。直接実行すると、引数の 確かめた部品の候補.json の版を標準出力に出す
 // 読むもの: 引数の 確かめた部品の候補.json、references/部品の候補の選択.schema.json と部品の候補の選択.つながり.json
 // 書くもの: なし(import して使う関数 appendApproval が、結果のフォルダの 部品の候補の選択.json に書く)

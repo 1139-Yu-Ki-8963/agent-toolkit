@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ const results = path.join(tmp, 'r');
 fs.mkdirSync(results);
 const run = () => spawnSync(process.execPath, [path.join(HERE, '..', 'build-candidate-choices.mjs'), list, results], { encoding: 'utf8' });
 
-test('候補ごとの入力と、一覧の版と、保存するファイルの名前を持つ HTML を書く', () => {
+test('候補ごとの入力と、一覧の版と、保存するファイルの名前を持つ HTML を書く', { skip: AJV_SKIP }, () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   const version = listVersion(fs.readFileSync(list));
@@ -36,7 +37,7 @@ test('候補ごとの入力と、一覧の版と、保存するファイルの�
   assert.equal((html.match(/<\/script>/g) ?? []).length, 1, '候補の文の </script> は、script を閉じない');
 });
 
-test('HTML の script は、構文として読め、押した結果から承認を作る', () => {
+test('HTML の script は、構文として読め、押した結果から承認を作る', { skip: AJV_SKIP }, () => {
   assert.equal(run().status, 0);
   const html = fs.readFileSync(path.join(results, '部品の候補の選択.html'), 'utf8');
   const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
@@ -49,7 +50,7 @@ test('HTML の script は、構文として読め、押した結果から承認�
   assert.match(ctx.result.承認.at(-1).一覧の版, /^[0-9a-f]{64}$/);
 });
 
-test('今ある承認を、保存する JSON の前に持つ(追記だけで残す)', () => {
+test('今ある承認を、保存する JSON の前に持つ(追記だけで残す)', { skip: AJV_SKIP }, () => {
   appendApproval(results, readChecked(list), [1], '2026-01-15');
   assert.equal(run().status, 0);
   const html = fs.readFileSync(path.join(results, '部品の候補の選択.html'), 'utf8');

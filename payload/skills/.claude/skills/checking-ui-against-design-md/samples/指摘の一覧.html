@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>指摘の一覧</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+*{box-sizing:border-box}
+.top{padding:var(--so-space-md) var(--so-space-lg);border-bottom:1px solid var(--so-line);background:var(--so-surface)}
+.top b{color:var(--so-accent)}
+.wrap{display:flex;min-height:calc(100vh - 56px)}
+nav{width:300px;flex:none;border-right:1px solid var(--so-line);background:var(--so-surface);padding:var(--so-space-md) var(--so-space-sm);overflow:auto}
+nav a{display:flex;align-items:center;min-height:44px}
+nav a.sub{margin-left:var(--so-space-lg);color:var(--so-sub)}
+main{flex:1;min-width:0;padding:var(--so-space-xl) var(--so-space-3xl) var(--so-space-3xl)}
+main section{display:none;max-width:960px}
+main section.on{display:block}
+h2{margin:0 0 var(--so-space-md)}h3{margin:var(--so-space-lg) 0 var(--so-space-xs)}
+pre{overflow:auto;margin:var(--so-space-xs) 0;padding:var(--so-space-sm) var(--so-space-md)}
+ul{padding-left:var(--so-space-xl)}li{margin:var(--so-space-xs) 0}
+.card{margin:var(--so-space-md) 0}.card h3{margin:0 0 var(--so-space-xs)}
+label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
+input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
+select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-th);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
+#msg{margin-top:var(--so-space-md);font-weight:var(--so-weight-h3)}#msg.err{color:var(--so-fix)}
+@media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
+</style>
+</head>
+<body>
+<div class="top"><b>指摘の一覧</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、保存したファイルを、この HTML と同じフォルダに、名前を変えずに置いてください。</div>
+<div class="wrap"><nav class="so-nav"><a href="#select">直す指摘を選ぶ</a><a href="#ch1">照合の入力</a><a href="#ch2">件数のまとめ</a><a href="#ch3">指摘</a><a href="#ch3-1" data-sub="1">1. 直す</a><a href="#ch4">合格</a><a href="#ch5">直さないと決めた</a><a href="#ch6">直さないと決めた箇所への、別の決まりの指摘</a><a href="#ch7">決めてもらうこと</a><a href="#ch8">画面で確かめていない規則</a><a href="#ch9">直し方の案を出せなかった箇所</a><a href="#ch10">DESIGN.md の形に合わない点</a><a href="#ch11">当たらなくなった直さない記録</a></nav><main><section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p><div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section><section id="ch1"><h2>照合の入力</h2><ul><li>プロジェクトのフォルダ: /work/my-app</li><li>DESIGN.md: DESIGN.md</li><li>DESIGN.md の版: 9683abdbe2bbfc8f745d3a1af8d1bcf663efffa80eb0d952737732e1b23a3a55</li><li>範囲: src/pages/login.tsx</li><li>入口のファイルか: 入口のファイルでない</li><li>画面: なし</li><li>照合した画面のファイル: src/pages/login.tsx</li></ul></section><section id="ch2"><h2>件数のまとめ</h2><ul><li>直す: 1 件</li><li>できれば直す: 0 件</li><li>DESIGN.md の節 Colors: 1 件</li></ul></section><section id="ch3"><h2>指摘</h2><ul><li><a href="#ch3-1">1. 直す</a></li></ul></section><section id="ch3-1"><h2>指摘</h2><h3>1. 直す</h3><ul><li>DESIGN.md の規則: Colors-01(DESIGN.md の 17 行目)「本文の文字と背景の色の比は 4.5:1 以上とする」</li><li>場所: <code class="so-code">src/pages/login.tsx:42</code></li><li>違反しているコードの引用: <code class="so-code">color: #999999;</code></li><li>何が合わないか: 白の背景に #999999 の本文で、比が 2.85:1 である。</li><li>直し方の案: 直す前 <code class="so-code">color: #999999;</code>、直した後 <code class="so-code">color: #1A1A1C;</code>、理由: DESIGN.md の colors.text の値にそろえるため。</li><li>確かめ方: コードで確かめた</li></ul></section><section id="ch4"><h2>合格</h2><p>なし</p></section><section id="ch5"><h2>直さないと決めた</h2><p>なし</p></section><section id="ch6"><h2>直さないと決めた箇所への、別の決まりの指摘</h2><p>なし</p></section><section id="ch7"><h2>決めてもらうこと</h2><p>なし</p></section><section id="ch8"><h2>画面で確かめていない規則</h2><p>なし</p></section><section id="ch9"><h2>直し方の案を出せなかった箇所</h2><p>なし</p></section><section id="ch10"><h2>DESIGN.md の形に合わない点</h2><p>なし</p></section><section id="ch11"><h2>当たらなくなった直さない記録</h2><p>なし</p></section></main></div>
+<script type="application/json" id="data">{"listName":"指摘の一覧.json","listVersion":"529c58248f3fe0df5100d7ec112598b348aaced2ef5683299be1f35407d5f03e","approvals":[],"findings":[{"number":1,"weight":"直す","place":"src/pages/login.tsx:42","viewpoint":"Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする","problem":"白の背景に #999999 の本文で、比が 2.85:1 である。","decision_needed":false,"options":[],"recommended":1}]}</script>
+<script>
+(function () {
+var data = JSON.parse(document.getElementById('data').textContent);
+var approvals = data.approvals.slice();
+var panes = document.querySelectorAll('main section');
+var links = document.querySelectorAll('nav a');
+function route() {
+  var id = (location.hash || '#select').slice(1);
+  var found = false, i;
+  for (i = 0; i < panes.length; i++) { var on = panes[i].id === id; panes[i].className = on ? 'on' : ''; if (on) found = true; }
+  if (!found) { panes[0].className = 'on'; id = panes[0].id; }
+  for (i = 0; i < links.length; i++) { links[i].className = (links[i].getAttribute('data-sub') ? 'sub' : '') + (links[i].getAttribute('href') === '#' + id ? ' on' : ''); }
+}
+window.addEventListener('hashchange', route);
+route();
+function el(tag, attrs, text) {
+  var e = document.createElement(tag), k;
+  for (k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+var form = document.getElementById('form');
+data.findings.forEach(function (f) {
+  var card = el('div', { 'class': 'so-card card' });
+  card.appendChild(el('h3', {}, f.number + '. ' + f.weight));
+  card.appendChild(el('div', { 'class': 'so-sub' }, '場所: ' + f.place + ' / 規則の観点: ' + f.viewpoint));
+  card.appendChild(el('p', {}, '問題: ' + f.problem));
+  var row = el('div');
+  ['fix', 'skip'].forEach(function (v) {
+    var lab = el('label');
+    var r = el('input', { type: 'radio', name: 'd' + f.number, value: v });
+    if (v === 'fix') r.checked = true;
+    lab.appendChild(r);
+    lab.appendChild(document.createTextNode(v === 'fix' ? '直す' : '直さない'));
+    row.appendChild(lab);
+  });
+  card.appendChild(row);
+  card.appendChild(el('div', { 'class': 'so-sub' }, '直さない理由(直さないときだけ書く)'));
+  card.appendChild(el('input', { type: 'text', id: 'r' + f.number }));
+  if (f.decision_needed) {
+    card.appendChild(el('div', { 'class': 'so-sub' }, '直し方の案(初めは勧める案 ' + f.recommended + ')'));
+    var sel = el('select', { id: 'p' + f.number });
+    f.options.forEach(function (o, i) {
+      var op = el('option', { value: String(i + 1) }, '案 ' + (i + 1) + ': ' + o);
+      if (i + 1 === f.recommended) op.selected = true;
+      sel.appendChild(op);
+    });
+    card.appendChild(sel);
+  }
+  form.appendChild(card);
+});
+function msg(text, bad) { var m = document.getElementById('msg'); m.textContent = text; m.className = bad ? 'err' : ''; }
+function collect() {
+  var fix = [], skip = [], errs = [];
+  data.findings.forEach(function (f) {
+    var picked = document.querySelector('input[name="d' + f.number + '"]:checked');
+    if (picked && picked.value === 'skip') {
+      var reason = document.getElementById('r' + f.number).value.replace(/[(\uFF08]/g, '\u300C').replace(/[)\uFF09]/g, '\u300D').replace(/\s+/g, ' ').trim();
+      if (reason === '') errs.push(f.number); else skip.push({ number: f.number, reason: reason });
+    } else {
+      var item = { number: f.number };
+      if (f.decision_needed) item.plan = Number(document.getElementById('p' + f.number).value);
+      fix.push(item);
+    }
+  });
+  return { fix: fix, skip: skip, errs: errs };
+}
+function download(text) {
+  var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: '直す指摘の選択.json' });
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  msg('ダウンロードとして保存した。この HTML と同じフォルダに移してください(名前は変えない)。');
+}
+document.getElementById('save').addEventListener('click', function () {
+  var c = collect();
+  if (c.errs.length > 0) { msg('直さない指摘 ' + c.errs.join('、') + ' の理由が空です。理由を書いてください。', true); return; }
+  c.fix.sort(function (a, b) { return a.number - b.number; });
+  var d = new Date();
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  var day = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  // 承認の記録は追記だけなので、今ある承認と、このページで保存した承認の後ろに、新しい承認を足した全体を書く
+  var added = { '一覧': data.listName, '一覧の版': data.listVersion, '承認した日': day, fix: c.fix, skip: c.skip };
+  if (!approvals.length || JSON.stringify(approvals[approvals.length - 1]) !== JSON.stringify(added)) approvals.push(added);
+  var out = { '承認': approvals };
+  var text = JSON.stringify(out, null, 2) + '\n';
+  window.selectionText = text;
+  if (window.showSaveFilePicker) {
+    window.showSaveFilePicker({ suggestedName: '直す指摘の選択.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] }).then(function (h) {
+      return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+    }).then(function () { msg('保存した。この HTML と同じフォルダにあることを確かめてください。'); }, function (e) {
+      if (e && e.name === 'AbortError') msg('保存をやめた。'); else download(text);
+    });
+  } else download(text);
+});
+})();
+</script>
+</body>
+</html>

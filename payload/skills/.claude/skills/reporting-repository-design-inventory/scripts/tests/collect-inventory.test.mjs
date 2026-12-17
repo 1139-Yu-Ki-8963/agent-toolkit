@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -158,7 +159,7 @@ test('type 属性の値を組み立てる要素は、種類の属性を null に
   assert.ok(r.保留.some((h) => h.種類 === '組み立てる種類の属性'));
 });
 
-test('コマンドは、4 つの引数を読み、画面のファイルの一覧を標準出力に出し、候補になりうる場所の一覧を一時フォルダに書く。引数が違うと終了コード 2', () => {
+test('コマンドは、4 つの引数を読み、画面のファイルの一覧を標準出力に出し、候補になりうる場所の一覧を一時フォルダに書く。引数が違うと終了コード 2', { skip: AJV_SKIP }, () => {
   const d = mechanismProject('mech5');
   const out = path.join(tmp, 'mech5-out');
   fs.mkdirSync(out);

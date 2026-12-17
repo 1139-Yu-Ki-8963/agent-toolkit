@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,22 +30,22 @@ const check = (a, project = p) => {
   return checkAll(project, dir);
 };
 
-test('集めたままの画面の見た目の現状調査結果.json は合う', () => assert.deepEqual(check(inv()), { code: 0, lines: [] }));
+test('集めたままの画面の見た目の現状調査結果.json は合う', { skip: AJV_SKIP }, () => assert.deepEqual(check(inv()), { code: 0, lines: [] }));
 
-test('回数と引用の違いを見つける', () => {
+test('回数と引用の違いを見つける', { skip: AJV_SKIP }, () => {
   const a = inv();
   a.部品[0].回数 += 1;
   a.値.色[0].出現[0].引用 = 'ない文';
   assert.equal(check(a).lines.length, 2);
 });
 
-test('集めたあとにファイルを変えると、sha256 の違いを見つける', () => {
+test('集めたあとにファイルを変えると、sha256 の違いを見つける', { skip: AJV_SKIP }, () => {
   const a = inv();
   fs.appendFileSync(path.join(p, 'src/order.html'), '\n');
   assert.ok(check(a).lines.some((m) => m.includes('sha256')));
 });
 
-test('種類の属性の型と値の id の重なりを見つける(型は形のファイル、重なりは確かめ)', () => {
+test('種類の属性の型と値の id の重なりを見つける(型は形のファイル、重なりは確かめ)', { skip: AJV_SKIP }, () => {
   const a = inv();
   a.部品[0].種類の属性 = 3;
   const shape = check(a);
@@ -55,7 +56,7 @@ test('種類の属性の型と値の id の重なりを見つける(型は形の
   assert.ok(check(b).lines.some((x) => x.includes('id')));
 });
 
-test('実行者が見つけ人が認めた部品は、部品と見た理由を持ち、ほかの部品は持たない', () => {
+test('実行者が見つけ人が認めた部品は、部品と見た理由を持ち、ほかの部品は持たない', { skip: AJV_SKIP }, () => {
   const d = writeMechanismFixture(writeFixture(path.join(tmp, 'mech')));
   const r = collect(d, '2026-01-15T09:00');
   assert.deepEqual(check(r, d), { code: 0, lines: [] });
@@ -65,7 +66,7 @@ test('実行者が見つけ人が認めた部品は、部品と見た理由を�
   assert.ok(check(r, d).lines.some((x) => x.includes('/部品/0/出どころ')));
 });
 
-test('形の外れ(欄の抜け、余りの欄、id の形、内容の番号の書式)を、欄の場所つきで見つける', () => {
+test('形の外れ(欄の抜け、余りの欄、id の形、内容の番号の書式)を、欄の場所つきで見つける', { skip: AJV_SKIP }, () => {
   const a = inv();
   delete a.調べた範囲.内容の番号の作り方;
   a.余り = 1;
@@ -76,7 +77,7 @@ test('形の外れ(欄の抜け、余りの欄、id の形、内容の番号の�
   for (const at of ['/調べた範囲/内容の番号の作り方', '/余り', '/部品/0/id', '/値/色/0/内容の番号']) assert.ok(r.lines.some((x) => x.startsWith(at)), at);
 });
 
-test('つながり(CSS 変数と外の読み込みの引用が、そのファイルのその行にあること)の外れを見つける', () => {
+test('つながり(CSS 変数と外の読み込みの引用が、そのファイルのその行にあること)の外れを見つける', { skip: AJV_SKIP }, () => {
   const a = inv();
   a.CSS変数[0].引用 = 'ない文';
   a.外部.読み込み[0].行 = 99;
@@ -85,7 +86,7 @@ test('つながり(CSS 変数と外の読み込みの引用が、そのファイ
   assert.ok(r.lines.some((x) => x.startsWith('/外部/読み込み/0')));
 });
 
-test('内容の番号の重なりと、中身から作った番号との違い、部品のまとまりと組の id の違いを見つける', () => {
+test('内容の番号の重なりと、中身から作った番号との違い、部品のまとまりと組の id の違いを見つける', { skip: AJV_SKIP }, () => {
   const a = inv();
   a.部品[1].内容の番号 = a.部品[0].内容の番号;
   a.部品のまとまり[0].変種 = [a.部品[0].id];
@@ -97,7 +98,7 @@ test('内容の番号の重なりと、中身から作った番号との違い�
   assert.match(r, /組 P900 の部品の id がない/);
 });
 
-test('保留の引用が行にないことを見つけ、行が 0 の保留(読めないファイル)は見ない', () => {
+test('保留の引用が行にないことを見つけ、行が 0 の保留(読めないファイル)は見ない', { skip: AJV_SKIP }, () => {
   const a = inv();
   const h = a.保留.find((x) => x.行 >= 1);
   h.引用 = 'ない文';
@@ -106,7 +107,7 @@ test('保留の引用が行にないことを見つけ、行が 0 の保留(読�
   assert.equal(r.lines.filter((x) => x.includes('保留')).length, 1);
 });
 
-test('複数の行にわたる部品の引用は合う', () => {
+test('複数の行にわたる部品の引用は合う', { skip: AJV_SKIP }, () => {
   const d = path.join(tmp, 'multi');
   fs.mkdirSync(d);
   fs.writeFileSync(path.join(d, 'a.html'), '<button\n  class="x">a</button>\n');
@@ -115,7 +116,7 @@ test('複数の行にわたる部品の引用は合う', () => {
   assert.deepEqual(check(r, d), { code: 0, lines: [] });
 });
 
-test('コマンドは、合うとき 0、合わないとき 1(標準エラーの 2 行)、引数がないとき 2', () => {
+test('コマンドは、合うとき 0、合わないとき 1(標準エラーの 2 行)、引数がないとき 2', { skip: AJV_SKIP }, () => {
   const dir = path.join(tmp, 'cmd');
   fs.mkdirSync(dir);
   const a = inv();

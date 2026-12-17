@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,7 +23,7 @@ fs.mkdirSync(results);
 const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'write-choice.mjs'), list, results, ...a], { encoding: 'utf8' });
 const saved = () => JSON.parse(fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8')).承認;
 
-test('「1,3」の答えから、番号 1 と 3 の承認を書く', () => {
+test('「1,3」の答えから、番号 1 と 3 の承認を書く', { skip: AJV_SKIP }, () => {
   const r = run('1,3');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), { 入れる候補の番号: [1, 3] });
@@ -30,14 +31,21 @@ test('「1,3」の答えから、番号 1 と 3 の承認を書く', () => {
   assert.match(saved().at(-1).一覧の版, /^[0-9a-f]{64}$/);
 });
 
-test('「すべて」と「1 件も入れない」の答えを読み、承認を追記する(前の承認を消さない)', () => {
+test('「すべて」と「1 件も入れない」の答えを読み、承認を追記する(前の承認を消さない)', { skip: AJV_SKIP }, () => {
   assert.equal(run('候補をすべて入れる(推奨)').status, 0);
   assert.equal(run('1 件も入れない').status, 0);
   const a = saved();
   assert.deepEqual(a.map((x) => x.入れる.length), [2, 3, 0]);
 });
 
-test('読めない答えと候補にない番号は、終了コード 1 と標準エラーの 2 行で、承認を書かない', () => {
+test('選択肢の名前をつないだ答え(「候補 1、候補 3」「すべての候補を入れる(推奨)」)から番号を読む', { skip: AJV_SKIP }, () => {
+  assert.deepEqual(JSON.parse(run('候補 1、候補 3').stdout), { 入れる候補の番号: [1, 3] });
+  assert.deepEqual(JSON.parse(run('候補 2').stdout), { 入れる候補の番号: [2] });
+  assert.deepEqual(JSON.parse(run('すべての候補を入れる(推奨)').stdout), { 入れる候補の番号: [1, 2, 3] });
+  assert.deepEqual(JSON.parse(run('番号付きの一覧への答え: 2,3').stdout), { 入れる候補の番号: [2, 3] });
+});
+
+test('読めない答えと候補にない番号は、終了コード 1 と標準エラーの 2 行で、承認を書かない', { skip: AJV_SKIP }, () => {
   const before = fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8');
   for (const bad of ['一部だけ入れる', '9']) {
     const r = run(bad);

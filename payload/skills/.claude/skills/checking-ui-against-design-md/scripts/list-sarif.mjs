@@ -170,6 +170,7 @@ export function findingView(res, rules, records = []) {
     display: disp.label,
     note: disp.note,
   };
+  if (p.勧める案 !== undefined) { f.recommended = p.勧める案; f.recommend_reason = p.勧める理由 ?? ''; }
   if (p.same_place_numbers) f.same_place_numbers = p.same_place_numbers;
   if (p.related_rules) f.related_rules = p.related_rules.map((id) => ({ rule_id: id, rule_line: rule(id).line, rule_viewpoint: `${id}: ${rule(id).text}`, rule_quote: rule(id).text, weight: rule(id).weight }));
   if (p.画面) {

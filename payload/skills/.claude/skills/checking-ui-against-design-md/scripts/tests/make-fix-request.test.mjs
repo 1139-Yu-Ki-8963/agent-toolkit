@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ function made(lines = [3, 5], decide = []) {
 }
 const req = (c, ...a) => run('make-fix-request.mjs', c.w.results, ...a);
 
-test('承認がなく、選べる指摘が 10 件以下なら終了コード 4 で、番号付きの質問をチャットに出し、11 件以上なら終了コード 3 で HTML の保存を頼む', () => {
+test('承認がなく、選べる指摘が 10 件以下なら終了コード 4 で、番号付きの質問をチャットに出し、11 件以上なら終了コード 3 で HTML の保存を頼む', { skip: AJV_SKIP }, () => {
   const c = made();
   const x = req(c);
   assert.equal(x.status, 4);
@@ -39,7 +40,7 @@ test('承認がなく、選べる指摘が 10 件以下なら終了コード 4 �
   assert.match(y.stdout, /同じフォルダに 直す指摘の選択\.json を保存してから/);
 });
 
-test('--answer は、答えの文を読んで承認を記録に追記し、依頼の文を出す。承認のあとの番号なしの呼び出しも、依頼の文を出す', () => {
+test('--answer は、答えの文を読んで承認を記録に追記し、依頼の文を出す。承認のあとの番号なしの呼び出しも、依頼の文を出す', { skip: AJV_SKIP }, () => {
   const c = made();
   const x = req(c, '--answer', '1 を直して。2 は直さない(あとで)');
   assert.equal(x.status, 0, x.stderr);
@@ -51,7 +52,7 @@ test('--answer は、答えの文を読んで承認を記録に追記し、依�
   assert.equal(req(c).status, 0);
 });
 
-test('承認は追記だけで残り、同じ版の承認が 2 件あるときは、最後の 1 件を使う。同じ中身の承認は追記しない', () => {
+test('承認は追記だけで残り、同じ版の承認が 2 件あるときは、最後の 1 件を使う。同じ中身の承認は追記しない', { skip: AJV_SKIP }, () => {
   const c = made();
   assert.equal(req(c, '--answer', '全部直して').status, 0);
   assert.equal(req(c, '--answer', '全部直して').status, 0);
@@ -61,7 +62,7 @@ test('承認は追記だけで残り、同じ版の承認が 2 件あるとき�
   assert.deepEqual(readJson(c.sel).承認[0].fix, [{ number: 1 }, { number: 2 }]);
 });
 
-test('読めない答えは、終了コード 5 で読めない文を出し、承認を書かない。決めてもらう指摘は、案の番号か勧める案でが要る', () => {
+test('読めない答えは、終了コード 5 で読めない文を出し、承認を書かない。決めてもらう指摘は、案の番号か勧める案でが要る', { skip: AJV_SKIP }, () => {
   const c = made([3], [7]);
   const x = req(c, '--answer', 'よろしく');
   assert.equal(x.status, 5);
@@ -77,7 +78,7 @@ test('読めない答えは、終了コード 5 で読めない文を出し、�
   assert.deepEqual(readJson(c.sel).承認[0].fix.at(-1).plan, 1);
 });
 
-test('HTML が保存した承認の記録(直す指摘の選択.json)は、そのまま読んで使い、書き換えない', () => {
+test('HTML が保存した承認の記録(直す指摘の選択.json)は、そのまま読んで使い、書き換えない', { skip: AJV_SKIP }, () => {
   const c = made();
   const saved = { 承認: [{ 一覧: '指摘の一覧.json', 一覧の版: listVersion(fs.readFileSync(c.r.listFile)), 承認した日: '2026-12-03', fix: [{ number: 2 }], skip: [{ number: 1, reason: '外' }] }] };
   fs.writeFileSync(c.sel, JSON.stringify(saved));
@@ -85,7 +86,7 @@ test('HTML が保存した承認の記録(直す指摘の選択.json)は、そ�
   assert.deepEqual(readJson(c.sel), saved);
 });
 
-test('記録に承認があるのに、一覧の版が今の一覧と合う承認がないときは、使わずに終了コード 1 で止まる', () => {
+test('記録に承認があるのに、一覧の版が今の一覧と合う承認がないときは、使わずに終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
   const c = made();
   fs.writeFileSync(c.sel, JSON.stringify({ 承認: [{ 一覧: '指摘の一覧.json', 一覧の版: '0'.repeat(64), 承認した日: '2026-12-03', fix: [{ number: 1 }], skip: [] }] }));
   const x = req(c);
@@ -94,7 +95,7 @@ test('記録に承認があるのに、一覧の版が今の一覧と合う承�
   assert.match(x.stderr, TWO_LINES);
 });
 
-test('これまで手で確かめていた外れ(版が 12 桁、確かめの印の欄、一覧にない番号、一覧の名前が違う)は、形かつながりの確かめで終了コード 1 の外れになる', () => {
+test('これまで手で確かめていた外れ(版が 12 桁、確かめの印の欄、一覧にない番号、一覧の名前が違う)は、形かつながりの確かめで終了コード 1 の外れになる', { skip: AJV_SKIP }, () => {
   const c = made();
   const version = listVersion(fs.readFileSync(c.r.listFile));
   const approval = { 一覧: '指摘の一覧.json', 一覧の版: version, 承認した日: '2026-12-03', fix: [{ number: 1 }], skip: [] };
@@ -108,7 +109,7 @@ test('これまで手で確かめていた外れ(版が 12 桁、確かめの印
   assert.equal(attempt(approval).status, 0);
 });
 
-test('番号ありは、直しで書き換えた行の新しい指摘の番号だけを承認できる', () => {
+test('番号ありは、直しで書き換えた行の新しい指摘の番号だけを承認できる', { skip: AJV_SKIP }, () => {
   const c = made([3]);
   fs.writeFileSync(path.join(c.w.results, '直した行.json'), JSON.stringify({ target: c.r.listFile, fixed_numbers: [1], files: [{ path: path.join(c.w.proj, 'a.css'), file: 'a.css', lines: [[12, 12]] }] }));
   const r2 = round(c.w, { recheck: true });
@@ -124,13 +125,13 @@ test('番号ありは、直しで書き換えた行の新しい指摘の番号�
   assert.equal(readJson(path.join(c.w.results, '調べ直し-2', '直す指摘の選択.json')).承認.length, 1);
 });
 
-test('直す対象の一覧は、調べ直しの回の数が最も大きいもので、10 回目を 2 回目より新しいとする', () => {
+test('直す対象の一覧は、調べ直しの回の数が最も大きいもので、10 回目を 2 回目より新しいとする', { skip: AJV_SKIP }, () => {
   const c = made();
   for (const n of [2, 10, 9]) { fs.mkdirSync(path.join(c.w.results, `調べ直し-${n}`)); fs.writeFileSync(path.join(c.w.results, `調べ直し-${n}`, '調べ直しの結果.json'), '{}'); }
   assert.equal(targetList(c.w.results).dir, path.join(c.w.results, '調べ直し-10'));
 });
 
-test('数字でない引数、--answer のあとの答えがない呼び出し、一覧がないフォルダは終了コード 2 で、標準エラーが 2 行', () => {
+test('数字でない引数、--answer のあとの答えがない呼び出し、一覧がないフォルダは終了コード 2 で、標準エラーが 2 行', { skip: AJV_SKIP }, () => {
   const c = made();
   for (const args of [[c.w.results, 'abc'], [c.w.results, '--answer'], [c.w.results, '--answer', '全部直して', '2'], [path.join(c.w.base, 'ない')], []]) {
     const x = run('make-fix-request.mjs', ...args);

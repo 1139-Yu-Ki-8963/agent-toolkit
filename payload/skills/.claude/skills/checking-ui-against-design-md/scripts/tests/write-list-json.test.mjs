@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('write-list-json'); worlds.push(w); return w; };
 const TWO_LINES = /\n?理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
-test('最初の照合は、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が照合の入力を持つ', () => {
+test('最初の照合は、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が照合の入力を持つ', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w, { pairs: ['a.css', 'b.css'] });
   const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
@@ -38,7 +39,7 @@ test('最初の照合は、SARIF 2.1.0 の一覧を書き、結果が規則の�
   assert.equal(view[0].display, '新しく出た(書き換えていない行)');
 });
 
-test('調べ直しは、調べ直しの結果.json を書き、回と前の回の一覧を持つ', () => {
+test('調べ直しは、調べ直しの結果.json を書き、回と前の回の一覧を持つ', { skip: AJV_SKIP }, () => {
   const w = mk();
   checkAndWrite(w, round(w), [finding(w, 'Colors-01', 3)]);
   const r2 = round(w, { recheck: true });
@@ -48,14 +49,14 @@ test('調べ直しは、調べ直しの結果.json を書き、回と前の回�
   assert.equal(p.前の回の一覧, path.join(w.results, '指摘の一覧.json').split(path.sep).join('/'));
 });
 
-test('指摘が 0 件なら、results が空の配列の一覧を書く', () => {
+test('指摘が 0 件なら、results が空の配列の一覧を書く', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, []).status, 0);
   assert.deepEqual(readJson(r.listFile).runs[0].results, []);
 });
 
-test('推し量ったファイルの画面の指摘は、行が引用と合わなくても書け、引用のない画面の指摘も書ける', () => {
+test('推し量ったファイルの画面の指摘は、行が引用と合わなくても書け、引用のない画面の指摘も書ける', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w, { urls: ['http://localhost:3000/'] });
   const screen = { width: [375], photo: ['p.png'], selector: '.b', url: 'http://localhost:3000/', file_guessed: true, checked_by: ['measure'] };
@@ -64,7 +65,7 @@ test('推し量ったファイルの画面の指摘は、行が引用と合わ�
   assert.equal(readJson(r.listFile).runs[0].results.length, 2);
 });
 
-test('引用がそのファイルのその行にない一覧は、書いたファイルを消し、終了コード 1 と外れの行と標準エラーの 2 行で止まる', () => {
+test('引用がそのファイルのその行にない一覧は、書いたファイルを消し、終了コード 1 と外れの行と標準エラーの 2 行で止まる', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);
@@ -79,7 +80,7 @@ test('引用がそのファイルのその行にない一覧は、書いたフ�
   assert.equal(fs.existsSync(r.listFile), false);
 });
 
-test('形に合わない一覧(必須の欄がない)は、終了コード 1 で止まり、欄の場所を標準エラーに出す', () => {
+test('形に合わない一覧(必須の欄がない)は、終了コード 1 で止まり、欄の場所を標準エラーに出す', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);

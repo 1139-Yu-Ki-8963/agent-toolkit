@@ -122,18 +122,6 @@
    "evidence": "fixing-ui-against-design-md/SKILL.md:33 「| 指摘の一覧 | 既存のファイル | 必須 | `<指摘の一覧のフォルダ>/指摘の一覧.json` と …」"
   },
   {
-   "id": "R-011",
-   "from": "checking-ui-against-design-md",
-   "output": "指摘の一覧.md",
-   "to": "fixing-ui-against-design-md",
-   "input": "指摘の一覧",
-   "path": "<結果のフォルダ>/指摘の一覧.md",
-   "kind": "受け渡し",
-   "required": true,
-   "oneOf": null,
-   "evidence": "fixing-ui-against-design-md/SKILL.md:33 「`<指摘の一覧のフォルダ>/指摘の一覧.md`」、:163"
-  },
-  {
    "id": "R-012",
    "from": "checking-ui-against-design-md",
    "output": "調べ直しの結果",

@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ const project = writeMechanismFixture(writeFixture(path.join(tmp, 'p')));
 const [one] = CANDIDATES.候補;
 const checked = { 候補: [{ 番号: 1, ...one }, { 番号: 2, ...one, 名前: 'div[type=info].toast', 行: 2, 引用: "document.createElement('div')" }], 外した候補: [] };
 
-test('選んだ候補だけを、出どころと部品と見た理由つきの部品にし、総数、組、まとまり、内容の番号を作り直す', () => {
+test('選んだ候補だけを、出どころと部品と見た理由つきの部品にし、総数、組、まとまり、内容の番号を作り直す', { skip: AJV_SKIP }, () => {
   const inv = collect(project, '2026-01-15T09:00');
   const before = inv.部品.length;
   addComponents(inv, checked.候補, [2]);
@@ -48,7 +49,7 @@ test('同じ作りの名前の候補は、1 つの部品にまとめて回数を
   assert.equal(p.出現.length, 2);
 });
 
-test('コマンドは、入れない承認で JSON を書き換えず、承認の番号の候補を部品にし、版が合わない承認で終了コード 1', () => {
+test('コマンドは、入れない承認で JSON を書き換えず、承認の番号の候補を部品にし、版が合わない承認で終了コード 1', { skip: AJV_SKIP }, () => {
   const results = path.join(tmp, 'r');
   fs.mkdirSync(results);
   const file = path.join(results, '画面の見た目の現状調査結果.json');

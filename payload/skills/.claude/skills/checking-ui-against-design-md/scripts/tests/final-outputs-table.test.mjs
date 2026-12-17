@@ -22,8 +22,8 @@ const touch = (...p) => { const f = path.join(...p); fs.mkdirSync(path.dirname(f
 const setup = () => {
   const root = fs.mkdtempSync(path.join(base, 'r-'));
   const results = path.join(root, 'results');
-  for (const n of ['.gitignore', '指摘の一覧.md', '指摘の一覧.html', '指摘の一覧.json', '直した行.json', '直す指摘の選択.json']) touch(results, n);
-  for (const n of ['調べ直しの結果.md', '調べ直しの結果.html', '調べ直しの結果.json', '直す指摘の選択.json', '直した行.json']) touch(results, '調べ直し-2', n);
+  for (const n of ['.gitignore', '指摘の一覧.html', '指摘の一覧.json', '直した行.json', '直す指摘の選択.json']) touch(results, n);
+  for (const n of ['調べ直しの結果.html', '調べ直しの結果.json', '直す指摘の選択.json', '直した行.json']) touch(results, '調べ直し-2', n);
   touch(root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json');
   const skill = path.join(root, 'skill');
   for (const n of ['.gitignore', 'package.json', 'package-lock.json']) touch(skill, '.tools', n);
@@ -38,8 +38,8 @@ test('表のとおりの結果のフォルダは、表にないファイルが 0
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('写真/、照合の記録/、照合の下書きのファイルを結果のフォルダに置くと、表にないファイルとして終了コード 1', () => {
-  for (const extra of [['写真', '1-375.png'], ['照合の記録', 'まとめた指摘.json'], ['DESIGN.mdの決定の記録.json'], ['写真', '1-1440.png']]) {
+test('写真/、照合の記録/、照合の下書き、指摘の一覧.md を結果のフォルダに置くと、表にないファイルとして終了コード 1', () => {
+  for (const extra of [['写真', '1-375.png'], ['照合の記録', 'まとめた指摘.json'], ['DESIGN.mdの決定の記録.json'], ['写真', '1-1440.png'], ['指摘の一覧.md']]) {
     const s = setup();
     touch(s.results, ...extra);
     const r = run(s);

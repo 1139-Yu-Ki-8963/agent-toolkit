@@ -85,11 +85,11 @@ export function checkAndWrite(w, r, findings) {
   return { step: 'write', ...j, compare: c.status === 0 ? JSON.parse(c.stdout.trim().split('\n').at(-1)) : null };
 }
 
-// 一覧の JSON から、勧める案、一覧の Markdown、HTML まで流す
+// 一覧の JSON から、勧める案、HTML まで流す
 export function renderAll(w, r) {
   const steps = [
     ['rank-options.js', '--findings', path.join(r.tmp, '一覧の指摘.json'), '--design', w.design, '--css-vars', path.join(r.tmp, 'CSSの変数.json'), '--out', path.join(r.tmp, '勧める案.json')],
-    ['write-list-md.mjs', r.tmp],
+    ['write-recommendations.mjs', r.tmp],
     ['write-list-files.mjs', r.tmp],
   ];
   for (const s of steps) {

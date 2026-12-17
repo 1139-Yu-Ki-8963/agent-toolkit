@@ -73,12 +73,6 @@
     "checking-ui-against-design-md": [
       [
         "ファイル",
-        "指摘の一覧.md",
-        "DESIGN.md の規則ごとの指摘",
-        "指摘の一覧 md.txt"
-      ],
-      [
-        "ファイル",
         "指摘の一覧.json",
         "直すスキルが読む指摘",
         "指摘の一覧 JSON.txt"

@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、一覧の Markdown(renderMd)と、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-list-md.mjs と write-list-files.mjs と write-list-json.mjs が読み込んで使う
+// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json、勧める案.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)を読む
+// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)を読む
 // 書くもの: なし
 // 終了コード: なし(読めないときは ListError を投げる)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OTHER, NEW_FIXED, NEW_OTHER, SELECTABLE_LABELS, listVersion, listView } from './list-sarif.mjs';
-import { markFences } from './check-list-md.mjs';
 import { allRecords, readRecords } from './not-fix-records.mjs';
 import { SELECTION, readSelection } from './selection.mjs';
 
@@ -41,6 +40,13 @@ function readJson(file, step, optional = false) {
   }
 }
 
+// 一時フォルダの 勧める案.json(rank-options.js が書く)を読む。
+export function readRanks(tmp) {
+  const ranks = readJson(path.join(tmp, '勧める案.json'), 'step 8-2');
+  if (!Array.isArray(ranks)) throw new ListError('勧める案.json が配列でない');
+  return ranks;
+}
+
 // 一時フォルダのファイルと一覧の JSON(SARIF)から、一覧の中身を組み立てる。
 export function buildModel(tmp) {
   const input = readJson(path.join(tmp, '確定した入力.json'), 'step 2-3');
@@ -63,8 +69,6 @@ export function buildModel(tmp) {
   if (!sarif || !Array.isArray(sarif.runs) || !sarif.runs[0] || !Array.isArray(sarif.runs[0].results)) throw new ListError(`${slash(listFile)} が SARIF の形(runs[0].results の配列)でない`);
   const run = sarif.runs[0];
   const design = readJson(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'step 4-2');
-  const ranks = readJson(path.join(tmp, '勧める案.json'), 'step 8-2');
-  if (!Array.isArray(ranks)) throw new ListError('勧める案.json が配列でない');
   if (!design || !Array.isArray(design.rules)) throw new ListError('DESIGN.mdの規則の一覧.json が rules の配列を持たない');
   const root = input.プロジェクトのフォルダ;
   let records = [];
@@ -74,14 +78,32 @@ export function buildModel(tmp) {
   let approvals = [];
   try { approvals = readSelection(path.join(dir, SELECTION)).承認; } catch { approvals = []; }
   return {
-    approvals, input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design, ranks,
+    approvals, input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design,
     checkedFiles: p.照合した画面のファイル, passed: p.合格, unverified: p.画面で確かめていない規則.map((r) => `${r.規則の番号}: ${r.理由}`),
     dropped: p.直し方の案を出せなかった箇所.map((d) => ({ rule_id: d.ruleId, file: d.file ?? '', line: d.line ?? 0, problem: d.problem, undefined_vars: d.undefined_vars })),
     mismatches: p['DESIGN.md の形に合わない点'], gone: p.当たらなくなった直さない記録,
   };
 }
 
-// ---- Markdown の部品 ----
+// ---- 章の本文の文字列の部品 ----
+
+// フェンス(``` か ~~~ が 3 つ以上並ぶ行)の中の行を見分ける。複数行の fix_after をフェンスに入れたとき、その中の「## 」や「**1. 」を章や塊に数えないため。
+// 開きの行と同じ字で、開きの数以上の並びの行で閉じる(CommonMark のフェンスの決まり)。
+export function markFences(lines) {
+  const inFence = [];
+  let open = null;
+  for (const l of lines) {
+    const m = l.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (open === null && m) { open = m[1]; inFence.push(true); continue; }
+    if (open !== null) {
+      if (m && m[1][0] === open[0] && m[1].length >= open.length && l.trim() === m[1]) open = null;
+      inFence.push(true);
+      continue;
+    }
+    inFence.push(false);
+  }
+  return inFence;
+}
 
 // コードの値を、バッククォートで囲んだ行の中のコードにする。値の中のバッククォートの並びより 1 つ長い並びで囲む。
 export function inline(v) {
@@ -247,18 +269,17 @@ function placeText(f, model, extra) {
 }
 
 function decisionBlock(f, model, st) {
-  const rank = model.ranks.find((r) => r.number === f.number);
-  if (!rank || rank.recommended === undefined || rank.recommended === null) throw new ListError(`勧める案.json に指摘 ${f.number} の recommended がない。step 8-2 の勧める案.json を書き直す`);
+  if (f.recommended === undefined) throw new ListError(`一覧の JSON に指摘 ${f.number} の勧める案がない。step 8-3 の write-recommendations.mjs を実行する`);
   const lines = [`**${f.number}. ${f.rule_id} ${inline(placeKey(f))} の直し方を決める**`];
   const extra = [];
   lines.push(...bullet(`直す前: ${codeRef(f.fix_before, st, extra)}`, extra));
   optionsOf(f).forEach((o, i) => lines.push(...bullet(`案 ${i + 1}: ${codeRef(o, st, extra)}`, extra)));
-  lines.push(`- 勧める案と理由: 案 ${rank.recommended}。${recommendReason(rank)}`);
+  lines.push(`- 勧める案と理由: 案 ${f.recommended}。${f.recommend_reason}`);
   return lines;
 }
 
-// 一覧の Markdown を作る。章の並びは、check-list-md.mjs の FIRST_CHAPTERS と RECHECK_CHAPTERS と同じ
-export function renderMd(model) {
+// HTML の章の本文になる文字列を作る(ファイルには書かない)。章の並びは、references/指摘の一覧の形.md の章と同じ
+function renderBody(model) {
   const { input, recheck, list, design, dropped, checkedFiles } = model;
   const project = input.プロジェクトのフォルダ;
   const st = { codeNo: 0 };
@@ -534,8 +555,8 @@ document.getElementById('save').addEventListener('click', function () {
 `;
 
 // 1 ファイルの HTML を作る。外のファイルを読まない(link 要素も、src を持つ script 要素もない)。
-export function renderHtml(model, md = renderMd(model)) {
-  const { recheck, list, ranks } = model;
+export function renderHtml(model, md = renderBody(model)) {
+  const { recheck, list } = model;
   const name = recheck ? RECHECK_NAME : FIRST_NAME;
   // 章に分ける(フェンスの中の行は見出しにしない)
   const lines = md.split(/\r?\n/);
@@ -564,8 +585,7 @@ export function renderHtml(model, md = renderMd(model)) {
   });
   // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
   const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
-    const rank = ranks.find((r) => r.number === f.number);
-    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: oneLine(f.problem), decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: rank ? rank.recommended : 1 };
+    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: oneLine(f.problem), decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1 };
   });
   const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
   const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;

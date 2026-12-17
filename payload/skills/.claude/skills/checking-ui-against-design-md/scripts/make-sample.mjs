@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: テストの架空の入力(DESIGN.md、照合者 2 人の返り値)で、merge-findings.js、compare-findings.mjs、write-list-json.mjs、rank-options.js、write-list-md.mjs、write-list-files.mjs、show-result.mjs を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.md と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
+// 目的: テストの架空の入力(DESIGN.md、照合者 2 人の返り値)で、merge-findings.js、compare-findings.mjs、write-list-json.mjs、rank-options.js、write-recommendations.mjs、write-list-files.mjs、show-result.mjs を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.html と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
 // 引数: "<見本のフォルダ>"
 // 読むもの: 同じフォルダのスクリプト
-// 書くもの: <見本のフォルダ>/指摘の一覧.json、<見本のフォルダ>/指摘の一覧.md、<見本のフォルダ>/調べ終わりの文.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <見本のフォルダ>/指摘の一覧.json、<見本のフォルダ>/指摘の一覧.html、<見本のフォルダ>/調べ終わりの文.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は見本を作るスクリプトが失敗した。2 は呼び出しの誤り
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -58,13 +58,17 @@ try {
   must(node('compare-findings.mjs', tmp), 'compare-findings.mjs');
   must(node('write-list-json.mjs', tmp), 'write-list-json.mjs');
   must(node('rank-options.js', '--findings', path.join(tmp, '一覧の指摘.json'), '--design', path.join(proj, 'DESIGN.md'), '--css-vars', path.join(tmp, 'CSSの変数.json'), '--out', path.join(tmp, '勧める案.json')), 'rank-options.js');
-  must(node('write-list-md.mjs', tmp), 'write-list-md.mjs');
+  must(node('write-recommendations.mjs', tmp), 'write-recommendations.mjs');
   must(node('write-list-files.mjs', tmp), 'write-list-files.mjs');
   const shown = must(node('show-result.mjs', tmp), 'show-result.mjs');
   // 一時フォルダのパスを、見本の中の決まったパスに置き換える
   const fix = (text) => text.split(results).join('/work/ui-check-results/my-app/2026-12-04-1030').split(proj).join('/work/my-app').split(tmp).join('/work');
-  fs.writeFileSync(path.join(out, '指摘の一覧.json'), fix(fs.readFileSync(path.join(results, '指摘の一覧.json'), 'utf8')));
-  fs.writeFileSync(path.join(out, '指摘の一覧.md'), fix(fs.readFileSync(path.join(results, '指摘の一覧.md'), 'utf8')));
+  const json = fix(fs.readFileSync(path.join(results, '指摘の一覧.json'), 'utf8'));
+  fs.writeFileSync(path.join(out, '指摘の一覧.json'), json);
+  // HTML の一覧の版は、書いた一覧のバイトの sha256 なので、パスを置き換えたあとの JSON の版に替える
+  const oldVersion = crypto.createHash('sha256').update(fs.readFileSync(path.join(results, '指摘の一覧.json'))).digest('hex');
+  const newVersion = crypto.createHash('sha256').update(json).digest('hex');
+  fs.writeFileSync(path.join(out, '指摘の一覧.html'), fix(fs.readFileSync(path.join(results, '指摘の一覧.html'), 'utf8')).split(oldVersion).join(newVersion));
   fs.writeFileSync(path.join(out, '調べ終わりの文.txt'), fix(shown.stdout));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

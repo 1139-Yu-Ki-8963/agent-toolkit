@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 8-4 で、一時フォルダの 一覧の中身.md を書く先のフォルダに写し(最初の照合は 指摘の一覧.md、調べ直しは 調べ直しの結果.md)、同じフォルダに、外のファイルを読まない 1 ファイルの HTML を書く(最初の照合は 指摘の一覧.html、調べ直しは 調べ直しの結果.html)
+// 目的: step 8-4 で、一覧の JSON(勧める案を足したあと)から、外のファイルを読まない 1 ファイルの HTML を、一覧の JSON と同じフォルダに書く(最初の照合は 指摘の一覧.html、調べ直しは 調べ直しの結果.html)
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/一覧の中身.md と、list-report.mjs の buildModel が読むファイル
-// 書くもの: <書く先のフォルダ>/指摘の一覧.md と 指摘の一覧.html(調べ直しは 調べ直しの結果.md と 調べ直しの結果.html)。書いたファイルごとに標準出力へ「書いた: <パス>」の行を出す(Markdown、HTML の順)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 読むもの: list-report.mjs の buildModel が読むファイル(確定した入力.json、DESIGN.mdの規則の一覧.json、一覧の JSON)
+// 書くもの: <書く先のフォルダ>/指摘の一覧.html(調べ直しは 調べ直しの結果.html)。標準出力に「書いた: <パス>」の 1 行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書けた。1 は書けない。2 は呼び出しの誤りか、読むファイルを読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,26 +17,22 @@ export function main(argv) {
   const [tmp, ...rest] = argv;
   if (!tmp || rest.length > 0) return stop(2, '一時フォルダのパスを 1 つだけ渡していない。', 'node "<SKILL.md があるフォルダ>/scripts/write-list-files.mjs" "<一時フォルダのパス>" の形で、もう一度実行する。');
   let model;
-  let md;
   let html;
   try {
     model = buildModel(tmp);
-    md = fs.readFileSync(path.join(tmp, '一覧の中身.md'), 'utf8');
-    html = renderHtml(model, md);
+    html = renderHtml(model);
   } catch (e) {
-    const known = e instanceof ListError || e?.code === 'ENOENT';
-    if (!known) throw e;
-    return stop(2, `${e instanceof ListError ? e.message : `${path.join(tmp, '一覧の中身.md')} を読めない`}。`, 'step 8-3 の write-list-md.mjs を実行したかを確かめてから、もう一度実行する。');
+    if (!(e instanceof ListError)) throw e;
+    return stop(2, `${e.message}。`, 'step 8-3 の write-recommendations.mjs を実行したかを確かめてから、もう一度実行する。');
   }
-  const base = model.recheck ? RECHECK_NAME : FIRST_NAME;
-  const files = [[path.join(model.dir, `${base}.md`), md], [path.join(model.dir, `${base}.html`), html]];
+  const file = path.join(model.dir, `${model.recheck ? RECHECK_NAME : FIRST_NAME}.html`);
   try {
     fs.mkdirSync(model.dir, { recursive: true });
-    for (const [file, text] of files) fs.writeFileSync(file, text);
+    fs.writeFileSync(file, html);
   } catch (e) {
-    return stop(1, `${slash(model.dir)} に一覧のファイルを書けない(${e.code ?? e.message})。`, 'フォルダの権限を確かめてから、もう一度依頼する。');
+    return stop(1, `${slash(model.dir)} に一覧の HTML を書けない(${e.code ?? e.message})。`, 'フォルダの権限を確かめてから、もう一度依頼する。');
   }
-  for (const [file] of files) process.stdout.write(`書いた: ${slash(file)}\n`);
+  process.stdout.write(`書いた: ${slash(file)}\n`);
   return 0;
 }
 

@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
@@ -17,7 +18,7 @@ process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 const project = makeProject(tmp);
 const w = (name, v) => { const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(v)); return p; };
 
-test("shape は、合う JSON で 0、外れで 1 と欄の場所つきの行を返す", () => {
+test("shape は、合う JSON で 0、外れで 1 と欄の場所つきの行を返す", { skip: AJV_SKIP }, () => {
   assert.equal(V.shape("直した行.schema.json", w("ok.json", { target: "/a/指摘の一覧.json", fixed_numbers: [1], files: [] })).code, 0);
   const r = V.shape("直した行.schema.json", w("ng.json", { target: "a", fixed_numbers: [0, 0], files: [{ path: "/x", file: "x", lines: [] }], 余分: 1 }));
   assert.equal(r.code, 1);
@@ -44,7 +45,7 @@ test("withBase は、DESIGN.md と 指摘の一覧.json をつなぎ、プロジ
   assert.throws(() => V.withBase({ project }, () => { throw new Error("x"); }), /x/);
 });
 
-test("links は、つながりの一覧の番号が先のファイルにあれば 0、なければ 1 と欄の場所つきの行を返す(指摘の一覧の規則の番号が DESIGN.md にあること)", () => {
+test("links は、つながりの一覧の番号が先のファイルにあれば 0、なければ 1 と欄の場所つきの行を返す(指摘の一覧の規則の番号が DESIGN.md にあること)", { skip: AJV_SKIP }, () => {
   const s = toSarif([legacyItem(1, "直す")], { project });
   const ok = V.withBase({ design: path.join(project, "DESIGN.md") }, (base) => V.links("指摘の一覧.つながり.json", w("s.json", s), base));
   assert.equal(ok.code, 0, ok.lines.join("\n"));

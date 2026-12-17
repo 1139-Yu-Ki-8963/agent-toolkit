@@ -105,7 +105,7 @@ test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先
   assert.equal(values(c)['置く先の CSS のファイル'], 'src/global.css');
 });
 
-test('6-4 は、終了コード 1 で形の崩れた照合者を標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行の最後のパスを一覧のファイルにする', () => {
+test('6-4 は、終了コード 1 で形の崩れた照合者を標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行のパスを一覧のファイルにする', () => {
   let c = setup({ 'check-findings.js': [{ code: 1, stderr: `${'X'}/1-2.json: 項目 file がない。直し方: 直す\n` }] });
   let r = run(c, '6-4');
   assert.equal(outOf(r)['次の step'], '6-5', r.stderr);
@@ -139,7 +139,7 @@ test('6-6 は、--retried を付けて形の崩れた照合者のファイルだ
 });
 
 test('調べ直しのときも、6-7 のあとは 7-1 で一時フォルダだけを渡し、前の回との突き合わせと一覧の JSON の書き込みを、同じ並びで行う', () => {
-  const c = setup({ 'compare-findings.mjs': [{ code: 0, stdout: '{"fixed":[1],"remaining_count":0}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/a.md\n書いた: R/a.html\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面の URL の一覧': ['http://localhost:3000/'] });
+  const c = setup({ 'compare-findings.mjs': [{ code: 0, stdout: '{"fixed":[1],"remaining_count":0}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/a.html\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面の URL の一覧': ['http://localhost:3000/'] });
   fs.writeFileSync(path.join(c.tmp, '測った値.json'), '[]');
   const r = run(c, '6-7');
   assert.deepEqual(ran(r), [['6-7', 0], ['7-1', 0], ['8-1', 0], ['8-2', 0], ['8-3', 0], ['8-4', 0], ['8-5', 0]]);

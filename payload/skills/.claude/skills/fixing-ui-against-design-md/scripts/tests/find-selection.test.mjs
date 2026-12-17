@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,7 +48,7 @@ test('「修正まで」で選択のファイルがないと 1 になり、HTML 
   assert.ok(r.stderr.includes(path.join(d, '指摘の一覧.html')) && r.stderr.includes('選んだ結果を保存'), r.stderr);
 });
 
-test('一覧の版が合う承認があると、選択のファイルの絶対パスを出して 0 になる', () => {
+test('一覧の版が合う承認があると、選択のファイルの絶対パスを出して 0 になる', { skip: AJV_SKIP }, () => {
   const d = make('修正まで');
   select(d);
   const r = run(d);
@@ -55,7 +56,7 @@ test('一覧の版が合う承認があると、選択のファイルの絶対�
   assert.equal(r.stdout, `${path.join(d, '直す指摘の選択.json')}\n`);
 });
 
-test('承認の一覧の版が今の一覧と違うと、承認を使わずに 1 になる', () => {
+test('承認の一覧の版が今の一覧と違うと、承認を使わずに 1 になる', { skip: AJV_SKIP }, () => {
   const d = make('報告まで');
   select(d, { 一覧の版: 'a'.repeat(64) });
   const r = run(d);
@@ -64,7 +65,7 @@ test('承認の一覧の版が今の一覧と違うと、承認を使わずに 1
   assert.match(r.stderr, /一覧の版が、今の一覧/);
 });
 
-test('前の一覧の版の承認があとにあっても、一覧の版が合う承認があれば 0 になる。合う承認がないと 1 になる', () => {
+test('前の一覧の版の承認があとにあっても、一覧の版が合う承認があれば 0 になる。合う承認がないと 1 になる', { skip: AJV_SKIP }, () => {
   const d = make('報告まで');
   const old = approval(d, { 一覧の版: 'b'.repeat(64) });
   select(d, {}, [old]);
@@ -75,7 +76,7 @@ test('前の一覧の版の承認があとにあっても、一覧の版が合�
   assert.equal(run(d).status, 1);
 });
 
-test('選択のファイルが形に合わないと(旧い形、欄の抜け、書いていない欄)、外れの行を出して 1 になる', () => {
+test('選択のファイルが形に合わないと(旧い形、欄の抜け、書いていない欄)、外れの行を出して 1 になる', { skip: AJV_SKIP }, () => {
   const d = make('報告まで');
   const sel = path.join(d, '直す指摘の選択.json');
   for (const body of [{ 一覧: '指摘の一覧.json', 一覧の版: 'a1', fix: [1], skip: [], plans: {}, 確かめの印: 'x' }, { 承認: [] }, { 承認: [{ ...approval(d), 余分: 1 }] }, { 承認: [{ ...approval(d), 承認した日: '12/17' }] }]) {
@@ -89,7 +90,7 @@ test('選択のファイルが形に合わないと(旧い形、欄の抜け、�
   assert.equal(run(d).status, 1);
 });
 
-test('承認の番号が一覧にないと、つながりの確かめに外れて 1 になる', () => {
+test('承認の番号が一覧にないと、つながりの確かめに外れて 1 になる', { skip: AJV_SKIP }, () => {
   const d = make('報告まで');
   select(d, { fix: [{ number: 1 }, { number: 9 }] });
   const r = run(d);
@@ -101,7 +102,7 @@ test('承認の番号が一覧にないと、つながりの確かめに外れ�
   assert.match(r2.stderr, /\/skip\/0\/number: 値 8 が/);
 });
 
-test('最も大きい回の調べ直しの結果.json と同じフォルダの選択のファイルを探す(回は数で比べる)', () => {
+test('最も大きい回の調べ直しの結果.json と同じフォルダの選択のファイルを探す(回は数で比べる)', { skip: AJV_SKIP }, () => {
   const d = make('報告まで');
   for (const n of [9, 10]) { fs.mkdirSync(path.join(d, `調べ直し-${n}`)); fs.writeFileSync(path.join(d, `調べ直し-${n}`, '調べ直しの結果.json'), list([n])); }
   const r10 = path.join(d, '調べ直し-10');

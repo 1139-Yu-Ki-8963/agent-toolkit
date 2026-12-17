@@ -168,14 +168,14 @@ export const STEPS = {
     next: { 0: '8-3' },
   },
   '8-3': {
-    script: 'write-list-md.mjs',
+    script: 'write-recommendations.mjs',
     args: (c) => [c.tmp],
     next: { 0: '8-4' },
   },
   '8-4': {
     script: 'write-list-files.mjs',
     args: (c) => [c.tmp],
-    // 標準出力の「書いた: <パス>」の行(Markdown、HTML の順)のうち、最後の行のパス(HTML)を、調べ終わりの文が示す一覧のファイルにする
+    // 標準出力の「書いた: <パス>」の行のパス(HTML)を、調べ終わりの文が示す一覧のファイルにする
     read: (c, r) => {
       const wrote = lines(r.stdout).map((l) => l.match(/^書いた: (.+)$/)).filter(Boolean).map((m) => m[1]);
       if (wrote.length === 0) throw new Error('標準出力に「書いた: <パス>」の行がない');

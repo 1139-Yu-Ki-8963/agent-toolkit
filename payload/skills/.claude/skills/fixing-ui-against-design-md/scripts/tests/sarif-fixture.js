@@ -22,6 +22,7 @@ function toSarif(items, cfg = {}) {
     const hasFile = typeof e.file === "string" && e.file !== "";
     const quote = hasFile ? e.quote : `${e.url} の ${e.photo_area || e.selector}`;
     const props = { number: e.number, 重さ: e.weight, single: false, occurrence: e.occurrence, kind: e.kind || "replace", fix_after: e.fix_after, fix_reason: e.fix_reason, decision_needed: e.decision_needed === true, checked_by: ["code"], 前の回との比較: e.status === "なくなった" ? "なくなった" : "新しく出た", 直さない記録との照合: e.status === "直さないと決めた箇所への、別の決まりの指摘" ? "別の決まりの指摘" : e.status === "直さないと決めた" ? "直さないと決めた" : "なし" };
+    if (Number.isInteger(e.recommended)) { props.勧める案 = e.recommended; props.勧める理由 = "合成の理由"; }
     if (typeof e.fix_before === "string" && e.fix_before !== "" && props.kind !== "insert") props.fix_before = e.fix_before;
     if (typeof e.insert_after === "string" && e.insert_after !== "") props.insert_after = e.insert_after;
     if (e.url) props["画面"] = { url: e.url, width: e.width, photo: [e.photo || "写真/1-375.png"], file_guessed: e.file_guessed === true, ...(e.selector ? { selector: e.selector } : {}), ...(e.photo_area ? { photo_area: e.photo_area } : {}) };

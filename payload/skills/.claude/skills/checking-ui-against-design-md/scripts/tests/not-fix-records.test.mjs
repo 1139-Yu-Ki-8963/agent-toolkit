@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +18,7 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const rec = (quote, extra = {}) => ({ 指摘の番号: 1, 引用: quote, 規則: 'Colors-01', 理由: '理由', 指紋: fileQuote('a.css', quote), 決めた日: '2026-12-01', ...extra });
 const located = (quote) => rec(quote, { ファイル: 'a.css', 行: 2 });
 
-test('ファイルがないときと空のときは 0 件で、配列(前の版の形)と欄の足りない中身は、外れの行を持つ Error', () => {
+test('ファイルがないときと空のときは 0 件で、配列(前の版の形)と欄の足りない中身は、外れの行を持つ Error', { skip: AJV_SKIP }, () => {
   assert.deepEqual(readRecords(path.join(dir, 'ない.json')), emptyRecords());
   fs.writeFileSync(path.join(dir, '空.json'), '  \n');
   assert.deepEqual(readRecords(path.join(dir, '空.json')), emptyRecords());
@@ -46,7 +47,7 @@ test('当たらなくなった記録は、引用がファイルからなくな�
   assert.deepEqual(gone.map((x) => `${x.ファイル}:${x.引用}`), ['a.css:なし', 'gone.css:x']);
 });
 
-test('一覧から指紋で記録を消して書き、書いたあとの確かめに合う', () => {
+test('一覧から指紋で記録を消して書き、書いたあとの確かめに合う', { skip: AJV_SKIP }, () => {
   const r = { 記録: [located('q1'), located('q2')], 場所の決まらない記録: [rec('http://localhost:3000 の 右上')] };
   const next = withoutFingerprints(r, [fileQuote('a.css', 'q1'), fileQuote('a.css', 'http://localhost:3000 の 右上')]);
   assert.deepEqual(next.記録.map((x) => x.引用), ['q2']);

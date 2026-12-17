@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,7 +48,7 @@ const row = (number, rule = 'Accessibility-03') => ({ number, rule, reason: '独
 const read = (c) => JSON.parse(fs.readFileSync(c.list, 'utf8'));
 const today = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
-test('一覧がないときは、新しく作り、場所の決まる件を「記録」に、指紋は指摘の一覧の指紋をそのまま写し、決めた日を今日にする', () => {
+test('一覧がないときは、新しく作り、場所の決まる件を「記録」に、指紋は指摘の一覧の指紋をそのまま写し、決めた日を今日にする', { skip: AJV_SKIP }, () => {
   const c = make([row(4), row(5, 'Colors-01')]);
   const r = run(c.work);
   assert.equal(r.status, 0, r.stderr);
@@ -63,7 +64,7 @@ test('一覧がないときは、新しく作り、場所の決まる件を「�
   assert.equal(fp(4), fileQuote('src/a.css', 'outline: none;'));
 });
 
-test('ファイルか行が決まらない画面の指摘は、「場所の決まらない記録」に置く(引用は「<URL> の <場所>」か、ファイルの引用)', () => {
+test('ファイルか行が決まらない画面の指摘は、「場所の決まらない記録」に置く(引用は「<URL> の <場所>」か、ファイルの引用)', { skip: AJV_SKIP }, () => {
   const c = make([row(8, 'Components-02'), row(9, 'Colors-01')]);
   const r = run(c.work);
   assert.equal(r.status, 0, r.stderr);
@@ -77,7 +78,7 @@ test('ファイルか行が決まらない画面の指摘は、「場所の決�
   assert.equal(l.場所の決まらない記録[1].行, undefined);
 });
 
-test('複数行の引用の件も追加でき、行の範囲に引用がないと 1 になって書かない', () => {
+test('複数行の引用の件も追加でき、行の範囲に引用がないと 1 になって書かない', { skip: AJV_SKIP }, () => {
   const c = make([row(7, 'Colors-01')]);
   const r = run(c.work);
   assert.equal(r.status, 0, r.stderr);
@@ -91,7 +92,7 @@ test('複数行の引用の件も追加でき、行の範囲に引用がない�
   assert.equal(fs.existsSync(bad.list), false);
 });
 
-test('既にある一覧は、前の件を残して、末尾に追加する。前の回の件は、今の一覧にない番号と指紋を持っていてもよい', () => {
+test('既にある一覧は、前の件を残して、末尾に追加する。前の回の件は、今の一覧にない番号と指紋を持っていてもよい', { skip: AJV_SKIP }, () => {
   const old = { 記録: [{ 指摘の番号: 99, 引用: '.a {', 規則: 'Colors-01', 理由: '旧い理由', 指紋: fileQuote('src/old.css', 'old'), 決めた日: '2026-11-01', ファイル: 'src/old.css', 行: 3 }], 場所の決まらない記録: [] };
   const c = make([row(4)], old);
   const r = run(c.work);
@@ -102,7 +103,7 @@ test('既にある一覧は、前の件を残して、末尾に追加する。�
   assert.equal(l.記録[1].指摘の番号, 4);
 });
 
-test('指紋と規則が同じ件は追加せず、規則が違う件は追加する', () => {
+test('指紋と規則が同じ件は追加せず、規則が違う件は追加する', { skip: AJV_SKIP }, () => {
   const fp = fileQuote('src/a.css', 'outline: none;');
   const old = { 記録: [{ 指摘の番号: 1, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '旧い理由', 指紋: fp, 決めた日: '2026-11-01', ファイル: 'src/a.css', 行: 6 }], 場所の決まらない記録: [] };
   const c = make([row(4), row(4, 'Layout-30')], old);
@@ -114,7 +115,7 @@ test('指紋と規則が同じ件は追加せず、規則が違う件は追加�
   assert.equal(l.記録[1].指紋, fp, '規則が違う件も、同じ指紋を写す');
 });
 
-test('追加する件が 0 件のときは書かない', () => {
+test('追加する件が 0 件のときは書かない', { skip: AJV_SKIP }, () => {
   const fp = fileQuote('src/a.css', 'outline: none;');
   const old = { 記録: [{ 指摘の番号: 1, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '旧い理由', 指紋: fp, 決めた日: '2026-11-01', ファイル: 'src/a.css', 行: 6 }], 場所の決まらない記録: [] };
   const c = make([row(4)], old);
@@ -128,7 +129,7 @@ test('追加する件が 0 件のときは書かない', () => {
   assert.equal(fs.existsSync(c2.list), false);
 });
 
-test('規則の番号が DESIGN.md にないか、引用が画面のファイルのその行にない追加は、つながりの確かめに外れて 1 になり、書かない', () => {
+test('規則の番号が DESIGN.md にないか、引用が画面のファイルのその行にない追加は、つながりの確かめに外れて 1 になり、書かない', { skip: AJV_SKIP }, () => {
   const c = make([row(4, 'Layout-99')]);
   const r = run(c.work);
   assert.equal(r.status, 1);

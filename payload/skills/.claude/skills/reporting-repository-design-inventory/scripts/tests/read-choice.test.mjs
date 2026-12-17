@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,13 +24,13 @@ const results = path.join(tmp, 'r');
 fs.mkdirSync(results);
 const run = () => spawnSync(process.execPath, [path.join(HERE, '..', 'read-choice.mjs'), list, results], { encoding: 'utf8' });
 
-test('選択のファイルがないときは、終了コード 1 と標準エラーの 2 行', () => {
+test('選択のファイルがないときは、終了コード 1 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
   const r = run();
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
 
-test('版が合う最後の承認の番号を、標準出力に出す', () => {
+test('版が合う最後の承認の番号を、標準出力に出す', { skip: AJV_SKIP }, () => {
   appendApproval(results, readChecked(list), [1, 2], '2026-01-15');
   appendApproval(results, readChecked(list), [3], '2026-01-16');
   const r = run();
@@ -37,7 +38,7 @@ test('版が合う最後の承認の番号を、標準出力に出す', () => {
   assert.deepEqual(JSON.parse(r.stdout), { 入れる候補の番号: [3] });
 });
 
-test('一覧が変わって版が合わなくなると、終了コード 1 で止まる', () => {
+test('一覧が変わって版が合わなくなると、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
   make(4);
   const r = run();
   assert.equal(r.status, 1);

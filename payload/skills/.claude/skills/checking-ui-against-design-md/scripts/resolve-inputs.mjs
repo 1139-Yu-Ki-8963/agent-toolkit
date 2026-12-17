@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 2-1 で読み取った依頼の内容から、プロジェクトのフォルダ、結果の置き場、結果のフォルダ、書く先のフォルダ、DESIGN.md のパスと版、直さないと決めた箇所の一覧と、調べ直しのときの回と前の回の照合の入力を決め、確定した入力の JSON を標準出力に出す。依頼の文にない項目には、最初の照合では開始時の入力の表の既定の値(調べる範囲は「プロジェクト全体」、終わり方は「報告まで」、DESIGN.md のパスは <プロジェクトのフォルダ>/DESIGN.md)を入れ、調べ直しでは、DESIGN.md のパス、調べる範囲、画面の URL を、前の回の 調べ直し-<回>/調べ直しの結果.md(前の回が最初の照合のときは 指摘の一覧.md)の章「照合の入力」から読む。直したファイルが「なし」の調べ直しでも、依頼の文に調べる範囲がなければ、前の回の範囲を調べる範囲にする
+// 目的: step 2-1 で読み取った依頼の内容から、プロジェクトのフォルダ、結果の置き場、結果のフォルダ、書く先のフォルダ、DESIGN.md のパスと版、直さないと決めた箇所の一覧と、調べ直しのときの回と前の回の照合の入力を決め、確定した入力の JSON を標準出力に出す。依頼の文にない項目には、最初の照合では開始時の入力の表の既定の値(調べる範囲は「プロジェクト全体」、終わり方は「報告まで」、DESIGN.md のパスは <プロジェクトのフォルダ>/DESIGN.md)を入れ、調べ直しでは、DESIGN.md のパス、調べる範囲、画面の URL を、前の回の 調べ直し-<回>/調べ直しの結果.json(前の回が最初の照合のときは 指摘の一覧.json)の runs[0].properties から読む。直したファイルが「なし」の調べ直しでも、依頼の文に調べる範囲がなければ、前の回の範囲を調べる範囲にする
 // 引数: [--design "<DESIGN.md のパス>"] [--range "<調べる範囲>"] [--url "<画面の URL>"]... [--end 報告まで|修正まで] [--results "<結果のフォルダ>"] [--project "<プロジェクトのフォルダ>"] [--fixed "<直したファイル>"]... [--fixed-none] [--recheck] [--after-fix] [--entry](依頼の文にない項目は付けない。カレントのフォルダは、スキルを呼んだ作業のフォルダとする)
-// 読むもの: git rev-parse --show-toplevel の出力、<DESIGN.md のパス>、<結果のフォルダ>/指摘の一覧.md と 調べ直し-<回>/調べ直しの結果.md(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ。形は共通の確かめで確かめる。空のファイルは 0 件)
+// 読むもの: git rev-parse --show-toplevel の出力、<DESIGN.md のパス>、<結果のフォルダ>/指摘の一覧.json と 調べ直し-<回>/調べ直しの結果.json(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ。形は共通の確かめで確かめる。空のファイルは 0 件)
 // 書くもの: なし(標準出力に確定した入力の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は確定した入力を出した。--after-fix を付けると、終わり方を「直した行の直しまで」にする(--fixed を付けたときだけ使え、--end と一緒には使えない)。1 は中止(DESIGN.md がない、結果のフォルダが既にあるか、前の回の指摘の一覧がない、ファイルを読めない)。2 は呼び出しの誤り
 import fs from 'node:fs';
@@ -72,18 +72,21 @@ const read = (file) => {
     throw new Stop(1, `${slash(file)} を読めない`, 'そのファイルの権限を確かめてから、もう一度依頼する。');
   }
 };
-// 指摘の一覧.md と調べ直しの結果.md の章「照合の入力」の「- <名前>: <値>」の行を読む。
+// 指摘の一覧.json と調べ直しの結果.json の runs[0].properties(照合の入力)を読む。
 export function readCheckInputs(text) {
-  const lines = text.split(/\r?\n/);
-  const at = lines.findIndex((l) => l.trim() === '## 照合の入力');
-  const out = {};
-  for (let i = at + 1; at >= 0 && i < lines.length && !lines[i].startsWith('## '); i++) {
-    const m = lines[i].match(/^- ([^:]+): (.*)$/);
-    if (m) out[m[1].trim()] = m[2].trim();
-  }
-  return out;
+  let p;
+  try { p = JSON.parse(text).runs[0].properties; } catch { p = null; }
+  if (!p || typeof p !== 'object') throw new Stop(1, '前の回の一覧の JSON が SARIF の形(runs[0].properties)でない', 'step 8-1 で書いた指摘の一覧.json か 調べ直しの結果.json かを確かめてから、もう一度依頼する。');
+  return {
+    プロジェクトのフォルダ: p.プロジェクトのフォルダ,
+    'DESIGN.md': p['DESIGN.md のパス'],
+    'DESIGN.md の版': p['DESIGN.md の版'],
+    範囲: p.範囲,
+    入口のファイルか: p.入口のファイルか === true ? '入口のファイル' : '入口のファイルでない',
+    画面: Array.isArray(p.画面) ? p.画面 : [],
+    照合した画面のファイル: Array.isArray(p.照合した画面のファイル) ? p.照合した画面のファイル : [],
+  };
 }
-const list = (v) => (!v || v === 'なし' ? [] : v.split('、').map((x) => x.trim()).filter(Boolean));
 // 直さないと決めた箇所の一覧.json(fixing-ui-against-design-md が書く。記録と場所の決まらない記録を持つ)を、共通の確かめ(check-shape.mjs)で確かめて読み、2 種類の記録を並べた配列にする。ファイルがないときと空のときは 0 件とする
 export function readNotFixEntries(file) {
   try {
@@ -99,8 +102,8 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
   let project;
   if (a.project) project = abs(cwd, a.project);
   else if (recheck && a.results && path.isAbsolute(home(a.results))) {
-    const md = path.join(home(a.results), '指摘の一覧.md');
-    project = fs.existsSync(md) ? readCheckInputs(read(md))['プロジェクトのフォルダ'] || null : null;
+    const first = path.join(home(a.results), '指摘の一覧.json');
+    project = fs.existsSync(first) ? readCheckInputs(read(first)).プロジェクトのフォルダ || null : null;
   }
   if (!project) project = gitTop(cwd) || cwd;
   project = path.resolve(project);
@@ -133,15 +136,13 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
     out.調べ直しの回 = round;
     out.書く先のフォルダ = slash(path.join(results, `調べ直し-${round}`));
     out['前の回の一覧の json'] = slash(prev === null ? path.join(results, '指摘の一覧.json') : path.join(results, `調べ直し-${prev}`, '調べ直しの結果.json'));
-    const prevMd = prev !== null && fs.existsSync(path.join(results, `調べ直し-${prev}`, '調べ直しの結果.md')) ? path.join(results, `調べ直し-${prev}`, '調べ直しの結果.md') : path.join(results, '指摘の一覧.md');
-    const inputs = readCheckInputs(read(prevMd));
-    // 前の回の版の値は、括弧の中の、さらに前の回の版を除く。
-    out['前の回の DESIGN.md の版'] = (inputs['DESIGN.md の版'] || '').replace(/[((].*$/, '').trim() || null;
+    const inputs = readCheckInputs(read(out['前の回の一覧の json']));
+    out['前の回の DESIGN.md の版'] = inputs['DESIGN.md の版'] || null;
     if (inputs['入口のファイルか'] && !a.entry) out.入口のファイルか = inputs['入口のファイルか'];
-    out.前の回の照合した画面のファイルの一覧 = list(inputs['照合した画面のファイル']).map((p) => slash(abs(project, p)));
+    out.前の回の照合した画面のファイルの一覧 = inputs['照合した画面のファイル'].map((p) => slash(abs(project, p)));
     if (a.design === null && inputs['DESIGN.md']) a = { ...a, design: inputs['DESIGN.md'] };
     if (out.調べる範囲 === null) out.調べる範囲 = inputs['範囲'] || 'プロジェクト全体';
-    if (a.urls.length === 0) out['画面の URL の一覧'] = list(inputs['画面']);
+    if (a.urls.length === 0) out['画面の URL の一覧'] = inputs['画面'];
   }
   const design = a.design ? abs(project, a.design) : path.join(project, 'DESIGN.md');
   if (!fs.existsSync(design)) throw new Stop(1, `DESIGN.md ${slash(design)} がない`, `generating-design-decision-record で、画面の見た目の現状調査結果とルールの文書から決定の記録を決め、そのあとに generating-design-md-and-system-html で ${slash(path.join(project, 'DESIGN.md'))} を作ってから、もう一度依頼する。`);

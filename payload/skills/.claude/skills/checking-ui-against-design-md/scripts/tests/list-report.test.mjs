@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// 目的: list-report.mjs と write-list-md.mjs と write-list-files.mjs が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ一覧の Markdown(check-list-md.mjs の確かめに通る)と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書くことと、HTML が直す指摘の選択.json の形(承認の記録)のファイルを作ることを確かめる
+// 目的: list-report.mjs と write-recommendations.mjs と write-list-files.mjs が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の list-report.mjs ほか、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { renderHtml, buildModel, recommendReason, unverifiedRules } from '../list-report.mjs';
-import { FIRST_CHAPTERS, RECHECK_CHAPTERS } from '../check-list-md.mjs';
 import { listVersion } from '../list-sarif.mjs';
 import { run as checkShape } from '../check-shape.mjs';
 import { world, round, finding, checkAndWrite, renderAll } from './helper.mjs';
@@ -19,7 +19,9 @@ import { world, round, finding, checkAndWrite, renderAll } from './helper.mjs';
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('list-report'); worlds.push(w); return w; };
-const chapters = (md) => md.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3));
+const chapters = (html) => [...html.matchAll(/<section id="ch\d+"><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
+const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
+const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
 const SELECTION_SHAPE = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'references', '直す指摘の選択.schema.json');
 
 function firstRound(w, extra = []) {
@@ -32,20 +34,18 @@ function firstRound(w, extra = []) {
   return r;
 }
 
-test('最初の照合の一覧の Markdown は、雛形の章が並び、決めてもらうことの勧める案と理由を持ち、check-list-md の確かめに通る', () => {
+test('最初の照合の HTML は、雛形の章が並び、決めてもらうことの勧める案と理由を持ち、Markdown のファイルを書かない', { skip: AJV_SKIP }, () => {
   const w = mk();
-  const r = firstRound(w);
-  const md = fs.readFileSync(path.join(w.results, '指摘の一覧.md'), 'utf8');
-  assert.deepEqual(chapters(md), FIRST_CHAPTERS);
-  assert.match(md, /^# 指摘の一覧\n/);
-  assert.match(md, /\*\*2\. 直す\*\*/);
-  assert.match(md, /- 勧める案と理由: 案 1。/);
-  assert.match(md, /## 当たらなくなった直さない記録\n\nなし/);
-  const c = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'check-list-md.mjs'), r.tmp], { encoding: 'utf8' });
-  assert.equal(c.status, 0, c.stderr);
+  firstRound(w);
+  const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
+  assert.deepEqual(chapters(html), FIRST_CHAPTERS);
+  assert.match(html, /<h3>2\. 直す<\/h3>/);
+  assert.match(html, /勧める案と理由: 案 1。/);
+  assert.match(html, /<h2>当たらなくなった直さない記録<\/h2><p>なし<\/p>/);
+  assert.deepEqual(fs.readdirSync(w.results).filter((n) => n.endsWith('.md')), []);
 });
 
-test('調べ直しの一覧は、章が雛形の並びで、直さないと決めた箇所への別の決まりの指摘と、なくなった結果の表示を、章と件数の行に出す', () => {
+test('調べ直しの HTML は、章が雛形の並びで、直さないと決めた箇所への別の決まりの指摘と、なくなった結果の表示を、章と件数の行に出す', { skip: AJV_SKIP }, () => {
   const w = mk();
   firstRound(w);
   fs.mkdirSync(path.join(w.proj, 'ui-check-results'), { recursive: true });
@@ -53,14 +53,14 @@ test('調べ直しの一覧は、章が雛形の並びで、直さないと決�
   const out = checkAndWrite(w, r2, [finding(w, 'Colors-01', 3), finding(w, 'Colors-01', 12)]);
   assert.equal(out.status, 0, out.stderr);
   assert.equal(renderAll(w, r2).status, 0);
-  const md = fs.readFileSync(path.join(r2.target, '調べ直しの結果.md'), 'utf8');
-  assert.deepEqual(chapters(md), RECHECK_CHAPTERS);
-  assert.match(md, /- 新しく出た\(書き換えていない行\): 1 件/);
-  assert.match(md, /- 残り: 3 件/);
-  assert.match(md, /、直していないが、今回の照合では見つからなかった/);
+  const html = fs.readFileSync(path.join(r2.target, '調べ直しの結果.html'), 'utf8');
+  assert.deepEqual(chapters(html), RECHECK_CHAPTERS);
+  assert.match(html, /新しく出た\(書き換えていない行\): 1 件/);
+  assert.match(html, /残り: 3 件/);
+  assert.match(html, /、直していないが、今回の照合では見つからなかった/);
 });
 
-test('HTML は、画面「直す指摘を選ぶ」と保存のボタンを持ち、外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', () => {
+test('HTML は、画面「直す指摘を選ぶ」と保存のボタンを持ち、外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
@@ -82,7 +82,7 @@ test('HTML は、画面「直す指摘を選ぶ」と保存のボタンを持ち
   assert.equal(data.findings[1].recommended, 1);
 });
 
-test('HTML の script は、承認の記録(直す指摘の選択.json)の形のファイルを作り(共通の確かめに合う)、直さない理由の丸括弧をかぎ括弧に替える(DOM の小さな偽物で動かす)', () => {
+test('HTML の script は、承認の記録(直す指摘の選択.json)の形のファイルを作り(共通の確かめに合う)、直さない理由の丸括弧をかぎ括弧に替える(DOM の小さな偽物で動かす)', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
@@ -153,24 +153,24 @@ test('画面で確かめていない規則は、URL がないとき、開いた�
   assert.ok(some.some((t) => t.includes('開いたあとに出る部品')));
 });
 
-test('読めないファイルがあるときは、write-list-md.mjs が終了コード 2 と標準エラーの 2 行で止まる', () => {
+test('読めないファイルがあるときは、write-recommendations.mjs が終了コード 2 と標準エラーの 2 行で止まる', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = firstRound(w);
   fs.rmSync(path.join(r.tmp, '勧める案.json'));
-  const x = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'write-list-md.mjs'), r.tmp], { encoding: 'utf8' });
+  const x = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'write-recommendations.mjs'), r.tmp], { encoding: 'utf8' });
   assert.equal(x.status, 2);
   assert.match(x.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
 
-test('指摘が 0 件の一覧は、章「指摘」と章「決めてもらうこと」が「なし」で、HTML は選べる指摘 0 件と書き、buildModel が読める', () => {
+test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらうこと」が「なし」で、HTML は選べる指摘 0 件と書き、buildModel が読める', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, []).status, 0);
   assert.equal(renderAll(w, r).status, 0);
-  const md = fs.readFileSync(path.join(w.results, '指摘の一覧.md'), 'utf8');
-  assert.match(md, /## 指摘\n\nなし\n/);
-  assert.match(md, /## 合格\n\n- a.css/);
-  assert.match(fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8'), /選べる指摘は 0 件です/);
+  const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
+  assert.match(html, /<h2>指摘<\/h2><p>なし<\/p>/);
+  assert.match(html, /<h2>合格<\/h2><ul><li>a.css/);
+  assert.match(html, /選べる指摘は 0 件です/);
   assert.equal(buildModel(r.tmp).list.length, 0);
   assert.equal(renderHtml(buildModel(r.tmp)).includes('<!doctype html>'), true);
 });

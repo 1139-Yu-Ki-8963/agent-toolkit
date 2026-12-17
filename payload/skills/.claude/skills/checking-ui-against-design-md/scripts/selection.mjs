@@ -76,21 +76,3 @@ export function checkApproval(approval, listFile) {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
-
-// 一覧の Markdown の章「決めてもらうこと」から、勧める案の番号を読む(番号 → 案の番号)。後ろのファイルが、同じ番号の案を上書きする
-export function recommendedFromMd(files) {
-  const rec = new Map();
-  for (const p of files) {
-    if (!fs.existsSync(p)) continue;
-    let inSection = false;
-    let cur = null;
-    for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
-      if (/^## /.test(line)) { inSection = /^## 決めてもらうこと/.test(line); continue; }
-      const h = line.match(/^\*\*(\d+)\. /);
-      if (inSection && h) { cur = Number(h[1]); continue; }
-      const r = line.match(/^- 勧める案と理由: 案 (\d+)。/);
-      if (inSection && cur !== null && r) rec.set(cur, Number(r[1]));
-    }
-  }
-  return rec;
-}

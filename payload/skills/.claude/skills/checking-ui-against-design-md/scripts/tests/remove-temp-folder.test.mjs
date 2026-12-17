@@ -22,7 +22,7 @@ test('一時フォルダを、写真と下書きと記録を含めて、中身�
   fs.mkdirSync(path.join(tmp, '写真'), { recursive: true });
   fs.mkdirSync(path.join(tmp, '照合'));
   fs.writeFileSync(path.join(tmp, '写真', '1-375.png'), 'x');
-  fs.writeFileSync(path.join(tmp, '一覧の中身.md'), 'x');
+  fs.writeFileSync(path.join(tmp, '勧める案.json'), 'x');
   const r = run(tmp);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.existsSync(tmp), false);

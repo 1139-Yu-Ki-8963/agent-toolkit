@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-10 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
+// 目的: step 3-11 で、画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く
 // 引数: "<結果のフォルダ>"
 // 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json(読む直前に形のファイルで確かめる)と、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -17,13 +17,15 @@ const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目
 export const HTML_NAME = '画面の見た目の現状調査結果.html';
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const places = (list) => `${list.slice(0, 3).map((o) => `<code class="so-code">${esc(o.ファイル)}:${esc(o.行)}</code>`).join(' ')}${list.length > 3 ? ` ほか ${list.length - 3} 件` : ''}`;
+const places = (list) => `${list.length} 件<details class="more"><summary>詳しい記録</summary>${list.slice(0, 3).map((o) => `<code class="so-code">${esc(o.ファイル)}:${esc(o.行)}</code>`).join(' ')}${list.length > 3 ? ` ほか ${list.length - 3} 件` : ''}</details>`;
+// フォルダ付きの場所は、本文に出さず、「詳しい記録」の折りたたみの中に出す
+const record = (v) => `<details class="more"><summary>詳しい記録</summary><code class="so-code">${esc(v)}</code></details>`;
 const table = (heads, rows) => (rows.length ? `<div class="wide"><table class="so-table"><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p>なし</p>');
-const swatch = (v) => (/^(#[0-9a-f]{6}([0-9a-f]{2})?|[a-z]+|(rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([\d\s.,%/a-z-]*\))$/i.test(v) ? `<span class="chip" style="background-color:${esc(v)}"></span>` : '');
+const swatch = (v) => (/^(#[0-9a-f]{6}([0-9a-f]{2})?|[a-z]+|(rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([\d\s.,%/a-z-]*\))$/i.test(v) ? `<span class="swatch" style="background-color:${esc(v)}"></span>` : '');
 
 export function buildHtml(inv) {
   const range = inv.調べた範囲;
-  const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
+  const section = (title, body) => `<section class="so-card"><h2>${title}</h2>${body}</section>`;
   // 部品の仕組みのタグは、部品のうち 仕組みのタグ が真のものを、タグごとに数える。
   const tagRows = new Map();
   for (const p of inv.部品.filter((x) => x.仕組みのタグ)) {
@@ -42,8 +44,8 @@ export function buildHtml(inv) {
     section('部品のまとまり', table(['id', 'タグ', '回数', '変種'], inv.部品のまとまり.map((g) => [g.id, esc(g.タグ), g.回数, esc(g.変種.join('、'))]))),
     section('クラスが重なる部品の組', table(['id', '部品', '重なるクラス', '同じ部品の変種か', '理由'], inv.組.map((p) => [p.id, esc(p.部品.join('、')), esc(p.重なり.join(' ')), esc(p.答え), esc(p.理由)]))),
     section('クラス', table(['クラス', '回数', 'ファイルの数', 'リポジトリの css の定義'], Object.entries(inv.クラス).map(([n, c]) => [`<code class="so-code">${esc(n)}</code>`, c.回数, c.ファイルの数, c.定義がある ? 'あり' : 'なし']))),
-    section('外の読み込み', table(['種類', '先', 'リポジトリの中', '読み込む場所'], inv.外部.読み込み.map((l) => [esc(l.種類), `<code class="so-code">${esc(l.先)}</code>`, l.リポジトリの中 ? 'はい' : 'いいえ', places([l])]))),
-    section('文書の候補', table(['パス', '行数', '一致した語'], inv.文書の候補.map((d) => [`<code class="so-code">${esc(d.パス)}</code>`, d.行数, esc(d.一致した語.join('、'))]))),
+    section('外の読み込み', table(['種類', '先', 'リポジトリの中', '読み込む場所'], inv.外部.読み込み.map((l) => [esc(l.種類), record(l.先), l.リポジトリの中 ? 'はい' : 'いいえ', places([l])]))),
+    section('文書の候補', table(['パス', '行数', '一致した語'], inv.文書の候補.map((d) => [`${esc(String(d.パス).replace(/^.*\//, ''))}${record(d.パス)}`, d.行数, esc(d.一致した語.join('、'))]))),
     section(`保留(${inv.保留.length} 件)`, table(['種類', '何が', '回数', 'なぜ', '人が渡すもの', '最初の場所'], inv.保留.map((h) => [esc(h.種類), `<code class="so-code">${esc(h.何が)}</code>`, h.回数, esc(h.なぜ), esc(h.人が渡すもの), places([h])]))),
   ];
   return `<!doctype html>
@@ -55,16 +57,19 @@ body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
 .wide{overflow-x:auto}
 .so-table{width:100%}
 .so-table th,.so-table td{vertical-align:top}
-.so-code{overflow-wrap:anywhere}
-.chip{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
+.so-card{margin-bottom:var(--so-space-lg)}
+.more{margin-top:var(--so-space-xs)}
+.swatch{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
 .warning{border:1px solid var(--so-line);padding:var(--so-space-sm)}
 dt{font-weight:var(--so-weight-h3)}
 dd{margin:0 0 var(--so-space-sm)}
 </style></head><body>
+<header class="so-card">
 <h1>画面の見た目の現状調査結果</h1>
 <p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
 <p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、決めるスキル(generating-design-decision-record)で人が決める。</p>
 <p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして拾い、そのほかの部品は、実行者が画面のファイルを読んで探した候補のうち、人が認めたものだけを入れる。</p>
+</header>
 ${sections.join('\n')}
 </body></html>
 `;
