@@ -607,13 +607,41 @@ test('合格と不合格が 0 件のとき、合格率は「—」で出る', ()
 test('モーダルの頭は結果によらず同じ並びで、保留だけが理由と提案を持つ', () => {
   const h = html(listDir('modal'));
   const heads = ['tc-001', 'tc-002', 'tc-003', 'tc-004', 'tc-005'].map(id => [...detailOf(h, id).split('</header>')[0].matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]).join('|'));
-  assert.deepStrictEqual(heads, Array(5).fill('結果|実施日|実施者|実施した環境'));
+  assert.deepStrictEqual(heads, Array(5).fill('対象|結果|実施日|実施者|実施した環境'));
   assert.ok(detailOf(h, 'tc-005').includes('<dt>実施した環境</dt><dd>検証用の環境</dd>'));
   const c3 = detailOf(h, 'tc-003');
   for (const x of ['保留の理由', 'テストケースの修正の提案がある', '<dt>元の文</dt><dd>画面: 一覧。</dd>', '<dd>画面: 一覧(/a | /b)。</dd>', '<dd>&lt;根拠の文&gt;</dd>', '<dt>承認</dt><dd>—</dd>']) assert.ok(c3.includes(x), x);
   assert.ok(c3.indexOf('</header>') < c3.indexOf('保留の理由') && c3.indexOf('保留の理由') < c3.indexOf('<dt>前提条件</dt>'), '保留の理由は頭のすぐ下');
   assert.ok(detailOf(h, 'tc-004').includes('<h3>テストケースの修正の提案</h3><p>なし</p>'), '見出しの違う表は読まない');
   assert.ok(!detailOf(h, 'tc-001').includes('テストケースの修正の提案'), '合格の行は提案を出さない');
+});
+
+test('モーダルは、頭、保留の理由、前提条件と手順、実際の結果、証跡、詳しい記録の順に並ぶ', () => {
+  const t = detailOf(html(listDir('modal-order')), 'tc-003');
+  const at = ['</header>', '保留の理由', '<dt>前提条件</dt>', '<h3>手順と期待結果</h3>', '<dt>実際の結果</dt>', '<dt>証跡と不具合の番号</dt>', '<summary>詳しい記録</summary>'].map(s => t.indexOf(s));
+  assert.ok(at.every(i => i >= 0), String(at));
+  assert.deepStrictEqual(at, at.slice().sort((a, b) => a - b), String(at));
+  assert.ok(!detailOf(html(listDir('modal-order')), 'tc-001').includes('保留の理由'), '保留でないときは、理由の欄を出さない');
+});
+
+test('実際の結果と証跡は、ファイルの場所を詳しい記録の 1 行ずつのコードに抜き、バッククォートをコードの見た目にし、提案の文を出さず、1 文ずつ行にし、環境が空なら「記録なし」と出す', () => {
+  const d = rowsMd('human', [c => { fill('TC-001', '不合格(アプリの不具合の候補)', '画面が `loading` のまま止まった。work/results/all-1/report.json を見た。trace.md:61 に応答がない。')(c); c[14] = 'テストケースの修正の提案(cases/結合/突き合わせ.md の表「テストケースの修正の提案」)。アプリの不具合の候補。`work/results/all-1/report.json`'; return c; }]);
+  const t = detailOf(html(d), 'tc-001');
+  const actual = t.split('<dt>実際の結果</dt>')[1].split('</dl>')[0], evidence = t.split('<dt>証跡と不具合の番号</dt>')[1].split('</dl>')[0], more = t.split('<summary>詳しい記録</summary>')[1];
+  assert.ok(actual.includes('<code class="so-code">loading</code>') && !actual.includes('`'), 'バッククォートで囲まれた字は、コードの見た目で出す');
+  assert.ok(!/report\.json|trace\.md|work\//.test(actual + evidence), '文の中にファイルの場所を残さない');
+  assert.ok(actual.includes('<span class="sent">画面が <code') && actual.includes('<span class="sent">応答がない。</span>'), '1 文ずつの行にする');
+  assert.ok(!evidence.includes('テストケースの修正の提案') && evidence.includes('アプリの不具合の候補。'), '提案の文を出さず、ほかの文は出す');
+  assert.deepStrictEqual([...more.matchAll(/<li><code class="so-code">([^<]+)<\/code><\/li>/g)].map(m => m[1]), ['work/results/all-1/report.json', 'trace.md:61'], '場所は、重ねずに 1 行に 1 つ');
+  assert.ok(t.split('</header>')[0].includes('<dt>実施した環境</dt><dd>記録なし</dd>'));
+});
+
+test('一覧の結果の札と実施日と実施者は、改行しない', () => {
+  const h = html(listDir('nowrap'));
+  assert.ok(/\.pill\{white-space:nowrap\}/.test(h) && !/\.pill,\.mono[^{]*\{white-space:normal\}/.test(h), '札は改行しない');
+  const row = h.split('<tr class="tc-row"')[1].split('</tr>')[0];
+  for (const c of ['c-res', 'c-date', 'c-tester']) assert.ok(row.includes('class="nw ' + c + '"'), c);
+  assert.ok(/\.tcl td\.c-res\{min-width:[\d.]+em\}/.test(h) && /\.tcl td\.c-date\{min-width:[\d.]+em\}/.test(h));
 });
 
 test('突き合わせの表の行がないときと、ファイルがないときは、提案が「なし」になる', () => {

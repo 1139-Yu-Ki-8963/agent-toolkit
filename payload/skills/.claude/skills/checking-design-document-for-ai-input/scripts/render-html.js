@@ -161,7 +161,7 @@ function renderPage(data, when) {
 
 // 幅 719px 以下では、表の 1 行を 1 枚のカードにし、セルの前に列の名前を出す。横に動かさずに、すべての列を読めるようにするため
 const CARD_LABELS = { 't-files': ['ファイル名', '指摘の件数'], 't-top': ['順位', '場所', '分類', 'AI が読むときの問題'], 't-sum': ['分類', '件数'], 't-items': ['項目', '有無', '足りない要素', '書かれている箇所'], 't-finds': ['場所', '原文', '分類', 'AI が読むときの問題'], 't-cond': ['項目', '値'] };
-const CARD_STYLE = '@media (max-width:719px){table,thead,tbody,tr,td{display:block;width:100%}.wrap{overflow:visible}thead{display:none}tr{background:var(--so-bg);border:1px solid var(--so-line);border-radius:var(--so-radius-md);margin:0 0 var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md)}td{border:0;padding:var(--so-space-xs) 0;text-align:left!important}td::before{display:block;font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub)}td[colspan]::before{content:none}'
+const CARD_STYLE = '@media (max-width:719px){table,thead,tbody,tr,td{display:block;width:100%}.wrap{overflow:visible}thead{display:none}tr{background:var(--so-th);border:1px solid var(--so-line);border-radius:var(--so-radius-md);margin:0 0 var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md)}td{border:0;padding:var(--so-space-xs) 0;text-align:left!important}td::before{display:block;font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub)}td[colspan]::before{content:none}'
   + Object.entries(CARD_LABELS).map(([c, labels]) => labels.map((l, i) => '.' + c + ' td:nth-child(' + (i + 1) + ')::before{content:"' + l + '"}').join('')).join('') + '}';
 
 // 共通の見た目(skill-output.css の全文)を、<style> の先頭に入れる。外のファイルを読まない 1 ファイルの HTML にするため

@@ -11,11 +11,11 @@
   --so-accent-soft: #e8eef7;
   --so-on-accent: #ffffff;
   --so-fg: #1b1f24;
-  --so-sub: #57606a;
-  --so-bg: #f5f6f8;
+  --so-sub: #3a424b;
+  --so-bg: #8d939b;
   --so-surface: #ffffff;
-  --so-line: #dde1e7;
-  --so-th: #f0f2f5;
+  --so-line: #5f6872;
+  --so-th: #e4e8ee;
   --so-code: #eef1f5;
   --so-fix: #b42318;
   --so-fix-bg: #fdecea;
@@ -64,11 +64,11 @@
     --so-on-accent: #16181c;
     --so-fg: #e6e8eb;
     --so-sub: #a2a9b3;
-    --so-bg: #16181c;
-    --so-surface: #1e2126;
-    --so-line: #343a42;
-    --so-th: #262a31;
-    --so-code: #2a2f37;
+    --so-bg: #0b0d10;
+    --so-surface: #2a2f37;
+    --so-line: #5f6874;
+    --so-th: #343a43;
+    --so-code: #353b45;
     --so-fix: #ff9a8f;
     --so-fix-bg: #3d2220;
     --so-warn: #f2b866;
@@ -191,9 +191,14 @@ a {
   text-align: left;
 }
 
+td {
+  background: var(--so-surface);
+}
+
 .so-table td {
   padding: 8px 12px;
   border-top: 1px solid var(--so-line);
+  background: var(--so-surface);
 }
 
 .so-nav a {

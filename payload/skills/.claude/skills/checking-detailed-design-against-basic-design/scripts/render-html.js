@@ -161,7 +161,7 @@ const CSS = SO_CSS + [
   '.box{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-md);min-width:0}',
   '.files{margin:0;padding-left:var(--so-space-xl);max-height:200px;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}',
   '.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--so-space-md)}',
-  '.card{background:var(--so-bg);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-xs);min-width:0}',
+  '.card{background:var(--so-th);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-xs);min-width:0}',
   '.card .label{font-size:var(--so-text-caption);color:var(--so-sub)}.card .value{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.card .note{font-size:var(--so-text-caption);color:var(--so-sub)}',
   '.card.ok .value{color:var(--so-accent)}.card.ng{background:var(--so-fix-bg);border-color:var(--so-fix)}.card.ng .value{color:var(--so-fix)}',
   '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px;font-size:var(--so-text-menu)}',
