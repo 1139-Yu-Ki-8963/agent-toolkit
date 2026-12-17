@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ch
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-conflicts-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 
-test('規則になった 2 つの文の組は通り、規則でない文と同じ組と空の理由は外れる', () => {
+test('規則になった 2 つの文の組は通り、規則でない文と同じ組と空の理由は外れる', { skip: AJV_SKIP }, () => {
   const c = (番号, 案) => ({ 番号, text: `文${番号}`, 案 });
   fs.writeFileSync(path.join(D, '振り分け-1.json'), JSON.stringify({ 文: [c(1, '規則: Colors'), c(2, '規則: Colors'), c(3, '保留')] }));
   const run = (組) => { fs.writeFileSync(path.join(D, '食い違い.json'), JSON.stringify({ 組 })); return spawnSync(process.execPath, [script, D], { encoding: 'utf8' }); };
@@ -29,7 +30,7 @@ test('規則になった 2 つの文の組は通り、規則でない文と同�
   assert.equal(spawnSync(process.execPath, [script, D]).status, 2);
 });
 
-test('形のファイルに合わない食い違い.json は、規則の確かめの前に終了コード 1 で止まる', () => {
+test('形のファイルに合わない食い違い.json は、規則の確かめの前に終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
   fs.writeFileSync(path.join(D, '振り分け-1.json'), JSON.stringify({ 文: [{ 番号: 1, text: '文1', 案: '規則: Colors' }, { 番号: 2, text: '文2', 案: '規則: Colors' }] }));
   const run = (body) => { fs.writeFileSync(path.join(D, '食い違い.json'), JSON.stringify(body)); return spawnSync(process.execPath, [script, D], { encoding: 'utf8' }); };
   assert.match(run({}).stderr, /\/組: 必須の欄がない/);

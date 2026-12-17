@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,22 +23,22 @@ after(() => fs.rmSync(D, { recursive: true, force: true }));
 const project = path.join(D, 'p');
 fs.mkdirSync(project, { recursive: true });
 writeProject(project);
-const r = documentOf(project, '2026-12-04 10:30');
+const r = AJV_SKIP ? { html: '' } : documentOf(project, '2026-12-04 10:30');
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-const screenDoc = unesc(r.html.match(/data-sample-screen srcdoc="([^"]*)"/)[1]);
+const screenDoc = AJV_SKIP ? '' : unesc(r.html.match(/data-sample-screen srcdoc="([^"]*)"/)[1]);
 
-test('概要の章は、画面の見た目の現状調査結果の部品のうち、仕組みのタグが真の部品のタグを出す(ないときは「なし」)', () => {
+test('概要の章は、画面の見た目の現状調査結果の部品のうち、仕組みのタグが真の部品のタグを出す(ないときは「なし」)', { skip: AJV_SKIP }, () => {
   assert.match(r.html, /data-mechanism-tags>x-widget</);
 });
 
-test('1 枚目の章は見本の画面で、2 枚目から一覧の章が続く', () => {
+test('1 枚目の章は見本の画面で、2 枚目から一覧の章が続く', { skip: AJV_SKIP }, () => {
   const ids = [...r.html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.slice(0, 7), ['ch-screen', 'ch-overview', 'ch-colors', 'ch-typography', 'ch-spacing', 'ch-omitted', 'part-D3']);
   assert.deepEqual(ids.slice(-2), ['ch-unbound', 'ch-hold']);
   assert.match(r.html, /show\('ch-screen'\)/);
 });
 
-test('見本の画面に、決めた値の変数と部品の基本の作りが出て、決めていない部品に点線の囲みが出る', () => {
+test('見本の画面に、決めた値の変数と部品の基本の作りが出て、決めていない部品に点線の囲みが出る', { skip: AJV_SKIP }, () => {
   assert.match(screenDoc, /--ds-colors-primary:#1A5FB4/);
   assert.match(screenDoc, /--ds-colors-on-primary:#FFFFFF/);
   assert.match(screenDoc, /<button class="btn" type="button" data-ds-role="search-submit" data-ds-state="決めた" data-ds-part="D3">検索<\/button>/);
@@ -46,7 +47,7 @@ test('見本の画面に、決めた値の変数と部品の基本の作りが�
   assert.match(screenDoc, /\.btn\{background:#1A5FB4/);
 });
 
-test('見本の画面に、決めた部品の同じタグの最初の要素の横へ「決めた」の実線の囲みが 1 つ出て、描けない決めた部品が説明の段落に挙がる', () => {
+test('見本の画面に、決めた部品の同じタグの最初の要素の横へ「決めた」の実線の囲みが 1 つ出て、描けない決めた部品が説明の段落に挙がる', { skip: AJV_SKIP }, () => {
   const marks = [...screenDoc.matchAll(/<span class="ds-mark" data-ds-mark="決めた">([^<]*)<\/span>/g)].map((m) => m[1]);
   assert.deepEqual(marks, ['決めた: ボタン(button G001、D3、基本の作り button.btn)']);
   assert.match(screenDoc, /\.ds-mark\[data-ds-mark="決めた"\]\{border:1px solid #15803d/);
@@ -54,14 +55,14 @@ test('見本の画面に、決めた部品の同じタグの最初の要素の�
   assert.match(r.html, /決めた部品の同じタグの最初の要素の横には、「決めた」の実線の囲みを置いています/);
 });
 
-test('見本の画面の部品から、部品の説明へ移れる(章の移動のボタンと、画面の中のクリックの通知)', () => {
+test('見本の画面の部品から、部品の説明へ移れる(章の移動のボタンと、画面の中のクリックの通知)', { skip: AJV_SKIP }, () => {
   assert.match(r.html, /data-goto="part-D3"/);
   assert.match(screenDoc, /parent\.postMessage\(\{dsPart:/);
   assert.match(r.html, /window\.addEventListener\('message'/);
   assert.match(r.html, /<section id="part-D3"/);
 });
 
-test('見本の画面の枠は、読み込んだあとに測った中身の高さになる', () => {
+test('見本の画面の枠は、読み込んだあとに測った中身の高さになる', { skip: AJV_SKIP }, () => {
   assert.match(screenDoc, /postMessage\(\{dsHeight:[\s\S]*addEventListener\('load',h\)/);
   assert.match(r.html, /e\.source===frame\.contentWindow/);
   assert.match(r.html, /frame\.style\.height=/);
@@ -69,12 +70,12 @@ test('見本の画面の枠は、読み込んだあとに測った中身の高�
   assert.match(r.html, /sandbox="allow-scripts" title="見本の画面"/);
 });
 
-test('HTML は外のファイルを読まず、確かめのスクリプトを通る', () => {
+test('HTML は外のファイルを読まず、確かめのスクリプトを通る', { skip: AJV_SKIP }, () => {
   assert.deepEqual(externalReferences(r.html), []);
   assert.deepEqual(checkHtml(r.html, project), []);
 });
 
-test('コマンドは、結果のフォルダに HTML を書き、入力がないときは中止の 2 行を出す', () => {
+test('コマンドは、結果のフォルダに HTML を書き、入力がないときは中止の 2 行を出す', { skip: AJV_SKIP }, () => {
   const S = path.join(HERE, '..', 'build-html.mjs');
   const out = path.join(D, 'out');
   fs.mkdirSync(out);
@@ -89,7 +90,7 @@ test('コマンドは、結果のフォルダに HTML を書き、入力がな�
   assert.equal(spawnSync(process.execPath, [S], { encoding: 'utf8' }).status, 2);
 });
 
-test('部品の仕組みのタグの部品は、見本の画面で外の仕組みの CSS の点線の囲みを持ち、部品の画面は種類の属性が当たる部品の見本になる', () => {
+test('部品の仕組みのタグの部品は、見本の画面で外の仕組みの CSS の点線の囲みを持ち、部品の画面は種類の属性が当たる部品の見本になる', { skip: AJV_SKIP }, () => {
   const p = path.join(D, 'mech');
   fs.mkdirSync(p, { recursive: true });
   writeProject(p);

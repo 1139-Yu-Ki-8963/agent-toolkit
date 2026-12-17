@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'u
 
 const INV = ['design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'];
 
-test('架空の画面の見た目の現状調査結果.json は、形のファイルとつながりの一覧に合い、内容の番号を持つ', () => {
+test('架空の画面の見た目の現状調査結果.json は、形のファイルとつながりの一覧に合い、内容の番号を持つ', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'shape'));
   const file = path.join(project, ...INV);
   assert.deepEqual(shapeLines(FORMS.inventory, file), []);
@@ -32,7 +33,7 @@ test('架空の画面の見た目の現状調査結果.json は、形のファ�
   assert.match(inv['部品のまとまり'][0]['内容の番号'], /^g-[0-9a-f]{16}$/);
 });
 
-test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときは中止する', () => {
+test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときは中止する', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'find'));
   const old = path.join(project, 'design-inventory-results', '2025-01-01-0000');
   fs.mkdirSync(old);
@@ -51,7 +52,7 @@ test('最も新しい画面の見た目の現状調査結果を選び、DESIGN.m
   assert.equal(run().status, 2);
 });
 
-test('形のファイルに合わないときと、引用がプロジェクトのファイルの行にないときは、中止する(sha256 を見る前に)', () => {
+test('形のファイルに合わないときと、引用がプロジェクトのファイルの行にないときは、中止する(sha256 を見る前に)', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'bad'));
   const file = path.join(project, ...INV);
   const original = fs.readFileSync(file, 'utf8');

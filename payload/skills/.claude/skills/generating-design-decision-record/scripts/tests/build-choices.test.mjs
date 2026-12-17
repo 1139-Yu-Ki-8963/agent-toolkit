@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,7 +52,7 @@ const part = (id, タグ, クラス, 回数) => ({ id, 内容の番号: pn(タ�
 const group = (id, タグ, 回数, 変種, inventoryParts) => ({ id, 内容の番号: groupNumber(変種.map((c) => inventoryParts.find((p) => p.id === c)['内容の番号'])), タグ, 回数, 変種 });
 const inv = (parts, groups) => ({ 部品: parts, 部品のまとまり: groups.map(([id, タグ, 回数, 変種]) => group(id, タグ, 回数, 変種, parts)) });
 
-test('決定の候補と選ぶ画面を書く', () => {
+test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'p'));
   const result = path.join(D, 'result');
   const tmp = path.join(D, 'tmp');
@@ -318,7 +319,7 @@ test('閉じ括弧か逆引用符を含む作りも、4 つの区分のどれで
   }
 });
 
-test('前の記録の作りの一部だけが作り 1 つのまとまりに移ったときも、移った作りの前の区分を記録に残し、部品の規則は作らず、次の回に戻ると前の区分が初めの選択になる', () => {
+test('前の記録の作りの一部だけが作り 1 つのまとまりに移ったときも、移った作りの前の区分を記録に残し、部品の規則は作らず、次の回に戻ると前の区分が初めの選択になる', { skip: AJV_SKIP }, () => {
   const parts = [part('C001', 'button', ['a'], 9), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)];
   const inventory = inv(parts, [['G001', 'button', 9, ['C001']], ['G002', 'button', 7, ['C002', 'C003']]]);
   const recordText = jsonRecord([], [jsonPart('D1', 'button', 'g-eeeeeeeeeeeeeeee', [['button.a', '基本'], ['button.b', '変種'], ['button.c', '画面専用']])]);

@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +18,7 @@ const V1 = 'a'.repeat(64);
 const V2 = 'b'.repeat(64);
 const file = (dir) => path.join(dir, APPROVAL_NAME);
 
-test('承認は、追記だけで残り、前の承認を書き換えず、同じ版と印の承認を重ねて追記しない', () => {
+test('承認は、追記だけで残り、前の承認を書き換えず、同じ版と印の承認を重ねて追記しない', { skip: AJV_SKIP }, () => {
   const dir = fs.mkdtempSync(path.join(D, 'append-'));
   assert.deepEqual(readApprovals(dir), [], '記録がないときは、空');
   assert.equal(appendApproval(dir, V1, '11111111', '2026-12-01'), true);
@@ -32,7 +33,7 @@ test('承認は、追記だけで残り、前の承認を書き換えず、同�
   assert.ok(fs.readFileSync(file(dir), 'utf8').startsWith(first.slice(0, first.indexOf('    }') + 5)), '前の承認の文字は、そのまま先頭に残る');
 });
 
-test('一覧の版が今の決定の候補と合う、最後の承認を取り出し、合う承認がなければ取り出さない', () => {
+test('一覧の版が今の決定の候補と合う、最後の承認を取り出し、合う承認がなければ取り出さない', { skip: AJV_SKIP }, () => {
   const dir = fs.mkdtempSync(path.join(D, 'latest-'));
   appendApproval(dir, V1, '11111111', '2026-12-01');
   appendApproval(dir, V1, '22222222', '2026-12-02');

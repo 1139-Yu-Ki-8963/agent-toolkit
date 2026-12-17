@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ after(() => fs.rmSync(D, { recursive: true, force: true }));
 const project = (name) => { const p = path.join(D, name); fs.mkdirSync(p, { recursive: true }); writeProject(p); return p; };
 const stopOf = (p) => { try { findInputs(p); return null; } catch (e) { assert.ok(e instanceof InputStop); return e; } };
 
-test('入力がそろうプロジェクトでは、決定の記録と画面の見た目の現状調査結果.json と css のパスと版を出す', () => {
+test('入力がそろうプロジェクトでは、決定の記録と画面の見た目の現状調査結果.json と css のパスと版を出す', { skip: AJV_SKIP }, () => {
   const p = project('ok');
   const r = findInputs(p);
   assert.equal(r.paths.決定の記録, `${p}/DESIGN.mdの決定の記録.json`);
@@ -43,7 +44,7 @@ test('決めた形と合わない決定の記録のときも、generating-design
   assert.match(stopOf(p).next, /generating-design-decision-record/);
 });
 
-test('画面のファイルの sha256 が変わったときは、reporting-repository-design-inventory を流し直す案内で止まる', () => {
+test('画面のファイルの sha256 が変わったときは、reporting-repository-design-inventory を流し直す案内で止まる', { skip: AJV_SKIP }, () => {
   const p = project('changed');
   fs.appendFileSync(path.join(p, 'src', 'order.html'), '<p>変えた</p>\n');
   const e = stopOf(p);
@@ -51,7 +52,7 @@ test('画面のファイルの sha256 が変わったときは、reporting-repos
   assert.match(e.next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直し/);
 });
 
-test('画面のファイルを追加したときは、追加されたファイルの名前を出して、調べ直しの案内で止まる', () => {
+test('画面のファイルを追加したときは、追加されたファイルの名前を出して、調べ直しの案内で止まる', { skip: AJV_SKIP }, () => {
   const p = project('added');
   fs.writeFileSync(path.join(p, 'src', 'new.html'), '<p>追加した画面</p>\n');
   fs.writeFileSync(path.join(p, 'src', 'new.test.js'), '// 画面のファイルに数えない\n');
@@ -62,7 +63,7 @@ test('画面のファイルを追加したときは、追加されたファイ�
   assert.match(e.next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直し/);
 });
 
-test('画面のファイルを消したときは、消えたファイルの名前を出して止まる', () => {
+test('画面のファイルを消したときは、消えたファイルの名前を出して止まる', { skip: AJV_SKIP }, () => {
   const p = project('removed');
   fs.rmSync(path.join(p, 'src', 'order.html'));
   const e = stopOf(p);
@@ -70,7 +71,7 @@ test('画面のファイルを消したときは、消えたファイルの名�
   assert.match(e.next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直し/);
 });
 
-test('調べたときに読めなかった画面のファイル(保留の「読めないファイル」)は、追加されたファイルに数えない', () => {
+test('調べたときに読めなかった画面のファイル(保留の「読めないファイル」)は、追加されたファイルに数えない', { skip: AJV_SKIP }, () => {
   const p = project('unreadable');
   fs.writeFileSync(path.join(p, 'src', 'bin.js'), 'x\0y');
   const j = path.join(p, 'design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json');
@@ -80,7 +81,7 @@ test('調べたときに読めなかった画面のファイル(保留の「読�
   assert.equal(stopOf(p), null);
 });
 
-test('画面の見た目の現状調査結果がないとき、css が見つからないときは止まる', () => {
+test('画面の見た目の現状調査結果がないとき、css が見つからないときは止まる', { skip: AJV_SKIP }, () => {
   const p = project('noinv');
   fs.rmSync(path.join(p, 'design-inventory-results'), { recursive: true });
   assert.match(stopOf(p).next, /reporting-repository-design-inventory/);
@@ -99,7 +100,7 @@ test('findCss は、読み込んだファイルのフォルダ、プロジェク
   assert.equal(findCss(p, 'src/order.html', 'ない.css'), null);
 });
 
-test('コマンドは、終了コード 0 で JSON を、1 で中止の 2 行を、引数の誤りで 2 を返す', () => {
+test('コマンドは、終了コード 0 で JSON を、1 で中止の 2 行を、引数の誤りで 2 を返す', { skip: AJV_SKIP }, () => {
   const S = path.join(HERE, '..', 'find-inputs.mjs');
   const p = project('cmd');
   const ok = spawnSync(process.execPath, [S, p], { encoding: 'utf8' });

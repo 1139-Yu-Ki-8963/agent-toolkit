@@ -318,7 +318,7 @@ const TEMPLATES = {
 </style>
 </head>
 <body>
-<header class="top">
+<header class="top" data-so-chrome>
   <a class="site" href="#intro"><%= it.site.title %><span class="site-sub so-sub"><%= it.site.subtitle %></span></a>
   <div class="search">
     <label class="sr-only" for="q">キーワードで探す</label>
@@ -327,7 +327,7 @@ const TEMPLATES = {
   </div>
 </header>
 <div class="wrap">
-  <details class="toc" id="toc" open>
+  <details class="toc" id="toc" data-so-chrome open>
     <summary>目次</summary>
     <nav class="so-nav" aria-label="目次">
       <a class="home" href="#intro" data-page="intro">はじめに</a>
@@ -364,11 +364,7 @@ const TEMPLATES = {
 </body>
 </html>
 `,
-  '@index': `<h1><%= it.site.title %></h1>
-<p class="subtitle so-sub"><%= it.site.subtitle %></p>
-<p class="lead"><%= it.site.app %> の E2E テスト(ブラウザで画面を操作して確かめるテスト)を行うために要る情報を、1 か所にまとめたものです。</p>
-
-<section class="section">
+  '@index': `<section class="section so-card">
   <h2>準備の状況</h2>
   <ul class="status-list">
     <% it.checks.forEach(function (c) { %>
@@ -385,28 +381,28 @@ const TEMPLATES = {
   <p class="more"><a href="<%= it.links.checks %>">確認の方法を見る</a></p>
 </section>
 
-<section class="section">
+<section class="section so-card">
   <h2>テストを実行するコマンド</h2>
   <p>e2e のフォルダで実行します。<%= it.shapeNote %>初めて実行するときは、先に<a href="<%= it.links.first %>">初回の準備</a>をします。</p>
   <% it.commands.forEach(function (c) { %>
   <div class="cmd">
     <div class="cmd-head"><span><%= c.name %></span> <span class="badge so-tag <%= c.cls %>"><%= c.status %></span></div>
-    <pre class="so-card"><code class="so-code"><%= c.command %></code></pre>
+    <pre class="cmdbox"><code class="so-code"><%= c.command %></code></pre>
   </div>
   <% }) %>
 </section>
 
-<section class="section">
+<section class="section so-card">
   <h2>プロジェクトが持つ部品</h2>
   <p>スキルが初回だけ雛形から作り、以後は上書きしない部品です。アプリに合わせて改造してよく、合否はスキルの確かめで決めます。</p>
   <% if (it.parts.length === 0) { %><p class="empty">なし</p><% } else { %>
   <ul class="plain">
-    <% it.parts.forEach(function (p) { %><li><code class="so-code"><%= p.file %></code>(雛形 <%= p.template %> <%= p.version %>)。<%= p.wrote %>。最後に確かめた結果: <%= p.lastCheck %></li><% }) %>
+    <% it.parts.forEach(function (p) { %><li><code class="so-code"><%= p.short %></code>(雛形 <%= p.templateShort %> <%= p.version %>)。<%= p.wrote %>。最後に確かめた結果: <%= p.lastCheck %> <details class="rec"><summary>詳しい記録</summary><code class="so-code"><%= p.file %></code> <span>雛形: <%= p.template %></span></details></li><% }) %>
   </ul>
   <% } %>
 </section>
 
-<section class="section">
+<section class="section so-card">
   <h2>次にすること</h2>
   <% if (it.next.length === 0) { %><p class="empty">なし</p><% } else { %>
   <ul class="plain">
@@ -415,12 +411,13 @@ const TEMPLATES = {
   <% } %>
 </section>
 
-<section class="section">
+<section class="section so-card">
   <h2>状態のバッジ</h2>
   <p class="legend"><span class="badge so-tag ok">できている</span> 実行して確かめた <span class="badge so-tag todo">まだ</span> まだ作っていない <span class="badge so-tag unk">確かめていない</span> ファイルから書いたが、実行していない</p>
 </section>
 `,
   '@category': `
+<section class="section so-card page-head">
 <p class="crumb so-sub"><%= it.category.group %></p>
 <h1><%= it.category.name %></h1>
 <% if (it.category.sections.length > 1) { %>
@@ -428,15 +425,16 @@ const TEMPLATES = {
   <% it.category.sections.forEach(function (s) { %><li><a href="#<%= s.anchor %>"><%= s.title %></a></li><% }) %>
 </ul>
 <% } %>
+</section>
 <% it.category.sections.forEach(function (s) { %>
 <%~ include('@section', { section: s }) %>
 <% }) %>
 `,
   '@section': `<% const s = it.section; %>
-<section class="section" id="<%= s.anchor %>">
+<section class="section so-card" id="<%= s.anchor %>">
   <h2><%= s.title %> <span class="count so-sub"><%= s.rows.length %> 件</span></h2>
   <% if (s.rows.length === 0) { %>
-  <p class="empty">行なし</p>
+  <p class="empty">なし</p>
   <% } else if (s.mode === 'table') { %>
   <div class="table-wrap">
   <table class="so-table">
@@ -469,8 +467,8 @@ const TEMPLATES = {
   <% } %>
 </section>
 `,
-  '@cell': `<% const c = it.cell; %><% if (!c || c.text === undefined || c.text === '') { %><span class="none">—</span><% } else if (c.kind === 'status') { %><span class="badge so-tag <%= c.cls %>"><%= c.text %></span><% } else if (c.kind === 'code') { %><code class="so-code"><%= c.text %></code><% } else { %><%= c.text %><% } %>`,
-  '@evidence': `<% if (it.evidence && it.evidence.length) { %><span class="evidence so-sub">根拠: <% it.evidence.forEach(function (e, i) { %><%= i ? '、' : '' %><% if (e.source) { %><span class="src"><%= e.source.file %>:<%= e.source.line %></span><% } else { %><span class="src">実行した結果: <%= e.verified.command %>(終了コード <%= e.verified.exitCode %>、<%= e.verified.at %>)</span><% } %><% }) %></span><% } %>`,
+  '@cell': `<% const c = it.cell; %><% if (!c || c.text === undefined || c.text === '') { %><span class="none">なし</span><% } else if (c.kind === 'status') { %><span class="badge so-tag <%= c.cls %>"><%= c.text %></span><% } else if (c.kind === 'path') { %><code class="so-code"><%= c.text %></code> <details class="rec"><summary>詳しい記録</summary><code class="so-code"><%= c.full %></code></details><% } else if (c.kind === 'code') { %><code class="so-code"><%= c.text %></code><% } else { %><%= c.text %><% } %>`,
+  '@evidence': `<% if (it.evidence && it.evidence.length) { %><details class="rec"><summary>詳しい記録</summary><span class="evidence so-sub">根拠: <% it.evidence.forEach(function (e, i) { %><%= i ? '、' : '' %><% if (e.source) { %><span class="src"><%= e.source.file %>:<%= e.source.line %></span><% } else { %><span class="src">実行した結果: <%= e.verified.command %>(終了コード <%= e.verified.exitCode %>、<%= e.verified.at %>)</span><% } %><% }) %></span></details><% } %>`,
 };
 
 // 共通の見た目(skill-output.css の写し)を、外のファイルを読まない 1 ファイルの出力の先頭に入れるため
@@ -479,9 +477,8 @@ const STYLE = `* { box-sizing: border-box; }
 a { text-decoration: none; }
 a:hover { text-decoration: underline; }
 code, pre { font-family: var(--so-mono); }
-code { overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.top { display: flex; align-items: center; gap: var(--so-space-2xl); padding: var(--so-space-md) var(--so-space-2xl); border-bottom: 1px solid var(--so-line); position: sticky; top: 0; background: var(--so-surface); z-index: 10; }
+.top { display: flex; align-items: center; gap: var(--so-space-2xl); padding: var(--so-space-md) var(--so-space-lg) var(--so-space-md) max(var(--so-space-lg), calc((100vw - 1280px) / 2 + var(--so-space-lg))); border-bottom: 1px solid var(--so-line); position: sticky; top: 0; background: var(--so-surface); z-index: 10; }
 .site { font-weight: var(--so-weight-h3); color: var(--so-fg); white-space: nowrap; }
 .site-sub { display: block; }
 .search { position: relative; flex: 1; max-width: 480px; margin-left: auto; }
@@ -494,12 +491,12 @@ code { overflow-wrap: anywhere; }
 .hit-cat { color: var(--so-sub); white-space: nowrap; }
 .no-hit { margin: 0; padding: var(--so-space-sm) var(--so-space-md); color: var(--so-sub); }
 .wrap { display: flex; align-items: flex-start; max-width: 1280px; margin: 0 auto; }
-.toc { width: 232px; flex: none; position: sticky; top: 73px; max-height: calc(100vh - 73px); overflow: auto; padding: var(--so-space-lg) var(--so-space-lg) var(--so-space-2xl) var(--so-space-2xl); border-right: 1px solid var(--so-line); }
+.toc { width: 232px; flex: none; position: sticky; top: 73px; max-height: calc(100vh - 73px); overflow: auto; padding: var(--so-space-lg) var(--so-space-sm) var(--so-space-2xl) var(--so-space-xs); border-right: 1px solid var(--so-line); }
 .toc summary { display: none; }
 .toc .home { display: block; margin-bottom: var(--so-space-sm); color: var(--so-fg); }
-.toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); }
+.toc .group { margin: var(--so-space-lg) 0 var(--so-space-xs); padding-left: var(--so-space-md); }
 .toc ul { list-style: none; margin: 0; padding: 0; }
-.toc li a { margin-left: calc(var(--so-space-sm) * -1); }
+.toc a:hover { text-decoration: none; }
 .toc a.current { color: var(--so-accent); background: var(--so-accent-soft); font-weight: var(--so-weight-h3); }
 main { flex: 1; min-width: 0; padding: var(--so-space-2xl) var(--so-space-3xl) var(--so-space-3xl); }
 h1 { margin: 0 0 var(--so-space-sm); }
@@ -509,12 +506,15 @@ h3 { margin: 0 0 var(--so-space-sm); }
 .count { font-weight: var(--so-weight-body); margin-left: var(--so-space-sm); }
 .crumb { margin: 0; }
 .lead { color: var(--so-sub); margin: 0 0 var(--so-space-2xl); }
-.section { margin: var(--so-space-3xl) 0; }
+.page { display: flex; flex-direction: column; gap: var(--so-space-lg); }
+.page[hidden] { display: none; }
+.section { margin: 0; }
+.page-head h1 { margin-bottom: 0; }
 .jump { display: flex; flex-wrap: wrap; gap: var(--so-space-xs) var(--so-space-lg); list-style: none; padding: 0; margin: var(--so-space-sm) 0 0; }
 .empty, .none { color: var(--so-sub); }
 .table-wrap { overflow-x: auto; }
 .so-table { width: 100%; }
-.so-table th, .so-table td { border: 1px solid var(--so-line); vertical-align: top; }
+.so-table th, .so-table td { vertical-align: top; }
 .so-table th { white-space: nowrap; }
 td.name { min-width: 12em; }
 .item { padding: var(--so-space-md) 0 var(--so-space-lg); border-bottom: 1px solid var(--so-line); }
@@ -523,7 +523,9 @@ dl { display: grid; grid-template-columns: 11em 1fr; gap: var(--so-space-xs) var
 dt { color: var(--so-sub); }
 dd { margin: 0; min-width: 0; }
 .evidence { display: block; margin-top: var(--so-space-xs); overflow-wrap: anywhere; }
-.src { font-family: var(--so-mono); }
+.src { font-family: var(--so-mono); display: inline-block; max-width: 100%; overflow-x: auto; white-space: nowrap; vertical-align: bottom; }
+.rec { margin-top: var(--so-space-xs); }
+.rec summary { cursor: pointer; color: var(--so-sub); font-size: var(--so-text-caption); }
 .badge { white-space: nowrap; }
 .badge.ok { background: var(--so-ok-bg); color: var(--so-ok); }
 .badge.todo { background: var(--so-fix-bg); color: var(--so-fix); }
@@ -539,10 +541,11 @@ dd { margin: 0; min-width: 0; }
 .plain { padding-left: var(--so-space-lg); }
 .cmd { margin: var(--so-space-md) 0; }
 .cmd-head { margin-bottom: var(--so-space-xs); }
-pre.so-card { margin: 0; overflow-x: auto; }
-pre code { background: none; padding: 0; }
+pre.cmdbox { margin: 0; overflow-x: auto; background: var(--so-code); border-radius: var(--so-radius-sm); padding: var(--so-space-md) var(--so-space-lg); }
+pre code.so-code { display: inline; overflow: visible; background: none; padding: 0; }
 @media (max-width: 800px) {
   .top { flex-wrap: wrap; gap: var(--so-space-sm); padding: var(--so-space-md) var(--so-space-lg); position: static; }
+  .site { white-space: normal; }
   .search { max-width: none; flex-basis: 100%; }
   .wrap { display: block; }
   .toc { width: auto; position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--so-line); padding: var(--so-space-sm) var(--so-space-lg); }
@@ -553,7 +556,7 @@ pre code { background: none; padding: 0; }
   .status-list li { grid-template-columns: 1fr; gap: var(--so-space-xs); }
 }
 `;
-const STYLE_EXTRA = `.page[hidden] { display: none; }
+const STYLE_EXTRA = `
 [id] { scroll-margin-top: 72px; }
 `;
 
@@ -628,6 +631,10 @@ const STATUS_CLASS = { できている: 'ok', まだ: 'todo', 確かめていな
 // id と根拠を、表の列に並べないため
 const SKIP = new Set(['id', 'evidence']);
 
+// フォルダの区切りと拡張子を持つ 1 語の字は、使う人が開かないファイルの場所なので、本文にはファイルの名前だけを出し、全体を「詳しい記録」の中に出す
+const isPath = (v) => typeof v === 'string' && !/\s|:\/\//u.test(v) && /\//u.test(v) && /\.[A-Za-z0-9]+(:\d+)?$/u.test(v);
+const baseName = (v) => v.replace(/:\d+$/u, '').split('/').pop();
+
 // 1 つの節の表を作る。配列の節は、要素ごとに 1 行。欄の集まりの節(x-items)は、欄ごとに 1 行の「項目」と「中身」の表。
 // アンカーは、カテゴリーの id を頭に付け(<カテゴリーの id>--<節>-<行の id>)、カテゴリーが違っても重ならない。
 function buildSection(slug, key, secSchema, value) {
@@ -637,6 +644,7 @@ function buildSection(slug, key, secSchema, value) {
     const p = resolveRef(prop);
     if (Array.isArray(v)) return { text: v.join('、') };
     if (p.enum && STATUS.includes(v)) return { kind: 'status', text: v, cls: STATUS_CLASS[v] };
+    if (isPath(v)) return { kind: 'path', text: baseName(v), full: v };
     if (k === 'ref') return v === NOT_WRITTEN ? { text: v } : { kind: 'code', text: v };
     if (p['x-code']) return { kind: 'code', text: v };
     return { text: v };
@@ -749,7 +757,7 @@ async function main() {
     minisearch: safeScript(umdSource),
     searchData: safeScript(searchData),
     appJs: safeScript(APP_JS),
-    parts: data[PARTS_KEY],
+    parts: data[PARTS_KEY].map((p) => ({ ...p, short: baseName(p.file), templateShort: p.template.replace(/(?:[^\s/]+\/)+/gu, '') })),
     checks: withCls(c.確認の方法.checks), commands: withCls(c.テストの実行.commands), next: c.確認の方法.next,
     shapeNote: c.環境.shape.shape.value === '実行のたびに立てて止める' ? 'テスト用の環境は、実行のたびに立てて、終わったら止めます。' : '起動済みのテスト専用の環境を使い、起動も停止もしません。',
     links: { checks: `#${slugOf['確認の方法']}`, first: `#${slugOf['初回の準備']}` },

@@ -4,6 +4,8 @@
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,44 +14,46 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-links.mjs');
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-links-'));
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
-const w = (name, v) => { const p = path.join(tmp, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); return p; };
-try {
-  const base = path.join(tmp, '基準');
-  w('基準/決まり.md', '規則 R-1 は、名前を付ける。\n規則 R-10 は、別の規則。\n  空白   が  多い   行。\n');
-  w('基準/項目.json', { 項目: [{ 番号: 'A1' }, { 番号: 'A2' }] });
-  const links = w('つながり.json', {
-    つながり: [
-      { 種類: '番号', 配列: '/指摘', 欄: '規則番号', 先のファイル: '決まり.md', 先の形式: 'text' },
-      { 種類: '番号', 配列: '/参照', 欄: '項目番号', 先のファイル: '項目.json', 先の形式: 'json', 先の欄: '/項目/*/番号' },
-      { 種類: '引用', 配列: '/根拠', ファイルの欄: 'ファイル', 行の欄: '行', 引用の欄: '引用' },
-    ],
-  });
-  const good = w('合う.json', {
-    指摘: [{ 規則番号: 'R-1' }], 参照: [{ 項目番号: 'A2' }],
-    根拠: [{ ファイル: '決まり.md', 行: 1, 引用: '名前を付ける' }, { ファイル: '決まり.md', 行: 3, 引用: '空白 が 多い' }],
-  });
-  assert.equal(run(links, good, base).status, 0, 'つながるとき');
-  const bad = w('外れ.json', {
-    指摘: [{ 規則番号: 'R-2' }, { 規則番号: 'R-' }], 参照: [{ 項目番号: 'A9' }],
-    根拠: [{ ファイル: '決まり.md', 行: 9, 引用: 'x' }, { ファイル: 'ない.md', 行: 1, 引用: 'x' }, { ファイル: '決まり.md', 行: 1, 引用: '別の文' }],
-  });
-  const r = run(links, bad, base);
-  assert.equal(r.status, 1, '外れるとき');
-  const lines = r.stderr.trim().split('\n');
-  assert.equal(lines.length, 6, '全件を出す: ' + r.stderr);
-  for (const l of lines) assert.match(l, /^\/[^:]*: .*直し方: /, '場所と直し方: ' + l);
-  assert.ok(r.stderr.includes('/指摘/1/規則番号:'), '語として数えない(R- は R-1 の一部)');
-  assert.ok(r.stderr.includes('/根拠/0/行:') && r.stderr.includes('/根拠/1/ファイル:') && r.stderr.includes('/根拠/2/引用:'), '引用の外れの場所');
-  const noArr = run(links, w('配列なし.json', { 指摘: 1 }), base);
-  assert.equal(noArr.status, 1, '配列でないとき');
-  assert.ok(noArr.stderr.includes('/参照:') && noArr.stderr.includes('/指摘:'), '配列の外れの場所');
-  assert.equal(run(w('形違い.json', { つながり: [{ 種類: '番号' }] }), good, base).status, 2, '一覧の形が違う');
-  assert.equal(run(links, path.join(tmp, 'ない.json'), base).status, 2, 'JSON が読めない');
-  assert.equal(run(links, good).status, 2, '引数が足りない');
-  assert.ok(run(links, good).stderr.includes('直し方'), '引数の誤りの文');
-  console.log('check-links.test.mjs: すべて合格');
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
+test('check-links.mjs は、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 を返し、外れの行が場所と直し方を持つ', { skip: AJV_SKIP }, () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-links-'));
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const w = (name, v) => { const p = path.join(tmp, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); return p; };
+  try {
+    const base = path.join(tmp, '基準');
+    w('基準/決まり.md', '規則 R-1 は、名前を付ける。\n規則 R-10 は、別の規則。\n  空白   が  多い   行。\n');
+    w('基準/項目.json', { 項目: [{ 番号: 'A1' }, { 番号: 'A2' }] });
+    const links = w('つながり.json', {
+      つながり: [
+        { 種類: '番号', 配列: '/指摘', 欄: '規則番号', 先のファイル: '決まり.md', 先の形式: 'text' },
+        { 種類: '番号', 配列: '/参照', 欄: '項目番号', 先のファイル: '項目.json', 先の形式: 'json', 先の欄: '/項目/*/番号' },
+        { 種類: '引用', 配列: '/根拠', ファイルの欄: 'ファイル', 行の欄: '行', 引用の欄: '引用' },
+      ],
+    });
+    const good = w('合う.json', {
+      指摘: [{ 規則番号: 'R-1' }], 参照: [{ 項目番号: 'A2' }],
+      根拠: [{ ファイル: '決まり.md', 行: 1, 引用: '名前を付ける' }, { ファイル: '決まり.md', 行: 3, 引用: '空白 が 多い' }],
+    });
+    assert.equal(run(links, good, base).status, 0, 'つながるとき');
+    const bad = w('外れ.json', {
+      指摘: [{ 規則番号: 'R-2' }, { 規則番号: 'R-' }], 参照: [{ 項目番号: 'A9' }],
+      根拠: [{ ファイル: '決まり.md', 行: 9, 引用: 'x' }, { ファイル: 'ない.md', 行: 1, 引用: 'x' }, { ファイル: '決まり.md', 行: 1, 引用: '別の文' }],
+    });
+    const r = run(links, bad, base);
+    assert.equal(r.status, 1, '外れるとき');
+    const lines = r.stderr.trim().split('\n');
+    assert.equal(lines.length, 6, '全件を出す: ' + r.stderr);
+    for (const l of lines) assert.match(l, /^\/[^:]*: .*直し方: /, '場所と直し方: ' + l);
+    assert.ok(r.stderr.includes('/指摘/1/規則番号:'), '語として数えない(R- は R-1 の一部)');
+    assert.ok(r.stderr.includes('/根拠/0/行:') && r.stderr.includes('/根拠/1/ファイル:') && r.stderr.includes('/根拠/2/引用:'), '引用の外れの場所');
+    const noArr = run(links, w('配列なし.json', { 指摘: 1 }), base);
+    assert.equal(noArr.status, 1, '配列でないとき');
+    assert.ok(noArr.stderr.includes('/参照:') && noArr.stderr.includes('/指摘:'), '配列の外れの場所');
+    assert.equal(run(w('形違い.json', { つながり: [{ 種類: '番号' }] }), good, base).status, 2, '一覧の形が違う');
+    assert.equal(run(links, path.join(tmp, 'ない.json'), base).status, 2, 'JSON が読めない');
+    assert.equal(run(links, good).status, 2, '引数が足りない');
+    assert.ok(run(links, good).stderr.includes('直し方'), '引数の誤りの文');
+    console.log('check-links.test.mjs: すべて合格');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

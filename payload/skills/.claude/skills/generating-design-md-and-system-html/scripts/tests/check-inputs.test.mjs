@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -33,13 +34,13 @@ test('内容の番号は、番号とつながりの決まりの例と同じ番�
   assert.equal(groupNumber(['p-5c96c61053e4550f', 'p-65c61d77ec7a436d']), 'g-11aec519909906d5');
 });
 
-test('見本のプロジェクトの決定の記録と画面の見た目の現状調査結果は、形もつながりも外れない', () => {
+test('見本のプロジェクトの決定の記録と画面の見た目の現状調査結果は、形もつながりも外れない', { skip: AJV_SKIP }, () => {
   const p = project();
   assert.deepEqual(problems(p), []);
   assert.equal(inputStop(p), null);
 });
 
-test('以前に手で確かめていた形の外れは、形のファイルの確かめで外れになる(重さの選択肢、足りない項目、並び、配列でない値、余計な項目)', () => {
+test('以前に手で確かめていた形の外れは、形のファイルの確かめで外れになる(重さの選択肢、足りない項目、並び、配列でない値、余計な項目)', { skip: AJV_SKIP }, () => {
   const cases = [
     ['重さが選択肢にない', (j) => { j.規則[0].重さ = '大切'; }, /\/規則\/0\/重さ: 値が/],
     ['確かめる場所が選択肢にない', (j) => { j.規則[0].確かめる場所 = '紙'; }, /\/規則\/0\/確かめる場所: 値が/],
@@ -58,14 +59,14 @@ test('以前に手で確かめていた形の外れは、形のファイルの�
   }
 });
 
-test('項目の並びが形のファイルの required の順と違う決定の記録は、つながりの確かめで外れになる', () => {
+test('項目の並びが形のファイルの required の順と違う決定の記録は、つながりの確かめで外れになる', { skip: AJV_SKIP }, () => {
   const p = project();
   edit(recFile(p), (j) => ({ 規則: j.規則, ...j }));
   assert.deepEqual(problems(p, 'shape'), []);
   assert.match(problems(p, 'links').join('\n'), /項目の並びが形のファイルの required の順/);
 });
 
-test('画面の見た目の現状調査結果の形の外れは、画面の見た目の現状調査結果の外れとして挙がり、調べ直しの案内で止まる', () => {
+test('画面の見た目の現状調査結果の形の外れは、画面の見た目の現状調査結果の外れとして挙がり、調べ直しの案内で止まる', { skip: AJV_SKIP }, () => {
   const p = project();
   edit(invFile(p), (j) => { delete j.部品のまとまり[0].内容の番号; });
   const r = verifyInputs(p, recFile(p), latestInventory(p), 'shape');
@@ -74,7 +75,7 @@ test('画面の見た目の現状調査結果の形の外れは、画面の見�
   assert.match(inputStop(p, 'shape').next, /reporting-repository-design-inventory/);
 });
 
-test('番号が指す先がない決定の記録は外れになる(値の内容の番号、まとまりの内容の番号、部品の内容の番号)', () => {
+test('番号が指す先がない決定の記録は外れになる(値の内容の番号、まとまりの内容の番号、部品の内容の番号)', { skip: AJV_SKIP }, () => {
   const p = project();
   edit(recFile(p), (j) => { j.値[0].値の内容の番号 = 'v-0000000000000000'; j.部品[0].まとまりの内容の番号 = 'g-0000000000000000'; });
   const text = problems(p).join('\n');
@@ -86,14 +87,14 @@ test('番号が指す先がない決定の記録は外れになる(値の内容�
   assert.match(inputStop(q).next, /reporting-repository-design-inventory/);
 });
 
-test('部品の作りの部品の内容の番号が、作りのタグと種類の属性とクラスから作る番号と違うと外れになる', () => {
+test('部品の作りの部品の内容の番号が、作りのタグと種類の属性とクラスから作る番号と違うと外れになる', { skip: AJV_SKIP }, () => {
   const p = project();
   edit(recFile(p), (j) => { j.部品[0].作り[0].部品の内容の番号 = j.部品[0].作り[1].部品の内容の番号; });
   assert.match(problems(p).join('\n'), /\/部品\/0\/作り\/0\/部品の内容の番号: 値 p-[0-9a-f]{16} が、作りのタグと種類の属性とクラスから作る番号/);
   assert.match(inputStop(p).next, /generating-design-decision-record を先に流して/);
 });
 
-test('引用が、そのファイルのその行にない根拠と、画面の見た目の現状調査結果の引用は外れになる', () => {
+test('引用が、そのファイルのその行にない根拠と、画面の見た目の現状調査結果の引用は外れになる', { skip: AJV_SKIP }, () => {
   const p = project();
   edit(recFile(p), (j) => { j.値[0].根拠.引用 = 'ない文'; j.部品[0].根拠.行 = 99; });
   const text = problems(p).join('\n');
@@ -115,7 +116,7 @@ test('決定の記録がないときと、画面の見た目の現状調査結�
   assert.match(inputStop(q).next, /generating-design-decision-record を先に流して/);
 });
 
-test('build-design-md.mjs、run-checks.mjs、fix-draft.mjs は、読む直前の確かめに外れた決定の記録で、中身を書かずに終了コード 1 で止まる', () => {
+test('build-design-md.mjs、run-checks.mjs、fix-draft.mjs は、読む直前の確かめに外れた決定の記録で、中身を書かずに終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
   const p = project();
   edit(recFile(p), (j) => { j.規則[0].重さ = '大切'; });
   const tmp = path.join(D, `t${n++}`);

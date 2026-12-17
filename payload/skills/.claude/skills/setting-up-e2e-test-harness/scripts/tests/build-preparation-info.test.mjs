@@ -264,7 +264,31 @@ try {
     check('#<カテゴリー>--<行> でそのカテゴリーだけが出て、その行へ移る', shown() === 'sources' && row.scrolled, shown());
     win.location.hash = '#no-such'; listeners.hashchange();
     check('知らないアンカーは「はじめに」を出す', shown() === 'intro', shown());
-    check('HTML はプロジェクトが持つ部品の一覧を出す', html.includes('プロジェクトが持つ部品') && html.includes('lib/users.mjs') && html.includes('最後に確かめた結果: 合格'));
+    check('HTML はプロジェクトが持つ部品の一覧を出し、部品のファイルは名前だけを本文に、場所を「詳しい記録」の中に出す', html.includes('プロジェクトが持つ部品') && html.includes('<code class="so-code">users.mjs</code>') && html.includes('<details class="rec"><summary>詳しい記録</summary><code class="so-code">lib/users.mjs</code>') && html.includes('最後に確かめた結果: 合格'));
+
+    // 共通の見た目の決まり: 本文のすべての節が白い枠(.so-card)に入り、題と説明を本文の頭で繰り返さず、根拠と場所は「詳しい記録」の中、値なしは「なし」
+    const intro = (html.match(/<div class="page" id="page-intro"[\s\S]*?\n    <\/div>/) || [''])[0];
+    check('「はじめに」の画面は、題(h1)と説明(lead、subtitle)を持たない(上の帯に出すため)', intro.length > 0 && !/<h1[ >]/.test(intro) && !intro.includes('class="lead"') && !intro.includes('class="subtitle'), intro.slice(0, 200));
+    check('すべての節が .so-card の白い枠に入り、枠の外に置く節がない', (html.match(/<section class="section(?! so-card)/g) || []).length === 0 && (html.match(/<section class="section so-card/g) || []).length >= 5);
+    check('根拠は「詳しい記録」の折りたたみの中にあり、本文に出さない', !/<span class="evidence[^>]*>/.test(html.replace(/<details class="rec"><summary>詳しい記録<\/summary><span class="evidence[\s\S]*?<\/details>/g, '')));
+    check('値が無い欄は「なし」と出し、「—」と「行なし」を出さない', html.includes('<p class="empty">なし</p>') && !/<span class="none">—/.test(html) && !html.includes('行なし'));
+    check('サイドバーと上の帯は data-so-chrome を持つ', html.includes('<header class="top" data-so-chrome>') && html.includes('id="toc" data-so-chrome'));
+
+    // 見た目の確かめ(幅 1280px と 375px、明るい表示と暗い表示)。ブラウザを起動できないときは、飛ばしたと出し、成功と見なさない
+    {
+      const { auditFile, launch, loadPlaywright } = await import('./visual-check.mjs');
+      const pw = loadPlaywright();
+      let browser = null;
+      let why = pw ? '' : 'Playwright がない(NODE_PATH に playwright-core の置き場を入れる)';
+      if (pw) { try { browser = await launch(pw); } catch (e) { why = `ブラウザを起動できない(${e.message})`; } }
+      if (!browser) console.log(`飛ばした: 準備情報の HTML の見た目の確かめ(${why})`);
+      else {
+        try {
+          const violations = await auditFile(pw, browser, htmlPath);
+          check('準備情報の HTML は、幅 1280px と 375px、明るい表示と暗い表示で、共通の見た目の決まりの違反が 0 件', violations.length === 0, violations.slice(0, 10).map((x) => `[${x.width}px ${x.scheme}] ${x.check} ${x.where} ${x.text}`).join('\n'));
+        } finally { await browser.close(); }
+      }
+    }
 
     // --compare --from が、下書きを形で確かめ、書かずに、準備情報.json と HTML を今の中身と比べることを確かめるため
     const infoPath = path.join(dir, 'info', '準備情報.json');

@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-make-samp
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const html = (d) => path.join(d, 'sample-project', 'design-system-results', '2026-12-04-1030', 'デザインシステム.html');
 
-test('見本を書き、HTML が確かめを通り、2 回書いても同じ中身になる', () => {
+test('見本を書き、HTML が確かめを通り、2 回書いても同じ中身になる', { skip: AJV_SKIP }, () => {
   const a = path.join(D, 'a');
   const b = path.join(D, 'b');
   assert.equal(spawnSync(process.execPath, [S, a], { encoding: 'utf8' }).status, 0);

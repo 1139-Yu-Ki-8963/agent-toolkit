@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -53,7 +54,7 @@ function setup(name, existingDesign = null) {
   return { project, result, tmp, run, save, file, text, record, choose };
 }
 
-test('--write なしでは何も書かず、--write のときだけ最終の置き場に直接書き、一時フォルダと結果のフォルダに決定の記録も書く一覧も作らない', () => {
+test('--write なしでは何も書かず、--write のときだけ最終の置き場に直接書き、一時フォルダと結果のフォルダに決定の記録も書く一覧も作らない', { skip: AJV_SKIP }, () => {
   const s = setup('basic');
   s.choose();
   const tmpBefore = fs.readdirSync(s.tmp).sort();
@@ -90,7 +91,7 @@ test('--write なしでは何も書かず、--write のときだけ最終の置�
   assert.equal(checked.status, 0, checked.stderr);
 });
 
-test('規則か入れなかった決まりに振り分けた文が記録から欠けると、書いたあとの確かめが終了コード 1 で挙げる', () => {
+test('規則か入れなかった決まりに振り分けた文が記録から欠けると、書いたあとの確かめが終了コード 1 で挙げる', { skip: AJV_SKIP }, () => {
   const s = setup('missing');
   s.choose();
   assert.equal(s.run('2026-01-20', '--write').status, 0);
@@ -102,7 +103,7 @@ test('規則か入れなかった決まりに振り分けた文が記録から�
   assert.match(JSON.parse(r.stdout).uncovered.join(), /規則か入れなかった決まりに振り分けたのに、記録の文にない/);
 });
 
-test('次の回は、決定の番号と前の決定を保ち、選びを外した決定を消し、前の記録の 11 個の項目のほかの項目は残さず、終了コードで変更なしと上書きを分ける', () => {
+test('次の回は、決定の番号と前の決定を保ち、選びを外した決定を消し、前の記録の 11 個の項目のほかの項目は残さず、終了コードで変更なしと上書きを分ける', { skip: AJV_SKIP }, () => {
   const s = setup('again');
   s.choose();
   assert.equal(s.run('2026-01-20', '--write').status, 0);
@@ -134,7 +135,7 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   assert.equal(s.text(), `${JSON.stringify(JSON.parse(s.text()), null, 2)}\n`, '中止のときは、決定の記録を書き換えない');
 });
 
-test('値の選びが、形に合わないときと、画面の見た目の現状調査結果にない値の内容の番号と、候補にない値の組のときは、終了コード 1 で、決定の記録を書かない', () => {
+test('値の選びが、形に合わないときと、画面の見た目の現状調査結果にない値の内容の番号と、候補にない値の組のときは、終了コード 1 で、決定の記録を書かない', { skip: AJV_SKIP }, () => {
   const s = setup('ids');
   s.choose();
   const n1 = valueNumber('色', '#1A5FB4');
@@ -151,7 +152,7 @@ test('値の選びが、形に合わないときと、画面の見た目の現�
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が変わった出典の消えた決まりの規則を消す規則に入れ、作り直さない出典は決まりを取り出さない', () => {
+test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が変わった出典の消えた決まりの規則を消す規則に入れ、作り直さない出典は決まりを取り出さない', { skip: AJV_SKIP }, () => {
   const here2 = path.join(D, 'exist', 'project', 'docs');
   fs.mkdirSync(here2, { recursive: true });
   const buttonSha = sha(path.join(here, 'sample', 'button.md'));
@@ -189,7 +190,7 @@ test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が
   assert.deepEqual(rec.parts[0].evidence, { file: 'src/order.html', line: 1, quote: '<button class="btn">送信</button>' });
 });
 
-test('引数の数が違うときは終了コード 2、選択がないときも中止の 2 行、読めない前の記録も終了コード 2 で書き換えない', () => {
+test('引数の数が違うときは終了コード 2、選択がないときも中止の 2 行、読めない前の記録も終了コード 2 で書き換えない', { skip: AJV_SKIP }, () => {
   const r = spawnSync(process.execPath, [script, D], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
@@ -209,7 +210,7 @@ test('引数の数が違うときは終了コード 2、選択がないときも
   assert.equal(fs.readFileSync(b.file, 'utf8'), '{ 壊れた記録');
 });
 
-test('雛形を使うルールの文書は、規則を持たず、項目「雛形」と出典の状態「雛形を使う」を書き、作り直さないときは状態を保つ', () => {
+test('雛形を使うルールの文書は、規則を持たず、項目「雛形」と出典の状態「雛形を使う」を書き、作り直さないときは状態を保つ', { skip: AJV_SKIP }, () => {
   const s = setup('template');
   const T = { 場所: '/x/dads-markdown-20261127', 種類: 'ZIP を展開したフォルダ', 雛形: '使う', 題名: 'デジタル庁デザインシステム', 出典の場所: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', 状態: '雛形を使う' };
   fs.writeFileSync(path.join(s.tmp, 'source-3.json'), JSON.stringify({ 番号: 3, ...T }));
@@ -226,7 +227,7 @@ test('雛形を使うルールの文書は、規則を持たず、項目「雛�
   assert.equal(rec.sources[2].state, '作り直さない');
 });
 
-test('同じ強さの語の文が 2 つのルールの文書にあるときも、行ごとに 1 か所に入って、組み立てられる', () => {
+test('同じ強さの語の文が 2 つのルールの文書にあるときも、行ごとに 1 か所に入って、組み立てられる', { skip: AJV_SKIP }, () => {
   const s = setup('dup');
   // 文書 2 の文を、文書 1 と同じ強さの語を持つ文にする。重複の文は前の文の振り分けと値を写すので、値は書かない。
   const sentence = '塗りボタンは、原則として 1 画面に 1 つとします。';
@@ -242,7 +243,7 @@ test('同じ強さの語の文が 2 つのルールの文書にあるときも�
   assert.notEqual(found[0].source, found[1].source);
 });
 
-test('ルールの文書の front matter のトークンは、実行者が挙げなくても、すべて項目「ルールの文書のトークン」に書く', () => {
+test('ルールの文書の front matter のトークンは、実行者が挙げなくても、すべて項目「ルールの文書のトークン」に書く', { skip: AJV_SKIP }, () => {
   const s = setup('front');
   fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '---\nname: 色\ncolors:\n  surface: "#102030"\n  light:\n    ink: "#111111"\ntypography:\n  body-md:\n    fontSize: 16px\n---\n# 色\n\n本文の文字の色は、Sumi-900 を使用すること。\n\nSumi-900 は #1A1A1C です。\n');
   assert.equal(readRuleDocuments(s.project, s.tmp), null);
@@ -259,7 +260,7 @@ test('ルールの文書の front matter のトークンは、実行者が挙げ
   assert.equal(rec.tokens.filter((t) => t.name === 'colors.text').length, 1);
 });
 
-test('強さの語を持つ見出しは、決まりでない文(目次・案内)になって画面に出ず、記録にも入らず、下の文の節は見出しの語で決まる', () => {
+test('強さの語を持つ見出しは、決まりでない文(目次・案内)になって画面に出ず、記録にも入らず、下の文の節は見出しの語で決まる', { skip: AJV_SKIP }, () => {
   const s = setup('heading');
   fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '# 色\n\n## 色の禁止事項\n\nSumi-900 を使用すること。\n\nSumi-900 は #1A1A1C です。\n');
   const value = JSON.parse(fs.readFileSync(path.join(here, 'sample', 'values-2.json'), 'utf8'));
@@ -276,7 +277,7 @@ test('強さの語を持つ見出しは、決まりでない文(目次・案内)
   assert.equal(checked.status, 0, checked.stderr);
 });
 
-test('種類の属性を持つ部品は、作りの名前に [type=値] を持ち、記録の作りに種類の属性とクラスを別の項目で持つ', () => {
+test('種類の属性を持つ部品は、作りの名前に [type=値] を持ち、記録の作りに種類の属性とクラスを別の項目で持つ', { skip: AJV_SKIP }, () => {
   const s = setup('attr');
   const invPath = path.join(s.project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json');
   const inv = JSON.parse(fs.readFileSync(invPath, 'utf8'));

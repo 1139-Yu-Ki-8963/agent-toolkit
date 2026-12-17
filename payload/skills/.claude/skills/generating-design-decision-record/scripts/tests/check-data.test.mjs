@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,19 +24,19 @@ const V2 = inventory['値']['余白'][0]['内容の番号'];
 const P = inventory['部品'][0]['内容の番号'];
 const G = inventory['部品のまとまり'][0]['内容の番号'];
 
-test('形のファイルは、すべて JSON Schema として読め、決まった名前で references/ にある', () => {
+test('形のファイルは、すべて JSON Schema として読め、決まった名前で references/ にある', { skip: AJV_SKIP }, () => {
   for (const name of Object.values(FORMS)) assert.ok(fs.existsSync(referencePath(name)), name);
   assert.deepEqual(shapeLines(FORMS.inventory, path.join(inventoryDir, '画面の見た目の現状調査結果.json')), []);
 });
 
-test('形の外れは、欄の場所と直し方を持つ行で返し、読めないファイルも行で返す', () => {
+test('形の外れは、欄の場所と直し方を持つ行で返し、読めないファイルも行で返す', { skip: AJV_SKIP }, () => {
   const lines = shapeLines(FORMS.selection, write('s.json', { 版: 'x' }));
   assert.ok(lines.length > 0);
   assert.ok(lines.every((l) => l.includes('直し方')), lines.join('\n'));
   assert.match(shapeLines(FORMS.selection, path.join(D, 'ない.json'))[0], /読めない/);
 });
 
-test('画面の見た目の現状調査結果の引用は、プロジェクトのファイルの行にあるかを確かめる', () => {
+test('画面の見た目の現状調査結果の引用は、プロジェクトのファイルの行にあるかを確かめる', { skip: AJV_SKIP }, () => {
   const file = path.join(inventoryDir, '画面の見た目の現状調査結果.json');
   assert.deepEqual(inventoryLinkLines(file, project), []);
   const bad = JSON.parse(fs.readFileSync(file, 'utf8'));

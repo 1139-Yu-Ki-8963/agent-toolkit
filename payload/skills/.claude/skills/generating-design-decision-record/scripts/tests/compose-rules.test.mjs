@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -37,7 +38,7 @@ function setup() {
   return { project, tmp, result };
 }
 
-test('食い違う組は画面の先頭に出て、選ばないと保存できず、採らなかった文は理由と一緒に残り、外れても選択は残る', () => {
+test('食い違う組は画面の先頭に出て、選ばないと保存できず、採らなかった文は理由と一緒に残り、外れても選択は残る', { skip: AJV_SKIP }, () => {
   const s = setup();
   build(s.project, s.tmp, s.result);
   const page = () => fs.readFileSync(path.join(s.result, '決定の選択.html'), 'utf8');
@@ -97,7 +98,7 @@ test('食い違う組は画面の先頭に出て、選ばないと保存でき�
   assert.ok(page().includes('<li class="so-card undecided" data-conflict="1">'));
 });
 
-test('表で決まらなかった文は、後ろにあっても文の一覧の先頭に、色を付ける class を持って並ぶ', () => {
+test('表で決まらなかった文は、後ろにあっても文の一覧の先頭に、色を付ける class を持って並ぶ', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'first', 'project'));
   const tmp = path.join(D, 'first', 'tmp');
   const result = path.join(D, 'first', 'result');
@@ -111,7 +112,7 @@ test('表で決まらなかった文は、後ろにあっても文の一覧の�
   assert.match(html.slice(html.indexOf('id="sentences"')), /^[^<]*<\/h2><ul><li class="so-card undecided" data-sentence="1:2"/);
 });
 
-test('食い違う組で外した文は、決定の記録の「入れなかった決まり」に理由と一緒に残り、記録の確かめを通る', () => {
+test('食い違う組で外した文は、決定の記録の「入れなかった決まり」に理由と一緒に残り、記録の確かめを通る', { skip: AJV_SKIP }, () => {
   const out = path.join(D, 'record', 'project');
   const project = writeFixture(out);
   const tmp = path.join(D, 'record', 'tmp');

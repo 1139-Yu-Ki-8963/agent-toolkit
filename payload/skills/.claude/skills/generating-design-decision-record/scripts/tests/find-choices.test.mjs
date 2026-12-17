@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-choi
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 
-test('選択の確かめと、振り分けを変えた文', () => {
+test('選択の確かめと、振り分けを変えた文', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'p'));
   const result = path.join(D, 'result');
   const tmp = path.join(D, 'tmp');

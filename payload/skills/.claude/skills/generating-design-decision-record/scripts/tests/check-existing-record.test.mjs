@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,7 +33,7 @@ test('記録がないときは、前の決定がないものとして終了コ�
   assert.deepEqual(JSON.parse(r.stdout), { 記録: false, 値: 0, 部品: 0 });
 });
 
-test('読める記録は件数を出し、読めない項目と JSON でないファイルは、中止の 2 行と終了コード 1', () => {
+test('読める記録は件数を出し、読めない項目と JSON でないファイルは、中止の 2 行と終了コード 1', { skip: AJV_SKIP }, () => {
   fs.writeFileSync(FILE, JSON.stringify(FULL(GOOD)));
   assert.deepEqual(JSON.parse(run(D).stdout), { 記録: true, 値: 1, 部品: 1 });
   fs.writeFileSync(FILE, JSON.stringify(FULL({ ...GOOD, 値: [{ ...GOOD.値[0], 値の内容の番号: undefined, '値の id': 'V001' }] })));

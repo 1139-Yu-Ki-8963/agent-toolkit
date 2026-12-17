@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ const R = path.join(D, 'result');
 const run = (...a) => spawnSync(process.execPath, [script, ...a, ...(a.length ? ['--result', R] : [])], { encoding: 'utf8' });
 const back = new RegExp(`ユーザーが次にすること: ${path.join(R, '決定の選択.html')} で選び直して、もう一度保存する`);
 
-test('見本の決定の記録は、食い違いも引用にない行もなく、終了コード 0', () => {
+test('見本の決定の記録は、食い違いも引用にない行もなく、終了コード 0', { skip: AJV_SKIP }, () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, D]).status, 0);
   const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const r = run(record);
@@ -31,7 +32,7 @@ test('見本の決定の記録は、食い違いも引用にない行もなく�
   assert.deepEqual(JSON.parse(r.stdout), { problems: [], uncovered: [] });
 });
 
-test('--tmp を渡すと、新規のルールの文書の強さの語を持つ行が、記録の引用にないときに終了コード 1', () => {
+test('--tmp を渡すと、新規のルールの文書の強さの語を持つ行が、記録の引用にないときに終了コード 1', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'p2'));
   fs.mkdirSync(path.join(project, 'docs'), { recursive: true });
   for (const f of ['button', 'color']) fs.copyFileSync(path.join(here, 'sample', `${f}.md`), path.join(project, 'docs', `${f}.md`));
@@ -50,7 +51,7 @@ test('--tmp を渡すと、新規のルールの文書の強さの語を持つ�
   assert.match(r.stderr, /^理由: .*記録にない行 .*\nユーザーが次にすること: .+/);
 });
 
-test('記録の食い違いは、終了コード 1 と中止の 2 行で、引数の誤りと読めない記録は 2', () => {
+test('記録の食い違いは、終了コード 1 と中止の 2 行で、引数の誤りと読めない記録は 2', { skip: AJV_SKIP }, () => {
   const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const broken = path.join(D, 'broken.json');
   fs.writeFileSync(broken, fs.readFileSync(record, 'utf8').replace('"重さ": "直す"', '"重さ": "大切"'));

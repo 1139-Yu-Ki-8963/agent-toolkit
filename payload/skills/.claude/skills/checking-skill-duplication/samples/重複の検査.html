@@ -169,6 +169,11 @@ a {
 }
 
 .so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
   font-family: var(--so-mono);
   font-size: 13px;
   line-height: 1.5;
@@ -180,7 +185,7 @@ a {
 .so-table {
   border-collapse: collapse;
   font-size: 14px;
-  border: 1px solid var(--so-line);
+  border: 0;
 }
 
 .so-table th {
@@ -190,6 +195,7 @@ a {
   background: var(--so-th);
   padding: 8px 12px;
   text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
 }
 
 td {
@@ -208,15 +214,28 @@ td {
   padding: 8px 12px;
   border-radius: var(--so-radius-sm);
   color: var(--so-fg);
-  background: var(--so-surface);
-  border: 1px solid var(--so-line);
   text-decoration: none;
 }
 
-.so-nav a.on {
+.so-nav a:hover, .so-nav a.on {
   color: var(--so-accent);
   background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
   font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
 }
 
 main{max-width:1200px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg) var(--so-space-3xl)}h1{margin:0 0 var(--so-space-xs)}h2{margin:var(--so-space-3xl) 0 var(--so-space-sm);border-bottom:1px solid var(--so-line);padding-bottom:var(--so-space-xs)}.mute{color:var(--so-sub);font-size:var(--so-text-caption);line-height:var(--so-leading-caption)}
