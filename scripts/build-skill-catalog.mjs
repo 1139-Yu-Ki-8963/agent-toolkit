@@ -527,13 +527,15 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-ch span{font-size:14px;font-weight:400;color:var(--sub)}
 .lg-item{background:#E9EDF4;border-radius:18px}
 .lg-item.on{background:#DCE6FA}
-.lg-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;width:100%;padding:24px 28px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:18px;cursor:pointer}
+.lg-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;width:100%;box-sizing:border-box;padding:24px 28px;color:var(--ink);border-radius:18px;cursor:pointer;user-select:text;-webkit-user-select:text}
+.lg-nm,.lg-ln{cursor:text}
+.rp-i,.rp-i *,button[data-out],button[data-out] *,.pvi,.pvi *{user-select:text;-webkit-user-select:text}
 .lg-item:not(.on) .lg-row:hover{background:#DFE5EF}
 .lg-tx{display:flex;flex-direction:column;gap:8px;min-width:0}
 .lg-nm{font-size:18px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
 .lg-ln{font-size:15px;line-height:1.95;color:var(--sub)}
 .lg-item.on .lg-ln{color:var(--mid)}
-.lg-end{flex:none;display:flex;align-items:center;gap:12px;margin-top:2px}
+.lg-end{flex:none;display:flex;align-items:center;gap:12px;margin-top:2px;padding:0;font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .lg-n{padding:4px 12px;font-size:13px;line-height:1.5;color:var(--mid);white-space:nowrap;background:#D3DAE6;border-radius:999px}
 .lg-item.on .lg-n{background:#FFFFFF}
 .lg-cv{flex:none;color:var(--sub);transition:transform .15s}
@@ -866,6 +868,11 @@ function openSolo(id) {
   document.getElementById("close").focus();
 }
 var sel = null, selT = null, listRows = [];
+// 工程の欄の物の行、出力のカードと札、見本の一覧の行は、中の文字を選んでコピーできる。文字を選び終えたときの押下では、そのボタンの動きを止める
+document.addEventListener("click", function (e) {
+  var sl = window.getSelection(), b = e.target.closest ? e.target.closest(".rp-i, button[data-out], .pvi") : null;
+  if (b && sl && !sl.isCollapsed && b.contains(sl.anchorNode)) { e.stopPropagation(); e.preventDefault(); }
+}, true);
 function goalHit(g, q) {
   if (!q) return true;
   return (g.name + "\\n" + g.line).toLowerCase().indexOf(q) >= 0 || names(g).some(function (p) { return (p[0] || "").toLowerCase().indexOf(q) >= 0 || (p[1] || "").toLowerCase().indexOf(q) >= 0; });
@@ -909,11 +916,11 @@ function goalDetail(di, gi) {
 // 目的の行を押すと、その行を開く。開いている行を押すと、閉じる。開く行は 1 つ
 function selectGoal(di, gi) {
   var same = !!sel && sel[0] === di && sel[1] === gi, top0 = 0;
-  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) top0 = r.b.getBoundingClientRect().top; });
+  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) top0 = r.row.getBoundingClientRect().top; });
   sel = same ? null : [di, gi];
   renderGoals();
   // 上の行が閉じても、押した行が画面の同じ高さに残るように、ページを送る
-  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) { r.b.focus({ preventScroll: true }); window.scrollBy(0, r.b.getBoundingClientRect().top - top0); } });
+  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) { r.b.focus({ preventScroll: true }); window.scrollBy(0, r.row.getBoundingClientRect().top - top0); } });
 }
 // 左の紺の列(対象)と、右の 1 列(対象ごとの目的の行)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
 function renderGoals(focusT) {
@@ -966,13 +973,15 @@ function renderGoals(focusT) {
     var grp = el("section", "lg-grp"), ch = el("h2", "lg-ch"); ch.appendChild(document.createTextNode(d.name)); ch.appendChild(el("span", null, d.line)); grp.appendChild(ch);
     rows.forEach(function (gi) {
       var g = d.goals[gi], on = !!sel && sel[0] === di && sel[1] === gi, item = el("div", "lg-item" + (on ? " on" : ""));
-      var b = el("button", "lg-row"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), end = el("span", "lg-end"), s = g.steps.filter(function (x) { return !x.human; }).length;
-      b.type = "button"; b.setAttribute("aria-expanded", String(on));
-      markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line)); b.appendChild(tx);
-      end.appendChild(el("span", "lg-n", [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・")));
-      end.insertAdjacentHTML("beforeend", CHEV); b.appendChild(end);
-      b.addEventListener("click", function () { selectGoal(di, gi); });
-      listRows.push({ b: b, di: di, gi: gi }); item.appendChild(b);
+      var row = el("div", "lg-row"), b = el("button", "lg-end"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
+      var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
+      b.type = "button"; b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", g.name + "、" + cnt);
+      markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line)); row.appendChild(tx);
+      b.appendChild(el("span", "lg-n", cnt));
+      b.insertAdjacentHTML("beforeend", CHEV); row.appendChild(b);
+      // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開閉しない
+      row.addEventListener("click", function (e) { var sl = window.getSelection(); if (!e.target.closest("button") && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; selectGoal(di, gi); });
+      listRows.push({ b: b, row: row, di: di, gi: gi }); item.appendChild(row);
       if (on) item.appendChild(goalDetail(di, gi));
       grp.appendChild(item);
     });
