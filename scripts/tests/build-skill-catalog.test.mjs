@@ -12,6 +12,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const script = path.join(root, "scripts/build-skill-catalog.mjs");
 const dataDir = path.join(root, "catalog/データ");
 
+// 分野は、目的を小見出し subs の中か goals に持つ
+const goalsOf = (d) => d.subs ? d.subs.flatMap((s) => s.goals) : d.goals;
+
 function checkWith(edit, file = "スキルの関連.json") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catalog-data-"));
   for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
@@ -65,7 +68,7 @@ test("流れの外から受け取るのに、つながる目的を挙げてい�
   for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
   const p = path.join(dir, "目的.json");
   const j = JSON.parse(fs.readFileSync(p, "utf8"));
-  for (const d of j.domains) for (const g of d.goals) if (g.name === "E2E テストを流す") delete g.after;
+  for (const d of j.domains) for (const g of goalsOf(d)) if (g.name === "E2E テストを流す") delete g.after;
   fs.writeFileSync(p, JSON.stringify(j));
   const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, CATALOG_DATA_DIR: dir }, encoding: "utf8" });
   fs.rmSync(dir, { recursive: true, force: true });
@@ -74,7 +77,7 @@ test("流れの外から受け取るのに、つながる目的を挙げてい�
 });
 
 test("流れのスキルの出力にない名前を finals に持つ目的を止める", () => {
-  const r = checkWith((j) => { j.domains[0].goals.find((g) => g.name === "E2E テストを流す").finals = ["ない出力の名前"]; }, "目的.json");
+  const r = checkWith((j) => { goalsOf(j.domains[0]).find((g) => g.name === "E2E テストを流す").finals = ["ない出力の名前"]; }, "目的.json");
   assert.equal(r.code, 1);
   assert.match(r.out, /finals の/);
 });
@@ -153,12 +156,18 @@ test("「HTML で保存」で作る HTML が、部品の CSS と JS を持つ", 
 });
 
 test("目的の流れに、物.json の自作でない物(公式、本体)を置ける", () => {
-  const r = checkWith((j) => { j.domains[0].goals.find((g) => g.name === "コミットと PR を作る").flow = ["commit-commands"]; }, "目的.json");
+  const r = checkWith((j) => { goalsOf(j.domains[0]).find((g) => g.name === "コミットと PR を作る").flow = ["commit-commands"]; }, "目的.json");
   assert.equal(r.code, 0, r.out);
 });
 
 test("目的の流れの名前が、folders にも物.json の自作でない物にもないときは止める", () => {
-  const r = checkWith((j) => { j.domains[0].goals.find((g) => g.name === "コミットと PR を作る").flow = ["ない物の名前"]; }, "目的.json");
+  const r = checkWith((j) => { goalsOf(j.domains[0]).find((g) => g.name === "コミットと PR を作る").flow = ["ない物の名前"]; }, "目的.json");
   assert.equal(r.code, 1);
   assert.match(r.out, /物.json の自作でない物にもありません/);
+});
+
+test("小見出しを持つ分野に、小見出しに入っていない目的 goals があるときは止める", () => {
+  const r = checkWith((j) => { j.domains[0].goals = [{ name: "入っていない目的", line: "", folder: "skills", flow: [], rules: [] }]; }, "目的.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /小見出しに入っていない目的 goals の両方/);
 });

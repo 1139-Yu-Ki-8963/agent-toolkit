@@ -314,10 +314,18 @@ const compact = (names) => {
   return out;
 };
 const shownSkills = new Set(), shownRules = new Set();
-const allGoals = goalsConf.domains.flatMap((d) => d.goals);
+// 分野は、小見出し(subs)の配列か、目的(goals)の配列のどちらかを持つ。小見出しを持つ分野の目的は、小見出しの順に 1 列にして、各目的に小見出しの番号 sub を付ける
+goalsConf.domains.forEach((d) => {
+  if (d.subs && d.goals) errors.push(`目的.json の分野「${d.name}」が、小見出し subs と、小見出しに入っていない目的 goals の両方を持っています。`);
+  if (!d.subs && !d.goals) errors.push(`目的.json の分野「${d.name}」が、小見出し subs も目的 goals も持っていません。`);
+  if (d.goals && d.goals.length >= 4) errors.push(`目的.json の分野「${d.name}」は目的が ${d.goals.length} 件あります。目的が 4 件以上の分野は、小見出し subs に分けてください。`);
+  (d.subs || []).forEach((sb) => { if (!sb.name || !(sb.goals || []).length) errors.push(`目的.json の分野「${d.name}」の小見出し「${sb.name || ""}」が、名前か目的を持っていません。`); });
+});
+const domainGoals = (d) => d.subs ? d.subs.flatMap((sb, i) => (sb.goals || []).map((g) => ({ ...g, sub: i }))) : (d.goals || []);
+const allGoals = goalsConf.domains.flatMap(domainGoals);
 // 自作でない物(本体、公式、補助)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
-const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals.map((g) => {
+const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, note: d.note || "", subs: (d.subs || []).map((sb) => ({ name: sb.name, line: sb.line || "" })), goals: domainGoals(d).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
@@ -373,7 +381,7 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
   const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
-  return { name: g.name, line: g.line, after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
+  return { name: g.name, sub: g.sub, line: g.line, after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
 }) }));
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
@@ -445,6 +453,15 @@ h1{margin:0;font-size:32px;line-height:1.3}
 #status{margin:0;font-size:14px;font-weight:700}
 section{display:flex;flex-direction:column;gap:16px}
 h2{margin:0;font-size:20px;line-height:1.4}
+.dh{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:16px;row-gap:4px}
+.dnote{font-size:13px;line-height:1.6;color:var(--sub)}
+.subs{display:flex;flex-direction:column}
+.subrow{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;padding:20px 0;border-top:1px solid #D1D5DB}
+.subrow:first-child{border-top:0;padding-top:4px}
+.subhead{display:flex;flex-direction:column;gap:4px}
+.subhead .sn{font-size:15px;font-weight:700;line-height:1.5}
+.subhead .sl{font-size:12px;line-height:1.6;color:#4B5563}
+@media (max-width:860px){.subrow{grid-template-columns:minmax(0,1fr);gap:12px}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
 .card{height:140px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:12px;cursor:pointer;min-width:0}
 .card:hover{border-color:var(--ac)}
@@ -760,7 +777,8 @@ function renderGoals() {
   var root = document.getElementById("domains"); root.textContent = "";
   root.style.display = "flex"; root.style.flexDirection = "column"; root.style.gap = "40px";
   D.forEach(function (d, di) {
-    var grid = el("div", "grid"), n = 0;
+    var grids = [], n = 0, sub = (d.subs || []).length;
+    for (var k = 0; k < Math.max(sub, 1); k++) grids.push(el("div", "grid"));
     d.goals.forEach(function (g, gi) {
       var line = counts(g, false);
       if (q) {
@@ -775,11 +793,24 @@ function renderGoals() {
       var b = el("button", "card"); b.type = "button";
       b.appendChild(el("span", "nm", g.name)); b.appendChild(el("span", "ln", g.line)); b.appendChild(el("span", "ct", line));
       b.addEventListener("click", function () { lastCard = b; open(di, gi); });
-      grid.appendChild(b); n++;
+      grids[sub ? g.sub : 0].appendChild(b); n++;
     });
     total += n;
     if (!n) return;
-    var sec = el("section"); sec.appendChild(el("h2", null, d.name)); sec.appendChild(grid); root.appendChild(sec);
+    var sec = el("section"), head = el("div", "dh");
+    head.appendChild(el("h2", null, d.name)); if (sub && d.note) head.appendChild(el("span", "dnote", d.note));
+    sec.appendChild(head);
+    if (sub) {
+      var list = el("div", "subs");
+      d.subs.forEach(function (sb, k) {
+        if (!grids[k].children.length) return;
+        var row = el("div", "subrow"), sh = el("div", "subhead");
+        sh.appendChild(el("span", "sn", sb.name)); if (sb.line) sh.appendChild(el("span", "sl", sb.line));
+        row.appendChild(sh); row.appendChild(grids[k]); list.appendChild(row);
+      });
+      sec.appendChild(list);
+    } else sec.appendChild(grids[0]);
+    root.appendChild(sec);
   });
   var st = document.getElementById("status"); st.hidden = !q;
   st.textContent = total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
