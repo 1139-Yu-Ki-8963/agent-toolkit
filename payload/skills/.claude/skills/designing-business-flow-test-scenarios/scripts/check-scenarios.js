@@ -30,6 +30,7 @@ function validateScenarios(obj, root) {
     if (!cache.has(full)) {
       let text = null;
       try { text = fs.readFileSync(full, 'utf8'); } catch { text = null; }
+      // 行の数は、末尾の改行の分を 1 行に数えないため、末尾が改行のときは 1 を引く。
       cache.set(full, text === null ? null : { lines: text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0), headings: headingNames(text) });
     }
     return cache.get(full);

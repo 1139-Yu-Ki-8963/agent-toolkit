@@ -57,6 +57,7 @@ if (business.length > 0) {
     try { isDir = fs.statSync(path.resolve(work, first)).isDirectory(); } catch { /* 無いパスは、末尾の区切りで決める */ }
     finalOutput = isDir ? first : path.dirname(first);
   }
+  // 出力先のフォルダの末尾のスラッシュと円記号を除き、「出力先/」と「出力先」を同じフォルダとして扱うため、末尾の区切りを置き換える。
   finalOutput = finalOutput.replace(/[\/\\¥]+$/, '') || '.';
 }
 const out = {

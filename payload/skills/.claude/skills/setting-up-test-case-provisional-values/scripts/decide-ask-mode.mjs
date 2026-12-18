@@ -15,6 +15,7 @@ const pos = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--仮') {
     const v = args[++i] || '';
+    // --仮 の値が、番号のコンマ区切り以外(空、記号、小数)のときに止めるため、数字とコンマだけを通す。
     if (!/^[0-9]+(,[0-9]+)*$/.test(v)) fail('--仮 の値が、番号をコンマで区切った並びでない', '--仮 1,3,5 の形で渡す', 2);
     only = new Set(v.split(',').map(Number));
   } else pos.push(args[i]);
@@ -29,6 +30,7 @@ if (only) {
   const have = new Set(all.map((m) => m['仮の番号']));
   for (const n of only) if (!have.has(n)) fail(`聞く仮の番号 ${n} が、材料の一覧にない`, '直したい点の仮の番号を、材料の一覧の仮の番号から選び直す', 2);
 }
+// 仮の番号の小さい順に並べるため、数の差で並べ替える。
 const materials = (only ? all.filter((m) => only.has(m['仮の番号'])) : all).slice().sort((a, b) => a['仮の番号'] - b['仮の番号']);
 
 const n = materials.length;

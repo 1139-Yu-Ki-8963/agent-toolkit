@@ -179,6 +179,7 @@ function main() {
     const old = prevMissing.get(name);
     const number = old ? Number(old['指摘'].slice(3)) : nextFinding++;
     const oldF = prevFindings.get(number);
+    // 業務の名前を、ファイルのパスの最後の名前から拡張子を除いて取るため、ディレクトリの部分と拡張子を置き換える。
     const base = String(file).replace(/^.*\//, '').replace(/\.[^.]+$/, '');
     const f = oldF || { 場所: file, ファイル: file, 行: 1, 問題: `${file} に見出しがなく、業務の名前を取れない。`, 直し方の案: `${file} の最初の行に、「# <業務の名前>の業務フロー」の見出しを足す。`, 確かめる相手: '業務の資料を書いた人', 影響: `業務の名前に、ファイル名の「${base}」を使っているので、シナリオの HTML の業務の塊の名前が実際の業務の名前と違う。` };
     findings.set(number, { 番号: number, 種類: '欠落', 場所: f['場所'], ファイル: f['ファイル'], 行: f['行'], 問題: f['問題'], 直し方の案: f['直し方の案'], 確かめる相手: f['確かめる相手'], 影響: f['影響'] });

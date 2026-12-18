@@ -15,16 +15,20 @@
 const fs = require('fs');
 const path = require('path');
 
+// 見出しの先頭の「1.」「2.3」のような通し番号を、業務の名前に入れないため、番号と区切りを正規表現で除く。
 const NUM = /^\d+(?:\.\d+)*[.\s　]+/;
 const stripNum = (s) => String(s).replace(NUM, '').trim();
+// 見出しの名前から「〜の業務フロー」「〜の業務」の語尾を除いた業務の名前を取るため、語尾を正規表現で分ける。
 const BUSINESS_HEAD = /^(.+?)の?(?:業務フロー|業務の流れ|業務)$/;
 const TAIL = /(?:の業務フロー|の業務の流れ|の業務|の状態の移り変わり|の状態遷移|のフロー|の流れ|のユースケース|のシーケンス)$/;
+// 見出しの名前から「〜のドメイン」の語尾を除いたドメインの名前を取るため、語尾を正規表現で分ける。
 const DOMAIN_HEAD = /^(.+?)の?ドメイン$/;
 
 function headingsOf(text) {
   const out = [];
   let fence = '';
   text.split(/\r?\n/).forEach((l, i) => {
+    // コードブロックの中の「#」を見出しに数えないため、囲みの記号の行を見つけて、囲みの中の行を飛ばす。
     const f = l.match(/^(`{3,}|~{3,})/);
     if (f) { fence = fence === f[1][0] ? '' : (fence || f[1][0]); return; }
     if (fence) return;

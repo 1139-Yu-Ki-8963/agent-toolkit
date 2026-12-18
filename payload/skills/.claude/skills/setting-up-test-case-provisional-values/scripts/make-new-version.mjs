@@ -29,6 +29,7 @@ if (!Array.isArray(rows)) stop(1, 'テストケースの JSON に 節.仮に決�
 
 let replaced = 0;
 const TAIL = '(テストのために決めた値)';
+// 仮-1 が仮-10 の先頭に当たらないように、番号の直後が数字でないときだけ当てる。
 const wordOf = (n) => new RegExp(`仮-${n}(?!\\d)`, 'g');
 const replaceWord = (text, d) => {
   if (typeof text !== 'string') return text;
@@ -65,6 +66,7 @@ for (const d of decided) {
 // 新しい版の番号: 同じ工程の「テストケース-<工程>-仮を決めた版-<番号>.json」の最大の番号の次にし、なければ 1 にする。
 // 元のテストケースの JSON の名前(番号なし、結果入り)は、designing-black-box-test-cases が使う名前なので数えない。
 const stage = data['工程'];
+// 工程の名前に正規表現の記号があっても、字そのものとして当てるため、記号の前に逆スラッシュを付ける。
 const own = new RegExp(`^テストケース-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-仮を決めた版-(\\d+)\\.json$`);
 const outBase = outDir.replace(/\/$/, '');
 let max = 0;

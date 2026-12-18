@@ -30,6 +30,7 @@ if (kind === '見出しの分け方') {
   for (const line of fs.readFileSync(tocFile, 'utf8').split('\n')) {
     if (line.startsWith('# ')) { cur = line.slice(2).split('\t')[0]; continue; }
     const c = line.split('\t');
+    // 目次の行のうち、1 列目が「<開始>-<終了>」の行だけを見出しの行として読み、ファイルの行(「# 」で始まる行)と区別する。
     if (c.length >= 3 && /^\d+-\d+$/.test(c[0])) toc.push(`${cur}\u0000${c[0]}\u0000${c[2]}`);
   }
   const seen = new Set();

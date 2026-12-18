@@ -85,6 +85,7 @@ export function usesProvisional(tc, n) {
     if (typeof step['手順'] === 'string') texts.push(step['手順']);
     if (typeof step['期待結果'] === 'string') texts.push(step['期待結果']);
   }
+  // 仮-1 が仮-10 に当たらないように、番号の直後が数字でないときだけ当てる。
   const re = new RegExp(`仮-${n}(?![0-9])`);
   return texts.some((t) => re.test(t));
 }
@@ -135,6 +136,7 @@ export function checkFileShape(shapeName, jsonPath) {
 // 仮 n の値が入る文: 仮 n を使うテストケースのうち ID の最も小さいものから順に、前提条件、準備、手順、期待結果の順で、最初に見つかった「仮-<n>」を含む文。
 // 文がなく、開始する画面の URL が空で仮の番号に n があるときは、値が URL に入る旨。どちらもないときは、値が文に入らない旨
 export function valueSentence(json, n) {
+  // 仮-1 が仮-10 に当たらないように、番号の直後が数字でないときだけ当てる。
   const re = new RegExp(`仮-${n}(?![0-9])`);
   const tcs = usingTestCases(json, n);
   for (const tc of tcs) {

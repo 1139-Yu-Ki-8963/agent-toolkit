@@ -18,6 +18,7 @@ if (!draftDir || !outDir || process.argv.length !== 4) {
 }
 const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const p = path.join(dir, e.name);
+  // 書く中身のフォルダの下のすべてのファイルを、OS に依らず「/」区切りの相対パスにして比べるため、区切りを置き換える。
   return e.isDirectory() ? walk(p, base) : [path.relative(base, p).split(path.sep).join('/')];
 });
 let drafts;

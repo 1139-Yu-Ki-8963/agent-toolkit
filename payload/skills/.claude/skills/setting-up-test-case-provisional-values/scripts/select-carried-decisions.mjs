@@ -42,6 +42,7 @@ if (recordPath) {
       continue;
     }
     const hash = contentHash(json, n);
+    // 同じ中身のハッシュの記録が 2 件以上あるときは、番号が最も大きい記録を使うため、番号の降順に並べる。
     const match = recs.filter((r) => r['中身のハッシュ'] === hash).sort((a, b) => (a['番号'] < b['番号'] ? 1 : -1))[0];
     if (match) {
       usable.push({ '仮の番号': n, '決めた値': match['決めた値'], '決めた人': match['決めた人'], '決めた日': match['決めた日'] });

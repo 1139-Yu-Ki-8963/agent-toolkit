@@ -168,6 +168,7 @@ function page(J, S, N, st, scs, name) {
     + '<div class="sfoot">' + item('record', '記録', null, 'quiet') + item('guide', '読み方', null, 'quiet') + '</div></div></nav>';
 
   const summary = { stage: S, scenarios: scs.length, main: nMain, exception: nExc, sections: { 網羅: cover.length, 仮に決めた点: tmpRows.length, 足りない箇所: gapRows.length, 業務の資料への指摘: fRows.length, '読んだ範囲-ファイル': rd.ファイル.length, '読んだ範囲-候補': rd.候補.length, 見出しの分け方: splits.length }, ids: scs.map((x) => x.ID), steps: scs.map((x) => x.流れ.length), pages: ['state', 'scn', 'cover', 'tmp', 'gaps', 'findings', 'read', 'record', 'guide'] };
+  // HTML の script の中に JSON を埋めるとき、「<」が閉じタグに読まれないように、「<」を文字の表記に置き換える。
   const data = JSON.stringify(J).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(name) + 'のシナリオ(' + esc(S) + ')</title>\n<style>\n' + STYLE + '\n</style></head><body>\n<div class="layout">\n' + side + '\n<main class="page">\n' + band + '\n'
     + [statePage, scnPage, coverPage, tmpPage, gapsPage, findingsPage, readPage, recordPage, guidePage].join('\n')

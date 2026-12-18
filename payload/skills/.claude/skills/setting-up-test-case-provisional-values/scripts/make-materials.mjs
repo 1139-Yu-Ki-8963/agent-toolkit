@@ -18,6 +18,7 @@ const carriedNums = new Set((carried['使える決定'] || []).map((d) => d['仮
 
 const materials = provisionalRows(json)
   .filter((r) => !isDecided(r) && !carriedNums.has(r['番号']))
+  // 仮の番号の小さい順に並べるため、数の差で並べ替える。
   .sort((a, b) => a['番号'] - b['番号'])
   .map((r) => ({
     '仮の番号': r['番号'],
