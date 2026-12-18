@@ -61,6 +61,7 @@ if (prevName) {
   const c = compare(path.join(outRoot, prevName, '検査の指摘.sarif.json'), curPath);
   for (const f of c.指摘) { if (f.状態 === 'なくなった') gone.push(f.指紋); else states.set(f.指紋, f.状態); }
 }
+const HEAD = '変わったかもしれない見出し';
 const total = KINDS.reduce((n, k) => n + raw.件数[k], 0);
 const iso = `${stamp.slice(0, 10)}T${stamp.slice(11, 13)}:${stamp.slice(13, 15)}:${stamp.slice(15, 17)}`;
 const result = {
@@ -69,12 +70,11 @@ const result = {
   検査した日時: iso,
   合否: total === 0 ? '合格' : '不合格',
   件数: raw.件数,
-  指摘: sorted.map((f) => ({ 識別: f.識別, 番号: f.番号, 指紋: fpOf(f), 種類: f.種類, 工程: f.工程, キー: f.キー, 相手のキー: f.相手のキー, 文書: f.文書, 行: f.行, 引用: f.引用, 今の文書にある: f.今の文書にある, 前の回と比べた状態: states.get(fpOf(f)) ?? '新しく出た', ...(f.種類 === '変わったかもしれない' ? { つながっていた相手のキー: f.つながっていた相手のキー } : {}) })),
+  指摘: sorted.map((f) => ({ 識別: f.識別, 番号: f.番号, 指紋: fpOf(f), 種類: f.種類, 工程: f.工程, キー: f.キー, 相手のキー: f.相手のキー, 文書: f.文書, 行: f.行, 引用: f.引用, 今の文書にある: f.今の文書にある, 前の回と比べた状態: states.get(fpOf(f)) ?? '新しく出た', ...(f.種類 === '変わったかもしれない' ? { つながっていた相手のキー: f.つながっていた相手のキー } : {}), ...(f.種類 === HEAD ? { 見出しの道筋: f.見出しの道筋, 古いキー: f.古いキー, 新しいキー: f.新しいキー, つながっていた相手のキー: f.つながっていた相手のキー } : {}) })),
   工程の間のつながりの表: raw.工程の間のつながりの表,
   影響の範囲: raw.影響の範囲,
   承認済みの下流なし: raw.承認済みの下流なし,
   承認済みの上流なし: raw.承認済みの上流なし,
-  変わったかもしれない見出し: raw.変わったかもしれない見出し,
   前の回との違い: { 前の回の検査: prevName, なくなった指紋: gone.sort() },
 };
 
@@ -106,11 +106,10 @@ td, th { overflow-wrap:anywhere; vertical-align:top; }
 <main>
 <h1>台帳の検査の報告</h1>
 <p class="so-sub">検査した日時: ${esc(iso)}。台帳のフォルダ: ${esc(raw.台帳のフォルダ)}。前の回の検査: ${esc(prevName ?? 'なし')}。</p>
-${section('合否', `<p><span class="so-tag ${total === 0 ? 'so-tag-ok' : 'so-tag-fix'}">${result.合否}</span> 孤立、下流に無い、上流に無い、ずれ、変わったかもしれないの合計が ${total} 件です。</p>${rows(['指摘の種類', '件数'], KINDS.map((k) => [k, `${raw.件数[k]} 件`]))}`)}
+${section('合否', `<p><span class="so-tag ${total === 0 ? 'so-tag-ok' : 'so-tag-fix'}">${result.合否}</span> ${KINDS.join('、')}の合計が ${total} 件です。</p>${rows(['指摘の種類', '件数'], KINDS.map((k) => [k, `${raw.件数[k]} 件`]))}`)}
 ${section('工程の間のつながりの表', raw.工程の間のつながりの表.length ? rows(['要件のキー', '文書と行', '基本設計のキー', '詳細設計のキー', '届いた先'], raw.工程の間のつながりの表.map((r) => [r.要件のキー, `${r.文書}:${r.行}`, keyList(r.基本設計のキー), keyList(r.詳細設計のキー), r.届いた先])) : none)}
-${KINDS.map((k) => section(`${k}(${raw.件数[k]} 件)`, sorted.some((f) => f.種類 === k) ? rows(['番号', '工程', 'キー', '相手のキー', '文書と行', '記載の文', '前の回と比べた状態'], result.指摘.filter((f) => f.種類 === k).map((f) => [f.番号, f.工程, f.キー, `${f.相手のキー ?? 'なし'}${f.つながっていた相手のキー?.length ? `(つながっていた相手: ${f.つながっていた相手のキー.join('、')})` : ''}`, `${f.文書}:${f.行}`, textOf(f.キー), f.前の回と比べた状態])) : none)).join('\n')}
+${KINDS.map((k) => section(`${k}(${raw.件数[k]} 件)`, sorted.some((f) => f.種類 === k) ? (k === HEAD ? rows(['番号', '工程', '文書と見出しの道筋', '古いキー', '新しいキー', 'つながっていた相手のキー', '前の回と比べた状態'], result.指摘.filter((f) => f.種類 === k).map((f) => [f.番号, f.工程, `${f.文書} > ${f.見出しの道筋}`, keyList(f.古いキー), keyList(f.新しいキー), keyList(f.つながっていた相手のキー), f.前の回と比べた状態])) : rows(['番号', '工程', 'キー', '相手のキー', '文書と行', '記載の文', '前の回と比べた状態'], result.指摘.filter((f) => f.種類 === k).map((f) => [f.番号, f.工程, f.キー, `${f.相手のキー ?? 'なし'}${f.つながっていた相手のキー?.length ? `(つながっていた相手: ${f.つながっていた相手のキー.join('、')})` : ''}`, `${f.文書}:${f.行}`, textOf(f.キー), f.前の回と比べた状態]))) : none)).join('\n')}
 ${section('影響の範囲', raw.影響の範囲.length ? rows(['ずれた記載か、変わったかもしれない記載の古いキー', '工程', '下流へたどれる記載のキー'], raw.影響の範囲.map((r) => [r.もとのキー, r.工程, keyList(r.下流のキー)])) : none)}
-${section('変わったかもしれない見出し', raw.変わったかもしれない見出し.length ? rows(['番号', '工程', '文書', '見出しの道筋', '古いキー', '新しいキー'], raw.変わったかもしれない見出し.map((h) => [h.番号, h.工程, h.文書, h.見出しの道筋, keyList(h.古いキー), keyList(h.新しいキー)])) : none)}
 ${section('承認済みの下流なし', `<p>${esc(keyList(raw.承認済みの下流なし))}</p>`)}
 ${section('承認済みの上流なし', `<p>${esc(keyList(raw.承認済みの上流なし))}</p>`)}
 ${section('前の回との違い', `<p>前の回の検査: ${esc(prevName ?? 'なし')}。今回の指摘のうち、新しく出た ${result.指摘.filter((f) => f.前の回と比べた状態 === '新しく出た').length} 件、変わらない ${result.指摘.filter((f) => f.前の回と比べた状態 === '変わらない').length} 件、変わった ${result.指摘.filter((f) => f.前の回と比べた状態 === '変わった').length} 件。前の回にあって今回なくなった指摘は ${gone.length} 件です。</p>`)}

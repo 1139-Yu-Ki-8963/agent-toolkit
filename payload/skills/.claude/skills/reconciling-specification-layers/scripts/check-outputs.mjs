@@ -23,6 +23,11 @@ const total = KINDS.reduce((n, k) => n + result.件数[k], 0);
 for (const k of KINDS) if (result.指摘.filter((f) => f.種類 === k).length !== result.件数[k]) problems.push(`件数の ${k} が指摘の一覧と合わない`);
 if ((total === 0) !== (result.合否 === '合格')) problems.push('合否が件数の合計と合わない');
 if (sarif.runs[0].results.length !== result.指摘.length) problems.push('SARIF の指摘の件数が検査の結果と合わない');
+// 種類が「変わったかもしれない見出し」の指摘は、見出しの道筋、古いキー、新しいキー、つながっていた相手のキーを持ち、古いキーと新しいキーが 1 件以上ある(形のファイルは、欄の有無を条件にした必須を持てないので、ここで確かめる)
+for (const f of result.指摘.filter((x) => x.種類 === '変わったかもしれない見出し')) {
+  if (typeof f.見出しの道筋 !== 'string' || !Array.isArray(f.古いキー) || !Array.isArray(f.新しいキー) || !Array.isArray(f.つながっていた相手のキー)) problems.push(`変わったかもしれない見出しの指摘 ${f.番号} が、見出しの道筋、古いキー、新しいキー、つながっていた相手のキーを持たない`);
+  else if (f.古いキー.length === 0 || f.新しいキー.length === 0) problems.push(`変わったかもしれない見出しの指摘 ${f.番号} の古いキーか新しいキーが 0 件である`);
+}
 // 同じ記載に 2 つ以上の指摘があると指紋が重なるので、指摘を区別するのは識別とする
 if (new Set(result.指摘.map((f) => f.識別)).size !== result.指摘.length) problems.push('識別が重なる指摘がある');
 const fps = new Set(result.指摘.map((f) => f.指紋));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-layers.mjs が、番号でつながる台帳で指摘を 0 件にし、孤立、下流に無い、上流に無い、ずれ、影響の範囲、台帳との違いを SQL で出し、指紋が今と違う承認と承認の記録にない承認を使わず、DB のファイルを残さず、台帳と設計の文書を書き換えないかを確かめる
+// 目的: check-layers.mjs が、番号でつながる台帳で指摘を 0 件にし、孤立、下流に無い、上流に無い、ずれ、変わったかもしれない、変わったかもしれない見出し(組と同じく、古いキーを指すつながりを孤立に出さず、新しいキーを上流に無いと下流に無いから外し、影響の範囲に下流の記載を出す)、影響の範囲、台帳との違いを SQL で出し、指紋が今と違う承認と承認の記録にない承認を使わず、DB のファイルを残さず、台帳と設計の文書を書き換えないかを確かめる
 // 引数: なし
 // 読むもの: tests/loan-sample/ の文書、tests/ledger-fixture.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,9 +16,8 @@ const withTmp = (fn) => () => { const tmp = mkTmp('check-layers'); try { return 
 
 test('文書が台帳のとおりのとき、4 つの指摘が 0 件で、承認済みの下流なしと要件の到達が出る', { skip: AJV_SKIP }, withTmp((tmp) => {
   const { raw } = inspect(tmp);
-  assert.deepEqual(raw.件数, { 孤立: 0, 下流に無い: 0, 上流に無い: 0, ずれ: 0, 変わったかもしれない: 0 });
+  assert.deepEqual(raw.件数, { 孤立: 0, 下流に無い: 0, 上流に無い: 0, ずれ: 0, 変わったかもしれない: 0, 変わったかもしれない見出し: 0 });
   assert.deepEqual(raw.承認済みの上流なし, []);
-  assert.deepEqual(raw.変わったかもしれない見出し, []);
   assert.equal(raw.承認済みの下流なし.length, 2, '承認済みの下流なしは、番号の無い要件 1 件と B-03');
   assert.ok(raw.承認済みの下流なし.includes('B-03'));
   const r1 = raw.工程の間のつながりの表.find((r) => r.要件のキー === 'R-01');
@@ -91,19 +90,37 @@ test('番号の無い記載の中身を直すと、変わったかもしれな�
   const reach = raw.影響の範囲.find((r) => r.もとのキー === gone);
   assert.ok(reach, '影響の範囲は組の古いキーから始まる');
   assert.ok(reach.下流のキー.length >= 2, '基本設計の記載と、その下の詳細設計の記載');
-  assert.deepEqual(raw.変わったかもしれない見出し, []);
+  assert.equal(raw.件数.変わったかもしれない見出し, 0);
 }));
 
-test('同じ見出しで 2 件が変わったときは、組にせず、変わったかもしれない見出しに出る', { skip: AJV_SKIP }, withTmp((tmp) => {
+test('同じ見出しで 2 件が変わったときは、組にせず見出し 1 件として出て、古いキーを指すつながりは孤立に出ず、新しいキーは上流に無いと下流に無いに出ず、影響の範囲に下流の記載が出る', { skip: AJV_SKIP }, withTmp((tmp) => {
   const { raw } = inspect(tmp, { mutateDocs: (d) => rewrite(path.join(d, '要件/貸出業務.md'), (t) => t.replace('会員証をなくしたときは', '会員証を紛失したときは').replace('退会した会員の', '退会済みの会員の')) });
-  assert.equal(raw.件数.変わったかもしれない, 0);
-  assert.equal(raw.変わったかもしれない見出し.length, 1);
-  const h = raw.変わったかもしれない見出し[0];
-  assert.equal(h.番号, 'H001');
-  assert.equal(h.見出しの道筋, '貸出業務の要件 > 会員の扱い');
-  assert.equal(h.古いキー.length, 2);
-  assert.equal(h.新しいキー.length, 2);
-  assert.ok(kinds(raw, '孤立').length >= 1, '組にしないので、古いキーを指すつながりは孤立に出る');
+  assert.equal(raw.件数.変わったかもしれない, 0, '組にはしない');
+  assert.equal(raw.件数.変わったかもしれない見出し, 1, '見出し 1 つを 1 件に数える');
+  const h = kinds(raw, '変わったかもしれない見出し');
+  assert.equal(h.length, 1);
+  assert.equal(h[0].見出しの道筋, '貸出業務の要件 > 会員の扱い');
+  assert.equal(h[0].古いキー.length, 2);
+  assert.equal(h[0].新しいキー.length, 2);
+  assert.ok(h[0].新しいキー.includes(h[0].キー), 'キーは新しいキーの 1 つ');
+  assert.equal(h[0].相手のキー, null);
+  assert.equal(h[0].つながっていた相手のキー.length, 1, '古いキーを指していたつながりの、もう片方の端');
+  assert.equal(raw.件数.孤立, 0, '見出しの古いキーを指すつながりは孤立に出ない');
+  assert.equal(kinds(raw, '下流に無い').length, 0, '見出しの新しいキーは下流に無いから外す');
+  assert.equal(kinds(raw, '上流に無い').filter((f) => h[0].新しいキー.includes(f.キー)).length, 0, '見出しの新しいキーは上流に無いから外す');
+  const reachKeys = raw.影響の範囲.filter((r) => h[0].古いキー.includes(r.もとのキー));
+  assert.equal(reachKeys.length, 2, '影響の範囲は、見出しの古いキーのそれぞれから始まる');
+  assert.ok(reachKeys.some((r) => r.下流のキー.length >= 1), '古いキーから下流の記載をたどれる');
+  assert.ok(Object.values(raw.件数).reduce((a, b) => a + b, 0) > 0, '合否の件数に数えるので、合計が 0 でない');
+}));
+
+test('見出しの新しいキーが 3 件でも、古いキーが 1 件でも、片方が 0 件でなければ見出し 1 件になる', { skip: AJV_SKIP }, withTmp((tmp) => {
+  const { raw } = inspect(tmp, { mutateDocs: (d) => rewrite(path.join(d, '要件/貸出業務.md'), (t) => t.replace('会員証をなくしたときは', '会員証を紛失したときは').replace('- 退会した会員の貸出の履歴は、1 年たったら消す', '- 退会した会員の貸出の履歴は、1 年たったら消す\n- 会員の氏名は、退会後すぐに消す')) });
+  const h = kinds(raw, '変わったかもしれない見出し');
+  assert.equal(h.length, 1);
+  assert.equal(h[0].古いキー.length, 1);
+  assert.equal(h[0].新しいキー.length, 2);
+  assert.equal(raw.件数.孤立, 0);
 }));
 
 test('番号を持つ記載の中身を変えて台帳を作り直しても、承認し直すまでずれが出続け、承認し直すと消える', { skip: AJV_SKIP }, withTmp((tmp) => {

@@ -26,3 +26,14 @@ test('make-sample.mjs は、毎回同じ見本を書き、samples/ と 1 字も�
     assert.equal(runNode('make-sample.mjs', []).status, 2);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('samples/ の見本は、変わったかもしれない、変わったかもしれない見出し、承認済みの上流なし、ずれを 1 件以上出す', () => {
+  const shown = fs.readFileSync(path.join(SCRIPTS, '..', 'samples', '検査の結果の表示.txt'), 'utf8');
+  for (const name of ['ずれ', '変わったかもしれない', '変わったかもしれない見出し', '承認済みの上流なし']) {
+    const m = shown.match(new RegExp(`^- ${name}: (\\d+) 件$`, 'm'));
+    assert.ok(m && Number(m[1]) >= 1, `${name} が 1 件以上: ${m?.[0]}`);
+  }
+  const html = fs.readFileSync(path.join(SCRIPTS, '..', 'samples', '検査の報告.html'), 'utf8');
+  assert.ok(html.includes('<h2>変わったかもしれない見出し(1 件)</h2>'), '見出しの一覧が HTML にある');
+  assert.ok(/<h2>ずれ\([1-9]\d* 件\)<\/h2>/.test(html), 'ずれの一覧が HTML にある');
+});

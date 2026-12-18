@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-results.mjs が、指摘に指紋と前の回と比べた状態を付けて 3 つのファイルを新しい日時のフォルダに書き、同じ中身なら書き直さず、中身が違うファイルがあるときに終了コード 3 と上書きするパスを出し、前の回の指摘を新しく出た、変わらない、なくなったで比べるかを確かめる
+// 目的: write-results.mjs が、指摘に指紋と前の回と比べた状態を付けて 3 つのファイルを新しい日時のフォルダに書き(変わったかもしれない見出しの指摘も含む)、同じ中身なら書き直さず、中身が違うファイルがあるときに終了コード 3 と上書きするパスを出し、前の回の指摘を新しく出た、変わらない、なくなったで比べるかを確かめる
 // 引数: なし
 // 読むもの: tests/loan-sample/ の文書
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -74,5 +74,31 @@ test('write-results.mjs は、3 つのファイルを書き、合否、件数、
     } finally { fs.rmSync(tmp2, { recursive: true, force: true }); }
     assert.equal(runNode('write-results.mjs', [q]).status, 2);
     assert.equal(runNode('write-results.mjs', [q, out, 'あした']).status, 2);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('write-results.mjs と check-outputs.mjs は、変わったかもしれない見出しを指摘 1 件として、件数、合否、SARIF、HTML に出し、欄がない見出しの指摘は外れにする', { skip: AJV_SKIP }, () => {
+  const tmp = mkTmp('write-results-head');
+  try {
+    const { q } = inspect(tmp, { mutateDocs: (d) => rewrite(path.join(d, '要件/貸出業務.md'), (t) => t.replace('会員証をなくしたときは', '会員証を紛失したときは').replace('退会した会員の', '退会済みの会員の')) });
+    const out = path.join(tmp, '検査');
+    assert.equal(runNode('write-results.mjs', [q, out, '2026-12-18-110000']).status, 0);
+    const dir = path.join(out, '2026-12-18-110000');
+    const j = JSON.parse(fs.readFileSync(path.join(dir, '検査の結果.json'), 'utf8'));
+    assert.equal(j.件数.変わったかもしれない見出し, 1);
+    assert.equal(j.合否, '不合格', '見出しだけの指摘でも不合格');
+    const f = j.指摘.find((x) => x.種類 === '変わったかもしれない見出し');
+    assert.ok(f.見出しの道筋 && f.古いキー.length === 2 && f.新しいキー.length === 2 && f.つながっていた相手のキー.length === 1);
+    assert.equal(f.今の文書にある, true);
+    const sarif = JSON.parse(fs.readFileSync(path.join(dir, '検査の指摘.sarif.json'), 'utf8'));
+    assert.ok(sarif.runs[0].results.some((x) => x.ruleId === '変わったかもしれない見出し'));
+    assert.ok(fs.readFileSync(path.join(dir, '検査の報告.html'), 'utf8').includes('<h2>変わったかもしれない見出し(1 件)</h2>'));
+    assert.equal(runNode('check-outputs.mjs', [dir]).status, 0);
+    // 見出しの指摘から、古いキーの欄を消すと、check-outputs.mjs が外れにする
+    delete f.古いキー;
+    fs.writeFileSync(path.join(dir, '検査の結果.json'), JSON.stringify(j, null, 2));
+    const bad = runNode('check-outputs.mjs', [dir]);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /変わったかもしれない見出しの指摘/);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });

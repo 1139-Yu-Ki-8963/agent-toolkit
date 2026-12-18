@@ -28,7 +28,7 @@ export function makeConfig(docsDir) {
 }
 
 const linkId = (up, down) => sha(`${up}\n${down}`, 16);
-// 番号でつなぎ、人が承認した案(番号の無い記載の組)と、下流に無いの承認を足した、検査が合格する台帳を書く。opts.承認を足さない が true のときは、承認を足さない
+// 番号でつなぎ、人が承認した案(番号の無い記載の組)と、下流に無いの承認を足した、検査が合格する台帳を書く。opts.承認を足さない が true のときは、承認を足さない。opts.上流なしの承認 のキーの一覧は、そのキーを下流に持つ番号のつながりを外し、「上流に無い」の承認(承認した時点の指紋と一緒に)を足す
 export function makeLedger(docsDir, ledgerDir, opts = {}) {
   const config = makeConfig(docsDir);
   const r = extractEntries(config);
@@ -45,6 +45,7 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
   }
   const approvals = [];
   const noDown = [];
+  const noUp = [];
   let n = 0;
   const today = '2026-12-18';
   const approve = (種類, up, down, 出どころ) => approvals.push({ 識別: sha(`${種類}\n${up}\n${down}`, 16), 番号: `A${String(++n).padStart(3, '0')}`, 種類, ...(出どころ ? { 出どころ } : {}), 上流のキー: up, 下流のキー: down, 上流の指紋: fpOf(up), 下流の指紋: down ? fpOf(down) : null, 決めた人: '鈴木', 決めた日: today });
@@ -66,6 +67,12 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
       approve('下流に無い', key, null);
     }
   }
+  // 上流に無いの承認: 上流とのつながりを持たない記載として人が承認した、という記録を足す
+  for (const key of opts.上流なしの承認 ?? []) {
+    for (let i = links.length - 1; i >= 0; i--) if (links[i].下流のキー === key) links.splice(i, 1);
+    noUp.push({ 識別: sha(`上流に無い\n${key}`, 16), 番号: `U${String(noUp.length + 1).padStart(3, '0')}`, 下流のキー: key, 下流の指紋: fpOf(key) });
+    approvals.push({ 識別: sha(`上流に無い\n${key}`, 16), 番号: `A${String(++n).padStart(3, '0')}`, 種類: '上流に無い', 上流のキー: null, 下流のキー: key, 上流の指紋: null, 下流の指紋: fpOf(key), 決めた人: '鈴木', 決めた日: today });
+  }
   // 番号でつないだつながりも、承認の記録に出どころ「番号」の行を持つ(承認した時点の指紋と一緒に)。人が承認した行のあとに並べる
   for (const l of links.filter((x) => x.出どころ === '番号')) approve('つながり', l.上流のキー, l.下流のキー, '番号');
   const ledger = {
@@ -81,7 +88,7 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
   fs.mkdirSync(ledgerDir, { recursive: true });
   const put = (name, v) => fs.writeFileSync(path.join(ledgerDir, name), JSON.stringify(v, null, 2) + '\n');
   put('台帳.json', ledger);
-  put('つながり.json', { 版: '1', つながり: links, 下流に無いと承認したもの: noDown, 上流に無いと承認したもの: [] });
+  put('つながり.json', { 版: '1', つながり: links, 下流に無いと承認したもの: noDown, 上流に無いと承認したもの: noUp });
   put('承認の記録.json', { 版: '1', 承認: approvals });
   put('文書の読み方の設定.json', config);
   return { config, entries: r.記載, links, approvals };
