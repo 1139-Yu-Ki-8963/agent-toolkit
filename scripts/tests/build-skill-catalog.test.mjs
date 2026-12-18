@@ -68,7 +68,8 @@ test("流れの外から受け取るのに、つながる目的を挙げてい�
   for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
   const p = path.join(dir, "目的.json");
   const j = JSON.parse(fs.readFileSync(p, "utf8"));
-  for (const g of goalsOf(j)) if (g.name === "E2E テストを流す") delete g.after;
+  // 目的の名前を 1 つに決めると、その目的の流れが変わったときに、このテストが古くなる。すべての目的の after を消す
+  for (const g of goalsOf(j)) delete g.after;
   fs.writeFileSync(p, JSON.stringify(j));
   const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, CATALOG_DATA_DIR: dir }, encoding: "utf8" });
   fs.rmSync(dir, { recursive: true, force: true });
