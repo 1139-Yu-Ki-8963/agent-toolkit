@@ -1,0 +1,88 @@
+{
+  "title": "承認の記録.json の形",
+  "description": "人が承認したものの記録。追記だけで、前の行を書き換えず、消さない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "承認"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "承認": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "種類",
+          "上流のキー",
+          "下流のキー",
+          "上流の指紋",
+          "下流の指紋",
+          "決めた人",
+          "決めた日"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^A[0-9]{3,}$"
+          },
+          "種類": {
+            "enum": [
+              "つながり",
+              "下流に無い",
+              "引き継ぎ"
+            ]
+          },
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "下流のキー": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "上流の指紋": {
+            "type": "string",
+            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+          },
+          "下流の指紋": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "決めた人": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    }
+  }
+}

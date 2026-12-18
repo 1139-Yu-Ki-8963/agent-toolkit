@@ -1368,6 +1368,18 @@
    "required": true,
    "oneOf": "テストケースの JSON",
    "evidence": "setting-up-test-case-provisional-values/SKILL.md:35 「新しい版のテストケースの JSON | ファイル | `<出力先のフォルダ>/テストケース-<工程>-<番号>.json`」、automating-e2e-test-execution/SKILL.md:114 「テストケースの JSON | 既存のファイル | 必須 | `<テストケースの JSON のパス>`(designing-black-box-test-cases が書く、人が承認した元の JSON。…」"
+  },
+  {
+   "id": "R-115",
+   "from": "generating-specification-ledger",
+   "output": "台帳のフォルダ",
+   "to": "reconciling-specification-layers",
+   "input": "台帳のフォルダ",
+   "path": null,
+   "kind": "受け渡し",
+   "required": false,
+   "oneOf": null,
+   "evidence": "reconciling-specification-layers/SKILL.md:22 「台帳のフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: 作業のフォルダの下の 台帳/ のいちばん新しい日時のフォルダ、step 2-1)」"
   }
  ]
 }

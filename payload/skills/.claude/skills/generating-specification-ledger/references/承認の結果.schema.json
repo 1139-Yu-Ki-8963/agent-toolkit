@@ -1,0 +1,51 @@
+{
+  "title": "承認の結果.json の形",
+  "description": "人の答えの文から作った、候補ごとの答え。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "決めた人",
+    "決めた日",
+    "結果"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "決めた人": {
+      "type": "string",
+      "minLength": 1
+    },
+    "決めた日": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "結果": {
+      "type": "array",
+      "items": {
+        "title": "答えの 1 件",
+        "description": "候補 1 件の答え",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "候補の番号",
+          "答え"
+        ],
+        "properties": {
+          "候補の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "答え": {
+            "enum": [
+              "承認",
+              "承認しない",
+              "今は決めない"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

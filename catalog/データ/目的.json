@@ -22,6 +22,17 @@
               ],
               "rules": [],
               "separate": true
+            },
+            {
+              "name": "設計書の仕様の引き継ぎを台帳で確かめる",
+              "line": "要件、基本設計、詳細設計の記載をつないだ台帳を作り、文書が変わるたびに抜けとずれを機械だけで出す。",
+              "folder": "skills",
+              "flow": [
+                "generating-specification-ledger",
+                "reconciling-specification-layers"
+              ],
+              "rules": [],
+              "separate": true
             }
           ]
         },

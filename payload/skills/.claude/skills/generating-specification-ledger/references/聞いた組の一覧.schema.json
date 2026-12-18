@@ -1,0 +1,42 @@
+{
+  "title": "聞いた組の一覧.json の形",
+  "description": "人に聞いた組と、組に入れた候補の番号。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "聞いた組"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "聞いた組": {
+      "type": "array",
+      "items": {
+        "title": "聞いた組の 1 件",
+        "description": "10 件までの組",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "組の番号",
+          "候補の番号"
+        ],
+        "properties": {
+          "組の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "候補の番号": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

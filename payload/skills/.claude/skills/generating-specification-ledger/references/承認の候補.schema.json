@@ -1,0 +1,87 @@
+{
+  "title": "承認の候補.json の形",
+  "description": "人に承認してもらう候補の一覧。番号は 1 から空きなく並ぶ。記載の文は持たず、台帳の下書き.json の 1 か所にだけ持つ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "候補"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "候補": {
+      "type": "array",
+      "items": {
+        "title": "承認の候補の 1 件",
+        "description": "人に聞く 1 件",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "種類",
+          "上流のキー",
+          "下流のキー",
+          "上流の指紋",
+          "下流の指紋",
+          "根拠"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "種類": {
+            "enum": [
+              "つながりの案",
+              "下流に無いの案",
+              "人が決める",
+              "変わったかもしれない",
+              "使えなくなった"
+            ]
+          },
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "下流のキー": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "上流の指紋": {
+            "type": "string",
+            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+          },
+          "下流の指紋": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "根拠": {
+            "type": "string",
+            "pattern": "^[^\\n]*$"
+          }
+        }
+      }
+    }
+  }
+}

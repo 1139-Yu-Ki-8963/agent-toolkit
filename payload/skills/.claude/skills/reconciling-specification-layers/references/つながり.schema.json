@@ -1,0 +1,95 @@
+{
+  "title": "つながり.json の形",
+  "description": "隣り合う工程の記載のつながり。両端の指紋は、つながりを作ったときの値。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "つながり",
+    "下流に無いと承認したもの"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "つながり": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "上流のキー",
+          "下流のキー",
+          "出どころ",
+          "上流の指紋",
+          "下流の指紋"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^L[0-9]{3,}$"
+          },
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "下流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出どころ": {
+            "enum": [
+              "番号",
+              "人が承認した案"
+            ]
+          },
+          "上流の指紋": {
+            "type": "string",
+            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+          },
+          "下流の指紋": {
+            "type": "string",
+            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+          }
+        }
+      }
+    },
+    "下流に無いと承認したもの": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "上流のキー",
+          "上流の指紋"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^N[0-9]{3,}$"
+          },
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "上流の指紋": {
+            "type": "string",
+            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+          }
+        }
+      }
+    }
+  }
+}

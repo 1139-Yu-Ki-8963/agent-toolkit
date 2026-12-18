@@ -1,0 +1,38 @@
+{
+  "title": "文書のハッシュ.json の形",
+  "description": "読んだ文書のパスと中身のハッシュ。書き換わっていないかを確かめる元。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "ハッシュ"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "ハッシュ": {
+      "type": "array",
+      "items": {
+        "title": "文書 1 つ",
+        "description": "パスと sha256",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "ハッシュ"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ハッシュ": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

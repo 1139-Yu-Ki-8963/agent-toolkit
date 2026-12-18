@@ -1,0 +1,111 @@
+{
+  "title": "つながりの案.json の形",
+  "description": "1 組の上流の記載について、AI が決めたつながりの案。根拠は、下流の記載(上流の記載だけを指すときは、上流の記載)のファイルと行と引用。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "組の番号",
+    "つながりの案",
+    "下流に無い",
+    "人が決める"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "組の番号": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "つながりの案": {
+      "type": "array",
+      "items": {
+        "title": "つながりの案の 1 件",
+        "description": "上流の記載を引き継いでいる下流の記載",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "上流のキー",
+          "下流のキー",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "下流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "下流に無い": {
+      "type": "array",
+      "items": {
+        "title": "下流に無いの 1 件",
+        "description": "下流に引き継いだ記載がない上流の記載",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "上流のキー",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "人が決める": {
+      "type": "array",
+      "items": {
+        "title": "人が決めるの 1 件",
+        "description": "下流の候補のキーも「下流に無い」も、AI が決められなかった上流の記載",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "上流のキー"
+        ],
+        "properties": {
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

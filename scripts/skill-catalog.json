@@ -16,6 +16,8 @@
       "skills": [
         { "name": "checking-design-document-for-ai-input", "ja": "設計書を AI に渡せるか点検する", "stage": "設計の点検 1", "cat": "仕様" },
         { "name": "checking-detailed-design-against-basic-design", "ja": "基本設計と詳細設計を突き合わせる", "stage": "設計の点検 2", "cat": "仕様" },
+        { "name": "generating-specification-ledger", "ja": "工程ごとの設計書から仕様の台帳を作る", "stage": "設計の台帳 1", "cat": "仕様" },
+        { "name": "reconciling-specification-layers", "ja": "台帳と設計書を突き合わせ、抜けとずれを出す", "stage": "設計の台帳 2", "cat": "仕様" },
         { "name": "reporting-repository-design-inventory", "ja": "画面の見た目の現状調査をする", "stage": "画面の照合 1", "cat": "UI" },
         { "name": "reporting-measured-screen-appearance", "ja": "画面を開いて測った見た目を、現状調査結果に補う", "stage": "画面の照合 2", "cat": "UI" },
         { "name": "generating-design-decision-record", "ja": "値の正本と部品の作りを人が決めて、決定の記録を作る", "stage": "画面の照合 3", "cat": "UI" },

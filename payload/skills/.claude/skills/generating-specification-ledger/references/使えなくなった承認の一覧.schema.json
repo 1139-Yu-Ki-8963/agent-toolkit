@@ -1,0 +1,61 @@
+{
+  "title": "使えなくなった承認の一覧.json の形",
+  "description": "前の回の承認のうち、両端の記載が今の文書にないか、指紋が今と違うもの。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "使えなくなった"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "使えなくなった": {
+      "type": "array",
+      "items": {
+        "title": "使えなくなった承認の 1 件",
+        "description": "聞き直す対象",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "種類",
+          "上流のキー",
+          "下流のキー",
+          "理由"
+        ],
+        "properties": {
+          "種類": {
+            "enum": [
+              "つながり",
+              "下流に無い"
+            ]
+          },
+          "上流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "下流のキー": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "理由": {
+            "enum": [
+              "上流の記載が今の文書にない",
+              "下流の記載が今の文書にない",
+              "上流の指紋が変わった",
+              "下流の指紋が変わった"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

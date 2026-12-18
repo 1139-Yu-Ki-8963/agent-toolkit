@@ -1,0 +1,370 @@
+{
+  "title": "検査の素.json の形",
+  "description": "台帳と今の記載を SQL で突き合わせた結果。文は持たず、記載はキーで指す。前の回との比較の前の値で、検査の結果と HTML の元になる。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "台帳のフォルダ",
+    "件数",
+    "指摘",
+    "工程の間のつながりの表",
+    "影響の範囲",
+    "承認済みの下流なし",
+    "台帳との違い",
+    "読めなかった資料",
+    "消えた文書"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "台帳のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "件数": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "孤立",
+        "下流に無い",
+        "上流に無い",
+        "ずれ"
+      ],
+      "properties": {
+        "孤立": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "下流に無い": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "上流に無い": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ずれ": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "指摘": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "種類",
+          "工程",
+          "キー",
+          "相手のキー",
+          "文書",
+          "行"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^F[0-9]{3,}$"
+          },
+          "種類": {
+            "enum": [
+              "孤立",
+              "下流に無い",
+              "上流に無い",
+              "ずれ"
+            ]
+          },
+          "工程": {
+            "enum": [
+              "要件",
+              "基本設計",
+              "詳細設計"
+            ]
+          },
+          "キー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "相手のキー": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "文書": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "工程の間のつながりの表": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "要件のキー",
+          "文書",
+          "行",
+          "基本設計のキー",
+          "詳細設計のキー",
+          "届いた先"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^T[0-9]{3,}$"
+          },
+          "要件のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "文書": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "基本設計のキー": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "詳細設計のキー": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "届いた先": {
+            "enum": [
+              "詳細設計まで",
+              "基本設計まで",
+              "届いていない"
+            ]
+          }
+        }
+      }
+    },
+    "影響の範囲": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "もとのキー",
+          "工程",
+          "下流のキー"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^I[0-9]{3,}$"
+          },
+          "もとのキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "工程": {
+            "enum": [
+              "要件",
+              "基本設計",
+              "詳細設計"
+            ]
+          },
+          "下流のキー": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "承認済みの下流なし": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "台帳との違い": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "新しく出た",
+        "なくなった",
+        "変わった"
+      ],
+      "properties": {
+        "新しく出た": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "キー",
+              "工程",
+              "文書",
+              "行"
+            ],
+            "properties": {
+              "キー": {
+                "type": "string",
+                "minLength": 1
+              },
+              "工程": {
+                "enum": [
+                  "要件",
+                  "基本設計",
+                  "詳細設計"
+                ]
+              },
+              "文書": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "なくなった": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "キー",
+              "工程",
+              "文書",
+              "行"
+            ],
+            "properties": {
+              "キー": {
+                "type": "string",
+                "minLength": 1
+              },
+              "工程": {
+                "enum": [
+                  "要件",
+                  "基本設計",
+                  "詳細設計"
+                ]
+              },
+              "文書": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "変わった": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "キー",
+              "工程",
+              "文書",
+              "行"
+            ],
+            "properties": {
+              "キー": {
+                "type": "string",
+                "minLength": 1
+              },
+              "工程": {
+                "enum": [
+                  "要件",
+                  "基本設計",
+                  "詳細設計"
+                ]
+              },
+              "文書": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "読めなかった資料": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "理由"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "消えた文書": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
