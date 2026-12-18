@@ -333,7 +333,7 @@ const domainGoals = (d) => d.subs ? d.subs.flatMap((sb, i) => (sb.goals || []).m
 const allGoals = goalsConf.domains.flatMap(domainGoals);
 // 自作でない物(本体、公式、補助)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
-const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, note: d.note || "", subs: (d.subs || []).map((sb) => ({ name: sb.name, line: sb.line || "" })), goals: domainGoals(d).map((g) => {
+const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, subs: (d.subs || []).map((sb) => ({ name: sb.name, line: sb.line || "" })), goals: domainGoals(d).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
@@ -487,23 +487,41 @@ h1{margin:0;font-size:22px;line-height:1.3}
 #q{flex:1;min-width:0;height:44px;padding:0 16px;font:inherit;font-size:15px;color:var(--ink);background:var(--sf);border:1px solid #9CA3AF;border-radius:10px}
 #q::placeholder{color:var(--edge);opacity:1}
 #status{grid-column:1/-1;margin:0;font-size:14px;font-weight:700}
-section{display:flex;flex-direction:column;gap:16px}
 h2{margin:0;font-size:20px;line-height:1.4}
-.dh{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:16px;row-gap:4px}
-.dnote{font-size:13px;line-height:1.6;color:var(--sub)}
-.subs{display:flex;flex-direction:column}
-.subrow{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;padding:20px 0;border-top:1px solid #D1D5DB}
-.subrow:first-child{border-top:0;padding-top:4px}
-.subhead{display:flex;flex-direction:column;gap:4px}
-.subhead .sn{font-size:15px;font-weight:700;line-height:1.5}
-.subhead .sl{font-size:12px;line-height:1.6;color:#4B5563}
-@media (max-width:860px){.subrow{grid-template-columns:minmax(0,1fr);gap:12px}}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
-.card{height:140px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:12px;cursor:pointer;min-width:0}
-.card:hover{border-color:var(--ac)}
-.card .nm{width:100%;font-size:17px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .ln{font-size:14px;line-height:1.6;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.card .ct{width:100%;margin-top:auto;font-size:13px;line-height:1.4;color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg-main{display:grid;grid-template-columns:776px minmax(0,1fr);gap:20px;align-items:start}
+.lg-left{min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px 10px}
+.lg-st{margin:0 0 6px;font-size:12px;line-height:1.6;color:var(--sub)}
+.lg-dm{margin-top:4px;padding-top:6px;border-top:1px solid #E8EDF5}
+.lg-dh{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+.lg-dh b{font-size:13px;color:var(--ac)}
+.lg-dh span{font-size:12px;color:var(--sub)}
+.lg-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.lg-row{display:flex;align-items:center;gap:8px;min-width:0;min-height:30px;padding:0 10px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
+.lg-row:hover{background:var(--bg)}
+.lg-nm{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg-n{flex:none;font-size:11px;color:var(--sub)}
+.lg-row.on{background:#1B2A41;color:#FFFFFF}
+.lg-row.on .lg-n{color:#C2C9D7}
+.lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
+.lg-p{min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lg-ph{padding:14px 18px;background:#E8EDF5;border-bottom:1px solid var(--line)}
+.lg-path{font-size:12px;color:var(--sub)}
+.lg-ph h2{margin:4px 0 0;font-size:19px;line-height:1.4}
+.lg-ph p{margin:6px 0 0;font-size:13px;line-height:1.7;color:var(--ink)}
+.lg-sec{padding:12px 18px;border-top:1px solid #EEF1F6}
+.lg-ph + .lg-sec{border-top:0}
+.lg-sec h3{margin:0 0 6px;font-size:12px;color:var(--ac)}
+.lg-step{display:flex;gap:10px;align-items:flex-start;padding:4px 0}
+.lg-no{flex:none;width:22px;height:22px;border-radius:11px;background:#1B2A41;color:#FFFFFF;font-size:12px;font-weight:700;line-height:22px;text-align:center}
+.lg-no.h{background:#FFFFFF;color:var(--ink);border:1px dashed var(--sub);line-height:20px}
+.lg-sn{min-width:0;font-size:13px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.lg-sn small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+.lg-rl{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px;font-weight:700}
+.lg-none{font-size:13px;color:var(--sub)}
+.lg-open{display:flex;justify-content:center;align-items:center;width:calc(100% - 36px);height:44px;margin:4px 18px 16px;font:inherit;font-size:14px;font-weight:700;color:#FFFFFF;background:var(--ac);border:0;border-radius:10px;cursor:pointer}
+@media (min-width:1264px){.lg-main{margin:0 -24px}}
+@media (max-width:1199px){.lg-main{grid-template-columns:minmax(0,1fr) 340px}}
+@media (max-width:860px){.lg-main{grid-template-columns:minmax(0,1fr)}.lg-p{display:none}.lg-grid{grid-template-columns:minmax(0,1fr)}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
 .ov[hidden]{display:none}
@@ -643,12 +661,12 @@ ${VIEWER_CSS}
 <div class="wrap">
 <header>
 <h1>スキルと規約の一覧</h1>
-<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。札かスキルを押すと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
+<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。目的の行かスキルを選ぶと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
 <div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">目的から探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
 <div class="search"><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
 <p id="status" role="status" hidden></p>
 </header>
-<div id="domains"></div>
+<div id="domains" class="lg-main"></div>
 <div id="phase-view" hidden>
 <div class="pmain start" id="pmain">
 <div class="mapbox">
@@ -804,48 +822,85 @@ function openSolo(id) {
   body.scrollTop = 0;
   document.getElementById("close").focus();
 }
-function renderGoals() {
-  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0;
-  var root = document.getElementById("domains"); root.textContent = "";
-  root.style.display = "flex"; root.style.flexDirection = "column"; root.style.gap = "40px";
-  D.forEach(function (d, di) {
-    var grids = [], n = 0, sub = (d.subs || []).length;
-    for (var k = 0; k < Math.max(sub, 1); k++) grids.push(el("div", "grid"));
-    d.goals.forEach(function (g, gi) {
-      var line = counts(g, false);
-      if (q) {
-        var direct = (g.name + "\\n" + g.line).toLowerCase().indexOf(q) >= 0;
-        if (!direct) {
-          var hits = [];
-          names(g).forEach(function (p) { var h = p[0] && p[0].toLowerCase().indexOf(q) >= 0 ? p[0] : p[1].toLowerCase().indexOf(q) >= 0 ? p[1] : null; if (h && hits.indexOf(h) < 0) hits.push(h); });
-          if (!hits.length) return;
-          line = "当たった: " + hits[0] + (hits.length > 1 ? " ほか " + (hits.length - 1) : "");
-        }
-      }
-      var b = el("button", "card"); b.type = "button";
-      b.appendChild(el("span", "nm", g.name)); b.appendChild(el("span", "ln", g.line)); b.appendChild(el("span", "ct", line));
-      b.addEventListener("click", function () { lastCard = b; open(di, gi); });
-      grids[sub ? g.sub : 0].appendChild(b); n++;
-    });
-    total += n;
-    if (!n) return;
-    var sec = el("section"), head = el("div", "dh");
-    head.appendChild(el("h2", null, d.name)); if (sub && d.note) head.appendChild(el("span", "dnote", d.note));
-    sec.appendChild(head);
-    if (sub) {
-      var list = el("div", "subs");
-      d.subs.forEach(function (sb, k) {
-        if (!grids[k].children.length) return;
-        var row = el("div", "subrow"), sh = el("div", "subhead");
-        sh.appendChild(el("span", "sn", sb.name)); if (sb.line) sh.appendChild(el("span", "sl", sb.line));
-        row.appendChild(sh); row.appendChild(grids[k]); list.appendChild(row);
-      });
-      sec.appendChild(list);
-    } else sec.appendChild(grids[0]);
-    root.appendChild(sec);
+var sel = null, listRows = [], panelBox = null;
+var NARROW = window.matchMedia("(max-width:860px)");
+function goalHit(g, q) {
+  if (!q) return true;
+  return (g.name + "\\n" + g.line).toLowerCase().indexOf(q) >= 0 || names(g).some(function (p) { return (p[0] || "").toLowerCase().indexOf(q) >= 0 || (p[1] || "").toLowerCase().indexOf(q) >= 0; });
+}
+function markText(parent, text, q) {
+  var low = text.toLowerCase(), at = 0, i;
+  while (q && (i = low.indexOf(q, at)) >= 0) {
+    parent.appendChild(document.createTextNode(text.slice(at, i)));
+    parent.appendChild(el("mark", null, text.slice(i, i + q.length)));
+    at = i + q.length;
+  }
+  parent.appendChild(document.createTextNode(text.slice(at)));
+}
+function goalPanel(di, gi) {
+  var g = D[di].goals[gi], d = D[di], p = el("div", "lg-p"), h = el("div", "lg-ph"), n = 0;
+  h.appendChild(el("div", "lg-path", d.name + (d.subs && d.subs[g.sub] ? " › " + d.subs[g.sub].name : "")));
+  h.appendChild(el("h2", null, g.name)); h.appendChild(el("p", null, g.line)); p.appendChild(h);
+  var sec = el("div", "lg-sec"); sec.appendChild(el("h3", null, "使う順"));
+  g.steps.forEach(function (st) {
+    var row = el("div", "lg-step"), nm = el("span", "lg-sn");
+    if (st.human) {
+      row.appendChild(el("span", "lg-no h", "人")); nm.textContent = st.human;
+      nm.appendChild(el("small", null, "使う人の作業" + (st.only ? "・" + st.only : "")));
+    } else {
+      row.appendChild(el("span", "lg-no", String(++n))); nm.textContent = st.ja;
+      nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
+    }
+    row.appendChild(nm); sec.appendChild(row);
   });
-  var st = document.getElementById("status"); st.hidden = !q;
-  st.textContent = total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
+  if (!g.steps.length) sec.appendChild(el("div", "lg-none", "スキルなし(規約だけの目的)"));
+  p.appendChild(sec);
+  var rs = el("div", "lg-sec"); rs.appendChild(el("h3", null, "守る規約"));
+  g.rules.forEach(function (r) { var rl = el("div", "lg-rl"); rl.appendChild(el("span", "kt kind-rule", "規約")); rl.appendChild(document.createTextNode(r.ja)); rs.appendChild(rl); });
+  if (!g.rules.length) rs.appendChild(el("div", "lg-none", "なし"));
+  p.appendChild(rs);
+  var ob = el("button", "lg-open", "出力と置き場所を開く"); ob.type = "button";
+  ob.addEventListener("click", function () { lastCard = ob; open(di, gi); });
+  p.appendChild(ob);
+  return p;
+}
+function selectGoal(di, gi) {
+  sel = [di, gi];
+  listRows.forEach(function (r) {
+    var on = r.di === di && r.gi === gi;
+    r.b.classList.toggle("on", on);
+    if (on) r.b.setAttribute("aria-current", "true"); else r.b.removeAttribute("aria-current");
+  });
+  var np = goalPanel(di, gi); panelBox.replaceWith(np); panelBox = np;
+}
+function renderGoals() {
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0, all = 0, first = null;
+  var root = document.getElementById("domains"); root.textContent = ""; listRows = [];
+  document.getElementById("status").hidden = true;
+  var left = el("div", "lg-left"), st = el("p", "lg-st");
+  st.setAttribute("role", "status"); left.appendChild(st);
+  D.forEach(function (d, di) {
+    var rows = [];
+    d.goals.forEach(function (g, gi) { all++; if (goalHit(g, q)) rows.push([g, gi]); });
+    if (!rows.length) return;
+    total += rows.length; if (!first) first = [di, rows[0][1]];
+    var dm = el("div", "lg-dm"), dh = el("div", "lg-dh"), grid = el("div", "lg-grid");
+    dh.appendChild(el("b", null, d.name)); dh.appendChild(el("span", null, rows.length + " 件")); dm.appendChild(dh);
+    rows.forEach(function (r) {
+      var g = r[0], gi = r[1], b = el("button", "lg-row"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
+      b.type = "button"; markText(nm, g.name, q); b.appendChild(nm);
+      b.appendChild(el("span", "lg-n", [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・")));
+      b.addEventListener("click", function () { if (NARROW.matches) { lastCard = b; open(di, gi); } else selectGoal(di, gi); });
+      listRows.push({ b: b, di: di, gi: gi }); grid.appendChild(b);
+    });
+    dm.appendChild(grid); left.appendChild(dm);
+  });
+  st.textContent = !q ? "目的 " + all + " 件。行を選ぶと、右に使う順が出ます。" : total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
+  if (!sel) sel = [0, 0];
+  if (first && !listRows.some(function (r) { return r.di === sel[0] && r.gi === sel[1]; })) sel = first;
+  panelBox = goalPanel(sel[0], sel[1]);
+  root.appendChild(left); root.appendChild(panelBox);
+  listRows.forEach(function (r) { if (r.di === sel[0] && r.gi === sel[1]) { r.b.classList.add("on"); r.b.setAttribute("aria-current", "true"); } });
 }
 // ---- 目的のモーダルの部品。出力 x は [種類, 名前かパス, 説明] ----
 var ICON = {
@@ -1151,7 +1206,7 @@ function saveGoal() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }
-function shut() { if (EXPORTED) return; closePreview(); document.getElementById("ov").hidden = true; if (lastCard) lastCard.focus(); }
+function shut() { if (EXPORTED) return; closePreview(); document.getElementById("ov").hidden = true; if (lastCard && document.contains(lastCard)) lastCard.focus(); }
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("sw-goal").addEventListener("click", function () { mode = "goal"; render(); });
 document.getElementById("sw-phase").addEventListener("click", function () { mode = "phase"; render(); });
