@@ -560,6 +560,7 @@ h2{margin:0;font-size:20px;line-height:1.4}
 @media (max-width:1100px){.wrap.gm{grid-template-columns:220px minmax(0,1fr)}.wrap.gm .main{padding:32px 28px 56px}}
 @media (max-width:860px){.wrap.gm{display:block}.wrap.gm .side{position:static;height:auto;padding:14px 16px}.wrap.gm .side h1{margin:0 0 12px;padding:0}.wrap.gm .main{padding:20px 16px 40px;gap:20px}.wrap.gm header{grid-template-columns:minmax(0,1fr)}.wrap.gm .sw{flex:1}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}.lg-main{gap:28px}.lg-row{padding:18px 16px;gap:12px}.lg-det{padding:0 16px 18px}.lg-nm{font-size:16px}.lg-ln{font-size:14px}.lg-steps{grid-template-columns:minmax(0,1fr)}.lg-row{display:grid;grid-template-columns:minmax(0,1fr) auto}.lg-tx{display:contents}.lg-nm{grid-area:1/1}.lg-end{grid-area:1/2}.lg-ln{grid-area:2/1/3/3}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+html:not(.kb) :focus-visible{outline:none !important}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
 .ov[hidden]{display:none}
 .scrim{position:absolute;inset:0;border:0;padding:0;margin:0;background:rgba(17,24,39,.6);cursor:pointer}
@@ -868,6 +869,9 @@ function openSolo(id) {
   document.getElementById("close").focus();
 }
 var sel = null, selT = null, listRows = [];
+// フォーカスの枠は、キーボードで操作しているときだけ出す。マウスで押したあとは、描き直しやモーダルの開閉でフォーカスが移っても、枠を出さない
+document.addEventListener("keydown", function (e) { if (e.key === "Tab" || e.key === "Enter" || e.key === " " || e.key.indexOf("Arrow") === 0) document.documentElement.classList.add("kb"); }, true);
+document.addEventListener("pointerdown", function () { document.documentElement.classList.remove("kb"); }, true);
 // 工程の欄の物の行、出力のカードと札、見本の一覧の行は、中の文字を選んでコピーできる。文字を選び終えたときの押下では、そのボタンの動きを止める
 document.addEventListener("click", function (e) {
   var sl = window.getSelection(), b = e.target.closest ? e.target.closest(".rp-i, button[data-out], .pvi") : null;
@@ -919,7 +923,7 @@ function selectGoal(di, gi) {
   listRows.forEach(function (r) { if (r.di === di && r.gi === gi) top0 = r.row.getBoundingClientRect().top; });
   sel = same ? null : [di, gi];
   renderGoals();
-  // 上の行が閉じても、押した行が画面の同じ高さに残るように、ページを送る
+  // 上の行が閉じても、押した行が画面の同じ高さに残るように、ページを送る。描き直したあとも、押したボタンにフォーカスを戻す(枠は、キーボードで操作したときだけ出る)
   listRows.forEach(function (r) { if (r.di === di && r.gi === gi) { r.b.focus({ preventScroll: true }); window.scrollBy(0, r.row.getBoundingClientRect().top - top0); } });
 }
 // 左の紺の列(対象)と、右の 1 列(対象ごとの目的の行)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
