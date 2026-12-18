@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を、部品の候補 1 件を人が認めた流れまで通して作って見本にする(見本を作るコマンド)。テストも、writeFixture が書く同じ架空のプロジェクトを使う
+// 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を、部品の候補 1 件を人が認めた流れまで通して作って見本にする(見本を作るコマンド)。見本の JSON と HTML の中のプロジェクトのフォルダのパスは、架空の /work/my-app にする。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
 // 読むもの: 同じフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、check-component-candidates.mjs、write-choice.mjs、add-components.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input は、標準のタグにないので自動で集まる)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、部品の候補の選択.json、.gitignore、<見本のフォルダ>/完了の報告.txt
@@ -139,6 +139,8 @@ export function reportSample() {
   return `**${title} が完了しました**\n- 結果のフォルダ: ${dir}\n- 画面の見た目の現状調査結果の JSON: ${dir}画面の見た目の現状調査結果.json\n- 画面の見た目の現状調査結果の報告の HTML: ${dir}画面の見た目の現状調査結果.html\n`;
 }
 
+export const SAMPLE_PROJECT = '/work/my-app';
+
 function main(argv) {
   if (argv.length !== 1 || !argv[0]) { console.error('引数が足りない。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。'); return 2; }
   const project = writeMechanismFixture(writeFixture(path.join(path.resolve(argv[0]), 'project')));
@@ -154,6 +156,13 @@ function main(argv) {
     }
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
+  }
+  // 見本が、作った PC の一時フォルダのパスを持たないように、プロジェクトのフォルダのパスを架空の SAMPLE_PROJECT にする。
+  for (const f of ['画面の見た目の現状調査結果.json', '画面の見た目の現状調査結果.html']) {
+    const file = path.join(out, f);
+    let text = fs.readFileSync(file, 'utf8');
+    for (const p of new Set([fs.realpathSync(project), project])) text = text.split(p).join(SAMPLE_PROJECT);
+    fs.writeFileSync(file, text);
   }
   fs.writeFileSync(path.join(path.resolve(argv[0]), '完了の報告.txt'), reportSample());
   console.log(`書いた: ${out}`);

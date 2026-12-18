@@ -103,14 +103,14 @@ t("語 1 つだけの違反の例は、要素の名前、属性の名前、CSS �
     ['f6.html', '<div class:foot={ok}><button>六</button></div>\n'],
     ['f7.html', '<div class={styles.foot}><button>七</button></div>\n'],
     ['f8.html', '<div :class="$style.foot"><button>八</button></div>\n'],
-    ['f9.html', '<div class="foot"><sl-button variant="primary">九</sl-button></div>\n'],
+    ['f9.html', '<div class="foot"><x-button variant="primary">九</x-button></div>\n'],
   ].map(([n, b]) => w(`shapes/${n}`, b));
   const so = path.join(D, "shapes.json");
   run(["--design", layout2, "--out", so, css2, ...shapes]);
   const st = JSON.parse(fs.readFileSync(so, "utf8"));
   t("一覧になかったテンプレートの区切りとクラスを組み立てる属性とボタンのタグを、今までの書き方と同じにボタンを持つ要素として出す", st.length === 1 && ["f1.erb:1", "f2.php:1", "f3.html:1"].every((x) => st[0].text.includes(x)));
   const one = (file) => { run(["--design", layout2, "--out", so, css2, file]); const r = JSON.parse(fs.readFileSync(so, "utf8")); return r.length === 1 && r[0].text.includes(`${path.basename(file)}:1 のボタン`); };
-  t("{{ }} を持つ class の値、[class.x]、class:x、class={styles.x}、:class=\"$style.x\"、<sl-button> の要素を、class=\"foot\" の <button> と同じに出す", shapes.slice(3).every(one));
+  t("{{ }} を持つ class の値、[class.x]、class:x、class={styles.x}、:class=\"$style.x\"、<x-button> の要素を、class=\"foot\" の <button> と同じに出す", shapes.slice(3).every(one));
   t("ボタンの文字の中の <% %> の区切りを、テンプレートのタグとして残す", one(shapes[0]) && (() => { run(["--design", layout2, "--out", so, css2, shapes[0]]); return JSON.parse(fs.readFileSync(so, "utf8"))[0].text.includes('ボタン「<%= t("a") %>」'); })());
 }
 t("引数が足りないと終了コード 2", run(["--design", design, page]).status === 2);
