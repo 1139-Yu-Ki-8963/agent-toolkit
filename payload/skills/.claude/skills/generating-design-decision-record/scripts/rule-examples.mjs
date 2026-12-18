@@ -24,26 +24,30 @@ const unquote = (cell) => cell.replace(/^`(.*)`$/, '$1');
 export function readExampleTables(md = fs.readFileSync(TABLE_FILE, 'utf8')) {
   const picks = tableOf(md, '要素の取り出し方の表').map(([順, 条件, 語]) => ({ 順: Number(順), 条件, 語: 語 === 'なし' ? [] : words(語) }));
   const forms = tableOf(md, '例文の形の表').map(([順, 条件, , 語, pass, fail]) => ({ 順: Number(順), 条件, 語: 語 === 'なし' ? [] : words(語), pass: unquote(pass), fail: unquote(fail) }));
-  return { picks, forms };
+  const endings = tableOf(md, '要素の語の表').flatMap(([, , 語]) => words(語));
+  return { picks, endings, forms };
 }
 
 // 最初の引用(逆引用符で囲んだ文字)。
 export const firstQuote = (s) => String(s ?? '').match(/`([^`\n]+)`/)?.[1] ?? null;
 
-// 決まりの対象の文から、章の見出しと「:」を除いた文を取り、表「要素の取り出し方の表」で要素を取り出す。取り出せないときは空。
+// 決まりの対象の、章の見出しと「:」を除いた文(「 / 」で区切った 1 つか 2 つ)を順に見て、表「要素の取り出し方の表」で名詞句を取り出す。名詞句が表「要素の語の表」のどれかの語で終わるときだけ、要素にする。取り出せないときは空。
 export function elementOf(target, tables = readExampleTables()) {
   const t = String(target ?? '');
-  const sentence = (t.includes(':') ? t.slice(t.indexOf(':') + 1) : t).trim();
-  if (!sentence) return '';
-  for (const r of tables.picks) {
-    if (r.条件 === '区切りの語の前') {
-      const at = r.語.map((w) => sentence.indexOf(w)).filter((i) => i > 0);
-      if (at.length) return sentence.slice(0, Math.min(...at)).trim();
-    } else if (r.条件 === '最初の読点まで') {
-      const at = sentence.indexOf('、');
-      if (at > 0) return sentence.slice(0, at).trim();
-    } else if (r.条件 === '文全体') return sentence.replace(/[。.]+$/, '').trim();
-    else throw new Error(`要素の取り出し方の表の条件「${r.条件}」を知らない`);
+  const body = (t.includes(':') ? t.slice(t.indexOf(':') + 1) : t).trim();
+  for (const sentence of body.split(' / ').map((s) => s.trim()).filter(Boolean)) {
+    for (const r of tables.picks) {
+      let phrase = '';
+      if (r.条件 === '区切りの語の前') {
+        const at = r.語.map((w) => sentence.indexOf(w)).filter((i) => i > 0);
+        if (at.length) phrase = sentence.slice(0, Math.min(...at)).trim();
+      } else if (r.条件 === '最初の読点まで') {
+        const at = sentence.indexOf('、');
+        if (at > 0) phrase = sentence.slice(0, at).trim();
+      } else if (r.条件 === '文全体') phrase = sentence.replace(/[。.]+$/, '').trim();
+      else throw new Error(`要素の取り出し方の表の条件「${r.条件}」を知らない`);
+      if (phrase && tables.endings.some((w) => phrase.endsWith(w))) return phrase;
+    }
   }
   return '';
 }

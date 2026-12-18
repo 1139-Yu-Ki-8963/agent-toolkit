@@ -149,14 +149,15 @@ const startsBlock = (t) => LIST_ITEM.test(t) || /^\s*(?:#{1,6}\s|<\/?[A-Za-z])/.
 // 次の行とつながない行。見出し、タグで終わる行と、閉じていない「<」を持つ行(つなぐと、次の行の「>」までがタグに見える)。
 const endsBlock = (t) => SENTENCE_END.test(t) || /^\s*#{1,6}\s|<\/?[A-Za-z][^<>]*>\s*$|<[\/!]?[A-Za-z][^<>]*$/.test(t);
 
-// 決まりの対象(その決まりが、どの画面のどの部分についての決まりか)の文字列を、材料から機械的に決める。表の行と箇条書きの項目は「<章の見出し>:<直前の文>」とし、直前の文がないときは空にする。そのほかの文は、章の見出しだけにする。見出しの行は、決まりの文でないので空にする。
-function targetOf(c) {
+// 決まりの対象(その決まりが、どの画面のどの部分についての決まりか)の文字列を、材料から機械的に決める。表の行と箇条書きの項目は「<章の見出し>: <章の最初の文> / <直前の文>」とする(章の最初の文と直前の文が同じときは 1 回だけ書き、章の最初の文がないときは「<章の見出し>: <直前の文>」とし、直前の文がないときは空にする)。そのほかの文は、章の見出しだけにする。見出しの行は、決まりの文でないので空にする。
+function targetOf(c, first) {
   if (c.見出し行) return "";
   const chapter = c.章の見出し ?? "";
   const lead = c.表 ? c.表の前の文 : "箇条書きの前の文" in c ? c.箇条書きの前の文 : undefined;
   if (lead === undefined) return chapter;
   if (!lead) return "";
-  return chapter ? `${chapter}:${lead}` : lead;
+  const sentences = first && first !== lead ? `${first} / ${lead}` : lead;
+  return chapter ? `${chapter}: ${sentences}` : sentences;
 }
 
 // 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出し(見出し行の印を持つ)を、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
@@ -181,6 +182,8 @@ function candidatesOf(file, text, out) {
   const heading = (level, title) => { headings = [...headings.filter((h) => h.level < level), { level, title }]; };
   // 直前の候補の種類(none、prose、list、table)と文。表の前の文と、箇条書きの前の文を決める。表と箇条書きは、続く間、同じ前の文を持つ。
   let prev = { kind: "none", text: "" };
+  // 章の最初の文。章の見出しのすぐ下の、表でも箇条書きでもない段落の最初の文。見出しの直後に表か箇条書きが来たときと、文がないときは null。見出しの直後で、まだ決まっていないときは undefined。
+  let chapterFirst = null;
   let tableLead = null;
   let listLead = null;
   let tableLine = 0;
@@ -191,6 +194,7 @@ function candidatesOf(file, text, out) {
     if (!/[\p{L}\p{N}]/u.test(quoteText(part))) return;
     const above = headings.filter((h) => h.level > 1).map((h) => h.title).reverse();
     const kind = isHeading ? "heading" : row ? "table" : item ? "list" : "prose";
+    if (kind !== "heading" && chapterFirst === undefined) chapterFirst = kind === "prose" ? quoteText(part) : null;
     if (kind === "table" && prev.kind !== "table") tableLead = prev.kind === "prose" ? prev.text : null;
     if (kind === "list" && prev.kind !== "list") listLead = prev.kind === "prose" ? prev.text : null;
     const c = {
@@ -199,7 +203,7 @@ function candidatesOf(file, text, out) {
       ...(kind === "table" && { 表の前の文: tableLead }),
       ...(kind === "list" && { 箇条書きの前の文: listLead }),
     };
-    out.push({ ...c, 決まりの対象: targetOf(c) });
+    out.push({ ...c, 決まりの対象: targetOf(c, chapterFirst) });
     if (kind !== "heading") prev = { kind, text: quoteText(part) };
   };
   // つなぎ途中の行。文の始まりの行の番号を出すため、行ごとの始まりの位置を持つ。
@@ -234,7 +238,7 @@ function candidatesOf(file, text, out) {
     if (isTableRule(l.text)) tableLine = l.line;
     else if (tableLine === l.line - 1 && l.text.includes("|")) tableLine = l.line;
     const md = !html && l.text.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
-    const title = (level, text) => { flush(); heading(level, text); prev = { kind: "none", text: "" }; if (strengthOf(text)) add(text, l.line, false, true); };
+    const title = (level, text) => { flush(); heading(level, text); chapterFirst = undefined; prev = { kind: "none", text: "" }; if (strengthOf(text)) add(text, l.line, false, true); };
     if (md) { title(md[1].length, md[2]); continue; }
     if (!content.has(l.line)) { flush(); continue; }
     // HTML の行は、見出しの印の前後に分け、順に読む。

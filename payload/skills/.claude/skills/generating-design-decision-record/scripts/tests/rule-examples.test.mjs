@@ -29,10 +29,10 @@ const candidatesOf = (md) => {
   return JSON.parse(r.stdout).candidates;
 };
 
-test('表の行の決まりの対象は「<章の見出し>:<表の前の文>」になる', () => {
+test('表の行の決まりの対象は「<章の見出し>: <表の前の文>」になる', () => {
   const c = candidatesOf('# 色\n\n## 11. 文字寄せ\n\n一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。\n\n| 名前 | クラス |\n|---|---|\n| 中央寄せ | `x-center` |\n| 右寄せ | `x-right` |\n');
   const rows = c.filter((x) => x.表);
-  assert.deepEqual(rows.map((x) => x.決まりの対象), ['11. 文字寄せ:一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。', '11. 文字寄せ:一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。']);
+  assert.deepEqual(rows.map((x) => x.決まりの対象), ['11. 文字寄せ: 一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。', '11. 文字寄せ: 一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。']);
   assert.equal(rows[0].表の前の文, '一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。');
   assert.equal(rows[0].章の見出し, '11. 文字寄せ');
 });
@@ -42,26 +42,32 @@ test('表の前に文がない表と、箇条書きの前に文がない箇条�
   assert.deepEqual(c.map((x) => x.決まりの対象), ['', '', '']);
 });
 
-test('箇条書きの項目の決まりの対象は「<章の見出し>:<箇条書きの前の文>」で、段落の文は章の見出しだけになる', () => {
+test('箇条書きの項目の決まりの対象は「<章の見出し>: <箇条書きの前の文>」で、段落の文は章の見出しだけになる', () => {
   const c = candidatesOf('## 4. 余白\n\n余白は次にする。\n\n- 8px を使う\n- 16px を使う\n\n見出しの下の段落の文。\n');
-  assert.deepEqual(c.map((x) => x.決まりの対象), ['4. 余白', '4. 余白:余白は次にする。', '4. 余白:余白は次にする。', '4. 余白']);
+  assert.deepEqual(c.map((x) => x.決まりの対象), ['4. 余白', '4. 余白: 余白は次にする。', '4. 余白: 余白は次にする。', '4. 余白']);
 });
 
 test('引用を持つ規則は、決まった形の合格の例と違反の例を作り、同じ入力で同じ文になる', () => {
-  const target = '11. 文字寄せ:一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。';
+  const target = '11. 文字寄せ: 一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。';
   assert.equal(elementOf(target), '一覧の表と入力のフォーム');
   const a = makeExamples('| 中央寄せ | `x-center` |', target);
-  assert.deepEqual(a, { pass: '一覧の表と入力のフォーム に `x-center` を使う', fail: '一覧の表と入力のフォーム に `x-center` 以外の指定を使う' });
+  assert.deepEqual(a, { pass: '一覧の表と入力のフォームに `x-center` を使う', fail: '一覧の表と入力のフォームに `x-center` 以外の指定を使う' });
   assert.deepEqual(makeExamples('| 中央寄せ | `x-center` |', target), a);
-  assert.deepEqual(makeExamples('`style="width:000px;"` を書いてはならない。', '3. 幅:ボタンには、幅を決める。'), { pass: 'ボタン に `style="width:000px;"` を使わない', fail: 'ボタン に `style="width:000px;"` を使う' });
+  assert.deepEqual(makeExamples('`style="width:000px;"` を書いてはならない。', '3. 幅:ボタンには、幅を決める。'), { pass: 'ボタンに `style="width:000px;"` を使わない', fail: 'ボタンに `style="width:000px;"` を使う' });
 });
 
-test('要素は、区切りの語の前、最初の読点まで、文全体の順に取り出す', () => {
-  assert.equal(elementOf('章:ボタンには、色を付ける。'), 'ボタン');
-  assert.equal(elementOf('章:一覧の表と入力のフォームでは、次を使う。'), '一覧の表と入力のフォーム');
-  assert.equal(elementOf('章:見出しを太くする、本文は細くする。'), '見出しを太くする');
+test('要素は、区切りの語の前、最初の読点まで、文全体の順に取り出し、要素の語で終わらない名詞句は取り出せないものとする', () => {
+  assert.equal(elementOf('章: ボタンには、色を付ける。'), 'ボタン');
+  assert.equal(elementOf('章: 一覧の表と入力のフォームでは、次を使う。'), '一覧の表と入力のフォーム');
+  assert.equal(elementOf('章: 一覧の表のセルに、色を付ける。'), '一覧の表のセル');
+  assert.equal(elementOf('章: 見出し、本文は細くする。'), '見出し');
   assert.equal(elementOf('見出し'), '見出し');
   assert.equal(elementOf(''), '');
+  // 要素の語で終わらない名詞句と、文全体は、要素にしない。
+  assert.equal(elementOf('章: 見出しを太くする、本文は細くする。'), '');
+  assert.equal(elementOf('7. 寄せ方: クラスは次を使用する。'), '');
+  // 2 つの文は、章の最初の文、直前の文の順に見る。
+  assert.equal(elementOf('7. 寄せ方: 寄せ方は、一覧の表と入力のフォームで分けて定義する。 / 入力欄には、クラスを付ける。'), '入力欄');
 });
 
 test('引用がない規則と、決まりの対象が空の規則は、スクリプトが作らない', () => {
@@ -112,10 +118,10 @@ test('表の行の規則に決まりの対象と元の文から作った例文�
   assert.equal(a.text, b.text);
   const rules = JSON.parse(a.text).規則;
   const center = rules.find((r) => r.出典.文 === '| 中央寄せ | `x-center` |');
-  assert.equal(center.決まりの対象, '2. 文字寄せ:一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。');
+  assert.equal(center.決まりの対象, '2. 文字寄せ: 一覧の表と入力のフォームでは、文字寄せのクラスは次を使用する。');
   assert.equal(center.例文の出どころ, '元の文から作った');
-  assert.equal(center.合格の例, '一覧の表と入力のフォーム に `x-center` を使う');
-  assert.equal(center.違反の例, '一覧の表と入力のフォーム に `x-center` 以外の指定を使う');
+  assert.equal(center.合格の例, '一覧の表と入力のフォームに `x-center` を使う');
+  assert.equal(center.違反の例, '一覧の表と入力のフォームに `x-center` 以外の指定を使う');
   const plain = rules.find((r) => r.出典.文 === '塗りボタンは、原則として 1 画面に 1 つとします。');
   assert.equal(plain.例文の出どころ, '実行者が書いた');
   assert.equal(plain.決まりの対象, 'ボタン');
@@ -162,11 +168,37 @@ test('人が書き入れた決まりの対象から、元の文から作った�
   const result = path.join(D, 'blank', 'result');
   const file = path.join(result, '決定の選択.json');
   const sel = JSON.parse(fs.readFileSync(file, 'utf8'));
-  sel.決まりの対象 = { '1:1': '配置:一覧の表では、寄せ方を決める。' };
+  sel.決まりの対象 = { '1:1': '配置: 一覧の表では、寄せ方を決める。' };
   sel.確かめの印 = fnv(canonical(sel));
   fs.writeFileSync(file, JSON.stringify(sel));
   assert.equal(composeRules(tmp, result), null);
   const r = JSON.parse(fs.readFileSync(path.join(tmp, 'rules-1.json'), 'utf8')).規則[0];
-  assert.deepEqual([r.決まりの対象, r.合格の例, r.例文の出どころ], ['配置:一覧の表では、寄せ方を決める。', '一覧の表 に `x-center` を使う', '元の文から作った']);
+  assert.deepEqual([r.決まりの対象, r.合格の例, r.例文の出どころ], ['配置: 一覧の表では、寄せ方を決める。', '一覧の表に `x-center` を使う', '元の文から作った']);
   assert.ok(dir);
+});
+
+test('表の行と箇条書きの決まりの対象は、章の最初の文と直前の文を「 / 」でつなぎ、同じときは 1 回だけ書き、章の最初の文がないときは直前の文だけにする', () => {
+  const chapter = '## 7. 寄せ方\n\n寄せ方は、一覧の表と入力のフォームで分けて定義する。\n\n| 名前 | クラス |\n|---|---|\n| 一覧の表 | `x-list` |\n\n| 名前 | クラス |\n|---|---|\n| 入力のフォーム | `x-form` |\n\nクラスは次を使用する。\n\n| 名前 | クラス |\n|---|---|\n| 中央 | `x-center` |\n';
+  const rows = candidatesOf(chapter).filter((x) => x.表);
+  const last = rows.filter((x) => x.text.includes('x-center'));
+  assert.equal(last[0].決まりの対象, '7. 寄せ方: 寄せ方は、一覧の表と入力のフォームで分けて定義する。 / クラスは次を使用する。');
+  // 章の最初の文と直前の文が同じ表は、1 回だけ書き、違う箇条書きは「 / 」でつなぐ。
+  const same = candidatesOf('## 3. 色\n\n色は次を使用する。\n\n| 名前 | クラス |\n|---|---|\n| 主 | `x-main` |\n\n色は次にする。\n\n- 青を使う\n').filter((x) => x.表 || x.text.includes('青を使う'));
+  assert.deepEqual(same.map((x) => x.決まりの対象), ['3. 色: 色は次を使用する。', '3. 色: 色は次を使用する。 / 色は次にする。']);
+  // 章の見出しの直後が表の章は、章の最初の文がなく、直前の文もないので空になる。直前の文だけがある章は、直前の文だけを持つ。
+  const none = candidatesOf('## 5. 幅\n\n| 名前 | クラス |\n|---|---|\n| 狭 | `x-narrow` |\n\n幅は次にする。\n\n- 100px を使う\n');
+  assert.deepEqual(none.map((x) => x.決まりの対象), ['', '5. 幅', '5. 幅: 幅は次にする。']);
+});
+
+test('決まりの対象から要素を取り出せない規則は、例文の出どころが「実行者が書いた」になり、機械の例文を持たない', () => {
+  const target = '7. 寄せ方: 寄せ方は、一覧の表と入力のフォームで分けて定義する。 / クラスは次を使用する。';
+  assert.equal(makeExamples('| 中央 | `x-center` |', target), null);
+  assert.deepEqual(resolveExamples({ text: '| 中央 | `x-center` |', target, location: 'docs/a.md', carried: [] }), { kind: 'write' });
+  const carried = [{ 場所: 'docs/a.md', 文: '| 中央 | `x-center` |', 合格の例: '合', 違反の例: '違' }];
+  assert.deepEqual(resolveExamples({ text: '| 中央 | `x-center` |', target, location: 'docs/a.md', carried }), { kind: 'carried', pass: '合', fail: '違' });
+});
+
+test('要素を取り出せる規則の例文は、要素と引用が自然につながる文になる', () => {
+  const target = '2. 配置: 一覧の表のセルでは、寄せ方を決める。';
+  assert.deepEqual(makeExamples('| 中央 | `x-center` |', target), { pass: '一覧の表のセルに `x-center` を使う', fail: '一覧の表のセルに `x-center` 以外の指定を使う' });
 });
