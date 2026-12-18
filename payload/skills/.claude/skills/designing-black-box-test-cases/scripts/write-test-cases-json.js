@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: 部分の JSON を束ねて、指摘の番号を振り、節「今回の状態」を作り、形と工程の決まりを通ったときだけ、テストケースの JSON を書く。
 // 引数: <出力する JSON のパス> <部分の JSON のパス>... [--prev <前の回のテストケースの JSON のパス>]
-// 読むもの: 部分の JSON と、--prev の JSON と、check-test-cases-json.js と check-stage-boundary.js と、その先のテストベースのファイル
+// 読むもの: 部分の JSON と、--prev の JSON と、出力先と同じフォルダのシナリオの JSON(トップの欄 シナリオのファイル があるときだけ)と、check-test-cases-json.js と check-stage-boundary.js と、その先のテストベースのファイル
 // 書くもの: 出力する JSON のパスのファイル 1 つ(外れが 1 件でもあるときは何も書かない)。部分の JSON と前の回の JSON は書き換えない
 // 終了コード: 0 は書けた(標準出力に numbers、count、total、diff を持つ JSON を 1 行で出す)。1 は外れがある(標準エラーに 1 行 1 件)。2 は引数の誤り
 //
 // 部分の JSON は、最終の JSON の部分集合の形で、トップの欄と、配列の欄 テストケース と、節の中の節を、好きな単位で分けて持つ。
 //   - テストケースと、配列の節は、部分の順に連結する。
-//   - テストケースの欄 シナリオ は、そのまま書く(シナリオの ID が元のシナリオの JSON にあることは、check-scenario-links.js が確かめる)。トップの欄 シナリオのファイル は、1 つの部分だけが持つ。テストベースは、重ならない項目を連結する。節「読んだ範囲」は、ファイルと候補を連結する。
+//   - テストケースの欄 シナリオ は、そのまま書く(シナリオの ID が元のシナリオの JSON にあることは、check-scenario-links.js が確かめる)。欄 業務 は、出力先と同じフォルダの シナリオのファイル から、そのシナリオの 業務 を写して書く(部分の JSON が違う値の 業務 を持つときは外れ)。トップの欄 シナリオのファイル は、1 つの部分だけが持つ。テストベースは、重ならない項目を連結する。節「読んだ範囲」は、ファイルと候補を連結する。
 //   - ほかの欄(工程、確かめる範囲、テスト環境、節の調べた候補)を 2 つの部分が違う値で持つときは、外れとする。
 //   - 節「今回の状態」は、スクリプトが作る。部分の JSON は、その中の欄「調べた候補」だけを持ってよい。
 //   - 節「テストベースへの指摘」の行は、欄「番号」の代わりに、欄 key(「新-<番号>」)と欄 same(前の回の指摘の番号の整数か、無いときは 0)を持つ。
@@ -166,10 +166,21 @@ const findingsOut = fRows.map(row => {
   for (const k of FINDING_KEYS.slice(1)) if (k in row) o[k] = row[k];
   return sub(o, '', '節.テストベースへの指摘[' + row.key + ']');
 });
+// 結合と総合: テストケースの欄 業務 は、出力先と同じフォルダの シナリオのファイル の、そのシナリオの 業務 から写す(部分の JSON が書いた 業務 は、シナリオの業務と違えば外れとする)
+const bizOf = {};
+if (typeof top['シナリオのファイル'] === 'string' && top['シナリオのファイル'] !== '') {
+  const sp = path.join(path.dirname(path.resolve(outPath)), top['シナリオのファイル']);
+  const S = readJson(sp, 'シナリオの JSON');
+  for (const s of A(S && S['シナリオ'])) if (isObj(s) && typeof s['ID'] === 'string' && typeof s['業務'] === 'string') bizOf[s['ID']] = s['業務'];
+}
 const caseOut = cases.map((tc, i) => {
   if (!isObj(tc)) { err('テストケース[' + i + '] がオブジェクトでない'); return tc; }
   const o = {};
   const t = Object.assign({}, tc);
+  if (typeof t['シナリオ'] === 'string' && t['シナリオ'] in bizOf) {
+    if ('業務' in t && t['業務'] !== bizOf[t['シナリオ']]) err('テストケース ' + tc['ID'] + '.業務: 部分の JSON の値「' + t['業務'] + '」が、シナリオ ' + t['シナリオ'] + ' の業務「' + bizOf[t['シナリオ']] + '」と違う(欄は書かずに、スクリプトに写させる)');
+    t['業務'] = bizOf[t['シナリオ']];
+  }
   if (!('結果' in t)) t['結果'] = EMPTY_RESULT;
   for (const k of CASE_KEYS) if (k in t) o[k] = sub(t[k], k, 'テストケース ' + tc['ID'] + '.' + k);
   for (const k of Object.keys(t)) if (!(k in o)) o[k] = t[k];

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: render-html.js が、シナリオを持つ JSON にだけ画面「シナリオ」を書くことと、シナリオだけでテストケースが 0 件の JSON でも HTML が壊れないことと、シナリオを持たない JSON(単体)の HTML に、シナリオの印が入らないことと、幅 1280px と 375px の確かめ(check-html.js)と見た目の確かめを通ることを確かめる
+// 目的: render-html.js が、トップの欄 シナリオのファイル を持つ JSON(結合と総合)にだけ、一覧の列「シナリオ」と、シナリオで絞り込む選択と、上の帯の「テストベース: <シナリオのファイル>(シナリオ <件数> 件)」と、シナリオの HTML を開くリンクを書くことと、シナリオのページを書かないことと、単体の JSON の HTML にこれらを書かないことと、どの HTML にも単体・結合・総合の切り替えがないことと、幅 1280px と 375px の確かめ(check-html.js)と見た目の確かめを通ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../check-html.js、./scenario-fixtures.js、./visual-check.mjs、../../samples/*.json
+// 読むもの: ../render-html.js、../check-html.js、./scenario-fixtures.js、./visual-check.mjs、見本の JSON/*.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-scenario.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)
@@ -18,7 +18,7 @@ import { auditFile, launch, loadPlaywright } from './visual-check.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
 const require = createRequire(import.meta.url);
-const { scenarioOnly, withCases } = require('./scenario-fixtures.js');
+const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-scenario-'));
 const pw = loadPlaywright();
 let browser = null;
@@ -28,68 +28,91 @@ const skip = browser ? false : '飛ばした: ' + why;
 if (skip) console.log(skip);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-const write = (name, J) => { const p = path.join(tmp, name + '.json'); fs.writeFileSync(p, JSON.stringify(J)); return p; };
-const render = (jsonPath) => {
-  const out = jsonPath.replace(/\.json$/, '.html');
-  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), jsonPath, out], { encoding: 'utf8' });
+// 1 つの工程の JSON を、シナリオの JSON(withScenario が真のとき)と同じフォルダに書き、HTML を作る
+const render = (name, J, withScenario = true) => {
+  const dir = path.join(tmp, name);
+  fs.mkdirSync(dir, { recursive: true });
+  const j = path.join(dir, `テストケース-${J.工程}.json`);
+  fs.writeFileSync(j, JSON.stringify(J));
+  if (withScenario && J.シナリオのファイル) fs.writeFileSync(path.join(dir, J.シナリオのファイル), JSON.stringify(scenarioJson(J.工程)));
+  const out = path.join(dir, `テスト仕様書-${J.工程}.html`);
+  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), j, out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  return fs.readFileSync(out, 'utf8');
+  return { html: fs.readFileSync(out, 'utf8'), json: j, out };
 };
+const noSwitch = (html) => assert.ok(!/class="sw[ "]|data-s="/.test(html), '単体・結合・総合の切り替えが、HTML に残っている');
+const listHead = (html) => ((html.match(/<table[^>]*data-sec="一覧"[\s\S]*?<\/thead>/) || [''])[0]).replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
+const options = (html) => [...((html.match(/<select class="scn-select sc-select"[\s\S]*?<\/select>/) || [''])[0]).matchAll(/<option value="([^"]*)"(?: data-biz="[^"]*")?>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+const bizOptions = (html) => [...((html.match(/<select class="scn-select biz-select"[\s\S]*?<\/select>/) || [''])[0]).matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
 
-const cases = [['結合', 'with', withCases('結合')], ['総合', 'with', withCases('総合')], ['結合', 'only', scenarioOnly('結合')], ['総合', 'only', scenarioOnly('総合')]];
-
-for (const [stage, kind, J] of cases) {
-  const label = stage + 'の' + (kind === 'with' ? 'シナリオとテストケースを持つ' : 'シナリオだけでテストケースが 0 件の') + ' JSON';
-  test(label + ': 画面「シナリオ」と、サイドバーの項目「シナリオ」を書き、シナリオごとの流れと、属するテストケースを出す', () => {
-    const html = render(write(`${kind}-${stage}`, J));
-    assert.ok(html.includes('id="scn-' + stage + '"'), '画面「シナリオ」がない');
-    assert.ok(new RegExp('<a class="item" href="#scn-' + stage + '"[^>]*data-n="3"').test(html), 'サイドバーの項目「シナリオ」の件数が 3 でない');
-    assert.equal((html.match(/<details class="scn"/g) || []).length, 3);
-    for (const sc of J.シナリオ) {
-      assert.ok(html.includes('id="scn-' + stage + '-' + sc.ID.toLowerCase() + '"'), sc.ID + ' の開閉の枠がない');
-      for (const f of sc.流れ) assert.ok(html.includes(f.名前.replace(/[()]/g, '')) || html.includes(f.名前), '流れの段 ' + f.名前 + ' がない');
-    }
-    for (const c of J.テストケース) assert.ok(html.includes('<a class="mono" href="#' + stage + '-' + c.ID.toLowerCase() + '">'), c.ID + ' へのリンクがない');
-    assert.ok(/data-stat="全件">[\s\S]*?<div class="num">\d+ <small>件<\/small>/.test(html), '集計の箱「全件」がない');
+for (const stage of ['結合', '総合']) {
+  test(`${stage}: シナリオのページとサイドバーの項目「シナリオ」を書かず、一覧に列「シナリオ」と絞り込みの選択を書き、上の帯にテストベースの文とシナリオの HTML を開くリンクを書く`, () => {
+    const J = withCases(stage);
+    const { html } = render('with-' + stage, J);
+    for (const bad of ['id="scn-', 'data-v="scn"', 'details.scn', 'scnflow', '"scenarios"', 'scn|']) assert.ok(!html.includes(bad), '「' + bad + '」がある');
+    noSwitch(html);
+    assert.equal(listHead(html), ',ID,業務,シナリオ,確かめること,結果,実施日,実施者,');
+    assert.deepEqual(bizOptions(html), [['', 'すべて'], ['受注', '受注(8)'], ['出荷', '出荷(4)']]);
+    assert.equal((html.match(/<tbody class="biz-group"/g) || []).length, 2);
+    assert.equal((html.match(/<tr class="tc-row"/g) || []).length, 12);
+    assert.equal((html.match(/<td class="nw c-scn mono">SC-00\d<\/td>/g) || []).length, 12);
+    assert.deepEqual(options(html).map((o) => o[1]), ['すべて'].concat(scenarioJson(stage).シナリオ.map((s) => s.ID + ' ' + s.名前)));
+    assert.equal(options(html)[0][0], '');
+    const band = (html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
+    assert.ok(band.includes('テストベース: シナリオ-' + stage + '.json(シナリオ 5 件)'), band);
+    assert.ok(band.includes('<a class="sb-link scn-link" href="シナリオ-' + stage + '.html">シナリオの HTML を開く</a>'), band);
     const summary = JSON.parse(html.match(/<script id="summary"[^>]*>([\s\S]*?)<\/script>/)[1]);
-    assert.equal(summary.scenarios, 3);
-    assert.equal(summary.total, J.テストケース.length);
-  });
-  test(label + ': 網羅の表に、シナリオの SC をリンクにして出す', () => {
-    const html = render(write(`cover-${kind}-${stage}`, J));
-    assert.ok(html.includes('<a class="mono" href="#scn-' + stage + '">SC-001</a>'), '網羅の表に SC-001 のリンクがない');
+    assert.equal(summary.total, 12);
+    assert.equal('scenarios' in summary, false);
   });
 }
 
-test('シナリオだけの JSON: テストケースの画面の集計は「全件 0 件」で、絞り込みのボタンは 0 件を出し、一覧の行がない', () => {
-  const html = render(write('zero', scenarioOnly('結合')));
-  assert.ok(html.includes('data-f="すべて" aria-pressed="true">すべて 0</button>'));
-  assert.equal((html.match(/<tr class="tc-row"/g) || []).length, 0);
-  assert.equal((html.match(/<template id="[^"]+" class="tc">/g) || []).length, 0);
+test('シナリオの JSON が同じフォルダにないときは、選択の項目が ID だけで、件数は、テストケースが持つシナリオの数になる', () => {
+  const { html } = render('no-scn-file', withCases('結合'), false);
+  assert.deepEqual(options(html).map((o) => o[1]), ['すべて', 'SC-001', 'SC-002', 'SC-003', 'SC-004', 'SC-005']);
+  assert.ok(html.includes('テストベース: シナリオ-結合.json(シナリオ 5 件)'));
 });
 
-test('シナリオを持たない JSON(単体の見本)の HTML は、シナリオの画面、項目、見た目、SC- の字を持たない', () => {
-  const samples = fs.readdirSync(path.join(skill, 'samples')).filter((n) => n.endsWith('.json'));
+test('シナリオのファイルを持たない JSON(単体の見本)の HTML は、列「シナリオ」、選択、帯のテストベースの文、シナリオの HTML のリンク、SC- の字を持たず、切り替えもない', () => {
+  const samples = fs.readdirSync(path.join(skill, 'scripts', 'tests', '見本の JSON')).filter((n) => /^テストケース-.*単体.*\.json$/.test(n));
   assert.ok(samples.length >= 1);
   for (const n of samples) {
-    const html = render(write('plain-' + n.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(path.join(skill, 'samples', n), 'utf8'))));
-    for (const bad of ['id="scn-', 'data-v="scn"', 'details.scn', 'scnflow', 'SC-0', '"scenarios"', 'scn|']) assert.ok(!html.includes(bad), n + ' の HTML に「' + bad + '」がある');
+    const { html } = render('plain-' + n.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '見本の JSON', n), 'utf8')));
+    noSwitch(html);
+    assert.equal(listHead(html), ',ID,確かめること,結果,実施日,実施者,');
+    for (const bad of ['scn-select', 'scn-pick', 'scn-link', 'シナリオの HTML を開く', 'テストベース: ', 'c-scn', 'SC-0']) assert.ok(!html.includes(bad), n + ' の HTML に「' + bad + '」がある');
   }
 });
 
-for (const [stage, kind, J] of cases) {
-  test(`${stage}の${kind === 'with' ? 'シナリオとテストケース' : 'シナリオだけ'}の JSON: check-html.js が、幅 1280px と 375px で問題 0 件`, { skip }, () => {
-    const j = write(`chk-${kind}-${stage}`, J);
-    const out = j.replace(/\.json$/, '.html');
-    render(j);
-    const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'check-html.js'), j, out], { encoding: 'utf8' });
+for (const [stage, label] of [['結合', '結合のシナリオを元にしたテストケース'], ['総合', '総合のシナリオを元にしたテストケース']]) {
+  test(`${label}の JSON: check-html.js が、幅 1280px と 375px で問題 0 件(シナリオの選択が行を絞ることを含む)`, { skip }, () => {
+    const { json, out } = render('chk-' + stage, withCases(stage));
+    const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'check-html.js'), json, out], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /問題なし/);
   });
-  test(`${stage}の${kind === 'with' ? 'シナリオとテストケース' : 'シナリオだけ'}の JSON から書いた HTML は、幅 1280px と 375px、明るい表示と暗い表示で、共通の見た目の決まりの違反が 0 件`, { skip }, async () => {
-    const j = write(`vis-${kind}-${stage}`, J);
-    render(j);
-    const v = await auditFile(pw, browser, j.replace(/\.json$/, '.html'));
+  test(`${label}の JSON から書いた HTML は、幅 1280px と 375px、明るい表示と暗い表示で、共通の見た目の決まりの違反が 0 件`, { skip }, async () => {
+    const { out } = render('vis-' + stage, withCases(stage));
+    const v = await auditFile(pw, browser, out);
     assert.deepEqual(v.map((x) => x.width + 'px ' + x.scheme + ' ' + x.check + ' ' + x.where + ' ' + x.text), []);
   });
 }
+
+test('結合: シナリオの選択で SC-003 を選ぶと、SC-003 のテストケースだけが出て、結果のボタンと重なり、「すべて」に戻すと全件が出る', { skip }, async () => {
+  const { out } = render('pick', withCases('結合'));
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto('file://' + out + '#cases-結合');
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).map((r) => r.querySelector('.c-scn').textContent));
+  await page.selectOption('.sc-select', 'SC-003');
+  assert.deepEqual(await shown(), ['SC-003', 'SC-003', 'SC-003']);
+  assert.equal(await page.textContent('.shown'), '3');
+  await page.click('.filters .fbtn[data-f="実行前"]');
+  assert.equal((await shown()).length, 3);
+  await page.click('.filters .fbtn[data-f="合格"]');
+  assert.equal((await shown()).length, 0);
+  assert.equal(await page.evaluate(() => document.querySelector('.none-row').hidden), false);
+  await page.click('.filters .fbtn[data-f="すべて"]');
+  await page.selectOption('.sc-select', '');
+  assert.equal((await shown()).length, 12);
+  await page.close();
+});

@@ -6,7 +6,7 @@
 // 終了コード: 0 はすべて合格。0 でないときは、画面の作りが基準の版から外れている
 // 流し方: node --test scripts/tests/render-html-baseline.test.mjs
 // 同じテストケースのデータを、今の版には JSON のまま、基準の版には md と指摘の材料の JSON に書き直して渡す。
-// 基準の版から変えてよいのは、入力、テストケースの一覧とモーダル、共通の見た目、サイドバーの頭の見出しと切り替えと項目の並びなので、サイドバーは項目の集まり(並びを問わない)と、節の見出しだけを比べる。
+// 基準の版から変えてよいのは、入力、テストケースの一覧とモーダル、共通の見た目、サイドバーの頭の見出しと項目の並びなので、サイドバーは項目の集まり(並びを問わない)と、節の見出しだけを比べる。 トップの欄 シナリオのファイル を持つ JSON(一覧の列、選択、帯が基準の版にない)は、比べない。
 // このファイルと ./.baseline/render-html.js は、designing-black-box-test-cases と automating-e2e-test-execution の scripts/tests に、同じ字で置く
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,7 +82,7 @@ function shape(html) {
 }
 
 const samples = fs.readdirSync(path.join(here, '見本の JSON')).filter((n) => n.endsWith('.json')).map((n) => path.join(here, '見本の JSON', n))
-  .filter((p) => { try { return validate(JSON.parse(fs.readFileSync(p, 'utf8'))).length === 0; } catch (e) { return false; } });
+  .filter((p) => { try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); return validate(j).length === 0 && !('シナリオのファイル' in j); } catch (e) { return false; } });
 
 test('テストケースの JSON の見本が、1 つ以上ある', () => { assert.ok(samples.length >= 1); });
 
@@ -109,5 +109,6 @@ for (const sample of samples) {
     assert.ok(base.sidebar.length >= 10 && base.views.length >= 10, '基準の版から、サイドバーの項目と画面を取り出せた');
     assert.deepEqual(cur.sidebar, base.sidebar);
     assert.deepEqual(cur.views, base.views);
+    for (const h of [fs.readFileSync(path.join(dir, "out", "テスト仕様書.html"), "utf8"), fs.readFileSync(now, "utf8")]) assert.ok(!/class="sw[ "]|data-s="/.test(h), "サイドバーに、単体・結合・総合の切り替えがない");
   });
 }

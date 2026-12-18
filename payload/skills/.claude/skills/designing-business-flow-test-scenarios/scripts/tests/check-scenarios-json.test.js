@@ -49,6 +49,11 @@ test('シナリオの欄の誤り(ID の形、重複、種類、流れの種類�
   o = base(); o['シナリオ'][0]['種類'] = '通常'; has(validate(o), 'シナリオ[0].種類');
   o = base(); o['シナリオ'][0]['流れ'][0]['種類'] = 'API'; has(validate(o), '流れ[0].種類');
   o = base(); o['シナリオ'][0]['流れ'] = []; has(validate(o), 'シナリオ[0].流れ: 空の配列');
+  o = base(); delete o['シナリオ'][0]['流れ'][0]['担い手']; has(validate(o), '流れ[0].担い手: 欄がない');
+  o = base(); o['シナリオ'][0]['流れ'][0]['担い手'] = ''; has(validate(o), '流れ[0].担い手: 空の値');
+  o = base(); delete o['シナリオ'][0]['流れ'][0]['出典']; has(validate(o), '流れ[0].出典: 欄がない');
+  o = base(); o['シナリオ'][0]['流れ'][0]['出典'] = [o['シナリオ'][0]['出典'][0]]; has(validate(o), '流れ[0].出典: オブジェクトでない');
+  o = base(); o['シナリオ'][0]['流れ'][0]['出典']['行の範囲'] = ''; has(validate(o), '流れ[0].出典.行の範囲: 空の値');
   o = base(); o['シナリオ'][0]['出典'] = []; has(validate(o), 'シナリオ[0].出典: 空の配列');
   o = base(); o['シナリオ'][0]['仮の番号'] = [99]; has(validate(o), '節.仮に決めた点に無い番号: 仮-99');
   o = base(); delete o['シナリオ'][0]['担い手']; has(validate(o), 'シナリオ[0].担い手: 欄がない');
@@ -93,4 +98,18 @@ test('CLI: 見本は終了コード 0、外れは 1 で理由とユーザーが�
   assert.ok(r1.stderr.includes('理由: ') && r1.stderr.includes('ユーザーが次にすること: '));
   assert.equal(run(path.join(tmp, 'ない.json')).status, 1);
   assert.equal(run().status, 2);
+});
+
+test('シナリオ 1 件の欄は 業務 と ドメイン を持ち、業務は空を許さず、ドメインは空の文字列を許し、スキーマも同じ欄を持つ', () => {
+  assert.equal(base()['シナリオ'][0]['業務'], '受注');
+  assert.equal(base()['シナリオ'][0]['ドメイン'], '');
+  let o = base(); delete o['シナリオ'][0]['業務']; has(validate(o), '業務: 欄がない');
+  o = base(); delete o['シナリオ'][0]['ドメイン']; has(validate(o), 'ドメイン: 欄がない');
+  o = base(); o['シナリオ'][0]['業務'] = ''; has(validate(o), '業務: 空の値');
+  o = base(); o['シナリオ'][0]['ドメイン'] = '販売'; assert.deepEqual(validate(o), []);
+  o = base(); o['シナリオ'][0]['ドメイン'] = 3; has(validate(o), 'ドメイン: 文字列でない');
+  const schema = JSON.parse(fs.readFileSync(path.join(skill, 'references', 'シナリオの JSON の形.schema.json'), 'utf8'));
+  const sc = schema['$defs']['シナリオ'];
+  assert.ok(sc.required.includes('業務') && sc.required.includes('ドメイン'));
+  assert.deepEqual(Object.keys(sc.properties).sort(), Object.keys(base()['シナリオ'][0]).sort());
 });

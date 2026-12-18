@@ -57,12 +57,12 @@ output/e2e/テストケース-単体.json の仮を決めて。
 
 | ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
 |---|---|---|---|---|---|
-| node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-3、3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-2、7-3、7-4、7-5、8-1、8-2、8-3、8-4、9-1 |
+| node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-3、3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-2、7-3、7-4、7-5、8-1、8-3、8-4、8-5、9-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-4 |
-| playwright | スキルごとのツール | 1.65.1 | `index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','playwright');process.exit(f.existsSync(p.join(d,'index.js'))&&require(p.join(d,'package.json')).version==='1.65.1'&&f.existsSync(require(d).chromium.executablePath())?0:1)" "<ツールのフォルダ>"` | 8-2 |
-| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-3 |
-| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-3 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-3 |
+| playwright | スキルごとのツール | 1.65.1 | `index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','playwright');process.exit(f.existsSync(p.join(d,'index.js'))&&require(p.join(d,'package.json')).version==='1.65.1'&&f.existsSync(require(d).chromium.executablePath())?0:1)" "<ツールのフォルダ>"` | 8-3 |
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-4 |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-4 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-4 |
 
 インストールの方法:
 
@@ -109,7 +109,7 @@ OS ごとのインストールのコマンド:
 ### step 1-3 不足している前提ツールをインストールするかをユーザーに聞く [ユーザー確認]
 
 質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダ>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
-- インストールする(推奨)→ step 1-4。理由: step 3-1 から 8-3 の実行に、このツールが要るため。
+- インストールする(推奨)→ step 1-4。理由: step 3-1 から 8-4 の実行に、このツールが要るため。
 - やめる → 中止。理由: <不足しているツールの名前の一覧> がないか、版が表と違う。ユーザーが次にすること: インストールしてから、もう一度実行する。
 
 ### step 1-4 不足している前提ツールをインストールする [固定]
@@ -178,7 +178,7 @@ OS ごとのインストールのコマンド:
 ### step 4-2 仮ごとの材料の一覧を作る [固定]
 
 `node "<SKILL.md があるフォルダ>/scripts/make-materials.mjs" "<テストケースの JSON のパス>" "<一時フォルダのパス>"` を実行する。
-終了コード 0(聞く仮が 1 件以上)→ step 5-1、5(聞く仮が 0 件。聞き取りを飛ばす)→ step 6-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
+終了コード 0 → step 5-1、5(聞く仮が 0 件。聞き取りを飛ばす)→ step 6-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ## phase 5 使う人への仮ごとの聞き取り
 
@@ -239,12 +239,7 @@ step 6-1 から戻ったときは、「直したい点の仮の番号の一覧�
 
 ### step 6-3 決めた値を新しい版を書く前に確かめる [ユーザー確認]
 
-質問の前に、次の文を、山かっこを値で埋めて出す。
-
-```text
 決めた記録 <決めた記録> に、今回決めた分を追記します。前の行は変わりません。
-```
-
 質問: この値で新しい版と決めた記録を書いてよいですか。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 - 書く(推奨)→ step 6-4。理由: 決めた値は、使う人の答えの文だけが決めたものを、そのまま持つため。
 - 直す → step 5-1 へ戻る(回答に書かれた直したい点の仮の番号を、コンマで区切った並びにして「直したい点の仮の番号の一覧」にする)
@@ -257,12 +252,7 @@ step 6-1 から戻ったときは、「直したい点の仮の番号の一覧�
 
 ### step 6-5 決めた記録の上書きを確かめる [ユーザー確認]
 
-質問の前に、次の文を、山かっこを値で埋めて出す。
-
-```text
 次のファイルを、前の行を残したまま追記した全文で書き換えます: <「追記の結果」の欄「上書きするパスの一覧」>
-```
-
 質問: この決めた記録を上書きしてよいですか。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 - 上書きする(推奨)→ step 6-6。理由: 前の行は 1 字も変わらず、今回決めた分だけが後ろに追加されるため。
 - やめる → 中止。理由: ユーザーが「やめる」を選んだ。ユーザーが次にすること: 決めた記録のファイルを確かめてから、もう一度依頼する。
@@ -308,20 +298,26 @@ step 6-1 から戻ったときは、「直したい点の仮の番号の一覧�
 
 ### step 8-1 テスト仕様書の HTML を作る [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/render-html.js" "<新しい版のパス>" "<テスト仕様書の HTML のパス>"` を実行する。
-終了コード 0 → step 8-2、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
+`node "<SKILL.md があるフォルダ>/scripts/render-html.js" "<新しい版のパス>" "<テスト仕様書の HTML のパス>" [--yes]` を、「HTML の上書きの承認」が「承認済み」のときだけ `--yes` を付けて実行し、標準出力の行「変更なし: <パス>」があるときだけ、「HTML の変更なし」を true にし(ないときは false にし)、標準出力の行「上書き: <パス>」のパスを「上書きする HTML のパス」にする。
+終了コード 0 → step 8-3、3(書く先に違う中身の HTML がある)→ step 8-2、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
-### step 8-2 テスト仕様書の HTML を確かめる [固定]
+### step 8-2 テスト仕様書の HTML の上書きをユーザーに聞く [ユーザー確認]
+
+質問: 既にある <上書きする HTML のパス> を、今回の中身で上書きしてよいですか。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
+- 上書きする(推奨)→ step 8-1(「承認済み」を「HTML の上書きの承認」にする)。理由: HTML は、新しい版の JSON から作り直した生成物で、手で直した中身を持たないため。
+- やめる → 中止。理由: ユーザーが「やめる」を選んだ。ユーザーが次にすること: 上書きするときは、もう一度依頼する。
+
+### step 8-3 テスト仕様書の HTML を確かめる [固定]
 
 `node "<SKILL.md があるフォルダ>/scripts/check-html.js" "<新しい版のパス>" "<テスト仕様書の HTML のパス>"` を実行する。
-終了コード 0 → step 8-3、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
-
-### step 8-3 仮を決めましたをチャットに表示する [固定]
-
-`node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<決めた値の一覧>" "<テストケースの JSON のパス>" "<新しい版のパス>" "<決めた記録>" "<テスト仕様書の HTML のパス>" [--変更なし] [--記録の変更なし]` を、「新しい版の変更なし」が true のときだけ `--変更なし` を付け、「決めた記録の変更なし」が true のときだけ `--記録の変更なし` を付けて実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/仮を決めましたの表示.md`)。
 終了コード 0 → step 8-4、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
-### step 8-4 中間成果物を消す [固定]
+### step 8-4 仮を決めましたをチャットに表示する [固定]
+
+`node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<決めた値の一覧>" "<テストケースの JSON のパス>" "<新しい版のパス>" "<決めた記録>" "<テスト仕様書の HTML のパス>" [--変更なし] [--記録の変更なし] [--HTML の変更なし]` を、「新しい版の変更なし」が true のときだけ `--変更なし` を付け、「決めた記録の変更なし」が true のときだけ `--記録の変更なし` を付け、「HTML の変更なし」が true のときだけ `--HTML の変更なし` を付けて実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/仮を決めましたの表示.md`)。
+終了コード 0 → step 8-5、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
+
+### step 8-5 中間成果物を消す [固定]
 
 コマンドを実行するツールで `node -e "require('fs').rmSync(process.argv[1],{recursive:true,force:true})" "<一時フォルダのパス>"` を実行し、一時フォルダと、その中の中間成果物を消す。
 終了コードが 0 でないときは、中止する。理由: <一時フォルダのパス> を消せない。ユーザーが次にすること: <一時フォルダのパス> を自分で消してから、もう一度実行する。

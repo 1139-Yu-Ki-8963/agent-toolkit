@@ -49,7 +49,7 @@ function page(J, S, N, st, scs, name) {
   const cover = N.網羅, ok = cover.filter((r) => r.網羅 === '○').length, ng = cover.length - ok;
   const tmpRows = N.仮に決めた点, gapRows = N.足りない箇所, fRows = N.業務の資料への指摘.slice().sort((a, b) => a.番号 - b.番号);
   const rd = N.読んだ範囲;
-  const next = 'テストケース: テスト仕様書-' + S + '.html';
+  const next = 'テスト仕様書-' + S + '.html';
   const usedBy = {};
   scs.forEach((x) => x.仮の番号.forEach((n) => { (usedBy[n] = usedBy[n] || []).push(x.ID); }));
   const kindN = (k) => fRows.filter((x) => x.種類 === k).length;
@@ -60,7 +60,7 @@ function page(J, S, N, st, scs, name) {
 
   // ---------- 上の帯(どの画面にも出す) ----------
   const band = '<div class="sec so-card scopebar" data-scope="band"><b class="sb-name">' + esc(name) + '</b><span class="pill">' + esc(S) + 'のシナリオ</span>'
-    + '<span class="sb-files">業務の資料: ' + J.業務の資料.map((b) => esc(baseName(b))).join('、') + '</span><span class="sb-next">' + esc(next) + '(次に作る)</span></div>';
+    + '<span class="sb-files">業務の資料: ' + J.業務の資料.map((b) => esc(baseName(b))).join('、') + '</span><span class="sb-next">次に作るテストケースの HTML: ' + esc(next) + '</span></div>';
 
   // ---------- 今回の状態 ----------
   let nextText;
@@ -82,23 +82,57 @@ function page(J, S, N, st, scs, name) {
     + '<p class="small">' + (first ? '前の回はない。' : '前の回がある。') + '調べた候補は、' + esc(st.調べた候補) + '。これまでに振った最大の番号は、シナリオ ' + st.これまでに振った最大の番号.SC + '、仮 ' + st.これまでに振った最大の番号.仮 + '(次の回の新しいシナリオと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。</p>'
     + '<p class="note">終わりの条件は 2 つ。1: 業務の資料への指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しない)。2: 確かめる相手のいる仮に決めた点が 0 件。この画面は、テストケースを作ってよいかを判定しない。</p></div></section>';
 
+  // ---------- ドメインと業務の塊 ----------
+  const doms = [];
+  scs.forEach((x) => {
+    let D = doms.find((q) => q.d === x.ドメイン);
+    if (!D) { D = { d: x.ドメイン, k: 'd' + doms.length, bizs: [] }; doms.push(D); }
+    let B = D.bizs.find((q) => q.b === x.業務);
+    if (!B) { B = { b: x.業務, k: D.k + 'b' + D.bizs.length, dom: D, items: [] }; D.bizs.push(B); }
+    B.items.push(x);
+  });
+  const hasDom = doms.some((D) => D.d !== '');
+  const allBiz = doms.flatMap((D) => D.bizs);
+  const bizOf = {};
+  allBiz.forEach((B) => B.items.forEach((x) => { bizOf[x.ID] = B; }));
+  const domLabel = (d) => d || 'ドメインなし';
+  const mainOf = (a) => a.filter((x) => x.種類 === '主要').length;
+  const countText = (a) => a.length + ' 件(主要 ' + mainOf(a) + '・例外 ' + (a.length - mainOf(a)) + ')';
+  const bizLabel = (B) => B.b + (allBiz.filter((q) => q.b === B.b).length > 1 ? ' [' + domLabel(B.dom.d) + ']' : '');
+  const filterBar = '<div class="filters" data-so-keep>' + (hasDom ? '<label class="fl">ドメイン <select class="fsel f-dom" aria-label="ドメインで絞り込む"><option value="">すべて</option>' + doms.map((D) => '<option value="' + D.k + '">' + esc(domLabel(D.d)) + '(' + D.bizs.reduce((n, B) => n + B.items.length, 0) + ')</option>').join('') + '</select></label>' : '')
+    + '<label class="fl">業務 <select class="fsel f-biz" aria-label="業務で絞り込む"><option value="">すべて</option>' + allBiz.map((B) => '<option value="' + B.k + '" data-dom="' + B.dom.k + '">' + esc(bizLabel(B)) + '(' + B.items.length + ')</option>').join('') + '</select></label></div>';
+  // 塊: ドメインがあるときは、ドメイン、業務の 2 段。bizBody(B) は業務の塊の中身(表)を返す
+  const bizBlock = (B, body, head) => '<details class="grp bgrp" open data-dom="' + B.dom.k + '" data-biz="' + B.k + '"><summary><b>' + esc(B.b) + '</b><span class="gcount">' + head + '</span></summary>' + body + '</details>';
+  const tiers = (bodyOf, headOf) => doms.map((D) => {
+    const inner = D.bizs.map((B) => bizBlock(B, bodyOf(B), headOf(B))).join('');
+    if (!hasDom) return inner;
+    const n = D.bizs.reduce((m, B) => m + B.items.length, 0);
+    return '<details class="grp dgrp" open data-dom="' + D.k + '"><summary><b>' + esc(domLabel(D.d)) + '</b><span class="gcount">業務 ' + D.bizs.length + '・' + countText(D.bizs.flatMap((B) => B.items)) + '</span></summary>' + inner + '</details>';
+  }).join('');
+
   // ---------- シナリオ ----------
   const scRow = (x) => '<tr class="scn-row" data-sc="' + esc(x.ID) + '" id="' + esc(x.ID.toLowerCase()) + '" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-' + esc(x.ID) + '"><td class="nw mono">' + esc(x.ID) + '</td><td>' + rich(x.名前) + '</td><td class="nw">' + esc(x.種類) + '</td><td>' + esc(stripDirs(x.担い手)) + '</td><td class="num-r">' + x.流れ.length + '</td><td class="nw">'
     + (x.仮の番号.length ? x.仮の番号.map((n) => '<span class="tmp">仮-' + n + '</span>').join(' ') : DASH) + '</td></tr>';
   const flowCard = (x) => '<tr class="scn-flow" id="flow-' + esc(x.ID) + '" hidden><td colspan="6"><div class="flowcard">'
     + '<div class="fc-head"><span class="mono">' + esc(x.ID) + '</span><b>' + rich(x.名前) + '</b><span class="pill">' + esc(x.種類) + '</span></div>'
     + '<div class="fc-grid"><dl><dt>始まりの状態</dt><dd>' + rich(x.始まりの状態) + '</dd></dl><dl><dt>期待する業務の結果</dt><dd>' + rich(x.期待する業務の結果) + '</dd></dl></div>'
-    + '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '</span></li>').join('') + '</ol>'
-    + '<dl class="fc-meta"><div><dt>担い手</dt><dd>' + esc(stripDirs(x.担い手)) + '</dd></div><div><dt>出典</dt><dd>' + x.出典.map((o) => '<span class="src">' + esc(srcText(o)) + '</span>').join('') + '</dd></div></dl>'
+    + '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '<span class="who">(' + esc(stripDirs(f.担い手)) + ')</span></span><span class="src">' + esc(srcText(f.出典)) + '</span></li>').join('') + '</ol>'
     + '</div></td></tr>';
-  const scnBody = '<div class="cards-head"><h2>シナリオ</h2><span class="sub">' + scs.length + ' 件(主要 ' + nMain + '、例外 ' + nExc + ')。1 件を押すと、流れが開く。</span></div>'
-    + foldTable(scs.length, 'シナリオの表', table(['ID', '名前', '種類', '担い手', '段', '仮'], scs.map((x) => scRow(x) + flowCard(x)), 'scn'));
+  const scnBody = '<div class="cards-head"><h2>シナリオ</h2><span class="sub">' + scs.length + ' 件(主要 ' + nMain + '、例外 ' + nExc + ')。業務' + (hasDom ? 'とドメイン' : '') + 'ごとの塊で並べている。1 件を押すと、流れが開く。</span></div>' + filterBar
+    + '<div class="groups">' + tiers((B) => table(['ID', '名前', '種類', '担い手', '段の数', '仮の番号'], B.items.map((x) => scRow(x) + flowCard(x)), 'scn'), (B) => countText(B.items)) + '</div>';
   const scnPage = '<section class="view" id="scn" hidden><div class="sec so-card">' + scnBody + '</div></section>';
 
   // ---------- 網羅の表 ----------
-  const coverRows = cover.map((r) => '<tr><td>' + rich(r.確かめるべきもの) + '</td><td class="nw">' + esc(r.種類) + '</td><td class="ids">' + (r.シナリオ.length ? r.シナリオ.map(scLink).join(' ') : '<span class="miss">なし</span>') + '</td><td class="nw ' + (r.網羅 === '○' ? 'covered' : 'nospec') + '">' + esc(r.網羅) + '</td><td>' + (r.確かめていない理由 ? fLink(stripDirs(r.確かめていない理由)) : DASH) + '</td></tr>');
-  const coverPage = pg('cover', '網羅の表', '確かめるべきもの ' + cover.length + ' 件のうち、シナリオで確かめている ' + ok + ' 件、確かめていない ' + ng + ' 件。確かめていない所は、足りない箇所と指摘を持つ。',
-    foldTable(cover.length, '網羅の表', table(['確かめるべきもの', '種類', 'シナリオ', '網羅', '確かめていない理由'], coverRows)));
+  const coverRow = (r, i) => '<tr data-r="' + i + '"><td>' + rich(r.確かめるべきもの) + '</td><td class="nw">' + esc(r.種類) + '</td><td class="ids">' + (r.シナリオ.length ? r.シナリオ.map(scLink).join(' ') : '<span class="miss">なし</span>') + '</td><td class="nw ' + (r.網羅 === '○' ? 'covered' : 'nospec') + '">' + esc(r.網羅) + '</td><td>' + (r.確かめていない理由 ? fLink(stripDirs(r.確かめていない理由)) : DASH) + '</td></tr>';
+  const coverHead = ['確かめるべきもの', '種類', 'シナリオ', '網羅', '確かめていない理由'];
+  const coverOf = (B) => cover.map((r, i) => [r, i]).filter(([r]) => r.シナリオ.some((id) => bizOf[id] === B));
+  const loose = cover.map((r, i) => [r, i]).filter(([r]) => r.シナリオ.length === 0);
+  const coverGroups = doms.map((D) => {
+    const inner = D.bizs.map((B) => { const rows = coverOf(B); return bizBlock(B, table(coverHead, rows.map(([r, i]) => coverRow(r, i))), rows.length + ' 行'); }).join('');
+    return hasDom ? '<details class="grp dgrp" open data-dom="' + D.k + '"><summary><b>' + esc(domLabel(D.d)) + '</b><span class="gcount">業務 ' + D.bizs.length + '</span></summary>' + inner + '</details>' : inner;
+  }).join('') + (loose.length ? '<details class="grp bgrp loose" open data-loose="1"><summary><b>どの業務のシナリオにも覆われていない行</b><span class="gcount">' + loose.length + ' 行(絞り込みが「すべて」のときだけ出す)</span></summary>' + table(coverHead, loose.map(([r, i]) => coverRow(r, i))) + '</details>' : '');
+  const coverPage = pg('cover', '網羅の表', '確かめるべきもの ' + cover.length + ' 件のうち、シナリオで確かめている ' + ok + ' 件、確かめていない ' + ng + ' 件。確かめていない所は、足りない箇所と指摘を持つ。業務の塊で並べ、複数の業務のシナリオが覆う行は、それぞれの塊に出る。',
+    filterBar + '<div class="groups">' + coverGroups + '</div>');
 
   // ---------- シナリオの補足 ----------
   const tmpPage = pg('tmp', '仮に決めた点', '業務の資料に書かれていないので、シナリオを作るために仮に決めた点。確かめる相手に聞いて、業務の資料を直す。',
@@ -190,9 +224,11 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .scn-flow>td{padding:0;background:var(--so-th)}.scn-flow[hidden]{display:none}
 .flowcard{padding:var(--so-space-lg) var(--so-space-xl);background:var(--so-th);display:flex;flex-direction:column;gap:var(--so-space-md)}
 .fc-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}
-.fc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-lg)}.fc-grid dd,.fc-meta dd{overflow-wrap:anywhere}
-.steps2{margin:0;padding:0;list-style:none;display:grid;gap:var(--so-space-xs)}.steps2 li{display:grid;grid-template-columns:2em auto minmax(0,1fr);gap:var(--so-space-md);align-items:baseline;padding:var(--so-space-xs) 0;border-top:1px solid var(--so-line-row)}.stn{font-family:var(--so-mono);font-size:var(--so-text-caption);color:var(--so-sub);text-align:right}.stx{overflow-wrap:anywhere}
-.fc-meta{display:grid;gap:var(--so-space-sm);margin:0}.src{display:block;font-size:var(--so-text-caption)}
+.fc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-lg)}.fc-grid dd{overflow-wrap:anywhere}
+.steps2{margin:0;padding:0;list-style:none;display:grid;gap:var(--so-space-xs)}.steps2 li{display:grid;grid-template-columns:2em auto minmax(0,1fr) auto;gap:var(--so-space-md);align-items:baseline;padding:var(--so-space-xs) 0;border-top:1px solid var(--so-line-row)}.stn{font-family:var(--so-mono);font-size:var(--so-text-caption);color:var(--so-sub);text-align:right}.stx{overflow-wrap:anywhere}
+.who{color:var(--so-sub)}.src{font-size:var(--so-text-caption);color:var(--so-sub);text-align:right;overflow-wrap:anywhere}
+.filters{display:flex;flex-wrap:wrap;gap:var(--so-space-md);align-items:center;margin:var(--so-space-sm) 0 var(--so-space-md)}.fl{display:flex;align-items:center;gap:var(--so-space-sm);font-size:var(--so-text-menu);color:var(--so-sub)}.fsel{font:inherit;color:var(--so-fg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-xs) var(--so-space-md);max-width:100%;min-height:36px}
+.groups{display:flex;flex-direction:column;gap:var(--so-space-md)}details.grp[hidden]{display:none}details.grp>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md);padding:var(--so-space-sm) var(--so-space-xs);border-top:1px solid var(--so-line-row);font-size:var(--so-text-body)}.gcount{font-size:var(--so-text-caption);color:var(--so-sub)}details.dgrp>details.bgrp{margin-left:var(--so-space-lg)}details.dgrp>summary{background:var(--so-th)}
 details.tmore>summary{padding:var(--so-space-sm) var(--so-space-xs);cursor:pointer;color:var(--so-accent);font-size:var(--so-text-menu)}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}
 .flist{margin-top:var(--so-space-md)}
 .fhead,details.frow>summary{display:grid;grid-template-columns:5.5em 4em minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr);gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-lg);align-items:baseline}
@@ -204,7 +240,7 @@ details.frow:target{outline:2px solid var(--so-accent)}
 .k-欠落{background:var(--so-th);color:var(--so-fg)}.k-矛盾{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.k-曖昧{background:var(--so-accent-soft);border-color:var(--so-accent-soft);color:var(--so-accent)}
 .hk{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}.hk-range{background:var(--so-th);color:var(--so-fg)}.hk-ref{background:var(--so-th);border-color:var(--so-th);color:var(--so-sub)}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
+@media (max-width:760px){details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 
@@ -223,11 +259,30 @@ function show(){
  else if(/^指摘-\\d+$/.test(h)){v='findings';target=h;}
  document.querySelectorAll('.view').forEach(function(e){e.hidden=e.id!==v;});
  document.querySelectorAll('.side .item').forEach(function(a){var on=a.dataset.v===v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){setOpen(r,true);r.scrollIntoView();}}
+ if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){document.querySelectorAll('.fsel').forEach(function(x){x.value='';});filt();var g=r.closest('details.bgrp');if(g)g.open=true;var gd=r.closest('details.dgrp');if(gd)gd.open=true;setOpen(r,true);r.scrollIntoView();}}
  else if(v==='findings'&&target){var d=document.getElementById(target);if(d){d.open=true;d.scrollIntoView();}}
  else window.scrollTo(0,0);
  var side=document.querySelector('.side');side.classList.remove('open');var b=side.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');
 }
+function filt(){
+ var d=document.querySelector('.f-dom'),dv=d?d.value:'',bv=document.querySelector('.f-biz').value;
+ document.querySelectorAll('.f-biz option[data-dom]').forEach(function(o){var off=dv!==''&&o.dataset.dom!==dv;o.hidden=off;o.disabled=off;});
+ if(bv&&dv){var o=document.querySelector('.f-biz option[value="'+bv+'"]');if(o&&o.dataset.dom!==dv){bv='';document.querySelectorAll('.f-biz').forEach(function(x){x.value='';});}}
+ document.querySelectorAll('details.grp').forEach(function(g){
+  var off=false;
+  if(g.dataset.loose)off=dv!==''||bv!=='';
+  else if(g.classList.contains('dgrp'))off=(dv!==''&&g.dataset.dom!==dv)||(bv!==''&&g.querySelector('.bgrp[data-biz="'+bv+'"]')===null);
+  else off=(dv!==''&&g.dataset.dom!==dv)||(bv!==''&&g.dataset.biz!==bv);
+  g.hidden=off;
+ });
+}
+document.addEventListener('change',function(e){
+ var t=e.target;if(!t.classList||!t.classList.contains('fsel'))return;
+ var c=t.classList.contains('f-dom')?'.f-dom':'.f-biz';
+ document.querySelectorAll(c).forEach(function(x){x.value=t.value;});
+ if(c==='.f-dom'){document.querySelectorAll('.f-biz').forEach(function(x){x.value='';});}
+ filt();
+});
 document.addEventListener('click',function(e){
  if(!e.target.closest)return;
  var b=e.target.closest('.tocbtn');if(b){var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');return;}
@@ -238,7 +293,7 @@ document.addEventListener('keydown',function(e){
  if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(r);}
 });
 (function(){var f=rows()[0];if(f&&!location.hash)setOpen(f,true);})();
-window.addEventListener('hashchange',show);show();`;
+window.addEventListener('hashchange',show);filt();show();`;
 
 if (require.main === module) {
   const args = process.argv.slice(2);

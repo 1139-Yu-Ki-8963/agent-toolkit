@@ -88,6 +88,16 @@ test('show-result: --記録の変更なし を渡すと、決めた記録のパ�
   assert.ok(!r.stdout.includes(`${n}(変更なし)`));
 });
 
+test('show-result: --HTML の変更なし を渡すと、HTML のパスに「(変更なし)」を添える', { skip: AJV_SKIP }, () => {
+  const l = w('h/決めた値の一覧.json', JSON.stringify(list()));
+  const o = w('h/元.json', JSON.stringify({ 'テストケース': [] }));
+  const n = w('h/新.json', JSON.stringify({ 'テストケース': [] }));
+  const r = run('show-result.mjs', l, o, n, '/o/決めた記録-単体.json', '/o/テスト仕様書-単体-仮を決めた版-1.html', '--HTML の変更なし');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('- テスト仕様書の HTML: /o/テスト仕様書-単体-仮を決めた版-1.html(変更なし)'));
+  assert.ok(!r.stdout.includes(`${n}(変更なし)`));
+});
+
 test('show-result: --変更なし を渡すと、新しい版のテストケースの JSON のパスに「(変更なし)」を添える', { skip: AJV_SKIP }, () => {
   const l = w('u/決めた値の一覧.json', JSON.stringify(list()));
   const o = w('u/元.json', JSON.stringify({ 'テストケース': [] }));

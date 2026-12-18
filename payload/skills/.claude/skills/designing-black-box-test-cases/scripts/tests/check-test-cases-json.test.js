@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-test-cases-json.js の validate が、通る例を通し、外れの例(欄の抜け、空の値、決まった値の外、実行前でない行の空でない欄、存在しない先行 ID、重複 ID、循環、仮の番号の誤り)を外れにするかと、CLI の終了コードを確かめる。
 // 引数: なし
-// 読むもの: ../check-test-cases-json.js、../../samples/テストケース-単体.json、../../samples/テストケース-結果-単体.json
+// 読むもの: ../check-test-cases-json.js、見本の JSON/テストケース-単体.json、見本の JSON/テストケース-結果-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
@@ -13,7 +13,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { validate } = require('../check-test-cases-json.js');
 
-const samples = path.join(__dirname, '..', '..', 'samples');
+const samples = path.join(__dirname, '見本の JSON');
 const load = (name) => JSON.parse(fs.readFileSync(path.join(samples, name), 'utf8'));
 const base = () => load('テストケース-単体.json');
 const results = () => load('テストケース-結果-単体.json');

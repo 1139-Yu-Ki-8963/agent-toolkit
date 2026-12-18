@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-test-cases-json.js が、部分の JSON を束ね、番号を振り、節「今回の状態」を作り、外れがあるときは何も書かないことを確かめる。
 // 引数: なし
-// 読むもの: ../write-test-cases-json.js、../../samples/テストケース-単体.json
+// 読むもの: ../write-test-cases-json.js、見本の JSON/テストケース-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
@@ -14,7 +14,7 @@ const { spawnSync } = require('child_process');
 const { validate } = require('../check-test-cases-json.js');
 
 const SCRIPT = path.join(__dirname, '..', 'write-test-cases-json.js');
-const SAMPLE = path.join(__dirname, '..', '..', 'samples', 'テストケース-単体.json');
+const SAMPLE = path.join(__dirname, '見本の JSON', 'テストケース-単体.json');
 // 見本の節「トレーサビリティ」が、見出しの行を 1 行しか持たないとき(節「見出しの分け方」は 2 行)は、見出しの行を足した形にして使う
 const sample = () => {
   const o = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));

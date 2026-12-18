@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 架空の受注の流れ(受注の登録、上長の承認か差戻し、出荷、取消)の、シナリオの JSON と、そのシナリオを元にしたテストケースの JSON(結合か総合)を作る。テストと samples/ の見本が使う
+// 目的: 架空の受注の流れ(受注の登録、上長の承認か差戻し、出荷、取消)の、シナリオの JSON と、そのシナリオを元にしたテストケースの JSON(結合か総合)を作る。テストと見本の JSON が使う
 // 引数: なし(require して使う。直に実行すると、結合か総合(引数 総合)のテストケースの JSON を標準出力に出す)
-// 読むもの: ../../samples/シナリオ-結合.json(designing-business-flow-test-scenarios が書く形のシナリオの JSON)
+// 読むもの: ./受注の見本/シナリオ-結合.json(designing-business-flow-test-scenarios が書く形のシナリオの JSON)
 // 書くもの: なし
 // 終了コード: 0 は出せた
 // export: scenarioJson(stage) は、シナリオの JSON を返す。withCases(stage) は、そのシナリオを元にした、テストケース 12 件の JSON(このスキルが書く形。トップに シナリオのファイル を持ち、シナリオの配列を持たない)を返す
@@ -10,12 +10,12 @@ const fs = require('fs');
 const path = require('path');
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const scenarioJson = (stage = '結合') => Object.assign(clone(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'シナリオ-結合.json'), 'utf8'))), { 工程: stage });
+const scenarioJson = (stage = '結合') => Object.assign(clone(JSON.parse(fs.readFileSync(path.join(__dirname, '受注の見本', 'シナリオ-結合.json'), 'utf8'))), { 工程: stage });
 
 const noResult = () => ({ 結果: '実行前', 実際の結果: [], 判定: '', 実施日: '', 実施者: '', 実施した環境: '', 証跡: [], 保留の理由: '', 修正の提案: [] });
 const pre = (role, screen, url, data, phases = {}) => ({ 実施する利用者: { 役割: role, 仮の番号: phases.role || [] }, 開始する画面: { 名前: screen, URL: url, 仮の番号: phases.screen || [] }, 事前のデータ: { 内容: data, 仮の番号: phases.data || [] } });
 const tc = (id, sc, target, viewpoint, check, steps, front, extra = {}) => Object.assign({
-  シナリオ: sc, ID: id, 対象: target, テスト観点: viewpoint, 確かめること: check, テスト技法: ['シナリオテスト(' + sc + ')'],
+  シナリオ: sc, 業務: (scenarioJson().シナリオ.find((s) => s.ID === sc) || {}).業務, ID: id, 対象: target, テスト観点: viewpoint, 確かめること: check, テスト技法: ['シナリオテスト(' + sc + ')'],
   前提条件: front, 先に行うテストケース: [], 準備: 'なし', 手順: steps, 結果: noResult(),
 }, extra);
 
@@ -49,7 +49,7 @@ function withCases(stage = '結合') {
   const F = files[0];
   const list = cases();
   const ids = (sc) => list.filter((c) => c.シナリオ === sc).map((c) => c.ID);
-  const trace = (from, to, kind, rule, who, tcs, why) => ({ ファイル: F, 開始行: from, 終了行: to, 原文: kind === '見出し' || kind === '空の行' ? '' : why[0], 扱い: kind, 決まり: rule, 挙げた人: who, テストケース: tcs, 期待結果の導き方か理由: kind === '見出し' ? '' : why[1] });
+  const trace = (from, to, kind, rule, who, tcs, why, file) => ({ ファイル: file || F, 開始行: from, 終了行: to, 原文: kind === '見出し' || kind === '空の行' ? '' : why[0], 扱い: kind, 決まり: rule, 挙げた人: who, テストケース: tcs, 期待結果の導き方か理由: kind === '見出し' ? '' : why[1] });
   return {
     工程: stage,
     テストベース: files.slice(),
@@ -76,6 +76,7 @@ function withCases(stage = '結合') {
         trace(10, 10, '見出し', null, '', [], ['', '']),
         trace(12, 13, '決まりを挙げた', { 番号: '決-2', 文: '承認待ちと承認済みの受注は取り消せ、出荷済みの受注は取り消せない' }, '2 人', ['TC-010', 'TC-011', 'TC-012'], ['承認待ちと承認済みの受注は、取り消せる。出荷済みの受注は、取り消せない。', '「出荷済みは取り消せない」→ 取消のあとも状態が変わらない']),
         trace(15, 15, '見出し', null, '', [], ['', '']),
+        trace(5, 5, '見出し', null, '', [], ['', ''], files[1]),
       ],
       テスト技法の選定: [
         { テスト条件: '受注の登録から出荷指示までの流れ', 技法: { 境界値分析: tech('見送った', '値の範囲と端は単体で確かめる'), 同値分割法: tech('見送った', '値のグループは単体で確かめる'), デシジョンテーブルテスト: tech('見送った', '条件の組み合わせの決まりがない'), 状態遷移テスト: tech('使えなかった', '出荷指示メールが届かなかったときの状態の移り変わりが書かれていない', '指摘-1'), 直交表: tech('見送った', '組み合わせの決まりがない'), シナリオテスト: tech('使った', '業務の流れがある') } },

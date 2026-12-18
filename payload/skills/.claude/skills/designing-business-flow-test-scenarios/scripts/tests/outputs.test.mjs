@@ -55,6 +55,8 @@ for (const stage of ['結合', '総合']) {
     assert.ok(json['シナリオ'].length >= 5);
     for (const sc of json['シナリオ']) {
       assert.ok(sc['出典'].length >= 1, `${sc['ID']} が出典を持たない`);
+      assert.equal(sc['業務'], '受注', `${sc['ID']} が、資料から取った業務を持たない`);
+      assert.equal(sc['ドメイン'], '', `${sc['ID']} のドメインが空でない(この見本の資料は、フォルダの区切りもドメインの見出しも持たない)`);
       for (const src of sc['出典']) assert.ok(fs.existsSync(path.join(skill, src['ファイル'])), `${src['ファイル']} がない`);
     }
     const crosses = json['節']['網羅'].filter((r) => r['網羅'] === '×');

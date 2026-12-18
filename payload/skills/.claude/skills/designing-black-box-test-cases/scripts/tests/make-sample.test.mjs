@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダにテスト仕様書の HTML だけを書き、2 回流しても同じ中身になり、samples の JSON を書き換えず、引数がないときに終了コード 2 を返すかを確かめる。
+// 目的: make-sample.mjs が、見本のフォルダにテスト仕様書の HTML(単体と結合)だけを書き、2 回流しても同じ中身になり、見本の JSON を書き換えず、引数がないときに終了コード 2 を返すかを確かめる。
 // 引数: なし
-// 読むもの: ../make-sample.mjs、samples/テストケース-結果-単体.json
+// 読むもの: ../make-sample.mjs、scripts/tests/見本の JSON/テストケース-結果-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-sample.mjs');
-const source = path.join(here, '..', '..', 'samples', 'テストケース-結果-単体.json');
+const source = path.join(here, '見本の JSON', 'テストケース-結果-単体.json');
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
@@ -24,7 +24,9 @@ try {
   const dir = path.join(tmp, '見本');
   const first = run(dir);
   assert.equal(first.status, 0, first.stderr);
-  assert.deepEqual(fs.readdirSync(dir), ['テスト仕様書.html'], '見本のフォルダに HTML だけがある');
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['テスト仕様書-結合.html', 'テスト仕様書.html'], '見本のフォルダに HTML だけがある');
+  const join = fs.readFileSync(path.join(dir, 'テスト仕様書-結合.html'), 'utf8');
+  assert.ok(join.includes('class="biz-group"') && join.includes('シナリオの HTML を開く'), '結合の見本は、業務ごとの塊とシナリオの HTML へのリンクを持つ');
   const one = html(dir);
   assert.ok(one.includes('data-stat="消化率"') && one.includes('TC-003'), '結果入りの見本から作った HTML である');
   assert.equal(run(dir).status, 0);
@@ -32,7 +34,7 @@ try {
   const other = path.join(tmp, '別の見本');
   assert.equal(run(other).status, 0, '別のフォルダでも書ける');
   assert.equal(html(other), one, '別のフォルダに書いても、中身が 1 字も違わない');
-  assert.equal(sha(source), before, 'samples の JSON を書き換えない');
+  assert.equal(sha(source), before, '見本の JSON を書き換えない');
   const none = run();
   assert.equal(none.status, 2, '引数がないときは 2');
   assert.ok(none.stderr.length > 0, '引数がないときは標準エラーに理由を出す');

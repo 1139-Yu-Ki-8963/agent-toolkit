@@ -10,14 +10,14 @@ const fs = require('fs');
 
 const STAGES = ['結合', '総合'];
 const COVER_KINDS = ['分かれ道', '例外', '状態の移り変わり', '業務の流れ(主要業務)', '業務の流れ(例外業務)', '移るところ', '工程の単位', 'テスト観点'];
-const MISSING_KINDS = ['観点表のマス', '工程の単位', '移るところ'];
+const MISSING_KINDS = ['観点表のマス', '工程の単位', '移るところ', '業務の名前'];
 const DENSITIES = ['決まりまで書かれている', '一部だけ', '名前だけ'];
 const CANDIDATE_HANDLINGS = ['テストケースにした', '読んだが、テストケースにしていない'];
 const SPLITS = ['範囲', '参照'];
 const FINDING_KINDS = ['欠落', '矛盾', '曖昧'];
 const SECTIONS = ['今回の状態', '網羅', '仮に決めた点', '足りない箇所', '業務の資料への指摘', '読んだ範囲'];
 const STATE_KEYS = ['回', '前の回', '調べた候補', '消えた指摘', '増えた指摘', '残った指摘', '仮に決めた点の件数', 'この工程に影響のある指摘', '追加したシナリオ', '消したシナリオ', 'これまでに振った最大の番号'];
-const SCENARIO_KEYS = ['ID', '名前', '種類', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
+const SCENARIO_KEYS = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
 const SCENARIO_KINDS = ['主要', '例外'];
 const STEP_KINDS = ['画面', '処理', '外部'];
 const SC_RE = /^SC-\d+$/;
@@ -97,16 +97,22 @@ function validate(obj) {
         else if (scenarioIds.has(sc.ID)) err(`${p}.ID`, `ID が重複している: ${sc.ID}`);
         else scenarioIds.add(sc.ID);
       }
-      for (const k of ['名前', '担い手', '始まりの状態', '期待する業務の結果']) str_(sc, k, p);
+      for (const k of ['名前', '業務', '担い手', '始まりの状態', '期待する業務の結果']) str_(sc, k, p);
+      str_(sc, 'ドメイン', p, { empty: true });
       enum_(sc, '種類', p, SCENARIO_KINDS);
       if ('流れ' in sc && arr_(sc['流れ'], `${p}.流れ`)) {
         if (sc['流れ'].length === 0) err(`${p}.流れ`, '空の配列');
         sc['流れ'].forEach((st, j) => {
           const sp = `${p}.流れ[${j}]`;
           if (!obj_(st, sp)) return;
-          keys_(st, sp, ['種類', '名前']);
+          keys_(st, sp, ['種類', '名前', '担い手', '出典']);
           enum_(st, '種類', sp, STEP_KINDS);
           str_(st, '名前', sp);
+          str_(st, '担い手', sp);
+          if ('出典' in st && obj_(st['出典'], `${sp}.出典`)) {
+            keys_(st['出典'], `${sp}.出典`, ['ファイル', '見出し', '行の範囲']);
+            for (const k of ['ファイル', '見出し', '行の範囲']) str_(st['出典'], k, `${sp}.出典`);
+          }
         });
       }
       if ('出典' in sc) sources_(sc['出典'], `${p}.出典`);

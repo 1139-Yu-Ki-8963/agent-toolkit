@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が書いたテスト仕様書の、サイドバーの頭の見出し 3 行と、「今回の状態」の範囲の枠と、「テストケース」の範囲の帯と、サイドバーの「テスト実施」と「テスト設計」の切り替え(出す項目、開くページ、# 付きのリンクで開いたときの選び方)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 見本のテストケースの JSON(スキルの samples/ か、このフォルダの 見本の JSON/)、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
+// 読むもの: 見本のテストケースの JSON(このフォルダの 見本の JSON/)、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-scope.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)
@@ -28,7 +28,7 @@ const skip = browser ? false : '飛ばした: ' + why;
 if (skip) console.log(skip);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-const dir = [path.join(skill, 'samples'), path.join(here, '見本の JSON')].find((d) => fs.existsSync(d));
+const dir = [path.join(here, '見本の JSON')].find((d) => fs.existsSync(d));
 const base = fs.readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => { try { return JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (e) { return null; } })
   .find((d) => d && validate(d).length === 0 && d.テストケース.some((c) => c.結果.実施した環境));
 const S = base.工程;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が書いたテスト仕様書の、サイドバー(頭の名前、まとまりの見出し、件数、選んだ項目とマウスを乗せた項目、子の項目、記録と読み方)と、モーダルの証跡の同じ名前のリンクと、実施前の行の「–」を確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 見本のテストケースの JSON(スキルの samples/)、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
+// 読むもの: 見本のテストケースの JSON(このフォルダの 見本の JSON/)、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-sidebar.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)
@@ -28,7 +28,7 @@ const skip = browser ? false : '飛ばした: ' + why;
 if (skip) console.log(skip);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-const samples = fs.readdirSync(path.join(skill, 'samples')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'samples', n))
+const samples = fs.readdirSync(path.join(skill, 'scripts', 'tests', '見本の JSON')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'scripts', 'tests', '見本の JSON', n))
   .map((p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }).filter((d) => d && validate(d).length === 0);
 // 結果入りの見本(合格の行、不合格の行、保留の行、実行前の行を持つ)を元にする
 const base = samples.find((d) => d.テストケース.some((c) => c.結果.結果 === '合格') && d.テストケース.some((c) => c.結果.結果 === '実行前'));
@@ -167,10 +167,10 @@ test('幅 1280px: サイドバーのどの項目の名前も、テスト実施�
     await page.goto(render(longDoc('受注一覧画面')).url);
     for (const mode of ['run', 'design']) {
       await page.click('.side:not([hidden]) .mw[data-m="' + mode + '"]');
-      const r = await page.evaluate((src) => {
-        const lines = new Function('el', 'return (' + src + ')(el)');
-        return [...document.querySelectorAll('.side:not([hidden]) .item > span:first-child')].filter((e) => e.getClientRects().length).map((e) => ({ text: e.textContent, lines: lines(e) }));
-      }, linesOf.toString());
+      await page.addScriptTag({ content: 'window.__linesOf = ' + linesOf.toString() + ';' });
+      const r = await page.evaluate(() => {
+        return [...document.querySelectorAll('.side:not([hidden]) .item > span:first-child')].filter((e) => e.getClientRects().length).map((e) => ({ text: e.textContent, lines: window.__linesOf(e) }));
+      });
       assert.ok(r.length >= (mode === 'run' ? 4 : 8), mode + ': 項目が出ている(' + r.length + ' 個)');
       assert.deepEqual(r.filter((x) => x.lines.length > 1 && x.lines[x.lines.length - 1].length < 2).map((x) => x.lines), [], mode + ': 最後の行が 1 字の項目');
       if (mode === 'design') assert.ok(r.some((x) => x.text === LONG_ASK && x.lines.length > 1), '長い確かめる相手の項目は、折り返して出ている');

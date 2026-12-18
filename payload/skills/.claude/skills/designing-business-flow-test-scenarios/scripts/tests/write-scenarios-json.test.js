@@ -95,7 +95,7 @@ test('2 回目の流しで新しいシナリオを追加すると、前のシナ
   const before = readJson(out);
   const extra = writePart('extra.json', {
     覆うべきもの: [{ key: '例-9', 種類: '例外', 確かめるべきもの: '納期が過ぎた受注' }],
-    シナリオ: [{ 名前: '納期が過ぎた受注の登録', 種類: '例外', 担い手: '受注担当者', 流れ: [{ 種類: '画面', 名前: '受注登録の画面' }], 始まりの状態: '受注がまだない', 期待する業務の結果: '受注の状態が「承認待ち」になる。', 出典: [{ ファイル: 'scripts/tests/受注の見本/業務の資料/受注の業務フロー.md', 見出し: '1 受注の流れ', 行の範囲: '5' }], 覆う: ['例-9'] }],
+    シナリオ: [{ 名前: '納期が過ぎた受注の登録', 種類: '例外', 担い手: '受注担当者', 流れ: [{ 種類: '画面', 名前: '受注登録の画面', 担い手: '受注担当者', 出典: { ファイル: 'scripts/tests/受注の見本/業務の資料/受注の業務フロー.md', 見出し: '1 受注の流れ', 行の範囲: '5' } }], 始まりの状態: '受注がまだない', 期待する業務の結果: '受注の状態が「承認待ち」になる。', 出典: [{ ファイル: 'scripts/tests/受注の見本/業務の資料/受注の業務フロー.md', 見出し: '1 受注の流れ', 行の範囲: '5' }], 覆う: ['例-9'] }],
   });
   const out2 = path.join(tmp, 'k2.json');
   const r = run(out2, '結合', extra, '--prev', out);
@@ -127,6 +127,8 @@ test('外れがあるとき、終了コード 1 で何も書かず、理由と�
   bad((o) => { o['足りない箇所'] = []; }, 'no-missing');
   bad((o) => { o['シナリオ'][2]['名前'] = o['シナリオ'][1]['名前']; }, 'dup-name');
   bad((o) => { o['シナリオ'][1]['流れ'] = []; }, 'empty-flow');
+  bad((o) => { o['シナリオ'][1]['流れ'][0]['出典']['行の範囲'] = '5-999'; }, 'step-range');
+  bad((o) => { delete o['シナリオ'][1]['流れ'][0]['担い手']; }, 'step-actor');
 });
 
 test('引数が足りないか、工程が結合か総合でないとき、終了コード 2 を返す', () => {
@@ -149,4 +151,40 @@ test('--parts-dir で、フォルダの部分の JSON を番号の順に読む�
   assert.deepEqual(JSON.parse(blocked.stdout)['上書きするパス'], [out]);
   assert.equal(run(out, '結合', '--parts-dir', dir, '--yes').status, 0);
   assert.deepEqual(validate(readJson(out)), []);
+});
+
+test('販売と在庫の見本(2 つのドメインに受注、返品、出荷、棚卸の 4 つの業務)を流すと、すべてのシナリオが、資料から取った業務とドメインを持つ。AI が書いた部分の JSON は、2 つの欄を持たない', () => {
+  const partPath = path.join(skill, 'scripts', 'tests', '販売と在庫の見本', '部分-結合.json');
+  const p = readJson(partPath);
+  for (const sc of p['シナリオ']) { assert.equal('業務' in sc, false); assert.equal('ドメイン' in sc, false); }
+  const out = path.join(tmp, '販売と在庫.json');
+  const r = run(out, '結合', partPath);
+  assert.equal(r.status, 0, r.stderr);
+  const json = readJson(out);
+  assert.deepEqual(validate(json), []);
+  assert.deepEqual(validateScenarios(json, skill), []);
+  const pairs = [...new Set(json['シナリオ'].map((s) => `${s['ドメイン']}/${s['業務']}`))].sort();
+  assert.deepEqual(pairs, ['在庫/出荷', '在庫/棚卸', '販売/受注', '販売/返品']);
+  assert.equal(json['シナリオ'].filter((s) => s['業務'] === '受注').length, 4); // 登録、承認、差戻し、取消
+  // 保存してある見本の JSON は、今の流し方で書いた JSON と同じ
+  assert.equal(fs.readFileSync(out, 'utf8'), fs.readFileSync(path.join(skill, 'scripts', 'tests', '販売と在庫の見本', 'シナリオ-結合.json'), 'utf8'));
+});
+
+test('見出しがない業務の資料のシナリオは、業務の名前をファイル名から取り、足りない箇所と指摘(欠落)を持つ', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'nohead-'));
+  fs.writeFileSync(path.join(dir, '見出しなし.md'), '担当者が登録の画面で登録する。\n登録 API が動く。\n');
+  const src = { ファイル: '見出しなし.md', 見出し: '(見出しの前)', 行の範囲: '1-2' };
+  const sc = { 名前: '登録', 種類: '主要', 担い手: '担当者', 流れ: [{ 種類: '画面', 名前: '登録の画面', 担い手: '担当者', 出典: src }], 始まりの状態: '登録がない', 期待する業務の結果: '登録ができる。', 出典: [src], 覆う: ['業-1'] };
+  const p = writePart('nohead-part.json', { 確かめる範囲: '登録の流れ', 読んだ範囲: { ファイル: [{ テストベースのファイル: '見出しなし.md', 行の数: 2, 読んだ行の範囲: '1-2' }], 候補: [] }, 見出しの分け方: [], 覆うべきもの: [{ key: '業-1', 種類: '業務の流れ(主要業務)', 確かめるべきもの: '登録の流れ' }], シナリオ: [sc], 仮に決めた点: [], 足りない箇所: [] });
+  const out = path.join(dir, 'シナリオ-結合.json');
+  const r = spawnSync(process.execPath, [script, out, '結合', p, '--root', dir], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const json = readJson(out);
+  assert.equal(json['シナリオ'][0]['業務'], '見出しなし');
+  const gap = json['節']['足りない箇所'].find((g) => g['種類'] === '業務の名前');
+  assert.ok(gap && gap['名前'] === '業務の名前: 見出しなし.md');
+  const f = json['節']['業務の資料への指摘'].find((x) => `指摘-${x['番号']}` === gap['指摘']);
+  assert.equal(f['種類'], '欠落');
+  assert.deepEqual(validate(json), []);
+  assert.deepEqual(validateScenarios(json, dir), []);
 });

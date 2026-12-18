@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、決めた仮が 0 件のときは画面「仮に決めた点」を 1 つの表で書き、1 件以上あるときは「決めた仮」と「まだ決まっていない仮」の 2 つの表に分けて書き、check-html.js がどちらの HTML でも通ることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../check-html.js、見本のテストケースの JSON(スキルの samples/ か、このフォルダの make-sample-input/。ファイル名は テストケース-単体.json)
+// 読むもの: ../render-html.js、../check-html.js、見本のテストケースの JSON(このフォルダの 見本の JSON/ か make-sample-input/。ファイル名は テストケース-単体.json)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格(Playwright がないときは、check-html.js を流すテストだけを飛ばす)。0 でないときは失敗
 // 流し方: node --test scripts/tests/render-html-decided.test.mjs
@@ -19,7 +19,7 @@ const skill = path.join(here, '..', '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-decided-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const sample = [path.join(skill, 'samples'), path.join(here, 'make-sample-input')].map((d) => path.join(d, 'テストケース-単体.json')).find((p) => fs.existsSync(p));
+const sample = [path.join(here, '見本の JSON'), path.join(here, 'make-sample-input')].map((d) => path.join(d, 'テストケース-単体.json')).find((p) => fs.existsSync(p));
 const base = JSON.parse(fs.readFileSync(sample, 'utf8'));
 const put = (name, obj) => { const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(obj, null, 2)); return p; };
 const decide = (v, who, day) => '決めた: ' + v + '(決めた人: ' + who + '、決めた日: ' + day + '。テストのために決めた値)';

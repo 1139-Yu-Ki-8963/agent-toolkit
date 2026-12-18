@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: write-test-cases-json.js が、シナリオを持つ部分の JSON と、シナリオの欄を持つテストケースの部分の JSON を束ねて、シナリオ入りのテストケースの JSON を書き、節「網羅」の行へ属するテストケースの ID を足し、シナリオにない ID を持つテストケースの JSON を書かないことを確かめる
+// 目的: write-test-cases-json.js が、take-scenario-parts.js が書いた部分と、テストケースの部分を束ねて、シナリオの配列を持たず、トップの欄 シナリオのファイル と、テストケースごとの欄 シナリオ を持つ結合か総合のテストケースの JSON を書くことと、シナリオの JSON にない ID を持つテストケースの JSON を、check-scenario-links.js が外れにすることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../write-test-cases-json.js、../check-scenario-links.js、./scenario-fixtures.js
+// 読むもの: ../write-test-cases-json.js、../take-scenario-parts.js、../check-scenario-links.js、./scenario-fixtures.js、./pipeline-helpers.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
@@ -11,61 +11,87 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { scenarioOnly, withCases } = require('./scenario-fixtures.js');
+const { scenarioJson, withCases } = require('./scenario-fixtures.js');
+const { casesPart } = require('./pipeline-helpers.js');
 const { validate } = require('../check-test-cases-json.js');
-const { check } = require('../check-scenario-links.js');
-const { toPart } = require('../take-scenario-parts.js');
 
+const take = path.join(__dirname, '..', 'take-scenario-parts.js');
 const writer = path.join(__dirname, '..', 'write-test-cases-json.js');
+const links = path.join(__dirname, '..', 'check-scenario-links.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-scn-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-// シナリオの JSON(指摘の番号を持つ)を、take-scenario-parts.js の部分の JSON(指摘を key と same で持つ)に書き直す。前の回の JSON は渡さないので、same は 0 にする
-function asPart(J) {
-  const part = toPart(J);
-  part.節.テストベースへの指摘 = part.節.テストベースへの指摘.map((r) => Object.assign({}, r, { same: 0 }));
-  return part;
-}
-const casesPart = (J) => ({ テストケース: J.テストケース.map((tc) => JSON.parse(JSON.stringify(tc).replace(/指摘-(\d+)/g, '指摘-新-$1'))) });
-const put = (name, o) => { const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(o)); return p; };
-const run = (out, ...parts) => spawnSync(process.execPath, [writer, out, ...parts], { encoding: 'utf8' });
+const put = (p, o) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o)); return p; };
+const node = (...a) => spawnSync(process.execPath, a, { encoding: 'utf8' });
 
 for (const stage of ['結合', '総合']) {
-  test(`${stage}: シナリオの部分とテストケースの部分から、シナリオ入りの JSON を書き、網羅の行にテストケースの ID を足す`, () => {
-    const full = withCases(stage);
-    const scn = scenarioOnly(stage);
-    const out = path.join(tmp, stage, `テストケース-${stage}.json`);
-    const r = run(out, put(`s-${stage}.json`, asPart(scn)), put(`c-${stage}.json`, casesPart(full)));
+  test(`${stage}: シナリオの JSON から作った部分と、テストケースの部分を束ねると、シナリオの配列を持たず、すべてのテストケースがシナリオの JSON の ID を持つ JSON を書く`, () => {
+    const dir = path.join(tmp, stage);
+    const scn = put(path.join(dir, `シナリオ-${stage}.json`), scenarioJson(stage));
+    const part1 = path.join(dir, 'part1.json');
+    assert.equal(node(take, scn, part1).status, 0);
+    const out = path.join(dir, `テストケース-${stage}.json`);
+    const r = node(writer, out, part1, put(path.join(dir, 'cases.json'), casesPart(withCases(stage))));
     assert.equal(r.status, 0, r.stderr);
     const J = JSON.parse(fs.readFileSync(out, 'utf8'));
     assert.deepEqual(validate(J), []);
-    assert.deepEqual(check(J), []);
-    assert.equal(J.シナリオ.length, 3);
-    assert.equal(J.テストケース.length, 6);
-    assert.ok(J.テストケース.every((tc) => /^SC-\d+$/.test(tc.シナリオ)));
-    const row = J.節.網羅.find((x) => x.確かめるべきもの === '出荷前の取消');
-    assert.deepEqual(row.テストケース, ['TC-005', 'TC-006']);
-    assert.equal(row.網羅, '○');
-    const none = J.節.網羅.find((x) => x.確かめるべきもの === '出荷後の取消');
-    assert.equal(none.網羅, '×');
-    assert.equal(J.節.今回の状態.これまでに振った最大の番号.SC, 3);
+    assert.equal('シナリオ' in J, false, 'トップに シナリオ の配列がある');
+    assert.equal(J.シナリオのファイル, `シナリオ-${stage}.json`);
+    assert.equal(J.テストケース.length, 12);
+    const ids = new Set(scenarioJson(stage).シナリオ.map((x) => x.ID));
+    assert.ok(J.テストケース.every((tc) => ids.has(tc.シナリオ)), 'シナリオの JSON にない ID を持つテストケースがある');
+    assert.equal(JSON.stringify(J.節).includes('"シナリオ"'), false, '節に 欄 シナリオ がある');
+    assert.equal(JSON.stringify(J.節.今回の状態).includes('SC'), false);
+    assert.equal(node(links, out).status, 0);
+    assert.deepEqual(J.節.テストベースへの指摘.map((x) => x.番号), [1]);
+    assert.equal(J.節.足りない箇所[0].指摘, '指摘-1');
+    assert.match(J.節.網羅.find((x) => x.網羅 === '×').確かめていない理由, /指摘-1/);
   });
 }
 
-test('シナリオだけの部分(テストケースの部分なし)は、テストケース 0 件の JSON として書ける', () => {
-  const out = path.join(tmp, 'zero', 'テストケース-結合.json');
-  const r = run(out, put('only.json', asPart(scenarioOnly('結合'))));
+test('部分が業務を書かなくても、スクリプトが、シナリオの JSON のシナリオの業務を、すべてのテストケースに写す。違う業務を書いた部分は外れにする', () => {
+  const dir = path.join(tmp, 'biz');
+  const scn = put(path.join(dir, 'シナリオ-結合.json'), scenarioJson('結合'));
+  const part1 = path.join(dir, 'part1.json');
+  assert.equal(node(take, scn, part1).status, 0);
+  const full = withCases('結合');
+  for (const c of full.テストケース) delete c.業務;
+  const out = path.join(dir, 'テストケース-結合.json');
+  const r = node(writer, out, part1, put(path.join(dir, 'cases.json'), casesPart(full)));
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(fs.readFileSync(out, 'utf8')).テストケース.length, 0);
+  const J = JSON.parse(fs.readFileSync(out, 'utf8'));
+  const bizOf = Object.fromEntries(scenarioJson('結合').シナリオ.map((s) => [s.ID, s.業務]));
+  assert.ok(J.テストケース.every((tc) => tc.業務 === bizOf[tc.シナリオ]));
+  assert.equal(new Set(J.テストケース.map((tc) => tc.業務)).size, 2);
+  assert.equal(node(links, out).status, 0);
+  const wrong = withCases('結合');
+  wrong.テストケース[0].業務 = '返品';
+  const out2 = path.join(dir, 'テストケース-結合-2.json');
+  const w = node(writer, out2, part1, put(path.join(dir, 'cases2.json'), casesPart(wrong)));
+  assert.equal(w.status, 1);
+  assert.match(w.stderr, /TC-001\.業務/);
+  assert.equal(fs.existsSync(out2), false);
 });
 
-test('JSON にないシナリオの ID を持つテストケースがあると、JSON を書かない', () => {
+test('シナリオの JSON にない ID を持つテストケースがあると、check-scenario-links.js が外れにする', () => {
+  const dir = path.join(tmp, 'bad');
+  const scn = put(path.join(dir, 'シナリオ-結合.json'), scenarioJson('結合'));
+  const part1 = path.join(dir, 'part1.json');
+  assert.equal(node(take, scn, part1).status, 0);
   const full = withCases('結合');
   full.テストケース[0].シナリオ = 'SC-099';
-  const out = path.join(tmp, 'bad', 'テストケース-結合.json');
-  const r = run(out, put('s-bad.json', asPart(scenarioOnly('結合'))), put('c-bad.json', casesPart(full)));
+  const out = path.join(dir, 'テストケース-結合.json');
+  const w = node(writer, out, part1, put(path.join(dir, 'cases.json'), casesPart(full)));
+  assert.equal(w.status, 0, w.stderr);
+  const r = node(links, out);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /SC-099/);
-  assert.equal(fs.existsSync(out), false);
 });
 
+test('部分がシナリオの配列を持つと、write-test-cases-json.js は、決まった欄の外の欄として止まる', () => {
+  const dir = path.join(tmp, 'old-shape');
+  const out = path.join(dir, 'テストケース-結合.json');
+  const r = node(writer, out, put(path.join(dir, 'p.json'), { シナリオ: scenarioJson('結合').シナリオ }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /決まった欄の外の欄: シナリオ/);
+  assert.equal(fs.existsSync(out), false);
+});

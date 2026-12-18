@@ -31,6 +31,11 @@ test('出典がない、出典のファイルがない、見出しがない、�
   o = base(); o['シナリオ'][0]['出典'][0]['行の範囲'] = '9-5'; has(validateScenarios(o, skill), 'ファイルの行');
   o = base(); o['シナリオ'][0]['出典'][0]['行の範囲'] = 'abc'; has(validateScenarios(o, skill), '形が');
 });
+test('段の出典のファイル、見出し、行の範囲の誤りを外れにする', () => {
+  let o = base(); o['シナリオ'][0]['流れ'][0]['出典']['ファイル'] = 'scripts/tests/受注の見本/ない.md'; has(validateScenarios(o, skill), '流れ[0].出典.ファイル');
+  o = base(); o['シナリオ'][0]['流れ'][0]['出典']['見出し'] = '存在しない'; has(validateScenarios(o, skill), '流れ[0].出典.見出し');
+  o = base(); o['シナリオ'][0]['流れ'][0]['出典']['行の範囲'] = '5-999'; has(validateScenarios(o, skill), '流れ[0].出典.行の範囲');
+});
 test('名前の重複を外れにする', () => { const o = base(); o['シナリオ'][1]['名前'] = o['シナリオ'][0]['名前']; has(validateScenarios(o, skill), '名前が重複している'); });
 test('どのシナリオからも指されない仮に決めた点を外れにする', () => {
   const o = base();
@@ -54,4 +59,19 @@ test('CLI: 見本は終了コード 0、外れは 1、引数の誤りは 2', () 
   assert.ok(r.stderr.includes('理由: ') && r.stderr.includes('ユーザーが次にすること: '));
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'ない.json')).status, 1);
+});
+
+test('欄 業務 と ドメイン が、出典から取った値と違うと外れ。見出しがなく業務の名前を取れないファイルは、足りない箇所の行がないと外れ', () => {
+  let o = base(); o['シナリオ'][0]['業務'] = '出荷'; has(validateScenarios(o, skill), '出典から取った業務の名前(受注)と違う');
+  o = base(); o['シナリオ'][0]['ドメイン'] = '販売'; has(validateScenarios(o, skill), '出典から取ったドメインの名前');
+  const dir = fs.mkdtempSync(path.join(tmp, 'nohead-'));
+  fs.writeFileSync(path.join(dir, '見出しなし.md'), '受注の流れの文だけがある。\n担当者が登録する。\n');
+  const src = { ファイル: '見出しなし.md', 見出し: '(見出しの前)', 行の範囲: '1-2' };
+  o = base();
+  o['業務の資料'] = ['見出しなし.md'];
+  o['シナリオ'] = [{ ...o['シナリオ'][0], 業務: '見出しなし', 流れ: [{ 種類: '画面', 名前: '登録の画面', 担い手: '担当者', 出典: src }], 出典: [src], 仮の番号: [] }];
+  o['節']['仮に決めた点'] = []; o['節']['網羅'] = []; o['節']['足りない箇所'] = [];
+  has(validateScenarios(o, dir), '業務の名前を取れないファイルなのに、足りない箇所の行がない');
+  o['節']['足りない箇所'] = [{ 種類: '業務の名前', 名前: '業務の名前: 見出しなし.md', テストベースのどこに書かれていなかったか: '見出しがない', 確かめる相手: '業務の資料を書いた人', 指摘: '指摘-1' }];
+  assert.deepEqual(validateScenarios(o, dir), []);
 });

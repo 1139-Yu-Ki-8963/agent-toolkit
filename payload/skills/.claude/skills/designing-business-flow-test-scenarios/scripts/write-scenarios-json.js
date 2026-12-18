@@ -8,8 +8,9 @@
 const fs = require('fs');
 const { validate } = require('./check-scenarios-json.js');
 const { validateScenarios } = require('./check-scenarios.js');
+const { expectedFields } = require('./take-business.js');
 
-const SCENARIO_ORDER = ['ID', '名前', '種類', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
+const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
 
 const fail = (code, reason, next) => {
   process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`);
@@ -86,6 +87,9 @@ function main() {
   };
 
   // ---- シナリオ: ID を振る ----
+  // 業務とドメインは、AI が決めず、take-business.js が出典の業務の資料から取る
+  const allFilesForBusiness = [...new Set([...((prev && prev['業務の資料']) || []), ...read['ファイル'].map((r) => r['テストベースのファイル'])])];
+  const noBusinessFiles = new Set();
   const prevScenarios = (prev && prev['シナリオ']) || [];
   const byName = new Map(prevScenarios.map((s) => [s['名前'], s]));
   let nextSC = Math.max(prevMax['SC'] || 0, ...prevScenarios.map((s) => num(s['ID']))) + 1;
@@ -105,6 +109,10 @@ function main() {
     for (const [k, n] of labelNum) if (text.includes(JSON.stringify(k).slice(1, -1))) used.add(n);
     const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'] });
     body['仮の番号'] = [...used].sort((a, b) => a - b);
+    const bd = expectedFields(root, body, allFilesForBusiness);
+    body['業務'] = bd['業務'];
+    body['ドメイン'] = bd['ドメイン'];
+    if (!bd['取れた']) noBusinessFiles.add(body['流れ'][0]['出典']['ファイル']);
     finalScenarios.set(raw['名前'], Object.fromEntries(SCENARIO_ORDER.map((k) => [k, body[k]])));
     links.set(id, raw['覆う'] || []);
   }
@@ -165,6 +173,17 @@ function main() {
     missing.push({ 種類: '移るところ', 名前: name, テストベースのどこに書かれていなかったか: given ? given['テストベースのどこに書かれていなかったか'] : old['テストベースのどこに書かれていなかったか'], 確かめる相手: (given && given['確かめる相手']) || f['確かめる相手'], 指摘: `指摘-${number}` });
     coverage.push({ ...row, 網羅: '×', 確かめていない理由: `足りない箇所: ${name}(指摘-${number})` });
   }
+  // 業務の名前を見出しから取れなかったファイルは、足りない箇所と指摘に置く
+  for (const file of [...noBusinessFiles].sort()) {
+    const name = `業務の名前: ${file}`;
+    const old = prevMissing.get(name);
+    const number = old ? Number(old['指摘'].slice(3)) : nextFinding++;
+    const oldF = prevFindings.get(number);
+    const base = String(file).replace(/^.*\//, '').replace(/\.[^.]+$/, '');
+    const f = oldF || { 場所: file, ファイル: file, 行: 1, 問題: `${file} に見出しがなく、業務の名前を取れない。`, 直し方の案: `${file} の最初の行に、「# <業務の名前>の業務フロー」の見出しを足す。`, 確かめる相手: '業務の資料を書いた人', 影響: `業務の名前に、ファイル名の「${base}」を使っているので、シナリオの HTML の業務の塊の名前が実際の業務の名前と違う。` };
+    findings.set(number, { 番号: number, 種類: '欠落', 場所: f['場所'], ファイル: f['ファイル'], 行: f['行'], 問題: f['問題'], 直し方の案: f['直し方の案'], 確かめる相手: f['確かめる相手'], 影響: f['影響'] });
+    missing.push({ 種類: '業務の名前', 名前: name, テストベースのどこに書かれていなかったか: old ? old['テストベースのどこに書かれていなかったか'] : `${file} に見出しがない`, 確かめる相手: f['確かめる相手'], 指摘: `指摘-${number}` });
+  }
   if (problems.length > 0) fail(1, `部分の JSON に ${problems.length} 件の外れがある(${problems.join(' / ')})`, '部分の JSON を直してから、もう一度実行する。何も書いていない');
 
   // ---- 出力の組み立て ----
@@ -198,8 +217,8 @@ function main() {
       網羅: coverage,
       仮に決めた点: provisional,
       足りない箇所: missing,
-      読んだ範囲: { ...read, 見出しの分け方: [...splitMap.values()] },
       業務の資料への指摘: findingList,
+      読んだ範囲: { ...read, 見出しの分け方: [...splitMap.values()] },
     },
   };
   const shape = validate(out);

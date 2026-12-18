@@ -17,11 +17,12 @@ const skill = path.join(here, '..', '..');
 const render = path.join(skill, 'scripts', 'render-scenarios-html.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-scenarios-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const sample = (stage) => path.join(here, '受注の見本', `シナリオ-${stage}.json`);
+const sample = (stage) => (stage === '販売と在庫' ? path.join(here, '販売と在庫の見本', 'シナリオ-結合.json') : path.join(here, '受注の見本', `シナリオ-${stage}.json`));
 const run = (...args) => spawnSync(process.execPath, [render, ...args], { encoding: 'utf8' });
 const strip = (s) => s.replace(/&amp;/g, '&');
 
-for (const stage of ['結合', '総合']) {
+for (const stage of ['結合', '総合', '販売と在庫']) {
+  const shown = stage === '販売と在庫' ? '結合' : stage; // 工程の印に出す語
   const json = JSON.parse(fs.readFileSync(sample(stage), 'utf8'));
   const out = path.join(tmp, `${stage}.html`);
   const r = run(sample(stage), out);
@@ -34,9 +35,12 @@ for (const stage of ['結合', '総合']) {
       assert.ok(html.includes(sc['ID']), `${sc['ID']} がない`);
       assert.ok(strip(html).includes(sc['名前']), `${sc['名前']} がない`);
       for (const step of sc['流れ']) assert.ok(strip(html).includes(step['名前']), `流れの段 ${step['名前']} がない`);
-      for (const o of sc['出典']) assert.ok(html.includes(`${path.basename(o['ファイル'])} ${o['行の範囲']} 行`), `出典 ${o['ファイル']} がない`);
+      for (const step of sc['流れ']) {
+        assert.ok(html.includes(`${path.basename(step['出典']['ファイル'])} ${step['出典']['行の範囲']} 行`), `段の出典 ${step['出典']['ファイル']} がない`);
+        if (!step['名前'].includes('仮-')) assert.ok(strip(html).includes(`${step['名前']}<span class="who">(${step['担い手']})</span>`), `段 ${step['名前']} に担い手の括弧がない`);
+      }
     }
-    assert.ok(html.includes('出荷指示メールが届かなかったとき'), '網羅の × の行がない');
+    if (stage !== '販売と在庫') assert.ok(html.includes('出荷指示メールが届かなかったとき'), '網羅の × の行がない');
     for (const row of json['節']['仮に決めた点']) assert.ok(html.includes(`仮-${row['番号']}`), `仮-${row['番号']} がない`);
     for (const f of json['節']['業務の資料への指摘']) assert.ok(html.includes(`id="指摘-${f['番号']}"`), `指摘-${f['番号']} がない`);
   });
@@ -44,7 +48,7 @@ for (const stage of ['結合', '総合']) {
   test(`${stage}: サイドバーの頭は、小さい字「シナリオ」、名前、工程の印と回の印で、項目は 今回の状態、シナリオ、網羅の表 と まとまり「シナリオの補足」と 記録、読み方`, () => {
     const side = html.match(/<nav class="side"[\s\S]*?<\/nav>/)[0];
     assert.ok(side.includes('<div class="stitle">シナリオ</div>'));
-    assert.ok(side.includes(`<div class="ssub"><span class="spill">${stage}</span><span class="spill">1 回目</span></div>`));
+    assert.ok(side.includes(`<div class="ssub"><span class="spill">${shown}</span><span class="spill">1 回目</span></div>`));
     const items = [...side.matchAll(/<a class="item[^"]*" href="#(\w+)"[^>]*><span>([^<]*)<\/span>(?:<span class="cnt[^"]*">(\d+)<\/span>)?/g)].map((m) => `${m[2]}:${m[3] ?? ''}`);
     assert.deepEqual(items, ['今回の状態:', `シナリオ:${json['シナリオ'].length}`, `網羅の表:${json['節']['網羅'].length}`, `仮に決めた点:${json['節']['仮に決めた点'].length}`, `足りない箇所:${json['節']['足りない箇所'].length}`, `業務の資料への指摘:${json['節']['業務の資料への指摘'].length}`, `読んだ範囲:${json['節']['読んだ範囲']['ファイル'].length}`, '記録:', '読み方:']);
     assert.ok(side.indexOf('<div class="grp">シナリオの補足</div>') > side.indexOf('網羅の表'));
@@ -53,21 +57,21 @@ for (const stage of ['結合', '総合']) {
 
   test(`${stage}: 上の帯は、名前、「${stage}のシナリオ」の印、業務の資料のファイル名、次に作るテストケースの HTML の名前を持つ`, () => {
     const band = html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
-    assert.ok(band.includes(`${stage}のシナリオ`));
+    assert.ok(band.includes(`${shown}のシナリオ`));
     for (const f of json['業務の資料']) assert.ok(band.includes(path.basename(f)));
-    assert.ok(band.includes(`テスト仕様書-${stage}.html`));
+    assert.ok(band.includes(`次に作るテストケースの HTML: テスト仕様書-${shown}.html`));
   });
 
   test(`${stage}: 単体・結合・総合の切り替えがない`, () => {
     assert.ok(!/class="swrow|class="sw[ "]|data-s="/.test(html));
     const side = html.match(/<nav class="side"[\s\S]*?<\/nav>/)[0].replace(/<[^>]+>/g, ' ');
-    const others = ['単体', '結合', '総合'].filter((w) => w !== stage);
+    const others = ['単体', '結合', '総合'].filter((w) => w !== shown);
     for (const w of others) assert.ok(!side.includes(w), `サイドバーに ${w} がある`);
   });
 
-  test(`${stage}: シナリオの一覧の見出しは ID、名前、種類、担い手、段、仮。1 行ごとに、閉じた流れの行がある`, () => {
+  test(`${stage}: シナリオの一覧の見出しは ID、名前、種類、担い手、段の数、仮の番号。1 行ごとに、閉じた流れの行がある`, () => {
     const head = html.match(/<table class="mx scn">[\s\S]*?<\/thead>/)[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-    assert.equal(head, ',ID,名前,種類,担い手,段,仮,');
+    assert.equal(head, ',ID,名前,種類,担い手,段の数,仮の番号,');
     assert.equal((html.match(/<tr class="scn-row"[^>]*aria-expanded="false"/g) || []).length, json['シナリオ'].length);
     assert.equal((html.match(/<tr class="scn-flow"[^>]* hidden>/g) || []).length, json['シナリオ'].length);
   });
@@ -78,6 +82,22 @@ for (const stage of ['結合', '総合']) {
     assert.ok(fs.readFileSync(again).equals(fs.readFileSync(out)));
   });
 }
+
+test('業務の絞り込みの選択は「すべて」と「<業務>(<件数>)」で、ドメインがあるときだけドメインの選択を前に置き、塊の頭に業務の名前と主要と例外の内訳を出す', () => {
+  const json = JSON.parse(fs.readFileSync(sample('販売と在庫'), 'utf8'));
+  const html = fs.readFileSync(path.join(tmp, '販売と在庫.html'), 'utf8');
+  const bar = html.match(/<div class="filters"[\s\S]*?<\/div>/)[0];
+  assert.ok(bar.indexOf('f-dom') > 0 && bar.indexOf('f-dom') < bar.indexOf('f-biz'));
+  const count = (key, val) => json['シナリオ'].filter((x) => x[key] === val).length;
+  for (const b of ['受注', '返品', '出荷', '棚卸']) assert.ok(bar.includes(`${b}(${count('業務', b)})`), `${b} の選択がない`);
+  for (const d of ['販売', '在庫']) assert.ok(bar.includes(`${d}(${count('ドメイン', d)})`), `${d} の選択がない`);
+  assert.ok(bar.includes('<option value="">すべて</option>'));
+  assert.ok(html.includes('<summary><b>受注</b><span class="gcount">4 件(主要 2・例外 2)</span></summary>'));
+  assert.equal((html.match(/<details class="grp dgrp"/g) || []).length, 4); // シナリオの表と網羅の表に、ドメインの塊が 2 つずつ
+  const single = fs.readFileSync(path.join(tmp, '結合.html'), 'utf8');
+  assert.ok(!single.includes('f-dom') || !/<select class="fsel f-dom"/.test(single), 'ドメインがないのに、ドメインの選択がある');
+  assert.ok(!single.includes('class="grp dgrp"'), 'ドメインがないのに、ドメインの塊がある');
+});
 
 test('旧い形の JSON(テストケースの JSON)は、HTML を書かず、終了コード 1 と理由を出す', () => {
   const o = JSON.parse(fs.readFileSync(sample('結合'), 'utf8'));

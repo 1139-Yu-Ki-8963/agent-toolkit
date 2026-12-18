@@ -61,6 +61,10 @@
             "type": "string",
             "pattern": "^SC-[0-9]+$"
           },
+          "業務": {
+            "type": "string",
+            "minLength": 1
+          },
           "ID": {
             "type": "string",
             "pattern": "^TC-[0-9]+$"

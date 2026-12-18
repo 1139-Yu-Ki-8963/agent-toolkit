@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
+// 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)と、そのシナリオの業務の名前(欄「業務」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
 // 引数: <テストケースの JSON のパス>
 // 読むもの: 引数の JSON と、そのトップの欄 シナリオのファイル が指す、同じフォルダのシナリオの JSON と、check-scenarios-json.js
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
@@ -15,7 +15,10 @@ function check(obj, scenarioObj) {
   const cases = Array.isArray(obj['テストケース']) ? obj['テストケース'] : [];
   if (obj['工程'] === '単体') {
     if ('シナリオのファイル' in obj) errors.push('シナリオのファイル: 単体の JSON は、シナリオのファイルを持たない');
-    for (const [i, tc] of cases.entries()) if (tc && typeof tc === 'object' && 'シナリオ' in tc) errors.push(`テストケース[${i}].シナリオ: 単体のテストケースは、シナリオを持たない`);
+    for (const [i, tc] of cases.entries()) {
+      if (tc && typeof tc === 'object' && 'シナリオ' in tc) errors.push(`テストケース[${i}].シナリオ: 単体のテストケースは、シナリオを持たない`);
+      if (tc && typeof tc === 'object' && '業務' in tc) errors.push(`テストケース[${i}].業務: 単体のテストケースは、業務を持たない`);
+    }
     return errors;
   }
   if (typeof obj['シナリオのファイル'] !== 'string' || obj['シナリオのファイル'] === '') return ['シナリオのファイル: 結合と総合の JSON は、元のシナリオの JSON のファイル名を持つ'];
@@ -28,7 +31,12 @@ function check(obj, scenarioObj) {
     const id = tc && tc.ID;
     if (!tc || typeof tc['シナリオ'] !== 'string' || tc['シナリオ'] === '') errors.push(`テストケース ${id}.シナリオ: 欄がない`);
     else if (!ids.has(tc['シナリオ'])) errors.push(`テストケース ${id}.シナリオ: シナリオの JSON ${obj['シナリオのファイル']} にない ID: ${tc['シナリオ']}`);
-    else used.add(tc['シナリオ']);
+    else {
+      used.add(tc['シナリオ']);
+      const sc = scenarios.find((s) => s && s.ID === tc['シナリオ']);
+      if (typeof tc['業務'] !== 'string' || tc['業務'] === '') errors.push(`テストケース ${id}.業務: 欄がない(シナリオ ${tc['シナリオ']} の業務「${sc['業務']}」を写す)`);
+      else if (tc['業務'] !== sc['業務']) errors.push(`テストケース ${id}.業務: 「${tc['業務']}」が、シナリオ ${tc['シナリオ']} の業務「${sc['業務']}」と違う`);
+    }
   }
   if (cases.length > 0) {
     for (const s of scenarios) if (s && !used.has(s.ID)) errors.push(`シナリオ ${s.ID}: 属するテストケースが 0 件`);

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // 目的: テストケースの JSON(全件が実行前のものも、結果入りのものも)から、左のサイドバーの項目ごとに、テスト仕様書、網羅表、テストベースへの指摘を出す 1 ファイルのテスト仕様書の HTML を書く。
-// 引数: <テストケースの JSON のパス> <出力する HTML のパス>
-// 読むもの: 引数の JSON、assets/skill-output.css、references/テスト観点表.md(ないときは、同じ値を持つ、このファイルの定数)
-// 書くもの: 出力する HTML(JSON が外れのとき、引数の誤りのときは書かない。元の JSON は書き換えない)
-// 終了コード: 0 は書けた。1 は JSON を読めないか、形が外れている(標準エラーに「理由:」と「ユーザーが次にすること:」で始まる 2 行)。2 は引数の誤り
+// 引数: <テストケースの JSON のパス> <出力する HTML のパス> [--yes](既にある違う中身の HTML を上書きする)
+// 読むもの: 引数の JSON、出力する HTML のパスにある今のファイル、assets/skill-output.css、references/テスト観点表.md(ないときは、同じ値を持つ、このファイルの定数)
+// 書くもの: 出力する HTML(JSON が外れのとき、引数の誤りのとき、今のファイルと同じ中身のとき、上書きの承認がないときは書かない。元の JSON は書き換えない)。標準出力に、書いたときは「書いた: <パス>(テストケース <件数> 件)」、今のファイルと同じ中身のときは「変更なし: <パス>」、上書きの承認がないときは「上書き: <パス>」の 1 行
+// 終了コード: 0 は書けたか、同じ中身で書かなかった。1 は JSON を読めないか、形が外れている(標準エラーに「理由:」と「ユーザーが次にすること:」で始まる 2 行)。2 は引数の誤り。3 は既にある違う中身の HTML があり、--yes がないので書かなかった
 //
 // 画面の作りは、コミット 6cfb65e2 の render-html.js(テストケースの md から書いた版)と同じで、入力だけをテストケースの JSON にした。
 // JSON は 1 工程だけを持つので、サイドバーの「この工程の指摘」と「全工程の指摘」は、同じ件数になる。
+// サイドバーの頭の 3 行目は、工程の印と回の印とし、単体・結合・総合の切り替えは持たない。
+// テストケースが欄 業務 を持つ JSON(結合と総合)は、さらに、一覧に列「業務」と、業務ごとの塊(頭に業務の名前と件数)と、業務で絞り込む選択(業務を選ぶと、シナリオの選択がその業務のシナリオだけになり、結果のボタンと組み合わせて効く)を出し、今回の状態に、業務ごとの件数と結果の内訳の表を出す。単体の JSON は、これらを出さない。
+// トップの欄 シナリオのファイル を持つ JSON(結合と総合)だけ、テストケースの一覧に列「シナリオ」と、シナリオで絞り込む選択を出し、上の帯に「テストベース: <シナリオのファイル>(シナリオ <件数> 件)」と、同じフォルダの シナリオ-<工程>.html を開くリンクを出す。シナリオの名前と件数は、同じフォルダの シナリオのファイル があれば、そこから読む。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -129,18 +132,27 @@ const codeSpans = html => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<
 function scenarioInfo(J, dir) {
   const file = J.シナリオのファイル;
   const names = {};
+  const bizOf = {};
+  const bizOrder = [];
   let total = null;
   try {
     const S = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
     if (Array.isArray(S.シナリオ)) {
       total = S.シナリオ.length;
-      S.シナリオ.forEach(x => { if (x && typeof x.ID === 'string' && typeof x.名前 === 'string') names[x.ID] = stripDirs(x.名前); });
+      S.シナリオ.forEach(x => {
+        if (!x || typeof x.ID !== 'string') return;
+        if (typeof x.名前 === 'string') names[x.ID] = stripDirs(x.名前);
+        if (typeof x.業務 === 'string' && x.業務 !== '') { bizOf[x.ID] = x.業務; if (!bizOrder.includes(x.業務)) bizOrder.push(x.業務); }
+      });
     }
-  } catch (e) { /* シナリオの JSON がないか読めないときは、ID だけを出す */ }
+  } catch (e) { /* シナリオの JSON がないか読めないときは、ID と、テストケースが持つ業務だけを出す */ }
+  // 業務の並びは、シナリオの JSON で最初に出る順。シナリオの JSON にない業務は、テストケースの順に後ろへ足す
+  J.テストケース.forEach(c => { if (c.シナリオ && c.業務 && !(c.シナリオ in bizOf)) bizOf[c.シナリオ] = c.業務; if (c.業務 && !bizOrder.includes(c.業務)) bizOrder.push(c.業務); });
   const ids = [...new Set(J.テストケース.map(c => c.シナリオ).filter(Boolean))];
   ids.sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
   if (total === null) total = ids.length;
-  return { file, html: 'シナリオ-' + J.工程 + '.html', total, names, ids };
+  const hasBiz = J.テストケース.some(c => c.業務);
+  return { file, html: 'シナリオ-' + J.工程 + '.html', total, names, ids, bizOf, bizOrder: hasBiz ? bizOrder : [], hasBiz };
 }
 function toDoc(J, file, dir) {
   const S = J.工程, N = J.節;
@@ -178,7 +190,7 @@ function toDoc(J, file, dir) {
   // シナリオのファイル(トップの任意の欄)を持つ JSON だけ、一覧に列「シナリオ」と絞り込みの選択を出す。
   // 同じフォルダの シナリオ-<工程>.json があれば、シナリオの名前と件数をそこから読む。なければ、ID だけと、テストケースが持つシナリオの数にする
   const scn = J.シナリオのファイル ? scenarioInfo(J, dir) : null;
-  if (scn) cases.forEach((c, i) => { c.scenario = J.テストケース[i].シナリオ || ''; });
+  if (scn) cases.forEach((c, i) => { c.scenario = J.テストケース[i].シナリオ || ''; c.biz = J.テストケース[i].業務 || ''; });
   const trace = N.トレーサビリティ.map(x => [x.ファイル + ':' + x.開始行 + (x.終了行 !== x.開始行 ? '-' + x.終了行 : ''), sd(x.原文), x.扱い, x.決まり ? x.決まり.番号 + ' ' + sd(x.決まり.文) : '', x.挙げた人, x.テストケース.length ? x.テストケース.join('、') : 'なし', sd(x.期待結果の導き方か理由)]);
   const techs = N.テスト技法の選定.map(x => [sd(x.テスト条件)].concat(TECHS.map(t => { const v = x.技法[t]; return v.判定 + ': ' + sd(v.理由) + (v.指摘 ? '(' + v.指摘 + ')' : ''); })));
   const tmp = N.仮に決めた点.map(x => ['仮-' + x.番号, sd(x.テストベースのどこが読めなかったか), sd(x.仮に決めた中身), sd(x.確かめる相手), x.指摘 || 'なし']);
@@ -285,11 +297,21 @@ function envLine(cases) {
 // scn は、シナリオのファイルを持つ JSON だけが渡す。あるときだけ、列「シナリオ」と、シナリオで絞り込む選択を出す
 function listHtml(S, cases, scn) {
   const buttons = FILTERS.map((f, i) => '<button type="button" class="fbtn" data-f="' + f + '" aria-pressed="' + (i === 0) + '">' + f + ' ' + (i ? cases.filter(c => resultKind(c)[0] === f).length : cases.length) + '</button>').join('');
-  const pick = scn ? '<label class="scn-pick">シナリオ <select class="scn-select" aria-label="シナリオで絞り込む"><option value="">すべて</option>' + scn.ids.map(id => '<option value="' + esc(id) + '">' + esc(id + (scn.names[id] ? ' ' + scn.names[id] : '')) + '</option>').join('') + '</select></label>' : '';
-  const rows = cases.map(c => '<tr class="tc-row" data-kind="' + resultKind(c)[0] + '"' + (scn ? ' data-scn="' + esc(c.scenario) + '"' : '') + ' data-case="' + esc(tcId(S, c.id)) + '"><td class="nw"><a class="mono" href="#' + esc(tcId(S, c.id)) + '">' + esc(c.id) + '</a></td>' + (scn ? '<td class="nw c-scn mono">' + esc(c.scenario) + '</td>' : '') + '<td class="ck">' + esc(c.check) + '</td><td class="nw c-res">' + pill(c) + '</td><td class="nw c-date">' + esc(c.date) + '</td><td class="nw c-tester">' + esc(c.tester) + '</td></tr>').join('');
-  return '<div class="filters" role="group" aria-label="結果で絞り込む">' + buttons + pick + '</div>'
+  const biz = scn && scn.hasBiz;
+  const bizN = Object.fromEntries((biz ? scn.bizOrder : []).map(k => [k, cases.filter(c => c.biz === k).length]));
+  const scnLabel = id => id + (scn && scn.names[id] ? ' ' + scn.names[id] : '');
+  const picks = scn ? '<div class="scn-picks">'
+    + (biz ? '<label class="scn-pick">業務 <select class="scn-select biz-select" aria-label="業務で絞り込む"><option value="">すべて</option>' + scn.bizOrder.map(k => '<option value="' + esc(k) + '">' + esc(k + '(' + bizN[k] + ')') + '</option>').join('') + '</select></label>' : '')
+    + '<label class="scn-pick">シナリオ <select class="scn-select sc-select" aria-label="シナリオで絞り込む"><option value="">すべて</option>' + scn.ids.map(id => '<option value="' + esc(id) + '" data-biz="' + esc(scn.bizOf[id] || '') + '">' + esc(scnLabel(id)) + '</option>').join('') + '</select></label></div>' : '';
+  const cols = 4 + (scn ? 1 : 0) + (biz ? 1 : 0) + 1;
+  const row = c => '<tr class="tc-row" data-kind="' + resultKind(c)[0] + '"' + (scn ? ' data-scn="' + esc(c.scenario) + '"' + (biz ? ' data-biz="' + esc(c.biz) + '"' : '') : '') + ' data-case="' + esc(tcId(S, c.id)) + '"><td class="nw"><a class="mono" href="#' + esc(tcId(S, c.id)) + '">' + esc(c.id) + '</a></td>' + (biz ? '<td class="nw c-biz">' + esc(c.biz) + '</td>' : '') + (scn ? '<td class="nw c-scn mono">' + esc(c.scenario) + '</td>' : '') + '<td class="ck">' + esc(c.check) + '</td><td class="nw c-res">' + pill(c) + '</td><td class="nw c-date">' + esc(c.date) + '</td><td class="nw c-tester">' + esc(c.tester) + '</td></tr>';
+  const body = biz
+    ? scn.bizOrder.filter(k => bizN[k] > 0).map(k => '<tbody class="biz-group" data-biz="' + esc(k) + '"><tr class="biz-head"><th colspan="' + cols + '">' + esc(k) + ' <span class="biz-n">' + bizN[k] + '</span> 件</th></tr>' + cases.filter(c => c.biz === k).map(row).join('') + '</tbody>').join('')
+      + (cases.some(c => !c.biz) ? '<tbody class="biz-group" data-biz=""><tr class="biz-head"><th colspan="' + cols + '">業務なし <span class="biz-n">' + cases.filter(c => !c.biz).length + '</span> 件</th></tr>' + cases.filter(c => !c.biz).map(row).join('') + '</tbody>' : '')
+    : '<tbody>' + cases.map(row).join('') + '</tbody>';
+  return picks + '<div class="filters" role="group" aria-label="結果で絞り込む">' + buttons + '</div>'
     + '<p class="sub">表示 <b class="shown">' + cases.length + '</b> 件(全 ' + cases.length + ' 件)</p>'
-    + '<div class="scroll tlist"><table class="mx tcl" data-sec="一覧"><thead><tr><th>ID</th>' + (scn ? '<th>シナリオ</th>' : '') + '<th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div class="scroll tlist"><table class="mx tcl" data-sec="一覧"><thead><tr><th>ID</th>' + (biz ? '<th>業務</th>' : '') + (scn ? '<th>シナリオ</th>' : '') + '<th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th></tr></thead>' + body + '</table></div>'
     + '<p class="sub none-row"' + (cases.length ? ' hidden' : '') + '>この結果のテストケースはありません</p>';
 }
 
@@ -387,11 +409,16 @@ function renderStage(doc, bases, store) {
   const scopeBand = '<div class="sec so-card scopebar" data-scope="band"><b class="sb-name">' + esc(scopeName) + '</b><span class="pill">' + stageTest + '</span>' + (doc.scn
     ? '<span class="sb-files">テストベース: ' + esc(doc.scn.file) + '(シナリオ ' + doc.scn.total + ' 件)</span><a class="sb-link scn-link" href="' + esc(doc.scn.html) + '">シナリオの HTML を開く</a></div>'
     : '<span class="sb-files">' + doc.bases.map(b => esc(baseName(b))).join('、') + '</span><a class="sb-link" href="#state-' + esc(S) + '">確かめる範囲を見る</a></div>');
+  // 業務ごとの件数と結果の内訳の表(シナリオのファイルと業務を持つ JSON だけ)
+  const RES = ['合格', '不合格', '保留', '実行前'];
+  const bizTable = doc.scn && doc.scn.hasBiz ? '<h3 class="biz-h">業務ごとの件数と結果</h3><div class="scroll"><table class="mx" data-sec="業務ごとの件数"><thead><tr><th>業務</th><th>テストケース</th>' + RES.map(k => '<th>' + k + '</th>').join('') + '</tr></thead><tbody>'
+    + doc.scn.bizOrder.concat(doc.cases.some(c => !c.biz) ? [''] : []).map(k => { const cs = doc.cases.filter(c => c.biz === k); return cs.length ? '<tr><td>' + esc(k || '業務なし') + '</td><td class="num">' + cs.length + '</td>' + RES.map(r => '<td class="num">' + cs.filter(c => resultKind(c)[0] === r).length + '</td>').join('') + '</tr>' : ''; }).join('')
+    + '<tr class="total"><td>合計</td><td class="num">' + doc.cases.length + '</td>' + RES.map(r => '<td class="num">' + (resultCounts[r] || 0) + '</td>').join('') + '</tr></tbody></table></div>' : '';
   const statePage = page('state', '今回の状態', esc(nextText),
     '<div class="kpis">' + kpi('テストケース', doc.cases.length, doc.scn ? 'シナリオ ' + doc.scn.total + ' 件から' : S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
     + kpi('仮に決めた点', tmpRows.length, '決めた仮 ' + tmpRows.filter(r => /^決めた: /.test(r[2])).length + ' 件・まだ決まっていない仮 ' + tmpRows.filter(r => !/^決めた: /.test(r[2])).length + ' 件<br>確かめる相手: ' + Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
-    + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml + tcDiffHtml
+    + kpi('結果', doc.cases.length, resultText) + '</div>' + bizTable + diffHtml + tcDiffHtml
     + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回はない。' : '前の回がある。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。' + (st['これまでに振った最大の番号'] ? 'これまでに振った最大の番号は、' + esc(st['これまでに振った最大の番号']) + '(次の回の新しいテストケースと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。' : '') + '</p>'
     + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>', scopeCard);
 
@@ -760,24 +787,33 @@ details.fgroup{border-top:1px solid var(--so-line-row)}details.fgroup>summary{pa
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 const CSS_EXTRA = '';
 // シナリオの画面だけが使う見た目。シナリオを持たない JSON の HTML には入れない
-const SCN_CSS = '.scn-pick{margin-left:auto;display:flex;align-items:center;gap:var(--so-space-sm);font-size:var(--so-text-menu);color:var(--so-sub)}.scn-select{font:inherit;font-size:var(--so-text-menu);min-height:44px;max-width:100%;padding:0 var(--so-space-md);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg)}.sb-link.scn-link{text-decoration:underline}.tcl td.c-scn{white-space:nowrap}';
-// シナリオで絞り込む選択の動き。結果のボタンの絞り込みと重ねて、両方に当たる行だけを出す
+const SCN_CSS = '.scn-picks{display:flex;flex-wrap:wrap;gap:var(--so-space-md);margin:0 0 var(--so-space-md)}.scn-pick{display:flex;align-items:center;gap:var(--so-space-sm);max-width:100%;min-width:0;white-space:nowrap;font-size:var(--so-text-menu);color:var(--so-sub)}.scn-select{font:inherit;font-size:var(--so-text-menu);min-height:44px;max-width:100%;min-width:0;flex:1 1 auto;text-overflow:ellipsis;padding:0 var(--so-space-md);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg)}.sb-link.scn-link{text-decoration:underline}.tcl td.c-scn{white-space:nowrap}.tcl .biz-head th{text-align:left;background:var(--so-th);font-weight:var(--so-weight-h3)}.biz-n{font-family:var(--so-font-mono,monospace)}.biz-h{margin:var(--so-space-lg) 0 var(--so-space-sm)}td.num{text-align:right;font-variant-numeric:tabular-nums}tr.total td{font-weight:var(--so-weight-h3)}';
+// 業務とシナリオで絞り込む選択の動き。業務を選ぶと、シナリオの選択がその業務のシナリオだけになる。結果のボタンの絞り込みと重ねて、すべてに当たる行だけを出す
 const SCN_JS = `(function(){
-var base=filterCases,openBase=openCase;
+var base=filterCases,openBase=openCase,ALL={};
+function opts(view){var sp=view.querySelector('.sc-select');if(!sp)return[];var k=view.id;if(!ALL[k])ALL[k]=Array.prototype.map.call(sp.options,function(o){return{v:o.value,t:o.textContent,b:o.dataset.biz||''};});return ALL[k];}
+function rebuild(view){
+ var bp=view.querySelector('.biz-select'),sp=view.querySelector('.sc-select');if(!sp)return;
+ var b=bp?bp.value:'',cur=sp.value;
+ var all=opts(view);sp.textContent='';all.forEach(function(o){if(o.v===''||b===''||o.b===b){var e=document.createElement('option');e.value=o.v;e.textContent=o.t;if(o.b)e.dataset.biz=o.b;sp.appendChild(e);}});
+ sp.value=cur;if(sp.value!==cur)sp.value='';
+}
 filterCases=function(view,f){
  base(view,f);
- var pk=view.querySelector('.scn-select'),sc=pk?pk.value:'',n=0;
- view.querySelectorAll('.tc-row').forEach(function(r){if(sc!==''&&r.dataset.scn!==sc)r.hidden=true;if(!r.hidden)n++;});
+ var bp=view.querySelector('.biz-select'),sp=view.querySelector('.sc-select'),b=bp?bp.value:'',sc=sp?sp.value:'',n=0;
+ view.querySelectorAll('.tc-row').forEach(function(r){if((b!==''&&r.dataset.biz!==b)||(sc!==''&&r.dataset.scn!==sc))r.hidden=true;if(!r.hidden)n++;});
+ view.querySelectorAll('.biz-group').forEach(function(g){var m=g.querySelectorAll('.tc-row:not([hidden])').length;g.hidden=m===0;g.querySelector('.biz-n').textContent=m;});
  view.querySelector('.shown').textContent=n;view.querySelector('.none-row').hidden=n>0;
 };
 openCase=function(c){
- var v=document.getElementById('cases-'+c.s),pk=v&&v.querySelector('.scn-select'),row=v&&v.querySelector('.tc-row[data-case="'+tid(c.s,c.id)+'"]');
- if(pk&&row&&row.hidden)pk.value='';
+ var v=document.getElementById('cases-'+c.s),row=v&&v.querySelector('.tc-row[data-case="'+tid(c.s,c.id)+'"]');
+ if(v&&row&&row.hidden){var bp=v.querySelector('.biz-select'),sp=v.querySelector('.sc-select');if(bp)bp.value='';rebuild(v);if(sp)sp.value='';}
  openBase(c);
 };
 document.addEventListener('change',function(e){
  var s=e.target.closest?e.target.closest('.scn-select'):null;if(!s)return;
- var v=s.closest('.view'),p=v.querySelector('.filters .fbtn[aria-pressed="true"]');filterCases(v,p?p.dataset.f:'すべて');
+ var v=s.closest('.view');if(s.classList.contains('biz-select'))rebuild(v);
+ var p=v.querySelector('.filters .fbtn[aria-pressed="true"]');filterCases(v,p?p.dataset.f:'すべて');
 });
 })();
 `;
@@ -929,9 +965,11 @@ window.addEventListener('hashchange',show);show();
 `;
 }
 
-const args = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const yes = argv.includes('--yes');
+const args = argv.filter((a) => a !== '--yes');
 if (args.length !== 2 || !args[0] || !args[1]) {
-  process.stderr.write('理由: 引数が、node render-html.js <テストケースの JSON のパス> <出力する HTML のパス> の形でない\nユーザーが次にすること: 引数をこの形にそろえて、もう一度実行する\n');
+  process.stderr.write('理由: 引数が、node render-html.js <テストケースの JSON のパス> <出力する HTML のパス> [--yes] の形でない\nユーザーが次にすること: 引数をこの形にそろえて、もう一度実行する\n');
   process.exit(2);
 }
 const [jsonPath, outPath] = args;
@@ -940,7 +978,12 @@ try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(json
 const errors = validate(J);
 if (errors.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている。\n' + errors.join('\n'), 'node check-test-cases-json.js で外れた箇所を確かめて直してから、もう一度実行する');
 loadViewTable();
-const { doc: DOC, store: STORE } = toDoc(J, path.basename(jsonPath));
+const { doc: DOC, store: STORE } = toDoc(J, path.basename(jsonPath), path.dirname(path.resolve(jsonPath)));
 const html = codeSpans(renderPage([DOC], STORE, J));
+// 書く前に、今ある HTML と書く中身を比べる。同じ中身なら書かず、違う中身は --yes があるときだけ上書きする
+let current = null;
+try { current = fs.readFileSync(outPath, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') fail(outPath + ' を読めない(' + e.code + ')', '出力する HTML のパスの権限を確かめてから、もう一度実行する'); }
+if (current === html) { process.stdout.write('変更なし: ' + outPath + '\n'); process.exit(0); }
+if (current !== null && !yes) { process.stdout.write('上書き: ' + outPath + '\n'); process.exit(3); }
 try { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, html); } catch (e) { fail(outPath + ' を書けない(' + e.code + ')', '出力する HTML のフォルダに書けるかを確かめてから、もう一度実行する'); }
 process.stdout.write('書いた: ' + outPath + '(テストケース ' + J.テストケース.length + ' 件)\n');

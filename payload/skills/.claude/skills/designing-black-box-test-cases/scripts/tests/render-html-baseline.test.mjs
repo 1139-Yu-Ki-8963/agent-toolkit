@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 目的: render-html.js(テストケースの JSON から書く今の版)が、基準の版(コミット 6cfb65e2 の render-html.js。テストケースの md から書く版)と、サイドバーの項目(行き先、名前、件数)と、節の見出しと並びが同じ画面を書くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ./.baseline/render-html.js(基準の版の写し)、../../samples/*.json、../render-html.js、../../assets/skill-output.css
+// 読むもの: ./.baseline/render-html.js(基準の版の写し)、見本の JSON/*.json、../render-html.js、../../assets/skill-output.css
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは、画面の作りが基準の版から外れている
 // 流し方: node --test scripts/tests/render-html-baseline.test.mjs
 // 同じテストケースのデータを、今の版には JSON のまま、基準の版には md と指摘の材料の JSON に書き直して渡す。
-// 基準の版から変えてよいのは、入力、テストケースの一覧とモーダル、共通の見た目、サイドバーの頭の見出しと項目の並びなので、サイドバーは項目の集まり(並びを問わない)と、節の見出しだけを比べる。
+// 基準の版から変えてよいのは、入力、テストケースの一覧とモーダル、共通の見た目、サイドバーの頭の見出しと項目の並びなので、サイドバーは項目の集まり(並びを問わない)と、節の見出しだけを比べる。 トップの欄 シナリオのファイル を持つ JSON(一覧の列、選択、帯が基準の版にない)は、比べない。
 // このファイルと ./.baseline/render-html.js は、designing-black-box-test-cases と automating-e2e-test-execution の scripts/tests に、同じ字で置く
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -81,8 +81,8 @@ function shape(html) {
   return { sidebar, views };
 }
 
-const samples = fs.readdirSync(path.join(skill, 'samples')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'samples', n))
-  .filter((p) => { try { return validate(JSON.parse(fs.readFileSync(p, 'utf8'))).length === 0; } catch (e) { return false; } });
+const samples = fs.readdirSync(path.join(skill, 'scripts', 'tests', '見本の JSON')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'scripts', 'tests', '見本の JSON', n))
+  .filter((p) => { try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); return validate(j).length === 0 && !('シナリオのファイル' in j); } catch (e) { return false; } });
 
 test('テストケースの JSON の見本が、1 つ以上ある', () => { assert.ok(samples.length >= 1); });
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストケースの JSON(テストケース-<工程>.json と、結果入りの テストケース-結果-<番号>.json)が、スキーマ(references/テストケースの JSON の形.schema.json)の形を満たすかを確かめる。
 // 引数: <テストケースの JSON のパス>
-// 読むもの: 引数の JSON
+// 読むもの: 引数の JSON(テストケース-<工程>.json か テストケース-結果-<番号>.json)だけ。references/テストケースの JSON の形.md と references/テストケースの JSON の形.schema.json は読まない(形は、このスクリプトの中の決まりで確かめる)
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
 // 終了コード: 0 は問題なし。1 は外れがあるか、JSON を読めない。2 は引数の誤り
 // export: validate(obj) は、外れの文字列の配列を返す(外れがなければ空の配列)
@@ -101,8 +101,9 @@ function validate(obj) {
     cases.forEach((tc, i) => {
       const p = `テストケース[${i}]`;
       if (!obj_(tc, p)) return;
-      keys_(tc, p, CASE_KEYS.concat('シナリオ' in tc ? ['シナリオ'] : []));
+      keys_(tc, p, CASE_KEYS.concat(['シナリオ', '業務'].filter((k) => k in tc)));
       if ('シナリオ' in tc && (!isStr(tc['シナリオ']) || !SC_RE.test(tc['シナリオ']))) err(`${p}.シナリオ`, `形が SC-<番号> でない: ${JSON.stringify(tc['シナリオ'])}`);
+      if ('業務' in tc) str_(tc, '業務', p);
       if ('ID' in tc) {
         if (!isStr(tc.ID) || !ID_RE.test(tc.ID)) err(`${p}.ID`, `形が TC-<番号> でない: ${JSON.stringify(tc.ID)}`);
         else if (ids.has(tc.ID)) err(`${p}.ID`, `ID が重複している: ${tc.ID}`);

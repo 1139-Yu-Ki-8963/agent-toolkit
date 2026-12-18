@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js と check-html.js のテストに渡す、見本の値と最悪の値のテストケースの JSON(オブジェクト)を作る。
 // 引数: なし(require して関数を使う。CLI として流すと、作った 3 種類の件数を標準出力に出す)
-// 読むもの: samples/テストケース-結果-単体.json、samples/テストケース-単体.json
+// 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json、scripts/tests/見本の JSON/テストケース-単体.json
 // 書くもの: なし
 // 終了コード: 0 は作れた
 //
@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SAMPLES = path.join(__dirname, '..', '..', 'samples');
+const SAMPLES = path.join(__dirname, '見本の JSON');
 const read = (n) => JSON.parse(fs.readFileSync(path.join(SAMPLES, n), 'utf8'));
 const LONG_MAIL = ['bartholomew.fitzgerald', 'northwind-industries-holdings.example.com'].join('@');
 const LONG_JA = '会員登録の入力画面の項目「メールアドレス」に、' + LONG_MAIL + ' を入れて、確認のメールが届くまでの流れの全体を、Aleksandra Wiśniewska-Kowalczyk の名前で確かめる';

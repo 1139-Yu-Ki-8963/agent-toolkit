@@ -8,6 +8,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { expectedFields } = require('./take-business.js');
 
 const headingNames = (text) => {
   const names = new Set();
@@ -34,14 +35,16 @@ function validateScenarios(obj, root) {
     return cache.get(full);
   };
   const names = new Set();
+  const noBusiness = new Set();
+  const allFiles = Array.isArray(obj && obj['業務の資料']) ? obj['業務の資料'] : [];
   const usedProvisional = new Set();
   scenarios.forEach((sc, i) => {
     const p = `シナリオ[${i}](${sc && sc.ID})`;
     if (names.has(sc['名前'])) err(`${p}.名前`, `名前が重複している: ${sc['名前']}`);
     names.add(sc['名前']);
     if (!Array.isArray(sc['出典']) || sc['出典'].length === 0) { err(`${p}.出典`, '出典がない'); return; }
-    sc['出典'].forEach((src, j) => {
-      const sp = `${p}.出典[${j}]`;
+    const stepSources = (Array.isArray(sc['流れ']) ? sc['流れ'] : []).map((st, j) => [st && st['出典'], `${p}.流れ[${j}].出典`]).filter(([s]) => s);
+    sc['出典'].map((src, j) => [src, `${p}.出典[${j}]`]).concat(stepSources).forEach(([src, sp]) => {
       const info = load(src['ファイル']);
       if (!info) { err(`${sp}.ファイル`, `業務の資料を読めない: ${src['ファイル']}`); return; }
       if (src['見出し'] !== '(見出しの前)' && !info.headings.has(src['見出し'])) err(`${sp}.見出し`, `${src['ファイル']} に、この名前の見出しがない: ${src['見出し']}`);
@@ -51,6 +54,11 @@ function validateScenarios(obj, root) {
       const b = m[2] ? Number(m[2]) : a;
       if (a < 1 || b < a || b > info.lines) err(`${sp}.行の範囲`, `ファイルの行(1〜${info.lines})の外か、終了行が開始行より小さい: ${src['行の範囲']}`);
     });
+    // 業務とドメインは、出典の業務の資料から決まった取り方で取った値と同じ(AI が名前を作らない)
+    const want = expectedFields(root, sc, allFiles);
+    if (sc['業務'] !== want['業務']) err(`${p}.業務`, `出典から取った業務の名前(${want['業務']})と違う: ${JSON.stringify(sc['業務'])}`);
+    if (sc['ドメイン'] !== want['ドメイン']) err(`${p}.ドメイン`, `出典から取ったドメインの名前(${JSON.stringify(want['ドメイン'])})と違う: ${JSON.stringify(sc['ドメイン'])}`);
+    if (!want['取れた']) noBusiness.add(((sc['流れ'] && sc['流れ'][0] && sc['流れ'][0]['出典']) || sc['出典'][0])['ファイル']);
     for (const n of sc['仮の番号'] || []) usedProvisional.add(n);
   });
   const sections = (obj && obj['節']) || {};
@@ -59,6 +67,7 @@ function validateScenarios(obj, root) {
   }
   const missing = new Map();
   for (const row of sections['足りない箇所'] || []) missing.set(row['名前'], row);
+  for (const file of noBusiness) if (!missing.has(`業務の名前: ${file}`)) err(`節.足りない箇所(業務の名前: ${file})`, '見出しがなく業務の名前を取れないファイルなのに、足りない箇所の行がない');
   for (const row of sections['網羅'] || []) {
     if (row['網羅'] !== '×') continue;
     const hit = missing.get(`${row['種類']}: ${row['確かめるべきもの']}`);

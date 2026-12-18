@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-stage-boundary.js が、テストケースの JSON の工程の範囲と書き方の決まりを、工程ごとに確かめることを確かめる。
 // 引数: なし
-// 読むもの: ../check-stage-boundary.js、../../samples/テストケース-単体.json
+// 読むもの: ../check-stage-boundary.js、見本の JSON/テストケース-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
@@ -15,7 +15,7 @@ const { validate } = require('../check-test-cases-json.js');
 const { checkBoundary } = require('../check-stage-boundary.js');
 
 const SCRIPT = path.join(__dirname, '..', 'check-stage-boundary.js');
-const SAMPLE = path.join(__dirname, '..', '..', 'samples', 'テストケース-単体.json');
+const SAMPLE = path.join(__dirname, '見本の JSON', 'テストケース-単体.json');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-boundary-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let seq = 0;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が書いたテスト仕様書の、モーダルの形(上に貼り付くヘッダーの帯、横幅いっぱいの見出し、端と欄の名前の列の幅が揃う 3 つの表、期待結果の分け方)と、実施した環境の出し方と、実行前の行の空欄を、ブラウザで開いて確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../../samples/*.json、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
+// 読むもの: 見本の JSON/*.json、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-modal.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)
@@ -30,7 +30,7 @@ test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { re
 
 const LONG_TARGET = '画面：会員の一覧の項目「生年月日(開始)」と「生年月日(終了)」の入力チェックと並び替えの確かめ';
 const NOT_RUN = { 結果: '実行前', 実際の結果: [], 判定: '', 実施日: '', 実施者: '', 実施した環境: '', 証跡: [], 保留の理由: '', 修正の提案: [] };
-const samples = fs.readdirSync(path.join(skill, 'samples')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'samples', n))
+const samples = fs.readdirSync(path.join(skill, 'scripts', 'tests', '見本の JSON')).filter((n) => n.endsWith('.json')).map((n) => path.join(skill, 'scripts', 'tests', '見本の JSON', n))
   .map((p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }).filter((d) => d && validate(d).length === 0);
 // 結果入りの見本(実施した環境が空でない行を持つ)を元にする
 const base = samples.find((d) => d.テストケース.some((c) => c.結果.実施した環境));

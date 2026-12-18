@@ -7,7 +7,8 @@
 //
 // 確かめること
 // 1. HTML に埋めたデータが JSON と同じか。サイドバーの項目の件数と、各画面の表の行の数が、JSON の節と同じか
-// 2. シナリオの一覧の行の数と、段の数の列が、JSON と同じか。流れの行の段の数が、JSON の流れの数と同じか
+// 2. シナリオの一覧の行の数と、段の数の列が、JSON と同じか。流れの行の段の数が、JSON の流れの数と同じか。一覧の列が ID、名前、種類、担い手、段の数、仮の番号か
+// 2b. 各シナリオの行が、自分の業務(とドメイン)の塊の中にあるか。業務を選ぶとその業務の行だけが見え、ドメインを選ぶと業務の選択がそのドメインの業務だけになるか
 // 3. ページ内のリンク(#...)の先があるか
 // 4. 1 行を押すと、その下に流れが開き、もう一度押すと閉じるか
 // 5. サイドバーと本文に、単体・結合・総合の切り替えがないか
@@ -17,7 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { validate } = require('./check-scenarios-json.js');
+const { validate } = require('../check-scenarios-json.js');
 
 const WIDTHS = [375, 1280];
 const MAX_HEIGHT = 20000;
@@ -51,7 +52,7 @@ for (const [v, n] of Object.entries(want)) {
 }
 const view = (id) => (html.match(new RegExp('<section class="view" id="' + id + '"[\\s\\S]*?</section>')) || [''])[0];
 const bodyRows = (part) => ((part.match(/<tbody>[\s\S]*?<\/tbody>/) || [''])[0].match(/<tr[ >]/g) || []).length;
-const coverRows = bodyRows(view('cover'));
+const coverRows = new Set((view('cover').match(/<tr data-r="\d+"/g) || [])).size;
 if (coverRows !== S.網羅.length) problems.push('件数: 網羅の表の行が ' + coverRows + ' 行で、JSON の ' + S.網羅.length + ' 件でない');
 const tmpRows = bodyRows(view('tmp'));
 if (tmpRows !== S.仮に決めた点.length) problems.push('件数: 仮に決めた点の表の行が ' + tmpRows + ' 行で、JSON の ' + S.仮に決めた点.length + ' 件でない');
@@ -62,15 +63,18 @@ if (frows !== S.業務の資料への指摘.length) problems.push('件数: 業�
 
 // ---------- 2. シナリオの一覧と流れ ----------
 const scnView = view('scn');
-const scRows = scnView.match(/<tr class="scn-row"[\s\S]*?<\/tr>/g) || [];
-const flowRows = scnView.match(/<tr class="scn-flow"[\s\S]*?<\/tr>/g) || [];
-if (scRows.length !== scs.length) problems.push('件数: シナリオの一覧の行が ' + scRows.length + ' 行で、JSON の ' + scs.length + ' 件でない');
-if (flowRows.length !== scs.length) problems.push('件数: 流れの行が ' + flowRows.length + ' 行で、JSON の ' + scs.length + ' 件でない');
+const scRowsAll = scnView.match(/<tr class="scn-row"[\s\S]*?<\/tr>/g) || [];
+const flowRowsAll = scnView.match(/<tr class="scn-flow"[\s\S]*?<\/tr>/g) || [];
+// 一覧は業務(とドメイン)の塊の順に並ぶので、JSON の順でなく、ID で行を引く
+const scRows = scs.map((sc) => scRowsAll.find((r) => r.includes('data-sc="' + sc.ID + '"')) || '');
+const flowRows = scs.map((sc) => flowRowsAll.find((r) => r.includes('id="flow-' + sc.ID + '"')) || '');
+if (scRowsAll.length !== scs.length) problems.push('件数: シナリオの一覧の行が ' + scRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
+if (flowRowsAll.length !== scs.length) problems.push('件数: 流れの行が ' + flowRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
 const head = ((scnView.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0]).replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-if (head !== ',ID,名前,種類,担い手,段,仮,') problems.push('列: シナリオの一覧の見出しが「' + head + '」で、ID、名前、種類、担い手、段、仮でない');
+if (head !== ',ID,名前,種類,担い手,段の数,仮の番号,') problems.push('列: シナリオの一覧の見出しが「' + head + '」で、ID、名前、種類、担い手、段の数、仮の番号でない');
 scs.forEach((sc, i) => {
   const r = scRows[i] || '', f = flowRows[i] || '';
-  if (!r.includes('data-sc="' + sc.ID + '"')) problems.push('並び: 一覧の ' + (i + 1) + ' 行目が、JSON の ' + sc.ID + ' でない');
+  if (!r) problems.push('並び: 一覧に ' + sc.ID + ' の行がない');
   const cells = r.match(/<td/g) || [];
   if (cells.length !== 6) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + cells.length + ' 列で、6 列でない');
   const steps = (f.match(/<li><span class="stn">/g) || []).length;
@@ -94,7 +98,7 @@ if (stageLinks.length) problems.push('切り替え: サイドバーに ' + stage
 
 // ---------- ブラウザでの確かめ ----------
 function loadPlaywright() {
-  const roots = [path.join(__dirname, '..', '.tools', 'node_modules'), process.cwd(), ...String(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)];
+  const roots = [path.join(__dirname, '..', '..', '.tools', 'node_modules'), process.cwd(), ...String(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)];
   try { roots.push(execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch (e) { /* npm がないときは次へ */ }
   const { createRequire } = require('module');
   for (const name of ['playwright', 'playwright-core']) {
@@ -129,6 +133,49 @@ function loadPlaywright() {
     await page.click('.scn-row[data-sc="' + target + '"] td:nth-child(2)');
     const closed = await state();
     if (closed.exp !== 'false' || !closed.hidden) problems.push('開閉(' + w + 'px): ' + target + ' の行をもう一度押しても、流れが閉じない');
+    // 塊と絞り込み: 各シナリオの行が、自分の業務(とドメイン)の塊の中にあり、業務を選ぶとその業務の行だけが見え、ドメインを選ぶと業務の選択が、そのドメインの業務だけになる
+    await page.evaluate(() => { location.hash = 'scn'; });
+    await page.waitForTimeout(30);
+    const hasDom = scs.some((sc) => sc.ドメイン !== '');
+    const place = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .scn-row')).map((r) => ({ id: r.dataset.sc, biz: (r.closest('details.bgrp').querySelector('summary b') || {}).textContent, dom: r.closest('details.dgrp') ? r.closest('details.dgrp').querySelector('summary b').textContent : null })));
+    for (const sc of scs) {
+      const q = place.find((x) => x.id === sc.ID);
+      if (!q || q.biz !== sc.業務) problems.push('塊(' + w + 'px): ' + sc.ID + ' が、業務「' + sc.業務 + '」の塊の中にない');
+      if (hasDom && (!q || q.dom !== (sc.ドメイン || 'ドメインなし'))) problems.push('塊(' + w + 'px): ' + sc.ID + ' が、ドメイン「' + (sc.ドメイン || 'ドメインなし') + '」の塊の中にない');
+      if (!hasDom && q && q.dom !== null) problems.push('塊(' + w + 'px): ドメインがないのに、ドメインの塊がある');
+    }
+    const visibleRows = () => page.evaluate(() => Array.from(document.querySelectorAll('#scn .scn-row')).filter((r) => r.getClientRects().length > 0).map((r) => r.dataset.sc).sort());
+    const bizNames = [...new Set(scs.map((x) => x.業務))];
+    if (bizNames.length >= 2) {
+      const first = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value).map((o) => ({ v: o.value, t: o.textContent })));
+      const want = scs.filter((x) => x.業務 === bizNames[0]).map((x) => x.ID).sort();
+      const opt = first.find((o) => o.t.startsWith(bizNames[0] + '('));
+      if (!opt) problems.push('絞り込み(' + w + 'px): 業務の選択に「' + bizNames[0] + '(件数)」がない');
+      else {
+        await page.selectOption('#scn .f-biz', opt.v);
+        const got = await visibleRows();
+        if (JSON.stringify(got) !== JSON.stringify(want)) problems.push('絞り込み(' + w + 'px): 業務「' + bizNames[0] + '」を選ぶと、見える行が ' + got.join('、') + ' で、' + want.join('、') + ' でない');
+        await page.selectOption('#scn .f-biz', '');
+        const all = await visibleRows();
+        if (all.length !== scs.length) problems.push('絞り込み(' + w + 'px): 「すべて」に戻しても、見える行が ' + all.length + ' 行で、' + scs.length + ' 件でない');
+      }
+    }
+    if (hasDom) {
+      const doms = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-dom option')).filter((o) => o.value).map((o) => ({ v: o.value, t: o.textContent })));
+      const names = [...new Set(scs.map((x) => x.ドメイン || 'ドメインなし'))];
+      const opt = doms.find((o) => o.t.startsWith(names[0] + '('));
+      if (!opt) problems.push('絞り込み(' + w + 'px): ドメインの選択に「' + names[0] + '(件数)」がない');
+      else {
+        await page.selectOption('#scn .f-dom', opt.v);
+        const want = scs.filter((x) => (x.ドメイン || 'ドメインなし') === names[0]).map((x) => x.ID).sort();
+        const got = await visibleRows();
+        if (JSON.stringify(got) !== JSON.stringify(want)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選ぶと、見える行が ' + got.join('、') + ' で、' + want.join('、') + ' でない');
+        const bizOpts = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value && !o.disabled).map((o) => o.textContent.replace(/\(\d+\)$/, '')));
+        const wantBiz = [...new Set(scs.filter((x) => (x.ドメイン || 'ドメインなし') === names[0]).map((x) => x.業務))].sort();
+        if (JSON.stringify(bizOpts.slice().sort()) !== JSON.stringify(wantBiz)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選んだときの業務の選択が ' + bizOpts.join('、') + ' で、' + wantBiz.join('、') + ' でない');
+        await page.selectOption('#scn .f-dom', '');
+      }
+    }
     // 6. 見える文のバッククォート
     const ticks = await page.evaluate(() => document.body.innerText.includes('`'));
     if (ticks) problems.push('文(' + w + 'px): 見える文にバッククォートの字がある');

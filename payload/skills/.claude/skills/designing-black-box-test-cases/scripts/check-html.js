@@ -12,7 +12,7 @@
 // 4. 見える文(ページとモーダルの innerText)にバッククォートの字がないか
 // 5. モーダルの頭が、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境の順に並び、# の URL から直に開けるか
 // 6. 幅 375px と 1280px で、サイドバーの項目ごとの画面とモーダルが横にはみ出さず、高さが 20,000px を超えないか
-// 7. トップの欄 シナリオのファイル を持つ JSON だけ、一覧に列「シナリオ」と、シナリオで絞り込む選択と、上の帯のテストベースの文とシナリオの HTML を開くリンクがあり、選択が行を絞るか。シナリオのファイルを持たない JSON は、この 3 つを持たないか。どちらも、サイドバーに単体・結合・総合の切り替えがないか
+// 7. トップの欄 シナリオのファイル を持つ JSON だけ、一覧に列「シナリオ」(テストケースが欄 業務 を持つときは、列「業務」と、業務ごとの塊と、業務の選択と、今回の状態の業務ごとの表も)と、シナリオで絞り込む選択と、上の帯のテストベースの文とシナリオの HTML を開くリンクがあり、選択が行を絞るか。シナリオのファイルを持たない JSON は、この 3 つを持たないか。どちらも、サイドバーに単体・結合・総合の切り替えがないか
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -70,14 +70,29 @@ for (const [f, n] of [['すべて', total]].concat(RESULTS.map((r) => [r, counts
 }
 const listPart = (html.match(/<table[^>]*data-sec="一覧"[\s\S]*?<\/table>/) || [''])[0];
 const hasScn = typeof doc.シナリオのファイル === 'string';
-const wantCols = hasScn ? ['ID', 'シナリオ', '確かめること', '結果', '実施日', '実施者'] : ['ID', '確かめること', '結果', '実施日', '実施者'];
+const hasBiz = hasScn && cases.some((c) => c.業務);
+const wantCols = ['ID'].concat(hasBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], ['確かめること', '結果', '実施日', '実施者']);
 const rowHtml = listPart.match(/<tr class="tc-row"[\s\S]*?<\/tr>/g) || [];
+// 業務を持つ JSON の一覧は、業務ごとの塊で並ぶ。塊の並びは HTML のとおりとし、塊の中は JSON の順とする
+const groupBizList = [...listPart.matchAll(/<tbody class="biz-group" data-biz="([^"]*)">/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+let ordered = cases;
+if (hasBiz) {
+  const bizSet = [...new Set(cases.map((c) => c.業務 || ''))].sort().join('|');
+  if (groupBizList.slice().sort().join('|') !== bizSet || new Set(groupBizList).size !== groupBizList.length) problems.push('塊: 一覧の業務ごとの塊(' + groupBizList.join('、') + ')が、テストケースが持つ業務(' + bizSet.split('|').join('、') + ')と違う');
+  ordered = groupBizList.flatMap((b) => cases.filter((c) => (c.業務 || '') === b));
+  for (const b of groupBizList) {
+    const want = cases.filter((c) => (c.業務 || '') === b).length;
+    const head = (listPart.match(new RegExp('<tbody class="biz-group" data-biz="' + b + '"><tr class="biz-head"><th colspan="\\d+">[^<]*<span class="biz-n">(\\d+)</span> 件</th>')) || [])[1];
+    if (+head !== want) problems.push('塊: 業務「' + b + '」の塊の頭の件数が ' + head + ' で、' + want + ' 件でない');
+  }
+} else if (/biz-group|biz-head/.test(listPart)) problems.push('塊: 業務を持たない JSON の一覧に、業務ごとの塊がある');
 if (rowHtml.length !== total) problems.push('件数: 一覧の行が ' + rowHtml.length + ' 行で、JSON の ' + total + ' 件でない');
 rowHtml.forEach((r, i) => {
   const n = (r.match(/<td/g) || []).length;
   if (n !== wantCols.length) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + n + ' 列で、' + wantCols.length + ' 列(' + wantCols.join('、') + ')でない');
-  if (hasScn && cases[i] && !new RegExp('<td class="nw c-scn mono">' + (cases[i].シナリオ || '') + '</td>').test(r)) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「シナリオ」が、JSON の ' + (cases[i].シナリオ || '(なし)') + ' でない');
-  if (cases[i] && !r.includes('<a class="mono" href="#' + tcHash(cases[i].ID) + '">')) problems.push('並び: 一覧の ' + (i + 1) + ' 行目の ID が、JSON の ' + (cases[i] && cases[i].ID) + ' のリンクでない');
+  if (hasScn && ordered[i] && !new RegExp('<td class="nw c-scn mono">' + (ordered[i].シナリオ || '') + '</td>').test(r)) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「シナリオ」が、JSON の ' + (ordered[i].シナリオ || '(なし)') + ' でない');
+  if (hasBiz && ordered[i] && !r.includes('<td class="nw c-biz">' + (ordered[i].業務 || '').replace(/&/g, '&amp;') + '</td>')) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「業務」が、JSON の ' + (ordered[i].業務 || '(なし)') + ' でない');
+  if (ordered[i] && !r.includes('<a class="mono" href="#' + tcHash(ordered[i].ID) + '">')) problems.push('並び: 一覧の ' + (i + 1) + ' 行目の ID が、JSON の ' + (ordered[i] && ordered[i].ID) + ' のリンクでない');
 });
 const heads = (listPart.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 if (heads !== ',' + wantCols.join(',') + ',') problems.push('列: 一覧の見出しが「' + heads + '」で、' + wantCols.join('、') + ' でない');
@@ -100,9 +115,26 @@ if (S.足りない箇所.length && trRows('gaps') !== S.足りない箇所.lengt
 // シナリオのファイルを持つ JSON だけ、列「シナリオ」と、絞り込みの選択と、上の帯を確かめる(持たない JSON は、この 3 つを持たない)
 const scnIds = [...new Set(cases.map((c) => c.シナリオ).filter(Boolean))];
 const bandHtml = (html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
-const selectHtml = (html.match(/<select class="scn-select"[\s\S]*?<\/select>/) || [''])[0];
+const selectHtml = (html.match(/<select class="scn-select sc-select"[\s\S]*?<\/select>/) || [''])[0];
+const bizSelectHtml = (html.match(/<select class="scn-select biz-select"[\s\S]*?<\/select>/) || [''])[0];
 if (hasScn) {
-  const options = [...selectHtml.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+  const options = [...selectHtml.matchAll(/<option value="([^"]*)"(?: data-biz="[^"]*")?>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+  if (hasBiz) {
+    const bo = [...bizSelectHtml.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+    if (!bo.length || bo[0][0] !== '' || bo[0][1] !== 'すべて') problems.push('選択: 業務の選択の先頭が「すべて」でない');
+    for (const b of groupBizList) { const want = cases.filter((c) => (c.業務 || '') === b).length; if (!bo.some((o) => o[0] === b && o[1] === b + '(' + want + ')')) problems.push('選択: 業務の選択に「' + b + '(' + want + ')」がない'); }
+    if (bo.length !== groupBizList.length + 1) problems.push('選択: 業務の選択の項目が ' + (bo.length - 1) + ' 個で、業務の数 ' + groupBizList.length + ' 個でない');
+    const rowsOfBiz = [...html.matchAll(/<table[^>]*data-sec="業務ごとの件数"[\s\S]*?<\/table>/g)];
+    if (rowsOfBiz.length !== 1) problems.push('表: 今回の状態に、業務ごとの件数と結果の表がない');
+    else {
+      const t = rowsOfBiz[0][0];
+      for (const b of groupBizList) {
+        const cs = cases.filter((c) => (c.業務 || '') === b);
+        const want = ['<td>' + (b || '業務なし') + '</td>', cs.length].concat(RESULTS.map((r) => cs.filter((c) => c.結果.結果 === r).length)).map((x) => String(x).replace(/^(\d+)$/, '<td class="num">$1</td>')).join('');
+        if (!t.includes('<tr>' + want + '</tr>')) problems.push('表: 業務ごとの表の「' + b + '」の行が、JSON から求めた件数と違う');
+      }
+    }
+  } else if (bizSelectHtml || /data-sec="業務ごとの件数"/.test(html)) problems.push('選択: 業務を持たない JSON の HTML に、業務の選択か業務ごとの表がある');
   if (!options.length || options[0][0] !== '' || options[0][1] !== 'すべて') problems.push('選択: シナリオの選択の先頭が「すべて」でない');
   if (options.slice(1).map((o) => o[0]).sort().join(',') !== scnIds.slice().sort().join(',')) problems.push('選択: シナリオの選択の項目が、テストケースが持つシナリオの ID(' + scnIds.join('、') + ')と違う');
   for (const [v, label] of options.slice(1)) if (!label.startsWith(v)) problems.push('選択: 項目「' + label + '」が、ID「' + v + '」で始まらない');
@@ -115,7 +147,7 @@ if (hasScn) {
   }
   if (!bandHtml.includes('<a class="sb-link scn-link" href="シナリオ-' + stage + '.html">シナリオの HTML を開く</a>')) problems.push('リンク: 上の帯に、シナリオ-' + stage + '.html を開くリンク「シナリオの HTML を開く」がない');
 } else {
-  if (selectHtml) problems.push('選択: シナリオのファイルを持たない JSON の HTML に、シナリオの選択がある');
+  if (selectHtml || bizSelectHtml || /data-sec="業務ごとの件数"|biz-group|c-biz/.test(html)) problems.push('選択: シナリオのファイルを持たない JSON の HTML に、シナリオの選択がある');
   if (bandHtml.includes('テストベース: ') || bandHtml.includes('シナリオの HTML を開く')) problems.push('帯: シナリオのファイルを持たない JSON の HTML の帯に、シナリオの文かリンクがある');
 }
 if (/class="sw[ "]|data-s="/.test(html)) problems.push('切り替え: サイドバーに、単体・結合・総合の切り替えがある');
@@ -215,9 +247,26 @@ if (!pw) {
     await page.evaluate(() => document.querySelector('.filters .fbtn[data-f="すべて"]').click());
     if (hasScn) {
       for (const id of scnIds.concat([''])) {
-        const n = await within(w + 'px でシナリオ「' + (id || 'すべて') + '」に絞る', page.evaluate((id) => { const s = document.querySelector('.scn-select'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); return [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length; }, id));
+        const n = await within(w + 'px でシナリオ「' + (id || 'すべて') + '」に絞る', page.evaluate((id) => { const s = document.querySelector('.sc-select'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); return [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length; }, id));
         const want = id ? cases.filter((c) => c.シナリオ === id).length : total;
         if (n !== want) problems.push('絞り込み: ' + w + 'px でシナリオ「' + (id || 'すべて') + '」を選ぶと ' + n + ' 行が出て、' + want + ' 行でない');
+      }
+    }
+    if (hasBiz) {
+      const bizs = groupBizList.slice();
+      for (const b of bizs.concat([''])) {
+        const r = await within(w + 'px で業務「' + (b || 'すべて') + '」に絞る', page.evaluate((b) => { const s = document.querySelector('.biz-select'); s.value = b; s.dispatchEvent(new Event('change', { bubbles: true })); return { rows: [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length, opts: [...document.querySelector('.sc-select').options].map((o) => o.value) }; }, b));
+        const inBiz = cases.filter((c) => !b || (c.業務 || '') === b);
+        if (r.rows !== inBiz.length) problems.push('絞り込み: ' + w + 'px で業務「' + (b || 'すべて') + '」を選ぶと ' + r.rows + ' 行が出て、' + inBiz.length + ' 行でない');
+        const wantOpts = [''].concat([...new Set(inBiz.map((c) => c.シナリオ))].sort());
+        if (r.opts.slice().sort().join(',') !== wantOpts.sort().join(',')) problems.push('選択: ' + w + 'px で業務「' + (b || 'すべて') + '」を選ぶと、シナリオの選択が「' + r.opts.join('、') + '」で、その業務のシナリオだけでない');
+        // 業務を選んだまま、結果のボタンと組み合わせる
+        for (const f of RESULTS) {
+          const n = await within(w + 'px で業務「' + (b || 'すべて') + '」と「' + f + '」に絞る', page.evaluate((f) => { document.querySelector('.filters .fbtn[data-f="' + f + '"]').click(); return [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length; }, f));
+          const want = inBiz.filter((c) => c.結果.結果 === f).length;
+          if (n !== want) problems.push('絞り込み: ' + w + 'px で業務「' + (b || 'すべて') + '」と「' + f + '」を重ねると ' + n + ' 行が出て、' + want + ' 行でない');
+        }
+        await page.evaluate(() => document.querySelector('.filters .fbtn[data-f="すべて"]').click());
       }
     }
     // テストケースを 1 件ずつ、# の URL から直に開く
