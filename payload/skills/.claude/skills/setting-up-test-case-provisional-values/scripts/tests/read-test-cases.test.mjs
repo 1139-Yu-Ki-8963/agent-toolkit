@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import test from "node:test";
+import { AJV_SKIP } from "./ajv-skip.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
@@ -51,7 +52,7 @@ export function writeJson(dir, name, obj) {
 }
 export { readFileSync, writeFileSync, mkdirSync, join };
 
-test("仮の件数、未決の件数、決めた仮、仮ごとの ID を出し、元の JSON を書き換えない", () => {
+test("仮の件数、未決の件数、決めた仮、仮ごとの ID を出し、元の JSON を書き換えない", { skip: AJV_SKIP }, () => {
   const d = mk(); const p = writeJson(d, "テストケース-単体.json", fixture());
   const before = readFileSync(p);
   const r = run("read-test-cases.mjs", [p, d]);
@@ -64,14 +65,14 @@ test("仮の件数、未決の件数、決めた仮、仮ごとの ID を出し�
   assert.deepEqual(o["仮ごとのテストケース"]["2"], ["TC-001"]);
   assert.deepEqual(o["仮ごとのテストケース"]["10"], ["TC-002"]);
   assert.deepEqual(readFileSync(p), before);
-  assert.equal(readFileSync(join(d, "元のハッシュ.txt"), "utf8"), createHash("sha256").update(before).digest("hex") + "\n");
+  assert.deepEqual(JSON.parse(readFileSync(join(d, "元のハッシュ.json"), "utf8")), { 版: "1", 元のハッシュ: createHash("sha256").update(before).digest("hex") });
 });
-test("仮-1 は仮-10 に当たらない", () => {
+test("仮-1 は仮-10 に当たらない", { skip: AJV_SKIP }, () => {
   const d = mk(); const p = writeJson(d, "a.json", fixture());
   const o = JSON.parse(run("read-test-cases.mjs", [p, d]).out);
   assert.ok(!o["仮ごとのテストケース"]["1"].includes("TC-002"));
 });
-test("未決が 0 件のとき終了コード 4 と標準エラーを出す", () => {
+test("未決が 0 件のとき終了コード 4 と標準エラーを出す", { skip: AJV_SKIP }, () => {
   const d = mk(); const f = fixture();
   f["節"]["仮に決めた点"] = f["節"]["仮に決めた点"].map((r) => ({ ...r, 仮に決めた中身: "決めた: 値(決めた人: a、決めた日: 2026-12-17。テストのために決めた値)" }));
   const r = run("read-test-cases.mjs", [writeJson(d, "a.json", f), d]);

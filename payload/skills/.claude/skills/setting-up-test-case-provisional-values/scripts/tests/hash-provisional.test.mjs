@@ -1,14 +1,20 @@
 #!/usr/bin/env node
-// 目的: hash-provisional.mjs の中身のハッシュ、識別、仮を使うテストケースの拾い方が、契約どおりかを確かめる
+// 目的: hash-provisional.mjs の中身のハッシュ、識別、仮を使うテストケースの拾い方、仮の値が入る文の探し方、中間の JSON を形のファイルで確かめる処理が、契約どおりかを確かめる
 // 引数: なし
 // 読むもの: ../hash-provisional.mjs
-// 書くもの: なし
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import test from "node:test";
+import { AJV_SKIP } from "./ajv-skip.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  canonicalJson, contentHash, identifier, isDecided, provisionalRows, usingTestCases, usesProvisional,
+  canonicalJson, checkFileShape, contentHash, identifier, isDecided, provisionalRows, usingTestCases, usesProvisional, valueSentence,
 } from "../hash-provisional.mjs";
 
 const slot = (n) => ({ 仮の番号: n });
@@ -65,4 +71,52 @@ test("仮を使うテストケースは、番号の配列と語「仮-n」の両
 test("決めた仮は、「決めた: 」で始まる行だけである", () => {
   const rows = provisionalRows(fixture());
   assert.deepEqual(rows.filter(isDecided).map((r) => r["番号"]), [3]);
+});
+
+test("値が入る文: ID の最も小さい使うテストケースから、前提条件、準備、手順、期待結果の順で最初の文", () => {
+  const f = fixture();
+  assert.equal(valueSentence(f, 1), "TC-003 の 準備「仮-1 の画面で行う。」");
+  assert.equal(valueSentence(f, 2), "TC-001 の 手順「入れる(操作は仮-2)。」");
+  assert.equal(valueSentence(f, 3), "TC-001 の 期待結果「出る(場所は仮-3)。」");
+  assert.equal(valueSentence(f, 10), "TC-002 の 期待結果「仮-10 の文が出る。」");
+  // 前提条件の文が準備より先
+  const g = fixture();
+  g["テストケース"][2]["前提条件"]["事前のデータ"]["内容"] = "仮-1 のデータ";
+  assert.equal(valueSentence(g, 1), "TC-003 の 前提条件「仮-1 のデータ」");
+  // 手順の文は、期待結果の文より先(手順が後の行でも)
+  const h = fixture();
+  h["テストケース"][0]["手順"] = [{ 手順: "動かす。", 期待結果: "仮-5 が出る。" }, { 手順: "仮-5 を入れる。", 期待結果: "" }];
+  assert.equal(valueSentence(h, 5), "TC-001 の 手順「仮-5 を入れる。」");
+});
+
+test("値が入る文: 文がなく開始する画面の URL が空なら URL に入る旨、前提条件の番号だけなら入らない旨", () => {
+  const f = fixture();
+  f["テストケース"][0]["前提条件"]["開始する画面"]["仮の番号"] = [1];
+  f["テストケース"][2]["準備"] = "なし";
+  assert.equal(valueSentence(f, 1), "TC-001 の 開始する画面の URL(値がそのまま URL になる)");
+  f["テストケース"][0]["前提条件"]["開始する画面"]["URL"] = "/x";
+  assert.equal(valueSentence(f, 1), "なし(前提条件の仮の番号だけで使われ、値は文に入らない)");
+});
+
+test("checkFileShape: 形に合う中間の JSON は通り、外れる JSON は終了コード 1 と標準エラーの 2 行で止まる", { skip: AJV_SKIP }, () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "hash-provisional-shape-"));
+  try {
+    const mod = fileURLToPath(new URL("../hash-provisional.mjs", import.meta.url));
+    const call = (name, doc) => {
+      const p = join(dir, "x.json");
+      writeFileSync(p, JSON.stringify(doc));
+      return spawnSync("node", ["--input-type=module", "-e", `import { checkFileShape } from ${JSON.stringify("file://" + mod)}; checkFileShape(${JSON.stringify(name)}, ${JSON.stringify(p)});`], { encoding: "utf8" });
+    };
+    assert.equal(call("元のハッシュ", { 版: "1", 元のハッシュ: "a".repeat(64) }).status, 0);
+    assert.equal(call("使える決定の一覧", { 版: "1", 使える決定: [], 使えなかった: [{ 仮の番号: 1, 理由: "節に残っていない" }] }).status, 0);
+    assert.equal(call("仮ごとの材料の一覧", { 版: "1", 材料: [] }).status, 0);
+    for (const [name, bad] of [["元のハッシュ", { 版: "1", 元のハッシュ: "x" }], ["使える決定の一覧", { 版: "1", 使える決定: [], 使えなかった: [{ 仮の番号: 1, 理由: "不明" }] }], ["仮ごとの材料の一覧", { 版: "1", 材料: [], 余分: 1 }]]) {
+      const r = call(name, bad);
+      assert.equal(r.status, 1, name);
+      assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
+    }
+    assert.equal(typeof checkFileShape, "function");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

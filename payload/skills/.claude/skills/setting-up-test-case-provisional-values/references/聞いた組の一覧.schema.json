@@ -1,0 +1,41 @@
+{
+  "title": "聞いた組の一覧.json の形",
+  "description": "一時フォルダに置く、使う人に聞いた組(仮を番号の順に 10 件ずつに分けたもの)の一覧。組ごとに、組の番号と、その組で聞いた仮の番号を持つ。組の番号は、使う人の答えの文のファイル名「使う人の答えの文-<組の番号>.txt」に使う。聞き直したときは、あとの組の答えが、前の組の答えに勝つ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "聞いた組"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "聞いた組": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "組の番号",
+          "仮の番号"
+        ],
+        "properties": {
+          "組の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "仮の番号": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  }
+}

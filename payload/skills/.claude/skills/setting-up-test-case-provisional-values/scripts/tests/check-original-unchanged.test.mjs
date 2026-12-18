@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -20,14 +21,16 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-o
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (rel, text) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
 
-test('check-original-unchanged: ハッシュが同じなら 0、変わったら 1、引数の誤りは 2', () => {
+test('check-original-unchanged: ハッシュが同じなら 0、変わったら 1、引数の誤りは 2', { skip: AJV_SKIP }, () => {
   const j = w('orig/t.json', '{"a":1}\n');
-  w('t1/元のハッシュ.txt', `${crypto.createHash('sha256').update(fs.readFileSync(j)).digest('hex')}\n`);
+  w('t1/元のハッシュ.json', `${JSON.stringify({ '版': '1', '元のハッシュ': crypto.createHash('sha256').update(fs.readFileSync(j)).digest('hex') })}\n`);
   assert.equal(run('check-original-unchanged.mjs', j, path.join(tmp, 't1')).status, 0);
   fs.writeFileSync(j, '{"a":2}\n');
   const r = run('check-original-unchanged.mjs', j, path.join(tmp, 't1'));
   assert.equal(r.status, 1);
   assert.match(r.stderr, /理由: /);
   assert.equal(run('check-original-unchanged.mjs', j, path.join(tmp, 'ない')).status, 1);
+  w('t2/元のハッシュ.json', '{"版":"1","元のハッシュ":"x"}\n');
+  assert.equal(run('check-original-unchanged.mjs', j, path.join(tmp, 't2')).status, 1, '形に外れる元のハッシュは 1');
   assert.equal(run('check-original-unchanged.mjs').status, 2);
 });

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// 目的: 仮に決めた点の読み取りと、中身のハッシュと識別の作り方を、read-test-cases、select-carried-decisions、make-materials、append-records、make-new-version に 1 通りで渡す共通の部品(使う step: なし。ほかのスクリプトが import する)
-// 引数: なし(関数 readJson、canonicalJson、sha256Hex、provisionalRows、isDecided、usesProvisional、usingTestCases、contentHash、identifier、fail を export する)
-// 読むもの: readJson に渡されたパスのファイルだけ
+// 目的: 仮に決めた点の読み取りと、中身のハッシュと識別の作り方と、仮の値が入る文の探し方と、中間の JSON を形のファイルで確かめる処理を、ほかのスクリプトに 1 通りで渡す共通の部品(使う step: なし。ほかのスクリプトが import する)
+// 引数: なし(関数 readJson、canonicalJson、sha256Hex、provisionalRows、isDecided、usesProvisional、usingTestCases、contentHash、identifier、valueSentence、checkFileShape、fail を export する)
+// 読むもの: readJson と checkFileShape に渡されたパスのファイルと、../references/ の形のファイル
 // 書くもの: なし
 // 終了コード: 直接は実行しない。fail が、渡された終了コードで終わる
 
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { run as checkShape } from './check-shape.mjs';
 
 const DECIDED_PREFIX = '決めた: ';
 
@@ -119,4 +121,42 @@ export function contentHash(json, n) {
 // 識別(先頭 16 字)
 export function identifier(n, hash) {
   return sha256Hex(canonicalJson({ '仮の番号': n, '中身のハッシュ': hash })).slice(0, 16);
+}
+
+// 中間の JSON を、references/<形の名前>.schema.json で確かめ、外れたら止まる(書いた直後と読む直前に呼ぶ)
+export function checkFileShape(shapeName, jsonPath) {
+  const schema = fileURLToPath(new URL(`../references/${shapeName}.schema.json`, import.meta.url));
+  const r = checkShape(schema, jsonPath);
+  if (r.code !== 0) {
+    fail(`${jsonPath} が形のファイル ${shapeName}.schema.json に外れる(${r.lines.join(' / ')})`, '外れた箇所のファイルを作った step を、もう一度実行する', 1);
+  }
+}
+
+// 仮 n の値が入る文: 仮 n を使うテストケースのうち ID の最も小さいものから順に、前提条件、準備、手順、期待結果の順で、最初に見つかった「仮-<n>」を含む文。
+// 文がなく、開始する画面の URL が空で仮の番号に n があるときは、値が URL に入る旨。どちらもないときは、値が文に入らない旨
+export function valueSentence(json, n) {
+  const re = new RegExp(`仮-${n}(?![0-9])`);
+  const tcs = usingTestCases(json, n);
+  for (const tc of tcs) {
+    const pre = [];
+    collectStrings(tc['前提条件'] || {}, pre);
+    const steps = Array.isArray(tc['手順']) ? tc['手順'] : [];
+    const places = [
+      ['前提条件', pre],
+      ['準備', typeof tc['準備'] === 'string' ? [tc['準備']] : []],
+      ['手順', steps.map((s) => s['手順']).filter((t) => typeof t === 'string')],
+      ['期待結果', steps.map((s) => s['期待結果']).filter((t) => typeof t === 'string')],
+    ];
+    for (const [field, texts] of places) {
+      const hit = texts.find((t) => re.test(t));
+      if (hit !== undefined) return `${tc['ID']} の ${field}「${hit}」`;
+    }
+  }
+  for (const tc of tcs) {
+    const screen = tc['前提条件'] && tc['前提条件']['開始する画面'];
+    if (screen && screen['URL'] === '' && Array.isArray(screen['仮の番号']) && screen['仮の番号'].includes(n)) {
+      return `${tc['ID']} の 開始する画面の URL(値がそのまま URL になる)`;
+    }
+  }
+  return 'なし(前提条件の仮の番号だけで使われ、値は文に入らない)';
 }

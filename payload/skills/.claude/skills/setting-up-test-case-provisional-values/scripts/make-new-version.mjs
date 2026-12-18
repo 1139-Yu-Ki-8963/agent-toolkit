@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: 決めた値の一覧の決めた値で、語「仮-<n>」を置き換え、前提条件の仮の番号を外し、節の決めた仮の行を書き換えた新しい版のテストケースの JSON を、一時フォルダの書く中身のフォルダに作る(step 7-1)
+// 目的: 決めた値の一覧の決めた値で、語「仮-<n>」を置き換え、前提条件の仮の番号を外し、節の決めた仮の行を書き換えた新しい版のテストケースの JSON を、一時フォルダの書く中身のフォルダと、出力先のフォルダの最終の置き場に、同じ中身で直接書く(step 7-1)。出力先のフォルダにある、同じ形の名前の最も大きい番号の版と中身が同じときは書かず、その版を新しい版とする
 // 引数: "<テストケースの JSON>" "<一時フォルダ>" "<出力先のフォルダ>"
-// 読むもの: <テストケースの JSON>、<一時フォルダ>/決めた値の一覧.json、<出力先のフォルダ> と <テストケースの JSON> があるフォルダの、テストケース-<工程>.json と テストケース-<工程>-<数字>.json のファイル名
-// 書くもの: <一時フォルダ>/書く中身/テストケース-<工程>-<番号>.json。標準出力に新しい版のファイル名、書く先、書く一覧、置き換えた欄の件数を持つ JSON を 1 つ。止まるときは標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は新しい版を作った。1 は読めない、決めた仮が節にない、書けないのどれか。2 は引数の誤り
+// 読むもの: <テストケースの JSON>、<一時フォルダ>/決めた値の一覧.json(読む直前に形のファイルで確かめる)、<出力先のフォルダ> と <テストケースの JSON> があるフォルダの、テストケース-<工程>-仮を決めた版-<数字>.json のファイル名と、その最も大きい番号のファイルの中身
+// 書くもの: <一時フォルダ>/書く中身/テストケース-<工程>-仮を決めた版-<番号>.json(書いたとき。書く中身のフォルダは、いつも作る)と、<出力先のフォルダ>/テストケース-<工程>-仮を決めた版-<番号>.json(同じ中身。変更なしのときは書かない)。標準出力に新しい版のファイル名、新しい版のパス、新しい版の番号、テスト仕様書の HTML のパス、変更なし、置き換えた欄の件数を持つ JSON を 1 つ。止まるときは標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は新しい版を作ったか、変更なしと決めた。1 は読めない、決めた仮が節にない、書けないのどれか。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkFileShape } from './hash-provisional.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
@@ -21,6 +22,7 @@ const readJson = (p, what) => {
   }
 };
 const data = readJson(jsonPath, 'テストケースの JSON');
+checkFileShape('決めた値の一覧', path.join(tmp, '決めた値の一覧.json'));
 const decided = readJson(path.join(tmp, '決めた値の一覧.json'), '決めた値の一覧')['決めた値'] ?? [];
 const rows = data?.['節']?.['仮に決めた点'];
 if (!Array.isArray(rows)) stop(1, 'テストケースの JSON に 節.仮に決めた点 がない。', 'テストケースの JSON の形を確かめてから、もう一度実行する。');
@@ -60,25 +62,38 @@ for (const d of decided) {
   row['仮に決めた中身'] = `決めた: ${d['決めた値']}(決めた人: ${d['決めた人']}、決めた日: ${d['決めた日']}。テストのために決めた値)`;
 }
 
-// 新しい版の番号: 同じ工程の番号なしのファイルを 1 として数え、最大の番号の次にする。結果入りは数えない。
+// 新しい版の番号: 同じ工程の「テストケース-<工程>-仮を決めた版-<番号>.json」の最大の番号の次にし、なければ 1 にする。
+// 元のテストケースの JSON の名前(番号なし、結果入り)は、designing-black-box-test-cases が使う名前なので数えない。
 const stage = data['工程'];
-const own = new RegExp(`^テストケース-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:-(\\d+))?\\.json$`);
+const own = new RegExp(`^テストケース-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-仮を決めた版-(\\d+)\\.json$`);
+const outBase = outDir.replace(/\/$/, '');
 let max = 0;
-for (const dir of new Set([outDir, path.dirname(jsonPath)])) {
+let maxPath = null; // 最大の番号の版のパス(出力先のフォルダと JSON があるフォルダの両方から数える)
+for (const dir of new Set([outBase, path.dirname(jsonPath)])) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch { /* ないフォルダは数えない */ }
   for (const name of names) {
     const m = own.exec(name);
-    if (m) max = Math.max(max, m[1] ? Number(m[1]) : 1);
+    if (m && Number(m[1]) > max) { max = Number(m[1]); maxPath = path.join(dir, name); }
   }
 }
-const name = `テストケース-${stage}-${max + 1}.json`;
+const text = `${JSON.stringify(data, null, 2)}\n`;
+// 最大の番号の版が出力先のフォルダにあり、中身が 1 字も違わないときは、書かずに、その版を新しい版とする(最終出力は、出力先のフォルダに置くため)
+let same = false;
+if (maxPath && path.dirname(maxPath) === path.normalize(outBase)) { try { same = fs.readFileSync(maxPath, 'utf8') === text; } catch { same = false; } }
+const number = same ? max : max + 1;
+const name = `テストケース-${stage}-仮を決めた版-${number}.json`;
 const draft = path.join(tmp, '書く中身', name);
+const target = same ? maxPath.split(path.sep).join('/') : `${outBase}/${name}`;
 try {
   fs.mkdirSync(path.dirname(draft), { recursive: true });
-  fs.writeFileSync(draft, `${JSON.stringify(data, null, 2)}\n`);
+  if (!same) {
+    fs.writeFileSync(draft, text);
+    fs.mkdirSync(outBase, { recursive: true });
+    fs.writeFileSync(target, text);
+  }
 } catch (e) {
-  stop(1, `${draft} を書けない(${e.code ?? e.message})。`, '一時フォルダの権限を確かめてから、もう一度実行する。');
+  stop(1, `${draft} か ${target} を書けない(${e.code ?? e.message})。`, '一時フォルダと出力先のフォルダの権限を確かめてから、もう一度実行する。');
 }
-const target = `${outDir.replace(/\/$/, '')}/${name}`;
-console.log(JSON.stringify({ '新しい版のファイル名': name, '書く先': target, '書く一覧': [{ '書く先': target, '一時フォルダの中のパス': draft.split(path.sep).join('/') }], '置き換えた欄の件数': replaced }));
+const htmlPath = `${outBase}/テスト仕様書-${stage}-仮を決めた版-${number}.html`;
+console.log(JSON.stringify({ '新しい版のファイル名': name, '新しい版のパス': target, '新しい版の番号': number, 'テスト仕様書の HTML のパス': htmlPath, '変更なし': same, '置き換えた欄の件数': replaced }));

@@ -85,3 +85,24 @@ for (const n of [0, 2]) {
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 }
+
+test('決めた仮の表は、確かめる相手と指摘の列を持ち、各行にその値を出す', () => {
+  const J = withDecided(2);
+  const v = view(render(put('dcols.json', J), path.join(tmp, 'dcols.html')));
+  const t = tbodies(v);
+  const head = (v.match(/<thead>[\s\S]*?<\/thead>/g) || [])[0] || '';
+  assert.ok(head.includes('<th>確かめる相手</th>') && head.includes('<th>指摘</th>'), head);
+  const r0 = J.節.仮に決めた点[0];
+  assert.ok(text(t[0]).includes(r0.確かめる相手), '決めた仮の 1 行目に確かめる相手');
+  if (r0.指摘) assert.ok(text(t[0]).includes(r0.指摘.replace(/指摘-/, '指摘-')), '決めた仮の 1 行目に指摘');
+});
+
+test('今回の状態の集計の箱「仮に決めた点」は、決めた仮とまだ決まっていない仮の件数を分けて出す', () => {
+  const J = withDecided(2);
+  const total = J.節.仮に決めた点.length;
+  const html = render(put('dkpi.json', J), path.join(tmp, 'dkpi.html'));
+  const box = (html.match(/<div class="kpi[^"]*"><div class="lbl">仮に決めた点<\/div>[\s\S]*?<\/div><\/div>/) || [''])[0];
+  assert.ok(box.includes('決めた仮 2 件') && box.includes('まだ決まっていない仮 ' + (total - 2) + ' 件'), box);
+  const none = (render(put('dkpi0.json', withDecided(0)), path.join(tmp, 'dkpi0.html')).match(/<div class="kpi[^"]*"><div class="lbl">仮に決めた点<\/div>[\s\S]*?<\/div><\/div>/) || [''])[0];
+  assert.ok(none.includes('決めた仮 0 件') && none.includes('まだ決まっていない仮 ' + total + ' 件'), none);
+});

@@ -1,0 +1,64 @@
+{
+  "title": "仮ごとの材料の一覧.json の形",
+  "description": "一時フォルダに置く、使う人に聞く仮(未決で、使える決定にない仮)ごとの材料。値が入る文は、その仮を使うテストケースのうち ID の最も小さいものの、前提条件、準備、手順、期待結果の順で最初に見つかった「仮-<番号>」を含む文を持つ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "材料"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "材料": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "仮の番号",
+          "テストベースのどこが読めなかったか",
+          "仮に決めた中身",
+          "確かめる相手",
+          "指摘",
+          "使うテストケースの ID",
+          "値が入る文"
+        ],
+        "properties": {
+          "仮の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "テストベースのどこが読めなかったか": {
+            "type": "string",
+            "minLength": 1
+          },
+          "仮に決めた中身": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "指摘": {
+            "type": "string",
+            "pattern": "^(指摘-[0-9]+)?$"
+          },
+          "使うテストケースの ID": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "値が入る文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

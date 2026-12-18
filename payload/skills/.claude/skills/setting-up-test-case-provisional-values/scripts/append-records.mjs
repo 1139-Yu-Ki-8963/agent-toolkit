@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 目的: 今回の答えで決めた仮を、中身のハッシュと識別と番号を付けて、決めた記録に追記して全文を書く
+// 目的: 今回の答えで決めた仮を、中身のハッシュと識別と番号を付けて、決めた記録に追記した全文を、一時フォルダの書く中身のフォルダに作る(step 6-4)
 // 引数: <テストケースの JSON のパス> <一時フォルダのパス> <出力先のフォルダのパス>
-// 読むもの: テストケースの JSON、<一時フォルダ>/決めた値の一覧.json、<出力先のフォルダ>/決めた記録-<工程>.json(なければ JSON があるフォルダの同名ファイル)
-// 書くもの: <出力先のフォルダ>/決めた記録-<工程>.json(前の行は書き換えず消さない。追記が 0 件で出力先に記録があるときは書かない)
-// 終了コード: 0 正常、1 読めない・形に外れる(Ajv で確かめる)・仮が節にない、2 引数の誤り
+// 読むもの: テストケースの JSON、<一時フォルダ>/決めた値の一覧.json(読む直前に形のファイルで確かめる)、<出力先のフォルダ>/決めた記録-<工程>.json(なければ JSON があるフォルダの同名ファイル)
+// 書くもの: <一時フォルダ>/書く中身/決めた記録-<工程>.json(前の行は書き換えず消さない。追記が 0 件で出力先に記録があるときは書かない。書く中身のフォルダは、いつも作る)。標準出力に記録のパス、追記した件数、記録の件数、変更なし、書く一覧(書く先と一時フォルダの中のパスの組の一覧)、上書きするパスの一覧(書く先に今ある決めた記録を書き換えるときだけ、そのパス)を持つ JSON を 1 つ
+// 終了コード: 0 正常(書く先に今ある決めた記録を書き換えない)、3 書く先に今ある決めた記録を書き換える(標準出力は 0 のときと同じ形。上書きを聞く step へ進む)、1 読めない・形に外れる(Ajv で確かめる)・仮が節にない・書けない、2 引数の誤り
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run as checkShape } from './check-shape.mjs';
-import { fail, readJson, provisionalRows, isDecided, contentHash, identifier } from './hash-provisional.mjs';
+import { fail, readJson, provisionalRows, isDecided, contentHash, identifier, checkFileShape } from './hash-provisional.mjs';
 
 const [jsonPath, tmp, outDir] = process.argv.slice(2);
 if (!jsonPath || !tmp || !outDir) {
@@ -54,6 +54,7 @@ if (source) {
   records = prev['決めた記録'];
 }
 
+checkFileShape('決めた値の一覧', `${tmp}/決めた値の一覧.json`);
 const list = readJson(`${tmp}/決めた値の一覧.json`);
 const mine = (Array.isArray(list['決めた値']) ? list['決めた値'] : []).filter((d) => d['由来'] === '今回の答え');
 
@@ -90,8 +91,19 @@ if (lines.length > 0) {
 }
 // 追記が 0 件で、出力先に記録がすでにあるときは、書き直さない
 const unchanged = added === 0 && existsSync(recordPath);
-if (!unchanged) {
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(recordPath, JSON.stringify(doc, null, 2) + '\n');
+const draftDir = `${tmp}/書く中身`;
+const writes = [];
+try {
+  mkdirSync(draftDir, { recursive: true });
+  if (!unchanged) {
+    const draft = `${draftDir}/${fileName}`;
+    writeFileSync(draft, JSON.stringify(doc, null, 2) + '\n');
+    writes.push({ '書く先': recordPath, '一時フォルダの中のパス': draft });
+  }
+} catch (e) {
+  fail(`${draftDir} に書けない(${e.code ?? e.message})`, '一時フォルダの権限を確かめてから、もう一度実行する');
 }
-process.stdout.write(JSON.stringify({ '記録のパス': recordPath, '追記した件数': added, '記録の件数': records.length, '変更なし': unchanged }) + '\n');
+// 書く先に決めた記録が今あり、中身を書き換えるときは、上書きするパスを出して終了コード 3 で止め、上書きを聞く step へ進める
+const overwrites = writes.length > 0 && existsSync(recordPath) ? [recordPath] : [];
+process.stdout.write(JSON.stringify({ '記録のパス': recordPath, '追記した件数': added, '記録の件数': records.length, '変更なし': unchanged, '書く一覧': writes, '上書きするパスの一覧': overwrites }) + '\n');
+process.exit(overwrites.length > 0 ? 3 : 0);

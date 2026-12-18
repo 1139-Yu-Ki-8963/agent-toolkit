@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、テストケースの JSON から HTML を書き、外れた JSON を書かず、check-html.js がその HTML と食い違いを確かめることを確かめる。
 // 引数: なし
-// 読むもの: ../render-html.js、../check-html.js、./worst-case-fixtures.js、samples の JSON
+// 読むもの: ../render-html.js、../check-html.js、./worst-case-fixtures.js(./black-box-samples/*.json を読む)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて成功。0 でないときは失敗(Playwright のブラウザを起動できないときは、ブラウザが要るテストを飛ばす)
 // 流し方: node --test scripts/tests/render-html-check-html.test.js
@@ -104,7 +104,7 @@ test('外れた JSON は、終了コード 1 で、HTML を書かない', () => 
   const h = path.join(tmp, 'bad.html');
   const r = run(j, h);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.startsWith('失敗:'), r.stderr);
+  assert.ok(r.stderr.startsWith('理由:') && r.stderr.includes('\nユーザーが次にすること:'), r.stderr);
   assert.ok(!fs.existsSync(h));
   const notJson = path.join(tmp, 'notjson.json');
   fs.writeFileSync(notJson, '{');

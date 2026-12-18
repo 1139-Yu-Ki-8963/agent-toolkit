@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: make-materials.mjs が、未決で使える決定にない仮だけの材料を番号順に書き、材料が 0 件のとき終了コード 5 になるかを確かめる
+// 目的: make-materials.mjs が、未決で使える決定にない仮だけの材料を、指摘の欄と値が入る文を付けて番号順に書き、材料が 0 件のとき終了コード 5 になり、形に外れる使える決定の一覧で止まるかを確かめる
 // 引数: なし
 // 読むもの: ../make-materials.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import test from "node:test";
+import { AJV_SKIP } from "./ajv-skip.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
@@ -56,7 +57,7 @@ function setup(carried) {
   writeJson(d, "使える決定の一覧.json", { 版: "1", 使える決定: carried, 使えなかった: [] });
   return { d, p };
 }
-test("未決で使える決定にない仮だけを、番号順に、使うテストケースの ID 付きで書く", () => {
+test("未決で使える決定にない仮だけを、番号順に、使うテストケースの ID 付きで書く", { skip: AJV_SKIP }, () => {
   const s = setup([{ 仮の番号: 2, 決めた値: "x", 決めた人: "鈴木", 決めた日: "2026-12-10" }]);
   const r = run("make-materials.mjs", [s.p, s.d]);
   assert.equal(r.code, 0, r.err);
@@ -66,17 +67,27 @@ test("未決で使える決定にない仮だけを、番号順に、使うテ�
   assert.deepEqual(m[0]["使うテストケースの ID"], ["TC-001", "TC-003"]);
   assert.deepEqual(m[1]["使うテストケースの ID"], ["TC-002"]);
   assert.equal(m[0]["確かめる相手"], "作成者");
+  assert.equal(m[0]["指摘"], "");
+  // 値が入る文: 使うテストケースのうち ID の最も小さいものの、前提条件、準備、手順、期待結果の順で最初に見つかった文
+  assert.equal(m[0]["値が入る文"], "TC-003 の 準備「仮-1 の画面で行う。」");
+  assert.equal(m[1]["値が入る文"], "TC-002 の 期待結果「仮-10 の文が出る。」");
 });
-test("材料が 0 件なら終了コード 5 で、材料の一覧を空で書く", () => {
+test("材料が 0 件なら終了コード 5 で、材料の一覧を空で書く", { skip: AJV_SKIP }, () => {
   const s = setup([1, 2, 10].map((n) => ({ 仮の番号: n, 決めた値: "x", 決めた人: "a", 決めた日: "2026-12-10" })));
   const r = run("make-materials.mjs", [s.p, s.d]);
   assert.equal(r.code, 5);
   assert.equal(JSON.parse(r.out)["件数"], 0);
   assert.deepEqual(JSON.parse(readFileSync(join(s.d, "仮ごとの材料の一覧.json"), "utf8"))["材料"], []);
 });
-test("使える決定の一覧がないと終了コード 1、引数がないと 2", () => {
+test("使える決定の一覧がないと終了コード 1、引数がないと 2", { skip: AJV_SKIP }, () => {
   const d = mk(); const p = writeJson(d, "a.json", fixture());
   const r = run("make-materials.mjs", [p, d]);
   assert.equal(r.code, 1); assert.match(r.err, /理由: /);
   assert.equal(run("make-materials.mjs", []).code, 2);
+});
+test("形に外れる使える決定の一覧(中間の JSON)を読む直前に、終了コード 1 で止まる", { skip: AJV_SKIP }, () => {
+  const d = mk(); const p = writeJson(d, "a.json", fixture());
+  writeJson(d, "使える決定の一覧.json", { 版: "1", 使える決定: [{ 仮の番号: 2 }], 使えなかった: [] });
+  const r = run("make-materials.mjs", [p, d]);
+  assert.equal(r.code, 1); assert.match(r.err, /理由: /);
 });

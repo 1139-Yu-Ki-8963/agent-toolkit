@@ -154,7 +154,7 @@ test('幅 1280px: 長い名前(「_」のある 60 字ほどと、「_」のな�
         return { height: el.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), lh: parseFloat(cs.lineHeight), size: parseFloat(cs.fontSize), title: el.title, scrollOver: el.scrollHeight > el.clientHeight + 1 };
       });
       assert.ok(r.height <= r.lh * 2 + 1, name.slice(0, 8) + ': 高さ ' + r.height + 'px は、2 行(' + r.lh * 2 + 'px)以内');
-      assert.equal(r.size, 17, '字は、今より一段小さい 17px(今は 19px)');
+      assert.equal(r.size, 16, '字は、共通の css の変数 --so-text-h3 の 16px');
       assert.equal(r.title, name);
       assert.ok(r.scrollOver, '2 行に入らない分は、切れている');
     } finally { await page.close(); }

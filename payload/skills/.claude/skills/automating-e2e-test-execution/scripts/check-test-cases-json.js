@@ -426,19 +426,19 @@ module.exports = { validate };
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (args.length !== 1) {
-    process.stderr.write('使い方: node check-test-cases-json.js <テストケースの JSON のパス>\n');
+    process.stderr.write('理由: 引数が、node check-test-cases-json.js <テストケースの JSON のパス> の形でない\nユーザーが次にすること: 引数をこの形にそろえて、もう一度実行する\n');
     process.exit(2);
   }
   let obj;
   try {
     obj = JSON.parse(fs.readFileSync(args[0], 'utf8'));
   } catch (e) {
-    process.stderr.write(`${args[0]} を JSON として読めない(${e.code || e.message})\n`);
+    process.stderr.write(`理由: ${args[0]} を JSON として読めない(${e.code || e.message})\nユーザーが次にすること: JSON のパスと中身の書き方を確かめてから、もう一度実行する\n`);
     process.exit(1);
   }
   const errors = validate(obj);
   if (errors.length > 0) {
-    process.stderr.write(errors.join('\n') + '\n');
+    process.stderr.write('理由: テストケースの JSON の形から外れた箇所が ' + errors.length + ' 件ある\n' + errors.join('\n') + '\nユーザーが次にすること: 上の行の箇所を直してから、もう一度実行する\n');
     process.exit(1);
   }
   process.stdout.write(`問題なし: ${args[0]}\n`);

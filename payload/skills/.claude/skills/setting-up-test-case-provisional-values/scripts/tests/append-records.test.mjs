@@ -79,7 +79,18 @@ function setup(values, j = fixture()) {
   return { jp, tmp, out, src };
 }
 const dv = (n, v, who = '佐藤', origin = '今回の答え') => ({ '仮の番号': n, '決めた値': v, '決めた人': who, '決めた日': '2026-01-02', '由来': origin });
-const run = (s) => spawnSync('node', [script, s.jp, s.tmp, s.out], { encoding: 'utf8' });
+// step 6-5 が、書く一覧のファイルを書く先へ書く動きを、コピーで写す
+const runOnly = (s) => spawnSync('node', [script, s.jp, s.tmp, s.out], { encoding: 'utf8' });
+const run = (s) => {
+  const r = runOnly(s);
+  if (r.status === 0 || r.status === 3) {
+    for (const w of JSON.parse(r.stdout)['書く一覧']) {
+      mkdirSync(dirname(w['書く先']), { recursive: true });
+      writeFileSync(w['書く先'], readFileSync(w['一時フォルダの中のパス']));
+    }
+  }
+  return r;
+};
 const readRec = (s) => JSON.parse(readFileSync(join(s.out, '決めた記録-単体.json'), 'utf8'));
 
 test('今回の答えを、契約どおりのハッシュと識別と番号 D001 から追記する。元の JSON は変わらない', { skip: AJV_SKIP }, () => {
@@ -125,7 +136,7 @@ test('前の行を書き換えず消さず、番号を次から振る。同じ (
   // 2 回目: 同じ仮 1(同じ中身)と、新しい仮 3
   writeFileSync(join(s.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [dv(1, '別の値', '鈴木'), dv(3, 'v3'), dv(2, 'x', '佐藤', '前の回の決定')], '今は決めない': [] }));
   const r = run(s);
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 3, r.stderr);
   const o = JSON.parse(r.stdout);
   assert.equal(o['追記した件数'], 1);
   assert.equal(o['記録の件数'], 2);
@@ -139,7 +150,7 @@ test('前の行を書き換えず消さず、番号を次から振る。同じ (
   j2['節']['仮に決めた点'][0]['仮に決めた中身'] = '別の中身';
   writeFileSync(s.jp, JSON.stringify(j2));
   writeFileSync(join(s.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [dv(1, 'v1b')], '今は決めない': [] }));
-  assert.equal(run(s).status, 0);
+  assert.equal(run(s).status, 3);
   const rec3 = readRec(s)['決めた記録'];
   assert.equal(rec3.length, 3);
   assert.equal(rec3[2]['番号'], 'D003');
@@ -182,6 +193,16 @@ test('失敗: 既に決めた仮、節にない仮、壊れた記録、引数な
   assert.equal(spawnSync('node', [script], { encoding: 'utf8' }).status, 2);
 });
 
+test('スクリプトは出力先のフォルダに書かず、書く中身のフォルダに作り、書く一覧に書く先と一時フォルダの中のパスの組を出す', { skip: AJV_SKIP }, () => {
+  const s = setup([dv(1, 'v1')]);
+  const r = runOnly(s);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!existsSync(join(s.out, '決めた記録-単体.json')), '出力先には書かない');
+  const o = JSON.parse(r.stdout);
+  assert.deepEqual(o['書く一覧'], [{ '書く先': join(s.out, '決めた記録-単体.json'), '一時フォルダの中のパス': join(s.tmp, '書く中身', '決めた記録-単体.json') }]);
+  assert.equal(JSON.parse(readFileSync(o['書く一覧'][0]['一時フォルダの中のパス'], 'utf8'))['決めた記録'].length, 1);
+});
+
 test('追記が 0 件で出力先に記録があるときは、書き直さず、変更なしが true になる', { skip: AJV_SKIP }, () => {
   const s = setup([dv(1, 'v1')]);
   assert.equal(run(s).status, 0);
@@ -198,6 +219,20 @@ test('追記が 0 件で出力先に記録があるときは、書き直さず�
   assert.equal(o['追記した件数'], 0);
   assert.equal(o['変更なし'], true);
   assert.equal(readFileSync(path, 'utf8'), compact, '書き直されていない');
+  assert.deepEqual(o['書く一覧'], [], '書く一覧が 0 件');
+  assert.ok(existsSync(join(s.tmp, '書く中身')), '書く中身のフォルダは、いつも作る');
+});
+
+test('書く先に今ある決めた記録を書き換えるときだけ、終了コード 3 と上書きするパスの一覧を出す', { skip: AJV_SKIP }, () => {
+  const fresh = setup([dv(1, 'v1')]);
+  const first = runOnly(fresh);
+  assert.equal(first.status, 0, '記録がまだない出力先への書き込みは、上書きでない');
+  assert.deepEqual(JSON.parse(first.stdout)['上書きするパスの一覧'], []);
+  const s = setup([dv(1, 'v1'), dv(2, 'v2')]);
+  writeFileSync(join(s.out, '決めた記録-単体.json'), JSON.stringify({ '版': '1', '工程': '単体', '決めた記録': [] }));
+  const r = runOnly(s);
+  assert.equal(r.status, 3, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout)['上書きするパスの一覧'], [join(s.out, '決めた記録-単体.json')]);
 });
 
 test('追記があるときと、出力先に記録がないときは、変更なしが false になる', { skip: AJV_SKIP }, () => {

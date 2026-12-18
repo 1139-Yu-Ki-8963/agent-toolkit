@@ -2,14 +2,14 @@
 // 目的: 前の回の決めた記録のうち、仮が節に残り未決で、中身のハッシュが今と同じ行を、使える決定として一時フォルダに書く
 // 引数: <テストケースの JSON のパス> <出力先のフォルダ> <一時フォルダのパス>
 // 読むもの: テストケースの JSON、<出力先のフォルダ>/決めた記録-<工程>.json(なければ JSON があるフォルダの同名のファイル)
-// 書くもの: <一時フォルダ>/使える決定の一覧.json
-// 終了コード: 0 正常、1 記録が読めないか形に外れる(Ajv で確かめる)、2 引数の誤り
+// 書くもの: <一時フォルダ>/使える決定の一覧.json(形は ../references/使える決定の一覧.schema.json。書いた直後に確かめる)
+// 終了コード: 0 正常、1 記録が読めないか形に外れる・書いた使える決定の一覧が形に外れる(Ajv で確かめる)、2 引数の誤り
 
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run as checkShape } from './check-shape.mjs';
-import { fail, readJson, provisionalRows, isDecided, contentHash } from './hash-provisional.mjs';
+import { fail, readJson, provisionalRows, isDecided, contentHash, checkFileShape } from './hash-provisional.mjs';
 
 const [jsonPath, outDir, tmp] = process.argv.slice(2);
 if (!jsonPath || !outDir || !tmp) fail('引数が足りない', '<テストケースの JSON> <出力先のフォルダ> <一時フォルダ> を渡す', 2);
@@ -52,6 +52,7 @@ if (recordPath) {
 }
 
 writeFileSync(`${tmp}/使える決定の一覧.json`, JSON.stringify({ '版': '1', '使える決定': usable, '使えなかった': unusable }, null, 2) + '\n');
+checkFileShape('使える決定の一覧', `${tmp}/使える決定の一覧.json`);
 process.stdout.write(JSON.stringify({
   '使える決定の件数': usable.length,
   '使えなかった件数': unusable.length,

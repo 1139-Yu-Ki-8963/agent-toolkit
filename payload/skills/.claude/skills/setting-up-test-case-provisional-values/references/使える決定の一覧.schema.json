@@ -1,0 +1,70 @@
+{
+  "title": "使える決定の一覧.json の形",
+  "description": "一時フォルダに置く、前の回の決めた記録のうち、仮が節に残り未決で、中身のハッシュが今と同じ行(使える決定)と、使えなかった仮の番号と理由。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "使える決定",
+    "使えなかった"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "使える決定": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "仮の番号",
+          "決めた値",
+          "決めた人",
+          "決めた日"
+        ],
+        "properties": {
+          "仮の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "決めた値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた人": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    },
+    "使えなかった": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "仮の番号",
+          "理由"
+        ],
+        "properties": {
+          "仮の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "理由": {
+            "enum": [
+              "節に残っていない",
+              "ハッシュが違う"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -104,7 +104,7 @@ test('外れた JSON は、終了コード 1 で、HTML を書かない', () => 
   const h = path.join(tmp, 'bad.html');
   const r = run(j, h);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.startsWith('失敗:'), r.stderr);
+  assert.ok(r.stderr.startsWith('理由:') && r.stderr.includes('\nユーザーが次にすること:'), r.stderr);
   assert.ok(!fs.existsSync(h));
   const notJson = path.join(tmp, 'notjson.json');
   fs.writeFileSync(notJson, '{');

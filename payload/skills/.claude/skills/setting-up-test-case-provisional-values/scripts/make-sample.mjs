@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 架空のテストケースの JSON(tests/make-sample-input/)から、このスキルのスクリプトを順に流し、見本のフォルダに新しい版の JSON、決めた記録、テスト仕様書の HTML、表示「仮を決めました」(.txt)を書く。
+// 目的: 架空のテストケースの JSON(tests/make-sample-input/)から、このスキルのスクリプトを順に流し、一時フォルダで新しい版の JSON と決めた記録を作り、見本のフォルダには、テスト仕様書の HTML と表示「仮を決めました」(.txt)だけを書く。
 // 引数: "<見本のフォルダ>"
 // 読むもの: tests/make-sample-input/テストケース-単体.json(読むだけで書き換えない)、流すスクリプトが読むもの
-// 書くもの: <見本のフォルダ>/テストケース-単体-1.json、決めた記録-単体.json、テスト仕様書-単体-1.html、仮を決めました.txt(フォルダがなければ作り、前に書いた同じ名前のファイルは消してから書く)。一時フォルダは TMPDIR の下に作り、終わる前に消す
+// 書くもの: <見本のフォルダ>/テスト仕様書-単体-仮を決めた版-1.html、仮を決めました.txt(フォルダがなければ作り、前に書いた同じ形の名前のファイルは消してから書く)。一時フォルダは TMPDIR の下に作り、終わる前に消す
 // 終了コード: 0 は書けた。1 は流したスクリプトの失敗か入力の欠け。2 は引数の誤り
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,32 +28,35 @@ const FIXED_DAY = '2026-12-17';
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 const work = path.join(tmp, '入力');
 const q = path.join(tmp, '一時');
+const outWork = path.join(tmp, '出力');
 const run = (cwd, file, ...a) => execFileSync(process.execPath, [path.join(here, file), ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 try {
   fs.mkdirSync(work, { recursive: true });
   fs.mkdirSync(q, { recursive: true });
   fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(outWork, { recursive: true });
   for (const n of fs.readdirSync(out)) {
-    if (/^(テストケース-単体-\d+\.json|テスト仕様書-単体-\d+\.html|決めた記録-単体\.json|仮を決めました\.txt)$/.test(n)) fs.rmSync(path.join(out, n));
+    if (/^(テストケース-単体-仮を決めた版-\d+\.json|テスト仕様書-単体-仮を決めた版-\d+\.html|決めた記録-単体\.json|仮を決めました\.txt)$/.test(n)) fs.rmSync(path.join(out, n));
   }
   const src = path.join(work, 'テストケース-単体.json');
   fs.copyFileSync(input, src);
   run(work, 'read-test-cases.mjs', src, q);
-  run(work, 'select-carried-decisions.mjs', src, out, q);
+  run(work, 'select-carried-decisions.mjs', src, outWork, q);
   run(work, 'make-materials.mjs', src, q);
-  const answers = path.join(q, '使う人の答えの文.txt');
-  fs.writeFileSync(answers, ['決めた人: 鈴木', '仮-1: /members/new', '仮-2: 「登録」ボタンを押す', '仮-3: 今は決めない', '仮-4: 200 件', ''].join('\n'));
-  run(work, 'make-decisions.mjs', q, '名乗りなし', answers, '--日', FIXED_DAY);
-  run(work, 'append-records.mjs', src, q, out);
-  const made = JSON.parse(run(work, 'make-new-version.mjs', src, q, out));
-  for (const w of made.書く一覧) {
-    const dest = path.join(out, path.basename(w.書く先));
-    fs.copyFileSync(w.一時フォルダの中のパス, dest);
-  }
+  run(work, 'decide-ask-mode.mjs', q);
+  const answers = path.join(q, '使う人の答えの文-1.txt');
+  fs.writeFileSync(answers, ['決めた人: 鈴木', '仮-1: /members/new', '仮-2: 「登録」ボタンを押す', '仮-3: 今は決めない', '仮-4: 「年齢を入れてください」', ''].join('\n'));
+  run(work, 'make-decisions.mjs', q, '名乗りなし', '--日', FIXED_DAY);
+  // 決めた記録は、実行者がファイルを書くツールで書く(step 6-6)ので、ここでは書く一覧のとおりにコピーする
+  const appended = JSON.parse(run(work, 'append-records.mjs', src, q, outWork));
+  for (const w of appended.書く一覧) fs.copyFileSync(w.一時フォルダの中のパス, w.書く先);
+  const made = JSON.parse(run(work, 'make-new-version.mjs', src, q, outWork));
+  run(work, 'check-written.mjs', path.join(q, '書く中身'), outWork);
   const jsonName = made.新しい版のファイル名;
-  const htmlName = jsonName.replace(/^テストケース-/, 'テスト仕様書-').replace(/\.json$/, '.html');
-  run(out, 'render-html.js', jsonName, htmlName);
-  const shown = run(out, 'show-result.mjs', path.join(q, '決めた値の一覧.json'), jsonName, '決めた記録-単体.json', htmlName);
+  const htmlName = path.basename(made['テスト仕様書の HTML のパス']);
+  run(outWork, 'render-html.js', jsonName, htmlName);
+  const shown = run(outWork, 'show-result.mjs', path.join(q, '決めた値の一覧.json'), src, jsonName, '決めた記録-単体.json', htmlName);
+  fs.copyFileSync(path.join(outWork, htmlName), path.join(out, htmlName));
   fs.writeFileSync(path.join(out, '仮を決めました.txt'), shown);
   console.log(`書いた: ${out}`);
 } catch (e) {

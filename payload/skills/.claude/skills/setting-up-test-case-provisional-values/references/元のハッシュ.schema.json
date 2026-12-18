@@ -1,0 +1,19 @@
+{
+  "title": "元のハッシュ.json の形",
+  "description": "一時フォルダに置く、読んだ時点の元のテストケースの JSON の sha256(バイト列)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "元のハッシュ"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "元のハッシュ": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

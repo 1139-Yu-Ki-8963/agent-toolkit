@@ -48,7 +48,7 @@ function joinFindings(list) {
   return out.join('、');
 }
 
-function fail(msg) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(1); }
+function fail(msg, next) { process.stderr.write('理由: ' + msg + '\nユーザーが次にすること: ' + (next || 'スキルのフォルダの references/ のファイルを確かめ、スキルを入れ直してから、もう一度実行する') + '\n'); process.exit(1); }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function splitRow(line) {
@@ -366,7 +366,7 @@ function renderStage(doc, bases, store) {
   const statePage = page('state', '今回の状態', esc(nextText),
     '<div class="kpis">' + kpi('テストケース', doc.cases.length, S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
-    + kpi('仮に決めた点', tmpRows.length, Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
+    + kpi('仮に決めた点', tmpRows.length, '決めた仮 ' + tmpRows.filter(r => /^決めた: /.test(r[2])).length + ' 件・まだ決まっていない仮 ' + tmpRows.filter(r => !/^決めた: /.test(r[2])).length + ' 件<br>確かめる相手: ' + Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
     + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml + tcDiffHtml
     + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回はない。' : '前の回がある。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。' + (st['これまでに振った最大の番号'] ? 'これまでに振った最大の番号は、' + esc(st['これまでに振った最大の番号']) + '(次の回の新しいテストケースと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。' : '') + '</p>'
     + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>', scopeCard);
@@ -425,8 +425,8 @@ ${recHtml}
   const tmpTableOf = (rows) => foldTable(rows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>' + rows.map(tmpRowHtml).join('') + '</tbody></table></div>');
   const isDecided = r => /^決めた: /.test(r[2]);
   const decidedRows = tmpRows.filter(isDecided);
-  const decidedRowHtml = r => { const m = /^決めた: ([\s\S]*?)\((決めた人: (.+?)、決めた日: ([^。)]+)。テストのために決めた値)\)$/.exec(r[2]); const v = m ? m[1] : r[2], who = m ? m[3] : 'なし', day = m ? m[4] : 'なし'; return '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(v) + '</td><td>' + esc(who) + '</td><td class="nw">' + esc(day) + '</td></tr>'; };
-  const decidedTable = foldTable(decidedRows.length, '決めた仮の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>決めた値</th><th>決めた人</th><th>決めた日</th></tr></thead><tbody>' + decidedRows.map(decidedRowHtml).join('') + '</tbody></table></div>');
+  const decidedRowHtml = r => { const m = /^決めた: ([\s\S]*?)\((決めた人: (.+?)、決めた日: ([^。)]+)。テストのために決めた値)\)$/.exec(r[2]); const v = m ? m[1] : r[2], who = m ? m[3] : 'なし', day = m ? m[4] : 'なし'; return '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(v) + '</td><td>' + esc(who) + '</td><td class="nw">' + esc(day) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td></tr>'; };
+  const decidedTable = foldTable(decidedRows.length, '決めた仮の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>決めた値</th><th>決めた人</th><th>決めた日</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>' + decidedRows.map(decidedRowHtml).join('') + '</tbody></table></div>');
   const undecidedRows = tmpRows.filter(r => !isDecided(r));
   const tmpTable = !tmpRows.length ? '<p class="sub">仮に決めた点はない</p>' : !decidedRows.length ? tmpTableOf(tmpRows)
     : '<h2>決めた仮</h2>' + decidedTable + '<h2>まだ決まっていない仮</h2>' + (undecidedRows.length ? tmpTableOf(undecidedRows) : '<p class="sub">まだ決まっていない仮はない</p>');
@@ -650,7 +650,7 @@ const CSS_BODY = `
 .layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
 .side[hidden]{display:none}.tocbtn{display:none}.sidebody{display:flex;flex-direction:column;min-height:100%}
-.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:17px;line-height:1.5;font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
+.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h3);line-height:var(--so-leading-h3);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
 .swrow.mode{border-radius:var(--so-radius-full)}.mw{flex:1;font:inherit;font-size:var(--so-text-caption);text-align:center;padding:var(--so-space-xs) var(--so-space-sm);border:0;background:transparent;color:var(--so-sub);cursor:pointer}.mw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
 .item[hidden],.grp[hidden]{display:none}.item.quiet:not(.on){color:var(--so-sub)}
 .scope-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}.scope-name{margin:0;font-size:var(--so-text-h1);line-height:var(--so-leading-h1);overflow-wrap:anywhere}
@@ -699,7 +699,7 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .tlist{max-height:70vh;overflow:auto}.tcl thead th{position:sticky;top:0}.tcl td.ck{min-width:14em}.tcl td.c-res{min-width:7em}.tcl td.c-date{min-width:8.5em}.tcl td.c-tester{min-width:9em}.tc-row{cursor:pointer}.tc-row:hover td{background:var(--so-accent-soft)}
 .dash::after{content:'–';color:var(--so-line)}.evfile{margin-left:var(--so-space-2xs);font-size:var(--so-text-caption);color:var(--so-sub)}
 .notrun{display:inline-block;margin-left:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-warn);background:var(--so-warn-bg);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm)}
-.tcdlg{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);overflow:hidden}.tcdlg[open]{display:flex;flex-direction:column}.tcdlg::backdrop{background:rgba(0,0,0,.55)}
+.tcdlg{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);overflow:hidden}.tcdlg[open]{display:flex;flex-direction:column}.tcdlg::backdrop{background:color-mix(in srgb,var(--so-fg) 55%,transparent)}@media (prefers-color-scheme:dark){.tcdlg::backdrop{background:color-mix(in srgb,var(--so-bg) 70%,transparent)}}
 .mbody{--mpx:var(--so-space-xl);--mk:9rem;overflow:auto;min-height:0;padding:0 var(--mpx) var(--so-space-lg);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:break-word}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}
 .mtop{position:sticky;top:0;z-index:2;margin:0 calc(-1 * var(--mpx));padding:var(--so-space-md) var(--mpx);background:var(--so-th);border-bottom:1px solid var(--so-line);display:flex;justify-content:space-between;gap:var(--so-space-sm) var(--so-space-md);align-items:center;flex-wrap:wrap}.mhl{display:flex;gap:var(--so-space-md);align-items:baseline;flex-wrap:wrap;min-width:0}.m-stage{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap;border:1px solid var(--so-line);border-radius:var(--so-radius-full);padding:0 var(--so-space-sm)}
 .mtools,.mtool-inner{display:flex;gap:var(--so-space-sm);align-items:center;flex-wrap:wrap}.mtools{margin-left:auto}.mtools .pos{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}
@@ -891,16 +891,16 @@ window.addEventListener('hashchange',show);show();
 
 const args = process.argv.slice(2);
 if (args.length !== 2 || !args[0] || !args[1]) {
-  process.stderr.write('使い方: node render-html.js <テストケースの JSON のパス> <出力する HTML のパス>\n');
+  process.stderr.write('理由: 引数が、node render-html.js <テストケースの JSON のパス> <出力する HTML のパス> の形でない\nユーザーが次にすること: 引数をこの形にそろえて、もう一度実行する\n');
   process.exit(2);
 }
 const [jsonPath, outPath] = args;
 let J;
-try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')'); }
+try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'テストケースの JSON のパスと中身の書き方を確かめてから、もう一度実行する'); }
 const errors = validate(J);
-if (errors.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている。\n' + errors.join('\n'));
+if (errors.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている。\n' + errors.join('\n'), 'node check-test-cases-json.js で外れた箇所を確かめて直してから、もう一度実行する');
 loadViewTable();
 const { doc: DOC, store: STORE } = toDoc(J, path.basename(jsonPath));
 const html = codeSpans(renderPage([DOC], STORE, J));
-try { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, html); } catch (e) { fail(outPath + ' を書けない(' + e.code + ')'); }
+try { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, html); } catch (e) { fail(outPath + ' を書けない(' + e.code + ')', '出力する HTML のフォルダに書けるかを確かめてから、もう一度実行する'); }
 process.stdout.write('書いた: ' + outPath + '(テストケース ' + J.テストケース.length + ' 件)\n');

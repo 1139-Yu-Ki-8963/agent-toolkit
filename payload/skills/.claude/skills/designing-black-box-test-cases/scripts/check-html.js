@@ -25,25 +25,25 @@ const PW_MS = STEP_MS + 5000; // Playwright の上限は、within より後に�
 const RESULTS = ['合格', '不合格', '保留', '実行前'];
 const args = process.argv.slice(2);
 if (!(args.length === 2 || (args.length === 4 && args[2] === '--screens'))) {
-  process.stderr.write('使い方: node check-html.js <テストケースの JSON のパス> <HTML のパス> [--screens <画像を書くフォルダ>]\n');
+  process.stderr.write('理由: 引数が、node check-html.js <テストケースの JSON のパス> <HTML のパス> [--screens <画像を書くフォルダ>] の形でない\nユーザーが次にすること: 引数をこの形にそろえて、もう一度実行する\n');
   process.exit(2);
 }
 const [jsonPath, htmlPath] = args;
 const shots = args[3] || null;
-function fail(msg, code) { process.stderr.write('失敗: ' + msg + '\n'); process.exit(code || 4); }
+function fail(msg, next, code) { process.stderr.write('理由: ' + msg + '\nユーザーが次にすること: ' + next + '\n'); process.exit(code || 4); }
 class Timeout extends Error {}
 // 1 回の処理に上限を付ける(page.evaluate には Playwright の時間の上限がかからないため)
 const within = (what, pr) => { let t; return Promise.race([pr, new Promise((_, rej) => { t = setTimeout(() => rej(new Timeout(what)), STEP_MS); })]).finally(() => clearTimeout(t)); };
 let doc, html;
-try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')'); }
-try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')'); }
+try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'テストケースの JSON のパスと読む権限を確かめてから、もう一度実行する'); }
+try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')', 'HTML のパスと読む権限を確かめてから、もう一度実行する'); }
 const bad = validate(doc);
-if (bad.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている(' + bad[0] + ')');
+if (bad.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている(' + bad[0] + ')', 'node check-test-cases-json.js で外れた箇所を確かめて直してから、もう一度実行する');
 const problems = [];
 const cases = doc.テストケース, S = doc.節, stage = doc.工程;
 const tcHash = (id) => stage + '-' + id.toLowerCase();
 
-const pick = (id) => { const m = html.match(new RegExp('<script[^>]*id="' + id + '"[^>]*>([\\s\\S]*?)</script>')); if (!m) fail(htmlPath + ' に ' + id + ' の欄がない'); try { return JSON.parse(m[1]); } catch (e) { return fail(htmlPath + ' の ' + id + ' の欄を JSON として読めない'); } };
+const pick = (id) => { const m = html.match(new RegExp('<script[^>]*id="' + id + '"[^>]*>([\\s\\S]*?)</script>')); if (!m) fail(htmlPath + ' に ' + id + ' の欄がない', 'node render-html.js で HTML を作り直してから、もう一度実行する'); try { return JSON.parse(m[1]); } catch (e) { return fail(htmlPath + ' の ' + id + ' の欄を JSON として読めない', 'node render-html.js で HTML を作り直してから、もう一度実行する'); } };
 const summary = pick('summary');
 const data = pick('data');
 if (JSON.stringify(data) !== JSON.stringify(doc)) problems.push('データ: HTML に埋めたデータが、JSON と違う');
@@ -119,14 +119,14 @@ function loadPlaywright() {
 }
 const pw = loadPlaywright();
 if (!pw) {
-  process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright か playwright-core の置き場を入れるか、このスキルの .tools/ に playwright を入れる(SKILL.md の前提ツール))\n');
+  process.stderr.write('理由: Playwright がない\nユーザーが次にすること: NODE_PATH に playwright か playwright-core の置き場を入れるか、このスキルの .tools/ に playwright を入れてから(SKILL.md の前提ツール)、もう一度実行する\n');
   process.exit(3);
 }
 (async () => {
   let browser;
   try { browser = await within('ブラウザの起動', pw.chromium.launch({ timeout: PW_MS })); } catch (e) {
-    if (e instanceof Timeout || e.name === 'TimeoutError') fail('ブラウザの起動が時間切れ(1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
-    fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')。サンドボックスの中なら、サンドボックスの外で 1 回流し直す', 5);
+    if (e instanceof Timeout || e.name === 'TimeoutError') fail('ブラウザの起動が時間切れ(1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 'ほかの重い処理を止めてから、もう一度実行する', 6);
+    fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'サンドボックスの中で実行しているときは、サンドボックスの外で、もう一度実行する', 5);
   }
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const url = 'file://' + path.resolve(htmlPath);
@@ -223,8 +223,8 @@ if (!pw) {
   process.stdout.write('問題なし: ' + htmlPath + '(テストケース ' + total + ' 件、幅 ' + WIDTHS.join('px と ') + 'px)\n');
 })().catch((e) => {
   const msg = String(e.message).split('\n')[0];
-  if (e instanceof Timeout || e.name === 'TimeoutError') fail('時間切れ(' + msg + '。1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 6);
-  if (/Target (crashed|closed)|Page crashed/.test(msg)) fail('ブラウザが途中で落ちた(' + msg + '。画面が重すぎるときに起こる)', 6);
-  if (e.code) fail('画像のフォルダか画像のファイルを書けない(' + e.code + ')', 4);
-  fail('ブラウザで開けない(' + msg + ')', 4);
+  if (e instanceof Timeout || e.name === 'TimeoutError') fail('時間切れ(' + msg + '。1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 'ほかの重い処理を止めてから、もう一度実行する', 6);
+  if (/Target (crashed|closed)|Page crashed/.test(msg)) fail('ブラウザが途中で落ちた(' + msg + '。画面が重すぎるときに起こる)', 'テストケースの件数か 1 件の文の長さを減らしてから、もう一度実行する', 6);
+  if (e.code) fail('画像のフォルダか画像のファイルを書けない(' + e.code + ')', '--screens に指すフォルダに書けるかを確かめてから、もう一度実行する', 4);
+  fail('ブラウザで開けない(' + msg + ')', 'HTML をブラウザで開いて、読み込みの誤りを確かめてから、もう一度実行する', 4);
 });
