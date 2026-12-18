@@ -322,18 +322,20 @@ const compact = (names) => {
   return out;
 };
 const shownSkills = new Set(), shownRules = new Set();
-// 分野は、小見出し(subs)の配列か、目的(goals)の配列のどちらかを持つ。小見出しを持つ分野の目的は、小見出しの順に 1 列にして、各目的に小見出しの番号 sub を付ける
-goalsConf.domains.forEach((d) => {
-  if (d.subs && d.goals) errors.push(`目的.json の分野「${d.name}」が、小見出し subs と、小見出しに入っていない目的 goals の両方を持っています。`);
-  if (!d.subs && !d.goals) errors.push(`目的.json の分野「${d.name}」が、小見出し subs も目的 goals も持っていません。`);
-  if (d.goals && d.goals.length >= 4) errors.push(`目的.json の分野「${d.name}」は目的が ${d.goals.length} 件あります。目的が 4 件以上の分野は、小見出し subs に分けてください。`);
-  (d.subs || []).forEach((sb) => { if (!sb.name || !(sb.goals || []).length) errors.push(`目的.json の分野「${d.name}」の小見出し「${sb.name || ""}」が、名前か目的を持っていません。`); });
+// 目的は、扱う対象 target を 1 つ持つ。対象 targets の並びが、目的から探すの左の列と真ん中の列の順になる
+const targetNames = new Set((goalsConf.targets || []).map((t) => t.name));
+(goalsConf.targets || []).forEach((t) => {
+  if (t.group !== "開発" && t.group !== "開発の外") errors.push(`目的.json の対象「${t.name}」の group「${t.group}」が、「開発」と「開発の外」のどちらでもありません。`);
+  if (t.group === "開発" && !T.cats.some((c) => c.name === t.name)) errors.push(`目的.json の開発の対象「${t.name}」が、カテゴリー.json にありません。`);
 });
-const domainGoals = (d) => d.subs ? d.subs.flatMap((sb, i) => (sb.goals || []).map((g) => ({ ...g, sub: i }))) : (d.goals || []);
-const allGoals = goalsConf.domains.flatMap(domainGoals);
+goalsConf.goals.forEach((g) => {
+  if (!g.target) errors.push(`目的.json の目的「${g.name}」が、対象 target を持っていません。`);
+  else if (!targetNames.has(g.target)) errors.push(`目的.json の目的「${g.name}」の対象「${g.target}」が、targets にありません。`);
+});
+const allGoals = goalsConf.goals;
 // 自作でない物(本体、公式、補助)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
-const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, subs: (d.subs || []).map((sb) => ({ name: sb.name, line: sb.line || "" })), goals: domainGoals(d).map((g) => {
+const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
@@ -389,8 +391,8 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, subs: (d.subs 
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
   const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
-  return { name: g.name, sub: g.sub, line: g.line, after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
-}) }));
+  return { name: g.name, line: g.line, after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
+}) })).filter((d) => d.goals.length);
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
   f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、目的.json のどの目的の規約にもありません。`));
@@ -488,23 +490,32 @@ h1{margin:0;font-size:22px;line-height:1.3}
 #q::placeholder{color:var(--edge);opacity:1}
 #status{grid-column:1/-1;margin:0;font-size:14px;font-weight:700}
 h2{margin:0;font-size:20px;line-height:1.4}
-.lg-main{display:grid;grid-template-columns:776px minmax(0,1fr);gap:20px;align-items:start}
-.lg-left{min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px 10px}
-.lg-st{margin:0 0 6px;font-size:12px;line-height:1.6;color:var(--sub)}
-.lg-dm{margin-top:4px;padding-top:6px;border-top:1px solid #E8EDF5}
-.lg-dh{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
-.lg-dh b{font-size:13px;color:var(--ac)}
-.lg-dh span{font-size:12px;color:var(--sub)}
-.lg-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
-.lg-row{display:flex;align-items:center;gap:8px;min-width:0;min-height:30px;padding:0 10px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
+.lg-main{display:grid;grid-template-columns:196px minmax(0,1fr) 420px;gap:16px;align-items:stretch}
+.lg-rail{min-width:0;min-height:0;overflow:auto;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:8px}
+.lg-rg{padding:10px 8px 4px;font-size:11px;font-weight:700;color:var(--sub)}
+.lg-ri{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:0 10px;font:inherit;font-size:14px;font-weight:700;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
+.lg-ri span{font-size:12px;font-weight:400;color:var(--sub)}
+.lg-ri:hover{background:var(--bg)}
+.lg-ri.all{margin-bottom:2px;border-bottom:1px solid #E5E7EB;border-radius:6px 6px 0 0}
+.lg-ri.zero{opacity:.5}
+.lg-ri.on{background:#1B2A41;color:#FFFFFF;opacity:1}
+.lg-ri.on span{color:#C2C9D7}
+.lg-mid{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--sf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lg-st{flex:none;margin:0;padding:10px 16px 6px;font-size:12px;line-height:1.6;color:var(--sub)}
+.lg-list{flex:1;min-height:0;overflow:auto;padding:0 8px 8px}
+.lg-ch{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:8px;padding:8px 8px 4px;background:var(--sf);border-bottom:1px solid #E5E7EB}
+.lg-ch b{font-size:13px;color:var(--ac)}
+.lg-ch span{font-size:12px;color:var(--sub)}
+.lg-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;width:100%;padding:6px 8px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
 .lg-row:hover{background:var(--bg)}
-.lg-nm{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lg-n{flex:none;font-size:11px;color:var(--sub)}
+.lg-nm{font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.lg-n{align-self:center;font-size:11px;color:var(--sub);white-space:nowrap}
+.lg-ln{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lg-row.on{background:#1B2A41;color:#FFFFFF}
-.lg-row.on .lg-n{color:#C2C9D7}
+.lg-row.on .lg-n,.lg-row.on .lg-ln{color:#C2C9D7}
 .lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
 .lg-row.on mark{color:#1F2937}
-.lg-p{min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lg-p{min-width:0;min-height:0;overflow:auto;background:var(--sf);border:1px solid var(--line);border-radius:10px}
 .lg-ph{padding:14px 18px;background:#E8EDF5;border-bottom:1px solid var(--line)}
 .lg-path{font-size:12px;color:var(--sub)}
 .lg-ph h2{margin:4px 0 0;font-size:19px;line-height:1.4}
@@ -520,9 +531,10 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-rl{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px;font-weight:700}
 .lg-none{font-size:13px;color:var(--sub)}
 .lg-open{display:flex;justify-content:center;align-items:center;width:calc(100% - 36px);height:44px;margin:4px 18px 16px;font:inherit;font-size:14px;font-weight:700;color:#FFFFFF;background:var(--ac);border:0;border-radius:10px;cursor:pointer}
+@media (min-width:861px){.wrap.gm{height:100vh;min-height:520px}.wrap.gm #domains{flex:1;min-height:0}}
 @media (min-width:1264px){.lg-main{margin:0 -24px}}
-@media (max-width:1199px){.lg-main{grid-template-columns:minmax(0,1fr) 340px}}
-@media (max-width:860px){.lg-main{grid-template-columns:minmax(0,1fr)}.lg-p{display:none}.lg-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1199px){.lg-main{grid-template-columns:196px minmax(0,1fr) 340px}}
+@media (max-width:860px){.lg-main{grid-template-columns:minmax(0,1fr);gap:8px}.lg-p{display:none}.lg-rail{display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px}.lg-rg{flex:none;padding:0 4px 0 8px}.lg-ri{flex:none;width:auto;min-height:44px;padding:0 14px;border:1px solid #9CA3AF;border-radius:22px}.lg-ri.all{margin:0;border-radius:22px}.lg-ri.on{border-color:#1B2A41}.lg-mid{overflow:visible}.lg-list{overflow:visible}.lg-ch{top:0}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
 .ov[hidden]{display:none}
@@ -721,6 +733,7 @@ function render() {
   document.getElementById("sw-goal").setAttribute("aria-pressed", String(goal));
   document.getElementById("sw-phase").setAttribute("aria-pressed", String(!goal));
   document.getElementById("domains").hidden = !goal;
+  document.querySelector(".wrap").classList.toggle("gm", goal);
   document.getElementById("phase-view").hidden = goal;
   if (goal) renderGoals(); else renderPhase();
 }
@@ -823,7 +836,7 @@ function openSolo(id) {
   body.scrollTop = 0;
   document.getElementById("close").focus();
 }
-var sel = null, listRows = [], panelBox = null;
+var sel = null, selT = null, listRows = [], panelBox = null;
 var NARROW = window.matchMedia("(max-width:860px)");
 function goalHit(g, q) {
   if (!q) return true;
@@ -840,7 +853,7 @@ function markText(parent, text, q) {
 }
 function goalPanel(di, gi) {
   var g = D[di].goals[gi], d = D[di], p = el("div", "lg-p"), h = el("div", "lg-ph"), n = 0;
-  h.appendChild(el("div", "lg-path", d.name + (d.subs && d.subs[g.sub] ? " › " + d.subs[g.sub].name : "")));
+  h.appendChild(el("div", "lg-path", d.name));
   h.appendChild(el("h2", null, g.name)); h.appendChild(el("p", null, g.line)); p.appendChild(h);
   var sec = el("div", "lg-sec"); sec.appendChild(el("h3", null, "使う順"));
   g.steps.forEach(function (st) {
@@ -874,34 +887,57 @@ function selectGoal(di, gi) {
   });
   var np = goalPanel(di, gi); panelBox.replaceWith(np); panelBox = np;
 }
-function renderGoals() {
-  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0, all = 0, first = null;
+// 左の列(対象)、真ん中の列(目的)、右の列(選んだ目的の使う順)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
+function renderGoals(focusT) {
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), first = null, total = 0, all = 0;
   var root = document.getElementById("domains"); root.textContent = ""; listRows = [];
   document.getElementById("status").hidden = true;
-  var left = el("div", "lg-left"), st = el("p", "lg-st");
-  st.setAttribute("role", "status"); left.appendChild(st);
+  if (selT !== null && !D[selT]) selT = null;
+  var hits = D.map(function (d) {
+    var r = []; d.goals.forEach(function (g, gi) { all++; if (goalHit(g, q)) r.push(gi); });
+    total += r.length; return r;
+  });
+  var rail = el("nav", "lg-rail"); rail.setAttribute("aria-label", "扱う対象");
+  function railItem(label, n, di) {
+    var b = el("button", "lg-ri" + (di === null ? " all" : "") + (di === selT ? " on" : "") + (q && !n ? " zero" : ""));
+    b.type = "button"; b.appendChild(document.createTextNode(label)); b.appendChild(el("span", null, String(n)));
+    b.setAttribute("aria-pressed", String(di === selT));
+    b.addEventListener("click", function () { selT = di; renderGoals(di); });
+    return b;
+  }
+  rail.appendChild(railItem("すべて", total, null));
+  var groups = []; D.forEach(function (d) { if (groups.indexOf(d.group) < 0) groups.push(d.group); });
+  groups.forEach(function (gr) {
+    rail.appendChild(el("div", "lg-rg", gr));
+    D.forEach(function (d, di) { if (d.group === gr) rail.appendChild(railItem(d.name, hits[di].length, di)); });
+  });
+  var mid = el("div", "lg-mid"), st = el("p", "lg-st"), list = el("div", "lg-list"), shownN = 0;
+  st.setAttribute("role", "status"); mid.appendChild(st);
   D.forEach(function (d, di) {
-    var rows = [];
-    d.goals.forEach(function (g, gi) { all++; if (goalHit(g, q)) rows.push([g, gi]); });
+    if (selT !== null && selT !== di) return;
+    var rows = hits[di];
     if (!rows.length) return;
-    total += rows.length; if (!first) first = [di, rows[0][1]];
-    var dm = el("div", "lg-dm"), dh = el("div", "lg-dh"), grid = el("div", "lg-grid");
-    dh.appendChild(el("b", null, d.name)); dh.appendChild(el("span", null, rows.length + " 件")); dm.appendChild(dh);
-    rows.forEach(function (r) {
-      var g = r[0], gi = r[1], b = el("button", "lg-row"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
+    shownN += rows.length; if (!first) first = [di, rows[0]];
+    var ch = el("div", "lg-ch"); ch.appendChild(el("b", null, d.name)); ch.appendChild(el("span", null, d.line)); list.appendChild(ch);
+    rows.forEach(function (gi) {
+      var g = d.goals[gi], b = el("button", "lg-row"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
       b.type = "button"; markText(nm, g.name, q); b.appendChild(nm);
       b.appendChild(el("span", "lg-n", [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・")));
+      b.appendChild(el("span", "lg-ln", g.line));
       b.addEventListener("click", function () { if (NARROW.matches) { lastCard = b; open(di, gi); } else selectGoal(di, gi); });
-      listRows.push({ b: b, di: di, gi: gi }); grid.appendChild(b);
+      listRows.push({ b: b, di: di, gi: gi }); list.appendChild(b);
     });
-    dm.appendChild(grid); left.appendChild(dm);
   });
-  st.textContent = !q ? "目的 " + all + " 件。行を選ぶと、右に使う順が出ます。" : total ? "「" + raw + "」に当たる目的: " + total + " 件" : "「" + raw + "」に当たる目的はありません。";
+  var scope = selT === null ? "" : "「" + D[selT].name + "」", scopeIn = selT === null ? "" : "「" + D[selT].name + "」で";
+  st.textContent = !q ? (selT === null ? "目的 " + all + " 件。左で対象を選ぶと、その対象の目的だけになります。" : scope + "の目的: " + shownN + " 件")
+    : shownN ? scopeIn + "「" + raw + "」に当たる目的: " + shownN + " 件" : scopeIn + "「" + raw + "」に当たる目的はありません。";
+  mid.appendChild(list);
   if (!sel) sel = [0, 0];
   if (first && !listRows.some(function (r) { return r.di === sel[0] && r.gi === sel[1]; })) sel = first;
   panelBox = goalPanel(sel[0], sel[1]);
-  root.appendChild(left); root.appendChild(panelBox);
+  root.appendChild(rail); root.appendChild(mid); root.appendChild(panelBox);
   listRows.forEach(function (r) { if (r.di === sel[0] && r.gi === sel[1]) { r.b.classList.add("on"); r.b.setAttribute("aria-current", "true"); } });
+  if (focusT !== undefined) { var fb = rail.querySelector('[aria-pressed="true"]'); if (fb) fb.focus(); }
 }
 // ---- 目的のモーダルの部品。出力 x は [種類, 名前かパス, 説明] ----
 var ICON = {
