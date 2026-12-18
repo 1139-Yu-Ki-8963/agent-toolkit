@@ -18,6 +18,7 @@ const pos = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--日') {
     dateOpt = args[++i];
+    // 決めた日に不正な日付が入る前に止めるため、YYYY-MM-DD の形の値だけを通す。
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOpt || '')) fail('--日 の値が YYYY-MM-DD の形でない', '--日 2026-01-31 の形で渡す', 2);
   } else pos.push(args[i]);
 }
@@ -63,6 +64,7 @@ for (const group of groups) {
   }
   let all = false;
   const lines = new Map(); // この答えの文の、仮の番号 -> 値(今は決めないを含む)
+  // 使う人の答えの文が、改行の字が違う環境で書かれても行ごとに読むため、CRLF と LF の両方で分ける。
   for (const raw of text.split(/\r?\n/)) {
     const line = clean(raw);
     if (line === '') continue;
@@ -105,6 +107,7 @@ for (const c of carried) {
 // 前の回の決定を足したあとも、仮の番号の小さい順に並べ直すため、数の差で並べ替える。
 values.sort((a, b) => a['仮の番号'] - b['仮の番号']);
 
+// 今は決めない仮の番号を、数として小さい順に並べるため、数の差で並べ替える。
 const doc = { '版': '1', '決めた値': values, '今は決めない': [...skipped].sort((a, b) => a - b) };
 const shapeDir = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'make-decisions-shape-'));
 let shape;

@@ -41,6 +41,7 @@ function sortKeys(v) {
   if (Array.isArray(v)) return v.map(sortKeys);
   if (v !== null && typeof v === 'object') {
     const out = {};
+    // 同じ中身なら欄の並びが違っても同じハッシュにするため、キーを辞書順に並べる。
     for (const k of Object.keys(v).sort()) out[k] = sortKeys(v[k]);
     return out;
   }
@@ -95,6 +96,7 @@ export function usingTestCases(json, n) {
   const tcs = Array.isArray(json['テストケース']) ? json['テストケース'] : [];
   return tcs
     .filter((tc) => usesProvisional(tc, n))
+    // 入力の並びによらず、ハッシュと値が入る文を同じにするため、ID の小さい順に並べる。
     .sort((a, b) => (a['ID'] < b['ID'] ? -1 : a['ID'] > b['ID'] ? 1 : 0));
 }
 

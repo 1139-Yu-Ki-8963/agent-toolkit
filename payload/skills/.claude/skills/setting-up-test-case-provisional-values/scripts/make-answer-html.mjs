@@ -23,6 +23,7 @@ try {
   fail('共通の CSS(assets/skill-output.css)を読めない', 'スキルのフォルダに assets/skill-output.css があるかを確かめる');
 }
 
+// 材料の文を HTML の本文に入れるとき、タグとして読まれず、そのまま表示されるよう、「&」「<」「>」「"」を実体参照に置き換える。
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // テストケースの ID は、1 つずつ折り返さない span に入れ、ID の間でだけ折り返す

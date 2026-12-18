@@ -36,6 +36,7 @@ try {
   fs.mkdirSync(out, { recursive: true });
   fs.mkdirSync(outWork, { recursive: true });
   for (const n of fs.readdirSync(out)) {
+    // 見本を書き直すとき、前に書いた同じ形の名前のファイルだけを消し、ほかのファイルは残すため、名前を正規表現で当てる。
     if (/^(テストケース-単体-仮を決めた版-\d+\.json|テスト仕様書-単体-仮を決めた版-\d+\.html|決めた記録-単体\.json|仮を決めました\.txt)$/.test(n)) fs.rmSync(path.join(out, n));
   }
   const src = path.join(work, 'テストケース-単体.json');

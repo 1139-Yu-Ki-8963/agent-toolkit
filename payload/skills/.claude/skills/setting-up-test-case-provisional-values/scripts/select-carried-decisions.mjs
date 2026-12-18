@@ -35,6 +35,7 @@ if (recordPath) {
     if (!byNum.has(r['仮の番号'])) byNum.set(r['仮の番号'], []);
     byNum.get(r['仮の番号']).push(r);
   }
+  // 使える決定の一覧を仮の番号の小さい順に固定するため、番号の差で並べ替える。
   for (const [n, recs] of [...byNum].sort((a, b) => a[0] - b[0])) {
     const row = rows.find((x) => x['番号'] === n);
     if (!row || isDecided(row)) {

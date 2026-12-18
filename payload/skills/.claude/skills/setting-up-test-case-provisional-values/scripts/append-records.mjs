@@ -59,6 +59,7 @@ const list = readJson(`${tmp}/決めた値の一覧.json`);
 const mine = (Array.isArray(list['決めた値']) ? list['決めた値'] : []).filter((d) => d['由来'] === '今回の答え');
 
 const rows = provisionalRows(json);
+// 番号「D001」の先頭の「D」を外した数の最大を求め、次の番号をその次から振るため、slice(1) で数にする。
 let maxNo = records.reduce((m, r) => Math.max(m, Number(r['番号'].slice(1))), 0);
 let added = 0;
 for (const d of mine) {

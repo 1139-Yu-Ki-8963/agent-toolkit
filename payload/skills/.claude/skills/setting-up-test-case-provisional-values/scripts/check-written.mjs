@@ -31,6 +31,7 @@ const differ = drafts.filter((rel) => {
   return now === null || !now.equals(fs.readFileSync(path.join(draftDir, rel)));
 });
 if (differ.length > 0) {
+  // 出力先のフォルダの末尾に「/」があっても、表示するパスに「//」が入らないよう、末尾の「/」を除く。
   const list = differ.map((rel) => `${outDir.replace(/\/$/, '')}/${rel}`).join('、');
   stop(1, `${list} が、書く中身のフォルダの中身と違うか、ない。`, '書く中身のフォルダのファイルが、書く先に同じ中身で書かれているか(step 6-6 は、全文をそのまま書く)を確かめてから、もう一度実行する。');
 }

@@ -33,6 +33,7 @@ const TAIL = '(テストのために決めた値)';
 const wordOf = (n) => new RegExp(`仮-${n}(?!\\d)`, 'g');
 const replaceWord = (text, d) => {
   if (typeof text !== 'string') return text;
+  // 決めた値の「$」が置き換えの特別な記号として読まれないよう、文字列でなく関数で置き換える。
   return text.replace(wordOf(d['仮の番号']), () => { replaced += 1; return `${d['決めた値']}${TAIL}`; });
 };
 
@@ -68,6 +69,7 @@ for (const d of decided) {
 const stage = data['工程'];
 // 工程の名前に正規表現の記号があっても、字そのものとして当てるため、記号の前に逆スラッシュを付ける。
 const own = new RegExp(`^テストケース-${stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-仮を決めた版-(\\d+)\\.json$`);
+// 末尾の「/」の有無で出力先のパスが 2 通りにならず、パスをつなぐときに「//」にもならないよう、末尾の「/」を除く。
 const outBase = outDir.replace(/\/$/, '');
 let max = 0;
 let maxPath = null; // 最大の番号の版のパス(出力先のフォルダと JSON があるフォルダの両方から数える)
@@ -86,6 +88,7 @@ if (maxPath && path.dirname(maxPath) === path.normalize(outBase)) { try { same =
 const number = same ? max : max + 1;
 const name = `テストケース-${stage}-仮を決めた版-${number}.json`;
 const draft = path.join(tmp, '書く中身', name);
+// 標準出力のパスの区切りを OS によらず「/」にそろえるため、区切りを置き換える。
 const target = same ? maxPath.split(path.sep).join('/') : `${outBase}/${name}`;
 try {
   fs.mkdirSync(path.dirname(draft), { recursive: true });
