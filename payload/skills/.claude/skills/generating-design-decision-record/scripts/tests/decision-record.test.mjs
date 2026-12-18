@@ -82,7 +82,8 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   assert.deepEqual(rec.existing.sources, d.existing.sources);
   assert.equal(rec.existing.max.Colors, 2);
   assert.deepEqual(rec.tokens, d.tokens);
-  assert.deepEqual(rec.rules.map(({ heading, ...r }) => r), d.rules);
+  assert.deepEqual(rec.rules.map(({ heading, target, exampleOrigin, ...r }) => r), d.rules);
+  assert.deepEqual(rec.rules.map((r) => [r.target, r.exampleOrigin]), [['', '実行者が書いた'], ['', '実行者が書いた']]);
   assert.deepEqual(rec.rules.map((r) => r.heading), ['Colors-03', 'Components-01']);
   assert.deepEqual(rec.removed, d.removed);
   assert.deepEqual(rec.excluded, d.excluded);

@@ -9,8 +9,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { appendApproval, parseAnswer, readChecked } from './choice-lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// 見本の承認は、write-choice.mjs と同じ appendApproval で書く。承認した日は、流す日によらず同じ中身にするため、決まった値にする。
+const SAMPLE_APPROVAL_DAY = '2026-01-15';
+function approve(work, out) {
+  const checked = readChecked(path.join(work, '確かめた部品の候補.json'));
+  appendApproval(out, checked, parseAnswer('すべて入れる', checked.list.length), SAMPLE_APPROVAL_DAY);
+}
 
 export const FILES = {
   'app/css/main.css': `:root {
@@ -139,7 +147,8 @@ function main(argv) {
   const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-sample-'));
   try {
     fs.writeFileSync(path.join(work, '部品の候補.json'), JSON.stringify(CANDIDATES));
-    for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], ['check-component-candidates.mjs', path.join(work, '部品の候補.json'), project, out], ['write-choice.mjs', path.join(work, '確かめた部品の候補.json'), out, 'すべて入れる'], ['add-components.mjs', out, path.join(work, '確かめた部品の候補.json')], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
+    for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], ['check-component-candidates.mjs', path.join(work, '部品の候補.json'), project, out], ['@approve'], ['add-components.mjs', out, path.join(work, '確かめた部品の候補.json')], ['check-inventory.mjs', project, out], ['build-report.mjs', out]]) {
+      if (name === '@approve') { approve(work, out); continue; }
       const r = run(name, ...a);
       if (r.status !== 0) { console.error(r.stderr); return 1; }
     }

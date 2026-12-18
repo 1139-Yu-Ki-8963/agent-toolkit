@@ -57,7 +57,7 @@ test('選択の確かめと、振り分けを変えた文', { skip: AJV_SKIP }, 
   let r = run(result, tmp);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['変わった文'].map((x) => [x.key, x.from, x.to]), [['1:2', '決まりでない: 背景・由来', '保留']]);
-  assert.deepEqual(JSON.parse(r.stdout)['規則の文'], [{ key: '1:1', 置く節: 'Components', 重さ: '直す', text: '必ず使う。' }]);
+  assert.deepEqual(JSON.parse(r.stdout)['規則の文'], [{ key: '1:1', 置く節: 'Components', 重さ: '直す', text: '必ず使う。', 決まりの対象: '', 例文: '実行者が書く' }]);
   assert.equal(approvals().length, 1);
   assert.deepEqual(Object.keys(approvals()[0]), ['一覧', '一覧の版', '承認した日', '選択の確かめの印']);
   assert.equal(approvals()[0].一覧の版, sel['版']);

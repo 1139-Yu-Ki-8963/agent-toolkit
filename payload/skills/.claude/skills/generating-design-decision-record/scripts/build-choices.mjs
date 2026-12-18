@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り、文の振り分けを選んで保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
+// 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
 // 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前に保存した 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
-// 書くもの: <一時フォルダのパス>/決定の候補.json と 画面の見た目の現状調査結果の場所.json、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <一時フォルダのパス>/決定の候補.json と 画面の見た目の現状調査結果の場所.json と 前の例文.json(前の決定の記録で実行者が書いた例文。なければ空)、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(find-inventory.mjs と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { findInventory, InputStop } from './find-inventory.mjs';
 import { FORMS, shapeLinesMigrated, writePlace } from './check-data.mjs';
 import { migrateRecord, migrateSelection } from './read-decisions.mjs';
+import { carriedFrom, writeCarried } from './rule-examples.mjs';
 import { applyPrevious, buildCandidates, canonical, fnv, sha64, CANDIDATES_NAME, CHOICE, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME, UNDECIDED } from './choices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +31,7 @@ const radios = (name, options, checked, off = []) => options.map((o) => `<label>
 // ブラウザで、画面の入力から選択の中身を集め、版と確かめの印を付けて保存する。
 const CLIENT = `
 function collect() {
-  var out = { '版': VERSION, '値': [], '部品': [], '文': {}, '食い違い': {} };
+  var out = { '版': VERSION, '値': [], '部品': [], '文': {}, '食い違い': {}, '決まりの対象': {} };
   document.querySelectorAll('[data-choice]').forEach(function (li) {
     var input = li.querySelector('input:checked');
     // 値の選びは、選んだ候補の値の内容の番号(v- で始まる)で持つ。段の値の使いみちは、選んだ値の件数だけ件を持つ。保留は件を持たない。
@@ -41,6 +42,9 @@ function collect() {
   });
   document.querySelectorAll('[data-sentence]').forEach(function (li) {
     out['文'][li.getAttribute('data-sentence')] = li.querySelector('select').value;
+    var box = li.querySelector('input[type=text]');
+    // 決まりの対象が分からない文だけが入力欄を持つ。書き入れなかった文は、空のまま決定の記録に書く。
+    if (box && box.value.replace(/\\s+/g, ' ').trim()) out['決まりの対象'][li.getAttribute('data-sentence')] = box.value.replace(/\\s+/g, ' ').trim();
   });
   document.querySelectorAll('[data-conflict]').forEach(function (li) {
     var input = li.querySelector('input:checked');
@@ -116,7 +120,10 @@ function sentenceItem(s) {
   const now = s.initial ?? s.kind;
   const options = [...CHOICE].map(([name, x]) => `<option value="${esc(name)}"${name === now ? ' selected' : ''}${s.strong && x.kind === '決まりでない' ? ' disabled' : ''}>${esc(name)}</option>`).join('');
   const open = s.kind === UNDECIDED;
-  return `<li${open ? ' class="undecided"' : ''} data-sentence="${esc(s.key)}">${where(s.file, s.line)}${s.strong ? ' (強さの語あり)' : ''}${open ? ' <b>表で決まらない</b>' : ''}<br>${esc(s.quote)}<br><select aria-label="${esc(s.key)} の振り分け">${options}</select></li>`;
+  const target = s.target
+    ? `<br>決まりの対象: ${esc(s.target)}`
+    : `<br><b>決まりの対象が分からない</b> <input type="text" aria-label="${esc(s.key)} の決まりの対象" value="${esc(s.initialTarget ?? '')}" placeholder="どの画面のどの部分についての決まりかを書く(規則にするときだけ使う)">`;
+  return `<li${open ? ' class="undecided"' : ''} data-sentence="${esc(s.key)}">${where(s.file, s.line)}${s.strong ? ' (強さの語あり)' : ''}${open ? ' <b>表で決まらない</b>' : ''}<br>${esc(s.quote)}${target}<br><select aria-label="${esc(s.key)} の振り分け">${options}</select></li>`;
 }
 
 // 食い違う組 1 件。どちらの文を採るかを選ぶ。
@@ -151,6 +158,7 @@ nav a{display:inline-flex;align-items:center;min-height:44px}
 body>.so-card,body>section{margin-bottom:var(--so-space-lg)}
 .more>summary{cursor:pointer;font-size:var(--so-text-caption)}
 .reason{margin:var(--so-space-xs) 0;color:var(--so-sub)}
+input[type=text]{min-height:44px;width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 select{min-height:44px;max-width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 #bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-lg)}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
@@ -194,6 +202,8 @@ export function build(project, tmp, result) {
   // 版は、前に保存した選択を引き継ぐ前の決定の候補のバイトの sha256 とする。引き継ぎは、画面の初めの選択だけを変える。
   const version = sha64(json);
   fs.writeFileSync(path.join(tmp, CANDIDATES_NAME), json);
+  // 前の決定の記録で、実行者が書いた例文は、同じ文の規則に引き継ぐので、一時フォルダに写す。
+  writeCarried(tmp, fs.existsSync(recordFile) ? carriedFrom(fs.readFileSync(recordFile, 'utf8')) : []);
   const c = applyPrevious(JSON.parse(json), previousSelection(project, result), version);
   fs.writeFileSync(path.join(result, HTML_NAME), renderHtml(c, version));
   // 書いたあとの確かめ: 書く先に、中身のあるファイルがある。

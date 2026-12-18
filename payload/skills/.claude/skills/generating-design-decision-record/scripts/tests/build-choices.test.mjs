@@ -89,7 +89,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   };
   const page = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
-  assert.deepEqual(Object.keys(collected), ['版', '値', '部品', '文', '食い違い', '確かめの印']);
+  assert.deepEqual(Object.keys(collected), ['版', '値', '部品', '文', '食い違い', '決まりの対象', '確かめの印']);
   assert.deepEqual(collected['値'].map((x) => [x['値の使いみちのキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の値の使いみちは件を持たない');
   assert.deepEqual(collected['部品'].map((x) => [x['まとまりの内容の番号'], x['部品の内容の番号'], x['区分']]), variants.map((p, i) => [gn(...variants), p, i === 0 ? '基本' : '変種']));
   const savedFile = path.join(D, 'collected.json');

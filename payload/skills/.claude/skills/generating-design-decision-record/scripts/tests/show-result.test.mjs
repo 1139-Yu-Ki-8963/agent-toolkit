@@ -25,7 +25,7 @@ test('見本の決定の記録から、状態ごとの 1 行目と件数と案�
   const record = path.join(tmp, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const lines = (status) => run(record, '--status', status).stdout.trimEnd().split('\n');
   assert.deepEqual(lines('新しく書いた'), [
-    `決定の記録を新しく書きました。値 2 件、部品 1 件、規則 3 件、入れなかった決まり 0 件です。決定の記録: ${record}`,
+    `決定の記録を新しく書きました。値 2 件、部品 1 件、規則 6 件、入れなかった決まり 0 件です。決定の記録: ${record}`,
     '規則の出典: 2 件(新規 2 件、版更新 0 件、作り直さない 0 件、雛形を使う 0 件)',
     '次は、generating-design-md-and-system-html で、この決定の記録から DESIGN.md とデザインシステムの HTML を作れます。',
   ]);

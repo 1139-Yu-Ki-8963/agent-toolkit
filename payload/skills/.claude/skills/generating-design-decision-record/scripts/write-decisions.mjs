@@ -109,7 +109,7 @@ export function assemble({ projectName, candidates, existing, docs, parts }) {
       const number = old ? old.number : ++counters[prefix];
       const rejected = list.filter((c) => c !== own).map((c) => ({ source: sid, file: relativeOf(d.doc, c.file), line: c.line, quote: quoteText(c.text), reason: (d.result.食い違う決まりの組 ?? []).find((p) => norm(c.text).includes(norm(p.採らなかった側の引用)) || norm(p.採らなかった側の引用).includes(norm(c.text)))?.理由 ?? '食い違う決まりの採らなかった側' }));
       const id = `${prefix}-${pad2(number)}`;
-      rules.push({ prefix, number, text: oneLine(r.規則の文), source: sid, file: own ? relativeOf(d.doc, own.file) : '', line: own ? own.line : null, quote, weight: r.重さ, place: r.確かめる場所, pass: oneLine(r.合格の例), fail: oneLine(r.違反の例), tokens: r.トークン, origin: old ? `既にある規則 ${id}` : '新規', rejected });
+      rules.push({ prefix, number, text: oneLine(r.規則の文), source: sid, file: own ? relativeOf(d.doc, own.file) : '', line: own ? own.line : null, quote, weight: r.重さ, place: r.確かめる場所, target: oneLine(r.決まりの対象), pass: oneLine(r.合格の例), fail: oneLine(r.違反の例), exampleOrigin: r.例文の出どころ ?? '実行者が書いた', tokens: r.トークン, origin: old ? `既にある規則 ${id}` : '新規', rejected });
     }
     for (const r of d.result.入れなかった決まり) {
       const list = (r.番号 ?? []).map((n) => byNumber.get(n)).filter(Boolean);
@@ -132,7 +132,7 @@ export function assemble({ projectName, candidates, existing, docs, parts }) {
     const c = componentRule(p);
     const old = existing.規則.find((e) => e.prefix === 'Components' && !e.removed && e.decision === p.id);
     const number = old ? old.number : ++counters.Components;
-    rules.push({ prefix: 'Components', number, text: c.text, source: recordSource.id, file: '', line: null, quote: componentSource(p), weight: '直す', place: 'コード', pass: c.pass, fail: c.fail, tokens: [], origin: `部品の決定 ${p.id}`, rejected: [] });
+    rules.push({ prefix: 'Components', number, text: c.text, source: recordSource.id, file: '', line: null, quote: componentSource(p), weight: '直す', place: 'コード', target: `${p.tag} の部品`, pass: c.pass, fail: c.fail, exampleOrigin: '元の文から作った', tokens: [], origin: `部品の決定 ${p.id}`, rejected: [] });
   }
   // 部品の決定から作った前の規則(出典の文が「D<番号>: 」で始まる)のうち、今の部品の規則にならない規則は、消す。
   const current = new Set(parts.filter((p) => p.builds.some((b) => b.kind !== '使わない' && !b.moved)).map((p) => p.id));

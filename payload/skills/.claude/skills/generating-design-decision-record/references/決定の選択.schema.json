@@ -101,6 +101,18 @@
         }
       }
     },
+    "決まりの対象": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "決まりの対象が分からない文(表の前に文がない表の行と、箇条書きの前に文がない項目など)に、人が書き入れた決まりの対象。キーは文の番号。書き入れなかった文は持たない。前の版の選択は、この欄を持たない",
+      "patternProperties": {
+        "^[0-9]+:[0-9]+$": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\n]+$"
+        }
+      }
+    },
     "確かめの印": {
       "type": "string",
       "minLength": 1,

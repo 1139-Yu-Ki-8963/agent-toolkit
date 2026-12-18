@@ -78,6 +78,8 @@ export function problems(result, doc) {
       // 決定の記録の 1 行に書くので、改行を持たない。
       else if (/\n/.test(r[k].trim())) out.push(`${at} の「${k}」が改行を持つ(1 行にする)`);
     }
+    if (r.決まりの対象 !== undefined && (typeof r.決まりの対象 !== 'string' || /\n/.test(r.決まりの対象))) out.push(`${at} の「決まりの対象」が、文字列でないか改行を持つ(空は許す)`);
+    if (r.例文の出どころ !== undefined && !['元の文から作った', '実行者が書いた'].includes(r.例文の出どころ)) out.push(`${at} の「例文の出どころ」の値 ${JSON.stringify(r.例文の出どころ)} が、選択肢(元の文から作った、実行者が書いた)にない`);
     if (!Array.isArray(r.トークン)) out.push(`${at} の「トークン」が配列でない`);
     else for (const t of r.トークン) if (!TOKEN_NAME.test(String(t))) out.push(`${at} のトークン ${JSON.stringify(t)} が、トークンの名前の形(colors.<名前>、typography.<名前>.<プロパティ>、rounded.<名前>、spacing.<名前>、components.<名前>.<プロパティ>)でない`);
     if (typeof r.引用 === 'string' && r.引用.trim()) {

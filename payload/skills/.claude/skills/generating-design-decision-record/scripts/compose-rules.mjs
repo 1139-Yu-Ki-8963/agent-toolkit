@@ -9,10 +9,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coverage, problems } from './check-extracted-rules.mjs';
 import { FORMS, shapeLines } from './check-data.mjs';
+import { MADE, readContext, readExampleTables, resolveExamples, WRITTEN } from './rule-examples.mjs';
 import { CANDIDATES_NAME, CHOICE, REMAKE, SELECTION_NAME, readClasses, redoText, rejectedOf, selectionProblems } from './choices.mjs';
 
 // 組み立てた結果と、値の外れた箇所を返す。重複の文は、前の文の振り分けと値を写す。食い違う組で採らなかった文は、入れなかった決まりにする。
-export function compose(candidates, sel, classes, values) {
+export function compose(candidates, sel, classes, values, context = { carried: [], locations: new Map() }) {
+  const tables = readExampleTables();
   const origin = new Map((candidates.duplicates ?? []).map((d) => [d.key, d.of]));
   const rejected = rejectedOf(candidates, sel);
   const results = new Map();
@@ -37,7 +39,17 @@ export function compose(candidates, sel, classes, values) {
         used.add(from);
         // 人がどの文を選び直すかが分かるように、文を添えて挙げる。
         if (r.確かめる場所 === '決まらない') out.push(`文「${s.text}」(${s.file}:${s.line})の確かめる場所が「決まらない」`);
-        result.規則.push({ 置く節: c.section, 規則の文: r.規則の文, 引用: s.text, 重さ: s.weight || '直す', 確かめる場所: r.確かめる場所, 合格の例: r.合格の例, 違反の例: r.違反の例, トークン: r.トークン, 番号: [s.番号] });
+        // 決まりの対象は、元の文から決めた値を使い、空のときだけ、人が書き入れた値を使う。例文は、元の文から作れるとき作り、作れないとき前の記録の例文を引き継ぎ、どちらもないとき実行者が書いた値を使う。
+        const target = s.決まりの対象 || sel['決まりの対象']?.[key] || sel['決まりの対象']?.[from] || '';
+        const ex = resolveExamples({ text: s.text, target, location: context.locations.get(doc), carried: context.carried }, tables);
+        let pass = ex.pass;
+        let fail = ex.fail;
+        if (ex.kind === 'write') {
+          pass = r.合格の例;
+          fail = r.違反の例;
+          if (!pass || !fail) out.push(`文「${s.text}」(${s.file}:${s.line})の合格の例と違反の例が、values-${d}.json にない(元の文から作れず、前の記録にもない)`);
+        }
+        result.規則.push({ 置く節: c.section, 規則の文: r.規則の文, 決まりの対象: target, 引用: s.text, 重さ: s.weight || '直す', 確かめる場所: r.確かめる場所, 合格の例: pass, 違反の例: fail, 例文の出どころ: ex.kind === 'made' ? MADE : WRITTEN, トークン: r.トークン, 番号: [s.番号] });
       }
     }
     results.set(doc, result);
@@ -80,7 +92,7 @@ function main(argv) {
   const shape = [...classes.keys()].flatMap((n) => shapeLines(FORMS.values, path.join(tmp, `values-${n}.json`)).map((l) => `values-${n}.json の ${l}`));
   if (shape.length) return stop(1, `規則にする文の値が、形のファイルと合わない(${shape.slice(0, 10).join('。')})。`, 'values-<番号>.json を、標準エラーの直し方のとおりに直して、もう一度実行する。');
   values = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `values-${n}.json`))]));
-  const { results, problems: found } = compose(candidates, sel, classes, values);
+  const { results, problems: found } = compose(candidates, sel, classes, values, readContext(tmp));
   if (!found.length) for (const [n, r] of results) {
     let p = problems(r, docs.get(n));
     if (!p.length) p = coverage(r, docs.get(n));

@@ -16,6 +16,7 @@ import { appendApproval } from './approval-record.mjs';
 import { run as classify } from './classify-sentences.mjs';
 import { compose } from './compose-rules.mjs';
 import { write } from './write-decisions.mjs';
+import { readContext } from './rule-examples.mjs';
 import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -84,6 +85,7 @@ export function proposedSelection(tmp) {
     部品: c.parts.flatMap((g) => g.variants.map((v) => ({ まとまりの内容の番号: g.id, 部品の内容の番号: v.id, 区分: g.kinds[v.id] }))),
     文: Object.fromEntries(c.sentences.map((s) => [s.key, s.initial ?? s.kind])),
     食い違い: Object.fromEntries((c.conflicts ?? []).map((p) => [p.id, p.initial ?? p.keys[0]])),
+    決まりの対象: Object.fromEntries(c.sentences.filter((s) => !s.target && s.initialTarget).map((s) => [s.key, s.initialTarget])),
   };
   sel['確かめの印'] = fnv(canonical(sel));
   return sel;
@@ -130,7 +132,7 @@ export function composeRules(tmp, result) {
   const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
   const classes = readClasses(tmp);
   const values = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `values-${n}.json`))]));
-  const r = compose(read(path.join(tmp, CANDIDATES_NAME)), read(path.join(result, SELECTION_NAME)), classes, values);
+  const r = compose(read(path.join(tmp, CANDIDATES_NAME)), read(path.join(result, SELECTION_NAME)), classes, values, readContext(tmp));
   if (r.problems.length) return r.problems.join('。');
   for (const [n, v] of r.results) fs.writeFileSync(path.join(tmp, `rules-${n}.json`), JSON.stringify(v));
   return null;

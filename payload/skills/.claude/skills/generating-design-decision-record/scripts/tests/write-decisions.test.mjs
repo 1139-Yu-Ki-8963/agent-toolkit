@@ -77,7 +77,7 @@ test('--write なしでは何も書かず、--write のときだけ最終の置�
   assert.match(rec.rules.find((x) => x.origin === '部品の決定 D3').text, /^button の部品は、対象を `button\.btn`、/);
   assert.doesNotMatch(s.text(), /G00\d|C00\d|V00\d/);
   assert.deepEqual(rec.values[0].evidence, { file: 'css/main.css', line: 2, quote: '.btn{background:#1A5FB4;color:#FFFFFF;padding:8px}' });
-  assert.deepEqual(rec.rules.map((x) => `${x.prefix}-${x.number}`), ['Colors-1', 'Components-1', 'Components-2']);
+  assert.deepEqual(rec.rules.map((x) => `${x.prefix}-${x.number}`), ['Colors-1', 'Layout-1', 'Layout-2', 'Layout-3', 'Components-1', 'Components-2']);
   assert.deepEqual(rec.sources.map((x) => [x.id, x.state]), [['S1', '新規'], ['S2', '新規'], ['S3', '決定の記録']]);
   assert.deepEqual(rec.tokens.map((x) => [x.name, x.value, x.source]), [['colors.text', '#1A1A1C', 'S2']]);
   assert.deepEqual(rec.project.overview.map((x) => x.source), ['S1']);
@@ -269,10 +269,10 @@ test('強さの語を持つ見出しは、決まりでない文(目次・案内)
   const classes = JSON.parse(fs.readFileSync(path.join(s.tmp, '振り分け-2.json'), 'utf8')).文;
   assert.deepEqual(classes.slice(0, 2).map((c) => [c.text, c.案, c.順]), [['色の禁止事項', '決まりでない: 目次・案内', 0], ['Sumi-900 を使用すること。', '規則: Colors', 5]]);
   s.choose();
-  assert.doesNotMatch(fs.readFileSync(path.join(s.result, '決定の選択.html'), 'utf8'), /色の禁止事項/);
+  assert.doesNotMatch(fs.readFileSync(path.join(s.result, '決定の選択.html'), 'utf8'), /<br>色の禁止事項<br>/);
   const r = s.run('2026-05-03', '--write');
   assert.equal(r.status, 0, r.stderr);
-  assert.doesNotMatch(s.text(), /色の禁止事項/);
+  assert.ok(!s.record().規則.some((x) => x.出典.文 === '色の禁止事項'), '見出しは規則の出典にならない(後ろの文の決まりの対象には入る)');
   const checked = spawnSync(process.execPath, [checkScript, s.file, '--result', s.result, '--tmp', s.tmp], { encoding: 'utf8' });
   assert.equal(checked.status, 0, checked.stderr);
 });

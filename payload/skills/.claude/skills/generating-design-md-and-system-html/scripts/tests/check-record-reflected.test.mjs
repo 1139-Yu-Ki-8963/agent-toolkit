@@ -44,3 +44,20 @@ test('コマンドは、足りない点がないとき 0、あるとき 1、引�
   assert.equal(usage.status, 2);
   assert.match(usage.stderr, /^理由: /);
 });
+
+test('決まりの対象がある規則は、DESIGN.md の下書きに「- 決まりの対象:」の行を出典の次に持ち、空の規則は持たない', () => {
+  const lines = built.text.split('\n');
+  const at = lines.findIndex((l) => l.startsWith('### Colors-01: '));
+  assert.match(lines[at + 1], /^- 出典: /);
+  assert.equal(lines[at + 2], '- 決まりの対象: どの画面でも、本文の文字の色');
+  const empty = lines.findIndex((l) => l.startsWith('### Components-01: '));
+  const block = lines.slice(empty + 1, lines.findIndex((l, i) => i > empty && /^#{2,3} /.test(l)));
+  assert.ok(block.length > 0 && block.every((l) => !l.startsWith('- 決まりの対象:')), block.join('\n'));
+});
+
+test('決まりの対象がある規則の行が消えたときと、空の規則に行があるときは、足りない点として出す', () => {
+  const noLine = built.text.replace(/- 決まりの対象: どの画面でも、本文の文字の色\n/, '');
+  assert.ok(unreflected(noLine, SAMPLE, built.report, sha256(SAMPLE)).some((x) => /規則 Colors-01 の行「- 決まりの対象:/.test(x)));
+  const extra = built.text.replace(/(### Components-01: .*\n- 出典: .*\n)/, '$1- 決まりの対象: 余計な行\n');
+  assert.ok(unreflected(extra, SAMPLE, built.report, sha256(SAMPLE)).some((x) => /規則 Components-01 の決まりの対象が空なのに/.test(x)));
+});

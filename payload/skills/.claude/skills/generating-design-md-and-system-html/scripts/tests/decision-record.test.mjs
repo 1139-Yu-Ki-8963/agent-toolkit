@@ -20,8 +20,8 @@ const data = () => ({
   existing: { form: 'なし', sources: [{ id: 'S9', title: '昔(版)', location: 'a.md', version: 'v' }], max: { Colors: 2 }, sha256: 'なし' },
   tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', quote: 'Sumi-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Noto `Sans` JP', source: 'S1', file: '', quote: '書体は Noto Sans JP。' }],
   rules: [
-    { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Sumi-900 を使用します。', weight: '直す', place: 'コード', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
-    { prefix: 'Components', number: 1, text: 'th の部品 G003 のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: 'D2: th の部品 G003', weight: '直す', place: 'コード', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
+    { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Sumi-900 を使用します。', weight: '直す', place: 'コード', scope: 'どの画面でも、本文の文字の色', textOrigin: '実行者が書いた', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
+    { prefix: 'Components', number: 1, text: 'th の部品 G003 のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: 'D2: th の部品 G003', weight: '直す', place: 'コード', scope: '', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
   ],
   removed: ['Colors-01'],
   excluded: [{ source: 'S1', file: 'a/b.md', line: 5, quote: '文書は四半期ごとに更新する。', reason: '8 個の節のどれにも当たらない' }],
@@ -93,4 +93,17 @@ test('規則 1 件の塊は、出典の行を、ファイルが null のとき�
   assert.ok(lines.includes('- 採らなかった決まり: S1 a/b.md 「本文は黒とする。」(採らなかった理由: 食い違う)'));
   assert.equal(renderRule(rec.rules[1]).split('\n')[1], '- 出典: S2 「D2: th の部品 G003」');
   assert.ok(renderRule(rec.rules[1]).split('\n').includes('- 番号の由来: 部品の決定 D2'));
+});
+
+test('規則の塊の行は、決まりの対象があるときだけ、出典の次に「- 決まりの対象:」の行を持つ。欄がない記録は、空として読む', () => {
+  const rec = parseRecord(renderRecord(data()));
+  const lines = renderRule(rec.rules[0]).split('\n');
+  assert.equal(lines[2], '- 決まりの対象: どの画面でも、本文の文字の色');
+  assert.ok(!renderRule(rec.rules[1]).includes('決まりの対象'));
+  const j = JSON.parse(renderRecord(data()));
+  delete j.規則[0].決まりの対象;
+  delete j.規則[0].例文の出どころ;
+  const old = parseRecord(JSON.stringify(j));
+  assert.equal(old.rules[0].scope, '');
+  assert.ok(!renderRule(old.rules[0]).includes('決まりの対象'));
 });

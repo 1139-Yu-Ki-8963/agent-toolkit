@@ -27,6 +27,7 @@ omitted:
 
 ### Colors-01: 本文の文字の色は `colors.text` とする
 - 出典: S2 「本文のテキストには、Sumi-900 を使用します。」
+- 決まりの対象: どの画面でも、本文の文字の色
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `color: #1A1A1C;`
@@ -63,6 +64,7 @@ omitted:
 
 ### Components-02: button の部品 G001 は、対象を `button.btn`、`button.btn.btn-small`、`button.btn.order-only`、`button.ext-only` に当たる要素だけとし、そのどれかの作りにする
 - 出典: S3 「D3: button の部品 G001」
+- 決まりの対象: button の部品 G001 の要素
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<button class="btn">`
@@ -70,6 +72,7 @@ omitted:
 
 ### Components-03: input の部品 G002 のうち、クラス `x-field` をすべて持つ要素は、`input[type=text].x-field`(基本) のどれかの作りにする
 - 出典: S3 「D4: input の部品 G002」
+- 決まりの対象: input の部品 G002 の要素
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<input type="text" class="x-field">`
@@ -77,6 +80,7 @@ omitted:
 
 ### Components-04: x-widget の部品 G003 のうち、クラス `wide` をすべて持つ要素は、`x-widget[type=text].wide`(基本) のどれかの作りにする
 - 出典: S3 「D5: x-widget の部品 G003」
+- 決まりの対象: x-widget の部品 G003 の要素
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<x-widget type="text" class="wide">`
@@ -90,4 +94,4 @@ omitted:
 
 - S1: ボタン(場所: docs/button.md、version: 0aa0c1708ede536c26e33574672d4935d73aa712b266e11558571764c28f0f78)
 - S2: 色(場所: docs/color.md、version: 919ec1ee6c22a65710179fc466a30e8271a3b82ff177deca39a82285fc09b44c)
-- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: 1dfa04da64da24536145bdc0fa2f80846b19bacbbab830f76929d1630597c9f3)
+- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: cc2eff6a909c0f7c992340923b5d34c53bcf68301ff64288fdf5f611ab533173)

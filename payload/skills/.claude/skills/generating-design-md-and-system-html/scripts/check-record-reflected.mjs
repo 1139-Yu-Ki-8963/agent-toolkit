@@ -41,6 +41,8 @@ export function unreflected(draft, recordText, report, recordSha) {
     const want = renderRule(r).split('\n');
     if (!b) { out.push(`規則 ${id} の塊が下書きにない`); continue; }
     if (b.heading !== want[0]) out.push(`規則 ${id} の見出しが決定の記録と違う`);
+    // 決まりの対象が空の規則は、行を持たない。
+    if (String(r.scope ?? '').trim() === '' && b.lines.some((l) => /^- 決まりの対象:/.test(l))) out.push(`規則 ${id} の決まりの対象が空なのに、下書きが「- 決まりの対象:」の行を持つ`);
     for (const l of want.slice(1).filter((x) => !/^- (トークン|番号の由来): /.test(x))) if (!b.lines.includes(l)) out.push(`規則 ${id} の行「${l.slice(0, 40)}」が下書きにない`);
   }
   for (const id of rec.removed) {

@@ -84,6 +84,7 @@ export function applyPrevious(c, prev, version) {
     for (const s of c.sentences) {
       const choice = CHOICE.get(prev['文']?.[s.key]);
       if (choice && !(s.strong && choice.kind === '決まりでない')) s.initial = prev['文'][s.key];
+      if (!s.target && prev['決まりの対象']?.[s.key]) s.initialTarget = prev['決まりの対象'][s.key];
     }
     for (const pair of c.conflicts) if (pair.keys.includes(prev['食い違い']?.[pair.id])) pair.initial = prev['食い違い'][pair.id];
   }
@@ -217,7 +218,7 @@ export function buildCandidates({ inventory, recordText, tmp }) {
         // 見出しの行は決まりの文でないので、選ばせない。
         if (c['順'] === 0) continue;
         if (c['重複元']) duplicates.push({ key, of: `${c['重複元'].doc}:${c['重複元']['番号']}` });
-        else sentences.push({ key, file: c.file, line: c.line, text: c.text, quote: quoteText(c.text), strong: Boolean(c.weight), weight: c.weight || '直す', kind: c['案'] });
+        else sentences.push({ key, file: c.file, line: c.line, text: c.text, quote: quoteText(c.text), strong: Boolean(c.weight), weight: c.weight || '直す', target: c['決まりの対象'] ?? '', kind: c['案'] });
       }
     }
     // 同じ本文の短い文が 2 つ以上あるときに、引き継ぎで混ざらないように、何回目かを添えた名前を持つ。
@@ -257,7 +258,7 @@ export function canonical(sel) {
     }
     return x;
   }
-  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'], conflicts: sel['食い違い'] }));
+  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'], conflicts: sel['食い違い'], targets: sel['決まりの対象'] }));
 }
 
 // FNV-1a 32 ビット(16 進 8 桁)。ブラウザにも関数の文のまま埋める。
@@ -303,6 +304,9 @@ export function selectionProblems(candidates, sel) {
     if (!c) out.push(`文 ${s.key} の振り分けがない`);
     else if (s.strong && c.kind === '決まりでない') out.push(`文 ${s.key} は強さの語を持つので、決まりでないにできない`);
   }
+  // 決まりの対象は、決まりの対象が分からない文にだけ、人が書き入れる。
+  const blank = new Set(candidates.sentences.filter((s) => !s.target).map((s) => s.key));
+  for (const key of Object.keys(sel['決まりの対象'] ?? {})) if (!blank.has(key)) out.push(`決まりの対象 ${key} が、決まりの対象が分からない文の番号にない`);
   const rejected = rejectedOf(candidates, sel);
   for (const pair of candidates.conflicts ?? []) {
     const adopted = sel['食い違い']?.[pair.id];

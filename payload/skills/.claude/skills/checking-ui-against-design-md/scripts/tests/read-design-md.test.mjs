@@ -203,3 +203,14 @@ test('front matter の motion のキーと、colors の入れ子の組を読み�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.json.mismatches, ['front matter の colors.light.bad の値「white」が、DESIGN.md の形が認める色の書き方でない。']);
 });
+
+test('行「決まりの対象:」を持つ塊と持たない塊の両方を、規則の値を変えずに読み、合わない点を増やさない', () => {
+  const withScope = RULE1.replace('- 重さ:', '- 決まりの対象: どの画面でも、本文の文字の色\n- 重さ:');
+  const a = run(FRONT + SECTIONS(withScope));
+  const b = run(FRONT + SECTIONS(RULE1));
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.deepEqual(lastLine(a.stdout), { 規則の数: 1, 合わない点の数: 0 });
+  assert.deepEqual(a.json.rules.map(({ line, ...r }) => r), b.json.rules.map(({ line, ...r }) => r));
+  assert.deepEqual(a.json.mismatches, []);
+});

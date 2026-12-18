@@ -149,6 +149,16 @@ const startsBlock = (t) => LIST_ITEM.test(t) || /^\s*(?:#{1,6}\s|<\/?[A-Za-z])/.
 // 次の行とつながない行。見出し、タグで終わる行と、閉じていない「<」を持つ行(つなぐと、次の行の「>」までがタグに見える)。
 const endsBlock = (t) => SENTENCE_END.test(t) || /^\s*#{1,6}\s|<\/?[A-Za-z][^<>]*>\s*$|<[\/!]?[A-Za-z][^<>]*$/.test(t);
 
+// 決まりの対象(その決まりが、どの画面のどの部分についての決まりか)の文字列を、材料から機械的に決める。表の行と箇条書きの項目は「<章の見出し>:<直前の文>」とし、直前の文がないときは空にする。そのほかの文は、章の見出しだけにする。見出しの行は、決まりの文でないので空にする。
+function targetOf(c) {
+  if (c.見出し行) return "";
+  const chapter = c.章の見出し ?? "";
+  const lead = c.表 ? c.表の前の文 : "箇条書きの前の文" in c ? c.箇条書きの前の文 : undefined;
+  if (lead === undefined) return chapter;
+  if (!lead) return "";
+  return chapter ? `${chapter}:${lead}` : lead;
+}
+
 // 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出し(見出し行の印を持つ)を、番号を持つ候補にする。step 4-5 は、すべての候補を振り分けの表で分ける。
 // 途中で改行した文は、空行、箇条書き、見出し、表、HTML の段落の切れ目か、文の終わりの印まで、つないでから「。」で分ける。
 // 候補は、節を決めるために上の見出し(近い順。文書の題名の 1 段目は除く)と、表の行かの別を持つ。表の行は、欄をまとめて 1 つの候補にする。
@@ -169,14 +179,28 @@ function candidatesOf(file, text, out) {
     : text;
   let headings = [];
   const heading = (level, title) => { headings = [...headings.filter((h) => h.level < level), { level, title }]; };
+  // 直前の候補の種類(none、prose、list、table)と文。表の前の文と、箇条書きの前の文を決める。表と箇条書きは、続く間、同じ前の文を持つ。
+  let prev = { kind: "none", text: "" };
+  let tableLead = null;
+  let listLead = null;
   let tableLine = 0;
   const lines = bodyLines(src);
   const content = new Set(contentLines(src).map((l) => l.line));
-  const add = (part, line, row, isHeading = false) => {
+  const add = (part, line, row, isHeading = false, item = false) => {
     // タグを除くと文字が残らない部分は、引用の確かめを通せないので、候補にしない。
     if (!/[\p{L}\p{N}]/u.test(quoteText(part))) return;
     const above = headings.filter((h) => h.level > 1).map((h) => h.title).reverse();
-    out.push({ 番号: out.length + 1, file, line, text: part, weight: isHeading ? "" : strengthOf(part)?.weight ?? "", 見出し: above, 表: row, ...(isHeading && { 見出し行: true }) });
+    const kind = isHeading ? "heading" : row ? "table" : item ? "list" : "prose";
+    if (kind === "table" && prev.kind !== "table") tableLead = prev.kind === "prose" ? prev.text : null;
+    if (kind === "list" && prev.kind !== "list") listLead = prev.kind === "prose" ? prev.text : null;
+    const c = {
+      番号: out.length + 1, file, line, text: part, weight: isHeading ? "" : strengthOf(part)?.weight ?? "", 見出し: above, 表: row, ...(isHeading && { 見出し行: true }),
+      章の見出し: (headings[headings.length - 1]?.title ?? "").replace(/\s+/g, " ").trim(),
+      ...(kind === "table" && { 表の前の文: tableLead }),
+      ...(kind === "list" && { 箇条書きの前の文: listLead }),
+    };
+    out.push({ ...c, 決まりの対象: targetOf(c) });
+    if (kind !== "heading") prev = { kind, text: quoteText(part) };
   };
   // つなぎ途中の行。文の始まりの行の番号を出すため、行ごとの始まりの位置を持つ。
   let pending = null;
@@ -186,7 +210,7 @@ function candidatesOf(file, text, out) {
     for (const raw of pending.text.split(/(?<=。)/)) {
       const start = at + raw.length - raw.trimStart().length;
       at += raw.length;
-      if (raw.trim()) add(raw.trim(), pending.starts.filter((s) => s.at <= start).pop().line, false);
+      if (raw.trim()) add(raw.trim(), pending.starts.filter((s) => s.at <= start).pop().line, false, false, pending.item);
     }
     pending = null;
   };
@@ -196,7 +220,7 @@ function candidatesOf(file, text, out) {
     const continues = pending && line === pending.last + 1 && quoted === pending.quoted && !startsBlock(next) && !endsBlock(pending.text.replace(/^(?:\s*>)+\s*/, ""));
     if (!continues) {
       flush();
-      pending = { text: segment.trim(), starts: [{ at: 0, line }], last: line, quoted };
+      pending = { text: segment.trim(), starts: [{ at: 0, line }], last: line, quoted, item: LIST_ITEM.test(next) };
       return;
     }
     // 英単語がつながらないように、半角の字どうしは空白を挟む。
@@ -210,7 +234,7 @@ function candidatesOf(file, text, out) {
     if (isTableRule(l.text)) tableLine = l.line;
     else if (tableLine === l.line - 1 && l.text.includes("|")) tableLine = l.line;
     const md = !html && l.text.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
-    const title = (level, text) => { flush(); heading(level, text); if (strengthOf(text)) add(text, l.line, false, true); };
+    const title = (level, text) => { flush(); heading(level, text); prev = { kind: "none", text: "" }; if (strengthOf(text)) add(text, l.line, false, true); };
     if (md) { title(md[1].length, md[2]); continue; }
     if (!content.has(l.line)) { flush(); continue; }
     // HTML の行は、見出しの印の前後に分け、順に読む。

@@ -41,11 +41,12 @@ const shapeOf = (b) => (b.tag === undefined ? parseBuildName(b.build) : { tag: b
 
 const withPath = (p) => (p ? `${p} ` : '');
 
-// 規則 1 件の、DESIGN.md の規則の塊(見出しの行と、出典、重さ、確かめる場所、合格の例、違反の例、トークン、番号の由来、採らなかった決まりの行)。出典の行は、ファイルが null でないときだけパスを入れる。
+// 規則 1 件の、DESIGN.md の規則の塊(見出しの行と、出典、決まりの対象(空のときは行を書かない)、重さ、確かめる場所、合格の例、違反の例、トークン、番号の由来、採らなかった決まりの行)。出典の行は、ファイルが null でないときだけパスを入れる。
 export function renderRule(r) {
   const lines = [
     `### ${ruleId(r)}: ${oneLine(r.text)}`,
     `- 出典: ${r.source} ${withPath(r.file)}「${oneLine(r.quote)}」`,
+    ...(oneLine(r.scope) === '' ? [] : [`- 決まりの対象: ${oneLine(r.scope)}`]),
     `- 重さ: ${r.weight}`,
     `- 確かめる場所: ${r.place}`,
     `- 合格の例: ${oneLine(r.pass)}`,
@@ -70,8 +71,10 @@ export function ruleJson(r) {
     出典: sentenceRef(r),
     重さ: r.weight,
     確かめる場所: r.place,
+    ...(r.scope === undefined ? {} : { 決まりの対象: oneLine(r.scope) }),
     合格の例: oneLine(r.pass),
     違反の例: oneLine(r.fail),
+    ...(r.textOrigin === undefined ? {} : { 例文の出どころ: r.textOrigin }),
     トークン: r.tokens,
     番号の由来: r.origin,
     採らなかった決まり: (r.rejected ?? []).map((x) => ({ ...sentenceRef(x), 採らなかった理由: oneLine(x.reason) })),
@@ -137,7 +140,7 @@ export function parseRecord(text) {
     const s = srcOf(r['出典']);
     return {
       prefix: r['頭の語'], number: r['番号'], text: r['規則の文'], source: s.source, file: s.file, line: s.line, quote: s.quote,
-      weight: r['重さ'], place: r['確かめる場所'], pass: r['合格の例'], fail: r['違反の例'], tokens: r['トークン'], origin: r['番号の由来'],
+      weight: r['重さ'], place: r['確かめる場所'], scope: r['決まりの対象'] ?? '', ...(r['例文の出どころ'] === undefined ? {} : { textOrigin: r['例文の出どころ'] }), pass: r['合格の例'], fail: r['違反の例'], tokens: r['トークン'], origin: r['番号の由来'],
       rejected: (r['採らなかった決まり'] ?? []).map((x) => ({ ...srcOf(x), reason: x['採らなかった理由'] })),
     };
   });

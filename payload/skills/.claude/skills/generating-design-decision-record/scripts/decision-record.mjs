@@ -77,11 +77,13 @@ export function ruleJson(r) {
     番号: r.number,
     見出し: ruleId(r),
     規則の文: oneLine(r.text),
+    決まりの対象: oneLine(r.target),
     出典: sentenceRef(r),
     重さ: r.weight,
     確かめる場所: r.place,
     合格の例: oneLine(r.pass),
     違反の例: oneLine(r.fail),
+    例文の出どころ: r.exampleOrigin ?? '実行者が書いた',
     トークン: r.tokens,
     番号の由来: r.origin,
     採らなかった決まり: (r.rejected ?? []).map((x) => ({ ...sentenceRef(x), 採らなかった理由: oneLine(x.reason) })),
@@ -149,7 +151,7 @@ export function parseRecord(text) {
   const tokens = list('ルールの文書のトークン').map((t) => { const x = srcOf(t['出典']); return { name: t['トークンの名前'], value: t['値'], source: x.source, file: x.file, quote: x.quote }; });
   const rules = list('規則').map((r) => {
     const x = srcOf(r['出典']);
-    return { prefix: r['頭の語'], number: r['番号'], heading: r['見出し'], text: r['規則の文'], source: x.source, file: x.file, line: x.line, quote: x.quote, weight: r['重さ'], place: r['確かめる場所'], pass: r['合格の例'], fail: r['違反の例'], tokens: r['トークン'], origin: r['番号の由来'], rejected: (r['採らなかった決まり'] ?? []).map((y) => ({ ...srcOf(y), reason: y['採らなかった理由'] })) };
+    return { prefix: r['頭の語'], number: r['番号'], heading: r['見出し'], text: r['規則の文'], target: r['決まりの対象'] ?? '', exampleOrigin: r['例文の出どころ'] ?? '実行者が書いた', source: x.source, file: x.file, line: x.line, quote: x.quote, weight: r['重さ'], place: r['確かめる場所'], pass: r['合格の例'], fail: r['違反の例'], tokens: r['トークン'], origin: r['番号の由来'], rejected: (r['採らなかった決まり'] ?? []).map((y) => ({ ...srcOf(y), reason: y['採らなかった理由'] })) };
   });
   const excluded = list('入れなかった決まり').map((x) => ({ ...srcOf(x), reason: x['入れなかった理由'] }));
   const tp = json['雛形'];

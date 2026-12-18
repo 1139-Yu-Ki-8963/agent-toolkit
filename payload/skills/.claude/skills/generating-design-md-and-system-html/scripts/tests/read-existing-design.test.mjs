@@ -75,3 +75,12 @@ test('コマンドは、一時フォルダに 既にある DESIGN.md.json を書
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
+
+test('行「決まりの対象:」を出典の次に持つ規則の塊も、持たない塊も、出典と引用を同じように読む', () => {
+  const text = ['---', 'version: alpha', 'name: 見本の店', 'description: "見本の説明"', 'colors:', '  primary: "#1A5FB4"', '---', '', '## Colors', '',
+    '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 「本文のテキスト。」', '- 決まりの対象: どの画面でも、本文の文字の色', '- 重さ: 直す', '',
+    '### Colors-02: 見出しの色は `colors.primary` とする', '- 出典: S1 「見出しの色。」', '- 重さ: 直す', '', '## Sources', '', '- S1: 色(場所: a.md、version: v)', ''].join('\n');
+  const r = read(project('scope', text));
+  assert.deepEqual(r.規則.map((x) => [x.number, x.source, x.quote]), [[1, 'S1', '本文のテキスト。'], [2, 'S1', '見出しの色。']]);
+  assert.equal(r.最大.Colors, 2);
+});

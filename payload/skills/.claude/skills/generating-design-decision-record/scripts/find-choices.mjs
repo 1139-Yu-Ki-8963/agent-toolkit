@@ -2,13 +2,14 @@
 // 目的: step 5-3 で、結果のフォルダの 決定の選択.json を、形のファイルとつながりの一覧で確かめ、版(今の決定の候補.json の sha256)と確かめの印と中身が決定の候補と合うかを確かめ、合うときに承認を 承認の記録.json に追記し、人が振り分けを変えた文と、規則にする文を出す。--sentences を渡したとき(step 5-4)は、承認の記録に今の選択の承認があるかと、一時フォルダの決まりの取り出しの結果の JSON の振り分けが選択と同じかも確かめる
 // 引数: "<結果のフォルダ>" "<一時フォルダのパス>" [--sentences]
 // 読むもの: <一時フォルダのパス>/決定の候補.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json、--sentences のときは <一時フォルダのパス>/rules-<番号>.json
-// 書くもの: --sentences でないときだけ、<結果のフォルダ>/承認の記録.json に承認を追記する。標準出力に JSON の 1 行: {"値": 選んだ値の件数, "部品の作り": 使う作りの件数, "変わった文": [{key, file, line, text, from, to}], "規則の文": [{key, 置く節, 重さ, text}]}。終了コード 1、2、3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: --sentences でないときだけ、<結果のフォルダ>/承認の記録.json に承認を追記する。標準出力に JSON の 1 行: {"値": 選んだ値の件数, "部品の作り": 使う作りの件数, "変わった文": [{key, file, line, text, from, to}], "規則の文": [{key, 置く節, 重さ, text, 決まりの対象, 例文(「スクリプトが作る」「前の記録から引き継ぐ」「実行者が書く」)}]}。終了コード 1、2、3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は選択が合う。1 は形かつながりか版か印か中身が合わないか、--sentences で承認がないか振り分けが選択と違う。2 は呼び出しの誤りか、候補か承認の記録を読めない。3 は選択のファイルがない
 import fs from 'node:fs';
 import path from 'node:path';
 import { candidateOf, canonical, classOfSentences, CHOICE, fnv, rejectedOf, redoText, selectionProblems, sha64, targetsOf, valuesByRole, CANDIDATES_NAME, REMAKE, SELECTION_NAME } from './choices.mjs';
 import { appendApproval, latestApproval, readApprovals } from './approval-record.mjs';
 import { decisionLinkLines, FORMS, readPlace, shapeLines } from './check-data.mjs';
+import { readContext, readExampleTables, resolveExamples } from './rule-examples.mjs';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [result, tmp, flag, extra] = process.argv.slice(2);
@@ -67,5 +68,14 @@ const chosenValues = valuesByRole(sel);
 const values = candidates.values.flatMap((v) => candidateOf(v, chosenValues.get(v.key))?.tokens ?? []).length;
 // step 5-4 で値を書く文。採らなかった文と重複の文は、値を書かない。
 const lost = rejectedOf(candidates, sel);
-const rules = candidates.sentences.flatMap((s) => { const c = CHOICE.get(sel['文'][s.key]); return c.kind === '規則' && !lost.has(s.key) ? [{ key: s.key, 置く節: c.section, 重さ: s.weight, text: s.text }] : []; });
+// 例文は、元の文から作れるか、前の記録から引き継ぐかのときは、実行者が書かない。
+const context = readContext(tmp);
+const tables = readExampleTables();
+const rules = candidates.sentences.flatMap((s) => {
+  const c = CHOICE.get(sel['文'][s.key]);
+  if (c.kind !== '規則' || lost.has(s.key)) return [];
+  const target = s.target || sel['決まりの対象']?.[s.key] || '';
+  const ex = resolveExamples({ text: s.text, target, location: context.locations.get(Number(s.key.split(':')[0])), carried: context.carried }, tables);
+  return [{ key: s.key, 置く節: c.section, 重さ: s.weight, text: s.text, 決まりの対象: target, 例文: { made: 'スクリプトが作る', carried: '前の記録から引き継ぐ', write: '実行者が書く' }[ex.kind] }];
+});
 console.log(JSON.stringify({ 値: values, 部品の作り: adopted, 変わった文: changed, 規則の文: rules }));

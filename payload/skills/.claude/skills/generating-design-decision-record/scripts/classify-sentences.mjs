@@ -2,7 +2,7 @@
 // 目的: step 4-5 で、ルールの文書 1 件の候補の文を、リファレンス 文の振り分けの表.md の 2 つの表で振り分けの案に分けて、一時フォルダの 振り分け-<番号>.json に書く(AI は振り分けを決めない)
 // 引数: "<一時フォルダのパス>" <ルールの文書の番号>
 // 読むもの: <一時フォルダのパス>/rule-<番号>.json、番号の小さい 振り分け-<番号>.json、スキルのフォルダの references/文の振り分けの表.md
-// 書くもの: <一時フォルダのパス>/振り分け-<番号>.json({"文": [{番号, file, line, text, weight, 案, 順, 重複元}]})。標準出力に JSON の 1 行(文、決まらない、重複の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <一時フォルダのパス>/振り分け-<番号>.json({"文": [{番号, file, line, text, weight, 決まりの対象, 案, 順, 重複元}]})。標準出力に JSON の 1 行(文、決まらない、重複の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。2 は呼び出しの誤りか、表か rule-<番号>.json を読めないか、書けない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import { SECTIONS } from './check-extracted-rules.mjs';
 const TABLE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '文の振り分けの表.md');
 
 // 章の表の、区切りの行より後ろの行を、欄の配列にする。
-function tableOf(md, chapter) {
+export function tableOf(md, chapter) {
   const lines = md.split('\n');
   const start = lines.indexOf(`## ${chapter}`);
   if (start < 0) throw new Error(`章「${chapter}」がない`);
@@ -112,7 +112,7 @@ export function run(tmp, n, tables = readTables()) {
     const r = classify(tables, c, seen);
     // 見出しの行は選ばせないので、後ろの同じ文の前の文にしない。
     if (!r.重複元 && !c.見出し行) remember(c, { doc: n, 番号: c.番号 });
-    return { 番号: c.番号, file: c.file, line: c.line, text: c.text, weight: c.weight ?? '', ...r };
+    return { 番号: c.番号, file: c.file, line: c.line, text: c.text, weight: c.weight ?? '', 決まりの対象: c.決まりの対象 ?? '', ...r };
   });
   fs.writeFileSync(path.join(tmp, classFile(n)), JSON.stringify({ 文: out }, null, 2) + '\n');
   return { 文: out.length, 決まらない: out.filter((s) => s.案 === UNDECIDED).length, 重複: out.filter((s) => s.重複元).length };

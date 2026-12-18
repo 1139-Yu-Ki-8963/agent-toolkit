@@ -49,7 +49,7 @@
         { "プロパティが等しい": ["color"], "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
       ],
       "当たらないセレクタの形": [
-        { "最後の要素のタグ": ["input", "select", "textarea", "button"] },
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
         { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
       ],
       "関係する部品": []
@@ -81,7 +81,7 @@
         { "プロパティの頭": ["border", "outline"] }
       ],
       "当たらないセレクタの形": [
-        { "どこかにある状態の語": ["disabled", "selected", "hover", "focus"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] },
         { "セレクタの文字の並び": "error|danger|alert|invalid|warn|required" }
       ],
       "関係する部品": [
@@ -117,7 +117,7 @@
         { "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
       ],
       "当たらないセレクタの形": [
-        { "最後の要素のタグ": ["input", "select", "textarea", "button"] },
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
         { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
       ],
       "関係する部品": []
@@ -132,7 +132,7 @@
         { "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
       ],
       "当たらないセレクタの形": [
-        { "最後の要素のタグ": ["input", "select", "textarea", "button"] },
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
         { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
       ],
       "関係する部品": []
@@ -147,7 +147,7 @@
         { "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
       ],
       "当たらないセレクタの形": [
-        { "最後の要素のタグ": ["input", "select", "textarea", "button"] },
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
         { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
       ],
       "関係する部品": []
