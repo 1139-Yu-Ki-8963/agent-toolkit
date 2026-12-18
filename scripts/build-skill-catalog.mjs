@@ -536,6 +536,7 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-ln{font-size:15px;line-height:1.95;color:var(--sub)}
 .lg-item.on .lg-ln{color:var(--mid)}
 .lg-end{flex:none;display:flex;align-items:center;gap:12px;margin-top:2px;padding:0;font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.lg-end .mk,.lg-sn .mk{font-size:12px;border-color:currentColor}
 .lg-n{padding:4px 12px;font-size:13px;line-height:1.5;color:var(--mid);white-space:nowrap;background:#D3DAE6;border-radius:999px}
 .lg-item.on .lg-n{background:#FFFFFF}
 .lg-cv{flex:none;color:var(--sub);transition:transform .15s}
@@ -902,6 +903,7 @@ function goalDetail(di, gi) {
       nm.appendChild(el("small", "t", "使う人の作業" + (st.only ? "・" + st.only : "")));
     } else {
       row.appendChild(el("span", "lg-no", String(++n))); nm.textContent = st.ja;
+      if (ITEM[st.s] && ITEM[st.s].mark === "公式") { nm.appendChild(document.createTextNode(" ")); nm.appendChild(markOf(ITEM[st.s])); }
       nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
     }
     row.appendChild(nm); steps.appendChild(row);
@@ -979,8 +981,11 @@ function renderGoals(focusT) {
       var g = d.goals[gi], on = !!sel && sel[0] === di && sel[1] === gi, item = el("div", "lg-item" + (on ? " on" : ""));
       var row = el("div", "lg-row"), b = el("button", "lg-end"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
       var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
-      b.type = "button"; b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", g.name + "、" + cnt);
+      // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける
+      var off = g.steps.some(function (x) { return !x.human && ITEM[x.s] && ITEM[x.s].mark === "公式"; });
+      b.type = "button"; b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", g.name + (off ? "、公式" : "") + "、" + cnt);
       markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line)); row.appendChild(tx);
+      if (off) b.appendChild(el("span", "mk mark-official", "公式"));
       b.appendChild(el("span", "lg-n", cnt));
       b.insertAdjacentHTML("beforeend", CHEV); row.appendChild(b);
       // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開閉しない
