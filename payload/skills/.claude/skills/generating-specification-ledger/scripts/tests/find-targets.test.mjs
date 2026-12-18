@@ -15,7 +15,7 @@ test('find-targets', { skip: AJV_SKIP }, () => {
   const w = mkWork();
   try {
     const r = firstHalf(w);
-    assert.deepEqual(r, { 案の組の件数: 1, 対象の件数: 6, 使えなくなった承認の件数: 0 });
+    assert.deepEqual(r, { 案の要否: 'あり', 案の組の件数: 1, 対象の件数: 6, 使えなくなった承認の件数: 0 });
     const m = readJson(path.join(w.tmp, '案の材料-1.json'));
     assert.deepEqual(m.対象.map((t) => t.工程).sort(), ['基本設計', '基本設計', '基本設計', '要件', '要件', '要件']);
     assert.ok(m.下流の候補.every((c) => c.工程 !== '要件'));

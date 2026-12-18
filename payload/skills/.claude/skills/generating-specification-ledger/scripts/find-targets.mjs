@@ -77,4 +77,4 @@ groups.forEach((g, i) => {
   writeJson(p, { 版: '1', 組の番号: i + 1, 対象: g.map(pick), 下流の候補: cand });
   checkShape('案の材料', p);
 });
-console.log(JSON.stringify({ 案の組の件数: groups.length, 対象の件数: targets.length, 使えなくなった承認の件数: stale.length }));
+console.log(JSON.stringify({ 案の要否: groups.length === 0 ? 'なし' : 'あり', 案の組の件数: groups.length, 対象の件数: targets.length, 使えなくなった承認の件数: stale.length }));
