@@ -104,12 +104,13 @@ test('JSON のテストケースを読んで、形の確かめ、場所の JSON�
 });
 
 test('designing-black-box-test-cases の見本のテストケースの JSON(単体)も、形の確かめを通る', (t) => {
-  const sample = path.join(skills, 'designing-black-box-test-cases', 'samples', 'テストケース-単体.json');
-  if (!fs.existsSync(sample)) { t.skip('見本がない'); return; }
+  const sample = path.join(skills, 'designing-black-box-test-cases', 'scripts', 'tests', '見本の JSON', 'テストケース-単体.json');
+  if (!fs.existsSync(sample)) { t.skip('飛ばした理由: designing-black-box-test-cases の scripts/tests/見本の JSON/テストケース-単体.json がない'); return; }
   const app = path.join(tmp, 'app-sample');
-  fs.mkdirSync(app, { recursive: true });
+  fs.mkdirSync(path.join(app, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'docs', '会員登録の仕様.md'), 'docs/会員登録の仕様.md の節 1 画面定義書(1〜2 行)\n');
   spawnSync('git', ['init', '-q', app]);
-  const r = node('inspect-test-case-json.mjs', sample, app);
+  const r = spawnSync(process.execPath, [path.join(scripts, 'inspect-test-case-json.mjs'), sample, app], { encoding: 'utf8', cwd: app });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).工程, '単体');
 });
