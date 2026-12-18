@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// 目的: 架空の受注の業務の資料から、結合と総合を 1 回ずつ流した出力のフォルダに、シナリオ-<工程>.json と シナリオ-<工程>.html だけができ、テストケース-<工程>.json と テスト仕様書-<工程>.html ができないこと、SKILL.md の最終出力の表のとおりであること、シナリオがすべて出典を持つこと、網羅の × が足りない箇所の行にあること、資料に無い差戻しの行き先が仮に決めた点になること、流し直しても ID が変わらないことを、書き込みのスクリプト(write-scenarios-json.js、write-html.mjs)の流しで確かめる。
+// 引数: なし(node --test で実行する)
+// 読むもの: ../../SKILL.md、受注の見本/部分-結合.json、受注の見本/部分-総合.json、受注の見本/業務の資料/
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const skill = path.join(here, '..', '..');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'outputs-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const node = (script, args, cwd = skill) => spawnSync(process.execPath, [path.join(skill, 'scripts', script), ...args], { encoding: 'utf8', cwd });
+const part = (stage) => path.join(here, '受注の見本', `部分-${stage}.json`);
+
+for (const stage of ['結合', '総合']) {
+  const out = path.join(tmp, stage);
+  fs.mkdirSync(out, { recursive: true });
+  const jsonPath = path.join(out, `シナリオ-${stage}.json`);
+  const htmlPath = path.join(out, `シナリオ-${stage}.html`);
+
+  test(`${stage}: 1 回流すと、シナリオ-${stage}.json と シナリオ-${stage}.html だけができ、テストケースの JSON とテスト仕様書の HTML ができない`, () => {
+    let r = node('write-scenarios-json.js', [jsonPath, stage, part(stage)]);
+    assert.equal(r.status, 0, r.stderr);
+    r = node('check-scenarios-json.js', [jsonPath]);
+    assert.equal(r.status, 0, r.stderr);
+    r = node('check-scenarios.js', [jsonPath]);
+    assert.equal(r.status, 0, r.stderr);
+    r = node('write-html.mjs', [jsonPath, htmlPath]);
+    assert.equal(r.status, 0, r.stderr);
+    r = node('check-html-written.mjs', [htmlPath]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(fs.readdirSync(out).sort(), [`シナリオ-${stage}.html`, `シナリオ-${stage}.json`]);
+    assert.ok(!fs.existsSync(path.join(out, `テストケース-${stage}.json`)));
+    assert.ok(!fs.existsSync(path.join(out, `テスト仕様書-${stage}.html`)));
+  });
+
+  test(`${stage}: SKILL.md の最終出力の表の、ファイルとフォルダの行のとおりである`, () => {
+    const r = node('check-final-outputs.mjs', [path.join(skill, 'SKILL.md'), tmp, `出力先のフォルダ=${stage}`, `工程=${stage}`]);
+    assert.equal(r.status, 0, r.stderr);
+    // 最終出力の表のファイルの行は、シナリオの JSON とシナリオの HTML だけ(テストケースの JSON とテスト仕様書の HTML の行を持たない)
+    const table = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8').split('### 最終出力')[1].split('## できないこと')[0];
+    assert.ok(table.includes('シナリオ-<工程>.json') && table.includes('シナリオ-<工程>.html'));
+    assert.ok(!table.includes('テストケース-<工程>.json') && !table.includes('テスト仕様書-<工程>.html'));
+  });
+
+  test(`${stage}: すべてのシナリオが出典を持ち、網羅の × が足りない箇所の行にあり、資料に無い差戻しの行き先が仮に決めた点になる`, () => {
+    const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    assert.ok(json['シナリオ'].length >= 5);
+    for (const sc of json['シナリオ']) {
+      assert.ok(sc['出典'].length >= 1, `${sc['ID']} が出典を持たない`);
+      for (const src of sc['出典']) assert.ok(fs.existsSync(path.join(skill, src['ファイル'])), `${src['ファイル']} がない`);
+    }
+    const crosses = json['節']['網羅'].filter((r) => r['網羅'] === '×');
+    for (const row of crosses) assert.ok(json['節']['足りない箇所'].some((m) => m['名前'] === `${row['種類']}: ${row['確かめるべきもの']}` && row['確かめていない理由'].includes(m['指摘'])), `${row['確かめるべきもの']} の足りない箇所がない`);
+    assert.ok(json['節']['網羅'].filter((r) => r['網羅'] === '○').every((r) => r['シナリオ'].length > 0));
+    const row = json['節']['仮に決めた点'].find((r) => r['テストベースのどこが読めなかったか'].includes('差戻し'));
+    assert.ok(row, '差戻しの行き先の仮に決めた点がない');
+    const sc = json['シナリオ'].find((s) => /差戻し/.test(s['名前']));
+    assert.ok(sc['仮の番号'].includes(row['番号']));
+  });
+
+  test(`${stage}: --prev で流し直しても、シナリオの ID と仮に決めた点の番号と指摘の番号が変わらず、出力は シナリオ-${stage}.json だけを書き換える`, () => {
+    const again = path.join(out, `again.json`);
+    const r = node('write-scenarios-json.js', [again, stage, part(stage), '--prev', jsonPath]);
+    assert.equal(r.status, 0, r.stderr);
+    const a = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    const b = JSON.parse(fs.readFileSync(again, 'utf8'));
+    assert.deepEqual(b['シナリオ'].map((s) => [s['ID'], s['名前']]), a['シナリオ'].map((s) => [s['ID'], s['名前']]));
+    assert.deepEqual(b['節']['仮に決めた点'].map((x) => x['番号']), a['節']['仮に決めた点'].map((x) => x['番号']));
+    assert.deepEqual(b['節']['業務の資料への指摘'].map((x) => x['番号']), a['節']['業務の資料への指摘'].map((x) => x['番号']));
+    assert.deepEqual(b['業務の資料'], a['業務の資料']);
+    fs.rmSync(again);
+  });
+}

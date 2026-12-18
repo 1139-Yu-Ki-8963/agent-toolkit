@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: このスキルが designing-black-box-test-cases と同じ字で持つファイル(check-test-cases-json.js、render-html.js、read-masked.mjs、assets/skill-output.css、references/テストケースの JSON の形.md、references/テスト観点表.md、references/工程ごとの責務の境界.md の章「工程ごとの責務の境界」)が、1 字も違わないことを確かめる。
+// 目的: このスキルが designing-black-box-test-cases と同じ字で持つファイル(read-masked.mjs、assets/skill-output.css、references/テスト観点表.md、references/工程ごとの責務の境界.md の章「工程ごとの責務の境界」)と、シナリオの JSON の形のファイル(references/シナリオの JSON の形.md、references/シナリオの JSON の形.schema.json、scripts/check-scenarios-json.js)が、1 字も違わないことを確かめる。シナリオの JSON の形のファイルは、隣のフォルダに写しがあるときだけ比べる。
 // 引数: なし(node --test で実行する)
 // 読むもの: このスキルのフォルダのファイルと、隣のフォルダの designing-black-box-test-cases の同じ名前のファイル
 // 書くもの: なし
@@ -14,7 +14,15 @@ const mine = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const other = path.join(mine, '..', 'designing-black-box-test-cases');
 // 隣のフォルダに写しの元があるときだけ比べるのは、スキルを 1 つだけ入れた環境でもテストを動かすため。
 const skip = !fs.existsSync(other) && '隣のフォルダに designing-black-box-test-cases がない';
-const same = ['scripts/check-test-cases-json.js', 'scripts/render-html.js', 'scripts/read-masked.mjs', 'assets/skill-output.css', 'references/テストケースの JSON の形.md', 'references/テスト観点表.md'];
+const same = ['scripts/read-masked.mjs', 'assets/skill-output.css', 'references/テスト観点表.md'];
+// シナリオの JSON の形のファイルは、designing-black-box-test-cases 側に写しがあるときだけ比べる(写しは、そのスキルの作業で置く)
+const shape = ['references/シナリオの JSON の形.md', 'references/シナリオの JSON の形.schema.json', 'scripts/check-scenarios-json.js'];
+for (const rel of shape) {
+  const copy = path.join(other, rel);
+  test(`${rel} は、designing-black-box-test-cases に写しがあるとき、1 字も違わない`, { skip: skip || (!fs.existsSync(copy) && '隣のフォルダに写しがない') }, () => {
+    assert.ok(fs.readFileSync(path.join(mine, rel)).equals(fs.readFileSync(copy)), `${rel} の中身が違う。このスキルのファイルを designing-black-box-test-cases に写し直す`);
+  });
+}
 for (const rel of same) {
   test(`${rel} は、designing-black-box-test-cases の同じ名前のファイルと 1 字も違わない`, { skip }, () => {
     assert.ok(fs.readFileSync(path.join(mine, rel)).equals(fs.readFileSync(path.join(other, rel))), `${rel} の中身が違う。designing-black-box-test-cases のファイルを、このスキルに写し直す`);

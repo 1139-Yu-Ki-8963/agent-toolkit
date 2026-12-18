@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// 目的: find-prev-json.mjs が、前の回の JSON がないとき「なし」を出し、あって形が合うときそのパスを出し、形が合わないとき終了コード 1 と理由を出すことを確かめる。
+// 引数: なし(node --test で実行する)
+// 読むもの: ../find-prev-json.mjs、受注の見本/シナリオ-結合.json
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', 'find-prev-json.mjs');
+const sample = path.join(here, '受注の見本', 'シナリオ-結合.json');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-prev-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+
+test('前の回の JSON がないとき、「なし」を出す', () => {
+  const r = run(tmp, '結合');
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.trim(), 'なし');
+});
+test('形が合う前の回の JSON があるとき、そのパスを出し、形が合わないとき終了コード 1 で理由を出す', () => {
+  const file = path.join(tmp, 'シナリオ-結合.json');
+  fs.copyFileSync(sample, file);
+  assert.equal(run(tmp, '結合').stdout.trim(), file);
+  fs.writeFileSync(file, '{"工程": "結合"}');
+  const r = run(tmp, '結合');
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.startsWith('理由: 前の回の JSON') && r.stderr.includes('ユーザーが次にすること:'));
+});
+test('引数の誤りは終了コード 2 を返す', () => {
+  assert.equal(run(tmp, '単体').status, 2);
+});

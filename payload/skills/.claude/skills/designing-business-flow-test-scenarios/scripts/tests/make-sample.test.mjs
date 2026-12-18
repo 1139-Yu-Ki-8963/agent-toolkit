@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダに、結合と総合のテスト仕様書の HTML を 1 つずつ書き、引数がないときに終了コード 2 を返し、同じ入力から同じ中身を書くことを確かめる。
+// 目的: make-sample.mjs が、見本のフォルダに、結合と総合のシナリオの HTML を 1 つずつ書き、引数がないときに終了コード 2 を返し、同じ入力から同じ中身を書くことを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../make-sample.mjs、../../scripts/tests/受注の見本/テストケース-結合.json、../../scripts/tests/受注の見本/テストケース-総合.json
+// 読むもの: ../make-sample.mjs、../../scripts/tests/受注の見本/シナリオ-結合.json、../../scripts/tests/受注の見本/シナリオ-総合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ test('見本のフォルダに、結合と総合の HTML を書き、2 回書い
   assert.equal(run(a).status, 0);
   assert.equal(run(b).status, 0);
   for (const stage of ['結合', '総合']) {
-    const name = `テスト仕様書-${stage}.html`;
+    const name = `シナリオ-${stage}.html`;
     assert.ok(fs.existsSync(path.join(a, name)));
     assert.ok(fs.readFileSync(path.join(a, name)).equals(fs.readFileSync(path.join(b, name))), `${name} が実行ごとに違う`);
   }

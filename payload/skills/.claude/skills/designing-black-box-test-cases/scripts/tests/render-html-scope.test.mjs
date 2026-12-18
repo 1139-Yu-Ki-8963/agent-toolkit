@@ -63,9 +63,18 @@ test('結果入りの見本が、ある', () => { assert.ok(base); });
 
 test('サイドバーの頭の見出しは、テストベースが 1 本のときはファイル名(フォルダと拡張子なし)、3 本のときは「ほか 2 本」で出る', () => {
   const one = head(render(docWith(['docs/a/受注一覧画面.md'], '')).html);
-  assert.deepEqual(one, { title: 'テスト仕様書', name: '受注一覧画面', sub: S + '・1 回目' });
+  assert.deepEqual(one, { title: 'テスト仕様書', name: '受注一覧画面', sub: S + ' 1 回目' });
   const three = head(render(docWith(['docs/a/受注一覧画面.md', 'docs/b/受注登録画面.md', 'docs/受注詳細画面.md'], '')).html);
-  assert.deepEqual(three, { title: 'テスト仕様書', name: '受注一覧画面 ほか 2 本', sub: S + '・1 回目' });
+  assert.deepEqual(three, { title: 'テスト仕様書', name: '受注一覧画面 ほか 2 本', sub: S + ' 1 回目' });
+});
+
+test('サイドバーの頭の 3 行目は、工程の印(枠の付いた小さい印)と回の印で、単体・結合・総合の切り替えを出さない', () => {
+  const { html } = render(docWith(['docs/a/受注一覧画面.md'], ''));
+  const side = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
+  const ssub = (side.match(/<div class="ssub">([\s\S]*?)<\/div>/) || [])[1] || '';
+  assert.deepEqual([...ssub.matchAll(/<span class="pill[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]), [S, '1 回目']);
+  assert.ok(!/class="sw[ "]|data-s="/.test(html), '切り替えのリンクが、HTML に残っている');
+  for (const other of ['単体', '結合', '総合'].filter((x) => x !== S)) assert.ok(!side.includes('>' + other + '<'), '工程の名前「' + other + '」が、サイドバーに出ている');
 });
 
 test('範囲の枠に、すべてのテストベースのファイル名(フォルダなし)と、確かめる範囲の全文と、回が出る。テスト環境が空のときは「まだ流していない」と出る', () => {

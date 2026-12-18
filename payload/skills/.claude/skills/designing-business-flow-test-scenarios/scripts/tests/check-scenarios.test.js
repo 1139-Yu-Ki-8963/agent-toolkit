@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: check-scenarios.js が、見本の JSON を通し、出典のファイルがない、見出しがない、行の範囲が外れ、仮に決めた点がシナリオから指されない、網羅の × の行に足りない箇所と指摘がない、のどれも外れにすることと、CLI の終了コードを確かめる。
+// 目的: check-scenarios.js が、シナリオの JSON の見本を通し、出典のファイルがない、見出しがない、行の範囲が外れ、仮に決めた点がシナリオから指されない、網羅の × の行に足りない箇所と指摘がない、のどれも外れにすることと、CLI の終了コードを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../check-scenarios.js、../../scripts/tests/受注の見本/テストケース-結合.json、../../scripts/tests/受注の見本/業務の資料/
+// 読むもの: ../check-scenarios.js、../../scripts/tests/受注の見本/シナリオ-結合.json、../../scripts/tests/受注の見本/業務の資料/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
@@ -17,7 +17,7 @@ const skill = path.join(__dirname, '..', '..');
 const script = path.join(skill, 'scripts', 'check-scenarios.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-scenarios-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const base = () => JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', 'テストケース-結合.json'), 'utf8'));
+const base = () => JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json'), 'utf8'));
 const has = (errors, text) => assert.ok(errors.some((e) => e.includes(text)), `「${text}」を含む外れがない: ${JSON.stringify(errors)}`);
 
 test('見本は外れなし', () => assert.deepEqual(validateScenarios(base(), skill), []));
@@ -44,7 +44,7 @@ test('× の行に当たる足りない箇所がないとき、または理由�
 
 test('CLI: 見本は終了コード 0、外れは 1、引数の誤りは 2', () => {
   const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
-  const good = path.join(skill, 'scripts', 'tests', '受注の見本', 'テストケース-結合.json');
+  const good = path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json');
   assert.equal(run(good, '--root', skill).status, 0);
   const o = base(); o['シナリオ'][0]['出典'] = [];
   const bad = path.join(tmp, 'bad.json');

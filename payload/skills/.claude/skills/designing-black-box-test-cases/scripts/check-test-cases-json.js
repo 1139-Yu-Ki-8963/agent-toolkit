@@ -11,7 +11,7 @@ const fs = require('fs');
 const STAGES = ['単体', '結合', '総合'];
 const RESULTS = ['合格', '不合格', '保留', '実行前'];
 const APPROVALS = ['未承認', 'する', 'しない'];
-const COVER_KINDS = ['境界の値', '値のグループ(正しい値)', '値のグループ(誤った値)', '条件の組み合わせ', '状態の移り変わり', '値の組(2 つの因子)', '業務の流れ(主要業務)', '業務の流れ(例外業務)', '移るところ', 'テスト観点', '工程の単位', '分かれ道', '例外'];
+const COVER_KINDS = ['境界の値', '値のグループ(正しい値)', '値のグループ(誤った値)', '条件の組み合わせ', '状態の移り変わり', '値の組(2 つの因子)', '業務の流れ(主要業務)', '業務の流れ(例外業務)', '移るところ', 'テスト観点', '工程の単位'];
 const HANDLINGS = ['見出し', '空の行', '決まりを挙げた', '決まりを含まない', 'テストケースにしていない候補', '別の工程で扱う(単体)', '別の工程で扱う(結合)', '別の工程で扱う(総合)', '候補の外', '参照の見出しの決まり(候補の外)'];
 const TECHNIQUES = ['境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'];
 const JUDGEMENTS = ['使った', '見送った', '使えなかった', '掛けない'];
@@ -27,10 +27,6 @@ const CASE_KEYS = ['ID', '対象', 'テスト観点', '確かめること', 'テ
 const RESULT_KEYS = ['結果', '実際の結果', '判定', '実施日', '実施者', '実施した環境', '証跡', '保留の理由', '修正の提案'];
 const ID_RE = /^TC-\d+$/;
 const SC_RE = /^SC-\d+$/;
-const SCENARIO_KEYS = ['ID', '名前', '種類', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
-const SCENARIO_KINDS = ['主要', '例外'];
-const STEP_KINDS = ['画面', '処理', '外部'];
-const STATE_OPTIONAL_KEYS = ['追加したシナリオ', '消したシナリオ'];
 const FINDING_RE = /^指摘-\d+$/;
 const CANDIDATE_RE = /^候補-\d+$/;
 
@@ -82,53 +78,18 @@ function validate(obj) {
     v.forEach((row, i) => {
       const rp = `${p}[${i}]`;
       if (!obj_(row, rp)) return;
-      keys_(row, rp, typeof keys === 'function' ? keys(row) : keys);
+      keys_(row, rp, keys);
       each(row, rp);
     });
   };
 
   if (!obj_(obj, '(全体)')) return errors;
-  keys_(obj, '(全体)', ['工程', 'テストベース', '確かめる範囲', 'テスト環境', 'テストケース', '節'].concat('シナリオ' in obj ? ['シナリオ'] : []));
+  keys_(obj, '(全体)', ['工程', 'テストベース', '確かめる範囲', 'テスト環境', 'テストケース', '節'].concat('シナリオのファイル' in obj ? ['シナリオのファイル'] : []));
   enum_(obj, '工程', '(全体)', STAGES);
   if ('テストベース' in obj) strArr_(obj['テストベース'], 'テストベース', { nonEmptyArray: true });
   str_(obj, '確かめる範囲', '(全体)');
   str_(obj, 'テスト環境', '(全体)', { empty: true });
-
-  // ---- シナリオ(任意) ----
-  const scenarioIds = new Set();
-  const scenarioPhases = [];
-  if ('シナリオ' in obj && arr_(obj['シナリオ'], 'シナリオ')) {
-    obj['シナリオ'].forEach((sc, i) => {
-      const p = `シナリオ[${i}]`;
-      if (!obj_(sc, p)) return;
-      keys_(sc, p, SCENARIO_KEYS);
-      if ('ID' in sc) {
-        if (!isStr(sc.ID) || !SC_RE.test(sc.ID)) err(`${p}.ID`, `形が SC-<番号> でない: ${JSON.stringify(sc.ID)}`);
-        else if (scenarioIds.has(sc.ID)) err(`${p}.ID`, `ID が重複している: ${sc.ID}`);
-        else scenarioIds.add(sc.ID);
-      }
-      for (const k of ['名前', '担い手', '始まりの状態', '期待する業務の結果']) str_(sc, k, p);
-      enum_(sc, '種類', p, SCENARIO_KINDS);
-      if ('流れ' in sc && arr_(sc['流れ'], `${p}.流れ`)) {
-        if (sc['流れ'].length === 0) err(`${p}.流れ`, '空の配列');
-        sc['流れ'].forEach((st, j) => {
-          const sp = `${p}.流れ[${j}]`;
-          if (!obj_(st, sp)) return;
-          keys_(st, sp, ['種類', '名前']);
-          enum_(st, '種類', sp, STEP_KINDS);
-          str_(st, '名前', sp);
-        });
-      }
-      if ('出典' in sc) {
-        rows_(sc['出典'], `${p}.出典`, ['ファイル', '見出し', '行の範囲'], (o, op) => { for (const k of ['ファイル', '見出し', '行の範囲']) str_(o, k, op); });
-        if (Array.isArray(sc['出典']) && sc['出典'].length === 0) err(`${p}.出典`, '空の配列');
-      }
-      if ('仮の番号' in sc) {
-        intArr_(sc['仮の番号'], `${p}.仮の番号`);
-        if (Array.isArray(sc['仮の番号'])) for (const n of sc['仮の番号']) scenarioPhases.push(n);
-      }
-    });
-  }
+  if ('シナリオのファイル' in obj) str_(obj, 'シナリオのファイル', '(全体)');
 
   // ---- テストケース ----
   const ids = new Set();
@@ -136,15 +97,12 @@ function validate(obj) {
   const casePhase = [];
   if ('テストケース' in obj && arr_(obj['テストケース'], 'テストケース')) {
     const cases = obj['テストケース'];
-    if (cases.length === 0 && !(Array.isArray(obj['シナリオ']) && obj['シナリオ'].length > 0)) err('テストケース', '空の配列');
+    if (cases.length === 0) err('テストケース', '空の配列');
     cases.forEach((tc, i) => {
       const p = `テストケース[${i}]`;
       if (!obj_(tc, p)) return;
       keys_(tc, p, CASE_KEYS.concat('シナリオ' in tc ? ['シナリオ'] : []));
-      if ('シナリオ' in tc) {
-        if (!isStr(tc['シナリオ']) || !SC_RE.test(tc['シナリオ'])) err(`${p}.シナリオ`, `形が SC-<番号> でない: ${JSON.stringify(tc['シナリオ'])}`);
-        else if (!scenarioIds.has(tc['シナリオ'])) err(`${p}.シナリオ`, `トップの シナリオ に無い ID: ${tc['シナリオ']}`);
-      }
+      if ('シナリオ' in tc && (!isStr(tc['シナリオ']) || !SC_RE.test(tc['シナリオ']))) err(`${p}.シナリオ`, `形が SC-<番号> でない: ${JSON.stringify(tc['シナリオ'])}`);
       if ('ID' in tc) {
         if (!isStr(tc.ID) || !ID_RE.test(tc.ID)) err(`${p}.ID`, `形が TC-<番号> でない: ${JSON.stringify(tc.ID)}`);
         else if (ids.has(tc.ID)) err(`${p}.ID`, `ID が重複している: ${tc.ID}`);
@@ -246,7 +204,7 @@ function validate(obj) {
   const sections = obj['節'];
   if ('節' in obj && obj_(sections, '節')) {
     keys_(sections, '節', SECTIONS);
-    const phases = new Set(scenarioPhases);
+    const phases = new Set();
     for (const tc of Array.isArray(obj['テストケース']) ? obj['テストケース'] : []) {
       for (const k of ['前提条件']) {
         const c = isObj(tc) && isObj(tc[k]) ? tc[k] : {};
@@ -289,8 +247,7 @@ function validate(obj) {
     if ('今回の状態' in sections && obj_(sections['今回の状態'], '節.今回の状態')) {
       const s = sections['今回の状態'];
       const p = '節.今回の状態';
-      keys_(s, p, STATE_KEYS.concat(STATE_OPTIONAL_KEYS.filter((k) => k in s)));
-      for (const k of STATE_OPTIONAL_KEYS) if (k in s) strArr_(s[k], `${p}.${k}`, { pattern: SC_RE });
+      keys_(s, p, STATE_KEYS);
       enum_(s, '回', p, ['1 回目', '2 回目以降']);
       str_(s, '前の回', p);
       enum_(s, '調べた候補', p, ['依頼の文面で指定した', '前の回の選択を引き継いだ', '決まりを持つ候補のすべて', 'すべての候補', '候補がない']);
@@ -319,28 +276,24 @@ function validate(obj) {
       }
       if ('これまでに振った最大の番号' in s && obj_(s['これまでに振った最大の番号'], `${p}.これまでに振った最大の番号`)) {
         const m = s['これまでに振った最大の番号'];
-        keys_(m, `${p}.これまでに振った最大の番号`, ['TC', '仮'].concat('SC' in m ? ['SC'] : []));
-        for (const k of ['TC', '仮'].concat('SC' in m ? ['SC'] : [])) int_(m, k, `${p}.これまでに振った最大の番号`, 0);
+        keys_(m, `${p}.これまでに振った最大の番号`, ['TC', '仮']);
+        for (const k of ['TC', '仮']) int_(m, k, `${p}.これまでに振った最大の番号`, 0);
       }
     }
 
     if ('網羅' in sections) {
-      rows_(sections['網羅'], '節.網羅', (r) => ['確かめるべきもの', '種類', 'テストケース', '網羅', '確かめていない理由'].concat('シナリオ' in r ? ['シナリオ'] : []), (row, p) => {
+      rows_(sections['網羅'], '節.網羅', ['確かめるべきもの', '種類', 'テストケース', '網羅', '確かめていない理由'], (row, p) => {
         str_(row, '確かめるべきもの', p);
         enum_(row, '種類', p, COVER_KINDS);
         idListOk(row['テストケース'], `${p}.テストケース`, true);
-        if ('シナリオ' in row) {
-          strArr_(row['シナリオ'], `${p}.シナリオ`, { pattern: SC_RE });
-          if (Array.isArray(row['シナリオ'])) row['シナリオ'].forEach((q, i) => { if (isStr(q) && SC_RE.test(q) && !scenarioIds.has(q)) err(`${p}.シナリオ[${i}]`, `存在しないシナリオの ID: ${q}`); });
-        }
         enum_(row, '網羅', p, ['○', '×']);
         str_(row, '確かめていない理由', p, { empty: true });
-        const has = (Array.isArray(row['テストケース']) && row['テストケース'].length > 0) || (Array.isArray(row['シナリオ']) && row['シナリオ'].length > 0);
+        const has = Array.isArray(row['テストケース']) && row['テストケース'].length > 0;
         if (row['網羅'] === '○') {
-          if (!has) err(p, '網羅が ○ なのに、テストケースとシナリオが空');
+          if (!has) err(p, '網羅が ○ なのに、テストケースが空');
           if (!blank(row['確かめていない理由'])) err(`${p}.確かめていない理由`, '網羅が ○ のとき、空でない値は外れ');
         } else if (row['網羅'] === '×') {
-          if (has) err(p, '網羅が × なのに、テストケースかシナリオが空でない');
+          if (has) err(p, '網羅が × なのに、テストケースが空でない');
           if (blank(row['確かめていない理由'])) err(`${p}.確かめていない理由`, '網羅が × のとき、空の値は外れ');
         }
       });

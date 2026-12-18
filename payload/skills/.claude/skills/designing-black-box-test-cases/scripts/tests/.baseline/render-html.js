@@ -729,7 +729,6 @@ const CSS_EXTRA = `
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
 .side[hidden]{display:none}.tocbtn{display:none}
 .stitle{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:0 var(--so-space-sm)}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
-.swrow{display:flex;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden;margin:0 var(--so-space-xs) var(--so-space-md)}.sw{flex:1;text-align:center;padding:var(--so-space-sm) 0;font-size:var(--so-text-menu);color:var(--so-sub);text-decoration:none}.sw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}.sw.none{color:var(--so-sub)}
 .grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;padding:var(--so-space-lg) var(--so-space-sm) var(--so-space-xs);font-weight:var(--so-weight-h3)}
 .item{display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md);border-radius:var(--so-radius-sm);color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0}.item:hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);color:var(--so-accent);font-weight:var(--so-weight-h3)}
 .item .cnt{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.sub2{padding-left:var(--so-space-2xl);font-size:var(--so-text-menu)}.item .ask{min-width:0;overflow-wrap:anywhere}
@@ -794,9 +793,8 @@ function renderPage(docs, store, dir) {
   const item = (S, v, label, n, unit) => '<a class="item" href="#' + v + '-' + esc(S) + '" data-v="' + v + '" data-n="' + n + '"><span>' + label + '</span><span class="cnt">' + (unit === '' ? n : n + ' ' + unit) + '</span></a>';
   const sides = docs.map((d, i) => {
     const S = d.stage, c = parts[i].counts;
-    const stageSw = STAGES.map(x => stagesWithMd.includes(x) ? '<a class="sw" data-s="' + x + '" href="#state-' + x + '">' + x + '</a>' : '<span class="sw none" title="この工程の md はまだない">' + x + '</span>').join('');
     return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
-      + '<div class="stitle">テスト仕様書</div><div class="ssub">' + esc(parts[i].sub) + '・テストベース ' + bases.length + ' ファイル</div><div class="swrow">' + stageSw + '</div>'
+      + '<div class="stitle">テスト仕様書</div><div class="ssub">' + esc(parts[i].sub) + '・テストベース ' + bases.length + ' ファイル</div>'
       + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"><span>今回の状態</span></a>'
       + '<div class="grp">テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件') + item(S, 'tmp', '仮に決めた点', c.tmp, '件') + item(S, 'gaps', '足りない箇所', c.gaps, '件')
       + '<div class="grp">網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, '見出し') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法') + item(S, 'out', 'テストしない範囲', c.out, '件')
@@ -896,10 +894,6 @@ function show(){
  document.querySelectorAll('.side[data-side]').forEach(function(n){n.hidden=n.dataset.side!==cur.stage;n.classList.remove('open');var b=n.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');});
  var key=cur.v==='findings'?filt.key:cur.v;
  document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===key);});
- document.querySelectorAll('.side .sw[data-s]').forEach(function(a){var s=a.dataset.s;a.classList.toggle('on',s===cur.stage);a.dataset.keep='';
-  if(cur.v==='guide'||(cur.v==='findings'&&!filt.st)){a.href=location.hash||'#';a.dataset.keep='1';return;}
-  if(cur.v==='findings'){var w=filt.ask!=null&&document.querySelector('.side[data-side="'+s+'"] [data-v="who-'+s+'-'+filt.ask+'"]');a.href=w?'#who-'+s+'-'+filt.ask:'#findings-'+s;return;}
-  a.href='#'+(document.getElementById(cur.v+'-'+s)?cur.v:'state')+'-'+s;});
  if(cur.v==='findings')filterFindings(filt,target);
  if(target){var t2=document.getElementById(target);if(t2){for(var p=t2;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;if(p.classList&&p.classList.contains('tclip')&&p.previousElementSibling)p.previousElementSibling.open=true;}t2.scrollIntoView();}}else if(!cs){window.scrollTo(0,0);}
  if(cs)openCase(cs);else if(DLG.open)DLG.close();
@@ -917,7 +911,6 @@ function filterFindings(f,target){
 }
 document.addEventListener('click',function(e){if(!e.target.closest)return;var b=e.target.closest('.tocbtn');if(b){var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');return;}
  var a=e.target.closest('.side a');if(!a)return;
- if(a.dataset.keep==='1'){e.preventDefault();cur.stage=a.dataset.s;show();return;}
  var sd=a.closest('.side');sd.classList.remove('open');var tb=sd.querySelector('.tocbtn');if(tb)tb.setAttribute('aria-expanded','false');});
 window.addEventListener('hashchange',show);show();
 </script></body></html>

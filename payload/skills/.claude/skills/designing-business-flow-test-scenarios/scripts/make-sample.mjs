@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: scripts/tests/受注の見本 のシナリオ入りのテストケースの JSON(テストケース-結合.json、テストケース-総合.json)から、render-html.js でテスト仕様書の HTML を書く。
+// 目的: scripts/tests/受注の見本 のシナリオの JSON(シナリオ-結合.json、シナリオ-総合.json)から、render-scenarios-html.js でシナリオの HTML を書く。
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/受注の見本/テストケース-結合.json、scripts/tests/受注の見本/テストケース-総合.json(読むだけで書き換えない)、render-html.js が読むもの(assets/skill-output.css)
-// 書くもの: <見本のフォルダ>/テスト仕様書-結合.html と テスト仕様書-総合.html(フォルダがなければ作る)
-// 終了コード: 0 は書けた。1 は見本の JSON を読めないか、render-html.js が失敗した。2 は引数の誤り
+// 読むもの: scripts/tests/受注の見本/シナリオ-結合.json、scripts/tests/受注の見本/シナリオ-総合.json(読むだけで書き換えない)、render-scenarios-html.js が読むもの(assets/skill-output.css)
+// 書くもの: <見本のフォルダ>/シナリオ-結合.html と シナリオ-総合.html(フォルダがなければ作る)
+// 終了コード: 0 は書けた。1 は見本の JSON を読めないか、render-scenarios-html.js が失敗した。2 は引数の誤り
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,16 +18,16 @@ const out = path.resolve(args[0]);
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 fs.mkdirSync(out, { recursive: true });
 for (const stage of ['結合', '総合']) {
-  const source = path.join(skill, 'scripts', 'tests', '受注の見本', `テストケース-${stage}.json`);
+  const source = path.join(skill, 'scripts', 'tests', '受注の見本', `シナリオ-${stage}.json`);
   if (!fs.existsSync(source)) {
-    console.error(`${source} がない。scripts/tests/受注の見本 にシナリオ入りの見本の JSON を置いてから、もう一度実行してください。`);
+    console.error(`${source} がない。scripts/tests/受注の見本 にシナリオの JSON の見本を置いてから、もう一度実行してください。`);
     process.exit(1);
   }
-  const target = path.join(out, `テスト仕様書-${stage}.html`);
+  const target = path.join(out, `シナリオ-${stage}.html`);
   try {
-    execFileSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), source, target], { stdio: ['ignore', 'ignore', 'inherit'] });
+    execFileSync(process.execPath, [path.join(skill, 'scripts', 'render-scenarios-html.js'), source, target], { stdio: ['ignore', 'ignore', 'inherit'] });
   } catch (e) {
-    console.error(`render-html.js が終了コード ${e.status} で失敗した。上の標準エラーの理由を直してから、もう一度実行してください。`);
+    console.error(`render-scenarios-html.js が終了コード ${e.status} で失敗した。上の標準エラーの理由を直してから、もう一度実行してください。`);
     process.exit(1);
   }
   console.log(`書いた: ${target}`);

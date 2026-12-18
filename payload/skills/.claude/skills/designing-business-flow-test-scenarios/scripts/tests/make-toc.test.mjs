@@ -49,3 +49,11 @@ test('読めないパスと、読むファイルが 0 件のときは終了コ�
   assert.ok(none.stderr.includes('理由: ') && none.stderr.includes('ユーザーが次にすること: '));
   assert.equal(run().status, 2);
 });
+
+test('--out を渡すと、標準出力と同じ目次をそのファイルにも書く', () => {
+  const out = path.join(tmp, '目次.txt');
+  const r = run('--out', out, docs);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(out, 'utf8'), r.stdout);
+  assert.equal(run('--out').status, 2);
+});

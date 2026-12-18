@@ -12,6 +12,7 @@
 // 4. 見える文(ページとモーダルの innerText)にバッククォートの字がないか
 // 5. モーダルの頭が、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境の順に並び、# の URL から直に開けるか
 // 6. 幅 375px と 1280px で、サイドバーの項目ごとの画面とモーダルが横にはみ出さず、高さが 20,000px を超えないか
+// 7. トップの欄 シナリオのファイル を持つ JSON だけ、一覧に列「シナリオ」と、シナリオで絞り込む選択と、上の帯のテストベースの文とシナリオの HTML を開くリンクがあり、選択が行を絞るか。シナリオのファイルを持たない JSON は、この 3 つを持たないか。どちらも、サイドバーに単体・結合・総合の切り替えがないか
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -68,15 +69,18 @@ for (const [f, n] of [['すべて', total]].concat(RESULTS.map((r) => [r, counts
   if (!html.includes('data-f="' + f + '" aria-pressed="' + (f === 'すべて') + '">' + f + ' ' + n + '</button>')) problems.push('絞り込み: ボタン「' + f + ' ' + n + '」がない');
 }
 const listPart = (html.match(/<table[^>]*data-sec="一覧"[\s\S]*?<\/table>/) || [''])[0];
+const hasScn = typeof doc.シナリオのファイル === 'string';
+const wantCols = hasScn ? ['ID', 'シナリオ', '確かめること', '結果', '実施日', '実施者'] : ['ID', '確かめること', '結果', '実施日', '実施者'];
 const rowHtml = listPart.match(/<tr class="tc-row"[\s\S]*?<\/tr>/g) || [];
 if (rowHtml.length !== total) problems.push('件数: 一覧の行が ' + rowHtml.length + ' 行で、JSON の ' + total + ' 件でない');
 rowHtml.forEach((r, i) => {
   const n = (r.match(/<td/g) || []).length;
-  if (n !== 5) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + n + ' 列で、5 列(ID、確かめること、結果、実施日、実施者)でない');
+  if (n !== wantCols.length) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + n + ' 列で、' + wantCols.length + ' 列(' + wantCols.join('、') + ')でない');
+  if (hasScn && cases[i] && !new RegExp('<td class="nw c-scn mono">' + (cases[i].シナリオ || '') + '</td>').test(r)) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「シナリオ」が、JSON の ' + (cases[i].シナリオ || '(なし)') + ' でない');
   if (cases[i] && !r.includes('<a class="mono" href="#' + tcHash(cases[i].ID) + '">')) problems.push('並び: 一覧の ' + (i + 1) + ' 行目の ID が、JSON の ' + (cases[i] && cases[i].ID) + ' のリンクでない');
 });
 const heads = (listPart.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-if (heads !== ',ID,確かめること,結果,実施日,実施者,') problems.push('列: 一覧の見出しが「' + heads + '」で、ID、確かめること、結果、実施日、実施者でない');
+if (heads !== ',' + wantCols.join(',') + ',') problems.push('列: 一覧の見出しが「' + heads + '」で、' + wantCols.join('、') + ' でない');
 const tmpl = (html.match(/<template id="[^"]+" class="tc">/g) || []).length;
 if (tmpl !== total) problems.push('件数: モーダルの中身が ' + tmpl + ' 個で、JSON の ' + total + ' 件でない');
 
@@ -93,24 +97,28 @@ for (const [v, n] of Object.entries(wantItems)) {
 const trRowsAll = (v) => (viewHtml(v).match(/<tbody>[\s\S]*?<\/tbody>/g) || []).reduce((n, b) => n + b.split('<tr').length - 1, 0);
 if (trRowsAll('tmp') !== S.仮に決めた点.length) problems.push('件数: 画面「仮に決めた点」の表が ' + trRowsAll('tmp') + ' 行で、JSON の ' + S.仮に決めた点.length + ' 件でない');
 if (S.足りない箇所.length && trRows('gaps') !== S.足りない箇所.length) problems.push('件数: 画面「足りない箇所」の表が ' + trRows('gaps') + ' 行で、JSON の ' + S.足りない箇所.length + ' 件でない');
-// シナリオを持つ JSON だけ、シナリオの画面の件数を確かめる(シナリオを持たない JSON は、画面を持たない)
-const scn = Array.isArray(doc.シナリオ) ? doc.シナリオ : [];
-if (scn.length) {
-  if (itemN('scn-' + stage) !== scn.length) problems.push('件数: サイドバーの項目「scn」が ' + itemN('scn-' + stage) + ' で、JSON のシナリオ ' + scn.length + ' 件でない');
-  if (summary.scenarios !== scn.length) problems.push('件数: summary のシナリオが ' + summary.scenarios + ' 件で、JSON の ' + scn.length + ' 件でない');
-  const scnView = viewHtml('scn');
-  const detailN = (scnView.match(/<details class="scn"/g) || []).length;
-  if (detailN !== scn.length) problems.push('件数: 画面「シナリオ」の開閉の枠が ' + detailN + ' 個で、JSON のシナリオ ' + scn.length + ' 件でない');
-  const firstTable = (scnView.match(/<tbody>[\s\S]*?<\/tbody>/) || [''])[0];
-  if (firstTable.split('<tr').length - 1 !== scn.length) problems.push('件数: 画面「シナリオ」の一覧の表が ' + (firstTable.split('<tr').length - 1) + ' 行で、JSON のシナリオ ' + scn.length + ' 件でない');
-  for (const sc of scn) {
-    const own = cases.filter((c) => c.シナリオ === sc.ID).length;
-    const m = scnView.match(new RegExp('id="scn-' + stage + '-' + sc.ID.toLowerCase() + '"[\\s\\S]*?</details>'));
-    if (!m) { problems.push('件数: シナリオ ' + sc.ID + ' の開閉の枠がない'); continue; }
-    const rows = (m[0].match(/<h3>属するテストケース<\/h3>[\s\S]*$/) || [''])[0].split('<tr').length - 1;
-    if (own !== Math.max(0, rows - (own ? 1 : 0))) problems.push('件数: シナリオ ' + sc.ID + ' の下のテストケースが ' + Math.max(0, rows - (own ? 1 : 0)) + ' 行で、JSON の ' + own + ' 件でない');
+// シナリオのファイルを持つ JSON だけ、列「シナリオ」と、絞り込みの選択と、上の帯を確かめる(持たない JSON は、この 3 つを持たない)
+const scnIds = [...new Set(cases.map((c) => c.シナリオ).filter(Boolean))];
+const bandHtml = (html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
+const selectHtml = (html.match(/<select class="scn-select"[\s\S]*?<\/select>/) || [''])[0];
+if (hasScn) {
+  const options = [...selectHtml.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+  if (!options.length || options[0][0] !== '' || options[0][1] !== 'すべて') problems.push('選択: シナリオの選択の先頭が「すべて」でない');
+  if (options.slice(1).map((o) => o[0]).sort().join(',') !== scnIds.slice().sort().join(',')) problems.push('選択: シナリオの選択の項目が、テストケースが持つシナリオの ID(' + scnIds.join('、') + ')と違う');
+  for (const [v, label] of options.slice(1)) if (!label.startsWith(v)) problems.push('選択: 項目「' + label + '」が、ID「' + v + '」で始まらない');
+  const m = bandHtml.match(/テストベース: ([^(<]*)\(シナリオ (\d+) 件\)/);
+  if (!m || m[1] !== doc.シナリオのファイル) problems.push('帯: 上の帯に「テストベース: ' + doc.シナリオのファイル + '(シナリオ <件数> 件)」がない');
+  else {
+    let want = scnIds.length;
+    try { const S0 = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), doc.シナリオのファイル), 'utf8')); if (Array.isArray(S0.シナリオ)) want = S0.シナリオ.length; } catch (e) { /* シナリオの JSON がないときは、テストケースが持つシナリオの数で比べる */ }
+    if (+m[2] !== want) problems.push('帯: 上の帯のシナリオが ' + m[2] + ' 件で、' + want + ' 件でない');
   }
+  if (!bandHtml.includes('<a class="sb-link scn-link" href="シナリオ-' + stage + '.html">シナリオの HTML を開く</a>')) problems.push('リンク: 上の帯に、シナリオ-' + stage + '.html を開くリンク「シナリオの HTML を開く」がない');
+} else {
+  if (selectHtml) problems.push('選択: シナリオのファイルを持たない JSON の HTML に、シナリオの選択がある');
+  if (bandHtml.includes('テストベース: ') || bandHtml.includes('シナリオの HTML を開く')) problems.push('帯: シナリオのファイルを持たない JSON の HTML の帯に、シナリオの文かリンクがある');
 }
+if (/class="sw[ "]|data-s="/.test(html)) problems.push('切り替え: サイドバーに、単体・結合・総合の切り替えがある');
 const frowN = (html.match(/<details class="frow"/g) || []).length;
 if (frowN !== S.テストベースへの指摘.length) problems.push('件数: 指摘が ' + frowN + ' 件で、JSON の ' + S.テストベースへの指摘.length + ' 件でない');
 for (const f of S.テストベースへの指摘) if (!html.includes('id="指摘-' + f.番号 + '"')) problems.push('件数: 指摘-' + f.番号 + ' の表示がない');
@@ -205,6 +213,13 @@ if (!pw) {
       if (n !== want) problems.push('絞り込み: ' + w + 'px で「' + f + '」を押すと ' + n + ' 行が出て、件数の ' + want + ' 行でない');
     }
     await page.evaluate(() => document.querySelector('.filters .fbtn[data-f="すべて"]').click());
+    if (hasScn) {
+      for (const id of scnIds.concat([''])) {
+        const n = await within(w + 'px でシナリオ「' + (id || 'すべて') + '」に絞る', page.evaluate((id) => { const s = document.querySelector('.scn-select'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); return [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length; }, id));
+        const want = id ? cases.filter((c) => c.シナリオ === id).length : total;
+        if (n !== want) problems.push('絞り込み: ' + w + 'px でシナリオ「' + (id || 'すべて') + '」を選ぶと ' + n + ' 行が出て、' + want + ' 行でない');
+      }
+    }
     // テストケースを 1 件ずつ、# の URL から直に開く
     for (const c of cases) {
       await within(w + 'px で ' + c.ID + ' を開く', page.evaluate((id) => { location.hash = id; }, c.ID));

@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>受注の業務フロー ほか 1 本のシナリオ(結合)</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+
+*{box-sizing:border-box}
+.layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
+.tocbtn{display:none}.sidebody{display:flex;flex-direction:column;min-height:100%}
+.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h3);line-height:var(--so-leading-h3);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.ssub{display:flex;flex-wrap:wrap;gap:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-xs) var(--so-space-sm) var(--so-space-md)}
+.spill{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap;border:1px solid var(--so-line);border-radius:var(--so-radius-full);padding:0 var(--so-space-sm)}
+.grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;margin-top:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) var(--so-space-md) var(--so-space-xs);font-weight:var(--so-weight-h1)}
+.item{position:relative;display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md) var(--so-space-sm) calc(var(--so-space-md) - 3px);border-left:3px solid transparent;border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0;color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0;text-wrap:pretty}.item:not(.on):hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);border-left-color:var(--so-accent);color:var(--so-accent);font-weight:var(--so-weight-h1)}
+.item .cnt{flex:none;font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.on .cnt{font-weight:var(--so-weight-body)}.item .cnt.warn{color:var(--so-fix)}.item.quiet:not(.on){color:var(--so-sub)}
+.sfoot{margin-top:auto;padding-top:var(--so-space-sm);border-top:1px solid var(--so-line-row);display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-sm)}.sfoot .item{flex:none}
+.page{max-width:1120px;width:100%;margin:0;padding:var(--so-space-2xl) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) var(--so-space-3xl);overflow-wrap:break-word;display:flex;flex-direction:column;gap:var(--so-space-lg)}
+.view{display:flex;flex-direction:column;gap:var(--so-space-lg)}.view[hidden]{display:none}
+h1{margin:0}h2{margin:0 0 var(--so-space-sm)}h3{margin:var(--so-space-md) 0 var(--so-space-sm)}
+.sec>h3:first-child,.sec>.crumb+h1{margin-top:0}
+.crumb{font-size:var(--so-text-caption);color:var(--so-sub)}.sec>p{margin:var(--so-space-sm) 0 0}.lead{color:var(--so-fg);font-size:var(--so-text-body)}
+.sub{color:var(--so-sub);font-size:var(--so-text-caption);line-height:var(--so-leading-caption)}.small{font-size:var(--so-text-caption)}.b{font-weight:var(--so-weight-h1);margin-bottom:var(--so-space-xs)}
+.lbl{font-size:var(--so-text-caption);line-height:var(--so-leading-caption);color:var(--so-sub);letter-spacing:.04em}
+.note{font-size:var(--so-text-caption);color:var(--so-sub)}
+.mono{font-family:var(--so-mono);font-size:var(--so-text-caption);white-space:nowrap}
+.box{padding:0}.box ol,.box ul{margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-xl);font-size:var(--so-text-menu)}
+.tmp{font-family:var(--so-mono);font-size:var(--so-text-caption);background:var(--so-accent-soft);color:var(--so-accent);border-radius:var(--so-radius-sm);padding:0 var(--so-space-xs);white-space:nowrap}
+.pill{display:inline-block;max-width:100%;font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);line-height:var(--so-leading-h3);padding:var(--so-space-2xs) var(--so-space-md);border-radius:var(--so-radius-full);border:1px solid var(--so-line);background:var(--so-th);color:var(--so-fg);white-space:nowrap}
+dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so-space-2xs) 0 0}
+.scroll{overflow-x:auto}
+.mx{width:100%;border-collapse:collapse;font-size:var(--so-text-menu);background:var(--so-surface)}
+.mx th,.mx td{border:0;border-bottom:1px solid var(--so-line-row);padding:var(--so-space-sm) var(--so-space-md);vertical-align:top;text-align:left}
+.mx thead th{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub);background:var(--so-th)}
+.mx td{min-width:5em;background:var(--so-surface)}.mx td.nw,.mx td.nw *{white-space:nowrap}.mx td.ids{min-width:8em}
+.covered{background:var(--so-accent-soft)!important}.nospec{background:var(--so-th)!important;color:var(--so-sub)}
+.miss{color:var(--so-fix);font-weight:var(--so-weight-h3)}.num-r{text-align:right;white-space:nowrap}
+.num{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.num small{font-size:var(--so-text-menu);font-weight:var(--so-weight-body);color:var(--so-sub)}.gone{color:var(--so-fg)}.new{color:var(--so-fix)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:hidden;margin-top:var(--so-space-md)}.kpi{box-shadow:-1px -1px 0 0 var(--so-line-row);padding:var(--so-space-md) var(--so-space-lg);min-width:0;display:grid;grid-template-rows:auto auto auto;align-content:start}.kpi.warn .num{color:var(--so-fix)}
+.diff{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);align-items:center;margin-top:var(--so-space-lg)}.dchip{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-xs) var(--so-space-md);font-size:var(--so-text-caption)}.dchip.gone b{color:var(--so-fg)}.dchip.new b{color:var(--so-fix)}
+.scope-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}.scope-name{margin:0;font-size:var(--so-text-h1);line-height:var(--so-leading-h1);overflow-wrap:anywhere}
+.scope-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--so-space-lg);margin:var(--so-space-lg) 0 0}.scope-fields dd{overflow-wrap:anywhere}.path-line{display:block}
+.scope-range{border-top:1px solid var(--so-line-row);margin-top:var(--so-space-lg);padding-top:var(--so-space-md)}.scope-range p{margin:var(--so-space-xs) 0 0}
+.scopebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md);padding:var(--so-space-md) var(--so-space-lg)}.sb-files{min-width:0;overflow-wrap:anywhere;color:var(--so-sub);font-size:var(--so-text-caption)}.sb-next{margin-left:auto;font-size:var(--so-text-caption);color:var(--so-sub);overflow-wrap:anywhere}
+.rec{display:grid;gap:var(--so-space-md);margin:var(--so-space-md) 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:var(--so-space-md)}.baselist{margin:0;padding-left:var(--so-space-lg);max-height:24em;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}
+.msec{display:grid;gap:var(--so-space-md);margin:0}.more>summary{cursor:pointer;font-size:var(--so-text-menu)}.more[open]>summary{margin-bottom:var(--so-space-md)}
+.path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:var(--so-mono);font-size:var(--so-text-caption)}.pbase{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.dash::after{content:'–';color:var(--so-line)}
+.cards-head{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-md);align-items:baseline;margin-bottom:var(--so-space-sm)}.cards-head h2{margin:0}
+.scn-row{cursor:pointer}.scn-row:hover td{background:var(--so-accent-soft)}.scn-row[aria-expanded="true"] td{background:var(--so-accent-soft)}.scn-row:focus-visible{outline:2px solid var(--so-accent);outline-offset:-2px}
+.scn-flow>td{padding:0;background:var(--so-th)}.scn-flow[hidden]{display:none}
+.flowcard{padding:var(--so-space-lg) var(--so-space-xl);background:var(--so-th);display:flex;flex-direction:column;gap:var(--so-space-md)}
+.fc-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}
+.fc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-lg)}.fc-grid dd,.fc-meta dd{overflow-wrap:anywhere}
+.steps2{margin:0;padding:0;list-style:none;display:grid;gap:var(--so-space-xs)}.steps2 li{display:grid;grid-template-columns:2em auto minmax(0,1fr);gap:var(--so-space-md);align-items:baseline;padding:var(--so-space-xs) 0;border-top:1px solid var(--so-line-row)}.stn{font-family:var(--so-mono);font-size:var(--so-text-caption);color:var(--so-sub);text-align:right}.stx{overflow-wrap:anywhere}
+.fc-meta{display:grid;gap:var(--so-space-sm);margin:0}.src{display:block;font-size:var(--so-text-caption)}
+details.tmore>summary{padding:var(--so-space-sm) var(--so-space-xs);cursor:pointer;color:var(--so-accent);font-size:var(--so-text-menu)}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}
+.flist{margin-top:var(--so-space-md)}
+.fhead,details.frow>summary{display:grid;grid-template-columns:5.5em 4em minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr);gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-lg);align-items:baseline}
+.fhead{background:var(--so-th);font-size:var(--so-text-caption);color:var(--so-sub)}details.frow{border-top:1px solid var(--so-line-row)}details.frow>summary{cursor:pointer;list-style:none;font-size:var(--so-text-menu)}details.frow>summary::-webkit-details-marker{display:none}
+.fplace,.fprob,.fask{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fplace{color:var(--so-sub);font-size:var(--so-text-caption)}details.frow[open]>summary .fprob{white-space:normal}
+.fbody{margin:0;padding:var(--so-space-sm) var(--so-space-lg) var(--so-space-md);display:grid;gap:var(--so-space-sm);font-size:var(--so-text-menu);background:var(--so-th)}
+details.frow:target{outline:2px solid var(--so-accent)}
+.kind{justify-self:start;font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}
+.k-欠落{background:var(--so-th);color:var(--so-fg)}.k-矛盾{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.k-曖昧{background:var(--so-accent-soft);border-color:var(--so-accent-soft);color:var(--so-accent)}
+.hk{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}.hk-range{background:var(--so-th);color:var(--so-fg)}.hk-ref{background:var(--so-th);border-color:var(--so-th);color:var(--so-sub)}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
+
+</style></head><body>
+<div class="layout">
+<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">シナリオ</div><div class="sname" title="受注の業務フロー ほか 1 本">受注の業務フロー ほか 1 本</div><div class="ssub"><span class="spill">結合</span><span class="spill">1 回目</span></div><a class="item top" href="#state" data-v="state"><span>今回の状態</span></a><a class="item" href="#scn" data-v="scn"><span>シナリオ</span><span class="cnt">5</span></a><a class="item" href="#cover" data-v="cover"><span>網羅の表</span><span class="cnt">10</span></a><div class="grp">シナリオの補足</div><a class="item" href="#tmp" data-v="tmp"><span>仮に決めた点</span><span class="cnt">2</span></a><a class="item" href="#gaps" data-v="gaps"><span>足りない箇所</span><span class="cnt">1</span></a><a class="item" href="#findings" data-v="findings"><span>業務の資料への指摘</span><span class="cnt warn">1</span></a><a class="item" href="#read" data-v="read"><span>読んだ範囲</span><span class="cnt">2</span></a><div class="sfoot"><a class="item quiet" href="#record" data-v="record"><span>記録</span></a><a class="item quiet" href="#guide" data-v="guide"><span>読み方</span></a></div></div></nav>
+<main class="page">
+<div class="sec so-card scopebar" data-scope="band"><b class="sb-name">受注の業務フロー ほか 1 本</b><span class="pill">結合のシナリオ</span><span class="sb-files">業務の資料: 受注の業務フロー.md、受注の状態の移り変わり.md</span><span class="sb-next">テストケース: テスト仕様書-結合.html(次に作る)</span></div>
+<section class="view" id="state" hidden><div class="sec so-card scope" data-scope="card"><div class="scope-head"><span class="lbl">このシナリオの範囲</span><h2 class="scope-name">受注の業務フロー ほか 1 本</h2><span class="pill">結合のシナリオ</span></div><dl class="scope-fields"><div><dt>業務の資料</dt><dd><span class="path-line">受注の業務フロー.md</span><span class="path-line">受注の状態の移り変わり.md</span></dd></div><div><dt>回</dt><dd>1 回目</dd></div><div><dt>次に作るもの</dt><dd>テストケース: テスト仕様書-結合.html</dd></div></dl><div class="scope-range"><div class="lbl">確かめる範囲</div><p>受注の業務フローの、始まりの画面ごとの業務の流れ(受注登録、承認と差戻しと出荷指示、取消)の中の移るところを通すシナリオを作る。</p></div></div><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>今回の状態</h1><p class="lead">業務の資料への指摘が 1 件、確かめる相手のいる仮に決めた点が 2 件残っている。業務の資料を直して、もう一度流す。</p><div class="kpis"><div class="kpi"><div class="lbl">シナリオ</div><div class="num">5 <small>件</small></div><div class="sub">主要 2・例外 3</div></div><div class="kpi warn"><div class="lbl">網羅</div><div class="num">10 <small>件</small></div><div class="sub">確かめている 9・確かめていない 1</div></div><div class="kpi warn"><div class="lbl">仮に決めた点</div><div class="num">2 <small>件</small></div><div class="sub">確かめる相手に聞く</div></div><div class="kpi warn"><div class="lbl">業務の資料への指摘</div><div class="num">1 <small>件</small></div><div class="sub">欠落 1・矛盾 0・曖昧 0</div></div></div><p class="sub">前の回との差: なし(この工程の 1 回目)</p><p class="small">前の回はない。調べた候補は、すべての候補。これまでに振った最大の番号は、シナリオ 5、仮 2(次の回の新しいシナリオと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。</p><p class="note">終わりの条件は 2 つ。1: 業務の資料への指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しない)。2: 確かめる相手のいる仮に決めた点が 0 件。この画面は、テストケースを作ってよいかを判定しない。</p></div></section>
+<section class="view" id="scn" hidden><div class="sec so-card"><div class="cards-head"><h2>シナリオ</h2><span class="sub">5 件(主要 2、例外 3)。1 件を押すと、流れが開く。</span></div><div class="scroll"><table class="mx scn"><thead><tr><th>ID</th><th>名前</th><th>種類</th><th>担い手</th><th>段</th><th>仮</th></tr></thead><tbody><tr class="scn-row" data-sc="SC-001" id="sc-001" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-SC-001"><td class="nw mono">SC-001</td><td>受注登録で承認待ちの受注ができる</td><td class="nw">主要</td><td>受注担当者</td><td class="num-r">2</td><td class="nw"><span class="dash"></span></td></tr><tr class="scn-flow" id="flow-SC-001" hidden><td colspan="6"><div class="flowcard"><div class="fc-head"><span class="mono">SC-001</span><b>受注登録で承認待ちの受注ができる</b><span class="pill">主要</span></div><div class="fc-grid"><dl><dt>始まりの状態</dt><dd>受注がまだない</dd></dl><dl><dt>期待する業務の結果</dt><dd>受注の状態が「承認待ち」になる。</dd></dl></div><ol class="steps2"><li><span class="stn">1</span><span class="pill">画面</span><span class="stx">受注登録の画面</span></li><li><span class="stn">2</span><span class="pill">処理</span><span class="stx">受注登録 API</span></li></ol><dl class="fc-meta"><div><dt>担い手</dt><dd>受注担当者</dd></div><div><dt>出典</dt><dd><span class="src">受注の業務フロー.md 5 行</span></dd></div></dl></div></td></tr><tr class="scn-row" data-sc="SC-002" id="sc-002" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-SC-002"><td class="nw mono">SC-002</td><td>上長の承認から出荷指示まで</td><td class="nw">主要</td><td>上長</td><td class="num-r">4</td><td class="nw"><span class="dash"></span></td></tr><tr class="scn-flow" id="flow-SC-002" hidden><td colspan="6"><div class="flowcard"><div class="fc-head"><span class="mono">SC-002</span><b>上長の承認から出荷指示まで</b><span class="pill">主要</span></div><div class="fc-grid"><dl><dt>始まりの状態</dt><dd>受注の状態が「承認待ち」</dd></dl><dl><dt>期待する業務の結果</dt><dd>受注の状態が「承認済み」を経て「出荷済み」になり、倉庫システムへ出荷指示メールが届く。</dd></dl></div><ol class="steps2"><li><span class="stn">1</span><span class="pill">画面</span><span class="stx">承認の画面</span></li><li><span class="stn">2</span><span class="pill">処理</span><span class="stx">承認処理</span></li><li><span class="stn">3</span><span class="pill">処理</span><span class="stx">出荷指示の処理</span></li><li><span class="stn">4</span><span class="pill">外部</span><span class="stx">倉庫システムへの出荷指示メール</span></li></ol><dl class="fc-meta"><div><dt>担い手</dt><dd>上長</dd></div><div><dt>出典</dt><dd><span class="src">受注の業務フロー.md 6-7 行</span><span class="src">受注の状態の移り変わり.md 11-13 行</span></dd></div></dl></div></td></tr><tr class="scn-row" data-sc="SC-003" id="sc-003" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-SC-003"><td class="nw mono">SC-003</td><td>上長の差戻し</td><td class="nw">例外</td><td>上長</td><td class="num-r">3</td><td class="nw"><span class="tmp">仮-1</span></td></tr><tr class="scn-flow" id="flow-SC-003" hidden><td colspan="6"><div class="flowcard"><div class="fc-head"><span class="mono">SC-003</span><b>上長の差戻し</b><span class="pill">例外</span></div><div class="fc-grid"><dl><dt>始まりの状態</dt><dd>受注の状態が「承認待ち」</dd></dl><dl><dt>期待する業務の結果</dt><dd>受注の状態が「差戻し」になる。差戻しを知らせる相手は<span class="tmp">仮-1</span>。</dd></dl></div><ol class="steps2"><li><span class="stn">1</span><span class="pill">画面</span><span class="stx">承認の画面</span></li><li><span class="stn">2</span><span class="pill">処理</span><span class="stx">差戻し</span></li><li><span class="stn">3</span><span class="pill">画面</span><span class="stx">差戻しのあとに開く画面(<span class="tmp">仮-1</span>)</span></li></ol><dl class="fc-meta"><div><dt>担い手</dt><dd>上長</dd></div><div><dt>出典</dt><dd><span class="src">受注の業務フロー.md 8 行</span><span class="src">受注の状態の移り変わり.md 12 行</span></dd></div></dl></div></td></tr><tr class="scn-row" data-sc="SC-004" id="sc-004" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-SC-004"><td class="nw mono">SC-004</td><td>受注の取消</td><td class="nw">例外</td><td>受注担当者</td><td class="num-r">2</td><td class="nw"><span class="dash"></span></td></tr><tr class="scn-flow" id="flow-SC-004" hidden><td colspan="6"><div class="flowcard"><div class="fc-head"><span class="mono">SC-004</span><b>受注の取消</b><span class="pill">例外</span></div><div class="fc-grid"><dl><dt>始まりの状態</dt><dd>受注の状態が「承認待ち」か「承認済み」</dd></dl><dl><dt>期待する業務の結果</dt><dd>受注の状態が「取消」になる。</dd></dl></div><ol class="steps2"><li><span class="stn">1</span><span class="pill">画面</span><span class="stx">受注一覧の画面</span></li><li><span class="stn">2</span><span class="pill">処理</span><span class="stx">取消 API</span></li></ol><dl class="fc-meta"><div><dt>担い手</dt><dd>受注担当者</dd></div><div><dt>出典</dt><dd><span class="src">受注の業務フロー.md 12-13 行</span><span class="src">受注の状態の移り変わり.md 14-15 行</span></dd></div></dl></div></td></tr><tr class="scn-row" data-sc="SC-005" id="sc-005" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-SC-005"><td class="nw mono">SC-005</td><td>出荷済みの受注の取消の拒否</td><td class="nw">例外</td><td>受注担当者</td><td class="num-r">3</td><td class="nw"><span class="tmp">仮-2</span></td></tr><tr class="scn-flow" id="flow-SC-005" hidden><td colspan="6"><div class="flowcard"><div class="fc-head"><span class="mono">SC-005</span><b>出荷済みの受注の取消の拒否</b><span class="pill">例外</span></div><div class="fc-grid"><dl><dt>始まりの状態</dt><dd>受注の状態が「出荷済み」</dd></dl><dl><dt>期待する業務の結果</dt><dd>受注の状態が「出荷済み」のまま変わらない。取り消せない旨の伝え方は<span class="tmp">仮-2</span>。</dd></dl></div><ol class="steps2"><li><span class="stn">1</span><span class="pill">画面</span><span class="stx">受注一覧の画面</span></li><li><span class="stn">2</span><span class="pill">処理</span><span class="stx">取消 API</span></li><li><span class="stn">3</span><span class="pill">画面</span><span class="stx">取り消せない旨を伝える表示(<span class="tmp">仮-2</span>)</span></li></ol><dl class="fc-meta"><div><dt>担い手</dt><dd>受注担当者</dd></div><div><dt>出典</dt><dd><span class="src">受注の業務フロー.md 13 行</span></dd></div></dl></div></td></tr></tbody></table></div></div></section>
+<section class="view" id="cover" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>網羅の表</h1><p class="lead">確かめるべきもの 10 件のうち、シナリオで確かめている 9 件、確かめていない 1 件。確かめていない所は、足りない箇所と指摘を持つ。</p><div class="scroll"><table class="mx"><thead><tr><th>確かめるべきもの</th><th>種類</th><th>シナリオ</th><th>網羅</th><th>確かめていない理由</th></tr></thead><tbody><tr><td>承認待ちの受注に対する上長の操作(承認か差戻し)</td><td class="nw">分かれ道</td><td class="ids"><a class="mono" href="#sc-002">SC-002</a> <a class="mono" href="#sc-003">SC-003</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>取り消せる受注か、取り消せない受注か</td><td class="nw">分かれ道</td><td class="ids"><a class="mono" href="#sc-004">SC-004</a> <a class="mono" href="#sc-005">SC-005</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>上長の差戻し</td><td class="nw">例外</td><td class="ids"><a class="mono" href="#sc-003">SC-003</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>出荷済みの受注の取消</td><td class="nw">例外</td><td class="ids"><a class="mono" href="#sc-005">SC-005</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>出荷指示メールが届かなかったとき</td><td class="nw">例外</td><td class="ids"><span class="miss">なし</span></td><td class="nw nospec">×</td><td>足りない箇所: 例外: 出荷指示メールが届かなかったとき(<a href="#指摘-1">指摘-1</a>)</td></tr><tr><td>承認待ち → 承認済み(上長が承認する)</td><td class="nw">状態の移り変わり</td><td class="ids"><a class="mono" href="#sc-002">SC-002</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>承認待ち → 差戻し(上長が差し戻す)</td><td class="nw">状態の移り変わり</td><td class="ids"><a class="mono" href="#sc-003">SC-003</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>承認済み → 出荷済み(出荷指示を送る)</td><td class="nw">状態の移り変わり</td><td class="ids"><a class="mono" href="#sc-002">SC-002</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>承認待ち → 取消(受注担当者が取り消す)</td><td class="nw">状態の移り変わり</td><td class="ids"><a class="mono" href="#sc-004">SC-004</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr><tr><td>承認済み → 取消(受注担当者が取り消す)</td><td class="nw">状態の移り変わり</td><td class="ids"><a class="mono" href="#sc-004">SC-004</a></td><td class="nw covered">○</td><td><span class="dash"></span></td></tr></tbody></table></div></div></section>
+<section class="view" id="tmp" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>仮に決めた点</h1><p class="lead">業務の資料に書かれていないので、シナリオを作るために仮に決めた点。確かめる相手に聞いて、業務の資料を直す。</p><div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>業務の資料のどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うシナリオ</th></tr></thead><tbody><tr><td class="nw"><span class="tmp">仮-1</span></td><td>受注の業務フロー.md の節 1 受注の流れ(8 行)に、差戻しのあとに開く画面と、差戻しを知らせる相手が書かれていない</td><td>差戻しのあとは受注登録の画面を開き、受注担当者へ知らせる(AI の案)</td><td>受注の業務フローの作成者</td><td class="nw">なし</td><td class="ids"><a class="mono" href="#sc-003">SC-003</a></td></tr><tr><td class="nw"><span class="tmp">仮-2</span></td><td>受注の業務フロー.md の節 2 取消の流れ(13 行)に、出荷済みの受注を取り消そうとしたときの応答と表示の文言が書かれていない</td><td>取消 API が取り消せない応答を返し、受注一覧の画面に「取り消せません」を出す(AI の案)</td><td>受注の業務フローの作成者</td><td class="nw">なし</td><td class="ids"><a class="mono" href="#sc-005">SC-005</a></td></tr></tbody></table></div></div></section>
+<section class="view" id="gaps" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>足りない箇所</h1><p class="lead">業務の資料に決まりがなく、シナリオで覆えなかった所(観点表のマス、移るところ、見つからなかった工程の単位)。</p><div class="scroll"><table class="mx"><thead><tr><th>種類</th><th>名前</th><th>業務の資料のどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody><tr><td class="nw">移るところ</td><td>例外: 出荷指示メールが届かなかったとき</td><td>受注の業務フロー.md の節 1 受注の流れ(7 行)に、出荷指示メールが届かなかったときの受注の状態と手順</td><td>受注の業務フローの作成者</td><td class="nw"><a href="#指摘-1">指摘-1</a></td></tr></tbody></table></div></div></section>
+<section class="view" id="findings" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>業務の資料への指摘</h1><p class="lead">この工程に影響のある指摘 1 件(欠落 1・矛盾 0・曖昧 0)。1 行を押すと、直し方の案と影響が開く。</p><section class="flist"><div class="fhead"><span>番号</span><span>種類</span><span>場所</span><span>何が問題か</span><span>確かめる相手</span></div><details class="frow" id="指摘-1"><summary><span class="mono">指摘-1</span><span class="kind k-欠落">欠落</span><span class="fplace">受注の業務フロー.md の節 1 受注の流れ(3〜8 行)</span><span class="fprob">「出荷指示の処理が、倉庫システムへ出荷指示メールを送り」とだけ書き、メールが届かなかったときの受注の状態と、やり直しの手順が書かれていない。</span><span class="fask">受注の業務フローの作成者</span></summary><dl class="fbody"><div><dt>場所</dt><dd>受注の業務フロー.md の節 1 受注の流れ(3〜8 行)</dd></div><div><dt>確かめる相手</dt><dd>受注の業務フローの作成者</dd></div><div><dt>何が問題か</dt><dd>「出荷指示の処理が、倉庫システムへ出荷指示メールを送り」とだけ書き、メールが届かなかったときの受注の状態と、やり直しの手順が書かれていない。</dd></div><div><dt>直し方の案</dt><dd>節 1 に、「出荷指示メールが届かなかったときは、受注の状態を承認済みのままにし、受注担当者が手でやり直す」の形で、届かなかったときの状態とやり直しの手順を書き加える。</dd></div><div><dt>影響</dt><dd>出荷指示メールが届かなかったときの業務の流れを、シナリオにできなかった。</dd></div></dl><details class="more"><summary>詳しい記録</summary><code class="so-code">scripts/tests/受注の見本/業務の資料/受注の業務フロー.md:3</code></details></details></section></div></section>
+<section class="view" id="read" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>読んだ範囲</h1><p class="lead">業務の資料の 2 ファイルのうち、業務の流れの見出しだけを読んだ。読んだ候補 3 件、見出し 5 個(範囲 3、参照 2)。</p><h3>読んだファイル</h3><div class="scroll"><table class="mx"><thead><tr><th>業務の資料のファイル</th><th>行の数</th><th>読んだ行の範囲</th></tr></thead><tbody><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の業務フロー.md"><span class="pbase">受注の業務フロー.md</span></span></td><td class="num-r">17</td><td>3〜13 行(流れの見出しだけ)</td></tr><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md"><span class="pbase">受注の状態の移り変わり.md</span></span></td><td class="num-r">15</td><td>7〜15 行(流れの見出しだけ)</td></tr></tbody></table></div><h3>読んだ候補</h3><div class="scroll"><table class="mx"><thead><tr><th>候補</th><th>書かれている所</th><th>中身の濃さ</th><th>扱い</th></tr></thead><tbody><tr><td>業務：受注登録の流れ(画面：受注登録の画面→処理：受注登録 API)</td><td><div>受注の業務フロー.md(1 受注の流れ、5)</div></td><td class="nw">決まりまで書かれている</td><td>テストケースにした</td></tr><tr><td>業務：承認の流れ(画面：承認の画面→処理：承認処理→処理：出荷指示の処理→外部：出荷指示メールか処理：差戻し)</td><td><div>受注の業務フロー.md(1 受注の流れ、6-8)</div></td><td class="nw">一部だけ</td><td>テストケースにした</td></tr><tr><td>業務：取消の流れ(画面：受注一覧の画面→処理：取消 API)</td><td><div>受注の業務フロー.md(2 取消の流れ、12-13)</div></td><td class="nw">一部だけ</td><td>テストケースにした</td></tr></tbody></table></div><h3>見出しの分け方</h3><div class="scroll"><table class="mx"><thead><tr><th>業務の資料のファイル</th><th>見出し</th><th>分け方</th><th>決め手になった文</th><th>指摘</th></tr></thead><tbody><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の業務フロー.md"><span class="pbase">受注の業務フロー.md</span></span></td><td>受注の業務フロー</td><td class="nw"><span class="hk hk-ref">参照</span></td><td>題名だけの見出しで、流れの語を持つが、本文に流れを書いていない</td><td class="nw">なし</td></tr><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の業務フロー.md"><span class="pbase">受注の業務フロー.md</span></span></td><td>1 受注の流れ</td><td class="nw"><span class="hk hk-range">範囲</span></td><td>見出しの名前に「流れ」があり、本文に画面の操作と状態の変わり方を書いている</td><td class="nw">なし</td></tr><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の業務フロー.md"><span class="pbase">受注の業務フロー.md</span></span></td><td>2 取消の流れ</td><td class="nw"><span class="hk hk-range">範囲</span></td><td>見出しの名前に「流れ」があり、本文に画面の操作と状態の変わり方を書いている</td><td class="nw">なし</td></tr><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の業務フロー.md"><span class="pbase">受注の業務フロー.md</span></span></td><td>3 変更履歴</td><td class="nw"><span class="hk hk-ref">参照</span></td><td>変更履歴で、今の流れを書いていない</td><td class="nw">なし</td></tr><tr><td><span class="path" title="scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md"><span class="pbase">受注の状態の移り変わり.md</span></span></td><td>2 移り変わりの表</td><td class="nw"><span class="hk hk-range">範囲</span></td><td>見出しの名前に「移り変わり」があり、状態の移り変わりを表で書いている</td><td class="nw">なし</td></tr></tbody></table></div></div></section>
+<section class="view" id="record" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>記録</h1><p class="lead">この画面の元にしたシナリオの JSON の、確かめる範囲と回。</p><dl class="rec"><div><dt>確かめる範囲</dt><dd>受注の業務フローの、始まりの画面ごとの業務の流れ(受注登録、承認と差戻しと出荷指示、取消)の中の移るところを通すシナリオを作る。</dd></div><div><dt>回</dt><dd>1 回目</dd></div><div><dt>前の回のシナリオの JSON</dt><dd>なし</dd></div><div><dt>業務の資料のファイルの数</dt><dd>2 ファイル</dd></div></dl><details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>業務の資料</dt><dd><ul class="baselist"><li>scripts/tests/受注の見本/業務の資料/受注の業務フロー.md</li><li>scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md</li></ul></dd></div></dl></details></div></section>
+<section class="view" id="guide" hidden><div class="sec so-card"><div class="crumb">結合のシナリオ</div><h1>読み方</h1><p class="lead">確認する人の読み方と、画面の印と語の意味。</p><div class="box"><div class="b">確認する人(くり返しの間)</div><ol><li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「シナリオ」で、1 件を押して、流れと、始まりの状態と、期待する業務の結果が、業務の資料のとおりかを見る。</li><li>「網羅の表」で、確かめていない所と、その指摘を見る。</li><li>業務の資料の誤りは、業務の資料を直す。AI の作り方の誤りは、チャットで伝える。直したら、スキルを流し直す。</li><li>承認したシナリオから、テストケースを作る(テスト仕様書-結合.html ができる)。</li></ol></div><dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>業務の資料に書かれていないので、仮に決めた点。中身と確かめる相手は、「仮に決めた点」にある。</dd></div><div><dt>欠落・矛盾・曖昧</dt><dd>欠落: 業務の資料に書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div><div><dt>画面、処理、外部</dt><dd>シナリオの流れの段の種類。画面は人が見る画面、処理は API とバッチと機能、外部はメールと通知と他のシステム。</dd></div></dl></div></section>
+</main></div>
+<script id="summary" type="application/json">{"stage":"結合","scenarios":5,"main":2,"exception":3,"sections":{"網羅":10,"仮に決めた点":2,"足りない箇所":1,"業務の資料への指摘":1,"読んだ範囲-ファイル":2,"読んだ範囲-候補":3,"見出しの分け方":5},"ids":["SC-001","SC-002","SC-003","SC-004","SC-005"],"steps":[2,4,3,2,3],"pages":["state","scn","cover","tmp","gaps","findings","read","record","guide"]}</script>
+<script id="data" type="application/json">{"工程":"結合","業務の資料":["scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md"],"確かめる範囲":"受注の業務フローの、始まりの画面ごとの業務の流れ(受注登録、承認と差戻しと出荷指示、取消)の中の移るところを通すシナリオを作る。","シナリオ":[{"ID":"SC-001","名前":"受注登録で承認待ちの受注ができる","種類":"主要","担い手":"受注担当者","流れ":[{"種類":"画面","名前":"受注登録の画面"},{"種類":"処理","名前":"受注登録 API"}],"始まりの状態":"受注がまだない","期待する業務の結果":"受注の状態が「承認待ち」になる。","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"1 受注の流れ","行の範囲":"5"}],"仮の番号":[]},{"ID":"SC-002","名前":"上長の承認から出荷指示まで","種類":"主要","担い手":"上長","流れ":[{"種類":"画面","名前":"承認の画面"},{"種類":"処理","名前":"承認処理"},{"種類":"処理","名前":"出荷指示の処理"},{"種類":"外部","名前":"倉庫システムへの出荷指示メール"}],"始まりの状態":"受注の状態が「承認待ち」","期待する業務の結果":"受注の状態が「承認済み」を経て「出荷済み」になり、倉庫システムへ出荷指示メールが届く。","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"1 受注の流れ","行の範囲":"6-7"},{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md","見出し":"2 移り変わりの表","行の範囲":"11-13"}],"仮の番号":[]},{"ID":"SC-003","名前":"上長の差戻し","種類":"例外","担い手":"上長","流れ":[{"種類":"画面","名前":"承認の画面"},{"種類":"処理","名前":"差戻し"},{"種類":"画面","名前":"差戻しのあとに開く画面(仮-1)"}],"始まりの状態":"受注の状態が「承認待ち」","期待する業務の結果":"受注の状態が「差戻し」になる。差戻しを知らせる相手は仮-1。","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"1 受注の流れ","行の範囲":"8"},{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md","見出し":"2 移り変わりの表","行の範囲":"12"}],"仮の番号":[1]},{"ID":"SC-004","名前":"受注の取消","種類":"例外","担い手":"受注担当者","流れ":[{"種類":"画面","名前":"受注一覧の画面"},{"種類":"処理","名前":"取消 API"}],"始まりの状態":"受注の状態が「承認待ち」か「承認済み」","期待する業務の結果":"受注の状態が「取消」になる。","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"2 取消の流れ","行の範囲":"12-13"},{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md","見出し":"2 移り変わりの表","行の範囲":"14-15"}],"仮の番号":[]},{"ID":"SC-005","名前":"出荷済みの受注の取消の拒否","種類":"例外","担い手":"受注担当者","流れ":[{"種類":"画面","名前":"受注一覧の画面"},{"種類":"処理","名前":"取消 API"},{"種類":"画面","名前":"取り消せない旨を伝える表示(仮-2)"}],"始まりの状態":"受注の状態が「出荷済み」","期待する業務の結果":"受注の状態が「出荷済み」のまま変わらない。取り消せない旨の伝え方は仮-2。","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"2 取消の流れ","行の範囲":"13"}],"仮の番号":[2]}],"節":{"今回の状態":{"回":"1 回目","前の回":"なし","調べた候補":"すべての候補","消えた指摘":[],"増えた指摘":["指摘-1"],"残った指摘":[],"仮に決めた点の件数":{"前の回":null,"今回":2},"この工程に影響のある指摘":["指摘-1"],"追加したシナリオ":["SC-001","SC-002","SC-003","SC-004","SC-005"],"消したシナリオ":[],"これまでに振った最大の番号":{"SC":5,"仮":2}},"網羅":[{"確かめるべきもの":"承認待ちの受注に対する上長の操作(承認か差戻し)","種類":"分かれ道","シナリオ":["SC-002","SC-003"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"取り消せる受注か、取り消せない受注か","種類":"分かれ道","シナリオ":["SC-004","SC-005"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"上長の差戻し","種類":"例外","シナリオ":["SC-003"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"出荷済みの受注の取消","種類":"例外","シナリオ":["SC-005"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"出荷指示メールが届かなかったとき","種類":"例外","シナリオ":[],"網羅":"×","確かめていない理由":"足りない箇所: 例外: 出荷指示メールが届かなかったとき(指摘-1)"},{"確かめるべきもの":"承認待ち → 承認済み(上長が承認する)","種類":"状態の移り変わり","シナリオ":["SC-002"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"承認待ち → 差戻し(上長が差し戻す)","種類":"状態の移り変わり","シナリオ":["SC-003"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"承認済み → 出荷済み(出荷指示を送る)","種類":"状態の移り変わり","シナリオ":["SC-002"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"承認待ち → 取消(受注担当者が取り消す)","種類":"状態の移り変わり","シナリオ":["SC-004"],"網羅":"○","確かめていない理由":""},{"確かめるべきもの":"承認済み → 取消(受注担当者が取り消す)","種類":"状態の移り変わり","シナリオ":["SC-004"],"網羅":"○","確かめていない理由":""}],"仮に決めた点":[{"番号":1,"テストベースのどこが読めなかったか":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md の節 1 受注の流れ(8 行)に、差戻しのあとに開く画面と、差戻しを知らせる相手が書かれていない","仮に決めた中身":"差戻しのあとは受注登録の画面を開き、受注担当者へ知らせる(AI の案)","確かめる相手":"受注の業務フローの作成者","指摘":""},{"番号":2,"テストベースのどこが読めなかったか":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md の節 2 取消の流れ(13 行)に、出荷済みの受注を取り消そうとしたときの応答と表示の文言が書かれていない","仮に決めた中身":"取消 API が取り消せない応答を返し、受注一覧の画面に「取り消せません」を出す(AI の案)","確かめる相手":"受注の業務フローの作成者","指摘":""}],"足りない箇所":[{"種類":"移るところ","名前":"例外: 出荷指示メールが届かなかったとき","テストベースのどこに書かれていなかったか":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md の節 1 受注の流れ(7 行)に、出荷指示メールが届かなかったときの受注の状態と手順","確かめる相手":"受注の業務フローの作成者","指摘":"指摘-1"}],"読んだ範囲":{"ファイル":[{"テストベースのファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","行の数":17,"読んだ行の範囲":"3〜13 行(流れの見出しだけ)"},{"テストベースのファイル":"scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md","行の数":15,"読んだ行の範囲":"7〜15 行(流れの見出しだけ)"}],"候補":[{"番号":1,"名前":"業務：受注登録の流れ(画面：受注登録の画面→処理：受注登録 API)","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"1 受注の流れ","行の範囲":"5"}],"中身の濃さ":"決まりまで書かれている","扱い":"テストケースにした"},{"番号":2,"名前":"業務：承認の流れ(画面：承認の画面→処理：承認処理→処理：出荷指示の処理→外部：出荷指示メールか処理：差戻し)","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"1 受注の流れ","行の範囲":"6-8"}],"中身の濃さ":"一部だけ","扱い":"テストケースにした"},{"番号":3,"名前":"業務：取消の流れ(画面：受注一覧の画面→処理：取消 API)","出典":[{"ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"2 取消の流れ","行の範囲":"12-13"}],"中身の濃さ":"一部だけ","扱い":"テストケースにした"}],"見出しの分け方":[{"指摘":"","ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"受注の業務フロー","分け方":"参照","決め手になった文":"題名だけの見出しで、流れの語を持つが、本文に流れを書いていない"},{"指摘":"","ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"1 受注の流れ","分け方":"範囲","決め手になった文":"見出しの名前に「流れ」があり、本文に画面の操作と状態の変わり方を書いている"},{"指摘":"","ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"2 取消の流れ","分け方":"範囲","決め手になった文":"見出しの名前に「流れ」があり、本文に画面の操作と状態の変わり方を書いている"},{"指摘":"","ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","見出し":"3 変更履歴","分け方":"参照","決め手になった文":"変更履歴で、今の流れを書いていない"},{"指摘":"","ファイル":"scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md","見出し":"2 移り変わりの表","分け方":"範囲","決め手になった文":"見出しの名前に「移り変わり」があり、状態の移り変わりを表で書いている"}]},"業務の資料への指摘":[{"番号":1,"種類":"欠落","場所":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md の節 1 受注の流れ(3〜8 行)","ファイル":"scripts/tests/受注の見本/業務の資料/受注の業務フロー.md","行":3,"問題":"「出荷指示の処理が、倉庫システムへ出荷指示メールを送り」とだけ書き、メールが届かなかったときの受注の状態と、やり直しの手順が書かれていない。","直し方の案":"節 1 に、「出荷指示メールが届かなかったときは、受注の状態を承認済みのままにし、受注担当者が手でやり直す」の形で、届かなかったときの状態とやり直しの手順を書き加える。","確かめる相手":"受注の業務フローの作成者","影響":"出荷指示メールが届かなかったときの業務の流れを、シナリオにできなかった。"}]}}</script>
+<script>
+var VIEWS=['state','scn','cover','tmp','gaps','findings','read','record','guide'];
+function rows(){return Array.prototype.slice.call(document.querySelectorAll('.scn-row'));}
+function setOpen(row,open){
+ var f=document.getElementById('flow-'+row.dataset.sc);if(!f)return;
+ row.setAttribute('aria-expanded',String(open));f.hidden=!open;
+}
+function toggle(row){setOpen(row,row.getAttribute('aria-expanded')!=='true');}
+function show(){
+ var h=decodeURIComponent(location.hash.slice(1)),v='scn',target=null,m;
+ if(VIEWS.indexOf(h)>=0)v=h;
+ else if(/^sc-\d+$/i.test(h)){v='scn';target=h.toUpperCase();}
+ else if(/^指摘-\d+$/.test(h)){v='findings';target=h;}
+ document.querySelectorAll('.view').forEach(function(e){e.hidden=e.id!==v;});
+ document.querySelectorAll('.side .item').forEach(function(a){var on=a.dataset.v===v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){setOpen(r,true);r.scrollIntoView();}}
+ else if(v==='findings'&&target){var d=document.getElementById(target);if(d){d.open=true;d.scrollIntoView();}}
+ else window.scrollTo(0,0);
+ var side=document.querySelector('.side');side.classList.remove('open');var b=side.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');
+}
+document.addEventListener('click',function(e){
+ if(!e.target.closest)return;
+ var b=e.target.closest('.tocbtn');if(b){var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');return;}
+ var r=e.target.closest('.scn-row');if(r&&!e.target.closest('a')){toggle(r);}
+});
+document.addEventListener('keydown',function(e){
+ var r=e.target.closest&&e.target.closest('.scn-row');
+ if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(r);}
+});
+(function(){var f=rows()[0];if(f&&!location.hash)setOpen(f,true);})();
+window.addEventListener('hashchange',show);show();
+</script></body></html>

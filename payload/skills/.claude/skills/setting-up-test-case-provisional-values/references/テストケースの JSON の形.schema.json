@@ -35,110 +35,9 @@
       "type": "string",
       "pattern": "^[\\s\\S]*$"
     },
-    "シナリオ": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "ID",
-          "名前",
-          "種類",
-          "担い手",
-          "流れ",
-          "始まりの状態",
-          "期待する業務の結果",
-          "出典",
-          "仮の番号"
-        ],
-        "properties": {
-          "ID": {
-            "type": "string",
-            "pattern": "^SC-[0-9]+$"
-          },
-          "名前": {
-            "type": "string",
-            "minLength": 1
-          },
-          "種類": {
-            "enum": [
-              "主要",
-              "例外"
-            ]
-          },
-          "担い手": {
-            "type": "string",
-            "minLength": 1
-          },
-          "流れ": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "種類",
-                "名前"
-              ],
-              "properties": {
-                "種類": {
-                  "enum": [
-                    "画面",
-                    "処理",
-                    "外部"
-                  ]
-                },
-                "名前": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
-            }
-          },
-          "始まりの状態": {
-            "type": "string",
-            "minLength": 1
-          },
-          "期待する業務の結果": {
-            "type": "string",
-            "minLength": 1
-          },
-          "出典": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "ファイル",
-                "見出し",
-                "行の範囲"
-              ],
-              "properties": {
-                "ファイル": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "見出し": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "行の範囲": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
-            }
-          },
-          "仮の番号": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        }
-      }
+    "シナリオのファイル": {
+      "type": "string",
+      "minLength": 1
     },
     "テストケース": {
       "type": "array",
@@ -789,25 +688,7 @@
                 "仮": {
                   "type": "integer",
                   "minimum": 0
-                },
-                "SC": {
-                  "type": "integer",
-                  "minimum": 0
                 }
-              }
-            },
-            "追加したシナリオ": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^SC-[0-9]+$"
-              }
-            },
-            "消したシナリオ": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^SC-[0-9]+$"
               }
             }
           }
@@ -841,9 +722,7 @@
                   "業務の流れ(例外業務)",
                   "移るところ",
                   "テスト観点",
-                  "工程の単位",
-                  "分かれ道",
-                  "例外"
+                  "工程の単位"
                 ]
               },
               "テストケース": {
@@ -851,13 +730,6 @@
                 "items": {
                   "type": "string",
                   "pattern": "^TC-[0-9]+$"
-                }
-              },
-              "シナリオ": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^SC-[0-9]+$"
                 }
               },
               "網羅": {
