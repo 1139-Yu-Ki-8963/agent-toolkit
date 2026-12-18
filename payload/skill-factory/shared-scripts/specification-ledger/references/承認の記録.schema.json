@@ -1,0 +1,111 @@
+{
+  "title": "承認の記録.json の形",
+  "description": "人が承認したものの記録。追記だけで、前の行を書き換えず、消さない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "承認"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "承認": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "種類",
+          "上流のキー",
+          "下流のキー",
+          "上流の指紋",
+          "下流の指紋",
+          "決めた人",
+          "決めた日"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^A[0-9]{3,}$"
+          },
+          "種類": {
+            "enum": [
+              "つながり",
+              "下流に無い",
+              "上流に無い",
+              "引き継ぎ"
+            ]
+          },
+          "出どころ": {
+            "description": "種類が「つながり」の行だけが持つ。番号は、文書の番号でつないだつながりを、人に聞かずに記録した行。ない行は、人が承認した案",
+            "enum": [
+              "番号",
+              "人が承認した案"
+            ]
+          },
+          "上流のキー": {
+            "description": "種類が「上流に無い」の行は null(上流に無いと承認したのは下流側の記載で、そのキーは下流のキーに置く)",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "下流のキー": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "上流の指紋": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "下流の指紋": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "決めた人": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    }
+  }
+}

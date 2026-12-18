@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// 目的: 対象のスキル.json の各スキルが持つ specification-ledger の写しが、正本と 1 字も違わないかをバイト比較で確かめ、違う写しを 1 行ずつ出す。スキルの置き場は、リポジトリの根からの相対の場所で読み、リポジトリをどのフォルダに置いても同じ結果にする
+// 引数: なし。環境変数 SPEC_LEDGER_DIR で正本のフォルダを、環境変数 SPEC_LEDGER_ROOT でリポジトリの根を替えられる
+// 読むもの: <正本のフォルダ>/対象のスキル.json と、正本と各スキルのフォルダの、scripts の 3 本(extract-entries、load-ledger-db、pair-changed)とそのテスト 3 本と、references の 4 つの形のファイルとつながりの一覧 2 つ(12 ファイル)。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
+// 書くもの: なし(標準出力に食い違う写しの一覧を出す)
+// 終了コード: 0 は、すべて同じ(0 本のスキルでも 0)。1 は、食い違う写しか、写しがないスキルがある。2 は、対象のスキル.json を読めないか、~ で始まるパスか絶対パスがあるか、リポジトリの根が見つからない
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const NAMES = ['extract-entries', 'load-ledger-db', 'pair-changed'];
+const SCHEMAS = ['文書の読み方の設定', '台帳', 'つながり', '承認の記録'];
+export const DEFAULT_FILES = [...NAMES.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), ...SCHEMAS.map((n) => `references/${n}.schema.json`), 'references/つながり.つながり.json', 'references/文書の読み方の設定.つながり.json'];
+// リポジトリの根の下で、スキルを探す場所。agent-home は、skill-factory の根にある、スキルの置き場へのリンク
+const BASES = ['', 'agent-home'];
+
+// ~ で始まるパスと、絶対パス(/ で始まるものと、ドライブ名で始まるもの)
+export function isAbsoluteOrHome(p) {
+  return p.startsWith('~') || path.isAbsolute(p) || /^[A-Za-z]:[\\/]/.test(p);
+}
+
+// 正本のフォルダから上へたどり、最初に見つかった .git があるフォルダ。環境変数 SPEC_LEDGER_ROOT があるときは、そのフォルダ
+export function findRoot(dir) {
+  if (process.env.SPEC_LEDGER_ROOT) return path.resolve(process.env.SPEC_LEDGER_ROOT);
+  let d = path.resolve(dir);
+  for (;;) {
+    if (fs.existsSync(path.join(d, '.git'))) return d;
+    const up = path.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+}
+
+export function run(dir, root) {
+  let list;
+  try { list = JSON.parse(fs.readFileSync(path.join(dir, '対象のスキル.json'), 'utf8')); }
+  catch (e) { return { code: 2, lines: [`読めない: ${e.message}。直し方: 正本のフォルダの 対象のスキル.json を確かめる`] }; }
+  if (!list || !Array.isArray(list.スキル)) {
+    return { code: 2, lines: ['読めない: 対象のスキル.json に スキル の配列がない。直し方: { "スキル": [] } の形にする'] };
+  }
+  const bad = [];
+  for (const e of list.スキル) {
+    if (!e || typeof e.名前 !== 'string' || typeof e.正本 !== 'string') {
+      return { code: 2, lines: ['読めない: スキルの要素に 名前 か 正本 がない。直し方: 要素に 名前 と 正本 を追加する'] };
+    }
+    if (isAbsoluteOrHome(e.正本)) bad.push(`${e.名前}: 正本 の値 ${e.正本} が、~ で始まるか絶対パスである。直し方: リポジトリの根からの相対の場所(例: payload/skills/.claude/skills/${e.名前})に書き直す`);
+  }
+  if (bad.length) return { code: 2, lines: bad };
+  const repoRoot = root === undefined ? findRoot(dir) : root;
+  if (!repoRoot) {
+    return { code: 2, lines: ['リポジトリの根が見つからない: 正本のフォルダの上に .git があるフォルダがない。直し方: 環境変数 SPEC_LEDGER_ROOT に、リポジトリの根のフォルダを指定する'] };
+  }
+  const lines = [];
+  for (const e of list.スキル) {
+    const files = Array.isArray(e.写すファイル) ? e.写すファイル : DEFAULT_FILES;
+    const found = BASES.map((b) => path.join(repoRoot, b, e.正本)).find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
+    if (!found) {
+      const link = path.join(repoRoot, 'agent-home');
+      const broken = fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() && !fs.existsSync(link);
+      lines.push(`${e.名前}: スキルのフォルダ ${e.正本} が、リポジトリの根 ${repoRoot} の下にない(写しがない)` + (broken ? `。原因の候補: 根の agent-home のリンクが切れている(リンク先 ${fs.readlinkSync(link)} がこの PC にない)。直し方: この PC の agent-home のフォルダを指すリンクに作り直す` : ''));
+      continue;
+    }
+    for (const rel of files) {
+      let src, dst;
+      try { src = fs.readFileSync(path.join(dir, rel)); }
+      catch { lines.push(`${e.名前}: 正本のフォルダに ${rel} がない`); continue; }
+      try { dst = fs.readFileSync(path.join(found, rel)); }
+      catch { lines.push(`${e.名前}: ${rel} の写しがない`); continue; }
+      if (!src.equals(dst)) lines.push(`${e.名前}: ${rel} が正本と違う`);
+    }
+  }
+  return { code: lines.length ? 1 : 0, lines, total: list.スキル.length };
+}
+
+// フォルダがリンクを通っていても(例: /var と /private/var)、同じファイルなら実行する
+const isMain = (() => {
+  try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+})();
+if (isMain) {
+  const dir = process.env.SPEC_LEDGER_DIR || path.join(HERE, '..');
+  const r = run(dir);
+  if (r.code === 2) console.error(r.lines.join('\n'));
+  else if (r.lines.length) console.log(r.lines.join('\n'));
+  else console.log(`${r.total} 本の写しは、すべて同じ`);
+  process.exit(r.code);
+}

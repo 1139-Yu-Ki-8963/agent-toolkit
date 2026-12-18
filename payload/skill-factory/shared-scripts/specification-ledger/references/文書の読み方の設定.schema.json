@@ -1,0 +1,115 @@
+{
+  "title": "文書の読み方の設定.json の形",
+  "description": "工程ごとの文書の場所と、記載の番号の書き方と、下流の記載が上流の番号を書いている書き方。決まらないものは「決まらない」と書く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "基準のフォルダ",
+    "指紋の作り方の版",
+    "工程"
+  ],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "基準のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "指紋の作り方の版": {
+      "const": "contentHash/v1"
+    },
+    "工程": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "文書",
+          "番号の書き方",
+          "上流の番号の書き方",
+          "仕様でない章の見出し",
+          "根拠"
+        ],
+        "properties": {
+          "名前": {
+            "enum": [
+              "要件",
+              "基本設計",
+              "詳細設計"
+            ]
+          },
+          "文書": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "番号の書き方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "上流の番号の書き方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "仕様でない章の見出し": {
+            "description": "仕様でない章(例: 改訂の履歴、目次)の見出しの文の配列。ないときは空の配列。決まらないときは「決まらない」(1 件も除かない)",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              {
+                "const": "決まらない"
+              }
+            ]
+          },
+          "根拠": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "対象",
+                "ファイル",
+                "行",
+                "引用"
+              ],
+              "properties": {
+                "対象": {
+                  "enum": [
+                    "番号の書き方",
+                    "上流の番号の書き方",
+                    "仕様でない章の見出し"
+                  ]
+                },
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
