@@ -30,7 +30,21 @@ test('css の data: でない url() と @import を消し、data: の url() は�
 });
 
 test('テンプレートのタグ 4 種を「(文言)」にする', () => {
-  assert.equal(neutralizeTemplates('<b><%= x %>{{ y }}<imart:text key="k"/>{ z }</b>'), '<b>(文言)(文言)(文言)(文言)</b>');
+  assert.equal(neutralizeTemplates('<b><%= x %>{{ y }}<x-widget type="text" value="sample" />{ z }</b>'), '<b>(文言)(文言)(文言)(文言)</b>');
+});
+
+test('標準のタグにない名前の自己閉じタグは、名前の形によらず「(文言)」にする', () => {
+  assert.equal(neutralizeTemplates('<p><app-field name="code" /><tpl:msg key="k"/><Item /><ui.label/></p>'), '<p>(文言)(文言)(文言)(文言)</p>');
+});
+
+test('標準のタグの自己閉じタグは、HTML も SVG も大文字と小文字によらず、そのまま残す', () => {
+  const s = '<input type="text" /><br /><img src="a.png"/><svg><clipPath id="c"/><path d="M0 0"/><linearGradient id="g" /></svg><BR/>';
+  assert.equal(neutralizeTemplates(s), s);
+});
+
+test('取り出す作りのタグの自己閉じタグは残し、その中のほかの標準でない自己閉じタグだけを「(文言)」にする', () => {
+  assert.equal(neutralizeTemplates('<x-widget type="text" /><app-field name="code" />', 'x-widget'), '<x-widget type="text" />(文言)');
+  assert.equal(extractElement('<p><app-field name="code" /><x-widget type="text" class="wide" /></p>', 'x-widget[type=text].wide').html, '<x-widget type="text" class="wide" />');
 });
 
 test('作りに当たる要素を、クラスの集まりが同じ開きタグから閉じタグまで取り出す', () => {

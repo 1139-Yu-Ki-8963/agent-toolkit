@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // 目的: step 6-2 が使う部品として、css の url() と @import のうち data: でないものを消し、引用の中のテンプレートのタグを「(文言)」にし、作り(タグと属性の条件とクラスの組)に当たる要素を引用から取り出して見本の HTML にする。取り出せない引用は null にする
 // 引数: css "<css のパス>"(標準出力に {"css", "消した数"} の JSON)、または element "<作り。例: button.btn.btn-small>" "<引用>"(標準出力に見本の HTML。取り出せないときは何も出さず終了コード 1)
-// 読むもの: css のときだけ <css のパス>
+// 読むもの: assets/標準のタグの名前.json(reporting-repository-design-inventory と 1 字も違わない写し)。css のときだけ <css のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は出した。1 は引用から作りに当たる要素を取り出せない。2 は呼び出しの誤りか css を読めない
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const WORD = '(文言)';
+const STANDARD = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', '標準のタグの名前.json'), 'utf8'));
+const STANDARD_TAGS = new Set([...STANDARD.HTML, ...STANDARD.SVG].map((t) => t.toLowerCase()));
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 // css の url() と @import のうち、data: でないもの(と # で始まる参照でないもの)を消す。url() は none にし、@import は規則ごと消す。
@@ -27,13 +30,13 @@ export function cleanCss(css) {
   return { css: out, removed };
 }
 
-// 引用の中のテンプレートのタグ(<%= … %>、{{ … }}、<imart …/> などの自己閉じタグ、{ … })を「(文言)」にする。
-export function neutralizeTemplates(quote) {
+// 引用の中のテンプレートのタグ(<%= … %>、{{ … }}、標準のタグにない名前の自己閉じタグ(例: <x-widget … />)、{ … })を「(文言)」にする。標準のタグは、HTML と SVG の標準のタグの名前の一覧に、大文字と小文字を区別せずにある名前とする。keep に渡したタグの名前(取り出す作りのタグ)の自己閉じタグは残す。
+export function neutralizeTemplates(quote, keep = null) {
+  const kept = (name) => STANDARD_TAGS.has(name.toLowerCase()) || (keep !== null && name.toLowerCase() === keep.toLowerCase());
   return quote
     .replace(/<%[\s\S]*?%>/g, WORD)
     .replace(/\{\{[\s\S]*?\}\}/g, WORD)
-    .replace(/<imart[\w:.-]*\b[^<>]*\/>/gi, WORD)
-    .replace(/<[A-Za-z]+:[\w.-]+\b[^<>]*\/>/g, WORD)
+    .replace(/<([A-Za-z][\w:.-]*)(?=[\s/])[^<>]*\/>/g, (m, name) => (kept(name) ? m : WORD))
     .replace(/\{[^{}]*\}/g, WORD);
 }
 
@@ -79,7 +82,7 @@ const classesOf = (attrs) => {
 // 引用から、作りに当たる要素(開きタグから閉じタグまで)を取り出す。クラスの集まりが同じ開きタグを先に探し、なければ作りのクラスをすべて含む開きタグを探す。ないときは null。
 export function extractElement(quote, build) {
   const { tag, classes, attrs } = parseBuild(build);
-  const text = neutralizeTemplates(quote);
+  const text = neutralizeTemplates(quote, tag);
   const open = new RegExp(`<${escapeRe(tag)}\\b((?:"[^"]*"|'[^']*'|[^>"'])*)>`, 'gi');
   const found = [...text.matchAll(open)].filter((m) => matchesAttrs(m[1], attrs)).map((m) => ({ m, cls: classesOf(m[1]) }));
   const same = (a, b) => a.length === b.length && a.every((c) => b.includes(c));
