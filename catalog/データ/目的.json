@@ -86,6 +86,7 @@
               "line": "テストベースから、ブラックボックスと経験ベースの技法でテストケースの md と HTML を作る。",
               "folder": "skills",
               "flow": [
+                "designing-business-flow-test-scenarios",
                 "designing-black-box-test-cases",
                 "designing-experience-based-test-cases"
               ],
