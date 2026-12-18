@@ -111,13 +111,13 @@ if (visibleRaw.includes('`')) problems.push('バッククォート: HTML の本�
 
 // ---------- 4〜6. ブラウザで測る ----------
 function loadPlaywright() {
-  try { return require('playwright'); } catch (e) { /* 次を試す */ }
+  try { return require(path.join(__dirname, '..', '.tools', 'node_modules', 'playwright')); } catch (e) { try { return require('playwright'); } catch (e2) { /* 次を試す */ } }
   try { return require('playwright-core'); } catch (e) { /* 次を試す */ }
   try { return require(path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright')); } catch (e) { try { return require(path.join(process.env.APPDATA || '', 'npm', 'node_modules', 'playwright')); } catch (e2) { return null; } }
 }
 const pw = loadPlaywright();
 if (!pw) {
-  process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright か playwright-core の置き場を入れるか、npm install -g playwright と npx playwright install chromium で入れる)\n');
+  process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright か playwright-core の置き場を入れるか、このスキルの .tools/ に playwright を入れる(SKILL.md の前提ツール))\n');
   process.exit(3);
 }
 (async () => {

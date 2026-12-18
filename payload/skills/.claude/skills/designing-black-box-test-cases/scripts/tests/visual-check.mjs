@@ -20,7 +20,7 @@ export const WIDTHS = [1280, 375];
 export const SCHEMES = ['light', 'dark'];
 
 export function loadPlaywright() {
-  const roots = [process.cwd(), ...String(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)];
+  const roots = [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.tools', 'node_modules'), process.cwd(), ...String(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)];
   try { roots.push(execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch (e) { /* npm がないときは次へ */ }
   for (const name of ['playwright', 'playwright-core']) {
     for (const r of roots) {
