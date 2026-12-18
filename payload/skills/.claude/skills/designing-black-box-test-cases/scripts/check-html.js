@@ -93,6 +93,24 @@ for (const [v, n] of Object.entries(wantItems)) {
 const trRowsAll = (v) => (viewHtml(v).match(/<tbody>[\s\S]*?<\/tbody>/g) || []).reduce((n, b) => n + b.split('<tr').length - 1, 0);
 if (trRowsAll('tmp') !== S.仮に決めた点.length) problems.push('件数: 画面「仮に決めた点」の表が ' + trRowsAll('tmp') + ' 行で、JSON の ' + S.仮に決めた点.length + ' 件でない');
 if (S.足りない箇所.length && trRows('gaps') !== S.足りない箇所.length) problems.push('件数: 画面「足りない箇所」の表が ' + trRows('gaps') + ' 行で、JSON の ' + S.足りない箇所.length + ' 件でない');
+// シナリオを持つ JSON だけ、シナリオの画面の件数を確かめる(シナリオを持たない JSON は、画面を持たない)
+const scn = Array.isArray(doc.シナリオ) ? doc.シナリオ : [];
+if (scn.length) {
+  if (itemN('scn-' + stage) !== scn.length) problems.push('件数: サイドバーの項目「scn」が ' + itemN('scn-' + stage) + ' で、JSON のシナリオ ' + scn.length + ' 件でない');
+  if (summary.scenarios !== scn.length) problems.push('件数: summary のシナリオが ' + summary.scenarios + ' 件で、JSON の ' + scn.length + ' 件でない');
+  const scnView = viewHtml('scn');
+  const detailN = (scnView.match(/<details class="scn"/g) || []).length;
+  if (detailN !== scn.length) problems.push('件数: 画面「シナリオ」の開閉の枠が ' + detailN + ' 個で、JSON のシナリオ ' + scn.length + ' 件でない');
+  const firstTable = (scnView.match(/<tbody>[\s\S]*?<\/tbody>/) || [''])[0];
+  if (firstTable.split('<tr').length - 1 !== scn.length) problems.push('件数: 画面「シナリオ」の一覧の表が ' + (firstTable.split('<tr').length - 1) + ' 行で、JSON のシナリオ ' + scn.length + ' 件でない');
+  for (const sc of scn) {
+    const own = cases.filter((c) => c.シナリオ === sc.ID).length;
+    const m = scnView.match(new RegExp('id="scn-' + stage + '-' + sc.ID.toLowerCase() + '"[\\s\\S]*?</details>'));
+    if (!m) { problems.push('件数: シナリオ ' + sc.ID + ' の開閉の枠がない'); continue; }
+    const rows = (m[0].match(/<h3>属するテストケース<\/h3>[\s\S]*$/) || [''])[0].split('<tr').length - 1;
+    if (own !== Math.max(0, rows - (own ? 1 : 0))) problems.push('件数: シナリオ ' + sc.ID + ' の下のテストケースが ' + Math.max(0, rows - (own ? 1 : 0)) + ' 行で、JSON の ' + own + ' 件でない');
+  }
+}
 const frowN = (html.match(/<details class="frow"/g) || []).length;
 if (frowN !== S.テストベースへの指摘.length) problems.push('件数: 指摘が ' + frowN + ' 件で、JSON の ' + S.テストベースへの指摘.length + ' 件でない');
 for (const f of S.テストベースへの指摘) if (!html.includes('id="指摘-' + f.番号 + '"')) problems.push('件数: 指摘-' + f.番号 + ' の表示がない');

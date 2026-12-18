@@ -1,0 +1,219 @@
+#!/usr/bin/env node
+// 目的: AI が書いた部分の JSON を束ねて、シナリオに ID(SC-<番号>)、仮に決めた点に番号、指摘に番号を振り、網羅の表を作り、形とシナリオの決まりを通ったときだけ、テストケースの JSON を書く。前の回の JSON があるときは、前のシナリオの ID と番号を変えず、新しいシナリオを足す。
+// 引数: "<出力の JSON のパス>" "<工程(結合か総合)>" "<部分の JSON のパス>"... [--prev "<前の回の JSON のパス>"] [--root "<業務の資料の相対パスを解くフォルダ>"]
+// 読むもの: 部分の JSON(形は references/シナリオの割り出しの決まり.md の章「部分の JSON の形」)、前の回の JSON、`出典` が指す業務の資料
+// 書くもの: 出力の JSON(形と決まりを通ったときだけ)。標準出力に、振った番号を持つ JSON を 1 つ出す
+// 終了コード: 0 は書けた。1 は部分か前の回の JSON を読めないか、形か決まりに外れがあり、何も書かなかった。2 は引数の誤り
+'use strict';
+const fs = require('fs');
+const { validate } = require('./check-test-cases-json.js');
+const { validateScenarios } = require('./check-scenarios.js');
+
+const OUT_OF_SCOPE = [
+  ['ホワイトボックステスト', 'このスキルは、業務の資料だけを読み、ソースコードを読まないため'],
+  ['経験ベースの技法', 'このスキルは、業務の流れからシナリオを作り、テストする人の経験からはテストを作らないため'],
+  ['受け入れテスト', 'このスキルの範囲の外と決めたため'],
+  ['移行と業務(運用など)の領域', '範囲が決まっていないため'],
+  ['システム統合テスト(結合に仮に置いた)', '置き場が決まっていないため。外部とのつながりのシナリオは、結合の JSON に作る'],
+];
+const SCENARIO_ORDER = ['ID', '名前', '種類', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
+
+const fail = (code, reason, next) => {
+  process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`);
+  process.exit(code);
+};
+const num = (id) => Number(String(id).replace(/^\D+-/, ''));
+const readJson = (p, what) => {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) {
+    return fail(1, `${what} ${p} を JSON として読めない(${e.code || e.message})`, 'パスと中身の書き方を確かめてから、もう一度実行する');
+  }
+};
+
+function main() {
+  const args = process.argv.slice(2);
+  const take = (flag) => { const i = args.indexOf(flag); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v === undefined ? '' : v; };
+  const prevPath = take('--prev');
+  const root = take('--root') || process.cwd();
+  if (args.length < 3 || !['結合', '総合'].includes(args[1]) || prevPath === '' || root === '') {
+    fail(2, '引数が、node write-scenarios-json.js <出力の JSON のパス> <結合か総合> <部分の JSON のパス>... [--prev <前の回の JSON のパス>] の形でない', '引数をこの形にそろえて、もう一度実行する');
+  }
+  const [outPath, stage, ...partPaths] = args;
+  const prev = prevPath ? readJson(prevPath, '前の回の JSON') : null;
+  const parts = partPaths.map((p) => readJson(p, '部分の JSON'));
+  const problems = [];
+  const prevSec = (prev && prev['節']) || {};
+  const prevMax = (prevSec['今回の状態'] && prevSec['今回の状態']['これまでに振った最大の番号']) || {};
+
+  // ---- 部分を束ねる ----
+  const pick = (k) => parts.flatMap((p) => (Array.isArray(p[k]) ? p[k] : []));
+  const scope = parts.map((p) => p['確かめる範囲']).find((s) => typeof s === 'string' && s.trim() !== '') || (prev && prev['確かめる範囲']) || '';
+  const read = { ファイル: [], 候補: [] };
+  const prevRead = prevSec['読んだ範囲'] || { ファイル: [], 候補: [] };
+  const fileMap = new Map(prevRead['ファイル'].map((r) => [r['テストベースのファイル'], r]));
+  for (const p of parts) for (const r of (p['読んだ範囲'] && p['読んだ範囲']['ファイル']) || []) fileMap.set(r['テストベースのファイル'], r);
+  read['ファイル'] = [...fileMap.values()];
+  const candMap = new Map(prevRead['候補'].map((r) => [r['名前'], r]));
+  let nextCand = Math.max(0, ...prevRead['候補'].map((r) => r['番号'])) + 1;
+  for (const p of parts) for (const r of (p['読んだ範囲'] && p['読んだ範囲']['候補']) || []) {
+    const old = candMap.get(r['名前']);
+    candMap.set(r['名前'], { ...r, 番号: old ? old['番号'] : nextCand++ });
+  }
+  read['候補'] = [...candMap.values()];
+  const splitMap = new Map((prevSec['見出しの分け方'] || []).map((r) => [`${r['ファイル']}\u0000${r['見出し']}`, r]));
+  for (const r of pick('見出しの分け方')) splitMap.set(`${r['ファイル']}\u0000${r['見出し']}`, { 指摘: '', ...r });
+
+  // ---- 仮に決めた点: ラベルに番号を振る ----
+  const prevProv = prevSec['仮に決めた点'] || [];
+  let nextProv = Math.max(prevMax['仮'] || 0, ...prevProv.map((r) => r['番号'])) + 1;
+  const labelNum = new Map();
+  const provMap = new Map(prevProv.map((r) => [r['番号'], r]));
+  for (const r of pick('仮に決めた点')) {
+    if (labelNum.has(r['key'])) { problems.push(`仮に決めた点: key が重複している: ${r['key']}`); continue; }
+    const same = prevProv.find((q) => q['テストベースのどこが読めなかったか'].trim() === String(r['テストベースのどこが読めなかったか']).trim());
+    const n = same ? same['番号'] : nextProv++;
+    labelNum.set(r['key'], n);
+    provMap.set(n, { 番号: n, テストベースのどこが読めなかったか: r['テストベースのどこが読めなかったか'], 仮に決めた中身: r['仮に決めた中身'], 確かめる相手: r['確かめる相手'], 指摘: same ? same['指摘'] : '' });
+  }
+  const labels = [...labelNum.keys()].sort((a, b) => b.length - a.length);
+  const relabel = (value) => {
+    let s = JSON.stringify(value);
+    for (const k of labels) s = s.split(JSON.stringify(k).slice(1, -1)).join(`仮-${labelNum.get(k)}`);
+    return JSON.parse(s);
+  };
+
+  // ---- シナリオ: ID を振る ----
+  const prevScenarios = (prev && prev['シナリオ']) || [];
+  const byName = new Map(prevScenarios.map((s) => [s['名前'], s]));
+  let nextSC = Math.max(prevMax['SC'] || 0, ...prevScenarios.map((s) => num(s['ID']))) + 1;
+  const finalScenarios = new Map(prevScenarios.map((s) => [s['名前'], s]));
+  const links = new Map();
+  const added = [];
+  const seenNames = new Set();
+  for (const raw of pick('シナリオ')) {
+    if (seenNames.has(raw['名前'])) { problems.push(`シナリオ: 名前が重複している: ${raw['名前']}`); continue; }
+    seenNames.add(raw['名前']);
+    const old = byName.get(raw['名前']);
+    const id = old ? old['ID'] : `SC-${String(nextSC++).padStart(3, '0')}`;
+    if (!old) added.push(id);
+    const used = new Set();
+    for (const k of raw['仮'] || []) { if (!labelNum.has(k)) problems.push(`シナリオ ${raw['名前']}: 仮に決めた点に無い key: ${k}`); else used.add(labelNum.get(k)); }
+    const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手']]);
+    for (const [k, n] of labelNum) if (text.includes(JSON.stringify(k).slice(1, -1))) used.add(n);
+    const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'] });
+    body['仮の番号'] = [...used].sort((a, b) => a - b);
+    finalScenarios.set(raw['名前'], Object.fromEntries(SCENARIO_ORDER.map((k) => [k, body[k]])));
+    links.set(id, raw['覆う'] || []);
+  }
+  const scenarios = [...finalScenarios.values()].sort((a, b) => num(a['ID']) - num(b['ID']));
+  const finalIds = new Set(scenarios.map((s) => s['ID']));
+
+  // ---- 仮に決めた点: シナリオから指されるものだけを残す ----
+  const referenced = new Set(scenarios.flatMap((s) => s['仮の番号']));
+  const provisional = [...provMap.values()].filter((r) => referenced.has(r['番号'])).sort((a, b) => a['番号'] - b['番号']).map(relabel);
+
+  // ---- 網羅 ----
+  const itemKey = (kind, name) => `${kind}\u0000${name}`;
+  const cover = new Map();
+  for (const r of prevSec['網羅'] || []) cover.set(itemKey(r['種類'], r['確かめるべきもの']), { 確かめるべきもの: r['確かめるべきもの'], 種類: r['種類'], テストケース: r['テストケース'], シナリオ: (r['シナリオ'] || []).filter((id) => finalIds.has(id)) });
+  const keyItem = new Map();
+  for (const it of pick('覆うべきもの')) {
+    const k = itemKey(it['種類'], it['確かめるべきもの']);
+    keyItem.set(it['key'], k);
+    if (!cover.has(k)) cover.set(k, { 確かめるべきもの: it['確かめるべきもの'], 種類: it['種類'], テストケース: [], シナリオ: [] });
+  }
+  for (const [id, keys] of links) {
+    for (const row of cover.values()) row['シナリオ'] = row['シナリオ'].filter((x) => x !== id);
+    for (const key of keys) {
+      const k = keyItem.get(key);
+      if (!k) { problems.push(`シナリオ ${id}: 覆うべきものに無い key: ${key}`); continue; }
+      const row = cover.get(k);
+      if (!row['シナリオ'].includes(id)) row['シナリオ'].push(id);
+    }
+  }
+
+  // ---- 足りない箇所と指摘 ----
+  const prevMissing = new Map((prevSec['足りない箇所'] || []).map((r) => [r['名前'], r]));
+  const prevFindings = new Map((prevSec['テストベースへの指摘'] || []).map((r) => [r['番号'], r]));
+  let nextFinding = Math.max(0, ...prevFindings.keys()) + 1;
+  const partMissing = new Map();
+  for (const r of pick('足りない箇所')) {
+    const k = keyItem.get(r['対象']);
+    if (!k) { problems.push(`足りない箇所: 対象が覆うべきものに無い key: ${r['対象']}`); continue; }
+    const row = cover.get(k);
+    partMissing.set(`${row['種類']}: ${row['確かめるべきもの']}`, r);
+  }
+  const coverage = [];
+  const missing = [];
+  const findings = new Map();
+  for (const row of cover.values()) {
+    row['シナリオ'].sort();
+    const covered = row['テストケース'].length + row['シナリオ'].length > 0;
+    const name = `${row['種類']}: ${row['確かめるべきもの']}`;
+    if (covered) { coverage.push({ ...row, 網羅: '○', 確かめていない理由: '' }); continue; }
+    const old = prevMissing.get(name);
+    const given = partMissing.get(name);
+    if (!old && !given) { problems.push(`網羅: 覆えないのに足りない箇所の行がない: ${name}`); continue; }
+    const number = old ? Number(old['指摘'].slice(3)) : nextFinding++;
+    const oldFinding = prevFindings.get(number);
+    const f = given || oldFinding;
+    findings.set(number, { 番号: number, 種類: (given && given['種類']) || (oldFinding && oldFinding['種類']) || '欠落', 場所: f['場所'], ファイル: f['ファイル'], 行: f['行'], 問題: f['問題'], 直し方の案: f['直し方の案'], 確かめる相手: (given && given['確かめる相手']) || f['確かめる相手'], 影響: f['影響'] });
+    missing.push({ 種類: '移るところ', 名前: name, テストベースのどこに書かれていなかったか: given ? given['テストベースのどこに書かれていなかったか'] : old['テストベースのどこに書かれていなかったか'], 確かめる相手: (given && given['確かめる相手']) || f['確かめる相手'], 指摘: `指摘-${number}` });
+    coverage.push({ ...row, 網羅: '×', 確かめていない理由: `足りない箇所: ${name}(指摘-${number})` });
+  }
+  if (problems.length > 0) fail(1, `部分の JSON に ${problems.length} 件の外れがある(${problems.join(' / ')})`, '部分の JSON を直してから、もう一度実行する。何も書いていない');
+
+  // ---- 出力の組み立て ----
+  const findingList = [...findings.values()].sort((a, b) => a['番号'] - b['番号']);
+  const prevNums = new Set(prevFindings.keys());
+  const nowNums = new Set(findings.keys());
+  const tag = (n) => `指摘-${n}`;
+  const kept = [...nowNums].filter((n) => prevNums.has(n)).sort((a, b) => a - b).map(tag);
+  const gained = [...nowNums].filter((n) => !prevNums.has(n)).sort((a, b) => a - b).map(tag);
+  const lost = [...prevNums].filter((n) => !nowNums.has(n)).sort((a, b) => a - b).map(tag);
+  const cases = (prev && prev['テストケース']) || [];
+  const baseFiles = [...new Set([...((prev && prev['テストベース']) || []), ...read['ファイル'].map((r) => r['テストベースのファイル'])])];
+  const out = {
+    工程: stage,
+    テストベース: baseFiles,
+    確かめる範囲: scope,
+    テスト環境: (prev && prev['テスト環境']) || '',
+    シナリオ: scenarios,
+    テストケース: cases,
+    節: {
+      今回の状態: {
+        回: prev ? '2 回目以降' : '1 回目',
+        前の回: prevPath || 'なし',
+        調べた候補: read['候補'].length > 0 ? 'すべての候補' : '候補がない',
+        消えた指摘: lost,
+        増えた指摘: gained,
+        残った指摘: kept,
+        仮に決めた点の件数: { 前の回: prev ? prevProv.length : null, 今回: provisional.length },
+        この工程に影響のある指摘: [...gained, ...kept],
+        追加したテストケース: [],
+        消したテストケース: [],
+        中身が変わったテストケース: [],
+        これまでに振った最大の番号: { TC: Math.max(prevMax['TC'] || 0, ...cases.map((c) => num(c['ID']))), 仮: Math.max(prevMax['仮'] || 0, ...provisional.map((r) => r['番号']), ...prevProv.map((r) => r['番号'])), SC: Math.max(prevMax['SC'] || 0, ...scenarios.map((s) => num(s['ID']))) },
+        追加したシナリオ: added,
+        消したシナリオ: [],
+      },
+      網羅: coverage,
+      トレーサビリティ: [],
+      テスト技法の選定: [],
+      仮に決めた点: provisional,
+      足りない箇所: missing,
+      テストしない範囲: OUT_OF_SCOPE.map(([a, b]) => ({ 範囲の外と決めたもの: a, 理由: b })),
+      読んだ範囲: read,
+      見出しの分け方: [...splitMap.values()],
+      テストベースへの指摘: findingList,
+    },
+  };
+  const shape = validate(out);
+  const rules = shape.length > 0 ? [] : validateScenarios(out, root);
+  const all = [...shape, ...rules];
+  if (all.length > 0) fail(1, `できた JSON に ${all.length} 件の外れがある\n${all.join('\n')}`, '外れの行の箇所を、部分の JSON で直してから、もう一度実行する。何も書いていない');
+  fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n');
+  const provisionalNumbers = Object.fromEntries([...labelNum.entries()]);
+  process.stdout.write(JSON.stringify({ 書いた: outPath, シナリオ: scenarios.length, 追加したシナリオ: added, 仮: provisionalNumbers, 指摘: findingList.map((f) => f['番号']), 網羅: { '○': coverage.filter((r) => r['網羅'] === '○').length, '×': coverage.filter((r) => r['網羅'] === '×').length } }) + '\n');
+}
+
+main();

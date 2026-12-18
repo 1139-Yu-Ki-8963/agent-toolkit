@@ -158,7 +158,13 @@ function toDoc(J, file) {
     ['中身が変わったテストケース', st.中身が変わったテストケース.length ? st.中身が変わったテストケース.map(x => x.ID + '(' + x.作り直した列.join('、') + ')').join('、') : 'なし'],
     ['これまでに振った最大の番号', 'テストケース ' + st.これまでに振った最大の番号.TC + '、仮 ' + st.これまでに振った最大の番号.仮],
   ];
-  const coverage = N.網羅.map(x => [sd(x.確かめるべきもの), x.種類, x.テストケース.join('、'), x.網羅, sd(x.確かめていない理由)]);
+  const coverage = N.網羅.map(x => [sd(x.確かめるべきもの), x.種類, x.テストケース.concat(x.シナリオ || []).join('、'), x.網羅, sd(x.確かめていない理由)]);
+  const tcOfScenario = {};
+  J.テストケース.forEach(c => { if (c.シナリオ) (tcOfScenario[c.シナリオ] = tcOfScenario[c.シナリオ] || []).push(c.ID); });
+  const scenarios = (J.シナリオ || []).map(x => ({
+    id: x.ID, name: sd(x.名前), kind: x.種類, actor: sd(x.担い手), flow: x.流れ.map(f => ({ kind: f.種類, name: sd(f.名前) })), start: sd(x.始まりの状態), result: sd(x.期待する業務の結果),
+    source: x.出典.map(o => baseName(o.ファイル) + '(' + sd(o.見出し) + '、' + o.行の範囲 + ')'), tmp: x.仮の番号.slice(), cases: tcOfScenario[x.ID] || [],
+  }));
   const trace = N.トレーサビリティ.map(x => [x.ファイル + ':' + x.開始行 + (x.終了行 !== x.開始行 ? '-' + x.終了行 : ''), sd(x.原文), x.扱い, x.決まり ? x.決まり.番号 + ' ' + sd(x.決まり.文) : '', x.挙げた人, x.テストケース.length ? x.テストケース.join('、') : 'なし', sd(x.期待結果の導き方か理由)]);
   const techs = N.テスト技法の選定.map(x => [sd(x.テスト条件)].concat(TECHS.map(t => { const v = x.技法[t]; return v.判定 + ': ' + sd(v.理由) + (v.指摘 ? '(' + v.指摘 + ')' : ''); })));
   const tmp = N.仮に決めた点.map(x => ['仮-' + x.番号, sd(x.テストベースのどこが読めなかったか), sd(x.仮に決めた中身), sd(x.確かめる相手), x.指摘 || 'なし']);
@@ -169,7 +175,7 @@ function toDoc(J, file) {
     { head: ['テストベースのファイル', '行の数', '読んだ行の範囲'], rows: N.読んだ範囲.ファイル.map(x => [x.テストベースのファイル, String(x.行の数), x.読んだ行の範囲]) },
     { head: ['候補', '書かれている所', '中身の濃さ', '扱い'], rows: N.読んだ範囲.候補.map(x => [sd(x.名前), x.出典.map(o => baseName(o.ファイル) + '(' + sd(o.見出し) + '、' + o.行の範囲 + ')').join('、'), x.中身の濃さ, x.扱い]) },
   ];
-  const doc = { stage: S, file, base: J.テストベース.join('、'), bases: J.テストベース.slice(), range: sd(J.確かめる範囲), env: J.テスト環境, cases, proposals, state, coverage, trace, techs, tmp, heads, missing, outScope, read };
+  const doc = { stage: S, file, base: J.テストベース.join('、'), bases: J.テストベース.slice(), range: sd(J.確かめる範囲), env: J.テスト環境, cases, proposals, state, coverage, trace, techs, tmp, heads, missing, outScope, read, scenarios };
   const findings = N.テストベースへの指摘.map(x => ({ n: x.番号, no: '指摘-' + x.番号, kind: x.種類, place: sd(x.場所), problem: sd(x.問題), fix: sd(x.直し方の案), ask: sd(x.確かめる相手), file: x.ファイル, line: x.行, impacts: { [S]: sd(x.影響) } })).sort((a, b) => a.n - b.n);
   return { doc, store: { next: findings.length + 1, bases: J.テストベース.slice(), updated: {}, findings } };
 }
@@ -181,7 +187,7 @@ function expand(s, prefix) {
   let m;
   while ((m = re.exec(String(s)))) {
     const a = +m[1], b = m[2] ? +m[2] : a, w = m[1].length;
-    for (let n = a; n <= b && out.length < 500; n++) out.push(prefix + (prefix === 'TC-' ? String(n).padStart(w, '0') : n));
+    for (let n = a; n <= b && out.length < 500; n++) out.push(prefix + (prefix === 'TC-' || prefix === 'SC-' ? String(n).padStart(w, '0') : n));
   }
   return out;
 }
@@ -191,7 +197,10 @@ const tcId = (stage, id) => stage + '-' + id.toLowerCase();
 // 今の工程の md にあるテストケースの ID(ない ID は、リンクにせず、印を付ける)
 let CUR_IDS = new Set();
 const tcA = (stage, id) => CUR_IDS.has(id) ? '<a class="mono" href="#' + tcId(stage, id) + '">' + id + '</a>' : '<span class="mono miss" title="この JSON にないテストケース">' + id + '</span>';
-const tcLinks = (stage, s) => expand(s, 'TC-').map(id => tcA(stage, id)).join(' ');
+// 今の工程の JSON にあるシナリオの ID。シナリオの ID は、シナリオの画面へのリンクにする
+let SCN_IDS = new Set();
+const scA = (stage, id) => SCN_IDS.has(id) ? '<a class="mono" href="#scn-' + esc(stage) + '">' + id + '</a>' : '<span class="mono miss" title="この JSON にないシナリオ">' + id + '</span>';
+const tcLinks = (stage, s) => expand(s, 'TC-').map(id => tcA(stage, id)).concat(expand(s, 'SC-').map(id => scA(stage, id))).join(' ');
 const fLinks = s => esc(s).replace(/指摘-\d+/g, n => '<a href="#' + n + '">' + n + '</a>');
 // 文の中の TC-番号、仮-番号、「画面の外:」に印を付ける
 function rich(s, stage) {
@@ -268,7 +277,7 @@ function listHtml(S, cases) {
   return '<div class="filters" role="group" aria-label="結果で絞り込む">' + buttons + '</div>'
     + '<p class="sub">表示 <b class="shown">' + cases.length + '</b> 件(全 ' + cases.length + ' 件)</p>'
     + '<div class="scroll tlist"><table class="mx tcl" data-sec="一覧"><thead><tr><th>ID</th><th>確かめること</th><th>結果</th><th>実施日</th><th>実施者</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<p class="sub none-row" hidden>この結果のテストケースはありません</p>';
+    + '<p class="sub none-row"' + (cases.length ? ' hidden' : '') + '>この結果のテストケースはありません</p>';
 }
 
 // 保留の理由は、「テストケースの修正の提案がある」「設計書への質問がある」の文だけを出し、ファイルの名前を出さない。
@@ -320,6 +329,8 @@ function renderStage(doc, bases, store) {
   // 項目 1 つの画面。題名と 1 文の説明と本文だけを持つ
   const page = (v, title, lead, body, pre) => '<section class="view" id="' + v + '-' + esc(S) + '" hidden>' + (pre || '') + '<div class="sec so-card"><div class="crumb">' + esc(S) + '</div><h1>' + title + '</h1><p class="lead">' + lead + '</p>' + body + '</div></section>';
   CUR_IDS = new Set(doc.cases.map(c => c.id));
+  SCN_IDS = new Set(doc.scenarios.map(x => x.id));
+  const hasScn = doc.scenarios.length > 0;
   const R = t => rich(t, S);
   const L = t => tcLinks(S, t);
   const st = Object.fromEntries((doc.state || []).map(r => [r[0], r[1]]));
@@ -364,7 +375,7 @@ function renderStage(doc, bases, store) {
     + '<div class="scope-range"><div class="lbl">確かめる範囲</div><p>' + (doc.range ? esc(doc.range) : 'なし') + '</p></div></div>';
   const scopeBand = '<div class="sec so-card scopebar" data-scope="band"><b class="sb-name">' + esc(scopeName) + '</b><span class="pill">' + stageTest + '</span><span class="sb-files">' + doc.bases.map(b => esc(baseName(b))).join('、') + '</span><a class="sb-link" href="#state-' + esc(S) + '">確かめる範囲を見る</a></div>';
   const statePage = page('state', '今回の状態', esc(nextText),
-    '<div class="kpis">' + kpi('テストケース', doc.cases.length, S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
+    '<div class="kpis">' + kpi('テストケース', doc.cases.length, hasScn ? 'シナリオ ' + doc.scenarios.length + ' 件から' : S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
     + kpi('仮に決めた点', tmpRows.length, '決めた仮 ' + tmpRows.filter(r => /^決めた: /.test(r[2])).length + ' 件・まだ決まっていない仮 ' + tmpRows.filter(r => !/^決めた: /.test(r[2])).length + ' 件<br>確かめる相手: ' + Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
     + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml + tcDiffHtml
@@ -417,7 +428,24 @@ ${recHtml}
   });
 
   const casesPage = page('cases', 'テストケース', '1 行を押すと、そのテストケースの詳しい中身を開く。結果のボタンで、一覧を絞り込む。',
-    doc.cases.length ? summaryHtml(doc.cases) + listHtml(S, doc.cases) + details.join('\n') : '<p class="sub">テストケースはありません</p>', scopeBand);
+    doc.cases.length || hasScn ? summaryHtml(doc.cases) + listHtml(S, doc.cases) + details.join('\n') : '<p class="sub">テストケースはありません</p>', scopeBand);
+  // ---------- シナリオ(シナリオを持つ JSON だけ) ----------
+  const scnPage = (() => {
+    if (!hasScn) return '';
+    const sc = doc.scenarios, nMain = sc.filter(x => x.kind === '主要').length, nExc = sc.length - nMain, nNone = sc.filter(x => !x.cases.length).length;
+    const top = '<div class="kpis">' + kpi('シナリオ', sc.length, '業務の流れを通す並び 1 つが 1 件') + kpi('主要', nMain, '主要業務のシナリオ') + kpi('例外', nExc, '例外業務のシナリオ') + kpi('テストケースのないシナリオ', nNone, '属するテストケースが 0 件', nNone > 0 && doc.cases.length > 0) + '</div>';
+    const sumTable = foldTable(sc.length, 'シナリオの一覧の表', '<div class="scroll"><table class="mx"><thead><tr><th>ID</th><th>名前</th><th>種類</th><th>担い手</th><th>段</th><th>テストケース</th></tr></thead><tbody>' + sc.map(x => '<tr><td class="nw mono">' + esc(x.id) + '</td><td>' + R(x.name) + '</td><td class="nw">' + esc(x.kind) + '</td><td>' + R(x.actor) + '</td><td class="num-r">' + x.flow.length + '</td><td class="num-r">' + x.cases.length + '</td></tr>').join('') + '</tbody></table></div>');
+    const caseOf = Object.fromEntries(doc.cases.map(c => [c.id, c]));
+    const one = x => {
+      const flow = '<ol class="scnflow">' + x.flow.map(f => '<li><span class="pill">' + esc(f.kind) + '</span> ' + R(f.name) + '</li>').join('') + '</ol>';
+      const tcs = x.cases.length ? '<div class="scroll"><table class="mx"><thead><tr><th>ID</th><th>確かめること</th><th>結果</th></tr></thead><tbody>' + x.cases.map(id => '<tr><td class="nw">' + tcA(S, id) + '</td><td>' + R(caseOf[id].check) + '</td><td class="nw">' + pill(caseOf[id]) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="sub">属するテストケースはない</p>';
+      const tmpUsed = x.tmp.length ? x.tmp.map(n => '<span class="tmp">仮-' + n + '</span>').join(' ') : 'なし';
+      return '<details class="scn" id="scn-' + esc(S) + '-' + esc(x.id.toLowerCase()) + '"><summary><span class="mono">' + esc(x.id) + '</span> ' + R(x.name) + ' <span class="pill">' + esc(x.kind) + '</span> <span class="sub">段 ' + x.flow.length + '・テストケース ' + x.cases.length + '</span></summary>'
+        + kvTable('mfields', '<tbody>' + kvRow('担い手', R(x.actor)) + kvRow('始まりの状態', R(x.start)) + kvRow('期待する業務の結果', R(x.result)) + kvRow('出典', x.source.map(s => '<div>' + esc(s) + '</div>').join('')) + kvRow('仮に決めた点', tmpUsed) + '</tbody>')
+        + '<h3>流れ</h3>' + flow + '<h3>属するテストケース</h3>' + tcs + '</details>';
+    };
+    return page('scn', 'シナリオ', 'シナリオ ' + sc.length + ' 件(主要 ' + nMain + '、例外 ' + nExc + ')。1 件ずつ開くと、流れと、属するテストケースを出す。', top + '<h2>シナリオの一覧</h2>' + sumTable + '<h2>シナリオごとの流れ</h2>' + sc.map(one).join(''));
+  })();
   const usedBy = {};
   doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });
   // 決めた仮(「決めた: 」で始まる行)が 1 件以上あるときだけ、画面を「決めた仮」と「まだ決まっていない仮」の 2 つの表に分ける。0 件のときは 1 つの表のまま出す。
@@ -605,13 +633,13 @@ ${recHtml}
     + '<div><dt>回</dt><dd>' + esc(st['回'] || 'なし') + '</dd></div><div><dt>テストベースのファイルの数</dt><dd>' + bases.length + ' ファイル</dd></div></dl>'
     + '<details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>テストベース</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></dd></div><div><dt>前の回のテストケースの JSON</dt><dd>' + esc(st['前の回の md'] || 'なし') + '</dd></div></dl></details>');
 
-  const pages = [statePage, casesPage, tmpPage, gapsPage, movesPage, tracePage, headsPage, matrixPage, techPage, outPage, recordPage].join('\n');
-  const pageIds = ['state', 'cases', 'tmp', 'gaps'].concat(moveRows.length ? ['moves'] : [], ['trace'], heads ? ['heads'] : [], ['matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);
-  const counts = { cases: doc.cases.length, tmp: tmpRows.length, gaps: gapRows.length, moves: moveRows.length, trace: trace.filter(r => r[2] === '決まりを挙げた').length, heads: heads ? heads.length : 0, matrix: seen, tech: usedTechs.length, out: outCount, findings: stageFindings.length };
+  const pages = [statePage, casesPage].concat(scnPage ? [scnPage] : [], [tmpPage, gapsPage, movesPage, tracePage, headsPage, matrixPage, techPage, outPage, recordPage]).join('\n');
+  const pageIds = ['state', 'cases'].concat(hasScn ? ['scn'] : [], ['tmp', 'gaps']).concat(moveRows.length ? ['moves'] : [], ['trace'], heads ? ['heads'] : [], ['matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);
+  const counts = { cases: doc.cases.length, scn: doc.scenarios.length, tmp: tmpRows.length, gaps: gapRows.length, moves: moveRows.length, trace: trace.filter(r => r[2] === '決まりを挙げた').length, heads: heads ? heads.length : 0, matrix: seen, tech: usedTechs.length, out: outCount, findings: stageFindings.length };
   const asks = {};
   stageFindings.forEach(x => { asks[x.ask] = (asks[x.ask] || 0) + 1; });
   const sub = first ?'1 回目' : (st['回'] || '') + '(前の回から 指摘 ' + ((d => (d > 0 ? '+' : '') + d)(list('増えた指摘').length - list('消えた指摘').length)) + ' 件)';
-  return { pages, ids: pageIds, counts, asks, sub, hasMoves: moveRows.length > 0, hasHeads: !!heads };
+  return { pages, ids: pageIds, counts, asks, sub, hasMoves: moveRows.length > 0, hasHeads: !!heads, hasScn };
 }
 // テストベースへの指摘の画面
 function renderFindings(store, stagesWithMd, tcIds, askList) {
@@ -735,6 +763,8 @@ details.fgroup{border-top:1px solid var(--so-line-row)}details.fgroup>summary{pa
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 const CSS_EXTRA = '';
+// シナリオの画面だけが使う見た目。シナリオを持たない JSON の HTML には入れない
+const SCN_CSS = 'details.scn{border-top:1px solid var(--so-line-row);margin:0;padding:0}details.scn>summary{cursor:pointer;padding:var(--so-space-md) 0;overflow-wrap:anywhere}.scnflow{margin:0;padding-left:var(--so-space-xl);display:grid;gap:var(--so-space-xs)}.scnflow li{overflow-wrap:anywhere}';
 function renderPage(docs, store, J) {
   const stagesWithMd = docs.map(d => d.stage);
   const bases = [...new Set([...docs.flatMap(d => splitBases(d.base)), ...store.bases])];
@@ -752,7 +782,7 @@ function renderPage(docs, store, J) {
     return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
       + '<div class="stitle">テスト仕様書</div><div class="sname" title="' + esc(specName(d.bases)) + '">' + esc(specName(d.bases)).replace(/([_-])/g, '$1<wbr>') + '</div><div class="ssub">' + esc(S) + (kai ? '・' + esc(kai) : '') + '</div><div class="swrow">' + stageSw + '</div>' + modeSw
       + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"' + md('both') + '><span>今回の状態</span></a>'
-      + '<div class="grp"' + md('design') + '>テストケースの補足</div>' + item(S, 'cases', 'テストケース', c.cases, 'run') + item(S, 'tmp', '仮に決めた点', c.tmp, 'design') + item(S, 'gaps', '足りない箇所', c.gaps, 'design') + item(S, 'out', 'テストしない範囲', c.out, 'run')
+      + '<div class="grp"' + md('design') + '>テストケースの補足</div>' + item(S, 'cases', 'テストケース', c.cases, 'run') + (parts[i].hasScn ? item(S, 'scn', 'シナリオ', c.scn, 'run') : '') + item(S, 'tmp', '仮に決めた点', c.tmp, 'design') + item(S, 'gaps', '足りない箇所', c.gaps, 'design') + item(S, 'out', 'テストしない範囲', c.out, 'run')
       + '<div class="grp"' + md('design') + '>網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'design') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, 'design') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, 'design') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'design') + item(S, 'tech', 'テスト技法の選定', c.tech, 'design')
       + '<div class="grp"' + md('design') + '>テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"' + md('design') + '><span>この工程の指摘</span><span class="cnt' + (c.findings > 0 ? ' warn' : '') + '">' + c.findings + '</span></a>'
       + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"' + md('design') + '><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + '</span></a>').join('')
@@ -762,13 +792,14 @@ function renderPage(docs, store, J) {
   const d0 = docs[0], cnt = {};
   d0.cases.forEach(c => { cnt[resultKind(c)[0]] = (cnt[resultKind(c)[0]] || 0) + 1; });
   const extra = { stage: d0.stage, total: d0.cases.length, counts: Object.fromEntries(['合格', '不合格', '保留', '実行前'].map(k => [k, cnt[k] || 0])), sections: { 網羅: J.節.網羅.length, トレーサビリティ: J.節.トレーサビリティ.length, テスト技法の選定: J.節.テスト技法の選定.length, 仮に決めた点: J.節.仮に決めた点.length, 足りない箇所: J.節.足りない箇所.length, テストしない範囲: J.節.テストしない範囲.length, '読んだ範囲-ファイル': J.節.読んだ範囲.ファイル.length, '読んだ範囲-候補': J.節.読んだ範囲.候補.length, 見出しの分け方: J.節.見出しの分け方.length, 指摘: J.節.テストベースへの指摘.length } };
+  if (d0.scenarios.length) extra.scenarios = d0.scenarios.length;
   const summary = { stages: Object.fromEntries(docs.map((d, i) => [d.stage, { file: d.file, open: [...new Set([d.cases[0], d.cases.find(c => resultKind(c)[0] === '保留')].filter(Boolean).map(c => tcId(d.stage, c.id)))], cases: d.cases.length, coverage: d.coverage.length, moves: d.coverage.filter(r => r[1] === MOVE_KIND).length, ids: d.cases.map(c => c.id), pages: parts[i].ids }])), findings: store.findings.length, bases: bases.length };
   const data = JSON.stringify(J).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>テスト仕様書</title>
 <style>
-${STYLE}${CSS_EXTRA}
+${STYLE}${CSS_EXTRA}${d0.scenarios.length ? SCN_CSS : ''}
 </style></head><body>
 <div class="layout">
 ${sides || '<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">テスト仕様書</div><div class="ssub">テストケースがまだない</div><a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>'}
@@ -784,7 +815,7 @@ ${renderGuide()}
 <script>
 var IDS=${JSON.stringify(Object.fromEntries(docs.map(d => [d.stage, d.cases.map(c => c.id)]))).replace(/</g, '\\u003c')};
 var STAGES=${JSON.stringify(stagesWithMd)};var ASKS=${JSON.stringify(askList).replace(/</g, '\\u003c')};var cur={stage:STAGES[0]||null,v:'state'};
-var PAGE=/^(state|cases|tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
+var PAGE=/^(state|cases|${d0.scenarios.length ? 'scn|' : ''}tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
 function has(s){return STAGES.indexOf(s)>=0;}
 var DLG=document.getElementById('tcdlg'),opened=null;
 function tid(s,id){return s+'-'+id.toLowerCase();}
@@ -832,7 +863,7 @@ document.addEventListener('click',function(e){
  var f=e.target.closest('.filters .fbtn');if(f){filterCases(f.closest('.view'),f.dataset.f);return;}
  var r=e.target.closest('.tc-row');if(r&&!e.target.closest('a'))location.hash=r.dataset.case;
 });
-var MODE_OF={state:'both',guide:'both',cases:'run',out:'run',tmp:'design',gaps:'design',moves:'design',trace:'design',heads:'design',matrix:'design',tech:'design',findings:'design',record:'design'},mode='run';
+var MODE_OF={state:'both',guide:'both',cases:'run',${d0.scenarios.length ? "scn:'run'," : ''}out:'run',tmp:'design',gaps:'design',moves:'design',trace:'design',heads:'design',matrix:'design',tech:'design',findings:'design',record:'design'},mode='run';
 function applyMode(){
  document.querySelectorAll('.side [data-mode]').forEach(function(e){e.hidden=e.dataset.mode!=='both'&&e.dataset.mode!==mode;});
  document.querySelectorAll('.side .mw').forEach(function(b){var on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});

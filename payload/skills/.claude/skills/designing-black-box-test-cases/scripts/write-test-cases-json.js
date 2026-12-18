@@ -6,7 +6,8 @@
 // 終了コード: 0 は書けた(標準出力に numbers、count、total、diff を持つ JSON を 1 行で出す)。1 は外れがある(標準エラーに 1 行 1 件)。2 は引数の誤り
 //
 // 部分の JSON は、最終の JSON の部分集合の形で、トップの欄と、配列の欄 テストケース と、節の中の節を、好きな単位で分けて持つ。
-//   - テストケースと、配列の節は、部分の順に連結する。テストベースは、重ならない項目を連結する。節「読んだ範囲」は、ファイルと候補を連結する。
+//   - テストケースと、トップの欄 シナリオ と、配列の節は、部分の順に連結する。シナリオを持つ JSON では、節「網羅」の行が持つ欄 シナリオ の ID から、属するテストケースの ID を、その行の欄 テストケース に足す。
+//   - テストケースの欄 シナリオ は、そのまま書く(シナリオの ID の存在は check-test-cases-json.js が確かめる)。テストベースは、重ならない項目を連結する。節「読んだ範囲」は、ファイルと候補を連結する。
 //   - ほかの欄(工程、確かめる範囲、テスト環境、節の調べた候補)を 2 つの部分が違う値で持つときは、外れとする。
 //   - 節「今回の状態」は、スクリプトが作る。部分の JSON は、その中の欄「調べた候補」だけを持ってよい。
 //   - 節「テストベースへの指摘」の行は、欄「番号」の代わりに、欄 key(「新-<番号>」)と欄 same(前の回の指摘の番号の整数か、無いときは 0)を持つ。
@@ -19,7 +20,7 @@ const path = require('path');
 const { validate } = require('./check-test-cases-json.js');
 const { checkBoundary } = require('./check-stage-boundary.js');
 
-const TOP_KEYS = ['工程', 'テストベース', '確かめる範囲', 'テスト環境', 'テストケース', '節'];
+const TOP_KEYS = ['工程', 'テストベース', '確かめる範囲', 'テスト環境', 'テストケース', '節', 'シナリオ'];
 const SECTION_KEYS = ['今回の状態', '網羅', 'トレーサビリティ', 'テスト技法の選定', '仮に決めた点', '足りない箇所', 'テストしない範囲', '読んだ範囲', '見出しの分け方', 'テストベースへの指摘'];
 const CASE_KEYS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', '先に行うテストケース', '準備', '手順', '結果'];
 const FINDING_KEYS = ['番号', '種類', '場所', 'ファイル', '行', '問題', '直し方の案', '確かめる相手', '影響'];
@@ -73,6 +74,7 @@ if (errors.length) bail();
 // ---- 束ねる ----
 const top = {};
 const cases = [];
+const scenarios = [];
 const sec = {};
 const stateCand = { v: undefined, from: '' };
 const partFindings = [];
@@ -87,6 +89,10 @@ for (const { name, obj } of parts) {
   if (obj['テストベース'] !== undefined) {
     if (!Array.isArray(obj['テストベース'])) err(name + ': テストベース が配列でない');
     else top['テストベース'] = [...new Set([...(top['テストベース'] || []), ...obj['テストベース']])];
+  }
+  if (obj['シナリオ'] !== undefined) {
+    if (!Array.isArray(obj['シナリオ'])) err(name + ': シナリオ が配列でない');
+    else for (const sc of obj['シナリオ']) scenarios.push(sc);
   }
   if (obj['テストケース'] !== undefined) {
     if (!Array.isArray(obj['テストケース'])) err(name + ': テストケース が配列でない');
@@ -181,6 +187,15 @@ for (const k of SECTION_KEYS.slice(1)) {
   else secOut[k] = sub(sec[k] || [], k, '節.' + k);
 }
 for (const e of refErrors) err(e);
+// 結合と総合: 網羅の行が持つシナリオの ID から、そのシナリオに属するテストケースの ID を、行の欄「テストケース」に足す(手で書かない)
+if (scenarios.length) {
+  for (const row of A(secOut['網羅'])) {
+    if (!isObj(row) || !Array.isArray(row['シナリオ'])) continue;
+    const own = caseOut.filter(tc => isObj(tc) && row['シナリオ'].includes(tc['シナリオ'])).map(tc => tc['ID']);
+    row['テストケース'] = [...new Set([...A(row['テストケース']), ...own])].sort((a, b) => numOf(a) - numOf(b));
+    if (row['網羅'] === '×' && row['テストケース'].length) { row['網羅'] = '○'; row['確かめていない理由'] = ''; }
+  }
+}
 
 // ---- 前の回と比べる ----
 const idsOf = list => A(list).map(tc => O(tc)['ID']).filter(x => typeof x === 'string');
@@ -231,11 +246,13 @@ Object.assign(state, {
   追加したテストケース: prev ? nowIds.filter(id => !prevCases.has(id)) : [],
   消したテストケース: prev ? [...prevCases.keys()].filter(id => !nowIds.includes(id)) : [],
   中身が変わったテストケース: changed,
-  これまでに振った最大の番号: { TC: Math.max(prevMaxTc, 0, ...nowIds.map(numOf)), 仮: Math.max(prevMaxPhase, 0, ...nowPhase) },
+  これまでに振った最大の番号: Object.assign({ TC: Math.max(prevMaxTc, 0, ...nowIds.map(numOf)), 仮: Math.max(prevMaxPhase, 0, ...nowPhase) },
+    scenarios.length ? { SC: Math.max(0, O(O(O(prev && prev['節'])['今回の状態'])['これまでに振った最大の番号'])['SC'] || 0, ...scenarios.map(s => numOf(O(s)['ID']))) } : {}),
 });
 
 const result = {};
 for (const k of ['工程', 'テストベース', '確かめる範囲', 'テスト環境']) if (k in top) result[k] = top[k];
+if (scenarios.length) result['シナリオ'] = scenarios;
 result['テストケース'] = caseOut;
 result['節'] = Object.assign({ 今回の状態: state }, secOut);
 if (errors.length) bail();

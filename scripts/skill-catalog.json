@@ -22,6 +22,7 @@
         { "name": "checking-ui-against-design-md", "ja": "画面を DESIGN.md と照合する", "stage": "画面の照合 4", "cat": "UI" },
         { "name": "fixing-ui-against-design-md", "ja": "照合の指摘を直す", "stage": "画面の照合 5", "cat": "UI" },
         { "name": "testing-ui-with-worst-case-data", "ja": "最悪のデータで画面の崩れを見る", "cat": "UI" },
+        { "name": "designing-business-flow-test-scenarios", "ja": "業務の流れから結合と総合のテストシナリオを作る", "cat": "テスト" },
         { "name": "designing-black-box-test-cases", "ja": "ブラックボックスのテストケースを作る", "stage": "テスト 1", "cat": "テスト" },
         { "name": "designing-experience-based-test-cases", "ja": "経験ベースのテストケースを作る", "stage": "テスト 2", "cat": "テスト" },
         { "name": "generating-e2e-users-template", "ja": "E2E の利用者のファイルを書く", "cat": "テスト" },
