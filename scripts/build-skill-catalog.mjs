@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // payload/ の SKILL.md と規約の md と scripts/skill-catalog.json と catalog/データ/ から、次の 1 つの HTML を作る。
 //   payload/スキルと規約の一覧.html: 「目的から探す」は、目的ごとに、使うスキルの流れと出力と守る規約を並べる。
-//     「工程から探す」は、Web 開発の工程ごとに、使う規約とスキルをカテゴリーと観点の表に並べる(設計とデータは catalog/)
+//     「工程から探す」は、Web 開発の工程ごとに、使う規約とスキルを観点ごとの行に並べる(設計とデータは catalog/)
 // 使い方: node scripts/build-skill-catalog.mjs [--check]
 //   --check: 書かずに、次のどれかに当たれば終了コード 1 で止まる
 //     1. HTML が、今の payload と skill-catalog.json と catalog/ から作ったものと違う
@@ -201,17 +201,25 @@ const work = { items: pageItems, phases: T.phases, cats: T.cats.map((c) => c.nam
 // V 字の図。工程のボタンの左上の位置(px)。ボタンは 128×56、枠は 1184×464。
 const POS = { 要件定義: [8, 8], 基本設計: [120, 132], 詳細設計: [232, 256], 製造: [344, 380], 単体テスト: [536, 380], 結合テスト: [648, 256], 総合テスト: [760, 132], 受け入れテスト: [872, 8], "運用・保守": [1048, 8] };
 T.phases.filter((p) => !POS[p.name]).forEach((p) => errors.push(`工程.json の ${p.name} の、V 字の図の位置がありません。scripts/build-skill-catalog.mjs の POS に追加してください。`));
-const phaseButton = (name, attrs) => `<button type="button" class="pb" data-ph="${esc(name)}" aria-pressed="false"${attrs}>${esc(name)}</button>`;
+// 図は、この元の大きさで組み、CSS の transform: scale で縮める。選ぶ前は 0.88 倍、選んだあとは 0.635 倍(CSS の .vfit の --s)。
+// 画面に出る範囲は、枠の外のすき間 8px を除いた 1168×448。V の本体(要件定義から受け入れテストまで)の横の中心は、その範囲の 496px。
+const BODY_CX = (POS.要件定義[0] + POS.受け入れテスト[0] + 128) / 2 - 8;
+const SCALE_START = 0.88, SCALE_PICKED = 0.635;
+const phaseCount = (name) => pageItems.filter((it) => (name === "*" ? it.allPhases : it.phases.includes(name))).length;
+const phaseButton = (name, attrs, badge) => {
+  const n = phaseCount(name);
+  return `<button type="button" class="pb${n || !badge ? "" : " zero"}" data-ph="${esc(name)}" aria-pressed="false"${attrs}>${esc(name === "*" ? "全工程で使う物" : name)}${badge ? `<span class="c">${n}</span>` : ""}</button>`;
+};
 const FLOW_PATHS = ["M72 64 V160 H120", "M184 188 V284 H232", "M296 312 V408 H344", "M472 408 H536", "M664 408 H712 V312", "M776 284 H824 V188", "M888 160 H936 V64", "M1000 36 H1048"];
-const vmap = `<div class="vscroll"><div class="vmap">
+const vmap = `<div class="vscroll"><div class="vfit"><div class="vmap">
 <svg width="1184" height="464" viewBox="0 0 1184 464" aria-hidden="true">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7A8599"></path></marker></defs>
-${FLOW_PATHS.map((d) => `<path d="${d}" fill="none" stroke="#7A8599" stroke-width="2" marker-end="url(#ah)"></path>`).join("\n")}
-${[[136, 872, 36], [248, 760, 160], [360, 648, 284]].map(([x1, x2, y]) => `<path d="M${x1} ${y} H${x2}" fill="none" stroke="#7A8599" stroke-width="2" stroke-dasharray="4 4"></path><text x="504" y="${y - 8}" text-anchor="middle" font-size="13" fill="#4B5563">確かめる</text>`).join("\n")}
-<text x="504" y="428" text-anchor="middle" font-size="13" fill="#4B5563">確かめる</text>
+${FLOW_PATHS.map((d) => `<path d="${d}" fill="none" stroke="#7A8599" marker-end="url(#ah)"></path>`).join("\n")}
+${[[136, 872, 36], [248, 760, 160], [360, 648, 284]].map(([x1, x2, y]) => `<path d="M${x1} ${y} H${x2}" fill="none" stroke="#7A8599" stroke-dasharray="4 4"></path><text x="504" y="${y - 8}" text-anchor="middle">確かめる</text>`).join("\n")}
+<text x="504" y="428" text-anchor="middle">確かめる</text>
 </svg>
-${T.phases.filter((p) => POS[p.name]).map((p) => phaseButton(p.name, ` style="left:${POS[p.name][0]}px;top:${POS[p.name][1]}px"`)).join("\n")}
-</div></div>`;
+${T.phases.filter((p) => POS[p.name]).map((p) => phaseButton(p.name, ` style="left:${POS[p.name][0]}px;top:${POS[p.name][1]}px"`, true)).join("\n")}
+</div></div></div>`;
 
 // ---- ② スキルと規約の一覧(目的から探すページ) ----
 // 設計は catalog/設計書/、データは catalog/データ/ が持つ。目的の流れの矢印と「ほかに受け取る」は、
@@ -415,33 +423,60 @@ a{color:var(--ac)}
 .entry{display:flex;flex-wrap:wrap;gap:8px}
 .sw{min-height:44px;padding:0 20px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
 .sw[aria-pressed="true"]{background:#1F2937;border-color:#1F2937;color:#FFFFFF}
-#phase-view{display:flex;flex-direction:column;gap:16px}
-.vnote{margin:0;font-size:13px;color:var(--sub)}
-.vscroll{overflow-x:auto;margin:0 -8px}
-.vmap{position:relative;width:1184px;height:464px}
+.pmsg{margin:0;font-size:14px;line-height:1.7;color:var(--mid)}
+#phase-view{display:block}
+.pmain{display:grid;grid-template-columns:776px minmax(0,1fr);gap:20px;align-items:start}
+.pmain.start{display:flex;justify-content:center;padding:24px 0}
+.pmain.start #phase-body{display:none}
+.mapbox{min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.pmain.start .mapbox{width:100%;max-width:1216px;padding:20px 16px}
+.maphd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:10px}
+.maphd b{font-size:15px}
+.maphd span{font-size:12px;color:var(--sub)}
+.pmain.start .maphd b{font-size:17px}
+.pmain.start .maphd span{font-size:13px}
+.vscroll{overflow-x:auto;padding:12px;margin:-12px}
+.vfit{--s:0.88;--fs:14;--bd:22;--bo:10;--bf:13;position:relative;width:calc(1168px*var(--s));height:calc(448px*var(--s));margin-left:max(0px,calc(50% - 496px*var(--s)))}
+.vfit.sm{--s:0.635;--fs:11;--bd:18;--bo:8;--bf:11;margin-left:0}
+.vmap{position:absolute;left:calc(-8px*var(--s));top:calc(-8px*var(--s));width:1184px;height:464px;transform:scale(var(--s));transform-origin:0 0}
 .vmap svg{position:absolute;left:0;top:0}
+.vmap svg>path{stroke-width:calc(1.5px/var(--s))}
+.vmap svg text{font-size:calc((var(--fs) - 1)*1px/var(--s));fill:var(--sub)}
 .pb{width:128px;height:56px;padding:0;font:inherit;font-size:15px;font-weight:700;white-space:nowrap;color:var(--ink);background:#FFFFFF;border:1.5px solid #4A5466;border-radius:10px;cursor:pointer}
 .pb[aria-pressed="true"]{background:#1B2A41;border-color:#1B2A41;color:#FFFFFF}
-.vmap .pb{position:absolute}
-.allrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
-.allrow .pb{width:auto;padding:0 20px}
+.vmap .pb{position:absolute;display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs)*1px/var(--s));border-width:calc(1.5px/var(--s));border-radius:calc(8px/var(--s))}
+.vmap .pb.pair{border-color:var(--ac);border-width:calc(2px/var(--s))}
+.pb .c{position:absolute;top:calc(var(--bo,8)*-1px/var(--s,1));right:calc(var(--bo,8)*-1px/var(--s,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:calc(var(--bd,18)*1px/var(--s,1));height:calc(var(--bd,18)*1px/var(--s,1));padding:0 calc(5px/var(--s,1));font-size:calc(var(--bf,11)*1px/var(--s,1));font-weight:700;line-height:1;color:var(--ink);background:#E8EDF5;border:calc(1px/var(--s,1)) solid #BCC6D6;border-radius:calc(var(--bd,18)*.5px/var(--s,1))}
+.pb.zero{color:var(--sub);background:var(--bg);border:1.5px dashed #9BA6BB}
+.vmap .pb.zero{border-width:calc(1.5px/var(--s))}
+.pb.zero .c{background:transparent}
+.pb[aria-pressed="true"] .c{color:#FFFFFF;background:var(--ac);border-color:var(--ac)}
+.allrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #E5E7EB;font-size:13px;color:var(--sub)}
+.pmain.start .allrow{justify-content:center}
+.allrow .pb{display:inline-flex;align-items:center;gap:6px;width:auto;height:44px;padding:0 16px;font-size:14px;border-radius:8px}
+.allrow .pb .c{position:static}
 .plist{display:none}
-.phead{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px}
-.phead span{font-size:14px;color:var(--mid)}
-.pmsg{margin:0;font-size:14px;line-height:1.7;color:var(--mid)}
-.tbl{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--sf)}
-.tbl th,.tbl td{border:1px solid var(--line);padding:8px;vertical-align:top;text-align:left}
-.tbl thead th{font-size:14px}
-.tbl thead th span{display:block;font-size:11px;font-weight:400;line-height:1.5;color:var(--sub)}
-.tbl thead th:first-child{width:112px}
-.tbl tbody th{font-size:13px}
-.cell{display:flex;flex-direction:column;gap:8px}
-.chip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;min-height:44px;justify-content:center;padding:8px 10px;font:inherit;font-size:13px;font-weight:700;line-height:1.5;text-align:left;color:#1F2937;background:#FFFFFF;border:1px solid #6B7280;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
-.chip.is-rule{background:#E8EDF5;border-color:transparent}
-.chip:hover{border-color:var(--ac)}
-.chip .mk{margin-left:6px}
-.chip .kt{margin-right:6px}
-.chip small{font-size:11px;font-weight:400;color:var(--sub)}
+.rp{background:var(--sf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rp-h{padding:12px 16px;background:#E8EDF5;border-bottom:1px solid var(--line)}
+.rp-h h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:17px}
+.rp-h h2 span{font-size:12px;font-weight:400;color:var(--sub)}
+.rp-h p{margin:4px 0 0;font-size:12px;color:var(--sub)}
+.rp-h p button{padding:0;font:inherit;font-weight:700;color:var(--ac);background:none;border:0;text-decoration:underline;cursor:pointer}
+.rp-g{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:8px;padding:5px 16px;border-top:1px solid #EEF1F6}
+.rp-h + .rp-g{border-top:0}
+.rp-n{padding-top:4px}
+.rp-n b{display:block;font-size:12px;line-height:1.5;color:var(--ac)}
+.rp-l{display:flex;flex-direction:column}
+.rp-i{display:flex;align-items:flex-start;gap:8px;width:100%;margin:0 0 0 -8px;padding:4px 8px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
+.rp-i:hover{background:var(--bg)}
+.rp-i .kt,.rp-i .mk{flex:none;margin-top:1px}
+.rp-nm{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.rp-nm small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+.rp-cat{flex:none;margin-top:1px;padding:0 6px;font-size:11px;line-height:18px;color:var(--sub);white-space:nowrap;border:1px solid #BCC6D6;border-radius:4px}
+.rp-e{margin:0;padding:20px 16px;font-size:13px;line-height:1.7;color:var(--sub)}
+.rp-f{margin:4px 0 0;padding:8px 16px 10px;font-size:11px;line-height:1.6;color:var(--sub);border-top:1px solid #E5E7EB}
+@media (min-width:1264px){.pmain{margin:0 -24px}.vscroll{overflow:visible}}
+@media (max-width:1199px){.pmain{grid-template-columns:minmax(0,776px)}}
 .wrap{max-width:1200px;margin:0 auto;padding:40px 16px 64px;display:flex;flex-direction:column;gap:40px}
 header{display:flex;flex-direction:column;gap:12px}
 h1{margin:0;font-size:32px;line-height:1.3}
@@ -566,17 +601,9 @@ button.prow{cursor:pointer}
 .rule .wh{font-size:12px;line-height:1.5;color:var(--mid);word-break:break-all}
 .rule a{font-size:12px}
 @media (max-width:860px){
-.vnote,.vscroll,.allrow{display:none}
-.plist{display:flex;flex-direction:column;gap:8px}
+.mapbox{display:none}
+.plist{display:flex;flex-direction:column;gap:8px;width:100%}
 .plist .pb{width:100%}
-.tbl,.tbl tbody,.tbl tr,.tbl th,.tbl td{display:block;width:100%}
-.tbl{background:transparent}
-.tbl thead,.tbl td.none{display:none}
-.tbl tr{margin-bottom:16px}
-.tbl tbody th{font-size:15px;border:0;padding:0 0 6px}
-.tbl td{background:var(--sf);border:1px solid var(--line);border-bottom:0}
-.tbl td::before{content:attr(data-view);display:block;font-size:12px;font-weight:700;color:var(--mid);margin-bottom:6px}
-.tbl tr{border-bottom:1px solid var(--line)}
 }
 .pv{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg)}
 .pv[hidden]{display:none}
@@ -622,11 +649,15 @@ ${VIEWER_CSS}
 </header>
 <div id="domains"></div>
 <div id="phase-view" hidden>
-<p class="vnote">点線は、左の設計を右のテストで確かめる組。</p>
+<div class="pmain start" id="pmain">
+<div class="mapbox">
+<div class="maphd"><b id="maphd-b"></b><span>数字は、その工程で使う規約とスキルの数。点線は、左の設計を右のテストで確かめる組。</span></div>
 ${vmap}
-<div class="allrow"><button type="button" class="pb" data-ph="*" aria-pressed="false">全工程で使う物</button><span>どの工程でも使う規約とスキル</span></div>
-<div class="plist">${T.phases.map((p) => phaseButton(p.name, "")).join("")}<button type="button" class="pb" data-ph="*" aria-pressed="false">全工程で使う物</button></div>
-<div id="phase-body" style="display:flex;flex-direction:column;gap:12px"></div>
+<div class="allrow">${phaseButton("*", "", true)}<span>どの工程でも守る規約と、どの工程でも使うスキル</span></div>
+</div>
+<div class="plist">${T.phases.map((p) => phaseButton(p.name, "", false)).join("")}${phaseButton("*", "", false)}</div>
+<div id="phase-body"></div>
+</div>
 </div>
 </div>
 <div class="ov" id="ov" hidden>
@@ -675,60 +706,60 @@ function render() {
 }
 function phaseText(it) { return (it.allPhases ? ["全工程"] : []).concat(it.phases).join("・"); }
 function markOf(it) { return it.mark ? el("span", "mk " + it.markLook, it.mark) : null; }
-function chip(it) {
-  var b = el("button", "chip" + (it.kind === "規約" ? " is-rule" : "")); b.type = "button"; b.dataset.id = it.id;
-  var name = el("span");
-  if (it.kind === "規約") name.appendChild(el("span", "kt " + it.look, it.kind));
-  name.appendChild(document.createTextNode(it.ja));
-  if (it.mark) name.appendChild(markOf(it));
-  b.appendChild(name);
-  if (it.views.length > 1) b.appendChild(el("small", null, "＋" + it.views.slice(1).join("・")));
+function itemRow(it) {
+  var b = el("button", "rp-i"); b.type = "button"; b.dataset.id = it.id;
+  if (it.kind === "規約") b.appendChild(el("span", "kt " + it.look, it.kind));
+  var nm = el("span", "rp-nm", it.ja);
+  if (it.views.length > 1) nm.appendChild(el("small", null, "ほかに: " + it.views.slice(1).join("・")));
+  b.appendChild(nm);
+  if (it.mark) b.appendChild(markOf(it));
+  if (it.cat) b.appendChild(el("span", "rp-cat", it.cat));
   b.addEventListener("click", function () { lastCard = b; openItem(it.id); });
   return b;
 }
-function pairText(name) {
-  var order = W.phases.map(function (p) { return p.name; }), i = order.indexOf(name), pair = i < 0 ? null : W.phases[i].pair;
-  if (!pair) return "";
-  return order.indexOf(pair) > i ? pair + " で確かめる" : pair + " を確かめる";
+function pairOf(name) {
+  var i = W.phases.findIndex(function (p) { return p.name === name; });
+  return i < 0 ? null : { name: W.phases[i].pair || null, after: W.phases.findIndex(function (p) { return p.name === W.phases[i].pair; }) > i };
 }
 function renderPhase() {
   var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), st = document.getElementById("status");
   var body = document.getElementById("phase-body"); body.textContent = "";
+  var pr = phase === null || phase === "*" ? null : pairOf(phase), pair = pr && pr.name;
+  document.getElementById("pmain").classList.toggle("start", phase === null);
+  document.querySelector(".vfit").classList.toggle("sm", phase !== null);
+  document.getElementById("maphd-b").textContent = phase === null ? "工程を選ぶと、その工程で使う規約とスキルが出ます" : "工程を選ぶ";
   document.querySelectorAll("[data-ph]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.ph === phase)); });
+  document.querySelectorAll(".vmap .pb").forEach(function (b) { b.classList.toggle("pair", b.dataset.ph === pair); });
   st.hidden = !q;
-  if (phase === null) {
-    st.textContent = "工程を選ぶと、その工程の物から探します。";
-    body.appendChild(el("p", "pmsg", "上の図から工程を選んでください。"));
-    return;
-  }
+  if (phase === null) { st.textContent = "工程を選ぶと、その工程の物から探します。"; return; }
   var mine = W.items.filter(function (it) { return phase === "*" ? it.allPhases : it.phases.indexOf(phase) >= 0; });
   var shown = mine.filter(function (it) { return !q || it.ja.toLowerCase().indexOf(q) >= 0 || it.id.toLowerCase().indexOf(q) >= 0; });
   st.textContent = shown.length ? "この工程の " + shown.length + " 件が当たりました。" : "この工程に「" + raw + "」に当たる物はありません。";
-  var head = el("div", "phead"), rules = mine.filter(function (it) { return it.kind === "規約"; }).length;
-  head.appendChild(el("h2", null, phase === "*" ? "全工程で使う物" : phase));
-  head.appendChild(el("span", null, "スキル " + (mine.length - rules) + " 本・規約 " + rules + " 本"));
-  var pair = pairText(phase); if (pair) head.appendChild(el("span", null, pair));
-  body.appendChild(head);
-  if (!mine.length) { body.appendChild(el("p", "pmsg", "この工程で使う規約とスキルは、まだありません。")); return; }
+  var all = W.items.filter(function (it) { return it.allPhases; }), allRules = all.filter(function (it) { return it.kind === "規約"; }).length;
+  var allLine = phase === "*" ? "" : "この工程でも、「全工程で使う物」の " + all.length + " 件(規約 " + allRules + " 本を含む)を使います。";
+  var rules = mine.filter(function (it) { return it.kind === "規約"; }).length;
+  var panel = el("div", "rp"), head = el("div", "rp-h"), h2 = el("h2", null, phase === "*" ? "全工程で使う物" : phase);
+  h2.appendChild(el("span", null, "スキル " + (mine.length - rules) + " 本・規約 " + rules + " 本"));
+  head.appendChild(h2);
+  if (pair) {
+    var pl = el("p", null, "組: "), pb = el("button", null, pair); pb.type = "button";
+    pb.addEventListener("click", function () { phase = pair; render(); });
+    pl.appendChild(pb); pl.appendChild(document.createTextNode(pr.after ? " で確かめる" : " を確かめる")); head.appendChild(pl);
+  }
+  panel.appendChild(head); body.appendChild(panel);
+  if (!mine.length) { panel.appendChild(el("p", "rp-e", "この工程だけで使う規約とスキルは、まだありません。")); panel.appendChild(el("p", "rp-f", allLine)); return; }
   if (!shown.length) return;
-  body.appendChild(el("p", "pmsg", "物を押すと、その物が入っている目的の流れが開きます。"));
-  var views = W.views.filter(function (v) { return shown.some(function (it) { return it.views[0] === v.name; }); });
-  var cats = phase === "*" ? ["*"] : W.cats.filter(function (c) { return shown.some(function (it) { return it.cat === c; }); });
-  var tbl = el("table", "tbl"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
-  var corner = el("th", null, "カテゴリー"); corner.scope = "col"; hr.appendChild(corner);
-  views.forEach(function (v) { var th = el("th", null, v.name); th.scope = "col"; th.appendChild(el("span", null, v.line)); hr.appendChild(th); });
-  thead.appendChild(hr); tbl.appendChild(thead);
-  cats.forEach(function (c) {
-    var tr = el("tr"), th = el("th", null, c === "*" ? "全体" : c); th.scope = "row"; tr.appendChild(th);
-    views.forEach(function (v) {
-      var list = shown.filter(function (it) { return (c === "*" || it.cat === c) && it.views[0] === v.name; });
-      var td = el("td", list.length ? null : "none"); td.dataset.view = v.name;
-      var cell = el("div", "cell"); list.forEach(function (it) { cell.appendChild(chip(it)); });
-      td.appendChild(cell); tr.appendChild(td);
-    });
-    tb.appendChild(tr);
+  W.views.forEach(function (v) {
+    var here = shown.filter(function (it) { return it.views[0] === v.name; });
+    if (!here.length) return;
+    var g = el("div", "rp-g"), n = el("div", "rp-n"), l = el("div", "rp-l");
+    n.title = v.line; n.appendChild(el("b", null, v.name));
+    here.filter(function (it) { return it.kind === "規約"; }).concat(here.filter(function (it) { return it.kind !== "規約"; })).forEach(function (it) { l.appendChild(itemRow(it)); });
+    g.appendChild(n); g.appendChild(l); panel.appendChild(g);
   });
-  tbl.appendChild(tb); body.appendChild(tbl);
+  var f = el("p", "rp-f", allLine);
+  if (allLine) f.appendChild(el("br"));
+  f.appendChild(document.createTextNode("行を押すと、その物を使う目的の流れが開きます。")); panel.appendChild(f);
 }
 function openItem(id) {
   var found = [];
