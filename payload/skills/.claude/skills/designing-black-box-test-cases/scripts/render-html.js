@@ -120,6 +120,8 @@ const stripDirs = s => String(s == null ? '' : s).replace(/(?:[^\s、。()()「�
 // 実施した環境「<ブラウザの名前と版> / e2e <版>」を、ブラウザと E2E の道具に分ける。形が違う値は、全体をブラウザにする
 const splitEnv = v => { const m = String(v || '').match(/^(.*?)\s*\/\s*(e2e.*)$/); return m ? { browser: m[1].trim(), tool: m[2].trim() } : { browser: String(v || '').trim(), tool: '' }; };
 const baseName = p => String(p).replace(/^.*\//, '');
+// テスト仕様書の名前。テストベースのファイル名から、フォルダと拡張子を除く。2 本以上のときは「<最初のファイル名> ほか <残りの本数> 本」
+const specName = list => { const names = list.map(p => baseName(p).replace(/\.[^.]+$/, '')); return names.length >= 2 ? names[0] + ' ほか ' + (names.length - 1) + ' 本' : (names[0] || 'テストベースなし'); };
 // 文の中のバッククォートで囲んだ字は、バッククォートを出さずに <code> にする。対にならない 1 字は消す。タグの中と <script>、<style> の中は変えない
 const codeSpans = html => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>)/).map((part, i) => (i % 2 ? part : part.replace(/`([^`]+)`/g, '<code class="so-code">$1</code>').replace(/`/g, ''))).join('');
 
@@ -167,7 +169,7 @@ function toDoc(J, file) {
     { head: ['テストベースのファイル', '行の数', '読んだ行の範囲'], rows: N.読んだ範囲.ファイル.map(x => [x.テストベースのファイル, String(x.行の数), x.読んだ行の範囲]) },
     { head: ['候補', '書かれている所', '中身の濃さ', '扱い'], rows: N.読んだ範囲.候補.map(x => [sd(x.名前), x.出典.map(o => baseName(o.ファイル) + '(' + sd(o.見出し) + '、' + o.行の範囲 + ')').join('、'), x.中身の濃さ, x.扱い]) },
   ];
-  const doc = { stage: S, file, base: J.テストベース.join('、'), range: sd(J.確かめる範囲), env: J.テスト環境, cases, proposals, state, coverage, trace, techs, tmp, heads, missing, outScope, read };
+  const doc = { stage: S, file, base: J.テストベース.join('、'), bases: J.テストベース.slice(), range: sd(J.確かめる範囲), env: J.テスト環境, cases, proposals, state, coverage, trace, techs, tmp, heads, missing, outScope, read };
   const findings = N.テストベースへの指摘.map(x => ({ n: x.番号, no: '指摘-' + x.番号, kind: x.種類, place: sd(x.場所), problem: sd(x.問題), fix: sd(x.直し方の案), ask: sd(x.確かめる相手), file: x.ファイル, line: x.行, impacts: { [S]: sd(x.影響) } })).sort((a, b) => a.n - b.n);
   return { doc, store: { next: findings.length + 1, bases: J.テストベース.slice(), updated: {}, findings } };
 }
@@ -290,7 +292,7 @@ function holdHtml(c, proposals, paths) {
 function renderStage(doc, bases, store) {
   const S = doc.stage;
   // 項目 1 つの画面。題名と 1 文の説明と本文だけを持つ
-  const page = (v, title, lead, body) => '<section class="view" id="' + v + '-' + esc(S) + '" hidden><div class="sec so-card"><div class="crumb">' + esc(S) + '</div><h1>' + title + '</h1><p class="lead">' + lead + '</p>' + body + '</div></section>';
+  const page = (v, title, lead, body, pre) => '<section class="view" id="' + v + '-' + esc(S) + '" hidden>' + (pre || '') + '<div class="sec so-card"><div class="crumb">' + esc(S) + '</div><h1>' + title + '</h1><p class="lead">' + lead + '</p>' + body + '</div></section>';
   CUR_IDS = new Set(doc.cases.map(c => c.id));
   const R = t => rich(t, S);
   const L = t => tcLinks(S, t);
@@ -329,13 +331,19 @@ function renderStage(doc, bases, store) {
   const tcDiffIds = k => (st[k] && st[k] !== 'なし') ? (String(st[k]).match(/TC-\d+/g) || []) : [];
   const tcDiffHtml = (first || !tcDiffKeys.some(([k]) => st[k])) ? '' : '<div class="diff"><span class="lbl">テストケースの前の回との差</span>' + tcDiffKeys.map(([k, c]) => '<span class="dchip ' + c + '">' + k.replace('テストケース', '') + ' <b>' + tcDiffIds(k).length + '</b></span>').join('') + '</div>'
     + (tcDiffKeys.some(([k]) => tcDiffIds(k).length) ? '<p class="small">' + tcDiffKeys.filter(([k]) => tcDiffIds(k).length).map(([k]) => esc(k) + ': ' + (k === '消したテストケース' ? esc(st[k]) : esc(st[k]).replace(/TC-\d+/g, id => tcA(S, id)))).join('。') + '。追加したテストケースと中身が変わったテストケースは、承認し直す。中身が変わったテストケースの括弧は、作り直した列。消したテストケースは、この JSON にないので、リンクにしない。</p>' : '');
+  // 範囲の枠(今回の状態の一番上)と、範囲の帯(テストケースの上)
+  const scopeName = specName(doc.bases), stageTest = esc(S) + 'テスト';
+  const scopeCard = '<div class="sec so-card scope" data-scope="card"><div class="scope-head"><span class="lbl">このテスト仕様書の範囲</span><h2 class="scope-name">' + esc(scopeName) + '</h2><span class="pill">' + stageTest + '</span></div>'
+    + '<dl class="scope-fields"><div><dt>テストベース</dt><dd>' + doc.bases.map(b => '<span class="path-line">' + esc(baseName(b)) + '</span>').join('') + '</dd></div><div><dt>回</dt><dd>' + esc(st['回'] || 'なし') + '</dd></div><div><dt>テスト環境</dt><dd>' + (doc.env ? esc(doc.env) : 'まだ流していない') + '</dd></div></dl>'
+    + '<div class="scope-range"><div class="lbl">確かめる範囲</div><p>' + (doc.range ? esc(doc.range) : 'なし') + '</p></div></div>';
+  const scopeBand = '<div class="sec so-card scopebar" data-scope="band"><b class="sb-name">' + esc(scopeName) + '</b><span class="pill">' + stageTest + '</span><span class="sb-files">' + doc.bases.map(b => esc(baseName(b))).join('、') + '</span><a class="sb-link" href="#state-' + esc(S) + '">確かめる範囲を見る</a></div>';
   const statePage = page('state', '今回の状態', esc(nextText),
     '<div class="kpis">' + kpi('テストケース', doc.cases.length, S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
     + kpi('仮に決めた点', tmpRows.length, Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
     + kpi('結果', doc.cases.length, resultText) + '</div>' + diffHtml + tcDiffHtml
     + '<p class="small">' + ((st['前の回の md'] || 'なし') === 'なし' ? '前の回はない。' : '前の回がある。') + '調べた候補は、' + esc(st['調べた候補'] || '') + '。' + (st['これまでに振った最大の番号'] ? 'これまでに振った最大の番号は、' + esc(st['これまでに振った最大の番号']) + '(次の回の新しいテストケースと仮に決めた点は、この次の番号から振り、消した番号は使い回さない)。' : '') + '</p>'
-    + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>');
+    + '<p class="note">終わりの条件は 2 つ。1: この工程に影響のある指摘が 0 件か、残りのすべてを「今回は直さない」と決めた(スキルはこの決定を記録しないので、件数から引かない。影響の欄に「この工程のテストケースは当たらない」と書いた指摘も、件数に入る)。2: テストを行う人以外に確かめる仮に決めた点が 0 件。この画面は、確定してよいかを判定しない。</p>', scopeCard);
 
   // ---------- テストケースの一覧と、モーダルの中身 ----------
   const details = doc.cases.map(c => {
@@ -376,7 +384,7 @@ ${recHtml}
   });
 
   const casesPage = page('cases', 'テストケース', '1 行を押すと、そのテストケースの詳しい中身を開く。結果のボタンで、一覧を絞り込む。',
-    doc.cases.length ? summaryHtml(doc.cases) + listHtml(S, doc.cases) + details.join('\n') : '<p class="sub">テストケースはありません</p>');
+    doc.cases.length ? summaryHtml(doc.cases) + listHtml(S, doc.cases) + details.join('\n') : '<p class="sub">テストケースはありません</p>', scopeBand);
   const usedBy = {};
   doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });
   const tmpTable = tmpRows.length ? foldTable(tmpRows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>'
@@ -601,7 +609,13 @@ const CSS_BODY = `
 .layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
 .side[hidden]{display:none}.tocbtn{display:none}
-.stitle{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:0 var(--so-space-sm)}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
+.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;overflow-wrap:anywhere}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
+.swrow.mode{border-radius:var(--so-radius-full)}.mw{flex:1;font:inherit;font-size:var(--so-text-caption);text-align:center;padding:var(--so-space-xs) var(--so-space-sm);border:0;background:transparent;color:var(--so-sub);cursor:pointer}.mw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
+.item[hidden],.grp[hidden]{display:none}.item.quiet:not(.on):not(:hover){color:var(--so-sub)}
+.scope-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}.scope-name{margin:0;font-size:var(--so-text-h1);line-height:var(--so-leading-h1);overflow-wrap:anywhere}
+.scope-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--so-space-lg);margin:var(--so-space-lg) 0 0}.scope-fields dd{overflow-wrap:anywhere}.path-line{display:block}
+.scope-range{border-top:1px solid var(--so-line-row);margin-top:var(--so-space-lg);padding-top:var(--so-space-md)}.scope-range p{margin:var(--so-space-xs) 0 0}
+.scopebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md);padding:var(--so-space-md) var(--so-space-lg)}.sb-files{min-width:0;overflow-wrap:anywhere;color:var(--so-sub);font-size:var(--so-text-caption)}.sb-link{margin-left:auto;font-size:var(--so-text-menu);color:var(--so-accent)}
 .swrow{display:flex;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden;margin:0 var(--so-space-xs) var(--so-space-md)}.sw{flex:1;text-align:center;padding:var(--so-space-sm) 0;font-size:var(--so-text-menu);color:var(--so-sub);text-decoration:none}.sw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}.sw.none{color:var(--so-sub)}
 .grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;padding:var(--so-space-lg) var(--so-space-sm) var(--so-space-xs);font-weight:var(--so-weight-h3)}
 .item{display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md);border-radius:var(--so-radius-sm);color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0}.item:hover{background:var(--so-accent-soft);color:var(--so-accent)}.item.on{background:var(--so-accent-soft);color:var(--so-accent);font-weight:var(--so-weight-h3)}
@@ -668,7 +682,7 @@ details.fgroup{border-top:1px solid var(--so-line-row)}details.fgroup>summary{pa
 .empty{padding:var(--so-space-2xl);text-align:center}.full{grid-column:1/-1}
 .cards-head{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-md);align-items:baseline}.cards-head h2{margin:0}
 @media (max-width:1100px){.kpis.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.kpis.sum,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.mbody{padding:var(--so-space-lg)}}
+@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.kpis.sum,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.mbody{padding:var(--so-space-lg)}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 const CSS_EXTRA = '';
@@ -678,19 +692,23 @@ function renderPage(docs, store, J) {
   const askList = [...new Set(store.findings.slice().sort((a, b) => a.n - b.n).map(x => x.ask))];
   const parts = docs.map(d => renderStage(d, bases, store));
   // 工程ごとのサイドバー。件数は、その工程のテストケースの JSON から数える
-  const item = (S, v, label, n, unit) => '<a class="item" href="#' + v + '-' + esc(S) + '" data-v="' + v + '" data-n="' + n + '"><span>' + label + '</span><span class="cnt">' + (unit === '' ? n : n + ' ' + unit) + '</span></a>';
+  // data-mode は、サイドバーの切り替え(テスト実施、テスト設計)で出す項目。both はどちらでも出す。初めは「テスト実施」を選んだ状態で、設計の項目に hidden を付ける
+  const md = m => ' data-mode="' + m + '"' + (m === 'design' ? ' hidden' : '');
+  const item = (S, v, label, n, unit, m, cls) => '<a class="item' + (cls ? ' ' + cls : '') + '" href="#' + v + '-' + esc(S) + '" data-v="' + v + '" data-n="' + n + '"' + md(m) + '><span>' + label + '</span><span class="cnt">' + (unit === '' ? n : n + ' ' + unit) + '</span></a>';
   const sides = docs.map((d, i) => {
     const S = d.stage, c = parts[i].counts;
+    const kai = ((d.state || []).find(r => r[0] === '回') || [])[1] || '';
     const stageSw = STAGES.map(x => stagesWithMd.includes(x) ? '<a class="sw" data-s="' + x + '" href="#state-' + x + '">' + x + '</a>' : '<span class="sw none" title="この工程のテストケースの JSON は、この HTML に入っていない">' + x + '</span>').join('');
+    const modeSw = '<div class="swrow mode" role="group" aria-label="サイドバーに出す項目"><button type="button" class="mw on" data-m="run" aria-pressed="true">テスト実施</button><button type="button" class="mw" data-m="design" aria-pressed="false">テスト設計</button></div>';
     return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
-      + '<div class="stitle">テスト仕様書</div><div class="ssub">' + esc(parts[i].sub) + '・テストベース ' + bases.length + ' ファイル</div><div class="swrow">' + stageSw + '</div>'
-      + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"><span>今回の状態</span></a>'
-      + '<div class="grp">テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件') + item(S, 'tmp', '仮に決めた点', c.tmp, '件') + item(S, 'gaps', '足りない箇所', c.gaps, '件')
-      + '<div class="grp">網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, '見出し') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法') + item(S, 'out', 'テストしない範囲', c.out, '件')
-      + '<div class="grp">テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"><span>この工程の指摘</span><span class="cnt">' + c.findings + ' 件</span></a>'
-      + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + ' 件</span></a>').join('')
-      + '<a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a>'
-      + '<div class="grp"></div><a class="item" href="#record-' + esc(S) + '" data-v="record"><span>記録</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>';
+      + '<div class="stitle">テスト仕様書</div><div class="sname">' + esc(specName(d.bases)) + '</div><div class="ssub">' + esc(S) + (kai ? '・' + esc(kai) : '') + '</div><div class="swrow">' + stageSw + '</div>' + modeSw
+      + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"' + md('both') + '><span>今回の状態</span></a>'
+      + '<div class="grp"' + md('both') + '>テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件', 'run') + item(S, 'tmp', '仮に決めた点', c.tmp, '件', 'design') + item(S, 'gaps', '足りない箇所', c.gaps, '件', 'design') + item(S, 'out', 'テストしない範囲', c.out, '件', 'run')
+      + '<div class="grp"' + md('design') + '>網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所', 'design') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり', 'design') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, '見出し', 'design') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス', 'design') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法', 'design')
+      + '<div class="grp"' + md('design') + '>テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"' + md('design') + '><span>この工程の指摘</span><span class="cnt">' + c.findings + ' 件</span></a>'
+      + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"' + md('design') + '><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + ' 件</span></a>').join('')
+      + '<a class="item" href="#findings" data-v="findings"' + md('design') + '><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a>'
+      + '<div class="grp"' + md('both') + '></div><a class="item quiet" href="#record-' + esc(S) + '" data-v="record"' + md('design') + '><span>記録</span></a><a class="item quiet" href="#guide" data-v="guide"' + md('both') + '><span>読み方</span></a></div></nav>';
   }).join('\n');
   const d0 = docs[0], cnt = {};
   d0.cases.forEach(c => { cnt[resultKind(c)[0]] = (cnt[resultKind(c)[0]] || 0) + 1; });
@@ -765,6 +783,11 @@ document.addEventListener('click',function(e){
  var f=e.target.closest('.filters .fbtn');if(f){filterCases(f.closest('.view'),f.dataset.f);return;}
  var r=e.target.closest('.tc-row');if(r&&!e.target.closest('a'))location.hash=r.dataset.case;
 });
+var MODE_OF={state:'both',guide:'both',cases:'run',out:'run',tmp:'design',gaps:'design',moves:'design',trace:'design',heads:'design',matrix:'design',tech:'design',findings:'design',record:'design'},mode='run';
+function applyMode(){
+ document.querySelectorAll('.side [data-mode]').forEach(function(e){e.hidden=e.dataset.mode!=='both'&&e.dataset.mode!==mode;});
+ document.querySelectorAll('.side .mw').forEach(function(b){var on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+}
 function show(){
  var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m,cs=findCase(h);
  if(cs){cur.v='cases';cur.stage=cs.s;}
@@ -781,6 +804,7 @@ function show(){
  if(cur.v==='findings'&&!filt)filt={key:'findings'};
  var id=cur.v==='findings'?'findings':cur.v==='guide'?'guide':(cur.stage?cur.v+'-'+cur.stage:'none');
  if(!document.getElementById(id)){cur.v='state';id=cur.stage?'state-'+cur.stage:'none';}
+ var pm=MODE_OF[cur.v];if(pm&&pm!=='both')mode=pm;applyMode();
  var el=document.getElementById(id);
  document.querySelectorAll('.view').forEach(function(v){v.hidden=v!==el;});
  document.querySelectorAll('.side[data-side]').forEach(function(n){n.hidden=n.dataset.side!==cur.stage;n.classList.remove('open');var b=n.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');});
@@ -806,6 +830,7 @@ function filterFindings(f,target){
  document.getElementById('flead').textContent=(f.st?'この工程に影響のある指摘 ':'工程をまたいだ指摘の全件 ')+any+' 件。1 行を押すと、直し方の案と工程ごとの影響が開く。';
 }
 document.addEventListener('click',function(e){if(!e.target.closest)return;var b=e.target.closest('.tocbtn');if(b){var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');return;}
+ var mw=e.target.closest('.mw');if(mw){mode=mw.dataset.m;var cm=MODE_OF[cur.v];applyMode();if(cm&&cm!=='both'&&cm!==mode&&cur.stage)location.hash='state-'+cur.stage;return;}
  var a=e.target.closest('.side a');if(!a)return;
  if(a.dataset.keep==='1'){e.preventDefault();cur.stage=a.dataset.s;show();return;}
  var sd=a.closest('.side');sd.classList.remove('open');var tb=sd.querySelector('.tocbtn');if(tb)tb.setAttribute('aria-expanded','false');});
