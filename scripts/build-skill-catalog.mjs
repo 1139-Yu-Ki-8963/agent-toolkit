@@ -462,7 +462,7 @@ a{color:var(--ac)}
 .rp-h h2 span{font-size:12px;font-weight:400;color:var(--sub)}
 .rp-h p{margin:4px 0 0;font-size:12px;color:var(--sub)}
 .rp-h p button{padding:0;font:inherit;font-weight:700;color:var(--ac);background:none;border:0;text-decoration:underline;cursor:pointer}
-.rp-g{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:8px;padding:5px 16px;border-top:1px solid #EEF1F6}
+.rp-g{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:8px;padding:3px 16px;border-top:1px solid #EEF1F6}
 .rp-h + .rp-g{border-top:0}
 .rp-n{padding-top:4px}
 .rp-n b{display:block;font-size:12px;line-height:1.5;color:var(--ac)}
@@ -477,15 +477,16 @@ a{color:var(--ac)}
 .rp-f{margin:4px 0 0;padding:8px 16px 10px;font-size:11px;line-height:1.6;color:var(--sub);border-top:1px solid #E5E7EB}
 @media (min-width:1264px){.pmain{margin:0 -24px}.vscroll{overflow:visible}}
 @media (max-width:1199px){.pmain{grid-template-columns:minmax(0,776px)}}
-.wrap{max-width:1200px;margin:0 auto;padding:40px 16px 64px;display:flex;flex-direction:column;gap:40px}
-header{display:flex;flex-direction:column;gap:12px}
-h1{margin:0;font-size:32px;line-height:1.3}
-.lead{margin:0;font-size:15px;line-height:1.7;color:var(--sub)}
-.search{display:flex;flex-direction:column;gap:6px;max-width:560px;margin-top:8px}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
+header{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px 20px}
+@media (max-width:860px){header{grid-template-columns:minmax(0,1fr)}}
+h1{margin:0;font-size:22px;line-height:1.3}
+.lead{grid-column:1/-1;grid-row:2;margin:0;font-size:13px;line-height:1.6;color:var(--sub)}
+.search{display:flex;align-items:center;gap:8px;max-width:520px}
 .search label{font-size:13px;font-weight:700}
-#q{height:48px;padding:0 16px;font:inherit;font-size:15px;color:var(--ink);background:var(--sf);border:1px solid #9CA3AF;border-radius:10px}
+#q{flex:1;min-width:0;height:44px;padding:0 16px;font:inherit;font-size:15px;color:var(--ink);background:var(--sf);border:1px solid #9CA3AF;border-radius:10px}
 #q::placeholder{color:var(--edge);opacity:1}
-#status{margin:0;font-size:14px;font-weight:700}
+#status{grid-column:1/-1;margin:0;font-size:14px;font-weight:700}
 section{display:flex;flex-direction:column;gap:16px}
 h2{margin:0;font-size:20px;line-height:1.4}
 .dh{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:16px;row-gap:4px}
