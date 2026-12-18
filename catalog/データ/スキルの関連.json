@@ -250,7 +250,7 @@
    "path": "<出力先のフォルダ>/テストケース-<工程>.json",
    "kind": "受け渡し",
    "required": true,
-   "oneOf": null,
+   "oneOf": "テストケースの JSON",
    "evidence": "automating-e2e-test-execution/SKILL.md:110 「テストケースの md | 既存のファイル | 必須 | …(designing-black-box-test-cases の形の、人が承認した 15 列の元の md」"
   },
   {
@@ -274,7 +274,7 @@
    "path": "<出力先のフォルダ>/テストケース-<工程>.json",
    "kind": "受け渡し",
    "required": true,
-   "oneOf": null,
+   "oneOf": "テストケースの JSON",
    "evidence": "setting-up-e2e-test-data/SKILL.md:183 「テストケースの md | 既存のファイル | 必須 | …(designing-black-box-test-cases の形の Markdown。…15 列の形」"
   },
   {
@@ -1320,6 +1320,30 @@
    "required": true,
    "oneOf": null,
    "evidence": "setting-up-test-case-provisional-values/SKILL.md:24 「テストケースの JSON のパス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 聞き取る(step 2-2)」"
+  },
+  {
+   "id": "R-110",
+   "from": "setting-up-test-case-provisional-values",
+   "output": "新しい版のテストケースの JSON",
+   "to": "setting-up-e2e-test-data",
+   "input": "テストケースの JSON のパス",
+   "path": "<出力先のフォルダ>/テストケース-<工程>-<番号>.json",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": "テストケースの JSON",
+   "evidence": "setting-up-test-case-provisional-values/SKILL.md:35 「新しい版のテストケースの JSON | ファイル | `<出力先のフォルダ>/テストケース-<工程>-<番号>.json`」、setting-up-e2e-test-data/SKILL.md:186 「テストケースの JSON | 既存のファイル | 必須 | `<テストケースの JSON のパス>`(designing-black-box-test-cases の形の JSON。…」"
+  },
+  {
+   "id": "R-111",
+   "from": "setting-up-test-case-provisional-values",
+   "output": "新しい版のテストケースの JSON",
+   "to": "automating-e2e-test-execution",
+   "input": "テストケースの JSON のパス",
+   "path": "<出力先のフォルダ>/テストケース-<工程>-<番号>.json",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": "テストケースの JSON",
+   "evidence": "setting-up-test-case-provisional-values/SKILL.md:35 「新しい版のテストケースの JSON | ファイル | `<出力先のフォルダ>/テストケース-<工程>-<番号>.json`」、automating-e2e-test-execution/SKILL.md:114 「テストケースの JSON | 既存のファイル | 必須 | `<テストケースの JSON のパス>`(designing-black-box-test-cases が書く、人が承認した元の JSON。…」"
   }
  ]
 }
