@@ -11,7 +11,7 @@
         { "name": "UI", "note": "DESIGN.md で照合し、崩れを見る" },
         { "name": "テスト", "note": "テストケースを作り、E2E で流す" },
         { "name": "文章", "note": "textlint と Markdown" },
-        { "name": "管理", "note": "スキルとセッションを見回る" }
+        { "name": "管理", "note": "スキルとセッションを見回り、成果を報告する" }
       ],
       "skills": [
         { "name": "checking-design-document-for-ai-input", "ja": "設計書を AI に渡せるか点検する", "stage": "設計の点検 1", "cat": "仕様" },
@@ -36,7 +36,8 @@
         { "name": "scoring-skill-structure-and-danger", "ja": "スキルの構造と危険を採点する", "cat": "管理" },
         { "name": "running-skill-verification", "ja": "作り終えたスキルを検証計画書のとおりに流して採点する", "cat": "管理" },
         { "name": "managing-session-tasks", "ja": "並行セッションのタスクをまとめる", "cat": "管理" },
-        { "name": "triaging-sessions", "ja": "セッションの状態を見回る", "cat": "管理" }
+        { "name": "triaging-sessions", "ja": "セッションの状態を見回る", "cat": "管理" },
+        { "name": "reporting-daily-results", "ja": "本日の成果を報告する", "cat": "管理" }
       ]
     },
     {
@@ -57,7 +58,7 @@
         { "name": "作る段階", "note": "段階 1〜8" },
         { "name": "補助 ・ 文章", "note": "md の照合と直し" },
         { "name": "補助 ・ 図と画面", "note": "段階の図、確認画面、スキルの案内" },
-        { "name": "補助 ・ 管理", "note": "規約の改訂と日報" }
+        { "name": "補助 ・ 管理", "note": "規約の改訂" }
       ],
       "skills": [
         { "name": "defining-skill-requirements", "ja": "要件定義書を書く", "stage": "段階 1", "cat": "作る段階" },
@@ -76,8 +77,7 @@
         { "name": "drawing-skill-factory-figure", "ja": "段階の図を描く", "cat": "補助 ・ 図と画面" },
         { "name": "updating-skill-factory-ui-state", "ja": "確認画面の状態を書く", "cat": "補助 ・ 図と画面" },
         { "name": "generating-skill-guide", "ja": "スキルの案内を作る", "cat": "補助 ・ 図と画面" },
-        { "name": "revising-skill-writing-rule", "ja": "スキル作成の規約を改訂する", "cat": "補助 ・ 管理" },
-        { "name": "reporting-daily-results", "ja": "本日の成果を報告する", "cat": "補助 ・ 管理" }
+        { "name": "revising-skill-writing-rule", "ja": "スキル作成の規約を改訂する", "cat": "補助 ・ 管理" }
       ]
     },
     {

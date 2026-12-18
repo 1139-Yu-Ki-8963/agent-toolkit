@@ -269,15 +269,6 @@
               "rules": [
                 "text-writing-rule"
               ]
-            },
-            {
-              "name": "本日の成果を報告する",
-              "line": "当日の作業から、調べて分かったことと決まったことを短く報告する。",
-              "folder": "skill-factory",
-              "flow": [
-                "reporting-daily-results"
-              ],
-              "rules": []
             }
           ]
         },
@@ -326,38 +317,61 @@
     },
     {
       "name": "スキルとセッションの管理",
-      "goals": [
+      "note": "小見出しは、スキルを作る流れの順。規約だけの目的は、最後の小見出しに置く。",
+      "subs": [
         {
-          "name": "スキルの重なりと危険を調べる",
-          "line": "配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。",
-          "folder": "skills",
-          "flow": [
-            "scoring-skill-structure-and-danger",
-            "checking-skill-duplication"
-          ],
-          "rules": [],
-          "separate": true
+          "name": "スキルを点検する",
+          "line": "重なり、危険、検証",
+          "goals": [
+            {
+              "name": "スキルの重なりと危険を調べる",
+              "line": "配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。",
+              "folder": "skills",
+              "flow": [
+                "scoring-skill-structure-and-danger",
+                "checking-skill-duplication"
+              ],
+              "rules": [],
+              "separate": true
+            },
+            {
+              "name": "作り終えたスキルを題材で流して確かめる",
+              "line": "検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。",
+              "folder": "skills",
+              "flow": [
+                "running-skill-verification"
+              ],
+              "rules": [],
+              "separate": true
+            }
+          ]
         },
         {
-          "name": "作り終えたスキルを題材で流して確かめる",
-          "line": "検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。",
-          "folder": "skills",
-          "flow": [
-            "running-skill-verification"
-          ],
-          "rules": [],
-          "separate": true
-        },
-        {
-          "name": "並行するセッションを見回る",
-          "line": "セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。",
-          "folder": "skills",
-          "flow": [
-            "triaging-sessions",
-            "managing-session-tasks"
-          ],
-          "rules": [],
-          "separate": true
+          "name": "作業を見回って報告する",
+          "line": "セッションと当日の成果",
+          "goals": [
+            {
+              "name": "並行するセッションを見回る",
+              "line": "セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。",
+              "folder": "skills",
+              "flow": [
+                "triaging-sessions",
+                "managing-session-tasks"
+              ],
+              "rules": [],
+              "separate": true
+            },
+            {
+              "name": "本日の成果を報告する",
+              "line": "当日の作業から、調べて分かったことと決まったことを短く報告する。",
+              "folder": "skills",
+              "flow": [
+                "reporting-daily-results"
+              ],
+              "rules": [],
+              "separate": true
+            }
+          ]
         }
       ]
     },
