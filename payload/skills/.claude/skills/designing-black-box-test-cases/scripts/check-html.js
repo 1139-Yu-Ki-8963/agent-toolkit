@@ -3,7 +3,7 @@
 // 引数: <テストケースの JSON のパス> <HTML のパス> [--screens <画像を書くフォルダ>]
 // 読むもの: 引数の JSON と HTML
 // 書くもの: --screens を指定したときの画面の画像
-// 終了コード: 0 は問題なし。1 は問題あり(標準出力に 1 行 1 件)。2 は呼び出しの誤り。3 は Playwright がない。4 は JSON か HTML を読めないか、形が違う、または画像を書けない。5 はブラウザを起動できない。6 は時間切れかブラウザの停止
+// 終了コード: 0 は問題なし。1 は問題あり(標準出力に 1 行 1 件、標準エラーに「理由:」と「ユーザーが次にすること:」の 2 行)。2 は呼び出しの誤り。3 は Playwright がない。4 は JSON か HTML を読めないか、形が違う、または画像を書けない。5 はブラウザを起動できない。6 は時間切れかブラウザの停止
 //
 // 確かめること
 // 1. 集計の箱の件数と割合、絞り込みのボタンの件数付きの表示、一覧の行の数と列の数、モーダルの中身の数が、JSON と同じか
@@ -237,7 +237,12 @@ if (!pw) {
     await page.close();
   }
   await browser.close();
-  if (problems.length) { problems.forEach((p) => process.stdout.write(p + '\n')); process.exitCode = 1; return; }
+  if (problems.length) {
+    problems.forEach((p) => process.stdout.write(p + '\n'));
+    process.stderr.write('理由: テスト仕様書の HTML が確かめに外れた(' + problems.length + ' 件。標準出力に 1 行 1 件で出した)\nユーザーが次にすること: 標準出力の外れの行を確かめて、render-html.js か JSON を直してから、もう一度実行する\n');
+    process.exitCode = 1;
+    return;
+  }
   process.stdout.write('問題なし: ' + htmlPath + '(テストケース ' + total + ' 件、幅 ' + WIDTHS.join('px と ') + 'px)\n');
 })().catch((e) => {
   const msg = String(e.message).split('\n')[0];
