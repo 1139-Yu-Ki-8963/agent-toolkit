@@ -73,7 +73,7 @@ test('要素は、区切りの語の前、最初の読点まで、文全体の�
 });
 
 test('引用がない規則と、決まりの対象が空の規則は、スクリプトが作らない', () => {
-  assert.equal(makeExamples('塗りボタンは、原則として 1 画面に 1 つとします。', '色'), null);
+  assert.equal(makeExamples('主ボタンは、原則として 1 画面に 1 つとします。', '色'), null);
   assert.equal(makeExamples('| 中央寄せ | `x-center` |', ''), null);
 });
 
@@ -81,16 +81,16 @@ test('前の記録で実行者が書いた例文は、同じ出典の場所と�
   const record = JSON.stringify({
     出典: [{ '文書の id': 'S1', 場所: 'docs/button.md' }],
     規則: [
-      { 番号の由来: '新規', 出典: { '文書の id': 'S1', 文: '塗りボタンは、原則として 1 画面に 1 つとします。' }, 合格の例: '合 1', 違反の例: '違 1', 例文の出どころ: '実行者が書いた' },
+      { 番号の由来: '新規', 出典: { '文書の id': 'S1', 文: '主ボタンは、原則として 1 画面に 1 つとします。' }, 合格の例: '合 1', 違反の例: '違 1', 例文の出どころ: '実行者が書いた' },
       { 番号の由来: '新規', 出典: { '文書の id': 'S1', 文: '| 中央寄せ | `x-center` |' }, 合格の例: '合 2', 違反の例: '違 2', 例文の出どころ: '元の文から作った' },
       { 番号の由来: '新規', 出典: { '文書の id': 'S1', 文: '前の版の欄がない文。' }, 合格の例: '合 3', 違反の例: '違 3' },
     ],
   });
   const carried = carriedFrom(record);
-  assert.deepEqual(carried.map((c) => c.文), ['塗りボタンは、原則として 1 画面に 1 つとします。', '前の版の欄がない文。']);
-  const hit = resolveExamples({ text: '塗りボタンは、原則として 1 画面に 1 つとします。', target: '色', location: 'docs/button.md', carried });
+  assert.deepEqual(carried.map((c) => c.文), ['主ボタンは、原則として 1 画面に 1 つとします。', '前の版の欄がない文。']);
+  const hit = resolveExamples({ text: '主ボタンは、原則として 1 画面に 1 つとします。', target: '色', location: 'docs/button.md', carried });
   assert.deepEqual(hit, { kind: 'carried', pass: '合 1', fail: '違 1' });
-  assert.equal(resolveExamples({ text: '塗りボタンは、原則として 1 画面に 1 つとします。', target: '色', location: 'docs/other.md', carried }).kind, 'write');
+  assert.equal(resolveExamples({ text: '主ボタンは、原則として 1 画面に 1 つとします。', target: '色', location: 'docs/other.md', carried }).kind, 'write');
   assert.equal(resolveExamples({ text: '| 中央寄せ | `x-center` |', target: '章:ボタンでは、使う。', location: 'docs/button.md', carried }).kind, 'made');
 });
 
@@ -124,7 +124,7 @@ test('表の行の規則に決まりの対象と元の文から作った例文�
   assert.equal(center.例文の出どころ, '元の文から作った');
   assert.equal(center.合格の例, '一覧の表と入力のフォームに `x-center` を使う');
   assert.equal(center.違反の例, '一覧の表と入力のフォームに `x-center` 以外の指定を使う');
-  const plain = rules.find((r) => r.出典.文 === '塗りボタンは、原則として 1 画面に 1 つとします。');
+  const plain = rules.find((r) => r.出典.文 === '主ボタンは、原則として 1 画面に 1 つとします。');
   assert.equal(plain.例文の出どころ, '実行者が書いた');
   assert.equal(plain.決まりの対象, 'ボタン');
   for (const r of rules) assert.ok('決まりの対象' in r && ['元の文から作った', '実行者が書いた'].includes(r.例文の出どころ));

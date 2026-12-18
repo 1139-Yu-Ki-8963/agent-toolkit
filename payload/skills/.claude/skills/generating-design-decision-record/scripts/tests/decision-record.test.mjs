@@ -56,9 +56,9 @@ const data = () => ({
     { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
   ],
   existing: { form: 'なし', sources: [{ id: 'S9', title: '昔(版)', location: 'a.md', version: 'v' }], max: { Colors: 2 }, sha256: 'なし' },
-  tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', quote: 'Sumi-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Noto `Sans` JP', source: 'S1', file: '', quote: '書体は Noto Sans JP。' }],
+  tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', quote: 'Ink-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Noto `Sans` JP', source: 'S1', file: '', quote: '書体は Noto Sans JP。' }],
   rules: [
-    { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Sumi-900 を使用します。', weight: '直す', place: 'コード', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
+    { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Ink-900 を使用します。', weight: '直す', place: 'コード', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
     { prefix: 'Components', number: 1, text: 'th の部品のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: componentSource({ id: 'D2', tag: 'th' }), weight: '直す', place: 'コード', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
   ],
   removed: ['Colors-01'],
@@ -94,7 +94,7 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
 
 test('ルールの文書の文は、規則の出典の文書の id、ファイル、行、文と、採らなかった決まりと入れなかった決まりに、文そのものを持つ', () => {
   const j = JSON.parse(renderRecord(data()));
-  assert.deepEqual(j.規則[0].出典, { '文書の id': 'S1', ファイル: 'a/b.md', 行: 3, 文: '本文のテキストには、Sumi-900 を使用します。' });
+  assert.deepEqual(j.規則[0].出典, { '文書の id': 'S1', ファイル: 'a/b.md', 行: 3, 文: '本文のテキストには、Ink-900 を使用します。' });
   assert.deepEqual(j.規則[0].採らなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 4, 文: '本文は黒とする。', 採らなかった理由: '食い違う' }]);
   assert.deepEqual(j.入れなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 5, 文: '文書は四半期ごとに更新する。', 入れなかった理由: '8 個の節のどれにも当たらない' }]);
   assert.deepEqual(j.規則[1].出典, { '文書の id': 'S2', ファイル: null, 行: null, 文: 'D2: th の部品' });
@@ -119,8 +119,8 @@ test('食い違いを見つける: 出典がない、番号が最大より大き
   assert.ok(problems((j) => { j.規則の番号の最大.Colors = 2; return j; }).some((p) => p.includes('最大 2 より大きい')));
   assert.ok(problems((j) => { j.規則.splice(1, 1); return j; }).some((p) => p.includes('部品の決定 D2 に対応する規則が、0 件')));
   // 同じ行で同じ文(先頭の箇条書きの印と空白の違いは同じ文とする)なら 2 か所にある。同じ行の別の文は 2 か所にならない。
-  assert.ok(problems((j) => { Object.assign(j.入れなかった決まり[0], { 行: 3, 文: '本文のテキストには、Sumi-900 を使用します。' }); return j; }).some((p) => p.includes('2 か所にある')));
-  assert.ok(problems((j) => { Object.assign(j.入れなかった決まり[0], { 行: 3, 文: '- 本文の テキストには、Sumi-900 を\n使用します。' }); return j; }).some((p) => p.includes('2 か所にある')));
+  assert.ok(problems((j) => { Object.assign(j.入れなかった決まり[0], { 行: 3, 文: '本文のテキストには、Ink-900 を使用します。' }); return j; }).some((p) => p.includes('2 か所にある')));
+  assert.ok(problems((j) => { Object.assign(j.入れなかった決まり[0], { 行: 3, 文: '- 本文の テキストには、Ink-900 を\n使用します。' }); return j; }).some((p) => p.includes('2 か所にある')));
   assert.ok(!problems((j) => { j.入れなかった決まり[0].行 = 3; return j; }).some((p) => p.includes('2 か所にある')));
   assert.ok(problems((j) => { j.規則[0].見出し = 'Colors-04'; return j; }).some((p) => p.includes('規則 Colors-03 の見出しが')));
   assert.ok(problems((j) => { j.部品[0].作り[0].作りの名前 = 'th.cell'; return j; }).some((p) => p.includes('作りの名前「th.cell」が')));

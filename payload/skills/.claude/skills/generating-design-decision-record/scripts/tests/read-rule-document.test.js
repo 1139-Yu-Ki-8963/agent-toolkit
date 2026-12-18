@@ -38,9 +38,9 @@ test("1 行に直すとできれば直すの語があるときは、直すとす
 });
 
 test("日本語の強さの語を読む", () => {
-  assert.strictEqual(strengthOf("塗りボタンは、原則として 1 画面に 1 つとします。").weight, "できれば直す");
-  assert.strictEqual(strengthOf("本文には必ず Sumi-900 を使う。").weight, "直す");
-  assert.strictEqual(strengthOf("本文のテキストには、Sumi-900 を使用します。"), null);
+  assert.strictEqual(strengthOf("主ボタンは、原則として 1 画面に 1 つとします。").weight, "できれば直す");
+  assert.strictEqual(strengthOf("本文には必ず Ink-900 を使う。").weight, "直す");
+  assert.strictEqual(strengthOf("本文のテキストには、Ink-900 を使用します。"), null);
 });
 
 test("front matter とコードの塊の行は読まない", () => {

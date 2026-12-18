@@ -73,9 +73,12 @@ test('.md でないファイルは、ファイルの有無だけを確かめる�
   assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
 });
 
-test('禁止語の確かめを飛ばす理由は、環境変数 TEXTLINT_DIR がないとき、辞書がないときも標準出力の行に出す', () => {
+test('禁止語の確かめを飛ばす理由は、環境変数 TEXTLINT_JS か TEXTLINT_DIR がないとき、辞書がないときも標準出力の行に出す', () => {
   fs.writeFileSync(path.join(D, 'e.md'), '本文\n');
-  const noDir = run([path.join(D, 'e.md')], { TEXTLINT_JS: '', TEXTLINT_DIR: '' });
+  const noBin = run([path.join(D, 'e.md')], { TEXTLINT_JS: '', TEXTLINT_DIR: D });
+  assert.equal(noBin.status, 0);
+  assert.match(noBin.stdout, /禁止語の確かめ: 飛ばした\(環境変数 TEXTLINT_JS/);
+  const noDir = run([path.join(D, 'e.md')], { TEXTLINT_JS: path.join(D, 'ない.js'), TEXTLINT_DIR: '' });
   assert.equal(noDir.status, 0);
   assert.match(noDir.stdout, /禁止語の確かめ: 飛ばした\(環境変数 TEXTLINT_DIR/);
   const dir = path.join(D, 'nodict');

@@ -85,7 +85,7 @@ test('--write なしでは何も書かず、--write のときだけ最終の置�
   const color = s.record().規則.find((x) => x.見出し === 'Colors-01');
   assert.equal(color.出典['文書の id'], 'S2');
   assert.ok(Number.isInteger(color.出典.行));
-  assert.match(color.出典.文, /Sumi-900/);
+  assert.match(color.出典.文, /Ink-900/);
   // 書いたあとの確かめ(step 6-4)を通る。
   const checked = spawnSync(process.execPath, [checkScript, s.file, '--result', s.result, '--tmp', s.tmp], { encoding: 'utf8' });
   assert.equal(checked.status, 0, checked.stderr);
@@ -159,7 +159,7 @@ test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が
   const design = [
     '---', 'version: alpha', 'name: 見本の店', 'description: 見本の説明', 'colors:', '  primary: "#1A5FB4"', '---', '', '# 見本の店 のデザインの決まり', '',
     '## Colors', '',
-    '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 「本文の文字の色は、Sumi-900 を使用すること。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
+    '### Colors-01: 本文の文字の色は `colors.text` とする', '- 出典: S1 「本文の文字の色は、Ink-900 を使用すること。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '### Colors-02: 昔の規則', '- 出典: S1 「昔の文。」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
     '## Components', '',
     '### Components-04: button の部品のうち、クラス `btn` をすべて持つ要素は、`button.btn`(基本) のどれかの作りにする', '- 出典: S3 「D9: button の部品」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `a`', '- 違反の例: `b`', '',
@@ -230,7 +230,7 @@ test('雛形を使うルールの文書は、規則を持たず、項目「雛�
 test('同じ強さの語の文が 2 つのルールの文書にあるときも、行ごとに 1 か所に入って、組み立てられる', { skip: AJV_SKIP }, () => {
   const s = setup('dup');
   // 文書 2 の文を、文書 1 と同じ強さの語を持つ文にする。重複の文は前の文の振り分けと値を写すので、値は書かない。
-  const sentence = '塗りボタンは、原則として 1 画面に 1 つとします。';
+  const sentence = '主ボタンは、原則として 1 画面に 1 つとします。';
   fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), `# 色\n\n${sentence}\n`);
   assert.equal(readRuleDocuments(s.project, s.tmp, ['button', 'color'], { color: { 規則: [], トークンの定義: [], 'Overview の文': [] } }), null);
   s.choose();
@@ -245,7 +245,7 @@ test('同じ強さの語の文が 2 つのルールの文書にあるときも�
 
 test('ルールの文書の front matter のトークンは、実行者が挙げなくても、すべて項目「ルールの文書のトークン」に書く', { skip: AJV_SKIP }, () => {
   const s = setup('front');
-  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '---\nname: 色\ncolors:\n  surface: "#102030"\n  light:\n    ink: "#111111"\ntypography:\n  body-md:\n    fontSize: 16px\n---\n# 色\n\n本文の文字の色は、Sumi-900 を使用すること。\n\nSumi-900 は #1A1A1C です。\n');
+  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '---\nname: 色\ncolors:\n  surface: "#102030"\n  light:\n    ink: "#111111"\ntypography:\n  body-md:\n    fontSize: 16px\n---\n# 色\n\n本文の文字の色は、Ink-900 を使用すること。\n\nInk-900 は #1A1A1C です。\n');
   assert.equal(readRuleDocuments(s.project, s.tmp), null);
   s.choose();
   assert.equal(s.run('2026-05-02', '--write').status, 0);
@@ -262,12 +262,12 @@ test('ルールの文書の front matter のトークンは、実行者が挙げ
 
 test('強さの語を持つ見出しは、決まりでない文(目次・案内)になって画面に出ず、記録にも入らず、下の文の節は見出しの語で決まる', { skip: AJV_SKIP }, () => {
   const s = setup('heading');
-  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '# 色\n\n## 色の禁止事項\n\nSumi-900 を使用すること。\n\nSumi-900 は #1A1A1C です。\n');
+  fs.writeFileSync(path.join(s.project, 'docs', 'color.md'), '# 色\n\n## 色の禁止事項\n\nInk-900 を使用すること。\n\nInk-900 は #1A1A1C です。\n');
   const value = JSON.parse(fs.readFileSync(path.join(here, 'sample', 'values-2.json'), 'utf8'));
   value.規則[0].番号 = 2;
   assert.equal(readRuleDocuments(s.project, s.tmp, ['button', 'color'], { color: value }), null);
   const classes = JSON.parse(fs.readFileSync(path.join(s.tmp, '振り分け-2.json'), 'utf8')).文;
-  assert.deepEqual(classes.slice(0, 2).map((c) => [c.text, c.案, c.順]), [['色の禁止事項', '決まりでない: 目次・案内', 0], ['Sumi-900 を使用すること。', '規則: Colors', 5]]);
+  assert.deepEqual(classes.slice(0, 2).map((c) => [c.text, c.案, c.順]), [['色の禁止事項', '決まりでない: 目次・案内', 0], ['Ink-900 を使用すること。', '規則: Colors', 5]]);
   s.choose();
   assert.doesNotMatch(fs.readFileSync(path.join(s.result, '決定の選択.html'), 'utf8'), /<br>色の禁止事項<br>/);
   const r = s.run('2026-05-03', '--write');

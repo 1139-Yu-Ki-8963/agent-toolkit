@@ -41,7 +41,7 @@ test('DESIGN.md がないときは、記録のサンプルから、10 個の節�
   assert.match(r.text, /### Components-02: button の部品 G001 は、対象を/);
   // 種類の属性を持つ部品の規則は、作りの名前に [type=値] を持つ。出典の行は、ファイルが null のときパスを持たない。
   assert.match(r.text, /### Components-04: x-widget の部品 G003 のうち、クラス `wide` をすべて持つ要素は、`x-widget\[type=text\].wide`\(基本\) のどれかの作りにする\n- 出典: S3 「D5: x-widget の部品 G003」\n/);
-  assert.match(r.text, /### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S2 「本文のテキストには、Sumi-900 を使用します。」\n/);
+  assert.match(r.text, /### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S2 「本文のテキストには、Ink-900 を使用します。」\n/);
 });
 
 test('同じ記録から作った DESIGN.md があるときは、書き換えない', () => {
