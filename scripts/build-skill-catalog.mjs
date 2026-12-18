@@ -322,7 +322,7 @@ const compact = (names) => {
   return out;
 };
 const shownSkills = new Set(), shownRules = new Set();
-// 目的は、扱う対象 target を 1 つ持つ。対象 targets の並びが、目的から探すの左の列と真ん中の列の順になる
+// 目的は、扱う対象 target を 1 つ持つ。対象 targets の並びが、目的から探すの紺の列と目的の行の並びの順になる
 const targetNames = new Set((goalsConf.targets || []).map((t) => t.name));
 (goalsConf.targets || []).forEach((t) => {
   if (t.group !== "開発" && t.group !== "開発の外") errors.push(`目的.json の対象「${t.name}」の group「${t.group}」が、「開発」と「開発の外」のどちらでもありません。`);
@@ -479,8 +479,8 @@ a{color:var(--ac)}
 .rp-f{margin:4px 0 0;padding:8px 16px 10px;font-size:11px;line-height:1.6;color:var(--sub);border-top:1px solid #E5E7EB}
 @media (min-width:1264px){.pmain{margin:0 -24px}.vscroll{overflow:visible}}
 @media (max-width:1199px){.pmain{grid-template-columns:minmax(0,776px)}}
-.wrap{max-width:1200px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
-header{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px 20px}
+.wrap{display:block}
+header{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 20px}
 @media (max-width:860px){header{grid-template-columns:minmax(0,1fr)}}
 h1{margin:0;font-size:22px;line-height:1.3}
 .lead{grid-column:1/-1;grid-row:2;margin:0;font-size:13px;line-height:1.6;color:var(--sub)}
@@ -490,52 +490,73 @@ h1{margin:0;font-size:22px;line-height:1.3}
 #q::placeholder{color:var(--edge);opacity:1}
 #status{grid-column:1/-1;margin:0;font-size:14px;font-weight:700}
 h2{margin:0;font-size:20px;line-height:1.4}
-.lg-main{display:grid;grid-template-columns:196px minmax(0,1fr) 420px;gap:16px;align-items:stretch}
-.lg-rail{min-width:0;min-height:0;overflow:auto;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:8px}
-.lg-rg{padding:10px 8px 4px;font-size:11px;font-weight:700;color:var(--sub)}
-.lg-ri{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:0 10px;font:inherit;font-size:14px;font-weight:700;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
-.lg-ri span{font-size:12px;font-weight:400;color:var(--sub)}
-.lg-ri:hover{background:var(--bg)}
-.lg-ri.all{margin-bottom:2px;border-bottom:1px solid #E5E7EB;border-radius:6px 6px 0 0}
-.lg-ri.zero{opacity:.5}
-.lg-ri.on{background:#1B2A41;color:#FFFFFF;opacity:1}
-.lg-ri.on span{color:#C2C9D7}
-.lg-mid{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--sf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.lg-st{flex:none;margin:0;padding:10px 16px 6px;font-size:12px;line-height:1.6;color:var(--sub)}
-.lg-list{flex:1;min-height:0;overflow:auto;padding:0 8px 8px}
-.lg-ch{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:8px;padding:8px 8px 4px;background:var(--sf);border-bottom:1px solid #E5E7EB}
-.lg-ch b{font-size:13px;color:var(--ac)}
-.lg-ch span{font-size:12px;color:var(--sub)}
-.lg-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;width:100%;padding:6px 8px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
-.lg-row:hover{background:var(--bg)}
-.lg-nm{font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
-.lg-n{align-self:center;font-size:11px;color:var(--sub);white-space:nowrap}
-.lg-ln{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.lg-row.on{background:#1B2A41;color:#FFFFFF}
-.lg-row.on .lg-n,.lg-row.on .lg-ln{color:#C2C9D7}
-.lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
-.lg-row.on mark{color:#1F2937}
-.lg-p{min-width:0;min-height:0;overflow:auto;background:var(--sf);border:1px solid var(--line);border-radius:10px}
-.lg-ph{padding:14px 18px;background:#E8EDF5;border-bottom:1px solid var(--line)}
-.lg-path{font-size:12px;color:var(--sub)}
-.lg-ph h2{margin:4px 0 0;font-size:19px;line-height:1.4}
-.lg-ph p{margin:6px 0 0;font-size:13px;line-height:1.7;color:var(--ink)}
-.lg-sec{padding:12px 18px;border-top:1px solid #EEF1F6}
-.lg-ph + .lg-sec{border-top:0}
-.lg-sec h3{margin:0 0 6px;font-size:12px;color:var(--ac)}
-.lg-step{display:flex;gap:10px;align-items:flex-start;padding:4px 0}
-.lg-no{flex:none;width:22px;height:22px;border-radius:11px;background:#1B2A41;color:#FFFFFF;font-size:12px;font-weight:700;line-height:22px;text-align:center}
-.lg-no.h{background:#FFFFFF;color:var(--ink);border:1px dashed var(--sub);line-height:20px}
-.lg-sn{min-width:0;font-size:13px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
-.lg-sn small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
-.lg-rl{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px;font-weight:700}
-.lg-none{font-size:13px;color:var(--sub)}
-.lg-open{display:flex;justify-content:center;align-items:center;width:calc(100% - 36px);height:44px;margin:4px 18px 16px;font:inherit;font-size:14px;font-weight:700;color:#FFFFFF;background:var(--ac);border:0;border-radius:10px;cursor:pointer}
-@media (min-width:861px){.wrap.gm{height:100vh;min-height:520px}.wrap.gm #domains{flex:1;min-height:0}}
-@media (min-width:1264px){.lg-main{margin:0 -24px}}
-@media (max-width:1199px){.lg-main{grid-template-columns:196px minmax(0,1fr) 340px}}
+.side{background:#1B2A41;color:#FFFFFF;padding:8px 24px}
+.side h1{font-size:20px;line-height:1.5;white-space:nowrap;color:#FFFFFF}
+.main{max-width:1200px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
+.lg-rail{display:none}
+.wrap.gm{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh;background:#FFFFFF}
+.wrap.gm .side{position:sticky;top:0;height:100vh;overflow:auto;padding:32px 20px}
+.wrap.gm .side h1{margin:0 0 28px;padding:0 14px}
+.wrap.gm .main{width:100%;max-width:1016px;margin:0;padding:40px 56px 64px;gap:28px}
+.wrap.gm header{grid-template-columns:auto minmax(0,1fr);gap:20px}
+.wrap.gm .entry{flex-wrap:nowrap;gap:4px;padding:4px;background:#E9EDF4;border-radius:14px}
+.wrap.gm .sw{min-height:46px;padding:0 22px;background:none;border:0;border-radius:10px;color:var(--mid)}
+.wrap.gm .sw[aria-pressed="true"]{background:#1B2A41;color:#FFFFFF}
+.wrap.gm .search{max-width:none;gap:12px;padding:0 0 0 20px;background:#E9EDF4;border-radius:14px}
+.wrap.gm .search label{font-size:14px}
+.search svg{display:none;flex:none;color:var(--sub)}
+.wrap.gm .search svg{display:block}
+.wrap.gm #q{height:54px;padding:0 20px 0 0;background:transparent;border:0;border-radius:14px}
+.wrap.gm #q::placeholder{color:var(--sub)}
+.wrap.gm .lead{font-size:15px;line-height:2}
+.wrap.gm .lg-rail{display:flex;flex-direction:column;gap:6px}
+.lg-rg{margin:24px 0 4px;padding:0 14px;font-size:13px;font-weight:700;color:#B8C4D8}
+.lg-ri{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:0 14px;font:inherit;font-size:15px;font-weight:500;text-align:left;color:#FFFFFF;background:none;border:0;border-radius:12px;cursor:pointer}
+.lg-ri span{font-size:13px;color:#C9D3E3}
+.lg-ri:hover{background:#2A3B57}
+.lg-ri:focus-visible,.lg-sel select:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.lg-ri.zero{opacity:.6}
+.lg-ri.on{background:#FFFFFF;color:#1B2A41;font-weight:700;opacity:1}
+.lg-ri.on span{color:#1B2A41}
+.lg-ri.zero span{color:#FFFFFF}
 .lg-sel{display:none}
-@media (max-width:860px){.lg-main{grid-template-columns:minmax(0,1fr);gap:8px}.lg-p{display:none}.lg-rail{padding:10px 12px}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:var(--sf);border:1px solid #9CA3AF;border-radius:10px}.lg-mid{overflow:visible}.lg-list{overflow:visible}.lg-ch{top:0}}
+.lg-main{display:flex;flex-direction:column;gap:36px}
+.lg-st{margin:0 0 -12px;font-size:14px;line-height:1.8;color:var(--sub)}
+.lg-grp{display:flex;flex-direction:column;gap:12px}
+.lg-ch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 6px;font-size:22px;line-height:1.5}
+.lg-ch span{font-size:14px;font-weight:400;color:var(--sub)}
+.lg-item{background:#E9EDF4;border-radius:18px}
+.lg-item.on{background:#DCE6FA}
+.lg-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;width:100%;padding:24px 28px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:18px;cursor:pointer}
+.lg-item:not(.on) .lg-row:hover{background:#DFE5EF}
+.lg-tx{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lg-nm{font-size:18px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.lg-ln{font-size:15px;line-height:1.95;color:var(--sub)}
+.lg-item.on .lg-ln{color:var(--mid)}
+.lg-end{flex:none;display:flex;align-items:center;gap:12px;margin-top:2px}
+.lg-n{padding:4px 12px;font-size:13px;line-height:1.5;color:var(--mid);white-space:nowrap;background:#D3DAE6;border-radius:999px}
+.lg-item.on .lg-n{background:#FFFFFF}
+.lg-cv{flex:none;color:var(--sub);transition:transform .15s}
+.lg-item.on .lg-cv{transform:rotate(180deg);color:#1B2A41}
+@media (prefers-reduced-motion:reduce){.lg-cv{transition:none}}
+.lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
+.lg-det{display:flex;flex-direction:column;gap:24px;padding:0 28px 28px}
+.lg-det h3{margin:0;font-size:14px;line-height:1.5;color:var(--ac)}
+.lg-sec{display:flex;flex-direction:column;gap:14px}
+.lg-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.lg-step{display:flex;gap:14px;align-items:flex-start;padding:18px;background:#FFFFFF;border-radius:14px}
+.lg-no{flex:none;width:30px;height:30px;border-radius:15px;background:#1B2A41;color:#FFFFFF;font-size:14px;font-weight:700;line-height:30px;text-align:center}
+.lg-no.h{background:#FFFFFF;color:var(--ink);border:1px dashed var(--sub);line-height:28px}
+.lg-sn{min-width:0;font-size:15px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.lg-sn small{display:block;margin-top:4px;font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:400;line-height:1.6;color:var(--sub)}
+.lg-sn small.t{font-family:inherit}
+.lg-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 20px}
+.lg-rules{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;min-width:0}
+.lg-rl{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;line-height:1.8}
+.lg-none{font-size:15px;line-height:1.8;color:var(--mid)}
+.lg-open{flex:none;height:50px;padding:0 28px;font:inherit;font-size:15px;font-weight:700;color:#FFFFFF;background:var(--ac);border:0;border-radius:14px;cursor:pointer}
+@media (max-width:1100px){.wrap.gm{grid-template-columns:220px minmax(0,1fr)}.wrap.gm .main{padding:32px 28px 56px}}
+@media (max-width:860px){.wrap.gm{display:block}.wrap.gm .side{position:static;height:auto;padding:14px 16px}.wrap.gm .side h1{margin:0 0 12px;padding:0}.wrap.gm .main{padding:20px 16px 40px;gap:20px}.wrap.gm header{grid-template-columns:minmax(0,1fr)}.wrap.gm .sw{flex:1}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}.lg-main{gap:28px}.lg-row{padding:18px 16px;gap:12px}.lg-det{padding:0 16px 18px}.lg-nm{font-size:16px}.lg-ln{font-size:14px}.lg-steps{grid-template-columns:minmax(0,1fr)}.lg-row{display:grid;grid-template-columns:minmax(0,1fr) auto}.lg-tx{display:contents}.lg-nm{grid-area:1/1}.lg-end{grid-area:1/2}.lg-ln{grid-area:2/1/3/3}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
 .ov[hidden]{display:none}
@@ -675,11 +696,15 @@ ${VIEWER_CSS}
 </head>
 <body>
 <div class="wrap">
-<header>
+<aside class="side">
 <h1>スキルと規約の一覧</h1>
+<nav id="rail" class="lg-rail" aria-label="扱う対象"></nav>
+</aside>
+<div class="main">
+<header>
 <p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。目的の行かスキルを選ぶと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
 <div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">目的から探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
-<div class="search"><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
+<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
 <p id="status" role="status" hidden></p>
 </header>
 <div id="domains" class="lg-main"></div>
@@ -692,6 +717,7 @@ ${vmap}
 </div>
 <div class="plist">${T.phases.map((p) => phaseButton(p.name, "", false)).join("")}${phaseButton("*", "", false)}</div>
 <div id="phase-body"></div>
+</div>
 </div>
 </div>
 </div>
@@ -839,8 +865,7 @@ function openSolo(id) {
   body.scrollTop = 0;
   document.getElementById("close").focus();
 }
-var sel = null, selT = null, listRows = [], panelBox = null;
-var NARROW = window.matchMedia("(max-width:860px)");
+var sel = null, selT = null, listRows = [], closedAll = false;
 function goalHit(g, q) {
   if (!q) return true;
   return (g.name + "\\n" + g.line).toLowerCase().indexOf(q) >= 0 || names(g).some(function (p) { return (p[0] || "").toLowerCase().indexOf(q) >= 0 || (p[1] || "").toLowerCase().indexOf(q) >= 0; });
@@ -854,55 +879,61 @@ function markText(parent, text, q) {
   }
   parent.appendChild(document.createTextNode(text.slice(at)));
 }
-function goalPanel(di, gi) {
-  var g = D[di].goals[gi], d = D[di], p = el("div", "lg-p"), h = el("div", "lg-ph"), n = 0;
-  h.appendChild(el("div", "lg-path", d.name));
-  h.appendChild(el("h2", null, g.name)); h.appendChild(el("p", null, g.line)); p.appendChild(h);
-  var sec = el("div", "lg-sec"); sec.appendChild(el("h3", null, "使う順"));
+var CHEV = '<svg class="lg-cv" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+// 開いた目的の行の中身(使う順、守る規約、モーダルを開くボタン)
+function goalDetail(di, gi) {
+  var g = D[di].goals[gi], p = el("div", "lg-det"), n = 0;
+  var sec = el("div", "lg-sec"), steps = el("div", "lg-steps"); sec.appendChild(el("h3", null, "使う順"));
   g.steps.forEach(function (st) {
     var row = el("div", "lg-step"), nm = el("span", "lg-sn");
     if (st.human) {
       row.appendChild(el("span", "lg-no h", "人")); nm.textContent = st.human;
-      nm.appendChild(el("small", null, "使う人の作業" + (st.only ? "・" + st.only : "")));
+      nm.appendChild(el("small", "t", "使う人の作業" + (st.only ? "・" + st.only : "")));
     } else {
       row.appendChild(el("span", "lg-no", String(++n))); nm.textContent = st.ja;
       nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
     }
-    row.appendChild(nm); sec.appendChild(row);
+    row.appendChild(nm); steps.appendChild(row);
   });
-  if (!g.steps.length) sec.appendChild(el("div", "lg-none", "スキルなし(規約だけの目的)"));
+  sec.appendChild(g.steps.length ? steps : el("div", "lg-none", "スキルなし(規約だけの目的)"));
   p.appendChild(sec);
-  var rs = el("div", "lg-sec"); rs.appendChild(el("h3", null, "守る規約"));
+  var foot = el("div", "lg-foot"), rs = el("div", "lg-rules"); rs.appendChild(el("h3", null, "守る規約"));
   g.rules.forEach(function (r) { var rl = el("div", "lg-rl"); rl.appendChild(el("span", "kt kind-rule", "規約")); rl.appendChild(document.createTextNode(r.ja)); rs.appendChild(rl); });
   if (!g.rules.length) rs.appendChild(el("div", "lg-none", "なし"));
-  p.appendChild(rs);
+  foot.appendChild(rs);
   var ob = el("button", "lg-open", "出力と置き場所を開く"); ob.type = "button";
   ob.addEventListener("click", function () { lastCard = ob; open(di, gi); });
-  p.appendChild(ob);
+  foot.appendChild(ob); p.appendChild(foot);
   return p;
 }
+// 目的の行を押すと、その行を開く。開いている行を押すと、閉じる。開く行は 1 つ
 function selectGoal(di, gi) {
-  sel = [di, gi];
-  listRows.forEach(function (r) {
-    var on = r.di === di && r.gi === gi;
-    r.b.classList.toggle("on", on);
-    if (on) r.b.setAttribute("aria-current", "true"); else r.b.removeAttribute("aria-current");
-  });
-  var np = goalPanel(di, gi); panelBox.replaceWith(np); panelBox = np;
+  var same = !!sel && sel[0] === di && sel[1] === gi, top0 = 0;
+  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) top0 = r.b.getBoundingClientRect().top; });
+  sel = same ? null : [di, gi]; closedAll = same;
+  renderGoals();
+  // 上の行が閉じても、押した行が画面の同じ高さに残るように、ページを送る
+  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) { r.b.focus({ preventScroll: true }); window.scrollBy(0, r.b.getBoundingClientRect().top - top0); } });
 }
-// 左の列(対象)、真ん中の列(目的)、右の列(選んだ目的の使う順)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
+// 左の紺の列(対象)と、右の 1 列(対象ごとの目的の行)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
 function renderGoals(focusT) {
-  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), first = null, total = 0, all = 0;
-  var root = document.getElementById("domains"); root.textContent = ""; listRows = [];
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), first = null, total = 0, all = 0, shownN = 0, selShown = false;
+  var root = document.getElementById("domains"), rail = document.getElementById("rail");
+  root.textContent = ""; rail.textContent = ""; listRows = [];
   document.getElementById("status").hidden = true;
   if (selT !== null && !D[selT]) selT = null;
   var hits = D.map(function (d) {
     var r = []; d.goals.forEach(function (g, gi) { all++; if (goalHit(g, q)) r.push(gi); });
     total += r.length; return r;
   });
-  var rail = el("nav", "lg-rail"); rail.setAttribute("aria-label", "扱う対象");
+  D.forEach(function (d, di) {
+    if ((selT !== null && selT !== di) || !hits[di].length) return;
+    if (!first) first = [di, hits[di][0]];
+    if (sel && sel[0] === di && hits[di].indexOf(sel[1]) >= 0) selShown = true;
+  });
+  if (!closedAll && first && !selShown) sel = first;
   function railItem(label, n, di) {
-    var b = el("button", "lg-ri" + (di === null ? " all" : "") + (di === selT ? " on" : "") + (q && !n ? " zero" : ""));
+    var b = el("button", "lg-ri" + (di === selT ? " on" : "") + (q && !n ? " zero" : ""));
     b.type = "button"; b.appendChild(document.createTextNode(label)); b.appendChild(el("span", null, String(n)));
     b.setAttribute("aria-pressed", String(di === selT));
     b.addEventListener("click", function () { selT = di; renderGoals(di); });
@@ -925,34 +956,32 @@ function renderGoals(focusT) {
     sel2.appendChild(og);
   });
   sel2.value = selT === null ? "" : String(selT);
-  sel2.addEventListener("change", function () { selT = sel2.value === "" ? null : Number(sel2.value); renderGoals(); });
+  sel2.addEventListener("change", function () { selT = sel2.value === "" ? null : Number(sel2.value); renderGoals(); var ns = document.querySelector(".lg-sel select"); if (ns) ns.focus(); });
   selBox.appendChild(sel2); rail.appendChild(selBox);
-  var mid = el("div", "lg-mid"), st = el("p", "lg-st"), list = el("div", "lg-list"), shownN = 0;
-  st.setAttribute("role", "status"); mid.appendChild(st);
+  var st = el("p", "lg-st"); st.setAttribute("role", "status"); root.appendChild(st);
   D.forEach(function (d, di) {
     if (selT !== null && selT !== di) return;
     var rows = hits[di];
     if (!rows.length) return;
-    shownN += rows.length; if (!first) first = [di, rows[0]];
-    var ch = el("div", "lg-ch"); ch.appendChild(el("b", null, d.name)); ch.appendChild(el("span", null, d.line)); list.appendChild(ch);
+    shownN += rows.length;
+    var grp = el("section", "lg-grp"), ch = el("h2", "lg-ch"); ch.appendChild(document.createTextNode(d.name)); ch.appendChild(el("span", null, d.line)); grp.appendChild(ch);
     rows.forEach(function (gi) {
-      var g = d.goals[gi], b = el("button", "lg-row"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
-      b.type = "button"; markText(nm, g.name, q); b.appendChild(nm);
-      b.appendChild(el("span", "lg-n", [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・")));
-      b.appendChild(el("span", "lg-ln", g.line));
-      b.addEventListener("click", function () { if (NARROW.matches) { lastCard = b; open(di, gi); } else selectGoal(di, gi); });
-      listRows.push({ b: b, di: di, gi: gi }); list.appendChild(b);
+      var g = d.goals[gi], on = !!sel && sel[0] === di && sel[1] === gi, item = el("div", "lg-item" + (on ? " on" : ""));
+      var b = el("button", "lg-row"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), end = el("span", "lg-end"), s = g.steps.filter(function (x) { return !x.human; }).length;
+      b.type = "button"; b.setAttribute("aria-expanded", String(on));
+      markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line)); b.appendChild(tx);
+      end.appendChild(el("span", "lg-n", [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・")));
+      end.insertAdjacentHTML("beforeend", CHEV); b.appendChild(end);
+      b.addEventListener("click", function () { selectGoal(di, gi); });
+      listRows.push({ b: b, di: di, gi: gi }); item.appendChild(b);
+      if (on) item.appendChild(goalDetail(di, gi));
+      grp.appendChild(item);
     });
+    root.appendChild(grp);
   });
   var scope = selT === null ? "" : "「" + D[selT].name + "」", scopeIn = selT === null ? "" : "「" + D[selT].name + "」で";
-  st.textContent = !q ? (selT === null ? "目的 " + all + " 件。左で対象を選ぶと、その対象の目的だけになります。" : scope + "の目的: " + shownN + " 件")
+  st.textContent = !q ? (selT === null ? "目的 " + all + " 件。対象を選ぶと、その対象の目的だけになります。" : scope + "の目的: " + shownN + " 件")
     : shownN ? scopeIn + "「" + raw + "」に当たる目的: " + shownN + " 件" : scopeIn + "「" + raw + "」に当たる目的はありません。";
-  mid.appendChild(list);
-  if (!sel) sel = [0, 0];
-  if (first && !listRows.some(function (r) { return r.di === sel[0] && r.gi === sel[1]; })) sel = first;
-  panelBox = goalPanel(sel[0], sel[1]);
-  root.appendChild(rail); root.appendChild(mid); root.appendChild(panelBox);
-  listRows.forEach(function (r) { if (r.di === sel[0] && r.gi === sel[1]) { r.b.classList.add("on"); r.b.setAttribute("aria-current", "true"); } });
   if (focusT !== undefined) { var fb = rail.querySelector('[aria-pressed="true"]'); if (fb) fb.focus(); }
 }
 // ---- 目的のモーダルの部品。出力 x は [種類, 名前かパス, 説明] ----
@@ -1245,7 +1274,7 @@ function saveGoal() {
   page.setAttribute("data-export", "");
   find("title").textContent = g.name;
   page.querySelectorAll('link[href*="fonts.g"]').forEach(function (e) { e.remove(); });
-  ["#domains", "#phase-body", "#d-body", "#d-multi"].forEach(function (q) { find(q).textContent = ""; });
+  ["#domains", "#rail", "#phase-body", "#d-body", "#d-multi"].forEach(function (q) { find(q).textContent = ""; });
   if (find("#pv")) find("#pv").remove();
   find("#data").textContent = json([{ name: "", goals: [g] }]);
   // 工程から探すの物は、この目的のスキルの分だけを残す
