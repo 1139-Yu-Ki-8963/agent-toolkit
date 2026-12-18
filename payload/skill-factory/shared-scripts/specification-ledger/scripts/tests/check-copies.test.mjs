@@ -113,6 +113,23 @@ try {
   const missing = runIn(bCanon);
   assert.equal(missing.status, 2, '対象のスキル.json がないとき');
   assert.ok(missing.stderr.includes('直し方'), '標準エラーの文');
+  // 対象のスキル.json の実際の 2 本で、写すファイルのどれか 1 つを 1 字変えると、そのスキルの名前とファイルを出して終了コード 1 になる
+  const real = JSON.parse(fs.readFileSync(path.join(path.dirname(source), '..', '対象のスキル.json'), 'utf8')).スキル;
+  assert.deepEqual(real.map((s) => s.名前).sort(), ['generating-specification-ledger', 'reconciling-specification-layers']);
+  const h = path.join(tmp, 'h');
+  const hCanon = makeRepo(h, real);
+  for (const s of real) for (const f of files) put(h, `${s.正本}/${f}`, `// ${f}\n`);
+  assert.equal(runIn(hCanon).status, 0, '実際の 2 本の写しがすべて同じとき');
+  for (const s of real) {
+    for (const f of files) {
+      put(h, `${s.正本}/${f}`, `// ${f}\n。`);
+      const r = runIn(hCanon);
+      assert.equal(r.status, 1, `${s.名前} の ${f} を 1 字変えたとき`);
+      assert.ok(r.stdout.includes(s.名前) && r.stdout.includes(f), r.stdout);
+      assert.equal(r.stdout.trim().split('\n').length, 1, '変えた 1 つだけを出す');
+      put(h, `${s.正本}/${f}`, `// ${f}\n`);
+    }
+  }
   console.log('check-copies.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

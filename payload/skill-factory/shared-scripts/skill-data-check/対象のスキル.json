@@ -16,12 +16,46 @@
       "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
     },
     {
+      "名前": "reporting-measured-screen-appearance",
+      "正本": "payload/skills/.claude/skills/reporting-measured-screen-appearance",
+      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
+    },
+    {
       "名前": "checking-ui-against-design-md",
       "正本": "payload/skills/.claude/skills/checking-ui-against-design-md"
     },
     {
       "名前": "fixing-ui-against-design-md",
       "正本": "payload/skills/.claude/skills/fixing-ui-against-design-md"
+    },
+    {
+      "名前": "setting-up-test-case-provisional-values",
+      "正本": "payload/skills/.claude/skills/setting-up-test-case-provisional-values"
+    },
+    {
+      "名前": "generating-specification-ledger",
+      "正本": "payload/skills/.claude/skills/generating-specification-ledger",
+      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
+    },
+    {
+      "名前": "reconciling-specification-layers",
+      "正本": "payload/skills/.claude/skills/reconciling-specification-layers"
+    },
+    {
+      "名前": "designing-business-flow-test-scenarios",
+      "正本": "payload/skills/.claude/skills/designing-business-flow-test-scenarios"
+    },
+    {
+      "名前": "designing-black-box-test-cases",
+      "正本": "payload/skills/.claude/skills/designing-black-box-test-cases"
+    },
+    {
+      "名前": "setting-up-e2e-test-data",
+      "正本": "payload/skills/.claude/skills/setting-up-e2e-test-data"
+    },
+    {
+      "名前": "automating-e2e-test-execution",
+      "正本": "payload/skills/.claude/skills/automating-e2e-test-execution"
     }
   ]
 }
