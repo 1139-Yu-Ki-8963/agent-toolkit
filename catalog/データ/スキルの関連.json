@@ -1310,7 +1310,7 @@
    "evidence": "testing-ui-with-worst-case-data/references/記入の書き方.md:36 「「ユーザーが次にすること」を「setting-up-e2e-test-harness で、テスト用の DB の操作を用意してから、もう一度実行する」とする」"
   },
   {
-   "id": "R-109",
+   "id": "R-113",
    "from": "designing-black-box-test-cases",
    "output": "テストケースの JSON",
    "to": "setting-up-test-case-provisional-values",
@@ -1334,7 +1334,7 @@
    "evidence": "setting-up-test-case-provisional-values/SKILL.md:35 「新しい版のテストケースの JSON | ファイル | `<出力先のフォルダ>/テストケース-<工程>-<番号>.json`」、setting-up-e2e-test-data/SKILL.md:186 「テストケースの JSON | 既存のファイル | 必須 | `<テストケースの JSON のパス>`(designing-black-box-test-cases の形の JSON。…」"
   },
   {
-   "id": "R-111",
+   "id": "R-114",
    "from": "setting-up-test-case-provisional-values",
    "output": "新しい版のテストケースの JSON",
    "to": "automating-e2e-test-execution",
