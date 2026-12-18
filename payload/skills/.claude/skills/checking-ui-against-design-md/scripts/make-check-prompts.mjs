@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 6-2 で、照合の束ごとに、references/照合の委任.md の章「照合の委任の指示文」のコードブロックの空欄 12 個を埋め、後ろに章「照合者が返す書式」の全文を続けた指示文を、照合者の番号(1 と 2)ごとに書く
+// 目的: step 6-2 で、照合の束ごとに、references/照合の委任.md の章「照合の委任の指示文」のコードブロックの空欄 13 個(規則ごとの決まりの対象を含む)を埋め、後ろに章「照合者が返す書式」の全文を続けた指示文を、照合者の番号(1 と 2)ごとに書く
 // 引数: "<一時フォルダのパス>"
-// 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/手順の進め方の値.json(置く先の CSS のファイル)
+// 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前と、規則ごとの決まりの対象)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/手順の進め方の値.json(置く先の CSS のファイル)
 // 書くもの: <一時フォルダのパス>/指示文/<束の番号>-<照合者の番号>.md。標準出力の最後の行に要約の JSON {"指示文の数", "指示文のファイル": [<パス>]}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は中止(照合の委任.md の章がない、空欄が埋まらない、束の一覧の形が違う)。2 は呼び出しの誤りか、読むファイルを読めないか、書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
@@ -104,6 +104,10 @@ export function notFixLine(e) {
   const where = e.ファイル ? `${e.ファイル}${e.行 === undefined || e.行 === null ? '' : `:${e.行}`} ` : '';
   return `${where}引用: ${e.引用} 規則: ${e.規則} 理由: ${e.理由}`;
 }
+// 規則の番号の一覧を、規則ごとの「<規則の番号>: <決まりの対象>」の 1 行にする。同じ規則の番号は 1 回だけ並べる。
+export function scopeOfRules(ids, scopeById) {
+  return [...new Set(ids)].map((id) => `${id}: ${scopeById.get(id) ?? NONE}`);
+}
 // 規則の番号の一覧を、規則の一覧の節ごとに「<節の名前>: <番号>、<番号>」の 1 行にする。節の並びは、番号の一覧に出た順とする。
 export function bySection(ids, sectionOf) {
   const groups = new Map();
@@ -150,13 +154,15 @@ export function makePrompts(tmp, reference) {
   const valuesFile = path.join(tmp, '手順の進め方の値.json');
   const leader = (fs.existsSync(valuesFile) ? readJson(valuesFile) : null) ?? {};
   const measuredFile = path.join(tmp, '測った値.json');
-  // 測った値.json は、画面の URL があって step 6-1 を行ったときだけある。
+  // 測った値.json は、画面のパスがあって step 6-1 を行ったときだけある。
   const measured = fs.existsSync(measuredFile) ? readJson(measuredFile) : null;
   const ruleList = Array.isArray(design?.rules) ? design.rules : [];
   // 節の名前は、DESIGN.md の節の見出しの「## 」のあとの全文(例: Elevation & Depth)で書く。見出しの全文がない一覧のときは、頭の語のまま書く。
   const titleOf = new Map(ruleList.map((r) => [r.section, r.section_title || r.section]));
   const sectionOf = new Map(ruleList.map((r) => [r.id, titleOf.get(r.section)]));
-  // 測った値は、URL と幅の 1 組ごとに 1 件で、photo が配列のこともあるので、平らにしてから、同じ写真を 1 行にまとめる。
+  // 規則ごとの決まりの対象(DESIGN.md の行「決まりの対象」の値。行がない規則は「なし」)。
+  const scopeById = new Map(ruleList.map((r) => [r.id, typeof r.scope === 'string' && r.scope !== '' ? r.scope : NONE]));
+  // 測った値は、画面のパスと幅の 1 組ごとに 1 件で、photo が配列のこともあるので、平らにしてから、同じ写真を 1 行にまとめる。
   const photos = Array.isArray(measured) ? [...new Set(measured.flatMap((m) => (Array.isArray(m?.photo) ? m.photo : [m?.photo])).filter((p) => typeof p === 'string' && p !== '').map(slash))] : [];
   const notFix = input?.直さないと決めた箇所の一覧;
   const target = leader['置く先の CSS のファイル'];
@@ -170,6 +176,7 @@ export function makePrompts(tmp, reference) {
       '<節の名前と規則の番号の一覧>': bySection(b.code_rules, sectionOf),
       '<画面のファイルのパスの一覧>': lineOr(b.files.map((f) => `${f.file}(当てる節: ${f.sections.map((x) => titleOf.get(x) ?? x).join('、')})`)),
       '<下調べで当たった箇所>': lineOr(hitLines(b.hits)),
+      '<規則ごとの決まりの対象>': lineOr(scopeOfRules([...b.code_rules, ...(Array.isArray(b.screen_rules) ? b.screen_rules : [])], scopeById)),
       '<部品の規則の対象の要素>': lineOr(scopeLines(b.scoped)),
       '<直さないと決めた箇所の一覧>': Array.isArray(notFix) ? lineOr(notFix.map(notFixLine)) : undefined,
       '<画面で確かめる規則の番号の一覧か「なし」>': b.screen_rules === NONE ? NONE : bySection(b.screen_rules, sectionOf),

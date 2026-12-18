@@ -76,14 +76,24 @@ const RULE1 = `### Colors-01: 本文の文字の色は \`colors.text\` とする
 - 合格の例: \`color: #1A1A1C;\`
 - 違反の例: \`color: #333333;\``;
 
+test('行「決まりの対象」は、あるときだけ持ち、ない規則を合わない点にしない', () => {
+  const withScope = RULE1.replace('- 重さ:', '- 決まりの対象: どの画面でも、本文の文字の色\n- 重さ:');
+  const r = run(FRONT + SECTIONS(`${withScope}\n### Colors-02: 見出しの色は \`colors.primary\` とする\n- 出典: S1 「x」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: a\n- 違反の例: b`));
+  assert.equal(r.status, 0, r.stderr);
+  const [a, b] = r.json.rules;
+  assert.equal(a.scope, 'どの画面でも、本文の文字の色');
+  assert.equal(b.scope, 'なし');
+  assert.equal(r.json.mismatches.length, 0, r.json.mismatches.join(' / '));
+});
+
 test('DESIGN.md から、消した規則を除く規則とトークンを書き、塊の行の抜けを合わない点に入れる', () => {
   const r = run(FRONT + SECTIONS(`${RULE1}\n### Colors-02: (消した規則)\n### Colors-03: 見出しの色は \`colors.primary\` とする`));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lastLine(r.stdout), { 規則の数: 2, 合わない点の数: 5 });
   const [a, b] = r.json.rules;
-  assert.deepEqual(a, { id: 'Colors-01', section: 'Colors', section_title: 'Colors', line: 24, text: '本文の文字の色は `colors.text` とする', weight: 'できれば直す', where: 'コード', pass_example: '`color: #1A1A1C;`', fail_example: '`color: #333333;`' });
+  assert.deepEqual(a, { id: 'Colors-01', section: 'Colors', section_title: 'Colors', line: 24, text: '本文の文字の色は `colors.text` とする', weight: 'できれば直す', where: 'コード', pass_example: '`color: #1A1A1C;`', fail_example: '`color: #333333;`', scope: 'なし' });
   // 重さと確かめる場所の行がない規則は、既定の値になり、塊の行の抜けを 1 行ずつ合わない点に入れる。
-  assert.deepEqual(b, { id: 'Colors-03', section: 'Colors', section_title: 'Colors', line: 31, text: '見出しの色は `colors.primary` とする', weight: '直す', where: 'コードと画面', pass_example: 'なし', fail_example: 'なし' });
+  assert.deepEqual(b, { id: 'Colors-03', section: 'Colors', section_title: 'Colors', line: 31, text: '見出しの色は `colors.primary` とする', weight: '直す', where: 'コードと画面', pass_example: 'なし', fail_example: 'なし', scope: 'なし' });
   assert.equal(r.json.mismatches.length, 5);
   assert.ok(r.json.mismatches.every((m) => m.startsWith('31 行目の規則 Colors-03 の塊が、')));
   assert.deepEqual(r.json.tokens.colors, { primary: '#0017C1', text: '#1A1A1C' });
@@ -211,6 +221,7 @@ test('行「決まりの対象:」を持つ塊と持たない塊の両方を、�
   assert.equal(a.status, 0, a.stderr);
   assert.equal(b.status, 0, b.stderr);
   assert.deepEqual(lastLine(a.stdout), { 規則の数: 1, 合わない点の数: 0 });
-  assert.deepEqual(a.json.rules.map(({ line, ...r }) => r), b.json.rules.map(({ line, ...r }) => r));
+  assert.deepEqual(a.json.rules.map(({ line, scope, ...r }) => r), b.json.rules.map(({ line, scope, ...r }) => r));
+  assert.deepEqual([a.json.rules[0].scope, b.json.rules[0].scope], ['どの画面でも、本文の文字の色', 'なし']);
   assert.deepEqual(a.json.mismatches, []);
 });

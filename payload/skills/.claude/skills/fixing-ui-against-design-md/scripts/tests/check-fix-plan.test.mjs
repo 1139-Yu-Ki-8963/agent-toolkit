@@ -40,6 +40,62 @@ test('正しい直しの案は 0 で、「合格: 」の 1 行を出す', () => 
   assert.match(r.stdout, /^合格: 画面のファイル 1 件、直す指摘 3 件\(決められない 1 件\)、直さない指摘 1 件/);
 });
 
+// 変更の組: 見出しの寄せの CSS を消し、HTML の見出しにクラスを付ける(2 つのファイルにまたがる 1 つの直し)
+const makeSet = ({ editsCss, editsHtml, unresolved = [], fixesHtml = true, looks = { 7: '見出しの文字は中央寄せのまま' } }) => {
+  const d = fs.mkdtempSync(path.join(tmp, 'set-'));
+  const css = path.join(d, 'style.css');
+  const html = path.join(d, 'index.html');
+  fs.writeFileSync(css, '.title { text-align: center; }\n.lead { color: red; }\n');
+  fs.writeFileSync(html, '<h1>題名</h1>\n');
+  const eCss = path.join(d, '直しの組-1.json');
+  const eHtml = path.join(d, '直しの組-2.json');
+  fs.writeFileSync(eCss, JSON.stringify(editsCss ?? [{ numbers: [7], quote: '.title { text-align: center; }', occurrence: 1, before: '.title { text-align: center; }', after: '' }]));
+  fs.writeFileSync(eHtml, JSON.stringify(editsHtml ?? [{ numbers: [7], quote: '<h1>', occurrence: 1, before: '<h1>', after: '<h1 class="x-center">' }]));
+  const files = [
+    { path: css, file: 'style.css', guessed: false, status: '書く', edits: eCss, fixes: [{ number: 7, line: 1, change: '見出しの寄せの指定を消した' }] },
+    ...(fixesHtml === 'none' ? [] : [{ path: html, file: 'index.html', guessed: false, status: '書く', edits: eHtml, fixes: fixesHtml ? [{ number: 7, line: 1, change: '見出しにクラスを付けた' }] : [{ number: 8, line: 1, change: 'x' }] }]),
+  ];
+  fs.writeFileSync(path.join(d, '直しの案.json'), JSON.stringify({ folder: '/r', project: d, files, unresolved, skip: [], no_recommended: [], skip_rows: [], looks }));
+  fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify({ fix: [7], skip: [], plans: {}, changes: { 7: [{ file: 'index.html', before: '<h1>', occurrence: 1, after: '<h1 class="x-center">' }] }, looks: { 7: '見出しの文字は中央寄せのまま' } }));
+  return d;
+};
+
+test('変更の組のすべての変更が、2 つのファイルの直しの組に同じ番号で書かれていれば 0(番号が 2 つのファイルの fixes に入る)', () => {
+  const r = run(makeSet({}));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('変更の組の 2 件目からの変更が、直しの組にないと 1 で、その変更の file と直す前の文を出す', () => {
+  const r = run(makeSet({ fixesHtml: 'none' }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^番号 7: 変更の組の index\.html の変更\(直す前「<h1>」\)が、files の直しの組に書かれていない/m);
+  // after が違う書き方の変更も、書かれていないとする。
+  const r2 = run(makeSet({ editsHtml: [{ numbers: [7], quote: '<h1>', occurrence: 1, before: '<h1>', after: '<h1 class="center">' }] }));
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /変更の組の index\.html の変更/);
+});
+
+test('直しの組の番号が、そのファイルの fixes にないと 1', () => {
+  const r = run(makeSet({ fixesHtml: false }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /番号 7 が、そのファイルの fixes にない/);
+});
+
+test('変更の組を書けない指摘は、どのファイルの直しの組にも入れずに unresolved に入れる(片方のファイルだけ書いた状態は 1)', () => {
+  const half = makeSet({ unresolved: [{ number: 7, url: '', width: [], where: 'style.css:1', guessed_file: 'なし', reason: '直す前の文も直した後の文もファイルにない' }], fixesHtml: 'none' });
+  const r = run(half);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /番号 7 は unresolved に入っているのに、直しの組の json .* に書いてある/);
+  assert.match(r.stderr, /files の fixes\(1 回\)と unresolved\(1 回\)/);
+});
+
+test('直したあとの見た目が、直しの案の looks にないか、選んだ指摘の looks と違うと 1', () => {
+  const r = run(makeSet({ looks: {} }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^looks\.7: 直したあとの見た目が/m);
+  assert.equal(run(makeSet({ looks: { 7: '別の見た目' } })).status, 1);
+});
+
 test('指摘の行の範囲の中に、直さない同じ文が残るときは、残る箇所を出して 残った箇所.json に書く', () => {
   const d = make();
   const page = path.join(d, 'save.js');
@@ -86,7 +142,7 @@ test('status と reason が選択肢の外、edits のファイルがない、ch
 test('選んだ指摘の直す番号が抜けたか 2 回あるか、ほかの番号があるときは 1', () => {
   const r = run(make(null, { fix: [1, 3, 12, 5], skip: [{ number: 4, reason: '' }], plans: {} }));
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^番号 5: 選んだ指摘の直す番号が、files の fixes と unresolved に 0 回ある/m);
+  assert.match(r.stderr, /^番号 5: 選んだ指摘の直す番号が、files の fixes\(0 回\)と unresolved\(0 回\)に入った回数が決まりと違う/m);
   const r2 = run(make(null, { fix: [1], skip: [{ number: 4, reason: '' }], plans: {} }));
   assert.equal(r2.status, 1);
   assert.match(r2.stderr, /^番号 3: 選んだ指摘の直す番号にない番号/m);

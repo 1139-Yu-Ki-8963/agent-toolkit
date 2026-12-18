@@ -78,7 +78,25 @@ t("語 1 つだけの違反の例は、要素の名前、属性の名前、CSS �
   const mo = path.join(D, "many.json");
   run(["--design", design, "--out", mo, many]);
   const mh = JSON.parse(fs.readFileSync(mo, "utf8")).filter((h) => h.rule_id === "Colors-01");
-  t("1 つの規則が 1 つのファイルに当たる行は 10 行までにし、残りを 1 件にまとめる", mh.length === 11 && mh.slice(0, 10).every((h, i) => h.line === i + 1) && mh[10].text === "ほかに 3 行が同じ形に当たる(11、12、13 行目)");
+  t("1 つの規則が 1 つのファイルに当たる行は、上限なしですべて挙げる(13 行が 13 件になる)", mh.length === 13 && mh.every((h, i) => h.line === i + 1 && h.text === "color: #999999;"));
+  const huge = w("many/Huge.css", Array.from({ length: 300 }, () => "  color: #999999;").join("\n") + "\n");
+  run(["--design", design, "--out", mo, huge]);
+  t("300 行が当たるファイルも、300 件すべて挙げる", JSON.parse(fs.readFileSync(mo, "utf8")).filter((h) => h.rule_id === "Colors-01").length === 300);
+}
+{
+  // 合格の例の引用の文字の並びと、属性の名前にも当たる行を挙げる。
+  const goodDesign = w("Good.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#0017C1\"", "---", "", "## Colors", "",
+    "### Colors-01: 本文の色は colors.text とする", "- 出典: S1 「x」", "- 決まりの対象: どの画面でも、本文の文字の色", "- 重さ: 直す", "- 確かめる場所: コード", "- 合格の例: `color: #1A1A1C;`", "- 違反の例: `color: #999999;`", "",
+    "## Components", "", "### Components-01: 表は枠線を CSS で書く", "- 出典: S1 「y」", "- 重さ: 直す", "- 確かめる場所: コード", "- 合格の例: `<table class=\"grid\">`", "- 違反の例: `<table border=\"1\">`", ""].join("\n"));
+  const mix = w("mix/Mix.html", ["<table class=\"grid\">", "<td style=\"font-size: 12px\">", "<table border=\"1\">", "<div class=\"grid\">"].join("\n"));
+  const go = path.join(D, "good.json");
+  run(["--design", goodDesign, "--out", go, mix]);
+  const gh = JSON.parse(fs.readFileSync(go, "utf8"));
+  t("合格の例の属性の名前(class)が書かれた行と、違反の例の属性の名前(border)が書かれた行を挙げる", gh.filter((h) => h.rule_id === "Components-01").map((h) => h.line).join() === "1,3,4");
+  t("属性の名前がない行は挙げない", !gh.some((h) => h.rule_id === "Components-01" && h.line === 2));
+  const css = w("mix/Mix.css", "a { color: #1A1A1C; }\nb { color: #999999; }\nc { margin: 0; }\n");
+  run(["--design", goodDesign, "--out", go, css]);
+  t("合格の例の CSS のプロパティと値が書かれた行と、違反の例の行の両方を挙げる", JSON.parse(fs.readFileSync(go, "utf8")).filter((h) => h.rule_id === "Colors-01").map((h) => h.line).join() === "1,2");
 }
 {
   const layout2 = w("Layout2.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#0017C1\"", "---", "", "## Layout", "", "### Layout-13: 登録の主要操作ボタンは画面下部中央に置く", "- 出典: S1 「x」", "- 重さ: 直す", "- 合格の例: a", "- 違反の例: ボタンを右に置く", ""].join("\n"));

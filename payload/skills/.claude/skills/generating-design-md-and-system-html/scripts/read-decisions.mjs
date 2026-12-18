@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 4-1、step 6-2、step 6-3 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にし、画面の見た目の現状調査結果があるときは、まとまりの内容の番号から通し番号(G001)を引く。形の確かめは、check-inputs.mjs が先に行う
+// 目的: step 4-1、step 6-2、step 6-3 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」と、画面で測った見た目を使うと選んだ記録だけが持つ項目「画面に出た部品の見た目」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にし、画面の見た目の現状調査結果があるときは、まとまりの内容の番号から通し番号(G001)を引く。形の確かめは、check-inputs.mjs が先に行う
 // 引数: "<決定の記録.json のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.json のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -24,6 +24,8 @@ export function parseBuildName(name) {
 // 根拠の組({ファイル、行、引用})。なしのときは null。形は、形のファイルが確かめ済みとして読む。
 const evidenceOf = (x) => (x === null ? null : { file: x['ファイル'], line: x['行'], quote: x['引用'] });
 
+// 見た目の 10 の欄の名前。決定の記録の項目「画面に出た部品の見た目」の欄「見た目」が持つ。
+export const LOOK_FIELDS = ['背景の色', '文字の色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'];
 export const evidenceJson = (e) => (e ? { ファイル: e.file, 行: e.line, 引用: e.quote } : null);
 
 // 前の版の決定の記録の値の決定の欄「役割」を、「値の使いみち」として読み替える前処理。形のファイルの検査の前に呼ぶ。欄の並びは変えない。新しい欄を持つ記録は、そのまま返す。
@@ -45,7 +47,11 @@ export function readDecisionItems(rawJson) {
     evidence: evidenceOf(x['根拠']),
     date: x['決めた日'],
   }));
-  return { values, parts };
+  // 画面で測った見た目の決定。画面で測った見た目を使うと選んだ記録だけが、項目「画面に出た部品の見た目」を持つ。
+  const looks = (json['画面に出た部品の見た目'] ?? []).map((x) => ({
+    id: x['決定の番号'], use: x['使いみち'], std: x['標準のタグ'], tag: x['タグ'], classes: x['クラス'], attr: x['種類の属性'], build: x['作りの名前'], number: x['見た目の番号'], look: x['見た目'], count: x['回数'], screens: x['画面のパス'], css: (x['決めているcss'] ?? []).map((c) => ({ file: c['ファイル'], kind: c['種類'] })), date: x['決めた日'],
+  }));
+  return { values, parts, looks };
 }
 
 // 部品の決定の group を、画面の見た目の現状調査結果の部品のまとまりの通し番号(G001)にする。まとまりが見つからないときは、内容の番号のままにする。
@@ -62,8 +68,8 @@ export const compareGroups = (a, b) => groupRank(a) - groupRank(b) || (a < b ? -
 // 決定の記録の本文(JSON の文字列。形の確かめ済み)から、値の決定と部品の決定を読む。inventory(画面の見た目の現状調査結果の中身)があるときは、部品の決定の group を通し番号にする。JSON として読めないときは、problems に挙げる。
 export function parseDecisions(text, inventory = null) {
   let json;
-  try { json = JSON.parse(text); } catch (e) { return { values: [], parts: [], problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
-  if (!isObject(json)) return { values: [], parts: [], problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
+  try { json = JSON.parse(text); } catch (e) { return { values: [], parts: [], looks: [], problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
+  if (!isObject(json)) return { values: [], parts: [], looks: [], problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
   return { ...withGroupNumbers(readDecisionItems(json), inventory), problems: [] };
 }
 

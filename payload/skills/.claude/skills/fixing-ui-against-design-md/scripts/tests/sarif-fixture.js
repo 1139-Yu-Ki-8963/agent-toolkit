@@ -22,6 +22,10 @@ function toSarif(items, cfg = {}) {
     const hasFile = typeof e.file === "string" && e.file !== "";
     const quote = hasFile ? e.quote : `${e.url} の ${e.photo_area || e.selector}`;
     const props = { number: e.number, 重さ: e.weight, single: false, occurrence: e.occurrence, kind: e.kind || "replace", fix_after: e.fix_after, fix_reason: e.fix_reason, decision_needed: e.decision_needed === true, checked_by: ["code"], 前の回との比較: e.status === "なくなった" ? "なくなった" : "新しく出た", 直さない記録との照合: e.status === "直さないと決めた箇所への、別の決まりの指摘" ? "別の決まりの指摘" : e.status === "直さないと決めた" ? "直さないと決めた" : "なし" };
+    // 直したあとの見た目と、変更の組の 2 件目からの変更(案ごとの配列の配列)と、照合する人で分かれた指摘の理由は、テストが渡したときだけ持つ
+    if (e.after_look !== undefined) props.after_look = e.after_look;
+    if (e.other_changes) props.other_changes = e.other_changes;
+    if (e.split) props["照合する人で分かれた"] = { 当たる: "外れる。", 当たらない: "対象の外。" };
     if (Number.isInteger(e.recommended)) { props.勧める案 = e.recommended; props.勧める理由 = "合成の理由"; }
     if (typeof e.fix_before === "string" && e.fix_before !== "" && props.kind !== "insert") props.fix_before = e.fix_before;
     if (typeof e.insert_after === "string" && e.insert_after !== "") props.insert_after = e.insert_after;

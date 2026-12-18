@@ -37,6 +37,14 @@
         "画面の見た目の現状調査結果.html"
       ]
     ],
+    "reporting-measured-screen-appearance": [
+      [
+        "ファイル",
+        "design-inventory-results/<日時>/画面の見た目の現状調査結果.html",
+        "画面を開いて測った見た目を補った、人が読む現状調査結果の報告",
+        "画面の見た目の現状調査結果(補った版).html"
+      ]
+    ],
     "generating-design-decision-record": [
       [
         "ファイル",

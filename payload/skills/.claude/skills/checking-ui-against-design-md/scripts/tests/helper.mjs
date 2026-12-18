@@ -63,7 +63,7 @@ export function round(w, { pairs = ['a.css'], urls = [], recheck = false, fixed 
   const prev = recheck ? (n === 2 ? path.join(w.results, '指摘の一覧.json') : path.join(w.results, `調べ直し-${n - 1}`, '調べ直しの結果.json')) : null;
   const input = {
     調べ直しか: recheck ? '調べ直し' : '最初の照合', 結果のフォルダ: slash(w.results), 書く先のフォルダ: slash(target), プロジェクトのフォルダ: slash(w.proj), 'DESIGN.md のパス': slash(w.design),
-    'DESIGN.md の版': crypto.createHash('sha256').update(fs.readFileSync(w.design)).digest('hex'), 調べる範囲: 'プロジェクト全体', 入口のファイルか: '入口のファイルでない', '画面の URL の一覧': urls, 終わり方: '報告まで',
+    'DESIGN.md の版': crypto.createHash('sha256').update(fs.readFileSync(w.design)).digest('hex'), 調べる範囲: 'プロジェクト全体', 入口のファイルか: '入口のファイルでない', '画面のパスの一覧': urls, 終わり方: '報告まで',
     直した画面のファイルの一覧: fixed.map((f) => slash(path.join(w.proj, f))), 調べ直しの回: recheck ? n : null, '前の回の一覧の json': prev ? slash(prev) : null, '前の回の DESIGN.md の版': null,
   };
   fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(input));

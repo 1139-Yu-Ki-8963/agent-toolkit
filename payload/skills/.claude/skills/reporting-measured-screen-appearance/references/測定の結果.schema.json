@@ -1,0 +1,633 @@
+{
+  "title": "測定の結果の形",
+  "description": "open-screen.mjs が画面 1 つにつき 1 つ書く、測った結果(画面のパス、利用者の名前、開けたか、要素ごとの見た目と値を決めている css)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "版",
+    "画面のパス",
+    "利用者",
+    "開いたか",
+    "理由",
+    "最終のパス",
+    "応答の状態",
+    "幅",
+    "高さ",
+    "写真",
+    "要素"
+  ],
+  "properties": {
+    "版": {
+      "const": "screenMeasure/v1"
+    },
+    "画面のパス": {
+      "type": "string",
+      "minLength": 1
+    },
+    "利用者": {
+      "type": "string",
+      "minLength": 1
+    },
+    "開いたか": {
+      "type": "boolean"
+    },
+    "理由": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "最終のパス": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "応答の状態": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "幅": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "高さ": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "写真": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "数えなかった要素の数": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "読めなかったcss": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "要素": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "タグ",
+          "クラス",
+          "種類の属性",
+          "文字",
+          "独自のタグ",
+          "祖先のタグ",
+          "見た目"
+        ],
+        "properties": {
+          "タグ": {
+            "type": "string",
+            "minLength": 1
+          },
+          "クラス": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "種類の属性": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          },
+          "文字": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "独自のタグ": {
+            "type": "boolean"
+          },
+          "祖先のタグ": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "見た目": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "背景の色",
+              "文字の色",
+              "書体",
+              "文字の大きさ",
+              "文字の太さ",
+              "行の高さ",
+              "内側の余白",
+              "外側の余白",
+              "枠線",
+              "角の丸み"
+            ],
+            "properties": {
+              "背景の色": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "文字の色": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "書体": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "文字の大きさ": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "文字の太さ": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "行の高さ": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "内側の余白": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "外側の余白": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "枠線": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "角の丸み": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "値",
+                  "css"
+                ],
+                "properties": {
+                  "値": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "css": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ファイル",
+                          "セレクタ",
+                          "種類"
+                        ],
+                        "properties": {
+                          "ファイル": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "セレクタ": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          },
+                          "種類": {
+                            "enum": [
+                              "案件の css",
+                              "外の css",
+                              "style 属性"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

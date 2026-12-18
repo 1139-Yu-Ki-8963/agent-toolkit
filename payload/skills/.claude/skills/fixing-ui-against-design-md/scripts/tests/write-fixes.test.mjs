@@ -173,3 +173,18 @@ test('書いた直した行.json が形に合わないとき(前の記録の欄�
   assert.match(r.stderr, /^理由: 直した行.json の中身が、形に合わない/m);
   assert.equal(fs.readFileSync(path.join(tmp, '直した行.json'), 'utf8'), before);
 });
+
+test('書く前の画面のファイルを、一時フォルダの 元のファイル/ に取っておき、元のファイルの一覧.json に書く', { skip: AJV_SKIP }, () => {
+  let a;
+  const tmp = make((t) => {
+    a = path.join(t, 'c.css'); fs.writeFileSync(a, '.a { color: #999; }\n');
+    return [{ path: a, status: '書く', edits: edit(t, '直しの組-1.json', 'color: #999;', 'color: #111;') }];
+  });
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  const list = JSON.parse(fs.readFileSync(path.join(tmp, '元のファイルの一覧.json'), 'utf8'));
+  assert.equal(list.length, 1);
+  assert.equal(list[0].path, a);
+  assert.equal(fs.readFileSync(list[0].backup, 'utf8'), '.a { color: #999; }\n');
+  assert.equal(fs.readFileSync(a, 'utf8'), '.a { color: #111; }\n');
+});

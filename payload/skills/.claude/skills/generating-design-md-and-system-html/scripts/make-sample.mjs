@@ -29,8 +29,37 @@ const CSS = `:root{--primary:#1A5FB4}
 .order-only{border:2px solid #000000}
 `;
 
-// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json の sha256 は、書いたファイルから計算する。
-export function writeFixture(dir) {
+// 画面で測った見た目の見本(架空の値)。補った版の画面の測定の、画面に出た部品。ボタンは、独自のタグ x-widget の見た目 1 種類、画面の題名は 1 種類を持つ。
+const LOOK = (background, color, size, weight, line, padding, border, radius) => ({ 背景の色: background, 文字の色: color, 書体: 'Noto Sans JP', 文字の大きさ: size, 文字の太さ: weight, 行の高さ: line, 内側の余白: padding, 外側の余白: '0px 0px 0px 0px', 枠線: border, 角の丸み: radius });
+const EXTERNAL_CSS = 'http://127.0.0.1:41234/_lib/ui-kit.css';
+const MEASURED_COMPONENTS = [
+  { 使いみち: 'ボタン', 標準のタグ: 'button', 見た目の種類: [{ タグ: 'x-widget', クラス: ['wide'], 種類の属性: 'text', 見た目: LOOK('#0b6e4f', '#ffffff', '16px', '700', '24px', '12px 24px 12px 24px', '0px none #0b6e4f', '8px'), 回数: 3, 画面のパス: ['/app/orders'], 決めているcss: [{ ファイル: EXTERNAL_CSS, 種類: '外の css' }] }] },
+  { 使いみち: '画面の題名', 標準のタグ: 'h1', 見た目の種類: [{ タグ: 'h1', クラス: [], 種類の属性: null, 見た目: LOOK('#ffffff', '#1a1a1c', '24px', '700', '32px', '0px 0px 0px 0px', '0px none #1a1a1c', '0px'), 回数: 2, 画面のパス: ['/app/orders', '/app/orders/edit'], 決めているcss: [{ ファイル: EXTERNAL_CSS, 種類: '外の css' }] }] },
+];
+// 見た目の番号は、使いみち、タグ、種類の属性、クラス、見た目の 10 の欄から作る(generating-design-decision-record と同じ作り方)。
+const LOOK_FIELDS = ['背景の色', '文字の色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'];
+const lookNumber = (use, kind) => `m-${crypto.createHash('sha256').update(JSON.stringify([use, kind.タグ, kind.種類の属性, kind.クラス, ...LOOK_FIELDS.map((k) => kind.見た目[k])])).digest('hex').slice(0, 16)}`;
+
+// 見本の決定の記録に、画面で測った見た目の決定 2 件(ボタンは独自のタグ x-widget の部品に当てはめる)と、その規則 2 件を足した全文。足した決定は、D6、D7 とし、規則は Components-05、06 とする。
+export function withLooks(recordText) {
+  const r = JSON.parse(recordText);
+  const looks = MEASURED_COMPONENTS.map((u, i) => {
+    const k = u.見た目の種類[0];
+    const build = `${k.タグ}${k.種類の属性 ? `[type=${k.種類の属性}]` : ''}${k.クラス.map((c) => `.${c}`).join('')}`;
+    return { 決定の番号: `D${6 + i}`, 使いみち: u.使いみち, 標準のタグ: u.標準のタグ, タグ: k.タグ, クラス: k.クラス, 種類の属性: k.種類の属性, 作りの名前: build, 見た目の番号: lookNumber(u.使いみち, k), 見た目: k.見た目, 回数: k.回数, 画面のパス: k.画面のパス, 決めているcss: k.決めているcss, 決めた日: '2026-12-04' };
+  });
+  looks.forEach((d, i) => {
+    const values = LOOK_FIELDS.map((f) => `${f} \`${d.見た目[f]}\``).join('、');
+    const open = (extra) => `<${d.タグ}${d.種類の属性 ? ` type="${d.種類の属性}"` : ''}${d.クラス.length ? ` class="${d.クラス.join(' ')}"` : ''}${extra}>`;
+    r.規則.push({ 頭の語: 'Components', 番号: 5 + i, 見出し: `Components-0${5 + i}`, 規則の文: `${d.使いみち}の部品 \`${d.作りの名前}\` は、画面で測った見た目(${values})にする`, 出典: { '文書の id': 'S3', ファイル: null, 行: null, 文: `${d.決定の番号}: ${d.使いみち}の画面に出た見た目` }, 重さ: '直す', 確かめる場所: 'コードと画面', 決まりの対象: `${d.使いみち}(${d.標準のタグ})の画面に出た見た目`, 合格の例: `\`${open('')}\``, 違反の例: `\`${open(' style="background-color:red"')}\``, 例文の出どころ: '元の文から作った', トークン: [], 番号の由来: `画面の見た目の決定 ${d.決定の番号}`, 採らなかった決まり: [] });
+  });
+  r.規則の番号の最大.Components = 6;
+  r['画面に出た部品の見た目'] = looks;
+  return `${JSON.stringify(r, null, 2)}\n`;
+}
+
+// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json の sha256 は、書いたファイルから計算する。measured が true のときは、画面の測定(画面を開いて測った値。補った版)を足す。
+export function writeFixture(dir, { measured = false } = {}) {
   const w = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('src/order.html', SCREEN);
   w('css/main.css', CSS);
@@ -55,6 +84,14 @@ export function writeFixture(dir) {
   // 部品のまとまりの内容の番号は、変種の部品の内容の番号から作る。
   const numberOfPart = (id) => inventory.部品.find((c) => c.id === id).内容の番号;
   inventory.部品のまとまり = inventory.部品のまとまり.map((g) => ({ id: g.id, 内容の番号: groupNumber(g.変種.map(numberOfPart)), ...Object.fromEntries(Object.entries(g).filter(([k]) => k !== 'id')) }));
+  if (measured) {
+    inventory.画面の測定 = {
+      版: 'screenMeasure/v1', 元の結果のフォルダ: 'design-inventory-results/2026-01-10-0900', 日時: '2026-01-11T09:30:00',
+      測った画面: [{ 画面のパス: '/app/orders', 利用者: { 名前: 'staff', 権限のグループ: '店員', 根拠: null }, 最終のパス: '/app/orders', 幅: 1280, 高さ: 800, 測った要素の数: 214, 写真: '画面の写真/001-app-orders.png' }],
+      測れなかった画面: [],
+      画面に出た部品: MEASURED_COMPONENTS,
+    };
+  }
   w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
 }
@@ -66,10 +103,11 @@ export function fixtureNumbers(dir) {
   return { value: pick(Object.values(inv.値).flat()), part: pick(inv.部品), group: pick(inv.部品のまとまり) };
 }
 
-// 見本の決定の記録を、架空のプロジェクトに書き、DESIGN.md を組み立てて書く。
-export function writeProject(dir) {
-  writeFixture(dir);
-  const record = fs.readFileSync(path.join(HERE, 'tests', 'sample', '決定の記録.json'), 'utf8');
+// 見本の決定の記録を、架空のプロジェクトに書き、DESIGN.md を組み立てて書く。looks が true のときは、見本の決定の記録に、画面で測った見た目の決定を足す(見本を作るコマンドが使う)。
+export function writeProject(dir, { looks = false } = {}) {
+  writeFixture(dir, { measured: looks });
+  const base = fs.readFileSync(path.join(HERE, 'tests', 'sample', '決定の記録.json'), 'utf8');
+  const record = looks ? withLooks(base) : base;
   fs.writeFileSync(path.join(dir, 'DESIGN.mdの決定の記録.json'), record);
   const r = build({ recordText: record, existingText: null, templateText: null });
   fs.writeFileSync(path.join(dir, 'DESIGN.md'), r.text);
@@ -83,7 +121,7 @@ function main(argv) {
   try {
     const project = path.join(dir, 'sample-project');
     fs.mkdirSync(project, { recursive: true });
-    writeProject(project);
+    writeProject(project, { looks: true });
     const out = path.join(project, RESULT_REL);
     fs.mkdirSync(out, { recursive: true });
     fs.writeFileSync(path.join(out, '.gitignore'), '*\n');

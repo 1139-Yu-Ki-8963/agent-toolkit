@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-1 と step 6-3 で、決定の選択(形のファイルとつながりの一覧で確かめる)と、承認の記録の承認と、決定の候補と、既にある DESIGN.mdの決定の記録.json と、一時フォルダの既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json から、DESIGN.md を AI の判断なしに作れる決定の記録(JSON。形は references/DESIGN.mdの決定の記録.schema.json)の全文を組み立て、一時フォルダの 決定の記録の組み立て.json に書いて、形のファイルとつながりの一覧で確かめる。--write を渡したときだけ、プロジェクトの直下の最終の置き場に直接書く(一時フォルダに作って写さない)。同じトークンと同じ作りの決定は決定の番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の画面の見た目の現状調査結果の番号を指せない前の決定は外し、作りが 1 つのまとまりに移った決定の前の区分は、今のまとまりの番号に直して残す。プロジェクトの直下の記録と同じ中身のときは、書かない
+// 目的: step 6-1 と step 6-3 で、決定の選択(形のファイルとつながりの一覧で確かめる)と、承認の記録の承認と、決定の候補と、既にある DESIGN.mdの決定の記録.json と、一時フォルダの既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json から、DESIGN.md を AI の判断なしに作れる決定の記録(JSON。形は references/DESIGN.mdの決定の記録.schema.json)の全文を組み立て、一時フォルダの 決定の記録の組み立て.json に書いて、形のファイルとつながりの一覧で確かめる。--write を渡したときだけ、プロジェクトの直下の最終の置き場に直接書く(一時フォルダに作って写さない)。同じトークンと同じ作りの決定と、同じ使いみちの画面に出た見た目の決定(選んだ見た目を、規則の文と一緒に書く)は決定の番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の画面の見た目の現状調査結果の番号を指せない前の決定は外し、作りが 1 つのまとまりに移った決定の前の区分は、今のまとまりの番号に直して残す。プロジェクトの直下の記録と同じ中身のときは、書かない
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<一時フォルダのパス>" ["<決めた日 YYYY-MM-DD。テストのときだけ>"] [--write]
 // 読むもの: <一時フォルダのパス>/決定の候補.json、既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json
 // 書くもの: <一時フォルダのパス>/決定の記録の組み立て.json。--write のときだけ、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json。標準出力に JSON の 1 行(値と部品の決定の件数、規則の件数、上書きするパス、変更なしか、書いたか)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -11,7 +11,7 @@ import { migrateRecord, parseDecisions } from './read-decisions.mjs';
 import { candidateOf, canonical, fnv, kindsByGroup, redoText, selectionProblems, sha64, targetsOf, valuesByRole, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
 import { latestApproval, readApprovals } from './approval-record.mjs';
 import { decisionLinkLines, FORMS, readPlace, shapeLines, shapeLinesMigrated } from './check-data.mjs';
-import { componentRule, componentSource, frontTokensOf, parseRecord, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
+import { componentRule, componentSource, frontTokensOf, lookRule, lookSource, parseRecord, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
 import { EXISTING_NAME } from './read-existing-design.mjs';
 import { isRejected, norm } from './check-extracted-rules.mjs';
 import ruleDocument from './read-rule-document.js';
@@ -28,7 +28,7 @@ const evidence = (p) => (p ? { file: p.file, line: p.line, quote: oneLine(p.quot
 
 // 前の記録(値の決定と部品の決定)と、今の選択から、全件の値の決定と部品の決定を作る。前の決定の番号(D<番号>)は、同じトークンか、同じ作り(部品の内容の番号)を持つまとまりの決定が保つ。同じ中身の前の決定は、決めた日と根拠を変えずに残す。今の画面の見た目の現状調査結果の番号を指せない前の決定は、決定の記録の番号のつながりを保つため、外す(作りが 1 つのまとまりに移った決定は、前の区分を残すため、今のまとまりの番号に直して残す)。選んだ値と部品の決定は、values と parts に挙げる。
 export function buildRecord(candidates, sel, old, date) {
-  let last = Math.max(0, ...[...old.values, ...old.parts].map((d) => Number(d.id.slice(1))));
+  let last = Math.max(0, ...[...old.values, ...old.parts, ...(old.looks ?? [])].map((d) => Number(d.id.slice(1))));
   const nextId = () => `D${++last}`;
   const values = [];
   const parts = [];
@@ -59,8 +59,17 @@ export function buildRecord(candidates, sel, old, date) {
   }
   // 作りが 1 つのまとまりに移った決定は、前の区分を残す。まとまりの番号は、今のまとまりの番号に直す。
   const dropped = (candidates.drop ?? []).map((x) => ({ ...old.parts.find((d) => d.id === x.id), groupNumber: x.group })).filter((d) => d.id);
+  // 画面に出た見た目は、使いみちごとに、選んだ見た目 1 件を決定にする(使わないを選んだ使いみちは、決定にしない)。同じ使いみちで同じ見た目の前の決定は、決定の番号と決めた日を変えずに残す。
+  const looks = [];
+  for (const l of candidates.looks ?? []) {
+    const picked = (sel['画面に出た見た目'] ?? []).find((e) => e['使いみち'] === l.use)?.['見た目の番号'];
+    const o = picked ? l.options.find((x) => x.id === picked) : null;
+    if (!o) continue;
+    const prev = (old.looks ?? []).find((d) => d.use === l.use && !looks.some((x) => x.id === d.id));
+    looks.push(prev && prev.number === o.id ? prev : { id: prev?.id ?? nextId(), use: l.use, std: l.std, tag: o.tag, attr: o.attr, classes: o.classes, build: o.build, number: o.id, look: o.look, count: o.count, screens: o.screens, css: o.css, date });
+  }
   const byNumber = (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1));
-  return { values, parts, allValues: [...values].sort(byNumber), allParts: [...parts, ...dropped].sort(byNumber) };
+  return { values, parts, looks, allValues: [...values].sort(byNumber), allParts: [...parts, ...dropped].sort(byNumber), allLooks: [...looks].sort(byNumber) };
 }
 
 // ルールの文書が 2 つ以上のファイルを持つとき、出典の番号と引用の間に置く相対パス。
@@ -80,7 +89,7 @@ function fileOfQuote(doc, quote) {
 }
 
 // 一時フォルダの、ルールの文書ごとの結果から、項目「規則」などの元になるデータを作る。
-export function assemble({ projectName, candidates, existing, docs, parts }) {
+export function assemble({ projectName, candidates, existing, docs, parts, looks = [] }) {
   let next = Math.max(0, ...existing.出典.map((s) => Number(s.id.slice(1))));
   const idFor = (location) => existing.出典.find((s) => s.location === location)?.id ?? `S${++next}`;
   const sources = docs.map((d) => ({ id: idFor(d.source.出典の場所), title: oneLine(d.source.題名), location: d.source.出典の場所, version: d.source.version, state: d.source.状態 }));
@@ -134,8 +143,15 @@ export function assemble({ projectName, candidates, existing, docs, parts }) {
     const number = old ? old.number : ++counters.Components;
     rules.push({ prefix: 'Components', number, text: c.text, source: recordSource.id, file: '', line: null, quote: componentSource(p), weight: '直す', place: 'コード', target: `${p.tag} の部品`, pass: c.pass, fail: c.fail, exampleOrigin: '元の文から作った', tokens: [], origin: `部品の決定 ${p.id}`, rejected: [] });
   }
-  // 部品の決定から作った前の規則(出典の文が「D<番号>: 」で始まる)のうち、今の部品の規則にならない規則は、消す。
-  const current = new Set(parts.filter((p) => p.builds.some((b) => b.kind !== '使わない' && !b.moved)).map((p) => p.id));
+  // 画面に出た見た目の決定ごとの規則。見た目の 10 の欄の値を、規則の文に書く。出典の文の頭が同じ決定の番号の既にある規則は、番号を保つ。
+  for (const d of looks) {
+    const c = lookRule(d);
+    const old = existing.規則.find((e) => e.prefix === 'Components' && !e.removed && e.decision === d.id);
+    const number = old ? old.number : ++counters.Components;
+    rules.push({ prefix: 'Components', number, text: c.text, source: recordSource.id, file: '', line: null, quote: lookSource(d), weight: '直す', place: 'コードと画面', target: `${d.use}(${d.std})の画面に出た見た目`, pass: c.pass, fail: c.fail, exampleOrigin: '元の文から作った', tokens: [], origin: `画面の見た目の決定 ${d.id}`, rejected: [] });
+  }
+  // 部品の決定と画面に出た見た目の決定から作った前の規則(出典の文が「D<番号>: 」で始まる)のうち、今の規則にならない規則は、消す。
+  const current = new Set([...parts.filter((p) => p.builds.some((b) => b.kind !== '使わない' && !b.moved)).map((p) => p.id), ...looks.map((d) => d.id)]);
   for (const e of existing.規則) if (e.prefix === 'Components' && !e.removed && e.decision && (dropIds.has(e.decision) || !current.has(e.decision))) removed.push(`Components-${pad2(e.number)}`);
   rules.sort((a, b) => PREFIXES.indexOf(a.prefix) - PREFIXES.indexOf(b.prefix) || a.number - b.number);
 
@@ -203,10 +219,10 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   const oldText = fs.existsSync(recordPath) ? fs.readFileSync(recordPath, 'utf8') : null;
   const oldShape = oldText === null ? [] : shapeLinesMigrated(FORMS.record, recordPath, migrateRecord);
   if (oldShape.length > 0) throw new Stop(2, `既にある決定の記録 ${recordPath} が読めない(${oldShape[0]})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
-  const old = oldText ? parseDecisions(oldText) : { values: [], parts: [], problems: [] };
+  const old = oldText ? parseDecisions(oldText) : { values: [], parts: [], looks: [], problems: [] };
   const r = buildRecord(candidates, sel, old, date);
-  const data = assemble({ projectName: path.basename(path.resolve(project)), candidates, existing, docs: collectDocs(tmp), parts: r.parts });
-  const text = renderRecord({ ...data, values: r.allValues, parts: r.allParts });
+  const data = assemble({ projectName: path.basename(path.resolve(project)), candidates, existing, docs: collectDocs(tmp), parts: r.parts, looks: r.looks });
+  const text = renderRecord({ ...data, values: r.allValues, parts: r.allParts, looks: r.allLooks });
   const problems = recordProblems(parseRecord(text));
   // 組み立てた全文は、一時フォルダに書いて、書く前に、形のファイルとつながりの一覧で確かめる。
   const built = path.join(tmp, BUILT_NAME);
@@ -222,7 +238,7 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   const overwrite = !same && oldText !== null ? [recordPath] : [];
   // 最終の置き場に、スクリプトが直接書く。一時フォルダに作って写さない。
   if (apply && !same) fs.writeFileSync(recordPath, text);
-  return { 値と部品の決定: r.allValues.length + r.allParts.length, 規則: data.rules.length, 上書きするパス: overwrite, 変更なし: same, 書いた: apply && !same };
+  return { 値と部品の決定: r.allValues.length + r.allParts.length, ...(r.allLooks.length > 0 ? { 画面に出た見た目の決定: r.allLooks.length } : {}), 規則: data.rules.length, 上書きするパス: overwrite, 変更なし: same, 書いた: apply && !same };
 }
 
 function main(argv) {

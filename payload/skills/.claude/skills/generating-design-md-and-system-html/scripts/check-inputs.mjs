@@ -126,7 +126,9 @@ export function verifyInputs(project, recordPath, inventory, phase = 'all') {
   const inv = invShape.code === 0 ? readJson(inventory.file) : null;
   if (record) {
     const want = readJson(FILES.recordShape)?.required ?? [];
-    if (Object.keys(record).join('|') !== want.join('|')) out.record.push(`決定の記録 /: 項目の並びが形のファイルの required の順(${want.join('、')})と違う。直し方: 項目を並べ直す`);
+    // 画面で測った見た目を使うと選んだ記録だけが、required の項目の後ろに、項目「画面に出た部品の見た目」を持つ。
+    const order = Object.keys(record).join('|');
+    if (order !== want.join('|') && order !== [...want, '画面に出た部品の見た目'].join('|')) out.record.push(`決定の記録 /: 項目の並びが形のファイルの required の順(${want.join('、')}。画面で測った見た目を使うときだけ、最後に 画面に出た部品の見た目)と違う。直し方: 項目を並べ直す`);
     out.record.push(...evidenceProblems(record, project).map((l) => `決定の記録 ${l}`));
   }
   if (inv) out.inventory.push(...checkLinks(readJson(FILES.inventoryLinks), inv, project).map((l) => `画面の見た目の現状調査結果 ${l}`));

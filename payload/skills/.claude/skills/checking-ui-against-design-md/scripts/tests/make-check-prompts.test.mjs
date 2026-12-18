@@ -19,9 +19,9 @@ const reference = fs.readFileSync(path.join(scripts, '..', 'references', '照合
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-check-prompts-'));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 const slash = (p) => p.split(path.sep).join('/');
-const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<部品の規則の対象の要素>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<返り値を書くファイルのパス>'];
+const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<規則ごとの決まりの対象>', '<部品の規則の対象の要素>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<返り値を書くファイルのパス>'];
 const RULES = [
-  { id: 'Colors-01', section: 'Colors', where: 'コード' },
+  { id: 'Colors-01', section: 'Colors', where: 'コード', scope: 'どの画面でも、本文の文字の色' },
   { id: 'Colors-02', section: 'Colors', where: '画面' },
   { id: 'Components-01', section: 'Components', where: 'コードと画面' },
 ];
@@ -44,7 +44,20 @@ const setup = ({ bundles = BUNDLES, leader = { '置く先の CSS のファイル
 const run = (tmp, s = script) => spawnSync(process.execPath, [s, tmp], { encoding: 'utf8' });
 const read = (tmp, name) => fs.readFileSync(path.join(tmp, '指示文', name), 'utf8');
 
-test('束ごとに照合者 2 人分の指示文を書き、空欄 12 個を埋めて返す書式の章を続ける', () => {
+test('指示文は、規則ごとの決まりの対象を書き(行がない規則は「なし」)、対象の外の行を「当たらない」とする決まりと、判定を返す書式を持つ', () => {
+  const tmp = setup();
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  const p = read(tmp, '1-1.md');
+  assert.ok(p.includes('\n   Colors-01: どの画面でも、本文の文字の色\nColors-02: なし\nComponents-01: なし\n'), p);
+  assert.ok(p.includes('決まりの対象の外の行(例: 決まりの対象が「一覧の表のセル」のときの、CSS の独自のクラスの定義)は、「当たらない」とします'));
+  assert.ok(p.includes('1 件も飛ばさずに、1 件ずつ'));
+  assert.ok(p.includes('{"判定": [<判定の配列>], "指摘": [<指摘の配列>]}'));
+  assert.ok(!p.includes('空の文字列にせず、消した行の代わりに残す 1 行'), '理由のコメントを残す指示が残る');
+  assert.ok(p.includes('other_changes') && p.includes('after_look'));
+});
+
+test('束ごとに照合者 2 人分の指示文を書き、空欄 13 個を埋めて返す書式の章を続ける', () => {
   const tmp = setup();
   const r = run(tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -81,8 +94,8 @@ test('測った値.json がないときは、束 1 でも測った値と写真�
   assert.equal(r.status, 0, r.stderr);
   const p = read(tmp, '1-1.md');
   assert.ok(p.includes('指摘に当てます。\n   なし\n5. '));
-  assert.ok(p.match(/指摘にしないでください。\n {3}なし\n/));
-  assert.ok(p.match(/photo から引いてください。\n {3}なし\n8\. /));
+  assert.ok(p.match(/写真から判断してください。\n {3}なし\n/));
+  assert.ok(p.match(/そのまま書いてください。\n {3}なし\n8\. /));
 });
 
 const stop = (r, code, reason) => {

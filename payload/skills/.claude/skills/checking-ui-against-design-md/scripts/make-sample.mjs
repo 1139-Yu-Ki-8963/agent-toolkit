@@ -48,7 +48,7 @@ try {
   const input = {
     調べ直しか: '最初の照合', 結果のフォルダ: results.split(path.sep).join('/'), 書く先のフォルダ: results.split(path.sep).join('/'), プロジェクトのフォルダ: proj.split(path.sep).join('/'),
     'DESIGN.md のパス': path.join(proj, 'DESIGN.md').split(path.sep).join('/'), 'DESIGN.md の版': crypto.createHash('sha256').update(DESIGN).digest('hex'), 調べる範囲: 'src/pages/login.tsx', 入口のファイルか: '入口のファイルでない',
-    '画面の URL の一覧': [], 終わり方: '報告まで', 直した画面のファイルの一覧: [], 調べ直しの回: null,
+    '画面のパスの一覧': [], 終わり方: '報告まで', 直した画面のファイルの一覧: [], 調べ直しの回: null,
   };
   fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(input));
   fs.writeFileSync(path.join(tmp, '画面のファイルと当てる節の組.json'), JSON.stringify([{ file: path.join(proj, 'src', 'pages', 'login.tsx'), sections: ['Colors'] }]));

@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "画面の権限の形",
+  "description": "画面の権限.json の形。画面のパスごとに、その画面を開ける権限のグループと、根拠の行を持つ。決まらない画面は、決まらない画面に書く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "判定した画面",
+    "決まらない画面"
+  ],
+  "properties": {
+    "判定した画面": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面のパス",
+          "権限のグループ",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "画面のパス": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^/"
+          },
+          "権限のグループ": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "決まらない画面": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面のパス",
+          "理由"
+        ],
+        "properties": {
+          "画面のパス": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^/"
+          },
+          "理由": {
+            "enum": [
+              "候補の行が 0 件",
+              "候補の行が権限のグループを書いていない",
+              "候補の行どうしが食い違う"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

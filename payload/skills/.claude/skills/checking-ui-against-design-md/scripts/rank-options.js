@@ -5,8 +5,8 @@
 // 書くもの: <勧める案の JSON>(指摘ごとの number、recommended、options)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めない
 const fs = require("fs");
-// 画面で測った比と同じ式で案の比を出すため、measure-screen.js の比の式を使う。
-const { contrastRatio } = require("./measure-screen.js");
+// 画面で測った比と同じ式で案の比を出すため、contrast-ratio.js の比の式を使う。
+const { contrastRatio } = require("./contrast-ratio.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/rank-options.js があるかを確かめてから、もう一度依頼する。`); };
 
@@ -165,7 +165,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--out") a.out = argv[++i];
     else throw new Error(`知らない引数: ${argv[i]}`);
   }
-  // 測った値は画面の URL がないときにはないので、--measured は求めない。
+  // 測った値は画面のパスがないときにはないので、--measured は求めない。
   if (!a.findings || !a.design || !a.cssVars || !a.out) throw new Error("--findings、--design、--css-vars、--out が要る");
   return a;
 }

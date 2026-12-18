@@ -86,5 +86,20 @@ const BEFORE = path.join(D, "直す前の文.json");
 const IJ = path.join(D, "追加する指摘.json");
 fs.writeFileSync(IJ, JSON.stringify(toSarif([item(1, "直す"), item(2, "直す", { kind: "insert", fix_before: "" }), item(3, "直す", { fix_before: "" }), item(4, "直す")])));
 t("直す前の文.json に、直す番号の行と直す前の文を書き、insert と空の直す前の文を入れない", [IJ, "全部直して"], 0, () => JSON.stringify(JSON.parse(fs.readFileSync(BEFORE, "utf8"))) === JSON.stringify({ 1: { line: 1, before: "q1" }, 4: { line: 4, before: "q4" } }));
+{
+  // 変更の組: 選んだ案の、2 件目からの変更(changes)と、直したあとの見た目(looks)を、直す番号ごとに渡す。選んだ案がないときは、勧める案、なければ案 1。
+  const ch = (file, before, after) => ({ file, before, occurrence: 1, after });
+  const CJ = path.join(D, "変更の組の指摘.json");
+  fs.writeFileSync(CJ, JSON.stringify(toSarif([
+    item(1, "直す", { fix_after: "", after_look: "見出しの文字は中央寄せのまま", other_changes: [[ch("index.html", "<h1>", '<h1 class="x-center">')]] }),
+    item(2, "直す", { fix_after: ["a", "b"], decision_needed: true, recommended: 2, after_look: ["見た目 1", "見た目 2"], other_changes: [[], [ch("style.css", "x", "y")]] }),
+    item(3, "直す"),
+  ])));
+  t("案が 1 つの指摘の changes と looks を、番号ごとに渡し、変更を持たない指摘は changes に入れない", [CJ, "1、3 を直して"], 0, (o) => { const v = JSON.parse(o); return JSON.stringify(v.changes) === JSON.stringify({ 1: [ch("index.html", "<h1>", '<h1 class="x-center">')] }) && JSON.stringify(v.looks) === JSON.stringify({ 1: "見出しの文字は中央寄せのまま" }); });
+  t("案を選んだ決めてもらう指摘は、選んだ案の changes と looks を渡す(案 1 は変更なし、案 2 は変更あり)", [CJ, "2 は案 2"], 0, (o) => { const v = JSON.parse(o); return JSON.stringify(v.changes) === JSON.stringify({ 2: [ch("style.css", "x", "y")] }) && v.looks[2] === "見た目 2"; });
+  t("案を選んだ案 1 の指摘は、changes を持たず、案 1 の looks を渡す", [CJ, "2 は案 1"], 0, (o) => { const v = JSON.parse(o); return v.changes === undefined && v.looks[2] === "見た目 1"; });
+  t("案を選んでいない決めてもらう指摘は、勧める案(案 2)の changes と looks を渡す", [CJ, "2 を直して"], 0, (o) => { const v = JSON.parse(o); return v.changes[2][0].file === "style.css" && v.looks[2] === "見た目 2"; });
+  t("選んだ指摘の中身.json の旧欄が、案ごとの other_changes と after_look を持つ", [CJ, "全部直して"], 0, () => { const c = JSON.parse(fs.readFileSync(path.join(D, "選んだ指摘の中身.json"), "utf8")); const one = c.find((x) => x.number === 1); return one.after_look === "見出しの文字は中央寄せのまま" && one.other_changes[0][0].before === "<h1>" && one.fix_after === ""; });
+}
 console.log(`合格 ${pass} 件、不合格 ${fail} 件`);
 process.exit(fail ? 1 : 0);

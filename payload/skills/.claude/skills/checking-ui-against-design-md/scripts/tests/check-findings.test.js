@@ -107,4 +107,41 @@ t("--root で、相対パスの file をプロジェクトのフォルダから�
   t("推し量ったファイルの画面の指摘は、line がずれても見ない", run(["--root", D, w("q4.json", [{ ...screen, file: src, file_guessed: true, line: 4, quote: "color: red;", fix_before: "color: red;" }])]).status === 0);
   t("--root がないときは、引用の行を見ない", run([w("q5.json", [{ ...q, line: 4 }])]).status === 0);
 }
+{
+  // 返り値は、挙げた行ごとの判定(「当たる」「当たらない」「決まらない」)と、挙げた行のほかの指摘を持つオブジェクトで、挙げた行のすべてに判定があるかを --bundles で確かめる。
+  const src = path.join(D, "j", "page.css");
+  fs.mkdirSync(path.dirname(src), { recursive: true });
+  fs.writeFileSync(src, ["a {", "  text-align: center;", "  margin: 0;", "  color: red;", "}"].join("\n"));
+  const rel = "j/page.css";
+  const hits = [{ rule_id: "Colors-01", file: rel, line: 2, text: "text-align: center;" }, { rule_id: "Colors-01", file: rel, line: 3, text: "margin: 0;" }, { rule_id: "Layout-01", file: rel, line: 3, text: "margin: 0;" }];
+  const bundles = w("bundles.json", [{ number: 1, code_rules: ["Colors-01"], screen_rules: "なし", files: [{ file: rel, sections: ["Colors"] }], hits }, { number: 2, code_rules: [], screen_rules: "なし", files: [{ file: "x.css", sections: [] }], hits: [] }]);
+  const finding = { ...code, rule_id: "Colors-01", file: rel, line: 2, quote: "text-align: center;", fix_before: "text-align: center;", fix_after: "", occurrence: 1, kind: "replace", after_look: "見出しの文字は中央寄せのまま", other_changes: [[{ file: rel, before: "margin: 0;", occurrence: 1, after: "margin: 0 auto;" }]] };
+  const answers = [
+    { rule_id: "Colors-01", file: rel, line: 2, verdict: "当たる", reason: "CSS の寄せの指定で、見出しの HTML にクラスで書くほうへ移す。", finding },
+    { rule_id: "Colors-01", file: rel, line: 3, verdict: "当たらない", reason: "決まりの対象の外の余白の指定。" },
+    { rule_id: "Layout-01", file: rel, line: 3, verdict: "決まらない", reason: "規則の文だけでは決まらない。" },
+  ];
+  const good = { 判定: answers, 指摘: [] };
+  const args = (name, body, extra = []) => ["--root", D, "--bundles", bundles, ...extra, w(name, body)];
+  t("挙げた行のすべてに判定があり、前の文を消すだけの直し(fix_after が空)と、変更の組の 2 件目からの変更を持つ返り値は終了コード 0", run(args("1-1.json", good)).status === 0);
+  const lost = run(args("1-2.json", { 判定: answers.slice(0, 2), 指摘: [] }));
+  t("挙げた行の 1 件に答えがないと終了コード 1 で、答えがない行(規則の番号とファイルと行)を出す", lost.status === 1 && lost.stdout.includes("3 件のうち 1 件に答えがない") && lost.stdout.includes("Layout-01 j/page.css:3"));
+  t("答えが 1 件もない返り値(判定が空)は終了コード 1", run(args("1-21.json", { 判定: [], 指摘: [] })).status === 1);
+  t("挙げた行にない行に答えると終了コード 1", run(args("1-22.json", { 判定: [...answers, { rule_id: "Colors-01", file: rel, line: 4, verdict: "当たらない", reason: "対象の外。" }], 指摘: [] })).stdout.includes("挙げた行にない"));
+  t("挙げた行があるのに、指摘だけの配列(判定を持たない前の形)だと終了コード 1", run(args("1-23.json", [finding])).status === 1);
+  t("束に挙げた行がなければ、判定が空の返り値で終了コード 0(束 2)", run(args("2-1.json", { 判定: [], 指摘: [] })).status === 0);
+  t("「当たる」の判定が finding を持たないと終了コード 1", run(args("1-1e.json", { 判定: [{ ...answers[0], finding: undefined }, answers[1], answers[2]], 指摘: [] })).stdout.includes("finding(今の指摘の欄)がない"));
+  t("「当たらない」の判定が finding を持つと終了コード 1(指摘の欄を返すのは「当たる」のときだけ)", run(args("1-1f.json", { 判定: [answers[0], { ...answers[1], finding }, answers[2]], 指摘: [] })).stdout.includes("「当たる」でないのに finding がある"));
+  t("verdict が 3 つの答えのどれでもないと終了コード 1", run(args("1-1g.json", { 判定: [answers[0], { ...answers[1], verdict: "たぶん当たる" }, answers[2]], 指摘: [] })).stdout.includes("verdict が"));
+  t("理由が空の判定は終了コード 1", run(args("1-1h.json", { 判定: [answers[0], { ...answers[1], reason: " " }, answers[2]], 指摘: [] })).stdout.includes("reason が"));
+  const noLook = { ...finding }; delete noLook.after_look;
+  t("判定を持つ返り値の指摘が after_look(直したあとの見た目)を持たないと終了コード 1", run(args("1-1i.json", { 判定: [{ ...answers[0], finding: noLook }, answers[1], answers[2]], 指摘: [] })).stdout.includes("after_look"));
+  t("変更の組の 2 件目からの変更の before がファイルにないと終了コード 1", run(args("1-1j.json", { 判定: [{ ...answers[0], finding: { ...finding, other_changes: [[{ file: rel, before: "padding: 9px;", occurrence: 1, after: "" }]] } }, answers[1], answers[2]], 指摘: [] })).stdout.includes("other_changes の変更の before"));
+  t("変更の組の 2 件目からの変更の file がないと終了コード 1", run(args("1-1k.json", { 判定: [{ ...answers[0], finding: { ...finding, other_changes: [[{ file: "j/none.html", before: "x", occurrence: 1, after: "y" }]] } }, answers[1], answers[2]], 指摘: [] })).stdout.includes("j/none.html がない"));
+  t("other_changes が案の数と違う数の配列だと終了コード 1", run(args("1-1l.json", { 判定: [{ ...answers[0], finding: { ...finding, other_changes: [[], []] } }, answers[1], answers[2]], 指摘: [] })).stdout.includes("案の数と同じ数"));
+  t("挙げた行のほかに見つけた違反は、配列「指摘」に書いてよい", run(args("1-1m.json", { 判定: answers, 指摘: [{ ...code, rule_id: "Colors-01", file: rel, line: 4, quote: "color: red;", fix_before: "color: red;", fix_after: "color: var(--x);", after_look: "文字の色は変わらない" }] })).status === 0);
+  t("前の文のない insert の直しの fix_after が空だと終了コード 1", run(["--root", D, w("ins.json", [{ ...code, kind: "insert", file: rel, fix_before: "", insert_after: "a {", fix_after: "", after_look: "x" }])]).status === 1);
+  t("前の文を消す replace の直しは、fix_after が空の文字列でも終了コード 0(指摘だけの配列の形でも)", run(["--root", D, w("del.json", [{ ...code, file: rel, line: 4, quote: "color: red;", fix_before: "color: red;", fix_after: "" }])]).status === 0);
+  t("after_look が空の文だと終了コード 1", run(["--root", D, w("lk.json", [{ ...code, file: rel, line: 4, quote: "color: red;", fix_before: "color: red;", after_look: " " }])]).stdout.includes("after_look が"));
+}
 process.exit(failed);

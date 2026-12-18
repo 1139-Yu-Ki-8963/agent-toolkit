@@ -25,7 +25,7 @@ const readJson = (file, step, optional = false) => {
 
 // 一覧の SARIF を組み立てる。env は、読んだ入力
 export function buildSarif(env) {
-  const { input, compared, pairs, design, dropped, measured } = env;
+  const { input, compared, pairs, design, dropped, measured, undecided = [] } = env;
   const root = input.プロジェクトのフォルダ;
   const recheck = input.調べ直しか === '調べ直し';
   const rel = (p) => relUri(p, root);
@@ -42,7 +42,7 @@ export function buildSarif(env) {
     'DESIGN.md の版': input['DESIGN.md の版'],
     範囲: input.調べる範囲,
     入口のファイルか: input.入口のファイルか === '入口のファイル',
-    画面: input['画面の URL の一覧'] ?? [],
+    画面: input['画面のパスの一覧'] ?? [],
     照合した画面のファイル: checked,
     ...(recheck ? { 直した画面のファイル: (input.直した画面のファイルの一覧 ?? []).map(rel), 前の回の一覧: input['前の回の一覧の json'] } : {}),
     ...(recheck && input['前の回の DESIGN.md の版'] ? { '前の回の DESIGN.md の版': input['前の回の DESIGN.md の版'] } : {}),
@@ -51,6 +51,8 @@ export function buildSarif(env) {
     直し方の案を出せなかった箇所: dropped.map((d) => ({
       ruleId: d.rule_id, ...(d.file ? { file: d.file } : {}), ...(Number.isInteger(d.line) && d.line >= 1 ? { line: d.line } : {}), problem: d.problem, undefined_vars: d.undefined_vars ?? [],
     })),
+    // 「決まらない」と答えられ、「当たる」と答えた照合者がいない行は、人が確かめるため、一覧に残す(1 件もないときは欄を持たない)。
+    ...(undecided.length > 0 ? { 決まらなかった箇所: undecided.map((u) => ({ ruleId: u.rule_id, file: u.file, line: u.line, reason: u.reason })) } : {}),
     'DESIGN.md の形に合わない点': design.mismatches ?? [],
     当たらなくなった直さない記録: compared.当たらなくなった直さない記録,
   };
@@ -77,6 +79,7 @@ export function main(argv) {
       pairs: readJson(path.join(tmp, '画面のファイルと当てる節の組.json'), 'step 5-2'),
       design: readJson(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'step 4-2'),
       dropped: readJson(path.join(tmp, '外した指摘.json'), 'step 6-7'),
+      undecided: readJson(path.join(tmp, '決まらなかった箇所.json'), 'step 6-7', true) ?? [],
       measured: readJson(path.join(tmp, '測った値.json'), 'step 6-1', true) ?? [],
     };
     const recheck = input.調べ直しか === '調べ直し';

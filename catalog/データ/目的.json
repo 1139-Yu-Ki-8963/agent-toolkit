@@ -45,6 +45,7 @@
               "folder": "skills",
               "flow": [
                 "reporting-repository-design-inventory",
+                "reporting-measured-screen-appearance",
                 "generating-design-decision-record",
                 "generating-design-md-and-system-html",
                 "checking-ui-against-design-md",

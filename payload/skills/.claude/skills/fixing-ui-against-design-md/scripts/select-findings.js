@@ -2,7 +2,7 @@
 // 目的: 返事の文か、直す指摘の選択のファイル(承認の配列を持つ JSON)から、直す番号、選んだ案の番号、直さない番号と理由を取り出し、「勧める案で」の返事のときは一覧の JSON の勧める案を選んだ案に入れ、直す対象の SARIF の指摘の一覧から番号の指摘を抜き出して重さの重い順に並べ、選んだ指摘の中身と直す前の文を書く(step 3-1)
 // 引数: "<直す対象の json のパス>" "<返事のファイルのパス>" "<選んだ指摘の JSON のパス>"。返事のファイルが「承認」の配列を持つ JSON なら、選択のファイルとして読み(一覧の版が今の一覧と合う最後の承認を使い、合う承認がなければ終了コード 1)、承認の fix(番号と案)と skip を使い、「勧める案で」が true なら一覧の JSON の勧める案を選んだ案にする。返事が文で、直す対象の json と同じフォルダの 照合の記録/確定した入力.json の終わり方が「修正まで」なら、終了コード 1 にする。返事の文は、「全部直して」、「1、3 を直して。9 は案 2」、「4 は直さない(理由)」、「決めてもらう指摘は、勧める案で」、「決めてもらう指摘は、案 2 で」の形と、その組み合わせを読む。全角の数字と括弧と読点「,」は、半角と同じに読む
 // 読むもの: <直す対象の json のパス>、<返事のファイルのパス>、返事が文のときの、直す対象の json と同じフォルダの 照合の記録/確定した入力.json、直す対象の json の結果ごとの 勧める案
-// 書くもの: <選んだ指摘の JSON のパス>と、同じフォルダの 選んだ指摘の中身.json(直す番号と直さない番号の指摘の旧欄の配列。直す番号を先に、直さない番号を後に並べる)と、同じフォルダの 直す前の文.json(JSON は {"<番号>": {"line", "before"(指摘の fix_before)}}。kind が insert の指摘と、fix_before が空の指摘は入れない)(どれも終了コード 0 のときだけ)。標準出力にも同じ 1 行の JSON を出す。JSON は {"fix": 重さが「直す」の番号を先に、同じ重さの中を番号の小さい順に並べた直す番号の配列, "skip": [{"number", "reason"(返事の括弧の中の理由。ないときは空の文字列)}], "plans": {"<直す番号>": <選んだ案の番号>}} と、「勧める案で」の返事のときだけ "no_recommended"(一覧の JSON に勧める案がないか、勧める案が案の数の範囲の外で、案 1 にした番号の配列)を持つ。終了コード 1 のときは、標準出力に「一覧にない番号: 」か「読み取れない返事: 」の行。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <選んだ指摘の JSON のパス>と、同じフォルダの 選んだ指摘の中身.json(直す番号と直さない番号の指摘の旧欄の配列。直す番号を先に、直さない番号を後に並べる)と、同じフォルダの 直す前の文.json(JSON は {"<番号>": {"line", "before"(指摘の fix_before)}}。kind が insert の指摘と、fix_before が空の指摘は入れない)(どれも終了コード 0 のときだけ)。標準出力にも同じ 1 行の JSON を出す。JSON は {"fix": 重さが「直す」の番号を先に、同じ重さの中を番号の小さい順に並べた直す番号の配列, "skip": [{"number", "reason"(返事の括弧の中の理由。ないときは空の文字列)}], "plans": {"<直す番号>": <選んだ案の番号>}} と、選んだ案が 2 件目からの変更を持つ番号だけの "changes"({"<番号>": [{"file", "before", "occurrence", "after"}]}。選んだ案がないときは勧める案、なければ案 1)と、直したあとの見た目を持つ番号の "looks"({"<番号>": "<直したあとの見た目の 1 文>"})と、「勧める案で」の返事のときだけ "no_recommended"(一覧の JSON に勧める案がないか、勧める案が案の数の範囲の外で、案 1 にした番号の配列)を持つ。終了コード 1 のときは、標準出力に「一覧にない番号: 」か「読み取れない返事: 」の行。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。1 は一覧にない番号か読み取れない返事がある。2 は引数か json か返事のファイルの誤り
 // ファイルを読み書きする関数とパスの関数を読み込み、直す対象の json と返事を読み、選んだ指摘を書く
 const fs = require("fs");
@@ -103,6 +103,18 @@ if (useRec) out.no_recommended = noRec.sort((a, b) => a - b);
 // 行の範囲が 2 行以上の指摘は、範囲の中に同じ文が残らないかを check-fix-plan.mjs が確かめるので、範囲と直す前の文を渡す
 const places = Object.fromEntries(out.fix.map((n) => byNumber.get(n)).filter((e) => e && e.line_end > e.line && typeof e.fix_before === "string" && e.fix_before.trim() !== "").map((e) => [e.number, { line: e.line, line_end: e.line_end, before: e.fix_before }]));
 if (Object.keys(places).length) out.places = places;
+// 変更の組のすべてを 1 つの直しとして書くため、選んだ案の、2 件目からの変更(changes)と、直したあとの見た目(looks)を、直す番号ごとに渡す。選んだ案がない決めてもらう指摘は、勧める案、なければ案 1 とする(step 3-2 の決まりと同じ)。
+const chosenIndex = (n) => { const e = byNumber.get(n); if (!e || !Array.isArray(e.fix_after)) return 0; const k = plans[n] !== undefined ? plans[n] : (rec[n] >= 1 && rec[n] <= e.fix_after.length ? rec[n] : 1); return k - 1; };
+const changes = {}, looks = {};
+for (const n of out.fix) {
+  const e = byNumber.get(n), k = chosenIndex(n);
+  const group = Array.isArray(e.other_changes) && Array.isArray(e.other_changes[k]) ? e.other_changes[k] : [];
+  if (group.length) changes[n] = group.map((c) => ({ file: c.file, before: c.before, occurrence: c.occurrence ?? 1, after: c.after }));
+  const look = Array.isArray(e.after_look) ? e.after_look[k] : e.after_look;
+  if (typeof look === "string" && look !== "") looks[n] = look;
+}
+if (Object.keys(changes).length) out.changes = changes;
+if (Object.keys(looks).length) out.looks = looks;
 // 親と結果を確かめるスクリプトが結果を JSON として読めるように、選んだ指摘の JSON のファイルに書き、標準出力にも 1 行で出す
 try { fs.writeFileSync(outPath, JSON.stringify(out) + "\n"); } catch { console.error(`選んだ指摘の JSON を書けない: ${outPath}\n理由: ${outPath} に書けない。\nユーザーが次にすること: 一時フォルダに書けるかを確かめてから、もう一度返事をする。`); process.exit(2); }
 // check-fix-plan.mjs が、まとめた直しの前の文を比べられるように、直す番号の指摘の行と直す前の文を、選んだ指摘の JSON と同じフォルダの 直す前の文.json に書く。kind が insert の指摘と、直す前の文が空の指摘は入れない

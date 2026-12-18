@@ -37,24 +37,6 @@ try {
     '| 一覧 | ファイル | `<出力先>/一覧.md`(列「A \\| B」を持つ) | いいえ |', '',
   ].join('\n'));
   assert.equal(run(piped, work, '出力先=out').status, 1, '見分け方に \\| を含む行で、ファイルがないときは 1');
-  // このスキルの SKILL.md の表で、.gitignore は通り、表にないファイルは止まる。
-  const realSkill = path.join(path.dirname(script), '..', 'SKILL.md');
-  const project = path.join(tmp, 'project');
-  const results = path.join(tmp, 'real');
-  fs.mkdirSync(project);
-  fs.mkdirSync(results);
-  fs.writeFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), 'x\n');
-  for (const f of ['.gitignore', '決定の選択.html', '決定の選択.json', '承認の記録.json']) fs.writeFileSync(path.join(results, f), 'x\n');
-  const tools = path.join(tmp, '.tools');
-  fs.mkdirSync(path.join(tools, 'node_modules'), { recursive: true });
-  for (const f of ['.gitignore', 'package.json', 'package-lock.json']) fs.writeFileSync(path.join(tools, f), 'x\n');
-  const runReal = () => run(realSkill, project, `結果のフォルダ=${results}`, `プロジェクトのフォルダ=${project}`, `ツールのフォルダのパス=${tools}`);
-  const ok = runReal();
-  assert.equal(ok.status, 0, ok.stderr);
-  fs.writeFileSync(path.join(results, 'メモ.md'), 'x\n');
-  const ng = runReal();
-  assert.equal(ng.status, 1, ng.stderr);
-  assert.match(ng.stderr, /メモ\.md が最終出力の表のどの行にも当たらない/);
   console.log('check-final-outputs.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -56,6 +56,10 @@ function toFinding(res, rules) {
     fix_reason: p.fix_reason,
     decision_needed: p.decision_needed === true,
     kind: p.kind,
+    // 変更の組の 2 件目からの変更(案ごとの配列の配列)と、案ごとの直したあとの見た目。ないときは、案の数だけ空の配列と、空の文字列の並びにする。
+    other_changes: Array.isArray(p.other_changes) ? p.other_changes : [],
+    after_look: p.after_look === undefined ? "" : p.after_look,
+    split: p["照合する人で分かれた"] ? true : false,
     insert_after: typeof p.insert_after === "string" ? p.insert_after : "",
     fingerprint: res.partialFingerprints ? res.partialFingerprints["fileQuote/v1"] : "",
     status: "",

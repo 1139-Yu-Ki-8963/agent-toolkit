@@ -1,0 +1,32 @@
+{
+  "title": "元の結果の指紋の形",
+  "description": "check-prerequisites.mjs が一時フォルダに書く、元の結果の JSON と HTML の sha256",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "json",
+    "html",
+    "フォルダ"
+  ],
+  "properties": {
+    "json": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "html": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "フォルダ": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

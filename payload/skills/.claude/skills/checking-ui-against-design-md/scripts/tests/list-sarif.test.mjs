@@ -44,6 +44,23 @@ test('結果は、プロジェクトの下のファイルを相対パスと uriB
   assert.equal(noLine.locations[0].physicalLocation.region.snippet.text, 'color:  red;');
 });
 
+test('直したあとの見た目と、変更の組の 2 件目からの変更と、照合する人で分かれた理由は、結果の properties に書かれ、表示用の指摘に戻る', () => {
+  const ch = { file: 'src/b.css', before: '.t { text-align: center; }', after: '' };
+  const f = { ...code, fix_after: '', after_look: '見出しの文字は中央寄せのまま', other_changes: [[ch]], split: true, split_yes: '外れる。', split_no: '対象の外。' };
+  const r = resultFromFinding(f, '/p');
+  assert.equal(r.properties.fix_after, '');
+  assert.equal(r.properties.after_look, '見出しの文字は中央寄せのまま');
+  assert.deepEqual(r.properties.other_changes, [[{ file: 'src/b.css', before: '.t { text-align: center; }', occurrence: 1, after: '' }]]);
+  assert.deepEqual(r.properties['照合する人で分かれた'], { 当たる: '外れる。', 当たらない: '対象の外。' });
+  r.properties['前の回との比較'] = '新しく出た';
+  r.properties['直さない記録との照合'] = 'なし';
+  const [v] = listView({ runs: [{ tool: { driver: { rules: rulesOfFinding(code) } }, results: [r] }] });
+  assert.deepEqual([v.after_look, v.other_changes[0][0].file, v.split, v.split_yes, v.split_no], ['見出しの文字は中央寄せのまま', 'src/b.css', true, '外れる。', '対象の外。']);
+  // 持たない指摘は、これらの欄を結果に書かない。
+  const plain = resultFromFinding(code, '/p');
+  assert.deepEqual(['after_look', 'other_changes', '照合する人で分かれた'].filter((k) => k in plain.properties), []);
+});
+
 test('まとめた指摘から作った結果を、表示用の指摘に戻すと、ファイル、行、引用、案、規則の文が同じになる(kind が insert の引用は空に戻る)', () => {
   const r = resultFromFinding(code, '/p');
   r.properties['前の回との比較'] = '新しく出た';

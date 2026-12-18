@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
+// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て(画面の測定を持つ結果では、画面で測った値の候補と、部品の使いみちごとの画面に出た見た目の選びも持つ)、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文
 // 書くもの: なし
@@ -10,7 +10,8 @@ import path from 'node:path';
 import { buildName, parseDecisions } from './read-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
 import { SECTIONS } from './check-extracted-rules.mjs';
-import { buildFindings, candidateValue, FINDINGS_KEY, hasType, isDecided, isScaleDecided, order, pickScale, rankValues, reasonOfScale, reasonOfUsage, same, SCALES, USAGES, valuesOf } from './usage-table.mjs';
+import { buildFindings, candidateValue, FINDINGS_KEY, hasType, isDecided, isScaleDecided, order, pickScale, reasonOfScale, reasonOfUsage, same, SCALES, USAGES, valuesOf } from './usage-table.mjs';
+import { isMeasured, looksOf, rankValuesWithScreen, sourcesOf, valuesWithScreen } from './screen-values.mjs';
 
 const { quoteText } = ruleDocument;
 
@@ -80,6 +81,11 @@ export function applyPrevious(c, prev, version) {
   }
   const partKind = new Map([...kindsByGroup(prev).values()].flatMap((m) => [...m]));
   for (const g of c.parts) for (const v of g.variants) if (KINDS.includes(partKind.get(v.id))) g.kinds[v.id] = partKind.get(v.id);
+  // 画面に出た見た目は、使いみちごとに、前の選び(見た目の番号か、使わない)が今の候補にあるときだけ引き継ぐ。
+  for (const l of c.looks ?? []) {
+    const old = (prev['画面に出た見た目'] ?? []).find((e) => e['使いみち'] === l.use);
+    if (old && (old['見た目の番号'] === null || l.options.some((o) => o.id === old['見た目の番号']))) l.initial = old['見た目の番号'];
+  }
   if (prev['版'] === version) {
     for (const s of c.sentences) {
       const choice = CHOICE.get(prev['文']?.[s.key]);
@@ -110,15 +116,26 @@ export const candidateOf = (v, ids) => (Array.isArray(ids) ? v.candidates.find((
 const occurrence = (o) => (o ? { file: o['ファイル'], line: o['行'], quote: String(o['引用'] ?? '') } : null);
 
 const tokenEntry = (token, role, x, o) => ({ token, role, value: x.value, valueNumber: x.number, count: x.count, place: occurrence(o), property: o?.['プロパティ'] ?? '', selector: o?.['セレクタ'] ?? '' });
+// 画面の測定を持つ結果(補った版)の候補だけが、値の出どころの文字の並び(sources)を持つ。補った版でない結果の候補は、今までと同じ形のままにする。
+const withSources = (inventory, candidate, xs) => (isMeasured(inventory) ? { ...candidate, sources: [...new Set(xs.flatMap(sourcesOf))] } : candidate);
 
 // 値の使いみち 1 件の選び。推奨は、調べるスキルの判定(usage-table.mjs の isDecided)と同じ決まり。推奨がないときの理由は、画面の見た目の現状調査結果の「値の使いみちごとの見つかり方」の、その使いみちの判定と見立てを写す(その項目がないときは、同じ決まりで作った見つかり方から作る)。
 function roleChoice(inventory, usage, findings) {
-  const ranked = rankValues(inventory, usage);
+  // 使われ方の場所の数には、画面で測った要素の数も入れる(画面の測定がない結果では、rankValues と同じ数)。
+  const ranked = rankValuesWithScreen(inventory, usage);
   const list = ranked.slice(0, MAX_CANDIDATES);
-  const candidates = list.map((c) => ({ id: c.x.number, ids: [c.x.number], hits: c.hits, tokens: [tokenEntry(usage['トークンの名前'], usage['名前'], c.x, c.first)] }));
+  const candidates = list.map((c) => withSources(inventory, { id: c.x.number, ids: [c.x.number], hits: c.hits, tokens: [tokenEntry(usage['トークンの名前'], usage['名前'], c.x, c.first)] }, [c.x]));
   const recommended = isDecided(ranked) ? candidates[0].id : null;
   const finding = findings.find((f) => f['値の使いみち']['トークンの名前'] === usage['トークンの名前']);
-  return { key: usage['トークンの名前'], description: usage['説明'], kind: usage['値の種類'], names: [usage['トークンの名前']], candidates, recommended, reason: recommended ? null : reasonOfUsage(usage, finding) };
+  return { key: usage['トークンの名前'], description: usage['説明'], kind: usage['値の種類'], names: [usage['トークンの名前']], candidates, recommended, reason: recommended ? null : reasonOfUsageMeasured(usage, finding, ranked) };
+}
+
+// 推奨なしの理由。調査の結果の見つかり方の判定が「画面で測った(…)」のときは、見立てがないので、画面で測った要素を入れた場所の数から書く。
+function reasonOfUsageMeasured(usage, finding, ranked) {
+  if (!String(finding?.['判定'] ?? '').startsWith('画面で測った')) return reasonOfUsage(usage, finding);
+  const top = ranked[0]?.hits ?? 0;
+  const head = top < 2 ? `この使いみちらしい使われ方(${usage['使われ方の呼び名']})が、画面で測った要素を入れても 2 か所未満` : `この使いみちらしい使われ方(${usage['使われ方の呼び名']})の場所の数が、画面で測った要素を入れても、1 番多い値と 2 番目の値で同じ`;
+  return `${head}。(調査の結果の「${FINDINGS_KEY}」の判定: ${finding['判定']})`;
 }
 
 // 段の選び。推奨は、値が段の名前の数だけそろい、すべての値が 2 か所以上にあるとき(usage-table.mjs の isScaleDecided)。
@@ -129,7 +146,9 @@ function scaleChoice(inventory, scale) {
   const tokens = full ? picked.map((x, i) => tokenEntry(`${scale['トークンの名前']}.${names[i]}`, `${scale['説明']} ${names[i]}`, x, x.occurrences[0])) : [];
   const ids = picked.map((x) => x.number);
   const recommended = isScaleDecided(scale, picked) ? ids.join('+') : null;
-  return { key: scale['トークンの名前'], description: scale['説明'], kind: scale['値の種類'], names: names.map((n) => `${scale['トークンの名前']}.${n}`), candidates: full ? [{ id: ids.join('+'), ids, tokens }] : [], recommended, reason: recommended ? null : reasonOfScale(scale, picked) };
+  const withScreen = isMeasured(inventory) ? valuesWithScreen(inventory, scale['値の種類']) : [];
+  const candidate = withSources(inventory, { id: ids.join('+'), ids, tokens }, picked.map((x) => withScreen.find((y) => same(y.value) === same(x.value)) ?? x));
+  return { key: scale['トークンの名前'], description: scale['説明'], kind: scale['値の種類'], names: names.map((n) => `${scale['トークンの名前']}.${n}`), candidates: full ? [candidate] : [], recommended, reason: recommended ? null : reasonOfScale(scale, picked) };
 }
 
 // 値の使いみちと段ごとの選び。前の決定の値の内容の番号が候補にあるときは、その候補を初めに選ぶ。前の決定の値の内容の番号が候補にないときは、初めは保留にし、その前の決定は決定の記録から外す(決定の記録の値の内容の番号は、今の画面の見た目の現状調査結果にある番号だけを指す)。前の決定がないときは、勧める候補を初めに選ぶ。
@@ -236,7 +255,16 @@ export function buildCandidates({ inventory, recordText, tmp }) {
     parts: decided.parts.filter((d) => !usedParts.has(d.id) && !drop.some((x) => x.id === d.id)).map((d) => `${d.id}: ${d.tag} ${d.builds.map((b) => b.build).join('、')}`),
   };
   const holds = (inventory['保留'] ?? []).map((h) => ({ kind: h['種類'], what: h['何が'], file: h['ファイル'], line: h['行'], why: h['なぜ'], give: h['人が渡すもの'] }));
-  return { values, parts, drop, notices, sentences, duplicates, conflicts, kept, holds };
+  const out = { values, parts, drop, notices, sentences, duplicates, conflicts, kept, holds };
+  // 画面の測定を持つ結果(補った版)だけが、部品の使いみちごとの「画面に出た見た目」の選びを持つ。前の決定の記録の見た目は、使いみちが同じで見た目の番号が候補にあるときだけ、初めの選択にする。
+  if (isMeasured(inventory)) {
+    const before = (() => { try { return JSON.parse(recordText ?? 'null')?.['画面に出た部品の見た目'] ?? []; } catch { return []; } })();
+    out.looks = looksOf(inventory).map((l) => {
+      const old = before.find((d) => d['使いみち'] === l.use);
+      return { ...l, initial: old && l.options.some((o) => o.id === old['見た目の番号']) ? old['見た目の番号'] : l.initial, from: old ? `決定の記録 ${old['決定の番号']}` : '画面の見た目の現状調査結果の回数' };
+    });
+  }
+  return out;
 }
 
 // 決まりの取り出しの結果の JSON の、候補の番号ごとの振り分け。
@@ -258,7 +286,7 @@ export function canonical(sel) {
     }
     return x;
   }
-  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'], conflicts: sel['食い違い'], targets: sel['決まりの対象'] }));
+  return JSON.stringify(sorted({ version: sel['版'], values: sel['値'], parts: sel['部品'], sentences: sel['文'], conflicts: sel['食い違い'], targets: sel['決まりの対象'], looks: sel['画面に出た見た目'] }));
 }
 
 // FNV-1a 32 ビット(16 進 8 桁)。ブラウザにも関数の文のまま埋める。
@@ -276,6 +304,7 @@ export function targetsOf(candidates, problems) {
     if ((m = p.match(/^(?:文|食い違う組 \d+ で採る文) (\d+:\d+)/))) return [`文「${text.get(m[1])}」`];
     if ((m = p.match(/^値 (\S+) の選び/)) || (m = p.match(/^(\S+) の値に/))) return [`値 ${m[1]}`];
     if ((m = p.match(/^(g-[0-9a-f]{16})/))) return [`部品のまとまり ${m[1]}`];
+    if ((m = p.match(/^画面に出た見た目 (\S+)/))) return [`画面に出た見た目 ${m[1]}`];
     if ((m = p.match(/^(食い違う組 \d+)/))) return [m[1]];
     return [];
   });
@@ -307,6 +336,14 @@ export function selectionProblems(candidates, sel) {
   // 決まりの対象は、決まりの対象が分からない文にだけ、人が書き入れる。
   const blank = new Set(candidates.sentences.filter((s) => !s.target).map((s) => s.key));
   for (const key of Object.keys(sel['決まりの対象'] ?? {})) if (!blank.has(key)) out.push(`決まりの対象 ${key} が、決まりの対象が分からない文の番号にない`);
+  // 画面に出た見た目は、候補の使いみちごとに、候補の見た目の番号か使わない(null)を 1 件ずつ選ぶ。
+  const looks = sel['画面に出た見た目'] ?? [];
+  for (const l of candidates.looks ?? []) {
+    const picked = looks.filter((e) => e['使いみち'] === l.use);
+    if (picked.length !== 1) out.push(`画面に出た見た目 ${l.use} の選びが、${picked.length} 件ある(1 件にする)`);
+    else if (picked[0]['見た目の番号'] !== null && !l.options.some((o) => o.id === picked[0]['見た目の番号'])) out.push(`画面に出た見た目 ${l.use} の選び ${picked[0]['見た目の番号']} が、見た目の番号の候補にない`);
+  }
+  for (const e of looks) if (!(candidates.looks ?? []).some((l) => l.use === e['使いみち'])) out.push(`画面に出た見た目 ${e['使いみち']} が、候補にない使いみち`);
   const rejected = rejectedOf(candidates, sel);
   for (const pair of candidates.conflicts ?? []) {
     const adopted = sel['食い違い']?.[pair.id];

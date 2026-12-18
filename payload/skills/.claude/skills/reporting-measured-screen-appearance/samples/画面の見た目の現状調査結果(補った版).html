@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の見た目の現状調査結果</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
+.wide{overflow-x:auto}
+.so-table{width:100%}
+.so-table th,.so-table td{vertical-align:top}
+.so-card{margin-bottom:var(--so-space-lg)}
+.more{margin-top:var(--so-space-xs)}
+.swatch{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
+.warning{border:1px solid var(--so-line);padding:var(--so-space-sm)}
+.usage{border-top:1px solid var(--so-line-row);padding-top:var(--so-space-md);margin-top:var(--so-space-md)}
+.usage h4{margin:0 0 var(--so-space-sm)}
+.decided{padding-left:var(--so-space-lg)}
+.shot{max-width:100%;border:1px solid var(--so-line)}
+dt{font-weight:var(--so-weight-h3)}
+dd{margin:0 0 var(--so-space-sm)}
+</style></head><body>
+<header class="so-card">
+<h1>画面の見た目の現状調査結果</h1>
+<p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
+<p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、決めるスキル(generating-design-decision-record)で人が決める。</p>
+<p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして拾い、そのほかの部品は、実行者が画面のファイルを読んで探した候補のうち、人が認めたものだけを入れる。</p>
+</header>
+<section class="so-card"><h2>調べた範囲</h2><dl><dt>プロジェクトのフォルダ</dt><dd>/sample/project</dd><dt>開始日時</dt><dd>2026-01-01T00:00</dd><dt>画面のファイルの数</dt><dd>1</dd><dt>部品の総数</dt><dd>0</dd><dt>文書の候補の総数</dt><dd>0</dd><dt>外したフォルダ</dt><dd>なし</dd><dt>画面のファイルだけ外したフォルダ</dt><dd>なし</dd></dl></section>
+<section class="so-card"><h2>画面を開いて測った画面</h2><div class="usage"><h4><code class="so-code">/orders/search</code></h4><dl><dt>開いた利用者</dt><dd>staff(権限のグループ 店員) <details class="more"><summary>詳しい記録</summary><code class="so-code">docs/auth.md:5 - 店員は、注文の検索(/orders/search)を開ける。</code></details></dd><dt>測った要素の数</dt><dd>5(幅 1280、高さ 800)</dd><dt>写真</dt><dd><img class="shot" alt="画面の写真/001-orders-search.png" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="></dd></dl></div></section>
+<section class="so-card"><h2>測れなかった画面</h2><div class="wide"><table class="so-table"><tr><th>画面のパス</th><th>理由</th><th>試した利用者</th></tr><tr><td><code class="so-code">/nobody/zone</code></td><td>どの利用者でも開けなかった(staff: 権限の誤りの画面が出た。manager: 権限の誤りの画面が出た)</td><td>staff、manager</td></tr></table></div></section>
+<section class="so-card"><h2>画面に出た部品</h2><h4>画面の題名(h1)</h4><div class="wide"><table class="so-table"><tr><th>タグとクラス</th><th>見た目</th><th>回数</th><th>画面のパス</th><th>決めている css</th></tr><tr><td><code class="so-code">h1</code></td><td>背景の色: rgba(0, 0, 0, 0) / 文字の色: #333333 / 書体: sans-serif / 文字の大きさ: 14px / 文字の太さ: 400 / 行の高さ: normal / 内側の余白: 0px 0px 0px 0px / 外側の余白: 0px 0px 0px 0px / 枠線: 0px none #333333 / 角の丸み: 0px</td><td>1</td><td>/orders/search</td><td>案件の css app/css/main.css</td></tr></table></div><h4>ボタン(button)</h4><div class="wide"><table class="so-table"><tr><th>タグとクラス</th><th>見た目</th><th>回数</th><th>画面のパス</th><th>決めている css</th></tr><tr><td><code class="so-code">button.btn.btn-primary</code></td><td>背景の色: #1a5fb4 / 文字の色: #ffffff / 書体: sans-serif / 文字の大きさ: 14px / 文字の太さ: 400 / 行の高さ: normal / 内側の余白: 8px 16px 8px 16px / 外側の余白: 0px 0px 0px 0px / 枠線: 0px none #333333 / 角の丸み: 4px</td><td>2</td><td>/orders/search</td><td>外の css /_lib/ui-kit.css、案件の css app/css/main.css</td></tr><tr><td><code class="so-code">x-button.primary</code></td><td>背景の色: #26a269 / 文字の色: #333333 / 書体: sans-serif / 文字の大きさ: 14px / 文字の太さ: 400 / 行の高さ: normal / 内側の余白: 0px 0px 0px 0px / 外側の余白: 0px 0px 0px 0px / 枠線: 0px none #333333 / 角の丸み: 8px</td><td>1</td><td>/orders/search</td><td>外の css /_lib/ui-kit.css、案件の css app/css/main.css</td></tr></table></div><h4>一覧の見出しのセル(th)</h4><div class="wide"><table class="so-table"><tr><th>タグとクラス</th><th>見た目</th><th>回数</th><th>画面のパス</th><th>決めている css</th></tr><tr><td><code class="so-code">th</code></td><td>背景の色: #f3f4f6 / 文字の色: #333333 / 書体: sans-serif / 文字の大きさ: 14px / 文字の太さ: 400 / 行の高さ: normal / 内側の余白: 8px 8px 8px 8px / 外側の余白: 0px 0px 0px 0px / 枠線: 0px none #333333 / 角の丸み: 0px</td><td>1</td><td>/orders/search</td><td>案件の css app/css/main.css</td></tr></table></div></section>
+<section class="so-card"><h2>値の使いみちごとの見つかり方</h2><p>値の使いみち(DESIGN.md のトークンごとの、値を何に使うか)ごとに、案件の中でその使いみちの値が決まっているかを出す。その使いみちらしい使われ方をしている場所が 2 か所以上の値があり、その数が 2 番目の値より多いときに「決まっている」とする。</p>
+<h3>案件の中で決まっていない(8 件)</h3>
+<div class="usage"><h4>本文の文字の色(本文のタグの文字の色) <code class="so-code">colors.text</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#333333"></span><code class="so-code">#333333</code> 1 か所(body)<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:3</code></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>案件の中の値が、1 つに決まらないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>画面の背景の色(ページ全体の背景の色) <code class="so-code">colors.surface</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>枠線の色(部品の枠線の色) <code class="so-code">colors.border</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>誤りを知らせる色(エラーの表示の色) <code class="so-code">colors.error</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>本文の書体(本文のタグの書体) <code class="so-code">typography.body-md.fontFamily</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>本文の文字の大きさ(本文のタグの文字の大きさ) <code class="so-code">typography.body-md.fontSize</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><code class="so-code">14px</code> 1 か所(body)<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:4</code></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>案件の中の値が、1 つに決まらないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>本文の行の高さ(本文のタグの行の高さ) <code class="so-code">typography.body-md.lineHeight</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>画面の題名の文字の太さ(h1 と題名のクラスの文字の太さ) <code class="so-code">typography.headline-lg.fontWeight</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div>
+<h3>画面で測って決まった(3 件)</h3>
+<div class="usage"><h4>主の色(ボタンの背景の色) <code class="so-code">colors.primary</code> <span class="so-tag so-tag-ok">画面で測った(外の css)</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#1a5fb4"></span><code class="so-code">#1a5fb4</code> 2 か所()<details class="more"><summary>詳しい記録</summary></details></li><li><span class="swatch" style="background-color:#26a269"></span><code class="so-code">#26a269</code> 1 か所()<details class="more"><summary>詳しい記録</summary></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd></dl></div><div class="usage"><h4>主の色の上の文字の色(ボタンの文字の色) <code class="so-code">colors.on-primary</code> <span class="so-tag so-tag-ok">画面で測った(外の css)</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#ffffff"></span><code class="so-code">#ffffff</code> 2 か所()<details class="more"><summary>詳しい記録</summary></details></li><li><span class="swatch" style="background-color:#333333"></span><code class="so-code">#333333</code> 1 か所()<details class="more"><summary>詳しい記録</summary></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd></dl></div><div class="usage"><h4>画面の題名の文字の大きさ(h1 と題名のクラスの文字の大きさ) <code class="so-code">typography.headline-lg.fontSize</code> <span class="so-tag so-tag-ok">画面で測った(案件の css)</span></h4><dl><dt>見つかった値</dt><dd><ul><li><code class="so-code">14px</code> 1 か所()<details class="more"><summary>詳しい記録</summary></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd></dl></div>
+<h3>案件の中で決まっている(0 件)</h3>
+<p>なし</p></section>
+<section class="so-card"><h2>値: 色(5 種類)</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td>V001</td><td><span class="swatch" style="background-color:#333333"></span><code class="so-code">#333333</code></td><td>#333333</td><td>4</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:3</code></details><details class="more"><summary>画面で測った 3 要素</summary><code class="so-code">/orders/search h1 color 案件の css app/css/main.css</code> <code class="so-code">/orders/search th color 案件の css app/css/main.css</code> <code class="so-code">/orders/search x-button.primary color 案件の css app/css/main.css</code></details></td></tr><tr><td>V003</td><td><span class="swatch" style="background-color:#1a5fb4"></span><code class="so-code">#1a5fb4</code></td><td>#1a5fb4</td><td>2</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 2 要素</summary><code class="so-code">/orders/search button.btn.btn-primary background-color 外の css /_lib/ui-kit.css</code></details></td></tr><tr><td>V004</td><td><span class="swatch" style="background-color:#ffffff"></span><code class="so-code">#ffffff</code></td><td>#ffffff</td><td>2</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 2 要素</summary><code class="so-code">/orders/search button.btn.btn-primary color 外の css /_lib/ui-kit.css</code></details></td></tr><tr><td>V005</td><td><span class="swatch" style="background-color:#26a269"></span><code class="so-code">#26a269</code></td><td>#26a269</td><td>1</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 1 要素</summary><code class="so-code">/orders/search x-button.primary background-color 外の css /_lib/ui-kit.css</code></details></td></tr><tr><td>V006</td><td><span class="swatch" style="background-color:#f3f4f6"></span><code class="so-code">#f3f4f6</code></td><td>#f3f4f6</td><td>1</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 1 要素</summary><code class="so-code">/orders/search th background-color 案件の css app/css/main.css</code></details></td></tr></table></div></section>
+<section class="so-card"><h2>値: 書体(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>値: 文字の大きさ(1 種類)</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td>V002</td><td><code class="so-code">14px</code></td><td>14px</td><td>6</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:4</code></details><details class="more"><summary>画面で測った 5 要素</summary><code class="so-code">/orders/search h1 font-size 案件の css app/css/main.css</code> <code class="so-code">/orders/search button.btn.btn-primary font-size 案件の css app/css/main.css</code> <code class="so-code">/orders/search th font-size 案件の css app/css/main.css</code> <code class="so-code">/orders/search x-button.primary font-size 案件の css app/css/main.css</code></details></td></tr></table></div></section>
+<section class="so-card"><h2>値: 文字の太さ(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>値: 行の高さ(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>値: 字間(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>値: 余白(2 種類)</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td>V007</td><td><code class="so-code">8px</code></td><td>8px</td><td>3</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 3 要素</summary><code class="so-code">/orders/search button.btn.btn-primary padding 外の css /_lib/ui-kit.css</code> <code class="so-code">/orders/search th padding 案件の css app/css/main.css</code></details></td></tr><tr><td>V008</td><td><code class="so-code">16px</code></td><td>16px</td><td>2</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 2 要素</summary><code class="so-code">/orders/search button.btn.btn-primary padding 外の css /_lib/ui-kit.css</code></details></td></tr></table></div></section>
+<section class="so-card"><h2>値: 角の丸み(2 種類)</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td>V009</td><td><code class="so-code">4px</code></td><td>4px</td><td>2</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 2 要素</summary><code class="so-code">/orders/search button.btn.btn-primary border-radius 外の css /_lib/ui-kit.css</code></details></td></tr><tr><td>V010</td><td><code class="so-code">8px</code></td><td>8px</td><td>1</td><td>0 件<details class="more"><summary>詳しい記録</summary></details><details class="more"><summary>画面で測った 1 要素</summary><code class="so-code">/orders/search x-button.primary border-radius 外の css /_lib/ui-kit.css</code></details></td></tr></table></div></section>
+<section class="so-card"><h2>値: 影(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>値: 動き(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>CSS の変数(0 件)</h2><p>なし</p></section>
+<section class="so-card"><h2>部品の仕組みのタグ(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>部品(0 種類)</h2><p>なし</p></section>
+<section class="so-card"><h2>部品のまとまり</h2><p>なし</p></section>
+<section class="so-card"><h2>クラスが重なる部品の組</h2><p>なし</p></section>
+<section class="so-card"><h2>クラス</h2><p>なし</p></section>
+<section class="so-card"><h2>外の読み込み</h2><p>なし</p></section>
+<section class="so-card"><h2>文書の候補</h2><p>なし</p></section>
+<section class="so-card"><h2>保留(0 件)</h2><p>なし</p></section>
+</body></html>

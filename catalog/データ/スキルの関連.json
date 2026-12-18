@@ -722,6 +722,30 @@
    "evidence": "reporting-repository-design-inventory/SKILL.md:34 「| 画面の見た目の現状調査結果の JSON | ファイル | `<結果のフォルダ>/画面の見た目の現状調査結果.json`」、generating-design-decision-record/SKILL.md:26 「| 画面の見た目の現状調査結果.json | 既存のファイル | 必須 |」"
   },
   {
+   "id": "R-115",
+   "from": "reporting-repository-design-inventory",
+   "output": "画面の見た目の現状調査結果の JSON",
+   "to": "reporting-measured-screen-appearance",
+   "input": "e2e/ と調べる skill の結果",
+   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/画面の見た目の現状調査結果.json",
+   "kind": "受け渡し",
+   "required": true,
+   "oneOf": null,
+   "evidence": "reporting-repository-design-inventory/SKILL.md:34 「| 画面の見た目の現状調査結果の JSON | ファイル | `<結果のフォルダ>/画面の見た目の現状調査結果.json`」、reporting-measured-screen-appearance/SKILL.md:31 「| e2e/ と調べる skill の結果 | 既存のファイル | 必須 |」"
+  },
+  {
+   "id": "R-116",
+   "from": "reporting-measured-screen-appearance",
+   "output": "補った画面の見た目の現状調査結果の JSON",
+   "to": "generating-design-decision-record",
+   "input": "画面の見た目の現状調査結果.json",
+   "path": "<プロジェクトのフォルダ>/design-inventory-results/<日時>/画面の見た目の現状調査結果.json",
+   "kind": "受け渡し",
+   "required": false,
+   "oneOf": null,
+   "evidence": "reporting-measured-screen-appearance/SKILL.md:40 「| 補った画面の見た目の現状調査結果の JSON | ファイル | `<結果のフォルダ>/画面の見た目の現状調査結果.json`」、generating-design-decision-record/SKILL.md:26 「| 画面の見た目の現状調査結果.json | 既存のファイル | 必須 |」"
+  },
+  {
    "id": "R-112",
    "from": "reporting-repository-design-inventory",
    "output": "画面の見た目の現状調査結果の JSON",

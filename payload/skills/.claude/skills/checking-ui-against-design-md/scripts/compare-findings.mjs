@@ -188,7 +188,7 @@ function main(argv) {
       findings, previous, records, fixedRecord, tmp, root,
       design: new Set(designRules.rules.map((r) => r.id)),
       checked: new Set(pairs.map((p) => relUri(p.file, root))),
-      urls: input['画面の URL の一覧'] ?? [],
+      urls: input['画面のパスの一覧'] ?? [],
       resultsDir: input.結果のフォルダ,
     };
     const out = compareRounds(env);

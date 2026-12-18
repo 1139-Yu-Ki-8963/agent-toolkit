@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-1、step 6-1 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にする。JSON として読めないときは、problems に挙げる
+// 目的: step 5-1、step 6-1 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」と、画面で測った見た目を使うと選んだ記録だけが持つ項目「画面に出た部品の見た目」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にする。JSON として読めないときは、problems に挙げる
 // 引数: "<決定の記録.json のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.json のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -40,7 +40,7 @@ export function migrateSelection(json) {
 // 決定の記録の JSON(読み込み済みの値)から、値の決定と部品の決定を読む。形は、書く前と読む前に形のファイルで確かめた JSON だけを渡す。前の版の記録の欄は、migrateRecord で読み替えてから読む。
 export function readDecisionItems(rawJson) {
   const json = migrateRecord(rawJson);
-  if (!isObject(json)) return { values: [], parts: [], problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
+  if (!isObject(json)) return { values: [], parts: [], looks: [], problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
   const values = (Array.isArray(json['値']) ? json['値'] : []).map((x) => ({ id: x['決定の番号'], role: x['値の使いみち'], token: x['トークンの名前'], value: x['値'], valueNumber: x['値の内容の番号'], evidence: evidenceOf(x['根拠']), count: x['使われた回数'], date: x['決めた日'] }));
   const parts = (Array.isArray(json['部品']) ? json['部品'] : []).map((x) => ({
     id: x['決定の番号'],
@@ -50,13 +50,17 @@ export function readDecisionItems(rawJson) {
     evidence: evidenceOf(x['根拠']),
     date: x['決めた日'],
   }));
-  return { values, parts, problems: [] };
+  // 画面で測った見た目の決定。画面で測った見た目を使うと選んだ記録だけが持つ。
+  const looks = (Array.isArray(json['画面に出た部品の見た目']) ? json['画面に出た部品の見た目'] : []).map((x) => ({
+    id: x['決定の番号'], use: x['使いみち'], std: x['標準のタグ'], tag: x['タグ'], classes: x['クラス'], attr: x['種類の属性'], build: x['作りの名前'], number: x['見た目の番号'], look: x['見た目'], count: x['回数'], screens: x['画面のパス'], css: (x['決めているcss'] ?? []).map((c) => ({ file: c['ファイル'], kind: c['種類'] })), date: x['決めた日'],
+  }));
+  return { values, parts, looks, problems: [] };
 }
 
 // 決定の記録の本文(JSON の文字列)から、値の決定と部品の決定を読む。JSON として読めないときは、problems に挙げる。
 export function parseDecisions(text) {
   let json;
-  try { json = JSON.parse(text); } catch (e) { return { values: [], parts: [], problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
+  try { json = JSON.parse(text); } catch (e) { return { values: [], parts: [], looks: [], problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
   return readDecisionItems(json);
 }
 

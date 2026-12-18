@@ -79,6 +79,16 @@ test("toFindings は、行が決まらない推し量ったファイルの指摘
   assert.equal(fs4[3].related_rules[0].rule_viewpoint, "Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする");
 });
 
+test("toFindings は、直したあとの見た目と変更の組の 2 件目からの変更と、照合する人で分かれた指摘を旧欄に写す", () => {
+  const ch = { file: "style.css", before: "x", occurrence: 1, after: "" };
+  const [a, b] = toFindings(toSarif([legacyItem(1, "直す", { fix_after: "", after_look: "見出しの文字は中央寄せのまま", other_changes: [[ch]], split: true }), legacyItem(2, "直す")]));
+  assert.equal(a.fix_after, "");
+  assert.equal(a.after_look, "見出しの文字は中央寄せのまま");
+  assert.deepEqual(a.other_changes, [[ch]]);
+  assert.equal(a.split, true);
+  assert.deepEqual([b.after_look, b.other_changes, b.split], ["", [], false]);
+});
+
 test("pickApproval は、一覧の版と一覧の名前が合う最後の承認を返し、合う承認がなければ null を返す", () => {
   const v = "a".repeat(64);
   const ap = (版, 一覧, n) => ({ 一覧, 一覧の版: 版, 承認した日: "2026-12-17", fix: [{ number: n }], skip: [] });

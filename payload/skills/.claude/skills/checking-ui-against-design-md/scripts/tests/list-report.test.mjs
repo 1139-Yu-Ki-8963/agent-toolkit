@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 import { renderHtml, buildModel, recommendReason, unverifiedRules } from '../list-report.mjs';
 import { listVersion } from '../list-sarif.mjs';
 import { run as checkShape } from '../check-shape.mjs';
-import { world, round, finding, checkAndWrite, renderAll } from './helper.mjs';
+import { world, round, run, finding, checkAndWrite, renderAll } from './helper.mjs';
 
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
@@ -143,12 +143,12 @@ test('勧める案の理由は、勧める案とほかの案の値が違う最�
   assert.match(recommendReason(rank(base, base, 1)), /^\(a\)、\(b\)、\(c\) で案の差がない/);
 });
 
-test('画面で確かめていない規則は、URL がないとき、開いたあとに出る部品、動き、色の比が決まらないときの理由を書く', () => {
+test('画面で確かめていない規則は、画面のパスがないとき、開いたあとに出る部品、動き、色の比が決まらないときの理由を書く', () => {
   const design = { rules: [{ id: 'Colors-01', section: 'Colors', where: '画面', text: '色', pass_example: '', fail_example: '' }, { id: 'Motion-01', section: 'Motion', where: 'コードと画面', text: '動き', pass_example: '', fail_example: '' }, { id: 'Layout-01', section: 'Layout', where: 'コードと画面', text: 'ホバーしたときの色', pass_example: '', fail_example: '' }] };
-  const none = unverifiedRules({ design, input: { '画面の URL の一覧': [] }, measured: [] });
+  const none = unverifiedRules({ design, input: { '画面のパスの一覧': [] }, measured: [] });
   assert.equal(none.length, 3);
-  assert.ok(none.every((t) => t.includes('画面の URL がない')));
-  const some = unverifiedRules({ design, input: { '画面の URL の一覧': ['http://localhost:3000'] }, measured: [] });
+  assert.ok(none.every((t) => t.includes('画面のパスがない')));
+  const some = unverifiedRules({ design, input: { '画面のパスの一覧': ['http://localhost:3000'] }, measured: [] });
   assert.ok(some.some((t) => t.startsWith('Motion-01: 動き')));
   assert.ok(some.some((t) => t.includes('開いたあとに出る部品')));
 });
@@ -173,4 +173,33 @@ test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらう�
   assert.match(html, /選べる指摘は 0 件です/);
   assert.equal(buildModel(r.tmp).list.length, 0);
   assert.equal(renderHtml(buildModel(r.tmp)).includes('<!doctype html>'), true);
+});
+
+test('照合する人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const r = round(w);
+  const abs = path.join(w.proj, 'a.css');
+  const f3 = finding(w, 'Colors-01', 3, { fix_after: '', after_look: '見出しの文字は中央寄せのまま', other_changes: [[{ file: 'b.css', before: 'y1: w1;', occurrence: 1, after: 'y1: w9;' }]] });
+  const hit = (line, verdict, reason, extra = {}) => ({ rule_id: 'Colors-01', file: abs, line, verdict, reason, ...extra });
+  const write = (who, judgments) => fs.writeFileSync(path.join(r.tmp, '照合', `1-${who}.json`), JSON.stringify({ 判定: judgments, 指摘: [] }));
+  write(1, [hit(3, '当たる', '色が違う。', { finding: f3 }), hit(7, '決まらない', '規則の文だけでは決まらない。')]);
+  write(2, [hit(3, '当たらない', '決まりの対象の外の行。'), hit(7, '当たらない', '対象の外。')]);
+  const m = run('merge-findings.js', '--design', w.design, '--root', w.proj, '--out', path.join(r.tmp, 'まとめた指摘.json'), '--dropped', path.join(r.tmp, '外した指摘.json'), '--undecided', path.join(r.tmp, '決まらなかった箇所.json'), path.join(r.tmp, '照合', '1-1.json'), path.join(r.tmp, '照合', '1-2.json'));
+  assert.equal(m.status, 0, m.stderr);
+  for (const s of ['compare-findings.mjs', 'write-list-json.mjs']) { const x = run(s, r.tmp); assert.equal(x.status, 0, x.stderr); }
+  const done = renderAll(w, r);
+  assert.equal(done.status, 0, done.stderr);
+  const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
+  assert.match(html, /照合する人で分かれた: 1 人は「当たる」\(色が違う。\)、もう 1 人は「当たらない」\(決まりの対象の外の行。\)/);
+  assert.doesNotMatch(html, /1 人だけが指摘/);
+  assert.match(html, /直したあとの見た目: 見出しの文字は中央寄せのまま/);
+  assert.match(html, /同じ直しで変えるほかの場所 1: <code class="so-code">b\.css<\/code> の直す前/);
+  assert.match(html, /<h2>決まらなかった箇所<\/h2>/);
+  assert.match(html, /Colors-01 .*a.css:7.* 規則の文だけでは決まらない。/);
+  // 選ぶ画面は、分かれた指摘を、ほかの指摘と同じに選べる(直す・直さないを選ぶ行を持つ)。
+  assert.match(html, /【照合する人で分かれた】1 人は「当たる」/);
+  const list = JSON.parse(fs.readFileSync(r.listFile, 'utf8')).runs[0];
+  assert.equal(list.results[0].properties['照合する人で分かれた'].当たらない, '決まりの対象の外の行。');
+  assert.equal(list.properties.決まらなかった箇所.length, 1);
+  assert.equal(list.results[0].properties.fix_after, '');
 });

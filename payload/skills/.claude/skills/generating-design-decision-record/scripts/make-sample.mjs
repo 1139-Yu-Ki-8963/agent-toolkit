@@ -42,8 +42,21 @@ export const partNumber = (tag, attr, classes) => `p-${hash16([norm(tag), norm(a
 export const groupNumber = (partNumbers) => `g-${hash16([...partNumbers].sort().join('\n'))}`;
 export const valueNumber = (kind, value) => `v-${hash16(`${norm(kind)}\n${norm(value)}`)}`;
 
-// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json は、形のファイルに合う形で、sha256 は書いたファイルから計算する。
-export function writeFixture(dir) {
+// 画面で測った見た目の見本(架空の値)。補った版の画面の測定の、画面に出た部品。ボタンは、案件の css で決まる見た目と、外の css で決まる独自のタグの見た目の 2 種類、画面の題名は 1 種類を持つ。
+const LOOK = (background, color, size, weight, line, padding, border, radius) => ({ 背景の色: background, 文字の色: color, 書体: 'Noto Sans JP', 文字の大きさ: size, 文字の太さ: weight, 行の高さ: line, 内側の余白: padding, 外側の余白: '0px 0px 0px 0px', 枠線: border, 角の丸み: radius });
+const EXTERNAL_CSS = 'http://127.0.0.1:41234/_lib/ui-kit.css';
+const MEASURED_COMPONENTS = [
+  { 使いみち: 'ボタン', 標準のタグ: 'button', 見た目の種類: [
+    { タグ: 'button', クラス: ['btn'], 種類の属性: null, 見た目: LOOK('#1a5fb4', '#ffffff', '14px', '400', '20px', '8px 16px 8px 16px', '1px solid #1a5fb4', '4px'), 回数: 12, 画面のパス: ['/app/orders', '/app/orders/edit'], 決めているcss: [{ ファイル: 'css/main.css', 種類: '案件の css' }] },
+    { タグ: 'x-widget', クラス: ['wide'], 種類の属性: 'submit', 見た目: LOOK('#0b6e4f', '#ffffff', '16px', '700', '24px', '12px 24px 12px 24px', '0px none #0b6e4f', '8px'), 回数: 3, 画面のパス: ['/app/orders'], 決めているcss: [{ ファイル: EXTERNAL_CSS, 種類: '外の css' }] },
+  ] },
+  { 使いみち: '画面の題名', 標準のタグ: 'h1', 見た目の種類: [
+    { タグ: 'h1', クラス: [], 種類の属性: null, 見た目: LOOK('#ffffff', '#1a1a1c', '24px', '700', '32px', '0px 0px 0px 0px', '0px none #1a1a1c', '0px'), 回数: 2, 画面のパス: ['/app/orders', '/app/orders/edit'], 決めているcss: [{ ファイル: EXTERNAL_CSS, 種類: '外の css' }] },
+  ] },
+];
+
+// 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json は、形のファイルに合う形で、sha256 は書いたファイルから計算する。measured が true のときは、画面を開いて測った値を足した補った版にする(値 #1A5FB4 は、ファイルと画面の両方で見つかり、値 #cc0000 は、外の css で決まる画面だけで見つかる)。
+export function writeFixture(dir, { measured = false } = {}) {
   const w = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
   w('src/order.html', SCREEN);
   w('css/main.css', CSS);
@@ -71,6 +84,22 @@ export function writeFixture(dir) {
   };
   // 値の使いみちごとの見つかり方は、調べるスキルと同じ計算(usage-table.mjs)で、この見本の値と部品から作る。
   inventory[FINDINGS_KEY] = buildFindings(inventory);
+  if (measured) {
+    const first = inventory.値.色.find((x) => x.値 === '#1A5FB4');
+    first.出どころ = ['ファイル', '画面で測った'];
+    first.画面で測った = [{ 画面のパス: '/app/orders', タグ: 'button', クラス: ['btn'], プロパティ: 'background-color', 当たった要素の数: 12, ファイル: 'css/main.css', 種類: '案件の css' }];
+    first.回数 += 12;
+    const error = { id: 'V099', 内容の番号: valueNumber('色', '#cc0000'), 値: '#cc0000', 書き方: 'hex', 回数: 3, 出現: [], 出どころ: ['画面で測った'], 画面で測った: [{ 画面のパス: '/app/orders', タグ: 'div', クラス: ['message', 'error'], プロパティ: 'color', 当たった要素の数: 3, ファイル: EXTERNAL_CSS, 種類: '外の css' }] };
+    inventory.値.色.push(error);
+    const found = inventory[FINDINGS_KEY].find((f) => f.値の使いみち.トークンの名前 === 'colors.error');
+    Object.assign(found, { 判定: '画面で測った(外の css)', 見つかった値: [{ 値: '#cc0000', 場所の数: 3, 場所: [], 出どころ: ['画面で測った'], 画面で測った: error.画面で測った.map(({ 画面のパス, タグ, クラス, 当たった要素の数, ファイル, 種類 }) => ({ 画面のパス, タグ, クラス, 当たった要素の数, ファイル, 種類 })) }], 見立て: null, 人にしてほしいこと: null });
+    inventory.画面の測定 = {
+      版: 'screenMeasure/v1', 元の結果のフォルダ: 'design-inventory-results/2026-01-10-0900', 日時: '2026-01-11T09:30:00',
+      測った画面: [{ 画面のパス: '/app/orders', 利用者: { 名前: 'staff', 権限のグループ: '店員', 根拠: null }, 最終のパス: '/app/orders', 幅: 1280, 高さ: 800, 測った要素の数: 214, 写真: '画面の写真/001-app-orders.png' }],
+      測れなかった画面: [{ 画面のパス: '/app/admin/users', 理由: 'どの利用者でも開けなかった(店員: 権限の誤りの画面)', 試した利用者: ['staff'] }],
+      画面に出た部品: MEASURED_COMPONENTS,
+    };
+  }
   w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
   return dir;
 }
@@ -83,6 +112,7 @@ export function proposedSelection(tmp) {
     版: sha64(buf),
     値: c.values.filter((v) => v.initial).flatMap((v) => v.candidates.find((x) => x.id === v.initial).ids.map((n) => ({ 値の使いみちのキー: v.key, 値の内容の番号: n }))),
     部品: c.parts.flatMap((g) => g.variants.map((v) => ({ まとまりの内容の番号: g.id, 部品の内容の番号: v.id, 区分: g.kinds[v.id] }))),
+    ...(c.looks ? { 画面に出た見た目: c.looks.map((l) => ({ 使いみち: l.use, 見た目の番号: l.initial })) } : {}),
     文: Object.fromEntries(c.sentences.map((s) => [s.key, s.initial ?? s.kind])),
     食い違い: Object.fromEntries((c.conflicts ?? []).map((p) => [p.id, p.initial ?? p.keys[0]])),
     決まりの対象: Object.fromEntries(c.sentences.filter((s) => !s.target && s.initialTarget).map((s) => [s.key, s.initialTarget])),
@@ -146,7 +176,7 @@ function main(argv) {
   const result = path.join(out, RESULT_REL);
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
   try {
-    writeFixture(out);
+    writeFixture(out, { measured: true });
     for (const name of ['button', 'color']) { fs.mkdirSync(path.join(out, 'docs'), { recursive: true }); fs.copyFileSync(path.join(SAMPLE, `${name}.md`), path.join(out, 'docs', `${name}.md`)); }
     fs.mkdirSync(result, { recursive: true });
     fs.writeFileSync(path.join(result, '.gitignore'), '*\n');

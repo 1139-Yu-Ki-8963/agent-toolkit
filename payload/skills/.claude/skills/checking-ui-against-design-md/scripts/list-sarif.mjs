@@ -85,6 +85,11 @@ export function resultFromFinding(f, root) {
     decision_needed: f.decision_needed === true,
     checked_by: Array.isArray(f.checked_by) && f.checked_by.length > 0 ? f.checked_by : ['code'],
   };
+  // 直したあとの見た目と、変更の組の 2 件目からの変更は、照合者が返したときだけ持つ。
+  if (f.after_look !== undefined) p.after_look = f.after_look;
+  if (Array.isArray(f.other_changes) && f.other_changes.some((g) => g.length > 0)) p.other_changes = f.other_changes.map((g) => g.map((c) => ({ file: c.file, before: c.before, occurrence: c.occurrence ?? 1, after: c.after })));
+  // 1 人だけが「当たる」とし、もう 1 人が「当たらない」とした指摘は、両方の理由を持つ。
+  if (f.split === true) p['照合する人で分かれた'] = { 当たる: f.split_yes, 当たらない: f.split_no };
   if (Array.isArray(f.same_place_numbers) && f.same_place_numbers.length > 0) p.same_place_numbers = f.same_place_numbers;
   if (Array.isArray(f.related_rules) && f.related_rules.length > 0) p.related_rules = [...new Set(f.related_rules.map((x) => x.rule_id))];
   if ('url' in f) {
@@ -171,6 +176,9 @@ export function findingView(res, rules, records = []) {
     note: disp.note,
   };
   if (p.勧める案 !== undefined) { f.recommended = p.勧める案; f.recommend_reason = p.勧める理由 ?? ''; }
+  if (p.after_look !== undefined) f.after_look = p.after_look;
+  if (p.other_changes) f.other_changes = p.other_changes;
+  if (p['照合する人で分かれた']) { f.split = true; f.split_yes = p['照合する人で分かれた'].当たる; f.split_no = p['照合する人で分かれた'].当たらない; }
   if (p.same_place_numbers) f.same_place_numbers = p.same_place_numbers;
   if (p.related_rules) f.related_rules = p.related_rules.map((id) => ({ rule_id: id, rule_line: rule(id).line, rule_viewpoint: `${id}: ${rule(id).text}`, rule_quote: rule(id).text, weight: rule(id).weight }));
   if (p.画面) {

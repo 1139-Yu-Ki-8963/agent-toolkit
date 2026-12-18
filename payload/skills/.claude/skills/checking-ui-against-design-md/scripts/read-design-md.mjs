@@ -2,7 +2,7 @@
 // 目的: step 4-2 で、DESIGN.md の規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter のトークンの値と、DESIGN.md の形に合わない点を読み、JSON に書く。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは中止する
 // 引数: "<DESIGN.md のパス>" "<書く JSON のパス>"
 // 読むもの: <DESIGN.md のパス>
-// 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example"}], "tokens": {"colors", "typography", "rounded", "spacing", "components", "motion"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example", "scope"(行「決まりの対象」の値。行がないときは「なし」)}], "tokens": {"colors", "typography", "rounded", "spacing", "components", "motion"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は DESIGN.md の形と違うので中止した(中止の 4 つの条件と、front matter に読めない行があるとき)。2 は呼び出しの誤りか、DESIGN.md を読めないか、JSON を書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,8 @@ export const TOKEN_KEYS = ['colors', 'typography', 'rounded', 'spacing', 'compon
 export const TYPO_PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing'];
 // 規則の塊が持つ 5 つの行の頭の語。
 export const BLOCK_ROWS = ['出典', '重さ', '確かめる場所', '合格の例', '違反の例'];
+// 規則の塊が、あるときだけ持つ行の頭の語。持たない規則は、形に合わない点にしない。
+export const OPTIONAL_ROWS = ['決まりの対象'];
 const NONE = 'なし';
 const DELETED = '(消した規則)';
 
@@ -205,7 +207,7 @@ export function readDesign(text) {
       // 消した規則の番号は、今の DESIGN.md にない番号として扱うため、規則の一覧に入れない。
       if (ruleText === DELETED) { current = null; continue; }
       // 合格の例と違反の例の行がないときの値は、元の step 4-2 の文が決めていないので、このスクリプトが「なし」と決める。
-      current = { id, section, section_title: sectionTitle, line: i + 1, text: ruleText, weight: '直す', where: 'コードと画面', pass_example: NONE, fail_example: NONE, rows: new Set() };
+      current = { id, section, section_title: sectionTitle, line: i + 1, text: ruleText, weight: '直す', where: 'コードと画面', pass_example: NONE, fail_example: NONE, scope: NONE, rows: new Set() };
       rules.push(current);
       continue;
     }
@@ -215,7 +217,7 @@ export function readDesign(text) {
     // 規則の塊の行は「- <頭の語>: <値>」の形なので、頭の語で行の種類を見分ける。
     // 塊の行は、字下げしていても読む。
     const row = line.trim().match(/^-\s*([^:]+?)\s*:\s*(.*)$/);
-    if (!row || !BLOCK_ROWS.includes(row[1])) continue;
+    if (!row || !(BLOCK_ROWS.includes(row[1]) || OPTIONAL_ROWS.includes(row[1]))) continue;
     current.rows.add(row[1]);
     const value = row[2].trim();
     // 重さは、行があるときは書かれた値をそのまま読む。行がないときだけ、既定の「直す」のままにする(元の step 4-2 の決まり)。
@@ -224,6 +226,7 @@ export function readDesign(text) {
     if (row[1] === '確かめる場所') current.where = value;
     if (row[1] === '合格の例') current.pass_example = value;
     if (row[1] === '違反の例') current.fail_example = value;
+    if (row[1] === '決まりの対象') current.scope = value;
   }
   if (rules.length === 0) stops.push('「(消した規則)」でない規則が 0 件である');
   if (stops.length > 0) throw formStop(stops);

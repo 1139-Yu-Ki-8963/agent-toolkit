@@ -21,7 +21,7 @@ export const RECHECK_NAME = '調べ直しの結果';
 export { NEW_FIXED, NEW_OTHER };
 const WEIGHTS = ['直す', 'できれば直す'];
 const SCREEN_WHERE = ['画面', 'コードと画面'];
-// 開いたあとに出る部品の語(大文字と小文字を区別しない)。measure-screen.js は読み込み直後の画面だけを撮るので、この語が指す状態は写真と測った値に出ない。
+// 開いたあとに出る部品の語(大文字と小文字を区別しない)。photograph-screens.mjs は、画面を開いた直後の画面だけを撮るので、この語が指す状態は写真と測った値に出ない。
 export const OPENED_WORDS = ['押したとき', '押したあと', '押すと', '押下', 'ホバー', 'hover', '指を乗せ', 'マウスを乗せ', 'フォーカス', 'focus', 'active', '選択中', 'メニュー', 'ドロップダウン', 'ダイアログ', 'モーダル', 'ツールチップ', 'tooltip', 'トースト', '通知', 'ポップオーバー', '開いた', '開くと', '展開', '読み込み中', 'ローディング', 'loading', 'エラーの表示', 'エラーメッセージ', '入力の誤り', 'disabled', '無効の状態'];
 
 const slash = (p) => String(p).split(path.sep).join('/');
@@ -81,6 +81,7 @@ export function buildModel(tmp) {
     approvals, input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design,
     checkedFiles: p.照合した画面のファイル, passed: p.合格, unverified: p.画面で確かめていない規則.map((r) => `${r.規則の番号}: ${r.理由}`),
     dropped: p.直し方の案を出せなかった箇所.map((d) => ({ rule_id: d.ruleId, file: d.file ?? '', line: d.line ?? 0, problem: d.problem, undefined_vars: d.undefined_vars })),
+    undecided: (p.決まらなかった箇所 ?? []).map((u) => ({ rule_id: u.ruleId, file: u.file, line: u.line, reason: u.reason })),
     mismatches: p['DESIGN.md の形に合わない点'], gone: p.当たらなくなった直さない記録,
   };
 }
@@ -218,12 +219,12 @@ export function recommendReason(rank) {
 // 画面で確かめていない規則と理由
 export function unverifiedRules(model) {
   const { design, input, measured } = model;
-  const urls = input['画面の URL の一覧'] ?? [];
+  const urls = input['画面のパスの一覧'] ?? [];
   const nullRatio = measured.some((m) => (m.contrast ?? []).some((e) => e.ratio === null));
   const out = [];
   for (const r of design.rules) {
     if (!SCREEN_WHERE.includes(r.where)) continue;
-    if (urls.length === 0) { out.push(`${r.id}: 画面の URL がない`); continue; }
+    if (urls.length === 0) { out.push(`${r.id}: 画面のパスがない`); continue; }
     const body = `${r.text ?? ''}\n${r.pass_example ?? ''}\n${r.fail_example ?? ''}`.toLowerCase();
     const word = OPENED_WORDS.find((w) => body.includes(w.toLowerCase()));
     if (word) { out.push(`${r.id}: 開いたあとに出る部品(語「${word}」)。読み込み直後の画面の写真と測った値には出ない`); continue; }
@@ -252,9 +253,21 @@ function findingBlock(f, model, st) {
   lines.push(`- 何が合わないか: ${safeProse(f.problem)}`);
   if (f.decision_needed === true) lines.push(`- 直し方の案: 決めてもらうことの ${f.number} を見る。`);
   else lines.push(...bullet(`直し方の案: 直す前 ${codeRef(f.fix_before, st, extra)}、直した後 ${codeRef(optionsOf(f)[0] ?? '', st, extra)}、理由: ${safeProse(f.fix_reason)}`, extra));
+  if (f.decision_needed !== true) lines.push(...lookLines(f, 0, st, extra));
   lines.push(`- 確かめ方: ${checkedBy(f)}`);
-  if (f.single === true) lines.push('- 1 人だけが指摘');
+  if (f.split === true) lines.push(`- 照合する人で分かれた: 1 人は「当たる」(${safeProse(f.split_yes)})、もう 1 人は「当たらない」(${safeProse(f.split_no)})`);
+  else if (f.single === true) lines.push('- 1 人だけが指摘');
   return lines;
+}
+
+// 案 k(0 から)の、直したあとの見た目の行と、変更の組の 2 件目からの変更の行。
+function lookLines(f, k, st, extra, label = '') {
+  const out = [];
+  const looks = asArray(f.after_look);
+  if (looks[k] !== undefined) out.push(`- ${label}直したあとの見た目: ${safeProse(looks[k])}`);
+  const others = Array.isArray(f.other_changes) && Array.isArray(f.other_changes[k]) ? f.other_changes[k] : [];
+  others.forEach((c, i) => out.push(...bullet(`${label}同じ直しで変えるほかの場所 ${i + 1}: ${inline(c.file)} の直す前 ${codeRef(c.before, st, extra)}、直した後 ${codeRef(c.after, st, extra)}`, extra)));
+  return out;
 }
 
 function placeText(f, model, extra) {
@@ -262,7 +275,7 @@ function placeText(f, model, extra) {
   const widths = asArray(f.width);
   // 写真は、一覧を書き終えるときに消す一時フォルダにあるので、写真のファイルの名前だけを書く。
   const photos = asArray(f.photo).map((p) => `写真/${path.posix.basename(slash(p))}`);
-  const parts = [`URL ${f.url}`, `幅 ${joinList(widths)}`, `写真 ${joinList(photos)}`];
+  const parts = [`画面のパス ${f.url}`, `幅 ${joinList(widths)}`, `写真 ${joinList(photos)}`];
   if (f.selector) parts.push(`部品 ${inline(f.selector)}`);
   if (f.file) parts.push(f.file_guessed === true ? `推し量ったファイル ${inline(`${f.file}:${f.line}`)}(推測)` : `ファイル ${inline(`${f.file}:${f.line}`)}`);
   return parts.join('、');
@@ -273,7 +286,10 @@ function decisionBlock(f, model, st) {
   const lines = [`**${f.number}. ${f.rule_id} ${inline(placeKey(f))} の直し方を決める**`];
   const extra = [];
   lines.push(...bullet(`直す前: ${codeRef(f.fix_before, st, extra)}`, extra));
-  optionsOf(f).forEach((o, i) => lines.push(...bullet(`案 ${i + 1}: ${codeRef(o, st, extra)}`, extra)));
+  optionsOf(f).forEach((o, i) => {
+    lines.push(...bullet(`案 ${i + 1}: ${codeRef(o, st, extra)}`, extra));
+    lines.push(...lookLines(f, i, st, extra, `案 ${i + 1} の`));
+  });
   lines.push(`- 勧める案と理由: 案 ${f.recommended}。${f.recommend_reason}`);
   return lines;
 }
@@ -289,7 +305,7 @@ function renderBody(model) {
 
   // 照合の入力
   const designPath = relProject(project, input['DESIGN.md のパス']);
-  const urls = input['画面の URL の一覧'] ?? [];
+  const urls = input['画面のパスの一覧'] ?? [];
   const prevVer = recheck && input['前の回の DESIGN.md の版'] && input['前の回の DESIGN.md の版'] !== input['DESIGN.md の版'] ? `(前の回の版: ${input['前の回の DESIGN.md の版']})` : '';
   const head1 = [
     `- プロジェクトのフォルダ: ${project}`,
@@ -337,7 +353,7 @@ function renderBody(model) {
   };
   if (recheck) {
     chapter('直った', of('直った').map(item));
-    chapter('範囲の外', of('範囲の外').map((f) => `${item(f)}(今回照合していないファイルか URL)`));
+    chapter('範囲の外', of('範囲の外').map((f) => `${item(f)}(今回照合していないファイルか画面のパス)`));
     chapter('直さないと決めた', notFix.map(item));
     chapter(OTHER, other.map(otherLine));
     chapter('規則が消えた', of('規則が消えた').map(item));
@@ -355,6 +371,8 @@ function renderBody(model) {
   const need = list.filter((f) => f.decision_needed === true && SELECTABLE_LABELS.has(f.display));
   chapter('決めてもらうこと', need.flatMap((f, i) => [...(i > 0 ? [''] : []), ...decisionBlock(f, model, st)]));
   chapter('画面で確かめていない規則', model.unverified.map((t) => `- ${safeProse(t)}`));
+  // 「決まらなかった箇所」は、1 件もないときは章ごと書かない(「決まらない」と答えられ、「当たる」と答えた人がいない行があるときだけ)。
+  if (model.undecided.length > 0) chapter('決まらなかった箇所', model.undecided.map((u) => `- ${u.rule_id} ${inline(`${u.file}:${u.line}`)} ${safeProse(u.reason)}`));
   chapter('直し方の案を出せなかった箇所', dropped.map((d) => `- ${d.rule_id} ${inline(`${d.file}:${d.line}`)} ${safeProse(d.problem)}${(d.undefined_vars ?? []).length > 0 ? `(案が書いた定義のない CSS の変数: ${d.undefined_vars.join('、')})` : ''}`));
   chapter('DESIGN.md の形に合わない点', model.mismatches.map((m) => `- ${safeProse(m)}`));
   chapter('当たらなくなった直さない記録', model.gone.map((r) => `- ${r.指摘の番号}. ${r.ファイル ? `${inline(`${r.ファイル}:${r.行 ?? 0}`)} ` : ''}${inline(oneLine(r.引用))} 規則: ${r.規則}(理由: ${safeProse(r.理由)}、決めた日: ${r.決めた日})`));
@@ -585,7 +603,7 @@ export function renderHtml(model, md = renderBody(model)) {
   });
   // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
   const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
-    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: oneLine(f.problem), decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1 };
+    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【照合する人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1 };
   });
   const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
   const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;

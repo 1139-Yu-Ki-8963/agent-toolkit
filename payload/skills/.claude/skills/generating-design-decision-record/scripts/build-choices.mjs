@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
+// 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り(画面の測定を持つ結果では、部品の使いみちごとの画面に出た見た目も)、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
 // 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前に保存した 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
 // 書くもの: <一時フォルダのパス>/決定の候補.json と 画面の見た目の現状調査結果の場所.json と 前の例文.json(前の決定の記録で実行者が書いた例文。なければ空)、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -11,6 +11,7 @@ import { findInventory, InputStop } from './find-inventory.mjs';
 import { FORMS, shapeLinesMigrated, writePlace } from './check-data.mjs';
 import { migrateRecord, migrateSelection } from './read-decisions.mjs';
 import { carriedFrom, writeCarried } from './rule-examples.mjs';
+import { LOOK_FIELDS } from './screen-values.mjs';
 import { applyPrevious, buildCandidates, canonical, fnv, sha64, CANDIDATES_NAME, CHOICE, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME, UNDECIDED } from './choices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,15 @@ function collect() {
   document.querySelectorAll('[data-part]').forEach(function (li) {
     out['部品'].push({ 'まとまりの内容の番号': li.getAttribute('data-part'), '部品の内容の番号': li.getAttribute('data-variant'), '区分': li.querySelector('input:checked').value });
   });
+  // 画面に出た見た目は、画面の測定を持つ結果から作った選択だけが持つ。選んだ見た目の番号(m- で始まる)か、使わない(null)を、使いみちごとに 1 件持つ。
+  var looks = document.querySelectorAll('[data-look]');
+  if (looks && looks.length) {
+    out['画面に出た見た目'] = [];
+    looks.forEach(function (li) {
+      var v = li.querySelector('input:checked').value;
+      out['画面に出た見た目'].push({ '使いみち': li.getAttribute('data-look'), '見た目の番号': v === '使わない' ? null : v });
+    });
+  }
   document.querySelectorAll('[data-sentence]').forEach(function (li) {
     out['文'][li.getAttribute('data-sentence')] = li.querySelector('select').value;
     var box = li.querySelector('input[type=text]');
@@ -99,6 +109,8 @@ document.getElementById('save').addEventListener('click', function () {
 
 // 部品の作りの初めの選択の決まり。画面に 1 行で出す。
 const PART_DEFAULT = '初めの選択: 前の決定の記録にある作り(部品の内容の番号が同じ作り)は、どのまとまりに移っても、前の区分(基本、変種、画面専用、使わない)にする。前の記録にない作りだけ、回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にする。';
+// 画面に出た見た目の初めの選択の決まり。画面に 1 行で出す。
+const LOOK_DEFAULT = '初めの選択: 部品の使いみちごとに、回数がいちばん多い見た目(同じなら、調査の結果の先の見た目)。前の決定の記録の見た目が今の候補にあるときは、その見た目。使うときは、見た目を選び、使わないときは「使わない」を選ぶ。';
 const band = (kind, value) => (kind === '色' ? `<span class="band" style="background:${esc(value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '');
 
 // 値の使いみちか段の 1 件。候補と、保留の選びを並べる。推奨がある使いみちは、推奨の候補にだけ「推奨」の印を付ける。推奨がない使いみちは、候補ごとの印を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す。
@@ -106,7 +118,8 @@ function choiceItem(v) {
   const radio = (id, label = '') => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}"${label ? ` aria-label="${esc(label)}"` : ''}${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
   const rows = v.candidates.map((x) => {
     const tokens = x.tokens.map((t) => `${band(v.kind, t.value)}<code>${esc(t.token)}</code> <code>${esc(t.value)}</code> 値の内容の番号 ${esc(t.valueNumber)}、${x.hits === undefined ? '' : `当たった回数 ${x.hits}、`}全体の回数 ${t.count}<br>根拠: ${place(t.place)}`).join('<br>');
-    return `<li><label>${radio(x.id, `${v.description}の候補 ${x.tokens.map((t) => t.value).join(' ')}`)}${v.recommended === x.id ? '<b class="so-tag so-tag-ok">推奨</b>' : ''}</label><br>${tokens}</li>`;
+    const sources = x.sources?.length ? `<br>出どころ: ${esc(x.sources.join('、'))}` : '';
+    return `<li><label>${radio(x.id, `${v.description}の候補 ${x.tokens.map((t) => t.value).join(' ')}`)}${v.recommended === x.id ? '<b class="so-tag so-tag-ok">推奨</b>' : ''}</label>${sources}<br>${tokens}</li>`;
   }).join('');
   const none = v.candidates.length === 0 ? '<p>候補はありません。</p>' : '';
   const noRecommend = v.recommended ? '' : ` <b class="so-tag so-tag-warn">推奨なし</b>`;
@@ -126,6 +139,13 @@ function sentenceItem(s) {
   return `<li${open ? ' class="undecided"' : ''} data-sentence="${esc(s.key)}">${where(s.file, s.line)}${s.strong ? ' (強さの語あり)' : ''}${open ? ' <b>表で決まらない</b>' : ''}<br>${esc(s.quote)}${target}<br><select aria-label="${esc(s.key)} の振り分け">${options}</select></li>`;
 }
 
+// 部品の使いみち 1 件の「画面に出た見た目」。画面に出た見た目の種類(回数の多い順)と、使わないを並べる。初めの選択は、回数がいちばん多い見た目。
+function lookItem(l) {
+  const radio = (id, label) => `<input type="radio" name="look-${esc(l.use)}" value="${esc(id)}" aria-label="${esc(label)}"${(l.initial ?? '使わない') === id ? ' checked' : ''}>`;
+  const rows = l.options.map((o) => `<li><label>${radio(o.id, `${l.use}の見た目 ${o.build}`)}<code>${esc(o.build)}</code> ${o.count} 回、画面 ${esc(o.screens.join('、'))}</label><br>${LOOK_FIELDS.map((f) => `${esc(f)} <code>${esc(o.look[f])}</code>`).join('、')}<br>値を決めている css: ${esc(o.css.map((c) => `${c.file}(${c.kind})`).join('、') || 'なし')}</li>`).join('');
+  return `<li data-look="${esc(l.use)}"><b>${esc(l.use)}</b> <code>${esc(l.std)}</code>(勧める見た目の出どころ: ${esc(l.from)})<ul>${rows}<li><label>${radio('使わない', `${l.use}の画面で測った見た目を使わない`)}使わない</label></li></ul></li>`;
+}
+
 // 食い違う組 1 件。どちらの文を採るかを選ぶ。
 function conflictItem(c, pair) {
   const rows = pair.keys.map((key) => {
@@ -138,6 +158,7 @@ function conflictItem(c, pair) {
 export function renderHtml(c, version) {
   const values = c.values.map(choiceItem).join('');
   const parts = c.parts.map((g) => `<div${g.note ? ` data-need-base="${esc(g.id)}"` : ''}><h3>${esc(g.tag)}(${g.count} 回)<br><code>${esc(g.id)}</code></h3><p>勧める区分の出どころ: ${esc(g.from)}</p>${g.note ? `<p><b>${esc(g.note)}</b>。このまとまりの基本の作りを選んでください(すべて使わないにしてもよい)。</p>` : ''}<ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul></div>`).join('');
+  const looks = (c.looks ?? []).map(lookItem).join('');
   const sentences = [...c.sentences].sort((a, b) => (b.kind === UNDECIDED) - (a.kind === UNDECIDED)).map(sentenceItem).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
   const dropped = (c.drop.length ? `<p>作りが 1 つのまとまりに移ったため、DESIGN.md の部品の規則を作らない決定(前の区分は決定の記録に残す): ${esc(c.drop.map((d) => `${d.id}`).join('、'))}</p>` : '') + (c.notices ?? []).map((n) => `<p><b>${esc(n)}</b></p>`).join('');
@@ -169,7 +190,7 @@ label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--s
 <nav>${c.conflicts?.length ? '<a href="#conflicts">食い違う組</a> / ' : ''}<a href="#values">値の正本</a> /<a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav></section>
 ${c.conflicts?.length ? `<section class="so-card"><h2 id="conflicts">食い違う組(どちらを採るかを選ぶまで保存できない)</h2><ul>${c.conflicts.map((p) => conflictItem(c, p)).join('')}</ul></section>` : ''}
 <section class="so-card"><h2 id="values">値の正本</h2><ul>${values}</ul></section>
-<section class="so-card"><h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}</section>
+<section class="so-card"><h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}${c.looks ? `<h3 id="looks">画面に出た見た目</h3><p>${LOOK_DEFAULT}</p><ul>${looks}</ul>` : ''}</section>
 <section class="so-card"><h2 id="sentences">文の振り分け</h2><ul>${sentences || '<li>文は 0 件です。</li>'}</ul></section>
 <section class="so-card"><h2 id="holds">保留(選びの対象外)</h2><ul>${holds || '<li>なし</li>'}</ul></section>
 <section class="so-card"><h2>今の候補にないため、そのまま残す決定</h2><ul>${kept.map((k) => `<li>${esc(k)}</li>`).join('') || '<li>なし</li>'}</ul></section>
@@ -208,7 +229,7 @@ export function build(project, tmp, result) {
   fs.writeFileSync(path.join(result, HTML_NAME), renderHtml(c, version));
   // 書いたあとの確かめ: 書く先に、中身のあるファイルがある。
   if (!fs.existsSync(path.join(result, HTML_NAME)) || fs.statSync(path.join(result, HTML_NAME)).size === 0) throw new Error(`${path.join(result, HTML_NAME)} がない`);
-  return { 値: c.values.filter((v) => v.candidates.length > 0).length, 部品のまとまり: c.parts.length, 文: c.sentences.length, 保留: c.holds.length };
+  return { 値: c.values.filter((v) => v.candidates.length > 0).length, 部品のまとまり: c.parts.length, ...(c.looks ? { 画面に出た見た目: c.looks.length } : {}), 文: c.sentences.length, 保留: c.holds.length };
 }
 
 function main(argv) {

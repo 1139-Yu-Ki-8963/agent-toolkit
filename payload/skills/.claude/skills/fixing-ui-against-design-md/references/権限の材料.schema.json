@@ -1,0 +1,128 @@
+{
+  "title": "権限の材料の形",
+  "description": "collect-access-sources.mjs が一時フォルダに書く、権限のグループと利用者と画面ごとの候補の行",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "権限のグループ",
+    "利用者",
+    "画面ごとの候補の行"
+  ],
+  "properties": {
+    "権限のグループ": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "説明",
+          "出典"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "説明": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "出典": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "行"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "利用者": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "権限のグループ"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "権限のグループ": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          }
+        }
+      }
+    },
+    "画面ごとの候補の行": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面のパス",
+          "候補"
+        ],
+        "properties": {
+          "画面のパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "候補": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "行",
+                "引用",
+                "前後の行"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "前後の行": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

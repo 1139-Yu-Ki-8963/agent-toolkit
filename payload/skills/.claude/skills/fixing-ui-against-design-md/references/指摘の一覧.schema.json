@@ -296,6 +296,32 @@
                           "minLength": 1
                         },
                         {
+                          "const": ""
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "const": ""
+                              }
+                            ]
+                          },
+                          "minItems": 2
+                        }
+                      ]
+                    },
+                    "after_look": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -304,6 +330,66 @@
                           "minItems": 2
                         }
                       ]
+                    },
+                    "other_changes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "file",
+                            "before",
+                            "occurrence",
+                            "after"
+                          ],
+                          "properties": {
+                            "file": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "before": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "occurrence": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "after": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "const": ""
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "照合する人で分かれた": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "当たる",
+                        "当たらない"
+                      ],
+                      "properties": {
+                        "当たる": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "当たらない": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
                     },
                     "fix_reason": {
                       "type": "string",
@@ -562,6 +648,37 @@
                         "type": "string",
                         "minLength": 1
                       }
+                    }
+                  }
+                }
+              },
+              "決まらなかった箇所": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ruleId",
+                    "file",
+                    "line",
+                    "reason"
+                  ],
+                  "properties": {
+                    "ruleId": {
+                      "type": "string",
+                      "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                    },
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1
                     }
                   }
                 }

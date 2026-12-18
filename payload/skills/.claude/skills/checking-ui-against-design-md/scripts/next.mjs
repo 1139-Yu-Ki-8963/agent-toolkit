@@ -118,7 +118,7 @@ export const STEPS = {
   },
   '6-4': {
     script: 'check-findings.js',
-    args: (c) => ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), ...c.returnFiles()],
+    args: (c) => ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--bundles', t(c, '照合の束の一覧.json'), ...c.returnFiles()],
     // 終了コード 1 と 3 の標準エラーの「<パス>: <理由>」の行のファイルを書いた照合者を、形の崩れた照合者にする
     read: (c, r) => c.set('形の崩れた照合者', r.status === 0 ? [] : brokenOf(r.stderr)),
     next: { 0: '6-7', 1: '6-5', 3: '6-5' },
@@ -128,7 +128,7 @@ export const STEPS = {
     args: (c) => {
       const broken = c.need('形の崩れた照合者');
       // --retried を付けると、終了コード 1 のときに、check-findings.js が中止の 2 行を出す
-      return ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--retried', ...broken.map((x) => x.ファイル)];
+      return ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--bundles', t(c, '照合の束の一覧.json'), '--retried', ...broken.map((x) => x.ファイル)];
     },
     // 終了コード 3 は、定義のない CSS の変数を書く案だけで、step 6-7 の merge-findings.js が外す。終了コード 1 は、起動し直して直させるのを 2 回までとし、3 回目の外れで中止する(1 回目の起動し直しは、step 6-4 の外れのあと)
     next: (c, r) => {
@@ -142,7 +142,7 @@ export const STEPS = {
   },
   '6-7': {
     script: 'merge-findings.js',
-    args: (c) => ['--design', c.input('DESIGN.md のパス'), '--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--out', t(c, 'まとめた指摘.json'), '--dropped', t(c, '外した指摘.json'), '--scope', t(c, '部品の規則の対象.json'), '--out-of-scope', t(c, '対象の外の指摘.json'), ...c.returnFiles()],
+    args: (c) => ['--design', c.input('DESIGN.md のパス'), '--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--out', t(c, 'まとめた指摘.json'), '--dropped', t(c, '外した指摘.json'), '--scope', t(c, '部品の規則の対象.json'), '--out-of-scope', t(c, '対象の外の指摘.json'), '--undecided', t(c, '決まらなかった箇所.json'), ...c.returnFiles()],
     read: (c, r, j) => c.set('まとめた指摘', j ?? null),
     next: { 0: '7-1' },
   },
@@ -162,7 +162,7 @@ export const STEPS = {
     script: 'rank-options.js',
     args: (c) => {
       const measured = t(c, '測った値.json');
-      const withMeasured = c.input('画面の URL の一覧').length > 0 && fs.existsSync(measured);
+      const withMeasured = c.input('画面のパスの一覧').length > 0 && fs.existsSync(measured);
       return ['--findings', t(c, '一覧の指摘.json'), '--design', c.input('DESIGN.md のパス'), '--css-vars', t(c, 'CSSの変数.json'), ...(withMeasured ? ['--measured', measured] : []), '--out', t(c, '勧める案.json')];
     },
     next: { 0: '8-3' },

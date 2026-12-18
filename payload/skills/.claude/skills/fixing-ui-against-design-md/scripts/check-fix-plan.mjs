@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
+// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあることと、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
 // 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
 // 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子>(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
@@ -57,7 +57,8 @@ files.forEach((f, i) => {
   fixes.forEach((x, j) => {
     if (!int(x?.number)) ng(`${w}.fixes[${j}].number`, 'number が整数でない', '指摘の番号を書く');
     else {
-      put(x.number, 'files');
+      // 変更の組が 2 つ以上のファイルにまたがる指摘は、ファイルごとに 1 回ずつ files の fixes に入る。同じファイルに 2 回入ることは認めない。
+      put(x.number, `files:${i}`);
       // fixes の番号は、そのファイルの直しの組のどれかの numbers に入っている
       const list = editsOf.get(i);
       if (list && !list.some((e) => Array.isArray(e?.numbers) && e.numbers.includes(x.number))) ng(`${w}.fixes[${j}].number`, `番号 ${x.number} が、直しの組の json ${f.edits} のどの組の numbers にもない`, '直しの組の numbers に番号を入れるか、fixes の番号を直しの組の番号にそろえる');
@@ -88,7 +89,8 @@ const selSkip = Array.isArray(sel?.skip) ? sel.skip.map((s) => s?.number) : [];
 const selNoRec = Array.isArray(sel?.no_recommended) ? sel.no_recommended : [];
 for (const n of selFix) {
   const at = placed.get(n) || [];
-  if (at.length !== 1) ng(`番号 ${n}`, `選んだ指摘の直す番号が、files の fixes と unresolved に ${at.length} 回ある`, '直す番号を、files の fixes か unresolved のどちらか 1 つに 1 回だけ入れる');
+  // files の fixes は、変更の組のファイルごとに 1 回(ファイルが違えば 2 回以上)、unresolved は、files の fixes と一緒に入れずに 1 回だけ入れる。
+  if (at.length === 0 || new Set(at).size !== at.length || (at.includes('unresolved') && at.length > 1)) ng(`番号 ${n}`, `選んだ指摘の直す番号が、files の fixes(${at.filter((x) => x !== 'unresolved').length} 回)と unresolved(${at.filter((x) => x === 'unresolved').length} 回)に入った回数が決まりと違う`, '直す番号を、files の fixes にファイルごとに 1 回ずつ入れるか、unresolved に 1 回だけ入れる(両方には入れない)');
 }
 for (const n of placed.keys()) if (!selFix.includes(n)) ng(`番号 ${n}`, '選んだ指摘の直す番号にない番号が、files の fixes か unresolved にある', '選んだ指摘の直す番号だけを入れる');
 // skip は、related_rules を持つ指摘で同じ番号を 2 回以上持つことがあるので、番号の集まりで比べる
@@ -96,6 +98,35 @@ const same = (a, b) => JSON.stringify([...new Set(a)].sort((x, y) => x - y)) ===
 if (!same(skip, selSkip)) ng('skip', `skip(${skip.join('、') || 'なし'})が、選んだ指摘の直さない番号(${selSkip.join('、') || 'なし'})と違う`, 'skip を、選んだ指摘の直さない番号にする');
 if (!same(noRec, selNoRec)) ng('no_recommended', `no_recommended(${noRec.join('、') || 'なし'})が、選んだ指摘の no_recommended(${selNoRec.join('、') || 'なし'})と違う`, 'no_recommended を、選んだ指摘の no_recommended にする');
 for (const n of selSkip) if (!rows.some((r) => r?.number === n)) ng(`skip_rows`, `直さない番号 ${n} の行がない`, '直さない指摘ごとに、番号、規則、理由の行を入れる');
+
+// 変更の組のすべての変更を 1 つの直しとして書く。選んだ案が 2 件目からの変更(sel.changes)を持つ指摘は、その変更のすべてが、変更の file の直しの組に、同じ番号で入っている。1 件でも書けない指摘は、どのファイルにも書かず、unresolved に入れる。
+const lf = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/\r$/, '');
+const sameFile = (f, file) => f.file === file || path.resolve(plan.project ?? '', file) === f.path;
+const unresolvedNumbers = new Set(unresolved.map((u) => u?.number));
+files.forEach((f, i) => {
+  for (const e of editsOf.get(i) ?? []) {
+    for (const n of Array.isArray(e?.numbers) ? e.numbers : []) {
+      if (unresolvedNumbers.has(n)) ng(`files[${i}].edits`, `番号 ${n} は unresolved に入っているのに、直しの組の json ${f.edits} に書いてある`, '変更の組を書けない指摘は、どのファイルの直しの組にも入れない(unresolved の指摘は、直しの組から除く)');
+      // 直しの組の番号は、そのファイルの fixes にある(直した行.json と直しの報告が、変更の組のファイルをすべて持つため)。
+      else if (!(f.fixes ?? []).some((x) => x?.number === n)) ng(`files[${i}].fixes`, `直しの組の json ${f.edits} の番号 ${n} が、そのファイルの fixes にない`, 'そのファイルで直した番号ごとに、fixes に {number, line, change} を 1 件入れる');
+    }
+  }
+});
+for (const n of selFix) {
+  const wanted = sel?.changes?.[n];
+  if (!Array.isArray(wanted) || unresolvedNumbers.has(n)) continue;
+  for (const c of wanted) {
+    const at = files.findIndex((f) => sameFile(f, c.file));
+    const hit = at < 0 ? null : (editsOf.get(at) ?? []).find((e) => Array.isArray(e?.numbers) && e.numbers.includes(n) && e.kind !== 'insert' && lf(e.quote) === lf(c.before) && lf(e.before) === lf(c.before) && (e.occurrence ?? 1) === (c.occurrence ?? 1) && lf(e.after) === lf(c.after));
+    if (!hit) ng(`番号 ${n}`, `変更の組の ${c.file} の変更(直す前「${lf(c.before).slice(0, 40)}」)が、files の直しの組に書かれていない`, `${c.file} の直しの組に、numbers に ${n} を持ち、quote と before が変更の before、occurrence が変更の occurrence、after が変更の after の置き換えの組を追加する。書けない変更があるときは、この指摘を unresolved に入れ、どのファイルの直しの組にも入れない`);
+  }
+}
+// 直したあとの見た目(sel.looks)は、plan の looks に、番号ごとに同じ文で持つ(写真の確かめが読むため)。
+for (const n of selFix) {
+  const want = sel?.looks?.[n];
+  if (typeof want !== 'string' || unresolvedNumbers.has(n)) continue;
+  if (plan?.looks?.[n] !== want) ng(`looks.${n}`, `直したあとの見た目が、選んだ指摘の looks と違うか、直しの案にない`, `直しの案の looks に、番号 ${n} の見た目として「${want}」を書く`);
+}
 
 if (errors.length) {
   for (const e of errors) console.error(e);

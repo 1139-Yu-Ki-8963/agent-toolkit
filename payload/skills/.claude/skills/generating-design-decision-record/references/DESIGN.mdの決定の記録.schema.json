@@ -596,7 +596,7 @@
           "番号の由来": {
             "type": "string",
             "minLength": 1,
-            "pattern": "^(?:新規|既にある規則 [A-Za-z]+-[0-9]{2,}|部品の決定 D[0-9]+)$"
+            "pattern": "^(?:新規|既にある規則 [A-Za-z]+-[0-9]{2,}|部品の決定 D[0-9]+|画面の見た目の決定 D[0-9]+)$"
           },
           "採らなかった決まり": {
             "type": "array",
@@ -778,6 +778,182 @@
         "Accessibility": {
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "画面に出た部品の見た目": {
+      "type": "array",
+      "description": "画面で測った見た目のうち、人が使うと選んだもの。部品の使いみちごとに 1 件まで。画面の測定を持たない結果から決めた記録は、この項目を持たない",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "決定の番号",
+          "使いみち",
+          "標準のタグ",
+          "タグ",
+          "クラス",
+          "種類の属性",
+          "作りの名前",
+          "見た目の番号",
+          "見た目",
+          "回数",
+          "画面のパス",
+          "決めているcss",
+          "決めた日"
+        ],
+        "properties": {
+          "決定の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^D[0-9]+$"
+          },
+          "使いみち": {
+            "enum": [
+              "画面の題名",
+              "ボタン",
+              "入力欄",
+              "選択欄",
+              "メッセージの欄",
+              "一覧の表",
+              "一覧の見出しのセル",
+              "一覧のセル",
+              "ページ送りのリンク"
+            ]
+          },
+          "標準のタグ": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "タグ": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "クラス": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "種類の属性": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "作りの名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見た目の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^m-[0-9a-f]{16}$",
+            "description": "使いみち、タグ、種類の属性、クラス、見た目の 10 の欄から作る番号。画面の見た目の現状調査結果の測定が変わらなければ変わらない"
+          },
+          "見た目": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "背景の色",
+              "文字の色",
+              "書体",
+              "文字の大きさ",
+              "文字の太さ",
+              "行の高さ",
+              "内側の余白",
+              "外側の余白",
+              "枠線",
+              "角の丸み"
+            ],
+            "properties": {
+              "背景の色": {
+                "type": "string",
+                "minLength": 1
+              },
+              "文字の色": {
+                "type": "string",
+                "minLength": 1
+              },
+              "書体": {
+                "type": "string",
+                "minLength": 1
+              },
+              "文字の大きさ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "文字の太さ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行の高さ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "内側の余白": {
+                "type": "string",
+                "minLength": 1
+              },
+              "外側の余白": {
+                "type": "string",
+                "minLength": 1
+              },
+              "枠線": {
+                "type": "string",
+                "minLength": 1
+              },
+              "角の丸み": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "回数": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "画面のパス": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "決めているcss": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "種類"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "種類": {
+                  "enum": [
+                    "案件の css",
+                    "外の css",
+                    "style 属性"
+                  ]
+                }
+              }
+            }
+          },
+          "決めた日": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
         }
       }
     }

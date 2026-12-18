@@ -25,12 +25,12 @@ test('見本の決定の記録から、状態ごとの 1 行目と件数と案�
   const record = path.join(tmp, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const lines = (status) => run(record, '--status', status).stdout.trimEnd().split('\n');
   assert.deepEqual(lines('新しく書いた'), [
-    `決定の記録を新しく書きました。値 2 件、部品 1 件、規則 6 件、入れなかった決まり 0 件です。決定の記録: ${record}`,
+    `決定の記録を新しく書きました。値 3 件、部品 1 件、画面に出た見た目 2 件、規則 8 件、入れなかった決まり 0 件です。決定の記録: ${record}`,
     '規則の出典: 2 件(新規 2 件、版更新 0 件、作り直さない 0 件、雛形を使う 0 件)',
     '次は、generating-design-md-and-system-html で、この決定の記録から DESIGN.md とデザインシステムの HTML を作れます。',
   ]);
-  assert.match(lines('上書きした')[0], /^決定の記録を上書きしました。値 2 件/);
-  assert.match(lines('変更なし')[0], /^決定の記録は、今の選択から変わる箇所がなく、書き換えませんでした。値 2 件/);
+  assert.match(lines('上書きした')[0], /^決定の記録を上書きしました。値 3 件/);
+  assert.match(lines('変更なし')[0], /^決定の記録は、今の選択から変わる箇所がなく、書き換えませんでした。値 3 件/);
 });
 
 test('引数の誤りと、読めない決定の記録は、終了コード 2 と中止の 2 行', () => {

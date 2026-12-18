@@ -4,7 +4,10 @@
 // 読むもの: なし(引数で渡した文字列だけを読む)
 // 書くもの: なし
 // 終了コード: なし(JSON として読めないときは、parseRecord が problems に食い違いを入れる)
-import { buildName, evidenceJson, parseBuildName, readDecisionItems } from './read-decisions.mjs';
+import { buildName, evidenceJson, LOOK_FIELDS, parseBuildName, readDecisionItems } from './read-decisions.mjs';
+
+// 画面で測った見た目を使うと選んだ記録だけが、11 個の項目の後ろに持つ項目の名前。
+export const LOOK_KEY = '画面に出た部品の見た目';
 
 // 規則を置く 8 個の節と、規則の見出しの番号の頭の語(形のファイル references/DESIGN.mdの決定の記録.schema.json の項目「規則」の欄「頭の語」)。
 export const SECTION_PREFIX = { Colors: 'Colors', Typography: 'Typography', Layout: 'Layout', 'Elevation & Depth': 'Elevation', Shapes: 'Shapes', Motion: 'Motion', Components: 'Components', Accessibility: 'Accessibility' };
@@ -113,6 +116,7 @@ export function renderRecord(data) {
   out['入れなかった決まり'] = data.excluded.map((x) => ({ ...sentenceRef(x), 入れなかった理由: oneLine(x.reason) }));
   out['雛形'] = data.template ? { 状態: data.template.state, '文書の id': data.template.source, 場所: data.template.location, version: data.template.version } : null;
   out['規則の番号の最大'] = Object.fromEntries(PREFIXES.map((x) => [x, data.max[x] ?? 0]));
+  if ((data.looks ?? []).length > 0) out[LOOK_KEY] = data.looks.map((d) => ({ 決定の番号: d.id, 使いみち: d.use, 標準のタグ: d.std, タグ: d.tag, クラス: d.classes, 種類の属性: d.attr ?? null, 作りの名前: d.build, 見た目の番号: d.number, 見た目: Object.fromEntries(LOOK_FIELDS.map((k) => [k, d.look[k]])), 回数: d.count, 画面のパス: d.screens, 決めているcss: d.css.map((c) => ({ ファイル: c.file, 種類: c.kind })), 決めた日: d.date }));
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 
@@ -123,7 +127,7 @@ export function parseRecord(text) {
   let json;
   try { json = JSON.parse(text); } catch (e) { return { ...empty(), problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
   if (!isObject(json)) return { ...empty(), problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
-  const decisions = readDecisionItems({ 値: json['値'] ?? [], 部品: json['部品'] ?? [] });
+  const decisions = readDecisionItems({ 値: json['値'] ?? [], 部品: json['部品'] ?? [], [LOOK_KEY]: json[LOOK_KEY] ?? [] });
   const srcOf = (x) => ({ source: x['文書の id'], file: x['ファイル'] ?? '', line: x['行'] ?? null, quote: x['文'] });
   const pj = json['プロジェクト'] ?? {};
   const project = { name: pj.name ?? '', description: pj.description ?? '', overview: (pj['Overview の文'] ?? []).map((o) => { const s = srcOf(o); return { source: s.source, file: s.file, text: s.quote }; }) };
@@ -149,11 +153,11 @@ export function parseRecord(text) {
   const template = tp ? { state: tp['状態'], source: tp['文書の id'], location: tp['場所'], version: tp.version } : null;
   // 見出しは、頭の語と番号から作る見出しと同じでなければならない(2 つの欄をまたぐ決まりで、形のファイルでは書けない)。
   const problems = (json['規則'] ?? []).filter((r) => r['見出し'] !== `${r['頭の語']}-${pad2(r['番号'])}`).map((r) => `規則 ${r['頭の語']}-${pad2(r['番号'])} の見出し「${r['見出し']}」が、頭の語と番号から作る見出しと違う`);
-  return { values: decisions.values, parts: decisions.parts, project, sources, existing, tokens, rules, removed: json['消す規則'] ?? [], excluded, template, max: { ...(json['規則の番号の最大'] ?? {}) }, problems };
+  return { values: decisions.values, parts: decisions.parts, looks: decisions.looks, project, sources, existing, tokens, rules, removed: json['消す規則'] ?? [], excluded, template, max: { ...(json['規則の番号の最大'] ?? {}) }, problems };
 }
 
 function empty() {
-  return { values: [], parts: [], project: { name: '', description: '', overview: [] }, sources: [], existing: { form: '', sources: [], max: {}, sha256: 'なし' }, tokens: [], rules: [], removed: [], excluded: [], template: null, max: {} };
+  return { values: [], parts: [], looks: [], project: { name: '', description: '', overview: [] }, sources: [], existing: { form: '', sources: [], max: {}, sha256: 'なし' }, tokens: [], rules: [], removed: [], excluded: [], template: null, max: {} };
 }
 
 // 文 1 件の場所の名前。鍵は「文書の id、ファイル、行、文そのもの」で、文は、引数の quote か text から取り、先頭の箇条書きの印(「- 」「* 」「+ 」「1. 」など)とすべての空白を除いてから入れる。同じ行にある別の文は、別の場所になる。
@@ -173,7 +177,7 @@ export function recordProblems(rec) {
     if (!ids.has(r.source)) out.push(`規則 ${id} の出典 ${r.source} が、項目「出典」にない`);
     for (const x of r.rejected) if (!ids.has(x.source)) out.push(`規則 ${id} の採らなかった決まりの出典 ${x.source} が、項目「出典」にない`);
     if ((rec.max[r.prefix] ?? 0) < r.number) out.push(`規則 ${id} の番号が、項目「規則の番号の最大」の ${r.prefix} の最大 ${rec.max[r.prefix] ?? 0} より大きい`);
-    if ((rec.existing.max[r.prefix] ?? 0) >= r.number && !/^(?:既にある規則|部品の決定)/.test(r.origin)) out.push(`規則 ${id} の番号が、既にある DESIGN.md の最大 ${rec.existing.max[r.prefix]} 以下なのに、由来が「既にある規則」でない`);
+    if ((rec.existing.max[r.prefix] ?? 0) >= r.number && !/^(?:既にある規則|部品の決定|画面の見た目の決定)/.test(r.origin)) out.push(`規則 ${id} の番号が、既にある DESIGN.md の最大 ${rec.existing.max[r.prefix]} 以下なのに、由来が「既にある規則」でない`);
   }
   for (const t of rec.tokens) {
     if (!ids.has(t.source)) out.push(`ルールの文書のトークン ${t.name} の出典 ${t.source} が、項目「出典」にない`);
@@ -182,7 +186,7 @@ export function recordProblems(rec) {
   for (const x of rec.excluded) if (!ids.has(x.source)) out.push(`入れなかった決まりの出典 ${x.source} が、項目「出典」にない`);
   if (rec.template && !ids.has(rec.template.source)) out.push(`雛形の出典 ${rec.template.source} が、項目「出典」にない`);
   // 値の決定と部品の決定の番号は、重ならない。
-  const decided = [...rec.values.map((d) => d.id), ...rec.parts.map((d) => d.id)];
+  const decided = [...rec.values.map((d) => d.id), ...rec.parts.map((d) => d.id), ...rec.looks.map((d) => d.id)];
   for (const id of new Set(decided.filter((x, at) => decided.indexOf(x) !== at))) out.push(`決定の番号 ${id} が重なっている`);
   for (const d of rec.parts) for (const b of d.builds) {
     if (b.build !== buildName(b)) out.push(`部品の決定 ${d.id} の作りの名前「${b.build}」が、タグと種類の属性とクラスから作る名前「${buildName(b)}」と違う`);
@@ -194,9 +198,16 @@ export function recordProblems(rec) {
     const hit = rec.rules.filter((r) => r.prefix === 'Components' && r.origin === `部品の決定 ${d.id}`);
     if (hit.length !== 1) out.push(`部品の決定 ${d.id} に対応する規則が、${hit.length} 件ある(1 件にする)`);
   }
+  // 画面に出た見た目の決定は、使いみちごとに 1 件まで。1 件ずつに、対応する規則を 1 件持つ。
+  const uses = rec.looks.map((d) => d.use);
+  for (const u of new Set(uses.filter((x, at) => uses.indexOf(x) !== at))) out.push(`画面に出た見た目の決定の使いみち「${u}」が重なっている`);
+  for (const d of rec.looks) {
+    const hit = rec.rules.filter((r) => r.prefix === 'Components' && r.origin === `画面の見た目の決定 ${d.id}`);
+    if (hit.length !== 1) out.push(`画面に出た見た目の決定 ${d.id} に対応する規則が、${hit.length} 件ある(1 件にする)`);
+  }
   // ルールの文書の文は、規則の出典か、採らなかった決まりか、入れなかった決まりの、どれか 1 か所にだけある。
   const seen = new Map();
-  const places = [...rec.rules.flatMap((r) => (r.origin.startsWith('部品の決定') ? [] : [{ ...r, where: `規則 ${ruleId(r)} の出典` }, ...r.rejected.map((x) => ({ ...x, where: `規則 ${ruleId(r)} の採らなかった決まり` }))])), ...rec.excluded.map((x) => ({ ...x, where: '入れなかった決まり' }))];
+  const places = [...rec.rules.flatMap((r) => (/^(?:部品の決定|画面の見た目の決定)/.test(r.origin) ? [] : [{ ...r, where: `規則 ${ruleId(r)} の出典` }, ...r.rejected.map((x) => ({ ...x, where: `規則 ${ruleId(r)} の採らなかった決まり` }))])), ...rec.excluded.map((x) => ({ ...x, where: '入れなかった決まり' }))];
   for (const x of places) {
     if (x.line === null || x.line === undefined) continue;
     const key = placeKey(x);

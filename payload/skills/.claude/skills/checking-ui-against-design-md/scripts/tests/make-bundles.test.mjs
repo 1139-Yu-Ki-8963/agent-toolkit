@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-bundles.mjs が、画面のファイルをパスの名前の順に 20 本ずつの束に区切り、コードで確かめる規則、画面で確かめる規則(画面の URL があるときの束 1 だけ)、下調べで当たった箇所(その規則の節をそのファイルに当てた件だけ)を添えることと、形の違いと 0 件で終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 目的: make-bundles.mjs が、画面のファイルをパスの名前の順に 20 本ずつの束に区切り、コードで確かめる規則、画面で確かめる規則(画面のパスがあるときの束 1 だけ)、下調べで当たった箇所(その規則の節をそのファイルに当てた件だけ)を添えることと、形の違いと 0 件で終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の make-bundles.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -30,7 +30,7 @@ const run = ({ pairs, rules = RULES, hits = [], urls = [], skip = [] }) => {
   w('画面のファイルと当てる節の組.json', pairs);
   w('DESIGN.mdの規則の一覧.json', { rules, tokens: {}, mismatches: [] });
   w('下調べで当たった箇所.json', hits);
-  w('確定した入力.json', { 調べる範囲: 'src', '画面の URL の一覧': urls });
+  w('確定した入力.json', { 調べる範囲: 'src', '画面のパスの一覧': urls });
   const r = spawnSync(process.execPath, [script, tmp], { encoding: 'utf8' });
   const out = path.join(tmp, '照合の束の一覧.json');
   return { ...r, bundles: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
@@ -44,12 +44,12 @@ test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で�
   pairs[0].sections = ['Motion', 'Colors'];
   const r = run({ pairs, urls: ['http://localhost:3000/'] });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(summary(r), { 束の数: 2, '画面の URL の数': 1 });
+  assert.deepEqual(summary(r), { 束の数: 2, '画面のパスの数': 1 });
   assert.deepEqual(r.bundles.map((b) => b.number), [1, 2]);
   assert.equal(r.bundles[0].files.length, 20);
   assert.equal(r.bundles[0].files[0].file, f('p00'));
   assert.deepEqual(r.bundles[1].files, [{ file: f('p20'), sections: ['Motion', 'Colors'] }]);
-  // 画面の URL があるときは、確かめる場所が「画面」だけの規則(Components-01)を、コードで確かめる規則から除く。
+  // 画面のパスがあるときは、確かめる場所が「画面」だけの規則(Components-01)を、コードで確かめる規則から除く。
   assert.deepEqual(r.bundles[0].code_rules, []);
   // 規則の一覧の節の順と番号の順に並べる(Colors-02 を Colors-10 より前に)。
   assert.deepEqual(r.bundles[1].code_rules, ['Colors-02', 'Colors-10', 'Motion-01']);
@@ -57,15 +57,15 @@ test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で�
   assert.equal(r.bundles[1].screen_rules, 'なし');
 });
 
-test('画面の URL がないときは、節の規則を、確かめる場所が「画面」だけの規則も含めて、コードで確かめる規則に入れる', () => {
+test('画面のパスがないときは、節の規則を、確かめる場所が「画面」だけの規則も含めて、コードで確かめる規則に入れる', () => {
   const r = run({ pairs: [{ file: f('a'), sections: ['Components'] }] });
   assert.deepEqual(r.bundles[0].code_rules, ['Components-01']);
 });
 
-test('画面の URL がないときは、どの束の画面で確かめる規則も「なし」', () => {
+test('画面のパスがないときは、どの束の画面で確かめる規則も「なし」', () => {
   const r = run({ pairs: [{ file: f('a'), sections: ['Colors'] }] });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(summary(r), { 束の数: 1, '画面の URL の数': 0 });
+  assert.deepEqual(summary(r), { 束の数: 1, '画面のパスの数': 0 });
   assert.equal(r.bundles[0].screen_rules, 'なし');
   assert.deepEqual(r.bundles[0].hits, []);
 });

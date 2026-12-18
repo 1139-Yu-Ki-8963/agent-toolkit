@@ -203,6 +203,38 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
   t("--scope がないときは、部品の規則の指摘を絞らず、件数に out_of_scope を出さない", cn.status === 0 && JSON.parse(cn.stdout).total === 1 && !("out_of_scope" in JSON.parse(cn.stdout)));
 }
 {
+  // 判定を持つ返り値: 1 人だけが「当たる」とし、もう 1 人が同じ挙げた行を「当たらない」とした指摘は、「照合する人で分かれた」として両方の理由を持つ。
+  const hit = (rule_id, file, line, verdict, reason, finding) => ({ rule_id, file, line, verdict, reason, ...(finding ? { finding } : {}) });
+  const f1 = { ...color, line: 12, after_look: "本文の文字の色が colors.text になる", other_changes: [[{ file: "style.css", before: ".t { color: #999; }", occurrence: 1, after: "" }]] };
+  const ret = (name, judgments, findings = []) => w(name, { 判定: judgments, 指摘: findings });
+  const mo = path.join(D, "分かれた指摘.json");
+  const und = path.join(D, "決まらなかった箇所.json");
+  const split = run(["--design", design, "--out", mo, "--undecided", und,
+    ret("11-1.json", [hit("Colors-01", "index.html", 12, "当たる", "本文の色が #999 で外れる。", f1), hit("Colors-01", "index.html", 30, "決まらない", "規則の文だけでは決まらない。")]),
+    ret("11-2.json", [hit("Colors-01", "index.html", 12, "当たらない", "決まりの対象の外の行。"), hit("Colors-01", "index.html", 30, "当たらない", "対象の外。")])]);
+  const sm = split.status === 0 ? JSON.parse(fs.readFileSync(mo, "utf8")) : [];
+  t("判定を持つ返り値の「当たる」の指摘を読み、もう 1 人が「当たらない」と答えた指摘は、split が true で、両方の理由を持つ", split.status === 0 && sm.length === 1 && sm[0].single === true && sm[0].split === true && sm[0].split_yes === "本文の色が #999 で外れる。" && sm[0].split_no === "決まりの対象の外の行。");
+  t("まとめた指摘は、直したあとの見た目と、変更の組の 2 件目からの変更を持ち、挙げた行の鍵は持たない", sm[0].after_look === "本文の文字の色が colors.text になる" && JSON.stringify(sm[0].other_changes) === JSON.stringify(f1.other_changes) && !("hit_key" in sm[0]));
+  const um = JSON.parse(fs.readFileSync(und, "utf8"));
+  t("「決まらない」と答えられ、「当たる」と答えた人がいない行は、決まらなかった箇所に残し、件数を出す", um.length === 1 && um[0].rule_id === "Colors-01" && um[0].line === 30 && um[0].reason === "規則の文だけでは決まらない。" && JSON.parse(split.stdout).undecided === 1);
+  // 2 人とも「当たる」なら split ではない。1 人が「当たる」、もう 1 人が「決まらない」なら、single のままで split ではなく、決まらなかった箇所にも入らない。
+  const both = run(["--design", design, "--out", mo, "--undecided", und, ret("12-1.json", [hit("Colors-01", "index.html", 12, "当たる", "外れる。", f1)]), ret("12-2.json", [hit("Colors-01", "index.html", 12, "当たる", "外れる。", { ...f1, line: 13 })])]);
+  const bm = JSON.parse(fs.readFileSync(mo, "utf8"));
+  t("2 人とも「当たる」と答えた指摘は、single も split も持たない", both.status === 0 && bm.length === 1 && bm[0].single === false && !("split" in bm[0]));
+  const undec = run(["--design", design, "--out", mo, "--undecided", und, ret("13-1.json", [hit("Colors-01", "index.html", 12, "当たる", "外れる。", f1)]), ret("13-2.json", [hit("Colors-01", "index.html", 12, "決まらない", "判断できない。")])]);
+  const um2 = JSON.parse(fs.readFileSync(und, "utf8"));
+  t("1 人が「当たる」、もう 1 人が「決まらない」の指摘は、single のままで split にならず、決まらなかった箇所にも入らない", undec.status === 0 && JSON.parse(fs.readFileSync(mo, "utf8"))[0].single === true && !("split" in JSON.parse(fs.readFileSync(mo, "utf8"))[0]) && um2.length === 0);
+  t("判定の「当たる」でない行(「当たらない」と「決まらない」)からは、指摘が出ない", (() => { const r2 = run(["--design", design, "--out", mo, ret("14-1.json", [hit("Colors-01", "index.html", 12, "当たらない", "対象の外。")]), ret("14-2.json", [hit("Colors-01", "index.html", 12, "決まらない", "判断できない。")])]); return r2.status === 0 && JSON.parse(fs.readFileSync(mo, "utf8")).length === 0; })());
+  // 決めてもらう指摘の案ごとの見た目と変更は、案の並びのまま残る。
+  const f2 = { ...color, line: 12, decision_needed: true, fix_after: ["a1", "a2"], after_look: ["見た目 1", "見た目 2"], other_changes: [[], [{ file: "style.css", before: "x", occurrence: 1, after: "y" }]] };
+  const opt = run(["--design", design, "--out", mo, ret("15-1.json", [hit("Colors-01", "index.html", 12, "当たる", "外れる。", f2)]), ret("15-2.json", [hit("Colors-01", "index.html", 12, "当たる", "外れる。", f2)])]);
+  const om = JSON.parse(fs.readFileSync(mo, "utf8"))[0];
+  t("案が 2 つの指摘の after_look と other_changes は、案と同じ数で、案の順のまま残る", opt.status === 0 && JSON.stringify(om.fix_after) === JSON.stringify(["a1", "a2"]) && JSON.stringify(om.after_look) === JSON.stringify(["見た目 1", "見た目 2"]) && JSON.stringify(om.other_changes) === JSON.stringify(f2.other_changes));
+  // 前の文を消すだけの直し(fix_after が空)も、まとめられる。
+  const del = run(["--design", design, "--out", mo, ret("16-1.json", [hit("Colors-01", "index.html", 12, "当たる", "外れる。", { ...f1, fix_after: "", other_changes: undefined })]), ret("16-2.json", [])]);
+  t("前の文を消すだけの直し(fix_after が空の文字列)の指摘をまとめる", del.status === 0 && JSON.parse(fs.readFileSync(mo, "utf8"))[0].fix_after === "");
+}
+{
   const bad = run(["--知らない引数のテスト"]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }

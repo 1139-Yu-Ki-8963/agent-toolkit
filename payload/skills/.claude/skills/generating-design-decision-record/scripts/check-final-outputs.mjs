@@ -24,14 +24,10 @@ for (const pair of pairs) {
 const lines = fs.readFileSync(skillPath, 'utf8').split(/\r?\n/);
 const start = lines.findIndex((l) => l.trim() === '### 最終出力');
 const rows = [];
-const outside = [];
-const globRe = (g) => new RegExp('^' + g.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
 for (let i = start + 1; start >= 0 && i < lines.length && !lines[i].startsWith('#'); i++) {
   // 表のセルの中の `\|` は縦線の文字なので、前に `\` のない `|` だけで区切り、区切ったあとに `\|` を `|` に戻す。
   const cells = lines[i].split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
   if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) rows.push(cells);
-  // 出力の種類が「表の外」で始まる行は、成果物に数えず、結果のフォルダの中にあってよいファイルの名前(見分け方のバッククォートの中)だけを持つ。
-  if (cells.length === 4 && cells[1].startsWith('表の外')) outside.push(...[...cells[2].matchAll(/`([^`]+)`/g)].map((m) => m[1]));
 }
 const fill = (text) => text.replace(/<([^<>]+)>/g, (m, name) => (values.has(name) ? values.get(name) : m));
 const entries = rows.map(([name, kind, how, zeroOk]) => {
@@ -53,7 +49,7 @@ for (const e of entries) {
   if (e.zeroOk === 'いいえ' && e.found.length === 0) errors.push(`最終出力の表の行「${e.name}」: ${e.full} に当たるものがない。スキルがこのパスに書いたかを確かめてください。`);
   if (e.kind !== 'フォルダ' || e.skipChildren || !fs.existsSync(e.full)) continue;
   for (const child of fs.readdirSync(e.full)) {
-    const known = e.extra.some((x) => globRe(x).test(child)) || outside.some((x) => globRe(x).test(child)) || entries.some((o) => o !== e && o.dir === e.full && o.re.test(child));
+    const known = e.extra.includes(child) || entries.some((o) => o !== e && o.dir === e.full && o.re.test(child));
     if (!known) errors.push(`最終出力の表の行「${e.name}」: ${path.join(e.full, child)} が最終出力の表のどの行にも当たらない。表の行を追加するか、スキルがこのファイルを書く手順を直してください。`);
   }
 }

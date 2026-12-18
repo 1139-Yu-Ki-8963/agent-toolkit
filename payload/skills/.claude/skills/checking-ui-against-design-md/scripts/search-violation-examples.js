@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(assets/画面のファイルの書き方.json)の値で見分ける
+// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の、違反の例と合格の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形(文字の並び、CSS のプロパティと値、タグの属性の名前)を作り、画面のファイルの 1 行ごとに当て、当たった行を件数の上限なしですべて書く。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(assets/画面のファイルの書き方.json)の値で見分ける
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
 // 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
@@ -193,36 +193,33 @@ function buttonPlacementHits(rules, files) {
   return hits;
 }
 
+// 例のコードのタグに書かれた属性の名前(`<table border="1">` の border)が、画面のファイルのタグの属性として書かれた行に当てるため、属性の名前ごとの検索の形を作る。
+function attributePatterns(text) {
+  const out = [];
+  for (const m of String(text ?? "").matchAll(/`([^`]+)`/g)) {
+    for (const tag of m[1].matchAll(/<[A-Za-z][\w:.-]*((?:\s+[^<>]*)?)>?/g)) {
+      for (const a of tag[1].matchAll(/(?<=\s)([A-Za-z][\w:.-]*)\s*=\s*["'{]/g)) out.push(new RegExp(`(?<![\\w-])${esc(a[1])}\\s*=\\s*["'{]`, "i"));
+    }
+  }
+  return out;
+}
+
+// 規則 1 つの確かめる対象の行を決める検索の形。違反の例と合格の例の、引用の文字の並びと、CSS のプロパティと値と、属性の名前に当てる。
+function examplePatterns(rule) {
+  return [...patternsOf(rule.bad), ...patternsOf(rule.good), ...attributePatterns(rule.bad), ...attributePatterns(rule.good)];
+}
+
 function search(rules, files) {
   // 画面だけで確かめる規則をコードで探さないため、確かめる場所に「コード」を含む規則だけを選ぶ。
-  const targets = rules.filter((r) => /コード/.test(r.where)).map((r) => ({ id: r.id, res: patternsOf(r.bad) })).filter((t) => t.res.length > 0);
+  const targets = rules.filter((r) => /コード/.test(r.where)).map((r) => ({ id: r.id, res: examplePatterns(r) })).filter((t) => t.res.length > 0);
   const hits = [];
   for (const file of files) {
     fs.readFileSync(file, "utf8").split(/\r?\n/).forEach((text, i) => {
       for (const t of targets) if (t.res.some((re) => re.test(text))) hits.push({ rule_id: t.id, file, line: i + 1, text: text.trim().slice(0, 200) });
     });
   }
-  return capHits([...hits, ...buttonPlacementHits(rules, files)]);
-}
-
-// 1 つの規則が 1 つのファイルに当たる行は 10 行までにし、残りは「ほかに <数> 行が同じ形に当たる(<行の番号の並び> 行目)」の 1 件にまとめる。
-const HIT_LIMIT = 10;
-function capHits(hits) {
-  const count = new Map();
-  const rest = new Map();
-  const out = [];
-  for (const h of hits) {
-    const key = JSON.stringify([h.rule_id, h.file]);
-    const n = (count.get(key) ?? 0) + 1;
-    count.set(key, n);
-    if (n <= HIT_LIMIT) out.push(h);
-    else rest.set(key, [...(rest.get(key) ?? []), h]);
-  }
-  for (const [key, list] of rest) {
-    const [rule_id, file] = JSON.parse(key);
-    out.push({ rule_id, file, line: list[0].line, text: `ほかに ${list.length} 行が同じ形に当たる(${list.map((h) => h.line).join("、")} 行目)` });
-  }
-  return out;
+  // 照合する人が、挙げた行の 1 件ずつに答えを返すので、当たった行は、件数の上限を持たずにすべて返す。
+  return [...hits, ...buttonPlacementHits(rules, files)];
 }
 
 function parseArgs(argv) {
@@ -249,4 +246,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { patternsOf, search, isPlacementRule, STYLE_FILE };
+module.exports = { patternsOf, attributePatterns, examplePatterns, search, isPlacementRule, STYLE_FILE };

@@ -19,7 +19,7 @@ const first = {
   変更なし: '決定の記録は、今の選択から変わる箇所がなく、書き換えませんでした。',
 }[status];
 console.log([
-  `${first}値 ${rec.values.length} 件、部品 ${rec.parts.length} 件、規則 ${rec.rules.length} 件、入れなかった決まり ${rec.excluded.length} 件です。決定の記録: ${file}`,
+  `${first}値 ${rec.values.length} 件、部品 ${rec.parts.length} 件${rec.looks.length > 0 ? `、画面に出た見た目 ${rec.looks.length} 件` : ''}、規則 ${rec.rules.length} 件、入れなかった決まり ${rec.excluded.length} 件です。決定の記録: ${file}`,
   `規則の出典: ${rec.sources.filter((s) => s.state !== '決定の記録').length} 件(新規 ${rec.sources.filter((s) => s.state === '新規').length} 件、版更新 ${rec.sources.filter((s) => s.state === '版更新').length} 件、作り直さない ${rec.sources.filter((s) => s.state === '作り直さない').length} 件、雛形を使う ${rec.sources.filter((s) => s.state === '雛形を使う').length} 件)`,
   '次は、generating-design-md-and-system-html で、この決定の記録から DESIGN.md とデザインシステムの HTML を作れます。',
 ].join('\n'));

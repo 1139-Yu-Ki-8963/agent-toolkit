@@ -86,6 +86,22 @@ omitted:
 - 合格の例: `<x-widget type="text" class="wide">`
 - 違反の例: `<x-widget type="text" class="wide" style="color:red">`
 
+### Components-05: ボタンの部品 `x-widget[type=text].wide` は、画面で測った見た目(背景の色 `#0b6e4f`、文字の色 `#ffffff`、書体 `Noto Sans JP`、文字の大きさ `16px`、文字の太さ `700`、行の高さ `24px`、内側の余白 `12px 24px 12px 24px`、外側の余白 `0px 0px 0px 0px`、枠線 `0px none #0b6e4f`、角の丸み `8px`)にする
+- 出典: S3 「D6: ボタンの画面に出た見た目」
+- 決まりの対象: ボタン(button)の画面に出た見た目
+- 重さ: 直す
+- 確かめる場所: コードと画面
+- 合格の例: `<x-widget type="text" class="wide">`
+- 違反の例: `<x-widget type="text" class="wide" style="background-color:red">`
+
+### Components-06: 画面の題名の部品 `h1` は、画面で測った見た目(背景の色 `#ffffff`、文字の色 `#1a1a1c`、書体 `Noto Sans JP`、文字の大きさ `24px`、文字の太さ `700`、行の高さ `32px`、内側の余白 `0px 0px 0px 0px`、外側の余白 `0px 0px 0px 0px`、枠線 `0px none #1a1a1c`、角の丸み `0px`)にする
+- 出典: S3 「D7: 画面の題名の画面に出た見た目」
+- 決まりの対象: 画面の題名(h1)の画面に出た見た目
+- 重さ: 直す
+- 確かめる場所: コードと画面
+- 合格の例: `<h1>`
+- 違反の例: `<h1 style="background-color:red">`
+
 ## Accessibility
 
 規則なし
@@ -94,4 +110,4 @@ omitted:
 
 - S1: ボタン(場所: docs/button.md、version: 0aa0c1708ede536c26e33574672d4935d73aa712b266e11558571764c28f0f78)
 - S2: 色(場所: docs/color.md、version: 919ec1ee6c22a65710179fc466a30e8271a3b82ff177deca39a82285fc09b44c)
-- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: c1d5b5d662b371f6fe4bfda32d31c42106d2ed2764c9a647e55d3b3062198822)
+- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: 88deb8ea0967ce93ee10e337cf63fe51133d229f261cd4a1c9ac834ac4485fcb)

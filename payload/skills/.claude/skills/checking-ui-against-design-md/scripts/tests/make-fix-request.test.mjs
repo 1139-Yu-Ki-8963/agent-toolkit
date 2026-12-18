@@ -17,10 +17,10 @@ const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 // 最初の照合を書いた世界(lines の行に Colors-01 の指摘。decide の行は決めてもらう指摘)
-function made(lines = [3, 5], decide = []) {
+function made(lines = [3, 5], decide = [], urls = []) {
   const w = world('make-fix-request');
   worlds.push(w);
-  const r = round(w);
+  const r = round(w, { urls });
   const all = [...lines.map((l) => finding(w, 'Colors-01', l)), ...decide.map((l) => finding(w, 'Colors-02', l, { decision_needed: true, fix_after: ['案 1', '案 2'] }))];
   assert.equal(checkAndWrite(w, r, all).status, 0);
   assert.equal(renderAll(w, r).status, 0);
@@ -138,4 +138,13 @@ test('数字でない引数、--answer のあとの答えがない呼び出し�
     assert.equal(x.status, 2, args.join(' '));
     assert.match(x.stderr, TWO_LINES);
   }
+});
+
+test('一覧が画面のパスを持つときは、依頼の文の 2 行目に「画面のパス: 」を足し、持たないときは足さない', { skip: AJV_SKIP }, () => {
+  const c = made([3], [], ['/app/orders/search', '/admin/users']);
+  const x = req(c, '--answer', '1 を直して');
+  assert.equal(x.status, 0, x.stderr);
+  assert.equal(x.stdout, `${c.w.results.split(path.sep).join('/')} の指摘を直して。\n画面のパス: /app/orders/search /admin/users\n`);
+  const plain = made([3]);
+  assert.equal(req(plain, '--answer', '1 を直して').stdout, `${plain.w.results.split(path.sep).join('/')} の指摘を直して。\n`);
 });

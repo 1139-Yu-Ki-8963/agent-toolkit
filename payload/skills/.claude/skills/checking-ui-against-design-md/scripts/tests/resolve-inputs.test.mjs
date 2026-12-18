@@ -59,13 +59,13 @@ test('直さないと決めた箇所の一覧.json は、読んだ配列を出�
 });
 
 test('最初の照合は、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', { skip: AJV_SKIP }, () => {
-  const r = run(proj, '--project', proj, '--url', 'http://localhost:3000/login');
+  const r = run(proj, '--project', proj, '--screen', 'http://localhost:3000/login');
   assert.equal(r.status, 0, r.stderr);
   const x = JSON.parse(r.stdout);
   assert.equal(x.調べる範囲, 'プロジェクト全体');
   assert.equal(x.終わり方, '報告まで');
   assert.equal(x.調べ直しか, '最初の照合');
-  assert.deepEqual(x['画面の URL の一覧'], ['http://localhost:3000/login']);
+  assert.deepEqual(x['画面のパスの一覧'], ['http://localhost:3000/login']);
   assert.equal(x['DESIGN.md のパス'], path.join(proj, 'DESIGN.md').split(path.sep).join('/'));
   assert.match(x['DESIGN.md の版'], /^[0-9a-f]{64}$/);
   assert.ok(x.結果のフォルダ.startsWith(x.結果の置き場 + '/'));
@@ -89,7 +89,7 @@ test('調べ直しは、前の回の照合の入力を読み、回と前の回�
   assert.ok(x['前の回の一覧の json'].endsWith('/調べ直し-2/調べ直しの結果.json'));
   assert.equal(x['前の回の DESIGN.md の版'], 'bbb');
   assert.equal(x.調べる範囲, 'src/pages');
-  assert.deepEqual(x['画面の URL の一覧'], []);
+  assert.deepEqual(x['画面のパスの一覧'], []);
   assert.deepEqual(x.前の回の照合した画面のファイルの一覧, [path.join(proj, 'src', 'a.tsx').split(path.sep).join('/')]);
 });
 

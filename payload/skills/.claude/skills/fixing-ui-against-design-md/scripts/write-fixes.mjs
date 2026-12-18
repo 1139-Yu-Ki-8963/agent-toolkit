@@ -2,7 +2,7 @@
 // 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。apply-fixes.js の出力(子のプロセスで実行する)。直しの案の folder の直下の 調べ直し-<回>/調べ直しの結果.json の名前(直す対象の一覧を決めるため)
-// 書くもの: files の status が「書く」の画面のファイル(apply-fixes.js が書く)と、1 件以上書いたときの <直しの案の folder>/直した行.json({"target", "fixed_numbers", "files": [{"path", "file", "lines": [[始め, 終わり], ...]}]}。lines は、直した後の中身での、前の文から実際に変わった行。同じ target の記録が既にあるときは、前の fixed_numbers と、今回書いていない画面のファイルの組を残す)。標準出力に、書いたファイルごとの「書いた: <パス>」の行と、直した行.json を書いたときの「直した行の記録: <パス>」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: files の status が「書く」の画面のファイル(apply-fixes.js が書く)と、書く前の画面のファイルの写し(<一時フォルダのパス>/元のファイル/<連番> と 元のファイルの一覧.json)と、1 件以上書いたときの <直しの案の folder>/直した行.json({"target", "fixed_numbers", "files": [{"path", "file", "lines": [[始め, 終わり], ...]}]}。lines は、直した後の中身での、前の文から実際に変わった行。同じ target の記録が既にあるときは、前の fixed_numbers と、今回書いていない画面のファイルの組を残す)。標準出力に、書いたファイルごとの「書いた: <パス>」の行と、直した行.json を書いたときの「直した行の記録: <パス>」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は「書く」のファイルをすべて書いた(0 件を含む)。1 は書けないファイルがあった。2 は呼び出しの誤りか、直しの案の JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,16 @@ const fixedNumbers = new Set();
 const recordFiles = [];
 // 途中のファイルで止まったときに、中止の表示の「中止までの成果物」に書けるように、それまでに書いたファイルを覚える
 const written = [];
+// 写真の確かめで「崩れている」となった直しを元に戻せるように、書く前の画面のファイルを一時フォルダに取っておく
+const backups = [];
 for (const f of plan.files.filter((x) => x.status === '書く')) {
+  try {
+    const backup = path.join(tmp, '元のファイル', String(backups.length + 1));
+    fs.mkdirSync(path.dirname(backup), { recursive: true });
+    fs.copyFileSync(f.path, backup);
+    backups.push({ path: f.path, backup });
+    fs.writeFileSync(path.join(tmp, '元のファイルの一覧.json'), `${JSON.stringify(backups, null, 2)}\n`);
+  } catch { stop(1, `${f.path} の元のファイルを一時フォルダに取っておけない(それまでに書いたファイル: ${written.length ? written.join('、') : 'なし'})。`, '一時フォルダに書けるかと、ファイルの権限を確かめてから、もう一度返事をする。'); }
   const r = spawnSync(process.execPath, [path.join(HERE, 'apply-fixes.js'), f.path, f.edits, '--write'], { encoding: 'utf8' });
   let out = null;
   // apply-fixes.js は、標準出力の 1 行に結果の JSON を出す

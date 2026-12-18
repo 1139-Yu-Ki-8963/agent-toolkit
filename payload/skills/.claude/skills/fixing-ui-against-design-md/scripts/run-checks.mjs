@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 直しの案の JSON の files に status が「書く」のファイルがあるときに、プロジェクトの package.json の scripts の build、typecheck、test のうちあるものを、この順に `npm --prefix "<project>" run <名前>` で実行し、確かめのコマンドの結果を出す(step 3-6)
+// 目的: 直しの案の JSON の files に status が「書く」のファイルがあるときに、プロジェクトの package.json の scripts の build、typecheck、test のうちあるものを、この順に `npm --prefix "<project>" run <名前>` で実行し、確かめのコマンドの結果を出す(step 3-9)
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/直しの案.json の project と files の status、<project>/package.json(あるとき)
 // 書くもの: なし(確かめのコマンドが作るファイルは、プロジェクトの決まりのまま残す。標準出力に、確かめのコマンドの結果 [{"command": "<コマンド>", "code": <終了コード>}] の 1 行の JSON。「書く」のファイルが 0 件か、package.json がないか、3 つの名前のどれもないときは []。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)

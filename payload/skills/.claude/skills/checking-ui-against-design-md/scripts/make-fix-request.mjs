@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 「修正まで」のときに fixing-ui-against-design-md へ渡す依頼の文を、スクリプトで固定し、直す指摘の承認を 直す指摘の選択.json(承認の記録。追記だけ)に残す。直す対象の一覧は、<結果のフォルダ>/調べ直し-<回>/調べ直しの結果.json のうち回の数が最も大きいもので、なければ <結果のフォルダ>/指摘の一覧.json。3 つの使い方がある。(1) 番号も答えもない(step 9-1)は、一覧の HTML が保存した承認の記録(直す指摘の選択.json)から、一覧の版が今の一覧と合う最後の承認を一時ファイルに書いて、形とつながり(承認の fix と skip の番号が一覧にあること)を確かめ、合うときだけ依頼の文を出す。記録に承認があるのに、今の一覧と合う承認がないときは、使わずに止まる。承認がなく、選べる指摘が 10 件以下ならチャットで聞く(終了コード 4)、11 件以上なら HTML で選ばせる(終了コード 3)。(2) --answer(step 9-3)は、実行者が 1 字も変えずに渡したユーザーの答えの文から、番号を読んで承認を記録に追記する。読めないときは、終了コード 5。(3) 番号(step 9-5)は、最新の調べ直しの結果の、直しで書き換えた行の新しい指摘の番号だけを渡せ、その番号の承認を記録に追記する
+// 目的: 「修正まで」のときに fixing-ui-against-design-md へ渡す依頼の文(1 行目「<結果のフォルダ> の指摘を直して。」と、一覧の properties「画面」が 1 件以上のときの 2 行目「画面のパス: <パスを空白で区切る>」)を、スクリプトで固定し、直す指摘の承認を 直す指摘の選択.json(承認の記録。追記だけ)に残す。直す対象の一覧は、<結果のフォルダ>/調べ直し-<回>/調べ直しの結果.json のうち回の数が最も大きいもので、なければ <結果のフォルダ>/指摘の一覧.json。3 つの使い方がある。(1) 番号も答えもない(step 9-1)は、一覧の HTML が保存した承認の記録(直す指摘の選択.json)から、一覧の版が今の一覧と合う最後の承認を一時ファイルに書いて、形とつながり(承認の fix と skip の番号が一覧にあること)を確かめ、合うときだけ依頼の文を出す。記録に承認があるのに、今の一覧と合う承認がないときは、使わずに止まる。承認がなく、選べる指摘が 10 件以下ならチャットで聞く(終了コード 4)、11 件以上なら HTML で選ばせる(終了コード 3)。(2) --answer(step 9-3)は、実行者が 1 字も変えずに渡したユーザーの答えの文から、番号を読んで承認を記録に追記する。読めないときは、終了コード 5。(3) 番号(step 9-5)は、最新の調べ直しの結果の、直しで書き換えた行の新しい指摘の番号だけを渡せ、その番号の承認を記録に追記する
 // 引数: "<結果のフォルダ>" [--answer "<ユーザーの答えの文>"] [<番号>...](番号は数字だけ。--answer と番号は一緒に使えない)
 // 読むもの: 直す対象の一覧の JSON(勧める案を持つ)、同じフォルダの 直す指摘の選択.json
 // 書くもの: 直す対象の一覧と同じフォルダの 直す指摘の選択.json(承認を追記したときだけ)。標準出力に、依頼の文か、利用者に頼む行(終了コード 3、4、5 のとき)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -57,7 +57,8 @@ export function main(argv) {
     if (!target) throw new Stop(2, `${slash(results)} に指摘の一覧.json も調べ直しの結果.json もない。`, '指摘の一覧.json を持つ結果のフォルダを渡して、もう一度実行する。');
     const listFile = path.join(target.dir, `${target.name}.json`);
     const listName = `${target.name}.json`;
-    const request = `${slash(results)} の指摘を直して。`;
+    // 画面のパスがあるときは、fixing-ui-against-design-md が直したあとの画面を写真で確かめられるように、2 行目に渡す
+    const request0 = `${slash(results)} の指摘を直して。`;
     const html = slash(path.join(target.dir, `${target.name}.html`));
     const selFile = path.join(target.dir, SELECTION);
 
@@ -66,6 +67,8 @@ export function main(argv) {
     if (shape.code !== 0) throw new Stop(1, `${slash(listFile)} が指摘の一覧の形に合わない(${shape.lines.slice(0, 3).join(' / ')})。`, '照合し直して一覧を作り直してから、もう一度実行する。');
     const bytes = fs.readFileSync(listFile);
     const sarif = JSON.parse(bytes.toString('utf8'));
+    const screens = sarif.runs?.[0]?.properties?.画面 ?? [];
+    const request = screens.length > 0 ? `${request0}\n画面のパス: ${screens.join(' ')}` : request0;
     const version = listVersion(bytes);
     const view = listView(sarif);
     const recommended = new Map(view.filter((f) => f.recommended !== undefined).map((f) => [f.number, f.recommended]));

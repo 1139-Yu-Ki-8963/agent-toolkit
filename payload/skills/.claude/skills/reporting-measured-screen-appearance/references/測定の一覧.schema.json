@@ -1,0 +1,144 @@
+{
+  "title": "測定の一覧の形",
+  "description": "measure-screens.mjs が一時フォルダに書く、測った画面と測れなかった画面",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "測った画面",
+    "測れなかった画面"
+  ],
+  "properties": {
+    "測った画面": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面のパス",
+          "利用者",
+          "最終のパス",
+          "幅",
+          "高さ",
+          "測った要素の数",
+          "結果ファイル",
+          "写真ファイル"
+        ],
+        "properties": {
+          "画面のパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "利用者": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "名前",
+              "権限のグループ",
+              "根拠"
+            ],
+            "properties": {
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "権限のグループ": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                ]
+              },
+              "根拠": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "ファイル",
+                      "行",
+                      "引用"
+                    ],
+                    "properties": {
+                      "ファイル": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "行": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "引用": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "最終のパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "幅": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "高さ": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "測った要素の数": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "結果ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "写真ファイル": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "測れなかった画面": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面のパス",
+          "理由",
+          "試した利用者"
+        ],
+        "properties": {
+          "画面のパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "試した利用者": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

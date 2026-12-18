@@ -35,11 +35,12 @@ test('直した指摘、勧める案がない指摘、変更なしのファイ�
   const r = run(make(PLAN), '--checks', JSON.stringify([{ command: 'npm --prefix "/p/my-app" run build', code: 0 }]));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.stdout.trim().split('\n'), [
-    '1、3、9、11 を直しました。',
+    '1、3、9、11 を直しました(写真で確かめていない)。',
     '1. src/pages/login.tsx:42 本文の文字の色を colors.text の #1A1A1C にした',
     '3. src/pages/login.tsx:58 ボタンの角の丸みを rounded.md の 8px にした',
     '9. src/components/Card.tsx:12 案 2 のとおり、カードの余白を spacing の 16px にした(推し量ったファイル)',
     '11. src/a.css:3 直し済み',
+    '直しは書いたが、画面の写真で確かめていない(完了ではない)。理由: 写真の確かめの準備をしていない',
     '勧める案が指摘の一覧にないため案 1 で直した指摘: 9',
     '変更なし(直し済み)のファイル: /p/my-app/src/a.css',
     '確かめのコマンド: `npm --prefix "/p/my-app" run build`(終了コード 0)',
@@ -80,4 +81,47 @@ test('引数の誤り、JSON がない、形が違うときは、終了コード
     assert.equal(r.status, 2);
     twoLines(r);
   }
+});
+
+// 写真の確かめの状態を、一時フォルダに書く
+const withPhotos = (plan, list, judged) => {
+  const tmp = make(plan);
+  fs.writeFileSync(path.join(tmp, '写真の一覧.json'), JSON.stringify({ 確かめる: true, 理由: null, e2e: '/p/e2e', 画面のパス: ['/a'], 画面: [{ 画面のパス: '/a', 利用者: 'staff', 権限のグループ: '店員', 前の写真: '写真/前-001.png', 後の写真: '写真/後-001.png' }], 開けなかった画面: [], 元に戻した番号: [], 元に戻したファイル: [], 写真の保存先: '/r/直しの写真/20261218-102030', ...list }));
+  if (judged) fs.writeFileSync(path.join(tmp, '写真の判定.json'), JSON.stringify({ 判定: judged }));
+  return tmp;
+};
+const J = (kind, reason = '見出しが中央にある') => ({ 画面のパス: '/a', 比べた所: '見出しの寄せ', 判定: kind, 理由: reason, 指摘の番号: [1, 3] });
+const PHOTO_PLAN = { folder: '/r', project: '/p', files: [{ path: '/p/a.css', file: 'a.css', guessed: false, status: '書く', edits: 'x', fixes: [{ number: 1, line: 2, change: '色を変えた' }, { number: 3, line: 4, change: '角を変えた' }] }], unresolved: [], skip: [], no_recommended: [] };
+
+test('写真で確かめたときは、1 行目に「写真で確かめていない」を付けず、確かめた画面と写真の置き場を出す', () => {
+  const r = run(withPhotos(PHOTO_PLAN, {}, [J('直したあとの見た目のとおり')]), '--checks', '[]');
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines[0], '1、3 を直しました。');
+  assert.ok(lines.includes('写真で確かめた画面(直したあとの見た目のとおり): /a'));
+  assert.ok(lines.includes('写真の置き場: /r/直しの写真/20261218-102030'));
+  assert.ok(!r.stdout.includes('写真で確かめていない'));
+});
+
+test('写真で崩れていて元に戻したときは、戻した指摘と理由と写真を出し、直したファイルから外す', () => {
+  const r = run(withPhotos(PHOTO_PLAN, { 元に戻した番号: [1, 3], 元に戻したファイル: ['/p/a.css'] }, [J('崩れている', '見出しが左端に寄った')]), '--checks', '[]');
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines[0], '直した指摘は 0 件です。');
+  assert.ok(lines.includes('写真で崩れていたため、元に戻した指摘: 1、3。戻したファイル: /p/a.css'));
+  assert.ok(lines.includes('崩れている: /a(見出しの寄せ)。理由: 見出しが左端に寄った。写真: /r/直しの写真/20261218-102030/前-001.png と /r/直しの写真/20261218-102030/後-001.png'));
+  assert.ok(lines.includes('直したファイル: なし'));
+});
+
+test('写真で決まらなかったときは、写真を出して人に確かめてもらう', () => {
+  const r = run(withPhotos(PHOTO_PLAN, {}, [J('決まらない', '白紙の写真')]), '--checks', '[]');
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines[0], '1、3 を直しました。');
+  assert.ok(lines.some((l) => l.startsWith('写真で決まらなかった画面(人に確かめてもらう): /a(見出しの寄せ)。理由: 白紙の写真。写真: ')));
+});
+
+test('写真の確かめをしなかったときは、1 行目に「写真で確かめていない」を付け、理由を出す', () => {
+  const r = run(withPhotos(PHOTO_PLAN, { 確かめる: false, 理由: 'e2e/ の仕組みがない', 画面: [] }), '--checks', '[]');
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines[0], '1、3 を直しました(写真で確かめていない)。');
+  assert.ok(lines.includes('直しは書いたが、画面の写真で確かめていない(完了ではない)。理由: e2e/ の仕組みがない'));
 });

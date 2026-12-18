@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// 目的: 照合者 2 人の指摘をまとめ、single(1 人だけが指摘なら true)と重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
-// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] "<照合者の返り値のファイルのパス>"...
+// 目的: 照合者 2 人の指摘(返り値の「判定」の「当たる」の指摘と、「指摘」の指摘)をまとめ、single(1 人だけが指摘なら true)と、split(1 人だけが指摘し、もう 1 人が同じ挙げた行を「当たらない」と答えたなら true。split_yes と split_no に両方の理由を持つ)と、案ごとの直したあとの見た目(after_look)と変更の組の 2 件目からの変更(other_changes)と、「決まらない」と答えられ「当たる」と答えた人がいない行(決まらなかった箇所)と、重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
+// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] [--undecided "<決まらなかった箇所の JSON>"] "<照合者の返り値のファイルのパス>"...
 // 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、照合者の返り値のファイル
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
 const path = require("path");
-const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates } = require("./check-findings.js");
+const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates, readReturn, hitKey } = require("./check-findings.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/merge-findings.js があるかと、DESIGN.md を読めるかを確かめてから、もう一度依頼する。`); };
 
@@ -63,7 +63,7 @@ function readDesign(designPath) {
     if (rule && rule[2].trim() === "(消した規則)") current = null;
     else if (rule) {
       // DESIGN.md の形の既定の値に合わせるため、重さを「直す」、確かめる場所を「コードと画面」で始める。
-      current = { id: rule[1], text: rule[2].trim(), line: i + 1, section, weight: "直す", where: "コードと画面", bad: "" };
+      current = { id: rule[1], text: rule[2].trim(), line: i + 1, section, weight: "直す", where: "コードと画面", bad: "", good: "", scope: "" };
       rules.push(current);
     }
     const w = line.match(/^-\s*重さ:\s*(直す|できれば直す)/);
@@ -72,6 +72,12 @@ function readDesign(designPath) {
     if (where && current) current.where = where[1].trim();
     const bad = line.match(/^-\s*違反の例:\s*(.+)$/);
     if (bad && current) current.bad = bad[1];
+    // 下調べが、合格の例の引用の文字の並びにも当たる行を挙げるため、合格の例を読む。
+    const good = line.match(/^-\s*合格の例:\s*(.+)$/);
+    if (good && current) current.good = good[1];
+    // 照合する人に、規則が当たる画面の部分を渡すため、決まりの対象の行(あるときだけ)を読む。
+    const scope = line.match(/^-\s*決まりの対象:\s*(.+)$/);
+    if (scope && current) current.scope = scope[1].trim();
   });
   return rules;
 }
@@ -290,24 +296,34 @@ function merge(lists, rules, opts = {}) {
         excluded++;
         continue;
       }
-      const f = { ...raw, file: toRel(raw.file, opts.root) };
+      // 挙げた行の鍵(hit_key)は、まとめた指摘に残さず、「照合する人で分かれた」を決めるためだけに持つ。
+      const { hit_key: hit, ...rawRest } = raw;
+      const f = { ...rawRest, file: toRel(raw.file, opts.root) };
       // 部品の規則の指摘は、規則の対象の要素の中の指摘だけを残す。対象の要素の外の指摘(クラスのない th など)は、対象の外の指摘に分ける。
       if (opts.scope && !isScreen(f) && opts.scope.rules.has(f.rule_id) && !inTargets(f, opts.scope.targets, opts.root)) {
         outOfScope.push({ rule_id: f.rule_id, file: f.file, line: f.line, problem: f.problem });
         continue;
       }
       const undef = [];
-      const options = optionsOf(f).map((o) => (f.kind === "insert" ? o : reindent(o, f.fix_before))).filter((o) => {
-        if (!opts.defined) return true;
-        const u = undefinedVars(o, opts.defined);
-        undef.push(...u);
-        // 案を合わせる前に外し、ほかの照合者の正しい案を残すため、定義のない変数を書く案だけを外す。
-        return u.length === 0;
+      const options = [];
+      // 案ごとの、直したあとの見た目と、変更の組の 2 件目からの変更を、案の鍵で引けるように持つ(案を合わせても、案に付いた見た目と変更が離れないため)。
+      const meta = new Map();
+      const looks = Array.isArray(f.after_look) ? f.after_look : [f.after_look];
+      optionsOf(f).forEach((o, idx) => {
+        const shown = f.kind === "insert" ? o : reindent(o, f.fix_before);
+        if (opts.defined) {
+          const u = undefinedVars(shown, opts.defined);
+          undef.push(...u);
+          // 案を合わせる前に外し、ほかの照合者の正しい案を残すため、定義のない変数を書く案だけを外す。
+          if (u.length > 0) return;
+        }
+        options.push(shown);
+        if (!meta.has(strictKey(shown))) meta.set(strictKey(shown), { look: typeof looks[idx] === "string" ? looks[idx] : undefined, others: Array.isArray(f.other_changes) && Array.isArray(f.other_changes[idx]) ? f.other_changes[idx] : [] });
       });
       if (!isScreen(f)) recountOccurrence(f, opts.root, cache);
       const span = isScreen(f) ? [f.line, f.line] : spanOf(f, opts.root, cache);
       const block = blockOf(f, span, opts.root, cache);
-      items.push({ f, who: new Set([who]), options, undef, span, block, key: keyOf(f) });
+      items.push({ f, who: new Set([who]), options, undef, span, block, key: keyOf(f), meta, hit });
     }
   }
   // 直す前の文が違う 2 件を 1 件にすると、代表でない指摘の直しは捨てられる。直す前の文に同じ行がない 2 件と、広い方の案が狭い方の文を書き換えない 2 件は、分ける。
@@ -378,8 +394,16 @@ function merge(lists, rules, opts = {}) {
     const who = new Set(group.flatMap((c) => [...c.who]));
     const span = [Math.min(...group.map((c) => c.span[0])), Math.max(...group.map((c) => c.span[1]))];
     const checked = unionList(group.flatMap((c) => c.rep.f.checked_by || []));
+    // 案ごとの見た目と 2 件目からの変更は、代表の指摘、塊のほかの指摘、塊の指摘をまとめる前の指摘の順に、案の鍵で探す。
+    const metaOf = new Map();
+    for (const c of group) for (const m of [c.rep, ...c.members]) for (const [k, v] of m.meta ?? []) if (!metaOf.has(k)) metaOf.set(k, v);
+    const metas = options.map((o) => metaOf.get(strictKey(o)));
+    const { after_look: _look, other_changes: _others, ...mainRest } = main.rep.f;
     const finding = {
-      ...main.rep.f,
+      ...mainRest,
+      // すべての案が見た目を持つときだけ、after_look を書く(前の形の返り値は持たない)。変更の組の 2 件目からの変更は、1 件でもあるときだけ書く。
+      ...(metas.every((m) => m && typeof m.look === "string") ? { after_look: options.length > 1 ? metas.map((m) => m.look) : metas[0].look } : {}),
+      ...(metas.some((m) => m && m.others.length > 0) ? { other_changes: metas.map((m) => (m ? m.others : [])) } : {}),
       fix_reason: reason,
       fix_after: options.length > 1 ? options : options[0],
       decision_needed: options.length > 1,
@@ -391,6 +415,22 @@ function merge(lists, rules, opts = {}) {
       line_end: isScreen(main.rep.f) ? main.rep.f.line : span[1],
       section: rule.section,
     };
+    // 1 人だけが「当たる」とし、もう 1 人が同じ挙げた行を「当たらない」とした指摘は、「照合する人で分かれた」として、両方の理由を残す。「決まらない」と答えたもう 1 人は、分かれた数に入れない。
+    const hitKeys = unionList(group.flatMap((c) => c.members.map((m) => m.hit).filter(Boolean)));
+    if (finding.single && opts.judgments && hitKeys.length > 0) {
+      const own = [...who][0];
+      const partner = own === "1" ? "2" : own === "2" ? "1" : null;
+      for (const k of hitKeys) {
+        const mine = opts.judgments.get(own)?.get(k);
+        const theirs = partner ? opts.judgments.get(partner)?.get(k) : undefined;
+        if (mine && theirs && theirs.verdict === "当たらない") {
+          finding.split = true;
+          finding.split_yes = mine.reason;
+          finding.split_no = theirs.reason;
+          break;
+        }
+      }
+    }
     if (checked.length > 0) finding.checked_by = checked;
     if (related.length > 0) finding.related_rules = related;
     return finding;
@@ -425,7 +465,23 @@ function merge(lists, rules, opts = {}) {
   }
   const d = duplicates(findings);
   if (d.length > 0) throw new Error(`同じ直しの指摘が 2 件ある(番号 ${d.map((x) => x.join(" と ")).join("、")})`);
-  return { findings, counts, dropped, outOfScope };
+  // 「決まらない」と答えた行のうち、「当たる」と答えた照合者がいない行は、黙って捨てずに、決まらなかった箇所として残す(人が確かめる)。
+  const undecided = [];
+  if (opts.judgments) {
+    const claimed = new Set(items.map((i) => i.hit).filter(Boolean));
+    const seenKeys = new Set();
+    for (const [, byKey] of opts.judgments) {
+      for (const [k, j] of byKey) {
+        if (j.verdict !== "決まらない" || claimed.has(k) || seenKeys.has(k)) continue;
+        seenKeys.add(k);
+        const [rule_id, file, line] = JSON.parse(k);
+        undecided.push({ rule_id, file: toRel(file, opts.root), line, reason: j.reason });
+      }
+    }
+    undecided.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule_id.localeCompare(b.rule_id));
+    counts.undecided = undecided.length;
+  }
+  return { findings, counts, dropped, outOfScope, undecided };
 }
 
 function whoOf(file, index) {
@@ -435,7 +491,7 @@ function whoOf(file, index) {
 }
 
 function parseArgs(argv) {
-  const a = { design: null, out: null, root: null, cssVars: null, dropped: null, scope: null, outOfScope: null, files: [] };
+  const a = { design: null, out: null, root: null, cssVars: null, dropped: null, scope: null, outOfScope: null, undecided: null, files: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--design") a.design = argv[++i];
     else if (argv[i] === "--out") a.out = argv[++i];
@@ -444,6 +500,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--dropped") a.dropped = argv[++i];
     else if (argv[i] === "--scope") a.scope = argv[++i];
     else if (argv[i] === "--out-of-scope") a.outOfScope = argv[++i];
+    else if (argv[i] === "--undecided") a.undecided = argv[++i];
     else a.files.push(argv[i]);
   }
   if (!a.design || !a.out || a.files.length === 0) throw new Error("--design、--out と、照合者の返り値のファイルが 1 つ以上要る");
@@ -460,10 +517,15 @@ function main() {
       if (!data || typeof data.vars !== "object" || data.vars === null) throw new Error(`${a.cssVars} が CSS の変数の一覧の形でない`);
       defined = new Set(Object.keys(data.vars));
     }
+    // 照合者ごとの判定を、挙げた行の鍵から引けるように持つ(「照合する人で分かれた」と、決まらなかった箇所を決めるため)。
+    const judgments = new Map();
     const lists = [...new Set(a.files)].map((f, i) => {
-      const data = JSON.parse(fs.readFileSync(f, "utf8"));
-      if (!Array.isArray(data)) throw new Error(`${f} が指摘の配列でない`);
-      return { who: whoOf(f, i), list: data };
+      const ret = readReturn(JSON.parse(fs.readFileSync(f, "utf8")));
+      if (ret.form) throw new Error(`${f} が、${ret.form}`);
+      const who = whoOf(f, i);
+      if (!judgments.has(who)) judgments.set(who, new Map());
+      for (const j of ret.judgments) judgments.get(who).set(hitKey(j.rule_id, j.file, j.line), j);
+      return { who, list: ret.findings };
     });
     const root = a.root ? path.resolve(a.root) : null;
     let scope = null;
@@ -472,8 +534,9 @@ function main() {
       if (!data || !Array.isArray(data.rules) || !Array.isArray(data.targets)) throw new Error(`${a.scope} が部品の規則の対象の形でない`);
       scope = { rules: new Set(data.rules.map((r) => r.rule_id)), targets: data.targets };
     }
-    const { findings, counts, dropped, outOfScope } = merge(lists, rules, { root, defined, scope });
+    const { findings, counts, dropped, outOfScope, undecided } = merge(lists, rules, { root, defined, scope, judgments });
     fs.writeFileSync(a.out, JSON.stringify(findings, null, 2));
+    if (a.undecided) fs.writeFileSync(a.undecided, JSON.stringify(undecided, null, 2));
     if (a.dropped) fs.writeFileSync(a.dropped, JSON.stringify(dropped, null, 2));
     if (a.outOfScope) fs.writeFileSync(a.outOfScope, JSON.stringify(outOfScope, null, 2));
     console.log(JSON.stringify(counts));

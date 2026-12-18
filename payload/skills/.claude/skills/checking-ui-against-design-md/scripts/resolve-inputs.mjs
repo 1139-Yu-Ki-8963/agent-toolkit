@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 目的: step 2-1 で読み取った依頼の内容から、プロジェクトのフォルダ、結果の置き場、結果のフォルダ、書く先のフォルダ、DESIGN.md のパスと版、直さないと決めた箇所の一覧と、調べ直しのときの回と前の回の照合の入力を決め、確定した入力の JSON を標準出力に出す。依頼の文にない項目には、最初の照合では開始時の入力の表の既定の値(調べる範囲は「プロジェクト全体」、終わり方は「報告まで」、DESIGN.md のパスは <プロジェクトのフォルダ>/DESIGN.md)を入れ、調べ直しでは、DESIGN.md のパス、調べる範囲、画面の URL を、前の回の 調べ直し-<回>/調べ直しの結果.json(前の回が最初の照合のときは 指摘の一覧.json)の runs[0].properties から読む。直したファイルが「なし」の調べ直しでも、依頼の文に調べる範囲がなければ、前の回の範囲を調べる範囲にする
-// 引数: [--design "<DESIGN.md のパス>"] [--range "<調べる範囲>"] [--url "<画面の URL>"]... [--end 報告まで|修正まで] [--results "<結果のフォルダ>"] [--project "<プロジェクトのフォルダ>"] [--fixed "<直したファイル>"]... [--fixed-none] [--recheck] [--after-fix] [--entry](依頼の文にない項目は付けない。カレントのフォルダは、スキルを呼んだ作業のフォルダとする)
+// 目的: step 2-1 で読み取った依頼の内容から、プロジェクトのフォルダ、結果の置き場、結果のフォルダ、書く先のフォルダ、DESIGN.md のパスと版、直さないと決めた箇所の一覧と、調べ直しのときの回と前の回の照合の入力を決め、確定した入力の JSON を標準出力に出す。依頼の文にない項目には、最初の照合では開始時の入力の表の既定の値(調べる範囲は「プロジェクト全体」、終わり方は「報告まで」、DESIGN.md のパスは <プロジェクトのフォルダ>/DESIGN.md)を入れ、調べ直しでは、DESIGN.md のパス、調べる範囲、画面のパスを、前の回の 調べ直し-<回>/調べ直しの結果.json(前の回が最初の照合のときは 指摘の一覧.json)の runs[0].properties から読む。直したファイルが「なし」の調べ直しでも、依頼の文に調べる範囲がなければ、前の回の範囲を調べる範囲にする
+// 引数: [--design "<DESIGN.md のパス>"] [--range "<調べる範囲>"] [--screen "<画面のパス>"]... [--end 報告まで|修正まで] [--results "<結果のフォルダ>"] [--project "<プロジェクトのフォルダ>"] [--fixed "<直したファイル>"]... [--fixed-none] [--recheck] [--after-fix] [--entry](依頼の文にない項目は付けない。カレントのフォルダは、スキルを呼んだ作業のフォルダとする)
 // 読むもの: git rev-parse --show-toplevel の出力、<DESIGN.md のパス>、<結果のフォルダ>/指摘の一覧.json と 調べ直し-<回>/調べ直しの結果.json(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ。形は共通の確かめで確かめる。空のファイルは 0 件)
 // 書くもの: なし(標準出力に確定した入力の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は確定した入力を出した。--after-fix を付けると、終わり方を「直した行の直しまで」にする(--fixed を付けたときだけ使え、--end と一緒には使えない)。1 は中止(DESIGN.md がない、結果のフォルダが既にあるか、前の回の指摘の一覧がない、ファイルを読めない)。2 は呼び出しの誤り
@@ -27,7 +27,7 @@ export function parseArgs(argv) {
     const k = argv[i];
     if (k === '--design') a.design = one(i++);
     else if (k === '--range') a.range = one(i++);
-    else if (k === '--url') a.urls.push(one(i++));
+    else if (k === '--screen') a.urls.push(one(i++));
     else if (k === '--end') a.end = one(i++);
     else if (k === '--results') a.results = one(i++);
     else if (k === '--project') a.project = one(i++);
@@ -110,7 +110,7 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
   const place = resultPlace(project);
   const out = {
     'DESIGN.md のパス': null, 調べる範囲: a.range, 入口のファイルか: a.entry ? '入口のファイル' : '入口のファイルでない',
-    '画面の URL の一覧': a.urls, 終わり方: a.afterFix ? '直した行の直しまで' : a.end || '報告まで', プロジェクトのフォルダ: slash(project), 開始日時: started,
+    '画面のパスの一覧': a.urls, 終わり方: a.afterFix ? '直した行の直しまで' : a.end || '報告まで', プロジェクトのフォルダ: slash(project), 開始日時: started,
     結果の置き場: slash(place), 結果のフォルダ: null, 書く先のフォルダ: null, 直さないと決めた箇所の一覧: [],
     直した画面のファイルの一覧: a.fixed, 調べ直しか: recheck ? '調べ直し' : '最初の照合', 調べ直しの回: null,
     '前の回の一覧の json': null, '前の回の DESIGN.md の版': null, 前の回の照合した画面のファイルの一覧: [], 'DESIGN.md の版': null,
@@ -142,7 +142,7 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
     out.前の回の照合した画面のファイルの一覧 = inputs['照合した画面のファイル'].map((p) => slash(abs(project, p)));
     if (a.design === null && inputs['DESIGN.md']) a = { ...a, design: inputs['DESIGN.md'] };
     if (out.調べる範囲 === null) out.調べる範囲 = inputs['範囲'] || 'プロジェクト全体';
-    if (a.urls.length === 0) out['画面の URL の一覧'] = inputs['画面'];
+    if (a.urls.length === 0) out['画面のパスの一覧'] = inputs['画面'];
   }
   const design = a.design ? abs(project, a.design) : path.join(project, 'DESIGN.md');
   if (!fs.existsSync(design)) throw new Stop(1, `DESIGN.md ${slash(design)} がない`, `generating-design-decision-record で、画面の見た目の現状調査結果とルールの文書から決定の記録を決め、そのあとに generating-design-md-and-system-html で ${slash(path.join(project, 'DESIGN.md'))} を作ってから、もう一度依頼する。`);

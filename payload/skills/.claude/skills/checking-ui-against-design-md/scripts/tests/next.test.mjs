@@ -33,7 +33,7 @@ if (x.stdout) process.stdout.write(x.stdout); if (x.stderr) process.stderr.write
 `;
 let count = 0;
 const INPUT = (root, extra = {}) => ({
-  'DESIGN.md のパス': `${root}/app/DESIGN.md`, 調べる範囲: 'src', '画面の URL の一覧': [], プロジェクトのフォルダ: `${root}/app`, 結果のフォルダ: `${root}/res`, 書く先のフォルダ: `${root}/res`,
+  'DESIGN.md のパス': `${root}/app/DESIGN.md`, 調べる範囲: 'src', '画面のパスの一覧': [], プロジェクトのフォルダ: `${root}/app`, 結果のフォルダ: `${root}/res`, 書く先のフォルダ: `${root}/res`,
   調べ直しか: '最初の照合', '前の回の一覧の json': null, ...extra,
 });
 const setup = (behavior, input = {}) => {
@@ -139,7 +139,7 @@ test('6-6 は、--retried を付けて形の崩れた照合者のファイルだ
 });
 
 test('調べ直しのときも、6-7 のあとは 7-1 で一時フォルダだけを渡し、前の回との突き合わせと一覧の JSON の書き込みを、同じ並びで行う', () => {
-  const c = setup({ 'compare-findings.mjs': [{ code: 0, stdout: '{"fixed":[1],"remaining_count":0}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/a.html\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面の URL の一覧': ['http://localhost:3000/'] });
+  const c = setup({ 'compare-findings.mjs': [{ code: 0, stdout: '{"fixed":[1],"remaining_count":0}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/a.html\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面のパスの一覧': ['http://localhost:3000/'] });
   fs.writeFileSync(path.join(c.tmp, '測った値.json'), '[]');
   const r = run(c, '6-7');
   assert.deepEqual(ran(r), [['6-7', 0], ['7-1', 0], ['8-1', 0], ['8-2', 0], ['8-3', 0], ['8-4', 0], ['8-5', 0]]);
