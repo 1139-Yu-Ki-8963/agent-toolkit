@@ -128,7 +128,13 @@ test('幅 1280px: 上の欄の表、手順と期待結果の表、結果の記�
     const first = e.querySelector('tbody tr > :first-child').getBoundingClientRect();
     return { s, left: Math.round(r.left), right: Math.round(r.right), key: Math.round(first.width) };
   }));
+  // 結果の行の 4 つの値(結果の印、実施日、実施者、ブラウザ)は、同じ段に、同じ幅の 4 つの列で並ぶ
+  const meta = await page.evaluate(() => [...document.querySelectorAll('#mbody .mmeta > div')].map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left) }; }));
   await ctx.close();
+  assert.equal(meta.length, 4, '結果の行の値は 4 つ');
+  assert.ok(meta.every((m) => m.top < meta[0].bottom && meta[0].top < m.bottom), '結果の行の 4 つの値が、同じ段に並ばない');
+  const gaps = meta.slice(1).map((m, i) => m.left - meta[i].left);
+  assert.ok(gaps.every((g) => g > 0 && Math.abs(g - gaps[0]) <= 1), '結果の行の 4 つの値が、同じ幅の列に並ばない(左端の間 ' + gaps.join('、') + 'px)');
   assert.equal(t.length, 3);
   for (const x of t.slice(1)) {
     assert.ok(Math.abs(x.left - t[0].left) <= 1 && Math.abs(x.right - t[0].right) <= 1, x.s + ' の左端と右端(' + x.left + '〜' + x.right + ')が、上の欄の表(' + t[0].left + '〜' + t[0].right + ')と揃わない');
@@ -157,6 +163,16 @@ test('期待結果は、文ごとに 1 行にし、「」で囲んだ名前が 4
     const joined = lines(cells[i]).map((l) => l.names.length ? l.head.replace('次の ' + l.names.length + ' 個', l.names.join('')) : l.head).join('');
     assert.equal(bare(joined), bare(e), '手順 ' + (i + 1) + ' の字が、元の期待結果と違う');
   });
+});
+
+test('帯の工程は札で出し、見出し「結果の記録」は、手順と期待結果の表のあと、結果の記録の表の上に置く', () => {
+  const d = manyStepsDoc();
+  const { html } = render(d);
+  const tpl = html.match(new RegExp('<template id="[^"]*' + d.テストケース[0].ID.toLowerCase() + '"[^>]*>[\\s\\S]*?</template>'))[0];
+  assert.ok(/<header class="mtop">[\s\S]*<span class="m-stage">/.test(tpl.match(/<header class="mtop">[\s\S]*?<\/header>/)[0]), '帯の中に工程の札がある');
+  const head = tpl.indexOf('<h3>結果の記録</h3>');
+  assert.ok(head > tpl.indexOf('<table class="tbl steps">') && head < tpl.indexOf('<table class="kv mrec">'), '見出し「結果の記録」の位置');
+  assert.ok(/<style>[\s\S]*\.m-stage\{[^}]*border:1px solid/.test(html), '工程の札は線で囲む');
 });
 
 test('実施した環境の 1 行は、集計の箱の下に出て、E2E の道具はモーダルの詳しい記録の中だけに出る', () => {
