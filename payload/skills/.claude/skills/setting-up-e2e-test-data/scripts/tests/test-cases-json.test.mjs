@@ -113,3 +113,12 @@ test('designing-black-box-test-cases の見本のテストケースの JSON(単�
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).工程, '単体');
 });
+
+// 規約集 skill-writing-rule の規則「形のファイルと、確かめの道具」: 同じ JSON を読み書きするスキルは、同じ中身の形のファイルとつながりの一覧を持つ
+for (const rel of ['references/テストケースの JSON の形.schema.json', 'references/テストケースの JSON の形.つながり.json']) {
+  test(`${rel} は、designing-black-box-test-cases の ${rel} と 1 字も違わない`, () => {
+    const theirs = path.join(skills, 'designing-black-box-test-cases', rel);
+    assert.ok(fs.existsSync(theirs), `${theirs} がない`);
+    assert.ok(fs.readFileSync(path.join(scripts, '..', rel)).equals(fs.readFileSync(theirs)), `${rel} の中身が違う`);
+  });
+}

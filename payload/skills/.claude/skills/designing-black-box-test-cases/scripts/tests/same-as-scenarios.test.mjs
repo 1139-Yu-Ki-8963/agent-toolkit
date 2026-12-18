@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const mine = path.join(here, '..', '..');
 const other = path.join(mine, '..', 'designing-business-flow-test-scenarios');
 // 隣のフォルダに写しの元があるときだけ比べるのは、スキルを 1 つだけ入れた環境でもテストを動かすため。
-for (const rel of ['references/シナリオの JSON の形.md', 'references/シナリオの JSON の形.schema.json', 'scripts/check-scenarios-json.js']) {
+for (const rel of ['references/シナリオの JSON の形.md', 'references/シナリオの JSON の形.schema.json', 'references/シナリオの JSON の形.つながり.json', 'scripts/check-scenarios-json.js']) {
   test(`${rel} は、designing-business-flow-test-scenarios の ${rel} と 1 字も違わない`, { skip: !fs.existsSync(path.join(other, rel)) && '隣のフォルダに designing-business-flow-test-scenarios がない' }, () => {
     assert.ok(fs.existsSync(path.join(mine, rel)), `${rel} がない。designing-business-flow-test-scenarios のファイルを、このスキルに写す`);
     assert.ok(fs.readFileSync(path.join(mine, rel)).equals(fs.readFileSync(path.join(other, rel))), `${rel} の中身が違う。designing-business-flow-test-scenarios のファイルを、このスキルに写し直す`);

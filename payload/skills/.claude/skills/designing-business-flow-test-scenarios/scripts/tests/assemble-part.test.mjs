@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'assemble-part.mjs');
@@ -20,7 +21,7 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const put = (name, obj) => fs.writeFileSync(path.join(tmp, name), JSON.stringify(obj));
 const run = (n) => spawnSync(process.execPath, [script, tmp, String(n)], { encoding: 'utf8' });
 
-test('部分 1 は、確かめる範囲と、行の範囲を除いた見出しの分け方を持つ', () => {
+test('部分 1 は、確かめる範囲と、行の範囲を除いた見出しの分け方を持つ', { skip: AJV_SKIP }, () => {
   put('見出しの分け方.json', { 確かめる範囲: part['確かめる範囲'], 見出しの分け方: part['見出しの分け方'].map((r) => ({ ...r, 行の範囲: '1-2' })) });
   const r = run(1);
   assert.equal(r.status, 0, r.stderr);
@@ -28,7 +29,7 @@ test('部分 1 は、確かめる範囲と、行の範囲を除いた見出し�
   assert.equal(out['確かめる範囲'], part['確かめる範囲']);
   assert.ok(out['見出しの分け方'].every((x) => !('行の範囲' in x)));
 });
-test('部分 2 は、束の 3 つの結果を束ね、key がそろわないとき終了コード 1 で止まる', () => {
+test('部分 2 は、束の 3 つの結果を束ね、key がそろわないとき終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
   put('束-2-候補.json', { 読んだ範囲: part['読んだ範囲'], 目録: [] });
   put('束-2-シナリオ.json', { シナリオ: part['シナリオ'], 仮に決めた点: part['仮に決めた点'] });
   put('束-2-覆うべきもの.json', { 覆うべきもの: part['覆うべきもの'], 足りない箇所: part['足りない箇所'] });
@@ -41,7 +42,18 @@ test('部分 2 は、束の 3 つの結果を束ね、key がそろわないと�
   assert.equal(bad.status, 1);
   assert.ok(bad.stderr.includes('key'));
 });
-test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', () => {
+test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
   assert.equal(run(9).status, 1);
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
+});
+
+test('部分の JSON が形のファイルに合わないとき(シナリオの種類が決まった値の外)、終了コード 1 と欄の場所を返す', { skip: AJV_SKIP }, () => {
+  const bad = JSON.parse(JSON.stringify(part['シナリオ']));
+  bad[0]['種類'] = '特別';
+  put('束-2-候補.json', { 読んだ範囲: part['読んだ範囲'], 目録: [] });
+  put('束-2-シナリオ.json', { シナリオ: bad, 仮に決めた点: [] });
+  put('束-2-覆うべきもの.json', { 覆うべきもの: part['覆うべきもの'], 足りない箇所: part['足りない箇所'] });
+  const r = run(2);
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes('部分の形.schema.json') && r.stderr.includes('/シナリオ/0/種類'));
 });

@@ -11,13 +11,14 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 
-test('見本のフォルダに、結合と総合の HTML を書き、2 回書いても中身が同じ', () => {
+test('見本のフォルダに、結合と総合の HTML を書き、2 回書いても中身が同じ', { skip: AJV_SKIP }, () => {
   const a = path.join(tmp, 'a');
   const b = path.join(tmp, 'b');
   assert.equal(run(a).status, 0);

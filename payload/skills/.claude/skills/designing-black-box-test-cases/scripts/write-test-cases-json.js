@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 部分の JSON を束ねて、指摘の番号を振り、節「今回の状態」を作り、形と工程の決まりを通ったときだけ、テストケースの JSON を書く。
-// 引数: <出力する JSON のパス> <部分の JSON のパス>... [--prev <前の回のテストケースの JSON のパス>]
+// 引数: <出力する JSON のパス> <部分の JSON のパス>... [--prev <前の回のテストケースの JSON のパス>] [--yes](既にある違う中身の JSON を上書きする)
 // 読むもの: 部分の JSON と、--prev の JSON と、出力先と同じフォルダのシナリオの JSON(トップの欄 シナリオのファイル があるときだけ)と、check-test-cases-json.js と check-stage-boundary.js と、その先のテストベースのファイル
-// 書くもの: 出力する JSON のパスのファイル 1 つ(外れが 1 件でもあるときは何も書かない)。部分の JSON と前の回の JSON は書き換えない
-// 終了コード: 0 は書けた(標準出力に numbers、count、total、diff を持つ JSON を 1 行で出す)。1 は外れがある(標準エラーに 1 行 1 件)。2 は引数の誤り
+// 書くもの: 出力する JSON のパスのファイル 1 つ(外れが 1 件でもあるときと、今のファイルと同じ中身のときと、既にある違う中身のファイルがあるのに --yes がないときは何も書かない)。部分の JSON と前の回の JSON は書き換えない
+// 終了コード: 0 は書けたか、同じ中身で書かなかった(標準出力に numbers、count、total、diff と、書かなかったときは unchanged: true を持つ JSON を 1 行で出す)。1 は外れがある(標準エラーに 1 行 1 件)。2 は引数の誤り。3 は既にある違う中身の JSON があり、--yes がないので書かなかった(標準出力に「上書き: <パス>」の 1 行)
 //
 // 部分の JSON は、最終の JSON の部分集合の形で、トップの欄と、配列の欄 テストケース と、節の中の節を、好きな単位で分けて持つ。
 //   - テストケースと、配列の節は、部分の順に連結する。
@@ -17,7 +17,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { validate } = require('./check-test-cases-json.js');
+const { validate, validateFile, assignIdentities } = require('./check-test-cases-json.js');
+const os = require('os');
 const { checkBoundary } = require('./check-stage-boundary.js');
 
 const TOP_KEYS = ['工程', 'テストベース', '確かめる範囲', 'テスト環境', 'シナリオのファイル', 'テストケース', '節'];
@@ -37,11 +38,12 @@ const byNum = (a, b) => a - b;
 const canon = v => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : isObj(v) ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v));
 
 function usage() {
-  process.stderr.write('使い方: node write-test-cases-json.js <出力する JSON のパス> <部分の JSON のパス>... [--prev <前の回のテストケースの JSON のパス>]\n');
+  process.stderr.write('使い方: node write-test-cases-json.js <出力する JSON のパス> <部分の JSON のパス>... [--prev <前の回のテストケースの JSON のパス>] [--yes]\n');
   process.exit(2);
 }
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter(a => a !== '--yes');
+const yes = process.argv.slice(2).includes('--yes');
 let prevPath = null;
 const rest = [];
 for (let i = 0; i < args.length; i++) {
@@ -66,7 +68,7 @@ const parts = partPaths.map(p => ({ p, name: path.basename(p), obj: readJson(p, 
 let prev = null;
 if (prevPath !== null) {
   prev = readJson(prevPath, '前の回の JSON');
-  if (prev !== null) for (const e of validate(prev)) err('前の回の JSON ' + prevPath + ' が形を満たさない: ' + e);
+  if (prev !== null) for (const e of validateFile(prevPath)) err('前の回の JSON ' + prevPath + ' が形を満たさない: ' + e);
 }
 for (const x of parts) if (x.obj !== null && !isObj(x.obj)) { err('部分の JSON ' + x.p + ' がオブジェクトでない'); x.obj = null; }
 if (errors.length) bail();
@@ -91,7 +93,7 @@ for (const { name, obj } of parts) {
   }
   if (obj['テストケース'] !== undefined) {
     if (!Array.isArray(obj['テストケース'])) err(name + ': テストケース が配列でない');
-    else for (const tc of obj['テストケース']) cases.push(tc);
+    else for (const tc of obj['テストケース']) { if (isObj(tc) && ('識別' in tc || 'シナリオの識別' in tc)) err(name + ': テストケース ' + tc['ID'] + ' の 識別 と シナリオの識別 は、スクリプトが作る欄で、部分の JSON に書いてはいけない'); cases.push(tc); }
   }
   if (obj['節'] === undefined) continue;
   if (!isObj(obj['節'])) { err(name + ': 節 がオブジェクトでない'); continue; }
@@ -168,10 +170,11 @@ const findingsOut = fRows.map(row => {
 });
 // 結合と総合: テストケースの欄 業務 は、出力先と同じフォルダの シナリオのファイル の、そのシナリオの 業務 から写す(部分の JSON が書いた 業務 は、シナリオの業務と違えば外れとする)
 const bizOf = {};
+const scIdentOf = {};
 if (typeof top['シナリオのファイル'] === 'string' && top['シナリオのファイル'] !== '') {
   const sp = path.join(path.dirname(path.resolve(outPath)), top['シナリオのファイル']);
   const S = readJson(sp, 'シナリオの JSON');
-  for (const s of A(S && S['シナリオ'])) if (isObj(s) && typeof s['ID'] === 'string' && typeof s['業務'] === 'string') bizOf[s['ID']] = s['業務'];
+  for (const s of A(S && S['シナリオ'])) if (isObj(s) && typeof s['ID'] === 'string' && typeof s['業務'] === 'string') { bizOf[s['ID']] = s['業務']; if (typeof s['識別'] === 'string') scIdentOf[s['ID']] = s['識別']; }
 }
 const caseOut = cases.map((tc, i) => {
   if (!isObj(tc)) { err('テストケース[' + i + '] がオブジェクトでない'); return tc; }
@@ -180,6 +183,7 @@ const caseOut = cases.map((tc, i) => {
   if (typeof t['シナリオ'] === 'string' && t['シナリオ'] in bizOf) {
     if ('業務' in t && t['業務'] !== bizOf[t['シナリオ']]) err('テストケース ' + tc['ID'] + '.業務: 部分の JSON の値「' + t['業務'] + '」が、シナリオ ' + t['シナリオ'] + ' の業務「' + bizOf[t['シナリオ']] + '」と違う(欄は書かずに、スクリプトに写させる)');
     t['業務'] = bizOf[t['シナリオ']];
+    if (t['シナリオ'] in scIdentOf) t['シナリオの識別'] = scIdentOf[t['シナリオ']];
   }
   if (!('結果' in t)) t['結果'] = EMPTY_RESULT;
   for (const k of CASE_KEYS) if (k in t) o[k] = sub(t[k], k, 'テストケース ' + tc['ID'] + '.' + k);
@@ -252,9 +256,60 @@ result['テストケース'] = caseOut;
 result['節'] = Object.assign({ 今回の状態: state }, secOut);
 if (errors.length) bail();
 
+// ---- 識別、引用、指紋、指摘の状態を足す ----
+const lineText = (file, line, dirs) => {
+  for (const d of dirs) {
+    const p = path.resolve(d, file);
+    try { const lines = fs.readFileSync(p, 'utf8').split(/\r?\n/); return line <= lines.length ? lines[line - 1].replace(/\s+/g, ' ').trim() : null; } catch (e) { /* 次の場所を探す */ }
+  }
+  return null;
+};
+const withFirst = (o, first) => { const r = {}; for (const k of first) if (k in o) r[k] = o[k]; for (const k of Object.keys(o)) if (!(k in r)) r[k] = o[k]; return r; };
+async function enrich(res, dirs) {
+  const { fileQuote } = await import('./fingerprint.mjs');
+  const ids = assignIdentities(res['テストケース'], 'テストケース');
+  res['テストケース'] = res['テストケース'].map((tc, i) => (isObj(tc) ? withFirst({ ...tc, 識別: ids[i] }, ['ID', '識別']) : tc));
+  const s = res['節'];
+  const phaseIds = assignIdentities(s['仮に決めた点'], '仮');
+  s['仮に決めた点'] = s['仮に決めた点'].map((r, i) => withFirst({ ...r, 識別: phaseIds[i] }, ['番号', '識別']));
+  const candIds = assignIdentities(s['読んだ範囲']['候補'], '候補');
+  s['読んだ範囲']['候補'] = s['読んだ範囲']['候補'].map((r, i) => withFirst({ ...r, 識別: candIds[i] }, ['番号', '識別']));
+  const rules = s['トレーサビリティ'].map(r => O(r)['決まり']).filter(isObj);
+  const ruleIds = assignIdentities(rules, '決まり');
+  let k = 0;
+  s['トレーサビリティ'] = s['トレーサビリティ'].map(r => (isObj(r) && isObj(r['決まり']) ? { ...r, 決まり: withFirst({ ...r['決まり'], 識別: ruleIds[k++] }, ['番号', '識別']) } : r));
+  const fRowsQ = s['テストベースへの指摘'].map(r => {
+    const q = lineText(r['ファイル'], r['行'], dirs);
+    if (q === null) { err('節.テストベースへの指摘 ' + r['番号'] + ': ' + r['ファイル'] + ' の ' + r['行'] + ' 行を読めない(引用を作れない)'); return r; }
+    return { ...r, 引用: q };
+  });
+  const fIds = assignIdentities(fRowsQ, '指摘');
+  s['テストベースへの指摘'] = fRowsQ.map((r, i) => withFirst({ ...r, 識別: fIds[i], 指紋: { 'fileQuote/v1': fileQuote(r['ファイル'], r['引用'] || '') } }, ['番号', '識別', '種類', '場所', 'ファイル', '行', '引用', '指紋']));
+  // 前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)
+  const prevRows = new Map(A(prev && O(prev['節'])['テストベースへの指摘']).map(r => [O(O(r)['指紋'])['fileQuote/v1'], O(r)]));
+  const nowFp = new Set();
+  const stateRows = s['テストベースへの指摘'].map(r => {
+    const fp = r['指紋']['fileQuote/v1'];
+    nowFp.add(fp);
+    const p = prevRows.get(fp);
+    return { 指紋: fp, 状態: !p ? '新しく出た' : (p['種類'] === r['種類'] && p['問題'] === r['問題'] ? '変わらない' : '変わった'), 番号: '指摘-' + r['番号'] };
+  });
+  for (const [fp, p] of prevRows) if (typeof fp === 'string' && !nowFp.has(fp)) stateRows.push({ 指紋: fp, 状態: 'なくなった', 番号: '指摘-' + p['番号'] });
+  s['今回の状態']['指摘の状態'] = stateRows;
+}
+
 // ---- 形と工程の決まりを、書く前に通す ----
 (async () => {
-  for (const e of validate(result)) err(e);
+  const dirsForQuote = [process.cwd()];
+  for (let d = path.dirname(path.resolve(outPath)); ; d = path.dirname(d)) { dirsForQuote.push(d); if (path.dirname(d) === d) break; }
+  await enrich(result, dirsForQuote);
+  if (errors.length) bail();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-test-cases-json-'));
+  try {
+    const tmpJson = path.join(tmpDir, 'テストケース.json');
+    fs.writeFileSync(tmpJson, JSON.stringify(result, null, 2) + '\n');
+    for (const e of validateFile(tmpJson)) err(e);
+  } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
   const base = path.basename(outPath);
   let b;
   try {
@@ -264,9 +319,15 @@ if (errors.length) bail();
   } catch (e) { err(e.message); }
   if (b) for (const p of b.problems) err('違反: ' + p);
   if (errors.length) bail();
-  fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
-  fs.writeFileSync(outPath, JSON.stringify(result, null, 2) + '\n');
+  const text = JSON.stringify(result, null, 2) + '\n';
+  // 書く前に、今あるファイルと書く中身を比べる。同じ中身なら書かず、違う中身は --yes があるときだけ上書きする
+  const current = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+  if (current !== null && current !== text && !yes) { process.stdout.write('上書き: ' + outPath + '\n'); process.exit(3); }
+  if (current !== text) {
+    fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
+    fs.writeFileSync(outPath, text);
+  }
   const count = {};
   for (const k of KINDS) count[k] = new Set(findingsOut.filter(r => r['種類'] === k).map(r => r['番号'])).size;
-  process.stdout.write(JSON.stringify({ numbers, count, total: findingsOut.length, diff }) + '\n');
+  process.stdout.write(JSON.stringify(Object.assign({ numbers, count, total: findingsOut.length, diff }, current === text ? { unchanged: true } : {})) + '\n');
 })().catch(e => { process.stderr.write('失敗: ' + (e && e.message) + '\n'); process.exit(1); });

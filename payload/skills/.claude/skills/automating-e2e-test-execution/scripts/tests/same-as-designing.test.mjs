@@ -19,3 +19,10 @@ for (const name of ['render-html.js', 'check-test-cases-json.js']) {
     assert.ok(fs.readFileSync(path.join(mine, name)).equals(fs.readFileSync(path.join(other, name))), `${name} の中身が違う。designing-black-box-test-cases のファイルを、このスキルの scripts/ に写し直す`);
   });
 }
+
+// 規約集 skill-writing-rule の規則「形のファイルと、確かめの道具」: 同じ JSON を読み書きするスキルは、同じ中身の形のファイルとつながりの一覧を持つ
+for (const rel of ['references/テストケースの JSON の形.schema.json', 'references/テストケースの JSON の形.つながり.json']) {
+  test(`${rel} は、designing-black-box-test-cases の ${rel} と 1 字も違わない`, { skip: !fs.existsSync(path.join(mine, '..', '..', 'designing-black-box-test-cases', rel)) && '隣のフォルダに designing-black-box-test-cases がない' }, () => {
+    assert.ok(fs.readFileSync(path.join(mine, '..', rel)).equals(fs.readFileSync(path.join(mine, '..', '..', 'designing-black-box-test-cases', rel))), `${rel} の中身が違う`);
+  });
+}

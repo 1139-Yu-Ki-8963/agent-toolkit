@@ -10,7 +10,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { validate } = require('./check-scenarios-json.js');
+const { validateFile } = require('./check-scenarios-json.js');
 
 const KEY_OFFSET = 1000;
 
@@ -28,7 +28,8 @@ function toPart(S, scenarioPath, prev) {
   const walk = (v, key) => {
     if (typeof v === 'string') return key === '指摘' && /^指摘-\d+$/.test(v) ? '新-' + (KEY_OFFSET + Number(v.slice(3))) : v.replace(/指摘-(\d+)/g, (s, n) => '指摘-新-' + (KEY_OFFSET + Number(n)));
     if (Array.isArray(v)) return v.map((x) => walk(x, key));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
+    if (v && typeof v === 'object') // 識別、引用、指紋は、write-test-cases-json.js が作り直すので、部分に写さない
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !['識別', '引用', '指紋'].includes(k)).map(([k, x]) => [k, walk(x, k)]));
     return v;
   };
   const N = JSON.parse(JSON.stringify(S['節']));
@@ -64,7 +65,7 @@ if (require.main === module) {
   if (rest.length !== 2 || prevPath === '') stop(2, '引数が、node take-scenario-parts.js <シナリオの JSON のパス> <部分の JSON を書くパス> [--prev <前の回のテストケースの JSON のパス>] の形でない', '引数をこの形にそろえて、もう一度実行する');
   let S;
   try { S = JSON.parse(fs.readFileSync(rest[0], 'utf8')); } catch (e) { stop(1, rest[0] + ' を JSON として読めない(' + (e.code || e.message) + ')', 'JSON のパスと中身の書き方を確かめてから、もう一度実行する'); }
-  const bad = validate(S);
+  const bad = validateFile(rest[0]);
   if (bad.length) stop(1, rest[0] + ' が、シナリオの JSON の形から外れている(' + bad[0] + ')', 'designing-business-flow-test-scenarios で JSON を作り直してから、もう一度実行する');
   let prev = null;
   if (prevPath !== null) {

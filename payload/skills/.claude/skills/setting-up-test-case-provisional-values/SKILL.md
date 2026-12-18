@@ -60,9 +60,9 @@ output/e2e/テストケース-単体.json の仮を決めて。
 | node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-3、3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-2、7-3、7-4、7-5、8-1、8-3、8-4、8-5、9-1 |
 | npm | 前提 | なし | なし | `npm --version` | 1-4 |
 | playwright | スキルごとのツール | 1.65.1 | `index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','playwright');process.exit(f.existsSync(p.join(d,'index.js'))&&require(p.join(d,'package.json')).version==='1.65.1'&&f.existsSync(require(d).chromium.executablePath())?0:1)" "<ツールのフォルダ>"` | 8-3 |
-| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-4 |
-| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-4 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、8-4 |
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、7-5、8-1、8-3、8-4 |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、7-5、8-1、8-3、8-4 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2、4-1、4-2、5-1、5-4、6-1、6-2、6-4、7-1、7-3、7-4、7-5、8-1、8-3、8-4 |
 
 インストールの方法:
 
@@ -158,6 +158,7 @@ OS ごとのインストールのコマンド:
 
 ### step 3-1 テストケースの JSON を形のファイルで確かめる [固定]
 
+リファレンス `references/テストケースの JSON の形.md` の「識別と指紋と引用」の章を、ファイルを読むツールで全文読む。
 `node "<SKILL.md があるフォルダ>/scripts/check-shape.mjs" "<SKILL.md があるフォルダ>/references/テストケースの JSON の形.schema.json" "<テストケースの JSON のパス>"` を実行する。
 終了コード 0 → step 3-2、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
@@ -299,7 +300,7 @@ step 6-3 から戻ったときは、step 6-3 が作った「直したい点の�
 
 ### step 7-5 新しい版を setting-up-e2e-test-data と automating-e2e-test-execution の検査で確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/scripts/check-test-cases-json.js" "<新しい版のパス>"` を実行する。
+`node "<SKILL.md があるフォルダ>/scripts/check-test-cases-json.js" "<新しい版のパス>" "<作業フォルダ>"` を実行し、節「テストベースへの指摘」の引用が、つながりの一覧 `references/テストケースの JSON の形.つながり.json`(`scripts/check-links.mjs` が確かめる)のとおりに、テストベースのファイルの行にあるかも確かめる。
 終了コード 0 → step 8-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ## phase 8 テスト仕様書の HTML の作成と成果物の表示

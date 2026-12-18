@@ -18,7 +18,18 @@ const take = path.join(__dirname, '..', 'take-scenario-parts.js');
 const writer = path.join(__dirname, '..', 'write-test-cases-json.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'take-scn-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const put = (name, o) => { const p = path.join(tmp, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o)); return p; };
+// シナリオの JSON の指摘が指すテストベースのファイルを、引用の行に引用の文を置いて作る(スクリプトが、ファイルの行から引用を作るため)
+const writeDocs = (dir, rows) => {
+  const lines = new Map();
+  for (const r of rows) {
+    const l = lines.get(r['ファイル']) || [];
+    while (l.length < 60) l.push('テストベースの ' + (l.length + 1) + ' 行目の文');
+    l[r['行'] - 1] = r['引用'];
+    lines.set(r['ファイル'], l);
+  }
+  for (const [f, l] of lines) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), l.join('\n') + '\n'); }
+};
+const put = (name, o) => { const p = path.join(tmp, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o)); if (o && o['節'] && Array.isArray(o['節']['業務の資料への指摘'])) writeDocs(path.dirname(p), o['節']['業務の資料への指摘']); return p; };
 const run = (...a) => spawnSync(process.execPath, [take, ...a], { encoding: 'utf8' });
 
 test('シナリオの JSON から、工程、テストベース、シナリオのファイル、シナリオの JSON が持つ節だけを持つ部分を書く。テストケース、シナリオの配列、網羅、確かめる範囲は持たない', () => {

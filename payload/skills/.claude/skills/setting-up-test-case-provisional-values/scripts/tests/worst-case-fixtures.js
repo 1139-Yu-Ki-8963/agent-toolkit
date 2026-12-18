@@ -54,7 +54,16 @@ const worst = () => {
   return d;
 };
 
-module.exports = { withResults, noResults, passFailOnly, worst, SPECIAL };
+// 最悪の値は、ID を書き換えた件が同じ中身を持つので、識別を今の中身から作り直す
+const { assignIdentities } = require('../check-test-cases-json.js');
+const worstFresh = () => {
+  const d = worst();
+  const ids = assignIdentities(d.テストケース, 'テストケース');
+  d.テストケース.forEach((c, i) => { c.識別 = ids[i]; });
+  return d;
+};
+
+module.exports = { withResults, noResults, passFailOnly, worst: worstFresh, SPECIAL };
 if (require.main === module) {
   for (const [n, f] of Object.entries({ withResults, noResults, passFailOnly, worst })) process.stdout.write(n + ': ' + f().テストケース.length + ' 件\n');
 }

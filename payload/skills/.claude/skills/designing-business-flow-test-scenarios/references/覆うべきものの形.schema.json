@@ -1,0 +1,116 @@
+{
+  "title": "覆うべきものの形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "覆うべきもの"
+  ],
+  "properties": {
+    "覆うべきもの": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "確かめるべきもの",
+          "種類"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめるべきもの": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "分かれ道",
+              "例外",
+              "状態の移り変わり",
+              "業務の流れ(主要業務)",
+              "業務の流れ(例外業務)"
+            ]
+          }
+        }
+      }
+    },
+    "足りない箇所": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "対象",
+          "テストベースのどこに書かれていなかったか",
+          "確かめる相手",
+          "種類",
+          "場所",
+          "ファイル",
+          "行",
+          "問題",
+          "直し方の案",
+          "影響"
+        ],
+        "properties": {
+          "対象": {
+            "type": "string",
+            "minLength": 1
+          },
+          "テストベースのどこに書かれていなかったか": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "欠落",
+              "矛盾",
+              "曖昧"
+            ]
+          },
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "問題": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "直し方の案": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "影響": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          }
+        }
+      }
+    }
+  }
+}

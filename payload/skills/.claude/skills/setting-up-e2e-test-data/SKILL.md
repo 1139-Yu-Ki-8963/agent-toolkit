@@ -129,6 +129,7 @@ description: 承認したテストケースの JSON 1 つ(単体、結合、総�
   - 記録の決まり:
     - 実行者は、phase ごとの時刻、実行したコマンドとサンドボックスの中か外かと終了コード、判定者ごとの答えと根拠、手順書で進められなかった点を控え、step 9-2 で記録に書く。
   - 書く先の決まり:
+  - 指摘の指紋が要るときは、`scripts/fingerprint.mjs` で作る。
     - 「書く先の比べた結果」は、同じパスを 2 回以上比べたとき(準備情報を step 5-1、7-7、7-26 で比べるとき)は、最後に比べた結果を使う。
     - 書くスクリプトは、書く前に今の中身と比べ、中身が同じファイルを書かない。完了の報告は、そのパスに「(変更なし)」を添える。
     - 比べ直しで置き換えるのは、「同じ」「違う」「ない」だけとし、「この実行で書いた」の値は残す。
@@ -238,6 +239,9 @@ docs/テスト/テストケース-結合.md の E2E テストの準備をして�
 | git | 前提 | なし | なし | `git --version` | 2-5、3-1、3-3 |
 | eta | スキルごとのツール | 4.6.1 | dist/index.cjs | `node -e "const p=process.argv[1]+'/node_modules/eta/';process.exit(require('fs').existsSync(p+'dist/index.cjs')&&require(p+'package.json').version==='4.6.1'?0:1)" "<ツールのフォルダ>"` | 5-1、5-18、5-20、7-7、7-26 |
 | minisearch | スキルごとのツール | 7.2.0 | dist/umd/index.js | `node -e "const p=process.argv[1]+'/node_modules/minisearch/';process.exit(require('fs').existsSync(p+'dist/umd/index.js')&&require(p+'package.json').version==='7.2.0'?0:1)" "<ツールのフォルダ>"` | 5-1、5-18、5-20、7-7、7-26 |
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 2-5、2-7、4-1、5-10、6-3、7-5、7-20、8-1、8-5、8-13 |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 2-5、2-7、4-1、5-10、6-3、7-5、7-20、8-1、8-5、8-13 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 2-5、2-7、4-1、5-10、6-3、7-5、7-20、8-1、8-5、8-13 |
 
 インストールの方法:
 
@@ -264,6 +268,9 @@ OS ごとのインストールのコマンド:
 | Windows | git | `winget install Git.Git` | なし |
 | すべての OS | eta | `npm install --prefix "<ツールのフォルダ>" eta@4.6.1` | なし |
 | すべての OS | minisearch | `npm install --prefix "<ツールのフォルダ>" minisearch@7.2.0` | なし |
+| すべての OS | ajv | `npm install --prefix "<ツールのフォルダ>" ajv@8.20.0` | なし |
+| すべての OS | ajv-formats | `npm install --prefix "<ツールのフォルダ>" ajv-formats@3.0.1` | なし |
+| すべての OS | ajv-keywords | `npm install --prefix "<ツールのフォルダ>" ajv-keywords@5.1.0` | なし |
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 
@@ -331,6 +338,7 @@ step 3-2 から戻ったときは、「直したい点」が指す項目だけ�
 
 ### step 2-5 テストケースの JSON の形を調べる [固定]
 
+リファレンス `references/テストケースの JSON の形.md` の「識別と指紋と引用」の章を、ファイルを読むツールで全文読む。
 `node "<SKILL.md があるフォルダ>/scripts/inspect-test-case-json.mjs" "<テストケースの JSON のパス>" "<アプリのリポジトリのパス>"` を実行し、標準出力の JSON を「テストケースの JSON の形を調べた結果」にする。
 終了コード 0 → step 2-6、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 

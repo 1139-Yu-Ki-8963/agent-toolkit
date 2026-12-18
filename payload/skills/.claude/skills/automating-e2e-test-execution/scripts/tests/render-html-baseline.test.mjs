@@ -19,7 +19,9 @@ import { spawnSync } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
-const { validate } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const { validate: validateRules, assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+// 見本を書き換えた JSON でも、識別の食い違いでなく、書き換えた中身だけを見るため、識別を作り直してから確かめる
+const validate = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return validateRules(c); };
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-baseline-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 

@@ -13,7 +13,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { validate } = require('./check-test-cases-json.js');
+const { validateFile } = require('./check-test-cases-json.js');
 
 const RESULT_HEAD = '結果(合格、不合格、保留)';
 const STAGES = ['単体', '結合', '総合'];
@@ -975,7 +975,7 @@ if (args.length !== 2 || !args[0] || !args[1]) {
 const [jsonPath, outPath] = args;
 let J;
 try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'テストケースの JSON のパスと中身の書き方を確かめてから、もう一度実行する'); }
-const errors = validate(J);
+const errors = validateFile(jsonPath);
 if (errors.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている。\n' + errors.join('\n'), 'node check-test-cases-json.js で外れた箇所を確かめて直してから、もう一度実行する');
 loadViewTable();
 const { doc: DOC, store: STORE } = toDoc(J, path.basename(jsonPath), path.dirname(path.resolve(jsonPath)));

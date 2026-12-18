@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { validate } = require('./check-test-cases-json.js');
+const { validateFile } = require('./check-test-cases-json.js');
 
 const WIDTHS = [375, 1280];
 const MAX_HEIGHT = 20000; // 開いたときのままの画面の高さの上限
@@ -38,7 +38,7 @@ const within = (what, pr) => { let t; return Promise.race([pr, new Promise((_, r
 let doc, html;
 try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'テストケースの JSON のパスと読む権限を確かめてから、もう一度実行する'); }
 try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')', 'HTML のパスと読む権限を確かめてから、もう一度実行する'); }
-const bad = validate(doc);
+const bad = validateFile(jsonPath);
 if (bad.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている(' + bad[0] + ')', 'node check-test-cases-json.js で外れた箇所を確かめて直してから、もう一度実行する');
 const problems = [];
 const cases = doc.テストケース, S = doc.節, stage = doc.工程;

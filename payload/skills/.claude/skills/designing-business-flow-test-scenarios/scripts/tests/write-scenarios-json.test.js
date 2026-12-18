@@ -13,6 +13,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { validate } = require('../check-scenarios-json.js');
 const { validateScenarios } = require('../check-scenarios.js');
+const AJV_SKIP = (() => { try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'load-ajv.mjs')], { stdio: 'ignore' }); return false; } catch (e) { return '道具(.tools/)がない'; } })();
 
 const skill = path.join(__dirname, '..', '..');
 const script = path.join(skill, 'scripts', 'write-scenarios-json.js');
@@ -26,7 +27,7 @@ const flow = fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見�
 
 for (const stage of ['結合', '総合']) {
   const out = path.join(tmp, `${stage}.json`);
-  test(`${stage}: 1 回流すと、形とシナリオの決まりに合う JSON が書かれ、テストケースの欄もテストケースの JSON も持たない`, () => {
+  test(`${stage}: 1 回流すと、形とシナリオの決まりに合う JSON が書かれ、テストケースの欄もテストケースの JSON も持たない`, { skip: AJV_SKIP }, () => {
     const r = run(out, stage, part(stage));
     assert.equal(r.status, 0, r.stderr);
     const json = readJson(out);
@@ -40,7 +41,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(json['シナリオ'].length >= 5);
   });
 
-  test(`${stage}: シナリオがすべて出典を持ち、出典の見出しと行の範囲が資料にある`, () => {
+  test(`${stage}: シナリオがすべて出典を持ち、出典の見出しと行の範囲が資料にある`, { skip: AJV_SKIP }, () => {
     const json = readJson(out);
     for (const sc of json['シナリオ']) {
       assert.ok(sc['出典'].length >= 1, `${sc['ID']} が出典を持たない`);
@@ -51,7 +52,7 @@ for (const stage of ['結合', '総合']) {
     }
   });
 
-  test(`${stage}: 網羅の × が 0 件か、× の行が足りない箇所と指摘を持つ`, () => {
+  test(`${stage}: 網羅の × が 0 件か、× の行が足りない箇所と指摘を持つ`, { skip: AJV_SKIP }, () => {
     const json = readJson(out);
     const crosses = json['節']['網羅'].filter((r) => r['網羅'] === '×');
     for (const row of crosses) {
@@ -64,7 +65,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(json['節']['網羅'].filter((r) => r['網羅'] === '○').every((r) => r['シナリオ'].length > 0));
   });
 
-  test(`${stage}: 資料に書かれていない差戻しの行き先が、仮に決めた点になり、差戻しのシナリオが指す`, () => {
+  test(`${stage}: 資料に書かれていない差戻しの行き先が、仮に決めた点になり、差戻しのシナリオが指す`, { skip: AJV_SKIP }, () => {
     assert.ok(!/差戻し(のあと|の後|先|の行き先)/.test(flow), '見本の資料に差戻しの行き先が書かれている');
     const json = readJson(out);
     const row = json['節']['仮に決めた点'].find((r) => r['テストベースのどこが読めなかったか'].includes('差戻し'));
@@ -75,7 +76,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(!JSON.stringify(sc).includes('仮-差戻しの行き先'), 'ラベルが番号に置き換わっていない');
   });
 
-  test(`${stage}: 同じ入力で流し直すと、シナリオの ID と仮に決めた点の番号と指摘の番号が変わらない`, () => {
+  test(`${stage}: 同じ入力で流し直すと、シナリオの ID と仮に決めた点の番号と指摘の番号が変わらない`, { skip: AJV_SKIP }, () => {
     const again = path.join(tmp, `${stage}-again.json`);
     const r = run(again, stage, part(stage), '--prev', out);
     assert.equal(r.status, 0, r.stderr);
@@ -89,7 +90,7 @@ for (const stage of ['結合', '総合']) {
   });
 }
 
-test('2 回目の流しで新しいシナリオを追加すると、前のシナリオの ID が変わらず、新しいシナリオが次の番号になる', () => {
+test('2 回目の流しで新しいシナリオを追加すると、前のシナリオの ID が変わらず、新しいシナリオが次の番号になる', { skip: AJV_SKIP }, () => {
   const out = path.join(tmp, 'k1.json');
   assert.equal(run(out, '結合', part('結合')).status, 0);
   const before = readJson(out);
@@ -109,7 +110,7 @@ test('2 回目の流しで新しいシナリオを追加すると、前のシナ
   assert.ok(after['節']['網羅'].some((x) => x['確かめるべきもの'] === '出荷指示メールが届かなかったとき' && x['網羅'] === '×'), '前の回の × の行が残らない');
 });
 
-test('外れがあるとき、終了コード 1 で何も書かず、理由とユーザーが次にすることを標準エラーに出す', () => {
+test('外れがあるとき、終了コード 1 で何も書かず、理由とユーザーが次にすることを標準エラーに出す', { skip: AJV_SKIP }, () => {
   const base = readJson(part('結合'));
   const bad = (mutate, name) => {
     const o = JSON.parse(JSON.stringify(base));
@@ -131,13 +132,13 @@ test('外れがあるとき、終了コード 1 で何も書かず、理由と�
   bad((o) => { delete o['シナリオ'][1]['流れ'][0]['担い手']; }, 'step-actor');
 });
 
-test('引数が足りないか、工程が結合か総合でないとき、終了コード 2 を返す', () => {
+test('引数が足りないか、工程が結合か総合でないとき、終了コード 2 を返す', { skip: AJV_SKIP }, () => {
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'x.json'), '単体', part('結合')).status, 2);
   assert.equal(run(path.join(tmp, 'x.json'), '結合').status, 2);
 });
 
-test('--parts-dir で、フォルダの部分の JSON を番号の順に読む。既にある同じ中身は書かず、違う中身は --yes がなければ終了コード 3 で止まる', () => {
+test('--parts-dir で、フォルダの部分の JSON を番号の順に読む。既にある同じ中身は書かず、違う中身は --yes がなければ終了コード 3 で止まる', { skip: AJV_SKIP }, () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'parts-'));
   fs.copyFileSync(part('結合'), path.join(dir, 'シナリオの部分-2.json'));
   const out = path.join(tmp, 'parts-out.json');
@@ -153,7 +154,7 @@ test('--parts-dir で、フォルダの部分の JSON を番号の順に読む�
   assert.deepEqual(validate(readJson(out)), []);
 });
 
-test('販売と在庫の見本(2 つのドメインに受注、返品、出荷、棚卸の 4 つの業務)を流すと、すべてのシナリオが、資料から取った業務とドメインを持つ。AI が書いた部分の JSON は、2 つの欄を持たない', () => {
+test('販売と在庫の見本(2 つのドメインに受注、返品、出荷、棚卸の 4 つの業務)を流すと、すべてのシナリオが、資料から取った業務とドメインを持つ。AI が書いた部分の JSON は、2 つの欄を持たない', { skip: AJV_SKIP }, () => {
   const partPath = path.join(skill, 'scripts', 'tests', '販売と在庫の見本', '部分-結合.json');
   const p = readJson(partPath);
   for (const sc of p['シナリオ']) { assert.equal('業務' in sc, false); assert.equal('ドメイン' in sc, false); }
@@ -170,7 +171,7 @@ test('販売と在庫の見本(2 つのドメインに受注、返品、出荷�
   assert.equal(fs.readFileSync(out, 'utf8'), fs.readFileSync(path.join(skill, 'scripts', 'tests', '販売と在庫の見本', 'シナリオ-結合.json'), 'utf8'));
 });
 
-test('見出しがない業務の資料のシナリオは、業務の名前をファイル名から取り、足りない箇所と指摘(欠落)を持つ', () => {
+test('見出しがない業務の資料のシナリオは、業務の名前をファイル名から取り、足りない箇所と指摘(欠落)を持つ', { skip: AJV_SKIP }, () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'nohead-'));
   fs.writeFileSync(path.join(dir, '見出しなし.md'), '担当者が登録の画面で登録する。\n登録 API が動く。\n');
   const src = { ファイル: '見出しなし.md', 見出し: '(見出しの前)', 行の範囲: '1-2' };
@@ -187,4 +188,25 @@ test('見出しがない業務の資料のシナリオは、業務の名前を�
   assert.equal(f['種類'], '欠落');
   assert.deepEqual(validate(json), []);
   assert.deepEqual(validateScenarios(json, dir), []);
+});
+
+test('識別と引用と指紋: 1 回目は指摘の状態がすべて「新しく出た」で、引用が業務の資料の行にあり、同じ入力で流し直すと、識別と指紋が変わらず、状態が「変わらない」になる', { skip: AJV_SKIP }, () => {
+  const o1 = path.join(tmp, 'id1.json');
+  const o2 = path.join(tmp, 'id2.json');
+  assert.equal(run(o1, '結合', part('結合')).status, 0);
+  const j1 = readJson(o1);
+  assert.ok(j1['節']['業務の資料への指摘'].length > 0, '指摘が 0 件で、この確かめにならない');
+  assert.ok(j1['節']['今回の状態']['指摘の状態'].every((s) => s['状態'] === '新しく出た'));
+  for (const f of j1['節']['業務の資料への指摘']) {
+    const line = fs.readFileSync(path.join(skill, f['ファイル']), 'utf8').split('\n')[f['行'] - 1].replace(/\s+/g, ' ').trim();
+    assert.equal(f['引用'], line, '引用が、ファイルの行の文と違う');
+  }
+  const links = spawnSync(process.execPath, [path.join(skill, 'scripts', 'check-links.mjs'), path.join(skill, 'references', 'シナリオの JSON の形.つながり.json'), o1, skill], { encoding: 'utf8' });
+  assert.equal(links.status, 0, links.stderr);
+  const r2 = run(o2, '結合', part('結合'), '--prev', o1);
+  assert.equal(r2.status, 0, r2.stderr);
+  const j2 = readJson(o2);
+  assert.deepEqual(j2['シナリオ'].map((s) => s['識別']), j1['シナリオ'].map((s) => s['識別']));
+  assert.deepEqual(j2['節']['業務の資料への指摘'].map((f) => f['指紋']), j1['節']['業務の資料への指摘'].map((f) => f['指紋']));
+  assert.deepEqual(j2['節']['今回の状態']['指摘の状態'].map((s) => s['状態']), j1['節']['業務の資料への指摘'].map(() => '変わらない'));
 });

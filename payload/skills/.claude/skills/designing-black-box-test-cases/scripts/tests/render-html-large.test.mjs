@@ -20,6 +20,7 @@ const skill = path.join(here, '..', '..');
 const require = createRequire(import.meta.url);
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 const { validate: validateScenarios } = require('../check-scenarios-json.js');
+const { refreshIdentities, refreshScenarioIdentities } = require('./enrich-fixtures.js');
 const { validate: validateCases } = require('../check-test-cases-json.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-large-'));
 const pw = loadPlaywright();
@@ -49,6 +50,7 @@ function build() {
     scenarios.push(s);
   }
   S.シナリオ = scenarios;
+  refreshScenarioIdentities(S);
   const J = withCases('結合');
   const baseCases = J.テストケース;
   const cases = [];
@@ -59,9 +61,11 @@ function build() {
     c.シナリオ = sc.ID;
     c.業務 = sc.業務;
     c.確かめること = sc.名前 + ' の ' + c.確かめること;
+    c.シナリオの識別 = sc.識別;
     cases.push(c);
   }
   J.テストケース = cases;
+  refreshIdentities(J);
   return { S, J };
 }
 

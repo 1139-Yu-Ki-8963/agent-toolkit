@@ -1,0 +1,56 @@
+{
+  "title": "見出しの分け方の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "確かめる範囲",
+    "見出しの分け方"
+  ],
+  "properties": {
+    "確かめる範囲": {
+      "type": "string",
+      "minLength": 1
+    },
+    "見出しの分け方": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "見出し",
+          "行の範囲",
+          "分け方",
+          "決め手になった文"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見出し": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行の範囲": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]+(-[0-9]+)?$"
+          },
+          "分け方": {
+            "enum": [
+              "範囲",
+              "参照",
+              "決まらない"
+            ]
+          },
+          "決め手になった文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

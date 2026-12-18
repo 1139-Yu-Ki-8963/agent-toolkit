@@ -1,0 +1,173 @@
+{
+  "title": "シナリオの案の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "シナリオ"
+  ],
+  "properties": {
+    "シナリオ": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "種類",
+          "担い手",
+          "流れ",
+          "始まりの状態",
+          "期待する業務の結果",
+          "出典",
+          "覆う"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "主要",
+              "例外"
+            ]
+          },
+          "担い手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "流れ": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "種類",
+                "名前",
+                "担い手",
+                "出典"
+              ],
+              "properties": {
+                "種類": {
+                  "enum": [
+                    "画面",
+                    "処理",
+                    "外部"
+                  ]
+                },
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "担い手": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "出典": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ファイル",
+                    "見出し",
+                    "行の範囲"
+                  ],
+                  "properties": {
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行の範囲": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[0-9]+(-[0-9]+)?$"
+                    }
+                  }
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "始まりの状態": {
+            "type": "string",
+            "minLength": 1
+          },
+          "期待する業務の結果": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出典": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "見出し",
+                "行の範囲"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "見出し": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行の範囲": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[0-9]+(-[0-9]+)?$"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "覆う": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "仮に決めた点": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "テストベースのどこが読めなかったか",
+          "仮に決めた中身",
+          "確かめる相手"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^仮-"
+          },
+          "テストベースのどこが読めなかったか": {
+            "type": "string",
+            "minLength": 1
+          },
+          "仮に決めた中身": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -72,7 +72,7 @@ try {
   gaps.テストケース[1].結果.結果 = '未実施';
   const gapsPath = write(path.join(tmp, '外れ.json'), gaps);
   r = run(gapsPath, path.join(tmp, 'e2e-gaps'));
-  check('欄の抜けと空の値と決まった値の外の値は終了コード 1 で、場所の JSON を書かない', r.status === 1 && /準備: 欄がない/.test(r.stderr) && /名前: 空の値/.test(r.stderr) && /決まった値/.test(r.stderr) && !fs.existsSync(path.join(tmp, 'e2e-gaps')));
+  check('欄の抜けと空の値と決まった値の外の値は終了コード 1 で、場所の JSON を書かない', r.status === 1 && /準備: 必須の欄がない/.test(r.stderr) && /名前: 文字列が 1 文字未満/.test(r.stderr) && /テストケース\/1\/結果/.test(r.stderr) && !fs.existsSync(path.join(tmp, 'e2e-gaps')));
   const noStage = JSON.parse(JSON.stringify(src1));
   noStage.工程 = '設計';
   const noStagePath = write(path.join(tmp, '工程外.json'), noStage);

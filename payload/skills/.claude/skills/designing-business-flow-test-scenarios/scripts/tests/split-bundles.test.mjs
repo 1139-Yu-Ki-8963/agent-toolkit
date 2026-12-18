@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'split-bundles.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'split-bundles-'));
@@ -20,21 +21,21 @@ const put = (rows) => fs.writeFileSync(path.join(tmp, '見出しの分け方.jso
 const run = (prev = 'なし') => spawnSync(process.execPath, [script, tmp, prev], { encoding: 'utf8' });
 const bundles = () => JSON.parse(fs.readFileSync(path.join(tmp, '束の一覧.json'), 'utf8'));
 
-test('範囲の見出しを、行の数の和が 2000 行を超えない束に、部分の番号 2 から切る', () => {
+test('範囲の見出しを、行の数の和が 2000 行を超えない束に、部分の番号 2 から切る', { skip: AJV_SKIP }, () => {
   put([row('一', '1-1200', '範囲'), row('二', '1201-2000', '範囲'), row('三', '2001-2100', '参照'), row('四', '2101-2200', '範囲')]);
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['束の件数'], 2);
   assert.deepEqual(bundles().map((b) => [b['部分の番号'], b['見出し'].map((h) => h['見出し'])]), [[2, ['一', '二']], [3, ['四']]]);
 });
-test('前の回に範囲として読んだ見出しを、束に入れない', () => {
+test('前の回に範囲として読んだ見出しを、束に入れない', { skip: AJV_SKIP }, () => {
   put([row('一', '1-10', '範囲'), row('二', '11-20', '範囲')]);
   const prev = path.join(tmp, 'prev.json');
   fs.writeFileSync(prev, JSON.stringify({ 節: { 読んだ範囲: { 見出しの分け方: [row('一', '1-10', '範囲')] } } }));
   assert.equal(run(prev).status, 0);
   assert.deepEqual(bundles()[0]['見出し'].map((h) => h['見出し']), ['二']);
 });
-test('範囲の見出しが 0 件で前の回もないとき、終了コード 1 で理由を出す', () => {
+test('範囲の見出しが 0 件で前の回もないとき、終了コード 1 で理由を出す', { skip: AJV_SKIP }, () => {
   put([row('一', '1-10', '参照')]);
   const r = run();
   assert.equal(r.status, 1);

@@ -12,7 +12,8 @@ const KEY_OFFSET = 1000;
 function viaKey(v, field) {
   if (typeof v === 'string') return field === '指摘' && /^指摘-\d+$/.test(v) ? '新-' + (KEY_OFFSET + Number(v.slice(3))) : v.replace(/指摘-(\d+)/g, (s, n) => '指摘-新-' + (KEY_OFFSET + Number(n)));
   if (Array.isArray(v)) return v.map((x) => viaKey(x, field));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, viaKey(x, k)]));
+  // スクリプトが作る欄(識別、シナリオの識別)は、部分に書かない
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !['識別', 'シナリオの識別'].includes(k)).map(([k, x]) => [k, viaKey(x, k)]));
   return v;
 }
 

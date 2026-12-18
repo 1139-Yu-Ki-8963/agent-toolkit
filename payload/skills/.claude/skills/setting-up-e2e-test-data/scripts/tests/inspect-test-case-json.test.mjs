@@ -45,7 +45,7 @@ try {
   gaps.テストケース[1].手順[0].手順 = '';
   gaps.テストケース[1].結果.結果 = '未実施';
   r = run(put('gaps.json', gaps), app);
-  check('欄の抜け、空の値、決まった値の外の値は終了コード 1 で、外れの件数と理由の 2 行を出す', r.status === 1 && JSON.parse(r.stdout).外れの件数 >= 3 && /準備: 欄がない/.test(r.stderr) && /^理由: テストケースの JSON .*check-test-cases-json\.js の決めた形と違う/m.test(r.stderr) && /^ユーザーが次にすること: designing-black-box-test-cases/m.test(r.stderr));
+  check('欄の抜け、空の値、決まった値の外の値は終了コード 1 で、外れの件数と理由の 2 行を出す', r.status === 1 && JSON.parse(r.stdout).外れの件数 >= 3 && /準備: 必須の欄がない/.test(r.stderr) && /^理由: テストケースの JSON .*check-test-cases-json\.js の決めた形と違う/m.test(r.stderr) && /^ユーザーが次にすること: designing-black-box-test-cases/m.test(r.stderr));
   const empty = JSON.parse(JSON.stringify(ok));
   empty.テストケース = [];
   r = run(put('empty.json', empty), app);

@@ -1,0 +1,51 @@
+{
+  "title": "束の一覧の形",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "部分の番号",
+      "見出し"
+    ],
+    "properties": {
+      "部分の番号": {
+        "type": "integer",
+        "minimum": 2
+      },
+      "見出し": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ファイル",
+            "見出し",
+            "行の範囲",
+            "行の数"
+          ],
+          "properties": {
+            "ファイル": {
+              "type": "string",
+              "minLength": 1
+            },
+            "見出し": {
+              "type": "string",
+              "minLength": 1
+            },
+            "行の範囲": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[0-9]+(-[0-9]+)?$"
+            },
+            "行の数": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "minItems": 1
+      }
+    }
+  }
+}

@@ -7,11 +7,7 @@
 // 表の形は、前の版の md の表と同じ列の名前と字にそろえる。前提条件は「だれ: <役割>。画面: <名前>(<URL か 仮-番号>)。データ: <内容>。」の 1 文、
 // 手順と期待結果は「<番号>. <文>」を <br> でつないだ字、承認の「未承認」は空の字にする。これで、前提条件の文を読む検査(whoNames、dataSentences、startOf)が同じ字を受ける。
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-// designing-black-box-test-cases と同じ字の検査(scripts/check-test-cases-json.js)を、形の確かめに使うため
-const { validate } = require('./check-test-cases-json.js');
+import { validate } from './test-cases.mjs';
 
 export const CASE_COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', '結果'];
 export const PLAN_COLS = ['ID', '作るデータ', '作るとき', '消すとき', '消し方', '読むデータ', 'fixture'];

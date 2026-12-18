@@ -10,13 +10,15 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { validate } = require('./check-scenarios-json.js');
+const { validateFile } = require('./check-scenarios-json.js');
 
 const FOLD_ROWS = 40; // 表の行がこの数を超えたら、この数より後ろの行を隠す
 const FINDING_KINDS = ['欠落', '矛盾', '曖昧'];
 
 function fail(msg, next) { process.stderr.write('理由: ' + msg + '\nユーザーが次にすること: ' + next + '\n'); process.exit(1); }
+// HTML の記号 & < > " は、画面にそのまま出すために、文字参照に置き換える
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// パスの最後の「/」までのフォルダの部分を除き、ファイル名だけにする
 const baseName = (p) => String(p).replace(/^.*\//, '');
 // 文の中の「フォルダ/…/ファイル名.拡張子」は、ファイル名だけにする
 const stripDirs = (s) => String(s == null ? '' : s).replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, '$1$2');
@@ -25,6 +27,7 @@ const specName = (list) => { const names = list.map((p) => baseName(p).replace(/
 // 文の中のバッククォートで囲んだ字は、バッククォートを出さずに <code> にする。タグの中と <script>、<style> の中は変えない
 const codeSpans = (html) => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>)/).map((part, i) => (i % 2 ? part : part.replace(/`([^`]+)`/g, '<code class="so-code">$1</code>').replace(/`/g, ''))).join('');
 const DASH = '<span class="dash"></span>';
+// 文の中の「指摘-<番号>」を、指摘の行へのリンクに置き換える
 const fLink = (s) => esc(s).replace(/指摘-\d+/g, (n) => '<a href="#' + n + '">' + n + '</a>');
 // 文の中の 仮-番号、指摘-番号、SC-番号 に印を付ける
 const rich = (s) => esc(stripDirs(s))
@@ -186,7 +189,7 @@ const CSS_BODY = `
 .ssub{display:flex;flex-wrap:wrap;gap:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-xs) var(--so-space-sm) var(--so-space-md)}
 .spill{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap;border:1px solid var(--so-line);border-radius:var(--so-radius-full);padding:0 var(--so-space-sm)}
 .grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;margin-top:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) var(--so-space-md) var(--so-space-xs);font-weight:var(--so-weight-h1)}
-.item{position:relative;display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md) var(--so-space-sm) calc(var(--so-space-md) - 3px);border-left:3px solid transparent;border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0;color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0;text-wrap:pretty}.item:not(.on):hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);border-left-color:var(--so-accent);color:var(--so-accent);font-weight:var(--so-weight-h1)}
+.item{position:relative;display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md) var(--so-space-sm) var(--so-space-md);border-left:3px solid transparent;border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0;color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0;text-wrap:pretty}.item:not(.on):hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);border-left-color:var(--so-accent);color:var(--so-accent);font-weight:var(--so-weight-h1)}
 .item .cnt{flex:none;font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.on .cnt{font-weight:var(--so-weight-body)}.item .cnt.warn{color:var(--so-fix)}.item.quiet:not(.on){color:var(--so-sub)}
 .sfoot{margin-top:auto;padding-top:var(--so-space-sm);border-top:1px solid var(--so-line-row);display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-sm)}.sfoot .item{flex:none}
 .page{max-width:1120px;width:100%;margin:0;padding:var(--so-space-2xl) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) var(--so-space-3xl);overflow-wrap:break-word;display:flex;flex-direction:column;gap:var(--so-space-lg)}
@@ -305,7 +308,7 @@ if (require.main === module) {
   const [jsonPath, outPath] = args;
   let J;
   try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'シナリオの JSON のパスと中身の書き方を確かめてから、もう一度実行する'); }
-  const errors = validate(J);
+  const errors = validateFile(jsonPath);
   if (errors.length) fail(jsonPath + ' が、シナリオの JSON の形から外れている。\n' + errors.join('\n'), 'node check-scenarios-json.js で外れた箇所を確かめて直してから、もう一度実行する');
   const html = build(J);
   try { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, html); } catch (e) { fail(outPath + ' を書けない(' + e.code + ')', '出力する HTML のフォルダに書けるかを確かめてから、もう一度実行する'); }

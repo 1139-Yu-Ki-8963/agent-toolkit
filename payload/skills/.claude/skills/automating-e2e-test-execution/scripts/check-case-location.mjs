@@ -5,7 +5,7 @@
 // 書くもの: なし(標準出力に「テストケースの JSON: <絶対パス>」の 1 行を出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 0 は場所のファイルの欄がテストケースの JSON の絶対パスと同じで、JSON が形を満たす。1 は場所のファイルがないか違う JSON を指すか、JSON を読めないか形を満たさない。2 は呼び出しの誤りか、テストケースの JSON の絶対パスを得られない
 import fs from 'node:fs';
-import { caseJsonPath, loadCaseFile, placeFile } from './test-cases.mjs';
+import { caseJsonPath, loadCaseFile, placeFile, linkProblems } from './test-cases.mjs';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [e2e, stage, jsonPath, ...extra] = process.argv.slice(2);
@@ -28,6 +28,8 @@ if (placedReal !== abs) {
   stop(1, `${placeFile(e2e, stage)} がないか読めないか(${why || 'なし'})、setting-up-e2e-test-data が準備した JSON(${placed ?? 'なし'})が、依頼のテストケースの JSON(${abs})と違う。`, 'setting-up-e2e-test-data で、このテストケースの JSON のテスト準備をしてから、もう一度依頼する。');
 }
 const { obj, errors } = loadCaseFile(abs);
+// 形が合ったときだけ、節「テストベースへの指摘」の引用が、テストベースのファイルの行にあるかを確かめる
+if (errors.length === 0) errors.push(...linkProblems(abs, obj));
 if (errors.length === 0 && obj.工程 !== stage) errors.push(`工程: 欄「工程」が ${obj.工程} で、引数の工程 ${stage} と違う`);
 if (errors.length > 0) {
   const shown = errors.slice(0, 10).join('、') + (errors.length > 10 ? `、ほか ${errors.length - 10} 件` : '');

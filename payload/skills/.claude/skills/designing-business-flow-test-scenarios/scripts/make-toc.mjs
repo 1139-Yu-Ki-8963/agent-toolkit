@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// 目的: 業務の資料(ファイルかフォルダ)の見出しの目次を作り、全文を読まずに、業務の流れの見出しだけを選べるようにする。
+// 目的: 業務の資料(ファイルかフォルダ)の見出しの目次を、references/目次の形.schema.json の形の JSON で作り、全文を読まずに、業務の流れの見出しだけを選べるようにする。
 // 引数: "<業務の資料のパス>"... [--out "<目次を書くファイルのパス>"](ファイルかフォルダ。フォルダは下の .md と .txt を、パスの順にすべて数える)
-// 読むもの: 引数のファイルと、フォルダの下の .md と .txt のファイル
-// 書くもの: --out があるときは、同じ目次をそのファイルにも書く。標準出力に、ファイルごとの「# <パス>\t<行の数>」の行と、見出しごとの「<開始行>-<終了行>\t<深さ>\t<見出しの名前>\t<流れの語を持つか>」の行を出す)
-// 終了コード: 0 は目次を出した。1 は読めないパスがあるか、読むファイルが 0 件。2 は引数の誤り
+// 読むもの: 引数のファイルと、フォルダの下の .md と .txt のファイル、references/目次の形.schema.json(--out があるときだけ)
+// 書くもの: --out があるときは、同じ目次の JSON をそのファイルにも書き、書いた直後に形のファイルで確かめる。標準出力に、目次の JSON(ファイルごとのパスと行の数と、見出しごとの行の範囲、深さ、名前、流れの語の有無)を出す
+// 終了コード: 0 は目次を出した。1 は読めないパスがあるか、読むファイルが 0 件か、見出しが 0 件か、書いた目次が形のファイルに合わない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run as checkShape } from './check-shape.mjs';
 
 const FLOW_WORDS = ['流れ', 'フロー', '業務', '手順', '遷移', 'シーケンス', 'ユースケース', '状態', '移り変わり', '承認', '取消', '取り消し'];
 const paths = process.argv.slice(2);
@@ -43,29 +45,40 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-const out = [];
+const toc = { ファイル: [] };
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
   const lines = text === '' ? [] : text.split('\n');
   if (lines.length > 0 && lines[lines.length - 1] === '' && text.endsWith('\n')) lines.pop();
-  out.push(`# ${file}\t${lines.length}`);
   const heads = [];
   let fence = '';
   lines.forEach((l, i) => {
     // コードブロックの中の「#」の行は、見出しでないので数えない
     if (/^(`{3,}|~{3,})/.test(l)) { const f = l.match(/^(`{3,}|~{3,})/)[1][0]; fence = fence === f ? '' : (fence || f); return; }
     if (fence) return;
-    // 見出しは、行頭の 1〜6 個の「#」と空白に続く名前とする
-    const m = l.match(/^(#{1,6})\s+(.*?)\s*$/);
+    // 見出しは、行頭の 1〜6 個の「#」と空白に続く、空でない名前とする(名前が空の行は、見出しにしない)
+    const m = l.match(/^(#{1,6})\s+(\S.*?)\s*$/);
     if (m) heads.push({ line: i + 1, depth: m[1].length, name: m[2] });
   });
-  heads.forEach((h, i) => {
-    let end = lines.length;
-    for (let j = i + 1; j < heads.length; j++) { end = heads[j].line - 1; break; }
+  const headings = heads.map((h, i) => {
+    let end = i + 1 < heads.length ? heads[i + 1].line - 1 : lines.length;
     // 見出しの本文の終わりは、次の見出しの前の空行を除いた行とする
     while (end > h.line && lines[end - 1].trim() === '') end--;
-    out.push(`${h.line}-${end}\t${h.depth}\t${h.name}\t${FLOW_WORDS.some((w) => h.name.includes(w)) ? '流れの語あり' : ''}`);
+    return { 行の範囲: `${h.line}-${end}`, 深さ: h.depth, 名前: h.name, 流れの語: FLOW_WORDS.some((w) => h.name.includes(w)) };
   });
+  toc['ファイル'].push({ パス: file, 行の数: lines.length, 見出し: headings });
 }
-console.log(out.join('\n'));
-if (outFile) fs.writeFileSync(outFile, out.join('\n') + '\n');
+if (toc['ファイル'].every((f) => f['見出し'].length === 0)) {
+  console.error('理由: 業務の資料のどのファイルにも見出し(行頭の「#」)が 0 件で、範囲の見出しを選べない\nユーザーが次にすること: 業務の資料に見出しを付けてから、もう一度実行する');
+  process.exit(1);
+}
+const json = JSON.stringify(toc, null, 2) + '\n';
+if (outFile) {
+  fs.writeFileSync(outFile, json);
+  const r = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '目次の形.schema.json'), outFile);
+  if (r.code !== 0) {
+    console.error(`理由: 書いた目次 ${outFile} が形のファイルに合わない(${r.lines.join(' / ')})\nユーザーが次にすること: 業務の資料の中身と、Ajv の道具(.tools/)を確かめてから、もう一度実行する`);
+    process.exit(1);
+  }
+}
+process.stdout.write(json);

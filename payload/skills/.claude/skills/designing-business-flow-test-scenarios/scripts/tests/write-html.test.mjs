@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'write-html.mjs');
@@ -19,7 +20,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-h
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 
-test('新しい HTML を書き、同じ中身なら書かず、違う中身は --yes がなければ終了コード 3、--yes があれば上書きする', () => {
+test('新しい HTML を書き、同じ中身なら書かず、違う中身は --yes がなければ終了コード 3、--yes があれば上書きする', { skip: AJV_SKIP }, () => {
   const html = path.join(tmp, 'o.html');
   assert.equal(JSON.parse(run(json, html).stdout)['変更なし'], false);
   assert.ok(fs.readFileSync(html, 'utf8').startsWith('<!'));
@@ -31,7 +32,7 @@ test('新しい HTML を書き、同じ中身なら書かず、違う中身は -
   assert.equal(run(json, html, '--yes').status, 0);
   assert.equal(JSON.parse(run(json, html).stdout)['変更なし'], true);
 });
-test('JSON を読めないとき終了コード 1 と理由、引数の誤りは終了コード 2', () => {
+test('JSON を読めないとき終了コード 1 と理由、引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
   const r = run(path.join(tmp, 'なし.json'), path.join(tmp, 'p.html'));
   assert.equal(r.status, 1);
   assert.ok(r.stderr.startsWith('理由:'));

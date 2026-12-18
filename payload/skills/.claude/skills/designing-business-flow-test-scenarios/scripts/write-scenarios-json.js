@@ -2,11 +2,13 @@
 // 目的: AI が書いた部分の JSON を束ねて、シナリオに ID(SC-<番号>)、仮に決めた点に番号、指摘に番号を振り、網羅の表を作り、形とシナリオの決まりを通ったときだけ、シナリオの JSON(シナリオ-<工程>.json)を書く。前の回の JSON があるときは、前のシナリオの ID と番号を変えず、新しいシナリオを足す。
 // 引数: "<出力の JSON のパス>" "<工程(結合か総合)>" "<部分の JSON のパス>"... か --parts-dir "<部分の JSON があるフォルダ>"(フォルダの シナリオの部分-<番号>.json を番号の順に読む) [--prev "<前の回の JSON のパス>"] [--root "<業務の資料の相対パスを解くフォルダ>"] [--yes](既にある出力の JSON を、中身が違っても上書きする)
 // 読むもの: 部分の JSON(形は references/シナリオの割り出しの決まり.md の章「部分の JSON の形」)、前の回の JSON、`出典` が指す業務の資料
-// 書くもの: 出力の JSON(形は references/シナリオの JSON の形.md。形と決まりを通ったときだけ。既にある同じ中身の JSON は書かない。既にある違う中身の JSON は --yes があるときだけ上書きする)。標準出力に、振った番号を持つ JSON を 1 つ出す(書かなかったときは、欄 変更なし が true、上書きの確認が要るときは、上書きするパスの一覧を出す)
+// 書くもの: 出力の JSON(形は references/シナリオの JSON の形.md。形と決まりを通ったときだけ。既にある同じ中身の JSON は書かない。既にある違う中身の JSON は --yes があるときだけ上書きする)。形を確かめるために OS の一時フォルダの下に write-scenarios-json-<乱数> を作り、終わる前に消す。標準出力に、振った番号を持つ JSON を 1 つ出す(書かなかったときは、欄 変更なし が true、上書きの確認が要るときは、上書きするパスの一覧を出す)
 // 終了コード: 0 は書けたか、既にある出力と同じ中身で書かなかった。1 は部分か前の回の JSON を読めないか、形か決まりに外れがあり、何も書かなかった。2 は引数の誤り。3 は既にある違う中身の出力があり、--yes がないので書かなかった(標準出力に上書きするパスを出す)
 'use strict';
 const fs = require('fs');
-const { validate } = require('./check-scenarios-json.js');
+const { validateFile, assignIdentities } = require('./check-scenarios-json.js');
+const os = require('os');
+const nodePath = require('path');
 const { validateScenarios } = require('./check-scenarios.js');
 const { expectedFields } = require('./take-business.js');
 
@@ -24,7 +26,17 @@ const readJson = (p, what) => {
   }
 };
 
-function main() {
+// 順の先頭に置く欄を決めて、欄の並びをそろえる
+const withFirst = (o, first) => { const r = {}; for (const k of first) if (k in o) r[k] = o[k]; for (const k of Object.keys(o)) if (!(k in r)) r[k] = o[k]; return r; };
+// 業務の資料の行の文(空白の連続を 1 つの空白にして、前後を除いたもの)。読めないときは null
+const lineText = (root, file, line) => {
+  try {
+    const lines = fs.readFileSync(nodePath.resolve(root, file), 'utf8').split(/\r?\n/);
+    return line >= 1 && line <= lines.length ? lines[line - 1].replace(/\s+/g, ' ').trim() : null;
+  } catch (e) { return null; }
+};
+
+async function main() {
   const args = process.argv.slice(2);
   const take = (flag) => { const i = args.indexOf(flag); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v === undefined ? '' : v; };
   const prevPath = take('--prev');
@@ -33,6 +45,7 @@ function main() {
   const root = take('--root') || process.cwd();
   if (partsDir !== null && args.length === 2) {
     // 部分の JSON は、フォルダの中の シナリオの部分-<番号>.json を、番号の小さい順に読む
+    // 番号の大きさ順に並べるのは、「2 の次が 10」になるように、ファイル名の数字を数として比べるため
     const names = fs.readdirSync(partsDir).filter((f) => /^シナリオの部分-\d+\.json$/.test(f)).sort((a, b) => parseInt(a.replace(/\D+/, ''), 10) - parseInt(b.replace(/\D+/, ''), 10));
     args.push(...names.map((f) => require('path').join(partsDir, f)));
   }
@@ -222,7 +235,40 @@ function main() {
       読んだ範囲: { ...read, 見出しの分け方: [...splitMap.values()] },
     },
   };
-  const shape = validate(out);
+  // ---- 識別、引用、指紋、指摘の状態を足す ----
+  const { fileQuote } = await import('./fingerprint.mjs');
+  const scIds = assignIdentities(out['シナリオ'], 'シナリオ');
+  out['シナリオ'] = out['シナリオ'].map((s, i) => withFirst({ ...s, 識別: scIds[i] }, ['ID', '識別']));
+  const pIds = assignIdentities(out['節']['仮に決めた点'], '仮');
+  out['節']['仮に決めた点'] = out['節']['仮に決めた点'].map((r, i) => withFirst({ ...r, 識別: pIds[i] }, ['番号', '識別']));
+  const cIds = assignIdentities(out['節']['読んだ範囲']['候補'], '候補');
+  out['節']['読んだ範囲']['候補'] = out['節']['読んだ範囲']['候補'].map((r, i) => withFirst({ ...r, 識別: cIds[i] }, ['番号', '識別']));
+  const quoted = out['節']['業務の資料への指摘'].map((r) => {
+    const q = lineText(root, r['ファイル'], r['行']);
+    if (q === null) problems.push(`指摘 ${r['番号']}: ${r['ファイル']} の ${r['行']} 行を読めない(引用を作れない。--root で業務の資料の基準のフォルダを渡す)`);
+    return { ...r, 引用: q || '' };
+  });
+  if (problems.length > 0) fail(1, `できた JSON に ${problems.length} 件の外れがある(${problems.join(' / ')})`, '業務の資料のパスと行を直すか、--root を渡してから、もう一度実行する。何も書いていない');
+  const fIds = assignIdentities(quoted, '指摘');
+  out['節']['業務の資料への指摘'] = quoted.map((r, i) => withFirst({ ...r, 識別: fIds[i], 指紋: { 'fileQuote/v1': fileQuote(r['ファイル'], r['引用']) } }, ['番号', '識別', '種類', '場所', 'ファイル', '行', '引用', '指紋']));
+  const prevByFp = new Map(((prevSec['業務の資料への指摘']) || []).map((r) => [(r['指紋'] || {})['fileQuote/v1'], r]));
+  const nowFps = new Set();
+  const states = out['節']['業務の資料への指摘'].map((r) => {
+    const fp = r['指紋']['fileQuote/v1'];
+    nowFps.add(fp);
+    const p = prevByFp.get(fp);
+    return { 指紋: fp, 状態: !p ? '新しく出た' : (p['種類'] === r['種類'] && p['問題'] === r['問題'] ? '変わらない' : '変わった'), 番号: tag(r['番号']) };
+  });
+  for (const [fp, p] of prevByFp) if (typeof fp === 'string' && !nowFps.has(fp)) states.push({ 指紋: fp, 状態: 'なくなった', 番号: tag(p['番号']) });
+  out['節']['今回の状態']['指摘の状態'] = states;
+  // 形は、書く前に、一時フォルダのファイルで形のファイルに照らす
+  const tmpDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'write-scenarios-json-'));
+  let shape;
+  try {
+    const tmpJson = nodePath.join(tmpDir, 'シナリオ.json');
+    fs.writeFileSync(tmpJson, JSON.stringify(out));
+    shape = validateFile(tmpJson);
+  } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
   const rules = shape.length > 0 ? [] : validateScenarios(out, root);
   const all = [...shape, ...rules];
   if (all.length > 0) fail(1, `できた JSON に ${all.length} 件の外れがある\n${all.join('\n')}`, '外れの行の箇所を、部分の JSON で直してから、もう一度実行する。何も書いていない');
@@ -238,4 +284,4 @@ function main() {
   process.stdout.write(JSON.stringify({ 書いた: outPath, 変更なし: unchanged, シナリオ: scenarios.length, 追加したシナリオ: added, 仮: provisionalNumbers, 指摘: findingList.map((f) => f['番号']), 網羅: { '○': coverage.filter((r) => r['網羅'] === '○').length, '×': coverage.filter((r) => r['網羅'] === '×').length } }) + '\n');
 }
 
-main();
+main().catch((e) => fail(1, '失敗した(' + (e && e.message) + ')', 'スクリプトの手順の誤りとして、チャットで AI に伝える'));

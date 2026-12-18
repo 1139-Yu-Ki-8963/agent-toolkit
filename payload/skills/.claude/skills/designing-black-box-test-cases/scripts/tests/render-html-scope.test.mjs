@@ -18,7 +18,10 @@ import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
-const { validate } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const { validate: validateRules, assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+// 見本を書き換えた JSON でも、識別の食い違いでなく、書き換えた中身だけを見るため、識別を作り直してから確かめる
+const fresh = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return c; };
+const validate = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return validateRules(c); };
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-scope-'));
 const pw = loadPlaywright();
 let browser = null;
@@ -45,7 +48,7 @@ function docWith(bases, env) {
 let n = 0;
 function render(doc) {
   const j = path.join(tmp, 'in' + ++n + '.json'), h = path.join(tmp, 'out' + n + '.html');
-  fs.writeFileSync(j, JSON.stringify(doc));
+  fs.writeFileSync(j, JSON.stringify(fresh(doc)));
   const r = spawnSync(process.execPath, [path.join(here, '..', 'render-html.js'), j, h], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { html: fs.readFileSync(h, 'utf8'), url: pathToFileURL(h).href };

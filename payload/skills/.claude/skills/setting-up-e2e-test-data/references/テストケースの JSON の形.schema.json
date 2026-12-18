@@ -1,6 +1,6 @@
 {
   "title": "テストケースの JSON の形",
-  "description": "designing-black-box-test-cases が書くテストケースの JSON(テストケース-<工程>.json、結果入りはテストケース-結果-<工程>.json)の欄と決まった値。designing-black-box-test-cases の references/テストケースの JSON の形.md と scripts/check-test-cases-json.js に合わせた閉じた形。ID の重複、先に行うテストケースの循環、仮の番号と指摘の番号が節にあること、網羅の ○ と × と理由の食い違い、開始する画面の URL と仮の番号が両方空のことは、形では外せないので、scripts/check-test-cases-json.js が確かめる。",
+  "description": "designing-black-box-test-cases が書くテストケースの JSON(テストケース-<工程>.json、結果入りはテストケース-結果-<工程>.json)の欄と決まった値。designing-black-box-test-cases、setting-up-test-case-provisional-values、setting-up-e2e-test-data、automating-e2e-test-execution の 4 つのスキルが、同じ中身で持つ。欄の説明は references/テストケースの JSON の形.md が持つ。ID の重複、先に行うテストケースの循環、仮の番号と指摘の番号が節にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、開始する画面の URL と仮の番号が両方空のことは、形では外せないので、scripts/check-test-cases-json.js が確かめる。引用が、ファイルの行にあることは、references/テストケースの JSON の形.つながり.json を読む scripts/check-links.mjs が確かめる。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -54,7 +54,8 @@
           "先に行うテストケース",
           "準備",
           "手順",
-          "結果"
+          "結果",
+          "識別"
         ],
         "properties": {
           "シナリオ": {
@@ -527,6 +528,14 @@
                 }
               }
             ]
+          },
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "シナリオの識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
           }
         }
       },
@@ -563,7 +572,8 @@
             "追加したテストケース",
             "消したテストケース",
             "中身が変わったテストケース",
-            "これまでに振った最大の番号"
+            "これまでに振った最大の番号",
+            "指摘の状態"
           ],
           "properties": {
             "回": {
@@ -694,6 +704,36 @@
                   "minimum": 0
                 }
               }
+            },
+            "指摘の状態": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "指紋",
+                  "状態",
+                  "番号"
+                ],
+                "properties": {
+                  "指紋": {
+                    "type": "string",
+                    "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                  },
+                  "状態": {
+                    "enum": [
+                      "新しく出た",
+                      "変わらない",
+                      "変わった",
+                      "なくなった"
+                    ]
+                  },
+                  "番号": {
+                    "type": "string",
+                    "pattern": "^指摘-[0-9]+$"
+                  }
+                }
+              }
             }
           }
         },
@@ -806,7 +846,8 @@
                     "additionalProperties": false,
                     "required": [
                       "番号",
-                      "文"
+                      "文",
+                      "識別"
                     ],
                     "properties": {
                       "番号": {
@@ -816,6 +857,10 @@
                       "文": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "識別": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{16}$"
                       }
                     }
                   }
@@ -1045,7 +1090,8 @@
               "テストベースのどこが読めなかったか",
               "仮に決めた中身",
               "確かめる相手",
-              "指摘"
+              "指摘",
+              "識別"
             ],
             "properties": {
               "番号": {
@@ -1067,6 +1113,10 @@
               "指摘": {
                 "type": "string",
                 "pattern": "^(指摘-[0-9]+)?$"
+              },
+              "識別": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
               }
             }
           }
@@ -1176,7 +1226,8 @@
                   "名前",
                   "出典",
                   "中身の濃さ",
-                  "扱い"
+                  "扱い",
+                  "識別"
                 ],
                 "properties": {
                   "番号": {
@@ -1226,6 +1277,10 @@
                       "テストケースにした",
                       "読んだが、テストケースにしていない"
                     ]
+                  },
+                  "識別": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{16}$"
                   }
                 }
               }
@@ -1284,7 +1339,10 @@
               "問題",
               "直し方の案",
               "確かめる相手",
-              "影響"
+              "影響",
+              "識別",
+              "引用",
+              "指紋"
             ],
             "properties": {
               "番号": {
@@ -1325,6 +1383,27 @@
               "影響": {
                 "type": "string",
                 "pattern": "。$"
+              },
+              "識別": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              },
+              "引用": {
+                "type": "string",
+                "minLength": 1
+              },
+              "指紋": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fileQuote/v1"
+                ],
+                "properties": {
+                  "fileQuote/v1": {
+                    "type": "string",
+                    "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                  }
+                }
               }
             }
           }

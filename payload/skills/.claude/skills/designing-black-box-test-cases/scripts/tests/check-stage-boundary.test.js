@@ -11,7 +11,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { validate } = require('../check-test-cases-json.js');
+const { validate: validateRules } = require('../check-test-cases-json.js');
+const { refreshIdentities } = require('./enrich-fixtures.js');
+// 見本を書き換えた JSON でも、識別の食い違いでなく、形から外れた箇所だけを見るため、識別を作り直してから確かめる
+const validate = (o) => validateRules(refreshIdentities(JSON.parse(JSON.stringify(o))));
 const { checkBoundary } = require('../check-stage-boundary.js');
 
 const SCRIPT = path.join(__dirname, '..', 'check-stage-boundary.js');

@@ -42,7 +42,7 @@ function cases() {
 
 function tech(judge, reason, finding) { return { 判定: judge, 理由: reason, 指摘: finding || '' }; }
 
-function withCases(stage = '結合') {
+function withCasesRaw(stage = '結合') {
   const S = scenarioJson(stage);
   const N = clone(S.節);
   const files = S.業務の資料;
@@ -90,6 +90,10 @@ function withCases(stage = '結合') {
     },
   };
 }
+
+const { enrichCases } = require('./enrich-fixtures.js');
+// スクリプトが作る欄(識別、シナリオの識別、引用、指紋、指摘の状態)を足した、テストケースの JSON
+const withCases = (stage = '結合') => enrichCases(withCasesRaw(stage), scenarioJson(stage));
 
 module.exports = { scenarioJson, withCases };
 

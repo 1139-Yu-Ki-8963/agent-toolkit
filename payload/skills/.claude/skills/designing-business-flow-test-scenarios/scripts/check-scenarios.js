@@ -13,6 +13,7 @@ const { expectedFields } = require('./take-business.js');
 const headingNames = (text) => {
   const names = new Set();
   for (const line of text.split(/\r?\n/)) {
+    // 見出しは、行頭の 1〜6 個の「#」と空白に続く名前とする(出典の見出しの名前が、業務の資料にあるかを見るため)
     const m = line.match(/^#{1,6}\s+(.*?)\s*$/);
     if (m) names.add(m[1]);
   }
@@ -49,6 +50,7 @@ function validateScenarios(obj, root) {
       const info = load(src['ファイル']);
       if (!info) { err(`${sp}.ファイル`, `業務の資料を読めない: ${src['ファイル']}`); return; }
       if (src['見出し'] !== '(見出しの前)' && !info.headings.has(src['見出し'])) err(`${sp}.見出し`, `${src['ファイル']} に、この名前の見出しがない: ${src['見出し']}`);
+      // 行の範囲は、「<開始行>-<終了行>」か「<行>」の形に限る(ファイルの行の数に入るかを、このあとの数で見るため)
       const m = String(src['行の範囲']).match(/^(\d+)(?:-(\d+))?$/);
       if (!m) { err(`${sp}.行の範囲`, `形が <開始行>-<終了行> か <行> でない: ${src['行の範囲']}`); return; }
       const a = Number(m[1]);

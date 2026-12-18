@@ -58,7 +58,7 @@ test('欄「工程」が引数の工程と違うときと、スキーマの形�
   write(bad);
   r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /スキーマの形を満たさない\(.*準備: 欄がない/);
+  assert.match(r.stderr, /スキーマの形を満たさない\(.*準備: 必須の欄がない/);
   assert.match(r.stderr, /^ユーザーが次にすること: designing-black-box-test-cases でテストケースの JSON を作り直し/m);
   fs.writeFileSync(json, '{');
   r = run(e2e, '結合', json);

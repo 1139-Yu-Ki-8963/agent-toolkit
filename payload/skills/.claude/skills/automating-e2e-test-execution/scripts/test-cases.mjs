@@ -7,12 +7,40 @@
 // 欄の名前は、突き合わせ.json と テストデータの計画.json を書く setting-up-e2e-test-data と決める契約の値。決まりが変わるときは、このファイルの定数 MATCH_KEYS、PLAN_KEYS を直す。
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { run as checkShape } from './check-shape.mjs';
+import { run as checkLinks } from './check-links.mjs';
 import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
 
 const require = createRequire(import.meta.url);
 // designing-black-box-test-cases の scripts/check-test-cases-json.js と同じ字のファイル(CommonJS)。テストが同じ字かを確かめる。
-export const { validate } = require('./check-test-cases-json.js');
+const rules = require('./check-test-cases-json.js').validate;
+const SHAPE_FILE = fileURLToPath(new URL('../references/テストケースの JSON の形.schema.json', import.meta.url));
+// 形(references/テストケースの JSON の形.schema.json を Ajv で)と、形で書けない決まり(check-test-cases-json.js)の順に確かめ、外れの文字列の配列を返す
+export function validate(obj) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-cases-shape-'));
+  try {
+    const p = path.join(dir, 'テストケース.json');
+    fs.writeFileSync(p, JSON.stringify(obj));
+    const r = checkShape(SHAPE_FILE, p);
+    return r.lines.length > 0 ? r.lines : rules(obj);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+const LINKS_FILE = fileURLToPath(new URL('../references/テストケースの JSON の形.つながり.json', import.meta.url));
+// テストケースの JSON の引用(節「テストベースへの指摘」の欄「引用」)が、テストベースのファイルの行にあるかを、つながりの一覧(check-links.mjs)で確かめ、外れの文字列の配列を返す。
+// 基準のフォルダは、JSON のフォルダから上へたどって、欄「テストベース」のファイルがすべてある最初のフォルダとし、なければ今のフォルダとする
+export function linkProblems(jsonPath, obj) {
+  const bases = Array.isArray(obj?.テストベース) ? obj.テストベース.filter((x) => typeof x === 'string') : [];
+  let base = process.cwd();
+  for (let d = path.dirname(path.resolve(jsonPath)); ; d = path.dirname(d)) {
+    if (bases.length > 0 && bases.every((b) => fs.existsSync(path.resolve(d, b)))) { base = d; break; }
+    if (path.dirname(d) === d) break;
+  }
+  return checkLinks(LINKS_FILE, path.resolve(jsonPath), base).lines;
+}
 
 // 突き合わせ.json の欄の名前(setting-up-e2e-test-data と決める契約)
 export const MATCH_KEYS = { rows: '行', proposals: 'テストケースの修正の提案' };

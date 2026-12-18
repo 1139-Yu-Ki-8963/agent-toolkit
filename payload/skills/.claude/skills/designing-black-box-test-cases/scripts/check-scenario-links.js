@@ -34,6 +34,7 @@ function check(obj, scenarioObj) {
     else {
       used.add(tc['シナリオ']);
       const sc = scenarios.find((s) => s && s.ID === tc['シナリオ']);
+      if (tc['シナリオの識別'] !== sc['識別']) errors.push(`テストケース ${id}.シナリオの識別: シナリオ ${tc['シナリオ']} の識別 ${sc['識別']} と違う(${JSON.stringify(tc['シナリオの識別'])})`);
       if (typeof tc['業務'] !== 'string' || tc['業務'] === '') errors.push(`テストケース ${id}.業務: 欄がない(シナリオ ${tc['シナリオ']} の業務「${sc['業務']}」を写す)`);
       else if (tc['業務'] !== sc['業務']) errors.push(`テストケース ${id}.業務: 「${tc['業務']}」が、シナリオ ${tc['シナリオ']} の業務「${sc['業務']}」と違う`);
     }
@@ -62,7 +63,7 @@ if (require.main === module) {
     const sp = path.join(path.dirname(path.resolve(args[0])), obj['シナリオのファイル']);
     try {
       scenarioObj = JSON.parse(fs.readFileSync(sp, 'utf8'));
-      for (const e of require('./check-scenarios-json.js').validate(scenarioObj)) errors.push(`シナリオの JSON ${sp} が形を満たさない: ${e}`);
+      for (const e of require('./check-scenarios-json.js').validateFile(sp)) errors.push(`シナリオの JSON ${sp} が形を満たさない: ${e}`);
     } catch (e) {
       errors.push(`シナリオの JSON ${sp} を読めない(${e.code || e.message})`);
     }

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readJsonFile, validateCases } from './test-cases-json.mjs';
+import { linkProblems } from './test-cases.mjs';
 
 const [jsonPath, appPath] = process.argv.slice(2);
 // 中止の表示の「理由」と「ユーザーが次にすること」を、実行者が写せる 2 行で出すため
@@ -22,6 +23,8 @@ const git = spawnSync('git', ['-C', appPath, 'rev-parse', '--show-toplevel'], { 
 if (git.status !== 0) unreadable(`git のリポジトリでない: ${appPath}`);
 
 const problems = validateCases(obj);
+// 形が合ったときだけ、節「テストベースへの指摘」の引用が、テストベースのファイルの行にあるかを確かめる
+if (problems.length === 0) problems.push(...linkProblems(jsonPath, obj));
 const cases = Array.isArray(obj?.テストケース) ? obj.テストケース : [];
 const ids = cases.map((c) => c?.ID).filter((x) => typeof x === 'string');
 const stage = typeof obj?.工程 === 'string' ? obj.工程 : '';

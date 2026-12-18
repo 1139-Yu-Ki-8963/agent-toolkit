@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'find-prev-json.mjs');
@@ -19,12 +20,12 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-pr
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 
-test('前の回の JSON がないとき、「なし」を出す', () => {
+test('前の回の JSON がないとき、「なし」を出す', { skip: AJV_SKIP }, () => {
   const r = run(tmp, '結合');
   assert.equal(r.status, 0);
   assert.equal(r.stdout.trim(), 'なし');
 });
-test('形が合う前の回の JSON があるとき、そのパスを出し、形が合わないとき終了コード 1 で理由を出す', () => {
+test('形が合う前の回の JSON があるとき、そのパスを出し、形が合わないとき終了コード 1 で理由を出す', { skip: AJV_SKIP }, () => {
   const file = path.join(tmp, 'シナリオ-結合.json');
   fs.copyFileSync(sample, file);
   assert.equal(run(tmp, '結合').stdout.trim(), file);
@@ -33,6 +34,6 @@ test('形が合う前の回の JSON があるとき、そのパスを出し、�
   assert.equal(r.status, 1);
   assert.ok(r.stderr.startsWith('理由: 前の回の JSON') && r.stderr.includes('ユーザーが次にすること:'));
 });
-test('引数の誤りは終了コード 2 を返す', () => {
+test('引数の誤りは終了コード 2 を返す', { skip: AJV_SKIP }, () => {
   assert.equal(run(tmp, '単体').status, 2);
 });

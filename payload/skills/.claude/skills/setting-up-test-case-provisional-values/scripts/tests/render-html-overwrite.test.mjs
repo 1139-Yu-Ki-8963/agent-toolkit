@@ -17,7 +17,10 @@ import { spawnSync } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
-const { validate } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const { validate: validateRules, assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+// 見本を書き換えた JSON でも、識別の食い違いでなく、書き換えた中身だけを見るため、識別を作り直してから確かめる
+const fresh = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return c; };
+const validate = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return validateRules(c); };
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-overwrite-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -25,7 +28,7 @@ const files = [path.join(skill, 'samples'), path.join(here, '見本の JSON'), p
 const base = files.map((p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } })
   .find((d) => d && validate(d).length === 0);
 const json = path.join(tmp, 'in.json');
-fs.writeFileSync(json, JSON.stringify(base));
+fs.writeFileSync(json, JSON.stringify(fresh(base)));
 const run = (out, ...extra) => spawnSync(process.execPath, [path.join(here, '..', 'render-html.js'), json, out, ...extra], { encoding: 'utf8' });
 
 test('ファイルがないときは、書いて終了コード 0 で「書いた:」を出す', () => {

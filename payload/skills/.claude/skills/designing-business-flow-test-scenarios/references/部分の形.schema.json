@@ -1,0 +1,417 @@
+{
+  "title": "部分の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "確かめる範囲": {
+      "type": "string",
+      "minLength": 1
+    },
+    "読んだ範囲": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ファイル",
+        "候補"
+      ],
+      "properties": {
+        "ファイル": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "テストベースのファイル",
+              "行の数",
+              "読んだ行の範囲"
+            ],
+            "properties": {
+              "テストベースのファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行の数": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "読んだ行の範囲": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "候補": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "番号",
+              "名前",
+              "出典",
+              "中身の濃さ",
+              "扱い"
+            ],
+            "properties": {
+              "番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "出典": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ファイル",
+                    "見出し",
+                    "行の範囲"
+                  ],
+                  "properties": {
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行の範囲": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[0-9]+(-[0-9]+)?$"
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "中身の濃さ": {
+                "enum": [
+                  "決まりまで書かれている",
+                  "一部だけ",
+                  "名前だけ"
+                ]
+              },
+              "扱い": {
+                "enum": [
+                  "テストケースにした",
+                  "読んだが、テストケースにしていない"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "見出しの分け方": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "見出し",
+          "分け方",
+          "決め手になった文"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見出し": {
+            "type": "string",
+            "minLength": 1
+          },
+          "分け方": {
+            "enum": [
+              "範囲",
+              "参照",
+              "決まらない"
+            ]
+          },
+          "決め手になった文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "覆うべきもの": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "確かめるべきもの",
+          "種類"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめるべきもの": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "分かれ道",
+              "例外",
+              "状態の移り変わり",
+              "業務の流れ(主要業務)",
+              "業務の流れ(例外業務)"
+            ]
+          }
+        }
+      }
+    },
+    "シナリオ": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "種類",
+          "担い手",
+          "流れ",
+          "始まりの状態",
+          "期待する業務の結果",
+          "出典",
+          "覆う"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "主要",
+              "例外"
+            ]
+          },
+          "担い手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "流れ": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "種類",
+                "名前",
+                "担い手",
+                "出典"
+              ],
+              "properties": {
+                "種類": {
+                  "enum": [
+                    "画面",
+                    "処理",
+                    "外部"
+                  ]
+                },
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "担い手": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "出典": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ファイル",
+                    "見出し",
+                    "行の範囲"
+                  ],
+                  "properties": {
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行の範囲": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[0-9]+(-[0-9]+)?$"
+                    }
+                  }
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "始まりの状態": {
+            "type": "string",
+            "minLength": 1
+          },
+          "期待する業務の結果": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出典": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "見出し",
+                "行の範囲"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "見出し": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行の範囲": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[0-9]+(-[0-9]+)?$"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "覆う": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "仮に決めた点": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "テストベースのどこが読めなかったか",
+          "仮に決めた中身",
+          "確かめる相手"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^仮-"
+          },
+          "テストベースのどこが読めなかったか": {
+            "type": "string",
+            "minLength": 1
+          },
+          "仮に決めた中身": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "足りない箇所": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "対象",
+          "テストベースのどこに書かれていなかったか",
+          "確かめる相手",
+          "種類",
+          "場所",
+          "ファイル",
+          "行",
+          "問題",
+          "直し方の案",
+          "影響"
+        ],
+        "properties": {
+          "対象": {
+            "type": "string",
+            "minLength": 1
+          },
+          "テストベースのどこに書かれていなかったか": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "欠落",
+              "矛盾",
+              "曖昧"
+            ]
+          },
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "問題": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "直し方の案": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "影響": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          }
+        }
+      }
+    }
+  }
+}

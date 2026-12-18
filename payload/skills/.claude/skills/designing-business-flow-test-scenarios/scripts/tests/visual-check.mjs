@@ -183,11 +183,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');
   const files = args.filter((a) => a !== '--json');
-  if (!files.length) { process.stderr.write('使い方: node check-visual.mjs <HTML のパス>... [--json]\n'); process.exit(2); }
+  if (!files.length) { process.stderr.write('理由: 引数に HTML のパスがない\nユーザーが次にすること: node visual-check.mjs <HTML のパス>... [--json] の形で渡して、もう一度実行する\n'); process.exit(2); }
   const pw = loadPlaywright();
   if (!pw) { process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright-core の置き場を入れる)\n'); process.exit(3); }
   let browser;
-  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n'); process.exit(5); }
+  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n理由: ブラウザを起動できない\nユーザーが次にすること: NODE_PATH に playwright-core の置き場を入れるか、サンドボックスの外で実行する\n'); process.exit(5); }
   const all = [];
   for (const f of files) { try { all.push(...await auditFile(pw, browser, f)); } catch (e) { all.push({ file: f, width: 0, scheme: '-', check: '開けない', where: '', text: String(e.message).split('\n')[0] }); } }
   await browser.close();
@@ -197,5 +197,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const r of all) { const k = r.file + '\t' + r.check; by.set(k, (by.get(k) || 0) + 1); }
     for (const r of all) process.stdout.write(r.file + ' [' + r.width + 'px ' + r.scheme + '] ' + r.check + ' ' + r.where + ' ' + r.text + '\n');
   }
+  if (all.length) process.stderr.write('理由: 見た目の違反が ' + all.length + ' 件ある\nユーザーが次にすること: 標準出力の行の箇所を直して、もう一度実行する\n');
   process.exitCode = all.length ? 1 : 0;
 }

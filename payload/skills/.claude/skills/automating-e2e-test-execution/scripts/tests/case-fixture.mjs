@@ -7,6 +7,9 @@
 // テストケースの表の形の文字列(15 列の行)から、スキーマ(designing-black-box-test-cases の references/テストケースの JSON の形.md)を満たすテストケースの JSON を作る。
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const { assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
 
 export const CASE_HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
@@ -62,7 +65,7 @@ export function caseFromCells(c) {
 // テストケースの JSON の節。使う仮の番号だけ、節「仮に決めた点」に持つ。
 function sections(used) {
   return {
-    今回の状態: { 回: '1 回目', 前の回: 'なし', 調べた候補: '候補がない', 消えた指摘: [], 増えた指摘: [], 残った指摘: [], 仮に決めた点の件数: { 前の回: null, 今回: used.length }, この工程に影響のある指摘: [], 追加したテストケース: [], 消したテストケース: [], 中身が変わったテストケース: [], これまでに振った最大の番号: { TC: 1, 仮: Math.max(0, ...used) } },
+    今回の状態: { 指摘の状態: [], 回: '1 回目', 前の回: 'なし', 調べた候補: '候補がない', 消えた指摘: [], 増えた指摘: [], 残った指摘: [], 仮に決めた点の件数: { 前の回: null, 今回: used.length }, この工程に影響のある指摘: [], 追加したテストケース: [], 消したテストケース: [], 中身が変わったテストケース: [], これまでに振った最大の番号: { TC: 1, 仮: Math.max(0, ...used) } },
     網羅: [],
     トレーサビリティ: [],
     テスト技法の選定: [],
@@ -79,7 +82,13 @@ function sections(used) {
 export function caseJsonFromRows(rows, stage = '結合') {
   const list = rows.map((r) => caseFromCells(cells(r)));
   const used = [...new Set(list.flatMap((t) => [...t.前提条件.実施する利用者.仮の番号, ...t.前提条件.開始する画面.仮の番号, ...t.前提条件.事前のデータ.仮の番号]))].sort((a, b) => a - b);
-  return { 工程: stage, テストベース: ['設計書.md'], 確かめる範囲: 'テスト対象と、その中で確かめることの 1 文', テスト環境: '', テストケース: list, 節: sections(used) };
+  // 識別は、対象とテスト観点と確かめることとテスト技法から、スクリプトが作る値(スクリプトの検査が確かめる)
+  const ids = assignIdentities(list, 'テストケース');
+  const cases = list.map((c, i) => ({ ID: c.ID, 識別: ids[i], ...c }));
+  const sec = sections(used);
+  const pIds = assignIdentities(sec.仮に決めた点, '仮');
+  sec.仮に決めた点 = sec.仮に決めた点.map((r, i) => ({ 番号: r.番号, 識別: pIds[i], ...r }));
+  return { 工程: stage, テストベース: ['設計書.md'], 確かめる範囲: 'テスト対象と、その中で確かめることの 1 文', テスト環境: '', テストケース: cases, 節: sec };
 }
 
 // e2e のフォルダ、テストケースの JSON(e2e のフォルダの隣)、場所のファイルを作る。

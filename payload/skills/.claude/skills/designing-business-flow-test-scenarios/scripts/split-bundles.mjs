@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // 目的: 見出しの分け方の結果から、範囲の見出しを、本文の行の数の和が 2000 行を超えない束に、業務の資料のパスの順と行の順に切り、束の一覧を JSON に書く。前の回の JSON があるときは、前の回に範囲として読んだ見出しを、束に入れない。
 // 引数: "<一時フォルダのパス>" "<前の回の JSON のパス か なし>"
-// 読むもの: <一時フォルダのパス>/見出しの分け方.json、前の回の JSON
-// 書くもの: <一時フォルダのパス>/束の一覧.json(束ごとに、部分の番号(2 から)と見出しの並び)。標準出力に、束の件数の JSON を出す
-// 終了コード: 0 は書けた。1 は読めないか、前の回の JSON がないのに範囲の見出しが 0 件。2 は引数の誤り
+// 読むもの: <一時フォルダのパス>/見出しの分け方.json、前の回の JSON、references/束の一覧の形.schema.json
+// 書くもの: <一時フォルダのパス>/束の一覧.json(束ごとに、部分の番号(2 から)と見出しの並び。書いた直後に、形のファイルで確かめる)。標準出力に、束の件数の JSON を出す
+// 終了コード: 0 は書けた。1 は読めないか、前の回の JSON がないのに範囲の見出しが 0 件か、書いた JSON が形のファイルに合わない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run as checkShape } from './check-shape.mjs';
 
 const LIMIT = 2000; // 1 つの束の本文の行の数の和の上限
 const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
@@ -31,5 +33,8 @@ for (const t of targets) {
   bundles[bundles.length - 1]['見出し'].push(t);
   sum += t['行の数'];
 }
-fs.writeFileSync(path.join(dir, '束の一覧.json'), JSON.stringify(bundles, null, 2) + '\n');
+const listFile = path.join(dir, '束の一覧.json');
+fs.writeFileSync(listFile, JSON.stringify(bundles, null, 2) + '\n');
+const shape = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '束の一覧の形.schema.json'), listFile);
+if (shape.code !== 0) die(shape.code === 2 ? 2 : 1, `書いた ${listFile} が形のファイル 束の一覧の形.schema.json に合わない\n${shape.lines.join('\n')}`, '見出しの分け方の結果の JSON を確かめてから、もう一度実行する');
 process.stdout.write(JSON.stringify({ 束の件数: bundles.length, 部分の番号: bundles.map((b) => b['部分の番号']) }) + '\n');

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // 目的: references/テストケースの JSON の形.md が挙げる欄の名前と、references/テストケースの JSON の形.schema.json の properties の名前が、トップとテストケース 1 件の両方で一致することを確かめる。
 // 引数: なし
 // 読むもの: このテストの 2 つ上の references/テストケースの JSON の形.md と references/テストケースの JSON の形.schema.json

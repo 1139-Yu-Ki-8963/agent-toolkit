@@ -35,10 +35,19 @@ const script = (n) => path.join(skill, 'scripts', n);
 const BIZ = { 'SC-001': ['受注', '販売'], 'SC-002': ['出荷', '販売'], 'SC-003': ['返品', '販売'], 'SC-004': ['棚卸', '在庫'], 'SC-005': ['棚卸', '在庫'] };
 const SC = scenarioJson('結合');
 SC.シナリオ.forEach((s) => { [s.業務, s.ドメイン] = BIZ[s.ID]; });
+require('./enrich-fixtures.js').refreshScenarioIdentities(SC);
 const run = (() => {
   const dir = path.join(tmp, 'out');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'シナリオ-結合.json'), JSON.stringify(SC));
+  // 指摘が指すテストベースのファイルを、引用の行に引用の文を置いて作る(スクリプトが、ファイルの行から引用を作るため)
+  for (const r of SC.節.業務の資料への指摘) {
+    const f = path.join(dir, r.ファイル);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const l = Array.from({ length: 60 }, (_, i) => 'テストベースの ' + (i + 1) + ' 行目の文');
+    l[r.行 - 1] = r.引用;
+    fs.writeFileSync(f, l.join('\n') + '\n');
+  }
   const part1 = path.join(dir, 'part1.json');
   assert.equal(node(script('take-scenario-parts.js'), path.join(dir, 'シナリオ-結合.json'), part1).status, 0);
   const full = withCases('結合');

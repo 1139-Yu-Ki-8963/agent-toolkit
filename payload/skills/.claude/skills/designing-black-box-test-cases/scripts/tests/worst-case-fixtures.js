@@ -54,7 +54,7 @@ const worst = () => {
   return d;
 };
 
-module.exports = { withResults, noResults, passFailOnly, worst, SPECIAL };
+module.exports = { withResults, noResults, passFailOnly, worst: () => require('./enrich-fixtures.js').refreshIdentities(worst()), SPECIAL };
 if (require.main === module) {
   for (const [n, f] of Object.entries({ withResults, noResults, passFailOnly, worst })) process.stdout.write(n + ': ' + f().テストケース.length + ' 件\n');
 }

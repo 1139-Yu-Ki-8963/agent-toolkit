@@ -1,6 +1,6 @@
 {
   "title": "シナリオの JSON(シナリオ-<工程>.json)",
-  "description": "references/シナリオの JSON の形.md と同じ内容の記述。検査は scripts/check-scenarios-json.js が行い、この記述の外の参照の確かめ(ID と番号が同じ JSON の中にあること、網羅の ○ と × と理由の食い違い)も持つ。",
+  "description": "designing-business-flow-test-scenarios が書くシナリオの JSON(シナリオ-<工程>.json)の欄と決まった値。designing-business-flow-test-scenarios と designing-black-box-test-cases の 2 つのスキルが、同じ中身で持つ。欄の説明は references/シナリオの JSON の形.md が持つ。ID と番号の重複、ID が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違いは、形では外せないので、scripts/check-scenarios-json.js が確かめる。引用が、ファイルの行にあることは、references/シナリオの JSON の形.つながり.json を読む scripts/check-links.mjs が確かめる。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -134,7 +134,8 @@
         "始まりの状態",
         "期待する業務の結果",
         "出典",
-        "仮の番号"
+        "仮の番号",
+        "識別"
       ],
       "properties": {
         "ID": {
@@ -153,7 +154,8 @@
           "$ref": "#/$defs/空でない文字列"
         },
         "ドメイン": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[\\s\\S]*$"
         },
         "担い手": {
           "$ref": "#/$defs/空でない文字列"
@@ -208,6 +210,10 @@
           "items": {
             "$ref": "#/$defs/1 以上の整数"
           }
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
         }
       }
     },
@@ -225,7 +231,8 @@
         "この工程に影響のある指摘",
         "追加したシナリオ",
         "消したシナリオ",
-        "これまでに振った最大の番号"
+        "これまでに振った最大の番号",
+        "指摘の状態"
       ],
       "properties": {
         "回": {
@@ -320,6 +327,36 @@
               "$ref": "#/$defs/0 以上の整数"
             }
           }
+        },
+        "指摘の状態": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "指紋",
+              "状態",
+              "番号"
+            ],
+            "properties": {
+              "指紋": {
+                "type": "string",
+                "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+              },
+              "状態": {
+                "enum": [
+                  "新しく出た",
+                  "変わらない",
+                  "変わった",
+                  "なくなった"
+                ]
+              },
+              "番号": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            }
+          }
         }
       }
     },
@@ -362,37 +399,10 @@
           ]
         },
         "確かめていない理由": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[\\s\\S]*$"
         }
-      },
-      "oneOf": [
-        {
-          "properties": {
-            "網羅": {
-              "const": "○"
-            },
-            "シナリオ": {
-              "minItems": 1
-            },
-            "確かめていない理由": {
-              "const": ""
-            }
-          }
-        },
-        {
-          "properties": {
-            "網羅": {
-              "const": "×"
-            },
-            "シナリオ": {
-              "maxItems": 0
-            },
-            "確かめていない理由": {
-              "$ref": "#/$defs/空でない文字列"
-            }
-          }
-        }
-      ]
+      }
     },
     "仮に決めた点の行": {
       "type": "object",
@@ -402,7 +412,8 @@
         "テストベースのどこが読めなかったか",
         "仮に決めた中身",
         "確かめる相手",
-        "指摘"
+        "指摘",
+        "識別"
       ],
       "properties": {
         "番号": {
@@ -426,6 +437,10 @@
               "$ref": "#/$defs/指摘の番号"
             }
           ]
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
         }
       }
     },
@@ -474,7 +489,10 @@
         "問題",
         "直し方の案",
         "確かめる相手",
-        "影響"
+        "影響",
+        "識別",
+        "引用",
+        "指紋"
       ],
       "properties": {
         "番号": {
@@ -510,6 +528,26 @@
         "影響": {
           "type": "string",
           "pattern": "。$"
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "引用": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "指紋": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fileQuote/v1"
+          ],
+          "properties": {
+            "fileQuote/v1": {
+              "type": "string",
+              "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+            }
+          }
         }
       }
     },
@@ -555,7 +593,8 @@
               "名前",
               "出典",
               "中身の濃さ",
-              "扱い"
+              "扱い",
+              "識別"
             ],
             "properties": {
               "番号": {
@@ -583,6 +622,10 @@
                   "テストケースにした",
                   "読んだが、テストケースにしていない"
                 ]
+              },
+              "識別": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
               }
             }
           }

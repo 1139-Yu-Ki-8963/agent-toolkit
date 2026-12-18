@@ -28,7 +28,20 @@ const sample = () => {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'write-tc-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let seq = 0;
-const dir = () => { const d = path.join(tmp, 'd' + (++seq)); fs.mkdirSync(d); return d; };
+// 見本の指摘が指すテストベースのファイルを、引用の行に引用の文を置いて作る(スクリプトが、ファイルの行から引用を作るため)
+const dir = () => {
+  const d = path.join(tmp, 'd' + (++seq));
+  fs.mkdirSync(d);
+  const lines = new Map();
+  for (const r of JSON.parse(fs.readFileSync(SAMPLE, 'utf8'))['節']['テストベースへの指摘']) {
+    const l = lines.get(r['ファイル']) || [];
+    while (l.length < 60) l.push('テストベースの ' + (l.length + 1) + ' 行目の文');
+    l[r['行'] - 1] = r['引用'];
+    lines.set(r['ファイル'], l);
+  }
+  for (const [f, l] of lines) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), l.join('\n') + '\n'); }
+  return d;
+};
 const put = (d, name, obj) => { const p = path.join(d, name); fs.writeFileSync(p, JSON.stringify(obj, null, 2)); return p; };
 const read = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: 'utf8' });
@@ -36,10 +49,12 @@ const ok = r => { assert.equal(r.status, 0, r.stdout + r.stderr); return JSON.pa
 const has = (r, text) => assert.ok(r.stderr.includes(text), `「${text}」が標準エラーにない: ${r.stderr}`);
 
 // 見本の最終の JSON を、部分の JSON の形にする。指摘は key と same を持ち、指摘の参照は「新-<番号>」にする
+// スクリプトが作る欄(識別、シナリオの識別、引用、指紋)は、部分の JSON に書かない
+const SCRIPT_MADE = ['識別', 'シナリオの識別', '引用', '指紋', '指摘の状態'];
 const toPartRefs = (v, key) => {
   if (typeof v === 'string') return key === '指摘' && /^指摘-\d+$/.test(v) ? v.replace('指摘-', '新-') : v.replace(/指摘-(\d+)/g, '指摘-新-$1');
   if (Array.isArray(v)) return v.map(x => toPartRefs(x, key));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toPartRefs(x, k)]));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !SCRIPT_MADE.includes(k)).map(([k, x]) => [k, toPartRefs(x, k)]));
   return v;
 };
 function wholePart(o = sample()) {
@@ -148,10 +163,15 @@ test('前の回ありで差を作る: 追加、消した、中身が変わった
   assert.deepEqual(st['これまでに振った最大の番号'], { TC: 4, 仮: 4 });
 });
 
-test('同じ出力のパスを --prev に渡したときは、そのまま上書きしてよい', () => {
+test('同じ出力のパスを --prev に渡したときは、--yes があるときだけ上書きする', () => {
   const d = dir();
   const p = writePrev(d);
-  ok(run(p, put(d, 'p.json', wholePart()), '--prev', p));
+  const before = fs.readFileSync(p, 'utf8');
+  const denied = run(p, put(d, 'p.json', wholePart()), '--prev', p);
+  assert.equal(denied.status, 3, denied.stdout + denied.stderr);
+  assert.equal(denied.stdout, '上書き: ' + p + '\n');
+  assert.equal(fs.readFileSync(p, 'utf8'), before, '承認がないときは書かない');
+  ok(run(p, put(d, 'p.json', wholePart()), '--prev', p, '--yes'));
   assert.equal(stageOf(read(p))['回'], '2 回目以降');
   assert.deepEqual(validate(read(p)), []);
 });
@@ -249,7 +269,7 @@ test('外れ: validate の外れと、工程の範囲の外れがあるときは
   const out = path.join(d, 'テストケース-単体.json');
   const w = wholePart(); w['テストケース'][0]['確かめること'] = '';
   let r = run(out, put(d, 'v.json', w));
-  assert.equal(r.status, 1); has(r, 'テストケース[0].確かめること: 空の値');
+  assert.equal(r.status, 1); has(r, '/テストケース/0/確かめること: 文字列が 1 文字未満');
   assert.ok(!fs.existsSync(out));
   const w2 = wholePart(); w2['テストケース'][0]['対象'] = '画面：入力画面→API：登録 API';
   r = run(out, put(d, 'v2.json', w2));
@@ -273,4 +293,33 @@ test('引数の誤りは、終了コード 2 を返す', () => {
   assert.equal(run('a.json').status, 2);
   assert.equal(run('a.json', 'b.json', '--prev').status, 2);
   assert.equal(run(path.join(tmp, 'x', 'テストケース-単体.json'), path.join(tmp, 'ない.json')).status, 1, '読めない部分の JSON は外れ');
+});
+
+test('識別と指紋と指摘の状態: 1 回目はすべて「新しく出た」、同じ引用の指摘は、問題の文が同じなら「変わらない」、違えば「変わった」になる', () => {
+  const d = dir();
+  const out1 = path.join(d, '出力', 'テストケース-単体.json');
+  ok(run(out1, put(d, 'p1.json', wholePart())));
+  const first = read(out1);
+  assert.ok(first['節']['今回の状態']['指摘の状態'].length >= 2);
+  assert.ok(first['節']['今回の状態']['指摘の状態'].every((s) => s['状態'] === '新しく出た'));
+  assert.ok(first['テストケース'].every((t) => /^[0-9a-f]{16}$/.test(t['識別'])));
+  const p2 = wholePart();
+  p2['節']['テストベースへの指摘'] = p2['節']['テストベースへの指摘'].map((r, i) => ({ ...r, same: first['節']['テストベースへの指摘'][i]['番号'], 問題: i === 0 ? r['問題'].replace(/。$/, 'ことがある。') : r['問題'] }));
+  const out2 = path.join(d, '出力', 'テストケース-単体-2.json');
+  ok(run(out2, put(d, 'p2.json', p2), '--prev', out1));
+  const second = read(out2);
+  assert.deepEqual(second['節']['今回の状態']['指摘の状態'].map((s) => s['状態']), ['変わった', ...second['節']['テストベースへの指摘'].slice(1).map(() => '変わらない')]);
+  assert.deepEqual(second['テストケース'].map((t) => t['識別']), first['テストケース'].map((t) => t['識別']), '同じテストケースの識別は、流し直しても変わらない');
+});
+
+test('今のファイルと同じ中身のときは、書かずに unchanged: true を出し、終了コード 0 で終わる', () => {
+  const d = dir();
+  const out = path.join(d, 'テストケース-単体-9.json');
+  ok(run(out, put(d, 'p.json', wholePart())));
+  const first = fs.readFileSync(out, 'utf8');
+  const mtime = fs.statSync(out).mtimeMs;
+  const r = ok(run(out, put(d, 'p.json', wholePart())));
+  assert.equal(r.unchanged, true);
+  assert.equal(fs.readFileSync(out, 'utf8'), first);
+  assert.equal(fs.statSync(out).mtimeMs, mtime, '同じ中身のときは書き直さない');
 });

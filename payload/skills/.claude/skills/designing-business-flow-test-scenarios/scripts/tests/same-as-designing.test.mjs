@@ -16,7 +16,7 @@ const other = path.join(mine, '..', 'designing-black-box-test-cases');
 const skip = !fs.existsSync(other) && '隣のフォルダに designing-black-box-test-cases がない';
 const same = ['scripts/read-masked.mjs', 'assets/skill-output.css', 'references/テスト観点表.md'];
 // シナリオの JSON の形のファイルは、designing-black-box-test-cases 側に写しがあるときだけ比べる(写しは、そのスキルの作業で置く)
-const shape = ['references/シナリオの JSON の形.md', 'references/シナリオの JSON の形.schema.json', 'scripts/check-scenarios-json.js'];
+const shape = ['references/シナリオの JSON の形.md', 'references/シナリオの JSON の形.schema.json', 'references/シナリオの JSON の形.つながり.json', 'scripts/check-scenarios-json.js'];
 for (const rel of shape) {
   const copy = path.join(other, rel);
   test(`${rel} は、designing-black-box-test-cases に写しがあるとき、1 字も違わない`, { skip: skip || (!fs.existsSync(copy) && '隣のフォルダに写しがない') }, () => {

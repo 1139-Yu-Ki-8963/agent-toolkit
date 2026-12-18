@@ -1,0 +1,241 @@
+{
+  "title": "流れの候補の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "読んだ範囲",
+    "目録"
+  ],
+  "properties": {
+    "読んだ範囲": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ファイル",
+        "候補"
+      ],
+      "properties": {
+        "ファイル": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "テストベースのファイル",
+              "行の数",
+              "読んだ行の範囲"
+            ],
+            "properties": {
+              "テストベースのファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行の数": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "読んだ行の範囲": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "候補": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "番号",
+              "名前",
+              "出典",
+              "中身の濃さ",
+              "扱い"
+            ],
+            "properties": {
+              "番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "出典": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ファイル",
+                    "見出し",
+                    "行の範囲"
+                  ],
+                  "properties": {
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行の範囲": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[0-9]+(-[0-9]+)?$"
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "中身の濃さ": {
+                "enum": [
+                  "決まりまで書かれている",
+                  "一部だけ",
+                  "名前だけ"
+                ]
+              },
+              "扱い": {
+                "enum": [
+                  "テストケースにした",
+                  "読んだが、テストケースにしていない"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "目録": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "候補の番号",
+          "名前",
+          "移るところ",
+          "流れを通す並び"
+        ],
+        "properties": {
+          "候補の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "移るところ": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "名前",
+                "移る条件",
+                "移る先",
+                "受け渡す値",
+                "出典"
+              ],
+              "properties": {
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "移る条件": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "移る先": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "受け渡す値": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "出典": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ファイル",
+                    "見出し",
+                    "行の範囲"
+                  ],
+                  "properties": {
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行の範囲": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[0-9]+(-[0-9]+)?$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "流れを通す並び": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "種類",
+                "名前",
+                "段"
+              ],
+              "properties": {
+                "種類": {
+                  "enum": [
+                    "主要",
+                    "例外"
+                  ]
+                },
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "段": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "種類",
+                      "名前"
+                    ],
+                    "properties": {
+                      "種類": {
+                        "enum": [
+                          "画面",
+                          "処理",
+                          "外部"
+                        ]
+                      },
+                      "名前": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
