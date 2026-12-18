@@ -89,7 +89,7 @@ for (const [v, n] of Object.entries(wantItems)) {
   const got = itemN(v === 'cases' || v === 'tmp' || v === 'gaps' || v === 'trace' || v === 'heads' ? v + '-' + stage : v);
   if (got !== n) problems.push('件数: サイドバーの項目「' + v + '」が ' + got + ' で、JSON の ' + n + ' 件でない');
 }
-// このスキルの写しだけが、designing-black-box-test-cases の同名ファイルと違う字を持つ。画面「仮に決めた点」は、決めた仮があるときに表が 2 つになるので、tbody のすべての行を合計して数える。
+// 画面「仮に決めた点」は、決めた仮があるときに表が 2 つになるので、tbody のすべての行を合計して数える。
 const trRowsAll = (v) => (viewHtml(v).match(/<tbody>[\s\S]*?<\/tbody>/g) || []).reduce((n, b) => n + b.split('<tr').length - 1, 0);
 if (trRowsAll('tmp') !== S.仮に決めた点.length) problems.push('件数: 画面「仮に決めた点」の表が ' + trRowsAll('tmp') + ' 行で、JSON の ' + S.仮に決めた点.length + ' 件でない');
 if (S.足りない箇所.length && trRows('gaps') !== S.足りない箇所.length) problems.push('件数: 画面「足りない箇所」の表が ' + trRows('gaps') + ' 行で、JSON の ' + S.足りない箇所.length + ' 件でない');

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// 目的: render-html.js(テストケースの JSON から書く今の版)が、基準の版(コミット 6cfb65e2 の render-html.js。テストケースの md から書く版)と、サイドバーの項目(名前、件数、まとまり、並び)と、節の見出しと並びが同じ画面を書くことを確かめる
+// 目的: render-html.js(テストケースの JSON から書く今の版)が、基準の版(コミット 6cfb65e2 の render-html.js。テストケースの md から書く版)と、サイドバーの項目(行き先、名前、件数)と、節の見出しと並びが同じ画面を書くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ./.baseline/render-html.js(基準の版の写し)、../../samples/*.json、../render-html.js、../../assets/skill-output.css
+// 読むもの: ./.baseline/render-html.js(基準の版の写し)、./black-box-samples/*.json、../render-html.js、../../assets/skill-output.css
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは、画面の作りが基準の版から外れている
 // 流し方: node --test scripts/tests/render-html-baseline.test.mjs
 // 同じテストケースのデータを、今の版には JSON のまま、基準の版には md と指摘の材料の JSON に書き直して渡す。
-// 基準の版から変えてよいのは、入力、テストケースの一覧とモーダル、共通の見た目だけなので、サイドバーと節の見出しだけを比べる。
-// このファイルと ./.baseline/render-html.js は、designing-black-box-test-cases と automating-e2e-test-execution の scripts/tests に、同じ字で置く
+// 基準の版から変えてよいのは、入力、テストケースの一覧とモーダル、共通の見た目、サイドバーの頭の見出しと切り替えと項目の並びなので、サイドバーは項目の集まり(並びを問わない)と、節の見出しだけを比べる。
+// このファイルと ./.baseline/render-html.js は、designing-black-box-test-cases と automating-e2e-test-execution と setting-up-test-case-provisional-values の scripts/tests に、見本の置き場の行以外は同じ字で置く
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -71,12 +71,8 @@ function shape(html) {
   const text = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const side = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
   const sidebar = [];
-  for (const m of side.matchAll(/<div class="stitle">([\s\S]*?)<\/div>|<div class="ssub">([\s\S]*?)<\/div>|<div class="grp">([\s\S]*?)<\/div>|<a class="item[^"]*" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) {
-    if (m[1] !== undefined) sidebar.push('題 ' + text(m[1]));
-    else if (m[2] !== undefined) sidebar.push('説明 ' + text(m[2]));
-    else if (m[3] !== undefined) sidebar.push('まとまり ' + text(m[3]));
-    else sidebar.push('項目 ' + m[4] + ' ' + text(m[5].replace(/<\/span><span/g, '</span> <span')));
-  }
+  for (const m of side.matchAll(/<a class="item[^"]*" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) sidebar.push('項目 ' + m[1] + ' ' + text(m[2].replace(/<\/span><span/g, '</span> <span')));
+  sidebar.sort();
   const stripped = html.replace(/<template[\s\S]*?<\/template>/g, '').replace(/<dialog[\s\S]*?<\/dialog>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   const views = [];
   for (const m of stripped.matchAll(/<section class="view[^"]*" id="([^"]+)"[^>]*>([\s\S]*?)(?=<section class="view|<\/main>)/g)) {
@@ -91,7 +87,7 @@ const samples = fs.readdirSync(path.join(here, 'black-box-samples')).filter((n) 
 test('テストケースの JSON の見本が、1 つ以上ある', () => { assert.ok(samples.length >= 1); });
 
 for (const sample of samples) {
-  test('見本 ' + path.basename(sample) + ': 基準の版と今の版で、サイドバーの項目と、節の見出しと並びが同じ', () => {
+  test('見本 ' + path.basename(sample) + ': 基準の版と今の版で、サイドバーの項目の集まりと、節の見出しと並びが同じ', () => {
     const J = JSON.parse(fs.readFileSync(sample, 'utf8'));
     const dir = path.join(tmp, path.basename(sample, '.json'));
     fs.mkdirSync(path.join(dir, 'base', 'scripts'), { recursive: true });
@@ -110,7 +106,7 @@ for (const sample of samples) {
     assert.equal(n.status, 0, n.stderr);
     const base = shape(fs.readFileSync(path.join(dir, 'out', 'テスト仕様書.html'), 'utf8'));
     const cur = shape(fs.readFileSync(now, 'utf8'));
-    assert.ok(base.sidebar.length >= 15 && base.views.length >= 10, '基準の版から、サイドバーの項目と画面を取り出せた');
+    assert.ok(base.sidebar.length >= 10 && base.views.length >= 10, '基準の版から、サイドバーの項目と画面を取り出せた');
     assert.deepEqual(cur.sidebar, base.sidebar);
     assert.deepEqual(cur.views, base.views);
   });

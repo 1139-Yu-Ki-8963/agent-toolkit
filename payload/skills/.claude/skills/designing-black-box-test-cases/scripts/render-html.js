@@ -387,8 +387,16 @@ ${recHtml}
     doc.cases.length ? summaryHtml(doc.cases) + listHtml(S, doc.cases) + details.join('\n') : '<p class="sub">テストケースはありません</p>', scopeBand);
   const usedBy = {};
   doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });
-  const tmpTable = tmpRows.length ? foldTable(tmpRows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>'
-    + tmpRows.map(r => '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(r[1]) + '</td><td>' + R(r[2]) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td><td class="ids">' + ((usedBy[r[0]] || []).map(id => tcA(S, id)).join(' ') || 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">仮に決めた点はない</p>';
+  // 決めた仮(「決めた: 」で始まる行)が 1 件以上あるときだけ、画面を「決めた仮」と「まだ決まっていない仮」の 2 つの表に分ける。0 件のときは 1 つの表のまま出す。
+  const tmpRowHtml = r => '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(r[1]) + '</td><td>' + R(r[2]) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td><td class="ids">' + ((usedBy[r[0]] || []).map(id => tcA(S, id)).join(' ') || 'なし') + '</td></tr>';
+  const tmpTableOf = (rows) => foldTable(rows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>' + rows.map(tmpRowHtml).join('') + '</tbody></table></div>');
+  const isDecided = r => /^決めた: /.test(r[2]);
+  const decidedRows = tmpRows.filter(isDecided);
+  const decidedRowHtml = r => { const m = /^決めた: ([\s\S]*?)\((決めた人: (.+?)、決めた日: ([^。)]+)。テストのために決めた値)\)$/.exec(r[2]); const v = m ? m[1] : r[2], who = m ? m[3] : 'なし', day = m ? m[4] : 'なし'; return '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(v) + '</td><td>' + esc(who) + '</td><td class="nw">' + esc(day) + '</td></tr>'; };
+  const decidedTable = foldTable(decidedRows.length, '決めた仮の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>決めた値</th><th>決めた人</th><th>決めた日</th></tr></thead><tbody>' + decidedRows.map(decidedRowHtml).join('') + '</tbody></table></div>');
+  const undecidedRows = tmpRows.filter(r => !isDecided(r));
+  const tmpTable = !tmpRows.length ? '<p class="sub">仮に決めた点はない</p>' : !decidedRows.length ? tmpTableOf(tmpRows)
+    : '<h2>決めた仮</h2>' + decidedTable + '<h2>まだ決まっていない仮</h2>' + (undecidedRows.length ? tmpTableOf(undecidedRows) : '<p class="sub">まだ決まっていない仮はない</p>');
   const tmpPage = page('tmp', '仮に決めた点', 'テストベースに書かれていないので、テストケースを作るために仮に決めた点。確かめる相手がテストを行う人以外の ' + others.length + ' 件は、テストベースを直す相手に確かめる。', tmpTable);
   const gapRows = doc.missing ? doc.missing.rows : [];
   const gapsPage = page('gaps', '足りない箇所', 'テストベースに決まりがなく、テストケースを作れなかった所(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位)。',
@@ -609,7 +617,7 @@ const CSS_BODY = `
 .layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
 .side[hidden]{display:none}.tocbtn{display:none}
-.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;overflow-wrap:anywhere}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
+.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
 .swrow.mode{border-radius:var(--so-radius-full)}.mw{flex:1;font:inherit;font-size:var(--so-text-caption);text-align:center;padding:var(--so-space-xs) var(--so-space-sm);border:0;background:transparent;color:var(--so-sub);cursor:pointer}.mw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
 .item[hidden],.grp[hidden]{display:none}.item.quiet:not(.on):not(:hover){color:var(--so-sub)}
 .scope-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}.scope-name{margin:0;font-size:var(--so-text-h1);line-height:var(--so-leading-h1);overflow-wrap:anywhere}
@@ -701,7 +709,7 @@ function renderPage(docs, store, J) {
     const stageSw = STAGES.map(x => stagesWithMd.includes(x) ? '<a class="sw" data-s="' + x + '" href="#state-' + x + '">' + x + '</a>' : '<span class="sw none" title="この工程のテストケースの JSON は、この HTML に入っていない">' + x + '</span>').join('');
     const modeSw = '<div class="swrow mode" role="group" aria-label="サイドバーに出す項目"><button type="button" class="mw on" data-m="run" aria-pressed="true">テスト実施</button><button type="button" class="mw" data-m="design" aria-pressed="false">テスト設計</button></div>';
     return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
-      + '<div class="stitle">テスト仕様書</div><div class="sname">' + esc(specName(d.bases)) + '</div><div class="ssub">' + esc(S) + (kai ? '・' + esc(kai) : '') + '</div><div class="swrow">' + stageSw + '</div>' + modeSw
+      + '<div class="stitle">テスト仕様書</div><div class="sname">' + esc(specName(d.bases)).replace(/([_-])/g, '$1<wbr>') + '</div><div class="ssub">' + esc(S) + (kai ? '・' + esc(kai) : '') + '</div><div class="swrow">' + stageSw + '</div>' + modeSw
       + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"' + md('both') + '><span>今回の状態</span></a>'
       + '<div class="grp"' + md('both') + '>テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件', 'run') + item(S, 'tmp', '仮に決めた点', c.tmp, '件', 'design') + item(S, 'gaps', '足りない箇所', c.gaps, '件', 'design') + item(S, 'out', 'テストしない範囲', c.out, '件', 'run')
       + '<div class="grp"' + md('design') + '>網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所', 'design') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり', 'design') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, '見出し', 'design') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス', 'design') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法', 'design')
