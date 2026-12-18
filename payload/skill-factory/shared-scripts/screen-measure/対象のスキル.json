@@ -1,0 +1,17 @@
+{
+  "説明": "screen-measure の写しを持つスキルの一覧。正本 の値は、スキルのフォルダを、リポジトリの根(正本のフォルダから上へたどって最初に見つかる .git があるフォルダ)からの相対の場所で書く。~ で始まるパスと絶対パスは書かない。写すファイルを省略したときは、scripts の 2 本(open-screen.mjs、screen-collect.mjs)とそのテストの 4 ファイルと、正本の scripts/tests/sample-app/ の下のすべてのファイルとする。",
+  "スキル": [
+    {
+      "名前": "reporting-measured-screen-appearance",
+      "正本": "payload/skills/.claude/skills/reporting-measured-screen-appearance"
+    },
+    {
+      "名前": "checking-ui-against-design-md",
+      "正本": "payload/skills/.claude/skills/checking-ui-against-design-md"
+    },
+    {
+      "名前": "fixing-ui-against-design-md",
+      "正本": "payload/skills/.claude/skills/fixing-ui-against-design-md"
+    }
+  ]
+}
