@@ -865,7 +865,7 @@ function openSolo(id) {
   body.scrollTop = 0;
   document.getElementById("close").focus();
 }
-var sel = null, selT = null, listRows = [], closedAll = false;
+var sel = null, selT = null, listRows = [];
 function goalHit(g, q) {
   if (!q) return true;
   return (g.name + "\\n" + g.line).toLowerCase().indexOf(q) >= 0 || names(g).some(function (p) { return (p[0] || "").toLowerCase().indexOf(q) >= 0 || (p[1] || "").toLowerCase().indexOf(q) >= 0; });
@@ -910,14 +910,14 @@ function goalDetail(di, gi) {
 function selectGoal(di, gi) {
   var same = !!sel && sel[0] === di && sel[1] === gi, top0 = 0;
   listRows.forEach(function (r) { if (r.di === di && r.gi === gi) top0 = r.b.getBoundingClientRect().top; });
-  sel = same ? null : [di, gi]; closedAll = same;
+  sel = same ? null : [di, gi];
   renderGoals();
   // 上の行が閉じても、押した行が画面の同じ高さに残るように、ページを送る
   listRows.forEach(function (r) { if (r.di === di && r.gi === gi) { r.b.focus({ preventScroll: true }); window.scrollBy(0, r.b.getBoundingClientRect().top - top0); } });
 }
 // 左の紺の列(対象)と、右の 1 列(対象ごとの目的の行)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
 function renderGoals(focusT) {
-  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), first = null, total = 0, all = 0, shownN = 0, selShown = false;
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0, all = 0, shownN = 0, selShown = false;
   var root = document.getElementById("domains"), rail = document.getElementById("rail");
   root.textContent = ""; rail.textContent = ""; listRows = [];
   document.getElementById("status").hidden = true;
@@ -928,10 +928,9 @@ function renderGoals(focusT) {
   });
   D.forEach(function (d, di) {
     if ((selT !== null && selT !== di) || !hits[di].length) return;
-    if (!first) first = [di, hits[di][0]];
     if (sel && sel[0] === di && hits[di].indexOf(sel[1]) >= 0) selShown = true;
   });
-  if (!closedAll && first && !selShown) sel = first;
+  if (!selShown) sel = null;
   function railItem(label, n, di) {
     var b = el("button", "lg-ri" + (di === selT ? " on" : "") + (q && !n ? " zero" : ""));
     b.type = "button"; b.appendChild(document.createTextNode(label)); b.appendChild(el("span", null, String(n)));
