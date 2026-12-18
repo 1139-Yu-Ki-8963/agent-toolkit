@@ -65,23 +65,23 @@ test('保留のテストケースは、モーダルの頭の下に、保留の�
   const { html } = render(fx.withResults());
   const t = html.match(/<template id="単体-tc-003"[^>]*>[\s\S]*?<\/template>/)[0];
   assert.ok(t.indexOf('data-box="hold"') > t.indexOf('class="m-env"'), '箱は頭のあと');
-  assert.ok(t.indexOf('data-box="hold"') < t.indexOf('<dt>前提条件</dt>'), '箱は前提条件の前');
+  assert.ok(t.indexOf('data-box="hold"') < t.indexOf('<th>前提条件</th>'), '箱は前提条件の前');
   for (const s of ['テストケースの修正の提案がある', '元の文', '直す案', '根拠', '未承認']) assert.ok(t.includes(s), s);
   assert.ok(!t.includes('空の値に出る文言が決まっておらず'), '保留の理由は、決まった 2 つの文だけを出す');
   assert.ok(!html.match(/<template id="単体-tc-001"[^>]*>[\s\S]*?<\/template>/)[0].includes('data-box="hold"'), '合格には箱がない');
 });
 
-test('前提条件は軸ごとに 1 行、先に行うテストはリンク、証跡は名前のリンクと詳しい記録の折りたたみ', () => {
+test('前提条件は軸ごとに 1 行で、行の頭に軸の名前を置き、先に行うテストはリンク、証跡は名前のリンクと詳しい記録の折りたたみ', () => {
   const d = fx.withResults();
   d.テストケース[1].先に行うテストケース = ['TC-001'];
   const { html } = render(d);
   const t = html.match(/<template id="単体-tc-002"[^>]*>[\s\S]*?<\/template>/)[0];
-  for (const k of ['前提条件', '先に行うテスト', '準備']) assert.ok(t.includes('<dt>' + k + '</dt>'), k);
-  for (const k of ['実施する利用者: ', '開始する画面: ', '事前のデータ: ']) assert.ok(t.includes(k), k);
-  assert.ok(t.includes('<dd><a class="mono" href="#単体-tc-001">TC-001</a></dd>'));
+  for (const k of ['前提条件', '先に行うテスト', '準備']) assert.ok(t.includes('<th>' + k + '</th>'), k);
+  for (const k of ['実施する利用者', '開始する画面', '事前のデータ']) assert.ok(t.includes('<span class="ax">' + k + '</span>'), k);
+  assert.ok(t.includes('<td><a class="mono" href="#単体-tc-001">TC-001</a></td>'));
   assert.ok(/<summary>詳しい記録<\/summary>[\s\S]*<code class="so-code">evidence\/TC-002-001.png<\/code>/.test(t), '証跡のパスは、詳しい記録の中');
   assert.ok(!t.replace(/<details class="more">[\s\S]*?<\/details>/g, '').replace(/<[^>]+>/g, '').includes('evidence/TC-002-001.png'), '詳しい記録の外に、見える字としてパスを出さない');
-  assert.ok(t.includes('<th style="width:56px">No.</th><th>手順</th>'));
+  assert.ok(t.includes('<th>No.</th><th>手順</th>'));
 });
 
 test('HTML の特殊文字をエスケープし、データの JSON の </script> で壊れず、バッククォートの字を出さない', () => {

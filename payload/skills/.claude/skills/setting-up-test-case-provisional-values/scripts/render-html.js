@@ -285,7 +285,31 @@ function holdHtml(c, proposals, paths) {
     paths.push(...why.paths);
     return '<dl class="prop">' + [['元の文', esc(p.from)], ['直す案', esc(p.to)], ['根拠', why.html || 'なし'], ['承認', esc(p.ok)]].map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
   }).join('');
-  return '<section class="hold" data-box="hold" data-so-keep>' + (isHold ? '<h3>保留の理由</h3><p>' + (reasons || 'なし') + (notRun(c) ? human(c.actual).html : '') + '</p>' : '') + '<h3>' + PROPOSAL + '</h3>' + (items || '<p>なし</p>') + '</section>';
+  // モーダルの上の欄の表の中の、結果の行と前提条件の行の間に置く行のまとまり
+  return '<tbody class="hold" data-box="hold" data-so-keep>' + (isHold ? kvRow('保留の理由', (reasons || 'なし') + (notRun(c) ? human(c.actual).html : '')) : '') + kvRow(PROPOSAL, items || 'なし') + '</tbody>';
+}
+// モーダルの欄の表(左の列に欄の名前、右の列に値)の 1 行と、表。列の幅は、colgroup の 1 列目(.kc)で揃える
+const kvRow = (k, v, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th>' + k + '</th><td>' + v + '</td></tr>';
+const kvTable = (cls, body) => '<table class="kv ' + cls + '"><colgroup><col class="kc"><col></colgroup>' + body + '</table>';
+// 期待結果を、確かめる所ごとに分ける。文(「。」まで。括弧の中の「。」では切らない)ごとに 1 つにし、
+// 1 つの文の中に「」で囲んだ名前が 4 つ以上続く(間に何も無いか、「、」だけ)ときは、続く所を「次の <個数> 個」に置き換え、名前を names に並べる。字は変えない
+const NAME_RUN = /「[^「」]*」(?:、?「[^「」]*」){3,}/;
+function splitExpected(s) {
+  const out = [];
+  let cur = '', depth = 0;
+  for (const ch of String(s == null ? '' : s)) {
+    cur += ch;
+    if ('「『（(['.includes(ch)) depth++;
+    else if ('」』）)]'.includes(ch)) depth = Math.max(0, depth - 1);
+    else if (ch === '。' && depth === 0) { out.push(cur); cur = ''; }
+  }
+  out.push(cur);
+  return out.map(t => t.trim()).filter(Boolean).map(t => {
+    const m = t.match(NAME_RUN);
+    if (!m) return { text: t, names: null };
+    const names = m[0].match(/「[^「」]*」/g).map(x => x.slice(1, -1));
+    return { text: t.slice(0, m.index) + '次の ' + names.length + ' 個' + t.slice(m.index + m[0].length), names };
+  });
 }
 
 
@@ -347,7 +371,8 @@ function renderStage(doc, bases, store) {
 
   // ---------- テストケースの一覧と、モーダルの中身 ----------
   const details = doc.cases.map(c => {
-    const rows = c.stepList.map((s, i) => '<tr><td class="mono dim">' + (i + 1) + '</td><td>' + R(s.step) + '</td><td>' + (s.expected ? R(s.expected) : '<span class="faint">この手順では見ない</span>') + '</td></tr>').join('');
+    const expHtml = e => { const parts = splitExpected(e); return parts.map((p, i) => '<div class="exp-line' + (i > 0 && parts[i - 1].names ? ' after-list' : '') + '">' + R(p.text) + (p.names ? '<ul class="exp-names">' + p.names.map(n => '<li>' + R(n) + '</li>').join('') + '</ul>' : '') + '</div>').join(''); };
+    const rows = c.stepList.map((s, i) => '<tr><td class="mono dim">' + (i + 1) + '</td><td>' + R(s.step) + '</td><td>' + (s.expected ? expHtml(s.expected) : '<span class="faint">この手順では見ない</span>') + '</td></tr>').join('');
     const used = [...new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])];
     const tmpHtml = used.length ? '<div class="tmpbox"><div class="lbl warn">仕様に書かれていない点(このテストケースで仮に決めたこと)</div><ul>' + used.map(t => {
       const r = tmpById[t];
@@ -365,20 +390,22 @@ function renderStage(doc, bases, store) {
     const humanDd = h => h.html || 'なし';
     const evid = c.evidenceItems.length ? '<ul class="files">' + c.evidenceItems.map(e => '<li><a href="../' + esc(e.path) + '">' + esc(e.name) + '</a></li>').join('') + '</ul>' : 'なし';
     const recHtml = '<details class="more"><summary>詳しい記録</summary>'
-      + '<dl class="msec"><div><dt>E2E の道具</dt><dd>' + dash(env.tool) + '</dd></div><div><dt>ファイルの場所</dt><dd>' + (files.length ? '<ul class="files">' + files.map(f => '<li><code class="so-code">' + esc(f) + '</code></li>').join('') + '</ul>' : 'なし') + '</dd></div></dl>'
-      + '<dl class="msec"><div><dt>テスト観点</dt><dd>' + dash(c.viewpoint) + '</dd></div><div><dt>テスト技法</dt><dd>' + dash(c.technique) + '</dd></div></dl></details>';
-    const pre = c.preList.map(([k, v]) => '<div class="sent">' + k + ': ' + R(v) + '</div>').join('');
+      + kvTable('mrec', '<tbody>' + kvRow('E2E の道具', dash(env.tool)) + kvRow('ファイルの場所', files.length ? '<ul class="files">' + files.map(f => '<li><code class="so-code">' + esc(f) + '</code></li>').join('') + '</ul>' : 'なし')
+      + kvRow('テスト観点', dash(c.viewpoint)) + kvRow('テスト技法', dash(c.technique)) + '</tbody>') + '</details>';
+    // 前提条件は、軸ごとに 1 行にし、行の頭に軸の名前を小さい字で揃えて置く
+    const pre = '<div class="pre">' + c.preList.map(([k, v]) => '<span class="ax">' + k + '</span><span class="axv">' + R(v) + '</span>').join('') + '</div>';
+    // モーダルの一番上は、ID と工程と道具の帯(中身を下へ読み進めても、#mbody の上に貼り付く)。その下に、確かめることを横幅いっぱいに出し、対象から準備までを 1 つの欄の表にする
     return `<template id="${esc(tcId(S, c.id))}" class="tc">
-<header class="mh"><div class="mtop"><div class="mhl"><span class="m-id mono">${esc(c.id)}</span><h2 class="m-title">${esc(c.check)}</h2></div><div class="mtools"></div></div>
-<dl class="mobj"><dt>対象</dt><dd class="m-target">${dash(c.target)}</dd></dl>
-<dl class="mmeta"><div><dt>結果</dt><dd class="m-result">${pill(c)}${notRunMark(c)}</dd></div><div><dt>実施日</dt><dd class="m-date">${empty(c.date)}</dd></div><div><dt>実施者</dt><dd class="m-who">${empty(c.tester)}</dd></div><div><dt>ブラウザ</dt><dd class="m-env">${browserCell}</dd></div></dl></header>
-${hold}
-<dl class="msec"><div><dt>前提条件</dt><dd>${pre}</dd></div><div><dt>先に行うテスト</dt><dd>${c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')}</dd></div><div><dt>準備</dt><dd>${R(c.preparation)}</dd></div></dl>
+<header class="mtop"><div class="mhl"><span class="m-id mono">${esc(c.id)}</span><span class="m-stage">${esc(S)}</span></div><div class="mtools"></div></header>
+<h2 class="m-title">${esc(c.check)}</h2>
+${kvTable('mfields', '<tbody>' + kvRow('対象', '<span class="m-target">' + dash(c.target) + '</span>', 'mobj')
+  + kvRow('結果', '<dl class="mmeta"><div><dd class="m-result">' + pill(c) + notRunMark(c) + '</dd></div><div><dt>実施日</dt><dd class="m-date">' + empty(c.date) + '</dd></div><div><dt>実施者</dt><dd class="m-who">' + empty(c.tester) + '</dd></div><div><dt>ブラウザ</dt><dd class="m-env">' + browserCell + '</dd></div></dl>') + '</tbody>'
+  + hold
+  + '<tbody>' + kvRow('前提条件', pre) + kvRow('先に行うテスト', c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')) + kvRow('準備', R(c.preparation)) + '</tbody>')}
 <h3>手順と期待結果</h3>
-<div class="scroll"><table class="tbl steps"><thead><tr><th style="width:56px">No.</th><th>手順</th><th style="width:48%">期待結果</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="scroll"><table class="tbl steps"><colgroup><col class="kc"><col class="sc"><col></colgroup><thead><tr><th>No.</th><th>手順</th><th>期待結果</th></tr></thead><tbody>${rows}</tbody></table></div>
 ${tmpHtml}
-<dl class="msec"><div><dt>実際の結果</dt><dd>${humanDd(act)}</dd></div>${c.judge ? '<div><dt>判定</dt><dd>' + esc(c.judge) + '</dd></div>' : ''}</dl>
-<dl class="msec"><div><dt>証跡</dt><dd>${evid}</dd></div></dl>
+${kvTable('mrec', '<tbody>' + kvRow('実際の結果', humanDd(act)) + (c.judge ? kvRow('判定', esc(c.judge)) : '') + kvRow('証跡', evid) + '</tbody>')}
 ${recHtml}
 </template>`;
   });
@@ -664,14 +691,19 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .tlist{max-height:70vh;overflow:auto}.tcl thead th{position:sticky;top:0}.tcl td.ck{min-width:14em}.tcl td.c-res{min-width:7em}.tcl td.c-date{min-width:8.5em}.tcl td.c-tester{min-width:9em}.tc-row{cursor:pointer}.tc-row:hover td{background:var(--so-accent-soft)}
 .notrun{display:inline-block;margin-left:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-warn);background:var(--so-warn-bg);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm)}
 .tcdlg{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);overflow:hidden}.tcdlg[open]{display:flex;flex-direction:column}.tcdlg::backdrop{background:rgba(0,0,0,.55)}
-.mbody{overflow:auto;min-height:0;padding:var(--so-space-lg) var(--so-space-xl);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:break-word}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}
-.mtop{display:flex;justify-content:space-between;gap:var(--so-space-md);align-items:flex-start;flex-wrap:wrap}.mhl{display:flex;gap:var(--so-space-md);align-items:baseline;flex-wrap:wrap;min-width:0;flex:1 1 20em}.mhl .m-title{margin:0}
-.mtools,.mtool-inner{display:flex;gap:var(--so-space-sm);align-items:center;flex-wrap:wrap}.mtools .pos{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}
-.mobj{display:flex;gap:var(--so-space-md);align-items:baseline;margin:var(--so-space-sm) 0 0}.mobj dt{flex:none}.mobj dd{flex:1 1 0;min-width:0;margin:0}
-.mmeta{display:flex;flex-wrap:wrap;gap:var(--so-space-sm) var(--so-space-xl);margin:var(--so-space-sm) 0 0}.mmeta>div{flex:none}.mmeta dd{margin:0;white-space:nowrap;min-height:1.7em}
+.mbody{--mpx:var(--so-space-xl);--mk:9rem;overflow:auto;min-height:0;padding:0 var(--mpx) var(--so-space-lg);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:break-word}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}
+.mtop{position:sticky;top:0;z-index:2;margin:0 calc(-1 * var(--mpx));padding:var(--so-space-md) var(--mpx);background:var(--so-th);border-bottom:1px solid var(--so-line);display:flex;justify-content:space-between;gap:var(--so-space-sm) var(--so-space-md);align-items:center;flex-wrap:wrap}.mhl{display:flex;gap:var(--so-space-md);align-items:baseline;flex-wrap:wrap;min-width:0}.m-stage{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}
+.mtools,.mtool-inner{display:flex;gap:var(--so-space-sm);align-items:center;flex-wrap:wrap}.mtools{margin-left:auto}.mtools .pos{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}
+.kv{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--so-text-menu);border-top:1px solid var(--so-line-row)}.kv col.kc,.steps col.kc{width:var(--mk)}.steps col.sc{width:30%}
+.kv>tbody>tr>th,.kv>tbody>tr>td{border-bottom:1px solid var(--so-line-row);padding:var(--so-space-sm) var(--so-space-md);vertical-align:top;text-align:left;min-width:0}.kv>tbody>tr>th{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);color:var(--so-sub);background:var(--so-th)}
+.tbl.steps{table-layout:fixed}.tbl.steps td{min-width:0}
+.mmeta{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-xl);margin:0;align-items:baseline}.mmeta>div{flex:none;display:flex;gap:var(--so-space-sm);align-items:baseline}.mmeta dd{margin:0;white-space:nowrap;min-height:1.7em}
+.pre{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--so-space-2xs) var(--so-space-md);align-items:baseline}.ax{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}
+.exp-line.after-list{border-top:1px dotted var(--so-line);margin-top:var(--so-space-xs);padding-top:var(--so-space-xs)}.exp-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(9em,1fr));gap:var(--so-space-2xs) var(--so-space-md);margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-lg)}
 .msec{display:grid;gap:var(--so-space-md);margin:0}
 .tmpbox{background:var(--so-th);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-menu);border-radius:var(--so-radius-sm)}.tmpbox ul{margin:var(--so-space-xs) 0 0;padding-left:var(--so-space-lg)}
-.hold{border:1px solid var(--so-accent);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg)}.hold p{margin:var(--so-space-xs) 0 var(--so-space-md)}.prop{display:grid;gap:var(--so-space-xs);margin:var(--so-space-sm) 0 0;padding-top:var(--so-space-sm);border-top:1px dashed var(--so-line-row)}
+.kv>tbody.hold{outline:1px solid var(--so-accent);outline-offset:-1px}.prop{display:grid;gap:var(--so-space-xs);margin:var(--so-space-sm) 0 0;padding-top:var(--so-space-sm);border-top:1px dashed var(--so-line-row)}.prop:first-child{margin-top:0;padding-top:0;border-top:0}.prop>div{display:grid;grid-template-columns:4em minmax(0,1fr);gap:var(--so-space-sm)}.prop dd{margin:0}
+.view[id^="tmp-"] .sec>h2{margin-top:var(--so-space-md)}
 .sent{display:block;max-width:40em}.files{margin:0;padding:0;list-style:none;display:grid;gap:var(--so-space-xs)}.more>summary{cursor:pointer;font-size:var(--so-text-menu)}.more[open]>summary{margin-bottom:var(--so-space-md)}.more .msec{margin-bottom:var(--so-space-md)}
 .path{display:inline-flex;max-width:100%;min-width:0;vertical-align:bottom;font-family:var(--so-mono);font-size:var(--so-text-caption)}.pbase{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
 details.tmore>summary{padding:var(--so-space-sm) var(--so-space-xs);cursor:pointer;color:var(--so-accent);font-size:var(--so-text-menu)}details.tmore:not([open])+.tclip tbody>tr:nth-child(n+41){display:none}
@@ -690,7 +722,7 @@ details.fgroup{border-top:1px solid var(--so-line-row)}details.fgroup>summary{pa
 .empty{padding:var(--so-space-2xl);text-align:center}.full{grid-column:1/-1}
 .cards-head{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-md);align-items:baseline}.cards-head h2{margin:0}
 @media (max-width:1100px){.kpis.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.kpis.sum,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.mbody{padding:var(--so-space-lg)}}
+@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.kpis.sum,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.mbody{--mpx:var(--so-space-lg);--mk:3.75rem}.kv colgroup{display:none}.kv,.kv>tbody,.kv>tbody>tr,.kv>tbody>tr>th,.kv>tbody>tr>td{display:block;width:auto}.kv>tbody>tr>th{border-bottom:0;padding-bottom:var(--so-space-2xs)}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 const CSS_EXTRA = '';
