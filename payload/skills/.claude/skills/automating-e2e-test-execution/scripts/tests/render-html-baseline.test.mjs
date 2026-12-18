@@ -71,7 +71,7 @@ function shape(html) {
   const text = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const side = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
   const sidebar = [];
-  for (const m of side.matchAll(/<a class="item[^"]*" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) sidebar.push('項目 ' + m[1] + ' ' + text(m[2].replace(/<\/span><span/g, '</span> <span')));
+  for (const m of side.matchAll(/<a class="item[^"]*" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) sidebar.push('項目 ' + m[1] + ' ' + text(m[2].replace(/<\/span><span/g, '</span> <span')).replace(/ (件|決まり|見出し|マス|技法|か所)$/, '')); // 今の版は件数を数字だけで出すので、基準の版の単位を外して比べる
   sidebar.sort();
   const stripped = html.replace(/<template[\s\S]*?<\/template>/g, '').replace(/<dialog[\s\S]*?<\/dialog>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   const views = [];

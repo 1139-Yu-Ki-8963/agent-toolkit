@@ -233,6 +233,8 @@ function human(s, dropProposal) {
   return { html, paths };
 }
 
+// 値が無い欄の「–」。字そのものは CSS(.dash::after)で出し、文の中に「-」だけの値を置かない
+const DASH = '<span class="dash"></span>';
 const notRun = c => String(c.actual || '').startsWith(NOT_RUN);
 const notRunMark = c => notRun(c) ? '<span class="notrun">実行していない</span>' : '';
 const pill = c => '<span class="pill ' + resultKind(c)[2] + '">' + resultKind(c)[0] + '</span>';
@@ -388,7 +390,10 @@ function renderStage(doc, bases, store) {
     const act = human(c.actual);
     const files = [...new Set([...act.paths, ...holdPaths, ...c.evidenceItems.map(e => e.path)])];
     const humanDd = h => h.html || 'なし';
-    const evid = c.evidenceItems.length ? '<ul class="files">' + c.evidenceItems.map(e => '<li><a href="../' + esc(e.path) + '">' + esc(e.name) + '</a></li>').join('') + '</ul>' : 'なし';
+    // 同じ名前のリンクが 2 つ以上あるときだけ、名前の後ろに、そのファイルの名前(フォルダは除く)を小さい字で添える
+    const nameN = {};
+    c.evidenceItems.forEach(e => { nameN[e.name] = (nameN[e.name] || 0) + 1; });
+    const evid = c.evidenceItems.length ? '<ul class="files">' + c.evidenceItems.map(e => '<li><a href="../' + esc(e.path) + '">' + esc(e.name) + (nameN[e.name] > 1 ? '<span class="evfile">(' + esc(baseName(e.path)) + ')</span>' : '') + '</a></li>').join('') + '</ul>' : 'なし';
     const recHtml = '<details class="more"><summary>詳しい記録</summary>'
       + kvTable('mrec', '<tbody>' + kvRow('E2E の道具', dash(env.tool)) + kvRow('ファイルの場所', files.length ? '<ul class="files">' + files.map(f => '<li><code class="so-code">' + esc(f) + '</code></li>').join('') + '</ul>' : 'なし')
       + kvRow('テスト観点', dash(c.viewpoint)) + kvRow('テスト技法', dash(c.technique)) + '</tbody>') + '</details>';
@@ -399,7 +404,7 @@ function renderStage(doc, bases, store) {
 <header class="mtop"><div class="mhl"><span class="m-id mono">${esc(c.id)}</span><span class="m-stage">${esc(S)}</span></div><div class="mtools"></div></header>
 <h2 class="m-title">${esc(c.check)}</h2>
 ${kvTable('mfields', '<tbody>' + kvRow('対象', '<span class="m-target">' + dash(c.target) + '</span>', 'mobj')
-  + kvRow('結果', '<dl class="mmeta"><div><dd class="m-result">' + pill(c) + notRunMark(c) + '</dd></div><div><dt>実施日</dt><dd class="m-date">' + empty(c.date) + '</dd></div><div><dt>実施者</dt><dd class="m-who">' + empty(c.tester) + '</dd></div><div><dt>ブラウザ</dt><dd class="m-env">' + browserCell + '</dd></div></dl>') + '</tbody>'
+  + kvRow('結果', '<dl class="mmeta"><div><dd class="m-result">' + pill(c) + notRunMark(c) + '</dd></div><div><dt>実施日</dt><dd class="m-date">' + (empty(c.date) || DASH) + '</dd></div><div><dt>実施者</dt><dd class="m-who">' + (empty(c.tester) || DASH) + '</dd></div><div><dt>ブラウザ</dt><dd class="m-env">' + (browserCell || DASH) + '</dd></div></dl>') + '</tbody>'
   + hold
   + '<tbody>' + kvRow('前提条件', pre) + kvRow('先に行うテスト', c.prev === 'なし' ? 'なし' : c.prev.split('、').map(x => tcA(S, esc(x.trim()))).join('、')) + kvRow('準備', R(c.preparation)) + '</tbody>')}
 <h3>手順と期待結果</h3>
@@ -644,18 +649,20 @@ const CSS_BODY = `
 *{box-sizing:border-box}
 .layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
-.side[hidden]{display:none}.tocbtn{display:none}
-.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h2);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
+.side[hidden]{display:none}.tocbtn{display:none}.sidebody{display:flex;flex-direction:column;min-height:100%}
+.stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h3);line-height:var(--so-leading-h3);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md)}
 .swrow.mode{border-radius:var(--so-radius-full)}.mw{flex:1;font:inherit;font-size:var(--so-text-caption);text-align:center;padding:var(--so-space-xs) var(--so-space-sm);border:0;background:transparent;color:var(--so-sub);cursor:pointer}.mw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
-.item[hidden],.grp[hidden]{display:none}.item.quiet:not(.on):not(:hover){color:var(--so-sub)}
+.item[hidden],.grp[hidden]{display:none}.item.quiet:not(.on){color:var(--so-sub)}
 .scope-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}.scope-name{margin:0;font-size:var(--so-text-h1);line-height:var(--so-leading-h1);overflow-wrap:anywhere}
 .scope-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--so-space-lg);margin:var(--so-space-lg) 0 0}.scope-fields dd{overflow-wrap:anywhere}.path-line{display:block}
 .scope-range{border-top:1px solid var(--so-line-row);margin-top:var(--so-space-lg);padding-top:var(--so-space-md)}.scope-range p{margin:var(--so-space-xs) 0 0}
 .scopebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md);padding:var(--so-space-md) var(--so-space-lg)}.sb-files{min-width:0;overflow-wrap:anywhere;color:var(--so-sub);font-size:var(--so-text-caption)}.sb-link{margin-left:auto;font-size:var(--so-text-menu);color:var(--so-accent)}
 .swrow{display:flex;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden;margin:0 var(--so-space-xs) var(--so-space-md)}.sw{flex:1;text-align:center;padding:var(--so-space-sm) 0;font-size:var(--so-text-menu);color:var(--so-sub);text-decoration:none}.sw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}.sw.none{color:var(--so-sub)}
-.grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;padding:var(--so-space-lg) var(--so-space-sm) var(--so-space-xs);font-weight:var(--so-weight-h3)}
-.item{display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md);border-radius:var(--so-radius-sm);color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0}.item:hover{background:var(--so-accent-soft);color:var(--so-accent)}.item.on{background:var(--so-accent-soft);color:var(--so-accent);font-weight:var(--so-weight-h3)}
-.item .cnt{font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.sub2{padding-left:var(--so-space-2xl)}.item .ask{min-width:0;overflow-wrap:anywhere}
+.grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;margin-top:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) var(--so-space-sm) var(--so-space-xs);font-weight:var(--so-weight-h1)}
+.item{position:relative;display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md) var(--so-space-sm) calc(var(--so-space-md) - 3px);border-left:3px solid transparent;border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0;color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0;text-wrap:pretty}.item:not(.on):hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);border-left-color:var(--so-accent);color:var(--so-accent);font-weight:var(--so-weight-h1)}
+.item .cnt{flex:none;font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.on .cnt{font-weight:var(--so-weight-body)}.item .ask{min-width:0;overflow-wrap:anywhere}
+.item.sub2{margin-left:var(--so-space-lg);font-size:var(--so-text-caption);color:var(--so-sub)}.item.sub2::before{content:'';position:absolute;left:-3px;top:0;bottom:0;width:1px;background:var(--so-line)}.item.sub2.on::before{display:none}.item.sub2.on{color:var(--so-accent)}
+.sfoot{margin-top:auto;padding-top:var(--so-space-sm);border-top:1px solid var(--so-line-row);display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-sm)}.sfoot .item{flex:none}
 .page{max-width:1120px;width:100%;margin:0;padding:var(--so-space-2xl) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) var(--so-space-3xl);overflow-wrap:break-word}
 .view{display:flex;flex-direction:column;gap:var(--so-space-lg)}.view[hidden]{display:none}
 h1{margin:0}h2{margin:0 0 var(--so-space-sm)}h3{margin:var(--so-space-md) 0 var(--so-space-sm)}
@@ -690,6 +697,7 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .filters{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-lg) 0 var(--so-space-sm)}
 .fbtn{font:inherit;font-size:var(--so-text-menu);min-height:44px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.fbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}.fbtn:disabled{opacity:.4;cursor:default}
 .tlist{max-height:70vh;overflow:auto}.tcl thead th{position:sticky;top:0}.tcl td.ck{min-width:14em}.tcl td.c-res{min-width:7em}.tcl td.c-date{min-width:8.5em}.tcl td.c-tester{min-width:9em}.tc-row{cursor:pointer}.tc-row:hover td{background:var(--so-accent-soft)}
+.dash::after{content:'–';color:var(--so-line)}.evfile{margin-left:var(--so-space-2xs);font-size:var(--so-text-caption);color:var(--so-sub)}
 .notrun{display:inline-block;margin-left:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-warn);background:var(--so-warn-bg);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm)}
 .tcdlg{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);overflow:hidden}.tcdlg[open]{display:flex;flex-direction:column}.tcdlg::backdrop{background:rgba(0,0,0,.55)}
 .mbody{--mpx:var(--so-space-xl);--mk:9rem;overflow:auto;min-height:0;padding:0 var(--mpx) var(--so-space-lg);display:flex;flex-direction:column;gap:var(--so-space-lg);overflow-wrap:break-word}.mbody>*{flex:none}.mbody h2,.mbody h3{margin:0}
@@ -735,21 +743,21 @@ function renderPage(docs, store, J) {
   // 工程ごとのサイドバー。件数は、その工程のテストケースの JSON から数える
   // data-mode は、サイドバーの切り替え(テスト実施、テスト設計)で出す項目。both はどちらでも出す。初めは「テスト実施」を選んだ状態で、設計の項目に hidden を付ける
   const md = m => ' data-mode="' + m + '"' + (m === 'design' ? ' hidden' : '');
-  const item = (S, v, label, n, unit, m, cls) => '<a class="item' + (cls ? ' ' + cls : '') + '" href="#' + v + '-' + esc(S) + '" data-v="' + v + '" data-n="' + n + '"' + md(m) + '><span>' + label + '</span><span class="cnt">' + (unit === '' ? n : n + ' ' + unit) + '</span></a>';
+  const item = (S, v, label, n, m, cls) => '<a class="item' + (cls ? ' ' + cls : '') + '" href="#' + v + '-' + esc(S) + '" data-v="' + v + '" data-n="' + n + '"' + md(m) + '><span>' + label + '</span><span class="cnt">' + n + '</span></a>';
   const sides = docs.map((d, i) => {
     const S = d.stage, c = parts[i].counts;
     const kai = ((d.state || []).find(r => r[0] === '回') || [])[1] || '';
     const stageSw = STAGES.map(x => stagesWithMd.includes(x) ? '<a class="sw" data-s="' + x + '" href="#state-' + x + '">' + x + '</a>' : '<span class="sw none" title="この工程のテストケースの JSON は、この HTML に入っていない">' + x + '</span>').join('');
     const modeSw = '<div class="swrow mode" role="group" aria-label="サイドバーに出す項目"><button type="button" class="mw on" data-m="run" aria-pressed="true">テスト実施</button><button type="button" class="mw" data-m="design" aria-pressed="false">テスト設計</button></div>';
     return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
-      + '<div class="stitle">テスト仕様書</div><div class="sname">' + esc(specName(d.bases)).replace(/([_-])/g, '$1<wbr>') + '</div><div class="ssub">' + esc(S) + (kai ? '・' + esc(kai) : '') + '</div><div class="swrow">' + stageSw + '</div>' + modeSw
+      + '<div class="stitle">テスト仕様書</div><div class="sname" title="' + esc(specName(d.bases)) + '">' + esc(specName(d.bases)).replace(/([_-])/g, '$1<wbr>') + '</div><div class="ssub">' + esc(S) + (kai ? '・' + esc(kai) : '') + '</div><div class="swrow">' + stageSw + '</div>' + modeSw
       + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"' + md('both') + '><span>今回の状態</span></a>'
-      + '<div class="grp"' + md('both') + '>テスト仕様書</div>' + item(S, 'cases', 'テストケース', c.cases, '件', 'run') + item(S, 'tmp', '仮に決めた点', c.tmp, '件', 'design') + item(S, 'gaps', '足りない箇所', c.gaps, '件', 'design') + item(S, 'out', 'テストしない範囲', c.out, '件', 'run')
-      + '<div class="grp"' + md('design') + '>網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'か所', 'design') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, '決まり', 'design') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, '見出し', 'design') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'マス', 'design') + item(S, 'tech', 'テスト技法の選定', c.tech, '技法', 'design')
-      + '<div class="grp"' + md('design') + '>テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"' + md('design') + '><span>この工程の指摘</span><span class="cnt">' + c.findings + ' 件</span></a>'
-      + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"' + md('design') + '><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + ' 件</span></a>').join('')
-      + '<a class="item" href="#findings" data-v="findings"' + md('design') + '><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a>'
-      + '<div class="grp"' + md('both') + '></div><a class="item quiet" href="#record-' + esc(S) + '" data-v="record"' + md('design') + '><span>記録</span></a><a class="item quiet" href="#guide" data-v="guide"' + md('both') + '><span>読み方</span></a></div></nav>';
+      + '<div class="grp"' + md('design') + '>テストケースの補足</div>' + item(S, 'cases', 'テストケース', c.cases, 'run') + item(S, 'tmp', '仮に決めた点', c.tmp, 'design') + item(S, 'gaps', '足りない箇所', c.gaps, 'design') + item(S, 'out', 'テストしない範囲', c.out, 'run')
+      + '<div class="grp"' + md('design') + '>網羅表</div>' + (parts[i].hasMoves ? item(S, 'moves', '業務の流れと移るところ', c.moves, 'design') : '') + item(S, 'trace', '仕様のトレーサビリティ', c.trace, 'design') + (parts[i].hasHeads ? item(S, 'heads', '見出しの分け方', c.heads, 'design') : '') + item(S, 'matrix', 'テスト観点表', c.matrix, 'design') + item(S, 'tech', 'テスト技法の選定', c.tech, 'design')
+      + '<div class="grp"' + md('design') + '>テストベースへの指摘</div><a class="item" href="#findings-' + esc(S) + '" data-v="findings-' + esc(S) + '" data-n="' + c.findings + '"' + md('design') + '><span>この工程の指摘</span><span class="cnt">' + c.findings + '</span></a>'
+      + Object.entries(parts[i].asks).map(([a, n]) => '<a class="item sub2" href="#who-' + esc(S) + '-' + askList.indexOf(a) + '" data-v="who-' + esc(S) + '-' + askList.indexOf(a) + '"' + md('design') + '><span class="ask">' + esc(a) + '</span><span class="cnt">' + n + '</span></a>').join('')
+      + '<a class="item" href="#findings" data-v="findings"' + md('design') + '><span>全工程の指摘</span><span class="cnt">' + store.findings.length + '</span></a>'
+      + '<div class="sfoot"><a class="item quiet" href="#record-' + esc(S) + '" data-v="record"' + md('design') + '><span>記録</span></a><a class="item quiet" href="#guide" data-v="guide"' + md('both') + '><span>読み方</span></a></div></div></nav>';
   }).join('\n');
   const d0 = docs[0], cnt = {};
   d0.cases.forEach(c => { cnt[resultKind(c)[0]] = (cnt[resultKind(c)[0]] || 0) + 1; });
@@ -850,7 +858,7 @@ function show(){
  document.querySelectorAll('.view').forEach(function(v){v.hidden=v!==el;});
  document.querySelectorAll('.side[data-side]').forEach(function(n){n.hidden=n.dataset.side!==cur.stage;n.classList.remove('open');var b=n.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');});
  var key=cur.v==='findings'?filt.key:cur.v;
- document.querySelectorAll('.side .item').forEach(function(a){a.classList.toggle('on',a.dataset.v===key);});
+ document.querySelectorAll('.side .item').forEach(function(a){var on=a.dataset.v===key;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
  document.querySelectorAll('.side .sw[data-s]').forEach(function(a){var s=a.dataset.s;a.classList.toggle('on',s===cur.stage);a.dataset.keep='';
   if(cur.v==='guide'||(cur.v==='findings'&&!filt.st)){a.href=location.hash||'#';a.dataset.keep='1';return;}
   if(cur.v==='findings'){var w=filt.ask!=null&&document.querySelector('.side[data-side="'+s+'"] [data-v="who-'+s+'-'+filt.ask+'"]');a.href=w?'#who-'+s+'-'+filt.ask:'#findings-'+s;return;}

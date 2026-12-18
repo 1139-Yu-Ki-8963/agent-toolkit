@@ -53,7 +53,7 @@ function render(doc) {
 const text = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const head = (html) => ({
   title: text((html.match(/<div class="stitle">([\s\S]*?)<\/div>/) || [])[1] || ''),
-  name: text((html.match(/<div class="sname">([\s\S]*?)<\/div>/) || [])[1] || ''),
+  name: text((html.match(/<div class="sname"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || ''),
   sub: text((html.match(/<div class="ssub">([\s\S]*?)<\/div>/) || [])[1] || ''),
 });
 const view = (html, id) => (html.match(new RegExp('<section class="view" id="' + id + '"[^>]*>[\\s\\S]*?(?=<section class="view"|</main>)')) || [''])[0];

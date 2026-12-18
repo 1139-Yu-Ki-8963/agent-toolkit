@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-html.js が書いたテスト仕様書の、サイドバーの頭の名前が長いときに、ファイル名の「_」と「-」の後ろで折り返し、日本語の語の途中で折り返さず、文字の大きさを変えないことを確かめる。
+// 目的: render-html.js が書いたテスト仕様書の、サイドバーの頭の名前が長いときに、ファイル名の「_」と「-」の後ろで折り返し、日本語の語の途中で折り返さないことを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 見本のテストケースの JSON(スキルの samples/ か、このフォルダの 見本の JSON/)、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
@@ -41,7 +41,7 @@ function render(bases) {
   assert.equal(r.status, 0, r.stderr);
   return { html: fs.readFileSync(h, 'utf8'), url: pathToFileURL(h).href };
 }
-const sname = (html) => (html.match(/<div class="sname">([\s\S]*?)<\/div>/) || [])[1] || '';
+const sname = (html) => (html.match(/<div class="sname"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '';
 
 test('サイドバーの頭の名前は、「_」と「-」の直後に折り返しの位置(<wbr>)を持ち、見える文字を変えない', () => {
   const s = sname(render(['docs/ABC_D_001_受注一覧画面.md']).html);
@@ -51,11 +51,11 @@ test('サイドバーの頭の名前は、「_」と「-」の直後に折り返
   assert.equal(sname(render(['docs/受注一覧画面.md']).html), '受注一覧画面', '「_」と「-」がない名前は、そのまま');
 });
 
-test('幅 264px のサイドバーで、「ABC_D_001_受注一覧画面」は「ABC_D_001_」と「受注一覧画面」の間で折り返し、文字の大きさは変わらない', { skip }, async () => {
+test('幅 264px のサイドバーで、「ABC_D_001_受注一覧画面」は「ABC_D_001_」と「受注一覧画面」の間で折り返す', { skip }, async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   try {
     const { url, html } = render(['docs/ABC_D_001_受注一覧画面.md']);
-    assert.ok(html.includes('.sname{font-size:var(--so-text-h2);'), '文字の大きさの指定(--so-text-h2)は変えない');
+    assert.ok(html.includes('.sname{font-size:var(--so-text-h3);'), '文字の大きさは、一段小さい --so-text-h3');
     await page.goto(url);
     const r = await page.evaluate(() => {
       const el = document.querySelector('.side:not([hidden]) .sname') || document.querySelector('.sname');
