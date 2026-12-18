@@ -31,11 +31,11 @@ export function readExampleTables(md = fs.readFileSync(TABLE_FILE, 'utf8')) {
 // 最初の引用(逆引用符で囲んだ文字)。
 export const firstQuote = (s) => String(s ?? '').match(/`([^`\n]+)`/)?.[1] ?? null;
 
-// 決まりの対象の、章の見出しと「:」を除いた文(「 / 」で区切った 1 つか 2 つ)を順に見て、表「要素の取り出し方の表」で名詞句を取り出す。名詞句が表「要素の語の表」のどれかの語で終わるときだけ、要素にする。取り出せないときは空。
+// 決まりの対象の、章の見出しと「:」を除いた文(「 / 」で区切った 1 つか 2 つ)を、表に近い直前の文から先に見て、表「要素の取り出し方の表」で名詞句を取り出す。名詞句が表「要素の語の表」のどれかの語で終わるときだけ、要素にする。取り出せないときは空。
 export function elementOf(target, tables = readExampleTables()) {
   const t = String(target ?? '');
   const body = (t.includes(':') ? t.slice(t.indexOf(':') + 1) : t).trim();
-  for (const sentence of body.split(' / ').map((s) => s.trim()).filter(Boolean)) {
+  for (const sentence of body.split(' / ').map((s) => s.trim()).filter(Boolean).reverse()) {
     for (const r of tables.picks) {
       let phrase = '';
       if (r.条件 === '区切りの語の前') {
