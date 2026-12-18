@@ -15,7 +15,7 @@ const rel = (p) => path.relative(path.resolve(work), path.resolve(p)).split(path
 const n = (k) => r.指摘.filter((f) => f.前の回と比べた状態 === k).length;
 const tally = (k) => r.工程の間のつながりの表.filter((x) => x.届いた先 === k).length;
 const lines = [
-  '**台帳の検査の結果**',
+  '**仕様のトレーサビリティの検査の結果**',
   `- 合否: ${r.合否}`,
   ...KINDS.map((k) => `- ${k}: ${r.件数[k]} 件`),
   `- 影響の範囲: ずれた記載と、変わったかもしれない記載と見出しの古いキー ${r.影響の範囲.length} 件から、下流の記載 ${new Set(r.影響の範囲.flatMap((x) => x.下流のキー)).size} 件`,

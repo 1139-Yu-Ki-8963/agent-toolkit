@@ -16,7 +16,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lo
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'load-ledger-db-'));
 try {
   const e = (キー, 工程) => ({ キー, 文書の番号: キー, 工程, 文書: 'a.md', 行: 1, 見出しの道筋: '', 中身: `${キー} の中身`, 中身の指紋: 'contentHash/v1:00' });
-  const input = { 台帳の記載: [e('R-01', '要件'), e('B-01', '基本設計')], 今の記載: [e('R-01', '要件')], つながり: [{ 識別: 'a'.repeat(16), 上流のキー: 'R-01', 下流のキー: 'B-01', 出どころ: '番号', 上流の指紋: 'x', 下流の指紋: 'y' }], 承認: [], 下流に無いと承認したもの: [] };
+  const input = { 仕様のトレーサビリティの記載: [e('R-01', '要件'), e('B-01', '基本設計')], 今の記載: [e('R-01', '要件')], つながり: [{ 識別: 'a'.repeat(16), 上流のキー: 'R-01', 下流のキー: 'B-01', 出どころ: '番号', 上流の指紋: 'x', 下流の指紋: 'y' }], 承認: [], 下流に無いと承認したもの: [] };
   const db = openLedgerDb(input);
   assert.equal(db.prepare('SELECT count(*) AS n FROM ledger_entries').get().n, 2);
   assert.equal(db.prepare('SELECT layer_no AS n FROM current_entries').get().n, 1);

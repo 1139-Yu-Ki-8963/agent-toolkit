@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 検査の素のキーから、台帳と今の記載の文を引いて、指摘の引用(今の文書にある記載は、文書のその行の文字。消えた記載は、台帳の中身)と指紋(文書と引用から作る fileQuote/v1)と前の回と比べた状態を付け、検査の結果.json、検査の指摘.sarif.json、検査の報告.html を、出力先の下の新しい日時のフォルダに直接書く。同じパスに中身の違うファイルがあるときは、書かずに上書きするパスを出す
+// 目的: 検査の素のキーから、仕様のトレーサビリティと今の記載の文を引いて、指摘の引用(今の文書にある記載は、文書のその行の文字。消えた記載は、仕様のトレーサビリティの中身)と指紋(文書と引用から作る fileQuote/v1)と前の回と比べた状態を付け、検査の結果.json、検査の指摘.sarif.json、検査の報告.html を、出力先の下の新しい日時のフォルダに直接書く。同じパスに中身の違うファイルがあるときは、書かずに上書きするパスを出す
 // 引数: "<一時フォルダのパス>" "<出力先のフォルダ>" "<検査の日時>" [--上書き]
-// 読むもの: <一時フォルダのパス>/検査の素.json と 今の記載.json、検査の素が指す台帳のフォルダの 台帳.json と 文書の読み方の設定.json と設計の文書、出力先の下の前の回の 検査の指摘.sarif.json(いちばん新しい日時のフォルダ)、../assets/skill-output.css
+// 読むもの: <一時フォルダのパス>/検査の素.json と 今の記載.json、検査の素が指す仕様のトレーサビリティのフォルダの 記載の一覧.json と 文書の読み方の設定.json と設計の文書、出力先の下の前の回の 検査の指摘.sarif.json(いちばん新しい日時のフォルダ)、../assets/skill-output.css
 // 書くもの: <出力先のフォルダ>/<検査の日時>/検査の結果.json、検査の指摘.sarif.json、検査の報告.html(中身が同じファイルは書かない。前の回のフォルダは書き換えない)。<一時フォルダのパス>/今の指摘.sarif.json
 // 終了コード: 0 は書いた(合否が不合格でも 0)。1 は入力の JSON が形に合わない。2 は引数の誤り。3 は中身の違うファイルがあり、上書きするパスの一覧を標準出力に出した
 import fs from 'node:fs';
@@ -15,13 +15,13 @@ const [tmp, outRoot, stamp] = args.filter((a) => a !== '--上書き');
 if (!tmp || !outRoot || !DATED.test(stamp ?? '') || args.length < 3) fail('引数が足りないか、検査の日時の形が違う', 'node scripts/write-results.mjs "<一時フォルダのパス>" "<出力先のフォルダ>" "<検査の日時 YYYY-MM-DD-HHMMSS>" の形で実行する', 2);
 const raw = readJson(path.join(tmp, '検査の素.json'));
 const current = readJson(path.join(tmp, '今の記載.json'));
-const ledger = readJson(path.join(raw.台帳のフォルダ, '台帳.json'));
-const config = readJson(path.join(raw.台帳のフォルダ, '文書の読み方の設定.json'));
+const ledger = readJson(path.join(raw.仕様のトレーサビリティのフォルダ, '記載の一覧.json'));
+const config = readJson(path.join(raw.仕様のトレーサビリティのフォルダ, '文書の読み方の設定.json'));
 const nowMap = new Map(current.記載.map((e) => [e.キー, e]));
 const oldMap = new Map(ledger.記載.map((e) => [e.キー, e]));
-// 記載の文は、今の記載か台帳の 1 か所から、キーで引く
+// 記載の文は、今の記載か仕様のトレーサビリティの 1 か所から、キーで引く
 const textOf = (key) => (nowMap.get(key) ?? oldMap.get(key)).中身;
-// 引用は、今の文書にある記載では、文書のその行の文字(前後の空白を除く)、消えた記載では、台帳の中身とする
+// 引用は、今の文書にある記載では、文書のその行の文字(前後の空白を除く)、消えた記載では、仕様のトレーサビリティの中身とする
 const sourceLine = (f) => {
   try { return fs.readFileSync(path.resolve(config.基準のフォルダ, f.文書), 'utf8').split(/\r?\n/)[f.行 - 1].trim() || null; } catch { return null; }
 };
@@ -66,7 +66,7 @@ const total = KINDS.reduce((n, k) => n + raw.件数[k], 0);
 const iso = `${stamp.slice(0, 10)}T${stamp.slice(11, 13)}:${stamp.slice(13, 15)}:${stamp.slice(15, 17)}`;
 const result = {
   版: '1',
-  台帳のフォルダ: raw.台帳のフォルダ,
+  仕様のトレーサビリティのフォルダ: raw.仕様のトレーサビリティのフォルダ,
   検査した日時: iso,
   合否: total === 0 ? '合格' : '不合格',
   件数: raw.件数,
@@ -90,7 +90,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>台帳の検査の報告</title>
+<title>仕様のトレーサビリティの検査の報告</title>
 <style>
 ${css}
 * { box-sizing: border-box; }
@@ -104,8 +104,8 @@ td, th { overflow-wrap:anywhere; vertical-align:top; }
 </head>
 <body>
 <main>
-<h1>台帳の検査の報告</h1>
-<p class="so-sub">検査した日時: ${esc(iso)}。台帳のフォルダ: ${esc(raw.台帳のフォルダ)}。前の回の検査: ${esc(prevName ?? 'なし')}。</p>
+<h1>仕様のトレーサビリティの検査の報告</h1>
+<p class="so-sub">検査した日時: ${esc(iso)}。仕様のトレーサビリティのフォルダ: ${esc(raw.仕様のトレーサビリティのフォルダ)}。前の回の検査: ${esc(prevName ?? 'なし')}。</p>
 ${section('合否', `<p><span class="so-tag ${total === 0 ? 'so-tag-ok' : 'so-tag-fix'}">${result.合否}</span> ${KINDS.join('、')}の合計が ${total} 件です。</p>${rows(['指摘の種類', '件数'], KINDS.map((k) => [k, `${raw.件数[k]} 件`]))}`)}
 ${section('工程の間のつながりの表', raw.工程の間のつながりの表.length ? rows(['要件のキー', '文書と行', '基本設計のキー', '詳細設計のキー', '届いた先'], raw.工程の間のつながりの表.map((r) => [r.要件のキー, `${r.文書}:${r.行}`, keyList(r.基本設計のキー), keyList(r.詳細設計のキー), r.届いた先])) : none)}
 ${KINDS.map((k) => section(`${k}(${raw.件数[k]} 件)`, sorted.some((f) => f.種類 === k) ? (k === HEAD ? rows(['番号', '工程', '文書と見出しの道筋', '古いキー', '新しいキー', 'つながっていた相手のキー', '前の回と比べた状態'], result.指摘.filter((f) => f.種類 === k).map((f) => [f.番号, f.工程, `${f.文書} > ${f.見出しの道筋}`, keyList(f.古いキー), keyList(f.新しいキー), keyList(f.つながっていた相手のキー), f.前の回と比べた状態])) : rows(['番号', '工程', 'キー', '相手のキー', '文書と行', '記載の文', '前の回と比べた状態'], result.指摘.filter((f) => f.種類 === k).map((f) => [f.番号, f.工程, f.キー, `${f.相手のキー ?? 'なし'}${f.つながっていた相手のキー?.length ? `(つながっていた相手: ${f.つながっていた相手のキー.join('、')})` : ''}`, `${f.文書}:${f.行}`, textOf(f.キー), f.前の回と比べた状態]))) : none)).join('\n')}
@@ -113,9 +113,9 @@ ${section('影響の範囲', raw.影響の範囲.length ? rows(['ずれた記載
 ${section('承認済みの下流なし', `<p>${esc(keyList(raw.承認済みの下流なし))}</p>`)}
 ${section('承認済みの上流なし', `<p>${esc(keyList(raw.承認済みの上流なし))}</p>`)}
 ${section('前の回との違い', `<p>前の回の検査: ${esc(prevName ?? 'なし')}。今回の指摘のうち、新しく出た ${result.指摘.filter((f) => f.前の回と比べた状態 === '新しく出た').length} 件、変わらない ${result.指摘.filter((f) => f.前の回と比べた状態 === '変わらない').length} 件、変わった ${result.指摘.filter((f) => f.前の回と比べた状態 === '変わった').length} 件。前の回にあって今回なくなった指摘は ${gone.length} 件です。</p>`)}
-${section('台帳との違い(新しく出た記載)', diffRows(raw.台帳との違い.新しく出た))}
-${section('台帳との違い(なくなった記載)', diffRows(raw.台帳との違い.なくなった))}
-${section('台帳との違い(変わった記載)', diffRows(raw.台帳との違い.変わった))}
+${section('仕様のトレーサビリティとの違い(新しく出た記載)', diffRows(raw.仕様のトレーサビリティとの違い.新しく出た))}
+${section('仕様のトレーサビリティとの違い(なくなった記載)', diffRows(raw.仕様のトレーサビリティとの違い.なくなった))}
+${section('仕様のトレーサビリティとの違い(変わった記載)', diffRows(raw.仕様のトレーサビリティとの違い.変わった))}
 ${section('読めなかった資料と消えた文書', raw.読めなかった資料.length + raw.消えた文書.length ? rows(['パス', '理由'], [...raw.読めなかった資料.map((r) => [r.パス, r.理由]), ...raw.消えた文書.map((p) => [p, '文書がなくなった'])]) : none)}
 </main>
 </body>

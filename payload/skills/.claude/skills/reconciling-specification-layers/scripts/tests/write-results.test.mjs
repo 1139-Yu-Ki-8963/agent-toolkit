@@ -32,7 +32,7 @@ test('write-results.mjs は、3 つのファイルを書き、合否、件数、
     // つながりの表と影響の範囲の 1 行ごとに、識別(16 桁)と通し番号(T001、I001 から)がある
     assert.ok(j1.工程の間のつながりの表.every((r, i) => /^[0-9a-f]{16}$/.test(r.識別) && r.番号 === `T${String(i + 1).padStart(3, '0')}`));
     assert.ok(j1.影響の範囲.every((r, i) => /^[0-9a-f]{16}$/.test(r.識別) && r.番号 === `I${String(i + 1).padStart(3, '0')}`));
-    // 今の文書にある記載の引用は、文書のその行の文字で、消えた記載(R-04)の引用は、台帳の中身
+    // 今の文書にある記載の引用は、文書のその行の文字で、消えた記載(R-04)の引用は、仕様のトレーサビリティの中身
     const live = j1.指摘.find((f) => f.今の文書にある);
     assert.equal(live.引用, fs.readFileSync(path.join(tmp, '設計の文書', live.文書), 'utf8').split('\n')[live.行 - 1].trim());
     assert.ok(j1.指摘.some((f) => !f.今の文書にある && f.キー === 'R-04'));

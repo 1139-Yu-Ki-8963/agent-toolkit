@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 台帳の記載、今の記載、つながり、承認の記録、下流に無いと承認したもの、上流に無いと承認したもの、変わったかもしれない組、変わったかもしれない見出しの古いキーと新しいキーを、プログラムが動いている間だけあるメモリの上の DB(node に組み込みの node:sqlite)に読み込む。DB をファイルに残さない
+// 目的: 仕様のトレーサビリティの記載、今の記載、つながり、承認の記録、下流に無いと承認したもの、上流に無いと承認したもの、変わったかもしれない組、変わったかもしれない見出しの古いキーと新しいキーを、プログラムが動いている間だけあるメモリの上の DB(node に組み込みの node:sqlite)に読み込む。DB をファイルに残さない
 // 引数: "<入力の JSON のパス>"(この部品を直接実行するときだけ。DB に入った行数を標準出力に出す)
-// 読むもの: 入力の JSON(台帳の記載、今の記載、つながり、承認、下流に無いと承認したもの、上流に無いと承認したもの、変わったかもしれない組、変わったかもしれない見出し)
+// 読むもの: 入力の JSON(仕様のトレーサビリティの記載、今の記載、つながり、承認、下流に無いと承認したもの、上流に無いと承認したもの、変わったかもしれない組、変わったかもしれない見出し)
 // 書くもの: なし
 // 終了コード: 0 は読み込めた。2 は node:sqlite を使えない版の node か、引数の誤り、入力を読めない
 import fs from 'node:fs';
@@ -39,7 +39,7 @@ CREATE TABLE changed_head_keys(side TEXT, key TEXT);
 
 const entryRow = (e) => [e.キー, e.文書の番号 ?? null, e.工程, LAYER_NO[e.工程], e.文書, e.行, e.見出しの道筋 ?? '', e.中身, e.中身の指紋, e.仕様でない ? 1 : 0];
 
-// 入力: { 台帳の記載, 今の記載, つながり, 承認, 下流に無いと承認したもの, 上流に無いと承認したもの, 変わったかもしれない組, 変わったかもしれない見出し }。DB はメモリの上にだけある
+// 入力: { 仕様のトレーサビリティの記載, 今の記載, つながり, 承認, 下流に無いと承認したもの, 上流に無いと承認したもの, 変わったかもしれない組, 変わったかもしれない見出し }。DB はメモリの上にだけある
 export function openLedgerDb(input) {
   const db = new sqlite.DatabaseSync(':memory:');
   db.exec(TABLES);
@@ -49,7 +49,7 @@ export function openLedgerDb(input) {
     for (const r of rows) st.run(...r);
   };
   const q10 = '(?,?,?,?,?,?,?,?,?,?)';
-  ins(`INSERT INTO ledger_entries VALUES ${q10}`, (input.台帳の記載 ?? []).map(entryRow));
+  ins(`INSERT INTO ledger_entries VALUES ${q10}`, (input.仕様のトレーサビリティの記載 ?? []).map(entryRow));
   ins(`INSERT INTO current_entries VALUES ${q10}`, (input.今の記載 ?? []).map(entryRow));
   ins('INSERT INTO links VALUES (?,?,?,?,?,?)', (input.つながり ?? []).map((l) => [l.識別, l.上流のキー, l.下流のキー, l.出どころ, l.上流の指紋, l.下流の指紋]));
   ins('INSERT INTO approvals VALUES (?,?,?,?,?,?)', (input.承認 ?? []).map((a) => [a.識別, a.種類, a.上流のキー, a.下流のキー ?? null, a.上流の指紋, a.下流の指紋 ?? null]));

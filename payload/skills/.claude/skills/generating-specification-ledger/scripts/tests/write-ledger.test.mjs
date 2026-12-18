@@ -14,7 +14,7 @@ import { build, firstHalf, mkWork, must, plan, readJson, secondHalf, sh } from '
 
 const hashDir = (d) => { const o = {}; const walk = (p) => { for (const n of fs.readdirSync(p).sort()) { const f = path.join(p, n); if (fs.statSync(f).isDirectory()) walk(f); else o[path.relative(d, f)] = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'); } }; walk(d); return o; };
 const entryFile = (w, rel, from, to) => fs.writeFileSync(path.join(w.base, rel), fs.readFileSync(path.join(w.base, rel), 'utf8').replace(from, to));
-const runKeys = ['台帳.json', 'つながり.json', '承認の記録.json', '文書の読み方の設定.json', '台帳の報告.html'];
+const runKeys = ['記載の一覧.json', 'つながり.json', '承認の記録.json', '文書の読み方の設定.json', '仕様のトレーサビリティの報告.html'];
 
 test('1 回目: 番号でつながり、AI の案と人の承認でつながり、設計の文書を書き換えない', { skip: AJV_SKIP }, () => {
   const w = mkWork();
@@ -40,7 +40,7 @@ test('1 回目: 番号でつながり、AI の案と人の承認でつながり�
   } finally { w.cleanup(); }
 });
 
-test('同じ文書から 2 回作った台帳は、日時のフォルダのほかは同じ。前の承認を引き継ぎ、聞く候補が 0 件になる', { skip: AJV_SKIP }, () => {
+test('同じ文書から 2 回作った仕様のトレーサビリティは、日時のフォルダのほかは同じ。前の承認を引き継ぎ、聞く候補が 0 件になる', { skip: AJV_SKIP }, () => {
   const w = mkWork();
   try {
     const d1 = build(w, 'なし', '2026-12-18-100000');
@@ -50,10 +50,10 @@ test('同じ文書から 2 回作った台帳は、日時のフォルダのほ�
     plan(w, false);
     const d2 = secondHalf(w, d1, '2026-12-18-110000');
     assert.deepEqual(hashDir(d1), h1, '前の回のフォルダを書き換えない');
-    const noState = (d) => { const l = readJson(path.join(d, '台帳.json')); l.記載.forEach((e) => delete e.前の回と比べた状態); return l; };
-    assert.deepEqual(noState(d1), noState(d2), '台帳は、前の回と比べた状態のほかは同じ');
+    const noState = (d) => { const l = readJson(path.join(d, '記載の一覧.json')); l.記載.forEach((e) => delete e.前の回と比べた状態); return l; };
+    assert.deepEqual(noState(d1), noState(d2), '仕様のトレーサビリティは、前の回と比べた状態のほかは同じ');
     for (const f of ['つながり.json', '承認の記録.json', '文書の読み方の設定.json']) assert.equal(fs.readFileSync(path.join(d1, f), 'utf8'), fs.readFileSync(path.join(d2, f), 'utf8'), f);
-    assert.ok(readJson(path.join(d2, '台帳.json')).記載.every((e) => e.前の回と比べた状態 === '変わらない'));
+    assert.ok(readJson(path.join(d2, '記載の一覧.json')).記載.every((e) => e.前の回と比べた状態 === '変わらない'));
     must(sh('check-written.mjs', [w.tmp, d2, d1]), 'check-written');
   } finally { w.cleanup(); }
 });
@@ -89,7 +89,7 @@ test('番号の無い記載の変更は、変わったかもしれない組と�
     const d1 = build(w, 'なし', '2026-12-18-100000');
     entryFile(w, '基本設計/貸出.md', '窓口で本人確認をしてから', '窓口で本人確認を済ませてから');
     firstHalf(w, d1);
-    const ledger = readJson(path.join(w.tmp, '台帳の下書き.json'));
+    const ledger = readJson(path.join(w.tmp, '記載の一覧の下書き.json'));
     assert.equal(ledger.変わったかもしれない組.length, 1);
     assert.equal(ledger.なくなった記載.length, 1);
     assert.equal(ledger.記載.filter((e) => e.前の回と比べた状態 === '新しく出た').length, 1);

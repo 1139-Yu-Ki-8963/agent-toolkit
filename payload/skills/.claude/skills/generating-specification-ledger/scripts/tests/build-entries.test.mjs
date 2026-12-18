@@ -16,7 +16,7 @@ test('build-entries', { skip: AJV_SKIP }, () => {
   try {
     const r = firstHalf(w);
     assert.equal(r.使えなくなった承認の件数, 0);
-    const l = readJson(path.join(w.tmp, '台帳の下書き.json'));
+    const l = readJson(path.join(w.tmp, '記載の一覧の下書き.json'));
     assert.equal(l.記載.length, 19);
     assert.equal(l.読めなかった資料.length, 1);
     assert.ok(l.記載.every((e, i) => /^[0-9a-f]{16}$/.test(e.識別) && e.番号 === `E${String(i + 1).padStart(3, '0')}`), '識別は 16 桁、番号は E001 からの通し番号');
@@ -26,7 +26,7 @@ test('build-entries', { skip: AJV_SKIP }, () => {
     const d1 = build(w, 'なし', '2026-12-18-100000');
     fs.writeFileSync(path.join(w.base, '要件/貸出業務.md'), fs.readFileSync(path.join(w.base, '要件/貸出業務.md'), 'utf8').replace('14 日とする', '21 日とする'));
     firstHalf(w, d1);
-    const n = readJson(path.join(w.tmp, '台帳の下書き.json'));
+    const n = readJson(path.join(w.tmp, '記載の一覧の下書き.json'));
     assert.equal(n.記載.find((e) => e.キー === 'R-02').前の回と比べた状態, '変わった');
     assert.equal(n.記載.filter((e) => e.前の回と比べた状態 === '変わらない').length, 18);
     fs.appendFileSync(path.join(w.base, '要件/貸出業務.md'), '\n| R-01 | 同じ番号 | |\n');

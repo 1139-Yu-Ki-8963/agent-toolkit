@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: このスキルのスクリプトが import して使う部品。止まり方、JSON の読み書きと形の確かめ、識別と指紋の作り方、文書の読み方の設定の確かめ、前の台帳の読み込みを持つ
+// 目的: このスキルのスクリプトが import して使う部品。止まり方、JSON の読み書きと形の確かめ、識別と指紋の作り方、文書の読み方の設定の確かめ、前の仕様のトレーサビリティの読み込みを持つ
 // 引数: なし(import して使う)
 // 読むもの: ../references/ の形のファイルと、引数で渡された JSON とフォルダ
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ ledger-cfg-(文書の読み方の設定の確かめのときだけ作り、終わる前に消す)
@@ -56,7 +56,7 @@ export function renumber(draft) {
   draft.上流に無いと承認したもの.forEach((n, i) => { n.番号 = `U${pad(i + 1, 3)}`; });
   return draft;
 }
-// 記載のキーから中身の文を引く表。文は台帳の下書きの 1 か所にだけあるので、文が要るスクリプトはこの表で引く(なくなった記載も含む)
+// 記載のキーから中身の文を引く表。文は仕様のトレーサビリティの下書きの 1 か所にだけあるので、文が要るスクリプトはこの表で引く(なくなった記載も含む)
 export function textByKey(ledger) {
   return new Map([...ledger.記載, ...ledger.なくなった記載].map((e) => [e.キー, e.中身]));
 }
@@ -77,17 +77,17 @@ export function parseDocArgs(args) {
   return { docs, rest };
 }
 
-// 日時のフォルダは YYYY-MM-DD-HHMMSS の形で、文字の順が時刻の順と同じになるので、sort の末尾がいちばん新しい。台帳.json を持たないフォルダは除く
+// 日時のフォルダは YYYY-MM-DD-HHMMSS の形で、文字の順が時刻の順と同じになるので、sort の末尾がいちばん新しい。記載の一覧.json を持たないフォルダは除く
 export const latestFolder = (outDir) => {
   if (!outDir || !fs.existsSync(outDir)) return null;
-  const names = fs.readdirSync(outDir).filter((n) => /^\d{4}-\d{2}-\d{2}-\d{6}$/.test(n) && fs.existsSync(path.join(outDir, n, '台帳.json'))).sort();
+  const names = fs.readdirSync(outDir).filter((n) => /^\d{4}-\d{2}-\d{2}-\d{6}$/.test(n) && fs.existsSync(path.join(outDir, n, '記載の一覧.json'))).sort();
   return names.length ? path.join(outDir, names[names.length - 1]) : null;
 };
 
 // 前の回の 4 つの JSON を、形を確かめて読む。前の回がないときは null
 export function loadPrevious(prevDir) {
   if (!prevDir || prevDir === 'なし') return null;
-  const names = { ledger: ['台帳', '台帳.json'], links: ['つながり', 'つながり.json'], approvals: ['承認の記録', '承認の記録.json'], config: ['文書の読み方の設定', '文書の読み方の設定.json'] };
+  const names = { ledger: ['記載の一覧', '記載の一覧.json'], links: ['つながり', 'つながり.json'], approvals: ['承認の記録', '承認の記録.json'], config: ['文書の読み方の設定', '文書の読み方の設定.json'] };
   const out = { dir: prevDir };
   for (const [k, [schema, file]] of Object.entries(names)) {
     const p = path.join(prevDir, file);

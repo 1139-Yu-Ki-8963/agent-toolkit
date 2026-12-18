@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 書いた結果のフォルダの 検査の結果.json と 検査の指摘.sarif.json を形のファイルで確かめ、件数、合否、SARIF の件数、指摘の識別が食い違わないかと、今の文書にある記載の指摘の引用が文書のその行にあるかを check-links.mjs で確かめ、検査の報告.html が外のファイルを読まない 1 ファイルかを確かめる
 // 引数: "<結果のフォルダ>"
-// 読むもの: 結果のフォルダの 検査の結果.json、検査の指摘.sarif.json、検査の報告.html、結果が指す台帳のフォルダの 文書の読み方の設定.json と設計の文書と、references/ の形のファイルとつながりの一覧
+// 読むもの: 結果のフォルダの 検査の結果.json、検査の指摘.sarif.json、検査の報告.html、結果が指す仕様のトレーサビリティのフォルダの 文書の読み方の設定.json と設計の文書と、references/ の形のファイルとつながりの一覧
 // 書くもの: なし(引用の確かめのために、環境変数 TMPDIR の下に一時フォルダを作り、終わる前に消す)
 // 終了コード: 0 は合う。1 は外れ。2 は引数の誤り
 import fs from 'node:fs';
@@ -32,8 +32,8 @@ for (const f of result.指摘.filter((x) => x.種類 === '変わったかもし�
 if (new Set(result.指摘.map((f) => f.識別)).size !== result.指摘.length) problems.push('識別が重なる指摘がある');
 const fps = new Set(result.指摘.map((f) => f.指紋));
 for (const r of sarif.runs[0].results) if (!fps.has(r.partialFingerprints['fileQuote/v1'])) problems.push('SARIF の指紋が検査の結果にない');
-// 今の文書にある記載の指摘は、引用が文書のその行にあるかを、つながりの一覧に沿って確かめる(消えた記載の指摘は、台帳の中身を引用にするので対象にしない)
-const config = readJson(path.join(result.台帳のフォルダ, '文書の読み方の設定.json'));
+// 今の文書にある記載の指摘は、引用が文書のその行にあるかを、つながりの一覧に沿って確かめる(消えた記載の指摘は、仕様のトレーサビリティの中身を引用にするので対象にしない)
+const config = readJson(path.join(result.仕様のトレーサビリティのフォルダ, '文書の読み方の設定.json'));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-outputs-'));
 try {
   const live = path.join(tmp, '今の文書にある指摘.json');

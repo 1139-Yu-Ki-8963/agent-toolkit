@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: テストと見本が使う部品。架空の貸出業務の文書(tests/loan-sample/)から、番号でつながる台帳、つながり、承認の記録、文書の読み方の設定を、台帳のフォルダに書く。台帳を作るスキルのスクリプトは使わず、共通の記載の切り出しだけを使う
+// 目的: テストと見本が使う部品。架空の貸出業務の文書(tests/loan-sample/)から、番号でつながる記載の一覧、つながり、承認の記録、文書の読み方の設定を、仕様のトレーサビリティのフォルダに書く。仕様のトレーサビリティを作るスキルのスクリプトは使わず、共通の記載の切り出しだけを使う
 // 引数: なし(import して makeLedger を使う)
 // 読むもの: 引数で渡された文書のフォルダ
-// 書くもの: makeLedger に渡した台帳のフォルダの 4 つの JSON
+// 書くもの: makeLedger に渡した仕様のトレーサビリティのフォルダの 4 つの JSON
 // 終了コード: 該当なし(import して使う部品)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ export function makeConfig(docsDir) {
 }
 
 const linkId = (up, down) => sha(`${up}\n${down}`, 16);
-// 番号でつなぎ、人が承認した案(番号の無い記載の組)と、下流に無いの承認を足した、検査が合格する台帳を書く。opts.承認を足さない が true のときは、承認を足さない。opts.上流なしの承認 のキーの一覧は、そのキーを下流に持つ番号のつながりを外し、「上流に無い」の承認(承認した時点の指紋と一緒に)を足す
+// 番号でつなぎ、人が承認した案(番号の無い記載の組)と、下流に無いの承認を足した、検査が合格する仕様のトレーサビリティを書く。opts.承認を足さない が true のときは、承認を足さない。opts.上流なしの承認 のキーの一覧は、そのキーを下流に持つ番号のつながりを外し、「上流に無い」の承認(承認した時点の指紋と一緒に)を足す
 export function makeLedger(docsDir, ledgerDir, opts = {}) {
   const config = makeConfig(docsDir);
   const r = extractEntries(config);
@@ -87,7 +87,7 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
   };
   fs.mkdirSync(ledgerDir, { recursive: true });
   const put = (name, v) => fs.writeFileSync(path.join(ledgerDir, name), JSON.stringify(v, null, 2) + '\n');
-  put('台帳.json', ledger);
+  put('記載の一覧.json', ledger);
   put('つながり.json', { 版: '1', つながり: links, 下流に無いと承認したもの: noDown, 上流に無いと承認したもの: noUp });
   put('承認の記録.json', { 版: '1', 承認: approvals });
   put('文書の読み方の設定.json', config);
@@ -104,11 +104,11 @@ export const mkTmp = (name) => fs.mkdtempSync(path.join(process.env.TMPDIR || os
 export const runNode = (script, args, opts = {}) => spawnSync(process.execPath, [path.join(SCRIPTS, script), ...args], { encoding: 'utf8', ...opts });
 export const rewrite = (p, fn) => fs.writeFileSync(p, fn(fs.readFileSync(p, 'utf8')));
 
-// 一時フォルダに、設計の文書の写しと台帳を作る。台帳を作ったあとで、文書を mutateDocs で直し、台帳の JSON を mutateLedger で直す
+// 一時フォルダに、設計の文書の写しと仕様のトレーサビリティを作る。仕様のトレーサビリティを作ったあとで、文書を mutateDocs で直し、仕様のトレーサビリティの JSON を mutateLedger で直す
 export function prepare(tmp, { mutateDocs, mutateLedger, ledgerOpts } = {}) {
   const docs = path.join(tmp, '設計の文書');
   fs.cpSync(SAMPLE_DOCS, docs, { recursive: true });
-  const ledger = path.join(tmp, '台帳', '2026-12-18-100000');
+  const ledger = path.join(tmp, '仕様のトレーサビリティ', '2026-12-18-100000');
   makeLedger(docs, ledger, ledgerOpts);
   if (mutateLedger) mutateLedger(ledger);
   if (mutateDocs) mutateDocs(docs);
@@ -117,7 +117,7 @@ export function prepare(tmp, { mutateDocs, mutateLedger, ledgerOpts } = {}) {
   return { docs, ledger, q };
 }
 
-// 台帳の読み直しと突き合わせを流し、検査の素の JSON を返す。流したスクリプトが失敗したときは、標準エラーを持つ Error を投げる
+// 仕様のトレーサビリティの読み直しと突き合わせを流し、検査の素の JSON を返す。流したスクリプトが失敗したときは、標準エラーを持つ Error を投げる
 export function inspect(tmp, opts) {
   const p = prepare(tmp, opts);
   for (const [s, a] of [['read-current-entries.mjs', [p.ledger, p.q]], ['check-layers.mjs', [p.ledger, p.q]]]) {
@@ -127,7 +127,7 @@ export function inspect(tmp, opts) {
   return { ...p, raw: JSON.parse(fs.readFileSync(path.join(p.q, '検査の素.json'), 'utf8')) };
 }
 
-// prepare で作った台帳を、手で直したあとに、読み直しと突き合わせを流し、検査の素の JSON を返す
+// prepare で作った仕様のトレーサビリティを、手で直したあとに、読み直しと突き合わせを流し、検査の素の JSON を返す
 export function recheck(tmp, p) {
   for (const [s, a] of [['read-current-entries.mjs', [p.ledger, p.q]], ['check-layers.mjs', [p.ledger, p.q]]]) {
     const r = runNode(s, a, { cwd: tmp });
@@ -136,11 +136,11 @@ export function recheck(tmp, p) {
   return JSON.parse(fs.readFileSync(path.join(p.q, '検査の素.json'), 'utf8'));
 }
 
-// 台帳を作り直したときと同じ形に、台帳.json の記載を、今の文書から切り出した記載に置き換える。つながりと承認の記録は、前のまま(承認し直すまで、前の指紋を持つ)
+// 仕様のトレーサビリティを作り直したときと同じ形に、記載の一覧.json の記載を、今の文書から切り出した記載に置き換える。つながりと承認の記録は、前のまま(承認し直すまで、前の指紋を持つ)
 export function regenerateLedgerEntries(p) {
   const config = JSON.parse(fs.readFileSync(path.join(p.ledger, '文書の読み方の設定.json'), 'utf8'));
   const r = extractEntries(config);
-  const file = path.join(p.ledger, '台帳.json');
+  const file = path.join(p.ledger, '記載の一覧.json');
   const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
   ledger.記載 = r.記載.map((e) => ({ ...e, 前の回と比べた状態: '新しく出た' }));
   fs.writeFileSync(file, JSON.stringify(ledger, null, 2) + '\n');

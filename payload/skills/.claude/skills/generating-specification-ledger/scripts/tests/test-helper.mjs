@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: スクリプトのテストが使う部品。見本の貸出業務の文書を一時フォルダに写し、このスキルのスクリプトを順に流して台帳を作る
+// 目的: スクリプトのテストが使う部品。見本の貸出業務の文書を一時フォルダに写し、このスキルのスクリプトを順に流して仕様のトレーサビリティを作る
 // 引数: なし(import して使う)
 // 読むもの: tests/loan-sample/、tests/make-sample-input/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(呼んだテストが消す)
@@ -22,7 +22,7 @@ export function mkWork() {
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'ledger-test-'));
   const base = path.join(root, 'docs');
   fs.cpSync(path.join(HERE, 'loan-sample'), base, { recursive: true });
-  const out = path.join(root, '台帳');
+  const out = path.join(root, '仕様のトレーサビリティ');
   return { root, base, out, tmp: null, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -47,7 +47,7 @@ export function plan(w, fixed = true) {
   }
 }
 
-// 候補を集め、答えの文を書き、結果を作り、台帳を書く(step 5-4 から 7-1 まで)。answer が null のときは、聞かない
+// 候補を集め、答えの文を書き、結果を作り、仕様のトレーサビリティを書く(step 5-4 から 7-1 まで)。answer が null のときは、聞かない
 export function secondHalf(w, prevDir, stamp, answer = 'すべて承認') {
   must(sh('collect-proposals.mjs', [w.tmp]), 'collect-proposals');
   const ask = sh('decide-ask-mode.mjs', [w.tmp]);
@@ -56,7 +56,7 @@ export function secondHalf(w, prevDir, stamp, answer = 'すべて承認') {
     must(sh('make-approvals.mjs', [w.tmp, '名乗りなし', '--日', '2026-12-18']), 'make-approvals');
   }
   const r = must(sh('write-ledger.mjs', [w.tmp, w.out, prevDir, '--日時', stamp]), 'write-ledger');
-  return JSON.parse(r.stdout).台帳のフォルダ;
+  return JSON.parse(r.stdout).仕様のトレーサビリティのフォルダ;
 }
 
 export function build(w, prevDir, stamp, answer, fixed = true) {

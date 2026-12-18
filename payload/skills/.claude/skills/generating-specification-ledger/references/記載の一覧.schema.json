@@ -1,5 +1,5 @@
 {
-  "title": "台帳.json の形",
+  "title": "記載の一覧.json の形",
   "description": "工程ごとの文書から切り出した記載の一覧。中身の文は、この JSON の 1 か所にだけ持ち、ほかの JSON からはキーで指す。",
   "type": "object",
   "additionalProperties": false,

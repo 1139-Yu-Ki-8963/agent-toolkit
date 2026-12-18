@@ -17,9 +17,9 @@ test('make-sample', { skip: AJV_SKIP }, () => {
   try {
     must(sh('make-sample.mjs', [path.join(root, 'a')]));
     must(sh('make-sample.mjs', [path.join(root, 'b')]));
-    assert.deepEqual(fs.readdirSync(path.join(root, 'a')).sort(), ['台帳の報告.html', '台帳を作りました.txt']);
+    assert.deepEqual(fs.readdirSync(path.join(root, 'a')).sort(), ['仕様のトレーサビリティの報告.html', '仕様のトレーサビリティを作りました.txt']);
     for (const f of fs.readdirSync(path.join(root, 'a'))) assert.equal(fs.readFileSync(path.join(root, 'a', f), 'utf8'), fs.readFileSync(path.join(root, 'b', f), 'utf8'), `${f} は同じ`);
-    assert.ok(fs.readFileSync(path.join(root, 'a', '台帳を作りました.txt'), 'utf8').startsWith('**台帳を作りました**'));
+    assert.ok(fs.readFileSync(path.join(root, 'a', '仕様のトレーサビリティを作りました.txt'), 'utf8').startsWith('**仕様のトレーサビリティを作りました**'));
     assert.equal(sh('make-sample.mjs').status, 2);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

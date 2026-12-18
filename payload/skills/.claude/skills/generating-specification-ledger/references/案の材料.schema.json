@@ -1,6 +1,6 @@
 {
   "title": "案の材料.json の形",
-  "description": "1 組の上流の記載(対象)と、つながりの先になり得る下流の記載。記載の文は持たず、台帳の下書き.json の 1 か所にだけ持つ。",
+  "description": "1 組の上流の記載(対象)と、つながりの先になり得る下流の記載。記載の文は持たず、記載の一覧の下書き.json の 1 か所にだけ持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [

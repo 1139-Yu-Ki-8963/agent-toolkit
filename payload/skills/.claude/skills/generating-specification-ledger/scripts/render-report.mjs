@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 台帳の報告 HTML の文字列を作る部品(記載の件数、つながりの件数と出どころ、今回承認したもの、承認を待っているもの、読めなかった資料)。外のファイルを読まない 1 つの HTML にする
+// 目的: 仕様のトレーサビリティの報告 HTML の文字列を作る部品(記載の件数、つながりの件数と出どころ、今回承認したもの、承認を待っているもの、読めなかった資料)。外のファイルを読まない 1 つの HTML にする
 // 引数: なし(import して renderReport() を呼ぶ)
 // 読むもの: ../assets/skill-output.css
 // 書くもの: なし
@@ -28,7 +28,7 @@ export function renderReport({ ledger, links, approvals, newApprovals, waiting }
   // 文書に番号がある記載は、中身の先頭が番号なので、キーを重ねて出さない。番号のない記載は、キーと中身を出す
   const short = (k) => { const e = byKey.get(k); return !e ? k : e.文書の番号 ? e.中身 : `${k} ${e.中身}`; };
   return `<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>仕様の台帳の報告</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>仕様のトレーサビリティの報告</title>
 <style>
 ${css}
 body { margin: 0; background: var(--so-bg); color: var(--so-fg); font-family: var(--so-font); font-size: var(--so-text-body); line-height: var(--so-leading-body); }
@@ -37,7 +37,7 @@ h1 { font-size: var(--so-text-h1); } h2 { font-size: var(--so-text-h2); margin-t
 table { border-collapse: collapse; width: 100%; background: var(--so-surface); } th, td { border: 1px solid var(--so-line); padding: var(--so-space-xs) var(--so-space-sm); text-align: left; vertical-align: top; } th { background: var(--so-th); }
 .sum { display: flex; gap: var(--so-space-md); flex-wrap: wrap; } .sum div { background: var(--so-accent-soft); border-radius: var(--so-radius-md); padding: var(--so-space-sm) var(--so-space-lg); } .sum b { font-size: var(--so-text-h2); display: block; }
 </style></head><body><main>
-<h1>仕様の台帳の報告</h1>
+<h1>仕様のトレーサビリティの報告</h1>
 <p>作った日時: ${esc(ledger.作った日時)}。基準のフォルダ: ${esc(ledger.基準のフォルダ)}</p>
 <div class="sum"><div><b>${ledger.記載.length}</b>記載</div><div><b>${links.つながり.length}</b>つながり</div><div><b>${human.length}</b>今回承認したもの</div><div><b>${unlinked.length + waiting.length}</b>承認を待っているもの</div></div>
 <h2>記載の件数</h2>

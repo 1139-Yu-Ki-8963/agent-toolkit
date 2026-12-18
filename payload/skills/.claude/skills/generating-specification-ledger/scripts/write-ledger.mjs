@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 台帳の下書きとつながりの下書きに、人の承認の結果(つながりの案、下流に無い、上流に無い、変わったかもしれない組の引き継ぎ、使えなくなったつながりの再承認、番号でつないだつながりの「中身が変わった」の再承認)を足し、番号でつないだつながりのうち承認の行がないものには人に聞かずに承認の行を足し、前の承認の記録の後ろに追記して、出力先の新しい日時のフォルダに台帳、つながり、承認の記録、文書の読み方の設定、台帳の報告 HTML を直接書く。前の回のフォルダは書き換えない
+// 目的: 仕様のトレーサビリティの下書きとつながりの下書きに、人の承認の結果(つながりの案、下流に無い、上流に無い、変わったかもしれない組の引き継ぎ、使えなくなったつながりの再承認、番号でつないだつながりの「中身が変わった」の再承認)を足し、番号でつないだつながりのうち承認の行がないものには人に聞かずに承認の行を足し、前の承認の記録の後ろに追記して、出力先の新しい日時のフォルダに記載の一覧、つながり、承認の記録、文書の読み方の設定、仕様のトレーサビリティの報告 HTML を直接書く。前の回のフォルダは書き換えない
 // 引数: "<一時フォルダ>" "<出力先のフォルダ>" "<前のフォルダ または なし>" [--日時 <YYYY-MM-DD-HHMMSS>]
-// 読むもの: <一時フォルダ>/ の 台帳の下書き.json、つながりの下書き.json、文書の読み方の設定.json、承認の候補.json(あるとき)、承認の結果.json(あるとき)、<前のフォルダ>/ の 4 つの JSON
-// 書くもの: <出力先のフォルダ>/<日時>/ の 台帳.json、つながり.json、承認の記録.json、文書の読み方の設定.json、台帳の報告.html(標準出力に書いたフォルダの JSON)
+// 読むもの: <一時フォルダ>/ の 記載の一覧の下書き.json、つながりの下書き.json、文書の読み方の設定.json、承認の候補.json(あるとき)、承認の結果.json(あるとき)、<前のフォルダ>/ の 4 つの JSON
+// 書くもの: <出力先のフォルダ>/<日時>/ の 記載の一覧.json、つながり.json、承認の記録.json、文書の読み方の設定.json、仕様のトレーサビリティの報告.html(標準出力に書いたフォルダの JSON)
 // 終了コード: 0 は書いた。1 は入力の JSON が形に外れる。2 は引数の誤り。3 は書く先の日時のフォルダが既にある
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,8 +16,8 @@ const pos = [];
 for (let i = 0; i < args.length; i++) { if (args[i] === '--日時') { stamp = args[++i] ?? ''; if (!/^\d{4}-\d{2}-\d{2}-\d{6}$/.test(stamp)) fail('--日時 の値が YYYY-MM-DD-HHMMSS でない', '--日時 2026-12-18-100000 の形で渡す', 2); } else pos.push(args[i]); }
 if (pos.length !== 3) fail('引数が合わない', 'node "<SKILL.md があるフォルダ>/scripts/write-ledger.mjs" "<一時フォルダ>" "<出力先のフォルダ>" "<前のフォルダ>" の形で実行する', 2);
 const [tmp, outDir, prevDir] = pos;
-for (const [s, f] of [['台帳', '台帳の下書き.json'], ['つながり', 'つながりの下書き.json'], ['文書の読み方の設定', '文書の読み方の設定.json']]) checkShape(s, path.join(tmp, f));
-const ledger = readJson(path.join(tmp, '台帳の下書き.json'));
+for (const [s, f] of [['記載の一覧', '記載の一覧の下書き.json'], ['つながり', 'つながりの下書き.json'], ['文書の読み方の設定', '文書の読み方の設定.json']]) checkShape(s, path.join(tmp, f));
+const ledger = readJson(path.join(tmp, '記載の一覧の下書き.json'));
 const draft = readJson(path.join(tmp, 'つながりの下書き.json'));
 const config = readJson(path.join(tmp, '文書の読み方の設定.json'));
 const prev = loadPrevious(prevDir);
@@ -95,10 +95,10 @@ const finalLinks = renumber({ 版: '1', つながり: [...links.values()], 下�
 const finalApprovals = { 版: '1', 承認: approvals };
 const dest = path.join(outDir, stamp);
 if (fs.existsSync(dest)) fail(`書く先 ${dest} が既にある`, '前の回のフォルダは書き換えないので、日時が違うフォルダになってから、もう一度実行する', 3);
-writeJson(path.join(dest, '台帳.json'), ledger);
+writeJson(path.join(dest, '記載の一覧.json'), ledger);
 writeJson(path.join(dest, 'つながり.json'), finalLinks);
 writeJson(path.join(dest, '承認の記録.json'), finalApprovals);
 writeJson(path.join(dest, '文書の読み方の設定.json'), config);
-fs.writeFileSync(path.join(dest, '台帳の報告.html'), renderReport({ ledger, links: finalLinks, approvals: finalApprovals, newApprovals, waiting }));
-for (const [s, f] of [['台帳', '台帳.json'], ['つながり', 'つながり.json'], ['承認の記録', '承認の記録.json'], ['文書の読み方の設定', '文書の読み方の設定.json']]) checkShape(s, path.join(dest, f));
-console.log(JSON.stringify({ 台帳のフォルダ: dest, 記載の件数: ledger.記載.length, つながりの件数: finalLinks.つながり.length, 今回の承認の件数: newApprovals.filter((a) => a.出どころ !== '番号').length, 承認を待っているものの件数: waitingUpstream(ledger.記載, finalLinks.つながり, finalLinks.下流に無いと承認したもの).length + waiting.length }));
+fs.writeFileSync(path.join(dest, '仕様のトレーサビリティの報告.html'), renderReport({ ledger, links: finalLinks, approvals: finalApprovals, newApprovals, waiting }));
+for (const [s, f] of [['記載の一覧', '記載の一覧.json'], ['つながり', 'つながり.json'], ['承認の記録', '承認の記録.json'], ['文書の読み方の設定', '文書の読み方の設定.json']]) checkShape(s, path.join(dest, f));
+console.log(JSON.stringify({ 仕様のトレーサビリティのフォルダ: dest, 記載の件数: ledger.記載.length, つながりの件数: finalLinks.つながり.length, 今回の承認の件数: newApprovals.filter((a) => a.出どころ !== '番号').length, 承認を待っているものの件数: waitingUpstream(ledger.記載, finalLinks.つながり, finalLinks.下流に無いと承認したもの).length + waiting.length }));

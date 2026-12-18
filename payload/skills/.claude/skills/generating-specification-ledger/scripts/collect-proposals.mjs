@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 組ごとのつながりの案と、変わったかもしれない組と、使えなくなったつながり(番号でつないだつながりは「中身が変わった」)と、上流に無いかを聞く記載を集め、人に承認してもらう候補を番号付きで 1 つの JSON にまとめる。案が「人が決める」の上流の記載は、下流に無いかを人に聞く候補にする。候補は、記載の文を持たず、キーと指紋と根拠だけを持つ
 // 引数: "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/台帳の下書き.json、つながりの下書き.json、使えなくなった承認の一覧.json、案-<組の番号>.json(案の材料-<組の番号>.json がある組)
+// 読むもの: <一時フォルダ>/記載の一覧の下書き.json、つながりの下書き.json、使えなくなった承認の一覧.json、案-<組の番号>.json(案の材料-<組の番号>.json がある組)
 // 書くもの: <一時フォルダ>/承認の候補.json(標準出力に候補の件数と人が決めるの件数の JSON)
 // 終了コード: 0 は書いた。1 は入力の JSON が形に外れるか、組の案がない。2 は引数の誤り
 import fs from 'node:fs';
@@ -10,11 +10,11 @@ import { LAYERS, candidateId, checkShape, fail, readJson, writeJson } from './le
 
 if (process.argv.length !== 3) fail('引数が 1 つでない', 'node "<SKILL.md があるフォルダ>/scripts/collect-proposals.mjs" "<一時フォルダ>" の形で実行する', 2);
 const tmp = process.argv[2];
-checkShape('台帳', path.join(tmp, '台帳の下書き.json'));
+checkShape('記載の一覧', path.join(tmp, '記載の一覧の下書き.json'));
 checkShape('使えなくなった承認の一覧', path.join(tmp, '使えなくなった承認の一覧.json'));
 checkShape('つながり', path.join(tmp, 'つながりの下書き.json'));
 const draft = readJson(path.join(tmp, 'つながりの下書き.json'));
-const ledger = readJson(path.join(tmp, '台帳の下書き.json'));
+const ledger = readJson(path.join(tmp, '記載の一覧の下書き.json'));
 const stale = readJson(path.join(tmp, '使えなくなった承認の一覧.json')).使えなくなった;
 const cur = new Map(ledger.記載.map((e) => [e.キー, e]));
 // 空白の連続を 1 つにして、根拠を 1 行にする

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-written.mjs が、書いた台帳のフォルダを通し、ファイルがないとき、承認の行がないとき、設計の文書が書き換わったとき、承認の記録の前の行が違うときに終了コード 1 にするかを確かめる
+// 目的: check-written.mjs が、書いた仕様のトレーサビリティのフォルダを通し、ファイルがないとき、承認の行がないとき、設計の文書が書き換わったとき、承認の記録の前の行が違うときに終了コード 1 にするかを確かめる
 // 引数: なし
 // 読むもの: tests/loan-sample/、tests/make-sample-input/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -23,7 +23,7 @@ test('check-written', { skip: AJV_SKIP }, () => {
     fs.writeFileSync(f, orig);
     fs.appendFileSync(path.join(w.base, '要件/貸出業務.md'), '\n追記\n');
     assert.equal(sh('check-written.mjs', [w.tmp, d1, 'なし']).status, 1, '設計の文書が書き換わった');
-    fs.rmSync(path.join(d1, '台帳の報告.html'));
+    fs.rmSync(path.join(d1, '仕様のトレーサビリティの報告.html'));
     assert.equal(sh('check-written.mjs', [w.tmp, d1, 'なし']).status, 1, 'ファイルがない');
     assert.equal(sh('check-written.mjs').status, 2);
   } finally { w.cleanup(); }

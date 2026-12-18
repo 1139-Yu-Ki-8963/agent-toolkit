@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 台帳、つながり、承認の記録、今の記載をメモリの上の DB に読み込み、固定の SQL で、孤立、下流に無い、上流に無い、ずれ、変わったかもしれない、変わったかもしれない見出し、影響の範囲、工程の間のつながりの表、台帳との違いを出す。仕様でない記載は、下流に無いと上流に無いから外す。番号の無い記載の組と見出しは、pair-changed.mjs が決め、組の古いキーと見出しの古いキーを指すつながりは、孤立に出さず、組と見出しの新しいキーは、下流に無いと上流に無いから外す。AI の判断を使わない
-// 引数: "<台帳のフォルダ>" "<一時フォルダのパス>"
-// 読むもの: 台帳のフォルダの 台帳.json、つながり.json、承認の記録.json と、<一時フォルダのパス>/今の記載.json
+// 目的: 記載の一覧、つながり、承認の記録、今の記載をメモリの上の DB に読み込み、固定の SQL で、孤立、下流に無い、上流に無い、ずれ、変わったかもしれない、変わったかもしれない見出し、影響の範囲、工程の間のつながりの表、仕様のトレーサビリティとの違いを出す。仕様でない記載は、下流に無いと上流に無いから外す。番号の無い記載の組と見出しは、pair-changed.mjs が決め、組の古いキーと見出しの古いキーを指すつながりは、孤立に出さず、組と見出しの新しいキーは、下流に無いと上流に無いから外す。AI の判断を使わない
+// 引数: "<仕様のトレーサビリティのフォルダ>" "<一時フォルダのパス>"
+// 読むもの: 仕様のトレーサビリティのフォルダの 記載の一覧.json、つながり.json、承認の記録.json と、<一時フォルダのパス>/今の記載.json
 // 書くもの: <一時フォルダのパス>/検査の素.json(DB のファイルは作らない)
 // 終了コード: 0 は書いた(指摘があっても 0)。1 は書いた JSON が形に合わない。2 は引数の誤りか、node:sqlite を使えない版の node
 import crypto from 'node:crypto';
@@ -12,17 +12,17 @@ import { pairChanged } from './pair-changed.mjs';
 import { fail, readJson, shapeCheck, KINDS, LAYERS } from './ledger-common.mjs';
 
 const [ledgerDir, tmp] = process.argv.slice(2);
-if (process.argv.length !== 4 || !ledgerDir || !tmp) fail('引数が足りない', 'node scripts/check-layers.mjs "<台帳のフォルダ>" "<一時フォルダのパス>" の形で実行する', 2);
-const ledger = readJson(path.join(ledgerDir, '台帳.json'));
+if (process.argv.length !== 4 || !ledgerDir || !tmp) fail('引数が足りない', 'node scripts/check-layers.mjs "<仕様のトレーサビリティのフォルダ>" "<一時フォルダのパス>" の形で実行する', 2);
+const ledger = readJson(path.join(ledgerDir, '記載の一覧.json'));
 const links = readJson(path.join(ledgerDir, 'つながり.json'));
 const approvals = readJson(path.join(ledgerDir, '承認の記録.json'));
 const current = readJson(path.join(tmp, '今の記載.json'));
 const nowMap = new Map(current.記載.map((e) => [e.キー, e]));
 const oldMap = new Map(ledger.記載.map((e) => [e.キー, e]));
-// 番号の無い記載の組と見出しは、台帳にあって今は無い記載と、今あって台帳に無い記載から、共通の部品が決める
+// 番号の無い記載の組と見出しは、仕様のトレーサビリティにあって今は無い記載と、今あって仕様のトレーサビリティに無い記載から、共通の部品が決める
 const changed = pairChanged(ledger.記載.filter((e) => !nowMap.has(e.キー)), current.記載.filter((e) => !oldMap.has(e.キー)));
 
-// 孤立、下流に無い、上流に無い、ずれ、変わったかもしれない、影響の範囲、つながりの表、台帳との違いの SQL。どれも固定の完全な文で、文字列の差し込みで組み立てない。
+// 孤立、下流に無い、上流に無い、ずれ、変わったかもしれない、影響の範囲、つながりの表、仕様のトレーサビリティとの違いの SQL。どれも固定の完全な文で、文字列の差し込みで組み立てない。
 // 承認した下流なしと上流なしが使える条件は、承認した行の指紋が今の指紋と同じで、承認の記録に同じ指紋の行があること。ずれは、つながりが持つ指紋(承認した時点の指紋)と今の指紋が違うか、承認の記録に両端の指紋の行がないこと
 const SQL = {
   孤立: `SELECT l.up_key, l.down_key, CASE WHEN u.key IS NULL AND l.up_key NOT IN (SELECT old_key FROM changed_pairs UNION SELECT key FROM changed_head_keys WHERE side = 'old') THEN 'up' ELSE 'down' END AS lost
@@ -68,7 +68,7 @@ const SQL = {
 };
 
 const db = openLedgerDb({
-  台帳の記載: ledger.記載,
+  仕様のトレーサビリティの記載: ledger.記載,
   今の記載: current.記載,
   つながり: links.つながり,
   承認: approvals.承認,
@@ -78,7 +78,7 @@ const db = openLedgerDb({
   変わったかもしれない見出し: changed.見出し,
 });
 const all = (name) => db.prepare(SQL[name]).all();
-// 今の文書にあるキーは今の記載から、ないキーは台帳の記載から、文書と行と中身を取る
+// 今の文書にあるキーは今の記載から、ないキーは仕様のトレーサビリティの記載から、文書と行と中身を取る
 const at = (key) => nowMap.get(key) ?? oldMap.get(key);
 const summary = (key) => { const e = at(key); return { キー: key, 工程: e.工程, 文書: e.文書, 行: e.行 }; };
 const finding = (種類, key, other) => { const e = at(key); return { 種類, 工程: e.工程, キー: key, 相手のキー: other, 文書: e.文書, 行: e.行 }; };
@@ -126,14 +126,14 @@ const reach = new Map();
 for (const r of all('影響の範囲')) { if (!reach.has(r.src)) reach.set(r.src, []); if (r.key && !reach.get(r.src).includes(r.key)) reach.get(r.src).push(r.key); }
 const out = {
   版: '1',
-  台帳のフォルダ: ledgerDir,
+  仕様のトレーサビリティのフォルダ: ledgerDir,
   件数: Object.fromEntries(KINDS.map((k) => [k, count(k)])),
   指摘: 指摘.map((f) => ({ 識別: f.識別, 番号: f.番号, 種類: f.種類, 工程: f.工程, キー: f.キー, 相手のキー: f.相手のキー, 文書: f.文書, 行: f.行, ...(f.種類 === '変わったかもしれない' ? { つながっていた相手のキー: f.つながっていた相手のキー } : {}), ...(f.種類 === '変わったかもしれない見出し' ? { 見出しの道筋: f.見出しの道筋, 古いキー: f.古いキー, 新しいキー: f.新しいキー, つながっていた相手のキー: f.つながっていた相手のキー } : {}) })),
   工程の間のつながりの表: 表,
   影響の範囲: [...reach.entries()].map(([k, v], i) => ({ 識別: idOf('影響の範囲', k), 番号: `I${String(i + 1).padStart(3, '0')}`, もとのキー: k, 工程: at(k).工程, 下流のキー: v })),
   承認済みの下流なし: all('承認済みの下流なし').map((r) => r.key),
   承認済みの上流なし: all('承認済みの上流なし').map((r) => r.key),
-  台帳との違い: { 新しく出た: all('新しく出た').map((r) => summary(r.key)), なくなった: all('なくなった').map((r) => summary(r.key)), 変わった: all('変わった').map((r) => summary(r.key)) },
+  仕様のトレーサビリティとの違い: { 新しく出た: all('新しく出た').map((r) => summary(r.key)), なくなった: all('なくなった').map((r) => summary(r.key)), 変わった: all('変わった').map((r) => summary(r.key)) },
   読めなかった資料: current.読めなかった資料,
   消えた文書: current.消えた文書,
 };

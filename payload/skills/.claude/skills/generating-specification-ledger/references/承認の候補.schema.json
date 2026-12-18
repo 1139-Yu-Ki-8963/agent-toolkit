@@ -1,6 +1,6 @@
 {
   "title": "承認の候補.json の形",
-  "description": "人に承認してもらう候補の一覧。番号は 1 から空きなく並ぶ。記載の文は持たず、台帳の下書き.json の 1 か所にだけ持つ。",
+  "description": "人に承認してもらう候補の一覧。番号は 1 から空きなく並ぶ。記載の文は持たず、記載の一覧の下書き.json の 1 か所にだけ持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [

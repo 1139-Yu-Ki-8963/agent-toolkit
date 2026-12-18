@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 台帳が持つ文書の読み方の設定で、今の文書を読み直して記載の一覧にし、消えた文書を一覧にし、検査の前の入力(設計の文書と台帳のフォルダのファイル)のハッシュを残す。文書が消えていても止まらず、消えた文書の記載は今の記載に入らない
-// 引数: "<台帳のフォルダ>" "<一時フォルダのパス>"
-// 読むもの: 台帳のフォルダの 文書の読み方の設定.json と、設定が指す設計の文書、台帳のフォルダの JSON と HTML
+// 目的: 仕様のトレーサビリティが持つ文書の読み方の設定で、今の文書を読み直して記載の一覧にし、消えた文書を一覧にし、検査の前の入力(設計の文書と仕様のトレーサビリティのフォルダのファイル)のハッシュを残す。文書が消えていても止まらず、消えた文書の記載は今の記載に入らない
+// 引数: "<仕様のトレーサビリティのフォルダ>" "<一時フォルダのパス>"
+// 読むもの: 仕様のトレーサビリティのフォルダの 文書の読み方の設定.json と、設定が指す設計の文書、仕様のトレーサビリティのフォルダの JSON と HTML
 // 書くもの: <一時フォルダのパス>/今の記載.json(読み方の設定.json の写しの一時の設定は、メモリの上だけに持つ)
 // 終了コード: 0 は書いた。1 は基準のフォルダがないか、書いた JSON が形に合わない。2 は引数の誤り
 import fs from 'node:fs';
@@ -10,11 +10,11 @@ import { extractEntries } from './extract-entries.mjs';
 import { fail, readJson, shapeCheck, sha256File, listFiles } from './ledger-common.mjs';
 
 const [ledgerDir, tmp] = process.argv.slice(2);
-if (process.argv.length !== 4 || !ledgerDir || !tmp) fail('引数が足りない', 'node scripts/read-current-entries.mjs "<台帳のフォルダ>" "<一時フォルダのパス>" の形で実行する', 2);
+if (process.argv.length !== 4 || !ledgerDir || !tmp) fail('引数が足りない', 'node scripts/read-current-entries.mjs "<仕様のトレーサビリティのフォルダ>" "<一時フォルダのパス>" の形で実行する', 2);
 const config = readJson(path.join(ledgerDir, '文書の読み方の設定.json'));
 const base = path.resolve(config.基準のフォルダ);
 if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) {
-  fail(`設定の基準のフォルダ ${base} がない`, '文書のフォルダを元の場所に戻すか、台帳を作るスキル generating-specification-ledger で台帳を作り直してから、もう一度実行する');
+  fail(`設定の基準のフォルダ ${base} がない`, '文書のフォルダを元の場所に戻すか、仕様のトレーサビリティを作るスキル generating-specification-ledger で仕様のトレーサビリティを作り直してから、もう一度実行する');
 }
 const gone = [];
 const places = [];

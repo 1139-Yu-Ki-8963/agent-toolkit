@@ -1,6 +1,6 @@
 {
   "title": "今の記載.json の形",
-  "description": "台帳が持つ文書の読み方で今の文書を読み直した記載の一覧と、検査の前に持った入力のハッシュ。",
+  "description": "仕様のトレーサビリティが持つ文書の読み方で今の文書を読み直した記載の一覧と、検査の前に持った入力のハッシュ。",
   "type": "object",
   "additionalProperties": false,
   "required": [

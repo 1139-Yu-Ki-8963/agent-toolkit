@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-current-entries.mjs が、台帳の設定で今の文書を記載に読み直し、消えた文書で止まらず消えた文書として一覧にし、読めない資料を一覧にし、入力のハッシュを残し、基準のフォルダがないときに 1 で止まるかを確かめる
+// 目的: read-current-entries.mjs が、仕様のトレーサビリティの設定で今の文書を記載に読み直し、消えた文書で止まらず消えた文書として一覧にし、読めない資料を一覧にし、入力のハッシュを残し、基準のフォルダがないときに 1 で止まるかを確かめる
 // 引数: なし
 // 読むもの: tests/loan-sample/ の文書
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -22,7 +22,7 @@ test('read-current-entries.mjs は、記載、読めなかった資料、消え�
     assert.equal(j.記載.filter((e) => e.工程 === '詳細設計').length, 3, '消えた文書の記載は入らない');
     assert.deepEqual(j.読めなかった資料.map((x) => x.パス), ['基本設計/画面一覧.xlsx']);
     assert.deepEqual(j.消えた文書, []);
-    assert.ok(j.入力のハッシュ.some((h) => h.パス.endsWith('台帳.json')), '台帳のフォルダのファイルのハッシュを持つ');
+    assert.ok(j.入力のハッシュ.some((h) => h.パス.endsWith('記載の一覧.json')), '仕様のトレーサビリティのフォルダのファイルのハッシュを持つ');
     assert.ok(j.入力のハッシュ.some((h) => h.パス.endsWith('貸出業務.md')));
     // 設定が文書として指す場所そのものがなくなったときは、消えた文書に入る
     fs.rmSync(path.join(docs, '要件'), { recursive: true });

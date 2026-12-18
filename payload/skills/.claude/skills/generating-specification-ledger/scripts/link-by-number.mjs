@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 下流の記載の文が上流の番号を書いているとき、その番号を持つ上流の記載との間に、出どころ「番号」のつながりを作り、つながりの下書きに書く。上流の記載にない番号の参照は、一覧に出す
 // 引数: "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/台帳の下書き.json、<一時フォルダ>/文書の読み方の設定.json
+// 読むもの: <一時フォルダ>/記載の一覧の下書き.json、<一時フォルダ>/文書の読み方の設定.json
 // 書くもの: <一時フォルダ>/つながりの下書き.json(標準出力に番号のつながりの件数と、参照先がない番号の一覧の JSON)
 // 終了コード: 0 は書いた。1 は入力の JSON が形に外れる。2 は引数の誤り
 import path from 'node:path';
@@ -9,9 +9,9 @@ import { LAYERS, checkShape, fail, linkId, readJson, renumber, writeJson } from 
 
 if (process.argv.length !== 3) fail('引数が 1 つでない', 'node "<SKILL.md があるフォルダ>/scripts/link-by-number.mjs" "<一時フォルダ>" の形で実行する', 2);
 const tmp = process.argv[2];
-checkShape('台帳', path.join(tmp, '台帳の下書き.json'));
+checkShape('記載の一覧', path.join(tmp, '記載の一覧の下書き.json'));
 checkShape('文書の読み方の設定', path.join(tmp, '文書の読み方の設定.json'));
-const ledger = readJson(path.join(tmp, '台帳の下書き.json'));
+const ledger = readJson(path.join(tmp, '記載の一覧の下書き.json'));
 const config = readJson(path.join(tmp, '文書の読み方の設定.json'));
 const links = new Map();
 const missing = [];

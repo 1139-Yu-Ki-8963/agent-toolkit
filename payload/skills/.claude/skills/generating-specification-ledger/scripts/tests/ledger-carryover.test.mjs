@@ -14,7 +14,7 @@ import { INPUT, build, firstHalf, mkWork, must, plan, readJson, secondHalf, sh }
 const edit = (w, rel, from, to) => { const p = path.join(w.base, rel); const s = fs.readFileSync(p, 'utf8'); assert.ok(s.includes(from), `${rel} に ${from} がない`); fs.writeFileSync(p, s.replace(from, to)); };
 const lineOf = (file, text) => fs.readFileSync(file, 'utf8').split('\n').indexOf(text) + 1;
 const linkOf = (dir, up, down) => readJson(path.join(dir, 'つながり.json')).つながり.find((l) => l.上流のキー === up && l.下流のキー === down);
-const entryOf = (dir, key) => readJson(path.join(dir, '台帳.json')).記載.find((e) => e.キー === key);
+const entryOf = (dir, key) => readJson(path.join(dir, '記載の一覧.json')).記載.find((e) => e.キー === key);
 
 test('番号でつないだつながりは、人が承認し直すまで前の指紋のまま残り、承認すると今の指紋と承認の行になる', { skip: AJV_SKIP }, () => {
   const w = mkWork();
@@ -40,7 +40,7 @@ test('番号でつないだつながりは、人が承認し直すまで前の�
     const d2 = secondHalf(w, d1, '2026-12-18-110000', 'すべて今は決めない');
     const l2 = linkOf(d2, 'R-02', 'B-02');
     assert.equal(l2.上流の指紋, before.上流の指紋, '前の指紋のまま');
-    assert.notEqual(entryOf(d2, 'R-02').中身の指紋, l2.上流の指紋, '台帳の記載は今の指紋');
+    assert.notEqual(entryOf(d2, 'R-02').中身の指紋, l2.上流の指紋, '仕様のトレーサビリティの記載は今の指紋');
     assert.equal(readJson(path.join(d2, '承認の記録.json')).承認.length, readJson(path.join(d1, '承認の記録.json')).承認.length);
     must(sh('check-written.mjs', [w.tmp, d2, d1]), 'check-written');
 
@@ -78,9 +78,9 @@ test('仕様でない章の記載は、案の対象、下流の候補、上流�
     fs.writeFileSync(path.join(w.tmp, '文書の読み方の設定.json'), JSON.stringify(cfg));
     must(sh('check-reading-config.mjs', [path.join(w.tmp, '文書の読み方の設定.json')]), 'check-reading-config');
     must(sh('build-entries.mjs', [w.tmp, 'なし']), 'build-entries');
-    const marked = readJson(path.join(w.tmp, '台帳の下書き.json')).記載.filter((e) => e.仕様でない);
+    const marked = readJson(path.join(w.tmp, '記載の一覧の下書き.json')).記載.filter((e) => e.仕様でない);
     assert.deepEqual(marked.map((e) => e.工程).sort(), ['基本設計', '要件'],'印は 2 件(要件と基本設計の改訂履歴の記載)');
-    assert.ok(readJson(path.join(w.tmp, '台帳の下書き.json')).記載.length === 21, '仕様でない記載も台帳に入る');
+    assert.ok(readJson(path.join(w.tmp, '記載の一覧の下書き.json')).記載.length === 21, '仕様でない記載も仕様のトレーサビリティに入る');
     const n = JSON.parse(must(sh('link-by-number.mjs', [w.tmp])).stdout);
     assert.equal(n.番号のつながりの件数, 8, '仕様でない記載が書いた上流の番号は、つながりにしない');
     const t = JSON.parse(must(sh('find-targets.mjs', [w.tmp, 'なし'])).stdout);
@@ -135,7 +135,7 @@ test('変わったかもしれない組は、1 件ずつのときだけ組にな
     edit(w, '要件/貸出業務.md', '再発行を受け付ける', '再発行を受け付ける。手数料は取らない');
     edit(w, '要件/貸出業務.md', '1 年たったら消す', '2 年たったら消す');
     firstHalf(w, d1);
-    const l = readJson(path.join(w.tmp, '台帳の下書き.json'));
+    const l = readJson(path.join(w.tmp, '記載の一覧の下書き.json'));
     assert.equal(l.なくなった記載.length, 2);
     assert.equal(l.記載.filter((e) => e.前の回と比べた状態 === '新しく出た').length, 2);
     assert.deepEqual(l.変わったかもしれない組, [], '同じ見出しの 2 件と 2 件は組にしない');

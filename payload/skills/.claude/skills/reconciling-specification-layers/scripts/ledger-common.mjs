@@ -13,8 +13,8 @@ import { run as runShape } from './check-shape.mjs';
 export const SKILL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const KINDS = ['孤立', '下流に無い', '上流に無い', 'ずれ', '変わったかもしれない', '変わったかもしれない見出し'];
 export const LAYERS = ['要件', '基本設計', '詳細設計'];
-export const LEDGER_FILES = ['台帳.json', 'つながり.json', '承認の記録.json', '文書の読み方の設定.json'];
-// 日時のフォルダの名前(YYYY-MM-DD-HHMMSS の形)。台帳と検査の結果のフォルダを、名前の文字の順で新しい順に並べるために使う
+export const LEDGER_FILES = ['記載の一覧.json', 'つながり.json', '承認の記録.json', '文書の読み方の設定.json'];
+// 日時のフォルダの名前(YYYY-MM-DD-HHMMSS の形)。仕様のトレーサビリティと検査の結果のフォルダを、名前の文字の順で新しい順に並べるために使う
 export const DATED = /^\d{4}-\d{2}-\d{2}-\d{6}$/;
 
 // 理由とユーザーが次にすることを標準エラーに出して、終了コードで終わる

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 前の回の承認のうち両端の指紋が今と同じものをつながりの下書きに引き継ぎ(番号でつないだつながりは、承認した時点の指紋を持ち続け、今と違うものは前の指紋のまま残して一覧に出どころ「番号」で入れる)、使えなくなった承認を一覧にし、メモリの上の DB に今の記載とつながりを読み込んで、下流へのつながりがない上流の記載(つながりの案を決める対象。仕様でない記載を除く)を SQL で出し、20 件ずつの組の材料を書く
 // 引数: "<一時フォルダ>" "<前のフォルダ または なし>"
-// 読むもの: <一時フォルダ>/台帳の下書き.json、<一時フォルダ>/つながりの下書き.json、<前のフォルダ>/ の 台帳.json、つながり.json、承認の記録.json、文書の読み方の設定.json
+// 読むもの: <一時フォルダ>/記載の一覧の下書き.json、<一時フォルダ>/つながりの下書き.json、<前のフォルダ>/ の 記載の一覧.json、つながり.json、承認の記録.json、文書の読み方の設定.json
 // 書くもの: <一時フォルダ>/つながりの下書き.json(引き継いだ分を足す)、<一時フォルダ>/使えなくなった承認の一覧.json、<一時フォルダ>/案の材料-<組の番号>.json(標準出力に組の件数と対象の件数の JSON)
 // 終了コード: 0 は書いた。1 は入力の JSON が形に外れる。2 は引数の誤り
 import path from 'node:path';
@@ -11,9 +11,9 @@ import { openLedgerDb } from './load-ledger-db.mjs';
 const GROUP = 20;
 if (process.argv.length !== 4) fail('引数が 2 つでない', 'node "<SKILL.md があるフォルダ>/scripts/find-targets.mjs" "<一時フォルダ>" "<前のフォルダ>" の形で実行する', 2);
 const [tmp, prevDir] = process.argv.slice(2);
-checkShape('台帳', path.join(tmp, '台帳の下書き.json'));
+checkShape('記載の一覧', path.join(tmp, '記載の一覧の下書き.json'));
 checkShape('つながり', path.join(tmp, 'つながりの下書き.json'));
-const ledger = readJson(path.join(tmp, '台帳の下書き.json'));
+const ledger = readJson(path.join(tmp, '記載の一覧の下書き.json'));
 const draft = readJson(path.join(tmp, 'つながりの下書き.json'));
 const prev = loadPrevious(prevDir);
 const cur = new Map(ledger.記載.map((e) => [e.キー, e]));
@@ -55,7 +55,7 @@ writeJson(path.join(tmp, '使えなくなった承認の一覧.json'), { 版: '1
 checkShape('使えなくなった承認の一覧', path.join(tmp, '使えなくなった承認の一覧.json'));
 // 使えなくなったつながりのうち両端が今もあるものは、再承認の候補として直接聞くので、案の対象から外す
 const asked = new Set(stale.filter((s) => s.種類 === 'つながり' && cur.has(s.上流のキー) && cur.has(s.下流のキー)).map((s) => s.上流のキー));
-const db = openLedgerDb({ 台帳の記載: ledger.記載, 今の記載: ledger.記載, つながり: [...links.values()], 承認: [], 下流に無いと承認したもの: [...noDown.values()] });
+const db = openLedgerDb({ 仕様のトレーサビリティの記載: ledger.記載, 今の記載: ledger.記載, つながり: [...links.values()], 承認: [], 下流に無いと承認したもの: [...noDown.values()] });
 // 固定の SQL: 詳細設計より上の工程で、次の工程の記載へのつながりがなく、承認済みの「下流に無い」でもない記載
 const rows = db.prepare(`SELECT e.key AS key FROM current_entries e
   WHERE e.layer_no < 3
@@ -65,7 +65,7 @@ const rows = db.prepare(`SELECT e.key AS key FROM current_entries e
   ORDER BY e.layer_no, e.key`).all();
 db.close();
 const targets = rows.map((r) => cur.get(r.key)).filter((e) => !asked.has(e.キー));
-// 案の材料は、記載のキーと場所だけを持つ。文は台帳の下書きの 1 か所にだけあり、案を決める実行者がキーで引く
+// 案の材料は、記載のキーと場所だけを持つ。文は仕様のトレーサビリティの下書きの 1 か所にだけあり、案を決める実行者がキーで引く
 const pick = (e) => ({ キー: e.キー, 識別: e.識別, 番号: e.番号, 工程: e.工程, 文書: e.文書, 行: e.行, 見出しの道筋: e.見出しの道筋 });
 const groups = [];
 for (let i = 0; i < targets.length; i += GROUP) groups.push(targets.slice(i, i + GROUP));
