@@ -939,7 +939,7 @@ function goalDetail(di, gi) {
       nm.appendChild(el("small", "t", "使う人の作業" + (st.only ? "・" + st.only : "")));
     } else {
       row.appendChild(el("span", "lg-no", String(++n))); nm.textContent = st.ja;
-      if (ITEM[st.s] && ITEM[st.s].mark === "公式") { nm.appendChild(document.createTextNode(" ")); nm.appendChild(markOf(ITEM[st.s])); }
+      if (ITEM[st.s] && ITEM[st.s].mark) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(markOf(ITEM[st.s])); }
       nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
     }
     row.appendChild(nm); steps.appendChild(row);
@@ -1018,10 +1018,10 @@ function renderGoals(focusT) {
       var row = el("div", "lg-row"), b = el("button", "lg-end"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
       var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
       // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける
-      var off = g.steps.some(function (x) { return !x.human && ITEM[x.s] && ITEM[x.s].mark === "公式"; });
-      b.type = "button"; b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", g.name + (off ? "、公式" : "") + "、" + cnt);
+      var mks = []; g.steps.forEach(function (x) { var it = !x.human && ITEM[x.s]; if (it && it.mark && !mks.some(function (m) { return m.mark === it.mark; })) mks.push(it); });
+      b.type = "button"; b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", g.name + mks.map(function (m) { return "、" + m.mark; }).join("") + "、" + cnt);
       markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line)); row.appendChild(tx);
-      if (off) b.appendChild(el("span", "mk mark-official", "公式"));
+      mks.forEach(function (m) { b.appendChild(markOf(m)); });
       b.appendChild(el("span", "lg-n", cnt));
       b.insertAdjacentHTML("beforeend", CHEV); row.appendChild(b);
       // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開閉しない

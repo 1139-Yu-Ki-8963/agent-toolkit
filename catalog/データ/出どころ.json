@@ -2,7 +2,7 @@
   "note": "物の出どころと、印の字と見せ方の名前と、入手の元の一言。並びの順がページの並びの順になる。",
   "srcs": [
     {"name":"自作","mark":null,"look":null,"line":"payload の配布フォルダのスキルか規約"},
-    {"name":"本体","mark":"本体","look":"mark-builtin","line":"Claude Code に最初から入っている"},
+    {"name":"本体","mark":"公式","look":"mark-official","line":"公式の機能。Claude Code に最初から入っている"},
     {"name":"公式","mark":"公式","look":"mark-official","line":"公式のプラグイン"},
     {"name":"補助","mark":"補助","look":"mark-helper","line":"補助に使える物"}
   ]
