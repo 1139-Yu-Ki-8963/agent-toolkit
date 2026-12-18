@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 台帳の記載、今の記載、つながり、承認の記録、下流に無いと承認したものを、プログラムが動いている間だけあるメモリの上の DB(node に組み込みの node:sqlite)に読み込む。DB をファイルに残さない
+// 目的: 台帳の記載、今の記載、つながり、承認の記録、下流に無いと承認したもの、上流に無いと承認したもの、変わったかもしれない組を、プログラムが動いている間だけあるメモリの上の DB(node に組み込みの node:sqlite)に読み込む。DB をファイルに残さない
 // 引数: "<入力の JSON のパス>"(この部品を直接実行するときだけ。DB に入った行数を標準出力に出す)
-// 読むもの: 入力の JSON(台帳の記載、今の記載、つながり、承認、下流に無いと承認したもの)
+// 読むもの: 入力の JSON(台帳の記載、今の記載、つながり、承認、下流に無いと承認したもの、上流に無いと承認したもの、変わったかもしれない組)
 // 書くもの: なし
 // 終了コード: 0 は読み込めた。2 は node:sqlite を使えない版の node か、引数の誤り、入力を読めない
 import fs from 'node:fs';
@@ -27,16 +27,18 @@ async function importSqlite() {
 const sqlite = await importSqlite();
 
 const TABLES = `
-CREATE TABLE ledger_entries(key TEXT PRIMARY KEY, number TEXT, layer TEXT, layer_no INTEGER, doc TEXT, line INTEGER, heading TEXT, text TEXT, fp TEXT);
-CREATE TABLE current_entries(key TEXT PRIMARY KEY, number TEXT, layer TEXT, layer_no INTEGER, doc TEXT, line INTEGER, heading TEXT, text TEXT, fp TEXT);
+CREATE TABLE ledger_entries(key TEXT PRIMARY KEY, number TEXT, layer TEXT, layer_no INTEGER, doc TEXT, line INTEGER, heading TEXT, text TEXT, fp TEXT, non_spec INTEGER);
+CREATE TABLE current_entries(key TEXT PRIMARY KEY, number TEXT, layer TEXT, layer_no INTEGER, doc TEXT, line INTEGER, heading TEXT, text TEXT, fp TEXT, non_spec INTEGER);
 CREATE TABLE links(id TEXT PRIMARY KEY, up_key TEXT, down_key TEXT, origin TEXT, up_fp TEXT, down_fp TEXT);
 CREATE TABLE approvals(id TEXT PRIMARY KEY, kind TEXT, up_key TEXT, down_key TEXT, up_fp TEXT, down_fp TEXT);
 CREATE TABLE no_downstream(id TEXT PRIMARY KEY, up_key TEXT, up_fp TEXT);
+CREATE TABLE no_upstream(id TEXT PRIMARY KEY, down_key TEXT, down_fp TEXT);
+CREATE TABLE changed_pairs(old_key TEXT, new_key TEXT);
 `;
 
-const entryRow = (e) => [e.キー, e.文書の番号 ?? null, e.工程, LAYER_NO[e.工程], e.文書, e.行, e.見出しの道筋 ?? '', e.中身, e.中身の指紋];
+const entryRow = (e) => [e.キー, e.文書の番号 ?? null, e.工程, LAYER_NO[e.工程], e.文書, e.行, e.見出しの道筋 ?? '', e.中身, e.中身の指紋, e.仕様でない ? 1 : 0];
 
-// 入力: { 台帳の記載, 今の記載, つながり, 承認, 下流に無いと承認したもの }。DB はメモリの上にだけある
+// 入力: { 台帳の記載, 今の記載, つながり, 承認, 下流に無いと承認したもの, 上流に無いと承認したもの, 変わったかもしれない組 }。DB はメモリの上にだけある
 export function openLedgerDb(input) {
   const db = new sqlite.DatabaseSync(':memory:');
   db.exec(TABLES);
@@ -45,12 +47,14 @@ export function openLedgerDb(input) {
     const st = db.prepare(sql);
     for (const r of rows) st.run(...r);
   };
-  const q9 = '(?,?,?,?,?,?,?,?,?)';
-  ins(`INSERT INTO ledger_entries VALUES ${q9}`, (input.台帳の記載 ?? []).map(entryRow));
-  ins(`INSERT INTO current_entries VALUES ${q9}`, (input.今の記載 ?? []).map(entryRow));
+  const q10 = '(?,?,?,?,?,?,?,?,?,?)';
+  ins(`INSERT INTO ledger_entries VALUES ${q10}`, (input.台帳の記載 ?? []).map(entryRow));
+  ins(`INSERT INTO current_entries VALUES ${q10}`, (input.今の記載 ?? []).map(entryRow));
   ins('INSERT INTO links VALUES (?,?,?,?,?,?)', (input.つながり ?? []).map((l) => [l.識別, l.上流のキー, l.下流のキー, l.出どころ, l.上流の指紋, l.下流の指紋]));
   ins('INSERT INTO approvals VALUES (?,?,?,?,?,?)', (input.承認 ?? []).map((a) => [a.識別, a.種類, a.上流のキー, a.下流のキー ?? null, a.上流の指紋, a.下流の指紋 ?? null]));
   ins('INSERT INTO no_downstream VALUES (?,?,?)', (input.下流に無いと承認したもの ?? []).map((n) => [n.識別, n.上流のキー, n.上流の指紋]));
+  ins('INSERT INTO no_upstream VALUES (?,?,?)', (input.上流に無いと承認したもの ?? []).map((n) => [n.識別, n.下流のキー, n.下流の指紋]));
+  ins('INSERT INTO changed_pairs VALUES (?,?)', (input.変わったかもしれない組 ?? []).map((p) => [p.旧キー, p.新キー]));
   return db;
 }
 
@@ -66,7 +70,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const db = openLedgerDb(input);
   const counts = {};
-  const countSql = { ledger_entries: 'SELECT count(*) AS n FROM ledger_entries', current_entries: 'SELECT count(*) AS n FROM current_entries', links: 'SELECT count(*) AS n FROM links', approvals: 'SELECT count(*) AS n FROM approvals', no_downstream: 'SELECT count(*) AS n FROM no_downstream' };
+  const countSql = { ledger_entries: 'SELECT count(*) AS n FROM ledger_entries', current_entries: 'SELECT count(*) AS n FROM current_entries', links: 'SELECT count(*) AS n FROM links', approvals: 'SELECT count(*) AS n FROM approvals', no_downstream: 'SELECT count(*) AS n FROM no_downstream', no_upstream: 'SELECT count(*) AS n FROM no_upstream', changed_pairs: 'SELECT count(*) AS n FROM changed_pairs' };
   for (const [t, sql] of Object.entries(countSql)) counts[t] = db.prepare(sql).get().n;
   console.log(JSON.stringify(counts));
   db.close();

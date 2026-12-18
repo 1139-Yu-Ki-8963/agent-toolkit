@@ -25,8 +25,15 @@ test('collect-proposals', { skip: AJV_SKIP }, () => {
     assert.ok(c.every((x) => !('上流の文' in x) && !('下流の文' in x)), '候補は記載の文を持たない');
     assert.deepEqual(c.map((x) => x.種類).sort(), ['つながりの案', 'つながりの案', 'つながりの案', 'つながりの案', '下流に無いの案', '下流に無いの案']);
     plan(w, false);
-    assert.deepEqual(JSON.parse(must(sh('collect-proposals.mjs', [w.tmp])).stdout), { 候補の件数: 6, 人が決めるの件数: 6 });
-    assert.ok(readJson(path.join(w.tmp, '承認の候補.json')).候補.every((x) => x.種類 === '人が決める' && x.下流のキー === null), '人が決める案は、下流に無いかを聞く候補になる');
+    assert.deepEqual(JSON.parse(must(sh('collect-proposals.mjs', [w.tmp])).stdout), { 候補の件数: 10, 人が決めるの件数: 6 });
+    const all = readJson(path.join(w.tmp, '承認の候補.json')).候補;
+    const human = all.filter((x) => x.種類 === '人が決める');
+    assert.ok(human.length === 6 && human.every((x) => x.下流のキー === null), '人が決める案は、下流に無いかを聞く候補になる');
+    // つながりの案がないとき、番号でつながっていない下流の 4 件は、上流に無いかを聞く候補になる(上流のキーと上流の指紋は null)
+    const noUp = all.filter((x) => x.種類 === '上流に無い');
+    assert.equal(noUp.length, 4);
+    assert.ok(noUp.every((x) => x.上流のキー === null && x.上流の指紋 === null && x.下流のキー && x.下流の指紋), '上流に無いの候補は、記載を下流のキーに置く');
+    assert.ok(noUp.every((x) => x.下流のキー.startsWith('K-')), '番号でつながった記載は聞かない');
     assert.equal(sh('collect-proposals.mjs').status, 2);
   } finally { w.cleanup(); }
 });

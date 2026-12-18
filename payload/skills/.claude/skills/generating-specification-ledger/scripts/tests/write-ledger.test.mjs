@@ -28,7 +28,12 @@ test('1 回目: 番号でつながり、AI の案と人の承認でつながり�
     assert.equal(links.下流に無いと承認したもの.length, 2);
     assert.deepEqual(links.つながり.map((l) => l.番号), links.つながり.map((_, i) => `L${String(i + 1).padStart(3, '0')}`), 'つながりの番号は L001 からの通し番号');
     assert.deepEqual(links.下流に無いと承認したもの.map((n) => n.番号), ['N001', 'N002']);
-    assert.equal(readJson(path.join(dest, '承認の記録.json')).承認.length, 6);
+    assert.deepEqual(links.上流に無いと承認したもの, [], '案の下流になった記載は、上流に無いかを聞かない');
+    const ap = readJson(path.join(dest, '承認の記録.json')).承認;
+    assert.equal(ap.length, 14, '人が承認した 6 件と、番号でつないだ 8 件');
+    assert.equal(ap.filter((a) => a.出どころ === '番号').length, 8);
+    assert.ok(ap.filter((a) => a.出どころ === '番号').every((a) => a.種類 === 'つながり' && a.決めた人 === '番号による自動の承認' && a.決めた日 === '2026-12-18'), '番号のつながりは、人に聞かずに、そのときの両端の指紋と一緒に承認の記録へ追記する');
+    assert.ok(links.つながり.filter((l) => l.出どころ === '番号').every((l) => ap.some((a) => a.種類 === 'つながり' && a.上流のキー === l.上流のキー && a.下流のキー === l.下流のキー && a.上流の指紋 === l.上流の指紋 && a.下流の指紋 === l.下流の指紋)));
     assert.deepEqual(hashDir(w.base), before, '設計の文書を書き換えない');
     must(sh('check-written.mjs', [w.tmp, dest, 'なし']), 'check-written');
     assert.ok(!fs.readdirSync(w.root, { recursive: true }).some((f) => /\.(db|sqlite3?)$/.test(f)), 'DB のファイルが残らない');
@@ -95,7 +100,8 @@ test('番号の無い記載の変更は、変わったかもしれない組と�
     assert.ok(l2.some((l) => l.下流のキー === nw) && l2.some((l) => l.上流のキー === nw), '新しい記載に両側のつながりが付け替わる');
     const ap = readJson(path.join(d2, '承認の記録.json')).承認;
     assert.ok(ap.some((a) => a.種類 === '引き継ぎ'));
-    assert.deepEqual(ap.slice(0, 6), readJson(path.join(d1, '承認の記録.json')).承認, '承認の記録は追記だけ');
+    const before = readJson(path.join(d1, '承認の記録.json')).承認;
+    assert.deepEqual(ap.slice(0, before.length), before, '承認の記録は追記だけ');
     must(sh('check-written.mjs', [w.tmp, d2, d1]), 'check-written');
   } finally { w.cleanup(); }
 });
@@ -118,7 +124,12 @@ test('案が「人が決める」の記載は、人が承認すると「下流�
     const links = readJson(path.join(dest, 'つながり.json'));
     assert.equal(links.つながり.length, 8, '番号のつながりだけ');
     assert.equal(links.下流に無いと承認したもの.length, 6);
-    assert.ok(readJson(path.join(dest, '承認の記録.json')).承認.every((a) => a.種類 === '下流に無い'));
+    assert.equal(links.上流に無いと承認したもの.length, 4, '上流に無いかを聞いた 4 件も承認される');
+    assert.deepEqual(links.上流に無いと承認したもの.map((n) => n.番号), ['U001', 'U002', 'U003', 'U004']);
+    const kinds = readJson(path.join(dest, '承認の記録.json')).承認.map((a) => a.種類);
+    assert.deepEqual([kinds.filter((k) => k === '下流に無い').length, kinds.filter((k) => k === '上流に無い').length, kinds.filter((k) => k === 'つながり').length], [6, 4, 8]);
+    const up = readJson(path.join(dest, '承認の記録.json')).承認.find((a) => a.種類 === '上流に無い');
+    assert.ok(up.上流のキー === null && up.上流の指紋 === null && up.下流のキー && up.下流の指紋, '上流に無いの承認の行は、上流を null にし、下流に記載を置く');
     must(sh('check-written.mjs', [w.tmp, dest, 'なし']), 'check-written');
   } finally { w.cleanup(); }
   const w2 = mkWork();
@@ -126,7 +137,9 @@ test('案が「人が決める」の記載は、人が承認すると「下流�
     firstHalf(w2);
     plan(w2, false);
     const dest = secondHalf(w2, 'なし', '2026-12-18-100000', 'すべて今は決めない');
-    assert.equal(readJson(path.join(dest, '承認の記録.json')).承認.length, 0, '承認しなければ記録しない');
+    const ap = readJson(path.join(dest, '承認の記録.json')).承認;
+    assert.ok(ap.length === 8 && ap.every((a) => a.出どころ === '番号'), '人が承認しなければ、人の承認は記録せず、番号のつながりの承認だけを記録する');
     assert.equal(readJson(path.join(dest, 'つながり.json')).下流に無いと承認したもの.length, 0);
+    assert.equal(readJson(path.join(dest, 'つながり.json')).上流に無いと承認したもの.length, 0);
   } finally { w2.cleanup(); }
 });

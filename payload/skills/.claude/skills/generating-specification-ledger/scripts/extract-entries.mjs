@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: 文書の読み方の設定に従い、工程ごとの文書を読み、記載(表の 1 行、箇条書きの 1 項目、1 段落、コードの囲み 1 つ)に切り、記載ごとにキーと中身の指紋を付けて、記載の一覧を JSON で書く。文字のファイル(.md .markdown .txt)以外は、読めなかった資料に入れる
 // 引数: "<文書の読み方の設定.json>" "<書く先の JSON のパス>"
-// 読むもの: 設定の JSON と、設定の「文書」が指すファイルとフォルダ(設定の「基準のフォルダ」からの相対パス)
-// 書くもの: 引数の「書く先の JSON のパス」(記載、読めなかった資料、番号の重複)
+// 読むもの: 設定の JSON と、設定の「文書」が指すファイルとフォルダ(設定の「基準のフォルダ」からの相対パス)。設定の工程ごとの「仕様でない章の見出し」(見出しの配列。配列でないとき、つまり「決まらない」か欄がないときは、1 件も除かない)
+// 書くもの: 引数の「書く先の JSON のパス」(記載、読めなかった資料、番号の重複)。記載には、見出しの道筋のどれかの見出しが「仕様でない章の見出し」と同じ文のとき、印「仕様でない」(true)を付ける
 // 終了コード: 0 は書いた。1 は文書がない。2 は引数の誤りか、設定を読めない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -111,6 +111,9 @@ function walk(abs, rel, files, unread) {
   }
 }
 
+// 見出しの道筋(「 > 」でつないだ文)を、見出しの配列にする。見出しがないときの印の文は、見出しにしない
+export const headingNames = (p) => (p === '(見出しなし)' ? [] : p.split(' > '));
+
 // 設定の 1 工程の文書を読み、記載の一覧にする。番号の書き方は、先頭の強調記号と空白を除いた記載の文に当てる
 export function extractEntries(config) {
   const base = path.resolve(config.基準のフォルダ);
@@ -130,6 +133,7 @@ export function extractEntries(config) {
     // 実行する PC の並びに依らず同じ順になるよう、コードの順で並べる
     files.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     const re = layer.番号の書き方 === 'なし' ? null : new RegExp(layer.番号の書き方);
+    const nonSpec = new Set(Array.isArray(layer.仕様でない章の見出し) ? layer.仕様でない章の見出し : []);
     const seenNumbers = new Set();
     for (const [abs, rel] of files) {
       for (const e of splitEntries(fs.readFileSync(abs, 'utf8'))) {
@@ -144,7 +148,7 @@ export function extractEntries(config) {
         const base0 = key;
         while (used.has(key)) key = `${base0}#${n++}`;
         used.add(key);
-        記載.push({ キー: key, 識別: sha(`記載\n${key}`, 16), 番号: '', 文書の番号: number, 工程: layer.名前, 文書: rel, 行: e.行, 見出しの道筋: e.見出しの道筋, 中身: e.中身, 中身の指紋: fp });
+        記載.push({ キー: key, 識別: sha(`記載\n${key}`, 16), 番号: '', 文書の番号: number, 工程: layer.名前, 文書: rel, 行: e.行, 見出しの道筋: e.見出しの道筋, 中身: e.中身, 中身の指紋: fp, 仕様でない: headingNames(e.見出しの道筋).some((h) => nonSpec.has(h)) });
       }
     }
   }

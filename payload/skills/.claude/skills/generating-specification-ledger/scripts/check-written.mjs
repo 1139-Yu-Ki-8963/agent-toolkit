@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 書いた台帳のフォルダが、5 つのファイルを持ち、4 つの JSON が形に合い、つながりの両端のキーと指紋が台帳と合い、人が承認したつながりごとに承認の記録の行があり、承認の記録が前の回の行を先頭に残したまま追記され、読んだ設計の文書が書き換わっていないかを確かめる
+// 目的: 書いた台帳のフォルダが、5 つのファイルを持ち、4 つの JSON が形に合い、つながりの両端のキーが台帳にあり(指紋は、承認した時点の指紋なので、台帳の今の指紋と違ってよい)、つながりごとに(どの出どころでも)その指紋の承認の記録の行があり、上流に無いと承認した記載の指紋が台帳と合い、承認の記録が前の回の行を先頭に残したまま追記され、読んだ設計の文書が書き換わっていないかを確かめる
 // 引数: "<一時フォルダ>" "<書いた台帳のフォルダ>" "<前のフォルダ または なし>"
 // 読むもの: <書いた台帳のフォルダ>/ の 5 ファイル、references/ のつながりの一覧と check-links.mjs、<一時フォルダ>/文書のハッシュ.json、設計の文書、<前のフォルダ>/承認の記録.json
 // 書くもの: なし(外れを標準エラーに出す)
@@ -22,14 +22,16 @@ const links = readJson(path.join(dest, 'つながり.json'));
 const approvals = readJson(path.join(dest, '承認の記録.json')).承認;
 const cur = new Map(ledger.記載.map((e) => [e.キー, e]));
 const ids = new Set(approvals.map((a) => a.識別));
+// つながりの両端の指紋は、承認した時点の指紋なので、台帳の今の指紋と違ってよい。どの出どころのつながりも、その指紋の承認の記録の行を持つ
 for (const l of links.つながり) {
-  for (const [k, fp, side] of [[l.上流のキー, l.上流の指紋, '上流'], [l.下流のキー, l.下流の指紋, '下流']]) {
-    if (!cur.has(k)) errs.push(`つながり ${l.識別} の${side}のキー ${k} が台帳にない`);
-    else if (cur.get(k).中身の指紋 !== fp) errs.push(`つながり ${l.識別} の${side}の指紋が台帳と違う`);
-  }
-  if (l.出どころ === '人が承認した案' && !ids.has(approvalId('つながり', l.上流のキー, l.下流のキー, l.上流の指紋, l.下流の指紋))) errs.push(`人が承認したつながり ${l.識別} に承認の記録の行がない`);
+  for (const [k, side] of [[l.上流のキー, '上流'], [l.下流のキー, '下流']]) if (!cur.has(k)) errs.push(`つながり ${l.識別} の${side}のキー ${k} が台帳にない`);
+  if (!ids.has(approvalId('つながり', l.上流のキー, l.下流のキー, l.上流の指紋, l.下流の指紋))) errs.push(`${l.出どころ}のつながり ${l.識別} に、その指紋の承認の記録の行がない`);
 }
 for (const n of links.下流に無いと承認したもの) if (!ids.has(approvalId('下流に無い', n.上流のキー, null, n.上流の指紋, null))) errs.push(`下流に無いと承認した ${n.上流のキー} に承認の記録の行がない`);
+for (const n of links.上流に無いと承認したもの) {
+  if (!ids.has(approvalId('上流に無い', null, n.下流のキー, null, n.下流の指紋))) errs.push(`上流に無いと承認した ${n.下流のキー} に承認の記録の行がない`);
+  if (cur.has(n.下流のキー) && cur.get(n.下流のキー).中身の指紋 !== n.下流の指紋) errs.push(`上流に無いと承認した ${n.下流のキー} の指紋が台帳と違う`);
+}
 const prev = loadPrevious(prevDir);
 if (prev) prev.approvals.承認.forEach((a, i) => { if (JSON.stringify(approvals[i]) !== JSON.stringify(a)) errs.push(`承認の記録の ${i + 1} 行目が前の回と違う(追記だけの決まりに外れる)`); });
 // つながりが指すキーが、台帳にあるかを、2 本のスキルで同じ中身のつながりの一覧で確かめる

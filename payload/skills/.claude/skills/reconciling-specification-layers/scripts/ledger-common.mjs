@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { run as runShape } from './check-shape.mjs';
 
 export const SKILL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const KINDS = ['孤立', '下流に無い', '上流に無い', 'ずれ'];
+export const KINDS = ['孤立', '下流に無い', '上流に無い', 'ずれ', '変わったかもしれない'];
 export const LAYERS = ['要件', '基本設計', '詳細設計'];
 export const LEDGER_FILES = ['台帳.json', 'つながり.json', '承認の記録.json', '文書の読み方の設定.json'];
 // 日時のフォルダの名前(YYYY-MM-DD-HHMMSS の形)。台帳と検査の結果のフォルダを、名前の文字の順で新しい順に並べるために使う

@@ -6,7 +6,8 @@
   "required": [
     "版",
     "つながり",
-    "下流に無いと承認したもの"
+    "下流に無いと承認したもの",
+    "上流に無いと承認したもの"
   ],
   "properties": {
     "版": {
@@ -85,6 +86,38 @@
             "minLength": 1
           },
           "上流の指紋": {
+            "type": "string",
+            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+          }
+        }
+      }
+    },
+    "上流に無いと承認したもの": {
+      "description": "下流の工程で足した仕様だと人が認めた記載。両端のうち下流側の記載だけを持つ",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "下流のキー",
+          "下流の指紋"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^U[0-9]{3,}$"
+          },
+          "下流のキー": {
+            "type": "string",
+            "minLength": 1
+          },
+          "下流の指紋": {
             "type": "string",
             "pattern": "^contentHash/v1:[0-9a-f]{32}$"
           }

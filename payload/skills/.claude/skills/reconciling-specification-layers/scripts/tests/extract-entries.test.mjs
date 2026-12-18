@@ -35,6 +35,14 @@ try {
   assert.equal(r1.読めなかった資料.length, 1, '.xlsx は読めなかった資料');
   assert.deepEqual(r1.記載.slice(0, 2).map((e) => e.番号), ['E001', 'E002'], '通し番号は E001 から');
   assert.ok(r1.記載.every((e) => /^[0-9a-f]{16}$/.test(e.識別)), '識別は 16 桁');
+  // 仕様でない章の見出し: 見出しの道筋のどれかが一致する記載(下の見出しの記載を含む)にだけ、印が付く。「決まらない」と欄なしは、1 件も除かない
+  assert.ok(r1.記載.every((e) => e.仕様でない === false), '見出しの指定がないときは、どの記載にも印がない');
+  const withHead = extractEntries({ ...config, 工程: [{ ...config.工程[0], 仕様でない章の見出し: ['貸出'] }, config.工程[1]] });
+  assert.ok(withHead.記載.filter((e) => e.工程 === '要件').every((e) => e.仕様でない === true), '見出し「貸出」の下の記載に印');
+  assert.ok(withHead.記載.filter((e) => e.工程 === '基本設計').every((e) => e.仕様でない === false), '別の工程には印が付かない');
+  const unsure = extractEntries({ ...config, 工程: [{ ...config.工程[0], 仕様でない章の見出し: '決まらない' }, config.工程[1]] });
+  assert.ok(unsure.記載.every((e) => e.仕様でない === false), '決まらないときは除かない');
+  assert.deepEqual(withHead.記載.map((e) => e.キー), r1.記載.map((e) => e.キー), '印はキーと指紋を変えない');
   const out = path.join(tmp, 'out.json');
   const cfg = path.join(tmp, 'cfg.json');
   fs.writeFileSync(cfg, JSON.stringify(config));

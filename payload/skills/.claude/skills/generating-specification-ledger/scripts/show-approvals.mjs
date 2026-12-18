@@ -14,6 +14,6 @@ const res = readJson(resPath);
 const cands = new Map(readJson(candPath).候補.map((c) => [c.番号, c]));
 const blocks = res.結果.map((r) => {
   const c = cands.get(r.候補の番号);
-  return [`**候補-${r.候補の番号}**`, `- 種類: ${c.種類}`, `- 上流のキー: ${c.上流のキー}`, `- 下流のキー: ${c.下流のキー ?? 'なし'}`, `- 答え: ${r.答え}`, `- 決めた人: ${res.決めた人}`, `- 決めた日: ${res.決めた日}`].join('\n');
+  return [`**候補-${r.候補の番号}**`, `- 種類: ${c.種類}`, `- 上流のキー: ${c.上流のキー ?? 'なし'}`, `- 下流のキー: ${c.下流のキー ?? 'なし'}`, `- 答え: ${r.答え}`, `- 決めた人: ${res.決めた人}`, `- 決めた日: ${res.決めた日}`].join('\n');
 });
 console.log(blocks.length ? blocks.join('\n\n') : '承認する候補はありませんでした。');

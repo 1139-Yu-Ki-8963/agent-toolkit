@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run as shapeRun } from './check-shape.mjs';
 import { run as linksRun } from './check-links.mjs';
-import { extractEntries, LAYERS } from './extract-entries.mjs';
+import { extractEntries, headingNames, LAYERS } from './extract-entries.mjs';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REF = path.join(HERE, '..', 'references');
@@ -44,14 +44,16 @@ export const sha = (s, n) => crypto.createHash('sha256').update(s).digest('hex')
 export const linkId = (up, down) => sha(`${up}\n${down}`, 16);
 export const approvalId = (kind, up, down, upFp, downFp) => sha([kind, up, down ?? '', upFp, downFp ?? ''].join('\n'), 16);
 export const noDownId = (up, upFp) => sha(`下流に無い\n${up}\n${upFp}`, 16);
+export const noUpId = (down, downFp) => sha(`上流に無い\n${down}\n${downFp}`, 16);
 // 承認の候補の識別は、種類と両端のキーと両端の指紋から作る(同じ候補なら何度作っても同じになる)
 export const candidateId = (kind, up, down, upFp, downFp) => sha(['候補', kind, up, down ?? '', upFp, downFp ?? ''].join('\n'), 16);
 
 export function pad(n, w = 2) { return String(n).padStart(w, '0'); }
-// つながりと下流に無いと承認したものに、並びの順の通し番号(L001、N001)を付ける
+// つながりと下流に無いと承認したものと上流に無いと承認したものに、並びの順の通し番号(L001、N001、U001)を付ける
 export function renumber(draft) {
   draft.つながり.forEach((l, i) => { l.番号 = `L${pad(i + 1, 3)}`; });
   draft.下流に無いと承認したもの.forEach((n, i) => { n.番号 = `N${pad(i + 1, 3)}`; });
+  draft.上流に無いと承認したもの.forEach((n, i) => { n.番号 = `U${pad(i + 1, 3)}`; });
   return draft;
 }
 // 記載のキーから中身の文を引く表。文は台帳の下書きの 1 か所にだけあるので、文が要るスクリプトはこの表で引く(なくなった記載も含む)
@@ -131,6 +133,14 @@ export function checkReadingConfig(config) {
       if (ev('上流の番号の書き方').length === 0) errs.push(`${layer.名前}の上流の番号の書き方: 根拠がない。直し方: 上流の番号を書いた行を、対象「上流の番号の書き方」で足す`);
       for (const x of ev('上流の番号の書き方')) if (![...quoteToText(x.引用).matchAll(re)].length) errs.push(`${layer.名前}の根拠 ${x.ファイル}:${x.行}: 引用に上流の番号の書き方が当たらない。直し方: 当たる行を根拠にする`);
     }
+    // 仕様でない章の見出し: 配列のときは、見出しごとに、その工程の記載の見出しの道筋に当たる記載と、見出しの文を含む根拠があるか。「決まらない」は止めない(1 件も除かない)
+    const heads = layer.仕様でない章の見出し;
+    if (Array.isArray(heads)) {
+      for (const h of heads) {
+        if (!ents.some((e) => headingNames(e.見出しの道筋).includes(h))) errs.push(`${layer.名前}の仕様でない章の見出し「${h}」: その見出しの下に記載がない。直し方: 文書にある見出しの文にするか、設定から外す`);
+        if (!ev('仕様でない章の見出し').some((x) => x.引用.includes(h))) errs.push(`${layer.名前}の仕様でない章の見出し「${h}」: 根拠がない。直し方: 見出しの行のファイルと行と引用を、対象「仕様でない章の見出し」で追加する`);
+      }
+    }
   }
   // 根拠のファイルと行と引用が、文書にあるか
   const listPath = path.join(REF, '文書の読み方の設定.つながり.json');
@@ -148,7 +158,7 @@ export function waitingUpstream(entries, links, noDown) {
   const byKey = new Map(entries.map((e) => [e.キー, e]));
   const linked = new Set(links.filter((l) => byKey.has(l.下流のキー) && byKey.has(l.上流のキー) && LAYERS.indexOf(byKey.get(l.下流のキー).工程) === LAYERS.indexOf(byKey.get(l.上流のキー).工程) + 1).map((l) => l.上流のキー));
   const exempt = new Set(noDown.filter((n) => byKey.has(n.上流のキー) && byKey.get(n.上流のキー).中身の指紋 === n.上流の指紋).map((n) => n.上流のキー));
-  return entries.filter((e) => e.工程 !== '詳細設計' && !linked.has(e.キー) && !exempt.has(e.キー));
+  return entries.filter((e) => e.工程 !== '詳細設計' && !e.仕様でない && !linked.has(e.キー) && !exempt.has(e.キー));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

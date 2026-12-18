@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sh } from './test-helper.mjs';
-import { approvalId, linkId, noDownId, parseDocArgs, quoteToText, waitingUpstream } from '../ledger-lib.mjs';
+import { approvalId, linkId, noDownId, noUpId, parseDocArgs, quoteToText, waitingUpstream } from '../ledger-lib.mjs';
 
 test('ledger-lib', () => {
   assert.match(linkId('R-01', 'B-01'), /^[0-9a-f]{16}$/);
@@ -23,5 +23,9 @@ test('ledger-lib', () => {
   assert.deepEqual(waitingUpstream(entries, links, []).map((x) => x.キー), ['R-2', 'B-1']);
   assert.deepEqual(waitingUpstream(entries, links, [{ 上流のキー: 'R-2', 上流の指紋: 'f' }]).map((x) => x.キー), ['B-1']);
   assert.deepEqual(waitingUpstream(entries, links, [{ 上流のキー: 'R-2', 上流の指紋: 'g' }]).map((x) => x.キー), ['R-2', 'B-1'], '指紋が違う承認は使わない');
+  // 仕様でない印のある記載は、承認を待つ記載に入れない
+  assert.deepEqual(waitingUpstream([...entries, { ...e('R-3', '要件'), 仕様でない: true }], links, []).map((x) => x.キー), ['R-2', 'B-1']);
+  assert.notEqual(noUpId('a', 'x'), noDownId('a', 'x'));
+  assert.notEqual(approvalId('上流に無い', null, 'a', null, 'x'), approvalId('下流に無い', 'a', null, 'x', null));
   assert.equal(sh('ledger-lib.mjs').status, 2);
 });

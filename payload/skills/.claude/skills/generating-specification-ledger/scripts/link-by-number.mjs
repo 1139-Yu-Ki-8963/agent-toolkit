@@ -18,9 +18,10 @@ const missing = [];
 for (const layer of config.工程) {
   const li = LAYERS.indexOf(layer.名前);
   if (li === 0 || layer.上流の番号の書き方 === 'なし') continue;
-  const upByNumber = new Map(ledger.記載.filter((e) => e.工程 === LAYERS[li - 1] && e.文書の番号).map((e) => [e.文書の番号, e]));
+  // 仕様でない記載は、上流にも下流にも使わない
+  const upByNumber = new Map(ledger.記載.filter((e) => e.工程 === LAYERS[li - 1] && e.文書の番号 && !e.仕様でない).map((e) => [e.文書の番号, e]));
   const re = new RegExp(layer.上流の番号の書き方, 'g');
-  for (const d of ledger.記載.filter((e) => e.工程 === layer.名前)) {
+  for (const d of ledger.記載.filter((e) => e.工程 === layer.名前 && !e.仕様でない)) {
     for (const m of d.中身.matchAll(re)) {
       const u = upByNumber.get(m[1]);
       if (!u) { missing.push({ 下流のキー: d.キー, 文書の番号: m[1] }); continue; }
@@ -29,6 +30,6 @@ for (const layer of config.工程) {
     }
   }
 }
-writeJson(path.join(tmp, 'つながりの下書き.json'), renumber({ 版: '1', つながり: [...links.values()], 下流に無いと承認したもの: [] }));
+writeJson(path.join(tmp, 'つながりの下書き.json'), renumber({ 版: '1', つながり: [...links.values()], 下流に無いと承認したもの: [], 上流に無いと承認したもの: [] }));
 checkShape('つながり', path.join(tmp, 'つながりの下書き.json'));
 console.log(JSON.stringify({ 番号のつながりの件数: links.size, 参照先がない番号: missing }));

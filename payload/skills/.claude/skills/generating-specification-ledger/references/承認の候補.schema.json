@@ -43,12 +43,22 @@
               "下流に無いの案",
               "人が決める",
               "変わったかもしれない",
-              "使えなくなった"
+              "使えなくなった",
+              "中身が変わった",
+              "上流に無い"
             ]
           },
           "上流のキー": {
-            "type": "string",
-            "minLength": 1
+            "description": "種類が「上流に無い」の候補は null(上流に無いかを聞く記載は、下流のキーに置く)",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "下流のキー": {
             "anyOf": [
@@ -62,8 +72,15 @@
             ]
           },
           "上流の指紋": {
-            "type": "string",
-            "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^contentHash/v1:[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "下流の指紋": {
             "anyOf": [

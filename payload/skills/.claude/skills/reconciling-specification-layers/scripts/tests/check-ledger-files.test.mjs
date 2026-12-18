@@ -24,6 +24,11 @@ test('check-ledger-files.mjs は、合う台帳で 0、外れで 1、引数の�
     assert.equal(r1.status, 1);
     assert.match(r1.stderr, /X-99/);
     restore();
+    edit('つながり.json', (j) => { j.上流に無いと承認したもの.push({ 識別: 'c'.repeat(16), 番号: 'U001', 下流のキー: 'Z-99', 下流の指紋: 'contentHash/v1:' + '0'.repeat(32) }); return j; });
+    const r1b = runNode('check-ledger-files.mjs', [ledger]);
+    assert.equal(r1b.status, 1, '上流に無いと承認したものが、台帳にないキーを指す');
+    assert.match(r1b.stderr, /Z-99/);
+    restore();
     edit('台帳.json', (j) => { j.記載.push({ ...j.記載[0] }); return j; });
     assert.match(runNode('check-ledger-files.mjs', [ledger]).stderr, /重複/);
     restore();

@@ -20,6 +20,10 @@ export function renderReport({ ledger, links, approvals, newApprovals, waiting }
   const count = (f) => ledger.記載.filter(f).length;
   const layerRows = LAYERS.map((l) => [l, count((e) => e.工程 === l), ...['新しく出た', '変わらない', '変わった'].map((s) => count((e) => e.工程 === l && e.前の回と比べた状態 === s)), ledger.なくなった記載.filter((e) => e.工程 === l).length]);
   const origin = (o) => links.つながり.filter((l) => l.出どころ === o).length;
+  // 番号でつないだつながりの承認の行は、人に聞かずに追記するので、人が承認したものと分けて数える
+  const human = newApprovals.filter((a) => a.出どころ !== '番号');
+  const autoCount = newApprovals.length - human.length;
+  const dash = (k) => (k ? short(k) : 'なし');
   const unlinked = waitingUpstream(ledger.記載, links.つながり, links.下流に無いと承認したもの);
   // 文書に番号がある記載は、中身の先頭が番号なので、キーを重ねて出さない。番号のない記載は、キーと中身を出す
   const short = (k) => { const e = byKey.get(k); return !e ? k : e.文書の番号 ? e.中身 : `${k} ${e.中身}`; };
@@ -35,14 +39,14 @@ table { border-collapse: collapse; width: 100%; background: var(--so-surface); }
 </style></head><body><main>
 <h1>仕様の台帳の報告</h1>
 <p>作った日時: ${esc(ledger.作った日時)}。基準のフォルダ: ${esc(ledger.基準のフォルダ)}</p>
-<div class="sum"><div><b>${ledger.記載.length}</b>記載</div><div><b>${links.つながり.length}</b>つながり</div><div><b>${newApprovals.length}</b>今回承認したもの</div><div><b>${unlinked.length + waiting.length}</b>承認を待っているもの</div></div>
+<div class="sum"><div><b>${ledger.記載.length}</b>記載</div><div><b>${links.つながり.length}</b>つながり</div><div><b>${human.length}</b>今回承認したもの</div><div><b>${unlinked.length + waiting.length}</b>承認を待っているもの</div></div>
 <h2>記載の件数</h2>
 ${table(['工程', '記載', '新しく出た', '変わらない', '変わった', 'なくなった'], layerRows)}
 <h2>つながりの件数と出どころ</h2>
-${table(['出どころ', '件数'], [['番号', origin('番号')], ['人が承認した案', origin('人が承認した案')], ['下流に無いと承認したもの', links.下流に無いと承認したもの.length]])}
+${table(['出どころ', '件数'], [['番号', origin('番号')], ['人が承認した案', origin('人が承認した案')], ['下流に無いと承認したもの', links.下流に無いと承認したもの.length], ['上流に無いと承認したもの', links.上流に無いと承認したもの.length]])}
 <h2>今回承認したもの</h2>
-${table(['番号', '種類', '上流', '下流', '決めた人', '決めた日'], newApprovals.map((a) => [a.番号, a.種類, short(a.上流のキー), a.下流のキー ? short(a.下流のキー) : 'なし', a.決めた人, a.決めた日]))}
-<p>承認の記録の全件: ${approvals.承認.length} 件</p>
+${table(['番号', '種類', '上流', '下流', '決めた人', '決めた日'], human.map((a) => [a.番号, a.種類, dash(a.上流のキー), dash(a.下流のキー), a.決めた人, a.決めた日]))}
+<p>承認の記録の全件: ${approvals.承認.length} 件。今回、番号でつないだつながりとして、人に聞かずに記録した承認の行: ${autoCount} 件</p>
 <h2>承認を待っているもの</h2>
 ${table(['理由', '記載'], [...unlinked.map((e) => ['下流へのつながりも、承認済みの「下流に無い」もない', short(e.キー)]), ...waiting.map((w) => [w.理由, w.記載])])}
 <h2>読めなかった資料</h2>

@@ -28,5 +28,11 @@ test('decide-ask-mode', { skip: AJV_SKIP }, () => {
     const again = JSON.parse(must(run(23, ['--候補', '3,5'])).stdout);
     assert.deepEqual(again.質問の文の一覧.map((q) => q.組の番号), [4]);
     assert.equal(run(23, ['--候補', '99']).status, 2);
+    // 上流に無いの候補は、上流のキーを null にし、下流のキーに記載を置く。質問の文は、上流の記載を「なし」と書く
+    const text = readJson(path.join(w.tmp, '台帳の下書き.json')).記載[0];
+    const noUp = { 版: '1', 候補: [{ 識別: '0'.repeat(16), 番号: 1, 種類: '上流に無い', 上流のキー: null, 下流のキー: text.キー, 上流の指紋: null, 下流の指紋: text.中身の指紋, 根拠: 'a:1 x' }] };
+    fs.writeFileSync(path.join(w.tmp, '承認の候補.json'), JSON.stringify(noUp));
+    const q = JSON.parse(must(sh('decide-ask-mode.mjs', [w.tmp])).stdout).質問の文の一覧[0].質問の文;
+    assert.ok(q.includes('- 上流の記載: なし') && q.includes(`- 下流の記載: ${text.キー} ${text.中身}`), q);
   } finally { w.cleanup(); }
 });

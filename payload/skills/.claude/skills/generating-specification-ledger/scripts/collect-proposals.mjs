@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// 目的: 組ごとのつながりの案と、変わったかもしれない組と、使えなくなったつながりを集め、人に承認してもらう候補を番号付きで 1 つの JSON にまとめる。案が「人が決める」の上流の記載は、下流に無いかを人に聞く候補にする。候補は、記載の文を持たず、キーと指紋と根拠だけを持つ
+// 目的: 組ごとのつながりの案と、変わったかもしれない組と、使えなくなったつながり(番号でつないだつながりは「中身が変わった」)と、上流に無いかを聞く記載を集め、人に承認してもらう候補を番号付きで 1 つの JSON にまとめる。案が「人が決める」の上流の記載は、下流に無いかを人に聞く候補にする。候補は、記載の文を持たず、キーと指紋と根拠だけを持つ
 // 引数: "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/台帳の下書き.json、使えなくなった承認の一覧.json、案-<組の番号>.json(案の材料-<組の番号>.json がある組)
+// 読むもの: <一時フォルダ>/台帳の下書き.json、つながりの下書き.json、使えなくなった承認の一覧.json、案-<組の番号>.json(案の材料-<組の番号>.json がある組)
 // 書くもの: <一時フォルダ>/承認の候補.json(標準出力に候補の件数と人が決めるの件数の JSON)
 // 終了コード: 0 は書いた。1 は入力の JSON が形に外れるか、組の案がない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
-import { candidateId, checkShape, fail, readJson, writeJson } from './ledger-lib.mjs';
+import { LAYERS, candidateId, checkShape, fail, readJson, writeJson } from './ledger-lib.mjs';
 
 if (process.argv.length !== 3) fail('引数が 1 つでない', 'node "<SKILL.md があるフォルダ>/scripts/collect-proposals.mjs" "<一時フォルダ>" の形で実行する', 2);
 const tmp = process.argv[2];
 checkShape('台帳', path.join(tmp, '台帳の下書き.json'));
 checkShape('使えなくなった承認の一覧', path.join(tmp, '使えなくなった承認の一覧.json'));
+checkShape('つながり', path.join(tmp, 'つながりの下書き.json'));
+const draft = readJson(path.join(tmp, 'つながりの下書き.json'));
 const ledger = readJson(path.join(tmp, '台帳の下書き.json'));
 const stale = readJson(path.join(tmp, '使えなくなった承認の一覧.json')).使えなくなった;
 const cur = new Map(ledger.記載.map((e) => [e.キー, e]));
@@ -48,7 +50,15 @@ for (const p of ledger.変わったかもしれない組) {
 }
 for (const s of stale.filter((x) => x.種類 === 'つながり' && cur.has(x.上流のキー) && cur.has(x.下流のキー))) {
   const u = cur.get(s.上流のキー); const d = cur.get(s.下流のキー);
-  add({ 種類: '使えなくなった', 上流のキー: u.キー, 下流のキー: d.キー, 上流の指紋: u.中身の指紋, 下流の指紋: d.中身の指紋, 根拠: one(`前の回に承認したつながりで、${s.理由}`) });
+  // 番号でつないだつながりの指紋が変わったものは「中身が変わった」、人が承認した案のつながりは「使えなくなった」として聞く
+  add({ 種類: s.出どころ === '番号' ? '中身が変わった' : '使えなくなった', 上流のキー: u.キー, 下流のキー: d.キー, 上流の指紋: u.中身の指紋, 下流の指紋: d.中身の指紋, 根拠: one(`前の回に承認したつながりで、${s.理由}`) });
+}
+// 上流に無いかを聞く候補: 基本設計と詳細設計の、仕様でない印のない記載のうち、隣の工程からのつながりがなく、上流に無いと承認したものでもなく、この回のほかの候補の下流側でもないもの
+const hasUp = new Set(draft.つながり.filter((l) => cur.has(l.上流のキー) && cur.has(l.下流のキー) && LAYERS.indexOf(cur.get(l.下流のキー).工程) === LAYERS.indexOf(cur.get(l.上流のキー).工程) + 1).map((l) => l.下流のキー));
+const approvedNoUp = new Set(draft.上流に無いと承認したもの.filter((n) => cur.get(n.下流のキー)?.中身の指紋 === n.下流の指紋).map((n) => n.下流のキー));
+const asked = new Set(cands.map((c) => c.下流のキー).filter(Boolean));
+for (const e of ledger.記載.filter((x) => x.工程 !== '要件' && !x.仕様でない && !hasUp.has(x.キー) && !approvedNoUp.has(x.キー) && !asked.has(x.キー))) {
+  add({ 種類: '上流に無い', 上流のキー: null, 上流の指紋: null, 下流のキー: e.キー, 下流の指紋: e.中身の指紋, 根拠: '上流の記載に引き継ぎ元がない。承認すると、下流の工程で足した仕様として記録する' });
 }
 cands.forEach((c, i) => { c.番号 = i + 1; c.識別 = candidateId(c.種類, c.上流のキー, c.下流のキー, c.上流の指紋, c.下流の指紋); });
 writeJson(path.join(tmp, '承認の候補.json'), { 版: '1', 候補: cands });

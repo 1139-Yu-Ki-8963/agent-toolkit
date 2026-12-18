@@ -20,9 +20,9 @@ export function makeConfig(docsDir) {
     基準のフォルダ: docsDir,
     指紋の作り方の版: 'contentHash/v1',
     工程: [
-      { 名前: '要件', 文書: ['要件'], 番号の書き方: '^(R-\\d+)', 上流の番号の書き方: 'なし', 根拠: [ev('番号の書き方', '要件/貸出業務.md', 7, '| R-01 |')] },
-      { 名前: '基本設計', 文書: ['基本設計'], 番号の書き方: '^(B-\\d+)', 上流の番号の書き方: '(R-\\d+)', 根拠: [ev('番号の書き方', '基本設計/貸出.md', 7, '| B-01 |'), ev('上流の番号の書き方', '基本設計/貸出.md', 7, '根拠: R-01')] },
-      { 名前: '詳細設計', 文書: ['詳細設計'], 番号の書き方: '^(P-\\d+)', 上流の番号の書き方: '(B-\\d+)', 根拠: [ev('番号の書き方', '詳細設計/貸出/貸出処理.md', 7, '| P-01 |'), ev('上流の番号の書き方', '詳細設計/貸出/貸出処理.md', 7, '根拠: B-01')] },
+      { 名前: '要件', 文書: ['要件'], 番号の書き方: '^(R-\\d+)', 上流の番号の書き方: 'なし', 仕様でない章の見出し: [], 根拠: [ev('番号の書き方', '要件/貸出業務.md', 7, '| R-01 |')] },
+      { 名前: '基本設計', 文書: ['基本設計'], 番号の書き方: '^(B-\\d+)', 上流の番号の書き方: '(R-\\d+)', 仕様でない章の見出し: [], 根拠: [ev('番号の書き方', '基本設計/貸出.md', 7, '| B-01 |'), ev('上流の番号の書き方', '基本設計/貸出.md', 7, '根拠: R-01')] },
+      { 名前: '詳細設計', 文書: ['詳細設計'], 番号の書き方: '^(P-\\d+)', 上流の番号の書き方: '(B-\\d+)', 仕様でない章の見出し: [], 根拠: [ev('番号の書き方', '詳細設計/貸出/貸出処理.md', 7, '| P-01 |'), ev('上流の番号の書き方', '詳細設計/貸出/貸出処理.md', 7, '根拠: B-01')] },
     ],
   };
 }
@@ -47,7 +47,7 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
   const noDown = [];
   let n = 0;
   const today = '2026-12-18';
-  const approve = (種類, up, down) => approvals.push({ 識別: sha(`${種類}\n${up}\n${down}`, 16), 番号: `A${String(++n).padStart(3, '0')}`, 種類, 上流のキー: up, 下流のキー: down, 上流の指紋: fpOf(up), 下流の指紋: down ? fpOf(down) : null, 決めた人: '鈴木', 決めた日: today });
+  const approve = (種類, up, down, 出どころ) => approvals.push({ 識別: sha(`${種類}\n${up}\n${down}`, 16), 番号: `A${String(++n).padStart(3, '0')}`, 種類, ...(出どころ ? { 出どころ } : {}), 上流のキー: up, 下流のキー: down, 上流の指紋: fpOf(up), 下流の指紋: down ? fpOf(down) : null, 決めた人: '鈴木', 決めた日: today });
   if (!opts.承認を足さない) {
     const pairs = [
       ['会員証をなくしたときは', '会員証の再発行は、窓口で'],
@@ -66,6 +66,8 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
       approve('下流に無い', key, null);
     }
   }
+  // 番号でつないだつながりも、承認の記録に出どころ「番号」の行を持つ(承認した時点の指紋と一緒に)。人が承認した行のあとに並べる
+  for (const l of links.filter((x) => x.出どころ === '番号')) approve('つながり', l.上流のキー, l.下流のキー, '番号');
   const ledger = {
     版: '1',
     作った日時: '2026-12-18T10:00:00',
@@ -79,7 +81,7 @@ export function makeLedger(docsDir, ledgerDir, opts = {}) {
   fs.mkdirSync(ledgerDir, { recursive: true });
   const put = (name, v) => fs.writeFileSync(path.join(ledgerDir, name), JSON.stringify(v, null, 2) + '\n');
   put('台帳.json', ledger);
-  put('つながり.json', { 版: '1', つながり: links, 下流に無いと承認したもの: noDown });
+  put('つながり.json', { 版: '1', つながり: links, 下流に無いと承認したもの: noDown, 上流に無いと承認したもの: [] });
   put('承認の記録.json', { 版: '1', 承認: approvals });
   put('文書の読み方の設定.json', config);
   return { config, entries: r.記載, links, approvals };
@@ -116,4 +118,24 @@ export function inspect(tmp, opts) {
     if (r.status !== 0) throw new Error(`${s}: ${r.stderr}`);
   }
   return { ...p, raw: JSON.parse(fs.readFileSync(path.join(p.q, '検査の素.json'), 'utf8')) };
+}
+
+// prepare で作った台帳を、手で直したあとに、読み直しと突き合わせを流し、検査の素の JSON を返す
+export function recheck(tmp, p) {
+  for (const [s, a] of [['read-current-entries.mjs', [p.ledger, p.q]], ['check-layers.mjs', [p.ledger, p.q]]]) {
+    const r = runNode(s, a, { cwd: tmp });
+    if (r.status !== 0) throw new Error(`${s}: ${r.stderr}`);
+  }
+  return JSON.parse(fs.readFileSync(path.join(p.q, '検査の素.json'), 'utf8'));
+}
+
+// 台帳を作り直したときと同じ形に、台帳.json の記載を、今の文書から切り出した記載に置き換える。つながりと承認の記録は、前のまま(承認し直すまで、前の指紋を持つ)
+export function regenerateLedgerEntries(p) {
+  const config = JSON.parse(fs.readFileSync(path.join(p.ledger, '文書の読み方の設定.json'), 'utf8'));
+  const r = extractEntries(config);
+  const file = path.join(p.ledger, '台帳.json');
+  const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+  ledger.記載 = r.記載.map((e) => ({ ...e, 前の回と比べた状態: '新しく出た' }));
+  fs.writeFileSync(file, JSON.stringify(ledger, null, 2) + '\n');
+  return r.記載;
 }
