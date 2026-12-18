@@ -289,6 +289,42 @@ button.prow{cursor:pointer}
 .has{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:4px;border:1px solid var(--ac);color:var(--ac)}
 html[data-export] .wrap,html[data-export] #close,html[data-export] #save{display:none}
 html[data-export] .ov{position:static;display:block;padding:0}html[data-export] .scrim{display:none}html[data-export] .dlg{max-width:none;max-height:none;border-radius:0;box-shadow:none;overflow:visible}html[data-export] .db{overflow:visible}html[data-export] .pv{position:fixed;z-index:60}html[data-export] .dlg.previewing{height:auto}
+/* 画面 2(モーダル)と見本の配色。画面 1 と同じく、線でなく、地の色の差と余白で分ける */
+.dlg,.db,.dh{background:#FFFFFF}
+.dh{border-bottom:0;padding:28px 32px 8px}
+.x,.dlg .ag{background:#E9EDF4;border:0}
+.x:hover,.dlg .ag:hover{background:#D3DAE6}
+.dlg .ag[aria-pressed="true"]{background:#1B2A41;color:#FFFFFF;border:0}
+.made{padding:20px 32px 0}
+.two{padding:28px 32px}
+.fcard{padding:18px;background:#E9EDF4;border:2px solid transparent;border-radius:18px}
+.fcard.sel{background:#DCE6FA;border-color:#1D4ED8;box-shadow:none}
+.pic{background:#FFFFFF;border-radius:12px;color:#8392AB}
+.paper{background:#E9EDF4;border:0}
+.paper.bubble{border:0;border-radius:16px}
+.bar,.tb{background:#B8C4D8}
+.bar.head{background:#8392AB}
+.tb.on{background:#1D4ED8}
+.step{padding:15px 17px;background:#E9EDF4;border:3px solid transparent;border-radius:18px}
+.step.human{background:#FFFFFF;border:2px dashed #6B7280}
+.step.hit,.rule.hit{background:#DCE6FA;border:3px solid #1D4ED8}
+.oc{background:#FFFFFF;border:2px solid transparent;border-radius:10px}
+.oc.sel,.prow.sel{background:#DCE6FA;border-color:#1D4ED8}
+.link{border-left-color:#B8C4D8}
+.tree{padding:12px;background:#E9EDF4;border:0;border-radius:18px}
+.sno,.tag{background:#D3DAE6;color:#374151}
+.rule{padding:13px 15px;background:#E9EDF4;border:3px solid transparent;border-radius:14px}
+.sbox{padding:16px 18px;background:#E9EDF4;border:0;border-radius:14px}
+.res{background:#D3DAE6}
+.res.ok{background:#DCFCE7}
+.res.ng{background:#FEE2E2}
+.dlg .mk.mark-official{border-color:currentColor}
+.pv{background:#FFFFFF}
+.pvh{background:#FFFFFF;border-bottom:0}
+.pvs{background:#E9EDF4;border-right:0}
+.pvi:hover{background:#D3DAE6}
+.pvi[aria-pressed="true"]{background:#DCE6FA}
+@media (max-width:860px){.pvs{border-bottom:0}}
 @media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
