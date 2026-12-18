@@ -660,6 +660,7 @@ button.prow{cursor:pointer}
 .pvb>*{flex:1;min-height:0}
 .pvb>.sv-root{flex:1;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0}
 .pvb>.sv-root>.sv-frame{flex:1;min-height:0;height:auto}
+.pvb>.sv-root>.sv-body,.pvb>.sv-root>.sv-chat{flex:1;min-height:0;overflow:auto}
 @media (max-width:860px){.pvm{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.pvs{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}}
 .dlg.previewing{height:100%}
 .has{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:4px;border:1px solid var(--ac);color:var(--ac)}
