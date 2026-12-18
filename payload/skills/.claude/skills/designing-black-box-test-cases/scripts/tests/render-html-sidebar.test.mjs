@@ -66,9 +66,14 @@ test('サイドバーの頭の名前は、全文を title に持つ(切ったと
 
 test('サイドバーの項目の右の件数は、数字だけで、単位の字がない', () => {
   const html = render(base).html;
-  const cnts = [...side(html).matchAll(/<span class="cnt">([^<]*)<\/span>/g)].map((m) => m[1]);
+  const cnts = [...side(html).matchAll(/<span class="cnt[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
   assert.ok(cnts.length >= 6, '件数を持つ項目がある');
   assert.deepEqual(cnts.filter((c) => !/^\d+$/.test(c)), []);
+});
+
+test('「この工程の指摘」の件数は、1 件以上のとき赤(.cnt.warn)で、ほかの項目は赤にしない', () => {
+  const warn = (html) => [...side(html).matchAll(/<a class="item[^"]*"[^>]*data-v="([^"]*)"[^>]*><span>[^<]*<\/span><span class="cnt( warn)?">/g)].filter((m) => m[2]).map((m) => m[1]);
+  assert.deepEqual(warn(render(base).html), ['findings-' + base.工程]);
 });
 
 test('まとまりの見出しは、「テスト設計」の中だけに置き、「テスト仕様書」の見出しは「テストケースの補足」で、「テスト実施」の中には見出しがない', () => {
@@ -149,7 +154,7 @@ test('幅 1280px: 長い名前(「_」のある 60 字ほどと、「_」のな�
         return { height: el.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), lh: parseFloat(cs.lineHeight), size: parseFloat(cs.fontSize), title: el.title, scrollOver: el.scrollHeight > el.clientHeight + 1 };
       });
       assert.ok(r.height <= r.lh * 2 + 1, name.slice(0, 8) + ': 高さ ' + r.height + 'px は、2 行(' + r.lh * 2 + 'px)以内');
-      assert.equal(r.size, 16, '字は、今より一段小さい 16px(今は 19px)');
+      assert.equal(r.size, 17, '字は、今より一段小さい 17px(今は 19px)');
       assert.equal(r.title, name);
       assert.ok(r.scrollOver, '2 行に入らない分は、切れている');
     } finally { await page.close(); }

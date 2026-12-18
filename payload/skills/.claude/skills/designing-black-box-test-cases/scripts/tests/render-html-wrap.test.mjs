@@ -55,7 +55,7 @@ test('幅 264px のサイドバーで、「ABC_D_001_受注一覧画面」は「
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   try {
     const { url, html } = render(['docs/ABC_D_001_受注一覧画面.md']);
-    assert.ok(html.includes('.sname{font-size:var(--so-text-h3);'), '文字の大きさは、一段小さい --so-text-h3');
+    assert.ok(html.includes('.sname{font-size:17px;'), '文字の大きさは、一段小さい 17px');
     await page.goto(url);
     const r = await page.evaluate(() => {
       const el = document.querySelector('.side:not([hidden]) .sname') || document.querySelector('.sname');
