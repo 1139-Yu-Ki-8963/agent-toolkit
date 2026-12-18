@@ -122,8 +122,8 @@
       "rules": []
     },
     {
-      "name": "変えたコードをレビューして、当たり方を測る",
-      "line": "変えたコードのバグと規約違反を /code-review で見て、過去の PR で /eval-builder に、REVIEW.md の改善が効くかを測らせる。",
+      "name": "変えたコードをレビューして、レビューの改善が効くかを計測する",
+      "line": "変えたコードのバグと規約違反を /code-review で見て、過去の PR で /eval-builder に、REVIEW.md の改善が効くかを計測させる。",
       "target": "コード",
       "folder": "skills",
       "flow": [
