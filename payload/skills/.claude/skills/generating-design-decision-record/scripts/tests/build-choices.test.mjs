@@ -155,7 +155,7 @@ test('候補にしない値を外し、書体の引用符と文字の太さの�
     assert.equal(candidateValue(kind, 'large'), null);
     assert.equal(candidateValue(kind, '1.5rem'), '1.5rem');
   }
-  assert.equal(candidateValue('書体', '"Noto Sans JP", \'Arial\''), 'Noto Sans JP, Arial');
+  assert.equal(candidateValue('書体', '"Example Sans", \'Example Serif\''), 'Example Sans, Example Serif');
   assert.deepEqual(['normal', 'bold', '500', '950', '450', 'bolder'].map((v) => candidateValue('文字の太さ', v)), ['400', '700', '500', null, null, null]);
 });
 

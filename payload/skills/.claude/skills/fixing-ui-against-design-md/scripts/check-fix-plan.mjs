@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、タグと括弧のつり合い、書くだけの名前を確かめる(step 3-2)
+// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
-// 読むもの: <一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
 // 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子>(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所がある。2 は呼び出しの誤りか、読むファイルを読めない。3 は直しの組を書き直す箇所がある(標準エラーの「まとめ直す: 」と「書き直す: 」の行)
 import fs from 'node:fs';
@@ -180,6 +180,19 @@ files.forEach((f, fi) => {
   });
 });
 
+// タグのつり合いを見る拡張子と、括弧のつり合いでコメントの書き方を CSS とする拡張子は、どの案件でも同じに扱うため、共通の設定の JSON(assets/画面のファイルの書き方.json)の拡張子の分類から作る
+const FORMS = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'assets', '画面のファイルの書き方.json'), 'utf8'));
+const extsOf = (...kinds) => new Set(kinds.flatMap((k) => FORMS['画面のファイルの拡張子'][k]).map((e) => e.toLowerCase()));
+const TAG_EXTS = extsOf('マークアップ', '部品', 'テンプレート');
+const TEMPLATE_EXTS = extsOf('テンプレート');
+const STYLE_EXTS = extsOf('スタイル');
+const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// 設定の JSON の「テンプレートの区切り」のすべてを 1 つの選択肢の並びにまとめ、左から先に合った区切りの開きから閉じまでの中を、改行を残して空白にする
+const TEMPLATE_SPAN = new RegExp(FORMS['テンプレートの区切り'].map(([a, b]) => `${escRe(a)}[\\s\\S]*?${escRe(b)}`).join('|'), 'g');
+const blankTemplates = (s) => s.replace(TEMPLATE_SPAN, (m) => {
+  const [a, b] = FORMS['テンプレートの区切り'].find(([x, y]) => m.startsWith(x) && m.endsWith(y));
+  return a + m.slice(a.length, m.length - b.length).replace(/[^\n]/g, ' ') + b;
+});
 // タグの開きと閉じの数の差(開き - 閉じ)を、名前ごとに数える。中身のない要素と自分で閉じる要素は数えない
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 const tagBalance = (src) => {
@@ -241,10 +254,12 @@ files.forEach((f, fi) => {
   if (!R || R.out?.written !== true) return;
   const ext = path.extname(f.path).toLowerCase();
   const diff = (b, a) => [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => (b[k] || 0) !== (a[k] || 0)).map((k) => ({ k, b: b[k] || 0, a: a[k] || 0 }));
-  if (['.html', '.vue', '.jsx', '.tsx', '.svelte'].includes(ext)) {
-    for (const d of diff(tagBalance(R.before), tagBalance(R.after))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} のタグの開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
+  if (TAG_EXTS.has(ext)) {
+    // テンプレートの拡張子のファイルは、テンプレートの区切りの中(<%= "<div>" %> など)をタグに数えないため、区切りの中を空白にしてから数える
+    const strip = TEMPLATE_EXTS.has(ext) ? blankTemplates : (s) => s;
+    for (const d of diff(tagBalance(strip(R.before)), tagBalance(strip(R.after)))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} のタグの開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
   } else {
-    for (const d of diff(bracketBalance(R.before, /\.(?:css|scss|less)$/.test(ext)), bracketBalance(R.after, /\.(?:css|scss|less)$/.test(ext)))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} の括弧の開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
+    for (const d of diff(bracketBalance(R.before, STYLE_EXTS.has(ext)), bracketBalance(R.after, STYLE_EXTS.has(ext)))) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} の括弧の開きと閉じのつり合いが変わる: ${d.k}(前 ${d.b}、後 ${d.a})`);
   }
   // JavaScript と TypeScript のファイルで、直しの後の文に出て直す前のファイルにない名前のうち、書くだけで一度も読まない名前を見つける
   if (/^\.(?:[cm]?[jt]sx?)$/.test(ext)) {

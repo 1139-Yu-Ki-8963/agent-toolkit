@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、React の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px のない数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す
+// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の違反の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形を作り、画面のファイルの 1 行ごとに当てる。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(assets/画面のファイルの書き方.json)の値で見分ける
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
-// 読むもの: <DESIGN.md のパス>、画面のファイル
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常(当たった箇所が 0 件のときも 0)。2 は呼び出しの誤りか、ファイルを読めない
 const fs = require("fs");
 const path = require("path");
 const { readDesign } = require("./merge-findings.js");
+const { STYLE_FILE, TEMPLATE_SPAN, TEMPLATE_LT_OPENERS, isClassAttr } = require("./list-ui-files.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/search-violation-examples.js があるかと、DESIGN.md と画面のファイルを読めるかを確かめてから、もう一度依頼する。`); };
 
@@ -24,7 +25,7 @@ function valuePattern(value) {
   return tokens.map((t) => {
     // 違反の例の色は例で、画面のファイルに直に書かれた色は別の値のことが多いため、どの 16 進の色にも当てる。
     if (HEX.test(t)) return "#[0-9A-Fa-f]{3,8}\\b";
-    // React の style のオブジェクトは単位 px を書かない数(borderRadius: 8)で書くため、px のない数にも当てる。
+    // JS の style のオブジェクト(キャメルケースの名前、単位を省いた数)は単位 px を書かない数(borderRadius: 8)で書けるため、px のない数にも当てる。
     if (/^-?\d+(?:\.\d+)?px$/.test(t)) return `${esc(t.slice(0, -2))}(?:px)?`;
     return esc(t);
   // 値の後ろに語の続き(英数字、点、%、ハイフン)が来る行に当てないため(0 が 0.5 に当たらないようにするため)、末尾に否定の先読みを追加する。
@@ -50,7 +51,7 @@ function patternsOf(bad) {
     }
     for (const d of decls) {
       const v = valuePattern(d[2]);
-      // React の style のオブジェクトの名前の書き方に当てるため、border-radius を borderRadius のようにキャメルケースにする。
+      // JS の style のオブジェクトの名前の書き方(キャメルケースの名前)に当てるため、border-radius を borderRadius のようにキャメルケースにする。
       const camel = d[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       // 名前の前が英数字かハイフンの行(background-color と backgroundColor の中の color)に当てないため、後読みを付ける。
       out.push(new RegExp(`(?<![\\w-])${esc(d[1])}\\s*:\\s*['"\`]?${v}`, "i"));
@@ -61,13 +62,19 @@ function patternsOf(bad) {
 }
 
 // ボタンの位置の決まりは、違反の例のコードを持たないことが多く、CSS の行だけではその指定がボタンを入れる要素に当たると分からない。大きな CSS で照合者が見落とさないように、位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。
-const STYLE_FILE = /\.(?:css|scss|less)$/i;
+// 見た目のファイル(STYLE_FILE)は、設定の JSON の「スタイル」の拡張子のファイルとする。
 const PLACING = /(?<![\w-])(text-align|float|justify-content|justify-self|align-self|align-items|margin(?:-left|-right|-inline[\w-]*)?)\s*:\s*([^;{}]+)/gi;
-// 開きタグの属性。引用符、JSX の {}、<% %> の中の ">" (onClick={() => …} など)でタグが終わったとみなさないため、まとめて読む。
-// 引用符の中のテンプレートのタグ(<tpl:msg key="…" /> や <%= … %>)は、中に引用符を持つので、まとめて読む。
-const TPL = `<%[\\s\\S]*?%>|<[\\w:.-]+[^<>]*>`;
-const ATTR = `(?:"(?:${TPL}|[^"<]|<)*"|'(?:${TPL}|[^'<]|<)*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|<%[\\s\\S]*?%>|[^<>"'{}])`;
-const BUTTON = new RegExp(`<button\\b${ATTR}*>([\\s\\S]*?)</button>|<input\\b${ATTR}*?\\btype\\s*=\\s*["'](?:submit|button|reset)["']${ATTR}*>|<Button\\b${ATTR}*?(?:/>|>([\\s\\S]*?)</Button>)`, "i");
+// 開きタグの属性。引用符、波括弧の式 {}、テンプレートの区切り(設定の JSON の「テンプレートの区切り」)の中の ">" (onClick={() => …} や <?php … ?> など)でタグが終わったとみなさないため、まとめて読む。
+// 引用符の中のテンプレートのタグ(<tpl:msg key="…" /> や、テンプレートの区切りで囲んだ式)は、中に引用符を持つので、まとめて読む。
+const TPL = `${TEMPLATE_SPAN}|<[\\w:.-]+[^<>]*>`;
+const ATTR = `(?:"(?:${TPL}|[^"<]|<)*"|'(?:${TPL}|[^'<]|<)*'|${TEMPLATE_SPAN}|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^<>"'{}])`;
+// ボタンは、button の要素、type が submit、button、reset の input の要素と、タグの名前に button か btn を持つ要素(部品や独自のタグ。generating-design-md-and-system-html の sample-screen.mjs の TAG_HINTS と同じ形)とする。
+const BUTTON = new RegExp(`<(?<tag>(?=[A-Za-z])[\\w:.-]*(?:button|btn)[\\w:.-]*)(?![\\w:.-])${ATTR}*?(?:/>|>(?<body>[\\s\\S]*?)</\\k<tag>\\s*>)|<input\\b${ATTR}*?\\btype\\s*=\\s*["'](?:submit|button|reset)["']${ATTR}*>`, "i");
+// 開きタグと、その属性の名前と値の組。値のない「class:名前」の形も、属性として読む。
+const OPEN_TAG = new RegExp(`<([A-Za-z][\\w:.-]*)(?![\\w:.-])(${ATTR}*?)/?>`, "g");
+const ATTR_PAIR = new RegExp(`([^\\s=<>"'/{}]+)\\s*=\\s*("(?:${TPL}|[^"<]|<)*"|'(?:${TPL}|[^'<]|<)*'|${TEMPLATE_SPAN}|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^\\s<>"'{}]+)|(?<![\\w:-])(class:[\\w-]+)`, "g");
+// ボタンの文字から HTML のタグを除くときに、テンプレートのタグ(名前に「:」を持つタグと、「<」で始まるテンプレートの区切り)を残す。
+const NOT_TEXT = new RegExp(`<(?![\\w:.-]*:${TEMPLATE_LT_OPENERS.map((o) => `|${o}`).join("")})[^>]*>`, "g");
 
 function places(prop, value) {
   if (/^margin/i.test(prop)) return /\bauto\b/i.test(value);
@@ -122,21 +129,31 @@ function elementAt(text, at, tag) {
 }
 
 // クラスか id を持つ要素のうち、中にボタンがある箇所を、ボタンの文字が違うものから 3 件まで返す。最初の 1 件だけだと、同じクラスを「戻る」と「登録」に使う共通の CSS で、「登録」の違反を照合者が見ないため。
+// 画面のファイルの開きタグを、タグの名前、位置、属性の名前と値の組にする(ファイルごとに 1 回だけ読む)。
+const tagCache = new WeakMap();
+function openTags(screen) {
+  if (!tagCache.has(screen)) tagCache.set(screen, [...screen.text.matchAll(OPEN_TAG)].map((m) => ({ tag: m[1], index: m.index, attrs: [...m[2].matchAll(ATTR_PAIR)].map((a) => ({ name: a[1] ?? a[3], value: a[2] ?? "" })) })));
+  return tagCache.get(screen);
+}
+
+// 要素がクラスか id を使うか。クラスは、クラスを書く属性(class、className と、設定の JSON の「クラスを組み立てる属性の名前の形」に合う属性)の名前と値の中に、クラスの名前が語として出るかで見る。値の中のテンプレートの式(class="a {{ x ? 'foot' : '' }}")、モジュールの参照(className={styles.foot}、class={styles.foot}、:class="$style.foot")、属性の名前の中のクラス(class:foot、[class.foot])も、この見方で当たる。
+function usesName(attrs, name) {
+  const word = new RegExp(`(?<![\\w-])${esc(name.slice(1))}(?![\\w-])`);
+  if (name[0] === "#") return attrs.some((a) => a.name === "id" && word.test(a.value));
+  return attrs.some((a) => isClassAttr(a.name) && word.test(`${a.name} ${a.value}`));
+}
+
 function buttonUses(name, screens) {
   const found = new Map();
-  const attr = name[0] === "." ? "class(?:Name)?" : "id";
-  const word = esc(name.slice(1));
-  const open = new RegExp(`<([A-Za-z][\\w.-]*)\\b${ATTR}*?\\b${attr}\\s*=\\s*\\{?\\s*(["'\`])(?:(?!\\2)[^<>])*?(?<![\\w-])${word}(?![\\w-])`, "g");
-  // CSS Modules の className={styles.name} と className={styles['name']}。
-  const module = name[0] === "." ? new RegExp(`<([A-Za-z][\\w.-]*)\\b${ATTR}*?\\bclassName\\s*=\\s*\\{[^{}<>]*?(?:\\.|\\[["'])${word}(?![\\w-])`, "g") : null;
-  for (const { file, text } of screens) {
-    for (const m of [...text.matchAll(open), ...(module ? text.matchAll(module) : [])]) {
-      const button = elementAt(text, m.index, esc(m[1])).match(BUTTON);
+  for (const screen of screens) {
+    const { file, text } = screen;
+    for (const m of openTags(screen).filter((o) => usesName(o.attrs, name))) {
+      const button = elementAt(text, m.index, esc(m.tag)).match(BUTTON);
       if (!button) continue;
       // value の値は、中にテンプレートのタグがあっても、値の終わりの引用符まで読む。
       const value = button[0].match(new RegExp(`\\bvalue\\s*=\\s*(["'])((?:${TPL}|(?!\\1)[^<]|<)*)\\1`));
       // ボタンの見分けは、文字の全体で行い、表示だけを 60 文字に縮める。テンプレートのタグは、ボタンを見分ける文字として残す。
-      const label = (button[1] ?? button[2] ?? value?.[2] ?? "").replace(/<(?![\w:.-]*:|%)[^>]*>/g, "").replace(/\s+/g, " ").trim();
+      const label = (button.groups.body ?? value?.[2] ?? "").replace(NOT_TEXT, "").replace(/\s+/g, " ").trim();
       if (!found.has(label)) found.set(label, `${path.basename(file)}:${text.slice(0, m.index).split("\n").length} のボタン「${label.slice(0, 60)}」`);
       if (found.size === 3) return [...found.values()];
     }

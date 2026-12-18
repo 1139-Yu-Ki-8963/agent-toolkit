@@ -14,7 +14,7 @@ test('色は、16 進は 6 桁の小文字にし、関数と名前の書き方�
   assert.deepEqual(short('color', '#1A5'), ['色:#11aa55:hex']);
   assert.deepEqual(short('background', 'url(#abc) White'), ['色:white:name']);
   assert.deepEqual(short('color', 'rgba(0, 0, 0, .5)'), ['色:rgba(0,0,0,.5):rgba']);
-  assert.deepEqual(short('font-family', 'Red Hat, serif'), ['書体:Red Hat, serif:名前の並び']);
+  assert.deepEqual(short('font-family', 'Example Sans, serif'), ['書体:Example Sans, serif:名前の並び']);
 });
 
 test('余白と角は 1 つずつに分け、0 と var と auto は数えない', () => {
@@ -23,7 +23,7 @@ test('余白と角は 1 つずつに分け、0 と var と auto は数えない'
 });
 
 test('font の短い書き方は、大きさ、行の高さ、太さ、書体に分ける', () => {
-  assert.deepEqual(short('font', 'bold 14px/1.5 "Noto Sans", serif'), ['文字の大きさ:14px:px', '行の高さ:1.5:数値', '書体:Noto Sans, serif:名前の並び', '文字の太さ:700:言葉']);
+  assert.deepEqual(short('font', 'bold 14px/1.5 "Example Serif", serif'), ['文字の大きさ:14px:px', '行の高さ:1.5:数値', '書体:Example Serif, serif:名前の並び', '文字の太さ:700:言葉']);
 });
 
 test('影と動きは、まとめて 1 つの値にする', () => {

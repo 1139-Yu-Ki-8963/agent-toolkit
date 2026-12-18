@@ -32,3 +32,22 @@ test('画面のファイルと文書を分け、DESIGN.md と docs の画面の�
   assert.equal(findCss(p, 'src/order.html', '/css/main.css?v=1'), path.join(p, 'app/css/main.css'));
   assert.equal(findCss(p, 'src/order.html', 'https://cdn.example.com/ext.css'), null);
 });
+
+test('設定の JSON の拡張子、フォルダ、ファイルの名前の形で、一覧になかった書き方も、今まであった書き方と同じに分ける', () => {
+  const p = path.join(tmp, 'notation');
+  const files = {
+    'tailwind.config.js': '', 'uno.config.ts': '', 'theme.config.mjs': '',
+    '.next/a.html': '<b></b>', '.svelte-kit/b.html': '<b></b>', '.output/c.html': '<b></b>',
+    'tests/d.html': '<b></b>', 'cypress/e.html': '<b></b>',
+    'src/A.story.tsx': '', 'src/A.stories.tsx': '', 'src/page.njk': '<b></b>', 'src/page.html': '<b></b>',
+  };
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.join(p, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(p, rel), text);
+  }
+  const r = classify(p);
+  assert.deepEqual(r.設定, ['tailwind.config.js', 'theme.config.mjs', 'uno.config.ts']);
+  assert.deepEqual(r.外したフォルダ, ['.next', '.output', '.svelte-kit']);
+  assert.deepEqual(r.画面だけ外したフォルダ, ['cypress', 'tests']);
+  assert.deepEqual(r.画面, ['src/page.html', 'src/page.njk']);
+});

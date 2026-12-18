@@ -36,7 +36,7 @@ colors:
   text: "#1A1A1C"
 typography:
   body-md:
-    fontFamily: Noto Sans JP
+    fontFamily: Example Sans
     fontSize: 16px
 rounded:
   sm: 4px
@@ -87,7 +87,7 @@ test('DESIGN.md から、消した規則を除く規則とトークンを書き�
   assert.equal(r.json.mismatches.length, 5);
   assert.ok(r.json.mismatches.every((m) => m.startsWith('31 行目の規則 Colors-03 の塊が、')));
   assert.deepEqual(r.json.tokens.colors, { primary: '#0017C1', text: '#1A1A1C' });
-  assert.deepEqual(r.json.tokens.typography, { 'body-md': { fontFamily: 'Noto Sans JP', fontSize: '16px', fontWeight: 'なし', lineHeight: 'なし', letterSpacing: 'なし' } });
+  assert.deepEqual(r.json.tokens.typography, { 'body-md': { fontFamily: 'Example Sans', fontSize: '16px', fontWeight: 'なし', lineHeight: 'なし', letterSpacing: 'なし' } });
   assert.deepEqual(r.json.tokens.rounded, { sm: '4px' });
   assert.equal(r.json.tokens.spacing, 'なし');
   assert.equal(r.json.tokens.components, 'なし');

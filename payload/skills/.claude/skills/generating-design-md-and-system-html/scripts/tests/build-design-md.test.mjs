@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: build-design-md.mjs が、決定の記録から DESIGN.md の下書きを、既にある DESIGN.md の行を変えずに組み立てることを確かめる。DESIGN.md がないとき、front matter のトークンの形の DESIGN.md があるとき(値の決定の優先、食い違うトークン、同じ値で名前が違うトークン、版更新と消す規則と置き換える規則)、前の版の形の DESIGN.md があるとき、雛形を使うとき(番号の振り直しと出典の振り直し)、記録のあとに DESIGN.md が変わったとき、同じ記録から作った DESIGN.md があるとき
+// 目的: build-design-md.mjs が、決定の記録から DESIGN.md の下書きを、既にある DESIGN.md の行を変えずに組み立てることを確かめる。DESIGN.md がないとき、front matter のトークンの形の DESIGN.md があるとき(値の決定の優先、食い違うトークン、同じ値で名前が違うトークン、版更新と消す規則と置き換える規則)、前の版の形の DESIGN.md があるとき、雛形を使うとき(実物の雛形の一覧の雛形での番号の振り直しと出典の振り直しと、架空の雛形の行での、入れないトークン、Overview の行、一覧に行がないときの中止)、記録のあとに DESIGN.md が変わったとき、同じ記録から作った DESIGN.md があるとき
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-design-md.mjs と decision-record.mjs、tests/sample/決定の記録.json
+// 読むもの: 1 つ上の build-design-md.mjs と decision-record.mjs と template-list.mjs、tests/sample/決定の記録.json、assets/雛形の一覧.json と、その 1 行目が指す references/ の雛形
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -15,8 +15,11 @@ import { build, sha256, Stop } from '../build-design-md.mjs';
 import { partNumber } from '../check-inputs.mjs';
 import { writeFixture } from '../make-sample.mjs';
 import { parseRecord, recordProblems, renderRecord, renderRule, PREFIXES } from '../decision-record.mjs';
+import { readTemplates, templatePath } from '../template-list.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// 実物の雛形の一覧の 1 行目の雛形。
+const REAL = readTemplates()[0];
 const SAMPLE = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-build-design-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -99,7 +102,7 @@ function existingRecord(extra = {}) {
   const sources = [
     { id: 'S1', title: '色', location: 'docs/color.md', version: 'bbbb', state: '版更新' },
     { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
-    ...(extra.template ? [{ id: 'S3', title: 'デジタル庁デザインシステム', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', state: '雛形を使う' }] : []),
+    ...(extra.template ? [{ id: 'S3', title: extra.title ?? REAL.題名, location: extra.template.location, version: extra.template.version, state: '雛形を使う' }] : []),
   ];
   return record({
     values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', contentId: 'v-0000000000000001', evidence: { file: 'css/a.css', line: 1, quote: '.a{color:#1A5FB4}' }, count: 2, date: '2026-12-04' }],
@@ -123,7 +126,7 @@ function existingRecord(extra = {}) {
     ],
     removed: ['Colors-02'],
     max: { Colors: 3, Components: 1 },
-    ...extra,
+    ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'title')),
   });
 }
 
@@ -170,20 +173,87 @@ test('記録の形が違うときは、止まる', () => {
   assert.throws(() => build({ recordText: SAMPLE.replace('"見出し": "Colors-01"', '"見出し": "Colors-1"'), existingText: null, templateText: null }), (e) => e instanceof Stop && /決めた形と合わない/.test(e.reason));
 });
 
-test('雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', () => {
-  const tpl = fs.readFileSync(path.join(HERE, '..', '..', 'references', 'デジタル庁デザインシステムのDESIGN.mdの雛形.md'), 'utf8');
-  const text = existingRecord({ template: { state: '使う', source: 'S3', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9' } });
+test('実物の雛形の一覧の雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', () => {
+  const tpl = fs.readFileSync(templatePath(REAL), 'utf8');
+  const text = existingRecord({ template: { state: '使う', source: 'S3', location: REAL['ZIP の場所'], version: REAL.sha256 } });
   const r = build({ recordText: text, existingText: EXISTING, templateText: tpl, templateExcludedText: '**1. S1 a**\n**2. S1 b**\n' });
   assert.match(r.text, /### Colors-04: プライマリーカラーは/);
   assert.match(r.text, /- 出典: S3 foundations\/color\/index.md 「プライマリーカラーには/);
-  assert.match(r.text, /- S3: デジタル庁デザインシステム ドキュメント\(Markdown\)\(場所: https:\/\/design.digital.go.jp\/dads\/dads-markdown-20261127.zip/);
+  assert.ok(r.text.includes(`- S3: ${REAL.題名}`) && r.text.includes(`(場所: ${REAL['ZIP の場所']}、version: ${REAL.sha256})`));
   assert.doesNotMatch(r.text, /出典: S1 foundations/);
-  assert.match(r.text, /\n出典：デジタル庁デザインシステムウェブサイト/);
-  assert.doesNotMatch(r.text, /プライマリーカラーを、プロジェクトごとにキーカラーから選ぶ決まり/);
+  assert.match(r.text, /\n出典：/);
+  assert.ok(!r.text.split('\n').some((l) => new RegExp(REAL['Overview から外す行の形']).test(l)));
   assert.match(r.text, /  dsp-64b-140:\n/);
   assert.doesNotMatch(r.text.split('\n---\n')[0], /primary: "#000000"/);
   assert.equal(r.report.入れなかった決まりの件数, 2);
   assert.ok(r.report.規則の件数 > 100);
+});
+
+// 架空の雛形の行と、その雛形の全文。一覧の行の値だけで雛形を扱うことを確かめる。
+const FAKE_ROW = {
+  題名: '見本のデザインシステム',
+  'ZIP の場所': 'https://example.com/ds/sample-ds-20260101.zip',
+  sha256: 'aaaa',
+  雛形のファイル: '見本のデザインシステムの雛形.md',
+  入れなかった決まりのファイル: '見本のデザインシステムに入れなかった決まり.md',
+  雛形から入れないトークン: ['colors.placeholder'],
+  'Overview から外す行の形': '^見本のデザインシステムは、',
+  '既にある Overview に足す行の形': '^(?:出典：|この DESIGN\\.md は、)',
+};
+const FAKE_TPL = `---
+version: alpha
+name: 見本
+colors:
+  placeholder: "#000000"
+  accent: "#123456"
+---
+
+## Overview
+
+見本のデザインシステムは、仮の色を置いている。
+
+出典：見本のデザインシステム(https://example.com/ds/)
+
+この DESIGN.md は、見本のデザインシステムを加工して作成したものです。
+
+## Colors
+
+### Colors-01: 強調の色は \`colors.accent\` とする
+- 出典: S1 color.md 「強調の色は accent にする。」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: \`color: #123456;\`
+- 違反の例: \`color: #654321;\`
+
+## Sources
+
+- S1: 見本のデザインシステム ドキュメント(場所: https://example.com/ds/sample-ds-20260101.zip、version: aaaa)
+`;
+const fakeRecord = (existingText) => existingRecord({ title: FAKE_ROW.題名, template: { state: '使う', source: 'S3', location: FAKE_ROW['ZIP の場所'], version: FAKE_ROW.sha256 }, existing: { form: 'front matter のトークンの形', sources: [{ id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa' }, { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'oldrecord' }], max: { ...zero(), Colors: 2 }, sha256: sha256(existingText) } });
+
+test('架空の雛形の行では、行の値で、入れないトークン、Overview から外す行、出典の行を決める', () => {
+  const empty = EXISTING.replace('既にある説明の文。\n', '');
+  const r = build({ recordText: fakeRecord(empty), existingText: empty, templateText: FAKE_TPL, templateExcludedText: '**1. S1 a**\n', templateRow: FAKE_ROW });
+  const front = r.text.split('\n---\n')[0];
+  assert.match(front, /  accent: "#123456"/);
+  assert.doesNotMatch(front, /placeholder/);
+  assert.match(r.text, /### Colors-04: 強調の色は `colors.accent` とする\n- 出典: S3 color.md /);
+  assert.match(r.text, /- S3: 見本のデザインシステム ドキュメント\(場所: https:\/\/example.com\/ds\/sample-ds-20260101.zip、version: aaaa\)/);
+  assert.match(r.text, /\n出典：見本のデザインシステム/);
+  assert.doesNotMatch(r.text, /見本のデザインシステムは、仮の色/);
+  assert.equal(r.report.入れなかった決まりの件数, 1);
+});
+
+test('架空の雛形の行で、既にある Overview には、足す行の形に合う行だけを足し、形がない行では足さない', () => {
+  const r = build({ recordText: fakeRecord(EXISTING), existingText: EXISTING, templateText: FAKE_TPL, templateExcludedText: '', templateRow: FAKE_ROW });
+  assert.match(r.text, /既にある説明の文。\n\n出典：見本のデザインシステム[^\n]*\n\nこの DESIGN\.md は、/);
+  const { ['既にある Overview に足す行の形']: _, ...noAdd } = FAKE_ROW;
+  const n = build({ recordText: fakeRecord(EXISTING), existingText: EXISTING, templateText: FAKE_TPL, templateExcludedText: '', templateRow: noAdd });
+  assert.doesNotMatch(n.text, /出典：見本/);
+});
+
+test('雛形の一覧に、決定の記録の雛形の場所と version の行がないときは、終了コード 2 で止まる', () => {
+  assert.throws(() => build({ recordText: fakeRecord(EXISTING), existingText: EXISTING, templateText: FAKE_TPL, templateExcludedText: '' }), (e) => e instanceof Stop && e.code === 2 && /雛形の一覧/.test(e.reason));
 });
 
 test('前の版の形の DESIGN.md は、今の形に移して、移した組を出す', () => {

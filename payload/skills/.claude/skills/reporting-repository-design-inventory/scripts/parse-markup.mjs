@@ -1,18 +1,25 @@
 #!/usr/bin/env node
 // 目的: step 3-1 が使う部品として、画面のファイル(html、各種テンプレート、jsx、vue、js など)から、要素(タグ、属性、行、引用)、style の塊、読み込み、JS の中の文字列を取り出し、class の値を決まったクラスと組み立てるクラスに分ける
 // 引数: "<画面のファイルのパス>"
-// 読むもの: <画面のファイルのパス>
+// 読むもの: <画面のファイルのパス>、assets/標準のタグの名前.json、assets/画面のファイルの書き方.json(project-files.mjs 経由。拡張子の分類、コメントの区切り、テンプレートの区切り、クラスを組み立てる属性の名前の形)
 // 書くもの: なし(標準出力に {"要素", "style", "読み込み"} の 1 行の JSON)
 // 終了コード: 0 は取り出した。2 は呼び出しの誤りか、ファイルを読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NOTATION, anyOf, escapeRegExp, extsOf, pairsSource, TEMPLATE_PAIRS, TEMPLATE_OPEN_SOURCE } from './project-files.mjs';
 
 const STANDARD = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', '標準のタグの名前.json'), 'utf8'));
 const STANDARD_TAGS = new Set([...STANDARD.HTML, ...STANDARD.SVG].map((t) => t.toLowerCase()));
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 export const JS_EXTS = new Set(['.js', '.ts', '.mjs', '.cjs', '.jsx', '.tsx']);
-const COMPONENT_EXTS = new Set(['.js', '.ts', '.jsx', '.tsx', '.vue', '.svelte', '.astro']);
+// 部品とスクリプトの拡張子のファイルは、大文字で始まるタグを部品の名前として読み、JS のコメントと読み込みを読む。
+const COMPONENT_EXTS = extsOf('部品', 'スクリプト');
+// コメントの区切りのどれかで囲んだ所(閉じがあるものだけ)。一覧の順に試すので、長い開きを先に書いた区切りが勝つ。
+const COMMENTS = new RegExp(pairsSource(NOTATION['コメントの区切り']), 'g');
+// テンプレートの区切りのどれかで囲んだ所。
+const TEMPLATE_PAIRS_SOURCE = pairsSource(TEMPLATE_PAIRS);
+const isClassBuilder = anyOf(NOTATION['クラスを組み立てる属性の名前の形'], 'i');
 const QUOTE_LINES = 20;
 const QUOTE_CHARS = 1000;
 
@@ -35,10 +42,11 @@ export const lineAt = (text, index) => {
   return low + 1;
 };
 
-// コメントを、行と位置を変えないように空白にする。JS の「//」は、行の頭にあるものだけを消す(URL と本文の「//」を残すため)。
+// コメントを、行と位置を変えないように空白にする。マークアップとテンプレートのコメントは、設定の JSON の「コメントの区切り」で、閉じがあるものだけを消す(開きが値を組み立てる書き方と同じ字のときに、ファイルの終わりまで消さないため)。
+// JS の「//」は、行の頭にあるものだけを消す(URL と本文の「//」を残すため)。
 export function blankComments(text, ext) {
-  let out = text.replace(/<!--[\s\S]*?(?:-->|$)/g, blank).replace(/<%--[\s\S]*?(?:--%>|$)/g, blank);
-  if (JS_EXTS.has(ext) || ext === '.vue' || ext === '.svelte' || ext === '.astro') {
+  let out = text.replace(COMMENTS, blank);
+  if (COMPONENT_EXTS.has(ext)) {
     out = out.replace(/(^|[\s{};(,])(\/\*[\s\S]*?(?:\*\/|$))/g, (m, head, c) => head + blank(c)).replace(/(^[ \t]*)(\/\/[^\n]*)/gm, (m, head, c) => head + blank(c));
   }
   return out;
@@ -70,12 +78,9 @@ const skipTo = (text, i, close) => { const n = text.indexOf(close, i); return n 
 
 // i の位置がテンプレートのタグの始まりなら、その終わりの次の位置を返す。始まりでなければ -1。
 // 引用符で囲んだ値の中でも、テンプレートのタグの中の引用符では、値を終わらせない。
+// テンプレートの区切りは、設定の JSON の「テンプレートの区切り」から読む。
 function skipTemplateTag(text, i) {
-  if (text.startsWith('<%', i)) return skipTo(text, i, '%>');
-  if (text.startsWith('<?', i)) return skipTo(text, i, '?>');
-  if (text.startsWith('{{', i)) return skipTo(text, i, '}}');
-  if (text.startsWith('{%', i)) return skipTo(text, i, '%}');
-  if (text.startsWith('{#', i)) return skipTo(text, i, '#}');
+  for (const [open, close] of TEMPLATE_PAIRS) if (text.startsWith(open, i)) return skipTo(text, i, close);
   if (text.startsWith('${', i) || text.startsWith('#{', i)) return skipBraces(text, i + 1);
   return -1;
 }
@@ -99,9 +104,10 @@ function readOpenTag(text, i) {
     if (c === '>') return { attrs, end: i + 1, selfClosing: false };
     if (c === '/' && text[i + 1] === '>') return { attrs, end: i + 2, selfClosing: true };
     if (/\s/.test(c) || c === '/') { i++; continue; }
-    if (text.startsWith('<%', i)) { i = skipTo(text, i, '%>'); continue; }
-    if (text.startsWith('<?', i)) { i = skipTo(text, i, '?>'); continue; }
-    if (text.startsWith('{{', i) || c === '{') { i = skipBraces(text, i); continue; }
+    // 「{」で始まる所は、括弧の対で飛ばす。そのほかのテンプレートの区切りは、閉じまで飛ばす。
+    if (c === '{') { i = skipBraces(text, i); continue; }
+    const template = skipTemplateTag(text, i);
+    if (template !== -1) { i = template; continue; }
     if (c === '<' && /[A-Za-z#@/]/.test(text[i + 1] ?? '')) { i = skipAngleTemplate(text, i); continue; }
     if (c === '<') return null;
     const name = /[^\s=/>"'<{]+/y;
@@ -128,7 +134,7 @@ function readOpenTag(text, i) {
       attrs.push({ name: nm[0], value: text.slice(i + 1, end - 1), kind: 'expr', at: i + 1 });
       i = end;
     } else {
-      const bare = /(?:<%[\s\S]*?%>|\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}|[^\s>])+/y;
+      const bare = new RegExp(`(?:${TEMPLATE_PAIRS_SOURCE}|[^\\s>])+`, 'y');
       bare.lastIndex = i;
       const b = bare.exec(text);
       attrs.push({ name: nm[0], value: b ? b[0] : '', kind: 'string', at: i });
@@ -173,7 +179,7 @@ export function parseMarkup(text, ext) {
   });
   const elements = [];
   const loads = [];
-  const re = /<([A-Za-z][\w:.-]*)(?=[\s/>]|<%|<\?|\{\{|\{%)/g;
+  const re = new RegExp(`<([A-Za-z][\\w:.-]*)(?=[\\s/>]|${TEMPLATE_PAIRS.map(([o]) => escapeRegExp(o)).join('|')})`, 'g');
   for (let m = re.exec(body); m; m = re.exec(body)) {
     const tag = m[1];
     if (COMPONENT_EXTS.has(ext) && /[\w$]/.test(body[m.index - 1] ?? '')) continue;
@@ -202,9 +208,25 @@ export function parseMarkup(text, ext) {
   return { 要素: elements, style: styles, 読み込み: loads, 本文: body };
 }
 
-const TEMPLATE = /<%[\s\S]*?%>|<\?[\s\S]*?\?>|\{\{[\s\S]*?\}\}|\$\{[^{}]*\}|#\{[^{}]*\}|\{%[\s\S]*?%\}|\{[^{}]*\}|<[^<>]*>/g;
+// 値を組み立てる書き方: テンプレートの区切り(設定の JSON)、「${…}」「#{…}」、「{…}」、山かっこのタグ。
+const TEMPLATE = new RegExp(`${TEMPLATE_PAIRS_SOURCE}|\\$\\{[^{}]*\\}|#\\{[^{}]*\\}|\\{[^{}]*\\}|<[^<>]*>`, 'g');
+export const TEMPLATE_OPEN = new RegExp(TEMPLATE_OPEN_SOURCE);
 
-const JOINER = /^(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\(([\s\S]*)\)$/;
+// 関数の呼び出し 1 つだけの値(「識別子(…)」か「識別子.識別子(…)」)。関数の名前は問わない。
+const JOINER = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?\(([\s\S]*)\)$/;
+// 最初の「(」の対の「)」が、値の最後の字かを返す(「a(b) || c(d)」のような 2 つの呼び出しを 1 つと読まないため)。
+function isSingleCall(source) {
+  let depth = 0;
+  let quote = '';
+  for (let i = source.indexOf('('); i < source.length; i++) {
+    const c = source[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; }
+    else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return i === source.length - 1;
+  }
+  return false;
+}
 // 呼び出しの引数を、いちばん外の「,」で分ける。
 function topLevelArgs(source) {
   const args = [''];
@@ -221,8 +243,8 @@ function topLevelArgs(source) {
   return args.map((x) => x.trim()).filter(Boolean);
 }
 
-// class の属性から、決まったクラスと、組み立てる値かを分ける。
-export function classesFrom(element, ext) {
+// class の属性から、決まったクラスと、組み立てる値かを分ける。クラスを組み立てる属性は、名前が設定の JSON の「クラスを組み立てる属性の名前の形」のどれかに合う属性(拡張子を問わない)。
+export function classesFrom(element) {
   const classes = [];
   const dynamic = [];
   for (const a of element.attrs) {
@@ -234,8 +256,8 @@ export function classesFrom(element, ext) {
         const template = value.trim().match(/^`([^`]*)`$/);
         if (template) value = template[1];
         else if (literal) value = literal[2];
-        else if (JOINER.test(value.trim())) {
-          // cn("a b", 条件 && "c") のような結合の呼び出しは、引数のうち文字列そのものだけを決まったクラスにし、ほかは保留にする。
+        else if (JOINER.test(value.trim()) && isSingleCall(value.trim())) {
+          // join("a b", 条件 && "c") のような関数の呼び出しは、引数のうち文字列そのものだけを決まったクラスにし、ほかは保留にする。
           const args = topLevelArgs(value.trim().match(JOINER)[1]);
           const fixedArgs = args.map((x) => x.match(/^(["'])([^"']*)\1$/)).filter(Boolean);
           classes.push(...fixedArgs.flatMap((x) => x[2].split(/\s+/)).filter(Boolean));
@@ -244,12 +266,12 @@ export function classesFrom(element, ext) {
         }
         else { dynamic.push(`${a.name}={${a.value.trim()}}`); continue; }
       }
-      // {…} は、svelte、jsx、テンプレートの言語で値を組み立てる書き方。
+      // {…} とテンプレートの区切りは、部品とテンプレートのファイルで値を組み立てる書き方。
       const fixed = value.replace(TEMPLATE, '\u0000');
       if (fixed !== value) dynamic.push(`${a.name}="${a.value.trim()}"`);
       // 組み立てる値に隣り合う文字は、クラスの名前の一部なので、クラスにしない。
       classes.push(...fixed.split(/\s+/).filter((t) => t && !t.includes('\u0000')));
-    } else if (name === ':class' || name === 'v-bind:class' || name === '[ngclass]' || name === '[class]' || name === 'th:classappend' || name === 'th:class' || (ext === '.svelte' && name.startsWith('class:'))) {
+    } else if (isClassBuilder(a.name)) {
       dynamic.push(`${a.name}="${a.value.trim()}"`);
     }
   }

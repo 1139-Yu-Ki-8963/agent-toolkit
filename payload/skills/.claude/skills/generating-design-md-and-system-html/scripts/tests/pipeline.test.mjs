@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 既にある DESIGN.md があるプロジェクト(雛形なしと雛形あり)で、組み立て、検査、決まった直し方、検査し直し、DESIGN.md の書き出し、デザインシステムの HTML の作成と確かめを順に流し、終了コードと合否が SKILL.md の流れのとおりになることを確かめる。決めた値を指す既にある部品の色の比の warning は、既にある行を変えずに承認の材料へ回ることも確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のスクリプトの全部と、スキルの .tools/、tests/sample/決定の記録.json
+// 読むもの: 1 つ上のスクリプトの全部と、スキルの .tools/、assets/雛形の一覧.json、tests/sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -15,9 +15,12 @@ import { PREFIXES, renderRecord } from '../decision-record.mjs';
 import { fixtureNumbers, writeFixture } from '../make-sample.mjs';
 import { partNumber } from '../check-inputs.mjs';
 import { checkHtml } from '../check-html.mjs';
+import { readTemplates } from '../template-list.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SK = path.join(HERE, '..');
+// 雛形ありの流れは、実物の雛形の一覧の 1 行目の雛形を使う。
+const REAL = readTemplates()[0];
 const TOOLS = path.join(SK, '..', '.tools');
 const HAS_TOOLS = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js'));
 const SKIP = HAS_TOOLS ? false : '道具(.tools/)がない';
@@ -66,7 +69,7 @@ function recordFor(template, nums) {
   const sources = [
     { id: 'S1', title: '色', location: 'docs/color.md', version: 'aaaa', state: '作り直さない' },
     { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
-    ...(template ? [{ id: 'S3', title: 'デジタル庁デザインシステム', location: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', state: '雛形を使う' }] : []),
+    ...(template ? [{ id: 'S3', title: REAL.題名, location: REAL['ZIP の場所'], version: REAL.sha256, state: '雛形を使う' }] : []),
   ];
   const data = {
     project: { name: 'shop-app', description: 'ショップの画面', overview: [] },

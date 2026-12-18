@@ -26,7 +26,7 @@ export const FILES = {
   --space-md: 16px;
 }
 /* .commented { color: #123456; } */
-body { font-family: "Noto Sans JP", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }
+body { font-family: "Example Sans", sans-serif; font-size: 16px; line-height: 1.6; color: #222; }
 .btn { padding: 8px var(--space-md); background: var(--color-primary); color: white; border-radius: 4px; transition: opacity 150ms ease; }
 .btn-small { padding: 4px 8px; font-size: 12px; font-weight: bold; }
 .card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); letter-spacing: 0.02em; background-image: url(img/bg.png); }
@@ -50,7 +50,7 @@ html, body { background: #fafafa; }
 </body>
 </html>
 `,
-  'src/App.jsx': `import React from 'react';
+  'src/App.jsx': `import Kit from 'example-ui-kit';
 import '../app/css/main.css';
 
 export function App({ on }) {

@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // 目的: step 3-1 が使う部品として、画面のファイルの中の、部品の候補になりうる場所(ファイル、行、そうみた理由)を、3 種類の見つけ方で探す。collect-inventory.mjs が読み込む
 // 引数: "<画面の見た目の現状調査結果.json のパス>" "<プロジェクトのフォルダ>"(標準出力に、候補になりうる場所の一覧の JSON を出す)
-// 読むもの: 引数の 2 つ。JSON の「調べた範囲.ファイル」が挙げる画面のファイル
+// 読むもの: 引数の 2 つ。JSON の「調べた範囲.ファイル」が挙げる画面のファイル。assets/画面のファイルの書き方.json(project-files.mjs 経由。拡張子の分類)
 // 書くもの: なし
 // 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { extsOf } from './project-files.mjs';
 
 export const REASON_BUILD = 'スクリプトの中で HTML の文字を組み立てている行';
 export const REASON_COMBO = '2 か所以上で同じクラスの組み合わせを持つのに、部品に集まっていない要素';
 export const REASON_TYPE = '種類の属性を実行のときに組み立てている要素';
 
-const SCRIPT_EXTS = new Set(['.js', '.ts', '.mjs', '.cjs', '.jsx', '.tsx', '.vue', '.svelte', '.astro', '.html', '.htm', '.erb', '.ejs', '.php', '.hbs', '.njk', '.twig', '.jsp', '.cshtml']);
+// スクリプトを書けるファイルは、設定の JSON の拡張子の分類のうち、スタイルのほかの 4 つ。
+const SCRIPT_EXTS = extsOf('マークアップ', '部品', 'スクリプト', 'テンプレート');
 // 1 種類目: 要素や HTML の文字を、スクリプトで組み立てる書き方。
 const BUILD = /\b(?:createElement|createElementNS|insertAdjacentHTML|outerHTML|innerHTML)\b|\.className\s*\+?=|\.classList\.(?:add|toggle)\(|(["'`])[^"'`\n]*<[A-Za-z][\w:-]*(?:[\s>/])[^\n]*\1/;
 // 2 種類目: スクリプトの文字列にあるクラスの並び。

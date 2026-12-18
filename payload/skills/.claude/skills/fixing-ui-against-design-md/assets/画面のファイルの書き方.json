@@ -1,0 +1,20 @@
+{
+  "画面のファイルの拡張子": {
+    "マークアップ": [".html", ".htm", ".xhtml"],
+    "部品": [".jsx", ".tsx", ".vue", ".svelte", ".astro"],
+    "スクリプト": [".js", ".ts", ".mjs", ".cjs"],
+    "スタイル": [".css", ".scss", ".sass", ".less"],
+    "テンプレート": [".php", ".erb", ".ejs", ".hbs", ".njk", ".twig", ".jsp", ".cshtml"]
+  },
+  "依存と作った物のフォルダ": ["node_modules", ".git", "dist", "build", "out", "target", "coverage", "vendor", "__pycache__", ".cache", ".output", ".next", ".nuxt", ".svelte-kit", ".angular", ".astro", ".turbo", ".parcel-cache", ".claude", ".cursor", ".vscode", ".idea"],
+  "見本とテストのフォルダ": ["mockups", "mocks", "__mocks__", "e2e", "docs", "tests", "test", "__tests__", "fixtures", "stories", ".storybook", "storybook-static", ".ladle", "cypress"],
+  "見本とテストのファイルの名前の形": ["\\.(?:test|spec|stories|story)\\.[^.]+$", "\\.min\\.(?:js|css)$", "\\.d\\.ts$"],
+  "値を決める設定のファイルの名前の形": ["^tailwind\\.config\\.", "^uno(?:css)?\\.config\\.", "^windi\\.config\\.", "^panda\\.config\\.", "^stitches\\.config\\.", "^theme\\.config\\."],
+  "クラスを組み立てる属性の名前の形": ["^(?:v-bind|x-bind)?:class$", "^\\[(?:ng)?class(?:\\.[^\\]]+)?\\]$", "^ng-class$", "^th:class(?:append)?$", "^class:"],
+  "style を組み立てる属性の名前の形": ["^(?:v-bind|x-bind)?:style$", "^\\[(?:ng)?style(?:\\.[^\\]]+)?\\]$", "^ng-style$", "^th:style(?:append)?$", "^style:"],
+  "CSS を書くタグ付きテンプレートの関数": ["styled", "css", "createGlobalStyle", "injectGlobal", "keyframes", "global"],
+  "見た目を決めるオブジェクトを受け取る関数": ["StyleSheet.create", "makeStyles", "createStyles", "createTheme", "tss.create", "style", "globalStyle", "recipe"],
+  "クラスの名前で値を書く CSS の指令": ["@apply", "--at-apply"],
+  "テンプレートの区切り": [["<%", "%>"], ["<?", "?>"], ["{{", "}}"], ["{%", "%}"], ["{#", "#}"]],
+  "コメントの区切り": [["<!--", "-->"], ["<%--", "--%>"], ["{{!--", "--}}"], ["{{!", "}}"], ["{#", "#}"], ["@*", "*@"]]
+}

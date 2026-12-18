@@ -209,3 +209,44 @@ test('値の使いみちごとの見つかり方は、値の使いみちの表�
   assert.equal(primary.見立て, '外の仕組みの CSS(画面が読み込む部品の仕組みの CSS)で決まると見られる');
   assert.equal(primary.人にしてほしいこと, '外の CSS のファイルか、画面の URL を渡す');
 });
+
+const colorsOf = (r) => r.値.色.map((e) => e.値).sort();
+
+test('設定の JSON の「style を組み立てる属性の名前の形」に合う属性は、:style と同じに、オブジェクトの値を宣言として読む', () => {
+  const known = colorsOf(only('style-known', 'a.html', `<p :style="{ color: '#112233' }">a</p>\n`));
+  assert.deepEqual(known, ['#112233']);
+  for (const [i, attr] of ['x-bind:style', '[ngStyle]', 'v-bind:style'].entries()) {
+    assert.deepEqual(colorsOf(only(`style-${i}`, 'a.html', `<p ${attr}="{ color: '#112233' }">a</p>\n`)), known, attr);
+  }
+  // オブジェクトでない値は、組み立てる style の保留にする。
+  assert.ok(only('style-bind', 'a.html', '<p [style.color]="c">a</p>\n').保留.some((h) => h.種類 === '組み立てる style' && h.何が === 'c'));
+});
+
+test('設定の JSON の「CSS を書くタグ付きテンプレートの関数」の中は、名前を問わず CSS として読む', () => {
+  for (const [i, head] of ['css', 'styled.div', 'styled(Box).attrs({ role: "note" })', 'injectGlobal', 'global'].entries()) {
+    assert.deepEqual(colorsOf(only(`tagged-${i}`, 'a.js', `const s = ${head}\`\n  color: #445566;\n\`;\n`)), ['#445566'], head);
+  }
+});
+
+test('設定の JSON の「見た目を決めるオブジェクトを受け取る関数」の呼び出しは保留にし、名前の一部が同じだけの関数は保留にしない', () => {
+  const held = (name, text) => only(name, 'a.js', text).保留.filter((h) => h.何が === 'a.js の style のオブジェクト').length;
+  assert.equal(held('obj-1', 'const s = StyleSheet.create({ a: { color: x } });\n'), 1);
+  assert.equal(held('obj-2', 'const s = recipe({ base: { color: x } });\n'), 1);
+  assert.equal(held('obj-3', 'const s = style({ color: x });\n'), 1);
+  assert.equal(held('obj-4', 'const c = getComputedStyle(el, { a: 1 });\nel.style({ a: 1 });\n'), 0);
+});
+
+test('設定の JSON の「クラスの名前で値を書く CSS の指令」の文は、@apply と同じに、指令の名前つきの保留にする', () => {
+  const r = only('directive', 'a.css', '.a { @apply p-2; }\n.b { --at-apply: m-1; }\n');
+  assert.deepEqual(r.保留.filter((h) => h.種類 === 'クラス名の中の値').map((h) => h.何が), ['@apply p-2', '--at-apply m-1']);
+  assert.ok(!r.CSS変数.some((v) => v.名前 === '--at-apply'));
+});
+
+test('設定の JSON の「テンプレートの区切り」を持つ style の値と type の値は、<%= %> と同じに組み立てる値にする', () => {
+  for (const [i, t] of [['<%= c %>', '<%= k %>'], ['{% c %}', '{% k %}'], ['<?= c ?>', '<?= k ?>']].entries()) {
+    const r = only(`tpl-${i}`, 'a.html', `<input type="${t[1]}" class="f" style="color: ${t[0]}">\n`);
+    assert.equal(r.部品[0].種類の属性, null, t[1]);
+    assert.ok(r.保留.some((h) => h.種類 === '組み立てる style'), t[0]);
+    assert.ok(r.保留.some((h) => h.種類 === '組み立てる種類の属性'), t[1]);
+  }
+});

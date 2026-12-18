@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// 目的: step 3-1 が使う部品として、css、scss、less の文を、宣言(プロパティ、値、行、セレクタ)、読み込み(@import)、定義するクラス、変数の定義に分ける
+// 目的: step 3-1 が使う部品として、css、scss、less の文を、宣言(プロパティ、値、行、セレクタ)、読み込み(@import)、定義するクラス、変数の定義、クラスの名前で値を書く指令の文(適用)に分ける
 // 引数: "<css か scss か less のファイルのパス>"
-// 読むもの: <css か scss か less のファイルのパス>
+// 読むもの: <css か scss か less のファイルのパス>、assets/画面のファイルの書き方.json(project-files.mjs 経由。クラスの名前で値を書く CSS の指令)
 // 書くもの: なし(標準出力に {"宣言", "読み込み", "クラス", "適用"} の 1 行の JSON)
 // 終了コード: 0 は分けた。2 は呼び出しの誤りか、ファイルを読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { NOTATION } from './project-files.mjs';
 
+const DIRECTIVES = NOTATION['クラスの名前で値を書く CSS の指令'];
 const blank = (s) => s.replace(/[^\n]/g, ' ');
 
 // コメントを、行と位置を変えないように空白にする。文字列の中は残す。lineComments は scss と less の「//」のコメント。
@@ -49,7 +51,9 @@ export function parseCss(text, { firstLine = 1, lineComments = false, selector =
       for (const m of imp[1].matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)|["']([^"']+)["']/g)) result.読み込み.push({ 先: m[1] ?? m[2], 行: at });
       return;
     }
-    if (/^@apply\s/.test(s)) { result.適用.push({ 値: s.slice(7).trim(), 行: at }); return; }
+    // クラスの名前で値を書く指令(設定の JSON)で始まる文は、宣言にせず、指令と値を分ける。指令の後ろの「:」も除く。
+    const directive = DIRECTIVES.find((x) => s.startsWith(x) && /[\s:]/.test(s[x.length] ?? ''));
+    if (directive) { result.適用.push({ 指令: directive, 値: s.slice(directive.length).replace(/^\s*:?/, '').trim(), 行: at }); return; }
     const d = s.match(/^(--[^\s:]+|[$@][\w-]+|-?[A-Za-z][\w-]*)\s*:\s*([\s\S]*)$/);
     if (d && d[2].trim()) result.宣言.push({ プロパティ: d[1].startsWith('--') || /^[$@]/.test(d[1]) ? d[1] : d[1].toLowerCase(), 値: d[2].replace(/\s*!(important|default|global)\b/g, '').replace(/\s+/g, ' ').trim(), 行: at, セレクタ: current() });
   };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: find-latest-zip.mjs が、ページの dads-markdown-<8 桁の日付>.zip の名前のうち日付の最も新しい名前を出し、名前がないページと読めないページで名前を出さないことを、ネットワークを使わずに確かめる
+// 目的: find-latest-zip.mjs が、架空の雛形の行の ZIP の名前の形で、ページの名前のうち版の最も新しい名前を出し、名前がないページと読めないページで名前を出さず、雛形の一覧にない URL を呼び出しの誤りにすることを、ネットワークを使わずに確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の find-latest-zip.mjs
+// 読むもの: 1 つ上の find-latest-zip.mjs と、assets/雛形の一覧.json
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -12,22 +12,25 @@ import { fileURLToPath } from 'node:url';
 import { latestZipName, findLatest } from '../find-latest-zip.mjs';
 
 const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-latest-zip.mjs');
+const ROW = { 'ZIP の名前の形': 'sample-ds-\\d{8}\\.zip' };
 
-test('日付の最も新しい名前を出す', () => {
-  assert.equal(latestZipName('<a href="x/dads-markdown-20261127.zip">a</a> dads-markdown-20250101.zip dads-markdown-20261201.zip'), 'dads-markdown-20261201.zip');
+test('版の最も新しい名前を出し、形に合わない名前は数えない', () => {
+  assert.equal(latestZipName('<a href="x/sample-ds-20261127.zip">a</a> sample-ds-20250101.zip sample-ds-20261201.zip other-29991231.zip', ROW), 'sample-ds-20261201.zip');
 });
 
 test('名前がないページは null', () => {
-  assert.equal(latestZipName('<p>なし</p>'), null);
+  assert.equal(latestZipName('<p>なし</p>', ROW), null);
 });
 
 test('読めないページは null(fetch を差し替えて、ネットワークを使わない)', async () => {
-  assert.equal(await findLatest('https://example.com/resources/', async () => ({ ok: false, text: async () => '' })), null);
-  assert.equal(await findLatest('https://example.com/resources/', async () => ({ ok: true, text: async () => 'dads-markdown-20261127.zip' })), 'dads-markdown-20261127.zip');
+  assert.equal(await findLatest('https://example.com/resources/', ROW, async () => ({ ok: false, text: async () => '' })), null);
+  assert.equal(await findLatest('https://example.com/resources/', ROW, async () => ({ ok: true, text: async () => 'sample-ds-20261127.zip' })), 'sample-ds-20261127.zip');
 });
 
-test('引数がないときは終了コード 2 と中止の 2 行', () => {
-  const r = spawnSync(process.execPath, [S], { encoding: 'utf8' });
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
+test('引数がないときと、雛形の一覧にない URL のときは、終了コード 2 と中止の 2 行', () => {
+  for (const args of [[], ['https://example.com/none/']]) {
+    const r = spawnSync(process.execPath, [S, ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
+  }
 });

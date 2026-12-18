@@ -44,8 +44,8 @@ test('値の書き方は、色と記号を持つ文字を二重引用符で囲�
   assert.equal(yamlValue('{colors.primary}'), '"{colors.primary}"');
   assert.equal(yamlValue('16px'), '16px');
   assert.equal(yamlValue('1.5'), '1.5');
-  assert.equal(yamlValue('Noto Sans JP'), 'Noto Sans JP');
-  assert.equal(yamlValue('"Noto", sans-serif'), '"\\"Noto\\", sans-serif"');
+  assert.equal(yamlValue('Example Sans'), 'Example Sans');
+  assert.equal(yamlValue('"Example", sans-serif'), '"\\"Example\\", sans-serif"');
 });
 
 test('文章を front matter と本文に分け、本文を節と規則の塊に分ける(コードブロックの中の見出しは分けない)', () => {

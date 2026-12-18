@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまり、値の使いみちごとの見つかり方(assets/値の使いみちの表.json で計算する)を、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>" "<一時フォルダのパス>"
-// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、assets/値の使いみちの表.json(usage-table.mjs 経由)
+// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、assets/値の使いみちの表.json(usage-table.mjs 経由)、assets/画面のファイルの書き方.json(project-files.mjs 経由。style を組み立てる属性の名前の形、CSS を書くタグ付きテンプレートの関数、見た目を決めるオブジェクトを受け取る関数、テンプレートの区切り)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と <一時フォルダのパス>/候補になりうる場所の一覧.json(書いた直後に、形のファイルで確かめる)。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読めないか書けない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, findCss, CSS_EXTS } from './project-files.mjs';
+import { anyOf, classify, escapeRegExp, findCss, CSS_EXTS, NOTATION, pairsSource, TEMPLATE_PAIRS } from './project-files.mjs';
 import { parseCss } from './parse-css.mjs';
 import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
-import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS } from './parse-markup.mjs';
+import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS, TEMPLATE_OPEN } from './parse-markup.mjs';
 import { groupParts, UNDECIDED_KIND } from './group-parts.mjs';
 import { addContentIds } from './content-id.mjs';
 import { findPlaces } from './find-candidate-places.mjs';
@@ -33,6 +33,16 @@ const NATIVE_PARTS = new Set(['button', 'input', 'select', 'textarea', 'a', 'tab
 const NOT_PARTS = new Set(['html', 'head', 'meta', 'link', 'script', 'style', 'title', 'base', 'noscript']);
 const DOC_WORDS = ['デザイン', '色', '配色', '書体', 'フォント', '文字の大きさ', '余白', '角丸', '影', 'ボタン', '画面', '部品', 'design', 'color', 'font', 'spacing', 'button', 'style', 'ui'];
 const UNITLESS = new Set(['font-weight', 'line-height', 'opacity', 'z-index', 'flex', 'flex-grow', 'flex-shrink', 'order', 'zoom']);
+// style を組み立てる属性は、名前が設定の JSON の「style を組み立てる属性の名前の形」のどれかに合う属性。
+const isStyleBuilder = anyOf(NOTATION['style を組み立てる属性の名前の形'], 'i');
+// style の値の中の、テンプレートの区切り(設定の JSON)で囲んだ所と、その開き。
+const TEMPLATE_IN_VALUE = new RegExp(pairsSource(TEMPLATE_PAIRS), 'g');
+const TEMPLATE_PAIR_OPEN = new RegExp(TEMPLATE_PAIRS.map(([o]) => escapeRegExp(o)).join('|'));
+const namesSource = (names) => names.map(escapeRegExp).join('|');
+// CSS を書くタグ付きテンプレート: 設定の JSON の関数の名前に、「.名前」か「(…)」と、「.attrs(…)」が付いてよい形。JS の名前なので、大文字と小文字を区別する。
+const TAGGED_CSS = new RegExp(String.raw`(?<![\w$])(?:${namesSource(NOTATION['CSS を書くタグ付きテンプレートの関数'])})(?:\.\w+|\([^()]*\))?(?:\.attrs\([^()]*\))?\s*(?:<[^<>` + '`' + String.raw`]*>)?\s*` + '`([^`]*)`', 'g');
+// 見た目を決めるオブジェクトを受け取る関数(設定の JSON)の呼び出し。前が「.」か名前の字のときは、ほかの名前の一部なので外す。
+const STYLE_OBJECT_CALL = new RegExp(String.raw`(?<![\w$.])(?:${namesSource(NOTATION['見た目を決めるオブジェクトを受け取る関数'])})\s*\(`, 'g');
 
 const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const slash = (p) => p.split(path.sep).join('/');
@@ -114,7 +124,7 @@ export function collect(project, startedAt) {
     for (const c of r.クラス) defined.add(c);
     for (const d of r.宣言) addDeclaration(file, lines, d);
     for (const l of r.読み込み) loads.push({ 種類: 'stylesheet', 先: l.先, ファイル: file, 行: l.行, 引用: (lines[l.行 - 1] ?? '').trim() });
-    for (const a of r.適用) hold('クラス名の中の値', `@apply ${a.値}`, file, a.行, (lines[a.行 - 1] ?? '').trim(), '値がクラス名の中にあり、css の宣言にない', 'クラス名が指す値の定義');
+    for (const a of r.適用) hold('クラス名の中の値', `${a.指令} ${a.値}`, file, a.行, (lines[a.行 - 1] ?? '').trim(), '値がクラス名の中にあり、css の宣言にない', 'クラス名が指す値の定義');
   };
 
   const screen = [];
@@ -152,7 +162,7 @@ export function collect(project, startedAt) {
         let kind = null;
         const typeAttr = el.attrs.find((x) => x.name.toLowerCase() === 'type');
         if (typeAttr) {
-          if (typeAttr.kind === 'string' && !/<%|<\?|\{\{|\{%|\$\{|#\{/.test(typeAttr.value)) kind = typeAttr.value.trim() === '' ? null : typeAttr.value.trim();
+          if (typeAttr.kind === 'string' && !TEMPLATE_OPEN.test(typeAttr.value)) kind = typeAttr.value.trim() === '' ? null : typeAttr.value.trim();
           else {
             typePlaces.push({ ファイル: rel, 行: el.行 });
             hold('組み立てる種類の属性', `${typeAttr.name}="${typeAttr.value.trim()}"`, rel, el.行, quoteLine, '種類の属性の値を実行のときに組み立てるので、ファイルを読むだけでは値が決まらない', '実行のときに付く種類の属性の値');
@@ -168,11 +178,11 @@ export function collect(project, startedAt) {
       for (const a of el.attrs) {
         const name = a.name.toLowerCase();
         if (name === 'style' && a.kind === 'string') {
-          const clean = a.value.replace(/<%[\s\S]*?%>|<\?[\s\S]*?\?>|\{\{[\s\S]*?\}\}/g, '');
+          const clean = a.value.replace(TEMPLATE_IN_VALUE, '');
           if (clean !== a.value) hold('組み立てる style', a.value.trim(), rel, el.行, quoteLine, 'style の値を実行のときに組み立てる', '実行のときに当たる値');
-          for (const d of parseCss(a.value, { firstLine: lineAt(text, a.at), selector }).宣言) if (!/<%|<\?|\{\{/.test(d.値)) addDeclaration(rel, lines, d);
+          for (const d of parseCss(a.value, { firstLine: lineAt(text, a.at), selector }).宣言) if (!TEMPLATE_PAIR_OPEN.test(d.値)) addDeclaration(rel, lines, d);
           handled.push([a.at, a.at + a.value.length]);
-        } else if ((name === 'style' && a.kind === 'expr') || name === ':style') {
+        } else if ((name === 'style' && a.kind === 'expr') || isStyleBuilder(a.name)) {
           const { decls, dynamic: unknown } = objectDeclarations(a.value);
           for (const d of decls) addDeclaration(rel, lines, { プロパティ: d.prop, 値: d.value, 行: lineAt(text, a.at + d.offset), セレクタ: selector });
           if (unknown || decls.length === 0) hold('組み立てる style', a.value.trim(), rel, el.行, quoteLine, 'style の値を実行のときに組み立てる', '実行のときに当たる値');
@@ -183,8 +193,8 @@ export function collect(project, startedAt) {
         }
       }
     }
-    // styled.x`…` と css`…` の中は CSS として読む。
-    for (const m of body.matchAll(/(?<![\w$])(?:styled(?:\.\w+|\([^()]*\))(?:\.attrs\([^()]*\))?|css|createGlobalStyle|keyframes)\s*(?:<[^<>`]*>)?\s*`([^`]*)`/g)) {
+    // CSS を書くタグ付きテンプレートの中は、CSS として読む。
+    for (const m of body.matchAll(TAGGED_CSS)) {
       const at = m.index + m[0].length - 1 - m[1].length;
       addCss(rel, lines, m[1].replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, (x) => x.replace(/[^\n]/g, ' ')), { firstLine: lineAt(text, at), selector: '&' });
       handled.push([at, at + m[1].length]);
@@ -201,7 +211,7 @@ export function collect(project, startedAt) {
     }
     // style={…} でない JS の style のオブジェクトは、プロパティと値が同じ行にあっても、当たる要素が決まらない。
     if (JS_EXTS.has(ext)) {
-      for (const m of body.matchAll(/(?:StyleSheet\.create|makeStyles|createTheme)\s*\(/g)) {
+      for (const m of body.matchAll(STYLE_OBJECT_CALL)) {
         const brace = body.indexOf('{', m.index);
         if (brace === -1) continue;
         const n = lineAt(text, m.index);

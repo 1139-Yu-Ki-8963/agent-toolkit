@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 4-1 で、プロジェクトの直下の DESIGN.mdの決定の記録.json と、既にある DESIGN.md(あるときだけ)と、デジタル庁デザインシステムの雛形(記録が「使う」のときだけ)から、DESIGN.md の下書きを、AI の判断なしに組み立てる。値の決定、ルールの文書のトークン、規則の塊、消す規則、出典、プロジェクトの name と description と Overview を、リファレンス DESIGN.mdの組み立て方.md の表のとおりに写し、既にある DESIGN.md の行は 1 字も変えずに残す。決定の記録を書いたあとに DESIGN.md が変わっていたときは止まる。この決定の記録から作った DESIGN.md が既にあるときは、書き換えない
+// 目的: step 4-1 で、プロジェクトの直下の DESIGN.mdの決定の記録.json と、既にある DESIGN.md(あるときだけ)と、雛形の一覧(assets/雛形の一覧.json)で決定の記録の雛形の場所と version に当たる行の雛形(記録が「使う」のときだけ)から、DESIGN.md の下書きを、AI の判断なしに組み立てる。値の決定、ルールの文書のトークン、規則の塊、消す規則、出典、プロジェクトの name と description と Overview を、リファレンス DESIGN.mdの組み立て方.md の表のとおりに写し、既にある DESIGN.md の行は 1 字も変えずに残す。決定の記録を書いたあとに DESIGN.md が変わっていたときは止まる。この決定の記録から作った DESIGN.md が既にあるときは、書き換えない
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/DESIGN.md(あるときだけ)、スキルの references/ の雛形と雛形の入れなかった決まり(記録が雛形を使うときだけ) と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/DESIGN.md(あるときだけ)、assets/雛形の一覧.json と、その行が指すスキルの references/ の雛形と雛形の入れなかった決まり(記録が雛形を使うときだけ) と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)
 // 書くもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、組み立ての記録.json({"規則の件数","消した規則","入れなかった決まりの件数","食い違ったトークン","同じ値で名前が違うトークン","前の版の形から移した組","仮の値","書き換えの有無",…})、入れなかった決まりの一覧.md。標準出力に組み立ての記録の JSON の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は下書きを書いた(既にある DESIGN.md と違う)。3 は下書きが既にある DESIGN.md と同じ(書き換えない)。1 は決定の記録が読めないか食い違うか、DESIGN.md が記録のあとに変わっている。2 は呼び出しの誤りか、読めないか書けない(決定の記録と画面の見た目の現状調査結果.json の形かつながりが外れたときも、読む直前の確かめで止まる)
+// 終了コード: 0 は下書きを書いた(既にある DESIGN.md と違う)。3 は下書きが既にある DESIGN.md と同じ(書き換えない)。1 は決定の記録が読めないか食い違うか、DESIGN.md が記録のあとに変わっている。2 は呼び出しの誤りか、読めないか書けないか、雛形の一覧に決定の記録の雛形の行がない(決定の記録と画面の見た目の現状調査結果.json の形かつながりが外れたときも、読む直前の確かめで止まる)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,14 +13,12 @@ import { frontTokensOf, parseRecord, recordProblems, renderRule } from './decisi
 import { formOf, sourcesOf } from './read-existing-design.mjs';
 import { appendToBlock, childKeys, getLeaf, omittedSections, removeKey, setLeaf, splitBlocks, splitDocument, splitSections, yamlValue } from './front-matter.mjs';
 import { migrate } from './migrate-old-form.mjs';
+import { readTemplates, templateExcludedPath, templateFor, templatePath } from './template-list.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const RECORD_NAME = 'DESIGN.mdの決定の記録.json';
 export const DRAFT_NAME = 'DESIGN.mdの下書き.md';
 export const BUILD_NAME = '組み立ての記録.json';
 export const EXCLUDED_NAME = '入れなかった決まりの一覧.md';
-export const TEMPLATE_FILE = 'デジタル庁デザインシステムのDESIGN.mdの雛形.md';
-export const TEMPLATE_EXCLUDED_FILE = 'デジタル庁デザインシステムのDESIGN.mdに入れなかった決まり.md';
 const TEN = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Components', 'Accessibility', 'Sources'];
 const RULE_SECTIONS = { Colors: 'Colors', Typography: 'Typography', Layout: 'Layout', Elevation: 'Elevation & Depth', Shapes: 'Shapes', Motion: 'Motion', Components: 'Components', Accessibility: 'Accessibility' };
 const ALIAS = { 'Brand & Style': 'Overview', 'Layout & Spacing': 'Layout', Elevation: 'Elevation & Depth', 'Motion & Micro-interaction': 'Motion', 'Motion & Micro-interactions': 'Motion' };
@@ -160,8 +158,8 @@ function dropBrokenRefs(F, names, report) {
 
 const rowOf = (s, version) => `- ${s.id}: ${s.title}(場所: ${s.location}、version: ${version})`;
 
-// 決定の記録、既にある DESIGN.md の全文(なければ null)、雛形の全文(なければ null)から、下書きの全文と、組み立ての記録を作る。
-export function build({ recordText, existingText, templateText, templateExcludedText, project }) {
+// 決定の記録、既にある DESIGN.md の全文(なければ null)、雛形の全文(なければ null)、雛形の一覧の行(templateRow。渡さないときは、雛形の一覧から決定の記録の雛形に当たる行を引く)から、下書きの全文と、組み立ての記録を作る。
+export function build({ recordText, existingText, templateText, templateExcludedText, templateRow, project }) {
   const rec = parseRecord(recordText);
   const problems = recordProblems(rec);
   if (problems.length > 0) throw new Stop(1, `決定の記録が、決めた形と合わない(${problems.slice(0, 5).join('。')})。`, AGAIN);
@@ -203,7 +201,13 @@ export function build({ recordText, existingText, templateText, templateExcluded
   const addedBefore = new Set(childKeys(F, ['components']));
   const incoming = rec.tokens.map((t) => ({ name: t.name, value: t.value, source: t.source }));
   const tpl = rec.template && rec.template.state === '使う' ? rec.template : null;
-  if (tpl) for (const t of frontTokensOf(templateText)) if (t.name !== 'colors.primary') incoming.push({ name: t.name, value: t.value, source: tpl.source });
+  const row = tpl ? (templateRow ?? templateFor(tpl, readTemplates())) : null;
+  if (tpl && !row) throw new Stop(2, `雛形の一覧 assets/雛形の一覧.json に、決定の記録の雛形(場所 ${tpl.location}、version ${tpl.version})の行がない。`, 'スキルを入れ直すか、generating-design-decision-record を流して決定の記録を作り直してから、もう一度依頼する。');
+  const skipTokens = new Set(row?.['雛形から入れないトークン'] ?? []);
+  const lineRe = (k) => (row?.[k] ? new RegExp(row[k]) : null);
+  const dropOverview = lineRe('Overview から外す行の形');
+  const addOverview = lineRe('既にある Overview に足す行の形');
+  if (tpl) for (const t of frontTokensOf(templateText)) if (!skipTokens.has(t.name)) incoming.push({ name: t.name, value: t.value, source: tpl.source });
   mergeTokens(F, incoming, decided, report);
   dropBrokenRefs(F, report.追加した部品.filter((n) => !addedBefore.has(n)), report);
   report.追加した部品 = report.追加した部品.filter((n) => childKeys(F, ['components']).includes(n));
@@ -265,12 +269,12 @@ export function build({ recordText, existingText, templateText, templateExcluded
   // 5-2 Overview
   const ov = find('Overview');
   if (!ov.lines.some((l) => !blank(l))) {
-    const fromTpl = tpl ? (tplSection('Overview')?.lines ?? []).filter((l) => !blank(l) && !/^デジタル庁デザインシステムは、プライマリーカラーを/.test(l)) : [];
+    const fromTpl = tpl ? (tplSection('Overview')?.lines ?? []).filter((l) => !blank(l) && !dropOverview?.test(l)) : [];
     const own = rec.project.overview.map((o) => o.text);
     const lines = [...own, ...fromTpl];
     ov.lines = ['', ...(lines.length ? lines.flatMap((l, i) => (i ? ['', l] : [l])) : [rec.project.description]), ''];
   } else if (tpl) {
-    const add = (tplSection('Overview')?.lines ?? []).filter((l) => /^(出典：|この DESIGN\.md は、)/.test(l) && !ov.lines.includes(l));
+    const add = (tplSection('Overview')?.lines ?? []).filter((l) => addOverview !== null && addOverview.test(l) && !ov.lines.includes(l));
     if (add.length) ov.lines = [...trimEnd(ov.lines), ...add.flatMap((l) => ['', l]), ''];
   }
   // 5-3 Sources
@@ -311,9 +315,14 @@ export function run(project, tmp) {
   const existingText = readOpt(path.join(project, 'DESIGN.md'));
   const rec = parseRecord(recordText);
   const useTpl = rec.template && rec.template.state === '使う';
-  const templateText = useTpl ? readOpt(path.join(HERE, '..', 'references', TEMPLATE_FILE)) : null;
-  const templateExcludedText = useTpl ? readOpt(path.join(HERE, '..', 'references', TEMPLATE_EXCLUDED_FILE)) : null;
-  const r = build({ recordText, existingText, templateText, templateExcludedText, project });
+  let templateRow = null;
+  if (useTpl) {
+    try { templateRow = templateFor(rec.template, readTemplates()); } catch (e) { throw new Stop(2, `雛形の一覧 assets/雛形の一覧.json を読めない(${e.message})。`, 'スキルを入れ直してから、もう一度依頼する。'); }
+    if (!templateRow) throw new Stop(2, `雛形の一覧 assets/雛形の一覧.json に、決定の記録の雛形(場所 ${rec.template.location}、version ${rec.template.version})の行がない。`, 'スキルを入れ直すか、generating-design-decision-record を流して決定の記録を作り直してから、もう一度依頼する。');
+  }
+  const templateText = templateRow ? readOpt(templatePath(templateRow)) : null;
+  const templateExcludedText = templateRow ? readOpt(templateExcludedPath(templateRow)) : null;
+  const r = build({ recordText, existingText, templateText, templateExcludedText, templateRow, project });
   fs.writeFileSync(path.join(tmp, DRAFT_NAME), r.text);
   fs.writeFileSync(path.join(tmp, BUILD_NAME), JSON.stringify({ ...r.report, 規則の件数: countRules(r.text) }, null, 2) + '\n');
   const ex = [`# DESIGN.md に入れなかった決まり`, '', ...(r.excluded.length ? r.excluded.map((x) => `- ${x.source} ${x.file ? `${x.file} ` : ''}「${x.quote}」(入れなかった理由: ${x.reason})`) : ['- なし']), ''];

@@ -1,20 +1,19 @@
 #!/usr/bin/env node
-// 目的: プロジェクトのフォルダの下の CSS と画面のファイルから CSS の変数の定義(`--<名前>: <値>`)を集め、名前ごとの定義したファイル、行、値と、.css と .scss のうち変数の定義が最も多いファイル(同じ数なら、パスの名前の順で先のファイル)を、画面で見つけた違反の CSS の規則を置く先(insert_target)として JSON に書く。置く先は、調べる範囲の外のファイルでもよい
+// 目的: プロジェクトのフォルダの下の CSS と画面のファイル(拡張子、飛ばすフォルダ、飛ばすファイルの名前の形は、共通の設定の JSON の assets/画面のファイルの書き方.json の値)から CSS の変数の定義(`--<名前>: <値>`)を集め、名前ごとの定義したファイル、行、値と、.css と .scss のうち変数の定義が最も多いファイル(同じ数なら、パスの名前の順で先のファイル)を、画面で見つけた違反の CSS の規則を置く先(insert_target)として JSON に書く。置く先は、調べる範囲の外のファイルでもよい
 // 引数: --root "<プロジェクトのフォルダ>" --out "<書く JSON のパス>"
-// 読むもの: <プロジェクトのフォルダ> の下の .css、.scss と画面のファイル
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<プロジェクトのフォルダ> の下の CSS と画面のファイル
 // 書くもの: <書く JSON のパス>({root, insert_target, vars})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、プロジェクトのフォルダがない
 const fs = require("fs");
 const path = require("path");
-const { SKIP_DIRS, isSecret } = require("./list-ui-files.js");
+const { SKIP_DIRS, isSecret, EXTS, FORMS } = require("./list-ui-files.js");
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/list-css-vars.js があるかと、プロジェクトのフォルダを確かめてから、もう一度依頼する。`); };
 
-// アプリの画面が読み込まない HTML や CSS の変数(モックだけにある --surface のような)を、定義ありとしないため、テストやモックや文書のフォルダと、テストとストーリーのファイルを飛ばす。
-const SKIP_MORE = new Set(["mockups", "mocks", "__mocks__", "e2e", "docs", "tests", "test", "__tests__", "stories", ".storybook", "storybook-static", "fixtures"]);
-const SKIP_FILE = /\.(test|spec|stories)\.[^.]+$/;
-// CSS のファイルに加えて、style のオブジェクトで変数を定義する画面のファイルも読むため、画面のファイルの拡張子を含める。
-const EXTS = new Set([".css", ".scss", ".sass", ".less", ".html", ".htm", ".vue", ".svelte", ".jsx", ".tsx", ".js", ".ts"]);
+// アプリの画面が読み込まない HTML や CSS の変数(モックだけにある --surface のような)を、定義ありとしないため、設定の JSON の「見本とテストのフォルダ」と、「見本とテストのファイルの名前の形」に合うファイルを飛ばす。
+const SKIP_MORE = new Set(FORMS["見本とテストのフォルダ"]);
+const SKIP_FILES = FORMS["見本とテストのファイルの名前の形"].map((v) => new RegExp(v));
+// CSS のファイルに加えて、style のオブジェクトで変数を定義する画面のファイルも読むため、拡張子は、list-ui-files.js と同じ設定の JSON の全種類の和(EXTS)とする。
 // 定義の形は「--名前: 値」(引用符で囲んだ名前を含む)と setProperty('--名前', 値) の 2 つとする。var(--名前) は、名前の後ろがコロンでないので、使うだけの名前は定義に入らない。
 const PATTERNS = [/(?<![\w-])['"]?(--[A-Za-z0-9_-]+)['"]?\s*:\s*([^;}\n]*)/g, /setProperty\(\s*['"](--[A-Za-z0-9_-]+)['"]\s*,\s*([^)\n]*)/g];
 
@@ -38,7 +37,7 @@ function walk(dir, out) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name) && !SKIP_MORE.has(entry.name)) walk(full, out);
-    } else if (entry.isFile() && !isSecret(entry.name) && !SKIP_FILE.test(entry.name) && EXTS.has(path.extname(entry.name).toLowerCase())) {
+    } else if (entry.isFile() && !isSecret(entry.name) && !SKIP_FILES.some((re) => re.test(entry.name)) && EXTS.has(path.extname(entry.name).toLowerCase())) {
       out.push(full);
     }
   }

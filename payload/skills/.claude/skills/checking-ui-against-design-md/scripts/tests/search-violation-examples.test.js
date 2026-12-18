@@ -93,6 +93,25 @@ t("語 1 つだけの違反の例は、要素の名前、属性の名前、CSS �
   run(["--design", layout2, "--out", to, css2, html2]);
   const t2 = JSON.parse(fs.readFileSync(to, "utf8"))[0].text;
   t("ボタンの見分けは文字の全体で行い(先頭 60 文字が同じ 2 つを 2 件に数え)、表示だけを 60 文字に縮める", t2.includes("q.html:1 のボタン「" + long.slice(0, 60) + "」") && t2.includes("q.html:2 のボタン「" + long.slice(0, 60) + "」"));
+  // 一覧になかった書き方(.erb と <?php ?> の区切り、クラスを組み立てる属性、{{ }} を持つ class の値、モジュールの参照、名前に button を持つ独自のタグ)を、class="foot" と <button> と同じに扱う。
+  const shapes = [
+    ['f1.erb', '<div class="foot" <%= raw(">") %>><button><%= t("a") %></button></div>\n'],
+    ['f2.php', '<div class="foot" <?php echo "x>y" ?>><button>二</button></div>\n'],
+    ['f3.html', '<div x-bind:class="open ? \'foot\' : \'\'"><button>三</button></div>\n'],
+    ['f4.html', '<div class="wide {{ ok ? "foot" : "" }}"><button>四</button></div>\n'],
+    ['f5.html', '<div [class.foot]="ok"><button>五</button></div>\n'],
+    ['f6.html', '<div class:foot={ok}><button>六</button></div>\n'],
+    ['f7.html', '<div class={styles.foot}><button>七</button></div>\n'],
+    ['f8.html', '<div :class="$style.foot"><button>八</button></div>\n'],
+    ['f9.html', '<div class="foot"><sl-button variant="primary">九</sl-button></div>\n'],
+  ].map(([n, b]) => w(`shapes/${n}`, b));
+  const so = path.join(D, "shapes.json");
+  run(["--design", layout2, "--out", so, css2, ...shapes]);
+  const st = JSON.parse(fs.readFileSync(so, "utf8"));
+  t("一覧になかったテンプレートの区切りとクラスを組み立てる属性とボタンのタグを、今までの書き方と同じにボタンを持つ要素として出す", st.length === 1 && ["f1.erb:1", "f2.php:1", "f3.html:1"].every((x) => st[0].text.includes(x)));
+  const one = (file) => { run(["--design", layout2, "--out", so, css2, file]); const r = JSON.parse(fs.readFileSync(so, "utf8")); return r.length === 1 && r[0].text.includes(`${path.basename(file)}:1 のボタン`); };
+  t("{{ }} を持つ class の値、[class.x]、class:x、class={styles.x}、:class=\"$style.x\"、<sl-button> の要素を、class=\"foot\" の <button> と同じに出す", shapes.slice(3).every(one));
+  t("ボタンの文字の中の <% %> の区切りを、テンプレートのタグとして残す", one(shapes[0]) && (() => { run(["--design", layout2, "--out", so, css2, shapes[0]]); return JSON.parse(fs.readFileSync(so, "utf8"))[0].text.includes('ボタン「<%= t("a") %>」'); })());
 }
 t("引数が足りないと終了コード 2", run(["--design", design, page]).status === 2);
 t("ない画面のファイルは終了コード 2", run(["--design", design, "--out", out, path.join(D, "none.tsx")]).status === 2);

@@ -31,6 +31,15 @@ const tags = elementsOf(["<table>", "<tr>", "<th>題名</th>", `<th class="cell 
 t("クラスのない th のクラスは空、開始タグの中にテンプレートのタグを持つ th のクラスを読む", tags.length === 3 && tags[0].classes.length === 0 && tags[1].classes.join(",") === "cell,head");
 t("要素の終了行は、閉じタグの行", tags[1].line === 4 && tags[1].line_end === 6);
 t("引用符の中にテンプレートのタグがあっても、クラスを読む", elementsOf(`<th class="cell <%= x ? "head" : "" %>">a</th>`, "th")[0].classes.includes("cell"));
+{
+  // 一覧になかった書き方(<?php ?>、{{ }}、x-bind:class、class:名前、[class.名前]、.erb のファイル)を、class="cell head" と同じに読む。
+  const cls = (src) => elementsOf(src, "th")[0]?.classes.join(",");
+  t("<?php ?> と {{ }} の区切りを持つ class の値と開始タグは、<% %> と同じにクラスを読む", cls(`<th class="cell <?php echo "x" ?> head" <?php echo "a>b" ?>>a</th>`) === "cell,head" && cls(`<th class="cell {{ x }} head">a</th>`) === "cell,head" && cls(`<th class="cell {{ ok ? "y" : "" }} head">a</th>`) === "cell,head");
+  t("クラスを組み立てる属性(x-bind:class、class:名前、[class.名前])のクラスを、class の値と同じに読む", cls(`<th class="cell" x-bind:class="{ head: open }">a</th>`) === "cell,head" && cls(`<th class="cell" class:head={ok}>a</th>`) === "cell,head" && cls(`<th class="cell" [class.head]="ok">a</th>`) === "cell,head");
+  const erb = w("b.erb", ["<table>", `<th class="cell head" <%= attr %>>基本</th>`, `<th class="cell">一部</th>`, "</table>"].join("\n"));
+  const r2 = scopeTargets([{ id: "Components-01", text: COMMON }], [erb]);
+  t(".erb のファイルの要素も、.html と同じに対象に入れる", r2.targets.length === 1 && r2.targets[0].line === 2);
+}
 
 const file = w("a.html", ["<table>", `<th>クラスなし</th>`, `<th class="cell head">基本</th>`, `<th class="cell">一部</th>`, `<td class="num">1</td>`, `<td>2</td>`, "</table>"].join("\n"));
 const rules = [{ id: "Components-01", text: COMMON }, { id: "Components-02", text: BUILDS }, { id: "Colors-01", text: "色はトークンで書く" }];

@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// 目的: デジタル庁デザインシステムのリソースのページの HTML をデータとして読み、ページに書かれた dads-markdown-<8 桁の日付>.zip の名前のうち、日付の最も新しい名前を出す。ZIP を取らず、ファイルに保存せず、認証の情報を使わない
-// 引数: "<リソースのページの URL>"
-// 読むもの: 引数の URL のページ
+// 目的: 雛形の一覧(assets/雛形の一覧.json)にある雛形のリソースのページの HTML をデータとして読み、ページに書かれた名前のうち、その雛形の行の ZIP の名前の形に合う名前の中で、文字の順で最も後ろの名前(名前の版が最も新しい名前)を出す。ZIP を取らず、ファイルに保存せず、認証の情報を使わない
+// 引数: "<リソースのページの URL>"(雛形の一覧の行の「リソースの URL」のどれか)
+// 読むもの: assets/雛形の一覧.json、引数の URL のページ
 // 書くもの: 標準出力に最新の ZIP の名前の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は最新の ZIP の名前を出した。1 はページを読めないか、ページに ZIP の名前がない。2 は呼び出しの誤り
+// 終了コード: 0 は最新の ZIP の名前を出した。1 はページを読めないか、ページに ZIP の名前がない。2 は呼び出しの誤りか、URL が雛形の一覧のリソースの URL にないか、雛形の一覧を読めない
 import { pathToFileURL } from 'node:url';
+import { readTemplates, zipRe } from './template-list.mjs';
 
-// 名前の日付は 8 桁の YYYYMMDD なので、文字の順に並べた最後の名前が、日付の最も新しい名前になる。
-export function latestZipName(html) {
-  const names = [...String(html).matchAll(/dads-markdown-\d{8}\.zip/g)].map((m) => m[0]).sort();
+// 雛形の一覧の行の ZIP の名前の形は、版を固定の桁の数で持つ前提なので、文字の順に並べた最後の名前が、版の最も新しい名前になる。
+export function latestZipName(html, row) {
+  const names = [...String(html).matchAll(zipRe(row))].map((m) => m[0]).sort();
   return names.at(-1) ?? null;
 }
 
-export async function findLatest(url, fetchPage = fetch) {
+export async function findLatest(url, row, fetchPage = fetch) {
   const r = await fetchPage(url);
   if (!r.ok) return null;
-  return latestZipName(await r.text());
+  return latestZipName(await r.text(), row);
 }
 
 async function main() {
@@ -23,9 +24,13 @@ async function main() {
   const args = process.argv.slice(2);
   if (args.length !== 1 || !args[0]) stop(2, 'リソースのページの URL が渡されていない。', 'node scripts/find-latest-zip.mjs "<リソースのページの URL>" の形で、もう一度実行する。');
   const url = args[0];
+  let templates;
+  try { templates = readTemplates(); } catch (e) { stop(2, `雛形の一覧 assets/雛形の一覧.json を読めない(${e.message})。`, 'スキルを入れ直してから、もう一度依頼する。'); }
+  const row = templates.find((t) => t['リソースの URL'] === url);
+  if (!row) stop(2, `URL ${url} が、雛形の一覧のどの行のリソースの URL でもない。`, 'assets/雛形の一覧.json の行の「リソースの URL」を渡して、もう一度実行する。');
   let name = null;
-  try { name = await findLatest(url); } catch { name = null; }
-  if (!name) stop(1, `デジタル庁デザインシステムのリソースのページ ${url} を読めないか、ページに dads-markdown-<8 桁の日付>.zip の名前がない。`, 'ネットワークにつながるかを確かめてから、もう一度依頼する。ネットワークにつながらないときは、つながる場所でリソースのページから最新の dads-markdown-<8 桁の日付>.zip を落として展開し、展開したフォルダの場所を書いて、もう一度依頼する。');
+  try { name = await findLatest(url, row); } catch { name = null; }
+  if (!name) stop(1, `${row.題名}のリソースのページ ${url} を読めないか、ページに ZIP の名前の形(${row['ZIP の名前の形']})に合う名前がない。`, 'ネットワークにつながるかを確かめてから、もう一度依頼する。ネットワークにつながらないときは、つながる場所でリソースのページから最新の ZIP を落として展開し、展開したフォルダの場所を書いて、もう一度依頼する。');
   console.log(name);
 }
 

@@ -18,7 +18,7 @@ test('候補にする値は、種類ごとの形にそろえ、変数と計算�
   assert.equal(candidateValue('色', '#1A5FB4'), '#1A5FB4');
   assert.equal(candidateValue('色', 'red'), null);
   assert.equal(candidateValue('色', 'var(--x)'), null);
-  assert.equal(candidateValue('書体', '"Noto Sans JP"'), 'Noto Sans JP');
+  assert.equal(candidateValue('書体', '"Example Sans"'), 'Example Sans');
   assert.equal(candidateValue('文字の大きさ', '16'), null);
   assert.equal(candidateValue('文字の太さ', 'bold'), '700');
   assert.equal(candidateValue('行の高さ', '1.5'), '1.5');

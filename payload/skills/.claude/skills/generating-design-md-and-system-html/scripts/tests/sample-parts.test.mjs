@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: sample-parts.mjs が、css の外の url() と @import を消し、テンプレートのタグを「(文言)」にし、作りに当たる要素を取り出し、取り出せない引用で null と終了コード 1 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sample-parts.mjs
+// 読むもの: 1 つ上の sample-parts.mjs と、assets/画面のファイルの書き方.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -31,6 +31,11 @@ test('css の data: でない url() と @import を消し、data: の url() は�
 
 test('テンプレートのタグ 4 種を「(文言)」にする', () => {
   assert.equal(neutralizeTemplates('<b><%= x %>{{ y }}<x-widget type="text" value="sample" />{ z }</b>'), '<b>(文言)(文言)(文言)(文言)</b>');
+});
+
+test('設定の JSON の「テンプレートの区切り」のすべての組で囲まれた部分を「(文言)」にする', () => {
+  const rules = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', '画面のファイルの書き方.json'), 'utf8'));
+  for (const [open, close] of rules['テンプレートの区切り']) assert.equal(neutralizeTemplates(`<p>${open} 中身 ${close}</p>`), '<p>(文言)</p>', `${open} ${close}`);
 });
 
 test('標準のタグにない名前の自己閉じタグは、名前の形によらず「(文言)」にする', () => {

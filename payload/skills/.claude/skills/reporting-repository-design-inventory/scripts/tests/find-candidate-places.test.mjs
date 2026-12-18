@@ -46,6 +46,12 @@ test('部品に集まった行と、対象外の拡張子(css)は挙げず、場
   assert.deepEqual([...new Set(r.場所.map((p) => `${p.ファイル}:${p.行}`))], ['a.js:2', 'b.js:1']);
 });
 
+test('設定の JSON の拡張子の分類(マークアップ、部品、スクリプト、テンプレート)のファイルは、.html と同じに挙げ、スタイルのファイルは挙げない', () => {
+  const line = "box.innerHTML = '<b>a</b>';";
+  const r = findPlaces(inv(), new Map(['a.html', 'b.xhtml', 'c.njk', 'd.astro', 'e.cjs', 'f.less'].map((f) => [f, lines(line)])));
+  assert.deepEqual(r.場所.map((p) => p.ファイル), ['a.html', 'b.xhtml', 'c.njk', 'd.astro', 'e.cjs']);
+});
+
 test('集めた架空のプロジェクトの toast.js の行を挙げ、コマンドも同じ一覧を出す', () => {
   const d = path.join(tmp, 'p');
   fs.mkdirSync(path.join(d, 'src'), { recursive: true });

@@ -19,7 +19,7 @@ spacing:
   - 4
   - 8
 typography:
-  font-family: Noto Sans JP
+  font-family: Example Sans
   sizes: [12, 16]
 colors:
   primary: "#0017C1"
@@ -37,7 +37,7 @@ test('front matter の前の版のキーを、今の形のキーに移す', () =
   const r = migrate(OLD);
   assert.match(r.text, /\nrounded:\n  sm: 4px\n  md: 8px\n/);
   assert.match(r.text, /\nspacing:\n  sm: 4px\n  md: 8px\n/);
-  assert.match(r.text, /\ntypography:\n  label-sm:\n    fontFamily: Noto Sans JP\n    fontSize: 12px\n  body-md:\n    fontFamily: Noto Sans JP\n    fontSize: 16px\n/);
+  assert.match(r.text, /\ntypography:\n  label-sm:\n    fontFamily: Example Sans\n    fontSize: 12px\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n/);
   assert.match(r.text, /colors:\n {2}primary: "#0017C1"/);
   assert.doesNotMatch(r.text, /^(sources|radii):/m);
 });

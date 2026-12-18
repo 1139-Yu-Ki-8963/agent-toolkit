@@ -191,6 +191,19 @@ test('HTML のタグの開きと閉じのつり合いが変わるときは 3。�
   assert.equal(r.status, 0, r.stderr);
 });
 
+test('一覧になかった拡張子(.erb、.php)でも、.html と同じにタグのつり合いを見て、テンプレートの区切りの中のタグは数えない', () => {
+  const erb = '<div class="old"><%= "<div>" %>本文</div>\n';
+  let r = run(build({ name: 'a.erb', content: erb, numbers: [1], edits: [{ numbers: [1], quote: '<div class="old">', occurrence: 1, before: '<div class="old">', after: '<section class="new">' }] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、a\.erb のタグの開きと閉じのつり合いが変わる: div\(前 0、後 -1\)/m);
+  r = run(build({ name: 'b.erb', content: erb, numbers: [1], edits: [{ numbers: [1], quote: '<%= "<div>" %>', occurrence: 1, before: '<%= "<div>" %>', after: '<%= "<p>" %>' }] }));
+  assert.equal(r.status, 0, r.stderr);
+  const php = '<div class="old"><?php echo "<span>" ?>本文</div>\n';
+  r = run(build({ name: 'c.php', content: php, numbers: [1], edits: [{ numbers: [1], quote: '<?php echo "<span>" ?>', occurrence: 1, before: '<?php echo "<span>" ?>', after: '<?php echo "<span>" ?></span>' }] }));
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /c\.php のタグの開きと閉じのつり合いが変わる: span\(前 0、後 -1\)/m);
+});
+
 test('JavaScript の括弧のつり合いが変わるときは 3。try と finally で包む直しは 0', () => {
   const js = 'function save() {\n  post();\n  done();\n}\n';
   let r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'try { post();' }] }));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.mdの決定の記録.json と画面の見た目の現状調査結果.json を、読む前に、形のファイルとつながりの一覧で共通の確かめのスクリプトが確かめ(外れたときは止まる)、名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、ファイルごとの sha256 が今の画面のファイルと合うかと、画面のファイルが追加されたり消えたりしていないかと、画面の見た目の現状調査結果.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスがプロジェクトの中にあるかを確かめる。決定の記録がないときは、generating-design-decision-record を先に流す案内で、sha256 が合わないときと、画面のファイルが追加されたか消えたときは、reporting-repository-design-inventory を流し直す案内で止まる。step 4-1 も、同じ関数 findInputs を使う
+// 目的: step 2-2 で、プロジェクトのフォルダの DESIGN.mdの決定の記録.json と画面の見た目の現状調査結果.json を、読む前に、形のファイルとつながりの一覧で共通の確かめのスクリプトが確かめ(外れたときは止まる)、名前が最も新しい画面の見た目の現状調査結果のフォルダの 画面の見た目の現状調査結果.json を決め、ファイルごとの sha256 が今の画面のファイルと合うかと、画面のファイルが追加されたり消えたりしていないか(画面のファイルを選ぶ決まりは、設定の JSON の assets/画面のファイルの書き方.json から読む)と、画面の見た目の現状調査結果.json の外部の読み込みのうち、種類が stylesheet でリポジトリの中が true の css のパスがプロジェクトの中にあるかを確かめる。決定の記録がないときは、generating-design-decision-record を先に流す案内で、sha256 が合わないときと、画面のファイルが追加されたか消えたときは、reporting-repository-design-inventory を流し直す案内で止まる。step 4-1 も、同じ関数 findInputs を使う
 // 引数: "<プロジェクトのフォルダ>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイルと css と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/design-inventory-results/ の下の最も新しいフォルダの 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.json が挙げるファイルと css と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)、assets/画面のファイルの書き方.json(reporting-repository-design-inventory と 1 字も違わない写し)
 // 書くもの: なし(標準出力に {"決定の記録", "画面の見た目の現状調査結果.json", "css"(パスの配列), "版"(2 つのファイルの sha256 の先頭 12 桁)} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は決めた。1 は決定の記録か画面の見た目の現状調査結果がないか読めない、決定の記録が決めた形と合わない、画面の見た目の現状調査結果の sha256 が今のファイルと違う、画面のファイルが追加されたか消えた、css の読み込みの先がプロジェクトの中にない。2 は呼び出しの誤り(決定の記録と画面の見た目の現状調査結果.json の形かつながりが外れたときも、読む直前の確かめで止まる)
 import crypto from 'node:crypto';
@@ -29,12 +29,15 @@ function listFiles(root, rel = '') {
   });
 }
 
-// reporting-repository-design-inventory の scripts/project-files.mjs が画面のファイルを選ぶ決まり(拡張子、外すフォルダ、外すファイル)と同じ中身。調べる側と同じファイルの一覧を作るため、変えない。
-const UI_EXTS = new Set(['.html', '.htm', '.xhtml', '.jsx', '.tsx', '.vue', '.svelte', '.astro', '.js', '.ts', '.mjs', '.cjs', '.css', '.scss', '.sass', '.less', '.php', '.erb', '.ejs', '.hbs', '.twig', '.jsp', '.cshtml']);
+// 画面のファイルを選ぶ決まり(拡張子、外すフォルダ、外すファイル、値を決める設定のファイル)は、設定の JSON(assets/画面のファイルの書き方.json。reporting-repository-design-inventory と 1 字も違わない写し)から読む。調べる側と同じファイルの一覧を作るため、調べる側と同じ JSON を読む。
+const RULES = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', '画面のファイルの書き方.json'), 'utf8'));
+// 拡張子は、JSON の「画面のファイルの拡張子」のすべての種類の和。
+const UI_EXTS = new Set(Object.values(RULES['画面のファイルの拡張子']).flat().map((e) => e.toLowerCase()));
 const RESULT_DIRS = ['design-inventory-results', 'design-system-results', 'design-md-results', 'design-decision-results', 'ui-check-results'];
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__pycache__', '.next', '.nuxt', 'vendor', 'coverage', '.claude', ...RESULT_DIRS]);
-const UI_SKIP_DIRS = new Set(['mockups', 'mocks', '__mocks__', 'e2e', 'docs', 'tests', 'test', '__tests__', 'stories', '.storybook', 'storybook-static', 'fixtures']);
-const UI_FILE_SKIP = /(\.(test|spec|stories)\.[^.]+|\.min\.(js|css)|\.d\.ts)$/i;
+const SKIP_DIRS = new Set([...RULES['依存と作った物のフォルダ'], ...RESULT_DIRS]);
+const UI_SKIP_DIRS = new Set(RULES['見本とテストのフォルダ']);
+const UI_FILE_SKIP = RULES['見本とテストのファイルの名前の形'].map((p) => new RegExp(p, 'i'));
+const CONFIG_FILE = RULES['値を決める設定のファイルの名前の形'].map((p) => new RegExp(p));
 const isSecret = (name) => /^\.env/.test(name) || /\.(pem|key|p12|pfx)$/i.test(name) || /^id_(rsa|ed25519|ecdsa|dsa)/.test(name) || /^credentials/i.test(name);
 
 export function isScreenFile(rel) {
@@ -42,8 +45,8 @@ export function isScreenFile(rel) {
   const name = dirs.pop();
   if (dirs.some((d) => SKIP_DIRS.has(d) || UI_SKIP_DIRS.has(d)) || isSecret(name)) return false;
   const ext = path.extname(name).toLowerCase();
-  if (/^tailwind\.config\./.test(name) || (ext === '.json' && /token|theme/i.test(name))) return false;
-  return UI_EXTS.has(ext) && !UI_FILE_SKIP.test(name);
+  if (CONFIG_FILE.some((re) => re.test(name)) || (ext === '.json' && /token|theme/i.test(name))) return false;
+  return UI_EXTS.has(ext) && !UI_FILE_SKIP.some((re) => re.test(name));
 }
 
 function screenFiles(root, rel = '') {

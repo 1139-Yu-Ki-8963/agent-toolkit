@@ -11,7 +11,7 @@ const S = path.join(__dirname, "..", "apply-fixes.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-apply-fixes-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 const SRC = [
-  "const boxStyle: React.CSSProperties = {",
+  "const boxStyle: ExampleUi.StyleProps = {",
   "  padding: '8px',",
   "  border: '1px solid gray',",
   "  fontSize: 12,",
@@ -46,7 +46,7 @@ check("前の行の直しを後に並べても、同じ中身を書く", [ed([8]
 check("同じ quote の 1 つ目と 2 つ目の出現を、両方とも元の位置で直す", [ed([5], "fontWeight: 700", "fontWeight: 400"), ed([9], "fontWeight: 700", "fontWeight: 400", 2)], 0, (o, out) => !out.includes("fontWeight: 700") && out.split("fontWeight: 400").length === 3);
 check("同じ前の文に違う後の文を持つ 2 件は、「同じ前の文」で終了コード 1 とし、書かない", [ed([4], "fontSize: 12,", "fontSize: 14,"), ed([6], "fontSize: 12,", "fontSize: 16,")], 1, (o, out) => out === SRC && o.written === false && o.conflicts.length === 1 && o.conflicts[0].kind === "同じ前の文" && o.conflicts[0].numbers.join() === "4,6" && o.conflicts[0].line === 4);
 check("一部が重なる前の文の 2 件は、「重なる前の文」で終了コード 1", [ed([1], "  border: '1px solid gray',\n  fontSize: 12,", "  border: 0,\n  fontSize: 14,"), ed([2], "fontSize: 12,\n  cursor", "fontSize: 16,\n  cursor")], 1, (o) => o.conflicts[0].kind === "重なる前の文" && o.conflicts[0].numbers.join() === "1,2");
-check("同じオブジェクトに同じキーを追加する 2 件は、「同じキー」で終了コード 1 とし、2 件の番号を出す", [ed([17], "const boxStyle: React.CSSProperties = {", "const boxStyle: React.CSSProperties = {\n  color: 'a',"), ed([18], "border: '1px solid gray',", "border: '1px solid gray',\n  color: 'b',")], 1, (o, out) => out === SRC && o.conflicts.length === 1 && o.conflicts[0].kind === "同じキー" && o.conflicts[0].key === "color" && o.conflicts[0].numbers.join() === "17,18");
+check("同じオブジェクトに同じキーを追加する 2 件は、「同じキー」で終了コード 1 とし、2 件の番号を出す", [ed([17], "const boxStyle: ExampleUi.StyleProps = {", "const boxStyle: ExampleUi.StyleProps = {\n  color: 'a',"), ed([18], "border: '1px solid gray',", "border: '1px solid gray',\n  color: 'b',")], 1, (o, out) => out === SRC && o.conflicts.length === 1 && o.conflicts[0].kind === "同じキー" && o.conflicts[0].key === "color" && o.conflicts[0].numbers.join() === "17,18");
 check("オブジェクトに既にあるキーを追加する 1 件も、「同じキー」とする", [ed([3], "border: '1px solid gray',", "border: '1px solid gray',\n  padding: '4px',")], 1, (o) => o.conflicts.length === 1 && o.conflicts[0].key === "padding" && o.conflicts[0].numbers.join() === "3");
 check("JSX の style のオブジェクトの同じキーも見つける", [ed([7], "{ fontSize: 13, color: 'red' }", "{ fontSize: 13, color: 'red', fontSize: 14 }")], 1, (o) => o.conflicts.length === 1 && o.conflicts[0].key === "fontSize" && o.conflicts[0].line === 9);
 check("直しに当たらない、元からある同じキーと、三項演算子の文字列は、キーとして数えない", [grow], 0, (o) => o.conflicts.length === 0, { src: SRC.replace("  padding: '8px',", "  padding: '8px',\n  padding: '9px',") });

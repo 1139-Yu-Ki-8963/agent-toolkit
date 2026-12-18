@@ -37,7 +37,7 @@ test('開始タグの中にテンプレートのタグを持つ要素と、そ�
   assert.deepEqual(tagsOf('<th class="cell" <%= attr %>>名前</th>', '.erb'), ['th:cell']);
   assert.deepEqual(tagsOf('<th <%= attr("id", \'x\') %> class="cell">名前</th>', '.erb'), ['th:cell']);
   assert.deepEqual(tagsOf('<th<%= attr %> class="cell">名前</th>', '.erb'), ['th:cell']);
-  assert.deepEqual(tagsOf('<th class="cell" <c:if test="${a}">hidden</c:if>>名前</th>', '.jsp').filter((x) => x.startsWith('th:')), ['th:cell']);
+  assert.deepEqual(tagsOf('<th class="cell" <tpl:if test="${a}">hidden</tpl:if>>名前</th>', '.jsp').filter((x) => x.startsWith('th:')), ['th:cell']);
   assert.deepEqual(tagsOf('<th class="cell" <#if x>hidden</#if>>名前</th>', '.ftl'), ['th:cell']);
 });
 
@@ -53,4 +53,34 @@ test('HTML と SVG の標準のタグにないタグは、名前の形に関わ�
   assert.deepEqual(parseMarkup(text, '.erb').要素.map((e) => e.仕組み), [true, true, false, false]);
   assert.equal(parseMarkup('<Button class="a"/>', '.jsx').要素[0].仕組み, true);
   assert.equal(parseMarkup('<Button class="a"/>', '.html').要素[0].仕組み, false);
+});
+
+const dynamicOf = (text, ext) => parseMarkup(text, ext).要素.map((e) => classesFrom(e).dynamic.join(','));
+
+test('設定の JSON の「クラスを組み立てる属性の名前の形」に合う属性は、拡張子を問わず、:class と同じに組み立てるクラスにする', () => {
+  const known = dynamicOf('<li :class="{ on: a }" class="item">行</li>', '.html');
+  assert.deepEqual(known, [':class="{ on: a }"']);
+  for (const [attr, ext] of [['x-bind:class', '.html'], ['[class.active]', '.html'], ['class:on', '.vue'], ['TH:CLASSAPPEND', '.html']]) {
+    const r = parseMarkup(`<li ${attr}="{ on: a }" class="item">行</li>`, ext);
+    assert.deepEqual(classesFrom(r.要素[0]).classes, ['item'], attr);
+    assert.deepEqual(classesFrom(r.要素[0]).dynamic, [`${attr}="{ on: a }"`], attr);
+  }
+  assert.deepEqual(dynamicOf('<li data-class="x" class="item">行</li>', '.html'), ['']);
+});
+
+test('設定の JSON の「コメントの区切り」で囲んだ所のタグは、<!-- --> と同じに読まず、長い開きの区切りを先に当てる', () => {
+  assert.deepEqual(tagsOf('<!-- <b class="x"> -->\n<i class="y"></i>', '.html'), ['i:y']);
+  assert.deepEqual(tagsOf('{{!-- <b class="x"> }} <u class="z"> --}}\n<i class="y"></i>', '.hbs'), ['i:y']);
+  assert.deepEqual(tagsOf('@* <b class="x"> *@\n<i class="y"></i>', '.cshtml'), ['i:y']);
+  // 閉じのない開き(値を組み立てる書き方の「{#if}」)は、コメントにしない。
+  assert.deepEqual(tagsOf('{#if a}<div class="x"></div>{/if}\n<p class="z"></p>', '.svelte'), ['div:x', 'p:z']);
+});
+
+test('class の値が関数の呼び出し 1 つのときは、関数の名前を問わず、文字列の引数を決まったクラスにする', () => {
+  assert.deepEqual(tagsOf('<div className={join("a b")}></div>', '.jsx'), ['div:a b']);
+  assert.deepEqual(tagsOf('<div className={cva("a b")}></div>', '.jsx'), ['div:a b']);
+  assert.deepEqual(tagsOf('<div className={ui.join("a", on && "b")}></div>', '.tsx'), ['div:a']);
+  assert.deepEqual(dynamicOf('<div className={ui.join("a", on && "b")}></div>', '.tsx'), ['className={ui.join("a", on && "b")}']);
+  // 2 つの呼び出しを並べた値は、1 つの呼び出しと読まない。
+  assert.deepEqual(tagsOf('<div className={a("x") || b("y")}></div>', '.jsx'), ['div:']);
 });

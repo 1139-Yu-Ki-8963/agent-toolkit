@@ -42,12 +42,12 @@ colors:
   text: "#1A1A1C"
 typography:
   headline-lg:
-    fontFamily: Noto Sans JP
+    fontFamily: Example Sans
     fontSize: 32px
     fontWeight: 700
     lineHeight: 1.5
   body-md:
-    fontFamily: Noto Sans JP
+    fontFamily: Example Sans
     fontSize: 16px
     fontWeight: 400
     lineHeight: 1.7

@@ -212,7 +212,7 @@ test('引数の数が違うときは終了コード 2、選択がないときも
 
 test('雛形を使うルールの文書は、規則を持たず、項目「雛形」と出典の状態「雛形を使う」を書き、作り直さないときは状態を保つ', { skip: AJV_SKIP }, () => {
   const s = setup('template');
-  const T = { 場所: '/x/dads-markdown-20261127', 種類: 'ZIP を展開したフォルダ', 雛形: '使う', 題名: 'デジタル庁デザインシステム', 出典の場所: 'https://design.digital.go.jp/dads/dads-markdown-20261127.zip', version: 'a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9', 状態: '雛形を使う' };
+  const T = { 場所: '/x/sample-ds-20260101', 種類: 'ZIP を展開したフォルダ', 雛形: '使う', 題名: '見本のデザインシステム', 出典の場所: 'https://example.com/ds/sample-ds-20260101.zip', version: 'aaaa', 状態: '雛形を使う' };
   fs.writeFileSync(path.join(s.tmp, 'source-3.json'), JSON.stringify({ 番号: 3, ...T }));
   s.choose();
   assert.equal(s.run('2026-04-01', '--write').status, 0);

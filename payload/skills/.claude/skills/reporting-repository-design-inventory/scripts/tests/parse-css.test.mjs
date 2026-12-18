@@ -24,3 +24,11 @@ test('scss の入れ子の & と // のコメントと #{} を扱う', () => {
   assert.ok(!r.クラス.includes('no'));
   assert.equal(r.宣言[0].プロパティ, '$gap');
 });
+
+test('設定の JSON の「クラスの名前で値を書く CSS の指令」で始まる文は、@apply と同じに、指令の名前つきの適用にし、宣言にしない', () => {
+  const r = parseCss('.a {\n  @apply p-2 m-1;\n  --at-apply: p-2 m-1;\n  --x: 1;\n}\n');
+  assert.deepEqual(r.適用, [{ 指令: '@apply', 値: 'p-2 m-1', 行: 2 }, { 指令: '--at-apply', 値: 'p-2 m-1', 行: 3 }]);
+  assert.deepEqual(r.宣言.map((d) => d.プロパティ), ['--x']);
+  // 指令の名前で始まる別の名前は、指令にしない。
+  assert.deepEqual(parseCss('.a { --at-apply-x: 1; }').適用, []);
+});

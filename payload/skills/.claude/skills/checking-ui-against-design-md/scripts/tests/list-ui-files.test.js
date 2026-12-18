@@ -15,7 +15,7 @@ const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf
 const t = (name, ok) => { if (ok) console.log(`成功: ${name}`); else { console.log(`失敗: ${name}`); failed = 1; } };
 const w = (rel, body = "x") => { const p = path.join(D, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
 
-["src/index.html", "src/a.tsx", "src/b.vue", "src/style.css", "src/c.scss", "src/tokens.json", "tailwind.config.js",
+["src/index.html", "src/a.tsx", "src/b.vue", "src/style.css", "src/c.scss", "src/tokens.json", "tailwind.config.js", "uno.config.ts", "views/show.erb", "src/page.astro", "src/d.less", ".cache/gen/x.js",
  "src/data.json", "src/readme.md", "node_modules/x/y.js", "dist/out.js", ".env.local", "src/secret.pem", "id_rsa", "credentials.json", "ui-check-results/2026-11-17-1200/theme.json", ".claude/skills/x/scripts/page.js", ".claude/skills/x/guide.html",
  "design-inventory-results/r1/theme.json", "design-decision-results/r1/theme.json", "design-system-results/r1/design-system.html", "design-system-results-old/page.html"].forEach((f) => w(f));
 
@@ -23,6 +23,8 @@ const all = run(["--root", D]);
 const lines = all.stdout.trim().split("\n").map((l) => path.relative(D, l));
 t("プロジェクト全体で終了コード 0", all.status === 0);
 t("画面のファイルを列挙する", ["src/index.html", "src/a.tsx", "src/b.vue", "src/style.css", "src/c.scss", "src/tokens.json", "tailwind.config.js"].every((f) => lines.includes(f)));
+t("設定の JSON にある、前の一覧になかった拡張子(.erb、.astro、.less)と値を決める設定のファイルの名前の形(uno.config.ts)も、同じに列挙する", ["views/show.erb", "src/page.astro", "src/d.less", "uno.config.ts"].every((f) => lines.includes(f)));
+t("設定の JSON の「依存と作った物のフォルダ」の下を出さない", !lines.some((l) => l.startsWith(".cache")));
 t("名前に token か theme のない .json と .md を出さない", !lines.includes("src/data.json") && !lines.includes("src/readme.md"));
 t("飛ばすフォルダの下を出さない", !lines.some((l) => l.startsWith("node_modules") || l.startsWith("dist") || l.startsWith("ui-check-results")));
 t("前のスキルの結果のフォルダ 3 つを飛ばす", !lines.some((l) => /^design-(inventory|decision|system)-results\//.test(l)));
@@ -72,5 +74,9 @@ if (git("init", "-q").status !== 0) {
 {
   const bad = run(["--知らない引数のテスト"]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
+{
+  const { isClassAttr } = require("../list-ui-files.js");
+  t("クラスを組み立てる属性の名前の形は、大文字と小文字を区別せずに当てる([ngClass] と [class] を同じに扱う)", isClassAttr("[ngClass]") && isClassAttr("[class]") && isClassAttr("X-BIND:CLASS") && !isClassAttr("data-class"));
 }
 process.exit(failed);
