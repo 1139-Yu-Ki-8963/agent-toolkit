@@ -132,7 +132,8 @@ h2{margin:0;font-size:20px;line-height:1.4}
 @media (min-width:861px){.wrap.gm{height:100vh;min-height:520px}.wrap.gm #domains{flex:1;min-height:0}}
 @media (min-width:1264px){.lg-main{margin:0 -24px}}
 @media (max-width:1199px){.lg-main{grid-template-columns:196px minmax(0,1fr) 340px}}
-@media (max-width:860px){.lg-main{grid-template-columns:minmax(0,1fr);gap:8px}.lg-p{display:none}.lg-rail{display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px}.lg-rg{flex:none;padding:0 4px 0 8px}.lg-ri{flex:none;width:auto;min-height:44px;padding:0 14px;border:1px solid #9CA3AF;border-radius:22px}.lg-ri.all{margin:0;border-radius:22px}.lg-ri.on{border-color:#1B2A41}.lg-mid{overflow:visible}.lg-list{overflow:visible}.lg-ch{top:0}}
+.lg-sel{display:none}
+@media (max-width:860px){.lg-main{grid-template-columns:minmax(0,1fr);gap:8px}.lg-p{display:none}.lg-rail{padding:10px 12px}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:var(--sf);border:1px solid #9CA3AF;border-radius:10px}.lg-mid{overflow:visible}.lg-list{overflow:visible}.lg-ch{top:0}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
 .ov[hidden]{display:none}
@@ -869,10 +870,23 @@ function renderGoals(focusT) {
   }
   rail.appendChild(railItem("すべて", total, null));
   var groups = []; D.forEach(function (d) { if (groups.indexOf(d.group) < 0) groups.push(d.group); });
+  // 狭い画面では、ボタンの縦の並びの代わりに、選ぶ欄で対象を選ぶ(ボタンを横に並べて折り返さない)
+  var selBox = el("label", "lg-sel"), sel2 = document.createElement("select");
+  selBox.appendChild(el("span", null, "扱う対象"));
+  var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "すべて(" + total + ")"; sel2.appendChild(o0);
   groups.forEach(function (gr) {
     rail.appendChild(el("div", "lg-rg", gr));
-    D.forEach(function (d, di) { if (d.group === gr) rail.appendChild(railItem(d.name, hits[di].length, di)); });
+    var og = document.createElement("optgroup"); og.label = gr;
+    D.forEach(function (d, di) {
+      if (d.group !== gr) return;
+      rail.appendChild(railItem(d.name, hits[di].length, di));
+      var o = document.createElement("option"); o.value = String(di); o.textContent = d.name + "(" + hits[di].length + ")"; og.appendChild(o);
+    });
+    sel2.appendChild(og);
   });
+  sel2.value = selT === null ? "" : String(selT);
+  sel2.addEventListener("change", function () { selT = sel2.value === "" ? null : Number(sel2.value); renderGoals(); });
+  selBox.appendChild(sel2); rail.appendChild(selBox);
   var mid = el("div", "lg-mid"), st = el("p", "lg-st"), list = el("div", "lg-list"), shownN = 0;
   st.setAttribute("role", "status"); mid.appendChild(st);
   D.forEach(function (d, di) {
