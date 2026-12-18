@@ -102,10 +102,33 @@
           "rules": []
         },
         {
-          "name": "コミットと PR を作る",
-          "line": "コミットの文面と PR の本文を決まった形で書く。",
+          "name": "機能を調べて設計してから作る",
+          "line": "要件の確認、コードの調査、質問、設計、実装、レビュー、まとめの 7 段階で、公式のプラグイン feature-dev に新しい機能を作らせる。",
           "folder": "skills",
-          "flow": [],
+          "flow": [
+            "feature-dev"
+          ],
+          "rules": [],
+          "separate": true
+        },
+        {
+          "name": "変えたコードをレビューして、当たり方を測る",
+          "line": "変えたコードのバグと規約違反を /code-review で見て、過去の PR で /eval-builder に、REVIEW.md の改善が効くかを測らせる。",
+          "folder": "skills",
+          "flow": [
+            "/code-review",
+            "/eval-builder"
+          ],
+          "rules": [],
+          "separate": true
+        },
+        {
+          "name": "コミットと PR を作る",
+          "line": "コミットの文面と PR の本文を決まった形で書き、コミットと push と PR の作成までを公式のプラグインで進める。",
+          "folder": "skills",
+          "flow": [
+            "commit-commands"
+          ],
           "rules": [
             "commit-and-pr-writing-rule"
           ]

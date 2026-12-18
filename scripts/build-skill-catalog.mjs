@@ -315,10 +315,12 @@ const compact = (names) => {
 };
 const shownSkills = new Set(), shownRules = new Set();
 const allGoals = goalsConf.domains.flatMap((d) => d.goals);
+// 自作でない物(本体、公式、補助)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
+const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
 const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals.map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
   let n = 0;
-  items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s]) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にありません。`); } });
+  items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
   const numOf = (s) => { const it = items.find((x) => x.s === s); return it ? it.num : null; };
   const prevSkill = (i) => { for (let j = i - 1; j >= 0; j--) if (items[j].s) return items[j]; return null; };
   const steps = items.map((it, i) => {
@@ -332,14 +334,14 @@ const pageDomains = goalsConf.domains.map((d) => ({ name: d.name, goals: d.goals
         between = from ? rels.filter((r) => r.from === from.s && r.to === it.s) : [];
         const outs = between.filter((r) => r.kind === "受け渡し").map((r) => r.output);
         get = compact(outs).join("、"); getFull = uniq(outs).join("、");
-        if (prev.s && !between.length && !g.separate) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
+        if (prev.s && !between.length && !g.separate && !officialItem(prev.s) && !officialItem(it.s)) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
       }
       if (!get) dn = between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : g.separate ? "受け渡しなし(別々に使う)" : "受け渡しなし";
     }
     if (it.human) return { human: it.human, only: it.only, get, getFull, dn, outs: it.changes };
     shownSkills.add(it.s);
-    const si = skillInfo[it.s] || { ja: it.s, fig: "" };
-    if (!outConf.outputs[it.s]) errors.push(`スキルの出力.json に、スキル ${it.s} の出力がありません。`);
+    const si = skillInfo[it.s] || (officialItem(it.s) ? { ja: officialItem(it.s).ja, fig: "" } : { ja: it.s, fig: "" });
+    if (!outConf.outputs[it.s] && !officialItem(it.s)) errors.push(`スキルの出力.json に、スキル ${it.s} の出力がありません。`);
     const adj = i > 0 ? (items[i - 1].s ? items[i - 1].s : (prevSkill(i) || {}).s) : null;
     const others = rels.filter((r) => r.to === it.s && r.kind === "受け渡し" && r.from !== adj);
     const groups = [];
@@ -936,6 +938,7 @@ function flowColumn(g, finals) {
     if (st.human) no.appendChild(icon("person", 18)); else no.textContent = String(++n);
     nm.appendChild(el("span", "ja", st.human || st.ja)); nm.appendChild(el("span", st.human ? "sid" : "sid mono", st.human ? "使う人の作業" : st.s));
     var it = st.human ? null : ITEM[st.s];
+    if (it && it.mark) nm.appendChild(markOf(it));
     if (it) { var wk = el("span", "wk"); wk.appendChild(el("span", "tag", "工程")); wk.appendChild(el("span", null, phaseText(it))); nm.appendChild(wk); }
     if (st.only) nm.appendChild(el("span", "on", st.only));
     top.appendChild(no); top.appendChild(nm);
@@ -1110,5 +1113,5 @@ if (process.argv.includes("--check")) {
   console.log(`payload/${OUT_LIST} は最新です。`);
 } else {
   fs.writeFileSync(outFile, htmlList);
-  console.log(`payload/${OUT_LIST}(目的 ${nGoals}、規約 ${shownRules.size}、スキル ${shownSkills.size}、工程の物 ${pageItems.length})を書きました。`);
+  console.log(`payload/${OUT_LIST}(目的 ${nGoals}、規約 ${shownRules.size}、スキル ${[...shownSkills].filter((n) => skillInfo[n]).length}、公式の物 ${[...shownSkills].filter((n) => !skillInfo[n]).length}、工程の物 ${pageItems.length})を書きました。`);
 }

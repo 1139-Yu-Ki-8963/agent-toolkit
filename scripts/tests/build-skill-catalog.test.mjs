@@ -151,3 +151,14 @@ test("「HTML で保存」で作る HTML が、部品の CSS と JS を持つ", 
   const js = fs.readFileSync(path.join(viewerDir, "sample-viewer.js"), "utf8");
   assert.ok(listHtml.includes("<script>\n" + js + "\n</script>"));
 });
+
+test("目的の流れに、物.json の自作でない物(公式、本体)を置ける", () => {
+  const r = checkWith((j) => { j.domains[0].goals.find((g) => g.name === "コミットと PR を作る").flow = ["commit-commands"]; }, "目的.json");
+  assert.equal(r.code, 0, r.out);
+});
+
+test("目的の流れの名前が、folders にも物.json の自作でない物にもないときは止める", () => {
+  const r = checkWith((j) => { j.domains[0].goals.find((g) => g.name === "コミットと PR を作る").flow = ["ない物の名前"]; }, "目的.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /物.json の自作でない物にもありません/);
+});
