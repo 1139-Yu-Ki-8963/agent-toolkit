@@ -58,6 +58,7 @@ const unesc = (s) => s.replace(/~1/g, '/').replace(/~0/g, '~');
 const tokens = (ptr) => ptr.split('/').slice(1).map(unesc);
 // 空白の連続を 1 つの空白にし、前後を除く
 const normSpace = (s) => String(s).replace(/\s+/g, ' ').trim();
+// 引用の文字列を正規表現に使うとき、正規表現の特殊文字を普通の文字として扱うため、逆斜線を付ける
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function resolve(doc, ptr) {
