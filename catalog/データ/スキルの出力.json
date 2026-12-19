@@ -279,20 +279,6 @@
         "禁止語の一覧.txt"
       ]
     ],
-    "reporting-textlint-findings": [
-      [
-        "ファイル",
-        "<対象名>-textlint-<日時>.html",
-        "指摘の箇所に波線。指摘と規則の 2 タブ",
-        "textlint.html"
-      ],
-      [
-        "チャット",
-        "報告の 3 行",
-        "レポートのパス、指摘と規則の数",
-        "報告の 3 行.txt"
-      ]
-    ],
     "converting-mermaid-md-to-html": [
       [
         "ファイル",
