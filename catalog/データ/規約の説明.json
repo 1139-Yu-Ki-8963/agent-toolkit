@@ -27,7 +27,7 @@
       "src": "always"
     },
     "text-writing-rule": {
-      "line": "文書とチャットに書く日本語の文と名前の書き方を決める。",
+      "line": "文書とチャットに書く日本語の文と、見出しとファイルの名前の書き方を決める。",
       "src": "always"
     },
     "thinking-rule": {
