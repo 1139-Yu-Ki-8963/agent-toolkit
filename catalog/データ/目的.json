@@ -301,8 +301,8 @@
       "target": "文書",
       "folder": "skill-factory",
       "flow": [
-        "checking-markdown-document-with-rules",
-        "fixing-markdown-document"
+        "checking-text-with-rules",
+        "fixing-text-with-rules"
       ],
       "rules": [
         "thinking-rule",

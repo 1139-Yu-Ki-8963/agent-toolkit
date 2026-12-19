@@ -27,19 +27,19 @@
   },
   {
    "id": "R-003",
-   "from": "checking-markdown-document-with-rules",
+   "from": "checking-text-with-rules",
    "output": "指摘の一覧",
-   "to": "fixing-markdown-document",
+   "to": "fixing-text-with-rules",
    "input": "照合の指摘の一覧",
    "path": null,
    "kind": "受け渡し",
    "required": true,
    "oneOf": null,
-   "evidence": "fixing-markdown-document/SKILL.md:17 「照合の指摘の一覧 | ユーザーのチャット入力 | 必須 | 依頼の文面か、会話の中の checking-markdown-document-with-rules の「指摘の一覧」の表示」"
+   "evidence": "fixing-text-with-rules/SKILL.md:17 「照合の指摘の一覧 | ユーザーのチャット入力 | 必須 | 依頼の文面か、会話の中の checking-text-with-rules の「指摘の一覧」の表示」"
   },
   {
    "id": "R-004",
-   "from": "checking-markdown-document-with-rules",
+   "from": "checking-text-with-rules",
    "output": "指摘の一覧",
    "to": "fixing-skill",
    "input": "出どころの文書",
@@ -47,7 +47,7 @@
    "kind": "受け渡し",
    "required": true,
    "oneOf": "直す元",
-   "evidence": "fixing-skill/SKILL.md:33 「出どころの文書 | … | 必須 | 依頼の文面(判定の記録のパス、checking-skill-with-template か checking-markdown-document-with-rules が出した指摘の一覧のパス、…)」"
+   "evidence": "fixing-skill/SKILL.md:33 「出どころの文書 | … | 必須 | 依頼の文面(判定の記録のパス、checking-skill-with-template か checking-text-with-rules が出した指摘の一覧のパス、…)」"
   },
   {
    "id": "R-005",
@@ -83,7 +83,7 @@
    "kind": "受け渡し",
    "required": true,
    "oneOf": "直す元",
-   "evidence": "fixing-skill/SKILL.md:33 「checking-skill-with-template か checking-markdown-document-with-rules が出した指摘の一覧のパス」"
+   "evidence": "fixing-skill/SKILL.md:33 「checking-skill-with-template か checking-text-with-rules が出した指摘の一覧のパス」"
   },
   {
    "id": "R-008",
@@ -531,31 +531,31 @@
   },
   {
    "id": "R-047",
-   "from": "fixing-markdown-document",
+   "from": "fixing-text-with-rules",
    "output": "修正の結果",
-   "to": "checking-markdown-document-with-rules",
+   "to": "checking-text-with-rules",
    "input": "直さないと決めた箇所の一覧",
    "path": null,
    "kind": "戻る",
    "required": false,
    "oneOf": null,
-   "evidence": "checking-markdown-document-with-rules/SKILL.md:19 「直さないと決めた箇所の一覧 | … | 任意 | 依頼の文面か、会話の中の前回の「修正の結果」の表示」"
+   "evidence": "checking-text-with-rules/SKILL.md:19 「直さないと決めた箇所の一覧 | … | 任意 | 依頼の文面か、会話の中の前回の「修正の結果」の表示」"
   },
   {
    "id": "R-048",
-   "from": "fixing-markdown-document",
+   "from": "fixing-text-with-rules",
    "output": "直した文書",
-   "to": "checking-markdown-document-with-rules",
+   "to": "checking-text-with-rules",
    "input": "対象のパス",
    "path": "<対象のパス>",
    "kind": "戻る",
    "required": true,
    "oneOf": null,
-   "evidence": "fixing-markdown-document/SKILL.md:591 「<直しの記録にあるファイルのパスの一覧> を checking-markdown-document-with-rules でもう一度照合する」"
+   "evidence": "fixing-text-with-rules/SKILL.md:591 「<直しの記録にあるファイルのパスの一覧> を checking-text-with-rules でもう一度照合する」"
   },
   {
    "id": "R-049",
-   "from": "fixing-markdown-document",
+   "from": "fixing-text-with-rules",
    "output": "修正の結果",
    "to": "updating-skill-factory-ui-state",
    "input": "段階のスキルの最後の表示の文",
@@ -563,7 +563,7 @@
    "kind": "受け渡し",
    "required": false,
    "oneOf": "段階のスキルの最後の表示",
-   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:65 「`**修正の結果**` と、その下の行(fixing-markdown-document の修正の結果の表示 …) | fixing-markdown-document」"
+   "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:65 「`**修正の結果**` と、その下の行(fixing-text-with-rules の修正の結果の表示 …) | fixing-text-with-rules」"
   },
   {
    "id": "R-050",

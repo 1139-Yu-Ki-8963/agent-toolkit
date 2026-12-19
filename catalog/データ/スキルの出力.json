@@ -502,7 +502,7 @@
         "修正の結果.txt"
       ]
     ],
-    "checking-markdown-document-with-rules": [
+    "checking-text-with-rules": [
       [
         "チャット",
         "指摘の一覧",
@@ -510,7 +510,7 @@
         "指摘の一覧.txt"
       ]
     ],
-    "fixing-markdown-document": [
+    "fixing-text-with-rules": [
       [
         "ファイル",
         "直した文書",
