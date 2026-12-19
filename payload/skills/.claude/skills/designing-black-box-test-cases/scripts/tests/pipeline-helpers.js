@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テストが、スキルの手順 6-4 で AI が書く「テストケースの部分」の JSON を、scenario-fixtures.js のテストケースの JSON から作るために使う
+// 目的: テストが、スキルの手順 6-3 で AI が書く「テストケースの部分」の JSON を、scenario-fixtures.js のテストケースの JSON から作るために使う
 // 引数: なし(require して使う)
 // 読むもの: なし
 // 書くもの: なし

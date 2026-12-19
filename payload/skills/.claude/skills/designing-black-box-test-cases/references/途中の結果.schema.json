@@ -1,0 +1,1250 @@
+{
+  "title": "途中の結果(step 2-5 から 5-8 の [AI] の step が一時フォルダに書く JSON)",
+  "description": "designing-black-box-test-cases の、AI が決める step(2-5、3-1、3-2、4-1、4-2、4-3、5-1、5-2、5-3、5-5、5-8)が書く結果の JSON の欄と決まった値。欄 step が、どの step の結果かを決める。欄の意味は、その step が読むリファレンスの章が持つ。番号と行の範囲は、決まった書式の文字列で持つ。scripts/check-shape.mjs が、書いた直後に確かめる。",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "前の回の記録の有無",
+        "前の回の記録"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "2-5"
+        },
+        "前の回の記録の有無": {
+          "enum": [
+            "ある",
+            "なし"
+          ]
+        },
+        "前の回の記録": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "JSONのパス",
+            "候補",
+            "仮に決めた点",
+            "テストケース",
+            "トレーサビリティ",
+            "これまでに振った最大の番号",
+            "結果の値があるテストケース",
+            "見出しの分け方",
+            "テストベースへの指摘"
+          ],
+          "properties": {
+            "JSONのパス": {
+              "$ref": "#/$defs/文"
+            },
+            "候補": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "名前",
+                  "出典"
+                ],
+                "properties": {
+                  "名前": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "出典": {
+                    "$ref": "#/$defs/文"
+                  }
+                }
+              }
+            },
+            "仮に決めた点": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/仮に決めた点"
+              }
+            },
+            "テストケース": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ID",
+                  "対象",
+                  "確かめること",
+                  "前提条件",
+                  "準備",
+                  "手順"
+                ],
+                "properties": {
+                  "ID": {
+                    "type": "string",
+                    "pattern": "^TC-[0-9]+$"
+                  },
+                  "対象": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "確かめること": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "前提条件": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "準備": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "手順": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/手順"
+                    }
+                  }
+                }
+              }
+            },
+            "トレーサビリティ": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "開始行",
+                  "終了行",
+                  "原文",
+                  "テストケース"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "開始行": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "終了行": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "原文": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "テストケース": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^TC-[0-9]+$"
+                    }
+                  }
+                }
+              }
+            },
+            "これまでに振った最大の番号": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "TC",
+                "仮"
+              ],
+              "properties": {
+                "TC": {
+                  "$ref": "#/$defs/文"
+                },
+                "仮": {
+                  "$ref": "#/$defs/文"
+                }
+              }
+            },
+            "結果の値があるテストケース": {
+              "enum": [
+                "ある",
+                "ない"
+              ]
+            },
+            "見出しの分け方": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "見出し",
+                  "分け方"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "見出し": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "分け方": {
+                    "enum": [
+                      "範囲",
+                      "参照"
+                    ]
+                  }
+                }
+              }
+            },
+            "テストベースへの指摘": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "番号",
+                  "種類",
+                  "場所",
+                  "ファイル",
+                  "行",
+                  "問題",
+                  "直し方の案",
+                  "確かめる相手"
+                ],
+                "properties": {
+                  "番号": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "種類": {
+                    "enum": [
+                      "欠落",
+                      "矛盾",
+                      "曖昧"
+                    ]
+                  },
+                  "場所": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "ファイル": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "行": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "問題": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "直し方の案": {
+                    "$ref": "#/$defs/文"
+                  },
+                  "確かめる相手": {
+                    "$ref": "#/$defs/文"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "対象の名前",
+        "範囲の見出しが0件か",
+        "見出しの分け方"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "3-1"
+        },
+        "対象の名前": {
+          "$ref": "#/$defs/文"
+        },
+        "範囲の見出しが0件か": {
+          "enum": [
+            "はい",
+            "いいえ"
+          ]
+        },
+        "見出しの分け方": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "見出し",
+              "本文の行の範囲",
+              "分け方",
+              "参照の種類",
+              "決め手になった文"
+            ],
+            "properties": {
+              "ファイル": {
+                "$ref": "#/$defs/文"
+              },
+              "見出し": {
+                "$ref": "#/$defs/文"
+              },
+              "本文の行の範囲": {
+                "type": "string",
+                "pattern": "^[0-9]+(-[0-9]+)?$"
+              },
+              "分け方": {
+                "enum": [
+                  "範囲",
+                  "参照"
+                ]
+              },
+              "参照の種類": {
+                "enum": [
+                  "指されている参照",
+                  "名前で触れた参照",
+                  "指されていない参照",
+                  "なし"
+                ]
+              },
+              "決め手になった文": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "候補の目録",
+        "見つけた矛盾",
+        "見つからなかった工程の単位",
+        "どの候補の出典にも入らない行"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "3-2"
+        },
+        "候補の目録": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "番号",
+              "名前",
+              "出典",
+              "中身の濃さ"
+            ],
+            "properties": {
+              "番号": {
+                "type": "string",
+                "pattern": "^候補-[0-9]+$"
+              },
+              "名前": {
+                "$ref": "#/$defs/文"
+              },
+              "出典": {
+                "$ref": "#/$defs/出典"
+              },
+              "中身の濃さ": {
+                "enum": [
+                  "決まりまで書かれている",
+                  "一部だけ",
+                  "名前だけ"
+                ]
+              }
+            }
+          }
+        },
+        "見つけた矛盾": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/矛盾"
+          }
+        },
+        "見つからなかった工程の単位": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "名前",
+              "根拠の箇所"
+            ],
+            "properties": {
+              "名前": {
+                "$ref": "#/$defs/文"
+              },
+              "根拠の箇所": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        },
+        "どの候補の出典にも入らない行": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "見出し",
+              "行の一覧"
+            ],
+            "properties": {
+              "ファイル": {
+                "$ref": "#/$defs/文"
+              },
+              "見出し": {
+                "$ref": "#/$defs/文"
+              },
+              "行の一覧": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "選んだ候補の中身",
+        "テスト対象"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "4-1"
+        },
+        "選んだ候補の中身": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "候補の番号",
+              "出典の範囲の文",
+              "読んだ箇所"
+            ],
+            "properties": {
+              "候補の番号": {
+                "type": "string",
+                "pattern": "^候補-[0-9]+$"
+              },
+              "出典の範囲の文": {
+                "$ref": "#/$defs/文"
+              },
+              "読んだ箇所": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/箇所"
+                }
+              }
+            }
+          }
+        },
+        "テスト対象": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "規模",
+              "テストアーキテクチャ",
+              "候補の番号",
+              "工程の単位の名前",
+              "対象の名前",
+              "移るところ",
+              "流れを通す並び"
+            ],
+            "properties": {
+              "規模": {
+                "$ref": "#/$defs/文"
+              },
+              "テストアーキテクチャ": {
+                "$ref": "#/$defs/文"
+              },
+              "候補の番号": {
+                "type": "string",
+                "pattern": "^候補-[0-9]+$"
+              },
+              "工程の単位の名前": {
+                "$ref": "#/$defs/文"
+              },
+              "対象の名前": {
+                "$ref": "#/$defs/文"
+              },
+              "移るところ": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/文"
+                }
+              },
+              "流れを通す並び": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/文"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "テスト観点の組",
+        "足りない箇所"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "4-2"
+        },
+        "テスト観点の組": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "テスト対象",
+              "観点1",
+              "観点2",
+              "観点3",
+              "テスト観点表のマス"
+            ],
+            "properties": {
+              "テスト対象": {
+                "$ref": "#/$defs/文"
+              },
+              "観点1": {
+                "$ref": "#/$defs/文"
+              },
+              "観点2": {
+                "$ref": "#/$defs/文"
+              },
+              "観点3": {
+                "$ref": "#/$defs/文"
+              },
+              "テスト観点表のマス": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        },
+        "足りない箇所": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "観点表のマス",
+              "書かれていなかった場所",
+              "確かめる相手"
+            ],
+            "properties": {
+              "観点表のマス": {
+                "$ref": "#/$defs/文"
+              },
+              "書かれていなかった場所": {
+                "$ref": "#/$defs/文"
+              },
+              "確かめる相手": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "テスト条件"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "4-3"
+        },
+        "テスト条件": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "構造の名前",
+              "構造の文",
+              "対象の名前",
+              "マス",
+              "テスト観点の組"
+            ],
+            "properties": {
+              "構造の名前": {
+                "$ref": "#/$defs/文"
+              },
+              "構造の文": {
+                "$ref": "#/$defs/文"
+              },
+              "対象の名前": {
+                "$ref": "#/$defs/文"
+              },
+              "マス": {
+                "$ref": "#/$defs/文"
+              },
+              "テスト観点の組": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "テストケース",
+        "仮に決めた点",
+        "技法の値の一覧",
+        "技法の選定"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "5-1"
+        },
+        "テストケース": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/テストケース"
+          }
+        },
+        "仮に決めた点": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仮に決めた点"
+          }
+        },
+        "技法の値の一覧": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/技法の値"
+          }
+        },
+        "技法の選定": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/技法の選定"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "期待結果の漏れを見たテストケース",
+        "漏れを見たあとの仮に決めた点"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "5-2"
+        },
+        "期待結果の漏れを見たテストケース": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/テストケース"
+          }
+        },
+        "漏れを見たあとの仮に決めた点": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仮に決めた点"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "委任するか",
+        "空欄の値"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "5-3"
+        },
+        "委任するか": {
+          "enum": [
+            "はい",
+            "いいえ"
+          ]
+        },
+        "空欄の値": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "工程",
+            "伏せて読むスクリプトのパス",
+            "出典の一覧",
+            "テストケースの一覧",
+            "足りない箇所の一覧"
+          ],
+          "properties": {
+            "工程": {
+              "$ref": "#/$defs/文"
+            },
+            "伏せて読むスクリプトのパス": {
+              "$ref": "#/$defs/文"
+            },
+            "出典の一覧": {
+              "$ref": "#/$defs/文"
+            },
+            "テストケースの一覧": {
+              "$ref": "#/$defs/文"
+            },
+            "足りない箇所の一覧": {
+              "$ref": "#/$defs/文"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "決まりと突き合わせたテストケース",
+        "仮に決めた点の全件",
+        "技法の値の全件",
+        "仕様の決まりの一覧",
+        "技法の選定",
+        "候補の要素を持たない範囲の決まり",
+        "矛盾の全件"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "5-5"
+        },
+        "決まりと突き合わせたテストケース": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/テストケース"
+          }
+        },
+        "仮に決めた点の全件": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仮に決めた点"
+          }
+        },
+        "技法の値の全件": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/技法の値"
+          }
+        },
+        "仕様の決まりの一覧": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仕様の決まり"
+          }
+        },
+        "技法の選定": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/技法の選定"
+          }
+        },
+        "候補の要素を持たない範囲の決まり": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/範囲外の決まり"
+          }
+        },
+        "矛盾の全件": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/矛盾"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "版",
+        "step",
+        "範囲の外のテストケース",
+        "決まりと突き合わせたテストケース",
+        "仮に決めた点の全件",
+        "技法の値の全件",
+        "仕様の決まりの一覧",
+        "技法の選定",
+        "テストケースの前の回との差"
+      ],
+      "properties": {
+        "版": {
+          "const": "1"
+        },
+        "step": {
+          "const": "5-8"
+        },
+        "範囲の外のテストケース": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ID",
+              "当たる工程"
+            ],
+            "properties": {
+              "ID": {
+                "type": "string",
+                "pattern": "^TC-[0-9]+$"
+              },
+              "当たる工程": {
+                "enum": [
+                  "単体",
+                  "結合",
+                  "総合"
+                ]
+              }
+            }
+          }
+        },
+        "決まりと突き合わせたテストケース": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/テストケース"
+          }
+        },
+        "仮に決めた点の全件": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仮に決めた点"
+          }
+        },
+        "技法の値の全件": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/技法の値"
+          }
+        },
+        "仕様の決まりの一覧": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仕様の決まり"
+          }
+        },
+        "技法の選定": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/技法の選定"
+          }
+        },
+        "テストケースの前の回との差": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "追加したテストケース",
+            "消したテストケース",
+            "中身が変わったテストケース"
+          ],
+          "properties": {
+            "追加したテストケース": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TC-[0-9]+$"
+              }
+            },
+            "消したテストケース": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TC-[0-9]+$"
+              }
+            },
+            "中身が変わったテストケース": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ID",
+                  "作り直した欄"
+                ],
+                "properties": {
+                  "ID": {
+                    "type": "string",
+                    "pattern": "^TC-[0-9]+$"
+                  },
+                  "作り直した欄": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/文"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "文": {
+      "type": "string",
+      "minLength": 1
+    },
+    "手順": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "手順",
+        "期待結果"
+      ],
+      "properties": {
+        "手順": {
+          "$ref": "#/$defs/文"
+        },
+        "期待結果": {
+          "type": "string",
+          "pattern": "^[\\s\\S]*$"
+        }
+      }
+    },
+    "テストケース": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ID",
+        "対象",
+        "テスト観点",
+        "確かめること",
+        "テスト技法",
+        "前提条件",
+        "先に行うテストケース",
+        "準備",
+        "手順",
+        "結果"
+      ],
+      "properties": {
+        "ID": {
+          "type": "string",
+          "pattern": "^TC-[0-9]+$"
+        },
+        "対象": {
+          "$ref": "#/$defs/文"
+        },
+        "テスト観点": {
+          "$ref": "#/$defs/文"
+        },
+        "確かめること": {
+          "$ref": "#/$defs/文"
+        },
+        "テスト技法": {
+          "$ref": "#/$defs/文"
+        },
+        "前提条件": {
+          "$ref": "#/$defs/文"
+        },
+        "先に行うテストケース": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^TC-[0-9]+$"
+          }
+        },
+        "準備": {
+          "$ref": "#/$defs/文"
+        },
+        "手順": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/手順"
+          }
+        },
+        "結果": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    },
+    "仮に決めた点": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "番号",
+        "テストベースのどこが読めなかったか",
+        "仮に決めた中身",
+        "確かめる相手"
+      ],
+      "properties": {
+        "番号": {
+          "type": "string",
+          "pattern": "^仮-[0-9]+$"
+        },
+        "テストベースのどこが読めなかったか": {
+          "$ref": "#/$defs/文"
+        },
+        "仮に決めた中身": {
+          "$ref": "#/$defs/文"
+        },
+        "確かめる相手": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    },
+    "技法の値": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "テスト条件",
+        "技法",
+        "値",
+        "確かめるテストケース",
+        "確かめていない理由"
+      ],
+      "properties": {
+        "テスト条件": {
+          "$ref": "#/$defs/文"
+        },
+        "技法": {
+          "$ref": "#/$defs/文"
+        },
+        "値": {
+          "$ref": "#/$defs/文"
+        },
+        "確かめるテストケース": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^TC-[0-9]+$"
+          }
+        },
+        "確かめていない理由": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    },
+    "技法の選定": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "テスト条件",
+        "技法",
+        "判定",
+        "理由"
+      ],
+      "properties": {
+        "テスト条件": {
+          "$ref": "#/$defs/文"
+        },
+        "技法": {
+          "$ref": "#/$defs/文"
+        },
+        "判定": {
+          "enum": [
+            "使った",
+            "見送った",
+            "使えなかった",
+            "掛けない"
+          ]
+        },
+        "理由": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    },
+    "仕様の決まり": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "決まり",
+        "出典",
+        "確かめるテストケース",
+        "確かめていない理由"
+      ],
+      "properties": {
+        "決まり": {
+          "$ref": "#/$defs/文"
+        },
+        "出典": {
+          "$ref": "#/$defs/文"
+        },
+        "確かめるテストケース": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^TC-[0-9]+$"
+          }
+        },
+        "確かめていない理由": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    },
+    "範囲外の決まり": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "決まり",
+        "出典",
+        "期待結果の導き方か理由"
+      ],
+      "properties": {
+        "決まり": {
+          "$ref": "#/$defs/文"
+        },
+        "出典": {
+          "$ref": "#/$defs/文"
+        },
+        "期待結果の導き方か理由": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    },
+    "矛盾": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "番号",
+        "項目",
+        "食い違う場所"
+      ],
+      "properties": {
+        "番号": {
+          "type": "string",
+          "pattern": "^矛-[0-9]+$"
+        },
+        "項目": {
+          "$ref": "#/$defs/文"
+        },
+        "食い違う場所": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "見出し",
+              "行",
+              "値"
+            ],
+            "properties": {
+              "ファイル": {
+                "$ref": "#/$defs/文"
+              },
+              "見出し": {
+                "$ref": "#/$defs/文"
+              },
+              "行": {
+                "type": "string",
+                "pattern": "^[0-9]+(-[0-9]+)?$"
+              },
+              "値": {
+                "$ref": "#/$defs/文"
+              }
+            }
+          }
+        }
+      }
+    },
+    "出典": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ファイル",
+        "見出し",
+        "行の範囲"
+      ],
+      "properties": {
+        "ファイル": {
+          "$ref": "#/$defs/文"
+        },
+        "見出し": {
+          "$ref": "#/$defs/文"
+        },
+        "行の範囲": {
+          "type": "string",
+          "pattern": "^[0-9]+(-[0-9]+)?$"
+        }
+      }
+    },
+    "箇所": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ファイル",
+        "見出し",
+        "行の範囲",
+        "文"
+      ],
+      "properties": {
+        "ファイル": {
+          "$ref": "#/$defs/文"
+        },
+        "見出し": {
+          "$ref": "#/$defs/文"
+        },
+        "行の範囲": {
+          "type": "string",
+          "pattern": "^[0-9]+(-[0-9]+)?$"
+        },
+        "文": {
+          "$ref": "#/$defs/文"
+        }
+      }
+    }
+  }
+}
