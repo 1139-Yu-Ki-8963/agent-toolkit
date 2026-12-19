@@ -450,6 +450,9 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
   - 角: `var(--so-radius-<段>)`(`sm`、`md`、`full` の 3 段)
   - 文字の太さ: `var(--so-weight-<役>)`
   - 行の高さ: `var(--so-leading-<役>)`
+- 対象のスキルのうち HTML を書き出すスキルの出力の HTML は、`<head>` の中に、`design-systems/skill-output/skill-output-theme.js`(明るい表示と暗い表示の切り替えのボタンの JS)の写しを、`<script>` で囲んで持つ。生成スクリプトが HTML を組み立てるスキルでは、生成スクリプトが `assets/skill-output-theme.js` を読んで入れる。雛形に書くスキルでは、雛形が、コメントの行 `/* skill-output-theme.js ここから */` と `/* skill-output-theme.js ここまで */` の間に写しを持つ。
+- 採用した理由(切り替えのボタン): 2026-12-19 に、ユーザーは、ダークモードの PC で出力が黒い背景のまま戻せないことに対して、「切り替えのボタンがないのが悪いのでは？？それも必ずつける決まりにするべきでは？」と指摘し、案を「決まりにする」と承認した。
+- 採用しなかった理由(切り替えのボタン): 「DESIGN.md から暗い表示の色を外す」案では、暗い表示を使いたい人が、それを選べなくなる。
 - 見た目の決まりを変えるときは、スキルの中でなく `design-systems/skill-output/DESIGN.md` を変え、`design-systems/skill-output/scripts/build-css.mjs` で共通の CSS を作り直し、写しが食い違うスキルを直す。
 - 採用した理由: 2026-12-16 に、ユーザーは、スキルの出力の見た目の統一を承認した。スキルは公開先 agent-toolkit で、skill-factory のない PC でも動くので、実行のときに skill-factory のファイルを読めず、写しを持つと、どの PC でも同じ見た目になる。
 - 採用しなかった理由: 「規約集に DESIGN.md の値を使うとだけ書き、照合で合わせる」案では、値が 17 本のスキルに散ったまま残り、DESIGN.md を変えるたびに、すべてのスキルを照合して直す手間がかかる。
@@ -463,6 +466,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
   - checking-design-document-for-ai-input、checking-detailed-design-against-basic-design
   - reporting-textlint-findings、converting-mermaid-md-to-html
   - drawing-skill-factory-figure
+- 切り替えのボタンを追加した変更が追従させる既にある成果物は、`design-systems/skill-output/対象のスキル.json` が持つ、SVG を書くスキルのほかの 22 本のスキルとする。
 
 ## 規約8:リファレンス
 
@@ -840,7 +844,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用した理由: スキルは、skill-factory のない PC でも動くので、実行のときに正本を読めない。写しを持つと、どの PC でも同じ確かめになる。スキルごとに確かめを書くと、同じ穴を、スキルごとに別々に直すことになる。
 - 採用しなかった理由: 「規約に決まりだけを書き、確かめのスクリプトはスキルごとに書く」案では、確かめの作りがスキルごとに違い、片方だけ直ったまま残る。
 - この規約を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を足すか変えたときに追従させる成果物」の一覧)は、JSON を書くか、別のスキルとデータを受け渡す次の 34 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
-  - skill-factory の 15 本: defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan、checking-markdown-document-with-rules、fixing-markdown-document、revising-skill-writing-rule、updating-skill-factory-ui-state、drawing-skill-factory-figure
+  - skill-factory の 15 本: defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan、checking-text-with-rules、fixing-text-with-rules、revising-skill-writing-rule、updating-skill-factory-ui-state、drawing-skill-factory-figure
   - 公開用の正本のフォルダの 19 本: automating-e2e-test-execution、checking-design-document-for-ai-input、checking-detailed-design-against-basic-design、checking-skill-duplication、checking-ui-against-design-md、designing-black-box-test-cases、designing-experience-based-test-cases、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、managing-session-tasks、managing-textlint-banned-words、reporting-repository-design-inventory、reporting-textlint-findings、running-skill-verification、scoring-skill-structure-and-danger、setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data
   - 追従させない 7 本と理由
     - triaging-sessions: 外部のリポジトリから取り込んだスキルで、スキル自身の前の回の状態だけを JSON に持つ。

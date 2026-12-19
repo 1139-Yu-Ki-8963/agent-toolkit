@@ -14,7 +14,7 @@
 
 ### 適用する場面
 
-skill-factory のフォルダで Claude Code を起動し、ユーザーがスキルを作る、直す、照合する、テストする依頼をしたとき。補助のスキル 3 本(checking-markdown-document-with-rules、fixing-markdown-document、rewrite-pink-elephants)は、hook が呼ぶ。fixing-skill は、checking-markdown-document-with-rules が出した指摘の一覧を、出どころの文書として受け取る。checking-skill-with-template は、スキル generating-skill-guide のスクリプトで、対象のスキルの guide.html を作り直して比べる。
+skill-factory のフォルダで Claude Code を起動し、ユーザーがスキルを作る、直す、照合する、テストする依頼をしたとき。補助のスキル 3 本(checking-text-with-rules、fixing-text-with-rules、rewrite-pink-elephants)は、hook が呼ぶ。fixing-skill は、checking-text-with-rules が出した指摘の一覧を、出どころの文書として受け取る。checking-skill-with-template は、スキル generating-skill-guide のスクリプトで、対象のスキルの guide.html を作り直して比べる。
 
 ### 前提とする規約集
 
@@ -34,7 +34,7 @@ AI が、スキルを作る、直す、テストする依頼を受けて、使�
 - スキルを作る作業は、次の表の 8 段階からなる。AI は、段階を表の番号の順に進める。
 - 全段階に共通して読み込まれる規約集と、全段階で AI が行う動作は、次の 2 つとする。
   - 常に読み込まれる規約集: text-writing-rule、skill-or-rule、behavior-rule、thinking-rule、skill-verification-rule と、この規約集
-  - AI が行う動作: AI は、hook が頼む `.md` の照合と直し(checking-markdown-document-with-rules と fixing-markdown-document)を、規則「段階 8 の全ケースが合格したあとに AI が返事に書く、スキルのフォルダのパスと使うためのコマンド」の返事のあとに、ユーザーが「文章を整えて」と依頼したときだけ、`<作業のフォルダ>` の下のすべての `.md` について 1 回行う。AI は、この直しを自分の判定だけで反映する。直しで中身が変わるときだけ、その直しをユーザーに見せる。
+  - AI が行う動作: AI は、hook が頼む `.md` の照合と直し(checking-text-with-rules と fixing-text-with-rules)を、規則「段階 8 の全ケースが合格したあとに AI が返事に書く、スキルのフォルダのパスと使うためのコマンド」の返事のあとに、ユーザーが「文章を整えて」と依頼したときだけ、`<作業のフォルダ>` の下のすべての `.md` について 1 回行う。AI は、この直しを自分の判定だけで反映する。直しで中身が変わるときだけ、その直しをユーザーに見せる。
   - 採用した理由(ユーザーが依頼したときだけ照合すること): 2026-11-12 の実行では、最後の照合に 10 分かかり、直したのは言い回し 9 組で、スキルの動きを変える直しは 0 件だった。2026-11-07 に画面で動かした実行でも、照合者と判定者の表の行 312 行のうち約 190 行が、文章の書き方の規約集の言い回しの指摘だった。
   - 採用しなかった理由(ユーザーが依頼したときだけ照合すること): 「段階 8 が合格したあとに毎回照合する」案では、ユーザーは、スキルができたあとに、スキルの動きを変えない直しを 10 分待つ。「`.md` を書くたびに照合する」案では、ユーザーは、段階ごとに、承認する中身に関わらない照合の終わりを待つ。
 - 表の「当たる規約集」は、全段階に共通して読み込まれる規約集に加えて読み込まれる規約集とする。

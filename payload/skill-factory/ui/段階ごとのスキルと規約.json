@@ -19,12 +19,12 @@
         "purpose": "図を描く。成果物を書いたあと、承認か結果の表示を出す前"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -72,12 +72,12 @@
         "purpose": "図を描く。成果物を書いたあと、承認か結果の表示を出す前"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -125,12 +125,12 @@
         "purpose": "図を描く。成果物を書いたあと、承認か結果の表示を出す前"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -177,12 +177,12 @@
         "purpose": "画面の状態を書く。段階のスキルを始める前、質問か承認を出す前、完了の報告のあと"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -234,12 +234,12 @@
         "purpose": "画面の状態を書く。段階のスキルを始める前、質問か承認を出す前、完了の報告のあと"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -286,12 +286,12 @@
         "purpose": "画面の状態を書く。段階のスキルを始める前、質問か承認を出す前、完了の報告のあと"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -343,12 +343,12 @@
         "purpose": "図を描く。成果物を書いたあと、承認か結果の表示を出す前"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
@@ -405,12 +405,12 @@
         "purpose": "画面の状態を書く。段階のスキルを始める前、質問か承認を出す前、完了の報告のあと"
       },
       {
-        "name": "checking-markdown-document-with-rules",
+        "name": "checking-text-with-rules",
         "kind": "補助",
         "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
       },
       {
-        "name": "fixing-markdown-document",
+        "name": "fixing-text-with-rules",
         "kind": "補助",
         "purpose": "照らした指摘を直す。照らして指摘が出たとき"
       }
