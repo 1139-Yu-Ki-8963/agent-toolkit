@@ -525,14 +525,6 @@
         "修正の結果.txt"
       ]
     ],
-    "rewrite-pink-elephants": [
-      [
-        "ファイル",
-        "<元の名前>.rewritten.md",
-        "不要な言及を除いた本文",
-        "書き直した文書.txt"
-      ]
-    ],
     "drawing-skill-factory-figure": [
       [
         "ファイル",

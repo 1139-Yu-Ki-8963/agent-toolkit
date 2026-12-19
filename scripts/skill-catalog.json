@@ -77,7 +77,6 @@
         { "name": "fixing-test-plan", "ja": "テスト計画書を直す", "stage": "段階 8", "cat": "作る段階" },
         { "name": "checking-text-with-rules", "ja": "md と HTML を規約で照合する", "cat": "補助 ・ 文章" },
         { "name": "fixing-text-with-rules", "ja": "照合の指摘で md と HTML を直す", "cat": "補助 ・ 文章" },
-        { "name": "rewrite-pink-elephants", "ja": "ピンクの象を書き直す", "cat": "補助 ・ 文章" },
         { "name": "drawing-skill-factory-figure", "ja": "段階の図を描く", "cat": "補助 ・ 図と画面" },
         { "name": "updating-skill-factory-ui-state", "ja": "確認画面の状態を書く", "cat": "補助 ・ 図と画面" },
         { "name": "generating-skill-guide", "ja": "スキルの案内を作る", "cat": "補助 ・ 図と画面" },

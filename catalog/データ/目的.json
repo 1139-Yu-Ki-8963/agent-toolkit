@@ -310,18 +310,6 @@
       ]
     },
     {
-      "name": "文書から不要な言及を除く",
-      "line": "文書の中の不要な対象への言及と、否定による再想起を除いて書き直す。",
-      "target": "文書",
-      "folder": "skill-factory",
-      "flow": [
-        "rewrite-pink-elephants"
-      ],
-      "rules": [
-        "text-writing-rule"
-      ]
-    },
-    {
       "name": "スキル作成の規約を直す",
       "line": "スキルの書き方の規約の一式に、決まりを追加する、直す、消す。",
       "target": "スキル",
