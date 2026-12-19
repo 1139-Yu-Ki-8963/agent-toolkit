@@ -316,6 +316,9 @@ const TEMPLATES = {
 <style>
 <%~ it.style %>
 </style>
+<script>
+<%~ it.themeJs %>
+</script>
 </head>
 <body>
 <header class="top" data-so-chrome>
@@ -473,6 +476,8 @@ const TEMPLATES = {
 
 // 共通の見た目(skill-output.css の写し)を、外のファイルを読まない 1 ファイルの出力の先頭に入れるため
 const SKILL_OUTPUT_CSS = readFileSync(join(dirname(realpathSync(fileURLToPath(import.meta.url))), '..', 'assets', 'skill-output.css'), 'utf8');
+// 明るい表示と暗い表示の切り替えのボタン(skill-output-theme.js の写し)を、同じ 1 ファイルの出力の <head> に入れるため
+const SKILL_OUTPUT_THEME_JS = readFileSync(join(dirname(realpathSync(fileURLToPath(import.meta.url))), '..', 'assets', 'skill-output-theme.js'), 'utf8');
 const STYLE = `* { box-sizing: border-box; }
 a { text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -756,6 +761,7 @@ async function main() {
     site: { title: data.meta.title, subtitle: data.meta.subtitle, app: data.meta.app },
     groups, pages,
     style: SKILL_OUTPUT_CSS + STYLE + STYLE_EXTRA,
+    themeJs: safeScript(SKILL_OUTPUT_THEME_JS),
     minisearch: safeScript(umdSource),
     searchData: safeScript(searchData),
     appJs: safeScript(APP_JS),

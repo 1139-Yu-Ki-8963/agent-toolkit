@@ -57,6 +57,12 @@ test('HTML は、経験ベースのテスト仕様書と網羅表の 2 つの画
   assert.ok(!h.includes('テストベースへの指摘'));
 });
 
+test('明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js)が、</style> のあとの head の中に入る', () => {
+  const h = htmlOf(sets.one.md);
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'skill-output-theme.js'), 'utf8');
+  assert.ok(h.includes('</style>\n<script>\n' + js + '\n</script></head>'));
+});
+
 test('セルの中の < と & はエスケープする', () => {
   const h = htmlOf(sets['worst-50-bases'].md);
   assert.ok(h.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));

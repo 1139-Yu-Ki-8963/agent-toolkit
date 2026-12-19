@@ -152,7 +152,7 @@ function renderPage(data, when) {
     ['cond', '4. 点検の条件', table(['項目', '値'], cond.map(tr), 't-cond')],
   ];
   const json = JSON.stringify({ stage: data.stage, targets: data.targets, upstreams: data.upstreams, checked: data.checked, items: data.items.map(it => ({ name: it.name, places: it.places || 'なし' })), total: data.findings.length, counts: Object.fromEntries(CATEGORIES.map((c, i) => [c, counts[i]])), findings: data.findings.map(f => ({ file: f.file, line: f.line == null ? null : f.line, endLine: f.endLine || null, sentence: f.sentence || 1, quote: f.quote, problem: f.problem, guess: f.guess, fix: f.fix, place: f.place, category: f.category, label: f.category + '(' + f.viewpoint + ')' })) }).replace(/</g, '\\u003c');
-  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style></head><body>\n<div class="layout"><nav aria-label="画面">'
+  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AI への入力としての設計書の点検の結果</title>\n<style>' + STYLE + '</style><script>' + SO_JS + '</script></head><body>\n<div class="layout"><nav aria-label="画面">'
     + views.map(([id, t], i) => '<button type="button" class="scr" data-v="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t) + '</button>' + (id === 'finds' ? '<button type="button" class="vpt" aria-expanded="false" aria-controls="vps">観点で絞る(' + VIEWPOINTS.length + ')</button><div class="vps" id="vps">' + vps.join('') + '</div>' : '')).join('') + '</nav><main>'
     + views.map(([id, t, body], i) => '<section id="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + esc(t) + '</h2>' + body + (id === 'finds' ? '<p class="empty" id="empty" hidden></p>' : '') + '</section>').join('')
     + '</main></div>\n<dialog id="dlg" aria-label="指摘の詳細"><div class="dh"><div><div class="sub" id="dlg-place"></div><div class="dl" id="dlg-label"></div></div><form method="dialog"><button class="close">閉じる</button></form></div><div class="blk"><div class="bt">AI が推測すること</div><div id="dlg-g"></div></div><div class="blk"><div class="bt fixc">直し方の案</div><div id="dlg-f"></div></div></dialog>\n'
@@ -166,6 +166,8 @@ const CARD_STYLE = '@media (max-width:719px){table,thead,tbody,tr,td{display:blo
 
 // 共通の見た目(skill-output.css の全文)を、<style> の先頭に入れる。外のファイルを読まない 1 ファイルの HTML にするため
 const SO_CSS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output.css'), 'utf8');
+// 明るい表示と暗い表示の切り替えのボタン(skill-output-theme.js の全文)を、<head> の中の </style> のあとに入れる。外のファイルを読まない 1 ファイルの HTML にするため
+const SO_JS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 
 // このスキルの CSS は、並び(幅、格子、表示の切り替え)だけとし、色、文字の大きさ、角、余白は var(--so-…) で書く
 const STYLE = SO_CSS + '*{box-sizing:border-box}'

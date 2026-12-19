@@ -17,7 +17,8 @@ t("終了コード 0 で、点数の JSON の報告のパスに HTML を書き�
 const h = existsSync(file) ? readFileSync(file, "utf8") : "";
 t("1 枚目の札は、構造の点数を大きな字で出し、構造の合格と危険の不合格を持つ", h.includes("<div class=\"card\"><div>構造の点数と危険の合否</div><div class=\"big\">87.0 点</div><div>構造: <span class=\"pass\">合格</span>(合格ライン 70 点)、危険: <span class=\"fail\">不合格</span></div></div>"));
 t("2 枚目からの札は、検査ごとに、日本語の検査の名前と指摘の数を大きな字で出し、重さごとの件数を持つ(重さ「参考」を持つ検査は参考の件数も持つ)", h.includes("<div class=\"card\"><div>フロントマターの形</div><div class=\"big\">2 件</div><div>重大 1 件、注意 1 件</div></div>") && h.includes("<div class=\"card\"><div>部品の脆弱性</div><div class=\"big\">0 件</div><div>重大 0 件、注意 0 件、参考 0 件</div></div>"));
-t("HTML は、指摘の中身の山かっこを文字に置き換える", h.includes("&lt;script&gt;alert(1)&lt;/script&gt;") && !h.includes("<script>"));
+t("HTML は、指摘の中身の山かっこを文字に置き換える", h.includes("&lt;script&gt;alert(1)&lt;/script&gt;") && !h.includes("<script>alert") && h.split("<script>").length === 2);
+t("HTML は、<head> の中の </style> のあとに、明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js の全文)を <script> で囲んで持つ", h.includes(`</style><script>${readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "skill-output-theme.js"), "utf8")}</script></head>`));
 t("HTML は、外部のファイルを読み込まない", !/<(link|script)\b[^>]*(href|src)=/i.test(h) && !/@import|url\(/i.test(h));
 t("指摘の一覧の列は、重さ、検査、項目、ファイル、行、中身、直し方から始まり、区分と減点(分野)が続く", h.includes("<tr><th>重さ</th><th>検査</th><th>項目</th><th>ファイル</th><th>行</th><th>中身</th><th>直し方</th><th>区分</th><th>減点(分野)</th></tr>"));
 t("列「検査」の値は、日本語の検査の名前", h.includes("<td>フロントマターの形</td>") && !h.includes("<td>check-schema</td>"));

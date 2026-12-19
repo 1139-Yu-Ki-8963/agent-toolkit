@@ -16,6 +16,7 @@ import { applyPrevious, buildCandidates, canonical, fnv, sha64, CANDIDATES_NAME,
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 // 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、保存ボタンに当てる
 const skin = (html) => html
   // class が 2 つになると後ろが捨てられるので、既にある class には加え合わせる。
@@ -183,7 +184,8 @@ input[type=text]{min-height:44px;width:100%;font:inherit;background:var(--so-th)
 select{min-height:44px;max-width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 #bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-lg)}
 label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
-</style></head><body>
+</style>
+<script>${SKILL_OUTPUT_THEME_JS}</script></head><body>
 <section class="so-card"><h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから「選んだ結果を保存」を押してください。保存したファイル「${SELECTION_NAME}」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
 <p>表の案は 8 割ほどが合う見込みで、残りを人が選び直す。</p>

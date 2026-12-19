@@ -28,7 +28,7 @@ function setup(nums) {
   return tmp;
 }
 
-test('5 件の仮: 材料と値が入る文が 5 件ずつ。入力欄、今は決めないの選択、決めた人の欄、保存ボタン、script を持たない', { skip: AJV_SKIP }, () => {
+test('5 件の仮: 材料と値が入る文が 5 件ずつ。入力欄、今は決めないの選択、決めた人の欄、保存ボタン、切り替えの JS のほかの script を持たない', { skip: AJV_SKIP }, () => {
   const tmp = setup([1, 2, 3, 4, 5]);
   const r = spawnSync('node', [script, tmp], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -36,7 +36,12 @@ test('5 件の仮: 材料と値が入る文が 5 件ずつ。入力欄、今は�
   assert.equal(o['HTML のパス'], `${tmp}/答えを見る.html`);
   const h = readFileSync(o['HTML のパス'], 'utf8');
   assert.equal((h.match(/<section /g) || []).length, 5);
-  assert.ok(!/<input\b|<button\b|<textarea\b|<select\b|<script\b/i.test(h), '入力欄、ボタン、script がない');
+  // 明るい表示と暗い表示の切り替えの JS は、head の中に 1 つだけ入る
+  const themeJs = readFileSync(join(dirname(script), '..', 'assets', 'skill-output-theme.js'), 'utf8').trimEnd();
+  const themeTag = `<script>\n${themeJs}\n</script>\n</head>`;
+  assert.ok(h.includes(themeTag), '切り替えの JS が head の中にある');
+  const rest = h.replace(themeTag, '</head>');
+  assert.ok(!/<input\b|<button\b|<textarea\b|<select\b|<script\b/i.test(rest), '入力欄、ボタン、切り替えの JS のほかの script がない');
   assert.ok(!/class="val"|class="sk"|id="save"|id="who"|今は決めない|決めた人の名前|決めた値の一覧\.json|download/.test(h));
   for (let n = 1; n <= 5; n++) {
     assert.match(h, new RegExp(`<h2>仮-${n}</h2>`));

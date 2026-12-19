@@ -24,6 +24,9 @@ import { write } from '../write-decisions.mjs';
 import { shapeLines, FORMS } from '../check-data.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'screen-looks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const usage = (token) => USAGES.find((u) => u['トークンの名前'] === token);
@@ -169,7 +172,7 @@ test('選ぶ画面は、見た目の選びと出どころを出し、画面の�
   const c = JSON.parse(fs.readFileSync(path.join(s.tmp, '決定の候補.json'), 'utf8'));
   const fake = (attrs, value) => ({ getAttribute: (n) => attrs[n], querySelector: () => ({ value }) });
   const items = { '[data-choice]': [], '[data-part]': [], '[data-sentence]': [], '[data-conflict]': [], '[data-look]': c.looks.map((l, i) => fake({ 'data-look': l.use }, i === 0 ? l.initial : '使わない')) };
-  const page = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const page = withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
   assert.deepEqual(collected['画面に出た見た目'], [{ 使いみち: 'ボタン', 見た目の番号: c.looks[0].initial }, { 使いみち: '画面の題名', 見た目の番号: null }]);
 });

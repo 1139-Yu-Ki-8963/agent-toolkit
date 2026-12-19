@@ -12,6 +12,7 @@ import { run as checkShape } from './check-shape.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 export const HTML_NAME = '部品の候補の選択.html';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -67,7 +68,8 @@ ul{list-style:none;padding:0}
 li{margin:var(--so-space-sm) 0;padding:var(--so-space-sm);border:1px solid var(--so-line);overflow-wrap:anywhere}
 label{display:inline-block;min-height:44px}
 #bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) 0}
-</style></head><body>
+</style>
+<script>${SKILL_OUTPUT_THEME_JS}</script></head><body>
 <h1>部品の候補を選ぶ</h1>
 <p>画面の見た目の現状調査結果に部品として入れる候補に印を付け、「選んだ結果を保存」を押してください。保存したファイル「${esc(SELECTION_NAME)}」は、この HTML と同じフォルダに、名前を変えずに置きます。候補は ${list.length} 件です(すべてに印が付いています)。</p>
 <p><button class="so-btn" id="all" type="button">すべてに印を付ける</button> <button class="so-btn" id="none" type="button">すべての印を外す</button></p>

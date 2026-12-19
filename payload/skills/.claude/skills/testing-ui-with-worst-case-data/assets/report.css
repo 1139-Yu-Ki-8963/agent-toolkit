@@ -2,6 +2,7 @@
 /* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
 :root {
+  color-scheme: light;
   --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --so-mono: ui-monospace, Menlo, monospace;
   --so-accent: #1f4e8c;
@@ -56,7 +57,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --so-accent: #8fb3ec;
     --so-accent-soft: #26344a;
     --so-on-accent: #16181c;
@@ -75,6 +77,27 @@
     --so-ok: #7fd49a;
     --so-ok-bg: #173525;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
 }
 
 body {
@@ -165,6 +188,15 @@ a {
   background: var(--so-accent);
   border: 1px solid var(--so-accent);
   font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
 }
 
 .so-code {

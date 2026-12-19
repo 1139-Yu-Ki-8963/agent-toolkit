@@ -20,7 +20,11 @@ test('make-answer-html', { skip: AJV_SKIP }, () => {
     const out = JSON.parse(must(sh('make-answer-html.mjs', [w.tmp])).stdout);
     const html = fs.readFileSync(out['HTML のパス'], 'utf8');
     assert.ok(html.includes('候補-6') && html.includes('会員証の再発行'));
-    assert.ok(!/<(input|button|select|textarea|form|script|link)\b/i.test(html), '入力欄、ボタン、外のファイルを持たない');
+    // 明るい表示と暗い表示の切り替えのボタンの JS は、<head> の中に 1 つだけ持つ。答えを書く入力欄と保存のボタンは、その JS の外に持たない
+    const head = html.slice(0, html.indexOf('</head>'));
+    assert.ok(head.includes("localStorage.getItem('so-theme')") && head.includes('so-theme-toggle'), '切り替えの JS を <head> の中に持つ');
+    const body = html.replace(/<script>[\s\S]*?<\/script>/, '');
+    assert.ok(!/<(input|button|select|textarea|form|script|link)\b/i.test(body), '入力欄、ボタン、外のファイルを持たない');
     assert.equal(sh('make-answer-html.mjs').status, 2);
   } finally { w.cleanup(); }
 });

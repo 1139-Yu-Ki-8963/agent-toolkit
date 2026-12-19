@@ -31,6 +31,11 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
 
   test(`${stage}: HTML を書く(終了コード 0)`, { skip: AJV_SKIP }, () => { assert.equal(r.status, 0, r.stderr); assert.ok(html.startsWith('<!doctype html>')); });
 
+  test(`${stage}: 明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js)が、</style> のあとの head の中に入る`, { skip: AJV_SKIP }, () => {
+    const js = fs.readFileSync(path.join(skill, 'assets', 'skill-output-theme.js'), 'utf8');
+    assert.ok(html.includes('</style>\n<script>\n' + js + '\n</script></head>'));
+  });
+
   test(`${stage}: シナリオの ID と名前と流れの段と出典と、網羅の × の行と、仮に決めた点と、指摘が、HTML にある`, { skip: AJV_SKIP }, () => {
     for (const sc of json['シナリオ']) {
       assert.ok(html.includes(sc['ID']), `${sc['ID']} がない`);

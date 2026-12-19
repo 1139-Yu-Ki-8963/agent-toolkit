@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)を読む
+// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)を読む
 // 書くもの: なし
 // 終了コード: なし(読めないときは ListError を投げる)
 import fs from 'node:fs';
@@ -13,6 +13,7 @@ import { SELECTION, readSelection } from './selection.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 
 export class ListError extends Error {}
 
@@ -615,6 +616,7 @@ export function renderHtml(model, md = renderBody(model)) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(name)}</title>
 <style>${CSS}</style>
+<script>${SKILL_OUTPUT_THEME_JS}</script>
 </head>
 <body>
 <div class="top"><b>${esc(name)}</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、保存したファイルを、この HTML と同じフォルダに、名前を変えずに置いてください。</div>

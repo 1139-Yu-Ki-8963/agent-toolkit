@@ -58,7 +58,8 @@ try {
   t('幅 719px 以下では、観点のメニューを畳み、押すと開く', () => { assert.ok(html.includes('.vps{display:none}.vps.open{display:flex}')); assert.ok(html.includes("V.classList.toggle('open',o)")); });
   t('幅 719px 以下では、表の行をカードにし、セルの前に列の名前を出す', () => assert.ok(html.includes('.t-finds td:nth-child(4)::before{content:"AI が読むときの問題"}')));
   t('まとめに、点検した設計書の本数と、ファイル名ごとの指摘の件数を出す', () => { assert.ok(html.includes('<h3>点検した設計書(1 本)</h3>')); assert.ok(html.includes('<td>doc.md</td><td class="n">2</td>')); });
-  t('0 件の観点を押したときの案内の要素を持つ', () => assert.ok(html.includes('<p class="empty" id="empty" hidden></p>')));
+  t('明るい表示と暗い表示の切り替えの JS を <head> の中に持つ', () => assert.ok(html.slice(0, html.indexOf('</head>')).includes("localStorage.getItem('so-theme')")));
+  t('0 件の観点を押したときの案内の要素を持つ',() => assert.ok(html.includes('<p class="empty" id="empty" hidden></p>')));
   t('原文の欄に、切り出した文と「なし(書かれていない)」を置く', () => {
     assert.ok(html.includes('<td class="q" data-i="0">金額が大きいときは、部長も承認する。</td>'));
     assert.ok(html.includes('<td class="q" data-i="1">なし(書かれていない)</td>'));

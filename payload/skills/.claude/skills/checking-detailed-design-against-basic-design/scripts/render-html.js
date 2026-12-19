@@ -151,6 +151,8 @@ function decisionsOf(diff) {
 
 // 共通の見た目(skill-output.css の全文)を、<style> の先頭に入れる。外のファイルを読まない 1 ファイルの HTML にするため
 const SO_CSS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output.css'), 'utf8');
+// 明るい表示と暗い表示の切り替えのボタン(skill-output-theme.js の全文)を、<head> の中の </style> のあとに入れる。外のファイルを読まない 1 ファイルの HTML にするため
+const SO_JS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 
 // このスキルの CSS は、並び(幅、格子、表示の切り替え)だけとし、色、文字の大きさ、角、余白は var(--so-…) で書く
 const CSS = SO_CSS + [
@@ -276,6 +278,7 @@ const html = [
   '<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
   '<title>' + esc(args.feature) + 'の基本設計と詳細設計の突き合わせレポート</title>',
   '<style>' + CSS + '</style>',
+  '<script>' + SO_JS + '</script>',
   '</head><body><main>',
   '<section><h1>' + esc(args.feature) + 'の基本設計と詳細設計の突き合わせレポート</h1><h2>突き合わせの条件とインプット</h2><div class="grid">' + meta('ユーザーが指定した機能', args.feature) + meta('調べたリポジトリ', args.repo) + meta('突き合わせた日時', started) + meta('依頼で指定した資料', specifiedText) + '</div>',
   '<div class="meta" style="margin-top:var(--so-space-md)"><span>依頼の文</span><p class="request">' + esc(args.request) + '</p><details class="full"><summary>依頼の文の全文を見る</summary><pre>' + esc(args.request) + '</pre></details></div>',

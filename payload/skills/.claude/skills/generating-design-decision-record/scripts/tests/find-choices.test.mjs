@@ -18,6 +18,9 @@ import { build } from '../build-choices.mjs';
 import { canonical, fnv, sha64 } from '../choices.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-choices.mjs');
+// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
@@ -47,7 +50,7 @@ test('選択の確かめと、振り分けを変えた文', { skip: AJV_SKIP }, 
   const sel = proposedSelection(tmp);
   // 画面に埋めた関数の文が、同じ印を出す。
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
-  const functions = html.match(/<script>([\s\S]*?)\nfunction collect/)[1];
+  const functions = withoutTheme(html).match(/<script>([\s\S]*?)\nfunction collect/)[1];
   assert.equal(vm.runInNewContext(`${functions}\nfnv(canonical(${JSON.stringify(sel)}))`), sel['確かめの印']);
   assert.equal(sel['版'], sha64(fs.readFileSync(path.join(tmp, '決定の候補.json'))), '版は決定の候補の sha256(64 桁)');
 

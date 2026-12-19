@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 仕様のトレーサビリティの報告 HTML の文字列を作る部品(記載の件数、つながりの件数と出どころ、今回承認したもの、承認を待っているもの、読めなかった資料)。外のファイルを読まない 1 つの HTML にする
 // 引数: なし(import して renderReport() を呼ぶ)
-// 読むもの: ../assets/skill-output.css
+// 読むもの: ../assets/skill-output.css、../assets/skill-output-theme.js
 // 書くもの: なし
 // 終了コード: 該当なし(import して使う部品。直接実行したときは 2)
 import fs from 'node:fs';
@@ -16,6 +16,7 @@ const table = (head, rows) => `<table><thead><tr>${head.map((h) => `<th>${esc(h)
 // 引数: { ledger, links(つながり.json の中身), approvals(承認の記録.json の中身), newApprovals(今回追記した承認の行), waiting(承認されなかった候補) }
 export function renderReport({ ledger, links, approvals, newApprovals, waiting }) {
   const css = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+  const js = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
   const byKey = new Map(ledger.記載.map((e) => [e.キー, e]));
   const count = (f) => ledger.記載.filter(f).length;
   const layerRows = LAYERS.map((l) => [l, count((e) => e.工程 === l), ...['新しく出た', '変わらない', '変わった'].map((s) => count((e) => e.工程 === l && e.前の回と比べた状態 === s)), ledger.なくなった記載.filter((e) => e.工程 === l).length]);
@@ -36,7 +37,9 @@ main { max-width: 64rem; margin: 0 auto; padding: var(--so-space-xl); }
 h1 { font-size: var(--so-text-h1); } h2 { font-size: var(--so-text-h2); margin-top: var(--so-space-2xl); }
 table { border-collapse: collapse; width: 100%; background: var(--so-surface); } th, td { border: 1px solid var(--so-line); padding: var(--so-space-xs) var(--so-space-sm); text-align: left; vertical-align: top; } th { background: var(--so-th); }
 .sum { display: flex; gap: var(--so-space-md); flex-wrap: wrap; } .sum div { background: var(--so-accent-soft); border-radius: var(--so-radius-md); padding: var(--so-space-sm) var(--so-space-lg); } .sum b { font-size: var(--so-text-h2); display: block; }
-</style></head><body><main>
+</style>
+<script>
+${js}</script></head><body><main>
 <h1>仕様のトレーサビリティの報告</h1>
 <p>作った日時: ${esc(ledger.作った日時)}。基準のフォルダ: ${esc(ledger.基準のフォルダ)}</p>
 <div class="sum"><div><b>${ledger.記載.length}</b>記載</div><div><b>${links.つながり.length}</b>つながり</div><div><b>${human.length}</b>今回承認したもの</div><div><b>${unlinked.length + waiting.length}</b>承認を待っているもの</div></div>

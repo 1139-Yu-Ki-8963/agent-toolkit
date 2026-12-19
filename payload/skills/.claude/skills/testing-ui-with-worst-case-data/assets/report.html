@@ -1,5 +1,29 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>崩れのレポート</title><style>{{{style}}}</style></head><body>{{!
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>崩れのレポート</title><style>{{{style}}}</style><script>/* skill-output-theme.js ここから */
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+/* skill-output-theme.js ここまで */</script></head><body>{{!
 }}<div class="app">{{!
 }}<nav aria-label="目次"><h1>{{screenName}} の崩れのレポート</h1><button type="button" data-view="summary" aria-current="true">まとめ</button><p>観点ごと</p>{{!
 }}{{#viewpoints}}<button type="button" data-view="{{viewId}}"><span>{{label}}</span><span class="r {{resultClass}}">{{resultText}}</span></button>{{/viewpoints}}{{!

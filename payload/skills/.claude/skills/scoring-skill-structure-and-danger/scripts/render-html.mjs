@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
-const SO_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output.css"), "utf8"); const P = process.argv.slice(2);
+const SO_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output.css"), "utf8"); const SO_JS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output-theme.js"), "utf8"); const P = process.argv.slice(2);
 if (P.length !== 1 || !existsSync(P[0])) { console.error("使い方: node render-html.mjs <点数の JSON のパス>"); process.exit(2); }
 let S;
 try { S = JSON.parse(readFileSync(P[0], "utf8")); if (!S.structure || !S.danger || !Array.isArray(S.findings) || !S.report || !S.report.path || !/^\d{12}$/.test(S.stamp || "")) throw new Error("structure、danger、findings、report、stamp を持たない"); } catch (e) { console.error(`点数の JSON を読めない: ${e.message}`); process.exit(2); }
@@ -23,7 +23,7 @@ const html = `<!doctype html>
 main{max-width:1200px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg) var(--so-space-3xl);display:flex;flex-direction:column;gap:var(--so-space-lg)}h1{margin:0 0 var(--so-space-xs)}h2{margin:0 0 var(--so-space-sm)}.so-card>p{margin:var(--so-space-sm) 0 0}.mute{color:var(--so-sub);font-size:var(--so-text-caption);line-height:var(--so-leading-caption)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;overflow:hidden;margin-top:var(--so-space-lg)}.card{box-shadow:-1px -1px 0 0 var(--so-line-row);padding:var(--so-space-md) var(--so-space-lg)}.card .big{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1)}.pass{color:var(--so-ok);font-weight:var(--so-weight-h1)}.fail{color:var(--so-fix);font-weight:var(--so-weight-h1)}.warn{color:var(--so-warn);font-weight:var(--so-weight-h1)}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px;font-size:var(--so-text-menu)}th,td{border:0;border-bottom:1px solid var(--so-line-row);padding:var(--so-space-sm) var(--so-space-md);text-align:left;vertical-align:top}th{background:var(--so-th);color:var(--so-sub);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);white-space:nowrap;min-width:6em}.num{text-align:right;white-space:nowrap}.path{font-family:var(--so-mono);word-break:break-all}
-.sev{font-weight:var(--so-weight-h1);white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}.more{margin-top:var(--so-space-md)}.more>summary{cursor:pointer;font-size:var(--so-text-menu)}.files{list-style:none;margin:var(--so-space-sm) 0 0;padding:0;display:grid;gap:var(--so-space-xs)}</style></head>
+.sev{font-weight:var(--so-weight-h1);white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}.more{margin-top:var(--so-space-md)}.more>summary{cursor:pointer;font-size:var(--so-text-menu)}.files{list-style:none;margin:var(--so-space-sm) 0 0;padding:0;display:grid;gap:var(--so-space-xs)}</style><script>${SO_JS}</script></head>
 <body><main>
 <section class="so-card"><h1>${e(S.skill)} の構造と危険の静的チェック</h1>
 <p class="mute">作った日時: ${e(S.stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$1-$2-$3 $4:$5"))}</p>

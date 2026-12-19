@@ -19,6 +19,9 @@ import { world, round, run, finding, checkAndWrite, renderAll } from './helper.m
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('list-report'); worlds.push(w); return w; };
+// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面「直す指摘を選ぶ」の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const chapters = (html) => [...html.matchAll(/<section id="ch\d+"><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
 const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
 const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
@@ -69,7 +72,8 @@ test('HTML は、画面「直す指摘を選ぶ」と保存のボタンを持ち
   assert.equal((html.match(/<link\b/gi) ?? []).length, 0);
   assert.equal((html.match(/<script\b[^>]*\bsrc\s*=/gi) ?? []).length, 0);
   assert.ok(html.includes('直す指摘の選択.json'));
-  const scripts = [...html.matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(html.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
+  const scripts = [...withoutTheme(html).matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   assert.equal(scripts.length, 1);
   const file = path.join(w.base, 'app.js');
   fs.writeFileSync(file, scripts[0]);
@@ -86,7 +90,7 @@ test('HTML の script は、承認の記録(直す指摘の選択.json)の形の
   const w = mk();
   const r = firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
-  const code = [...html.matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)][0][1];
+  const code = [...withoutTheme(html).matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)][0][1];
   const data = html.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)[1];
   const els = {};
   const radios = {};

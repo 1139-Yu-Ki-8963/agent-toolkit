@@ -71,6 +71,7 @@ try {
   const ok = run();
   check(ok.status === 0, '正しい呼び出しの終了コードが 0 でない(' + ok.status + ' ' + ok.stderr + ')');
   const html = ok.status === 0 ? fs.readFileSync(out, 'utf8') : '';
+  check(html.slice(0, html.indexOf('</head>')).includes("localStorage.getItem('so-theme')"), '明るい表示と暗い表示の切り替えの JS を <head> の中に持たない');
   const chapters = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((found) => found[1]);
   check(chapters.join('|') === '突き合わせの条件とインプット|ひと目で分かる結果|仕様の件数と差分の件数|差分の一覧|確かめられなかった仕様|AI に渡す材料', '6 つの章がこの順に並ばない(' + chapters.join('、') + ')');
   check(!/人の決定|先送り|引き継がれ|詳細設計の仕様|網羅|資料が見つからない観点/.test(html), '旧の区分か旧の章か旧の列の名前が残っている');

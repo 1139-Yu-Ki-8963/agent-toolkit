@@ -4,6 +4,7 @@
 /* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
 :root {
+  color-scheme: light;
   --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --so-mono: ui-monospace, Menlo, monospace;
   --so-accent: #1f4e8c;
@@ -58,7 +59,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --so-accent: #8fb3ec;
     --so-accent-soft: #26344a;
     --so-on-accent: #16181c;
@@ -77,6 +79,27 @@
     --so-ok: #7fd49a;
     --so-ok-bg: #173525;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
 }
 
 body {
@@ -169,6 +192,15 @@ a {
   font-weight: 600;
 }
 
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
 .so-code {
   display: inline-block;
   max-width: 100%;
@@ -255,7 +287,31 @@ ul.tokens{list-style:none;padding:0}ul.tokens li{margin:var(--so-space-md) 0}
 .mark{color:var(--so-sub);background:var(--so-th)}
 figure{margin:var(--so-space-lg) 0;padding:var(--so-space-sm) 0;border-top:1px solid var(--so-line-row)}iframe{width:100%;height:140px;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:#ffffff}.hold{padding:var(--so-space-md)}
 @media (max-width:640px){body{display:block}nav{position:static;max-height:none;width:auto;border-right:0;border-bottom:1px solid var(--so-line)}}
-</style></head><body>
+</style>
+<script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
 <nav aria-label="章"><button type="button" data-target="ch-screen">見本の画面</button><button type="button" data-target="ch-overview">概要</button><button type="button" data-target="ch-colors">色</button><button type="button" data-target="ch-typography">文字</button><button type="button" data-target="ch-spacing">余白、角、影、動き</button><button type="button" data-target="ch-omitted">値を入れていない項目</button><div class="group">部品</div><button type="button" data-target="part-D3">部品 button G001(D3)</button><button type="button" data-target="part-D4">部品 input G002(D4)</button><button type="button" data-target="part-D5">部品 x-widget G003(D5)</button><button type="button" data-target="ch-unbound">部品に結び付かない規則</button><button type="button" data-target="ch-hold">保留の部品</button></nav>
 <main><section id="ch-screen" class="view so-card" hidden><h2>見本の画面</h2><p>決定の記録の値と、部品の基本の作りで描いた、全プロジェクトで同じ固定の見本の画面です。決めていない値と部品は、中立の見た目で描いています。決めた部品の同じタグの最初の要素の横には、「決めた」の実線の囲みを置いています。決めていない部品の上か横には、「決めていない」の点線の囲みを置いています。外の仕組みの CSS でしか見た目が決まらない部品の上か横には、「見た目は外の仕組みの CSS で決まる」の点線の囲みを置いています。</p><p data-screen-measured>決定の記録に画面に出た見た目の決定がある部品の使いみちは、その見た目の値(背景の色、文字の色、書体、文字の大きさ、文字の太さ、行の高さ、内側の余白、外側の余白、枠線、角の丸み)で描き、同じタグの最初の要素の横に「決めた(画面で測った): <部品の使いみち>」の実線の囲みを置いています。</p><iframe class="screen" sandbox="allow-scripts" title="見本の画面" data-sample-screen srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;style&gt;:where(body){margin:0;padding:var(--ds-spacing-md,16px);background:var(--ds-colors-surface,#ffffff);color:var(--ds-colors-text,#333333);font-family:var(--ds-typography-body-md-fontFamily,sans-serif);font-size:var(--ds-typography-body-md-fontSize,14px);line-height:var(--ds-typography-body-md-lineHeight,1.5)}
 :where(h1){margin:0 0 var(--ds-spacing-sm,8px);font-size:var(--ds-typography-headline-lg-fontSize,22px);font-weight:var(--ds-typography-headline-lg-fontWeight,bold)}

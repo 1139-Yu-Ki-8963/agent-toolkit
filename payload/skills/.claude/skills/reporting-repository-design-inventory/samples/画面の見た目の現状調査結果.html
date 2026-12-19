@@ -4,6 +4,7 @@
 /* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
 :root {
+  color-scheme: light;
   --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --so-mono: ui-monospace, Menlo, monospace;
   --so-accent: #1f4e8c;
@@ -58,7 +59,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --so-accent: #8fb3ec;
     --so-accent-soft: #26344a;
     --so-on-accent: #16181c;
@@ -77,6 +79,27 @@
     --so-ok: #7fd49a;
     --so-ok-bg: #173525;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
 }
 
 body {
@@ -169,6 +192,15 @@ a {
   font-weight: 600;
 }
 
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
 .so-code {
   display: inline-block;
   max-width: 100%;
@@ -251,9 +283,34 @@ body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
 .usage{border-top:1px solid var(--so-line-row);padding-top:var(--so-space-md);margin-top:var(--so-space-md)}
 .usage h4{margin:0 0 var(--so-space-sm)}
 .decided{padding-left:var(--so-space-lg)}
+.shot{max-width:100%;border:1px solid var(--so-line)}
 dt{font-weight:var(--so-weight-h3)}
 dd{margin:0 0 var(--so-space-sm)}
-</style></head><body>
+</style>
+<script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
 <header class="so-card">
 <h1>画面の見た目の現状調査結果</h1>
 <p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
@@ -264,6 +321,7 @@ dd{margin:0 0 var(--so-space-sm)}
 <section class="so-card"><h2>値の使いみちごとの見つかり方</h2><p>値の使いみち(DESIGN.md のトークンごとの、値を何に使うか)ごとに、案件の中でその使いみちの値が決まっているかを出す。その使いみちらしい使われ方をしている場所が 2 か所以上の値があり、その数が 2 番目の値より多いときに「決まっている」とする。</p>
 <h3>案件の中で決まっていない(10 件)</h3>
 <div class="usage"><h4>主の色(ボタンの背景の色) <code class="so-code">colors.primary</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#eeeeff"></span><code class="so-code">#eeeeff</code> 1 か所(.item.active)<details class="more"><summary>詳しい記録</summary><code class="so-code">src/List.vue:10</code></details></li></ul></dd><dt>関係する部品</dt><dd><ul><li><code class="so-code">button.btn</code> 2 か所</li><li><code class="so-code">button.btn.btn-small</code> 1 か所</li><li><code class="so-code">ui_button[type=primary].btn-main</code> 1 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">btn-main</code></li></ul></dd><dt>見立て</dt><dd>外の仕組みの CSS(画面が読み込む部品の仕組みの CSS)で決まると見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>主の色の上の文字の色(ボタンの文字の色) <code class="so-code">colors.on-primary</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#ffffff"></span><code class="so-code">#ffffff</code> 1 か所(button.btn)<details class="more"><summary>詳しい記録</summary><code class="so-code">src/App.jsx:8</code></details></li></ul></dd><dt>関係する部品</dt><dd><ul><li><code class="so-code">button.btn</code> 2 か所</li><li><code class="so-code">button.btn.btn-small</code> 1 か所</li><li><code class="so-code">ui_button[type=primary].btn-main</code> 1 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">btn-main</code></li></ul></dd><dt>見立て</dt><dd>外の仕組みの CSS(画面が読み込む部品の仕組みの CSS)で決まると見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>画面の背景の色(ページ全体の背景の色) <code class="so-code">colors.surface</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#fafafa"></span><code class="so-code">#fafafa</code> 1 か所(html, body)<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:11</code></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>案件の中の値が、1 つに決まらないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>枠線の色(部品の枠線の色) <code class="so-code">colors.border</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><span class="swatch" style="background-color:#dddddd"></span><code class="so-code">#dddddd</code> 1 か所(.item)<details class="more"><summary>詳しい記録</summary><code class="so-code">src/List.vue:9</code></details></li></ul></dd><dt>関係する部品</dt><dd><ul><li><code class="so-code">div.card</code> 1 か所</li><li><code class="so-code">div.card.ext-only</code> 1 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">ext-only</code></li><li><code class="so-code">input.agree</code> 1 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">agree</code></li><li><code class="so-code">input[type=checkbox].agree</code> 1 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">agree</code></li><li><code class="so-code">table</code> 1 か所</li><li><code class="so-code">th.cell</code> 1 か所 <span class="so-tag so-tag-warn">定義がリポジトリにない</span> <code class="so-code">cell</code></li></ul></dd><dt>見立て</dt><dd>外の仕組みの CSS(画面が読み込む部品の仕組みの CSS)で決まると見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>誤りを知らせる色(エラーの表示の色) <code class="so-code">colors.error</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>本文の書体(本文のタグの書体) <code class="so-code">typography.body-md.fontFamily</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><code class="so-code">Example Sans, sans-serif</code> 1 か所(body)<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:6</code></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>案件の中の値が、1 つに決まらないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>本文の文字の大きさ(本文のタグの文字の大きさ) <code class="so-code">typography.body-md.fontSize</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><code class="so-code">16px</code> 1 か所(body)<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:6</code></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>案件の中の値が、1 つに決まらないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>本文の行の高さ(本文のタグの行の高さ) <code class="so-code">typography.body-md.lineHeight</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd><ul><li><code class="so-code">1.6</code> 1 か所(body)<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:6</code></details></li></ul></dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>案件の中の値が、1 つに決まらないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>画面の題名の文字の大きさ(h1 と題名のクラスの文字の大きさ) <code class="so-code">typography.headline-lg.fontSize</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div><div class="usage"><h4>画面の題名の文字の太さ(h1 と題名のクラスの文字の太さ) <code class="so-code">typography.headline-lg.fontWeight</code> <span class="so-tag so-tag-warn">案件の中で決まっていない</span></h4><dl><dt>見つかった値</dt><dd>なし</dd><dt>関係する部品</dt><dd>なし</dd><dt>見立て</dt><dd>この案件の画面では、この使いみちの値を使っていないと見られる</dd><dt>人にしてほしいこと</dt><dd>外の CSS のファイルか、画面の URL を渡す</dd></dl></div>
+
 <h3>案件の中で決まっている(1 件)</h3>
 <ul class="decided"><li>本文の文字の色(本文のタグの文字の色) <code class="so-code">colors.text</code> <span class="so-tag so-tag-ok">案件の中で決まっている</span> いちばん多い値 <code class="so-code">#222222</code> 2 か所</li></ul></section>
 <section class="so-card"><h2>値: 色(9 種類)</h2><div class="wide"><table class="so-table"><tr><th>id</th><th>値</th><th>書き方</th><th>回数</th><th>使う場所</th></tr><tr><td>V001</td><td><span class="swatch" style="background-color:#222222"></span><code class="so-code">#222222</code></td><td>hex</td><td>3</td><td>3 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:6</code> <code class="so-code">app/css/main.css:10</code> <code class="so-code">src/order.html:10</code></details></td></tr><tr><td>V002</td><td><span class="swatch" style="background-color:#1a5fb4"></span><code class="so-code">#1a5fb4</code></td><td>hex</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:2</code></details></td></tr><tr><td>V003</td><td><span class="swatch" style="background-color:#dddddd"></span><code class="so-code">#dddddd</code></td><td>hex</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">src/List.vue:9</code></details></td></tr><tr><td>V004</td><td><span class="swatch" style="background-color:#eeeeee"></span><code class="so-code">#eeeeee</code></td><td>hex</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:12</code></details></td></tr><tr><td>V005</td><td><span class="swatch" style="background-color:#eeeeff"></span><code class="so-code">#eeeeff</code></td><td>hex</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">src/List.vue:10</code></details></td></tr><tr><td>V006</td><td><span class="swatch" style="background-color:#fafafa"></span><code class="so-code">#fafafa</code></td><td>hex</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:11</code></details></td></tr><tr><td>V007</td><td><span class="swatch" style="background-color:#ffffff"></span><code class="so-code">#ffffff</code></td><td>hex</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">src/App.jsx:8</code></details></td></tr><tr><td>V008</td><td><span class="swatch" style="background-color:rgba(0,0,0,0.2)"></span><code class="so-code">rgba(0,0,0,0.2)</code></td><td>rgba</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:9</code></details></td></tr><tr><td>V009</td><td><span class="swatch" style="background-color:white"></span><code class="so-code">white</code></td><td>name</td><td>1</td><td>1 件<details class="more"><summary>詳しい記録</summary><code class="so-code">app/css/main.css:7</code></details></td></tr></table></div></section>

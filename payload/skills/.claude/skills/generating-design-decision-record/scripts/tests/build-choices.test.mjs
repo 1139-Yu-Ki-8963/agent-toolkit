@@ -14,6 +14,7 @@ import path from 'node:path';
 import { writeFixture, partNumber, groupNumber, valueNumber } from '../make-sample.mjs';
 import { appendApproval } from '../approval-record.mjs';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 import { decisionLinkLines, FORMS, readPlace, shapeLines, writePlace } from '../check-data.mjs';
 import { build, previousSelection, renderHtml } from '../build-choices.mjs';
 import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
@@ -22,6 +23,9 @@ import { parseBuildName, parseDecisions } from '../read-decisions.mjs';
 import { renderRecord } from '../decision-record.mjs';
 import { buildRecord as buildRecordOf, write } from '../write-decisions.mjs';
 
+// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 
@@ -74,7 +78,8 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   assert.equal(c['画面の見た目の現状調査結果のフォルダ'], undefined);
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
   const script = path.join(D, 'client.js');
-  fs.writeFileSync(script, html.match(/<script>([\s\S]*)<\/script>/)[1]);
+  assert.ok(html.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
+  fs.writeFileSync(script, withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1]);
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);
   assert.doesNotMatch(html, /<link |<script src|<img |url\(|<b>必ず/);
   assert.match(html, /初めの選択: 前の決定の記録にある作り\(部品の内容の番号が同じ作り\)は、どのまとまりに移っても、前の区分/);
@@ -87,7 +92,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
     '[data-sentence]': c.sentences.map((x) => fake({ 'data-sentence': x.key }, x.kind)),
     '[data-conflict]': [],
   };
-  const page = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const page = withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
   assert.deepEqual(Object.keys(collected), ['版', '値', '部品', '文', '食い違い', '決まりの対象', '確かめの印']);
   assert.deepEqual(collected['値'].map((x) => [x['値の使いみちのキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の値の使いみちは件を持たない');

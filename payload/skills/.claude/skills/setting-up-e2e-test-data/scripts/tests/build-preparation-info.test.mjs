@@ -227,6 +227,8 @@ try {
     // HTML が、外のファイルを読む script、link、@import、url( を持たないことを確かめるため
     check('HTML は外のファイルを読まない(script src、link href、@import、url(http を持たない)', !/<script[^>]*\ssrc=/i.test(html) && !/<link[^>]*\shref=/i.test(html) && !/@import|url\(\s*['"]?https?:/i.test(html));
     check('HTML は minisearch と索引と切り替えの JS を中に持つ', html.includes('MiniSearch') && html.includes('window.SEARCH_INDEX') && html.includes('hashchange'));
+    // 読む人が明るい表示と暗い表示を選べるように、切り替えの JS の写しが <head> の中にあることを確かめるため
+    check('HTML は <head> の中の </style> のあとに、明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js の全文)を持つ', html.slice(0, html.indexOf('</head>')).includes(`</style>\n<script>\n${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}\n</script>\n`));
     // 画面の id を、HTML の page の div から集めるため
     const pageIds = [...html.matchAll(/<div class="page" id="page-([a-z-]+)"/g)].map((m) => m[1]);
     // 「はじめに」のほかの 16 の画面が、hidden で始まることを数えるため

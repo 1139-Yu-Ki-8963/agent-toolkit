@@ -13,6 +13,7 @@ import { DECIDED, FINDINGS_KEY, UNDECIDED } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 
 const INVENTORY_SCHEMA = path.join(HERE, '..', 'references', '画面の見た目の現状調査結果.schema.json');
 export const HTML_NAME = '画面の見た目の現状調査結果.html';
@@ -102,7 +103,8 @@ body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
 .shot{max-width:100%;border:1px solid var(--so-line)}
 dt{font-weight:var(--so-weight-h3)}
 dd{margin:0 0 var(--so-space-sm)}
-</style></head><body>
+</style>
+<script>${SKILL_OUTPUT_THEME_JS}</script></head><body>
 <header class="so-card">
 <h1>画面の見た目の現状調査結果</h1>
 <p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>

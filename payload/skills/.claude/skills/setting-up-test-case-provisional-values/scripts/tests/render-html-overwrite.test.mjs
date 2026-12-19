@@ -37,6 +37,9 @@ test('ファイルがないときは、書いて終了コード 0 で「書い�
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.startsWith('書いた: '), r.stdout);
   assert.ok(fs.existsSync(out));
+  // 明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js)が、</style> のあとの head の中に入る
+  const js = fs.readFileSync(path.join(skill, 'assets', 'skill-output-theme.js'), 'utf8');
+  assert.ok(fs.readFileSync(out, 'utf8').includes('</style>\n<script>\n' + js + '\n</script></head>'), '切り替えの JS が head の中にある');
 });
 
 test('同じ中身のファイルがあるときは、書き直さず、終了コード 0 で「変更なし:」を出す', () => {

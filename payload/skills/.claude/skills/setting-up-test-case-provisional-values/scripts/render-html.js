@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストケースの JSON(全件が実行前のものも、結果入りのものも)から、左のサイドバーの項目ごとに、テスト仕様書、網羅表、テストベースへの指摘を出す 1 ファイルのテスト仕様書の HTML を書く。
 // 引数: <テストケースの JSON のパス> <出力する HTML のパス> [--yes](既にある違う中身の HTML を上書きする)
-// 読むもの: 引数の JSON、出力する HTML のパスにある今のファイル、assets/skill-output.css、references/テスト観点表.md(ないときは、同じ値を持つ、このファイルの定数)
+// 読むもの: 引数の JSON、出力する HTML のパスにある今のファイル、assets/skill-output.css と skill-output-theme.js、references/テスト観点表.md(ないときは、同じ値を持つ、このファイルの定数)
 // 書くもの: 出力する HTML(JSON が外れのとき、引数の誤りのとき、今のファイルと同じ中身のとき、上書きの承認がないときは書かない。元の JSON は書き換えない)。標準出力に、書いたときは「書いた: <パス>(テストケース <件数> 件)」、今のファイルと同じ中身のときは「変更なし: <パス>」、上書きの承認がないときは「上書き: <パス>」の 1 行
 // 終了コード: 0 は書けたか、同じ中身で書かなかった。1 は JSON を読めないか、形が外れている(標準エラーに「理由:」と「ユーザーが次にすること:」で始まる 2 行)。2 は引数の誤り。3 は既にある違う中身の HTML があり、--yes がないので書かなかった
 //
@@ -694,6 +694,8 @@ function renderGuide() {
 }
 
 const SO_CSS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output.css'), 'utf8');
+// 明るい表示と暗い表示の切り替えのボタンを作る JS。skill-output.css と同じく、写しを読んで <head> の中に入れる
+const SO_JS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 // 並び(幅、格子、表示の切り替え)だけを書く。色、余白、文字の大きさは skill-output.css の変数で書く。
 // 節(見出しとその中身)は、1 つの白い枠(.so-card)に入れ、枠の中の表、項目の並び、集計の箱は、外側の線を持たず、区切りの線(--so-line-row)だけで分ける。例外は、保留の理由の箱(data-so-keep)
 const CSS_BODY = `
@@ -850,7 +852,10 @@ function renderPage(docs, store, J) {
 <title>テスト仕様書</title>
 <style>
 ${STYLE}${CSS_EXTRA}${d0.scn ? SCN_CSS : ''}
-</style></head><body>
+</style>
+<script>
+${SO_JS}
+</script></head><body>
 <div class="layout">
 ${sides || '<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">テスト仕様書</div><div class="ssub">テストケースがまだない</div><a class="item" href="#findings" data-v="findings"><span>全工程の指摘</span><span class="cnt">' + store.findings.length + ' 件</span></a><a class="item" href="#guide" data-v="guide"><span>読み方</span></a></div></nav>'}
 <main class="page">

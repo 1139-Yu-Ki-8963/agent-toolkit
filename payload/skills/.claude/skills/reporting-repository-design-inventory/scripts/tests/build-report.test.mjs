@@ -12,12 +12,18 @@ import path from 'node:path';
 import { buildHtml } from '../build-report.mjs';
 import { collect } from '../collect-inventory.mjs';
 import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
+import { fileURLToPath } from 'node:url';
+
+// 共通の切り替えの JS(assets/skill-output-theme.js)の script。報告の HTML が持つ script は、これだけとする
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('集めた値を載せ、script と link と src を持たない', () => {
-  const html = buildHtml(collect(writeFixture(path.join(tmp, 'p')), '2026-01-15T09:00'));
+test('集めた値を載せ、切り替えの JS のほかに script と link と src を持たない', () => {
+  const full = buildHtml(collect(writeFixture(path.join(tmp, 'p')), '2026-01-15T09:00'));
+  assert.ok(full.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
+  const html = full.replace(THEME_SCRIPT, '');
   assert.ok(html.includes('#1a5fb4'));
   assert.ok(html.includes('ext-only'));
   assert.doesNotMatch(html, /<(script|link|img|iframe)\b/i);

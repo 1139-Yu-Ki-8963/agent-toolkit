@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 検証の報告の HTML を組み立て、assets/ の型を埋める部品
 // 引数: なし
-// 読むもの: assets/検証の報告の型.html と 採点の型.md(呼んだスクリプトが指す型)
+// 読むもの: assets/検証の報告の型.html と 採点の型.md(呼んだスクリプトが指す型)、assets/skill-output.css と skill-output-theme.js
 // 書くもの: なし
 // 終了コード: なし
 import fs from 'node:fs';
@@ -19,6 +19,8 @@ const table = (heads, rows) => '<div class="scroll"><table><thead><tr>' + heads.
 export const fillTemplate = (file, values) => fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', file), 'utf8').replace(/\{\{([^{}]+)\}\}/g, (m, name) => (name in values ? values[name] : m));
 
 export const readCss = () => fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'skill-output.css'), 'utf8');
+// 明るい表示と暗い表示の切り替えのボタンを作る JS。共通の CSS と同じく、写しを読んで <head> の中に入れる
+export const readThemeJs = () => fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'skill-output-theme.js'), 'utf8');
 
 export function renderReport(plan, state, css) {
   const stages = latestStatus(plan, state);
@@ -42,6 +44,7 @@ export function renderReport(plan, state, css) {
   const list = (items) => (items.length ? '<ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '<p>なし</p>');
   return fillTemplate('検証の報告の型.html', {
     共通のCSS: css,
+    切り替えのJS: readThemeJs(),
     結論: badge(passed ? '合格' : '外れ') + ' ' + esc(conclusion),
     止めた理由: state.止めた理由 ? '<p>止めた理由: ' + esc(state.止めた理由) + '</p>' : '',
     回の数: state.回.length,

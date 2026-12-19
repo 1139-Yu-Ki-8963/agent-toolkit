@@ -21,6 +21,8 @@ test('write-results.mjs は、3 つのファイルを書き、合否、件数、
     const r1 = runNode('write-results.mjs', [q, out, '2026-12-18-110000']);
     assert.equal(r1.status, 0, r1.stderr);
     assert.deepEqual(fs.readdirSync(path.join(out, '2026-12-18-110000')).sort(), ['検査の報告.html', '検査の指摘.sarif.json', '検査の結果.json']);
+    const report = fs.readFileSync(path.join(out, '2026-12-18-110000', '検査の報告.html'), 'utf8');
+    assert.ok(report.slice(0, report.indexOf('</head>')).includes("localStorage.getItem('so-theme')"), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
     const j1 = JSON.parse(fs.readFileSync(path.join(out, '2026-12-18-110000', '検査の結果.json'), 'utf8'));
     assert.equal(j1.合否, '不合格');
     assert.equal(j1.前の回との違い.前の回の検査, null);

@@ -197,6 +197,11 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     await t('決めた色(skill-output.css の値)を使う', () => {
       for (const c of ['#eef0f3', '#1f2328', '#9aa1ab', '#1f4e8c', '#e8eef7', '#b42318', '#fdecea', '#8a5300', '#fff4e0', '#166c2f', '#e6f4ea', '#5b6470', '#f0f2f5', '#ffffff']) assert.ok(html.includes(c), c);
     });
+    // 読む人が明るい表示と暗い表示を選べるように、切り替えの JS(skill-output-theme.js の写し)が <head> の中にあることを確かめるため。
+    await t('明るい表示と暗い表示の切り替えの JS を、<head> の中に持つ', () => {
+      const head = html.slice(0, html.indexOf('</head>'));
+      assert.ok(/<script>\/\* skill-output-theme\.js ここから \*\/\n[\s\S]*so-theme-toggle[\s\S]*\/\* skill-output-theme\.js ここまで \*\/<\/script>/.test(head));
+    });
     // 値をタグとして読ませず、外のファイルと書体を読まない 1 ファイルの HTML であることを確かめるため。
     await t('値の中の < と > を文字の参照にし、外の URL と外の書体を読まない', () => { assert.ok(html.includes('&lt;長い名前&gt;') && !html.includes('<長い名前>')); assert.ok(!/(src|href)="https?:/.test(html) && !/@import|@font-face|url\(/.test(html)); });
     await t('文の欄が空の直すところ、写真のない直すところ、12 でない観点は、形の誤りとする', () => {

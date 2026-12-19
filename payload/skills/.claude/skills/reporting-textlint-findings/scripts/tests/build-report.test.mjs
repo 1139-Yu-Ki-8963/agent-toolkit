@@ -25,6 +25,7 @@ try {
   assert.equal(/\{\{[A-Z_]+\}\}/.test(html), false, '差し込み位置が残らない');
   assert.ok(html.includes('<div class="tabs"><label for="tab-findings">指摘 <span>5 か所</span></label><label for="tab-rules">規則 <span>30 のうち 5 に指摘</span></label></div>'), '件数が JSON から計算される');
   assert.ok(html.includes('指摘なし 25'), '指摘なしの規則の数が計算される');
+  assert.ok(html.slice(0, html.indexOf('</head>')).includes("<script>/* skill-output-theme.js ここから */") && html.includes('so-theme-toggle'), '切り替えの JS を <head> の中に持つ');
   assert.equal(html, fs.readFileSync(sample, 'utf8'), 'samples/textlint.html が、見本の JSON から作った HTML と 1 字も違わない');
 
   const data = JSON.parse(fs.readFileSync(fixture, 'utf8'));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 検査の素のキーから、仕様のトレーサビリティと今の記載の文を引いて、指摘の引用(今の文書にある記載は、文書のその行の文字。消えた記載は、仕様のトレーサビリティの中身)と指紋(文書と引用から作る fileQuote/v1)と前の回と比べた状態を付け、検査の結果.json、検査の指摘.sarif.json、検査の報告.html を、出力先の下の新しい日時のフォルダに直接書く。同じパスに中身の違うファイルがあるときは、書かずに上書きするパスを出す
 // 引数: "<一時フォルダのパス>" "<出力先のフォルダ>" "<検査の日時>" [--上書き]
-// 読むもの: <一時フォルダのパス>/検査の素.json と 今の記載.json、検査の素が指す仕様のトレーサビリティのフォルダの 記載の一覧.json と 文書の読み方の設定.json と設計の文書、出力先の下の前の回の 検査の指摘.sarif.json(いちばん新しい日時のフォルダ)、../assets/skill-output.css
+// 読むもの: <一時フォルダのパス>/検査の素.json と 今の記載.json、検査の素が指す仕様のトレーサビリティのフォルダの 記載の一覧.json と 文書の読み方の設定.json と設計の文書、出力先の下の前の回の 検査の指摘.sarif.json(いちばん新しい日時のフォルダ)、../assets/skill-output.css、../assets/skill-output-theme.js
 // 書くもの: <出力先のフォルダ>/<検査の日時>/検査の結果.json、検査の指摘.sarif.json、検査の報告.html(中身が同じファイルは書かない。前の回のフォルダは書き換えない)。<一時フォルダのパス>/今の指摘.sarif.json
 // 終了コード: 0 は書いた(合否が不合格でも 0)。1 は入力の JSON が形に合わない。2 は引数の誤り。3 は中身の違うファイルがあり、上書きするパスの一覧を標準出力に出した
 import fs from 'node:fs';
@@ -79,6 +79,7 @@ const result = {
 };
 
 const css = fs.readFileSync(path.join(SKILL_DIR, 'assets', 'skill-output.css'), 'utf8').trimEnd();
+const js = fs.readFileSync(path.join(SKILL_DIR, 'assets', 'skill-output-theme.js'), 'utf8').trimEnd();
 const cell = (v) => `<td>${esc(v)}</td>`;
 const rows = (header, body) => `<table class="so-table"><thead><tr>${header.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
 const none = '<p class="so-sub">なし</p>';
@@ -101,6 +102,9 @@ h1 { margin:0 0 var(--so-space-sm); }
 h2 { margin:0 0 var(--so-space-sm); }
 td, th { overflow-wrap:anywhere; vertical-align:top; }
 </style>
+<script>
+${js}
+</script>
 </head>
 <body>
 <main>

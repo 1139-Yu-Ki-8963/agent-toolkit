@@ -3,6 +3,7 @@
 <style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
 :root {
+  color-scheme: light;
   --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --so-mono: ui-monospace, Menlo, monospace;
   --so-accent: #1f4e8c;
@@ -57,7 +58,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --so-accent: #8fb3ec;
     --so-accent-soft: #26344a;
     --so-on-accent: #16181c;
@@ -76,6 +78,27 @@
     --so-ok: #7fd49a;
     --so-ok-bg: #173525;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
 }
 
 body {
@@ -168,6 +191,15 @@ a {
   font-weight: 600;
 }
 
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
 .so-code {
   display: inline-block;
   max-width: 100%;
@@ -241,7 +273,32 @@ td {
 main{max-width:1200px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg) var(--so-space-3xl);display:flex;flex-direction:column;gap:var(--so-space-lg)}h1{margin:0 0 var(--so-space-xs)}h2{margin:0 0 var(--so-space-sm)}.so-card>p{margin:var(--so-space-sm) 0 0}.mute{color:var(--so-sub);font-size:var(--so-text-caption);line-height:var(--so-leading-caption)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;overflow:hidden;margin-top:var(--so-space-lg)}.card{box-shadow:-1px -1px 0 0 var(--so-line-row);padding:var(--so-space-md) var(--so-space-lg)}.card .big{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1)}.pass{color:var(--so-ok);font-weight:var(--so-weight-h1)}.fail{color:var(--so-fix);font-weight:var(--so-weight-h1)}.warn{color:var(--so-warn);font-weight:var(--so-weight-h1)}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px;font-size:var(--so-text-menu)}th,td{border:0;border-bottom:1px solid var(--so-line-row);padding:var(--so-space-sm) var(--so-space-md);text-align:left;vertical-align:top}th{background:var(--so-th);color:var(--so-sub);font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);white-space:nowrap;min-width:6em}.num{text-align:right;white-space:nowrap}.path{font-family:var(--so-mono);word-break:break-all}
-.sev{font-weight:var(--so-weight-h1);white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}.more{margin-top:var(--so-space-md)}.more>summary{cursor:pointer;font-size:var(--so-text-menu)}.files{list-style:none;margin:var(--so-space-sm) 0 0;padding:0;display:grid;gap:var(--so-space-xs)}</style></head>
+.sev{font-weight:var(--so-weight-h1);white-space:nowrap}.s0{color:var(--so-fix)}.s1{color:var(--so-warn)}.s2{color:var(--so-accent)}.more{margin-top:var(--so-space-md)}.more>summary{cursor:pointer;font-size:var(--so-text-menu)}.files{list-style:none;margin:var(--so-space-sm) 0 0;padding:0;display:grid;gap:var(--so-space-xs)}</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head>
 <body><main>
 <section class="so-card"><h1>making-meeting-notes の構造と危険の静的チェック</h1>
 <p class="mute">作った日時: 2026-12-16 10:42</p>

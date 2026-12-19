@@ -5,6 +5,7 @@
 /* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
 :root {
+  color-scheme: light;
   --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --so-mono: ui-monospace, Menlo, monospace;
   --so-accent: #1f4e8c;
@@ -59,7 +60,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --so-accent: #8fb3ec;
     --so-accent-soft: #26344a;
     --so-on-accent: #16181c;
@@ -78,6 +80,27 @@
     --so-ok: #7fd49a;
     --so-ok-bg: #173525;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
 }
 
 body {
@@ -168,6 +191,15 @@ a {
   background: var(--so-accent);
   border: 1px solid var(--so-accent);
   font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
 }
 
 .so-code {
@@ -306,7 +338,33 @@ details.frow:target{outline:2px solid var(--so-accent)}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
 
-</style></head><body>
+</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+
+</script></head><body>
 <div class="layout">
 <nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody"><div class="stitle">シナリオ</div><div class="sname" title="受注の業務フロー ほか 1 本">受注の業務フロー ほか 1 本</div><div class="ssub"><span class="spill">総合</span><span class="spill">1 回目</span></div><a class="item top" href="#state" data-v="state"><span>今回の状態</span></a><a class="item" href="#scn" data-v="scn"><span>シナリオ</span><span class="cnt">5</span></a><a class="item" href="#cover" data-v="cover"><span>網羅の表</span><span class="cnt">11</span></a><div class="grp">シナリオの補足</div><a class="item" href="#tmp" data-v="tmp"><span>仮に決めた点</span><span class="cnt">2</span></a><a class="item" href="#gaps" data-v="gaps"><span>足りない箇所</span><span class="cnt">1</span></a><a class="item" href="#findings" data-v="findings"><span>業務の資料への指摘</span><span class="cnt warn">1</span></a><a class="item" href="#read" data-v="read"><span>読んだ範囲</span><span class="cnt">2</span></a><div class="sfoot"><a class="item quiet" href="#record" data-v="record"><span>記録</span></a><a class="item quiet" href="#guide" data-v="guide"><span>読み方</span></a></div></div></nav>
 <main class="page">

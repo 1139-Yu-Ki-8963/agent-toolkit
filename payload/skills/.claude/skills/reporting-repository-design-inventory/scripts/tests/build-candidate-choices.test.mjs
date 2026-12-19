@@ -22,6 +22,9 @@ const list = path.join(tmp, '確かめた部品の候補.json');
 fs.writeFileSync(list, JSON.stringify({ 候補: Array.from({ length: 12 }, (_, i) => ({ 番号: i + 1, 名前: `div.c${i + 1}`, ファイル: 'a.js', 行: i + 1, 引用: i === 0 ? '</script><b>' : `x${i}`, 部品と見た理由: '理由' })), 外した候補: [] }));
 const results = path.join(tmp, 'r');
 fs.mkdirSync(results);
+// 共通の切り替えの JS(assets/skill-output-theme.js)の script。候補の画面の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(HERE, '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const run = () => spawnSync(process.execPath, [path.join(HERE, '..', 'build-candidate-choices.mjs'), list, results], { encoding: 'utf8' });
 
 test('候補ごとの入力と、一覧の版と、保存するファイルの名前を持つ HTML を書く', { skip: AJV_SKIP }, () => {
@@ -34,13 +37,14 @@ test('候補ごとの入力と、一覧の版と、保存するファイルの�
   assert.ok(html.includes(`var VERSION = "${version}"`));
   assert.ok(html.includes('var FILE = "部品の候補の選択.json"'));
   assert.doesNotMatch(html, /<(link|img|iframe)\b|src=|[^A-Za-z]url\(/i);
-  assert.equal((html.match(/<\/script>/g) ?? []).length, 1, '候補の文の </script> は、script を閉じない');
+  assert.ok(html.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
+  assert.equal((withoutTheme(html).match(/<\/script>/g) ?? []).length, 1,'候補の文の </script> は、script を閉じない');
 });
 
 test('HTML の script は、構文として読め、押した結果から承認を作る', { skip: AJV_SKIP }, () => {
   assert.equal(run().status, 0);
   const html = fs.readFileSync(path.join(results, '部品の候補の選択.html'), 'utf8');
-  const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const code = withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1];
   new vm.Script(code);
   const boxes = [1, 2].map((n) => ({ checked: n === 2, getAttribute: (k) => (k === 'data-number' ? String(n) : `div.c${n}`) }));
   const el = { addEventListener() {}, textContent: '' };

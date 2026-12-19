@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: シナリオの JSON(シナリオ-<工程>.json)から、左のサイドバーの項目ごとに、シナリオの一覧と流れ、網羅の表、仮に決めた点、足りない箇所、業務の資料への指摘、読んだ範囲を出す 1 ファイルの HTML(シナリオ-<工程>.html)を書く。
 // 引数: <シナリオの JSON のパス> <出力する HTML のパス>
-// 読むもの: 引数の JSON、assets/skill-output.css
+// 読むもの: 引数の JSON、assets/skill-output.css と skill-output-theme.js
 // 書くもの: 出力する HTML(JSON が外れのとき、引数の誤りのときは書かない。元の JSON は書き換えない)
 // 終了コード: 0 は書けた。1 は JSON を読めないか、形が外れている(標準エラーに「理由:」と「ユーザーが次にすること:」で始まる 2 行)。2 は引数の誤り
 //
@@ -173,12 +173,14 @@ function page(J, S, N, st, scs, name) {
   const summary = { stage: S, scenarios: scs.length, main: nMain, exception: nExc, sections: { 網羅: cover.length, 仮に決めた点: tmpRows.length, 足りない箇所: gapRows.length, 業務の資料への指摘: fRows.length, '読んだ範囲-ファイル': rd.ファイル.length, '読んだ範囲-候補': rd.候補.length, 見出しの分け方: splits.length }, ids: scs.map((x) => x.ID), steps: scs.map((x) => x.流れ.length), pages: ['state', 'scn', 'cover', 'tmp', 'gaps', 'findings', 'read', 'record', 'guide'] };
   // HTML の script の中に JSON を埋めるとき、「<」が閉じタグに読まれないように、「<」を文字の表記に置き換える。
   const data = JSON.stringify(J).replace(/</g, '\\u003c');
-  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(name) + 'のシナリオ(' + esc(S) + ')</title>\n<style>\n' + STYLE + '\n</style></head><body>\n<div class="layout">\n' + side + '\n<main class="page">\n' + band + '\n'
+  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(name) + 'のシナリオ(' + esc(S) + ')</title>\n<style>\n' + STYLE + '\n</style>\n<script>\n' + SO_JS + '\n</script></head><body>\n<div class="layout">\n' + side + '\n<main class="page">\n' + band + '\n'
     + [statePage, scnPage, coverPage, tmpPage, gapsPage, findingsPage, readPage, recordPage, guidePage].join('\n')
     + '\n</main></div>\n<script id="summary" type="application/json">' + JSON.stringify(summary).replace(/</g, '\\u003c') + '</script>\n<script id="data" type="application/json">' + data + '</script>\n<script>\n' + SCRIPT + '\n</script></body></html>\n';
 }
 
 const SO_CSS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output.css'), 'utf8');
+// 明るい表示と暗い表示の切り替えのボタンを作る JS。skill-output.css と同じく、写しを読んで <head> の中に入れる
+const SO_JS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'skill-output-theme.js'), 'utf8');
 // 並び(幅、格子、表示の切り替え)だけを書く。色、余白、文字の大きさは skill-output.css の変数で書く。サイドバーと表と指摘の行の見た目は、テスト仕様書の HTML と同じにする
 const CSS_BODY = `
 *{box-sizing:border-box}

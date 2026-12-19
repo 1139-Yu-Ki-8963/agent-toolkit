@@ -75,6 +75,11 @@ test('HTML は外のファイルを読まず、確かめのスクリプトを通
   assert.deepEqual(checkHtml(r.html, project), []);
 });
 
+test('HTML は、<head> の中の <style> のあとに、明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js)を 1 回だけ持つ', { skip: AJV_SKIP }, () => {
+  const theme = `</style>\n<script>${fs.readFileSync(path.join(HERE, '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script></head>`;
+  assert.equal(r.html.split(theme).length - 1, 1);
+});
+
 test('コマンドは、結果のフォルダに HTML を書き、入力がないときは中止の 2 行を出す', { skip: AJV_SKIP }, () => {
   const S = path.join(HERE, '..', 'build-html.mjs');
   const out = path.join(D, 'out');

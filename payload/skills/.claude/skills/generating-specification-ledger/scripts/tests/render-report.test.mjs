@@ -18,7 +18,9 @@ test('render-report', { skip: AJV_SKIP }, () => {
     const html = fs.readFileSync(path.join(d1, '仕様のトレーサビリティの報告.html'), 'utf8');
     for (const h of ['記載の件数', 'つながりの件数と出どころ', '今回承認したもの', '承認を待っているもの', '読めなかった資料']) assert.ok(html.includes(`<h2>${h}</h2>`), h);
     assert.ok(html.includes('画面一覧.xlsx'));
-    assert.ok(!/<(script|link|img)\b|https?:\/\//i.test(html));
+    assert.ok(!/<script\b[^>]*\bsrc=|<(link|img)\b|https?:\/\//i.test(html), '外のファイルを読まない');
+    const head = html.slice(0, html.indexOf('</head>'));
+    assert.ok(head.includes("localStorage.getItem('so-theme')") && head.includes('so-theme-toggle'), '切り替えの JS を <head> の中に持つ');
     const d2 = build(w, 'なし', '2026-12-18-120000');
     assert.equal(fs.readFileSync(path.join(d2, '仕様のトレーサビリティの報告.html'), 'utf8'), html, '同じ入力から同じ HTML');
     assert.equal(sh('render-report.mjs').status, 2);

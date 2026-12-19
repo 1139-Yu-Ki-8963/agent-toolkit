@@ -4,6 +4,7 @@
 /* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
 :root {
+  color-scheme: light;
   --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --so-mono: ui-monospace, Menlo, monospace;
   --so-accent: #1f4e8c;
@@ -58,7 +59,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --so-accent: #8fb3ec;
     --so-accent-soft: #26344a;
     --so-on-accent: #16181c;
@@ -77,6 +79,27 @@
     --so-ok: #7fd49a;
     --so-ok-bg: #173525;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
 }
 
 body {
@@ -169,6 +192,15 @@ a {
   font-weight: 600;
 }
 
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
 .so-code {
   display: inline-block;
   max-width: 100%;
@@ -244,7 +276,32 @@ main { max-width: 64rem; margin: 0 auto; padding: var(--so-space-xl); }
 h1 { font-size: var(--so-text-h1); } h2 { font-size: var(--so-text-h2); margin-top: var(--so-space-2xl); }
 table { border-collapse: collapse; width: 100%; background: var(--so-surface); } th, td { border: 1px solid var(--so-line); padding: var(--so-space-xs) var(--so-space-sm); text-align: left; vertical-align: top; } th { background: var(--so-th); }
 .sum { display: flex; gap: var(--so-space-md); flex-wrap: wrap; } .sum div { background: var(--so-accent-soft); border-radius: var(--so-radius-md); padding: var(--so-space-sm) var(--so-space-lg); } .sum b { font-size: var(--so-text-h2); display: block; }
-</style></head><body><main>
+</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body><main>
 <h1>仕様のトレーサビリティの報告</h1>
 <p>作った日時: &lt;作った日時&gt;。基準のフォルダ: &lt;基準のフォルダ&gt;</p>
 <div class="sum"><div><b>19</b>記載</div><div><b>12</b>つながり</div><div><b>6</b>今回承認したもの</div><div><b>0</b>承認を待っているもの</div></div>
