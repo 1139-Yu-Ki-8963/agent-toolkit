@@ -45,7 +45,6 @@ step 3-2 で、辞書の案を作るときに読む。
 
 語を見分けるロジックは、外部ライブラリ textlint-rule-preset-ai-words-ja が持つ。
 このライブラリは、文を kuromoji で形態素に分け、辞書の項目の「tokens」に書いた形態素の条件の並びに当たる箇所を指摘する。
-スキルは、使い方と例文から「tokens」の形態素の条件の並びを書くこと、例文で試して期待どおりかを確かめること、ファイルを書いて一覧を表示することだけを行う。
 
 ### 項目が持つ欄
 
@@ -101,66 +100,16 @@ node -e "require('<ツールのフォルダのパス>/node_modules/kuromojin').t
 1 語にまとまった複合語の一部だけに当てる条件。
 否定の条件が要るときは、止める並びを 1 つずつ項目に分けて書く。
 
-### 初期の辞書の全文
+### 初期の辞書
 
-辞書が未作成のときは、この全文を起点にする。
-3 語は「機能」(ツールを指す使い方)、「照らす」(比べる動作)、「渡す文」である。
-すべての例文が期待どおりに分かれることを、textlint 15.8.0 と textlint-rule-preset-ai-words-ja 1.2.1 で確かめてある。
+辞書が未作成のときは、次の `entries` が空の辞書を起点にする。
+語は、ユーザーの依頼で 1 語ずつ追加する。
 
 ```json
 {
-  "entries": [
-    {
-      "word": "機能",
-      "usage": "動詞の後に続けて、ツールを指す",
-      "flagged": ["ファイルを読む機能で全文読む。", "使う機能の名前を書く。"],
-      "allowed": ["新しい機能を追加した。", "機能一覧を作る。"],
-      "replacement": "ファイルを読むツール(雛形のツールの呼び方)",
-      "message": "ツールは、雛形の呼び方(ファイルを読むツール など)で書く。",
-      "tokens": [{ "pos": "動詞" }, { "basic_form": "機能" }]
-    },
-    {
-      "word": "機能",
-      "usage": "「起動の」のようなサ変名詞と「の」の後に続けて、ツールを指す",
-      "flagged": ["サブエージェントの起動の機能がないときは中止する。"],
-      "allowed": ["スキルの機能を説明する。", "機能の一覧を作る。"],
-      "replacement": "サブエージェントを起動するツール(雛形のツールの呼び方)",
-      "message": "ツールは、雛形の呼び方(サブエージェントを起動するツール など)で書く。",
-      "tokens": [{ "pos": "名詞", "pos_detail_1": "サ変接続" }, { "surface_form": "の" }, { "basic_form": "機能" }]
-    },
-    {
-      "word": "機能",
-      "usage": "「その機能」で、前に出たツールを指す",
-      "flagged": ["その機能がない場合は番号で出す。"],
-      "allowed": ["この仕組みはうまく機能する。"],
-      "replacement": "指すツールの名前",
-      "message": "前に出たツールは、そのツールの名前で書く。",
-      "tokens": [{ "surface_form": "その" }, { "basic_form": "機能" }]
-    },
-    {
-      "word": "照らす",
-      "usage": "「に」「と」「を」の後に続けて、比べる動作を書く",
-      "flagged": ["規約に照らして確かめる。", "規約と照らすサブエージェントを起動する。", "最終出力を照らす。", "表と照らし合わせる。"],
-      "allowed": ["月が照らす夜道を歩く。"],
-      "replacement": "比べる、照合する",
-      "message": "比べる動作は、「比べる」「照合する」と書く。",
-      "tokens": [{ "surface_form": ["に", "と", "を"], "pos": "助詞" }, { "basic_form": "照らす" }]
-    },
-    {
-      "word": "渡す文",
-      "usage": "サブエージェントへの指示を「渡す文」と呼ぶ",
-      "flagged": ["そのまま渡す文を作る。"],
-      "allowed": ["サブエージェントに渡す引数を書く。", "サブエージェントへの指示を書く。"],
-      "replacement": "サブエージェントへの指示",
-      "message": "サブエージェントに渡す指示は、「サブエージェントへの指示」と書く。",
-      "tokens": [{ "basic_form": "渡す" }, { "surface_form": "文" }]
-    }
-  ]
+  "entries": []
 }
 ```
-
-「照らす」の項目は、「を照らす」も止めるので、「月が夜道を照らす。」のような照明の意味の文も止める。
-「最終出力を照らす。」を止めるには「を」が要り、照らす対象の意味は形で分けられないためである。
 
 ## 設定の雛形
 
@@ -193,12 +142,13 @@ step 3-3 で、設定の案を作るときに読む。
 
 ## hooks の雛形
 
-step 2-3 で登録済みかを見るときと、step 3-3 で hooks の案を作るときに読む。
+step 2-3 で登録の状態を見るときと、step 3-3 で hooks の案を作るときに読む。
 
 ### hooks の項目の全文
 
 settings.json の `hooks.PostToolUse` の配列に、次の項目を 1 つ追加する。
-山かっこには、設定のフォルダの絶対パスとツールのフォルダのパスを、区切りを `/` にして入れる。
+山かっこには、スキルのフォルダのパスと、設定のフォルダの絶対パスと、ツールのフォルダのパスを、区切りを `/` にして入れる。
+スキルのフォルダのパスは、ツールのフォルダのパスの末尾の `/.tools` を除いたものとする。
 
 ```json
 {
@@ -206,7 +156,7 @@ settings.json の `hooks.PostToolUse` の配列に、次の項目を 1 つ追加
   "hooks": [
     {
       "type": "command",
-      "command": "node -e \"let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{let f='';try{f=JSON.parse(d).tool_input.file_path||''}catch(e){}if(!f.endsWith('.md'))process.exit(0);const t=process.argv[2];if(!require('fs').existsSync(t)){process.stderr.write('textlint が '+t+' にない。managing-textlint-banned-words を実行して入れる。');process.exit(2)}const r=require('child_process').spawnSync('node',[t,'--config',process.argv[1],f],{encoding:'utf8'});if(r.status!==0){process.stderr.write(r.stdout+r.stderr);process.exit(2)}})\" <設定のフォルダ>/.textlintrc.json <ツールのフォルダのパス>/node_modules/textlint/bin/textlint.js"
+      "command": "node \"<スキルのフォルダのパス>/scripts/textlint-hook.js\" \"<設定のフォルダ>/.textlintrc.json\" \"<ツールのフォルダのパス>/node_modules/textlint/bin/textlint.js\""
     }
   ]
 }
@@ -216,18 +166,25 @@ settings.json の `hooks.PostToolUse` の配列に、次の項目を 1 つ追加
 
 ファイルを書くツール(matcher の Write と Edit)が動いたあとに、書いたファイルのパスを、標準入力の JSON の `tool_input.file_path` で受け取る。
 
-パスが `.md` で終わるときだけ textlint で検査する。
+項目が呼ぶスクリプト `scripts/textlint-hook.js` は、パスで検査する範囲を決める。
+- `.md` で終わるパス: ファイルの全文を textlint で検査する。
+- `.html` か `.htm` で終わるパス: 見える文だけを textlint で検査する。見える文の範囲は、SKILL.md の「使用するスクリプト」の表の `scripts/textlint-hook.js` の行に従う。取り出した文は、HTML と同じ行の数を持つので、指摘の行の番号は、HTML の行の番号になる。
+- ほかの拡張子のパス: 検査せずに終了コード 0 で終える。
 
-指摘があると textlint は終了コード 1 を返し、この項目は指摘の文を標準エラーに出して終了コード 2 を返す。
+指摘があると textlint は終了コード 1 を返し、スクリプトは指摘の文を標準エラーに出して終了コード 2 を返す。
 終了コード 2 の標準エラーは、Claude に指摘として渡る。
 
-この項目は、node の 1 つのコマンドで、標準入力の読み取り、パスの判定、textlint の起動を行う。
 textlint は、ツールのフォルダの `node_modules/textlint/bin/textlint.js` を node で起動する。そのファイルがないときは、入れ方の案内を標準エラーに出して終了コード 2 で終える。
-command はシェルの構文を持たないので、macOS と Linux の sh、Windows の Git Bash と PowerShell のどれで起動されても同じに動く。
+command は `node` と 3 つのパスだけを持ち、シェルの構文を持たないので、macOS と Linux の sh、Windows の Git Bash と PowerShell のどれで起動されても同じに動く。
 
-### 登録済みかの見分け方
+### 登録の状態の見分け方
 
-`hooks.PostToolUse` のどれかの `command` が `<設定のフォルダ>/.textlintrc.json` と `<ツールのフォルダのパス>/node_modules/textlint/bin/textlint.js` の両方を含めば、登録済みとする。`<設定のフォルダ>/.textlintrc.json` を含み、`<ツールのフォルダのパス>/node_modules/textlint/bin/textlint.js` を含まない項目は、古い形の登録とし、step 3-3 で新しい項目に置き換える。
+`hooks.PostToolUse` の `command` を、次の順で見て、settings.json 全体の状態を 1 つに決める。
+- あり: どれかの `command` が、`<スキルのフォルダのパス>/scripts/textlint-hook.js` と `<設定のフォルダ>/.textlintrc.json` と `<ツールのフォルダのパス>/node_modules/textlint/bin/textlint.js` の 3 つをすべて含む。
+- 古い形: 「あり」に当たらず、どれかの `command` が `<設定のフォルダ>/.textlintrc.json` を含む。その `command` を持つ項目が、古い形の項目である。HTML の見える文を検査しない。
+- なし: どの `command` も `<設定のフォルダ>/.textlintrc.json` を含まない。
+
+状態が「古い形」のときは、step 3-3 が古い形の項目を新しい項目に置き換える案を作り、step 4-6 の質問がユーザーの承認を得る。
 
 ## 一覧の書式
 
@@ -258,4 +215,4 @@ step 5-4 で辞書を一覧で表示するときに読む。
 
 | 語 | 止める形 | 当てる例文 | 当てない例文 | 言い換え |
 |---|---|---|---|---|
-| 渡す文 | サブエージェントへの指示を「渡す文」と呼ぶ | そのまま渡す文を作る。 | サブエージェントに渡す引数を書く。 / サブエージェントへの指示を書く。 | サブエージェントへの指示 |
+| 概ね | 「概ね」のあとに「正しい」が続く | 概ね正しい。 | 概ね三割だ。 | 割合や件数 |
