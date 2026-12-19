@@ -48,8 +48,8 @@ export function classify(text) {
       return { kind: '照合の指摘の一覧', form: 'checking-skill-with-template', findings: rows };
     }
     const t = tableWith(lines, ['ファイル:行', '根拠', '引用', '違反の内容', '直し方の案']);
-    if (t) return { kind: '照合の指摘の一覧', form: 'checking-markdown-document-with-rules', findings: t.rows.map((v) => ({ 表: '文書の照合', 値: v })) };
-    if (lines.some((l) => l.trim() === '指摘なし')) return { kind: '照合の指摘の一覧', form: 'checking-markdown-document-with-rules', findings: [] };
+    if (t) return { kind: '照合の指摘の一覧', form: 'checking-text-with-rules', findings: t.rows.map((v) => ({ 表: '文書の照合', 値: v })) };
+    if (lines.some((l) => l.trim() === '指摘なし')) return { kind: '照合の指摘の一覧', form: 'checking-text-with-rules', findings: [] };
   }
   return null;
 }
@@ -160,7 +160,7 @@ function main(argv) {
   let text;
   try { text = fs.readFileSync(sourcePath, 'utf8'); } catch { stop(1, `${name} を読めない。`, '出どころの文書のパスを確かめてから、もう一度実行する。'); }
   const c = classify(text);
-  if (!c) stop(1, `${name} が、判定の記録でも照合の指摘の一覧でもユーザーの依頼の一覧でもない。`, 'testing-skill-with-template が書いた判定の記録か、checking-skill-with-template か checking-markdown-document-with-rules が出した指摘の一覧か、ユーザーの依頼の一覧を指定して、もう一度実行する。');
+  if (!c) stop(1, `${name} が、判定の記録でも照合の指摘の一覧でもユーザーの依頼の一覧でもない。`, 'testing-skill-with-template が書いた判定の記録か、checking-skill-with-template か checking-text-with-rules が出した指摘の一覧か、ユーザーの依頼の一覧を指定して、もう一度実行する。');
   const out = c.kind === '判定の記録'
     ? readRecord(name, sourcePath, text, c.chapters, target)
     : { 出どころの種類: c.kind, 出どころの文書: name, 形: c.form ?? 'ユーザーの依頼の一覧', 指摘: c.findings };
