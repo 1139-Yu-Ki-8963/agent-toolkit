@@ -169,7 +169,7 @@ try {
   const r9 = run(ok2, '結合');
   check('references/書くファイルの形.md の「テストを書くときの決まり」の章の (7) と (11) の例のとおりのテストは違反にならず 0', r9.status === 0, r9.stdout.trim());
 
-  // 指摘あり: 準備情報の データ.kinds の asyncWork の終わったことが分かる値を、待つ処理でなく expect の照合値に書くと、違反にし、待つ処理にだけ使うことを示す。
+  // 指摘あり: 準備情報の データ.kinds の asyncWork の終わったことが分かる値を、待つ処理でなく expect の突き合わせる値に書くと、違反にし、待つ処理にだけ使うことを示す。
   w(ok2, 'cases/結合/結合-TC-201.e2e.ts', L(
     "import { expect } from 'e2e';",
     "import { test } from '../../lib/fixtures.ts';",
@@ -185,7 +185,7 @@ try {
     '});',
   ));
   const r9b = run(ok2, '結合');
-  check('終わったことが分かる値を expect の照合値に書くと 1 で、待つ処理にだけ使うことを示す', r9b.status === 1 && has(r9b.stdout, 'cases/結合/結合-TC-201.e2e.ts:6', '「引き当て済み」') && /待つ処理\(ロケーターの waitFor か、待つための部品の関数\)にだけ使い、expect の照合値にしない/.test(r9b.stdout), r9b.stdout.trim());
+  check('終わったことが分かる値を expect の突き合わせる値に書くと 1 で、待つ処理にだけ使うことを示す', r9b.status === 1 && has(r9b.stdout, 'cases/結合/結合-TC-201.e2e.ts:6', '「引き当て済み」') && /待つ処理\(ロケーターの waitFor か、待つための部品の関数\)にだけ使い、expect の突き合わせる値にしない/.test(r9b.stdout), r9b.stdout.trim());
 
   // 指摘あり: expect がない、agent を使う、パスワードを文字列で書く、agents を持つ。
   const ng = path.join(tmp, 'ng');
@@ -202,13 +202,13 @@ try {
   check('パスワードの文字列を出す', /services\/db\.ts: パスワードを文字列で書いている/.test(r1.stdout), r1.stdout.trim());
   check('agents を出す', /e2e\.config\.ts: agents を持つ/.test(r1.stdout), r1.stdout.trim());
 
-  // 指摘あり(レビュー 3 の 4、例 1 の続き: 予約と確定): 期待結果を弱める 2 つの書き換え。toHaveText を、文字列の照合値の toContainText(部分の一致)にする形と、
+  // 指摘あり(レビュー 3 の 4、例 1 の続き: 予約と確定): 期待結果を弱める 2 つの書き換え。toHaveText を、文字列の突き合わせる値の toContainText(部分の一致)にする形と、
   // 期待結果 1 の 1 つの確かめ(「状態」の欄が「受付」)を、ラベルと値を別々に見る 2 つの確かめにする形。
   const weak = path.join(tmp, 'weak');
   makeOk(weak);
   w(weak, 'cases/結合/結合-TC-001.e2e.ts', TC1.replace("toHaveText('受付');", "toContainText('受付');"));
   const r40 = run(weak, '結合');
-  check('文字列の照合値の toContainText を出す', r40.status === 1 && has(r40.stdout, 'cases/結合/結合-TC-001.e2e.ts:14', '文字列の toContainText'), r40.stdout);
+  check('文字列の突き合わせる値の toContainText を出す', r40.status === 1 && has(r40.stdout, 'cases/結合/結合-TC-001.e2e.ts:14', '文字列の toContainText'), r40.stdout);
   w(weak, 'cases/結合/結合-TC-001.e2e.ts', TC1.replace("  await expect(screen.getByLabel('状態')).toHaveText('受付');", "  await expect(screen.getByText('状態')).toBeVisible();\n  await expect(screen.getByText('受付')).toBeVisible();"));
   const r41 = run(weak, '結合');
   check('期待結果 1 の「状態」と「受付」を、別々の 2 つの確かめに分けた形を出す', r41.status === 1 && has(r41.stdout, 'cases/結合/結合-TC-001.e2e.ts:13', '期待結果 1 の「状態」「受付」を、1 つの expect の文で確かめていない'), r41.stdout);
@@ -350,7 +350,7 @@ try {
   const exp = path.join(tmp, 'exp');
   w(exp, 'e2e.config.ts', 'export default {};\n');
   w(exp, 'info/準備情報.json', INFO({ screens: [['貸し出しの一覧', '/loans'], ['返却', '/returns']], kinds: [['予約', '取り置きのタイマー(app/jobs/hold.rb:5)。終わったことが分かる値: 予約の一覧の「取り置き済み」。待ちの上限: 5 秒']] }));
-  // 古い形の突き合わせが、アプリから埋めた値を持っていても、照合値に許さない。
+  // 古い形の突き合わせが、アプリから埋めた値を持っていても、突き合わせる値に許さない。
   w(exp, 'cases/単体/突き合わせ.md', '## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-2 | 返却棚 | src/shelf.ts:3 |\n');
   w(exp, '元/テストケース-単体.md', `${HEAD}`
     + '| TC-101 | だれ: 利用者。画面: 貸し出しの一覧(/loans)。データ: 本が 1 冊ある。 | なし | 1. 「本の状態」が「返却済み」になる。 2. 「貸し出しの数」が「0」になる。 |\n'
@@ -401,13 +401,13 @@ try {
   check('期待結果の外の値を、複数行の expect の文の行で出す', r6.status === 1 && has(o6, `${B1}:4`, '確かめる文の toHaveText の値「棚にある」'), o6);
   check('期待結果の注記の文が違うと出し、注記のあとに expect の文がないと出す', o6.includes(`${B1}: 注記「// 期待結果 1. 「本の状態」が「返却済み」になる。」がない`) && has(o6, `${B1}:6`, '期待結果 2 の注記のあとに、expect の文がない'), o6);
   check('await のない expect の文と、最初の引数がリテラルだけの expect を出す', has(o6, 'cases/単体/単体-TC-102.e2e.ts:3', 'await のない') && has(o6, 'cases/単体/単体-TC-102.e2e.ts:3', 'リテラルだけ'), o6);
-  check('値を持たない文だけにした期待結果(「」の値を照合値に持たない)を出す', has(o6, 'cases/単体/単体-TC-102.e2e.ts:2', '「一覧」を、注記のあとの expect の文の照合値に持たない'), o6);
+  check('値を持たない文だけにした期待結果(「」の値を突き合わせる値に持たない)を出す', has(o6, 'cases/単体/単体-TC-102.e2e.ts:2', '「一覧」を、注記のあとの expect の文の突き合わせる値に持たない'), o6);
   check('期待結果のままの getByText の値は出さない', !o6.includes(`${B3}:4: `), o6);
   check('ほかの行の始まりの画面の toHaveURL と、expect.poll の部分の一致の値と、錨のない正規表現を出す', has(o6, `${B3}:5`, '「/returns」') && has(o6, `${B3}:6`, '「ありません」') && has(o6, `${B3}:7`, '錨'), o6);
   check('変数で渡す name を出す', has(o6, `${B3}:8`, '「msg」が変数か式'), o6);
   check('.not. で期待結果の値を打ち消す文を出し、期待結果が「表示されない」の番号は出さない', has(o6, `${B3}:9`, '打ち消す形') && !o6.includes('cases/単体/単体-TC-104.e2e.ts:4: ') && !o6.includes('cases/単体/単体-TC-104.e2e.ts:6: '), o6);
   check('画面の URL を toHaveURL のほかで使う値と、ほかの行の待つ値と、突き合わせの埋めた値を出す', has(o6, `${B3}:10`, '「/loans」') && has(o6, `${B3}:11`, '「取り置き済み」') && has(o6, `${B3}:12`, '「返却棚」'), o6);
-  check('仮-番号を持つ行でも、テストケースが決めていない値(突き合わせの埋めた値)を照合値に許さない', has(o6, 'cases/単体/単体-TC-104.e2e.ts:5', '「返却棚」'), o6);
+  check('仮-番号を持つ行でも、テストケースが決めていない値(突き合わせの埋めた値)を突き合わせる値に許さない', has(o6, 'cases/単体/単体-TC-104.e2e.ts:5', '「返却棚」'), o6);
   check("locator('text=…')、exact: false、filter の hasText、getByPlaceholder、getByTestId、変数に入れた has-text の値を出す", has(o6, `${B3}:13`, '「貸し出し中」') && has(o6, `${B3}:14`, 'exact: false') && has(o6, `${B3}:15`, '「延滞中」') && has(o6, `${B3}:16`, '「検索」') && has(o6, `${B3}:17`, '「loan-list」') && has(o6, `${B3}:19`, '「未返却」'), o6);
   check('toHaveCount の数が期待結果の文にないと出し、ほかの番号の「」の値を出す', has(o6, `${B3}:21`, 'toHaveCount(4)') && has(o6, `${B3}:22`, '「貸し出しはありません」'), o6);
   check('テストのファイルでない部品の expect を出す', o6.includes('lib/helpers/check.ts: テストのファイルでない部品が expect を持つ') && o6.includes('lib/services/check.ts: テストのファイルでない部品が expect を持つ'), o6);
@@ -418,7 +418,7 @@ try {
   w(off, 'e2e.config.ts', 'export default {};\n');
   w(off, 'info/準備情報.json', INFO({ screens: [['注文の一覧', '/orders']] }));
   w(off, '元/テストケース-結合.md', `${HEAD}| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「受付」と出る。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「取り消し」と出る。 |\n| TC-003 | だれ: 店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | 注文の番号: 仮-1 | 1. 注文の状態の表示が変わる。 |\n`);
-  // 古い形の突き合わせの埋めた値(文言のない期待結果を、アプリのコードから埋めた値)を、照合値に許さない。
+  // 古い形の突き合わせの埋めた値(文言のない期待結果を、アプリのコードから埋めた値)を、突き合わせる値に許さない。
   w(off, 'cases/結合/突き合わせ.md', '## 仮に決めた点ごとの扱い\n\n| 番号 | 埋めた値 | 確かめた場所 |\n|---|---|---|\n| 仮-1 | 発送待ち | src/orders/status.ts:12 |\n');
   w(off, 'cases/結合/結合-TC-003.e2e.ts', L(
     "import { expect } from 'e2e';",
@@ -460,7 +460,7 @@ try {
   check('try と if の中の expect と、.catch( を続けた expect を出す', has(o10, `${T1}:5`, 'try か catch か条件') && has(o10, `${T1}:6`, 'try か catch か条件') && has(o10, `${T1}:7`, '.catch('), o10);
   check("toBeHidden、['not']、toHaveCount(0)、{ visible: false } で期待結果を打ち消す文を出す", has(o10, `${T1}:8`, '打ち消す形') && has(o10, `${T1}:9`, '角括弧') && has(o10, `${T1}:9`, '打ち消す形') && has(o10, `${T1}:10`, '打ち消す形') && has(o10, `${T1}:11`, '打ち消す形'), o10);
   check('テストの本体で expect より前の return を出す', has(o10, 'cases/結合/結合-TC-002.e2e.ts:4', 'return'), o10);
-  check('文言のない期待結果に、アプリから埋めた値を照合値として書いた文を出す', has(o10, 'cases/結合/結合-TC-003.e2e.ts:5', '「発送待ち」'), o10);
+  check('文言のない期待結果に、アプリから埋めた値を突き合わせる値として書いた文を出す', has(o10, 'cases/結合/結合-TC-003.e2e.ts:5', '「発送待ち」'), o10);
 
   // 指摘あり(例 5: 会議室の予約): 例 3 と例 4 と構成の違う抜け道。別の変数に入れた expect、test.only と test.describe.skip、角括弧の expect、
   // 片側の錨の正規表現、getByPlaceholder と :has-text の値、toBe(false) の打ち消し、ほかの番号の URL と値、toHaveCount の数、&& の中の expect、lib/ の部品の expect。
@@ -519,7 +519,7 @@ try {
   const rl = run(loc, '結合');
   check('screen.locator( は、テストのファイルと部品の両方で違反にし、注記と文字列の中は違反にしない', rl.status === 1 && has(rl.stdout, 'cases/結合/結合-TC-001.e2e.ts:13', 'screen.locator( を呼んでいる') && has(rl.stdout, 'lib/parts.ts:1', 'screen.locator( を呼んでいる') && rl.stdout.split('\n').filter((l) => l.includes('screen.locator( を呼んでいる')).length === 2, rl.stdout.trim());
 
-  // 正常(例 2 の続き: 会員の登録): 「」の値を持たない番号の期待結果は、部品の取り方の照合値に期待結果の文の中の字を使い、値のないマッチャーで確かめてよい。
+  // 正常(例 2 の続き: 会員の登録): 「」の値を持たない番号の期待結果は、部品の取り方の突き合わせる値に期待結果の文の中の字を使い、値のないマッチャーで確かめてよい。
   // 期待結果の文にない字の部品と、マッチャーの値に文の一部を使う形は、違反にする。外した項目の文は、「。」のすぐあとから始まっても期待結果に数えない。
   const plain = path.join(tmp, 'plain');
   makeOk(plain);
@@ -573,7 +573,7 @@ try {
   const outLt = `${rlt.stdout}${rlt.stderr}`;
   check('secrets/ のパスワードを注記と fill( に写した形は違反で、変数の名前だけを出し、どの値も ID も出さない', rlt.status === 1 && has(rlt.stdout, 'cases/結合/結合-TC-001.e2e.ts:11', 'secrets/ の変数 E2E_USER_DESK_PASSWORD の値を字のまま書いている') && has(rlt.stdout, 'cases/結合/結合-TC-001.e2e.ts:12', 'secrets/ の変数 E2E_USER_SUB_PASSWORD の値を字のまま書いている') && !outLt.includes(PW) && !outLt.includes(SHORT) && !outLt.includes(ID), outLt.trim().replaceAll(PW, '<見張りの値>').replaceAll(SHORT, '<見張りの値 2>'));
   // 正常(例 1 の続き): 期待結果の文がパスワードの字を持つときは、注記の字を「<パスワードの字>」に置き換えた形を、その番号の注記として受け、
-  // パスワードの「」の値は照合値に求めない。
+  // パスワードの「」の値は突き合わせる値に求めない。
   const masked = path.join(tmp, 'masked');
   makeOk(masked);
   w(masked, 'secrets/users.env', USERS);
@@ -582,14 +582,14 @@ try {
   const rms = run(masked, '結合');
   check('パスワードの字を「<パスワードの字>」に置き換えた期待結果の注記は、その番号の注記として受け、0', rms.status === 0 && !rms.stdout.includes(PW), rms.stdout.trim().replaceAll(PW, '<見張りの値>'));
   // 正常(例 1 の続き): secrets/ にない字でも、read-masked.mjs の決まりで伏せた期待結果の文(AI が伏せて読んだ形)のままの注記を受け、
-  // 伏せた「」の値は照合値に求めない。注記がないときの違反の行も、その字を伏せて出す。
+  // 伏せた「」の値は突き合わせる値に求めない。注記がないときの違反の行も、その字を伏せて出す。
   const PAT = 'Pattern-Only-7q';
   const rmd = path.join(tmp, 'read-masked');
   makeOk(rmd);
   w(rmd, '元/テストケース-結合.md', MD1.replace('| 1. 「状態」に「受付」と出る。 2.', `| 1. 「状態」に「受付」と出る。パスワード「${PAT}」で入れる。 2.`));
   w(rmd, 'cases/結合/結合-TC-001.e2e.ts', TC1.replace('// 期待結果 1. 「状態」に「受付」と出る。', '// 期待結果 1. 「状態」に「受付」と出る。パスワード「<パスワードの字>」で入れる。'));
   const rrm = run(rmd, '結合');
-  check('read-masked.mjs の決まりで伏せた期待結果の注記は、その番号の注記として受け、伏せた値を照合値に求めず、0', rrm.status === 0 && !rrm.stdout.includes(PAT), rrm.stdout.trim().replaceAll(PAT, '<見張りの値>'));
+  check('read-masked.mjs の決まりで伏せた期待結果の注記は、その番号の注記として受け、伏せた値を突き合わせる値に求めず、0', rrm.status === 0 && !rrm.stdout.includes(PAT), rrm.stdout.trim().replaceAll(PAT, '<見張りの値>'));
   w(rmd, 'cases/結合/結合-TC-001.e2e.ts', TC1.replace('// 期待結果 1. 「状態」に「受付」と出る。', '// 期待結果 1. 「状態」に「受付」と出た。'));
   const rrm2 = run(rmd, '結合');
   check('注記がない違反の行は、read-masked.mjs の決まりでパスワードの字を伏せて出す', rrm2.status === 1 && rrm2.stdout.includes('パスワード「<パスワードの字>」で入れる。」がない') && !rrm2.stdout.includes(PAT), rrm2.stdout.trim().replaceAll(PAT, '<見張りの値>'));

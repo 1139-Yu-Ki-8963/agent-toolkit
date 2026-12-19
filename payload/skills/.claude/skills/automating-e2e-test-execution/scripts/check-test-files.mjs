@@ -22,14 +22,14 @@
 // 違反にするのは、次の形である。
 // - 確かめる文を実行しないか、失敗を捨てる形(`test.fixme`、`test.skip`、`test.only`、`expect` の別名と `expect.configure(`、角括弧のマッチャー、確かめる文より前の `return`、`await` のない `expect`、`try`、`catch`、`if`、`&&`、縦棒 2 つ、`?` の中の `expect`、`.catch(` を続けた `expect`、最初の引数がリテラルだけの `expect`)
 // - テストのファイルでない部品の中の `expect`
-// - 照合値(マッチャーの引数、`getByText`、`getByLabel`、`getByPlaceholder`、`getByTestId` の引数、`getByRole` の名前、`locator` の `text=` と `:has-text()` の字、`filter` の `hasText`、`toEqual` と `toMatchObject` の値、`expect` に渡した変数を作った文のこれらの値)が、変数か式か、錨のない正規表現か、`exact: false` を持つ形と、照合の値が文字列(文字列の配列を含む)の `toContainText`
-// - 照合値が、その番号の期待結果の「」の値と文、その行の準備と前提条件の「」の値と欄の全体、準備の「<名前>: <値>」の値のどれとも一字一句同じでない形(「」の値を持たない番号の期待結果では、マッチャーでない部品の取り方の照合値に、その番号の期待結果の文の中の 2 文字以上の字も許す。準備情報.json の `データ.kinds` の欄 asyncWork の「終わったことが分かる値」は、照合値に許さず、その値のときは、待つ処理にだけ使うことを違反の行に添える)(`toHaveURL` は、その行の始まりの画面の URL と、その番号の期待結果の文の中の URL だけを許す。`toHaveCount` の数は、その番号の期待結果の文にある数だけを許す)
+// - 突き合わせる値(マッチャーの引数、`getByText`、`getByLabel`、`getByPlaceholder`、`getByTestId` の引数、`getByRole` の名前、`locator` の `text=` と `:has-text()` の字、`filter` の `hasText`、`toEqual` と `toMatchObject` の値、`expect` に渡した変数を作った文のこれらの値)が、変数か式か、錨のない正規表現か、`exact: false` を持つ形と、突き合わせの値が文字列(文字列の配列を含む)の `toContainText`
+// - 突き合わせる値が、その番号の期待結果の「」の値と文、その行の準備と前提条件の「」の値と欄の全体、準備の「<名前>: <値>」の値のどれとも一字一句同じでない形(「」の値を持たない番号の期待結果では、マッチャーでない部品の取り方の突き合わせる値に、その番号の期待結果の文の中の 2 文字以上の字も許す。準備情報.json の `データ.kinds` の欄 asyncWork の「終わったことが分かる値」は、突き合わせる値に許さず、その値のときは、待つ処理にだけ使うことを違反の行に添える)(`toHaveURL` は、その行の始まりの画面の URL と、その番号の期待結果の文の中の URL だけを許す。`toHaveCount` の数は、その番号の期待結果の文にある数だけを許す)
 // - 期待結果が「出ない」「表示されない」「ない」「消える」で終わるか「が出ない」を持つ番号のほかで、打ち消す形(`.not.`、`toBeHidden`、`toHaveCount(0)`、`toBe(false)`、`visible: false`)が期待結果の値を打ち消す形
-// - 期待結果の番号ごとの注記 `// 期待結果 <番号>. <期待結果の文>`(元のテストケースの JSON が字のまま書いたパスワードの字を、`secrets/` の値か read-masked.mjs の決まりで「<パスワードの字>」に伏せた形も許す。AI が read-masked.mjs の出力から写した注記は、この形になる)がないか、次の注記までに `expect` の文がないか、その番号の「」の値(`secrets/` の利用者のパスワードと、read-masked.mjs の決まりで伏せる値を除く)のどれかを、その範囲の `expect` の文の照合値に持たない形(「A か B」の行は、役割ごとのテストの注記のそれぞれを範囲にする。期待結果の欄の外した項目の文は、行の頭か、空白か「。」のすぐあとの「外した項目: 」から後ろとし、期待結果に数えない)
-// - 期待結果の文を「」の外の読点で区切った 1 つの節の「」の値(ラベルと値)を、範囲の 1 つの `expect` の文(`expect` に渡した変数を作った文を含む)の照合値に揃えて持たず、別々の `expect` の文に分けた形
+// - 期待結果の番号ごとの注記 `// 期待結果 <番号>. <期待結果の文>`(元のテストケースの JSON が字のまま書いたパスワードの字を、`secrets/` の値か read-masked.mjs の決まりで「<パスワードの字>」に伏せた形も許す。AI が read-masked.mjs の出力から写した注記は、この形になる)がないか、次の注記までに `expect` の文がないか、その番号の「」の値(`secrets/` の利用者のパスワードと、read-masked.mjs の決まりで伏せる値を除く)のどれかを、その範囲の `expect` の文の突き合わせる値に持たない形(「A か B」の行は、役割ごとのテストの注記のそれぞれを範囲にする。期待結果の欄の外した項目の文は、行の頭か、空白か「。」のすぐあとの「外した項目: 」から後ろとし、期待結果に数えない)
+// - 期待結果の文を「」の外の読点で区切った 1 つの節の「」の値(ラベルと値)を、範囲の 1 つの `expect` の文(`expect` に渡した変数を作った文を含む)の突き合わせる値に揃えて持たず、別々の `expect` の文に分けた形
 // - `session` が `userFor('<呼び名>')` の形でないか、その呼び名が、その行の前提条件の「だれ:」の呼び名か、それを括弧と鉤括弧の外の「か」で分けた役割でない形と、`credentials.user(` の引数が `userFor('<呼び名>')` の形でない形
 // - 「A か B」の呼び名の行(`secrets/` の 2 つのファイルに、呼び名と `_ROLE` が同じ利用者がなく、括弧と鉤括弧の外の「か」で分けた役割の利用者がいる行)で、役割ごとに、題名の末尾が「(<役割>)」で `session` が `userFor('<役割>')` のテストを持たない形
-// - 照合値の一致を弱める形(期待結果の確かめる文の、マッチャーと部品の取り方の引数の `ignoreCase` と `useInnerText`、フラグ `i` の正規表現のリテラル(例: `toHaveText(/^受付$/i)`))
+// - 突き合わせる値の一致を弱める形(期待結果の確かめる文の、マッチャーと部品の取り方の引数の `ignoreCase` と `useInnerText`、フラグ `i` の正規表現のリテラル(例: `toHaveText(/^受付$/i)`))
 // - 期待結果の注記の範囲の `expect` の文が、テストの本体(`test(` に渡した関数)の最上段にない形(呼ばない関数、`setTimeout(` の関数、アロー関数の本体の式、ブロックの中)
 // ── 確かめる中身の終わり ──
 import fs from 'node:fs';
@@ -687,14 +687,14 @@ function splitArgs(s) {
   if (cur.trim()) out.push(cur.trim());
   return out;
 }
-// 1 つの引数から照合値を集める。文字列、テンプレート(${…} なし)、正規表現のリテラルの中の字、オブジェクトの name と hasText の値(all のときはすべての値)、
+// 1 つの引数から突き合わせる値を集める。文字列、テンプレート(${…} なし)、正規表現のリテラルの中の字、オブジェクトの name と hasText の値(all のときはすべての値)、
 // 配列の要素を vals に、変数、式、${…} を持つテンプレートを vars に、錨(^ と $)のない正規表現を partial に入れる。数を nums に入れる。真偽と null と undefined は読まない。
 function valuesOf(arg, out, all = false) {
   const a = arg.trim();
   let m;
   if (a === '') return;
   if ((m = a.match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/su))) { out.vals.push(m[2].replace(/\\(.)/g, '$1')); return; }
-  // ${…} を持つテンプレートを変数に入れるのは、式を埋めた照合値を、照らせない値として出すため。
+  // ${…} を持つテンプレートを変数に入れるのは、式を埋めた突き合わせる値を、照らせない値として出すため。
   if ((m = a.match(/^`((?:\\.|[^`\\])*)`$/su))) { if (m[1].includes('${')) out.vars.push(a); else out.vals.push(m[1].replace(/\\(.)/g, '$1')); return; }
   if ((m = a.match(/^\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\])+)\/[a-z]*$/su))) {
     // 錨の ^ と $ の両方を持たない正規表現を控えるのは、期待結果の一部だけに当たる正規表現を違反にするため。
@@ -707,13 +707,13 @@ function valuesOf(arg, out, all = false) {
   }
   // 数を控えるのは、toHaveCount の数を期待結果の文と比べるため。
   if (/^-?\d[\d_.]*$/.test(a)) { out.nums.push(Number(a.replace(/_/g, ''))); return; }
-  // 真偽と null と undefined を読まないのは、照合値でない値を違反にしないため。
+  // 真偽と null と undefined を読まないのは、突き合わせる値でない値を違反にしないため。
   if (/^(true|false|null|undefined)$/.test(a)) return;
   if (a.startsWith('{') && a.endsWith('}')) {
     for (const p of splitArgs(a.slice(1, -1))) {
       // 「キー: 値」の形を読むのは、キーで読む値を選ぶため。
       const k = p.match(/^(['"]?)([^\s:'"{}[\](),.]+)\1\s*:\s*([\s\S]+)$/u);
-      // name と hasText だけを読むのは、ロケーターの名前を照合値にするため。all のとき(toEqual ほか)は、すべての値を読む。
+      // name と hasText だけを読むのは、ロケーターの名前を突き合わせる値にするため。all のとき(toEqual ほか)は、すべての値を読む。
       if (k && (all || /^(name|hasText)$/.test(k[2]))) valuesOf(k[3], out, all);
       // all のときの「キー: 値」でない要素(... の展開ほか)は、照らせない値として違反にする。
       else if (!k && all) out.vars.push(p);
@@ -723,12 +723,12 @@ function valuesOf(arg, out, all = false) {
   if (a.startsWith('[') && a.endsWith(']')) { for (const p of splitArgs(a.slice(1, -1))) valuesOf(p, out, all); return; }
   out.vars.push(a);
 }
-// 文の照合値を、呼び出しごとに集める。マッチャー(.to<名前>()はすべての引数(toEqual と toMatchObject はオブジェクトのすべての値)、
+// 文の突き合わせる値を、呼び出しごとに集める。マッチャー(.to<名前>()はすべての引数(toEqual と toMatchObject はオブジェクトのすべての値)、
 // getByText、getByLabel、getByPlaceholder、getByTestId は第 1 引数、getByRole は第 2 引数、locator は 'text=…' と ':has-text("…")' の字、filter は hasText の値を読む。
 // 戻り値: { kind, vals, vars, partial, nums } の配列。
 function checkedValues(stmt) {
   const out = [];
-  // マッチャーと、照合値を持つ部品の取り方の呼び出しをすべて読む。
+  // マッチャーと、突き合わせる値を持つ部品の取り方の呼び出しをすべて読む。
   const re = /\.\s*(to[A-Z]\w*)\s*\(|\b(getByText|getByLabel|getByRole|getByPlaceholder|getByTestId|locator|filter)\s*\(/g;
   let m;
   while ((m = re.exec(stmt))) {
@@ -742,14 +742,14 @@ function checkedValues(stmt) {
     if (kind === 'locator') {
       const lit = { vals: [], vars: [], partial: [], nums: [], icase: r.icase };
       valuesOf(args[0] ?? '', lit);
-      // 'text=…' と ':has-text("…")' の字を照合値にするのは、ロケーターの字で期待結果の値を変える形を見つけるため。
+      // 'text=…' と ':has-text("…")' の字を突き合わせる値にするのは、ロケーターの字で期待結果の値を変える形を見つけるため。
       for (const v of lit.vals) { const t = v.match(/^text=(.*)$/s)?.[1] ?? v.match(/:has-text\((['"])(.*?)\1\)/)?.[2]; if (t !== undefined) r.vals.push(t.replace(/^(['"])(.*)\1$/, '$2')); }
       r.vars.push(...lit.vars);
     } else if (kind === 'filter') valuesOf(args[0] ?? '', r);
     else {
-      // getByRole の第 1 引数を読まないのは、役割や部品の種類の語を照合値にしないため。
+      // getByRole の第 1 引数を読まないのは、役割や部品の種類の語を突き合わせる値にしないため。
       const use = kind.startsWith('to') ? args : kind === 'getByRole' ? args.slice(1, 2) : args.slice(0, 1);
-      // toEqual と toMatchObject では、オブジェクトのすべての値を照合値にする。
+      // toEqual と toMatchObject では、オブジェクトのすべての値を突き合わせる値にする。
       for (const a of use) valuesOf(a, r, /^(toEqual|toMatchObject)$/.test(kind));
     }
     out.push(r);
@@ -953,9 +953,9 @@ for (const f of files) {
   const items = expectedItems(row['期待結果']);
   const base = [row['準備'] ?? '', row['前提条件']];
   const all = Object.values(row).join('\n');
-  // 準備の「<名前>: <値>」の値を集めるのは、準備の値の全体を照合値に許すため。
+  // 準備の「<名前>: <値>」の値を集めるのは、準備の値の全体を突き合わせる値に許すため。
   const prepVals = (row['準備'] ?? '').split('。').map((x) => x.split(': ').slice(1).join(': ').trim()).filter(Boolean);
-  // 欄 name がその行の字にある行の待つ値を集めるのは、その値を照合値に書いた違反の行に、待つ処理にだけ使うことを添えるため。
+  // 欄 name がその行の字にある行の待つ値を集めるのは、その値を突き合わせる値に書いた違反の行に、待つ処理にだけ使うことを添えるため。
   const waits = waitRows.filter((r) => all.includes(r.name)).flatMap((r) => r.values);
   // 待つ値を許す値に入れないのは、テストケースが決めていない値(突き合わせの埋めた値と、アプリのコードから探した終わったことが分かる値を含む)を許さないため。
   const baseAllowed = [...base.flatMap(quotedOf), ...base.filter(Boolean), ...prepVals];
@@ -990,14 +990,14 @@ for (const f of files) {
     if (/\.\s*(?:catch|then|finally)\s*\(/.test(st.text)) fail(`${where} .catch( などを続けて、expect の失敗を捨てている`);
     if (/\bexact\s*:\s*false\b/.test(st.text)) fail(`${where} exact: false で部分の一致にしている`);
     // 引数の ignoreCase と useInnerText(キーの書き方によらず、文の中の語)を違反にするのは、大文字と小文字の違いや、見えない字の違いを無視する一致で、期待結果を弱める形を見つけるため。
-    for (const x of st.text.matchAll(/\b(ignoreCase|useInnerText)\b/g)) fail(`${where} ${x[1]} で一致を弱めている(照合値は、期待結果の値と一字一句同じ字で確かめる)`);
-    if (/\.\s*toContainText\s*\(\s*\[?\s*['"`]/.test(st.text)) fail(`${where} 照合の値が文字列の toContainText で、部分の一致にしている(文字列の値は toHaveText で全体を確かめる)`);
+    for (const x of st.text.matchAll(/\b(ignoreCase|useInnerText)\b/g)) fail(`${where} ${x[1]} で一致を弱めている(突き合わせる値は、期待結果の値と一字一句同じ字で確かめる)`);
+    if (/\.\s*toContainText\s*\(\s*\[?\s*['"`]/.test(st.text)) fail(`${where} 突き合わせの値が文字列の toContainText で、部分の一致にしている(文字列の値は toHaveText で全体を確かめる)`);
     // expect の最初の引数を取り出すのは、確かめる相手を見るため。
     const first = splitArgs(st.text.slice(st.text.indexOf('(') + 1, argsSpan(blankCode(st.text, true), st.text.indexOf('('))[1] - 1))[0] ?? '';
     // 最初の引数がリテラルだけの文を違反にするのは、画面を確かめずに必ず通る文を見つけるため。
     if (/^(?:true|false|null|undefined|-?\d[\d_.]*|(['"`])[^'"`]*\1)$/.test(first.trim())) fail(`${where} expect の最初の引数がリテラルだけで、画面を確かめていない`);
     const calls = checkedValues(st.text);
-    // ロケーターを変数に入れて expect に渡すときは、変数を作った文の照合値も読む。
+    // ロケーターを変数に入れて expect に渡すときは、変数を作った文の突き合わせる値も読む。
     const ref = st.text.match(/^expect\s*(?:\.\s*\w+\s*)?\(\s*([A-Za-z_$][\w$]*)\s*[,)]/)?.[1];
     const decl = ref ? s.match(new RegExp(`\\b(?:const|let|var)\\s+${ref}\\s*=\\s*([^;]*)`))?.[1] : undefined;
     if (decl) calls.push(...checkedValues(decl).filter((c) => !c.kind.startsWith('to')));
@@ -1008,39 +1008,39 @@ for (const f of files) {
     if (top) fail(`${where} 期待結果 ${region.n} の expect の文が、テストの本体の最上段(入れ子の関数とブロックの外)にない(${top})`);
     // その番号の「」の値と文だけを追加するのは、ほかの番号の値で確かめる形を見つけるため。
     const allowed = new Set([...baseAllowed, ...(region ? [...quotedOf(region.text), region.text] : [])]);
-    // 「」の値を持たない番号の期待結果(「注文の詳細の画面が出る。」)は、部品の取り方(getByRole の名前、getByText、getByLabel ほか。マッチャーでない呼び出し)の照合値に、
+    // 「」の値を持たない番号の期待結果(「注文の詳細の画面が出る。」)は、部品の取り方(getByRole の名前、getByText、getByLabel ほか。マッチャーでない呼び出し)の突き合わせる値に、
     // その番号の期待結果の文の中の 2 文字以上の字を、文の字のまま使ってよい(マッチャーは toBeVisible のような値のない形か、許す値で確かめる)。
     const plain = region && quotedOf(region.text).length === 0 ? region.text : '';
     // 始まりの画面の URL と、その番号の期待結果の文の中の URL だけを許すのは、準備情報のほかの画面の URL を toHaveURL に通さないため。
     const urlsOk = [...(starts.get(id) ?? []), ...(region ? [...region.text.matchAll(/(?:https?:\/\/[^\s「」、。()()]+|\/[\w\-./?=&%:#]+)/g)].map((x) => x[0]) : [])];
     const neg = negates(st.text);
     for (const c of calls) {
-      for (const v of c.vars) fail(`${where} 確かめる文の ${c.kind} の照合値「${v}」が変数か式で、${id} の期待結果と照らせない`);
+      for (const v of c.vars) fail(`${where} 確かめる文の ${c.kind} の突き合わせる値「${v}」が変数か式で、${id} の期待結果と照らせない`);
       for (const v of c.partial) fail(`${where} 確かめる文の ${c.kind} の正規表現「${v}」が錨(^ と $)を持たず、部分の一致にしている`);
       for (const v of c.icase ?? []) fail(`${where} 確かめる文の ${c.kind} の正規表現「${v}」がフラグ i を持ち、大文字と小文字を区別しない一致で弱めている`);
       for (const v of c.vals) {
         // toHaveURL は許す URL の型に、ほかは許す値に一字一句で当てるのは、期待結果のままかを確かめるため。
         const ok = c.kind === 'toHaveURL' ? urlsOk.some((u) => urlMatches(u, v)) : allowed.has(v) || (Boolean(plain) && !c.kind.startsWith('to') && v.length >= 2 && plain.includes(v));
-        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない${waits.includes(v) ? '(準備情報の データ.kinds の asyncWork の終わったことが分かる値は、期待結果を確かめる前の待つ処理(ロケーターの waitFor か、待つための部品の関数)にだけ使い、expect の照合値にしない)' : ''}`);
+        if (!ok) fail(`${where} 確かめる文の ${c.kind} の値「${v}」が、${id} の${c.kind === 'toHaveURL' ? '始まりの画面とその番号の期待結果の文の URL' : 'その番号の期待結果、準備、前提条件の「」の値か欄の値'}と一字一句同じでない${waits.includes(v) ? '(準備情報の データ.kinds の asyncWork の終わったことが分かる値は、期待結果を確かめる前の待つ処理(ロケーターの waitFor か、待つための部品の関数)にだけ使い、expect の突き合わせる値にしない)' : ''}`);
         if (region) region.got.push(v);
       }
       // 0 はないことを確かめる文のときだけ許すのは、期待結果にない数で確かめる形を見つけるため。
       if (c.kind === 'toHaveCount') for (const n of c.nums) if (!(region && (new RegExp(`(?<!\\d)${n}(?!\\d)`).test(region.text) || (n === 0 && negativeText(region.text))))) fail(`${where} toHaveCount(${n}) の数が、${id} のその番号の期待結果の文にない`);
     }
-    // 文ごとの照合値の組を範囲に控えるのは、期待結果の 1 つの節の値が、1 つの文に揃うかを見るため。
+    // 文ごとの突き合わせる値の組を範囲に控えるのは、期待結果の 1 つの節の値が、1 つの文に揃うかを見るため。
     if (region) region.sets.push(calls.flatMap((c) => c.vals));
     // 打ち消す形の文の値が期待結果の値なら、その番号の期待結果が「ない」を確かめる文のときのほかは違反にする。
     // その番号の範囲がないときは、すべての番号の「」の値と文を、打ち消してはいけない値にする。
     const exp = region ? [...quotedOf(region.text), region.text] : items.flatMap((it) => [...quotedOf(it.text), it.text]);
     if (neg && !(region && negativeText(region.text)) && calls.some((c) => c.vals.some((v) => exp.includes(v)))) fail(`${where} 打ち消す形(.not.、toBeHidden、toHaveCount(0) など)で、${id} の期待結果の値を打ち消している`);
   }
-  // 期待結果の番号ごとに、注記「// 期待結果 <番号>. <期待結果の文>」があり、次の注記までに expect の文があり、その照合値に期待結果の「」の値がすべてある。
+  // 期待結果の番号ごとに、注記「// 期待結果 <番号>. <期待結果の文>」があり、次の注記までに expect の文があり、その突き合わせる値に期待結果の「」の値がすべてある。
   for (const r of regions) {
     if (r.from < 0) { fail(`${CASES}/${f}: 注記「// 期待結果 ${r.n}. ${r.text}」がない`); continue; }
     if (!stmts.some((st) => st.line - 1 > r.from && st.line - 1 < r.to)) { fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の注記のあとに、expect の文がない`); continue; }
-    // 利用者のパスワードの「」の値と、read-masked.mjs の決まりで伏せる「」の値は、照合値に書かない(credentials.user(...).password で入れる値で、AI は伏せた字を読まない)。
-    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x) && quotedOf(maskText(r.text)).includes(x))) if (!r.got.includes(q)) fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の照合値に持たない`);
-    // 期待結果の文を「」の外の読点で節に分け、「」の値を 2 つ以上持つ節(「状態」に「受付」と出る)は、その値のすべてを 1 つの expect の文(ロケーターを入れた変数を作った文を含む)の照合値に持つ。
+    // 利用者のパスワードの「」の値と、read-masked.mjs の決まりで伏せる「」の値は、突き合わせる値に書かない(credentials.user(...).password で入れる値で、AI は伏せた字を読まない)。
+    for (const q of quotedOf(r.text).filter((x) => !pwPairs.some(([, v]) => v === x) && quotedOf(maskText(r.text)).includes(x))) if (!r.got.includes(q)) fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の「${q}」を、注記のあとの expect の文の突き合わせる値に持たない`);
+    // 期待結果の文を「」の外の読点で節に分け、「」の値を 2 つ以上持つ節(「状態」に「受付」と出る)は、その値のすべてを 1 つの expect の文(ロケーターを入れた変数を作った文を含む)の突き合わせる値に持つ。
     for (const part of clausesOf(r.text)) {
       const qs = quotedOf(part);
       if (qs.length >= 2 && qs.every((q) => r.got.includes(q)) && !r.sets.some((set) => qs.every((q) => set.includes(q)))) fail(`${CASES}/${f}:${r.from + 1}: 期待結果 ${r.n} の「${qs.join('」「')}」を、1 つの expect の文で確かめていない(ラベルと値を別々の確かめに分けず、その項目の部品への 1 つの確かめで見る)`);
