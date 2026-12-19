@@ -4,6 +4,6 @@
     {"name":"自作","mark":null,"look":null,"line":"payload の配布フォルダのスキルか規約"},
     {"name":"本体","mark":"公式","look":"mark-official","line":"公式の機能。Claude Code に最初から入っている"},
     {"name":"公式","mark":"公式","look":"mark-official","line":"公式のプラグイン"},
-    {"name":"補助","mark":"補助","look":"mark-helper","line":"補助に使える物"}
+    {"name":"外部製","mark":"外部製","look":"mark-external","line":"他の人が公開しているスキル。取得元、版、ライセンスを物.json に記録する"}
   ]
 }

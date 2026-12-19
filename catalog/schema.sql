@@ -21,7 +21,13 @@ CREATE TABLE item (
   desc TEXT,
   note TEXT,
   all_phases INTEGER NOT NULL CHECK (all_phases IN (0, 1)),
-  cat TEXT REFERENCES cat(name)
+  cat TEXT REFERENCES cat(name),
+  url TEXT,
+  ver TEXT,
+  license TEXT,
+  license_checked TEXT,
+  author TEXT,
+  license_url TEXT
 );
 
 -- 物と工程、物と観点の対応。JSON では物の配列(phases、views)に持ち、読み込むときにここへ展開する。

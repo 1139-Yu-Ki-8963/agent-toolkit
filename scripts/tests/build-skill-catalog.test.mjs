@@ -113,6 +113,35 @@ test("印の字を持つのに見せ方を持たない出どころを止める",
   assert.match(r.out, /出どころ\.json の .+: 項目の組み合わせが決まりに合いません/);
 });
 
+test("出どころ「外部製」の物が、取得元、版、ライセンスを持たないときは止める", () => {
+  const r = checkWith((j) => {
+    j.items.push({ id: "other-skill", kind: "スキル", src: "外部製", ja: "外部製のスキルの例", desc: "例", allPhases: true, views: [j.items[0].views[0]] });
+  }, "物.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /は「外部製」ですが、取得元\(url\)がありません/);
+  assert.match(r.out, /版\(ver\)がありません/);
+  assert.match(r.out, /ライセンス\(license\)がありません/);
+  assert.match(r.out, /ライセンスを確認した日\(licenseChecked\)がありません/);
+  assert.match(r.out, /作者\(author\)がありません/);
+  assert.match(r.out, /ライセンスの原文の URL\(licenseUrl\)がありません/);
+});
+
+test("出どころ「外部製」の物の url と licenseUrl が https の URL でないときは止める", () => {
+  const r = checkWith((j) => {
+    j.items.push({ id: "other-skill", kind: "スキル", src: "外部製", ja: "外部製のスキルの例", desc: "例", allPhases: true, views: [j.items[0].views[0]], url: "javascript:alert(1)", ver: "1.0.0", license: "MIT", licenseChecked: "2026-12-19", author: "例の作者", licenseUrl: "http://example.com/LICENSE" });
+  }, "物.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /の url が、https:\/\/ で始まる URL ではありません/);
+  assert.match(r.out, /の licenseUrl が、https:\/\/ で始まる URL ではありません/);
+});
+
+test("出どころ「外部製」の物が、取得元、版、ライセンスを持てば止めない", () => {
+  const r = checkWith((j) => {
+    j.items.push({ id: "other-skill", kind: "スキル", src: "外部製", ja: "外部製のスキルの例", desc: "例", allPhases: true, views: [j.items[0].views[0]], url: "https://example.com/a", ver: "1.0.0", license: "MIT", licenseChecked: "2026-12-19", author: "例の作者", licenseUrl: "https://example.com/LICENSE" });
+  }, "物.json");
+  assert.doesNotMatch(r.out, /「外部製」ですが/);
+});
+
 // ---- 見本の表示の部品を使う一覧 ----
 // 部品のフォルダは、環境変数 SAMPLE_VIEWER_DIR か、公開の写し payload/skill-factory/.claude/skills/generating-skill-guide/assets/ とする
 const viewerDir = process.env.SAMPLE_VIEWER_DIR || path.join(root, "payload/skill-factory/.claude/skills/generating-skill-guide/assets");

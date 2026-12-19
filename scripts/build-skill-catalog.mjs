@@ -165,8 +165,8 @@ const T = { kinds: readData("種類.json").kinds, srcs: readData("出どころ.j
   T.cats.forEach((s, i) => put("INSERT INTO cat (name, seq) VALUES (?, ?)", [s.name, i + 1], `カテゴリー.json の ${s.name}`));
   T.views.forEach((s, i) => put("INSERT INTO view (name, seq, line) VALUES (?, ?, ?)", [s.name, i + 1, s.line ?? null], `観点.json の ${s.name}`));
   T.items.forEach((it, i) => {
-    put("INSERT INTO item (id, seq, kind, src, ja, desc, note, all_phases, cat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [it.id ?? null, i + 1, it.kind ?? null, it.src ?? null, it.ja ?? null, it.desc ?? null, it.note ?? null, it.allPhases === true ? 1 : it.allPhases === false ? 0 : null, it.cat ?? null],
+    put("INSERT INTO item (id, seq, kind, src, ja, desc, note, all_phases, cat, url, ver, license, license_checked, author, license_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [it.id ?? null, i + 1, it.kind ?? null, it.src ?? null, it.ja ?? null, it.desc ?? null, it.note ?? null, it.allPhases === true ? 1 : it.allPhases === false ? 0 : null, it.cat ?? null, it.url ?? null, it.ver ?? null, it.license ?? null, it.licenseChecked ?? null, it.author ?? null, it.licenseUrl ?? null],
       `物.json の ${it.id}(kind「${it.kind}」、src「${it.src}」、cat「${it.cat}」)`);
     (it.phases || []).forEach((ph) => put("INSERT INTO item_phase (item, phase) VALUES (?, ?)", [it.id, ph], `物.json の ${it.id} の phases の「${ph}」`));
     (it.views || []).forEach((v, j) => put("INSERT INTO item_view (item, view, seq) VALUES (?, ?, ?)", [it.id, v, j + 1], `物.json の ${it.id} の views の「${v}」`));
@@ -179,6 +179,10 @@ T.items.forEach((it) => {
   if ((it.phases || []).length && !it.cat) errors.push(`物.json の ${it.id} は工程に置かれていますが、cat がありません。`);
   if (it.src === "自作" && !(it.kind === "規約" ? ruleInfo[it.id] : skillInfo[it.id]))
     errors.push(`物.json の ${it.id} は「自作」ですが、payload の${it.kind}にありません。`);
+  if (it.src === "外部製")
+    ["url", "author", "ver", "license", "licenseUrl", "licenseChecked"].filter((k) => !it[k]).forEach((k) => errors.push(`物.json の ${it.id} は「外部製」ですが、${{ url: "取得元(url)", ver: "版(ver)", license: "ライセンス(license)", author: "作者(author)", licenseUrl: "ライセンスの原文の URL(licenseUrl)", licenseChecked: "ライセンスを確認した日(licenseChecked)" }[k]}がありません。`));
+  if (it.src === "外部製")
+    ["url", "licenseUrl"].filter((k) => it[k] && !/^https:\/\/[^\s"'<>]+$/.test(it[k])).forEach((k) => errors.push(`物.json の ${it.id} の ${k} が、https:// で始まる URL ではありません(リンクに使うので、https の URL だけを書けます)。`));
 });
 
 // ページに埋める物。並びは、種類(規約が先)、出どころ、物の表の順。
@@ -192,8 +196,9 @@ const pageItems = [...T.items]
       id: it.id, kind: it.kind, look: (T.kinds[rank(T.kinds, it.kind)] || {}).look, mark: src.mark || "", markLook: src.look || "",
       ja: it.ja, desc: shortDesc(it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "")), note: it.note || "",
       allPhases: it.allPhases === true, phases: it.phases || [], cat: it.cat || "", views: it.views || [],
-      locLabel: it.src === "自作" ? "場所" : "入れ方",
-      loc: it.src === "自作" ? (mine ? mine.loc : "") : it.src === "本体" ? "最初から入っている" : `/plugin install ${it.id}@claude-plugins-official`,
+      url: it.src === "外部製" ? it.url : "", licUrl: it.src === "外部製" ? it.licenseUrl : "", author: it.src === "外部製" ? it.author : "", licOk: it.src === "外部製" ? `${it.license}。${it.licenseChecked} に確認` : "",
+      locLabel: it.src === "自作" ? "場所" : it.src === "外部製" ? "取得元" : "入れ方",
+      loc: it.src === "自作" ? (mine ? mine.loc : "") : it.src === "本体" ? "最初から入っている" : it.src === "外部製" ? `${it.url}(版 ${it.ver}、ライセンス ${it.license}、${it.licenseChecked} に確認済み)` : `/plugin install ${it.id}@claude-plugins-official`,
     };
   });
 const work = { items: pageItems, phases: T.phases, cats: T.cats.map((c) => c.name), views: T.views };
@@ -333,7 +338,7 @@ goalsConf.goals.forEach((g) => {
   else if (!targetNames.has(g.target)) errors.push(`目的.json の目的「${g.name}」の対象「${g.target}」が、targets にありません。`);
 });
 const allGoals = goalsConf.goals;
-// 自作でない物(本体、公式、補助)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
+// 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
 const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
@@ -415,13 +420,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",s
 .mono{font-family:"JetBrains Mono",monospace}
 a{color:var(--ac)}
 [hidden]{display:none!important}
-:root{--builtin-bg:#FCE7D2;--builtin-fg:#7A3410;--official-bg:#DCE6F4;--official-fg:#163A69;--helper-bg:#EEF0F3;--helper-fg:#4A5466}
+:root{--builtin-bg:#FCE7D2;--builtin-fg:#7A3410;--official-bg:#DCE6F4;--official-fg:#163A69;--external-bg:#DDF0E6;--external-fg:#1B5A3C}
 .kt,.mk{display:inline-block;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
 .kind-rule{background:#1B2A41;color:#FFFFFF}
 .kind-skill{border-color:#1B2A41;color:#1B2A41}
 .mark-builtin{background:var(--builtin-bg);color:var(--builtin-fg)}
 .mark-official{background:var(--official-bg);color:var(--official-fg)}
-.mark-helper{background:var(--helper-bg);color:var(--helper-fg)}
+.mark-external{background:var(--external-bg);color:var(--external-fg)}
 .entry{display:flex;flex-wrap:wrap;gap:8px}
 .sw{min-height:44px;padding:0 20px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
 .sw[aria-pressed="true"]{background:#1F2937;border-color:#1F2937;color:#FFFFFF}
@@ -619,6 +624,8 @@ html:not(.kb) :focus-visible{outline:none !important}
 .snm .wk{display:flex;gap:6px;font-size:12px;line-height:1.4;color:var(--sub)}
 .snm .on{font-size:12px;font-weight:700;color:var(--mid)}
 .guide{flex:none;display:inline-flex;align-items:center;min-height:24px;font-size:12px}
+.ok{display:inline-block;flex:none;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border:1px solid var(--external-fg);border-radius:4px;color:var(--external-fg);background:#FFFFFF;white-space:nowrap}
+.lg-sl{margin-left:auto;align-self:center}
 .ocs{display:flex;flex-wrap:wrap;gap:8px;padding-left:44px}
 .oc{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;padding:4px 10px;font:inherit;font-size:12px;text-align:left;overflow-wrap:anywhere;color:var(--ink);background:var(--sf);border:2px solid var(--line);border-radius:8px;cursor:pointer}
 .done{flex:none;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border-radius:4px;background:#1D4ED8;color:#FFFFFF}
@@ -808,6 +815,9 @@ function render() {
 }
 function phaseText(it) { return (it.allPhases ? ["全工程"] : []).concat(it.phases).join("・"); }
 function markOf(it) { return it.mark ? el("span", "mk " + it.markLook, it.mark) : null; }
+// 外部製の物に付く「ライセンス確認済み」の札と、配布元の GitHub のページへのリンク
+function okOf(it) { if (!it.licOk) return null; var s = el("span", "ok", "ライセンス確認済み"); s.title = it.licOk; return s; }
+function srcLinkOf(it) { if (!it.url) return null; var a = el("a", "guide", "配布元を開く"); a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
 function itemRow(it) {
   var b = el("button", "rp-i"); b.type = "button"; b.dataset.id = it.id;
   if (it.kind === "規約") b.appendChild(el("span", "kt " + it.look, it.kind));
@@ -815,6 +825,7 @@ function itemRow(it) {
   if (it.views.length > 1) nm.appendChild(el("small", null, "ほかに: " + it.views.slice(1).join("・")));
   b.appendChild(nm);
   if (it.mark) b.appendChild(markOf(it));
+  if (it.licOk) b.appendChild(okOf(it));
   if (it.cat) b.appendChild(el("span", "rp-cat", it.cat));
   b.addEventListener("click", function () { lastCard = b; openItem(it.id); });
   return b;
@@ -893,12 +904,15 @@ function openSolo(id) {
   document.getElementById("d-count").textContent = it.kind;
   body.textContent = "";
   var solo = el("div", "solo"), box = el("div", "sbox"), tags = el("div", "tags"), dl = el("dl");
-  tags.appendChild(el("span", "kt " + it.look, it.kind)); if (it.mark) tags.appendChild(markOf(it));
+  tags.appendChild(el("span", "kt " + it.look, it.kind)); if (it.mark) tags.appendChild(markOf(it)); if (it.licOk) tags.appendChild(okOf(it));
   box.appendChild(tags); box.appendChild(el("span", "ja", it.ja)); box.appendChild(el("span", "en mono", it.id));
-  [["使う工程", phaseText(it)], ["観点", it.views.join("、")], [it.locLabel, it.loc, "mono"], ["注意", it.note]].forEach(function (r) {
+  [["使う工程", phaseText(it)], ["観点", it.views.join("、")], ["作者", it.author], [it.locLabel, it.loc, "mono"], ["注意", it.note]].forEach(function (r) {
     if (!r[1]) return;
-    dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", r[2], r[1]));
+    dl.appendChild(el("dt", null, r[0])); var dd = el("dd", r[2], r[1]);
+    if (r[0] === "取得元") { dd.textContent = ""; var ua = el("a", null, it.url); ua.href = it.url; ua.target = "_blank"; ua.rel = "noopener noreferrer"; dd.appendChild(ua); dd.appendChild(document.createTextNode(r[1].slice(it.url.length))); }
+    dl.appendChild(dd);
   });
+  if (it.licUrl) { var ld = el("dd", "mono"), la = el("a", null, it.licUrl); la.href = it.licUrl; la.target = "_blank"; la.rel = "noopener noreferrer"; ld.appendChild(la); dl.appendChild(el("dt", null, "ライセンスの原文")); dl.appendChild(ld); }
   solo.appendChild(box); solo.appendChild(dl); solo.appendChild(el("p", "pmsg", "この物は、目的の流れに入っていません。"));
   body.appendChild(solo);
   document.getElementById("ov").hidden = false;
@@ -940,9 +954,12 @@ function goalDetail(di, gi) {
     } else {
       row.appendChild(el("span", "lg-no", String(++n))); nm.textContent = st.ja;
       if (ITEM[st.s] && ITEM[st.s].mark) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(markOf(ITEM[st.s])); }
+      if (ITEM[st.s] && ITEM[st.s].licOk) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(okOf(ITEM[st.s])); }
       nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
     }
-    row.appendChild(nm); steps.appendChild(row);
+    row.appendChild(nm);
+    if (!st.human && ITEM[st.s] && ITEM[st.s].url) { var sl = srcLinkOf(ITEM[st.s]); sl.className = "guide lg-sl"; row.appendChild(sl); }
+    steps.appendChild(row);
   });
   sec.appendChild(g.steps.length ? steps : el("div", "lg-none", "スキルなし(規約だけの目的)"));
   p.appendChild(sec);
@@ -1192,10 +1209,12 @@ function flowColumn(g, finals) {
     nm.appendChild(el("span", "ja", st.human || st.ja)); nm.appendChild(el("span", st.human ? "sid" : "sid mono", st.human ? "使う人の作業" : st.s));
     var it = st.human ? null : ITEM[st.s];
     if (it && it.mark) nm.appendChild(markOf(it));
+    if (it && it.licOk) nm.appendChild(okOf(it));
     if (it) { var wk = el("span", "wk"); wk.appendChild(el("span", "tag", "工程")); wk.appendChild(el("span", null, phaseText(it))); nm.appendChild(wk); }
     if (st.only) nm.appendChild(el("span", "on", st.only));
     top.appendChild(no); top.appendChild(nm);
     if (st.fig) { var ga = el("a", "guide", "案内を開く"); ga.href = st.fig; top.appendChild(ga); }
+    else if (it && it.url) top.appendChild(srcLinkOf(it));
     card.appendChild(top);
     if (!st.human) card.dataset.id = st.s;
     var ocs = el("div", "ocs"), rank = function (x) { var i = finals.indexOf(x[1]); return i < 0 ? finals.length : i; };
