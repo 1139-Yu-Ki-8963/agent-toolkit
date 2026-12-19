@@ -235,6 +235,9 @@ e2e フォルダの置き場:
 | git | 前提 | なし | なし | `git --version` | 2-4、3-1、3-3 |
 | eta | スキルごとのツール | 4.6.1 | dist/index.cjs | `node -e "const p=process.argv[1]+'/node_modules/eta/';process.exit(require('fs').existsSync(p+'dist/index.cjs')&&require(p+'package.json').version==='4.6.1'?0:1)" "<ツールのフォルダ>"` | 4-1、4-25、4-27、5-10、5-34 |
 | minisearch | スキルごとのツール | 7.2.0 | dist/umd/index.js | `node -e "const p=process.argv[1]+'/node_modules/minisearch/';process.exit(require('fs').existsSync(p+'dist/umd/index.js')&&require(p+'package.json').version==='7.2.0'?0:1)" "<ツールのフォルダ>"` | 4-1、4-25、4-27、5-10、5-34 |
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 3-1、6-2 |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1、6-2 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 3-1、6-2 |
 
 インストールの方法:
 
@@ -261,6 +264,9 @@ OS ごとのインストールのコマンド:
 | Windows | git | `winget install Git.Git` | なし |
 | すべての OS | eta | `npm install --prefix "<ツールのフォルダ>" eta@4.6.1` | なし |
 | すべての OS | minisearch | `npm install --prefix "<ツールのフォルダ>" minisearch@7.2.0` | なし |
+| すべての OS | ajv | `npm install --prefix "<ツールのフォルダ>" ajv@8.20.0` | なし |
+| すべての OS | ajv-formats | `npm install --prefix "<ツールのフォルダ>" ajv-formats@3.0.1` | なし |
+| すべての OS | ajv-keywords | `npm install --prefix "<ツールのフォルダ>" ajv-keywords@5.1.0` | なし |
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 

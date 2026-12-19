@@ -1,0 +1,1414 @@
+{
+  "title": "テストケースの JSON の形",
+  "description": "designing-black-box-test-cases が書くテストケースの JSON(テストケース-<工程>.json、結果入りはテストケース-結果-<工程>.json)の欄と決まった値。designing-black-box-test-cases、setting-up-test-case-provisional-values、setting-up-e2e-test-data、automating-e2e-test-execution の 4 つのスキルが、同じ中身で持つ。欄の説明は references/テストケースの JSON の形.md が持つ。ID の重複、先に行うテストケースの循環、仮の番号と指摘の番号が節にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、開始する画面の URL と仮の番号が両方空のことは、形では外せないので、scripts/check-test-cases-json.js が確かめる。引用が、ファイルの行にあることは、references/テストケースの JSON の形.つながり.json を読む scripts/check-links.mjs が確かめる。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "工程",
+    "テストベース",
+    "確かめる範囲",
+    "テスト環境",
+    "テストケース",
+    "節"
+  ],
+  "properties": {
+    "工程": {
+      "enum": [
+        "単体",
+        "結合",
+        "総合"
+      ]
+    },
+    "テストベース": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "確かめる範囲": {
+      "type": "string",
+      "minLength": 1
+    },
+    "テスト環境": {
+      "type": "string",
+      "pattern": "^[\\s\\S]*$"
+    },
+    "シナリオのファイル": {
+      "type": "string",
+      "minLength": 1
+    },
+    "テストケース": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ID",
+          "対象",
+          "テスト観点",
+          "確かめること",
+          "テスト技法",
+          "前提条件",
+          "先に行うテストケース",
+          "準備",
+          "手順",
+          "結果",
+          "識別"
+        ],
+        "properties": {
+          "シナリオ": {
+            "type": "string",
+            "pattern": "^SC-[0-9]+$"
+          },
+          "業務": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ID": {
+            "type": "string",
+            "pattern": "^TC-[0-9]+$"
+          },
+          "対象": {
+            "type": "string",
+            "minLength": 1
+          },
+          "テスト観点": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめること": {
+            "type": "string",
+            "minLength": 1
+          },
+          "テスト技法": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "前提条件": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "実施する利用者",
+              "開始する画面",
+              "事前のデータ"
+            ],
+            "properties": {
+              "実施する利用者": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "役割",
+                  "仮の番号"
+                ],
+                "properties": {
+                  "役割": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "仮の番号": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              },
+              "開始する画面": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "名前",
+                  "URL",
+                  "仮の番号"
+                ],
+                "properties": {
+                  "名前": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "URL": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "仮の番号": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              },
+              "事前のデータ": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "内容",
+                  "仮の番号"
+                ],
+                "properties": {
+                  "内容": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "仮の番号": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
+          },
+          "先に行うテストケース": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^TC-[0-9]+$"
+            }
+          },
+          "準備": {
+            "type": "string",
+            "minLength": 1
+          },
+          "手順": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "手順",
+                "期待結果"
+              ],
+              "properties": {
+                "手順": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "期待結果": {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*$"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "結果": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "結果",
+                  "実際の結果",
+                  "判定",
+                  "実施日",
+                  "実施者",
+                  "実施した環境",
+                  "証跡",
+                  "保留の理由",
+                  "修正の提案"
+                ],
+                "properties": {
+                  "結果": {
+                    "const": "実行前"
+                  },
+                  "実際の結果": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 0
+                  },
+                  "判定": {
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  "実施日": {
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  "実施者": {
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  "実施した環境": {
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  "証跡": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "名前",
+                        "パス"
+                      ],
+                      "properties": {
+                        "名前": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "パス": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "maxItems": 0
+                  },
+                  "保留の理由": {
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  "修正の提案": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "元の文",
+                        "直す案",
+                        "根拠",
+                        "承認"
+                      ],
+                      "properties": {
+                        "元の文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "直す案": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "根拠": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "承認": {
+                          "enum": [
+                            "未承認",
+                            "する",
+                            "しない"
+                          ]
+                        }
+                      }
+                    },
+                    "maxItems": 0
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "結果",
+                  "実際の結果",
+                  "判定",
+                  "実施日",
+                  "実施者",
+                  "実施した環境",
+                  "証跡",
+                  "保留の理由",
+                  "修正の提案"
+                ],
+                "properties": {
+                  "結果": {
+                    "enum": [
+                      "合格",
+                      "不合格"
+                    ]
+                  },
+                  "実際の結果": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "判定": {
+                    "type": "string",
+                    "pattern": "^[^\\n]+$"
+                  },
+                  "実施日": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "実施者": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "実施した環境": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "証跡": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "名前",
+                        "パス"
+                      ],
+                      "properties": {
+                        "名前": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "パス": {
+                          "type": "string",
+                          "pattern": "^(?!/)(?!.*\\.\\.).+$"
+                        }
+                      }
+                    }
+                  },
+                  "保留の理由": {
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  "修正の提案": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "元の文",
+                        "直す案",
+                        "根拠",
+                        "承認"
+                      ],
+                      "properties": {
+                        "元の文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "直す案": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "根拠": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "承認": {
+                          "enum": [
+                            "未承認",
+                            "する",
+                            "しない"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "結果",
+                  "実際の結果",
+                  "判定",
+                  "実施日",
+                  "実施者",
+                  "実施した環境",
+                  "証跡",
+                  "保留の理由",
+                  "修正の提案"
+                ],
+                "properties": {
+                  "結果": {
+                    "enum": [
+                      "保留"
+                    ]
+                  },
+                  "実際の結果": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    }
+                  },
+                  "判定": {
+                    "type": "string",
+                    "pattern": "^[^\\n]*$"
+                  },
+                  "実施日": {
+                    "type": "string",
+                    "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+                  },
+                  "実施者": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "実施した環境": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  },
+                  "証跡": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "名前",
+                        "パス"
+                      ],
+                      "properties": {
+                        "名前": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "パス": {
+                          "type": "string",
+                          "pattern": "^(?!/)(?!.*\\.\\.).+$"
+                        }
+                      }
+                    }
+                  },
+                  "保留の理由": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "修正の提案": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "元の文",
+                        "直す案",
+                        "根拠",
+                        "承認"
+                      ],
+                      "properties": {
+                        "元の文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "直す案": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "根拠": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "承認": {
+                          "enum": [
+                            "未承認",
+                            "する",
+                            "しない"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "シナリオの識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "節": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "今回の状態",
+        "網羅",
+        "トレーサビリティ",
+        "テスト技法の選定",
+        "仮に決めた点",
+        "足りない箇所",
+        "テストしない範囲",
+        "読んだ範囲",
+        "見出しの分け方",
+        "テストベースへの指摘"
+      ],
+      "properties": {
+        "今回の状態": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "回",
+            "前の回",
+            "調べた候補",
+            "消えた指摘",
+            "増えた指摘",
+            "残った指摘",
+            "この工程に影響のある指摘",
+            "仮に決めた点の件数",
+            "追加したテストケース",
+            "消したテストケース",
+            "中身が変わったテストケース",
+            "これまでに振った最大の番号",
+            "指摘の状態"
+          ],
+          "properties": {
+            "回": {
+              "enum": [
+                "1 回目",
+                "2 回目以降"
+              ]
+            },
+            "前の回": {
+              "type": "string",
+              "minLength": 1
+            },
+            "調べた候補": {
+              "enum": [
+                "依頼の文面で指定した",
+                "前の回の選択を引き継いだ",
+                "決まりを持つ候補のすべて",
+                "すべての候補",
+                "候補がない"
+              ]
+            },
+            "消えた指摘": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            },
+            "増えた指摘": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            },
+            "残った指摘": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            },
+            "この工程に影響のある指摘": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            },
+            "仮に決めた点の件数": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "前の回",
+                "今回"
+              ],
+              "properties": {
+                "前の回": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "今回": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "追加したテストケース": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TC-[0-9]+$"
+              }
+            },
+            "消したテストケース": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TC-[0-9]+$"
+              }
+            },
+            "中身が変わったテストケース": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ID",
+                  "作り直した列"
+                ],
+                "properties": {
+                  "ID": {
+                    "type": "string",
+                    "pattern": "^TC-[0-9]+$"
+                  },
+                  "作り直した列": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "前提条件",
+                        "準備",
+                        "手順",
+                        "期待結果"
+                      ]
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            "これまでに振った最大の番号": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "TC",
+                "仮"
+              ],
+              "properties": {
+                "TC": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "仮": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "指摘の状態": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "指紋",
+                  "状態",
+                  "番号"
+                ],
+                "properties": {
+                  "指紋": {
+                    "type": "string",
+                    "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                  },
+                  "状態": {
+                    "enum": [
+                      "新しく出た",
+                      "変わらない",
+                      "変わった",
+                      "なくなった"
+                    ]
+                  },
+                  "番号": {
+                    "type": "string",
+                    "pattern": "^指摘-[0-9]+$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "網羅": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "確かめるべきもの",
+              "種類",
+              "テストケース",
+              "網羅",
+              "確かめていない理由"
+            ],
+            "properties": {
+              "確かめるべきもの": {
+                "type": "string",
+                "minLength": 1
+              },
+              "種類": {
+                "enum": [
+                  "境界の値",
+                  "値のグループ(正しい値)",
+                  "値のグループ(誤った値)",
+                  "条件の組み合わせ",
+                  "状態の移り変わり",
+                  "値の組(2 つの因子)",
+                  "業務の流れ(主要業務)",
+                  "業務の流れ(例外業務)",
+                  "移るところ",
+                  "テスト観点",
+                  "工程の単位"
+                ]
+              },
+              "テストケース": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^TC-[0-9]+$"
+                }
+              },
+              "網羅": {
+                "enum": [
+                  "○",
+                  "×"
+                ]
+              },
+              "確かめていない理由": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$"
+              }
+            }
+          }
+        },
+        "トレーサビリティ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "開始行",
+              "終了行",
+              "原文",
+              "扱い",
+              "決まり",
+              "挙げた人",
+              "テストケース",
+              "期待結果の導き方か理由"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "開始行": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "終了行": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "原文": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$"
+              },
+              "扱い": {
+                "enum": [
+                  "見出し",
+                  "空の行",
+                  "決まりを挙げた",
+                  "決まりを含まない",
+                  "テストケースにしていない候補",
+                  "別の工程で扱う(単体)",
+                  "別の工程で扱う(結合)",
+                  "別の工程で扱う(総合)",
+                  "候補の外",
+                  "参照の見出しの決まり(候補の外)"
+                ]
+              },
+              "決まり": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "番号",
+                      "文",
+                      "識別"
+                    ],
+                    "properties": {
+                      "番号": {
+                        "type": "string",
+                        "pattern": "^決-[0-9]+$"
+                      },
+                      "文": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "識別": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{16}$"
+                      }
+                    }
+                  }
+                ]
+              },
+              "挙げた人": {
+                "enum": [
+                  "2 人",
+                  "1 人",
+                  ""
+                ]
+              },
+              "テストケース": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^TC-[0-9]+$"
+                }
+              },
+              "期待結果の導き方か理由": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$"
+              }
+            }
+          }
+        },
+        "テスト技法の選定": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "テスト条件",
+              "技法"
+            ],
+            "properties": {
+              "テスト条件": {
+                "type": "string",
+                "minLength": 1
+              },
+              "技法": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "境界値分析",
+                  "同値分割法",
+                  "デシジョンテーブルテスト",
+                  "状態遷移テスト",
+                  "直交表",
+                  "シナリオテスト"
+                ],
+                "properties": {
+                  "境界値分析": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "判定",
+                      "理由",
+                      "指摘"
+                    ],
+                    "properties": {
+                      "判定": {
+                        "enum": [
+                          "使った",
+                          "見送った",
+                          "使えなかった",
+                          "掛けない"
+                        ]
+                      },
+                      "理由": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "指摘": {
+                        "type": "string",
+                        "pattern": "^(指摘-[0-9]+)?$"
+                      }
+                    }
+                  },
+                  "同値分割法": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "判定",
+                      "理由",
+                      "指摘"
+                    ],
+                    "properties": {
+                      "判定": {
+                        "enum": [
+                          "使った",
+                          "見送った",
+                          "使えなかった",
+                          "掛けない"
+                        ]
+                      },
+                      "理由": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "指摘": {
+                        "type": "string",
+                        "pattern": "^(指摘-[0-9]+)?$"
+                      }
+                    }
+                  },
+                  "デシジョンテーブルテスト": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "判定",
+                      "理由",
+                      "指摘"
+                    ],
+                    "properties": {
+                      "判定": {
+                        "enum": [
+                          "使った",
+                          "見送った",
+                          "使えなかった",
+                          "掛けない"
+                        ]
+                      },
+                      "理由": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "指摘": {
+                        "type": "string",
+                        "pattern": "^(指摘-[0-9]+)?$"
+                      }
+                    }
+                  },
+                  "状態遷移テスト": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "判定",
+                      "理由",
+                      "指摘"
+                    ],
+                    "properties": {
+                      "判定": {
+                        "enum": [
+                          "使った",
+                          "見送った",
+                          "使えなかった",
+                          "掛けない"
+                        ]
+                      },
+                      "理由": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "指摘": {
+                        "type": "string",
+                        "pattern": "^(指摘-[0-9]+)?$"
+                      }
+                    }
+                  },
+                  "直交表": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "判定",
+                      "理由",
+                      "指摘"
+                    ],
+                    "properties": {
+                      "判定": {
+                        "enum": [
+                          "使った",
+                          "見送った",
+                          "使えなかった",
+                          "掛けない"
+                        ]
+                      },
+                      "理由": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "指摘": {
+                        "type": "string",
+                        "pattern": "^(指摘-[0-9]+)?$"
+                      }
+                    }
+                  },
+                  "シナリオテスト": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "判定",
+                      "理由",
+                      "指摘"
+                    ],
+                    "properties": {
+                      "判定": {
+                        "enum": [
+                          "使った",
+                          "見送った",
+                          "使えなかった",
+                          "掛けない"
+                        ]
+                      },
+                      "理由": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "指摘": {
+                        "type": "string",
+                        "pattern": "^(指摘-[0-9]+)?$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "仮に決めた点": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "番号",
+              "テストベースのどこが読めなかったか",
+              "仮に決めた中身",
+              "確かめる相手",
+              "指摘",
+              "識別"
+            ],
+            "properties": {
+              "番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "テストベースのどこが読めなかったか": {
+                "type": "string",
+                "minLength": 1
+              },
+              "仮に決めた中身": {
+                "type": "string",
+                "minLength": 1
+              },
+              "確かめる相手": {
+                "type": "string",
+                "minLength": 1
+              },
+              "指摘": {
+                "type": "string",
+                "pattern": "^(指摘-[0-9]+)?$"
+              },
+              "識別": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              }
+            }
+          }
+        },
+        "足りない箇所": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "種類",
+              "名前",
+              "テストベースのどこに書かれていなかったか",
+              "確かめる相手",
+              "指摘"
+            ],
+            "properties": {
+              "種類": {
+                "enum": [
+                  "観点表のマス",
+                  "工程の単位",
+                  "移るところ"
+                ]
+              },
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "テストベースのどこに書かれていなかったか": {
+                "type": "string",
+                "minLength": 1
+              },
+              "確かめる相手": {
+                "type": "string",
+                "minLength": 1
+              },
+              "指摘": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            }
+          }
+        },
+        "テストしない範囲": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "範囲の外と決めたもの",
+              "理由"
+            ],
+            "properties": {
+              "範囲の外と決めたもの": {
+                "type": "string",
+                "minLength": 1
+              },
+              "理由": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "minItems": 5
+        },
+        "読んだ範囲": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ファイル",
+            "候補"
+          ],
+          "properties": {
+            "ファイル": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "テストベースのファイル",
+                  "行の数",
+                  "読んだ行の範囲"
+                ],
+                "properties": {
+                  "テストベースのファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行の数": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "読んだ行の範囲": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]*$"
+                  }
+                }
+              }
+            },
+            "候補": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "番号",
+                  "名前",
+                  "出典",
+                  "中身の濃さ",
+                  "扱い",
+                  "識別"
+                ],
+                "properties": {
+                  "番号": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "名前": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "出典": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "ファイル",
+                        "見出し",
+                        "行の範囲"
+                      ],
+                      "properties": {
+                        "ファイル": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "見出し": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "行の範囲": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "minItems": 1
+                  },
+                  "中身の濃さ": {
+                    "enum": [
+                      "決まりまで書かれている",
+                      "一部だけ",
+                      "名前だけ"
+                    ]
+                  },
+                  "扱い": {
+                    "enum": [
+                      "テストケースにした",
+                      "読んだが、テストケースにしていない"
+                    ]
+                  },
+                  "識別": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{16}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "見出しの分け方": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "見出し",
+              "決め手になった文",
+              "分け方",
+              "指摘"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "見出し": {
+                "type": "string",
+                "minLength": 1
+              },
+              "決め手になった文": {
+                "type": "string",
+                "minLength": 1
+              },
+              "分け方": {
+                "enum": [
+                  "範囲",
+                  "参照"
+                ]
+              },
+              "指摘": {
+                "type": "string",
+                "pattern": "^(指摘-[0-9]+)?$"
+              }
+            }
+          }
+        },
+        "テストベースへの指摘": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "番号",
+              "種類",
+              "場所",
+              "ファイル",
+              "行",
+              "問題",
+              "直し方の案",
+              "確かめる相手",
+              "影響",
+              "識別",
+              "引用",
+              "指紋"
+            ],
+            "properties": {
+              "番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "種類": {
+                "enum": [
+                  "欠落",
+                  "矛盾",
+                  "曖昧"
+                ]
+              },
+              "場所": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "問題": {
+                "type": "string",
+                "pattern": "。$"
+              },
+              "直し方の案": {
+                "type": "string",
+                "pattern": "。$"
+              },
+              "確かめる相手": {
+                "type": "string",
+                "minLength": 1
+              },
+              "影響": {
+                "type": "string",
+                "pattern": "。$"
+              },
+              "識別": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              },
+              "引用": {
+                "type": "string",
+                "minLength": 1
+              },
+              "指紋": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fileQuote/v1"
+                ],
+                "properties": {
+                  "fileQuote/v1": {
+                    "type": "string",
+                    "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
