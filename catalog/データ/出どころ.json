@@ -4,6 +4,8 @@
     {"name":"自作","mark":null,"look":null,"line":"payload の配布フォルダのスキルか規約"},
     {"name":"本体","mark":"公式","look":"mark-official","line":"公式の機能。Claude Code に最初から入っている"},
     {"name":"公式","mark":"公式","look":"mark-official","line":"公式のプラグイン"},
-    {"name":"外部製","mark":"外部製","look":"mark-external","line":"他の人が公開しているスキル。取得元、版、ライセンスを物.json に記録する"}
+    {"name":"外部製","mark":"外部製","look":"mark-external","line":"他の人が公開しているスキル。取得元、版、ライセンスを物.json に記録する"},
+    {"name":"未作成","mark":"未作成","look":"mark-planned","line":"これから作るスキル。作ったら、出どころを「自作」に直す"},
+    {"name":"配布前","mark":"配布前","look":"mark-planned","line":"作ってあるが、まだ payload の配布フォルダに置いていないスキル。置いたら、出どころを「自作」に直す"}
   ]
 }

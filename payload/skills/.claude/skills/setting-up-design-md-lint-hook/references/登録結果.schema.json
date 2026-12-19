@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["変更", "パス"],
+  "properties": {
+    "変更": { "type": "boolean" },
+    "パス": { "type": "string", "minLength": 1 }
+  }
+}

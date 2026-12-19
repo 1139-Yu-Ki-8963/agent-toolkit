@@ -30,6 +30,10 @@
     {"id":"setting-up-e2e-test-harness","kind":"スキル","src":"自作","ja":"E2E テストを実行する仕組みを作る","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る"]},
     {"id":"setting-up-test-case-provisional-values","kind":"スキル","src":"自作","ja":"テストケースの仮に決めた点を使う人と決める","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
     {"id":"setting-up-e2e-test-data","kind":"スキル","src":"自作","ja":"E2E テストのテストデータを計画する","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
-    {"id":"automating-e2e-test-execution","kind":"スキル","src":"自作","ja":"E2E テストを全行流す","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["実装","流す","直す","記録"]}
+    {"id":"automating-e2e-test-execution","kind":"スキル","src":"自作","ja":"E2E テストを全行流す","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["実装","流す","直す","記録"]},
+    {"id":"setting-up-design-md-lint-hook","kind":"スキル","src":"自作","ja":"DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する","desc":"DESIGN.md を持つプロジェクトに、HTML と CSS に合う lint を入れ、DESIGN.md の規則を lint の規則に写し、Claude Code の PostToolUse hook に登録して、ファイルを変えた直後に違反を止める。","allPhases":false,"phases":["製造"],"cat":"UI","views":["作る"]},
+    {"id":"checking-ui-accessibility-with-axe-core","kind":"スキル","src":"未作成","ja":"表示した画面を axe-core で検査する","desc":"ブラウザで表示した画面に axe-core を実行し、WCAG(世界基準のアクセシビリティの規格)の観点で、違反の一覧を出す。","note":"名前は、作るときに決める","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","レビュー"]},
+    {"id":"checking-ui-visual-changes","kind":"スキル","src":"未作成","ja":"VRT(前回の画面の写真と今の画面の写真を比べる検査)で、見た目の差を検査する","desc":"前回の画面の写真と今の画面の写真を比べ、見た目の変化を見つける。","note":"名前は、作るときに決める","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","レビュー"]},
+    {"id":"writing-back-ui-review-findings","kind":"スキル","src":"未作成","ja":"繰り返し出た指摘を DESIGN.md と検査の規則に書き戻す","desc":"自動レビューで繰り返し出た指摘を、DESIGN.md と検査の規則に反映する。","note":"名前は、作るときに決める","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["直す"]}
   ]
 }

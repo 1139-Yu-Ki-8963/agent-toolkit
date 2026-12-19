@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// 目的: plan-lint.mjs が、種類から入れる lint とパッケージを決め、すでにあるパッケージと対応外を分けることを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: scripts/plan-lint.mjs
+// 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す。終了コード 3 のテストだけが作る)
+// 終了コード: 0 は全件合格、1 は不合格あり
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { plan, TABLE } from '../plan-lint.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const table = TABLE;
+const det = (kinds, extra = {}) => ({ 種類: kinds.map((名前) => ({ 名前, 件数: 1 })), 対応外: [], すでにあるパッケージ: {}, tailwind: { 版: 'なし', entryのCSS: null }, ...extra });
+
+test('scss は stylelint と postcss-scss を入れる', () => {
+  const p = plan(det(['scss']), table);
+  assert.deepEqual(p.ツール.map((t) => t.名前), ['stylelint']);
+  assert.deepEqual(p.入れるパッケージ.map((x) => x.名前), ['postcss-scss', 'stylelint']);
+});
+
+test('html は stylelint と htmlhint と postcss-html を入れる', () => {
+  const p = plan(det(['html']), table);
+  assert.deepEqual(p.ツール.map((t) => t.名前), ['stylelint', 'htmlhint']);
+  assert.ok(p.入れるパッケージ.some((x) => x.名前 === 'postcss-html'));
+});
+
+test('すでにあるパッケージは入れず、すでにあるパッケージに出す', () => {
+  const p = plan(det(['css'], { すでにあるパッケージ: { stylelint: '^16.0.0' } }), table);
+  assert.deepEqual(p.入れるパッケージ, []);
+  assert.equal(p.すでにあるパッケージ[0].版の指定, '^16.0.0');
+  assert.equal(p.すでにあるパッケージ[0].確かめた版, '18.2.0');
+});
+
+test('対応外の種類には lint を入れない', () => {
+  const p = plan(det(['jsx-tsx'], { 対応外: [{ 種類: 'jsx-tsx', 理由: 'x' }] }), table);
+  assert.deepEqual(p.ツール, []);
+  assert.deepEqual(p.入れるパッケージ, []);
+  assert.equal(p.対応外.length, 1);
+});
+
+test('Tailwind v4 の TSX は eslint 一式を入れ、tailwindcss は入れない', () => {
+  const p = plan(det(['jsx-tsx'], { tailwind: { 版: '4', entryのCSS: 'a.css' } }), table);
+  assert.deepEqual(p.入れるパッケージ.map((x) => x.名前), ['eslint', 'eslint-plugin-better-tailwindcss', 'typescript-eslint']);
+});
+
+test('lint を入れられる種類が 0 件のとき、終了コード 3 で理由を標準エラーに出す', { skip: AJV_SKIP }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'pl-'));
+  try {
+    const f = path.join(d, 'd.json');
+    fs.writeFileSync(f, JSON.stringify(det(['jsx-tsx'], { プロジェクト: '/sample', 'DESIGN.md': true, 対応外: [{ 種類: 'jsx-tsx', 理由: 'Tailwind v4 を使わない' }] })));
+    const r = spawnSync(process.execPath, [path.join(HERE, '..', 'plan-lint.mjs'), f], { encoding: 'utf8' });
+    assert.equal(r.status, 3);
+    assert.match(r.stderr, /^理由: /);
+    assert.match(r.stderr, /ユーザーが次にすること: /);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

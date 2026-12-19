@@ -108,7 +108,7 @@
     },
     {
       "name": "画面を DESIGN.md で照合して直す",
-      "line": "画面の見た目の現状調査結果とルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、画面を照合して頼んだ指摘だけを直す。",
+      "line": "画面の見た目の現状調査結果とルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の規則を lint の規則に写して Claude Code の hook に登録し、画面を照合して頼んだ指摘だけを直す。",
       "target": "UI",
       "folder": "skills",
       "flow": [
@@ -116,8 +116,21 @@
         "reporting-measured-screen-appearance",
         "generating-design-decision-record",
         "generating-design-md-and-system-html",
+        "setting-up-design-md-lint-hook",
         "checking-ui-against-design-md",
         "fixing-ui-against-design-md"
+      ],
+      "rules": []
+    },
+    {
+      "name": "表示した画面を検査して、指摘を書き戻す",
+      "line": "ブラウザで表示した画面を、axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と今の画面の写真を比べる VRT で見た目の差を見つけ、繰り返し出た指摘を DESIGN.md と検査の規則に書き戻す。3 本とも、まだ作っていない。",
+      "target": "UI",
+      "folder": "skills",
+      "flow": [
+        "checking-ui-accessibility-with-axe-core",
+        "checking-ui-visual-changes",
+        "writing-back-ui-review-findings"
       ],
       "rules": []
     },

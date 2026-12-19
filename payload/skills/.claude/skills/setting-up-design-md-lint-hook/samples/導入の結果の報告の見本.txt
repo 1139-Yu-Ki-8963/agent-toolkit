@@ -1,0 +1,12 @@
+DESIGN.md の値を lint に写し、PostToolUse hook に登録しました。
+写した規則: 1 件
+- Colors-01 → color
+写せなかった規則: 1 件
+- Layout-01(確かめる場所が「画面」で、コードでは確かめられない)
+トークンの値から写した対象: colors、rounded、spacing、fontSize
+使う lint: stylelint(css)
+対応外の種類: なし
+入れたパッケージ: stylelint@18.2.0
+すでにあったパッケージ(確かめた版と違う可能性がある): なし
+.claude/settings.json: 登録を追加した
+hook の確かめ: 2 件中 2 件が期待の終了コード

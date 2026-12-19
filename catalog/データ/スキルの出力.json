@@ -92,6 +92,18 @@
         "デザインシステム.html"
       ]
     ],
+    "setting-up-design-md-lint-hook": [
+      [
+        "フォルダ",
+        ".design-md-lint/",
+        "lint の設定と、ファイルを変えた直後に走る検査のスクリプト"
+      ],
+      [
+        "ファイル",
+        ".claude/settings.json",
+        "検査のスクリプトを呼ぶ PostToolUse hook の登録"
+      ]
+    ],
     "checking-ui-against-design-md": [
       [
         "ファイル",

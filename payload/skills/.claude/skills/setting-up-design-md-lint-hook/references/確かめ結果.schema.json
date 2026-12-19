@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["確かめた", "飛ばした"],
+  "properties": {
+    "確かめた": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ファイル", "期待", "結果", "合否"],
+        "properties": {
+          "ファイル": { "type": "string", "minLength": 1 },
+          "期待": { "type": "integer" },
+          "結果": { "type": ["integer", "null"] },
+          "合否": { "enum": ["合格", "不合格"] }
+        }
+      }
+    },
+    "飛ばした": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  }
+}

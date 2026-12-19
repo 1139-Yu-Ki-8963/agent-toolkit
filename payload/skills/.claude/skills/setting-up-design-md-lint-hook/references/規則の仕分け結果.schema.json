@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["規則"],
+  "properties": {
+    "規則": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["規則の番号", "ファイル", "行", "引用", "答え", "写し先", "根拠"],
+        "properties": {
+          "規則の番号": { "type": "string", "pattern": "^[A-Za-z]+-[0-9]{2,}$" },
+          "ファイル": { "type": "string", "minLength": 1 },
+          "行": { "type": "integer", "minimum": 1 },
+          "引用": { "type": "string", "minLength": 1 },
+          "答え": { "enum": ["はい", "いいえ", "決まらない"] },
+          "写し先": { "enum": ["color", "radius", "spacing", "font-size", "inline-style", "なし"] },
+          "根拠": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

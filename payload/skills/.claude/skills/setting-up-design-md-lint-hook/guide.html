@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DESIGN.md の lint と PostToolUse hook の導入の案内</title>
+<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+  --sv-bg: #F3F4F6;
+  --sv-surface: #FFFFFF;
+  --sv-bar: #F9FAFB;
+  --sv-fg: #1F2937;
+  --sv-sub: #4B5563;
+  --sv-none: #6B7280;
+  --sv-line: #D1D5DB;
+  --sv-th: #F3F4F6;
+  --sv-accent: #1D4ED8;
+  --sv-chat-bg: #111315;
+  --sv-bubble: #1E2126;
+  --sv-bubble-fg: #E8EAED;
+  --sv-bubble-line: #3A3F47;
+  --sv-bubble-th: #262A30;
+  --sv-secret-bg: #FEF3C7;
+  --sv-secret-fg: #78350F;
+}
+.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
+.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
+.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
+.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-note { margin-left: auto; }
+.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+.sv-note + .sv-toggle { margin-left: 8px; }
+.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
+.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
+.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
+.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-pane[hidden] { display: none; }
+.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
+.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
+.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
+.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
+.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
+.sv-doc p { margin: 8px 0; }
+.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
+.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
+.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
+.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-code code { background: none; padding: 0; }
+.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
+.sv-front { margin: 0 0 16px; }
+.sv-front th { width: 140px; }
+.sv-jtable table { font-size: 12.5px; }
+.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
+.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
+.sv-count { color: var(--sv-sub); font-size: 12px; }
+.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-kv .sv-k { min-width: 120px; flex: none; }
+.sv-v { word-break: break-word; }
+.sv-none { color: var(--sv-none); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
+.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
+.sv-node { display: flex; align-items: center; gap: 8px; }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
+.sv-dir { color: var(--sv-accent); font-weight: 700; }
+.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
+.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-line { display: flex; white-space: pre; }
+.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
+.sv-lt { padding-right: 16px; }
+.sv-k-chat { background: var(--sv-chat-bg); }
+.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
+.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
+.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
+.sv-bubble th { background: var(--sv-bubble-th); }
+.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
+.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
+.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+</style></head><body>
+<nav id="toc"><h1>DESIGN.md の lint と PostToolUse hook の導入</h1><p><code>setting-up-design-md-lint-hook</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
+<main>
+<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
+<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</section>
+<section id="s1" class="sec"><h2>skill出力の見本</h2>
+<p class="lead">このスキルが書く最終出力の見本は 3 個ある(Markdown 1、JSON 1、テキスト 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
+<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">Markdown</span><code>DESIGN.md</code><span class="meta">37 行</span></button><button type="button" class="smp" data-i="1"><span class="kind">JSON</span><code>値.json</code><span class="meta">36 行</span></button><button type="button" class="smp" data-i="2"><span class="kind">テキスト</span><code>報告.txt</code><span class="meta">12 行</span></button></div>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"DESIGN.md","html":false,"kind":"md","text":"---\nversion: alpha\nname: 見本の店\ndescription: 架空の店の画面\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  sm: 8px\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の店 のデザインの決まり\n\n## Colors\n\n### Colors-01: 文字の色は colors.text とする\n- 出典: 既存の DESIGN.md\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: color: #1A1A1C\n- 違反の例: color: #999999\n\n## Layout\n\n### Layout-01: 画面の余白は、見た目の写真で確かめる\n- 出典: 既存の DESIGN.md\n- 重さ: できれば直す\n- 確かめる場所: 画面\n- 合格の例: 余白が 16px\n- 違反の例: 余白が 3px\n"},{"rel":"値.json","html":false,"kind":"json","text":"{\n  \"トークン\": {\n    \"colors\": {\n      \"primary\": \"#0017C1\",\n      \"text\": \"#1A1A1C\"\n    },\n    \"rounded\": {\n      \"sm\": \"4px\"\n    },\n    \"spacing\": {\n      \"sm\": \"8px\",\n      \"md\": \"16px\"\n    },\n    \"fontSize\": {\n      \"body-md\": \"16px\"\n    }\n  },\n  \"規則\": [\n    {\n      \"番号\": \"Colors-01\",\n      \"見出し\": \"### Colors-01: 文字の色は colors.text とする\",\n      \"行\": 23,\n      \"重さ\": \"直す\",\n      \"確かめる場所\": \"コード\",\n      \"候補\": true\n    },\n    {\n      \"番号\": \"Layout-01\",\n      \"見出し\": \"### Layout-01: 画面の余白は、見た目の写真で確かめる\",\n      \"行\": 32,\n      \"重さ\": \"できれば直す\",\n      \"確かめる場所\": \"画面\",\n      \"候補\": false\n    }\n  ]\n}\n"},{"rel":"報告.txt","html":false,"text":"DESIGN.md の値を lint に写し、PostToolUse hook に登録しました。\n写した規則: 1 件\n- Colors-01 → color\n写せなかった規則: 1 件\n- Layout-01(確かめる場所が「画面」で、コードでは確かめられない)\nトークンの値から写した対象: colors、rounded、spacing、fontSize\n使う lint: stylelint(css)\n対応外の種類: なし\n入れたパッケージ: stylelint@18.2.0\nすでにあったパッケージ(確かめた版と違う可能性がある): なし\n.claude/settings.json: 登録を追加した\nhook の確かめ: 2 件中 2 件が期待の終了コード\n"}]</script>
+</section>
+<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
+<div class="card"><h3><code>scripts/check-links.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが実行する)</dd><dt>読むもの</dt><dd>引数の 2 ファイルと、つながりの一覧が指す基準フォルダの下のファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/check-mapping-result.mjs</code></h3><dl><dt>何をするか</dt><dd>AI が書いた規則の仕分けの JSON を、形のファイルとつながりの一覧(共通の確かめのスクリプト)で確かめ、候補の規則のすべてが 1 回ずつあることと、答えと写し先が食い違わないことを確かめる</dd><dt>使う step</dt><dd>3-2</dd><dt>読むもの</dt><dd>引数の 2 つの JSON、references/規則の仕分け結果.schema.json、references/規則の仕分け結果.つながり.json、プロジェクトの DESIGN.md</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/check-shape.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが実行する)</dd><dt>読むもの</dt><dd>引数の 2 ファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/detect-project-kinds.mjs</code></h3><dl><dt>何をするか</dt><dd>対象プロジェクトの拡張子と package.json から、画面のファイルの種類(css、scss、html、jsx-tsx)の件数と、Tailwind の版と entry の CSS と、すでに入っているパッケージの版を決める</dd><dt>使う step</dt><dd>2-4</dd><dt>読むもの</dt><dd>プロジェクトの下のファイル(node_modules、.git、dist、build、.next、out、coverage、.design-md-lint、.claude を除く)、package.json、DESIGN.md の有無</dd><dt>書くもの</dt><dd>なし(標準出力に 1 行の JSON。中止のときは標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)</dd></dl></div>
+<div class="card"><h3><code>scripts/extract-design-tokens.mjs</code></h3><dl><dt>何をするか</dt><dd>DESIGN.md の front matter の値(colors、rounded、spacing、typography の fontSize)と、本文の規則の塊(番号、見出しの行、重さ、確かめる場所)を JSON にし、確かめる場所に「コード」を持つ規則を候補に仕分ける</dd><dt>使う step</dt><dd>3-1</dd><dt>読むもの</dt><dd>引数の DESIGN.md</dd><dt>書くもの</dt><dd>なし(標準出力に 1 行の JSON。中止のときは標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)</dd></dl></div>
+<div class="card"><h3><code>scripts/generate-lint-config.mjs</code></h3><dl><dt>何をするか</dt><dd>DESIGN.md の値と、plan-lint.mjs の結果と、規則の仕分けの結果から、プロジェクトの .design-md-lint/ に、lint の設定と、hook が呼ぶ検査のスクリプトを書く。既にある lint の設定は、そのまま残す</dd><dt>使う step</dt><dd>4-3</dd><dt>読むもの</dt><dd>引数の 3 つの JSON、references/ の形のファイル(値、lintの計画、規則の仕分け結果、runner、書いた設定)、assets/check-file.template.mjs</dd><dt>書くもの</dt><dd>&lt;プロジェクトのフォルダ&gt;/.design-md-lint/ の下の stylelint.config.mjs、htmlhint.json、eslint.config.mjs、runner.json、check-file.mjs(使う lint の分だけ)。書く中身が同じファイルは書かない。標準出力に 1 行の JSON(書いたファイルと変更なしのファイル)</dd></dl></div>
+<div class="card"><h3><code>scripts/guard-shape.mjs</code></h3><dl><dt>何をするか</dt><dd>このスキルが書く JSON と読む JSON を、references/&lt;名前&gt;.schema.json の形のファイルで確かめる部品。書いた直後と読む直前に、各スクリプトが呼ぶ</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>references/&lt;形の名前&gt;.schema.json、.tools の Ajv(load-ajv.mjs が読む)</dd><dt>書くもの</dt><dd>なし(外れのときだけ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/load-ajv.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>&lt;このファイルの親の親&gt;/.tools/node_modules(環境変数があるときはそのフォルダの node_modules)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/make-report.mjs</code></h3><dl><dt>何をするか</dt><dd>値と、plan-lint.mjs の結果と、規則の仕分けと、settings.json の登録の結果と、hook の確かめの結果から、チャットに出す報告の文を作る</dd><dt>使う step</dt><dd>5-2</dd><dt>読むもの</dt><dd>引数の JSON、references/ の形のファイル(値、lintの計画、規則の仕分け結果、登録結果、確かめ結果)</dd><dt>書くもの</dt><dd>なし(標準出力に報告の文)</dd></dl></div>
+<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>見本を作るコマンド。架空の DESIGN.md を持つ架空のプロジェクトに、値の JSON と lint の設定と settings.json と報告の文の見本を書く</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>なし(架空の値を、このスクリプトの中に持つ)</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/ の下の DESIGN.md、値.json、.design-md-lint/ の設定、.claude/settings.json、報告.txt。日時と乱数は持たない</dd></dl></div>
+<div class="card"><h3><code>scripts/plan-lint.mjs</code></h3><dl><dt>何をするか</dt><dd>detect-project-kinds.mjs の結果と、このスクリプトが持つ lint の対応表から、入れる lint のツールとパッケージと版を決め、対応表にない種類を対応外に出す</dd><dt>使う step</dt><dd>2-5</dd><dt>読むもの</dt><dd>引数の JSON のファイル、references/検出結果.schema.json、references/lintの計画.schema.json</dd><dt>書くもの</dt><dd>なし(標準出力に 1 行の JSON。引数の誤りは標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)</dd></dl></div>
+<div class="card"><h3><code>scripts/register-hook.mjs</code></h3><dl><dt>何をするか</dt><dd>プロジェクトの .claude/settings.json の hooks.PostToolUse に、.design-md-lint/check-file.mjs を呼ぶ登録を追加する。同じ登録が既にあるときは書かない</dd><dt>使う step</dt><dd>4-4</dd><dt>読むもの</dt><dd>引数の settings.json(あるときだけ)、references/登録結果.schema.json</dd><dt>書くもの</dt><dd>引数の settings.json(登録がないときだけ。ほかの設定と、ほかの hook は、そのまま残す)。標準出力に 1 行の JSON({&quot;変更&quot;: true か false, &quot;パス&quot;: ...})</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/ajv-skip.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>load-ajv.mjs が読む .tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダ)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-links.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-mapping-result.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-mapping-result.mjs が、規則の仕分けの JSON の形と、候補の抜けと、答えと写し先の食い違いを確かめることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/check-mapping-result.mjs、.tools の Ajv(ないときは形とつながりの確かめを飛ばす)</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-shape.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/detect-project-kinds.test.mjs</code></h3><dl><dt>何をするか</dt><dd>detect-project-kinds.mjs が、拡張子と package.json から種類と Tailwind の版を決めることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/detect-project-kinds.mjs</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/extract-design-tokens.test.mjs</code></h3><dl><dt>何をするか</dt><dd>extract-design-tokens.mjs が、front matter の値と規則の塊と候補の仕分けを読むことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/extract-design-tokens.mjs</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/generate-lint-config.test.mjs</code></h3><dl><dt>何をするか</dt><dd>generate-lint-config.mjs が、値から lint の設定と検査のスクリプトを書き、同じ中身のファイルを書き直さないことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/generate-lint-config.mjs</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/guard-shape.test.mjs</code></h3><dl><dt>何をするか</dt><dd>guard-shape.mjs が、形に合う JSON で空の配列を、外れた JSON と読めない形のファイルで外れの行を返し、guardOrExit が外れで終了コード 1 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/guard-shape.mjs、references/ の形のファイル、.tools の Ajv(ないときはテストを飛ばす)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/load-ajv.test.mjs</code></h3><dl><dt>何をするか</dt><dd>load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/make-report.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-report.mjs が、写した規則と写せなかった規則と登録と確かめの件数を持つ報告を作ることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/make-report.mjs</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、同じ中身の見本を毎回書くことと、見本の設定が lint の形になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/make-sample.mjs</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/plan-lint.test.mjs</code></h3><dl><dt>何をするか</dt><dd>plan-lint.mjs が、種類から入れる lint とパッケージを決め、すでにあるパッケージと対応外を分けることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/plan-lint.mjs</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す。終了コード 3 のテストだけが作る)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/register-hook.test.mjs</code></h3><dl><dt>何をするか</dt><dd>register-hook.mjs が、登録を追加し、同じ登録が既にあるときは書かず、ほかの設定を残すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/register-hook.mjs</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/verify-hook.test.mjs</code></h3><dl><dt>何をするか</dt><dd>verify-hook.mjs が、偽の lint で違反の見本を終了コード 2、合格の見本を 0 と確かめ、見本を消すことを確かめる。実物の lint がある環境変数を渡したときは、実物でも確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>scripts/verify-hook.mjs、assets/check-file.template.mjs、環境変数 DESIGN_MD_LINT_NODE_MODULES(実物の lint を入れた node_modules のパス。なければ実物のテストを飛ばす)</dd><dt>書くもの</dt><dd>$TMPDIR の下の一時フォルダ(終わりに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/verify-hook.mjs</code></h3><dl><dt>何をするか</dt><dd>書いた hook の検査のスクリプトに、違反の見本と合格の見本のファイルを合成した PostToolUse の JSON で渡し、違反が終了コード 2、合格が終了コード 0 になるかを確かめる。見本のファイルは終わりに消す</dd><dt>使う step</dt><dd>5-1</dd><dt>読むもの</dt><dd>&lt;プロジェクトのフォルダ&gt;/.design-md-lint/runner.json と check-file.mjs と lint の設定、プロジェクトの node_modules の lint、値の JSON、references/ の形のファイル(runner、値、確かめ結果)</dd><dt>書くもの</dt><dd>&lt;プロジェクトのフォルダ&gt;/.design-md-lint/samples/ の下の見本のファイル(終わりに、フォルダごと消す)。標準出力に 1 行の JSON({&quot;確かめた&quot;: [...], &quot;飛ばした&quot;: [...]})</dd></dl></div>
+</section>
+<section id="s3" class="sec"><h2>skillを使う前に</h2>
+<p class="lead">このスキルの目的: DESIGN.md が決めた色、角の丸み、余白、文字の大きさの値を、画面のファイルを変えた直後に、lint の規則で確かめられるようにし、違反を AI に返す。<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
+<h3>1. 入れるもの</h3>
+<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
+<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>前提</td><td>―</td></tr><tr><td>npm</td><td>前提</td><td>―</td></tr><tr><td>ajv</td><td>スキルごとのツール</td><td>8.20.0</td></tr><tr><td>ajv-formats</td><td>スキルごとのツール</td><td>3.0.1</td></tr><tr><td>ajv-keywords</td><td>スキルごとのツール</td><td>5.1.0</td></tr></table></div>
+<details><summary>OS ごとの入れ方を開く</summary><div class="scroll"><table class="t"><tr><th>OS</th><th>ツール</th><th>入れるコマンド</th></tr><tr><td>macOS</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>node</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>macOS</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>npm</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>すべての OS</td><td>ajv</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv@8.20.0</code></td></tr><tr><td>すべての OS</td><td>ajv-formats</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-formats@3.0.1</code></td></tr><tr><td>すべての OS</td><td>ajv-keywords</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-keywords@5.1.0</code></td></tr></table></div></details>
+<h3>2. 許すもの</h3>
+<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 5 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 5 行を開く</summary><pre class="copy">"Bash(node --version)",
+"Bash(npm --version)",
+"Bash(node -e \"const fs=require('fs'),p=process.argv[1]+'/node_modules/ajv/';process.exit(fs.existsSync(p+'dist/ajv.js')&amp;&amp;require(p+'package.json').version==='8.20.0'?0:1)\":*)",
+"Bash(node -e \"const fs=require('fs'),p=process.argv[1]+'/node_modules/ajv-formats/';process.exit(fs.existsSync(p+'dist/index.js')&amp;&amp;require(p+'package.json').version==='3.0.1'?0:1)\":*)",
+"Bash(node -e \"const fs=require('fs'),p=process.argv[1]+'/node_modules/ajv-keywords/';process.exit(fs.existsSync(p+'dist/index.js')&amp;&amp;require(p+'package.json').version==='5.1.0'?0:1)\":*)"</pre><p>なし</p></details>
+<h3>3. スキルが触るファイル</h3>
+<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
+<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>lint の設定と検査のスクリプトのフォルダ</td><td><code>&lt;プロジェクトのフォルダ&gt;/.design-md-lint/</code></td></tr><tr><td>書く</td><td>hook の登録</td><td><code>&lt;プロジェクトのフォルダ&gt;/.claude/settings.json</code></td></tr><tr><td>書く</td><td>入れた lint のパッケージの記録</td><td><code>&lt;プロジェクトのフォルダ&gt;/package.json</code></td></tr><tr><td>書く</td><td>入れた lint のパッケージの固定の記録</td><td><code>&lt;プロジェクトのフォルダ&gt;/package-lock.json</code></td></tr><tr><td>書く</td><td>入れた lint のパッケージの本体</td><td><code>&lt;プロジェクトのフォルダ&gt;/node_modules/</code></td></tr><tr><td>書く</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/setting-up-design-md-lint-hook-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>検出結果</td><td><code>&lt;一時フォルダのパス&gt;/検出結果.json</code></td></tr><tr><td>書いて消す</td><td>lint の計画</td><td><code>&lt;一時フォルダのパス&gt;/lintの計画.json</code></td></tr><tr><td>書いて消す</td><td>DESIGN.md の値と規則</td><td><code>&lt;一時フォルダのパス&gt;/値.json</code></td></tr><tr><td>書いて消す</td><td>規則の仕分け結果</td><td><code>&lt;一時フォルダのパス&gt;/規則の仕分け結果.json</code></td></tr><tr><td>書いて消す</td><td>書いた設定の一覧</td><td><code>&lt;一時フォルダのパス&gt;/書いた設定.json</code></td></tr><tr><td>書いて消す</td><td>登録結果</td><td><code>&lt;一時フォルダのパス&gt;/登録結果.json</code></td></tr><tr><td>書いて消す</td><td>hook の確かめ結果</td><td><code>&lt;一時フォルダのパス&gt;/確かめ結果.json</code></td></tr><tr><td>書いて消す</td><td>npm のキャッシュ</td><td><code>&lt;一時フォルダのパス&gt;/npm-cache/</code></td></tr><tr><td>書いて消す</td><td>hook の確かめの見本</td><td><code>&lt;プロジェクトのフォルダ&gt;/.design-md-lint/samples/</code></td></tr><tr><td>読むだけ</td><td>DESIGN.md</td><td>依頼で渡す</td></tr></table></div>
+<p>この表にないファイルとフォルダは、スキルは触らない。</p>
+<h3>4. 止まる所</h3>
+<p>スキルが止まって使う人を待つ所は 2 か所ある(中止 0、選択 2、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>1-2</td><td>選択</td><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>4-1</td><td>選択</td><td>書く操作を見せて、続けるかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
+</section>
+</main>
+<script>(function (g) {
+  'use strict';
+  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
+  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
+  var TOGGLE = { md: 1, json: 1, folder: 1 };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function detect(text) {
+    var t = String(text == null ? '' : text);
+    var s = t.trim();
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
+    }
+    if (/^.*(├──|└──)/m.test(t)) return 'folder';
+    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
+    return 'text';
+  }
+
+  // ---- md ----
+  function inline(raw) {
+    var s = esc(raw);
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim();
+    if (t.charAt(0) === '|') t = t.slice(1);
+    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
+    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
+
+  function mdToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    if (lines[0] && lines[0].trim() === '---') {
+      var j = 1;
+      while (j < lines.length && lines[j].trim() !== '---') j++;
+      if (j < lines.length) {
+        var rows = [];
+        for (var k = 1; k < j; k++) {
+          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
+          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
+        }
+        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
+        i = j + 1;
+      }
+    }
+    var para = [];
+    function flush() {
+      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
+    }
+    var stack = [];
+    function closeLists(to) {
+      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
+    }
+    for (; i < lines.length; i++) {
+      var line = lines[i];
+      var fence = /^\s*```/.exec(line);
+      if (fence) {
+        flush(); closeLists(0);
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
+      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush(); closeLists(0);
+        var head = splitRow(line);
+        var body = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
+        i--;
+        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+      if (li) {
+        flush();
+        var indent = li[1].replace(/\t/g, '    ').length;
+        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
+        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
+          out.push('</li></' + stack.pop().tag + '>');
+        }
+        if (stack.length && stack[stack.length - 1].indent === indent) {
+          out.push('</li><li>');
+        } else {
+          stack.push({ indent: indent, tag: tag });
+          out.push('<' + tag + '><li>');
+        }
+        out.push(inline(li[3]));
+        continue;
+      }
+      closeLists(0);
+      para.push(line.trim());
+    }
+    flush(); closeLists(0);
+    return out.join('');
+  }
+
+  // ---- json ----
+  function isScalar(v) { return v === null || typeof v !== 'object'; }
+  function cell(v) {
+    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
+    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
+    return esc(v);
+  }
+  function jsonValue(v, level) {
+    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
+    if (Array.isArray(v)) {
+      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
+        var cols = [];
+        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (v.every(isScalar)) {
+        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
+      }
+      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    }
+    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    return jsonObject(v, level);
+  }
+  function headCount(v) {
+    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
+  }
+  function jsonObject(o, level) {
+    var keys = Object.keys(o);
+    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
+    var html = '';
+    if (scalars.length) {
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
+        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    keys.forEach(function (k) {
+      if (isScalar(o[k])) return;
+      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
+    });
+    return html;
+  }
+  function jsonToHtml(text) {
+    var v;
+    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
+    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
+    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
+    return jsonObject(v, 1);
+  }
+
+  // ---- folder ----
+  function folderParse(text) {
+    var items = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var prefix = /^[│├└─\s ]*/.exec(line)[0];
+      var name = line.slice(prefix.length).trim();
+      if (!name) return;
+      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
+    });
+    return items;
+  }
+  function folderToHtml(text) {
+    var items = folderParse(text);
+    return '<ul class="sv-tree">' + items.map(function (it) {
+      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function folderCounts(text) {
+    var items = folderParse(text);
+    var d = items.filter(function (x) { return x.dir; }).length;
+    return { dirs: d, files: items.length - d };
+  }
+
+  // ---- text ----
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    return '<div class="sv-lines">' + lines.map(function (l, i) {
+      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function bar(kind, name, note, extra, toggle) {
+    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
+      '<span class="sv-fname">' + esc(name || '') + '</span>' +
+      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
+      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
+      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
+      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
+      '</div>';
+  }
+
+  function toHtml(data) {
+    data = data || {};
+    var text = data.text == null ? '' : String(data.text);
+    var kind = data.kind || detect(text);
+    if (!KIND_LABEL[kind]) kind = detect(text);
+    var extra = '';
+    var body;
+    if (kind === 'html') {
+      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
+    } else if (kind === 'chat') {
+      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
+    } else if (kind === 'text') {
+      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
+      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
+    } else {
+      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
+      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
+      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
+    }
+    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
+  }
+
+  function render(el, data) {
+    el.innerHTML = toHtml(data);
+    var root = el.querySelector('.sv-root');
+    if (!root) return;
+    var buttons = root.querySelectorAll('.sv-toggle button');
+    Array.prototype.forEach.call(buttons, function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-sv');
+        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
+          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
+        });
+      });
+    });
+  }
+
+  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+var D={"n":"setting-up-design-md-lint-hook","s":"DESIGN.md の lint と PostToolUse hook の導入","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"DESIGN.md を持つプロジェクトに、画面のファイルの種類(CSS、SCSS、HTML、Tailwind v4 の JSX と TSX)に合う lint を入れる。DESIGN.md の色、角の丸み、余白、文字の大きさの値と規則を、lint の規則とコード側の値の制限に写す。その lint を Claude Code の PostToolUse hook に登録する。ファイルを変えた直後の違反を、標準エラーで AI に返す。写せた規則と写せなかった規則を報告する。","t":"","k":[]},{"n":"目的","s":"DESIGN.md が決めた色、角の丸み、余白、文字の大きさの値を、画面のファイルを変えた直後に、lint の規則で確かめられるようにし、違反を AI に返す。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、「DESIGN.md に合わない値を、ファイルを変えた直後に lint で見つけたい」と頼まれたとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、DESIGN.md を作る依頼、画面を DESIGN.md と見比べる依頼、画面の違反を直す依頼、CI や git の hook に組み込む依頼。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"プロジェクトのフォルダ","s":"必須。ユーザーのチャット入力。依頼の文面にある、実在するフォルダの絶対パス","t":"","k":[]},{"n":"DESIGN.md","s":"必須。既存のファイル。\u003cプロジェクトのフォルダ>/DESIGN.md","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"lint の設定と検査のスクリプトのフォルダ","s":"フォルダ。\u003cプロジェクトのフォルダ>/.design-md-lint/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"hook の登録","s":"ファイル。\u003cプロジェクトのフォルダ>/.claude/settings.json","t":"","k":[]},{"n":"入れた lint のパッケージの記録","s":"ファイル。\u003cプロジェクトのフォルダ>/package.json","t":"","k":[]},{"n":"入れた lint のパッケージの固定の記録","s":"ファイル。\u003cプロジェクトのフォルダ>/package-lock.json","t":"","k":[]},{"n":"入れた lint のパッケージの本体","s":"フォルダ。\u003cプロジェクトのフォルダ>/node_modules/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"導入の結果の報告","s":"チャットへの表示(成果物の表示)。見出し行「DESIGN.md の値を lint に写し、PostToolUse hook に登録しました。」で始まる文","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]},{"n":"ツールのフォルダ","s":"フォルダ。\u003cツールのフォルダのパス>/(直下に .gitignore、package.json、package-lock.json、node_modules/)","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 前提ツールの準備","s":"step 1-1 から 1-3","t":"phase","k":[{"n":"step 1-1 前提ツールがあるかを探す","s":"","t":"","k":[]},{"n":"step 1-2 不足している前提ツールをインストールするかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 1-3 不足している前提ツールをインストールする","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定","s":"step 2-1 から 2-5","t":"phase","k":[{"n":"step 2-1 依頼を読み取る [AI]","s":"","t":"","k":[]},{"n":"step 2-2 依頼から読み取れなかった開始時の入力をユーザーに聞く","s":"","t":"","k":[]},{"n":"step 2-3 一時フォルダを作る","s":"","t":"","k":[]},{"n":"step 2-4 プロジェクトの画面のファイルの種類を調べる","s":"","t":"","k":[]},{"n":"step 2-5 入れる lint を決める","s":"","t":"","k":[]}]},{"n":"phase 3 DESIGN.md の値と規則の読み取りと仕分け","s":"step 3-1 から 3-2","t":"phase","k":[{"n":"step 3-1 DESIGN.md の値と規則を読む","s":"","t":"","k":[]},{"n":"step 3-2 規則の仕分けの結果を決める [AI]","s":"","t":"","k":[]}]},{"n":"phase 4 書く前の確認と、lint と hook の書き込み","s":"step 4-1 から 4-4","t":"phase","k":[{"n":"step 4-1 書く操作を見せて、続けるかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 4-2 lint のパッケージをプロジェクトに入れる","s":"","t":"","k":[]},{"n":"step 4-3 lint の設定と検査のスクリプトを書く","s":"","t":"","k":[]},{"n":"step 4-4 settings.json に hook を登録する","s":"","t":"","k":[]}]},{"n":"phase 5 hook の確かめと報告","s":"step 5-1 から 5-2","t":"phase","k":[{"n":"step 5-1 hook が違反の見本で止まるかを確かめる","s":"","t":"","k":[]},{"n":"step 5-2 導入の結果を報告し、一時フォルダを消す","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"DESIGN.mdの形.md","s":"規則の書き方。DESIGN.md の規則の塊の形(出典、重さ、確かめる場所、合格の例、違反の例)。step 3-1","t":"file","k":[]},{"n":"lintの計画.schema.json","s":"","t":"file","k":[]},{"n":"runner.schema.json","s":"","t":"file","k":[]},{"n":"値.schema.json","s":"","t":"file","k":[]},{"n":"書いた設定.schema.json","s":"","t":"file","k":[]},{"n":"検出結果.schema.json","s":"","t":"file","k":[]},{"n":"登録結果.schema.json","s":"","t":"file","k":[]},{"n":"確かめ結果.schema.json","s":"","t":"file","k":[]},{"n":"規則の仕分けの判断.md","s":"判断の問い。規則が lint の規則で違反を出せるかを決める 5 つの問いの基準と例。step 3-2 / 結果の形。規則の仕分けの JSON の欄と入力と出力の例。step 3-2","t":"file","k":[]},{"n":"規則の仕分け結果.schema.json","s":"","t":"file","k":[]},{"n":"規則の仕分け結果.つながり.json","s":"","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"check-links.mjs","s":"確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる。step なし(ほかのスクリプトが実行する)","t":"file","k":[{"n":"tests/check-links.test.mjs","s":"check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"check-mapping-result.mjs","s":"AI が書いた規則の仕分けの JSON を、形のファイルとつながりの一覧(共通の確かめのスクリプト)で確かめ、候補の規則のすべてが 1 回ずつあることと、答えと写し先が食い違わないことを確かめる。step 3-2","t":"file","k":[{"n":"tests/check-mapping-result.test.mjs","s":"check-mapping-result.mjs が、規則の仕分けの JSON の形と、候補の抜けと、答えと写し先の食い違いを確かめることを確かめる","t":"file","k":[]}]},{"n":"check-shape.mjs","s":"確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる。step なし(ほかのスクリプトが実行する)","t":"file","k":[{"n":"tests/check-shape.test.mjs","s":"check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"detect-project-kinds.mjs","s":"対象プロジェクトの拡張子と package.json から、画面のファイルの種類(css、scss、html、jsx-tsx)の件数と、Tailwind の版と entry の CSS と、すでに入っているパッケージの版を決める。step 2-4","t":"file","k":[{"n":"tests/detect-project-kinds.test.mjs","s":"detect-project-kinds.mjs が、拡張子と package.json から種類と Tailwind の版を決めることを確かめる","t":"file","k":[]}]},{"n":"extract-design-tokens.mjs","s":"DESIGN.md の front matter の値(colors、rounded、spacing、typography の fontSize)と、本文の規則の塊(番号、見出しの行、重さ、確かめる場所)を JSON にし、確かめる場所に「コード」を持つ規則を候補に仕分ける。step 3-1","t":"file","k":[{"n":"tests/extract-design-tokens.test.mjs","s":"extract-design-tokens.mjs が、front matter の値と規則の塊と候補の仕分けを読むことを確かめる","t":"file","k":[]}]},{"n":"generate-lint-config.mjs","s":"DESIGN.md の値と、plan-lint.mjs の結果と、規則の仕分けの結果から、プロジェクトの .design-md-lint/ に、lint の設定と、hook が呼ぶ検査のスクリプトを書く。既にある lint の設定は、そのまま残す。step 4-3","t":"file","k":[{"n":"tests/generate-lint-config.test.mjs","s":"generate-lint-config.mjs が、値から lint の設定と検査のスクリプトを書き、同じ中身のファイルを書き直さないことを確かめる","t":"file","k":[]}]},{"n":"guard-shape.mjs","s":"このスキルが書く JSON と読む JSON を、references/\u003c名前>.schema.json の形のファイルで確かめる部品。書いた直後と読む直前に、各スクリプトが呼ぶ。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/guard-shape.test.mjs","s":"guard-shape.mjs が、形に合う JSON で空の配列を、外れた JSON と読めない形のファイルで外れの行を返し、guardOrExit が外れで終了コード 1 になることを確かめる","t":"file","k":[]}]},{"n":"load-ajv.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/load-ajv.test.mjs","s":"load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる","t":"file","k":[]}]},{"n":"make-report.mjs","s":"値と、plan-lint.mjs の結果と、規則の仕分けと、settings.json の登録の結果と、hook の確かめの結果から、チャットに出す報告の文を作る。step 5-2","t":"file","k":[{"n":"tests/make-report.test.mjs","s":"make-report.mjs が、写した規則と写せなかった規則と登録と確かめの件数を持つ報告を作ることを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"見本を作るコマンド。架空の DESIGN.md を持つ架空のプロジェクトに、値の JSON と lint の設定と settings.json と報告の文の見本を書く。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、同じ中身の見本を毎回書くことと、見本の設定が lint の形になることを確かめる","t":"file","k":[]}]},{"n":"plan-lint.mjs","s":"detect-project-kinds.mjs の結果と、このスクリプトが持つ lint の対応表から、入れる lint のツールとパッケージと版を決め、対応表にない種類を対応外に出す。step 2-5","t":"file","k":[{"n":"tests/plan-lint.test.mjs","s":"plan-lint.mjs が、種類から入れる lint とパッケージを決め、すでにあるパッケージと対応外を分けることを確かめる","t":"file","k":[]}]},{"n":"register-hook.mjs","s":"プロジェクトの .claude/settings.json の hooks.PostToolUse に、.design-md-lint/check-file.mjs を呼ぶ登録を追加する。同じ登録が既にあるときは書かない。step 4-4","t":"file","k":[{"n":"tests/register-hook.test.mjs","s":"register-hook.mjs が、登録を追加し、同じ登録が既にあるときは書かず、ほかの設定を残すことを確かめる","t":"file","k":[]}]},{"n":"verify-hook.mjs","s":"書いた hook の検査のスクリプトに、違反の見本と合格の見本のファイルを合成した PostToolUse の JSON で渡し、違反が終了コード 2、合格が終了コード 0 になるかを確かめる。見本のファイルは終わりに消す。step 5-1","t":"file","k":[{"n":"tests/verify-hook.test.mjs","s":"verify-hook.mjs が、偽の lint で違反の見本を終了コード 2、合格の見本を 0 と確かめ、見本を消すことを確かめる。実物の lint がある環境変数を渡したときは、実物でも確かめる","t":"file","k":[]}]},{"n":"tests/ajv-skip.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品","t":"file","k":[]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/check-file.template.mjs","s":"","t":"file","k":[]},{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"samples/導入の結果の報告の見本.txt","s":"","t":"file","k":[]}]}]};
+var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+</script>
+</body></html>

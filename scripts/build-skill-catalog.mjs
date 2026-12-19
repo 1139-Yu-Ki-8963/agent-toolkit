@@ -197,8 +197,8 @@ const pageItems = [...T.items]
       ja: it.ja, desc: shortDesc(it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "")), note: it.note || "",
       allPhases: it.allPhases === true, phases: it.phases || [], cat: it.cat || "", views: it.views || [],
       url: it.src === "外部製" ? it.url : "", licUrl: it.src === "外部製" ? it.licenseUrl : "", author: it.src === "外部製" ? it.author : "", licOk: it.src === "外部製" ? `${it.license}。${it.licenseChecked} に確認` : "",
-      locLabel: it.src === "自作" ? "場所" : it.src === "外部製" ? "取得元" : "入れ方",
-      loc: it.src === "自作" ? (mine ? mine.loc : "") : it.src === "本体" ? "最初から入っている" : it.src === "外部製" ? `${it.url}(版 ${it.ver}、ライセンス ${it.license}、${it.licenseChecked} に確認済み)` : `/plugin install ${it.id}@claude-plugins-official`,
+      locLabel: it.src === "自作" || it.src === "未作成" || it.src === "配布前" ? "場所" : it.src === "外部製" ? "取得元" : "入れ方",
+      loc: it.src === "自作" ? (mine ? mine.loc : "") : it.src === "未作成" ? "まだ作っていない" : it.src === "配布前" ? "まだ配布フォルダに置いていない" : it.src === "本体" ? "最初から入っている" : it.src === "外部製" ? `${it.url}(版 ${it.ver}、ライセンス ${it.license}、${it.licenseChecked} に確認済み)` : `/plugin install ${it.id}@claude-plugins-official`,
     };
   });
 const work = { items: pageItems, phases: T.phases, cats: T.cats.map((c) => c.name), views: T.views };
@@ -420,13 +420,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",s
 .mono{font-family:"JetBrains Mono",monospace}
 a{color:var(--ac)}
 [hidden]{display:none!important}
-:root{--builtin-bg:#FCE7D2;--builtin-fg:#7A3410;--official-bg:#DCE6F4;--official-fg:#163A69;--external-bg:#DDF0E6;--external-fg:#1B5A3C}
+:root{--builtin-bg:#FCE7D2;--builtin-fg:#7A3410;--official-bg:#DCE6F4;--official-fg:#163A69;--external-bg:#DDF0E6;--external-fg:#1B5A3C;--planned-bg:#F1E4F7;--planned-fg:#5B2A72}
 .kt,.mk{display:inline-block;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
 .kind-rule{background:#1B2A41;color:#FFFFFF}
 .kind-skill{border-color:#1B2A41;color:#1B2A41}
 .mark-builtin{background:var(--builtin-bg);color:var(--builtin-fg)}
 .mark-official{background:var(--official-bg);color:var(--official-fg)}
 .mark-external{background:var(--external-bg);color:var(--external-fg)}
+.mark-planned{background:var(--planned-bg);color:var(--planned-fg)}
 .entry{display:flex;flex-wrap:wrap;gap:8px}
 .sw{min-height:44px;padding:0 20px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
 .sw[aria-pressed="true"]{background:#1F2937;border-color:#1F2937;color:#FFFFFF}

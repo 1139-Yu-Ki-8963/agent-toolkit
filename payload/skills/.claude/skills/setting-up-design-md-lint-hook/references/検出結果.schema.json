@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["プロジェクト", "DESIGN.md", "種類", "tailwind", "対応外", "すでにあるパッケージ"],
+  "properties": {
+    "プロジェクト": { "type": "string", "minLength": 1 },
+    "DESIGN.md": { "type": "boolean" },
+    "種類": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["名前", "件数"],
+        "properties": {
+          "名前": { "enum": ["css", "scss", "html", "jsx-tsx"] },
+          "件数": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "tailwind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["版", "entryのCSS"],
+      "properties": {
+        "版": { "type": "string", "minLength": 1 },
+        "entryのCSS": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "対応外": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["種類", "理由"],
+        "properties": {
+          "種類": { "type": "string", "minLength": 1 },
+          "理由": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "すでにあるパッケージ": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^.+$": { "type": "string", "minLength": 1 } }
+    }
+  }
+}
